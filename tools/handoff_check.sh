@@ -26,6 +26,8 @@ done | grep . || echo "  无"
   b65=$($R api "repos/$REPO/issues/65" --jq .body 2>/dev/null)
   d65=$(printf '%s\n' "$b65" | grep -oE '目标上线日 *[:：]? *20[0-9]{2}-[0-9]{2}-[0-9]{2}' | grep -oE '20[0-9]{2}-[0-9]{2}-[0-9]{2}' | head -1); [ -n "$d65" ] && echo "── 上线倒计时：目标 $d65，还有 $(( ($(TZ=Australia/Melbourne date -d "$d65" +%s) - $(TZ=Australia/Melbourne date -d "$(TZ=Australia/Melbourne date +%F)" +%s)) / 86400 )) 天（#65 倒计时行；排期两侧同一份）"
   echo "── 本周（Issue #65 顶部块；走 REST，会话里 GraphQL 被拦）："; printf '%s\n' "$b65" | sed -n '/^## 本周/,/^---/p' | grep -E '^\|' | grep -vE '^\| *(事项|---)' | head -n 4 | cut -c1-160 | grep . || echo "  读不到（gh api repos/$REPO/issues/65）"
+  # 发布工程 T7：#65「本周」块里固定一行「**本周发布负责人**：负责人 X · 值守 Y · 复核 Z」；缺了 / 还是「待定」就提示
+  ro=$(printf '%s\n' "$b65" | sed -n '/^## 本周/,/^---/p' | grep -m1 '本周发布负责人' | cut -c1-120); { [ -z "$ro" ] || printf '%s' "$ro" | grep -q '待定'; } && echo "── ⚠ 本周发布负责人没定：在 #65「本周」块写一行「**本周发布负责人**：负责人 X · 值守 Y · 复核 Z」" || echo "── $ro"
   node tools/weekly_metrics.mjs --drill 2>/dev/null   # 发布工程 T2：演练超期才打一行
   echo "（要全貌：不带 --brief 再跑一次）"; exit 0
 fi
