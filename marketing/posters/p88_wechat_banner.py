@@ -2,7 +2,7 @@ from render import compose
 META = dict(
     id=88, slug='wechat-banner', title='南伴球头图', lines=['南伴球', '墨尔本，找个球搭子。'],
     style=['排版', '极简'], tone='深色', demo=False, size='2.35:1',
-    concept='公众号头图 2.35:1：深绿暮色里，品牌名居中（微信列表里被裁成 1:1 也完整），两侧各一颗球',
+    concept='公众号头图 2.35:1：深绿暮色里，logo + 品牌名并排居中（微信列表里被裁成 1:1 基本完整），两侧各一颗球',
     use='微信公众号文章封面 / 头图；品牌露出，不讲具体功能',
 )
 
@@ -11,7 +11,8 @@ SPEC = dict(seed=88, layers=[
     dict(a='ball', bid='l', cx=130, cy=300, r=64, rot=-30),
     dict(a='ball', bid='r', cx=950, cy=300, r=64, rot=20),
     dict(a='note', text='NANBANQIU · MELBOURNE', x=540, y=96, size=17, ls=9, op=.7, color='#C6EA3D'),
-    dict(a='headline', lines=['南伴球'], x=540, y=235, size=104, colors=['#F7EBD6'], ls=26, anchor='middle'),
+    dict(a='logo', x=298, y=140, size=130),
+    dict(a='headline', lines=['南伴球'], x=458, y=232, size=88, colors=['#F7EBD6'], ls=20),
     dict(a='note', text='墨尔本，找个球搭子。', x=540, y=316, size=30, ls=10, op=.9),
     dict(a='grain', op=.16),
 ])

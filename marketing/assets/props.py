@@ -74,3 +74,14 @@ def grip(x, y):
 def plaster(x, y, rot):
     dots = ''.join(f'<circle cx="{a}" cy="{b}" r="2.6" fill="#C48B5C"/>' for a in (-52, -40, -28, 28, 40, 52) for b in (-10, 0, 10))
     return A(f'<g transform="translate({x} {y}) rotate({rot})"><rect x="-70" y="-24" width="140" height="48" rx="24" fill="#E7B98A"/><rect x="-24" y="-24" width="48" height="48" fill="#F3D9B8"/>{dots}</g>')
+
+
+@layer
+def logo(x, y, size=130, r=.22):
+    """产品图标（icons/icon.svg，双球 logo）按 size 放在 (x, y) 左上角，圆角 r×size；直接内嵌原文件，不重画。"""
+    import os
+    src = open(os.path.join(os.path.dirname(__file__), '..', '..', 'icons', 'icon.svg'), encoding='utf8').read()
+    inner = src[src.index('>') + 1:src.rindex('</svg>')]
+    return A(f'<clipPath id="logoclip"><rect x="{x}" y="{y}" width="{size}" height="{size}" rx="{size * r:.0f}"/></clipPath>'
+             f'<g clip-path="url(#logoclip)"><svg x="{x}" y="{y}" width="{size}" height="{size}" viewBox="0 0 100 100">{inner}</svg></g>',
+             box=(x, y, x + size, y + size))
