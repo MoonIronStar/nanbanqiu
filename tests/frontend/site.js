@@ -68,8 +68,9 @@ const ROOT = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
     T('物料：posters.json 和 marketing/posters/ 源文件一一对应', JSON.stringify(srcs) === JSON.stringify(list.map(p => `p${nn(p)}_${p.slug.replace(/-/g, '_')}.py`).sort()), { srcs: srcs.length, list: list.length });
     T('物料：每张都有大图和缩略图，且在 site/ 里', list.length >= 16 && list.every(p => files.includes(`materials/img/${S.posterName(p)}.webp`) && files.includes(`materials/thumb/${S.posterName(p)}.webp`)));
     const webp = f => { const x = fs.readFileSync(path.join(out, f)); return x.slice(0, 4).toString() === 'RIFF' && x.slice(8, 12).toString() === 'WEBP' ? [x.readUInt16LE(26) & 0x3fff, x.readUInt16LE(28) & 0x3fff] : null };
-    T('物料：大图 1080×1350、缩略图 360×450（webp）', list.every(p => JSON.stringify(webp(`materials/img/${S.posterName(p)}.webp`)) === '[1080,1350]' && JSON.stringify(webp(`materials/thumb/${S.posterName(p)}.webp`)) === '[360,450]'));
     T('物料：空状态图标 ≥ 12 个，svg 都在 site/ 里，编号 ≥ 1001 不与海报冲突', S.iconItems().length >= 12 && S.iconItems().every(p => p.id >= 1001 && files.includes(`materials/icons/${p.f}.svg`)));
+    const SZ = { '4:5': [1080, 1350], '3:4': [1080, 1440], '9:16': [1080, 1920], '2.35:1': [1080, 460] };   // 同 marketing/lib.py SIZES
+    T('物料：大图 1080 宽、缩略图 360 宽，高按 size 预设（webp）', list.every(p => { const [w, h] = SZ[p.size || '4:5']; return JSON.stringify(webp(`materials/img/${S.posterName(p)}.webp`)) === JSON.stringify([w, h]) && JSON.stringify(webp(`materials/thumb/${S.posterName(p)}.webp`)) === JSON.stringify([360, Math.round(360 * h / w)]) }));
     T('物料：编号不重复，每张有文案、创意、用途', new Set(list.map(p => p.id)).size === list.length && list.every(p => p.lines.length && p.concept && p.use && p.title));
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort()); await ctx.route(/^http:\/\/127\.0\.0\.1/, r => r.continue());   // preload 默认拦掉所有 http，本站放行（和上面各页一样）
     const pg = await ctx.newPage(); await pg.goto(`${base}/materials.html`);
