@@ -7,6 +7,7 @@
   python3 marketing/build.py --hires ~/out           额外存 1620×2025 的 PNG（给你电脑文件夹用，不进仓库）
   python3 marketing/build.py --only 85 --variants /tmp/v.jpg   不写 img/，把配置里 VARIANTS 的每个变体画成 360 宽草稿，拼成一张对比表
   python3 marketing/build.py --force                 忽略缓存（默认：配置 + 资产源码没变就不重画）
+  python3 marketing/build.py --audit                 不画图，用已有 img/ 跑像素自检（字标圆点 / 缩略图 / 下半部空白）
   python3 marketing/build.py --check                 只核对：posters.json、源文件、图片三者一致（不画图，测试用）
 
 画完会自动检查文字：出画布 / 文字互相压住 / 离边太近，只警告不中断。
@@ -18,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import lib  # noqa: E402
 import render as cfg  # noqa: E402
+import checks  # noqa: E402
 
 IMG, THUMB, MANIFEST = (os.path.join(HERE, d) for d in ('img', 'thumb', 'posters.json'))
 CACHE = os.path.join(HERE, '.cache', 'keys.json')
@@ -100,8 +102,8 @@ def render(selected, hires, review_png):
             html = os.path.join(tmp, f'{pid}.html'); open(html, 'w').write(mod.svg())
             pg.goto('file://' + html); pg.wait_for_timeout(300)
             png = os.path.join(tmp, f'{pid}.png'); pg.screenshot(path=png)
-            warns[pid] = pg.evaluate(TEXT_CHECK)
             im = Image.open(png).convert('RGB'); full, th = names(meta)
+            warns[pid] = pg.evaluate(TEXT_CHECK) + checks.pixel_checks(im, mod.svg())
             im.save(full, 'WEBP', quality=82, method=6)
             im.resize((360, 450), Image.LANCZOS).save(th, 'WEBP', quality=78, method=6)
             if hires:
@@ -142,12 +144,18 @@ def check(allp):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--only'); ap.add_argument('--list', action='store_true'); ap.add_argument('--check', action='store_true')
-    ap.add_argument('--sheet'); ap.add_argument('--hires'); ap.add_argument('--variants'); ap.add_argument('--force', action='store_true')
+    ap.add_argument('--sheet'); ap.add_argument('--hires'); ap.add_argument('--variants'); ap.add_argument('--force', action='store_true'); ap.add_argument('--audit', action='store_true')
     a = ap.parse_args()
     allp = load_posters()
     if a.list:
         for i, (m, _) in sorted(allp.items()): print(f'{i:02d} {m["title"]}｜{"/".join(m["style"])}·{m["tone"]}｜{m["concept"]}')
         sys.exit(0)
+    if a.audit:
+        from PIL import Image
+        n = 0
+        for i, (m, mod) in sorted(allp.items()):
+            for w in checks.pixel_checks(Image.open(names(m)[0]).convert('RGB'), mod.svg()): print(f'  ⚠ {i:02d} {w}'); n += 1
+        print(f'自检完成：{len(allp)} 张，{n} 条提示'); sys.exit(0)
     if a.check:
         errs = check(allp)
         print('\n'.join(errs) if errs else f'物料一致：{len(allp)} 张'); sys.exit(1 if errs else 0)
