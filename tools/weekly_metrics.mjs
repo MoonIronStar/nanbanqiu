@@ -10,9 +10,15 @@ const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) =
 const wf = r => (r.path || '').replace('.github/workflows/', '').replace(/\.ya?ml$/, '') || r.name;
 export const WIP_LIMIT = 2, MIN_PER_DAY_BUDGET = 100, LEAD_MED_H = 8, LEAD_P90_H = 24, MERGE_MAIN_MAX = 0.1;   // 私有仓库每月 3000 分钟 ≈ 每天 100 分钟（MIN_PER_DAY_BUDGET）；#214 阶段 0 目标：协作者 PR 中位 ≤ 8h、p90 ≤ 24h；「合并 main」提交占比 ≤ 10%
 const pct = (a, q) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.ceil(q * s.length) - 1)] };
+export const DRILL_MAX_DAYS = 60;   // 发布工程 T2/T9：距上次演练超过 60 天变红
+// 演练记录表里最新一行的日期（「| MM-DD |」，没写年份：按 now 的年；比 now 还晚就算去年）→ 距今天数；读不到返回 null
+export function drillDays(text, now) {
+  const n = new Date(now), ds = [...String(text || '').matchAll(/^\| (\d{2})-(\d{2}) \|/gm)].map(m => { let t = Date.UTC(n.getUTCFullYear(), +m[1] - 1, +m[2]); if (t > n.getTime()) t = Date.UTC(n.getUTCFullYear() - 1, +m[1] - 1, +m[2]); return t });
+  return ds.length ? Math.floor((n.getTime() - Math.max(...ds)) / 864e5) : null;
+}
 export const isMergeMain = msg => /^(合并 origin\/main|Merge (remote-tracking )?branch '?(origin\/)?main(?=['\s]|$)|Merge branch 'main'(?=\s|$))/.test(String(msg).split('\n')[0]); 
 
-export function compute({ runs, pulls, now, days = 7, commits }) {
+export function compute({ runs, pulls, now, days = 7, commits, drillText }) {
   const t1 = Date.parse(now), t0 = t1 - days * 24 * H, inWin = t => { const x = Date.parse(t); return x >= t0 && x <= t1 };
   runs = runs.filter(r => inWin(r.created_at));
   // 部署频率：推到 main 的不同提交数
@@ -44,7 +50,7 @@ export function compute({ runs, pulls, now, days = 7, commits }) {
   // 并行 PR：现在开着、非草稿的
   const wipPulls = pulls.filter(p => p.state === 'open' && !p.draft && !/\[bot\]$/.test(p.user?.login ?? '')), wip = wipPulls.map(p => p.number), wipBy = {};
   for (const p of wipPulls) { const a = p.user?.login ?? '?'; wipBy[a] = (wipBy[a] || 0) + 1 }
-  return { days, deploys, merged: merged.length, lead, leadBy, mergeMain, cfr, smokeN: smokePush.length, mttr: median(mttr), total, cancelled, byWf, heavyPr, flaky, wip, wipBy };
+  return { days, deploys, merged: merged.length, lead, leadBy, mergeMain, cfr, smokeN: smokePush.length, mttr: median(mttr), total, cancelled, byWf, heavyPr, flaky, wip, wipBy, drill: drillText == null ? null : drillDays(drillText, now) };
 }
 
 const f1 = x => x == null ? '—' : (Math.round(x * 10) / 10).toString();
@@ -58,6 +64,8 @@ export function render(m) {
   if (m.mergeMain && m.mergeMain.all >= 20 && m.mergeMain.n / m.mergeMain.all > MERGE_MAIN_MAX) warn.push(`「合并 main」提交占 ${Math.round(m.mergeMain.n / m.mergeMain.all * 100)}%（${m.mergeMain.n}/${m.mergeMain.all}，目标 ≤ ${Math.round(MERGE_MAIN_MAX * 100)}%）：用 sync_main / 放宽闸门，别手工合`);
   if (m.flaky.length) warn.push(`同一提交时过时不过（不稳定，要修不要跳过）：${m.flaky.slice(0, 8).join('、')}`);
   if (m.cfr != null && m.cfr > 0.15) warn.push(`上线后 smoke 失败率 ${Math.round(m.cfr * 100)}%（目标 ≤ 15%）`);
+  if (m.drill != null && m.drill > DRILL_MAX_DAYS) warn.push(`距上次演练已 ${m.drill} 天（上限 ${DRILL_MAX_DAYS}）：下周先做一次回滚 / 恢复演练，结果写进 docs/演练记录.md`);
+  if (m.mttr != null && m.mttr > 1) warn.push(`恢复时间中位 ${f1(m.mttr)} 小时（目标 ≤ 1）：看手册 §6 哪步慢`);
   const rows = Object.entries(m.byWf).sort((a, b) => b[1].m - a[1].m).map(([k, v]) => `| ${k} | ${v.n} | ${Math.round(v.m)} |`).join('\n');
   return `## 研发周报（近 ${m.days} 天）
 
@@ -70,6 +78,7 @@ export function render(m) {
 | 前置时间按作者 | ${m.leadBy.map(x => `${x.u} ${f1(x.med)}h（p90 ${f1(x.p90)}h，${x.n} 个）`).join('；') || '—'} | 阶段 0 目标：中位 ≤ ${LEAD_MED_H}h、p90 ≤ ${LEAD_P90_H}h |
 | 「合并 main」占比 | ${m.mergeMain ? Math.round(m.mergeMain.n / Math.max(1, m.mergeMain.all) * 100) + '%（' + m.mergeMain.n + '/' + m.mergeMain.all + '）' : '—'} | main 上的提交；目标 ≤ ${Math.round(MERGE_MAIN_MAX * 100)}% |
 | CI 分钟 | ${Math.round(m.total)}（被取消 ${Math.round(m.cancelled)}） | 每天 ${Math.round(m.total / m.days)} |
+| 距上次演练 | ${m.drill == null ? '—' : m.drill + ' 天'} | docs/演练记录.md 最新一行；超 ${DRILL_MAX_DAYS} 天变红 |
 | 并行 PR | ${m.wip.length} 个 | 非草稿，每人上限 ${WIP_LIMIT}（${Object.entries(m.wipBy ?? {}).map(([a, n]) => `${a} ${n}`).join('、') || '—'}） |
 
 ${warn.length ? '### 要处理\n' + warn.map(w => '- ' + w).join('\n') : '### 要处理\n- 无'}
@@ -99,14 +108,21 @@ if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.rea
   const arg = k => (process.argv.find(a => a.startsWith(`--${k}=`)) || '').split('=').slice(1).join('=');
   const days = Number(arg('days') || 7);
   let data;
-  if (arg('from')) data = JSON.parse(fs.readFileSync(arg('from'), 'utf8'));
+  if (process.argv.includes('--drill')) data = {};
+  else if (arg('from')) data = JSON.parse(fs.readFileSync(arg('from'), 'utf8'));
   else {
     const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
     if (!token) { console.error('要 GH_TOKEN / GITHUB_TOKEN（或用 --from=<json> 离线跑）'); process.exit(2) }
     const now = new Date().toISOString();
     data = { ...(await fetchAll(process.env.GITHUB_REPOSITORY || 'SMG562/nanbanqiu', token, days, now)), now };
   }
-  const md = render(compute({ ...data, days }));
+  let drillText = null; try { drillText = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', '演练记录.md'), 'utf8') } catch {}
+  if (process.argv.includes('--drill')) {   // 给 handoff_check --brief 用：只在超期时打一行，离线、不要 token
+    const d = drillText == null ? null : drillDays(drillText, new Date().toISOString());
+    if (d != null && d > DRILL_MAX_DAYS) console.log(`⚠ 距上次回滚 / 恢复演练已 ${d} 天（上限 ${DRILL_MAX_DAYS}）：下周先还债，见 docs/演练记录.md`);
+    process.exit(0);
+  }
+  const md = render(compute({ ...data, days, drillText }));
   console.log(md);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
 }

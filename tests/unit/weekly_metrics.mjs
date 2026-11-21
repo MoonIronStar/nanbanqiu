@@ -1,5 +1,5 @@
 // tools/weekly_metrics.mjs：每周研发指标的计算与告警（11-07）。
-import { compute, render, WIP_LIMIT, isMergeMain } from '../../tools/weekly_metrics.mjs';
+import { compute, render, WIP_LIMIT, isMergeMain, drillDays, DRILL_MAX_DAYS } from '../../tools/weekly_metrics.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x ? ' ' + JSON.stringify(x) : '')) };
 const now = '2026-11-08T00:00:00Z', at = (h, m = 0) => new Date(Date.parse(now) - h * 3600e3 + m * 60e3).toISOString();
 const run = (o) => ({ path: '.github/workflows/tests.yml', event: 'push', head_branch: 'main', head_sha: 'a', status: 'completed', conclusion: 'success', created_at: at(10), run_started_at: at(10), updated_at: at(10, 10), ...o });
@@ -48,4 +48,11 @@ T('没有问题时写「无」', render(compute({ runs: [], pulls: [], now })).i
   T('样本太少（< 3 个 PR / < 20 个提交）不告警', !/的 PR 开→合并中位/.test(render(compute({ runs: [], pulls: pulls2.slice(3, 5), now }))) && !/提交占/.test(render(compute({ runs: [], pulls: [], now, commits: cm(10) }))));
   T('没传 commits（离线 / 旧数据）→ 不报错、显示 —', compute({ runs: [], pulls: [], now }).mergeMain === null && /占比 \| — \|/.test(render(compute({ runs: [], pulls: [], now }))));
 }
+// 发布工程 T2：距上次演练天数 + 超 60 天变红
+{ const tb = '| 日期 |\n|---|\n| 09-01 |\n| 11-20 | x |\n| 二期 | y |', n = '2026-11-25T00:00:00Z';
+  T('演练天数取最新一行（11-20 → 5 天）；「二期」行不算', drillDays(tb, n) === 5, drillDays(tb, n));
+  T('日期比 now 晚 → 算去年；没有日期行 → null', drillDays('| 12-31 |', '2026-01-10T00:00:00Z') === 10 && drillDays('无', n) === null);
+  const old = render(compute({ runs: [], pulls: [], now, drillText: '| 01-01 |' })), ok = render(compute({ runs: [], pulls: [], now, drillText: '| 11-01 |' }));
+  T('超 60 天 → 周报要处理里点名；60 天内不点', DRILL_MAX_DAYS === 60 && /距上次演练已 311 天/.test(old) && !/距上次演练已/.test(ok) && /距上次演练 \| 7 天/.test(ok), old.slice(-300));
+  T('恢复时间中位 > 1 小时 → 告警', /恢复时间中位 2 小时/.test(render(m))); }
 console.log(`\nweekly_metrics: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
