@@ -5,18 +5,22 @@
   python3 marketing/build.py --only 17,18            只画这几张（默认全部）；出 img/ 和 thumb/ 的 webp，登记到 posters.json
   python3 marketing/build.py --only 17 --sheet /tmp/s.jpg   额外拼一张小图总览（一次 Read 看完，省 token）
   python3 marketing/build.py --hires ~/out           额外存 1620×2025 的 PNG（给你电脑文件夹用，不进仓库）
+  python3 marketing/build.py --only 85 --variants /tmp/v.jpg   不写 img/，把配置里 VARIANTS 的每个变体画成 360 宽草稿，拼成一张对比表
+  python3 marketing/build.py --force                 忽略缓存（默认：配置 + 资产源码没变就不重画）
   python3 marketing/build.py --check                 只核对：posters.json、源文件、图片三者一致（不画图，测试用）
 
 画完会自动检查文字：出画布 / 文字互相压住 / 离边太近，只警告不中断。
 依赖：playwright（chromium）、Pillow、字体 Noto CJK。
 """
-import argparse, glob, importlib.util, json, os, sys, tempfile
+import argparse, glob, hashlib, importlib.util, json, os, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import lib  # noqa: E402
+import render as cfg  # noqa: E402
 
 IMG, THUMB, MANIFEST = (os.path.join(HERE, d) for d in ('img', 'thumb', 'posters.json'))
+CACHE = os.path.join(HERE, '.cache', 'keys.json')
 FIELDS = ('id', 'slug', 'title', 'lines', 'style', 'tone', 'demo', 'concept', 'use')
 
 
@@ -50,13 +54,46 @@ TEXT_CHECK = '''() => {
   return out }'''
 
 
+def key_of(meta, mod):
+    """缓存键：配置海报 = 配置 + 全部资产源码；老式手写海报 = 源文件 + 公共源码。"""
+    if hasattr(mod, 'SPEC'): return cfg.cache_key(mod.SPEC, json.dumps(meta, sort_keys=True, ensure_ascii=False).encode())
+    return hashlib.sha1(open(mod.__file__, 'rb').read() + cfg._sources()).hexdigest()[:16]
+
+
+def load_cache():
+    return json.load(open(CACHE)) if os.path.exists(CACHE) else {}
+
+
+def drafts(items, path):
+    """不写 img/：每项 (名字, svg) 画成 360×450 草稿拼成一张表。"""
+    from playwright.sync_api import sync_playwright
+    from PIL import Image
+    ims = []
+    with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
+        b = launch(p); pg = b.new_page(viewport={'width': lib.W, 'height': lib.H})
+        for n, (name, svg) in enumerate(items):
+            html = os.path.join(tmp, f'{n}.html'); open(html, 'w').write(svg)
+            pg.goto('file://' + html); pg.wait_for_timeout(300); png = os.path.join(tmp, f'{n}.png'); pg.screenshot(path=png)
+            ims.append(Image.open(png).convert('RGB').resize((360, 450), Image.LANCZOS)); print(f'  草稿：{name}')
+        b.close()
+    s = Image.new('RGB', (360 * len(ims), 450), '#222')
+    for i, im in enumerate(ims): s.paste(im, (i * 360, 0))
+    s.save(path, quality=72); print(f'变体对比表：{path}（{s.size[0]}×{s.size[1]}，从左到右：{" / ".join(n for n, _ in items)}）')
+
+
+def launch(p):
+    # 容器里 pip 的 playwright 与预装浏览器版本对不上：有预装就直接指过去
+    _pre = '/opt/pw-browsers/chromium'
+    return p.chromium.launch(executable_path=_pre, args=['--no-sandbox']) if os.path.exists(_pre) else p.chromium.launch()
+
+
 def render(selected, hires, review_png):
     from playwright.sync_api import sync_playwright
     from PIL import Image
     warns = {}
     os.makedirs(IMG, exist_ok=True); os.makedirs(THUMB, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
-        b = p.chromium.launch()
+        b = launch(p)
         pg = b.new_page(viewport={'width': lib.W, 'height': lib.H}, device_scale_factor=1)
         pg_hi = b.new_page(viewport={'width': lib.W, 'height': lib.H}, device_scale_factor=1.5) if hires else None
         for pid, (meta, mod) in selected.items():
@@ -105,7 +142,7 @@ def check(allp):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--only'); ap.add_argument('--list', action='store_true'); ap.add_argument('--check', action='store_true')
-    ap.add_argument('--sheet'); ap.add_argument('--hires')
+    ap.add_argument('--sheet'); ap.add_argument('--hires'); ap.add_argument('--variants'); ap.add_argument('--force', action='store_true')
     a = ap.parse_args()
     allp = load_posters()
     if a.list:
@@ -117,10 +154,22 @@ if __name__ == '__main__':
     ids = [int(x) for x in a.only.split(',')] if a.only else sorted(allp)
     bad = [i for i in ids if i not in allp]
     if bad: sys.exit(f'没有这些编号：{bad}')
+    if a.variants:
+        items = []
+        for i in ids:
+            meta, mod = allp[i]
+            if not hasattr(mod, 'SPEC'): sys.exit(f'{i:02d} 不是配置海报，没有变体')
+            items += [(f'{i:02d} 基础', mod.svg())] + [(f'{i:02d} {n}', mod.svg(cfg.apply_variant(mod.SPEC, d))) for n, d in getattr(mod, 'VARIANTS', {}).items()]
+        drafts(items, a.variants); sys.exit(0)
+    cache, keys = load_cache(), {i: key_of(*allp[i]) for i in ids}
+    todo = [i for i in ids if a.hires or a.force or cache.get(str(i)) != keys[i] or not all(os.path.exists(f) for f in names(allp[i][0]))]
+    for i in ids:
+        if i not in todo: print(f'  {i:02d} 没变，跳过（缓存）')
     sel = {i: allp[i] for i in ids}
-    warns = render(sel, a.hires, None)
+    warns = render({i: allp[i] for i in todo}, a.hires, None) if todo else {}
+    os.makedirs(os.path.dirname(CACHE), exist_ok=True); cache.update({str(i): keys[i] for i in todo}); json.dump(cache, open(CACHE, 'w'))
     write_manifest(allp)
     for pid, w in warns.items():
         for x in w: print(f'  ⚠ {pid:02d} {x}')
     if a.sheet: sheet(sel, a.sheet)
-    print(f'完成：{len(sel)} 张，posters.json 共 {len(allp)} 张')
+    print(f'完成：画 {len(todo)} / 选 {len(sel)} 张，posters.json 共 {len(allp)} 张')
