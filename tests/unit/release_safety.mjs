@@ -93,5 +93,13 @@ for (const k of alertKeys) T(`⑤ 手册里的报警键 ${k} 在服务端 / 库�
 { const body = (fs.readFileSync(path.join(DIR, 'tools/site.mjs'), 'utf8').match(/version\.json'\), JSON\.stringify\(\{([^}]*)\}/) || [, ''])[1];
   T('⑤ version.json 含 sha / schema / migrations / built（线上核对版本用）', ['sha', 'schema', 'migrations', 'built'].every(k => new RegExp('\\b' + k + '\\b').test(body)), body); }
 
+// ⑥ 发布标记（#514 T3）：smoke.yml 冒烟通过后在 main 打 deploy-<日期>-<7位提交号>；只在 push 且成功时、同提交不重复、仅该 job 有写权限
+{ const y = rd('.github/workflows/smoke.yml'), st = y.slice(y.indexOf('打发布标记'));
+  T('⑥ 发布标记步骤：仅 push 且 success() 才跑', /if: github\.event_name == 'push' && success\(\)/.test(st));
+  T('⑥ 发布标记：同提交已有标记就跳过（ls-remote）', /ls-remote --tags origin/.test(st) && /deploy-\*-\$short/.test(st));
+  T('⑥ 发布标记名 deploy-<UTC日期>-<7位提交号>', /tag="deploy-\$\(date -u \+%Y%m%d\)-\$short"/.test(st) && /short=\$\{GITHUB_SHA::7\}/.test(st));
+  T('⑥ 标记是最后一步（冒烟失败时不会走到）', !/\n      - name:/.test(st.slice(st.indexOf('\n', 0) + 1)));
+  T('⑥ 全局权限仍是只读，只有 smoke job 给 contents: write', /^permissions:\n  contents: read/m.test(y) && (y.match(/contents: write/g) || []).length === 1); }
+
 if (process.env.NBQ_SNAPSHOT) console.log(JSON.stringify({ flags, storage: [...keys].sort(), api_routes: [...new Set(routes)].sort() }, null, 1));
 console.log(`release_safety: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
