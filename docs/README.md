@@ -1,13 +1,13 @@
 # 文档地图
 
-每份文档只做一件事，改行为的 PR 同时改对应文档。核心文档有体量上限（`tests/spec/doc_budget.json`）：超了就精简，不调高；上限只降不升。
+每份文档只做一件事，改行为的 PR 同时改对应文档。体量上限见 `tests/spec/doc_budget.json`，只降不升。
 
 | 想知道 | 看哪里 | 谁维护 |
 |---|---|---|
 | 项目的底线 | `docs/constitution.md` | 所有者 |
 | 助手 / 新人怎么开工 | `AGENTS.md` → `CLAUDE.md` | 所有者 |
-| 踩坑自查、前台状态、空状态文案 | `.claude/skills/`（`collaborator-pitfalls` 等） | 所有者 |
-| 所有者审协作者 PR | `.claude/skills/review-collaborator-pr`（样板 #118） | 所有者 |
+| 踩坑自查、前台状态、空状态文案 | `.claude/skills/` | 所有者 |
+| 所有者审协作者 PR | `.claude/skills/review-collaborator-pr` | 所有者 |
 | 协作、评审、拆 PR、多会话分工 | `CONTRIBUTING.md`、`协作实践.md`、`docs/协作分工.md` | 所有者 |
 | 所有者不在时 | `docs/所有者不在时.md` | 所有者 |
 | 为什么这么设计（架构决定） | `docs/adr/` | 提议人写、所有者批准 |
@@ -21,6 +21,7 @@
 | 以后再做 / 待人定 | GitHub Issues | 所有人 |
 | 出过什么问题、怎么拦住的 | `逃逸缺陷.md` | 发现人写，同类第二次升级成自动检查 |
 | 出事、回滚、高风险操作 | `出事处理手册.md` | 所有者 |
+| 发版节奏、台账、复盘 | `docs/发布工程.md` | 所有者 |
 | 测试库维护 | `docs/测试库维护.md` | 所有者 |
 | 上线前必须做的事 | `上线加固清单.md`、`真机清单.md` | 所有者 |
 | 隐私与合规 | `隐私清单.md` | 所有者 |
