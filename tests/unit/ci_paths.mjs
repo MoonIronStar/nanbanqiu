@@ -99,7 +99,7 @@ const testIf = /needs: reuse\n\s+if: \$\{\{ !cancelled\(\) && needs.reuse.output
 T('两个工作流都只在「推到 main」时开复用检查；没检查 / 检查出错照常测试，只有命中才跳过', /reuse:[^\n]*\n\s+if: github.event_name == 'push'\n/.test(tests) && /reuse:[^\n]*\n\s+if: github.ref == 'refs\/heads\/main' && github.event_name == 'push'\n/.test(fastY)
   && testIfGate.test(tests) && testIf.test(fastY));
 // 11-12（#214 阶段 1f）：夜间全量——只有 schedule 才查 gate；main 还是上次夜间全量通过的提交才跳过；查不到一律照常测（宁可多跑不漏测）
-T('夜间全量 gate：只在 schedule 时运行、只认 schedule 触发且成功的上一次、同一提交才 skip，查询失败默认 skip=0', /gate:[^\n]*\n\s+if: github.event_name == 'schedule'/.test(tests) && tests.includes('event=schedule&status=success') && /\$last" = "\$SHA"/.test(tests) && /echo "skip=0"[^\n]*\n/.test(tests) && /\|\| true\)/.test(tests) && /cron: '0 16 \* \* \*'/.test(tests));
+T('夜间全量 gate：只在 schedule 时运行、只认 schedule 触发且成功的上一次、同一提交才 skip，查询失败默认 skip=0', /gate:[^\n]*\n\s+if: github.event_name == 'schedule'/.test(tests) && tests.includes('event=schedule&status=success') && /\$last" = "\$SHA"/.test(tests) && /echo "skip=0"[^\n]*\n/.test(tests) && /\|\| true\)/.test(tests) && /cron: '0 16 \* \* 0,3'/.test(tests));
 { const gate = fs.readFileSync(path.join(ROOT, 'tools/gate.sh'), 'utf8'), mark = '未测：草稿';   // 11-07 省额度：草稿 PR 不测，但运行结论仍是 success → 必须靠标题排除，否则会被当成「测过」
   T('草稿 PR 不跑浏览器测试，运行标题带「未测：草稿」，复用 / 合并 / 上线闸门都排除它', /hit != '1' && !\(github.event_name == 'pull_request' && github.event.pull_request.draft\)/.test(tests)
     && tests.includes("github.event.pull_request.draft && '" + mark) && reuse.includes('visual-baseline|' + mark) && gate.includes('visual-baseline|' + mark)
