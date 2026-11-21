@@ -54,7 +54,7 @@ on:
       - 'vendor/**'             # 11-11：第三方库本站托管（leaflet / qrcodejs / html2canvas），页面直接加载
       - '!marketing/icons/**'   # 11-04：同 tests-fast.yml；海报（marketing/posters 等）仍会触发，因为 tests/frontend/site.js 检查它们
   schedule:
-    - cron: '0 16 * * *'        # 11-12（#214 阶段 1f）：每周 → 每晚。UTC 16:00 = 墨尔本次日 02:00–03:00；main 自上次夜间全量通过后没有新提交就跳过（gate 任务）
+    - cron: '0 16 * * 0,3'      # 11-22（#538）：每晚 → 每周两次（周日、周三 UTC 16:00 = 墨尔本周一、周四 03:00，正好在周一上线和周四冻结之前）；main 自上次全量通过后没有新提交就跳过（gate 任务）。上线前仍可手动跑 full
   workflow_dispatch:
     inputs:
       mode:

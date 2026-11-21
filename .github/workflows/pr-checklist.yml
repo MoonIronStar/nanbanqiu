@@ -3,7 +3,7 @@
 name: pr-checklist
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened]
+    types: [opened, edited, reopened]   # 11-22（#538）：去掉 synchronize——每次推送都开机（草稿 PR 推得最勤）；转 Ready（pr_state.sh）和合并（pr_merge.sh --merge）时仍各核对一次同一份 tools/pr_body_check.mjs
 permissions:
   contents: read
   pull-requests: read

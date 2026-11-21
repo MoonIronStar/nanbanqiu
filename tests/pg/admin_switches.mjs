@@ -22,5 +22,8 @@ try {
   T('app_switches_get 公开读返回四项', JSON.stringify(await one(`select app_switches_get() j`).then(x => Object.keys(x.j).sort())) === '["maintenance","photos_paused","register_paused","sms_paused"]');
   r = await set({ key: 'photos_paused', on: true, reason: '测试停传照片' }); T('owner 停传照片 → 200，公开读是 true，留痕', r.s === 200 && (await one(`select app_switches_get() j`)).j.photos_paused === true && !!(await one(`select 1 from admin_audit_log where action='switch.set' and target='photos_paused' and detail->>'on'='true'`)), r);
   r = await set({ key: 'photos_paused', on: false, reason: '恢复上传' }); T('关掉停传 → 200，公开读回到 false', r.s === 200 && (await one(`select app_switches_get() j`)).j.photos_paused === false, r);
+  r = await set({ key: 'off_buddies', on: true, reason: '测试远程关功能' }); T('off_<功能> 开 → 200，公开读出现 off_buddies:true，留痕', r.s === 200 && (await one(`select app_switches_get() j`)).j.off_buddies === true && !!(await one(`select 1 from admin_audit_log where action='switch.set' and target='off_buddies' and detail->>'on'='true'`)), r);
+  r = await set({ key: 'off_buddies', on: false, reason: '恢复功能' }); T('off_<功能> 关 → 公开读不再出现该键，固定四项不变', r.s === 200 && !('off_buddies' in (await one(`select app_switches_get() j`)).j) && Object.keys((await one(`select app_switches_get() j`)).j).length === 4, r);
+  for (const k of ['off_', 'off_Bad', 'off_a-b', 'buddies', 'off_' + 'x'.repeat(41)]) { r = await set({ key: k, on: true, reason: '测试非法键' }); T('非法键 ' + k.slice(0, 12) + ' → 422', r.s === 422, r); }
   await K.done();
 } catch (e) { await K.done(e) }

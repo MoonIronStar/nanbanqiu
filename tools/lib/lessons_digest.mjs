@@ -20,9 +20,10 @@ if (process.argv[1] && process.argv[1].endsWith('lessons_digest.mjs')) {
   console.log('## ② 近期改动过的经验文档'); console.log(sh('git', ['log', `--since=${since}`, '--oneline', '--', '逃逸缺陷.md', '.claude/skills', '开发规矩.md']).split('\n').slice(0, 15).join('\n') || '（无）');
   console.log('## ③ 规则体检（老 >30 天且近 30 天没被用到 = 候选删除；净增行数必须 ≤ 0）');
   const chk = latestCheck(JSON.parse(sh('gh', ['api', '-X', 'GET', 'repos/SMG562/nanbanqiu/issues/216/comments', '-f', 'per_page=100', '--jq', '[.[-30:][].body]']) || '[]')); console.log(chk ? '- 台账体检（#216 最近一条，有效性）：\n' + chk.split('\n').slice(0, 8).map(x => '  ' + x.slice(0, 160)).join('\n') + '\n  → 删除候选取并集（本表时效 ∪ 体检无效/过时）；任一侧反对 = 保留一周' : '- 台账体检：#216 上还没有「【规则体检】」，只用时效一侧');
-  const recent = sh('git', ['log', '--since=30 days ago', '--format=%s%n%b']) + bodies.join('\n'), f = '.claude/skills/collaborator-pitfalls/SKILL.md', txt = sh('git', ['show', 'HEAD:' + f]).split('\n'), bl = sh('git', ['blame', '--date=short', '-e', f]).split('\n'); let n = 0, un = 0;
+  const recent = sh('git', ['log', '--since=30 days ago', '--format=%s%n%b']) + bodies.join('\n'); let n = 0, un = 0;
+  for (const f of sh('git', ['ls-files', '.claude/skills/collaborator-pitfalls']).split('\n').filter(x => x.endsWith('.md'))) { const txt = sh('git', ['show', 'HEAD:' + f]).split('\n'), bl = sh('git', ['blame', '--date=short', '-e', f]).split('\n');   // E1a：技能拆成入口 + 引用文件，逐个体检
   txt.forEach((l, i) => { if (!/^\d+\.\s/.test(l)) return; const d = (/(\d{4}-\d{2}-\d{2})/.exec(bl[i] || '') || [])[1], age = d ? Math.round((Date.now() - Date.parse(d)) / 864e5) : 0, keys = ruleKeys(l), hits = keys.filter(k => recent.includes(k)).length;
-    if (stale(age, hits)) { n++; console.log(`- 候选删除（${age} 天、近期 0 次引用）：${l.slice(0, 60)}`) } else if (!keys.length) { if (age <= 30) { n++; if (n <= 5) console.log(`- 新规则缺证据（要写 #号 / 脚本名）：${l.slice(0, 60)}`) } else un++ } });
+    if (stale(age, hits)) { n++; console.log(`- 候选删除（${age} 天、近期 0 次引用）：${l.slice(0, 60)}`) } else if (!keys.length) { if (age <= 30) { n++; if (n <= 5) console.log(`- 新规则缺证据（要写 #号 / 脚本名）：${l.slice(0, 60)}`) } else un++ } }); }
   if (un) console.log(`（另有 ${un} 条旧规则没写证据、无法自动检验：提炼时顺手补 #号 / 脚本名，补不出的就是该删的）`);
   if (n > 5) console.log(`…（共 ${n} 条要补证据 / 候选删除，仓库还不满 30 天，现在多数是「新规则」，满 30 天后才开始出现真正的候选删除）`); if (!n) console.log('（无）');
   console.log(sh('bash', ['-c', 'wc -l .claude/skills/*/SKILL.md']).trim());

@@ -4,8 +4,8 @@
 const sbReal=()=>typeof nbqOn==='function'&&nbqOn();
 // 一期开关（#369 PR-D / #393）：照片默认开（留作紧急关：页面先设 window.NBQ_SB_PHOTOS_ON=false）；二期入口（稍后公开、发起新话题）默认关，设 true 才显示
 const sbFlag=(k,d)=>{try{const v=typeof window!=='undefined'?window[k]:undefined;return v===undefined?d:!!v}catch(e){return d}};
-// 照片发布开关（#393 P4）：测试环境（分支预览，连测试库）默认开，正式站默认关（#450：测试地址不带参数也得是真上传）；仍可用 ?sbphoto=1 打开，P5 真机通过后默认改 true
-const SB_PHOTO_POST=()=>sbFlag('NBQ_SB_PHOTO_POST',typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')||(typeof location!=='undefined'&&/[?&]sbphoto=1/.test(location.search||''));
+// 照片发布开关（#393 P4）：11-22 所有者确认真机复测通过、NBQ_PHOTO_KEY 已配，默认开；紧急关：页面先设 window.NBQ_SB_PHOTO_POST=false（停传另有后台 photos_paused）
+const SB_PHOTO_POST=()=>sbFlag('NBQ_SB_PHOTO_POST',true);
 // 停传照片（#492 第5项）：读 /api/switches 的 photos_paused===true 才算停；读不到一律当没停（不误藏入口）
 const sbPhotosPaused=async f=>{try{const r=await f('/api/switches',{method:'GET',cache:'no-store'});if(!r||!r.ok)return false;const d=await r.json();return !!(d&&d.switches&&d.switches.photos_paused===true)}catch(_){return false}};
 const SB_PHOTOS_ON=()=>sbFlag('NBQ_SB_PHOTOS_ON',true),SB_LATER_ON=()=>sbFlag('NBQ_SB_LATER_ON',false),SB_NEWTOPIC_ON=()=>sbFlag('NBQ_SB_NEWTOPIC_ON',false);

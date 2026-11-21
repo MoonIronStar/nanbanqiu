@@ -12,6 +12,8 @@ print('S34', 'height="1440"' in b and 'translate(0 90)' in b)
 print('S916', 'height="1920"' in c and 'translate(0 570)' in c and 'fill="#1F5F66"' in c)
 try: lib.size_of('1:1'); print('BAD', False)
 except KeyError: print('BAD', True)
+w = render.compose(mod.SPEC, dict(m, size='2.35:1'))
+print('WIDE', 'width="1080" height="460"' in w and 'translate(0' not in w)
 print('ROW', build.row(dict(m, size='9:16')).get('size') == '9:16' and 'size' not in build.row(m))
 `;
 const r = spawnSync('python3', ['-c', py], { cwd: ROOT, encoding: 'utf8' });
