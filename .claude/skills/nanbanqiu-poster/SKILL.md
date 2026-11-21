@@ -100,6 +100,9 @@ def svg():
 6. **舞台风（参考世界优秀空白页，用户 11-04 要求）**：`marketing/icons/舞台风/`——圆形舞台 + 鼠尾草绿单色调 + 小毛球是唯一亮点 + 漂浮小几何 + 一个叙事小惊喜 + 物体即隐喻（邮箱 / 放大镜 / 路牌 / 球罐 / 日夜开关）。比 36 个单体图标更精致，作为 App 空状态的首选画风；单体图标可作小尺寸备用。
 7. **接入 App 时**：只改 `src/`（网页端 + 手机端有两处重复的空状态代码，先抽共用函数）；用户明确说过的要求先写成测试（断言 DOM，不只断言内存）；动效用 CSS，不用 GIF。
 
+## 资产库 + 配置（#518，新海报优先用）
+`marketing/assets/`（场景 / 道具 / 文字块函数，带锚点 `assets.anchors(名)`；定稿即冻结，改动出 `_v2`）+ `marketing/specs/pNN.py`（SPEC≈15 行数据 + VARIANTS 变体）。`python3 marketing/render.py p85 --sheet s.jpg` 一张对比表看全部变体（360 宽草稿，按配置+资产源码哈希缓存），`--full out.png` 出 1080。p84–87 已有对应 specs，`tests/unit/poster_assets.mjs` 守着与原稿一致。
+
 ## 经验和坑
 - **出图环境（11-21）**：容器没有 playwright 时 `pip install -q playwright`，`build.py` 已自动指向 `/opt/pw-browsers/chromium`，别再 `playwright install`、别写包装脚本。
 - **先便宜后昂贵（11-21）**：先出 3 个**文字候选**（一句画面 + 一句文案）按品味手册 §五 自检，选定再画；批量画 3–4 张后用 `--sheet` 一次读完，改完只重读被改的那张。87 擦网图是画完才发现创意偏弱、球拍像羽毛球拍。
