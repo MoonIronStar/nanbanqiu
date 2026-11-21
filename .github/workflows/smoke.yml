@@ -32,6 +32,9 @@ jobs:
           exit $fail
   smoke:
     if: github.event.schedule != '*/5 * * * *'
+    # 发布标记（#514 T3）：要往仓库写标签，只给这个 job 写权限
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -45,3 +48,11 @@ jobs:
       - name: 冒烟（推送时等线上换成本次提交；定时 / 手动不等版本）
         run: |
           if [ "${{ github.event_name }}" = "push" ]; then node tools/smoke_prod.mjs --sha=${{ github.sha }}; else node tools/smoke_prod.mjs --no-wait; fi
+      # 发布标记（#514 T3）：仅 push 且上一步冒烟通过才打；同提交已有标记就跳过（重跑不重复）。标记名 deploy-<UTC日期>-<7位提交号>
+      - name: 打发布标记
+        if: github.event_name == 'push' && success()
+        run: |
+          short=${GITHUB_SHA::7}
+          if [ -n "$(git ls-remote --tags origin "refs/tags/deploy-*-$short")" ]; then echo "已有标记，跳过"; exit 0; fi
+          tag="deploy-$(date -u +%Y%m%d)-$short"
+          git tag "$tag" "$GITHUB_SHA" && git push origin "refs/tags/$tag" && echo "🏷️ $tag"
