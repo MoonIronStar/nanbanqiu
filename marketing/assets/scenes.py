@@ -63,3 +63,15 @@ def night_court(net_y=742):
 <rect x="0" y="790" width="1080" height="400" fill="url(#fd)"/><rect x="0" y="{net_y}" width="1080" height="56" fill="#F4F7F2"/><rect x="0" y="796" width="1080" height="10" fill="#000" opacity=".3"/>
 <path d="M0 {net_y} H1080" stroke="#fff" stroke-width="3"/>''',
              ground=net_y, light=(540, 0), safe=(80, 100, 1000, 560), top='#2C7B5A')
+
+
+@layer
+def wide_court(w=1080, h=460, top='#0B3B2A', mid='#176B4D', bot='#072A1D', ground=372):
+    """2.35:1 横幅（公众号头图）：深绿渐变 + 中间一团暖光 + 一条球场底线 + 地面渐暗。原生 1080×460。"""
+    return A(f'''
+<defs><linearGradient id="bgwide" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{top}"/><stop offset=".62" stop-color="{mid}"/><stop offset="1" stop-color="{bot}"/></linearGradient></defs>
+<rect width="{w}" height="{h}" fill="url(#bgwide)"/>
+<ellipse cx="{w//2}" cy="{h//2 - 10}" rx="420" ry="190" fill="#FFD98A" opacity=".16" filter="url(#bl60)"/>
+<path d="M0 {ground} H{w} M{w//2} {ground} V{h}" stroke="#F7EBD6" stroke-width="3" opacity=".22"/>
+<path d="M0 {ground} H{w} V{h} H0 Z" fill="#04120C" opacity=".35"/>''',
+             ground=ground, light=(w // 2, h // 2), safe=(320, 60, 760, 400), top=top)
