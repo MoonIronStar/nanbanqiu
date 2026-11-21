@@ -77,11 +77,14 @@ def plaster(x, y, rot):
 
 
 @layer
-def logo(x, y, size=130, r=.22):
+def logo(x, y, size=130, r=.22, bare=False):
     """产品图标（icons/icon.svg，双球 logo）按 size 放在 (x, y) 左上角，圆角 r×size；直接内嵌原文件，不重画。"""
     import os
     src = open(os.path.join(os.path.dirname(__file__), '..', '..', 'icons', 'icon.svg'), encoding='utf8').read()
     inner = src[src.index('>') + 1:src.rindex('</svg>')]
+    if bare:  # 无底色无边框：去掉绿色底板，只留双球（球上的镂空圈保留，任何底色上都成立）；按球的范围裁 viewBox
+        inner = inner.replace('<rect width="100" height="100" fill="url(#lgs501)"/>', '')
+        return A(f'<svg x="{x}" y="{y}" width="{size}" height="{size}" viewBox="11 11 76 76">{inner}</svg>', box=(x, y, x + size, y + size))
     return A(f'<clipPath id="logoclip"><rect x="{x}" y="{y}" width="{size}" height="{size}" rx="{size * r:.0f}"/></clipPath>'
              f'<g clip-path="url(#logoclip)"><svg x="{x}" y="{y}" width="{size}" height="{size}" viewBox="0 0 100 100">{inner}</svg></g>',
              box=(x, y, x + size, y + size))
