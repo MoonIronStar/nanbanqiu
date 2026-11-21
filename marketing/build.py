@@ -23,6 +23,7 @@ import checks  # noqa: E402
 
 IMG, THUMB, MANIFEST = (os.path.join(HERE, d) for d in ('img', 'thumb', 'posters.json'))
 CACHE = os.path.join(HERE, '.cache', 'keys.json')
+OPT = ('size',)  # 选填；只有非默认 4:5 的海报写（posters.json 里没有就是 4:5）
 FIELDS = ('id', 'slug', 'title', 'lines', 'style', 'tone', 'demo', 'concept', 'use')
 
 
@@ -46,8 +47,8 @@ def names(meta):
     return os.path.join(IMG, n + '.webp'), os.path.join(THUMB, n + '.webp')
 
 
-TEXT_CHECK = '''() => {
-  const W = 1080, H = 1350, M = 24, out = [];
+TEXT_CHECK = '''([W, H]) => {
+  const M = 24, out = [];
   const t = [...document.querySelectorAll('svg text')].map(e => { const r = e.getBoundingClientRect(); return { s: (e.textContent || '').trim(), x: r.left, y: r.top, r: r.right, b: r.bottom } }).filter(o => o.s);
   for (const o of t) { if (o.x < M - 1 || o.r > W - M + 1 || o.y < M - 1 || o.b > H - M + 1) out.push(`出边/太靠边：「${o.s.slice(0, 14)}」 x ${Math.round(o.x)}–${Math.round(o.r)}, y ${Math.round(o.y)}–${Math.round(o.b)}`) }
   for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) {
@@ -74,11 +75,12 @@ def drafts(items, path):
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         b = launch(p); pg = b.new_page(viewport={'width': lib.W, 'height': lib.H})
         for n, (name, svg) in enumerate(items):
+            import re; vw, vh = map(int, re.search(r'<svg[^>]*width="(\d+)" height="(\d+)"', svg).groups()); pg.set_viewport_size({'width': vw, 'height': vh})
             html = os.path.join(tmp, f'{n}.html'); open(html, 'w').write(svg)
             pg.goto('file://' + html); pg.wait_for_timeout(300); png = os.path.join(tmp, f'{n}.png'); pg.screenshot(path=png)
-            ims.append(Image.open(png).convert('RGB').resize((360, 450), Image.LANCZOS)); print(f'  草稿：{name}')
+            ims.append(Image.open(png).convert('RGB').resize((360, round(360 * vh / vw)), Image.LANCZOS)); print(f'  草稿：{name}')
         b.close()
-    s = Image.new('RGB', (360 * len(ims), 450), '#222')
+    s = Image.new('RGB', (360 * len(ims), max(i.size[1] for i in ims)), '#222')
     for i, im in enumerate(ims): s.paste(im, (i * 360, 0))
     s.save(path, quality=72); print(f'变体对比表：{path}（{s.size[0]}×{s.size[1]}，从左到右：{" / ".join(n for n, _ in items)}）')
 
@@ -96,16 +98,17 @@ def render(selected, hires, review_png):
     os.makedirs(IMG, exist_ok=True); os.makedirs(THUMB, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         b = launch(p)
-        pg = b.new_page(viewport={'width': lib.W, 'height': lib.H}, device_scale_factor=1)
-        pg_hi = b.new_page(viewport={'width': lib.W, 'height': lib.H}, device_scale_factor=1.5) if hires else None
         for pid, (meta, mod) in selected.items():
+            sw, sh = lib.size_of(meta.get('size', '4:5'))
+            pg = b.new_page(viewport={'width': sw, 'height': sh}, device_scale_factor=1)
+            pg_hi = b.new_page(viewport={'width': sw, 'height': sh}, device_scale_factor=1.5) if hires else None
             html = os.path.join(tmp, f'{pid}.html'); open(html, 'w').write(mod.svg())
             pg.goto('file://' + html); pg.wait_for_timeout(300)
             png = os.path.join(tmp, f'{pid}.png'); pg.screenshot(path=png)
             im = Image.open(png).convert('RGB'); full, th = names(meta)
-            warns[pid] = pg.evaluate(TEXT_CHECK) + checks.pixel_checks(im, mod.svg())
+            warns[pid] = pg.evaluate(TEXT_CHECK, [sw, sh]) + checks.pixel_checks(im, mod.svg())
             im.save(full, 'WEBP', quality=82, method=6)
-            im.resize((360, 450), Image.LANCZOS).save(th, 'WEBP', quality=78, method=6)
+            im.resize((360, round(360 * sh / sw)), Image.LANCZOS).save(th, 'WEBP', quality=78, method=6)
             if hires:
                 pg_hi.goto('file://' + html); pg_hi.wait_for_timeout(300)
                 os.makedirs(hires, exist_ok=True)
@@ -124,8 +127,12 @@ def sheet(selected, path, cols=4):
     s.save(path, quality=72); print(f'总览图：{path}（{s.size[0]}×{s.size[1]}）')
 
 
+def row(meta):
+    return {k: meta[k] for k in FIELDS + tuple(k for k in OPT if k in meta)}
+
+
 def write_manifest(allp):
-    data = [{k: allp[i][0][k] for k in FIELDS} for i in sorted(allp)]
+    data = [row(allp[i][0]) for i in sorted(allp)]
     open(MANIFEST, 'w').write(json.dumps(data, ensure_ascii=False, indent=1) + '\n')
 
 
@@ -134,7 +141,7 @@ def check(allp):
     man = json.load(open(MANIFEST)) if os.path.exists(MANIFEST) else []
     if [m['id'] for m in man] != sorted(allp): errs.append('posters.json 里的编号和 posters/ 源文件对不上（跑一次 build.py 登记）')
     for m in man:
-        if m['id'] in allp and {k: allp[m['id']][0][k] for k in FIELDS} != m: errs.append(f'{m["id"]:02d}：posters.json 和源文件的 META 不一致（重跑 build.py）')
+        if m['id'] in allp and row(allp[m['id']][0]) != m: errs.append(f'{m["id"]:02d}：posters.json 和源文件的 META 不一致（重跑 build.py）')
     for pid, (meta, _) in allp.items():
         for f in names(meta):
             if not os.path.exists(f): errs.append(f'缺图：{os.path.relpath(f, HERE)}（重跑 build.py --only {pid}）')

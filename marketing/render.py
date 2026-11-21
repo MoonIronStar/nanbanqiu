@@ -37,11 +37,12 @@ def _resolve(v, anchors):
 
 def compose(spec, meta=None):
     random.seed(spec.get('seed', 0))
-    out, anchors = [], {}
+    out, anchors, tops = [], {}, []
     for l in spec['layers']:
         kw = {k: _resolve(v, anchors) for k, v in l.items() if k not in ('a', 'id')}
         if l['a'] == 'headline' and 'lines' not in kw and meta: kw['lines'] = meta['lines']
         asset = REGISTRY[l['a']](**kw)
         out.append(asset.svg)
+        if 'top' in asset.anchors: tops.append(asset.anchors['top'])  # 场景顶部色：高于 4:5 的预设用它补上方
         if 'id' in l: anchors[l['id']] = asset.anchors
-    return page('\n'.join(out))
+    return page('\n'.join(out), spec.get('bg', '#000'), (meta or {}).get('size') or spec.get('size', '4:5'), spec.get('top') or (tops[0] if tops else None))
