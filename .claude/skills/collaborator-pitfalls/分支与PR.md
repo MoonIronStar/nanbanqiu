@@ -1,0 +1,22 @@
+# 协作者踩坑清单 · 分支与PR（按需读；入口见 SKILL.md）
+
+## 十二、叠加 PR 被 squash 后的残枝（11-20，#443/#451/#453→#456；#358→#357）
+- 叠加链里后一个 PR 被 squash 合并，前面的分支就成了「内容已在 main、历史不在」的残枝：再 sync_main 只会冲突，还可能把已被否掉的取向倒灌回来。**接手旧 PR 先做三步**：`git rev-list --count origin/main..origin/<分支>` 看领先数 → `git merge-tree --write-tree origin/main origin/<分支>` 看合进去净改多少 → 只剩几行就挑出自己的那个提交到新分支重放，或直接关并留说明。
+- 超长单行源码（`src/shared/side/*.js`）冲突：取 main 版本 + 脚本重放分支的小改动，别手解冲突标记；重放后必须 `node tools/lint.mjs`（漏一行会少个 `}`，lint 报 scopeManager 空）。
+- **11-20 #475/#478/#485 补充**：① 命令链 `A && B; pr_say …` 里 A 失败后面照跑，交接 / 留言必须放在提交推送成功之后（`sed` 模式含 `#` 时别用 `#` 作分隔符，改 python）；② 图糊先查 `phSrc` 取哪一档（列表卡片曾取 `t` 480 档拉大，改成取原图档）；③ 用旧开关验新功能会把已下线 UI 带回来（`NBQ_SB_FILLS_ON` 带回二级话题），验收前先确认开关范围，价值不明就先问所有者再做；④ main 一动 workflow / gate，放宽无效，`sync_main` 后 tests 必须重跑；叠加 PR 冲突取「两边都留」，再 build + lint + 跑相关单测；⑤ 拖动类交互换位只挪 DOM（`insertBefore`），草稿等松手再存。
+- 前台「草稿」判断要覆盖所有存放处（`text` / 旧图 `pics` / 真上传 `ups`），丢弃统一走 `phDrop`（#462）。沙盒全量 run_all 会被代理拦超时：只跑相关套件 + 交 CI；并行跑偶发 e2e_admin_ops / sb_login 失败，单独重跑再判（浏览器测单跑 `node -r ./tests/lib/preload.js tests/frontend/x.js`（缺 `-r` 会报 `pg.settle is not a function`；`run_all.mjs <名>` 会跑全套，沙盒里超时），单元 `node tests/unit/x.mjs $PWD`，先 `node tools/build.mjs`）。
+- **按字面读约束、卡住前先查数**（11-20，#480）：「在制品 ≤3」只算非草稿 PR（当时为 0），误读成 5 个草稿差点把两行修复挂 24h；本地存储草稿恢复（#472）要注意：服务器若将来清孤儿图，保留时长须 ≥ 草稿窗口 24h，恢复时要重校签名地址（二期）。
+- 列表图 srcset / 懒加载（#488/#489/#490，11-20）：①**懒加载前先有过期地址恢复**：签名地址只有 15–30 分钟，`poll` 不刷新已有帖子的图片地址，页面久放后懒加载 / 重画 / 开详情会 410，恢复 = 图出错 → 读 `/posts/:id` 新地址 → 换 `src`/`srcset`（`phFix`，同条 2 分钟一次）；②`sizes` 只写 CSS 宽（浏览器自己乘 DPR）、**宁宽勿窄**，测试断言「渲染宽 ≤ 声明宽」，`w` 描述符 = 变体真实宽（长边 960 / 1600，不放大，缺宽高不出 srcset）；③「前 N 张不懒加载」按带图卡片计数，列表是按热度排序的；④测试造帖子的时间用 `Date.now()`（`NOW` 常量是 10-14，帖子会被当过期不画）；⑤`gh issue comment` 走 GraphQL 会 403，用 `gh api repos/…/issues/N/comments -F body=@文件`；⑥改完先做变异自检（临时去掉改动，新测试必须红）。⑦叠加 PR 链（A←B←C）上游被压缩合并后下游必冲突：`git merge origin/main`，冲突文件取 main 版再重放自己的小改动；⑧场边阴影种类有预算（design_tokens），新阴影用 `var(--gs)`；⑨列表多请求 `b` 小图，410 断言只数 `-t`/`-f`。
+- 发布页图片交互（#475/#478，11-20）：`<img>` 默认可拖，会打断 pointer 排序，要 `draggable="false"`；新增 CSS 圆角会撞「场边 radii 预算」，用已有值（12px）；话题建议整块受 `NBQ_SB_FILLS_ON` 管，测试里发布页自带话题，浏览器测要先清话题才看得到建议块；`pr_state ready` 只认分支所属会话，被拦就 `git checkout -B <分支> origin/<分支>` 再重跑。
+
+## 十三、串着合 PR / 接手别人分支 / 先查现状（11-20，#499/#500/#503，#501/#502）
+- **动手前先查「主线上是不是已经有了」**：#372 二期清单里的①乐观图块（#450）、③草稿带顺序（#475 `pgEnd`）主线早有，差点重复做；先 grep 现状，只补缺的（测试 / 边界），省一个 PR。
+- **同改一个文件的 PR 要串行**：先合一个，另一个 `bash tools/sync_main.sh`；冲突手解时两边都留（`0070` / `side_real.js` 两个并列测试块、同一行的 `sz` / `lazy` 参数取并集）；推完 CI 重跑约 5 分钟，别在对话里等，`ci_wait.sh` 一次。
+- **草稿 PR 不跑 `tests`**：`pr_merge --check` 报「tests 还没有运行记录」多半是草稿；真机通过后才 `pr_state.sh <号> ready`。
+- **接手另一个分支的 PR**：`pr_state.sh <号> mine` 会拒绝；按提示 `git checkout -B <分支> origin/<分支>` 再 `mine`/`ready`。
+- **勾 PR 描述里的真机项**（所有者在对话里说「真机通过」后）：`gh api repos/SMG562/nanbanqiu/pulls/<号> --jq .body | sed 's/- \[ \] 前台改动：真机/- [x] 前台改动：真机/'` 写临时文件，再 `gh api -X PATCH … -F body=@文件`。
+- **本地单跑测试**：`node -r ./tests/lib/preload.js tests/frontend/side_real.js`（要 `./`，否则缺 `pg.settle`）；全量 `node tests/run_all.mjs --changed=origin/main` 超 10 分钟会转后台，等通知再推。**全量里偶发红先单跑**：`node tests/run_all.mjs --grep=<测试名>`（`--only` 是按套件名，写测试名会跑 0 项还报「全部通过」）；单跑过 + CI 绿 = 并发偶发，同一个测试第二次再出才开提案（#504：`e2e_admin_ops`、`sb_login` 各一次，没开）。
+- **行尾 `//` 注释会吞掉同一行后面的代码**：#504 里 `pg.on('pageerror')` 被吞，「全程没有页面报错」成空测试；写完用 `node --check` 之外，凡改「监听 / 断言」顺手把它故意弄坏一次看测试会不会红。
+- **交接说「未开 PR」不等于没开**：先 `list_pull_requests head=<分支>`（#504 其实已有草稿 #506）；PR 描述门禁：较大风险的 PR 必须有「刷新后还在」「换设备登录还在」两项，纯动效写「不涉及用户数据」并勾上，别硬造真机步骤。
+- **GitHub 工具别混用**：关 PR 用 `update_pull_request`，`issue_write update` 会覆盖**整个正文**（#504 误覆盖，靠正文右上角「Last edited by ▾」→ 最早一版找回；粘贴会带 `[+]` / `[/+]` diff 标记，要清掉）。动手前先 `get` 一次看它是 Issue 还是 PR；改正文前先把原文存到临时文件。
+- **动效 PR 必须出真实截图**：`overflow:hidden` 的 flex 子项被压扁、浅色主题下暖白不可见，计时和读代码都发现不了（见 `docs/design/列表入场编排.md` §七）。
