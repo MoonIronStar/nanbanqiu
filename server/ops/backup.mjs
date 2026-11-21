@@ -2,7 +2,7 @@
 //   日常备份：Supabase 每日自动备份 + 时间点恢复（PITR，付费附加项，建议开）；另外每天用 dump() 导一份加密的逻辑备份放到别处（异地、另一个账号）
 //   每月演练：drill() = 导出 → 加密 → 解密 → 恢复到一个新库 → 逐表对数 → ops_verify() 自检 → 记进 ops_drills（后台「系统状态」看「恢复演练」一项）
 //   加密：AES-256-GCM，密钥 32 字节（base64，放在密码管理器里，和备份分开放）；文件 = "NBQB1" + 12 字节 IV + 密文 + 16 字节校验
-//   命令：node server/ops/backup.mjs drill <源库连接串> <演练库连接串>   （环境变量 NBQ_BACKUP_KEY、NBQ_PGBIN）
+//   命令：node server/ops/backup.mjs dump|check（每日备份，见 smoke.yml）· drill <源库连接串> <演练库连接串>   （环境变量 NBQ_BACKUP_KEY、NBQ_PGBIN）
 import crypto from 'crypto'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { execFileSync, spawnSync } from 'child_process';
 import { pipeline } from 'stream/promises'; import { pathToFileURL } from 'url';
 
@@ -84,9 +84,14 @@ export async function drill({ pg, source, target, key, pgbin, env, workdir = os.
 // 启动判断：目录含中文时 import.meta.url 带 %E5… 编码而 argv 原样，不能直接字符串比较（#473，曾静默退出）
 const isMain = (() => { try { return import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href } catch { return false } })();
 if (isMain) {
-  const [, , cmd, src, dst] = process.argv;
-  if (cmd !== 'drill' || !src || !dst) { console.log('用法：node server/ops/backup.mjs drill <源库连接串> <演练库连接串>（环境变量 NBQ_BACKUP_KEY、NBQ_PGBIN；本机演练从 Supabase 源库恢复加 NBQ_RESTORE_SKIP_PLATFORM=1）'); process.exit(2) }
+  const [, , cmd, src, dst] = process.argv, pgbin = process.env.NBQ_PGBIN;
+  // 每日备份（#527 后续，11-22）：dump 导出并加密成文件；check 解密后用 pg_restore -l 验结构（不连任何库）。定时任务在 smoke.yml 的 backup job
+  if (cmd === 'dump' && src && dst) { console.log('dump_bytes', await dump(src, dst, process.env.NBQ_BACKUP_KEY, { pgbin })); process.exit(0) }
+  if (cmd === 'check' && src) {
+    const tmp = src + '.chk'; try { await decryptFile(src, tmp, process.env.NBQ_BACKUP_KEY); const n = execFileSync(bin('pg_restore', pgbin), ['-l', tmp], { maxBuffer: 64 << 20 }).toString().split('\n').filter(l => l && !l.startsWith(';')).length; console.log('check_entries', n); process.exit(n > 50 ? 0 : 1) } finally { fs.rmSync(tmp, { force: true }) }
+  }
+  if (cmd !== 'drill' || !src || !dst) { console.log('用法：node server/ops/backup.mjs drill <源库连接串> <演练库连接串>（环境变量 NBQ_BACKUP_KEY、NBQ_PGBIN；本机演练从 Supabase 源库恢复加 NBQ_RESTORE_SKIP_PLATFORM=1）；另有 dump <库连接串> <输出文件> 与 check <备份文件>'); process.exit(2) }
   const { default: pg } = await import('pg');
-  const r = await drill({ pg, source: src, target: dst, key: process.env.NBQ_BACKUP_KEY, pgbin: process.env.NBQ_PGBIN, skipPlatform: process.env.NBQ_RESTORE_SKIP_PLATFORM === '1' });
+  const r = await drill({ pg, source: src, target: dst, key: process.env.NBQ_BACKUP_KEY, pgbin, skipPlatform: process.env.NBQ_RESTORE_SKIP_PLATFORM === '1' });
   process.exit(r.ok ? 0 : 1);
 }

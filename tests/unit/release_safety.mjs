@@ -94,7 +94,7 @@ for (const k of alertKeys) T(`⑤ 手册里的报警键 ${k} 在服务端 / 库�
   T('⑤ version.json 含 sha / schema / migrations / built（线上核对版本用）', ['sha', 'schema', 'migrations', 'built'].every(k => new RegExp('\\b' + k + '\\b').test(body)), body); }
 
 // ⑥ 发布标记（#514 T3）：smoke.yml 冒烟通过后在 main 打 deploy-<日期>-<7位提交号>；只在 push 且成功时、同提交不重复、仅该 job 有写权限
-{ const y = rd('.github/workflows/smoke.yml'), st = y.slice(y.indexOf('打发布标记'));
+{ const y = rd('.github/workflows/smoke.yml'), st = y.slice(y.indexOf('打发布标记'), y.indexOf('\n  backup:'));   // 只看 smoke job；后面的 backup job（每日备份，11-22）是另一个 job
   T('⑥ 发布标记步骤：仅 push 且 success() 才跑', /if: github\.event_name == 'push' && success\(\)/.test(st));
   T('⑥ 发布标记：同提交已有标记就跳过（ls-remote）', /ls-remote --tags origin/.test(st) && /deploy-\*-\$short/.test(st));
   T('⑥ 发布标记名 deploy-<UTC日期>-<7位提交号>', /tag="deploy-\$\(date -u \+%Y%m%d\)-\$short"/.test(st) && /short=\$\{GITHUB_SHA::7\}/.test(st));
