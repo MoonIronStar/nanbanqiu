@@ -47,6 +47,16 @@ for (const p of posters()) {
   FILES[`materials/img/${posterName(p)}.webp`] = `marketing/img/${posterName(p)}.webp`;
   FILES[`materials/thumb/${posterName(p)}.webp`] = `marketing/thumb/${posterName(p)}.webp`;
 }
+// 空状态图标（marketing/icons/*.svg，表格在该目录 README.md）：和海报同页浏览，编号从 1001 起
+export function iconItems() {
+  try {
+    const rd = path.join(ROOT, 'marketing', 'icons', 'README.md');
+    return fs.readFileSync(rd, 'utf8').split('\n').map(l => l.split('|').map(x => x.trim())).filter(c => /^mao-[\w-]+$/.test(c[1] || '') && fs.existsSync(path.join(ROOT, 'marketing', 'icons', c[1] + '.svg')))
+      .map((c, i) => ({ id: 1001 + i, f: c[1], icon: true, title: c[3].replace(/。$/, ''), lines: [c[3], c[4]], style: ['空状态图标'], tone: '小毛', demo: false, concept: c[2], use: '现有位置：' + c[5] }));
+  } catch { return [] }
+}
+for (const p of iconItems()) FILES[`materials/icons/${p.f}.svg`] = `marketing/icons/${p.f}.svg`;
+export function posterStatus() { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'marketing', 'status.json'), 'utf8')) } catch { return {} } }
 // 代码里最新的数据库迁移（文件名去掉 .sql）；线上库执行到的版本要等于它（/api/version 的 schema.latest）
 export function migrations() { try { return fs.readdirSync(path.join(ROOT, 'server', 'migrations')).filter(f => f.endsWith('.sql') && !f.startsWith('_')).sort().map(f => f.replace(/\.sql$/, '')) } catch { return [] } }
 export const latestMigration = () => migrations().pop() || null;
@@ -106,8 +116,8 @@ a small{color:var(--mut);font-weight:400}a:hover{border-color:var(--g)}
 </main></body></html>
 `;
 }
-export function materialsHTML(list, sha, when) {
-  const data = list.map(p => ({ id: p.id, f: posterName(p), title: p.title, lines: p.lines, style: p.style, tone: p.tone, demo: !!p.demo, concept: p.concept, use: p.use }));
+export function materialsHTML(list, sha, when, icons = iconItems(), status = posterStatus()) {
+  const data = [...list.map(p => ({ id: p.id, f: posterName(p), st: status[p.id] || '', size: p.size, title: p.title, lines: p.lines, style: p.style, tone: p.tone, demo: !!p.demo, concept: p.concept, use: p.use })), ...icons.map(p => ({ ...p, size: '1:1' }))];
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -126,7 +136,7 @@ h1{margin:0 0 4px;font-size:22px;color:var(--g)}.note{margin:0 0 14px;color:var(
 .card{display:block;width:100%;padding:0;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .card .im{position:relative;aspect-ratio:4/5;border-radius:14px;overflow:hidden;background:#dfe5e0;box-shadow:0 1px 3px rgba(16,24,40,.12)}
 .card img{width:100%;height:100%;object-fit:cover;display:block}
-.card .bd{position:absolute;right:8px;top:8px;background:rgba(255,255,255,.92);color:#8A5A00;font-size:11px;border-radius:999px;padding:1px 8px}
+.card .bd.st{right:auto;left:8px;background:rgba(11,59,42,.88);color:#C6EA3D}.card .im.ic{background:#fff}.card .bd{position:absolute;right:8px;top:8px;background:rgba(255,255,255,.92);color:#8A5A00;font-size:11px;border-radius:999px;padding:1px 8px}
 .card b{display:block;margin-top:8px;font-size:14px}.card small{color:var(--mut);font-size:12px}
 #lb{position:fixed;inset:0;z-index:10;background:rgba(8,18,14,.96);color:#fff;display:none;flex-direction:column}
 #lb.on{display:flex}#lb .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px 12px 4px}
@@ -137,8 +147,8 @@ h1{margin:0 0 4px;font-size:22px;color:var(--g)}.note{margin:0 0 14px;color:var(
 #lb .bar button,#lb .bar a{flex:1;text-align:center;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;border-radius:12px;padding:10px 0;font:inherit;font-size:14px;text-decoration:none;cursor:pointer}
 #lb .bar a{background:var(--lime);border-color:var(--lime);color:#0B3B2A;font-weight:600;flex:1.4}
 </style></head><body>
-<header><a class="back" href="index.html">← 预览首页</a><h1>宣传物料</h1>
-<p class="note">${data.length} 张海报 · 点开看大图，长按或「保存大图」存到手机 · 带「示意」的海报里，时间、人数、位置只是排版示例${sha ? ` · 提交 ${esc(sha)}` : ''}${when ? ` · ${esc(when)}` : ''}</p>
+<header><a class="back" href="index.html">← 预览首页</a><h1>宣传物料与素材索引</h1>
+<p class="note">${list.length} 张海报 + ${icons.length} 个空状态图标 · 按标签筛选 · 点开看大图，长按或「保存大图」存到手机 · 带「示意」的海报里，时间、人数、位置只是排版示例${sha ? ` · 提交 ${esc(sha)}` : ''}${when ? ` · ${esc(when)}` : ''}</p>
 <div class="chips" id="chips"></div></header>
 <main><div class="grid" id="grid"></div></main>
 <div id="lb" role="dialog" aria-modal="true" aria-label="海报大图"><div class="stage"><img id="lbimg" alt=""></div>
@@ -152,9 +162,9 @@ let flt='全部',cur=-1;
 const tags=['全部',...[...new Set(D.flatMap(p=>[p.tone,...p.style]))]];
 tags.forEach(t=>{const b=el('button','',t);b.type='button';b.setAttribute('aria-pressed',t==='全部');b.onclick=()=>{flt=t;[...$('chips').children].forEach(c=>c.setAttribute('aria-pressed',c.textContent===t));draw()};$('chips').append(b)});
 const vis=()=>D.filter(p=>flt==='全部'||p.tone===flt||p.style.includes(flt));
-function draw(){const g=$('grid');g.textContent='';vis().forEach(p=>{const c=el('button','card');c.type='button';const im=el('div','im'),i=new Image();if(p.size){const z=p.size.split(':');im.style.aspectRatio=z[0]+'/'+z[1]}i.src='materials/thumb/'+p.f+'.webp';i.alt=p.title;i.loading='lazy';im.append(i);if(p.demo)im.append(el('span','bd','示意'));c.append(im,el('b','',p.title),el('small','',p.tone+' · '+p.style.join(' / ')));c.onclick=()=>open(p.id);g.append(c)})}
+function draw(){const g=$('grid');g.textContent='';vis().forEach(p=>{const c=el('button','card');c.type='button';const im=el('div','im'),i=new Image();if(p.size){const z=p.size.split(':');im.style.aspectRatio=z[0]+'/'+z[1]}if(p.icon){im.classList.add('ic');i.style.objectFit='contain'}i.src=p.icon?'materials/icons/'+p.f+'.svg':'materials/thumb/'+p.f+'.webp';i.alt=p.title;i.loading='lazy';im.append(i);if(p.demo)im.append(el('span','bd','示意'));if(p.st)im.append(el('span','bd st',p.st));c.append(im,el('b','',p.title),el('small','',p.tone+' · '+p.style.join(' / ')));c.onclick=()=>open(p.id);g.append(c)})}
 function open(id){const v=vis();cur=v.findIndex(p=>p.id===id);if(cur<0)return;show();$('lb').classList.add('on');document.body.style.overflow='hidden'}
-function show(){const p=vis()[cur];$('lbimg').src='materials/img/'+p.f+'.webp';$('lbimg').alt=p.title;$('lbt').textContent=String(p.id).padStart(2,'0')+' · '+p.title;$('lbl').textContent='文案：'+p.lines.join('');$('lbc').textContent='创意：'+p.concept;$('lbu').textContent='用途：'+p.use;$('lbd').textContent=p.demo?'示意内容：图里的时间、人数、位置只是排版示例，不是真实数据':'';$('dl').href='materials/img/'+p.f+'.webp';$('dl').setAttribute('download','南伴球-'+p.title+'.webp');history.replaceState(null,'','#'+String(p.id).padStart(2,'0'))}
+function show(){const p=vis()[cur];$('lbimg').src=p.icon?'materials/icons/'+p.f+'.svg':'materials/img/'+p.f+'.webp';$('lbimg').alt=p.title;$('lbt').textContent=String(p.id).padStart(2,'0')+' · '+p.title;$('lbl').textContent='文案：'+p.lines.join('');$('lbc').textContent='创意：'+p.concept;$('lbu').textContent='用途：'+p.use;$('lbd').textContent=p.demo?'示意内容：图里的时间、人数、位置只是排版示例，不是真实数据':'';$('dl').href=p.icon?'materials/icons/'+p.f+'.svg':'materials/img/'+p.f+'.webp';$('dl').setAttribute('download','南伴球-'+p.title+(p.icon?'.svg':'.webp'));history.replaceState(null,'','#'+String(p.id).padStart(2,'0'))}
 function step(d){const n=vis().length;cur=(cur+d+n)%n;show()}
 function shut(){$('lb').classList.remove('on');document.body.style.overflow='';history.replaceState(null,'',location.pathname+location.search)}
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('close').onclick=shut;
