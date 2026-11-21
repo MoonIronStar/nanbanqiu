@@ -56,7 +56,9 @@ def render(selected, hires, review_png):
     warns = {}
     os.makedirs(IMG, exist_ok=True); os.makedirs(THUMB, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
-        b = p.chromium.launch()
+        # 容器里 pip 的 playwright 与预装浏览器版本对不上：有预装就直接指过去
+        _pre = '/opt/pw-browsers/chromium'
+        b = p.chromium.launch(executable_path=_pre, args=['--no-sandbox']) if os.path.exists(_pre) else p.chromium.launch()
         pg = b.new_page(viewport={'width': lib.W, 'height': lib.H}, device_scale_factor=1)
         pg_hi = b.new_page(viewport={'width': lib.W, 'height': lib.H}, device_scale_factor=1.5) if hires else None
         for pid, (meta, mod) in selected.items():
