@@ -8,6 +8,14 @@ import math
 import random
 
 W, H = 1080, 1350
+# 尺寸预设（#518 第 3 步）：宽都是 1080。海报内容仍按 4:5 的 1080×1350 画布设计；更高的预设把这块画布贴底、上方补 top 色（天空 / 深色底），
+# 字和图的位置不用重算。要真正重排版式的海报，自己在 spec 里按 SIZES 取高度。
+SIZES = {'4:5': (1080, 1350), '3:4': (1080, 1440), '9:16': (1080, 1920)}
+
+
+def size_of(name='4:5'):
+    if name not in SIZES: raise KeyError(f'没有这个尺寸预设：{name}（有 {"、".join(SIZES)}）')
+    return SIZES[name]
 SERIF = "'Noto Serif CJK SC','Noto Serif CJK TC','Noto Serif CJK KR',serif"
 SANS = "'Noto Sans CJK SC','Noto Sans CJK TC','Noto Sans CJK KR',sans-serif"
 
@@ -108,10 +116,13 @@ def persp(t, x0n, x1n, y_near, y_far, x0f, x1f):
     return y, x0n + (x0f - x0n) * t, x1n + (x1f - x1n) * t
 
 
-def page(body, bg="#000"):
-    """把 SVG 内容包成可渲染的网页（带 COMMON 滤镜）。"""
+def page(body, bg="#000", size='4:5', top=None):
+    """把 SVG 内容包成可渲染的网页（带 COMMON 滤镜）。size 取 SIZES 的键；高于 4:5 时内容贴底，上方用 top（默认 bg）补满。"""
+    w, h = size_of(size); dy = h - H
+    if dy:
+        body = f'<rect width="{w}" height="{dy + 2}" fill="{top or bg}"/><g transform="translate(0 {dy})">{body}</g>'
     return f'''<!doctype html><meta charset="utf-8"><style>html,body{{margin:0;background:{bg}}}svg{{display:block}}</style>
-<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}"><defs>{COMMON}</defs>{body}</svg>'''
+<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{COMMON}</defs>{body}</svg>'''
 
 
 def moon(id, cx, cy, r, seed=1, glow=1.0, light=(-.45, -.55)):

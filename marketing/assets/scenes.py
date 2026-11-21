@@ -22,7 +22,7 @@ def sunset_hills(sun=(540, 830), ground=1100):
 <path d="M0 930 Q300 880 580 935 T1080 915 V1350 H0 Z" fill="#6FA58A"/>
 <path d="M0 985 Q320 945 640 990 T1080 975 V1350 H0 Z" fill="#8CC27A"/>
 <path d="M0 1040 Q300 1010 560 1040 T1080 1030 V1350 H0 Z" fill="#B5DA86"/>''',
-             ground=ground, light=sun, safe=(80, 100, 1000, 600))
+             ground=ground, light=sun, safe=(80, 100, 1000, 600), top='#1F5F66')
 
 
 @layer
@@ -39,7 +39,7 @@ def night_glow(top='#14503B', mid='#2B6F4E', bot='#0A2A1E', glow=(540, 700), gro
 <rect width="{W}" height="{H}" fill="url(#bgnight)"/>
 <circle cx="{glow[0]}" cy="{glow[1]}" r="330" fill="#FFD98A" opacity=".28" filter="url(#bl60)"/>
 <ellipse cx="540" cy="{ground}" rx="400" ry="34" fill="#000" opacity=".45" filter="url(#bl28)"/>''',
-             ground=ground, light=glow, safe=(80, 100, 1000, 560))
+             ground=ground, light=glow, safe=(80, 100, 1000, 560), top=top)
 
 
 @layer
@@ -62,4 +62,4 @@ def night_court(net_y=742):
 <g clip-path="url(#nc)">{mesh}<g opacity=".15">{''.join(f'<path d="M0 {y} H1080" stroke="#E6F0E9" stroke-width="2"/>' for y in range(830, 1190, 40))}</g></g>
 <rect x="0" y="790" width="1080" height="400" fill="url(#fd)"/><rect x="0" y="{net_y}" width="1080" height="56" fill="#F4F7F2"/><rect x="0" y="796" width="1080" height="10" fill="#000" opacity=".3"/>
 <path d="M0 {net_y} H1080" stroke="#fff" stroke-width="3"/>''',
-             ground=net_y, light=(540, 0), safe=(80, 100, 1000, 560))
+             ground=net_y, light=(540, 0), safe=(80, 100, 1000, 560), top='#2C7B5A')
