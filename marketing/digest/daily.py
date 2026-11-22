@@ -4,8 +4,8 @@
 import json, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 LAYOUTS = {0: 'none', 1: 'featured', 3: 'featured', 4: 'timetable', 10: 'timetable', 11: 'treasure', 40: 'treasure', 41: 'treasure'}
-SKIN = 'paper'   # 待所有者在 paper / night / court 里选定（样稿 D29–D31）
-JOBS = {'featured': ['featured:dark', 'featured:light'], 'timetable': ['timetable:dark', 'timetable:light'], 'treasure': ['treasure:' + SKIN]}   # 寻宝图只出选定的一套皮肤
+SKINS = ['paper', 'night']
+JOBS = {'featured': ['featured:dark', 'featured:light'], 'timetable': ['timetable:dark', 'timetable:light'], 'treasure': ['treasure:' + k for k in SKINS]}   # 寻宝图两套都出（所有者 11-22 定 D29 纸本 + D30 夜图为默认，发帖时二选一）
 def layout(n): return 'none' if n <= 0 else 'featured' if n <= 3 else 'timetable' if n <= 10 else 'treasure'
 if sys.argv[1:] == ['--test']:
     bad = {n: layout(n) for n, w in LAYOUTS.items() if layout(n) != w}

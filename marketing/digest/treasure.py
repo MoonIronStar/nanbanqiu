@@ -1,5 +1,5 @@
 """明日寻宝图（ADR 0018 PR 4）：真实墨尔本底图（base_melb.json，build_base.py 生成）+ 球场钉 + 标签避让。
-三套皮肤：treasure:paper 纸本手绘 · treasure:night 深绿夜图 · treasure:court 球场地（整座城是一块硬地场）。
+两套皮肤（所有者 11-22 定为默认）：treasure:paper 纸本手绘 · treasure:night 深绿夜图。其余 9 个备选方向见 proto/README.md；球场地（D31）已否决。
 投影 / 聚合 / 避让是纯函数（treasure_test.py 单测，不需要浏览器）；DIGEST_SNAPSHOT 有真快照就用，否则演示数据。"""
 from common import *
 import math, json, os, random
@@ -99,7 +99,6 @@ SUBURBS = [('CBD', 144.963, -37.812), ('RICHMOND', 145.003, -37.822), ('ST KILDA
 SKINS = {
     'paper': dict(bg='#F6EBD3', sea='#CFE0D2', land='#F6EBD3', ink=C['deep'], line='#7E9B8B', river='#8DB5A5', accent=CLAY, name=C['deep'], info=CLAY, halo='#F6EBD3', gop=.26, light=True, foot=C['deep'], head=(C['deep'], CLAY)),
     'night': dict(bg='#0A3426', sea='#072A1E', land='#12503B', ink='#E9F4D8', line='#2E7A5C', river='#4FA27F', accent=C['lime'], name='#F7EBD6', info=C['lime'], halo='#0A3426', gop=.20, light=False, foot='#05241A', head=('#F7EBD6', C['lime'])),
-    'court': dict(bg='#1D6F8E', sea='#17607C', land='#2F8F6A', ink='#FFFFFF', line='#FFFFFF', river='#A9D8E4', accent=C['lime'], name='#FFFFFF', info=C['lime'], halo='#256F52', gop=.16, light=False, foot='#0B3B2A', head=('#FFFFFF', C['lime'])),
 }
 def sm(pts, close=False):
     """折线 → 平滑贝塞尔（手绘感）；点已是像素。"""
@@ -127,16 +126,14 @@ def svg(skin='paper'):
     river = sm(pl(clipped(BASE['yarra'], 400)))
     g = BASE['cbd']; x0, x1 = P(g['ns'][0], 0)[0], P(g['ns'][-1], 0)[0]; y0, y1 = P(0, g['ew'][0])[1], P(0, g['ew'][-1])[1]
     grid = ''.join(f'M{x0:.1f} {P(0, la)[1]:.1f}H{x1:.1f}' for la in g['ew']) + ''.join(f'M{P(lo, 0)[0]:.1f} {y0:.1f}V{y1:.1f}' for lo in g['ns'])
-    waves = ''.join(f'<path d="M{x} {y} q8 -6 16 0 t16 0" fill="none" stroke="{ink}" stroke-opacity=".18" stroke-width="1.5"/>' for x, y in [(random.randint(30, 560), random.randint(900, 1280)) for _ in range(34)] if y > P(144.90, -37.855)[1] + 60 + (x - 30) * 1.2) if skin != 'court' else ''
+    waves = ''.join(f'<path d="M{x} {y} q8 -6 16 0 t16 0" fill="none" stroke="{ink}" stroke-opacity=".18" stroke-width="1.5"/>' for x, y in [(random.randint(30, 560), random.randint(900, 1280)) for _ in range(34)] if y > P(144.90, -37.855)[1] + 60 + (x - 30) * 1.2)
     b = f'<rect width="{W}" height="{H}" fill="{S["sea"] if skin != "paper" else S["bg"]}"/>'
     if skin == 'paper': b += f'<rect y="{MAP[1] - 60}" width="{W}" height="{MAP[3] - MAP[1] + 120}" fill="{S["sea"]}"/>'
     b += f'<g filter="url(#rough2)">{depth}{waves}{land}'
-    b += f'<g stroke="{S["line"]}" stroke-opacity="{.5 if skin == "paper" else .55}" stroke-width="{1.1 if skin != "court" else 1.5}" fill="none" stroke-dasharray="{"" if skin != "court" else "none"}">{burbs}</g>'
-    b += f'<path d="{river}" fill="none" stroke="{S["river"]}" stroke-width="{9 if skin != "court" else 7}" stroke-linecap="round" stroke-linejoin="round"/>'
+    b += f'<g stroke="{S["line"]}" stroke-opacity="{.5 if skin == "paper" else .55}" stroke-width="1.1" fill="none">{burbs}</g>'
+    b += f'<path d="{river}" fill="none" stroke="{S["river"]}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>'
     if skin == 'paper': b += f'<path d="{river}" fill="none" stroke="{ink}" stroke-opacity=".3" stroke-width="1.1"/>'
     b += f'<path d="{grid}" stroke="{ink if skin == "paper" else S["accent"]}" stroke-opacity=".45" stroke-width="1.3" fill="none"/>{coast}</g>'
-    if skin == 'court':   # 球场线：双打边线 + 发球线，把整座城市罩成一块场地
-        b += f'<g fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3"><rect x="24" y="{MAP[1] + 14}" width="{W - 48}" height="{MAP[3] - MAP[1] - 28}"/><path d="M24 {(MAP[1] + MAP[3]) / 2:.0f}H{W - 24}" stroke-opacity=".28"/></g>'
     # —— 钉子 / 标签 ——
     pins = cluster(near)
     def info(p): return f'{p["g"]} 局 · 缺 {p["s"]} 位'

@@ -1084,7 +1084,106 @@
   },
   {
    "f": "P121.webp",
-   "title": "P121 neg · 信息流对比",
+   "title": "P121 tr2 · 拼图",
+   "lines": "",
+   "concept": "批次 tr2：寻宝图新方向①：航海藏宝图 / 热度地形 / 层叠纸雕 / 点阵（待深化）",
+   "use": "过程稿；原图 marketing/digest/过程稿/digest/tr2/_对比.jpg",
+   "demo": true,
+   "size": "1080:375"
+  },
+  {
+   "f": "P122.webp",
+   "title": "P122 tr2 · 层叠纸雕",
+   "lines": "",
+   "concept": "批次 tr2：寻宝图新方向①：航海藏宝图 / 热度地形 / 层叠纸雕 / 点阵（待深化）",
+   "use": "过程稿；原图 marketing/digest/过程稿/digest/tr2/层叠纸雕.jpg",
+   "demo": true,
+   "size": "1080:1440"
+  },
+  {
+   "f": "P123.webp",
+   "title": "P123 tr2 · 点阵",
+   "lines": "",
+   "concept": "批次 tr2：寻宝图新方向①：航海藏宝图 / 热度地形 / 层叠纸雕 / 点阵（待深化）",
+   "use": "过程稿；原图 marketing/digest/过程稿/digest/tr2/点阵.jpg",
+   "demo": true,
+   "size": "1080:1440"
+  },
+  {
+   "f": "P124.webp",
+   "title": "P124 tr2 · 热度地形",
+   "lines": "",
+   "concept": "批次 tr2：寻宝图新方向①：航海藏宝图 / 热度地形 / 层叠纸雕 / 点阵（待深化）",
+   "use": "过程稿；原图 marketing/digest/过程稿/digest/tr2/热度地形.jpg",
+   "demo": true,
+   "size": "1080:1440"
+  },
+  {
+   "f": "P125.webp",
+   "title": "P125 tr2 · 航海藏宝图",
+   "lines": "",
+   "concept": "批次 tr2：寻宝图新方向①：航海藏宝图 / 热度地形 / 层叠纸雕 / 点阵（待深化）",
+   "use": "过程稿；原图 marketing/digest/过程稿/digest/tr2/航海藏宝图.jpg",
+   "demo": true,
+   "size": "1080:1440"
+  },
+  {
+   "f": "P126.webp",
+   "title": "P126 tr3 · 拼图",
+   "lines": "",
+   "concept": "批次 tr3：寻宝图新方向②：荧光满版 / 球即地图 / 剪贴拼贴 / 等距沙盘 / 巨字（待深化）",
+   "use": "过程稿；原图 marketing/digest/过程稿/digest/tr3/_对比.jpg",
+   "demo": true,
+   "size": "1080:284"
+  },
+  {
+   "f": "P127.webp",
+   "title": "P127 tr3 · 剪贴拼贴",
+   "lines": "",
+   "concept": "批次 tr3：寻宝图新方向②：荧光满版 / 球即地图 / 剪贴拼贴 / 等距沙盘 / 巨字（待深化）",
+   "use": "过程稿；原图 marketing/digest/过程稿/digest/tr3/剪贴拼贴.jpg",
+   "demo": true,
+   "size": "1080:1440"
+  },
+  {
+   "f": "P128.webp",
+   "title": "P128 tr3 · 巨字",
+   "lines": "",
+   "concept": "批次 tr3：寻宝图新方向②：荧光满版 / 球即地图 / 剪贴拼贴 / 等距沙盘 / 巨字（待深化）",
+   "use": "过程稿；原图 marketing/digest/过程稿/digest/tr3/巨字.jpg",
+   "demo": true,
+   "size": "1080:1440"
+  },
+  {
+   "f": "P129.webp",
+   "title": "P129 tr3 · 球即地图",
+   "lines": "",
+   "concept": "批次 tr3：寻宝图新方向②：荧光满版 / 球即地图 / 剪贴拼贴 / 等距沙盘 / 巨字（待深化）",
+   "use": "过程稿；原图 marketing/digest/过程稿/digest/tr3/球即地图.jpg",
+   "demo": true,
+   "size": "1080:1440"
+  },
+  {
+   "f": "P130.webp",
+   "title": "P130 tr3 · 等距沙盘",
+   "lines": "",
+   "concept": "批次 tr3：寻宝图新方向②：荧光满版 / 球即地图 / 剪贴拼贴 / 等距沙盘 / 巨字（待深化）",
+   "use": "过程稿；原图 marketing/digest/过程稿/digest/tr3/等距沙盘.jpg",
+   "demo": true,
+   "size": "1080:1440"
+  },
+  {
+   "f": "P131.webp",
+   "title": "P131 tr3 · 荧光满版",
+   "lines": "",
+   "concept": "批次 tr3：寻宝图新方向②：荧光满版 / 球即地图 / 剪贴拼贴 / 等距沙盘 / 巨字（待深化）",
+   "use": "过程稿；原图 marketing/digest/过程稿/digest/tr3/荧光满版.jpg",
+   "demo": true,
+   "size": "1080:1440"
+  },
+  {
+   "f": "P132.webp",
+   "title": "P132 neg · 信息流对比",
    "lines": "",
    "concept": "批次 neg：反例：故意做坏、验证出图检查会报错（不是可用稿）",
    "use": "过程稿；原图 marketing/digest/过程稿/digest/neg/_feed.jpg",
@@ -1092,8 +1191,8 @@
    "size": "600:800"
   },
   {
-   "f": "P122.webp",
-   "title": "P122 neg · chalk4-notes-fair",
+   "f": "P133.webp",
+   "title": "P133 neg · chalk4-notes-fair",
    "lines": "",
    "concept": "批次 neg：反例：故意做坏、验证出图检查会报错（不是可用稿）",
    "use": "过程稿；原图 marketing/digest/过程稿/digest/neg/chalk4-notes-fair.jpg",
@@ -1101,8 +1200,8 @@
    "size": "1080:1440"
   },
   {
-   "f": "P123.webp",
-   "title": "P123 neg · chalk4-seats-guofeng",
+   "f": "P134.webp",
+   "title": "P134 neg · chalk4-seats-guofeng",
    "lines": "",
    "concept": "批次 neg：反例：故意做坏、验证出图检查会报错（不是可用稿）",
    "use": "过程稿；原图 marketing/digest/过程稿/digest/neg/chalk4-seats-guofeng.jpg",
@@ -1110,8 +1209,8 @@
    "size": "1080:1440"
   },
   {
-   "f": "P124.webp",
-   "title": "P124 neg · editorial-noir",
+   "f": "P135.webp",
+   "title": "P135 neg · editorial-noir",
    "lines": "",
    "concept": "批次 neg：反例：故意做坏、验证出图检查会报错（不是可用稿）",
    "use": "过程稿；原图 marketing/digest/过程稿/digest/neg/editorial-noir.jpg",
@@ -1119,8 +1218,8 @@
    "size": "1080:1440"
   },
   {
-   "f": "P125.webp",
-   "title": "P125 neg · timetable-dark",
+   "f": "P136.webp",
+   "title": "P136 neg · timetable-dark",
    "lines": "",
    "concept": "批次 neg：反例：故意做坏、验证出图检查会报错（不是可用稿）",
    "use": "过程稿；原图 marketing/digest/过程稿/digest/neg/timetable-dark.jpg",
