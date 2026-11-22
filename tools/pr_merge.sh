@@ -6,7 +6,7 @@
 # 核对：① PR 打开着、目标是 main；② main 是 PR 提交的祖先（能快进；不能就先 rebase 到最新 main 再推，等测试重跑）；
 #   ③ 这个提交的 tests-fast、tests 都通过（没跑完 / 失败 / 取消都不行）；
 #   ④ 动到了 schema.sql 或 server/migrations：db-parity 在库结构最后一次改动之后跑过且通过（迁移先在正式库跑；只多合并 main 不作废）；
-#   ⑤ PR 描述有「入口清单」，较大风险的 PR 真机两项（刷新后还在 / 换设备登录还在）已勾（tools/pr_body_check.mjs --merge）；
+#   ⑤ PR 描述有「入口清单」，较大风险的 PR 真机两项（刷新后还在 / 换设备登录还在）已勾（tools/pr_body_check.mjs --merge）；较大风险遇墨尔本周四—周日 = 冻结，描述写「冻结放行：原因」才过（ADR 0016）；
 #   ⑥ 本地工作区干净（不会把没提交的东西当成测过的）。
 #   ⑦ 级别（ADR 0010，tools/decision_card.mjs 按 CODEOWNERS 判定）：改了红线 → 只有所有者能合；需独立复核的路径 → PR 上要有「独立复核：通过 <提交号前 7 位>」留言；其余自助合并。
 #   所有者：快进推 main（绕过规则，提交号不变）；main 前进但 tools/merge_drift.sh 判可放宽时，所有者也走下面的压缩合并（11-11）。协作者：不能直推 main，改用 REST 压缩合并（带 sha 守卫，只合测过的那个提交）；主分支会重跑一次测试。
