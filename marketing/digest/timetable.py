@@ -10,13 +10,14 @@ GAMES = [  # 开始, 结束, 球场短名, 区, 类型, 水平下限, 上限, �
     ('18:30', '20:30', 'Melbourne Park', 'Melbourne', 'd', 3.5, 4.5, 2, '场地已订', 'Wy3k'),
     ('19:00', '21:00', 'Doncaster TC', 'Doncaster', 'd', 2.5, 3.5, 2, '新手友好', 'Jf6s'),
 ]
+if SNAP: GAMES = snap_games(SNAP)   # 真快照覆盖示意数据
 SECTIONS = [('上午', 'MORNING', 0, 12), ('下午', 'AFTERNOON', 12, 17), ('晚上', 'EVENING', 17, 24)]
 THEMES = {
     'dark':  dict(bg='radial-gradient(120% 90% at 25% 0%, #11523B 0%, #0B3B2A 55%, #05241A 100%)', ink='#F7EBD6', accent='#C6EA3D', mute='rgba(247,235,214,.55)', line='rgba(247,235,214,.12)', chip='#C6EA3D', chipInk='#0B3B2A', grain='overlay', gop=.14, dot='rgba(247,235,214,.28)'),
     'light': dict(bg='linear-gradient(180deg,#F8EEDA 0%,#F1E2C3 100%)', ink='#0B3B2A', accent='#C2410C', mute='rgba(11,59,42,.58)', line='rgba(11,59,42,.12)', chip='#0B3B2A', chipInk='#C6EA3D', grain='multiply', gop=.20, dot='rgba(11,59,42,.18)'),
 }
 def spots(): return sum(CAP[g[4]] - g[7] for g in GAMES)
-EXPECT = lambda: [f'{spots()}个空位', f'{len(GAMES)}局在找人', '7Kq2']        # 数字核对：图里必须读得出这些
+EXPECT = lambda: [f'{spots()}个空位', f'{len(GAMES)}局在找人', GAMES[0][9]]        # 数字核对：图里必须读得出这些
 
 HEADLINE = lambda: (str(spots()), 'h1 .num')     # 标题里的空位数：按它在页面上的实际位置截图 OCR
 
@@ -34,7 +35,7 @@ def html(theme='dark'):
             meta = ' · '.join(x for x in (sb, TYPE[ty], tg if tg != '新手友好' else '') if x)
             need_t = '最后 1 位' if need == 1 else f'缺 {need} 位'
             rows += f'''<div class="row"><div class="t"><b>{t0}</b><s>至 {t1}</s></div>
-<div class="v"><b>{esc(v)}{chip}</b><s>{esc(meta)}</s></div>
+<div class="v"><b>{esc(short(v, 28, 400 if chip else 424))}{chip}</b><s>{esc(meta)}</s></div>
 <div class="l"><b>{level_word(lo, hi)}</b><s>UTR {lo:.1f}–{hi:.1f}</s></div>
 <div class="n"><span>{dots}</span><s>{need_t}</s></div>
 <div class="c"><s>球局码</s><b>{code}</b></div></div>'''
@@ -64,13 +65,13 @@ h1 .num{{font-family:{NUM};font-weight:700;letter-spacing:0}}
 .qr{{text-align:center;font-size:13px;color:{T['mute']};letter-spacing:1px}} .qr svg{{display:block;margin-bottom:6px}}
 .wm{{text-align:right;font-weight:700;font-size:30px;letter-spacing:9px}} .wm i{{display:block;font-style:normal;font-weight:400;font-size:11px;letter-spacing:5px;opacity:.6;margin-top:4px}}
 </style><body>{GRAIN_SVG}<div class="wrap">
-<div class="tag">TOMORROW · MELBOURNE · NO.{ISSUE}</div><i></i><div class="demo">示意数据</div>
+<div class="tag">TOMORROW · MELBOURNE{'' if SNAP else ' · NO.%d' % ISSUE}</div><i></i>{"" if SNAP else '<div class="demo">示意数据</div>'}
 <h1>明天，<br><em>还有 <span class="num">{spots()}</span> 个空位。</em></h1>
-<div class="sub"><span>{DATE_ZH}</span><span>{len(GAMES)} 局在找人</span><span>{WEATHER.replace(' · ', ' ')}</span><span>日落 {SUNSET}</span></div>
+<div class="sub"><span>{DATE_ZH}</span><span>{len(GAMES)} 局在找人</span>{'' if SNAP else f"<span>{WEATHER.replace(' · ', ' ')}</span><span>日落 {SUNSET}</span>"}</div>
 <div class="legend"><span><em class="on"></em>空位</span><span><em></em>已有人</span></div>
 {rows}
 <div class="foot"><div class="cta"><b>浏览器打开 <code>{SITE}/g/球局码</code></b>
-<s>直接看这一局、申请加入，不登录也能先看。<br>上一期 {LAST[0]} 局在找人，最后成了 {LAST[1]} 局。</s></div>
+<s>直接看这一局、申请加入，不登录也能先看。{'' if SNAP else f'<br>上一期 {LAST[0]} 局在找人，最后成了 {LAST[1]} 局。'}</s></div>
 <div class="qr">{qr_svg(104, light='#FBF4E3')}微信长按识别</div>
 <div class="wm">南伴球<i>NANBANQIU</i></div></div></div></body>'''
 def svg(): return html('dark')

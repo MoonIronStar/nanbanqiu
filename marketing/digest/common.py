@@ -12,7 +12,13 @@ try:
 except ImportError:
     sys.exit('缺出图环境：先跑 bash marketing/digest/setup.sh（只装缺的）')
 WD = '一二三四五六日'
+import json
 TOMORROW = datetime.date(2026, 11, 9)
+GAMES_DEMO = None
+SNAP = None                         # 真快照（digest_snapshot 的 JSON）：设 DIGEST_SNAPSHOT=文件路径；不设 = 示意数据
+if os.environ.get('DIGEST_SNAPSHOT'):
+    SNAP = json.load(open(os.environ['DIGEST_SNAPSHOT']))
+    TOMORROW = datetime.date.fromisoformat(SNAP['for_date'])
 DATE_ZH = f'{TOMORROW.month} 月 {TOMORROW.day} 日 · 周{WD[TOMORROW.weekday()]}'
 URL = f'https://nanbanqiu.app/melbourne/?date={TOMORROW.isoformat()}&source=xhs_{TOMORROW:%m%d}'
 TYPE = {'s': '单打', 'd': '双打', 'r': '拉球'}
@@ -53,3 +59,20 @@ def text_w(s, size, bold=False):
 GRAIN_SVG = '<svg class="grain" width="1080" height="1440"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="8"/><feColorMatrix type="saturate" values="0"/></filter><rect width="1080" height="1440" filter="url(#g)"/></svg>'
 def qr_svg(size, url=URL, dark='#0B3B2A', light='#FBF4E3', pad=8):
     return f'<svg width="{size}" height="{size}" viewBox="0 0 {size} {size}">{qr(0, 0, size, url, dark, light, pad)}</svg>'
+
+# ---- 快照 → 版式（ADR 0018 §2；PR 3 只做 1–3 精选 / 4–10 时刻表，寻宝图是 PR 4）----
+GT = {'singles': 's', 'doubles': 'd', 'rally': 'r'}
+def snap_games(snap):
+    """快照 games → 模板用的元组：(开始, 结束, 球场, 区, 类型, 水平下限, 上限, 已有人数, 标签, 球局码)"""
+    out = []
+    for g in snap['games']:
+        h, m = map(int, g['time'].split(':')); e = h * 60 + m + g['duration_min']
+        end = f'{e // 60 % 24:02d}:{e % 60:02d}'
+        tg = '新手友好' if 'newbie' in g['tags'] else '场地已订' if 'booked' in g['tags'] else ''
+        out.append((g['time'], end, g['venue'], g['suburb'], GT[g['game_type']], g['utr_min'], g['utr_max'], g['capacity'] - g['spots_left'], tg, g['share_code']))
+    return out
+def short(s, size, maxw, bold=True):
+    """按真实字宽截断并加「…」（球场名太长时；不缩字号）。"""
+    if text_w(s, size, bold) <= maxw: return s
+    while s and text_w(s + '…', size, bold) > maxw: s = s[:-1]
+    return s.rstrip() + '…'
