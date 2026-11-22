@@ -23,6 +23,8 @@ description: 所有者说「梳理总结并交接」「开新对话」「交接�
 注意：Claude Code 会话里 `gh issue view` / `gh pr view` 走 GraphQL 会 403，一律用 `gh api repos/…`（REST）。
 要点：①任务 + Issue 号；②**具体**要读什么（命令 / 文件 / 章节）；③**明确不读什么**（进度记录全文）；④需要时加第一条命令。CLAUDE.md 已规定「开场点名任务就直接做」，所以这一句就够。
 
+交接草稿可用 `bash tools/handoff_check.sh --draft <Issue号> [主题]` 自动生成五块（只打印，验收仍手填，#563）。
+
 ## 三、什么时候才需要读进度记录
 只有所有者说「继续上次的」且**没点名任务**时：读 `进度记录.md` §0（约 2.4KB，`sed -n '/^## 0/,/^## 1/p' 进度记录.md`）+ `bash tools/handoff_check.sh`；不读全文。
 

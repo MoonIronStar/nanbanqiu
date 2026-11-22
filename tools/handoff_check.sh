@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # 新对话接手时的「记录过时检查」（11-04）：进度记录.md 可能没赶上最新进展（用户随时会开新对话）。
 # 列出进度记录最后一次修改之后发生的事；任何一节非空 = 记录可能过时，先按这些事实补全认知、跟用户说清楚，再动手。
-# 用法：bash tools/handoff_check.sh --topic <前台|数据库|推送|合并|文档>  主题自检卡（≤12 行，不连 gh，#560）
+# 用法：bash tools/handoff_check.sh --draft <Issue号> [主题]  交接五块草稿（只打印，#563）
+#       bash tools/handoff_check.sh --topic <前台|数据库|推送|合并|文档>  主题自检卡（≤12 行，不连 gh，#560）
 #       bash tools/handoff_check.sh（需要 origin/main 有足够历史：git fetch --depth=200 origin main）
 #       bash tools/handoff_check.sh --brief   精简版（约 15 行以内，只留：身份、落后提示、没合并的 PR、在制品、失败 CI、Issue「本周」块）；开场接手默认用它，要全貌再不带参数跑
 cd "$(dirname "$0")/.."
@@ -15,6 +16,20 @@ if [ "${1:-}" = "--topic" ]; then
     文档) echo "文档自检卡：先 node tools/doc_budget.mjs（预算只降不升，加一条删一条）；旧长段原文移到 docs/历史/（并在 进度记录_历史.md 索引补一行）；进度记录.md 只改长期事实；文档地图 docs/README.md；改文档 PR 描述要 @ 对方（pr-checklist）";;
     *) echo "用法：bash tools/handoff_check.sh --topic <前台|数据库|推送|合并|文档>（只印自检卡，不连 gh）"; [ -n "${2:-}" ] && exit 2;;
   esac
+  exit 0
+fi
+# #563 E4：--draft <Issue号> [主题] 交接五块草稿（只打印；来源=Issue 标题 / 分支改动 / 开着的 PR / topic 卡；验收留「待填」不编造）
+if [ "${1:-}" = "--draft" ]; then
+  n="${2:-}"; case "$n" in ''|*[!0-9]*) echo "用法：bash tools/handoff_check.sh --draft <Issue号> [前台|数据库|推送|合并|文档]"; exit 2;; esac
+  t=$(gh api "repos/SMG562/nanbanqiu/issues/$n" --jq .title 2>/dev/null) || t=""; [ -z "$t" ] && t="（gh 读不到 #$n 标题，手填）"
+  fs=$(git diff --name-only origin/main...HEAD 2>/dev/null | head -n 8 | sed 's/^/  - /'); [ -z "$fs" ] && fs="  - （分支相对 origin/main 无改动，手填）"
+  prs=$(gh api "repos/SMG562/nanbanqiu/pulls?state=open" --jq '.[]|"  - #\(.number)\(if .draft then " [草稿]" else "" end) \(.head.ref)"' 2>/dev/null | head -n 5); [ -z "$prs" ] && prs="  - 无 / 读不到（先 bash tools/pr_state.sh <号> status 实查）"
+  echo "## 交接草稿（Issue #$n：$t）"
+  echo "**背景**：（一句，待填）"; echo "**范围与疑似位置**（章节名不用行号）："; echo "$fs"
+  echo "**动手前先查**：bash tools/handoff_check.sh --brief；开着的 PR："; echo "$prs"
+  echo "**验收标准**：（待填）"
+  echo "**做法提醒**：$( [ -n "${3:-}" ] && bash "$0" --topic "$3" | head -n 1 || echo "bash tools/handoff_check.sh --topic <主题> 取自检卡")"
+  echo "**起手提示**：做 Issue #$n。先读 \`gh api repos/SMG562/nanbanqiu/issues/$n --jq .body\`；不用读进度记录全文，不跑 handoff_check。完成标准见 Issue 验收。"
   exit 0
 fi
 BRIEF=0; [ "${1:-}" = "--brief" ] && BRIEF=1
