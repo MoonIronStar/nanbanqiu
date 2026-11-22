@@ -113,6 +113,7 @@ add('pg', 'pg/admin_admins', ['node', path.join(HERE, 'pg/admin_admins.mjs')], {
 add('pg', 'pg/admin_cities_api', ['node', path.join(HERE, 'pg/admin_cities_api.mjs')], { pass: [/admin_cities_api: \d+ 通过, 0 失败/], timeout: 300 });   // 城市接口 #27 第 4 步
 add('pg', 'pg/admin_switches', ['node', path.join(HERE, 'pg/admin_switches.mjs')], { pass: [/admin_switches: \d+ 通过, 0 失败/], timeout: 300 });   // 运行时开关后台接口 #49
 add('pg', 'pg/switches', ['node', path.join(HERE, 'pg/switches.mjs')], { pass: [/switches: \d+ 通过, 0 失败/], timeout: 300 });   // 运行时开关：前台接口行为 #49
+add('pg', 'pg/digest', ['node', path.join(HERE, 'pg/digest.mjs')], { pass: [/digest: \d+ 通过, 0 失败/], timeout: 300 });   // 每日球局海报 ADR 0018 PR1：口径 / 冻结 / 角色
 add('pg', 'pg/idempotency', ['node', path.join(HERE, 'pg/idempotency.mjs')], { pass: [/idempotency: \d+ 通过, 0 失败/], timeout: 300 });   // 写接口幂等的数据库部分 #276
 add('pg', 'pg/api_idem', ['node', path.join(HERE, 'pg/api_idem.mjs')], { pass: [/api_idem: \d+ 通过, 0 失败/], timeout: 300 });   // 写接口幂等的接口层 #276
 add('pg', 'pg/api_handoff', ['node', path.join(HERE, 'pg/api_handoff.mjs')], { pass: [/api_handoff: \d+ 通过, 0 失败/], timeout: 300 });   // 登录交接：Safari → 桌面图标不用再登录（11-14）
