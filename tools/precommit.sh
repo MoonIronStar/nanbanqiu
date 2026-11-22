@@ -7,8 +7,17 @@
 cd "$(git rev-parse --show-toplevel)" || exit 1
 fail=0
 
-# 1. 改了源文件 / 拼出的 HTML，却有一部分没 add（检查的是工作区，漏 add 会让提交的和检查的不一样）
-un=$(git -c core.quotePath=false diff --name-only -- src tools 南伴球_PWA.html 南伴球_Web.html)
+# 0. 合并状态丢了（11-13 逃逸：解完冲突后 git stash / 切分支，MERGE_HEAD 没了，main 的改动被当成普通提交）：
+#    不在合并中、main 也不是 HEAD 的祖先，暂存区却把 main 新改过的文件改成了 main 的版本 → 拦（看内容不看提交信息）
+if [ ! -f "$(git rev-parse --git-path MERGE_HEAD)" ] && git rev-parse -q --verify origin/main >/dev/null && ! git merge-base --is-ancestor origin/main HEAD 2>/dev/null && mb=$(git merge-base HEAD origin/main 2>/dev/null); then
+  lost=$(git -c core.quotePath=false diff --cached --name-only | while IFS= read -r f; do m=$(git rev-parse -q --verify "origin/main:$f" 2>/dev/null)
+    [ "$(git rev-parse -q --verify ":$f" 2>/dev/null)" = "$m" ] && [ "$(git rev-parse -q --verify "$mb:$f" 2>/dev/null)" != "$m" ] && echo "$f"; done)
+  [ -z "$lost" ] || { echo "提交前检查：这些文件被改成了 main 上的版本，但这次提交不是合并（合并状态丢了，多半是解冲突后用了 git stash / 切了分支）："; echo "$lost" | head -5 | sed 's/^/  /'
+    echo "  重来：git reset --hard HEAD && git merge origin/main，冲突照刚才的解；合并没提交前不要 stash / checkout / switch，看 main 的文件用 git show origin/main:<文件>"; fail=1; }
+fi
+
+# 1. 改了源文件，却有一部分没 add（检查的是工作区，漏 add 会让提交的和检查的不一样）
+un=$(git -c core.quotePath=false diff --name-only -- src tools)
 if [ -n "$un" ]; then
   echo "提交前检查：下面这些改了但没 git add，提交的内容会和检查的不一样："; echo "$un" | sed 's/^/  /'; fail=1
 fi
@@ -16,7 +25,7 @@ fi
 # 2. 只有涉及代码的提交才跑检查
 staged=$(git -c core.quotePath=false diff --cached --name-only)
 if echo "$staged" | grep -qE '^(src/|tools/|tests/(static|spec|lint|unit)/|南伴球_|schema\.sql|server/|sw\.js|manifest)'; then
-  node tools/build.mjs --check || { echo "提交前检查：HTML 和 src 拼出来的不一样 → 跑 node tools/build.mjs 再 add"; fail=1; }
+  node tools/build.mjs >/dev/null || { node tools/build.mjs | tail -5; echo "提交前检查：src 拼不出 HTML（上面是原因，多半是新文件没写进 list）"; fail=1; }   # ADR 0011：HTML 不入库，这里只验证能拼
   out=$(node tests/run_all.mjs --grep=static/check,static/build,static/lint,static/persist_audit,static/action_audit,static/input_audit,static/migration_audit,static/doc_budget,unit/ 2>&1)
   echo "$out" | grep -qE '全部通过' || { echo "$out" | grep -vE '^\s*$' | tail -15; echo "提交前检查：静态检查没过（报告见上）"; fail=1; }
 fi
@@ -28,7 +37,12 @@ fi
 
 # 3. 进度记录保持精简（约 15KB；超过 20KB 提醒，不拦）
 sz=$(wc -c < 进度记录.md)
-[ "$sz" -gt 20480 ] && echo "提醒：进度记录.md 已 $((sz/1024))KB（目标约 15KB）——已完成的移到 进度记录_历史.md"
+[ "$sz" -gt 20480 ] && echo "提醒：进度记录.md 已 $((sz/1024))KB（目标约 15KB）——已完成的移到 docs/历史/（最新月份文件，≤30KB，并在 进度记录_历史.md 索引补一行）"
 
-[ $fail -eq 0 ] && echo "提交前检查通过" || echo "提交被拦下。修好再提交；确实要跳过用 git commit --no-verify 并写明原因"
+# 4. 测试断言净减少提醒（11-19 教训：改写测试时误删断言没人发现；只提醒，不拦）
+rm_n=$(git diff --cached -U0 -- 'tests/*.mjs' 'tests/**/*.mjs' 2>/dev/null | grep -E '^-[^-]' | grep -cE '(^|[^A-Za-z0-9_])T\(') || true
+ad_n=$(git diff --cached -U0 -- 'tests/*.mjs' 'tests/**/*.mjs' 2>/dev/null | grep -E '^\+[^+]' | grep -cE '(^|[^A-Za-z0-9_])T\(') || true
+[ "${rm_n:-0}" -gt "${ad_n:-0}" ] && echo "提醒：暂存的测试里删掉的断言（T(）比新增的多 $((rm_n-ad_n)) 条——确认不是误删（git diff --cached tests/）"
+
+[ $fail -eq 0 ] && echo "提交前检查通过" || echo "提交被拦下[nbq:block:precommit]。修好再提交；确实要跳过用 git commit --no-verify 并写明原因"
 exit $fail

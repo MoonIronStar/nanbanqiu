@@ -1,17 +1,32 @@
 {
- "说明": "核心文档体量上限（字节）。助手每次开工要读，越大越贵越容易漏。超了就拆分 / 精简，不是调高上限；上限只降不升，调高要所有者批准（CODEOWNERS）。进度记录.md 另有自己的 20KB 提醒（precommit）。开发规矩.md 和 tests/README.md 现在就偏大，下一次改它们时顺手精简并把上限往下调。",
+ "说明": "核心文档体量上限（字节）。助手每次开工要读，越大越贵越容易漏。超了就拆分 / 精简，不是调高上限；上限只降不升，调高要所有者批准（CODEOWNERS）。进度记录.md 另有自己的 20KB 提醒（precommit）。11-12 已精简开发规矩.md、tests/README.md、协作实践.md；其余文档接近上限的，下一次改它们时顺手精简并把上限往下调。",
  "budgets": {
-  "CLAUDE.md": 8000,
+  "CLAUDE.md": 6000,
   "AGENTS.md": 2048,
   "CONTRIBUTING.md": 5120,
-  "协作实践.md": 19000,
-  "开发规矩.md": 45000,
-  "tests/README.md": 35000,
+  "协作实践.md": 18900,
+  "开发规矩.md": 37000,
+  "tests/README.md": 12000,
   "出事处理手册.md": 19000,
-  "逃逸缺陷.md": 8192,
+  "逃逸缺陷.md": 7800,
   "业务规则.md": 17500,
   "docs/constitution.md": 3072,
   "docs/README.md": 2048,
-  "docs/adr/README.md": 3072
+  "docs/adr/README.md": 3072,
+  "docs/design/README.md": 3072,
+  "docs/design/前端风格.md": 10240,
+  "docs/design/角色与场景.md": 12288
+ },
+ "counts": {
+  "tools 脚本数": {
+   "dir": "tools",
+   "ext": "\\.(mjs|sh|py)$",
+   "max": 58
+  },
+  "工作流数": {
+   "dir": ".github/workflows",
+   "ext": "\\.ya?ml$",
+   "max": 13
+  }
  }
 }

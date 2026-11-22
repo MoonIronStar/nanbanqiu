@@ -45,6 +45,7 @@ document.addEventListener('click',e=>{
     case'commClose':UI.comm=false;renderComm();break;
     case'commOpen':openCommunity();break;
     case'community':openCommunity();break;
+    case'settings':openSettings();break;
     case'safety':openSafety();break;
     case'contact':openContact();break;
     case'myCard':$('#umenu').classList.remove('show');need(()=>openCard(ME.id),'登录后查看你的球员卡');break;
@@ -79,12 +80,11 @@ document.addEventListener('click',e=>{
     case'doCancelGame':if(NBQ_NET){nbqCancel(g).then(d=>{if(d){closeModal();toast('球局已取消，已通知球友');render()}});break}api.cancelGame(g);closeModal();toast('球局已取消，已通知球友');render();break;
     case'ics':downloadICS(g);break;
     case'share':openShare(g);break;
-    case'copyText':copy(shareText(api.get(g)),'已复制，去微信群粘贴');break;
-    case'copyLink':copy(shareURL('https://nanbanqiu.app/g/'+api.get(g).share_code,'link'),'链接已复制');break;
     case'openLanding':UI.landing=api.get(g).share_code;history.replaceState(null,'','#/g/'+UI.landing);render();scrollTo(0,0);break;
     case'enablePush':enablePush();break;
     case'editClubs':openClubs();break;
-    case'rkSlot':case'rkSwap':case'rkBrand':case'rkOther':case'rkBack':case'rkSeries':case'rkSave':case'rkMain':case'rkDel':rkAct(a);break;   // 我的球拍（0498）
+    case'rkSlot':case'rkEdit':case'rkBrand':case'rkOther':case'rkSeries':case'rkBack':case'rkSave':case'rkMain':case'rkDel':case'rkDelOk':case'rkNo':rkAct(a);break;   // 我的球拍（0498）
+    case'utOpen':case'utMode':case'utEst':case'utSave':utAct(a);break;   // 我的 UTR（0499）
     case'saveClubs':(async()=>{if(NBQ_NET){if(await nbqSetClubs(CL)===null)return}else api.setClubs(CL);closeModal();toast('已更新我的 Club');render()})();break;
     case'addClub':(async()=>{const ids=[...myClubIds(),a.dataset.v];if(ids.length>CLUB_MAX){toast('最多选 '+CLUB_MAX+' 个 Club，请先在「编辑」里去掉一个');return}if(NBQ_NET){if(await nbqSetClubs(ids)===null)return}else api.setClubs(ids);toast('已加入我的 Club');render()})();break;
     case'logout':sbaLogout();ME=null;UI.sel=null;$('#umenu').classList.remove('show');toast('已退出登录');render();break;

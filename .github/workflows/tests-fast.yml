@@ -8,6 +8,7 @@ on:
     branches: ['**']   # 所有分支（11-03：之前只有 main，分支上的提交没有任何自动检查）
     paths:
       - '**.html'
+      - 'src/**'               # 11-11（ADR 0011）：页面 HTML 不再入库，改样式 / 拼接清单只动 src/ 下的 .css / .list，也要跑测试
       - '**.js'
       - '**.mjs'
       - '**.cjs'
@@ -16,16 +17,20 @@ on:
       - 'manifest.webmanifest'
       - 'tests/**'
       - '.github/workflows/**'
+      - '.github/actions/**'     # 11-19：工作流共用的 composite action（tests/unit/ci_paths 盯着，两份工作流必须一致）
       - '**.json'               # 11-04：依赖（package*.json）、海报清单、数据文件；以前改了不跑任何测试（tests/unit/ci_paths 盯着，两份工作流必须一致）
       - '**.jsonc'              # 部署配置（wrangler）
       - '**.sh'                 # 流程脚本（gate / sync_verify / handoff_check …）
       - '.githooks/**'          # 提交前 / 推送前检查
+      - '.gitattributes'        # 合并规则（生成文件 / 拼接清单；tests/unit/merge_rules 测它）
+      - 'vendor/**'             # 11-11：第三方库本站托管（leaflet / qrcodejs / html2canvas），页面直接加载
       - '!marketing/icons/**'   # 11-04：小毛图标（svg + 出图脚本）没有任何测试或站点引用，只跑 icons-lint.yml；放在最后，否定规则只作用于它前面的规则
   workflow_dispatch:
 
 permissions:
   contents: read
   actions: read
+  pull-requests: read   # 压缩合并后按「内容相同」找 PR 上测过的提交（tools/ci_reuse.sh）
 
 concurrency:
   group: tests-fast-${{ github.sha }}
@@ -39,7 +44,7 @@ jobs:
     outputs:
       hit: ${{ steps.r.outputs.hit }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { sparse-checkout: tools/ci_reuse.sh, sparse-checkout-cone-mode: false }
       - id: r
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -54,19 +59,21 @@ jobs:
       NBQ_CACHE: ${{ github.workspace }}/.nbq-cache
       TZ: Australia/Melbourne
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: 取 origin/main（migration_audit 的「已合并的迁移不许改」要对照它）
         run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main || echo '取不到 origin/main，migration_audit 会跳过这一项'
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
-      - name: 系统依赖（PostgreSQL 16 + PostGIS）
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q postgresql-16 postgresql-16-postgis-3
-          pip install --break-system-packages -q pglast || pip install -q pglast
+      # 11-19（#432 ③b）：慢的是个别 runner 外网极慢（超时重试 / 换镜像无效，#438），改成缓存 .deb、命中就本地装；细节见 .github/actions/ci-apt/action.yml
+      - name: 系统依赖（PostgreSQL 16 + PostGIS；pglast）
+        uses: ./.github/actions/ci-apt
+        with:
+          name: fast
+          packages: postgresql-16 postgresql-16-postgis-3
+          pip: pglast
       - name: 依赖缓存（PGlite、pg）
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .nbq-cache
           key: nbq-fast-${{ runner.os }}-${{ hashFiles('tests/pg/package.json', 'tests/schema/package.json', 'tests/lint/package.json') }}
@@ -98,7 +105,7 @@ jobs:
 
       - name: 上传报告
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reports-${{ github.run_number }}
           path: tests/reports/

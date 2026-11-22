@@ -1,4 +1,6 @@
-# 每日球局海报 · 原型 v2（ADR 0009 待定）
+# 每日球局海报 · 原型 v2（ADR 0018 待定）
+
+**首选查看入口**：预览站「宣传物料 → 专题」：本分支 https://claude-amazing-edison-fgroiv.nanbanqiu-preview.pages.dev/materials ，合并进 main 后在 https://nanbanqiu-preview.pages.dev/materials （三个专题：每日球局推广图 D01–D28 = 站内 2001–2028 · 总览 S01–S12 = 2029–2040 · 过程稿 P001–P125 = 2041–2165；所有者不用另开权限）。
 
 **看样稿**：`样稿/编号.md`（D01–D28、S01–S12，含出图命令和评价）· 在线画廊 https://claude.ai/artifact/6zvyM1W2M33dcDLhTAWRBu
 
@@ -32,6 +34,6 @@
 
 **自动检查**：① 文字出界 / 互相压住（按真实笔画上下沿算，HTML 和 SVG 都查）/ 被省略号截断 / 内容溢出有边框的框（如点名册）/ 被插画压住（标 `class="art"` 的图形；HTML 和 SVG 文字都查，按真实墨迹算；`data-fx` 是有意叠在正文上的光晕 / 影子层，不查） ② 二维码解码后是 nanbanqiu.app 的网址 ③ 数字核对两层：页面上排出的文字里逐字有「13 个空位」「8 局在找人」等；标题里的空位数按它在页面上的位置截出来做 OCR，读出来必须**完全等于**数据（已验证：把期望改成 31 会报错）。
 
-**依赖**（新增的要随 ADR 0009 一起批）：Playwright（Python）+ Noto CJK（同 `build.py`）；新：`segno`（画二维码）、`zxing-cpp`（解码校验）、Tesseract + chi_sim（OCR）、Inter 字体（数字，OFL 开源）、霞鹜文楷（黑板版手写字，OFL 开源，npm `lxgw-wenkai-webfont`）。
+**依赖**（新增的要随 ADR 0018 一起批）：Playwright（Python）+ Noto CJK（同 `build.py`）；新：`segno`（画二维码）、`zxing-cpp`（解码校验）、Tesseract + chi_sim（OCR）、Inter 字体（数字，OFL 开源）、霞鹜文楷（黑板版手写字，OFL 开源，npm `lxgw-wenkai-webfont`）。
 
 **待定 / 示意**：水平叫法（新手 / 进阶 / 中级 / 中高 / 高手 的 UTR 分档）是提议；天气、期号、「上一期成了几局」是演示值；底图海岸线是手描近似，正式版从 OpenStreetMap 简化生成。

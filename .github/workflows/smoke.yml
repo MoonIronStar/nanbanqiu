@@ -1,5 +1,6 @@
 # 南伴球 · 上线后冒烟测试（11-03）：推送到 main 后等线上换成这一版，再检查接口和手机端 / 网页端能不能正常打开。
 #   也每 6 小时跑一次（不等版本），线上出问题能尽早发现。结果在 Actions 页面；失败会让这一项变红。
+#   L3 外部探测（#50）由 UptimeRobot 免费档承担（5 分钟一次，/version.json 关键字 · /api/health?db=1&sender=1 · /api/venues，见 docs/演练记录.md）；原来这里每 5 分钟的 probe 任务已删（#538，11-22）：GitHub 定时不可靠，私有仓库每次开机还要计费。
 name: smoke
 on:
   push:
@@ -9,15 +10,20 @@ on:
     - cron: '0 */6 * * *'
   workflow_dispatch:
 concurrency:
-  group: smoke-${{ github.event_name }}-${{ github.ref }}
+  group: smoke-${{ github.event_name }}-${{ github.event.schedule }}-${{ github.ref }}
   cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
   smoke:
+    # 发布标记（#514 T3）：要往仓库写标签，只给这个 job 写权限
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
       - run: |
@@ -26,3 +32,11 @@ jobs:
       - name: 冒烟（推送时等线上换成本次提交；定时 / 手动不等版本）
         run: |
           if [ "${{ github.event_name }}" = "push" ]; then node tools/smoke_prod.mjs --sha=${{ github.sha }}; else node tools/smoke_prod.mjs --no-wait; fi
+      # 发布标记（#514 T3）：仅 push 且上一步冒烟通过才打；同提交已有标记就跳过（重跑不重复）。标记名 deploy-<UTC日期>-<7位提交号>
+      - name: 打发布标记
+        if: github.event_name == 'push' && success()
+        run: |
+          short=${GITHUB_SHA::7}
+          if [ -n "$(git ls-remote --tags origin "refs/tags/deploy-*-$short")" ]; then echo "已有标记，跳过"; exit 0; fi
+          tag="deploy-$(date -u +%Y%m%d)-$short"
+          git tag "$tag" "$GITHUB_SHA" && git push origin "refs/tags/$tag" && echo "🏷️ $tag"

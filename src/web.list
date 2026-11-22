@@ -45,6 +45,7 @@ shared/style/0150-计数小红点.css
 web/style/0280-计数小红点.css
 shared/style/0160-计数小红点.css
 web/style/0290-计数小红点.css
+web/style/0300-我的页.css
 shared/style/0170-计数小红点.css
 shared/style/0180-球局卡片_v3.css
 web/style/0300-球局卡片_v3.css
@@ -64,6 +65,9 @@ web/style/0330-约_TA_打球.css
 web/style/0340-场边.css
 shared/style/0290-约_TA_打球.css
 shared/style/0300-我的球拍.css
+shared/style/0310-我的UTR.css
+shared/style/0320-球友.css
+shared/style/0330-首页引导条.css
 web/page/0020-页面.html
 shared/page/0010-页面.html
 shared/script/0010-开头.js
@@ -145,6 +149,10 @@ shared/script/0495-接口调用.js
 shared/script/0496-推送引导.js
 shared/script/0497-测试环境横幅.js
 shared/script/0498-我的球拍.js
+shared/script/0499-我的UTR.js
+shared/script/0500-球友.js
+shared/script/0501-首页引导条_规则.js
+shared/script/0502-首页引导条.js
 web/script/0260-分享球员卡.js
 web/script/0270-事件.js
 web/script/0280-演示.js
@@ -157,6 +165,8 @@ shared/side/0040-数据.js
 shared/side/0050-组件.js
 shared/side/0060-动画.js
 shared/side/0065-发布规则.js
+shared/side/0066-场边接口.js
+shared/side/0068-照片管线.js
 shared/side/0070-一个_App_实例.js
 web/side/0080-场边页.js
 shared/side/0085-场边通知规则.js

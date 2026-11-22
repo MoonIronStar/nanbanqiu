@@ -71,6 +71,25 @@ try {
     { name: '球员卡 · 举报一位球友（骚扰）', act: async (pg, x) => { await clickAttrs(pg, { 'data-a': 'report', 'data-u': x.P }); await pg.waitForSelector('[data-rp="harass"]', { state: 'attached', timeout: 15000 }); await clickAttrs(pg, { 'data-rp': 'harass' }) }, check: (pg, x) => pg.evaluate(p => !!repOpenOf('user', p), x.P) },
     { name: '后台处理这条举报后，前台刷新不再显示「已举报」', act: async (pg, x) => { const r = await x.adminHandleReport(x.H, x.P, 'actioned'); T('后台列表里看得到这条举报、处理成功', r.listed && r.handled, r); await pg.reload() }, check: (pg, x) => pg.evaluate(p => typeof NBQ_STALE !== 'undefined' && !NBQ_STALE && !!ME && Object.keys(VEN).length > 0 && !repOpenOf('user', p), x.P) },
     { name: '后台处理后可以重新举报同一位球友', act: async (pg, x) => { await clickAttrs(pg, { 'data-a': 'report', 'data-u': x.P }); await pg.waitForSelector('[data-rp="harass"]', { state: 'attached', timeout: 15000 }); await clickAttrs(pg, { 'data-rp': 'harass' }) }, check: (pg, x) => pg.evaluate(p => !!repOpenOf('user', p), x.P) },
+    // ---- 我的球拍（#389 PR2b，ADR 0014）：选择列表来自真服务器的品牌 → 系列库；点选发 {brand_id, series_id}；老写法「head  speed」由服务器按名字对回库里（记 id）----
+    { name: '我的球拍 · 点选 Wilson Blade（点到系列就保存）', act: async pg => {
+        await clickAttrs(pg, { 'data-a': 'rkSlot', 'data-i': '0' });
+        await pg.waitForFunction(() => typeof RK_LIB !== 'undefined' && !!RK_LIB.groups && !!document.querySelector('.rk-pk [data-a="rkBrand"][data-b="Wilson"]'), null, { timeout: 15000 });
+        await pg.evaluate(() => document.querySelector('.rk-pk [data-a="rkBrand"][data-b="Wilson"]').click());
+        await pg.waitForSelector('.rk-pk [data-a="rkSeries"][data-s="Blade"]', { state: 'attached', timeout: 15000 });
+        await pg.evaluate(() => document.querySelector('.rk-pk [data-a="rkSeries"][data-s="Blade"]').click());
+        await pg.waitForFunction(() => (ME.rackets || []).length === 1, null, { timeout: 15000 }); await pg.evaluate(() => anFlush()) },   // 埋点先发出去（无头浏览器刷新时不会补发队列里的）
+      check: async (pg, x) => { const db = (await admin.query(`select u.brand_id, u.series_id, u.nickname, b.name bn, s.name sn from user_rackets u join brands b on b.id = u.brand_id join racket_series s on s.id = u.series_id where u.user_id = $1 and u.slot = 1`, [x.H])).rows[0];
+        return !!db && db.bn === 'Wilson' && db.sn === 'Blade' && db.nickname === null && await pg.evaluate(() => { const r = (ME.rackets || [])[0]; return !!r && r.series === 'Blade' && !!r.brand_id && !!r.series_id && !r.nickname }) } },
+    { name: '我的球拍 · 其他系列（Head · Pro Test 9）', act: async pg => {
+        await clickAttrs(pg, { 'data-a': 'rkSlot', 'data-i': '1' });
+        await pg.waitForSelector('.rk-pk [data-a="rkBrand"][data-b="Head"]', { state: 'attached', timeout: 15000 }); await pg.evaluate(() => document.querySelector('.rk-pk [data-a="rkBrand"][data-b="Head"]').click());
+        await pg.waitForSelector('.rk-pk [data-a="rkSeries"][data-s="其他系列"]', { state: 'attached', timeout: 15000 }); await pg.evaluate(() => document.querySelector('.rk-pk [data-a="rkSeries"][data-s="其他系列"]').click());
+        await pg.waitForSelector('#rkName', { state: 'visible', timeout: 15000 });
+        await pg.evaluate(() => { const i = document.getElementById('rkName'); i.value = 'Pro Test 9'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('[data-a="rkSave"]').click() });   // 「完成」
+        await pg.waitForFunction(() => (ME.rackets || []).length === 2, null, { timeout: 15000 }); await pg.evaluate(() => anFlush()) },
+      check: async (pg, x) => { const db = (await admin.query(`select u.brand_id, u.series_id, u.other_text, b.name bn from user_rackets u join brands b on b.id = u.brand_id where u.user_id = $1 and u.slot = 2`, [x.H])).rows[0];
+        return !!db && db.bn === 'Head' && db.series_id === null && db.other_text === 'Pro Test 9' && await pg.evaluate(() => { const r = (ME.rackets || [])[1]; return !!r && r.brand === 'Head' && r.series === 'Pro Test 9' && !!r.brand_id && !r.series_id && r.other_text === 'Pro Test 9' }) } },
     // 屏蔽放最后：屏蔽后和对方的球局、赛后都不再可见
     { name: '屏蔽一位球友', act: (pg, x) => pg.evaluate(p => nbqBlock(p, true), x.P), check: (pg, x) => pg.evaluate(p => !!ME.blocked && ME.blocked.has(p), x.P) },
     // 自检：只改内存的动作，刷新后必须「丢」——证明这套检查真能发现「没写服务器」
@@ -82,10 +101,13 @@ try {
   br = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     await admin.query('delete from blocks'); await admin.query('delete from user_clubs'); for (const t of ['impressions', 'noshow_reports', 'game_feel', 'player_prefs', 'player_pref_mutes', 'user_badges', 'reports']) await admin.query(`delete from ${t}`); await admin.query('delete from game_participants where user_id = $1 and game_id = $2', [H, G]);   // 两个文件各自从干净状态开始
+    await admin.query('delete from user_rackets'); await admin.query(`delete from events where event like 'racket_%'`);
     const W = f.includes('Web'), ctx = await br.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_rackets', '1') } catch (_) { } });   // 我的球拍开关（正式站默认关，测试环境开）
     const pg = await ctx.newPage(), perr = []; pg.on('pageerror', e => perr.push(e.message));
     const AT = await token(AH);
     await pg.route('https://nanbanqiu.app/**', async r => { const rq = r.request(), u = new URL(rq.url());
+      if (u.pathname.startsWith('/vendor/')) return r.abort();   // 本站托管的库（L5）：等同离线，和原来拦 cdnjs 一样
       if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
       const init = { method: rq.method(), headers: rq.headers() }; const pd = rq.postData(); if (pd) init.body = pd;
       const res = await handleApi(new Request(u.toString(), init), deps), body = Buffer.from(await res.arrayBuffer());
@@ -113,6 +135,12 @@ try {
       if (s.lost) T(`${f} ${s.name}：刷新后丢失（检查能发现没写服务器）`, !(await s.check(pg, ctx0)));
       else T(`${f} ${s.name}：刷新后还在`, await until(() => s.check(pg, ctx0)), await s.check(pg, ctx0));
     }
+    // 球拍埋点经真实的 /api/events 写进 events 表：两次保存各一条、props 与字典一致、不含手写文字
+    await pg.evaluate(() => anFlush());
+    const rkSaves = async () => (await admin.query(`select props from events where event = 'racket_save' and build = $1 order by occurred_at`, [W ? 'web' : 'pwa'])).rows.map(r => r.props);
+    T(`${f} 球拍埋点入库：racket_save = [add/catalog/1, add/other/2]`, await until(async () => JSON.stringify(await rkSaves()) === JSON.stringify([{ action: 'add', source: 'catalog', n_after: 1 }, { action: 'add', source: 'other', n_after: 2 }])), await rkSaves());
+    const rkAll = (await admin.query(`select event, props from events where event like 'racket_%' and build = $1`, [W ? 'web' : 'pwa'])).rows;
+    T(`${f} 球拍埋点入库：打开、选品牌（Wilson / Head）都在，不含手写文字`, rkAll.some(r => r.event === 'racket_picker_open') && rkAll.some(r => r.event === 'racket_brand_pick' && r.props.brand === 'Wilson') && rkAll.some(r => r.event === 'racket_brand_pick' && r.props.brand === 'Head') && !/head  speed|head speed/.test(JSON.stringify(rkAll)), rkAll);
     T(`${f} 无脚本错误`, perr.length === 0, perr); await ctx.close();
   }
 } catch (e) { fail++; console.log('FAIL 异常 ' + String((e && (e.stack || e.message)) || JSON.stringify(e)).slice(0, 1500)) } finally { try { await br?.close() } catch (_) { } try { await admin?.end() } catch (_) { } c.stop() }

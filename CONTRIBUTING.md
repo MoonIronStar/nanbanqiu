@@ -19,6 +19,8 @@
 - **评审**：一个工作日内给第一轮意见；改动让代码更健康就批准，风格问题用 `nit:` 不阻塞。
 - **大功能**：拆成「扩展库 → 界面（开关关）→ 打开开关」三个小 PR，每步合并后线上都安全。
 - **合并**：CI（tests-fast、tests）全绿 + 所有者审过后，由所有者用 `bash tools/pr_merge.sh <PR号>` 合并。
+- **分支归开它的那个会话或人**；别人只在 PR 上留言，或从它开叠加分支，不往别人的分支推（包括合 main）。功能 PR 不改 `进度记录.md`，进度写进提交信息或 Issue。（#179 E1 E4）
+- **平时不追 main**：合并前先 `bash tools/pr_merge.sh <号> --check`；只有它说「不能快进」才 `bash tools/sync_main.sh`，等一次 CI 后马上合并。main 多的只是文档、或文件和你不重叠时它会直接放行。（#179 E2）
 
 ## 分工边界（默认）
 | 区域 | 默认负责 |
@@ -31,14 +33,15 @@
 | 进度记录.md、业务规则.md | 仅所有者改；协作者把要记的写在 PR 描述里 |
 
 ## 容易冲突的东西
-- 三个生成的 HTML（南伴球_PWA / Web / 后台）：冲突时**只解决 `src/`**，然后重新 `node tools/build.mjs`，不要手动合并 HTML。
+- 三个页面 HTML（南伴球_PWA / Web / 后台）和 `_bundle.sql` 不入库（ADR 0011）：PR 里只会有 `src/`，冲突只解决 `src/`；本地要看 HTML 先 `node tools/build.mjs`。
 - `tests/spec/*.json`（actions、inputs、persist_allow）：PR 保持小，开 PR 前先 `git merge origin/main`。
 - 分支落后时 `git merge origin/main`，不 rebase 已推送的分支，不强推。
 
 ## 协作者的权限边界
 - 可以：开分支、推自己的分支、开 PR、用分支预览站（连测试库 staging）看效果。
 - PR 先开草稿（Draft，只跑快速检查）；改完、本地测过再点「Ready for review」，这时才跑浏览器测试（省 Actions 额度）。
-- 不可以：推 main、碰正式库 `nanbanqiu-au`、部署发送程序、读写密钥、改 Cloudflare 设置。需要时在 Issue 里找所有者。
+- 不可以：推 main、把密钥写进仓库 / PR / Issue。
+- **共同所有者**（`.github/CO_OWNERS`，11-13 起）还可：合并红线 PR、执行正式库迁移（先正式库再合前端）、部署、用独立 owner 后台账号；收回 = 删名单一行。
 - 仓库里的 `.claude/settings.json` 放行清单是所有者的（含 push）；协作者用自己的助手配置，真正的防线是 `main` 分支保护。给助手的令牌用 fine-grained、只授权本仓库。
 - 所有 AI 工具的入口是 `AGENTS.md`（指向 `CLAUDE.md`）。
 - 用 Claude Code 开发的协作者：`CLAUDE.md` 里标「仅所有者」的条款对你不适用（例如直推 main、同步到所有者电脑）。
