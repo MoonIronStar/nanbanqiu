@@ -109,6 +109,15 @@
    "use": "挑选用；原图 marketing/digest/样稿/教室墙-标语库.jpg",
    "demo": true,
    "size": "1080:1690"
+  },
+  {
+   "f": "S13.webp",
+   "title": "S13 寻宝图三版（D29–D31，同一份演示数据）",
+   "lines": "",
+   "concept": "对比 / 总览拼图：寻宝图三版（D29–D31，同一份演示数据）",
+   "use": "挑选用；原图 marketing/digest/样稿/寻宝图-三版对比.jpg",
+   "demo": true,
+   "size": "1080:500"
   }
  ]
 }
