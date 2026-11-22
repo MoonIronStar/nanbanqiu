@@ -17,7 +17,7 @@ description: 做南伴球的宣传海报、朋友圈 / 小红书配图、品牌�
 2. 新建 `marketing/posters/pNN_slug.py`（NN 接着最大编号，slug 用连字符，文件名里换成下划线），照下面的模板写 `META` 和 `svg()`。
 3. `python3 marketing/build.py --only NN`：出 `img/NN-slug.webp`（1080×1350）、`thumb/`（360×450），登记 `posters.json`，并**自动检查文字**（出画布 / 离边太近 / 互相压住；旋转组里的文字可能误报）。
 4. 看图：Read `marketing/img/NN-slug.webp`（一张约 2k token）。多张对比用 `--sheet /tmp/s.jpg`（缩略总览，一次读完）。改数字或文案后重跑 `--only NN`，不要整文件重写。
-5. 收尾：`node tests/frontend/site.js`（站点测试，约 15 秒，会核对 posters.json、源文件、图片是否对得上）→ 提交（`marketing/` 整个目录：源文件、posters.json、img、thumb）→ 推送。
+5. 收尾：`node tests/frontend/site.js`（站点测试，约 15 秒，会核对 posters.json、源文件、图片是否对得上）→ 提交（只改海报素材的 PR CI 只跑 lite 约 3 分钟，不排完整浏览器测试；一旦改了 lib/build/render/assets 就恢复完整测试）（`marketing/` 整个目录：源文件、posters.json、img、thumb）→ 推送。
 6. 给用户高清大图：`python3 marketing/build.py --only NN --hires <用户电脑文件夹>/宣传物料`（PNG 1620×2025，不进仓库，.gitignore 已忽略 png）。电脑文件夹要先用 device_request_folder_access 接上。
 7. 进度记录不用为每张海报单独写；posters.json 就是清单。只有品牌规则或流程变了才改本文件。
 
