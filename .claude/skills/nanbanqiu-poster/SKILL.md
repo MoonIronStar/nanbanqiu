@@ -17,7 +17,7 @@ description: 做南伴球的宣传海报、朋友圈 / 小红书配图、品牌�
 2. 新建 `marketing/posters/pNN_slug.py`（NN 接着最大编号，slug 用连字符，文件名里换成下划线），照下面的模板写 `META` 和 `svg()`。
 3. `python3 marketing/build.py --only NN`：出 `img/NN-slug.webp`（1080×1350）、`thumb/`（360×450），登记 `posters.json`，并**自动检查文字**（出画布 / 离边太近 / 互相压住；旋转组里的文字可能误报）。
 4. 看图：Read `marketing/img/NN-slug.webp`（一张约 2k token）。多张对比用 `--sheet /tmp/s.jpg`（缩略总览，一次读完）。改数字或文案后重跑 `--only NN`，不要整文件重写。
-5. 收尾：`node tests/frontend/site.js`（站点测试，约 15 秒，会核对 posters.json、源文件、图片是否对得上）→ 提交（`marketing/` 整个目录：源文件、posters.json、img、thumb）→ 推送。
+5. 收尾：`node tests/frontend/site.js`（站点测试，约 15 秒，会核对 posters.json、源文件、图片是否对得上）→ 提交（只改海报素材的 PR CI 只跑 lite 约 3 分钟，不排完整浏览器测试；一旦改了 lib/build/render/assets 就恢复完整测试）（`marketing/` 整个目录：源文件、posters.json、img、thumb）→ 推送。
 6. 给用户高清大图：`python3 marketing/build.py --only NN --hires <用户电脑文件夹>/宣传物料`（PNG 1620×2025，不进仓库，.gitignore 已忽略 png）。电脑文件夹要先用 device_request_folder_access 接上。
 7. 进度记录不用为每张海报单独写；posters.json 就是清单。只有品牌规则或流程变了才改本文件。
 
@@ -78,6 +78,9 @@ def svg():
 - **先便宜后昂贵（11-21）**：先出 3 个**文字候选**（一句画面 + 一句文案）按自检卡.md 自检，选定再画；批量画 3–4 张后用 `--sheet` 一次读完，改完只重读被改的那张。87 擦网图是画完才发现创意偏弱、球拍像羽毛球拍。
 - **文字标注先算位置（11-21）**：小标注（86 球包）一次布局就撞了三处：标签压住相邻物件、物件落到标签行、标签超出底边。先给每个物件定「物件区 / 标签区」两行再放；网格线、虚线上放字要先铺渐变压暗（87）。
 - **资产 + 配置（#518 第 1 步，已落地）**：新海报写成 `SPEC`（图层列表，见 `p85`），图层来自 `marketing/assets/`（scenes / characters / props / text，带 ground / light / safe 锚点，`"@scene.light"` 引用）；定稿资产冻结，要改另起 `_v2`。`build.py` 配置 + 资产没变就跳过；`--only 85 --variants /tmp/v.jpg` 一张表对比 `VARIANTS`。别再往海报文件里复制场景代码。
+- **治愈系做法（11-22，90–92，用户点名最爱 91）**：选「人人都有的生活瞬间」（下班电车、雨停后、清晨），球只是那一点期待；先出 3 个文字候选再画。构图套路：积水映天（90，远边映低天、近边映高天）、起雾车窗 + `mask` 抹出的手指画（91，抹出处叠一层更清晰的光斑 + 黄绿微光）、逆光球网挂露珠（92）。文案一句陈述，不讲道理。
+- **改 lib / build / render / assets 会让 PR 恢复完整浏览器测试；只改海报素材 / 文档的 PR 走 `lite`（#557、#558，约 3 分钟）**，所以海报批量提交尽量别夹带这四类文件。
+- **并行会话会撞题（11-22）**：我出 90–92 时，别的会话已在 #554 出了 93–97（标「原型」，待细化）。开工先 `git pull` + `build.py --list` + 看 Issue #556，别重复挑题。
 - 球落在地面要加阴影椭圆（`bl14`），光线方向统一（左上亮、右下暗）。
 - 全角逗号后面有一段空白：标题折行用 `lines` 分两行，不要在一行里放逗号再接内容。
 - 浅色底 wordmark 颜色 `#0B3B2A`；深绿地面上不要用深色字（6 号清晨球场就踩过）。
