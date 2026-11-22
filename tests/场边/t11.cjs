@@ -47,8 +47,8 @@ const g=await pg.evaluate(async()=>{const d=document.querySelector('#d0'),t=d.qu
 ok(!g.err&&!g.held&&g.after&&g.dup.length===0&&g.pend===0,'网格：攒着的不提前画出；点胶囊后放进来、无重复、攒着清空',g);
 // 球场页（#344 PR3）：同规则。页面现在没有 UI 入口（t7 标过死代码），用合成的 data-home2 点击打开；
 // 别人的新帖攒进 SBV.cpend、只亮球场页自己的胶囊，已显示的行 y 坐标不变；点胶囊才放进来、回顶、收起、无重复。（话题墙 S.wall 没有任何入口，没法打开，不测）
-// 实时流是固定顺序（INCOMING）：从源文件里读出来，挑「接下来 12 条里到得最多」的那个球场打开，不靠运气等
-const fs=require('fs'),src=fs.readFileSync(__dirname+'/../../src/shared/side/0040-数据.js','utf8'),INC=new Function('return '+src.slice(src.indexOf('INCOMING=[')+9,src.indexOf('\n];',src.indexOf('INCOMING=['))+2))();
+// 实时流是固定顺序（INCOMING）：从测试夹具里读出来，挑「接下来 12 条里到得最多」的那个球场打开，不靠运气等
+const INC=new Function('window',require('../lib/side_fixture.js').SB_FIXTURE_JS+';return window.NBQ_SB_FIXTURE.incoming')({});
 const cr=await pg.evaluate(async INC=>{const d=document.querySelector('#d0');
   // 球场页滑进来后盖住了鼠标位置，实时流的「鼠标在上面就不冒新动态」会一直拦着；这里只在测试页里让 :hover 判断恒为否
   const mm=Element.prototype.matches;Element.prototype.matches=function(q){return q===':hover'?false:mm.call(this,q)};
