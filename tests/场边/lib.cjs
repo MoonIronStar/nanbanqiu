@@ -4,6 +4,7 @@
 // 这样测试的断言原样保留（= 同样的行为要求），只换「测哪个页面」。Playwright 自己的选择器穿 Shadow DOM，用 PS。
 const { chromium } = require('playwright');
 const path = require('path');
+const { SB_FIXTURE_JS } = require('../lib/side_fixture.js');
 const ROOT = path.resolve(__dirname, '..', '..');
 const FILES = { pwa: ROOT + '/南伴球_PWA.html', web: ROOT + '/南伴球_Web.html' };
 let pass = 0, fail = 0; const fails = [];
@@ -25,7 +26,7 @@ async function open(kind = 'pwa', opt = {}) {
   const web = kind === 'web';
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: web ? { width: 1440, height: 1000 } : { width: 390, height: 844 } });
-  await ctx.addInitScript(SHIM); await ctx.addInitScript(() => { window.AN_LOG = [] });
+  await ctx.addInitScript(SB_FIXTURE_JS); await ctx.addInitScript(SHIM); await ctx.addInitScript(() => { window.AN_LOG = [] });
   const pg = await ctx.newPage(), errs = [];
   pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && !/TUNNEL|ERR_TUNNEL|net::|Failed to load resource/.test(m.text())) errs.push(m.text()) });
   await pg.goto('file://' + FILES[kind]);

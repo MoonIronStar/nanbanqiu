@@ -1,7 +1,7 @@
 /* ===== 一个 App 实例：手机或电脑 ===== */
 function App(el,init){
   const S=Object.assign({near:true,place:0,qi:0,photo:false,court:null,view:null,open:null,k:1},init||{});
-  S.real=init&&init.real!==undefined?!!init.real:sbReal();if(S.real)sbEnterReal();S.L=S.real?[]:seed();S.A=S.real?[]:ALBUM();S.rid=0;S.bl=new Set();S.gone=new Set();S.T=JSON.parse(JSON.stringify(TOPICS));el.classList.toggle('real',S.real);
+  S.real=init&&init.real!==undefined?!!init.real:sbReal();if(S.real)sbEnterReal();const sbfx=!S.real&&typeof window!=='undefined'&&window.NBQ_SB_FIXTURE,fh={R,NOW,M,H,CITY,norm};S.L=sbfx?sbfx.seed(fh):[];S.A=sbfx&&sbfx.album?sbfx.album(fh):[];S.rid=0;S.bl=new Set();S.gone=new Set();S.T=JSON.parse(JSON.stringify(TOPICS));el.classList.toggle('real',S.real);
   S.at=(init&&init.at)||null;S.loc=S.at||'';S.homes=(init&&init.home!==undefined)?(init.home?init.home.split(','):[]):['Kooyong','Glen Iris'];S.home=S.homes[0]||null;
   const desk=!!S.desk;el.classList.toggle('desk',desk);el.classList.toggle('embed',!!S.embed);el.classList.toggle('tap',!!S.embed||desk);const AE=()=>{const r=el.getRootNode();return r.activeElement||document.activeElement};
   el.innerHTML=`${desk||S.embed?'':`<div class="island"></div><div class="sbar"><span>${hm(Date.now())}</span><svg width="68" height="12" viewBox="0 0 68 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="1" width="3" height="11" rx="1"/><rect x="42" y="1" width="22" height="11" rx="3.2" fill="none" stroke="currentColor" stroke-opacity=".4"/><rect x="44" y="3" width="16" height="7" rx="1.6"/><rect x="65" y="4.5" width="2" height="4" rx="1" fill-opacity=".4"/></svg></div>`}
@@ -739,7 +739,8 @@ function App(el,init){
       if(sigNow()!==S.sig){S.sig=sigNow();S.L=S.L.filter(x=>!x.tmp);loadFeed();return}   // 换账号：上一个账号还在发送中的临时块（含本地图）不留给新账号
       if(vis&&(!S.wasVis||Date.now()-(S.lastPoll||0)>=SB_POLL_MS))poll();S.wasVis=vis},3000);
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')S.wasVis=false})};
-  if(S.live&&!S.real){const tick=()=>{if(!S.open&&!S.view&&el.getClientRects().length&&AE()!==inp&&!el.matches(':hover')){const e=INCOMING[S.qi++%INCOMING.length];
+  const INCOMING=sbfx&&sbfx.incoming;
+  if(S.live&&INCOMING&&INCOMING.length){const tick=()=>{if(!S.open&&!S.view&&el.getClientRects().length&&AE()!==inp&&!el.matches(':hover')){const e=INCOMING[S.qi++%INCOMING.length];
       if(e.ball)otherBall(e.ball,e.by);else if(e.reply)addReply(e.reply,e.x,e.to?{to:e.to}:{});else insertPost(norm([{id:++UID,t:Date.now(),x:e.x,w:e.w,km:e.km,b:0,r:[],pic:e.pic,tone:e.tone,topic:e.topic}])[0],false)}
     setTimeout(tick,S.every||5600)};setTimeout(tick,S.first||1800)}
   // ---- 第八批 F2：别人对「我」的互动交给宿主的消息列表（合并、提醒、点开在宿主那边，数据库 sb_notify_ball / sb_notify_reply 同一套） ----
