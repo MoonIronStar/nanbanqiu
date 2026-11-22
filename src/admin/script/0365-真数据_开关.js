@@ -8,6 +8,8 @@ const RSW_ITEMS=[
   ['maintenance','维护页','开：除版本和开关查询外，所有前台接口返回「维护中」；后台不受影响（要靠它关）。'],
   ['sms_paused','停发短信','开：前台不再向手机发验证码，提示「短信验证码暂时停发」；已登录的人不受影响。'],
   ['photos_paused','停传照片','开：场边不再接收新照片（上传返回「照片上传暂时关闭」，前台隐藏相机入口）；已发的照片照常显示，文字照常发。']];
+// 前台功能熄灭（ADR 0017，#514 T6 ③）：键 = off_<NBQ_*_ON 去前后缀小写>；清单与 tests/spec/release_contract.json 的 flags 一一对应（release_safety ③ 守着）。开 = 对全体关掉该功能，用户下次打开 / 刷新生效
+const RSW_FF=[['off_a2hs2','添加到桌面引导（二期）'],['off_rackets','我的球拍'],['off_utr','我的 UTR'],['off_buddies','球友'],['off_sb_photos','场边：照片'],['off_sb_later','场边：稍后公开'],['off_sb_newtopic','场边：发起新话题'],['off_sb_fills','场边：话题开头三行'],['off_sb_tones','场边：照片色调']];
 async function rswLoad(){if(RSW.loading)return;RSW.loading=true;const r=await admApi('GET','/switches');RSW.loading=false;
   if(r.status===401)return toLogin('登录已过期，请重新登录');
   if(r.ok&&r.body&&Array.isArray(r.body.switches)){RSW.d=r.body.switches;RSW.err=null}else RSW.err=realErr(r);if(RL.me&&S.page==='switches')render()}
@@ -18,13 +20,17 @@ function realSwitchesPage(){if(!realCan('switch.set'))return `<div class="card n
   return RSW_ITEMS.map(([k,name,desc])=>{const on=!!(by[k]&&by[k].is_on);
     return `<div class="card"><div class="ch"><b>${esc(name)}</b><span class="pill ${on?'w':'g'}">${on?'已开启':'关闭中'}</span><small>${by[k]&&by[k].updated_at?'上次改动 '+esc(String(by[k].updated_at).slice(0,16).replace('T',' ')):'还没改过'}</small></div>
     <p class="cap">${esc(desc)}</p><div class="rowacts"><button class="btn sm ${on?'':'p'}" data-rsw="set" data-k="${k}" data-v="${on?0:1}"${b}>${on?'关闭':'开启'}</button></div></div>`}).join('')
+    +`<h3>前台功能（出问题时对全体关掉）</h3><p class="cap">开启 = 这个功能对所有人关掉（入口隐藏、不读接口）；用户下次打开或刷新后生效，已开着的页面不动。关闭 = 恢复原样。</p>`
+    +RSW_FF.map(([k,name])=>{const on=!!(by[k]&&by[k].is_on);
+      return `<div class="card"><div class="ch"><b>${esc(name)}</b><span class="pill ${on?'w':'g'}">${on?'已远程关闭':'正常'}</span><small>${by[k]&&by[k].updated_at?'上次改动 '+esc(String(by[k].updated_at).slice(0,16).replace('T',' ')):'还没改过'}</small></div>
+      <div class="rowacts"><button class="btn sm ${on?'p':''}" data-rsw="set" data-k="${k}" data-v="${on?0:1}"${b}>${on?'恢复':'远程关闭'}</button></div></div>`}).join('')
     +`<p class="cap">每次开关都要写理由，和你的名字一起记进操作日志。前台最多约 5 秒内生效；开启「维护页」后别忘了关。</p>`}
 if(NBQ_MODE==='real'){REAL_PAGES.switches=()=>realSwitchesPage();REAL_RESET.push(()=>Object.assign(RSW,{d:null,err:null,loading:false,busy:false}));
   document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-rsw]');if(!t||t.disabled)return;const k=t.dataset.rsw;
     if(k==='reload'){RSW.err=null;render();return rswLoad()}
-    if(k==='set'){const it=RSW_ITEMS.find(x=>x[0]===t.dataset.k);if(!it)return;const on=t.dataset.v==='1';
-      return admAskReason(`${on?'开启':'关闭'}「${it[1]}」`,async reason=>{if(RSW.busy)return;RSW.busy=true;render();
+    if(k==='set'){const ff=RSW_FF.find(x=>x[0]===t.dataset.k),it=ff||RSW_ITEMS.find(x=>x[0]===t.dataset.k);if(!it)return;const on=t.dataset.v==='1';
+      return admAskReason(ff?`${on?'远程关闭':'恢复'}「${it[1]}」`:`${on?'开启':'关闭'}「${it[1]}」`,async reason=>{if(RSW.busy)return;RSW.busy=true;render();
         const r=await admApi('POST','/switches/set',{key:it[0],on,reason});RSW.busy=false;
         if(r.status===401){toLogin('登录已过期，请重新登录');return}
         if(!r.ok){admToast(realErr(r));render();return}
-        admToast(`已${on?'开启':'关闭'}「${it[1]}」`);RSW.d=null;rswLoad()})}})}
+        admToast(ff?`已${on?'远程关闭':'恢复'}「${it[1]}」`:`已${on?'开启':'关闭'}「${it[1]}」`);RSW.d=null;rswLoad()})}})}
