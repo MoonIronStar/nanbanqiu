@@ -44,11 +44,12 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
         out = name + ('-' + theme.replace('@', '-').replace('+', '-') if theme else '')
         h = os.path.join(tmp, out + '.html'); open(h, 'w').write(doc)
         pg.goto('file://' + h); pg.evaluate('document.fonts.ready'); pg.wait_for_timeout(300)
-        png = os.path.join(OUT, out + '@2x.png'); pg.screenshot(path=png)
-        warn = pg.evaluate(HTML_CHECK) + pg.evaluate(SVG_CHECK)
+        png = os.path.join(tmp, out + '@2x.png'); pg.screenshot(path=png)   # 2 倍原图只在临时目录（检查用），不留在输出目录：省盘、也免得被整张读进对话
+        warn = pg.evaluate(HTML_CHECK) + pg.evaluate(SVG_CHECK, [1080, 1440])   # build.py 的检查 11 月起接收 [宽, 高]
         im = Image.open(png).convert('RGB'); small = im.resize((1080, 1440), Image.LANCZOS)
         jpg = os.path.join(OUT, out + '.jpg'); small.save(jpg, quality=92, subsampling=0)
         im.resize((1440, 1920), Image.LANCZOS).save(os.path.join(OUT, out + '-上传1440.jpg'), quality=92, subsampling=0)   # 小红书上传用：3:4、1440×1920（平台会再压缩一次）
+        small.resize((540, 720), Image.LANCZOS).save(os.path.join(OUT, out + '-看.jpg'), quality=80)   # 看效果只读这个（约 60KB）；原图 600KB，读一次以后每轮都重带
         qrs = [r.text for r in zxingcpp.read_barcodes(im)]
         # 数字核对 ①：页面上实际排出的文字里，必须有这些（逐字）
         norm = lambda s: re.sub(r'[^0-9A-Za-z\u4e00-\u9fff]', '', s)
@@ -73,4 +74,10 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
 sheet = Image.new('RGB', (40 + 560 * len(covers), 800), '#FFFFFF'); d = ImageDraw.Draw(sheet)
 for i, (n, im) in enumerate(covers): sheet.paste(im.resize((540, 720), Image.LANCZOS), (20 + 560 * i, 20)); d.text((20 + 560 * i, 760), n, fill='#666')
 sheet.save(os.path.join(OUT, '_feed.jpg'), quality=88)
+# 一次看全：所有版式缩成一张拼图（每格 360 宽），看效果只读这一张
+cols = min(4, len(covers)); rows_ = (len(covers) + cols - 1) // cols
+grid = Image.new('RGB', (cols * 360, rows_ * 500), '#FFFFFF'); gd = ImageDraw.Draw(grid)
+for i, (n, im_) in enumerate(covers): grid.paste(im_.resize((360, 480), Image.LANCZOS), ((i % cols) * 360, (i // cols) * 500)); gd.text(((i % cols) * 360 + 6, (i // cols) * 500 + 484), n, fill='#333')
+grid.save(os.path.join(OUT, '_看全部.jpg'), quality=80)
+print(f'看效果只读这一张：{os.path.join(OUT, "_看全部.jpg")}（单张看 *-看.jpg；别读 1080 原图）')
 sys.exit(0 if ok else 1)

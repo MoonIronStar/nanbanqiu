@@ -1,10 +1,16 @@
 import sys, os, datetime
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+NBQ_DIGEST_HOME = os.environ.get('NBQ_DIGEST_HOME', os.path.expanduser('~/.cache/nbq-digest'))   # marketing/digest/setup.sh 装在这里
+sys.path.insert(1, os.path.join(NBQ_DIGEST_HOME, 'pylib'))
+os.environ.setdefault('DIGEST_FONTS', os.path.join(NBQ_DIGEST_HOME, 'fonts', 'lxgw', 'package'))
 import lib
 lib.H = 1440                       # 小红书 3:4
 W, H = lib.W, lib.H
 from lib import SERIF, SANS, C, ball, tag, headline, sub, wordmark, grain, page
-import segno
+try:
+    import segno
+except ImportError:
+    sys.exit('缺出图环境：先跑 bash marketing/digest/setup.sh（只装缺的）')
 WD = '一二三四五六日'
 TOMORROW = datetime.date(2026, 11, 9)
 DATE_ZH = f'{TOMORROW.month} 月 {TOMORROW.day} 日 · 周{WD[TOMORROW.weekday()]}'

@@ -30,6 +30,8 @@
 | 输出 | 每张出 `名字.jpg`（1080×1440）和 `名字-上传1440.jpg`（1440×1920，小红书上传用）|
 | `样稿/` | 出好的图；`信息流对比.jpg` 是缩到小红书双列信息流大小（约 540 宽）的并排对比 |
 
+**环境**：`bash marketing/digest/setup.sh`（只装缺的）。**流程与口味**：技能 `nanbanqiu-daily-digest`。**看效果只读** 输出目录的 `_看全部.jpg` 或 `*-看.jpg`（原图很大，钩子会拒绝）。改了检查后跑 `python3 marketing/digest/selftest.py`。
+
 出图：`python3 marketing/digest/render.py [angle anime cinema chalk4:roll chalk4:notes chalk4:seats chalk3 chalk chalk2:quiz chalk2:roll chalk2:count chalk2:tactic invite:spring invite:dusk rally editorial:noir editorial:atelier dayline timetable:dark timetable:light treasure join]`（输出到 `$DIGEST_OUT`，默认 `/tmp/digest_out`）
 
 **自动检查**：① 文字出界 / 互相压住（按真实笔画上下沿算，HTML 和 SVG 都查）/ 被省略号截断 / 内容溢出有边框的框（如点名册）/ 被插画压住（标 `class="art"` 的图形；HTML 和 SVG 文字都查，按真实墨迹算；`data-fx` 是有意叠在正文上的光晕 / 影子层，不查） ② 二维码解码后是 nanbanqiu.app 的网址 ③ 数字核对两层：页面上排出的文字里逐字有「13 个空位」「8 局在找人」等；标题里的空位数按它在页面上的位置截出来做 OCR，读出来必须**完全等于**数据（已验证：把期望改成 31 会报错）。
