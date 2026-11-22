@@ -1,0 +1,28 @@
+{
+ "city": "melb",
+ "for_date": "2026-11-09",
+ "taken_at": "2026-11-08T09:00:00+11:00",
+ "tz": "Australia/Melbourne",
+ "games": [
+  {
+   "share_code": "Wy3k",
+   "starts_at": "2026-11-09T19:30:00+11:00",
+   "time": "19:30",
+   "duration_min": 120,
+   "game_type": "doubles",
+   "utr_min": 3.0,
+   "utr_max": 4.0,
+   "capacity": 4,
+   "spots_left": 2,
+   "tags": [
+    "booked"
+   ],
+   "venue": "Melbourne Park",
+   "suburb": "Melbourne",
+   "lat": -37.8,
+   "lng": 145.0
+  }
+ ],
+ "game_count": 1,
+ "spots_total": 2
+}

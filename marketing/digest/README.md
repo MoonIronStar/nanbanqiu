@@ -39,3 +39,6 @@
 **依赖**（新增的要随 ADR 0018 一起批）：Playwright（Python）+ Noto CJK（同 `build.py`）；新：`segno`（画二维码）、`zxing-cpp`（解码校验）、Tesseract + chi_sim（OCR）、Inter 字体（数字，OFL 开源）、霞鹜文楷（黑板版手写字，OFL 开源，npm `lxgw-wenkai-webfont`）。
 
 **待定 / 示意**：水平叫法（新手 / 进阶 / 中级 / 中高 / 高手 的 UTR 分档）是提议；天气、期号、「上一期成了几局」是演示值；底图海岸线是手描近似，正式版从 OpenStreetMap 简化生成。
+
+## 正式出图（ADR 0018 PR 3）
+`python3 marketing/digest/daily.py fixtures/*.json`：快照（`digest_snapshot` 的 JSON）→ 按局数选版式（1–3 `featured.py` 精选 · 4–10 `timetable.py`；0 / >10 见 PR 4）→ `render.py` 全套检查。`--test` 测版式边界。`DIGEST_SNAPSHOT=文件` 时模板用真数据（隐藏示意标 / 天气 / 期号）；球场名按真实字宽截断加「…」。fixtures：normal8 · few1 · few3 · longname · allnight · allnewbie（41 局的在 PR 4）。

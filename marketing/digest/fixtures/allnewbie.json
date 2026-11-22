@@ -1,0 +1,100 @@
+{
+ "city": "melb",
+ "for_date": "2026-11-09",
+ "taken_at": "2026-11-08T09:00:00+11:00",
+ "tz": "Australia/Melbourne",
+ "games": [
+  {
+   "share_code": "Nb0z",
+   "starts_at": "2026-11-09T08:00:00+11:00",
+   "time": "08:00",
+   "duration_min": 90,
+   "game_type": "rally",
+   "utr_min": 1.5,
+   "utr_max": 2.5,
+   "capacity": 2,
+   "spots_left": 1,
+   "tags": [
+    "newbie"
+   ],
+   "venue": "Park 0",
+   "suburb": "Fitzroy",
+   "lat": -37.8,
+   "lng": 145.0
+  },
+  {
+   "share_code": "Nb1z",
+   "starts_at": "2026-11-09T09:00:00+11:00",
+   "time": "09:00",
+   "duration_min": 90,
+   "game_type": "rally",
+   "utr_min": 1.5,
+   "utr_max": 2.5,
+   "capacity": 2,
+   "spots_left": 1,
+   "tags": [
+    "newbie"
+   ],
+   "venue": "Park 1",
+   "suburb": "Fitzroy",
+   "lat": -37.8,
+   "lng": 145.0
+  },
+  {
+   "share_code": "Nb2z",
+   "starts_at": "2026-11-09T10:00:00+11:00",
+   "time": "10:00",
+   "duration_min": 90,
+   "game_type": "rally",
+   "utr_min": 1.5,
+   "utr_max": 2.5,
+   "capacity": 2,
+   "spots_left": 1,
+   "tags": [
+    "newbie"
+   ],
+   "venue": "Park 2",
+   "suburb": "Fitzroy",
+   "lat": -37.8,
+   "lng": 145.0
+  },
+  {
+   "share_code": "Nb3z",
+   "starts_at": "2026-11-09T11:00:00+11:00",
+   "time": "11:00",
+   "duration_min": 90,
+   "game_type": "rally",
+   "utr_min": 1.5,
+   "utr_max": 2.5,
+   "capacity": 2,
+   "spots_left": 1,
+   "tags": [
+    "newbie"
+   ],
+   "venue": "Park 3",
+   "suburb": "Fitzroy",
+   "lat": -37.8,
+   "lng": 145.0
+  },
+  {
+   "share_code": "Nb4z",
+   "starts_at": "2026-11-09T12:00:00+11:00",
+   "time": "12:00",
+   "duration_min": 90,
+   "game_type": "rally",
+   "utr_min": 1.5,
+   "utr_max": 2.5,
+   "capacity": 2,
+   "spots_left": 1,
+   "tags": [
+    "newbie"
+   ],
+   "venue": "Park 4",
+   "suburb": "Fitzroy",
+   "lat": -37.8,
+   "lng": 145.0
+  }
+ ],
+ "game_count": 5,
+ "spots_total": 5
+}
