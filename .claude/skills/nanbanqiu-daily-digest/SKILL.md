@@ -48,4 +48,6 @@ description: 做「每日球局海报 / 小红书球局推广图 / 黑板报」�
 - `run_all --changed` 本地常超 120s：放后台跑（`run_in_background`），别手写轮询；推送带 `NBQ_UNTESTED` 说明原因。
 - 看板说「CI 没跑」：`pr_state.sh <号> draft` 再 `ready` 重触发；tests-fast 在 `pr_merge.sh` 正式合并时自动手动触发。
 - 11-22 简化：出图 CI 不连库、`nbq_digest` 不设密码（见 ADR 0018「11-22 简化」）；快照经 R2 交给 CI，状态由发送程序更新，别再提「设 nbq_digest 密码 / digest 环境连库」。
+- 11-22 实做踩过的（#571/#572）：① 迁移含角色 / 授权 → `staging-migrate` 按设计失败，所有者在 Supabase SQL Editor 先测试库后正式库手动跑，用 `select version from schema_migrations where version=…` 验；留下的待审批运行要清。② `db-parity` 只在 main 上读得到密钥：`gh workflow run db-parity.yml --ref main -f confirm=production`，迁移跑完两库后再触发。③ 本地 shallow clone 没有新提交时 `gate.sh` 会三项「不适用」（假绿）：先 `git fetch --depth=50 origin main` 再跑。④ 较大风险 PR 遇周四—周日要在描述写「冻结放行：原因」，真机项要写成 `- [x] 刷新后还在：…` 勾选行。⑤ 改 ADR / 技能的 PR：描述写 `@SMG562` 一句话 + 台账加一行（或「台账：无（理由）」）。⑥ Claude Code 里 `gh pr view` 走 GraphQL 会 403，用 `gh api repos/…`。
+- 方法：给所有者提「简化」方案前，先核对它是否真去掉了密钥 / 步骤，别凭印象承诺（11-22 曾说「不用碰任何密钥」，实际 PR 5 仍要 R2 令牌 + Resend 密钥）。
 - 下一步：PR 3 `marketing/digest/` 时刻表 + 精选模板 + fixture（小修）；PR 4 寻宝图。
