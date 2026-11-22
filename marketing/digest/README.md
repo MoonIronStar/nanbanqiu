@@ -23,7 +23,7 @@
 | `rally.py` | **时刻表「Rally」版（多巴胺 / 运动感）**：一条斜线像挥拍把画面劈开——上半深绿夜场、下半满版荧光黄绿；超粗前倾的空位数、穿过斜线的网球和速度线；唯一爆点色（热红 #E8381A，在黄绿上对比度 3.0，只用于大号数字）只给「还缺几位」 |
 | `editorial.py` | **时刻表编辑排版版（推荐）**：减法——不用卡片、色块、标签、图标，只靠字号、字重、留白和细线；`noir` 纯黑 + 侧光大网球，荧光黄绿只给空位数；`atelier` 象牙纸 + 衬线大数字，一颗小网球当「13」的句号 |
 | `dayline.py` | **时刻表「一天」版**（推荐做封面）：背景是明天从清晨到夜里的天色，卡片沿时间轴排开（日出 / 太阳 / 月亮），空位画成小网球，空位数用超大数字，一颗球带轨迹飞入 |
-| `treasure.py` | 明日寻宝图（SVG）：按球场分布**自动取景**、**真实字体测宽**做标签避让、两行标签「几局 · 缺几位」、最热闹处画手绘圈 |
+| `treasure.py` · `base_melb.json` · `build_base.py` | 明日寻宝图（SVG，PR 4）：真实墨尔本底图（海岸线 / 菲利普港湾 / 雅拉河 / CBD 格网 / 郊区细纹 / 等深线，`build_base.py` 一次生成、出图不联网）+ 球场钉（聚合、标签 8 向避让、离群球场贴边箭头、>40 局按区聚合）+ 最热闹处手绘圈；两套皮肤 `treasure:paper / night`（D29、D30，所有者定为默认；D31 球场地已否决；9 个备选方向在 `proto/README.md`，待深化）；单测 `treasure_test.py` |
 | `join.py` | 怎么加入（固定页，每期最后一张）：三步、水平怎么看、小提示 |
 | `common.py` | 尺寸、日期、二维码、期号 / 天气 / 上一期成局（演示值）、水平叫法、测宽 |
 | `render.py` | 出图 + 自动检查（任何一项不过，退出码非 0） |
@@ -41,4 +41,4 @@
 **待定 / 示意**：水平叫法（新手 / 进阶 / 中级 / 中高 / 高手 的 UTR 分档）是提议；天气、期号、「上一期成了几局」是演示值；底图海岸线是手描近似，正式版从 OpenStreetMap 简化生成。
 
 ## 正式出图（ADR 0018 PR 3）
-`python3 marketing/digest/daily.py fixtures/*.json`：快照（`digest_snapshot` 的 JSON）→ 按局数选版式（1–3 `featured.py` 精选 · 4–10 `timetable.py`；0 / >10 见 PR 4）→ `render.py` 全套检查。`--test` 测版式边界。`DIGEST_SNAPSHOT=文件` 时模板用真数据（隐藏示意标 / 天气 / 期号）；球场名按真实字宽截断加「…」。fixtures：normal8 · few1 · few3 · longname · allnight · allnewbie（41 局的在 PR 4）。
+`python3 marketing/digest/daily.py fixtures/*.json`：快照（`digest_snapshot` 的 JSON）→ 按局数选版式（1–3 `featured.py` 精选 · 4–10 `timetable.py`；≥11 寻宝图，0 局不出图）→ `render.py` 全套检查。`--test` 测版式边界。`DIGEST_SNAPSHOT=文件` 时模板用真数据（隐藏示意标 / 天气 / 期号）；球场名按真实字宽截断加「…」。fixtures：normal8 · few1 · few3 · longname · allnight · allnewbie · many41（41 局，按区聚合）· outlier12（含吉朗，贴边箭头）。寻宝图单测：`python3 marketing/digest/treasure_test.py`。
