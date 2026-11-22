@@ -37,4 +37,13 @@ T('写了「真机怎么测：…」→ 过', checkBody(TBL + RISK + HOW, SRC, {
 T('「真机怎么测：」只有几个字 → 不过', checkBody(TBL + RISK + '真机怎么测：看看\n', SRC, { created: NEW }).some(x => /真机怎么测/.test(x)));
 T('在途 PR（11-21 前开的）不要求', checkBody(TBL + RISK, SRC, { created: OLD }).length === 0);
 T('小修小补 / 只改文档不要求', checkBody(TBL + '- [ ] 较大风险　- [x] 小修小补\n', SRC, { created: NEW }).length === 0 && checkBody(RISK, DOC, { created: NEW }).length === 0);
+// 11-22（#514 T1）：冻结窗口按墨尔本时间——周三放行，周四—周日挡较大风险，「冻结放行：原因」可过，小修不受影响；不传 now 不查
+const WED = new Date('2026-11-25T02:00:00Z'), THU = new Date('2026-11-26T02:00:00Z'), SAT = new Date('2026-11-28T02:00:00Z'), WED_UTC_THU_MEL = new Date('2026-11-25T15:00:00Z'), M = { merge: true };
+T('冻结：周三 → 放行', checkBody(TBL + RISK + HW_OK, SRC, { ...M, now: WED }).length === 0);
+T('冻结：周四 → 较大风险不过', checkBody(TBL + RISK + HW_OK, SRC, { ...M, now: THU }).some(x => /冻结窗口/.test(x)));
+T('冻结：周六 → 不过', checkBody(TBL + RISK + HW_OK, SRC, { ...M, now: SAT }).some(x => /冻结窗口/.test(x)));
+T('冻结：按墨尔本不按 UTC（UTC 周三 15:00 = 墨尔本周四 02:00）→ 不过', checkBody(TBL + RISK + HW_OK, SRC, { ...M, now: WED_UTC_THU_MEL }).some(x => /冻结窗口/.test(x)));
+T('冻结：周四写了「冻结放行：原因」→ 过', checkBody(TBL + RISK + HW_OK + '冻结放行：登录页线上打不开的紧急修复\n', SRC, { ...M, now: THU }).length === 0);
+T('冻结：周四小修小补不受影响', checkBody(TBL + '- [ ] 较大风险　- [x] 小修小补\n', SRC, { ...M, now: THU }).length === 0);
+T('冻结：不传 now 不查', checkBody(TBL + RISK + HW_OK, SRC, M).length === 0);
 console.log(`\npr_body_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

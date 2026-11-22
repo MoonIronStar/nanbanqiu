@@ -51,6 +51,21 @@ exit 0
   T('brief：身份一行（不再问身份）', /^身份：tester/.test(lines[0]) && /不再问/.test(lines[0]), lines[0]);
   T('brief：列出没合并的 PR 和在制品', /#1 feat\/x/.test(B.stdout) && /在制品.*tester 1/.test(B.stdout), B.stdout);
   T('brief：只带「本周」块里的事项行，不带表头 / 旧表', /修登录/.test(B.stdout) && !/事项 \|/.test(B.stdout) && !/旧表行/.test(B.stdout), B.stdout);
+  T('brief：本周行只留「事项 · 负责人 · Issue」', /修登录 · tester · #299/.test(B.stdout), B.stdout);
+  // #560 --topic：各主题 ≤12 行，且引用的文件都存在；未知主题 → 退出码 2
+  for (const tp of ['前台', '数据库', '推送', '合并', '文档']) {
+    const X = spawnSync('bash', [path.join(ROOT, 'tools/handoff_check.sh'), '--topic', tp], { encoding: 'utf8', cwd: ROOT });
+    const refs = [...X.stdout.matchAll(/[\w\/.\u4e00-\u9fa5-]+\.(?:md|sh|mjs)\b/g)].map(m => m[0]).filter(f => /[\/]/.test(f) || /^[\u4e00-\u9fa5]/.test(f));
+    const bad = refs.filter(f => !fs.existsSync(path.join(ROOT, f)));
+    T(`--topic ${tp}：≤12 行、有内容、引用的文件都存在`, X.status === 0 && X.stdout.trim().split('\n').length <= 12 && X.stdout.length > 40 && bad.length === 0, { bad, out: X.stdout });
+  }
+  const U = spawnSync('bash', [path.join(ROOT, 'tools/handoff_check.sh'), '--topic', '不存在'], { encoding: 'utf8', cwd: ROOT });
+  T('--topic 未知主题 → 退出码 2 并列出可用主题', U.status === 2 && /前台\|数据库/.test(U.stdout), U);
+  // #563 --draft：五块标题 + 起手提示齐全；参数非法 → 退出码 2
+  const D = spawnSync('bash', [path.join(ROOT, 'tools/handoff_check.sh'), '--draft', '563', '合并'], { encoding: 'utf8', cwd: ROOT, env });
+  T('--draft：含五块标题和起手提示', D.status === 0 && ['背景', '范围与疑似位置', '动手前先查', '验收标准', '做法提醒', '起手提示'].every(k => D.stdout.includes('**' + k)), D.stdout);
+  const D2 = spawnSync('bash', [path.join(ROOT, 'tools/handoff_check.sh'), '--draft', 'x'], { encoding: 'utf8', cwd: ROOT });
+  T('--draft：非数字 Issue 号 → 退出码 2', D2.status === 2, D2);
   T('brief：不含慢的全量段落（分支 / 同改文件 / 之后合并的 PR）', !/分支：|同改的文件|之后合并的 PR|之后 main 上的代码提交/.test(B.stdout), B.stdout);
   const F = spawnSync('bash', [path.join(repo, 'tools/handoff_check.sh')], { encoding: 'utf8', env, cwd: repo });
   T('不带 --brief：仍是全量输出（含「之后 main 上的代码提交」和完整身份说明）', /之后 main 上的代码提交/.test(F.stdout) && /对话里的人就是 tester 本人/.test(F.stdout) && F.stdout.split('\n').length > lines.length, F.stdout.slice(0, 300));

@@ -1,0 +1,114 @@
+{
+ "title": "每日球局推广图 · 总览",
+ "desc": "每日球局海报的对比 / 总览拼图 S01–S12（演示数据，ADR 0018 待定）",
+ "items": [
+  {
+   "f": "S01.webp",
+   "title": "S01 D01–D04 缩到小红书信息流大小",
+   "lines": "",
+   "concept": "对比 / 总览拼图：D01–D04 缩到小红书信息流大小",
+   "use": "挑选用；原图 marketing/digest/样稿/信息流对比.jpg",
+   "demo": true,
+   "size": "600:800"
+  },
+  {
+   "f": "S02.webp",
+   "title": "S02 一天 / 深色 / 浅色",
+   "lines": "",
+   "concept": "对比 / 总览拼图：一天 / 深色 / 浅色",
+   "use": "挑选用；原图 marketing/digest/样稿/信息流对比-三版时刻表.jpg",
+   "demo": true,
+   "size": "1080:502"
+  },
+  {
+   "f": "S03.webp",
+   "title": "S03 Noir / Atelier / 一天",
+   "lines": "",
+   "concept": "对比 / 总览拼图：Noir / Atelier / 一天",
+   "use": "挑选用；原图 marketing/digest/样稿/信息流对比-编辑排版.jpg",
+   "demo": true,
+   "size": "1080:502"
+  },
+  {
+   "f": "S04.webp",
+   "title": "S04 Rally / Noir / 一天 / 深色",
+   "lines": "",
+   "concept": "对比 / 总览拼图：Rally / Noir / 一天 / 深色",
+   "use": "挑选用；原图 marketing/digest/样稿/信息流对比-Rally.jpg",
+   "demo": true,
+   "size": "1080:379"
+  },
+  {
+   "f": "S05.webp",
+   "title": "S05 邀请函春 / 暮 / Rally",
+   "lines": "",
+   "concept": "对比 / 总览拼图：邀请函春 / 暮 / Rally",
+   "use": "挑选用；原图 marketing/digest/样稿/信息流对比-邀请函.jpg",
+   "demo": true,
+   "size": "1080:502"
+  },
+  {
+   "f": "S06.webp",
+   "title": "S06 黑板 / 邀请函春 / Rally",
+   "lines": "",
+   "concept": "对比 / 总览拼图：黑板 / 邀请函春 / Rally",
+   "use": "挑选用；原图 marketing/digest/样稿/信息流对比-黑板.jpg",
+   "demo": true,
+   "size": "1080:502"
+  },
+  {
+   "f": "S07.webp",
+   "title": "S07 五款黑板",
+   "lines": "",
+   "concept": "对比 / 总览拼图：五款黑板",
+   "use": "挑选用；原图 marketing/digest/样稿/信息流对比-黑板五版.jpg",
+   "demo": true,
+   "size": "1080:304"
+  },
+  {
+   "f": "S08.webp",
+   "title": "S08 挂板 / 黑板 / 点名册",
+   "lines": "",
+   "concept": "对比 / 总览拼图：挂板 / 黑板 / 点名册",
+   "use": "挑选用；原图 marketing/digest/样稿/信息流对比-挂板.jpg",
+   "demo": true,
+   "size": "1080:502"
+  },
+  {
+   "f": "S09.webp",
+   "title": "S09 6 套皮肤（赶集 / 春日 / 夜场 / 花园 / 线描 / 国风）",
+   "lines": "",
+   "concept": "对比 / 总览拼图：6 套皮肤（赶集 / 春日 / 夜场 / 花园 / 线描 / 国风）",
+   "use": "挑选用；原图 marketing/digest/样稿/黑板报-六套皮肤.jpg",
+   "demo": true,
+   "size": "1080:1013"
+  },
+  {
+   "f": "S10.webp",
+   "title": "S10 6 种皮肤 × 创意组合",
+   "lines": "",
+   "concept": "对比 / 总览拼图：6 种皮肤 × 创意组合",
+   "use": "挑选用；原图 marketing/digest/样稿/黑板报-皮肤×创意.jpg",
+   "demo": true,
+   "size": "1080:1013"
+  },
+  {
+   "f": "S11.webp",
+   "title": "S11 教室墙版 6 种组合",
+   "lines": "",
+   "concept": "对比 / 总览拼图：教室墙版 6 种组合",
+   "use": "挑选用；原图 marketing/digest/样稿/教室墙-皮肤×创意.jpg",
+   "demo": true,
+   "size": "1080:1013"
+  },
+  {
+   "f": "S12.webp",
+   "title": "S12 13 句标语",
+   "lines": "",
+   "concept": "对比 / 总览拼图：13 句标语",
+   "use": "挑选用；原图 marketing/digest/样稿/教室墙-标语库.jpg",
+   "demo": true,
+   "size": "1080:1690"
+  }
+ ]
+}

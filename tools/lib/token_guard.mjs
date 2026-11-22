@@ -3,7 +3,7 @@
 // 安全阀：任何出错 / 读不到 → 放行；每种提醒每个会话只出一次（标记文件），绝不卡死会话。
 import fs from 'node:fs'; import { spawnSync } from 'node:child_process'; import os from 'node:os'; import path from 'node:path'; import { analyze, summary, ASK } from './token_report.mjs';
 export const PRE_SNIPPET = '"PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/role_guard.mjs\\"", "timeout": 10 }] }]';
-const NOSUB = () => process.env.NBQ_NOSUB_K !== undefined ? +process.env.NBQ_NOSUB_K : 60, BIGREAD = () => (+process.env.NBQ_BIGREAD_KB || 20) * 1024;   // NBQ_NOSUB_K=0 关掉「大会话拒绝订阅/唤醒」
+const NOSUB = () => process.env.NBQ_NOSUB_K !== undefined ? +process.env.NBQ_NOSUB_K : 60, BIGREAD = () => (+process.env.NBQ_BIGREAD_KB || 20) * 1024, BIGIMG = () => (+process.env.NBQ_BIGIMG_KB || 250) * 1024;   // NBQ_NOSUB_K=0 关掉「大会话拒绝订阅/唤醒」
 const WAKE = /subscribe_pr_activity|send_later|ScheduleWakeup|CronCreate/;   // 不含 create_trigger：定时任务每次新开会话，不重读本会话历史（#346 协作者先发现，我这边曾误拦）
 const GDIR = () => process.env.NBQ_GUARD_DIR || os.tmpdir();
 export function ctxNowOf(file) {   // 只读记录尾部 512KB，取最后一次模型调用的上下文大小（token）；出错 → 0（放行）
@@ -28,7 +28,10 @@ export function wakeBlock(tool, ctx) {
 }
 // ①c 整读大文件（进度记录.md 等）→ 先 grep 定位，再 offset / limit 读几十行
 export function bigReadBlock(tool, inp, size) {
-  if (tool !== 'Read' || !inp || inp.limit || inp.offset || /\.(png|jpe?g|gif|webp|pdf)$/i.test(inp.file_path || '') || !(size > BIGREAD())) return null;
+  if (tool !== 'Read' || !inp) return null;
+  // 11-22：读一张 600KB 的图 = 以后每一轮都重带它（每日球局海报会话读了几十张）→ 大图拦下，读预览图 / 拼图
+  if (/\.(png|jpe?g|gif|webp)$/i.test(inp.file_path || '')) return size > BIGIMG() ? `${path.basename(inp.file_path)} 有 ${Math.round(size / 1024)}KB：别读原图。看效果读同目录的「-看.jpg」预览（540 宽）或拼图；没有就先缩：python3 -c "from PIL import Image;i=Image.open('原图');i.thumbnail((540,720));i.save('/tmp/看.jpg',quality=80)"。真要看细节用 PIL 裁一小块再读。` : null;
+  if (inp.limit || inp.offset || /\.pdf$/i.test(inp.file_path || '') || !(size > BIGREAD())) return null;
   return `${path.basename(inp.file_path)} 有 ${Math.round(size / 1024)}KB：别整读。先 grep 定位，再用 offset / limit 读相关几十行。`;
 }
 export function preDecision(input) {
