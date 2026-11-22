@@ -1,0 +1,258 @@
+{
+ "title": "每日球局推广图",
+ "desc": "小红书每日球局海报样稿 D01–D28（演示数据，源在分支 claude/amazing-edison-fgroiv 的 marketing/digest/，ADR 0009 待定）",
+ "items": [
+  {
+   "f": "D01.webp",
+   "title": "D01 时刻表",
+   "lines": "",
+   "concept": "时刻表 · 深色（第二版）",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py timetable:dark",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D02.webp",
+   "title": "D02 时刻表-浅色",
+   "lines": "",
+   "concept": "时刻表 · 浅色",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py timetable:light",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D03.webp",
+   "title": "D03 寻宝图",
+   "lines": "",
+   "concept": "明日寻宝图（地图）",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py treasure",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D04.webp",
+   "title": "D04 怎么加入",
+   "lines": "",
+   "concept": "「怎么加入」固定页",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py join",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D05.webp",
+   "title": "D05 时刻表-一天",
+   "lines": "",
+   "concept": "「一天」天色渐变 + 卡片。所有者评价：所有者：底色 + 横条太土、不高级",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py dayline",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D06.webp",
+   "title": "D06 时刻表-Noir",
+   "lines": "",
+   "concept": "编辑排版 · 纯黑",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py editorial:noir",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D07.webp",
+   "title": "D07 时刻表-Atelier",
+   "lines": "",
+   "concept": "编辑排版 · 象牙纸",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py editorial:atelier",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D08.webp",
+   "title": "D08 时刻表-Rally",
+   "lines": "",
+   "concept": "Rally 斜切运动感。所有者评价：所有者：不错，质感不够、色彩偏重",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py rally",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D09.webp",
+   "title": "D09 时刻表-邀请函-春",
+   "lines": "",
+   "concept": "邀请函 · 春（缎带网球）",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py invite:spring",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D10.webp",
+   "title": "D10 时刻表-邀请函-暮",
+   "lines": "",
+   "concept": "邀请函 · 暮（霓虹）",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py invite:dusk",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D11.webp",
+   "title": "D11 时刻表-黑板",
+   "lines": "",
+   "concept": "黑板 ·「明天，有体育课。」。所有者评价：所有者：非常不错",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py chalk",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D12.webp",
+   "title": "D12 黑板-应用题",
+   "lines": "",
+   "concept": "黑板 · 应用题。所有者评价：所有者：刻意、不自然（建议不用）",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py chalk2:quiz",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D13.webp",
+   "title": "D13 黑板-点名册",
+   "lines": "",
+   "concept": "黑板 · 点名册。所有者评价：所有者：会心一笑、贴切",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py chalk2:roll",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D14.webp",
+   "title": "D14 黑板-倒计时",
+   "lines": "",
+   "concept": "黑板 · 倒计时",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py chalk2:count",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D15.webp",
+   "title": "D15 黑板-战术板",
+   "lines": "",
+   "concept": "黑板 · 战术板",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py chalk2:tactic",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D16.webp",
+   "title": "D16 黑板报-挂板",
+   "lines": "",
+   "concept": "挂板 ·「体育课。」+ 球拍网球",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py chalk3",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D17.webp",
+   "title": "D17 小黑板-还有谁没到",
+   "lines": "",
+   "concept": "立式小黑板 · 还有谁没到？",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py chalk4:roll",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D18.webp",
+   "title": "D18 小黑板-传纸条",
+   "lines": "",
+   "concept": "立式小黑板 · 传纸条",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py chalk4:notes",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D19.webp",
+   "title": "D19 小黑板-这里有人吗",
+   "lines": "",
+   "concept": "立式小黑板 · 这里有人吗？",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py chalk4:seats",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D20.webp",
+   "title": "D20 小黑板-还有谁没到-夜场",
+   "lines": "",
+   "concept": "还有谁没到 × 夜场皮肤",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py chalk4:roll@night",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D21.webp",
+   "title": "D21 小黑板-传纸条-花园",
+   "lines": "",
+   "concept": "传纸条 × 花园皮肤",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py chalk4:notes@garden",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D22.webp",
+   "title": "D22 小黑板-这里有人吗-国风",
+   "lines": "",
+   "concept": "这里有人吗 × 国风皮肤",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py chalk4:seats@guofeng",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D23.webp",
+   "title": "D23 教室墙-好好打球天天向上",
+   "lines": "",
+   "concept": "教室墙 · 好好打球 天天向上。所有者评价：所有者：太有意思了",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py chalk4:roll@fair+wall0",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D24.webp",
+   "title": "D24 教室墙-分秒必争一分不让",
+   "lines": "",
+   "concept": "教室墙 · 分秒必争 一分不让（夜场）",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py chalk4:notes@night+wall1",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D25.webp",
+   "title": "D25 教室墙-团结友爱主动捡球",
+   "lines": "",
+   "concept": "教室墙 · 团结友爱 主动捡球（春日）",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py chalk4:seats@meadow+wall2",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D26.webp",
+   "title": "D26 电影镜头-教室后墙",
+   "lines": "",
+   "concept": "电影镜头 · 教室后墙（实木框、木墙裙）。所有者评价：改过 4 轮，现为按所有者教室照片做的版本",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py cinema",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D27.webp",
+   "title": "D27 动画-午后教室",
+   "lines": "",
+   "concept": "动画画风 · 聚焦黑板。所有者评价：已去掉地板、桌椅等无关元素",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py anime",
+   "demo": true,
+   "size": "3:4"
+  },
+  {
+   "f": "D28.webp",
+   "title": "D28 斜角-马卡龙教室",
+   "lines": "",
+   "concept": "斜角 · 聚焦黑板。所有者评价：已去掉地板、桌椅等无关元素",
+   "use": "演示数据样稿（小红书 3:4）；重出：render.py angle",
+   "demo": true,
+   "size": "3:4"
+  }
+ ]
+}

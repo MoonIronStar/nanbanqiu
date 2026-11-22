@@ -65,13 +65,13 @@ export function topicItems() {
       let t; try { t = JSON.parse(fs.readFileSync(path.join(root, d, 'topic.json'), 'utf8')) } catch { continue }
       for (const it of t.items || []) {
         if (!fs.existsSync(path.join(root, d, it.f))) continue;
-        out.push({ id: 2001 + out.length, topic: t.title || d, tdesc: t.desc || '', src: `materials/topics/${d}/${it.f}`, from: `marketing/topics/${d}/${it.f}`, title: it.title || it.f, lines: [it.lines || ''], style: [t.title || d], tone: '专题', demo: !!it.demo, concept: it.concept || '', use: it.use || '', size: it.size });
+        out.push({ id: 2001 + out.length, topic: t.title || d, tdesc: t.desc || '', src: `materials/topics/${d}/${it.f}`, from: `marketing/topics/${d}/${it.f}`, ...(fs.existsSync(path.join(root, d, 'thumb', it.f)) ? { th: `materials/topics/${d}/thumb/${it.f}`, thFrom: `marketing/topics/${d}/thumb/${it.f}` } : {}), title: it.title || it.f, lines: [it.lines || ''], style: [t.title || d], tone: '专题', demo: !!it.demo, concept: it.concept || '', use: it.use || '', size: it.size });
       }
     }
   } catch {}
   return out;
 }
-for (const p of topicItems()) FILES[p.src] = p.from;
+for (const p of topicItems()) { FILES[p.src] = p.from; if (p.th) FILES[p.th] = p.thFrom }
 // 资产库（marketing/assets/*.py 里 @layer 登记的函数）：名字 / 参数 / 说明 / 被几张海报用过；「待做方向」取品味手册 §八
 const ASSET_KIND = { scenes: '场景', characters: '角色', props: '道具', text: '文字层' };
 export function assetItems() {
@@ -155,7 +155,7 @@ a small{color:var(--mut);font-weight:400}a:hover{border-color:var(--g)}
 `;
 }
 export function materialsHTML(list, sha, when, icons = iconItems(), status = posterStatus(), assets = assetItems(), ideas = ideaLines(), topics = topicItems()) {
-  const data = [...list.map(p => ({ id: p.id, f: posterName(p), st: status[p.id] || '', size: p.size, title: p.title, lines: p.lines, style: p.style, tone: p.tone, demo: !!p.demo, concept: p.concept, use: p.use })), ...icons.map(p => ({ ...p, size: '1:1' })), ...topics.map(({ from, ...p }) => p)];
+  const data = [...list.map(p => ({ id: p.id, f: posterName(p), st: status[p.id] || '', size: p.size, title: p.title, lines: p.lines, style: p.style, tone: p.tone, demo: !!p.demo, concept: p.concept, use: p.use })), ...icons.map(p => ({ ...p, size: '1:1' })), ...topics.map(({ from, thFrom, ...p }) => p)];
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -206,7 +206,7 @@ const P=D.filter(p=>!p.topic),T=D.filter(p=>p.topic),topics=[...new Set(T.map(p=
 function chipsFor(list){$('chips').textContent='';list.forEach(t=>{const b=el('button','',t);b.type='button';b.setAttribute('aria-pressed',t===flt);b.onclick=()=>{flt=t;[...$('chips').children].forEach(c=>c.setAttribute('aria-pressed',c.textContent===t));draw()};$('chips').append(b)})}
 chipsFor(['全部',...[...new Set(P.flatMap(p=>[p.tone,...p.style]))]]);
 const vis=()=>mode==='t'?T.filter(p=>p.topic===flt):P.filter(p=>flt==='全部'||p.tone===flt||p.style.includes(flt));
-const src=(p,k)=>p.icon?'materials/icons/'+p.f+'.svg':p.src||'materials/'+k+'/'+p.f+'.webp';
+const src=(p,k)=>p.icon?'materials/icons/'+p.f+'.svg':(k==='thumb'&&p.th)||p.src||'materials/'+k+'/'+p.f+'.webp';
 function draw(){const g=$('grid');g.textContent='';vis().forEach(p=>{const c=el('button','card');c.type='button';const im=el('div','im'),i=new Image();if(p.size){const z=p.size.split(':');im.style.aspectRatio=z[0]+'/'+z[1]}if(p.icon){im.classList.add('ic');i.style.objectFit='contain'}i.src=src(p,'thumb');i.alt=p.title;i.loading='lazy';im.append(i);if(p.demo)im.append(el('span','bd','示意'));if(p.st)im.append(el('span','bd st',p.st));c.append(im,el('b','',p.title),el('small','',p.tone+' · '+p.style.join(' / ')));c.onclick=()=>open(p.id);g.append(c)})}
 function open(id){const v=vis();cur=v.findIndex(p=>p.id===id);if(cur<0)return;show();$('lb').classList.add('on');document.body.style.overflow='hidden'}
 function show(){const p=vis()[cur];$('lbimg').src=src(p,'img');$('lbimg').alt=p.title;$('lbt').textContent=String(p.id).padStart(2,'0')+' · '+p.title;$('lbl').textContent='文案：'+p.lines.join('');$('lbc').textContent='创意：'+p.concept;$('lbu').textContent='用途：'+p.use;$('lbd').textContent=p.demo?'示意内容：图里的时间、人数、位置只是排版示例，不是真实数据':'';$('dl').href=src(p,'img');$('dl').setAttribute('download','南伴球-'+p.title+(p.icon?'.svg':/\\.(\\w+)$/.test(src(p,'img'))?src(p,'img').match(/\\.\\w+$/)[0]:'.webp'));history.replaceState(null,'','#'+String(p.id).padStart(2,'0'))}
