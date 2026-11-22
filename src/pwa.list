@@ -17,6 +17,7 @@ pwa/style/0130-我的球局.css
 pwa/style/0140-notifications.css
 pwa/style/0150-me.css
 pwa/style/0160-Sheet.css
+pwa/style/0165-添加到桌面引导.css
 pwa/style/0170-share.css
 pwa/style/0180-overlays.css
 pwa/style/0190-demo_panel.css
@@ -58,8 +59,11 @@ shared/style/0280-约_TA_打球.css
 pwa/style/0280-约_TA_打球.css
 shared/style/0290-约_TA_打球.css
 shared/style/0300-我的球拍.css
+shared/style/0310-我的UTR.css
+shared/style/0320-球友.css
 pwa/style/0290-第八批.css
 pwa/style/0300-右上角消息.css
+shared/style/0330-首页引导条.css
 pwa/page/0020-页面.html
 shared/page/0010-页面.html
 shared/script/0010-开头.js
@@ -141,7 +145,12 @@ shared/script/0495-接口调用.js
 shared/script/0496-推送引导.js
 shared/script/0497-测试环境横幅.js
 shared/script/0498-我的球拍.js
+shared/script/0499-我的UTR.js
+shared/script/0500-球友.js
+shared/script/0501-首页引导条_规则.js
+shared/script/0502-首页引导条.js
 pwa/script/0260-分享球员卡.js
+pwa/script/0265-添加到桌面引导.js
 pwa/script/0270-事件.js
 pwa/script/0280-环境_演示.js
 pwa/script/0285-视口.js
@@ -154,6 +163,8 @@ shared/side/0040-数据.js
 shared/side/0050-组件.js
 shared/side/0060-动画.js
 shared/side/0065-发布规则.js
+shared/side/0066-场边接口.js
+shared/side/0068-照片管线.js
 shared/side/0070-一个_App_实例.js
 pwa/side/0080-场边页.js
 shared/side/0085-场边通知规则.js

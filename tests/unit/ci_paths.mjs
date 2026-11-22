@@ -4,7 +4,7 @@
 //   ③ 被 ! 排除的目录：没有测试 / 工具 / 站点引用它，并且有别的轻量检查工作流顶上
 //   ④ 关键文件（依赖、部署配置、海报清单、流程脚本…）一定触发
 // 路径通配按 GitHub 规则近似：** 匹配含 / 的任意字符，* 不含 /；! 只排除它前面的规则（所以排除放最后）。
-// 背景见 开发规矩.md「11-04 · 图稿提交触发全套测试的教训」。
+// 背景见 开发规矩.md §4「CI 路径规则」。
 import fs from 'fs'; import path from 'path'; import { spawnSync } from 'child_process'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = process.env.NBQ_CI_ROOT || path.join(HERE, '..', '..');
 const WF = path.join(ROOT, '.github', 'workflows');
@@ -42,7 +42,8 @@ T('通配对照：一次推送里图标 + 业务代码，只要有一个触发�
 
 // ② 分类：每个已跟踪文件，要么触发，要么在不测名单里
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));   // 开发规矩：git 的测试去掉 GIT_* 变量
-const ls = spawnSync('git', ['ls-files', '-z'], { cwd: ROOT, env, encoding: 'utf8', maxBuffer: 64 << 20 });
+// 已跟踪 + 还没 add 的新文件（-c -o --exclude-standard，不含 .gitignore 忽略的）：11-10 新加的 .gitattributes 没 add 就跑检查，只看已跟踪文件 → 漏掉，CI 才红
+const ls = spawnSync('git', ['ls-files', '-z', '-c', '-o', '--exclude-standard'], { cwd: ROOT, env, encoding: 'utf8', maxBuffer: 64 << 20 });
 const FILES = (ls.stdout || '').split('\0').filter(Boolean);
 T('能列出已跟踪文件', ls.status === 0 && FILES.length > 100, { status: ls.status, n: FILES.length });
 const NO_TEST = [
@@ -51,7 +52,8 @@ const NO_TEST = [
   [/^marketing\/icons\//, '小毛图标：没有测试或站点引用，由 icons-lint.yml 检查（下面第 ③ 项盯着）'],
   [/^src\/.*\.(css|list)$/, '拼进三个 html，生成的 html 随同一提交入库（提交前检查核对一致），那几个 html 会触发'],
   [/^\.gitignore$/, 'git 配置'],
-  [/^\.github\/(CODEOWNERS|dependabot\.yml|ISSUE_TEMPLATE\/)/, 'GitHub 协作配置（谁必须审 / Issue 表单）：不影响运行代码，生效与否在 GitHub 设置里看'],
+  [/^\.github\/(CODEOWNERS|CO_OWNERS|dependabot\.yml|ISSUE_TEMPLATE\/)/, 'GitHub 协作配置（谁必须审 / Issue 表单）：不影响运行代码，生效与否在 GitHub 设置里看'],
+  [/^\.github\/zizmor\.yml$/, 'zizmor 例外清单：只被 workflow-lint 读取，改动由它自己在 PR 上跑出结果'],
   [/^\.claude\/(?!.*\.json$)/, '助手说明文档（.claude 里的 json 配置仍会触发）'],
 ];
 const unclassified = FILES.filter(f => !triggers(FAST, f) && !NO_TEST.some(([r]) => r.test(f)));
@@ -60,7 +62,7 @@ T('每个已跟踪文件要么触发测试、要么在不测名单里（新目�
 // ③ 被排除的目录
 const EXC = FAST.filter(p => p[0] === '!').map(p => p.slice(1).replace(/\/\*\*$/, ''));
 T('至少有一个被排除的目录（没有就说明规则被改掉了，更新这个测试）', EXC.length >= 1, EXC);
-const ALLOW_REF = new Set(['tools/lint_icons.py', 'tests/unit/ci_paths.mjs']);   // 本来就是顶替它的检查，或本守卫自己
+const ALLOW_REF = new Set(['tools/lint_icons.py', 'tests/unit/ci_paths.mjs', 'tools/gate.sh', 'tools/site.mjs']);   // 本来就是顶替它的检查、本守卫自己，或 gate.sh 照抄排除规则（下面对照）；site.mjs（11-22，所有者同意）只把图标 svg 拷进预览站物料页展示，改图标不必跑完整测试
 const CODE_DIRS = /^(tests|tools|server|functions|worker|notify-worker|src|\.githooks)\//, CODE_EXT = /\.(m?js|cjs|py|sh|html|json|sql|ya?ml)$/;
 for (const dir of EXC) {
   const refs = [];
@@ -77,7 +79,7 @@ for (const dir of EXC) {
 
 // ④ 关键文件一定触发（存在才查）：依赖、部署配置、海报清单、数据库结构、流程脚本、提交前检查
 const MUST = ['package.json', 'package-lock.json', 'wrangler.jsonc', 'notify-worker/wrangler.jsonc', 'marketing/posters.json', 'marketing/lib.py', 'marketing/build.py',
-  'schema.sql', 'manifest.webmanifest', 'sw.js', 'tests/run_all.mjs', 'tools/gate.sh', 'tools/build.mjs', '.githooks/pre-commit', '.githooks/pre-push'];
+  'schema.sql', 'manifest.webmanifest', 'sw.js', 'tests/run_all.mjs', 'tools/gate.sh', 'tools/build.mjs', '.githooks/pre-commit', '.githooks/pre-push', '.gitattributes'];
 const missing = MUST.filter(f => FILES.includes(f) && !(triggers(FAST, f) && triggers(FULL, f)));
 T('关键文件改动一定触发 tests-fast 和 tests', missing.length === 0, missing);
 
@@ -91,19 +93,40 @@ T('pr_merge.sh：判断「没有运行记录」用 null* 前缀匹配，不用 =
 { const { execSync } = await import('child_process');
   const cond = L => execSync(`L='${L}'; W=tests-fast; if [ "$W" = tests-fast ] && case "$L" in null*|"") true;; *) false;; esac; then echo yes; else echo no; fi`, { shell: '/bin/bash' }).toString().trim();
   T('pr_merge.sh 的判断：「null  null」「null」「」都算没有记录；「completed success 123」不算', cond('null  null') === 'yes' && cond('null') === 'yes' && cond('') === 'yes' && cond('completed success 123') === 'no' && cond('in_progress  123') === 'no') }
-T('复用只按完全相同的提交号查（head_sha），只认通过的运行，不认重拍截图基准的运行', reuse.includes('head_sha=$SHA') && reuse.includes('conclusion==\\"success\\"') && reuse.includes('visual-baseline'));
+T('复用按提交号（head_sha）或「内容 tree 完全相同」查，只认通过的运行，不认重拍截图基准的运行（ADR 0010）', reuse.includes('head_sha=$1') && reuse.includes('find_id "$SHA"') && reuse.includes('.commit.tree.sha') && reuse.includes('conclusion==\\"success\\"') && reuse.includes('visual-baseline'));
+const testIfGate = /needs: \[reuse, gate, scope\]\n\s+if: \$\{\{ !cancelled\(\) && needs.reuse.outputs.hit != '1' && !\(github.event_name == 'pull_request' && github.event.pull_request.draft\) && needs.gate.outputs.skip != '1' && needs.scope.outputs.lite != '1' \}\}/;
 const testIf = /needs: reuse\n\s+if: \$\{\{ !cancelled\(\) && needs.reuse.outputs.hit != '1'( && !\(github.event_name == 'pull_request' && github.event.pull_request.draft\))? \}\}/;
 T('两个工作流都只在「推到 main」时开复用检查；没检查 / 检查出错照常测试，只有命中才跳过', /reuse:[^\n]*\n\s+if: github.event_name == 'push'\n/.test(tests) && /reuse:[^\n]*\n\s+if: github.ref == 'refs\/heads\/main' && github.event_name == 'push'\n/.test(fastY)
-  && testIf.test(tests) && testIf.test(fastY));
+  && testIfGate.test(tests) && testIf.test(fastY));
+// 11-12（#214 阶段 1f）：夜间全量——只有 schedule 才查 gate；main 还是上次夜间全量通过的提交才跳过；查不到一律照常测（宁可多跑不漏测）
+T('夜间全量 gate：只在 schedule 时运行、只认 schedule 触发且成功的上一次、同一提交才 skip，查询失败默认 skip=0', /gate:[^\n]*\n\s+if: github.event_name == 'schedule'/.test(tests) && tests.includes('event=schedule&status=success') && /\$last" = "\$SHA"/.test(tests) && /echo "skip=0"[^\n]*\n/.test(tests) && /\|\| true\)/.test(tests) && /cron: '0 16 \* \* 0,3'/.test(tests));
 { const gate = fs.readFileSync(path.join(ROOT, 'tools/gate.sh'), 'utf8'), mark = '未测：草稿';   // 11-07 省额度：草稿 PR 不测，但运行结论仍是 success → 必须靠标题排除，否则会被当成「测过」
   T('草稿 PR 不跑浏览器测试，运行标题带「未测：草稿」，复用 / 合并 / 上线闸门都排除它', /hit != '1' && !\(github.event_name == 'pull_request' && github.event.pull_request.draft\)/.test(tests)
     && tests.includes("github.event.pull_request.draft && '" + mark) && reuse.includes('visual-baseline|' + mark) && gate.includes('visual-baseline|' + mark)
     && merge.split('visual-baseline|' + mark).length === 3) }
+// 11-22（#557）：只改海报素材 / 文档的 PR 不开浏览器分片，只跑 lite（site.js + poster_sizes）。守住：只有 pull_request 才分类；轻量类不含 lib/build/render/assets；查不到一律完整测试；lite 任务自己跑站点核对
+{ const m = tests.match(/LITE_RE='([^']+)'/), R = m && new RegExp(m[1].replace(/\\\\/g, '\\'));
+  T('tests.yml scope：只在 pull_request 分类，轻量类 = 海报 pNN 源文件 / img / thumb / posters.json / .md，lib.py build.py render.py assets 不算，查不到默认 lite=0',
+    /scope:[^\n]*\n\s+if: github.event_name == 'pull_request'/.test(tests) && !!R
+    && ['marketing/posters/p93_x.py', 'marketing/img/93-a.webp', 'marketing/thumb/93-a.webp', 'marketing/posters.json', '开发规矩.md', 'docs/design/决定记录.md'].every(f => R.test(f))
+    && ['marketing/lib.py', 'marketing/build.py', 'marketing/render.py', 'marketing/assets/a.json', 'marketing/four_times.py', 'tests/x.mjs', 'src/a.css', '.github/workflows/tests.yml'].every(f => !R.test(f))
+    && /echo "lite=0" >> "\$GITHUB_OUTPUT"/.test(tests));
+  T('tests.yml lite 任务：跑站点核对 + 海报尺寸，不在草稿 PR 上跑', /lite:[\s\S]*?if: \$\{\{ !cancelled\(\) && needs.scope.outputs.lite == '1' && !github.event.pull_request.draft \}\}[\s\S]*?--grep=frontend\/site,poster_sizes/.test(tests)) }
 T('PR 测的是 PR 最新提交本身，且和推 main 跑同一条命令', tests.includes('github.event.pull_request.head.sha') && tests.includes('[ "${{ github.event_name }}" = "push" ] || [ "${{ github.event_name }}" = "pull_request" ]'));
 T('合并脚本只快进（把测过的提交号推成 main）、不强推，并核对测试 / db-parity / 工作区', merge.includes('merge-base --is-ancestor origin/main') && merge.includes('git push origin "$SHA:refs/heads/main"') && !/git push[^\n]*(--force|\s-f\s)/.test(merge) && merge.includes('db-parity') && merge.includes('status --porcelain'));
 
 const gateS = rd(path.join(ROOT, 'tools', 'gate.sh'));
 T('查运行记录按工作流文件路径（.path），不按 .name——tests.yml 有 run-name，name 会变成 PR 标题 / 提交说明（11-04 实测）', [reuse, merge, gateS].every(x => x.includes('.path==') && !/select\(\.name==/.test(x)));
 T('闸门 / 合并 / 复用都不把「重拍截图基准」的运行当成测试（它不跑测试）', [reuse, merge, gateS].every(x => x.includes('visual-baseline')));
+
+// 11-13（#266）：gate.sh 对没触发测试的提交（只改文档）显示「不适用」而不是 ❌；它的正则必须和 paths 等价，否则会把该测没测的提交放过去
+{ const re = (gateS.match(/^TESTS_RE='([^']+)'$/m) || [])[1], ex = (gateS.match(/^TESTS_EXCL='([^']+)'$/m) || [])[1];
+  T('gate.sh 写了 TESTS_RE / TESTS_EXCL，且 tests-fast / tests 没记录时只在 ! tests_triggered 才显示不适用', !!re && !!ex && /"\$W" != smoke \] && ! tests_triggered; then echo "⚪ \$W：不适用/.test(gateS));
+  if (re && ex) {
+    const R = new RegExp(re), X = new RegExp(ex), gt = f => !X.test(f) && R.test(f);
+    const SAMPLE = ['进度记录.md', 'docs/adr/0012.md', 'marketing/img/a.webp', 'marketing/icons/gen_a.py', 'marketing/icons/a.svg', 'src/pwa/a.css', 'src/x.list', '南伴球_PWA.html', 'tools/gate.sh', 'a/b.jsonc', 'tests/x.txt', '.github/workflows/x.yml', '.github/CODEOWNERS', '.githooks/pre-push', '.gitattributes', 'vendor/leaflet/x.png', 'manifest.webmanifest', '.claude/settings.json', '.claude/skills/a.md'];
+    const diff = [...new Set([...FILES, ...SAMPLE])].filter(f => gt(f) !== triggers(FAST, f));
+    T('gate.sh 的「会不会触发测试」判断和 tests-fast.yml 的 paths 对每个文件结论一致（改 paths 要同步改 gate.sh）', diff.length === 0, diff.slice(0, 12));
+    T('gate.sh 对照样例：纯文档不触发，页面源码 / 脚本触发', !gt('进度记录.md') && !gt('marketing/icons/a.py') && gt('src/a.css') && gt('tools/gate.sh')) } }
 
 console.log(`\nci_paths: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

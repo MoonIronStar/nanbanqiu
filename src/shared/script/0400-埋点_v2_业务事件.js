@@ -53,14 +53,29 @@ wrap('togglePop',o=>function(){const r=o.apply(this,arguments);const p=document.
 addEventListener('click',()=>later(anSync));
 
 /* ---------- 登录 ---------- */
-function trig(next){if(AN.trig)return AN.trig;const el=AN.clickEl,d=el&&el.closest&&(el.closest('[data-a],[data-iv]')||{}).dataset||{};
+function trig(next,why){if(AN.trig)return AN.trig;const el=Date.now()-(AN.clickT||0)<5000?AN.clickEl:null,d=el&&el.closest&&(el.closest('[data-a],[data-iv]')||{}).dataset||{};
   if(next&&next===window.openCreate||d.a==='create')return'create';if(d.a==='apply')return'apply';if(d.a==='myCard'||d.a==='custom')return'card';
-  if(d.iv==='new')return'invite';if(d.a==='login')return/女生/.test(el.textContent||'')?'women':'manual';return'other'}
+  if(d.iv==='new')return'invite';if(d.a==='login')return/女生/.test(el.textContent||'')?'women':'manual';
+  return AN_WHY_TRIG(why)}   // 没点击 / 点的不在白名单：用弹层给用户看的「为什么」文案归类（#365 步骤 4①：98% 是 other）
+function AN_WHY_TRIG(w){w=String(w||'');return/聊天/.test(w)?'chat':/性别/.test(w)?'create':/设置/.test(w)?'settings':/举报/.test(w)?'report':/约 TA/.test(w)?'invite':/球局/.test(w)&&/查看/.test(w)?'link':/球员卡/.test(w)?'card':'other'}
 wrap('openAuth',o=>function(next,why){
   if(document.getElementById('otp')&&AUTH&&AN.login)return o.call(this,AUTH.next,AN.login.why);   // 验证码页「修改手机号」：还是同一次登录
-  AN.login={trigger:trig(next),why};const r=o.apply(this,arguments);track('login_open',{trigger:AN.login.trigger});anOverlay('login');return r});
-wrap('openOtp',o=>function(){const r=o.apply(this,arguments);track('login_send_code',{cc:AUTH.cc});return r});   // 号码格式不对时不会走到这里
-wrap('openNewProfile',o=>function(){track('login_verify',{ok:true});return o.apply(this,arguments)});
+  AN.login={trigger:trig(next,why),why};AN.clickEl=null;AN.lg={n:0};const r=o.apply(this,arguments);track('login_open',{trigger:AN.login.trigger});anOverlay('login');return r});
+// 登录漏斗（#297）：发送结果 / 验证结果 / 重发 / 放弃。不记手机号；原因用固定枚举（不用自由文本）。
+//   真实登录由 0490 的 sbaSendThen / sbaOtpDone 在拿到结果时调用；演示登录（没配 Supabase）没有失败，沿用下面两个 wrap（发码 = 打开验证码页，验证 = 打开资料页）
+const AN_SEND_RSN={otp_too_fast:'rate_limited',rate_limited:'rate_limited',sms_failed:'provider_error',sms_paused:'paused',network:'network'};
+function anLoginSend(ok,code){const lg=AN.lg||(AN.lg={n:0});lg.n++;const p={ok:!!ok,cc:AUTH.cc,n:lg.n};if(!ok)p.reason=AN_SEND_RSN[code]||'unknown';
+  track('login_send_code',p);if(lg.n>1)track('login_resend',{n:lg.n});if(ok)lg.t=Date.now()}
+function anLoginVerify(ok,code){const lg=AN.lg||(AN.lg={n:0}),p={ok:!!ok};if(lg.t)p.secs=Math.round((Date.now()-lg.t)/1000);
+  if(!ok)p.reason=code==='otp_wrong'?'wrong_code':code==='network'?'network':(code==='rate_limited'||code==='otp_too_fast')?'too_many':'unknown';
+  track('login_verify',p);if(ok&&AN.login)AN.login.left=1}   // 验证成功 = 这次登录不再算「放弃」
+function anLoginLeave(){const l=AN.login;if(!l||l.left)return;const step=document.getElementById('otp')?'otp':document.getElementById('ph')?'phone':null;
+  if(!step)return;l.left=1;track('login_abandon',{step,n:(AN.lg&&AN.lg.n)||0})}   // 关闭时还停在手机号页 / 验证码页；已到填资料页或已登录的不算
+window.AN_WHY_TRIG=AN_WHY_TRIG;window.anLoginSend=anLoginSend;window.anLoginVerify=anLoginVerify;   // 0490（外层脚本）在拿到发码 / 验证结果时调用
+['closeSheet','closeModal'].forEach(n=>wrap(n,o=>function(){anLoginLeave();return o.apply(this,arguments)}));
+const anDemoLogin=()=>!(typeof SBA!=='undefined'&&SBA.on());
+wrap('openOtp',o=>function(){const r=o.apply(this,arguments);if(anDemoLogin())anLoginSend(true);return r});   // 号码格式不对时不会走到这里
+wrap('openNewProfile',o=>function(){if(anDemoLogin())anLoginVerify(true);return o.apply(this,arguments)});
 apiWrap('login',o=>function(p){const r=o.apply(this,arguments);if(ME){ME.created_at=ME.created_at||now();anIdentity();
     track('login_success',{is_new:true,trigger:(AN.login||{}).trigger||'other',entry:AN.entry});
     track('signup_complete',{ntrp:ME.ntrp,clubs_n:(ME.home_club_ids||[]).length,gender_given:!!ME.gender,avatar_kind:ME.avatar_kind||'letter'});AN.login=null}return r});
@@ -150,12 +165,12 @@ wrap('scRender',o=>function(){const r=o.apply(this,arguments);if(SC.uid&&SC._to!
   scBlobT(uid).then(b=>{if(SC.uid!==uid||SC.to!==to)return;SC.blob=b;SC.busy=false;scBtn()})}return r});
 scGo=function(){const uid=SC.uid,to=SC.to,text=scCopyText(uid,to),app=to==='xhs'?'小红书':'微信',blob=SC.blob,ev=ok=>track('card_share',{channel:to,action:'go',ok});
   try{navigator.clipboard&&navigator.clipboard.writeText(text).catch(()=>{})}catch(e){}
-  const fallback=()=>{if(blob){scDownload(blob,uid);toast(`图片已保存，文案已复制 · 打开${app}发布即可`)}else toast(typeof ENV!=='undefined'&&ENV==='wechat'?'长按上面的图片保存，文案已复制':'文案已复制，截图即可分享');ev(!!blob)};
+  const fallback=()=>{if(blob){scDownload(blob,uid);toast(`文案已复制 · 保存图片后打开${app}发布即可`)}else toast(typeof ENV!=='undefined'&&ENV==='wechat'?'长按上面的图片保存，文案已复制':'文案已复制，截图即可分享');ev(!!blob)};
   const file=blob&&new File([blob],`nanbanqiu-${fmtNo(U(uid).no)}.png`,{type:'image/png'});
   if(file&&navigator.canShare&&navigator.canShare({files:[file]})){try{navigator.share({files:[file],text}).then(()=>ev(true),err=>{if(!err||err.name!=='AbortError'){track('card_share_error',{reason:'share_'+(err&&err.name||'error')});fallback()}else ev(false)})}catch(err){track('card_share_error',{reason:'share_'+(err&&err.name||'error')});fallback()}return}
   fallback()};
 addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-sc]');if(!b)return;const a=b.dataset.sc;
-  if(a==='save'){e.stopPropagation();const uid=SC.uid,to=SC.to;(SC.blob?Promise.resolve(SC.blob):scBlobT(uid)).then(bl=>{if(bl){scDownload(bl,uid);toast('图片已保存')}else toast('保存失败，请截图保存');track('card_share',{channel:to,action:'save',ok:!!bl})});return}
+  if(a==='save'){e.stopPropagation();const uid=SC.uid,to=SC.to;(SC.blob?Promise.resolve(SC.blob):scBlobT(uid)).then(bl=>{if(bl){scDownload(bl,uid)}else toast('保存失败'+(window.SC_ERR?'（'+SC_ERR+'）':'')+'，请截图保存');track('card_share',{channel:to,action:'save',ok:!!bl})});return}
   if(a==='link')track('card_share',{channel:SC.to,action:'link',ok:true})},true);
 
 /* ---------- 打完之后：多遇到 · 感受 · 印象 · 完成 · TA 没来 · 申诉 ---------- */
@@ -252,7 +267,7 @@ addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-i
 const G=d=>({game_id:gid(d)});
 const AN_MAP={
   a:{filter:d=>(anOverlay('filter'),['filter_open']),filterModal:d=>(anOverlay('filter'),['filter_open']),fReset:'filter_reset',
-     copyLink:d=>['share_copy_link',G(d)],copyText:d=>['share_copy_text',G(d)],sysShare:d=>['share_system',G(d)],wxShare:d=>['share_system',G(d)],ics:d=>['calendar_add',G(d)],
+     sysShare:d=>['share_system',G(d)],wxShare:d=>['share_system',G(d)],ics:d=>['calendar_add',G(d)],
      editClubs:'club_add_open',report:d=>ME?['report_open',{target_type:'user',via:'card'}]:null,
      apply:null,doApply:null,approve:null,reject:null,leave:null,doLeave:null,cancelGame:null,doCancelGame:null,share:null,poster:null,saveCard:null,doSaveCard:null,myCard:null,custom:null,
      login:null,sendCode:null,npDone:null,logout:null,enablePush:null,create:null,publish:null,safety:null,contact:null,community:null,commOpen:null,doBlock:null,unblock:null,

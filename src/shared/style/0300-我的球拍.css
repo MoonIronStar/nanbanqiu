@@ -1,51 +1,50 @@
-/* 我的球拍（#60）：克制 —— 整栏只有标题前一个图标；行里只用字：品牌是小号大写字距标签，系列是主角；
-   只有主力行右侧一个绿色「主力」标签，其余行没有箭头、没有图标框，整行可点。 */
-.rk-h{display:inline-flex;align-items:center;gap:6px}
+/* 我的球拍（#60 / #389）：只有「品牌 · 系列」两个信息，只用字——没有头像框、没有说明句。
+   个人页：一组分割线隔开的行（系列是主角，品牌在下面一行小字），第一行右侧「主力」，行尾一个箭头；没满三把时末尾一行「添加球拍」。
+   弹层：品牌 → 系列两步列表，点到系列就保存；其他品牌 / 其他系列才出现一个输入框。 */
+.rk-h{display:inline-flex;align-items:center;gap:8px}
 .rk-hi{width:16px;height:16px;color:var(--g);flex:none}
-.rk .rk-row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 18px;border:0;border-top:1px solid var(--line);background:none;
-  font:inherit;color:var(--ink);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s}
+.rk{display:flex;flex-direction:column}
+.rk-pwa{background:#fff;border-radius:16px;overflow:hidden}
+.rk-card{overflow:hidden;flex:none}
+.rk .rk-row{display:flex;align-items:center;gap:12px;width:100%;min-width:0;min-height:56px;padding:12px 16px;border:0;border-top:1px solid var(--line2);background:#fff;font:inherit;color:var(--ink);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .rk .rk-row:first-child{border-top:0}
-.rk .rk-row:active{background:#F7F8F7}
-.rk .rk-row:focus-visible,.rk-chip:focus-visible,.rk-act:focus-visible,.rk-back:focus-visible{outline:2px solid var(--g);outline-offset:-2px}
+.rk .rk-row:active{background:var(--bg)}
+.rk .rk-row:focus-visible,.rk-li:focus-visible,.rk-bk:focus-visible,.rk-save:focus-visible{outline:2px solid var(--g);outline-offset:-2px}
 .rk .rk-row .v{flex:1;min-width:0}
-.rk-br{display:block;margin-bottom:3px;font-size:10.5px;font-weight:600;line-height:1.2;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
-.rk-se{display:block;font-size:16.5px;font-weight:650;line-height:1.25;letter-spacing:-.012em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rk-main{flex:none;font-size:11.5px;font-weight:600;line-height:1;letter-spacing:.04em;color:var(--g);background:var(--gss);border:1px solid var(--gs);border-radius:999px;padding:5px 10px}
-.rk .rk-add{min-height:54px;gap:8px;color:var(--g);font-size:15px;font-weight:600}
-.rk-plus{font-size:19px;font-weight:400;line-height:1;width:16px;text-align:center}
-.rk-hint{margin-left:auto;font-size:12.5px;font-weight:400;color:var(--mut)}
-.rk-off{padding:16px 18px;font-size:13.5px;color:var(--mut)}
-.rk-card{padding-bottom:4px}.rk-card .rk .rk-row{padding:11px 16px;min-height:58px}.rk-card .rk-se{font-size:15px}.rk-card .rk .rk-add{min-height:48px;font-size:14px}
-.rk-card .rk .rk-row:hover{background:#FAFBFA}
-
-/* 弹层 */
-.rk-pk.busy{pointer-events:none}
-.rk-pk.busy .rk-chip:not(.busy),.rk-pk.busy .rk-act:not(.busy){opacity:.45}
-.rk-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 4px}
-.rk-chip{position:relative;min-height:54px;padding:9px 14px;border-radius:14px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:15px;font-weight:600;
-  text-align:left;display:flex;flex-direction:column;justify-content:center;gap:1px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s,border-color .15s,transform .15s}
-.rk-chip:active{transform:scale(.98);background:var(--gss);border-color:var(--gs)}
-.rk-chip.brand{font-size:13.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-.rk-chip.oth{border-style:dashed;color:var(--ink2);font-weight:500}
-.rk-chip[disabled]{background:#F6F7F6;color:var(--mut);cursor:default;transform:none}
-.rk-chip small{font-size:11.5px;font-weight:500;letter-spacing:0;color:var(--mut)}
-.rk-chip.busy::after,.rk-act.busy::after{content:"";position:absolute;right:14px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;border:2px solid var(--gs);border-top-color:var(--g);animation:rkspin .7s linear infinite}
-@keyframes rkspin{to{transform:rotate(360deg)}}
-.rk-nav{display:flex;align-items:center;gap:2px}
-.rk-nav>div{margin:0}
-.rk-back{width:36px;height:36px;margin-left:-10px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--ink2);cursor:pointer}
-.rk-back svg{width:22px;height:22px}.rk-back:active{background:#F0F2F0}
-.rk-field{display:block;margin-top:14px}
-.rk-lab{display:block;font-size:12.5px;font-weight:600;color:var(--ink2);margin:0 2px 6px}
-.rk-meta{display:flex;justify-content:space-between;gap:10px;min-height:20px;margin:6px 2px 12px;font-size:12.5px}
-.rk-err{color:#C4320A}.rk-n{color:var(--mut);font-variant-numeric:tabular-nums;margin-left:auto}
+.rk-se{display:block;font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-br{display:block;margin-top:2px;font-size:13px;font-weight:400;line-height:1.3;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-main{flex:none;font-size:13px;font-weight:600;color:var(--g)}
+.rk-chev{flex:none;display:block;width:8px;height:8px;margin:0 2px 0 4px;border-top:2px solid var(--dim);border-right:2px solid var(--dim);transform:rotate(45deg)}
+.rk .rk-add{min-height:52px;color:var(--g);font-size:17px;font-weight:500}
+.rk-plus{flex:none;width:20px;font-size:20px;line-height:1;text-align:center}
+.rk-off{padding:16px;font-size:13px;color:var(--mut)}
+/* 弹层：弹层自己不滚（避免两层滚动，键盘弹出时 iOS 会把输入框滚走），只有 .rk-sc 能滚 */
+.rk-pk{display:flex;flex-direction:column;max-height:min(82dvh,calc(var(--vvh,100dvh) - var(--sb,0px) - var(--wx,0px) - var(--shgap,56px) - 45px - var(--hb,0px)))}   /* 45px = 弹层上下内边距 + 把手 */
+.sheet:has(.rk-pk){overflow:hidden}
+.rk-hd{flex:none;display:flex;align-items:center;justify-content:space-between;min-height:44px}
+.rk-tt{flex:1;min-width:0;text-align:center;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-bk{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;background:none;color:var(--g)}
+button.rk-bk::before{content:"";display:block;width:10px;height:10px;margin-left:4px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+.rk-q{flex:none;width:100%;margin:4px 0 12px;font-size:17px}
+.rk-sc{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.rk-ls{display:flex;flex-direction:column;border-radius:12px;background:var(--bg);overflow:hidden}
+.rk-li{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:12px 16px;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:17px;color:var(--ink);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rk-li:first-child{border-top:0}
+.rk-li:active{background:var(--line2)}
+.rk-li small{font-size:13px;color:var(--mut)}
+.rk-li[disabled]{color:var(--mut);cursor:default}.rk-li[disabled]:active{background:none}
+.rk-li.oth{color:var(--ink2)}.rk-li.danger{color:var(--red)}
+.rk-ck{flex:none;display:block;width:6px;height:12px;margin:0 6px 0 0;border-right:2px solid var(--g);border-bottom:2px solid var(--g);transform:rotate(45deg)}
+.rk-hero{padding:4px 0 16px;text-align:center}
+.rk-ht{display:block;font-size:20px;font-weight:700;letter-spacing:-.01em;word-break:break-word}
+.rk-hero .rk-br{margin:0 0 4px}
+.rk-tx{padding-top:4px}
+.rk-err{min-height:20px;margin:8px 4px 0;font-size:13px;color:var(--red)}
+.rk-ft{flex:none;padding-top:12px}
 .rk-save[disabled]{opacity:.45}
-.rk-hero{padding:2px 0 16px}
-.rk-hero .rk-br{margin-bottom:5px}
-.rk-ht{display:flex;align-items:center;gap:10px}.rk-ht>b{margin:0;min-width:0;word-break:break-word}
-.rk-acts{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;overflow:hidden}
-.rk-act{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:14px 16px;border:0;border-top:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.rk-act:first-child{border-top:0}.rk-act:active{background:#F6F7F6}
-.rk-act b{font-size:15px;font-weight:600}.rk-act small{font-size:12.5px;color:var(--mut)}
-.rk-act.danger b{color:#D92D20}
-@media (prefers-reduced-motion:reduce){.rk-chip{transition:none}.rk-chip:active{transform:none}.rk-chip.busy::after,.rk-act.busy::after{animation-duration:2s}}
+.rk-pk.busy{pointer-events:none}.rk-pk.busy .rk-li:not(.busy){opacity:.45}
+/* 别人球员卡弹层里的球拍一行（#60 PR-C）：弹层底色深浅不一，只用 currentColor + 透明度 */
+.rk-pc{display:flex;align-items:flex-start;gap:12px;margin:16px 0 0;font-size:15px;line-height:1.4;text-align:left}.rk-pc .rk-h{flex:none;opacity:.7}
+.rk-pl{display:flex;flex-direction:column;gap:4px;min-width:0}.rk-pi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.rk-pi em{margin-right:8px;font-style:normal;font-size:11px;font-weight:500;opacity:.65}
+.rk .rk-row,.rk-li{transition:background .12s}
+@media (prefers-reduced-motion:reduce){.rk .rk-row,.rk-li{transition:none}}

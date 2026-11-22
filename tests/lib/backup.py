@@ -9,7 +9,7 @@ ROOT = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 BK = os.path.join(ROOT, '备份')
 FILES = ['南伴球_PWA.html', '南伴球_Web.html', '南伴球_后台.html', 'schema.sql', 'sw.js', 'manifest.webmanifest', 'privacy.html', 'terms.html',
          '进度记录.md', '进度记录_历史.md', '隐私清单.md', '出事处理手册.md', '地区扩展设计.md']
-DIRS = ['server']
+DIRS = ['server', 'docs/历史']
 
 def sha(p):
     with open(p, 'rb') as f: return hashlib.sha256(f.read()).hexdigest()

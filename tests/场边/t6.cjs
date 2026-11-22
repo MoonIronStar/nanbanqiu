@@ -1,6 +1,7 @@
 const {open,ok,lab,W,done}=require('./lib.cjs');
 (async()=>{const {b,pg,errs}=await open();console.log('T6 发布页');
 const E='#d2';const ev=(f,a)=>pg.evaluate(f,a);
+await pg.evaluate(()=>{window.NBQ_SB_FILLS_ON=true;window.NBQ_SB_TONES_ON=true});   // 11-19：开头三行 / 色调默认关，这份设计稿测试要看它们，显式打开
 // 设计稿里这台手机一开始就在 OOTD 的发布页；正式页面从话题进发布页（和「我也发一张」同一个入口 data-jie）
 await ev(async()=>{const el=document.querySelector('#d2');const b=document.createElement('button');b.dataset.jie='ootd';b.hidden=true;el.appendChild(b);b.click();b.remove();await new Promise(r=>setTimeout(r,900))});
 let r=await ev(E=>{const el=document.querySelector(E);return {cmp:el.classList.contains('composing'),top:el.querySelector('.ctop').textContent,ph:el.querySelector('[data-ctext]').placeholder,st:[...el.querySelectorAll('.st')].map(s=>s.textContent)}},E);
@@ -26,8 +27,8 @@ r=await ev(async E=>{const el=document.querySelector(E);el.querySelector('[data-
  el.querySelector('.phx').click();await new Promise(r=>setTimeout(r,200));a.sel3=el.querySelectorAll('.phs .ph1').length;return a},E);
 ok(r.lib===5&&r.imgs===5,'照片库 5 张都显示',r.imgs);ok(r.sel===3&&r.toast.includes('最多三张'),'最多选三张',r.toast);ok(r.nums==='123'&&r.sel2===2&&r.nums2==='12','取消一张后，序号重新排',`${r.nums}→${r.nums2}`);ok(r.tones>=3&&r.toneOn,'选了照片出现色调，可切换');ok(r.sel3===1,'照片右上 × 去掉一张');
 // 球场
-r=await ev(async E=>{const el=document.querySelector(E);el.querySelector('[data-cpl]').click();await new Promise(r=>setTimeout(r,600));const a={open:el.querySelector('.pick').classList.contains('on'),n:el.querySelectorAll('.pick [data-loc]').length};el.querySelector('.pick [data-loc="Hawthorn"]').click();await new Promise(r=>setTimeout(r,900));a.chip=el.querySelector('[data-cpl]').textContent;a.closed=!el.querySelector('.pick').classList.contains('on');return a},E);
-ok(r.open&&r.n>=4,'发布页选球场：打开单子',r.n);ok(r.chip.includes('Hawthorn')&&r.closed,'选好后单子收起，按钮显示球场',r.chip);
+r=await ev(async E=>{const el=document.querySelector(E);LOC={...LOC,lat:-37.845,lng:145.01,label:'Malvern',source:'manual'};el.querySelector('[data-cpl2]').click();await new Promise(r=>setTimeout(r,600));const a={open:el.querySelector('.pick').classList.contains('on'),n:el.querySelectorAll('.pick [data-loc]').length};const bt=el.querySelector('.pick [data-loc]:not([data-loc="none"])');a.nm=bt.querySelector('b').textContent;bt.click();await new Promise(r=>setTimeout(r,900));a.chip=el.querySelector('[data-cpl]').textContent;a.closed=!el.querySelector('.pick').classList.contains('on');return a},E);
+ok(r.open&&r.n>=4,'发布页选球场：打开单子',r.n);global.__chosen=r.nm;ok(r.chip.includes(r.nm)&&r.closed,'选好后单子收起，按钮显示球场',r.chip);
 // 发布设置
 r=await ev(async E=>{const el=document.querySelector(E);el.querySelector('[data-cset]').click();await new Promise(r=>setTimeout(r,500));el.querySelector('[data-tg="later"]').click();await new Promise(r=>setTimeout(r,200));const a={go:el.querySelector('[data-cgo]').textContent};el.querySelector('[data-cshx]').click();await new Promise(r=>setTimeout(r,600));a.go2=el.querySelector('[data-cgo]').textContent;a.note=el.querySelector('.cnote').textContent;el.querySelector('[data-cset]').click();await new Promise(r=>setTimeout(r,500));el.querySelector('[data-tg="later"]').click();el.querySelector('[data-cshx]').click();await new Promise(r=>setTimeout(r,600));a.go3=el.querySelector('[data-cgo]').textContent;return a},E);
 ok(r.go2==='稍后公开'&&r.note.includes('2 小时'),'打开「2 小时后再公开」：按钮和说明都变',`${r.go} / ${r.go2}`);ok(r.go3==='发布','关掉后回到「发布」');
@@ -37,7 +38,7 @@ ok(r.still&&r.toast.includes('写点什么'),'什么都没写不能发',r.toast)
 // 发布：到信息流顶部，带话题编号，可以撤回
 r=await ev(async E=>{const el=document.querySelector(E);const ct=el.querySelector('[data-ctext]');ct.value='测试发布';ct.dispatchEvent(new Event('input'));if(!el.querySelector('.lib'))el.querySelector('[data-lib]').click();await new Promise(r=>setTimeout(r,300));el.querySelector('.lib .pkb').click();await new Promise(r=>setTimeout(r,200));const tp=el.querySelector('.ctop').textContent;el.querySelector('[data-cgo]').click();await new Promise(r=>setTimeout(r,1400));
  const ln=el.querySelector('[data-s="home"] .ln');return {closed:!el.classList.contains('composing'),txt:ln.querySelector('.tx').textContent,pc:ln.classList.contains('pc'),court:(ln.querySelector('.pl')||{}).textContent,undo:(el.querySelector('.undo')||{}).textContent,tp}},E);
-ok(r.closed&&r.txt==='测试发布'&&r.pc,'发布：关闭发布页，带照片出现在最上面',JSON.stringify(r));ok((r.court||'').toLowerCase().includes('hawthorn'),'带上了选的球场',r.court);ok(r.undo.includes('No.'),'带话题有编号，可撤回',r.undo);
+ok(r.closed&&r.txt==='测试发布'&&r.pc,'发布：关闭发布页，带照片出现在最上面',JSON.stringify(r));ok((r.court||'').includes(global.__chosen),'带上了选的球场',r.court);ok(r.undo.includes('No.'),'带话题有编号，可撤回',r.undo);
 // 取消：再打开是干净的
 r=await ev(async E=>{const el=document.querySelector(E);el.querySelector('[data-cam]').click();await new Promise(r=>setTimeout(r,700));const ct=el.querySelector('[data-ctext]');ct.value='写一半';ct.dispatchEvent(new Event('input'));el.querySelector('[data-cx]').click();await new Promise(r=>setTimeout(r,600));el.querySelector('[data-cam]').click();await new Promise(r=>setTimeout(r,700));const v=el.querySelector('[data-ctext]').value;el.querySelector('[data-cx]').click();await new Promise(r=>setTimeout(r,600));return {v,closed:!el.classList.contains('composing')}},E);
 ok(r.v===''&&r.closed,'取消后再打开是空的',r.v);

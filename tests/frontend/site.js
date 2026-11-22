@@ -12,7 +12,13 @@ const ROOT = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
   const files = walk(out).sort(), want = [...Object.keys(S.FILES), ...S.GENERATED].sort();
   T('site/ 只有白名单里的文件', JSON.stringify(files) === JSON.stringify(want), { files, want });
   T('不含进度记录、数据库、测试、服务端代码', !files.some(f => /\.(md|sql|py|mjs|cjs)$|^tests|^server|^src/.test(f)), files);
-  T('页面和仓库里的文件逐字节一致', Object.entries(S.FILES).every(([to, from]) => fs.readFileSync(path.join(out, to)).equals(fs.readFileSync(path.join(ROOT, from)))));
+  T('页面和仓库里的文件逐字节一致（手机版 / 网页版只多了构建号 meta）', Object.entries(S.FILES).every(([to, from]) => S.BUILD_PAGES.includes(to)
+    ? fs.readFileSync(path.join(out, to), 'utf8').replace(/<meta name="nbq-build" content="[^"]*">/, '') === fs.readFileSync(path.join(ROOT, from), 'utf8')
+    : fs.readFileSync(path.join(out, to)).equals(fs.readFileSync(path.join(ROOT, from)))));
+  // 构建号（#63 第 3 件）：提交时间秒数 + 提交号前 7 位；写进两端页面，并和 /build.json 一致（页面回到前台时比较这两个）
+  { const bj = JSON.parse(fs.readFileSync(path.join(out, 'build.json'), 'utf8')).build, metas = S.BUILD_PAGES.map(f => (fs.readFileSync(path.join(out, f), 'utf8').match(/<meta name="nbq-build" content="([^"]*)">/) || [])[1]);
+    T('构建号：/build.json = 两端页面里的 meta，格式「秒数-提交号」', /^\d{10}-0123abc$/.test(bj) && metas.every(m => m === bj), { bj, metas });
+    T('构建号：后台页不带（后台与接口同次部署，不受 ADR 0013 约束）', !/nbq-build/.test(fs.readFileSync(path.join(out, 'admin.html'), 'utf8'))); }
   // 主屏幕图标：manifest 和 apple-touch-icon 引用的文件都在、是真 PNG、尺寸对；预览站 manifest 从 /pwa.html 打开（根是入口页）
   const png = f => { const b = fs.readFileSync(path.join(out, f)); return b.slice(1, 4).toString() === 'PNG' ? [b.readUInt32BE(16), b.readUInt32BE(20)] : null };
   const mf = JSON.parse(fs.readFileSync(path.join(out, 'manifest.webmanifest'), 'utf8'));
@@ -34,7 +40,7 @@ const ROOT = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
   T('Worker 入口和 Pages functions 入口都在，并共用 server/og/page.mjs', fs.existsSync(path.join(ROOT, 'worker', 'index.mjs')) && fs.existsSync(path.join(ROOT, 'functions', 'g', '[code].js')) && fs.existsSync(path.join(ROOT, 'functions', 'p', '[no].js')) && /server\/og\/page\.mjs/.test(fs.readFileSync(path.join(ROOT, 'worker', 'index.mjs'), 'utf8')));   // 没有对应文件的路径（/g/码、/p/编号）落到入口页再转走
 
   // 像线上一样用 http 打开
-  const types = { html: 'text/html; charset=utf-8', webmanifest: 'application/manifest+json', webp: 'image/webp' }, miss = [];
+  const types = { html: 'text/html; charset=utf-8', webmanifest: 'application/manifest+json', webp: 'image/webp', svg: 'image/svg+xml' }, miss = [];
   const srv = http.createServer((q, r) => { const p = decodeURIComponent(new URL(q.url, 'http://x').pathname), f = path.join(out, p === '/' ? 'index.html' : p.slice(1));
     if (!f.startsWith(out) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { miss.push(p); r.writeHead(404); r.end(); return }
     r.writeHead(200, { 'content-type': types[f.split('.').pop()] || 'application/octet-stream' }); r.end(fs.readFileSync(f)) }).listen(0);
@@ -43,7 +49,7 @@ const ROOT = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
   for (const [name, vp, check] of [['index.html', { width: 390, height: 844 }, () => document.querySelectorAll('a').length === 4],
     ['materials.html', { width: 390, height: 844 }, () => document.querySelectorAll('#grid .card').length >= 16 && document.documentElement.scrollWidth <= innerWidth],
     ['pwa.html', { width: 390, height: 844 }, () => typeof ME !== 'undefined' && document.querySelectorAll('#tabbar [data-tab]').length >= 4 && CITY.slug === 'melbourne'],
-    ['web.html', { width: 1440, height: 900 }, () => typeof ME !== 'undefined' && document.querySelectorAll('#tabs [data-tab]').length === 3 && CITY.slug === 'melbourne'],
+    ['web.html', { width: 1440, height: 900 }, () => typeof ME !== 'undefined' && document.querySelectorAll('#tabs [data-tab]').length === 4 && CITY.slug === 'melbourne'],
     ['admin.html', { width: 1440, height: 900 }, () => getComputedStyle(document.querySelector('#login')).display !== 'none' && /演示身份/.test(document.body.innerText)]]) {
     const ctx = await b.newContext({ viewport: vp }); await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort()); await ctx.route(/^http:\/\/127\.0\.0\.1/, r => r.continue());   // 外部 CDN 不连，只看本站（preload 默认拦掉所有 http，本站放行）
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
@@ -58,11 +64,14 @@ const ROOT = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
   // 宣传物料页（marketing/）：清单、源文件、图片对得上；手机尺寸能浏览、点开大图、筛选
   {
     const list = S.posters(), mk = path.join(ROOT, 'marketing', 'posters'), nn = p => String(p.id).padStart(2, '0');
-    const srcs = fs.readdirSync(mk).filter(f => /^p\d{2,}_.+\.py$/.test(f)).sort();
+    const srcs = fs.readdirSync(mk).filter(f => /^p\d\d\d?_.+\.py$/.test(f)).sort();
     T('物料：posters.json 和 marketing/posters/ 源文件一一对应', JSON.stringify(srcs) === JSON.stringify(list.map(p => `p${nn(p)}_${p.slug.replace(/-/g, '_')}.py`).sort()), { srcs: srcs.length, list: list.length });
     T('物料：每张都有大图和缩略图，且在 site/ 里', list.length >= 16 && list.every(p => files.includes(`materials/img/${S.posterName(p)}.webp`) && files.includes(`materials/thumb/${S.posterName(p)}.webp`)));
     const webp = f => { const x = fs.readFileSync(path.join(out, f)); return x.slice(0, 4).toString() === 'RIFF' && x.slice(8, 12).toString() === 'WEBP' ? [x.readUInt16LE(26) & 0x3fff, x.readUInt16LE(28) & 0x3fff] : null };
-    T('物料：大图 1080×1350、缩略图 360×450（webp）', list.every(p => JSON.stringify(webp(`materials/img/${S.posterName(p)}.webp`)) === '[1080,1350]' && JSON.stringify(webp(`materials/thumb/${S.posterName(p)}.webp`)) === '[360,450]'));
+    T('物料：空状态图标 ≥ 12 个，svg 都在 site/ 里，编号 ≥ 1001 不与海报冲突', S.iconItems().length >= 12 && S.iconItems().every(p => p.id >= 1001 && files.includes(`materials/icons/${p.f}.svg`)));
+    const SZ = { '4:5': [1080, 1350], '3:4': [1080, 1440], '9:16': [1080, 1920], '2.35:1': [1080, 460] };   // 同 marketing/lib.py SIZES
+    T('物料：大图 1080 宽、缩略图 360 宽，高按 size 预设（webp）', list.every(p => { const [w, h] = SZ[p.size || '4:5']; return JSON.stringify(webp(`materials/img/${S.posterName(p)}.webp`)) === JSON.stringify([w, h]) && JSON.stringify(webp(`materials/thumb/${S.posterName(p)}.webp`)) === JSON.stringify([360, Math.round(360 * h / w)]) }));
+    T('物料：资产库 ≥ 10 个图层（场景 / 角色 / 道具 / 文字），待做方向 ≥ 5 条', S.assetItems().length >= 10 && ['场景', '角色', '道具', '文字层'].every(k => S.assetItems().some(a => a.kind === k)) && S.ideaLines().length >= 5);
     T('物料：编号不重复，每张有文案、创意、用途', new Set(list.map(p => p.id)).size === list.length && list.every(p => p.lines.length && p.concept && p.use && p.title));
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort()); await ctx.route(/^http:\/\/127\.0\.0\.1/, r => r.continue());   // preload 默认拦掉所有 http，本站放行（和上面各页一样）
     const pg = await ctx.newPage(); await pg.goto(`${base}/materials.html`);

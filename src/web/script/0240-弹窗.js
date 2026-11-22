@@ -10,7 +10,7 @@ $('#mbg').addEventListener('mousedown',e=>{if(e.target.id==='mbg')closeModal()})
 function openCard(uid){
   const u=U(uid),s=stats(uid),self=ME&&uid===ME.id;
   if(!self){const blocked=ME&&ME.blocked.has(uid);
-    openModal(`<div class="m-b center"><div class="pcwrap">${flipCard(uid)}</div>
+    openModal(`<div class="m-b center"><div class="pcwrap">${flipCard(uid)}</div>${typeof rkCardHTML==='function'?rkCardHTML(uid):''}
       <div class="bdgrid" style="margin:18px 0 6px;grid-template-columns:repeat(6,1fr)">${s.badges.filter(b=>b.got).slice(0,6).map(b=>`<div class="bd" data-bdgd="${b.code}" data-u="${uid}"><div class="hx" style="width:40px;height:44px;font-size:14px">${b.glyph}</div><span>${b.name}</span></div>`).join('')}</div>
       ${impressionsHTML(U(uid),'大家最喜欢 TA 的地方')}${invBtnHTML(uid)}${chatBtnHTML(uid)}${kudosHTML(uid)}${ME?`<div class="row2" style="margin-top:14px"><button class="btn btn-o btn-sm" data-a="${blocked?'unblock':'block'}" data-u="${uid}"><svg><use href="#i-ban"/></svg>${blocked?'解除屏蔽':'屏蔽此人'}</button><button class="btn btn-o btn-sm" data-a="report" data-u="${uid}"><svg><use href="#i-mail"/></svg>举报</button></div>`:''}</div>`,'sm');return}
   const pct=s.next?Math.round((s.points-LV[s.lv][0])/(s.next[0]-LV[s.lv][0])*100):100;
@@ -23,6 +23,6 @@ function openCard(uid){
 // 分享图：正面 + 背面（二维码，颜色 = 用户印色），轻微反向旋转
 function shareShot(uid){const u=U(uid);const front=playerCard(uid);
   const base=front.slice(0,front.indexOf('<div class="pc-top">')).replace(/<svg class="court"[\s\S]*?<\/svg>/,'');
-  const back=base+`<div class="bk"><i class="q" style="color:${u.color}">${qrSVG(profileUrl(u,typeof SC!=='undefined'&&SC.to==='xhs'?'xhs':'moments'))}</i><div class="cta">扫码约我打球</div></div></div>`;
+  const back=base+`<div class="bk"><i class="q" data-qr="${esc(profileUrl(u,typeof SC!=='undefined'&&SC.to==='xhs'?'xhs':'moments'))}" style="color:${u.color}">${qrSVG(profileUrl(u,typeof SC!=='undefined'&&SC.to==='xhs'?'xhs':'moments'))}</i><div class="cta">扫码约我打球</div></div></div>`;
   return `<div class="shot"><div class="bw">${back}</div><div class="fw">${front}</div></div>`}
 const SHARE_OPEN=h=>openModal(`<div class="m-b">${h}</div>`,'sm');
