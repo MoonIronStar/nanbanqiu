@@ -1,13 +1,24 @@
 # 南伴球 · 研发周报（11-07）+ 每周清分支（11-13）：DORA 四项 + CI 分钟 + 不稳定测试 + 并行 PR，结果在本次运行的摘要页。
 #   每周一早上（墨尔本 08:23）自动跑一次；也可手动。只读 API，约 1 分钟。说明见 tools/weekly_metrics.mjs。
+# 11-22（ADR 0018 PR 5）每日球局海报出图并入这里（工作流数上限 13，新增先删，故不单开 daily-digest.yml）：
+#   发送程序 9:00 把快照写进私有 R2 桶 → digest 任务 9:05 读快照、出图（marketing/digest/daily.py，含全套自动检查）→ 写回 R2 → 邮件（Resend）→ 写结果清单 → 发送程序读清单更新 digests。不连数据库。
+#   两条 schedule 对应夏令时 / 冬令时；脚本只处理「有快照、结果还不是 mailed」的那一份，另一条空跑（不装浏览器，几秒）。
+#   密钥（仓库 Secrets）：R2_ENDPOINT · R2_BUCKET · R2_ACCESS_KEY_ID · R2_SECRET_ACCESS_KEY（限定 nbq-digests 桶）· RESEND_KEY · DIGEST_TO（逗号分隔）；没配齐就整条跳过。
+#   手动重出图：Run workflow，勾 digest（date 留空 = 最早没发的；填日期 = 强制重做；prefix 填 staging/ = 测试库的快照）。
 name: metrics
 
 on:
   schedule:
     - cron: '23 21 * * 0'      # UTC 周日 21:23 = 墨尔本周一 08:23（夏令时）/ 07:23（冬令时）
+    - cron: '5 22 * * *'       # 每日海报：UTC 22:05 = 墨尔本 9:05（夏令时）/ 8:05（冬令时，空跑）
+    - cron: '5 23 * * *'       # 每日海报：UTC 23:05 = 墨尔本 9:05（冬令时）/ 10:05（夏令时，空跑）
   workflow_dispatch:
     inputs:
       days: { description: '统计最近几天', type: number, default: 7 }
+      digest: { description: '改为只跑「每日海报出图」（不出周报 / 不清分支）', type: boolean, default: false }
+      city: { description: '每日海报：城市', type: string, default: melb }
+      date: { description: '每日海报：日期 YYYY-MM-DD（留空 = 最早没发的）', type: string, default: '' }
+      prefix: { description: '每日海报：R2 键前缀（测试库填 staging/，正式留空）', type: string, default: '' }
       archive: { description: '【所有者授权】手动清分支：逗号分隔的分支名，只处理 branch_prune 归为「需决定」的（先打 archive 标签再删）；平时留空', type: string, default: '' }
 
 permissions:
@@ -17,6 +28,7 @@ permissions:
 
 jobs:
   report:
+    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -28,6 +40,7 @@ jobs:
   # 11-13：每周自动清远端分支（所有者在对话里授权，此类不再问）。只删 branch_prune 归为「可删」的：内容已在 main / PR 已关闭 / 没进 main 但 7 天没动；
   #   没进 main 的先打 archive/<分支> 标签再删，恢复：git push origin archive/<分支>:refs/heads/<分支>。保护分支、开着 PR 的分支、3 天内的新分支一律不动。
   prune:
+    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: { contents: write }
@@ -36,3 +49,44 @@ jobs:
         with: { fetch-depth: 0 }
       - env: { GH_TOKEN: "${{ github.token }}", ARCH: "${{ inputs.archive }}" }
         run: node tools/branch_prune.mjs --apply ${ARCH:+--archive="$ARCH"}
+
+  # 每日球局海报出图（ADR 0018 PR 5）
+  digest:
+    if: github.repository == 'SMG562/nanbanqiu' && ((github.event_name == 'schedule' && github.event.schedule != '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && inputs.digest))
+    concurrency: { group: daily-digest, cancel-in-progress: false }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      RESEND_KEY: ${{ secrets.RESEND_KEY }}
+      DIGEST_TO: ${{ secrets.DIGEST_TO }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: marketing, persist-credentials: false }
+      - name: 密钥齐了吗
+        id: cfg
+        run: |
+          for v in R2_ENDPOINT R2_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY RESEND_KEY DIGEST_TO; do [ -n "${!v}" ] || { echo "::notice::缺 $v，跳过（所有者配好 Secrets 后自动生效）"; echo "ok=" >> "$GITHUB_OUTPUT"; exit 0; }; done
+          echo "ok=1" >> "$GITHUB_OUTPUT"
+      - name: 有没有要出图的快照（空跑就到此为止）
+        id: todo
+        if: steps.cfg.outputs.ok
+        env: { CITY: "${{ inputs.city || 'melb' }}", DATE: "${{ inputs.date }}", PREFIX: "${{ inputs.prefix }}" }
+        run: |
+          # 先问一次：没有目标就不装浏览器。退出码 0 = 有；2 = 没有；其余（R2 读不到等）= 真出错，让任务失败
+          rc=0; python3 marketing/digest/ci_run.py --check --city="$CITY" --prefix="$PREFIX" ${DATE:+--date="$DATE"} || rc=$?
+          [ "$rc" = 0 ] && echo "go=1" >> "$GITHUB_OUTPUT"
+          [ "$rc" = 0 ] || [ "$rc" = 2 ] || exit "$rc"
+      - name: 装出图环境（字体 / OCR / Python 包 / 浏览器）
+        if: steps.todo.outputs.go
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk fonts-inter tesseract-ocr tesseract-ocr-chi-sim
+          bash marketing/digest/setup.sh
+          PYTHONPATH="$HOME/.cache/nbq-digest/pylib" python3 -m playwright install --with-deps chromium
+      - name: 出图 → R2 → 邮件
+        if: steps.todo.outputs.go
+        env: { CITY: "${{ inputs.city || 'melb' }}", DATE: "${{ inputs.date }}", PREFIX: "${{ inputs.prefix }}" }
+        run: python3 marketing/digest/ci_run.py --city="$CITY" --prefix="$PREFIX" ${DATE:+--date="$DATE"}

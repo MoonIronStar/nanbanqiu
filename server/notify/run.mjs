@@ -6,7 +6,7 @@ import { connectFromEnv } from '../api/connect.mjs';
 import { dispatch, flushEmail } from './sender.mjs';
 import { webPush } from './webpush.mjs';
 import { resend } from './resend.mjs';
-import { runDigest } from './digest.mjs';
+import { runDigest, r2Store } from './digest.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // 日志里的出错原因：数据库报错（5 位代码，如 42501）带上原文（「permission denied for table x」这类，不含地址和密码）；连不上之类只记代码，避免把地址写进日志
@@ -27,6 +27,6 @@ export async function runNotify(env, { connect = connectFromEnv(env), fetch: f =
   }
   if (mail) try { const s = await flushEmail(pool, { mail, now: now(), baseUrl: env.BASE_URL || 'https://nanbanqiu.app' }); for (const k of ['sent', 'skipped', 'failed']) out[k] += s[k] || 0 }
   catch (e) { log.error?.('email_error', errWhy(e)) }
-  if (env.DIGEST_ENABLED === '1') try { const s = await runDigest(pool, { now: now(), mail, env, log }); out.digest = s } catch (e) { log.error?.('digest_error', errWhy(e)) }   // 每日球局海报（ADR 0018）：9:00 冻结快照 + 9:45 提醒；默认关
+  if (env.DIGEST_ENABLED === '1') try { const s = await runDigest(pool, { now: now(), mail, env, log, store: env.DIGESTS ? r2Store(env.DIGESTS) : null }); out.digest = s } catch (e) { log.error?.('digest_error', errWhy(e)) }   // 每日球局海报（ADR 0018）：9:00 冻结快照 + 9:45 提醒；默认关
   return out;
 }
