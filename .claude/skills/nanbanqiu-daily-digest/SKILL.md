@@ -47,4 +47,5 @@ description: 做「每日球局海报 / 小红书球局推广图 / 黑板报」�
 - 库里没有 `app_config`，`app_switches` 的 key 有 check：新开关用 Worker 环境变量（`DIGEST_ENABLED`），别为开关再迁移。管理员无推送订阅，owner 提醒走邮件。
 - `run_all --changed` 本地常超 120s：放后台跑（`run_in_background`），别手写轮询；推送带 `NBQ_UNTESTED` 说明原因。
 - 看板说「CI 没跑」：`pr_state.sh <号> draft` 再 `ready` 重触发；tests-fast 在 `pr_merge.sh` 正式合并时自动手动触发。
+- 11-22 简化：出图 CI 不连库、`nbq_digest` 不设密码（见 ADR 0018「11-22 简化」）；快照经 R2 交给 CI，状态由发送程序更新，别再提「设 nbq_digest 密码 / digest 环境连库」。
 - 下一步：PR 3 `marketing/digest/` 时刻表 + 精选模板 + fixture（小修）；PR 4 寻宝图。
