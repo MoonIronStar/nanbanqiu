@@ -1,7 +1,7 @@
 // 预览网站（tools/site.mjs → site/，Cloudflare Pages 每次推送自动部署）。
 // 只有白名单里的文件（进度记录、数据库、测试、服务端代码不能进）；页面和仓库里拼出来的逐字节一致；入口页三个链接都能打开；
 // _headers 不让搜索引擎收录、页面不缓存；用 http 打开（和线上一样的方式），三个页面能跑、没有脚本错误、没有坏掉的本地链接。
-const { chromium } = require('playwright'); const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), url = require('url');
+const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js'); const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), url = require('url');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 400))) };
 const ROOT = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 (async () => {
@@ -52,7 +52,7 @@ const ROOT = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
     ['web.html', { width: 1440, height: 900 }, () => typeof ME !== 'undefined' && document.querySelectorAll('#tabs [data-tab]').length === 4 && CITY.slug === 'melbourne'],
     ['admin.html', { width: 1440, height: 900 }, () => getComputedStyle(document.querySelector('#login')).display !== 'none' && /演示身份/.test(document.body.innerText)]]) {
     const ctx = await b.newContext({ viewport: vp }); await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort()); await ctx.route(/^http:\/\/127\.0\.0\.1/, r => r.continue());   // 外部 CDN 不连，只看本站（preload 默认拦掉所有 http，本站放行）
-    const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await ctx.addInitScript(SB_FIXTURE_JS); const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.goto(`${base}/${name === 'index.html' ? '' : name}${name === 'admin.html' ? '?demo=1' : ''}`);   // 后台页：本机回环地址默认是真模式；?demo=1 = 预览站根域名上的演示模式
      await pg.waitForTimeout(1200);
     if (name === 'web.html') { await pg.click('#tabs [data-tab="side"]'); await pg.waitForTimeout(800) }
