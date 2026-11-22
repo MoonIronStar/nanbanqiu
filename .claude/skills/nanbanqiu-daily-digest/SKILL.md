@@ -40,3 +40,11 @@ description: 做「每日球局海报 / 小红书球局推广图 / 黑板报」�
 - PNG 被 `.gitignore`；样稿 / 过程稿只收 JPG；预览站专题用 webp（`topics.py`）。
 - 容器访问不了预览站域名，线上效果要人工打开分支预览 `/materials`。
 - ADR 编号先查 main（`git ls-tree --name-only origin/main docs/adr/`）；ADR 索引页 3072 字节上限。
+
+## 六、开发拆分 PR 的坑（11-22，PR 1–2 实做）
+- 7 个小 PR 叠着做：PR 2 的基线先设成 PR 1 的分支，PR 1 合并后改基线到 main（`tools/sync_main.sh`）；PR 1 是迁移 = 较大风险：周日冻结、正式库迁移要所有者批，别排周末。
+- `digest_snapshot` 用库内 `now()` 校验日期：pg 测试的「此刻」必须落在真实今天（`tests/pg/digest_run.mjs` 的 `at(h,m)` 做法）。
+- 库里没有 `app_config`，`app_switches` 的 key 有 check：新开关用 Worker 环境变量（`DIGEST_ENABLED`），别为开关再迁移。管理员无推送订阅，owner 提醒走邮件。
+- `run_all --changed` 本地常超 120s：放后台跑（`run_in_background`），别手写轮询；推送带 `NBQ_UNTESTED` 说明原因。
+- 看板说「CI 没跑」：`pr_state.sh <号> draft` 再 `ready` 重触发；tests-fast 在 `pr_merge.sh` 正式合并时自动手动触发。
+- 下一步：PR 3 `marketing/digest/` 时刻表 + 精选模板 + fixture（小修）；PR 4 寻宝图。
