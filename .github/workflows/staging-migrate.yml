@@ -4,7 +4,7 @@ name: staging-migrate
 #   · 手动（少数情况）：没合并的分支必须用真机看库结构变化时，输入 ref = 分支名。
 #   两种都要 staging 环境的审批人批准后才执行。
 #   · 正式库（11-17，所有者批准）：手动运行，target = production + ref + sha。先由 plan 作业（无密钥、无审批）算出「分支里新增的迁移」，
-#     过 migration_audit / staging_migrate_check，把 SQL 全文和 sha256 写进运行页；所有者看过后在 production-migrate 环境批准一次，
+#     过 migration_audit / staging_migrate_check，把 SQL 全文和 sha256 写进运行页；11-22 起无人工批准（ADR 0012 补充 6）：plan 通过即自动执行，可在 production-migrate 环境重新加审批人恢复；
 #     apply 作业只执行 plan 看过的那几个文件（重算指纹，不一致就停），要求这些迁移已在测试库记录过，最后自动触发 db-parity（只读）。
 #     被检查拦下的迁移（角色 / 权限 / 动态 SQL 等）仍只能所有者手动执行。
 # 安全边界（所有者定的要求）：
@@ -170,14 +170,14 @@ jobs:
             done < /tmp/files.txt
             echo "已过：migration_audit（向后兼容）、staging_migrate_check（无角色 / 权限 / 外联 / 动态 SQL）。"
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "计划 $(wc -l < /tmp/files.txt) 个迁移，等待所有者在 production-migrate 环境批准"
+          echo "计划 $(wc -l < /tmp/files.txt) 个迁移，通过检查后自动执行（若环境仍设了审批人则等其批准）"
 
   apply:
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency: { group: migrate-production-db, cancel-in-progress: false }   # 同一时间只有一个在改正式库
-    environment: production-migrate   # 所有者是审批人、只允许 main；NBQ_DB_URL_PROD（可写）和 NBQ_DB_URL_STAGING（核对用）放在这个环境里
+    environment: production-migrate   # 11-22 起不设审批人（可重新加回）、只允许 main；NBQ_DB_URL_PROD（可写）和 NBQ_DB_URL_STAGING（核对用）放在这个环境里
     permissions:
       contents: read
       actions: write   # 只用来在最后触发 db-parity（只读核对）
