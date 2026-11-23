@@ -9,6 +9,7 @@ on:
   schedule:
     - cron: '0 */6 * * *'
     - cron: '17 1,13 * * *'   # 每日备份：UTC 01:17 / 13:17 = 墨尔本 12:17 / 00:17（夏令时），见 backup job
+    - cron: '47 7,19 * * *'   # 备份冗余（11-24）：11-22 起 17 1,13 那条一次都没触发过（只有手动备份），GitHub 定时是尽力而为；再加 UTC 07:47 / 19:47 = 墨尔本 18:47 / 06:47
   workflow_dispatch:
 concurrency:
   group: smoke-${{ github.event_name }}-${{ github.event.schedule }}-${{ github.ref }}
@@ -17,7 +18,7 @@ permissions:
   contents: read
 jobs:
   smoke:
-    if: github.event.schedule != '17 1,13 * * *'
+    if: github.event.schedule != '17 1,13 * * *' && github.event.schedule != '47 7,19 * * *'
     # 发布标记（#514 T3）：要往仓库写标签，只给这个 job 写权限
     permissions:
       contents: write
@@ -46,7 +47,7 @@ jobs:
     # 每日加密备份（#527 后续，11-22，所有者同意）：正式库 pg_dump → AES-256-GCM 加密 → 传到 Cloudflare R2 桶 nbq-backups（不存 GitHub 产物：仓库是公开的）。
     #   失败 = 这个 job 变红，GitHub 邮件 / 手机通知。恢复步骤见 出事处理手册.md §6。手动运行（workflow_dispatch）也会备份一次。
     #   需要 GitHub Environment「backup」里的 5 个 Secret：NBQ_DB_URL_PROD（Session pooler、只读够用）· NBQ_BACKUP_KEY（32 字节 base64，副本放密码管理器）· R2_ACCOUNT_ID · R2_ACCESS_KEY_ID · R2_SECRET_ACCESS_KEY（后两项只授权 nbq-backups 一个桶的读写）
-    if: github.event.schedule == '17 1,13 * * *' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '17 1,13 * * *' || github.event.schedule == '47 7,19 * * *' || github.event_name == 'workflow_dispatch'
     environment: backup
     permissions:
       contents: read
