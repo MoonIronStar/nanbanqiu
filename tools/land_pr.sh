@@ -24,11 +24,17 @@ if ! git merge-base --is-ancestor origin/main "$SHA" && { [ -z "$NON" ] || [ "$S
 fi
 git checkout -q -B landing origin/main   # 最新 main 上的 pr_merge.sh
 [ -z "$NON" ] || bash tools/ci_wait.sh "$N" --timeout=420 | tail -6
-# CI 刚转 Ready 时 tests 可能晚几秒才出现：--check 里只有「还没跑完」类的红才再等，最多 8 次（约 3 分钟），别的原因立刻停
-BAD=""; WAITS=0
+# --check 里的红分三类：①还没跑完 → 等（最多 8 次，约 3 分钟）②不能快进（等 CI 期间 main 又前进了）→ 自己合 main 并推，重等 CI（最多 2 次）③其余立刻停
+BAD=""; WAITS=0; SYNCS=0
 while :; do
   OUT=$(bash tools/pr_merge.sh "$N" --check 2>&1); BAD=$(printf '%s\n' "$OUT" | grep '^❌' || true)
   [ -z "$BAD" ] && break
+  if printf '%s' "$BAD" | grep -q '不能快进' && [ "$SYNCS" -lt 2 ] && { [ -z "$NON" ] || [ "$START" = "$REF" ]; }; then
+    SYNCS=$((SYNCS + 1)); git checkout -q -B "$REF" "$SHA"; git fetch -q origin main
+    git merge -q --no-edit -m "合并 origin/main，为快进合并做准备" origin/main || { git merge --abort; git checkout -q -B landing origin/main; back; echo "❌ 合并冲突：#$N 要作者处理"; exit 3; }
+    git push -q origin "HEAD:refs/heads/$REF" 2>&1 | grep -v '^remote:' || true
+    SHA=$(git rev-parse HEAD); sleep 4; git checkout -q -B landing origin/main; bash tools/ci_wait.sh "$N" --timeout=420 | tail -4; continue
+  fi
   printf '%s' "$BAD" | grep -qE '还没有运行记录|in_progress|queued|pending|waiting' && [ "$WAITS" -lt 8 ] || break
   WAITS=$((WAITS + 1)); bash tools/ci_wait.sh "$N" --timeout=120 >/dev/null 2>&1
 done
@@ -38,7 +44,7 @@ if [ -z "$BAD" ]; then
   exit $rc
 fi
 back; printf '%s\n' "$BAD"
-if printf '%s' "$BAD" | grep -qE '红线|独立复核'; then
+if printf '%s' "$BAD" | grep -qE '改了红线文件|需要独立复核'; then
   OWN="@SMG562$(git show origin/main:.github/CO_OWNERS 2>/dev/null | grep -vE '^#|^$' | sed 's/^/ @/' | tr -d '\n')"
   bash tools/pr_say.sh "$N" 交接 "${SHA:0:7}" "$OWN 待你们：$(printf '%s' "$BAD" | head -2 | tr '\n' ' ')。其余检查已绿；你们点头后会话用 land_pr.sh 合并。" | tail -1
   echo "→ 红线 / 需复核：已自动发交接，等所有者；其余不用再通知"; exit 2
