@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def _sources():
-    fs = sorted(glob.glob(os.path.join(HERE, 'assets', '*.py'))) + [os.path.join(HERE, f) for f in ('lib.py', 'mao2.py', 'mao3.py', 'render.py')]
+    fs = sorted(glob.glob(os.path.join(HERE, 'assets', '*.py'))) + [os.path.join(HERE, '..', 'icons', 'icon.svg')] + [os.path.join(HERE, f) for f in ('lib.py', 'mao2.py', 'mao3.py', 'render.py')]
     return b''.join(open(f, 'rb').read() for f in fs)
 
 

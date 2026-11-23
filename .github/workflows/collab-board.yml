@@ -24,7 +24,8 @@ concurrency:
 
 jobs:
   board:
-    if: github.event_name != 'issue_comment' || github.event.issue.pull_request
+    # 11-22（#538）：上游 tests / tests-fast 被取消（同一 PR 连续推送时旧运行被取消）的完成事件没有新信息，跳过；接替它的新运行完成时会再触发一次
+    if: (github.event_name != 'issue_comment' || github.event.issue.pull_request) && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:                   # 写权限只给看板 job（影子 job 只读）
@@ -51,9 +52,9 @@ jobs:
 
   # 影子运行（11-13，方案「auto-merge 与合并闸门必需检查」第 1 步）：对每个开着的非草稿 PR 同时跑 merge_gate.mjs 和 `pr_merge.sh --check`，
   # 只把两边结论写进运行摘要；不一致用 ::warning 标出。**不是必需检查，不合并、不评论、不改任何 PR**；只用默认分支上的脚本，PR 的提交只 fetch 比对，不检出、不执行。
-  # 跑一周、一致率 ≥ 95% 后，才由所有者决定是否设为必需检查（红线）。
+  # 一致率 ≥ 95% 后，才由所有者决定是否设为必需检查（红线）。11-22 起只在定时（每 3 小时）/ 手动跑，样本积累比原来慢，看一致率时按运行次数而不是天数。
   shadow:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'   # 11-22（#538）：不再随每次 workflow_run 跑（每次多开一台机器、遍历所有开着的 PR）；每 3 小时一次的数据照样积累
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

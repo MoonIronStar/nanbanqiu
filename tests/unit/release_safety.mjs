@@ -19,6 +19,9 @@ const flags = {};
 for (const m of ALL.matchAll(/^\s*const (NBQ_[A-Z0-9_]+_ON)=(.*);\s*$/gm)) { try { flags[m[1]] = !!vm.runInNewContext(m[2], { NBQ_ENV: 'prod', localStorage: { getItem: () => null } }) } catch (e) { flags[m[1]] = 'ERR ' + e.message } }
 for (const m of ALL.matchAll(/sbFlag\('(NBQ_[A-Z0-9_]+_ON)',(true|false)\)/g)) flags[m[1]] = m[2] === 'true';
 const declared = new Set([...ALL.matchAll(/(?:const|let|var)\s+(NBQ_[A-Z0-9_]+_ON)\b|window\.(NBQ_[A-Z0-9_]+_ON)\s*=[^=]|sbFlag\('(NBQ_[A-Z0-9_]+_ON)'/g)].map(m => m[1] || m[2] || m[3]));   // 不管写在哪一行，只要出现声明就必须登记
+// ③ 后台「前台功能」清单（ADR 0017）：必须等于登记的开关（登记 = 可被远程关），键名 = off_<去前后缀小写>
+{ const adm = rd('src/admin/script/0365-真数据_开关.js'), ks = [...adm.matchAll(/\['(off_[a-z0-9_]+)','/g)].map(m => m[1]);
+  T('③ 后台「前台功能」清单 = 登记的开关', same(ks, Object.keys(C.flags).map(n => 'off_' + n.replace(/^NBQ_/, '').replace(/_ON$/, '').toLowerCase())), ks); }
 for (const k of new Set([...declared, ...Object.keys(flags)])) T(`① 开关 ${k} 已登记`, k in C.flags, k);
 for (const [k, v] of Object.entries(C.flags)) T(`① 开关 ${k} 正式站默认 ${v ? '开' : '关'}（改默认值要同时改登记表并写明所有者决定；求值不出来也算红）`, flags[k] === v, flags[k]);
 const adminKeys = (rd('server/admin/api.mjs').match(/\[('register_paused'[^\]]*)\]\.includes\(b\.key\)/) || [, ''])[1].match(/\w+/g) || [];

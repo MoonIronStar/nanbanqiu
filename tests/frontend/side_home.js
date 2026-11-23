@@ -1,21 +1,18 @@
 // #460 第 1 步：左上「场边」可点回主页（任何层：详情 / 发布页 / 相册 / 筛选）；发布页有草稿先确认；键盘可聚焦。手机端（PWA）验。
-const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js'); const M = require('../lib/side_net_mock.js'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-  await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
-  await pg.route('https://nanbanqiu.test/vendor/**', r => r.fulfill({ status: 200, contentType: r.request().url().endsWith('.css') ? 'text/css' : 'application/javascript', body: '' }));
-  await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+  await M.install(pg, { DIR, data: M.fixtureToApi(SB_FIXTURE_JS) });   // D2c-1 样板：真实模式（nanbanqiu.app）+ 假接口，夹具转成 feed 形状
   const W = ms => pg.waitForTimeout(ms), E = (f, a) => pg.evaluate(f, a);
   const q = f => E(new Function(`const r=document.querySelector('#sbHost').shadowRoot;return (${f})(r)`));
   const tapBox = async () => { const bb = await q(`r=>{const e=r.querySelector('.bar .box').getBoundingClientRect();return {x:e.left,y:e.top,w:e.width,h:e.height}}`); await pg.touchscreen.tap(bb.x + bb.w * .5, bb.y + bb.h / 2); await W(900) };
   const cls = () => q(`r=>{const c=r.querySelector('.dev').classList;return ['sheeting','composing','inalbum','incourt','inwall'].filter(k=>c.contains(k))}`);
   let dialogs = [], accept = false; pg.on('dialog', d => { dialogs.push(d.message()); accept ? d.accept() : d.dismiss() });
-  await pg.goto('https://nanbanqiu.test/'); await W(900);
-  await E(() => { LOC.asked = true; closeSheet(); setWho('jason', true) }); await W(300);
+  await M.signIn(pg); T('真实模式（接口读数据，不是夹具）', await E(() => SBA.on() && !window.NBQ_SB_FIXTURE));
   await pg.click('#tabbar [data-tab="side"]'); await W(900);
 
   // 主页标题：可聚焦的按钮

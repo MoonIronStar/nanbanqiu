@@ -5,7 +5,7 @@ import { execFileSync } from 'child_process'; import { fileURLToPath } from 'url
 const CODE = /^(src\/|server\/|schema\.sql|sw\.js|worker\/)/;
 const ticked = (b, re) => new RegExp(`- \\[[xX]\\][^\\n]*${re}`).test(b);
 const has = (b, re) => new RegExp(`- \\[[ xX]\\][^\\n]*${re}`).test(b);
-export function checkBody(body, files, { merge = false, created = '' } = {}) {
+export function checkBody(body, files, { merge = false, created = '', now = null } = {}) {
   const b = body || '', bad = [], code = (files || []).some(f => CODE.test(f)), front = (files || []).some(f => /^src\//.test(f));
   if (code) {
     const sec = /入口清单[^\n]*\n([\s\S]*?)(?=\n#{1,3} |\n## |$)/.exec(b), txt = sec ? sec[1] : '';
@@ -32,6 +32,9 @@ export function checkBody(body, files, { merge = false, created = '' } = {}) {
     if (ticked(b, '较大风险') && has(b, '刷新后还在') && !ticked(b, '刷新后还在')) bad.push('真机项「刷新后还在」没勾');
     if (ticked(b, '较大风险') && has(b, '换设备') && !ticked(b, '换设备')) bad.push('真机项「换设备 / 换浏览器登录同一账号还在」没勾');
     if (ticked(b, '较大风险') && !has(b, '刷新后还在')) bad.push('较大风险的 PR 描述里缺真机项「刷新后还在」「换设备登录还在」（见 PR 模板）');
+    // 11-22（#514 T1，ADR 0016）：周一火车，墨尔本周四起冻结——较大风险不再合并（周四—周日），紧急修复在描述写「冻结放行：原因」；now 不传 = 不查（单测用）
+    if (now && ticked(b, '较大风险') && !/冻结放行\s*[:：]\s*\S[^\n]{3,}/.test(b)) { const wd = new Intl.DateTimeFormat('en-US', { timeZone: 'Australia/Melbourne', weekday: 'short' }).format(now);
+      if (['Thu', 'Fri', 'Sat', 'Sun'].includes(wd)) bad.push(`冻结窗口：墨尔本现在周${{ Thu: '四', Fri: '五', Sat: '六', Sun: '日' }[wd]}，较大风险 PR 周一前不合并；确属紧急修复，在描述写「冻结放行：原因」`) }
     if (front && has(b, '前台改动：真机') && !ticked(b, '前台改动：真机')) bad.push('「前台改动：真机在预览站看过画面」没勾');
   }
   return bad;
@@ -41,7 +44,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
   if (!n) { console.error('用法：node tools/pr_body_check.mjs <PR号> [--merge]'); process.exit(2) }
   const gh = a => JSON.parse(execFileSync('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 1 << 26 }));
   const pr = gh([`repos/${R}/pulls/${n}`]), files = gh(['--paginate', `repos/${R}/pulls/${n}/files?per_page=100`]).map(f => f.filename);
-  const bad = checkBody(pr.body, files, { merge, created: pr.created_at });
+  const bad = checkBody(pr.body, files, { merge, created: pr.created_at, now: new Date() });
   bad.forEach(x => console.log('❌ ' + x)); if (!bad.length) console.log('✅ PR 描述核对通过' + (merge ? '（含真机项）' : ''));
   process.exit(bad.length ? 1 : 0);
 }

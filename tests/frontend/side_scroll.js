@@ -1,11 +1,11 @@
 // 场边页「整页被带起来 / 卡顿」的回归：手机端外壳钉在视口上（页面本身不能滚）、键盘弹出时外壳缩到可视区并收走底栏、
 // 输入框 ≥16px（iOS 不自动放大）、读到一半时别人的新动态不能硬跳滚动位置（先攒着亮「↑ N 条新动态」，回到顶部停稳后再放进来）、呼吸点不再动 box-shadow。
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 400))) };
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await ctx.addInitScript(SB_FIXTURE_JS); const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto('file:///mnt/user-data/outputs/南伴球_PWA.html'); await pg.settle(800);
   await pg.evaluate(() => { LOC.asked = true; closeSheet(); setWho('jason', true) }); await pg.settle(300);
   const E = (f, a) => pg.evaluate(f, a), W = ms => pg.settle(ms);
