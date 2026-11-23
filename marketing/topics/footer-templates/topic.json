@@ -1,0 +1,118 @@
+{
+ "title": "落款模板",
+ "desc": "海报底部 logo 的 7 种固定样式：纯 logo、六种弧形底栏，一行调用，自动适配海报配色。",
+ "items": [
+  {
+   "f": "plain-dark.webp",
+   "title": "纯 logo · 深色海报",
+   "lines": "",
+   "concept": "没有底栏，logo 直接落在海报底部，最极简。",
+   "use": "海报底部落款：footer.py",
+   "demo": false
+  },
+  {
+   "f": "glass-dark-dark.webp",
+   "title": "磨砂·深 · 深色海报",
+   "lines": "",
+   "concept": "弧形底栏，把海报底部模糊后压深绿，颜色跟着海报走。",
+   "use": "海报底部落款：footer.py",
+   "demo": false
+  },
+  {
+   "f": "glass-light-dark.webp",
+   "title": "磨砂·浅 · 深色海报",
+   "lines": "",
+   "concept": "弧形底栏，磨砂压奶油，字深绿，浅色海报首选。",
+   "use": "海报底部落款：footer.py",
+   "demo": false
+  },
+  {
+   "f": "solid-dark.webp",
+   "title": "深绿底栏 · 深色海报",
+   "lines": "",
+   "concept": "弧形底栏，纯深绿，最稳。",
+   "use": "海报底部落款：footer.py",
+   "demo": false
+  },
+  {
+   "f": "cream-dark.webp",
+   "title": "奶油底栏 · 深色海报",
+   "lines": "",
+   "concept": "弧形底栏，纯奶油，字深绿。",
+   "use": "海报底部落款：footer.py",
+   "demo": false
+  },
+  {
+   "f": "lime-dark.webp",
+   "title": "黄绿底栏 · 深色海报",
+   "lines": "",
+   "concept": "弧形底栏，荧光黄绿，节日、活泼。",
+   "use": "海报底部落款：footer.py",
+   "demo": false
+  },
+  {
+   "f": "fade-dark.webp",
+   "title": "渐隐 · 深色海报",
+   "lines": "",
+   "concept": "没有弧线，底部自然暗下去。",
+   "use": "海报底部落款：footer.py",
+   "demo": false
+  },
+  {
+   "f": "plain-light.webp",
+   "title": "纯 logo · 浅色海报",
+   "lines": "",
+   "concept": "没有底栏，logo 直接落在海报底部，最极简。",
+   "use": "海报底部落款：footer.py",
+   "demo": false
+  },
+  {
+   "f": "glass-dark-light.webp",
+   "title": "磨砂·深 · 浅色海报",
+   "lines": "",
+   "concept": "弧形底栏，把海报底部模糊后压深绿，颜色跟着海报走。",
+   "use": "海报底部落款：footer.py",
+   "demo": false
+  },
+  {
+   "f": "glass-light-light.webp",
+   "title": "磨砂·浅 · 浅色海报",
+   "lines": "",
+   "concept": "弧形底栏，磨砂压奶油，字深绿，浅色海报首选。",
+   "use": "海报底部落款：footer.py",
+   "demo": false
+  },
+  {
+   "f": "solid-light.webp",
+   "title": "深绿底栏 · 浅色海报",
+   "lines": "",
+   "concept": "弧形底栏，纯深绿，最稳。",
+   "use": "海报底部落款：footer.py",
+   "demo": false
+  },
+  {
+   "f": "cream-light.webp",
+   "title": "奶油底栏 · 浅色海报",
+   "lines": "",
+   "concept": "弧形底栏，纯奶油，字深绿。",
+   "use": "海报底部落款：footer.py",
+   "demo": false
+  },
+  {
+   "f": "lime-light.webp",
+   "title": "黄绿底栏 · 浅色海报",
+   "lines": "",
+   "concept": "弧形底栏，荧光黄绿，节日、活泼。",
+   "use": "海报底部落款：footer.py",
+   "demo": false
+  },
+  {
+   "f": "fade-light.webp",
+   "title": "渐隐 · 浅色海报",
+   "lines": "",
+   "concept": "没有弧线，底部自然暗下去。",
+   "use": "海报底部落款：footer.py",
+   "demo": false
+  }
+ ]
+}
