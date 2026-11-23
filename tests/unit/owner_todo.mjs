@@ -47,6 +47,11 @@ T('回执优先于探针', st(pr, { acks: { sec: { at: '2026-11-24T05:00:00Z' } 
 const logTxt = 'echo "NBQ_PROBE {\\"a\\":$(b X)}"\nNBQ_PROBE {"a":true}';
 T('只认真输出行，不认脚本源码行', (m => m && JSON.parse(m[1]).a === true)(logTxt.match(PROBE_RE)), logTxt);
 
+// ⑨ who：AI / 协作者做的前置不算所有者待办，单独一行
+const wh = evaluate([{ id: 'a', title: 'ai 做', who: 'ai', verify: { kind: 'pr_merged', pr: 1 } }, { id: 'o', title: '所有者做' }], { prs: { 1: { merged: false } } }, NOW), wo = render(wh, { brief: true, now: NOW });
+T('AI 的事不列在所有者待办里', !/⏳ a：/.test(wo) && /⏳ o：/.test(wo), wo);
+T('AI 的事单独标出「在等 AI」', /不是所有者的事：a\[AI\]/.test(wo), wo);
+
 // ⑥ 渲染：简版不列已做；未核对带提示；回执标记稳定
 const out = render(evaluate([...man, ...dep], { acks: { bucket: { at: '2026-11-24T05:00:00Z' } }, prs: { 9: { merged: false } } }, NOW), { brief: true, now: NOW });
 T('简版不列已做项', !/bucket/.test(out) && /merge/.test(out), out);

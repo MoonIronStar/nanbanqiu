@@ -19,7 +19,7 @@ export function evaluate(items, F = {}, now = Date.now()) {
     else if (v.kind === 'job_ok') { const j = F.jobs?.[`${v.workflow}/${v.job}`]; r = j === undefined ? { state: 'unknown', basis: '读不到运行记录' } : j ? { state: 'done', basis: `${v.workflow} ${v.job} 成功 run ${j.run}`, at: j.at } : { state: 'open', basis: `${v.workflow} 的 ${v.job} 近期没有成功` } }
     else if (v.kind === 'probe') { const P = F.probe; if (!P) r = { state: 'unknown', basis: '读不到 owner-state 探针（还没跑过 / 日志读不到）' }; else { const bad = v.keys.filter(k => P.data[k] !== true), nul = bad.filter(k => P.data[k] == null); r = !bad.length ? { state: 'done', basis: `探针 ✅ run ${P.run}`, at: P.at } : nul.length ? { state: 'unknown', basis: `探针判定不了：${nul.join('、')}` } : { state: 'open', basis: `探针显示缺：${bad.join('、')}（run ${P.run}）` } } }
     else r = { state: 'open', basis: '只能所有者做；做完在对话里说一声，AI 记回执' };
-    out.push({ id: it.id, title: it.title, blocks: it.blocks, needs: it.needs || [], ...r, checkedAt: new Date(now).toISOString() });
+    out.push({ id: it.id, title: it.title, blocks: it.blocks, who: it.who || 'owner', needs: it.needs || [], ...r, checkedAt: new Date(now).toISOString() });
   }
   const done = new Set(out.filter(o => o.state === 'done').map(o => o.id));
   for (const o of out) if (o.state === 'open' && o.needs.some(n => !done.has(n))) { o.state = 'blocked'; o.basis = `等 ${o.needs.filter(n => !done.has(n)).join('、')} 先做完` }
@@ -28,9 +28,11 @@ export function evaluate(items, F = {}, now = Date.now()) {
 
 export const render = (rs, { brief = false, now = Date.now() } = {}) => {
   const icon = { done: '✅', open: '⏳', blocked: '⏸', unknown: '❓' }, t = new Date(now).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-  const show = rs.filter(r => !brief || r.state !== 'done'), nd = rs.filter(r => r.state === 'done').length;
+  const mine = rs.filter(r => r.who === 'owner'), other = rs.filter(r => r.who !== 'owner' && r.state !== 'done'), nd = rs.filter(r => r.state === 'done').length;
+  const show = mine.filter(r => !brief || r.state !== 'done');
   const lines = show.map(r => `  ${icon[r.state]} ${r.id}：${r.title}${r.blocks ? `（挡 ${r.blocks}）` : ''} ｜ ${r.basis}`);
-  return [`── 待所有者事项（机器核对于 ${t}；已做 ${nd} 项${brief ? '，不列' : ''}；❓=没法自动核对，别当待办转述）：`, ...(lines.length ? lines : ['  无'])].join('\n');
+  const who = { ai: 'AI', collab: '协作者' }, oth = other.length ? [`  （在等 AI / 协作者，不是所有者的事：${other.map(r => `${r.id}[${who[r.who] || r.who}]`).join('、')}）`] : [];
+  return [`── 待所有者事项（机器核对于 ${t}；已做 ${nd} 项${brief ? '，不列' : ''}；❓=没法自动核对，别当待办转述）：`, ...(lines.length ? lines : ['  无']), ...oth].join('\n');
 };
 
 export function gather(items) {
