@@ -21,7 +21,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { sparse-checkout: 'tools/weekly_metrics.mjs\ndocs/演练记录.md', sparse-checkout-cone-mode: false }
+        with:
+          sparse-checkout: |
+            tools/weekly_metrics.mjs
+            docs/演练记录.md
+          sparse-checkout-cone-mode: false
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: node tools/weekly_metrics.mjs --days=${{ inputs.days || 7 }}
 
