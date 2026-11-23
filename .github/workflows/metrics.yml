@@ -21,9 +21,24 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { sparse-checkout: 'tools/weekly_metrics.mjs\ndocs/演练记录.md', sparse-checkout-cone-mode: false }
+        with:
+          sparse-checkout: |
+            tools/weekly_metrics.mjs
+            docs/演练记录.md
+          sparse-checkout-cone-mode: false
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: node tools/weekly_metrics.mjs --days=${{ inputs.days || 7 }}
+
+  # 11-24（ADR 0020）：每周对一次文档体量——超软线就开 / 更新一个 Issue（按标题去重、带候选搬家命令），回到软线内自动关闭；不靠人记得
+  docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { contents: read, issues: write }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: node tools/doc_budget.mjs --weekly
 
   # 11-13：每周自动清远端分支（所有者在对话里授权，此类不再问）。只删 branch_prune 归为「可删」的：内容已在 main / PR 已关闭 / 没进 main 但 7 天没动；
   #   没进 main 的先打 archive/<分支> 标签再删，恢复：git push origin archive/<分支>:refs/heads/<分支>。保护分支、开着 PR 的分支、3 天内的新分支一律不动。
