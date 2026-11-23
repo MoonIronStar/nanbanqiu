@@ -46,4 +46,14 @@ T('冻结：按墨尔本不按 UTC（UTC 周三 15:00 = 墨尔本周四 02:00）
 T('冻结：周四写了「冻结放行：原因」→ 过', checkBody(TBL + RISK + HW_OK + '冻结放行：登录页线上打不开的紧急修复\n', SRC, { ...M, now: THU }).length === 0);
 T('冻结：周四小修小补不受影响', checkBody(TBL + '- [ ] 较大风险　- [x] 小修小补\n', SRC, { ...M, now: THU }).length === 0);
 T('冻结：不传 now 不查', checkBody(TBL + RISK + HW_OK, SRC, M).length === 0);
+
+// 11-24（ADR 0019）：待所有者的文字清单 → 要换成 owner-todo: <id>；只管 11-24 起开的 PR
+const NEW24 = '2026-11-24T01:00:00Z', OLD23 = '2026-11-23T20:00:00Z', SM = '- [ ] 较大风险　- [x] 小修小补\n';
+const otBad = b => checkBody(b + SM, [], { created: NEW24 }).some(x => /owner-todo/.test(x));
+T('新 PR 写「待 @SMG562」文字清单 → 不过', otBad('待 @SMG562：① 建桶 ② 配 Secret\n'));
+T('新 PR 写「待所有者」文字清单 → 不过', otBad('## 待所有者\n- 手动执行 SQL\n'));
+T('新 PR 写「需要所有者手动…」→ 不过', otBad('需要所有者手动执行迁移\n'));
+T('写了 owner-todo: <id> → 过', !otBad('待所有者见 owner-todo: digest-r2-bucket\n'));
+T('「待所有者：无」→ 过', !otBad('待所有者：无\n'));
+T('在途 PR（11-23 开的）不卡', !checkBody('待 @SMG562：① 建桶\n' + SM, [], { created: OLD23 }).some(x => /owner-todo/.test(x)));
 console.log(`\npr_body_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
