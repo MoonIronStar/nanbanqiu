@@ -72,7 +72,7 @@ def svg():
 ## lib 速查（marketing/lib.py）
 - `ball(id,cx,cy,r,rot=-22,blur=0)` 写实网球；`seamdisc(cx,cy,r,rot,fill,seam,id)` 扁平球。**id 在同一张里不能重复。**
 - `headline(lines,x=80,y=330,size=112,colors=(奶油,黄绿),ls=4,lh=None,anchor='start')` 多行标题；`sub(text,x,y,size,color,op,ls,anchor)` 副标题；`tag(text,x,y,color,rule)` 小标签。
-- `wordmark(cy,color,sub=True)` 品牌标；`grain(op,light)` 颗粒；`persp(t,…)` 球场透视；`page(body)` 包成网页。
+- `wordmark(cy,color,sub=True)` 品牌标；**落款一律用 `marketing/footer.py`（不再自己画）**：`mark(1262,'#fff')` 纯 logo（无英文行、白字自带柔影）；`with_footer(body,'glass-dark'|'glass-light'|'solid'|'cream'|'lime'|'fade')` 弧形底栏，glass 系把海报底部模糊后压色，自动跟海报配色；`python3 footer.py` 出 7 样式×3 背景对比图；`grain(op,light)` 颗粒；`persp(t,…)` 球场透视；`page(body)` 包成网页。
 - **手作质感**：滤镜 `url(#rough)`（大块形状的手绘抖动）、`url(#rough2)`（细线条 / 文字的轻微抖动），套在 `<g>` 上即可；配 `grain(light=True)` 做纸感。21–24 号是例子。
 - **月亮和深空**：`moon(id,cx,cy,r,seed,glow)` 写实满月（暗海、环形坑、亮纹、光晕，26–28 号用）；`space(seed,avoid=[(cx,cy,r)],ymax)` 深空渐变 + 银河 + 星点，放最底层。月亮别画成脏灰：月面要亮，光晕要冷白，天空保持深色。
 - **小球表情**：`face(cx,cy,s,mood,look)` 给球画脸（mood: smile / happy / sleep；s ≈ 球半径/118），30、33–36 号用；做可爱系列（晚安、早安、纸船、秋千、热气球）时直接用。
