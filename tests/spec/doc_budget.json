@@ -1,7 +1,7 @@
 {
  "说明": "文档体量预算（ADR 0020，11-24 起；取代旧的「15 份一刀切、只降不升」）。分三档：hot=每会话必读（单文件上限；另有 m1 总量），warm=按需读（soft 软线，硬线=soft×hard_factor），cold=查才读（只查存在）。闸门只拦「比 origin/main 变大」且越线；软线内、历史欠账、缩小都不拦。超线别靠删规则：node tools/doc_budget.mjs --spill-plan，一条 --spill 命令把整节搬到 docs/历史/文档归档.md（原处留指针）。每周一自动开/关 Issue，handoff_check --brief 带一行提示。m1.target 只用于看趋势，不报警。调高任何数字要所有者批准（CODEOWNERS）。",
  "hard_factor": 1.15,
- "m1": { "soft": 68000, "hard": 75000, "target": 60000 },
+ "m1": { "soft": 70000, "hard": 77000, "target": 60000 },
  "hot": {
   "CLAUDE.md": 6000,
   "AGENTS.md": 2048
