@@ -4,7 +4,7 @@
 // 核对类型：pr_merged{pr} · migration{file}（db-parity 成功且那次运行的提交里已含该迁移文件 = 两库都执行了，见 tools/db_parity.sh「缺：」）· job_ok{workflow,job}（最近成功的作业）· probe{keys}（smoke.yml 的 owner-state 作业输出 NBQ_PROBE：Secrets / 桶在不在）· manual（只能人做，靠回执）
 // 判定函数是纯函数（evaluate），网络都在 gather；gh 读不到时状态是「未核对」，不是「待办」，不替所有者下结论。
 import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
-export const REPO = 'SMG562/nanbanqiu', ackTag = id => `<!-- nbq-owner-done:${id} -->`;
+export const PROBE_RE = /NBQ_PROBE (\{"[^\n]*\})/, REPO = 'SMG562/nanbanqiu', ackTag = id => `<!-- nbq-owner-done:${id} -->`;
 const gh = (...a) => JSON.parse(execFileSync('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }));
 const tryGh = (...a) => { try { return gh(...a) } catch { return null } };
 
@@ -41,7 +41,7 @@ export function gather(items) {
   if (items.some(it => it.verify?.kind === 'probe' && !F.acks[it.id])) {   // 最近一次成功的 owner-state 作业 → 读日志里的 NBQ_PROBE 行（只有布尔，没有任何值）
     for (const r of tryGh(`repos/${REPO}/actions/workflows/smoke.yml/runs?per_page=12`)?.workflow_runs ?? []) {
       const j = tryGh(`repos/${REPO}/actions/runs/${r.id}/jobs`)?.jobs?.find(x => x.name === 'owner-state' && x.conclusion === 'success'); if (!j) continue;
-      try { const m = execFileSync('gh', ['api', `repos/${REPO}/actions/jobs/${j.id}/logs`], { encoding: 'utf8', maxBuffer: 8 << 20, stdio: ['ignore', 'pipe', 'ignore'] }).match(/NBQ_PROBE (\{.*\})/); if (m) { F.probe = { run: r.id, at: j.completed_at, data: JSON.parse(m[1]) }; break } } catch {}
+      try { const m = execFileSync('gh', ['api', `repos/${REPO}/actions/jobs/${j.id}/logs`], { encoding: 'utf8', maxBuffer: 8 << 20, stdio: ['ignore', 'pipe', 'ignore'] }).match(PROBE_RE); if (m) { F.probe = { run: r.id, at: j.completed_at, data: JSON.parse(m[1]) }; break } } catch {}
     }
   }
   for (const it of items) { const v = it.verify || {};

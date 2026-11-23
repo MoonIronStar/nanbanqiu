@@ -1,6 +1,6 @@
 // 所有者待办登记表（tools/lib/owner_todo.mjs，ADR 0019）：判定是纯函数，不碰网络。用 11-24 的真实事故当用例：做完的事不能再被报成待办。
 import fs from 'node:fs';
-import { evaluate, render, ackTag } from '../../tools/lib/owner_todo.mjs';
+import { evaluate, render, ackTag, PROBE_RE } from '../../tools/lib/owner_todo.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const NOW = Date.parse('2026-11-24T06:00:00Z'), st = (items, F) => Object.fromEntries(evaluate(items, F, NOW).map(r => [r.id, r.state]));
 const reg = JSON.parse(fs.readFileSync(new URL('../../docs/owner_todos.json', import.meta.url), 'utf8'));
@@ -42,6 +42,10 @@ T('探针有 false = 待办', (r => r[0].state === 'open' && /secret\.A/.test(r[
 T('探针 null = 未核对', st(pr, { probe: { run: 1, at: 'x', data: { 'secret.A': true, 'r2.b': null } } }).sec === 'unknown');
 T('没探针数据 = 未核对', st(pr, {}).sec === 'unknown');
 T('回执优先于探针', st(pr, { acks: { sec: { at: '2026-11-24T05:00:00Z' } }, probe: { run: 1, at: 'x', data: { 'secret.A': false } } }).sec === 'done');
+
+// ⑧ 日志里脚本源码也含 NBQ_PROBE（转义引号 + 命令替换）：解析必须只认真正输出的那一行
+const logTxt = 'echo "NBQ_PROBE {\\"a\\":$(b X)}"\nNBQ_PROBE {"a":true}';
+T('只认真输出行，不认脚本源码行', (m => m && JSON.parse(m[1]).a === true)(logTxt.match(PROBE_RE)), logTxt);
 
 // ⑥ 渲染：简版不列已做；未核对带提示；回执标记稳定
 const out = render(evaluate([...man, ...dep], { acks: { bucket: { at: '2026-11-24T05:00:00Z' } }, prs: { 9: { merged: false } } }, NOW), { brief: true, now: NOW });
