@@ -9,7 +9,7 @@ const reg = JSON.parse(fs.readFileSync(new URL('../../docs/owner_todos.json', im
 const ids = reg.items.map(i => i.id);
 T('id 唯一', new Set(ids).size === ids.length);
 T('needs 都存在', reg.items.every(i => (i.needs || []).every(n => ids.includes(n))));
-T('核对类型都认识', reg.items.every(i => !i.verify || ['pr_merged', 'migration', 'job_ok'].includes(i.verify.kind)));
+T('核对类型都认识', reg.items.every(i => !i.verify || ['pr_merged', 'migration', 'job_ok', 'probe'].includes(i.verify.kind)));
 T('有回执 Issue', Number.isInteger(reg.ack_issue));
 
 // ② 事故复现：迁移已在两库执行（db-parity 成功且含该文件）→ 不再是待办
@@ -33,6 +33,15 @@ T('前置做完 = 待办', st(dep, { prs: { 9: { merged: true, at: 'x' } } }).fl
 const job = [{ id: 'bk', title: 'b', verify: { kind: 'job_ok', workflow: 'smoke.yml', job: 'backup' } }];
 T('作业成功 = 已做', st(job, { jobs: { 'smoke.yml/backup': { run: 5, at: 'x' } } }).bk === 'done');
 T('作业近期没成功 = 待办', st(job, { jobs: { 'smoke.yml/backup': null } }).bk === 'open');
+
+
+// ⑦ 探针：全 true = 已做；有 false = 待办（点名缺什么）；null / 读不到 = 未核对，不当待办
+const pr = [{ id: 'sec', title: 's', verify: { kind: 'probe', keys: ['secret.A', 'r2.b'] } }];
+T('探针全 true = 已做', st(pr, { probe: { run: 1, at: 'x', data: { 'secret.A': true, 'r2.b': true } } }).sec === 'done');
+T('探针有 false = 待办', (r => r[0].state === 'open' && /secret\.A/.test(r[0].basis))(evaluate(pr, { probe: { run: 1, at: 'x', data: { 'secret.A': false, 'r2.b': true } } }, NOW)));
+T('探针 null = 未核对', st(pr, { probe: { run: 1, at: 'x', data: { 'secret.A': true, 'r2.b': null } } }).sec === 'unknown');
+T('没探针数据 = 未核对', st(pr, {}).sec === 'unknown');
+T('回执优先于探针', st(pr, { acks: { sec: { at: '2026-11-24T05:00:00Z' } }, probe: { run: 1, at: 'x', data: { 'secret.A': false } } }).sec === 'done');
 
 // ⑥ 渲染：简版不列已做；未核对带提示；回执标记稳定
 const out = render(evaluate([...man, ...dep], { acks: { bucket: { at: '2026-11-24T05:00:00Z' } }, prs: { 9: { merged: false } } }, NOW), { brief: true, now: NOW });
