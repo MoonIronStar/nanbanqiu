@@ -22,6 +22,7 @@ EXPECT = lambda: [f'{spots()}个空位', f'{len(GAMES)}局在找人', GAMES[0][9
 HEADLINE = lambda: (str(spots()), 'h1 .num')     # 标题里的空位数：按它在页面上的实际位置截图 OCR
 
 def html(theme='dark'):
+    DENSE = len(GAMES) > 8; RH, SH, SM = (60, 34, 6) if DENSE else (78, 44, 14)   # >8 局紧凑档：10 局 + 3 个时段也装得下
     T = THEMES[theme]; spot_on = '#C6EA3D' if theme == 'dark' else '#176B4D'
     rows = ''
     for zh, en, h0, h1 in SECTIONS:
@@ -50,11 +51,11 @@ h1{{font-family:{SERIF};font-weight:700;font-size:72px;line-height:88px;letter-s
 h1 .num{{font-family:{NUM};font-weight:700;letter-spacing:0}}
 .sub{{margin-top:22px;font-size:23px;letter-spacing:2px;color:{T['mute']};display:flex}} .sub span+span::before{{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;margin:0 16px;vertical-align:5px;opacity:.7}}
 .legend{{display:flex;justify-content:flex-end;gap:18px;font-size:15px;color:{T['mute']};margin:20px 0 -6px}} .legend em{{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:{T['dot']}}} .legend em.on{{background:{spot_on}}}
-.sec{{display:flex;align-items:baseline;gap:14px;margin-top:14px;height:44px}} .sec b{{font-family:{SERIF};font-size:25px;color:{T['accent']}}} .sec i{{font-style:normal;font-size:12px;letter-spacing:6px;color:{T['mute']}}} .sec span{{flex:1;border-top:1px solid {T['line']};transform:translateY(-6px)}}
-.row{{display:grid;grid-template-columns:150px 1fr 118px 118px 86px;align-items:center;height:78px;border-bottom:1px solid {T['line']}}} .row:last-child{{border:0}}
-.row s{{text-decoration:none;display:block;font-size:17px;color:{T['mute']};margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
-.t b{{font-family:{NUM};font-size:40px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.5px;line-height:1}} .t s{{font-family:{NUM};font-variant-numeric:tabular-nums}}
-.v{{min-width:0;padding-right:16px}} .v b{{font-size:28px;font-weight:700;display:flex;align-items:center;gap:10px;white-space:nowrap;line-height:1.1}}
+.sec{{display:flex;align-items:baseline;gap:14px;margin-top:{SM}px;height:{SH}px}} .sec b{{font-family:{SERIF};font-size:25px;color:{T['accent']}}} .sec i{{font-style:normal;font-size:12px;letter-spacing:6px;color:{T['mute']}}} .sec span{{flex:1;border-top:1px solid {T['line']};transform:translateY(-6px)}}
+.row{{display:grid;grid-template-columns:150px 1fr 118px 118px 86px;align-items:center;height:{RH}px;border-bottom:1px solid {T['line']}}} .row:last-child{{border:0}}
+.row s{{text-decoration:none;display:block;font-size:17px;color:{T['mute']};margin-top:{3 if DENSE else 5}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.t b{{font-family:{NUM};font-size:{34 if DENSE else 40}px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.5px;line-height:1}} .t s{{font-family:{NUM};font-variant-numeric:tabular-nums}}
+.v{{min-width:0;padding-right:16px}} .v b{{font-size:{25 if DENSE else 28}px;font-weight:700;display:flex;align-items:center;gap:10px;white-space:nowrap;line-height:1.1}}
 .v u{{text-decoration:none;font-size:14px;font-weight:700;background:{T['chip']};color:{T['chipInk']};border-radius:6px;padding:3px 8px;letter-spacing:1px}}
 .l b{{font-size:22px;font-weight:700}} .l s{{font-family:{NUM};font-variant-numeric:tabular-nums;font-size:15px}}
 .n span{{display:flex;gap:7px}} .n em{{width:15px;height:15px;border-radius:50%;background:{T['dot']}}} .n em.on{{background:{spot_on}}} .n s{{font-weight:700;color:{T['accent']};font-size:18px}}
