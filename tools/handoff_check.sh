@@ -57,11 +57,13 @@ done | grep . || echo "  无"
   # 发布工程 T7：#65「本周」块里固定一行「**本周发布负责人**：负责人 X · 值守 Y · 复核 Z」；缺了 / 还是「待定」就提示
   ro=$(printf '%s\n' "$b65" | sed -n '/^## 本周/,/^---/p' | grep -m1 '本周发布负责人' | cut -c1-120); { [ -z "$ro" ] || printf '%s' "$ro" | grep -q '待定'; } && echo "── ⚠ 本周发布负责人没定：在 #65「本周」块写一行「**本周发布负责人**：负责人 X · 值守 Y · 复核 Z」" || echo "── $ro"
   node tools/weekly_metrics.mjs --drill 2>/dev/null   # 发布工程 T2：演练超期才打一行
+  node tools/lib/owner_todo.mjs --brief 2>/dev/null || echo "── 待所有者事项：读不到（gh 未登录 / 被拦）；别从旧交接抄待办，先修好 gh"   # ADR 0019：机器核对，别抄清单
   echo "（要全貌：不带 --brief 再跑一次）"; exit 0
 fi
 echo "进度记录最后更新：$(git log -1 --format='%h %ci' "$last")"
 after=$(git log --format='%h %s' "$last"..origin/main -- . ':!marketing' ':!*.md' 2>/dev/null)
 echo "── 之后 main 上的代码提交（不含宣传图和文档）："; [ -n "$after" ] && echo "$after" || echo "  无"
+node tools/lib/owner_todo.mjs --brief 2>/dev/null || echo "── 待所有者事项：读不到（gh 未登录 / 被拦）；别从旧交接抄待办，先修好 gh"   # ADR 0019：机器核对，别抄清单
 echo "── 没合并的 PR："; $R api "repos/$REPO/pulls?state=open" --jq '.[]|"  #\(.number)\(if .draft then " [草稿]" else "" end) \(.head.ref)：\(.title)"' 2>/dev/null | grep . || echo "  无"
 nd=$($R api "repos/$REPO/pulls?state=open&per_page=100" --jq '[.[]|select(.draft==false and (.user.login|test("dependabot")|not))]|group_by(.user.login)|map("\(.[0].user.login) \(length)")|join("、")' 2>/dev/null); echo "── 在制品：非草稿 PR（每人上限 2；超了先清评审，不开新的）：${nd:-无}"
 node tools/branch_prune.mjs --summary 2>/dev/null || echo "── 分支：读不到（gh 未登录或 git < 2.38）"
