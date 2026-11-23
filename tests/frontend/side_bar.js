@@ -1,22 +1,22 @@
 // 场边首页输入框回归（10-29 你在 iPhone 上发现：输入框升起 / 落下位置错乱、整页跟着滚、话题条一直冒出来、键盘上方的网址条割裂）：
 // 根治方案 = 首页的输入框不再是真输入框：点一下直接进「写动态」页（和点相机一样），首页永远不弹键盘，
 // 所以不存在「键盘升降」「话题条跟着跳」「整页被带起来」。这里锁住：点哪里都进写页、话题带过去、首页输入框拿不到焦点、不出现话题条、不残留。
-const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js');
+const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js'); const M = require('../lib/side_net_mock.js'); const path = require('path');
+const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 400))) };
 (async () => {
-  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  await ctx.addInitScript(SB_FIXTURE_JS); const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-  await pg.goto('file:///mnt/user-data/outputs/南伴球_PWA.html'); await pg.settle(800);
-  await pg.evaluate(() => { LOC.asked = true; closeSheet(); setWho('jason', true) }); await pg.settle(300);
-  // 冻结会自己冒动画的两个定时器（#344 / #245：「没有挂着没结束的动画」偶发红，main 上同样，重跑一红一绿）。取证（失败时列出在跑的动画）：
-  // 在跑的是输入框提示语轮换（SPAN.hint，每隔几秒换一条、348ms 的动画）；实时流每 5.6 秒冒一条新动态也会撞上，两个一起冻。
-  // 光设 SBV.every=1e9 只影响下一次排期，已排好的那次还会响：实时流读 el.matches(':hover')，让它恒为真就整个跳过；提示轮换读 SBV.hintAt（「刚换过不久就不换」），让它恒在未来。
-  await pg.evaluate(() => { const m = Element.prototype.matches; Element.prototype.matches = function (q) { return q === ':hover' ? true : m.call(this, q) } });   // 场边实例点「场边」tab 才创建，SBV 此刻还是 null，先只补这一半
+  const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await M.install(pg, { DIR, data: M.fixtureToApi(SB_FIXTURE_JS) });   // D2c-2c：真实模式（nanbanqiu.app）+ 假接口，夹具转成 feed 形状
+  await M.signIn(pg);
+  await pg.evaluate(() => { ME.home_club_ids = [Object.keys(VEN)[0]] });   // 真实模式：球场芯片来自「我的球场」（演示夹具自带一个）；给当前用户设一个常驻球场
+  // 冻结会自己冒动画的定时器（#344 / #245：「没有挂着没结束的动画」偶发红，main 上同样，重跑一红一绿）。取证（失败时列出在跑的动画）：
+  // 在跑的是输入框提示语轮换（SPAN.hint，每隔几秒换一条、348ms 的动画）。真实模式没有演示的「实时流」，只剩这一个：读 SBV.hintAt（「刚换过不久就不换」），让它恒在未来。
   const E = (f, a) => pg.evaluate(f, a), W = ms => pg.settle(ms);
   const R = s => E(s => { const r = document.querySelector('#sbHost').shadowRoot; return r.querySelector(s) }, s);
   const q = f => E(new Function(`const r=document.querySelector('#sbHost').shadowRoot;return (${f})(r)`));
-  await pg.click('#tabbar [data-tab="side"]'); await pg.evaluate(() => { SBV.every = 1e9; Object.defineProperty(SBV, 'hintAt', { get: () => Date.now() + 1e9, set() { } }) }); await W(500);
+  await pg.click('#tabbar [data-tab="side"]'); await pg.evaluate(() => { Object.defineProperty(SBV, 'hintAt', { get: () => Date.now() + 1e9, set() { } }) }); await W(500);
 
   const st = () => q(`r=>{const el=r.querySelector('.compose'),b=r.querySelector('.bar .box').getBoundingClientRect(),i=r.querySelector('[data-in]'),a=r.activeElement;
     return {composeOn:el.getBoundingClientRect().top<innerHeight-60,focusIn:a===i||(!!a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&!a.closest('.compose')),qing:!!r.querySelector('.qing')||r.querySelector('.view.home').parentElement.classList.contains('qing'),
@@ -32,7 +32,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   T('点击层盖住整个输入框；真输入框是点不到的 1px 幽灵；灰着的发送键不吃点击', cover.sameBox && cover.ghostNoPointer && cover.ghostTiny && cover.sendNoPointer, cover);
 
   const pos = await q(`r=>{const f=x=>{const b=r.querySelector(x).getBoundingClientRect();return [b.left,b.top,b.width,b.height].map(v=>Math.round(v*10)/10)};return {box:f('.bar .box'),where:f('[data-place]'),cam:f('[data-cam]'),send:f('[data-send]')}}`);
-  T('球场标签 / 相机 / 发送键靠右排好，位置和改动前一模一样（量过坐标）', JSON.stringify(pos) === JSON.stringify({ box: [12, 726, 366, 50], where: [225.1, 735, 61.9, 32], cam: [293, 735, 34, 32], send: [333, 731, 40, 40] }), pos);
+  T('球场标签 / 发送键靠右排好，相机不占位（真实模式：照片入口在写页里，首页没有相机；量过坐标）', JSON.stringify(pos) === JSON.stringify({ box: [12, 726, 366, 50], where: [265.1, 735, 61.9, 32], cam: [0, 0, 0, 0], send: [333, 731, 40, 40] }), pos);
 
   // ---- 点提示文字区域 → 进写页，话题（当前提示的话题）带过去，首页输入框仍没焦点 ----
   const hintBefore = await q(`r=>r.querySelector('[data-hint]').textContent`);
@@ -59,8 +59,11 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
     const k = await q(`r=>{const b=r.querySelector('.compose .cqk [data-ql]:not([data-ql=none])');return b?b.dataset.ql:''}`);
     await q(`r=>{r.querySelector('.compose .cqk [data-ql]:not([data-ql=none])').click()}`); await W(200); f = await foc();
     T('点一个球场芯片：球场标签更新、芯片收起、输入框仍聚焦、字还在', !!k && f.lab !== '球场' && !f.cq && f.on && f.v === '今天打得不错' && !f.pickOn, { k, f });
-    await q(`r=>{r.querySelector('.compose [data-lib]').click()}`); await W(300); f = await foc();
-    T('点照片：照片格在页内展开，输入框仍聚焦、字还在、没有浮层', f.on && f.v === '今天打得不错' && !f.pickOn && !f.shOn && await q(`r=>!!r.querySelector('.compose .lib')`), f);
+    // 真实模式：点照片 = 弹出系统选图（演示版是页内相册格）；字还在、没有浮层。选图回来输入框要再点一下（系统选图会让输入框失焦），下面接着用
+    const fcP = pg.waitForEvent('filechooser', { timeout: 4000 }).catch(() => null);
+    await pg.locator('#sbHost').locator('.compose [data-lib]').click(); const chooser = await fcP; await W(300); f = await foc();
+    T('点照片：弹出系统选图，字还在、没有浮层、没收起已选球场', !!chooser && f.v === '今天打得不错' && !f.pickOn && !f.shOn && f.lab !== '球场', { chooser: !!chooser, f });
+    await q(`r=>{r.querySelector('.compose [data-ctext]').focus()}`); await W(200);
     await q(`r=>{r.querySelector('.compose [data-cpl]').click()}`); await W(100);
     await q(`r=>{r.querySelector('.compose .cqk [data-ql=none]').click()}`); await W(200); f = await foc();
     T('选「不选」：标签回到「球场」', f.lab === '球场' && f.on, f);
@@ -85,9 +88,10 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   // ---- 点灰色发送键（它自己不可点）→ 也进写页，不是没反应 ----
   await clickAt('[data-send]'); await W(700); s1 = await st(); T('点右边灰色的发送箭头 → 也进写动态页', s1.composeOn, s1); await close();
 
-  // ---- 点相机 → 进写页并打开相册（原有行为不变）；点球场标签 → 仍是选球场，不进写页 ----
-  await clickAt('[data-cam]'); await W(800); s1 = await st();
-  T('点相机 → 进写页，选照片区展开', s1.composeOn && await q(`r=>!!r.querySelector('.compose .lib')`), s1); await close();
+  // ---- 真实模式没有首页相机（改验写页里的照片入口）；点球场标签 → 仍是选球场，不进写页 ----
+  // 真实模式首页没有相机（.real [data-cam]{display:none}）：照片入口在写页里，点输入框进写页后有「添加照片」入口
+  await clickAt('.bar .box', 0.3); await W(800); s1 = await st();
+  T('真实模式：首页没有相机；进写页后有添加照片入口', s1.composeOn && await q(`r=>getComputedStyle(r.querySelector('.bar [data-cam]')).display==='none'&&!!r.querySelector('.compose [data-lib],.compose [data-cfile]')`), s1); await close();
   await clickAt('[data-place]'); await W(500); s1 = await st();
   T('点球场标签 → 不进写页（还是选球场）', !s1.composeOn, s1);
   await E(() => closeSheet && closeSheet()); await E(() => { const r = document.querySelector('#sbHost').shadowRoot, s = r.querySelector('.scrim'); s && s.click() }); await W(500);
