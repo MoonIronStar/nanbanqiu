@@ -40,5 +40,7 @@
 @media (prefers-reduced-motion:reduce){.nbq-intro,.nbq-intro.out .ni-txt,.nbq-intro.out .ni-x{transition:none}}
 /* 放在哪：手机端在顶栏里（筛选条上面），网页端在导航下、三栏上面 */
 .topbar #introHost .nbq-intro{margin:2px 0 10px}
-.intro-host{max-width:1600px;margin:0 auto;padding:18px 20px 0}
+.intro-host{max-width:1600px;margin:0 auto;padding:0 20px;display:flow-root}
+/* 上边距放在引导条自己身上：收起时跟着一起折叠；放在容器上，条被移除后容器变空会让下面再跳一下 */
+.intro-host .nbq-intro{margin-top:18px}
 .intro-host:empty{display:none}
