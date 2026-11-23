@@ -81,3 +81,25 @@ jobs:
           aws s3 cp "$BK_FILE" "s3://nbq-backups/au/$BK_FILE" --endpoint-url "$R2_ENDPOINT" --only-show-errors
           local=$(stat -c %s "$BK_FILE"); remote=$(aws s3api head-object --bucket nbq-backups --key "au/$BK_FILE" --endpoint-url "$R2_ENDPOINT" --query ContentLength --output text)
           [ "$local" = "$remote" ] && echo "✅ $BK_FILE $local 字节已在 R2" || { echo "::error::大小对不上：本地 $local，R2 $remote"; exit 1; }
+  owner-state:
+    # 状态探针（ADR 0019，11-24）：只回答「所有者该配的东西在不在」，输出布尔，不输出任何值；tools/lib/owner_todo.mjs 读这一行（NBQ_PROBE）自动核对待办。
+    #   加探针 = 在下面 env 里加一个 Secret 映射 + 在脚本里加一个键；桶只做 head-bucket（凭据本身就只授权该桶）。
+    if: github.event.schedule == '0 */6 * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      RESEND_KEY: ${{ secrets.RESEND_KEY }}
+      DIGEST_TO: ${{ secrets.DIGEST_TO }}
+    steps:
+      - name: 探针（只输出在 / 不在）
+        run: |
+          b() { [ -n "${!1}" ] && echo true || echo false; }
+          bucket=null; if [ -n "$R2_ENDPOINT" ] && [ -n "$R2_BUCKET" ]; then aws s3api head-bucket --bucket "$R2_BUCKET" --endpoint-url "$R2_ENDPOINT" >/dev/null 2>&1 && bucket=true || bucket=false; fi
+          echo "NBQ_PROBE {\"secret.R2_ENDPOINT\":$(b R2_ENDPOINT),\"secret.R2_BUCKET\":$(b R2_BUCKET),\"secret.R2_ACCESS_KEY_ID\":$(b AWS_ACCESS_KEY_ID),\"secret.R2_SECRET_ACCESS_KEY\":$(b AWS_SECRET_ACCESS_KEY),\"secret.RESEND_KEY\":$(b RESEND_KEY),\"secret.DIGEST_TO\":$(b DIGEST_TO),\"r2.digests_bucket\":$bucket}"
