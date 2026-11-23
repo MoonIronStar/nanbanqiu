@@ -11,6 +11,7 @@ const STX_LBL={users:'活跃球友',anon_visitors:'未登录访客',started:'到
   active_people:'活跃人数',fill_rate:'人齐率',env:'打开方式',inapp_users:'在 App 内打开的人',moved:'换到浏览器',acted:'之后有操作',outcome:'结果',n:'次数',type:'类型',step:'步',name:'步骤',
   posts:'发布',posters:'发布人数',balls:'点网球',replies:'回复',with_photo:'带照片',with_topic:'带话题',with_venue:'带球场',later:'稍后公开',replies_closed:'关闭回复',hides:'被隐藏',hide_topic:'不看这个话题',hide_user:'不看这个人',hide_far:'太远不看',reports:'举报',deleted:'作者删除',photos_blurred:'照片打码',
   topic_id:'话题',title:'话题',interactions:'互动',body:'内容',venue:'球场',author:'作者',has_photo:'有照片',still_public:'还公开',status:'状态',prev_posts:'上期发布',reply_minutes:'平均回复（分钟）',event:'事件',category:'类别',description:'说明',props:'属性',source:'谁上报',replaced_by:'合并到'};
+Object.assign(STX_LBL,{campaign:'小红书海报（xhs_月日）',applicants:'申请的人',joined:'成局（被接受）的人'});
 const STX_PCT=new Set(['rate','fill_rate','with_photo','with_topic','with_venue','later','replies_closed']);
 const stxFmt=(k,v)=>v==null?'—':typeof v==='boolean'?(v?'是':'否'):STX_PCT.has(k)&&typeof v==='number'?(v<=1?Math.round(v*100):Math.round(v))+'%':typeof v==='number'?(Number.isInteger(v)?v.toLocaleString('zh-CN'):(+v.toFixed(1)).toLocaleString('zh-CN')):String(v);
 // 每页的卡片：[种类, 标题, 数据源, 选项]；选项 cols = 只显示这些列（顺序），w = 占几栏（共 2 栏）
@@ -20,7 +21,7 @@ const STP={
   cards:[['kpis','球员卡被查看','card_views'],['table','分享与打开','share_attribution',{w:2}]],
   regions:[['bars','全部区域','suburb_activity',{w:2,l:'suburb',v:'score',n:20}]],
   traffic:[['table','页面','page_traffic',{w:2}],['bars','入口','entry_sources',{l:'entry',v:'sessions',by:'device'}],['bars','球局详情从哪进','game_view_via',{l:'via',v:'views',by:'device'}]],
-  growth:[['table','分享带来的打开和注册','share_attribution',{w:2}],['funnel','从来访到打上球','visit_funnel']],
+  growth:[['table','分享带来的打开和注册','share_attribution',{w:2}],['table','小红书扫码 → 注册 → 申请 → 成局（扫码后 7 天内）','xhs_funnel',{w:2}],['funnel','从来访到打上球','visit_funnel']],
   platform:[['table','手机和电脑对比','device_compare',{w:2}],['funnel','添加到主屏幕','pwa_install_funnel']],
   env:[['table','打开方式','env_usage',{w:2}],['table','在微信 / 小红书里打开之后','inapp_handoff_funnel',{w:2}]],
   life:[['kpis','开打时人齐','fill_rate'],['bars','申请的结果','application_outcomes',{l:'outcome',v:'n',pct:true}],['heat','开打时间','start_heatmap',{v:'games',w:2}],['bars','球局详情从哪进','game_view_via',{l:'via',v:'views',by:'device'}]],
