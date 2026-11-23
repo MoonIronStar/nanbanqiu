@@ -1,5 +1,5 @@
 {
-  "说明": "所有者待办登记表（ADR 0019）。待所有者事项只登记在这里，状态由 tools/lib/owner_todo.mjs 核对（handoff_check 已带）；交接 / PR 描述 / 回复只写 id，不抄清单。新增事项：加一项并写清核对方式；所有者做完：对话里说一声，AI 跑 --done 记回执。done 超 14 天的项可删。",
+  "说明": "所有者待办登记表（ADR 0019）。待所有者事项只登记在这里，状态由 tools/lib/owner_todo.mjs 核对（handoff_check 已带）；交接 / PR 描述 / 回复只写 id，不抄清单。每项 who 默认 owner（所有者才做得了），AI / 协作者做的前置写 who: ai | collab，不算所有者待办。新增事项：加一项并写清核对方式；所有者做完：对话里说一声，AI 跑 --done 记回执。done 超 14 天的项可删。",
   "ack_issue": 590,
   "items": [
     {"id": "digests-migration", "title": "两库执行 20261126_digests.sql", "blocks": "#579", "verify": {"kind": "migration", "file": "20261126_digests.sql"}},
@@ -8,8 +8,8 @@
     {"id": "digest-gh-secrets", "title": "仓库 Secrets：R2_ENDPOINT / R2_BUCKET / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / RESEND_KEY / DIGEST_TO", "blocks": "#579", "verify": {"kind": "probe", "keys": ["secret.R2_ENDPOINT", "secret.R2_BUCKET", "secret.R2_ACCESS_KEY_ID", "secret.R2_SECRET_ACCESS_KEY", "secret.RESEND_KEY", "secret.DIGEST_TO"]}},
     {"id": "backup-job-ok", "title": "正式库每日加密备份跑通（backup 环境 5 个 Secret + nbq-backups 桶）", "verify": {"kind": "job_ok", "workflow": "smoke.yml", "job": "backup"}},
     {"id": "restore-drill-r2", "title": "恢复演练：下载 R2 最新 .nbqb，用 backup.mjs restore 恢复到本机，记进 docs/演练记录.md（NBQ_BACKUP_KEY 只有所有者有）", "needs": ["pr-587-merged"]},
-    {"id": "pr-587-merged", "title": "#587 合并（backup.mjs restore 命令）", "verify": {"kind": "pr_merged", "pr": 587}},
-    {"id": "pr-579-merged", "title": "#579 合并（出图 CI + R2 交接）", "verify": {"kind": "pr_merged", "pr": 579}},
+    {"id": "pr-587-merged", "title": "#587 合并（backup.mjs restore 命令）", "verify": {"kind": "pr_merged", "pr": 587}, "who": "ai"},
+    {"id": "pr-579-merged", "title": "#579 合并（出图 CI + R2 交接）", "verify": {"kind": "pr_merged", "pr": 579}, "who": "collab"},
     {"id": "digest-enabled-staging", "title": "合并后测试库发送程序设 DIGEST_ENABLED=1，先跑一周再开正式", "needs": ["pr-579-merged"]},
     {"id": "adr0018-572-review", "title": "复核 #572 与 ADR 0018 的两处差异（开关用环境变量；9:45 提醒走邮件）"}
   ]
