@@ -16,6 +16,9 @@ description: 协作者（非所有者）在南伴球仓库开工、提交、开 
 4. 首次 clone 后执行 `git config core.hooksPath .githooks`，否则提交前检查不生效，到 CI 才红。
 5. Mac 本机只跑得动 `node tools/build.mjs`、`node tools/lint.mjs`、`node tests/run_all.mjs --grep=static/,unit/`。数据库测试要 PostgreSQL + PostGIS + pglast，`tools/setup_env.sh` 只支持 Linux/apt，**不要在 Mac 上硬装**，交给 PR 的 CI。
 6. `--changed` 会因为你改了测试入口而选中全部，导致本地报「环境不满足」：改用 `--grep=`。
+7. 视觉基准（`tests/visual/baseline`）本机重拍对不上 CI 字体：改了画面后用 Actions `tests` 手动选 `visual-baseline` 在 CI 重拍，机器人自动提交；本机重拍会连带改无关页面，别提交。（#573，11-22）
+8. 发正式复核结论要用 `pr_say.sh <PR> 独立复核：通过 <提交号> "…"`（标签就是这串）才有规范首行；用别的标签 / 手写会让 `pr_merge --check` 认不出。复核只认没看过过程的只读会话，且要对当前头提交。（#573，11-22）
+9. 删产品里的演示 / 示意代码时：测试夹具要把旧字符串图名转成 `ph` 对象，断言改成数 `.tn` 而不是 `svg`；先在 main 上确认相关测试是绿的，再判断红是不是自己改出来的。（#573，11-22）
 
 ## 六、卡住了
 先在 Issue 里写：做了什么、期望什么、实际什么、已查过什么（命令输出或截图）。所有者一个工作日内回复。不要把推测当结论说。

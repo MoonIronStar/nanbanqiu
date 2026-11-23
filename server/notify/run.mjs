@@ -1,11 +1,12 @@
 // 南伴球 · 通知发送的运行入口（5g-3 第 4 步）。Cloudflare 定时 Worker（worker/notify.mjs）每分钟调用一次；本地 / 测试也能直接调。
 //   一次调用 = 几轮 dispatch（每轮隔 15 秒，推送最多晚 15 秒）+ 一次 flushEmail。以 nbq_api 连库，sender 里 set local role nbq_service。
 //   没配的渠道直接跳过：没有数据库连接 → 全跳；没有 VAPID → 不推送；没有 RESEND_KEY → 不发邮件（通知留在队列里，配好后自动补发）。
-//   环境变量 / 密钥：DB_URL（或 HYPERDRIVE）· VAPID_PUBLIC · VAPID_PRIVATE · VAPID_SUBJECT · RESEND_KEY · MAIL_FROM · BASE_URL
+//   环境变量 / 密钥：DB_URL（或 HYPERDRIVE）· VAPID_PUBLIC · VAPID_PRIVATE · VAPID_SUBJECT · RESEND_KEY · MAIL_FROM · BASE_URL · DIGEST_ENABLED（=1 才跑每日海报）· DIGEST_CITIES
 import { connectFromEnv } from '../api/connect.mjs';
 import { dispatch, flushEmail } from './sender.mjs';
 import { webPush } from './webpush.mjs';
 import { resend } from './resend.mjs';
+import { runDigest } from './digest.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // 日志里的出错原因：数据库报错（5 位代码，如 42501）带上原文（「permission denied for table x」这类，不含地址和密码）；连不上之类只记代码，避免把地址写进日志
@@ -26,5 +27,6 @@ export async function runNotify(env, { connect = connectFromEnv(env), fetch: f =
   }
   if (mail) try { const s = await flushEmail(pool, { mail, now: now(), baseUrl: env.BASE_URL || 'https://nanbanqiu.app' }); for (const k of ['sent', 'skipped', 'failed']) out[k] += s[k] || 0 }
   catch (e) { log.error?.('email_error', errWhy(e)) }
+  if (env.DIGEST_ENABLED === '1') try { const s = await runDigest(pool, { now: now(), mail, env, log }); out.digest = s } catch (e) { log.error?.('digest_error', errWhy(e)) }   // 每日球局海报（ADR 0018）：9:00 冻结快照 + 9:45 提醒；默认关
   return out;
 }

@@ -8,12 +8,12 @@ ok(r.flying===0,'点赞后马上取消：网球不再继续飞',`仍在飞 ${r.f
 r=await ev(async E=>{const el=document.querySelector(E);for(let i=0;i<10;i++){el.querySelector('[data-s="home"] .ln:not(.pc)').click();await new Promise(r=>setTimeout(r,90));el.querySelector('[data-shut]').click();await new Promise(r=>setTimeout(r,90))}await new Promise(r=>setTimeout(r,800));return {open:el.classList.contains('sheeting'),acting:el.classList.contains('acting')}},E);
 ok(!r.open&&!r.acting,'详情快速开关 10 次后状态正确');
 // 发布页连续开关
-r=await ev(async E=>{const el=document.querySelector(E);for(let i=0;i<8;i++){el.querySelector('[data-cam]').click();await new Promise(r=>setTimeout(r,70));el.querySelector('[data-cx]').click();await new Promise(r=>setTimeout(r,70))}await new Promise(r=>setTimeout(r,900));return {cmp:el.classList.contains('composing'),imgs:el.querySelectorAll('.compose .pkb svg').length}},E);
+r=await ev(async E=>{const el=document.querySelector(E);for(let i=0;i<8;i++){el.querySelector('[data-cam]').click();await new Promise(r=>setTimeout(r,70));el.querySelector('[data-cx]').click();await new Promise(r=>setTimeout(r,70))}await new Promise(r=>setTimeout(r,900));return {cmp:el.classList.contains('composing'),imgs:el.querySelectorAll('.compose .pkb .tn').length}},E);
 ok(!r.cmp,'发布页快速开关 8 次后是关着的');
 // 关掉后，延迟放照片的定时器不会把旧照片塞进新打开的空发布页
 r=await ev(async E=>{const el=document.querySelector(E);el.querySelector('[data-cam]').click();await new Promise(r=>setTimeout(r,100));el.querySelector('[data-cx]').click();await new Promise(r=>setTimeout(r,100));el.querySelector('[data-s="home"] .ln.pc')&&0;el.querySelector('.tpc')&&0;
  // 再从话题入口打开（不带照片库）
- el.querySelector('[data-in]');el.querySelector('[data-cam]').click();await new Promise(r=>setTimeout(r,700));const n=el.querySelectorAll('.compose .pkb svg').length,pk=el.querySelectorAll('.compose .pkb').length;el.querySelector('[data-cx]').click();await new Promise(r=>setTimeout(r,600));return {n,pk}},E);
+ el.querySelector('[data-in]');el.querySelector('[data-cam]').click();await new Promise(r=>setTimeout(r,700));const n=el.querySelectorAll('.compose .pkb .tn').length,pk=el.querySelectorAll('.compose .pkb').length;el.querySelector('[data-cx]').click();await new Promise(r=>setTimeout(r,600));return {n,pk}},E);
 ok(r.n===r.pk,'重新打开后照片格子和图片一一对应，没有重复',`${r.n}/${r.pk}`);
 // 筛选中途开详情、快速切换
 r=await ev(async E=>{const el=document.querySelector(E);for(let i=0;i<6;i++){const t=el.querySelector('[data-s="home"] [data-topic]');if(t)t.click();await new Promise(r=>setTimeout(r,50));const f=el.querySelector('[data-fx]');if(f)f.click();await new Promise(r=>setTimeout(r,50))}await new Promise(r=>setTimeout(r,800));return {xf:el.querySelectorAll('.xfade').length,chip:!!el.querySelector('.fchip')}},E);

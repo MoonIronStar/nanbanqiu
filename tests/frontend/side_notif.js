@@ -2,7 +2,7 @@
 // 通知：别人给我的发布点网球（sb_ball）、回复我的发布（sb_reply）、回复我（sb_reply_to）；合并规则 = 数据库 sb_notify_ball / sb_notify_reply；
 // 文字 = server/notify/rules.mjs；不紧急、不发邮件；过时（发布不在 / 屏蔽）不提醒；点开 → 场边那条发布（回复滚到那条），不在了 → 「这条已经不在了」。
 // 埋点：12 个场边事件 + 举报 / 屏蔽 都按字典的 props 发出（键名逐个一致）。
-const { chromium } = require('playwright'); const path = require('path'), fs = require('fs'), url = require('url');
+const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js'); const path = require('path'), fs = require('fs'), url = require('url');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 400))) };
 const FAKE = +new Date('2026-10-27T14:00:00+11:00');   // 白天（不在夜间顺延）
 const SPEC = {}; for (const l of fs.readFileSync(path.join(__dirname, '..', 'spec', 'events_spec.md'), 'utf8').split('\n')) {
@@ -12,7 +12,7 @@ const SPEC = {}; for (const l of fs.readFileSync(path.join(__dirname, '..', 'spe
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addInitScript(ts => { const off = ts - Date.now(), D = Date; class FD extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + off) } static now() { return D.now() + off } } window.Date = FD; window.AN_LOG = [] }, FAKE);
-  const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await ctx.addInitScript(SB_FIXTURE_JS); const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto('file:///mnt/user-data/outputs/南伴球_PWA.html'); await pg.settle(800);
   const W = ms => pg.settle(ms), E = (f, a) => pg.evaluate(f, a);   // E2：W = 页面安静了就继续，最多等原来那么久
   const sr = s => pg.locator('#sbHost').locator(s);

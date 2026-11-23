@@ -1,12 +1,12 @@
 // 第八批 F1b：手机端场边的发布与互动。没登录在第一次互动时登录（登录后接着做、草稿还在）；
 // 发布 / 回复 / 网球看账号状态（暂停、封禁不行，待核实、受限可以）；不感兴趣、屏蔽、举报只要登录；
 // 按接口文档 §14 的错误码给提示（链接、频率、回复已关闭、重复举报）；话题名：太宽的词、相似词（配置）、同名并入、不允许的名字。
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 400))) };
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); await ctx.addInitScript(() => { window.AN_LOG = [] });
-  const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await ctx.addInitScript(SB_FIXTURE_JS); const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto('file:///mnt/user-data/outputs/南伴球_PWA.html'); await pg.settle(800);
   await pg.evaluate(() => { LOC.asked = true; closeSheet(); setWho(null, true) }); await pg.settle(300);
   const W = ms => pg.settle(ms), E = (f, a) => pg.evaluate(f, a);   // E2：W = 页面安静了就继续，最多等原来那么久

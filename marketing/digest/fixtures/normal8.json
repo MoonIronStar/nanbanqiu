@@ -1,0 +1,146 @@
+{
+ "city": "melb",
+ "for_date": "2026-11-09",
+ "taken_at": "2026-11-08T09:00:00+11:00",
+ "tz": "Australia/Melbourne",
+ "games": [
+  {
+   "share_code": "7Kq2",
+   "starts_at": "2026-11-09T07:30:00+11:00",
+   "time": "07:30",
+   "duration_min": 90,
+   "game_type": "doubles",
+   "utr_min": 3.0,
+   "utr_max": 4.0,
+   "capacity": 4,
+   "spots_left": 2,
+   "tags": [
+    "booked"
+   ],
+   "venue": "Kooyong LTC",
+   "suburb": "Kooyong",
+   "lat": -37.8,
+   "lng": 145.0
+  },
+  {
+   "share_code": "B5g1",
+   "starts_at": "2026-11-09T08:00:00+11:00",
+   "time": "08:00",
+   "duration_min": 120,
+   "game_type": "singles",
+   "utr_min": 4.0,
+   "utr_max": 5.0,
+   "capacity": 2,
+   "spots_left": 1,
+   "tags": [],
+   "venue": "Fawkner Park",
+   "suburb": "South Yarra",
+   "lat": -37.8,
+   "lng": 145.0
+  },
+  {
+   "share_code": "Hn4x",
+   "starts_at": "2026-11-09T09:30:00+11:00",
+   "time": "09:30",
+   "duration_min": 120,
+   "game_type": "rally",
+   "utr_min": 2.0,
+   "utr_max": 3.0,
+   "capacity": 2,
+   "spots_left": 1,
+   "tags": [
+    "newbie"
+   ],
+   "venue": "Box Hill TC",
+   "suburb": "Box Hill",
+   "lat": -37.8,
+   "lng": 145.0
+  },
+  {
+   "share_code": "Q8rT",
+   "starts_at": "2026-11-09T10:00:00+11:00",
+   "time": "10:00",
+   "duration_min": 120,
+   "game_type": "doubles",
+   "utr_min": 3.5,
+   "utr_max": 4.5,
+   "capacity": 4,
+   "spots_left": 3,
+   "tags": [],
+   "venue": "Caulfield Park",
+   "suburb": "Caulfield North",
+   "lat": -37.8,
+   "lng": 145.0
+  },
+  {
+   "share_code": "m2Vd",
+   "starts_at": "2026-11-09T14:00:00+11:00",
+   "time": "14:00",
+   "duration_min": 120,
+   "game_type": "doubles",
+   "utr_min": 3.0,
+   "utr_max": 4.0,
+   "capacity": 4,
+   "spots_left": 1,
+   "tags": [],
+   "venue": "Glen Waverley TC",
+   "suburb": "Glen Waverley",
+   "lat": -37.8,
+   "lng": 145.0
+  },
+  {
+   "share_code": "Zc7p",
+   "starts_at": "2026-11-09T16:30:00+11:00",
+   "time": "16:30",
+   "duration_min": 90,
+   "game_type": "singles",
+   "utr_min": 4.5,
+   "utr_max": 5.5,
+   "capacity": 2,
+   "spots_left": 1,
+   "tags": [],
+   "venue": "Albert Park LTC",
+   "suburb": "Albert Park",
+   "lat": -37.8,
+   "lng": 145.0
+  },
+  {
+   "share_code": "Wy3k",
+   "starts_at": "2026-11-09T18:30:00+11:00",
+   "time": "18:30",
+   "duration_min": 120,
+   "game_type": "doubles",
+   "utr_min": 3.5,
+   "utr_max": 4.5,
+   "capacity": 4,
+   "spots_left": 2,
+   "tags": [
+    "booked"
+   ],
+   "venue": "Melbourne Park",
+   "suburb": "Melbourne",
+   "lat": -37.8,
+   "lng": 145.0
+  },
+  {
+   "share_code": "Jf6s",
+   "starts_at": "2026-11-09T19:00:00+11:00",
+   "time": "19:00",
+   "duration_min": 120,
+   "game_type": "doubles",
+   "utr_min": 2.5,
+   "utr_max": 3.5,
+   "capacity": 4,
+   "spots_left": 2,
+   "tags": [
+    "newbie"
+   ],
+   "venue": "Doncaster TC",
+   "suburb": "Doncaster",
+   "lat": -37.8,
+   "lng": 145.0
+  }
+ ],
+ "game_count": 8,
+ "spots_total": 13
+}
