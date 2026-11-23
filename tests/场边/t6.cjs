@@ -20,7 +20,7 @@ r=await ev(async E=>{const el=document.querySelector(E);el.querySelector('.ctop'
 ok(r.top.includes('加个话题')&&r.sug===3,'不加话题：下面给三个话题',r.sug);
 r=await ev(async E=>{const el=document.querySelector(E);[...el.querySelectorAll('.tsg [data-tp]')].find(x=>(SB.topics()[x.dataset.tp].fills||[]).length).click();await new Promise(r=>setTimeout(r,400));return {top:el.querySelector('.ctop').textContent,st:el.querySelectorAll('.st').length}},E);ok(r.st===3,'从建议里点一个话题：马上带上，出现三行开头',r.top);
 // 照片：+ 打开、选 4 张只能 3 张、取消选中、色调
-r=await ev(async E=>{const el=document.querySelector(E);el.querySelector('[data-lib]').click();await new Promise(r=>setTimeout(r,300));const pk=()=>[...el.querySelectorAll('.lib .pkb')];const a={lib:pk().length,imgs:pk().filter(p=>p.querySelector('svg')).length};
+r=await ev(async E=>{const el=document.querySelector(E);el.querySelector('[data-lib]').click();await new Promise(r=>setTimeout(r,300));const pk=()=>[...el.querySelectorAll('.lib .pkb')];const a={lib:pk().length,imgs:pk().filter(p=>p.querySelector('.tn')).length};
  for(const i of [0,1,2,3]){pk()[i].click();await new Promise(r=>setTimeout(r,200))}a.sel=el.querySelectorAll('.phs .ph1').length;a.toast=(el.querySelector('.toast')||{}).textContent||'';a.nums=pk().map(p=>p.querySelector('i').textContent).join('');
  pk()[1].click();await new Promise(r=>setTimeout(r,200));a.sel2=el.querySelectorAll('.phs .ph1').length;a.nums2=pk().map(p=>p.querySelector('i').textContent).join('');
  const tones=el.querySelectorAll('[data-tone]');a.tones=tones.length;if(tones[1]){tones[1].click();await new Promise(r=>setTimeout(r,200));a.toneOn=tones[1].classList.contains('on')}

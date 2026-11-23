@@ -1,0 +1,60 @@
+{
+ "city": "melb",
+ "for_date": "2026-11-09",
+ "taken_at": "2026-11-08T09:00:00+11:00",
+ "tz": "Australia/Melbourne",
+ "games": [
+  {
+   "share_code": "B5g1",
+   "starts_at": "2026-11-09T08:00:00+11:00",
+   "time": "08:00",
+   "duration_min": 120,
+   "game_type": "singles",
+   "utr_min": 4.0,
+   "utr_max": 5.0,
+   "capacity": 2,
+   "spots_left": 1,
+   "tags": [],
+   "venue": "Fawkner Park",
+   "suburb": "South Yarra",
+   "lat": -37.8,
+   "lng": 145.0
+  },
+  {
+   "share_code": "Q8rT",
+   "starts_at": "2026-11-09T10:00:00+11:00",
+   "time": "10:00",
+   "duration_min": 120,
+   "game_type": "doubles",
+   "utr_min": 3.5,
+   "utr_max": 4.5,
+   "capacity": 4,
+   "spots_left": 3,
+   "tags": [
+    "newbie"
+   ],
+   "venue": "Caulfield Park",
+   "suburb": "Caulfield North",
+   "lat": -37.8,
+   "lng": 145.0
+  },
+  {
+   "share_code": "Jf6s",
+   "starts_at": "2026-11-09T19:00:00+11:00",
+   "time": "19:00",
+   "duration_min": 120,
+   "game_type": "rally",
+   "utr_min": 2.0,
+   "utr_max": 3.0,
+   "capacity": 2,
+   "spots_left": 1,
+   "tags": [],
+   "venue": "Doncaster TC",
+   "suburb": "Doncaster",
+   "lat": -37.8,
+   "lng": 145.0
+  }
+ ],
+ "game_count": 3,
+ "spots_total": 5
+}

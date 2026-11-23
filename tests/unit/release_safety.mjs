@@ -16,9 +16,26 @@ const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].s
 
 // ① 功能开关：登记的「正式站默认值」必须等于代码实际求值（NBQ_ENV=prod、本机没有任何覆盖）
 const flags = {};
-for (const m of ALL.matchAll(/^\s*const (NBQ_[A-Z0-9_]+_ON)=(.*);\s*$/gm)) { try { flags[m[1]] = !!vm.runInNewContext(m[2], { NBQ_ENV: 'prod', localStorage: { getItem: () => null } }) } catch (e) { flags[m[1]] = 'ERR ' + e.message } }
+for (const m of ALL.matchAll(/^\s*const (NBQ_[A-Z0-9_]+_ON)=(.*);\s*$/gm)) { try { flags[m[1]] = !!vm.runInNewContext(m[2], { NBQ_ENV: 'prod', localStorage: { getItem: () => null }, nbqFF: (k, v) => v }) } catch (e) { flags[m[1]] = 'ERR ' + e.message } }
 for (const m of ALL.matchAll(/sbFlag\('(NBQ_[A-Z0-9_]+_ON)',(true|false)\)/g)) flags[m[1]] = m[2] === 'true';
 const declared = new Set([...ALL.matchAll(/(?:const|let|var)\s+(NBQ_[A-Z0-9_]+_ON)\b|window\.(NBQ_[A-Z0-9_]+_ON)\s*=[^=]|sbFlag\('(NBQ_[A-Z0-9_]+_ON)'/g)].map(m => m[1] || m[2] || m[3]));   // 不管写在哪一行，只要出现声明就必须登记
+// ③ 远程熄灭（ADR 0017）：登记的开关在前台都走同一个求值入口 nbqFF（本地值 AND 未被远程关；读不到按没关）
+for (const m of ALL.matchAll(/^\s*const (NBQ_[A-Z0-9_]+_ON)=(.*);\s*$/gm)) T(`③ 开关 ${m[1]} 走 nbqFF`, m[2].startsWith(`nbqFF('${m[1]}',`), m[2].slice(0, 60));
+T('③ sbFlag（场边开关）走 nbqFF', /const sbFlag=[^\n]*nbqFF\(k,/.test(ALL));
+{ const src = ['const NBQ_OFF=', 'const nbqOffKey=', 'const nbqFF=', 'const nbqOffPick='].map(p => ALL.split('\n').find(l => l.startsWith(p))).join('\n');
+  const mk = off => vm.runInNewContext(src.replace(/^const NBQ_OFF=.*$/m, 'const NBQ_OFF=' + JSON.stringify(off)) + ';({nbqFF,nbqOffKey,nbqOffPick})', {});
+  const a = mk([]), b = mk(['off_buddies', 'off_sb_photos']);
+  T('③ 本地开 + 没被关 = 开', a.nbqFF('NBQ_BUDDIES_ON', true) === true);
+  T('③ 本地开 + 远程关 = 关', b.nbqFF('NBQ_BUDDIES_ON', true) === false && b.nbqFF('NBQ_SB_PHOTOS_ON', true) === false);
+  T('③ 本地关 = 关（远程不能把本地关着的打开）', a.nbqFF('NBQ_UTR_ON', false) === false);
+  T('③ 别的功能不受影响', b.nbqFF('NBQ_RACKETS_ON', true) === true);
+  T('③ 键名映射 NBQ_A2HS2_ON → off_a2hs2', a.nbqOffKey('NBQ_A2HS2_ON') === 'off_a2hs2');
+  T('③ 接口返回只取 off_* 且为 true', JSON.stringify(a.nbqOffPick({ switches: { maintenance: true, off_x: true, off_y: false, 'off_Bad': true } })) === '["off_x"]');
+  T('③ 接口返回异常 = null（调用方不改已记的）', a.nbqOffPick(null) === null && a.nbqOffPick({}) === null && a.nbqOffPick({ switches: 1 }) === null);
+}
+// ③ 后台「前台功能」清单（ADR 0017）：必须等于登记的开关（登记 = 可被远程关），键名 = off_<去前后缀小写>
+{ const adm = rd('src/admin/script/0365-真数据_开关.js'), ks = [...adm.matchAll(/\['(off_[a-z0-9_]+)','/g)].map(m => m[1]);
+  T('③ 后台「前台功能」清单 = 登记的开关', same(ks, Object.keys(C.flags).map(n => 'off_' + n.replace(/^NBQ_/, '').replace(/_ON$/, '').toLowerCase())), ks); }
 for (const k of new Set([...declared, ...Object.keys(flags)])) T(`① 开关 ${k} 已登记`, k in C.flags, k);
 for (const [k, v] of Object.entries(C.flags)) T(`① 开关 ${k} 正式站默认 ${v ? '开' : '关'}（改默认值要同时改登记表并写明所有者决定；求值不出来也算红）`, flags[k] === v, flags[k]);
 const adminKeys = (rd('server/admin/api.mjs').match(/\[('register_paused'[^\]]*)\]\.includes\(b\.key\)/) || [, ''])[1].match(/\w+/g) || [];

@@ -4,7 +4,7 @@
 //   NBQ_VISUAL_ONLY=pwa,web,admin                                  只拍某几个页面
 // 比对在 Chromium 里用 canvas 做（不需要装图片库）：每个像素三个通道差都 ≤ 16 算同一个颜色；不同的像素超过总数的 0.05% 算不一致
 // （抗锯齿、字体边缘的零星差异不报；挪了位置 / 变了颜色 / 少了元素一定报）。
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js');
 const fs = require('fs'), path = require('path');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 const BASE = path.join(__dirname, 'baseline'), OUT = path.join(__dirname, '..', 'reports', 'visual');
@@ -47,7 +47,7 @@ fs.mkdirSync(BASE, { recursive: true });
 
   const errs = [], want = k => !ONLY || ONLY.includes(k);
   const open = async (file, vp, init) => {
-    const ctx = await b.newContext({ viewport: vp, deviceScaleFactor: 1, reducedMotion: 'reduce' }), pg = await ctx.newPage();
+    const ctx = await b.newContext({ viewport: vp, deviceScaleFactor: 1, reducedMotion: 'reduce' }); await ctx.addInitScript(SB_FIXTURE_JS); const pg = await ctx.newPage();
     pg.on('pageerror', e => errs.push(file + ': ' + e.message));
     await pg.goto('file://' + path.join(DIR, file)); await init(pg); return pg;
   };

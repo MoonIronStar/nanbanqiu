@@ -8,63 +8,13 @@ const { chromium } = require('playwright'); const path = require('path'); const 
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 const SHOTS = process.env.NBQ_SHOTS || '';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
-const SBU = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
-const U = c => `${c.repeat(8)}-${c.repeat(4)}-4${c.repeat(3)}-8${c.repeat(3)}-${c.repeat(12)}`;
-const V1 = U('1'), ME = U('a'), MIA = U('b'), JAY = U('c'), P1 = U('d'), P2 = U('e'), P3 = U('f'), P4 = U('9'), P5 = U('8');
-const card = (id, n, no, color) => ({ id, member_no: no, nickname: n, last_initial: 'W', utr: 5.5, avatar_kind: 'letter', avatar_animal: null, avatar_color: color || 'paper', seal_roll: 3, card_theme: 'court', played: 4, hosted: 1, kudos: 2, level: 'fresh', gone: false });
-const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', suburb: 'Malvern', surfaces: ['hard'], courts: 4, lights: true, indoor: false, booking_url: null, lat: -37.86, lng: 145.03 }];
-const NOW = +new Date('2026-10-14T15:10:00+11:00');
+const M = require('../lib/side_net_mock.js');
+const { U, NOW } = M;
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   const pg = await ctx.newPage(), errs = []; await pg.addInitScript('window.NBQ_SB_K=.25'); pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));   // 入场编排所有时间乘 0.25，测试跑得快；比例不变
-  const iso = m => new Date(NOW - m * 60e3).toISOString();
-  const S = { log: [], bodies: {}, idk: {}, cfgV: 2, feedDown: false, cfg: null, pendingNew: null, failPost: null, failBall: false, failReply: false, detailGets: 0, feedGets: 0,
-    me: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date().toISOString(), gender: null, club_ids: [], pact_accepted_at: new Date().toISOString(), seal_roll: 1, home_club_ids: [] } };
-  const prof = { [ME]: card(ME, 'Sam', 1288), [MIA]: card(MIA, 'Mia', 1200, 'rose'), [JAY]: card(JAY, '阿杰', 1201, 'sky') };
-  S.posts = [
-    { id: P1, user_id: MIA, city: 'melb', body: '红土 3、4 号空着，快来', topic_id: null, floor: 0, venue_id: V1, photo_count: 0, photos: [], tone: '', replies_open: true, publish_at: iso(2), balls: 4, replies: 1, mine: false, my_ball: false },
-    { id: P2, user_id: JAY, city: 'melb', body: '看了十遍教学视频，反手还是不听话', topic_id: 'brain', floor: 31, venue_id: null, photo_count: 0, photos: [], tone: '', replies_open: true, publish_at: iso(25), balls: 0, replies: 0, mine: false, my_ball: false },
-    { id: P3, user_id: ME, city: 'melb', body: '今晚有人打夜场吗', topic_id: null, floor: 0, venue_id: V1, photo_count: 0, photos: [], tone: '', replies_open: true, publish_at: iso(70), balls: 1, replies: 0, mine: true, my_ball: false },
-    { id: P4, user_id: JAY, city: 'melb', body: '旧的下线话题里的一条', topic_id: 'ootd', floor: 12, venue_id: null, photo_count: 0, photos: [], tone: '', replies_open: true, publish_at: iso(200), balls: 2, replies: 0, mine: false, my_ball: true }];
-  S.replies = { [P1]: [{ id: 501, user_id: JAY, to_user: null, body: '我晚点到', created_at: iso(1), mine: false, hidden: false }] };
-  let cfgV2 = null;
-  const J = (r, s, d, h) => r.fulfill({ status: s, contentType: 'application/json', headers: h || {}, body: JSON.stringify(d) });
-  const feedOut = () => ({ posts: S.posts, next: null, topics: { brain: { id: 'brain', title: '脑子会了，身体没会', kind: 'evergreen' } }, profiles: prof });
-  await pg.route('https://nanbanqiu.app/**', async r => {
-    const u = new URL(r.request().url()), m = r.request().method(), p = u.pathname, pd = r.request().postData(), body = pd && !p.startsWith('/api/sideline/photos/') ? JSON.parse(pd) : null;
-    if (!p.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) });
-    if (p === '/api/events') return J(r, 200, { ok: true });
-    if (p.startsWith('/api/sideline/') && m !== 'GET') { const k = m + ' ' + p.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, x => ({ [P1]: 'P1', [P2]: 'P2', [P3]: 'P3', [P4]: 'P4', [P5]: 'P5' })[x] || x); S.log.push(k); S.bodies[k] = body; (S.idk[k] ||= []).push(r.request().headers()['idempotency-key'] || null) }
-    if (m === 'GET') {
-      if (p === '/api/venues') return J(r, 200, { venues: VENUES });
-      if (p === '/api/switches') return J(r, 200, { switches: { photos_paused: !!S.paused } });
-      if (S.phMock && p.startsWith('/api/sideline/photo/')) { const dly = S.phDelayBy ? (S.phDelayBy[p.split('/').pop().replace(/-[tfb]$/, '')] || 0) : S.phDelay; if (dly) await new Promise(q => setTimeout(q, dly)); const old = u.searchParams.get('x') === 'old'; (S.phGets ||= []).push(p.split('/').pop() + '?x=' + u.searchParams.get('x') + ' ' + (old ? 410 : 200)); return old ? J(r, 410, { error: 'photo_expired' }) : r.fulfill({ status: 200, contentType: 'image/jpeg', body: S.jpg }) }
-      if (p === '/api/me') return J(r, 200, { registered: true, user: S.me });
-      if (p === '/api/games') return J(r, 200, { games: [] });
-      if (p === '/api/games/mine') return J(r, 200, { games: [], participants: [], profiles: { [ME]: S.me } });
-      if (p === '/api/invites') return J(r, 200, { invites: [], profiles: {} });
-      if (p === '/api/profiles') return J(r, 200, { profiles: {} });
-      if (p === '/api/sideline/config') { const v = +u.searchParams.get('v') || 0; S.cfgGets = (S.cfgGets || 0) + 1; if (v >= S.cfgV) return J(r, 200, { version: S.cfgV, same: true }); return J(r, 200, { version: S.cfgV, published_at: iso(60), config: S.cfg }) }
-      if (p === '/api/sideline/feed') { S.feedGets++; if (S.feedDown) return r.abort(); if (S.pendingNew) { S.posts = [S.pendingNew, ...S.posts]; S.pendingNew = null } return J(r, 200, feedOut()) }
-      if (p === '/api/sideline/mine') { S.log.push('GET /api/sideline/mine'); return J(r, 200, { posts: S.mine || [], next: null, topics: feedOut().topics, profiles: prof }) }
-      const mm = p.match(/^\/api\/sideline\/posts\/([0-9a-f-]{36})$/);
-      if (mm) { S.detailGets++; const x = S.posts.find(q => q.id === mm[1]) || (S.extra || []).find(q => q.id === mm[1]); if (!x) return J(r, 404, { error: 'not_found' }); const px = S.freshPh ? { ...x, photos: (x.photos || []).map(q => Object.fromEntries(Object.entries(q).map(([k, v]) => [k, typeof v === 'string' ? v.replace('x=old', 'x=new') : v]))) } : x; return J(r, 200, { post: { ...px, status: 'visible', public: !x.old }, replies: S.replies[x.id] || [], topics: feedOut().topics, profiles: prof }) }
-      return J(r, 404, { error: 'not_found' }) }
-    if (p.startsWith('/api/sideline/photos/') && m === 'PUT') { S.putN = (S.putN || 0) + 1; return J(r, 200, { key: p.split('/').pop(), size: 1 }) }
-    if (p === '/api/me/pact') return J(r, 200, { ok: true });
-    if (p === '/api/sideline/posts' && m === 'POST') { if (S.drop === 'POST ' + p) { S.drop = null; return r.abort() } if (S.postDelay) await new Promise(q => setTimeout(q, S.postDelay)); if (S.failPost) return J(r, 429, { error: S.failPost, detail: 600 }); const x = { id: P5, user_id: ME, city: 'melb', body: body.body, topic_id: body.topic_id || null, floor: body.topic_id ? 32 : 0, venue_id: body.venue_id || null, photo_count: 0, photos: [], tone: '', replies_open: true, publish_at: new Date(NOW).toISOString(), balls: 0, replies: 0, mine: true, my_ball: false }; S.posts = [x, ...S.posts]; return J(r, 200, { id: P5, topic_id: x.topic_id, floor: x.floor, new_topic: false, publish_at: x.publish_at }) }
-    if ((p === '/api/reports' || p === '/api/blocks') && m === 'POST') { S.log.push(m + ' ' + p); S.bodies[m + ' ' + p] = body; if (S.failSafe) return J(r, 429, { error: 'rate_limited' }); return J(r, 200, { ok: true }) }
-    if (/\/hide$/.test(p) && m === 'POST') { if (S.failSafe) return J(r, 429, { error: 'rate_limited' }); return J(r, 200, { ok: true }) }
-    let mm = p.match(/^\/api\/sideline\/posts\/([0-9a-f-]{36})\/ball$/);
-    if (mm) { if (S.failBall) return J(r, 429, { error: 'rate_limited' }); const x = S.posts.find(q => q.id === mm[1]); if (m === 'PUT' && !x.my_ball) { x.my_ball = true; x.balls++ } if (m === 'DELETE' && x.my_ball) { x.my_ball = false; x.balls-- } return J(r, 200, { balls: x.balls }) }
-    mm = p.match(/^\/api\/sideline\/posts\/([0-9a-f-]{36})\/replies$/);
-    if (mm && m === 'POST') { if (S.drop === 'POST /replies') { S.drop = null; return r.abort() } if (S.failReply) return J(r, 409, { error: 'replies_closed' }); const x = S.posts.find(q => q.id === mm[1]); x.replies++; (S.replies[x.id] ||= []).push({ id: 900 + x.replies, user_id: ME, to_user: body.to || null, body: body.body, created_at: new Date(NOW).toISOString(), mine: true, hidden: false }); return J(r, 200, { id: 900 + x.replies }) }
-    mm = p.match(/^\/api\/sideline\/posts\/([0-9a-f-]{36})$/);
-    if (mm && m === 'DELETE') { S.posts = S.posts.filter(q => q.id !== mm[1]); return J(r, 200, { ok: true }) }
-    return J(r, 404, { error: 'not_found' }) });
-  await pg.route(SBU + '/**', r => { const v = r.request().url().includes('/verify'); r.fulfill({ status: v ? 200 : 204, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: v ? JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_in: 3600, user: { id: 'sb-1', phone: '61412345678' } }) : '' }) });
-  await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+  const { S, prof, feedOut, iso, ids: { V1, ME, MIA, JAY, P1, P2, P3, P4, P5 }, VENUES } = await M.install(pg, { DIR });
   const sr = s => pg.locator('#sbHost').locator(s);
   const E = (f, a) => pg.evaluate(f, a);
   const SRQ = (s, f) => pg.evaluate(([s, f]) => { const r = document.querySelector('#sbHost').shadowRoot; return new Function('r', 'return (' + f + ')')(r.querySelector(s)) }, [s, f]);

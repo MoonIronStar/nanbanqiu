@@ -1,12 +1,12 @@
 // 场边首页输入框回归（10-29 你在 iPhone 上发现：输入框升起 / 落下位置错乱、整页跟着滚、话题条一直冒出来、键盘上方的网址条割裂）：
 // 根治方案 = 首页的输入框不再是真输入框：点一下直接进「写动态」页（和点相机一样），首页永远不弹键盘，
 // 所以不存在「键盘升降」「话题条跟着跳」「整页被带起来」。这里锁住：点哪里都进写页、话题带过去、首页输入框拿不到焦点、不出现话题条、不残留。
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 400))) };
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await ctx.addInitScript(SB_FIXTURE_JS); const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto('file:///mnt/user-data/outputs/南伴球_PWA.html'); await pg.settle(800);
   await pg.evaluate(() => { LOC.asked = true; closeSheet(); setWho('jason', true) }); await pg.settle(300);
   // 冻结会自己冒动画的两个定时器（#344 / #245：「没有挂着没结束的动画」偶发红，main 上同样，重跑一红一绿）。取证（失败时列出在跑的动画）：

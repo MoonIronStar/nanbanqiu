@@ -165,6 +165,15 @@ const NBQ_IDEM=nbqIdemMake();   // 重复提交的 key（#276）：发局、发�
 const NBQ_NET=NBQ_REAL?nbqNetMake({fetch:(u,o)=>fetch(u,o),base:'',build:NBQ_BUILD,onOutdated:()=>nbqUpdShow(),
   token:async()=>{const s=await SBA.fresh();return s?s.access_token:null},
   onAuthLost:()=>{sbaLogout();render()}}):null;
+/* ---- 远程熄灭（ADR 0017，#514 T6 ②）：前台开关 = 本地值 AND 未被远程关 ----
+ * 后台给某功能开 off_<功能名>（NBQ_BUDDIES_ON → off_buddies），/api/switches 就多返回 off_buddies:true。启动时读一次，结果存 localStorage nbq_off；
+ * 各 NBQ_*_ON 在加载时经 nbqFF 求值，所以关闭在「读到之后的下一次打开 / 刷新」生效，已开着的页面不动。读不到 / 返回异常一律保持原样（不因接口故障关功能、也不清掉已记的）。 */
+const NBQ_OFF=(()=>{try{const a=JSON.parse(localStorage.getItem('nbq_off')||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}})();
+const nbqOffKey=n=>'off_'+String(n).replace(/^NBQ_/,'').replace(/_ON$/,'').toLowerCase();
+const nbqFF=(n,v)=>!!v&&!NBQ_OFF.includes(nbqOffKey(n));
+const nbqOffPick=d=>d&&d.switches&&typeof d.switches==='object'?Object.keys(d.switches).filter(k=>/^off_[a-z0-9_]+$/.test(k)&&d.switches[k]===true).sort():null;
+async function nbqOffSync(net){try{const r=await net.get('/api/switches',null,{noauth:true});if(!r||!r.ok)return;const l=nbqOffPick(r.data);if(l)localStorage.setItem('nbq_off',JSON.stringify(l))}catch(_){}}
+if(NBQ_NET)nbqOffSync(NBQ_NET);
 /* ---- 新版本提示（#63 第 3 件，ADR 0013）----
  * 长时间开着的标签页 / PWA 不会自己换新代码。页面回到前台、且距上次检查 ≥ 10 分钟时取 /build.json 比较；不一样（或接口回 426 client_outdated、
  * 或 Service Worker 发现新版）→ 顶上一条不打断的提示「有新版本 · 点一下刷新」：不弹层、不抢焦点；正在输入时先不出，离开输入框再出。
