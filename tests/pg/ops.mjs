@@ -17,6 +17,9 @@ T('加密备份：解密后和原文件一模一样，密文里看不到原文',
 let bad = await BK.decryptFile(enc, back + '2', BK.newKey()).then(() => 'ok', e => e.message); T('密钥不对解不开', bad !== 'ok', bad);
 const t2 = fs.readFileSync(enc); t2[100] ^= 1; fs.writeFileSync(enc + 'x', t2); bad = await BK.decryptFile(enc + 'x', back + '3', K).then(() => 'ok', e => e.message); T('文件被改过一个字节也解不开', bad !== 'ok', bad);
 bad = await BK.encryptFile(plain, enc + 'k', 'short').then(() => 'ok', e => e.message); T('密钥长度不对直接拒绝', bad === 'backup_key_invalid', bad);
+// 每日备份 CLI（11-22）：check 密钥不对 / 不是备份文件都必须失败（不用数据库）
+{ const cp = require('child_process'), run = (k, f) => cp.spawnSync(process.execPath, [path.join(DIR, 'server/ops/backup.mjs'), 'check', f], { encoding: 'utf8', env: { ...process.env, NBQ_BACKUP_KEY: k } });
+  T('备份 check：密钥不对退出码非 0', run(BK.newKey(), enc).status !== 0); T('备份 check：不是备份文件退出码非 0', run(K, plain).status !== 0); }
 // #473：启动判断（中文目录）、平台对象过滤、报错归类（不用数据库）
 { const cn = path.join(tmpd, '备份 演练'); fs.mkdirSync(cn); fs.copyFileSync(path.join(DIR, 'server/ops/backup.mjs'), path.join(cn, 'backup.mjs'));
   const r = require('child_process').spawnSync(process.execPath, [path.join(cn, 'backup.mjs')], { encoding: 'utf8' });

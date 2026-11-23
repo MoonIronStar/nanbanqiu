@@ -4,7 +4,7 @@
  * 数据：数值和类型就是已有的 ME.ntrp / ME.utr_estimated；主页编号和更新时间在 UT 里，打开个人页时读一次 GET /api/me/utr。
  *   写入只走 nbqWrite(PUT /api/me/utr)，成功后以服务器返回为准；校验、频率（24 小时 5 次）在服务器，这里只为当场提示。
  * 开关 NBQ_UTR_ON：正式站默认关；测试环境（分支预览，连测试库）开；任何设备可用 localStorage nbq_ff_utr=1 单独打开。 */
-const NBQ_UTR_ON=(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_utr')==='1'}catch(_){return false}})();
+const NBQ_UTR_ON=nbqFF('NBQ_UTR_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_utr')==='1'}catch(_){return false}})());
 // 自评五档（用户 11-07 定；注册页的 UTR_EST 是另一套，统一见 #103）
 const UT_EST=[['刚开始学',1],['能稳定对拉',1.5],['会发球、能打比赛',2],['常打比赛',3],['校队 / 高水平',4]];
 const UT={uid:null,at:null,profile:null,got:false,p:null,mode:'off',est:1};

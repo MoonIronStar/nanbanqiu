@@ -1,14 +1,16 @@
 // 第八批 F1a：手机端接入场边（只看部分）。底栏 发现 / 球局 / ＋ / 场边 / 我的；消息移到右上角（各页同一个红点）；
 // 场边页是设计稿 v35 的 App（放在 Shadow DOM 里），话题 / 今日推荐 / 底栏问题来自内置的第 1 版配置；盖在上面的页面要盖住底栏；
 // 从「我的」进我发布的场边，返回回到「我的」；看不见场边时不自动冒新消息；没有脚本错误。
-const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js');
+const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js'); const M = require('../lib/side_net_mock.js'); const path = require('path');
+const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 400))) };
 (async () => {
-  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); await ctx.addInitScript(() => { window.AN_LOG = [] });
-  await ctx.addInitScript(SB_FIXTURE_JS); const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-  await pg.goto('file:///mnt/user-data/outputs/南伴球_PWA.html'); await pg.waitForFunction(() => document.querySelector('#sheet.show'), null, { polling: 50 });   // 启动 300 毫秒后弹出位置询问，等它出来再关
-  await pg.evaluate(() => { LOC.asked = true; closeSheet(); setWho('jason', true) }); await pg.waitForFunction(() => !document.querySelector('#sheet.show'), null, { polling: 50 });
+  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await ctx.addInitScript(() => { window.AN_LOG = [] });
+  const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+  const { S: MS, ids } = await M.install(pg, { DIR, data: M.fixtureToApi(SB_FIXTURE_JS) });   // D2c-2c：真实模式（nanbanqiu.app）+ 假接口，夹具转成 feed 形状；新动态走 feed 轮询
+  await M.signIn(pg);
+  await pg.evaluate(() => { for (let i = 0; i < 3; i++) NOTIFS.unshift({ id: ++NID, user_id: ME.id, kind: 'approved', game_id: null, from: null, at: Date.now() - 1000 * (i + 1), read: false }); renderBadge() });   // 真实模式的消息红点来自通知表：放 3 条未读
   const W = ms => pg.waitForTimeout(ms), E = f => pg.evaluate(f), S = f => pg.evaluate(f);   // S：在场边的 Shadow DOM 里取值
   const U = (f, a, timeout = 15000) => pg.waitForFunction(f, a, { timeout, polling: 50 });   // 等条件成立（E2：代替固定等待）
   const SR = 'document.querySelector("#sbHost").shadowRoot';
@@ -33,7 +35,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   // ---- 场边页 ----
   await pg.click('#tabbar [data-tab="side"]');
   await U(() => { const r = document.querySelector('#sbHost')?.shadowRoot; return r && r.querySelectorAll('[data-s="home"] .ln').length > 5 && r.querySelector('[data-hint]')?.textContent });
-  await E(() => { SBV.every = 300 });   // 新动态的节奏调快（原来 5.2 秒一条）：下面「看不见时不冒」「回来继续冒」不用干等
+  const mk = (k, ph) => ({ id: M.U(String(k)), user_id: ids.MIA, city: 'melb', body: '新来的第 ' + k + ' 条', topic_id: null, floor: 0, venue_id: null, photo_count: 0, photos: [], tone: '', replies_open: true, publish_at: new Date().toISOString(), balls: 0, replies: 0, mine: false, my_ball: false });   // 别人的新动态（feed 形状）
+  const poll = async () => { const g = MS.feedGets; await E(() => { SBV.lastPoll = 0 }); const t0 = Date.now(); while (MS.feedGets <= g && Date.now() - t0 < 9000) await W(100); await W(500) };   // 触发一次新动态轮询（每 3 秒一拍，到点才读）   // 新动态的节奏调快（原来 5.2 秒一条）：下面「看不见时不冒」「回来继续冒」不用干等
   const s1 = await E(new Function(`const r=${SR};return {root:!!r,rows:r?r.querySelectorAll('[data-s="home"] .ln').length:0,on:document.querySelector('#tabbar [data-tab="side"]').classList.contains('on'),
     tabs:r?r.querySelectorAll('.tabs').length:-1,sbar:r?r.querySelectorAll('.sbar,.island').length:-1,bell:r?r.querySelector('[data-bell] [data-bn]').textContent:'',n:document.querySelector('#nBadge').textContent}`));
   T('场边页：用 Shadow DOM，信息流有内容，底栏「场边」亮', s1.root && s1.rows > 5 && s1.on, s1);
@@ -45,7 +48,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   T('右上角红点：场边页和其他页同一套样式', bs[0] === bs[1], bs);
   const cfg = await E(() => { const id = SB.today(), t = SB.topics()[id]; return { id, t: t && t.t, k: t && t.k } });
   const card = await E(new Function(`const r=${SR};const c=r.querySelector('.itc');return c?c.textContent:''`));
-  T('今日推荐卡片 = 配置算出的今日话题（测试时间周三 → 本周最热）', !!cfg.t && card.includes('#' + cfg.t) && card.includes('今日推荐 · 周三') && cfg.id === 'u2', { cfg, card: card.slice(0, 80) });
+  T('今日推荐卡片 = 配置算出的今日话题（测试时间周三 → 本周最热）', !!cfg.t && card.includes('#' + cfg.t) && card.includes('今日推荐 · 周三') && cfg.id === 'brain', { cfg, card: card.slice(0, 80) });
   const hint = await E(new Function(`return ${SR}.querySelector('[data-hint]').textContent`));
   const allow = await E(() => { const T = SB.topics(); return [...SB.hints('general').map(x => x.t), ...SB.CFG.slots.flatMap(s => s.topics).map(id => T[id] && T[id].ask), ...SB.hints('lost').map(x => x.t)] });
   T('底栏问题来自配置', allow.includes(hint), { hint });
@@ -67,28 +70,33 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   await E(new Function(`${SR}.querySelector('[data-bell]').click()`)); await W(300);
   T('场边右上角消息 → 消息页；返回回到场边', await E(() => UI.tab === 'notif') && (await pg.click('#scr-notif [data-a="nBack"]'), await W(250), await E(() => UI.tab === 'side')));
 
-  // 看不见时不冒新消息
-  // 看不见时：节拍照走（qi 是下一条新动态的序号），但一条都不冒；先等节拍换成 300 毫秒
-  await pg.hover('#tabbar [data-tab="side"]');   // 鼠标停在场边上时不冒（:hover），先移到底栏
-  { const q = await E(() => SBV.qi); await U(q => SBV.qi > q, q, 8000) }
-  await pg.click('#tabbar [data-tab="disc"]'); await W(100);   // 先切走再记数（300 毫秒一拍，记数前那一拍可能刚冒出来）
-  const n0 = await E(new Function(`return ${SR}.querySelectorAll('[data-s="home"] .ln').length`)), q0 = await E(() => SBV.qi);
-  await W(1500);   // 约 5 拍
-  const n1 = await E(new Function(`return ${SR}.querySelectorAll('[data-s="home"] .ln').length`)), q1 = await E(() => SBV.qi);
-  T('不在场边页时，不自动冒新消息（期间约 5 拍都没冒）', n1 === n0 && q1 === q0, [n0, n1, q0, q1]);
+  // 看不见时不冒新消息（真实模式：不在场边页就不轮询 feed，别人的新动态一条都读不进来）
+  await pg.hover('#tabbar [data-tab="side"]');
+  await pg.click('#tabbar [data-tab="disc"]'); await W(100);
+  const n0 = await E(new Function(`return ${SR}.querySelectorAll('[data-s="home"] .ln').length`)), g0 = MS.feedGets;
+  await E(() => { SBV.wasVis = false; SBV.lastPoll = 0 });   // 让「到点就该读」的条件成立：只有「看不见就不读」这一条能拦住它
+  MS.pendingNew = mk(1); await W(3600);   // 超过一拍（3 秒）
+  const n1 = await E(new Function(`return ${SR}.querySelectorAll('[data-s="home"] .ln').length`)), g1 = MS.feedGets;
+  T('不在场边页时，不自动冒新消息（期间读 feed 0 次、新动态没被读进来）', n1 === n0 && g1 === g0 && !!MS.pendingNew, [n0, n1, g0, g1]);
   await pg.click('#tabbar [data-tab="side"]');
   const n2 = await U(() => (SBV.pend || []).length > 0, null, 12000).then(() => E(() => (SBV.pend || []).length)).catch(() => 0);
   T('回到场边页，新消息继续进来（#344：攒着、亮胶囊，不自己插进列表）', n2 > 0 && await E(new Function(`return ${SR}.querySelectorAll('[data-s="home"] .ln').length`)) === n1, [n1, n2]);
-  await E(() => { SBV.every = 1200 });   // 气泡那段：一条接一条但不叠在一起
+
   // 新动态的气泡：底是单独一层（.bb），褪去后连同 bub 一起移除；动画结束后不留 fill（WAAPI 动画全部释放）
-  const lk = await E(() => new Promise(res => { const root = document.querySelector('#sbHost').shadowRoot, born = new Map(); let max = 0, n = 0, pcN = 0; const t0 = performance.now();
-    const iv = setInterval(() => { const now = performance.now(); root.querySelectorAll('.bb').forEach(e => { if (!born.has(e)) { born.set(e, now); n++; if (e.closest('.pc')) pcN++ } max = Math.max(max, now - born.get(e)) });
-      const live = root.querySelectorAll('.bb').length;
-      // E2：看到 2 个以上（含带照片的）且都已移除就结束，最多 16 秒
-      if (now - t0 > 16000 || (n >= 2 && pcN >= 1 && !live && now - t0 > 500)) { clearInterval(iv); const idle = root.getAnimations().filter(a => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition) && a.playState === 'finished');
-        res({ n, pcN, max: Math.round(max), idle: idle.length, bub: [...root.querySelectorAll('.tx.bub')].filter(t => !t.querySelector(':scope>.bb')).length,
-          blurOnText: [...root.querySelectorAll('.tx')].filter(t => getComputedStyle(t).backdropFilter !== 'none').length }) } }, 100) }));
-  T('新动态气泡：每个气泡底 4 秒内移除，没有留下的 bub', lk.n >= 2 && lk.max < 4000 && lk.bub === 0, lk);
+  // 真实模式里别人的新动态攒着、点胶囊才放进来（走另一套入场动画）；气泡动画（birth）只给「自己刚发的」：发一条文字、一条带照片的来看
+  const sr = x => pg.locator('#sbHost').locator(x);
+  const jpg = Buffer.from(await E(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 400; c.getContext('2d').fillRect(0, 0, 600, 400); return c.toDataURL('image/jpeg', .9).split(',')[1] }), 'base64');
+  // 记录气泡底（.bb）：冒出来的时间、断开（移除）的时间、是不是在带照片的那条里。MutationObserver 只管「冒出来」（整行被换掉时 .bb 不会单独通知移除），断开用 50 毫秒一扫看 isConnected
+  await E(() => { const root = document.querySelector('#sbHost').shadowRoot, L = window.__lk = { n: 0, pcN: 0, born: new Map(), max: 0 };
+    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(e => { if (e.nodeType !== 1) return; [...(e.classList.contains('bb') ? [e] : []), ...e.querySelectorAll('.bb')].forEach(x => { if (!L.born.has(x)) { L.born.set(x, performance.now()); L.n++; if (x.closest('.pc')) L.pcN++ } }) }))).observe(root, { childList: true, subtree: true });
+    setInterval(() => { const now = performance.now(); L.born.forEach((t, e) => { if (!e.isConnected) { L.max = Math.max(L.max, now - t); L.born.delete(e) } }) }, 50) });
+  await sr('[data-open]').click(); await W(900); await sr('[data-ctext]').fill('场边测试：自己发一条文字'); await sr('[data-cgo]').click(); await W(1500);
+  await sr('[data-open]').click(); await W(900); await pg.setInputFiles('#sbHost >> [data-cfile]', [{ name: 'p.jpg', mimeType: 'image/jpeg', buffer: jpg }]); await W(2500); await sr('[data-cgo]').click();
+  await pg.waitForFunction(() => window.__lk.n >= 2 && window.__lk.pcN >= 1 && window.__lk.born.size === 0, null, { timeout: 16000, polling: 100 }).catch(() => { });   // 看到 2 个以上（含带照片的）且都已移除就结束，最多 16 秒
+  const lk = await E(() => { const root = document.querySelector('#sbHost').shadowRoot, L = window.__lk, idle = root.getAnimations().filter(a => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition) && a.playState === 'finished');
+    return { n: L.n, pcN: L.pcN, max: Math.round(L.max), live: L.born.size, idle: idle.length, bub: [...root.querySelectorAll('.tx.bub')].filter(t => !t.querySelector(':scope>.bb')).length,
+      blurOnText: [...root.querySelectorAll('.tx')].filter(t => getComputedStyle(t).backdropFilter !== 'none').length } });
+  T('新动态气泡：每个气泡底 4 秒内移除，没有留下的 bub', lk.n >= 2 && lk.live === 0 && lk.max < 4000 && lk.bub === 0, lk);
   T('新动态气泡：动画结束后不留 fill（没有已结束还挂着的动画）', lk.idle === 0, lk);
   T('带照片的新动态：毛玻璃只在气泡底那一层，文字本身不带', lk.pcN >= 1 && lk.blurOnText === 0, lk);
 
