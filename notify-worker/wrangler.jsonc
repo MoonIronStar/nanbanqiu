@@ -5,6 +5,9 @@
   "compatibility_flags": ["nodejs_compat"],
   "triggers": { "crons": ["* * * * *"] },
   "workers_dev": false,
+  // 每日球局海报（ADR 0018，PR 5a）：绑定名 DIGESTS。env 不继承顶层 r2_buckets，所以顶层（正式）和 staging 各写一次；
+  // 桶要先在 Cloudflare 建好再部署，否则 deploy 报 bucket not found：正式 nbq-digests、测试 nbq-digests-staging（两个库的快照键相同，不能共用一个桶）
+  "r2_buckets": [{ "binding": "DIGESTS", "bucket_name": "nbq-digests" }],
   // 11-03：测试库（nanbanqiu-staging）的发送程序，和正式的分开部署、分开密钥：
   //   node tools/staging_push_setup.mjs   第一次：生成测试用推送密钥、填密钥、部署
   //   node tools/deploy_notify.mjs --env=staging   之后改了发送程序再部署
@@ -12,7 +15,8 @@
     "staging": {
       "name": "nanbanqiu-notify-staging",
       "triggers": { "crons": ["* * * * *"] },
-      "workers_dev": false
+      "workers_dev": false,
+      "r2_buckets": [{ "binding": "DIGESTS", "bucket_name": "nbq-digests-staging" }]
     }
   }
 }

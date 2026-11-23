@@ -5,7 +5,7 @@ import { createRequire } from 'module'; import path from 'path'; import { fileUR
 import { startCluster, loadSchema } from './cluster.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
-const { runDigest, localNow } = await import(pathToFileURL(path.join(DIR, 'server/notify/digest.mjs')));
+const { runDigest, localNow, parseResult, snapKey, resultKey } = await import(pathToFileURL(path.join(DIR, 'server/notify/digest.mjs')));
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
 const quiet = { error() { }, info() { } };
 
@@ -47,6 +47,22 @@ try {
   r = await runDigest(pool, { now: at(10, 0), mail, env: ENV, log: quiet }); T('10:00 起不再补拍；但 9:45 后没快照照样提醒「没有拍成」', r.snapshots === 0 && r.reminders === 1 && /没有拍成/.test(sent[2].subject) && !(await rows()).length, [r, sent[2]]);
   r = await runDigest(pool, { now: at(12, 0), mail, env: ENV, log: quiet }); T('中午 12:00 起不再提醒', r.reminders === 0 && sent.length === 3, r);
   let lg = ''; r = await runDigest(pool, { now: at(9, 5), mail, env: { ...ENV, DIGEST_CITIES: 'nope,melb' }, log: { error: (...a) => { lg += a.join(' ') } } }); T('未知城市跳过，不影响 melb', r.snapshots === 1 && r.errors === 0, r);
+  // ③ R2 交接（PR 5a）：假桶 {head,get,put}
+  { const store = new Map(), bucket = { head: async k => store.has(k) ? { key: k } : null, get: async k => store.has(k) ? { text: async () => store.get(k) } : null, put: async (k, v) => { store.set(k, v) } };
+    const E = { ...ENV, DIGESTS: bucket }, st = async () => (await rows())[0]; const rr = async () => await one(`select status, files, error, mailed_at from digests where city = 'melb' and for_date = $1`, [tomorrow]);
+    await q(`delete from digests`);
+    r = await runDigest(pool, { now: at(9, 0), mail, env: E, log: quiet }); T('9:00 拍快照 + 写进 R2（键 = digests/城市/日期/snapshot.json，内容 = 快照）', r.snapshots === 1 && r.r2_put === 1 && JSON.parse(store.get(snapKey('melb', tomorrow))).for_date === tomorrow, [r, [...store.keys()]]);
+    r = await runDigest(pool, { now: at(9, 1), mail, env: E, log: quiet }); T('已有不覆盖、不重复写', !r.r2_put && store.size === 1, r);
+    store.delete(snapKey('melb', tomorrow)); r = await runDigest(pool, { now: at(9, 2), mail, env: E, log: quiet }); T('R2 里快照丢了 → 下一分钟补写', r.r2_put === 1, r);
+    store.set(resultKey('melb', tomorrow), '{坏的'); r = await runDigest(pool, { now: at(9, 8), mail, env: E, log: quiet }); T('结果清单不是合法 JSON → 忽略，状态不变', !r.r2_result && (await st()).status === 'snapshot', r);
+    for (const bad of [{ status: 'snapshot', files: ['a.png'] }, { status: 'rendered', files: [] }, { status: 'rendered', files: ['../x.png'] }, { status: 'rendered', files: ['a b.png'] }, { status: 'rendered', files: Array(19).fill('a.png') }, { status: 'failed' }, { status: 'mailed' }]) T('非法结果清单被拒：' + JSON.stringify(bad).slice(0, 40), parseResult(JSON.stringify(bad)) === null);
+    store.set(resultKey('melb', tomorrow), JSON.stringify({ status: 'failed', error: 'render_error' })); r = await runDigest(pool, { now: at(9, 9), mail, env: E, log: quiet }); T('failed + 错误码 → 状态 failed', r.r2_result === 1 && (await rr()).status === 'failed' && (await rr()).error === 'render_error', await rr());
+    r = await runDigest(pool, { now: at(9, 10), mail, env: E, log: quiet }); T('同一份 failed 不反复写', !r.r2_result, r);
+    store.set(resultKey('melb', tomorrow), JSON.stringify({ status: 'rendered', files: ['melb/2026/a.png', 'b.jpg'] })); r = await runDigest(pool, { now: at(9, 11), mail, env: E, log: quiet }); const x = await rr(); T('重出图成功 → rendered，带文件清单，清掉错误码', r.r2_result === 1 && x.status === 'rendered' && x.files.length === 2 && x.error === null, x);
+    store.set(resultKey('melb', tomorrow), JSON.stringify({ status: 'mailed', files: ['melb/2026/a.png'] })); r = await runDigest(pool, { now: at(9, 12), mail, env: E, log: quiet }); const y = await rr(); T('mailed → 记发信时间', r.r2_result === 1 && y.status === 'mailed' && y.mailed_at, y);
+    store.set(resultKey('melb', tomorrow), JSON.stringify({ status: 'failed', error: 'late' })); r = await runDigest(pool, { now: at(9, 13), mail, env: E, log: quiet }); T('已 mailed 后迟到的 failed / 旧结果不能退回', !r.r2_result && (await rr()).status === 'mailed', await rr());
+    await q(`delete from digests`); store.clear(); r = await runDigest(pool, { now: at(9, 0), mail, env: { ...ENV, DIGESTS: { head: async () => { throw new Error('r2 down') }, get: async () => null, put: async () => { } } }, log: quiet }); T('R2 不可用：只计错误，快照照拍、不影响别的城市', r.snapshots === 1 && r.errors === 1, r);
+    await q(`delete from digests`); r = await runDigest(pool, { now: at(18, 0), mail, env: E, log: quiet }); T('没有绑定 / 18:00 后不碰 R2', !r.r2_put, r); }
   // 接线：runNotify 只在 DIGEST_ENABLED=1 时调用
   const { runNotify } = await import(pathToFileURL(path.join(DIR, 'server/notify/run.mjs')));
   const connect = async () => (await pool.connect());
