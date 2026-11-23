@@ -8,7 +8,7 @@
 1. `git clone` 后 `git config core.hooksPath .githooks`
 2. 读 `CLAUDE.md`、`开发规矩.md`、`tests/README.md`；跑 `node tools/build.mjs && node tools/lint.mjs`
 3. 照 Issue #68 的上手清单做；你的 AI 助手先读 `AGENTS.md`，并用 `.claude/skills/collaborator-pitfalls` 自查
-4. 领一个小 Issue，走一遍「分支 → PR → CI → 所有者审 → 合并」
+4. 领一个小 Issue，走一遍「分支 → PR → CI → 落地合并」
 
 ## 日常流程
 - **领任务**：在 Issue 里指定自己为负责人；已有人领的不重复做。大改动、动公共层或数据库前，先在 Issue 说一声。
@@ -19,7 +19,7 @@
 - **PR**：用模板，写清「入口清单」「风险类别」「回退方式」；**目标 ≤ 200 行、硬上限 500 行手写改动，分支 ≤ 3 天，每人同时 ≤ 2 个在制品**；改公共层（`src/shared` 01xx/02xx、弹窗、通用监听）写「影响面 × 反例测试」。
 - **评审**：一个工作日内给第一轮意见；让代码更健康就批准，风格问题用 `nit:` 不阻塞。
 - **大功能**：拆成「扩展库 → 界面（开关关）→ 开开关」三个小 PR，每步合并后线上都安全。
-- **合并**：CI（tests-fast、tests）全绿 + 所有者审过后，由所有者用 `bash tools/pr_merge.sh <PR号>` 合并。
+- **合并**：`bash tools/land_pr.sh <PR号>`（Ready→等 CI→自助合并）；仅红线 / 公共层 / 迁移要所有者，自动 @。
 - **分支归开它的那个会话或人**；别人只在 PR 留言，或从它开叠加分支，不往别人分支推（包括合 main）。功能 PR 不改 `进度记录.md`，进度写提交信息或 Issue。（#179 E1 E4）
 - **平时不追 main**：合并前先 `bash tools/pr_merge.sh <号> --check`；只有它说「不能快进」才 `bash tools/sync_main.sh`，等一次 CI 后马上合并。main 多的只是文档、或文件和你不重叠时它直接放行。（#179 E2）
 
