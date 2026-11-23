@@ -27,6 +27,7 @@ git checkout -q -B landing origin/main   # 最新 main 上的 pr_merge.sh
 # --check 里的红分三类：①还没跑完 → 等（最多 8 次，约 3 分钟）②不能快进（等 CI 期间 main 又前进了）→ 自己合 main 并推，重等 CI（最多 2 次）③其余立刻停
 BAD=""; WAITS=0; SYNCS=0
 while :; do
+  git fetch -q origin main; git checkout -q -B landing origin/main   # 等 CI 期间 main 会前进，每轮都换到最新，否则 pr_merge 会报「检查脚本和 origin/main 不一致」
   OUT=$(bash tools/pr_merge.sh "$N" --check 2>&1); BAD=$(printf '%s\n' "$OUT" | grep '^❌' || true)
   [ -z "$BAD" ] && break
   if printf '%s' "$BAD" | grep -q '不能快进' && [ "$SYNCS" -lt 2 ] && { [ -z "$NON" ] || [ "$START" = "$REF" ]; }; then
