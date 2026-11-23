@@ -15,7 +15,7 @@
       "triggers": { "crons": ["* * * * *"] },
       "workers_dev": false,
       "r2_buckets": [{ "binding": "DIGESTS", "bucket_name": "nbq-digests" }],   // 测试库同一个桶，键前缀由 DIGEST_PREFIX=staging/ 隔开
-      "vars": { "DIGEST_PREFIX": "staging/" }
+      "vars": { "DIGEST_PREFIX": "staging/", "DIGEST_ENABLED": "1" }   // 11-24：测试库先开每日海报跑一周（#567 验收）；正式发送程序不设 = 关
     }
   }
 }

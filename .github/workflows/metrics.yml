@@ -68,7 +68,12 @@ jobs:
   # 每日球局海报出图（ADR 0018 PR 5）
   digest:
     if: github.repository == 'SMG562/nanbanqiu' && ((github.event_name == 'schedule' && github.event.schedule != '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && inputs.digest))
-    concurrency: { group: daily-digest, cancel-in-progress: false }
+    concurrency: { group: 'daily-digest-${{ matrix.prefix }}', cancel-in-progress: false }
+    # 定时：正式（空前缀）和测试库（staging/）各跑一遍，测试库的快照也自动出图（#567 验收「测试库连续 7 天」）；手动：只跑填的那个前缀
+    strategy:
+      fail-fast: false
+      matrix:
+        prefix: ${{ fromJSON(github.event_name == 'schedule' && '["","staging/"]' || format('["{0}"]', inputs.prefix)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -89,7 +94,7 @@ jobs:
       - name: 有没有要出图的快照（空跑就到此为止）
         id: todo
         if: steps.cfg.outputs.ok
-        env: { CITY: "${{ inputs.city || 'melb' }}", DATE: "${{ inputs.date }}", PREFIX: "${{ inputs.prefix }}" }
+        env: { CITY: "${{ inputs.city || 'melb' }}", DATE: "${{ inputs.date }}", PREFIX: "${{ matrix.prefix }}" }
         run: |
           # 先问一次：没有目标就不装浏览器。退出码 0 = 有；2 = 没有；其余（R2 读不到等）= 真出错，让任务失败
           rc=0; python3 marketing/digest/ci_run.py --check --city="$CITY" --prefix="$PREFIX" ${DATE:+--date="$DATE"} || rc=$?
@@ -103,5 +108,5 @@ jobs:
           PYTHONPATH="$HOME/.cache/nbq-digest/pylib" python3 -m playwright install --with-deps chromium
       - name: 出图 → R2 → 邮件
         if: steps.todo.outputs.go
-        env: { CITY: "${{ inputs.city || 'melb' }}", DATE: "${{ inputs.date }}", PREFIX: "${{ inputs.prefix }}" }
+        env: { CITY: "${{ inputs.city || 'melb' }}", DATE: "${{ inputs.date }}", PREFIX: "${{ matrix.prefix }}" }
         run: python3 marketing/digest/ci_run.py --city="$CITY" --prefix="$PREFIX" ${DATE:+--date="$DATE"}
