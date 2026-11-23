@@ -10,7 +10,7 @@
  *   昵称（11-18 所有者决定）这一版不开放：不显示、不输入；服务器上已有的昵称编辑时原样带着（RK.keepNick），后续要开再加回输入框。
  *   老行（品牌对不上：brand_id 空、other_text / other_brand_text 皆空）照旧读 brand / series 列。
  *   埋点（字典 tests/spec/events_spec.md）：racket_picker_open / racket_brand_pick / racket_save（服务器保存成功后才发）/ racket_invalid；不记手写的文字。 */
-const NBQ_RACKETS_ON=(()=>{try{return localStorage.getItem('nbq_ff_rackets')!=='0'}catch(_){return true}})();
+const NBQ_RACKETS_ON=nbqFF('NBQ_RACKETS_ON',(()=>{try{return localStorage.getItem('nbq_ff_rackets')!=='0'}catch(_){return true}})());
 const RK_MAX=3,RK_LEN=30;
 // 兜底列表：热门品牌 + 系列（只用文字，不发 id）。和种子一致；正常以服务器的品牌 → 系列库为准
 const RK_BRANDS=[['Wilson',['Pro Staff','Blade','Clash','Ultra','Burn','Shift']],['Babolat',['Pure Drive','Pure Aero','Pure Strike']],['Head',['Speed','Radical','Gravity','Prestige','Extreme','Boom']],

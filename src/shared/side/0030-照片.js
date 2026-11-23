@@ -1,52 +1,26 @@
-/* ===== 照片（示意，不放真实照片）：低饱和、带颗粒，像手机随手拍 ===== */
-let rs=7;const rnd=()=>(rs=(rs*9301+49297)%233280)/233280;
-const RAIN=Array.from({length:70},()=>{const x=rnd()*420-10,y=rnd()*500,l=14+rnd()*22;return `<path d="M${x.toFixed(0)} ${y.toFixed(0)}l-4 ${l.toFixed(0)}"/>`}).join('');
-const BODY={
- sunset:`<rect width="400" height="500" fill="url(#gSky)"/><circle cx="250" cy="300" r="130" fill="url(#gSun)"/><circle cx="250" cy="303" r="21" fill="#FFF1D2"/>
-  <path d="M0 314c20-8 38-5 56-9s32-9 50-2 30 5 46-2 30-8 48 0 26 5 44-1 32-7 50-1 30 4 46-1 40-3 60 2V334H0z" fill="#3A3641" opacity=".92"/>
-  <rect y="328" width="400" height="172" fill="url(#gCourtS)"/><ellipse cx="250" cy="376" rx="34" ry="62" fill="#F4C996" opacity=".22" filter="url(#soft)"/>
-  <g stroke="#ECE8DF" stroke-opacity=".42" stroke-width="2" fill="none"><path d="M-40 500 126 328M440 500 290 328M58 500 150 328M342 500 266 328M104 396h196"/></g>
-  <rect y="350" width="400" height="13" fill="#1A1F1E" opacity=".55"/><rect y="349" width="400" height="2" fill="#EEEAE1" opacity=".55"/>
-  <g stroke="#25272C" stroke-width="3"><path d="M40 328V168M360 328V174"/></g><g fill="#25272C"><rect x="31" y="161" width="19" height="8" rx="2"/><rect x="351" y="167" width="19" height="8" rx="2"/></g>`,
- rain:`<rect width="400" height="500" fill="url(#gRain)"/><g stroke="#E6EBE7" stroke-opacity=".5" stroke-width="3" fill="none"><path d="M40 0v500M360 0v500M40 120h320M40 390h320M200 120v270"/></g>
-  <ellipse cx="140" cy="254" rx="96" ry="34" fill="#7E9592" opacity=".38"/><ellipse cx="282" cy="330" rx="72" ry="22" fill="#90A6A3" opacity=".32"/>
-  <ellipse cx="150" cy="250" rx="40" ry="9" fill="#F2EAD2" opacity=".42" filter="url(#soft)"/><ellipse cx="292" cy="327" rx="26" ry="6" fill="#F2EAD2" opacity=".32" filter="url(#soft)"/>
-  <g stroke="#DDE6E4" stroke-opacity=".24" stroke-width="1.3" stroke-linecap="round">${RAIN}</g>`,
- night:`<rect width="400" height="500" fill="url(#gNight)"/><circle cx="70" cy="150" r="120" fill="url(#gFlood)"/><circle cx="330" cy="142" r="120" fill="url(#gFlood)"/>
-  <path d="M70 158V262M330 150V262" stroke="#080B10" stroke-width="4"/><rect x="51" y="142" width="38" height="14" rx="3" fill="#FFF4D6"/><rect x="311" y="134" width="38" height="14" rx="3" fill="#FFF4D6"/>
-  <rect y="258" width="400" height="242" fill="url(#gLit)"/><g stroke="#F1F3EC" stroke-opacity=".6" stroke-width="2.2" fill="none"><path d="M-30 500 118 258h164l148 242M56 500l80-242M344 500l-80-242M96 352h208"/></g>
-  <rect y="290" width="400" height="10" fill="#0F1A15" opacity=".6"/><rect y="289" width="400" height="2" fill="#EDEFE8" opacity=".75"/>
-  <g fill="#0A0E0C"><rect x="183" y="262" width="6" height="18" rx="3"/><circle cx="186" cy="258" r="4"/><rect x="246" y="398" width="13" height="38" rx="6"/><circle cx="252.5" cy="390" r="7.5"/></g>`,
- clay:`<rect width="400" height="500" fill="#AE6E50"/><g transform="rotate(-8 200 250)"><rect x="60" y="30" width="280" height="440" fill="#C07A57"/><g fill="none" stroke="#F3E9DD" stroke-width="3.2" opacity=".92"><rect x="60" y="30" width="280" height="440"/><path d="M95 30v440M305 30v440M95 140h210M95 360h210M200 140v220M60 250h280"/></g></g>
-  <path d="M0 0h400v90L0 340z" fill="#3A2216" opacity=".2"/><g stroke="#3A2216" stroke-opacity=".1" stroke-width="2">${Array.from({length:14},(_,i)=>`<path d="M${i*30} 0 L${i*30-60} 500"/>`).join('')}</g><circle cx="330" cy="420" r="270" fill="url(#gWarm)"/>`,
- outfit:`<rect width="400" height="500" fill="#EEE8DE"/><g filter="url(#soft)" fill="#6B5C48" opacity=".14"><path d="M64 74h150l34 168H34z" transform="translate(6 8)"/><rect x="244" y="62" width="130" height="150" rx="16" transform="translate(6 8)"/><ellipse cx="160" cy="380" rx="70" ry="92" transform="translate(6 10) rotate(-28 160 380)"/><rect x="298" y="300" width="64" height="120" rx="14" transform="translate(5 8)"/></g>
-  <path d="M64 74h150l34 168H34z" fill="#FBF8F2"/><g stroke="#E3DCCF" stroke-width="2">${[0,1,2,3,4,5,6].map(i=>`<path d="M${84+i*20} 74 ${66+i*29} 242"/>`).join('')}</g><rect x="64" y="70" width="150" height="10" rx="2" fill="#F2EEE6"/>
-  <rect x="244" y="62" width="130" height="150" rx="16" fill="#BFCDB9"/><path d="M286 62h46l-8 22h-30z" fill="#AEBEA8"/><path d="M296 62l13 26 13-26" fill="none" stroke="#F4F2EC" stroke-width="3"/><rect x="244" y="190" width="130" height="8" fill="#F4F2EC" opacity=".9"/>
-  <g transform="rotate(-28 160 380)"><ellipse cx="160" cy="350" rx="66" ry="86" fill="none" stroke="#22303A" stroke-width="11"/><g stroke="#22303A" stroke-opacity=".25" stroke-width="1.4" clip-path="url(#rk)">${Array.from({length:9},(_,i)=>`<path d="M${108+i*13} 272v156"/><path d="M98 ${284+i*17}h124"/>`).join('')}</g><path d="M146 434l14 34 14-34" fill="none" stroke="#22303A" stroke-width="9"/><rect x="151" y="466" width="18" height="74" rx="6" fill="#F4F1EA"/><rect x="151" y="466" width="18" height="74" rx="6" fill="none" stroke="#D8D2C6" stroke-width="1.5"/></g>
-  <circle cx="300" cy="262" r="23" fill="#C6EA3D"/><path d="M285 245a23 23 0 0 1 0 34M315 245a23 23 0 0 0 0 34" stroke="#fff" stroke-width="3" fill="none"/>
-  <circle cx="246" cy="292" r="19" fill="#C2E33C"/><path d="M233 279a19 19 0 0 1 0 26M259 279a19 19 0 0 0 0 26" stroke="#fff" stroke-width="2.6" fill="none"/>
-  <rect x="298" y="300" width="64" height="120" rx="14" fill="#E9E2D6" opacity=".55"/><rect x="304" y="340" width="52" height="74" rx="9" fill="#B98C68"/><rect x="304" y="340" width="52" height="16" fill="#E8D6C2" opacity=".8"/><path d="M336 300l10-36" stroke="#2F2A26" stroke-width="5" stroke-linecap="round"/>
-  <g transform="translate(66 286)"><ellipse cx="0" cy="0" rx="22" ry="15" fill="#2A2522"/><ellipse cx="54" cy="0" rx="22" ry="15" fill="#2A2522"/><path d="M22 -2q5-6 10 0" stroke="#2A2522" stroke-width="3.5" fill="none"/></g>`,
- shadow:`<rect width="400" height="500" fill="#4F7D86"/><rect width="400" height="500" fill="#E8A86E" opacity=".16"/><path d="M0 0h400v500H0z" fill="url(#gWarm)" opacity=".9"/>
-  <g stroke="#F2EFE6" stroke-width="7" opacity=".9"><path d="M330 0 250 500"/><path d="M0 110h400" stroke-width="5"/></g>
-  <g fill="#16252B" opacity=".46" transform="translate(286 458) rotate(-32) scale(1,1.75)"><path d="M-17 0C-15-30-13-58-11-82H0L-5 0z"/><path d="M5 0 2-82h11c1 26 3 54 5 82z"/><path d="M-19-78h38l-6-24h-26z"/><rect x="-13" y="-142" width="26" height="44" rx="9"/><ellipse cx="0" cy="-156" rx="11" ry="12.5"/><ellipse cx="11" cy="-156" rx="5" ry="9" transform="rotate(30 11 -156)"/><path d="M-12-134-22-96l6 1 8-34z"/><path d="M10-136l26-22 4 5-24 23z"/><path d="M37-158l9-17" stroke="#16252B" stroke-width="5" stroke-linecap="round"/><ellipse cx="54" cy="-197" rx="14" ry="20" transform="rotate(24 54 -197)" fill="none" stroke="#16252B" stroke-width="5"/><ellipse cx="54" cy="-197" rx="11" ry="17" transform="rotate(24 54 -197)" opacity=".35"/></g>
-  <circle cx="312" cy="440" r="10" fill="#C6EA3D"/><ellipse cx="296" cy="452" rx="14" ry="4.5" fill="#16252B" opacity=".35" transform="rotate(-30 296 452)"/>`,
- shoes:`<rect width="400" height="500" fill="#5D8885"/><path d="M0 0h400v500H0z" fill="url(#gWarm)" opacity=".75"/><path d="M0 352 400 292" stroke="#EEF0EA" stroke-width="8" opacity=".85"/>
-  <g filter="url(#soft)" fill="#13211F" opacity=".3"><ellipse cx="160" cy="250" rx="48" ry="122" transform="rotate(-10 160 250)"/><ellipse cx="272" cy="226" rx="48" ry="122" transform="rotate(8 272 226)"/></g>
-  <g transform="translate(150 238) rotate(-10)"><path d="M0-120C34-120 44-80 42-30 40 30 38 80 30 110 24 128-24 128-30 110-38 80-40 30-42-30-44-80-34-120 0-120z" fill="#EFECE4"/><path d="M0-112C28-112 36-78 34-32 32 24 30 70 24 96 18 110-18 110-24 96-30 70-32 24-34-32-36-78-28-112 0-112z" fill="#FFFFFF"/><path d="M-20-96Q0-108 20-96" fill="none" stroke="#E4E0D6" stroke-width="2"/><g stroke="#D9D4C8" stroke-width="2.4" stroke-linecap="round">${[-50,-34,-18,-2,14].map(y=>`<path d="M-15 ${y}l30 10M15 ${y}l-30 10"/>`).join("")}</g><rect x="-6" y="112" width="12" height="9" rx="2" fill="#C6EA3D"/><rect x="-24" y="30" width="48" height="70" rx="20" fill="#F6F4EF"/><rect x="-24" y="52" width="48" height="5" fill="#C6EA3D" opacity=".9"/><rect x="-22" y="88" width="44" height="300" rx="20" fill="#E3C2A8"/><rect x="-22" y="88" width="14" height="300" rx="7" fill="#fff" opacity=".12"/></g><g transform="translate(262 214) rotate(8)"><path d="M0-120C34-120 44-80 42-30 40 30 38 80 30 110 24 128-24 128-30 110-38 80-40 30-42-30-44-80-34-120 0-120z" fill="#EFECE4"/><path d="M0-112C28-112 36-78 34-32 32 24 30 70 24 96 18 110-18 110-24 96-30 70-32 24-34-32-36-78-28-112 0-112z" fill="#FFFFFF"/><path d="M-20-96Q0-108 20-96" fill="none" stroke="#E4E0D6" stroke-width="2"/><g stroke="#D9D4C8" stroke-width="2.4" stroke-linecap="round">${[-50,-34,-18,-2,14].map(y=>`<path d="M-15 ${y}l30 10M15 ${y}l-30 10"/>`).join("")}</g><rect x="-6" y="112" width="12" height="9" rx="2" fill="#C6EA3D"/><rect x="-24" y="30" width="48" height="70" rx="20" fill="#F6F4EF"/><rect x="-24" y="52" width="48" height="5" fill="#C6EA3D" opacity=".9"/><rect x="-22" y="88" width="44" height="300" rx="20" fill="#E3C2A8"/><rect x="-22" y="88" width="14" height="300" rx="7" fill="#fff" opacity=".12"/></g>
-  <circle cx="330" cy="420" r="16" fill="#C6EA3D"/><path d="M319 409a16 16 0 0 1 0 22M341 409a16 16 0 0 0 0 22" stroke="#fff" stroke-width="2.4" fill="none"/>`,
- gear:`<rect width="400" height="500" fill="#E8E2D6"/><g filter="url(#soft)" fill="#5A4A36" opacity=".16"><rect x="44" y="66" width="214" height="124" rx="42"/><rect x="296" y="76" width="66" height="206" rx="31"/><ellipse cx="170" cy="350" rx="66" ry="110" transform="rotate(24 170 350)"/></g>
-  <rect x="40" y="58" width="214" height="124" rx="42" fill="#2F4A3F"/><path d="M70 80h154" stroke="#EDE8DD" stroke-width="3" stroke-dasharray="6 5" opacity=".55"/><path d="M84 182c10 40 120 40 128 0" fill="none" stroke="#1F332B" stroke-width="9"/><rect x="226" y="98" width="16" height="22" rx="4" fill="#C6EA3D"/>
-  <rect x="292" y="68" width="66" height="206" rx="31" fill="#F6F4EE"/><rect x="292" y="68" width="66" height="34" rx="17" fill="#C6EA3D"/><rect x="292" y="150" width="66" height="40" fill="#1E5A44" opacity=".9"/><rect x="300" y="110" width="12" height="150" rx="6" fill="#fff" opacity=".5"/>
-  <g transform="translate(170 338) rotate(24)"><ellipse rx="56" ry="74" fill="none" stroke="#FAF8F3" stroke-width="11"/><ellipse rx="61" ry="79" fill="none" stroke="#CFC8BB" stroke-width="1.4"/><g clip-path="url(#rk2)" stroke="#9C9688" stroke-opacity=".45" stroke-width="1.3">${Array.from({length:9},(_,i)=>`<path d="M${-48+i*12} -70v140M-52 ${-64+i*16}h104"/>`).join('')}</g><path d="M-12 74l12 30 12-30" fill="none" stroke="#FAF8F3" stroke-width="9"/><rect x="-9" y="102" width="18" height="80" rx="6" fill="#2A2F33"/><rect x="-9" y="120" width="18" height="62" rx="6" fill="#F4F1EA"/></g>
-  <circle cx="318" cy="352" r="26" fill="#FFFFFF"/><circle cx="318" cy="352" r="9" fill="none" stroke="#DDD7CB" stroke-width="3"/><path d="M296 340a26 26 0 0 1 44 0" fill="none" stroke="#E6E1D7" stroke-width="4"/>
-  <circle cx="300" cy="432" r="22" fill="none" stroke="#E7A9A6" stroke-width="13"/>
-  <circle cx="84" cy="250" r="21" fill="#C6EA3D"/><path d="M70 236a21 21 0 0 1 0 28M98 236a21 21 0 0 0 0 28" stroke="#fff" stroke-width="2.6" fill="none"/><circle cx="114" cy="226" r="18" fill="#C2E33C"/><path d="M102 214a18 18 0 0 1 0 24M126 214a18 18 0 0 0 0 24" stroke="#fff" stroke-width="2.3" fill="none"/>`,
- cup:`<rect width="400" height="500" fill="#D8D4CB"/><rect y="336" width="400" height="164" fill="#C6C1B6"/><ellipse cx="200" cy="394" rx="84" ry="11" fill="#000" opacity=".16" filter="url(#soft)"/>
-  <rect x="150" y="160" width="100" height="232" rx="20" fill="#56788D"/><rect x="156" y="166" width="22" height="220" rx="11" fill="#fff" opacity=".13"/><rect x="158" y="122" width="84" height="46" rx="12" fill="#2C373E"/><rect x="150" y="238" width="100" height="9" fill="#C6EA3D" opacity=".9"/>`
-};
-const PM={outfit:1,shadow:1,shoes:1,gear:1};
-const VB={band:{sunset:'0 222 400 157',rain:'0 170 400 157',night:'0 140 400 157',clay:'0 170 400 157',cup:'0 150 400 157'},
-          hero:{sunset:'0 150 400 300',rain:'0 100 400 300',night:'0 60 400 300',clay:'0 100 400 300',cup:'0 110 400 300'}};
-const PIC=(n,crop='full',tone)=>`<div class="tn${tone?' t-'+tone:''}"><svg viewBox="${crop==='full'||PM[n]?'0 0 400 500':VB[crop][n]}" preserveAspectRatio="xMidYMid slice">${BODY[n]}</svg></div>`;
+/* ===== 照片：只画真照片 <img>；字符串键（旧示意图）不再内置，画空占位（#369 D2b） ===== */
+// 竖图（设计稿 v35：竖拍的照片在列表 / 详情是 4:5 的高卡片，不压成扁条）：按真实宽高认
+const isPt=p=>!!(p&&p.ph&&p.w>0&&p.h>p.w*1.05);
+// 真照片（#450）：n 是 {ph:1,t,u,b} 对象时画 <img>（band 列表行用缩略 t；hero 详情和 full 大图用 u（1600 边，缩略放大会糊）；打码的只有 b）；字符串键仍走内置插画
+// 地址只认 blob: / https: / 站内 /api/（接口签名地址、本地缩略图），其余一律不画（xss_static 白名单：phSrc）
+const phOk=u=>{u=String(u||'');return /^(blob:|https:\/\/|\/api\/)/.test(u)?esc(u):''};
+const phSrc=(n,crop)=>phOk((n.u||n.t)||n.b);
+// 列表卡片图（#488）：o.sz = 卡片实际渲染宽（CSS 宽，别乘 DPR；浏览器自己乘）。有 o.sz 且 t(960 边) / u(1600 边) 两档都是站内签名地址、能算出各自真实宽（w 描述符 = 变体真实宽，不放大）才出 srcset；
+//   缺宽高 / 两档一样宽（原图本来就小）/ 只有一档（打码图只给 b）/ blob 本地预览 → 不出，行为同改前（只用 u）。旧测试库里 480 边的旧 t 图描述符会偏大一档（正式站照片发布仍关，无存量）。o.lazy = 屏外延迟加载（原生 loading，距离由浏览器定）
+const PHE={t:960,u:1600};
+const phW=(n,k)=>{const w=+n.w,h=+n.h;return w>0&&h>0?Math.max(1,Math.round(w*Math.min(1,PHE[k]/Math.max(w,h)))):0};
+const phSet=(n,o)=>{if(!o||!o.sz)return '';const a=phOk(n.t),b=phOk(n.u),wt=phW(n,'t'),wu=phW(n,'u');return a&&b&&a!==b&&!/^blob:/.test(a+b)&&wt&&wu>wt?` srcset="${a} ${wt}w, ${b} ${wu}w" sizes="${esc(o.sz)}"`:''};
+// 列表卡片观感（#492 ③④，v2）：只对带 o.sz 的列表卡片生效。①48px 的 b 图放大虚化当「氛围底」（整张卡带着这张图的主色，也是加载占位）；②主图 onload 后「显影」淡入（见 0070 的 load 监听，3 秒兜底必显示）；③统一调色 + 加强颗粒（CSS，.ln.pc .tn.am）；④原图宽 < 600（变体不放大，说明源图本来就小）且宽高比在 0.6–1.8（极端比例不走相框，居中留白会发飘）→ 不满铺，居中摆成相框，不把小图拉糊
+// 视觉框模式（#492）：cover 满铺｜tall 竖图（hero 用 .pt 版式）｜frame 低清小图相框；列表卡片只分 cover / frame
+const phMode=(n,o)=>{if(!(n&&n.ph))return 'cover';const r=+n.h/+n.w;return phAm(n,o)&&+n.w>0&&+n.w<600&&!n.bl&&r>=.6&&r<=1.8?'frame':isPt(n)?'tall':'cover'};
+const phAm=(n,o)=>o&&o.sz&&o.am!==0&&phOk(n.b)?phOk(n.b):'';  // o.am===0：只要 srcset / 懒加载，不要氛围底和相框（话题方格、胶囊缩略）
+const SB_REV=new Set(),sbRevSeen=k=>{if(k){SB_REV.add(k);if(SB_REV.size>400)SB_REV.delete(SB_REV.values().next().value)}};
+// 列表入场编排（#504 静光）：只入场一次的帖子 id（上限 400）；节奏表、图片显影时刻见 docs/design/列表入场编排.md §四
+const SB_ENT=new Set(),sbEntSeen=k=>{if(k){SB_ENT.add(k);if(SB_ENT.size>400)SB_ENT.delete(SB_ENT.values().next().value)}};
+const SB_TEMPO={start:320,gap:[300,240,200,200,220,260],dur:1.5};
+const sbEnterPlan=(n,fresh)=>{let t=SB_TEMPO.start*(fresh?.6:1);return Array.from({length:n},(_,i)=>{const d=Math.round(t);t+=SB_TEMPO.gap[Math.min(i,SB_TEMPO.gap.length-1)];return d})};   // 每张卡片的延迟 ms（自上而下）
+const sbRevealPlan=(ds,has)=>{let last=-1e9;return ds.map((d,i)=>has[i]?(last=Math.max(d+SB_TEMPO.dur*900+240,last+260)):null)};   // 图片显影时刻：晚于自己的卡片、保持上下顺序
+const PIC=(n,crop='full',tone,o)=>{if(!(n&&n.ph))return `<div class="tn${tone?' t-'+tone:''}"></div>`;
+  const am=phAm(n,o),sm=phMode(n,o)==='frame';
+  return `<div class="tn${tone?' t-'+tone:''}${am?' am':''}${sm?' sm':''}"><img class="mi${am&&SB_REV.has(phSrc(n,crop).replace(/&amp;/g,'&'))?' ld':''}" src="${phSrc(n,crop)}"${phSet(n,o)} alt="" decoding="async"${o&&o.lazy?' loading="lazy"':''} style="width:100%;height:100%;object-fit:cover;display:block">${am?`<i class="amb" style="background-image:url(&quot;${am}&quot;)"></i>`:''}${n.bl?'<span class="blh">已打码</span>':''}</div>`};
 

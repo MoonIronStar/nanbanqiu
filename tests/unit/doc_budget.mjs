@@ -1,4 +1,4 @@
-import { check } from '../../tools/doc_budget.mjs';
+import { check, m1, gate, status, sections, spill } from '../../tools/doc_budget.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x ? ' ' + JSON.stringify(x) : '')) };
 T('没超 → 无问题', (r => !r.over.length && !r.missing.length)(check({ a: 100 }, { a: 200 })));
 T('超了 → 报 over，带大小和上限', (r => r.over.length === 1 && r.over[0].f === 'a' && r.over[0].size === 300 && r.over[0].max === 200)(check({ a: 300 }, { a: 200 })));
@@ -6,4 +6,28 @@ T('刚好等于上限 → 不算超', check({ a: 200 }, { a: 200 }).over.length 
 T('超过 90% → near 提醒但不算超', (r => r.near.length === 1 && r.over.length === 0)(check({ a: 190 }, { a: 200 })));
 T('文件不存在 → missing', check({}, { a: 200 }).missing.join() === 'a');
 T('没列进预算的文件不管', (r => !r.over.length && !r.missing.length)(check({ a: 100, b: 9999 }, { a: 200 })));
+T('M1 合计 = 各文件字节之和，按大小降序', (r => r.total === 600 && r.rows[0].f === 'b' && r.rows.length === 3)(m1({ a: 100, b: 400, c: 100 })));
+T('M1 空输入 → 0', m1({}).total === 0);
+// ADR 0020：分档 + 只拦变大。热档=每会话必读（单文件上限）；温档=按需读（软线 soft，硬线 soft×hard_factor）；冷档只查存在
+const SP = { hard_factor: 1.15, hot: { 'H.md': 100 }, warm: { 'W.md': 1000 }, cold: ['C.md'], m1: { soft: 500, hard: 600 } };
+const G = (sz, base, t = 0, tb = 0) => gate(SP, { 'H.md': 50, 'W.md': 500, 'C.md': 999999, ...sz }, base, t, tb);
+T('都在线内 → 无拦无警', (r => !r.block.length && !r.warn.length)(G({}, null)));
+T('冷档再大也不管', !G({ 'C.md': 10 ** 9 }, null).block.length);
+T('温档超软线没超硬线：变大 → 警告不拦', (r => !r.block.length && r.warn.length === 1)(G({ 'W.md': 1100 }, { 'W.md': 1000 })));
+T('温档超软线没变大 → 静默（不再每次提交刷屏）', (r => !r.block.length && !r.warn.length)(G({ 'W.md': 1100 }, { 'W.md': 1100 })));
+T('温档超硬线(>1150)且变大 → 拦', G({ 'W.md': 1200 }, { 'W.md': 1100 }).block.length === 1);
+T('温档已超硬线但没变大(含缩小) → 不拦只警告：历史欠账不卡正常修改', (r => !r.block.length && r.warn.length === 1)(G({ 'W.md': 1200 }, { 'W.md': 1300 })));
+T('没有基线(绝对模式)：超硬线 → 拦', G({ 'W.md': 1200 }, null).block.length === 1);
+T('热档超单文件上限且变大 → 拦；没变大 → 警告', G({ 'H.md': 101 }, { 'H.md': 100 }).block.length === 1 && !G({ 'H.md': 101 }, { 'H.md': 101 }).block.length);
+T('新文件(基线没有)算变大', G({ 'W.md': 1200 }, {}).block.length === 1);
+T('M1 总量：超硬线且变大 → 拦；超软线变大 → 警告；没变大 → 静默', G({}, {}, 650, 600).block.length === 1 && G({}, {}, 550, 500).warn.length === 1 && !G({}, {}, 550, 550).warn.length);
+T('缺文件 → missing（任何档）', gate(SP, { 'H.md': 1, 'W.md': 1 }, null, 0, 0).missing.join() === 'C.md');
+T('status：绝对状态，温档>软线、热档>上限、M1>软线都报', status(SP, { 'H.md': 101, 'W.md': 1001, 'C.md': 1 }, 501).map(x => x.f).join() === 'H.md,W.md,M1');
+T('status：全在线内 → 空（告警只在有事时才响）', status(SP, { 'H.md': 100, 'W.md': 1000, 'C.md': 1 }, 500).length === 0);
+const MD = '# 标题\n前言\n## 一、甲\n甲内容\n```\n## 代码块里的井号不算标题\n```\n### 1.1 子节\n子\n## 二、乙\n乙内容\n';
+T('sections：按标题切，代码块里的 # 不算', sections(MD).map(s => s.title).join('|') === '标题|一、甲|1.1 子节|二、乙');
+T('sections：父节包含子节', (s => s.start === 2 && s.end === 9)(sections(MD).find(s => s.title === '一、甲')));
+T('spill：整节(含子节)搬走，原处留指针且标题保留，其余原样', (r => r.moved.includes('1.1 子节') && r.moved.includes('甲内容') && r.rest.includes('## 一、甲\n> 已归档') && r.rest.includes('## 二、乙\n乙内容') && !r.rest.includes('甲内容'))(spill(MD, '一、甲', 'docs/历史/文档归档.md')));
+T('spill：找不到标题 → null；已是指针的节不重复搬', spill(MD, '不存在', 'x') === null && spill(spill(MD, '二、乙', 'x').rest, '二、乙', 'x') === null);
+T('spill 不丢字节：搬走内容 + 剩余 ⊇ 原文每一行(指针除外)', (r => MD.split('\n').filter(l => l.trim()).every(l => r.moved.includes(l) || r.rest.includes(l)))(spill(MD, '一、甲', 'x')));
 console.log(`\ndoc_budget: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

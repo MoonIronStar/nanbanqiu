@@ -1,12 +1,12 @@
 // 第八批 F1a：手机端接入场边（只看部分）。底栏 发现 / 球局 / ＋ / 场边 / 我的；消息移到右上角（各页同一个红点）；
 // 场边页是设计稿 v35 的 App（放在 Shadow DOM 里），话题 / 今日推荐 / 底栏问题来自内置的第 1 版配置；盖在上面的页面要盖住底栏；
 // 从「我的」进我发布的场边，返回回到「我的」；看不见场边时不自动冒新消息；没有脚本错误。
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 400))) };
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); await ctx.addInitScript(() => { window.AN_LOG = [] });
-  const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await ctx.addInitScript(SB_FIXTURE_JS); const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto('file:///mnt/user-data/outputs/南伴球_PWA.html'); await pg.waitForFunction(() => document.querySelector('#sheet.show'), null, { polling: 50 });   // 启动 300 毫秒后弹出位置询问，等它出来再关
   await pg.evaluate(() => { LOC.asked = true; closeSheet(); setWho('jason', true) }); await pg.waitForFunction(() => !document.querySelector('#sheet.show'), null, { polling: 50 });
   const W = ms => pg.waitForTimeout(ms), E = f => pg.evaluate(f), S = f => pg.evaluate(f);   // S：在场边的 Shadow DOM 里取值

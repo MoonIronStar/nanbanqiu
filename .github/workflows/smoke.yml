@@ -1,5 +1,6 @@
 # 南伴球 · 上线后冒烟测试（11-03）：推送到 main 后等线上换成这一版，再检查接口和手机端 / 网页端能不能正常打开。
 #   也每 6 小时跑一次（不等版本），线上出问题能尽早发现。结果在 Actions 页面；失败会让这一项变红。
+#   L3 外部探测（#50）由 UptimeRobot 免费档承担（5 分钟一次，/version.json 关键字 · /api/health?db=1&sender=1 · /api/venues，见 docs/演练记录.md）；原来这里每 5 分钟的 probe 任务已删（#538，11-22）：GitHub 定时不可靠，私有仓库每次开机还要计费。
 name: smoke
 on:
   push:
@@ -7,12 +8,19 @@ on:
     paths: ['src/**', '**.html', 'sw.js', 'functions/**', 'server/**', 'tools/site.mjs', 'tools/smoke_prod.mjs']
   schedule:
     - cron: '0 */6 * * *'
+    - cron: '17 1,13 * * *'   # 每日备份：UTC 01:17 / 13:17 = 墨尔本 12:17 / 00:17（夏令时），见 backup job
   workflow_dispatch:
 concurrency:
-  group: smoke-${{ github.event_name }}-${{ github.ref }}
+  group: smoke-${{ github.event_name }}-${{ github.event.schedule }}-${{ github.ref }}
   cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
   smoke:
+    if: github.event.schedule != '17 1,13 * * *'
+    # 发布标记（#514 T3）：要往仓库写标签，只给这个 job 写权限
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -26,3 +34,72 @@ jobs:
       - name: 冒烟（推送时等线上换成本次提交；定时 / 手动不等版本）
         run: |
           if [ "${{ github.event_name }}" = "push" ]; then node tools/smoke_prod.mjs --sha=${{ github.sha }}; else node tools/smoke_prod.mjs --no-wait; fi
+      # 发布标记（#514 T3）：仅 push 且上一步冒烟通过才打；同提交已有标记就跳过（重跑不重复）。标记名 deploy-<UTC日期>-<7位提交号>
+      - name: 打发布标记
+        if: github.event_name == 'push' && success()
+        run: |
+          short=${GITHUB_SHA::7}
+          if [ -n "$(git ls-remote --tags origin "refs/tags/deploy-*-$short")" ]; then echo "已有标记，跳过"; exit 0; fi
+          tag="deploy-$(date -u +%Y%m%d)-$short"
+          git tag "$tag" "$GITHUB_SHA" && git push origin "refs/tags/$tag" && echo "🏷️ $tag"
+  backup:
+    # 每日加密备份（#527 后续，11-22，所有者同意）：正式库 pg_dump → AES-256-GCM 加密 → 传到 Cloudflare R2 桶 nbq-backups（不存 GitHub 产物：仓库是公开的）。
+    #   失败 = 这个 job 变红，GitHub 邮件 / 手机通知。恢复步骤见 出事处理手册.md §6。手动运行（workflow_dispatch）也会备份一次。
+    #   需要 GitHub Environment「backup」里的 5 个 Secret：NBQ_DB_URL_PROD（Session pooler、只读够用）· NBQ_BACKUP_KEY（32 字节 base64，副本放密码管理器）· R2_ACCOUNT_ID · R2_ACCESS_KEY_ID · R2_SECRET_ACCESS_KEY（后两项只授权 nbq-backups 一个桶的读写）
+    if: github.event.schedule == '17 1,13 * * *' || github.event_name == 'workflow_dispatch'
+    environment: backup
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PGURL: ${{ secrets.NBQ_DB_URL_PROD }}
+      NBQ_BACKUP_KEY: ${{ secrets.NBQ_BACKUP_KEY }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: 'server/ops/backup.mjs', sparse-checkout-cone-mode: false }
+      - name: 缺 Secret 就明说
+        run: |
+          for v in PGURL NBQ_BACKUP_KEY AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do [ -n "${!v}" ] || { echo "::error::backup 环境里缺 $v 对应的 Secret（见本 job 上方注释）"; exit 1; }; done
+          case "$R2_ENDPOINT" in https://.r2.*) echo "::error::缺 R2_ACCOUNT_ID"; exit 1;; esac
+      - name: 装与正式库同主版本的 pg_dump
+        run: |
+          v=$(psql "$PGURL" -XAt -c 'show server_version_num' | cut -c1-2) && [ -n "$v" ] || { echo "::error::连不上正式库"; exit 1; }
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-common >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null && sudo apt-get install -y -qq "postgresql-client-$v" >/dev/null
+          echo "NBQ_PGBIN=/usr/lib/postgresql/$v/bin" >> "$GITHUB_ENV"; echo "库主版本 $v"
+      - name: 导出、加密、验结构
+        run: |
+          f="nbq-au-$(date -u +%Y%m%dT%H%M%SZ).nbqb"; echo "BK_FILE=$f" >> "$GITHUB_ENV"
+          node server/ops/backup.mjs dump "$PGURL" "$f" && node server/ops/backup.mjs check "$f"
+      - name: 上传到 R2 并核对大小
+        run: |
+          aws s3 cp "$BK_FILE" "s3://nbq-backups/au/$BK_FILE" --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          local=$(stat -c %s "$BK_FILE"); remote=$(aws s3api head-object --bucket nbq-backups --key "au/$BK_FILE" --endpoint-url "$R2_ENDPOINT" --query ContentLength --output text)
+          [ "$local" = "$remote" ] && echo "✅ $BK_FILE $local 字节已在 R2" || { echo "::error::大小对不上：本地 $local，R2 $remote"; exit 1; }
+  owner-state:
+    # 状态探针（ADR 0019，11-24）：只回答「所有者该配的东西在不在」，输出布尔，不输出任何值；tools/lib/owner_todo.mjs 读这一行（NBQ_PROBE）自动核对待办。
+    #   加探针 = 在下面 env 里加一个 Secret 映射 + 在脚本里加一个键；桶只做 head-bucket（凭据本身就只授权该桶）。
+    if: github.event.schedule == '0 */6 * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      RESEND_KEY: ${{ secrets.RESEND_KEY }}
+      DIGEST_TO: ${{ secrets.DIGEST_TO }}
+    steps:
+      - name: 探针（只输出在 / 不在）
+        run: |
+          b() { [ -n "${!1}" ] && echo true || echo false; }
+          bucket=null; if [ -n "$R2_ENDPOINT" ] && [ -n "$R2_BUCKET" ]; then aws s3api head-bucket --bucket "$R2_BUCKET" --endpoint-url "$R2_ENDPOINT" >/dev/null 2>&1 && bucket=true || bucket=false; fi
+          echo "NBQ_PROBE {\"secret.R2_ENDPOINT\":$(b R2_ENDPOINT),\"secret.R2_BUCKET\":$(b R2_BUCKET),\"secret.R2_ACCESS_KEY_ID\":$(b AWS_ACCESS_KEY_ID),\"secret.R2_SECRET_ACCESS_KEY\":$(b AWS_SECRET_ACCESS_KEY),\"secret.RESEND_KEY\":$(b RESEND_KEY),\"secret.DIGEST_TO\":$(b DIGEST_TO),\"r2.digests_bucket\":$bucket}"

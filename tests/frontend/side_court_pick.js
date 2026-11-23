@@ -1,6 +1,6 @@
 // 场边「选球场」接真实球场（#335 B2）：附近 + 真实距离、搜索可用、无结果提示、无定位权限、刷新后还在、键盘升起时搜索框在可视区。
 // 只测 PWA（场边在 PWA 里是手机写动态页）；网页端场边没验。
-const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const { chromium } = require('playwright'); const M = require('../lib/side_net_mock.js'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 (async () => {
@@ -9,17 +9,17 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await ctx.addInitScript(m => { window.__geo = 0; Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition(ok, no) { window.__geo++; m === 'grant' ? ok({ coords: { latitude: -37.8395, longitude: 144.979 } }) : no({ code: 1 }) } } }) }, mode);
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
-    await pg.route('https://nanbanqiu.test/vendor/**', r => r.fulfill({ status: 200, contentType: r.request().url().endsWith('.css') ? 'text/css' : 'application/javascript', body: '' }));
-    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    const vn = (i, name, short, lat, lng) => ({ id: M.U('4').slice(0, 24) + String(i).padStart(12, '0'), name, short_name: short, suburb: short, surfaces: ['hard'], courts: 4, lights: true, indoor: false, booking_url: null, lat, lng });
+    const venues = [vn(1, 'Kooyong Lawn Tennis Club', 'Kooyong', -37.8286, 145.0345), vn(2, 'Glen Iris Park', 'Glen Iris', -37.8604, 145.0636), vn(3, 'Fawkner Park', 'Fawkner Park', -37.8393, 144.9840), vn(4, 'Albert Park Tennis', 'Albert Park', -37.8431, 144.9619), vn(5, 'Melbourne Park', 'Melbourne Park', -37.8218, 144.9786)];
+    const { S } = await M.install(pg, { DIR }); S.venues = venues;   // D2c-2：真实模式（nanbanqiu.app）+ 假接口；球场来自 /api/venues
     const W = ms => pg.waitForTimeout(ms), E = (f, a) => pg.evaluate(f, a);
     const q = f => E(new Function(`const r=document.querySelector('#sbHost').shadowRoot;return (${f})(r)`));
-    const open = async (keepLoc) => { await E(k => { LOC.asked = true; closeSheet(); setWho('jason', true); if (!k) { LOC = { ...LOC, lat: CITY.lat, lng: CITY.lng, label: CITY.center, source: 'default' } } }, keepLoc); await W(300); await pg.click('#tabbar [data-tab="side"]'); await W(500);
-      const bb = await q(`r=>{const e=r.querySelector('.bar .box').getBoundingClientRect();return {x:e.left,y:e.top,w:e.width,h:e.height}}`); await pg.touchscreen.tap(bb.x + bb.w * .5, bb.y + bb.h / 2); await W(900); await q(`r=>{r.querySelector('.compose [data-cpl]').click()}`); await W(900) };
+    const open = async (keepLoc) => { await E(k => { LOC.asked = true; closeSheet(); if (!k) { LOC = { ...LOC, lat: CITY.lat, lng: CITY.lng, label: CITY.center, source: 'default' } } }, keepLoc); await W(300); await pg.click('#tabbar [data-tab="side"]'); await W(500);
+      const bb = await q(`r=>{const e=r.querySelector('.bar .box').getBoundingClientRect();return {x:e.left,y:e.top,w:e.width,h:e.height}}`); await pg.touchscreen.tap(bb.x + bb.w * .5, bb.y + bb.h / 2); await W(900); await q(`r=>{r.querySelector('.compose [data-cpl2]').click()}`); await W(900) };
     const pick = () => q(`r=>{const p=r.querySelector('.pick');return {on:p.classList.contains('on'),text:p.textContent,names:[...p.querySelectorAll('.pk-b .pi:not([data-clocate]) b')].map(e=>e.textContent),groups:[...p.querySelectorAll('.pk-l')].map(e=>e.textContent),loc:!!p.querySelector('[data-clocate]')}}`);
     const type = v => q(`r=>{const i=r.querySelector('[data-cq]');i.value=${JSON.stringify(v)};i.dispatchEvent(new Event('input',{bubbles:true}))}`);
     const N = 'side/' + mode;
-    await pg.goto('https://nanbanqiu.test/'); await W(900); await open();
+    await M.signIn(pg); await open();
     let s = await pick();
     T(N + ' 打开球场选择页', s.on, s);
     T(N + ' 没有真实位置：不出假球场（演示球场名）、不出「附近」，有「使用当前位置」', !/Kooyong Lawn|Glen Iris Park|Fawkner Park\b.*5\.2/.test(s.text) && !s.groups.includes('附近') && s.loc && !/\bkm\b/.test(s.text), s);
@@ -32,7 +32,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await q(`r=>{r.querySelector('.pick [data-loc]:not([data-loc=none])').click()}`); await W(1100);
     const lab = await q(`r=>({loc:(r.querySelector('.compose [data-cpl] span')||{}).textContent||'',pickOn:r.querySelector('.pick').classList.contains('on')})`);
     T(N + ' 选中搜索结果：标签显示它的名字（不是内部编号）', !lab.pickOn && !/^v\d+$/i.test(lab.loc) && real.includes(lab.loc), lab);
-    await q(`r=>{r.querySelector('.compose [data-cpl]').click()}`); await W(900);
+    await q(`r=>{r.querySelector('.compose [data-cpl2]').click()}`); await W(900);
     await type(''); s = await pick();
     T(N + ' 选过的球场再打开：「已选」里还在', s.groups.includes('已选') || s.groups.includes('我的球场'), s.groups);
     await q(`r=>{r.querySelector('[data-clocate]').click()}`); await W(600);

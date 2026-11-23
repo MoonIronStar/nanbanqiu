@@ -3,8 +3,14 @@
  * 接口字段进前台只经这里（skill §六）：页面代码不直接读接口字段。读接口规格 tests/spec/api_spec.md §14.1。 */
 const sbReal=()=>typeof nbqOn==='function'&&nbqOn();
 // 一期开关（#369 PR-D / #393）：照片默认开（留作紧急关：页面先设 window.NBQ_SB_PHOTOS_ON=false）；二期入口（稍后公开、发起新话题）默认关，设 true 才显示
-const sbFlag=(k,d)=>{try{const v=typeof window!=='undefined'?window[k]:undefined;return v===undefined?d:!!v}catch(e){return d}};
+const sbFlag=(k,d)=>{try{const v=typeof window!=='undefined'?window[k]:undefined;const l=v===undefined?d:!!v;return typeof nbqFF==='function'?nbqFF(k,l):l}catch(e){return d}};
+// 照片发布开关（#393 P4）：11-22 所有者确认真机复测通过、NBQ_PHOTO_KEY 已配，默认开；紧急关：页面先设 window.NBQ_SB_PHOTO_POST=false（停传另有后台 photos_paused）
+const SB_PHOTO_POST=()=>sbFlag('NBQ_SB_PHOTO_POST',true);
+// 停传照片（#492 第5项）：读 /api/switches 的 photos_paused===true 才算停；读不到一律当没停（不误藏入口）
+const sbPhotosPaused=async f=>{try{const r=await f('/api/switches',{method:'GET',cache:'no-store'});if(!r||!r.ok)return false;const d=await r.json();return !!(d&&d.switches&&d.switches.photos_paused===true)}catch(_){return false}};
 const SB_PHOTOS_ON=()=>sbFlag('NBQ_SB_PHOTOS_ON',true),SB_LATER_ON=()=>sbFlag('NBQ_SB_LATER_ON',false),SB_NEWTOPIC_ON=()=>sbFlag('NBQ_SB_NEWTOPIC_ON',false);
+// 11-19 发布页减负（所有者定）：话题的「开头」三行、照片色调（原片 / 暖阳 / 胶片 / 清晨）先关，往后再决定开不开；设 true 才显示
+const SB_FILLS_ON=()=>sbFlag('NBQ_SB_FILLS_ON',false),SB_TONES_ON=()=>sbFlag('NBQ_SB_TONES_ON',false);
 const SB_CFG_KEY='nbq_sb_cfg',SB_FEED_KEY='nbq_sb_feed',SB_POLL_MS=30000;
 const sbLS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 // ---- 配置：只往前走。内置第 1 版（SB_CONFIG）不能盖掉后台发布的 v2：版本号不比手上的大就不用 ----
@@ -28,6 +34,9 @@ const sbTopicEnsure=(T,id,info)=>{if(!id)return;if(!T[id])T[id]={t:(info&&info.t
 const sbFromPost=(p,c)=>{const x={id:p.id,uid:p.user_id,t:sbTs(p.publish_at),x:p.body||'',w:'',km:null,b:Math.max(0,(+p.balls||0)-(p.my_ball?1:0)),my:!!p.my_ball,r:[],rn:+p.replies||0,
     floor:+p.floor||0,closed:p.replies_open===false,mine:!!p.mine,tone:p.tone||'',u:sbUser(c.prof[p.user_id],c.me),real:1};
   if(p.topic_id)x.topic=p.topic_id;
+  // 照片（§14.17）：ok 给 url / t / b；blurred 只给 b；removed / 没地址不画。地址 15–30 分钟过期，前台不缓存，等下一次读列表换新
+  const ph=(p.photos||[]).filter(q=>q&&(q.state==='ok'||q.state==='blurred')&&(q.t||q.b)).map(q=>({ph:1,t:q.t||q.b,u:q.url||q.t||q.b,b:q.b,w:q.w,h:q.h,bl:q.state==='blurred'?1:0}));
+  if(ph.length){x.pics=ph.slice(0,3);x.pic=x.pics[0];if(!x.x)x.x='（一张照片）'}
   const k=p.venue_id&&c.vk?c.vk(p.venue_id):'';if(k){x.w=k;x.km=c.km?c.km(k):null}
   return x};
 const sbFromReply=(r,post,c)=>({id:r.id,uid:r.user_id,x:r.body||'',t:sbTs(r.created_at),me:!!r.mine,op:r.user_id===post.user_id,

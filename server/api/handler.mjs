@@ -159,7 +159,7 @@ async function sbPhotos(q, d, posts) {
     const rows = (await q('select post_id, idx, storage_key, width, height, review from sb_photos where post_id = any($1::uuid[]) order by post_id, idx', [withPh.map(x => x.id)])).rows;
     const e = expiryAt(Math.floor(Date.now() / 1000)), owner = new Map(withPh.map(x => [x.id, x]));
     for (const r of rows) {
-      const post = owner.get(r.post_id), priv = post.public === false, u = v => photoUrl(d.photoKey, post.user_id, r.storage_key, v, e, priv);
+      const post = owner.get(r.post_id), priv = post.public === false, nm = r.storage_key.replace(/^sb\/[^/]+\//, '').replace(/\.(jpg|webp)$/, ''), u = v => photoUrl(d.photoKey, post.user_id, nm, v, e, priv);   // 库里存的是完整键 sb/<uid>/<名>.jpg，读图地址要 <名>（#450：别人看不到图）
       const o = { idx: r.idx, w: r.width, h: r.height, state: r.review };
       if (d.photoKey && r.review !== 'removed') { o.b = await u('b'); if (r.review === 'ok') { o.url = await u('full'); o.t = await u('t') } }
       (by.get(r.post_id) || by.set(r.post_id, []).get(r.post_id)).push(o);
@@ -215,6 +215,14 @@ const ROUTES = {
     const out = { ok: true, db: null };
     if (new URL(req.url).searchParams.get('db') === '1') {
       try { await d.db.asService(q => q('select 1')); out.db = true } catch (e) { out.db = false; out.ok = false; out.why = why(e) }
+    }
+    // 可选 sender=1（#50）：发送程序心跳超过 300 秒（或从没写过）→ 503，供外部探测发现「站点 200 但发送程序停了」；不带 = 旧行为
+    if (new URL(req.url).searchParams.get('sender') === '1') {
+      try {
+        const age = await d.db.asService(async q => (await q(`select round(extract(epoch from now() - at))::int as age_s from ops_heartbeats where name = 'sender'`)).rows[0]);
+        out.sender = { heartbeat_age_s: age ? age.age_s : null };
+        if (!age || age.age_s > 300) { out.ok = false; out.why = 'sender_stale' }
+      } catch (e) { out.sender = { heartbeat_age_s: null }; out.ok = false; out.why = why(e) }
     }
     return send(out.ok ? 200 : 503, out);
   },

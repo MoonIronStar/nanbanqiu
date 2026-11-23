@@ -2,7 +2,7 @@
 // 通知：别人给我的发布点网球（sb_ball）、回复我的发布（sb_reply）、回复我（sb_reply_to）；合并规则 = 数据库 sb_notify_ball / sb_notify_reply；
 // 文字 = server/notify/rules.mjs；不紧急、不发邮件；过时（发布不在 / 屏蔽）不提醒；点开 → 场边那条发布（回复滚到那条），不在了 → 「这条已经不在了」。
 // 埋点：12 个场边事件 + 举报 / 屏蔽 都按字典的 props 发出（键名逐个一致）。
-const { chromium } = require('playwright'); const path = require('path'), fs = require('fs'), url = require('url');
+const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js'); const path = require('path'), fs = require('fs'), url = require('url');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 400))) };
 const FAKE = +new Date('2026-10-27T14:00:00+11:00');   // 白天（不在夜间顺延）
 const SPEC = {}; for (const l of fs.readFileSync(path.join(__dirname, '..', 'spec', 'events_spec.md'), 'utf8').split('\n')) {
@@ -12,7 +12,7 @@ const SPEC = {}; for (const l of fs.readFileSync(path.join(__dirname, '..', 'spe
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addInitScript(ts => { const off = ts - Date.now(), D = Date; class FD extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + off) } static now() { return D.now() + off } } window.Date = FD; window.AN_LOG = [] }, FAKE);
-  const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await ctx.addInitScript(SB_FIXTURE_JS); const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto('file:///mnt/user-data/outputs/南伴球_PWA.html'); await pg.settle(800);
   const W = ms => pg.settle(ms), E = (f, a) => pg.evaluate(f, a);   // E2：W = 页面安静了就继续，最多等原来那么久
   const sr = s => pg.locator('#sbHost').locator(s);
@@ -122,6 +122,24 @@ const SPEC = {}; for (const l of fs.readFileSync(path.join(__dirname, '..', 'spe
   await sr('.sheet [data-menu]').click(); await W(300); await sr('[data-act="del"]').click(); await W(400);
   const pic = await E(() => String(SBV.L.find(x => x.pics && x.pics.length && !x.mine).id));
   await E(id => SBV.api.open(id), pic); await W(500); await sr('.sheet [data-pic]').first().click(); await W(400); await sh('[data-close]'); await W(200);
+  // #450：发布后「重新发布」= 用原文字开发布页；新帖发出去之后才删旧帖（中途取消不丢内容）
+  await E(() => { const x = SBV.L.find(x => x.mine && !x.pic && x.x); window._rd = { id: x.id, x: x.x }; SBV.api.open(x.id) }); await W(500);
+  await sr('.sheet [data-menu]').click(); await W(300); await sr('[data-act="redo"]').click(); await W(700);
+  const rd0 = await E(() => ({ v: document.querySelector('#sbHost').shadowRoot.querySelector('[data-ctext]').value, still: SBV.L.some(x => x.id === _rd.id) }));
+  T('重新发布：发布页带着原文字，旧帖还在', rd0.v === await E(() => _rd.x) && rd0.still, rd0);
+  await sr('[data-cgo]').click(); await W(1200);
+  const rd1 = await E(() => ({ old: SBV.L.some(x => x.id === _rd.id), dup: SBV.L.filter(x => x.mine && x.x === _rd.x).length }));
+  T('重新发布：发出后旧帖没了、新帖有 1 条', !rd1.old && rd1.dup === 1, rd1);
+  // #450：多图帖子，点详情页第 N 张，大图必须是第 N 张（hero 分支曾漏设 viewI，点谁都是第一张）
+  await E(() => SBV.api.open('20')); await W(500);
+  const vi = []; for (const i of [0, 1, 2]) { await sr(`.sheet .hero .hp[data-pi="${i}"]`).click(); await W(450); vi.push(await E(() => { const im = document.querySelector('#sbHost').shadowRoot.querySelector('.viewer .img'); return Math.round(im.scrollLeft / im.clientWidth) })); await sh('[data-close]'); await W(200) }
+  T('详情点第 2、3 张 = 各自的大图（不是第一张）', vi.join() === '0,1,2', vi);
+  // 大图里可左右滑：从第 2 张进入，滑到第 3 张，圆点跟着走；再点进去仍是该张
+  await sr('.sheet .hero .hp[data-pi="1"]').click(); await W(450);
+  const sw = await E(async () => { const R = document.querySelector('#sbHost').shadowRoot, im = R.querySelector('.viewer .img'), on = () => [...R.querySelectorAll('.viewer .vd i')].findIndex(i => i.classList.contains('on')); const a = { n: im.children.length, k0: Math.round(im.scrollLeft / im.clientWidth), d0: on() }; im.scrollTo({ left: 2 * im.clientWidth }); await new Promise(r => setTimeout(r, 500)); a.d1 = on(); return a });
+  T('大图左右滑：3 张、从第 2 张进入、滑到第 3 张圆点跟着走', sw.n === 3 && sw.k0 === 1 && sw.d0 === 1 && sw.d1 === 2, sw);
+  await sh('[data-close]'); await W(200);
+  await E(id => SBV.api.open(id), pic); await W(500);
   await sr('.sheet [data-menu]').click(); await W(300); await sr('[data-act="hide"]').click().catch(() => {}); await W(200);
   const hid = await E(() => AN_LOG.some(e => e.ev === 'sb_hide')); if (!hid) await sr('[data-act="less"]').click().catch(() => {}); await W(300);
   await sr('[data-act="lf"]').click().catch(() => {}); await W(300);

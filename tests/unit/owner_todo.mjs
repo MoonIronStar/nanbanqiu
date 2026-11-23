@@ -1,0 +1,60 @@
+// 所有者待办登记表（tools/lib/owner_todo.mjs，ADR 0019）：判定是纯函数，不碰网络。用 11-24 的真实事故当用例：做完的事不能再被报成待办。
+import fs from 'node:fs';
+import { evaluate, render, ackTag, PROBE_RE } from '../../tools/lib/owner_todo.mjs';
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
+const NOW = Date.parse('2026-11-24T06:00:00Z'), st = (items, F) => Object.fromEntries(evaluate(items, F, NOW).map(r => [r.id, r.state]));
+const reg = JSON.parse(fs.readFileSync(new URL('../../docs/owner_todos.json', import.meta.url), 'utf8'));
+
+// ① 登记表自身：id 唯一、needs 指向存在的 id、核对类型认识、回执 Issue 有号
+const ids = reg.items.map(i => i.id);
+T('id 唯一', new Set(ids).size === ids.length);
+T('needs 都存在', reg.items.every(i => (i.needs || []).every(n => ids.includes(n))));
+T('核对类型都认识', reg.items.every(i => !i.verify || ['pr_merged', 'migration', 'job_ok', 'probe'].includes(i.verify.kind)));
+T('有回执 Issue', Number.isInteger(reg.ack_issue));
+
+// ② 事故复现：迁移已在两库执行（db-parity 成功且含该文件）→ 不再是待办
+const mig = [{ id: 'm', title: 't', verify: { kind: 'migration', file: 'a.sql' } }];
+T('迁移有 parity 记录 = 已做', st(mig, { migrations: { 'a.sql': { run: 1, at: 'x' } } }).m === 'done');
+T('迁移没有记录 = 待办', st(mig, { migrations: { 'a.sql': null } }).m === 'open');
+T('读不到记录 = 未核对（不是待办）', st(mig, { migrations: {} }).m === 'unknown');
+
+// ③ 手动项：没回执 = 待办；有回执 = 已做（回执优先于一切核对）
+const man = [{ id: 'bucket', title: '建桶' }];
+T('手动项默认待办', st(man, {}).bucket === 'open');
+T('有回执 = 已做', st(man, { acks: { bucket: { at: '2026-11-24T05:00:00Z', by: 'SMG562', note: '截图' } } }).bucket === 'done');
+T('回执优先于核对失败', st(mig, { acks: { m: { at: '2026-11-24T05:00:00Z' } }, migrations: { 'a.sql': null } }).m === 'done');
+
+// ④ 前置：needs 没做完 = blocked；做完才变待办
+const dep = [{ id: 'merge', title: 'm', verify: { kind: 'pr_merged', pr: 9 } }, { id: 'flag', title: 'f', needs: ['merge'] }];
+T('前置没做完 = blocked', st(dep, { prs: { 9: { merged: false } } }).flag === 'blocked');
+T('前置做完 = 待办', st(dep, { prs: { 9: { merged: true, at: 'x' } } }).flag === 'open');
+
+// ⑤ 作业：最近成功 = 已做
+const job = [{ id: 'bk', title: 'b', verify: { kind: 'job_ok', workflow: 'smoke.yml', job: 'backup' } }];
+T('作业成功 = 已做', st(job, { jobs: { 'smoke.yml/backup': { run: 5, at: 'x' } } }).bk === 'done');
+T('作业近期没成功 = 待办', st(job, { jobs: { 'smoke.yml/backup': null } }).bk === 'open');
+
+
+// ⑦ 探针：全 true = 已做；有 false = 待办（点名缺什么）；null / 读不到 = 未核对，不当待办
+const pr = [{ id: 'sec', title: 's', verify: { kind: 'probe', keys: ['secret.A', 'r2.b'] } }];
+T('探针全 true = 已做', st(pr, { probe: { run: 1, at: 'x', data: { 'secret.A': true, 'r2.b': true } } }).sec === 'done');
+T('探针有 false = 待办', (r => r[0].state === 'open' && /secret\.A/.test(r[0].basis))(evaluate(pr, { probe: { run: 1, at: 'x', data: { 'secret.A': false, 'r2.b': true } } }, NOW)));
+T('探针 null = 未核对', st(pr, { probe: { run: 1, at: 'x', data: { 'secret.A': true, 'r2.b': null } } }).sec === 'unknown');
+T('没探针数据 = 未核对', st(pr, {}).sec === 'unknown');
+T('回执优先于探针', st(pr, { acks: { sec: { at: '2026-11-24T05:00:00Z' } }, probe: { run: 1, at: 'x', data: { 'secret.A': false } } }).sec === 'done');
+
+// ⑧ 日志里脚本源码也含 NBQ_PROBE（转义引号 + 命令替换）：解析必须只认真正输出的那一行
+const logTxt = 'echo "NBQ_PROBE {\\"a\\":$(b X)}"\nNBQ_PROBE {"a":true}';
+T('只认真输出行，不认脚本源码行', (m => m && JSON.parse(m[1]).a === true)(logTxt.match(PROBE_RE)), logTxt);
+
+// ⑨ who：AI / 协作者做的前置不算所有者待办，单独一行
+const wh = evaluate([{ id: 'a', title: 'ai 做', who: 'ai', verify: { kind: 'pr_merged', pr: 1 } }, { id: 'o', title: '所有者做' }], { prs: { 1: { merged: false } } }, NOW), wo = render(wh, { brief: true, now: NOW });
+T('AI 的事不列在所有者待办里', !/⏳ a：/.test(wo) && /⏳ o：/.test(wo), wo);
+T('AI 的事单独标出「在等 AI」', /不是所有者的事：a\[AI\]/.test(wo), wo);
+
+// ⑥ 渲染：简版不列已做；未核对带提示；回执标记稳定
+const out = render(evaluate([...man, ...dep], { acks: { bucket: { at: '2026-11-24T05:00:00Z' } }, prs: { 9: { merged: false } } }, NOW), { brief: true, now: NOW });
+T('简版不列已做项', !/bucket/.test(out) && /merge/.test(out), out);
+T('标题带核对时间与已做数', /已做 1 项/.test(out) && /2026-11-24 06:00/.test(out), out);
+T('回执标记稳定', ackTag('x') === '<!-- nbq-owner-done:x -->');
+console.log(`owner_todo: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

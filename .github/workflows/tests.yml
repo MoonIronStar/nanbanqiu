@@ -54,7 +54,7 @@ on:
       - 'vendor/**'             # 11-11：第三方库本站托管（leaflet / qrcodejs / html2canvas），页面直接加载
       - '!marketing/icons/**'   # 11-04：同 tests-fast.yml；海报（marketing/posters 等）仍会触发，因为 tests/frontend/site.js 检查它们
   schedule:
-    - cron: '0 16 * * *'        # 11-12（#214 阶段 1f）：每周 → 每晚。UTC 16:00 = 墨尔本次日 02:00–03:00；main 自上次夜间全量通过后没有新提交就跳过（gate 任务）
+    - cron: '0 16 * * 0,3'      # 11-22（#538）：每晚 → 每周两次（周日、周三 UTC 16:00 = 墨尔本周一、周四 03:00，正好在周一上线和周四冻结之前）；main 自上次全量通过后没有新提交就跳过（gate 任务）。上线前仍可手动跑 full
   workflow_dispatch:
     inputs:
       mode:
@@ -70,7 +70,7 @@ permissions:
 
 concurrency:                    # 同一分支 / 同一 PR 连续推送时，只跑最新的那次
   group: tests-${{ github.event_name == 'pull_request' && format('pr{0}', github.event.pull_request.number) || github.ref }}-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'x' }}   # 手动触发各自独立，不互相取消
-  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != 'refs/heads/main') }}   # main 上每个合并提交都要有自己完整的一轮，不被下一次合并顶掉（#480）
 
 jobs:
   reuse:                 # 推到 main 时：同一提交已通过 → 下面的 test 跳过（跳过 = 本次运行仍是 success，上线闸门认它）
@@ -105,9 +105,58 @@ jobs:
             echo "skip=0" >> "$GITHUB_OUTPUT"   # 查不到（接口出错 / 第一次）一律照常测，宁可多跑不漏测
           fi
 
+  scope:                 # 11-22（#557）：PR 只改海报素材 / 文档 → 不开浏览器测试分片，只跑下面的 lite（站点核对 site.js + 海报尺寸，约 3 分钟）；查不到 / 有别的文件一律完整测试
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      lite: ${{ steps.s.outputs.lite }}
+    steps:
+      - id: s
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # 轻量类：海报源文件 / 出图 / 缩略图 / 清单、docs 与根目录文档、技能说明（.md）。marketing/lib.py、build.py、render.py、assets 不在内：它们会影响出图和测试
+          LITE_RE='^(marketing/(posters/p[0-9]+_[a-z0-9_]+\.py|img/[^/]+\.webp|thumb/[^/]+\.webp|posters\.json)|.*\.md)$'
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[].filename' 2>/dev/null || true)
+          if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE "$LITE_RE"; then
+            echo "lite=1" >> "$GITHUB_OUTPUT"; echo "只改海报素材 / 文档：跳过浏览器测试分片，跑 lite" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "lite=0" >> "$GITHUB_OUTPUT"   # 查不到、有别的文件：完整测试，宁可多跑不漏测
+          fi
+
+  lite:                  # 只改海报素材 / 文档的 PR：站点核对（posters.json、源文件、图片对得上）+ 海报尺寸预设；任务成功 = 本次 tests 运行成功（pr_merge / gate 认）
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.lite == '1' && !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env: { TZ: Australia/Melbourne }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: 系统依赖（中文字体、Playwright 系统库）
+        uses: ./.github/actions/ci-apt
+        with:
+          name: full
+          packages: fonts-noto-cjk fonts-noto-color-emoji
+          playwright: '1.63.0'
+      - name: Playwright
+        run: |
+          npm i -g playwright@1.63.0
+          npx -y playwright@1.63.0 install chromium
+      - name: 站点核对 + 海报尺寸
+        run: |
+          node tests/run_all.mjs --quick --fast --grep=frontend/site,poster_sizes --jobs=2
+
   shard:                 # 11-11：浏览器测试分片并行（n 台机器各跑一份，run_all --shard=i/n；分法见 tests/run_all.mjs，守卫 tests/unit/shard）
-    needs: [reuse, gate]
-    if: ${{ !cancelled() && needs.reuse.outputs.hit != '1' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) && needs.gate.outputs.skip != '1' }}   # reuse 没开机器（PR / 分支）或查询出错 → 照常测试；只有命中才跳过；草稿 PR 不测
+    needs: [reuse, gate, scope]
+    if: ${{ !cancelled() && needs.reuse.outputs.hit != '1' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) && needs.gate.outputs.skip != '1' && needs.scope.outputs.lite != '1' }}   # reuse 没开机器（PR / 分支）或查询出错 → 照常测试；只有命中才跳过；草稿 PR 不测
     name: test (${{ matrix.shard }})
     runs-on: ubuntu-24.04
     timeout-minutes: 150

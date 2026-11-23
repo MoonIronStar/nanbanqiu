@@ -10,7 +10,7 @@
  * 开关 NBQ_BUDDIES_ON：正式站默认关（上线闸门过了由所有者打开）；测试环境（分支预览，连测试库）开；
  *   localStorage nbq_ff_buddies=1 单独打开（真机预看、自动化测试）。关着时不读接口、不收这两种通知、个人页还是「常一起打」。
  * 演示模式（NBQ_NET 为空）：没有扫码球友和申请，只显示一起打过的人；演示截图基准不变（开关在演示环境是关的）。 */
-const NBQ_BUDDIES_ON=(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_buddies')==='1'}catch(_){return false}})();
+const NBQ_BUDDIES_ON=nbqFF('NBQ_BUDDIES_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_buddies')==='1'}catch(_){return false}})());
 var BUDDY={ok:false,list:[],incoming:[],outgoing:[]};
 // 接口 → 前台：不是期望的形状 = 没读到 → null
 function nbqFromBuddies(d){if(!d||typeof d!=='object'||!Array.isArray(d.buddies))return null;const ms=x=>Date.parse(x)||0;

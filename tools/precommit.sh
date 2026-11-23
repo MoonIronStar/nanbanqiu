@@ -30,14 +30,14 @@ if echo "$staged" | grep -qE '^(src/|tools/|tests/(static|spec|lint|unit)/|南�
   echo "$out" | grep -qE '全部通过' || { echo "$out" | grep -vE '^\s*$' | tail -15; echo "提交前检查：静态检查没过（报告见上）"; fail=1; }
 fi
 
-# 2b. 核心文档体量预算（改文档的提交也查；超了拆分 / 精简，不是调高上限）
+# 2b. 核心文档体量预算（ADR 0020：分档，只拦「比 origin/main 变大」且越线；超线搬不删：--spill-plan）
 if echo "$staged" | grep -qE '\.md$|tests/spec/doc_budget\.json'; then
   node tools/doc_budget.mjs | grep -E '^(❌|⚠|doc_budget)' ; node tools/doc_budget.mjs >/dev/null || { echo "提交前检查：文档超预算（见上）"; fail=1; }
 fi
 
 # 3. 进度记录保持精简（约 15KB；超过 20KB 提醒，不拦）
 sz=$(wc -c < 进度记录.md)
-[ "$sz" -gt 20480 ] && echo "提醒：进度记录.md 已 $((sz/1024))KB（目标约 15KB）——已完成的移到 进度记录_历史.md"
+[ "$sz" -gt 20480 ] && echo "提醒：进度记录.md 已 $((sz/1024))KB（目标约 15KB）——已完成的移到 docs/历史/（最新月份文件，≤30KB，并在 进度记录_历史.md 索引补一行）"
 
 # 4. 测试断言净减少提醒（11-19 教训：改写测试时误删断言没人发现；只提醒，不拦）
 rm_n=$(git diff --cached -U0 -- 'tests/*.mjs' 'tests/**/*.mjs' 2>/dev/null | grep -E '^-[^-]' | grep -cE '(^|[^A-Za-z0-9_])T\(') || true

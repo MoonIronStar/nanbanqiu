@@ -6,8 +6,9 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
 const rd = f => fs.readFileSync(path.join(DIR, f), 'utf8'), F = 'src/shared/side/0068-照片管线.js';
 const store = {}, sbLS = (k, v) => { if (v === undefined) return store[k] ?? null; if (v === null) delete store[k]; else store[k] = v };
 let now = 1e12;
+const { checkJpeg } = await import(path.join(DIR, 'server/api/photo_jpeg.mjs')), { seg, asc, jpeg } = await import(path.join(HERE, '..', 'lib', 'jpeg_sample.mjs'));
 const ctx = vm.createContext({ sbLS, Date: { now: () => now }, Promise, setTimeout, clearTimeout, AbortController, Math, Array, Object, Error, Uint8Array });
-vm.runInContext(rd(F) + '\n;globalThis.__x={SB_PH,sbPhName,sbPhFit,sbPhEncode,sbPhDecode,sbPhRun,sbPhPick,sbPhQueue,sbPhPutMake,sbPhDraftGet,sbPhDraftSet,sbPhDraftClear}', ctx);
+vm.runInContext(rd(F) + '\n;globalThis.__x={SB_PH,sbPhName,sbPhFit,sbPhEncode,sbPhDecode,sbPhRun,sbPhPick,sbPhQueue,sbPhPutMake,sbPhDraftGet,sbPhDraftSet,sbPhDraftClear,sbPhDraftOf,sbPhMove,sbPhStrip}', ctx);
 const X = ctx.__x, code = async p => { try { await p; return null } catch (e) { return e.code } };
 T('文件在空沙盒里能载入，两端都拼进去了', !!X.sbPhQueue && ['pwa', 'web'].every(e => rd(`src/${e}.list`).includes('shared/side/0068-照片管线.js')));
 
@@ -47,7 +48,7 @@ const mkE = (o = {}) => ({
   free: s => freed.push(s && s.id) });
 const file = (w, h, type = 'image/jpeg', size = 5e6) => ({ type, size, w, h });
 let r = await X.sbPhRun(file(4000, 3000), mkE());
-T('一张 4000×3000：三个变体 1600 / 480 / 48 长边', r.w === 1600 && r.h === 1200 && Object.keys(r.parts).join() === 'full,t,b' && encs.map(e => Math.max(e[0], e[1])).join() === '1600,480,48', encs);
+T('一张 4000×3000：三个变体 1600 / 960 / 48 长边', r.w === 1600 && r.h === 1200 && Object.keys(r.parts).join() === 'full,t,b' && encs.map(e => Math.max(e[0], e[1])).join() === '1600,960,48', encs);
 T('键名合格、宽高是 full 的宽高', /^[A-Za-z0-9_-]{16,24}$/.test(r.name));
 T('原图位图与三块画布都释放了', freed.filter(x => x === 'bm').length >= 1 && freed.filter(x => x === 'cv').length >= 3, freed);
 encs = []; r = await X.sbPhRun(file(4000, 3000), mkE({ k: .7 }));   // full 1600×1200×.82×.7=1.1MB 过，t 480×360×.82×.7 = 99KB 过
@@ -92,6 +93,11 @@ T('取消：中止进行中的请求、移出队列、不重试', Q.q.items.leng
 Q = mkQ(async () => ({ status: 200 })); ['a', 'b', 'c'].forEach(n => Q.q.add(n, P)); Q.q.cancel('c'); await settle();
 T('排队中的取消：根本没发请求', !Q.log.some(x => x.startsWith('c:')), Q.log);
 
+// ---- 拖拽排序 ----
+T('排序：往前挪', JSON.stringify(X.sbPhMove(['a', 'b', 'c'], 2, 0)) === '["c","a","b"]');
+T('排序：往后挪', JSON.stringify(X.sbPhMove(['a', 'b', 'c'], 0, 1)) === '["b","a","c"]');
+(a => T('排序：同位 / 越界原样返回', X.sbPhMove(a, 1, 1) === a && X.sbPhMove(a, 0, 3) === a && X.sbPhMove(a, -1, 0) === a))(['a', 'b', 'c']);
+T('排序：不改原数组', (a => { X.sbPhMove(a, 2, 0); return a.join('') === 'abc' })(['a', 'b', 'c']));
 // ---- 草稿 ----
 X.sbPhDraftSet('u1', { text: '好天气', keys: [{ name: 'k1', w: 1600, h: 1200 }], tone: 'warm' });
 T('草稿：本人读回文字、已传的键、色调', (d => d && d.text === '好天气' && d.keys[0].name === 'k1' && d.tone === 'warm')(X.sbPhDraftGet('u1')));
@@ -100,6 +106,11 @@ X.sbPhDraftSet('u1', { text: 'x', keys: [] }); now += 25 * 36e5;
 T('草稿：超过 24 小时作废', X.sbPhDraftGet('u1') === null);
 X.sbPhDraftSet('u1', { text: 'x', keys: [] }); X.sbPhDraftClear();
 T('草稿：发布 / 取消后清掉', X.sbPhDraftGet('u1') === null);
+const ok1 = { st: 'ok', name: 'k1', w: 9, h: 8, th: 'data:image/jpeg;base64,AA' };
+T('草稿内容：只收已传成功且带缩略图的图', (d => d && d.ups.length === 1 && d.ups[0].name === 'k1' && d.text === '')(X.sbPhDraftOf({ text: '', ups: [ok1, { st: 'up', name: 'k2', th: 'x' }, { st: 'ok', name: 'k3' }] })));
+T('草稿内容：只有文字也留', (d => d && d.text === '你好' && d.ups.length === 0)(X.sbPhDraftOf({ text: '你好', ups: [] })));
+T('草稿内容：文字 / 图都没有 = null（调用方清草稿）', X.sbPhDraftOf({ text: '  ', ups: [{ st: 'up', name: 'k2' }] }) === null && X.sbPhDraftOf({ text: '', ups: [] }) === null);
+T('草稿内容：最多 3 张，带上色调', (d => d.ups.length === 3 && d.tone === 'warm')(X.sbPhDraftOf({ text: '', tone: 'warm', ups: [ok1, ok1, ok1, ok1] })));
 X.sbPhDraftSet('', { text: 'x' }); T('草稿：没有账号 id 不写', Object.keys(store).length === 0);
 
 // ---- 上传适配 sbPhPutMake：变体名映射、成功 / 失败形状、与队列配合 ----
@@ -120,5 +131,21 @@ X.sbPhDraftSet('', { text: 'x' }); T('草稿：没有账号 id 不写', Object.k
   let n422 = 0; const q2 = X.sbPhQueue({ put: X.sbPhPutMake(mkNet(p => { if (p.endsWith('-f')) { n422++; return { ok: false, status: 422, code: 'photo_exif' } } return { ok: true, status: 200 } })), sleep: async () => { } });
   const it2 = q2.add('Rrrrrrrrrrrrrrrr', { b: 1, t: 2, full: 3 }); await new Promise(r => setTimeout(r, 20));
   T('队列 + 适配：4xx 业务错不重试，st = fail 带 code', it2.st === 'fail' && it2.code === 'photo_exif' && n422 === 1, [it2.st, it2.code, n422]) }
+
+// ---- 剥元数据（11-19 真机 photo_exif 根因：iOS 画布导出的 JPEG 自带 APP1 / ICC，服务端一律拒 APP1；4KB 极小图还会被 ICC 撑爆）----
+{ const strip = u => X.sbPhStrip(u);
+  const gps = [...asc('Exif\0\0'), 1, 2, 3, 4], icc = [...asc('ICC_PROFILE\0'), 1, 1, ...Array(3000).fill(7)];
+  const dirty = jpeg({ extra: [...seg(0xE1, gps), ...seg(0xE2, icc), ...seg(0xED, [...asc('Photoshop 3.0\0'), ...asc('8BIM')]), ...seg(0xFE, asc('hi'))] });
+  T('夹具：带 EXIF / ICC / IPTC / 注释的 JPEG，服务端确实拒（photo_exif）', checkJpeg(dirty, 'f').code === 'photo_exif');
+  const clean = strip(dirty);
+  T('剥完：服务端放行，宽高不变', checkJpeg(clean, 'f').ok && checkJpeg(clean, 'f').w === 480, checkJpeg(clean, 'f'));
+  T('剥完：体积明显变小（ICC 没了，4KB 变体装得下）', clean.length < dirty.length - 3000, [clean.length, dirty.length]);
+  const body = jpeg({ scan: [0x11, 0xFF, 0x00, 0x22, 0xFF, 0xD0, 0x33] });
+  T('图像数据（含 FF00 转义和重启标记）原样保留', Buffer.from(strip(body)).equals(Buffer.from(body)));
+  T('本来就干净的原样返回内容', Buffer.from(strip(jpeg())).equals(Buffer.from(jpeg())));
+  T('XMP 也剥掉', checkJpeg(strip(jpeg({ extra: seg(0xE1, asc('http://ns.adobe.com/xap/1.0/\0<x/>')) })), 'f').ok);
+  const junk = Uint8Array.from([1, 2, 3, 4, 5]); T('不是 JPEG：原样返回，不抛错', strip(junk) === junk);
+  T('段长度坏掉：原样返回，不抛错', (u => strip(u) === u)(Uint8Array.from([0xFF, 0xD8, 0xFF, 0xE1, 0x7F, 0xFF, 1, 2, 3, 0xFF, 0xD9])));
+}
 
 console.log(`\nside_photo: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -1,6 +1,7 @@
 const {open,ok,lab,W,done}=require('./lib.cjs');
 (async()=>{const {b,pg,errs}=await open();console.log('T6 发布页');
 const E='#d2';const ev=(f,a)=>pg.evaluate(f,a);
+await pg.evaluate(()=>{window.NBQ_SB_FILLS_ON=true;window.NBQ_SB_TONES_ON=true});   // 11-19：开头三行 / 色调默认关，这份设计稿测试要看它们，显式打开
 // 设计稿里这台手机一开始就在 OOTD 的发布页；正式页面从话题进发布页（和「我也发一张」同一个入口 data-jie）
 await ev(async()=>{const el=document.querySelector('#d2');const b=document.createElement('button');b.dataset.jie='ootd';b.hidden=true;el.appendChild(b);b.click();b.remove();await new Promise(r=>setTimeout(r,900))});
 let r=await ev(E=>{const el=document.querySelector(E);return {cmp:el.classList.contains('composing'),top:el.querySelector('.ctop').textContent,ph:el.querySelector('[data-ctext]').placeholder,st:[...el.querySelectorAll('.st')].map(s=>s.textContent)}},E);
@@ -19,14 +20,14 @@ r=await ev(async E=>{const el=document.querySelector(E);el.querySelector('.ctop'
 ok(r.top.includes('加个话题')&&r.sug===3,'不加话题：下面给三个话题',r.sug);
 r=await ev(async E=>{const el=document.querySelector(E);[...el.querySelectorAll('.tsg [data-tp]')].find(x=>(SB.topics()[x.dataset.tp].fills||[]).length).click();await new Promise(r=>setTimeout(r,400));return {top:el.querySelector('.ctop').textContent,st:el.querySelectorAll('.st').length}},E);ok(r.st===3,'从建议里点一个话题：马上带上，出现三行开头',r.top);
 // 照片：+ 打开、选 4 张只能 3 张、取消选中、色调
-r=await ev(async E=>{const el=document.querySelector(E);el.querySelector('[data-lib]').click();await new Promise(r=>setTimeout(r,300));const pk=()=>[...el.querySelectorAll('.lib .pkb')];const a={lib:pk().length,imgs:pk().filter(p=>p.querySelector('svg')).length};
+r=await ev(async E=>{const el=document.querySelector(E);el.querySelector('[data-lib]').click();await new Promise(r=>setTimeout(r,300));const pk=()=>[...el.querySelectorAll('.lib .pkb')];const a={lib:pk().length,imgs:pk().filter(p=>p.querySelector('.tn')).length};
  for(const i of [0,1,2,3]){pk()[i].click();await new Promise(r=>setTimeout(r,200))}a.sel=el.querySelectorAll('.phs .ph1').length;a.toast=(el.querySelector('.toast')||{}).textContent||'';a.nums=pk().map(p=>p.querySelector('i').textContent).join('');
  pk()[1].click();await new Promise(r=>setTimeout(r,200));a.sel2=el.querySelectorAll('.phs .ph1').length;a.nums2=pk().map(p=>p.querySelector('i').textContent).join('');
  const tones=el.querySelectorAll('[data-tone]');a.tones=tones.length;if(tones[1]){tones[1].click();await new Promise(r=>setTimeout(r,200));a.toneOn=tones[1].classList.contains('on')}
  el.querySelector('.phx').click();await new Promise(r=>setTimeout(r,200));a.sel3=el.querySelectorAll('.phs .ph1').length;return a},E);
 ok(r.lib===5&&r.imgs===5,'照片库 5 张都显示',r.imgs);ok(r.sel===3&&r.toast.includes('最多三张'),'最多选三张',r.toast);ok(r.nums==='123'&&r.sel2===2&&r.nums2==='12','取消一张后，序号重新排',`${r.nums}→${r.nums2}`);ok(r.tones>=3&&r.toneOn,'选了照片出现色调，可切换');ok(r.sel3===1,'照片右上 × 去掉一张');
 // 球场
-r=await ev(async E=>{const el=document.querySelector(E);LOC={...LOC,lat:-37.845,lng:145.01,label:'Malvern',source:'manual'};el.querySelector('[data-cpl]').click();await new Promise(r=>setTimeout(r,600));const a={open:el.querySelector('.pick').classList.contains('on'),n:el.querySelectorAll('.pick [data-loc]').length};const bt=el.querySelector('.pick [data-loc]:not([data-loc="none"])');a.nm=bt.querySelector('b').textContent;bt.click();await new Promise(r=>setTimeout(r,900));a.chip=el.querySelector('[data-cpl]').textContent;a.closed=!el.querySelector('.pick').classList.contains('on');return a},E);
+r=await ev(async E=>{const el=document.querySelector(E);LOC={...LOC,lat:-37.845,lng:145.01,label:'Malvern',source:'manual'};el.querySelector('[data-cpl2]').click();await new Promise(r=>setTimeout(r,600));const a={open:el.querySelector('.pick').classList.contains('on'),n:el.querySelectorAll('.pick [data-loc]').length};const bt=el.querySelector('.pick [data-loc]:not([data-loc="none"])');a.nm=bt.querySelector('b').textContent;bt.click();await new Promise(r=>setTimeout(r,900));a.chip=el.querySelector('[data-cpl]').textContent;a.closed=!el.querySelector('.pick').classList.contains('on');return a},E);
 ok(r.open&&r.n>=4,'发布页选球场：打开单子',r.n);global.__chosen=r.nm;ok(r.chip.includes(r.nm)&&r.closed,'选好后单子收起，按钮显示球场',r.chip);
 // 发布设置
 r=await ev(async E=>{const el=document.querySelector(E);el.querySelector('[data-cset]').click();await new Promise(r=>setTimeout(r,500));el.querySelector('[data-tg="later"]').click();await new Promise(r=>setTimeout(r,200));const a={go:el.querySelector('[data-cgo]').textContent};el.querySelector('[data-cshx]').click();await new Promise(r=>setTimeout(r,600));a.go2=el.querySelector('[data-cgo]').textContent;a.note=el.querySelector('.cnote').textContent;el.querySelector('[data-cset]').click();await new Promise(r=>setTimeout(r,500));el.querySelector('[data-tg="later"]').click();el.querySelector('[data-cshx]').click();await new Promise(r=>setTimeout(r,600));a.go3=el.querySelector('[data-cgo]').textContent;return a},E);
