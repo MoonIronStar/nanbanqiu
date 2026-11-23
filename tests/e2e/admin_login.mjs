@@ -147,7 +147,7 @@ try {
   {
     const { ctx, pg, pe } = await open(); await loginAs(pg, 'a2@x.com');
     // 已接真数据的页面：每接一页在这里加一个（11-12 起由 #27 第 4 步各块追加）；和页面里的 REAL_PAGES 必须一致
-    const REAL = ['account', 'review', 'venues', 'users', 'games', 'safety', 'admin', 'cities', 'switches',
+    const REAL = ['account', 'review', 'venues', 'users', 'games', 'safety', 'admin', 'cities', 'switches', 'digests',
       'overview', 'cards', 'regions', 'traffic', 'growth', 'platform', 'env', 'life', 'after', 'grow', 'sb', 'stopic', 'ssched', 'sguide', 'events'];
     T('7.0 页面登记的真数据页（REAL_PAGES）和这里的清单一致', JSON.stringify(Object.keys(await pg.evaluate(() => Object.fromEntries(Object.keys(REAL_PAGES).map(k => [k, 1])))).sort()) === JSON.stringify([...REAL].sort()), await pg.evaluate(() => Object.keys(REAL_PAGES)));
     const keys = await pg.evaluate(() => [...new Set([...PAGES.filter(p => p[0] !== 'h').map(p => p[0]), 'life', 'after', 'grow', 'sb', 'stopic', 'ssched', 'sguide', 'no_such_page'])]);
@@ -269,6 +269,19 @@ try {
     await pg.click('[data-gp="when"][data-v="past"]');
     T('7e.5 切到「已过」：这几场都不在', await until(async () => !/E2E001/.test(await page())), await page());
     T('7e.6 没有页面报错', !pe.length, pe); await ctx.close();
+  }
+
+  // ================= 7f. 每日海报页（ADR 0018 PR 6）：真数据、权限、没有页面报错 =================
+  {
+    const d1 = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
+    await su.query(`insert into digests(city,for_date,snapshot,status,files,rendered_at,mailed_at) values ('melb',$1,$2,'mailed',$3,now(),now())`, [d1, JSON.stringify({ city: 'melb', for_date: d1, games: [{ share_code: 'NOPE01', time: '07:30', venue: '海报测试场', spots_left: 3 }], game_count: 1, spots_total: 3 }), JSON.stringify([`posters/melb/${d1}/timetable-dark.jpg`])]);
+    const { ctx, pg, pe } = await open(); await loginAs(pg, 'a7@x.com');
+    const page = () => pg.evaluate(() => document.getElementById('page').innerText);
+    await pg.click('#nav [data-pg="digests"]');
+    T('7f.1 每日海报页读到真数据：日期、状态、球场、当时 / 现在空位', await until(async () => /海报测试场/.test(await page())) && new RegExp(d1).test(await page()) && /已发邮件/.test(await page()) && /当时空位/.test(await page()), (await page()).slice(0, 300));
+    T('7f.2 球局已不在（现在空位 0）：标「已满 / 取消」并提示重出图', /已满 \/ 取消/.test(await page()) && /可能需要重出图/.test(await page()), (await page()).slice(0, 300));
+    T('7f.3 缩略图只带城市 / 日期 / 文件名去取（不含桶里的完整键）', await pg.evaluate(() => [...document.querySelectorAll('#page img')].every(i => /^\/admin\/api\/digests\/file\?city=melb&date=\d{4}-\d{2}-\d{2}&name=[\w.-]+$/.test(i.dataset.rdgSrc)) && document.querySelectorAll('#page img').length === 1));
+    T('7f.4 没有页面报错', !pe.filter(e => !/digests\/file|503|Failed to load resource/.test(String(e))).length, pe); await ctx.close();
   }
 
   // ================= 8. 会话过期 → 回登录页 =================
