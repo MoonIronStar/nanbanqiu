@@ -1,5 +1,13 @@
 // 场边前台「真实模式」的假网络（只给测试用，#369 D2c-1）：假 Supabase + 有状态的假 /api/*（动态流 / 详情 / 回复 / 网球 / 发布 / 删除 / 配置）。
 // 从 tests/frontend/side_real.js 抽出，让其它场边测试也能在真实模式（nanbanqiu.app，页面里 SBA.on()）下跑，不再靠 NBQ_SB_FIXTURE 的假分支。
+// 迁移旧测试（夹具 → 真实模式）时踩过的坑（#369 D2c-2c，别重踩）：
+//   ① 解构别叫 S（旧测试常有自己的 S 取值函数）：const { S: MS } = await M.install(...)；上下文要 isMobile + hasTouch，否则 signIn 登不上（ME 为 null）。
+//   ② 真实模式首页没有相机（.real [data-cam]{display:none}），点输入框（.bar .box / [data-open]）进写页；照片入口在写页里，点它是弹系统选图（pg.waitForEvent('filechooser')），输入框会失焦。
+//   ③ 球场芯片 / 「我的球场」来自 ME.home_club_ids（登录后在页面里设：ME.home_club_ids=[Object.keys(VEN)[0]]），不是夹具自带的常驻球场；今日推荐话题来自配置（夹具里的 u2 没了，周三是 brain）。
+//   ④ 消息红点来自通知表：页面里 NOTIFS.unshift({id:++NID,user_id:ME.id,kind:'approved',game_id:null,from:null,at:Date.now()-1000,read:false}) 后 renderBadge()。
+//   ⑤ 别人的新动态 = 轮询 feed（每 3 秒一拍、30 秒一读）：设 MS.pendingNew 再 SBV.lastPoll=0 触发，攒着 + 亮胶囊；「看不见就不轮询」要先 SBV.wasVis=false 把「到点该读」的条件造出来，否则漏测。
+//   ⑥ 气泡 .bb（birth）只给自己刚发的帖；别人的新动态点胶囊走 entNew（不带 .bb）。整行被换掉时 .bb 不会单独通知移除，看 isConnected。
+//   ⑦ 迁完必做反向验证（临时改 src 让功能坏掉，测试必须红，再改回）：曾经因为「观察到 0 个也算通过」（max<4000 在 0 个时恒真）和「窗口短于一拍」两处空转，靠反向验证才抓到；断言要同时要求「看到了」。
 // 用法：const m = require('../lib/side_net_mock.js'); const { S, ids } = m.install(pg, { DIR });   // S = 可改的服务端状态；pg 要先 goto('https://nanbanqiu.app/')
 //   夹具转接口：m.fixtureToApi(SB_FIXTURE_JS 里的 seed) → { posts, profiles, venues }，可作 install 的 opts.data。
 const path = require('path'); const fs = require('fs');

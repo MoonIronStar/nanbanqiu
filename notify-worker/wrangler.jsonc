@@ -4,6 +4,7 @@
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
   "triggers": { "crons": ["* * * * *"] },
+  "r2_buckets": [{ "binding": "DIGESTS", "bucket_name": "nbq-digests" }],   // 每日海报快照 / 结果清单（ADR 0018 PR 5）；桶要先在 Cloudflare 建好，再部署
   "workers_dev": false,
   // 11-03：测试库（nanbanqiu-staging）的发送程序，和正式的分开部署、分开密钥：
   //   node tools/staging_push_setup.mjs   第一次：生成测试用推送密钥、填密钥、部署
@@ -12,7 +13,9 @@
     "staging": {
       "name": "nanbanqiu-notify-staging",
       "triggers": { "crons": ["* * * * *"] },
-      "workers_dev": false
+      "workers_dev": false,
+      "r2_buckets": [{ "binding": "DIGESTS", "bucket_name": "nbq-digests" }],   // 测试库同一个桶，键前缀由 DIGEST_PREFIX=staging/ 隔开
+      "vars": { "DIGEST_PREFIX": "staging/" }
     }
   }
 }

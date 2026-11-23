@@ -1,6 +1,7 @@
 // 每日球局海报 · 发送程序这一段（ADR 0018 拆分 PR 2）。每分钟随 runNotify 调一次，只做两件事：
 //   ① 当地 9:00–10:00：「明天」还没有快照 → digest_snapshot(city, 明天) 冻结一份（幂等：已有不重算；连不上下一分钟再试，到 10:00 为止）
 //   ② 当地 9:45 起：快照没拍成 / 还没出图（status = snapshot | failed）→ 邮件提醒所有 owner，每城市每天只提醒一次（ops_heartbeats 记一行去重）
+// ③（PR 5，ADR 0018「11-22 简化」）有 store（R2 绑定）时：快照没写进 R2 → 写 `snapshots/<city>/<日期>.json`；读 `results/<city>/<日期>.json`（出图 CI 写的清单）→ 更新 digests 状态。出图 CI 不连库。
 // 开关：环境变量 DIGEST_ENABLED=1 才跑（默认关；先只在测试库的发送程序上开一周，再开正式）；城市：DIGEST_CITIES（逗号分隔，默认 melb）。
 const SNAP_FROM = 9 * 60, SNAP_TO = 10 * 60, REMIND_FROM = 9 * 60 + 45, REMIND_TO = 12 * 60;
 
@@ -11,7 +12,31 @@ export function localNow(now, tz) {
   return { today, tomorrow: tom, minutes: +p.hour * 60 + +p.minute };
 }
 
-export async function runDigest(pool, { now = Date.now(), mail = null, env = {}, log = console } = {}) {
+// R2 交接：键 = <前缀><snapshots|results>/<城市>/<日期>.json；清单只认 rendered / mailed / failed，文件键同数据库的校验（1–18 个）
+export const digestKey = (prefix, kind, city, date) => `${prefix || ''}${kind}/${city}/${date}.json`;
+export function parseResult(txt) {
+  let j; try { j = JSON.parse(txt) } catch { return null }
+  if (!j || !['rendered', 'mailed', 'failed'].includes(j.status)) return null;
+  if (j.status === 'failed') return { status: 'failed', files: null, error: String(j.error || 'render_failed').slice(0, 200) };
+  const f = j.files, ok = Array.isArray(f) && f.length >= 1 && f.length <= 18 && f.every(k => typeof k === 'string' && /^[A-Za-z0-9_][A-Za-z0-9/_.-]{0,199}$/.test(k) && !k.includes('..'));
+  return ok ? { status: j.status, files: f, error: null } : null;
+}
+async function syncStore(db, store, prefix, city, date, row) {
+  if (!row) return;
+  if (row.status !== 'mailed' && !(await store.head(digestKey(prefix, 'snapshots', city, date)))) {
+    const snap = (await db.query('select snapshot from digests where city = $1 and for_date = $2', [city, date])).rows[0]?.snapshot;
+    if (snap) await store.put(digestKey(prefix, 'snapshots', city, date), JSON.stringify(snap));
+  }
+  const res = parseResult(await store.get(digestKey(prefix, 'results', city, date)));
+  if (!res || res.status === row.status) return;
+  const rank = { snapshot: 0, failed: 1, rendered: 2, mailed: 3 };   // 只前进；failed 可被重跑的 rendered / mailed 覆盖，已 mailed 不退回
+  if (rank[res.status] < rank[row.status]) return;
+  await db.query(`update digests set status = $3, files = coalesce($4::jsonb, files), error = $5, rendered_at = case when $3 = 'rendered' then now() else rendered_at end, mailed_at = case when $3 = 'mailed' then now() else mailed_at end where city = $1 and for_date = $2`,
+    [city, date, res.status, res.files && JSON.stringify(res.files), res.error]);
+  row.status = res.status;
+}
+
+export async function runDigest(pool, { now = Date.now(), mail = null, env = {}, log = console, store = null } = {}) {
   const out = { snapshots: 0, reminders: 0, errors: 0 };
   if (env.DIGEST_ENABLED !== '1') return { ...out, skipped_all: 'digest_disabled' };
   const cities = String(env.DIGEST_CITIES || 'melb').split(',').map(s => s.trim()).filter(Boolean);
@@ -25,6 +50,7 @@ export async function runDigest(pool, { now = Date.now(), mail = null, env = {},
         const { tomorrow, minutes } = localNow(now, tz);
         let row = (await db.query('select status from digests where city = $1 and for_date = $2', [city, tomorrow])).rows[0];
         if (!row && minutes >= SNAP_FROM && minutes < SNAP_TO) { await db.query('select digest_snapshot($1, $2)', [city, tomorrow]); row = { status: 'snapshot' }; out.snapshots++ }
+        if (store && row) await syncStore(db, store, env.DIGEST_PREFIX, city, tomorrow, row).catch(e => { out.errors++; log.error?.('digest_store_error', String(e && (e.code || e.name) || 'error')) });
         if ((!row || row.status === 'snapshot' || row.status === 'failed') && minutes >= REMIND_FROM && minutes < REMIND_TO && mail) {
           const first = (await db.query(`insert into ops_heartbeats(name, at) values ($1, $2) on conflict (name) do nothing returning name`, [`digest_remind:${city}:${tomorrow}`, new Date(now).toISOString()])).rows.length;
           if (first) {
@@ -41,3 +67,6 @@ export async function runDigest(pool, { now = Date.now(), mail = null, env = {},
   } catch (e) { await db.query('rollback').catch(() => { }); throw e } finally { db.release() }
   return out;
 }
+
+// Cloudflare R2 绑定 → 本模块要的 {head, get, put}（绑定名 DIGESTS，见 notify-worker/wrangler.jsonc；不需要密钥）
+export const r2Store = b => ({ head: async k => !!(await b.head(k)), get: async k => { const o = await b.get(k); return o ? o.text() : null }, put: (k, v) => b.put(k, v, { httpMetadata: { contentType: 'application/json' } }) });

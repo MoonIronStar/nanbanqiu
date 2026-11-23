@@ -52,3 +52,4 @@ description: 做「每日球局海报 / 小红书球局推广图 / 黑板报」�
 - 方法：给所有者提「简化」方案前，先核对它是否真去掉了密钥 / 步骤，别凭印象承诺（11-22 曾说「不用碰任何密钥」，实际 PR 5 仍要 R2 令牌 + Resend 密钥）。
 - 11-22 PR 4 寻宝图：云容器连不上 OSM（Overpass / api.openstreetmap.org 被代理拒），只有 raw.githubusercontent.com 和 Natural Earth 能通；底图海岸先用维州郊区边界（`build_base.py`，CC BY），雅拉河 / CBD 格网手工核对，能联网时换 OSM 海岸 + 主干道。`page()` 必须传 `size='3:4'`（默认 4:5 会把 1440 高的图下方截成黑边）；所有者 11-22 定：D29 纸本 + D30 夜图为默认（`daily.py` 的 `SKINS` 两套都出），D31 球场地否决；另有 9 个大胆备选（`marketing/digest/proto/README.md`，推荐 B 球即地图、F 巨字）待以后深化。所有者嫌「背景色 / 思路大同小异」时，换构图和底色（荧光满版、球面地图、拼贴、等距、巨字）比换配色有效。
 - 下一步：PR 3 `marketing/digest/` 时刻表 + 精选模板 + fixture（小修）；PR 4 寻宝图。
+- 11-22 PR 5：R2 键 `<前缀>snapshots|results/<城市>/<日期>.json`、`posters/<城市>/<日期>/*.jpg`（键只能 ASCII，库里校验）；测试库发送程序 `DIGEST_PREFIX=staging/`（同桶隔离）；出图脚本 `ci_run.py`（`--test` 本地目录代替 R2）。所有者要做：建桶 `nbq-digests`、仓库 Secrets（R2_ENDPOINT / R2_BUCKET / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / RESEND_KEY / DIGEST_TO）、**先建桶再部署发送程序**（wrangler 绑定不存在会部署失败）。
