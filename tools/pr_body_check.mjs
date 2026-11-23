@@ -27,6 +27,8 @@ export function checkBody(body, files, { merge = false, created = '', now = null
     if (miss.length) bad.push(`「你来做」用到本 PR 才有的文件，没写「已同步到电脑」：${miss.join('、')}（先 bash tools/sync_files.sh --branch=<分支> ${miss.join(' ')}，写到电脑并 sync_verify.sh --branch 回读核对）`) }
   // 11-20（#465 D）：前台 + 较大风险 → 要写「真机怎么测：点哪几下、期望看到什么」（≥ 8 个字）；只管 11-22 起开的 PR，在途的不卡
   if (front && ticked(b, '较大风险') && Date.parse(created) >= Date.parse('2026-11-22T00:00:00Z') && !/真机怎么测\s*[:：]\s*\S[^\n]{7,}/.test(b)) bad.push('缺「真机怎么测：点哪几下、期望看到什么」一行（较大风险的前台改动，所有者按它在预览站测，不用猜）');
+  // 11-24（ADR 0019）：待所有者事项只登记在 docs/owner_todos.json；描述里写「待 @SMG562 / 待所有者」这类文字清单会过期（11-24 被纠正 3 次）→ 换成 owner-todo: <id>。只管 11-24 起开的 PR，在途的不卡
+  if (Date.parse(created) >= Date.parse('2026-11-24T00:00:00Z') && /待\s*@?SMG562|待所有者(?![：:]\s*无)|需要所有者(做|操作|手动)/.test(b) && !/owner-todo\s*[:：]\s*[a-z][\w-]+/.test(b)) bad.push('描述里有「待所有者」文字清单：改登记到 docs/owner_todos.json（id + 一行标题 + 核对方式），描述只写 owner-todo: <id>（所有者做完 AI 记回执，状态机器核对，见 ADR 0019）');
   if (!ticked(b, '(较大风险|小修小补)')) bad.push('风险类别没勾（较大风险 / 小修小补）');
   if (merge) {
     if (ticked(b, '较大风险') && has(b, '刷新后还在') && !ticked(b, '刷新后还在')) bad.push('真机项「刷新后还在」没勾');
