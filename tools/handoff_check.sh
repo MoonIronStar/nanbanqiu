@@ -13,7 +13,7 @@ if [ "${1:-}" = "--topic" ]; then
     数据库) echo "数据库自检卡：先读 docs/adr/0013-接口只加不改.md；迁移可重复运行、先加后删、先正式库跑再合前端；Actions db-parity 要 ✅；回滚见 出事处理手册.md §6；两个库：正式 nanbanqiu-au / 测试 nanbanqiu-staging；改 schema.sql 同时看 docs/测试库维护.md";;
     推送) echo "推送自检卡：推 main 由 .githooks/pre-push 管（本地 run_all --changed=origin/main 全绿 + 工作区干净）；跳过要 NBQ_UNTESTED=\"原因\"；每轮一次提交并推送、不 push --force；协作者只走 分支→PR（CONTRIBUTING.md）；新分支用 bash tools/new_branch.sh <名>";;
     合并) echo "合并自检卡：只用 bash tools/pr_merge.sh <PR号>（先 --check）；PR 先草稿、本地测过再 bash tools/pr_state.sh <号> ready；等 CI 用 bash tools/ci_wait.sh；合并后 bash tools/gate.sh <提交号> 三项绿才说「已上线」；规则看 docs/adr/0012-运营模式v2-减法.md；PR 归分支所属会话管（docs/协作分工.md §1b）";;
-    文档) echo "文档自检卡：先 node tools/doc_budget.mjs（预算只降不升，加一条删一条）；旧长段原文移到 docs/历史/（并在 进度记录_历史.md 索引补一行）；进度记录.md 只改长期事实；文档地图 docs/README.md；改文档 PR 描述要 @ 对方（pr-checklist）";;
+    文档) echo "文档自检卡：先 node tools/doc_budget.mjs（分档，只拦比 main 变大且越线）；超软线 --spill-plan 后一条 --spill 搬整节（搬不删，原处留指针）；进度记录旧段移到 docs/历史/（并在 进度记录_历史.md 索引补一行）；进度记录.md 只改长期事实；文档地图 docs/README.md；改文档 PR 描述要 @ 对方（pr-checklist）";;
     *) echo "用法：bash tools/handoff_check.sh --topic <前台|数据库|推送|合并|文档>（只印自检卡，不连 gh）"; [ -n "${2:-}" ] && exit 2;;
   esac
   exit 0
@@ -57,6 +57,7 @@ done | grep . || echo "  无"
   # 发布工程 T7：#65「本周」块里固定一行「**本周发布负责人**：负责人 X · 值守 Y · 复核 Z」；缺了 / 还是「待定」就提示
   ro=$(printf '%s\n' "$b65" | sed -n '/^## 本周/,/^---/p' | grep -m1 '本周发布负责人' | cut -c1-120); { [ -z "$ro" ] || printf '%s' "$ro" | grep -q '待定'; } && echo "── ⚠ 本周发布负责人没定：在 #65「本周」块写一行「**本周发布负责人**：负责人 X · 值守 Y · 复核 Z」" || echo "── $ro"
   node tools/weekly_metrics.mjs --drill 2>/dev/null   # 发布工程 T2：演练超期才打一行
+  node tools/doc_budget.mjs --brief 2>/dev/null   # ADR 0020：文档超软线才打一行（没事不出声）
   node tools/lib/owner_todo.mjs --brief 2>/dev/null || echo "── 待所有者事项：读不到（gh 未登录 / 被拦）；别从旧交接抄待办，先修好 gh"   # ADR 0019：机器核对，别抄清单
   echo "（要全貌：不带 --brief 再跑一次）"; exit 0
 fi
