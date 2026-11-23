@@ -42,6 +42,6 @@ export async function adminKit(name) {
       let r = await call(method, p, { body }); T(`${p} 没登录 → 401`, r.s === 401, r.s);
       r = await call(method, p, { body, cookie: as.owner, headers: { 'X-NBQ-Admin': '' } }); T(`${p} 不带 X-NBQ-Admin → 403 csrf`, r.s === 403 && r.j?.error === 'csrf', r);
     };
-    return { T, call, as, ids, user, q, one, su, dir: DIR, done, guards, login, mkAdmin, tick: ms => { clock += ms } };
+    return { T, call, as, ids, user, q, one, su, deps, dir: DIR, done, guards, login, mkAdmin, tick: ms => { clock += ms } };
   } catch (e) { await done(e) }
 }

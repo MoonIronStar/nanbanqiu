@@ -586,6 +586,19 @@ export const ROUTES = {
   // 查询参数：when（upcoming 未开始 / past 已过 / all，默认 upcoming）、status、q（发起人昵称 / 球场名 / 分享码）、offset（每页 50）。限城市的管理员只看自己城市。
   // 发起人用 left join：限城市的管理员看不到别的城市的用户行（行级安全），发起人在别的城市时球局照样列出、发起人显示「—」。
   // 私人球局（visibility = private）不给一句话备注和自填场地，只给「私人」标记；不给任何人的手机号 / 微信。权限 report.handle（运营 / owner）：只读角色库里看不到个人内容。
+  // 每日球局海报（ADR 0018 PR 6）：列表 + 下载。权限 digest.view（owner / operator）；图在私有 R2 桶（绑定 d.digests），键由库里按「这一行登记过的 posters/ 文件」给出，不接受调用方传键
+  'GET /admin/api/digests': { name: 'digests', perm: 'digest.view', run: (req, d, b, route) => authed(req, d, route, async db => ({ digests: (await db.query('select admin_digest_list(30) as j')).rows[0].j })) },
+  // 页面用 fetch（带 X-NBQ-Admin）取图再转成 blob 显示，不放宽跨站防护
+  'GET /admin/api/digests/file': { name: 'digests_file', perm: 'digest.view', run: async (req, d, b, route) => {
+    const sp = new URL(req.url).searchParams, city = sp.get('city') || '', date = sp.get('date') || '', name = sp.get('name') || '';
+    if (!/^[a-z]{2,12}$/.test(city) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^[A-Za-z0-9._-]{1,80}$/.test(name)) return fail(bad(), 'digests_file');
+    const r = await authed(req, d, route, async db => ({ key: (await db.query('select admin_digest_file($1, $2, $3) as k', [city, date, name])).rows[0].k }));
+    if (r.status !== 200) return r;
+    if (!d.digests) return send(503, { error: 'digests_unavailable' });
+    const o = await d.digests.get((await r.json()).key);
+    if (!o) return send(404, { error: 'not_found' });
+    return new Response(o.body, { status: 200, headers: { ...BASE_H, 'Content-Type': 'image/jpeg', 'Content-Disposition': `${sp.get('dl') === '1' ? 'attachment' : 'inline'}; filename="${name}"`, 'X-Content-Type-Options': 'nosniff' } });
+  } },
   'GET /admin/api/games': { name: 'games', perm: 'report.handle', run: (req, d, b, route) => {
     const sp = new URL(req.url).searchParams, q = (sp.get('q') || '').trim().slice(0, 40), st = sp.get('status') || '', when = sp.get('when') || 'upcoming', off = sp.get('offset') ?? '0';
     if ((st && !['open', 'full', 'cancelled', 'completed'].includes(st)) || !['upcoming', 'past', 'all'].includes(when) || !/^\d{1,6}$/.test(off)) return fail(bad(), 'games');
