@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # 落地一个 PR：收尾一条命令（11-09 起只管纯文档；11-23 扩成所有 PR，因为收尾提示原来停在「@所有者等审批」，见 逃逸缺陷.md 11-23）。
-#   bash tools/land_pr.sh <PR 号>
+#   bash tools/land_pr.sh <PR 号>           真落地：全绿就合并（输出首行「将合并」，11-24 起）
+#   bash tools/land_pr.sh <PR 号> --dry     只看检查、不动任何东西（不转 Ready、不合 main、不合并）；--check 是同义词
+#   （11-24 逃逸：以为 --check 只检查，实际被忽略、真合并了 → 现在认这两个旗标，别的旗标一律拒绝）
 # 流程：已合并→直接说 · 草稿→转 Ready（pr_state 核对描述）· 分支落后 main→合并 main 并推（纯文档 PR 或你正在这个分支上才做）·
 #   等 CI（ci_wait）→ 复查 pr_merge --check，只在「还没跑完」时再等 → 全 ✅ 就用最新 main 上的 pr_merge.sh 合并 → 回帖「已合并」。
 # 只有红线 / 要独立复核 / 4 类单向门（ADR 0012）才停下：自动发「交接」@ 所有者（写明卡在哪），不用另发；CI 红 / 描述没过 → 打印原因，退出 1，自己修了再跑。
 # 为什么在最新 main 上跑 pr_merge.sh：旧分支上的旧脚本会把文档 PR 判成要跑测试，白烧 Actions（逃逸缺陷 11-09）。
-set -u; N="${1:?用法：bash tools/land_pr.sh <PR 号>}"; R=SMG562/nanbanqiu; cd "$(dirname "$0")/.."
+set -u; N=""; DRY=0
+for a in "$@"; do case "$a" in --dry|--check) DRY=1;; -*) echo "❌ 不认识的旗标：$a（只有 --dry / --check：只检查不合并）"; exit 2;; *) [ -z "$N" ] && N="$a" || { echo "❌ 多余参数：$a"; exit 2; };; esac; done
+[ -n "$N" ] || { echo "用法：bash tools/land_pr.sh <PR 号> [--dry]"; exit 2; }
+R=SMG562/nanbanqiu; cd "$(dirname "$0")/.."
 # 整个脚本包进函数：中途 checkout 到别的分支会换掉本文件，bash 是边读边执行的，不包起来会读到新文件的内容
 main() {
 read -r ST MG DR REF SHA < <(gh api "repos/$R/pulls/$N" --jq '[.state,(.merged|tostring),(.draft|tostring),.head.ref,.head.sha]|join(" ")') || { echo "❌ 读不到 PR #$N"; exit 1; }
@@ -13,6 +18,14 @@ read -r ST MG DR REF SHA < <(gh api "repos/$R/pulls/$N" --jq '[.state,(.merged|t
 [ "$ST" = open ] || { echo "❌ #$N 已关闭，没合并"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "❌ 工作区有没提交的改动，先处理"; exit 1; }
 START=$(git rev-parse --abbrev-ref HEAD); back() { git checkout -q "$START" 2>/dev/null || true; }
+if [ "$DRY" = 1 ]; then   # 只检查：全程只读（fetch + 在 landing 上跑 pr_merge --check），不转 Ready、不推、不合并
+  echo "🔎 --dry：只检查，不会合并 #$N"
+  git fetch -q origin main; git checkout -q -B landing origin/main
+  OUT=$(bash tools/pr_merge.sh "$N" --check 2>&1); back; printf '%s\n' "$OUT" | tail -15
+  if printf '%s\n' "$OUT" | grep -q '^❌'; then echo "→ 现在不会合并（见上面的 ❌）"; exit 1; fi
+  echo "→ 检查全绿：去掉 --dry 再跑就会真合并"; exit 0
+fi
+echo "▶ 将合并 #$N（真落地，全绿就合；只想看检查用 --dry）"
 if [ "$DR" = true ]; then bash tools/pr_state.sh "$N" ready || { echo "❌ 转 Ready 没过（见上），修好再跑"; exit 1; }; fi
 NON=$(gh api "repos/$R/pulls/$N/files" --paginate --jq '.[].filename' | grep -v '\.md$' || true)
 git fetch -q origin main "$SHA"

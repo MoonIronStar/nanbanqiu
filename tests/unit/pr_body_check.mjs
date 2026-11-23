@@ -1,5 +1,5 @@
 // PR 描述核对：入口清单必填、真机两项合并时必须已勾
-import { checkBody } from '../../tools/pr_body_check.mjs';
+import { checkBody, addedLines } from '../../tools/pr_body_check.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x ? ' ' + JSON.stringify(x) : '')) };
 const TBL = '## 入口清单\n| 入口 | 写服务器 | 读回 | 测试 |\n|---|---|---|---|\n| 球员卡点印象 | 是 PUT recap | /api/me/after | real_after |\n';
 const RISK = '- [x] 较大风险　- [ ] 小修小补\n', HW = '- [ ] 真机：刷新后还在\n- [ ] 真机：换设备 / 换浏览器登录同一账号还在\n- [ ] 前台改动：真机在预览站看过画面\n', HW_OK = HW.replace(/\[ \]/g, '[x]');
@@ -56,4 +56,15 @@ T('新 PR 写「需要所有者手动…」→ 不过', otBad('需要所有者�
 T('写了 owner-todo: <id> → 过', !otBad('待所有者见 owner-todo: digest-r2-bucket\n'));
 T('「待所有者：无」→ 过', !otBad('待所有者：无\n'));
 T('在途 PR（11-23 开的）不卡', !checkBody('待 @SMG562：① 建桶\n' + SM, [], { created: OLD23 }).some(x => /owner-todo/.test(x)));
+// 11-24：文档里新增的「待所有者」文字清单也拦（扩到 PR 改动的 .md）
+const mdBad = (md, created = NEW24) => checkBody(SM, Object.keys(md), { created, md }).some(x => /文档里新增/.test(x));
+T('新 PR 的 .md 新增「待所有者」清单 → 不过', mdBad({ 'docs/排期草案.md': ['## 待所有者', '- 建桶'] }));
+T('.md 新增「待 @SMG562」→ 不过', mdBad({ '排期草案_2026-11-22.md': '待 @SMG562：① 建桶\n' }));
+T('.md 行里写了 owner-todo / owner_todos → 过', !mdBad({ 'docs/x.md': ['待所有者事项只登记在 docs/owner_todos.json'] }) && !mdBad({ 'docs/x.md': ['待所有者见 owner-todo: a-b'] }));
+T('.md「待所有者：无」→ 过', !mdBad({ 'docs/x.md': ['待所有者：无'] }));
+T('规则类文档（ADR / 技能 / CLAUDE.md）豁免', !mdBad({ 'docs/adr/0019-x.md': ['待所有者要登记'], '.claude/skills/a/SKILL.md': ['待所有者'], 'CLAUDE.md': ['待所有者'] }));
+T('非 .md（.json / .mjs）不查', !mdBad({ 'docs/owner_todos.json': ['待所有者'], 'tools/a.mjs': ['待所有者'] }));
+T('在途 PR（11-23 开的）.md 不卡', !mdBad({ 'docs/x.md': ['待所有者：建桶'] }, OLD23));
+T('不传 md = 不查', !checkBody(SM, ['docs/x.md'], { created: NEW24 }).some(x => /文档里新增/.test(x)));
+T('addedLines 只取新增行、去掉 +++ 头', JSON.stringify(addedLines('--- a\n+++ b\n@@\n-旧\n+新\n 上下文')) === '["新"]');
 console.log(`\npr_body_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
