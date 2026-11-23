@@ -90,7 +90,9 @@ if (isMain) {
   if (cmd === 'check' && src) {
     const tmp = src + '.chk'; try { await decryptFile(src, tmp, process.env.NBQ_BACKUP_KEY); const n = execFileSync(bin('pg_restore', pgbin), ['-l', tmp], { maxBuffer: 64 << 20 }).toString().split('\n').filter(l => l && !l.startsWith(';')).length; console.log('check_entries', n); process.exit(n > 50 ? 0 : 1) } finally { fs.rmSync(tmp, { force: true }) }
   }
-  if (cmd !== 'drill' || !src || !dst) { console.log('用法：node server/ops/backup.mjs drill <源库连接串> <演练库连接串>（环境变量 NBQ_BACKUP_KEY、NBQ_PGBIN；本机演练从 Supabase 源库恢复加 NBQ_RESTORE_SKIP_PLATFORM=1）；另有 dump <库连接串> <输出文件> 与 check <备份文件>'); process.exit(2) }
+  // 从备份文件恢复到指定库（R2 下载的 .nbqb → 本机演练库 / 真出事的新库）。本机演练加 NBQ_RESTORE_SKIP_PLATFORM=1；目标是 Supabase 时拒绝跳过平台对象
+  if (cmd === 'restore' && src && dst) { const rs = await restore(src, dst, process.env.NBQ_BACKUP_KEY, { pgbin, skipPlatform: process.env.NBQ_RESTORE_SKIP_PLATFORM === '1', logFile: path.join(os.tmpdir(), `nbq-restore-${Date.now()}.log`) }); console.log('restore_done', JSON.stringify(rs)); process.exit(rs?.app_roles_missing?.length ? 1 : 0) }
+  if (cmd !== 'drill' || !src || !dst) { console.log('用法：node server/ops/backup.mjs drill <源库连接串> <演练库连接串>（环境变量 NBQ_BACKUP_KEY、NBQ_PGBIN；本机演练从 Supabase 源库恢复加 NBQ_RESTORE_SKIP_PLATFORM=1）；另有 dump <库连接串> <输出文件>、check <备份文件>、restore <备份文件> <目标库连接串>'); process.exit(2) }
   const { default: pg } = await import('pg');
   const r = await drill({ pg, source: src, target: dst, key: process.env.NBQ_BACKUP_KEY, pgbin, skipPlatform: process.env.NBQ_RESTORE_SKIP_PLATFORM === '1' });
   process.exit(r.ok ? 0 : 1);
