@@ -18,6 +18,10 @@
   // iOS Safari：点键盘右下角确认拼音时，compositionend 先触发、随后才来一个 isComposing=false 的 Enter（11-05 真机复现：确认拼音就把邀约发出去了）。
   // 所以光看 isComposing 不够：刚结束拼写 400ms 内的 Enter 一律当成「确认拼音」，什么都不做（键盘也不收）。
   let ceAt=0;document.addEventListener('compositionend',()=>{ceAt=Date.now()},true);
+  /* 关弹层：里面的输入框先失焦、外壳放开键盘模式（11-24：以前关了弹层输入框还留着焦点，键盘不收、外壳还缩在键盘上方；卡片下滑被外壳下沿裁住，露出一块灰底）。
+     所有「关一层」的出口（closeSheet / 场边发布页）都走这里，不要各写各的。 */
+  window.nbqLayerLeave=root=>{const a=document.activeElement,inside=!!root&&!!a&&root.contains(a)&&/^(INPUT|TEXTAREA)$/.test(a.tagName);if(inside)a.blur();   // 点遮罩时浏览器可能已先让输入框失焦，所以「键盘模式还开着」也算
+  if((inside||document.querySelector('.device.kb'))&&window.nbqKbHold)window.nbqKbHold(560)};
   window.nbqImeEnter=e=>!!(e.isComposing||e.keyCode===229||Date.now()-ceAt<400);
   document.addEventListener('keydown',e=>{const el=e.target;if(e.key!=='Enter'||e.defaultPrevented||window.nbqImeEnter(e)||!isLine(el)||!inLayer(el))return;
     e.preventDefault();const sel=el.dataset.enter;el.blur();
