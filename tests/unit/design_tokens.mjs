@@ -104,6 +104,23 @@ for (const [fg, bg, min, why] of B.contrast) for (const [end, V] of [['手机', 
   T('场边：没有手写的低对比度浅灰文字色（用 --mut / --dim）', !bad.length, bad);
 }
 
+// ---- ⑦ 场边照片卡：图上的白字在「很亮的照片」上也要 ≥ 4.5:1（11-24 线上实看：亮黄底图上白字几乎融掉）----
+// 白字相对亮度 1，要 4.5:1 → 背景相对亮度 ≤ (1.05/4.5) - 0.05 ≈ 0.183。照片按「很亮」取 L=0.8（浅色墙 / 天空 / 亮黄底）；
+// 黑色遮罩 alpha=a 近似让亮度乘 (1-a)^2.2。文字落在卡片下部，取 60% 高度处的遮罩强度（取第一段竖向渐变：180deg 的那条）。
+{
+  const raw = read('src/shared/side/0010-开头.js'), css = (raw.match(/const SB_CSS="([\s\S]*?)";\nconst SB_SVG/) || [])[1] || '';
+  const alphaAt = (decl, pct) => {   // decl = 'linear-gradient(180deg,rgba(r,g,b,a) 20%,rgba(...) 60%,rgba(...))' 的括号内容
+    const stops = [...decl.matchAll(/rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*([\d.]+)\s*\)(?:\s+([\d.]+)%)?/g)].map(m => ({ a: +m[1], p: m[2] === undefined ? null : +m[2] }));
+    if (!stops.length) return null; if (stops[0].p === null) stops[0].p = 0; if (stops[stops.length - 1].p === null) stops[stops.length - 1].p = 100;
+    for (let i = 0; i < stops.length; i++) if (stops[i].p === null) { let j = i; while (stops[j].p === null) j++; const p0 = stops[i - 1].p, p1 = stops[j].p; for (let k = i; k < j; k++) stops[k].p = p0 + (p1 - p0) * (k - i + 1) / (j - i + 1); }
+    if (pct <= stops[0].p) return stops[0].a; for (let i = 1; i < stops.length; i++) if (pct <= stops[i].p) { const s = stops[i - 1], e = stops[i]; return s.a + (e.a - s.a) * (pct - s.p) / (e.p - s.p || 1) }
+    return stops[stops.length - 1].a; };
+  const need = 1 - Math.pow(((1.05 / 4.5) - 0.05) / 0.8, 1 / 2.2);   // 需要的最小遮罩 alpha（≈0.5）
+  const rules = [...css.matchAll(/(\.pc \.bg::after|\.ln\.pc \.bg:has\(\.tn\.am\)::after)\{[^}]*?background:\s*(linear-gradient\(180deg,[^;}]*?\))(?=,|;|\})/g)];
+  T('场边照片卡：找得到两条遮罩规则（普通 / 环境光版）', rules.length === 2, rules.map(r => r[1]));
+  for (const r of rules) { const a = alphaAt(r[2], 60); T(`场边照片卡 ${r[1]}：60% 高度处遮罩 ≥ ${need.toFixed(2)}（白字在亮图上 ≥ 4.5:1）`, a !== null && a >= need - 0.005, { a, need }); }
+}
+
 // ---- ④ 文档里的路径必须存在 ----
 const dir = path.join(ROOT, 'docs', 'design');
 for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.md'))) {
