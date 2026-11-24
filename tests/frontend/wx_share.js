@@ -15,7 +15,7 @@ const FAKE = '2026-10-14T13:10:00+11:00';
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
     await pg.goto('https://nanbanqiu.test/'); await pg.settle(600);
     // ① 前台文案和服务端逐个一致
-    const rows = await pg.evaluate(() => GAMES.filter(g => g.share_code).map(g => { const c = api.get(g.id); return c && c.host && { rec: { code: g.share_code, o: dOff(c.start), t: hm(c.start), v: c.v.short, type: c.game_type, spots: c.spots, lvl: lvl(c), host: c.host.name, hu: f1(c.host.ntrp) }, title: ogTitle(c), desc: ogDesc(c) } }).filter(Boolean));
+    const rows = await pg.evaluate(() => GAMES.filter(g => g.share_code).map(g => { const c = api.get(g.id); return c && c.host && { rec: { code: g.share_code, o: dOff(c.start), t: hm(c.start), v: c.v.short, type: c.game_type, spots: c.spots, lvl: lvl(c), host: c.host.name, hu: c.host.ntrp == null ? '' : f1(c.host.ntrp), closed: gClosed(c) }, title: ogTitle(c), desc: ogDesc(c) } }).filter(Boolean));
     const bad = rows.filter(r => r.title !== card.ogTitle(r.rec, new Date(FAKE)) || r.desc !== card.ogDesc(r.rec));
     T(`${f} 前台和服务端的卡片标题 / 描述逐个一致（${rows.length} 个球局）`, rows.length > 30 && bad.length === 0, bad.slice(0, 2));
     if (!W) {
