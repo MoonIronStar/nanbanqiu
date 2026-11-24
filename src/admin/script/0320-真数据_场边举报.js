@@ -1,7 +1,7 @@
 /* =====================================================================
  * 真数据 · 待审核页的「场边举报」（#27 第 4 步）。接在举报队列（0290 realReviewPage）下面。
  *   一行 = 一条被举报的发布 / 回复（多条举报合并）；操作：隐藏（填理由，同时把这条的举报都标成已处理）· 不用处理（都标成已忽略）· 恢复显示。
- *   照片：前台还没有照片存储，只显示「几张待审」，不给看不见图的审核按钮。
+ *   照片：这里只显示「几张待审」；照片本身的审核（看图、保留 / 拿掉）在上面的「场边照片待审核」卡（0325）。
  * ===================================================================== */
 const SQ={items:null,err:null,loading:false,loadedAt:0,busy:new Set()};
 const SQ_RC={harass:'骚扰或冒犯',photo:'不当照片',fraud:'虚假交易',other:'其他'};
@@ -26,7 +26,7 @@ function sqCard(){if(SQ.items===null&&!SQ.err&&!SQ.loading)sqLoad();else if(!SQ.
     <td><div class="rowacts">${acts}${x.open?`<button class="btn sm" data-sq="dismiss" ${a}${b}>不用处理</button>`:''}</div></td></tr>`};
   return `<div class="card">${head}${SQ.err?`<p class="cap" style="color:var(--crit)">${esc(SQ.err)}（下面是上次读到的）</p>`:''}
   ${SQ.items.length?`<table><thead><tr><th>类型</th><th>内容</th><th>举报</th><th></th></tr></thead><tbody>${SQ.items.map(row).join('')}</tbody></table>`:'<div class="empty">场边还没有举报 ✓</div>'}
-  <p class="cap">隐藏要写理由；隐藏后作者自己的相册里还看得到，别人看不到，这条内容上的举报一并标成已处理。照片审核等照片存储上线后在这里显示缩略图。</p></div>`}
+  <p class="cap">隐藏要写理由；隐藏后作者自己的相册里还看得到，别人看不到，这条内容上的举报一并标成已处理。照片本身在上面「场边照片待审核」里审。</p></div>`}
 if(NBQ_MODE==='real'){const _rv=REAL_PAGES.review;REAL_PAGES.review=()=>_rv()+sqCard();
   REAL_RESET.push(()=>{Object.assign(SQ,{items:null,err:null,loading:false,loadedAt:0});SQ.busy.clear()});
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-sq]');if(!b||b.disabled)return;const k=b.dataset.sq,t={kind:b.dataset.kind,id:b.dataset.kind==='reply'?+b.dataset.id:b.dataset.id};
