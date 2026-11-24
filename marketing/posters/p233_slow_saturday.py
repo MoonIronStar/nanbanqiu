@@ -3,7 +3,7 @@ from mx import copy
 
 META = dict(
     id=233, slug='slow-saturday', title='星期六上午。', lines=['有的人收藏球拍。', '有的人收藏', '星期六上午。'],
-    style=['极简', '排版', '静物', '暖光'], tone='亮色', demo=False,
+    style=['慢球', '极简', '排版', '静物', '暖光'], tone='亮色', demo=False,
     concept='一张撕历的星期六：南伴绿抬头、一个大大的 8:00，旁边落着一颗球。收藏的不是东西，是一个固定的上午。',
     use='慢球系列 · 04；周末固定球局 / 找固定球友',
 )
@@ -21,5 +21,5 @@ def svg():
          f'<text x="560" y="960" text-anchor="middle" font-family="{SANS}" font-weight="500" font-size="30" letter-spacing="14" fill="#6A7A70">AM</text>',
          '<rect x="440" y="1000" width="240" height="4" rx="2" fill="#176B4D" opacity=".5"/>',
          ball('a', 790, 1030, 56)]
-    copy(p, 4, META['lines'], ink='#14231B', sub_c='#2B3A3A', mark_c='#F7EBD6', y=200, size=62, lh=96)
+    copy(p, 4, META['lines'], total=4, ink='#14231B', sub_c='#2B3A3A', mark_c='#F7EBD6', y=200, size=62, lh=96)
     return page(''.join(p))

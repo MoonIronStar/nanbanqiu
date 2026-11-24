@@ -3,7 +3,7 @@ from mx import copy
 
 META = dict(
     id=230, slug='slow-out', title='球不会一直进。', lines=['球不会一直进，', '人会一直成长。'],
-    style=['极简', '排版', '静物'], tone='深色', demo=False,
+    style=['慢球', '极简', '排版', '静物'], tone='深色', demo=False,
     concept='俯拍的南伴绿场地，一条白色底线，一颗球刚落在线外、留下一道轻轻的弧线。出界不是结局，字交代了后半句。',
     use='慢球系列 · 01；新手心态 / 输球后的第二天',
 )
@@ -19,5 +19,5 @@ def svg():
          '<ellipse cx="760" cy="1056" rx="110" ry="20" fill="#04120C" opacity=".4" filter="url(#bl14)"/>',
          '<path d="M180 470 Q520 300 740 996" stroke="#F4EED8" stroke-width="3" stroke-dasharray="3 16" stroke-linecap="round" fill="none" opacity=".7"/>',
          ball('a', 760, 996, 62)]
-    copy(p, 1, META['lines'])
+    copy(p, 1, META['lines'], total=4)
     return page(''.join(p))

@@ -3,7 +3,7 @@ from mx import copy
 
 META = dict(
     id=231, slug='slow-calm', title='不着急。', lines=['真正的高手，', '都有一种不着急。'],
-    style=['极简', '排版', '静物'], tone='亮色', demo=False,
+    style=['慢球', '极简', '排版', '静物'], tone='亮色', demo=False,
     concept='奶油色的天，一道南伴绿的地平线，一颗球安静地停在线上，影子很淡。球是静的，字是慢的。',
     use='慢球系列 · 02；心态 / 发球前的深呼吸',
 )
@@ -16,5 +16,5 @@ def svg():
          '<rect x="0" y="900" width="1080" height="450" fill="url(#g231)"/>',
          '<ellipse cx="560" cy="912" rx="150" ry="14" fill="#04120C" opacity=".35" filter="url(#bl14)"/>',
          ball('a', 540, 760, 140)]
-    copy(p, 2, META['lines'], ink='#14231B', sub_c='#2B3A3A', mark_c='#F7EBD6')
+    copy(p, 2, META['lines'], total=4, ink='#14231B', sub_c='#2B3A3A', mark_c='#F7EBD6')
     return page(''.join(p))

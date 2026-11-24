@@ -1,6 +1,6 @@
 // 所有者待办登记表（tools/lib/owner_todo.mjs，ADR 0019）：判定是纯函数，不碰网络。用 11-24 的真实事故当用例：做完的事不能再被报成待办。
 import fs from 'node:fs';
-import { evaluate, render, ackTag, PROBE_RE } from '../../tools/lib/owner_todo.mjs';
+import { evaluate, render, ackTag, PROBE_RE, jobKey } from '../../tools/lib/owner_todo.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const NOW = Date.parse('2026-11-24T06:00:00Z'), st = (items, F) => Object.fromEntries(evaluate(items, F, NOW).map(r => [r.id, r.state]));
 const reg = JSON.parse(fs.readFileSync(new URL('../../docs/owner_todos.json', import.meta.url), 'utf8'));
@@ -33,6 +33,13 @@ T('前置做完 = 待办', st(dep, { prs: { 9: { merged: true, at: 'x' } } }).fl
 const job = [{ id: 'bk', title: 'b', verify: { kind: 'job_ok', workflow: 'smoke.yml', job: 'backup' } }];
 T('作业成功 = 已做', st(job, { jobs: { 'smoke.yml/backup': { run: 5, at: 'x' } } }).bk === 'done');
 T('作业近期没成功 = 待办', st(job, { jobs: { 'smoke.yml/backup': null } }).bk === 'open');
+// 备份新鲜度监控（backup-fresh）：只认定时触发的成功，超过 maxHours 没有就亮成待办（11-23 17:00 之前定时备份一次都没触发过，手动那次不算）
+const fresh = [{ id: 'bf', title: 'b', who: 'ai', verify: { kind: 'job_ok', workflow: 'smoke.yml', job: 'backup', event: 'schedule', maxHours: 26 } }];
+T('jobKey 带 event', jobKey(fresh[0].verify) === 'smoke.yml/backup@schedule' && jobKey(job[0].verify) === 'smoke.yml/backup');
+T('定时成功且在 26 小时内 = 已做', st(fresh, { jobs: { 'smoke.yml/backup@schedule': { run: 7, at: '2026-11-24T00:59:00Z' } } }).bf === 'done');
+T('定时成功但超过 26 小时 = 待办（备份断了）', st(fresh, { jobs: { 'smoke.yml/backup@schedule': { run: 7, at: '2026-11-22T00:59:00Z' } } }).bf === 'open');
+T('没有定时成功 = 待办；读不到 = 未核对', st(fresh, { jobs: { 'smoke.yml/backup@schedule': null } }).bf === 'open' && st(fresh, { jobs: {} }).bf === 'unknown');
+T('手动那条不算定时（用另一个 key）', st(fresh, { jobs: { 'smoke.yml/backup': { run: 9, at: '2026-11-24T05:00:00Z' } } }).bf === 'unknown');
 
 
 // ⑦ 探针：全 true = 已做；有 false = 待办（点名缺什么）；null / 读不到 = 未核对，不当待办
