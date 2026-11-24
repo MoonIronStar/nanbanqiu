@@ -32,13 +32,13 @@ try {
   r = await F(P1, 0, as.viewer); T('看图：只读 → 403', r.s === 403, r.s);
   r = await F(P1, 2); T('看图：已通过的（不是待审）→ 404', r.s === 404, r.s);
   r = await F(PS, 0); T('看图：别的城市的（限墨尔本的看悉尼）：运营不限城市可看；限悉尼的看墨尔本 → 404', r.s === 200 && (await F(P1, 0, as.syd)).s === 404);
-  r = await F('not-a-uuid', 0); T('看图：id 格式不对 → 400', r.s === 400, r.s);
-  r = await F(P1, 7); T('看图：idx 越界 → 400', r.s === 400, r.s);
+  r = await F('not-a-uuid', 0); T('看图：id 格式不对 → 422', r.s === 422, r.s);
+  r = await F(P1, 7); T('看图：idx 越界 → 422', r.s === 422, r.s);
   const keep = K.deps.photos; K.deps.photos = null; r = await F(P1, 0); T('看图：没绑桶 → 503', r.s === 503 && r.j.error === 'photos_unavailable', r); K.deps.photos = keep;
 
   r = await R({ post: P1, idx: 0, action: 'keep' }, as.viewer); T('审核：只读 → 403', r.s === 403, r.s);
-  r = await R({ post: P1, idx: 0, action: 'x' }); T('审核：action 不对 → 400', r.s === 400, r.s);
-  r = await R({ post: P1, idx: '0', action: 'keep' }); T('审核：idx 不是整数 → 400', r.s === 400, r.s);
+  r = await R({ post: P1, idx: 0, action: 'x' }); T('审核：action 不对 → 422', r.s === 422, r.s);
+  r = await R({ post: P1, idx: '0', action: 'keep' }); T('审核：idx 不是整数 → 422', r.s === 422, r.s);
   r = await R({ post: P1, idx: 1, action: 'remove' }, as.syd); T('审核：限悉尼的处理墨尔本的 → 404，库和文件都没动', r.s === 404 && (await one(`select review from sb_photos where post_id=$1 and idx=1`, [P1])).review === 'blurred' && gone.length === 0, r.s);
 
   r = await R({ post: P1, idx: 0, action: 'keep' }); T('保留 → 200，改成 ok，不删文件', r.s === 200 && r.j.ok === true && r.j.files_deleted === undefined && (await one(`select review from sb_photos where post_id=$1 and idx=0`, [P1])).review === 'ok' && mem.has(key(0, A, 1)), r);
