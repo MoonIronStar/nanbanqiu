@@ -11,7 +11,7 @@ confirm: 改为男生？ | 改为男生后，不能再改回女生 | 确认返�
 reopen: 性别 | 只用于女生局，不会显示在球员卡上 | 女生 | 男生 | 已经改过一次，不能再改为女生 | 关闭 || ME.gender=m
 pick f locked: 性别 | 只用于女生局，不会显示在球员卡上 | 女生 | 男生 | 已经改过一次，不能再改为女生 | 关闭 || ME.gender=m
 womenOK false li 性别
-男生 · 只用于女生局
+男生
 btn 分享到朋友圈 disabled=false
 toast 文案已复制，截图即可分享
 web rows 0

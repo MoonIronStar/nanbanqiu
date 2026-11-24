@@ -98,14 +98,14 @@ function renderPop(){const p=$('#pop');
 function togglePop(force){const p=$('#pop'),show=force??!p.classList.contains('show');if(show&&!p.classList.contains('show'))UI.popTab=ME&&chatUnread()&&!nrBadgeN()?'chat':'ntf';p.classList.toggle('show',show);if(show)renderPop()}
 /* 头像菜单 = 账号中心：身份 → 我的东西 → 设置 → 帮助 → 退出。顶部标签只剩 发现球局 / 我的球局 / 场边 */
 function toggleUmenu(){const m=$('#umenu');
-  const s=ME?stats(ME.id):null,it=(a,ic,t,sub,attr='data-a')=>`<button ${attr}="${a}"><svg><use href="#${ic}"/></svg><span class="um-t">${t}${sub?`<small>${sub}</small>`:''}</span></button>`;
+  const s=ME?stats(ME.id):null,it=(a,ic,t,attr='data-a')=>`<button ${attr}="${a}"><svg><use href="#${ic}"/></svg>${t}</button>`;
   m.innerHTML=(ME?`<div class="um-hd">${av(ME)}<span class="um-n"><b>${esc(cardName(ME))}</b><small>${JOURNEY[s.lv].e} Lv${s.lv+1} ${LV[s.lv][1]}</small></span></div>`:'')
-    +it('myCard','i-card','我的球员卡','查看 · 分享 · 个性化')
-    +it('me','i-user','资料与装备','Club · 球拍 · UTR · 常一起打','data-tab')
+    +it('myCard','i-card','我的球员卡')
+    +it('me','i-user','资料与装备','data-tab')
     +it('sbAlbum','i-side','我发布的场边')
-    +'<hr>'+it('settings','i-gear','设置','提醒 · 隐私 · 屏蔽名单')
+    +'<hr>'+it('settings','i-gear','设置')
     +'<hr>'+it('safety','i-shield','安全须知')+it('contact','i-mail','联系我们 / 举报')
-    +'<hr>'+`<button data-a="logout" class="um-out"><svg><use href="#i-out"/></svg><span class="um-t">退出登录</span></button>`;
+    +'<hr>'+`<button data-a="logout" class="um-out"><svg><use href="#i-out"/></svg>退出登录</button>`;
   m.classList.toggle('show')}
 function enablePush(){toast('提醒只推送到手机，用手机打开南伴球开启')}   // 11-03 你定的：电脑端不推送
 

@@ -28,7 +28,6 @@
 .umenu .um-hd{display:flex;align-items:center;gap:12px;padding:10px 12px 12px;margin-bottom:2px;border-bottom:1px solid var(--line2)}
 .umenu .um-hd .av{width:44px;height:44px;flex:none}.umenu .um-hd .av svg{width:100%;height:100%}
 .umenu .um-n{display:flex;flex-direction:column;gap:2px;min-width:0}.umenu .um-n b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.umenu .um-n small{font-size:12.5px;color:var(--mut)}
-.umenu button .um-t{display:flex;flex-direction:column;gap:1px;min-width:0}.umenu button .um-t small{font-size:12px;color:var(--mut);font-weight:400}
 .umenu button svg{flex:none}.umenu .um-out,.umenu .um-out svg{color:#B42318}
-.pop-seg{flex:1;max-width:240px}.pop-h .btn-link{white-space:nowrap}.pop-chat{padding:6px}.pop-chat .cx-list{border-radius:12px}.pop-chat .empty{padding:30px 16px}
+.pop-seg{flex:1}.pop-h .btn-link{white-space:nowrap}.pop-chat{padding:6px}.pop-chat .cx-list{border-radius:12px}.pop-chat .empty{padding:30px 16px}
 button.me[data-a=umenu].on{box-shadow:0 0 0 3px rgba(23,107,77,.12)}

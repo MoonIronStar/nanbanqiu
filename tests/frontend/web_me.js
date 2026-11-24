@@ -33,6 +33,7 @@ T('我的球局：中栏还是时间轴',/我的球局/.test(await E(()=>documen
 await pg.click('#colL .minesum [data-tab="me"]');await pg.settle(300);
 T('点「编辑资料」进「资料与装备」页（不占顶部标签）',await E(()=>UI.tab==='me'&&![...document.querySelectorAll('#tabs .on')].length));
 // 「我的」：资料栏居中；设置不再堆在这里，收进右上角齿轮（#134 P2）
+T('资料与装备：不再重复放球员卡（球员卡在头像菜单里）',!(await has('#colL .pc')));
 for(const s of ['.mycard','[data-a="editClubs"]'])T('资料与装备：有 '+s,await has('#colL '+s));
 T('资料与装备：不再有齿轮（设置在头像菜单）',!(await has('#colL [data-a="settings"]')));
 for(const s of ['[data-em="settings"]','[data-sx="gender"]','[data-a="blocklist"]','[data-a="safety"]','[data-a="logout"]'])T('我的：设置项已收进齿轮，这里没有 '+s,!(await has('#colL '+s)));
