@@ -22,10 +22,11 @@ function renderMe(){
   ${utSectionHTML('pwa')}
   ${rkSectionHTML('pwa')}
   ${partnersHTML()}
-  <div class="group" style="margin-top:14px"><button class="li" data-a="sbAlbum"><span class="ico sb"><svg><use href="#i-side"/></svg></span><span class="v">我发布的场边</span><svg class="ch"><use href="#i-ch"/></svg></button></div>
+  <div class="sec-t">更多</div><div class="group"><button class="li" data-a="sbAlbum"><span class="ico sb"><svg><use href="#i-side"/></svg></span><span class="v">我发布的场边</span><svg class="ch"><use href="#i-ch"/></svg></button>
+    <button class="li" data-a="settings"><span class="ico" style="background:#667085"><svg><use href="#i-gear"/></svg></span><span class="v">设置<small>提醒 · 隐私 · 屏蔽名单 · 帮助</small></span><svg class="ch"><use href="#i-ch"/></svg></button></div>
   ${PUSH.enabled||ENV==='wechat'?'':`<div class="group" style="margin-top:14px"><button class="li" data-a="nrSet"><span class="ico" style="background:#E5484D"><svg><use href="#i-bell"/></svg></span><span class="v">通知未开启</span><svg class="ch"><use href="#i-ch"/></svg></button></div>`}`;
 }
-// 设置子页（#134 P2）：原来堆在「我的」里的设置，收进右上角齿轮
+// 设置子页（#134 P2）：设置收进「我的」页底部的「设置」行（顶部只留一个消息铃铛）
 function settingsHTML(){return `<h3 class="sh-t">设置</h3>
   <div class="group">
     <button class="li" data-a="nrSet"><span class="ico" style="background:#E5484D"><svg><use href="#i-bell"/></svg></span><span class="v">提醒方式<small>${PUSH.enabled?'已开启':ENV==='wechat'?'微信内不可用':'未开启'}</small></span>${PUSH.enabled?'<span class="pill p-green">已开启</span>':'<svg class="ch"><use href="#i-ch"/></svg>'}</button>

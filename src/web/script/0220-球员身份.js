@@ -11,7 +11,7 @@ function profileHTML(){
   const s=stats(ME.id),freq={};api.mine().filter(c=>c.past&&(c.mine==='approved'||c.isHost)).forEach(c=>freq[c.venue_id]=(freq[c.venue_id]||0)+1);
   const often=Object.entries(freq).filter(([id])=>!myClubIds().includes(id)).sort((a,b)=>b[1]-a[1]).slice(0,2);
   const pct=s.next?Math.round((s.points-LV[s.lv][0])/(s.next[0]-LV[s.lv][0])*100):100;
-  return `<div class="mehd"><b>我的</b><button class="gear" data-a="settings" aria-label="设置"><svg><use href="#i-gear"/></svg></button></div><div class="card mycard" data-a="myCard"><div style="width:212px;height:304px;overflow:hidden"><div style="transform:scale(.7067);transform-origin:top left">${playerCard(ME.id)}</div></div>
+  return `<div class="mehd"><b>资料与装备</b><small>球员卡 · Club · 球拍 · UTR · 球友；提醒和隐私在头像菜单的「设置」里</small></div><div class="card mycard" data-a="myCard"><div style="width:212px;height:304px;overflow:hidden"><div style="transform:scale(.7067);transform-origin:top left">${playerCard(ME.id)}</div></div>
     <div class="lvline"><div style="display:flex;justify-content:space-between;align-items:center"><b>${JOURNEY[s.lv].e} Lv${s.lv+1} ${LV[s.lv][1]}</b><button class="lvc-info" data-sx="lvinfo">等级说明 ›</button></div>${journeyPath(s)}<p class="jhint">${s.hint}</p></div></div>
   <div class="card"><div class="ch-h"><span>我的 Club</span><button data-a="editClubs">编辑</button></div>
     ${myClubIds().map(id=>{const v=VEN[id];return `<div class="club"><span class="ci"><svg><use href="#i-court"/></svg></span><span class="v"><b>${esc(v.name)}</b><small>${esc(v.suburb)} · ${surfTxt(v)} · ${km(LOC,v).toFixed(1)} km</small></span><span class="pill p-green">Home</span></div>`}).join('')}

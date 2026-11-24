@@ -8,3 +8,4 @@
 @media (max-width:980px){.is-me .layout{grid-template-columns:minmax(0,1fr)}.is-me .col-l{display:flex;position:static;max-height:none}}
 .mehd{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px}.mehd b{font-size:17px}.mehd .gear{width:34px;height:34px;display:grid;place-items:center;border:0;background:none;color:var(--ink);cursor:pointer;border-radius:50%}.mehd .gear:hover{background:rgba(0,0,0,.05)}.mehd .gear svg{width:22px;height:22px}
 .sh-t{margin:0 0 6px;font-size:18px}
+.mehd{flex-direction:column;align-items:flex-start;gap:2px}.mehd small{font-size:12.5px;color:var(--mut)}

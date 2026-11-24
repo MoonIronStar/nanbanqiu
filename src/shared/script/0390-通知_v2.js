@@ -16,7 +16,7 @@ function nrList(){return ME?ntfGroup(NOTIFS.filter(n=>n.user_id===ME.id&&!n.hide
 function nrBadgeN(){return ME?nrList().filter(n=>!n.read).length:0}
 function nrBadge(){if(NR_PLAT==='mobile'){if(typeof renderBadge==='function')renderBadge()}else if(typeof renderNav==='function')renderNav()}
 if(NR_PLAT==='mobile'){renderBadge=function(){const n=ME?nrBadgeN()+chatUnread():0;const b=$('#nBadge');if(!b)return;b.hidden=!n;b.textContent=n}}
-else{const _nrNav=renderNav;renderNav=function(){_nrNav();const n=nrBadgeN(),b=$('#nBadge');if(b){b.hidden=!n;b.textContent=n}}}
+else{const _nrNav=renderNav;renderNav=function(){_nrNav();const n=nrBadgeN()+(ME?chatUnread():0),b=$('#nBadge');if(b){b.hidden=!n;b.textContent=n}}}
 
 // ---------- 通知文案补充 ----------
 const _nrText=ntfText;ntfText=function(n){const g=nrGame(n);
@@ -158,7 +158,7 @@ setTimeout(nrDemoDraw,300);
 // 1 rcTick 防重入（网页红点刷新会间接再次触发 rcTick，导致同一条发两次）
 {const _r=rcTick;let busy=false;rcTick=function(){if(busy)return;busy=true;try{return _r.apply(this,arguments)}finally{busy=false}}}
 // 网页红点只更新数字，不触发整页渲染
-if(NR_PLAT==='desktop'){nrBadge=function(){const n=nrBadgeN(),b=$('#nBadge');if(b){b.hidden=!n;b.textContent=n}}}
+if(NR_PLAT==='desktop'){nrBadge=function(){const n=nrBadgeN()+(ME?chatUnread():0),b=$('#nBadge');if(b){b.hidden=!n;b.textContent=n}}}
 // 2 约定：邀约在函数里拦（同意后直接继续）
 {const _ni=newInvite;newInvite=function(to){if(ME&&!ME.pact_at){pactGate(()=>newInvite(to));return}return _ni.apply(this,arguments)}}
 {const _fa=finishAccept;finishAccept=function(i){if(ME&&!ME.pact_at){pactGate(()=>{finishAccept(i);INV_RENDER()});return}return _fa.apply(this,arguments)}}

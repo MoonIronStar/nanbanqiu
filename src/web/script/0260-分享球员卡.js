@@ -82,16 +82,31 @@ let NG={type:'singles',dur:90};
 function openCreate(){if(!ME){openAuth(openCreate,'登录后即可发起球局');return}ngInit();drawCreate()}
 
 /* 通知 / 用户菜单 */
+/* 右上角只有一个铃铛：弹层里分「消息 / 通知」两个标签（红点 = 两边未读之和）。默认进有未读的那个，两边都有未读先看通知 */
+const popTabsHTML=()=>{const nu=nrBadgeN(),cu=chatUnread(),on=k=>UI.popTab===k?' on':'';
+  return `<div class="pop-h"><div class="seg2 pop-seg" role="tablist"><button role="tab" data-poptab="chat" class="${on('chat').trim()}">消息${cu?`<i>${cu}</i>`:''}</button><button role="tab" data-poptab="ntf" class="${on('ntf').trim()}">通知${nu?`<i>${nu}</i>`:''}</button></div>${UI.popTab==='ntf'&&nu?`<button class="btn-link" data-a="readAll">全部已读</button>`:''}</div>`};
 function renderPop(){const p=$('#pop');
-  if(!ME){p.innerHTML=authView({wait:`<div class="pop-h"><b>通知</b></div>`+sbaWaitHTML(),out:()=>`<div class="pop-h"><b>通知</b></div><div class="empty" style="padding:30px"><b>登录后接收通知</b><br><button class="btn btn-p btn-sm" data-a="login">登录 / 注册</button></div>`});return}
+  if(!ME){p.innerHTML=authView({wait:`<div class="pop-h"><b>消息与通知</b></div>`+sbaWaitHTML(),out:()=>`<div class="pop-h"><b>消息与通知</b></div><div class="empty" style="padding:30px"><b>登录后接收消息和通知</b><br><button class="btn btn-p btn-sm" data-a="login">登录 / 注册</button></div>`});return}
+  if(UI.popTab!=='chat'&&UI.popTab!=='ntf')UI.popTab='ntf';
+  if(UI.popTab==='chat'){p.innerHTML=popTabsHTML()+`<div class="pop-chat">${inboxHTML()}</div>`;return}
   const list=nrList();
-  p.innerHTML=`<div class="pop-h"><b>通知</b><button class="btn-link" data-a="readAll">全部已读</button></div>
+  p.innerHTML=`${popTabsHTML()}
   ${nrWebCard()}
   ${list.map(n=>{const[t,b]=ntfText(n),f=U(n.from)||{name:'?',color:'#999'},pp=n.kind==='request'?PARTS.find(p=>p.game_id===n.game_id&&p.user_id===n.from&&p.status!=='withdrawn'&&p.status!=='left'):null;
     const acts=pp&&pp.status==='pending'?`<div class="acts"><button class="btn btn-p btn-sm" data-a="approve" data-g="${n.game_id}" data-u="${n.from}">接受</button><button class="btn btn-s btn-sm" data-sx="softNo" data-g="${n.game_id}" data-u="${n.from}">婉拒</button></div>`:pp?`<div class="acts"><span class="pill ${pp.status==='approved'?'p-green':'p-gray'}">${pp.status==='approved'?'已接受':pp.reason==='timeout'?'已过时间':pp.reason==='full_auto'?'已满员':'已婉拒'}</span></div>`:'';
     return `<div class="ntf${n.read?'':' unread'}" data-wn="${n.id}">${nrAv(n,f)||av(f)}<div class="nb"><b>${esc(t)}</b><p>${esc(b)}</p>${pp&&pp.message&&pp.status==='pending'?`<div class="quote">“${esc(pp.message)}”</div>`:''}${acts}</div><span class="tm">${ago(n.at)}</span></div>`}).join('')||'<div class="empty" style="padding:30px"><b>暂无通知</b></div>'}`}
-function togglePop(force){const p=$('#pop'),show=force??!p.classList.contains('show');p.classList.toggle('show',show);if(show)renderPop()}
-function toggleUmenu(){const m=$('#umenu');m.innerHTML=`<button data-a="myCard"><svg><use href="#i-card"/></svg>我的球员卡</button><button data-tab="mine"><svg><use href="#i-cal"/></svg>我的球局</button><button data-a="sbAlbum"><svg><use href="#i-side"/></svg>我发布的场边</button><button data-a="blocklist"><svg><use href="#i-ban"/></svg>屏蔽名单</button><hr><button data-a="safety"><svg><use href="#i-shield"/></svg>安全须知</button><button data-a="contact"><svg><use href="#i-mail"/></svg>联系我们 / 举报</button><hr><button data-a="logout"><svg><use href="#i-out"/></svg>退出登录</button>`;m.classList.toggle('show')}
+function togglePop(force){const p=$('#pop'),show=force??!p.classList.contains('show');if(show&&!p.classList.contains('show'))UI.popTab=ME&&chatUnread()&&!nrBadgeN()?'chat':'ntf';p.classList.toggle('show',show);if(show)renderPop()}
+/* 头像菜单 = 账号中心：身份 → 我的东西 → 设置 → 帮助 → 退出。顶部标签只剩 发现球局 / 我的球局 / 场边 */
+function toggleUmenu(){const m=$('#umenu');
+  const s=ME?stats(ME.id):null,it=(a,ic,t,sub,attr='data-a')=>`<button ${attr}="${a}"><svg><use href="#${ic}"/></svg><span class="um-t">${t}${sub?`<small>${sub}</small>`:''}</span></button>`;
+  m.innerHTML=(ME?`<div class="um-hd">${av(ME)}<span class="um-n"><b>${esc(cardName(ME))}</b><small>${JOURNEY[s.lv].e} Lv${s.lv+1} ${LV[s.lv][1]}</small></span></div>`:'')
+    +it('myCard','i-card','我的球员卡','查看 · 分享 · 个性化')
+    +it('me','i-user','资料与装备','Club · 球拍 · UTR · 常一起打','data-tab')
+    +it('sbAlbum','i-side','我发布的场边')
+    +'<hr>'+it('settings','i-gear','设置','提醒 · 隐私 · 屏蔽名单')
+    +'<hr>'+it('safety','i-shield','安全须知')+it('contact','i-mail','联系我们 / 举报')
+    +'<hr>'+`<button data-a="logout" class="um-out"><svg><use href="#i-out"/></svg><span class="um-t">退出登录</span></button>`;
+  m.classList.toggle('show')}
 function enablePush(){toast('提醒只推送到手机，用手机打开南伴球开启')}   // 11-03 你定的：电脑端不推送
 
 /* 位置 */

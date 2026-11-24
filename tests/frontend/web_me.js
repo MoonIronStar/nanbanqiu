@@ -5,7 +5,25 @@ const ctx=await b.newContext({viewport:{width:1360,height:860}});const pg=await 
 await pg.goto('file:///mnt/user-data/outputs/南伴球_Web.html');await pg.settle(800);
 await pg.evaluate(()=>{closeModal();setWho('jason',true)});await pg.settle(200);
 const E=f=>pg.evaluate(f),has=async s=>(await pg.locator(s).count())>0,vis=async s=>await pg.locator(s).first().isVisible().catch(()=>false);
-T('页签：发现球局 / 我的球局 / 场边 / 我的',JSON.stringify(await E(()=>[...document.querySelectorAll('#tabs [data-tab]')].map(x=>x.dataset.tab)))===JSON.stringify(['disc','mine','side','me']));
+T('页签只剩：发现球局 / 我的球局 / 场边',JSON.stringify(await E(()=>[...document.querySelectorAll('#tabs [data-tab]')].map(x=>x.dataset.tab)))===JSON.stringify(['disc','mine','side']));
+// 右上角：只有一个铃铛（消息 + 通知合一），头像菜单是账号中心（11-24 导航整理）
+T('右上角没有单独的「消息」图标，只有一个铃铛',!(await has('.nav [data-cx="inbox"]'))&&(await pg.locator('.nav [data-a="notif"]').count())===1);
+await pg.click('.nav [data-a="notif"]');await pg.settle(300);
+T('铃铛弹层有「消息 / 通知」两个标签',await E(()=>[...document.querySelectorAll('#pop [data-poptab]')].map(x=>x.dataset.poptab).join()==='chat,ntf'));
+await pg.click('#pop [data-poptab="chat"]');await pg.settle(200);
+T('切到「消息」标签：显示会话列表或空状态',await E(()=>UI.popTab==='chat'&&!!document.querySelector('#pop .pop-chat')&&document.querySelector('#pop [data-poptab="chat"]').classList.contains('on')));
+await pg.click('#pop [data-poptab="ntf"]');await pg.settle(200);
+T('切回「通知」标签',await E(()=>UI.popTab==='ntf'&&document.querySelector('#pop [data-poptab="ntf"]').classList.contains('on')));
+T('铃铛红点 = 通知未读 + 聊天未读',await E(()=>{const n=NOTIFS.filter(x=>x.user_id===ME.id&&!x.read).length+chatUnread(),b=document.querySelector('#nBadge');return n?(!b.hidden&&+b.textContent===n):b.hidden}));
+await E(()=>togglePop(false));
+// 头像菜单：身份 → 我的东西 → 设置 → 帮助 → 退出
+await pg.click('.nav [data-a="umenu"]');await pg.settle(200);
+T('头像菜单：顶部有头像 + 昵称 + 等级',await E(()=>!!document.querySelector('#umenu .um-hd .av')&&/Lv\d/.test(document.querySelector('#umenu .um-hd').innerText)));
+for(const s of ['[data-a="myCard"]','[data-tab="me"]','[data-a="sbAlbum"]','[data-a="settings"]','[data-a="safety"]','[data-a="contact"]','[data-a="logout"]'])T('头像菜单有 '+s,await has('#umenu '+s));
+T('头像菜单不再放「我的球局」（顶部标签里有）',!(await has('#umenu [data-tab="mine"]')));
+await pg.click('#umenu [data-a="settings"]');await pg.settle(300);
+T('头像菜单「设置」：打开设置弹层，原有入口都在',await E(()=>{const m=document.querySelector('#modal');return ['[data-a="nrSet"]','[data-em="settings"]','[data-sx="gender"]','[data-a="blocklist"]','[data-a="safety"]','[data-a="logout"]'].every(q=>m.querySelector(q))}));
+await E(()=>closeModal());await pg.settle(200);
 // 「我的球局」：时间轴 + 摘要，不放资料和设置
 await pg.click('#tabs [data-tab="mine"]');await pg.settle(300);
 T('我的球局：摘要卡在左栏，有「编辑资料」',await has('#colL .minesum [data-tab="me"]'));
@@ -13,14 +31,14 @@ for(const s of ['[data-a="logout"]','[data-a="nrSet"]','[data-a="editClubs"]','[
 T('我的球局：中栏还是时间轴',/我的球局/.test(await E(()=>document.querySelector('#colC').innerText)));
 // 摘要上的「编辑资料」→ 我的
 await pg.click('#colL .minesum [data-tab="me"]');await pg.settle(300);
-T('点「编辑资料」进「我的」',await E(()=>UI.tab==='me'&&document.querySelector('#tabs [data-tab="me"]').classList.contains('on')));
+T('点「编辑资料」进「资料与装备」页（不占顶部标签）',await E(()=>UI.tab==='me'&&![...document.querySelectorAll('#tabs .on')].length));
 // 「我的」：资料栏居中；设置不再堆在这里，收进右上角齿轮（#134 P2）
-for(const s of ['.mycard','[data-a="editClubs"]','[data-a="settings"]'])T('我的：有 '+s,await has('#colL '+s));
+for(const s of ['.mycard','[data-a="editClubs"]'])T('资料与装备：有 '+s,await has('#colL '+s));
+T('资料与装备：不再有齿轮（设置在头像菜单）',!(await has('#colL [data-a="settings"]')));
 for(const s of ['[data-em="settings"]','[data-sx="gender"]','[data-a="blocklist"]','[data-a="safety"]','[data-a="logout"]'])T('我的：设置项已收进齿轮，这里没有 '+s,!(await has('#colL '+s)));
 T('我的：球友 / 常一起打 这一块在（UTR、球拍有开关，演示环境关着，这里不测）',await E(()=>/球友|常一起打/.test(document.querySelector('#colL').innerText)));
 T('我的：中栏不显示、资料栏可见',!(await vis('#colC'))&&await vis('#colL'));
-await pg.click('#colL [data-a="settings"]');await pg.settle(300);
-T('齿轮：打开设置弹层，原有入口都在',await E(()=>{const m=document.querySelector('#modal');return ['[data-a="nrSet"]','[data-em="settings"]','[data-sx="gender"]','[data-a="blocklist"]','[data-a="safety"]','[data-a="logout"]'].every(q=>m.querySelector(q))}));
+await E(()=>openSettings());await pg.settle(300);
 await pg.click('#modal [data-sx="gender"]');await pg.settle(300);
 T('设置里点性别能打开原来的弹层',await E(()=>/性别/.test(document.querySelector('#modal').innerText)));
 await E(()=>closeModal());await pg.settle(200);
