@@ -1,5 +1,6 @@
 from lib import *
 from lin import ink
+from assets.scenery import scoreboard
 from moment import frame
 
 META = dict(
@@ -42,11 +43,7 @@ def svg():
                  f'<rect x="{x - 28}" y="{top + 6}" width="56" height="10" rx="3" fill="#E8783A"/><circle cx="{x}" cy="{top + 11}" r="30" fill="#F29A4A" opacity=".4" filter="url(#g227)"/>')
     # 围网 + 记分牌 40 : 40
     p.append('<path d="M0 640 H1080" stroke="#2A4844" stroke-width="3"/><g stroke="#2A4844" stroke-width="1" opacity=".5">' + ''.join(f'<path d="M{x} 640 V780"/>' for x in range(0, 1080, 20)) + '</g>')
-    sx, sy = 196, 676
-    p.append(f'<rect x="{sx}" y="{sy}" width="200" height="110" rx="8" fill="#1A2E2C"/>'
-             f'<rect x="{sx + 16}" y="{sy + 14}" width="78" height="82" rx="6" fill="#E8E4D6"/><rect x="{sx + 106}" y="{sy + 14}" width="78" height="82" rx="6" fill="#E8E4D6"/><path d="M{sx + 16} {sy + 55} H{sx + 94} M{sx + 106} {sy + 55} H{sx + 184}" stroke="#1A2E2C" stroke-width="2"/>'
-             f'<text x="{sx + 55}" y="{sy + 79}" text-anchor="middle" font-family="{SANS}" font-weight="900" font-size="54" fill="#1A2E2C">40</text>'
-             f'<text x="{sx + 145}" y="{sy + 79}" text-anchor="middle" font-family="{SANS}" font-weight="900" font-size="54" fill="#1A2E2C">40</text>')
+    p.append(scoreboard(196, 676, style='dark').svg)
     # 球场（透视，从近处底线看过去）
     p.append('<path d="M330 780 L750 780 L1180 1350 L-100 1350Z" fill="#17473C"/>')
     p.append('<path d="M340 786 L740 786 L1160 1350 M340 786 L-80 1350 M540 786 V1350 M262 890 H818" stroke="#9FC2B4" stroke-width="3" fill="none" opacity=".35"/>')
