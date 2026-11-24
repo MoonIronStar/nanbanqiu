@@ -143,7 +143,7 @@ const _grAuto=bdgAuto;bdgAuto=function(){if(!ME)return;if(bdgPending().filter(c=
 const _grRcTick=rcTick;rcTick=function(){const due=RCQ.filter(x=>x.kind==='levelup'&&x.at<=Date.now());due.forEach(x=>{RCQ.splice(RCQ.indexOf(x),1);const n={id:++NID,user_id:x.uid,kind:'levelup',game_id:null,from:x.uid,lv:+x.from,at:Date.now(),read:false};NOTIFS.unshift(n);
     nrDeliver(n)});return _grRcTick()};
 const _grNtf=ntfText;ntfText=function(n){if(n.kind==='levelup'){const j=JOURNEY[n.lv]||JOURNEY[0];return[`升级到 Lv${n.lv+1}「${j.n}」${j.e}`,`${j.d} ›`]}
-  if(n.kind==='noshow'){const g=GAMES.find(x=>x.id===n.game_id),c=V(g),f=U(n.from)||{name:''};return[`有球友反馈你没到场`,`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · 有误会可以申诉 ›`]}return _grNtf(n)};
+  if(n.kind==='noshow'){const g=GAMES.find(x=>x.id===n.game_id),c=V(g),f=U(n.from)||{name:''};return[`有球友反馈你没到场`,`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · 可申诉 ›`]}return _grNtf(n)};
 if(typeof ntfOpen==='function'){const _grOpen=ntfOpen;ntfOpen=function(n){if(n.kind==='levelup'){n.read=true;if(LVREC[n.user_id])lvShow(n.user_id);return}if(n.kind==='noshow'){n.read=true;nsAppeal(n.game_id);return}return _grOpen(n)}}
 document.addEventListener('click',e=>{const o=e.target.closest('[data-lvup],[data-nsap]');if(!o||!ME)return;e.stopPropagation();const pop=document.getElementById('pop');if(pop)pop.classList.remove('show');
   if(o.dataset.lvup!=null)lvShow(ME.id);else nsAppeal(o.dataset.nsap)},true);
