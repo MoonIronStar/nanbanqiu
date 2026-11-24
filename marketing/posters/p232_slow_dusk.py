@@ -25,5 +25,5 @@ def svg():
          '<rect x="138" y="676" width="24" height="262" rx="8" fill="#EADFC6"/><rect x="938" y="676" width="24" height="262" rx="8" fill="#EADFC6"/>',
          '<ellipse cx="400" cy="1110" rx="70" ry="12" fill="#04120C" opacity=".35" filter="url(#bl14)"/>',
          ball('a', 400, 1070, 42)]
-    copy(p, 3, META['lines'], y=200, size=62, lh=96, mark_c='#F7EBD6')
+    copy(p, 3, META['lines'], total=4, y=200, size=62, lh=96, mark_c='#F7EBD6')
     return page(''.join(p))
