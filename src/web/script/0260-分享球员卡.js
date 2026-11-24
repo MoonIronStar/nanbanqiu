@@ -7,7 +7,7 @@ function openBlock(uid){const u=U(uid);openModal(`<div class="m-b"><div class="m
   <ul class="tips"><li><i>🙈</i><div>TA 看不到你发起的球局<small>包括通过分享链接打开</small></div></li><li><i>✋</i><div>TA 无法申请加入你的球局<small>TA 当前的待确认申请会自动婉拒</small></div></li><li><i>👀</i><div>你也不会再看到 TA 发起的球局</div></li><li><i>🔕</i><div>对方不会收到任何通知</div></li></ul>
   <div class="row2"><button class="btn btn-s" data-a="closeModal">取消</button><button class="btn btn-d" data-a="doBlock" data-u="${uid}">屏蔽</button></div><p class="fine">可以在「屏蔽名单」中随时解除</p></div>`,'sm')}
 function openBlocklist(){const l=[...ME.blocked].map(U);openModal(`<div class="m-b"><div class="m-t">屏蔽名单</div>
-  ${l.length?l.map(u=>`<div class="cp">${av(u)}<span class="v"><b>${esc(u.name)}</b><small>UTR ${f1(u.ntrp)}</small></span><button class="btn btn-o btn-sm" data-a="unblock" data-u="${u.id}">解除</button></div>`).join(''):'<div class="empty" style="padding:28px">名单是空的</div>'}</div>`,'sm')}
+  ${l.length?l.map(u=>`<div class="cp">${av(u)}<span class="v"><b>${esc(u.name)}</b><small>UTR ${f1(u.ntrp)}</small></span><button class="btn btn-o btn-sm" data-a="unblock" data-u="${u.id}">解除</button></div>`).join(''):'<div class="empty" style="padding:28px"><div class="ic"><svg width="28" height="28"><use href="#i-ban"/></svg></div><b>名单是空的</b></div>'}</div>`,'sm')}
 function reportMail(uid){const u=uid?U(uid):null;return `mailto:safety@nanbanqiu.app?subject=${encodeURIComponent(u?`举报用户：${u.name}（${u.id}）`:'举报 / 安全问题')}&body=${encodeURIComponent('请描述发生了什么（时间、球局、经过），可附截图：\n\n')}`}
 function openSafety(){openModal(`<div class="m-b"><div class="bigic" style="background:var(--gss);color:var(--g)"><svg><use href="#i-shield"/></svg></div><div class="m-t center">安全约球</div><p class="m-s center">南伴球的球友都来自社区，我们也希望每一次见面都安心</p>
   ${pactHTML(false)}<div class="pact-t2">见面安全</div><ul class="tips">
@@ -86,7 +86,7 @@ function openCreate(){if(!ME){openAuth(openCreate,'登录后即可发起球局')
 const popTabsHTML=()=>{const nu=nrBadgeN(),cu=chatUnread(),on=k=>UI.popTab===k?' on':'';
   return `<div class="pop-h"><div class="seg2 pop-seg" role="tablist"><button role="tab" data-poptab="chat" class="${on('chat').trim()}">消息${cu?`<i>${cu}</i>`:''}</button><button role="tab" data-poptab="ntf" class="${on('ntf').trim()}">通知${nu?`<i>${nu}</i>`:''}</button></div>${UI.popTab==='ntf'&&nu?`<button class="btn-link" data-a="readAll">全部已读</button>`:''}</div>`};
 function renderPop(){const p=$('#pop');
-  if(!ME){p.innerHTML=authView({wait:`<div class="pop-h"><b>消息与通知</b></div>`+sbaWaitHTML(),out:()=>`<div class="pop-h"><b>消息与通知</b></div><div class="empty" style="padding:30px"><b>登录后接收消息和通知</b><br><button class="btn btn-p btn-sm" data-a="login">登录 / 注册</button></div>`});return}
+  if(!ME){p.innerHTML=authView({wait:`<div class="pop-h"><b>消息与通知</b></div>`+sbaWaitHTML(),out:()=>`<div class="pop-h"><b>消息与通知</b></div><div class="empty" style="padding:30px"><div class="ic"><svg width="28" height="28"><use href="#i-bell"/></svg></div><b>登录后接收消息和通知</b><br><button class="btn btn-p btn-sm" data-a="login">登录 / 注册</button></div>`});return}
   if(UI.popTab!=='chat'&&UI.popTab!=='ntf')UI.popTab='ntf';
   if(UI.popTab==='chat'){p.innerHTML=popTabsHTML()+`<div class="pop-chat">${inboxHTML()}</div>`;return}
   const list=nrList();
@@ -94,7 +94,7 @@ function renderPop(){const p=$('#pop');
   ${nrWebCard()}
   ${list.map(n=>{const[t,b]=ntfText(n),f=U(n.from)||{name:'?',color:'#999'},pp=n.kind==='request'?PARTS.find(p=>p.game_id===n.game_id&&p.user_id===n.from&&p.status!=='withdrawn'&&p.status!=='left'):null;
     const acts=pp&&pp.status==='pending'?`<div class="acts"><button class="btn btn-p btn-sm" data-a="approve" data-g="${n.game_id}" data-u="${n.from}">接受</button><button class="btn btn-s btn-sm" data-sx="softNo" data-g="${n.game_id}" data-u="${n.from}">婉拒</button></div>`:pp?`<div class="acts"><span class="pill ${pp.status==='approved'?'p-green':'p-gray'}">${pp.status==='approved'?'已接受':pp.reason==='timeout'?'已过时间':pp.reason==='full_auto'?'已满员':'已婉拒'}</span></div>`:'';
-    return `<div class="ntf${n.read?'':' unread'}" data-wn="${n.id}">${nrAv(n,f)||av(f)}<div class="nb"><b>${esc(t)}</b><p>${esc(b)}</p>${pp&&pp.message&&pp.status==='pending'?`<div class="quote">“${esc(pp.message)}”</div>`:''}${acts}</div><span class="tm">${ago(n.at)}</span></div>`}).join('')||'<div class="empty" style="padding:30px"><b>暂无通知</b></div>'}`}
+    return `<div class="ntf${n.read?'':' unread'}" data-wn="${n.id}">${nrAv(n,f)||av(f)}<div class="nb"><b>${esc(t)}</b><p>${esc(b)}</p>${pp&&pp.message&&pp.status==='pending'?`<div class="quote">“${esc(pp.message)}”</div>`:''}${acts}</div><span class="tm">${ago(n.at)}</span></div>`}).join('')||'<div class="empty" style="padding:30px"><div class="ic"><svg width="28" height="28"><use href="#i-bell"/></svg></div><b>暂无通知</b></div>'}`}
 function togglePop(force){const p=$('#pop'),show=force??!p.classList.contains('show');if(show&&!p.classList.contains('show'))UI.popTab=ME&&chatUnread()&&!nrBadgeN()?'chat':'ntf';p.classList.toggle('show',show);if(show)renderPop()}
 /* 头像菜单 = 账号中心：身份 → 我的东西 → 设置 → 帮助 → 退出。顶部标签只剩 发现球局 / 我的球局 / 场边 */
 function toggleUmenu(){const m=$('#umenu');

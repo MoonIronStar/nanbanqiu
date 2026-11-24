@@ -112,7 +112,7 @@ function renderNotif(){
   $('#notifBody').innerHTML=seg+pushCardHTML()+(list.length?`<div class="pad"><div class="group">${list.map(n=>{const[t,b]=ntfText(n),f=U(n.from)||{name:'?',color:'#999'},p=n.kind==='request'?PARTS.find(p=>p.game_id===n.game_id&&p.user_id===n.from&&p.status!=='withdrawn'&&p.status!=='left'):null;
     const acts=p&&p.status==='pending'?`<div class="acts"><button class="sbtn p" data-a="approve" data-g="${n.game_id}" data-u="${n.from}">接受</button><button class="sbtn" data-sx="softNo" data-g="${n.game_id}" data-u="${n.from}">婉拒</button></div>`:p?`<div class="acts"><span class="pill ${p.status==='approved'?'p-green':'p-gray'}">${p.status==='approved'?'已接受':p.reason==='timeout'?'已过时间':p.reason==='full_auto'?'已满员':'已婉拒'}</span></div>`:'';
     return `<div class="ntf${n.read?'':' unread'}" ${n.invite_id&&n.kind!=='invite_accepted'?`data-iv="view" data-i="${n.invite_id}"`:`data-ntfo="${n.id}"`}>${nrAv(n,f)||`<span data-user="${f.id}">${av(f)}</span>`}<div class="nb"><b>${esc(t)}</b><p>${esc(b)}</p>${p&&p.message&&p.status==='pending'?`<q>“${esc(p.message)}”</q>`:''}${acts}</div><span class="tm">${ago(n.at)}</span></div>`}).join('')}</div></div>`
-    :`<div class="empty"><b>暂无通知</b></div>`);
+    :`<div class="empty"><div class="ic"><svg width="28" height="28"><use href="#i-bell"/></svg></div><b>暂无通知</b></div>`);
   setTimeout(()=>{list.forEach(n=>{if(!nrTodo(n))n.read=true});renderBadge()},1500);
 }
 
