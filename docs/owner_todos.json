@@ -22,6 +22,9 @@
     {"id": "old-frontend-new-db", "title": "#508 旧前端配新库实测：Cloudflare Deployments 取上一个生产部署自己的网址，在测试库用新手机号完成 登录 → 发起球局 → 申请加入 → 收到通知；AI 可先备好步骤与记录模板，真机 / 新手机号只有所有者有；不兼容的接口记 逃逸缺陷.md 并开修复 Issue"},
     {"id": "sw-selfdestruct-drill", "title": "#509 自毁 SW 真机演练（PR #624 的验收 ③）：预览站装好旧 SW 的手机上，把 sw.js 换成 docs/应急/sw_selfdestruct.js，用户无需重装、登录不丢；务必确认推送订阅是否随注销作废；结果填 docs/演练记录.md"},
     {"id": "db-url-pooler-check", "title": "#136 压测前置：确认正式库与测试库 Workers 的 DB_URL 是 Supabase 连接池（Supavisor 事务模式 6543）还是直连 5432（每个请求新开连接，高峰易打满）；只回答「池 / 直连」，不要贴连接串；AI 据此定压测参数"},
+    {"id": "loadtest-baseline-staging", "title": "#136 基线压测（5432 直连）：在自己电脑跑 node tests/lib/loadtest.mjs --base=https://staging.nanbanqiu-preview.pages.dev --rps=10 --secs=30（再各跑 --rps=30、--rps=50）；压测中另开终端每 10 秒执行 select count(*) from pg_stat_activity（只贴数字）；把输出贴回对话；先预告时间段，避开别人用预览站"},
+    {"id": "staging-db-pooler-switch", "title": "#136 只在测试环境把 Pages 的 DB_URL 换成 Supavisor 事务池连接串（端口 6543，Supabase → Connect → Transaction pooler）；发送程序保持原样；换完验 GET /api/health?db=1 与 node tools/smoke_prod.mjs --base=https://staging.nanbanqiu-preview.pages.dev --no-wait --api-only，再按同参数重跑压测对比；回退 = 把原 5432 串改回（先在密码管理器留一份）；不要贴连接串"},
+    {"id": "load-quota-facts", "title": "#136 第 0 步余项：回答 Supabase 两个项目的套餐与最大连接数、Cloudflare Workers / Pages 套餐（免费 / 付费）；只说套餐名和数字"},
     {"id": "main-gate-a213b16", "title": "核对 main a213b16（#455 合并）的 tests / tests-fast：bash tools/gate.sh a213b16 全绿；红了 revert"}
   ]
 }
