@@ -88,7 +88,7 @@ const NG_TAGS=['newbie','women'],PACE=[['match','认真比赛','会计分，希�
 function normTags(g){const t=new Set(g.tags||[]);if(['casual','easy','drill'].some(k=>t.has(k))){['casual','easy','drill'].forEach(k=>t.delete(k));if(!t.has('match'))t.add('relax')}
   if(t.has('newballs')){t.delete('newballs');if(!noteHas(g.note,'我带新球'))g.note=[...noteParts(g.note),'我带新球'].join('，')}t.delete('booked');g.tags=[...t]}
 function ngInit(){const mine=ME.home_club_ids||[],o=firstFree(0)&&dayAt(0,'19:30')>NOW?0:1,t=dayAt(o,'18:00')>NOW?'18:00':firstFree(o);
-  NG={o,t,per:perOf(t),dur:90,venue_id:mine[0]||null,search:!mine.length,q:'',type:'singles',miss:3,lv:'near',mn:null,mx:null,tags:new Set(),rep:false,hide:true,note:''};ngLv()}
+  NG={o,t,per:perOf(t),dur:90,venue_id:mine[0]||null,search:false,q:'',type:'singles',miss:3,lv:'near',mn:null,mx:null,tags:new Set(),rep:false,hide:true,note:''};ngLv()}
 function ngLv(){const a=UTR_MIN,z=UTR_MAX;
   if(NG.lv==='near'){NG.mn=Math.max(a,ME.ntrp-1);NG.mx=Math.min(z,ME.ntrp+1)}else if(NG.lv==='any'){NG.mn=a;NG.mx=z}}
 function ngVenues(){const mine=ME.home_club_ids||[],l=[...mine];if(NG.venue_id&&!l.includes(NG.venue_id))l.push(NG.venue_id);return l}
@@ -102,6 +102,7 @@ function ngVenueListOld(){const q=NG.q.trim().toLowerCase(),shown=ngVenues(),ref
 const NOTE_Q=['场地已订好','我带新球','灯光费 AA','新手也欢迎','会提前 10 分钟到','打完有空一起吃饭'];
 const noteParts=n=>String(n||'').split(/[，,；;]\s*/).map(x=>x.trim()).filter(Boolean),noteHas=(n,q)=>noteParts(n).includes(q);
 function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';
+  if(f.search||f.adding)return vpViewHTML('ng',f);   // 选场地是单独一页（搜索框固定在顶、结果紧跟其后），不再内嵌在长表单里
   const d0=firstFree(0)?0:1,days=Array.from({length:7-d0},(_,k)=>d0+k);
   const P=PERIODS[f.per],slots=[];for(let m=P[1];m<=P[2];m+=30)slots.push(fromMin(m));
   const lvTxt=f.lv==='any'?'不限':`UTR ${f1(f.mn)} – ${f1(f.mx)}`;
@@ -114,9 +115,8 @@ function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';
     <div class="iv-l">打多久</div>
     <div class="iv-seg">${DURS.map(m=>`<button data-ng="dur" data-v="${m}" class="${f.dur===m?'on':''}">${durLbl(m)}</button>`).join('')}</div>
     <div class="iv-sum"><b>${esc(dayTxt(f.o))}</b><span>${f.t} – ${fromMin(toMin(f.t)+f.dur)}</span></div>
-    <div class="iv-l">在哪打</div>
-    <div class="iv-chips">${ngVenues().map(v=>`<button data-ng="ven" data-v="${v}" class="${f.venue_id===v?'on':''}">${esc(venTxt(v))}<small>${VEN[v].pending?'待核实':surfTxt(VEN[v])}</small></button>`).join('')}<button data-ng="more" class="${f.search?'on2':''}">其他场地</button></div>
-    ${f.search||f.adding?vpHTML('ng',f):''}
+    <div class="iv-l" data-sec="venue">在哪打</div>
+    <div class="iv-chips">${ngVenues().map(v=>`<button data-ng="ven" data-v="${v}" class="${f.venue_id===v?'on':''}">${esc(venTxt(v))}<small>${VEN[v].pending?'待核实':surfTxt(VEN[v])}</small></button>`).join('')}<button data-ng="more">${ngVenues().length?'其他场地':'选择球场'}</button></div>
     <div class="iv-l">玩法</div>
     <div class="iv-seg">${['singles','doubles','rally'].map(k=>`<button data-ng="type" data-v="${k}" class="${f.type===k?'on':''}">${TYPE[k]}</button>`).join('')}</div>
     ${f.type==='doubles'?`<div class="iv-l">缺几人</div><div class="iv-seg">${[1,2,3].map(n=>`<button data-ng="miss" data-v="${n}" class="${f.miss===n?'on':''}">缺 ${n} 人</button>`).join('')}</div>
@@ -143,7 +143,7 @@ function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';
     </div>`}
 function ngPreview(){const v=VEN[NG.venue_id];if(!v)return'';return ogAHTML({v,start:dayAt(NG.o,NG.t),game_type:NG.type,ntrp_min:NG.mn,ntrp_max:NG.mx,spots:NG.type==='doubles'?NG.miss:1,host:ME})}
 function ngKeep(){const n=document.getElementById('ngNote');if(n)NG.note=n.value;const q=document.getElementById('ngQ');if(q)NG.q=q.value;vpKeep('ng',NG)}
-function drawCreate(){CREATE_OPEN(ngFormHTML(),ngPreview())}
+function drawCreate(){CREATE_OPEN(ngFormHTML(),ngPreview());vpReturn(NG)}
 function ngPublish(){if(NG.edit){geSave();return}ngKeep();const f=NG;if(!f.venue_id){toast('选一个场地吧');return}if(dayAt(f.o,f.t)<=NOW){toast('这个时间已经过了');return}
   if(NBQ_NET){const b=document.querySelector('[data-ng="publish"]');if(b){if(b.disabled)return;b.disabled=true;b.textContent='发布中…'}   // 11-14：发布要等服务器回来，这期间按钮要有反应（以前点了像没点）
     nbqCreate(f).then(id=>{if(id)CREATE_DONE(id,f.o);else if(b&&b.isConnected){b.disabled=false;b.textContent='发布'}});return}   // 真实模式：先调接口，读入后再显示结果页
@@ -154,7 +154,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-ng]');if(
   switch(a){
     case'day':f.o=+v;if(dayAt(f.o,f.t)<=NOW){const t=firstFree(f.o);if(t){f.t=t;f.per=perOf(t)}}break;
     case'per':f.per=+v;break;case'tm':f.t=v;break;case'dur':f.dur=+v;break;
-    case'ven':f.venue_id=v;break;case'more':f.search=!f.search;f.adding=null;f.q='';break;
+    case'ven':f.venue_id=v;break;case'more':f.search=true;f.adding=null;f.q='';f.letter=null;break;
     case'pickVen':f.venue_id=v;f.q='';f.search=false;break;
     case'customVen':{const id=customVenue(f.q);if(id){f.venue_id=id;f.q='';f.search=false}break}
     case'type':f.type=v;break;case'miss':f.miss=+v;break;
@@ -242,12 +242,19 @@ function vpHTML(a,f){if(f.adding){const d=f.adding;
     <button class="iv-go" data-${a}="addSave" style="margin-top:14px">添加并选用</button>
     <p class="iv-hint" style="margin-top:8px">核实之前，这个球场只会出现在你自己的球局里</p></div>`}
   return `<div class="vp"><div class="vp-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="${a}Q" placeholder="搜索球场名称或区域" value="${esc(f.q||'')}" autocomplete="off"></div><div class="vp-list" id="${a}Res">${a==='iv'?venueResults():vpList(a,f)}</div></div>`}
+/* 选场地单独一页（11-24：发布球局点「其他场地」后，搜索框被顶出屏幕、结果在键盘下面点不到，选了也没选上）。
+   这一页里只有：返回 + 搜索框（置顶、不随列表滚走）+ 结果；没有别的表单内容，所以键盘弹出时输入框和前几条结果都在可视区。
+   选定 / 返回后回到表单，并把「在哪打」滚到屏幕中间，让人看见刚选的那一个亮着。 */
+function vpViewHTML(a,f){return `<div class="iv vpv">${f.adding?'':`<div class="vpv-h"><button type="button" data-${a}="vpBack">‹ 返回</button><b>选场地</b></div>`}${vpHTML(a,f)}</div>`}
+function vpReturn(f){const was=f._vp,now=!!(f.search||f.adding);f._vp=now;
+  if(was&&!now)requestAnimationFrame(()=>{const e=document.querySelector('.iv [data-sec="venue"]');if(e)e.scrollIntoView({block:'center'})})}
 function vpKeep(a,f){if(!f.adding)return;const g=id=>{const e=document.getElementById(a+id);return e?e.value:null};const n=g('AN'),sh=g('AS'),u=g('AU');
   if(n!=null){if(f.adding.short===autoShort(f.adding.name)||!f.adding.short)f.adding.short=sh===f.adding.short?autoShort(n):sh;else f.adding.short=sh;f.adding.name=n}if(u!=null)f.adding.suburb=u}
 function vpAct(f,act,el){const v=el.dataset.v;
   switch(act){
     case'pickVen':f.venue_id=v;f.q='';f.search=false;f.adding=null;f.letter=null;VPR.recent=[v,...VPR.recent.filter(x=>x!==v)].slice(0,5);return true;
     case'vpLetter':f.letter=v||null;return true;
+    case'vpBack':f.search=false;f.adding=null;f.q='';f.letter=null;return true;
     case'vpLocate':{if(f.locating)return false;f.locating=true;const a=f===NG?'ng':'iv';vpLocate(()=>{f.locating=false;if(a==='ng'?NG===f:IVF===f){if(a==='ng'){ngKeep();drawCreate()}else{keepForm();drawInviteForm()}}});return true}
     case'auPick':{const s=SUBURBS.find(x=>x.name===v);if(s&&f.adding){f.adding.suburb=s.name;f.adding.pc=s.pc}return true}
     case'addVen':f.adding={name:(f.q||'').trim(),short:autoShort((f.q||'').trim()),suburb:'',surf:['hard']};return true;

@@ -63,7 +63,7 @@ let IVF=null;
 function newInvite(to){if(!ME){openAuth(()=>newInvite(to),'登录后就可以约 TA 打球');return}const why=canInvite(to);if(why){toast(why);return}
   let o=1;while(o<6&&dayAt(o).getDay()!==6)o++;       // 默认最近的周六
   const mine=ME.home_club_ids||[];
-  IVF={kind:'new',to,o,t:'09:00',e:'10:30',dur:90,per:0,venue_id:mine[0]||null,extra:null,search:!mine.length,q:'',game_type:'singles',note:'',hint:''};
+  IVF={kind:'new',to,o,t:'09:00',e:'10:30',dur:90,per:0,venue_id:mine[0]||null,extra:null,search:false,q:'',game_type:'singles',note:'',hint:''};
   if(!lastTimeDefaults(IVF))strangerDefaults(IVF);drawInviteForm()}
 /* 没一起打过：优先选你们共同所属的 Club，其次 TA 的主 Club；只用双方资料里已有的数据，不额外检索 */
 function strangerDefaults(f){const u=U(f.to)||{},mine=ME.home_club_ids||[],theirs=u.home_club_ids||[],both=mine.find(v=>theirs.includes(v));f.stranger=true;
@@ -85,6 +85,7 @@ function _drawInviteForm(){const f=IVF,u=U(f.to),counter=f.kind==='counter',mine
   const d0=firstFree(0)?0:1,days=Array.from({length:7-d0},(_,k)=>d0+k);   // 今天还来得及就从今天起，否则从明天起，共 7 天
   const P=PERIODS[f.per],slots=[];for(let m=P[1];m<=P[2];m+=30)slots.push(fromMin(m));
   const tag=v=>counter&&v===f.orig?'原地点':VEN[v]&&VEN[v].custom?'自己填写':VEN[v]?surfTxt(VEN[v]):'';
+  if(f.search||f.adding){INV_OPEN(vpViewHTML('iv',f));vpReturn(f);return}   // 选场地是单独一页，不内嵌在长表单里
   INV_OPEN(`<div class="iv${f.compact?' compact':''}">
     <div class="iv-h"><span class="iv-av">${av(u)}</span><div><b>${counter?'换个时间给 '+esc(u.name):'约 '+esc(cardName(u))+' 打球'}</b><small>${counter?'只能改一次，TA 确认后生成球局':'TA 接受后，就是你们俩的私人球局'}</small></div></div>
     <div class="kbhide">
@@ -99,9 +100,8 @@ function _drawInviteForm(){const f=IVF,u=U(f.to),counter=f.kind==='counter',mine
     <div class="iv-seg">${DURS.map(m=>`<button data-iv="dur" data-v="${m}" class="${f.dur===m?'on':''}">${durLbl(m)}</button>`).join('')}</div>
     <div class="iv-sum"><b>${esc(dayTxt(f.o))}</b><span>${f.t} – ${f.e}</span></div>
     ${(()=>{const c=ivClash(f);return c?`<div class="iv-warn">${c}</div>`:''})()}
-    <div class="iv-l">在哪打</div>
-    <div class="iv-chips">${venueChoices().map(v=>`<button data-iv="ven" data-v="${v}" class="${f.venue_id===v?'on':''}">${esc(venTxt(v))}<small>${tag(v)}</small></button>`).join('')}<button data-iv="more" class="${f.search?'on2':''}">其他场地</button></div>
-    ${f.search||f.adding?vpHTML('iv',f):''}
+    <div class="iv-l" data-sec="venue">在哪打</div>
+    <div class="iv-chips">${venueChoices().map(v=>`<button data-iv="ven" data-v="${v}" class="${f.venue_id===v?'on':''}">${esc(venTxt(v))}<small>${tag(v)}</small></button>`).join('')}<button data-iv="more">${venueChoices().length?'其他场地':'选择球场'}</button></div>
     ${counter?'':`<div class="iv-l">玩法</div>
     <div class="iv-seg">${['singles','rally'].map(k=>`<button data-iv="type" data-v="${k}" class="${f.game_type===k?'on':''}">${TYPE[k]}</button>`).join('')}</div>`}
     </div>
@@ -112,7 +112,7 @@ function _drawInviteForm(){const f=IVF,u=U(f.to),counter=f.kind==='counter',mine
     ${f.stranger&&!counter?`<p class="iv-safe kbhide">第一次约 TA：建议选有人的公共球场，见面前在聊天里确认一下 · <a data-a="safety">安全须知</a></p>`:''}
     <button class="iv-go" data-iv="${counter?'sendCounter':'send'}">${counter?'发回给 TA 确认':'发送邀约'}</button>
     ${counter?'<button class="iv-3" data-iv="back" style="width:100%;margin-top:8px">返回</button>':`<div class="iv-foot">48 小时内有效 · 不会显示在发现页</div>`}</div>`);
-  const d=document.querySelector('.iv-days .on');if(d)d.scrollIntoView({block:'nearest',inline:'center'})}
+  const d=document.querySelector('.iv-days .on');if(d)d.scrollIntoView({block:'nearest',inline:'center'});vpReturn(f)}
 /* 选的时间和已有球局撞了：只提醒、不拦（可能想换场、或另有安排）。先看和 TA 的球局，再看自己的 */
 function ivClash(f){if(!ME||f.kind==='counter'&&false)return'';const a=dayAt(f.o,f.t),b=dayAt(f.o,f.e);
   const hit=(uid,pre)=>GAMES.find(g=>g.status!=='cancelled'&&PARTS.some(p=>p.game_id===g.id&&p.user_id===uid&&p.status==='approved')&&new Date(g.starts_at)<b&&new Date(+new Date(g.starts_at)+g.duration_min*6e4)>a);
@@ -165,7 +165,7 @@ function makeGame(i){const p=invCur(i),a=U(i.from),b=U(i.to),id='p'+(++NID);
 function finishAccept(i){const id=makeGame(i);i.status='accepted';i.game_id=id;const other=i.from===ME.id?i.to:i.from;
   notifyInv(other,'invite_accepted',i,ME.id);INV_CLOSE();toast('已生成私人球局 🎾');INV_RENDER();setTimeout(()=>INV_GAME(id),300)}
 function invAct(act,el){const i=IVP&&invOf(IVP.id);
-  if(IVF&&['pickVen','addVen','addCancel','addSurf','addSave','vpLetter','vpLocate','pickPlace','auPick'].includes(act)){keepForm();if(vpAct(IVF,act,el))drawInviteForm();return}
+  if(IVF&&['pickVen','addVen','addCancel','addSurf','addSave','vpLetter','vpLocate','pickPlace','auPick','vpBack'].includes(act)){keepForm();if(vpAct(IVF,act,el))drawInviteForm();return}
   switch(act){
     case'close':IVF=null;INV_CLOSE();break;
     case'day':keepForm();IVF.o=+el.dataset.v;if(dayAt(IVF.o,IVF.t)<=NOW){const t=firstFree(IVF.o);if(t){IVF.t=t;IVF.per=perOf(t);setEnd(IVF)}}drawInviteForm();break;
@@ -173,7 +173,7 @@ function invAct(act,el){const i=IVP&&invOf(IVP.id);
     case'tm':keepForm();IVF.t=el.dataset.v;setEnd(IVF);drawInviteForm();break;
     case'dur':keepForm();IVF.dur=+el.dataset.v;setEnd(IVF);drawInviteForm();break;
     case'ven':keepForm();IVF.venue_id=el.dataset.v;drawInviteForm();break;
-    case'more':keepForm();IVF.search=!IVF.search;IVF.adding=null;IVF.q='';drawInviteForm();break;
+    case'more':keepForm();IVF.search=true;IVF.adding=null;IVF.q='';IVF.letter=null;drawInviteForm();break;
     case'customVen':keepForm();{const id=customVenue(IVF.q);if(id){IVF.venue_id=id;IVF.q='';IVF.search=false}}drawInviteForm();break;
     case'type':keepForm();IVF.game_type=el.dataset.v;drawInviteForm();break;
     case'expand':keepForm();IVF.compact=false;drawInviteForm();break;
