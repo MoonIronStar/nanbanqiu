@@ -6,6 +6,7 @@
  *   （asService），正好是 #136 担心的「连接数耗尽」路径；写接口 / 带登录的负载以后再加（要所有者的测试令牌，别写进仓库）。
  * 输出：每个接口的 p50 / p95 / p99、错误率、按状态码分类；5xx 与网络错误单独列。压测前后请所有者看 Supabase 连接数（select count(*) from pg_stat_activity）。
  * 守卫：assertStaging(base) 只放行 https://*.nanbanqiu-preview.pages.dev（staging 与分支预览，都连测试库）；根域名 nanbanqiu-preview.pages.dev 是正式部署，nanbanqiu.app 是正式站，一律拒绝。 */
+import { realpathSync } from 'node:fs'; import { pathToFileURL } from 'node:url';
 const arg = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.split('=').slice(1).join('=') : d };
 
 export function assertStaging(base) {
@@ -28,7 +29,7 @@ export async function runAgainst(origin, { rps, secs, code }) {   // 内部：�
   return { origin, rps, secs, sessions: jobs.length, rows };
 }
 
-if (import.meta.url === 'file://' + process.argv[1]) {
+if (process.argv[1] && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url) {   // 路径含空格 / 中文 / 软链接 / 相对路径都要认得出是命令行运行（否则会静默什么都不跑还 exit 0）
   const base = arg('base', ''), maxP95 = +arg('max-p95', 800), maxErr = +arg('max-err', 0.5);
   try { assertStaging(base) } catch (e) { console.error('❌ ' + e.message); process.exit(2) }
   const out = await run({ base, rps: +arg('rps', 10), secs: +arg('secs', 30), code: arg('code', '') });
