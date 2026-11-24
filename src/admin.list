@@ -48,6 +48,7 @@ admin/script/0300-真数据_球友处理.js
 admin/script/0310-真数据_风险用户.js
 admin/script/0315-真数据_爽约申诉.js
 admin/script/0320-真数据_场边举报.js
+admin/script/0325-真数据_场边照片审核.js
 admin/script/0330-真数据_管理员与日志.js
 admin/script/0340-真数据_城市.js
 admin/script/0350-真数据_统计页.js

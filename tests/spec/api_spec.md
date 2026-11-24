@@ -747,7 +747,9 @@
 - 后台审核（待审核页「场边」；A1）：后台对场边表只读，写操作一律走函数。
   - POST /admin/api/sideline/posts/:id/hide `{hide, reason}` → `admin_sb_post_hide(post, hide, reason)`（`message.hide`，要理由；只负责部分城市的只能管自己城市）：hide = true → 别人看不到、作者仍在相册看到，`hidden_reason` 作者能看到；hide = false → 恢复。不存在或作者已删 404 `not_found`。
   - POST /admin/api/sideline/replies/:id/hide `{hide, reason}` → `admin_sb_reply_hide`（同上；回复数自动重算）。
-  - POST /admin/api/sideline/photos/:post/:idx/review `{action: keep|remove}` → `admin_sb_photo_review`（`report.handle`）：只处理 `review = blurred`（自动识别可疑 / 被举报「不当照片」）的；keep → ok，remove → removed（别人看不到、作者看得到）；记审核人和时间，之后不再被自动改；不是待审核状态 409 `state_changed`。
+  - GET /admin/api/sideline/photos（`report.handle`）→ `{items:[{post, idx, why, body, at, author_no, author}]}`：`review = blurred` 且帖子未删的照片（最多 100，新的在前）；限城市的管理员只看自己城市的；不返回存储键。
+  - GET /admin/api/sideline/photos/file?post=&idx=（`report.handle`，要带 X-NBQ-Admin）→ 这张待审照片的缩略档（-t）JPEG；不是待审 / 不存在 / 不在负责城市 404；没绑桶 503 `photos_unavailable`。
+  - POST /admin/api/sideline/photos/review `{post, idx, action: keep|remove}` → `admin_sb_photo_review`（`report.handle`）：只处理 `review = blurred`（自动识别可疑 / 被举报「不当照片」）的；keep → ok，remove → removed（别人看不到）；记审核人和时间，之后不再被自动改；不是待审核状态 409 `state_changed`；限城市的管理员处理别的城市 404。**remove 成功后立刻删 R2 里这张的三个档（原图 / -t / -b）**，回 `{ok:true, files_deleted}`；删文件失败（或没绑桶）不让审核失败，`files_deleted:false`，漏网的由孤儿清理（P6b）补删。keep 回 `{ok:true}`。
   - 举报本身的状态仍用 `admin_report_handle`；操作日志 target = `sbpost:<id>` / `sbreply:<id>` / `sbphoto:<id>:<idx>`。
 - 话题规则：配置里没列出的常驻 / 限时 → 下线（话题不删，旧帖子还挂着）；大家发起的列进来写成常驻 = 转为常驻（不能改成限时）；下线的话题还被时段 / 周历用着 → `config:slots:topic` / `config:week:topic`。
 - 每次成功的操作记 admin_audit_log（action = sideline.config，target = draft:<块> / discard / publish / rollback:<版本> / 话题 id；发布记说明和改了哪几块）。

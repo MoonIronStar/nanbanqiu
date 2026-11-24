@@ -96,6 +96,9 @@ async function sbCloseReports(db, b, action) {
   for (const r of ids) await db.query('select admin_report_handle($1::uuid, $2)', [r.id, action]);
   return ids.length;
 }
+// 库里记的键（sb/<用户 id>/<名>.jpg）→ [原图, -t, -b]；只认本站格式的键，别的一律不碰（与 handler.mjs 的 photoKeysOf 同一格式）
+const SB_PH_KEY = /^sb\/[0-9a-f-]{36}\/[A-Za-z0-9_-]{16,24}\.jpg$/i;
+const sbPhotoKeys = k => typeof k === 'string' && SB_PH_KEY.test(k) ? [k, k.replace(/\.jpg$/, '-t.jpg'), k.replace(/\.jpg$/, '-b.jpg')] : [];
 const SB_PARTS = ['topics', 'alias', 'generic', 'settings', 'hints', 'slots', 'starters', 'week', 'specials'];
 // 场边配置写入：配置内容不合格时库里可能抛约束 / 类型错误（23xxx / 22xxx）——这是「填的内容不对」，按 invalid（422）回，detail 给出是哪一块的问题（不带库原文）
 async function sbCfg(db, sql, params) {
@@ -356,6 +359,42 @@ export const ROUTES = {
   'POST /admin/api/sideline/dismiss': { name: 'sideline_dismiss', perm: 'report.handle', body: true, run: (req, d, b, route) => {
     if (!sbTarget(b)) return fail(bad(), 'sideline_dismiss');
     return authed(req, d, route, async (db, a) => { await sbCityCheck(db, a, b); if (!(await sbCloseReports(db, b, 'dismissed'))) throw Object.assign(new Error('state_changed'), { code: 'state_changed' }); return { ok: true } }, b);
+  } },
+  // ---------- 场边照片审核（#393 P6c）：被打码送审的照片（review = blurred）。权限 report.handle；限城市的管理员只看 / 只处理自己城市的 ----------
+  // 列表不给存储键。看图走 /photos/file（页面脚本带 X-NBQ-Admin 取图再转 blob，<img> 直连不行），只给缩略档；只认「待审」的图，处理完就看不到了
+  'GET /admin/api/sideline/photos': { name: 'sideline_photos', perm: 'report.handle', run: (req, d, b, route) => authed(req, d, route, async (db, a) => ({ items: (await db.query(`
+    select f.post_id as post, f.idx::int, f.flagged_by as why, p.body, p.publish_at as at, au.member_no::int as author_no, au.nickname as author
+      from sb_photos f join sb_posts p on p.id = f.post_id join users au on au.id = p.user_id
+     where f.review = 'blurred' and p.deleted_at is null and ($1::text[] is null or p.city = any($1::text[]))
+     order by p.publish_at desc limit 100`, [a.cities ?? null])).rows })) },
+  'GET /admin/api/sideline/photos/file': { name: 'sideline_photo_file', perm: 'report.handle', run: async (req, d, b, route) => {
+    const sp = new URL(req.url).searchParams, post = sp.get('post') || '', idx = /^[0-2]$/.test(sp.get('idx') || '') ? +sp.get('idx') : -1;
+    if (!UUID.test(post) || idx < 0) return fail(bad(), 'sideline_photo_file');
+    const r = await authed(req, d, route, async (db, a) => {
+      await sbCityCheck(db, a, { kind: 'post', id: post });
+      const k = (await db.query(`select storage_key from sb_photos where post_id = $1::uuid and idx = $2 and review = 'blurred'`, [post, idx])).rows[0];
+      if (!k) throw notFound(); return { key: k.storage_key };
+    });
+    if (r.status !== 200) return r;
+    if (!d.photos) return send(503, { error: 'photos_unavailable' });
+    const v = sbPhotoKeys((await r.json()).key)[1], bytes = v && await d.photos.get(v);
+    if (!bytes) return send(404, { error: 'not_found' });
+    return new Response(bytes, { status: 200, headers: { ...BASE_H, 'Content-Type': 'image/jpeg', 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff' } });
+  } },
+  // 保留 → ok；拿掉 → removed，并立刻删 R2 里这张的三个档（原图 / -t / -b；《出事处理手册》「拿掉＝立刻打码、同步删文件」，隐私清单 1 小时内）。
+  //   库里先改成功再删文件；删文件失败不让审核失败，回 files_deleted: false 让页面提示，漏网的交给 P6b 对账补删
+  'POST /admin/api/sideline/photos/review': { name: 'sideline_photo_review', perm: 'report.handle', body: true, run: async (req, d, b, route) => {
+    if (!UUID.test(b.post || '') || !Number.isInteger(b.idx) || b.idx < 0 || b.idx > 2 || !['keep', 'remove'].includes(b.action)) return fail(bad(), 'sideline_photo_review');
+    let key = null;
+    const r = await authed(req, d, route, async (db, a) => {
+      await sbCityCheck(db, a, { kind: 'post', id: b.post });
+      key = (await db.query('select storage_key from sb_photos where post_id = $1::uuid and idx = $2', [b.post, b.idx])).rows[0]?.storage_key ?? null;
+      await db.query('select admin_sb_photo_review($1::uuid, $2, $3)', [b.post, b.idx, b.action]); return { ok: true };
+    }, b);
+    if (r.status !== 200 || b.action !== 'remove') return r;
+    const ks = sbPhotoKeys(key); let deleted = false;
+    if (ks.length && d.photos) { try { await d.photos.del(ks); deleted = true } catch (_) { } }
+    return send(200, { ok: true, files_deleted: deleted });
   } },
   // ---------- 管理员与操作日志（#27 第 4 步）----------
   // 名单：只有 owner（admin.manage）。不返回密码哈希、两步验证密钥、恢复码（列权限本来就读不到），只给恢复码剩几个。
