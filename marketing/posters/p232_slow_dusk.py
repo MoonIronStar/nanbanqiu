@@ -3,7 +3,7 @@ from mx import copy
 
 META = dict(
     id=232, slug='slow-dusk', title='黄昏落在球网上。', lines=['黄昏落在球网上，', '像一段旧日子', '没有走远。'],
-    style=['插画', '暖光', '排版'], tone='深色', demo=False,
+    style=['慢球', '插画', '暖光', '排版'], tone='深色', demo=False,
     concept='靛蓝渐变到暖橘的黄昏天，一轮低低的落日被球网切成一格一格，南伴绿的场地上有一颗球。天黑也是暖的。',
     use='慢球系列 · 03；夜场 / 傍晚球局',
 )

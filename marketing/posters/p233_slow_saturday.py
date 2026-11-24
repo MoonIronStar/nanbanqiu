@@ -3,7 +3,7 @@ from mx import copy
 
 META = dict(
     id=233, slug='slow-saturday', title='星期六上午。', lines=['有的人收藏球拍。', '有的人收藏', '星期六上午。'],
-    style=['极简', '排版', '静物', '暖光'], tone='亮色', demo=False,
+    style=['慢球', '极简', '排版', '静物', '暖光'], tone='亮色', demo=False,
     concept='一张撕历的星期六：南伴绿抬头、一个大大的 8:00，旁边落着一颗球。收藏的不是东西，是一个固定的上午。',
     use='慢球系列 · 04；周末固定球局 / 找固定球友',
 )

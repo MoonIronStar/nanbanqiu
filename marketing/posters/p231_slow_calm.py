@@ -3,7 +3,7 @@ from mx import copy
 
 META = dict(
     id=231, slug='slow-calm', title='不着急。', lines=['真正的高手，', '都有一种不着急。'],
-    style=['极简', '排版', '静物'], tone='亮色', demo=False,
+    style=['慢球', '极简', '排版', '静物'], tone='亮色', demo=False,
     concept='奶油色的天，一道南伴绿的地平线，一颗球安静地停在线上，影子很淡。球是静的，字是慢的。',
     use='慢球系列 · 02；心态 / 发球前的深呼吸',
 )
