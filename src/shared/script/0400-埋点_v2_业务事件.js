@@ -165,6 +165,7 @@ document.addEventListener('nbqshare',e=>{const d=e.detail||{};
     else if(d.type==='error')track('card_share_error',{reason:d.reason});
     else if(d.type==='go')track('card_share',{channel:d.ch,action:'go',ok:d.ok});
     else if(d.type==='sub')track('card_share',{channel:d.ch,action:d.k,ok:d.ok})}   // 保存图片 / 复制链接
+  else if(d.key==='game'){if(d.type==='go')track('share_xhs_copy',{game_id:d.meta&&d.meta.game_id})}   // 手机端球局「发到小红书」
   else if(d.key==='badge'){
     if(d.type==='go'||d.type==='sub')track('badge_share',{code:d.meta&&d.meta.code,to:d.ch,action:d.type==='go'?'go':d.k})}   // 二维码跟着渠道走：组件按渠道各生成一张
 });

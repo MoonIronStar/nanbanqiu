@@ -94,7 +94,7 @@ function bdgPoster(uid,code){const s=stats(uid),b=s.badges.find(x=>x.code===code
   return cv}
 const bdgText=(uid,code)=>{const b=stats(uid).badges.find(x=>x.code===code);return `在${CITY.zh}解锁了「${b.name}」徽章：${b.desc} 🎾\n#${CITY.tag} #网球搭子 #南伴球`};
 function bdgShare(uid,code){const cv=bdgPoster(uid,code),url=cv.toDataURL('image/png'),c=document.querySelector('#bdgFx .bfx-c');if(!c)return;
-  c.classList.add('poster');c.innerHTML=`<img class="bfx-img" src="${url}" alt="徽章分享图"><p class="bfx-tip">长按图片保存，或用下面的按钮</p>
+  c.classList.add('poster');c.innerHTML=`<img class="bfx-img" src="${url}" alt="徽章分享图">
     <div class="bfx-b"><button class="bfx-p" data-bfx="save" data-u="${uid}" data-c="${code}">保存图片</button><button class="bfx-s" data-bfx="copy" data-u="${uid}" data-c="${code}">复制文案</button><button class="bfx-l" data-bfx="close">完成</button></div>`;
   c._cv=cv}
 async function bdgSave(uid,code){const c=document.querySelector('#bdgFx .bfx-c'),cv=(c&&c._cv)||bdgPoster(uid,code),name=`南伴球-${code}.png`;

@@ -257,5 +257,4 @@ function bdgShare(uid,code){bdgClose(true);const u=U(uid),nm=u.name.split(' ')[0
         :`<div class="sc-mo">${av(u)}<div class="sc-mb"><b>${esc(nm)}</b><p>${esc(t.body)}</p>${M(150)}<small>刚刚</small></div></div>`},
     text:k=>{const t=bshText(uid,code,k);return k==='xhs'?t.title+'\n\n'+t.body:t.body},
     file:()=>`南伴球-${code}.png`,
-    subs:[{k:'copy',label:k=>k==='xhs'?'复制标题和正文':'复制文案',icon:'i-copy',run:k=>{const t=bshText(uid,code,k),s=k==='xhs'?t.title+'\n\n'+t.body:t.body;(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(()=>toast('文案已复制'),()=>toast('文案已复制'))}}],
-    tip:k=>k==='xhs'?'打开小红书，发布笔记时选这张图，粘贴文案即可':'打开微信，发给好友、群聊或朋友圈时选这张图，粘贴文案即可'})}
+    subs:[{k:'copy',label:'复制文案',icon:'i-copy',run:k=>{const t=bshText(uid,code,k),s=k==='xhs'?t.title+'\n\n'+t.body:t.body;(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(()=>toast('文案已复制'),()=>toast('文案已复制'))}}]})}

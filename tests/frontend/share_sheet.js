@@ -2,7 +2,7 @@
 //   背景（11-24）：切标签整块重建 + 埋点层又重新 html2canvas，手机上切一次几秒到十几秒。这里钉住新组件的约定，防止回退：
 //   ① 外壳只建一次：切标签后根节点、各个预览面板还是同一个 DOM 节点；切换在一帧内完成（不依赖生图）
 //   ② 每个渠道只生图一次（二维码带渠道，各渠道各一张），来回切不重复生；任何时刻最多一个生图在跑（排队）
-//   ③ 图没好：主按钮「正在生成分享图…」且不可点、预览是骨架；图好了：按钮放开、预览是 <img>（生成好的那张）
+//   ③ 图没好：主按钮「生成中…」且不可点、预览是骨架；图好了：按钮放开、预览是 <img>（生成好的那张）
 //   ④ 浮层关了，排队中还没开始的任务不再开始；生成失败给「重试」，重试会再生一次；超过 8 秒按钮放开走退路，图稍后补上
 //   ⑤ 二维码的渠道对：微信那张带 moments，小红书那张带 xhs
 //   ⑥ 键盘：标签上左右键切换；标签有 role=tab / aria-selected；对外只通过 `nbqshare` 事件报状态（埋点听它）
@@ -38,7 +38,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       go: (({ disabled, textContent }) => ({ disabled, textContent }))(r.querySelector('[data-nbqs="go"]')), sk: !!r.querySelector('.nbqs-pane:not([hidden]) .nbqs-sk'), img: !!r.querySelector('.nbqs-pane:not([hidden]) img.sc-img, .nbqs-pane:not([hidden]) .nbqs-m img'),
       save: r.querySelector('[data-nbqs="sub"][data-k="save"]').disabled, link: r.querySelector('[data-nbqs="sub"][data-k="link"]').disabled, heavy: !!r.querySelector('.shot,.pc-grain') } });
     T(`${tag} 打开：两个标签（微信选中）、两个面板（小红书隐藏）`, JSON.stringify(o.tabs) === '["微信:true","小红书:false"]' && JSON.stringify(o.panes) === '["moments:shown","xhs:hidden"]', o);
-    T(`${tag} 没生好：主按钮「正在生成分享图…」且不可点，保存图片不可点、复制链接可点，预览是骨架`, o.go.disabled && /正在生成分享图/.test(o.go.textContent) && o.save && !o.link && o.sk && !o.img, o);
+    T(`${tag} 没生好：主按钮「生成中…」且不可点，保存图片不可点、复制链接可点，预览是骨架`, o.go.disabled && /生成中/.test(o.go.textContent) && o.save && !o.link && o.sk && !o.img, o);
     T(`${tag} 预览里没有活的球员卡（整张卡 + SVG 滤镜重画就是卡顿的来源）`, !o.heavy, o);
     T(`${tag} 图生好后：按钮放开、预览是 <img>（生成好的那张）、保存图片可点`, await ready('moments') && await pg.evaluate(() => { const r = document.getElementById('nbqs'), g = r.querySelector('[data-nbqs="go"]'); return !g.disabled && /分享到微信/.test(g.textContent) && !!r.querySelector('.nbqs-pane:not([hidden]) .nbqs-m img[src^="blob:"]') && !r.querySelector('[data-nbqs="sub"][data-k="save"]').disabled }));
 
@@ -48,7 +48,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     const sw = await pg.evaluate(() => { const r = document.getElementById('nbqs'); return { same: r.__m === 1 && [...r.querySelectorAll('.nbqs-pane')].every(p => p.__m === 1), tabs: [...r.querySelectorAll('[role="tab"]')].map(x => x.getAttribute('aria-selected')).join(), panes: [...r.querySelectorAll('.nbqs-pane')].map(p => p.hidden ? 'h' : 's').join(), go: r.querySelector('[data-nbqs="go"]').textContent, dataCh: r.dataset.ch } });
     T(`${tag} 切标签：根节点和面板还是同一批 DOM（没有整块重建），标签 / 面板 / 状态跟着换`, sw.same && sw.tabs === 'false,true' && sw.panes === 'h,s' && sw.dataCh === 'xhs', sw);
     T(`${tag} 切标签在一帧内完成（不等生图，< 120ms）`, tSw < 120, tSw);
-    T(`${tag} 没生好的渠道：按钮立刻变「正在生成」，随后只多了一次生图（小红书）`, /正在生成/.test(sw.go) && await ready('xhs') && (await pg.evaluate(() => window.__h2c.calls.length)) === mark + 1, [sw.go, mark]);
+    T(`${tag} 没生好的渠道：按钮立刻变「生成中」，随后只多了一次生图（小红书）`, /生成中/.test(sw.go) && await ready('xhs') && (await pg.evaluate(() => window.__h2c.calls.length)) === mark + 1, [sw.go, mark]);
     const qrs = await pg.evaluate(() => window.__h2c.calls.map(c => c.qr || ''));
     T(`${tag} 二维码的渠道对：微信那张带 moments，小红书那张带 xhs`, /s=moments|moments/.test(qrs[0]) && /s=xhs|xhs/.test(qrs[1]) && !/xhs/.test(qrs[0]), qrs);
     // 来回切：不再生图
@@ -85,13 +85,23 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     if (code) {
       await pg.evaluate(c => { bdgShare('han', c) }, code); await pg.until(async () => (await st()).a.moments.st === 'ok', 8000);
       const bo = await pg.evaluate(() => { const r = document.getElementById('nbqs'); return { key: r.dataset.key, tabs: r.querySelectorAll('[role="tab"]').length, img: !!r.querySelector('.nbqs-pane:not([hidden]) .nbqs-m img[src^="blob:"]'), copy: r.querySelector('[data-nbqs="sub"][data-k="copy"] em.t').textContent, tip: r.querySelector('.sc-fine').textContent, cls: r.classList.contains('bsh') } });
-      T(`${tag} 徽章：同一个组件（两个标签、预览是图、「复制文案」、提示是微信的）`, bo.key === 'badge' && bo.tabs === 2 && bo.img && bo.copy === '复制文案' && /微信/.test(bo.tip) && bo.cls, bo);
+      T(`${tag} 徽章：同一个组件（两个标签、预览是图、「复制文案」）`, bo.key === 'badge' && bo.tabs === 2 && bo.img && bo.copy === '复制文案' && bo.cls, bo);
       await pg.evaluate(() => document.querySelector('[data-nbqs="to"][data-v="xhs"]').click());
-      const bx = await pg.evaluate(() => ({ copy: document.querySelector('[data-nbqs="sub"][data-k="copy"] em.t').textContent, tip: document.querySelector('.sc-fine').textContent, ch: NbqShare.current().ch }));
-      T(`${tag} 徽章切小红书：「复制标题和正文」、小红书的提示，立刻变`, bx.copy === '复制标题和正文' && /小红书/.test(bx.tip) && bx.ch === 'xhs', bx);
+      const bx = await pg.evaluate(async code => { let got = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { got = t } }, configurable: true }); document.querySelector('[data-nbqs="sub"][data-k="copy"]').click(); await new Promise(r => setTimeout(r, 80)); const t = bshText('han', code, 'xhs'); return { ch: NbqShare.current().ch, ok: got === t.title + '\n\n' + t.body, got } }, code);
+      T(`${tag} 徽章切小红书：「复制文案」复制的是小红书的标题 + 正文`, bx.ch === 'xhs' && bx.ok, bx);
       await pg.until(async () => (await st()).a.xhs.st === 'ok', 8000); await pg.evaluate(async () => { for (let i = 0; i < 3; i++) { document.querySelector('[data-nbqs="to"][data-v="moments"]').click(); await new Promise(r => requestAnimationFrame(() => r())); document.querySelector('[data-nbqs="to"][data-v="xhs"]').click(); await new Promise(r => requestAnimationFrame(() => r())) } });
       T(`${tag} 徽章：两个渠道各生成一次，来回切不重画（bdgPoster2 共 2 次）`, (await pg.evaluate(() => window.__pc)) === 2, await pg.evaluate(() => window.__pc));
     } else T(`${tag} 徽章：演示用户有已获得的徽章`, false);
+    // ⑧ 球局「发到小红书」（手机端，单渠道）：同一个组件，不画标签，有返回；生图一次；点主按钮 = 复制文案 + 系统分享带图
+    if (!W) {
+      const gid = await pg.evaluate(() => GAMES.find(g => g.share_code).id);
+      const n1 = await pg.evaluate(() => window.__h2c.calls.length);
+      await pg.evaluate(id => { window.__shared = null; navigator.canShare = () => true; navigator.share = d => { window.__shared = d; return Promise.resolve() }; openPoster(id) }, gid);
+      T(`${tag} 球局海报：同一个组件、单渠道不画标签、有「返回」`, await pg.evaluate(() => { const r = document.getElementById('nbqs'); return r.dataset.key === 'game' && !r.querySelector('[role="tab"]') && !!r.querySelector('[data-a="share"]') }));
+      T(`${tag} 球局海报：生成好后预览是图，只多生成一次`, await pg.until(async () => (await st()).a.xhs.st === 'ok', 8000) && (await pg.evaluate(() => window.__h2c.calls.length)) === n1 + 1);
+      await pg.evaluate(() => document.querySelector('[data-nbqs="go"]').click()); await pg.settle(200);
+      T(`${tag} 球局海报：主按钮 = 系统分享带图片 + 文案`, await pg.evaluate(() => !!window.__shared && window.__shared.files[0].type === 'image/png' && /nanbanqiu\.app\/g\//.test(window.__shared.text)), await pg.evaluate(() => window.__shared && window.__shared.text));
+    }
     T(`${tag} 全程没有页面错误`, errs.length === 0, errs);
     await ctx.close();
   }

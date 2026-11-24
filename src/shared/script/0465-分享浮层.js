@@ -7,7 +7,7 @@
  *   2. 预览用「生成好的那张图」（<img>），不是活的卡片 DOM；没生成好之前显示骨架（transform 动画，主线程忙时也不停）。
  *   3. 每个渠道的图只生成一次（二维码带渠道，所以各渠道各一张），按需生成，结果缓存；同一时刻只有一个生图任务在跑（排队），
  *      且开始前先让出一帧，保证「点击 → 界面变化」先画出来。浮层关了、换了，排队中的任务不再开始。
- *   4. 图没好之前，主按钮显示「正在生成分享图…」且不可点（系统分享必须在点击的同一刻发起，图没好去调只会被浏览器拦下）；
+ *   4. 图没好之前，主按钮显示「生成中…」且不可点（系统分享必须在点击的同一刻发起，图没好去调只会被浏览器拦下）；
  *      超过 8 秒算慢：按钮放开，走「复制文案 + 提示截图」的退路，图稍后好了自动补上；生成失败给「重试」。
  *   5. 事件只通过 document 上的 `nbqshare` 事件往外报（type：open / select / render / go / sub / error），埋点在 0400 里听，
  *      这里和各业务文件都不直接调 track。
@@ -15,7 +15,8 @@
  * 用法：
  *   NbqShare.open({
  *     key:'card',                       // 埋点 / 测试用的名字
- *     meta:{…},                         // 随每个事件带出去（徽章放 code）
+ *     meta:{…},                         // 随每个事件带出去（徽章放 code，球局放 game_id）
+ *     back:html,                        // 标题上方的「返回」按钮（可选，走页面原有的 data-a 动作）
  *     title:'分享球员卡', cls:'',        // cls：外层额外 class（徽章用 'bsh' 收紧预览内边距）
  *     ratio:640/520,                    // 分享图 宽/高，骨架和预览按它占位
  *     channels:[{k:'moments',label:'微信',cta:'分享到微信',app:'微信'},{k:'xhs',label:'小红书',cta:'发到小红书',app:'小红书'}],
@@ -48,13 +49,13 @@ var NbqShare=(function(){
   function paintMedia(s,k){const a=s.a[k],pane=$1(s,`.nbqs-pane[data-ch="${k}"]`);if(!pane)return;
     pane.querySelectorAll('.nbqs-m').forEach(m=>{
       if(a.url){let im=m.querySelector('img');if(!im){m.textContent='';im=document.createElement('img');im.alt='分享图';im.decoding='async';im.draggable=false;m.appendChild(im)}if(im.src!==a.url)im.src=a.url;m.classList.remove('fail')}
-      else if(a.st==='fail'){m.classList.add('fail');m.innerHTML='<button type="button" class="nbqs-retry" data-nbqs="retry">没生成出来，点这里重试</button>'}
+      else if(a.st==='fail'){m.classList.add('fail');m.innerHTML='<button type="button" class="nbqs-retry" data-nbqs="retry">重试</button>'}
       else if(!m.querySelector('.nbqs-sk')){m.classList.remove('fail');m.innerHTML='<i class="nbqs-sk"></i>'}})}
 
   /** 主按钮 / 小按钮 跟着「当前渠道的图」的状态走（只动 disabled、文字，不重建） */
   function sync(s){const k=s.ch,a=s.a[k],c=chOf(s,k),wait=a.st==='idle'||a.st==='busy',go=$1(s,'[data-nbqs="go"]');
     if(go){go.disabled=wait;go.classList.toggle('busy',wait);go.setAttribute('aria-busy',wait?'true':'false');
-      go.innerHTML=wait?'正在生成分享图…':`<svg><use href="#i-share"/></svg>${c.cta}`}
+      go.innerHTML=wait?'生成中…':`<svg><use href="#i-share"/></svg>${c.cta}`}
     s.root.querySelectorAll('[data-nbqs="sub"][data-need]').forEach(b=>{b.disabled=wait});
     s.root.querySelectorAll('[data-nbqs="sub"][data-lab]').forEach(b=>{const t=b.querySelector("em.t");if(t)t.textContent=lab(s.cfg.subs.find(x=>x.k===b.dataset.k).label,k)});
     const tip=$1(s,'.sc-fine');if(tip)tip.textContent=s.cfg.tip?s.cfg.tip(k):''}
@@ -89,8 +90,8 @@ var NbqShare=(function(){
   function go(s){const k=s.ch,a=s.a[k],c=chOf(s,k),text=s.cfg.text(k),blob=a.blob,name=s.cfg.file(k);
     try{navigator.clipboard&&navigator.clipboard.writeText(text).catch(()=>{})}catch(e){}
     const done=ok=>emit(s,'go',{ch:k,ok});
-    const fallback=()=>{if(blob){imgSave(blob,name);toast(`文案已复制 · 保存图片后打开${c.app}发布即可`)}
-      else toast(typeof ENV!=='undefined'&&ENV==='wechat'?'长按上面的图片保存，文案已复制':'文案已复制，截图即可分享');done(!!blob)};
+    const fallback=()=>{if(blob){imgSave(blob,name);toast('文案已复制')}
+      else toast('文案已复制');done(!!blob)};
     const file=blob&&new File([blob],name,{type:'image/png'});
     if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
       try{navigator.share({files:[file],text}).then(()=>done(true),err=>{if(!err||err.name!=='AbortError'){emit(s,'error',{reason:'share_'+(err&&err.name||'error')});fallback()}else done(false)})}
@@ -107,13 +108,14 @@ var NbqShare=(function(){
     const panes=cfg.channels.map(c=>`<div class="nbqs-pane" role="tabpanel" data-ch="${c.k}"${c.k===s.ch?'':' hidden'}>${cfg.preview(c.k,mediaHTML(s,c.k))}</div>`).join('');
     const subBtn=(id,label,icon,need,dyn)=>`<button type="button" data-nbqs="sub" data-k="${id}"${need?' data-need="1"':''}${dyn?' data-lab="1"':''}>${icon?`<svg><use href="#${icon}"/></svg>`:''}<em class="t">${label}</em></button>`;
     const subs=[subBtn('save','保存图片','i-dl',1,0)].concat(cfg.subs.map(d=>subBtn(d.k,lab(d.label,s.ch),d.icon,0,typeof d.label==='function'))).join('<span></span>');
-    return `<div class="sc nbqs ${cfg.cls||''}" id="nbqs" data-key="${cfg.key}" data-ch="${s.ch}"><div class="sc-h"><b>${cfg.title}</b></div>${tabs}
+    return `<div class="sc nbqs ${cfg.cls||''}" id="nbqs" data-key="${cfg.key}" data-ch="${s.ch}">${cfg.back||''}<div class="sc-h"><b>${cfg.title}</b></div>${tabs}
       <div class="sc-pv nbqs-pv">${panes}</div>
-      <button type="button" class="btn btn-p sc-go busy" data-nbqs="go" disabled aria-busy="true">正在生成分享图…</button>
+      <button type="button" class="btn btn-p sc-go busy" data-nbqs="go" disabled aria-busy="true">生成中…</button>
       <div class="sc-sub">${subs}</div><p class="sc-fine"></p></div>`}
 
   function open(cfg){
     if(S){dispose(S);S=null}
+    cfg.subs=cfg.subs||[];
     const s={cfg,ch:cfg.ch&&cfg.channels.some(c=>c.k===cfg.ch)?cfg.ch:cfg.channels[0].k,a:{},root:null};
     cfg.channels.forEach(c=>{s.a[c.k]=fresh()});
     S=s;(cfg.open||SHARE_OPEN)(shell(s));

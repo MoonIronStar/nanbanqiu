@@ -15,8 +15,7 @@ function scPrevHTML(uid,to,M){const u=U(uid),t=scText(uid,to);
 function saveCard(uid){return NbqShare.open({key:'card',title:'分享球员卡',ratio:640/520,
   channels:[{k:'moments',label:'微信',cta:'分享到微信',app:'微信'},{k:'xhs',label:'小红书',cta:'发到小红书',app:'小红书'}],
   make:k=>scBlob(uid,k),preview:(k,M)=>scPrevHTML(uid,k,M),text:k=>scCopyText(uid,k),file:()=>`nanbanqiu-${fmtNo(U(uid).no)}.png`,
-  subs:[{k:'link',label:'复制链接',icon:'i-link',run:()=>copy(profileUrl(U(uid),'link'),'球员卡链接已复制，可以发给朋友')}],
-  tip:()=>'文案会自动复制，发布时粘贴即可'})}
+  subs:[{k:'link',label:'复制链接',icon:'i-link',run:()=>copy(profileUrl(U(uid),'link'),'链接已复制')}]})}
 function scBlob(uid,ch){return new Promise(res=>{window.SC_ERR='';if(!window.html2canvas){SC_ERR='截图库没加载';return res(null)}
   const tmp=document.createElement('div');tmp.style.cssText='position:fixed;left:-9999px;top:0';tmp.innerHTML=shareShot(uid,ch);document.body.appendChild(tmp);
   // 手机上画布太大 / 内存不够会失败：3 倍清晰度不行就降到 2、1 倍再试；仍失败把原因留在 SC_ERR（提示里带出来，方便定位）

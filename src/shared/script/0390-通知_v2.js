@@ -55,7 +55,7 @@ function pactHTML(compact){return `<div class="pact${compact?' sm':''}"><b>球�
 function pactOpen(){UF_OPEN(`<div class="pactsh">${pactHTML(false)}<button class="btn btn-s w100" data-pact="close" style="margin-top:12px">知道了</button></div>`)}
 var PACT_NEXT=null;
 function pactGate(next){if(!ME||ME.pact_at){next();return}PACT_NEXT=next;
-  UF_OPEN(`<div class="pactsh"><div class="pact-h">开始约球之前</div><p class="pact-s">每一次见面，都是一次信任。请花 10 秒读一下：</p>${pactHTML(false)}
+  UF_OPEN(`<div class="pactsh"><div class="pact-h">开始约球之前</div>${pactHTML(false)}
     <button class="btn btn-p w100" data-pact="ok" style="margin-top:14px">同意并继续</button><button class="btn btn-s w100" data-pact="close" style="margin-top:8px">再想想</button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pact]');if(!b)return;e.stopPropagation();e.preventDefault();const k=b.dataset.pact;
   if(k==='1'){pactOpen();return}
