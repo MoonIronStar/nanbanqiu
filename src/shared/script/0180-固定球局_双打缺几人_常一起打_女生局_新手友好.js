@@ -69,7 +69,7 @@ function journey(u,s){const b=u.base||{},imp=impOf(u),ns=b.noshow||0,late=b.late
 function journeyPath(s){return `<div class="jpath">${JOURNEY.map((j,i)=>`<span class="${i<s.lv?'done':i===s.lv?'on':''}"><i></i><small>Lv${i+1}</small>${j.n}</span>`).join('')}</div>`}
 function journeyHTML(u,s){const self=ME&&u.id===ME.id,J=JOURNEY[s.lv];
   return `${impressionsHTML(u,self?'大家最喜欢你的地方':'大家最喜欢 TA 的地方')}
-    <div class="lvcard"><div class="lvc-h"><span class="lvc-e">${J.e}</span><div><small>球友等级 · Lv${s.lv+1}</small><b>${J.n}</b></div><button class="lvc-info" data-sx="lvinfo">等级说明 ›</button></div><p class="lvc-d">${J.d}</p>${journeyPath(s)}${self?`<div class="lvc-next">${s.hint}</div>`:''}</div>`}
+    <div class="lvcard"><div class="lvc-h"><span class="lvc-e">${J.e}</span><div><small>球友等级 · Lv${s.lv+1}</small><b>${J.n}</b></div><button class="lvc-info" data-sx="lvinfo">等级说明 ›</button></div>${journeyPath(s)}${self?`<div class="lvc-next">${s.hint}</div>`:''}</div>`}
 const JOURNEY_RULES='';
 const LV_REQ=['刚来到南伴球','完成 3 场球，球友觉得你友善','完成 10 场，赴约率 90% 以上，大家普遍觉得你友善','完成 30 场，赴约率 97% 以上，收到 25 次球友印象，友善度很高','完成 60 场，从不爽约，收到 60 次球友印象，友善度极高，零举报'];
 function lvInfoHTML(){const s=ME?stats(ME.id):null;
