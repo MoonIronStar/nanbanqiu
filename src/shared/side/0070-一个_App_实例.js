@@ -231,7 +231,8 @@ function App(el,init){
   ['pointerup','pointercancel'].forEach(k=>el.addEventListener(k,pgEnd));
   // 草稿（P4c）：每步写本机，微信 / iOS 杀页重进能恢复文字和已传的图；丢弃 / 发出去 / 换账号（sbPhDraftGet 比对 uid）都会清
   const phDraftSave=C=>{if(!C||S.cmp!==C||!phReal()||C.redo)return;const me=meUser().id;if(!me)return;const d=sbPhDraftOf(C);if(d)sbPhDraftSet(me,d);else sbPhDraftClear()};
-  const phDrop=C=>{sbPhDraftClear();if(!C)return;C.ups.forEach(u=>{URL.revokeObjectURL(u.url);if(u.fu)URL.revokeObjectURL(u.fu);if(C.q&&u.name)C.q.cancel(u.name)})};
+  const phRelease=C=>{if(!C)return;C.ups.forEach(u=>{URL.revokeObjectURL(u.url);if(u.fu)URL.revokeObjectURL(u.fu);if(C.q&&u.name)C.q.cancel(u.name)})};
+  const phDrop=C=>{sbPhDraftClear();phRelease(C)};
   const phBlk=C=>`<div class="phs">${phReal()?phsHTML(C):''}${phReal()?'':C.pics.map(q=>`<div class="ph1${isPt(q)?' pt':''}">${PIC(q,'hero',C.tone)}<button class="phx" data-pk="${q}">${ic('x')}</button></div>`).join('')}${(phReal()?C.ups.length:C.pics.length)<3?phAddBtn(C):''}</div>`;
   // 球场就地选：键盘上方一行芯片，不收键盘、不弹浮层；搜索更多才进完整选择页
   const cqHTML=C=>{const ks=[];locGroups(C.loc).forEach(G=>G.a.forEach(k=>{if(!ks.includes(k))ks.push(k)}));
@@ -259,6 +260,11 @@ function App(el,init){
     const cp=$('.compose');cp.classList.remove('cmp-ty');
     const ct=$('[data-ctext]'),fl=$('.compose .sts'),cn=$('.compose .cnote');ct.onfocus=()=>cp.classList.add('cmp-ty');ct.onblur=()=>cp.classList.remove('cmp-ty');ct.oninput=()=>{C.text=ct.value;clearTimeout(C.dt);C.dt=setTimeout(()=>phDraftSave(C),300);if(fl)fl.style.display=C.text?'none':'';if(cn)cn.style.display=C.text?'none':''};
     if(had){ct.focus({preventScroll:true});try{ct.setSelectionRange(ss,se)}catch(e){}}};
+  // 取消：键盘还在时页面被缩成「键盘上方一小块」，卡片在小块里下滑、键盘收完又整体回弹 = 卡顿 + 重影（11-24 真机）。
+  // 所以和 openSh 一样先让键盘收完再下滑；收的这一小会儿 .cmpclosing 立刻给反馈并挡住二次点击（防重复取消 / 误点发布）。
+  // 草稿立刻清、照片地址等下滑结束再释放（否则下滑途中照片会先变空白）。
+  const closeCmp=()=>{const C=S.cmp;if(!C||C.closing)return;C.closing=true;el.classList.add('cmpclosing');
+    kbDown(()=>{el.classList.remove('cmpclosing');if(S.cmp!==C)return;sbPhDraftClear();S.cmp=null;state();setTimeout(()=>phRelease(C),520)})};
   const phChk=()=>{if(!phReal())return;const C=S.cmp;sbPhotosPaused((u,o)=>fetch(u,o)).then(v=>{if(S.phOff!==v){S.phOff=v;if(S.cmp&&S.cmp===C)drawCompose()}})};
   const openCompose=o=>{clearTimeout(S.libT);S.cmp=Object.assign({pics:[],tone:'',text:'',loc:S.loc,ph:'',sc:null,sig:false,later:false,reply:'all',topic:null,keep:false,anon:false,replyOn:true,pick:false,lib:false,libReady:false,sh:null,ups:[]},o);
     if(phReal()&&!o.redo&&!(o.text||'').trim()&&!(o.ups&&o.ups.length)){const d=sbPhDraftGet(meUser().id);if(d){const C=S.cmp;C.text=d.text||'';C.tone=d.tone||'';if(!C.topic&&d.topic&&S.T[d.topic])C.topic=d.topic;if(d.loc&&COURTS[d.loc])C.loc=d.loc;
@@ -529,7 +535,7 @@ function App(el,init){
     if('sx' in d){S.share=null;S.shTopic=null;state();return}
     if('tshare' in d){if(!S.f||S.f.k!=='topic')return;S.shTopic=S.f.v;S.share='wall';drawShare();state();return}
     if(d.sv){const w=S.share==='wall';track('sb_share',{post_id:w?null:S.open,topic:w?tcode(S.shTopic||S.wall):null,what:w?'topic':'photo',to:/相册/.test(d.sv)?'save':/Instagram/.test(d.sv)?'instagram':'xhs'});toast(d.sv);return}
-    if('cx' in d){phDrop(S.cmp);S.cmp=null;state();return}
+    if('cx' in d){closeCmp();return}
     if(d.pu){const C=S.cmp,i=C.ups.findIndex(u=>u.id===d.pu);if(i>=0){const u=C.ups.splice(i,1)[0];URL.revokeObjectURL(u.url);if(u.fu)URL.revokeObjectURL(u.fu);if(C.q&&u.name)C.q.cancel(u.name)}phPaint(C);if(!C.ups.length)drawCompose();return}
     if(d.pr){const C=S.cmp,u=C.ups.find(x=>x.id===d.pr);if(u&&C.q)C.q.retry(u.name);return}
     if(d.pk){const C=S.cmp,i=C.pics.indexOf(d.pk);if(i>=0)C.pics.splice(i,1);else if(C.pics.length<3)C.pics.push(d.pk);else{toast('最多三张');return}drawCompose();return}
