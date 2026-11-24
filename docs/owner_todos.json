@@ -25,6 +25,7 @@
     {"id": "loadtest-baseline-staging", "title": "#136 基线压测（5432 直连）：在自己电脑跑 node tests/lib/loadtest.mjs --base=https://staging.nanbanqiu-preview.pages.dev --rps=10 --secs=30（再各跑 --rps=30、--rps=50）；压测中另开终端每 10 秒执行 select count(*) from pg_stat_activity（只贴数字）；把输出贴回对话；先预告时间段，避开别人用预览站"},
     {"id": "staging-db-pooler-switch", "title": "#136 只在测试环境把 Pages 的 DB_URL 换成 Supavisor 事务池连接串（端口 6543，Supabase → Connect → Transaction pooler）；发送程序保持原样；换完验 GET /api/health?db=1 与 node tools/smoke_prod.mjs --base=https://staging.nanbanqiu-preview.pages.dev --no-wait --api-only，再按同参数重跑压测对比；回退 = 把原 5432 串改回（先在密码管理器留一份）；不要贴连接串"},
     {"id": "load-quota-facts", "title": "#136 第 0 步余项：回答 Supabase 两个项目的套餐与最大连接数、Cloudflare Workers / Pages 套餐（免费 / 付费）；只说套餐名和数字"},
+    {"id": "prod-db-pooler-switch", "title": "#136 正式环境把 Pages（Production）的 DB_URL 端口 5432 → 6543（事务池）：低峰做；先在密码管理器留原串；Secret 只能整条重填；改完 Retry deployment，验 GET /api/health?db=1 与 node tools/smoke_prod.mjs --api-only；回退 = 改回 5432 再重部署；发送程序（直连）不动；测试环境已验证 0 错误，一期规模下是保险不是闸门（详见 perf.md「负载与连接池」）", "needs": ["staging-db-pooler-switch"]},
     {"id": "main-gate-a213b16", "title": "核对 main a213b16（#455 合并）的 tests / tests-fast：bash tools/gate.sh a213b16 全绿；红了 revert"}
   ]
 }
