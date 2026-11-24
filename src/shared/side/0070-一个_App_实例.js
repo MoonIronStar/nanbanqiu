@@ -446,10 +446,13 @@ function App(el,init){
   const shut=()=>{S.open=null;el.classList.remove('acting');state()};
   // 左上「场边」：任何一层一点就回主页（收掉所有盖着的层、清筛选）；发布页有没发出的内容先确认（#460 第 1 步）
   const goHome=()=>{const C=S.cmp;if(C&&((C.text||'').trim()||C.pics.length||(C.ups&&C.ups.length))&&!window.confirm('发布页还有没发出的内容，回主页会丢掉。要回去吗？'))return false;
-    const a=el.getRootNode&&el.getRootNode().activeElement;if(a&&a.blur)a.blur();
-    clearTimeout(S.libT);phDrop(S.cmp);S.cmp=null;S.view=null;S.open=null;S.court=null;S.cpend=null;S.wall=null;S.wpend=null;S.album=false;S.share=null;S.shTopic=null;S.rto=null;el.classList.remove('acting');
+    if(S.homing)return true;S.homing=true;if(C)C.closing=true;el.classList.add('cmpclosing');
+    // 键盘还在时先让它收完再收层，免得在缩小的页面里滑完又回弹（同 closeCmp，11-24）；没键盘时 kbDown 同步执行，行为不变
+    kbDown(()=>{S.homing=false;el.classList.remove('cmpclosing');homeNow()});return true};
+  const homeNow=()=>{
+    clearTimeout(S.libT);const oc=S.cmp;sbPhDraftClear();if(oc)setTimeout(()=>phRelease(oc),520);S.cmp=null;S.view=null;S.open=null;S.court=null;S.cpend=null;S.wall=null;S.wpend=null;S.album=false;S.share=null;S.shTopic=null;S.rto=null;el.classList.remove('acting');
     if(S.f||S.mineOnly){S.mineOnly=false;setF(null)}else{state();if(desk)drawRail()}
-    drawHome();sc.scrollTop=0;return true};
+    drawHome();sc.scrollTop=0};
   // 帖子卡片：手机上可以从顶部条往下拖，或内容已经在最上面时往下拉关闭（跟手；松手超过 110px 或甩得够快就收起，否则弹回）
   if(!desk){const sh=$('.sheet'),scrim=$('.scrim');let g=null;
     const drop=()=>{sh.classList.remove('dragging');sh.style.transform='';scrim.style.opacity='';scrim.style.transition=''};
