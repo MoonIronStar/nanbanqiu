@@ -21,5 +21,5 @@ def svg():
          f'<text x="560" y="960" text-anchor="middle" font-family="{SANS}" font-weight="500" font-size="30" letter-spacing="14" fill="#6A7A70">AM</text>',
          '<rect x="440" y="1000" width="240" height="4" rx="2" fill="#176B4D" opacity=".5"/>',
          ball('a', 790, 1030, 56)]
-    copy(p, 4, META['lines'], ink='#14231B', sub_c='#2B3A3A', mark_c='#F7EBD6', y=200, size=62, lh=96)
+    copy(p, 4, META['lines'], total=4, ink='#14231B', sub_c='#2B3A3A', mark_c='#F7EBD6', y=200, size=62, lh=96)
     return page(''.join(p))

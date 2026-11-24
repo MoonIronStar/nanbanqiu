@@ -19,5 +19,5 @@ def svg():
          '<ellipse cx="760" cy="1056" rx="110" ry="20" fill="#04120C" opacity=".4" filter="url(#bl14)"/>',
          '<path d="M180 470 Q520 300 740 996" stroke="#F4EED8" stroke-width="3" stroke-dasharray="3 16" stroke-linecap="round" fill="none" opacity=".7"/>',
          ball('a', 760, 996, 62)]
-    copy(p, 1, META['lines'])
+    copy(p, 1, META['lines'], total=4)
     return page(''.join(p))

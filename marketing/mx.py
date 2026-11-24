@@ -3,10 +3,10 @@
 from lib import SERIF, SANS
 
 
-def copy(p, no, lines, ink='#F7EBD6', sub_c=None, mark_c=None, y=210, size=68, lh=104, total=4):
+def copy(p, no, lines, ink='#F7EBD6', sub_c=None, mark_c=None, y=210, size=68, lh=104, total=None):
     sub_c = sub_c or ink
     mark_c = mark_c or ink
-    p.append(f'<text x="72" y="86" font-family="{SANS}" font-weight="500" font-size="18" letter-spacing="6" fill="{sub_c}" opacity=".75">南伴球 · 慢球　{no:02d} / {total:02d}</text>')
+    p.append(f'<text x="72" y="86" font-family="{SANS}" font-weight="500" font-size="18" letter-spacing="6" fill="{sub_c}" opacity=".75">南伴球 · 慢球　{no:02d}' + (f' / {total:02d}' if total else '') + '</text>')
     for i, t in enumerate(lines):
         p.append(f'<text x="72" y="{y + i * lh}" font-family="{SERIF}" font-weight="700" font-size="{size}" letter-spacing="4" fill="{ink}">{t}</text>')
     p.append(f'<g transform="translate(1008 1290)"><circle cx="-134" cy="-8" r="8" fill="#C6EA3D"/><circle cx="-120" cy="1" r="5" fill="#C6EA3D"/>'
