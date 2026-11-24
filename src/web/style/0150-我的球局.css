@@ -45,5 +45,5 @@
 .sentinel{margin:14px 0 0 92px;padding:14px;text-align:center;font-size:12.5px;color:var(--mut);border-radius:12px;border:1px dashed var(--line)}
 .empty{text-align:center;padding:56px 20px;color:var(--mut)}
 .empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
-.empty .ic{width:56px;height:56px;border-radius:18px;background:var(--gss);display:grid;place-items:center;margin:0 auto 12px}
+.empty .ic{display:grid;place-items:center;margin:0 auto 16px;color:var(--ink2)}.empty .ic svg{fill:none;stroke:currentColor;stroke-width:1.5}
 

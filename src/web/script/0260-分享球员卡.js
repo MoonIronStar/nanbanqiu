@@ -6,7 +6,7 @@ function doSaveCard(uid){const src=$('#modal').querySelector('.shot');if(!src)re
 function openBlock(uid){const u=U(uid);openModal(`<div class="m-b"><div class="m-t">屏蔽 ${esc(u.name)}？</div><p class="m-s" style="margin-bottom:12px">屏蔽后：</p>
   <ul class="tips"><li><i>🙈</i><div>TA 看不到你发起的球局<small>包括通过分享链接打开</small></div></li><li><i>✋</i><div>TA 无法申请加入你的球局<small>TA 当前的待确认申请会自动婉拒</small></div></li><li><i>👀</i><div>你也不会再看到 TA 发起的球局</div></li><li><i>🔕</i><div>对方不会收到任何通知</div></li></ul>
   <div class="row2"><button class="btn btn-s" data-a="closeModal">取消</button><button class="btn btn-d" data-a="doBlock" data-u="${uid}">屏蔽</button></div><p class="fine">可以在「屏蔽名单」中随时解除</p></div>`,'sm')}
-function openBlocklist(){const l=[...ME.blocked].map(U);openModal(`<div class="m-b"><div class="m-t">屏蔽名单</div><p class="m-s">被屏蔽的人看不到你的球局，也无法申请</p>
+function openBlocklist(){const l=[...ME.blocked].map(U);openModal(`<div class="m-b"><div class="m-t">屏蔽名单</div>
   ${l.length?l.map(u=>`<div class="cp">${av(u)}<span class="v"><b>${esc(u.name)}</b><small>UTR ${f1(u.ntrp)}</small></span><button class="btn btn-o btn-sm" data-a="unblock" data-u="${u.id}">解除</button></div>`).join(''):'<div class="empty" style="padding:28px">名单是空的</div>'}</div>`,'sm')}
 function reportMail(uid){const u=uid?U(uid):null;return `mailto:safety@nanbanqiu.app?subject=${encodeURIComponent(u?`举报用户：${u.name}（${u.id}）`:'举报 / 安全问题')}&body=${encodeURIComponent('请描述发生了什么（时间、球局、经过），可附截图：\n\n')}`}
 function openSafety(){openModal(`<div class="m-b"><div class="bigic" style="background:var(--gss);color:var(--g)"><svg><use href="#i-shield"/></svg></div><div class="m-t center">安全约球</div><p class="m-s center">南伴球的球友都来自社区，我们也希望每一次见面都安心</p>
