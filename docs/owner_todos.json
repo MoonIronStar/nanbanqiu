@@ -17,7 +17,7 @@
     {"id": "staging-env-no-approval", "title": "GitHub → Settings → Environments → staging：取消 Required reviewers，保留 Deployment branches = main（ADR 0012 补充 7）；做完在对话里说一声，AI 记回执"},
     {"id": "digest-enabled-prod", "title": "测试库连续 7 天（11-25 至 12-01）每天 9:05 出图、邮件到 DIGEST_TO 正常后，正式发送程序设 DIGEST_ENABLED=1 并部署（deploy_notify.mjs --expect=<指纹>）"},
     {"id": "adr0018-572-review", "title": "复核 #572 与 ADR 0018 的两处差异（开关用环境变量；9:45 提醒走邮件）"},
-    {"id": "poster-skill-footer-mark", "title": "在 .claude/skills/nanbanqiu-poster/SKILL.md 的 footer.py 一行后补「SPEC 一行 footer_mark 图层；新海报骨架 build.py --brief 已用 footer.mark」（协作者对技能目录只读；#591，PR #656）", "verify": {"kind": "manual"}},
+    {"id": "poster-skill-footer-mark", "title": "在 .claude/skills/nanbanqiu-poster/SKILL.md 的 footer.py 一行后补「SPEC 一行 footer_mark 图层；新海报骨架 build.py --brief 已用 footer.mark」（协作者对技能目录只读；#591，PR #656）"},
     {"id": "platform-auto-draft-pr", "title": "平台/会话设置里授权「按仓库规则自动开草稿 PR」（平台默认不主动开 PR，与仓库钩子冲突；AI 改不了）"},
     {"id": "rollback-drill-1124", "title": "11-24 正式回滚演练（#64，#65 原计划）：回滚发送程序约 5 分钟内应收到 UptimeRobot Down 邮件、恢复后收到 Up；顺带目测手机推送；按 .claude/skills/ops-drill 两个 11-20 章节一条命令整段粘贴，约 10 分钟；结果加一行进 docs/演练记录.md，通过后请所有者确认关 #64"},
     {"id": "old-frontend-new-db", "title": "#508 旧前端配新库实测：Cloudflare Deployments 取上一个生产部署自己的网址，在测试库用新手机号完成 登录 → 发起球局 → 申请加入 → 收到通知；AI 可先备好步骤与记录模板，真机 / 新手机号只有所有者有；不兼容的接口记 逃逸缺陷.md 并开修复 Issue"},
