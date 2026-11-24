@@ -504,7 +504,15 @@ const ROUTES = {
     return { ok: true } }, { ids: ['id'], body: false }),
   // ---- 第 3 步（续 3）：场边、账号注销 / 恢复、推送订阅（对应 api_spec §14、§2、§3）----
   'POST /api/sideline/posts': (req, d, p) => act(req, d, p, async (q, b) => (await one(q, 'select api_sb_post($1::jsonb) as r', [JSON.stringify(b)])).r, { idem: 'POST /api/sideline/posts' }),
-  'DELETE /api/sideline/posts/:id': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_sb_delete($1)', [x.id]); return { ok: true } }, { ids: ['id'], body: false }),
+  // 删帖（#393 P6a，隐私清单「删帖后 1 小时内删文件」）：库里软删成功（200）后，立刻删 R2 里这条帖子的三个档（原图 / -t / -b）。
+  //   键在删之前读（本人帖子可读）；删对象失败不让删帖失败（帖子已不可见），漏网的交给 P6b 孤儿清理按键对账补删
+  'DELETE /api/sideline/posts/:id': async (req, d, p) => {
+    let keys = [];
+    const r = await act(req, d, p, async (q, b, x) => {
+      keys = (await q('select storage_key from sb_photos where post_id = $1', [x.id])).rows.map(z => z.storage_key);
+      await q('select api_sb_delete($1)', [x.id]); return { ok: true } }, { ids: ['id'], body: false });
+    if (r.status === 200 && keys.length && d.photos) await d.photos.del(photoKeysOf(keys)).catch(() => {});
+    return r },
   'PATCH /api/sideline/posts/:id': (req, d, p) => act(req, d, p, async (q, b, x) => {
     if (typeof b.replies_open !== 'boolean') throw bad(); await q('select api_sb_replies_open($1, $2)', [x.id, b.replies_open]); return { replies_open: b.replies_open } }, { ids: ['id'] }),
   'POST /api/sideline/posts/:id/replies': (req, d, p) => act(req, d, p, async (q, b, x) => {
@@ -623,6 +631,9 @@ async function photoGet(req, d, p) {
   return new Response(bytes, { status: 200, headers: { 'Content-Type': 'image/jpeg', 'Content-Length': String(bytes.length), 'X-Content-Type-Options': 'nosniff',
     'Content-Disposition': 'inline', 'Cache-Control': `${pv === '1' ? 'private' : 'public'}, max-age=${Math.max(0, +e - now)}` } });   // max-age ≤ 剩余有效期：缓存不会比地址活得更久
 }
+// 一条帖子里记的键（sb/<id>/<名>.jpg）→ 要删的全部对象（原图 + -t + -b）；只认本站格式的键，别的一律不碰
+const PH_KEY = /^sb\/[0-9a-f-]{36}\/[A-Za-z0-9_-]{16,24}\.jpg$/i;
+const photoKeysOf = keys => keys.filter(k => PH_KEY.test(k)).flatMap(k => [k, k.replace(/\.jpg$/, '-t.jpg'), k.replace(/\.jpg$/, '-b.jpg')]);
 async function photoPut(req, d, p) {
   const w = await whoIs(req, d); if (w.err || !w.uid) return send(401, { error: 'login_required' }, { 'X-Auth-Reason': w.err?.headers.get('X-Auth-Reason') || '' });
   if (p.uid !== undefined && p.uid.toLowerCase() !== w.uid) return send(403, { error: 'forbidden' });   // 不能往别人的前缀下写

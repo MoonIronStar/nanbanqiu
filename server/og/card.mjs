@@ -15,8 +15,8 @@ export function relDay(o, t, now = new Date()) {
   const [y, m, d] = melbToday(now), dow = new Date(Date.UTC(y, m - 1, d + o)).getUTCDay(), ev = +t.slice(0, 2) >= 17;
   return o === 0 ? (ev ? '今晚' : '今天') : o === 1 ? (ev ? '明晚' : '明天') : o === 2 ? '后天' : o === -1 ? '昨天' : WD[dow];
 }
-export const ogTitle = (g, now) => `${relDay(g.o, g.t, now)} ${g.t} · ${g.v} · ${g.spots > 0 ? `缺${g.spots}位球友 · UTR ${g.lvl}` : '已满员'}`;
-export const ogDesc = g => `${TYPE[g.type]}｜发起人 ${g.host} UTR ${g.hu}`;
+export const ogTitle = (g, now) => `${relDay(g.o, g.t, now)} ${g.t} · ${g.v} · ${g.closed || (g.spots > 0 ? `缺${g.spots}位球友 · UTR ${g.lvl}` : '已满员')}`;
+export const ogDesc = g => `${TYPE[g.type]}｜发起人 ${g.host}${g.hu ? ' UTR ' + g.hu : ''}`;
 export const profTitle = u => `${u.name.split(' ')[0]} · UTR ${u.ntrp}`;
 export const profDesc = () => '墨尔本网球球友｜点开看看，约我一起打球';
 
@@ -41,7 +41,7 @@ export function fromApiGame(g, now = new Date()) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at).filter(x => x.type !== 'literal').map(x => [x.type, +x.value]));
   const [y, m, d] = melbToday(now), o = Math.round((Date.UTC(parts.year, parts.month - 1, parts.day) - Date.UTC(y, m - 1, d)) / 864e5);
   const lo = +g.utr_min, hi = +g.utr_max, lvl = lo <= 1 && hi >= 16 ? '不限' : lo === hi ? f1(lo) : f1(lo) + '–' + f1(hi);
-  return { code: g.share_code, o, t: String(parts.hour).padStart(2, '0') + ':' + String(parts.minute).padStart(2, '0'), v: g.short_name || g.venue_name, type: g.game_type, spots: Math.max(0, g.capacity - (g.filled || 0)), lvl, host: g.host_nickname, hu: f1(g.host_utr) };
+  return { code: g.share_code, o, t: String(parts.hour).padStart(2, '0') + ':' + String(parts.minute).padStart(2, '0'), v: g.short_name || g.venue_name, type: g.game_type, spots: Math.max(0, g.capacity - (g.filled || 0)), lvl, host: g.host_nickname, hu: g.host_utr == null ? '' : f1(g.host_utr), closed: g.status === 'cancelled' ? '已取消' : g.status === 'completed' ? '已结束' : '' };
 }
 
 // 一条分享链接 → 卡片信息。找不到就用品牌通用卡片

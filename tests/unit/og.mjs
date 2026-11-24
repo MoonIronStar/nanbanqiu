@@ -5,6 +5,7 @@ import { sharePage } from '../../server/og/page.mjs';
 import { FILES } from '../../tools/site.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 300) : '')) };
+const API0 = { share_code: 'Zz9k', starts_at: '2026-10-29T07:30:00Z', short_name: 'Tennis World', game_type: 'doubles', capacity: 4, filled: 2, utr_min: 3, utr_max: 4, host_nickname: 'Han', host_utr: 4 };
 const NOW = new Date('2026-10-29T08:00:00+11:00');   // 墨尔本周四
 T('relDay：今晚 / 今天 / 明晚 / 明天 / 后天 / 昨天 / 周几', [relDay(0, '18:00', NOW), relDay(0, '09:00', NOW), relDay(1, '19:00', NOW), relDay(1, '08:00', NOW), relDay(2, '10:00', NOW), relDay(-1, '10:00', NOW), relDay(3, '10:00', NOW), relDay(6, '10:00', NOW)].join() === '今晚,今天,明晚,明天,后天,昨天,周日,周三');
 T('relDay：按墨尔本日期算（UTC 还是前一天时）', relDay(0, '18:00', new Date('2026-10-28T14:30:00Z')) === '今晚' && relDay(1, '18:00', new Date('2026-10-28T14:30:00Z')) === '明晚');
@@ -12,6 +13,9 @@ const G = { code: 'x', o: 0, t: '18:00', v: 'South Camberwell TC', type: 'single
 T('标题：缺位', ogTitle(G, NOW) === '今晚 18:00 · South Camberwell TC · 缺1位球友 · UTR 4.5', ogTitle(G, NOW));
 T('标题：已满员', ogTitle({ ...G, spots: 0 }, NOW) === '今晚 18:00 · South Camberwell TC · 已满员');
 T('描述', ogDesc(G) === '单打｜发起人 Han Liu UTR 4.5' && ogDesc({ ...G, type: 'doubles' }).startsWith('双打｜') && ogDesc({ ...G, type: 'rally' }).startsWith('拉球｜'));
+T('已取消 / 已结束：标题不写「缺N位」（#316）', ogTitle({ ...G, closed: '已取消' }, NOW) === '今晚 18:00 · South Camberwell TC · 已取消' && ogTitle({ ...G, closed: '已结束' }, NOW).endsWith('已结束'));
+T('发起人 UTR 为空：描述不写 0.0（#316）', ogDesc({ ...G, hu: '' }) === '单打｜发起人 Han Liu' && !/0\.0/.test(fromApiGame({ ...API0, host_utr: null }, NOW).hu) && ogDesc(fromApiGame({ ...API0, host_utr: null }, NOW)) === '双打｜发起人 Han');
+T('接口球局状态 cancelled / completed → closed', fromApiGame({ ...API0, status: 'cancelled' }, NOW).closed === '已取消' && fromApiGame({ ...API0, status: 'completed' }, NOW).closed === '已结束' && fromApiGame({ ...API0, status: 'open' }, NOW).closed === '');
 const H = '<head><title>旧</title><meta property="og:title" content="旧标题"><meta property="og:image" content="x"></head><body></body>';
 const R = rewriteHead(H, { title: 'A "引号" <b> & c', desc: 'd', image: 'https://e/i.png', url: 'https://e/g/1' });
 T('改写：标题换掉、引号和尖括号转义', /<meta property="og:title" content="A &quot;引号&quot; &lt;b&gt; &amp; c">/.test(R) && !/旧标题/.test(R) && /<title>A &quot;引号&quot; &lt;b&gt; &amp; c<\/title>/.test(R), R);
