@@ -63,7 +63,11 @@ function renderMap(items){
     MAP.layer.clearLayers();MAP.mk={};
     L.marker([LOC.lat,LOC.lng],{icon:L.divIcon({className:'pinwrap',html:'<div class="medot"></div>',iconSize:[0,0]}),interactive:false}).addTo(MAP.layer);
     groups.forEach(l=>{const m=L.marker([l[0].v.lat,l[0].v.lng],{icon:L.divIcon({className:'pinwrap',html:pinHTML(l),iconSize:[0,0]})}).addTo(MAP.layer);l.forEach(c=>MAP.mk[c.id]=m)});
-    setTimeout(()=>{MAP.lf.invalidateSize();const s=items.find(c=>c.id===UI.sel);if(s)MAP.lf.panTo([s.v.lat-0.012,s.v.lng])},60);
+    const rc=L.circle([LOC.lat,LOC.lng],{radius:F.radius*1000,color:'#176B4D',weight:1,opacity:.4,fillOpacity:.03,dashArray:'4 4',interactive:false}).addTo(MAP.layer);
+    const rkey=F.radius+'|'+LOC.lat+'|'+LOC.lng;
+    setTimeout(()=>{MAP.lf.invalidateSize();
+      if(MAP.rkey!==rkey){MAP.rkey=rkey;MAP.lf.fitBounds(rc.getBounds(),{animate:false});return}   // 距离变了：地图缩放到刚好装下筛选半径
+      const s=items.find(c=>c.id===UI.sel);if(s)MAP.lf.panTo([s.v.lat-0.012,s.v.lng])},60);
   }else{
     el.classList.add('fmap');const W=el.clientWidth||390,Hh=el.clientHeight||560,pts=[LOC,...items.map(c=>c.v)];
     let la=Math.min(...pts.map(p=>p.lat)),lb=Math.max(...pts.map(p=>p.lat)),na=Math.min(...pts.map(p=>p.lng)),nb=Math.max(...pts.map(p=>p.lng));const pl=(lb-la)*.25+.01,pn=(nb-na)*.2+.01;la-=pl;lb+=pl;na-=pn;nb+=pn;
