@@ -75,8 +75,12 @@ var NbqShare=(function(){
       else if(blob){a.blob=blob;a.st='ok'}                 // 浮层已关：不建地址，也就不用回收
       else{a.st='fail';why=why||(window.html2canvas?'render':'no_renderer')}
       emit(s,'render',{ch:k,ms,ok:!!blob});if(!blob)emit(s,'error',{ch:k,reason:why});
-      if(alive(s)){paintMedia(s,k);if(k===s.ch)sync(s)}else{dispose(s);if(S===s)S=null}});   // 浮层已经关了：图和地址都不留
+      if(alive(s)){paintMedia(s,k);if(k===s.ch)sync(s);if(a.st==='ok')warm(s)}else{dispose(s);if(S===s)S=null}});   // 浮层已经关了：图和地址都不留
     return a.p}
+
+  /** 当前这张好了，趁用户在看，把其他渠道也在后台生好：切过去直接是图，不闪骨架、不卡一下（仍走同一个队列，一次一张） */
+  function warm(s){const nx=s.cfg.channels.find(c=>s.a[c.k].st==='idle');if(!nx)return;
+    setTimeout(()=>{if(alive(s)&&s.a[nx.k].st==='idle')ensure(s,nx.k)},600)}
 
   /** 切标签：只改 class / hidden / 文字，然后（需要的话）排队生成这个渠道的图 */
   function select(k,s){s=s||S;if(!s||!alive(s)||k===s.ch||!s.cfg.channels.some(c=>c.k===k))return;

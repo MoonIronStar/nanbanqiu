@@ -42,15 +42,19 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T(`${tag} 预览里没有活的球员卡（整张卡 + SVG 滤镜重画就是卡顿的来源）`, !o.heavy, o);
     T(`${tag} 图生好后：按钮放开、预览是 <img>（生成好的那张）、保存图片可点`, await ready('moments') && await pg.evaluate(() => { const r = document.getElementById('nbqs'), g = r.querySelector('[data-nbqs="go"]'); return !g.disabled && /分享到微信/.test(g.textContent) && !!r.querySelector('.nbqs-pane:not([hidden]) .nbqs-m img[src^="blob:"]') && !r.querySelector('[data-nbqs="sub"][data-k="save"]').disabled }));
 
+    // 当前这张好了之后，另一个渠道在后台自己生好：切过去直接是图，没有骨架闪一下
+    await pg.until(async () => (await st()).a.xhs.st === 'ok', 8000);
+    T(`${tag} 另一个渠道后台预生成：没点之前就好了`, (await st()).a.xhs.st === 'ok');
     // ① ② ⑤ 切到小红书：节点不变、立刻切换、触发一次生成、二维码带 xhs
     const mark = await pg.evaluate(() => { const r = document.getElementById('nbqs'); r.__m = 1; r.querySelectorAll('.nbqs-pane').forEach(p => p.__m = 1); return window.__h2c.calls.length });
     const tSw = await pg.evaluate(async () => { const t = performance.now(); document.querySelector('[data-nbqs="to"][data-v="xhs"]').click(); await new Promise(r => requestAnimationFrame(() => r())); return performance.now() - t });
     const sw = await pg.evaluate(() => { const r = document.getElementById('nbqs'); return { same: r.__m === 1 && [...r.querySelectorAll('.nbqs-pane')].every(p => p.__m === 1), tabs: [...r.querySelectorAll('[role="tab"]')].map(x => x.getAttribute('aria-selected')).join(), panes: [...r.querySelectorAll('.nbqs-pane')].map(p => p.hidden ? 'h' : 's').join(), go: r.querySelector('[data-nbqs="go"]').textContent, dataCh: r.dataset.ch } });
     T(`${tag} 切标签：根节点和面板还是同一批 DOM（没有整块重建），标签 / 面板 / 状态跟着换`, sw.same && sw.tabs === 'false,true' && sw.panes === 'h,s' && sw.dataCh === 'xhs', sw);
     T(`${tag} 切标签在一帧内完成（不等生图，< 120ms）`, tSw < 120, tSw);
-    const heights = () => pg.evaluate(async () => { const out = []; for (const k of ['moments', 'xhs', 'moments']) { document.querySelector('[data-nbqs="to"][data-v="' + k + '"]').click(); await new Promise(r => requestAnimationFrame(() => r())); out.push(Math.round(document.querySelector('#nbqs').getBoundingClientRect().height)) } return out });
+    T(`${tag} 切过去立刻是图，没有骨架`, await pg.evaluate(() => !!document.querySelector('.nbqs-pane:not([hidden]) .nbqs-m img') && !document.querySelector('.nbqs-pane:not([hidden]) .nbqs-sk')));
+    const heights = () => pg.evaluate(async () => { const out = []; for (const k of ['moments', 'xhs', 'moments']) { document.querySelector('[data-nbqs="to"][data-v="' + k + '"]').click(); await new Promise(r => requestAnimationFrame(() => r())); out.push(document.querySelector('#nbqs').offsetHeight) } return out });
     { const hh = await heights(); T(`${tag} 球员卡：切标签浮层高度不变`, hh[0] === hh[1] && hh[1] === hh[2], hh); await pg.evaluate(() => document.querySelector('[data-nbqs="to"][data-v="xhs"]').click()) }
-    T(`${tag} 没生好的渠道：按钮立刻变「生成中」，随后只多了一次生图（小红书）`, /生成中/.test(sw.go) && await ready('xhs') && (await pg.evaluate(() => window.__h2c.calls.length)) === mark + 1, [sw.go, mark]);
+    T(`${tag} 切过去按钮就是「发到小红书」，不再多生一次图（后台已生好）`, /发到小红书/.test(sw.go) && (await pg.evaluate(() => window.__h2c.calls.length)) === mark, [sw.go, mark]);
     const qrs = await pg.evaluate(() => window.__h2c.calls.map(c => c.qr || ''));
     T(`${tag} 二维码的渠道对：微信那张带 moments，小红书那张带 xhs`, /s=moments|moments/.test(qrs[0]) && /s=xhs|xhs/.test(qrs[1]) && !/xhs/.test(qrs[0]), qrs);
     // 来回切：不再生图
