@@ -229,7 +229,7 @@ const ROUTES = {
   // 线上跑的发送程序是哪一版：部署时写进 Worker 的代码指纹，Worker 每分钟写进心跳表。和仓库里 `node tools/worker_version.mjs` 对得上 = 已是最新
   'GET /api/version': async (req, d) => {
     // #136：只连一次库（事务池下每次连接占一个名额，这是最重的匿名接口）：心跳和迁移版本在同一个事务里查；
-    //   旧库没有 schema_migrations 表时那条查询会报错，用 savepoint 回滚到查询前，免得「事务已中止」把已读到的心跳也弄丢
+    //   旧库没有 schema_migrations 表时那条查询会报错，用 savepoint 回滚到查询前，让事务保持可用（防御性：心跳已先读进变量，没有它结果也一样，但以后在这之后追加查询就不会踩「事务已中止」）
     const { rows, schema } = await d.db.asService(async q => {
       const rows = (await q(`select name, at, round(extract(epoch from now() - at))::int as age_s from ops_heartbeats where name = 'sender' or name like 'sender@%' order by at desc limit 5`)).rows;
       let schema = null; // 数据库执行到哪一版迁移（schema_migrations 里最大的版本）；表还没建（旧库）→ null

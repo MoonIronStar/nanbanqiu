@@ -70,7 +70,7 @@ try {
     const cf = connect(); let conns = 0; const one = { verify, db: makeDb(async () => { conns++; return cf() }) };
     r = await call('GET', '/api/version', null, one); T('version：新库只连 1 次库，心跳和迁移版本都在', conns === 1 && r.s === 200 && r.j.sender.version === 'abc123def0' && r.j.schema && r.j.schema.versions.length === want.length, { conns, r: r.j });
     await admin.query(`drop table schema_migrations`); r = await call('GET', '/api/version'); T('旧库（还没有迁移记录表）：version 仍 200，schema 为空', r.s === 200 && r.j.schema === null, r);
-    conns = 0; r = await call('GET', '/api/version', null, one); T('version：旧库（没有迁移记录表）也只连 1 次库，且心跳不丢（缺表的报错不能弄坏整个事务）', conns === 1 && r.s === 200 && r.j.schema === null && r.j.sender.version === 'abc123def0' && r.j.sender.heartbeat_age_s >= 19, { conns, r: r.j });
+    conns = 0; r = await call('GET', '/api/version', null, one); T('version：旧库（没有迁移记录表）也只连 1 次库，心跳照常返回、schema 为空', conns === 1 && r.s === 200 && r.j.schema === null && r.j.sender.version === 'abc123def0' && r.j.sender.heartbeat_age_s >= 19, { conns, r: r.j });
     // 迁移文件本身：在没有记录表的库上执行 → 建表并记自己；再执行一遍不报错（可重复运行）
     const sqlf = f => fs.readFileSync(path.join(DIR, 'server/migrations', f), 'utf8');
     await admin.query(sqlf('20261103_schema_migrations.sql')); await admin.query(sqlf('20261103_schema_migrations.sql')); await admin.query(sqlf('20261102_apply_rate_loosen.sql'));
