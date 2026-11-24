@@ -21,19 +21,19 @@ try {
   const V = (await one(`insert into venues(name,short_name,suburb,postcode,location,surfaces,status) values ('Brighton TC','Brighton TC','Brighton','3186','POINT(145 -37.9)','{hard}','active') returning id`)).id;
   const host = (await one(`insert into users(phone_e164,nickname,utr,pact_accepted_at,wechat_id) values ('+61400000000','Host',5,now(),'wxhost') returning id`)).id;
   const G = (await one(`insert into games(share_code,host_id,venue_id,starts_at,duration_min,game_type,capacity,utr_min,utr_max,created_at,time_set_at) values ('bk1',$1,$2,$3,90,'doubles',4,3,7,$4,$4) returning id`, [host, V, at(48 * H), at(-2 * 24 * H)])).id;
-  // 批量造 1000 个用户 + 各 1 台带推送地址的手机 + 各 1 条「被批准」通知（创建时间逐条递增 1 秒，最老的先发）
+  // 批量造 1000 个用户 + 各 1 台带推送地址的手机 + 各 1 条「被批准」通知（创建时间是 1 秒的整数倍，**插入顺序与创建顺序故意打乱**：(i×7919)%1000 是 0..999 的排列，别让堆表物理顺序碰巧有序）。已知局限（复核 + 实测）：把 sender 的 `order by created_at, id` 删掉，这条测试仍绿——大概率是库里现有索引让扫描恰好按 created_at 出，不是测试没区分；所以本测试守的是「行为按创建先后」，不声称守住这条 order by 子句本身）
   await q(`insert into users(phone_e164,nickname,utr,pact_accepted_at,wechat_id) select '+6141' || lpad(i::text, 7, '0'), 'u' || i, 5, now(), 'wxu' || i from generate_series(1, ${NUSERS}) i`);
   await q(`insert into user_devices(user_id,platform,push_endpoint,push_p256dh,push_auth,last_active_at) select u.id, 'mobile', 'bk' || substr(u.nickname, 2), 'p', 'a', null from users u where u.nickname like 'u%' and u.nickname <> 'Host'`);
-  await q(`insert into notifications(user_id,kind,game_id,created_at) select u.id, 'approved', $1, $2::timestamptz + (substr(u.nickname, 2)::int) * interval '1 second' from users u where u.nickname like 'u%' and u.nickname <> 'Host'`, [G, at(-H)]);
+  await q(`insert into notifications(user_id,kind,game_id,created_at) select u.id, 'approved', $1, $2::timestamptz + ((substr(u.nickname, 2)::int * 7919) % ${NUSERS}) * interval '1 second' from users u where u.nickname like 'u%' and u.nickname <> 'Host'`, [G, at(-H)]);
   const pending = async () => (await one(`select count(*)::int n from notifications where pushed_at is null`)).n;
   T(`造数：${NUSERS} 条待发通知`, (await pending()) === NUSERS, await pending());
 
-  const now = T0, order = ep => Number(ep.slice(2));
+  const now = T0, rank = ep => (Number(ep.slice(2)) * 7919) % NUSERS;   // 该设备那条通知的「新旧名次」：0 最老
   const times = []; const pass1 = async () => { const t = Date.now(), s = await dispatch(pool, { push, now }); times.push(Date.now() - t); return s };
   // ① 第 1 轮：只处理最老的 LIMIT 条
   let s = await pass1();
   T(`第 1 轮：只处理 ${LIMIT} 条（delivered ${LIMIT}，其余 ${NUSERS - LIMIT} 条还在队列里）`, s.delivered === LIMIT && (await pending()) === NUSERS - LIMIT, [s, await pending()]);
-  T('第 1 轮：发出去的是最老的 200 条（按创建时间），一台一次', calls.length === LIMIT && calls.every(ep => order(ep) <= LIMIT) && new Set(calls).size === LIMIT, [calls.length, Math.max(...calls.map(order))]);
+  T('第 1 轮：发出去的是最老的 200 条（按创建时间），一台一次', calls.length === LIMIT && calls.every(ep => rank(ep) < LIMIT) && new Set(calls).size === LIMIT, [calls.length, Math.max(...calls.map(rank))]);
   // ④ 积压期间来了一条新通知（最新）：排在所有积压之后，不插队
   const fresh = (await one(`insert into users(phone_e164,nickname,utr,pact_accepted_at,wechat_id) values ('+61499999999','fresh',5,now(),'wxfresh') returning id`)).id;
   await q(`insert into user_devices(user_id,platform,push_endpoint,push_p256dh,push_auth) values ($1,'mobile','bkfresh','p','a')`, [fresh]);
@@ -51,7 +51,7 @@ try {
   // ⑤ 容量推算
   const per = times.slice(0, 6), avg = per.reduce((a, b) => a + b, 0) / per.length;
   console.log(`INFO 假推送下每轮 ${LIMIT} 条平均 ${avg.toFixed(0)} ms；每分钟名义上限 ${4 * LIMIT} 条（4 轮 × ${LIMIT}）`);
-  for (const ms of [50, 150, 300]) console.log(`INFO 单条推送 ${ms} ms 时：每轮 ${(LIMIT * ms / 1000).toFixed(0)} s，4 轮 ${(4 * LIMIT * ms / 1000).toFixed(0)} s（轮间隔 15 s；超过 60 s 的会拖进下一分钟的任务）`);
+  for (const ms of [50, 150, 300]) console.log(`INFO 单条推送 ${ms} ms 时：每轮 ${(LIMIT * ms / 1000).toFixed(0)} s，4 轮 ${(4 * LIMIT * ms / 1000).toFixed(0)} s + 3 个轮间隔 45 s = ${(4 * LIMIT * ms / 1000 + 45).toFixed(0)} s（run.mjs：passes=4、gapMs=15000；超过 60 s 就会和下一分钟的任务重叠，靠 for update skip locked 不重发）`);
 } catch (e) { fail++; console.log('FAIL 异常', e.stack || e.message) }
 finally { try { await pool?.end() } catch (_) { } c.stop() }
 console.log(`notify_backlog: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
