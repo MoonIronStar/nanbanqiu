@@ -209,7 +209,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-rcx="all"]
   LV_REQ[3]='完成 100 场 · 赴约率 95% · 三分之二以上的球友给过你好评 · 至少 25 位';
   LV_REQ[4]='完成 200 场 · 赴约率 98% · 三分之二以上的球友给过你好评 · 至少 50 位 · 半年内零举报'})();
 
-// ---------- 徽章分享：朋友圈 / 小红书，先看效果再保存 ----------
+// ---------- 徽章分享：微信 / 小红书，先看效果再保存 ----------
 // Club 小旗：按字形裁好的视图框（没有内边距），旗杆从字顶到基线，笔画粗细与粗体文字一致
 CLUB_ICON='<svg class="pc-ci" viewBox="0 0 11 15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1.6 14V1.4"/><path d="M1.6 1.9h7.6L7.4 4.9l1.8 3H1.6"/></svg>';
 function bshText(uid,code,to){const b=stats(uid).badges.find(x=>x.code===code);
@@ -250,7 +250,7 @@ async function bdgPoster2(uid,code,to){const s=stats(uid),b=s.badges.find(x=>x.c
 // 分享徽章：浮层是统一组件 NbqShare（0465）；这里只提供徽章的内容。预览 = 生成好的那张图，二维码带渠道所以每个渠道各生成一张（按需、只一次）
 function bdgShare(uid,code){bdgClose(true);const u=U(uid),nm=u.name.split(' ')[0];
   return NbqShare.open({key:'badge',meta:{code},cls:'bsh',title:'分享徽章',ratio:3/4,
-    channels:[{k:'moments',label:'朋友圈',cta:'分享到朋友圈',app:'微信'},{k:'xhs',label:'小红书',cta:'发到小红书',app:'小红书'}],
+    channels:[{k:'moments',label:'微信',cta:'分享到微信',app:'微信'},{k:'xhs',label:'小红书',cta:'发到小红书',app:'小红书'}],
     make:async k=>{const cv=await bdgPoster2(uid,code,k);return new Promise(r=>cv.toBlob(b=>r(b),'image/png'))},
     preview:(k,M)=>{const t=bshText(uid,code,k);
       return k==='xhs'?`<div class="sc-xhs bsh-x">${M(208)}<div class="sc-xt">${esc(t.title)}</div><div class="sc-xu">${av(u,'sm')}<span>${esc(nm)}</span><i>♡ 0</i></div></div>`
@@ -258,4 +258,4 @@ function bdgShare(uid,code){bdgClose(true);const u=U(uid),nm=u.name.split(' ')[0
     text:k=>{const t=bshText(uid,code,k);return k==='xhs'?t.title+'\n\n'+t.body:t.body},
     file:()=>`南伴球-${code}.png`,
     subs:[{k:'copy',label:k=>k==='xhs'?'复制标题和正文':'复制文案',icon:'i-copy',run:k=>{const t=bshText(uid,code,k),s=k==='xhs'?t.title+'\n\n'+t.body:t.body;(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(()=>toast('文案已复制'),()=>toast('文案已复制'))}}],
-    tip:k=>k==='xhs'?'打开小红书，发布笔记时选这张图，粘贴文案即可':'打开微信朋友圈，选这张图，粘贴文案即可'})}
+    tip:k=>k==='xhs'?'打开小红书，发布笔记时选这张图，粘贴文案即可':'打开微信，发给好友、群聊或朋友圈时选这张图，粘贴文案即可'})}

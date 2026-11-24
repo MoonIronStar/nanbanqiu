@@ -13,7 +13,7 @@ function scPrevHTML(uid,to,M){const u=U(uid),t=scText(uid,to);
   if(to==='xhs')return `<div class="sc-xhs">${M(208)}<div class="sc-xt">${esc(t.title)}</div><div class="sc-xu">${av(u,'sm')}<span>${esc(u.name.split(' ')[0])}</span><i>♡ 0</i></div></div>`;
   return `<div class="sc-mo">${av(u)}<div class="sc-mb"><b>${esc(u.name.split(' ')[0])}</b><p>${esc(t.body)}</p>${M(172)}<small>刚刚</small></div></div>`}
 function saveCard(uid){return NbqShare.open({key:'card',title:'分享球员卡',ratio:640/520,
-  channels:[{k:'moments',label:'朋友圈',cta:'分享到朋友圈',app:'微信'},{k:'xhs',label:'小红书',cta:'发到小红书',app:'小红书'}],
+  channels:[{k:'moments',label:'微信',cta:'分享到微信',app:'微信'},{k:'xhs',label:'小红书',cta:'发到小红书',app:'小红书'}],
   make:k=>scBlob(uid,k),preview:(k,M)=>scPrevHTML(uid,k,M),text:k=>scCopyText(uid,k),file:()=>`nanbanqiu-${fmtNo(U(uid).no)}.png`,
   subs:[{k:'link',label:'复制链接',icon:'i-link',run:()=>copy(profileUrl(U(uid),'link'),'球员卡链接已复制，可以发给朋友')}],
   tip:()=>'文案会自动复制，发布时粘贴即可'})}
