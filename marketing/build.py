@@ -8,6 +8,8 @@
   python3 marketing/build.py --only 85 --variants /tmp/v.jpg   不写 img/，把配置里 VARIANTS 的每个变体画成 360 宽草稿，拼成一张对比表
   python3 marketing/build.py --force                 忽略缓存（默认：配置 + 资产源码没变就不重画）
   python3 marketing/build.py --audit                 不画图，用已有 img/ 跑像素自检（字标圆点 / 缩略图 / 下半部空白）
+  python3 marketing/build.py --brief                 开工摘要（最大编号 / 当前系列 / 骨架 / 资产目录 / 自检 10 条，约 500 字），取代读 --list + 总纲 + SKILL 全文
+  python3 marketing/build.py --props                 资产目录：已登记的全部图层（名字 签名 说明），出图前先查有没有，别手写（Issue #629 B1）
   python3 marketing/build.py --check                 只核对：posters.json、源文件、图片三者一致（不画图，测试用）
 
 画完会自动检查文字：出画布 / 文字互相压住 / 离边太近，只警告不中断。
@@ -148,6 +150,44 @@ def check(allp):
     return errs
 
 
+BRIEF_SKELETON = """from lib import *   # W H SERIF SANS C、ball/headline/tag/sub/wordmark/grain/page
+META = dict(id=N, slug='a-b', title='', lines=['上半句，', '下半句。'], style=['系列名', '画风'], tone='深色|浅色|亮色', demo=False, concept='一句话画面', use='')
+def svg():
+    random.seed(N)                       # 有随机必须定种子
+    return page(f'<rect width="{W}" height="{H}" fill="#0B3B2A"/>{tag("TAG")}{headline(META["lines"], y=330)}{ball("a", 540, 800, 200)}{wordmark(1268, "#fff", sub=False)}{grain(.18)}')"""
+BRIEF_CHECKS = """1 一句话说得清？删字成立？ 2 文案无口号/哲理/「A，才B」 3 梗装在网球自己的东西里 4 有「看一会儿才笑」的小细节
+5 事实查证（虚构数据 demo=True） 6 不和已有撞题（--list） 7 无脏点/硬边色带/前景大黑块，线不压标题
+8 文字不出界、离边≥24、不互压 9 字标圆点对比≥1.5（否则底部加深条） 10 缩略图明暗跨度≥45、下半部纯色格≤68%"""
+
+
+def brief(allp):
+    """开工摘要：约 500 字，省去读 --list + 设计总纲 + SKILL 全文（Issue #629 A2）。"""
+    import re
+    last = max(allp); m = allp[last][0]; ser = m['style'][0]
+    same = [i for i, (x, _) in allp.items() if x['style'][0] == ser]
+    print(f'最大编号 {last:02d}（下一张 {last + 1}；多会话并行先查别的分支 git ls-remote 防撞号）｜共 {len(allp)} 张')
+    print(f'当前系列「{ser}」：{len(same)} 张，最近 {last:02d}《{m["title"]}》· 文案 {"".join(m["lines"])}')
+    print('骨架（新图照抄，文件 marketing/posters/pNN_slug.py）：\n' + BRIEF_SKELETON)
+    print('资产目录（场景/道具别手写；定稿不改，另起 _v2；带说明的完整目录用 --props）：')
+    for f in sorted(glob.glob(os.path.join(HERE, 'assets', '[a-z]*.py'))):
+        if os.path.basename(f) == '__init__.py': continue
+        defs = re.findall(r'^def (\w+)\(([^,)=]*)', open(f).read(), re.M)
+        print(f'  {os.path.basename(f)[:-3]}: ' + '、'.join(f'{n}({a.strip()}…)' if a.strip() else f'{n}()' for n, a in defs if not n.startswith('_')))
+    print('先画前三步：①3–4 个文字候选（一句画面+一句文案）按下面 1–7 自检，选定再画 ②--only NN --sheet /tmp/s.jpg 只读总览 ③只重读被改的图')
+    print('自检 10 条（详见 自检卡.md）：\n' + BRIEF_CHECKS)
+    print('收尾：bash marketing/poster_ship.sh <批次名>（check → site.js → 推送 → 草稿 PR → Ready → 自动合并），推完结束本轮')
+
+
+def props_catalog():
+    """目录一屏：每个已登记图层一行（模块 · 名字(签名) · 首行说明），数据来自 assets.REGISTRY，不另维护。"""
+    import inspect
+    from assets import REGISTRY
+    for n, fn in sorted(REGISTRY.items(), key=lambda kv: (kv[1].__module__, kv[0])):
+        doc = (inspect.getdoc(fn) or '').split('\n')[0]
+        print(f'{fn.__module__.split(".")[-1]:<11}{n}{inspect.signature(fn)}' + (f'  # {doc}' if doc else ''))
+    print(f'共 {len(REGISTRY)} 个；用法 from assets import REGISTRY 或 from assets.props import xxx；遇到库里没有的元素先抽成资产再用')
+
+
 def ensure_render_deps():
     """出图前自检并自动补装：思源字体、playwright、Pillow（新容器每次都缺，不再靠人记）。"""
     import subprocess
@@ -168,9 +208,11 @@ def ensure_render_deps():
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--only'); ap.add_argument('--list', action='store_true'); ap.add_argument('--check', action='store_true')
-    ap.add_argument('--sheet'); ap.add_argument('--hires'); ap.add_argument('--variants'); ap.add_argument('--force', action='store_true'); ap.add_argument('--audit', action='store_true')
+    ap.add_argument('--sheet'); ap.add_argument('--hires'); ap.add_argument('--variants'); ap.add_argument('--force', action='store_true'); ap.add_argument('--audit', action='store_true'); ap.add_argument('--brief', action='store_true'); ap.add_argument('--props', action='store_true')
     a = ap.parse_args()
     allp = load_posters()
+    if a.props: props_catalog(); sys.exit(0)
+    if a.brief: brief(allp); sys.exit(0)
     if a.list:
         for i, (m, _) in sorted(allp.items()): print(f'{i:02d} {m["title"]}｜{"/".join(m["style"])}·{m["tone"]}｜{m["concept"]}')
         sys.exit(0)
