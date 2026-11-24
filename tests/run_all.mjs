@@ -64,6 +64,8 @@ add('static', 'static/check', ['node', path.join(HERE, 'static/check.mjs'), DIR]
 // 前台两端的错误提示 = 接口规格的错误码表（4f-3）
 add('static', 'static/api_err', ['node', path.join(HERE, 'static/api_err.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/xss_static', ['node', path.join(HERE, 'static/xss_static.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
+// 事务池守卫（#136）：server/ 里不许出现会话级 SET / LISTEN / 会话级 advisory lock / 命名预处理语句
+add('static', 'static/txpool_guard', ['node', path.join(HERE, 'static/txpool_guard.mjs'), DIR], { pass: [/txpool_guard: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/admin_perms', ['node', path.join(HERE, 'static/admin_perms.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/qr_encode', ['node', path.join(HERE, 'static/qr_encode.mjs'), DIR], { pass: [/qr_encode: \d+ 通过, 0 失败/], timeout: 60 });
 add('static', 'static/admin_api_routes', ['node', path.join(HERE, 'static/admin_api_routes.mjs'), DIR], { pass: [/admin_api_routes: \d+ passed, 0 failed/], timeout: 60 });
