@@ -105,18 +105,18 @@ function nrChat(t,m,show){if(!ME||!m||m.from===ME.id)return;if(typeof msgQuiet==
   const p=PARTS.find(p=>p.game_id===g.id&&p.user_id===ME.id),j=p&&p.approved_at;if(j){const k=ME.id+'|'+t.id;if((LASTREAD[k]||0)<j)return tMsgs(t).filter(m=>m.from!==ME.id&&m.at>j).length}}return _nrCxU(t)}}
 
 // ---------- 提醒方式（两端一样） ----------
-function nrWhere(){const d=nrDev(ME);if(d.mobile.push)return '会推送到你的手机';if(NR_PLAT==='desktop')return '会在右上角的<svg class="ibell"><use href="#i-bell"/></svg>里提醒你，用手机开启推送能第一时间知道';
-  return '会出现在「消息」里'+(typeof ENV!=='undefined'&&ENV==='wechat'?'':'，开启推送能第一时间知道')}
+function nrWhere(){const d=nrDev(ME);if(d.mobile.push)return '会推送到你的手机';if(NR_PLAT==='desktop')return '会在右上角的<svg class="ibell"><use href="#i-bell"/></svg>里提醒你';
+  return '会出现在「消息」里'}
 function nrSetHTML(){const d=nrDev(ME),mob=NR_PLAT==='mobile';
   const row=(ic,t,s,btn)=>`<div class="nrs-r"><span class="nrs-i">${ic}</span><div><b>${t}</b><small>${s}</small></div>${btn||''}</div>`;
   return `<div class="nrs"><div class="nrs-h">提醒方式</div>
-  ${row('📱','手机',d.mobile.push?'已开启':mob?'未开启':'用手机打开南伴球，添加到主屏幕后开启',mob&&!d.mobile.push?'<button class="nrs-b p" data-a="enablePush">开启</button>':'')}
+  ${row('📱','手机',d.mobile.push?'已开启':mob?'未开启':'放到桌面后可开启',mob&&!d.mobile.push?'<button class="nrs-b p" data-a="enablePush">开启</button>':'')}
   ${row('✉️','邮件',ME.email?esc(ME.email):'默认不发',`<button class="nrs-b" data-em="settings">${ME.email?'修改':'设置'}</button>`)}
 </div>`}
 function nrSettings(){if(!ME){openAuth(nrSettings,'登录后才能设置通知');return}UF_OPEN(nrSetHTML())}
 // 网页：通知面板里的引导 —— 先引导到手机，电脑通知是次要的
 function nrWebCard(){const d=nrDev(ME);if(d.mobile.push)return'';
-  return `<div class="pushcard nrw"><div class="ic"><svg width="20" height="20"><use href="#i-bell"/></svg></div><div style="flex:1"><b>在手机上接收提醒</b><p>用手机打开 nanbanqiu.app/${CITY.slug}，添加到主屏幕，提醒都会推送到手机</p></div></div>`}
+  return `<div class="pushcard nrw"><div class="ic"><svg width="20" height="20"><use href="#i-bell"/></svg></div><div style="flex:1"><b>在手机上接收提醒</b><p>手机打开 nanbanqiu.app/${CITY.slug}，放到桌面</p></div></div>`}
 
 // ---------- 演示：另一台设备 · 提醒去向 ----------
 function nrDevSet(v){if(!ME)return;const d=nrDev(ME)[NR_OTHER];d.push=v!=='off';d.active=v==='active';nrDemoDraw()}
