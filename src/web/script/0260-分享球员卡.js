@@ -22,7 +22,7 @@ function openContact(){openModal(`<div class="m-b"><div class="m-t">联系我们
   <div class="contact"><a href="${reportMail()}"><span style="font-size:22px">🛡</span><span><b>举报与安全</b><small>违反球友约定、骚扰、虚假信息</small></span><span class="e">safety@nanbanqiu.app</span></a>
   <a href="mailto:hello@nanbanqiu.app?subject=${encodeURIComponent('南伴球反馈')}"><span style="font-size:22px">💬</span><span><b>建议与反馈</b><small>功能建议、Bug、球场信息更正</small></span><span class="e">hello@nanbanqiu.app</span></a>
   <a href="mailto:club@nanbanqiu.app?subject=${encodeURIComponent('Club 合作')}"><span style="font-size:22px">🏟</span><span><b>Club / 球场合作</b><small>场地优惠、活动合作</small></span><span class="e">club@nanbanqiu.app</span></a></div>
-  <p class="fine">举报时请写上对方昵称、球局时间和经过，可附截图</p></div>`,'md')}
+  <p class="fine">写明对方昵称、球局时间和经过</p></div>`,'md')}
 function openCommunity(){openModal(`<div class="m-b center"><div class="bigic" style="background:#E7F7EC;color:#07C160"><svg><use href="#i-wx"/></svg></div><div class="m-t">加南伴球小助手，进球友群</div><p class="m-s">扫码加小助手，备注「南伴球」，拉你进群</p><div class="qr" id="cqr"></div><p class="fine">有想法也欢迎在群里告诉我们 🙌</p></div>`,'sm');qr($('#cqr'),'https://nanbanqiu.app/'+CITY.slug+'/community')}
 
 /* 登录 */

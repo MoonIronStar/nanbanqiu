@@ -20,7 +20,7 @@ function renderDetail(){
   if(blocked){$('#dBody').innerHTML=`<div class="empty" style="padding-top:80px"><b>这个球局暂时无法查看</b></div>`;$('#dAct').innerHTML=`<button class="btn btn-p" data-a="explore">看看其他球局</button>`;$('#dAct').hidden=false;return}
   let b=womenLock(c)||passHTML(c);
   if(!womenLock(c))b+=requestsHTML(c);
-  if(UI.landing)b+=`<div class="cap" style="margin-top:22px">南伴球 · ${esc(CITY.zh)}网球约局 · 附近还有更多球局</div><button class="btn btn-s" data-a="explore" style="margin-top:10px">看看更多球局</button>`;
+  if(UI.landing)b+=`<div class="cap" style="margin-top:22px">南伴球 · ${esc(CITY.zh)}网球约局</div><button class="btn btn-s" data-a="explore" style="margin-top:10px">看看更多球局</button>`;
   $('#dBody').innerHTML=b;
   const nav=`https://maps.google.com/?daddr=${encodeURIComponent(c.v.name+' VIC')}`,safe=`<div class="safe"><svg width="14" height="14" style="color:var(--g)"><use href="#i-shield"/></svg>见面前，看看<b data-pact="1">球友约定</b>和<b data-a="safety">安全须知</b></div>`;
   $('#dAct').innerHTML={
