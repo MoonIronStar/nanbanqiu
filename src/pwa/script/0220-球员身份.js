@@ -12,9 +12,8 @@ function renderMe(){
   const freq={};api.mine().filter(c=>c.past&&(c.mine==='approved'||c.isHost)).forEach(c=>freq[c.venue_id]=(freq[c.venue_id]||0)+1);
   const often=Object.entries(freq).filter(([id])=>!myClubIds().includes(id)).sort((a,b)=>b[1]-a[1]).slice(0,2);
   $('#meBody').innerHTML=`<div data-a="myCard" style="cursor:pointer">${playerCard(ME.id)}</div>
-  <button class="custbtn" data-a="custom">个性化球员卡</button>
-  <div class="lvbox"><div class="t"><b>${JOURNEY[s.lv].e} Lv${s.lv+1} ${LV[s.lv][1]}</b><button class="lvc-info" data-sx="lvinfo">等级说明 ›</button></div>${journeyPath(s)}<p class="jhint">${s.hint}</p>
-    <div class="row2" style="margin-top:10px"><button class="sbtn" data-a="myCard"><span style="display:inline-flex;gap:6px;align-items:center">🏅 徽章 ${s.badges.filter(b=>b.got).length}/${s.badges.length}</span></button><button class="sbtn p" data-a="saveCard" data-u="${ME.id}">分享球员卡</button></div></div>
+  <div class="me-acts"><button data-a="custom"><svg><use href="#i-palette"/></svg>个性化</button><button data-a="myCard"><svg><use href="#i-medal"/></svg>徽章 ${s.badges.filter(b=>b.got).length}/${s.badges.length}</button><button class="p" data-a="saveCard" data-u="${ME.id}"><svg><use href="#i-share"/></svg>分享</button></div>
+  <div class="lvbox"><div class="t"><b>${JOURNEY[s.lv].e} Lv${s.lv+1} ${LV[s.lv][1]}</b><button class="lvc-info" data-sx="lvinfo">等级说明 ›</button></div>${journeyPath(s)}<p class="jhint">${s.hint}</p></div>
   <div class="sec-t"><span>我的 Club</span><button data-a="editClubs">编辑</button></div>
   <div class="group">${myClubIds().map(id=>{const v=VEN[id];return `<div class="club"><span class="ci"><svg><use href="#i-court"/></svg></span><span class="v"><b>${esc(v.name)}</b><small>${esc(v.suburb)} · ${surfTxt(v)} · ${km(LOC,v).toFixed(1)} km</small></span><span class="pill p-green">Home</span></div>`}).join('')}
     ${often.map(([id,n])=>{const v=VEN[id];return `<div class="club"><span class="ci" style="background:#F0F2F0;color:var(--mut)"><svg><use href="#i-court"/></svg></span><span class="v"><b>${esc(v.name)}</b><small>最近打过 ${n} 次</small></span><button class="pill p-gray" data-a="addClub" data-v="${id}">+ Home</button></div>`}).join('')}
