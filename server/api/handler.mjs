@@ -228,10 +228,17 @@ const ROUTES = {
   },
   // 线上跑的发送程序是哪一版：部署时写进 Worker 的代码指纹，Worker 每分钟写进心跳表。和仓库里 `node tools/worker_version.mjs` 对得上 = 已是最新
   'GET /api/version': async (req, d) => {
-    const rows = await d.db.asService(async q => (await q(`select name, at, round(extract(epoch from now() - at))::int as age_s from ops_heartbeats where name = 'sender' or name like 'sender@%' order by at desc limit 5`)).rows);
+    // #136：只连一次库（事务池下每次连接占一个名额，这是最重的匿名接口）：心跳和迁移版本在同一个事务里查；
+    //   旧库没有 schema_migrations 表时那条查询会报错，用 savepoint 回滚到查询前，免得「事务已中止」把已读到的心跳也弄丢
+    const { rows, schema } = await d.db.asService(async q => {
+      const rows = (await q(`select name, at, round(extract(epoch from now() - at))::int as age_s from ops_heartbeats where name = 'sender' or name like 'sender@%' order by at desc limit 5`)).rows;
+      let schema = null; // 数据库执行到哪一版迁移（schema_migrations 里最大的版本）；表还没建（旧库）→ null
+      await q('savepoint ver_schema');
+      try { const r = (await q(`select max(version) as latest, coalesce(array_agg(version order by version), '{}') as versions from schema_migrations`)).rows[0]; schema = { latest: r.latest, versions: r.versions }; await q('release savepoint ver_schema') }
+      catch (_) { await q('rollback to savepoint ver_schema') }
+      return { rows, schema };
+    });
     const hb = rows.find(r => r.name === 'sender'), v = rows.find(r => r.name.startsWith('sender@'));
-    // 数据库执行到哪一版迁移（schema_migrations 里最大的版本）；表还没建（旧库）→ null
-    let schema = null; try { schema = await d.db.asService(async q => { const r = (await q(`select max(version) as latest, coalesce(array_agg(version order by version), '{}') as versions from schema_migrations`)).rows[0]; return { latest: r.latest, versions: r.versions } }) } catch (_) { }
     return send(200, { sender: { version: v ? v.name.slice(7) : null, at: v ? v.at : null, heartbeat_age_s: hb ? hb.age_s : null }, schema }, { 'Cache-Control': 'no-store' });
   },
   // 运行时开关（#49）：暂停注册 / 维护页 / 停发短信；没登录也能读，不缓存；前台读不到时按「全关」处理
