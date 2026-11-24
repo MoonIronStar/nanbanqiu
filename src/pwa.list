@@ -73,6 +73,7 @@ shared/script/0030-城市.js
 pwa/script/0020-城市.js
 pwa/script/0030-工具.js
 shared/script/0040-工具.js
+shared/script/0045-提示条.js
 shared/script/0050-印章头像.js
 shared/script/0060-头像.js
 pwa/script/0040-头像.js
