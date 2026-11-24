@@ -93,8 +93,7 @@ function App(el,init){
   const locBtn=cls=>{if(real()&&LOC.source!=='gps'&&typeof vpLocate==='function'){const t=hereOK()?'现按 '+esc(LOC.label):'看离你最近的球场';return cls==='pi'?`<button class="pi" data-clocate><span class="pin2">${ic('pin')}</span><div><b>使用当前位置</b><small>${t}</small></div></button>`:`<button class="${cls}" data-clocate><span class="dt"></span><b>使用当前位置</b><small>${t}</small></button>`}return''};
   const locRefresh=()=>{const lp=$('[data-lp]');if(S.lpOn&&lp)lp.innerHTML=lpHTML();const b=$('.pick .pk-b');if(S.cmp&&S.cmp.pick&&b)b.innerHTML=pkBody(S.cmp,($('.pick [data-cq]')||{}).value||'')};
   const lpHTML=()=>`<div class="lp-h">这条和哪块场有关？</div>${locGroups(S.loc).map(G=>`<div class="lp-l">${G.l}</div>${G.a.map(k=>`<button class="lq${G.g==='here'?' here':''}${S.loc===k?' on':''}" data-lq="${esc(k)}"><span class="dt"></span><b>${esc(COURTS[k].n)}</b><small>${G.g==='here'?'':locSub(k,G.g)}</small>${ic('check','ck')}</button>`).join('')}`).join('')}
-    ${locBtn('lq no')}<button class="lq no${!S.loc?' on':''}" data-lq="none" style="margin-top:6px"><span class="dt"></span><b>不选</b><small>和球场无关</small>${ic('check','ck')}</button>
-    <p class="lp-f">选了球场，这条也会出现在那块场的动态里。只显示球场名字，不显示你在哪。</p>`;
+    ${locBtn('lq no')}<button class="lq no${!S.loc?' on':''}" data-lq="none" style="margin-top:6px"><span class="dt"></span><b>不选</b>${ic('check','ck')}</button>`;
   const openLp=()=>{const lp=$('[data-lp]');if(!lp)return;lp.innerHTML=lpHTML();S.lpOn=true;lp.classList.add('on');$('[data-place]').classList.add('open')};
   const closeLp=()=>{const lp=$('[data-lp]');S.lpOn=false;if(lp)lp.classList.remove('on');const pl=$('[data-place]');if(pl)pl.classList.remove('open')};
   const locTxt=k=>k?k.toUpperCase():'球场';
@@ -163,8 +162,7 @@ function App(el,init){
   const pkBody=(C,q)=>{const row=(k,g)=>`<button class="pi${g==='here'?' here':''}${C.loc===k?' on':''}" data-loc="${esc(k)}"><span class="pin2">${ic('pin')}</span><div><b>${esc(COURTS[k].n)}</b>${(()=>{const t=g==='here'?'你在这里':[g==='mine'?'我的球场':'',locSub(k,g)].filter(Boolean).join(' · ');return t?`<small>${t}</small>`:''})()}</div>${ic('check')}</button>`;
     if(q.trim()){const a=found(q);return a.length?`<div class="pk-g" style="margin-top:12px">${a.map(k=>row(k,'')).join('')}</div>`:'<p class="pk-f">没找到，换个词</p>'}
     const lb=locBtn('pi');return `${lb?`<div class="pk-g" style="margin-top:12px">${lb}</div>`:''}${locGroups(C.loc).map(G=>`<div class="pk-l">${G.l}</div><div class="pk-g">${G.a.map(k=>row(k,G.g)).join('')}</div>`).join('')}
-      <div class="pk-g" style="margin-top:18px"><button class="pi${!C.loc?' on':''}" data-loc="none"><span class="pin2">${ic('nopin')}</span><div><b>不选</b><small>这条和球场无关</small></div>${ic('check')}</button></div>
-      <p class="pk-f">选了球场，这条也会出现在那块场的动态里。<br>只显示球场名字，不显示你在哪，也不记录行踪。</p>`};
+      <div class="pk-g" style="margin-top:18px"><button class="pi${!C.loc?' on':''}" data-loc="none"><span class="pin2">${ic('nopin')}</span><div><b>不选</b></div>${ic('check')}</button></div>`};
   const pickHTML=C=>`<div class="pk-h"><span style="width:28px"></span><b>这条和哪块场有关？</b><button data-pkx>完成</button></div><label class="pk-s">${ic('search')}<input data-cq placeholder="搜索球场" autocomplete="off"></label><div class="pk-b">${pkBody(C,'')}</div>`;
   const TONES=[['','原片'],['warm','暖阳'],['film','胶片'],['dawn','清晨']];
   const shHTML=k=>{const C=S.cmp,pic=C.pics[0];

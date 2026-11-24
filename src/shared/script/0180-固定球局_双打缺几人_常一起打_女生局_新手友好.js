@@ -174,7 +174,7 @@ document.addEventListener('input',e=>{if(e.target.id!=='ngQ'||!NG)return;NG.q=e.
 /* ---------- UTR ---------- */
 const UTR_MIN=1,UTR_MAX=16,UTR_NEWBIE=3;
 const UB=[[1,2,'1–2'],[2,3,'2–3'],[3,5,'3–5'],[5,7,'5–7'],[7,16.1,'7+']];
-const UTR_EST=[['刚开始学',1.5],['能稳定对拉',3],['会发球、打过比赛',5],['常打比赛',7],['校队 / 高水平',9]];
+const UTR_EST=[['刚开始学',1.5],['能对拉',3],['打过比赛',5],['常打比赛',7],['高水平',9]];
 // 区间真正重叠才算（只碰到边界不算）：3.5–5.0 只算 3–5，不会出现在 5–7 里
 const bandHit=c=>[...F.levels].some(i=>{const b=UB[i];return c.ntrp_min<b[1]&&(c.ntrp_max>b[0]||c.ntrp_min>=b[0])});
 
