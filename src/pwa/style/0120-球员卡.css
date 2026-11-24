@@ -30,9 +30,9 @@
 .info{background:var(--gss);color:var(--g);font-size:13px;border-radius:12px;padding:10px 12px;margin-top:12px;display:flex;gap:8px;align-items:center}
 .info svg{width:15px;height:15px;flex:none}
 
-/* 我的页：球员卡下面一排三个操作（个性化 / 徽章 / 分享），和等级进度分开 */
-.me-acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
-.me-acts button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:56px;border:0;border-radius:14px;background:#fff;font:inherit;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.me-acts button svg{width:20px;height:20px}
+/* 我的页：球员卡下面一排三个操作（个性化 / 徽章 / 分享）：紧凑胶囊、图标和文字同一行、居中；分享是唯一的主色 */
+.me-acts{display:flex;justify-content:center;gap:8px;margin-top:14px}
+.me-acts button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:0;border-radius:999px;background:#E8ECE8;font:inherit;font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .12s,opacity .12s}
+.me-acts button svg{width:16px;height:16px;flex:none}
 .me-acts button.p{background:var(--g);color:#fff}
-.me-acts button:active{opacity:.7}
+.me-acts button:active{transform:scale(.96);opacity:.8}
