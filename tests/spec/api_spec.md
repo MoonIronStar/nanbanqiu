@@ -658,6 +658,7 @@
 
 ### 14.3 DELETE /api/sideline/posts/:id · `api_sb_delete(id)`
 - 只能删自己的；不存在、别人的、已删的 404 `not_found`（post）。删了大家和自己的相册里都没了。
+- 带照片的帖子（#393 P6a）：软删成功后接口立刻删 R2 里这条帖子每张图的 3 个对象（原图 / `-t` / `-b`），隐私清单承诺 1 小时内；删图失败不让删帖失败（交给孤儿清理补删，P6b），只认 `sb/<id>/<名>.jpg` 格式的键。响应不变（只加不改，ADR 0013）。
 
 ### 14.4 POST /api/sideline/posts/:id/replies `{body 1–60, to}` · `api_sb_reply(post, body, to)` → 回复 id
 - 检查：没登录 401 `login_required` → 停用 / 封禁 / 注销 403 `account_<状态>` → 这条现在对我不公开（没公开、过了 24 小时、删了、被隐藏、屏蔽、我点了不感兴趣）404 `not_found`（post，不说明原因）→ 作者关了回复 409 `replies_closed`（作者自己还能回）→ 空 / 超过 60 字 422 `invalid`（body）→ 含链接 422 `message_link` → to 不是作者、也不是这条下面我看得到的回复人，或者是自己 422 `invalid`（to）→ 每分钟 6 条 429 `message_too_fast`
