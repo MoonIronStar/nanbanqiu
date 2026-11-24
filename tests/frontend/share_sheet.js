@@ -48,6 +48,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     const sw = await pg.evaluate(() => { const r = document.getElementById('nbqs'); return { same: r.__m === 1 && [...r.querySelectorAll('.nbqs-pane')].every(p => p.__m === 1), tabs: [...r.querySelectorAll('[role="tab"]')].map(x => x.getAttribute('aria-selected')).join(), panes: [...r.querySelectorAll('.nbqs-pane')].map(p => p.hidden ? 'h' : 's').join(), go: r.querySelector('[data-nbqs="go"]').textContent, dataCh: r.dataset.ch } });
     T(`${tag} 切标签：根节点和面板还是同一批 DOM（没有整块重建），标签 / 面板 / 状态跟着换`, sw.same && sw.tabs === 'false,true' && sw.panes === 'h,s' && sw.dataCh === 'xhs', sw);
     T(`${tag} 切标签在一帧内完成（不等生图，< 120ms）`, tSw < 120, tSw);
+    const heights = () => pg.evaluate(async () => { const out = []; for (const k of ['moments', 'xhs', 'moments']) { document.querySelector('[data-nbqs="to"][data-v="' + k + '"]').click(); await new Promise(r => requestAnimationFrame(() => r())); out.push(Math.round(document.querySelector('#nbqs').getBoundingClientRect().height)) } return out });
+    { const hh = await heights(); T(`${tag} 球员卡：切标签浮层高度不变`, hh[0] === hh[1] && hh[1] === hh[2], hh); await pg.evaluate(() => document.querySelector('[data-nbqs="to"][data-v="xhs"]').click()) }
     T(`${tag} 没生好的渠道：按钮立刻变「生成中」，随后只多了一次生图（小红书）`, /生成中/.test(sw.go) && await ready('xhs') && (await pg.evaluate(() => window.__h2c.calls.length)) === mark + 1, [sw.go, mark]);
     const qrs = await pg.evaluate(() => window.__h2c.calls.map(c => c.qr || ''));
     T(`${tag} 二维码的渠道对：微信那张带 moments，小红书那张带 xhs`, /s=moments|moments/.test(qrs[0]) && /s=xhs|xhs/.test(qrs[1]) && !/xhs/.test(qrs[0]), qrs);
@@ -86,6 +88,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       await pg.evaluate(c => { bdgShare('han', c) }, code); await pg.until(async () => (await st()).a.moments.st === 'ok', 8000);
       const bo = await pg.evaluate(() => { const r = document.getElementById('nbqs'); return { key: r.dataset.key, tabs: r.querySelectorAll('[role="tab"]').length, img: !!r.querySelector('.nbqs-pane:not([hidden]) .nbqs-m img[src^="blob:"]'), copy: r.querySelector('[data-nbqs="sub"][data-k="copy"] em.t').textContent, tip: r.querySelector('.sc-fine').textContent, cls: r.classList.contains('bsh') } });
       T(`${tag} 徽章：同一个组件（两个标签、预览是图、「复制文案」）`, bo.key === 'badge' && bo.tabs === 2 && bo.img && bo.copy === '复制文案' && bo.cls, bo);
+      { const hh = await heights(); T(`${tag} 徽章：切标签浮层高度不变`, hh[0] === hh[1] && hh[1] === hh[2], hh) }
       await pg.evaluate(() => document.querySelector('[data-nbqs="to"][data-v="xhs"]').click());
       const bx = await pg.evaluate(async code => { let got = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { got = t } }, configurable: true }); document.querySelector('[data-nbqs="sub"][data-k="copy"]').click(); await new Promise(r => setTimeout(r, 80)); const t = bshText('han', code, 'xhs'); return { ch: NbqShare.current().ch, ok: got === t.title + '\n\n' + t.body, got } }, code);
       T(`${tag} 徽章切小红书：「复制文案」复制的是小红书的标题 + 正文`, bx.ch === 'xhs' && bx.ok, bx);
