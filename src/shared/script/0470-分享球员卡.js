@@ -1,34 +1,30 @@
 /* ===================== 分享球员卡：先分享，后保存 =====================
- * 打开就预览朋友圈 / 小红书里的样子；主按钮一键分享（系统分享面板带图片 + 文案），文案自动复制
- * 不支持带图分享的环境（电脑、微信内）：自动保存图片 + 复制文案，提示去 App 里发布
+ * 浮层本身（标签、预览、生图排队、按钮状态、系统分享 / 保存退路）是统一组件 NbqShare（0465-分享浮层.js），这里只提供球员卡的内容：
+ * 预览外壳（朋友圈 / 小红书里的样子）、文案、生图（scBlob）、保存图片（imgSave）和把页面里一块元素截成图的工具（nbqShot）。
  */
-var SC={uid:null,to:'moments',blob:null};
 // 地图瓦片偶发加载失败（限流 / 网络抖动）会留下灰块：失败的瓦片自动重试 3 次（间隔递增）；失败次数记在 window.TILE_ERR 方便排查
 function tileRetry(l){l.on('tileerror',e=>{const t=e.tile;window.TILE_ERR=(window.TILE_ERR||0)+1;t._rt=(t._rt||0)+1;if(t._rt<=3){const u=(t._u0=t._u0||t.src);setTimeout(()=>{t.src=u+(u.includes('?')?'&':'?')+'_r='+t._rt},700*t._rt)}})}
-function scMini(uid,w){const k=w/640;return `<div class="sc-img" style="width:${w}px;height:${Math.round(520*k)}px"><div style="transform:scale(${k});transform-origin:0 0">${shareShot(uid)}</div></div>`}
 function scText(uid,to){const u=U(uid),s=stats(uid),home=(u.home_club_ids||[])[0]||s.topClub,club=home?VEN[home].short:'';
   return to==='xhs'?{title:`${CITY.zh}找球友｜UTR ${f1(u.ntrp)} 🎾`,body:`${club?club+' · ':''}在南伴球打了 ${s.played} 场，欢迎扫图上的二维码约我打球～\n#${CITY.tag} #${CITY.zh}约球 #网球搭子 #南伴球`}
     :{body:`在南伴球打了 ${s.played} 场球 🎾 UTR ${f1(u.ntrp)}${club?' · '+club:''}，扫码约我打球`}}
 const scCopyText=(uid,to)=>{const t=scText(uid,to);return to==='xhs'?t.title+'\n'+t.body:t.body};
-function scPrevHTML(uid,to){const u=U(uid),t=scText(uid,to);
-  if(to==='xhs')return `<div class="sc-xhs">${scMini(uid,208)}<div class="sc-xt">${esc(t.title)}</div><div class="sc-xu">${av(u,'sm')}<span>${esc(u.name.split(' ')[0])}</span><i>♡ 0</i></div></div>`;
-  return `<div class="sc-mo">${av(u)}<div class="sc-mb"><b>${esc(u.name.split(' ')[0])}</b><p>${esc(t.body)}</p>${scMini(uid,172)}<small>刚刚</small></div></div>`}
-function shareCardHTML(uid){const to=SC.to,lab=to==='xhs'?'发到小红书':'分享到朋友圈';
-  return `<div class="sc" id="scBox"><div class="sc-h"><b>分享球员卡</b></div>
-    <div class="sc-seg"><button class="${to==='moments'?'on':''}" data-sc="to" data-v="moments">朋友圈</button><button class="${to==='xhs'?'on':''}" data-sc="to" data-v="xhs">小红书</button></div>
-    <div class="sc-pv">${scPrevHTML(uid,to)}</div>
-    <button class="btn btn-p sc-go" data-sc="go"><svg><use href="#i-share"/></svg>${lab}</button>
-    <div class="sc-sub"><button data-sc="save"><svg><use href="#i-dl"/></svg>保存图片</button><span></span><button data-sc="link"><svg><use href="#i-link"/></svg>复制链接</button></div>
-    <p class="sc-fine">文案会自动复制，发布时粘贴即可</p></div>`}
-function scRender(){const b=document.getElementById('scBox');if(b)b.outerHTML=shareCardHTML(SC.uid)}
-function scBlob(uid){return new Promise(res=>{window.SC_ERR='';if(!window.html2canvas){SC_ERR='截图库没加载';return res(null)}
-  const tmp=document.createElement('div');tmp.style.cssText='position:fixed;left:-9999px;top:0';tmp.innerHTML=shareShot(uid);document.body.appendChild(tmp);
+// 预览外壳：M(宽) 是放分享图的位置（组件负责骨架 → 图）。这里不画球员卡本身——预览就是生成好的那张图（所见即所得）
+function scPrevHTML(uid,to,M){const u=U(uid),t=scText(uid,to);
+  if(to==='xhs')return `<div class="sc-xhs">${M(208)}<div class="sc-xt">${esc(t.title)}</div><div class="sc-xu">${av(u,'sm')}<span>${esc(u.name.split(' ')[0])}</span><i>♡ 0</i></div></div>`;
+  return `<div class="sc-mo">${av(u)}<div class="sc-mb"><b>${esc(u.name.split(' ')[0])}</b><p>${esc(t.body)}</p>${M(172)}<small>刚刚</small></div></div>`}
+function saveCard(uid){return NbqShare.open({key:'card',title:'分享球员卡',ratio:640/520,
+  channels:[{k:'moments',label:'朋友圈',cta:'分享到朋友圈',app:'微信'},{k:'xhs',label:'小红书',cta:'发到小红书',app:'小红书'}],
+  make:k=>scBlob(uid,k),preview:(k,M)=>scPrevHTML(uid,k,M),text:k=>scCopyText(uid,k),file:()=>`nanbanqiu-${fmtNo(U(uid).no)}.png`,
+  subs:[{k:'link',label:'复制链接',icon:'i-link',run:()=>copy(profileUrl(U(uid),'link'),'球员卡链接已复制，可以发给朋友')}],
+  tip:()=>'文案会自动复制，发布时粘贴即可'})}
+function scBlob(uid,ch){return new Promise(res=>{window.SC_ERR='';if(!window.html2canvas){SC_ERR='截图库没加载';return res(null)}
+  const tmp=document.createElement('div');tmp.style.cssText='position:fixed;left:-9999px;top:0';tmp.innerHTML=shareShot(uid,ch);document.body.appendChild(tmp);
   // 手机上画布太大 / 内存不够会失败：3 倍清晰度不行就降到 2、1 倍再试；仍失败把原因留在 SC_ERR（提示里带出来，方便定位）
   // iPhone Safari 会因为头像里的 SVG 滤镜把画布判成「不安全」(The operation is insecure)，导出就失败：
   // 依次试 ① 原样 3 倍 ② 2 倍 ③ 把 SVG 逐个先画成位图换进去（印章 / 动物保留；画不出来才去滤镜，再不行头像换首字母）；成功就停，全失败把原因留在 SC_ERR
   // iPhone Safari 会因为球员卡里的 SVG（头像滤镜、二维码、纹理）把画布判成「不安全」(The operation is insecure)，导出失败；
   // 而放行的 SVG 又会被画成空白。所以 3 倍、2 倍原样试过之后，直接走「无 SVG」版：二维码用画布画成 PNG 换进去（先载入再截图），头像换成底色圆 + 首字母
-  const qrPng=col=>qrDataUrl(profileUrl(U(uid),typeof SC!=='undefined'&&SC.to==='xhs'?'xhs':'moments'),col);
+  const qrPng=col=>qrDataUrl(profileUrl(U(uid),ch==='xhs'?'xhs':'moments'),col);
   const plain=()=>new Promise(ok=>{const q=tmp.querySelector('.bk .q');if(!q)return ok();const im=new Image();im.style.cssText='display:block;width:100%;height:100%';
     im.onload=im.onerror=()=>ok();im.src=qrPng(getComputedStyle(q).color);q.innerHTML='';q.appendChild(im)});
   const noSvg=doc=>{doc.querySelectorAll('.pc-grain,.pc-light').forEach(e=>e.style.backgroundImage='none');const u=U(uid);

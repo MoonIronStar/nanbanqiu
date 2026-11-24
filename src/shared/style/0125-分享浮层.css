@@ -1,0 +1,13 @@
+/* 统一分享浮层（src/shared/script/0465-分享浮层.js）：外壳沿用 0120 的 .sc / .sc-seg / .sc-pv / .sc-go / .sc-sub，这里只补骨架、占位和状态 */
+.nbqs-pane{display:flex;justify-content:center;width:100%}.nbqs-pane[hidden]{display:none}
+.nbqs-m{position:relative;background:#E3E8E3}.nbqs-m img{display:block;width:100%;height:100%;object-fit:cover;-webkit-touch-callout:default}
+/* 骨架：只用 transform 动画（合成线程），生图把主线程占住时也照常动，用户知道在做事 */
+.nbqs-sk{position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.7) 50%,transparent 70%);transform:translateX(-100%);animation:nbqs-sh 1.3s ease-in-out infinite;will-change:transform}
+@keyframes nbqs-sh{to{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.nbqs-sk{animation:none;transform:none;background:rgba(255,255,255,.35)}}
+.nbqs-m.fail{display:flex;align-items:center;justify-content:center;background:#EEF0EE}
+.nbqs-retry{border:0;background:none;font:inherit;font-size:12px;font-weight:600;color:var(--g);padding:8px;text-align:center;line-height:1.4;cursor:pointer}
+.nbqs .sc-seg button,.nbqs .sc-sub button,.nbqs .sc-go{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.nbqs .sc-sub button:disabled{opacity:.4;cursor:default}.nbqs .sc-sub button:disabled:hover{background:none}
+.nbqs .sc-fine:empty{display:none}
+.nbqs .sc-sub em.t{font-style:normal}
