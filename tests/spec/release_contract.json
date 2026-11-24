@@ -5,7 +5,7 @@
   "NBQ_RACKETS_ON": true,
   "NBQ_UTR_ON": false,
   "NBQ_BUDDIES_ON": false,
-  "NBQ_SB_PHOTOS_ON": true,
+  "NBQ_SB_PHOTOS_ON": true, "NBQ_SB_PHOTO_POST": true,
   "NBQ_SB_LATER_ON": false,
   "NBQ_SB_NEWTOPIC_ON": false,
   "NBQ_SB_FILLS_ON": false,
