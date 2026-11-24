@@ -35,6 +35,10 @@ jobs:
       - name: 冒烟（推送时等线上换成本次提交；定时 / 手动不等版本）
         run: |
           if [ "${{ github.event_name }}" = "push" ]; then node tools/smoke_prod.mjs --sha=${{ github.sha }}; else node tools/smoke_prod.mjs --no-wait; fi
+      # #25：测试环境只查接口（推送公钥 + 发送程序心跳）；定时 / 手动才跑，不拖慢推送后的主冒烟
+      - name: 测试环境接口冒烟（push/key + 心跳）
+        if: github.event_name != 'push'
+        run: node tools/smoke_prod.mjs --base=https://staging.nanbanqiu-preview.pages.dev --no-wait --api-only
       # 发布标记（#514 T3）：仅 push 且上一步冒烟通过才打；同提交已有标记就跳过（重跑不重复）。标记名 deploy-<UTC日期>-<7位提交号>
       - name: 打发布标记
         if: github.event_name == 'push' && success()
