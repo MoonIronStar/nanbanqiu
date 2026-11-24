@@ -150,11 +150,12 @@ def check(allp):
     return errs
 
 
-BRIEF_SKELETON = """from lib import *   # W H SERIF SANS C、ball/headline/tag/sub/wordmark/grain/page
+BRIEF_SKELETON = """from lib import *   # W H SERIF SANS C、ball/headline/tag/sub/grain/page
+import footer       # 落款：footer.mark / footer.with_footer，不再手放 wordmark
 META = dict(id=N, slug='a-b', title='', lines=['上半句，', '下半句。'], style=['系列名', '画风'], tone='深色|浅色|亮色', demo=False, concept='一句话画面', use='')
 def svg():
     random.seed(N)                       # 有随机必须定种子
-    return page(f'<rect width="{W}" height="{H}" fill="#0B3B2A"/>{tag("TAG")}{headline(META["lines"], y=330)}{ball("a", 540, 800, 200)}{wordmark(1268, "#fff", sub=False)}{grain(.18)}')"""
+    return page(f'<rect width="{W}" height="{H}" fill="#0B3B2A"/>{tag("TAG")}{headline(META["lines"], y=330)}{ball("a", 540, 800, 200)}{footer.mark(1262, "#fff")}{grain(.18)}')"""
 BRIEF_CHECKS = """1 一句话说得清？删字成立？ 2 文案无口号/哲理/「A，才B」 3 梗装在网球自己的东西里 4 有「看一会儿才笑」的小细节
 5 事实查证（虚构数据 demo=True） 6 不和已有撞题（--list） 7 无脏点/硬边色带/前景大黑块，线不压标题
 8 文字不出界、离边≥24、不互压 9 字标圆点对比≥1.5（否则底部加深条） 10 缩略图明暗跨度≥45、下半部纯色格≤68%"""
