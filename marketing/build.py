@@ -148,6 +148,23 @@ def check(allp):
     return errs
 
 
+def ensure_render_deps():
+    """出图前自检并自动补装：思源字体、playwright、Pillow（新容器每次都缺，不再靠人记）。"""
+    import subprocess
+    def run(*c): return subprocess.run(c, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    n = subprocess.run('fc-list :lang=zh | grep -c Noto', shell=True, capture_output=True, text=True).stdout.strip()
+    if n in ('', '0'):
+        print('装字体 fonts-noto-cjk …'); sudo = [] if os.geteuid() == 0 else ['sudo']
+        run(*sudo, 'apt-get', 'install', '-y', '-q', 'fonts-noto-cjk', 'fonts-noto-cjk-extra')
+        if subprocess.run('fc-list :lang=zh | grep -c Noto', shell=True, capture_output=True, text=True).stdout.strip() in ('', '0'):
+            sys.exit('思源字体没装上（海报会退成文泉驿，字形不对）：apt-get install -y fonts-noto-cjk fonts-noto-cjk-extra')
+    for mod, pkg in (('playwright', 'playwright'), ('PIL', 'Pillow')):
+        if not run(sys.executable, '-c', f'import {mod}'):
+            print(f'装 {pkg} …')
+            run(sys.executable, '-m', 'pip', 'install', '-q', '--break-system-packages', pkg) or run(sys.executable, '-m', 'pip', 'install', '-q', pkg)
+            if not run(sys.executable, '-c', f'import {mod}'): sys.exit(f'{pkg} 没装上：pip install {pkg}')
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--only'); ap.add_argument('--list', action='store_true'); ap.add_argument('--check', action='store_true')
@@ -166,6 +183,7 @@ if __name__ == '__main__':
     if a.check:
         errs = check(allp)
         print('\n'.join(errs) if errs else f'物料一致：{len(allp)} 张'); sys.exit(1 if errs else 0)
+    ensure_render_deps()
     ids = [int(x) for x in a.only.split(',')] if a.only else sorted(allp)
     bad = [i for i in ids if i not in allp]
     if bad: sys.exit(f'没有这些编号：{bad}')
