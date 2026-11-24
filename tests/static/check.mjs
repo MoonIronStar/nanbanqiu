@@ -119,6 +119,24 @@ T('sw.js 离线壳逐个缓存、失败不影响安装（否则 /melbourne/ 不�
 T('sw.js 点通知打开时带 n / k 参数', /searchParams\.set\('n'/.test(sw) && /searchParams\.set\('k'/.test(sw));
 for (const [k, h] of [['PWA', H.pwa], ['Web', H.web]]) T(`${k}：能解析推送打开的 n / k 参数`, /from:'push'/.test(h) && /searchParams\.delete\('n'\)/.test(h) && /searchParams\.delete\('k'\)/.test(h));
 
+// ---- 旧系统兜底（L11，11-24）：太旧的浏览器（页面语法下限 ES2020，约 iOS 13.4 / Chrome 80 起）解析不了脚本，只会白屏 ----
+// 页面头部放一小段 ES5 内联脚本做特性检测；用 Promise.allSettled + matchAll（Safari 13.1 / Chrome 76 起，与语法下限基本重合）。
+// 不能用 new Function / eval 试语法：CSP 的 script-src 没有 'unsafe-eval'，现代浏览器也会被拦，反而把所有人当成旧浏览器。
+{
+  const vmm = await import('vm');
+  for (const [k, f] of [['PWA', 'src/pwa/page/0010-开头.html'], ['Web', 'src/web/page/0010-开头.html']]) {
+    const h = read(f), m = h.match(/<script data-old>([\s\S]*?)<\/script>/);
+    T(`旧系统兜底：${k} 页头有 data-old 检测脚本，且在第一段业务脚本之前`, !!m && h.indexOf('data-old') < (h.search(/<script(?![^>]*data-old)[^>]*>/) < 0 ? Infinity : h.search(/<script(?![^>]*data-old)[^>]*>/)), f);
+    if (!m) continue;
+    const run = win => { const out = []; try { vmm.runInNewContext(m[1], { window: win, Promise: win.Promise, String: win.String, document: { write: x => out.push(x) } }) } catch (e) { out.push('ERR ' + e.message) } return out };
+    const modern = run({ Promise: { allSettled() { } }, String: { prototype: { matchAll() { } } } });
+    const oldP = run({ Promise: {}, String: { prototype: { matchAll() { } } } }), oldS = run({ Promise: { allSettled() { } }, String: { prototype: {} } });
+    T(`旧系统兜底：${k} 现代浏览器什么都不写`, modern.length === 0, modern);
+    T(`旧系统兜底：${k} 缺 Promise.allSettled 或 matchAll → 写出「请升级系统」提示`, oldP.length === 1 && oldS.length === 1 && /请升级系统/.test(oldP[0] + oldS[0]), { oldP, oldS });
+    T(`旧系统兜底：${k} 检测脚本没用 eval / new Function / 新语法`, !/\beval\s*\(|new Function|=>|\?\.|\?\?|\blet\b|\bconst\b|`/.test(m[1]), m[1]);
+  }
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
