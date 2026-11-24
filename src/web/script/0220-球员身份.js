@@ -119,9 +119,10 @@ function renderMap(all){
     if(!MAP.lf){MAP.lf=L.map(el,{zoomControl:true}).setView([LOC.lat,LOC.lng],12);MAP.lf.zoomControl.setPosition('bottomright');
       (()=>{const tl=L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_4wk5_1_309fd2f059d35610107a84a1',{maxZoom:19,attribution:'© OpenStreetMap © CARTO'});tileRetry(tl);tl.addTo(MAP.lf)})();MAP.layer=L.layerGroup().addTo(MAP.lf)}
     MAP.layer.clearLayers();L.marker([LOC.lat,LOC.lng],{icon:L.divIcon({className:'pinwrap',html:'<div class="medot"></div>',iconSize:[0,0]}),interactive:false}).addTo(MAP.layer);
-    L.circle([LOC.lat,LOC.lng],{radius:F.radius*1000,color:'#176B4D',weight:1,opacity:.4,fillOpacity:.03,dashArray:'4 4'}).addTo(MAP.layer);
+    const rc=L.circle([LOC.lat,LOC.lng],{radius:F.radius*1000,color:'#176B4D',weight:1,opacity:.4,fillOpacity:.03,dashArray:'4 4'}).addTo(MAP.layer);
+    const rkey=F.radius+'|'+LOC.lat+'|'+LOC.lng;
     Object.values(byV).forEach(l=>L.marker([l[0].v.lat,l[0].v.lng],{icon:L.divIcon({className:'pinwrap',html:pinHTML(l),iconSize:[0,0]})}).addTo(MAP.layer));
-    setTimeout(()=>MAP.lf&&MAP.lf.invalidateSize(),60);
+    setTimeout(()=>{if(!MAP.lf)return;MAP.lf.invalidateSize();if(MAP.rkey!==rkey){MAP.rkey=rkey;MAP.lf.fitBounds(rc.getBounds(),{animate:false})}},60);   // 距离变了：缩放到刚好装下筛选半径
   }else{
     el.classList.add('fmap');const W=el.clientWidth||800,Hh=el.clientHeight||560,pts=[LOC,...items.map(c=>c.v)];
     let la=Math.min(...pts.map(p=>p.lat)),lb=Math.max(...pts.map(p=>p.lat)),na=Math.min(...pts.map(p=>p.lng)),nb=Math.max(...pts.map(p=>p.lng));const pl=(lb-la)*.2+.01,pn=(nb-na)*.15+.01;la-=pl;lb+=pl;na-=pn;nb+=pn;
