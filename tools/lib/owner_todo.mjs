@@ -1,11 +1,12 @@
 // 所有者待办登记表（ADR 0019，11-24）：「待所有者」事项只登记在 docs/owner_todos.json，状态一律由机器核对，不再抄进交接 / PR 描述 / 回复。
 //   node tools/lib/owner_todo.mjs [--brief|--json]     列出还没做的（核对依据 + 核对时间）
 //   node tools/lib/owner_todo.mjs --done <id> "<依据>"  所有者在对话里说「做完了」→ 记一条回执（Issue 评论，公开、有时间、机器可读）
-// 核对类型：pr_merged{pr} · migration{file}（db-parity 成功且那次运行的提交里已含该迁移文件 = 两库都执行了，见 tools/db_parity.sh「缺：」）· job_ok{workflow,job}（最近成功的作业）· probe{keys}（smoke.yml 的 owner-state 作业输出 NBQ_PROBE：Secrets / 桶在不在）· manual（只能人做，靠回执）
+// 核对类型：pr_merged{pr} · migration{file}（db-parity 成功且那次运行的提交里已含该迁移文件 = 两库都执行了，见 tools/db_parity.sh「缺：」）· job_ok{workflow,job[,event,maxHours]}（最近成功的作业；加 event=schedule 只认定时触发的，加 maxHours 超时没有就算「待办」= 监控备份没断）· probe{keys}（smoke.yml 的 owner-state 作业输出 NBQ_PROBE：Secrets / 桶在不在）· manual（只能人做，靠回执）
 // 判定函数是纯函数（evaluate），网络都在 gather；gh 读不到时状态是「未核对」，不是「待办」，不替所有者下结论。
 import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 export const PROBE_RE = /NBQ_PROBE (\{"[^\n]*\})/, REPO = 'SMG562/nanbanqiu', ackTag = id => `<!-- nbq-owner-done:${id} -->`;
 const gh = (...a) => JSON.parse(execFileSync('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }));
+export const jobKey = v => `${v.workflow}/${v.job}${v.event ? '@' + v.event : ''}`;
 const tryGh = (...a) => { try { return gh(...a) } catch { return null } };
 
 // 纯函数：items + 事实 → 每项的状态。state：done 已做 · open 待所有者 · blocked 前置没做完 · unknown 机器核对不了（读不到 gh / 缺探针数据）
@@ -16,7 +17,7 @@ export function evaluate(items, F = {}, now = Date.now()) {
     if (ack) r = { state: 'done', basis: `回执 ${ack.at.slice(0, 16)} ${ack.note || ''}`.trim(), at: ack.at };
     else if (v.kind === 'pr_merged') { const p = F.prs?.[v.pr]; r = !p ? { state: 'unknown', basis: `读不到 #${v.pr}` } : p.merged ? { state: 'done', basis: `#${v.pr} 已合并`, at: p.at } : { state: 'open', basis: `#${v.pr} 未合并` } }
     else if (v.kind === 'migration') { const m = F.migrations?.[v.file]; r = m === undefined ? { state: 'unknown', basis: '读不到 db-parity 运行记录' } : m ? { state: 'done', basis: `db-parity ✅ run ${m.run}（该提交已含 ${v.file}）`, at: m.at } : { state: 'open', basis: `没有 db-parity 成功记录覆盖 ${v.file}` } }
-    else if (v.kind === 'job_ok') { const j = F.jobs?.[`${v.workflow}/${v.job}`]; r = j === undefined ? { state: 'unknown', basis: '读不到运行记录' } : j ? { state: 'done', basis: `${v.workflow} ${v.job} 成功 run ${j.run}`, at: j.at } : { state: 'open', basis: `${v.workflow} 的 ${v.job} 近期没有成功` } }
+    else if (v.kind === 'job_ok') { const j = F.jobs?.[jobKey(v)], tag = v.event ? `（${v.event} 触发）` : '', stale = j && v.maxHours && now - Date.parse(j.at) > v.maxHours * 3600e3; r = j === undefined ? { state: 'unknown', basis: '读不到运行记录' } : j && !stale ? { state: 'done', basis: `${v.workflow} ${v.job}${tag} 成功 run ${j.run}`, at: j.at } : { state: 'open', basis: stale ? `${v.workflow} 的 ${v.job}${tag} 最近一次成功是 ${j.at.slice(0, 16)}，已超过 ${v.maxHours} 小时` : `${v.workflow} 的 ${v.job}${tag} 近期没有成功` } }
     else if (v.kind === 'probe') { const P = F.probe; if (!P) r = { state: 'unknown', basis: '读不到 owner-state 探针（还没跑过 / 日志读不到）' }; else { const bad = v.keys.filter(k => P.data[k] !== true), nul = bad.filter(k => P.data[k] == null); r = !bad.length ? { state: 'done', basis: `探针 ✅ run ${P.run}`, at: P.at } : nul.length ? { state: 'unknown', basis: `探针判定不了：${nul.join('、')}` } : { state: 'open', basis: `探针显示缺：${bad.join('、')}（run ${P.run}）` } } }
     else r = { state: 'open', basis: '只能所有者做；做完在对话里说一声，AI 记回执' };
     out.push({ id: it.id, title: it.title, blocks: it.blocks, who: it.who || 'owner', needs: it.needs || [], ...r, checkedAt: new Date(now).toISOString() });
@@ -54,9 +55,9 @@ export function gather(items) {
       F.migrations[v.file] = parity === null ? undefined : (() => { for (const r of parity) if (tryGh(`repos/${REPO}/contents/server/migrations/${v.file}?ref=${r.head_sha}`)) return { run: r.id, at: r.created_at }; return null })();
     }
     if (v.kind === 'job_ok') {
-      const runs = tryGh(`repos/${REPO}/actions/workflows/${v.workflow}/runs?per_page=12`)?.workflow_runs; let hit = null;
-      if (!runs) F.jobs[`${v.workflow}/${v.job}`] = undefined;
-      else { for (const r of runs) { const j = tryGh(`repos/${REPO}/actions/runs/${r.id}/jobs`)?.jobs?.find(x => x.name === v.job && x.conclusion === 'success'); if (j) { hit = { run: r.id, at: j.completed_at }; break } } F.jobs[`${v.workflow}/${v.job}`] = hit }
+      const runs = tryGh(`repos/${REPO}/actions/workflows/${v.workflow}/runs?per_page=${v.event ? 30 : 12}${v.event ? '&event=' + v.event : ''}`)?.workflow_runs; let hit = null;
+      if (!runs) F.jobs[jobKey(v)] = undefined;
+      else { for (const r of runs) { const j = tryGh(`repos/${REPO}/actions/runs/${r.id}/jobs`)?.jobs?.find(x => x.name === v.job && x.conclusion === 'success'); if (j) { hit = { run: r.id, at: j.completed_at }; break } } F.jobs[jobKey(v)] = hit }
     }
   }
   return F;

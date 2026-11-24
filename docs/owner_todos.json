@@ -8,6 +8,7 @@
     {"id": "digest-r2-bucket", "title": "Cloudflare 建私有桶 nbq-digests", "blocks": "#579", "verify": {"kind": "probe", "keys": ["r2.digests_bucket"]}},
     {"id": "digest-gh-secrets", "title": "仓库 Secrets：R2_ENDPOINT / R2_BUCKET / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / RESEND_KEY / DIGEST_TO", "blocks": "#579", "verify": {"kind": "probe", "keys": ["secret.R2_ENDPOINT", "secret.R2_BUCKET", "secret.R2_ACCESS_KEY_ID", "secret.R2_SECRET_ACCESS_KEY", "secret.RESEND_KEY", "secret.DIGEST_TO"]}},
     {"id": "backup-job-ok", "title": "正式库每日加密备份跑通（backup 环境 5 个 Secret + nbq-backups 桶）", "verify": {"kind": "job_ok", "workflow": "smoke.yml", "job": "backup"}},
+    {"id": "backup-fresh", "title": "监控：正式库定时备份 26 小时内必须有一次定时（schedule）触发的成功；亮起 = 定时备份断了，先看 smoke.yml 的 backup 作业日志和 cron（17 1,13 / 47 7,19）", "verify": {"kind": "job_ok", "workflow": "smoke.yml", "job": "backup", "event": "schedule", "maxHours": 26}, "who": "ai"},
     {"id": "restore-drill-r2", "title": "恢复演练：下载 R2 最新 .nbqb，用 backup.mjs restore 恢复到本机，记进 docs/演练记录.md（NBQ_BACKUP_KEY 只有所有者有）", "needs": ["pr-587-merged"]},
     {"id": "pr-587-merged", "title": "#587 合并（backup.mjs restore 命令）", "verify": {"kind": "pr_merged", "pr": 587}, "who": "ai"},
     {"id": "pr-579-merged", "title": "#579 合并（出图 CI + R2 交接）", "verify": {"kind": "pr_merged", "pr": 579}, "who": "collab"},
