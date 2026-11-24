@@ -87,7 +87,7 @@ def run(store, city='melb', prefix='', date=None, renderer=render, mailer=resend
             c = xhs_copy(snap, datetime.strptime(date, '%Y-%m-%d').toordinal())
             text = (f'{date} 的海报 {len(made)} 张（见附件）。\n\n【标题】{c["title"]}\n【正文】\n' + '\n'.join(c['body']) + '\n【话题】' + ' '.join(c['tags']) if made
                     else f'{date} 暂时没有缺人的球局，今天不出图。可以从宣传物料库里挑一张常用海报发。')
-            mailer(subject(snap), text, [p for _, p in made])
+            mailer(('[测试库] ' if prefix else '') + subject(snap), text, [p for _, p in made])   # 测试库（前缀 staging/）的邮件标题带标记，别和正式的混了
             store.put(rk, json.dumps({'status': 'mailed', 'files': keys or [f'{prefix}snapshots/{city}/{date}.json']}))   # 0 局没有图：清单里放快照键，数据库要求 1–18 个键
         print(f'完成：{date} {len(made)} 张'); return 0
     except Exception as e:

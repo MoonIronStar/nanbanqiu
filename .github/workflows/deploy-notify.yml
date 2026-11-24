@@ -7,6 +7,8 @@ on:
     branches: [main]
     paths: ['server/notify/**', 'server/api/connect.mjs', 'worker/notify.mjs', 'notify-worker/**', 'tools/worker_version.mjs', 'tools/deploy_notify.mjs']
   workflow_dispatch:
+    inputs:
+      target: { description: '部署哪一个发送程序：production（默认）或 staging（测试库）', type: choice, options: [production, staging], default: production }
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -26,4 +28,7 @@ jobs:
         if: steps.k.outputs.have == 'yes'
       - name: 部署并核对线上指纹
         if: steps.k.outputs.have == 'yes'
-        run: node tools/deploy_notify.mjs --force-no-expect   # CI 里代码就是仓库本身，不存在「本机文件夹不是最新」
+        env: { TARGET: "${{ inputs.target }}" }   # 输入走环境变量，不直接拼进脚本
+        run: |
+          # CI 里代码就是仓库本身，不存在「本机文件夹不是最新」，所以不带 --expect
+          if [ "$TARGET" = staging ]; then node tools/deploy_notify.mjs --env=staging --force-no-expect; else node tools/deploy_notify.mjs --force-no-expect; fi
