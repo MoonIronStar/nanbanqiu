@@ -10,4 +10,7 @@ T('找到 kbDown 定义', /const kbDown=/.test(s));
 T('closeCmp 经过 kbDown', /kbDown\(/.test(def('closeCmp')), def('closeCmp').slice(0, 80));
 T('goHome 经过 kbDown', /kbDown\(/.test(def('goHome')), def('goHome').slice(0, 80));
 T('取消按钮走 closeCmp，不直接清 S.cmp', /if\('cx' in d\)\{closeCmp\(\);return\}/.test(s));
+T('closeCmp 收起时放开键盘模式（kbDown 第二参数 true）', /,true\)\};?\s*$/.test(def('closeCmp').trim()) || /\},true\)/.test(def('closeCmp')), def('closeCmp').slice(-60));
+T('goHome 收起时放开键盘模式', /\},true\)/.test(def('goHome')), def('goHome').slice(-80));
+T('kbDown 的 leave 分支调用 nbqKbHold', /leave&&[^;]*nbqKbHold/.test(def('kbDown')), def('kbDown').slice(0, 200));
 console.log(`\nkb_close_guard: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

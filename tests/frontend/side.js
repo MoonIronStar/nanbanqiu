@@ -64,19 +64,19 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   T('关掉发布页：底栏回来', await E(() => !document.querySelector('#scr-side').classList.contains('top')));
   // 键盘还在时点取消：先等键盘收完再下滑（不在缩小的小块里滑，免得回弹 / 重影）
   await E(new Function(`${SR}.querySelector('[data-cam]').click()`)); await W(900);
-  await E(() => document.querySelector('.device').classList.add('kb'));
+  await pg.setViewportSize({ width: 390, height: 470 }); await W(700); T('（前提）视口缩小后外壳进入键盘模式', await E(() => document.querySelector('.device').classList.contains('kb')));
   await E(new Function(`${SR}.querySelector('[data-cx]').click()`)); await W(150);
-  const kc = await E(new Function(`return {composing:!!${SR}.querySelector('.composing'),closing:!!${SR}.querySelector('.cmpclosing')}`));
-  T('键盘未收时点取消：卡片先不动、标记收起中', kc.composing && kc.closing, kc);
-  await E(() => document.querySelector('.device').classList.remove('kb')); await W(900);
+  const kc = await E(new Function(`return {composing:!!${SR}.querySelector('.composing'),kb:document.querySelector('.device').classList.contains('kb')}`));
+  T('键盘未收时点取消：不等键盘收完，立刻放开键盘模式并开始收起（11-25：等键盘的空窗里底下页面重排，按钮字先抖）', !kc.kb && !kc.composing, kc);
+  await pg.setViewportSize({ width: 390, height: 844 }); await W(900);
   T('键盘收完后取消生效：底栏回来', await E(() => !document.querySelector('#scr-side').classList.contains('top')));
   // 键盘还在时点左上「场边」回主页：同样先等键盘收完
   await E(new Function(`${SR}.querySelector('[data-cam]').click()`)); await W(900);
-  await E(() => document.querySelector('.device').classList.add('kb'));
+  await pg.setViewportSize({ width: 390, height: 470 }); await W(700); T('（前提）视口缩小后外壳进入键盘模式', await E(() => document.querySelector('.device').classList.contains('kb')));
   await E(new Function(`${SR}.querySelector('.compose [data-gohome]').click()`)); await W(150);
-  const kh = await E(new Function(`return {composing:!!${SR}.querySelector('.composing'),closing:!!${SR}.querySelector('.cmpclosing')}`));
-  T('键盘未收时点「场边」：卡片先不动、标记收起中', kh.composing && kh.closing, kh);
-  await E(() => document.querySelector('.device').classList.remove('kb')); await W(900);
+  const kh = await E(new Function(`return {kb:document.querySelector('.device').classList.contains('kb')}`));
+  T('键盘未收时点「场边」：同样立刻放开键盘模式', !kh.kb, kh);
+  await pg.setViewportSize({ width: 390, height: 844 }); await W(900);
   T('键盘收完后回主页生效：底栏回来', await E(() => !document.querySelector('#scr-side').classList.contains('top')));
   await E(new Function(`${SR}.querySelectorAll('[data-s="home"] .ln')[1].click()`)); await W(900);
   T('打开一条：盖住底栏', await E(() => document.querySelector('#scr-side').classList.contains('top')));

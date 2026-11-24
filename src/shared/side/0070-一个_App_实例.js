@@ -180,8 +180,11 @@ function App(el,init){
       h=sbGeneric(lq)?nw+(G.length?`<div class="pk-l">试试这些</div>`+h.replace(/<div class="pk-l">[^<]*<\/div>/g,''):''):(G.length?`<div class="pk-l">已有相似的</div>`+h.replace(/<div class="pk-l">[^<]*<\/div>/g,''):'')+nw}
     return h+(q?'':`<button class="pi${!C.topic?' on':''}" data-tp="" style="margin-top:8px"><span class="pin2">–</span><div><b>不加话题</b></div>${ic('check')}</button>`)};
   // 弹层 / 选球场从底部滑入前，先让键盘收完：键盘还在时页面被缩成「键盘上方那一小块」（.device.kb），弹层在小块里滑入会顶到最上面，键盘收起后再落回底部（11-17 真机）
-  const kbDown=cb=>{const dev=document.querySelector('.device'),a=el.getRootNode().activeElement;
+  // leave=true（收层用）：失焦后立刻放开键盘模式（nbqKbHold，同 closeSheet 的 nbqLayerLeave），外壳当场恢复整高，卡片同一拍就开始下滑；
+  // 不再等键盘收完——等的那几十～几百毫秒里外壳恢复整高、底下页面重排，「说一句 / 发照片」按钮的字先往下抖一下卡片才动（11-25 真机）。
+  const kbDown=(cb,leave)=>{const dev=document.querySelector('.device'),a=el.getRootNode().activeElement;
     if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName))a.blur();
+    if(leave&&dev&&dev.classList.contains('kb')&&window.nbqKbHold)window.nbqKbHold(560);
     if(!dev||!dev.classList.contains('kb')){cb();return}
     let done=false;const go=()=>{if(done)return;done=true;mo.disconnect();clearTimeout(t);requestAnimationFrame(()=>requestAnimationFrame(cb))};
     const mo=new MutationObserver(()=>{if(!dev.classList.contains('kb'))go()}),t=setTimeout(go,600);mo.observe(dev,{attributes:true,attributeFilter:['class']})};
@@ -264,7 +267,7 @@ function App(el,init){
   // 所以和 openSh 一样先让键盘收完再下滑；收的这一小会儿 .cmpclosing 立刻给反馈并挡住二次点击（防重复取消 / 误点发布）。
   // 草稿立刻清、照片地址等下滑结束再释放（否则下滑途中照片会先变空白）。
   const closeCmp=()=>{const C=S.cmp;if(!C||C.closing)return;C.closing=true;el.classList.add('cmpclosing');
-    kbDown(()=>{el.classList.remove('cmpclosing');if(S.cmp!==C)return;sbPhDraftClear();S.cmp=null;state();setTimeout(()=>phRelease(C),520)})};
+    kbDown(()=>{el.classList.remove('cmpclosing');if(S.cmp!==C)return;sbPhDraftClear();S.cmp=null;state();setTimeout(()=>phRelease(C),520)},true)};
   const phChk=()=>{if(!phReal())return;const C=S.cmp;sbPhotosPaused((u,o)=>fetch(u,o)).then(v=>{if(S.phOff!==v){S.phOff=v;if(S.cmp&&S.cmp===C)drawCompose()}})};
   const openCompose=o=>{clearTimeout(S.libT);S.cmp=Object.assign({pics:[],tone:'',text:'',loc:S.loc,ph:'',sc:null,sig:false,later:false,reply:'all',topic:null,keep:false,anon:false,replyOn:true,pick:false,lib:false,libReady:false,sh:null,ups:[]},o);
     if(phReal()&&!o.redo&&!(o.text||'').trim()&&!(o.ups&&o.ups.length)){const d=sbPhDraftGet(meUser().id);if(d){const C=S.cmp;C.text=d.text||'';C.tone=d.tone||'';if(!C.topic&&d.topic&&S.T[d.topic])C.topic=d.topic;if(d.loc&&COURTS[d.loc])C.loc=d.loc;
@@ -448,7 +451,7 @@ function App(el,init){
   const goHome=()=>{const C=S.cmp;if(C&&((C.text||'').trim()||C.pics.length||(C.ups&&C.ups.length))&&!window.confirm('发布页还有没发出的内容，回主页会丢掉。要回去吗？'))return false;
     if(S.homing)return true;S.homing=true;if(C)C.closing=true;el.classList.add('cmpclosing');
     // 键盘还在时先让它收完再收层，免得在缩小的页面里滑完又回弹（同 closeCmp，11-24）；没键盘时 kbDown 同步执行，行为不变
-    kbDown(()=>{S.homing=false;el.classList.remove('cmpclosing');homeNow()});return true};
+    kbDown(()=>{S.homing=false;el.classList.remove('cmpclosing');homeNow()},true);return true};
   const homeNow=()=>{
     clearTimeout(S.libT);const oc=S.cmp;sbPhDraftClear();if(oc)setTimeout(()=>phRelease(oc),520);S.cmp=null;S.view=null;S.open=null;S.court=null;S.cpend=null;S.wall=null;S.wpend=null;S.album=false;S.share=null;S.shTopic=null;S.rto=null;el.classList.remove('acting');
     if(S.f||S.mineOnly){S.mineOnly=false;setF(null)}else{state();if(desk)drawRail()}
