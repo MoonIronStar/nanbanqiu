@@ -28,6 +28,7 @@ description: 做南伴球的宣传海报、每日球局推广图、朋友圈 / �
 
 ## 流程
 0. **开工先 `python3 marketing/build.py --brief`**（约 500 字：编号 / 系列 / 骨架 / 资产目录 / 自检 10 条），够用就不读总纲和本文件其余部分；收尾 `bash marketing/poster_ship.sh <批次名>` 一条命令（check→site.js→推送→草稿 PR→Ready→自动合并），推完结束本轮。
+**会话边界（#629 A3）**：一个系列批次 = 一个会话；交接评论固定三行：`现状：` 最大编号 / 已出张数 / PR 号 ｜ `下一步：` 下一批主题与文案 id ｜ `坑：` 本批踩到的一条。
 1. `python3 marketing/build.py --list`：看已有海报的编号 · 标题 · 风格 · 创意，**不重复**；**编号先查别的分支**（`git ls-remote` + 各分支 `marketing/posters/`，多个对话会同时出图，11-08 撞过 85–88）；想不到方向就看文末「还没做的方向」。
 2. 新建 `marketing/posters/pNN_slug.py`（NN 接着最大编号，slug 用连字符，文件名里换成下划线），照下面的模板写 `META` 和 `svg()`。
 2b. 字体、playwright、Pillow 缺了 `build.py` 出图前自动补装（不用手装）；装不上会明确报错。
