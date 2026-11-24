@@ -2,7 +2,7 @@ name: staging-migrate
 # 把迁移执行到「测试库」（#60 方案 A；#98 方案 B，所有者 11-07 批准）。两种触发：
 #   · 自动（主要）：迁移文件合并进 main 后，按这次 push 的提交执行 → 测试库始终跟着 main。
 #   · 手动（少数情况）：没合并的分支必须用真机看库结构变化时，输入 ref = 分支名。
-#   两种都要 staging 环境的审批人批准后才执行。
+#   两种都不再要人工批准（ADR 0012 补充 7，11-24 所有者定；staging 环境的 Required reviewers 由所有者在 GitHub 设置里取消（owner_todo staging-env-no-approval），只留「只允许 main」），闸门是下面的机器检查。
 #   · 正式库（11-17，所有者批准）：手动运行，target = production + ref + sha。先由 plan 作业（无密钥、无审批）算出「分支里新增的迁移」，
 #     过 migration_audit / staging_migrate_check，把 SQL 全文和 sha256 写进运行页；11-22 起无人工批准（ADR 0012 补充 6）：plan 通过即自动执行，可在 production-migrate 环境重新加审批人恢复；
 #     apply 作业只执行 plan 看过的那几个文件（重算指纹，不一致就停），要求这些迁移已在测试库记录过，最后自动触发 db-parity（只读）。
@@ -14,7 +14,7 @@ name: staging-migrate
 #   · 只执行文件名匹配 ^2026[0-9]{4}_[a-z0-9_]+\.sql$ 且 tools/migration_audit.mjs（main 的版本）通过的文件，按文件名顺序；
 #     schema_migrations 里已经记过的跳过（迁移本身可重复运行，重复触发也无害）。
 #   · 要执行的文件再过一道 tools/staging_migrate_check.mjs（main 的版本）：角色 / 权限 / 外联 / 内部 schema / 动态 SQL 等一律不执行，留给所有者手动执行。
-#   · 只连 staging 环境的 Secret NBQ_DB_URL_STAGING（所有者自己填，连接串不经过任何人）；运行前要所有者在 GitHub 批准。
+#   · 只连 staging 环境的 Secret NBQ_DB_URL_STAGING（所有者自己填，连接串不经过任何人）；运行不再要人工批准（ADR 0012 补充 7）。
 #   · 每个文件用 psql -1 -c "<文件内容>" 执行：-c 不经 psql 词法，\! \i \gexec 这类元命令到服务器只是语法错误（检查脚本也拦）；
 #     -1 让整个文件在一个事务里，失败不留半截（#95 复核第 1、4 条）。
 #   · 连接串只经环境变量传给 psql，日志不打印；结果（执行 / 跳过了哪些、schema_migrations 现状）写在 Summary。
