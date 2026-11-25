@@ -34,6 +34,12 @@ const FLAG = () => { try { localStorage.setItem('nbq_ff_intro', '1') } catch (_)
     let p = await open({ flag: false });
     T(f + ' 开关关着：不显示', !(await has(p))); await p.context().close();
 
+    // #602：后台给 off_intro 开关 = 远程熄灭（ADR 0017）：本地开关开着也不显示、不占当天额度；别的功能被熄灭不受影响
+    p = await open({ init: new Function("localStorage.setItem('nbq_off',JSON.stringify(['off_intro']))") });
+    T(f + ' 被远程熄灭（off_intro）：不显示', !(await has(p))); T(f + ' 被远程熄灭：不占当天额度', (await seen(p)) === null, await seen(p)); await p.context().close();
+    p = await open({ init: new Function("localStorage.setItem('nbq_off',JSON.stringify(['off_buddies']))") });
+    T(f + ' 别的功能被远程熄灭：引导条不受影响', await has(p)); await p.context().close();
+
     p = await open();
     const st = await p.evaluate(() => ({ me: typeof ME !== 'undefined' && !!ME, txt: (document.getElementById('nbqIntro') || {}).innerText || '' }));
     T(f + ' 第一次来、没登录：显示引导条', await has(p), st);

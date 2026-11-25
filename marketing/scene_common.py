@@ -15,5 +15,6 @@ def fence_court(p, court='#7CC4C6', fence_y=760):
 
 
 def bench(x, y, w=380):
-    return (f'<rect x="{x}" y="{y}" width="{w}" height="26" rx="4" fill="#B8784A"/><rect x="{x}" y="{y + 26}" width="{w}" height="70" fill="#A0663E"/>'
-            f'<rect x="{x}" y="{y + 26}" width="{w}" height="6" fill="#8A5634"/>')
+    """转发到 assets.scenery.bench（B3，#629）；旧调用不变。"""
+    from assets.scenery import bench as _b
+    return _b(x, y, w).svg

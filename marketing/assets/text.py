@@ -1,5 +1,6 @@
 from lib import C, SANS, tag as _tag, headline as _headline, wordmark as _wordmark, grain as _grain
 from . import layer, A
+import footer as _footer
 
 
 @layer
@@ -16,6 +17,12 @@ def headline(lines, colors=None, **kw):
 @layer
 def wordmark(cy=1268, color='#F7EBD6', sub=False, op=.95):
     return A(_wordmark(cy, color, sub=sub, op=op))
+
+
+@layer
+def footer_mark(cy=1262, color='#fff', size=1.0, sub=False, ring='#0B3B2A', dots='#C6EA3D', op=1):
+    """新海报落款：纯 logo（footer.mark），不要再用 wordmark；弧形底栏用 footer.with_footer 包整张图。"""
+    return A(_footer.mark(cy, color, size, sub, ring, dots, op))
 
 
 @layer

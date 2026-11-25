@@ -36,7 +36,7 @@ create table users (
   last_initial  char(1),                            -- 姓氏首字母（选填），卡片显示为 Jason W.
   member_no     bigint generated always as identity unique,  -- 终身球员编号 #0062，按注册顺序，永不变更
   avatar_kind   text not null default 'letter' check (avatar_kind in ('letter','animal')),
-  avatar_animal text,                               -- 动物头像 key：dragon / lion / tiger / dog ...
+  avatar_animal text,                               -- 动物头像 key（21 种，清单见前端 LK / 后台 ANIMALS；已下线：turtle / hedgehog / roo / swallow / bee，20261129 迁移已清空）
   seal_roll     smallint not null default 0,        -- 「换一枚印」次数，决定卡片上的印型
   avatar_color  text not null default 'paper'      -- 印色：paper 宣纸白 / red / orange / olive / green / teal / sky / navy / violet / rose / cocoa / slate
                 check (avatar_color in ('paper','red','orange','olive','green','teal','sky','navy','violet','rose','cocoa','slate')),
@@ -8522,3 +8522,8 @@ revoke execute on function xhs_funnel(timestamptz, timestamptz) from public, nbq
 grant execute on function xhs_funnel(timestamptz, timestamptz) to nbq_admin, nbq_viewer;
 
 insert into schema_migrations(version) values ('20261128_xhs_funnel') on conflict do nothing;
+
+-- 动物头像缩减（26 → 21）：数据迁移，已选下线动物的用户回到字母头像；本段与 server/migrations/20261129_avatar_animal_trim.sql 一致
+update users set avatar_kind = 'letter', avatar_animal = null
+ where avatar_animal in ('turtle', 'hedgehog', 'roo', 'swallow', 'bee');
+insert into schema_migrations(version) values ('20261129_avatar_animal_trim') on conflict do nothing;

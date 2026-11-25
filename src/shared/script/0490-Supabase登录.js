@@ -76,15 +76,21 @@ const SBA=sbAuthMake(SB_CFG,{fetch:(u,o)=>fetch(u,o),now:()=>Date.now(),
 let SBA_BUSY=false;
 const sbaMsg=c=>SB_TXT[c]||apiErrText(c);
 // 点「获取验证码 / 重新发送」：启用时先真发，成功才进验证码页；演示模式直接进
+function sbaSendBusy(on){document.querySelectorAll('[data-a="sendCode"]').forEach(b=>{if(on){b.dataset.t=b.innerHTML;b.innerHTML='正在发送…';b.style.pointerEvents='none';b.style.opacity='.7'}else if(b.dataset.t!=null){b.innerHTML=b.dataset.t;delete b.dataset.t;b.style.pointerEvents='';b.style.opacity=''}})}   // 点了「获取验证码 / 重新发送」到发出去之间：按钮变「正在发送…」，别让人以为没点上
+function sbaBlur(){const a=document.activeElement;if(a&&a!==document.body&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.blur)a.blur()}   // 收起键盘：输入框被换掉 / 弹层关掉时 iOS 键盘会留着，要主动 blur
+// 验证码页状态行（#otpSt）：busy = 正在登录（输入框锁住、键盘收起、显示转圈）；err = 失败原因（红字，输入框清空抖一下，重新聚焦）
+function sbaOtpState(k,msg){const s=$('#otpSt'),r=$('#resend'),o=$('#otp');if(!s){if(k==='err')toast(msg);return}
+  if(k==='busy'){s.className='otp-st busy';s.innerHTML='<i class="otp-spin"></i>正在登录…';if(r)r.hidden=true;if(o){o.readOnly=true;o.classList.add('busy');o.blur()}return}
+  s.className='otp-st err';s.textContent=msg;if(r)r.hidden=false;if(o){o.readOnly=false;o.classList.remove('busy','shake');o.value='';void o.offsetWidth;o.classList.add('shake');o.focus()}}
 function sbaSendThen(next){if(!SBA.on()){next();return}
-  if(SBA_BUSY)return;SBA_BUSY=true;
-  sbSmsPaused({fetch:(u,o)=>fetch(u,o)}).then(p=>p?{ok:false,code:'sms_paused'}:SBA.send(AUTH.e164)).then(r=>{SBA_BUSY=false;if(typeof anLoginSend==='function')anLoginSend(r.ok,r.code);if(r.ok)next();else toast(sbaMsg(r.code))})}
+  if(SBA_BUSY)return;SBA_BUSY=true;sbaSendBusy(true);
+  sbSmsPaused({fetch:(u,o)=>fetch(u,o)}).then(p=>p?{ok:false,code:'sms_paused'}:SBA.send(AUTH.e164)).then(r=>{SBA_BUSY=false;sbaSendBusy(false);if(typeof anLoginSend==='function')anLoginSend(r.ok,r.code);if(r.ok)next();else toast(sbaMsg(r.code))})}
 // 验证码输满 6 位
 function sbaOtpDone(code){
-  if(!SBA.on()){clearInterval(AUTH.t);openNewProfile();return}
-  if(SBA_BUSY)return;SBA_BUSY=true;const o=$('#otp');if(o)o.readOnly=true;
+  if(!SBA.on()){clearInterval(AUTH.t);sbaBlur();openNewProfile();return}
+  if(SBA_BUSY)return;SBA_BUSY=true;sbaOtpState('busy');
   SBA.verify(AUTH.e164,code).then(r=>{SBA_BUSY=false;if(typeof anLoginVerify==='function')anLoginVerify(r.ok,r.code);
-    if(!r.ok){const x=$('#otp');if(x){x.readOnly=false;x.value='';x.focus()}toast(sbaMsg(r.code));return}
+    if(!r.ok){sbaOtpState('err',sbaMsg(r.code));return}
     clearInterval(AUTH.t);
     if(typeof NBQ_NET!=='undefined'&&NBQ_NET){nbqAfterLogin();return}   // 真实数据：资料在数据库里
     const p=SBA.prof(r.uid);

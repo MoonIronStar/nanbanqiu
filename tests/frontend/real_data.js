@@ -85,11 +85,10 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     T(tag('发现列表（距离 / 水平 / 屏蔽过滤）能算出这局真实球局'), (await pg.evaluate(() => api.list().map(c => c.id))).includes('cccccccc-cccc-4ccc-8ccc-cccccccccccc'), await pg.evaluate(() => api.list().length));
     // ③b 通知（第 5 轮）：列表来自服务器，已读回写，本地不再自造，埋点带令牌
     const nt = await pg.evaluate(() => ({ n: NOTIFS.map(x => x.kind + ':' + x.id + ':' + x.read).join(), badge: nrBadgeN(), mine: NOTIFS.every(x => x.user_id === ME.id && x.srv) }));
-    // 推送自检：提醒方式里能看到设备订阅状态和最近提醒去向（POST，地址放请求体）
+    // 提醒方式里不放「推送自检 / 最近的提醒去了哪」（11-24 拿掉）；设备订阅的自愈仍走 push-diag，不在页面上露出
     await pg.evaluate(() => { nrSettings() }); await pg.settle(900);
-    { const tx = await pg.evaluate(() => (document.getElementById('nrDiag') || {}).innerText || '');
-      T(tag('提醒方式里有「推送自检」：设备订阅状态 + 最近提醒去向'), /推送自检/.test(tx) && /已订阅推送 · 最近送达 5 分钟前/.test(tx) && /有人申请/.test(tx) && /推送到手机/.test(tx), tx);
-      T(tag('推送自检：POST 请求体带 endpoint（无订阅时为 null），不在网址里'), S.diagBody && 'endpoint' in S.diagBody && api.includes('POST /api/me/push-diag'), [S.diagBody, api.filter(x => /push-diag/.test(x))]) }
+    { const tx = await pg.evaluate(() => { const e = document.querySelector('.nrs'); return e ? e.innerText : '' });
+      T(tag('提醒方式：只有手机 / 邮件两行，没有推送自检和最近提醒'), /提醒方式/.test(tx) && /邮件/.test(tx) && !/推送自检|最近的提醒去了哪/.test(tx), tx) }
     await pg.evaluate(() => { typeof closeSheet === 'function' ? closeSheet() : closeModal() }); await pg.settle(300);
     T(tag('通知：登录后读服务器列表，只显示有球局文案的种类（邀约 / 赛后先不显示）'), api.includes('GET /api/notifications') && nt.n === 'request:9:false,approved:8:true' && nt.mine, [nt, api]);
     T(tag('通知：红点按未读数算（1 条）'), nt.badge === 1, nt);
