@@ -59,6 +59,7 @@ const c = calls[0]; T('发送：POST 到订阅地址，头里有 aes128gcm / TTL
 T('发送：申请类带 Topic（只含合法字符且 ≤ 32），不算紧急', c.o.headers.Urgency === 'normal' && /^[A-Za-z0-9_-]{1,32}$/.test(c.o.headers.Topic), c.o.headers);
 calls = []; await mk(201).send(sub, { title: 't', data: { kind: 'soon' } }); T('发送：开打提醒等紧急类 Urgency=high', calls[0].o.headers.Urgency === 'high', calls[0].o.headers);
 T('发送：发出去的内容接收端能解开', JSON.parse(decrypt(Buffer.from(c.o.body), R.priv, R.p256dh, R.auth).plain.toString()).title === 't');
+calls = []; await mk(201).send(sub, { title: 't', data: { kind: 'soon' } }); T('发送：「30 分钟后开打」在推送服务只留 25 分钟（手机关机时别第二天才响）', calls[0].o.headers.TTL === '1500', calls[0].o.headers.TTL);
 calls = []; await mk(201).send(sub, { title: 't', body: 'b', data: { kind: 'result' } }); T('发送：非紧急类 normal，没有 Topic', calls[0].o.headers.Urgency === 'normal' && !('Topic' in calls[0].o.headers), calls[0].o.headers);
 T('发送：订阅失效（410）原样返回，让发送程序清掉', (await mk(410).send(sub, { title: 't' })).status === 410 && (await mk(404).send(sub, { title: 't' })).status === 404);
 r = await mk(0, { throws: true }).send(sub, { title: 't' }); T('发送：网络错误 → status 0 带原因，不抛出', r.status === 0 && /network down/.test(r.error), r);

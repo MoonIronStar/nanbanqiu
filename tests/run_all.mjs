@@ -144,6 +144,7 @@ add('pg', 'pg/digest_run', ['node', path.join(HERE, 'pg/digest_run.mjs')], { pas
 add('pg', 'pg/notify_run', ['node', path.join(HERE, 'pg/notify_run.mjs')], { pass: [/notify_run: \d+ 通过, 0 失败/], timeout: 300 });
 // 推送积压模拟（#136 第 5 步）：1000 条待发 → 每轮 200 条、一条不丢不重、不插队
 add('pg', 'pg/notify_backlog', ['node', path.join(HERE, 'pg/notify_backlog.mjs')], { pass: [/notify_backlog: \d+ 通过, 0 失败/], timeout: 300 });
+add('pg', 'pg/notify_scenarios', ['node', path.join(HERE, 'pg/notify_scenarios.mjs')], { pass: [/notify_scenarios: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/sb_jobs', ['node', path.join(HERE, 'pg/sb_jobs.mjs')], { pass: [/sb_jobs: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/sb_race', ['node', path.join(HERE, 'pg/sb_race.mjs')], { pass: [/sb_race: \d+ 通过, 0 失败/], timeout: 600 });
 // 第八批：前台场边内置的配置、今日推荐 = 数据库
