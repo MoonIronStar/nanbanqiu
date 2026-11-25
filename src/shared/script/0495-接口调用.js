@@ -34,6 +34,7 @@ function nbqNetMake(io){
     const code=(d&&typeof d.error==='string'&&d.error)||(r.status===401?'login_required':r.status===429?'rate_limited':r.status>=500?'db_unavailable':'unknown');
     if(r.status===401&&tk&&io.onAuthLost)io.onAuthLost();
     if(r.status===426&&io.onOutdated)io.onOutdated();
+    if(r.status===503&&code==='maintenance'&&io.onMaintenance)io.onMaintenance();   // 全站维护页（#49 L8）
     const out={ok:false,status:r.status,code};
     if(d&&d.detail!==undefined)out.detail=d.detail;
     const ra=typeof r.headers?.get==='function'?+r.headers.get('Retry-After'):0;
@@ -162,7 +163,7 @@ const NBQ_REAL=typeof location!=='undefined'&&(NBQ_ENV==='prod'||NBQ_ENV==='stag
 const NBQ_BUILD=(()=>{try{const m=document.querySelector('meta[name="nbq-build"]');return m&&m.content||''}catch(_){return''}})();
 const nbqBuildHdr=()=>NBQ_BUILD?{'X-NBQ-Build':NBQ_BUILD}:{};
 const NBQ_IDEM=nbqIdemMake();   // 重复提交的 key（#276）：发局、发消息用
-const NBQ_NET=NBQ_REAL?nbqNetMake({fetch:(u,o)=>fetch(u,o),base:'',build:NBQ_BUILD,onOutdated:()=>nbqUpdShow(),
+const NBQ_NET=NBQ_REAL?nbqNetMake({fetch:(u,o)=>fetch(u,o),base:'',build:NBQ_BUILD,onOutdated:()=>nbqUpdShow(),onMaintenance:()=>nbqMaintShow(),
   token:async()=>{const s=await SBA.fresh();return s?s.access_token:null},
   onAuthLost:()=>{sbaLogout();render()}}):null;
 /* ---- 远程熄灭（ADR 0017，#514 T6 ②）：前台开关 = 本地值 AND 未被远程关 ----
@@ -186,6 +187,13 @@ function nbqUpdShow(){if(NBQ_UPD.shown||typeof document==='undefined'||!document
   b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + '+(document.getElementById('nbqEnvBar')?26:8)+'px);z-index:2147483001;border:0;border-radius:999px;padding:7px 16px;font:600 13px/18px system-ui,sans-serif;color:#fff;background:#176B4D;box-shadow:0 2px 8px rgba(16,24,40,.22);cursor:pointer;white-space:nowrap';
   b.addEventListener('click',()=>location.reload());
   document.body.appendChild(b)}
+/* ---- 全站维护页（#49 L8）：后台开「维护页」后，接口回 503 maintenance → 盖一层全屏提示 + 「重试」（重新载入；关掉开关后恢复）。后台不受影响 ---- */
+function nbqMaintShow(){if(typeof document==='undefined'||!document.body||document.getElementById('nbqMaint'))return;
+  const d=document.createElement('div');d.id='nbqMaint';d.setAttribute('role','alert');
+  d.style.cssText='position:fixed;inset:0;z-index:2147483002;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#F7F5EF;color:#1F2937;font:16px/24px system-ui,sans-serif';
+  d.innerHTML='<div style="font-size:44px">🎾</div><div style="font-weight:700;font-size:18px">系统维护中</div><div style="color:#6B7280">小毛在给球场补网，过几分钟再来看看</div><button type="button" style="border:0;border-radius:999px;padding:10px 24px;font:600 15px system-ui,sans-serif;color:#fff;background:#176B4D">重试</button>';
+  d.querySelector('button').addEventListener('click',()=>location.reload());
+  document.body.appendChild(d)}
 async function nbqUpdCheck(force){if(!NBQ_BUILD||NBQ_UPD.shown)return;const now=Date.now();if(!force&&now-NBQ_UPD.at<NBQ_UPD.gap)return;NBQ_UPD.at=now;
   try{const r=await fetch('/build.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(nbqUpdNeeded(NBQ_BUILD,j&&j.build))nbqUpdShow()}catch(_){}}
 if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')nbqUpdCheck()});

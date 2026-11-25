@@ -164,6 +164,10 @@ T('推送公钥 base64url → 字节', Array.from(X.nbqKeyBytes('AQID')).join() 
   T('426 client_outdated：返回码原样给调用处，并通知页面显示新版本提示（不当成登录失效）', !r.ok && r.status === 426 && r.code === 'client_outdated' && od === 1 && e.lost() === 0, { r, od });
   od = 0; e = mk({ 'POST /api/games': { s: 409, d: { error: 'game_full' } } }, 'AT', { build: B, onOutdated: () => { od++ } }); await e.net.post('/api/games', {});
   T('别的错误不触发新版本提示', od === 0);
+  let mt = 0; e = mk({ 'GET /api/games': { s: 503, d: { error: 'maintenance' } } }, 'AT', { onMaintenance: () => { mt++ } }); r = await e.net.get('/api/games');
+  T('503 maintenance：返回码原样给调用处，并通知页面盖维护页（#49 L8）', !r.ok && r.status === 503 && r.code === 'maintenance' && mt === 1 && e.lost() === 0, { r, mt });
+  mt = 0; e = mk({ 'GET /api/games': { s: 503, d: { error: 'db_unavailable' } } }, 'AT', { onMaintenance: () => { mt++ } }); await e.net.get('/api/games');
+  T('别的 503 不盖维护页', mt === 0);
   T('nbqUpdNeeded：构建号不同 → 提示；相同 / 本页没有 / 远端没有或不是字符串 → 不提示',
     X.nbqUpdNeeded(B, '1763099999-bbbbbbb') && !X.nbqUpdNeeded(B, B) && !X.nbqUpdNeeded('', '1763099999-bbbbbbb') && !X.nbqUpdNeeded(B, '') && !X.nbqUpdNeeded(B, undefined) && !X.nbqUpdNeeded(B, 123));
   const H = await import(path.join(DIR, 'server/api/handler.mjs'));
