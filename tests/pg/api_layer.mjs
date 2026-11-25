@@ -158,6 +158,24 @@ try {
   r = await call('GET', '/api/game?code=Zz99'); T('game（匿名）：私人球局 → 404', r.s === 404, r);
   await admin.query(`update games set tags = array['women'] where share_code = 'Ab12'`);
   r = await call('GET', '/api/game?code=Ab12'); T('game（匿名）：女生局 → 404（登录的女生才看得到）', r.s === 404, r);
+  // 女生安全：已登录的非女生也不能读女生局（之前只拦了写，读靠前台藏）。B 没填性别 → 看不到；A 是发起人 + 女生 → 看得到
+  await admin.query(`update users set gender = 'f' where id = $1`, [HA]);
+  r = await call('GET', '/api/games', await token(B)); T('女生局：已登录但没填性别的 B 在列表里看不到', r.s === 200 && !r.j.games.some(x => x.share_code === 'Ab12'), r.j.games?.map(x => x.share_code));
+  r = await call('GET', '/api/game?code=Ab12', await token(B)); T('女生局：没填性别的 B 按分享码取 → 404（和不存在一样）', r.s === 404 && r.j.error === 'not_found', r);
+  r = await call('GET', '/api/games', await token(A)); T('女生局：女生发起人 A 自己看得到', r.j.games.some(x => x.share_code === 'Ab12'), r.j.games?.map(x => x.share_code));
+  await admin.query(`update users set gender = 'm' where id = $1`, [HB]);
+  r = await call('GET', '/api/game?code=Ab12', await token(B)); T('女生局：性别 m 的 B → 404', r.s === 404, r);
+  await admin.query(`update users set gender = 'f', gender_review = true where id = $1`, [HB]);
+  r = await call('GET', '/api/game?code=Ab12', await token(B)); T('女生局：性别 f 但待核实的 → 404', r.s === 404, r);
+  await admin.query(`update users set gender_review = false, status = 'review' where id = $1`, [HB]);
+  r = await call('GET', '/api/game?code=Ab12', await token(B)); T('女生局：账号待核实（review）→ 404', r.s === 404, r);
+  await admin.query(`update users set status = 'active' where id = $1`, [HB]);
+  r = await call('GET', '/api/game?code=Ab12', await token(B)); T('女生局：核实过的女生 B → 看得到', r.s === 200 && r.j.game.share_code === 'Ab12', r);
+  await admin.query(`update users set gender = 'm' where id = $1`, [HB]);
+  await admin.query(`insert into game_participants(game_id, user_id, role, status) select id, $1, 'player', 'approved' from games where share_code = 'Ab12'`, [HB]);
+  r = await call('GET', '/api/game?code=Ab12', await token(B)); T('女生局：已在局里的人（后来改了性别）仍看得到自己那一局', r.s === 200, r);
+  await admin.query(`delete from game_participants where user_id = $1 and game_id = (select id from games where share_code = 'Ab12')`, [HB]);
+  await admin.query(`update users set gender = null where id in ($1, $2)`, [HA, HB]);
   await admin.query(`update games set tags = '{}' where share_code = 'Ab12'`);
   r = await call('GET', '/api/profile?id=' + HA, await token(B)); T('profile：B 看 A 的公开资料', r.s === 200 && r.j.profile.nickname === '小明', r);
   T('profile：没有手机号 / 登录 id / 微信号 / 邮箱', !/phone|auth_id|wechat|email|\+61/.test(JSON.stringify(r.j)), r.j);
