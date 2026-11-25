@@ -3,7 +3,7 @@
 .pc-av{position:absolute;left:50%;top:92px;transform:translateX(-50%);width:118px;height:118px;border-radius:50%;display:grid;place-items:center;font-size:52px;font-weight:900;color:#fff;box-shadow:0 0 0 4px var(--c),0 14px 30px -8px rgba(0,0,0,.5)}
 .pc-name{position:absolute;left:0;right:0;top:228px;text-align:center;font-size:26px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 16px}
 .pc-club{position:absolute;left:0;right:0;top:264px;text-align:center;font-size:12px;font-weight:600;opacity:.85}
-.pc-stats{position:absolute;left:16px;right:16px;top:290px;display:grid;grid-template-columns:repeat(3,1fr);row-gap:4px;padding:7px 2px;border-radius:14px;background:rgba(0,0,0,.2)}
+.pc-stats{position:absolute;left:16px;right:16px;top:290px;display:grid;grid-template-columns:repeat(2,1fr);row-gap:4px;padding:7px 2px;border-radius:14px;background:rgba(0,0,0,.2)}
 .pc-stats div{text-align:center}
 .pc-stats b{display:block;font-size:18px;font-weight:900;line-height:1.15;letter-spacing:-.02em}
 .pc-stats span{font-size:10px;font-weight:700;letter-spacing:.08em;opacity:.8}
@@ -30,3 +30,8 @@
 .info{background:var(--gss);color:var(--g);font-size:13px;border-radius:12px;padding:10px 12px;margin-top:12px;display:flex;gap:8px;align-items:center}
 .info svg{width:15px;height:15px;flex:none}
 
+/* 我的页：球员卡下面一排两个操作（个性化 / 分享）：二等分、同一层级、同一个样式——白底 + 细边，在灰底上看得出可点但不抢眼；图标用品牌绿，数字弱化 */
+.me-acts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+.me-acts button{display:flex;align-items:center;justify-content:center;gap:6px;height:46px;padding:0 6px;border:1px solid var(--line,#E5E8E5);border-radius:14px;background:#fff;font:inherit;font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .12s,background .12s}
+.me-acts button svg{width:18px;height:18px;flex:none;color:var(--g)}
+.me-acts button:active{transform:scale(.97);background:var(--gss)}

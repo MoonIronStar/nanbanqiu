@@ -12,10 +12,10 @@ function render(){
 function renderComm(){$('#commPill').classList.toggle('show',!UI.sel)}
 function renderNav(){
   $$('#tabs [data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===UI.tab));
-  const n=ME?NOTIFS.filter(x=>x.user_id===ME.id&&!x.read).length:0;$('#nBadge').hidden=!n;$('#nBadge').textContent=n;{const k=ME?chatUnread():0;$('#cBadge').hidden=!k;$('#cBadge').textContent=k}
+  {const n=ME?NOTIFS.filter(x=>x.user_id===ME.id&&!x.read).length+chatUnread():0;$('#nBadge').hidden=!n;$('#nBadge').textContent=n}   // 铃铛只有一个：通知未读 + 聊天未读合计
   const p=ME?api.mine().filter(c=>!c.past&&c.status!=='cancelled'&&(c.mine==='pending'||(c.isHost&&c.pend.length))).length:0;
   // 右上角只显示头像 + 名字
-  $('#meSlot').innerHTML=authView({in:()=>`<button class="me" data-a="umenu">${av(ME,'sm')}</button>`,wait:`<span style="display:inline-block;width:32px;height:32px;border-radius:50%;background:var(--line,#ddd);opacity:.6" data-wait="1"></span>`,out:()=>`<button class="btn btn-o btn-sm" data-a="login">登录</button>`});
+  $('#meSlot').innerHTML=authView({in:()=>`<button class="me${UI.tab==='me'?' on':''}" data-a="umenu" aria-label="账号菜单" aria-haspopup="menu">${av(ME,'sm')}</button>`,wait:`<span style="display:inline-block;width:32px;height:32px;border-radius:50%;background:var(--line,#ddd);opacity:.6" data-wait="1"></span>`,out:()=>`<button class="btn btn-o btn-sm" data-a="login">登录</button>`});
 }
 
 /* ---------- 左栏 ---------- */

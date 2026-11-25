@@ -29,7 +29,9 @@
 .ut-lk.good .ut-ok{display:block}
 .ut-pk .inp.bad{border-color:#F04438;background:#fff}
 .ut-err{min-height:18px;margin:6px 2px 0}
-.ut-opt{flex-direction:row;align-items:center;justify-content:space-between;min-height:52px}
+.ut-opts{display:flex;flex-direction:column;margin-top:4px}
+.ut-opt{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:0 14px;border:0;border-radius:12px;background:none;font:inherit;text-align:left;cursor:pointer}
+.ut-opt+.ut-opt{margin-top:2px}.ut-opt b{font-size:15px;font-weight:600;color:var(--ink)}
 .ut-opt span{font-size:14px;font-weight:600;color:var(--ink2);font-variant-numeric:tabular-nums}
 .ut-opt[aria-checked="true"]{background:var(--gss)}
 .ut-opt[aria-checked="true"] b,.ut-opt[aria-checked="true"] span{color:var(--g)}

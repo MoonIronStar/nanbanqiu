@@ -14,15 +14,6 @@ def frame(p, no, title, sub, info, ink='#1E2A22', sub_c='#4A5A50', info_c='#6A7A
 
 
 def racket(x, y, ang, frame='#F4F1E8', grip='#1E2A22', s=1.0, sid='r'):
-    """一支球拍（拍柄底端在 x,y，ang 为偏离竖直的角度）：拍框、线床、拍喉、手胶。"""
-    return (f'<g transform="translate({x} {y}) rotate({ang}) scale({s})">'
-            f'<clipPath id="rs{sid}"><ellipse cx="0" cy="-330" rx="74" ry="98"/></clipPath>'
-            f'<g clip-path="url(#rs{sid})" stroke="#E8E4D6" stroke-width="2.2" opacity=".9">'
-            + ''.join(f'<path d="M{-70 + i * 14} -430 V-230"/>' for i in range(11))
-            + ''.join(f'<path d="M-80 {-420 + i * 14} H80"/>' for i in range(14)) + '</g>'
-            f'<ellipse cx="0" cy="-330" rx="80" ry="104" fill="none" stroke="{frame}" stroke-width="14"/>'
-            f'<path d="M-30 -230 L-9 -150 M30 -230 L9 -150" stroke="{frame}" stroke-width="13" stroke-linecap="round"/>'
-            f'<rect x="-11" y="-152" width="22" height="70" rx="6" fill="{frame}"/>'
-            f'<rect x="-13" y="-84" width="26" height="84" rx="7" fill="{grip}"/>'
-            + ''.join(f'<path d="M-13 {-80 + i * 12} l26 -6" stroke="#FFFFFF" stroke-width="1.4" opacity=".25"/>' for i in range(7))
-            + '</g>')
+    """转发到 assets.props.racket_pro（B2b，#629）；旧调用不变。"""
+    from assets.props import racket_pro
+    return racket_pro(x, y, ang, s=s, sid=sid, frame=frame, grip=grip).svg
