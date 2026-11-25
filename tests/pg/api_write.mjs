@@ -364,6 +364,9 @@ try {
   T('注册：返回里没有手机号 / 登录 id', !/phone|auth_id|\+61/.test(JSON.stringify(r.j)));
   r = await call('POST', '/api/me/register', tNew, { ...REG, nickname: '改名想蒙混' }); T('注册：同一个号码再提交 → 返回已有资料，不改、不重复建', r.s === 200 && r.j.user.nickname === '新球友' && (await admin.query(`select count(*)::int n from users where auth_id = $1`, [NEWU])).rows[0].n === 1, r);
   r = await call('GET', '/api/me', tNew); T('注册后 /api/me 认得出来', r.j.registered === true && r.j.user.nickname === '新球友', r.j);
+  T('注册：不带 pact → 不记球友约定（行为不变）', (await admin.query(`select pact_accepted_at from users where auth_id = $1`, [NEWU])).rows[0].pact_accepted_at === null);
+  { const U2 = '88888888-aaaa-4aaa-8aaa-aaaaaaaaaaab'; r = await call('POST', '/api/me/register', await token(U2, { phone: '61400000098' }), { ...REG, pact: true }); T('注册：带 pact:true → 同时记球友约定', r.s === 200 && r.j.user.pact_accepted_at && (await admin.query(`select pact_accepted_at from users where auth_id = $1`, [U2])).rows[0].pact_accepted_at !== null, r);
+    r = await call('POST', '/api/me/register', await token('88888888-aaaa-4aaa-8aaa-aaaaaaaaaaac', { phone: '61400000097' }), { ...REG, pact: 'yes' }); T('注册：pact 不是 true（字符串）→ 不记', r.s === 200 && !r.j.user.pact_accepted_at, r); }
   r = await call('POST', '/api/me/register', await token('77777777-aaaa-4aaa-8aaa-aaaaaaaaaaaa', { phone: '61400000099' }), REG); T('注册：别的登录账号用同一个手机号 → 409 phone_taken', r.s === 409 && r.j.error === 'phone_taken', r);
 
   // 路由
