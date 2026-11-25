@@ -51,8 +51,8 @@ function openApply(id){APPLY_ETA=0;const c=api.get(id),h=c.host,gap=ME.ntrp<c.nt
   ${etaChips(c)}
   ${gap?`<div class="warn">你的水平 ${f1(ME.ntrp)} 与要求 ${lvl(c)} 有差距，可能不会通过。</div>`:''}
   <div style="height:16px"></div><button class="btn btn-p w100" data-a="doApply" data-g="${id}">发送申请</button></div>`,'md')}
-function openApplied(id){const c=api.get(id);openModal(`<div class="m-b center"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-check"/></svg></div><div class="m-t">申请已发送</div><p class="m-s">${esc(c.host.name)} 确认后${NOTIFY_WHERE()}</p>
-  ${nrWebCard()}${emAskHTML(false)}<div style="height:8px"></div><button class="btn btn-s w100" data-a="closeModal">好的</button></div>`,'sm')}
+function openApplied(id){const c=api.get(id),nrc=nrWebCard();openModal(`<div class="m-b center"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-check"/></svg></div><div class="m-t">申请已发送</div><p class="m-s">${esc(c.host.name)} 确认后${NOTIFY_WHERE()}</p>
+  ${nrc}${emAskHTML(false)}<div style="height:8px"></div><button class="btn ${/btn-p/.test(nrc)?'btn-link':'btn-p'} w100" data-a="closeModal">好的</button></div>`,'sm')}
 function openLeave(id){const c=api.get(id),appr=c.mine==='approved';openModal(`<div class="m-b"><div class="m-t">${appr?'取消参加？':'撤回申请？'}</div><p class="m-s">${appr?`${esc(c.host.name)} 会收到通知，名额会重新开放。${ugLeaveTxt(c)}`:'撤回后可以重新申请。'}</p>
   <div class="row2"><button class="btn btn-s" data-a="closeModal">再想想</button><button class="btn btn-d" data-a="doLeave" data-g="${id}">${appr?'取消参加':'撤回申请'}</button></div></div>`,'sm')}
 function openCancelGame(id){const c=api.get(id),n=c.appr.length-1+c.pend.length;openModal(`<div class="m-b"><div class="m-t">取消这个球局？</div><p class="m-s">${n?`${n} 位球友会收到通知。`:'还没有球友加入。'}</p>
