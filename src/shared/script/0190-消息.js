@@ -26,7 +26,7 @@ function cxAv(t){if(t.type==='dm')return av(U(cxOther(t)));const m=cxGroupMember
 const cxTime=at=>{const d=new Date(at),o=dOff(d);return o===0?hm(d):o===-1?'昨天':`${d.getMonth()+1}/${d.getDate()}`};
 
 function inboxHTML(){const L=myThreads();
-  if(!L.length)return `<div class="empty"><b>还没有消息</b>和球友一起打过球之后，可以在球员卡上发消息<br>加入球局后，也可以在球局里聊天</div>`;
+  if(!L.length)return `<div class="empty"><div class="ic"><svg width="28" height="28"><use href="#i-ch"/></svg></div><b>还没有消息</b></div>`;
   return `<div class="cx-list">${L.map(t=>{const m=lastMsg(t),n=cxUnread(t);return `<button class="cx-item${CXCUR===t.id?' on':''}" data-cx="open" data-t="${t.id}">${cxAv(t)}<span class="cx-mid"><b>${esc(cxTitle(t))}</b><span>${t.type==='game'&&m.from!==ME.id?esc(U(m.from).name.split(' ')[0])+'：':''}${esc(m.text)}</span></span><span class="cx-r"><small>${cxTime(m.at)}</small>${n?`<i>${n}</i>`:''}</span></button>`}).join('')}</div>`}
 function threadHTML(t){const ms=tMsgs(t),closed=gameClosed(t),other=t.type==='dm'?U(cxOther(t)):null;
   const sub=t.type==='dm'?`一起打过 ${playedCount(ME.id,other.id)} 场`:`${gMembers(t.game_id).length} 人 · 球局聊天`;

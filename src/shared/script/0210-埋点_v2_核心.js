@@ -71,8 +71,7 @@ addEventListener('appinstalled',()=>track('pwa_installed',{os:AENV.os}));
 try{if(AENV.standalone&&!anLS('nbq_sa1')){anSS('nbq_sa1','1');track('pwa_first_launch',{os:AENV.os})}}catch(e){}
 
 // ---------- 「使用数据」开关：未登录也能关（我的页、联系我们）；关了之后不再发任何事件 ----------
-const AN_TXT='记录你怎么使用南伴球，用于改进产品；不含聊天内容、手机号和精确位置';
-const anOffTxt=()=>`${AN.off?'已关闭':'已开启'} · ${AN_TXT}`;
+const anOffTxt=()=>AN.off?'已关闭':'已开启';
 const anPrivHTML=cls=>`<button class="${cls}" data-anx="1"><span class="ico" style="background:#5B7A6A"><svg><use href="#i-shield"/></svg></span><span class="v">使用数据<small data-anxs>${anOffTxt()}</small></span></button>`;
 function anSetOff(off){if(off===AN.off)return;if(off){track('analytics_off');anFlush()}AN.off=off;anSS('nbq_analytics_off',off?'1':'0');
   if(typeof ME!=='undefined'&&ME)ME.analytics_opt_out=off;      // PATCH /api/me {analytics_opt_out} → users.analytics_opt_out

@@ -46,7 +46,7 @@ const bdClose=()=>{try{if(typeof closeSheet==='function')closeSheet();else close
 function bdConfirmHTML(r){const u=U(r.from),k=playedCount(ME.id,r.from);
   return `<div class="bd-cf">${av(u)}<b class="bd-nm">${esc(u.name)}</b><p>${esc(bdWhen(r.at))}扫了你的码，想加你为球友${k?` · 你们一起打过 ${k} 场`:''}</p>
     <div class="bd-bt"><button class="${SX_BTN.p}" data-act="bdAccept" data-id="${esc(r.id)}">确认</button><button class="${SX_BTN.s}" data-act="bdIgnore" data-id="${esc(r.id)}">忽略</button></div>
-    <small class="bd-note">成为球友后，过几天想约也找得到对方。忽略不会通知 TA。</small></div>`}
+    <small class="bd-note">忽略不会通知 TA。</small></div>`}
 function bdOpen(id,via){const r=bdIn().find(x=>x.id===id);if(!r){toast('这条申请已经处理过或失效了');render();return}
   track('buddy_request_open',{request_id:id,via});bdShow(bdConfirmHTML(r))}
 function bdListOpen(){const L=bdAll();track('buddy_list_open',{n_buddies:L.filter(x=>x.scan).length,n_played:L.filter(x=>x.n).length});
@@ -105,7 +105,7 @@ function bdCardHTML(uid){if(!ME||uid===ME.id||blockedPair(ME.id,uid))return'';
   if(!BD_LAND||BD_LAND.uid!==uid)return'';
   if(BUDDY.outgoing.some(x=>x.to===uid&&x.exp>Date.now()))return `<div class="invbtn wait bd-st bd-wait">已发送，等 TA 确认<small>24 小时内有效，TA 确认后你们就是球友了</small></div>`;
   // 用现成的 .invbtn.soft / .wait：手机端深色卡片、网页端浅色弹窗各自配好了颜色（11-10：自己写的深色字在手机端深色底上看不见，截图才发现）
-  return `<button class="invbtn soft" data-act="bdAdd" data-u="${uid}">加为球友<small>当面认识的？过几天想约也找得到 TA</small></button>`}
+  return `<button class="invbtn soft" data-act="bdAdd" data-u="${uid}">加为球友<small>当面认识的？</small></button>`}
 let BD_BUSY=false;
 async function bdAdd(uid){if(BD_BUSY||!ME)return;if(NBQ_STALE){toast('正在更新数据，请稍等一下再试');return}
   const src=BD_LAND&&BD_LAND.uid===uid?BD_LAND.src:'other';BD_BUSY=true;

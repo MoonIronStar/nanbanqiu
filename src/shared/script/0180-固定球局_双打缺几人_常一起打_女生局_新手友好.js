@@ -69,7 +69,7 @@ function journey(u,s){const b=u.base||{},imp=impOf(u),ns=b.noshow||0,late=b.late
 function journeyPath(s){return `<div class="jpath">${JOURNEY.map((j,i)=>`<span class="${i<s.lv?'done':i===s.lv?'on':''}"><i></i><small>Lv${i+1}</small>${j.n}</span>`).join('')}</div>`}
 function journeyHTML(u,s){const self=ME&&u.id===ME.id,J=JOURNEY[s.lv];
   return `${impressionsHTML(u,self?'大家最喜欢你的地方':'大家最喜欢 TA 的地方')}
-    <div class="lvcard"><div class="lvc-h"><span class="lvc-e">${J.e}</span><div><small>球友等级 · Lv${s.lv+1}</small><b>${J.n}</b></div><button class="lvc-info" data-sx="lvinfo">等级说明 ›</button></div><p class="lvc-d">${J.d}</p>${journeyPath(s)}${self?`<div class="lvc-next">${s.hint}</div>`:''}</div>`}
+    <div class="lvcard"><div class="lvc-h"><span class="lvc-e">${J.e}</span><div><small>球友等级 · Lv${s.lv+1}</small><b>${J.n}</b></div><button class="lvc-info" data-sx="lvinfo">等级说明 ›</button></div>${journeyPath(s)}${self?`<div class="lvc-next">${s.hint}</div>`:''}</div>`}
 const JOURNEY_RULES='';
 const LV_REQ=['刚来到南伴球','完成 3 场球，球友觉得你友善','完成 10 场，赴约率 90% 以上，大家普遍觉得你友善','完成 30 场，赴约率 97% 以上，收到 25 次球友印象，友善度很高','完成 60 场，从不爽约，收到 60 次球友印象，友善度极高，零举报'];
 function lvInfoHTML(){const s=ME?stats(ME.id):null;
@@ -124,7 +124,7 @@ function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';
     <div class="iv-l">希望球友的水平</div>
     <div class="iv-seg">${[['near','和我相近'],['any','不限'],['custom','自己选']].map(([k,l])=>`<button data-ng="lv" data-v="${k}" class="${f.lv===k?'on':''}">${l}</button>`).join('')}</div>
     ${f.lv==='custom'?`<div class="lvst">${[['mn','最低'],['mx','最高']].map(([k,l])=>`<div><small>${l}</small><button data-ng="${k}" data-v="-" ${f[k]<=UTR_MIN?'disabled':''}>−</button><b>${f1(f[k])}</b><button data-ng="${k}" data-v="+" ${f[k]>=UTR_MAX?'disabled':''}>+</button></div>`).join('<i>–</i>')}</div>`
-      :`<div class="iv-lv"><b>${f.lv==='near'?`UTR ${f1(f.mn)} – ${f1(f.mx)}`:'不限水平'}</b><span>${f.lv==='near'?`你是 ${f1(ME.ntrp)}，上下 1 以内`:'任何水平都可以申请'}</span></div>`}
+      :`<div class="iv-lv"><b>${f.lv==='near'?`UTR ${f1(f.mn)} – ${f1(f.mx)}`:'不限水平'}</b>${f.lv==='near'?`<span>你是 ${f1(ME.ntrp)}，上下 1 以内</span>`:''}</div>`}
     <div class="iv-l">这局的节奏 <span>选填</span></div>
     <div class="iv-seg">${PACE.map(([k,l])=>`<button data-ng="pace" data-v="${k}" class="${f.tags.has(k)?'on':''}">${l}</button>`).join('')}</div>
     ${PACE.filter(p=>f.tags.has(p[0])).map(p=>`<div class="iv-hint">${p[2]}</div>`).join('')}
@@ -134,10 +134,10 @@ function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';
     </div>
     <div class="iv-kbsum"><span>${esc(dayTxt(f.o))} ${f.t}–${fromMin(toMin(f.t)+f.dur)} · ${esc(venTxt(f.venue_id)||'还没选场地')} · ${TYPE[f.type]||''}</span><button type="button" data-ng="expand">修改</button></div>
     <div class="iv-l">想对球友说的 <span>选填</span></div>
-    <input id="ngNote" class="iv-in" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="比如：场地已订好，我带新球，灯光费 AA" value="${esc(f.note)}">
+    <input id="ngNote" class="iv-in" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="补充一句" value="${esc(f.note)}">
     <div class="ntq">${NOTE_Q.map(q=>`<button data-ng="noteQ" data-v="${q}" class="${noteHas(f.note,q)?'on':''}">${noteHas(f.note,q)?'✓ ':'+ '}${q}</button>`).join('')}</div>
-    <div class="kbhide">${ugToggleHTML(f)}<div class="tgl ngrep" data-ng="hide"><span>约满后不再公开<small>约满或开打后，发现页和分享链接里不再出现</small></span><span class="sw${f.hide?' on':''}"></span></div>
-    <div class="tgl ngrep" data-ng="rep"${f.edit?' style="display:none"':''}><span>每周重复<small>每周这个时间自动发布一场。仅你可见，球友看到的是普通球局</small></span><span class="sw${f.rep?' on':''}"></span></div>
+    <div class="kbhide">${ugToggleHTML(f)}<div class="tgl ngrep" data-ng="hide"><span>约满后不再公开</span><span class="sw${f.hide?' on':''}"></span></div>
+    <div class="tgl ngrep" data-ng="rep"${f.edit?' style="display:none"':''}><span>每周重复<small>每周这个时间自动发布</small></span><span class="sw${f.rep?' on':''}"></span></div>
     </div>
     <button class="iv-go" data-ng="publish">${f.edit?'保存修改':'发布'}</button>
     </div>`}
@@ -174,7 +174,7 @@ document.addEventListener('input',e=>{if(e.target.id!=='ngQ'||!NG)return;NG.q=e.
 /* ---------- UTR ---------- */
 const UTR_MIN=1,UTR_MAX=16,UTR_NEWBIE=3;
 const UB=[[1,2,'1–2'],[2,3,'2–3'],[3,5,'3–5'],[5,7,'5–7'],[7,16.1,'7+']];
-const UTR_EST=[['刚开始学',1.5],['能稳定对拉',3],['会发球、打过比赛',5],['常打比赛',7],['校队 / 高水平',9]];
+const UTR_EST=[['刚开始学',1.5],['能对拉',3],['打过比赛',5],['常打比赛',7],['高水平',9]];
 // 区间真正重叠才算（只碰到边界不算）：3.5–5.0 只算 3–5，不会出现在 5–7 里
 const bandHit=c=>[...F.levels].some(i=>{const b=UB[i];return c.ntrp_min<b[1]&&(c.ntrp_max>b[0]||c.ntrp_min>=b[0])});
 
