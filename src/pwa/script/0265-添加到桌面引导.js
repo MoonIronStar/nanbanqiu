@@ -8,7 +8,7 @@ const NBQ_A2HS2_ON=nbqFF('NBQ_A2HS2_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&N
 const a2hsV2=()=>NBQ_A2HS2_ON&&/^ios_|^inapp$/.test(a2hsKind());
 const A2V={k:'why',gate:false};
 const A2V_G={dl:'<path d="M12 3v11.5M7.5 10.5l4.5 4.5 4.5-4.5M5 19.5h14"/>',bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>',ok:'<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>'};
-const A2V_PERKS=[['dl','不用下载','不占内存'],['bell','有人回复，马上提醒',''],['ok','附近球局，一眼看到','']];
+const A2V_PERKS=[['dl','不用下载',''],['bell','有人回复，马上提醒',''],['ok','附近球局，一眼看到','']];
 const A2V_STEPS=['点「≡」，选「分享」','往上滑，点「添加到主屏幕」','点右上角的「添加」'];
 const a2vSvg=d=>`<svg viewBox="0 0 24 24">${d}</svg>`;
 const A2V_SHARE=a2vSvg('<path d="M12 15V3.5M8 7l4-4 4 4"/><path d="M7 10H6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18 10h-1"/>'),
@@ -30,7 +30,7 @@ function a2vHow(){return `<h2 class="a2v-t sm">三步，放到桌面</h2>
 function a2vHtml(k){
   if(k==='open'){const inapp=a2hsKind()==='inapp';
     return `<div class="a2v"><img class="a2v-ic" src="/icons/icon-180.png" alt=""><h2 class="a2v-t">先用 Safari 打开</h2>
-      <p class="a2v-s">${inapp?'微信等 App 里不能放到桌面。':'只有 Safari 能把网页放到 iPhone 桌面。'}复制链接，到 Safari 里打开就行。</p>
+      <p class="a2v-s">${inapp?'微信等 App 里不能放到桌面。':'只有 Safari 能把网页放到 iPhone 桌面。'}</p>
       <div class="a2v-card"><img src="/icons/icon-180.png" alt=""><div><b>南伴球</b><span>${esc(location.host)}</span></div></div></div>
       <div style="height:18px"></div><button class="btn btn-p" data-a="a2hsLink">复制链接</button><button class="a2v-l" data-a="close">以后再说</button>`}
   if(k==='how')return a2vHow();
