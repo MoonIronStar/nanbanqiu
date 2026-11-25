@@ -97,6 +97,19 @@
 - 成功：`200`（查询 / 修改）或 `201`（新建），返回对象本身。
 - 失败：`{ "error": "<错误码>", "message": "<给用户看的中文>", "detail": {…可选} }`，HTTP 状态见 §1。
 
+### 0.10 路由对照附录（11-25，`tests/static/api_contract.mjs` 机器核对：后端每条路由都必须在本规格出现）
+下面几条是正文里没有单独成节的路由，补在这里：
+- `GET /api/venues`：全部启用球场（`id, name, short_name, suburb, surfaces, courts, lights, indoor, booking_url, lat, lng`），匿名可读，`Cache-Control: public, max-age=300`。
+- `GET /api/games/mine`：我发起或参加的球局（近 60 天，≤ 200）+ 参与者 + 相关球员卡 `{games, participants, profiles}`；需登录。
+- `GET /api/invites`：我收到 / 发出的邀约（待回应的 + 近 30 天，≤ 100）+ 球员卡 `{invites, profiles}`；需登录。
+- `GET /api/profile?id=<uuid>` · `GET /api/profiles?ids=<uuid,…≤ 50>`：别人的公开球员卡（只含 `public_profiles` 的列）；需登录；`id` 不合法 400 `bad_id`，找不到 404 `not_found`。
+- `DELETE /api/games/:id/noshow`：撤回自己标的「没来」，见 §7 `POST /api/games/:id/noshow`。
+- `POST /api/threads {user_id | game_id}`（二选一）：打开私信 / 球局群聊，返回 `{id}`；`POST /api/threads/:id/read`：标记已读（不在对话里 = 404）。
+- `POST /api/buddies/requests/:id/ignore`：忽略球友申请（与 accept 对称，返回 `{status}`），见 §6 球友。
+- `POST /api/me/push-diag {endpoint?}`：本人设备推送自检（只读；用 POST 是为了不把推送地址放进网址）。
+- `PUT /api/sideline/posts/:id/ball`：给帖子点网球（`DELETE` 取消；每分钟 30 次）。
+- 场边照片（二进制）：`PUT /api/sideline/photos/:name` · `PUT /api/sideline/photos/:uid/:name`（上传，登录 + 大小校验）· `GET /api/sideline/photo/:uid/:name`（读取，签名链接）。
+
 ---
 
 ## 1. 错误码
@@ -104,6 +117,19 @@
 | 错误码 | HTTP | 给用户看的话（前台已有的文案优先） | 谁判断 |
 |---|---|---|---|
 | login_required | 401 | 请先登录 | 后端 |
+| unauthorized | 401 | 显示通用提示，前台按「登录已过期」处理（令牌坏了） | 后端 |
+| not_registered | 403 | 显示通用提示，前台引导去注册（已登录但还没有用户行） | 后端 |
+| session_revoked | 401 | 显示通用提示，前台回到登录（登录交接的令牌已被撤销） | 后端 |
+| handoff_invalid | 401 | 显示通用提示，前台提示重新登录（交接码无效 / 过期） | 后端 |
+| handoff_unavailable | 404 | 不报错，前台当没有登录交接功能（服务端没配密钥） | 后端 |
+| push_unavailable | 404 | 不报错，前台当没有推送功能 | 后端 |
+| phone_taken | 409 | 显示通用提示（这个手机号已注册，请直接登录） | 后端 |
+| bad_json | 400 | 显示通用提示（请求体不是合法 JSON，前台正常不会出现） | 后端 |
+| bad_code | 400 | 显示通用提示（球局分享码格式不对） | 后端 |
+| bad_id | 400 | 显示通用提示（球员 id 格式不对） | 后端 |
+| too_large | 413 | 显示通用提示（请求体 / 照片过大） | 后端 |
+| method_not_allowed | 405 | 显示通用提示（路径存在但方法不对，前台正常不会出现） | 后端 |
+| db_unavailable | 503 | 显示通用提示（数据库暂时连不上；前台已把 5xx 归到这个码） | 后端 |
 | account_review / account_limited / account_suspended / account_banned / account_deleted | 403 | 显示账号状态说明 | 数据库 can_act |
 | pact_required | 428 | 弹出球友约定 | 数据库 |
 | forbidden | 403 | 没有权限做这件事 | 数据库行级权限 |
@@ -283,7 +309,7 @@
 - 排序：开打时间；多遇到的人的局排前、少遇到的人的局排后（less_effect type=rank）
 - **匿名浏览（10-30 定）**：请求里没有 `Authorization` 也能调（令牌是坏的仍 401）：只返回公开的、非女生局的、未开打的球局，响应带 `anon: true`；不含私人局、不含我的参与记录；字段和登录后的卡片一致（发起人昵称 / UTR、人数、余位，无手机号等内部列）。按 IP 限流在 Workers 入口做（待做）
 
-### GET /api/games/:code
+### GET /api/game?code=<分享码>（实际路径；早期规格写作 `/api/games/:code`，后端从未提供该路径，11-25 对齐）
 - 分享落地页也用这个；记 link_visits（来源 s / f 参数）
 - 匿名（无 Authorization）也能调，同样只给公开的、非女生局的；私人局、女生局对匿名一律 404
 - 非女生打开女生局：只返回 `{tags:['women']}`，不返回时间、地点、球友
