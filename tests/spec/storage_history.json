@@ -1,0 +1,92 @@
+{
+ "说明": "历史夹具（ADR 0016 修订 1 第 10 条）：各版本写出的登录 / 交接 / 快照真实样本；时间字段（expires_at / exp / at）和 uid 由测试在读入前改成「现在」，其余原样。每次改登录存储格式（三班车），先把旧格式样本留在这里再改；只增不删。读入测试：tests/frontend/upgrade_chain.js、tests/unit/release_safety.mjs。",
+ "samples": [
+  {
+   "key": "nbq_sb",
+   "since": "2026-10（登录最早格式，5 个字段）",
+   "name": "最早格式",
+   "value": {
+    "access_token": "AT",
+    "refresh_token": "RT",
+    "expires_at": 1800003600,
+    "uid": "u1",
+    "phone": "61412345678"
+   }
+  },
+  {
+   "key": "nbq_sb",
+   "since": "2026-11-14（登录交接 own）",
+   "name": "交接码签发的登录",
+   "value": {
+    "access_token": "AT",
+    "refresh_token": "RT",
+    "expires_at": 1800003600,
+    "uid": "u1",
+    "phone": "61412345678",
+    "own": true
+   }
+  },
+  {
+   "key": "nbq_ho",
+   "since": "2026-11-14",
+   "name": "登录交接码",
+   "value": {
+    "code": "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEf",
+    "exp": 1800864000000,
+    "uid": "u1"
+   }
+  },
+  {
+   "key": "nbq_snap",
+   "since": "2026-11-12（启动快照 v1，ea58b88 构建写出）",
+   "name": "启动快照 v1",
+   "value": {
+    "v": 1,
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "at": 1791951000905,
+    "r": {
+     "me": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "users": {
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa": {
+       "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+       "no": 1288,
+       "name": "Sam",
+       "last": "L",
+       "ntrp": 5,
+       "utr_estimated": false,
+       "avatar_kind": "letter",
+       "animal": "tiger",
+       "color": "#F4EFE3",
+       "card_theme": "court",
+       "email": null,
+       "gone": false,
+       "installed": false,
+       "gender": "f",
+       "pact_at": null,
+       "home_club_ids": [],
+       "blocked": {
+        "__set": []
+       },
+       "base": {},
+       "dev": {
+        "mobile": {
+         "push": false,
+         "active": true
+        },
+        "desktop": {
+         "push": false,
+         "active": false
+        }
+       }
+      }
+     },
+     "venues": [],
+     "games": [],
+     "parts": [],
+     "buddies": null
+    },
+    "notifs": []
+   }
+  }
+ ]
+}
