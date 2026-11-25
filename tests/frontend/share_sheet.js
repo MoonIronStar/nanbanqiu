@@ -7,6 +7,7 @@
 //   ⑤ 二维码的渠道对：微信那张带 moments，小红书那张带 xhs
 //   ⑥ 键盘：标签上左右键切换；标签有 role=tab / aria-selected；对外只通过 `nbqshare` 事件报状态（埋点听它）
 //   ⑦ 徽章同一套：两个渠道各生成一次（bdgPoster2），预览是图，文案 / 提示随渠道变
+//   ⑧ 生图要等浮层滑入动画走完才开始（动画中生图会占住主线程，浮层停在半路）
 //   手机、电脑两端都跑；html2canvas 用假的（可控耗时、可数调用），所以只测组件的行为，不测画得好不好看（那是 shot_fallback / 截图）。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -23,7 +24,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     // 假 html2canvas：记录调用（时间、目标里二维码的链接）、同时在跑的个数；耗时 window.__ms，失败次数 window.__failN
     await pg.evaluate(() => {
       window.__h2c = { calls: [], inflight: 0, max: 0 }; window.__ms = 250; window.__failN = 0;
-      window.html2canvas = (el, o) => { const h = window.__h2c; h.calls.push({ t: performance.now(), qr: (el.querySelector('[data-qr]') || {}).dataset && el.querySelector('[data-qr]').dataset.qr }); h.inflight++; h.max = Math.max(h.max, h.inflight);
+      window.html2canvas = (el, o) => { const h = window.__h2c; h.calls.push({ t: performance.now(), top: (document.getElementById('nbqs') || { getBoundingClientRect: () => ({ top: -1 }) }).getBoundingClientRect().top, qr: (el.querySelector('[data-qr]') || {}).dataset && el.querySelector('[data-qr]').dataset.qr }); h.inflight++; h.max = Math.max(h.max, h.inflight);
         return new Promise((ok, no) => setTimeout(() => { h.inflight--; if (window.__failN > 0) { window.__failN--; return no(new Error('boom')) }
           const c = document.createElement('canvas'); c.width = 64; c.height = 52; c.getContext('2d').fillRect(0, 0, 64, 52); ok(c) }, window.__ms)) };
       window.__ev = []; document.addEventListener('nbqshare', e => window.__ev.push(e.detail.type + ':' + (e.detail.ch || '')));
@@ -37,6 +38,9 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     const o = await pg.evaluate(() => { const r = document.getElementById('nbqs'); return { tabs: [...r.querySelectorAll('[role="tab"]')].map(x => x.textContent + ':' + x.getAttribute('aria-selected')), panes: [...r.querySelectorAll('.nbqs-pane')].map(p => p.dataset.ch + (p.hidden ? ':hidden' : ':shown')),
       go: (({ disabled, textContent }) => ({ disabled, textContent }))(r.querySelector('[data-nbqs="go"]')), sk: !!r.querySelector('.nbqs-pane:not([hidden]) .nbqs-sk'), img: !!r.querySelector('.nbqs-pane:not([hidden]) img.sc-img, .nbqs-pane:not([hidden]) .nbqs-m img'),
       save: r.querySelector('[data-nbqs="sub"][data-k="save"]').disabled, link: r.querySelector('[data-nbqs="sub"][data-k="link"]').disabled, heavy: !!r.querySelector('.shot,.pc-grain') } });
+    // ⑧ 生图（占主线程）要等浮层滑入动画走完才开始：开始时浮层的位置 = 最终位置（11-25 真机：动画中生图，浮层停在半路、等生完才弹出）
+    await ready('moments'); const mv = await pg.evaluate(() => ({ t: __h2c.calls[0].top, f: document.getElementById('nbqs').getBoundingClientRect().top }));
+    T(`${tag} 生图在浮层滑入到位之后才开始`, Math.abs(mv.t - mv.f) < 1.5, mv);
     T(`${tag} 打开：两个标签（微信选中）、两个面板（小红书隐藏）`, JSON.stringify(o.tabs) === '["微信:true","小红书:false"]' && JSON.stringify(o.panes) === '["moments:shown","xhs:hidden"]', o);
     T(`${tag} 没生好：主按钮「生成中…」且不可点，保存图片不可点、复制链接可点，预览是骨架`, o.go.disabled && /生成中/.test(o.go.textContent) && o.save && !o.link && o.sk && !o.img, o);
     T(`${tag} 预览里没有活的球员卡（整张卡 + SVG 滤镜重画就是卡顿的来源）`, !o.heavy, o);
