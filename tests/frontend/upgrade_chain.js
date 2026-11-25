@@ -11,8 +11,9 @@ const ME = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', SB = 'https://xosrdkrkfxkdrwl
 const meUser = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: '2026-01-01T00:00:00Z', gender: 'f', club_ids: [] };
 (async () => {
   let tag = sh('git tag -l "deploy-*"', { cwd: DIR }).split('\n').filter(Boolean).sort().pop();
-  if (!tag) try { tag = sh('git ls-remote --tags origin "deploy-*"', { cwd: DIR }).split('\n').map(l => l.split('refs/tags/')[1]).filter(Boolean).sort().pop(); if (tag) sh(`git fetch -q --depth=1 origin tag ${tag}`, { cwd: DIR }) } catch (_) { tag = '' }   // CI 浅克隆没有标签：现拉最近一个
-  if (!tag) { console.log('upgrade_chain: 没有 deploy-* 标记（浅克隆没拉标签？）—— 跳过'); console.log('upgrade_chain: 0 通过, 0 失败'); return }
+  const OKT = t => /^deploy-[\w.-]+$/.test(t || '') ? t : '';   // 标签名只许这些字符（要拼进 shell）
+  if (!tag) try { tag = sh('git ls-remote --tags origin "deploy-*"', { cwd: DIR }).split('\n').map(l => l.split('refs/tags/')[1]).filter(Boolean).sort().pop(); tag = OKT(tag); if (tag) sh(`git fetch -q --depth=1 origin tag ${tag}`, { cwd: DIR }) } catch (_) { tag = '' }   // CI 浅克隆没有标签：现拉最近一个
+  tag = OKT(tag); if (!tag) { console.log('upgrade_chain: 没有可用的 deploy-* 标记（浅克隆没拉到标签？）' + (ENF ? '' : '—— 观察档跳过')); console.log(`upgrade_chain: 0 通过, ${ENF ? 1 : 0} 失败`); process.exit(ENF ? 1 : 0) }
   const OLD = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-old-'));
   sh(`git archive ${tag} | tar -x -C ${OLD} && node tools/build.mjs`, { cwd: DIR, shell: '/bin/bash' }); sh('node tools/build.mjs', { cwd: OLD });
   const read = (root, f) => fs.readFileSync(path.join(root, f), 'utf8'), swNew = read(DIR, 'sw.js');
