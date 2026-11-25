@@ -26,6 +26,7 @@
   "a:login": "baseline",
   "a:enablePush": "baseline",
   "a:myCard": "baseline",
+  "a:myBadges": "nav",
   "a:custom": "baseline",
   "sx:lvinfo": "baseline",
   "a:saveCard": "baseline",

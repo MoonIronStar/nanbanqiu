@@ -54,7 +54,7 @@ addEventListener('click',()=>later(anSync));
 
 /* ---------- 登录 ---------- */
 function trig(next,why){if(AN.trig)return AN.trig;const el=Date.now()-(AN.clickT||0)<5000?AN.clickEl:null,d=el&&el.closest&&(el.closest('[data-a],[data-iv]')||{}).dataset||{};
-  if(next&&next===window.openCreate||d.a==='create')return'create';if(d.a==='apply')return'apply';if(d.a==='myCard'||d.a==='custom')return'card';
+  if(next&&next===window.openCreate||d.a==='create')return'create';if(d.a==='apply')return'apply';if(d.a==='myCard'||d.a==='myBadges'||d.a==='custom')return'card';
   if(d.iv==='new')return'invite';if(d.a==='login')return/女生/.test(el.textContent||'')?'women':'manual';
   return AN_WHY_TRIG(why)}   // 没点击 / 点的不在白名单：用弹层给用户看的「为什么」文案归类（#365 步骤 4①：98% 是 other）
 function AN_WHY_TRIG(w){w=String(w||'');return/聊天/.test(w)?'chat':/性别/.test(w)?'create':/设置/.test(w)?'settings':/举报/.test(w)?'report':/约 TA/.test(w)?'invite':/球局/.test(w)&&/查看/.test(w)?'link':/球员卡/.test(w)?'card':'other'}
@@ -269,7 +269,7 @@ const AN_MAP={
   a:{filter:d=>(anOverlay('filter'),['filter_open']),filterModal:d=>(anOverlay('filter'),['filter_open']),fReset:'filter_reset',
      sysShare:d=>['share_system',G(d)],wxShare:d=>['share_system',G(d)],ics:d=>['calendar_add',G(d)],
      editClubs:'club_add_open',report:d=>ME?['report_open',{target_type:'user',via:'card'}]:null,
-     apply:null,doApply:null,approve:null,reject:null,leave:null,doLeave:null,cancelGame:null,doCancelGame:null,share:null,poster:null,saveCard:null,doSaveCard:null,myCard:null,custom:null,
+     apply:null,doApply:null,approve:null,reject:null,leave:null,doLeave:null,cancelGame:null,doCancelGame:null,share:null,poster:null,saveCard:null,doSaveCard:null,myCard:null,myBadges:null,custom:null,
      login:null,sendCode:null,npDone:null,logout:null,enablePush:null,create:null,publish:null,safety:null,contact:null,community:null,commOpen:null,doBlock:null,unblock:null,
      saveClubs:null,addClub:null,nrSet:null,prev:null,next:null,today:null,notif:null,a2hs:null,wxguide:null,locAllow:null},
   sx:{softNo:d=>['host_decline_open',{game_id:d.g,target_uid:d.u}],lvinfo:'level_info_open',xhsCopy:d=>['share_xhs_copy',G(d)],dlPoster:d=>['poster_download',G(d)],

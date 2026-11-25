@@ -41,6 +41,7 @@ DEV.addEventListener('click',e=>{
     case'safety':openSafety();break;
     case'contact':openContact();break;
     case'myCard':need(()=>openCard(ME.id));break;
+    case'myBadges':need(()=>openBadges(ME.id));break;
     case'custom':need(openCustom);break;
     case'saveCard':saveCard(a.dataset.u);break;
     case'doSaveCard':doSaveCard(a.dataset.u);break;
