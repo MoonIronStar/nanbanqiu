@@ -180,6 +180,7 @@ const { U, NOW } = M;
   await SRQ('.compose', "(window.__phRm = [], new MutationObserver(m => m.forEach(x => x.removedNodes.forEach(n => n.classList && n.classList.contains('ph1') && window.__phRm.push(n.dataset.u)))).observe(r.querySelector('.phs'), { childList: true }), 1)");
   await pg.setInputFiles('#sbHost >> [data-cfile]', [{ name: 'a.jpg', mimeType: 'image/jpeg', buffer: jpg }]); await pg.settle(3000);
   T('P4b：一张图传完（b / t / full 各一个 PUT），格子里有缩略图、没有「重试」', S.putN === 3 && await SRQ('.compose', "r.querySelectorAll('.ph1 img').length === 1 && !r.querySelector('[data-pr]') && !r.querySelector('.phst')"), [S.putN, S.log]);
+  T('#677 ②：照片是 148×188 圆角 16 的横排卡片，✕ 在右上角，容器可横滑', await SRQ('.compose', "(() => { const c = r.querySelector('.ph1[data-u]'), b = c.getBoundingClientRect(), x = r.querySelector('.ph1[data-u] .phx').getBoundingClientRect(), p = r.querySelector('.phs'), cs = getComputedStyle(c); return Math.round(b.width) === 148 && Math.round(b.height) === 188 && cs.borderTopLeftRadius === '16px' && x.right <= b.right && x.top >= b.top && x.left > b.left + b.width / 2 && getComputedStyle(p).overflowX === 'auto' && getComputedStyle(p).flexWrap === 'nowrap' })()"));
   T('P4b：上传进度 / 状态变化不重建缩略图格子（否则每格重播入场动画、图重载 = 真机闪三下）', await E(() => window.__phRm.length === 0), await E(() => window.__phRm));
   // 打字时：只留 取消 / 发布 + 输入框，底栏（照片 / 球场 / 设置）收起，输入框在可视区内；失焦后底栏回来
   // 聚焦前后版面必须一模一样（11-19：聚焦时收起相机框 / 缩缩略图，输入区上下跳 = 用户眼里的「抖动」）；底栏仍显示

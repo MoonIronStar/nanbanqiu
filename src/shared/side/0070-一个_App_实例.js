@@ -192,8 +192,9 @@ function App(el,init){
   // ---- 发布页真选图（#393 P4b）：选 → 压缩（逐张）→ 三变体入上传队列 → 格子里显示缩略图 + 进度 / 重试 / 移除；全部传完才能发布 ----
   const phReal=()=>S.real&&SB_PHOTOS_ON()&&SB_PHOTO_POST();
   const phPend=C=>C.ups.filter(u=>u.st!=='ok').length,phFail=C=>C.ups.some(u=>u.st==='fail');
-  const phStIn=u=>u.st==='fail'?`<button data-pr="${u.id}">重试</button>`:u.st==='proc'?'处理中':Math.round((u.p||0)*100)+'%';
-  const phOne=(C,u)=>`<div class="ph1 pt${C.ups[0]===u&&C.ups.length>1?' cov':''}" data-u="${u.id}"><div class="tn${C.tone?' t-'+C.tone:''}"><img src="${u.url}" alt="" draggable="false" style="width:100%;height:100%;object-fit:cover;display:block"></div><button class="phx" data-pu="${u.id}" aria-label="移除">${ic('x')}</button>${u.st==='ok'?'':`<div class="phst">${phStIn(u)}</div>`}</div>`;
+  const phStIn=u=>u.st==='fail'?`<button data-pr="${u.id}">重试</button>`:u.st==='proc'?'处理中':`<i style="width:${Math.round((u.p||0)*100)}%"></i>`;
+  const phStC=u=>u.st==='fail'||u.st==='proc'?'phst':'phst up';
+  const phOne=(C,u)=>`<div class="ph1 pt${C.ups[0]===u&&C.ups.length>1?' cov':''}" data-u="${u.id}"><div class="tn${C.tone?' t-'+C.tone:''}"><img src="${u.url}" alt="" draggable="false" style="width:100%;height:100%;object-fit:cover;display:block"></div><button class="phx" data-pu="${u.id}" aria-label="移除">${ic('x')}</button>${u.st==='ok'?'':`<div class="${phStC(u)}">${phStIn(u)}</div>`}</div>`;
   const phsHTML=C=>C.ups.map(u=>phOne(C,u)).join('');
   const phOff=()=>phReal()&&S.phOff===true;
   const phAddBtn=C=>phOff()?'':phReal()&&!C.ups.length?'':`<button class="phadd" data-lib aria-label="添加照片">${ic('plus')}</button>`;
@@ -204,7 +205,7 @@ function App(el,init){
       if(!n){const t=document.createElement('template');t.innerHTML=phOne(C,u);h.insertBefore(t.content.firstElementChild,add);return}
       const im=n.querySelector('img');if(im&&im.getAttribute('src')!==u.url)im.setAttribute('src',u.url);
       const tn=n.querySelector('.tn');if(tn)tn.className='tn'+(C.tone?' t-'+C.tone:'');
-      let st=n.querySelector('.phst');if(u.st==='ok'){if(st)st.remove()}else{const h2=phStIn(u);if(!st)n.insertAdjacentHTML('beforeend',`<div class="phst">${h2}</div>`);else if(st.innerHTML!==h2)st.innerHTML=h2}});
+      let st=n.querySelector('.phst');if(u.st==='ok'){if(st)st.remove()}else{const h2=phStIn(u);if(!st)n.insertAdjacentHTML('beforeend',`<div class="${phStC(u)}">${h2}</div>`);else{if(st.className!==phStC(u))st.className=phStC(u);if(st.innerHTML!==h2)st.innerHTML=h2}}});
     old.forEach(n=>n.remove());
     {const ns=C.ups.map(u=>h.querySelector('.ph1[data-u="'+u.id+'"]')).filter(Boolean),cur=[...h.querySelectorAll('.ph1[data-u]')];
       if(ns.some((n,i)=>n!==cur[i]))ns.forEach(n=>h.insertBefore(n,h.querySelector('.phadd')));
