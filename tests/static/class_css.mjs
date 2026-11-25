@@ -13,7 +13,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
 export const BASELINE = {
   'mt-sec': '', 'vp-map': '', 'cxbtn': '', 'm-b': '', 'pactsh': '', 'ibell': '', 'nrw': '', 'nrl': '', 'ch-h': '',
   'rk-acts': '外层容器标记，样式挂在 .ut-opts / .ut-opt 上', 'rk-act': '同上，样式挂在 .ut-opt 上', 'bd-ls': '', 'bd-wait': '与 .invbtn.wait 并用的状态标记',
-  'pnudge': '', 'pc-ic': '', 'pc-go': '', 'sh-s': '', 'pdsteps': '', 'a2v': '', 'a2v-t': '', 'a2v-s': '', 'tight': '', 'a2v-card': '', 'pn-sample': '', 'group': '',
+  'pnudge': '', 'pc-ic': '', 'pc-go': '', 'sh-s': '', 'pdsteps': '', 'a2v': '', 'a2v-t': '', 'a2v-s': '', 'a2v-card': '', 'pn-sample': '', 'group': '',
   'role-sel': '后台演示身份下拉，沿用 select 默认样式', 'tbl': '',
 };
 
