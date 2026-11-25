@@ -167,6 +167,7 @@ function App(el,init){
   const TONES=[['','原片'],['warm','暖阳'],['film','胶片'],['dawn','清晨']];
   const shHTML=k=>{const C=S.cmp,pic=C.pics[0];
     if(k==='topic')return `<p class="csh-t">选个话题</p><label class="tq"><span>#</span><input data-tq maxlength="${CFG.settings.name_max}" placeholder="搜一个，没有就新建"></label><div class="tl">${tRows('')}</div>`;
+    if(k==='photo')return `<p class="csh-t">添加照片</p><label class="op ph"><div><b>拍照</b></div><input class="phov" type="file" accept="image/*" capture="environment" data-ccam aria-label="拍照"></label><div class="op ph" data-phlib role="button"><div><b>从相册选择</b></div></div>`;
     return `<p class="csh-t">发布设置</p>${S.real&&!SB_LATER_ON()?'':`<div class="op" data-tg="later"><div><b>2 小时后再公开</b><p>打完球再让大家看到</p></div><span class="tg${C.later?' on':''}"></span></div>`}<div class="op" data-tg="replyOn"><div><b>允许回复</b></div><span class="tg${C.replyOn?' on':''}"></span></div>`};
   const GEN=CFG.generic;   // 太宽的词：后台配置
   const SIM=SB_ALIAS();   // 相似词：后台配置
@@ -185,7 +186,7 @@ function App(el,init){
     if(!dev||!dev.classList.contains('kb')){cb();return}
     let done=false;const go=()=>{if(done)return;done=true;mo.disconnect();clearTimeout(t);requestAnimationFrame(()=>requestAnimationFrame(cb))};
     const mo=new MutationObserver(()=>{if(!dev.classList.contains('kb'))go()}),t=setTimeout(go,600);mo.observe(dev,{attributes:true,attributeFilter:['class']})};
-  const openSh=k=>{S.cmp.sh=k;$('.csh-p').innerHTML=shHTML(k);kbDown(()=>{if(S.cmp&&S.cmp.sh===k)$('.csh').classList.add('on')})};
+  const openSh=k=>{S.cmp.sh=k;$('.csh-p').innerHTML=shHTML(k);if(k==='photo'){const cc=$('[data-ccam]');if(cc)cc.onchange=()=>{const fs=[...cc.files];cc.value='';closeSh();phAdd(fs)}};kbDown(()=>{if(S.cmp&&S.cmp.sh===k)$('.csh').classList.add('on')})};
   const closeSh=()=>{const was=S.cmp.sh;S.cmp.sh=null;$('.csh').classList.remove('on');setTimeout(()=>{drawCompose();if(was==='topic')topicIn()},380)};
   const topicIn=()=>{const h=$('.compose .ctop'),st=$('.compose .sts');if(h)h.animate([{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.2,.8,.3,1)'});
     if(st)[...st.children].forEach((n,i)=>n.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:260,delay:60+i*45,easing:'cubic-bezier(.2,.8,.3,1)',fill:'backwards'}))};
@@ -249,10 +250,10 @@ function App(el,init){
         ${phBlk(C)}
         ${C.lib?`<div class="lib">${['outfit','shoes','gear','shadow','sunset'].map(q=>{const i=C.pics.indexOf(q);return `<button class="pkb${i>=0?' on':''}" data-pk="${q}">${C.libReady?PIC(q,'band'):''}<i>${i>=0?i+1:''}</i></button>`}).join('')}</div>`:''}
         ${SB_TONES_ON()&&(pic||C.ups.length)?`<div class="tones2">${TONES.map(t=>`<button class="${C.tone===t[0]?'on':''}" data-tone="${t[0]||'none'}">${t[1]}</button>`).join('')}</div>`:''}
-        <div class="ctool">${phOff()?'':`<button class="chip ico${(phReal()?C.ups.length:C.pics.length)?' set':' pri'}" data-lib aria-label="添加照片">${ic('cam')}<span>${(phReal()?C.ups.length:C.pics.length)?(phReal()?C.ups.length:C.pics.length)+'/3':'照片'}</span></button>${phReal()?'<input type="file" accept="image/*" multiple data-cfile class="cghost" tabindex="-1" aria-hidden="true">':''}`}<button class="chip${plab?' set':''}" data-cpl>${ic('pin')}<span>${esc(plab||'球场')}</span></button><span class="sp"></span><button class="chip ico${C.later||!C.replyOn?' set':''}" data-cset title="发布设置">${ic('sliders')}</button></div>
+        <div class="ctool">${phOff()?'':`<button class="chip ico${(phReal()?C.ups.length:C.pics.length)?' set':' pri'}" data-lib aria-label="添加照片">${ic('cam')}<span>${(phReal()?C.ups.length:C.pics.length)?(phReal()?C.ups.length:C.pics.length)+'/3':'照片'}</span></button>`}<button class="chip${plab?' set':''}" data-cpl>${ic('pin')}<span>${esc(plab||'球场')}</span></button><span class="sp"></span><button class="chip ico${C.later||!C.replyOn?' set':''}" data-cset title="发布设置">${ic('sliders')}</button></div>
         <div class="cqk${C.cq?' on':''}">${cqHTML(C)}</div>
       </div>
-      ${!phOff()&&phReal()?'':'<input type="file" accept="image/*" multiple hidden data-cfile>'}
+      <input type="file" accept="image/*" multiple hidden data-cfile>
       <div class="pick${C.pick?' on':''}">${pickHTML(C)}</div>
       <div class="csh${C.sh?' on':''}"><div class="csh-b" data-cshx></div><div class="csh-p">${C.sh?shHTML(C.sh):''}</div></div>`;
     $('.cmp-sc').scrollTop=top;
@@ -484,7 +485,7 @@ function App(el,init){
   el.addEventListener('pointerdown',e=>{const r=e.target.closest('.lr');if(r){r.classList.add('tip');setTimeout(()=>r.classList.remove('tip'),1800)}});
   el.addEventListener('mousedown',e=>{if(e.target.closest&&e.target.closest('.compose .ctool button:not([data-cset]),.compose .cqk button'))e.preventDefault()});
   el.addEventListener('click',e=>{const vn=e.target.closest('[data-vnav]');if(vn){vGo(+vn.dataset.vnav);return}if(S.view&&e.target.classList&&e.target.classList.contains('img')&&e.target.closest('.viewer')){S.view=null;state();return}
-    const t=e.target.closest('[data-efill],[data-esay],[data-ball],[data-pic],[data-court],[data-ln],[data-send],[data-csend],[data-rsend],[data-place],[data-lq],[data-clocate],[data-qtx],[data-qx],[data-near],[data-cam],[data-open],[data-back],[data-close],[data-more],[data-cmore],[data-wmore],[data-shut],[data-menu],[data-act],[data-share],[data-tpl],[data-sx],[data-sv],[data-cx],[data-cgo],[data-pk],[data-pu],[data-pr],[data-tone],[data-cpl],[data-cpl2],[data-ql],[data-tg],[data-rp],[data-topic],[data-wback],[data-wshare],[data-wgo],[data-jie],[data-tp],[data-tnew],[data-tshare],[data-fill],[data-bell],[data-me],[data-aback],[data-user],[data-rto],[data-scok],[data-scno],[data-loc],[data-pkx],[data-rtox],[data-home2],[data-gohome],[data-myc],[data-mine],[data-fx],[data-vw],[data-cmt],[data-ctp],[data-cset],[data-cshx],[data-lib],[data-keep],[data-keep1],[data-letgo],[data-undo]');if(!t)return;const d=t.dataset;
+    const t=e.target.closest('[data-efill],[data-esay],[data-ball],[data-pic],[data-court],[data-ln],[data-send],[data-csend],[data-rsend],[data-place],[data-lq],[data-clocate],[data-qtx],[data-qx],[data-near],[data-cam],[data-open],[data-back],[data-close],[data-more],[data-cmore],[data-wmore],[data-shut],[data-menu],[data-act],[data-share],[data-tpl],[data-sx],[data-sv],[data-cx],[data-cgo],[data-pk],[data-pu],[data-pr],[data-tone],[data-cpl],[data-cpl2],[data-ql],[data-tg],[data-rp],[data-topic],[data-wback],[data-wshare],[data-wgo],[data-jie],[data-tp],[data-tnew],[data-tshare],[data-fill],[data-bell],[data-me],[data-aback],[data-user],[data-rto],[data-scok],[data-scno],[data-loc],[data-pkx],[data-rtox],[data-home2],[data-gohome],[data-myc],[data-mine],[data-fx],[data-vw],[data-cmt],[data-ctp],[data-cset],[data-cshx],[data-lib],[data-phlib],[data-keep],[data-keep1],[data-letgo],[data-undo]');if(!t)return;const d=t.dataset;
     if(d.ball){e.stopPropagation();const id=d.ball;need('ball',()=>{const c=sbRate(S,'sb_ball');if(c)return say(c);tapBall(id);const x=find(id);track('sb_ball',{post_id:x.id,on:!!x.my,via:'tap'})});return}
     if(d.pic&&t.closest('.hero')){const k='p'+d.pic,now=Date.now();if(S._tap&&S._tap.k===k&&now-S._tap.t<300){clearTimeout(S._tap.h);S._tap=null;const h=t.closest('.hero'),id=d.pic;need('ball',()=>{const x=find(id),c=x&&!x.my&&sbRate(S,'sb_ball');if(c)return say(c);dbl(h,id,e)});return}const id=d.pic,pi=+d.pi||0;S._tap={k,t:now,h:setTimeout(()=>{S._tap=null;S.view=id;S.viewI=pi;drawViewer();state();track('sb_photo_view',{post_id:id})},280)};return}
     if(d.pic){S.view=d.pic;S.viewI=+((t.closest('[data-pi]')||{dataset:{}}).dataset.pi)||0;drawViewer();state();track('sb_photo_view',{post_id:d.pic});return}
@@ -588,7 +589,8 @@ function App(el,init){
     if('ctp' in d){openSh('topic');return}
     if('cset' in d){openSh('set');return}
     if('cshx' in d){closeSh();return}
-    if('lib' in d&&phReal()){if(S.cmp.ups.length>=3){toast('最多三张');return}const ta=$('[data-ctext]');if(ta)ta.blur();$('[data-cfile]').click();return}   // 11-25：真机证实 iOS 在「来源元素」上盖一块方形深色罩（大小=来源元素的框，CSS 改不了）；所以来源必须是 1px 透明小框（.cghost），不能是按钮 / 文字 / 盖在按钮上的框
+    if('lib' in d&&phReal()){if(S.cmp.ups.length>=3){toast('最多三张');return}const ta=$('[data-ctext]');if(ta)ta.blur();openSh('photo');return}   // 11-25 真机十二种做法对照（tools/lab/file-menu.html）：只有「自建选择层 + 点选择层里的行再开系统文件框」没有黑框；点「照片」按钮本身去开系统菜单，iOS 一律在被点的元素上盖黑方框，CSS 去不掉
+    if('phlib' in d&&phReal()){const cf=$('[data-cfile]'),sh=$('.csh');S.cmp.sh=null;sh.classList.remove('on');sh.style.display='none';cf.click();setTimeout(()=>{sh.style.display=''},1500);return}
     if('lib' in d){S.cmp.lib=!S.cmp.lib;S.cmp.libReady=true;drawCompose();return}
     if(d.fill){S.cmp.text=d.fill;drawCompose();const ct=$('[data-ctext]');ct.focus({preventScroll:true});ct.setSelectionRange(ct.value.length,ct.value.length);return}
     if(d.ln&&!t.classList.contains('pc')){openSheet(d.ln);return}

@@ -168,7 +168,12 @@ const { U, NOW } = M;
   // ---- #393 P4b：发布页真选图 → 压缩 → 上传 → 发布带 photos（开关 NBQ_SB_PHOTO_POST）----
     await E(() => { window.NBQ_SB_PHOTO_POST = true }); await dc('[data-cx]'); await pg.settle(600); await dc('[data-cam]'); await pg.settle(800);
   T('P4b：发布页有选图入口（隐藏的文件框 + 正文下的「照片」按钮；没图时不画大加号框）', await SRQ('.compose', "!!r.querySelector('[data-cfile]') && !!r.querySelector('.ctool [data-lib]') && !r.querySelector('.phadd')"));
-  T('11-25 照片按钮（真机四张截图：iOS 在「来源元素」上盖方形深色罩，大小=来源的框）：文件框必须是 1px 透明小框、不是 hidden、不盖在按钮上，且全页只有一个；按钮禁止选中文字', await SRQ('.compose', "(()=>{const c=r.querySelector('.ctool [data-lib]'),f=r.querySelector('input[type=file][data-cfile]');if(!c||!f)return false;const fs=getComputedStyle(f),cs=getComputedStyle(c),a=c.getBoundingClientRect(),b=f.getBoundingClientRect();const apart=b.right<=a.left||b.left>=a.right||b.bottom<=a.top||b.top>=a.bottom||b.width*b.height<=4;return !f.hidden&&fs.display!=='none'&&fs.visibility!=='hidden'&&fs.opacity==='0'&&b.width<=2&&b.height<=2&&b.width>0&&apart&&c.tagName==='BUTTON'&&(cs.userSelect==='none'||cs.webkitUserSelect==='none')&&r.querySelectorAll('[data-cfile]').length===1})()"));
+  T('11-25 点「照片」不直接开系统文件菜单（真机十二种做法只有「自建选择层」没黑框）：按钮是普通 button、没有盖在上面的文件框；点它先升起选择层（拍照 capture + 相册），相册行不是 label', await (async () => {
+    const pre = await SRQ('.compose', "(()=>{const c=r.querySelector('.ctool [data-lib]');return !!c&&c.tagName==='BUTTON'&&!c.querySelector('input')&&r.querySelectorAll('[data-cfile]').length===1&&!r.querySelector('.csh.on')})()");
+    await dc('.ctool [data-lib]'); await pg.settle(900);
+    const post = await SRQ('.compose', "(()=>{const sh=r.querySelector('.csh.on');if(!sh)return false;const cam=sh.querySelector('label [data-ccam][capture]'),lib=sh.querySelector('[data-phlib]');return !!cam&&!!lib&&lib.tagName!=='LABEL'&&!lib.querySelector('input')})()");
+    await dc('[data-cshx]'); await pg.settle(700);
+    return pre && post })());
   // #492 第5项：停传照片（photos_paused）= 发布页不画相机按钮 / 「＋」；关掉后恢复；读不到开关不误藏
   S.paused = true; await dc('[data-cx]'); await pg.settle(600); await dc('[data-cam]'); await pg.settle(900);
   T('#492 photos_paused 开：发布页没有相机按钮、没有「＋」，文字框还在', await SRQ('.compose', "!r.querySelector('[data-lib]') && !r.querySelector('.phadd') && !!r.querySelector('[data-ctext]')"));
