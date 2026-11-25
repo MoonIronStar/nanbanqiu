@@ -24,7 +24,7 @@ node tests/run_all.mjs --jobs=2 --list --update-snapshots
 ## 2. 分层：能用便宜的测试证明的，不用贵的
 | 层 | 目录 | 跑在哪 | 管什么 |
 |---|---|---|---|
-| 静态 | `static/` | Node，秒级 | 源文件拼装一致（`build`）、ESLint（`lint`）、字典 / 错误码 / 权限登记三方一致、注入静态检查、枚举覆盖 |
+| 静态 | `static/` | Node，秒级 | 源文件拼装一致（`build`）、ESLint（`lint`）、字典 / 错误码 / 权限登记三方一致、注入静态检查、枚举覆盖、**接口契约 `api_contract`（前台 / 后台调用 ↔ 后端路由 ↔ api_spec ↔ 错误码；基线 SPEC_ONLY / NO_ACT / UNUSED_OK 只许删不许加）** |
 | 单元 | `unit/` | Node 空沙盒 | 页面纯规则（场边频率 / 通知文字）、登录与数据层逻辑、**所有 `tools/` 脚本与闸门**（`pr_merge`、`ci_reuse`、`pre_push_guard`、`migration_audit`、`doc_budget`、`ci_paths`…）；提交前检查也跑 |
 | 库结构 | `schema/` | PGlite（PostGIS 用桩） | `schema.sql` 从头到尾真实执行 + 样例数据，带 `!` 的必须被数据库拒绝 |
 | 数据库 | `pg/` | **真实 PostgreSQL 16 + PostGIS**（`cluster.mjs` 临时起关） | 接口函数、定时任务、RLS 谁能读写、同时操作（`race`：A 先 / B 先 / 并发 25 次）、频率限制、风险规则、隐私、后台、城市、场边、通知发送程序、一年数据量性能（`perf`） |
