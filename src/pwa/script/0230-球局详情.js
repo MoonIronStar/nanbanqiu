@@ -17,7 +17,7 @@ function renderDetail(){
   const c=api.get(UI.detail),st=stateOf(c),blocked=ME&&blockedPair(ME.id,c.host_id);
   $('#dNav').innerHTML=UI.landing?`<button class="nb-brand" data-a="explore" aria-label="回到首页"><svg><use href="#logo"/></svg>南伴球</button><button class="navbtn" data-a="share"><svg><use href="#i-share"/></svg></button>`
     :`<button class="navbtn" data-a="back"><svg><use href="#i-back"/></svg></button><button class="navbtn" data-a="share"><svg><use href="#i-share"/></svg></button>`;
-  if(blocked){$('#dBody').innerHTML=`<div class="empty" style="padding-top:80px"><b>这个球局暂时无法查看</b></div>`;$('#dAct').innerHTML=`<button class="btn btn-p" data-a="explore">看看其他球局</button>`;$('#dAct').hidden=false;return}
+  if(blocked){$('#dBody').innerHTML=`<div class="empty" style="padding-top:80px"><div class="ic"><svg width="28" height="28"><use href="#i-ban"/></svg></div><b>这个球局暂时无法查看</b></div>`;$('#dAct').innerHTML=`<button class="btn btn-p" data-a="explore">看看其他球局</button>`;$('#dAct').hidden=false;return}
   let b=womenLock(c)||passHTML(c);
   if(!womenLock(c))b+=requestsHTML(c);
   if(UI.landing)b+=`<div class="cap" style="margin-top:22px">南伴球 · ${esc(CITY.zh)}网球约局</div><button class="btn btn-s" data-a="explore" style="margin-top:10px">看看更多球局</button>`;

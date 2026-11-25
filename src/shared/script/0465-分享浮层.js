@@ -6,7 +6,7 @@
  *   1. 外壳只建一次。切标签只改 class / hidden / 按钮文字，不重建 DOM、不重画任何东西，O(1)。
  *   2. 预览用「生成好的那张图」（<img>），不是活的卡片 DOM；没生成好之前显示骨架（transform 动画，主线程忙时也不停）。
  *   3. 每个渠道的图只生成一次（二维码带渠道，所以各渠道各一张），按需生成，结果缓存；同一时刻只有一个生图任务在跑（排队），
- *      且开始前先让出一帧，保证「点击 → 界面变化」先画出来。浮层关了、换了，排队中的任务不再开始。
+ *      且等浮层滑入动画走完才开始（生图会占住主线程，动画中开始浮层会停在半路），保证「点击 → 界面变化」先画出来。浮层关了、换了，排队中的任务不再开始。
  *   4. 图没好之前，主按钮显示「生成中…」且不可点（系统分享必须在点击的同一刻发起，图没好去调只会被浏览器拦下）；
  *      超过 8 秒算慢：按钮放开，走「复制文案 + 提示截图」的退路，图稍后好了自动补上；生成失败给「重试」。
  *   5. 事件只通过 document 上的 `nbqshare` 事件往外报（type：open / select / render / go / sub / error），埋点在 0400 里听，
@@ -38,6 +38,12 @@ var NbqShare=(function(){
   const alive=s=>S===s&&!!s.root&&s.root.isConnected&&shown();
   const emit=(s,type,d)=>{try{document.dispatchEvent(new CustomEvent('nbqshare',{detail:Object.assign({type,key:s.cfg.key,ch:s.ch,meta:s.cfg.meta},d||{})}))}catch(e){}};
   const frame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));   // 让出一帧：先把点击带来的界面变化画出来
+  // 等浮层滑入动画走完（位置连续几帧不变）再开始生图：生图（html2canvas 复制整张卡的样式）会占住主线程 1 秒以上，
+  //   动画还在跑时开始，浮层就停在半路、等生完才继续（手机上看起来是「先露一点底边，再弹出」）。最多等 1.2 秒，不会一直卡着
+  const settled=s=>new Promise(res=>{const t0=performance.now();let last=null,n=0;
+    const tick=()=>{if(!s.root||!s.root.isConnected)return res();const y=s.root.getBoundingClientRect().top,t=performance.now()-t0;
+      if(t>=150&&last!==null&&Math.abs(y-last)<.5){if(++n>=3)return res()}else n=0;last=y;
+      if(t>1200)return res();requestAnimationFrame(tick)};requestAnimationFrame(tick)});
   const chOf=(s,k)=>s.cfg.channels.find(c=>c.k===k)||s.cfg.channels[0];
   const lab=(v,k)=>typeof v==='function'?v(k):v;
   const fresh=()=>({st:'idle',blob:null,url:null,p:null});   // st：idle 没开始 · busy 生成中 · slow 超过 8 秒还没好 · ok · fail
@@ -64,7 +70,7 @@ var NbqShare=(function(){
   function ensure(s,k){const a=s.a[k];if(a.st!=='idle')return a.p;
     a.st='busy';if(k===s.ch)sync(s);
     a.p=Q=Q.catch(()=>{}).then(async()=>{
-      await frame();
+      await settled(s);await frame();
       if(!alive(s)){a.st='idle';a.p=null;return}           // 浮层已经关了 / 换了：不开始
       const t0=performance.now();let blob=null,why='';
       const slow=setTimeout(()=>{if(a.st==='busy'){a.st='slow';if(alive(s)){paintMedia(s,k);if(k===s.ch)sync(s)}emit(s,'error',{ch:k,reason:'timeout'})}},SLOW_MS);
