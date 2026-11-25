@@ -205,28 +205,28 @@
 | maintenance | 503 | 系统维护中，请过几分钟再试 | 后端（运行时开关 maintenance 开，除开关读取与后台外的接口；带 Retry-After；#49） |
 | sb_topic_daily_limit | 429 | 今天已经发起了 3 个话题，明天再来吧 | 数据库 nbq_rate（场边 §14，F1b 并入） |
 | replies_closed | 409 | 作者关闭了回复 | 数据库 api_sb_reply（场边 §14，F1b 并入） |
-| photo_too_big | 413 | 这张照片太大了，换一张小一点的 | 后端 PUT /api/sideline/photos（文件字节 / 像素 / 边长超限；场边 §14.16，#393 P1） |
-| photo_bad_format | 422 | 这张图片格式不支持，请换一张 JPG 照片 | 后端 PUT /api/sideline/photos（不是干净的 JPEG：魔数 / 结尾 / 拼接；§14.16） |
-| photo_exif | 422 | 这张照片带着位置信息，请重新选择 | 后端 PUT /api/sideline/photos（含 EXIF·XMP·IPTC；客户端重绘本应已去掉，这是二道防线；§14.16） |
-| photo_conflict | 409 | 这张照片已经传过了，请重新选择 | 后端 PUT /api/sideline/photos（同键已有不同内容，不覆盖；§14.16） |
+| photo_too_big | 413 | 这张照片太大了，换一张小一点的 | 后端 PUT /api/sideline/photos/:name（文件字节 / 像素 / 边长超限；场边 §14.16，#393 P1） |
+| photo_bad_format | 422 | 这张图片格式不支持，请换一张 JPG 照片 | 后端 PUT /api/sideline/photos/:name（不是干净的 JPEG：魔数 / 结尾 / 拼接；§14.16） |
+| photo_exif | 422 | 这张照片带着位置信息，请重新选择 | 后端 PUT /api/sideline/photos/:name（含 EXIF·XMP·IPTC；客户端重绘本应已去掉，这是二道防线；§14.16） |
+| photo_conflict | 409 | 这张照片已经传过了，请重新选择 | 后端 PUT /api/sideline/photos/:name（同键已有不同内容，不覆盖；§14.16） |
 | photo_hourly_limit | 429 | 照片传得有点多，过一会儿再传吧 | 数据库 nbq_rate（规则 sb_photo_hour，经 api_sb_photo_gate；§14.16） |
 | photo_daily_limit | 429 | 今天传的照片够多了，明天再来吧 | 数据库 nbq_rate（规则 sb_photo_day；§14.16） |
 | photos_paused | 503 | 照片上传暂时关闭，先发文字吧 | 后端（运行时开关 photos_paused 开；已发的图照常显示；§14.16） |
 | photos_unavailable | 503 | 照片服务暂时不可用，请稍后再试 | 后端（没有配置对象存储绑定 PHOTOS；§14.16） |
-| photo_forbidden | 403 | 这张图的地址失效了，刷新一下就好 | 后端 GET /api/sideline/photo（签名不对 / 过期时间离谱；§14.17，#393 P2；图片地址一般不弹提示，重读列表换新地址）|
-| photo_expired | 410 | 这张图的地址过期了，刷新一下就好 | 后端 GET /api/sideline/photo（地址过期超过 60 秒时钟偏差；§14.17）|
+| photo_forbidden | 403 | 这张图的地址失效了，刷新一下就好 | 后端 GET /api/sideline/photo/:uid/:name（签名不对 / 过期时间离谱；§14.17，#393 P2；图片地址一般不弹提示，重读列表换新地址）|
+| photo_expired | 410 | 这张图的地址过期了，刷新一下就好 | 后端 GET /api/sideline/photo/:uid/:name（地址过期超过 60 秒时钟偏差；§14.17）|
 
 ---
 
 ## 2. 登录与账号
 
-### POST /api/auth/otp/send `{phone}`
+### 登录·发验证码 `{phone}`（Supabase Auth 提供，非本站接口）
 > **现状（11-17 实查）：这条后端接口没有实现，前台直连 Supabase Auth（`/auth/v1/otp`、`/auth/v1/verify`，见 `src/shared/script/0490-Supabase登录.js`）；下面是当初的设计，上线前不按它做。登录漏斗埋点（#297）挂在前台拿到结果的地方。**
 - 检查：后端以 nbq_service 调 `auth_otp_send(phone, ip)`：按号码认出已开放的国家（`countries.phone_re`，澳洲 +61 4xx xxx xxx），认不出 → 422 `invalid`；锁定中 → 429 `otp_locked`；同一 IP 每小时 10 次 → 429 `rate_limited`；同一号码 60 秒 1 次 → 429 `otp_too_fast`、每天 5 次 → 429 `otp_daily_limit`
 - 写入：Supabase Auth 发短信验证码；`auth_otp_send` 返回 `{country, provider, sender, template}`，后端按这个国家的服务商和模板发
 - 事件：login_send_code（前端）
 
-### POST /api/auth/otp/verify `{phone, code}` → `{user, is_new, status}`
+### 登录·验证验证码 `{phone, code}`（Supabase Auth 提供，非本站接口） → `{user, is_new, status}`
 - 检查：校验前 `auth_otp_verify(phone, ip)` 锁定中 → 429 `otp_locked`；验证码错误 / 过期 → 422 `invalid`，并 `auth_otp_verify(phone, ip, false)` 记一次（输对 → `true` 清零）；`users.status = 'banned'` → 403 `account_banned`（前台显示说明并退出）
 - 写入：新号码 → 建 users（资料待填；记 `signup_device` = 当前设备匿名 id、`signup_ip`，IP 30 天后清空）；`identity_links` 把当前设备匿名 id 关联到账号
 - 已注销 30 天内 → 返回 `status: 'deleted'`，前台问「恢复账号？」；超过 30 天 → 410 `restore_expired`
@@ -242,7 +242,7 @@
 - 通知：受影响的发起人 player_left、受影响的球友 game_cancelled；本人不发
 - 事件：account_delete {upcoming_left, hosted_cancelled}（前端）· account_status_change（服务端）
 
-### POST /api/auth/logout
+### 退出登录（Supabase Auth 提供，非本站接口；本站只有 POST /api/session/logout）
 - 写入：作废 refresh token；前台换新匿名 id
 - 事件：logout（前端）
 
@@ -512,7 +512,7 @@
 
 ## 9. 球员卡、分享、球场
 
-### GET /api/players/:id/card · GET /p/:member_no
+### 【计划，后端未实现】GET /api/players/:id/card · GET /p/:member_no
 - 读 player_cards、public_profiles；不返回手机号、邮箱、微信号、性别、账号状态原因
 - 记 card_view（不含看自己）
 
@@ -781,7 +781,7 @@
 - 每次成功的操作记 admin_audit_log（action = sideline.config，target = draft:<块> / discard / publish / rollback:<版本> / 话题 id；发布记说明和改了哪几块）。
 - 「雨停了」暂不做（10-27）：话题和特别安排都在，不上线。
 
-### 14.16 PUT /api/sideline/photos/[<用户 id>/]<名>-<f|t|b>（#393 P1，ADR 0015；库迁移 20261124_sb_photo_upload）
+### 14.16 上传 PUT /api/sideline/photos/:name 或 /:uid/:name（名带 -f|t|b 后缀）（#393 P1，ADR 0015；库迁移 20261124_sb_photo_upload）
 - 请求体 = JPEG 原始字节（不信 Content-Type）。`f` 原图（长边 ≤1600、≤1.5 MB）→ 键 `sb/<本人 id>/<名>.jpg`；`t` 缩略（≤960、≤250 KB）→ `<名>-t.jpg`；`b` 极小图（≤48、≤4 KB）→ `<名>-b.jpg`。`<名>` = 16–24 位 `[A-Za-z0-9_-]`，**不能以 `-t` / `-b` 结尾**（会和另一张图的缩略 / 极小图撞键，404）。路径带 `<用户 id>` 段时必须等于登录人，否则 403 forbidden；不带则取登录人。
 - 顺序：没登录 401 → 没配桶 503 photos_unavailable → 开关 photos_paused 503 → Content-Length 超限 413 → `api_sb_photo_gate`（账号状态同 nbq_sb_gate：停用 / 封禁 / 注销 403 account_*；频率规则 sb_photo_hour 30 / sb_photo_day 100，**只数 `f`**，超了 429 photo_hourly_limit / photo_daily_limit + Retry-After）→ 流式读体、到上限即断 413 → 校验。
 - 校验：魔数 FFD8FF 且正好以 FFD9 结尾、中间不能有第二张图（拼接 / polyglot → 422 photo_bad_format）；读 SOF 得宽高，像素 ≤ 4 MP、长边不超变体上限（413 photo_too_big）；含 APP1（EXIF / XMP）或 APP13 Photoshop 资源（IPTC）→ 422 photo_exif。

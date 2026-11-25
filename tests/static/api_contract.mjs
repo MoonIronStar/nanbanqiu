@@ -11,9 +11,18 @@ const rd = f => fs.readFileSync(path.join(DIR, f), 'utf8');
 const walk = (d, o = []) => { for (const f of fs.readdirSync(path.join(DIR, d), { withFileTypes: true })) { const p = d + '/' + f.name; f.isDirectory() ? walk(p, o) : o.push(p) } return o };
 const norm = s => s.replace(/:[A-Za-z_]+|\{[^}]*\}|<[^>]*>/g, ':x').replace(/\?.*$/, '').replace(/\/+$/, '');
 
-// 已登记：规格里写了、后端没有这条路由（有的是别的服务在管：登录走 Supabase；有的是规格里的计划项）。只许删，不许加
-const SPEC_ONLY = new Set(['GET /api/me/export', 'GET /api/cities', 'PUT /api/sideline/photos', 'GET /api/sideline/photo', 'POST /api/auth/otp/send', 'POST /api/auth/otp/verify', 'POST /api/auth/logout',
-  'POST /api/games/:x/unfilled', 'PATCH /api/series/:x', 'GET /api/players/:x/card', 'GET /api/players/:x/invite-state', 'POST /api/venues/suggest', 'POST /api/venues/:x/reviews']);
+// 已登记：规格里写了、后端还没有这条路由 = 计划项（#699 清账：登录 3 条改为 Supabase 提供、照片 2 条旧写法已改正，不在此列）。只许删，不许加；每条写明原因
+const SPEC_ONLY_WHY = {
+  'GET /api/me/export': '计划：下载我的数据，库函数 api_export_me 待做（规格 §0.7 隐私）',
+  'GET /api/cities': '计划：已开放城市列表，现在城市走后台 / 前台配置（规格 §0）',
+  'POST /api/games/:x/unfilled': '计划：「还缺人」卡片，现在前台直接走 api_game_edit / 顺延（规格 §4）',
+  'PATCH /api/series/:x': '计划：停止每周发布，系列球局暂无前台入口（规格 §4）',
+  'GET /api/players/:x/card': '计划：球员卡现由 GET /api/players/:id 与 /no/:no 提供，/p/:member_no 分享页另议（规格 §9）',
+  'GET /api/players/:x/invite-state': '计划：球员卡邀约按钮状态，现在前台自己算（规格 §9）',
+  'POST /api/venues/suggest': '计划：球场建议，球场页第二批决定「未上线」（规格 §9）',
+  'POST /api/venues/:x/reviews': '计划：球场评价，同上（规格 §9）',
+};
+const SPEC_ONLY = new Set(Object.keys(SPEC_ONLY_WHY));
 // 已登记：不走 act() 的写接口（各自有登录 / 来源校验，见各行原因）。新增写接口不要加在这里，用 act
 const NO_ACT = new Set([
   'POST /api/session/handoff/check', 'POST /api/session/redeem', 'POST /api/session/refresh', 'POST /api/session/logout',   // 登录交接：自己验令牌 / 本人
