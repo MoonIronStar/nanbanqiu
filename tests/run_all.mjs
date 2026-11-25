@@ -209,6 +209,7 @@ add('frontend', 'frontend/map_radius', ['node', '-r', PRELOAD, path.join(HERE, '
 add('frontend', 'frontend/vendor_load', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/vendor_load.js')], { pass: [/PASS vendor_load/], timeout: 300 });
 add('frontend', 'frontend/cities', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/cities.js')], { pass: [/cities: \d+ 通过, 0 失败/], timeout: 600 });
 add('frontend', 'frontend/sb_login', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/sb_login.js')], { pass: [/sb_login: \d+ 通过, 0 失败/], timeout: 600 });
+add('frontend', 'frontend/upgrade_chain', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/upgrade_chain.js')], { pass: [/upgrade_chain: \d+ 通过, 0 失败/], timeout: 600, slow: true });   // ADR 0016 修订 1 第 9 条 / #720 P1：N-1 → N → N-1 升级链 + 历史夹具；观察档（失败只打印 OBSERVE-FAIL，不拦；NBQ_UPGRADE_ENFORCE=1 才红）
 add('frontend', 'frontend/real_data', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/real_data.js')], { pass: [/real_data: \d+ 通过, 0 失败/], timeout: 600 });
 add('frontend', 'frontend/real_write', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/real_write.js')], { pass: [/real_write: \d+ 通过, 0 失败/], timeout: 600 });
 add('frontend', 'frontend/real_invite', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/real_invite.js')], { pass: [/real_invite: \d+ 通过, 0 失败/], timeout: 600 });
