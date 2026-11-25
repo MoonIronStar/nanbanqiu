@@ -1,0 +1,124 @@
+// 定位失败要说真话、不覆盖已有位置（11-26，用户反馈：网页版点「允许」后仍显示墨尔本 CBD）。
+// 根因：nbqGeoFix 把超时 / 暂时取不到位置 / 拒绝一律当成 denied；调用方 fallbackLoc 再把位置盖成「我的 Club 或城市中心」，
+//   于是已授权的人看到「未获得位置权限，以 Melbourne CBD 为中心」，手选过的位置也被盖掉。
+// 守的规则：①错误码分三类 denied / timeout / unavailable，文案各不相同 ②超时自动重试一次 ③取不到位置时不改 LOC（拒绝 / 不在本城只在还没有真实位置时才回退）
+//   ④回调只触发一次、浏览器永远不回调也有兜底 ⑤埋点 location_allow 只记真正的授权决定（granted / denied / outside），超时和取不到不记
+//   ⑥定位精度很差（IP / Wi‑Fi 粗定位）时提示可手选区。
+const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
+const GW = { latitude: -37.8783, longitude: 145.1647 };      // Glen Waverley：离 CBD 很远，区名不应是 Melbourne CBD
+
+// 脚本：每次 getCurrentPosition 按顺序取一步；步骤 = {ok:坐标, acc} | {err:code} | {hang:true}（永不回调）
+(async () => {
+  for (const [name, file, fn] of [['pwa', '南伴球_PWA.html', 'requestLocation'], ['web', '南伴球_Web.html', 'requestLocation']]) {
+    const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+    const ctx = await b.newContext({ viewport: name === 'pwa' ? { width: 390, height: 844 } : { width: 1280, height: 800 }, hasTouch: name === 'pwa', isMobile: name === 'pwa' });
+    await ctx.addInitScript(() => {
+      window.__geo = { n: 0, opts: [], steps: [] };
+      Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition(ok, no, o) {
+        const g = window.__geo; g.n++; g.opts.push(o || null); const s = g.steps.shift() || { err: 1 };
+        if (s.hang) return;
+        setTimeout(() => s.ok ? ok({ coords: { ...s.ok, accuracy: s.acc } }) : no({ code: s.err }), 0);
+      } } });
+    });
+    const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, file)) }));
+    await pg.route('https://nanbanqiu.test/vendor/**', r => r.fulfill({ status: 200, contentType: r.request().url().endsWith('.css') ? 'text/css' : 'application/javascript', body: '' }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.test/'); await pg.waitForTimeout(900);
+    // 每个场景：重置 LOC / 计数 / toast / 埋点记录，装好步骤，调 requestLocation，等结果
+    const run = (steps, loc) => pg.evaluate(async ([steps, loc, fn]) => {
+      window.__geo.n = 0; window.__geo.opts = []; window.__geo.steps = steps.slice();
+      LOC = loc ? { ...loc } : { label: CITY.center, lat: CITY.lat, lng: CITY.lng, source: 'default', asked: false };
+      try { localStorage.removeItem('nbq_loc') } catch (e) {}
+      document.getElementById('toast').textContent = ''; window.__trk = [];
+      if (!window.__trkWrapped) { window.__trkWrapped = true; const o = window.track; if (typeof o === 'function') window.track = function (n, p) { window.__trk.push([n, p]); return o.apply(this, arguments) } }
+      window[fn]();
+      const t0 = Date.now(); while (Date.now() - t0 < 4000) { await new Promise(r => setTimeout(r, 50)); if (window.__geo.steps.length === 0 && Date.now() - t0 > 300) break }
+      await new Promise(r => setTimeout(r, 300));
+      return { n: window.__geo.n, opts: window.__geo.opts, src: LOC.source, label: LOC.label, lat: LOC.lat, asked: LOC.asked, toast: document.getElementById('toast').textContent, trk: (window.__trk || []).filter(x => x[0] === 'location_allow').map(x => x[1].result), saved: (() => { try { return JSON.parse(localStorage.getItem('nbq_loc')) } catch (e) { return null } })() };
+    }, [steps, loc, fn]);
+    const MAL = { label: 'Malvern', lat: -37.845, lng: 145.01, source: 'manual', asked: true };
+
+    // 1 成功：区名用真实最近的区，不是 CBD
+    let r = await run([{ ok: GW, acc: 30 }]);
+    T(name + ' 成功：来源 gps、区名是 Glen Waverley 而不是 CBD', r.src === 'gps' && r.label === 'Glen Waverley', r);
+    T(name + ' 成功：存入本机、记 granted', r.saved && r.saved.label === 'Glen Waverley' && r.trk.join() === 'granted', r);
+    // 2 拒绝（没有位置时）：回退到城市中心，文案说权限，记 denied
+    r = await run([{ err: 1 }]);
+    T(name + ' 拒绝：提示权限、回退城市中心、记 denied', /权限/.test(r.toast) && r.src === 'default' && r.trk.join() === 'denied', r);
+    // 3 拒绝（已有手选位置）：不覆盖
+    r = await run([{ err: 1 }], MAL);
+    T(name + ' 拒绝 + 已有手选位置：位置仍是 Malvern，提示里说明', r.src === 'manual' && r.label === 'Malvern' && /Malvern/.test(r.toast), r);
+    // 4 暂时取不到位置（code 2）：不说权限、不改位置、不记 denied、不重试
+    r = await run([{ err: 2 }]);
+    T(name + ' 取不到位置：不说「权限」，说明是暂时取不到', !/权限/.test(r.toast) && /暂时|稍后|手动|手选/.test(r.toast), r);
+    T(name + ' 取不到位置：没有改位置（仍是默认、未标已询问）、不记 denied', r.src === 'default' && r.asked === false && r.trk.length === 0, r);
+    T(name + ' 取不到位置：不重试（只调一次）', r.n === 1, r);
+    // 5 取不到位置（已有手选位置）：不覆盖
+    r = await run([{ err: 2 }], MAL);
+    T(name + ' 取不到位置 + 已有手选位置：位置不变', r.src === 'manual' && r.label === 'Malvern' && r.lat === -37.845, r);
+    // 6 超时（code 3）一次后重试成功：最终定位成功，调了两次，第二次超时更长
+    r = await run([{ err: 3 }, { ok: GW, acc: 50 }]);
+    T(name + ' 超时后重试成功：最终 gps / Glen Waverley，共两次', r.src === 'gps' && r.label === 'Glen Waverley' && r.n === 2, r);
+    T(name + ' 重试给的超时比第一次长', r.opts.length === 2 && r.opts[1].timeout > r.opts[0].timeout, r.opts);
+    T(name + ' 重试成功只记一次 granted，不记 denied', r.trk.join() === 'granted', r);
+    // 7 超时两次都失败：说明是超时 / 取不到，不说权限，不改位置，只重试一次
+    r = await run([{ err: 3 }, { err: 3 }], MAL);
+    T(name + ' 两次超时：不说权限、位置不变、共两次不再重试', !/权限/.test(r.toast) && r.src === 'manual' && r.n === 2 && r.trk.length === 0, r);
+    // 8 不在本城：回退（无位置时）、记 outside
+    r = await run([{ ok: { latitude: -33.8688, longitude: 151.2093 }, acc: 20 }]);
+    T(name + ' 不在墨尔本：提示「目前不在…附近」、记 outside', /目前不在.+附近/.test(r.toast) && r.trk.join() === 'outside', r);
+    r = await run([{ ok: { latitude: -33.8688, longitude: 151.2093 }, acc: 20 }], MAL);
+    T(name + ' 不在墨尔本 + 已有手选位置：位置不变', r.src === 'manual' && r.label === 'Malvern', r);
+    // 9 精度很差（IP / Wi‑Fi 粗定位）：照常定位，但提示可手选
+    r = await run([{ ok: { latitude: -37.8136, longitude: 144.9631 }, acc: 20000 }]);
+    T(name + ' 粗定位：仍记 gps，提示精度低并建议手选区', r.src === 'gps' && /精度|粗略/.test(r.toast) && /手选|手动/.test(r.toast), r);
+    r = await run([{ ok: GW, acc: 40 }]);
+    T(name + ' 精准定位：提示里没有「精度低」', !/精度|粗略/.test(r.toast), r);
+    // 10 没有 accuracy 字段（旧浏览器 / 其它测试的模拟）：按精准处理
+    r = await run([{ ok: GW }]);
+    T(name + ' 没有 accuracy：按精准处理', r.src === 'gps' && !/精度|粗略/.test(r.toast), r);
+    // 11 浏览器永不回调：兜底在有限时间内收尾（不卡死），不改位置。用伪时钟快进，不真等
+    await pg.evaluate(() => { window.__geo.steps = [{ hang: true }]; LOC = { label: 'Malvern', lat: -37.845, lng: 145.01, source: 'manual', asked: true }; window.__hang = null; window.__settled = 0; });
+    await pg.clock.install();
+    await pg.evaluate(() => { document.getElementById('toast').textContent = ''; window.requestLocation() });
+    await pg.clock.fastForward(120000);
+    r = await pg.evaluate(() => ({ toast: document.getElementById('toast').textContent, label: LOC.label, src: LOC.source }));
+    T(name + ' 浏览器一直不回调：兜底后给出提示、位置不变', r.label === 'Malvern' && r.src === 'manual' && r.toast.length > 0 && !/权限/.test(r.toast), r);
+    T(name + ' 无脚本错误', errs.length === 0, errs);
+    await b.close();
+  }
+
+  // 公共入口 nbqGeoFix / vpLocate（发球局选球场里的「使用当前位置」走这条）
+  {
+    const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await ctx.addInitScript(() => { window.__calls = 0; window.__mode = 'ok';
+      Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition(ok, no) { window.__calls++; const m = window.__mode; setTimeout(() => {
+        if (m === 'ok') { ok({ coords: { latitude: -37.8783, longitude: 145.1647, accuracy: 25 } }); ok({ coords: { latitude: -37.8, longitude: 145.0, accuracy: 25 } }) }   // 故意回调两次：只应处理第一次
+        else if (m === 'both') { no({ code: 2 }); ok({ coords: { latitude: -37.8783, longitude: 145.1647, accuracy: 25 } }) }
+        else no({ code: +m }) }, 0) } } }) });
+    const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
+    await pg.route('https://nanbanqiu.test/vendor/**', r => r.fulfill({ status: 200, contentType: r.request().url().endsWith('.css') ? 'text/css' : 'application/javascript', body: '' }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.test/'); await pg.waitForTimeout(900);
+    const fix = mode => pg.evaluate(m => new Promise(res => { window.__mode = m; window.__calls = 0; const ev = []; nbqGeoFix((la, ln, s, acc) => ev.push(['ok', s.name, acc]), why => ev.push(['fail', why])); setTimeout(() => res({ ev, calls: window.__calls }), 400) }), mode);
+    let x = await fix('ok');
+    T('nbqGeoFix 回调两次只处理一次（ok）', x.ev.length === 1 && x.ev[0][0] === 'ok' && x.ev[0][1] === 'Glen Waverley' && x.ev[0][2] === 25, x);
+    x = await fix('both');
+    T('nbqGeoFix 先失败后成功也只处理一次，且失败码是 unavailable', x.ev.length === 1 && x.ev[0][0] === 'fail', x);
+    x = await fix('1'); T('错误码 1 → denied', x.ev.length === 1 && x.ev[0][1] === 'denied', x);
+    x = await fix('2'); T('错误码 2 → unavailable', x.ev.length === 1 && x.ev[0][1] === 'unavailable', x);
+    x = await fix('9'); T('未知错误码 → unavailable（不当成拒绝）', x.ev.length === 1 && x.ev[0][1] === 'unavailable', x);
+    // vpLocate：取不到位置时位置不变，提示不说权限
+    const v = await pg.evaluate(() => new Promise(res => { window.__mode = '2'; LOC = { label: 'Malvern', lat: -37.845, lng: 145.01, source: 'manual', asked: true }; document.getElementById('toast').textContent = '';
+      vpLocate(ok => setTimeout(() => res({ ok, label: LOC.label, src: LOC.source, toast: document.getElementById('toast').textContent }), 50)) }));
+    T('vpLocate 取不到位置：done(false)、位置不变、提示不说权限', v.ok === false && v.src === 'manual' && v.label === 'Malvern' && !/权限/.test(v.toast) && /暂时|稍后/.test(v.toast), v);
+    T('无脚本错误（公共入口）', errs.length === 0, errs);
+    await b.close();
+  }
+  console.log(`geo_fix: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+})();

@@ -104,6 +104,7 @@ wrap('subPick',o=>function(name){const i=document.getElementById('fSub'),q=i&&i.
 wrap('requestLocation',o=>function(){AN.loc=true;return o.apply(this,arguments)});
 wrap('setLoc',o=>function(a,b,c,src){const r=o.apply(this,arguments);if(AN.loc&&src==='gps'){AN.loc=false;track('location_allow',{result:'granted'})}return r});
 wrap('fallbackLoc',o=>function(msg){if(AN.loc){AN.loc=false;track('location_allow',{result:/目前不在.+附近/.test(msg||'')?'outside':'denied'})}return o.apply(this,arguments)});
+wrap('locNoFix',o=>function(){AN.loc=false;return o.apply(this,arguments)});   // 超时 / 暂时取不到位置不是授权决定：不记 location_allow（否则会把「同意率」拉低），只复位标记，免得之后后台刷新的 gps 被误记成 granted
 wrap('openFilter',o=>function(){const r=o.apply(this,arguments);anOverlay('filter');return r});
 
 /* ---------- 球局：发起 · 修改 · 顺延 · 取消 · 申请 · 加入 · 退出 · 处理申请 ---------- */
