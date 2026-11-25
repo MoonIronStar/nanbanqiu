@@ -61,7 +61,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
     T('点一个球场芯片：球场标签更新、芯片收起、输入框仍聚焦、字还在', !!k && f.lab !== '球场' && !f.cq && f.on && f.v === '今天打得不错' && !f.pickOn, { k, f });
     // 真实模式（11-25 改，真机三轮对照）：唯一入口「照片」= 直接弹系统菜单（拍照 / 照片图库），不套自建选择层。字还在。选图回来输入框要再点一下（系统选图会让输入框失焦），下面接着用
     const fcA = pg.waitForEvent('filechooser', { timeout: 4000 }).catch(() => null);
-    await pg.locator('#sbHost').locator('.compose [data-lib]').click(); const chooser = await fcA; await W(300); f = await foc();
+    await pg.locator('#sbHost').locator('.compose button[data-lib]').click(); const chooser = await fcA; await W(300); f = await foc();
     T('点「照片」：直接弹系统选图（唯一入口），字还在、没有浮层、没收起已选球场', !!chooser && f.v === '今天打得不错' && !f.pickOn && !f.shOn && f.lab !== '球场', { chooser: !!chooser, f });
     await q(`r=>{r.querySelector('.compose [data-ctext]').focus()}`); await W(200);
     await q(`r=>{r.querySelector('.compose [data-cpl]').click()}`); await W(100);
