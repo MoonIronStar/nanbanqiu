@@ -114,6 +114,8 @@ T('④ 全站不出现 localStorage / sessionStorage .clear() / deleteDatabase',
   e = env(S({ expires_at: NOW + 10, future_field: 1, own: true }), { s: 200, d: { access_token: 'AT2', refresh_token: 'RT2', expires_in: 3600, user: { id: 'u1', phone: '614' } } }); const r = await e.A.fresh();
   T('④ 登录态：快过期 + 带新字段 → 仍能续期，保留 uid、own 标记、换到新令牌', r && r.uid === 'u1' && r.access_token === 'AT2' && r.own === true && e.calls[0] === '/api/session/refresh', [r, e.calls]);
   e = env(S({ expires_at: NOW + 10 })); T('④ 登录态：续期时服务端 5xx 不清登录', (await e.A.fresh()) !== null && !!e.mem.nbq_sb);
+  for (const h of JSON.parse(rd('tests/spec/storage_history.json')).samples.filter(h => h.key === 'nbq_sb')) { e = env(JSON.stringify({ ...h.value, expires_at: NOW + 3600 })); const r = await e.A.fresh(); T(`④ 历史夹具 nbq_sb「${h.name}」读成已登录态、不发请求、不改写存储`, r && r.uid === h.value.uid && e.calls.length === 0, r) }
+  T('④ 历史夹具齐全：nbq_sb / nbq_ho / nbq_snap 各至少一条（只增不删；浏览器端读入见 frontend/upgrade_chain）', C.storage_protected.every(k => JSON.parse(rd('tests/spec/storage_history.json')).samples.some(h => h.key === k && h.value)));
   e = env('{坏掉的存储'); T('④ 登录态：存储被写坏不抛错、视为未登录', e.A.session() === null && (await e.A.fresh()) === null); }
 
 // ⑤ 可观察
