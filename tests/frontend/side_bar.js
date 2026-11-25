@@ -66,7 +66,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
     await q(`r=>{r.querySelector('.compose [data-ctext]').focus()}`); await W(200);
     await q(`r=>{r.querySelector('.compose [data-cpl]').click()}`); await W(100);
     await q(`r=>{r.querySelector('.compose .cqk [data-ql=none]').click()}`); await W(200); f = await foc();
-    T('选「不选」：标签回到「加球场」', f.lab === '加球场' && f.on, f);
+    T('选「不选」：标签回到「球场」', f.lab === '球场' && f.on, f);
     await pg.setViewportSize({ width: 390, height: 844 }); await W(500) }
   // 沙盒没有真键盘：把视口缩到 470 高 = 键盘升起（.device.kb），再放回 844 = 键盘收起。
   for (const [name, btn, sel] of [['话题', '.compose [data-ctp]', '.csh'], ['发布设置', '.compose [data-cset]', '.csh'], ['球场（搜索更多）', '.compose [data-cpl2]', '.pick']]) {
