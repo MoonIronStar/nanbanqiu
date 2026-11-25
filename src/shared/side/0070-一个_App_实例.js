@@ -249,15 +249,18 @@ function App(el,init){
         ${phBlk(C)}
         ${C.lib?`<div class="lib">${['outfit','shoes','gear','shadow','sunset'].map(q=>{const i=C.pics.indexOf(q);return `<button class="pkb${i>=0?' on':''}" data-pk="${q}">${C.libReady?PIC(q,'band'):''}<i>${i>=0?i+1:''}</i></button>`}).join('')}</div>`:''}
         ${SB_TONES_ON()&&(pic||C.ups.length)?`<div class="tones2">${TONES.map(t=>`<button class="${C.tone===t[0]?'on':''}" data-tone="${t[0]||'none'}">${t[1]}</button>`).join('')}</div>`:''}
-        <div class="ctool">${phOff()?'':`${phReal()?`<button class="chip phb${C.ups.length?' set':' pri'}" data-lib aria-label="添加照片">${ic('cam')}<span>${C.ups.length?'照片 '+C.ups.length+'/3':'照片'}</span><span class="tg"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>`:`<button class="chip ico${C.pics.length?' set':' pri'}" data-lib aria-label="添加照片">${ic('cam')}<span>${C.pics.length?C.pics.length+'/3':'照片'}</span></button>`}`}<button class="chip${plab?' set':''}" data-cpl>${ic('pin')}<span>${esc(plab||'球场')}</span></button><span class="sp"></span><button class="chip ico${C.later||!C.replyOn?' set':''}" data-cset title="发布设置">${ic('sliders')}</button></div>
+        <div class="ctool">${phOff()?'':`${phReal()?`<button class="chip phb${C.ups.length?' set':' pri'}" data-lib aria-label="添加照片">${ic('cam')}<span>${C.ups.length?'照片 '+C.ups.length+'/3':'照片'}</span></button>`:`<button class="chip ico${C.pics.length?' set':' pri'}" data-lib aria-label="添加照片">${ic('cam')}<span>${C.pics.length?C.pics.length+'/3':'照片'}</span></button>`}`}<button class="chip${plab?' set':''}" data-cpl>${ic('pin')}<span>${esc(plab||'球场')}</span></button><span class="sp"></span><button class="chip ico${C.later||!C.replyOn?' set':''}" data-cset title="发布设置">${ic('sliders')}</button></div>
         <div class="cqk${C.cq?' on':''}">${cqHTML(C)}</div>
       </div>
       <input type="file" accept="image/*" multiple hidden data-cfile>
       <div class="pick${C.pick?' on':''}">${pickHTML(C)}</div>
       <div class="csh${C.sh?' on':''}"><div class="csh-b" data-cshx></div><div class="csh-p">${C.sh?shHTML(C.sh):''}</div></div>`;
     $('.cmp-sc').scrollTop=top;
-    // 11-25 iOS 的黑框 = 被点元素的外框。按钮表面铺满 11px 的透明小格（.tg），无论点哪里，被点中的都是一个小格，黑框只有一小块；不靠脚本，iOS 落指瞬间就已定好被点元素（上一版 JS 挪小点有时赶不上）
-    const cf=$('[data-cfile]');if(cf)cf.onchange=()=>{const fs=[...cf.files];cf.value='';phAdd(fs)};phGo(C);
+    // 11-25 iOS 的黑框 = 被点元素的外框，去不掉（27 种做法都试过）。所以不躲：手指一落下药丸就在 120ms 内变成和黑框同色同形的深色小圆角块（相机转荧光黄绿），黑框一出来像是药丸自己变深；菜单收起后 320ms 缓缓变回浅色。只切类名，不动 DOM、不位移
+    const phDk=on=>{S.dk=on;clearTimeout(S.dkT);const b=$('.compose .chip.phb');if(b)b.classList.toggle('dk',on);if(on)S.dkT=setTimeout(()=>phDk(false),2600)};
+    {const cp0=$('.compose');if(cp0){cp0.onpointerdown=e=>{const b=e.target.closest&&e.target.closest('.chip.phb');if(b){const r=b.getBoundingClientRect();b.style.setProperty('--px',(e.clientX-r.left)+'px');b.style.setProperty('--py',(e.clientY-r.top)+'px');phDk(true)}};cp0.onpointercancel=()=>phDk(false)}}
+    if(S.dk)phDk(true);
+    const cf=$('[data-cfile]');if(cf){cf.onchange=()=>{phDk(false);const fs=[...cf.files];cf.value='';phAdd(fs)};cf.oncancel=()=>phDk(false)}phGo(C);
     const cp=$('.compose');cp.classList.remove('cmp-ty');
     const ct=$('[data-ctext]'),fl=$('.compose .sts'),cn=$('.compose .cnote');ct.onfocus=()=>cp.classList.add('cmp-ty');ct.onblur=()=>cp.classList.remove('cmp-ty');ct.oninput=()=>{C.text=ct.value;clearTimeout(C.dt);C.dt=setTimeout(()=>phDraftSave(C),300);if(fl)fl.style.display=C.text?'none':'';if(cn)cn.style.display=C.text?'none':''};
     if(had){ct.focus({preventScroll:true});try{ct.setSelectionRange(ss,se)}catch(e){}}};
