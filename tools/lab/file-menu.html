@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>照片按钮黑框实验（临时页，不上正式站）</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font:15px/1.5 -apple-system,"PingFang SC",sans-serif;background:#F2F4F2;color:#1B2620;padding:16px 16px 80px}
+h1{font-size:19px;margin:6px 0 4px}p.sub{color:#5F6D66;font-size:13px;margin-bottom:14px}
+.row{padding:14px 0;border-top:1px solid rgba(27,38,32,.09);position:relative}
+.row b{display:block;font-size:14px}.row small{display:block;color:#5F6D66;font-size:12px;margin:2px 0 10px}
+.out{font-size:12px;color:#176B4D;margin-top:6px;min-height:16px}
+.chip{position:relative;display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 13px;border-radius:17px;background:rgba(20,21,22,.05);font:600 13px/1 inherit;color:#1B2620;border:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.chip svg{width:15px;height:15px;color:#176B4D}
+.solid{background:#E4E6E4}
+.sq{border-radius:6px}
+.ov{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0;font-size:16px;border-radius:inherit;-webkit-appearance:none;appearance:none}
+.g1{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0;left:14px;bottom:0}
+.nopt *{pointer-events:none}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;padding:0}
+.sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;padding:10px 16px 30px;box-shadow:0 -10px 40px rgba(0,0,0,.2);transform:translateY(105%);transition:transform .3s;z-index:9}
+.sheet.on{transform:none}.sheet .it{position:relative;display:flex;align-items:center;height:52px;font-size:16px;border-bottom:1px solid rgba(27,38,32,.09);background:#fff}
+.sheet .it:last-child{border:0;color:#5F6D66}
+.dim{position:fixed;inset:0;background:rgba(0,0,0,.25);display:none;z-index:8}.dim.on{display:block}
+</style></head><body>
+<h1>「照片」黑框实验</h1>
+<p class="sub">每项点一下 → 系统菜单出来后看按钮上有没有<b>黑 / 深灰方框</b> → 点空白处关菜单（不用真选照片）。最后回复：「有黑框的是 …，没黑框的是 …」，如 “1、2、5 有，其余没有”。<span id="ua"></span></p>
+<script>
+var CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+function row(n,t,d,html){var r=document.createElement('div');r.className='row';r.id='v'+n;r.innerHTML='<b>'+n+'. '+t+'</b><small>'+d+'</small>'+html+'<div class="out"></div>';document.body.appendChild(r);return r}
+function wire(r){r.querySelectorAll('input[type=file]').forEach(function(i){i.addEventListener('change',function(){r.querySelector('.out').textContent='✓ 选到 '+i.files.length+' 个文件';i.value=''})})}
+var A='accept="image/*" multiple';
+var V=[
+[1,'浏览器自带的「选择文件」','最原始的 input，基准：看这个有没有框','<input type="file" '+A+'>'],
+[2,'上一版现状：按钮 + 代码点隐藏文件框','button 点击里 input.click()，input 是 hidden','<button class="chip" data-m="hid">'+CAM+'<span>照片</span></button><input type="file" hidden '+A+'>'],
+[3,'上上版：按钮 + 1px 透明文件框','input 1px 透明、不压按钮，代码 click()','<button class="chip" data-m="g1">'+CAM+'<span>照片</span></button><input class="g1" type="file" '+A+'>'],
+[4,'文件框透明盖满按钮（按钮半透明底）','点到的就是真文件框','<label class="chip">'+CAM+'<span>照片</span><input class="ov" type="file" '+A+'></label>'],
+[5,'同 4，但按钮实心不透明底','验证「半透明底露出黑色衬底」','<label class="chip solid">'+CAM+'<span>照片</span><input class="ov" type="file" '+A+'></label>'],
+[6,'实心底按钮 + 里面图标文字不接收点击','点到的只有按钮本身；代码 click()','<button class="chip solid nopt" data-m="hid">'+CAM+'<span>照片</span></button><input type="file" hidden '+A+'>'],
+[7,'方角小圆角实心按钮（圆角 6）+ 盖透明文件框','黑框是方的，就让按钮本身接近方','<label class="chip solid sq">'+CAM+'<span>照片</span><input class="ov" type="file" '+A+'></label>'],
+[8,'拍照直达（capture，无系统菜单）','相机直接开，应该没有菜单也没有框','<label class="chip solid">'+CAM+'<span>拍照</span><input class="ov" type="file" accept="image/*" capture="environment"></label>'],
+[9,'点击瞬间把按钮隐藏再开文件框','visibility:hidden 后 click()，1.5 秒后恢复','<button class="chip solid" data-m="vis">'+CAM+'<span>照片</span></button><input type="file" hidden '+A+'>'],
+[10,'自建底部选择层：拍照 / 相册','拍照=capture；相册=先收起选择层再开文件框','<button class="chip solid" data-m="sheet">'+CAM+'<span>照片</span></button>'],
+[11,'showPicker() 代替 click()','按钮点击里 input.showPicker()','<button class="chip solid" data-m="sp">'+CAM+'<span>照片</span></button><input type="file" hidden '+A+'>'],
+[12,'label for= + 无障碍隐藏的文件框','最常见的「自定义文件按钮」写法','<label class="chip solid" for="f12">'+CAM+'<span>照片</span></label><input class="sr" id="f12" type="file" '+A+'>']
+];
+V.forEach(function(v){var r=row(v[0],v[1],v[2],v[3]);wire(r);r.querySelectorAll('[data-m]').forEach(function(b){b.addEventListener('click',function(){
+ var i=r.querySelector('input[type=file]'),m=b.dataset.m;
+ if(m==='vis'){b.style.visibility='hidden';i.click();setTimeout(function(){b.style.visibility=''},1500)}
+ else if(m==='sp'){try{i.showPicker()}catch(e){r.querySelector('.out').textContent='showPicker 报错：'+e.message}}
+ else if(m==='sheet'){document.getElementById('sh').classList.add('on');document.getElementById('dim').classList.add('on')}
+ else i.click()})})});
+</script>
+<div class="dim" id="dim"></div>
+<div class="sheet" id="sh">
+ <label class="it">📷 拍照<input class="ov" type="file" accept="image/*" capture="environment" id="s-cam"></label>
+ <div class="it" id="s-lib">🖼 从相册选择</div><input type="file" hidden accept="image/*" multiple id="s-in">
+ <div class="it" id="s-x">取消</div>
+</div>
+<script>
+function closeSh(){sh.classList.remove('on');dim.classList.remove('on')}
+var sh=document.getElementById('sh'),dim=document.getElementById('dim');
+dim.onclick=closeSh;document.getElementById('s-x').onclick=closeSh;
+document.getElementById('s-lib').onclick=function(){var i=document.getElementById('s-in');sh.style.display='none';dim.classList.remove('on');i.click();setTimeout(function(){sh.style.display='';sh.classList.remove('on')},1500)};
+['s-cam','s-in'].forEach(function(id){document.getElementById(id).addEventListener('change',function(){document.querySelector('#v10 .out').textContent='✓ 选到 '+this.files.length+' 个文件';this.value='';closeSh()})});
+document.getElementById('ua').textContent=' 本机：'+(navigator.userAgent.match(/OS [\d_]+/)||['?'])[0].replace(/_/g,'.');
+</script></body></html>
