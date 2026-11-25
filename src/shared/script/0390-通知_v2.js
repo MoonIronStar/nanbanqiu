@@ -16,7 +16,7 @@ function nrList(){return ME?ntfGroup(NOTIFS.filter(n=>n.user_id===ME.id&&!n.hide
 function nrBadgeN(){return ME?nrList().filter(n=>!n.read).length:0}
 function nrBadge(){if(NR_PLAT==='mobile'){if(typeof renderBadge==='function')renderBadge()}else if(typeof renderNav==='function')renderNav()}
 if(NR_PLAT==='mobile'){renderBadge=function(){const n=ME?nrBadgeN()+chatUnread():0;const b=$('#nBadge');if(!b)return;b.hidden=!n;b.textContent=n}}
-else{const _nrNav=renderNav;renderNav=function(){_nrNav();const n=nrBadgeN(),b=$('#nBadge');if(b){b.hidden=!n;b.textContent=n}}}
+else{const _nrNav=renderNav;renderNav=function(){_nrNav();const n=nrBadgeN()+(ME?chatUnread():0),b=$('#nBadge');if(b){b.hidden=!n;b.textContent=n}}}
 
 // ---------- 通知文案补充 ----------
 const _nrText=ntfText;ntfText=function(n){const g=nrGame(n);
@@ -25,7 +25,7 @@ const _nrText=ntfText;ntfText=function(n){const g=nrGame(n);
     return [`${m} 分钟后开打 🎾`,`${hm(c.start)} · ${c.v.short}${os.length?` · 和 ${os.slice(0,3).map(u=>u.name.split(' ')[0]).join('、')}`:''}${fresh?' · 见面前看看球友约定':''} ›`]}
   if(n.kind==='reopen'&&g){const c=V(g);return ['你想加入的球局又有空位了',`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · 还缺 ${c.spots} 位 ›`]}
   if(n.kind==='player_left'&&g&&g.visibility==='private'){const c=V(g),f=U(n.from)||{name:''};return [`${f.name} 取消了你们的约球`,`${relDay(c.start)} ${hm(c.start)} · ${c.v.short}`]}
-  if(n.kind==='noshow'&&g){const c=V(g);return ['有球友反馈你没到场',`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · 有误会可以申诉 ›`]}
+  if(n.kind==='noshow'&&g){const c=V(g);return ['有球友反馈你没到场',`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · 可申诉 ›`]}
   let r;try{r=_nrText(n)}catch(e){r=null}return r&&r.length?r:['南伴球','']};
 const _nrInvText=invText;invText=function(n){if(n.kind==='invite_expired'){const i=invOf(n.invite_id),f=U(n.from)||{name:''};return [`${f.name.split(' ')[0]} 没来得及回复你的邀约`,`${i?esc(invWhen(i)):''} · 邀约已失效，可以换个时间再约 ›`]}return _nrInvText(n)};
 // 系统通知（没有具体发起人）：列表里用南伴球的标识
@@ -55,7 +55,7 @@ function pactHTML(compact){return `<div class="pact${compact?' sm':''}"><b>球�
 function pactOpen(){UF_OPEN(`<div class="pactsh">${pactHTML(false)}<button class="btn btn-s w100" data-pact="close" style="margin-top:12px">知道了</button></div>`)}
 var PACT_NEXT=null;
 function pactGate(next){if(!ME||ME.pact_at){next();return}PACT_NEXT=next;
-  UF_OPEN(`<div class="pactsh"><div class="pact-h">开始约球之前</div><p class="pact-s">每一次见面，都是一次信任。请花 10 秒读一下：</p>${pactHTML(false)}
+  UF_OPEN(`<div class="pactsh"><div class="pact-h">开始约球之前</div>${pactHTML(false)}
     <button class="btn btn-p w100" data-pact="ok" style="margin-top:14px">同意并继续</button><button class="btn btn-s w100" data-pact="close" style="margin-top:8px">再想想</button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pact]');if(!b)return;e.stopPropagation();e.preventDefault();const k=b.dataset.pact;
   if(k==='1'){pactOpen();return}
@@ -105,32 +105,18 @@ function nrChat(t,m,show){if(!ME||!m||m.from===ME.id)return;if(typeof msgQuiet==
   const p=PARTS.find(p=>p.game_id===g.id&&p.user_id===ME.id),j=p&&p.approved_at;if(j){const k=ME.id+'|'+t.id;if((LASTREAD[k]||0)<j)return tMsgs(t).filter(m=>m.from!==ME.id&&m.at>j).length}}return _nrCxU(t)}}
 
 // ---------- 提醒方式（两端一样） ----------
-function nrWhere(){const d=nrDev(ME);if(d.mobile.push)return '会推送到你的手机';if(NR_PLAT==='desktop')return '会在右上角的<svg class="ibell"><use href="#i-bell"/></svg>里提醒你，用手机开启推送能第一时间知道';
-  return '会出现在「消息」里'+(typeof ENV!=='undefined'&&ENV==='wechat'?'':'，开启推送能第一时间知道')}
+function nrWhere(){const d=nrDev(ME);if(d.mobile.push)return '会推送到你的手机';if(NR_PLAT==='desktop')return '会在右上角的<svg class="ibell"><use href="#i-bell"/></svg>里提醒你';
+  return '会出现在「消息」里'}
 function nrSetHTML(){const d=nrDev(ME),mob=NR_PLAT==='mobile';
   const row=(ic,t,s,btn)=>`<div class="nrs-r"><span class="nrs-i">${ic}</span><div><b>${t}</b><small>${s}</small></div>${btn||''}</div>`;
   return `<div class="nrs"><div class="nrs-h">提醒方式</div>
-  ${row('📱','手机',d.mobile.push?'已开启':mob?'未开启':'用手机打开南伴球，添加到主屏幕后开启',mob&&!d.mobile.push?'<button class="nrs-b p" data-a="enablePush">开启</button>':'')}
+  ${row('📱','手机',d.mobile.push?'已开启':mob?'未开启':'放到桌面后可开启',mob&&!d.mobile.push?'<button class="nrs-b p" data-a="enablePush">开启</button>':'')}
   ${row('✉️','邮件',ME.email?esc(ME.email):'默认不发',`<button class="nrs-b" data-em="settings">${ME.email?'修改':'设置'}</button>`)}
-  ${typeof NBQ_NET!=='undefined'&&NBQ_NET?'<div id="nrDiag"></div>':''}</div>`}
-// 推送自检（11-03）：设备订阅状态 + 最近提醒去向，来自 POST /api/me/push-diag（只在真实模式）。纯函数，单元测试直接测
-const NR_KIND_ZH={request:'有人申请',approved:'申请被同意',rejected:'申请被婉拒',full:'球局满员',player_left:'有人退出',game_cancelled:'球局取消',joined:'有人加入',expired:'申请过期',unfilled:'没凑齐',unfilled_end:'没凑齐',postponed:'顺延',changed:'改了时间',soon:'快开始了',reopen:'重新开放'};
-function nrAgo(t,now){if(!t)return'';const s=Math.max(0,Math.round((new Date(now)-new Date(t))/1000));return s<90?'刚刚':s<5400?Math.round(s/60)+' 分钟前':s<172800?Math.round(s/3600)+' 小时前':Math.round(s/86400)+' 天前'}
-function nrDeliveryZh(x){const r=x.reason||'';if(r.startsWith('stale:'))return/^(404|410)$/.test(r.slice(6))?'没发：这台设备的推送订阅已失效':'没发：'+r.slice(6);
-  if(x.channel==='push_mobile')return r==='go_kind'?'同时推送到手机（出发类提醒）':'推送到手机';
-  if(x.channel==='push_desktop')return'推送到电脑';if(x.channel==='email')return'补发了邮件';
-  if(x.channel==='none')return'没发送';
-  return({active_device:'只在页面里提醒（你当时正在用设备）',no_push:'只在应用内（没有开启推送的设备）',merged:'合并进另一条推送',deferred_night:'夜间顺延'})[r]||'应用内'}
-function nrDiagHTML(r){if(!r||!Array.isArray(r.devices))return'<small>读取失败，稍后再试</small>';
-  const dv=r.devices.length?r.devices.map(d=>`<div class="nrl"><b>${d.platform==='mobile'?'手机':'电脑'}${d.this?'（这台）':''}</b><span>${d.push?'已订阅推送':'没订阅推送'}${d.push?(d.push_ok_at?' · 最近送达 '+nrAgo(d.push_ok_at,r.now):' · 还没成功送达过'):''}${d.last_active_at?' · 最近在用 '+nrAgo(d.last_active_at,r.now):''}</span></div>`).join(''):'<div class="nrl"><span>还没有登记的设备</span></div>';
-  const tip=!r.devices.some(d=>d.push)?'<div class="nrl"><span>没有任何设备订阅了推送：先点上面的「开启提醒」</span></div>':(!r.devices.some(d=>d.this)?'<div class="nrl"><span>这台设备还没订阅推送（或订阅已失效）</span></div>':'');
-  const rc=(r.recent||[]).length?r.recent.map(n=>`<div class="nrl"><b>${esc(NR_KIND_ZH[n.kind]||n.kind)} · ${nrAgo(n.created_at,r.now)}</b><span>${(n.deliveries||[]).length?n.deliveries.map(x=>esc(nrDeliveryZh(x))).join('；'):'还没发送'}${n.read_at?' · 已读':''}</span></div>`).join(''):'<div class="nrl"><span>还没有提醒</span></div>';
-  return `<div class="nrs-h" style="margin-top:14px;font-size:14px">推送自检</div>${dv}${tip}<div class="nrs-h" style="margin-top:10px;font-size:14px">最近的提醒去了哪</div>${rc}`}
-async function nrDiagLoad(){const el=document.getElementById('nrDiag');if(!el||typeof nbqPushDiag!=='function')return;el.innerHTML='<small>正在读取…</small>';let r=null;try{r=await nbqPushDiag()}catch(e){}if(document.getElementById('nrDiag'))document.getElementById('nrDiag').innerHTML=nrDiagHTML(r)}
-function nrSettings(){if(!ME){openAuth(nrSettings,'登录后才能设置通知');return}UF_OPEN(nrSetHTML());nrDiagLoad()}
+</div>`}
+function nrSettings(){if(!ME){openAuth(nrSettings,'登录后才能设置通知');return}UF_OPEN(nrSetHTML())}
 // 网页：通知面板里的引导 —— 先引导到手机，电脑通知是次要的
 function nrWebCard(){const d=nrDev(ME);if(d.mobile.push)return'';
-  return `<div class="pushcard nrw"><div class="ic"><svg width="20" height="20"><use href="#i-bell"/></svg></div><div style="flex:1"><b>在手机上接收提醒</b><p>用手机打开 nanbanqiu.app/${CITY.slug}，添加到主屏幕，提醒都会推送到手机</p></div></div>`}
+  return `<div class="pushcard nrw"><div class="ic"><svg width="20" height="20"><use href="#i-bell"/></svg></div><div style="flex:1"><b>在手机上接收提醒</b><p>手机打开 nanbanqiu.app/${CITY.slug}，放到桌面</p></div></div>`}
 
 // ---------- 演示：另一台设备 · 提醒去向 ----------
 function nrDevSet(v){if(!ME)return;const d=nrDev(ME)[NR_OTHER];d.push=v!=='off';d.active=v==='active';nrDemoDraw()}
@@ -158,7 +144,7 @@ setTimeout(nrDemoDraw,300);
 // 1 rcTick 防重入（网页红点刷新会间接再次触发 rcTick，导致同一条发两次）
 {const _r=rcTick;let busy=false;rcTick=function(){if(busy)return;busy=true;try{return _r.apply(this,arguments)}finally{busy=false}}}
 // 网页红点只更新数字，不触发整页渲染
-if(NR_PLAT==='desktop'){nrBadge=function(){const n=nrBadgeN(),b=$('#nBadge');if(b){b.hidden=!n;b.textContent=n}}}
+if(NR_PLAT==='desktop'){nrBadge=function(){const n=nrBadgeN()+(ME?chatUnread():0),b=$('#nBadge');if(b){b.hidden=!n;b.textContent=n}}}
 // 2 约定：邀约在函数里拦（同意后直接继续）
 {const _ni=newInvite;newInvite=function(to){if(ME&&!ME.pact_at){pactGate(()=>newInvite(to));return}return _ni.apply(this,arguments)}}
 {const _fa=finishAccept;finishAccept=function(i){if(ME&&!ME.pact_at){pactGate(()=>{finishAccept(i);INV_RENDER()});return}return _fa.apply(this,arguments)}}

@@ -89,9 +89,9 @@ def sit(x, y, s, robe='#F3EEE0', sash='#2F8A6E', flip=1):
 
 
 def racket_lean(x, y, s, rot=-20):
-    """斜靠着的球拍（拍柄着地点 x,y）。"""
-    return (f'<g transform="translate({x} {y}) rotate({rot}) scale({s})"><path d="M0 0 V-30" stroke="#3A2A1E" stroke-width="3" stroke-linecap="round"/>'
-            '<ellipse cx="0" cy="-44" rx="10" ry="15" fill="none" stroke="#3A2A1E" stroke-width="2.4"/></g>')
+    """斜靠着的球拍；转发到 assets.props.racket_lean（B2b，#629）。"""
+    from assets.props import racket_lean as _r
+    return _r(x, y, s, rot).svg
 
 
 def footer(p, line, cap, en, c1='#FFFFFF', c2='#BFE6CF', c3='#9FD3B8', mark_c='#FFFFFF', x=64, y=1250):

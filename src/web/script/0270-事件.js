@@ -4,6 +4,7 @@ document.addEventListener('click',e=>{
   if(!t.closest('#pop')&&!t.closest('[data-a=notif]'))$('#pop').classList.remove('show');
   if(!t.closest('[data-a=umenu]'))$('#umenu').classList.remove('show');
   if(!t.closest('#demo')&&!t.closest('[data-a=demo]'))$('#demo').classList.remove('show');
+  const pt=t.closest('[data-poptab]');if(pt){UI.popTab=pt.dataset.poptab;renderPop();return}
   const tab=t.closest('[data-tab]');if(tab){UI.tab=tab.dataset.tab;UI.sel=null;closeModal();if(UI.landing){UI.landing=null;history.replaceState(null,'','#/')}render();scrollTo(0,0);return}
   const md=t.closest('[data-mode]');if(md){UI.mode=md.dataset.mode;UI.selVenue=null;render();return}
   const mdy=t.closest('[data-mapday]');if(mdy){UI.mapDay=+mdy.dataset.mapday;UI.sel=null;UI.selVenue=null;render();return}

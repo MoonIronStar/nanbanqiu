@@ -9,8 +9,10 @@
  * 开关：正式站（#203）、分支预览（staging）、预览站默认开；本地 / 测试域名关，localStorage nbq_ff_intro=1 单独打开。
  * 不单独埋点（加事件要改库里的事件表）：效果用现有的 session_start + game_view 做上线前后对比。 */
 const NBQ_INTRO_K='nbq_intro',NBQ_INTRO_AUDIENCE='all';
+// 远程熄灭（#602，ADR 0017）：后台「前台功能」开 off_intro → 下次打开 / 刷新起不再出现；读不到远程状态时保持原样
+const NBQ_INTRO_ON=nbqFF('NBQ_INTRO_ON',(()=>{try{return typeof NBQ_ENV!=='undefined'&&(NBQ_ENV==='prod'||NBQ_ENV==='staging'||NBQ_ENV==='preview')||localStorage.getItem('nbq_ff_intro')==='1'}catch(_){return false}})());
 const NBQ_INTRO=(()=>{const s={on:false,deep:false,force:false,state:null,K:1,hover:false,t:0,anims:[]};
-  try{s.on=typeof NBQ_ENV!=='undefined'&&(NBQ_ENV==='prod'||NBQ_ENV==='staging'||NBQ_ENV==='preview')||localStorage.getItem('nbq_ff_intro')==='1'}catch(_){}
+  s.on=NBQ_INTRO_ON;
   // 落地网址在启动路由改写 hash 之前记下
   try{s.deep=/^#\/./.test(location.hash)||/\/(g|u|p)\//.test(location.pathname)||(typeof AN!=='undefined'&&(AN.entry==='share'||AN.entry==='push'))}catch(_){}
   // 测试用：网址带 ?intro=1 强制显示且不占额度（仅预览 / 本地；正式站无效）

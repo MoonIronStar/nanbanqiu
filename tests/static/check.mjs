@@ -119,6 +119,50 @@ T('sw.js 离线壳逐个缓存、失败不影响安装（否则 /melbourne/ 不�
 T('sw.js 点通知打开时带 n / k 参数', /searchParams\.set\('n'/.test(sw) && /searchParams\.set\('k'/.test(sw));
 for (const [k, h] of [['PWA', H.pwa], ['Web', H.web]]) T(`${k}：能解析推送打开的 n / k 参数`, /from:'push'/.test(h) && /searchParams\.delete\('n'\)/.test(h) && /searchParams\.delete\('k'\)/.test(h));
 
+// ---- 旧系统兜底（L11，11-24）：太旧的浏览器（页面语法下限 ES2020，约 iOS 13.4 / Chrome 80 起）解析不了脚本，只会白屏 ----
+// 页面头部放一小段 ES5 内联脚本做特性检测；用 Promise.allSettled + matchAll（Safari 13.1 / Chrome 76 起，与语法下限基本重合）。
+// 不能用 new Function / eval 试语法：CSP 的 script-src 没有 'unsafe-eval'，现代浏览器也会被拦，反而把所有人当成旧浏览器。
+{
+  const vmm = await import('vm');
+  for (const [k, f] of [['PWA', 'src/pwa/page/0010-开头.html'], ['Web', 'src/web/page/0010-开头.html']]) {
+    const h = read(f), m = h.match(/<script data-old>([\s\S]*?)<\/script>/);
+    T(`旧系统兜底：${k} 页头有 data-old 检测脚本，且在第一段业务脚本之前`, !!m && h.indexOf('data-old') < (h.search(/<script(?![^>]*data-old)[^>]*>/) < 0 ? Infinity : h.search(/<script(?![^>]*data-old)[^>]*>/)), f);
+    if (!m) continue;
+    const run = win => { const out = []; try { vmm.runInNewContext(m[1], { window: win, Promise: win.Promise, String: win.String, document: { write: x => out.push(x) } }) } catch (e) { out.push('ERR ' + e.message) } return out };
+    const modern = run({ Promise: { allSettled() { } }, String: { prototype: { matchAll() { } } } });
+    const oldP = run({ Promise: {}, String: { prototype: { matchAll() { } } } }), oldS = run({ Promise: { allSettled() { } }, String: { prototype: {} } });
+    T(`旧系统兜底：${k} 现代浏览器什么都不写`, modern.length === 0, modern);
+    T(`旧系统兜底：${k} 缺 Promise.allSettled 或 matchAll → 写出「请升级系统」提示`, oldP.length === 1 && oldS.length === 1 && /请升级系统/.test(oldP[0] + oldS[0]), { oldP, oldS });
+    T(`旧系统兜底：${k} 检测脚本没用 eval / new Function / 新语法`, !/\beval\s*\(|new Function|=>|\?\.|\?\?|\blet\b|\bconst\b|`/.test(m[1]), m[1]);
+  }
+}
+
+// ---- 浏览器兼容底线（L11，11-24）：iOS / Safari 15.0 起、语法 ES2020。比这新的 JS 语法或 API 写进前台代码，老 iPhone（如停在 iOS 15 的 7 / 6s）会在运行时抛错 ----
+// 为什么按「源码文本」查：后行断言正则 (?<=…) 在 Safari 16.4 才支持，写在字符串里用 new RegExp(...) 构造时，页面能正常载入，
+//   直到头像渲染那一刻才抛 SyntaxError（11-24 发现 src/shared/script/0060-头像.js avFresh，所有带动物印章的头像都走它）。
+{
+  const FLOOR = '前台代码不得使用 Safari 15.0 不支持的写法';
+  const walkSrc = d => fs.readdirSync(path.join(DIR, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walkSrc(path.join(d, e.name)) : /\.(js|html)$/.test(e.name) && !/^src\/admin/.test(path.join(d, e.name)) ? [path.join(d, e.name)] : []);
+  const files = ['src/shared', 'src/pwa', 'src/web'].flatMap(walkSrc).map(f => [f, read(f)]);
+  const RULES = [
+    ['后行断言正则 (?<=…) / (?<!…)（Safari 16.4+）', /\(\?<[=!]/],
+    ['Array/String .at()（Safari 15.4+）', /\.at\(\s*-?\d/],
+    ['findLast / findLastIndex（Safari 15.4+）', /\.findLast(Index)?\(/],
+    ['Object.hasOwn（Safari 15.4+）', /Object\.hasOwn\(/],
+    ['structuredClone（Safari 15.4+）', /\bstructuredClone\(/],
+    ['toSorted / toReversed / toSpliced / with()（Safari 16+/17+）', /\.(toSorted|toReversed|toSpliced)\(/],
+  ];
+  { // avFresh 改写后与旧写法（后行断言）逐字一致：同一段带滤镜 / 裁剪 id 的印章 SVG，换 id 的结果必须相同
+    const src = read('src/shared/script/0060-头像.js'), line = src.split('\n').find(l => l.startsWith('const avFresh='));
+    const sample = '<svg><defs><filter id="s7f"/><clipPath id="s7c"/></defs><g filter="url(#s7f)" clip-path="url(#s7c)"/><use href="#s7c"/><text id="s77x">s7 s7a</text></svg>';
+    const run = fn => { let UID = 0; const f = new Function('AV_UID_BOX', fn.replace(/\+\+AV_UID/, '++AV_UID_BOX.n') + '\n;return avFresh')({ n: 0 }); return [f(sample), f(sample)] };
+    const ref = "const avFresh=h=>{const m=/id=\"(s\\d+)[a-z]*\"/.exec(h);if(!m)return h;const to='sv'+(++AV_UID);return h.replace(new RegExp('(?<=[\"#(])'+m[1]+'(?=[a-z\"\\\\)])','g'),to)};";
+    let ok = false, got, want; try { got = run(line); want = run(ref); ok = JSON.stringify(got) === JSON.stringify(want) && got[0] !== sample && got[0] !== got[1] } catch (e) { got = String(e) }
+    T('兼容底线：avFresh 去掉后行断言后，换 id 的结果与旧写法完全一致（且每次用都换一组新 id）', ok, { got, want });
+    T('兼容底线：没有 id 的 SVG 原样返回', (() => { try { const f = new Function('AV_UID_BOX', line.replace(/\+\+AV_UID/, '++AV_UID_BOX.n') + '\n;return avFresh')({ n: 0 }); return f('<svg><g/></svg>') === '<svg><g/></svg>' } catch (e) { return false } })()); }
+  for (const [name, re] of RULES) { const hits = files.filter(([, t]) => re.test(t)).map(([f]) => f); T(`兼容底线：${FLOOR}——${name}`, !hits.length, hits); }
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

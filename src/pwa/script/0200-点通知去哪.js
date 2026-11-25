@@ -63,7 +63,11 @@ function renderMap(items){
     MAP.layer.clearLayers();MAP.mk={};
     L.marker([LOC.lat,LOC.lng],{icon:L.divIcon({className:'pinwrap',html:'<div class="medot"></div>',iconSize:[0,0]}),interactive:false}).addTo(MAP.layer);
     groups.forEach(l=>{const m=L.marker([l[0].v.lat,l[0].v.lng],{icon:L.divIcon({className:'pinwrap',html:pinHTML(l),iconSize:[0,0]})}).addTo(MAP.layer);l.forEach(c=>MAP.mk[c.id]=m)});
-    setTimeout(()=>{MAP.lf.invalidateSize();const s=items.find(c=>c.id===UI.sel);if(s)MAP.lf.panTo([s.v.lat-0.012,s.v.lng])},60);
+    const rc=L.circle([LOC.lat,LOC.lng],{radius:F.radius*1000,color:'#176B4D',weight:1,opacity:.4,fillOpacity:.03,dashArray:'4 4',interactive:false}).addTo(MAP.layer);
+    const rkey=F.radius+'|'+LOC.lat+'|'+LOC.lng;
+    setTimeout(()=>{MAP.lf.invalidateSize();
+      if(MAP.rkey!==rkey){MAP.rkey=rkey;MAP.lf.fitBounds(rc.getBounds(),{animate:false});return}   // 距离变了：地图缩放到刚好装下筛选半径
+      const s=items.find(c=>c.id===UI.sel);if(s)MAP.lf.panTo([s.v.lat-0.012,s.v.lng])},60);
   }else{
     el.classList.add('fmap');const W=el.clientWidth||390,Hh=el.clientHeight||560,pts=[LOC,...items.map(c=>c.v)];
     let la=Math.min(...pts.map(p=>p.lat)),lb=Math.max(...pts.map(p=>p.lat)),na=Math.min(...pts.map(p=>p.lng)),nb=Math.max(...pts.map(p=>p.lng));const pl=(lb-la)*.25+.01,pn=(nb-na)*.2+.01;la-=pl;lb+=pl;na-=pn;nb+=pn;
@@ -84,7 +88,7 @@ function renderMine(){
   const b=$('#mineBody');
   if(!ME){b.innerHTML=authView({out:()=>loginCTA('登录后查看你的球局')});return}
   const all=api.mine(),up=all.filter(c=>!c.past&&c.status!=='cancelled').sort((a,b)=>a.start-b.start),past=all.filter(c=>c.past||c.status==='cancelled').sort((a,b)=>b.start-a.start);
-  if(!all.length){b.innerHTML=ivqHTML()+`<div class="empty"><div class="ic"><svg width="28" height="28"><use href="#ball"/></svg></div><b>还没有球局</b><br><button class="sbtn p" style="flex:none" data-tab="disc">去发现</button></div>`+commHTML();return}
+  if(!all.length){b.innerHTML=ivqHTML()+`<div class="empty"><div class="ic"><svg width="28" height="28"><use href="#i-cal"/></svg></div><b>还没有球局</b><br><button class="sbtn p" style="flex:none" data-tab="disc">去发现</button></div>`+commHTML();return}
   const thisMonth=past.filter(c=>c.start.getMonth()===NOW.getMonth()&&c.start.getFullYear()===NOW.getFullYear()).length;
   const item=c=>{const st=stateOf(c),o=dOff(c.start),cls=c.past||c.status==='cancelled'?'past':st==='pending'?'pending':'';
     return `<div class="ti ${cls}"><div class="ti-date${o===0?' today':''}"><b>${c.start.getDate()}</b><span>${o===0?'今天':o===1?'明天':WD[c.start.getDay()]}</span></div><div class="ti-rail"><i></i></div>
@@ -112,7 +116,7 @@ function renderNotif(){
   $('#notifBody').innerHTML=seg+pushCardHTML()+(list.length?`<div class="pad"><div class="group">${list.map(n=>{const[t,b]=ntfText(n),f=U(n.from)||{name:'?',color:'#999'},p=n.kind==='request'?PARTS.find(p=>p.game_id===n.game_id&&p.user_id===n.from&&p.status!=='withdrawn'&&p.status!=='left'):null;
     const acts=p&&p.status==='pending'?`<div class="acts"><button class="sbtn p" data-a="approve" data-g="${n.game_id}" data-u="${n.from}">接受</button><button class="sbtn" data-sx="softNo" data-g="${n.game_id}" data-u="${n.from}">婉拒</button></div>`:p?`<div class="acts"><span class="pill ${p.status==='approved'?'p-green':'p-gray'}">${p.status==='approved'?'已接受':p.reason==='timeout'?'已过时间':p.reason==='full_auto'?'已满员':'已婉拒'}</span></div>`:'';
     return `<div class="ntf${n.read?'':' unread'}" ${n.invite_id&&n.kind!=='invite_accepted'?`data-iv="view" data-i="${n.invite_id}"`:`data-ntfo="${n.id}"`}>${nrAv(n,f)||`<span data-user="${f.id}">${av(f)}</span>`}<div class="nb"><b>${esc(t)}</b><p>${esc(b)}</p>${p&&p.message&&p.status==='pending'?`<q>“${esc(p.message)}”</q>`:''}${acts}</div><span class="tm">${ago(n.at)}</span></div>`}).join('')}</div></div>`
-    :`<div class="empty"><b>暂无通知</b></div>`);
+    :`<div class="empty"><div class="ic"><svg width="28" height="28"><use href="#i-bell"/></svg></div><b>暂无通知</b></div>`);
   setTimeout(()=>{list.forEach(n=>{if(!nrTodo(n))n.read=true});renderBadge()},1500);
 }
 

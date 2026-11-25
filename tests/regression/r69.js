@@ -14,7 +14,7 @@ const T=(n,ok,x='')=>console.log((ok?'PASS ':'FAIL ')+n,x);
  r=await w.evaluate(()=>({fx:!!document.querySelector('#bdgFx.new'),n:(document.querySelector('.bfx-n')||{}).textContent,m:(document.querySelector('.bfx-m')||{}).textContent,nx:(document.querySelector('.bfx-nx')||{}).textContent,seen:BDG[ME.id].ten.seen}));
  T(f+' after 好了: ceremony auto, once',r.fx&&r.n==='十场'&&r.seen&&/获得/.test(r.m)&&/半百/.test(r.nx),JSON.stringify(r));
  await w.waitForTimeout(900);await w.screenshot({path:`r69_${f}_2.png`});
- await w.click('[data-bfx="share"]');await w.waitForTimeout(1500);r=await w.evaluate(()=>({w:BSH.cv&&BSH.cv.width,pv:!!document.querySelector('#bshBox .sc-mo img')}));T(f+' poster generated',r.w===1080&&r.pv,JSON.stringify(r));await w.screenshot({path:`r69_${f}_3.png`});
+ await w.click('[data-bfx="share"]');await w.waitForSelector('#nbqs .sc-mo img',{timeout:15000}).catch(()=>{});r=await w.evaluate(()=>(async()=>{const im=document.querySelector('#nbqs .sc-mo img');await new Promise(r=>{if(!im||im.complete)return r();im.onload=im.onerror=()=>r()});return {w:im&&im.naturalWidth,pv:!!im}})());T(f+' poster generated',r.w===1080&&r.pv,JSON.stringify(r));await w.screenshot({path:`r69_${f}_3.png`});
  await w.evaluate(()=>{typeof closeSheet==='function'?closeSheet():closeModal()});await w.waitForTimeout(400);
  r=await w.evaluate(()=>{render();return new Promise(res=>setTimeout(()=>res(!!document.getElementById('bdgFx')),1000))});T(f+' not shown again',r===false);
  // 永久保留：把这局取消，徽章还在

@@ -21,7 +21,7 @@ for(const plat of ['PWA','Web']){const W=plat==='Web';
   await S('share_open',[['game_share_open',{game_id:'g1'}]],()=>click(`${W?'#colR':'#dNav'} [data-a="share"]`));
   if(!W){await S('sys_share',[['share_system',{game_id:'g1'}]],()=>click('[data-a="sysShare"]'));
     await S('poster_open',[['poster_open',{game_id:'g1'}]],()=>click('[data-a="poster"]'))}
-  await S('xhs_copy',[['share_xhs_copy',{game_id:'g1'}]],()=>click('[data-sx="xhsCopy"]'));
+  await S('xhs_copy',[['share_xhs_copy',{game_id:'g1'}]],async()=>{if(W)return click('[data-sx="xhsCopy"]');await pg.waitForFunction(()=>{const b=document.querySelector('[data-nbqs="go"]');return b&&!b.disabled},null,{timeout:20000});await click('[data-nbqs="go"]')});
   await close();
   // 详情：加入日历（PWA 按钮没有 data-g，回退到当前详情）
   await js(W=>{const p=PARTS.find(p=>p.game_id==='g6'&&p.user_id==='jason');setWho('jason',true);AN.ctx='list';W?select('g6'):openDetail('g6')},W);await wait(300);
