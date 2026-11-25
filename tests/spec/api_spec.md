@@ -102,7 +102,7 @@
 - `GET /api/venues`：全部启用球场（`id, name, short_name, suburb, surfaces, courts, lights, indoor, booking_url, lat, lng`），匿名可读，`Cache-Control: public, max-age=300`。
 - `GET /api/games/mine`：我发起或参加的球局（近 60 天，≤ 200）+ 参与者 + 相关球员卡 `{games, participants, profiles}`；需登录。
 - `GET /api/invites`：我收到 / 发出的邀约（待回应的 + 近 30 天，≤ 100）+ 球员卡 `{invites, profiles}`；需登录。
-- `GET /api/profile?id=<uuid>` · `GET /api/profiles?ids=<uuid,…≤ 50>`：别人的公开球员卡（只含 `public_profiles` 的列）；需登录；`id` 不合法 400 `bad_id`，找不到 404 `not_found`。
+- `GET /api/profile?id=<uuid>` · `GET /api/profiles?ids=<uuid,…≤ 50>`：别人的公开球员卡（只含 `public_profiles` 的列）；需登录；`/api/profile` 的 `id` 不合法 400 `bad_id`、找不到 404 `not_found`；`/api/profiles` 的 `ids` 为空 / 超 50 个 / 含非法 uuid 一律 422 `invalid`。
 - `DELETE /api/games/:id/noshow`：撤回自己标的「没来」，见 §7 `POST /api/games/:id/noshow`。
 - `POST /api/threads {user_id | game_id}`（二选一）：打开私信 / 球局群聊，返回 `{id}`；`POST /api/threads/:id/read`：标记已读（不在对话里 = 404）。
 - `POST /api/buddies/requests/:id/ignore`：忽略球友申请（与 accept 对称，返回 `{status}`），见 §6 球友。

@@ -32,6 +32,7 @@ const matches = (method, p) => BE.some(k => { const [m, pt] = k.split(' '); if (
 T(`后端路由表解析到 ${BE.length} 条`, BE.length >= 90, BE.length);
 
 // ---- ① 前台调用 → 后端 ----
+// 范围：只扫 net./n. 加字面量开头的调用；直接 fetch('/api/…')（manifest / switches / push / events / city-waitlist 等 5 处）和变量拼的路径不在内（漏报，不会误报）
 // 取调用的第一个参数：按引号 / 反引号 / + 拼接读到顶层逗号或右括号为止；非字面量部分（变量、函数调用）换成 :x
 function firstArg(t, i) { let o = '', d = 0;
   for (; i < t.length; i++) { const c = t[i];
