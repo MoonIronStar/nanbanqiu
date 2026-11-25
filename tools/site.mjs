@@ -25,6 +25,7 @@ export const FILES = {
   'admin.html': '南伴球_后台.html',
   'privacy.html': 'privacy.html',
   'terms.html': 'terms.html',
+  'lab/file-menu3.html': 'tools/lab/file-menu3.html',
   'lab/file-menu2.html': 'tools/lab/file-menu2.html',
   'lab/file-menu.html': 'tools/lab/file-menu.html',   // 临时实验页（11-25 iOS 文件菜单黑框）：只在 lab-ios-file-menu 分支，结论出来后整分支删，不合进 main
   // Service Worker（推送订阅要用；根路径 /sw.js，范围整个网站）
