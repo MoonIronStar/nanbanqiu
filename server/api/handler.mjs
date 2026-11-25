@@ -613,7 +613,7 @@ const ROUTES = {
         values ($1,$2,$3,$4,$5,$6,coalesce($7,'letter'),$8,coalesce($9,'paper'),coalesce($10,'court')) returning id`,
         [w.sub, phone, nick, li ? li.toUpperCase() : null, utr, b.utr_estimated === true, str(b.avatar_kind), str(b.avatar_animal), str(b.avatar_color), str(b.card_theme)])).rows[0].id) }
     catch (e) { if (e.code === '23505') { const ex = await d.db.asService(async q => (await q('select id from users where auth_id = $1', [w.sub])).rows[0]?.id); if (!ex) return send(409, { error: 'phone_taken' }); id = ex } else throw e }
-    const user = await d.db.asUser(id, async q => { await q('select api_consent_accept(true)'); return (await q(`select ${ME_SEL} from users where id = nbq_uid()`)).rows[0] });
+    const user = await d.db.asUser(id, async q => { await q('select api_consent_accept(true)'); if (b.pact === true) await q('select api_pact_accept()'); return (await q(`select ${ME_SEL} from users where id = nbq_uid()`)).rows[0] });
     return send(200, { registered: true, user });
   },
 };

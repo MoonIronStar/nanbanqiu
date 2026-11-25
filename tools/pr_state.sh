@@ -9,6 +9,12 @@ PR="${1:?用法：bash tools/pr_state.sh <PR号> status|ready|draft}"; ACT="${2:
 read -r HEAD DRAFT STATE MERGED SHA < <(gh api "repos/$R/pulls/$PR" --jq '[.head.ref,.draft,.state,.merged,.head.sha[0:7]]|@tsv')
 if gh api "repos/$R/git/ref/heads/$HEAD" --silent 2>/dev/null; then BR=在; else BR=已不在; fi
 echo "PR #$PR 分支 $HEAD（远端$BR）｜ 头提交 $SHA ｜ 草稿=$DRAFT ｜ $STATE 已合并=$MERGED ｜ 当前检出分支 $(git rev-parse --abbrev-ref HEAD)"
+# 11-25：开着的 PR 顺带报「落后 main 几个提交、缺哪些 PR」——预览里看不到刚合并的东西，多半是分支切早了
+if [ "$STATE" = open ]; then
+  BEHIND=$(gh api "repos/$R/compare/main...$HEAD" --jq .behind_by 2>/dev/null || echo 0)
+  MISS=""; [ "${BEHIND:-0}" -gt 0 ] && MISS=$(gh api "repos/$R/compare/$HEAD...main" --jq '.commits[].commit.message|split("\n")[0]' 2>/dev/null || true)
+  node "$(dirname "$0")/lib/behind_main.mjs" "${BEHIND:-0}" "$MISS"
+fi
 # 向人汇报 PR / 分支现状（在不在、合没合、最新提交号）之前跑 status，数字从这里抄，不凭记忆、不转述别的脚本的提示（11-12：误报「分支没删掉」「最新提交 616ae0b」两次都是没核对）
 [ "$ACT" = status ] && exit 0
 if [ "$ACT" = mine ]; then

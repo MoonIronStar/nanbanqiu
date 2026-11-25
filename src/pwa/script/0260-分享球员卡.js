@@ -31,8 +31,10 @@ function openLocSheet(){LOC.asked=true;nbqLocSave();
   <button class="btn btn-p" data-a="locAllow">允许</button><div style="height:8px"></div><button class="btn btn-s" data-a="locPick">暂不</button>`)}
 const nbqLocSave=()=>{try{localStorage.setItem('nbq_loc',JSON.stringify({city:CITY.slug,lat:LOC.lat,lng:LOC.lng,label:LOC.label,source:LOC.source}))}catch(e){}};
 function setLoc(lat,lng,label,source){LOC={...LOC,lat,lng,label,source,asked:true};nbqLocSave();if(MAP.lf)MAP.lf.setView([lat,lng],12);render()}
-function fallbackLoc(msg){const v=ME&&myClubIds().length?VEN[myClubIds()[0]]:null;if(v){setLoc(v.lat,v.lng,v.short,'club');toast(msg+'，以 '+v.short+' 为中心')}else{setLoc(CITY.lat,CITY.lng,CITY.center,'default');toast(msg+'，以 '+CITY.center+' 为中心')}}
-function requestLocation(){closeSheet();nbqGeoFix((lat,lng,b)=>{setLoc(lat,lng,b.name,'gps');toast('已定位到 '+b.name)},r=>fallbackLoc(r==='nogeo'?'无法获取位置':r==='far'?'你目前不在'+CITY.zh+'附近':'未获得位置权限'))}
+// 取位置失败的回退：已有真实位置（定位 / 手选 / 主 Club）就保留，只提示；还没有才回到「我的 Club 或城市中心」（11-26：以前一律覆盖，手选的位置也被盖成 CBD）
+function fallbackLoc(msg){if(vpHere()){LOC={...LOC,asked:true};nbqLocSave();toast(msg+'，仍按「'+LOC.label+'」附近排');render();return}
+  const v=ME&&myClubIds().length?VEN[myClubIds()[0]]:null;if(v){setLoc(v.lat,v.lng,v.short,'club');toast(msg+'，以 '+v.short+' 为中心')}else{setLoc(CITY.lat,CITY.lng,CITY.center,'default');toast(msg+'，以 '+CITY.center+' 为中心')}}
+function requestLocation(){closeSheet();nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps');toast('已定位到 '+b.name+geoCoarse(acc))},r=>r==='unavailable'?locNoFix(geoWhy(r)):fallbackLoc(geoWhy(r)))}
 /* 已授权过位置才在后台悄悄更新；没授权不弹任何提示（iPhone 桌面 App 每次启动都弹的根源） */
 function nbqLocQuiet(){try{if(LOC.source!=='gps'||!navigator.permissions||!navigator.geolocation)return;navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state!=='granted')return;nbqGeoFix((lat,lng,b)=>setLoc(lat,lng,b.name,'gps'),()=>{})}).catch(()=>{})}catch(e){}}
 setTimeout(nbqLocQuiet,1500);
@@ -92,7 +94,7 @@ function openApply(id){APPLY_ETA=0;const c=api.get(id),h=c.host,gap=ME.ntrp<c.nt
 function openApplied(id){const c=api.get(id);
   const card=ENV==='wechat'?`<button class="btn btn-p" data-a="wxguide">在浏览器打开，接收通知</button><p class="fine" style="margin:6px 0 4px">微信内无法推送通知</p>`
     :ENV==='safari'?(a2hsAdded()?`<p class="fine" style="margin:6px 0 4px">从桌面的南伴球图标打开，就能收到回复提醒</p>`:`<button class="btn btn-p" data-a="a2hs">${a2n('添加到主屏幕，接收通知',iosPushOk()?'放到桌面，不错过回复':'放到桌面，所有球局一眼看到')}</button>`):PUSH.enabled?'':`<button class="btn btn-p" data-a="enablePush">开启通知</button>`;
-  openSheet(`<div class="center"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-check"/></svg></div><div class="sh-t">申请已发送</div><p class="sh-s">${esc(c.host.name)} 确认后${NOTIFY_WHERE()}</p></div>${card}${emAskHTML(false)}<div style="height:8px"></div><button class="btn btn-s" data-a="close">好的</button>`)}
+  openSheet(`<div class="center"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-check"/></svg></div><div class="sh-t">申请已发送</div><p class="sh-s">${esc(c.host.name)} 确认后${NOTIFY_WHERE()}</p></div>${card}${emAskHTML(false)}<div style="height:8px"></div><button class="btn ${/btn-p/.test(card)?'btn-link w100':'btn-p'}" data-a="close">好的</button>`)}
 function openLeave(id){const c=api.get(id),appr=c.mine==='approved';
   openSheet(`<div class="sh-t">${appr?'取消参加？':'撤回申请？'}</div><p class="sh-s">${appr?`${esc(c.host.name)} 会收到通知，名额会重新开放。${ugLeaveTxt(c)}`:'撤回后可以重新申请。'}</p>
   <button class="btn btn-d" data-a="doLeave" data-g="${id}">${appr?'取消参加':'撤回申请'}</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">再想想</button>`)}

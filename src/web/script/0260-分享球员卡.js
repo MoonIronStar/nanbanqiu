@@ -9,7 +9,7 @@ function openBlock(uid){const u=U(uid);openModal(`<div class="m-b"><div class="m
 function openBlocklist(){const l=[...ME.blocked].map(U);openModal(`<div class="m-b"><div class="m-t">屏蔽名单</div>
   ${l.length?l.map(u=>`<div class="cp">${av(u)}<span class="v"><b>${esc(u.name)}</b><small>UTR ${f1(u.ntrp)}</small></span><button class="btn btn-o btn-sm" data-a="unblock" data-u="${u.id}">解除</button></div>`).join(''):'<div class="empty" style="padding:28px"><div class="ic"><svg width="28" height="28"><use href="#i-ban"/></svg></div><b>名单是空的</b></div>'}</div>`,'sm')}
 function reportMail(uid){const u=uid?U(uid):null;return `mailto:safety@nanbanqiu.app?subject=${encodeURIComponent(u?`举报用户：${u.name}（${u.id}）`:'举报 / 安全问题')}&body=${encodeURIComponent('请描述发生了什么（时间、球局、经过），可附截图：\n\n')}`}
-function openSafety(){openModal(`<div class="m-b"><div class="bigic" style="background:var(--gss);color:var(--g)"><svg><use href="#i-shield"/></svg></div><div class="m-t center">安全约球</div><p class="m-s center">南伴球的球友都来自社区，我们也希望每一次见面都安心</p>
+function openSafety(){openModal(`<div class="m-b"><div class="bigic" style="background:var(--gss);color:var(--g)"><svg><use href="#i-shield"/></svg></div><div class="m-t center">安全约球</div>
   ${pactHTML(false)}<div class="pact-t2">见面安全</div><ul class="tips">
     <li><i>🏟</i><div>在公开球场见面<small>第一次约球选白天或灯光充足的时段，不去私人住所</small></div></li>
     <li><i>📍</i><div>把球局链接发给朋友或家人<small>让他们知道你在哪、和谁打球</small></div></li>
@@ -23,7 +23,7 @@ function openContact(){openModal(`<div class="m-b"><div class="m-t">联系我们
   <a href="mailto:hello@nanbanqiu.app?subject=${encodeURIComponent('南伴球反馈')}"><span style="font-size:22px">💬</span><span><b>建议与反馈</b><small>功能建议、Bug、球场信息更正</small></span><span class="e">hello@nanbanqiu.app</span></a>
   <a href="mailto:club@nanbanqiu.app?subject=${encodeURIComponent('Club 合作')}"><span style="font-size:22px">🏟</span><span><b>Club / 球场合作</b><small>场地优惠、活动合作</small></span><span class="e">club@nanbanqiu.app</span></a></div>
   <p class="fine">写明对方昵称、球局时间和经过</p></div>`,'md')}
-function openCommunity(){openModal(`<div class="m-b center"><div class="bigic" style="background:#E7F7EC;color:#07C160"><svg><use href="#i-wx"/></svg></div><div class="m-t">加南伴球小助手，进球友群</div><p class="m-s">扫码加小助手，备注「南伴球」，拉你进群</p><div class="qr" id="cqr"></div><p class="fine">有想法也欢迎在群里告诉我们 🙌</p></div>`,'sm');qr($('#cqr'),'https://nanbanqiu.app/'+CITY.slug+'/community')}
+function openCommunity(){openModal(`<div class="m-b center"><div class="bigic" style="background:#E7F7EC;color:#07C160"><svg><use href="#i-wx"/></svg></div><div class="m-t">加南伴球小助手，进球友群</div><p class="m-s">扫码加小助手，备注「南伴球」，拉你进群</p><div class="qr" id="cqr"></div></div>`,'sm');qr($('#cqr'),'https://nanbanqiu.app/'+CITY.slug+'/community')}
 
 /* 登录 */
 let AUTH={next:null,phone:'',cc:'+61',t:0},NP={ntrp:3.0,clubs:[]};
@@ -51,8 +51,8 @@ function openApply(id){APPLY_ETA=0;const c=api.get(id),h=c.host,gap=ME.ntrp<c.nt
   ${etaChips(c)}
   ${gap?`<div class="warn">你的水平 ${f1(ME.ntrp)} 与要求 ${lvl(c)} 有差距，可能不会通过。</div>`:''}
   <div style="height:16px"></div><button class="btn btn-p w100" data-a="doApply" data-g="${id}">发送申请</button></div>`,'md')}
-function openApplied(id){const c=api.get(id);openModal(`<div class="m-b center"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-check"/></svg></div><div class="m-t">申请已发送</div><p class="m-s">${esc(c.host.name)} 确认后${NOTIFY_WHERE()}</p>
-  ${nrWebCard()}${emAskHTML(false)}<div style="height:8px"></div><button class="btn btn-s w100" data-a="closeModal">好的</button></div>`,'sm')}
+function openApplied(id){const c=api.get(id),nrc=nrWebCard();openModal(`<div class="m-b center"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-check"/></svg></div><div class="m-t">申请已发送</div><p class="m-s">${esc(c.host.name)} 确认后${NOTIFY_WHERE()}</p>
+  ${nrc}${emAskHTML(false)}<div style="height:8px"></div><button class="btn ${/btn-p/.test(nrc)?'btn-link':'btn-p'} w100" data-a="closeModal">好的</button></div>`,'sm')}
 function openLeave(id){const c=api.get(id),appr=c.mine==='approved';openModal(`<div class="m-b"><div class="m-t">${appr?'取消参加？':'撤回申请？'}</div><p class="m-s">${appr?`${esc(c.host.name)} 会收到通知，名额会重新开放。${ugLeaveTxt(c)}`:'撤回后可以重新申请。'}</p>
   <div class="row2"><button class="btn btn-s" data-a="closeModal">再想想</button><button class="btn btn-d" data-a="doLeave" data-g="${id}">${appr?'取消参加':'撤回申请'}</button></div></div>`,'sm')}
 function openCancelGame(id){const c=api.get(id),n=c.appr.length-1+c.pend.length;openModal(`<div class="m-b"><div class="m-t">取消这个球局？</div><p class="m-s">${n?`${n} 位球友会收到通知。`:'还没有球友加入。'}</p>
@@ -112,8 +112,10 @@ function enablePush(){toast('提醒只推送到手机，用手机打开南伴球
 /* 位置 */
 const nbqLocSave=()=>{try{localStorage.setItem('nbq_loc',JSON.stringify({city:CITY.slug,lat:LOC.lat,lng:LOC.lng,label:LOC.label,source:LOC.source}))}catch(e){}};
 function setLoc(lat,lng,label,source){LOC={...LOC,lat,lng,label,source,asked:true};nbqLocSave();if(MAP.lf)MAP.lf.setView([lat,lng],12);render()}
-function fallbackLoc(msg){const v=ME&&myClubIds().length?VEN[myClubIds()[0]]:null;if(v){setLoc(v.lat,v.lng,v.short,'club');toast(msg+'，以 '+v.short+' 为中心')}else{setLoc(CITY.lat,CITY.lng,CITY.center,'default');toast(msg+'，以 '+CITY.center+' 为中心')}}
-function requestLocation(){closeModal();nbqGeoFix((lat,lng,b)=>{setLoc(lat,lng,b.name,'gps');toast('已定位到 '+b.name)},r=>fallbackLoc(r==='nogeo'?'无法获取位置':r==='far'?'你目前不在'+CITY.zh+'附近':'未获得位置权限'))}
+// 取位置失败的回退：已有真实位置（定位 / 手选 / 主 Club）就保留，只提示；还没有才回到「我的 Club 或城市中心」（11-26：以前一律覆盖，手选的位置也被盖成 CBD）
+function fallbackLoc(msg){if(vpHere()){LOC={...LOC,asked:true};nbqLocSave();toast(msg+'，仍按「'+LOC.label+'」附近排');render();return}
+  const v=ME&&myClubIds().length?VEN[myClubIds()[0]]:null;if(v){setLoc(v.lat,v.lng,v.short,'club');toast(msg+'，以 '+v.short+' 为中心')}else{setLoc(CITY.lat,CITY.lng,CITY.center,'default');toast(msg+'，以 '+CITY.center+' 为中心')}}
+function requestLocation(){closeModal();nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps');toast('已定位到 '+b.name+geoCoarse(acc))},r=>r==='unavailable'?locNoFix(geoWhy(r)):fallbackLoc(geoWhy(r)))}
 /* 已授权过位置才在后台悄悄更新；没授权不弹任何提示（iPhone 桌面 App 每次启动都弹的根源） */
 function nbqLocQuiet(){try{if(LOC.source!=='gps'||!navigator.permissions||!navigator.geolocation)return;navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state!=='granted')return;nbqGeoFix((lat,lng,b)=>setLoc(lat,lng,b.name,'gps'),()=>{})}).catch(()=>{})}catch(e){}}
 setTimeout(nbqLocQuiet,1500);

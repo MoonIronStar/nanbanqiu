@@ -8527,3 +8527,19 @@ insert into schema_migrations(version) values ('20261128_xhs_funnel') on conflic
 update users set avatar_kind = 'letter', avatar_animal = null
  where avatar_animal in ('turtle', 'hedgehog', 'roo', 'swallow', 'bee');
 insert into schema_migrations(version) values ('20261129_avatar_animal_trim') on conflict do nothing;
+
+-- 女生局的「读」也要在数据库里拦（女生安全）：本段与 server/migrations/20261130_women_read_gate.sql 一致。
+create or replace function game_readable(p_game uuid, p_uid uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select game_visible(p_game, p_uid) and exists (select 1 from games g where g.id = p_game and (
+           not ('women' = any(g.tags))
+        or g.host_id = p_uid
+        or exists (select 1 from game_participants p where p.game_id = g.id and p.user_id = p_uid)
+        or exists (select 1 from users u where u.id = p_uid and u.gender = 'f' and not u.gender_review and u.status not in ('review','banned','deleted'))))
+$$;
+revoke execute on function game_readable(uuid, uuid) from public;
+grant execute on function game_readable(uuid, uuid) to nbq_user, nbq_service, nbq_admin;
+create or replace view api_game_cards as select * from game_cards where game_readable(id, nbq_uid());
+grant select on api_game_cards to nbq_user;
+drop policy if exists g_read on games;
+create policy g_read on games for select to nbq_user using (game_readable(id, nbq_uid()));
+insert into schema_migrations(version) values ('20261130_women_read_gate') on conflict do nothing;

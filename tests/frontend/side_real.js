@@ -180,6 +180,7 @@ const { U, NOW } = M;
   await SRQ('.compose', "(window.__phRm = [], new MutationObserver(m => m.forEach(x => x.removedNodes.forEach(n => n.classList && n.classList.contains('ph1') && window.__phRm.push(n.dataset.u)))).observe(r.querySelector('.phs'), { childList: true }), 1)");
   await pg.setInputFiles('#sbHost >> [data-cfile]', [{ name: 'a.jpg', mimeType: 'image/jpeg', buffer: jpg }]); await pg.settle(3000);
   T('P4b：一张图传完（b / t / full 各一个 PUT），格子里有缩略图、没有「重试」', S.putN === 3 && await SRQ('.compose', "r.querySelectorAll('.ph1 img').length === 1 && !r.querySelector('[data-pr]') && !r.querySelector('.phst')"), [S.putN, S.log]);
+  T('#677 ②：照片是 148×188 圆角 16 的横排卡片，✕ 在右上角，容器可横滑', await SRQ('.compose', "(() => { const c = r.querySelector('.ph1[data-u]'), b = c.getBoundingClientRect(), x = r.querySelector('.ph1[data-u] .phx').getBoundingClientRect(), p = r.querySelector('.phs'), cs = getComputedStyle(c); return Math.round(b.width) === 148 && Math.round(b.height) === 188 && cs.borderTopLeftRadius === '16px' && x.right <= b.right && x.top >= b.top && x.left > b.left + b.width / 2 && getComputedStyle(p).overflowX === 'auto' && getComputedStyle(p).flexWrap === 'nowrap' })()"));
   T('P4b：上传进度 / 状态变化不重建缩略图格子（否则每格重播入场动画、图重载 = 真机闪三下）', await E(() => window.__phRm.length === 0), await E(() => window.__phRm));
   // 打字时：只留 取消 / 发布 + 输入框，底栏（照片 / 球场 / 设置）收起，输入框在可视区内；失焦后底栏回来
   // 聚焦前后版面必须一模一样（11-19：聚焦时收起相机框 / 缩缩略图，输入区上下跳 = 用户眼里的「抖动」）；底栏仍显示
@@ -219,9 +220,13 @@ const { U, NOW } = M;
     T('乐观图块：发布被拒 → 撤回条收起', await E(() => !document.querySelector('#sbHost').shadowRoot.querySelector('.undo.show')));
     const cache = await pg.evaluate(() => (localStorage.getItem('nbq_sb_feed') || '').includes('blob:'));
     T('乐观图块：本地 blob 图地址不会写进 nbq_sb_feed 缓存', !cache);
-    const me0 = await E(() => ME.id); S.postDelay = 4000; await pubPhoto(); await pg.settle(500);
-    await E(() => { ME = { ...ME, id: '99999999-9999-4999-8999-999999999999' } }); await pg.settle(3600);
-    const sw = await pg.evaluate(OPT); S.postDelay = 0; await pg.settle(3500);
+    const me0 = await E(() => ME.id); S.postDelay = 9000; await pubPhoto(); await pg.settle(500);
+    await E(() => { ME = { ...ME, id: '99999999-9999-4999-8999-999999999999' } });
+    // 产品每 3 秒轮询一次才发现换了账号（rlBoot 的 setInterval）；原来固定等 3.6 秒，余量只有 0.6 秒，CI 慢时偶发红（#680 #667）。
+    // 改成最多等 7.5 秒、等到临时块没了就往下走；发布请求拖到 9 秒，保证等的这段时间里请求还没回来——
+    // 临时块只可能是被「换账号清理」清掉的，不会是请求结束顺带清掉的（把清理那行注释掉，这条必须红）。
+    await until(async () => (await pg.evaluate(OPT)).tmp === 0, 25);
+    const sw = await pg.evaluate(OPT); S.postDelay = 0; await pg.settle(6500);
     T('乐观图块：换账号 → 上个账号还在发送的临时块被清掉，不串到新账号', sw.tmp === 0, sw);
     await E(id => { ME = { ...ME, id } }, me0).catch(() => { }); }
   // #450：别人发的真照片帖，列表要画成带图的卡片（x.pic 是列表卡片的开关；只设 pics 时列表退成纯文字，点开详情才有图）

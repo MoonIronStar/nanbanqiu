@@ -32,15 +32,16 @@ T('nbqIntroIsNew：第一次显示 13 天前 → 新用户', ctx.nbqIntroIsNew({
 T('nbqIntroIsNew：第一次显示 15 天前 → 老用户', ctx.nbqIntroIsNew({ first: now - 15 * DAY }, now) === false);
 // 开关按环境（#203，11-13 正式站打开）：把 0502 的 NBQ_INTRO 放进沙盒，按 NBQ_ENV 逐个核对
 { const src = fs.readFileSync(path.join(DIR, 'src/shared/script/0502-首页引导条.js'), 'utf8');
-  const i = src.indexOf('const NBQ_INTRO='), j = src.indexOf('})();', i) + 5;
-  const on = (env, ff) => { const c = vm.createContext({ NBQ_ENV: env, localStorage: { getItem: k => k === 'nbq_ff_intro' ? ff : null }, location: { hash: '', pathname: '/' } });
+  const i = src.indexOf('const NBQ_INTRO_ON='), j = src.indexOf('})();', i) + 5;
+  const on = (env, ff, off) => { const c = vm.createContext({ nbqFF: (k, v) => !!v && !off, NBQ_ENV: env, localStorage: { getItem: k => k === 'nbq_ff_intro' ? ff : null }, location: { hash: '', pathname: '/' } });
     vm.runInContext(src.slice(i, j) + ';this.r=NBQ_INTRO.on', c); return c.r };
-  const force = (env, search) => { const c = vm.createContext({ NBQ_ENV: env, localStorage: { getItem: () => null }, location: { hash: '', pathname: '/', search } });
+  const force = (env, search) => { const c = vm.createContext({ nbqFF: (k, v) => v, NBQ_ENV: env, localStorage: { getItem: () => null }, location: { hash: '', pathname: '/', search } });
     vm.runInContext(src.slice(i, j) + ';this.r=NBQ_INTRO.force', c); return c.r };
   T('开关：源码里找得到 NBQ_INTRO', i > 0 && j > i);
   for (const e of ['prod', 'staging', 'preview']) T('开关：' + e + ' 默认开', on(e, null) === true);
   T('开关：本地 / 测试域名（none）默认关', on('none', null) === false);
   T('开关：本地设 nbq_ff_intro=1 打开', on('none', '1') === true);
+  T('开关：后台远程熄灭（off_intro，#602）→ 关，正式站也一样', on('prod', null, true) === false && on('none', '1', true) === false);
   T('?intro=1：预览 / 本地有效', force('staging', '?intro=1') === true && force('preview', '?a=1&intro=1') === true && force('none', '?intro=1') === true);
   T('?intro=1：正式站无效', force('prod', '?intro=1') === false);
   T('没带 ?intro=1 或值不是 1：不强制', force('staging', '') === false && force('staging', '?intro=10') === false && force('staging', '?intro=0') === false);

@@ -17,8 +17,8 @@ const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].s
 // ① 功能开关：登记的「正式站默认值」必须等于代码实际求值（NBQ_ENV=prod、本机没有任何覆盖）
 const flags = {};
 for (const m of ALL.matchAll(/^\s*const (NBQ_[A-Z0-9_]+_ON)=(.*);\s*$/gm)) { try { flags[m[1]] = !!vm.runInNewContext(m[2], { NBQ_ENV: 'prod', localStorage: { getItem: () => null }, nbqFF: (k, v) => v }) } catch (e) { flags[m[1]] = 'ERR ' + e.message } }
-for (const m of ALL.matchAll(/sbFlag\('(NBQ_[A-Z0-9_]+_ON)',(true|false)\)/g)) flags[m[1]] = m[2] === 'true';
-const declared = new Set([...ALL.matchAll(/(?:const|let|var)\s+(NBQ_[A-Z0-9_]+_ON)\b|window\.(NBQ_[A-Z0-9_]+_ON)\s*=[^=]|sbFlag\('(NBQ_[A-Z0-9_]+_ON)'/g)].map(m => m[1] || m[2] || m[3]));   // 不管写在哪一行，只要出现声明就必须登记
+for (const m of ALL.matchAll(/sbFlag\('(NBQ_[A-Z0-9_]+)',(true|false)\)/g)) flags[m[1]] = m[2] === 'true';   // 场边开关不一定以 _ON 结尾（NBQ_SB_PHOTO_POST，#603）：按 sbFlag 调用认，不按后缀认
+const declared = new Set([...ALL.matchAll(/(?:const|let|var)\s+(NBQ_[A-Z0-9_]+_ON)\b|window\.(NBQ_[A-Z0-9_]+_ON)\s*=[^=]|sbFlag\('(NBQ_[A-Z0-9_]+)'/g)].map(m => m[1] || m[2] || m[3]));   // 不管写在哪一行，只要出现声明就必须登记
 // ③ 远程熄灭（ADR 0017）：登记的开关在前台都走同一个求值入口 nbqFF（本地值 AND 未被远程关；读不到按没关）
 for (const m of ALL.matchAll(/^\s*const (NBQ_[A-Z0-9_]+_ON)=(.*);\s*$/gm)) T(`③ 开关 ${m[1]} 走 nbqFF`, m[2].startsWith(`nbqFF('${m[1]}',`), m[2].slice(0, 60));
 T('③ sbFlag（场边开关）走 nbqFF', /const sbFlag=[^\n]*nbqFF\(k,/.test(ALL));
@@ -79,6 +79,20 @@ T('③ stampBuild：有构建号才打戳，没有就原样', site.stampBuild('<
 { const s = makeSW(['nbq-v1', 'other']); const V = SW.match(/const VERSION = '([^']+)'/)[1]; s.dels.length = 0; const s2 = makeSW([V, 'nbq-v1', 'other']);
   await s2.run('install', {}); await s2.run('activate', {});
   T('③ SW：安装即 skipWaiting、激活即 claim；只清掉名字不等于当前版本的缓存', s2.st.skip === 1 && s2.st.claim === 1 && same(s2.dels, ['nbq-v1', 'other']) && !s2.dels.includes(V), [s2.st, s2.dels]); }
+// ③ 自毁 SW（#509）：应急用的 docs/应急/sw_selfdestruct.js 在假 SW 环境里清光缓存、注销、不碰存储、不会无限刷新
+{ const SD = rd('docs/应急/sw_selfdestruct.js'), mkSD = keys => { const L = {}, st = { skip: 0, unreg: 0, nav: [], dels: [] };
+    const self = { addEventListener: (t, f) => { L[t] = f }, skipWaiting: () => { st.skip++ }, registration: { unregister: async () => { st.unreg++; return true } },
+      clients: { matchAll: async () => [{ url: O + '/pwa.html', navigate: async u => { st.nav.push(u) } }] } };
+    vm.runInNewContext(SD, { self, Promise, caches: { keys: async () => keys, delete: async k => { st.dels.push(k); return true } } });
+    const run = async t => { let p; L[t]({ waitUntil: x => { p = x } }); await p }; return { L, st, run } };
+  const a = mkSD(['nbq-v8', 'other', 'x']); await a.run('install'); await a.run('activate');
+  T('③ 自毁 SW：安装即 skipWaiting；激活清光全部缓存（不留任何一个）并注销自己', a.st.skip === 1 && same(a.st.dels, ['nbq-v8', 'other', 'x']) && a.st.unreg === 1, a.st);
+  T('③ 自毁 SW：清掉缓存的这一次刷新页面（用户无需手动操作）', same(a.st.nav, [O + '/pwa.html']), a.st.nav);
+  const b = mkSD([]); await b.run('install'); await b.run('activate');
+  T('③ 自毁 SW：没有缓存可清（第二次注册）只注销、不刷新 = 不会无限刷新', b.st.unreg === 1 && b.st.nav.length === 0, b.st);
+  T('③ 自毁 SW：不拦截请求（没有 fetch / push 监听）', !('fetch' in a.L) && !('push' in a.L), Object.keys(a.L));
+  T('③ 自毁 SW：不碰 localStorage / sessionStorage / IndexedDB（登录不丢）', !/localStorage|sessionStorage|indexedDB/.test(SD.replace(/\/\*[\s\S]*?\*\//g, ''))); }
+T('③ 手册 §6：写明自毁 SW 触发条件与步骤（#509）', /自毁 SW/.test(MANUAL) && /docs\/应急\/sw_selfdestruct\.js/.test(MANUAL));
 T('③ 手册 §6：回滚后先暂停合并（开着自动部署，下一次 push main 会盖掉回滚，11-20 演练已证实）', /回滚后先暂停合并/.test(MANUAL));
 
 // ④ 状态与版本解耦
@@ -100,6 +114,8 @@ T('④ 全站不出现 localStorage / sessionStorage .clear() / deleteDatabase',
   e = env(S({ expires_at: NOW + 10, future_field: 1, own: true }), { s: 200, d: { access_token: 'AT2', refresh_token: 'RT2', expires_in: 3600, user: { id: 'u1', phone: '614' } } }); const r = await e.A.fresh();
   T('④ 登录态：快过期 + 带新字段 → 仍能续期，保留 uid、own 标记、换到新令牌', r && r.uid === 'u1' && r.access_token === 'AT2' && r.own === true && e.calls[0] === '/api/session/refresh', [r, e.calls]);
   e = env(S({ expires_at: NOW + 10 })); T('④ 登录态：续期时服务端 5xx 不清登录', (await e.A.fresh()) !== null && !!e.mem.nbq_sb);
+  for (const h of JSON.parse(rd('tests/spec/storage_history.json')).samples.filter(h => h.key === 'nbq_sb')) { e = env(JSON.stringify({ ...h.value, expires_at: NOW + 3600 })); const r = await e.A.fresh(); T(`④ 历史夹具 nbq_sb「${h.name}」读成已登录态、不发请求、不改写存储`, r && r.uid === h.value.uid && e.calls.length === 0, r) }
+  T('④ 历史夹具齐全：nbq_sb / nbq_ho / nbq_snap 各至少一条（只增不删；浏览器端读入见 frontend/upgrade_chain）', C.storage_protected.every(k => JSON.parse(rd('tests/spec/storage_history.json')).samples.some(h => h.key === k && h.value)));
   e = env('{坏掉的存储'); T('④ 登录态：存储被写坏不抛错、视为未登录', e.A.session() === null && (await e.A.fresh()) === null); }
 
 // ⑤ 可观察

@@ -195,12 +195,26 @@ const vpHere=()=>LOC&&LOC.source&&LOC.source!=='default'&&LOC.lat!=null?LOC:null
 const vpKm=v=>{const h=vpHere();return h?km(h,v):null};
 const vpFmt=d=>d<1?Math.max(10,Math.round(d*100)*10)+' m':d.toFixed(1)+' km';
 // 取位置的唯一入口（C，#365）：定位 → 不在本城就失败 → 取最近的区。requestLocation / nbqLocQuiet / vpLocate 共用，失败原因 nogeo / far / denied
+// 11-26 改（用户反馈：点「允许」后仍显示墨尔本 CBD）：失败原因分四类，不再把一切失败当成「没权限」——
+//   nogeo 浏览器不支持 · denied 用户拒绝（错误码 1）· unavailable 暂时取不到（超时 / 系统定位关着 / 信号差，错误码 2、3、其它）· far 不在本城。
+//   超时（3）自动用更长的时限重试一次；回调只处理第一个结果；浏览器一直不回调（如 Firefox 关掉授权框）60 秒后报 unavailable，之后真来了结果仍照常交给 ok。
+//   ok 多给第 4 个参数 accuracy（米，可能是 undefined）：IP / Wi‑Fi 粗定位常差几公里，调用方据此提示可手选区。
+const GEO_T1=10000,GEO_T2=25000,GEO_DOG=60000,GEO_COARSE=5000;
 function nbqGeoFix(ok,fail){if(!navigator.geolocation)return fail('nogeo');
-  navigator.geolocation.getCurrentPosition(p=>{const{latitude:lat,longitude:lng}=p.coords;if(km({lat,lng},CITY)>CITY.km+5)return fail('far');
-    let b=SUBURBS[0],d=1e9;SUBURBS.forEach(s=>{const x=km({lat,lng},s);if(x<d){d=x;b=s}});ok(lat,lng,b)},()=>fail('denied'),{timeout:8000,maximumAge:6e5})}
+  let done=false,told=false,dog=0;const stop=()=>{done=true;clearTimeout(dog)};
+  const good=p=>{if(done)return;stop();const{latitude:lat,longitude:lng,accuracy}=p.coords;if(km({lat,lng},CITY)>CITY.km+5)return fail('far');
+    let b=SUBURBS[0],d=1e9;SUBURBS.forEach(s=>{const x=km({lat,lng},s);if(x<d){d=x;b=s}});ok(lat,lng,b,accuracy)};
+  const go=(o,retry)=>navigator.geolocation.getCurrentPosition(good,e=>{if(done)return;const c=e&&e.code;
+    if(c===3&&retry)return go({timeout:GEO_T2,maximumAge:6e5},false);stop();const r=c===1?'denied':'unavailable';if(r==='denied'||!told)fail(r)},o);
+  dog=setTimeout(()=>{if(!done){told=true;fail('unavailable')}},GEO_DOG);go({timeout:GEO_T1,maximumAge:6e5},true)}
+// 失败文案（三处共用）；far 带城市名。取不到位置（unavailable）只提示、不改 LOC：用户已授权，别用「没权限」吓人，也别把手选过的位置盖掉
+const GEO_WHY={nogeo:'无法获取位置',denied:'未获得位置权限',unavailable:'暂时获取不到位置，稍后再试或手动选区'};
+const geoWhy=r=>r==='far'?'你目前不在'+CITY.zh+'附近':GEO_WHY[r]||GEO_WHY.unavailable;
+const geoCoarse=a=>a>GEO_COARSE?'（定位较粗略，约 '+Math.round(a/1000)+' km，可手动选区更准）':'';
+function locNoFix(msg){toast(msg+(vpHere()?'，仍按「'+LOC.label+'」附近排':''))}
 function vpLocate(done){const bad=m=>{toast(m);done(false)};
   nbqGeoFix((lat,lng,b)=>{LOC={...LOC,lat,lng,label:b.name,source:'gps',asked:true};nbqLocSave();done(true)},
-    r=>bad(r==='nogeo'?'无法获取位置':r==='far'?'你目前不在'+CITY.zh+'附近':'没获得位置权限，先按「'+LOC.label+'」附近排'))}
+    r=>bad(r==='nogeo'||r==='far'?geoWhy(r):r==='denied'?'没获得位置权限，先按「'+LOC.label+'」附近排':'暂时获取不到位置，先按「'+LOC.label+'」附近排'))}
 function vpList(a,f,theirs=[]){const q=(f.q||'').trim().toLowerCase(),pool=Object.values(VEN).filter(v=>!v.custom||v.owner===ME.id);
   // 每一行只显示两样：左边球场名，右边所在的区
   const row=v=>`<button class="vp-row${f.venue_id===v.id?' on':''}" data-${a}="pickVen" data-v="${v.id}"><span class="vp-t"><b>${esc(v.short)}</b></span><em>${esc(v.suburb)}${vpKm(v)==null?'':' · '+vpFmt(vpKm(v))}</em></button>`;
