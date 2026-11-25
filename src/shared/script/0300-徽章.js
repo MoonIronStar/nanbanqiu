@@ -6,7 +6,7 @@
  *   · 获得时：一条通知「获得新徽章「十场」」（22:00–08:00 顺延到早上）；下次打开时自动展示一次获得动画；
  *     赛后卡片顶部也会出现「解锁新徽章」；每枚徽章只庆祝一次
  *   · 展示：大号徽章、获得日期、多少球友拥有、离下一枚还差多少
- *   · 分享：一键生成分享图（朋友圈 / 小红书），附一段可以直接复制的文案
+ *   · 分享：一键生成分享图（微信 / 小红书），附一段可以直接复制的文案
  * 徽章墙上的任何一枚都可以点开：已获得的看日期并分享；没获得的看还差多少；别人的只看名称和获得日期。 */
 var BDG={},BDG_T=0,BDG_SHOWN=new Set();
 // 真实模式：「庆祝过」记在本机（刷新后不再重复弹）。服务端 user_badges 的读写还没接，接上前换设备会再庆祝一次
@@ -94,7 +94,7 @@ function bdgPoster(uid,code){const s=stats(uid),b=s.badges.find(x=>x.code===code
   return cv}
 const bdgText=(uid,code)=>{const b=stats(uid).badges.find(x=>x.code===code);return `在${CITY.zh}解锁了「${b.name}」徽章：${b.desc} 🎾\n#${CITY.tag} #网球搭子 #南伴球`};
 function bdgShare(uid,code){const cv=bdgPoster(uid,code),url=cv.toDataURL('image/png'),c=document.querySelector('#bdgFx .bfx-c');if(!c)return;
-  c.classList.add('poster');c.innerHTML=`<img class="bfx-img" src="${url}" alt="徽章分享图"><p class="bfx-tip">长按图片保存，或用下面的按钮</p>
+  c.classList.add('poster');c.innerHTML=`<img class="bfx-img" src="${url}" alt="徽章分享图">
     <div class="bfx-b"><button class="bfx-p" data-bfx="save" data-u="${uid}" data-c="${code}">保存图片</button><button class="bfx-s" data-bfx="copy" data-u="${uid}" data-c="${code}">复制文案</button><button class="bfx-l" data-bfx="close">完成</button></div>`;
   c._cv=cv}
 async function bdgSave(uid,code){const c=document.querySelector('#bdgFx .bfx-c'),cv=(c&&c._cv)||bdgPoster(uid,code),name=`南伴球-${code}.png`;

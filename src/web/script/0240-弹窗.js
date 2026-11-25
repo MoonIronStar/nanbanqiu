@@ -3,7 +3,7 @@
    判断「还是同一屏」：弹层已经开着，并且新旧内容的根元素 class 和标题文字都一样（换到别的屏标题不同，照旧从顶部开始）。 */
 const layerSig=el=>{const r=el.querySelector('.m-x')?el.querySelector('.m-x').nextElementSibling:el.firstElementChild;return r?r.className+'|'+((r.querySelector('b,.sh-t,h2,h3')||{}).textContent||''):''};
 function openModal(html,size='md'){UI.modalBack=null;const m=$('#modal'),was=$('#mbg').classList.contains('show'),sig0=was?layerSig(m):null,top0=m.scrollTop,dr0=was&&window.nbqDraftsTake?nbqDraftsTake(m):null;m.className='modal '+size;m.innerHTML=`<button class="m-x" data-a="closeModal">×</button>`+html;const same=sig0!==null&&sig0===layerSig(m);m.scrollTop=same?top0:0;if(same&&dr0)nbqDraftsPut(m,dr0);$('#mbg').classList.add('show')}
-function closeModal(){if(UI.modalBack){const f=UI.modalBack;UI.modalBack=null;f();return}$('#mbg').classList.remove('show')}
+function closeModal(){if(UI.modalBack){const f=UI.modalBack;UI.modalBack=null;f();return}sbaBlur();$('#mbg').classList.remove('show')}
 $('#mbg').addEventListener('mousedown',e=>{if(e.target.id==='mbg')closeModal()});
 
 /* 球员卡：自己 → 等级 / 徽章 / 积分规则；他人 → 屏蔽 / 举报 */
@@ -20,9 +20,9 @@ function openCard(uid){
       <div class="bdgrid">${s.badges.map(b=>`<div class="bd${b.got?'':' lock'}" title="${esc(b.desc)}" data-bdgd="${b.code}" data-u="${uid}"><div class="hx">${b.glyph}</div><b>${b.name}</b><span>${b.got?b.desc:b.val+'/'+b.target}</span>${b.got?'':`<div class="pg"><i style="width:${b.val/b.target*100}%"></i></div>`}</div>`).join('')}</div>
       ${JOURNEY_RULES}</div></div>`,'lg');
 }
-// 分享图：正面 + 背面（二维码，颜色 = 用户印色），轻微反向旋转
-function shareShot(uid){const u=U(uid);const front=playerCard(uid);
+// 分享图：正面 + 背面（二维码，颜色 = 用户印色），轻微反向旋转；ch = 渠道（moments / xhs），二维码链接带它，统计才分得清从哪发出去的
+function shareShot(uid,ch){const u=U(uid);const front=playerCard(uid);
   const base=front.slice(0,front.indexOf('<div class="pc-top">')).replace(/<svg class="court"[\s\S]*?<\/svg>/,'');
-  const back=base+`<div class="bk"><i class="q" data-qr="${esc(profileUrl(u,typeof SC!=='undefined'&&SC.to==='xhs'?'xhs':'moments'))}" style="color:${u.color}">${qrSVG(profileUrl(u,typeof SC!=='undefined'&&SC.to==='xhs'?'xhs':'moments'))}</i><div class="cta">扫码约我打球</div></div></div>`;
+  const back=base+`<div class="bk"><i class="q" data-qr="${esc(profileUrl(u,ch==='xhs'?'xhs':'moments'))}" style="color:${u.color}">${qrSVG(profileUrl(u,ch==='xhs'?'xhs':'moments'))}</i><div class="cta">扫码约我打球</div></div></div>`;
   return `<div class="shot"><div class="bw">${back}</div><div class="fw">${front}</div></div>`}
-const SHARE_OPEN=h=>openModal(`<div class="m-b">${h}</div>`,'sm');
+const SHARE_OPEN=h=>openModal(`<div class="m-b">${h}</div>`,'sm'),SHARE_VISIBLE=()=>$('#mbg').classList.contains('show');

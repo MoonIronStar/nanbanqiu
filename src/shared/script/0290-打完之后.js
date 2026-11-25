@@ -54,7 +54,6 @@ function rcRow(gid,uid){const u=U(uid);
   return `<div class="rc-p"><div class="rc-u">${av(u)}<div><b>${esc(u.name)}</b><small>UTR ${f1(u.ntrp)}</small></div></div>${rcSeg('data-rc',uid,opinOf(ME.id,uid),` data-g="${gid}"`)}</div>`}
 function rcHTML(gid){const g=GAMES.find(x=>x.id===gid),c=V(g),me=ME.id,a=AFTER[gid+'|'+me]||{},os=rcOthers(g,me),h=rcHero(g,me);
   return `<div class="uf rc" data-g="${gid}"><div class="rc-hero"><small>${relDay(c.start)} ${hm(c.start)} · ${esc(c.v.short)}</small><div class="rc-num">第 <b>${h.n}</b> 场</div><p>${h.hl}</p>${bdgRecapHTML()}</div>
-    <div class="rc-tip">顺手记一下，也可以直接关掉</div>
     <div class="rc-q">以后想多遇到吗？</div><div class="rc-l">${os.map(u=>rcRow(gid,u)).join('')}</div>
     <div class="rc-q">这局对你来说</div><div class="rc-seg rc-feel">${[['hard','偏难'],['ok','刚好'],['easy','偏轻松']].map(([k,l])=>`<button data-rc="feel" data-g="${gid}" data-v="${k}" class="${a.feel===k?'on':''}">${l}</button>`).join('')}</div>
     <p class="rc-priv">只影响你自己看到的推荐，对方不会知道，也不会收到任何通知</p>
