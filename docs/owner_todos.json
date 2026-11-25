@@ -4,6 +4,7 @@
   "items": [
     {"id": "digests-migration", "title": "两库执行 20261126_digests.sql", "blocks": "#579", "verify": {"kind": "migration", "file": "20261126_digests.sql"}},
     {"id": "digest-admin-migration", "title": "两库执行 20261127_digest_admin.sql（每日海报后台页；先正式库再合并 PR 6）", "blocks": "PR 6（#567）", "verify": {"kind": "migration", "file": "20261127_digest_admin.sql"}},
+    {"id": "women-read-gate-migration", "title": "两库执行 20261130_women_read_gate.sql（女生局读取在库里拦；先 staging 再正式库，之后才合并 PR）", "blocks": "女生局读取修复 PR", "verify": {"kind": "migration", "file": "20261130_women_read_gate.sql"}},
     {"id": "off-switches-migration", "title": "两库执行 20261125_off_switches.sql", "verify": {"kind": "migration", "file": "20261125_off_switches.sql"}},
     {"id": "digest-r2-bucket", "title": "Cloudflare 建私有桶 nbq-digests", "blocks": "#579", "verify": {"kind": "probe", "keys": ["r2.digests_bucket"]}},
     {"id": "digest-gh-secrets", "title": "仓库 Secrets：R2_ENDPOINT / R2_BUCKET / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / RESEND_KEY / DIGEST_TO", "blocks": "#579", "verify": {"kind": "probe", "keys": ["secret.R2_ENDPOINT", "secret.R2_BUCKET", "secret.R2_ACCESS_KEY_ID", "secret.R2_SECRET_ACCESS_KEY", "secret.RESEND_KEY", "secret.DIGEST_TO"]}},
