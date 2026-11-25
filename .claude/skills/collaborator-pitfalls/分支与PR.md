@@ -13,7 +13,7 @@
 - **动手前先查「主线上是不是已经有了」**：#372 二期清单里的①乐观图块（#450）、③草稿带顺序（#475 `pgEnd`）主线早有，差点重复做；先 grep 现状，只补缺的（测试 / 边界），省一个 PR。
 - **同改一个文件的 PR 要串行**：先合一个，另一个 `bash tools/sync_main.sh`；冲突手解时两边都留（`0070` / `side_real.js` 两个并列测试块、同一行的 `sz` / `lazy` 参数取并集）；推完 CI 重跑约 5 分钟，别在对话里等，`ci_wait.sh` 一次。
 - **草稿 PR 不跑 `tests`**：`pr_merge --check` 报「tests 还没有运行记录」多半是草稿；真机通过后才 `pr_state.sh <号> ready`。
-- **接手另一个分支的 PR**：`pr_state.sh <号> mine` 会拒绝；按提示 `git checkout -B <分支> origin/<分支>` 再 `mine`/`ready`。
+- **较大风险 PR 卡在真机 / 冻结窗口时先缩范围**（11-25，#716/#723）：真机勾选只有所有者能勾，别替勾；能拆就把「接口 / 纯展示」和「登录账号」分开合（接口只加不改、成功页按钮样式 = 小修小补，自助合并）。产品上「同意约定」放在**第一次申请 / 发局**（意图时刻），不放注册页（注册已够长）。注册页里再开弹层（`UF_OPEN`）会顶掉填了一半的资料，要就地展开。`land_pr` 报 tests-fast 无记录，直接 `pr_merge.sh <号>` 会自动触发并等待。命令里别写裸 `cat > 文件`（卡在 stdin）。
 - **勾 PR 描述里的真机项**（所有者在对话里说「真机通过」后）：`gh api repos/SMG562/nanbanqiu/pulls/<号> --jq .body | sed 's/- \[ \] 前台改动：真机/- [x] 前台改动：真机/'` 写临时文件，再 `gh api -X PATCH … -F body=@文件`。
 - **本地单跑测试**：`node -r ./tests/lib/preload.js tests/frontend/side_real.js`（要 `./`，否则缺 `pg.settle`）；全量 `node tests/run_all.mjs --changed=origin/main` 超 10 分钟会转后台，等通知再推。**全量里偶发红先单跑**：`node tests/run_all.mjs --grep=<测试名>`（`--only` 是按套件名，写测试名会跑 0 项还报「全部通过」）；单跑过 + CI 绿 = 并发偶发，同一个测试第二次再出才开提案（#504：`e2e_admin_ops`、`sb_login` 各一次，没开）。
 - **行尾 `//` 注释会吞掉同一行后面的代码**：#504 里 `pg.on('pageerror')` 被吞，「全程没有页面报错」成空测试；写完用 `node --check` 之外，凡改「监听 / 断言」顺手把它故意弄坏一次看测试会不会红。
