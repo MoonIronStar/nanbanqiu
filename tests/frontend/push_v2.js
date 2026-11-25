@@ -27,7 +27,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await pg.evaluate(() => { closeSheet(); openPushDenied() }); await pg.settle(400);
     const d = await pg.evaluate(() => ({ t: (document.querySelector('#sheet') || document.body).innerText, n: document.querySelectorAll('.pdsteps li').length, r: !!document.querySelector('[data-a="pushRecheck"]') }));
     T(`开关${L}：被拒指引仍是 3 步 + 我已打开`, d.n === 3 && d.r, d);
-    T(`开关${L}：被拒指引${flag ? '带「为什么要开」' : '是旧文案'}`, flag ? /球友同意或回复你时/.test(d.t) : /需要通知才能第一时间告诉你/.test(d.t), d.t);
+    T(`开关${L}：被拒指引${flag ? '带「为什么要开」' : '是旧文案'}`, flag ? /去手机「设置」里打开/.test(d.t) : /需要通知才能第一时间告诉你/.test(d.t), d.t);
     T(`开关${L}：没有脚本错误`, !errs.length, errs); await ctx.close();
   }
   await b.close(); console.log(`push_v2: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

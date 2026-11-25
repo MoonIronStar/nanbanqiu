@@ -1,0 +1,86 @@
+{
+ "title": "App 界面",
+ "desc": "手机端与网页端的主要界面截图，来自视觉回归基准图，改版后重跑脚本同步。",
+ "items": [
+  {
+   "f": "pwa-发现.webp",
+   "title": "手机 · 发现",
+   "lines": "",
+   "concept": "首页球局列表，筛选与顶部消息铃。",
+   "use": "App 界面参考（固定数据截图）",
+   "demo": false
+  },
+  {
+   "f": "pwa-球局.webp",
+   "title": "手机 · 我的球局",
+   "lines": "",
+   "concept": "已报名 / 发起的球局。",
+   "use": "App 界面参考（固定数据截图）",
+   "demo": false
+  },
+  {
+   "f": "pwa-场边.webp",
+   "title": "手机 · 场边",
+   "lines": "",
+   "concept": "场边（看球 / 场地动态）页。",
+   "use": "App 界面参考（固定数据截图）",
+   "demo": false
+  },
+  {
+   "f": "pwa-消息.webp",
+   "title": "手机 · 消息",
+   "lines": "",
+   "concept": "通知列表。",
+   "use": "App 界面参考（固定数据截图）",
+   "demo": false
+  },
+  {
+   "f": "pwa-发起球局.webp",
+   "title": "手机 · 发起球局",
+   "lines": "",
+   "concept": "发起球局表单。",
+   "use": "App 界面参考（固定数据截图）",
+   "demo": false
+  },
+  {
+   "f": "pwa-球员卡.webp",
+   "title": "手机 · 球员卡",
+   "lines": "",
+   "concept": "球友名片弹层。",
+   "use": "App 界面参考（固定数据截图）",
+   "demo": false
+  },
+  {
+   "f": "pwa-我的.webp",
+   "title": "手机 · 我的",
+   "lines": "",
+   "concept": "个人主页与设置入口。",
+   "use": "App 界面参考（固定数据截图）",
+   "demo": false
+  },
+  {
+   "f": "web-发现.webp",
+   "title": "电脑 · 发现",
+   "lines": "",
+   "concept": "网页端首页。",
+   "use": "App 界面参考（固定数据截图）",
+   "demo": false
+  },
+  {
+   "f": "web-球局.webp",
+   "title": "电脑 · 球局",
+   "lines": "",
+   "concept": "网页端我的球局。",
+   "use": "App 界面参考（固定数据截图）",
+   "demo": false
+  },
+  {
+   "f": "web-场边.webp",
+   "title": "电脑 · 场边",
+   "lines": "",
+   "concept": "网页端场边。",
+   "use": "App 界面参考（固定数据截图）",
+   "demo": false
+  }
+ ]
+}

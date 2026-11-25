@@ -27,9 +27,11 @@ description: 做南伴球的宣传海报、每日球局推广图、朋友圈 / �
 成品都在预览站「宣传物料」页（/materials.html，手机能看、能存大图），推送到 main 自动更新。
 
 ## 流程
+0. **开工先 `python3 marketing/build.py --brief`**（图层目录 `--props`）（约 500 字：编号 / 系列 / 骨架 / 资产目录 / 自检 10 条），够用就不读总纲和本文件其余部分；收尾 `bash marketing/poster_ship.sh <批次名>` 一条命令（check→site.js→推送→草稿 PR→Ready→自动合并），推完结束本轮。
+**会话边界（#629 A3）**：一个系列批次 = 一个会话；交接评论固定三行：`现状：` 最大编号 / 已出张数 / PR 号 ｜ `下一步：` 下一批主题与文案 id ｜ `坑：` 本批踩到的一条。
 1. `python3 marketing/build.py --list`：看已有海报的编号 · 标题 · 风格 · 创意，**不重复**；**编号先查别的分支**（`git ls-remote` + 各分支 `marketing/posters/`，多个对话会同时出图，11-08 撞过 85–88）；想不到方向就看文末「还没做的方向」。
 2. 新建 `marketing/posters/pNN_slug.py`（NN 接着最大编号，slug 用连字符，文件名里换成下划线），照下面的模板写 `META` 和 `svg()`。
-2b. **出图前确认装了思源字体**：`fc-list :lang=zh | grep -c Noto`，为 0 就 `apt-get install -y fonts-noto-cjk fonts-noto-cjk-extra`（11-08 云端容器没装，110–159 首版全用了文泉驿替代字体，已重出）；python 的 playwright 版本要和 /opt/pw-browsers 里的浏览器对上（`pip install playwright==1.63.0`）。
+2b. 字体、playwright、Pillow 缺了 `build.py` 出图前自动补装（不用手装）；装不上会明确报错。
 3. `python3 marketing/build.py --only NN`：出 `img/NN-slug.webp`（1080×1350）、`thumb/`（360×450），登记 `posters.json`，并**自动检查文字**（出画布 / 离边太近 / 互相压住；旋转组里的文字可能误报）。
 4. 看图：Read `marketing/img/NN-slug.webp`（一张约 2k token）。多张对比用 `--sheet /tmp/s.jpg`（缩略总览，一次读完）。改数字或文案后重跑 `--only NN`，不要整文件重写。
 5. 收尾：`node tests/frontend/site.js`（站点测试，约 15 秒，会核对 posters.json、源文件、图片是否对得上）→ 提交（只改海报素材的 PR CI 只跑 lite 约 3 分钟，不排完整浏览器测试；一旦改了 lib/build/render/assets 就恢复完整测试）（`marketing/` 整个目录：源文件、posters.json、img、thumb）→ 推送。
@@ -100,6 +102,7 @@ def svg():
 
 ## 经验和坑
 - **出图环境（11-21）**：容器没有 playwright 时 `pip install -q playwright`，`build.py` 已自动指向 `/opt/pw-browsers/chromium`，别再 `playwright install`、别写包装脚本。
+- **收尾坑（11-24，#629）**：①只改 .md 的提交不触发 `tests-fast`，PR 头提交会「没有运行记录」→ 先 `gh api -X POST repos/SMG562/nanbanqiu/actions/workflows/tests-fast.yml/dispatches -f ref=<分支>` 再 `land_pr.sh`；或把 .md 改动和代码放同一提交。②`land_pr.sh` 会超过 2 分钟，放后台跑。③`tools/` 脚本数满了，新脚本放 `marketing/`。
 - **先便宜后昂贵（11-21）**：先出 3 个**文字候选**（一句画面 + 一句文案）按自检卡.md 自检，选定再画；批量画 3–4 张后用 `--sheet` 一次读完，改完只重读被改的那张。87 擦网图是画完才发现创意偏弱、球拍像羽毛球拍。
 - **文字标注先算位置（11-21）**：小标注（86 球包）一次布局就撞了三处：标签压住相邻物件、物件落到标签行、标签超出底边。先给每个物件定「物件区 / 标签区」两行再放；网格线、虚线上放字要先铺渐变压暗（87）。
 - **资产 + 配置（#518 第 1 步，已落地）**：新海报写成 `SPEC`（图层列表，见 `p85`），图层来自 `marketing/assets/`（scenes / characters / props / text，带 ground / light / safe 锚点，`"@scene.light"` 引用）；定稿资产冻结，要改另起 `_v2`。`build.py` 配置 + 资产没变就跳过；`--only 85 --variants /tmp/v.jpg` 一张表对比 `VARIANTS`。别再往海报文件里复制场景代码。
@@ -113,7 +116,7 @@ def svg():
 - 圆环、拱形等几何图形先算坐标再写，别靠试；画完用 `--only` 看图，不要靠想象。
 - webp 大图只有 30–80KB，别担心体积；颗粒效果在缩略图里基本看不出，不用调。
 - **小橘猫（11-22，98–100，待用户点评）**：`marketing/cat.py`（`sitting` / `curled`，扁平橘身 + 深橘条纹 + 奶油胸口，深棕细线五官），不是小毛、小绒那套角色，别混用；创意走形似双关（蜷睡猫 = 一颗球）和大实话（没收球、眼睛跟着球走）。
-- **出图小坑（11-22）**：`--only` 一次只出一张（逗号不行，循环跑）；三位编号已支持（`p100_*.py`）；容器无 playwright 先 `pip install -q playwright`。
+- **出图小坑（11-22）**：`--only 230,231` 逗号可一次出多张（11-24 实测，同一个浏览器，比循环省内存）；三位编号已支持（`p100_*.py`）；依赖 build.py 自动补装。
 - **找别的会话的成果（11-22）**：被「移到当前会话下」的子会话在 `list_sessions` 里不显示、`cshk_` 链接打不开，翻会话列表很费 token；直接让用户说**分支名**，再 `git fetch` + `git ls-tree` 取图（不合并无共同历史的分支，只取文件）。专题 tab 见 `marketing/topics/README.md`。
 
 ## 还没做的方向（想不到做什么时从这里挑；画风结论看 风格库.md，更全的清单在 品味手册.md §八）

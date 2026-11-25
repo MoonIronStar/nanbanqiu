@@ -153,7 +153,7 @@ async function run(b,plat){const W=plat==='Web',ctx=await ctxFor(b,plat),pg=awai
   await S('badge_ceremony',[['badge_view',{code:x=>['first','ten'].includes(x),via:'ceremony'}]],()=>click('[data-bdgc]'),{only:true});
   const bc=(R[plat].badge_ceremony.core[0]||{props:{}}).props.code;
   await js(()=>{window._qr=[];const o=qrImage;qrImage=t=>{_qr.push(t);return o(t)}});
-  await S('badge_share',[['badge_share',{code:bc,to:'xhs',action:'copy'}]],async()=>{await click('[data-bfx="share"]');await wait(1500);await click('[data-bsh="to"][data-v="xhs"]');await wait(1500);await click('[data-bsh="copy"]')},{only:true,keep:true});
+  await S('badge_share',[['badge_share',{code:bc,to:'xhs',action:'copy'}]],async()=>{await click('[data-bfx="share"]');await wait(1500);await click('[data-nbqs="to"][data-v="xhs"]');await wait(1500);await click('[data-nbqs="sub"][data-k="copy"]')},{only:true,keep:true});
   {const q=await js(()=>_qr);T(plat+' badge QR /p/ + s=xhs + f=',q.length>=2&&/\/p\/\d{4}\?s=moments&f=\d+$/.test(q[0])&&/\/p\/\d{4}\?s=xhs&f=\d+$/.test(q[q.length-1]),q)}
   await noFx();await close();await js(u=>{AN.ctx='list';openCard(u)},bd.u);await wait(400);await ev();
   await S('badge_wall',[['badge_view',{via:'wall'}]],()=>click(`${SH} .bd:not(.lock)[data-bdgd]`),{only:true});
@@ -173,10 +173,10 @@ async function run(b,plat){const W=plat==='Web',ctx=await ctxFor(b,plat),pg=awai
   await S('cz_kind',[['card_customize',{field:'avatar_kind',value:'letter',animal:'letter'}]],()=>click(`${SH} [data-akind="letter"]`),{only:true});
   if(!W){await close();await wait(300)}
   await S('card_share_open',[['card_share_open',{target_uid:'jason',theme:'clay'}]],()=>click(W?`${SH} [data-a="saveCard"]`:'#meBody [data-a="saveCard"]'));
-  await S('card_share_link',[['card_share',{channel:'xhs',action:'link',ok:true}]],async()=>{await click('[data-sc="to"][data-v="xhs"]');await click('[data-sc="link"]')});
-  await pg.waitForFunction(()=>!SC.busy,null,{timeout:12000}).catch(()=>{});
-  await S('card_share_save',[['card_share',{channel:'xhs',action:'save',ok:x=>typeof x==='boolean'}]],()=>click('[data-sc="save"]'),{wait:1500});
-  {const q=await js(()=>{const o=qrSVG,a=[];qrSVG=t=>{a.push(t);return o(t)};SC.to='xhs';shareShot('jason');SC.to='moments';shareShot('jason');qrSVG=o;return a});
+  await S('card_share_link',[['card_share',{channel:'xhs',action:'link',ok:true}]],async()=>{await click('[data-nbqs="to"][data-v="xhs"]');await click('[data-nbqs="sub"][data-k="link"]')});
+  await pg.waitForFunction(()=>{const c=NbqShare.current();return c&&['ok','fail','slow'].includes(c.a[c.ch].st)},null,{timeout:12000}).catch(()=>{});
+  await S('card_share_save',[['card_share',{channel:'xhs',action:'save',ok:x=>typeof x==='boolean'}]],()=>click('[data-nbqs="sub"][data-k="save"]'),{wait:1500});
+  {const q=await js(()=>{const o=qrSVG,a=[];qrSVG=t=>{a.push(t);return o(t)};shareShot('jason','xhs');shareShot('jason','moments');qrSVG=o;return a});
    T(plat+' card share QR by channel',/\/p\/0062\?s=xhs&f=0062$/.test(q[0])&&/\/p\/0062\?s=moments&f=0062$/.test(q[q.length-1]),q)}
   await close();
   // ===== 14 筛选 · 换天 · 视图 · 选区 =====

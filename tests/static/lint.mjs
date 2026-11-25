@@ -25,8 +25,8 @@ try {
   const list = B.readList('pwa', tmp);
   const pick = (pre, re) => list.find(r => r.startsWith(pre) && re.test(fs.readFileSync(path.join(tmp, 'src', r), 'utf8')));
   const edit = (rel, fn) => { const f = path.join(tmp, 'src', rel); fs.writeFileSync(f, fn(fs.readFileSync(f, 'utf8'))); };
-  const a = pick('shared/script/', /\btoast\(/), b = pick('pwa/side/', /\n/), c = pick('shared/script/', /\n/);
-  edit(a, s => s.replace(/\btoast\(/, 'toastt('));                                // 拼错函数名
+  const a = pick('shared/script/', /(?<!function )\btoast\(/), b = pick('pwa/side/', /\n/), c = pick('shared/script/', /\n/);
+  edit(a, s => s.replace(/(?<!function )\btoast\(/, 'toastt('));                                // 拼错函数名
   edit(b, s => s.replace(/\n/, '\nvar __nbqDup=1;var __nbqDup=2;\n'));              // 重复声明
   edit(c, s => s.replace(/\n/, '\nif(Math.random()<0)nbqNoSuchFn();\n'));          // 共用文件里调用两端都没有的函数
   const got = L.lint(tmp, mods), has = (rel, rule, name) => got.some(r => r.src === 'src/' + rel && r.rule === rule && r.message.includes(name));

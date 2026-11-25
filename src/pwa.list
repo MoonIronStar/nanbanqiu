@@ -35,6 +35,7 @@ shared/style/0100-分享图背面.css
 pwa/style/0220-分享图背面.css
 shared/style/0110-分享图背面.css
 shared/style/0120-分享图背面.css
+shared/style/0125-分享浮层.css
 shared/style/0130-计数小红点.css
 pwa/style/0230-计数小红点.css
 shared/style/0140-计数小红点.css
@@ -64,6 +65,7 @@ shared/style/0320-球友.css
 pwa/style/0290-第八批.css
 pwa/style/0300-右上角消息.css
 shared/style/0330-首页引导条.css
+shared/style/0340-验证码状态.css
 pwa/page/0020-页面.html
 shared/page/0010-页面.html
 shared/script/0010-开头.js
@@ -73,6 +75,7 @@ shared/script/0030-城市.js
 pwa/script/0020-城市.js
 pwa/script/0030-工具.js
 shared/script/0040-工具.js
+shared/script/0045-提示条.js
 shared/script/0050-印章头像.js
 shared/script/0060-头像.js
 pwa/script/0040-头像.js
@@ -137,6 +140,7 @@ shared/script/0460-球员身份.js
 pwa/script/0220-球员身份.js
 pwa/script/0230-球局详情.js
 pwa/script/0240-Sheets.js
+shared/script/0465-分享浮层.js
 shared/script/0470-分享球员卡.js
 pwa/script/0250-分享球员卡.js
 shared/script/0480-分享球员卡.js

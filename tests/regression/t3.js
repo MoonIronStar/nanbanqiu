@@ -26,8 +26,8 @@ await step('pick f locked',()=>document.querySelector('[data-sx="pickG"][data-v=
 console.log(G.join('\n'));console.log('womenOK',await p.evaluate(()=>womenOK(ME)),'li',await p.evaluate(()=>{INV_CLOSE();render();openSettings();return document.querySelector('[data-sx="gender"]').innerText}));
 // share: navigator.share 被拒 → fallback
 await p.evaluate(()=>{ME=USERS.han;navigator.canShare=()=>true;navigator.share=()=>Promise.reject(Object.assign(new Error('x'),{name:'NotAllowedError'}));window.html2canvas=null;saveCard('han')});await p.waitForTimeout(300);
-console.log('btn',await p.$eval('#scBox [data-sc="go"]',x=>x.textContent+' disabled='+x.disabled));
-await p.click('#scBox [data-sc="go"]');await p.waitForTimeout(500);console.log('toast',await p.evaluate(()=>(document.querySelector('.toast,#toast')||{}).textContent));
+console.log('btn',await p.$eval('#nbqs [data-nbqs="go"]',x=>x.textContent+' disabled='+x.disabled));
+await p.click('#nbqs [data-nbqs="go"]');await p.waitForTimeout(500);console.log('toast',await p.evaluate(()=>(document.querySelector('.toast,#toast')||{}).textContent));
 await p.close();
 // --- Web
 const w=await b.newPage({viewport:{width:1360,height:860}});w.on('pageerror',x=>e.push('W '+x.message+' '+(x.stack||'').split('\n')[1]));

@@ -42,7 +42,7 @@
    "request_group",
    "request"
   ],
-  "badge": "2"
+  "badge": "3"
  },
  "w_quiet": "08:00 / day+1",
  "w_noshow": "noshow from=null av=sys 有球友反馈你没到场",

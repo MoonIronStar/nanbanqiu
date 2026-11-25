@@ -63,6 +63,6 @@ if printf '%s' "$BAD" | grep -qE '改了红线文件|需要独立复核'; then
   bash tools/pr_say.sh "$N" 交接 "${SHA:0:7}" "$OWN 待你们：$(printf '%s' "$BAD" | head -2 | tr '\n' ' ')。其余检查已绿；你们点头后会话用 land_pr.sh 合并。" | tail -1
   echo "→ 红线 / 需复核：已自动发交接，等所有者；其余不用再通知"; exit 2
 fi
-echo "→ 不是所有者的事（CI 红 / 描述没过 / 不能快进等）：按上面原因修，推新提交后再跑 land_pr.sh"; exit 1
+echo "→ 不是所有者的事（CI 红 / 描述没过 / 不能快进等）：按上面原因修，推新提交后再跑 land_pr.sh（PR #$N 分支：$REF）"; exit 1
 }
 main "$@"

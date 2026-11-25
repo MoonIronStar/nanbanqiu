@@ -56,5 +56,7 @@ try {
   report.push('', '最大的表：' + big.map(r => `${r.relname} ${r.sz}`).join(' · '));
 } catch (e) { T('运行', false, e.stack || String(e)) }
 finally { if (pool) await pool.end().catch(() => { }); c.stop() }
-try { fs.writeFileSync(path.join(process.cwd(), 'perf.md'), report.join('\n') + '\n') } catch (_) { }
+// perf.md 里「## 负载与连接池」起是手写的压测记录（#136），重跑只重写上面的查询表，手写区原样保留
+try { const f = path.join(process.cwd(), 'perf.md'); let keep = ''; try { const old = fs.readFileSync(f, 'utf8'), i = old.indexOf('\n## 负载与连接池'); if (i >= 0) keep = old.slice(i) } catch (_) { }
+  fs.writeFileSync(f, report.join('\n') + '\n' + keep) } catch (_) { }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

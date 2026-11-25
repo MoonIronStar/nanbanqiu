@@ -66,7 +66,11 @@ try {
     r = await post({ city: 'per', email: 'u9@x.com' }, '8.8.4.4'); T('城市等候：别的 IP 不受影响', r.s === 200 && r.j.added === true, r) }
   { const want = fs.readdirSync(path.join(DIR, 'server/migrations')).filter(f => f.endsWith('.sql') && !f.startsWith('_')).map(f => f.replace(/\.sql$/, '')).sort();
     r = await call('GET', '/api/version'); T('version：带数据库迁移版本，和代码里的迁移文件一一对上（新库）', JSON.stringify(r.j.schema && r.j.schema.versions) === JSON.stringify(want) && r.j.schema.latest === want[want.length - 1], [r.j.schema, want]);
+    // #136：事务池下每次连接都占一个名额，/api/version 是最重的匿名接口 → 只许连一次库（心跳 + 迁移版本合在同一个事务里）
+    const cf = connect(); let conns = 0; const one = { verify, db: makeDb(async () => { conns++; return cf() }) };
+    r = await call('GET', '/api/version', null, one); T('version：新库只连 1 次库，心跳和迁移版本都在', conns === 1 && r.s === 200 && r.j.sender.version === 'abc123def0' && r.j.schema && r.j.schema.versions.length === want.length, { conns, r: r.j });
     await admin.query(`drop table schema_migrations`); r = await call('GET', '/api/version'); T('旧库（还没有迁移记录表）：version 仍 200，schema 为空', r.s === 200 && r.j.schema === null, r);
+    conns = 0; r = await call('GET', '/api/version', null, one); T('version：旧库（没有迁移记录表）也只连 1 次库，心跳照常返回、schema 为空', conns === 1 && r.s === 200 && r.j.schema === null && r.j.sender.version === 'abc123def0' && r.j.sender.heartbeat_age_s >= 19, { conns, r: r.j });
     // 迁移文件本身：在没有记录表的库上执行 → 建表并记自己；再执行一遍不报错（可重复运行）
     const sqlf = f => fs.readFileSync(path.join(DIR, 'server/migrations', f), 'utf8');
     await admin.query(sqlf('20261103_schema_migrations.sql')); await admin.query(sqlf('20261103_schema_migrations.sql')); await admin.query(sqlf('20261102_apply_rate_loosen.sql'));
