@@ -156,22 +156,19 @@ addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('[data-
     else if(d.roll!=null&&(ME.seal_roll||0)!==pre.roll){f='seal';v=typeof sealOf==='function'?sealOf(ME):String(ME.seal_roll)}
     else if(d.cth!=null&&(ME.card_theme||'court')!==pre.theme){f='theme';v=ME.card_theme}
     if(f)track('card_customize',{field:f,value:v,...anCard()})})},true);
-wrap('saveCard',o=>function(uid){const r=o.apply(this,arguments);SC._to=SC.to;track('card_share_open',{target_uid:uid,...(uid===me()?anCard():{})});anOverlay('card_share');return r});
-// 分享图生成：耗时 / 失败；超过 8 秒算超时（分享按钮会改成保存图片 + 复制文案）
-wrap('scBlob',o=>function(uid){const t0=now();return o.apply(this,arguments).then(b=>{track('card_image_render',{ms:now()-t0,ok:!!b});if(!b)track('card_share_error',{reason:window.html2canvas?'render':'no_renderer'});return b})});
-scBlobT=function(uid){let done=false;const p=scBlob(uid).then(b=>{done=true;return b});return Promise.race([p,new Promise(r=>setTimeout(()=>{if(!done)track('card_share_error',{reason:'timeout'});r(null)},8000))])};
-// 换渠道（朋友圈 / 小红书）：分享图上的二维码带不同的 s=，重新生成
-wrap('scRender',o=>function(){const r=o.apply(this,arguments);if(SC.uid&&SC._to!==SC.to){SC._to=SC.to;const uid=SC.uid,to=SC.to;SC.blob=null;SC.busy=true;scBtn();
-  scBlobT(uid).then(b=>{if(SC.uid!==uid||SC.to!==to)return;SC.blob=b;SC.busy=false;scBtn()})}return r});
-scGo=function(){const uid=SC.uid,to=SC.to,text=scCopyText(uid,to),app=to==='xhs'?'小红书':'微信',blob=SC.blob,ev=ok=>track('card_share',{channel:to,action:'go',ok});
-  try{navigator.clipboard&&navigator.clipboard.writeText(text).catch(()=>{})}catch(e){}
-  const fallback=()=>{if(blob){scDownload(blob,uid);toast(`文案已复制 · 保存图片后打开${app}发布即可`)}else toast(typeof ENV!=='undefined'&&ENV==='wechat'?'长按上面的图片保存，文案已复制':'文案已复制，截图即可分享');ev(!!blob)};
-  const file=blob&&new File([blob],`nanbanqiu-${fmtNo(U(uid).no)}.png`,{type:'image/png'});
-  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){try{navigator.share({files:[file],text}).then(()=>ev(true),err=>{if(!err||err.name!=='AbortError'){track('card_share_error',{reason:'share_'+(err&&err.name||'error')});fallback()}else ev(false)})}catch(err){track('card_share_error',{reason:'share_'+(err&&err.name||'error')});fallback()}return}
-  fallback()};
-addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-sc]');if(!b)return;const a=b.dataset.sc;
-  if(a==='save'){e.stopPropagation();const uid=SC.uid,to=SC.to;(SC.blob?Promise.resolve(SC.blob):scBlobT(uid)).then(bl=>{if(bl){scDownload(bl,uid)}else toast('保存失败'+(window.SC_ERR?'（'+SC_ERR+'）':'')+'，请截图保存');track('card_share',{channel:to,action:'save',ok:!!bl})});return}
-  if(a==='link')track('card_share',{channel:SC.to,action:'link',ok:true})},true);
+// 分享球员卡 / 分享徽章：浮层是统一组件 NbqShare（0465），它只往 document 报 `nbqshare` 事件，这里翻成埋点（组件和业务文件都不直接 track）
+//   事件：open / select / render{ms,ok} / go{ok} / sub{k,ok} / error{reason}；生图耗时超过 8 秒报 error:timeout（按钮会放开，改成保存图片 + 复制文案）
+wrap('saveCard',o=>function(uid){const r=o.apply(this,arguments);track('card_share_open',{target_uid:uid,...(uid===me()?anCard():{})});anOverlay('card_share');return r});
+document.addEventListener('nbqshare',e=>{const d=e.detail||{};
+  if(d.key==='card'){
+    if(d.type==='render')track('card_image_render',{ms:d.ms,ok:d.ok});
+    else if(d.type==='error')track('card_share_error',{reason:d.reason});
+    else if(d.type==='go')track('card_share',{channel:d.ch,action:'go',ok:d.ok});
+    else if(d.type==='sub')track('card_share',{channel:d.ch,action:d.k,ok:d.ok})}   // 保存图片 / 复制链接
+  else if(d.key==='game'){if(d.type==='go')track('share_xhs_copy',{game_id:d.meta&&d.meta.game_id})}   // 手机端球局「发到小红书」
+  else if(d.key==='badge'){
+    if(d.type==='go'||d.type==='sub')track('badge_share',{code:d.meta&&d.meta.code,to:d.ch,action:d.type==='go'?'go':d.k})}   // 二维码跟着渠道走：组件按渠道各生成一张
+});
 
 /* ---------- 打完之后：多遇到 · 感受 · 印象 · 完成 · TA 没来 · 申诉 ---------- */
 addEventListener('click',e=>{const t=e.target;if(!t.closest||!me())return;const b=t.closest('[data-rc],[data-pcp],[data-rcx],[data-sx="impPick"],[data-nsa]');if(!b)return;const d=b.dataset,m=me();
@@ -190,9 +187,6 @@ wrap('rcOpen',o=>function(id){const ok=me()&&rcEligible(gOf(id),me());const r=o.
 /* ---------- 成长：徽章 · 等级 ---------- */
 wrap('bdgShow',o=>function(uid,code){const self=me()===uid,rec=(BDG[uid]||{})[code],isNew=self&&rec&&!rec.seen;const r=o.apply(this,arguments);
   if(document.getElementById('bdgFx'))track('badge_view',{code,via:isNew?'ceremony':AN.ctx==='notif'?'notif':self?'wall':'card'});return r});
-addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-bsh]');if(!b||typeof BSH==='undefined')return;const k=b.dataset.bsh;
-  if(k==='save'||k==='copy')track('badge_share',{code:BSH.code,to:BSH.to,action:k});
-  if(k==='to'&&b.dataset.v!==BSH.to){const{uid,code}=BSH,to=b.dataset.v;later(()=>bdgPoster2(uid,code).then(cv=>{if(BSH.uid!==uid||BSH.code!==code||BSH.to!==to)return;BSH.cv=cv;BSH.url=cv.toDataURL('image/png');bshDraw()}))}},true);   // 二维码跟着渠道走
 wrap('lvShow',o=>function(uid){const r=o.apply(this,arguments);try{track('level_view',{lv:LVREC[uid].lv+1})}catch(e){}return r});
 
 /* ---------- 通知：列表 · 横幅 · 系统通知（推送） ---------- */

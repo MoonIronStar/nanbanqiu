@@ -5,7 +5,7 @@ let _sid=0;
 function glyphInner(k){const a=LA[k];return `<path d="${a.d}" ${a.fill?'fill="currentColor" stroke="none"':''}/><g fill="currentColor" stroke="none">${a.f}</g>`}
 const animalContent=(k,scale=1)=>{const a=LA[k],g=60*(a.KK||1)*scale,o=(100-g)/2;return `<svg x="${o}" y="${o}" width="${g}" height="${g}" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${glyphInner(k)}</svg>`};
 const letterContent=ch=>`<text x="50" y="52" text-anchor="middle" dominant-baseline="central" font-size="46" font-weight="800" fill="currentColor" font-family="-apple-system,PingFang SC,Helvetica,Arial,sans-serif">${ch}</text>`;
-const FREE_BOOST={bee:1.1,ant:1.1,rabbit:1.06,duck:1.06,bird:1.06,snake:1.08,hedgehog:1.06,turtle:1.06};
+const FREE_BOOST={ant:1.1,rabbit:1.06,duck:1.06,bird:1.06,snake:1.08};
 const seedAnimal=s=>{s=String(s);for(const k of Object.keys(FREE_BOOST))if(s.includes(k))return k;return ''};
 // 印型：白文方印 / 白文圆印 / 朱文方框 / 朱文圆框 / 无框
 const STYLES=['bw-rd','bw-rd-m:linen','zw-rd','bw-rd-g','bw-rd-m:rim','bw-rd-m:dry','free','bw-rd-m:press'];  // 换一枚印依次轮换：白文 / 布纹 / 朱文 / 毛玻璃 / 积墨边 / 飞白 / 无框 / 偏压

@@ -11,7 +11,7 @@ const AV_CACHE=new Map();
 // 缓存的 SVG 里滤镜 / 裁剪的 id 是固定的：同一个人的头像在页面上出现两次（例如一份在隐藏的弹层里），浏览器会按第一个 id 找，
 // 找到隐藏的那份就画成空白方块（11-04 网页端聊天里对方头像变成米色方块）。所以每次用都换一组新 id。
 let AV_UID=0;
-const avFresh=h=>{const m=/id="(s\d+)[a-z]*"/.exec(h);if(!m)return h;const to='sv'+(++AV_UID);return h.replace(new RegExp('(?<=["#(])'+m[1]+'(?=[a-z"\\)])','g'),to)};
+const avFresh=h=>{const m=/id="(s\d+)[a-z]*"/.exec(h);if(!m)return h;const to='sv'+(++AV_UID);return h.replace(new RegExp('(["#(])'+m[1]+'(?=[a-z"\\)])','g'),(_,c)=>c+to)};   // 不用「后行断言」写法：Safari 16.4 才支持，iOS 15 / 16.0–16.3 会在这里抛 SyntaxError（11-24，兼容底线守卫）
 const avStamp=(u,sz)=>{const k=[u.id,u.avatar_kind,u.animal,u.color,(u.name||'?')[0],sz].join('|');let h=AV_CACHE.get(k);
   if(!h){if(AV_CACHE.size>800)AV_CACHE.clear();h=stampSVG(s=>avContent(u,s),u.color,sz,String(u.id)+(u.animal||'')+u.color,'bw-rd');AV_CACHE.set(k,h)}return avFresh(h)};
 const avcOf=id=>ZCOL[1+[...String(id)].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7)%(ZCOL.length-1)];

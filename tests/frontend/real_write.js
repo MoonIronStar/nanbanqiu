@@ -61,7 +61,15 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     const toasts = () => pg.evaluate(() => document.querySelector('#toast') && document.querySelector('#toast').textContent);
 
     await pg.goto('https://nanbanqiu.app/'); await pg.settle(600);
-    await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.fill('#otp', '123456'); await pg.waitForFunction(() => ME && GAMES.length === 2, null, { timeout: 20000 }).catch(() => { }); await pg.settle(200);
+    await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400);
+    // 验证码页状态（登录流程优化）：输入后显示「正在登录…」、输入框锁住且键盘收起；失败显示红字并恢复可输入
+    const topSh = await pg.evaluate(() => { const e = document.querySelector('#sheet'); if (!e) return null; const r = e.getBoundingClientRect(); return { top: e.classList.contains('top'), y: Math.round(r.top), h: innerHeight } });
+    T(tag('登录弹层贴在屏幕上方（输入框不被键盘顶走，页面不跳）'), topSh === null || (topSh.top && topSh.y >= 0 && topSh.y < topSh.h / 4), topSh);   // 电脑网页端是居中弹窗，没有 #sheet
+    const otpSt = await pg.evaluate(() => { const o = document.querySelector('#otp'); o.focus(); sbaOtpState('busy'); const a = { txt: document.querySelector('#otpSt').textContent, ro: o.readOnly, focused: document.activeElement === o, resendHidden: document.querySelector('#resend').hidden };
+      sbaOtpState('err', '验证码不对'); const b = { txt: document.querySelector('#otpSt').textContent, cls: document.querySelector('#otpSt').className, ro: o.readOnly, resendHidden: document.querySelector('#resend').hidden }; return { a, b } });
+    T(tag('验证码页：正在登录状态（锁输入、收键盘）'), otpSt.a.txt === '正在登录…' && otpSt.a.ro && !otpSt.a.focused && otpSt.a.resendHidden, otpSt.a);
+    T(tag('验证码页：失败红字、恢复可输入'), otpSt.b.txt === '验证码不对' && /err/.test(otpSt.b.cls) && !otpSt.b.ro && !otpSt.b.resendHidden, otpSt.b);
+    await pg.fill('#otp', '123456'); await pg.waitForFunction(() => ME && GAMES.length === 2, null, { timeout: 20000 }).catch(() => { }); await pg.settle(200);
     T(tag('登录后读入：球局 2 局、我的约定已记录'), await pg.evaluate(() => ME && ME.name === 'Sam' && !!ME.pact_at && GAMES.length === 2));
 
     // 申请

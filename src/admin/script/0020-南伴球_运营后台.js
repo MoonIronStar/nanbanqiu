@@ -18,8 +18,8 @@ const RAMP_D=['#1A2A21','#1F3D2D','#265A3F','#2F7A53','#3E9C69','#5BBF86','#8FDD
 const ramp=t=>{const R=dark()?RAMP_D:RAMP_L;return R[Math.max(0,Math.min(R.length-1,Math.round(t*(R.length-1))))]};
 
 /* ---------------- 基础字典 ---------------- */
-const ANIMALS=[["dragon","龙"],["lion","狮子"],["tiger","虎"],["rabbit","兔"],["ox","牛"],["rat","鼠"],["snake","蛇"],["horse","马"],["sheep","羊"],["monkey","猴"],["rooster","鸡"],["dog","狗"],["pig","猪"],["cat","猫"],["bear","熊"],["koala","考拉"],["roo","袋鼠"],["elephant","大象"],["hedgehog","刺猬"],["bird","鸟"],["swallow","燕子"],["whale","鲸"],["turtle","乌龟"],["duck","鸭子"],["bee","蜜蜂"],["ant","蚂蚁"]];
-const AW=[7,3,6,4,2,1.5,1.5,3,1.5,2.5,1.5,5,2,8,6,9,8.5,2,3,2.5,2,3,2,2.5,1.5,1];
+const ANIMALS=[["dragon","龙"],["lion","狮子"],["tiger","虎"],["rabbit","兔"],["ox","牛"],["rat","鼠"],["snake","蛇"],["horse","马"],["sheep","羊"],["monkey","猴"],["rooster","鸡"],["dog","狗"],["pig","猪"],["cat","猫"],["bear","熊"],["koala","考拉"],["elephant","大象"],["bird","鸟"],["whale","鲸"],["duck","鸭子"],["ant","蚂蚁"]];
+const AW=[7,3,6,4,2,1.5,1.5,3,1.5,2.5,1.5,5,2,8,6,9,2,2.5,3,2.5,1];
 const SEALS=[['bw-rd','白文'],['bw-rd-m:linen','布纹'],['zw-rd','朱文'],['bw-rd-g','毛玻璃'],['bw-rd-m:rim','积墨边'],['bw-rd-m:dry','飞白'],['free','无框'],['bw-rd-m:press','偏压']];
 const SW=[34,9,8,12,7,11,6,9];
 const COLORS=[["coral","珊瑚","#F0674A"],["amber","琥珀","#E08A12"],["rose","樱粉","#E0548A"],["wine","酒红","#A8325A"],["violet","紫罗兰","#7B68EE"],["sky","天蓝","#2C98EC"],["teal","湖青","#11A394"],["slate","石墨","#3A4252"]];

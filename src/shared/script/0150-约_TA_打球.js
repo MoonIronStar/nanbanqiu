@@ -111,7 +111,7 @@ function _drawInviteForm(){const f=IVF,u=U(f.to),counter=f.kind==='counter',mine
     <div class="iv-qp">${(f.stranger?IV_QP_NEW:IV_QP_PLAYED).map((t,k)=>`<button type="button" data-iv="qp" data-v="${k}">${t}</button>`).join('')}</div>`}
     ${f.stranger&&!counter?`<p class="iv-safe kbhide">第一次约 TA：建议选有人的公共球场，见面前在聊天里确认一下 · <a data-a="safety">安全须知</a></p>`:''}
     <button class="iv-go" data-iv="${counter?'sendCounter':'send'}">${counter?'发回给 TA 确认':'发送邀约'}</button>
-    ${counter?'<button class="iv-3" data-iv="back" style="width:100%;margin-top:8px">返回</button>':`<div class="iv-foot">48 小时内有效 · 不会显示在发现页</div>`}</div>`);
+    ${counter?'<button class="iv-3" data-iv="back" style="width:100%;margin-top:8px">返回</button>':`<div class="iv-foot">48 小时内有效</div>`}</div>`);
   const d=document.querySelector('.iv-days .on');if(d)d.scrollIntoView({block:'nearest',inline:'center'})}
 /* 选的时间和已有球局撞了：只提醒、不拦（可能想换场、或另有安排）。先看和 TA 的球局，再看自己的 */
 function ivClash(f){if(!ME||f.kind==='counter'&&false)return'';const a=dayAt(f.o,f.t),b=dayAt(f.o,f.e);
@@ -208,7 +208,7 @@ function drawInvNo(i){const u=U(i.from===ME.id?i.to:i.from);
 /* ---------- 私人球局：互相展示微信号（默认关闭，双方都打开才可见） ---------- */
 function privHTML(c){if(c.visibility!=='private')return'';const me=ME&&c.appr.some(p=>p.user_id===ME.id);
   const wx=c.wx||{},other=c.appr.map(p=>U(p.user_id)).find(u=>!ME||u.id!==ME.id),both=ME&&other&&wx[ME.id]&&wx[other.id];
-  return `<div class="priv"><div class="priv-h">🔒 私人球局 · 只有你们两人可见，不出现在发现页</div>
+  return `<div class="priv"><div class="priv-h">🔒 仅你们两人可见</div>
     ${me?`<div class="priv-row"><span>向对方展示我的微信号</span><button class="tg ${wx[ME.id]?'on':''}" data-iv="wx" data-g="${c.id}"></button></div>
     ${wx[ME.id]&&!ME.wechat?`<div class="priv-row"><input id="wxId" class="iv-in" placeholder="你的微信号" style="margin:0"><button class="iv-2" data-iv="wxSave" data-g="${c.id}" style="flex:none;padding:0 14px">保存</button></div>`:''}
     <div class="priv-s">${both?`微信：${esc(ME.name)} <b>${esc(ME.wechat)}</b> · ${esc(other.name)} <b>${esc(other.wechat||'')}</b>`:wx[ME.id]?'等对方也打开后，双方互相可见':'默认关闭。双方都打开后才会互相显示'}</div>`:''}</div>`}

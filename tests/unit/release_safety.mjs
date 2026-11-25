@@ -17,8 +17,8 @@ const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].s
 // ① 功能开关：登记的「正式站默认值」必须等于代码实际求值（NBQ_ENV=prod、本机没有任何覆盖）
 const flags = {};
 for (const m of ALL.matchAll(/^\s*const (NBQ_[A-Z0-9_]+_ON)=(.*);\s*$/gm)) { try { flags[m[1]] = !!vm.runInNewContext(m[2], { NBQ_ENV: 'prod', localStorage: { getItem: () => null }, nbqFF: (k, v) => v }) } catch (e) { flags[m[1]] = 'ERR ' + e.message } }
-for (const m of ALL.matchAll(/sbFlag\('(NBQ_[A-Z0-9_]+_ON)',(true|false)\)/g)) flags[m[1]] = m[2] === 'true';
-const declared = new Set([...ALL.matchAll(/(?:const|let|var)\s+(NBQ_[A-Z0-9_]+_ON)\b|window\.(NBQ_[A-Z0-9_]+_ON)\s*=[^=]|sbFlag\('(NBQ_[A-Z0-9_]+_ON)'/g)].map(m => m[1] || m[2] || m[3]));   // 不管写在哪一行，只要出现声明就必须登记
+for (const m of ALL.matchAll(/sbFlag\('(NBQ_[A-Z0-9_]+)',(true|false)\)/g)) flags[m[1]] = m[2] === 'true';   // 场边开关不一定以 _ON 结尾（NBQ_SB_PHOTO_POST，#603）：按 sbFlag 调用认，不按后缀认
+const declared = new Set([...ALL.matchAll(/(?:const|let|var)\s+(NBQ_[A-Z0-9_]+_ON)\b|window\.(NBQ_[A-Z0-9_]+_ON)\s*=[^=]|sbFlag\('(NBQ_[A-Z0-9_]+)'/g)].map(m => m[1] || m[2] || m[3]));   // 不管写在哪一行，只要出现声明就必须登记
 // ③ 远程熄灭（ADR 0017）：登记的开关在前台都走同一个求值入口 nbqFF（本地值 AND 未被远程关；读不到按没关）
 for (const m of ALL.matchAll(/^\s*const (NBQ_[A-Z0-9_]+_ON)=(.*);\s*$/gm)) T(`③ 开关 ${m[1]} 走 nbqFF`, m[2].startsWith(`nbqFF('${m[1]}',`), m[2].slice(0, 60));
 T('③ sbFlag（场边开关）走 nbqFF', /const sbFlag=[^\n]*nbqFF\(k,/.test(ALL));
