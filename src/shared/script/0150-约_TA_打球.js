@@ -208,7 +208,7 @@ function drawInvNo(i){const u=U(i.from===ME.id?i.to:i.from);
 /* ---------- 私人球局：互相展示微信号（默认关闭，双方都打开才可见） ---------- */
 function privHTML(c){if(c.visibility!=='private')return'';const me=ME&&c.appr.some(p=>p.user_id===ME.id);
   const wx=c.wx||{},other=c.appr.map(p=>U(p.user_id)).find(u=>!ME||u.id!==ME.id),both=ME&&other&&wx[ME.id]&&wx[other.id];
-  return `<div class="priv"><div class="priv-h">🔒 私人球局 · 仅你们两人可见</div>
+  return `<div class="priv"><div class="priv-h">🔒 仅你们两人可见</div>
     ${me?`<div class="priv-row"><span>向对方展示我的微信号</span><button class="tg ${wx[ME.id]?'on':''}" data-iv="wx" data-g="${c.id}"></button></div>
     ${wx[ME.id]&&!ME.wechat?`<div class="priv-row"><input id="wxId" class="iv-in" placeholder="你的微信号" style="margin:0"><button class="iv-2" data-iv="wxSave" data-g="${c.id}" style="flex:none;padding:0 14px">保存</button></div>`:''}
     <div class="priv-s">${both?`微信：${esc(ME.name)} <b>${esc(ME.wechat)}</b> · ${esc(other.name)} <b>${esc(other.wechat||'')}</b>`:wx[ME.id]?'等对方也打开后，双方互相可见':'默认关闭。双方都打开后才会互相显示'}</div>`:''}</div>`}
