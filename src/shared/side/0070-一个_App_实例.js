@@ -50,10 +50,11 @@ function App(el,init){
   const cpillSync=()=>pill2('[data-cmore]',S.cpend,x=>x.w===S.court&&!x.area),wpillSync=()=>pill2('[data-wmore]',S.wpend,x=>x.topic===S.wall);
   const drawHome=()=>{setCnt();const mine=!!(S.mineOnly&&S.homes.length),fil=mine||!!S.f;
     const L=S.L.filter(x=>pass(x)&&fOk(x)&&!held(x)).sort((a,b)=>fil?b.t-a.t:rank(b)-rank(a)),grid=S.f&&S.f.k==='topic'&&S.vw==='grid',rows=grid?[gridHTML(L)]:L.map(LHL());
-    if(!fil&&!desk){rows.splice(2,0,`<div class="it itc">${topicCard()}</div>`);if(rows.length>8)rows.splice(7,0,hotHTML());if(rows.length>14)rows.splice(13,0,talkHTML())}
+    if(!fil&&!desk&&L.length){rows.splice(2,0,`<div class="it itc">${topicCard()}</div>`);if(rows.length>8)rows.splice(7,0,hotHTML());if(rows.length>14)rows.splice(13,0,talkHTML())}
     if(S.real&&!fil&&!L.length)rows.push(S.loaded?emptyCard():`<div class="empty">${S.loadErr?'没连上网络，稍后会自动重试':'正在读取场边…'}</div>`);
     if(fil&&!rows.length)rows.push(`<div class="empty">${mine?'你的球场今天还很安静':'这里今天还很安静'}</div>`);
-    list.innerHTML=fbarHTML(L.length)+rows.join('');
+    list.innerHTML=fbarHTML(L.length)+rows.join('');list.classList.toggle('emp',!!(S.real&&S.loaded&&!fil&&!L.length));   // 一条都没有：只留一张邀请，居中（不再叠一张重复的「今日推荐」卡，11-24）
+    {const sub=$('.hd .sub');if(sub)sub.classList.toggle('quiet',!S.L.filter(pass).length)}
     const mt=$('[data-mine]');if(mt){mt.classList.toggle('on',mine);mt.style.display=S.homes.length?'':'none'}
     pillSync();if(desk)drawRail()};
   const swap=(after,keep)=>{el.querySelectorAll('.xfade').forEach(n=>n.remove());const c=sc.cloneNode(true),top=sc.scrollTop;c.classList.add('xfade');c.removeAttribute('data-sc');c.querySelectorAll('.typing,.fxb,.fxsh,.ring,.bsh,.xfade').forEach(n=>n.remove());
