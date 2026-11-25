@@ -28,9 +28,22 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     const e1 = await pg.evaluate(() => ({ err: document.querySelector('#nfErr').textContent, step: NbqFlow.step() }));
     T('错误：手机号不合法 → 页内红字、仍在手机号步', /请输入/.test(e1.err) && e1.step === 'phone', e1);
     // 合法 → 验证码步（演示模式）
+    // 手机号边输边分组（光标在末尾）：0412345678 → 0412 345 678；粘贴 +61 国际写法不改
+    await pg.fill('#ph', ''); await pg.type('#ph', '0412345678'); const pf = await pg.inputValue('#ph');
+    T('手机号：边输边分组 0412 345 678', pf === '0412 345 678', pf);
+    await pg.fill('#ph', '+61412345678'); await pg.dispatchEvent('#ph', 'input'); const pi = await pg.inputValue('#ph');
+    T('手机号：+61 国际写法不改写', pi === '+61412345678', pi);
     await pg.fill('#ph', '0412 345 678'); await pg.click('.nf-cta'); await pg.settle(600);
     const o = await pg.evaluate(() => ({ step: NbqFlow.step(), otp: !!document.querySelector('#otp'), st: !!document.querySelector('#otpSt'), resend: !!document.querySelector('#resend'), dots: document.querySelectorAll('.nf-dots i').length, focus: document.activeElement && document.activeElement.id, back: !!document.querySelector('[data-nf=back]') }));
     T('下一步：验证码页，有状态行 / 重发 / 返回；进度点 2 个；聚焦验证码', o.step === 'otp' && o.otp && o.st && o.resend && o.back && o.dots === 2 && o.focus === 'otp', o);
+    // 验证码 6 格：只有一个真实输入框；输入的数字显示在格子里、当前格高亮；程序清空（验错重输）后格子同步清空
+    await pg.keyboard.type('123'); await pg.settle(100);
+    const oc = await pg.evaluate(() => ({ inputs: document.querySelectorAll('.nf-otp input').length, cells: [...document.querySelectorAll('.nf-cells i')].map(i => i.textContent).join(''), cur: [...document.querySelectorAll('.nf-cells i')].findIndex(i => i.className === 'cur'), n: document.querySelectorAll('.nf-cells i').length, ph: getComputedStyle(document.querySelector('#otp')).color }));
+    T('验证码：6 格 + 单个真实输入框；输入 123 显示在前三格，第 4 格高亮', oc.n === 6 && oc.inputs === 1 && oc.cells === '123' && oc.cur === 3, oc);
+    T('验证码：真实输入框文字透明（只显示格子里的数字）', /rgba\(0, 0, 0, 0\)|transparent/.test(oc.ph), oc.ph);
+    await pg.evaluate(() => { document.querySelector('#otp').value = '' }); await pg.settle(50);
+    const oc2 = await pg.evaluate(() => [...document.querySelectorAll('.nf-cells i')].map(i => i.textContent).join(''));
+    T('验证码：程序清空（验错重输）后格子同步清空', oc2 === '', oc2);
     // 返回 → 手机号保留
     await pg.click('[data-nf=back]'); await pg.settle(500);
     const bk = await pg.evaluate(() => ({ step: NbqFlow.step(), v: document.querySelector('#ph').value }));

@@ -21,15 +21,25 @@ const NbqFlow=(()=>{let el=null,F=null,cur=-1,lock=false;
     err(m,keep){const e=el&&el.querySelector('#nfErr');if(!e)return;e.textContent=m||'';if(m){const x=el.querySelector('input');if(x){if(!keep)x.value='';x.classList.remove('shake');void x.offsetWidth;x.classList.add('shake');if(!keep)x.focus({preventScroll:true})}}},
     close(silent){if(!el)return;sbaBlur();const o=F&&F.onDone;el.remove();el=null;F=null;cur=-1;lock=false;document.documentElement.classList.remove('nf-on');if(!silent&&o)o()}}})();
 
+/* 手机号边输边分组 0412 345 678：只在光标在末尾、且不是 +61 / 61 开头的国际写法时改写（中间改字 / 粘贴国际号不动，iOS 光标不跳） */
+function nfPhoneFmt(p){const v=p.value,d=v.replace(/\D/g,'');if(/^\s*\+/.test(v)||/^61/.test(d)||p.selectionStart!==v.length)return;
+  const f=d.slice(0,10).replace(/^(\d{4})(\d{1,3})?(\d{1,3})?.*$/,(_,x,y,z)=>[x,y,z].filter(Boolean).join(' '));if(f!==v)p.value=f}
+/* 验证码 6 格：格子只负责显示，真实输入框（#otp）透明叠在上面，所以自动填充 / 粘贴 / 键盘行为和原来完全一样；
+ * 其他代码把 o.value 清空（验错重输）时也要同步，所以给这个输入框的 value 加一层「写入后重画」 */
+function nfOtpCells(o){const cs=o.parentNode.querySelectorAll('.nf-cells i');if(!cs.length)return;
+  const paint=()=>{const v=o.value;cs.forEach((c,i)=>{c.textContent=v[i]||'';c.className=i===Math.min(v.length,5)?'cur':''})},d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+  Object.defineProperty(o,'value',{get(){return d.get.call(o)},set(x){d.set.call(o,x);paint()},configurable:true});o.addEventListener('input',paint);paint()}
+
 /* 登录两步（开关开时 openAuth / openOtp 走这里）：手机号 → 验证码 */
 function nbqFlowLogin(why){
   NbqFlow.open({onDone:()=>{clearInterval(AUTH.t)},steps:[
     {id:'phone',title:'用手机号继续',sub:why||'',cta:'获取验证码',
       render:()=>`<div class="phone"><select class="inp" id="cc" aria-label="区号">${COUNTRIES.map(k=>`<option${k.dial===AUTH.cc?' selected':''}>${k.dial}</option>`).join('')}</select><input class="inp" id="ph" inputmode="tel" autocomplete="tel" placeholder="0412 345 678" value="${esc(AUTH.phone||'')}"></div>`,
       foot:(typeof SBA!=='undefined'&&SBA.on()?'目前仅支持澳洲手机号（04 开头）<br>':'演示：任意手机号和 6 位验证码<br>')+'继续即表示同意'+legalLinks(),
+      show:()=>{const p=$('#ph');if(p)p.addEventListener('input',()=>nfPhoneFmt(p))},
       validate:()=>{const e=phoneE164($('#cc').value,$('#ph').value);if(!e){const k=phoneCountry($('#cc').value);return '请输入'+k.zh+'手机号，如 '+k.hint}return ''},
       submit:()=>{AUTH.phone=$('#ph').value;AUTH.cc=$('#cc').value;AUTH.e164=phoneE164(AUTH.cc,AUTH.phone);sbaSendThen(()=>NbqFlow.go('otp','f'))}},
     {id:'otp',title:'输入验证码',
-      render:()=>`<p class="nf-s" style="margin:0 0 12px">已发送至 ${esc(AUTH.cc)} ${esc(AUTH.phone)}</p><input class="inp otp num" id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······"><div class="otp-st" id="otpSt" role="status" aria-live="polite"></div><div class="fine" id="resend">60 秒后可重新发送</div>`,
+      render:()=>`<p class="nf-s" style="margin:0 0 12px">已发送至 ${esc(AUTH.cc)} ${esc(AUTH.phone)}</p><div class="nf-otp"><input class="inp otp num" id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="6 位验证码"><div class="nf-cells" aria-hidden="true">${'<i></i>'.repeat(6)}</div></div><div class="otp-st" id="otpSt" role="status" aria-live="polite"></div><div class="fine" id="resend">60 秒后可重新发送</div>`,
       show:()=>{let n=60;clearInterval(AUTH.t);AUTH.t=setInterval(()=>{n--;const r=$('#resend');if(!r){clearInterval(AUTH.t);return}r.innerHTML=n>0?n+' 秒后可重新发送':'<b style="color:var(--g)" data-a="sendCode">重新发送</b>';if(n<=0)clearInterval(AUTH.t)},1000);
-        setTimeout(()=>{const o=$('#otp');if(!o)return;o.oninput=()=>{o.value=o.value.replace(/\D/g,'');const st=$('#otpSt');if(st&&st.className==='otp-st err'){st.className='otp-st';st.textContent=''}if(o.value.length===6)sbaOtpDone(o.value)}},0)}}]})}
+        setTimeout(()=>{const o=$('#otp');if(!o)return;nfOtpCells(o);o.oninput=()=>{o.value=o.value.replace(/\D/g,'');const st=$('#otpSt');if(st&&st.className==='otp-st err'){st.className='otp-st';st.textContent=''}if(o.value.length===6)sbaOtpDone(o.value)}},0)}}]})}
