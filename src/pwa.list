@@ -65,6 +65,7 @@ shared/style/0320-球友.css
 pwa/style/0290-第八批.css
 pwa/style/0300-右上角消息.css
 shared/style/0330-首页引导条.css
+shared/style/0340-验证码状态.css
 pwa/page/0020-页面.html
 shared/page/0010-页面.html
 shared/script/0010-开头.js
