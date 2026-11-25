@@ -13,7 +13,7 @@ T('开打 29 分钟后：申请 / 加入 / 通过 / 婉拒 / 失效 / 满员 / �
   ['request', 'joined', 'approved', 'rejected', 'expired', 'full', 'player_left'].every(k => stale(k, 29, { applicantStatus: 'pending' }) === null));
 T('开打 31 分钟后：申请通知过时（已开打）', stale('request', 31) === 'started', stale('request', 31));
 T('开打后：别的类型（开打前提醒 / 还缺人）仍然不推', stale('soon', 1, { myStatus: 'approved' }) === 'started' && stale('unfilled', 1) === 'started');
-T('「没有凑齐」「赛后」等仍可在开打后推', ['unfilled_end', 'recap', 'noshow', 'game_cancelled'].every(k => stale(k, 40) === null));
+T('「没有凑齐」「赛后」等仍可在开打后推', ['unfilled_end', 'recap', 'noshow', 'game_cancelled'].every(k => stale(k, 40, { myStatus: 'approved' }) === null));
 T('申请已被处理 → 仍判已处理', stale('request', 5, { applicantStatus: 'approved' }) === 'handled');
 const A = R.pushText({ kind: 'request' }, { actorName: 'Han', applicantEta: 15, game: { starts_at: at(1), tz: 'Australia/Melbourne', venue: 'TW' }, now });
 T('开打后的申请推送：标题带预计到场分钟', A.title === 'Han 想加入，预计 15 分钟到', A.title);
