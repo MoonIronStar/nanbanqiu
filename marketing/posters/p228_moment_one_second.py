@@ -1,6 +1,7 @@
 from lib import *
 import people
 from people import person
+from assets.scenery import scoreboard
 from moment import frame
 
 META = dict(
@@ -35,10 +36,7 @@ def svg():
     # 灯光照亮整块场
     p.append('<path d="M850 170 L950 170 L1060 1120 L40 1120Z" fill="url(#beam228)"/>')
     # 记分牌（远处围网上）40 : 40
-    p.append('<rect x="110" y="560" width="150" height="76" rx="6" fill="#176B4D"/>'
-             '<rect x="122" y="570" width="58" height="56" rx="4" fill="#FFFFFF"/><rect x="190" y="570" width="58" height="56" rx="4" fill="#FFFFFF"/>'
-             f'<text x="151" y="612" text-anchor="middle" font-family="{SANS}" font-weight="900" font-size="38" fill="#176B4D">40</text>'
-             f'<text x="219" y="612" text-anchor="middle" font-family="{SANS}" font-weight="900" font-size="38" fill="#176B4D">40</text>')
+    p.append(scoreboard(110, 560).svg)
     # 两个人：对面准备接，近处正手挥出去
     p.append(f'<g filter="url(#bl228)">{person(600, 740, .34, "ready", flip=-1, skin=1, hair=0, top="#F28A5B", bottom="#2E3A34", racket_hand="fh")}</g>')
     p.append('<path d="M410 960 Q470 640 556 700" stroke="#FFFFFF" stroke-width="2.4" stroke-dasharray="4 8" fill="none" opacity=".8"/>')

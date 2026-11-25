@@ -77,13 +77,10 @@ const _grJH=journeyHTML;journeyHTML=function(u,s){let h=_grJH(u,s);if(!(ME&&u.id
   const nx=JOURNEY[s.lv+1];const list=`<div class="lvc-req"><small>升到「${nx.n}」</small>${s.req.map(r=>`<span class="${r.ok?'ok':''}"><i></i>${r.t}</span>`).join('')}</div>`;
   return h.replace('<div class="lvc-next">',list+'<div class="lvc-next">')};
 lvInfoHTML=function(){const s=ME?stats(ME.id):null;
-  return `<div class="lvinfo"><div class="lvi-h">球友等级</div><p class="lvi-p">等级不看球技，也不看谁打得最多，只回答一个问题：<b>你是不是一个让人愿意再约的球友。</b>打了多少场，由场次和徽章来体现。</p>
-    <div class="lvi-list">${JOURNEY.map((j,i)=>`<div class="lvi-row${s&&s.lv===i?' on':''}"><span class="lvi-e">${j.e}</span><div><b>Lv${i+1} ${j.n}${s&&s.lv===i?'<em>你在这里</em>':''}</b><p>${j.d}</p><small>${LV_REQ[i]}</small></div></div>`).join('')}</div>
-    <div class="lvi-sec"><b>好评怎么算</b><p>打完球，同场球友给你留下印象或点赞，就是一次好评。同一位球友、同一场球最多算一次——点了几个印象都只算一次。</p></div>
-    <div class="lvi-sec"><b>为什么看「每 10 场多少次好评」</b><p>打 200 场收到 20 次好评，和打 40 场收到 15 次好评，后者更让人愿意再约。所以等级看的是比例，并且对刚来的球友做了平滑，不会因为一两场就被误判。好评还要来自足够多的不同球友。</p></div>
-    <div class="lvi-sec"><b>赴约不用签到</b><p>默认你都到了。只有同场球友反馈你没来，才会记一次爽约；你会收到通知，可以申诉，申诉期间不计入。</p></div>
-    <div class="lvi-sec"><b>什么会让等级回落</b><p>近 90 天爽约 2 次以上、开打前 24 小时内频繁退出、被核实的辱骂或骚扰。改正之后，等级会慢慢回来。</p></div>
-    <div class="lvi-sec"><b>看不到分数</b><p>没有分数，也没有排行榜。你只会看到下一级还差什么。</p></div></div>`};
+  return `<div class="lvinfo"><div class="lvi-h">球友等级</div><p class="lvi-p">看的不是球技，而是<b>你是不是让人愿意再约的球友</b>。</p>
+    <div class="lvi-list">${JOURNEY.map((j,i)=>`<div class="lvi-row${s&&s.lv===i?' on':''}"><span class="lvi-e">${j.e}</span><div><b>Lv${i+1} ${j.n}${s&&s.lv===i?'<em>当前</em>':''}</b><p>${j.d}</p>${LV_REQ[i]?`<small>${LV_REQ[i]}</small>`:''}</div></div>`).join('')}</div>
+    <div class="lvi-sec"><b>好评</b><p>打完球，同场球友点赞或留下印象，算一次好评。同一人同一场只算一次。</p></div>
+    <div class="lvi-sec"><b>爽约</b><p>默认你都到了。球友反馈没来才记一次，可申诉。近 90 天爽约 2 次以上，等级会回落。</p></div></div>`};
 
 // ---------- 一键点赞同场球友：每人算 1 次好评（已经留过印象的不重复算）----------
 api.kudos=function(id){const c=api.get(id);c.appr.filter(p=>p.user_id!==ME.id).forEach(p=>{const k=ME.id+'|'+p.user_id+'|'+id;if(!(KUDOS.get(k)||[]).length)KUDOS.set(k,['like'])});GAMES.find(g=>g.id===id).kudosDone=true};
@@ -146,7 +143,7 @@ const _grAuto=bdgAuto;bdgAuto=function(){if(!ME)return;if(bdgPending().filter(c=
 const _grRcTick=rcTick;rcTick=function(){const due=RCQ.filter(x=>x.kind==='levelup'&&x.at<=Date.now());due.forEach(x=>{RCQ.splice(RCQ.indexOf(x),1);const n={id:++NID,user_id:x.uid,kind:'levelup',game_id:null,from:x.uid,lv:+x.from,at:Date.now(),read:false};NOTIFS.unshift(n);
     nrDeliver(n)});return _grRcTick()};
 const _grNtf=ntfText;ntfText=function(n){if(n.kind==='levelup'){const j=JOURNEY[n.lv]||JOURNEY[0];return[`升级到 Lv${n.lv+1}「${j.n}」${j.e}`,`${j.d} ›`]}
-  if(n.kind==='noshow'){const g=GAMES.find(x=>x.id===n.game_id),c=V(g),f=U(n.from)||{name:''};return[`有球友反馈你没到场`,`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · 有误会可以申诉 ›`]}return _grNtf(n)};
+  if(n.kind==='noshow'){const g=GAMES.find(x=>x.id===n.game_id),c=V(g),f=U(n.from)||{name:''};return[`有球友反馈你没到场`,`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · 可申诉 ›`]}return _grNtf(n)};
 if(typeof ntfOpen==='function'){const _grOpen=ntfOpen;ntfOpen=function(n){if(n.kind==='levelup'){n.read=true;if(LVREC[n.user_id])lvShow(n.user_id);return}if(n.kind==='noshow'){n.read=true;nsAppeal(n.game_id);return}return _grOpen(n)}}
 document.addEventListener('click',e=>{const o=e.target.closest('[data-lvup],[data-nsap]');if(!o||!ME)return;e.stopPropagation();const pop=document.getElementById('pop');if(pop)pop.classList.remove('show');
   if(o.dataset.lvup!=null)lvShow(ME.id);else nsAppeal(o.dataset.nsap)},true);
@@ -164,12 +161,12 @@ grKudos=function(uid){const b=(U(uid)||{}).base||{},from=new Set();
 (()=>{const k=BADGES.find(x=>x[0]==='kudos');k[2]='30 位球友给过你好评';k[5]=s=>s.kudos;
   const sh=IMP.find(x=>x[0]==='share');if(sh)sh[1]='🤲'})();
 JOURNEY.splice(0,JOURNEY.length,
-  {n:'初见',e:'🌱',games:0,att:0,rate:0,from:0,d:'一颗刚破土的芽，一切从这里开始'},
-  {n:'相伴',e:'🌿',games:20,att:0,rate:0,from:0,d:'枝叶舒展，开始和球友们建立连接'},
-  {n:'常伴',e:'🪴',games:50,att:.9,rate:.3,from:10,d:'稳稳扎根，是社区里的熟面孔'},
-  {n:'挚友',e:'🌲',games:100,att:.95,rate:.4,from:25,d:'被大家信任，和你打球是件舒服的事'},
-  {n:'南伴之光',e:'🌳',games:200,att:.98,rate:.5,from:50,clean:1,d:'一棵大树，因为你，社区变得更温暖、更值得回来'});
-LV_REQ.splice(0,LV_REQ.length,'刚来到南伴球','完成 20 场','完成 50 场 · 赴约率 90% · 打过球的球友里约 3 成给过你好评 · 至少 10 位','完成 100 场 · 赴约率 95% · 约 4 成球友给过你好评 · 至少 25 位','完成 200 场 · 赴约率 98% · 约一半球友给过你好评 · 至少 50 位 · 半年内零举报');
+  {n:'初见',e:'🌱',games:0,att:0,rate:0,from:0,d:'新手'},
+  {n:'相伴',e:'🌿',games:20,att:0,rate:0,from:0,d:'球友渐多'},
+  {n:'常伴',e:'🪴',games:50,att:.9,rate:.3,from:10,d:'球场常客'},
+  {n:'挚友',e:'🌲',games:100,att:.95,rate:.4,from:25,d:'靠谱搭档'},
+  {n:'南伴之光',e:'🌳',games:200,att:.98,rate:.5,from:50,clean:1,d:'社区标杆'});
+LV_REQ.splice(0,LV_REQ.length,'','20 场','50 场 · 赴约率 90% · 10 位以上球友好评，占一半以上','100 场 · 赴约率 95% · 25 位以上球友好评，占三分之二','200 场 · 赴约率 98% · 50 位以上球友好评，占三分之二 · 半年零举报');
 const _grJ1=journey;journey=function(u,s){s.mates=Math.max(grMates(u.id),s.kudosFrom);_grJ1(u,s);   // 给过好评的人一定一起打过球
   // 用「不同球友」口径重新判定
   s.kindRate=(s.kudosFrom+1)/(s.mates+4);let i=0;
@@ -203,22 +200,19 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-rcx="all"]
 
 
 /* ---------- 成长体系 v3：门槛更高 · 等级图标 · 徽章分享 ---------- */
-(()=>{const J=JOURNEY;J[1].e='🍃';J[2].e='🌿';J[1].d='两片新叶，开始和球友们建立连接';J[2].d='枝叶渐丰，是社区里的熟面孔';
+(()=>{const J=JOURNEY;J[1].e='🍃';J[2].e='🌿';
   J[2].rate=.5;J[3].rate=2/3;J[4].rate=2/3;
-  LV_REQ[2]='完成 50 场 · 赴约率 90% · 打过球的球友里一半以上给过你好评 · 至少 10 位';
-  LV_REQ[3]='完成 100 场 · 赴约率 95% · 三分之二以上的球友给过你好评 · 至少 25 位';
-  LV_REQ[4]='完成 200 场 · 赴约率 98% · 三分之二以上的球友给过你好评 · 至少 50 位 · 半年内零举报'})();
+})();
 
-// ---------- 徽章分享：朋友圈 / 小红书，先看效果再保存 ----------
+// ---------- 徽章分享：微信 / 小红书，先看效果再保存 ----------
 // Club 小旗：按字形裁好的视图框（没有内边距），旗杆从字顶到基线，笔画粗细与粗体文字一致
 CLUB_ICON='<svg class="pc-ci" viewBox="0 0 11 15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1.6 14V1.4"/><path d="M1.6 1.9h7.6L7.4 4.9l1.8 3H1.6"/></svg>';
-var BSH={uid:null,code:null,to:'moments',url:null,cv:null};
 function bshText(uid,code,to){const b=stats(uid).badges.find(x=>x.code===code);
   return to==='xhs'?{title:`${CITY.zh}打网球｜解锁「${b.name}」徽章 🎾`,body:`${b.desc}，在南伴球约到了很多很棒的球友。\n${CITY.zh}想找人一起打球的，可以来南伴球看看～\n\n#${CITY.tag} #网球搭子 #${CITY.zh}生活 #南伴球`}
     :{title:'',body:`解锁了「${b.name}」徽章 🎾 ${b.desc}。${CITY.zh}有想一起打球的吗？`}}
 function qrImage(text){return new Promise(res=>{try{const svg=qrSVG(text).replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"');const img=new Image();img.onload=()=>res(img);img.onerror=()=>res(null);img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}catch(e){res(null)}})}
 // 分享图 v2：1080×1440（3:4，朋友圈和小红书都合适）
-async function bdgPoster2(uid,code){const s=stats(uid),b=s.badges.find(x=>x.code===code),u=U(uid),W=1080,H=1440,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+async function bdgPoster2(uid,code,to){const s=stats(uid),b=s.badges.find(x=>x.code===code),u=U(uid),W=1080,H=1440,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
   const F='"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif';
   let g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#13664C');g.addColorStop(.55,'#0B4634');g.addColorStop(1,'#062A1F');x.fillStyle=g;x.fillRect(0,0,W,H);
   g=x.createRadialGradient(W/2,600,40,W/2,600,520);g.addColorStop(0,'rgba(198,234,61,.20)');g.addColorStop(1,'rgba(198,234,61,0)');x.fillStyle=g;x.fillRect(0,0,W,H);
@@ -246,21 +240,16 @@ async function bdgPoster2(uid,code){const s=stats(uid),b=s.badges.find(x=>x.code
   // 底部：一句话 + 二维码
   x.textAlign='left';x.fillStyle='rgba(255,255,255,.92)';x.font=`700 34px ${F}`;x.fillText('在'+CITY.zh+'，一起打网球',110,1290);
   x.fillStyle='rgba(255,255,255,.55)';x.font=`500 26px ${F}`;x.fillText('扫码看看附近的球局 · nanbanqiu.app',110,1338);
-  const qi=await qrImage(shareURL('https://nanbanqiu.app/p/'+fmtNo(u.no),BSH.to==='xhs'?'xhs':'moments'));const qx=W-110-150,qy=1210;x.fillStyle='#fff';x.beginPath();x.roundRect?x.roundRect(qx,qy,150,150,20):x.rect(qx,qy,150,150);x.fill();if(qi)x.drawImage(qi,qx+13,qy+13,124,124);
+  const qi=await qrImage(shareURL('https://nanbanqiu.app/p/'+fmtNo(u.no),to==='xhs'?'xhs':'moments'));const qx=W-110-150,qy=1210;x.fillStyle='#fff';x.beginPath();x.roundRect?x.roundRect(qx,qy,150,150,20):x.rect(qx,qy,150,150);x.fill();if(qi)x.drawImage(qi,qx+13,qy+13,124,124);
   return cv}
-async function bdgShare(uid,code){BSH={uid,code,to:BSH.to||'moments',url:null,cv:null};bdgClose(true);UF_OPEN(`<div class="sc bsh" id="bshBox"><div class="sc-h"><b>分享徽章</b></div><div class="bsh-load">正在生成分享图…</div></div>`);
-  const cv=await bdgPoster2(uid,code);BSH.cv=cv;BSH.url=cv.toDataURL('image/png');bshDraw()}
-function bshDraw(){const box=document.getElementById('bshBox');if(!box)return;const{uid,code,to,url}=BSH,u=U(uid),t=bshText(uid,code,to);
-  const pv=to==='xhs'?`<div class="sc-xhs bsh-x"><img src="${url}" alt=""><div class="sc-xt">${esc(t.title)}</div><div class="sc-xu">${av(u,'sm')}<span>${esc(u.name.split(' ')[0])}</span><i>♡ 0</i></div></div>`
-    :`<div class="sc-mo">${av(u)}<div class="sc-mb"><b>${esc(u.name.split(' ')[0])}</b><p>${esc(t.body)}</p><img class="bsh-m" src="${url}" alt=""><small>刚刚</small></div></div>`;
-  box.outerHTML=`<div class="sc bsh" id="bshBox"><div class="sc-h"><b>分享徽章</b></div>
-    <div class="sc-seg"><button class="${to==='moments'?'on':''}" data-bsh="to" data-v="moments">朋友圈</button><button class="${to==='xhs'?'on':''}" data-bsh="to" data-v="xhs">小红书</button></div>
-    <div class="sc-pv">${pv}</div>
-    <div class="bsh-b"><button class="btn btn-p" data-bsh="save">保存图片</button><button class="btn btn-s" data-bsh="copy">复制${to==='xhs'?'标题和正文':'文案'}</button></div>
-    <p class="bsh-tip">${to==='xhs'?'打开小红书，发布笔记时选这张图，粘贴文案即可':'打开微信朋友圈，选这张图，粘贴文案即可'}</p></div>`}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-bsh]');if(!b)return;e.stopPropagation();const k=b.dataset.bsh;
-  if(k==='to'){BSH.to=b.dataset.v;bshDraw();return}
-  if(k==='copy'){const t=bshText(BSH.uid,BSH.code,BSH.to),s=BSH.to==='xhs'?t.title+'\n\n'+t.body:t.body;(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(()=>toast('文案已复制'),()=>toast('文案已复制'));return}
-  if(k==='save'){const cv=BSH.cv;if(!cv)return;cv.toBlob(async blob=>{const name=`南伴球-${BSH.code}.png`;try{const f=new File([blob],name,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(err){}
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('图片已保存')},'image/png')}},true);
-
+// 分享徽章：浮层是统一组件 NbqShare（0465）；这里只提供徽章的内容。预览 = 生成好的那张图，二维码带渠道所以每个渠道各生成一张（按需、只一次）
+function bdgShare(uid,code){bdgClose(true);const u=U(uid),nm=u.name.split(' ')[0];
+  return NbqShare.open({key:'badge',meta:{code},cls:'bsh',title:'分享徽章',ratio:3/4,
+    channels:[{k:'moments',label:'微信',cta:'分享到微信',app:'微信'},{k:'xhs',label:'小红书',cta:'发到小红书',app:'小红书'}],
+    make:async k=>{const cv=await bdgPoster2(uid,code,k);return new Promise(r=>cv.toBlob(b=>r(b),'image/png'))},
+    preview:(k,M)=>{const t=bshText(uid,code,k);
+      return k==='xhs'?`<div class="sc-xhs bsh-x">${M(208)}<div class="sc-xt">${esc(t.title)}</div><div class="sc-xu">${av(u,'sm')}<span>${esc(nm)}</span><i>♡ 0</i></div></div>`
+        :`<div class="sc-mo">${av(u)}<div class="sc-mb"><b>${esc(nm)}</b><p>${esc(t.body)}</p>${M(150)}<small>刚刚</small></div></div>`},
+    text:k=>{const t=bshText(uid,code,k);return k==='xhs'?t.title+'\n\n'+t.body:t.body},
+    file:()=>`南伴球-${code}.png`,
+    subs:[{k:'copy',label:'复制文案',icon:'i-copy',run:k=>{const t=bshText(uid,code,k),s=k==='xhs'?t.title+'\n\n'+t.body:t.body;(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(()=>toast('文案已复制'),()=>toast('文案已复制'))}}]})}

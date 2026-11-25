@@ -73,6 +73,7 @@ add('static', 'static/persist_audit', ['node', path.join(DIR, 'tools/persist_aud
 add('static', 'static/input_audit', ['node', path.join(DIR, 'tools/input_audit.mjs')], { pass: [/input_audit: \d+ 个输入框, 0 个问题/], timeout: 60 });
 add('static', 'static/action_audit', ['node', path.join(DIR, 'tools/action_audit.mjs')], { pass: [/action_audit: \d+ 个动作, 0 个未归类, 0 个写法不对/], timeout: 60 });
 add('static', 'static/class_css', ['node', path.join(HERE, 'static/class_css.mjs'), DIR], { pass: [/class_css: \d+ passed, 0 failed/], timeout: 60 });
+add('static', 'static/share_sheet_guard', ['node', path.join(HERE, 'static/share_sheet_guard.mjs'), DIR], { pass: [/share_sheet_guard: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/migration_audit', ['node', path.join(DIR, 'tools/migration_audit.mjs')], { pass: [/migration_audit: \d+ 个迁移（旧迁移基线 \d+ 个，检查 \d+ 个）, 0 个问题/], timeout: 60 });
 add('static', 'static/doc_budget', ['node', path.join(DIR, 'tools/doc_budget.mjs')], { pass: [/doc_budget: \d+ 份文档, 0 份超预算, 0 份缺失/], timeout: 60 });
 // 两个前台 HTML = src/ 拼出来的（R0）
@@ -109,6 +110,7 @@ add('pg', 'pg/admin_venues', ['node', path.join(HERE, 'pg/admin_venues.mjs')], {
 add('pg', 'pg/admin_users', ['node', path.join(HERE, 'pg/admin_users.mjs')], { pass: [/admin_users: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/admin_games', ['node', path.join(HERE, 'pg/admin_games.mjs')], { pass: [/admin_games: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/admin_user_ops', ['node', path.join(HERE, 'pg/admin_user_ops.mjs')], { pass: [/admin_user_ops: \d+ 通过, 0 失败/], timeout: 300 });   // 球友详情与处理 #27 第 4 步
+add('pg', 'pg/avatar_animal_trim', ['node', path.join(HERE, 'pg/avatar_animal_trim.mjs')], { pass: [/avatar_animal_trim: \d+ 通过, 0 失败/], timeout: 300 });   // 动物头像缩减迁移：只清 5 种、可重复
 add('pg', 'pg/admin_risk', ['node', path.join(HERE, 'pg/admin_risk.mjs')], { pass: [/admin_risk: \d+ 通过, 0 失败/], timeout: 300 });   // 风险提醒与规则 #27 第 4 步
 add('pg', 'pg/admin_appeals', ['node', path.join(HERE, 'pg/admin_appeals.mjs')], { pass: [/admin_appeals: \d+ 通过, 0 失败/], timeout: 300 });   // 爽约申诉 #195
 add('pg', 'pg/admin_sideline', ['node', path.join(HERE, 'pg/admin_sideline.mjs')], { pass: [/admin_sideline: \d+ 通过, 0 失败/], timeout: 300 });   // 场边举报 #27 第 4 步
@@ -213,6 +215,7 @@ add('frontend', 'frontend/img_save', ['node', '-r', PRELOAD, path.join(HERE, 'fr
 add('frontend', 'frontend/side_photo', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_photo.js')], { pass: [/side_photo: \d+ 通过, 0 失败/], timeout: 300 });   // #393 P3 照片管线（真实画布）
 add('frontend', 'frontend/shot_fallback', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/shot_fallback.js')], { pass: [/shot_fallback: \d+ 通过, 0 失败/], timeout: 300 });
 add('frontend', 'frontend/wx_share', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/wx_share.js')], { pass: [/wx_share: \d+ 通过, 0 失败/], timeout: 300 });
+add('frontend', 'frontend/share_sheet', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/share_sheet.js')], { pass: [/share_sheet: \d+ 通过, 0 失败/], timeout: 300 });
 add('frontend', 'frontend/a2hs', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs.js')], { pass: [/a2hs: \d+ 通过, 0 失败/], timeout: 300 });
 add('frontend', 'frontend/a2hs_v2', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs_v2.js')], { pass: [/a2hs_v2: \d+ 通过, 0 失败/], timeout: 300 });   // 添加到桌面引导 v2（开关 NBQ_A2HS2_ON，11-15）
 add('frontend', 'frontend/a2hs_entries', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs_entries.js')], { pass: [/a2hs_entries: \d+ 通过, 0 失败/], timeout: 300 });   // 添加到桌面引导 v2 第 2 个 PR：所有入口的说法统一

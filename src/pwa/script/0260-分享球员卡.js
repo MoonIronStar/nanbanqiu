@@ -21,7 +21,7 @@ function openContact(){openSheet(`<div class="sh-t">联系我们</div>
   <div class="contact"><a href="${reportMail()}"><span style="font-size:22px">🛡</span><span><b>举报与安全</b><small>违反球友约定、骚扰、虚假信息 · safety@nanbanqiu.app</small></span></a>
   <a href="mailto:hello@nanbanqiu.app?subject=${encodeURIComponent('南伴球反馈')}"><span style="font-size:22px">💬</span><span><b>建议与反馈</b><small>功能建议、Bug、球场信息更正 · hello@nanbanqiu.app</small></span></a>
   <a href="mailto:club@nanbanqiu.app?subject=${encodeURIComponent('Club 合作')}"><span style="font-size:22px">🏟</span><span><b>Club / 球场合作</b><small>场地优惠、活动合作 · club@nanbanqiu.app</small></span></a></div>
-  <p class="fine">举报时请写上对方昵称、球局时间和经过，可附截图</p>`)}
+  <p class="fine">写明对方昵称、球局时间和经过</p>`)}
 function openCommunity(){openSheet(`<div class="center"><div class="bigic" style="background:#E7F7EC;color:#07C160"><svg><use href="#i-wx"/></svg></div><div class="sh-t">加南伴球小助手，进球友群</div><p class="sh-s">长按识别二维码，备注「南伴球」，拉你进群</p><div class="qr" id="cqr"></div></div>`);qr($('#cqr'),'https://nanbanqiu.app/'+CITY.slug+'/community')}
 function qr(el,text){if(!el)return;el.innerHTML='';if(window.QRCode)new QRCode(el,{text,width:156,height:156,colorDark:'#1B2620',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});else el.innerHTML=`<div style="color:#1B2620;width:100%;height:100%">${qrSVG(text)}</div>`}
 
@@ -135,23 +135,15 @@ function openShare(id){const c=api.get(id);
   <button data-a="sysShare" data-g="${id}"><span class="si"><svg><use href="#i-share"/></svg></span>更多</button>
   <button data-a="poster" data-g="${id}"><span class="si" style="background:#FDECEE;color:#FF2442"><svg><use href="#i-img"/></svg></span>发到小红书</button></div>
   ${pushNudgeHTML('game')}`)}
-// 发到小红书（一键）：点一下 = 复制文案 + 弹出系统分享面板（图片已在里面），用户选「小红书」，图片自动带进发布页，只需粘贴文案。
-// 海报图在打开时就预先生成（XHSP），点击时直接分享——iOS 要求分享发生在点击之后很短时间内，现生成容易被拒；被拒或不支持就弹大图长按保存
-const XHSP={};
-function xhsPre(id){const el=document.querySelector('.xhs-pv .ogW');if(!el||!window.html2canvas||XHSP[id])return;
-  nbqShot(el,2).then(bl=>{if(bl)XHSP[id]=bl})}
-function xhsGo(id){const text=xhsText(api.get(id));
-  try{navigator.clipboard&&navigator.clipboard.writeText(text).catch(()=>{})}catch(e){}
-  const nm='nanbanqiu-'+id+'.png',go=bl=>{
-    if(!bl){toast('文案已复制，截图保存海报后发布即可');return}
-    const f=new File([bl],nm,{type:'image/png'});
-    if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).then(()=>toast('文案已复制 · 图片已交给系统，保存后打开小红书发布'),e=>{if(!e||e.name!=='AbortError'){imgSave(bl,nm);toast('文案已复制 · 长按图片保存后发布')}});
-    else{imgSave(bl,nm);toast('文案已复制 · 保存图片后打开小红书发布')}};
-  if(XHSP[id])go(XHSP[id]);
-  else{const el=document.querySelector('.xhs-pv .ogW');
-    if(el&&window.html2canvas)nbqShot(el,2).then(bl=>{if(bl)XHSP[id]=bl;go(bl)});else go(null)}}
-function openPoster(id){const c=api.get(id);openSheet(`<button class="btn-link" data-a="share" data-g="${id}" style="height:auto;margin-bottom:8px">‹ 返回</button><div class="sh-t">发到小红书</div><div class="xhs-pv">${ogAHTML(c)}</div>
-  <button class="btn btn-p xhs-go" data-sx="xhsCopy" data-g="${id}">分享到小红书</button>`);setTimeout(()=>xhsPre(id),350)}
+// 发到小红书：浮层是统一组件 NbqShare（单渠道，不画标签）。点一下 = 复制文案 + 系统分享面板（图 + 文案）；海报图打开时就生成（iOS 要求分享发生在点击后很短时间内）
+const POSTER_W=300;
+function posterRatio(c){const t=document.createElement('div');t.style.cssText='position:fixed;left:-9999px;top:0';t.innerHTML=ogAHTML(c);document.body.appendChild(t);const r=t.firstElementChild.getBoundingClientRect();t.remove();return r.width&&r.height?r.width/r.height:1}
+function posterBlob(c){const t=document.createElement('div');t.style.cssText='position:fixed;left:-9999px;top:0';t.innerHTML=ogAHTML(c);document.body.appendChild(t);
+  return nbqShot(t.firstElementChild,2).finally(()=>t.remove())}
+function openPoster(id){const c=api.get(id);return NbqShare.open({key:'game',meta:{game_id:id},title:'发到小红书',ratio:posterRatio(c),
+  back:`<button type="button" class="btn-link" data-a="share" data-g="${id}" style="height:auto;margin-bottom:8px">‹ 返回</button>`,
+  channels:[{k:'xhs',label:'小红书',cta:'分享到小红书',app:'小红书'}],
+  make:()=>posterBlob(c),preview:(k,M)=>M(POSTER_W),text:()=>xhsText(c),file:()=>`nanbanqiu-${id}.png`})}
 
 /* 微信 / 主屏幕 / 推送 */
 function openWxGuide(){$('#wxg').hidden=false;$('#wxg').innerHTML=`<svg class="arrow" viewBox="0 0 100 100" fill="none" stroke="#C6EA3D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 92 C 30 52, 55 32, 84 14"/><path d="M67 11 L85 13 L80 30"/></svg>

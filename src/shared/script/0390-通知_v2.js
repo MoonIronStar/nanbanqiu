@@ -25,7 +25,7 @@ const _nrText=ntfText;ntfText=function(n){const g=nrGame(n);
     return [`${m} 分钟后开打 🎾`,`${hm(c.start)} · ${c.v.short}${os.length?` · 和 ${os.slice(0,3).map(u=>u.name.split(' ')[0]).join('、')}`:''}${fresh?' · 见面前看看球友约定':''} ›`]}
   if(n.kind==='reopen'&&g){const c=V(g);return ['你想加入的球局又有空位了',`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · 还缺 ${c.spots} 位 ›`]}
   if(n.kind==='player_left'&&g&&g.visibility==='private'){const c=V(g),f=U(n.from)||{name:''};return [`${f.name} 取消了你们的约球`,`${relDay(c.start)} ${hm(c.start)} · ${c.v.short}`]}
-  if(n.kind==='noshow'&&g){const c=V(g);return ['有球友反馈你没到场',`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · 有误会可以申诉 ›`]}
+  if(n.kind==='noshow'&&g){const c=V(g);return ['有球友反馈你没到场',`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · 可申诉 ›`]}
   let r;try{r=_nrText(n)}catch(e){r=null}return r&&r.length?r:['南伴球','']};
 const _nrInvText=invText;invText=function(n){if(n.kind==='invite_expired'){const i=invOf(n.invite_id),f=U(n.from)||{name:''};return [`${f.name.split(' ')[0]} 没来得及回复你的邀约`,`${i?esc(invWhen(i)):''} · 邀约已失效，可以换个时间再约 ›`]}return _nrInvText(n)};
 // 系统通知（没有具体发起人）：列表里用南伴球的标识
@@ -55,7 +55,7 @@ function pactHTML(compact){return `<div class="pact${compact?' sm':''}"><b>球�
 function pactOpen(){UF_OPEN(`<div class="pactsh">${pactHTML(false)}<button class="btn btn-s w100" data-pact="close" style="margin-top:12px">知道了</button></div>`)}
 var PACT_NEXT=null;
 function pactGate(next){if(!ME||ME.pact_at){next();return}PACT_NEXT=next;
-  UF_OPEN(`<div class="pactsh"><div class="pact-h">开始约球之前</div><p class="pact-s">每一次见面，都是一次信任。请花 10 秒读一下：</p>${pactHTML(false)}
+  UF_OPEN(`<div class="pactsh"><div class="pact-h">开始约球之前</div>${pactHTML(false)}
     <button class="btn btn-p w100" data-pact="ok" style="margin-top:14px">同意并继续</button><button class="btn btn-s w100" data-pact="close" style="margin-top:8px">再想想</button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pact]');if(!b)return;e.stopPropagation();e.preventDefault();const k=b.dataset.pact;
   if(k==='1'){pactOpen();return}
@@ -105,18 +105,18 @@ function nrChat(t,m,show){if(!ME||!m||m.from===ME.id)return;if(typeof msgQuiet==
   const p=PARTS.find(p=>p.game_id===g.id&&p.user_id===ME.id),j=p&&p.approved_at;if(j){const k=ME.id+'|'+t.id;if((LASTREAD[k]||0)<j)return tMsgs(t).filter(m=>m.from!==ME.id&&m.at>j).length}}return _nrCxU(t)}}
 
 // ---------- 提醒方式（两端一样） ----------
-function nrWhere(){const d=nrDev(ME);if(d.mobile.push)return '会推送到你的手机';if(NR_PLAT==='desktop')return '会在右上角的<svg class="ibell"><use href="#i-bell"/></svg>里提醒你，用手机开启推送能第一时间知道';
-  return '会出现在「消息」里'+(typeof ENV!=='undefined'&&ENV==='wechat'?'':'，开启推送能第一时间知道')}
+function nrWhere(){const d=nrDev(ME);if(d.mobile.push)return '会推送到你的手机';if(NR_PLAT==='desktop')return '会在右上角的<svg class="ibell"><use href="#i-bell"/></svg>里提醒你';
+  return '会出现在「消息」里'}
 function nrSetHTML(){const d=nrDev(ME),mob=NR_PLAT==='mobile';
   const row=(ic,t,s,btn)=>`<div class="nrs-r"><span class="nrs-i">${ic}</span><div><b>${t}</b><small>${s}</small></div>${btn||''}</div>`;
   return `<div class="nrs"><div class="nrs-h">提醒方式</div>
-  ${row('📱','手机',d.mobile.push?'已开启':mob?'未开启':'用手机打开南伴球，添加到主屏幕后开启',mob&&!d.mobile.push?'<button class="nrs-b p" data-a="enablePush">开启</button>':'')}
+  ${row('📱','手机',d.mobile.push?'已开启':mob?'未开启':'放到桌面后可开启',mob&&!d.mobile.push?'<button class="nrs-b p" data-a="enablePush">开启</button>':'')}
   ${row('✉️','邮件',ME.email?esc(ME.email):'默认不发',`<button class="nrs-b" data-em="settings">${ME.email?'修改':'设置'}</button>`)}
 </div>`}
 function nrSettings(){if(!ME){openAuth(nrSettings,'登录后才能设置通知');return}UF_OPEN(nrSetHTML())}
 // 网页：通知面板里的引导 —— 先引导到手机，电脑通知是次要的
 function nrWebCard(){const d=nrDev(ME);if(d.mobile.push)return'';
-  return `<div class="pushcard nrw"><div class="ic"><svg width="20" height="20"><use href="#i-bell"/></svg></div><div style="flex:1"><b>在手机上接收提醒</b><p>用手机打开 nanbanqiu.app/${CITY.slug}，添加到主屏幕，提醒都会推送到手机</p></div></div>`}
+  return `<div class="pushcard nrw"><div class="ic"><svg width="20" height="20"><use href="#i-bell"/></svg></div><div style="flex:1"><b>在手机上接收提醒</b><p>手机打开 nanbanqiu.app/${CITY.slug}，放到桌面</p></div></div>`}
 
 // ---------- 演示：另一台设备 · 提醒去向 ----------
 function nrDevSet(v){if(!ME)return;const d=nrDev(ME)[NR_OTHER];d.push=v!=='off';d.active=v==='active';nrDemoDraw()}
