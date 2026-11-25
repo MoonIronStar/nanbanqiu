@@ -32,7 +32,7 @@ const matches = (method, p) => BE.some(k => { const [m, pt] = k.split(' '); if (
 T(`后端路由表解析到 ${BE.length} 条`, BE.length >= 90, BE.length);
 
 // ---- ① 前台调用 → 后端 ----
-// 范围：只扫 net./n. 加字面量开头的调用；直接 fetch('/api/…')（manifest / switches / push / events / city-waitlist 等 5 处）和变量拼的路径不在内（漏报，不会误报）
+// 范围：net./n. 加字面量开头的调用 + 直接 fetch('/api/…') / sendBeacon('/api/…')（方法看附近的 method:，没写 = GET，sendBeacon = POST）；变量拼的路径不在内（漏报，不会误报）
 // 取调用的第一个参数：按引号 / 反引号 / + 拼接读到顶层逗号或右括号为止；非字面量部分（变量、函数调用）换成 :x
 function firstArg(t, i) { let o = '', d = 0;
   for (; i < t.length; i++) { const c = t[i];
@@ -48,7 +48,10 @@ const front = new Map();
 for (const f of walk('src').filter(f => /\.js$/.test(f) && !f.startsWith('src/admin/')))
   for (const m of rd(f).matchAll(/\b(?:net|n)\.(get|post|put|patch|del|delete)\(\s*(?=['"`]\/api)/g)) {
     const p = norm(firstArg(rd(f), m.index + m[0].length)), k = VERB[m[1]] + ' ' + p; (front.get(k) || front.set(k, new Set()).get(k)).add(path.basename(f)) }
-T(`前台解析到 ${front.size} 种接口调用`, front.size >= 30, front.size);
+for (const f of walk('src').filter(f => /\.js$/.test(f) && !f.startsWith('src/admin/'))) { const t = rd(f);
+  for (const m of t.matchAll(/\b(fetch|sendBeacon)\(\s*(?=['"`]\/api)/g)) { const p = norm(firstArg(t, m.index + m[0].length)), mm = m[1] === 'sendBeacon' ? 'POST' : ((t.slice(m.index, m.index + 260).match(/method:\s*['"](\w+)['"]/) || [])[1] || 'GET').toUpperCase(), k = mm + ' ' + p;
+    (front.get(k) || front.set(k, new Set()).get(k)).add(path.basename(f)) } }
+T(`前台解析到 ${front.size} 种接口调用（含直接 fetch / sendBeacon）`, front.size >= 36 && ["GET /api/switches", "POST /api/events", "DELETE /api/push/subscriptions", "POST /api/city-waitlist", "POST /api/client-errors"].every(k => front.has(k)), ["GET /api/switches", "POST /api/events", "DELETE /api/push/subscriptions", "POST /api/city-waitlist", "POST /api/client-errors"].filter(k => !front.has(k)));
 const bad = [...front.keys()].filter(k => { const [m, p] = k.split(' '); return !matches(m, p) });
 T('前台调用的每个接口，后端都有对应路由（方法 + 路径）', !bad.length, bad.map(k => [k, [...front.get(k)]]));
 
