@@ -4,7 +4,7 @@
 //   推送服务和邮件服务从外面传进来（adapters.mjs 是真实的 Web Push / Resend；测试用假的）：
 //     push.send({endpoint, p256dh, auth, platform}, payload) → {status}（201 成功；404 / 410 订阅失效；其他 = 失败）
 //     mail.send({to, subject, text, unsubscribe}) → {id}；onEmailEvent() 处理退信 / 投诉回调
-import { priority, quietUntil, staleReason, pickChannels, emailPlan, pushText, emailSubject, EMAIL_RANK, EMAIL_MERGE_MS, EMAIL_DAILY_CAP, MERGE_REQ_MS, localDay } from './rules.mjs';
+import { RETRY_WINDOW_MS, RETRY_GAP_MS, transientStatus, priority, quietUntil, staleReason, pickChannels, emailPlan, pushText, emailSubject, EMAIL_RANK, EMAIL_MERGE_MS, EMAIL_DAILY_CAP, MERGE_REQ_MS, localDay } from './rules.mjs';
 
 const ts = t => new Date(t).toISOString();
 // 暂时性的数据库错误（重试就会好）：40001 序列化冲突 · 40P01 死锁 · 55P03 等锁超时 · 57014 语句超时 / 被取消 · 57P0x 服务器关闭 · 08xxx 连接 · 53xxx 资源不足
@@ -19,7 +19,11 @@ async function loadCtx(db, n) {
   ctx.user = (await db.query(`select u.id, u.email, u.email_status, u.email_prefs, u.status, u.home_city, c.tz, c.quiet_start::text qs, c.quiet_end::text qe
       from users u left join cities c on c.key = u.home_city where u.id=$1`, [n.user_id])).rows[0];
   ctx.userTz = ctx.user?.tz || undefined; ctx.quiet = { tz: ctx.userTz, start: ctx.user?.qs, end: ctx.user?.qe };
-  ctx.devices = (await db.query(`select id, platform, push_endpoint, push_p256dh, push_auth, last_active_at from user_devices where user_id=$1`, [n.user_id])).rows;
+  // 同一台手机换账号：浏览器里的推送地址只有一个，上一个账号没来得及退订（离线 / 登录过期）时，两个账号各有一行同样的地址。
+  //   地址只算给「最近用过的那个账号」（最近活跃，没有就按登记时间），上一个账号的提醒别推到别人手上
+  ctx.devices = (await db.query(`select d.id, d.platform, d.push_endpoint, d.push_p256dh, d.push_auth, d.last_active_at from user_devices d where d.user_id=$1
+      and not (d.push_endpoint is not null and exists (select 1 from user_devices o where o.push_endpoint = d.push_endpoint and o.user_id <> d.user_id
+                and (coalesce(o.last_active_at, o.created_at), o.id) > (coalesce(d.last_active_at, d.created_at), d.id)))`, [n.user_id])).rows;
   if (n.actor_id) {
     ctx.actorName = (await db.query(`select nickname from users where id=$1`, [n.actor_id])).rows[0]?.nickname;
     ctx.blocked = (await db.query(`select is_blocked($1,$2) b`, [n.user_id, n.actor_id])).rows[0].b;
@@ -41,15 +45,15 @@ async function loadCtx(db, n) {
 }
 const deliver = (db, nid, channel, reason, device, at) => db.query(`insert into notification_deliveries(notification_id, channel, reason, device_id, at) values ($1,$2,$3,$4,$5)`, [nid, channel, reason, device || null, ts(at)]);
 
-// 真正推送：成功记 push_ok_at；404 / 410 清掉这个订阅；返回是否送达
+// 真正推送：成功记 push_ok_at；404 / 410 清掉这个订阅；返回 { ok, transient }（transient = 推送服务临时故障，值得稍后重试）
 async function pushTo(db, push, dev, payload, now) {
   const base = dev.platform === 'desktop' ? PUSH_URL.desktop : PUSH_URL.mobile;
   payload = { ...payload, data: { ...payload.data, url: payload.data.thread_id ? `${base}?t=${encodeURIComponent(payload.data.thread_id)}` : base } };   // 新消息：点开直接去那个会话（?t=）   // 点开通知去哪：手机端 / 网页端的应用页（前台读 ?n= 打开通知）
   let r; try { r = await push.send({ endpoint: dev.push_endpoint, p256dh: dev.push_p256dh, auth: dev.push_auth, platform: dev.platform }, payload) } catch (e) { r = { status: 0, error: String(e) } }
-  if (r.status >= 200 && r.status < 300) { await db.query(`update user_devices set push_ok_at=$2 where id=$1`, [dev.id, ts(now)]); return true }
+  if (r.status >= 200 && r.status < 300) { await db.query(`update user_devices set push_ok_at=$2 where id=$1`, [dev.id, ts(now)]); return { ok: true } }
   if (r.status === 404 || r.status === 410) await db.query(`update user_devices set push_endpoint=null, push_p256dh=null, push_auth=null where id=$1`, [dev.id]);
   else await db.query(`insert into delivery_errors(channel, status, detail, at) values ($1,$2,$3,$4)`, [dev.platform === 'mobile' ? 'push_mobile' : 'push_desktop', r.status || 0, String(r.error || '').slice(0, 200), ts(now)]);   // 5d：送达失败率（订阅失效不算失败）
-  return false;
+  return { ok: false, transient: transientStatus(r.status || 0) };
 }
 
 // 排一封补发邮件（⑧ / 邮件规则 ④：同一人同一局同一类 1 小时内合并）
@@ -65,8 +69,8 @@ async function queueEmail(db, n, ctx, plan, now) {
 }
 
 // 处理到期的通知
-export async function dispatch(pool, { push, now = Date.now(), limit = 200, version = null } = {}) {
-  const db = await pool.connect(); const stats = { delivered: 0, deferred: 0, stale: 0, merged: 0, emailQueued: 0, errors: 0 };
+export async function dispatch(pool, { push, now = Date.now(), limit = 200, version = null, maxAgeMs } = {}) {   // maxAgeMs：只给测试用（模拟时钟和数据库真时钟对不上时放开「过久不补推」）
+  const db = await pool.connect(); const stats = { delivered: 0, deferred: 0, stale: 0, merged: 0, emailQueued: 0, errors: 0, retried: 0 };
   try {
     await db.query('begin'); await db.query('set local role nbq_service');
     const due = (await db.query(`select * from notifications where pushed_at is null and coalesce(send_after, created_at) <= $1 order by created_at, id limit $2 for update skip locked`, [ts(now), limit])).rows;
@@ -75,7 +79,7 @@ export async function dispatch(pool, { push, now = Date.now(), limit = 200, vers
     // 一条一条处理，各自包在保存点里：某一条出错（数据异常之类）只跳过它自己——记 none / error、算处理完——
     //   不让它把整批回滚：整批回滚的话，排在前面已经推出去的下一分钟会重推，排在后面的永远发不出去（11-13）。连接本身坏了时回滚保存点会再抛，整批下一轮重来
     const handle = async n => {
-      const ctx = await loadCtx(db, n);
+      const ctx = await loadCtx(db, n); ctx.maxAgeMs = maxAgeMs;
       // ⑤ 夜间顺延
       if (priority(n, ctx.game, now) > 0) {
         const q = quietUntil(now, ctx.quiet);
@@ -97,12 +101,18 @@ export async function dispatch(pool, { push, now = Date.now(), limit = 200, vers
       // ⑤ 8 点合成一条：同一人这一轮里第二条起记为合并
       if (n.deferred) { const k = n.user_id; if (digest.has(k)) { digest.get(k).push(n); await deliver(db, n.id, 'none', 'merged', null, now); await done(n, now); stats.merged++; return } digest.set(k, [n]) }
       // ②③④ 选设备并发出；推送失败按顺序换下一个
-      let chans = pickChannels(n, ctx.devices, now), first = null;
+      let chans = pickChannels(n, ctx.devices, now), first = null, transient = false;
       const payload = pushText(n, ctx);
       for (const c of chans) {
         if (c.channel === 'in_app') { await deliver(db, n.id, 'in_app', c.reason, c.device_id, now); first = first || 'in_app'; continue }   // 页面通过 Realtime 收到
-        const dev = ctx.devices.find(d => d.id === c.device_id); const ok = await pushTo(db, push, dev, payload, now);
-        if (ok) { await deliver(db, n.id, c.channel, n.deferred && c.reason !== 'go_kind' ? 'deferred_night' : c.reason, c.device_id, now); first = first || c.channel }
+        const dev = ctx.devices.find(d => d.id === c.device_id); const r = await pushTo(db, push, dev, payload, now);
+        if (r.ok) { await deliver(db, n.id, c.channel, n.deferred && c.reason !== 'go_kind' ? 'deferred_night' : c.reason, c.device_id, now); first = first || c.channel }
+        else if (r.transient) transient = true;
+      }
+      // 一台都没送出、而且是推送服务临时故障（5xx / 429 / 网络）：留在队列里，1 分钟后再试，最多试到创建后 10 分钟；到点前每次重试都会重新检查「是否过时 / 已读」
+      //   （夜间顺延过的不重试：它的到期时间已经不是创建时间了，直接走后面的邮件 / 消息列表）
+      if (!first && transient && !n.deferred && now - +new Date(n.created_at) < RETRY_WINDOW_MS) {
+        await db.query(`update notifications set send_after=$2 where id=$1`, [n.id, ts(now + RETRY_GAP_MS)]); stats.retried++; return;
       }
       // ⑧ 推不到手机 → 排补发邮件（用户自己打开了才发）（推不到的，第一去向等邮件发出时记为 email / no_push）；推不到又没有邮件 → 只进消息列表
       const plan = emailPlan(n, ctx.user, ctx.game, first, now);

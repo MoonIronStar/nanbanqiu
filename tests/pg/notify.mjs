@@ -30,7 +30,8 @@ try {
   const M = 60e3, H = 36e5, at = d => new Date(T0 + d).toISOString();
   const push = { calls: [], status: {}, async send(sub, p) { this.calls.push({ sub, p }); return { status: this.status[sub.endpoint] ?? 201 } } };
   let mailFail = false; const mail = { sent: [], async send(m) { if (mailFail) throw new Error('down'); this.sent.push(m); return { id: 're_' + this.sent.length } } };
-  const run = d => dispatch(pool, { push, now: T0 + d }), flush = d => flushEmail(pool, { mail, now: T0 + d });
+  // 本文件的「现在」是模拟的 2027 年，而触发器 / 接口函数写的 created_at 是数据库真时钟：放开「到期超过 24 小时不补推」（那条规则由规则单测和 notify_scenarios 守）
+  const run = d => dispatch(pool, { push, now: T0 + d, maxAgeMs: Infinity }), flush = d => flushEmail(pool, { mail, now: T0 + d });
 
   let un = 0; const user = async (name, email = null, optin = true) => { const id = (await one(`insert into users(phone_e164,nickname,utr,pact_accepted_at,wechat_id,email) values ($1,$2,5,now(),'wx'||$2,$3) returning id`, ['+6140000' + String(++un).padStart(4, '0'), name, email])).id;
     if (email && optin) await q(`update users set email_prefs='{"request":true,"result":true,"change":true}' where id=$1`, [id]);   // 11-03：邮件默认不发，有邮箱又要收邮件的人要自己打开（optin=false 就是没打开）
@@ -83,7 +84,9 @@ try {
   T('推送内容带球局时间和场地、点开的去处', push.calls.find(x => x.sub.endpoint === 'm3').p.body.includes('Brighton TC') && push.calls.find(x => x.sub.endpoint === 'm3').p.data.notif_id === String(n3));
   T('410：清掉手机订阅，不改推电脑', await D(n7) === 'none/no_push' && (await one(`select push_endpoint from user_devices where id=$1`, [u7m])).push_endpoint === null, await D(n7));
   T('404：清订阅；没别的设备 → 只进消息列表', await D(n7b) === 'none/no_push' && (await one(`select push_endpoint from user_devices where id=$1`, [u7bm])).push_endpoint === null, await D(n7b));
-  T('500：这次没推到，订阅保留', await D(n7c) === 'none/no_push' && (await one(`select push_endpoint from user_devices where id=$1`, [u7cm])).push_endpoint === 'busy');
+  T('500（推送服务临时故障）：这次没送出，留在队列里等下一分钟重试，订阅保留', await D(n7c) === '' && (await NR(n7c)).pushed_at === null && +(await NR(n7c)).send_after === T0 + 60e3 && (await one(`select push_endpoint from user_devices where id=$1`, [u7cm])).push_endpoint === 'busy', [await D(n7c), (await NR(n7c)).send_after]);
+  await q(`update notifications set created_at = created_at - interval '20 minutes' where id=$1`, [n7c]); await run(2 * M);   // 超过 10 分钟的重试窗口：放弃，只进消息列表
+  T('500 一直不恢复：超过 10 分钟放弃，只进消息列表', await D(n7c) === 'none/no_push' && (await NR(n7c)).pushed_at !== null, await D(n7c));
   T('推不到又没邮箱：只进消息列表', await D(n6) === 'none/no_push');
   T('还没到时间的不处理', (await NR(nLater)).pushed_at === null && await D(nLater) === '');
   T('处理过的都记了 pushed_at', (await q(`select count(*) from notifications where id = any($1) and pushed_at is null`, [[n1, n2, n3, n4, n5, n6, n7]])).rows[0].count === '0');
@@ -109,6 +112,7 @@ try {
   const gS = await game(-10 * M); const gR8 = await game(2 * 24 * H, u8); await apply(gR8, u9, 'approved'); const u9b = await user('U9b'); await apply(gR8, u9b, 'approved');
   const s1 = await N(u8, 'approved', { g: gF, read: true, d: 6 * M }), s2 = await N(u8, 'player_left', { g: gF, actor: u9, d: 6 * M }), s3 = await N(u8, 'changed', { g: gC, d: 6 * M }),
     s4 = await N(u8, 'unfilled', { g: gS, d: 6 * M }), s5 = await N(u8, 'request', { g: gR8, actor: u9b, d: 6 * M }), s6 = await N(u8, 'game_cancelled', { g: gC, d: 6 * M }), s7 = await N(u8, 'recap', { g: gS, d: 6 * M });
+  await apply(gS, u8, 'approved');   // 赛后提醒只给还在名单里的人（真实数据里它只会发给已确认的参与者）
   await run(6 * M);
   T('⑥ 已读 / 拉黑 / 已取消 / 已开打 / 申请已处理：不推，记原因', await D(s1) === 'none/stale:read' && await D(s2) === 'none/stale:blocked' && await D(s3) === 'none/stale:cancelled'
     && await D(s4) === 'none/stale:started' && await D(s5) === 'none/stale:handled', [await D(s1), await D(s2), await D(s3), await D(s4), await D(s5)]);
@@ -137,7 +141,7 @@ try {
 
   // ---------- ⑤ 夜间顺延 + 8 点合成一条 ----------
   const TN = Date.parse('2027-03-10T12:00:00Z') - T0;   // 墨尔本 3/10 23:00
-  const u11 = await user('U11'); await dev(u11, 'mobile', { ep: 'm11' });
+  const u11 = await user('U11'); await dev(u11, 'mobile', { ep: 'm11' }); await apply(gS, u11, 'approved');
   const gSoon = await game(TN + 5 * H);
   const q1 = await N(u11, 'badge', { d: TN }), q2 = await N(u11, 'recap', { g: gS, d: TN }), q3 = await N(u11, 'approved', { g: gF, d: TN }),
     q4 = await N(u11, 'game_cancelled', { g: gC, d: TN }), q5 = await N(u11, 'approved', { g: gSoon, d: TN });

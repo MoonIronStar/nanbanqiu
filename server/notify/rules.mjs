@@ -14,6 +14,14 @@ export const GO = new Set(['soon', 'game_cancelled', 'changed', 'postponed']);
 // 邮件只发三类
 export const EMAIL_KIND = { request: 'request', approved: 'result', rejected: 'result', full: 'result', expired: 'result', changed: 'change', game_cancelled: 'change', postponed: 'change' };
 export const EMAIL_RANK = { change: 0, result: 1, request: 2 };
+// 推送服务那边攒着的最长时间（秒）：手机关机 / 没信号时，推送服务会等设备上线再投；过了这个时间就别再送了（「30 分钟后开打」第二天才响就是笑话）
+export const TTL_DEFAULT = 6 * 3600, TTL_BY_KIND = { soon: 25 * 60, unfilled: 3600 };
+export const ttlFor = kind => TTL_BY_KIND[kind] || TTL_DEFAULT;
+// 发送程序停摆 / 积压后恢复：到期时间已过这么久的提醒不再推（收件箱照常保留）。账号状态、爽约反馈这类「有后果」的不受限
+export const MAX_AGE_MS = 24 * 36e5, NO_AGE_CAP = new Set(['account_status', 'noshow']);
+// 推送服务临时故障（5xx / 429 / 网络）：10 分钟内每分钟重试一次，之后放弃（改走邮件 / 只进消息列表）
+export const RETRY_WINDOW_MS = 10 * 60e3, RETRY_GAP_MS = 60e3;
+export const transientStatus = s => s === 0 || s === 408 || s === 429 || (s >= 500 && s < 600);
 export const ACTIVE_MS = 60e3, MERGE_REQ_MS = 10 * 60e3, EMAIL_DELAY_MS = 5 * 60e3, EMAIL_MERGE_MS = 60 * 60e3, EMAIL_DAILY_CAP = 5;
 
 // 时间按城市（地区扩展 R2）：夜间不打扰按「收提醒的人」常用城市的时区和时段；提醒里的开打时间按球局城市当地时间。
@@ -43,6 +51,11 @@ export function priority(n, game, now) {
 // ⑥ 推送前再检查：返回过时原因，或 null
 export function staleReason(n, ctx, now) {
   if (n.read_at) return 'read';
+  // 本人注销 / 被封禁：不再收球局和聊天提醒（业务规则 §3.11）；被封禁的人仍收「账号状态有变化」
+  const us = ctx.user && ctx.user.status;
+  if (us === 'deleted' || (us === 'banned' && n.kind !== 'account_status')) return 'user_gone';
+  // 发送程序停摆 / 积压后恢复：很久以前该发的不补推（取消的、改期的、赛后的…都已经过时）
+  if (!NO_AGE_CAP.has(n.kind) && now - +new Date(n.send_after || n.created_at || now) > (ctx.maxAgeMs ?? MAX_AGE_MS)) return 'too_old';
   if (ctx.blocked) return 'blocked';
   if (ctx.sb && ctx.sb.stale) return ctx.sb.stale;   // 场边：发布 / 回复被删或被隐藏（数据库 sb_notif_stale）
   const g = ctx.game;
@@ -52,6 +65,10 @@ export function staleReason(n, ctx, now) {
     const lateOk = LATE_KINDS.has(n.kind) && now < +new Date(g.starts_at) + LATE_JOIN_MS;
     if (+new Date(g.starts_at) <= now && !lateOk && !['unfilled_end', 'recap', 'noshow', 'game_cancelled', 'badge', 'levelup'].includes(n.kind)) return 'started';
     if (n.kind === 'request' && ctx.applicantStatus !== 'pending') return 'handled';
+    // 推送前才发现已经凑齐 / 不再招人了：别再喊「还缺人」
+    if (n.kind === 'unfilled' && (g.status !== 'open' || ctx.spotsLeft <= 0)) return 'full_or_joined';
+    // 赛后提醒只给还在名单里的人（打完后才退出名单的、被移出的不提醒）
+    if (n.kind === 'recap' && ctx.myStatus !== 'approved') return 'not_in_game';
     if (n.kind === 'soon' && ctx.myStatus !== 'approved') return 'not_in_game';
     if (n.kind === 'reopen' && (ctx.spotsLeft <= 0 || ['pending', 'approved'].includes(ctx.myStatus))) return 'full_or_joined';
     if (n.kind === 'follow_game' && (g.status !== 'open' || (ctx.myStatus && !['withdrawn', 'left'].includes(ctx.myStatus)))) return 'full_or_joined';
@@ -91,7 +108,8 @@ export function pushText(n, ctx) {
   const a = ctx.actorName || '球友', w = when(ctx.game, ctx.userTz), sb = ctx.sb || {}, k = n.sb_count || 1;
   const T = {
     request: [ctx.applicantEta && ctx.game && +new Date(ctx.game.starts_at) <= (ctx.now || Date.now()) ? `${a} 想加入，预计 ${ctx.applicantEta} 分钟到` : `${a} 申请加入你的球局`, w], joined: [`${a} 加入了你的球局`, w], approved: [`${a} 接受了你的申请 🎾`, w], rejected: ['这局没排上', w], full: ['这局已经满员啦', w],
-    expired: ['发起人没来得及确认', w], player_left: [`${a} 取消了参加`, `${w} · 名额已重新开放`], game_cancelled: [`${a} 取消了球局`, w], changed: ['球局有改动', w], postponed: ['球局顺延了 1 小时', w],
+    expired: ['发起人没来得及确认', w], player_left: [`${a} 取消了参加`, `${w} · 名额已重新开放`], game_cancelled: [n.actor_id && n.actor_id === n.user_id ? '你的球局被平台取消了' : `${a} 取消了球局`, w],   // 后台取消时发起人自己也收一条（actor = 发起人本人）：不能写成「自己取消了球局」
+     changed: ['球局有改动', w], postponed: ['球局顺延了 1 小时', w],
     soon: ['30 分钟后开打', w], unfilled: ['还缺人', w], unfilled_end: ['这局没有凑齐', w], reopen: ['又有空位了', w], follow_game: [`${a} 发了新球局`, w], recap: ['打得怎么样？', w],
     invite: [`${a} 约你打球`, ''], invite_counter: [`${a} 想换个时间`, ''], invite_accepted: [`${a} 接受了你的邀约`, w], invite_declined: [`${a} 这次不方便`, ''], invite_expired: ['邀约已失效', ''],
     buddy_request: [`${a} 想加你为球友`, '点开确认'], buddy_accepted: [`你和 ${a} 成为球友了`, ''],   // 球友（#110）：当面扫码，像邀约一样立刻推
