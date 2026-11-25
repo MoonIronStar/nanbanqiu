@@ -1,1 +1,1 @@
-function saveCard(uid){SC.uid=uid;SC.blob=null;SHARE_OPEN(shareCardHTML(uid));scBlob(uid).then(b=>{if(SC.uid===uid)SC.blob=b})}
+// （saveCard 现在在 shared/script/0470：NbqShare.open。这里原来的手写版已删。）

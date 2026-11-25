@@ -8,13 +8,13 @@ const NBQ_A2HS2_ON=nbqFF('NBQ_A2HS2_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&N
 const a2hsV2=()=>NBQ_A2HS2_ON&&/^ios_|^inapp$/.test(a2hsKind());
 const A2V={k:'why',gate:false};
 const A2V_G={dl:'<path d="M12 3v11.5M7.5 10.5l4.5 4.5 4.5-4.5M5 19.5h14"/>',bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>',ok:'<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>'};
-const A2V_PERKS=[['dl','不用下载，没有负担','不占内存，不用 App Store，想删就删'],['bell','有人回复，马上提醒','同意、邀约、开打前，第一时间通知你'],['ok','所有球局，一眼看到','附近有新球局，打开就是最新的']];
+const A2V_PERKS=[['dl','不用下载',''],['bell','有人回复，马上提醒',''],['ok','附近球局，一眼看到','']];
 const A2V_STEPS=['点「≡」，选「分享」','往上滑，点「添加到主屏幕」','点右上角的「添加」'];
 const a2vSvg=d=>`<svg viewBox="0 0 24 24">${d}</svg>`;
 const A2V_SHARE=a2vSvg('<path d="M12 15V3.5M8 7l4-4 4 4"/><path d="M7 10H6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18 10h-1"/>'),
   A2V_MARK=a2vSvg('<path d="M6 4h12v17l-6-4-6 4z"/>'),A2V_FIND=a2vSvg('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/>'),
   A2V_COPY=a2vSvg('<rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),A2V_PLUS=a2vSvg('<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7M8.5 12h7"/>');
-function a2vHow(){return `<h2 class="a2v-t sm">三步，放到桌面</h2><p class="a2v-s tight">手机最下面那一排，约 15 秒</p>
+function a2vHow(){return `<h2 class="a2v-t sm">三步，放到桌面</h2>
   <div class="a2d" data-step="0" aria-hidden="true"><div class="a2d-pg"><i></i><i></i><i></i><i></i></div>
     <div class="a2d-bar"><span class="a2d-lp gl">${a2vSvg('<path d="m14.5 5.5-6 6.5 6 6.5"/>')}${a2vSvg('<path d="m9.5 5.5 6 6.5-6 6.5"/>')}</span>
       <span class="a2d-url gl"><span class="a2d-mb">${a2vSvg('<path d="M5 7.5h14M5 12h14M5 16.5h14"/>')}</span><em>nanbanqiu.app</em></span>
@@ -30,17 +30,17 @@ function a2vHow(){return `<h2 class="a2v-t sm">三步，放到桌面</h2><p clas
 function a2vHtml(k){
   if(k==='open'){const inapp=a2hsKind()==='inapp';
     return `<div class="a2v"><img class="a2v-ic" src="/icons/icon-180.png" alt=""><h2 class="a2v-t">先用 Safari 打开</h2>
-      <p class="a2v-s">${inapp?'微信等 App 里不能放到桌面。':'只有 Safari 能把网页放到 iPhone 桌面。'}复制链接，到 Safari 里打开就行。</p>
+      <p class="a2v-s">${inapp?'微信等 App 里不能放到桌面。':'只有 Safari 能把网页放到 iPhone 桌面。'}</p>
       <div class="a2v-card"><img src="/icons/icon-180.png" alt=""><div><b>南伴球</b><span>${esc(location.host)}</span></div></div></div>
       <div style="height:18px"></div><button class="btn btn-p" data-a="a2hsLink">复制链接</button><button class="a2v-l" data-a="close">以后再说</button>`}
   if(k==='how')return a2vHow();
   if(k==='go'){const ho=typeof HO_READY!=='undefined'&&HO_READY;
     return `<div class="a2v"><h2 class="a2v-t sm">放好了吗？</h2><p class="a2v-s">回到桌面，点南伴球。${ho?'从图标打开，自动登录。':'从图标打开，登录一次，之后都不用再登录。'}</p>
       <div class="a2v-home" aria-hidden="true"><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><span class="me"><img src="/icons/icon-180.png" alt=""></span><i class="a"></i><i class="a"></i><div class="a2v-dock"></div></div>
-      <p class="a2v-fine">找不到？在桌面往左滑，图标一般在最后一页。收提醒需要 iOS 16.4 或更新。</p></div>
+      <p class="a2v-fine">找不到？往左滑到最后一页。</p></div>
       <button class="btn btn-p" data-a="a2hsDone">好的</button><button class="a2v-l" data-a="a2hsBack">还没添加？再看一遍</button>`}
-  return `<div class="a2v"><img class="a2v-ic" src="/icons/icon-180.png" alt=""><h2 class="a2v-t">比下载 App 更简单</h2><p class="a2v-s">把南伴球放到桌面，所有球局都不错过。</p>
-    <ul class="a2v-p">${A2V_PERKS.map(p=>`<li><span class="g">${a2vSvg(A2V_G[p[0]])}</span><div><b>${p[1]}</b><span>${p[2]}</span></div></li>`).join('')}</ul></div>
+  return `<div class="a2v"><img class="a2v-ic" src="/icons/icon-180.png" alt=""><h2 class="a2v-t">比下载 App 更简单</h2>
+    <ul class="a2v-p">${A2V_PERKS.map(p=>`<li><span class="g">${a2vSvg(A2V_G[p[0]])}</span><div><b>${p[1]}</b>${p[2]?`<span>${p[2]}</span>`:''}</div></li>`).join('')}</ul></div>
     <div style="height:14px"></div><button class="btn btn-p" data-a="a2hsNext">放到桌面</button>${A2V.gate?'<button class="a2v-l" data-a="authAnyway">先在浏览器里用</button>':'<button class="a2v-l" data-a="close">以后再说</button>'}`}
 function a2hsScreen(k,gate){A2V.k=k;if(gate!==undefined)A2V.gate=gate;openSheet(a2vHtml(k));if(k==='go')try{track('a2hs_back')}catch(_){}}   // 「放好了吗」出现 = 用户添加完回到了页面（a2hs_back 埋点）
 // 开了「减少动态效果」时演示不自动播放：点哪一条步骤，演示就停在哪一步（样式见 0165 的 reduced-motion 段；正常模式点了没有可见变化）

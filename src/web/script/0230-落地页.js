@@ -1,7 +1,7 @@
 /* ============================== 落地页 ============================== */
 function renderLanding(){
   const c=api.byCode(UI.landing);if(!c){UI.landing=null;render();return}
-  if(ME&&blockedPair(ME.id,c.host_id)){$('#landRoot').innerHTML=`<div class="land"><div class="lnav"><a class="logo" href="#/" data-a="home"><svg><use href="#logo"/></svg>南伴球</a></div><div class="card empty" style="max-width:520px;margin:40px auto"><b>这个球局暂时无法查看</b><br><button class="btn btn-p btn-sm" data-a="explore">看看其他球局</button></div></div>`;return}
+  if(ME&&blockedPair(ME.id,c.host_id)){$('#landRoot').innerHTML=`<div class="land"><div class="lnav"><a class="logo" href="#/" data-a="home"><svg><use href="#logo"/></svg>南伴球</a></div><div class="card empty" style="max-width:520px;margin:40px auto"><div class="ic"><svg width="28" height="28"><use href="#i-ban"/></svg></div><b>这个球局暂时无法查看</b><br><button class="btn btn-p btn-sm" data-a="explore">看看其他球局</button></div></div>`;return}
   const near=api.list().filter(x=>x.id!==c.id&&!x.past&&stateOf(x)==='open').sort((a,b)=>a.dist-b.dist).slice(0,3),st=stateOf(c);
   $('#landRoot').innerHTML=`<div class="land"><div class="wxbanner">你正在微信内置浏览器中打开 · 点击右上角「···」选择「在默认浏览器中打开」，可接收通知</div>
   <div class="lnav"><a class="logo" href="#/" data-a="home"><svg><use href="#logo"/></svg>南伴球<small>${esc(CITY.zh)}网球约局</small></a><div class="sp"></div>

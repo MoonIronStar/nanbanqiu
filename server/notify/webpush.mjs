@@ -2,7 +2,7 @@
 //   VAPID：RFC 8292（ES256 签名的 JWT，Authorization: vapid t=…, k=…）；加密：RFC 8291（aes128gcm，单条记录）。
 //   对外接口和 adapters.mjs 的 webPush 一样：push.send({endpoint, p256dh, auth}, payload) → { status }（201 送达；404 / 410 订阅失效；其他 = 失败）。
 //   密钥：VAPID_PUBLIC（65 字节未压缩公钥的 base64url）、VAPID_PRIVATE（32 字节私钥的 base64url）；用 `node tools/vapid.mjs` 生成。
-import { URGENT } from './rules.mjs';
+import { URGENT, ttlFor } from './rules.mjs';
 
 const enc = new TextEncoder();
 export const b64u = b => Buffer.from(b).toString('base64url');
@@ -41,7 +41,7 @@ export function webPush({ publicKey, privateKey, subject, fetch: f = fetch, now 
     async send(sub, payload) {
       try {
         const body = await encryptPayload(enc.encode(JSON.stringify(payload)), sub);
-        const kind = payload.data?.kind, headers = { Authorization: await vapidHeader(sub.endpoint, { publicKey, privateKey, subject }, now()), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(6 * 3600), Urgency: URGENT.has(kind) ? 'high' : 'normal' };
+        const kind = payload.data?.kind, headers = { Authorization: await vapidHeader(sub.endpoint, { publicKey, privateKey, subject }, now()), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(ttlFor(payload.data?.kind)), Urgency: URGENT.has(kind) ? 'high' : 'normal' };
         if (kind === 'request') headers.Topic = ('req-' + String(payload.data.game_id || '')).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);   // 同一局的申请推送互相替换
         const r = await f(sub.endpoint, { method: 'POST', headers, body });
         return { status: r.status };

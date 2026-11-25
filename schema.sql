@@ -36,7 +36,7 @@ create table users (
   last_initial  char(1),                            -- 姓氏首字母（选填），卡片显示为 Jason W.
   member_no     bigint generated always as identity unique,  -- 终身球员编号 #0062，按注册顺序，永不变更
   avatar_kind   text not null default 'letter' check (avatar_kind in ('letter','animal')),
-  avatar_animal text,                               -- 动物头像 key：dragon / lion / tiger / dog ...
+  avatar_animal text,                               -- 动物头像 key（21 种，清单见前端 LK / 后台 ANIMALS；已下线：turtle / hedgehog / roo / swallow / bee，20261129 迁移已清空）
   seal_roll     smallint not null default 0,        -- 「换一枚印」次数，决定卡片上的印型
   avatar_color  text not null default 'paper'      -- 印色：paper 宣纸白 / red / orange / olive / green / teal / sky / navy / violet / rose / cocoa / slate
                 check (avatar_color in ('paper','red','orange','olive','green','teal','sky','navy','violet','rose','cocoa','slate')),
@@ -8522,3 +8522,24 @@ revoke execute on function xhs_funnel(timestamptz, timestamptz) from public, nbq
 grant execute on function xhs_funnel(timestamptz, timestamptz) to nbq_admin, nbq_viewer;
 
 insert into schema_migrations(version) values ('20261128_xhs_funnel') on conflict do nothing;
+
+-- 动物头像缩减（26 → 21）：数据迁移，已选下线动物的用户回到字母头像；本段与 server/migrations/20261129_avatar_animal_trim.sql 一致
+update users set avatar_kind = 'letter', avatar_animal = null
+ where avatar_animal in ('turtle', 'hedgehog', 'roo', 'swallow', 'bee');
+insert into schema_migrations(version) values ('20261129_avatar_animal_trim') on conflict do nothing;
+
+-- 女生局的「读」也要在数据库里拦（女生安全）：本段与 server/migrations/20261130_women_read_gate.sql 一致。
+create or replace function game_readable(p_game uuid, p_uid uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select game_visible(p_game, p_uid) and exists (select 1 from games g where g.id = p_game and (
+           not ('women' = any(g.tags))
+        or g.host_id = p_uid
+        or exists (select 1 from game_participants p where p.game_id = g.id and p.user_id = p_uid)
+        or exists (select 1 from users u where u.id = p_uid and u.gender = 'f' and not u.gender_review and u.status not in ('review','banned','deleted'))))
+$$;
+revoke execute on function game_readable(uuid, uuid) from public;
+grant execute on function game_readable(uuid, uuid) to nbq_user, nbq_service, nbq_admin;
+create or replace view api_game_cards as select * from game_cards where game_readable(id, nbq_uid());
+grant select on api_game_cards to nbq_user;
+drop policy if exists g_read on games;
+create policy g_read on games for select to nbq_user using (game_readable(id, nbq_uid()));
+insert into schema_migrations(version) values ('20261130_women_read_gate') on conflict do nothing;

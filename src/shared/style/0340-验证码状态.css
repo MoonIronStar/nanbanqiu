@@ -1,0 +1,10 @@
+.otp-st{min-height:20px;margin-top:12px;text-align:center;font-size:14px;color:var(--mut);display:flex;align-items:center;justify-content:center;gap:8px}
+.otp-st:empty{display:none}
+.otp-st.busy{color:var(--g);font-weight:600}
+.otp-st.err{color:var(--red)}
+.otp-spin{width:16px;height:16px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:otpspin .7s linear infinite}
+.otp.busy{opacity:.55}
+.otp.shake{animation:otpshake .3s}
+@keyframes otpspin{to{transform:rotate(360deg)}}
+@keyframes otpshake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@media (prefers-reduced-motion:reduce){.otp-spin{animation-duration:2s}.otp.shake{animation:none}}

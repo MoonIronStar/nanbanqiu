@@ -55,4 +55,5 @@ admin/script/0350-真数据_统计页.js
 admin/script/0360-真数据_场边配置.js
 admin/script/0365-真数据_开关.js
 admin/script/0370-真数据_每日海报.js
+admin/script/0375-真数据_球友统计.js
 admin/page/0030-结尾.html

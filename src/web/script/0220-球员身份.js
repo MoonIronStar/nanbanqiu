@@ -136,7 +136,7 @@ function renderMap(all){
 /* ---------- 中栏：我的球局（按月分组 + 滚动加载） ---------- */
 function renderMine(){
   let h=`<div class="ctool"><div><h1>我的球局</h1><div class="sub">${ME?'':authView({wait:'',out:()=>'登录后查看'})}</div></div></div>`;
-  if(!ME){$('#colC').innerHTML=authView({wait:h+sbaWaitHTML(),out:()=>h+`<div class="card empty"><b>登录后查看你的球局</b><br><button class="btn btn-p btn-sm" data-a="login">登录 / 注册</button></div>`});return}
+  if(!ME){$('#colC').innerHTML=authView({wait:h+sbaWaitHTML(),out:()=>h+`<div class="card empty"><div class="ic"><svg width="28" height="28"><use href="#i-cal"/></svg></div><b>登录后查看你的球局</b><br><button class="btn btn-p btn-sm" data-a="login">登录 / 注册</button></div>`});return}
   const all=api.mine(),up=all.filter(c=>!c.past&&c.status!=='cancelled').sort((a,b)=>a.start-b.start),past=all.filter(c=>c.past||c.status==='cancelled').sort((a,b)=>b.start-a.start);
   const thisMonth=past.filter(c=>c.start.getMonth()===NOW.getMonth()&&c.start.getFullYear()===NOW.getFullYear()).length;
   h+=`<div class="tstat"><span><b>${up.length}</b>即将开始</span><span><b>${past.length}</b>已结束</span><span><b>${thisMonth}</b>本月</span></div>`;
@@ -181,7 +181,7 @@ function renderRight(){const R=$('#colR');
   const vg=UI.selVenue&&UI.mode==='map'&&UI.tab==='disc'?VC_GAMES(UI.selVenue):[];if(UI.selVenue&&!vg.length)UI.selVenue=null;
   if(!UI.sel&&UI.selVenue){R.innerHTML=`<div class="dp"><div class="dp-h"><span class="sp"></span><button class="iconbtn" data-a="closeDetail" title="关闭" style="font-size:22px">×</button></div><div class="dp-b vpanel">${venueGamesHTML(UI.selVenue,vg)}</div></div>`;$('#dim').classList.toggle('show',isNarrow());return}
   if(!UI.sel){R.innerHTML='';$('#dim').classList.remove('show');return}
-  const c0=api.get(UI.sel);if(ME&&c0&&blockedPair(ME.id,c0.host_id)){R.innerHTML=`<div class="dp"><div class="dp-h"><span class="sp"></span><button class="iconbtn" data-a="closeDetail" title="关闭" style="font-size:22px">×</button></div><div class="dp-b"><div class="empty" style="padding:80px 20px;text-align:center"><b>这个球局暂时无法查看</b><br><br><button class="btn btn-p btn-sm" data-a="explore">看看其他球局</button></div></div></div>`;$('#dim').classList.toggle('show',isNarrow());return}
+  const c0=api.get(UI.sel);if(ME&&c0&&blockedPair(ME.id,c0.host_id)){R.innerHTML=`<div class="dp"><div class="dp-h"><span class="sp"></span><button class="iconbtn" data-a="closeDetail" title="关闭" style="font-size:22px">×</button></div><div class="dp-b"><div class="empty" style="padding:80px 20px;text-align:center"><div class="ic"><svg width="28" height="28"><use href="#i-ban"/></svg></div><b>这个球局暂时无法查看</b><br><br><button class="btn btn-p btn-sm" data-a="explore">看看其他球局</button></div></div></div>`;$('#dim').classList.toggle('show',isNarrow());return}
   const c=api.get(UI.sel),back=UI.selVenue&&c.venue_id===UI.selVenue&&vg.length>1?`<button class="dp-back" data-a="vback">‹ ${esc(c.v.short)} 的 ${vg.length} 局</button>`:'',stx=stateOf(c),a=(ME?chatGameBtn(c,stx):'')+(xActs(c,stx)??actionsHTML(c)??'')+(ME?hostExtras(c,stx):'');
   R.innerHTML=`<div class="dp"><div class="dp-h">${back}<span class="sp"></span><button class="iconbtn" data-a="share" data-g="${c.id}" title="分享"><svg><use href="#i-share"/></svg></button><button class="iconbtn" data-a="closeDetail" title="关闭" style="font-size:22px">×</button></div>
     <div class="dp-b">${womenLock(c)||passHTML(c)+requestsHTML(c)}</div>${a?`<div class="dp-f">${a}</div>`:''}</div>`;
