@@ -137,6 +137,32 @@ for (const [k, h] of [['PWA', H.pwa], ['Web', H.web]]) T(`${k}：能解析推送
   }
 }
 
+// ---- 浏览器兼容底线（L11，11-24）：iOS / Safari 15.0 起、语法 ES2020。比这新的 JS 语法或 API 写进前台代码，老 iPhone（如停在 iOS 15 的 7 / 6s）会在运行时抛错 ----
+// 为什么按「源码文本」查：后行断言正则 (?<=…) 在 Safari 16.4 才支持，写在字符串里用 new RegExp(...) 构造时，页面能正常载入，
+//   直到头像渲染那一刻才抛 SyntaxError（11-24 发现 src/shared/script/0060-头像.js avFresh，所有带动物印章的头像都走它）。
+{
+  const FLOOR = '前台代码不得使用 Safari 15.0 不支持的写法';
+  const walkSrc = d => fs.readdirSync(path.join(DIR, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walkSrc(path.join(d, e.name)) : /\.(js|html)$/.test(e.name) && !/^src\/admin/.test(path.join(d, e.name)) ? [path.join(d, e.name)] : []);
+  const files = ['src/shared', 'src/pwa', 'src/web'].flatMap(walkSrc).map(f => [f, read(f)]);
+  const RULES = [
+    ['后行断言正则 (?<=…) / (?<!…)（Safari 16.4+）', /\(\?<[=!]/],
+    ['Array/String .at()（Safari 15.4+）', /\.at\(\s*-?\d/],
+    ['findLast / findLastIndex（Safari 15.4+）', /\.findLast(Index)?\(/],
+    ['Object.hasOwn（Safari 15.4+）', /Object\.hasOwn\(/],
+    ['structuredClone（Safari 15.4+）', /\bstructuredClone\(/],
+    ['toSorted / toReversed / toSpliced / with()（Safari 16+/17+）', /\.(toSorted|toReversed|toSpliced)\(/],
+  ];
+  { // avFresh 改写后与旧写法（后行断言）逐字一致：同一段带滤镜 / 裁剪 id 的印章 SVG，换 id 的结果必须相同
+    const src = read('src/shared/script/0060-头像.js'), line = src.split('\n').find(l => l.startsWith('const avFresh='));
+    const sample = '<svg><defs><filter id="s7f"/><clipPath id="s7c"/></defs><g filter="url(#s7f)" clip-path="url(#s7c)"/><use href="#s7c"/><text id="s77x">s7 s7a</text></svg>';
+    const run = fn => { let UID = 0; const f = new Function('AV_UID_BOX', fn.replace(/\+\+AV_UID/, '++AV_UID_BOX.n') + '\n;return avFresh')({ n: 0 }); return [f(sample), f(sample)] };
+    const ref = "const avFresh=h=>{const m=/id=\"(s\\d+)[a-z]*\"/.exec(h);if(!m)return h;const to='sv'+(++AV_UID);return h.replace(new RegExp('(?<=[\"#(])'+m[1]+'(?=[a-z\"\\\\)])','g'),to)};";
+    let ok = false, got, want; try { got = run(line); want = run(ref); ok = JSON.stringify(got) === JSON.stringify(want) && got[0] !== sample && got[0] !== got[1] } catch (e) { got = String(e) }
+    T('兼容底线：avFresh 去掉后行断言后，换 id 的结果与旧写法完全一致（且每次用都换一组新 id）', ok, { got, want });
+    T('兼容底线：没有 id 的 SVG 原样返回', (() => { try { const f = new Function('AV_UID_BOX', line.replace(/\+\+AV_UID/, '++AV_UID_BOX.n') + '\n;return avFresh')({ n: 0 }); return f('<svg><g/></svg>') === '<svg><g/></svg>' } catch (e) { return false } })()); }
+  for (const [name, re] of RULES) { const hits = files.filter(([, t]) => re.test(t)).map(([f]) => f); T(`兼容底线：${FLOOR}——${name}`, !hits.length, hits); }
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

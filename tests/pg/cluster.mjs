@@ -16,7 +16,7 @@ export function startCluster(settings = {}) {
   const root = process.getuid && process.getuid() === 0;   // initdb 不能用 root 跑：容器里换成 postgres 用户
   fs.chmodSync(dir, 0o777);
   const sh = cmd => execSync(root ? `su postgres -s /bin/sh -c ${JSON.stringify(cmd)}` : cmd, { stdio: 'pipe' }).toString();
-  sh(`"${bin}/initdb" -D "${dir}/data" -U postgres -A trust -E UTF8 --locale=C.UTF-8`);
+  sh(`"${bin}/initdb" -D "${dir}/data" -U postgres -A trust -E UTF8 --locale=${process.platform === 'darwin' ? 'C' : 'C.UTF-8'}`);   // macOS 没有 C.UTF-8 这个 locale，用 C（同为按字节排序）
   sh(`"${bin}/pg_ctl" -D "${dir}/data" -l "${dir}/log.txt" -w -o "-p ${port} -k ${dir} -c listen_addresses='' -c max_connections=60 -c deadlock_timeout=200ms${Object.entries(settings).map(([k, v]) => ` -c ${k}=${v}`).join('')}" start`);
   const env = { ...process.env, PGHOST: dir, PGPORT: String(port), PGUSER: 'postgres' };
   const psql = (db, args) => execSync(`"${bin}/psql" -X -d ${db} ${args}`, { env, stdio: 'pipe', maxBuffer: 64 << 20 }).toString();

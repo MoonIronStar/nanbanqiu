@@ -29,8 +29,8 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   // ① iPhone Safari，开关开：三屏
   let s = await mk(UAS.ios_safari, true); await s.open();
   let t = await s.txt();
-  T('① 第一屏：新标题和副标题', /比下载 App 更简单/.test(t) && /把南伴球放到桌面，所有球局都不错过/.test(t), t.slice(0, 120));
-  T('① 第一屏：三个好处（不用下载 / 球友回复 / 不错过球局），不再有「一点就开」', /不用下载，没有负担/.test(t) && /有人回复，马上提醒/.test(t) && /所有球局，一眼看到/.test(t) && !/一点就开/.test(t), t);
+  T('① 第一屏：新标题和副标题', /比下载 App 更简单/.test(t) && !/把南伴球放到桌面/.test(t), t.slice(0, 120));
+  T('① 第一屏：三个好处（不用下载 / 球友回复 / 不错过球局），不再有「一点就开」', /不用下载/.test(t) && /有人回复，马上提醒/.test(t) && /附近球局，一眼看到/.test(t) && !/一点就开/.test(t), t);
   T('① 第一屏：主按钮「放到桌面」，下面是「以后再说」；没有旧的三行步骤，用的是真图标', await s.pg.evaluate(() => !!document.querySelector('[data-a="a2hsNext"]') && !!document.querySelector('[data-a="close"]') && !document.querySelector('.a2s') && document.querySelector('.a2v-ic').getAttribute('src') === '/icons/icon-180.png'));
   T('⑤ 打开时埋点 a2hs_open 一次、hoGuide 调用一次', await s.pg.evaluate(() => window.__tr.filter(x => x === 'a2hs_open').length === 1 && window.__hg === 1), await s.pg.evaluate(() => [window.__tr, window.__hg]));
   await s.click('[data-a="a2hsNext"]'); t = await s.txt();
