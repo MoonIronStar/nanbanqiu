@@ -26,10 +26,6 @@ $('#sbg').onclick=closeSheet;
   addEventListener('keydown',e=>{if(e.key==='Escape'&&shown())closeSheet()})})();
 
 /* 球员卡：他人 → 屏蔽 / 举报；自己 → 等级 / 徽章 / 规则 / 保存 */
-// 徽章页：只有徽章（不带球员卡、不带分享球员卡）。从「我的」页的徽章按钮进
-function openBadges(uid){const s=stats(uid);
-  openSheet(`<div class="sec-t" style="margin-top:4px"><span>徽章 · ${s.badges.filter(b=>b.got).length}/${s.badges.length}</span></div>
-    <div class="bdgrid">${s.badges.map(b=>`<div class="bd${b.got?'':' lock'}" data-bdgd="${b.code}" data-u="${uid}"><div class="hx">${b.glyph}</div><b>${b.name}</b><span>${b.got?b.desc:b.val+'/'+b.target}</span>${b.got?'':`<div class="pg"><i style="width:${b.val/b.target*100}%"></i></div>`}</div>`).join('')}</div>`,true)}
 function openCard(uid){const u=U(uid),s=stats(uid),self=ME&&uid===ME.id;
   if(!self){const blocked=ME&&ME.blocked.has(uid);
     openSheet(`${flipCard(uid)}${typeof rkCardHTML==='function'?rkCardHTML(uid):''}<div class="bdgrid" style="margin:18px 0 4px;grid-template-columns:repeat(6,1fr)">${s.badges.filter(b=>b.got).slice(0,6).map(b=>`<div class="bd" data-bdgd="${b.code}" data-u="${uid}"><div class="hx" style="width:40px;height:44px;font-size:14px">${b.glyph}</div><span style="color:#9BA79F">${b.name}</span></div>`).join('')}</div>

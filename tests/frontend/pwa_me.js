@@ -8,10 +8,7 @@ const has=async s=>(await pg.locator(s).count())>0,vis=async s=>await pg.locator
 for(const s of ['[data-em="settings"]','[data-sx="gender"]','[data-a="blocklist"]','[data-a="safety"]','[data-a="contact"]','[data-a="logout"]'])T('我的：设置项都在设置弹层里，这里没有 '+s,!(await has('#meBody '+s)));
 T('我的：右上角只有消息铃、没有齿轮；「设置」行在页面里',await vis('#scr-me .tbell[data-tab="notif"]')&&!(await has('#scr-me .big-t [data-a="settings"]'))&&await has('#meBody [data-a="settings"]'));
 T('我的：球员卡、Club 还在',await has('#meBody [data-a="myCard"]')&&await has('#meBody [data-a="editClubs"]'));
-T('我的：三个操作按钮同一个样式（没有单独的主色按钮）',await pg.evaluate(()=>{const bs=[...document.querySelectorAll('#meBody .me-acts button')];if(bs.length!==3)return false;const c=bs.map(b=>getComputedStyle(b).backgroundColor);return c.every(x=>x===c[0])&&c[0]==='rgb(255, 255, 255)'}));
-await pg.click('#meBody .me-acts [data-a="myBadges"]');await pg.settle(300);
-T('点徽章：进徽章页，只有徽章，没有球员卡和「分享球员卡」',await pg.evaluate(()=>{const s=document.querySelector('#sheet');return s.classList.contains('show')&&s.querySelectorAll('.bd').length>0&&!s.querySelector('.pc-top,.pc-no,.selfcard,[data-a="saveCard"]')&&!/分享球员卡/.test(s.innerText)}));
-await pg.evaluate(()=>{closeSheet()});await pg.settle(200);
+T('我的：个性化 / 分享两个按钮同一个样式（没有单独的主色按钮），没有徽章按钮',await pg.evaluate(()=>{const bs=[...document.querySelectorAll('#meBody .me-acts button')];if(bs.length!==2)return false;const c=bs.map(b=>getComputedStyle(b).backgroundColor);return c.every(x=>x===c[0])&&c[0]==='rgb(255, 255, 255)'&&!document.querySelector('#meBody [data-a="myBadges"]')}));
 await pg.evaluate(()=>{PUSH.enabled=false;renderMe()});
 T('我的：通知没开 → 首屏有一行提示',await has('#meBody [data-a="nrSet"]'));
 await pg.evaluate(()=>{PUSH.enabled=true;renderMe()});
