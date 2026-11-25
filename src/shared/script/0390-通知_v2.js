@@ -58,7 +58,7 @@ function pactGate(next){if(!ME||ME.pact_at){next();return}PACT_NEXT=next;
   UF_OPEN(`<div class="pactsh"><div class="pact-h">开始约球之前</div>${pactHTML(false)}
     <button class="btn btn-p w100" data-pact="ok" style="margin-top:14px">同意并继续</button><button class="btn btn-s w100" data-pact="close" style="margin-top:8px">再想想</button></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pact]');if(!b)return;e.stopPropagation();e.preventDefault();const k=b.dataset.pact;
-  if(k==='1'){const x=document.getElementById('npPact');if(x){x.hidden=!x.hidden;if(typeof NP==='object'&&NP)NP.pactOpen=!x.hidden;return}pactOpen();return}   // 注册页里就地展开，不另开层（另开层会把填了一半的资料页顶掉）
+  if(k==='1'){pactOpen();return}
   if(k==='ok'&&ME){const n=PACT_NEXT;PACT_NEXT=null;
     if(typeof NBQ_NET!=='undefined'&&NBQ_NET){NBQ_NET.post('/api/me/pact').then(r=>{if(r.ok){ME.pact_at=Date.now();UF_CLOSE();if(n)setTimeout(n,260)}else toast(apiErrText(r.code))});return}   // 真实模式：同意约定要先记到数据库
     ME.pact_at=Date.now();UF_CLOSE();if(n)setTimeout(n,260);return}
