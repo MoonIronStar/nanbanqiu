@@ -63,7 +63,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pact]');if
     if(typeof NBQ_NET!=='undefined'&&NBQ_NET){NBQ_NET.post('/api/me/pact').then(r=>{if(r.ok){ME.pact_at=Date.now();UF_CLOSE();if(n)setTimeout(n,260)}else toast(apiErrText(r.code))});return}   // 真实模式：同意约定要先记到数据库
     ME.pact_at=Date.now();UF_CLOSE();if(n)setTimeout(n,260);return}
   PACT_NEXT=null;UF_CLOSE()},true);
-if(typeof gateApply==='function'){const _pgA=gateApply;gateApply=function(id,next){pactGate(()=>_pgA(id,next))}}
+if(typeof gateApply==='function'){const _pgA=gateApply;gateApply=function(id,next){const c=api.get(id);if(c&&typeof isW==='function'&&isW(c)&&typeof womenOK==='function'&&!womenOK(ME))return _pgA(id,next);pactGate(()=>_pgA(id,next))}}   // 女生局本来就进不去：先给原因，不先弹公约
 {const _pgC=openCreate;openCreate=function(){if(ME&&!ME.pact_at){pactGate(()=>openCreate());return}return _pgC.apply(this,arguments)}}
 // 演示用户默认已同意；新注册的球友第一次申请 / 发起 / 约人时会看到
 const nrPactSeed=()=>{if(USERS)Object.values(USERS).forEach(u=>{if(u.pact_at===undefined)u.pact_at=1})};nrPactSeed();
