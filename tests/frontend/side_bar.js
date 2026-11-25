@@ -64,7 +64,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
     const shOpen = await q(`r=>!!r.querySelector('.csh.on [data-phlib]')&&!!r.querySelector('.csh.on label [data-ccam][capture]')`);
     const fcP = pg.waitForEvent('filechooser', { timeout: 4000 }).catch(() => null);
     await pg.locator('#sbHost').locator('.csh.on [data-phlib]').click(); const chooser = await fcP; await W(300); f = await foc();
-    T('点照片：先升起选择层（拍照 / 相册），点相册弹系统选图；字还在、选择层收起、没收起已选球场', shOpen && !!chooser && f.v === '今天打得不错' && !f.pickOn && !f.shOn && f.lab !== '球场', { shOpen, chooser: !!chooser, f });
+    T('点照片：先升起选择层（拍照 / 相册 / 取消），点相册弹系统选图；字还在、选择层保持可见（iOS 方框落在整行上）、没收起已选球场', shOpen && !!chooser && f.v === '今天打得不错' && !f.pickOn && f.shOn && f.lab !== '球场', { shOpen, chooser: !!chooser, f });
+    await q(`r=>{const x=r.querySelector('.csh.on [data-cshx]');if(x)x.click()}`); await W(700);
     await q(`r=>{r.querySelector('.compose [data-ctext]').focus()}`); await W(200);
     await q(`r=>{r.querySelector('.compose [data-cpl]').click()}`); await W(100);
     await q(`r=>{r.querySelector('.compose .cqk [data-ql=none]').click()}`); await W(200); f = await foc();

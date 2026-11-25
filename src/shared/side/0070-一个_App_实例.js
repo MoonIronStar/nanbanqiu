@@ -167,7 +167,7 @@ function App(el,init){
   const TONES=[['','原片'],['warm','暖阳'],['film','胶片'],['dawn','清晨']];
   const shHTML=k=>{const C=S.cmp,pic=C.pics[0];
     if(k==='topic')return `<p class="csh-t">选个话题</p><label class="tq"><span>#</span><input data-tq maxlength="${CFG.settings.name_max}" placeholder="搜一个，没有就新建"></label><div class="tl">${tRows('')}</div>`;
-    if(k==='photo')return `<p class="csh-t">添加照片</p><label class="op ph"><div><b>拍照</b></div><input class="phov" type="file" accept="image/*" capture="environment" data-ccam aria-label="拍照"></label><div class="op ph" data-phlib role="button"><div><b>从相册选择</b></div></div>`;
+    if(k==='photo')return `<p class="csh-t">添加照片</p><label class="op ph"><div><b>拍照</b></div><input class="phov" type="file" accept="image/*" capture="environment" data-ccam aria-label="拍照"></label><div class="op ph" data-phlib role="button"><div><b>从相册选择</b></div></div><div class="op ph" data-cshx role="button"><div><b>取消</b></div></div>`;
     return `<p class="csh-t">发布设置</p>${S.real&&!SB_LATER_ON()?'':`<div class="op" data-tg="later"><div><b>2 小时后再公开</b><p>打完球再让大家看到</p></div><span class="tg${C.later?' on':''}"></span></div>`}<div class="op" data-tg="replyOn"><div><b>允许回复</b></div><span class="tg${C.replyOn?' on':''}"></span></div>`};
   const GEN=CFG.generic;   // 太宽的词：后台配置
   const SIM=SB_ALIAS();   // 相似词：后台配置
@@ -257,7 +257,7 @@ function App(el,init){
       <div class="pick${C.pick?' on':''}">${pickHTML(C)}</div>
       <div class="csh${C.sh?' on':''}"><div class="csh-b" data-cshx></div><div class="csh-p">${C.sh?shHTML(C.sh):''}</div></div>`;
     $('.cmp-sc').scrollTop=top;
-    const cf=$('[data-cfile]');if(cf)cf.onchange=()=>{const fs=[...cf.files];cf.value='';phAdd(fs)};phGo(C);
+    const cf=$('[data-cfile]');if(cf)cf.onchange=()=>{const fs=[...cf.files];cf.value='';if(S.cmp&&S.cmp.sh==='photo')closeSh();phAdd(fs)};phGo(C);
     const cp=$('.compose');cp.classList.remove('cmp-ty');
     const ct=$('[data-ctext]'),fl=$('.compose .sts'),cn=$('.compose .cnote');ct.onfocus=()=>cp.classList.add('cmp-ty');ct.onblur=()=>cp.classList.remove('cmp-ty');ct.oninput=()=>{C.text=ct.value;clearTimeout(C.dt);C.dt=setTimeout(()=>phDraftSave(C),300);if(fl)fl.style.display=C.text?'none':'';if(cn)cn.style.display=C.text?'none':''};
     if(had){ct.focus({preventScroll:true});try{ct.setSelectionRange(ss,se)}catch(e){}}};
@@ -590,7 +590,7 @@ function App(el,init){
     if('cset' in d){openSh('set');return}
     if('cshx' in d){closeSh();return}
     if('lib' in d&&phReal()){if(S.cmp.ups.length>=3){toast('最多三张');return}const ta=$('[data-ctext]');if(ta)ta.blur();openSh('photo');return}   // 11-25 真机十二种做法对照（tools/lab/file-menu.html）：只有「自建选择层 + 点选择层里的行再开系统文件框」没有黑框；点「照片」按钮本身去开系统菜单，iOS 一律在被点的元素上盖黑方框，CSS 去不掉
-    if('phlib' in d&&phReal()){const cf=$('[data-cfile]'),sh=$('.csh');S.cmp.sh=null;sh.classList.remove('on');sh.style.display='none';cf.click();setTimeout(()=>{sh.style.display=''},1500);return}
+    if('phlib' in d&&phReal()){$('[data-cfile]').click();return}   // 11-25 真机两轮对照（tools/lab/file-menu*.html，19 种做法）：走系统相册菜单时 iOS 一定在被点的元素上画方框，网页去不掉；所以选择层保持可见，让方框落在「一整行」上（像列表行的按下态），不再收起选择层（收起后方框悬在空白处最难看）。拍照走 capture 不弹菜单，没有框。
     if('lib' in d){S.cmp.lib=!S.cmp.lib;S.cmp.libReady=true;drawCompose();return}
     if(d.fill){S.cmp.text=d.fill;drawCompose();const ct=$('[data-ctext]');ct.focus({preventScroll:true});ct.setSelectionRange(ct.value.length,ct.value.length);return}
     if(d.ln&&!t.classList.contains('pc')){openSheet(d.ln);return}
