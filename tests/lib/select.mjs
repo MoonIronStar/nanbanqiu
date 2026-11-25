@@ -27,6 +27,7 @@ export const RULES = [
   [/^src\/shared\/script\/0150/, ['frontend/real_invite']],
   [/^src\/shared\/script\/0190/, ['frontend/real_chat', 'frontend/dom_integrity']],
   [/^src\/shared\/script\/0(050|060)/, ['frontend/dom_integrity']],
+  [/^src\/(shared|admin)\/script\/0(040|050|060|020)|^server\/migrations\/20261129_avatar_animal_trim/, ['unit/avatar_animals', 'pg/avatar_animal_trim']],   // 动物头像清单三处一致 + 缩减迁移
   [/^src\/(shared|pwa|web)\/style\//, ['frontend/dom_integrity']],
   [/^src\/shared\/script\/0420/, ['frontend/real_safety']],
   [/^src\/shared\/script\/0(310|465|470)|^src\/shared\/style\/0125|^src\/(pwa|web)\/script\/0240/, ['frontend/share_sheet', 'frontend/shot_fallback', 'static/share_sheet_guard']],   // 分享浮层（统一组件 NbqShare）

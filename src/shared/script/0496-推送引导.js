@@ -23,14 +23,14 @@ function pushNudgeHTML(why){
   const st=pushState();if(st==='on'||st==='unsupported'||st==='installed'||(st==='need_install'&&typeof a2hsRecent==='function'&&a2hsRecent()))return'';
   const t=(PN_TXT[why]||PN_TXT.game).slice(),b=PN_BTN[st].slice();if(st==='need_install')b[0]=a2n(b[0],'放到桌面');   // 文案开关在用到时才取：NBQ_A2HS2_ON 在后面的 pwa/0265 才定义，加载时取会撞上还没初始化的 const
   const oldIos=st==='need_install'&&pnV2()&&!iosPushOk();if(oldIos)t[0]='所有球局，一眼看到';
-  const sub=st==='need_install'?a2n('放到主屏幕后，才能像 App 一样收提醒',oldIos?'放到桌面，附近的球局一眼看到':'放到桌面，有人回复你马上知道'):st==='denied'?'通知权限被关了，去系统设置里打开':st==='wechat'?'微信里收不到提醒，换到浏览器':t[1];
-  return `<div class="pushcard pnudge" data-pn="${why}"><span class="pc-ic"><svg viewBox="0 0 100 100"><use href="#logo"/></svg><i>1</i></span><div><b>${t[0]}</b><p>${sub}</p></div><button class="pc-go" data-a="${b[1]}" data-pf="${why}"><svg><use href="#${b[2]}"/></svg>${b[0]}</button></div>`}
+  const sub=st==='need_install'?a2n('放到主屏幕后，才能像 App 一样收提醒',oldIos?'放到桌面，附近的球局一眼看到':'放到桌面，有人回复你马上知道'):st==='denied'?'通知权限被关了，去系统设置里打开':st==='wechat'?'微信里收不到提醒，换到浏览器':'';
+  return `<div class="pushcard pnudge" data-pn="${why}"><span class="pc-ic"><svg viewBox="0 0 100 100"><use href="#logo"/></svg><i>1</i></span><div><b>${t[0]}</b>${sub?`<p>${sub}</p>`:''}</div><button class="pc-go" data-a="${b[1]}" data-pf="${why}"><svg><use href="#${b[2]}"/></svg>${b[0]}</button></div>`}
 // 记下是从哪个引导点进来的（push_enable 埋点带 from）
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pf]');if(b)window.PUSH_FROM=b.dataset.pf},true);
 // 被拒绝后：不再弹系统窗口，指引去系统设置
 function openPushDenied(){const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1);
   const steps=ios?['打开 iPhone 的「设置」','点「通知」，找到「南伴球」','打开「允许通知」']:['长按桌面上的南伴球图标，点「应用信息」','点「通知」','打开「允许通知」'];
-  openSheet(`<div class="center"><div class="sh-t">通知现在是关闭的</div><p class="sh-s">${pnV2()?'球友同意或回复你时，要打开南伴球才看得到。请在手机「设置」里打开：':'需要通知才能第一时间告诉你。请在手机「设置」里打开：'}</p></div>
+  openSheet(`<div class="center"><div class="sh-t">通知现在是关闭的</div><p class="sh-s">${pnV2()?'去手机「设置」里打开：':'需要通知才能第一时间告诉你。请在手机「设置」里打开：'}</p></div>
   <ol class="pdsteps">${steps.map(s=>`<li>${s}</li>`).join('')}</ol>
   <button class="btn btn-p" data-a="pushRecheck">我已打开</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">稍后</button>`)}
 function pushRecheck(){
@@ -137,7 +137,7 @@ function pnAfterLogin(){if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME|
   if(document.querySelector('#sheet.show,.sheet.show')||(typeof UI!=='undefined'&&UI.detail))return;   // 正在看别的：不打断
   try{if(localStorage.getItem('nbq_push_asked')==='1')return;localStorage.setItem('nbq_push_asked','1')}catch(_){return}
   window.PUSH_FROM='login';
-  if(pnV2()){openSheet(`<div class="a2v"><h2 class="a2v-t sm">有人回复，马上知道</h2>${pnSampleHTML()}</div>
+  if(pnV2()){openSheet(`<div class="a2v"><h2 class="a2v-t sm">有人回复，马上知道</h2><p class="a2v-s">球友的回复会像这样出现在手机上。</p>${pnSampleHTML()}</div>
   <button class="btn btn-p" data-a="enablePush">开启通知</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">以后再说</button>`);return}
   openSheet(`<div class="center"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-bell"/></svg></div><div class="sh-t">开启通知</div><p class="sh-s">有人申请、同意或回复你时，第一时间告诉你。</p></div>
   <button class="btn btn-p" data-a="enablePush">开启通知</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">以后再说</button>`)}
