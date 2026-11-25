@@ -59,13 +59,10 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
     const k = await q(`r=>{const b=r.querySelector('.compose .cqk [data-ql]:not([data-ql=none])');return b?b.dataset.ql:''}`);
     await q(`r=>{r.querySelector('.compose .cqk [data-ql]:not([data-ql=none])').click()}`); await W(200); f = await foc();
     T('点一个球场芯片：球场标签更新、芯片收起、输入框仍聚焦、字还在', !!k && f.lab !== '球场' && !f.cq && f.on && f.v === '今天打得不错' && !f.pickOn, { k, f });
-    // 真实模式（11-25 改，真机三轮对照）：「拍照」= capture 直达相机；「相册」= 直接弹系统选图（两级）。两个入口都不再套自建选择层。字还在。选图回来输入框要再点一下（系统选图会让输入框失焦），下面接着用
+    // 真实模式（11-25 改，真机三轮对照）：唯一入口「照片」= 直接弹系统菜单（拍照 / 照片图库），不套自建选择层。字还在。选图回来输入框要再点一下（系统选图会让输入框失焦），下面接着用
     const fcA = pg.waitForEvent('filechooser', { timeout: 4000 }).catch(() => null);
     await pg.locator('#sbHost').locator('.compose [data-lib]').click(); const chooser = await fcA; await W(300); f = await foc();
-    T('点相册：直接弹系统选图（两级），字还在、没有浮层、没收起已选球场', !!chooser && f.v === '今天打得不错' && !f.pickOn && !f.shOn && f.lab !== '球场', { chooser: !!chooser, f });
-    const fcC = pg.waitForEvent('filechooser', { timeout: 4000 }).catch(() => null);
-    await pg.locator('#sbHost').locator('.compose [data-lcap]').click(); const chooserC = await fcC; await W(300);
-    T('点拍照：直接弹相机选择器（capture 文件框），不出浮层', !!chooserC && (await q(`r=>!r.querySelector('.csh.on')`)), { chooserC: !!chooserC });
+    T('点「照片」：直接弹系统选图（唯一入口），字还在、没有浮层、没收起已选球场', !!chooser && f.v === '今天打得不错' && !f.pickOn && !f.shOn && f.lab !== '球场', { chooser: !!chooser, f });
     await q(`r=>{r.querySelector('.compose [data-ctext]').focus()}`); await W(200);
     await q(`r=>{r.querySelector('.compose [data-cpl]').click()}`); await W(100);
     await q(`r=>{r.querySelector('.compose .cqk [data-ql=none]').click()}`); await W(200); f = await foc();
