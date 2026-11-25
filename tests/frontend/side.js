@@ -62,6 +62,22 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   T('打开发布页：盖住 App 的底栏', cov.top && cov.z, cov);
   await E(new Function(`const x=${SR}.querySelector('[data-cx]');x&&x.click()`)); await W(900);
   T('关掉发布页：底栏回来', await E(() => !document.querySelector('#scr-side').classList.contains('top')));
+  // 键盘还在时点取消：先等键盘收完再下滑（不在缩小的小块里滑，免得回弹 / 重影）
+  await E(new Function(`${SR}.querySelector('[data-cam]').click()`)); await W(900);
+  await E(() => document.querySelector('.device').classList.add('kb'));
+  await E(new Function(`${SR}.querySelector('[data-cx]').click()`)); await W(150);
+  const kc = await E(new Function(`return {composing:!!${SR}.querySelector('.composing'),closing:!!${SR}.querySelector('.cmpclosing')}`));
+  T('键盘未收时点取消：卡片先不动、标记收起中', kc.composing && kc.closing, kc);
+  await E(() => document.querySelector('.device').classList.remove('kb')); await W(900);
+  T('键盘收完后取消生效：底栏回来', await E(() => !document.querySelector('#scr-side').classList.contains('top')));
+  // 键盘还在时点左上「场边」回主页：同样先等键盘收完
+  await E(new Function(`${SR}.querySelector('[data-cam]').click()`)); await W(900);
+  await E(() => document.querySelector('.device').classList.add('kb'));
+  await E(new Function(`${SR}.querySelector('.compose [data-gohome]').click()`)); await W(150);
+  const kh = await E(new Function(`return {composing:!!${SR}.querySelector('.composing'),closing:!!${SR}.querySelector('.cmpclosing')}`));
+  T('键盘未收时点「场边」：卡片先不动、标记收起中', kh.composing && kh.closing, kh);
+  await E(() => document.querySelector('.device').classList.remove('kb')); await W(900);
+  T('键盘收完后回主页生效：底栏回来', await E(() => !document.querySelector('#scr-side').classList.contains('top')));
   await E(new Function(`${SR}.querySelectorAll('[data-s="home"] .ln')[1].click()`)); await W(900);
   T('打开一条：盖住底栏', await E(() => document.querySelector('#scr-side').classList.contains('top')));
   await E(new Function(`const x=${SR}.querySelector('[data-shut]');x&&x.click()`)); await W(900);

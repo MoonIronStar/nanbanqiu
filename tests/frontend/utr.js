@@ -56,6 +56,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     // —— 读入
     T(tag('打开个人页读一次 /api/me/utr'), await until(() => S.gets >= 1), S.gets);
     T(tag('自评的人：标签「自评」+「≈3.0」'), await row() === '自评|≈3.0', await row());
+    await pg.mouse.move(2, 2); await pg.waitForTimeout(250);   // 鼠标别正好停在这行上（电脑端悬停才显示）
     T(tag('「几周前更新」平时看不见'), await pg.evaluate(() => getComputedStyle(document.querySelector('.ut-tip')).opacity === '0'));
     if (W) { await pg.hover('.ut .ut-row'); await pg.settle(250);
       T(tag('鼠标悬停才显示「3 周前更新」'), await pg.evaluate(() => { const t = document.querySelector('.ut-tip'); return getComputedStyle(t).opacity === '1' && t.textContent === '3 周前更新' })) }

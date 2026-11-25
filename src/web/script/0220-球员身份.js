@@ -11,8 +11,7 @@ function profileHTML(){
   const s=stats(ME.id),freq={};api.mine().filter(c=>c.past&&(c.mine==='approved'||c.isHost)).forEach(c=>freq[c.venue_id]=(freq[c.venue_id]||0)+1);
   const often=Object.entries(freq).filter(([id])=>!myClubIds().includes(id)).sort((a,b)=>b[1]-a[1]).slice(0,2);
   const pct=s.next?Math.round((s.points-LV[s.lv][0])/(s.next[0]-LV[s.lv][0])*100):100;
-  return `<div class="mehd"><b>我的</b><button class="gear" data-a="settings" aria-label="设置"><svg><use href="#i-gear"/></svg></button></div><div class="card mycard" data-a="myCard"><div style="width:212px;height:304px;overflow:hidden"><div style="transform:scale(.7067);transform-origin:top left">${playerCard(ME.id)}</div></div>
-    <div class="lvline"><div style="display:flex;justify-content:space-between;align-items:center"><b>${JOURNEY[s.lv].e} Lv${s.lv+1} ${LV[s.lv][1]}</b><button class="lvc-info" data-sx="lvinfo">等级说明 ›</button></div>${journeyPath(s)}<p class="jhint">${s.hint}</p></div></div>
+  return `<div class="mehd"><b>资料与装备</b></div><div class="card mycard"><div class="lvline"><div style="display:flex;justify-content:space-between;align-items:center"><b>${JOURNEY[s.lv].e} Lv${s.lv+1} ${LV[s.lv][1]}</b><button class="lvc-info" data-sx="lvinfo">等级说明 ›</button></div>${journeyPath(s)}<p class="jhint">${s.hint}</p></div></div>
   <div class="card"><div class="ch-h"><span>我的 Club</span><button data-a="editClubs">编辑</button></div>
     ${myClubIds().map(id=>{const v=VEN[id];return `<div class="club"><span class="ci"><svg><use href="#i-court"/></svg></span><span class="v"><b>${esc(v.name)}</b><small>${esc(v.suburb)} · ${surfTxt(v)} · ${km(LOC,v).toFixed(1)} km</small></span><span class="pill p-green">Home</span></div>`}).join('')}
     ${often.map(([id,n])=>{const v=VEN[id];return `<div class="club"><span class="ci" style="background:#F0F2F0;color:var(--mut)"><svg><use href="#i-court"/></svg></span><span class="v"><b>${esc(v.name)}</b><small>最近打过 ${n} 次</small></span><button class="pill p-gray" data-a="addClub" data-v="${id}">+ Home</button></div>`}).join('')}
@@ -120,9 +119,10 @@ function renderMap(all){
     if(!MAP.lf){MAP.lf=L.map(el,{zoomControl:true}).setView([LOC.lat,LOC.lng],12);MAP.lf.zoomControl.setPosition('bottomright');
       (()=>{const tl=L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_4wk5_1_309fd2f059d35610107a84a1',{maxZoom:19,attribution:'© OpenStreetMap © CARTO'});tileRetry(tl);tl.addTo(MAP.lf)})();MAP.layer=L.layerGroup().addTo(MAP.lf)}
     MAP.layer.clearLayers();L.marker([LOC.lat,LOC.lng],{icon:L.divIcon({className:'pinwrap',html:'<div class="medot"></div>',iconSize:[0,0]}),interactive:false}).addTo(MAP.layer);
-    L.circle([LOC.lat,LOC.lng],{radius:F.radius*1000,color:'#176B4D',weight:1,opacity:.4,fillOpacity:.03,dashArray:'4 4'}).addTo(MAP.layer);
+    const rc=L.circle([LOC.lat,LOC.lng],{radius:F.radius*1000,color:'#176B4D',weight:1,opacity:.4,fillOpacity:.03,dashArray:'4 4'}).addTo(MAP.layer);
+    const rkey=F.radius+'|'+LOC.lat+'|'+LOC.lng;
     Object.values(byV).forEach(l=>L.marker([l[0].v.lat,l[0].v.lng],{icon:L.divIcon({className:'pinwrap',html:pinHTML(l),iconSize:[0,0]})}).addTo(MAP.layer));
-    setTimeout(()=>MAP.lf&&MAP.lf.invalidateSize(),60);
+    setTimeout(()=>{if(!MAP.lf)return;MAP.lf.invalidateSize();if(MAP.rkey!==rkey){MAP.rkey=rkey;MAP.lf.fitBounds(rc.getBounds(),{animate:false})}},60);   // 距离变了：缩放到刚好装下筛选半径
   }else{
     el.classList.add('fmap');const W=el.clientWidth||800,Hh=el.clientHeight||560,pts=[LOC,...items.map(c=>c.v)];
     let la=Math.min(...pts.map(p=>p.lat)),lb=Math.max(...pts.map(p=>p.lat)),na=Math.min(...pts.map(p=>p.lng)),nb=Math.max(...pts.map(p=>p.lng));const pl=(lb-la)*.2+.01,pn=(nb-na)*.15+.01;la-=pl;lb+=pl;na-=pn;nb+=pn;
@@ -136,7 +136,7 @@ function renderMap(all){
 /* ---------- 中栏：我的球局（按月分组 + 滚动加载） ---------- */
 function renderMine(){
   let h=`<div class="ctool"><div><h1>我的球局</h1><div class="sub">${ME?'':authView({wait:'',out:()=>'登录后查看'})}</div></div></div>`;
-  if(!ME){$('#colC').innerHTML=authView({wait:h+sbaWaitHTML(),out:()=>h+`<div class="card empty"><b>登录后查看你的球局</b><br><button class="btn btn-p btn-sm" data-a="login">登录 / 注册</button></div>`});return}
+  if(!ME){$('#colC').innerHTML=authView({wait:h+sbaWaitHTML(),out:()=>h+`<div class="card empty"><div class="ic"><svg width="28" height="28"><use href="#i-cal"/></svg></div><b>登录后查看你的球局</b><br><button class="btn btn-p btn-sm" data-a="login">登录 / 注册</button></div>`});return}
   const all=api.mine(),up=all.filter(c=>!c.past&&c.status!=='cancelled').sort((a,b)=>a.start-b.start),past=all.filter(c=>c.past||c.status==='cancelled').sort((a,b)=>b.start-a.start);
   const thisMonth=past.filter(c=>c.start.getMonth()===NOW.getMonth()&&c.start.getFullYear()===NOW.getFullYear()).length;
   h+=`<div class="tstat"><span><b>${up.length}</b>即将开始</span><span><b>${past.length}</b>已结束</span><span><b>${thisMonth}</b>本月</span></div>`;
@@ -144,7 +144,7 @@ function renderMine(){
   const item=c=>{const st=stateOf(c),o=dOff(c.start),cls=c.past||c.status==='cancelled'?'past':st==='pending'?'pending':'';
     return `<div class="ti ${cls}"><div class="ti-date${o===0?' today':''}"><b>${c.start.getDate()}</b><span>${o===0?'今天':o===1?'明天':WD[c.start.getDay()]}</span></div><div class="ti-rail"><i></i></div>
     <button class="ti-card${UI.sel===c.id?' sel':''}" data-sel="${c.id}"><span class="ti-time num">${hm(c.start)}${lt(c.start)}</span><span class="ti-body"><b>${esc(c.v.name)}</b><span>${TYPE[c.game_type]} · ${lvl(c)}</span></span><span class="stack">${stackAv(c)}</span>${pill(c)}</button></div>`};
-  if(!all.length){$('#colC').innerHTML=h+`<div class="card empty"><div class="ic"><svg width="28" height="28"><use href="#ball"/></svg></div><b>还没有球局</b><br><button class="btn btn-p btn-sm" data-tab="disc">去发现</button></div>`;return}
+  if(!all.length){$('#colC').innerHTML=h+`<div class="card empty"><div class="ic"><svg width="28" height="28"><use href="#i-cal"/></svg></div><b>还没有球局</b><br><button class="btn btn-p btn-sm" data-tab="disc">去发现</button></div>`;return}
   let p='',lastM='';const shown=past.slice(0,UI.pastShown);
   shown.forEach(c=>{const m=c.start.getFullYear()+'年'+(c.start.getMonth()+1)+'月';if(m!==lastM){const n=past.filter(x=>x.start.getFullYear()+'年'+(x.start.getMonth()+1)+'月'===m).length;p+=`<div class="tmon">${m}<span>${n} 场</span></div>`;lastM=m}p+=item(c)});
   h+=`<div class="tl2">${up.length?`<div class="tsec">即将开始</div>${up.map(item).join('')}`:''}<div class="nowmark">现在</div>${p}
@@ -181,7 +181,7 @@ function renderRight(){const R=$('#colR');
   const vg=UI.selVenue&&UI.mode==='map'&&UI.tab==='disc'?VC_GAMES(UI.selVenue):[];if(UI.selVenue&&!vg.length)UI.selVenue=null;
   if(!UI.sel&&UI.selVenue){R.innerHTML=`<div class="dp"><div class="dp-h"><span class="sp"></span><button class="iconbtn" data-a="closeDetail" title="关闭" style="font-size:22px">×</button></div><div class="dp-b vpanel">${venueGamesHTML(UI.selVenue,vg)}</div></div>`;$('#dim').classList.toggle('show',isNarrow());return}
   if(!UI.sel){R.innerHTML='';$('#dim').classList.remove('show');return}
-  const c0=api.get(UI.sel);if(ME&&c0&&blockedPair(ME.id,c0.host_id)){R.innerHTML=`<div class="dp"><div class="dp-h"><span class="sp"></span><button class="iconbtn" data-a="closeDetail" title="关闭" style="font-size:22px">×</button></div><div class="dp-b"><div class="empty" style="padding:80px 20px;text-align:center"><b>这个球局暂时无法查看</b><br><br><button class="btn btn-p btn-sm" data-a="explore">看看其他球局</button></div></div></div>`;$('#dim').classList.toggle('show',isNarrow());return}
+  const c0=api.get(UI.sel);if(ME&&c0&&blockedPair(ME.id,c0.host_id)){R.innerHTML=`<div class="dp"><div class="dp-h"><span class="sp"></span><button class="iconbtn" data-a="closeDetail" title="关闭" style="font-size:22px">×</button></div><div class="dp-b"><div class="empty" style="padding:80px 20px;text-align:center"><div class="ic"><svg width="28" height="28"><use href="#i-ban"/></svg></div><b>这个球局暂时无法查看</b><br><br><button class="btn btn-p btn-sm" data-a="explore">看看其他球局</button></div></div></div>`;$('#dim').classList.toggle('show',isNarrow());return}
   const c=api.get(UI.sel),back=UI.selVenue&&c.venue_id===UI.selVenue&&vg.length>1?`<button class="dp-back" data-a="vback">‹ ${esc(c.v.short)} 的 ${vg.length} 局</button>`:'',stx=stateOf(c),a=(ME?chatGameBtn(c,stx):'')+(xActs(c,stx)??actionsHTML(c)??'')+(ME?hostExtras(c,stx):'');
   R.innerHTML=`<div class="dp"><div class="dp-h">${back}<span class="sp"></span><button class="iconbtn" data-a="share" data-g="${c.id}" title="分享"><svg><use href="#i-share"/></svg></button><button class="iconbtn" data-a="closeDetail" title="关闭" style="font-size:22px">×</button></div>
     <div class="dp-b">${womenLock(c)||passHTML(c)+requestsHTML(c)}</div>${a?`<div class="dp-f">${a}</div>`:''}</div>`;
@@ -195,7 +195,7 @@ function settingsHTML(){return `<div class="m-b"><h3 class="sh-t">设置</h3>
   <div>
     <button class="set" data-a="nrSet"><span class="ico" style="background:#E5484D"><svg><use href="#i-bell"/></svg></span><span class="v">提醒方式<small>${nrDev(ME).mobile.push?'手机推送已开启':PUSH.enabled?'浏览器通知已开启':'未开启推送'}</small></span></button>
     <button class="set" data-em="settings"><span class="ico" style="background:#3B82F6"><svg><use href="#i-mail"/></svg></span><span class="v">邮件提醒<small>${ME.email?esc(ME.email):'默认不发'}</small></span></button>
-    <button class="set" data-sx="gender"><span class="ico" style="background:#C2476B"><svg><use href="#i-user"/></svg></span><span class="v">性别<small>${ME.gender==='f'?'女生':ME.gender==='m'?'男生':'未填写'} · 只用于女生局</small></span></button>
+    <button class="set" data-sx="gender"><span class="ico" style="background:#C2476B"><svg><use href="#i-user"/></svg></span><span class="v">性别<small>${ME.gender==='f'?'女生':ME.gender==='m'?'男生':'未填写'}</small></span></button>
     ${invSetHTML('set')}<button class="set" data-a="blocklist"><span class="ico" style="background:#667085"><svg><use href="#i-ban"/></svg></span><span class="v">屏蔽名单<small>${ME.blocked.size?ME.blocked.size+' 人':'暂无'}</small></span></button>${anPrivHTML('set')}${pvExportHTML('set')}
     <button class="set" data-a="safety"><span class="ico" style="background:var(--g)"><svg><use href="#i-shield"/></svg></span><span class="v">安全须知</span></button>
     <button class="set" data-a="logout"><span class="ico" style="background:#98A2B3"><svg><use href="#i-out"/></svg></span><span class="v">退出登录</span></button></div></div>`}

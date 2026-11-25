@@ -1,1 +1,1 @@
-function saveCardSheet(uid){SC.uid=uid;SC.blob=null;SHARE_OPEN(shareCardHTML(uid));scBlob(uid).then(b=>{if(SC.uid===uid)SC.blob=b})}
+// （saveCardSheet 已删：电脑端和手机端用同一个 saveCard（shared/script/0470 → NbqShare.open）。）

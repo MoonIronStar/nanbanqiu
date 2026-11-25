@@ -21,7 +21,7 @@ function ugShow(f){if(!f||f.o==null||!f.t)return false;const st=+dayAt(f.o,f.t),
   if(left>0&&left<=UG_SOON)return true;if(f.edit){const g=GAMES.find(x=>x.id===f.edit);return !!g&&g.join_mode==='instant'}return false}
 const ugMode=f=>f.instant&&ugShow(f)?'instant':'approve';
 function ugToggleHTML(f){if(!ugShow(f))return'';
-  return `<div class="tgl ngrep" data-ng="instant"><span>不用我确认<small>水平在范围内的球友可以直接加入，临时约球更快凑齐</small></span><span class="sw${f.instant?' on':''}"></span></div>`}
+  return `<div class="tgl ngrep" data-ng="instant"><span>不用我确认<small>水平合适的球友直接加入</small></span><span class="sw${f.instant?' on':''}"></span></div>`}
 
 // ---------- 申请超时 ----------
 function ugExpire(){if(typeof NBQ_NET!=='undefined'&&NBQ_NET)return;   /* 真实模式：失效由服务器判断 */
