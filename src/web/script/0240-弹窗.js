@@ -20,9 +20,9 @@ function openCard(uid){
       <div class="bdgrid">${s.badges.map(b=>`<div class="bd${b.got?'':' lock'}" title="${esc(b.desc)}" data-bdgd="${b.code}" data-u="${uid}"><div class="hx">${b.glyph}</div><b>${b.name}</b><span>${b.got?b.desc:b.val+'/'+b.target}</span>${b.got?'':`<div class="pg"><i style="width:${b.val/b.target*100}%"></i></div>`}</div>`).join('')}</div>
       ${JOURNEY_RULES}</div></div>`,'lg');
 }
-// 分享图：正面 + 背面（二维码，颜色 = 用户印色），轻微反向旋转
-function shareShot(uid){const u=U(uid);const front=playerCard(uid);
+// 分享图：正面 + 背面（二维码，颜色 = 用户印色），轻微反向旋转；ch = 渠道（moments / xhs），二维码链接带它，统计才分得清从哪发出去的
+function shareShot(uid,ch){const u=U(uid);const front=playerCard(uid);
   const base=front.slice(0,front.indexOf('<div class="pc-top">')).replace(/<svg class="court"[\s\S]*?<\/svg>/,'');
-  const back=base+`<div class="bk"><i class="q" data-qr="${esc(profileUrl(u,typeof SC!=='undefined'&&SC.to==='xhs'?'xhs':'moments'))}" style="color:${u.color}">${qrSVG(profileUrl(u,typeof SC!=='undefined'&&SC.to==='xhs'?'xhs':'moments'))}</i><div class="cta">扫码约我打球</div></div></div>`;
+  const back=base+`<div class="bk"><i class="q" data-qr="${esc(profileUrl(u,ch==='xhs'?'xhs':'moments'))}" style="color:${u.color}">${qrSVG(profileUrl(u,ch==='xhs'?'xhs':'moments'))}</i><div class="cta">扫码约我打球</div></div></div>`;
   return `<div class="shot"><div class="bw">${back}</div><div class="fw">${front}</div></div>`}
-const SHARE_OPEN=h=>openModal(`<div class="m-b">${h}</div>`,'sm');
+const SHARE_OPEN=h=>openModal(`<div class="m-b">${h}</div>`,'sm'),SHARE_VISIBLE=()=>$('#mbg').classList.contains('show');

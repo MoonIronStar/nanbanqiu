@@ -8,8 +8,7 @@
   "NR_LOG": "local：本机通知去重日志",
   "NR_SYS": "local：系统通知类型表",
   "NR_CHAT": "local：私信通知 5 分钟去重",
-  "INV_TOLD": "local：邀约过期只提示一次",
-  "XHSP": "local：海报图预生成缓存"
+  "INV_TOLD": "local：邀约过期只提示一次"
  },
  "entries": [
   {

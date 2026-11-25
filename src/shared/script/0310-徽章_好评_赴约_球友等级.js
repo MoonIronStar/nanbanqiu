@@ -204,16 +204,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-rcx="all"]
   J[2].rate=.5;J[3].rate=2/3;J[4].rate=2/3;
 })();
 
-// ---------- 徽章分享：朋友圈 / 小红书，先看效果再保存 ----------
+// ---------- 徽章分享：微信 / 小红书，先看效果再保存 ----------
 // Club 小旗：按字形裁好的视图框（没有内边距），旗杆从字顶到基线，笔画粗细与粗体文字一致
 CLUB_ICON='<svg class="pc-ci" viewBox="0 0 11 15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1.6 14V1.4"/><path d="M1.6 1.9h7.6L7.4 4.9l1.8 3H1.6"/></svg>';
-var BSH={uid:null,code:null,to:'moments',url:null,cv:null};
 function bshText(uid,code,to){const b=stats(uid).badges.find(x=>x.code===code);
   return to==='xhs'?{title:`${CITY.zh}打网球｜解锁「${b.name}」徽章 🎾`,body:`${b.desc}，在南伴球约到了很多很棒的球友。\n${CITY.zh}想找人一起打球的，可以来南伴球看看～\n\n#${CITY.tag} #网球搭子 #${CITY.zh}生活 #南伴球`}
     :{title:'',body:`解锁了「${b.name}」徽章 🎾 ${b.desc}。${CITY.zh}有想一起打球的吗？`}}
 function qrImage(text){return new Promise(res=>{try{const svg=qrSVG(text).replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"');const img=new Image();img.onload=()=>res(img);img.onerror=()=>res(null);img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}catch(e){res(null)}})}
 // 分享图 v2：1080×1440（3:4，朋友圈和小红书都合适）
-async function bdgPoster2(uid,code){const s=stats(uid),b=s.badges.find(x=>x.code===code),u=U(uid),W=1080,H=1440,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+async function bdgPoster2(uid,code,to){const s=stats(uid),b=s.badges.find(x=>x.code===code),u=U(uid),W=1080,H=1440,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
   const F='"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif';
   let g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#13664C');g.addColorStop(.55,'#0B4634');g.addColorStop(1,'#062A1F');x.fillStyle=g;x.fillRect(0,0,W,H);
   g=x.createRadialGradient(W/2,600,40,W/2,600,520);g.addColorStop(0,'rgba(198,234,61,.20)');g.addColorStop(1,'rgba(198,234,61,0)');x.fillStyle=g;x.fillRect(0,0,W,H);
@@ -241,21 +240,16 @@ async function bdgPoster2(uid,code){const s=stats(uid),b=s.badges.find(x=>x.code
   // 底部：一句话 + 二维码
   x.textAlign='left';x.fillStyle='rgba(255,255,255,.92)';x.font=`700 34px ${F}`;x.fillText('在'+CITY.zh+'，一起打网球',110,1290);
   x.fillStyle='rgba(255,255,255,.55)';x.font=`500 26px ${F}`;x.fillText('扫码看看附近的球局 · nanbanqiu.app',110,1338);
-  const qi=await qrImage(shareURL('https://nanbanqiu.app/p/'+fmtNo(u.no),BSH.to==='xhs'?'xhs':'moments'));const qx=W-110-150,qy=1210;x.fillStyle='#fff';x.beginPath();x.roundRect?x.roundRect(qx,qy,150,150,20):x.rect(qx,qy,150,150);x.fill();if(qi)x.drawImage(qi,qx+13,qy+13,124,124);
+  const qi=await qrImage(shareURL('https://nanbanqiu.app/p/'+fmtNo(u.no),to==='xhs'?'xhs':'moments'));const qx=W-110-150,qy=1210;x.fillStyle='#fff';x.beginPath();x.roundRect?x.roundRect(qx,qy,150,150,20):x.rect(qx,qy,150,150);x.fill();if(qi)x.drawImage(qi,qx+13,qy+13,124,124);
   return cv}
-async function bdgShare(uid,code){BSH={uid,code,to:BSH.to||'moments',url:null,cv:null};bdgClose(true);UF_OPEN(`<div class="sc bsh" id="bshBox"><div class="sc-h"><b>分享徽章</b></div><div class="bsh-load">正在生成分享图…</div></div>`);
-  const cv=await bdgPoster2(uid,code);BSH.cv=cv;BSH.url=cv.toDataURL('image/png');bshDraw()}
-function bshDraw(){const box=document.getElementById('bshBox');if(!box)return;const{uid,code,to,url}=BSH,u=U(uid),t=bshText(uid,code,to);
-  const pv=to==='xhs'?`<div class="sc-xhs bsh-x"><img src="${url}" alt=""><div class="sc-xt">${esc(t.title)}</div><div class="sc-xu">${av(u,'sm')}<span>${esc(u.name.split(' ')[0])}</span><i>♡ 0</i></div></div>`
-    :`<div class="sc-mo">${av(u)}<div class="sc-mb"><b>${esc(u.name.split(' ')[0])}</b><p>${esc(t.body)}</p><img class="bsh-m" src="${url}" alt=""><small>刚刚</small></div></div>`;
-  box.outerHTML=`<div class="sc bsh" id="bshBox"><div class="sc-h"><b>分享徽章</b></div>
-    <div class="sc-seg"><button class="${to==='moments'?'on':''}" data-bsh="to" data-v="moments">朋友圈</button><button class="${to==='xhs'?'on':''}" data-bsh="to" data-v="xhs">小红书</button></div>
-    <div class="sc-pv">${pv}</div>
-    <div class="bsh-b"><button class="btn btn-p" data-bsh="save">保存图片</button><button class="btn btn-s" data-bsh="copy">复制${to==='xhs'?'标题和正文':'文案'}</button></div>
-    <p class="bsh-tip">${to==='xhs'?'打开小红书，发布笔记时选这张图，粘贴文案即可':'打开微信朋友圈，选这张图，粘贴文案即可'}</p></div>`}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-bsh]');if(!b)return;e.stopPropagation();const k=b.dataset.bsh;
-  if(k==='to'){BSH.to=b.dataset.v;bshDraw();return}
-  if(k==='copy'){const t=bshText(BSH.uid,BSH.code,BSH.to),s=BSH.to==='xhs'?t.title+'\n\n'+t.body:t.body;(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(()=>toast('文案已复制'),()=>toast('文案已复制'));return}
-  if(k==='save'){const cv=BSH.cv;if(!cv)return;cv.toBlob(async blob=>{const name=`南伴球-${BSH.code}.png`;try{const f=new File([blob],name,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(err){}
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('图片已保存')},'image/png')}},true);
-
+// 分享徽章：浮层是统一组件 NbqShare（0465）；这里只提供徽章的内容。预览 = 生成好的那张图，二维码带渠道所以每个渠道各生成一张（按需、只一次）
+function bdgShare(uid,code){bdgClose(true);const u=U(uid),nm=u.name.split(' ')[0];
+  return NbqShare.open({key:'badge',meta:{code},cls:'bsh',title:'分享徽章',ratio:3/4,
+    channels:[{k:'moments',label:'微信',cta:'分享到微信',app:'微信'},{k:'xhs',label:'小红书',cta:'发到小红书',app:'小红书'}],
+    make:async k=>{const cv=await bdgPoster2(uid,code,k);return new Promise(r=>cv.toBlob(b=>r(b),'image/png'))},
+    preview:(k,M)=>{const t=bshText(uid,code,k);
+      return k==='xhs'?`<div class="sc-xhs bsh-x">${M(208)}<div class="sc-xt">${esc(t.title)}</div><div class="sc-xu">${av(u,'sm')}<span>${esc(nm)}</span><i>♡ 0</i></div></div>`
+        :`<div class="sc-mo">${av(u)}<div class="sc-mb"><b>${esc(nm)}</b><p>${esc(t.body)}</p>${M(150)}<small>刚刚</small></div></div>`},
+    text:k=>{const t=bshText(uid,code,k);return k==='xhs'?t.title+'\n\n'+t.body:t.body},
+    file:()=>`南伴球-${code}.png`,
+    subs:[{k:'copy',label:'复制文案',icon:'i-copy',run:k=>{const t=bshText(uid,code,k),s=k==='xhs'?t.title+'\n\n'+t.body:t.body;(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(()=>toast('文案已复制'),()=>toast('文案已复制'))}}]})}
