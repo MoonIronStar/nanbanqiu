@@ -29,6 +29,10 @@
     {"id": "load-quota-facts", "title": "#136 第 0 步余项：回答 Supabase 两个项目的套餐与最大连接数、Cloudflare Workers / Pages 套餐（免费 / 付费）；只说套餐名和数字"},
     {"id": "prod-db-pooler-switch", "title": "#136 正式环境把 Pages（Production）的 DB_URL 端口 5432 → 6543（事务池）：低峰做；先在密码管理器留原串；Secret 只能整条重填；改完 Retry deployment，验 GET /api/health?db=1 与 node tools/smoke_prod.mjs --api-only；回退 = 改回 5432 再重部署；发送程序（直连）不动；测试环境已验证 0 错误，一期规模下是保险不是闸门（详见 perf.md「负载与连接池」）", "needs": ["staging-db-pooler-switch"]},
     {"id": "main-gate-a213b16", "title": "核对 main a213b16（#455 合并）的 tests / tests-fast：bash tools/gate.sh a213b16 全绿；红了 revert"},
+    {"id": "prod-test-content-cleanup", "title": "上线前清掉正式站测试内容：场边里一条测试帖（正文「test.」，发布者 Liu，带一张 Dora 报告截图，11-24 线上实看）；核对测试账号是否已删（#14，上线加固清单 L1 备注）；做完场边应是空状态"},
+    {"id": "visual-baseline-639", "title": "PR #639（场边照片卡遮罩加强）合并前：在 Actions 手动运行 visual-baseline 重拍截图基准（别同时触发别的手动运行）；预览站看一张亮图、一张暗图，确认文字区深浅可接受（设计口味由你定，测试只守下限）"},
+    {"id": "confirm-53-l2-l4", "title": "#53 勾选确认 L2 短信上限与 L4 备份恢复：交接记录显示 11-20 已设短信上限、11-24 备份已验证且恢复演练通过；AI 未在服务商后台核实，请你确认后勾（#53 正文复选框目前仍是空的）"},
+    {"id": "launch-calls-1124", "title": "拍板上线前 5 件事（背景见项目文档《分析_上线前阻塞与可后修分级_2026-11-24》）：①演示按钮正式站隐藏（#640，默认隐藏、?demo=1 可开）②最低支持系统：兼容底线 Safari 15.0（#642）与旧系统提示（#643）③推送兜底通道 R11（建议首周看数据再定）④首日内容：请种子用户先发几场球局 ⑤上线日（建议周一，避开周五晚）"},
     {"id": "real-device-693-quiet-toolbar", "title": "#693 发布页工具条真机：预览站 https://compose-quiet-toolbar.nanbanqiu-preview.pages.dev 点「照片」看 iOS 系统黑框是否只剩图标大小，点球场图标选球场；满意在对话里说一声 → AI 合并 #693 并关 #675（再 branch_prune lab-ios-file-menu）；不满意在 Issue 677 写不好在哪"}
   ]
 }
