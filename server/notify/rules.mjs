@@ -18,8 +18,10 @@ export const EMAIL_RANK = { change: 0, result: 1, request: 2 };
 export const TTL_DEFAULT = 6 * 3600, TTL_BY_KIND = { soon: 25 * 60, unfilled: 3600 };
 export const ttlFor = kind => TTL_BY_KIND[kind] || TTL_DEFAULT;
 // 发送程序停摆 / 积压后恢复：到期时间已过这么久的提醒不再推（收件箱照常保留）。账号状态、爽约反馈这类「有后果」的不受限
-// 表态：这些通知种类除通用规则（注销/封禁 user_gone、超 24 小时 too_old）外没有按状态作废的规则（事实陈述，过了就过了）。新增种类必须进 staleReason 或这里（tests/static/notif_kind_cover 会拦）
-export const NO_STATE_STALE = new Set(['invite_accepted', 'invite_declined', 'invite_expired', 'postponed', 'sb_ball', 'sb_reply', 'sb_reply_to', 'buddy_request', 'buddy_accepted']);
+// 表态：这些通知种类除通用规则（注销/封禁 user_gone、超 24 小时 too_old、球局取消 / 已开打）外没有按状态作废的规则（事实陈述，过了就过了）。新增种类必须进 staleReason、这里或 STALE_BY_CTX（tests/static/notif_kind_cover 会拦）
+export const NO_STATE_STALE = new Set(['invite_accepted', 'invite_declined', 'invite_expired', 'postponed', 'buddy_request', 'buddy_accepted']);
+// 按 ctx 里的状态作废、但 staleReason 不按种类名判：场边三种由数据库 sb_notif_stale（发布 / 回复被删或隐藏）经 ctx.sb.stale 作废
+export const STALE_BY_CTX = new Set(['sb_ball', 'sb_reply', 'sb_reply_to']);
 export const MAX_AGE_MS = 24 * 36e5, NO_AGE_CAP = new Set(['account_status', 'noshow']);
 // 推送服务临时故障（5xx / 429 / 网络）：10 分钟内每分钟重试一次，之后放弃（改走邮件 / 只进消息列表）
 export const RETRY_WINDOW_MS = 10 * 60e3, RETRY_GAP_MS = 60e3;
