@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>相册路径黑框实验 第二轮（临时页）</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font:15px/1.5 -apple-system,"PingFang SC",sans-serif;background:#F2F4F2;color:#1B2620;padding:16px 16px 40px}
+h1{font-size:19px;margin:6px 0 4px}p.sub{color:#5F6D66;font-size:13px;margin-bottom:12px}
+.blk{padding:14px 0;border-top:1px solid rgba(27,38,32,.09)}
+.blk b{display:block;font-size:14px}.blk small{display:block;color:#5F6D66;font-size:12px;margin:2px 0 10px}
+.out{font-size:12px;color:#176B4D;margin-top:6px;min-height:16px}
+.card{background:#fff;border-radius:18px;padding:4px 14px;box-shadow:0 8px 24px -14px rgba(0,0,0,.35)}
+.it{position:relative;display:flex;align-items:center;height:52px;font-size:16px;background:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.it+.it{border-top:1px solid rgba(27,38,32,.09)}
+.dark{background:#1B2620;color:#fff;border-radius:14px;justify-content:center;font-weight:600}
+.ov{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0;font-size:16px;-webkit-appearance:none;appearance:none}
+.fx{position:fixed;left:8px;right:8px;bottom:8px;background:#fff;border-radius:22px;padding:6px 14px;box-shadow:0 -10px 30px -16px rgba(0,0,0,.4);z-index:9;display:none}
+.fx.on{display:block}
+.btn{height:36px;padding:0 14px;border-radius:18px;background:#E4E6E4;border:0;font:600 13px inherit;color:#1B2620}
+</style></head><body>
+<h1>相册路径 · 第二轮</h1>
+<p class="sub">只测「从相册选」。点每个白色 / 深色的行（C4 要先点按钮升起选择层），菜单出来后看<b>那一行</b>有没有黑 / 深灰方框，点空白关菜单。回复如：“C1、C3 有，C5 没有”。<span id="ua"></span></p>
+<script>
+var A='accept="image/*" multiple';
+function blk(id,t,d,html){var r=document.createElement('div');r.className='blk';r.id=id;r.innerHTML='<b>'+id+'. '+t+'</b><small>'+d+'</small>'+html+'<div class="out"></div>';document.body.appendChild(r);
+ r.querySelectorAll('input[type=file]').forEach(function(i){i.addEventListener('change',function(){r.querySelector('.out').textContent='✓ 选到 '+i.files.length+' 个文件';i.value='';r.querySelectorAll('[data-m]').forEach(function(x){x.style.transform='';x.style.display=''})})});return r}
+var IN='<input type="file" hidden '+A+'>';
+var defs=[
+['C1','行保持可见，点后直接开','白底卡片里的一行，点击 → input.click()，行不动','<div class="card"><div class="it" data-m="keep">🖼 从相册选择</div></div>'+IN],
+['C2','点后先把行 display:none 再开','等同现在 app 里的做法','<div class="card"><div class="it" data-m="none">🖼 从相册选择</div></div>'+IN],
+['C3','深色行（深底白字）','黑框是深色，就让按钮本身是深色','<div class="it dark" data-m="keep">🖼 从相册选择</div>'+IN],
+['C4','整个选择层保持可见（固定在底部）','点按钮升起选择层，点层里「相册」行，选择层不收起','<button class="btn" data-m="open">打开选择层</button>'+IN],
+['C5','行 = label 盖透明文件框','真点文件框，不用代码 click()','<div class="card"><label class="it">🖼 从相册选择<input class="ov" type="file" '+A+'></label></div>'],
+['C6','点后把行移出屏幕再开','transform 平移到屏幕外 1 帧后恢复','<div class="card"><div class="it" data-m="off">🖼 从相册选择</div></div>'+IN],
+['C7','整页内容整体移走再开','点后把整个卡片 position:fixed;top:-9999px 再 click()','<div class="card"><div class="it" data-m="fly">🖼 从相册选择</div></div>'+IN]
+];
+defs.forEach(function(d){var r=blk(d[0],d[1],d[2],d[3]);r.querySelectorAll('[data-m]').forEach(function(b){b.addEventListener('click',function(){
+ var i=r.querySelector('input[type=file]'),m=b.dataset.m;
+ if(m==='keep')i.click();
+ else if(m==='none'){b.style.display='none';i.click();setTimeout(function(){b.style.display=''},1500)}
+ else if(m==='off'){b.style.transform='translateY(-3000px)';i.click();setTimeout(function(){b.style.transform=''},1500)}
+ else if(m==='fly'){var c=b.parentNode;c.style.cssText='position:fixed;top:-9999px;left:0;width:100%';i.click();setTimeout(function(){c.style.cssText=''},1500)}
+ else if(m==='open'){document.getElementById('fx').classList.add('on')}})})});
+</script>
+<div class="fx" id="fx"><div class="it" id="fxlib">🖼 从相册选择</div><div class="it" id="fxx">取消</div></div>
+<script>
+var fx=document.getElementById('fx'),i4=document.querySelector('#C4 input[type=file]');
+document.getElementById('fxlib').onclick=function(){i4.click()};
+document.getElementById('fxx').onclick=function(){fx.classList.remove('on')};
+i4.addEventListener('change',function(){fx.classList.remove('on')});
+document.getElementById('ua').textContent=' 本机：'+(navigator.userAgent.match(/OS [\d_]+/)||['?'])[0].replace(/_/g,'.');
+</script></body></html>
