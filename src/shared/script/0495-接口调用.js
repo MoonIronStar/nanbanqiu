@@ -175,6 +175,8 @@ const nbqFF=(n,v)=>!!v&&!NBQ_OFF.includes(nbqOffKey(n));
 const nbqOffPick=d=>d&&d.switches&&typeof d.switches==='object'?Object.keys(d.switches).filter(k=>/^off_[a-z0-9_]+$/.test(k)&&d.switches[k]===true).sort():null;
 async function nbqOffSync(net){try{const r=await net.get('/api/switches',null,{noauth:true});if(!r||!r.ok)return;const l=nbqOffPick(r.data);if(l)localStorage.setItem('nbq_off',JSON.stringify(l))}catch(_){}}
 if(NBQ_NET)nbqOffSync(NBQ_NET);
+// 登录保护（#732 2-6）：多标签刷新锁，正式站默认关；测试库 / 预览站开；正式站内部账号在自己设备上 localStorage nbq_ff_loginsafe=1 先开。远程可关 off_loginsafe
+const NBQ_LOGINSAFE_ON=nbqFF('NBQ_LOGINSAFE_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_loginsafe')==='1'}catch(_){return false}})());
 /* ---- 新版本提示（#63 第 3 件，ADR 0013）----
  * 长时间开着的标签页 / PWA 不会自己换新代码。页面回到前台、且距上次检查 ≥ 10 分钟时取 /build.json 比较；不一样（或接口回 426 client_outdated、
  * 或 Service Worker 发现新版）→ 顶上一条不打断的提示「有新版本 · 点一下刷新」：不弹层、不抢焦点；正在输入时先不出，离开输入框再出。
