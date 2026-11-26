@@ -294,12 +294,11 @@ async function nbqAfterLogin(){const e=await nbqEnter();SBA_BUSY=false;
   if(e.st==='new'){openNewProfile();return}
   if(!AUTH.next&&typeof hoLoginReload==='function'&&await hoLoginReload())return;   // 登录完趁这一下刷新一次（#299），刷新后由 hoBack 接着
   toast('欢迎回来');const nx=AUTH.next;AUTH.next=null;typeof closeSheet==='function'?closeSheet():closeModal();render();if(nx)setTimeout(nx,380);else if(typeof pnAfterLogin==='function')setTimeout(pnAfterLogin,600)}
-// 「姓」只存英文首字母（服务端只收 [A-Za-z]，#778 问题 A）：空 = 不填；首字符不是英文字母 = 不合格（前台当场提示，不发请求）
-const NP_LAST_ERR='「姓」请填英文字母，如 Zhang 填 Z（不想填可以留空）';
-function npLastInitial(raw){const v=String(raw||'').trim();if(!v)return{ok:true,v:''};const c=v.charAt(0);return/[A-Za-z]/.test(c)?{ok:true,v:c.toUpperCase()}:{ok:false,v:''}}
+// 「姓」只存英文首字母（服务端只收 [A-Za-z]，#778 问题 A）：输入 Zhang 取 Z；空 / 首字符不是英文字母（如中文）= 当作没填，不拦、不报错（选填项不该挡住注册）
+function npLastInitial(raw){const c=String(raw||'').trim().charAt(0);return/[A-Za-z]/.test(c)?c.toUpperCase():''}
 // 新号码填完资料（两端 npDone 调用）：注册 → 常去球场 → 性别 → 读入
 async function nbqNpDone(n){
-  const last=npLastInitial($('#npLast')&&$('#npLast').value).v,btn=document.querySelector('[data-a="npDone"]'),err=m=>{const e=$('#npErr');if(e)e.textContent=m;if(btn)btn.disabled=false};
+  const last=npLastInitial($('#npLast')&&$('#npLast').value),btn=document.querySelector('[data-a="npDone"]'),err=m=>{const e=$('#npErr');if(e)e.textContent=m;if(btn)btn.disabled=false};
   if(btn){if(btn.disabled)return;btn.disabled=true}
   const reg=await NBQ_NET.post('/api/me/register',{nickname:n,last_initial:last||null,utr:NP.ntrp,utr_estimated:!!NP.est,adult:true});
   if(!reg.ok)return err(reg.code==='invalid'?'资料有一项没填对：昵称 1–20 个字，「姓」只填英文字母':apiErrText(reg.code));   // invalid 按字段提示（规格 §1），不进全站 API_ERR
