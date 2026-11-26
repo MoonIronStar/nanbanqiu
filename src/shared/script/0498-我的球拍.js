@@ -93,7 +93,9 @@ function rkSeriesChips(g){const tk=rkTaken();return rkSeriesOf(g).map(x=>{const 
   return `<button class="rk-ch${x.other?' ds':''}${cur?' on':''}" data-a="rkSeries" data-b="${esc(g.name)}" data-s="${esc(x.name)}"${own?' disabled':''}>${esc(x.name)}${own?'<small>已在包里</small>':''}</button>`}).join('')}
 function rkBody(){if(RK.q)return `<div class="rk-sc"><div class="rk-ls" id="rkLs">${rkBrandRows()}</div></div>`;
   const g=rkCur();return `<div class="rk-bc" id="rkBr">${rkBrandChips()}</div><div class="rk-sc"><div class="rk-sl">${esc(g.name)} 系列</div><div class="rk-cg" id="rkLs">${rkSeriesChips(g)}</div></div>`}
-const rkPaint=()=>{const d=$('#rkBd');if(d)d.innerHTML=rkBody()};   // 只换下面这块：弹层、搜索框、键盘都不动
+function rkPaint(first){const d=$('#rkBd');if(!d)return;const o=$('#rkBr'),x=o?o.scrollLeft:0;d.innerHTML=rkBody();   // 只换下面这块：弹层、搜索框、键盘都不动
+  const n=$('#rkBr');if(!n)return;n.scrollLeft=x;   // 品牌一行横滑：重画后保持滚动位置，不跳回开头
+  if(first){const on=n.querySelector('.on');if(on)n.scrollLeft=Math.max(0,on.offsetLeft-(n.clientWidth-on.offsetWidth)/2)}}   // 刚打开：把选中的品牌滚到中间
 function rkRender(){const v=RK.view,b=RK.brand;
   if(v==='text'){const ph=b==='*'?'品牌和型号，例如 Diadem Elevate':'型号，例如 Pro Staff 97';
     rkShow(rkHead(b==='*'?'其他品牌':b.name+' · 其他系列',true)+`<div class="rk-sc rk-tx"><input id="rkName" class="inp" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="${ph}" aria-label="拍子名称" value="${esc(RK.other)}"><div class="rk-err" id="rkErr" role="alert"></div></div><div class="rk-ft"><button class="btn btn-p rk-save" data-a="rkSave"${rkValid()?'':' disabled'}>完成</button></div>`);
@@ -101,7 +103,7 @@ function rkRender(){const v=RK.view,b=RK.brand;
     n.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(!nbqImeEnter(e))n.blur()});return}
   RK.view='brand';
   rkShow(rkHead(RK.mode==='swap'?'编辑球拍':'添加球拍',false)+`<input id="rkQ" class="inp rk-q" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="搜品牌或系列，如 radical、易佐" value="${esc(RK.q)}" aria-label="搜索球拍"><div class="rk-bd" id="rkBd">${rkBody()}</div>`);
-  const q=$('#rkQ');
+  rkPaint(true);const q=$('#rkQ');
   q.addEventListener('input',()=>{if(q.isComposing)return;RK.q=rkClean(q.value);RK.touched=true;rkPaint()});q.addEventListener('compositionend',()=>q.dispatchEvent(new Event('input')));
   q.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(!nbqImeEnter(e))q.blur()})}
 const rkDraw=rkRender;
