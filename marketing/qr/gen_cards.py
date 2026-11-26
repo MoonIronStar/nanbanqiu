@@ -29,7 +29,7 @@ def make(bg,qname,qsize,qy,radius,title_col,sub_col,url_col,out,title_y=110,fram
     im.paste(q,((W-qsize)//2,qy),q)
     d=ImageDraw.Draw(im)
     ctext(d,qy+qsize+70,"扫码打开",font(60),sub_col)
-    ctext(d,qy+qsize+160,"www.banbanqiu.app",font(46),url_col)
+    ctext(d,qy+qsize+160,"www.nanbanqiu.app",font(46),url_col)
     im.save(f"{HERE}/{out}"); print(out)
 # A 深绿渐变底 · 液态渐变码（奶白框）
 make(grad(W,H),"2-渐变液态-无中心",900,420,60,CREAM,LIME,CREAM,"海报卡A-深绿底液态.png",frame=CREAM)
