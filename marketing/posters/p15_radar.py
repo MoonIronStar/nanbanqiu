@@ -11,46 +11,54 @@ META = dict(
 
 def svg():
     random.seed(33)
-    cx,cy,R=540,735,340
+    cx,cy,R=540,730,358
     rings=''.join(f'<circle cx="{cx}" cy="{cy}" r="{R*k/4}" fill="none" stroke="#C6EA3D" stroke-opacity="{.5 if k==4 else .25}" stroke-width="2" {"" if k==4 else "stroke-dasharray=\"4 10\""}/>' for k in (1,2,3,4))
     labs=''.join(f'<text x="{cx+10}" y="{cy-R*k/4+26}" font-family="{SANS}" font-size="20" fill="#C6EA3D" opacity=".9" letter-spacing="3">{t}</text>' for k,t in ((1,"1 km"),(2,"3 km"),(3,"5 km"),(4,"10 km")))
-    dots=''
-    for i in range(16):
-        a=random.uniform(0,2*math.pi); r=random.uniform(60,R-20)
-        x=cx+r*math.cos(a); y=cy+r*math.sin(a); big=i<4
-        dots+=f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{26 if big else 14}" fill="#C6EA3D" opacity=".35" filter="url(#bl6)"/>'
-        if big: dots+=f'<circle cx="{x:.0f}" cy="{y:.0f}" r="26" fill="none" stroke="#C6EA3D" stroke-opacity=".6" stroke-width="2"/>'
-        dots+=f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{9 if big else 6}" fill="#E4F76A"/>'
-    a0,a1=math.radians(-95),math.radians(-35)
-    wedge=f'M{cx} {cy} L{cx+R*math.cos(a0)} {cy+R*math.sin(a0)} A{R} {R} 0 0 1 {cx+R*math.cos(a1)} {cy+R*math.sin(a1)} Z'
-    callouts=''
-    for (x,y,t,dx,dy) in ((599,709,'2.1 km · 想打双打',70,-62),(351,573,'6.8 km · 周六 9:00',-231,-56),(314,733,'4.4 km · 1 人',-40,64)):
-        w=len(t)*17+30; lx=x+dx; ly=y+dy
-        lx=max(60,min(lx,1020-w))
-        callouts+=f'<line x1="{x}" y1="{y}" x2="{lx+w/2:.0f}" y2="{ly+(34 if dy<0 else 0)}" stroke="#C6EA3D" stroke-opacity=".5"/><rect x="{lx}" y="{ly}" width="{w}" height="34" rx="17" fill="#0B3B2A" stroke="#C6EA3D" stroke-opacity=".7"/><text x="{lx+w/2:.0f}" y="{ly+23}" text-anchor="middle" font-family="{SANS}" font-size="17" fill="#F7EBD6">{t}</text>'
+    # 亮点：越近越大越亮，越远越小越淡
+    dots=''; pts=[]
+    for i in range(14):
+        near=i<5
+        r=random.uniform(.22*R,.55*R) if near else random.uniform(.4*R,.94*R)
+        while True:
+            a=random.uniform(0,2*math.pi); x=cx+r*math.cos(a); y=cy+r*math.sin(a)
+            if all((x-u)**2+(y-v)**2>70**2 for u,v in pts): break
+        pts.append((x,y)); t=r/R
+        core=(11-5*t) if near else (7.5-3.5*t); op=1-.62*t
+        halo=core*3.2
+        dots+=f'<g opacity="{op:.2f}"><circle cx="{x:.0f}" cy="{y:.0f}" r="{halo:.0f}" fill="#C6EA3D" opacity=".38" filter="url(#bl6)"/>'
+        if near: dots+=f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{core*2.6:.0f}" fill="none" stroke="#C6EA3D" stroke-opacity=".65" stroke-width="2"/>'
+        dots+=f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{core:.1f}" fill="#E4F76A"/></g>'
+    # 扫描扇形：沿转动方向渐隐拖尾（领先边最亮）
+    A0,A1,N=-118,-35,16
+    wedge=''
+    for k in range(N):
+        b0=math.radians(A0+(A1-A0)*k/N); b1=math.radians(A0+(A1-A0)*(k+1)/N+.6)
+        op=.62*((k+1)/N)**2.2
+        wedge+=f'<path d="M{cx} {cy} L{cx+R*math.cos(b0):.1f} {cy+R*math.sin(b0):.1f} A{R} {R} 0 0 1 {cx+R*math.cos(b1):.1f} {cy+R*math.sin(b1):.1f} Z" fill="url(#sw)" opacity="{op:.3f}"/>'
+    a1=math.radians(A1)
     from footer_qr import top_qr
-    ribbon=top_qr('#B5D3BF', my=1118, text='扫码加入球局')
+    ribbon=top_qr('#B5D3BF', size=104, mx=378, my=1150, text='扫码加入球局')
     _lg=open(os.path.join(os.path.dirname(__file__),'..','logo_dots_h.svg')).read()
     _lg=_lg[_lg.index('>')+1:-7]
-    lockup=f'<g transform="translate(84 78) scale(.3)">{_lg}</g><line x1="246" y1="84" x2="246" y2="106" stroke="#F7EBD6" stroke-opacity=".3"/><text x="262" y="104.9" font-family="{SANS}" font-size="18" font-weight="500" letter-spacing="3" fill="#F7EBD6" opacity=".78">www.NanBanQiu.app</text>'
+    lockup=f'<g transform="translate(250 -22)"><g transform="translate(84 78) scale(.3)">{_lg}</g><line x1="246" y1="84" x2="246" y2="106" stroke="#F7EBD6" stroke-opacity=".3"/><text x="262" y="104.9" font-family="{SANS}" font-size="18" font-weight="500" letter-spacing="3" fill="#F7EBD6" opacity=".78">www.NanBanQiu.app</text></g>'
     body=f'''
 <defs>
-<radialGradient id="bg15" cx="50%" cy="62%" r="75%"><stop offset="0" stop-color="#14503a"/><stop offset="1" stop-color="#040F0A"/></radialGradient>
-<radialGradient id="sw" cx="50%" cy="100%" r="100%" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="#C6EA3D" stop-opacity=".55"/><stop offset="1" stop-color="#C6EA3D" stop-opacity="0"/></radialGradient>
+<radialGradient id="bg15" cx="50%" cy="58%" r="75%"><stop offset="0" stop-color="#14503a"/><stop offset="1" stop-color="#040F0A"/></radialGradient>
+<radialGradient id="sw" cx="{cx}" cy="{cy}" r="{R}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#C6EA3D" stop-opacity=".85"/><stop offset="1" stop-color="#C6EA3D" stop-opacity=".08"/></radialGradient>
 </defs>
 <rect width="{W}" height="{H}" fill="url(#bg15)"/>
 <line x1="{cx-R}" y1="{cy}" x2="{cx+R}" y2="{cy}" stroke="#C6EA3D" stroke-opacity=".2"/><line x1="{cx}" y1="{cy-R}" x2="{cx}" y2="{cy+R}" stroke="#C6EA3D" stroke-opacity=".2"/>
-{rings}<path d="{wedge}" fill="url(#sw)" filter="url(#bl6)"/>
+{rings}<g filter="url(#bl6)">{wedge}</g>
 {labs}{dots}
-<line x1="{cx}" y1="{cy}" x2="{cx+R*math.cos(a1):.0f}" y2="{cy+R*math.sin(a1):.0f}" stroke="#E4F76A" stroke-opacity=".75" stroke-width="2.5"/>
+<line x1="{cx}" y1="{cy}" x2="{cx+R*math.cos(a1):.0f}" y2="{cy+R*math.sin(a1):.0f}" stroke="#E4F76A" stroke-opacity=".8" stroke-width="2.5"/>
 <circle cx="{cx}" cy="{cy}" r="70" fill="#C6EA3D" opacity=".35" filter="url(#bl14)"/>
 {ball('rd',cx,cy,44,-22)}
 <g fill="#F7EBD6">
  {lockup}
- <text x="80" y="232" font-family="{SERIF}" font-weight="700" font-size="76" letter-spacing="3">附近，总有人</text>
- <text x="80" y="322" font-family="{SERIF}" font-weight="700" font-size="76" letter-spacing="3" fill="#C6EA3D">也想打球。</text>
+ <text x="540" y="226" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="76" letter-spacing="3">附近<tspan dx="-2">，</tspan><tspan dx="-34">总有人</tspan></text>
+ <text x="540" y="316" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="76" letter-spacing="3" fill="#C6EA3D">也想打球。</text>
 </g>
 {ribbon}
-{wordmark(1272,"#fff",sub=False)}
+<g transform="translate(-125 0)">{wordmark(1212,"#fff",sub=False)}</g>
 {grain(.18)}'''
     return page(body)
