@@ -2,6 +2,9 @@
   "说明": "所有者待办登记表（ADR 0019）。待所有者事项只登记在这里，状态由 tools/lib/owner_todo.mjs 核对（handoff_check 已带）；交接 / PR 描述 / 回复只写 id，不抄清单。每项 who 默认 owner（所有者才做得了），AI / 协作者做的前置写 who: ai | collab，不算所有者待办。新增事项：加一项并写清核对方式；所有者做完：对话里说一声，AI 跑 --done 记回执。done 超 14 天的项可删。",
   "ack_issue": 590,
   "items": [
+    {"id": "venue-alias-names", "title": "给 20～30 条微信群里真实的球场叫法（简称 / 中文俗称 / 中英混写；例如「奥园」指哪一家），整理进别名种子前先核对", "blocks": "ADR 0022 别名种子扩充"},
+    {"id": "venue-geo-estimates", "title": "63 家球场坐标仍是区中心估值（NTC 与 Tennis World 同坐标很可能就是）：决定是否排期在后台逐家核对"},
+    {"id": "venue-pending-policy", "title": "新提交的「待核实」球场：提交人先自己用（当前行为），还是审核通过后才可用", "blocks": "ADR 0022 第 4 步"},
     {"id": "digests-migration", "title": "两库执行 20261126_digests.sql", "blocks": "#579", "verify": {"kind": "migration", "file": "20261126_digests.sql"}},
     {"id": "digest-admin-migration", "title": "两库执行 20261127_digest_admin.sql（每日海报后台页；先正式库再合并 PR 6）", "blocks": "PR 6（#567）", "verify": {"kind": "migration", "file": "20261127_digest_admin.sql"}},
     {"id": "women-read-gate-migration", "title": "两库执行 20261130_women_read_gate.sql（女生局读取在库里拦；先 staging 再正式库，之后才合并 PR）", "blocks": "女生局读取修复 PR", "verify": {"kind": "migration", "file": "20261130_women_read_gate.sql"}},
