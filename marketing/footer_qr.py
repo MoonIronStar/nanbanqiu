@@ -14,7 +14,7 @@ def _matrix():
     q.add_data(URL); q.make(fit=True); return q.get_matrix()
 
 
-def qr_svg(x, y, size, ink=DEEP):
+def qr_svg(x, y, size, ink=DEEP, sq=False):
     """圆点码 + 圆角方环定位点，纯矢量（放大不糊）。"""
     M = _matrix(); n = len(M); c = size / n; out = []
     def fin(r, k):
@@ -22,7 +22,8 @@ def qr_svg(x, y, size, ink=DEEP):
     for r in range(n):
         for k in range(n):
             if M[r][k] and not fin(r, k):
-                out.append(f'<circle cx="{x + (k + .5) * c:.2f}" cy="{y + (r + .5) * c:.2f}" r="{c * .46:.2f}"/>')
+                out.append(f'<rect x="{x + k * c + c * .06:.2f}" y="{y + r * c + c * .06:.2f}" width="{c * .88:.2f}" height="{c * .88:.2f}" rx="{c * .22:.2f}"/>' if sq else
+                           f'<circle cx="{x + (k + .5) * c:.2f}" cy="{y + (r + .5) * c:.2f}" r="{c * .46:.2f}"/>')
     for (r0, k0) in [(0, 0), (0, n - 7), (n - 7, 0)]:
         fx, fy = x + k0 * c, y + r0 * c
         out.append(f'<rect x="{fx:.2f}" y="{fy:.2f}" width="{7 * c:.2f}" height="{7 * c:.2f}" rx="{1.8 * c:.2f}" fill="{ink}"/>'
@@ -40,26 +41,46 @@ def _ball(cx, cy, r, rot, ring):
             f'</g></g>')
 
 
-def bar(y0=Y0, rise=RISE):
-    path = f'M0 {y0 + rise} Q540 {y0 - rise} {W} {y0 + rise} L{W} {H} L0 {H} Z'
-    cy = 1212                                   # 栏内内容垂直中心
-    tx, ty = W - 72 - TILE, cy - TILE // 2      # 码牌左上
-    g = f'''<g id="nbqqr">
-<defs><linearGradient id="qrbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#127A55"/><stop offset=".55" stop-color="{DEEP}"/><stop offset="1" stop-color="#0A3B2A"/></linearGradient>
-<filter id="qrsh" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="9"/></filter>
-<radialGradient id="qrglow" cx="85%" cy="40%" r="60%"><stop offset="0" stop-color="{LIME}" stop-opacity=".16"/><stop offset="1" stop-color="{LIME}" stop-opacity="0"/></radialGradient></defs>
-<path d="M0 {y0 + rise} Q540 {y0 - rise} {W} {y0 + rise}" fill="none" stroke="#04180F" stroke-opacity=".35" stroke-width="14" filter="url(#qrsh)"/>
-<path d="{path}" fill="url(#qrbg)"/><path d="{path}" fill="url(#qrglow)"/>
-<path d="M0 {y0 + rise} Q540 {y0 - rise} {W} {y0 + rise}" fill="none" stroke="{LIME}" stroke-opacity=".55" stroke-width="2"/>
-{_ball(112, cy - 40, 30, -22, DEEP)}{_ball(150, cy - 6, 19, 28, DEEP)}
-<text x="196" y="{cy - 12}" font-family="{SANS}" font-weight="700" font-size="64" letter-spacing="10" fill="#fff">南伴球</text>
-<text x="76" y="{cy + 50}" font-family="{SANS}" font-weight="600" font-size="27" letter-spacing="3" fill="{LIME}">扫码约球 · 墨尔本华人网球</text>
-<text x="76" y="{cy + 90}" font-family="{SANS}" font-weight="500" font-size="24" letter-spacing="2" fill="#fff" opacity=".72">www.banbanqiu.app</text>
-<rect x="{tx}" y="{ty + 8}" width="{TILE}" height="{TILE}" rx="30" fill="#04180F" opacity=".38" filter="url(#qrsh)"/>
-<rect x="{tx}" y="{ty}" width="{TILE}" height="{TILE}" rx="30" fill="{CREAM}"/>
-{qr_svg(tx + 15, ty + 15, TILE - 30)}
-</g>'''
-    return g
+def _defs():
+    return f'''<defs><linearGradient id="qrbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#127A55"/><stop offset=".55" stop-color="{DEEP}"/><stop offset="1" stop-color="#0A3B2A"/></linearGradient>
+<filter id="qrsh" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="9"/></filter></defs>'''
+
+
+def _wordmark(cx, cy, size=1.0, track=8):
+    """双球 + 南伴球，整体以 cx 居中。"""
+    fs = 46 * size; tw = fs * 3 + track * size * 2          # 三个字 + 字距
+    iw = 62 * size; gap = 22 * size
+    x0 = cx - (iw + gap + tw) / 2
+    ic = (_ball(x0 + 20 * size, cy - 12 * size, 19 * size, -22, DEEP) + _ball(x0 + 46 * size, cy + 10 * size, 12 * size, 28, DEEP))
+    return ic + f'<text x="{x0 + iw + gap:.0f}" y="{cy + 16 * size:.0f}" font-family="{SANS}" font-weight="700" font-size="{fs:.0f}" letter-spacing="{track * size:.0f}" fill="#fff">南伴球</text>'
+
+
+def _tile(tx, ty, t):
+    return (f'<rect x="{tx}" y="{ty + 8}" width="{t}" height="{t}" rx="28" fill="#04180F" opacity=".4" filter="url(#qrsh)"/>'
+            f'<rect x="{tx}" y="{ty}" width="{t}" height="{t}" rx="28" fill="{CREAM}"/>' + qr_svg(tx + 14, ty + 14, t - 28))
+
+
+def bar(variant='badge'):
+    """badge：码牌居中、骑在弧线上，logo 在下方居中（最对称）；side：logo 居中，码牌靠右。"""
+    if variant == 'lux':
+        y0, t = 1080, 156
+        edge = f'M0 {y0} L{W} {y0}'
+        body = (f'<rect x="0" y="{y0}" width="{W}" height="{H - y0}" fill="url(#luxbg)"/>'
+                f'<path d="{edge}" stroke="{LIME}" stroke-opacity=".7" stroke-width="1.5"/>'
+                f'<rect x="{(W - t) // 2}" y="{y0 + 30}" width="{t}" height="{t}" rx="8" fill="{CREAM}"/>'
+                + qr_svg((W - t) // 2 + 13, y0 + 43, t - 26, sq=True) + _wordmark(540, 1314, 0.66, track=22))
+        return (f'<g id="nbqqr"><defs><linearGradient id="luxbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0E4630"/><stop offset="1" stop-color="#092E20"/></linearGradient></defs>{body}</g>')
+    if variant == 'badge':
+        y0, rise, t = 1128, 26, 178
+        path = f'M0 {y0 + rise} Q540 {y0 - rise} {W} {y0 + rise} L{W} {H} L0 {H} Z'
+        body = _tile((W - t) // 2, 1078, t) + _wordmark(540, 1312, 0.92)
+    else:
+        y0, rise, t = 1130, 26, 168
+        path = f'M0 {y0 + rise} Q540 {y0 - rise} {W} {y0 + rise} L{W} {H} L0 {H} Z'
+        body = _wordmark(500, 1248, 1.15) + _tile(W - 70 - t, 1248 - t // 2, t)
+    edge = f'M0 {y0 + rise} Q540 {y0 - rise} {W} {y0 + rise}'
+    return (f'<g id="nbqqr">{_defs()}<path d="{edge}" fill="none" stroke="#04180F" stroke-opacity=".35" stroke-width="14" filter="url(#qrsh)"/>'
+            f'<path d="{path}" fill="url(#qrbg)"/><path d="{edge}" fill="none" stroke="{LIME}" stroke-opacity=".55" stroke-width="2"/>{body}</g>')
 
 
 if __name__ == '__main__':
@@ -67,7 +88,8 @@ if __name__ == '__main__':
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + '/posters')
     from playwright.sync_api import sync_playwright
     from PIL import Image
-    ids = sys.argv[1:] or ['02', '05', '09', '10']
+    ids = [x for x in sys.argv[1:] if x[0] != '-'] or ['02', '05', '09', '10']
+    VAR = 'side' if '--side' in sys.argv else ('badge' if '--badge' in sys.argv else 'lux')
     here = os.path.dirname(os.path.abspath(__file__))
     pre = '/opt/pw-browsers/chromium'
     shots = []
@@ -77,13 +99,13 @@ if __name__ == '__main__':
         for i in ids:
             f = next(x for x in os.listdir(here + '/posters') if x.startswith('p' + i + '_'))
             mod = importlib.import_module(f[:-3])
-            html = mod.svg().replace('</svg>', bar() + '</svg>')
+            html = mod.svg().replace('</svg>', bar(VAR) + '</svg>')
             open('/tmp/_fq.html', 'w').write(html)
             pg.goto('file:///tmp/_fq.html'); pg.wait_for_timeout(300)
-            out = f'/tmp/footer_qr_{i}.png'; pg.screenshot(path=out); shots.append(out)
+            out = f'/tmp/footer_qr_{VAR}_{i}.png'; pg.screenshot(path=out); shots.append(out)
         br.close()
     ims = [Image.open(s).convert('RGB') for s in shots]
     sheet = Image.new('RGB', (len(ims) * 360 + (len(ims) - 1) * 10, 450), '#222')
     for k, im in enumerate(ims):
         sheet.paste(im.resize((360, 450), Image.LANCZOS), (k * 370, 0))
-    sheet.save('/tmp/footer_qr_sheet.jpg', quality=85); print(shots)
+    sheet.save(f'/tmp/footer_qr_{VAR}_sheet.jpg', quality=85); print(shots)
