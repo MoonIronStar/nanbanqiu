@@ -8,7 +8,7 @@ const VEN_KIND_RANK={short:0,alias:1,zh:1,former:2,name:3};
 const venTokens=s=>{const m=String(s==null?'':s).normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/&/g,' and ').replace(/['’`]/g,'').match(/[a-z0-9]+|[㐀-鿿]+/g)||[];
   return m.map(t=>VEN_SPELL[t]||t)};
 const venCompact=s=>venTokens(s).join('');
-// 括号里的内容（National Tennis Centre (Tennis World)）：整名、去括号两种写法都算球场的名字
+// 括号里的内容（Melbourne Park Tennis Centre (NTC)）：整名、去括号两种写法都算球场的名字
 const venNoParen=n=>String(n||'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim();
 const VEN_ALIAS_IX=(()=>{const m=new Map();(typeof VEN_ALIAS!=='undefined'?VEN_ALIAS:[]).forEach(e=>m.set(venCompact(e.short)+'|'+venCompact(e.suburb),e.aliases));return m})();
 const VEN_CACHE=new WeakMap();
