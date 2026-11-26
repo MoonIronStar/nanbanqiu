@@ -149,7 +149,7 @@ try {
   r = await call(A, `select nbq_rate($1,'apply')`, [A]); T('前台不能直接调计数函数', !r.ok && /permission denied/.test(r.err), r);
   r = await call(A, `select count(*) from rate_hits`); T('前台看不到计数表', !r.ok && /permission denied/.test(r.err), r);
   r = await call(A, `update rate_rules set max_hits=999`); T('前台不能改规则', !r.ok, r);
-  r = await as('nbq_admin')(null, `select count(*) from rate_rules`); T('后台能看规则', r.ok && +r.v === 25, r);
+  r = await as('nbq_admin')(null, `select count(*) from rate_rules`); T('后台能看规则', r.ok && +r.v === 26, r);
 
   // ---------- 改数值只改表 / 每晚清理 ----------
   await q(`update rate_rules set max_hits=4 where rule='game_day'`); const G5 = await user(); ok = 0; for (let i = 0; i < 5; i++) if ((await create(G5, i)).ok) ok++;
