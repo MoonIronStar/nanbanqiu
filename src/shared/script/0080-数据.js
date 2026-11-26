@@ -67,7 +67,7 @@ const VEN={};
  ["v63", "Princes Gardens Tennis Courts", "Princes Gardens", "Prahran", -37.848249, 144.995375, "hard", "public"],
  ["v64", "Orrong Park Tennis Centre", "Orrong Park TC", "Prahran", -37.85141, 145.011216, "hard", "public"],
  ["v65", "Hawksburn Tennis Club", "Hawksburn TC", "South Yarra", -37.841856, 145.000836, "hard", "club"],
- ["v66", "Tennis World Melbourne Olympic Park", "Tennis World", "Melbourne CBD", -37.82359, 144.9848, "hard", "commercial"],
+ ["v66", "Tennis World Melbourne Olympic Park (NTC)", "Tennis World", "Melbourne CBD", -37.82359, 144.9848, "hard", "commercial"],
  ["v67", "Albert Park Lawn Tennis Club", "Albert Park LTC", "Albert Park", -37.839451, 144.953362, "hard", "club"],
  ["v68", "Albert Park Tennis and Hockey Centre", "Albert Park TC", "Albert Park", -37.855958, 144.975228, "hard", "public"],
  ["v69", "Carmelite Middle Park Tennis Club", "Carmelite Middle Park TC", "Middle Park", -37.849473, 144.966189, "hard", "club"],

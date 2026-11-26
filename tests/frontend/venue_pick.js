@@ -19,15 +19,15 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       let s = await list();
       T(N + ' 没有真实位置：不画假距离，有「使用当前位置」', !/\bkm\b/.test(s.text) && s.loc && !s.sec.some(x => /^附近/.test(x)), s);
       s = await list('zzzzqq'); T(N + ' 无结果：提示「没找到，换个词」', /没找到，换个词/.test(s.text), s.text);
-      // 球场别名搜索（ADR 0021）：断言页面 DOM 里的行，不是内存。NTC 与 Tennis World Melbourne Olympic Park 是两家（所有者 11-26）
+      // 球场别名搜索（ADR 0021）：断言页面 DOM 里的行，不是内存。NTC 与 Tennis World Melbourne Olympic Park 是两家（所有者 11-26）；11-27 起两家显示名都带 (NTC)
       for (const q of ['ntc', 'N.T.C', 'national tennis centre', 'National Tennis Center', '国家网球中心']) { s = await list(q); T(N + ` 搜「${q}」→ 第一行是 NTC`, /^NTC/.test(s.rows[0] || ''), s.rows) }
-      s = await list('ntc'); T(N + ' 搜「ntc」只有 NTC 一行，不带出 Tennis World', s.rows.length === 1 && /^NTC/.test(s.rows[0]), s.rows);
+      s = await list('ntc'); T(N + ' 搜「ntc」两家（显示名都带 NTC）：NTC 第一行，Tennis World 第二行，没有别的', s.rows.length === 2 && /^NTC/.test(s.rows[0]) && /^Tennis World/.test(s.rows[1]), s.rows);
       s = await list('tennis world melbourne olympic park'); T(N + ' 搜「Tennis World Melbourne Olympic Park」→ 第一行是 Tennis World，不是 NTC', /^Tennis World/.test(s.rows[0] || ''), s.rows);
       // 「我的 Club」搜索（两端各一份 clubRows，也走同一个引擎）
       const cr = q => pg.evaluate(q => { CLQ = q; const d = document.createElement('div'); d.innerHTML = clubRows(); return [...d.querySelectorAll('.cp .v b')].map(e => e.textContent) }, q);
-      let cl = await cr('N.T.C'); T(N + ' 我的 Club 搜「N.T.C」→ 第一行是 NTC 的全称', cl[0] === 'National Tennis Centre (Tennis World)' && cl.length === 1, cl);
+      let cl = await cr('N.T.C'); T(N + ' 我的 Club 搜「N.T.C」→ 第一行是 NTC 的官方名', cl[0] === 'National Tennis Centre (Tennis World)', cl);
       cl = await cr('国家网球中心'); T(N + ' 我的 Club 搜中文「国家网球中心」→ NTC', cl[0] === 'National Tennis Centre (Tennis World)', cl);
-      cl = await cr('Tennis World Melbourne Olympic Park'); T(N + ' 我的 Club 搜 Tennis World Melbourne Olympic Park → 第一行不是 NTC', cl[0] === 'Tennis World Melbourne Olympic Park', cl);
+      cl = await cr('Tennis World Melbourne Olympic Park'); T(N + ' 我的 Club 搜 Tennis World Melbourne Olympic Park → 第一行不是 NTC', cl[0] === 'Tennis World Melbourne Olympic Park (NTC)', cl);
       await pg.evaluate(() => { CLQ = '' });
       s = await list('natonal tennis centre'); T(N + ' 拼错一个字母也找得到 NTC', /^NTC/.test(s.rows[0] || ''), s.rows);
       // 真点一下「使用当前位置」

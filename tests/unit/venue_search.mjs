@@ -14,8 +14,8 @@ const NTC = POOL.find(v => v.short === 'NTC'), TW = POOL.find(v => v.short === '
 
 // ---------- ① 金标准 ----------
 T('库里有三家：NTC、Tennis World、Albert Reserve，各自独立', NTC && TW && AR && new Set([NTC.id, TW.id, AR.id]).size === 3);
-T('NTC 的全称是 National Tennis Centre (Tennis World)（所有者 11-26 定）', NTC.name === 'National Tennis Centre (Tennis World)', NTC.name);
-T('NTC 和 Tennis World Melbourne Olympic Park 是两家（不是别名关系）', TW.name === 'Tennis World Melbourne Olympic Park' && NTC.id !== TW.id);
+T('NTC 的官方名是 National Tennis Centre (Tennis World)（所有者 11-26 定，11-27 确认不变）', NTC.name === 'National Tennis Centre (Tennis World)', NTC.name);
+T('NTC 和 Tennis World Melbourne Olympic Park 是两家（不是别名关系）', TW.name === 'Tennis World Melbourne Olympic Park (NTC)' && NTC.id !== TW.id);
 for (const q of ['NTC', 'ntc', 'Ntc', ' ntc ', 'N.T.C', 'n t c', 'n-t-c', 'N.T.C.', 'ＮＴＣ'])
   T(`搜「${q}」→ 第一个是 NTC，且完全相等`, first(q) === NTC && S(q)[0].tier === 0, names(q));
 for (const q of ['National Tennis Centre', 'national tennis center', 'NATIONAL TENNIS CENTRE', 'national  tennis   centre', 'National Tennis Centre (Tennis World)', 'national tennis ctr'])
@@ -28,8 +28,8 @@ T('搜中英混写「NTC网球中心」→ NTC', first('NTC网球中心') === NT
 T('搜「网球中心」（中文片段）→ 包含 NTC', names('网球中心').includes('NTC'), names('网球中心'));
 T('打错一个字母「natonal tennis centre」→ NTC（只在前面全空时才容错）', first('natonal tennis centre') === NTC, names('natonal tennis centre'));
 T('打错一个字母「kooyng」→ Kooyong LTC', first('kooyng') && first('kooyng').short === 'Kooyong LTC', names('kooyng'));
-// 两家分开：搜 NTC 不能带出 Tennis World；搜 Tennis World Melbourne Olympic Park 第一个不能是 NTC
-T('搜「ntc」只有 NTC 一家，不带出 Tennis World', names('ntc').length === 1 && names('ntc')[0] === 'NTC', names('ntc'));
+// 两家分开：11-27 起两家显示名都带 (NTC)，搜 NTC 两家都出现（NTC 排第一）；搜 Tennis World Melbourne Olympic Park 第一个不能是 NTC
+T('搜「ntc」：两家显示名都带 (NTC)，都出现；简称就是 NTC 的排第一', JSON.stringify(names('ntc')) === JSON.stringify(['NTC', 'Tennis World']), names('ntc'));
 T('搜「Tennis World Melbourne Olympic Park」→ 第一个是 Tennis World，不是 NTC', first('Tennis World Melbourne Olympic Park') === TW, names('Tennis World Melbourne Olympic Park'));
 T('搜「olympic park」→ Tennis World（NTC 全称里没有这个词，不硬塞）', first('olympic park') === TW && !names('olympic park').includes('NTC'), names('olympic park'));
 T('搜「tennis world」→ 三家都在，完全相等的 Tennis World 排第一（它不算歧义，另两家是词命中）', (() => { const r = S('tennis world'); return r[0].v === TW && [NTC, AR].every(x => r.some(h => h.v === x)) && !r[0].amb })(), S('tennis world').map(h => [h.v.short, h.tier, h.amb]));
@@ -44,7 +44,7 @@ T('limit 生效', S('tennis', { limit: 3 }).length === 3);
 T('缩写不模糊：「ntd」「ntcc」「nct」搜不到任何东西（宁可没有，也不猜错）', ['ntd', 'ntcc', 'nct'].every(q => S(q).length === 0), ['ntd', 'ntcc', 'nct'].map(names));
 T('1 个字符不搜（交给默认列表）、空串 / 纯符号 / null / undefined 不报错', ['', ' ', 'a', '.', '--', null, undefined, 5].every(q => Array.isArray(S(q)) && S(q).length === 0));
 T('泛词「tc」「tennis centre」：不报错，只给前几家（按距离），不会返回上百家', S('tc').length <= 8 && S('tennis centre').length > 0 && S('tennis centre').length <= 8);
-T('泛词不抢缩写：搜「ntc」不会因为含「tc」就出一堆 TC', names('ntc').length === 1);
+T('泛词不抢缩写：搜「ntc」不会因为含「tc」就出一堆 TC', JSON.stringify(names('ntc')) === JSON.stringify(['NTC', 'Tennis World']));
 T('邮编直搜：3004 / 3146 走 venQuery', (() => { const p = [{ short: 'A TC', name: 'A Tennis Club', suburb: 'X', pc: '3004' }, { short: 'B TC', name: 'B Tennis Club', suburb: 'Y', pc: '3146' }]; return query(p, '3004').map(h => h.v.short).join() === 'A TC' && query(p, '3146').map(h => h.v.short).join() === 'B TC' })());
 
 // ---------- ② 数据体检：别名 / 简称撞车 ----------
