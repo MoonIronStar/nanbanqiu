@@ -113,7 +113,7 @@ def render(name, *, bg, fg, shape, finder, center, canvas_card=None, grad_fg=Fal
             for (dx,dy,r,rot) in [(-.17,-.17,R*.62,-22),(.20,.19,R*.40,28)]:
                 x,y=cx+dx*cs,cy+dy*cs
                 # 先用背景色挖一圈留白，再画球，保证和码点不粘连
-                d2.ellipse([x-r-6,y-r-6,x+r+6,y+r+6],fill=(CREAM if bg!="grad" else G2))
+                d2.ellipse([x-r-6,y-r-6,x+r+6,y+r+6],fill=(bg if bg!="grad" else G2))
                 if bg!="grad": d2.ellipse([x-r-3,y-r-3,x+r+3,y+r+3],fill=INK)
                 seam_ball(img,x,y,r,rot)
     # 三个定位点中心放小网球（可选）
@@ -146,12 +146,30 @@ def text_overlay(im):
     d.text(((W-w)/2,y+int(W*.065)),t3,font=f3,fill=CREAM)
     return im
 out=HERE
+LIMEBG=(238,247,200); MINT=(226,240,229); SAND=(246,243,228)
 styles={
  "1-深绿圆点-两球": dict(bg=CREAM,fg=INK,shape="dot",finder="circle",center="balls"),
  "2-渐变液态-无中心": dict(bg=CREAM,fg=None,shape="liquid",finder="ring",center=None,grad_fg=True),
  "3-圆角方块-两球": dict(bg=PAPER,fg=INK,shape="round",finder="ring",center="balls"),
  "4-球场绿底-两球": dict(bg="grad",fg=CREAM,shape="round",finder="ring",center="balls"),
  "5-深绿圆点-无中心": dict(bg=CREAM,fg=INK,shape="dot",finder="circle",center=None),
+ "6-圆角方块-无中心": dict(bg=PAPER,fg=INK,shape="round",finder="ring",center=None),
+ "7-圆角方块渐变-两球": dict(bg=PAPER,fg=None,shape="round",finder="ring",center="balls",grad_fg=True),
+ "8-圆点渐变-无中心": dict(bg=CREAM,fg=None,shape="dot",finder="circle",center=None,grad_fg=True),
+ "9-荧光浅底圆角-两球": dict(bg=LIMEBG,fg=INK,shape="round",finder="ring",center="balls"),
+ "10-荧光浅底圆点-无中心": dict(bg=LIMEBG,fg=INK,shape="dot",finder="circle",center=None),
+ "11-薄荷底圆角-两球": dict(bg=MINT,fg=INK,shape="round",finder="ring",center="balls"),
+ "12-薄荷底圆点-无中心": dict(bg=MINT,fg=INK,shape="dot",finder="circle",center=None),
+ "13-米沙底方点-两球": dict(bg=SAND,fg=INK,shape="sq",finder="square",center="balls"),
+ "14-深绿底圆点-无中心": dict(bg="grad",fg=CREAM,shape="dot",finder="circle",center=None),
+ "16-液态-两球": dict(bg=CREAM,fg=None,shape="liquid",finder="ring",center="balls",grad_fg=True),
+ "17-液态纯深绿-无中心": dict(bg=CREAM,fg=INK,shape="liquid",finder="ring",center=None),
+ "18-液态荧光浅底-无中心": dict(bg=LIMEBG,fg=None,shape="liquid",finder="ring",center=None,grad_fg=True),
+ "19-液态薄荷底-两球": dict(bg=MINT,fg=None,shape="liquid",finder="ring",center="balls",grad_fg=True),
+ "20-液态深绿底-无中心": dict(bg="grad",fg=CREAM,shape="liquid",finder="ring",center=None),
+ "21-圆点方定位-无中心": dict(bg=CREAM,fg=INK,shape="dot",finder="ring",center=None),
+ "22-圆点沙底渐变-无中心": dict(bg=SAND,fg=None,shape="dot",finder="circle",center=None,grad_fg=True),
+ "15-深绿底圆点荧光-无中心": dict(bg="grad",fg=LIME,shape="dot",finder="circle",center=None),
 }
 for n,kw in styles.items():
     kw=dict(kw); im=render(n,**kw)
@@ -160,6 +178,6 @@ for n,kw in styles.items():
     im.save(f"{out}/qr_{n}.png")
     print(n)
 # 海报卡（用样式 1 / 2 的二维码）
-for n in ("1-深绿圆点-两球","2-渐变液态-无中心"):
+for n in ("2-渐变液态-无中心","5-深绿圆点-无中心","16-液态-两球","8-圆点渐变-无中心"):
     q=Image.open(f"{out}/qr_{n}.png").convert("RGB")
     text_overlay(card(q,n)).save(f"{out}/卡片_{n}.png"); print("卡片",n)
