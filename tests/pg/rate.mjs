@@ -34,7 +34,7 @@ try {
 
   // ---------- 规则表 ----------
   const rules = (await q(`select * from rate_rules order by rule`)).rows;
-  T('规则 25 条（11-14 登录交接换码按 IP 加 1 条，5b-2 加了下载我的数据每天 1 次，R3-2 加了开放时通知我，第七批 S2a 加了场边发布 2 条、新建话题 1 条，S2b 加了回复、点网球各 1 条，#110 加了按编号查球员卡每小时 / 每天 2 条，11-07 我的 UTR 加 1 条，#393 P1 场边照片 2 条），错误码都在规格错误码表里', rules.length === 25 && rules.every(r => CODES.has(r.code)), rules.map(r => r.code).filter(c => !CODES.has(c)));
+  T('规则 26 条（11-14 登录交接换码按 IP 加 1 条，5b-2 加了下载我的数据每天 1 次，R3-2 加了开放时通知我，第七批 S2a 加了场边发布 2 条、新建话题 1 条，S2b 加了回复、点网球各 1 条，#110 加了按编号查球员卡每小时 / 每天 2 条，11-07 我的 UTR 加 1 条，#393 P1 场边照片 2 条，#307 添加到桌面提示状态每小时 30 次 1 条），错误码都在规格错误码表里', rules.length === 26 && rules.every(r => CODES.has(r.code)), rules.map(r => r.code).filter(c => !CODES.has(c)));
   for (const k of ['game_daily_limit', 'game_open_limit', 'apply_hourly_limit', 'apply_daily_limit', 'apply_same_limit', 'message_too_fast', 'dm_new_limit', 'report_daily_limit', 'nickname_limit', 'otp_too_fast', 'otp_daily_limit', 'otp_locked'])
     if (!CODES.has(k)) T('规格里有 ' + k, false);
   T('规格 §0.4 列了限制表', /### 0\.4 频率限制/.test(SPEC) && SPEC.includes('| 发起球局 | 每天 5 个'));
