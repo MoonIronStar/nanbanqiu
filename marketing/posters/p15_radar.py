@@ -36,11 +36,10 @@ def svg():
         op=.62*((k+1)/N)**2.2
         wedge+=f'<path d="M{cx} {cy} L{cx+R*math.cos(b0):.1f} {cy+R*math.sin(b0):.1f} A{R} {R} 0 0 1 {cx+R*math.cos(b1):.1f} {cy+R*math.sin(b1):.1f} Z" fill="url(#sw)" opacity="{op:.3f}"/>'
     a1=math.radians(A1)
-    from footer_qr import top_qr
-    ribbon=top_qr('#B5D3BF', size=104, mx=378, my=1150, text='扫码加入球局')
-    _lg=open(os.path.join(os.path.dirname(__file__),'..','logo_dots_h.svg')).read()
-    _lg=_lg[_lg.index('>')+1:-7]
-    lockup=f'<g transform="translate(250 -22)"><g transform="translate(84 78) scale(.3)">{_lg}</g><line x1="246" y1="84" x2="246" y2="106" stroke="#F7EBD6" stroke-opacity=".3"/><text x="262" y="104.9" font-family="{SANS}" font-size="18" font-weight="500" letter-spacing="3" fill="#F7EBD6" opacity=".78">www.NanBanQiu.app</text></g>'
+    from footer_qr import qr_svg
+    qs=104; qx=581; qy=1150; ink='#B5D3BF'; qr_r=qx+qs; txt='扫码加入球局'; fs=21; tw=fs*len(txt)+5*(len(txt)-1); x0=qr_r-tw-31; ty=qy+qs+36
+    ribbon=f'<g>{qr_svg(qx,qy,qs,ink=ink,hole=None)}<circle cx="{x0+11:.1f}" cy="{ty-7}" r="9" fill="#C6EA3D" stroke="{ink}" stroke-opacity=".55" stroke-width="1.4"/><text x="{x0+31:.1f}" y="{ty}" font-family="{SANS}" font-weight="600" font-size="{fs}" letter-spacing="5" fill="{ink}" opacity=".92">{txt}</text></g>'
+    lockup=f'<text x="84" y="86" font-family="{SANS}" font-size="17" font-weight="500" letter-spacing="4" fill="#F7EBD6" opacity=".72">南伴球<tspan dx="14" opacity=".75">www.NanBanQiu.app</tspan></text><line x1="84" y1="106" x2="996" y2="106" stroke="#F7EBD6" stroke-opacity=".26" stroke-width="1"/>'
     body=f'''
 <defs>
 <radialGradient id="bg15" cx="50%" cy="58%" r="75%"><stop offset="0" stop-color="#14503a"/><stop offset="1" stop-color="#040F0A"/></radialGradient>
@@ -55,10 +54,10 @@ def svg():
 {ball('rd',cx,cy,44,-22)}
 <g fill="#F7EBD6">
  {lockup}
- <text x="540" y="226" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="76" letter-spacing="3">附近<tspan dx="-2">，</tspan><tspan dx="-34">总有人</tspan></text>
- <text x="540" y="316" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="76" letter-spacing="3" fill="#C6EA3D">也想打球。</text>
+ <text x="80" y="226" font-family="{SERIF}" font-weight="700" font-size="76" letter-spacing="3">附近<tspan dx="-2">，</tspan><tspan dx="-34">总有人</tspan></text>
+ <text x="80" y="316" font-family="{SERIF}" font-weight="700" font-size="76" letter-spacing="3" fill="#C6EA3D">也想打球。</text>
 </g>
 {ribbon}
-<g transform="translate(-125 0)">{wordmark(1212,"#fff",sub=False)}</g>
+<g transform="translate(-72 0)">{wordmark(1212,"#fff",sub=False)}</g>
 {grain(.18)}'''
     return page(body)
