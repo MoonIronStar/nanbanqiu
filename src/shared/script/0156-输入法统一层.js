@@ -21,14 +21,14 @@
   document.addEventListener('compositionstart',e=>{if(isEl(e.target)){const s=S(e.target);s.comp=true;s.ic=true}},true);
   document.addEventListener('compositionend',e=>{if(isEl(e.target)){const s=S(e.target);s.comp=false;s.ic=false}},true);
   document.addEventListener('input',e=>{if(isEl(e.target))S(e.target).ic=e.isComposing===true},true);
-  document.addEventListener('focusout',e=>{if(isEl(e.target)){const s=S(e.target);s.comp=false;s.ic=false}},true);   // 失焦 = 输入法一定已经收了（元素被换掉时 iOS 可能不发 compositionend）
+  document.addEventListener('focusout',e=>{if(isEl(e.target)){const s=S(e.target);if(s.comp||s.ic)s.lost=true;s.comp=false;s.ic=false}},true);   // 失焦 = 输入法一定已经收了（元素被换掉时 iOS 可能不发 compositionend）
   const busy=el=>{const s=isEl(el)&&st.get(el);return !!s&&(s.comp||s.ic)};
   const defClean=v=>String(v==null?'':v).replace(/[\u0000-\u001f\u007f-\u009f]/g,'').replace(/[\s　 ]+/g,' ').trim();
   function bind(el,fn,opt){const o=opt||{},clean=o.clean||defClean,wait=o.wait|0;
     let last=o.init===undefined?clean(el.value):clean(o.init),tm=0,dead=false;
     const run=why=>{tm=0;if(dead||busy(el))return;const v=clean(el.value);if(v===last&&o.dedupe!==false)return;last=v;fn(v,{why,el})};
     const ask=why=>{if(dead)return;if(wait){clearTimeout(tm);tm=setTimeout(()=>run(why),wait)}else run(why)};
-    const onIn=()=>ask('input'),onEnd=()=>ask('end'),onBlur=()=>{clearTimeout(tm);const t=S(el);t.comp=false;t.ic=false;run('blur')};   // blur 先于 focusout：这里自己把拼写状态清掉
+    const onIn=()=>ask('input'),onEnd=()=>ask('end'),onBlur=()=>{const t=S(el),pend=tm||busy(el)||t.lost;clearTimeout(tm);t.comp=false;t.ic=false;t.lost=false;if(pend)run('blur')};   // blur 先于 focusout：这里自己把拼写状态清掉
     el.addEventListener('input',onIn);el.addEventListener('compositionend',onEnd);el.addEventListener('blur',onBlur);
     return{off(){dead=true;clearTimeout(tm);el.removeEventListener('input',onIn);el.removeEventListener('compositionend',onEnd);el.removeEventListener('blur',onBlur)},
       flush(){clearTimeout(tm);run('flush')},
@@ -38,7 +38,7 @@
     const hit=e=>{const t=e.target;return isEl(t)&&t.matches&&t.matches(sel)?t:null};
     const run=(el,why)=>{const p=P(el);p.tm=0;if(!el.isConnected||busy(el))return;const v=clean(el.value);if(v===p.last&&o.dedupe!==false)return;p.last=v;fn(v,{why,el})};
     const ask=(el,why)=>{if(wait){const p=P(el);clearTimeout(p.tm);p.tm=setTimeout(()=>run(el,why),wait)}else run(el,why)};
-    const a=e=>{const el=hit(e);if(el)ask(el,'input')},b=e=>{const el=hit(e);if(el)ask(el,'end')},c=e=>{const el=hit(e);if(el){clearTimeout(P(el).tm);run(el,'blur')}};
+    const a=e=>{const el=hit(e);if(el)ask(el,'input')},b=e=>{const el=hit(e);if(el)ask(el,'end')},c=e=>{const el=hit(e);if(el){const p=P(el),t=S(el),pend=p.tm||busy(el)||t.lost;t.lost=false;clearTimeout(p.tm);if(pend)run(el,'blur')}};
     document.addEventListener('input',a);document.addEventListener('compositionend',b);document.addEventListener('focusout',c);
     return()=>{document.removeEventListener('input',a);document.removeEventListener('compositionend',b);document.removeEventListener('focusout',c)}}
   function paint(box,html,opt){if(!box)return false;if(box.__nbqH===html)return false;

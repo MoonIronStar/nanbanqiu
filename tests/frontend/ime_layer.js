@@ -101,6 +101,14 @@ const SRC = fs.readFileSync(path.join(DIR, 'src/shared/script/0156-输入法统�
   T('paint.reset 之后同样的 html 也会重画', await ev('nbqPaint(BX,BX.innerHTML)===true'));
   T('paint(null) 不报错', await ev('nbqPaint(null,"x")===false'));
 
+  // ---- 9. 失焦不能凭空重发（dedupe:false 的搜索框：点结果的瞬间失焦，若重画结果列表，按钮被换掉，点击就丢了）----
+  await ev('window.C=[];window.D1=nbqText.bind(document.getElementById("q"),v=>C.push({v,why:"b"}),{dedupe:false});window.D2=nbqText.onDoc("#dyn input",v=>C.push({v:"d:"+v,why:"d"}),{dedupe:false});document.getElementById("dyn").innerHTML="<input id=\\"dq\\">";document.getElementById("q").value="abc"');
+  await pg.focus('#q'); await pg.focus('#r');
+  T('失焦（没有待补发的内容）→ bind 不重发', !(await calls()).some(x => x.endsWith('/b')), await calls());
+  await pg.focus('#dq'); await pg.focus('#r');
+  T('失焦（没有待补发的内容）→ onDoc 不重发', !(await calls()).some(x => x.startsWith('d:')), await calls());
+  await ev('D1.off();D2()');
+
   T('全程没有页面错误', errs.length === 0, errs);
   await b.close();
   console.log(`\nime_layer: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
