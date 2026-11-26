@@ -72,7 +72,7 @@ function openOtp(){openSheet(`<button class="btn-link" data-a="login" style="hei
   setTimeout(()=>{const o=$('#otp');if(!o)return;o.focus({preventScroll:true});o.oninput=()=>{o.value=o.value.replace(/\D/g,'');const st=$('#otpSt');if(st&&st.className==='otp-st err'){st.className='otp-st';st.textContent=''}if(o.value.length===6){sbaOtpDone(o.value)}}},350)}
 function openNewProfile(){const near=Object.values(VEN).sort((a,b)=>km(LOC,a)-km(LOC,b)).slice(0,6);
   const draw=()=>openSheet(`<div class="sh-t">欢迎来到南伴球 👋</div>
-  <div class="lab">昵称</div><input class="inp" id="npName" maxlength="20" placeholder="球友怎么称呼你" value="${esc(NP.name||'')}"><div class="lab">姓氏首字母</div><input class="inp" id="npLast" data-keep maxlength="1" placeholder="选填，如 W" style="width:88px;text-transform:uppercase" value="${esc(NP.last||'')}">
+  <div class="lab">昵称</div><input class="inp" id="npName" maxlength="20" placeholder="球友怎么称呼你" value="${esc(NP.name||'')}"><div class="lab">姓 <span>选填</span></div><input class="inp" id="npLast" data-keep maxlength="20" autocapitalize="words" placeholder="英文，如 Zhang" value="${esc(NP.last||'')}">
   <div class="lab">UTR</div><div class="utrin"><button data-nlv="${Math.max(UTR_MIN,NP.ntrp-.5)}">−</button><b>${f1(NP.ntrp)}</b><button data-nlv="${Math.min(UTR_MAX,NP.ntrp+.5)}">+</button></div>
   <div class="utre">${UTR_EST.map(([l,v])=>`<button data-nlv="${v}" class="${NP.ntrp===v?'on':''}">${l}</button>`).join('')}</div>
   <div class="lab">性别</div><div class="opt eq">${[['f','女生'],['m','男生'],['x','不透露']].map(([k,l])=>`<button data-sx="npg" data-v="${k}" class="${(NP.gender||'x')===k?'on':''}">${l}</button>`).join('')}</div>
