@@ -39,6 +39,7 @@
     {"id": "release-branch-cutover", "title": "三天一版 P5（#717、ADR 0016 修订 2 第 21–22 条）：评估后再定——P1–P4 完成后用 2–3 次真实发版看「开关 + Cloudflare 回滚 + 暂停标记」够不够；够用则不切；不够才由所有者决定是否把 Cloudflare 生产分支改指 release（单向门）。不催办；做完在对话里说一声，AI 记回执", "blocks": "ADR 0016 修订 1 的 P5/P6"},
     {"id": "supabase-refresh-rotation-check", "title": "读 Supabase 项目设置：刷新令牌是否开了轮换与重用宽限（Authentication → Sessions）；把「开 / 关 + 宽限秒数」贴回 #717（只贴设置，不贴密钥）；决定多标签刷新锁的紧迫度", "blocks": "ADR 0016 修订 2 · P2 多标签锁"},
     {"id": "internal-accounts-list", "title": "内部账号规则已定（#717 评论 7176709756）；账号待所有者在 P2 第一步做好的后台里亲手打内部标记（不写进仓库 / Issue）；打完在对话里说一声，AI 记回执；灰度结束后的清理也由所有者触发", "blocks": "ADR 0016 修订 2 · 内部灰度"},
-    {"id": "loginsafe-lock-device-check", "title": "#775 多标签刷新锁真机：预览站（开关默认开）用测试号登录，同一部手机 Safari 标签 + 主屏应用各开一个，其中一个放后台超过 1 小时（或两边同时操作），回前台两边都仍是登录；桌面端两个标签同样；通过后在对话里说一声，AI 记回执", "blocks": "PR #775（#732 2-6）"}
+    {"id": "loginsafe-lock-device-check", "title": "#775 多标签刷新锁真机：预览站（开关默认开）用测试号登录，同一部手机 Safari 标签 + 主屏应用各开一个，其中一个放后台超过 1 小时（或两边同时操作），回前台两边都仍是登录；桌面端两个标签同样；通过后在对话里说一声，AI 记回执", "blocks": "PR #775（#732 2-6）"},
+    {"id": "loginlost-event-migration", "title": "两库执行 20261202_login_lost_event.sql（只往事件字典加 login_lost 一行；先测试库再正式库，之后才合并 2-5 的 PR）", "blocks": "PR 2-5（#732 login_lost）", "verify": {"kind": "migration", "file": "20261202_login_lost_event.sql"}}
   ]
 }
