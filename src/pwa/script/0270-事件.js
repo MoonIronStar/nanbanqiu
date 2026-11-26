@@ -32,7 +32,7 @@ DEV.addEventListener('click',e=>{
     case'close':closeSheet();break;
     case'explore':closeSheet();closeDetail();go('disc');break;
     case'filter':openFilter();break;
-    case'fReset':F.levels.clear();F.types.clear();F.utr=null;F.tags&&F.tags.clear();F.radius=10;render();UI.redrawFilter();break;
+    case'fReset':F.levels.clear();F.types.clear();F.utr=null;F.tags&&F.tags.clear();F.radius=RADIUS_DEFAULT;render();UI.redrawFilter();break;
     case'loc':case'locPick':openSuburbPicker();break;
     case'locAllow':requestLocation();break;
     case'commClose':UI.comm=false;render();toast('可在「我的 → 微信约球群」再次找到');break;

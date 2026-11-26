@@ -1,5 +1,5 @@
 /* ============================== API ============================== */
-const F={radius:10,levels:new Set(),types:new Set()};
+const F={radius:RADIUS_DEFAULT,levels:new Set(),types:new Set()};
 const api={
   // GET /api/games?from&to&lat&lng&radius_km(≤50)&levels&types&club_ids  —— 服务端已排除屏蔽关系
   list(){housekeep();return capList(GAMES.filter(g=>g.status!=='cancelled'&&canSee(g)&&!(ME&&blockedPair(ME.id,g.host_id))).map(V).filter(c=>{const o=dOff(c.start);if(o<0||o>13)return false;

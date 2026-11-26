@@ -62,7 +62,7 @@ document.addEventListener('click',e=>{
     case'report':location.href=reportMail(a.dataset.u);toast('已打开邮件：safety@nanbanqiu.app');break;
     case'kudos':api.kudos(g);toast('👍 已为同场球友点赞');render();break;
     case'filterModal':openModal(`<div class="m-b" style="padding:12px 0 0">${filtersHTML()}</div>`,'sm');$('#modal .card').style.cssText='border:0;box-shadow:none';bindSub($('#modal'));break;
-    case'fReset':F.levels.clear();F.types.clear();F.utr=null;F.tags&&F.tags.clear();F.radius=10;refreshFilters();break;
+    case'fReset':F.levels.clear();F.types.clear();F.utr=null;F.tags&&F.tags.clear();F.radius=RADIUS_DEFAULT;refreshFilters();break;
     case'locAllow':requestLocation();break;
     case'locDismiss':LOC.asked=true;render();break;
     case'login':openAuth(null);break;

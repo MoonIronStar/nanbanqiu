@@ -187,10 +187,10 @@ async function run(b,plat){const W=plat==='Web',ctx=await ctxFor(b,plat),pg=awai
   await S('f_type',[['filter_type',{type:'doubles',on:true}]],()=>click(`${FS} [data-fty="doubles"]`),{only:true});
   await S('f_tag',[['filter_tag',{tag:'newbie',on:true}]],()=>click(`${FS} [data-sx="ftag"][data-v="newbie"]`),{only:true});
   await S('f_tag_off',[['filter_tag',{tag:'newbie',on:false}]],()=>click(`${FS} [data-sx="ftag"][data-v="newbie"]`),{only:true});
-  if(W){await S('f_radius',[['filter_radius',{km:20}]],()=>click(`${FS} [data-radius="20"]`),{only:true})}
+  if(W){await S('f_radius',[['filter_radius',{km:10}]],()=>click(`${FS} [data-radius="10"]`),{only:true})}
   await S('f_reset',[['filter_reset',{}]],()=>click(`${FS} [data-a="fReset"]`),{only:true});
   await close();
-  if(!W){await click('#chips [data-a="loc"]');await wait(300);await S('f_radius',[['filter_radius',{km:20}]],()=>click('#sheet [data-radius="20"]'),{only:true});
+  if(!W){await click('#chips [data-a="loc"]');await wait(300);await S('f_radius',[['filter_radius',{km:10}]],()=>click('#sheet [data-radius="10"]'),{only:true});
     await S('suburb',[['loc_suburb_pick',{suburb:'Box Hill',via:'search'}]],async()=>{await pg.fill('#sbQ','Box Hill');await click('#sbBody [data-suburb="Box Hill"]')},{only:true})}
   else{await S('suburb',[['loc_suburb_pick',{suburb:'Box Hill',via:'search'}]],async()=>{await pg.click('#fSub');await pg.fill('#fSub','Box Hill');await wait(100);await click('[data-subpick="Box Hill"]')},{only:true})}
   if(W)await S('day',[['day_select',{offset:2,via:'pager'}]],()=>click('[data-a="next"]'),{only:true,common:false});

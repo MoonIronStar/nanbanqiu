@@ -25,7 +25,7 @@
 .m-s{font-size:14px;color:var(--mut);margin:4px 0 18px}
 .lab{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:var(--ink2);margin:14px 0 6px}
 .lab span{font-weight:400;color:var(--mut)}
-.auth-logo{display:block;width:56px;height:56px;margin:0 auto 14px;border-radius:15px;box-shadow:0 6px 16px rgba(23,107,77,.22)}
+.auth-ic{width:56px;height:56px;margin:0 auto 14px}
 .bigic{width:60px;height:60px;border-radius:18px;display:grid;place-items:center;margin:0 auto 14px}
 .bigic svg{width:28px;height:28px}
 .center{text-align:center}

@@ -27,7 +27,7 @@ function openCommunity(){openModal(`<div class="m-b center"><div class="bigic" s
 
 /* 登录 */
 let AUTH={next:null,phone:'',cc:'+61',t:0},NP={ntrp:3.0,clubs:[]};
-function openAuth(next,why){AUTH.next=next;openModal(`<div class="m-b"><svg class="auth-logo" viewBox="0 0 100 100"><use href="#logo"/></svg><div class="m-t center">用手机号继续</div><p class="m-s center">${why||''}</p>
+function openAuth(next,why){AUTH.next=next;openModal(`<div class="m-b"><span class="pv-ic auth-ic"><svg width="28" height="28"><use href="#i-phone"/></svg></span><div class="m-t center">用手机号继续</div><p class="m-s center">${why||''}</p>
   <div class="lrow"><select class="inp" id="cc" style="width:92px;flex:none">${COUNTRIES.map(k=>`<option>${k.dial}</option>`).join('')}</select><input class="inp" id="ph" inputmode="tel" placeholder="0412 345 678"></div>
   <div style="height:12px"></div><button class="btn btn-p w100" data-a="sendCode">获取验证码</button><p class="fine">${typeof SBA!=='undefined'&&SBA.on()?'目前仅支持澳洲手机号（04 开头）<br>':'演示：任意手机号和 6 位验证码<br>'}继续即表示同意${legalLinks()}</p></div>`,'sm');setTimeout(()=>$('#ph')&&$('#ph').focus(),60)}
 function openOtp(){openModal(`<div class="m-b"><button class="btn-link" data-a="login" style="margin:-6px 0 8px">‹ 修改手机号</button><div class="m-t">输入验证码</div><p class="m-s">已发送至 ${esc(AUTH.cc)} ${esc(AUTH.phone)}</p><input class="inp otp num" id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······"><div class="otp-st" id="otpSt" role="status" aria-live="polite"></div><div class="fine" id="resend">60 秒后可重新发送</div></div>`,'sm');
