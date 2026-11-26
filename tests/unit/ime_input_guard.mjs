@@ -8,8 +8,7 @@ import fs from 'fs'; import path from 'path';
 const DIR = process.argv[2] || process.cwd();
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x) : '')) };
 const BASELINE_G2 = {};   // 后台三处（data-upq / data-gpq / data-scf）11-27 查过：都另有 compositionend 监听兜底，行为是对的，只是各写各的
-const BASELINE_G3 = { 'src/pwa/script/0260-分享球员卡.js': 2, 'src/web/script/0260-分享球员卡.js': 1, 'src/shared/script/0150-约_TA_打球.js': 1,
-  'src/shared/script/0180-固定球局_双打缺几人_常一起打_女生局_新手友好.js': 1, 'src/shared/script/0270-墨尔本区域.js': 1, 'src/shared/side/0070-一个_App_实例.js': 1 };   // PR-2 迁
+const BASELINE_G3 = {};   // 前台点位已全部迁完（场边是独立 shadow bundle，手写同一规则：拼写中不搜、compositionend 补搜）
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
 const g1 = [], g2 = {}, g3 = {};
 for (const f of walk(path.join(DIR, 'src')).filter(f => f.endsWith('.js'))) {

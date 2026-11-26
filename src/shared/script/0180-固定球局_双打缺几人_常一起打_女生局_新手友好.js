@@ -169,7 +169,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-ng]');if(
     case'publish':ngPublish();return;
   }drawCreate()},true);
 document.addEventListener('focusin',e=>{if(e.target.id==='ngNote'&&NG&&NG.o!=null&&!NG.compact){NG.compact=true;const r=e.target.closest('.iv');if(r)r.classList.add('compact')}});   // 同约 TA 表单：点了输入框就一直精简
-document.addEventListener('input',e=>{if(e.target.id!=='ngQ'||!NG)return;NG.q=e.target.value;const r=document.getElementById('ngRes');if(r)r.innerHTML=ngVenueList()});
+nbqText.onDoc('#ngQ',v=>{if(!NG)return;NG.q=v;const r=document.getElementById('ngRes');if(r)r.innerHTML=ngVenueList()},{clean:v=>v,dedupe:false});   // 输入法统一层（0156）：拼音没确认不搜，确认后搜一次
 
 /* ---------- UTR ---------- */
 const UTR_MIN=1,UTR_MAX=16,UTR_NEWBIE=3;

@@ -11,6 +11,7 @@
      fn(value, {why, el})：value 是清洗后的值；why = input | end | blur | flush。
      触发条件：不在拼写中 且 清洗后的值和上次发出的不同。拼写过程中不发；compositionend / blur 时补发一次（解决「提交那次 input 被当成拼写中丢掉」）。
      opt.clean 清洗函数（默认：去控制字符、折叠空白、trim）；opt.init 起始值（默认取当前值，所以刚绑上时不会白发一次）；
+     opt.dedupe=false 不做「值没变就不发」（调用方自己幂等、或程序会改输入框的值而绕过 reset 时用：拼写中不发、compositionend 补发仍然有效）；
      opt.wait 毫秒，>0 时防抖（Android 无 composition 事件的兜底，默认 0 = 同步，和旧写法的时序一致）。
    nbqPaint(box, html, opt)           幂等重画：html 与上次相同什么都不做（返回 false）；opt.keep = [选择器…] 重画后恢复这些元素的横 / 纵滚动。box 只能经它写，否则缓存会过期；nbqPaint.reset(box) 清缓存。 */
 (function(){
@@ -25,7 +26,7 @@
   const defClean=v=>String(v==null?'':v).replace(/[\u0000-\u001f\u007f-\u009f]/g,'').replace(/[\s　 ]+/g,' ').trim();
   function bind(el,fn,opt){const o=opt||{},clean=o.clean||defClean,wait=o.wait|0;
     let last=o.init===undefined?clean(el.value):clean(o.init),tm=0,dead=false;
-    const run=why=>{tm=0;if(dead||busy(el))return;const v=clean(el.value);if(v===last)return;last=v;fn(v,{why,el})};
+    const run=why=>{tm=0;if(dead||busy(el))return;const v=clean(el.value);if(v===last&&o.dedupe!==false)return;last=v;fn(v,{why,el})};
     const ask=why=>{if(dead)return;if(wait){clearTimeout(tm);tm=setTimeout(()=>run(why),wait)}else run(why)};
     const onIn=()=>ask('input'),onEnd=()=>ask('end'),onBlur=()=>{clearTimeout(tm);const t=S(el);t.comp=false;t.ic=false;run('blur')};   // blur 先于 focusout：这里自己把拼写状态清掉
     el.addEventListener('input',onIn);el.addEventListener('compositionend',onEnd);el.addEventListener('blur',onBlur);
@@ -35,7 +36,7 @@
   function onDoc(sel,fn,opt){const o=opt||{},clean=o.clean||defClean,wait=o.wait|0,per=new WeakMap();
     const P=el=>{let p=per.get(el);if(!p)per.set(el,p={last:o.init===undefined?clean(el.defaultValue):clean(o.init),tm:0});return p};
     const hit=e=>{const t=e.target;return isEl(t)&&t.matches&&t.matches(sel)?t:null};
-    const run=(el,why)=>{const p=P(el);p.tm=0;if(!el.isConnected||busy(el))return;const v=clean(el.value);if(v===p.last)return;p.last=v;fn(v,{why,el})};
+    const run=(el,why)=>{const p=P(el);p.tm=0;if(!el.isConnected||busy(el))return;const v=clean(el.value);if(v===p.last&&o.dedupe!==false)return;p.last=v;fn(v,{why,el})};
     const ask=(el,why)=>{if(wait){const p=P(el);clearTimeout(p.tm);p.tm=setTimeout(()=>run(el,why),wait)}else run(el,why)};
     const a=e=>{const el=hit(e);if(el)ask(el,'input')},b=e=>{const el=hit(e);if(el)ask(el,'end')},c=e=>{const el=hit(e);if(el){clearTimeout(P(el).tm);run(el,'blur')}};
     document.addEventListener('input',a);document.addEventListener('compositionend',b);document.addEventListener('focusout',c);
