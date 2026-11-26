@@ -56,9 +56,9 @@ def svg():
  {lockup}
  <text x="80" y="222" font-family="{SERIF}" font-weight="700" font-size="76" letter-spacing="3">附近<tspan>，</tspan><tspan dx="-20">总有人</tspan></text>
  <text x="80" y="310" font-family="{SERIF}" font-weight="700" font-size="76" letter-spacing="3" fill="#C6EA3D">也想打球。</text>
- <text x="84" y="364" font-family="{SANS}" font-size="27" font-weight="500" letter-spacing="9" fill="#F7EBD6" opacity=".82">找到附近的网球小伙伴</text>
+ <text x="84" y="364" font-family="{SANS}" font-size="27" font-weight="500" letter-spacing="9" fill="#F7EBD6" opacity=".82">在南半球<tspan dx="-6">，</tspan><tspan dx="-8">找到附近的网球小伙伴</tspan></text>
 </g>
 {ribbon}
-<g transform="translate(-80 0)">{wordmark(1201,"#fff",sub=False)}</g>
+<g transform="translate(-80 0)">{wordmark(1226,"#fff",sub=False)}</g>
 {grain(.18)}'''
     return page(body)
