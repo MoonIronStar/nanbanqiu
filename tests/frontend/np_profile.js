@@ -1,5 +1,5 @@
 // 新用户资料页（#778 步骤 0）：真实模式（nanbanqiu.app + 假 Supabase + 有状态的假 /api），两端走真实按钮。
-//   问题 A：「姓」填中文（张）→ 前台不发请求、页内提示；填 z / Zhang → 发 Z；服务端 422 invalid 时有人话提示、按钮恢复可点。
+//   问题 A：「姓」填中文（张）→ 当作没填、照常注册（不拦、不 422）；填 z / Zhang → 发 Z；服务端 422 invalid 时有人话提示、按钮恢复可点。
 //   问题 B：新用户注册（含没点档位用默认）→ 请求里 utr_estimated 为真（注册页只有自选档位，不是「正式」水平）。
 // 先红后绿：本文件的 A、B 组断言在修复前实测为红（填「张」会发出 last_initial="张"、只显示笼统报错），见 PR 描述。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
@@ -46,12 +46,11 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
 
     // ---- 问题 A ----
     await toProfile();
+    T(tag('A：「姓」输入框：标签「姓」、占位写 Zhang、能打完整个姓'), await pg.evaluate(() => { const i = document.getElementById('npLast'); return !!i && (i.placeholder.includes('Zhang') && i.maxLength >= 10) }), 0);
     await submit('Newbie', '张', null);
     const a1 = { regs: S.regs.slice(), err: await pg.evaluate(() => (document.getElementById('npErr') || {}).textContent || ''), btn: await pg.evaluate(() => { const x = document.querySelector('[data-a="npDone"]'); return x ? !x.disabled : null }) };
-    T(tag('A：「姓」填中文 → 前台不发注册请求'), a1.regs.length === 0, a1.regs);
-    T(tag('A：「姓」填中文 → 页内有提示（不是「出了点问题，请再试一次」）'), a1.err !== '' && !a1.err.includes('出了点问题'), a1.err);
-    T(tag('A：「姓」填中文 → 按钮仍可点'), a1.btn === true, a1.btn);
-    S.regs.length = 0; S.registered = false;
+    T(tag('A：「姓」填中文 → 照常注册成功，当作没填（last_initial 为空），不弹「姓」的报错'), S.regs.length === 1 && S.regs[0].last_initial == null && S.registered === true && !a1.err.includes('英文'), [S.regs, a1.err]);
+    await toProfile(); S.regs.length = 0;
     await submit('Newbie', 'Zhang', null);
     T(tag('A：「姓」填 Zhang → 发的是 Z'), S.regs.length === 1 && S.regs[0].last_initial === 'Z', S.regs);
     await toProfile(); S.regs.length = 0;
