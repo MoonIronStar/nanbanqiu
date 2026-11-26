@@ -28,3 +28,15 @@
 .nowmark::after{content:"";flex:1;height:2px;background:#E5484D;opacity:.5}
 .sentinel{margin:12px 0 0 64px;padding:12px;text-align:center;font-size:12.5px;color:var(--mut);border-radius:12px;border:1px dashed var(--line)}
 
+/* 未登录：预览登录后的样子 + 登录卡（「我的球局」带示例列表；通知 / 我的用同一张卡） */
+.pv{position:relative;height:520px;overflow:hidden}
+.pv-body{pointer-events:none;user-select:none;-webkit-user-select:none}
+.pv .tmon{position:static}
+.pv-cta{position:absolute;inset:120px 0 0;display:flex;align-items:flex-start;justify-content:center;padding:70px 16px 0;background:linear-gradient(rgba(242,244,242,0),rgba(242,244,242,.88) 30%,var(--bg) 62%)}
+.pv-card,.lgc{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;color:var(--mut);font-size:14px}
+.pv-card{width:100%;max-width:340px;padding:26px 24px 24px;border-radius:28px;background:rgba(255,255,255,.82);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);border:1px solid rgba(255,255,255,.9);box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.lgc{padding:56px 20px 24px}
+.pv-card b,.lgc b{color:var(--ink);font-size:20px;line-height:1.25;font-weight:800;margin:6px 0 -6px}
+.pv-ic{width:60px;height:60px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(180deg,var(--gss),var(--gs));box-shadow:inset 0 0 0 1px var(--line);color:var(--g)}
+.pv-ic svg{fill:none;stroke:currentColor;stroke-width:1.8}
+.pv-card .sbtn,.lgc .sbtn{flex:none;width:100%;max-width:300px;height:48px;border-radius:999px;font-size:16px;font-weight:700;margin-top:8px}
