@@ -1,76 +1,122 @@
 from lib import *
 import footer
-from moment import racket
 
 META = dict(
     id=259, slug='ren-shadow', title='人', lines=['一个人练，', '不如两个人打。'],
     style=['排版', '静物', '午后', '杂志'], tone='亮色', demo=False,
-    concept='傍晚低光，两支拍头靠头立在场地上，合起来是一个「人」字；影子被拉得很长，横过白线，在场地上写出一个大大的人。一撇一捺本来就是互相靠着。主角只有两支拍和它们的影子，人不出场。',
+    concept='傍晚低光，球场地面高度的镜头：两支经典拍形的球拍头靠头立在底线前，合起来是一个「人」字，影子被拉得很长横过场地；远处是球网、挡风屏和树线，太阳落在树后。一撇一捺本来就是互相靠着。',
     use='朋友圈、小红书；上线引导 · 找球搭子',
 )
 
+# ---- 球拍（用户给的参考形状，原图 375×980，柄底中心 187,978）----
+OX, OY = 187, 978
+OUT_L = [(79, 450), (93.5, 480), (109, 510), (123.5, 540), (136, 570), (147, 600), (154, 630), (159, 660), (161, 690)]
+IN_L = [(118, 482), (128, 510), (142, 540), (154.5, 570), (164.5, 600), (171.5, 630), (177, 652)]
+MID_L = [(105.5, 482), (118.5, 510), (133, 540), (145.3, 570), (155.8, 600), (163, 630), (168, 652), (170, 668)]
+mir = lambda pts: [(374 - x, y) for x, y in pts]
 
-def classic(x, y, ang, s, fill, sid, grip='#F7EBD6'):
-    """经典木拍造型（宽椭圆拍头、三角拍喉、缠带手柄），带一圈深色描边。(x,y)=柄底，ang=偏离竖直角。"""
-    ink = '#0B3B2A'
-    hs = ''.join(f'<path d="M{-80 + i * 16} -500 V-240"/>' for i in range(11)) + ''.join(f'<path d="M-100 {-490 + i * 16} H100"/>' for i in range(17))
-    parts = lambda col, w: (
-        f'<ellipse cx="0" cy="-370" rx="100" ry="128" fill="none" stroke="{col}" stroke-width="{w}"/>'
-        f'<path d="M-13 -170 L-52 -252 M13 -170 L52 -252" stroke="{col}" stroke-width="{w - 1}" stroke-linecap="round"/>'
-        f'<path d="M-56 -248 H56 L0 -204Z" fill="{col}" stroke="{col}" stroke-width="{w - 3}" stroke-linejoin="round"/>')
-    wraps = ''.join(f'<path d="M-14 {-i * 16} l28 -10" stroke="{ink}" stroke-width="3" opacity=".75"/>' for i in range(1, 10))
-    return (f'<g transform="translate({x} {y}) rotate({ang}) scale({s})">'
-            f'<clipPath id="cs{sid}"><ellipse cx="0" cy="-370" rx="94" ry="122"/></clipPath>'
-            f'<g clip-path="url(#cs{sid})" stroke="{ink}" stroke-width="2" opacity=".55"><g transform="rotate(38 0 -370)">{hs}</g></g>'
-            + parts(ink, 24) + parts(fill, 12) +
-            f'<path d="M-9 -196 L-9 -150 M9 -196 L9 -150" stroke="{ink}" stroke-width="20" stroke-linecap="round"/>'
-            f'<path d="M-9 -196 L-9 -150 M9 -196 L9 -150" stroke="{fill}" stroke-width="8" stroke-linecap="round"/>'
-            f'<rect x="-15" y="-160" width="30" height="160" rx="10" fill="{grip}" stroke="{ink}" stroke-width="4"/>' + wraps +
-            f'<rect x="-19" y="-12" width="38" height="16" rx="7" fill="{ink}"/></g>')
+
+def smooth(pts):
+    d = f'M{pts[0][0]} {pts[0][1]}'
+    for i in range(len(pts) - 1):
+        p0, p1, p2, p3 = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
+        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
+        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
+        d += f' C{c1[0]:.1f} {c1[1]:.1f} {c2[0]:.1f} {c2[1]:.1f} {p2[0]} {p2[1]}'
+    return d
+
+
+def racket(x, y, ang, s, col, dark, sid, grip, shadow=False):
+    """有质感的参考拍：双线拍框做成有厚度的框体（渐变 + 高光 + 双线刻痕），直角网线，实心水滴拍喉，直柄。shadow=True 只出投影用的实心剪影。"""
+    T = f'<g transform="translate({x} {y}) rotate({ang}) scale({s}) translate({-OX} {-OY})">'
+    mid, midr = smooth(MID_L), smooth(mir(MID_L))
+    if shadow:
+        return (T + '<ellipse cx="187" cy="250" rx="186" ry="249" fill="#000" fill-opacity=".5" stroke="#000" stroke-width="14"/>'
+                f'<path d="{mid}" stroke="#000" stroke-width="30" fill="none" stroke-linecap="round"/><path d="{midr}" stroke="#000" stroke-width="30" fill="none" stroke-linecap="round"/>'
+                '<rect x="159" y="660" width="54" height="316" rx="8" fill="#000"/></g>')
+    grid = ''.join(f'<path d="M{60.5 + 25.4 * i:.1f} 0 V500"/>' for i in range(11)) + ''.join(f'<path d="M0 {9 + 25.4 * k:.1f} H374"/>' for k in range(20))
+    return (T + f'<defs><linearGradient id="g{sid}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="374" y2="0"><stop offset="0" stop-color="{col}"/><stop offset=".55" stop-color="{col}"/><stop offset="1" stop-color="{dark}"/></linearGradient>'
+            f'<linearGradient id="h{sid}" gradientUnits="userSpaceOnUse" x1="160" y1="0" x2="214" y2="0"><stop offset="0" stop-color="{grip[0]}"/><stop offset=".45" stop-color="{grip[1]}"/><stop offset="1" stop-color="{grip[2]}"/></linearGradient>'
+            f'<clipPath id="k{sid}"><ellipse cx="187" cy="250" rx="168" ry="229"/></clipPath></defs>'
+            # 拍线：浅色线 + 一道淡影，像真有线
+            f'<g clip-path="url(#k{sid})" fill="none"><g stroke="#031A11" stroke-width="3" opacity=".25" transform="translate(2 2)">{grid}</g>'
+            f'<g stroke="#FFF8E6" stroke-width="3.2" opacity=".72">{grid}</g></g>'
+            # 拍框体（外圈到内圈之间整条填满）
+            f'<path fill-rule="evenodd" fill="url(#g{sid})" d="M187 0 A187 250 0 1 1 186.9 0 Z M187 17 A170 233 0 1 0 187.1 17 Z"/>'
+            f'<path d="{mid}" stroke="url(#g{sid})" stroke-width="27" fill="none" stroke-linecap="round"/><path d="{midr}" stroke="url(#g{sid})" stroke-width="27" fill="none" stroke-linecap="round"/>'
+            # 双线刻痕 + 高光
+            f'<g fill="none" stroke="#04241A" stroke-width="2.4" opacity=".4"><ellipse cx="187" cy="250" rx="183.5" ry="247"/><ellipse cx="187" cy="250" rx="172" ry="233"/>'
+            f'<path d="{smooth(OUT_L)}"/><path d="{smooth(mir(OUT_L))}"/><path d="{smooth(IN_L)}"/><path d="{smooth(mir(IN_L))}"/></g>'
+            f'<path d="M92 120 A178 240 0 0 1 150 38" fill="none" stroke="#fff" stroke-width="5" opacity=".5" stroke-linecap="round"/>'
+            '<path d="M177 652 H197" stroke="#04241A" stroke-width="3" opacity=".4"/>'
+            f'<rect x="159" y="660" width="54" height="290" rx="6" fill="url(#h{sid})"/>'
+            + ''.join(f'<path d="M159 {672 + i * 18} l54 -9" stroke="#04241A" stroke-width="2" opacity=".16"/>' for i in range(15)) +
+            f'<rect x="156" y="946" width="60" height="32" rx="6" fill="{col}"/><rect x="156" y="946" width="60" height="6" rx="3" fill="#04241A" opacity=".22"/>'
+            '</g>')
 
 
 def svg():
     random.seed(259)
     cream, lime, deep = C['cream'], C['lime'], C['deep']
-    GY = 1010                                  # 拍柄着地线
-    kx, ky = 0.72, 0.4                       # 影子倒向左前方（太阳在右后方）
-    r1 = classic(350, GY, 13, 1.05, '#F7EBD6', 'l259')
-    r2 = classic(730, GY, -13, 1.05, lime, 'r259')
-    def P(base, ang, lx, ly, sc=1.05):
-        a = math.radians(ang); x, y = lx * sc, ly * sc
-        wx = base + x * math.cos(a) - y * math.sin(a); wy = GY + x * math.sin(a) + y * math.cos(a)
-        return wx + kx * (wy - GY), GY + ky * (GY - wy)
-    def shadow_of(base, ang):
-        pts = [P(base, ang, 106 * math.cos(t), -370 + 134 * math.sin(t)) for t in [i * math.pi / 20 for i in range(40)]]
-        poly = ' '.join(f'{x:.1f},{y:.1f}' for x, y in pts)
-        a1, a2, a3, a4 = P(base, ang, 0, 0), P(base, ang, 0, -180), P(base, ang, -52, -252), P(base, ang, 52, -252)
-        return (f'<polygon points="{poly}" fill="#031A11" opacity=".9"/>'
-                f'<path d="M{a1[0]:.1f} {a1[1]:.1f} L{a2[0]:.1f} {a2[1]:.1f}" stroke="#031A11" stroke-width="26" stroke-linecap="round"/>'
-                f'<path d="M{a2[0]:.1f} {a2[1]:.1f} L{a3[0]:.1f} {a3[1]:.1f} M{a2[0]:.1f} {a2[1]:.1f} L{a4[0]:.1f} {a4[1]:.1f}" stroke="#031A11" stroke-width="12" stroke-linecap="round"/>')
-    m = ''
-    lines = ''.join(f'<path d="M540 640 L{x} 1350" stroke="{cream}" stroke-width="5" opacity=".45"/>' for x in (-340, 1420))
-    lines += f'<path d="M0 790 H1080 M0 770 H1080" stroke="{cream}" stroke-width="5" opacity="0"/><path d="M0 800 H1080" stroke="{cream}" stroke-width="6" opacity=".55"/><path d="M0 1130 H1080" stroke="{cream}" stroke-width="9" opacity=".5"/>'
-    motes = ''.join(f'<circle cx="{random.randint(40, 1040)}" cy="{random.randint(120, 900)}" r="{random.choice([1.5, 2, 2.5, 3])}" fill="#FFF3C9" opacity="{random.uniform(.25, .7):.2f}"/>' for _ in range(46))
+    HY, F, CH = 620, 1000, 0.5            # 地平线、焦距、镜头离地高度（米）
+    sy = lambda z: HY + F * CH / z
+    sx = lambda X, z: 540 + F * X / z
+    NEAR, NET, FAR = 3.5, 3.5 + 11.885, 3.5 + 23.77
+    GY, s = 1055, 0.6
+    kx, ky = 0.6, 0.3
+    ang = 14.6
+    bl, br = 320, 760
+    sh_m = f'matrix(1 0 {kx} {-ky} {-kx * GY:.1f} {(1 + ky) * GY:.1f})'
+    L = lambda z, X: (sx(X, z), sy(z))
+    ln = lambda a, b, w, op=.9: f'<path d="M{a[0]:.1f} {a[1]:.1f} L{b[0]:.1f} {b[1]:.1f}" stroke="#F4EFE0" stroke-width="{w}" opacity="{op}" fill="none"/>'
+    lines = (ln(L(NEAR, -9), L(NEAR, 9), 5)
+             + ln(L(NEAR, -4.115), L(FAR, -4.115), 3.2) + ln(L(NEAR, 4.115), L(FAR, 4.115), 3.2)
+             + ln(L(NEAR, -5.485), L(FAR, -5.485), 3.2) + ln(L(NEAR, 5.485), L(FAR, 5.485), 3.2)
+             + ln(L(NET - 6.4, -4.115), L(NET - 6.4, 4.115), 3) + ln(L(NET - 6.4, 0), L(NET, 0), 3)
+             + ln(L(FAR, -5.485), L(FAR, 5.485), 2.4) + ln(L(NEAR, 0), L(NEAR - .45, 0), 3))
+    nx0, nx1, ntop, nbot = sx(-5.029, NET), sx(5.029, NET), sy(NET) - 59, sy(NET)
+    trees = ''.join(f'<ellipse cx="{x}" cy="{random.randint(520, 556)}" rx="{random.randint(46, 90)}" ry="{random.randint(34, 62)}" fill="{random.choice(["#2E7D5B", "#3A8D68", "#2A7352"])}"/>' for x in range(-20, 1120, 56))
+    motes = ''.join(f'<circle cx="{random.randint(40, 1040)}" cy="{random.randint(430, 1000)}" r="{random.choice([1.4, 2, 2.6])}" fill="#FFF3C9" opacity="{random.uniform(.2, .6):.2f}"/>' for _ in range(40))
+    rk1 = racket(bl, GY, ang, s, '#F6EBD3', '#CDBF9E', 'l', ('#F8EFD9', '#E9DDBF', '#B9AA85'))
+    rk2 = racket(br, GY, -ang, s, '#C6EA3D', '#8DB52B', 'r', ('#F8EFD9', '#E9DDBF', '#B9AA85'))
+    shd = racket(bl, GY, ang, s, '', '', 'x', None, True) + racket(br, GY, -ang, s, '', '', 'y', None, True)
     body = f'''
 <defs>
-<linearGradient id="sky259" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F7DDB2"/><stop offset=".55" stop-color="#F9C99A"/><stop offset="1" stop-color="#FCE8C6"/></linearGradient>
-<linearGradient id="gr259" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3FA474"/><stop offset=".5" stop-color="#1F7A58"/><stop offset="1" stop-color="#0E5139"/></linearGradient>
-<radialGradient id="sun259" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFF6D6"/><stop offset=".18" stop-color="#FFE29A" stop-opacity=".95"/><stop offset=".5" stop-color="#FFC77A" stop-opacity=".35"/><stop offset="1" stop-color="#FFC77A" stop-opacity="0"/></radialGradient>
-<radialGradient id="gl259" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFE9A8" stop-opacity=".6"/><stop offset="1" stop-color="#FFE9A8" stop-opacity="0"/></radialGradient>
-<filter id="blk259" x="-20%" y="-20%" width="140%" height="140%"><feColorMatrix values="0 0 0 0 .015  0 0 0 0 .1  0 0 0 0 .06  0 0 0 1 0"/><feGaussianBlur stdDeviation="3"/></filter>
+<linearGradient id="sky259" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6D9AA"/><stop offset=".6" stop-color="#F9C99A"/><stop offset="1" stop-color="#FCE3BE"/></linearGradient>
+<radialGradient id="sun259" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFF6D6"/><stop offset=".15" stop-color="#FFE29A" stop-opacity=".95"/><stop offset=".5" stop-color="#FFC77A" stop-opacity=".32"/><stop offset="1" stop-color="#FFC77A" stop-opacity="0"/></radialGradient>
+<linearGradient id="run259" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A9A72"/><stop offset=".5" stop-color="#2B8561"/><stop offset="1" stop-color="#1B6B4B"/></linearGradient>
+<linearGradient id="in259" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#58B488"/><stop offset="1" stop-color="#34906A"/></linearGradient>
+<linearGradient id="fn259" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A7B5A"/><stop offset="1" stop-color="#1B5F44"/></linearGradient>
+<linearGradient id="ray259" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE9B0" stop-opacity=".16"/><stop offset="1" stop-color="#FFE9B0" stop-opacity="0"/></linearGradient>
+<pattern id="net259" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 0 L9 9 M9 0 L0 9" stroke="#F4EFE0" stroke-width=".9" opacity=".55"/></pattern>
+<filter id="blk259" x="-30%" y="-30%" width="160%" height="160%"><feColorMatrix values="0 0 0 0 .01  0 0 0 0 .08  0 0 0 0 .05  0 0 0 1 0"/><feGaussianBlur stdDeviation="5"/></filter>
+<filter id="sand259" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="5"/><feColorMatrix type="saturate" values="0"/></filter>
 </defs>
 <rect width="{W}" height="{H}" fill="url(#sky259)"/>
-<circle cx="900" cy="640" r="460" fill="url(#sun259)"/>
-<circle cx="900" cy="640" r="46" fill="#FFF8E2"/>
-<!-- 远处树线 -->
-<path d="M0 612 Q90 540 190 590 Q300 520 420 596 Q540 548 640 600 Q760 536 880 596 Q990 556 1080 598 V660 H0Z" fill="#2E8B63" opacity=".85"/>
-<rect y="640" width="{W}" height="{H - 640}" fill="url(#gr259)"/>
-<ellipse cx="900" cy="690" rx="520" ry="70" fill="url(#gl259)"/>
+<circle cx="880" cy="600" r="420" fill="url(#sun259)"/>
+<circle cx="880" cy="596" r="40" fill="#FFF8E2"/>
+<g opacity=".95">{trees}</g>
+<rect y="{sy(32) - 94:.0f}" width="{W}" height="94" fill="url(#fn259)"/>
+<g stroke="#0F4A34" stroke-width="2" opacity=".35">{''.join(f'<path d="M{x} {sy(32) - 94:.0f} V{sy(32):.0f}"/>' for x in range(0, 1080, 36))}</g>
+<rect y="{sy(32) - 94:.0f}" width="{W}" height="6" fill="#145B41"/>
+<!-- 场地：场外深绿，内场浅绿，白线按透视收向地平线 -->
+<rect y="{sy(32):.0f}" width="{W}" height="{H - sy(32):.0f}" fill="url(#run259)"/>
+<path d="M{sx(-5.485, FAR):.0f} {sy(FAR):.0f} L{sx(5.485, FAR):.0f} {sy(FAR):.0f} L2107 {sy(NEAR):.0f} L-1027 {sy(NEAR):.0f}Z" fill="url(#in259)"/>
+<rect y="{sy(32):.0f}" width="{W}" height="{H - sy(32):.0f}" filter="url(#sand259)" opacity=".16" style="mix-blend-mode:overlay"/>
 {lines}
-<!-- 影子：两支拍合起来的「人」，被拉得很长 -->
-<g opacity=".38" filter="url(#bl6)">{shadow_of(350, 13)}{shadow_of(730, -13)}</g>
-<ellipse cx="540" cy="{GY + 16}" rx="150" ry="14" fill="#031A11" opacity=".28" filter="url(#bl6)"/>
-{r1}{r2}
+<!-- 球网 -->
+<rect x="{nx0:.0f}" y="{ntop:.0f}" width="{nx1 - nx0:.0f}" height="{nbot - ntop:.0f}" fill="#0F3B2B" opacity=".35"/>
+<rect x="{nx0:.0f}" y="{ntop:.0f}" width="{nx1 - nx0:.0f}" height="{nbot - ntop:.0f}" fill="url(#net259)"/>
+<rect x="{nx0:.0f}" y="{ntop - 1:.0f}" width="{nx1 - nx0:.0f}" height="5" fill="#fff"/>
+<rect x="{540 - 3}" y="{ntop:.0f}" width="6" height="{nbot - ntop:.0f}" fill="#fff" opacity=".8"/>
+<rect x="{nx0 - 3:.0f}" y="{ntop - 3:.0f}" width="7" height="{nbot - ntop + 3:.0f}" fill="#E9E2CD"/><rect x="{nx1 - 3:.0f}" y="{ntop - 3:.0f}" width="7" height="{nbot - ntop + 3:.0f}" fill="#E9E2CD"/>
+<!-- 太阳的光束和地面暖光 -->
+<g filter="url(#bl28)"><path d="M900 600 L-300 1350 L300 1350Z" fill="url(#ray259)"/></g>
+<ellipse cx="760" cy="700" rx="520" ry="60" fill="#FFE2A0" opacity=".2" filter="url(#bl28)"/>
+<!-- 影子：两支拍被拉得很长，倒向左前方 -->
+<g opacity=".6" filter="url(#blk259)"><g transform="{sh_m}">{shd}</g></g>
+<ellipse cx="540" cy="{GY + 14}" rx="190" ry="12" fill="#031A11" opacity=".3" filter="url(#bl6)"/>
+{rk1}{rk2}
 {ball('c259', 540, GY - 24, 24, -30)}
 <g opacity=".8">{motes}</g>
 <!-- 版面 -->
@@ -81,7 +127,7 @@ def svg():
 <text x="80" y="262" font-family="{SERIF}" font-weight="900" font-size="104" letter-spacing="2" fill="{deep}">一个人练，</text>
 <text x="80" y="372" font-family="{SERIF}" font-weight="900" font-size="104" letter-spacing="2" fill="{deep}">不如两个人打。</text>
 <text x="86" y="428" font-family="{SANS}" font-size="22" letter-spacing="6" fill="{deep}" opacity=".78">「人」字，本来就是两笔互相靠着。</text>
-<text x="86" y="1226" font-family="{SANS}" font-size="21" letter-spacing="5" fill="#fff" opacity=".88">在墨尔本，找一个水平差不多的球搭子。</text>
-{footer.mark(1280, '#fff', 0.85)}
+<text x="86" y="1226" font-family="{SANS}" font-size="21" letter-spacing="5" fill="#fff" opacity=".9">在墨尔本，找一个水平差不多的球搭子。</text>
+{footer.mark(1282, '#fff', 0.85)}
 {grain(.2, True)}'''
     return page(body)
