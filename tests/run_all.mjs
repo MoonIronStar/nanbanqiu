@@ -120,6 +120,7 @@ add('pg', 'pg/admin_sideline_photos', ['node', path.join(HERE, 'pg/admin_sidelin
 add('pg', 'pg/admin_admins', ['node', path.join(HERE, 'pg/admin_admins.mjs')], { pass: [/admin_admins: \d+ 通过, 0 失败/], timeout: 300 });   // 管理员与操作日志 #27 第 4 步
 add('pg', 'pg/admin_cities_api', ['node', path.join(HERE, 'pg/admin_cities_api.mjs')], { pass: [/admin_cities_api: \d+ 通过, 0 失败/], timeout: 300 });   // 城市接口 #27 第 4 步
 add('pg', 'pg/admin_switches', ['node', path.join(HERE, 'pg/admin_switches.mjs')], { pass: [/admin_switches: \d+ 通过, 0 失败/], timeout: 300 });   // 运行时开关后台接口 #49
+add('pg', 'pg/internal_users', ['node', path.join(HERE, 'pg/internal_users.mjs')], { pass: [/internal_users: \d+ 通过, 0 失败/], timeout: 300 });   // 内部账号标记 #717 P2-1
 add('pg', 'pg/switches', ['node', path.join(HERE, 'pg/switches.mjs')], { pass: [/switches: \d+ 通过, 0 失败/], timeout: 300 });   // 运行时开关：前台接口行为 #49
 add('pg', 'pg/digest', ['node', path.join(HERE, 'pg/digest.mjs')], { pass: [/digest: \d+ 通过, 0 失败/], timeout: 300 });   // 每日球局海报 ADR 0018 PR1：口径 / 冻结 / 角色
 add('pg', 'pg/idempotency', ['node', path.join(HERE, 'pg/idempotency.mjs')], { pass: [/idempotency: \d+ 通过, 0 失败/], timeout: 300 });   // 写接口幂等的数据库部分 #276
