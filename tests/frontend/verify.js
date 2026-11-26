@@ -212,13 +212,13 @@ async function run(b,plat){const W=plat==='Web',ctx=await ctxFor(b,plat),pg=awai
   await S('logout',[['logout',{}],['session_start',{entry:'direct'}]],async()=>{if(W){await click('[data-a="umenu"]');await click('#umenu [data-a="logout"]')}else{await js(()=>openSettings());await click('#sheet [data-a="logout"]')}},{only:true});
   {const L=R[plat].logout.all;const lo=L.find(e=>e.ev==='logout'),ss=L.find(e=>e.ev==='session_start');T(plat+' logout → new anon & sid',lo&&ss&&lo.anon===anon0&&ss.anon!==anon0&&ss.sid!==lo.sid&&ss.uid===null,[lo&&lo.anon,ss&&ss.anon])}
   await goTab('me');await wait(300);
-  await S('analytics_off',[['analytics_off',{}]],()=>click((W?'#colL':'#meBody')+' [data-anx]'),{only:true});
+  await S('analytics_off',[['analytics_off',{}]],()=>js(()=>anSetOff(true)),{only:true});   // 一期「使用数据」入口已隐藏：直接调开关
   {const L=R[plat].analytics_off.all;T(plat+' analytics_off is last',L.length&&L[L.length-1].ev==='analytics_off',L.map(e=>e.ev))}
   await S('off_silent',[],async()=>{await goTab('disc');await wait(200);await click(W?'#colL [data-flv="1"]':'#chips [data-a="filter"]');await close();await click('[data-mode="map"]')});
   T(plat+' nothing sent while off',R[plat].off_silent.all.length===0,R[plat].off_silent.all.map(e=>e.ev));
   await pg.reload();await wait(900);T(plat+' reload while off: nothing',(await ev()).length===0);
   await close();await goTab('me');await wait(300);
-  await S('analytics_on',[['analytics_on',{}]],()=>click((W?'#colL':'#meBody')+' [data-anx]'));
+  await S('analytics_on',[['analytics_on',{}]],()=>js(()=>anSetOff(false)));
   T(plat+' no page errors',!errs.length,errs);
   await ctx.close()}
 

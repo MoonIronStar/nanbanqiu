@@ -3,6 +3,7 @@
 .layout.has-detail{grid-template-columns:248px minmax(0,1fr) 380px}
 .col-l,.col-r{position:sticky;top:calc(var(--nav) + 18px);max-height:calc(100vh - var(--nav) - 36px);overflow-y:auto;scrollbar-width:thin}
 .col-l{display:flex;flex-direction:column;gap:14px}
+.layout:not(.has-detail):has(>.col-l:empty){grid-template-columns:minmax(0,1fr)}.col-l:empty{display:none}
 .col-r{display:none}
 .has-detail .col-r{display:block}
 .card{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh)}
