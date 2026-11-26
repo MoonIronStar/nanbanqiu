@@ -1,75 +1,79 @@
 import json, os, ast, re
 from lib import *
 import footer
+from footer_qr import qr_svg
 
 META = dict(
-    id=261, slug='map-ping', title='地图上闪着的', lines=['地图上闪着的，', '都是球局。'],
-    style=['信息图', '地图', '热度地形'], tone='深色', demo=True,
-    concept='真实的墨尔本夜图铺满画面、边缘羽化进深绿背景，每个有球局的球场像灯一样一圈圈闪，空位越多光越亮',
+    id=261, slug='map-ping', title='附近有局', lines=['附近有局，', '随时开打。'],
+    style=['信息图', '地图', '红土'], tone='亮色', demo=True,
+    concept='真实的墨尔本地图（OSM）：红土色底、奶油色道路和海湾，球场是一颗颗荧光球，涟漪此起彼伏；标题句号是一颗球，只标一处「周六 08:00 · 缺 2 位」',
     use='讲「地图找附近球局」；每日球局推广图 S14 热度地形的宣传版',
 )
 HERE = os.path.dirname(os.path.abspath(__file__))
-BASE = json.load(open(os.path.join(HERE, '..', 'digest', 'base_melb.json')))
+OSM = json.load(open(os.path.join(HERE, '..', 'digest', 'osm_melb.json'), encoding='utf-8'))
 _src = open(os.path.join(HERE, '..', 'digest', 'treasure.py'), encoding='utf-8').read()
 DEMO = ast.literal_eval(re.search(r'DEMO = (\[.*?\])\n', _src, re.S).group(1))  # (名, 区, lng, lat, 局数, 空位)
 COS = math.cos(math.radians(37.87))
-CX, CY = 540, 790                              # 地图中心
-K, LNG_C, LAT_C = 2700, 145.075, -37.845       # 像素/经度；中心对应的经纬度
+BY0, BY1 = 404, 1112                           # 地图带（通栏，左右出血）
+CX, CY = 540, (BY0 + BY1) / 2
+K, LNG_C, LAT_C = 3000, 145.075, -37.846
+CLAY, CREAM, DEEP, LIME = '#C95F36', '#F4E7D0', '#0B3B2A', '#C6EA3D'
 def P(lng, lat): return (CX + (lng - LNG_C) * K, CY + (LAT_C - lat) * K / COS)
-def sm(pts, close=False):
-    d = f'M{pts[0][0]:.1f} {pts[0][1]:.1f}'
-    for i in range(len(pts) - 1):
-        p0, p1, p2, p3 = pts[max(i-1, 0)], pts[i], pts[i+1], pts[min(i+2, len(pts)-1)]
-        d += f' C{p1[0]+(p2[0]-p0[0])/6:.1f} {p1[1]+(p2[1]-p0[1])/6:.1f} {p2[0]-(p3[0]-p1[0])/6:.1f} {p2[1]-(p3[1]-p1[1])/6:.1f} {p2[0]:.1f} {p2[1]:.1f}'
-    return d + (' Z' if close else '')
-def pl(l): return [P(*p) for p in l]
-def vis(l): return [p for p in l if abs(P(*p)[0] - CX) < 700 and abs(P(*p)[1] - CY) < 520]
+def poly(rings): return ' '.join('M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in map(lambda c: P(*c), r)) + 'Z' for r in rings)
+def pth(k): return ''.join(poly(p) for p in OSM.get(k, []))
+def lin(k): return ''.join('M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in map(lambda c: P(*c), l)) for l in OSM.get(k, []))
 
 def svg():
-    random.seed(261)
-    L = C['lime']
-    land = ''.join(f'<path d="{sm(pl(r), True)}" fill="url(#land)"/>' for r in BASE['land'])
-    coast = ''.join(f'<path d="{sm(pl(r), True)}" fill="none" stroke="#D9FBE6" stroke-opacity=".7" stroke-width="2" stroke-linejoin="round"/>' for r in BASE['land'])
-    depth = ''.join(f'<path d="{sm(pl(l))}" fill="none" stroke="#8FE0B4" stroke-opacity="{.18-i*.03:.2f}" stroke-width="1.2"/>' for i, ls in enumerate(BASE['depth']) for l in ls if len(l) > 3)
-    burbs = ''.join(f'<path d="{sm(pl(vis(l)))}" fill="none"/>' for l in BASE['burbs'] if len(vis(l)) > 2)
-    river = sm(pl(vis(BASE['yarra'])))
-    g = BASE['cbd']; x0, x1 = P(g['ns'][0], 0)[0], P(g['ns'][-1], 0)[0]; y0, y1 = P(0, g['ew'][0])[1], P(0, g['ew'][-1])[1]
-    grid = ''.join(f'M{x0:.1f} {P(0,la)[1]:.1f}H{x1:.1f}' for la in g['ew']) + ''.join(f'M{P(lo,0)[0]:.1f} {y0:.1f}V{y1:.1f}' for lo in g['ns'])
-    mapl = (f'<rect x="0" y="380" width="{W}" height="800" fill="#0F5A40"/>{depth}{land}'
-            f'<g stroke="#BFEFD3" stroke-opacity=".28" stroke-width="1" fill="none">{burbs}</g>'
-            f'<path d="{river}" fill="none" stroke="#9FE8C4" stroke-opacity=".75" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'
-            f'<path d="{grid}" stroke="{L}" stroke-opacity=".28" stroke-width="1.1" fill="none"/>{coast}')
-    heat = rip = balls = ''
-    for i, (nm, sb, lng, lat, gm, sp) in enumerate(sorted(DEMO, key=lambda v: -v[5])):
+    random.seed(7)
+    roads = [('n', .6, .3), ('r', .8, .32), ('s', 1.3, .6), ('p', 1.9, .78), ('t', 2.4, .9), ('m', 3.0, .95)]
+    m = f'<clipPath id="band"><rect x="0" y="{BY0}" width="{W}" height="{BY1-BY0}"/></clipPath><g clip-path="url(#band)">'
+    m += f'<rect x="0" y="{BY0}" width="{W}" height="{BY1-BY0}" fill="{CLAY}"/>'
+    m += ''.join(f'<path d="{pth(k)}" fill="#BE5530" fill-rule="evenodd"/>' for k in ('grass', 'wood', 'park'))
+    m += f'<path d="{pth("ocean")}" fill="{CREAM}" fill-rule="evenodd"/><path d="{pth("water")}" fill="{CREAM}" fill-rule="evenodd"/>'
+    m += f'<path d="{lin("river")}" stroke="{CREAM}" stroke-width="3.4" fill="none" stroke-linecap="round"/>'
+    m += f'<path d="{lin("rail")}" fill="none" stroke="#FFE9D0" stroke-opacity=".28" stroke-width=".8" stroke-dasharray="6 4"/>'
+    for k, w, o in roads: m += f'<path d="{lin(k)}" fill="none" stroke="#FFE9D0" stroke-opacity="{o}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>'
+    # 球场（按空位排序，最热的最后画在上层）
+    pins = []
+    for nm, sb, lng, lat, gm, sp in sorted(DEMO, key=lambda v: v[5]):
         x, y = P(lng, lat)
-        if not (70 < x < W - 70 and 450 < y < 1110): continue
-        r = 10 + sp * 2
-        heat += f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r*3.6:.0f}" fill="url(#heat)" opacity="{min(.4 + sp * .12, 1):.2f}"/>'
-        t = random.random()
-        for j in range(3):                                   # 三圈涟漪，各球场相位不同 = 此起彼伏地闪
-            u = (t + j / 3) % 1
-            rip += f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r*(1.0+u*3.4):.0f}" fill="none" stroke="{L}" stroke-opacity="{.8*(1-u)**1.4:.2f}" stroke-width="{2.4-u*1.4:.1f}"/>'
-        balls += ball(f'v{i}', round(x), round(y), r, -22)
-    from footer_qr import qr_svg
-    qs = 116; qx = 578; qy = 1160; ink = '#B5D3BF'; ty = qy + qs + 30
-    ribbon = f'<g>{qr_svg(qx, qy, qs, ink=ink, hole=None)}<circle cx="{qx+6}" cy="{ty-5.5}" r="6" fill="{L}" stroke="{ink}" stroke-opacity=".55" stroke-width="1.2"/><text x="{qx+19}" y="{ty}" textLength="{qs-19}" lengthAdjust="spacing" font-family="{SANS}" font-weight="600" font-size="15.5" fill="{ink}" opacity=".92">扫码加入球局</text></g>'
-    body = f'''
-<defs>
-<linearGradient id="bg261" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B7554"/><stop offset=".55" stop-color="#176B4D"/><stop offset="1" stop-color="#11573F"/></linearGradient>
-<linearGradient id="land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A8A63"/><stop offset="1" stop-color="#238059"/></linearGradient>
-<radialGradient id="heat"><stop offset="0" stop-color="{L}" stop-opacity=".6"/><stop offset=".4" stop-color="{L}" stop-opacity=".16"/><stop offset="1" stop-color="{L}" stop-opacity="0"/></radialGradient>
-<linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset=".12" stop-color="#fff"/><stop offset=".88" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
-<mask id="fade" maskUnits="userSpaceOnUse" x="0" y="380" width="{W}" height="800"><rect x="0" y="380" width="{W}" height="800" fill="url(#fg)"/></mask>
-</defs>
-<rect width="{W}" height="{H}" fill="url(#bg261)"/>
-<g mask="url(#fade)">{mapl}{heat}{rip}{balls}</g>
-<g fill="#F7EBD6">
- {footer.top_lockup()}
- <text x="80" y="222" font-family="{SERIF}" font-weight="700" font-size="70" letter-spacing="3">地图上闪着的<tspan>，</tspan></text>
- <text x="80" y="310" font-family="{SERIF}" font-weight="700" font-size="70" letter-spacing="3" fill="{L}">都是球局。</text>
- <text x="84" y="364" font-family="{SANS}" font-size="25" font-weight="500" letter-spacing="6" fill="#F7EBD6" opacity=".82">在南伴球<tspan dx="-9">，</tspan><tspan dx="-12">看见附近的网球局</tspan></text>
-</g>
-{ribbon}
-<g transform="translate(-80 0)">{wordmark(1226, "#fff", sub=False)}</g>
-{grain(.18)}'''
-    return page(body)
+        if 60 < x < W - 60 and BY0 + 50 < y < BY1 - 50: pins.append((x, y, sp, nm))
+    hot = max(pins, key=lambda p: p[2]); out = ''
+    for i, (x, y, sp, nm) in enumerate(pins):
+        r = 8 + sp * 1.8; t = random.random()
+        for j in range(2):
+            u = (t + j / 2) % 1
+            out += f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r*(1.25+u*3.6):.0f}" fill="none" stroke="{CREAM}" stroke-opacity="{.95*(1-u)**1.0:.2f}" stroke-width="{3.2-u*1.4:.1f}"/>'
+        out += ball(f'v{i}', round(x), round(y), r, -22)
+    m += out
+    # 区名小字（避开球场和彼此）
+    taken = [(x - 70, y - 40, x + 70, y + 40) for x, y, *_ in pins]; lab = ''
+    for nm, cl, lng, lat in OSM['places']:
+        if nm.upper() not in ('MELBOURNE', 'ST KILDA', 'RICHMOND', 'BRIGHTON', 'BOX HILL', 'GLEN WAVERLEY', 'FOOTSCRAY', 'NORTHCOTE', 'CAULFIELD', 'DONCASTER', 'CLAYTON', 'BRUNSWICK', 'PRAHRAN', 'HAWTHORN', 'CAMBERWELL', 'MALVERN', 'FITZROY', 'COBURG', 'MORDIALLOC', 'WILLIAMSTOWN'): continue
+        x, y = P(lng, lat); t = nm.upper(); w = len(t) * 12 + 8; rc = (x - w / 2, y - 14, x + w / 2, y + 6)
+        if 70 < rc[0] and rc[2] < W - 70 and BY0 + 30 < rc[1] and rc[3] < BY1 - 36 and not any(not (rc[2] < a[0] or rc[0] > a[2] or rc[3] < a[1] or rc[1] > a[3]) for a in taken):
+            taken.append((rc[0] - 24, rc[1] - 10, rc[2] + 24, rc[3] + 10))
+            lab += f'<text x="{x:.0f}" y="{y:.0f}" text-anchor="middle" font-family="{SANS}" font-weight="600" font-size="13" letter-spacing="5" fill="{DEEP}" opacity=".62">{esc(t)}</text>'
+    m += lab
+    m += f'<text x="124" y="1040" text-anchor="middle" font-family="{SERIF}" font-style="italic" font-size="16" letter-spacing="5" fill="{DEEP}" opacity=".55">PORT PHILLIP<tspan x="124" dy="24">BAY</tspan></text>'
+    # 唯一的标注：最热的那一处
+    hx, hy = hot[0], hot[1]; cw, chh = 268, 52
+    cx0 = min(max(hx + 40, 70), W - 70 - cw); cy0 = hy - 98
+    m += f'<path d="M{hx+14:.0f} {hy-14:.0f} L{cx0+24:.0f} {cy0+chh:.0f}" stroke="{DEEP}" stroke-width="1.8" fill="none"/>'
+    m += f'<rect x="{cx0:.0f}" y="{cy0:.0f}" width="{cw}" height="{chh}" rx="{chh/2}" fill="{DEEP}"/><circle cx="{cx0+26:.0f}" cy="{cy0+chh/2:.0f}" r="7" fill="{LIME}"/>'
+    m += f'<text x="{cx0+44:.0f}" y="{cy0+33:.0f}" font-family="{SANS}" font-weight="700" font-size="21" letter-spacing="1" fill="{CREAM}">周六 08:00 · 缺 2 位</text></g>'
+    # 标题：第二行末尾的句号是一颗球
+    ls, fs = 3, 92; endx = 80 + 4 * (fs + ls) - ls
+    head = (f'<text x="80" y="214" font-family="{SERIF}" font-weight="700" font-size="{fs}" letter-spacing="{ls}" fill="{CREAM}">附近有局<tspan>，</tspan></text>'
+            f'<text x="80" y="318" font-family="{SERIF}" font-weight="700" font-size="{fs}" letter-spacing="{ls}" fill="{DEEP}">随时开打</text>'
+            + ball('dot', round(endx + 30), 318 - 14, 15, -22))
+    qs = 116; qx = 578; qy = 1160; ty = qy + qs + 30
+    ribbon = f'<g>{qr_svg(qx, qy, qs, ink="#FFE9D0", hole=None)}<circle cx="{qx+6}" cy="{ty-5.5}" r="6" fill="{LIME}" stroke="#FFE9D0" stroke-opacity=".6" stroke-width="1.2"/><text x="{qx+19}" y="{ty}" textLength="{qs-19}" lengthAdjust="spacing" font-family="{SANS}" font-weight="600" font-size="15.5" fill="#FFE9D0">扫码加入球局</text></g>'
+    cap = f'<text x="80" y="{BY1+36}" font-family="{SANS}" font-weight="600" font-size="14" letter-spacing="5" fill="#FFE9D0" opacity=".85">MELBOURNE · 37.8136° S 144.9631° E</text>'
+    body = f'''<rect width="{W}" height="{H}" fill="{CLAY}"/>{m}
+{footer.top_lockup(color=CREAM)}{head}{cap}{ribbon}
+<g transform="translate(-80 0)">{footer.mark(1226, CREAM, ring=CLAY, dots=LIME)}</g>
+<text x="1000" y="{BY1+36}" text-anchor="end" font-family="{SANS}" font-size="12" fill="#FFE9D0" opacity=".5">© OpenStreetMap contributors</text>{grain(.10, light=True)}'''
+    return page(body, bg=CLAY)
+
+def esc(s): return str(s).replace('&', '&amp;').replace('<', '&lt;')
