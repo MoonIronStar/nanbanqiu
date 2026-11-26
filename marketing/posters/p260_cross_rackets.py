@@ -30,16 +30,17 @@ IN_L = [(118, 482), (128, 510), (142, 540), (154.5, 570), (164.5, 600), (171.5, 
 mir = lambda pts: [(374 - x, y) for x, y in pts]
 
 
-def racket_shape(x, y, ang, s, col, sid, strings=True):
+def racket_shape(x, y, ang, s, col, sid, strings=True, lw=None, solid_handle=False):
     """参考图的球拍。(x,y)=柄底，ang=偏离竖直角，s=缩放。"""
     grid = ''.join(f'<path d="M{60.5 + 25.4 * i:.1f} 0 V500"/>' for i in range(11)) + ''.join(f'<path d="M0 {9 + 25.4 * k:.1f} H374"/>' for k in range(20))
-    return (f'<g transform="translate({x} {y}) rotate({ang}) scale({s}) translate({-OX} {-OY})" fill="none" stroke="{col}" stroke-width="{LW}" stroke-linecap="round" stroke-linejoin="round">'
+    return (f'<g transform="translate({x} {y}) rotate({ang}) scale({s}) translate({-OX} {-OY})" fill="none" stroke="{col}" stroke-width="{lw or LW}" stroke-linecap="round" stroke-linejoin="round">'
             f'<clipPath id="k{sid}"><ellipse cx="187" cy="250" rx="170" ry="231"/></clipPath>'
             + (f'<g clip-path="url(#k{sid})" stroke-width="3.6" opacity=".85">{grid}</g>' if strings else '') +
             '<ellipse cx="187" cy="250" rx="183.5" ry="247"/><ellipse cx="187" cy="250" rx="172" ry="233"/>'
             f'<path d="{smooth(OUT_L)}"/><path d="{smooth(mir(OUT_L))}"/><path d="{smooth(IN_L)}"/><path d="{smooth(mir(IN_L))}"/>'
             '<path d="M177 652 H197"/><path d="M161 667 H211"/>'
-            '<path d="M161 667 V948 M211 667 V948"/><rect x="158" y="948" width="55" height="28" rx="3"/></g>')
+            '<path d="M161 667 V948 M211 667 V948"/><rect x="158" y="948" width="55" height="28" rx="3"' + (' fill="' + col + '"' if solid_handle else '') + '/>'
+            + (f'<rect x="161" y="667" width="50" height="284" fill="{col}" stroke="none"/>' if solid_handle else '') + '</g>')
 
 
 def silhouette(x, y, ang, s):
@@ -56,7 +57,7 @@ def svg():
     pa, pb = (540 + D, B, -A, sc), (540 - D, B, A, sc)
     r1 = racket_shape(*pa, cream, 'a')          # 先画，被第二支压住
     r2 = racket_shape(*pb, lime, 'b')
-    sil2 = silhouette(*pb)
+    sil2 = racket_shape(*pb, '#000', 'm', strings=False, lw=LW + 10, solid_handle=True)   # 只挡住压在上面的线条和实心手柄，镂空处仍能看到下面那支
     body = f'''
 <defs>
 <linearGradient id="in260" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F8F69"/><stop offset=".6" stop-color="#1F7A58"/><stop offset="1" stop-color="#176B4D"/></linearGradient>
