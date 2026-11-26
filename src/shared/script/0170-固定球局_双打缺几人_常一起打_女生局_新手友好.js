@@ -16,8 +16,9 @@ const womenOK=u=>!!u&&u.gender==='f'&&!u.g_flag&&!['review','banned','deleted'].
 /* 能否在发现页看到：女生局只给女生（已加入 / 已申请的人也能看到自己那局） */
 function canSee(g){if(g.hide_done&&doneHidden(V(g)))return false;if(g.visibility==='private'&&!(ME&&PARTS.some(p=>p.game_id===g.id&&p.user_id===ME.id&&p.status==='approved')))return false;
   if(isW(g)&&!(ME&&(womenOK(ME)||inGame(g,ME.id))))return false;return true}
+/* 新手友好：发起人打了标签的算；没打的按水平推断（UTR 下限 ≤ UTR_NEWBIE），但发起人明说「认真比赛」的不算——低水平也可能是要认真打分的局 */
 function tagFilter(c){if(!F.tags||!F.tags.size)return true;const ct=c.tags||[],sty=['match','relax'].filter(t=>F.tags.has(t));   // 风格类标签之间是「或」，其余是「且」
-  return [...F.tags].filter(t=>!sty.includes(t)).every(t=>t==='newbie'?(ct.includes('newbie')||c.ntrp_min<=UTR_NEWBIE):ct.includes(t))&&(!sty.length||sty.some(t=>ct.includes(t))||!ct.some(t=>t==='match'||t==='relax'))}   // 节奏：没标节奏的局算「都可以」，照样出现；只排除标了相反节奏的
+  return [...F.tags].filter(t=>!sty.includes(t)).every(t=>t==='newbie'?(ct.includes('newbie')||(c.ntrp_min<=UTR_NEWBIE&&!ct.includes('match'))):ct.includes(t))&&(!sty.length||sty.some(t=>ct.includes(t))||!ct.some(t=>t==='match'||t==='relax'))}   // 节奏：没标节奏的局算「都可以」，照样出现；只排除标了相反节奏的
 
 /* ---------- 固定球局：到期自动发布下一场（一场普通的新球局） ---------- */
 function housekeep(){ufKeep();
