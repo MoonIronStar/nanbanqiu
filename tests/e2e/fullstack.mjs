@@ -7,6 +7,8 @@ import fs from 'fs'; import { createRequire } from 'module'; import path from 'p
 import { startCluster, loadSchema } from '../pg/cluster.mjs';
 const require = createRequire(import.meta.url), requirePg = require; const pg = requirePg('pg'), { chromium } = require('playwright');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
+// N-1 兼容（ADR 0013 / 0016）：NBQ_FRONT_DIR 指向「旧版本」已拼好页面的目录；前台页面取自那里，服务端处理程序和 schema 仍用当前代码 = 旧前台 × 新接口 × 新库
+const FRONT = process.env.NBQ_FRONT_DIR || DIR, N1 = FRONT !== DIR;
 const { handleApi } = await import(path.join(DIR, 'server/api/handler.mjs')), { makeVerifier } = await import(path.join(DIR, 'server/api/jwt.mjs')), { makeDb } = await import(path.join(DIR, 'server/api/db.mjs'));
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
@@ -97,6 +99,7 @@ try {
     { name: '（自检）只改内存的动作', lost: true, act: pg => pg.evaluate(() => { window.__e2eMem = 1; localStorage.removeItem('e2e_mem') }), check: pg => pg.evaluate(() => window.__e2eMem === 1) },
   ];
 
+  if (N1) for (let i = SCENARIOS.length - 1; i >= 0; i--) if (SCENARIOS[i].name.startsWith('我的球拍')) SCENARIOS.splice(i, 1);   // N-1 模式：旧版可能没有这个功能，不算不兼容
   const exe = [process.env.NBQ_CHROMIUM, '/opt/pw-browsers/chromium'].find(x => x && fs.existsSync(x));   // 本机有固定路径就用，CI 里用 playwright 自带的
   br = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
@@ -108,7 +111,7 @@ try {
     const AT = await token(AH);
     await pg.route('https://nanbanqiu.app/**', async r => { const rq = r.request(), u = new URL(rq.url());
       if (u.pathname.startsWith('/vendor/')) return r.abort();   // 本站托管的库（L5）：等同离线，和原来拦 cdnjs 一样
-      if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
+      if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(FRONT, f)) });
       const init = { method: rq.method(), headers: rq.headers() }; const pd = rq.postData(); if (pd) init.body = pd;
       const res = await handleApi(new Request(u.toString(), init), deps), body = Buffer.from(await res.arrayBuffer());
       if (process.env.E2E_DEBUG && rq.method() !== 'GET') console.log('API', rq.method(), u.pathname, pd || '', '→', res.status, body.toString().slice(0, 120));
@@ -135,12 +138,14 @@ try {
       if (s.lost) T(`${f} ${s.name}：刷新后丢失（检查能发现没写服务器）`, !(await s.check(pg, ctx0)));
       else T(`${f} ${s.name}：刷新后还在`, await until(() => s.check(pg, ctx0)), await s.check(pg, ctx0));
     }
+    if (!N1) {
     // 球拍埋点经真实的 /api/events 写进 events 表：两次保存各一条、props 与字典一致、不含手写文字
     await pg.evaluate(() => anFlush());
     const rkSaves = async () => (await admin.query(`select props from events where event = 'racket_save' and build = $1 order by occurred_at`, [W ? 'web' : 'pwa'])).rows.map(r => r.props);
     T(`${f} 球拍埋点入库：racket_save = [add/catalog/1, add/other/2]`, await until(async () => JSON.stringify(await rkSaves()) === JSON.stringify([{ action: 'add', source: 'catalog', n_after: 1 }, { action: 'add', source: 'other', n_after: 2 }])), await rkSaves());
     const rkAll = (await admin.query(`select event, props from events where event like 'racket_%' and build = $1`, [W ? 'web' : 'pwa'])).rows;
     T(`${f} 球拍埋点入库：打开、选品牌（Wilson / Head）都在，不含手写文字`, rkAll.some(r => r.event === 'racket_picker_open') && rkAll.some(r => r.event === 'racket_brand_pick' && r.props.brand === 'Wilson') && rkAll.some(r => r.event === 'racket_brand_pick' && r.props.brand === 'Head') && !/head  speed|head speed/.test(JSON.stringify(rkAll)), rkAll);
+    }
     T(`${f} 无脚本错误`, perr.length === 0, perr); await ctx.close();
   }
 } catch (e) { fail++; console.log('FAIL 异常 ' + String((e && (e.stack || e.message)) || JSON.stringify(e)).slice(0, 1500)) } finally { try { await br?.close() } catch (_) { } try { await admin?.end() } catch (_) { } c.stop() }

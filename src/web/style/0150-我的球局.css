@@ -47,3 +47,20 @@
 .empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
 .empty .ic{display:grid;place-items:center;margin:0 auto 16px;color:var(--ink2)}.empty .ic svg{fill:none;stroke:currentColor;stroke-width:1.5}
 
+/* 未登录预览：示例球局 + 淡出 + 登录卡（只在网页「我的球局」未登录时出现） */
+.pv{position:relative;max-width:780px;height:540px;overflow:hidden}
+.pv-body{pointer-events:none;user-select:none;-webkit-user-select:none}
+.pv-side{pointer-events:none;user-select:none;-webkit-user-select:none}
+.pv .tmon{position:static}
+.pv-cta{position:absolute;inset:130px 0 0;display:flex;align-items:flex-start;justify-content:center;padding-top:96px;background:linear-gradient(rgba(242,244,242,0),rgba(242,244,242,.88) 30%,var(--bg) 62%)}
+.pv-card{width:min(340px,calc(100% - 32px));display:flex;flex-direction:column;align-items:center;gap:18px;padding:30px 28px 28px;border-radius:28px;background:rgba(255,255,255,.82);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);border:1px solid rgba(255,255,255,.9);box-shadow:0 20px 50px -12px rgba(16,24,40,.3);text-align:center}
+.pv-card b{font-size:22px;line-height:1.25;font-weight:800;letter-spacing:-.01em}
+.pv-ic{width:60px;height:60px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(180deg,var(--gss),var(--gs));box-shadow:var(--sh);color:var(--g)}
+.pv-ic svg{fill:none;stroke:currentColor;stroke-width:1.8}
+.pv-card .btn{width:100%;height:50px;border-radius:999px;font-size:16px;font-weight:700}
+.lgc{display:flex;flex-direction:column;align-items:center;gap:16px;padding:36px 28px 32px;text-align:center}
+.lgc b{font-size:20px;line-height:1.25;font-weight:800}
+.lgc .btn{width:100%;height:48px;border-radius:999px;font-size:16px;font-weight:700}
+
+/* 未登录登录卡：只动这张卡，贴整页视口正中（示例列表与淡出层位置不变） */
+.is-mine .pv-card{position:fixed;left:50%;top:calc(var(--nav) + (100vh - var(--nav))/2);transform:translate(-50%,-50%)}

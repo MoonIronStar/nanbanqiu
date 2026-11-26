@@ -130,7 +130,7 @@ function sendInvite(){keepForm();if(!formOK())return;const f=IVF;
   INVITES.unshift(inv);notifyInv(f.to,'invite',inv,ME.id);IVF=null;
   INV_OPEN(invSentHTML(inv.to,invWhen(inv),invWhere(inv)))}
 function customVenue(name){name=name.trim().slice(0,40);if(!name)return null;
-  const hit=Object.values(VEN).find(v=>v.name.toLowerCase()===name.toLowerCase());if(hit)return hit.id;
+  const hit=venFind(Object.values(VEN),{name,short:'',suburb:''});if(hit)return hit.id;
   const base=VEN[invHome(ME)]||VEN.v1,id='c'+(++NID);
   VEN[id]={id,name,short:name,suburb:'自填场地',lat:base.lat,lng:base.lng,surface:'hard',custom:true};return id}
 
@@ -196,8 +196,8 @@ function invAct(act,el){const i=IVP&&invOf(IVP.id);
   }}
 
 /* ---------- 婉拒邀约：和婉拒申请同一套做法 —— 选一句真实的理由，可以再加一句自己的话；时间不合适就直接「换个时间」 ---------- */
-const IVNO=[['week','这周排满了','这周排满了，下次再约 🎾'],['rest','最近在休息','最近在休息，暂时不约球'],['pass','这次先不约了','谢谢邀请，这次先不约啦']];
-function ivNoText(i){const x=IVNO.find(x=>x[0]===i.no);return (x?x[2]:'这次先不约啦')+(i.noNote?` · 「${i.noNote}」`:'')}
+const IVNO=[['week','这周排满了','这周排满了，下次再约 🎾'],['rest','最近在休息','最近在休息，暂时不约球'],['pass','这次先不约了','谢谢邀请，这次先不约了']];
+function ivNoText(i){const x=IVNO.find(x=>x[0]===i.no);return (x?x[2]:'这次先不约了')+(i.noNote?` · 「${i.noNote}」`:'')}
 function drawInvNo(i){const u=U(i.from===ME.id?i.to:i.from);
   INV_OPEN(`<div class="iv softno"><div class="sn-h">婉拒 ${esc(u.name.split(' ')[0])} 的邀约</div>
     <input class="sn-note" id="ivNote" maxlength="30" placeholder="想对 TA 说一句？（可选）">
@@ -206,7 +206,7 @@ function drawInvNo(i){const u=U(i.from===ME.id?i.to:i.from);
     <button class="mt-sec" data-iv="noBack" style="display:block;margin:8px auto 0;border:0;background:none;font:inherit;color:var(--mut)">返回</button></div>`)}
 
 /* ---------- 私人球局：互相展示微信号（默认关闭，双方都打开才可见） ---------- */
-function privHTML(c){if(c.visibility!=='private')return'';const me=ME&&c.appr.some(p=>p.user_id===ME.id);
+function privHTML(c){if(c.visibility!=='private')return'';if(!NBQ_PRIVWX_ON)return`<div class="priv"><div class="priv-h">🔒 仅你们两人可见</div></div>`;const me=ME&&c.appr.some(p=>p.user_id===ME.id);
   const wx=c.wx||{},other=c.appr.map(p=>U(p.user_id)).find(u=>!ME||u.id!==ME.id),both=ME&&other&&wx[ME.id]&&wx[other.id];
   return `<div class="priv"><div class="priv-h">🔒 仅你们两人可见</div>
     ${me?`<div class="priv-row"><span>向对方展示我的微信号</span><button class="tg ${wx[ME.id]?'on':''}" data-iv="wx" data-g="${c.id}"></button></div>

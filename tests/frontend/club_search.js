@@ -16,7 +16,6 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await pg.evaluate(() => { ME = USERS.jason; ME.home_club_ids = []; openClubs() }); await W(500);
     const rows = () => pg.evaluate(() => ({ names: [...document.querySelectorAll('#clList .cp .v b')].map(e => e.textContent), text: document.getElementById('clList').textContent, none: !!document.querySelector('#clList .vp-none') }));
     const type = v => pg.evaluate(v => { const i = document.getElementById('clQ'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })) }, v);
-    const COLL = new Intl.Collator(['zh-Hans-u-co-pinyin', 'en'], { sensitivity: 'base', numeric: true });
     let s = await rows(); const all = s.names.length;
     T(name + ' 有搜索框，初始是完整列表', all > 20 && await pg.evaluate(() => !!document.getElementById('clQ')), all);
     await type('kooyong'); s = await rows(); const want = await pg.evaluate(() => Object.values(VEN).filter(v => /kooyong/i.test(v.name + v.short + v.suburb)).length);
@@ -26,8 +25,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T(name + ' 搜邮编可用（用数据里真实的邮编）', !!pc && wantPc > 0 && s.names.length === wantPc && !s.none, { pc, n: s.names.length, wantPc });
     await type('zzqq'); s = await rows();
     T(name + ' 无结果：提示「没找到，换个词」，没有行', s.none && /没找到，换个词/.test(s.text) && s.names.length === 0, s);
-    await type('malv'); s = await rows(); const sorted = [...s.names].sort(COLL.compare);
-    T(name + ' 过滤后仍按拼音字母排序、不显示距离', s.names.length > 0 && JSON.stringify(s.names) === JSON.stringify(sorted) && !/\bkm\b/.test(s.text), s.names.slice(0, 4));
+    await type('malv'); s = await rows();
+    T(name + ' 过滤后按相关度排（名称开头命中排第一，ADR 0022）、不显示距离', s.names.length > 0 && /^malv/i.test(s.names[0]) && !/\bkm\b/.test(s.text), s.names.slice(0, 4));
     // 过滤时点选一个，清空后仍是已选
     const pickId = await pg.evaluate(() => { const e = document.querySelector('#clList [data-cl]'); const id = e.dataset.cl; e.click(); return id }); await W(200);
     await type(''); s = await rows();

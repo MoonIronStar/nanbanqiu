@@ -17,6 +17,11 @@
     lime         荧光黄绿，字深绿（活泼、节日、亮色）
     fade         无边缘渐隐：底部自然暗下去，没有弧线（想要“没有栏”的栏）
 不会选就 glass-dark（深色底）/ glass-light（浅色底）。
+
+ C. 「邀球角标」qr_corner(dark=True)  —— 右上角贴合底色的透明底二维码 + 一行「一起打网球」，
+    和上面 A / B 叠用（底部落款不动）。深色海报 dark=True（奶白码点），浅色海报 dark=False（深绿码点）。
+    用法：return page(body + mark(1262, '#fff') + qr_corner(dark=True))
+    细节、备选样式、生成命令见 marketing/qr/README.md。
 """
 from lib import W, H, SANS, C
 
@@ -50,6 +55,12 @@ def mark(cy=1262, color='#fff', size=1.0, sub=False, ring='#0B3B2A', dots='#C6EA
  </g>
  <text x="540" y="{cy + 22 * s:.0f}" text-anchor="middle" font-family="{SANS}" font-weight="700" font-size="{40 * s:.0f}" letter-spacing="{14 * s:.0f}">南伴球</text>{en}
 </g>'''
+
+
+def qr_corner(dark=True, **kw):
+    """邀球角标：官网二维码（右上角）。dark：海报右上角偏深 → True；偏浅 → False。"""
+    from footer_qr import top_qr, CREAM, DEEP
+    return top_qr(CREAM if dark else DEEP, **kw)
 
 
 def _bar_path(y0=Y0, rise=RISE):

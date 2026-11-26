@@ -12,7 +12,7 @@ function pageSbTopic(){const tabs=[['all','全部'],['常驻','常驻'],['限时
   <div class="grid g2 sec">
    <div class="card"><div class="ch"><b>相似的合并</b><small>输入时先推荐已有的话题；意思一样的直接并过去</small></div>
     <table><thead><tr><th>大家输入的词</th><th>推荐 / 并入</th><th></th></tr></thead><tbody>${SB_ALIAS.map((a,i)=>`<tr><td><b>${esc(a[0])}</b></td><td>#${esc(SB_TOPICS.find(t=>t.id===a[1]).t)}</td><td><button class="btn sm" data-ral="${i}">删除</button></td></tr>`).join('')}
-    <tr><td><input class="search" id="alw" placeholder="比如：神仙场" style="width:150px"></td><td><select class="search" id="alt" style="width:200px">${SB_TOPICS.filter(t=>t.kind!=='大家发起').map(t=>`<option value="${t.id}">#${esc(t.t)}</option>`).join('')}</select></td><td><button class="btn sm p" data-aal>添加</button></td></tr></tbody></table></div>
+    <tr><td><input class="search" id="alw" placeholder="比如：周末双打" style="width:150px"></td><td><select class="search" id="alt" style="width:200px">${SB_TOPICS.filter(t=>t.kind!=='大家发起').map(t=>`<option value="${t.id}">#${esc(t.t)}</option>`).join('')}</select></td><td><button class="btn sm p" data-aal>添加</button></td></tr></tbody></table></div>
    <div class="card"><div class="ch"><b>规则</b><small>大家发起话题时</small></div>
     <div class="fld"><label>太宽的词 <small>不能新建，会提示「换个具体的？」</small></label><div class="tags" id="gen">${SB_GENERIC.map((g,i)=>`<span>${esc(g)}<button data-rgen="${i}">×</button></span>`).join('')}<input placeholder="加一个，回车" id="genin"></div></div>
     <div class="row2"><div class="fld"><label>名字最短</label><input type="number" value="${SB_RULES.min}" data-rule="min"></div><div class="fld"><label>名字最长</label><input type="number" value="${SB_RULES.max}" data-rule="max"></div></div>
