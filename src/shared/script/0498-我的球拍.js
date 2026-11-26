@@ -109,22 +109,21 @@ const rkSee=n=>{const on=n.querySelector('.on');if(!on)return;const l=on.offsetL
 function rkPaint(first){const d=$('#rkBd');if(!d)return;let br=$('#rkBr');
   if(br&&!RK.q&&d.contains(br)&&br.dataset.k===rkBrKey()){
     const g=rkCur();br.querySelectorAll('[data-a="rkBrand"]').forEach(b=>{const on=b.dataset.b===g.name;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
-    const sc=d.querySelector('.rk-sc'),h=rkSeriesBlock(g);if(sc&&sc.__h!==h){sc.innerHTML=h;sc.__h=h}
-    d.__h=null;if(first)rkMid(br);else rkSee(br);return}
-  const h=rkBody();if(d.__h===h&&!first)return;
-  if(br)RK.bx=br.scrollLeft;d.innerHTML=h;d.__h=h;br=$('#rkBr');if(!br)return;
+    const sc=d.querySelector('.rk-sc'),h=rkSeriesBlock(g);if(sc)nbqPaint(sc,h)
+    nbqPaint.reset(d);if(first)rkMid(br);else rkSee(br);return}
+  const h=rkBody();if(first)nbqPaint.reset(d);   // 结果和上一次一模一样 → 不重画（nbqPaint，0156）
+  if(br)RK.bx=br.scrollLeft;if(!nbqPaint(d,h))return;br=$('#rkBr');if(!br)return;
   if(first||RK.bx==null)rkMid(br);else br.scrollLeft=RK.bx}
 function rkRender(){const v=RK.view,b=RK.brand;
   if(v==='text'){const ph=b==='*'?'品牌和型号，例如 Diadem Elevate':'型号，例如 Pro Staff 97';
     rkShow(rkHead(b==='*'?'其他品牌':b.name+' · 其他系列',true)+`<div class="rk-sc rk-tx"><input id="rkName" class="inp" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="${ph}" aria-label="拍子名称" value="${esc(RK.other)}"><div class="rk-err" id="rkErr" role="alert"></div></div><div class="rk-ft"><button class="btn btn-p rk-save" data-a="rkSave"${rkValid()?'':' disabled'}>完成</button></div>`);
     const n=$('#rkName');n.addEventListener('input',()=>{RK.other=n.value;RK.touched=true;$('#rkErr').textContent='';const sv=document.querySelector('[data-a="rkSave"]');if(sv)sv.disabled=!rkValid()});
     n.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(!nbqImeEnter(e))n.blur()});return}
-  RK.view='brand';RK.ime=false;RK.bx=null;
+  RK.view='brand';RK.bx=null;
   rkShow(rkHead(RK.mode==='swap'?'编辑球拍':'添加球拍',false)+`<input id="rkQ" class="inp rk-q" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="搜品牌或系列，如 radical、易佐" value="${esc(RK.q)}" aria-label="搜索球拍"><div class="rk-bd" id="rkBd">${rkBody()}</div>`);
   rkPaint(true);const q=$('#rkQ');
-  // 输入法：拼音没确认（compositionstart → compositionend 之间、或 event.isComposing）不搜不重画；确认后才搜；词没变就不动（Safari 先 compositionend 再来一个 input，别画两次）
-  const go=()=>{if(RK.ime)return;const v=rkClean(q.value);if(v===RK.q)return;RK.q=v;RK.touched=true;rkPaint()};
-  q.addEventListener('compositionstart',()=>{RK.ime=true});q.addEventListener('input',e=>{if(e.isComposing)return;go()});q.addEventListener('compositionend',()=>{RK.ime=false;go()});
+  // 输入法（统一层 0156）：拼音没确认不发；确认 / 失焦才发；词没变不发。球拍这里只管「词变了 → 重画」
+  RK.qb=nbqText.bind(q,v=>{RK.q=v;RK.touched=true;rkPaint()},{init:RK.q});
   q.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(!nbqImeEnter(e))q.blur()})}
 const rkDraw=rkRender;
 const rkFocus=()=>{const i=$('#rkName');if(i)i.focus({preventScroll:true})};   // 在点击的同一帧里聚焦，iOS 才肯弹键盘
@@ -185,7 +184,7 @@ function rkAct(a){const d=a.dataset,L=rkList();
       if(L[i]){RK.i=i;rkSlotSheet(i);return}
       Object.assign(RK,{i:L.length,mode:'add',brand:null,ser:null,q:'',other:'',view:'brand',touched:false,keepNick:null,curKey:null});rkLibLoad();rkRender();track('racket_picker_open',{mode:'add',slot:RK.i+1});return}
     case'rkEdit':{const r=L&&L[RK.i];if(!r)return;Object.assign(RK,{mode:'swap',brand:null,ser:null,q:'',other:'',touched:false,keepNick:r.nickname||null,curKey:rkKey({brand:rkBr(r),series:r.series})});rkEnter();rkLibLoad();track('racket_picker_open',{mode:'swap',slot:RK.i+1});return}
-    case'rkBrand':{const g=rkGroups().find(b=>b.name===d.b);if(!g)return;Object.assign(RK,{touched:true,brand:g,ser:null,other:'',q:''});const qi=$('#rkQ');if(qi)qi.value='';rkPaint();track('racket_brand_pick',{brand:g.name});return}   // 品牌名来自库 / 兜底列表，不是手写
+    case'rkBrand':{const g=rkGroups().find(b=>b.name===d.b);if(!g)return;Object.assign(RK,{touched:true,brand:g,ser:null,other:'',q:''});const qi=$('#rkQ');if(qi)qi.value='';if(RK.qb)RK.qb.reset('');rkPaint();track('racket_brand_pick',{brand:g.name});return}   // 品牌名来自库 / 兜底列表，不是手写
     case'rkOther':if(RK.brand!=='*')track('racket_brand_pick',{brand:'other'});Object.assign(RK,{touched:true,brand:'*',ser:null,other:'',view:'text'});rkRender();rkFocus();return;
     case'rkSeries':{const g=rkGroups().find(b=>b.name===d.b),x=g&&rkSeriesOf(g).find(s=>s.name===d.s);if(!x)return;RK.touched=true;
       if(x.other){Object.assign(RK,{brand:g,ser:x,other:'',view:'text'});rkRender();rkFocus();return}

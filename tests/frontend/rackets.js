@@ -108,6 +108,16 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
     await tap('[data-a="rkBrand"][data-b="Wilson"]'); await pg.settle(100);
     await tap('[data-a="rkBrand"][data-b="Head"]'); await pg.settle(100);
     T(tag('再点 Head：系列换成 Speed（已在包里）/ Radical / 其他系列，不换屏'), await txt('#rkLs [data-a="rkSeries"]') === 'Speed已在包里|Radical|其他系列');
+    {   // 真输入法（CDP imeSetComposition：真的 compositionstart / update / input(isComposing) / compositionend）。Chromium 里最后一次 input 仍带 isComposing，先于 compositionend
+      const cd = await pg.context().newCDPSession(pg);
+      await pg.evaluate(() => { document.getElementById('rkBr').__m = 1; document.getElementById('rkQ').focus() });
+      for (const t of ['ra', 'radi']) await cd.send('Input.imeSetComposition', { text: t, selectionStart: t.length, selectionEnd: t.length });
+      await pg.settle(60);
+      T(tag('真输入法：拼音还没确认（ra / radi）→ 品牌行节点还在、没有搜索结果行'), await pg.evaluate(() => document.getElementById('rkBr').__m === 1 && !document.querySelector('#rkLs.rk-ls')));
+      await cd.send('Input.insertText', { text: 'radical' }); await pg.settle(100);
+      T(tag('真输入法：确认后才搜，出「Head Radical」（提交那次 input 不会丢）'), await txt('#rkLs [data-a="rkSeries"]') === 'Head Radical', await txt('#rkLs [data-a="rkSeries"]'));
+      await pg.evaluate(() => { const q = document.getElementById('rkQ'); q.value = ''; q.dispatchEvent(new InputEvent('input')) }); await pg.settle(80);
+    }
     await tap('[data-a="rkBrand"][data-b="Wilson"]'); await pg.settle(100);
     const n0 = putN(); await tap('[data-a="rkSeries"][data-s="Blade"]'); await until(async () => (await tiles()).includes('Blade'));
     T(tag('添加：点到系列就保存，PUT 整组（老行旧形状，新的发 brand_id / series_id）'), same(lastPut(), { rackets: [{ brand: 'Head', series: 'Speed' }, { brand_id: U(2), series_id: U(4) }] }) && putN() === n0 + 1, lastPut());
