@@ -215,7 +215,11 @@ jobs:
 
       - name: 重拍截图基准（只在手动选 visual-baseline 时：用 CI 的字体重拍；提交由下面的 baseline-commit 任务做，这里没有写权限）
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'visual-baseline'
-        run: NBQ_VISUAL_UPDATE=1 node tests/run_all.mjs --only=visual
+        run: |
+          # 11-26（逃逸缺陷「球员卡 3 列变 2 列」）：重拍基准会把当前画面当成「正确」。先用不靠截图的版式量尺检查，量不过就不重拍，免得把坏图写成新基准
+          node tools/build.mjs
+          NODE_PATH="$(npm root -g)" node -r "$PWD/tests/lib/preload.js" tests/frontend/card_layout.js
+          NBQ_VISUAL_UPDATE=1 node tests/run_all.mjs --only=visual
       - name: 上传新基准
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'visual-baseline'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -310,5 +314,6 @@ jobs:
           rm -rf /tmp/vb && gh run download "$RUN_ID" --repo "$REPO" -n visual-baseline -D /tmp/vb && cp -f /tmp/vb/* tests/visual/baseline/   # 11-13：直接下到 tests/visual/baseline 会报「file exists」（检出里已有旧基准），先下到临时目录再覆盖
           git config user.name "github-actions"; git config user.email "actions@github.com"
           git add tests/visual/baseline
-          git commit -m "截图基准：用 CI 环境重拍" || { echo "基准没有变化"; exit 0; }
+          CH=$(git diff --cached --name-only -z -- tests/visual/baseline | tr '\0' '\n' | sed 's#.*/##' | tr '\n' ' ')   # 11-26：提交说明里写明动了哪几张，评审时一眼看出「只该变这几张」，别让基准悄悄吞掉别的画面变化
+          git commit -m "截图基准：用 CI 环境重拍（${CH}）" -m "重拍只改基准、不看对错：合并前对照 git diff 的新旧图，确认每张都是预期改动。" || { echo "基准没有变化"; exit 0; }
           git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/${BRANCH}"   # 检出固定在提交号（游离头）；令牌只在这一条命令里用
