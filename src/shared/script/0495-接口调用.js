@@ -175,6 +175,8 @@ const nbqFF=(n,v)=>!!v&&!NBQ_OFF.includes(nbqOffKey(n));
 const nbqOffPick=d=>d&&d.switches&&typeof d.switches==='object'?Object.keys(d.switches).filter(k=>/^off_[a-z0-9_]+$/.test(k)&&d.switches[k]===true).sort():null;
 async function nbqOffSync(net){try{const r=await net.get('/api/switches',null,{noauth:true});if(!r||!r.ok)return;const l=nbqOffPick(r.data);if(l)localStorage.setItem('nbq_off',JSON.stringify(l))}catch(_){}}
 if(NBQ_NET)nbqOffSync(NBQ_NET);
+// 登录保护（#732 2-6）：多标签刷新锁，正式站默认关；测试库 / 预览站开；正式站内部账号在自己设备上 localStorage nbq_ff_loginsafe=1 先开。远程可关 off_loginsafe
+const NBQ_LOGINSAFE_ON=nbqFF('NBQ_LOGINSAFE_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_loginsafe')==='1'}catch(_){return false}})());
 /* ---- 新版本提示（#63 第 3 件，ADR 0013）----
  * 长时间开着的标签页 / PWA 不会自己换新代码。页面回到前台、且距上次检查 ≥ 10 分钟时取 /build.json 比较；不一样（或接口回 426 client_outdated、
  * 或 Service Worker 发现新版）→ 顶上一条不打断的提示「有新版本 · 点一下刷新」：不弹层、不抢焦点；正在输入时先不出，离开输入框再出。
@@ -294,12 +296,14 @@ async function nbqAfterLogin(){const e=await nbqEnter();SBA_BUSY=false;
   if(e.st==='new'){openNewProfile();return}
   if(!AUTH.next&&typeof hoLoginReload==='function'&&await hoLoginReload())return;   // 登录完趁这一下刷新一次（#299），刷新后由 hoBack 接着
   toast('欢迎回来');const nx=AUTH.next;AUTH.next=null;typeof closeSheet==='function'?closeSheet():closeModal();render();if(nx)setTimeout(nx,380);else if(typeof pnAfterLogin==='function')setTimeout(pnAfterLogin,600)}
+// 「姓」只存英文首字母（服务端只收 [A-Za-z]，#778 问题 A）：输入 Zhang 取 Z；空 / 首字符不是英文字母（如中文）= 当作没填，不拦、不报错（选填项不该挡住注册）
+function npLastInitial(raw){const c=String(raw||'').trim().charAt(0);return/[A-Za-z]/.test(c)?c.toUpperCase():''}
 // 新号码填完资料（两端 npDone 调用）：注册 → 常去球场 → 性别 → 读入
 async function nbqNpDone(n){
-  const last=($('#npLast')&&$('#npLast').value.trim().slice(0,1).toUpperCase())||'',btn=document.querySelector('[data-a="npDone"]'),err=m=>{const e=$('#npErr');if(e)e.textContent=m;if(btn)btn.disabled=false};
+  const last=npLastInitial($('#npLast')&&$('#npLast').value),btn=document.querySelector('[data-a="npDone"]'),err=m=>{const e=$('#npErr');if(e)e.textContent=m;if(btn)btn.disabled=false};
   if(btn){if(btn.disabled)return;btn.disabled=true}
   const reg=await NBQ_NET.post('/api/me/register',{nickname:n,last_initial:last||null,utr:NP.ntrp,utr_estimated:!!NP.est,adult:true});
-  if(!reg.ok)return err(apiErrText(reg.code));
+  if(!reg.ok)return err(reg.code==='invalid'?'资料有一项没填对：昵称 1–20 个字，「姓」只填英文字母':apiErrText(reg.code));   // invalid 按字段提示（规格 §1），不进全站 API_ERR
   let warn=false;   // 常去球场 / 性别没存成：提示要让用户看见，刷新会把它吞掉（#304），所以这种情况不刷新
   if(NP.clubs&&NP.clubs.length){const c=await NBQ_NET.put('/api/me/clubs',{venue_ids:[...NP.clubs].slice(0,3)});if(!c.ok){warn=true;toast(apiErrText(c.code))}}
   if(NP.gender==='f'||NP.gender==='m'){const g=await NBQ_NET.patch('/api/me',{gender:NP.gender});if(!g.ok){warn=true;toast(apiErrText(g.code))}}

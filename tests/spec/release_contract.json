@@ -10,7 +10,8 @@
   "NBQ_SB_NEWTOPIC_ON": false,
   "NBQ_SB_FILLS_ON": false,
   "NBQ_SB_TONES_ON": false,
-  "NBQ_PRIVWX_ON": false
+  "NBQ_PRIVWX_ON": false,
+  "NBQ_LOGINSAFE_ON": false
  },
  "switches": [
   "register_paused",
@@ -29,6 +30,7 @@
   "nbq_ff_a2hs2",
   "nbq_ff_buddies",
   "nbq_ff_intro",
+  "nbq_ff_loginsafe",
   "nbq_ff_privwx",
   "nbq_ff_rackets",
   "nbq_ff_utr",
