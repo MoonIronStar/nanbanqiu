@@ -5,6 +5,7 @@ import qrcode
 from lib import W, H, SANS
 URL = 'https://www.banbanqiu.app'
 Y0, RISE = 1070, 30          # 底栏弧顶 / 弧度
+LAYOUT = 'group'            # group 并排居中 / corner 码牌右下角
 NOPLATE = False             # True：无底牌，奶白码点直接落在深绿栏上
 TILE = 204                   # 码牌边长（px，1080 宽画布）
 LIME, DEEP, CREAM = '#C6EA3D', '#0E5139', '#FBFDF3'
@@ -68,9 +69,12 @@ def bar(variant='badge'):
         y0, rise, t, cy = 1100, 36, (162 if NOPLATE else 150), 1236
         path = f'M0 {y0 + rise} Q540 {y0 - rise} {W} {y0 + rise} L{W} {H} L0 {H} Z'
         edge = f'M0 {y0 + rise} Q540 {y0 - rise} {W} {y0 + rise}'
-        gap, lw = 46, 150                 # logo 与码牌间距、logo 文字宽；整组在画布上居中
-        gx = (W - (lw + gap + t)) / 2; lx = gx + lw / 2
-        tx, ty = round(gx + lw + gap), cy + 8 - t // 2
+        gap, lw = 46, 150                 # logo 与码牌间距、logo 文字宽
+        if LAYOUT == 'corner':            # logo 居中，码牌在右下角
+            t = 150; lx = 540; tx, ty = W - 58 - t, H - 38 - t
+        else:                             # logo + 码牌并排，整组居中
+            gx = (W - (lw + gap + t)) / 2; lx = gx + lw / 2
+            tx, ty = round(gx + lw + gap), cy + 8 - t // 2
         body = (f'<path d="{path}" fill="#0E5139"/><path d="{edge}" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1.5"/>'
                 + f'<g transform="translate({lx - 540:.0f} 0)">' + footer.mark(cy, '#fff', 1.0, False, '#0E5139', '#C6EA3D', shadow=False) + '</g>'
                 + (f'<rect x="{tx}" y="{ty}" width="{t}" height="{t}" rx="14" fill="{CREAM}"/>' + qr_svg(tx + 12, ty + 12, t - 24)
@@ -104,6 +108,7 @@ if __name__ == '__main__':
     from PIL import Image
     ids = [x for x in sys.argv[1:] if x[0] != '-'] or ['02', '05', '09', '10']
     NOPLATE = '--noplate' in sys.argv
+    LAYOUT = 'corner' if '--corner' in sys.argv else 'group'
     VAR = 'side' if '--side' in sys.argv else ('badge' if '--badge' in sys.argv else ('lux' if '--lux' in sys.argv else 'arc'))
     here = os.path.dirname(os.path.abspath(__file__))
     pre = '/opt/pw-browsers/chromium'
@@ -117,10 +122,10 @@ if __name__ == '__main__':
             html = mod.svg().replace('</svg>', bar(VAR) + '</svg>')
             open('/tmp/_fq.html', 'w').write(html)
             pg.goto('file:///tmp/_fq.html'); pg.wait_for_timeout(300)
-            out = f'/tmp/footer_qr_{VAR}{"_np" if NOPLATE else ""}_{i}.png'; pg.screenshot(path=out); shots.append(out)
+            out = f'/tmp/footer_qr_{VAR}{"_np" if NOPLATE else ""}{"_corner" if LAYOUT == "corner" else ""}_{i}.png'; pg.screenshot(path=out); shots.append(out)
         br.close()
     ims = [Image.open(s).convert('RGB') for s in shots]
     sheet = Image.new('RGB', (len(ims) * 360 + (len(ims) - 1) * 10, 450), '#222')
     for k, im in enumerate(ims):
         sheet.paste(im.resize((360, 450), Image.LANCZOS), (k * 370, 0))
-    sheet.save(f'/tmp/footer_qr_{VAR}{"_np" if NOPLATE else ""}_sheet.jpg', quality=85); print(shots)
+    sheet.save(f'/tmp/footer_qr_{VAR}{"_np" if NOPLATE else ""}{"_corner" if LAYOUT == "corner" else ""}_sheet.jpg', quality=85); print(shots)
