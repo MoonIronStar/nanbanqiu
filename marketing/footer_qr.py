@@ -62,6 +62,18 @@ def _tile(tx, ty, t):
 
 def bar(variant='badge'):
     """badge：码牌居中、骑在弧线上，logo 在下方居中（最对称）；side：logo 居中，码牌靠右。"""
+    if variant == 'arc':
+        import footer
+        y0, rise, t, cy = 1100, 36, 150, 1236
+        path = f'M0 {y0 + rise} Q540 {y0 - rise} {W} {y0 + rise} L{W} {H} L0 {H} Z'
+        edge = f'M0 {y0 + rise} Q540 {y0 - rise} {W} {y0 + rise}'
+        gap, lw = 46, 150                 # logo 与码牌间距、logo 文字宽；整组在画布上居中
+        gx = (W - (lw + gap + t)) / 2; lx = gx + lw / 2
+        tx, ty = round(gx + lw + gap), cy + 8 - t // 2
+        body = (f'<path d="{path}" fill="#0E5139"/><path d="{edge}" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1.5"/>'
+                + f'<g transform="translate({lx - 540:.0f} 0)">' + footer.mark(cy, '#fff', 1.0, False, '#0E5139', '#C6EA3D', shadow=False) + '</g>'
+                + f'<rect x="{tx}" y="{ty}" width="{t}" height="{t}" rx="14" fill="{CREAM}"/>' + qr_svg(tx + 12, ty + 12, t - 24))
+        return f'<g id="nbqqr">{body}</g>'
     if variant == 'lux':
         y0, t = 1080, 156
         edge = f'M0 {y0} L{W} {y0}'
@@ -89,7 +101,7 @@ if __name__ == '__main__':
     from playwright.sync_api import sync_playwright
     from PIL import Image
     ids = [x for x in sys.argv[1:] if x[0] != '-'] or ['02', '05', '09', '10']
-    VAR = 'side' if '--side' in sys.argv else ('badge' if '--badge' in sys.argv else 'lux')
+    VAR = 'side' if '--side' in sys.argv else ('badge' if '--badge' in sys.argv else ('lux' if '--lux' in sys.argv else 'arc'))
     here = os.path.dirname(os.path.abspath(__file__))
     pre = '/opt/pw-browsers/chromium'
     shots = []
