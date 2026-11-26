@@ -29,10 +29,10 @@ def svg():
         lx=max(60,min(lx,1020-w))
         callouts+=f'<line x1="{x}" y1="{y}" x2="{lx+w/2:.0f}" y2="{ly+(34 if dy<0 else 0)}" stroke="#C6EA3D" stroke-opacity=".5"/><rect x="{lx}" y="{ly}" width="{w}" height="34" rx="17" fill="#0B3B2A" stroke="#C6EA3D" stroke-opacity=".7"/><text x="{lx+w/2:.0f}" y="{ly+23}" text-anchor="middle" font-family="{SANS}" font-size="17" fill="#F7EBD6">{t}</text>'
     from footer_qr import top_qr
-    ribbon=top_qr('#B5D3BF', my=1118)
+    ribbon=top_qr('#B5D3BF', my=1118, text='扫码加入球局')
     _lg=open(os.path.join(os.path.dirname(__file__),'..','logo_dots_h.svg')).read()
     _lg=_lg[_lg.index('>')+1:-7]
-    lockup=f'<g transform="translate(84 72) scale(.41)">{_lg}</g><line x1="298" y1="84" x2="298" y2="112" stroke="#F7EBD6" stroke-opacity=".3"/><text x="318" y="108.7" font-family="{SANS}" font-size="20" font-weight="500" letter-spacing="3" fill="#F7EBD6" opacity=".78">www.NanBanQiu.app</text>'
+    lockup=f'<g transform="translate(84 78) scale(.3)">{_lg}</g><line x1="246" y1="84" x2="246" y2="106" stroke="#F7EBD6" stroke-opacity=".3"/><text x="262" y="104.9" font-family="{SANS}" font-size="18" font-weight="500" letter-spacing="3" fill="#F7EBD6" opacity=".78">www.NanBanQiu.app</text>'
     body=f'''
 <defs>
 <radialGradient id="bg15" cx="50%" cy="62%" r="75%"><stop offset="0" stop-color="#14503a"/><stop offset="1" stop-color="#040F0A"/></radialGradient>
