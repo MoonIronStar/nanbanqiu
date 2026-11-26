@@ -157,6 +157,7 @@ shared/script/0499-我的UTR.js
 shared/script/0500-球友.js
 shared/script/0501-首页引导条_规则.js
 shared/script/0502-首页引导条.js
+shared/script/0503-私人局微信号.js
 web/script/0260-分享球员卡.js
 web/script/0270-事件.js
 web/script/0280-演示.js
