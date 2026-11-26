@@ -10,7 +10,7 @@ META = dict(
 
 def svg():
     random.seed(33)
-    cx,cy,R=540,845,360
+    cx,cy,R=540,735,340
     rings=''.join(f'<circle cx="{cx}" cy="{cy}" r="{R*k/4}" fill="none" stroke="#C6EA3D" stroke-opacity="{.5 if k==4 else .25}" stroke-width="2" {"" if k==4 else "stroke-dasharray=\"4 10\""}/>' for k in (1,2,3,4))
     labs=''.join(f'<text x="{cx+10}" y="{cy-R*k/4+26}" font-family="{SANS}" font-size="20" fill="#C6EA3D" opacity=".9" letter-spacing="3">{t}</text>' for k,t in ((1,"1 km"),(2,"3 km"),(3,"5 km"),(4,"10 km")))
     dots=''
@@ -27,8 +27,8 @@ def svg():
         w=len(t)*17+30; lx=x+dx; ly=y+dy
         lx=max(60,min(lx,1020-w))
         callouts+=f'<line x1="{x}" y1="{y}" x2="{lx+w/2:.0f}" y2="{ly+(34 if dy<0 else 0)}" stroke="#C6EA3D" stroke-opacity=".5"/><rect x="{lx}" y="{ly}" width="{w}" height="34" rx="17" fill="#0B3B2A" stroke="#C6EA3D" stroke-opacity=".7"/><text x="{lx+w/2:.0f}" y="{ly+23}" text-anchor="middle" font-family="{SANS}" font-size="17" fill="#F7EBD6">{t}</text>'
-    import footer
-    ribbon=footer.qr_corner(dark=True)
+    from footer_qr import top_qr
+    ribbon=top_qr('#B5D3BF', my=1118)
     body=f'''
 <defs>
 <radialGradient id="bg15" cx="50%" cy="62%" r="75%"><stop offset="0" stop-color="#14503a"/><stop offset="1" stop-color="#040F0A"/></radialGradient>
@@ -42,10 +42,10 @@ def svg():
 <circle cx="{cx}" cy="{cy}" r="70" fill="#C6EA3D" opacity=".35" filter="url(#bl14)"/>
 {ball('rd',cx,cy,44,-22)}
 <g fill="#F7EBD6">
- <text x="84" y="130" font-family="{SANS}" font-size="17" font-weight="500" letter-spacing="9" opacity=".7">NEARBY · 附近</text>
- <line x1="84" y1="152" x2="150" y2="152" stroke="#C6EA3D" stroke-width="3"/>
- <text x="80" y="290" font-family="{SERIF}" font-weight="700" font-size="100" letter-spacing="4">附近，总有人</text>
- <text x="80" y="404" font-family="{SERIF}" font-weight="700" font-size="100" letter-spacing="4" fill="#C6EA3D">也想打球。</text>
+ <text x="84" y="112" font-family="{SANS}" font-size="17" font-weight="500" letter-spacing="9" opacity=".7">NEARBY · 附近</text>
+ <line x1="84" y1="134" x2="150" y2="134" stroke="#C6EA3D" stroke-width="3"/>
+ <text x="80" y="232" font-family="{SERIF}" font-weight="700" font-size="76" letter-spacing="3">附近，总有人</text>
+ <text x="80" y="322" font-family="{SERIF}" font-weight="700" font-size="76" letter-spacing="3" fill="#C6EA3D">也想打球。</text>
 </g>
 {ribbon}
 <text x="84" y="1296" font-family="{SANS}" font-size="16" fill="#F7EBD6" opacity=".5" letter-spacing="2">示意 · 位置与人数仅作排版示例</text>
