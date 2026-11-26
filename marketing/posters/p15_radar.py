@@ -1,3 +1,4 @@
+import os
 from lib import *  # 品牌常量和绘图工具，用法见 .claude/skills/nanbanqiu-poster/SKILL.md
 
 META = dict(
@@ -29,6 +30,9 @@ def svg():
         callouts+=f'<line x1="{x}" y1="{y}" x2="{lx+w/2:.0f}" y2="{ly+(34 if dy<0 else 0)}" stroke="#C6EA3D" stroke-opacity=".5"/><rect x="{lx}" y="{ly}" width="{w}" height="34" rx="17" fill="#0B3B2A" stroke="#C6EA3D" stroke-opacity=".7"/><text x="{lx+w/2:.0f}" y="{ly+23}" text-anchor="middle" font-family="{SANS}" font-size="17" fill="#F7EBD6">{t}</text>'
     from footer_qr import top_qr
     ribbon=top_qr('#B5D3BF', my=1118)
+    _lg=open(os.path.join(os.path.dirname(__file__),'..','logo_dots_h.svg')).read()
+    _lg=_lg[_lg.index('>')+1:-7]
+    lockup=f'<g transform="translate(84 72) scale(.41)">{_lg}</g><line x1="298" y1="84" x2="298" y2="112" stroke="#F7EBD6" stroke-opacity=".3"/><text x="318" y="108.7" font-family="{SANS}" font-size="20" font-weight="500" letter-spacing="3" fill="#F7EBD6" opacity=".78">www.NanBanQiu.app</text>'
     body=f'''
 <defs>
 <radialGradient id="bg15" cx="50%" cy="62%" r="75%"><stop offset="0" stop-color="#14503a"/><stop offset="1" stop-color="#040F0A"/></radialGradient>
@@ -42,13 +46,11 @@ def svg():
 <circle cx="{cx}" cy="{cy}" r="70" fill="#C6EA3D" opacity=".35" filter="url(#bl14)"/>
 {ball('rd',cx,cy,44,-22)}
 <g fill="#F7EBD6">
- <text x="84" y="112" font-family="{SANS}" font-size="17" font-weight="500" letter-spacing="9" opacity=".7">NEARBY · 附近</text>
- <line x1="84" y1="134" x2="150" y2="134" stroke="#C6EA3D" stroke-width="3"/>
+ {lockup}
  <text x="80" y="232" font-family="{SERIF}" font-weight="700" font-size="76" letter-spacing="3">附近，总有人</text>
  <text x="80" y="322" font-family="{SERIF}" font-weight="700" font-size="76" letter-spacing="3" fill="#C6EA3D">也想打球。</text>
 </g>
 {ribbon}
-<text x="84" y="1296" font-family="{SANS}" font-size="16" fill="#F7EBD6" opacity=".5" letter-spacing="2">示意 · 位置与人数仅作排版示例</text>
 {wordmark(1272,"#fff",sub=False)}
 {grain(.18)}'''
     return page(body)
