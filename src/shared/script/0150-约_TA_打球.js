@@ -196,8 +196,8 @@ function invAct(act,el){const i=IVP&&invOf(IVP.id);
   }}
 
 /* ---------- 婉拒邀约：和婉拒申请同一套做法 —— 选一句真实的理由，可以再加一句自己的话；时间不合适就直接「换个时间」 ---------- */
-const IVNO=[['week','这周排满了','这周排满了，下次再约 🎾'],['rest','最近在休息','最近在休息，暂时不约球'],['pass','这次先不约了','谢谢邀请，这次先不约啦']];
-function ivNoText(i){const x=IVNO.find(x=>x[0]===i.no);return (x?x[2]:'这次先不约啦')+(i.noNote?` · 「${i.noNote}」`:'')}
+const IVNO=[['week','这周排满了','这周排满了，下次再约 🎾'],['rest','最近在休息','最近在休息，暂时不约球'],['pass','这次先不约了','谢谢邀请，这次先不约了']];
+function ivNoText(i){const x=IVNO.find(x=>x[0]===i.no);return (x?x[2]:'这次先不约了')+(i.noNote?` · 「${i.noNote}」`:'')}
 function drawInvNo(i){const u=U(i.from===ME.id?i.to:i.from);
   INV_OPEN(`<div class="iv softno"><div class="sn-h">婉拒 ${esc(u.name.split(' ')[0])} 的邀约</div>
     <input class="sn-note" id="ivNote" maxlength="30" placeholder="想对 TA 说一句？（可选）">
