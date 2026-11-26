@@ -14,7 +14,7 @@ const NTC = POOL.find(v => v.short === 'NTC'), TW = POOL.find(v => v.short === '
 
 // ---------- ① 金标准 ----------
 T('库里有三家：NTC、Tennis World、Albert Reserve，各自独立', NTC && TW && AR && new Set([NTC.id, TW.id, AR.id]).size === 3);
-T('NTC 的显示名是 Melbourne Park Tennis Centre (NTC)（所有者 11-27 改定）', NTC.name === 'Melbourne Park Tennis Centre (NTC)', NTC.name);
+T('NTC 的官方名是 National Tennis Centre (Tennis World)（所有者 11-26 定，11-27 确认不变）', NTC.name === 'National Tennis Centre (Tennis World)', NTC.name);
 T('NTC 和 Tennis World Melbourne Olympic Park 是两家（不是别名关系）', TW.name === 'Tennis World Melbourne Olympic Park (NTC)' && NTC.id !== TW.id);
 for (const q of ['NTC', 'ntc', 'Ntc', ' ntc ', 'N.T.C', 'n t c', 'n-t-c', 'N.T.C.', 'ＮＴＣ'])
   T(`搜「${q}」→ 第一个是 NTC，且完全相等`, first(q) === NTC && S(q)[0].tier === 0, names(q));

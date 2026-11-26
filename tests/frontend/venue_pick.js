@@ -25,8 +25,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       s = await list('tennis world melbourne olympic park'); T(N + ' 搜「Tennis World Melbourne Olympic Park」→ 第一行是 Tennis World，不是 NTC', /^Tennis World/.test(s.rows[0] || ''), s.rows);
       // 「我的 Club」搜索（两端各一份 clubRows，也走同一个引擎）
       const cr = q => pg.evaluate(q => { CLQ = q; const d = document.createElement('div'); d.innerHTML = clubRows(); return [...d.querySelectorAll('.cp .v b')].map(e => e.textContent) }, q);
-      let cl = await cr('N.T.C'); T(N + ' 我的 Club 搜「N.T.C」→ 第一行是 Melbourne Park Tennis Centre (NTC)', cl[0] === 'Melbourne Park Tennis Centre (NTC)', cl);
-      cl = await cr('国家网球中心'); T(N + ' 我的 Club 搜中文「国家网球中心」→ NTC', cl[0] === 'Melbourne Park Tennis Centre (NTC)', cl);
+      let cl = await cr('N.T.C'); T(N + ' 我的 Club 搜「N.T.C」→ 第一行是 NTC 的官方名', cl[0] === 'National Tennis Centre (Tennis World)', cl);
+      cl = await cr('国家网球中心'); T(N + ' 我的 Club 搜中文「国家网球中心」→ NTC', cl[0] === 'National Tennis Centre (Tennis World)', cl);
       cl = await cr('Tennis World Melbourne Olympic Park'); T(N + ' 我的 Club 搜 Tennis World Melbourne Olympic Park → 第一行不是 NTC', cl[0] === 'Tennis World Melbourne Olympic Park (NTC)', cl);
       await pg.evaluate(() => { CLQ = '' });
       s = await list('natonal tennis centre'); T(N + ' 拼错一个字母也找得到 NTC', /^NTC/.test(s.rows[0] || ''), s.rows);

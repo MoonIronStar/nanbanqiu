@@ -34,7 +34,7 @@ const VENUES=[["v1", "South Camberwell Tennis Club", "South Camberwell TC", "Gle
  ["v5", "Fawkner Park Tennis Centre", "Fawkner Park TC", "South Yarra", "official", null, "verified", 0.86, 6, 1],
  ["v6", "Kooyong Lawn Tennis Club", "Kooyong LTC", "Kooyong", "official", null, "verified", 0.4, 12, 1],
  ["v7", "Camberwell Junction Tennis Club", "Camberwell Junction TC", "Camberwell", "official", null, "verified", 0.68, 7, 1],
- ["v8", "Melbourne Park Tennis Centre (NTC)", "NTC", "Melbourne CBD", "official", null, "verified", 0.6, 24, 1],
+ ["v8", "National Tennis Centre (Tennis World)", "NTC", "Melbourne CBD", "official", null, "verified", 0.6, 24, 1],
  ["v9", "East Malvern Tennis Club", "East Malvern TC", "Malvern East", "official", null, "verified", 0.28, 6, 1],
  ["v10", "Ardrie Park Tennis Club", "Ardrie Park TC", "Malvern East", "official", null, "verified", 0.22, 4, 1],
  ["v11", "MCC Glen Iris Valley Tennis Club", "MCC Glen Iris Valley TC", "Mount Waverley", "official", null, "verified", 0.07, 4, 1],

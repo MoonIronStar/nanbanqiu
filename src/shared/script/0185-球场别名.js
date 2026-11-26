@@ -5,10 +5,11 @@
    k：former 曾用名 · alias 另一种叫法 · zh 中文名。
    大小写、空格、点、横线、center / centre、全角半角都不用写，引擎会统一处理（n.t.c = N T C = ntc）。 */
 const VEN_ALIAS=[
-  // 所有者 11-26：NTC 与 Tennis World Melbourne Olympic Park 是两家；11-27 改定：两家的显示名都带「(NTC)」——
-  // 「Melbourne Park Tennis Centre (NTC)」「Tennis World Melbourne Olympic Park (NTC)」，简称不变。搜 NTC 两家都会出现，简称 NTC 的排第一。
+  // 所有者 11-26：NTC 与 Tennis World Melbourne Olympic Park 是两家，NTC 官方名 National Tennis Centre (Tennis World)；
+  // 11-27：官方名不变；Tennis World 那家的显示名带「(NTC)」；「Melbourne Park Tennis Centre (NTC)」是 NTC 的另一种叫法。
   {short:'NTC',suburb:'Melbourne CBD',aliases:[
-    {t:'National Tennis Centre (Tennis World)',k:'alias'},
+    {t:'Melbourne Park Tennis Centre (NTC)',k:'former'},
+    {t:'Melbourne Park Tennis Centre',k:'former'},
     {t:'National Tennis Centre',k:'alias'},
     {t:'国家网球中心',k:'zh'}]}
 ];
