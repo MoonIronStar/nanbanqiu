@@ -29,13 +29,20 @@ def svg():
         if near: dots+=f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{core*2.6:.0f}" fill="none" stroke="#C6EA3D" stroke-opacity=".65" stroke-width="2"/>'
         dots+=f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{core:.1f}" fill="#E4F76A"/></g>'
     # 扫描扇形：沿转动方向渐隐拖尾（领先边最亮）
-    A0,A1,N=-118,-35,16
+    A0,A1,N=-116,-35,48; Rr=R*1.34
     wedge=''
     for k in range(N):
         b0=math.radians(A0+(A1-A0)*k/N); b1=math.radians(A0+(A1-A0)*(k+1)/N+.6)
-        op=.8*((k+1)/N)**2.0
-        wedge+=f'<path d="M{cx} {cy} L{cx+R*math.cos(b0):.1f} {cy+R*math.sin(b0):.1f} A{R} {R} 0 0 1 {cx+R*math.cos(b1):.1f} {cy+R*math.sin(b1):.1f} Z" fill="url(#sw)" opacity="{op:.3f}"/>'
+        op=.9*((k+1)/N)**2.4
+        wedge+=f'<path d="M{cx} {cy} L{cx+Rr*math.cos(b0):.1f} {cy+Rr*math.sin(b0):.1f} A{Rr} {Rr} 0 0 1 {cx+Rr*math.cos(b1):.1f} {cy+Rr*math.sin(b1):.1f} Z" fill="url(#sw)" opacity="{op:.3f}"/>'
     a1=math.radians(A1)
+    ex,ey=cx+Rr*math.cos(a1),cy+Rr*math.sin(a1)
+    # 光波：沿扫描方向向外扩散的几段弧，越远越淡越宽
+    waves=''
+    for rk,sp,op in ((.50,9,.7),(.78,11,.55),(1.06,13,.4),(1.30,15,.22)):
+        ra=a1-math.radians(7)
+        t0,t1=ra-math.radians(sp),ra+math.radians(sp)
+        waves+=f'<path d="M{cx+R*rk*math.cos(t0):.1f} {cy+R*rk*math.sin(t0):.1f} A{R*rk:.1f} {R*rk:.1f} 0 0 1 {cx+R*rk*math.cos(t1):.1f} {cy+R*rk*math.sin(t1):.1f}" fill="none" stroke="#E4F76A" stroke-opacity="{op}" stroke-width="2.4" stroke-linecap="round"/>'
     from footer_qr import qr_svg
     qs=116; qx=578; qy=1160; ink='#B5D3BF'; ty=qy+qs+30
     ribbon=f'<g>{qr_svg(qx,qy,qs,ink=ink,hole=None)}<circle cx="{qx+6}" cy="{ty-5.5}" r="6" fill="#C6EA3D" stroke="{ink}" stroke-opacity=".55" stroke-width="1.2"/><text x="{qx+19}" y="{ty}" textLength="{qs-19}" lengthAdjust="spacing" font-family="{SANS}" font-weight="600" font-size="15.5" fill="{ink}" opacity=".92">扫码加入球局</text></g>'
@@ -43,13 +50,14 @@ def svg():
     body=f'''
 <defs>
 <radialGradient id="bg15" cx="50%" cy="58%" r="75%"><stop offset="0" stop-color="#14503a"/><stop offset="1" stop-color="#040F0A"/></radialGradient>
-<radialGradient id="sw" cx="{cx}" cy="{cy}" r="{R}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#C6EA3D" stop-opacity=".85"/><stop offset="1" stop-color="#C6EA3D" stop-opacity=".08"/></radialGradient>
+<radialGradient id="sw" cx="{cx}" cy="{cy}" r="{Rr}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#C6EA3D" stop-opacity=".9"/><stop offset=".74" stop-color="#C6EA3D" stop-opacity=".34"/><stop offset="1" stop-color="#C6EA3D" stop-opacity="0"/></radialGradient><linearGradient id="beam" gradientUnits="userSpaceOnUse" x1="{cx}" y1="{cy}" x2="{ex:.0f}" y2="{ey:.0f}"><stop offset="0" stop-color="#F2FF9A" stop-opacity=".95"/><stop offset=".72" stop-color="#E4F76A" stop-opacity=".7"/><stop offset="1" stop-color="#E4F76A" stop-opacity="0"/></linearGradient>
 </defs>
 <rect width="{W}" height="{H}" fill="url(#bg15)"/>
 <line x1="{cx-R}" y1="{cy}" x2="{cx+R}" y2="{cy}" stroke="#C6EA3D" stroke-opacity=".28"/><line x1="{cx}" y1="{cy-R}" x2="{cx}" y2="{cy+R}" stroke="#C6EA3D" stroke-opacity=".28"/>
-{rings}<g filter="url(#bl6)">{wedge}</g>
+{rings}<g filter="url(#bl14)" opacity=".7">{wedge}</g><g filter="url(#bl6)">{wedge}</g>
 {labs}{dots}
-<line x1="{cx}" y1="{cy}" x2="{cx+R*math.cos(a1):.0f}" y2="{cy+R*math.sin(a1):.0f}" stroke="#E4F76A" stroke-opacity=".8" stroke-width="2.5"/>
+<line x1="{cx}" y1="{cy}" x2="{ex:.0f}" y2="{ey:.0f}" stroke="url(#beam)" stroke-width="12" opacity=".55" filter="url(#bl6)"/><line x1="{cx}" y1="{cy}" x2="{ex:.0f}" y2="{ey:.0f}" stroke="url(#beam)" stroke-width="2.4" stroke-linecap="round"/>
+<g filter="url(#bl6)" opacity=".6">{waves}</g>{waves}
 <circle cx="{cx}" cy="{cy}" r="70" fill="#C6EA3D" opacity=".35" filter="url(#bl14)"/>
 {ball('rd',cx,cy,44,-22)}
 <g fill="#F7EBD6">
