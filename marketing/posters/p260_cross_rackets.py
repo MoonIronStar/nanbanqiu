@@ -8,41 +8,62 @@ META = dict(
     use='朋友圈、小红书；上线引导 · 找球搭子',
 )
 
-INK = '#0B3B2A'
+# 球拍线稿：按用户给的参考图量出来的比例（原图 375×980）：
+# 高椭圆拍头 + 双线拍框 + 直角网格拍线 + 水滴形拍喉 + 直柄带底帽；柄底中心 (187, 978)
+OX, OY = 187, 978
+LW = 9.5
 
 
-def racket(x, y, ang, s, col, sid, grip):
-    """经典拍（俯视平放，线稿勾边 + 实心拍喉和手柄）。(x,y)=柄底，ang=偏离竖直角。"""
-    hs = ''.join(f'<path d="M{-100 + i * 14} -500 V-240"/>' for i in range(15)) + ''.join(f'<path d="M-100 {-500 + i * 14} H100"/>' for i in range(20))
-    wraps = ''.join(f'<path d="M-17 {-i * 17 + 8} L17 {-i * 17 - 6}" stroke="{INK}" stroke-width="3.2" opacity=".8"/>' for i in range(1, 9))
-    return (f'<g transform="translate({x} {y}) rotate({ang}) scale({s})">'
-            f'<clipPath id="c{sid}"><ellipse cx="0" cy="-370" rx="93" ry="121"/></clipPath>'
-            f'<g clip-path="url(#c{sid})" stroke="{col}" stroke-width="2.4" opacity=".78"><g transform="rotate(40 0 -370)">{hs}</g></g>'
-            # 拍框：先深色勾边，再上色
-            f'<ellipse cx="0" cy="-370" rx="100" ry="128" fill="none" stroke="{INK}" stroke-width="25"/>'
-            f'<path d="M-58 -248 H58 L0 -190Z" fill="{INK}" stroke="{INK}" stroke-width="22" stroke-linejoin="round"/>'
-            f'<rect x="-13" y="-196" width="26" height="40" fill="{INK}" stroke="{INK}" stroke-width="10"/>'
-            f'<ellipse cx="0" cy="-370" rx="100" ry="128" fill="none" stroke="{col}" stroke-width="12"/>'
-            f'<path d="M-58 -248 H58 L0 -190Z" fill="{col}" stroke="{col}" stroke-width="8" stroke-linejoin="round"/>'
-            f'<path d="M-26 -240 H26 L0 -210Z" fill="{INK}" opacity=".9"/>'
-            f'<rect x="-13" y="-196" width="26" height="40" fill="{col}"/>'
-            f'<rect x="-20" y="-168" width="40" height="172" rx="13" fill="{INK}"/>'
-            f'<rect x="-16" y="-164" width="32" height="164" rx="10" fill="{grip}"/>' + wraps +
-            f'<rect x="-22" y="-12" width="44" height="18" rx="8" fill="{col}" stroke="{INK}" stroke-width="4"/></g>')
+def smooth(pts):
+    """Catmull-Rom → 三次贝塞尔，让折线点连成平滑曲线"""
+    d = f'M{pts[0][0]} {pts[0][1]}'
+    for i in range(len(pts) - 1):
+        p0, p1, p2, p3 = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
+        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
+        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
+        d += f' C{c1[0]:.1f} {c1[1]:.1f} {c2[0]:.1f} {c2[1]:.1f} {p2[0]} {p2[1]}'
+    return d
+
+
+OUT_L = [(79, 450), (93.5, 480), (109, 510), (123.5, 540), (136, 570), (147, 600), (154, 630), (159, 660), (161, 690)]
+IN_L = [(118, 482), (128, 510), (142, 540), (154.5, 570), (164.5, 600), (171.5, 630), (177, 652)]
+mir = lambda pts: [(374 - x, y) for x, y in pts]
+
+
+def racket_shape(x, y, ang, s, col, sid, strings=True):
+    """参考图的球拍。(x,y)=柄底，ang=偏离竖直角，s=缩放。"""
+    grid = ''.join(f'<path d="M{60.5 + 25.4 * i:.1f} 0 V500"/>' for i in range(11)) + ''.join(f'<path d="M0 {9 + 25.4 * k:.1f} H374"/>' for k in range(20))
+    return (f'<g transform="translate({x} {y}) rotate({ang}) scale({s}) translate({-OX} {-OY})" fill="none" stroke="{col}" stroke-width="{LW}" stroke-linecap="round" stroke-linejoin="round">'
+            f'<clipPath id="k{sid}"><ellipse cx="187" cy="250" rx="170" ry="231"/></clipPath>'
+            + (f'<g clip-path="url(#k{sid})" stroke-width="3.6" opacity=".85">{grid}</g>' if strings else '') +
+            '<ellipse cx="187" cy="250" rx="183.5" ry="247"/><ellipse cx="187" cy="250" rx="172" ry="233"/>'
+            f'<path d="{smooth(OUT_L)}"/><path d="{smooth(mir(OUT_L))}"/><path d="{smooth(IN_L)}"/><path d="{smooth(mir(IN_L))}"/>'
+            '<path d="M177 652 H197"/><path d="M161 667 H211"/>'
+            '<path d="M161 667 V948 M211 667 V948"/><rect x="158" y="948" width="55" height="28" rx="3"/></g>')
+
+
+def silhouette(x, y, ang, s):
+    """实心轮廓（用来给压在下面的那支拍打掉重叠线）"""
+    body = (f'<ellipse cx="187" cy="250" rx="188" ry="251"/><path d="{smooth(OUT_L)} L161 948 L213 948 L213 976 L158 976 L161 948 L211 948 {smooth(mir(OUT_L)[::-1])[:0]} Z"/>'
+            f'<path d="M{OUT_L[0][0]} {OUT_L[0][1]} ' + ' '.join(f'L{px} {py}' for px, py in OUT_L[1:]) + ' L161 976 L213 976 ' + ' '.join(f'L{px} {py}' for px, py in mir(OUT_L)[::-1]) + ' Z"/>')
+    return f'<g transform="translate({x} {y}) rotate({ang}) scale({s}) translate({-OX} {-OY})" fill="#000" stroke="#000" stroke-width="14" stroke-linejoin="round">{body}</g>'
 
 
 def svg():
     random.seed(260)
     cream, lime = C['cream'], C['lime']
-    B, D, A, s = 1190, 207, 44, 1.55
-    r1 = racket(540 + D, B, -A, s, cream, 'a', lime)
-    r2 = racket(540 - D, B, A, s, lime, 'b', cream)
+    B, D, A, sc = 1200, 279, 48, 0.9
+    pa, pb = (540 + D, B, -A, sc), (540 - D, B, A, sc)
+    r1 = racket_shape(*pa, cream, 'a')          # 先画，被第二支压住
+    r2 = racket_shape(*pb, lime, 'b')
+    sil2 = silhouette(*pb)
     body = f'''
 <defs>
 <linearGradient id="in260" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F8F69"/><stop offset=".6" stop-color="#1F7A58"/><stop offset="1" stop-color="#176B4D"/></linearGradient>
 <radialGradient id="lt260" cx="14%" cy="16%" r="80%"><stop offset="0" stop-color="#FFEBB5" stop-opacity=".34"/><stop offset="1" stop-color="#FFEBB5" stop-opacity="0"/></radialGradient>
 <radialGradient id="vg260" cx="50%" cy="50%" r="75%"><stop offset=".6" stop-color="#031A11" stop-opacity="0"/><stop offset="1" stop-color="#031A11" stop-opacity=".5"/></radialGradient>
 <filter id="sand260" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="7"/><feColorMatrix type="saturate" values="0"/></filter>
+<mask id="m260" maskUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1350"><rect width="1080" height="1350" fill="#fff"/>{sil2}</mask>
 <filter id="blk260" x="-20%" y="-20%" width="140%" height="140%"><feColorMatrix values="0 0 0 0 .01  0 0 0 0 .08  0 0 0 0 .05  0 0 0 1 0"/><feGaussianBlur stdDeviation="7"/></filter>
 </defs>
 <!-- 场地：硬地球场，内场浅绿、场外深绿，白线是边线和底线的交角 -->
@@ -61,9 +82,9 @@ def svg():
 <text x="86" y="428" font-family="{SANS}" font-size="22" letter-spacing="5" fill="{cream}" opacity=".85">在墨尔本，找一个水平差不多的球搭子。</text>
 <!-- 平放的拍子，光从左上来，影子落在右下 -->
 <g filter="url(#blk260)" opacity=".42" transform="translate(20 26)">{r1}{r2}</g>
-{r1}{r2}
-<ellipse cx="552" cy="662" rx="40" ry="12" fill="#031A11" opacity=".4" filter="url(#bl6)"/>
-{ball('c260', 540, 640, 44, -30)}
+<g mask="url(#m260)">{r1}</g>{r2}
+<ellipse cx="552" cy="630" rx="38" ry="12" fill="#031A11" opacity=".4" filter="url(#bl6)"/>
+{ball('c260', 540, 610, 42, -30)}
 {footer.mark(1262, '#fff', 0.85)}
 {grain(.16)}'''
     return page(body)
