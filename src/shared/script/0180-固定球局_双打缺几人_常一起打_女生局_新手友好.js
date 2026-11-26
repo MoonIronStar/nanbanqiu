@@ -312,9 +312,9 @@ document.addEventListener('click',e=>{const p=e.target.closest('[data-vc]');if(p
   const r=e.target.closest('[data-vgo],.vcs [data-sel]');if(r){e.stopPropagation();VC_GO(r.dataset.vgo||r.dataset.sel)}},true);
 
 /* ---------- 婉拒：不说「拒绝」，选一句轻松的理由，让对方一笑而过 ---------- */
-const SOFTNO=[['full','人已经约满了','手慢了一拍，这局已经凑齐啦'],['friends','这局是熟人局','这局是老球友的固定局，下次一起'],['level','想找水平更接近的','这局水平和你不太对路，帮你找了更合适的'],['next','这次先不了','这次先不了，下次一起打']];
+const SOFTNO=[['full','人已经约满了','这局已经凑齐了'],['friends','这局是熟人局','这局是老球友的固定局，下次一起'],['level','想找水平更接近的','这局水平和你不太对路，帮你找了更合适的'],['next','这次先不了','这次先不了，下次一起打']];
 function softNoHTML(g,uid){const u=U(uid);
   return `<div class="softno"><div class="sn-h">婉拒 ${esc(u.name.split(' ')[0])} 的申请</div>
     <input class="sn-note" id="snNote" maxlength="30" placeholder="想对 TA 说一句？（可选）比如：下周六还有一局"><div class="sn-list">${SOFTNO.map(([k,a,b])=>`<button data-sx="softNoGo" data-g="${g}" data-u="${uid}" data-v="${k}"><b>${a}</b><small>TA 会看到：「${b}」</small></button>`).join('')}</div></div>`}
-function rejText(n){const p=PARTS.find(p=>p.game_id===n.game_id&&p.user_id===n.user_id),x=SOFTNO.find(x=>p&&x[0]===p.reason);const host=(()=>{const g=GAMES.find(g=>g.id===n.game_id);return g?U(g.host_id):null})();return (x?x[2]:'这局人已经凑齐啦')+(p&&p.note?` · ${host?host.name.split(' ')[0]:'发起人'}：「${p.note}」`:'')}
+function rejText(n){const p=PARTS.find(p=>p.game_id===n.game_id&&p.user_id===n.user_id),x=SOFTNO.find(x=>p&&x[0]===p.reason);const host=(()=>{const g=GAMES.find(g=>g.id===n.game_id);return g?U(g.host_id):null})();return (x?x[2]:'这局人已经凑齐了')+(p&&p.note?` · ${host?host.name.split(' ')[0]:'发起人'}：「${p.note}」`:'')}
 

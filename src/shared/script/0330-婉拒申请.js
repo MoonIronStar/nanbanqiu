@@ -1,6 +1,6 @@
 /* ===================== 婉拒申请：和婉拒邀约同一套做法 =====================
  * 三句真实、不评价人的理由（说的是这一局，不是对方）+ 可选一句自己的话；对方只看到这句话。
- * 系统自动结束的申请用中性的说法：满员 →「这局已经满员啦」；超时 →「发起人没来得及确认」；屏蔽 → 不通知。 */
+ * 系统自动结束的申请用中性的说法：满员 →「这局已经满员了」；超时 →「发起人没来得及确认」；屏蔽 → 不通知。 */
 SOFTNO.splice(0,SOFTNO.length,
   ['known','这局想和熟悉的球友打','这局想和熟悉的球友一起打，下次一起 🎾'],
   ['level','想找水平更接近的','这局想找水平更接近一些的，下次合适的局再一起'],
@@ -15,7 +15,7 @@ rejText=function(n){const p=PARTS.find(p=>p.game_id===n.game_id&&p.user_id===n.u
   return (x?x[2]:'这次没排上，下次一起打 🎾')+(p&&p.note?` · ${host?host.name.split(' ')[0]:'发起人'}：「${p.note}」`:'')};
 // 申请人在球局详情里看到的：发起人选的那句话
 const _rqPass=passHTML0;passHTML0=function(c){let h=_rqPass(c);const p=c.mineP;
-  if(p&&!c.isHost&&p.status==='rejected'&&p.reason==='full_auto')h=h.replace('这局没排上 · 看看附近其他球局吧','这局已经满员啦 · 看看附近其他球局');
+  if(p&&!c.isHost&&p.status==='rejected'&&p.reason==='full_auto')h=h.replace('这局没排上 · 看看附近其他球局吧','这局已经满员了 · 看看附近其他球局');
   if(p&&!c.isHost&&p.status==='rejected'&&SOFTNO.some(x=>x[0]===(SOFTNO_OLD[p.reason]||p.reason)))h=h.replace('这局没排上 · 看看附近其他球局吧',esc(rejText({game_id:c.id,user_id:ME.id})));
   return h};
 
