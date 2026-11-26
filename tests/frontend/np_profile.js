@@ -1,7 +1,7 @@
 // 新用户资料页（#778 步骤 0）：真实模式（nanbanqiu.app + 假 Supabase + 有状态的假 /api），两端走真实按钮。
 //   问题 A：「姓」填中文（张）→ 前台不发请求、页内提示；填 z / Zhang → 发 Z；服务端 422 invalid 时有人话提示、按钮恢复可点。
-// 问题 B（utr_estimated）的断言在步骤 2 的 PR 里加进本文件。
-// 先红后绿：本文件的 A 组断言在修复前实测为红（填「张」会发出 last_initial="张"、只显示笼统报错），见 PR 描述。
+//   问题 B：新用户注册（含没点档位用默认）→ 请求里 utr_estimated 为真（注册页只有自选档位，不是「正式」水平）。
+// 先红后绿：本文件的 A、B 组断言在修复前实测为红（填「张」会发出 last_initial="张"、只显示笼统报错），见 PR 描述。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
@@ -60,6 +60,14 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     await toProfile(); S.regs.length = 0;
     await submit('Newbie', '', null);
     T(tag('A：「姓」留空 → 照常注册，last_initial 为空'), S.regs.length === 1 && S.regs[0].last_initial == null, S.regs);
+
+    // ---- 问题 B ----
+    await toProfile(); S.regs.length = 0; S.registered = false;
+    await submit('Newbie', 'z', null);
+    T(tag('B：没点水平（默认）→ utr_estimated 为真'), S.regs.length >= 1 && S.regs[S.regs.length - 1].utr_estimated === true, S.regs);
+    await toProfile(); S.regs.length = 0; S.registered = false;
+    await submit('Newbie', '', 1.5);
+    T(tag('B：点了「刚开始学」一档 → utr_estimated 为真'), S.regs.length >= 1 && S.regs[S.regs.length - 1].utr_estimated === true, S.regs);
 
     // ---- 服务端 422 invalid：人话提示 + 按钮恢复 ----
     await toProfile(); S.regs.length = 0; S.registered = false; S.failNext = 'invalid';
