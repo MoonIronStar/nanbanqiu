@@ -1,22 +1,31 @@
 /* 我的球拍（#60 / #389）：只有「品牌 · 系列」两个信息，只用字——没有头像框、没有说明句。
-   个人页：一组分割线隔开的行（系列是主角，品牌在下面一行小字），第一行右侧「主力」，行尾一个箭头；没满三把时末尾一行「添加球拍」。
+   个人页：一组行（系列是主角 15px，品牌在下面一行小字；第一行系列名旁一个「主力」小胶囊），右侧固定一列放箭头（竖着对齐），分割线从文字起点缩进；标题右侧「2/3」；没满三把时末尾一行「添加球拍」。
    弹层：品牌 → 系列两步列表，点到系列就保存；其他品牌 / 其他系列才出现一个输入框。 */
 .rk-h{display:inline-flex;align-items:center;gap:8px}
 .rk-hi{width:16px;height:16px;color:var(--g);flex:none}
 .rk{display:flex;flex-direction:column}
 .rk-pwa{background:#fff;border-radius:16px;overflow:hidden}
 .rk-card{overflow:hidden;flex:none}
-.rk .rk-row{display:flex;align-items:center;gap:12px;width:100%;min-width:0;min-height:56px;padding:12px 16px;border:0;border-top:1px solid var(--line2);background:#fff;font:inherit;color:var(--ink);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.rk .rk-row:first-child{border-top:0}
+.rk .rk-row{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-width:0;min-height:60px;padding:14px 16px;border:0;background:#fff;font:inherit;color:var(--ink);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* 分割线从文字起点缩进 16px，右边贴到底；第一行没有 */
+.rk .rk-row+.rk-row::before{content:"";position:absolute;top:0;right:0;left:16px;height:1px;background:var(--line2)}
 .rk .rk-row:active{background:var(--bg)}
 .rk .rk-row:focus-visible,.rk-li:focus-visible,.rk-bk:focus-visible,.rk-save:focus-visible{outline:2px solid var(--g);outline-offset:-2px}
 .rk .rk-row .v{flex:1;min-width:0}
-.rk-se{display:block;font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-tl{display:flex;align-items:center;gap:8px;min-width:0}
+.rk-se{display:block;min-width:0;font-size:15px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rk-br{display:block;margin-top:2px;font-size:13px;font-weight:400;line-height:1.3;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rk-main{flex:none;font-size:13px;font-weight:600;color:var(--g)}
-.rk-chev{flex:none;display:block;width:8px;height:8px;margin:0 2px 0 4px;border-top:2px solid var(--dim);border-right:2px solid var(--dim);transform:rotate(45deg)}
-.rk .rk-add{min-height:52px;color:var(--g);font-size:17px;font-weight:500}
-.rk-plus{flex:none;width:20px;font-size:20px;line-height:1;text-align:center}
+.rk-main{flex:none;padding:3px 8px;border-radius:999px;background:var(--gs);font-size:11px;font-weight:600;line-height:1;color:var(--g)}
+/* 右侧一列：每一行都是同一个 12×16 的格子，箭头居中在里面，每行都在同一条竖线上 */
+.rk-tr{flex:none;display:grid;place-items:center;width:12px;height:16px}
+.rk-chev{display:block;width:7px;height:7px;margin-right:1px;border-top:1.5px solid var(--dim);border-right:1.5px solid var(--dim);transform:rotate(45deg)}
+.rk .rk-add{gap:12px}
+.rk .rk-add .rk-se{font-weight:600;color:var(--g)}
+/* 添加行：28px 浅绿圆，里面一个 12px 的加号（两条线） */
+.rk-plus{position:relative;flex:none;display:block;width:28px;height:28px;border-radius:50%;background:var(--gs)}
+.rk-plus::before,.rk-plus::after{content:"";position:absolute;background:var(--g)}
+.rk-plus::before{top:13.25px;left:8px;width:12px;height:1.5px}.rk-plus::after{top:8px;left:13.25px;width:1.5px;height:12px}
+.rk-n{font-size:12px;font-weight:500;color:var(--mut)}
 .rk-off{padding:16px;font-size:13px;color:var(--mut)}
 /* 弹层：弹层自己不滚（避免两层滚动，键盘弹出时 iOS 会把输入框滚走），只有 .rk-sc 能滚 */
 .rk-pk{display:flex;flex-direction:column;max-height:min(82dvh,calc(var(--vvh,100dvh) - var(--sb,0px) - var(--wx,0px) - var(--shgap,56px) - 45px - var(--hb,0px)))}   /* 45px = 弹层上下内边距 + 把手 */

@@ -48,13 +48,14 @@ const rkList=()=>{if(!ME)return null;if(Array.isArray(ME.rackets))return ME.rack
 const RK_ICO='<svg class="rk-hi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><g transform="rotate(45 14 10)"><ellipse cx="14" cy="8.6" rx="4.4" ry="6.1" stroke-width="1.7"/><path d="M12 4.2v8.8M14 2.6v12M16 4.2v8.8M9.9 6.6h8.2M9.7 9h8.6M9.9 11.4h8.2" stroke-width=".7" opacity=".6"/><path d="M14 14.7v2.2" stroke-width="1.5"/><path d="M14 17v5.2" stroke-width="2.6"/></g></svg>';
 const rkBr=r=>r.other_brand_text||r.brand||'';
 const rkName=r=>(rkBr(r)?rkBr(r)+' ':'')+r.series;
+const RK_TR=c=>`<span class="rk-tr" aria-hidden="true"><i class="${c}"></i></span>`;   // 右侧固定一列：箭头和「＋」同一列、同一中心线
 function rkRow(r,i){const sub=rkBr(r);
-  return `<button class="rk-row" data-a="rkSlot" data-i="${i}" aria-label="${i===0?'主力拍：':''}${esc(rkName(r))}，点开可以编辑、设为主力或删除"><span class="v"><b class="rk-se">${esc(r.series)}</b>${sub?`<small class="rk-br">${esc(sub)}</small>`:''}</span>${i===0?'<span class="rk-main">主力</span>':''}<i class="rk-chev" aria-hidden="true"></i></button>`}
-const rkAddRow=n=>`<button class="rk-row rk-add" data-a="rkSlot" data-i="${n}"><span class="rk-plus" aria-hidden="true">＋</span><span>添加球拍</span></button>`;
-// 个人页的一节：pwa = 分组标题 + 分组；web = 一张卡片
+  return `<button class="rk-row" data-a="rkSlot" data-i="${i}" aria-label="${i===0?'主力拍：':''}${esc(rkName(r))}，点开可以编辑、设为主力或删除"><span class="v"><span class="rk-tl"><b class="rk-se">${esc(r.series)}</b>${i===0?'<span class="rk-main">主力</span>':''}</span>${sub?`<small class="rk-br">${esc(sub)}</small>`:''}</span>${RK_TR('rk-chev')}</button>`}
+const rkAddRow=n=>`<button class="rk-row rk-add" data-a="rkSlot" data-i="${n}"><span class="rk-plus" aria-hidden="true"></span><span class="v"><b class="rk-se">添加球拍</b></span></button>`;   // 前面一个浅绿圆 + 加号；右侧不放东西（箭头那一列只给已有的球拍）
+// 个人页的一节：pwa = 分组标题 + 分组；web = 一张卡片。标题右侧「2/3」= 已放几把（读到了才显示）
 function rkSectionHTML(kind){if(!NBQ_RACKETS_ON||!ME)return '';
   const L=rkList(),rows=L===null?`<div class="rk-off">断线了。球拍等会儿再看。</div>`:L.map(rkRow).join('')+(L.length<RK_MAX?rkAddRow(L.length):'');
-  const h=`<span class="rk-h">${RK_ICO}我的球拍</span>`;
+  const h=`<span class="rk-h">${RK_ICO}我的球拍</span>`+(L?`<span class="rk-n">${L.length}/${RK_MAX}</span>`:'');
   return kind==='web'?`<div class="card rk-card"><div class="ch-h">${h}</div><div class="rk">${rows}</div></div>`
     :`<div class="sec-t">${h}</div><div class="rk rk-pwa">${rows}</div>`}
 
