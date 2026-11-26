@@ -107,6 +107,8 @@ shared/script/0160-约_TA_打球.js
 shared/script/0170-固定球局_双打缺几人_常一起打_女生局_新手友好.js
 web/script/0150-固定球局_双打缺几人_常一起打_女生局_新手友好.js
 shared/script/0180-固定球局_双打缺几人_常一起打_女生局_新手友好.js
+shared/script/0185-球场别名.js
+shared/script/0186-球场搜索.js
 shared/script/0190-消息.js
 shared/script/0200-埋点_v2_核心.js
 web/script/0160-埋点_v2_核心.js

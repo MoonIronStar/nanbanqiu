@@ -9,7 +9,7 @@ const VEN={};
  ["v5", "Fawkner Park Tennis Centre", "Fawkner Park TC", "South Yarra", -37.837983, 144.979378, "hard", "public"],
  ["v6", "Kooyong Lawn Tennis Club", "Kooyong LTC", "Kooyong", -37.838547, 145.030021, "grass", "club"],
  ["v7", "Camberwell Junction Tennis Club", "Camberwell Junction TC", "Camberwell", -37.838766, 145.062102, "synthetic", "club"],
- ["v8", "Melbourne Park Tennis Centre", "NTC", "Melbourne CBD", -37.82359, 144.9848, "hard", "public"],
+ ["v8", "National Tennis Centre (Tennis World)", "NTC", "Melbourne CBD", -37.82359, 144.9848, "hard", "public"],
  ["v9", "East Malvern Tennis Club", "East Malvern TC", "Malvern East", -37.866526, 145.062437, "synthetic", "club"],
  ["v10", "Ardrie Park Tennis Club", "Ardrie Park TC", "Malvern East", -37.879048, 145.054331, "hard", "club"],
  ["v11", "MCC Glen Iris Valley Tennis Club", "MCC Glen Iris Valley TC", "Mount Waverley", -37.868834, 145.118155, "clay", "club"],

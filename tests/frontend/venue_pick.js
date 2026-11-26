@@ -19,6 +19,11 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       let s = await list();
       T(N + ' 没有真实位置：不画假距离，有「使用当前位置」', !/\bkm\b/.test(s.text) && s.loc && !s.sec.some(x => /^附近/.test(x)), s);
       s = await list('zzzzqq'); T(N + ' 无结果：提示「没找到，换个词」', /没找到，换个词/.test(s.text), s.text);
+      // 球场别名搜索（ADR 0021）：断言页面 DOM 里的行，不是内存。NTC 与 Tennis World Melbourne Olympic Park 是两家（所有者 11-26）
+      for (const q of ['ntc', 'N.T.C', 'national tennis centre', 'National Tennis Center', '国家网球中心']) { s = await list(q); T(N + ` 搜「${q}」→ 第一行是 NTC`, /^NTC/.test(s.rows[0] || ''), s.rows) }
+      s = await list('ntc'); T(N + ' 搜「ntc」只有 NTC 一行，不带出 Tennis World', s.rows.length === 1 && /^NTC/.test(s.rows[0]), s.rows);
+      s = await list('tennis world melbourne olympic park'); T(N + ' 搜「Tennis World Melbourne Olympic Park」→ 第一行是 Tennis World，不是 NTC', /^Tennis World/.test(s.rows[0] || ''), s.rows);
+      s = await list('natonal tennis centre'); T(N + ' 拼错一个字母也找得到 NTC', /^NTC/.test(s.rows[0] || ''), s.rows);
       // 真点一下「使用当前位置」
       await pg.evaluate(() => { openCreate(); NG.search = true; drawCreate() }); await wait(300);
       const hasBtn = await pg.evaluate(() => !!document.querySelector('[data-ng="vpLocate"]')); T(N + ' 界面里有「使用当前位置」', hasBtn);
