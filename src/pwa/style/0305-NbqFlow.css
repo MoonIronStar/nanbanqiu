@@ -7,7 +7,13 @@
 .nf-body{padding-top:12px}.nf-body.busy{opacity:.85}
 /* 重心：没有 head 的步骤，body 自带顶部留白（svh 不随键盘变；不支持 svh 的旧系统先用 px 兜底）；有 head（上下文卡等）时 head 自己留。矮屏（≤700pt，如 SE / 8）不加，保证键盘起来后输入框和主按钮还在可视区 */
 .nf-top{padding-top:84px;padding-top:clamp(12px,10svh,88px)}.nf-head{margin:12px 0 14px}
-@media (max-height:700px){.nf-top{padding-top:12px}}
+/* 头部图标方块 + 居中标题（对齐网页端登录）：方块用已有的浅绿底 / 品牌绿，不加阴影、不加新颜色；顶部留白同样只用 svh（矮屏不加） */
+.nf-c .nf-head{margin:clamp(8px,5svh,40px) 0 14px}.nf-c .nf-t,.nf-c .nf-s{text-align:center}
+.nf-ic{width:56px;height:56px;margin:0 auto;border-radius:16px;background:var(--gs);color:var(--g);display:grid;place-items:center}
+.nf-ic svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+@media (max-height:700px){.nf-top{padding-top:12px}.nf-c .nf-head{margin:4px 0 10px}}
+/* 真矮（Android 键盘会缩小布局视口，可视高 ≲480）：图标方块让位给输入框和主按钮 */
+@media (max-height:480px){.nf-c .nf-head{display:none}}
 /* 页脚：贴页面底部，内容短时落在最下面；键盘起来会盖住它（只放被盖住也无妨的说明），内容长时跟着滚 */
 .nf-foot{margin-top:auto;padding:24px 8px 4px;font-size:12.5px;line-height:1.6;color:var(--mut);text-align:center}
 .nf-t{font-size:26px;font-weight:700;line-height:1.25;margin:0 0 6px}

@@ -23,4 +23,9 @@ T('自检：foot 里放同意文字 → 拦', badFoot(footLines("foot:'继续即
 T('脚本：每个 NbqFlow.open 都带 name（事件 / 漏斗按它分）', opens(code).length >= 1 && !opens(code).includes(false), code.match(/NbqFlow\.open\(.{0,60}/g));
 T('页脚 foot 里不放法律 / 同意类文字（键盘会盖住；同意文字必须紧跟主按钮，用 note）', footLines(code).length >= 1 && badFoot(footLines(code)).length === 0, footLines(code));
 T('脚本：用户点 ✕ 关闭走 closeSheet（登录漏斗 login_abandon 的埋点包装在它上面，直接调 NbqFlow.close 会漏记）', /a===.close.\)\s*closeSheet\(\)/.test(code));
+// ④ 图标（ADR 0021 11-27 修订）：只允许 NbqFlow 里的内联 SVG 方块（nf-ic，带 aria-hidden），不引图标库 / 图片 / logo；进度点只在步数 ≥3 时渲染
+const icOK = c => /class=\\?"nf-ic\\?"[^>]*aria-hidden=\\?"true\\?"/.test(c) || /class="nf-ic" aria-hidden="true"/.test(c), badImg = c => /<img\b|<use\b|\.png|\.jpg|\.svg\b/.test(c);
+T('自检：带 aria-hidden 的 nf-ic → 放；img / use / 图片地址 → 拦', icOK('<div class="nf-ic" aria-hidden="true">') && badImg('<img src=x>') && badImg('<use href=#logo>') && !badImg('<svg viewBox="0 0 24 24"><path d="M1 1"/></svg>'));
+T('脚本：图标方块带 aria-hidden，且不用 img / use / 图片地址（不放 logo）', icOK(code) && !badImg(code), code.match(/.{30}nf-ic.{40}/g));
+T('脚本：进度点只在步数 ≥3 时渲染', /F\.steps\.length>2\?`<span class=\\?"nf-dots/.test(code) || /F\.steps\.length>2\?/.test(code));
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
