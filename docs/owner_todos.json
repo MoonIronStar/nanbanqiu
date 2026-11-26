@@ -43,6 +43,7 @@
     {"id": "supabase-refresh-rotation-check", "title": "读 Supabase 项目设置：刷新令牌是否开了轮换与重用宽限（Authentication → Sessions）；把「开 / 关 + 宽限秒数」贴回 #717（只贴设置，不贴密钥）；决定多标签刷新锁的紧迫度", "blocks": "ADR 0016 修订 2 · P2 多标签锁"},
     {"id": "internal-accounts-list", "title": "内部账号规则已定（#717 评论 7176709756）；账号待所有者在 P2 第一步做好的后台里亲手打内部标记（不写进仓库 / Issue）；打完在对话里说一声，AI 记回执；灰度结束后的清理也由所有者触发", "blocks": "ADR 0016 修订 2 · 内部灰度"},
     {"id": "rackets-ui-device-check", "title": "真机看「我的」球拍区（#769）和添加球拍弹层（#771）：iPhone Safari / PWA / 微信内置浏览器各一遍——箭头对齐、品牌一行横滑、点系列变绿并保存、键盘弹出时弹层高度、输入法打字搜索不丢字；做完在对话里说一声，AI 记回执"},
-    {"id": "loginsafe-lock-device-check", "title": "#775 多标签刷新锁真机：预览站（开关默认开）用测试号登录，同一部手机 Safari 标签 + 主屏应用各开一个，其中一个放后台超过 1 小时（或两边同时操作），回前台两边都仍是登录；桌面端两个标签同样；通过后在对话里说一声，AI 记回执", "blocks": "PR #775（#732 2-6）"}
+    {"id": "loginsafe-lock-device-check", "title": "#775 多标签刷新锁真机：预览站（开关默认开）用测试号登录，同一部手机 Safari 标签 + 主屏应用各开一个，其中一个放后台超过 1 小时（或两边同时操作），回前台两边都仍是登录；桌面端两个标签同样；通过后在对话里说一声，AI 记回执", "blocks": "PR #775（#732 2-6）"},
+    {"id": "qr-url-nanbanqiu", "title": "确认官网二维码该指向 https://www.nanbanqiu.app（现 marketing/footer_qr.py、qr/gen_qr.py、qr/gen_cards.py 编的是 www.banbanqiu.app，疑似打错）；确认后 AI 改 URL 并重出带码海报（15 号等），再用手机扫一次薄荷色码", "blocks": "15 号雷达小红书发布"}
 ]
 }

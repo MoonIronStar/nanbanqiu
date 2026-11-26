@@ -12,3 +12,6 @@
 其他样式（备选）：A 右下角（logo 居中 + 码右下）、B 并排居中（logo 与码左右并排），加 `--noplate [--corner]`，预览见 `落款样式A/B-*`。
 
 注意：反色（浅码点落在深底）个别老扫码软件可能认不出，印刷用深绿码点版。
+
+**15 号雷达的变体（11-26）**：底部居中落款，logo 在左、码在右（码 116px，上下居中对齐），码色 `#B5D3BF`，码下「扫码加入球局」与码同宽（`textLength`）；写法见 `posters/p15_radar.py`，没抽进 `footer_qr.py`（还只有这一张用）。
+**⚠ 链接待确认**：`footer_qr.py` / `gen_qr.py` / `gen_cards.py` 里编的是 `www.banbanqiu.app`，仓库其余处的正式域名都是 `nanbanqiu.app`，疑似打错；确认前别拿带码的图对外发（owner_todos `qr-url-nanbanqiu`）。
