@@ -218,7 +218,7 @@ jobs:
         run: |
           # 11-26（逃逸缺陷「球员卡 3 列变 2 列」）：重拍基准会把当前画面当成「正确」。先用不靠截图的版式量尺检查，量不过就不重拍，免得把坏图写成新基准
           node tools/build.mjs
-          node -r "$PWD/tests/lib/preload.js" tests/frontend/card_layout.js
+          NODE_PATH="$(npm root -g)" node -r "$PWD/tests/lib/preload.js" tests/frontend/card_layout.js
           NBQ_VISUAL_UPDATE=1 node tests/run_all.mjs --only=visual
       - name: 上传新基准
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'visual-baseline'
