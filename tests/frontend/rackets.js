@@ -82,6 +82,24 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
     T(tag('品牌名当文字显示（无 img、脚本没执行）'), await pg.evaluate(() => !document.querySelector('.rk-pk img') && window.__rkx === undefined));
     await tap('[data-a="rkBrand"][data-b="Wilson"]'); await pg.settle(100);
     T(tag('点 Wilson：同一屏换成 Blade / Pro Staff / 其他系列；Wilson 高亮；没有返回键、标题不变'), await txt('#rkLs [data-a="rkSeries"]') === 'Blade|Pro Staff|其他系列' && await pg.evaluate(() => document.querySelector('#rkBr [data-b="Wilson"]').getAttribute('aria-pressed') === 'true' && !document.querySelector('.rk-pk [data-a="rkBack"]') && document.querySelector('.rk-tt').textContent === '添加球拍'), await txt('#rkLs [data-a="rkSeries"]'));
+    // —— 流畅度（11-27 真机反馈卡顿）：切品牌只改高亮和系列，不重建品牌行；拼音没确认前不重画结果；确认后才搜
+    await pg.evaluate(() => { document.getElementById('rkBr').__m = 1; document.querySelector('.rk-pk').__m = 1 });
+    await tap('[data-a="rkBrand"][data-b="Head"]'); await pg.settle(100);
+    T(tag('流畅：切品牌不重建品牌行和弹层（节点还是原来那个），高亮跟着走'), await pg.evaluate(() => document.getElementById('rkBr').__m === 1 && document.querySelector('.rk-pk').__m === 1 && document.querySelector('#rkBr [data-b="Head"]').getAttribute('aria-pressed') === 'true' && document.querySelector('#rkBr [data-b="Wilson"]').getAttribute('aria-pressed') === 'false' && document.querySelectorAll('#rkBr .on').length === 1));
+    await tap('[data-a="rkBrand"][data-b="Wilson"]'); await pg.settle(100);
+    await pg.evaluate(() => { const q = document.getElementById('rkQ'); q.focus(); q.value = 'ra'; q.dispatchEvent(new CompositionEvent('compositionstart')); q.dispatchEvent(new InputEvent('input', { isComposing: true })); window.__rkBd = document.getElementById('rkBd').innerHTML });
+    await pg.settle(60);
+    T(tag('输入法：拼音还没确认（isComposing）→ 不搜、不重画（品牌行还在）'), await pg.evaluate(() => !!document.getElementById('rkBr') && document.getElementById('rkBd').innerHTML === window.__rkBd));
+    await pg.evaluate(() => { const q = document.getElementById('rkQ'); q.value = 'radical'; q.dispatchEvent(new CompositionEvent('compositionend')) });
+    await pg.settle(80);
+    T(tag('输入法：确认后才搜，出「Head Radical」行'), await txt('#rkLs [data-a="rkSeries"]') === 'Head Radical');
+    await pg.evaluate(() => { const q = document.getElementById('rkQ'); q.value = 'radical'; document.getElementById('rkLs').__m = 1; q.dispatchEvent(new InputEvent('input')) });
+    await pg.settle(60);
+    T(tag('流畅：搜索词没变（重复的 input 事件）→ 不重画结果'), await pg.evaluate(() => document.getElementById('rkLs').__m === 1));
+    await pg.evaluate(() => { const q = document.getElementById('rkQ'); q.value = ''; q.dispatchEvent(new InputEvent('input')) });
+    await pg.settle(80);
+    T(tag('清空搜索 → 品牌行和系列回来，弹层节点没换'), await pg.evaluate(() => document.querySelector('.rk-pk').__m === 1 && !!document.getElementById('rkBr') && document.querySelectorAll('#rkBr [data-a="rkBrand"]').length === 4));
+    await tap('[data-a="rkBrand"][data-b="Wilson"]'); await pg.settle(100);
     await tap('[data-a="rkBrand"][data-b="Head"]'); await pg.settle(100);
     T(tag('再点 Head：系列换成 Speed（已在包里）/ Radical / 其他系列，不换屏'), await txt('#rkLs [data-a="rkSeries"]') === 'Speed已在包里|Radical|其他系列');
     await tap('[data-a="rkBrand"][data-b="Wilson"]'); await pg.settle(100);
@@ -139,7 +157,12 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
     T(tag('删除：清空内存 → 重读 → 还在'), await reread() === '*Speed/Head Blade/Wilson +', await tiles());
 
     // —— 其他品牌：一个输入框，发旧形状 {brand:null, series}
-    await open(2); await tap('#rkBr [data-a="rkOther"]'); await pg.settle(300);
+    await open(2); await pg.evaluate(() => { const k = document.querySelector('.rk-pk'); k.__m = 1; window.__rkH = k.offsetHeight; window.__rkG = (document.querySelector('#sheet .grab') || {}).__m = 1 });
+    await tap('#rkBr [data-a="rkOther"]'); await pg.settle(300);
+    T(tag('流畅：品牌 → 其他品牌 原地换内容：弹层节点不变、把手不重建、高度不变（不上下跳）'), await pg.evaluate(() => { const k = document.querySelector('.rk-pk'); return k.__m === 1 && k.offsetHeight === window.__rkH && (W_ => W_ || !document.querySelector('#sheet .grab') || document.querySelector('#sheet .grab').__m === 1)(!document.querySelector('#sheet')) }), await pg.evaluate(() => [document.querySelector('.rk-pk').__m, document.querySelector('.rk-pk').offsetHeight, window.__rkH]));
+    await tap('[data-a="rkBack"]'); await pg.settle(300);
+    T(tag('流畅：返回 原地换回：弹层节点不变、高度不变'), await pg.evaluate(() => { const k = document.querySelector('.rk-pk'); return k.__m === 1 && k.offsetHeight === window.__rkH && !!document.getElementById('rkBr') }), await pg.evaluate(() => [document.querySelector('.rk-pk').__m, document.querySelector('.rk-pk').offsetHeight, window.__rkH]));
+    await tap('#rkBr [data-a="rkOther"]'); await pg.settle(300);
     T(tag('其他品牌：只有名称输入框 + 完成（灰），没有系列'), await pg.evaluate(() => !!document.getElementById('rkName') && !document.querySelector('[data-a="rkSeries"]') && document.querySelector('.rk-tt').textContent === '其他品牌') && await saveDis());
     await setIn('rkName', 'Diadem Elevate'); await tap('[data-a="rkSave"]'); await until(async () => (await tiles()).includes('Diadem'));
     T(tag('其他品牌：发旧形状 {brand:null, series}'), same(lastPut().rackets[2], { brand: null, series: 'Diadem Elevate' }), lastPut());

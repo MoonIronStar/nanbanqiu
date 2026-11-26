@@ -67,7 +67,10 @@ function rkCardHTML(uid){if(!NBQ_RACKETS_ON)return '';const u=USERS[uid],L=u&&!u
 // RK.brand：品牌组 | '*'（其他品牌）| null；RK.ser：系列 | null；view：brand（选品牌 + 搜索）/ series（选系列）/ text（其他：写名字）/ slot（操作）/ del（删除确认）
 const RK={i:0,mode:'add',brand:null,ser:null,q:'',other:'',view:null,touched:false,keepNick:null,curKey:null};
 const rkSheet=()=>typeof openSheet==='function';
-function rkShow(html){html=`<div class="rk-pk">${html}</div>`;if(rkSheet())openSheet(html);else openModal(`<div class="m-b">${html}</div>`,'sm')}
+function rkShow(html){
+  const host=$(rkSheet()?'#sheet.show':'#mbg.show #modal'),pk=host&&host.querySelector('.rk-pk');
+  if(pk){RK.hold=Math.max(RK.hold||0,pk.offsetHeight);pk.style.setProperty('--rk-h',RK.hold+'px');pk.innerHTML=html;return}   // 弹层已开着：原地换内容，不重建外壳；高度锁在见过的最大值，品牌页 ⇄ 输入页不上下跳、不闪
+  RK.hold=0;html=`<div class="rk-pk">${html}</div>`;if(rkSheet())openSheet(html);else openModal(`<div class="m-b">${html}</div>`,'sm')}
 const rkHide=()=>{RK.view=null;if(rkSheet())closeSheet();else closeModal()};
 // 选拍弹层开着吗（看底板：手机端 #sheet 的 show 要下一帧才加，#sbg 是立刻加的）
 const rkOpen=()=>rkSheet()?!!(document.querySelector('#sbg.show')&&document.querySelector('#sheet .rk-pk')):!!(document.querySelector('#mbg.show')&&document.querySelector('#modal .rk-pk'));
@@ -92,20 +95,34 @@ function rkCur(){const G=rkGroups(),b=RK.brand,g=b&&b!=='*'?(G.find(x=>x.name===
 const rkBrandChips=()=>{const b=RK.brand;return rkGroups().map(g=>{const on=!!b&&b.name===g.name;return `<button class="rk-ch${on?' on':''}" data-a="rkBrand" data-b="${esc(g.name)}" aria-pressed="${on}">${esc(g.name)}</button>`}).join('')+'<button class="rk-ch ds" data-a="rkOther">其他品牌</button>'};
 function rkSeriesChips(g){const tk=rkTaken();return rkSeriesOf(g).map(x=>{const k=rkKey({brand:g.name,series:x.name}),own=!x.other&&tk.has(k),cur=!x.other&&RK.curKey===k;
   return `<button class="rk-ch${x.other?' ds':''}${cur?' on':''}" data-a="rkSeries" data-b="${esc(g.name)}" data-s="${esc(x.name)}"${own?' disabled':''}>${esc(x.name)}${own?'<small>已在包里</small>':''}</button>`}).join('')}
+const rkSeriesBlock=g=>`<div class="rk-sl">${esc(g.name)} 系列</div><div class="rk-cg" id="rkLs">${rkSeriesChips(g)}</div>`;
+const rkBrKey=()=>rkGroups().map(g=>g.name).join('\u001f');   // 品牌行的「身份」：品牌名一样就原地改高亮，不重建
 function rkBody(){if(RK.q)return `<div class="rk-sc"><div class="rk-ls" id="rkLs">${rkBrandRows()}</div></div>`;
-  const g=rkCur();return `<div class="rk-bc" id="rkBr">${rkBrandChips()}</div><div class="rk-sc"><div class="rk-sl">${esc(g.name)} 系列</div><div class="rk-cg" id="rkLs">${rkSeriesChips(g)}</div></div>`}
-function rkPaint(first){const d=$('#rkBd');if(!d)return;const o=$('#rkBr'),x=o?o.scrollLeft:0;d.innerHTML=rkBody();   // 只换下面这块：弹层、搜索框、键盘都不动
-  const n=$('#rkBr');if(!n)return;n.scrollLeft=x;   // 品牌一行横滑：重画后保持滚动位置，不跳回开头
-  if(first){const on=n.querySelector('.on');if(on)n.scrollLeft=Math.max(0,on.offsetLeft-(n.clientWidth-on.offsetWidth)/2)}}   // 刚打开：把选中的品牌滚到中间
+  const g=rkCur();return `<div class="rk-bc" id="rkBr" data-k="${esc(rkBrKey())}">${rkBrandChips()}</div><div class="rk-sc">${rkSeriesBlock(g)}</div>`}
+const rkMid=n=>{const on=n.querySelector('.on');if(on)n.scrollLeft=Math.max(0,on.offsetLeft-(n.clientWidth-on.offsetWidth)/2)};   // 把选中的品牌滚到中间
+const rkSee=n=>{const on=n.querySelector('.on');if(!on)return;const l=on.offsetLeft,r=l+on.offsetWidth;   // 选中的被边缘遮住了才平滑挪一下，不跳
+  if(l<n.scrollLeft+8||r>n.scrollLeft+n.clientWidth-8)n.scrollTo({left:Math.max(0,l-(n.clientWidth-on.offsetWidth)/2),behavior:'smooth'})};
+// 只换下面这块（弹层、搜索框、键盘都不动），并且能不重建就不重建（11-27 真机：切品牌 / 打字「不流畅」）：
+//   品牌行还在、品牌没变 → 只改高亮 + 只换系列；结果和上一次一模一样 → 什么都不做；搜索 ⇄ 品牌行来回 → 记住横滑位置。
+function rkPaint(first){const d=$('#rkBd');if(!d)return;let br=$('#rkBr');
+  if(br&&!RK.q&&d.contains(br)&&br.dataset.k===rkBrKey()){
+    const g=rkCur();br.querySelectorAll('[data-a="rkBrand"]').forEach(b=>{const on=b.dataset.b===g.name;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+    const sc=d.querySelector('.rk-sc'),h=rkSeriesBlock(g);if(sc&&sc.__h!==h){sc.innerHTML=h;sc.__h=h}
+    d.__h=null;if(first)rkMid(br);else rkSee(br);return}
+  const h=rkBody();if(d.__h===h&&!first)return;
+  if(br)RK.bx=br.scrollLeft;d.innerHTML=h;d.__h=h;br=$('#rkBr');if(!br)return;
+  if(first||RK.bx==null)rkMid(br);else br.scrollLeft=RK.bx}
 function rkRender(){const v=RK.view,b=RK.brand;
   if(v==='text'){const ph=b==='*'?'品牌和型号，例如 Diadem Elevate':'型号，例如 Pro Staff 97';
     rkShow(rkHead(b==='*'?'其他品牌':b.name+' · 其他系列',true)+`<div class="rk-sc rk-tx"><input id="rkName" class="inp" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="${ph}" aria-label="拍子名称" value="${esc(RK.other)}"><div class="rk-err" id="rkErr" role="alert"></div></div><div class="rk-ft"><button class="btn btn-p rk-save" data-a="rkSave"${rkValid()?'':' disabled'}>完成</button></div>`);
     const n=$('#rkName');n.addEventListener('input',()=>{RK.other=n.value;RK.touched=true;$('#rkErr').textContent='';const sv=document.querySelector('[data-a="rkSave"]');if(sv)sv.disabled=!rkValid()});
     n.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(!nbqImeEnter(e))n.blur()});return}
-  RK.view='brand';
+  RK.view='brand';RK.ime=false;RK.bx=null;
   rkShow(rkHead(RK.mode==='swap'?'编辑球拍':'添加球拍',false)+`<input id="rkQ" class="inp rk-q" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="搜品牌或系列，如 radical、易佐" value="${esc(RK.q)}" aria-label="搜索球拍"><div class="rk-bd" id="rkBd">${rkBody()}</div>`);
   rkPaint(true);const q=$('#rkQ');
-  q.addEventListener('input',()=>{if(q.isComposing)return;RK.q=rkClean(q.value);RK.touched=true;rkPaint()});q.addEventListener('compositionend',()=>q.dispatchEvent(new Event('input')));
+  // 输入法：拼音没确认（compositionstart → compositionend 之间、或 event.isComposing）不搜不重画；确认后才搜；词没变就不动（Safari 先 compositionend 再来一个 input，别画两次）
+  const go=()=>{if(RK.ime)return;const v=rkClean(q.value);if(v===RK.q)return;RK.q=v;RK.touched=true;rkPaint()};
+  q.addEventListener('compositionstart',()=>{RK.ime=true});q.addEventListener('input',e=>{if(e.isComposing)return;go()});q.addEventListener('compositionend',()=>{RK.ime=false;go()});
   q.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(!nbqImeEnter(e))q.blur()})}
 const rkDraw=rkRender;
 const rkFocus=()=>{const i=$('#rkName');if(i)i.focus({preventScroll:true})};   // 在点击的同一帧里聚焦，iOS 才肯弹键盘
