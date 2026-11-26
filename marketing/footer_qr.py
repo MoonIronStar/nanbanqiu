@@ -28,6 +28,10 @@ def qr_svg(x, y, size, ink=DEEP, sq=False, hole=CREAM):
                            f'<circle cx="{x + (k + .5) * c:.2f}" cy="{y + (r + .5) * c:.2f}" r="{c * .46:.2f}"/>')
     for (r0, k0) in [(0, 0), (0, n - 7), (n - 7, 0)]:
         fx, fy = x + k0 * c, y + r0 * c
+        if hole is None:
+            out.append(f'<rect x="{fx + .5 * c:.2f}" y="{fy + .5 * c:.2f}" width="{6 * c:.2f}" height="{6 * c:.2f}" rx="{1.3 * c:.2f}" fill="none" stroke="{ink}" stroke-width="{c:.2f}"/>'
+                       f'<rect x="{fx + 2 * c:.2f}" y="{fy + 2 * c:.2f}" width="{3 * c:.2f}" height="{3 * c:.2f}" rx="{.9 * c:.2f}" fill="{ink}"/>')
+            continue
         out.append(f'<rect x="{fx:.2f}" y="{fy:.2f}" width="{7 * c:.2f}" height="{7 * c:.2f}" rx="{1.8 * c:.2f}" fill="{ink}"/>'
                    f'<rect x="{fx + c:.2f}" y="{fy + c:.2f}" width="{5 * c:.2f}" height="{5 * c:.2f}" rx="{.9 * c:.2f}" fill="{hole}"/>'
                    f'<circle cx="{fx + 3.5 * c:.2f}" cy="{fy + 3.5 * c:.2f}" r="{1.5 * c:.2f}" fill="{ink}"/>')
@@ -41,6 +45,17 @@ def _ball(cx, cy, r, rot, ring):
             f'<path d="M{-17.4 * k:.1f} {-19.32 * k:.1f} C{-7.8 * k:.1f} {-8.84 * k:.1f} {-7.8 * k:.1f} {8.84 * k:.1f} {-17.4 * k:.1f} {19.32 * k:.1f}" fill="none" stroke="{CREAM}" stroke-width="{3.1 * k:.1f}" stroke-linecap="round"/>'
             f'<path d="M{17.4 * k:.1f} {-19.32 * k:.1f} C{7.8 * k:.1f} {-8.84 * k:.1f} {7.8 * k:.1f} {8.84 * k:.1f} {17.4 * k:.1f} {19.32 * k:.1f}" fill="none" stroke="{CREAM}" stroke-width="{3.1 * k:.1f}" stroke-linecap="round"/>'
             f'</g></g>')
+
+
+def top_qr(ink, size=128, mx=58, my=58, text='一起打网球'):
+    """右上角：贴合海报底色的透明底二维码 + 下方一行小字。ink 随底色深浅取奶白 / 深绿。"""
+    x, y = W - mx - size, my
+    cx = x + size / 2; ty = y + size + 36
+    fs = 21; tw = fs * len(text) + 5 * (len(text) - 1); bw = 11 * 2 + 9
+    x0 = cx - (bw + tw) / 2
+    ball = f'<circle cx="{x0 + 11:.1f}" cy="{ty - 7}" r="9" fill="{LIME}" stroke="{ink}" stroke-opacity=".55" stroke-width="1.4"/>'
+    t = f'<text x="{x0 + bw:.1f}" y="{ty}" font-family="{SANS}" font-weight="600" font-size="{fs}" letter-spacing="5" fill="{ink}" opacity=".92">{text}</text>'
+    return f'<g id="nbqqr-top">{qr_svg(x, y, size, ink=ink, hole=None)}{ball}{t}</g>'
 
 
 def _defs():
@@ -101,7 +116,29 @@ def bar(variant='badge'):
             f'<path d="{path}" fill="url(#qrbg)"/><path d="{edge}" fill="none" stroke="{LIME}" stroke-opacity=".55" stroke-width="2"/>{body}</g>')
 
 
-if __name__ == '__main__':
+if __name__ == '__main__' and '--top' in __import__('sys').argv:
+    import sys, os, importlib
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + '/posters')
+    from playwright.sync_api import sync_playwright
+    from PIL import Image
+    ids = [x for x in sys.argv[1:] if x[0] != '-']
+    here = os.path.dirname(os.path.abspath(__file__)); pre = '/opt/pw-browsers/chromium'; outs = []
+    with sync_playwright() as p:
+        br = p.chromium.launch(executable_path=pre, args=['--no-sandbox']) if os.path.exists(pre) else p.chromium.launch()
+        pg = br.new_page(viewport={'width': W, 'height': H})
+        for i in ids:
+            f = next(x for x in os.listdir(here + '/posters') if x.startswith('p' + i + '_'))
+            html = importlib.import_module(f[:-3]).svg()
+            open('/tmp/_fq.html', 'w').write(html); pg.goto('file:///tmp/_fq.html'); pg.wait_for_timeout(300)
+            pg.screenshot(path='/tmp/_plain.png')
+            reg = Image.open('/tmp/_plain.png').convert('L').crop((820, 30, 1050, 270))
+            lum = sum(reg.getdata()) / (reg.width * reg.height)
+            ink = CREAM if lum < 150 else DEEP
+            open('/tmp/_fq.html', 'w').write(html.replace('</svg>', top_qr(ink) + '</svg>'))
+            pg.goto('file:///tmp/_fq.html'); pg.wait_for_timeout(300)
+            o = f'/tmp/footer_qr_top_{i}.png'; pg.screenshot(path=o); outs.append(o); print(i, round(lum), 'ink', ink)
+        br.close()
+elif __name__ == '__main__':
     import sys, os, io, importlib
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + '/posters')
     from playwright.sync_api import sync_playwright
