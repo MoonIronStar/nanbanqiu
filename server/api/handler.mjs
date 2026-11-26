@@ -278,6 +278,7 @@ const ROUTES = {
   // 球场是公共参考数据，没登录也能看（场边页本来就允许未登录浏览）
   'GET /api/venues': async (req, d) => {
     const rows = await d.db.asService(async q => (await q(`select id, name, short_name, suburb, surfaces, courts, lights, indoor, booking_url,
+      (select coalesce(jsonb_agg(jsonb_build_object('t', a.alias, 'k', a.kind) order by a.alias), '[]'::jsonb) from venue_aliases a where a.venue_id = venues.id and a.status = 'approved') as aliases,
       round(st_y(location::geometry)::numeric, 5)::float8 as lat, round(st_x(location::geometry)::numeric, 5)::float8 as lng from venues where status = 'active' order by name`)).rows);   // 缺区 / 待审核 / 下线的球场不对外
     return send(200, { venues: rows }, { 'Cache-Control': 'public, max-age=300' });
   },

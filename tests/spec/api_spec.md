@@ -99,7 +99,7 @@
 
 ### 0.10 路由对照附录（11-25，`tests/static/api_contract.mjs` 机器核对：后端每条路由都必须在本规格出现）
 下面几条是正文里没有单独成节的路由，补在这里：
-- `GET /api/venues`：全部启用球场（`id, name, short_name, suburb, surfaces, courts, lights, indoor, booking_url, lat, lng`），匿名可读，`Cache-Control: public, max-age=300`。
+- `GET /api/venues`：全部启用球场（`id, name, short_name, suburb, surfaces, courts, lights, indoor, booking_url, aliases, lat, lng`（`aliases`：`[{t, k}]`，k = former / alias / zh，只含已批准的别名；ADR 0022，只加不改）），匿名可读，`Cache-Control: public, max-age=300`。
 - `GET /api/games/mine`：我发起或参加的球局（近 60 天，≤ 200）+ 参与者 + 相关球员卡 `{games, participants, profiles}`；需登录。
 - `GET /api/invites`：我收到 / 发出的邀约（待回应的 + 近 30 天，≤ 100）+ 球员卡 `{invites, profiles}`；需登录。
 - `GET /api/profile?id=<uuid>` · `GET /api/profiles?ids=<uuid,…≤ 50>`：别人的公开球员卡（只含 `public_profiles` 的列）；需登录；`/api/profile` 的 `id` 不合法 400 `bad_id`、找不到 404 `not_found`；`/api/profiles` 的 `ids` 为空 / 超 50 个 / 含非法 uuid 一律 422 `invalid`。
