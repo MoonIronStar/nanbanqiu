@@ -10,6 +10,7 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: IOS, hasTouch: true, isMobile: true });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     if (on) await pg.addInitScript(() => { try { localStorage.setItem('nbq_ff_flow', '1') } catch (_) {} });
+    await pg.addInitScript(() => { window.AN_LOG = [] });   // 埋点测试钩子（anPush 会把事件同步进来）
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
     await pg.goto('https://nanbanqiu.test/'); await pg.settle(500);
@@ -76,6 +77,15 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     T('登录完成：整页关闭、没有输入框占着键盘、进新用户资料弹层', !dn.flow && !dn.open && dn.act !== 'INPUT' && dn.sheet, dn);
     const ev = await pg.evaluate(() => ({ seq: __nf.join(','), flow: __nfFlow }));
     T('事件：open → step → 返回 step → step → close，flow 名 login（埋点只听事件）', ev.seq === 'open:phone,step:otp,step:phone,step:otp,close:otp' && ev.flow === 'login', ev);
+    // 登录漏斗埋点（#297）：整页上点 ✕ 关闭也要记 login_abandon（✕ 原来直接调 NbqFlow.close，绕过 closeSheet 上的埋点包装 → 漏斗少「放弃」这一步，开关打开后数据会失真）
+    await pg.evaluate(() => { AN_LOG.length = 0; openAuth(null, '登录后即可发起球局') }); await pg.settle(400);
+    await pg.click('[data-nf=close]'); await pg.settle(200);
+    const ab1 = await pg.evaluate(() => AN_LOG.filter(e => e.ev === 'login_abandon').map(e => e.props));
+    T('埋点：手机号页点 ✕ = login_abandon{step:phone}', ab1.length === 1 && ab1[0].step === 'phone', ab1);
+    await pg.evaluate(() => { AN_LOG.length = 0; openAuth(null, '登录后即可发起球局') }); await pg.settle(400);
+    await pg.fill('#ph', '0412 345 678'); await pg.click('.nf-cta'); await pg.settle(500); await pg.click('[data-nf=close]'); await pg.settle(200);
+    const ab2 = await pg.evaluate(() => AN_LOG.filter(e => e.ev === 'login_abandon').map(e => e.props));
+    T('埋点：验证码页点 ✕ = login_abandon{step:otp}', ab2.length === 1 && ab2[0].step === 'otp', ab2);
     T(`${tag}：无脚本错误`, !errs.length, errs); await ctx.close();
   }
   await b.close(); console.log(`nbqflow: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

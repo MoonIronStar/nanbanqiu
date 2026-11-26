@@ -22,4 +22,5 @@ T('自检：open 没带 name → 拦', opens("NbqFlow.open({steps:[]})").include
 T('自检：foot 里放同意文字 → 拦', badFoot(footLines("foot:'继续即表示同意'+legalLinks(),")).length === 1); T('自检：foot 放辅助说明 → 放', badFoot(footLines("foot:'没收到？重发。',")).length === 0);
 T('脚本：每个 NbqFlow.open 都带 name（事件 / 漏斗按它分）', opens(code).length >= 1 && !opens(code).includes(false), code.match(/NbqFlow\.open\(.{0,60}/g));
 T('页脚 foot 里不放法律 / 同意类文字（键盘会盖住；同意文字必须紧跟主按钮，用 note）', footLines(code).length >= 1 && badFoot(footLines(code)).length === 0, footLines(code));
+T('脚本：用户点 ✕ 关闭走 closeSheet（登录漏斗 login_abandon 的埋点包装在它上面，直接调 NbqFlow.close 会漏记）', /a===.close.\)\s*closeSheet\(\)/.test(code));
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

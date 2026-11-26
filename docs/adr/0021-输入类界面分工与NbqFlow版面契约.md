@@ -15,7 +15,7 @@ iOS 事实（弹层键盘 §九）：键盘不缩小布局视口，用 vh / visu
    - 没有 head 的步骤，body 自带顶部留白 `.nf-top`（重心不贴顶）。顶部留白只用 `clamp(…, svh, …)`（svh 不随键盘变，旧系统先给 px 兜底）；**不用 vh / dvh / lvh、不用 visualViewport、除根节点外不用 position:fixed、主按钮不做固定浮层**。
    - 矮屏（`max-height:700px`，如 SE / 8）不加顶部留白，保证键盘起来后输入框和主按钮仍在可视区；键盘预算：主按钮底边 ≤ 屏高 − 346pt。
    - 聚焦：换步后 80ms 内聚焦第一个输入框（`preventScroll`），键盘与横滑一起上来；时机常量集中在 `FOCUS_MS`。
-3. **事件**：NbqFlow 在 `document` 派发 `nbqflow`（`detail:{flow,kind:open|step|close,step}`），每个 `NbqFlow.open` 必须带 `name`；埋点 / 漏斗只听事件，不包业务函数。
+3. **事件**：NbqFlow 在 `document` 派发 `nbqflow`（`detail:{flow,kind:open|step|close,step}`），每个 `NbqFlow.open` 必须带 `name`；埋点 / 漏斗只听事件，不包业务函数。 用户关闭一律走 `closeSheet()`（登录漏斗 `login_abandon` 的包装在它上面，直接调 `NbqFlow.close()` 会漏记，11-26 已踩）；现有登录漏斗事件（`login_open` / `login_send_code` / `login_verify` / `login_abandon`）整页下保持不变，不新增事件名（新事件要迁移）。
 4. **测试分层**：①静态守卫 `unit/nbqflow_contract`（上面的禁用写法 + foot 不放同意文字 + open 带 name）；②组件契约 `frontend/nbqflow`（量化：标题在屏幕 15%–40%、页脚贴底不压内容、聚焦 ≤160ms、事件序列、键盘预算、330 高视口仍可见）；③流程断言沿用 real_write；④视觉基准在 CI 重拍；⑤真机清单固定项 + `?dbg` 数值。键盘类改动**必须真机看过**才说通过。
 5. **迁移顺序（每步一个 PR、一个开关、先红后绿）**：①登录两步（#691）→ ②验证码 6 格 + 手机号分组（#739）→ ③版面契约（本 ADR 的实现 PR）→ ④新用户资料拆小：登录后只问昵称，球技等第一次申请时再问（需先统一两套自评档位，#103）→ ⑤网页端复用同一套步骤逻辑（桌面居中卡片）→ ⑥「晚登录、带原因登录、登录后回到原操作」→ ⑦「乐观进入验证码步」让键盘不落下。②之后的每一步先看登录漏斗数据再排。
 6. **回退**：每个迁移有自己的开关（登记 `release_contract.json`，后台可远程关）；关开关 = 旧弹层，旧代码保留到观察期结束。
