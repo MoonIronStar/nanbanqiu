@@ -8,6 +8,7 @@
 .card{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh)}
 #appRoot{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 #appRoot>.layout{flex:1 0 auto;width:100%}
+#appRoot>.intro-host{width:100%}
 .foot{flex-shrink:0;width:100%;max-width:1600px;margin:0 auto;padding:10px 20px 28px;display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}
 .foot button:hover,.foot a:hover{color:var(--g)}.foot a{color:inherit;text-decoration:none}
 .foot span{margin-left:auto}

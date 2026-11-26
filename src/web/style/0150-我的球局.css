@@ -61,3 +61,6 @@
 .lgc{display:flex;flex-direction:column;align-items:center;gap:16px;padding:36px 28px 32px;text-align:center}
 .lgc b{font-size:20px;line-height:1.25;font-weight:800}
 .lgc .btn{width:100%;height:48px;border-radius:999px;font-size:16px;font-weight:700}
+
+/* 未登录登录卡：只动这张卡，贴整页视口正中（示例列表与淡出层位置不变） */
+.is-mine .pv-card{position:fixed;left:50%;top:calc(var(--nav) + (100vh - var(--nav))/2);transform:translate(-50%,-50%)}
