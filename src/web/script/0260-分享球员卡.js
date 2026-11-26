@@ -86,7 +86,7 @@ function openCreate(){if(!ME){openAuth(openCreate,'登录后即可发起球局')
 const popTabsHTML=()=>{const nu=nrBadgeN(),cu=chatUnread(),on=k=>UI.popTab===k?' on':'';
   return `<div class="pop-h"><div class="seg2 pop-seg" role="tablist"><button role="tab" data-poptab="chat" class="${on('chat').trim()}">消息${cu?`<i>${cu}</i>`:''}</button><button role="tab" data-poptab="ntf" class="${on('ntf').trim()}">通知${nu?`<i>${nu}</i>`:''}</button></div>${UI.popTab==='ntf'&&nu?`<button class="btn-link" data-a="readAll">全部已读</button>`:''}</div>`};
 function renderPop(){const p=$('#pop');
-  if(!ME){p.innerHTML=authView({wait:`<div class="pop-h"><b>消息与通知</b></div>`+sbaWaitHTML(),out:()=>`<div class="pop-h"><b>消息与通知</b></div><div class="empty" style="padding:30px"><div class="ic"><svg width="28" height="28"><use href="#i-bell"/></svg></div><b>登录后接收消息和通知</b><br><button class="btn btn-p btn-sm" data-a="login">登录 / 注册</button></div>`});return}
+  if(!ME){p.innerHTML=authView({wait:`<div class="pop-h"><b>消息与通知</b></div>`+sbaWaitHTML(),out:()=>`<div class="pop-h"><b>消息与通知</b></div><div class="lgc"><span class="pv-ic"><svg width="30" height="30"><use href="#i-bell"/></svg></span><b>登录后接收消息和通知</b><button class="btn btn-p" data-a="login">登录 / 注册</button></div>`});return}
   if(UI.popTab!=='chat'&&UI.popTab!=='ntf')UI.popTab='ntf';
   if(UI.popTab==='chat'){p.innerHTML=popTabsHTML()+`<div class="pop-chat">${inboxHTML()}</div>`;return}
   const list=nrList();
