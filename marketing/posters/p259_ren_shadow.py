@@ -10,23 +10,42 @@ META = dict(
 )
 
 
+def classic(x, y, ang, s, fill, sid, grip='#F7EBD6'):
+    """经典木拍造型（宽椭圆拍头、三角拍喉、缠带手柄），带一圈深色描边。(x,y)=柄底，ang=偏离竖直角。"""
+    ink = '#0B3B2A'
+    hs = ''.join(f'<path d="M{-80 + i * 16} -500 V-240"/>' for i in range(11)) + ''.join(f'<path d="M-100 {-490 + i * 16} H100"/>' for i in range(17))
+    parts = lambda col, w: (
+        f'<ellipse cx="0" cy="-370" rx="100" ry="128" fill="none" stroke="{col}" stroke-width="{w}"/>'
+        f'<path d="M-13 -170 L-52 -252 M13 -170 L52 -252" stroke="{col}" stroke-width="{w - 1}" stroke-linecap="round"/>'
+        f'<path d="M-56 -248 H56 L0 -204Z" fill="{col}" stroke="{col}" stroke-width="{w - 3}" stroke-linejoin="round"/>')
+    wraps = ''.join(f'<path d="M-14 {-i * 16} l28 -10" stroke="{ink}" stroke-width="3" opacity=".75"/>' for i in range(1, 10))
+    return (f'<g transform="translate({x} {y}) rotate({ang}) scale({s})">'
+            f'<clipPath id="cs{sid}"><ellipse cx="0" cy="-370" rx="94" ry="122"/></clipPath>'
+            f'<g clip-path="url(#cs{sid})" stroke="{ink}" stroke-width="2" opacity=".55"><g transform="rotate(38 0 -370)">{hs}</g></g>'
+            + parts(ink, 24) + parts(fill, 12) +
+            f'<path d="M-9 -196 L-9 -150 M9 -196 L9 -150" stroke="{ink}" stroke-width="20" stroke-linecap="round"/>'
+            f'<path d="M-9 -196 L-9 -150 M9 -196 L9 -150" stroke="{fill}" stroke-width="8" stroke-linecap="round"/>'
+            f'<rect x="-15" y="-160" width="30" height="160" rx="10" fill="{grip}" stroke="{ink}" stroke-width="4"/>' + wraps +
+            f'<rect x="-19" y="-12" width="38" height="16" rx="7" fill="{ink}"/></g>')
+
+
 def svg():
     random.seed(259)
     cream, lime, deep = C['cream'], C['lime'], C['deep']
     GY = 1010                                  # 拍柄着地线
     kx, ky = 0.72, 0.4                       # 影子倒向左前方（太阳在右后方）
-    r1 = racket(352, GY, 10, frame='#F4F1E8', grip='#1E2A22', s=1.3, sid='l259')
-    r2 = racket(728, GY, -10, frame=lime, grip='#F4F1E8', s=1.3, sid='r259')
-    def P(base, ang, lx, ly, sc=1.3):
+    r1 = classic(350, GY, 13, 1.05, '#F7EBD6', 'l259')
+    r2 = classic(730, GY, -13, 1.05, lime, 'r259')
+    def P(base, ang, lx, ly, sc=1.05):
         a = math.radians(ang); x, y = lx * sc, ly * sc
         wx = base + x * math.cos(a) - y * math.sin(a); wy = GY + x * math.sin(a) + y * math.cos(a)
         return wx + kx * (wy - GY), GY + ky * (GY - wy)
     def shadow_of(base, ang):
-        pts = [P(base, ang, 80 * math.cos(t), -330 + 104 * math.sin(t)) for t in [i * math.pi / 20 for i in range(40)]]
+        pts = [P(base, ang, 106 * math.cos(t), -370 + 134 * math.sin(t)) for t in [i * math.pi / 20 for i in range(40)]]
         poly = ' '.join(f'{x:.1f},{y:.1f}' for x, y in pts)
-        a1, a2, a3, a4 = P(base, ang, 0, 0), P(base, ang, 0, -150), P(base, ang, -30, -230), P(base, ang, 30, -230)
+        a1, a2, a3, a4 = P(base, ang, 0, 0), P(base, ang, 0, -180), P(base, ang, -52, -252), P(base, ang, 52, -252)
         return (f'<polygon points="{poly}" fill="#031A11" opacity=".9"/>'
-                f'<path d="M{a1[0]:.1f} {a1[1]:.1f} L{a2[0]:.1f} {a2[1]:.1f}" stroke="#031A11" stroke-width="20" stroke-linecap="round"/>'
+                f'<path d="M{a1[0]:.1f} {a1[1]:.1f} L{a2[0]:.1f} {a2[1]:.1f}" stroke="#031A11" stroke-width="26" stroke-linecap="round"/>'
                 f'<path d="M{a2[0]:.1f} {a2[1]:.1f} L{a3[0]:.1f} {a3[1]:.1f} M{a2[0]:.1f} {a2[1]:.1f} L{a4[0]:.1f} {a4[1]:.1f}" stroke="#031A11" stroke-width="12" stroke-linecap="round"/>')
     m = ''
     lines = ''.join(f'<path d="M540 640 L{x} 1350" stroke="{cream}" stroke-width="5" opacity=".45"/>' for x in (-340, 1420))
@@ -49,10 +68,10 @@ def svg():
 <ellipse cx="900" cy="690" rx="520" ry="70" fill="url(#gl259)"/>
 {lines}
 <!-- 影子：两支拍合起来的「人」，被拉得很长 -->
-<g opacity=".38" filter="url(#bl6)">{shadow_of(352, 10)}{shadow_of(728, -10)}</g>
+<g opacity=".38" filter="url(#bl6)">{shadow_of(350, 13)}{shadow_of(730, -13)}</g>
 <ellipse cx="540" cy="{GY + 16}" rx="150" ry="14" fill="#031A11" opacity=".28" filter="url(#bl6)"/>
 {r1}{r2}
-{ball('c259', 540, GY - 22, 22, -30)}
+{ball('c259', 540, GY - 24, 24, -30)}
 <g opacity=".8">{motes}</g>
 <!-- 版面 -->
 <g stroke="{deep}" stroke-width="2" opacity=".2" fill="none"><rect x="48" y="48" width="984" height="1254"/></g>
