@@ -83,7 +83,8 @@ DEV.addEventListener('click',e=>{
     case'wxguide':closeSheet();openWxGuide();break;
     case'wxclose':$('#wxg').hidden=true;break;
     case'a2hs':openA2HS();break;
-    case'a2hsDone':a2hsPut('nbq_a2hs_ok',String(Date.now()));closeSheet();toast('好的，以后从桌面的南伴球图标打开');render();break;
+    case'a2hsLater':a2pLater();closeSheet();break;
+    case'a2hsDone':a2hsPut('nbq_a2hs_ok',String(Date.now()));if(a2pOn())a2pEvent('claim');closeSheet();toast('好的，以后从桌面的南伴球图标打开');render();break;
     case'a2hsGo':if(A2HS_EV){const ev=A2HS_EV;ev.prompt();ev.userChoice.then(r=>{A2HS_EV=null;closeSheet();if(r&&r.outcome==='accepted')toast('已添加到主屏幕')},()=>{})}break;
     case'a2hsNext':a2hsNav(1);break;
     case'a2hsBack':a2hsNav(-1);break;

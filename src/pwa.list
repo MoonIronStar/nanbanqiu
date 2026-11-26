@@ -156,6 +156,7 @@ shared/script/0502-首页引导条.js
 shared/script/0503-私人局微信号.js
 pwa/script/0260-分享球员卡.js
 pwa/script/0262-添加到桌面_提示规则.js
+pwa/script/0263-添加到桌面_入口接线.js
 pwa/script/0265-添加到桌面引导.js
 pwa/script/0270-事件.js
 pwa/script/0280-环境_演示.js
