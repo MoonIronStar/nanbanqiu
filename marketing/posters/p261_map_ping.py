@@ -29,15 +29,15 @@ def svg():
     random.seed(261)
     L = C['lime']
     land = ''.join(f'<path d="{sm(pl(r), True)}" fill="url(#land)"/>' for r in BASE['land'])
-    coast = ''.join(f'<path d="{sm(pl(r), True)}" fill="none" stroke="#8FE0B4" stroke-opacity=".5" stroke-width="1.8" stroke-linejoin="round"/>' for r in BASE['land'])
+    coast = ''.join(f'<path d="{sm(pl(r), True)}" fill="none" stroke="#D9FBE6" stroke-opacity=".7" stroke-width="2" stroke-linejoin="round"/>' for r in BASE['land'])
     depth = ''.join(f'<path d="{sm(pl(l))}" fill="none" stroke="#8FE0B4" stroke-opacity="{.18-i*.03:.2f}" stroke-width="1.2"/>' for i, ls in enumerate(BASE['depth']) for l in ls if len(l) > 3)
     burbs = ''.join(f'<path d="{sm(pl(vis(l)))}" fill="none"/>' for l in BASE['burbs'] if len(vis(l)) > 2)
     river = sm(pl(vis(BASE['yarra'])))
     g = BASE['cbd']; x0, x1 = P(g['ns'][0], 0)[0], P(g['ns'][-1], 0)[0]; y0, y1 = P(0, g['ew'][0])[1], P(0, g['ew'][-1])[1]
     grid = ''.join(f'M{x0:.1f} {P(0,la)[1]:.1f}H{x1:.1f}' for la in g['ew']) + ''.join(f'M{P(lo,0)[0]:.1f} {y0:.1f}V{y1:.1f}' for lo in g['ns'])
-    mapl = (f'<rect x="0" y="380" width="{W}" height="800" fill="#0B3C2B"/>{depth}{land}'
-            f'<g stroke="#5DB992" stroke-opacity=".34" stroke-width="1" fill="none">{burbs}</g>'
-            f'<path d="{river}" fill="none" stroke="#6FCBA0" stroke-opacity=".6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'
+    mapl = (f'<rect x="0" y="380" width="{W}" height="800" fill="#0F5A40"/>{depth}{land}'
+            f'<g stroke="#BFEFD3" stroke-opacity=".28" stroke-width="1" fill="none">{burbs}</g>'
+            f'<path d="{river}" fill="none" stroke="#9FE8C4" stroke-opacity=".75" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'
             f'<path d="{grid}" stroke="{L}" stroke-opacity=".28" stroke-width="1.1" fill="none"/>{coast}')
     heat = rip = balls = ''
     for i, (nm, sb, lng, lat, gm, sp) in enumerate(sorted(DEMO, key=lambda v: -v[5])):
@@ -55,10 +55,10 @@ def svg():
     ribbon = f'<g>{qr_svg(qx, qy, qs, ink=ink, hole=None)}<circle cx="{qx+6}" cy="{ty-5.5}" r="6" fill="{L}" stroke="{ink}" stroke-opacity=".55" stroke-width="1.2"/><text x="{qx+19}" y="{ty}" textLength="{qs-19}" lengthAdjust="spacing" font-family="{SANS}" font-weight="600" font-size="15.5" fill="{ink}" opacity=".92">扫码加入球局</text></g>'
     body = f'''
 <defs>
-<radialGradient id="bg261" cx="50%" cy="62%" r="75%"><stop offset="0" stop-color="#14503a"/><stop offset="1" stop-color="#040F0A"/></radialGradient>
-<linearGradient id="land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#18694C"/><stop offset="1" stop-color="#135840"/></linearGradient>
+<linearGradient id="bg261" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B7554"/><stop offset=".55" stop-color="#176B4D"/><stop offset="1" stop-color="#11573F"/></linearGradient>
+<linearGradient id="land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A8A63"/><stop offset="1" stop-color="#238059"/></linearGradient>
 <radialGradient id="heat"><stop offset="0" stop-color="{L}" stop-opacity=".6"/><stop offset=".4" stop-color="{L}" stop-opacity=".16"/><stop offset="1" stop-color="{L}" stop-opacity="0"/></radialGradient>
-<linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset=".2" stop-color="#fff"/><stop offset=".8" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+<linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset=".12" stop-color="#fff"/><stop offset=".88" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
 <mask id="fade" maskUnits="userSpaceOnUse" x="0" y="380" width="{W}" height="800"><rect x="0" y="380" width="{W}" height="800" fill="url(#fg)"/></mask>
 </defs>
 <rect width="{W}" height="{H}" fill="url(#bg261)"/>
