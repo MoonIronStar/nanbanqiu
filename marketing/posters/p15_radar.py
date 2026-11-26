@@ -37,8 +37,8 @@ def svg():
         wedge+=f'<path d="M{cx} {cy} L{cx+R*math.cos(b0):.1f} {cy+R*math.sin(b0):.1f} A{R} {R} 0 0 1 {cx+R*math.cos(b1):.1f} {cy+R*math.sin(b1):.1f} Z" fill="url(#sw)" opacity="{op:.3f}"/>'
     a1=math.radians(A1)
     from footer_qr import qr_svg
-    qs=104; qx=581; qy=1150; ink='#B5D3BF'; qr_r=qx+qs; txt='扫码加入球局'; fs=17; tw=fs*len(txt)+4*(len(txt)-1); x0=qr_r-tw-27; ty=qy+qs+34
-    ribbon=f'<g>{qr_svg(qx,qy,qs,ink=ink,hole=None)}<circle cx="{x0+9:.1f}" cy="{ty-6}" r="7.5" fill="#C6EA3D" stroke="{ink}" stroke-opacity=".55" stroke-width="1.4"/><text x="{x0+27:.1f}" y="{ty}" font-family="{SANS}" font-weight="600" font-size="{fs}" letter-spacing="4" fill="{ink}" opacity=".92">{txt}</text></g>'
+    qs=104; qx=581; qy=1150; ink='#B5D3BF'; ty=qy+qs+32
+    ribbon=f'<g>{qr_svg(qx,qy,qs,ink=ink,hole=None)}<circle cx="{qx+5.5}" cy="{ty-5}" r="5.5" fill="#C6EA3D" stroke="{ink}" stroke-opacity=".55" stroke-width="1.2"/><text x="{qx+17}" y="{ty}" textLength="{qs-17}" lengthAdjust="spacing" font-family="{SANS}" font-weight="600" font-size="14.5" fill="{ink}" opacity=".92">扫码加入球局</text></g>'
     lockup=f'<text x="84" y="86" font-family="{SANS}" font-size="17" font-weight="500" letter-spacing="4" fill="#F7EBD6" opacity=".72">南伴球<tspan dx="14" opacity=".75">www.NanBanQiu.app</tspan></text><line x1="84" y1="106" x2="996" y2="106" stroke="#F7EBD6" stroke-opacity=".26" stroke-width="1"/>'
     body=f'''
 <defs>
