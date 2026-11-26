@@ -66,6 +66,7 @@ add('static', 'static/api_err', ['node', path.join(HERE, 'static/api_err.mjs'), 
 add('static', 'static/xss_static', ['node', path.join(HERE, 'static/xss_static.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
 // 事务池守卫（#136）：server/ 里不许出现会话级 SET / LISTEN / 会话级 advisory lock / 命名预处理语句
 add('static', 'static/txpool_guard', ['node', path.join(HERE, 'static/txpool_guard.mjs'), DIR], { pass: [/txpool_guard: \d+ passed, 0 failed/], timeout: 60 });
+add('static', 'static/legal_pages', ['node', path.join(HERE, 'static/legal_pages.mjs'), DIR], { pass: [/legal_pages: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/notif_kind_cover', ['node', path.join(HERE, 'static/notif_kind_cover.mjs'), DIR], { pass: [/notif_kind_cover: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/admin_perms', ['node', path.join(HERE, 'static/admin_perms.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/qr_encode', ['node', path.join(HERE, 'static/qr_encode.mjs'), DIR], { pass: [/qr_encode: \d+ 通过, 0 失败/], timeout: 60 });
