@@ -102,7 +102,7 @@ def svg():
 
 ## 经验和坑
 - **出图环境（11-21）**：容器没有 playwright 时 `pip install -q playwright`，`build.py` 已自动指向 `/opt/pw-browsers/chromium`，别再 `playwright install`、别写包装脚本。
-- **收尾坑（11-24，#629）**：①只改 .md 的提交不触发 `tests-fast`，PR 头提交会「没有运行记录」→ 先 `gh api -X POST repos/SMG562/nanbanqiu/actions/workflows/tests-fast.yml/dispatches -f ref=<分支>` 再 `land_pr.sh`；或把 .md 改动和代码放同一提交。②`land_pr.sh` 会超过 2 分钟，放后台跑。③`tools/` 脚本数满了，新脚本放 `marketing/`。
+- **收尾坑（11-24，#629）**：①只改文档 / 图片（没有文件命中 tests 的 paths）的 PR 不需要运行记录（11-26 起 `pr_merge.sh` / `merge_gate.mjs` 认，不再手动触发）；云会话里没有 `gh`，真要手动触发用 MCP `actions_run_trigger`。②`land_pr.sh` 会超过 2 分钟，放后台跑。③`tools/` 脚本数满了，新脚本放 `marketing/`。
 - **先便宜后昂贵（11-21）**：先出 3 个**文字候选**（一句画面 + 一句文案）按自检卡.md 自检，选定再画；批量画 3–4 张后用 `--sheet` 一次读完，改完只重读被改的那张。87 擦网图是画完才发现创意偏弱、球拍像羽毛球拍。
 - **文字标注先算位置（11-21）**：小标注（86 球包）一次布局就撞了三处：标签压住相邻物件、物件落到标签行、标签超出底边。先给每个物件定「物件区 / 标签区」两行再放；网格线、虚线上放字要先铺渐变压暗（87）。
 - **资产 + 配置（#518 第 1 步，已落地）**：新海报写成 `SPEC`（图层列表，见 `p85`），图层来自 `marketing/assets/`（scenes / characters / props / text，带 ground / light / safe 锚点，`"@scene.light"` 引用）；定稿资产冻结，要改另起 `_v2`。`build.py` 配置 + 资产没变就跳过；`--only 85 --variants /tmp/v.jpg` 一张表对比 `VARIANTS`。别再往海报文件里复制场景代码。
