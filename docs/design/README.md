@@ -9,6 +9,7 @@
 | 每次点评 / 拍板的时间线 | `决定记录.md` |
 | 海报流程、口味、点名不喜欢的类型 | `.claude/skills/nanbanqiu-poster/SKILL.md`（导航）、同目录 `设计总纲.md`（原则与红线）、`风格库.md`（各画风结论）、`品味手册.md`、系列手册（诗人打球、侠气） |
 | 空状态 / 报错 / 加载 / 成功提示的文案和图标 | `.claude/skills/nanbanqiu-empty-state-ux/SKILL.md`、`marketing/icons/README.md` |
+| 输入类界面（登录 / 资料 / 备注）谁用整页、谁用弹层、版面与键盘口径 | `输入类界面盘点.md`、`docs/adr/0021-输入类界面分工与NbqFlow版面契约.md` |
 | 整体审美总纲（轻、静、暖、可信；对标取舍、视觉原则、文案、反模式、评审清单） | `美学与品味.md` |
 | 引导 / 欢迎 / 成功 / 节日类动效：理念、节奏、技巧、踩坑、进化记录 | `动效与引导设计.md`、`原型_球场灯引导条.html`、`.claude/skills/nanbanqiu-motion-delight/SKILL.md` |
 | 列表 / 信息流入场、新内容到达（静光定稿）：参数、规则、测试清单 | `列表入场编排.md`、`原型_列表入场编排.html` |

@@ -15,14 +15,20 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     await pg.goto('https://nanbanqiu.test/'); await pg.settle(500);
     const tag = on ? '开关开' : '开关关';
     T(`${tag}：开关值`, (await pg.evaluate(() => NBQ_FLOW_LOGIN_ON)) === on);
+    await pg.evaluate(() => { window.__nf = []; document.addEventListener('nbqflow', e => __nf.push(e.detail.kind + ':' + (e.detail.step || ''))); window.__nfFlow = null; document.addEventListener('nbqflow', e => { __nfFlow = e.detail.flow }) });
     await pg.evaluate(() => openAuth(null, '登录后即可发起球局')); await pg.settle(500);
     const st = await pg.evaluate(() => ({ flow: !!document.querySelector('#nbqflow'), sheet: !!document.querySelector('#sheet #ph'), ph: !!document.querySelector('#ph') }));
     if (!on) { T('关：仍是旧登录弹层，没有整页', !st.flow && st.sheet && st.ph, st); T(`${tag}：无脚本错误`, !errs.length, errs); await ctx.close(); continue }
     const r = await pg.evaluate(() => { const f = document.querySelector('#nbqflow').getBoundingClientRect(), i = document.querySelector('#ph').getBoundingClientRect(), c = document.querySelector('.nf-cta').getBoundingClientRect();
-      return { w: f.width, h: f.height, top: i.top, ctaGap: c.top - i.bottom, focus: document.activeElement && document.activeElement.id, title: document.querySelector('.nf-t').textContent, sub: document.querySelector('.nf-s').textContent, sheet: !!document.querySelector('#sheet #ph') } });   // 启动时的「允许定位」弹层可能还开着（在整页下面），只看登录输入框不在弹层里
+      return { w: f.width, h: f.height, top: i.top, ctaBottom: c.bottom, ctaGap: c.top - i.bottom, focus: document.activeElement && document.activeElement.id, title: document.querySelector('.nf-t').textContent, sub: document.querySelector('.nf-s').textContent, sheet: !!document.querySelector('#sheet #ph') } });   // 启动时的「允许定位」弹层可能还开着（在整页下面），只看登录输入框不在弹层里
     T('开：整页铺满、手机号不在旧弹层里', r.w === 390 && r.h === 844 && !r.sheet, r);
-    T('开：标题 + 原因副标题；手机号输入框上对齐（顶部 < 220px），主按钮紧跟输入框下方', r.title === '用手机号继续' && /登录后即可发起球局/.test(r.sub) && r.top < 220 && r.ctaGap > 0 && r.ctaGap < 40, r);
+    // 11-26 改规则（ADR 0021）：原「输入框顶部 < 220px」是贴顶时代的口径，会逼页面贴顶；换成真正要守的「键盘预算」：iPhone 大屏键盘 + 联想条约 340pt，主按钮底边要在 innerHeight − 346 之上，键盘起来也看得见
+    T('开：标题 + 原因副标题；主按钮紧跟输入框下方，且在键盘预算（innerHeight − 346）之上', r.title === '用手机号继续' && /登录后即可发起球局/.test(r.sub) && r.ctaBottom <= 844 - 346 && r.ctaGap > 0 && r.ctaGap < 40, r);
     T('开：自动聚焦手机号', r.focus === 'ph', r);
+    // 版面契约（ADR 0021）：品牌点在标题上方；标题落在屏幕 15%–40%（重心不贴顶）；同意文字紧跟主按钮（不放页脚，键盘会盖住）
+    const L = await pg.evaluate(() => { const t = document.querySelector('.nf-t').getBoundingClientRect(), h = document.querySelector('.nf-head'), c = document.querySelector('.nf-cta').getBoundingClientRect(), f = document.querySelector('.nf-body .fine'); return { r: t.top / innerHeight, head: !!h && !!h.querySelector('svg') && h.getBoundingClientRect().bottom <= t.top, consentNearCta: !!f && /同意/.test(f.textContent) && f.getBoundingClientRect().top - c.bottom < 40 } });
+    T('版面：品牌点在标题上方，标题在屏幕 15%–40%（重心不贴顶）', L.head && L.r >= .15 && L.r <= .4, L);
+    T('版面：「继续即表示同意」紧跟主按钮（不放页脚）', L.consentNearCta, L);
     // 校验：手机号不合法 → 页内红字，不进下一步
     await pg.click('.nf-cta'); await pg.settle(200);
     const e1 = await pg.evaluate(() => ({ err: document.querySelector('#nfErr').textContent, step: NbqFlow.step() }));
@@ -33,7 +39,12 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     T('手机号：边输边分组 0412 345 678', pf === '0412 345 678', pf);
     await pg.fill('#ph', '+61412345678'); await pg.dispatchEvent('#ph', 'input'); const pi = await pg.inputValue('#ph');
     T('手机号：+61 国际写法不改写', pi === '+61412345678', pi);
-    await pg.fill('#ph', '0412 345 678'); await pg.click('.nf-cta'); await pg.settle(600);
+    await pg.fill('#ph', '0412 345 678'); await pg.click('.nf-cta');
+    const fm = await pg.evaluate(() => new Promise(res => { const t0 = performance.now(), f = () => { if (NbqFlow.step() === 'otp' && document.activeElement && document.activeElement.id === 'otp') res(performance.now() - t0); else if (performance.now() - t0 > 2000) res(-1); else requestAnimationFrame(f) }; f() }));
+    T('聚焦：进验证码步后 ≤160ms 就聚焦（键盘跟页面一起上来，不留空白）', fm >= 0 && fm <= 160, fm);
+    await pg.settle(300);
+    const L2 = await pg.evaluate(() => { const h = document.querySelector('.nf-head'), ft = document.querySelector('.nf-foot'), b = document.querySelector('.nf-body').getBoundingClientRect(); return { head: !!h && !!h.querySelector('svg'), foot: !!ft && ft.textContent.trim().length > 0, pinned: !!ft && Math.abs(innerHeight - ft.getBoundingClientRect().bottom) <= 40, below: !!ft && ft.getBoundingClientRect().top >= b.bottom } });
+    T('版面：验证码步也有品牌点；底部说明贴页面底部、不压住内容', L2.head && L2.foot && L2.pinned && L2.below, L2);
     const o = await pg.evaluate(() => ({ step: NbqFlow.step(), otp: !!document.querySelector('#otp'), st: !!document.querySelector('#otpSt'), resend: !!document.querySelector('#resend'), dots: document.querySelectorAll('.nf-dots i').length, focus: document.activeElement && document.activeElement.id, back: !!document.querySelector('[data-nf=back]') }));
     T('下一步：验证码页，有状态行 / 重发 / 返回；进度点 2 个；聚焦验证码', o.step === 'otp' && o.otp && o.st && o.resend && o.back && o.dots === 2 && o.focus === 'otp', o);
     // 验证码 6 格：只有一个真实输入框；输入的数字显示在格子里、当前格高亮；程序清空（验错重输）后格子同步清空
@@ -63,6 +74,8 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     await pg.fill('#otp', '123456'); await pg.settle(700);
     const dn = await pg.evaluate(() => ({ flow: !!document.querySelector('#nbqflow'), open: NbqFlow.isOpen(), act: document.activeElement.tagName, sheet: !!document.querySelector('#sheet .sh-t') }));
     T('登录完成：整页关闭、没有输入框占着键盘、进新用户资料弹层', !dn.flow && !dn.open && dn.act !== 'INPUT' && dn.sheet, dn);
+    const ev = await pg.evaluate(() => ({ seq: __nf.join(','), flow: __nfFlow }));
+    T('事件：open → step → 返回 step → step → close，flow 名 login（埋点只听事件）', ev.seq === 'open:phone,step:otp,step:phone,step:otp,close:otp' && ev.flow === 'login', ev);
     T(`${tag}：无脚本错误`, !errs.length, errs); await ctx.close();
   }
   await b.close(); console.log(`nbqflow: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

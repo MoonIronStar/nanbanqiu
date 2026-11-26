@@ -1,9 +1,15 @@
 /* NbqFlow 全屏分步流程（#689，开关 NBQ_FLOW_LOGIN_ON）：流式布局从顶部排，不用 vh / 固定高度 / 固定按钮；键盘出来页面不用顶（弹层键盘 §九） */
-.nbqflow{position:fixed;inset:0;z-index:800;background:var(--bg,#fff);overflow-y:auto;overscroll-behavior:contain;padding:calc(var(--sb,0px) + 8px) 20px 24px}
+.nbqflow{position:fixed;inset:0;z-index:800;background:var(--bg,#fff);overflow-y:auto;overscroll-behavior:contain;padding:calc(var(--sb,0px) + 8px) 20px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column}
+.nf-bar{flex:0 0 auto}.nf-page{flex:1 0 auto;display:flex;flex-direction:column}.nf-body{flex:0 0 auto}
 .nf-bar{display:flex;align-items:center;justify-content:space-between;height:44px}
 .nf-b{width:44px;height:44px;font-size:24px;color:var(--mut);display:grid;place-items:center}
 .nf-dots{display:flex;gap:6px}.nf-dots i{width:6px;height:6px;border-radius:50%;background:var(--line)}.nf-dots i.on{background:var(--g);width:18px;border-radius:3px}
 .nf-body{padding-top:12px}.nf-body.busy{opacity:.85}
+/* 重心：品牌点 + 顶部留白（svh 不随键盘变；不支持 svh 的旧系统先用 px 兜底）。矮屏（≤700pt，如 SE / 8）不要这块，保证键盘起来后输入框和主按钮还在可视区 */
+.nf-head{margin:28px 0 14px;margin:clamp(8px,4svh,40px) 0 14px}.nf-ball{width:44px;height:44px;border-radius:50%;background:var(--gs);color:var(--g);display:grid;place-items:center}
+@media (max-height:700px){.nf-head{display:none}}
+/* 页脚：贴页面底部，内容短时落在最下面；键盘起来会盖住它（只放被盖住也无妨的说明），内容长时跟着滚 */
+.nf-foot{margin-top:auto;padding:24px 8px 4px;font-size:12.5px;line-height:1.6;color:var(--mut);text-align:center}
 .nf-t{font-size:26px;font-weight:700;line-height:1.25;margin:0 0 6px}
 .nf-s{font-size:14.5px;color:var(--mut);margin:0 0 18px}
 .nf-e{min-height:20px;margin-top:10px;font-size:14px;color:var(--red)}.nf-e:empty{min-height:0;margin:0}
