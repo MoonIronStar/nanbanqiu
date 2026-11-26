@@ -514,6 +514,21 @@ export const ROUTES = {
     if (!(['register_paused', 'maintenance', 'sms_paused', 'photos_paused'].includes(b.key) || (typeof b.key === 'string' && /^off_[a-z0-9_]{1,40}$/.test(b.key))) || typeof b.on !== 'boolean' || !reasonOk(b.reason)) return fail(bad(), 'switches_set');
     return authed(req, d, route, async db => { await db.query('select admin_set_switch($1, $2, $3)', [b.key, b.on, b.reason]); return { ok: true } }, b);
   } },
+  // 内部账号（#717 P2 步 2-2，方案 #732）：只有 owner（internal.mark）；列表只给昵称 / 编号 / 标记时间，不含手机号；标记 / 取消必须填理由，留痕
+  'GET /admin/api/internal': { name: 'internal', perm: 'internal.mark', run: (req, d, b, route) => authed(req, d, route, async db => ({ internal: (await db.query('select admin_list_internal() as j')).rows[0].j })) },
+  // 找人：昵称 / 编号（#12）/ 手机号后 4 位；结果只回编号、昵称、城市、是否已标记（手机号后 4 位只用来匹配，不回传）
+  'GET /admin/api/internal/find': { name: 'internal_find', perm: 'internal.mark', run: (req, d, b, route) => {
+    const q = (new URL(req.url).searchParams.get('q') || '').trim().slice(0, 40); if (!q) return fail(bad(), 'internal_find');
+    const no = /^#(\d{1,9})$/.exec(q), tail = /^\d{4}$/.test(q) ? '••• ' + q : null, like = '%' + q.replace(/[\\%_]/g, m => '\\' + m) + '%';
+    return authed(req, d, route, async db => ({ users: (await db.query(`select u.member_no::int as member_no, u.nickname, u.home_city as city, is_internal_user(u.id) as internal
+        from users u join admin_user_phone p on p.id = u.id
+       where u.nickname ilike $1 or ($2::bigint is not null and u.member_no = $2::bigint) or ($3::text is not null and p.phone_tail = $3)
+       order by u.member_no desc limit 20`, [like, no ? no[1] : null, tail])).rows }));
+  } },
+  'POST /admin/api/internal/set': { name: 'internal_set', perm: 'internal.mark', body: true, run: (req, d, b, route) => {
+    if (!/^\d{1,9}$/.test(String(b.no)) || typeof b.on !== 'boolean' || !reasonOk(b.reason)) return fail(bad(), 'internal_set');
+    return authed(req, d, route, async db => { await db.query('select admin_mark_internal($1, $2, $3)', [await userIdByNo(db, b.no), b.on, b.reason]); return { ok: true } }, b);
+  } },
   // 开放时通知我：导出还没通知的邮箱（个人信息：owner + 理由，留痕；响应不缓存）· 发完标记已通知
   'POST /admin/api/cities/waitlist': { name: 'cities_waitlist', perm: 'city.waitlist', body: true, run: (req, d, b, route) => {
     if (!cityOk(b.city) || !reasonOk(b.reason)) return fail(bad(), 'cities_waitlist');
