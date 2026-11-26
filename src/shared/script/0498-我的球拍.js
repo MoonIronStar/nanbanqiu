@@ -11,6 +11,8 @@
  *   老行（品牌对不上：brand_id 空、other_text / other_brand_text 皆空）照旧读 brand / series 列。
  *   埋点（字典 tests/spec/events_spec.md）：racket_picker_open / racket_brand_pick / racket_save（服务器保存成功后才发）/ racket_invalid；不记手写的文字。 */
 const NBQ_RACKETS_ON=nbqFF('NBQ_RACKETS_ON',(()=>{try{return localStorage.getItem('nbq_ff_rackets')!=='0'}catch(_){return true}})());
+// 手机端选拍弹层贴屏幕上方（11-27）；关 = 回到贴底。远程熄灭键 off_rk_top。守卫按行抽取，这一行必须单行、行尾不留注释
+const NBQ_RK_TOP_ON=nbqFF('NBQ_RK_TOP_ON',(()=>{try{return localStorage.getItem('nbq_ff_rk_top')!=='0'}catch(_){return true}})());
 const RK_MAX=3,RK_LEN=30;
 // 兜底列表：热门品牌 + 系列（只用文字，不发 id）。和种子一致；正常以服务器的品牌 → 系列库为准
 const RK_BRANDS=[['Wilson',['Pro Staff','Blade','Clash','Ultra','Burn','Shift']],['Babolat',['Pure Drive','Pure Aero','Pure Strike']],['Head',['Speed','Radical','Gravity','Prestige','Extreme','Boom']],
@@ -68,9 +70,9 @@ function rkCardHTML(uid){if(!NBQ_RACKETS_ON)return '';const u=USERS[uid],L=u&&!u
 const RK={i:0,mode:'add',brand:null,ser:null,q:'',other:'',view:null,touched:false,keepNick:null,curKey:null};
 const rkSheet=()=>typeof openSheet==='function';
 function rkShow(html){
-  const host=$(rkSheet()?'#sheet.show':'#mbg.show #modal'),pk=host&&host.querySelector('.rk-pk');
+  const host=$(rkSheet()?'#sheet.show':'#mbg.show #modal'),pk=host&&host.querySelector('.rk-pk:not(.ut-pk)');   // .rk-pk 类 UTR 弹层也在用，别劫持它
   if(pk){RK.hold=Math.max(RK.hold||0,pk.offsetHeight);pk.style.setProperty('--rk-h',RK.hold+'px');pk.innerHTML=html;return}   // 弹层已开着：原地换内容，不重建外壳；高度锁在见过的最大值，品牌页 ⇄ 输入页不上下跳、不闪
-  RK.hold=0;html=`<div class="rk-pk">${html}</div>`;if(rkSheet())openSheet(html);else openModal(`<div class="m-b">${html}</div>`,'sm')}
+  RK.hold=0;html=`<div class="rk-pk">${html}</div>`;if(rkSheet())openSheet(html,false,false,NBQ_RK_TOP_ON);else openModal(`<div class="m-b">${html}</div>`,'sm')}
 const rkHide=()=>{RK.view=null;if(rkSheet())closeSheet();else closeModal()};
 // 选拍弹层开着吗（看底板：手机端 #sheet 的 show 要下一帧才加，#sbg 是立刻加的）
 const rkOpen=()=>rkSheet()?!!(document.querySelector('#sbg.show')&&document.querySelector('#sheet .rk-pk')):!!(document.querySelector('#mbg.show')&&document.querySelector('#modal .rk-pk'));

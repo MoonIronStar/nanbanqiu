@@ -78,6 +78,12 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
     // —— 添加：一屏选完（品牌 chips + 系列 chips），点到系列就保存；没有保存按钮、没有昵称、没有说明句
     await open(1); const g0 = S.libGets;
     T(tag('点空槽 → 一屏：搜索框 + 4 个品牌 chips + 其他品牌；默认选中第一个品牌并直接显示它的系列；没有昵称 / 保存 / 说明句'), await pg.evaluate(() => !!document.querySelector('.rk-pk #rkQ') && document.querySelectorAll('#rkBr [data-a="rkBrand"]').length === 4 && !!document.querySelector('#rkBr [data-a="rkOther"]') && document.querySelector('#rkBr [data-a="rkBrand"]').getAttribute('aria-pressed') === 'true' && document.querySelectorAll('#rkLs [data-a="rkSeries"]').length === 3 && !document.querySelector('[data-a="rkBack"]') && !document.querySelector('#rkNick') && !document.querySelector('[data-a="rkSave"]') && !/所有球友可见|选品牌和系列/.test(document.querySelector('.rk-pk').textContent)));
+    if (!W) {   // 手机端：贴屏幕上方的浮卡（输入框始终在键盘上方，不靠 visualViewport 对位）。键盘是模拟的（.kb + --vvh），真机仍要看
+      T(tag('贴上方浮卡：选拍弹层是 .sheet.top，没有把手'), await pg.evaluate(() => { const s = document.getElementById('sheet'); return s.classList.contains('top') && s.classList.contains('show') && getComputedStyle(s.querySelector('.grab')).display === 'none' }));
+      const kb = await pg.evaluate(() => { const d = document.querySelector('.device'); d.classList.add('kb'); d.style.setProperty('--vvh', '508px'); return new Promise(r => setTimeout(() => { const s = document.getElementById('sheet').getBoundingClientRect(), q = document.getElementById('rkQ').getBoundingClientRect(), dv = d.getBoundingClientRect(); r({ sb: s.bottom, st: s.top, qt: q.top, qb: q.bottom, dt: dv.top, dh: dv.height }) }, 450)) });
+      T(tag('模拟键盘（可视区 508px）：弹层整块在可视区内、搜索框在键盘上方、外壳顶 = 0（没有顶部空区）'), kb.sb <= 508 && kb.st >= 0 && kb.qb <= 508 && kb.qt >= 0 && kb.dt === 0 && kb.dh === 508, kb);
+      await pg.evaluate(() => { const d = document.querySelector('.device'); d.classList.remove('kb'); d.style.removeProperty('--vvh') }); await pg.settle(450);
+    }
     T(tag('搜索框 16px（iOS 不放大）'), W || await pg.evaluate(() => parseFloat(getComputedStyle(document.getElementById('rkQ')).fontSize) >= 16));
     T(tag('品牌名当文字显示（无 img、脚本没执行）'), await pg.evaluate(() => !document.querySelector('.rk-pk img') && window.__rkx === undefined));
     await tap('[data-a="rkBrand"][data-b="Wilson"]'); await pg.settle(100);

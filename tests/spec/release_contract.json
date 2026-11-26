@@ -3,6 +3,7 @@
  "flags": {
   "NBQ_A2HS2_ON": false, "NBQ_INTRO_ON": true,
   "NBQ_RACKETS_ON": true,
+  "NBQ_RK_TOP_ON": true,
   "NBQ_UTR_ON": false,
   "NBQ_BUDDIES_ON": false,
   "NBQ_SB_PHOTOS_ON": true, "NBQ_SB_PHOTO_POST": true,
@@ -31,6 +32,7 @@
   "nbq_ff_intro",
   "nbq_ff_privwx",
   "nbq_ff_rackets",
+  "nbq_ff_rk_top",
   "nbq_ff_utr",
   "nbq_ho_back",
   "nbq_ho_done",
