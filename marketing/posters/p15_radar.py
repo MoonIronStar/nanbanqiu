@@ -57,7 +57,7 @@ def svg():
 {rings}<g filter="url(#bl14)" opacity=".7">{wedge}</g><g filter="url(#bl6)">{wedge}</g>
 {labs}{dots}
 <line x1="{cx}" y1="{cy}" x2="{ex:.0f}" y2="{ey:.0f}" stroke="url(#beam)" stroke-width="12" opacity=".55" filter="url(#bl6)"/><line x1="{cx}" y1="{cy}" x2="{ex:.0f}" y2="{ey:.0f}" stroke="url(#beam)" stroke-width="2.4" stroke-linecap="round"/>
-<g filter="url(#bl6)" opacity=".6">{waves}</g>{waves}
+
 <circle cx="{cx}" cy="{cy}" r="70" fill="#C6EA3D" opacity=".35" filter="url(#bl14)"/>
 {ball('rd',cx,cy,44,-22)}
 <g fill="#F7EBD6">
