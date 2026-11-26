@@ -16,7 +16,7 @@ const GAME_COLS = 'g.id, g.share_code, g.host_id, g.host_nickname, g.host_utr, g
 const GAME_FROM = 'api_game_cards g join games gg on gg.id = g.id';
 const ME_COLS = 'id, nickname, last_initial, member_no, utr, utr_estimated, avatar_kind, avatar_animal, avatar_color, card_theme, created_at';
 // 「我」的完整资料：基本列 + 性别 + 常去球场（user_clubs）。注册返回、GET /api/me 都用这个
-const ME_SEL = `${ME_COLS}, seal_roll, wechat_id, invite_from, (email is not null) as mail_set, email_prefs as mail_prefs, gender, pact_accepted_at, api_me_installed() as installed, coalesce((select array_agg(uc.venue_id order by uc.created_at) from user_clubs uc where uc.user_id = users.id), '{}') as club_ids`;
+const ME_SEL = `${ME_COLS}, seal_roll, wechat_id, invite_from, (email is not null) as mail_set, email_prefs as mail_prefs, gender, pact_accepted_at, api_me_installed() as installed, api_me_a2hs() as a2hs, coalesce((select array_agg(uc.venue_id order by uc.created_at) from user_clubs uc where uc.user_id = users.id), '{}') as club_ids`;
 
 // 登录令牌 → 球友 id（没有对应的球友 = 还没注册，返回 null）
 async function whoIs(request, { verify, db, session }) {
@@ -452,6 +452,10 @@ const ROUTES = {
   'POST /api/me/badges': (req, d, p) => act(req, d, p, async (q, b) => {
     const c = b.codes; if (!Array.isArray(c) || c.length > 20 || !c.every(x => typeof x === 'string' && x.length <= 20)) throw bad();
     await q('select api_badges_claim($1::text[])', [c]); return { ok: true } }),
+  // 添加到桌面提示状态（#307）：只收白名单事件，时间用服务器的；返回最新状态（和 GET /api/me 的 a2hs 同形）
+  'POST /api/me/a2hs': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (typeof b.event !== 'string' || b.event.length > 12) throw bad();
+    return (await one(q, 'select api_me_a2hs_put($1) as a', [b.event])).a }),
   'POST /api/me/badges/seen': (req, d, p) => act(req, d, p, async (q, b) => {
     if (typeof b.code !== 'string' || b.code.length > 20) throw bad();
     await q('select api_badge_seen($1)', [b.code]); return { ok: true } }),

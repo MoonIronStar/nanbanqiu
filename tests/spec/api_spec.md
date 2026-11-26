@@ -265,6 +265,11 @@
 - 写入：gender_changes 记录；gender_m2f_at
 - 事件：gender_set（前端，不记值）
 
+### POST /api/me/a2hs `{event}` · `api_me_a2hs_put(event)`；GET /api/me 的 `a2hs` · `api_me_a2hs()`
+- 读（随 /api/me）：`a2hs:{confirmed, claimed_at?, claim_ttl_days?, dismiss_count, last_dismissed_at?, passive_count, last_passive_at?}`，时间是毫秒；`confirmed` = 记过确认或有从主屏幕图标打开过的会话，只增不减
+- 写：event ∈ shown / dismiss / claim / ask_yes / ask_no / confirm，时间用服务器 now()，只改自己那一行；返回最新状态。event 不是文字 / 不在白名单 → 422 invalid；每小时 30 次，超了 429 `rate_limited`；没登录 → 401
+- 前台规则见 `src/pwa/script/0262`（`nbqA2hsDecide`）；事件：a2hs_suppressed（后续 PR 接入时登记）
+
 ### POST /api/me/pact · `api_pact_accept()`
 - 写入：pact_accepted_at = now()，pact_version = 1
 - 事件：pact_accept（前端）

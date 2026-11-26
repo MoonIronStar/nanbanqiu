@@ -110,6 +110,7 @@
   "POST /api/invites/:id/counter",
   "POST /api/invites/:id/decline",
   "POST /api/invites/:id/withdraw",
+  "POST /api/me/a2hs",
   "POST /api/me/badges",
   "POST /api/me/badges/seen",
   "POST /api/me/pact",
