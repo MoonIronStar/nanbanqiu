@@ -11,8 +11,8 @@ OUT = os.path.join(HERE, 'digest', 'osm_melb.json')
 CACHE = os.environ.get('OSM_TILE_CACHE', '/tmp/osm/tiles')
 TJ = 'https://tiles.openfreemap.org/planet'
 Z = 12
-BB = (144.80, -37.98, 145.34, -37.70)            # 下载范围
-KEEP = box(144.84, -37.96, 145.30, -37.72)       # 保留范围（海报只会用到这里）
+BB = (144.78, -38.12, 145.36, -37.58)            # 下载范围
+KEEP = box(144.82, -38.08, 145.32, -37.62)       # 保留范围
 ROADS = {'motorway': 'm', 'trunk': 't', 'primary': 'p', 'secondary': 's', 'tertiary': 'r', 'minor': 'n'}
 
 def tiles():
@@ -88,7 +88,7 @@ def build():
         u = unary_union(acc[k]).intersection(KEEP)
         try: u = linemerge(u) if u.geom_type.startswith('Multi') else u
         except Exception: pass
-        out[k] = lines(u, .00005 if k in 'mtp' else .00008, 0 if k in 'mtpsr' else .0007)
+        out[k] = lines(u, .00006 if k in 'mtp' else .0001, 0 if k in 'mtpsr' else .0011)
     seen, pl = [], []
     for nm, cl, rk, lng, lat in sorted(acc['places'], key=lambda p: (p[1] != 'city', p[2])):
         if KEEP.contains(box(lng, lat, lng, lat)) and not any(math.hypot(lng - a, lat - b) < .02 for a, b in seen):
