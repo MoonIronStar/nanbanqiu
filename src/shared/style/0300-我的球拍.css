@@ -1,6 +1,6 @@
 /* 我的球拍（#60 / #389）：只有「品牌 · 系列」两个信息，只用字——没有头像框、没有说明句。
    个人页：一组行（系列是主角 15px，品牌在下面一行小字；第一行系列名旁一个「主力」小胶囊），右侧固定一列放箭头（竖着对齐），分割线从文字起点缩进；标题右侧「2/3」；没满三把时末尾一行「添加球拍」。
-   弹层：品牌 → 系列两步列表，点到系列就保存；其他品牌 / 其他系列才出现一个输入框。 */
+   弹层：一屏选完（品牌 chips + 系列 chips），点到系列就保存；其他品牌 / 其他系列才出现一个输入框。 */
 .rk-h{display:inline-flex;align-items:center;gap:8px}
 .rk-hi{width:16px;height:16px;color:var(--g);flex:none}
 .rk{display:flex;flex-direction:column}
@@ -31,7 +31,7 @@
 .rk-pk{display:flex;flex-direction:column;max-height:min(82dvh,calc(var(--vvh,100dvh) - var(--sb,0px) - var(--wx,0px) - var(--shgap,56px) - 45px - var(--hb,0px)))}   /* 45px = 弹层上下内边距 + 把手 */
 .sheet:has(.rk-pk){overflow:hidden}
 .rk-hd{flex:none;display:flex;align-items:center;justify-content:space-between;min-height:44px}
-.rk-tt{flex:1;min-width:0;text-align:center;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-tt{flex:1;min-width:0;text-align:center;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rk-bk{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;background:none;color:var(--g)}
 button.rk-bk::before{content:"";display:block;width:10px;height:10px;margin-left:4px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
 .rk-q{flex:none;width:100%;margin:4px 0 12px;font-size:17px}
@@ -44,6 +44,22 @@ button.rk-bk::before{content:"";display:block;width:10px;height:10px;margin-left
 .rk-li[disabled]{color:var(--mut);cursor:default}.rk-li[disabled]:active{background:none}
 .rk-li.oth{color:var(--ink2)}.rk-li.danger{color:var(--red)}
 .rk-ck{flex:none;display:block;width:6px;height:12px;margin:0 6px 0 0;border-right:2px solid var(--g);border-bottom:2px solid var(--g);transform:rotate(45deg)}
+/* 一屏选完：下半块（.rk-bd）基准高度 300px（= 品牌一行 + 系列区），换品牌、打字搜索弹层都不跳；空间不够时自己缩 */
+.rk-bd{flex:1 1 300px;min-height:0;display:flex;flex-direction:column}
+.rk-bd .rk-sc{flex:1 1 0}
+.rk-bc{flex:none;display:flex;gap:8px;margin:0 -20px 16px;padding:0 20px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}   /* 品牌一行横滑（Instagram / Threads 的筛选条）：两边出血，最后一个露半截 = 能滑 */
+.rk-bc::-webkit-scrollbar{display:none}
+.rk-bc .rk-ch{flex:none}
+.rk-sl{margin:0 2px 8px;font-size:12px;font-weight:600;color:var(--mut)}
+.rk-cg{display:flex;flex-wrap:wrap;gap:8px}
+.rk-ch{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border:1px solid transparent;border-radius:999px;background:var(--bg);font:inherit;font-size:15px;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rk-ch:active{background:var(--line);transform:scale(.97)}
+.rk-ch.busy{background:var(--g);color:#fff;opacity:1}   /* 点下去先变绿：不用等服务器，当场知道点中了 */
+.rk-ch.on{background:var(--g);color:#fff;font-weight:600}
+.rk-ch.ds{border:1px dashed var(--dim);background:none;color:var(--ink2)}
+.rk-ch small{font-size:11px;color:var(--mut)}
+.rk-ch[disabled]{color:var(--mut);cursor:default}.rk-ch[disabled]:active{background:var(--bg)}
+.rk-ch:focus-visible{outline:2px solid var(--g);outline-offset:2px}
 .rk-hero{padding:4px 0 16px;text-align:center}
 .rk-ht{display:block;font-size:20px;font-weight:700;letter-spacing:-.01em;word-break:break-word}
 .rk-hero .rk-br{margin:0 0 4px}
@@ -51,9 +67,10 @@ button.rk-bk::before{content:"";display:block;width:10px;height:10px;margin-left
 .rk-err{min-height:20px;margin:8px 4px 0;font-size:13px;color:var(--red)}
 .rk-ft{flex:none;padding-top:12px}
 .rk-save[disabled]{opacity:.45}
-.rk-pk.busy{pointer-events:none}.rk-pk.busy .rk-li:not(.busy){opacity:.45}
+.rk-pk.busy{pointer-events:none}.rk-pk.busy .rk-li:not(.busy),.rk-pk.busy .rk-ch:not(.busy){opacity:.45}
 /* 别人球员卡弹层里的球拍一行（#60 PR-C）：弹层底色深浅不一，只用 currentColor + 透明度 */
 .rk-pc{display:flex;align-items:flex-start;gap:12px;margin:16px 0 0;font-size:15px;line-height:1.4;text-align:left}.rk-pc .rk-h{flex:none;opacity:.7}
 .rk-pl{display:flex;flex-direction:column;gap:4px;min-width:0}.rk-pi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.rk-pi em{margin-right:8px;font-style:normal;font-size:11px;font-weight:500;opacity:.65}
 .rk .rk-row,.rk-li{transition:background .12s}
-@media (prefers-reduced-motion:reduce){.rk .rk-row,.rk-li{transition:none}}
+.rk-ch{transition:background .12s,color .12s,transform .12s}
+@media (prefers-reduced-motion:reduce){.rk .rk-row,.rk-li,.rk-ch{transition:none}.rk-ch:active{transform:none}}
