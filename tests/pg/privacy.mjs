@@ -144,6 +144,8 @@ try {
   const adm = (await one(`insert into admin_users(email,name,role,password_hash,totp_secret) values ('o@x.com','O','owner','h','t') returning id`)).id;
   await q(`insert into admin_audit_log(admin_id,action,at) values ($1,'old',now()-interval '25 months'),($1,'new',now()-interval '23 months')`, [adm]);
   r = await q(`delete from admin_audit_log where action='old'`).then(() => ({ ok: true }), e => ({ ok: false, err: e.message })); T('平时不能删操作日志（即使很旧）', !r.ok, r);
+  // #745：运行记录也要有保存期限（job_runs 30 天，每晚任务清；pg_cron 自带的运行历史 7 天，由 schema.sql 末尾的 pg_cron 登记清，测试库没装 pg_cron，只查登记语句在不在）
+  await q(`insert into job_runs(job, started_at, finished_at, rows, ok) values ('zz_old', now()-interval '31 days', now()-interval '31 days', 0, true), ('zz_new', now()-interval '29 days', now()-interval '29 days', 0, true)`);
   r = await svc(`select job_nightly()`); T('每晚任务（含保存期限）运行', r.ok, r);
   T('原始事件 / 会话 / 分享打开：25 个月前的删，之内的留', !(await one(`select 1 x from events where anon_id='old'`)) && !!(await one(`select 1 x from events where anon_id='mid'`))
     && !(await one(`select 1 x from sessions where session_id='so'`)) && !!(await one(`select 1 x from sessions where session_id='sm'`)) && !(await one(`select 1 x from link_visits where visitor_id='old'`)) && !!(await one(`select 1 x from link_visits where visitor_id='mid'`)));
@@ -152,6 +154,8 @@ try {
   T('已处理举报 2 年后删说明；未处理的不动', (await one(`select note from reports where id=$1`, [rpOld])).note === '（已过保存期限，说明已删除）' && (await one(`select note from reports where id=$1`, [rpOpen])).note === '还没处理');
   T('后台操作日志 2 年', (await q(`select action from admin_audit_log`)).rows.map(x => x.action).join() === 'new');
   r = await q(`delete from admin_audit_log`).then(() => ({ ok: true }), e => ({ ok: false, err: e.message })); T('任务结束后又不能删', !r.ok, r);
+  T('运行记录 job_runs：30 天前的删，之内的留', !(await one(`select 1 x from job_runs where job='zz_old'`)) && !!(await one(`select 1 x from job_runs where job='zz_new'`)));
+  T('pg_cron 运行历史 7 天：schema.sql 登记了每晚清理（#745）', /cron\.schedule\('nbq_cron_history', '20 16 \* \* \*', \$q\$delete from cron\.job_run_details where end_time < now\(\) - interval '7 days'\$q\$\)/.test(fs.readFileSync(path.join(DIR, 'schema.sql'), 'utf8')));
   T('记了 job_runs', !!(await one(`select 1 x from job_runs where job='retention'`)));
   r = await call(A, `select job_retention()`); T('前台不能跑保存期限任务', !r.ok && /permission denied/.test(r.err), r);
 } catch (e) { fail++; console.log('FAIL 异常 ' + (e.stack || e)) }
