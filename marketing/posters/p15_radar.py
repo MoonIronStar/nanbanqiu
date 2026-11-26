@@ -48,7 +48,7 @@ def svg():
     from footer_qr import qr_svg
     qs=116; qx=578; qy=1160; ink='#B5D3BF'; ty=qy+qs+30
     ribbon=f'<g>{qr_svg(qx,qy,qs,ink=ink,hole=None)}<circle cx="{qx+6}" cy="{ty-5.5}" r="6" fill="#C6EA3D" stroke="{ink}" stroke-opacity=".55" stroke-width="1.2"/><text x="{qx+19}" y="{ty}" textLength="{qs-19}" lengthAdjust="spacing" font-family="{SANS}" font-weight="600" font-size="15.5" fill="{ink}" opacity=".92">扫码加入球局</text></g>'
-    lockup=f'<text x="84" y="86" font-family="{SANS}" font-size="21" font-weight="500" letter-spacing="4" fill="#F7EBD6" opacity=".92">南伴球<tspan dx="16">www.NanBanQiu.app</tspan></text><line x1="84" y1="106" x2="454" y2="106" stroke="#F7EBD6" stroke-opacity=".26" stroke-width="1"/>'
+    lockup=f'<text x="84" y="86" font-family="{SANS}" font-size="21" font-weight="500" letter-spacing="4" fill="#F7EBD6" opacity=".92">南伴球<tspan dx="16">www.NanBanQiu.app</tspan></text><line x1="84" y1="106" x2="466" y2="106" stroke="#F7EBD6" stroke-opacity=".26" stroke-width="1"/>'
     body=f'''
 <defs>
 <radialGradient id="bg15" cx="50%" cy="58%" r="75%"><stop offset="0" stop-color="#14503a"/><stop offset="1" stop-color="#040F0A"/></radialGradient>
