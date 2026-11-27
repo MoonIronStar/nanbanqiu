@@ -78,7 +78,7 @@ function nbqIntroStart(el){
   el.addEventListener('pointerenter',()=>{NBQ_INTRO.hover=true});el.addEventListener('pointerleave',()=>{NBQ_INTRO.hover=false});
   const go=()=>{if(NBQ_INTRO.state!=='show'||!el.isConnected)return;if(!NBQ_INTRO.force)nbqIntroMark();nbqIntroPlay(el)};   // 页面可见时才开始并记当天额度
   if(document.hidden){const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);go()}};document.addEventListener('visibilitychange',f)}else go()}
-function nbqIntroHTML(){const city=typeof CITY!=='undefined'&&CITY.zh?CITY.zh:'';
+function nbqIntroHTML(){
   return `<section class="nbq-intro" id="nbqIntro" aria-label="南伴球"><div class="ni-wrap"><div class="ni-box">
   <div class="ni-scene" aria-hidden="true"><svg viewBox="0 0 300 170" preserveAspectRatio="xMaxYMid meet"><defs>
    <radialGradient id="niGl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF4C8" stop-opacity=".72"/><stop offset=".5" stop-color="#FFF4C8" stop-opacity=".22"/><stop offset="1" stop-color="#FFF4C8" stop-opacity="0"/></radialGradient>
@@ -97,7 +97,7 @@ function nbqIntroHTML(){const city=typeof CITY!=='undefined'&&CITY.zh?CITY.zh:''
     <g clip-path="url(#niBc)"><g id="niBSpin" fill="none" stroke-linecap="round"><path d="M-12.2 -4.5C-4.5 -1.5 -4.5 6.5 -8 10.3M12.2 4.5C4.5 1.5 4.5 -6.5 8 -10.3" stroke="#5B7400" stroke-opacity=".35" stroke-width="2" transform="translate(.4 .5)"/><path d="M-12.2 -4.5C-4.5 -1.5 -4.5 6.5 -8 10.3M12.2 4.5C4.5 1.5 4.5 -6.5 8 -10.3" stroke="#F7FBE6" stroke-width="1.5"/></g></g>
     <circle r="13" fill="url(#niBs)"/><circle r="13" fill="url(#niBl)" filter="url(#niFz)" opacity=".45"/><ellipse cx="-4.6" cy="-5.6" rx="3.3" ry="1.9" transform="rotate(-35 -4.6 -5.6)" fill="#fff" opacity=".42"/></g></g></g></g></svg></div>
   <button class="ni-x" data-a="introX" aria-label="知道了，关闭"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
-  <div class="ni-txt"><div class="ni-eb" id="niEb">${esc(city)}华人网球约局</div><h2><span class="ni-ln"><span id="niH">挑一场，<em>加入。</em></span></span></h2></div></div></div></section>`}
+  <div class="ni-txt"><div class="ni-eb" id="niEb">附近有局，随时开打</div><h2><span class="ni-ln"><span id="niH">挑一场，<em>加入。</em></span></span></h2></div></div></div></section>`}
 // 两端在渲染首页时调用：here = 现在是不是首页
 function nbqIntroSync(host,here){if(!host)return;const el=host.querySelector('#nbqIntro');
   if(here&&nbqIntroShowing()){if(!el){host.innerHTML=nbqIntroHTML();nbqIntroStart(host.querySelector('#nbqIntro'))}}

@@ -43,7 +43,7 @@ const FLAG = () => { try { localStorage.setItem('nbq_ff_intro', '1') } catch (_)
     p = await open();
     const st = await p.evaluate(() => ({ me: typeof ME !== 'undefined' && !!ME, txt: (document.getElementById('nbqIntro') || {}).innerText || '' }));
     T(f + ' 第一次来、没登录：显示引导条', await has(p), st);
-    T(f + ' 文案：城市名 + 一句话引导', /墨尔本华人网球约局/.test(st.txt) && /挑一场，加入。/.test(st.txt), st.txt);
+    T(f + ' 文案：小标题 + 一句话引导', /附近有局，随时开打/.test(st.txt) && /挑一场，加入。/.test(st.txt), st.txt);
     if (!W) T(f + ' 引导条在的时候不弹位置授权', !(await locAsk(p)));
     const r0 = await seen(p); T(f + ' 显示时就记下今天这一端的额度', !!r0 && r0.v === 2 && r0.days[SURF] === await today(p) && r0.n === 1 && !r0.days[OTHER], r0);
     await p.click('#nbqIntro [data-a="introX"]'); await p.settle(600);
