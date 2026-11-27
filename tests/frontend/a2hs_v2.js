@@ -139,5 +139,12 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   await s.pg.evaluate(() => { openA2HS(); }); await s.pg.settle(400); await s.click('#sbg');
   T('⑫ 非拦截入口：下滑 / 点遮罩 = 以后再说（挂了处理函数、弹层收起、不记「我已添加」）', await s.pg.evaluate(() => !document.querySelector('#sheet').classList.contains('show') && !localStorage.getItem('nbq_a2hs_ok')), await s.txt());
   await s.ctx.close();
+
+  // ⑬ iOS 26：「添加到主屏幕」页多了「作为网页 App 打开」开关（关掉 = 书签，点开还在 Safari、收不到推送）：演示里画出来并圈住；老版本 iOS 没有这个开关，不画（免得困惑）
+  for (const [v, want] of [['26.0', true], ['26.1', true], ['18.0', false], ['17.5', false]]) {
+    s = await mk(IOS + 'Version/' + v + ' Mobile/15E148 Safari/604.1', true); await s.open();
+    const w = await s.pg.evaluate(() => { const e = document.querySelector('.a2d-wa'); return { has: !!e, txt: e ? e.innerText : '', on: e ? getComputedStyle(e.querySelector('.pd-tg i')).transform !== 'none' : false, inDlg: e ? !!e.closest('.a2d-dlg') : false } });
+    T(`⑬ Safari ${v}：${want ? '演示第三步有「作为网页 App 打开」且是打开的' : '没有这个开关'}`, want ? w.has && /作为网页 App 打开/.test(w.txt) && w.on && w.inDlg : !w.has, w);
+    await s.ctx.close() }
   await b.close(); console.log(`a2hs_v2: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1) });
