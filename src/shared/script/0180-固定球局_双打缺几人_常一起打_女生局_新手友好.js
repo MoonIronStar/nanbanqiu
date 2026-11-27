@@ -96,7 +96,7 @@ function ngVenueList(){return vpList('ng',NG)}
 function ngVenueListOld(){const q=NG.q.trim().toLowerCase(),shown=ngVenues(),ref=VEN[(ME.home_club_ids||[])[0]]||LOC;
   let vs=Object.values(VEN).filter(v=>!v.custom&&!shown.includes(v.id)&&(!q||(v.name+' '+v.short+' '+v.suburb).toLowerCase().includes(q))).sort((a,b)=>km(ref,a)-km(ref,b)).slice(0,12);
   const exact=q&&Object.values(VEN).some(v=>v.name.toLowerCase()===q||v.short.toLowerCase()===q);
-  return vs.map(v=>`<button data-ng="pickVen" data-v="${v.id}">${esc(v.short||v.name)}<small>${surfTxt(v)} · ${km(ref,v).toFixed(1)} km</small></button>`).join('')
+  return vs.map(v=>`<button data-ng="pickVen" data-v="${v.id}">${esc(venLabel(v))}<small>${surfTxt(v)} · ${km(ref,v).toFixed(1)} km</small></button>`).join('')
     +(q&&!exact?`<button data-ng="customVen">使用「${esc(NG.q.trim())}」<small>自己填写的场地</small></button>`:'')||'<span class="iv-hint">没有找到，换个关键词</span>'}
 /* 「想对球友说的」：点一下加上一句最常用、最让人安心的话，再点一次去掉；也可以自己写 */
 const NOTE_Q=['场地已订好','我带新球','灯光费 AA','新手也欢迎','会提前 10 分钟到','打完有空一起吃饭'];
@@ -115,7 +115,7 @@ function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';
     <div class="iv-seg">${DURS.map(m=>`<button data-ng="dur" data-v="${m}" class="${f.dur===m?'on':''}">${durLbl(m)}</button>`).join('')}</div>
     <div class="iv-sum"><b>${esc(dayTxt(f.o))}</b><span>${f.t} – ${fromMin(toMin(f.t)+f.dur)}</span></div>
     <div class="iv-l">在哪打</div>
-    <div class="iv-chips">${ngVenues().map(v=>`<button data-ng="ven" data-v="${v}" class="${f.venue_id===v?'on':''}">${esc(venTxt(v))}<small>${VEN[v].pending?'待核实':surfTxt(VEN[v])}</small></button>`).join('')}<button data-ng="more" class="${f.search?'on2':''}">其他场地</button></div>
+    <div class="iv-chips">${ngVenues().map(v=>`<button data-ng="ven" data-v="${v}" class="${f.venue_id===v?'on':''}">${esc(venLabel(VEN[v]))}<small>${VEN[v].pending?'待核实':surfTxt(VEN[v])}</small></button>`).join('')}<button data-ng="more" class="${f.search?'on2':''}">其他场地</button></div>
     ${f.search||f.adding?vpHTML('ng',f):''}
     <div class="iv-l">玩法</div>
     <div class="iv-seg">${['singles','doubles','rally'].map(k=>`<button data-ng="type" data-v="${k}" class="${f.type===k?'on':''}">${TYPE[k]}</button>`).join('')}</div>
@@ -219,7 +219,7 @@ function vpLocate(done){const bad=m=>{toast(m);done(false)};
     r=>bad(r==='nogeo'||r==='far'?geoWhy(r):r==='denied'?'没获得位置权限，先按「'+LOC.label+'」附近排':'暂时获取不到位置，先按「'+LOC.label+'」附近排'))}
 function vpList(a,f,theirs=[]){const q=(f.q||'').trim().toLowerCase(),pool=Object.values(VEN).filter(v=>!v.custom||v.owner===ME.id);
   // 每一行只显示两样：左边球场名，右边所在的区
-  const row=v=>`<button class="vp-row${f.venue_id===v.id?' on':''}" data-${a}="pickVen" data-v="${v.id}"><span class="vp-t"><b>${esc(v.short)}</b></span><em>${esc(v.suburb)}${vpKm(v)==null?'':' · '+vpFmt(vpKm(v))}</em></button>`;
+  const row=v=>`<button class="vp-row${f.venue_id===v.id?' on':''}" data-${a}="pickVen" data-v="${v.id}"><span class="vp-t"><b>${esc(venLabel(v))}</b></span><em>${esc(v.suburb)}${vpKm(v)==null?'':' · '+vpFmt(vpKm(v))}</em></button>`;
   const locRow=vpHere()&&LOC.source==='gps'?'':`<button class="vp-row vp-new" data-${a}="vpLocate"${f.locating?' disabled':''}><span class="vp-t"><b>${f.locating?'定位中…':'使用当前位置'}</b></span><em>${vpHere()?'现按 '+esc(LOC.label):'看离你最近的球场'}</em></button>`;
   const addRow=`<button class="vp-row vp-new" data-${a}="addVen"><span class="vp-t"><b>＋ 添加球场</b></span><em>${q?'没找到':'列表里没有'}</em></button>`;
   if(q){const vs=venQuery(pool,f.q,{km:vpKm,limit:8}).map(h=>h.v);   // 搜索规则全在 0186-球场搜索.js（别名 / 缩写 / 拼写统一 / 歧义），这里不再自己匹配

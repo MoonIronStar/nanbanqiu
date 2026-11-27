@@ -47,6 +47,12 @@ T('泛词「tc」「tennis centre」：不报错，只给前几家（按距离�
 T('泛词不抢缩写：搜「ntc」不会因为含「tc」就出一堆 TC', JSON.stringify(names('ntc')) === JSON.stringify(['NTC', 'Tennis World']));
 T('邮编直搜：3004 / 3146 走 venQuery', (() => { const p = [{ short: 'A TC', name: 'A Tennis Club', suburb: 'X', pc: '3004' }, { short: 'B TC', name: 'B Tennis Club', suburb: 'Y', pc: '3146' }]; return query(p, '3004').map(h => h.v.short).join() === 'A TC' && query(p, '3146').map(h => h.v.short).join() === 'B TC' })());
 
+// ---------- 列表显示名（所有者 11-27）：NTC / Tennis World 显示全名，其余显示简称 ----------
+{ const label = E('venLabel');
+  T('列表显示名：NTC 显示官方全名', label(NTC) === 'National Tennis Centre (Tennis World)', label(NTC));
+  T('列表显示名：Tennis World 显示全名', label(TW) === 'Tennis World Melbourne Olympic Park (NTC)', label(TW));
+  T('列表显示名：其他球场仍是简称', POOL.filter(v => v !== NTC && v !== TW).every(v => label(v) === v.short)); }
+
 // ---------- ② 数据体检：别名 / 简称撞车 ----------
 const own = v => E('venEntry')(v).vs;   // 每个球场的所有叫法
 T('每个球场用自己的简称搜，都能在结果里找到自己，且完全相等', POOL.every(v => S(v.short, { limit: 20 }).some(h => h.v === v && h.tier === 0)), POOL.filter(v => !S(v.short, { limit: 20 }).some(h => h.v === v && h.tier === 0)).map(v => v.short));

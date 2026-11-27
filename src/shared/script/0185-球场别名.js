@@ -13,3 +13,5 @@ const VEN_ALIAS=[
     {t:'National Tennis Centre',k:'alias'},
     {t:'国家网球中心',k:'zh'}]}
 ];
+// 选球场列表里显示全名（不是简称）的球场，键同上（简称|区）。所有者 11-27：这两家名字太像，列表里必须一眼分清；其余球场仍显示简称。
+const VEN_SHOW_FULL=['NTC|Melbourne CBD','Tennis World|Melbourne CBD'];
