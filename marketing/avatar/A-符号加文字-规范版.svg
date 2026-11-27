@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 2048" width="2048" height="2048">
+<rect width="2048" height="2048" fill="#0B3B2A"/>
+<g transform="translate(618.34 390.00) scale(8.3212)">
+<mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="#fff"/><circle cx="67" cy="66" r="19.7" fill="#000"/><path d="M-17.39 -19.32 C-7.80 -8.84 -7.80 8.84 -17.39 19.32M17.39 -19.32 C7.80 -8.84 7.80 8.84 17.39 19.32" transform="translate(40 40) rotate(-22)" stroke="#000" stroke-width="3.64" stroke-linecap="round" fill="none"/></mask>
+<mask id="b" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="#fff"/><path d="M-11.04 -12.26 C-4.95 -5.61 -4.95 5.61 -11.04 12.26M11.04 -12.26 C4.95 -5.61 4.95 5.61 11.04 12.26" transform="translate(67 66) rotate(28)" stroke="#000" stroke-width="2.31" stroke-linecap="round" fill="none"/></mask>
+<circle cx="40" cy="40" r="26" fill="#C6EA3D" mask="url(#a)"/><circle cx="67" cy="66" r="16.5" fill="#C6EA3D" mask="url(#b)"/></g>
+<text x="1062.3" y="1523.5" text-anchor="middle" font-family="'Noto Sans CJK SC',sans-serif" font-weight="700" font-size="319.1" letter-spacing="76.6" fill="#FFFFFF">南伴球</text></svg>
