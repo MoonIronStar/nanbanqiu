@@ -8,7 +8,7 @@
 const NBQ_A2HS2_ON=nbqFF('NBQ_A2HS2_ON',(()=>{try{return localStorage.getItem('nbq_ff_a2hs2')!=='0'}catch(_){return true}})());
 const a2hsV2=()=>NBQ_A2HS2_ON&&/^ios_|^inapp$/.test(a2hsKind());
 const A2V={k:'how',gate:false};
-const A2V_STEPS=['点「≡」或「分享」','点「添加到主屏幕」','点「添加」'];
+const A2V_STEPS=['点「≡」或「分享」','点「添加到主屏幕」'];   // 11-27 两步（所有者：第三步「点添加」多余）；演示里后半段仍会滑出「添加」页，算在第二步里
 // iOS 26 的「添加到主屏幕」页多了「作为网页 App 打开」开关：关掉就只是个书签（点开还在 Safari 里、收不到推送；长按图标会看到「删除书签」）。iOS 26 的 Safari UA 里系统版本被冻结，只能看 Version/26+
 const a2vIos26=()=>{const m=/Version\/(\d+)/.exec(navigator.userAgent||'');return /iPhone|iPad/.test(navigator.userAgent||'')&&!!m&&+m[1]>=26};
 const a2vSvg=d=>`<svg viewBox="0 0 24 24">${d}</svg>`;
