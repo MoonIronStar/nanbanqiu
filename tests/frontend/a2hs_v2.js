@@ -31,7 +31,7 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   let t = await s.txt();
   T('① 第一屏：新标题和副标题', /比下载 App 更简单/.test(t) && !/把南伴球放到桌面/.test(t), t.slice(0, 120));
   T('① 第一屏：三个好处（不用下载 / 球友回复 / 不错过球局），不再有「一点就开」', /不用下载/.test(t) && /有人回复，马上提醒/.test(t) && /附近球局，一眼看到/.test(t) && !/一点就开/.test(t), t);
-  T('① 第一屏：主按钮「放到桌面」，下面是「以后再说」；没有旧的三行步骤，用的是真图标', await s.pg.evaluate(() => !!document.querySelector('[data-a="a2hsNext"]') && !!document.querySelector('[data-a="close"]') && !document.querySelector('.a2s') && document.querySelector('.a2v-ic').getAttribute('src') === '/icons/icon-180.png'));
+  T('① 第一屏：主按钮「放到桌面」，下面是「以后再说」；没有旧的三行步骤，用的是真图标', await s.pg.evaluate(() => !!document.querySelector('[data-a="a2hsNext"]') && !!document.querySelector('[data-a="a2hsLater"]') && !document.querySelector('.a2s') && document.querySelector('.a2v-ic').getAttribute('src') === '/icons/icon-180.png'));
   T('⑤ 打开时埋点 a2hs_open 一次、hoGuide 调用一次', await s.pg.evaluate(() => window.__tr.filter(x => x === 'a2hs_open').length === 1 && window.__hg === 1), await s.pg.evaluate(() => [window.__tr, window.__hg]));
   await s.click('[data-a="a2hsNext"]'); t = await s.txt();
   T('① 第二屏：「三步，放到桌面」，三个步骤文字、演示；没有「我已添加」按钮', /三步，放到桌面/.test(t) && /点「≡」，选「分享」/.test(t) && /往上滑，点「添加到主屏幕」/.test(t) && /点右上角的「添加」/.test(t) && !/我已添加/.test(t) && await s.pg.evaluate(() => !!document.querySelector('.a2d') && document.querySelectorAll('.a2v-c li').length === 3 && !document.querySelector('.a2v-c ~ .btn, .a2d ~ .btn')), t);
@@ -74,7 +74,7 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   T('① 没有脚本错误', s.errs.length === 0, s.errs); await s.ctx.close();
 
   // ③ 「以后再说」不记「我已添加」
-  s = await mk(UAS.ios_safari, true); await s.open(); await s.click('[data-a="close"]');
+  s = await mk(UAS.ios_safari, true); await s.open(); await s.click('[data-a="a2hsLater"]');
   T('③ 点「以后再说」：弹层收起，不记「我已添加」', await s.pg.evaluate(() => !localStorage.getItem('nbq_a2hs_ok') && !document.querySelector('#sheet').classList.contains('show')));
   await s.ctx.close();
 

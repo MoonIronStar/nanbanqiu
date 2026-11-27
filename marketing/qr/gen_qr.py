@@ -1,7 +1,7 @@
 """南伴球二维码多样式生成：python3 marketing/qr/gen_qr.py  （依赖 qrcode、Pillow）"""
 import math, os, qrcode
 from PIL import Image, ImageDraw, ImageChops
-URL = "https://www.banbanqiu.app"
+URL = "https://www.nanbanqiu.app"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ICON = os.path.join(HERE, "../../icons/icon-512.png")
 G1, G2 = (30,126,89), (14,81,57)   # logo 渐变深绿
@@ -142,7 +142,7 @@ def text_overlay(im):
     t="南伴球"; w=d.textlength(t,font=f1); d.text(((W-w)/2,int(H*.045)),t,font=f1,fill=CREAM)
     t2="扫码打开 · 墨尔本华人网球约局"; w=d.textlength(t2,font=f2); y=int(H*.20+W*.80+W*.05)
     d.text(((W-w)/2,y),t2,font=f2,fill=LIME)
-    t3="www.banbanqiu.app"; f3=ImageFont.truetype(fp,int(W*.032)); w=d.textlength(t3,font=f3)
+    t3="www.nanbanqiu.app"; f3=ImageFont.truetype(fp,int(W*.032)); w=d.textlength(t3,font=f3)
     d.text(((W-w)/2,y+int(W*.065)),t3,font=f3,fill=CREAM)
     return im
 out=HERE

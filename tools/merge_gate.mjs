@@ -16,7 +16,7 @@ export function evaluate(f) {
   r.push(f.state === 'open' && f.base === 'main' ? ok('open', `PR 打开着，目标 main（${s7}）`) : no('open', `PR 状态 ${f.state} / 目标 ${f.base}`));
   r.push(f.ff === 'ff' ? ok('ff', '可以快进') : f.ff === 'relaxed' ? ok('ff', `main 前进了，但${f.ffWhy}（放宽）`) : no('ff', `不能快进：${f.ffWhy || 'main 有 PR 之外的新提交'}`));
   for (const w of ['tests-fast', 'tests']) {
-    if (f.docsOnly) r.push(ok(w, `${w}：只改了 *.md，不需要运行记录`));
+    if (f.docsOnly) r.push(ok(w, `${w}：只改文档 / 图片等不触发测试的文件，不需要运行记录`));
     else r.push(f.ci?.[w] === 'success' ? ok(w, `${w} 通过`) : no(w, `${w}：${f.ci?.[w] ?? '这个提交还没有运行记录'}`));
   }
   r.push(!f.otherFail ? ok('others', '其他 PR 检查没有红的') : no('others', `其他检查红了：${f.otherFail}`));
@@ -45,7 +45,9 @@ export function gather(N) {
   if (!isAnc) { const d = sh('bash', ['tools/merge_drift.sh', sha]); ffWhy = (d.stdout + d.stderr).trim(); ff = d.status === 0 ? 'relaxed' : 'no' }
   const base = git('merge-base', 'origin/main', sha).stdout.trim() || 'origin/main';
   const files = git('diff', '--name-only', base, sha).stdout.split('\n').filter(Boolean);
-  const docsOnly = files.length > 0 && files.every(x => /\.md$/.test(x));
+  // 11-26：不只 *.md——没有任何文件命中 tests 的 paths（文档 + 图片等）也不需要运行记录；正则与 gate.sh 的 TESTS_RE 等价
+  const TESTS_RE = /^(src\/.*|.*\.(html|js|mjs|cjs|sql|py|json|jsonc|sh)|manifest\.webmanifest|tests\/.*|\.github\/(workflows|actions)\/.*|\.githooks\/.*|\.gitattributes|vendor\/.*)$/;
+  const docsOnly = files.length > 0 && !files.filter(x => !x.startsWith('marketing/icons/')).some(x => TESTS_RE.test(x));
   const runs = JSON.parse(gh(`repos/${R}/actions/runs?head_sha=${sha}&per_page=50`)).workflow_runs;
   const ci = {};
   for (const w of ['tests-fast', 'tests']) {

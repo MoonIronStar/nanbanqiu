@@ -6,7 +6,7 @@
 # 核对：① PR 打开着、目标是 main；② main 是 PR 提交的祖先（能快进；不能就先 rebase 到最新 main 再推，等测试重跑）；
 #   ③ 这个提交的 tests-fast、tests 都通过（没跑完 / 失败 / 取消都不行）；
 #   ④ 动到了 schema.sql 或 server/migrations：db-parity 在库结构最后一次改动之后跑过且通过（迁移先在正式库跑；只多合并 main 不作废）；
-#   ⑤ PR 描述有「入口清单」，较大风险的 PR 真机两项（刷新后还在 / 换设备登录还在）已勾（tools/pr_body_check.mjs --merge）；较大风险遇墨尔本周四—周日 = 冻结，描述写「冻结放行：原因」才过（ADR 0016）；
+#   ⑤ PR 描述有「入口清单」，较大风险的 PR 真机两项（刷新后还在 / 换设备登录还在）已勾（tools/pr_body_check.mjs --merge）；
 #   ⑥ 本地工作区干净（不会把没提交的东西当成测过的）。
 #   ⑦ 级别（ADR 0010，tools/decision_card.mjs 按 CODEOWNERS 判定）：改了红线 → 只有所有者能合；需独立复核的路径 → PR 上要有「独立复核：通过 <提交号前 7 位>」留言；其余自助合并。
 #   所有者：快进推 main（绕过规则，提交号不变）；main 前进但 tools/merge_drift.sh 判可放宽时，所有者也走下面的压缩合并（11-11）。协作者：不能直推 main，改用 REST 压缩合并（带 sha 守卫，只合测过的那个提交）；主分支会重跑一次测试。
@@ -49,9 +49,11 @@ elif DR=$(bash tools/merge_drift.sh "$SHA" 2>&1); then RELAXED=1; yes "main 前�
 else no "不能快进：main 有 PR 之外的新提交（放宽没过：$DR）。在分支上  bash tools/sync_main.sh  合 main 并推分支（不用强推；分支太老没有这个脚本就  git show origin/main:tools/sync_main.sh | bash），等 PR 上的测试对新提交跑完再合并。已有的独立复核留言在「只多合并 main」时自动沿用（tools/review_carry.mjs）"; fi
 # 11-07：只改 *.md 的 PR（没有任何文件会触发 tests / tests-fast 的 paths）不需要测试运行，别为文档白烧 25 分钟 Actions
 CHG=$(git -c core.quotepath=off diff --name-only "$(git merge-base origin/main "$SHA" 2>/dev/null || echo origin/main)" "$SHA" 2>/dev/null)
-DOCS_ONLY=0; [ -n "$CHG" ] && ! echo "$CHG" | grep -qvE '\.md$' && DOCS_ONLY=1
+# 11-26：不只 *.md——文档 + 图片 / 海报定稿等「没有任何文件命中 tests 的 paths」的 PR 同样没有运行记录，也不该为它跑测试（正则与 gate.sh 的 TESTS_RE 等价，tests/unit/ci_paths 盯着）
+TESTS_RE='^(src/.*|.*\.(html|js|mjs|cjs|sql|py|json|jsonc|sh)|manifest\.webmanifest|tests/.*|\.github/(workflows|actions)/.*|\.githooks/.*|\.gitattributes|vendor/.*)$'
+DOCS_ONLY=0; [ -n "$CHG" ] && ! echo "$CHG" | grep -vE '^marketing/icons/' | grep -qE "$TESTS_RE" && DOCS_ONLY=1
 for W in tests-fast tests; do
-  if [ "$DOCS_ONLY" = 1 ]; then yes "$W：只改了 *.md 文档，不触发测试，不需要运行记录"; continue; fi
+  if [ "$DOCS_ONLY" = 1 ]; then yes "$W：只改文档 / 图片等不触发测试的文件，不需要运行记录"; continue; fi
   L=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=50" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\") \(.id)\"" 2>/dev/null)
   # 11-05：最新提交只改文档时 tests-fast 的 paths 不触发，没有任何运行记录——自动手动触发一次并等它跑完（--check 只提示，不触发）
   # 没有运行记录时 jq 输出的是「null  null」（三个字段都是 null），不是「null」——11-05 因此从没自动触发过

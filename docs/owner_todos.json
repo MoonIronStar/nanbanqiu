@@ -2,6 +2,9 @@
   "说明": "所有者待办登记表（ADR 0019）。待所有者事项只登记在这里，状态由 tools/lib/owner_todo.mjs 核对（handoff_check 已带）；交接 / PR 描述 / 回复只写 id，不抄清单。每项 who 默认 owner（所有者才做得了），AI / 协作者做的前置写 who: ai | collab，不算所有者待办。新增事项：加一项并写清核对方式；所有者做完：对话里说一声，AI 跑 --done 记回执。done 超 14 天的项可删。",
   "ack_issue": 590,
   "items": [
+    {"id": "venue-alias-names", "title": "给 20～30 条微信群里真实的球场叫法（简称 / 中文俗称 / 中英混写；例如「奥园」指哪一家），整理进别名种子前先核对", "blocks": "ADR 0022 别名种子扩充"},
+    {"id": "venue-geo-estimates", "title": "63 家球场坐标仍是区中心估值（NTC 与 Tennis World 同坐标很可能就是）：决定是否排期在后台逐家核对"},
+    {"id": "venue-pending-policy", "title": "新提交的「待核实」球场：提交人先自己用（当前行为），还是审核通过后才可用", "blocks": "ADR 0022 第 4 步"},
     {"id": "digests-migration", "title": "两库执行 20261126_digests.sql", "blocks": "#579", "verify": {"kind": "migration", "file": "20261126_digests.sql"}},
     {"id": "digest-admin-migration", "title": "两库执行 20261127_digest_admin.sql（每日海报后台页；先正式库再合并 PR 6）", "blocks": "PR 6（#567）", "verify": {"kind": "migration", "file": "20261127_digest_admin.sql"}},
     {"id": "women-read-gate-migration", "title": "两库执行 20261130_women_read_gate.sql（女生局读取在库里拦；先 staging 再正式库，之后才合并 PR）", "blocks": "女生局读取修复 PR", "verify": {"kind": "migration", "file": "20261130_women_read_gate.sql"}},
@@ -39,6 +42,12 @@
     {"id": "release-branch-cutover", "title": "三天一版 P5（#717、ADR 0016 修订 2 第 21–22 条）：评估后再定——P1–P4 完成后用 2–3 次真实发版看「开关 + Cloudflare 回滚 + 暂停标记」够不够；够用则不切；不够才由所有者决定是否把 Cloudflare 生产分支改指 release（单向门）。不催办；做完在对话里说一声，AI 记回执", "blocks": "ADR 0016 修订 1 的 P5/P6"},
     {"id": "supabase-refresh-rotation-check", "title": "读 Supabase 项目设置：刷新令牌是否开了轮换与重用宽限（Authentication → Sessions）；把「开 / 关 + 宽限秒数」贴回 #717（只贴设置，不贴密钥）；决定多标签刷新锁的紧迫度", "blocks": "ADR 0016 修订 2 · P2 多标签锁"},
     {"id": "internal-accounts-list", "title": "内部账号规则已定（#717 评论 7176709756）；账号待所有者在 P2 第一步做好的后台里亲手打内部标记（不写进仓库 / Issue）；打完在对话里说一声，AI 记回执；灰度结束后的清理也由所有者触发", "blocks": "ADR 0016 修订 2 · 内部灰度"},
-    {"id": "rackets-ui-device-check", "title": "真机看「我的」球拍区（#769）和添加球拍弹层（#771）：iPhone Safari / PWA / 微信内置浏览器各一遍——箭头对齐、品牌一行横滑、点系列变绿并保存、键盘弹出时弹层高度、输入法打字搜索不丢字；做完在对话里说一声，AI 记回执"}
+    {"id": "rackets-ui-device-check", "title": "真机看「我的」球拍区（#769）和添加球拍弹层（#771）：iPhone Safari / PWA / 微信内置浏览器各一遍——箭头对齐、品牌一行横滑、点系列变绿并保存、键盘弹出时弹层高度、输入法打字搜索不丢字；做完在对话里说一声，AI 记回执"},
+    {"id": "a2hs-policy-device-check", "title": "真机看「添加到桌面」统一规则（#307 PR-3，预览站已开新规则）：iPhone 首次添加→从图标登录→回 Safari 看设置页显示「已添加」；加第二个图标看登录与提示；清 Safari 网站数据后仍按服务器状态不再提示；微信内置浏览器顶部横条；安卓 Chrome 有 / 无安装事件；做完在对话里说一声，AI 记回执", "blocks": "#307 PR-3 的正式站开关 NBQ_A2HS_POLICY_ON"},
+    {"id": "loginsafe-lock-device-check", "title": "#775 多标签刷新锁真机：预览站（开关默认开）用测试号登录，同一部手机 Safari 标签 + 主屏应用各开一个，其中一个放后台超过 1 小时（或两边同时操作），回前台两边都仍是登录；桌面端两个标签同样；通过后在对话里说一声，AI 记回执", "blocks": "PR #775（#732 2-6）"},
+    {"id": "qr-url-nanbanqiu", "title": "确认官网二维码该指向 https://www.nanbanqiu.app（现 marketing/footer_qr.py、qr/gen_qr.py、qr/gen_cards.py 编的是 www.banbanqiu.app，疑似打错）；确认后 AI 改 URL 并重出带码海报（15 号等），再用手机扫一次薄荷色码", "blocks": "15 号雷达小红书发布"},
+    {"id": "qr-phone-scan", "title": "发 15 号小红书前，用手机扫一次 15 号高清图的薄荷色码，确认打开 https://www.nanbanqiu.app；做完在对话里说一声，AI 记回执", "blocks": "15 号雷达小红书发布"},
+    {"id": "avatar-pick", "title": "小红书头像在 marketing/avatar/ 的 A（规范版）与 B（所有者偏爱）里定稿；选 B 则要不要按规范改球的画法，一并定", "blocks": "小红书头像上线", "who": "owner"},
+    {"id": "brand-spec-into-repo", "title": "标志规范 v1.0（claude.ai artifact HsgcFhsvmiunzDJ6CM9LMH）的 marketing/brand/（logo.py / svg / glyphs.json）没进仓库：找到源文件提交，或按规范页数据重建", "blocks": "头像 / 品牌物料取标志", "who": "ai"}
 ]
 }
