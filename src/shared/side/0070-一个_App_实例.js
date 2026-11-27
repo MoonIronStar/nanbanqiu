@@ -368,6 +368,7 @@ function App(el,init){
     // 自己刚发的照旧立刻出现。
     if(!mine&&pass(x)&&fOk(x)){(S.pend=S.pend||[]).push(x);pillSync()}
     else if(S.f&&S.f.k==='topic'&&S.vw==='grid'){if(fOk(x))setTimeout(drawHome,30)}
+    else if(mine&&pass(x)&&fOk(x)&&list.classList.contains('emp')){drawHome();sc.scrollTop=0}   // 一条都没有时发的第一条：空状态邀请要换成有内容的列表（11-27 用户：发完上面还停着「说一句 / 发照片」）
     else if(pass(x)&&fOk(x))birth(prep(LH(x)),{k:S.k,typing:!mine});
     if(S.court&&S.court===x.w&&!x.area){const cl=$('[data-s="court"]');if(cl){
       if(mine){cl.querySelector('.empty')?.remove();cl.insertAdjacentHTML('afterbegin',LH(x,{court:1}));birth(cl.firstElementChild.querySelector('.ln'),{k:S.k,typing:false});$('[data-ccnt]').textContent=`近 3 小时 · ${courtRows().length} 条`}
