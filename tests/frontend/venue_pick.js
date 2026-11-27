@@ -20,8 +20,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       T(N + ' 没有真实位置：不画假距离，有「使用当前位置」', !/\bkm\b/.test(s.text) && s.loc && !s.sec.some(x => /^附近/.test(x)), s);
       s = await list('zzzzqq'); T(N + ' 无结果：提示「没找到，换个词」', /没找到，换个词/.test(s.text), s.text);
       // 球场别名搜索（ADR 0021）：断言页面 DOM 里的行，不是内存。NTC 与 Tennis World Melbourne Olympic Park 是两家（所有者 11-26）；11-27 起两家显示名都带 (NTC)
-      for (const q of ['ntc', 'N.T.C', 'national tennis centre', 'National Tennis Center', '国家网球中心']) { s = await list(q); T(N + ` 搜「${q}」→ 第一行是 NTC`, /^NTC/.test(s.rows[0] || ''), s.rows) }
-      s = await list('ntc'); T(N + ' 搜「ntc」两家（显示名都带 NTC）：NTC 第一行，Tennis World 第二行，没有别的', s.rows.length === 2 && /^NTC/.test(s.rows[0]) && /^Tennis World/.test(s.rows[1]), s.rows);
+      for (const q of ['ntc', 'N.T.C', 'national tennis centre', 'National Tennis Center', '国家网球中心']) { s = await list(q); T(N + ` 搜「${q}」→ 第一行是 NTC（列表显示官方全名）`, /^National Tennis Centre/.test(s.rows[0] || ''), s.rows) }
+      s = await list('ntc'); T(N + ' 搜「ntc」两家（显示名都带 NTC）：NTC 第一行，Tennis World 第二行，没有别的', s.rows.length === 2 && /^National Tennis Centre/.test(s.rows[0]) && /^Tennis World/.test(s.rows[1]), s.rows);
       s = await list('tennis world melbourne olympic park'); T(N + ' 搜「Tennis World Melbourne Olympic Park」→ 第一行是 Tennis World，不是 NTC', /^Tennis World/.test(s.rows[0] || ''), s.rows);
       // 「我的 Club」搜索（两端各一份 clubRows，也走同一个引擎）
       const cr = q => pg.evaluate(q => { CLQ = q; const d = document.createElement('div'); d.innerHTML = clubRows(); return [...d.querySelectorAll('.cp .v b')].map(e => e.textContent) }, q);
@@ -29,7 +29,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       cl = await cr('国家网球中心'); T(N + ' 我的 Club 搜中文「国家网球中心」→ NTC', cl[0] === 'National Tennis Centre (Tennis World)', cl);
       cl = await cr('Tennis World Melbourne Olympic Park'); T(N + ' 我的 Club 搜 Tennis World Melbourne Olympic Park → 第一行不是 NTC', cl[0] === 'Tennis World Melbourne Olympic Park (NTC)', cl);
       await pg.evaluate(() => { CLQ = '' });
-      s = await list('natonal tennis centre'); T(N + ' 拼错一个字母也找得到 NTC', /^NTC/.test(s.rows[0] || ''), s.rows);
+      s = await list('natonal tennis centre'); T(N + ' 拼错一个字母也找得到 NTC', /^National Tennis Centre/.test(s.rows[0] || ''), s.rows);
       // 真点一下「使用当前位置」
       await pg.evaluate(() => { openCreate(); NG.search = true; drawCreate() }); await wait(300);
       const hasBtn = await pg.evaluate(() => !!document.querySelector('[data-ng="vpLocate"]')); T(N + ' 界面里有「使用当前位置」', hasBtn);
@@ -38,7 +38,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       T(N + ' 点了会请求定位', after.geo === 1, after);
       if (mode === 'grant') {
         T(N + ' 有权限：位置存为 gps，列表出现「附近」且带距离', after.src === 'gps' && after.sec.some(x => /^附近/.test(x)) && /\d(\.\d)? km|\d+ m/.test(after.dom), after);
-        const near = await pg.evaluate(() => { const o = Object.values(VEN).filter(v => !v.custom).map(v => [km(LOC, v), v.short]).sort((a, b) => a[0] - b[0]).map(x => x[1]); return { o, rows: [...document.querySelectorAll('.vp-row:not(.vp-new) b')].map(e => e.textContent) } });
+        const near = await pg.evaluate(() => { const o = Object.values(VEN).filter(v => !v.custom).map(v => [km(LOC, v), venLabel(v)]).sort((a, b) => a[0] - b[0]).map(x => x[1]); return { o, rows: [...document.querySelectorAll('.vp-row:not(.vp-new) b')].map(e => e.textContent) } });
         T(N + ' 「附近」第一个确实是离得最近的', near.o.slice(0, 3).some(n => near.rows.includes(n)), near);
         await pg.reload(); await wait(1900);
         const re = await pg.evaluate(() => ({ src: LOC.source, geo: window.__geo, txt: (() => { ME = USERS.jason; ngInit(); NG.search = true; const d = document.createElement('div'); d.innerHTML = vpList('ng', NG); return d.textContent })() }));
