@@ -220,7 +220,7 @@ function vpList(a,f,theirs=[]){const q=(f.q||'').trim().toLowerCase(),pool=Objec
   const row=v=>`<button class="vp-row${f.venue_id===v.id?' on':''}" data-${a}="pickVen" data-v="${v.id}"><span class="vp-t"><b>${esc(v.short)}</b></span><em>${esc(v.suburb)}${vpKm(v)==null?'':' · '+vpFmt(vpKm(v))}</em></button>`;
   const locRow=vpHere()&&LOC.source==='gps'?'':`<button class="vp-row vp-new" data-${a}="vpLocate"${f.locating?' disabled':''}><span class="vp-t"><b>${f.locating?'定位中…':'使用当前位置'}</b></span><em>${vpHere()?'现按 '+esc(LOC.label):'看离你最近的球场'}</em></button>`;
   const addRow=`<button class="vp-row vp-new" data-${a}="addVen"><span class="vp-t"><b>＋ 添加球场</b></span><em>${q?'没找到':'列表里没有'}</em></button>`;
-  if(q){const vs=pool.filter(v=>(v.name+' '+v.short+' '+v.suburb+' '+(v.pc||'')).toLowerCase().includes(q)).sort((x,y)=>(y.short.toLowerCase().startsWith(q))-(x.short.toLowerCase().startsWith(q))||(vpKm(x)==null?x.short.localeCompare(y.short):vpKm(x)-vpKm(y))).slice(0,8);
+  if(q){const vs=venQuery(pool,f.q,{km:vpKm,limit:8}).map(h=>h.v);   // 搜索规则全在 0186-球场搜索.js（别名 / 缩写 / 拼写统一 / 歧义），这里不再自己匹配
     const ps=q.length>=2&&vs.length<3?placeSearch(q,vs):[];
     return vs.map(row).join('')+(ps.length?`<div class="vp-sec">地图上的结果<span>Google 地图</span></div>`+ps.map(p=>`<button class="vp-row vp-map" data-${a}="pickPlace" data-v="${p.pid}"><span class="vp-t"><b>${esc(p.name)}</b></span><em>${esc(p.suburb)}</em></button>`).join(''):vs.length?'':`<div class="vp-none">没找到，换个词</div>`)+addRow}
   if(f.letter){const vs=pool.filter(v=>v.short.toUpperCase().startsWith(f.letter)).sort((x,y)=>x.short.localeCompare(y.short));
@@ -243,9 +243,9 @@ const PLACES=[
   {pid:'p_bb',name:'Brighton Beach Tennis Club',addr:'Brighton VIC 3186',suburb:'Brighton',lat:-37.9180,lng:144.9890},
   {pid:'p_ntc',name:'National Tennis Centre',addr:'Olympic Blvd, Melbourne VIC 3000',suburb:'Melbourne',lat:-37.8218,lng:144.9781},
 ];
-const placeSearch=(q,local)=>PLACES.filter(p=>(p.name+' '+p.addr).toLowerCase().includes(q)&&!Object.values(VEN).some(v=>v.place_id===p.pid||v.name.toLowerCase()===p.name.toLowerCase())).slice(0,5);
+const placeSearch=(q,local)=>PLACES.filter(p=>(p.name+' '+p.addr).toLowerCase().includes(q)&&!Object.values(VEN).some(v=>v.place_id===p.pid)&&!venFind(Object.values(VEN),{name:p.name,short:'',suburb:''})).slice(0,5);
 // 去重：同一个 place_id，或者 150 米内已经有收录的球场 → 直接用已有的
-const placeDup=p=>Object.values(VEN).find(v=>v.place_id===p.pid||(!v.custom||v.owner===ME.id)&&km(p,v)<.15);
+const placeDup=p=>{const all=Object.values(VEN);return all.find(v=>v.place_id===p.pid)||venPlaceDup(all.filter(v=>!v.custom||v.owner===ME.id),p,(a,b)=>km(a,b)<.15)};   // 同一坐标可能有几家（NTC / Tennis World）：名字对得上才合并，对不上不替用户选
 function vpHTML(a,f){if(f.adding){const d=f.adding;
   return `<div class="vp vp-add"><div class="vp-h"><b>添加新球场</b><button data-${a}="addCancel">取消</button></div>
     ${d.place?`<div class="vp-place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><div><b>${esc(d.name)}</b><span>${esc(d.place.addr)}</span></div></div>`:`
@@ -272,7 +272,7 @@ function vpAct(f,act,el){const v=el.dataset.v;
     case'addSurf':{const s=f.adding.surf;f.adding.surf=s.includes(v)?s.filter(x=>x!==v):[...s,v];return true}
     case'addSave':{const d=f.adding,name=d.name.trim(),short=(d.short||autoShort(name)).trim();
       if(name.length<3){toast('填一下球场全称');return false}if(!d.place&&!SUBURBS.some(x=>x.name===(d.suburb||'').trim())){toast('选一下所在区域，输入邮编最快');return false}if(!d.surf.length){toast('选一种场地类型');return false}
-      const hit=Object.values(VEN).find(x=>x.name.toLowerCase()===name.toLowerCase()||x.short.toLowerCase()===short.toLowerCase());
+      const hit=venFind(Object.values(VEN),{name,short,suburb:d.place?d.place.suburb:d.suburb});
       if(hit){f.venue_id=hit.id;f.adding=null;f.search=false;f.q='';toast(`已有「${hit.short}」，直接选用了`);return true}
       const base=VEN[(ME.home_club_ids||[])[0]]||{lat:LOC.lat,lng:LOC.lng},id='c'+(++NID);
       const pl=d.place;VEN[id]={id,name,short,suburb:(pl?pl.suburb:d.suburb.trim())||'—',lat:pl?pl.lat:base.lat,lng:pl?pl.lng:base.lng,place_id:pl?pl.pid:null,surface:d.surf[0],surfaces:[...d.surf],custom:true,pending:true,owner:ME.id};

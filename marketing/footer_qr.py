@@ -3,7 +3,7 @@
 用法（后续并入 footer.with_footer）：html 里把 footer_qr.bar() 放在 </svg> 前，会盖住原落款。"""
 import qrcode
 from lib import W, H, SANS
-URL = 'https://www.banbanqiu.app'
+URL = 'https://www.nanbanqiu.app'
 Y0, RISE = 1070, 30          # 底栏弧顶 / 弧度
 LAYOUT = 'group'            # group 并排居中 / corner 码牌右下角
 NOPLATE = False             # True：无底牌，奶白码点直接落在深绿栏上

@@ -27,6 +27,6 @@
 .env-wechat .wxbar{display:flex}
 .wxbar .dots{font-size:22px;letter-spacing:1px;line-height:1;padding-bottom:8px}
 .wxtip{display:none;align-items:center;gap:8px;background:#FFF8E1;color:#7A5200;font-size:12.5px;padding:8px 16px;border-bottom:1px solid #F3E3B5;margin:0 -16px;cursor:pointer}
-.env-wechat .wxtip{display:flex}
+.env-wechat .wxtip{display:flex}.a2p-wx-off .wxtip{display:none!important}
 .wxtip b{margin-left:auto;font-weight:600;white-space:nowrap}
 
