@@ -7,8 +7,6 @@
  *   note = 紧跟主按钮的说明（同意 / 法律类必须放这里）；foot 只放「被盖住也无妨」的话。事件：document 上的 'nbqflow'（detail:{flow,kind:open|step|close,step}）。
  * 登录接线：沿用原来的 id / data-a（#cc #ph #otp #otpSt #resend sendCode），原有的发码 / 验证 / 登录后逻辑一行不改；关开关 = 旧弹层。 */
 const NBQ_FLOW_LOGIN_ON=nbqFF('NBQ_FLOW_LOGIN_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_flow')==='1'}catch(_){return false}})());
-/* #778 步骤 3：新用户资料页 v3 整页（与登录整页是两个独立开关；2026-11-27 所有者决定正式站默认开；关 = 旧弹层，旧代码保留到观察期结束；本地 / 测试要旧弹层：localStorage nbq_ff_profile=0；开关定义必须单行以分号结尾，release_safety 按行抽取） */
-const NBQ_FLOW_PROFILE_ON=nbqFF('NBQ_FLOW_PROFILE_ON',(()=>{try{return localStorage.getItem('nbq_ff_profile')!=='0'}catch(_){return true}})());
 /* 头部图标方块（ADR 0021 修订 11-27：head 允许放「说明这一步做什么」的功能性图标，不放品牌 logo / 装饰）：内联 SVG，不引图标库；只在 .nf-head 里用 */
 const NF_IC={phone:'<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 6.5h2"/><path d="M12 17.5h.01"/>',
   msg:'<path d="M11 3h10v8h-3l-4 2v-2h-3z"/><path d="M15 16v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2"/><path d="M10 18h.01"/>'},
@@ -59,7 +57,6 @@ function nbqFlowLogin(why){
  * 性别 / Home Club 不在这里问。18 岁 + 条款 + 《球友约定》改成按钮下的小字（note，紧跟主按钮，ADR 0021），点按钮 = 同意，提交 adult:true + pact:true（#711）。
  * 点档位只改选中态、不重画整页（昵称输入框节点不变：中文输入法组合期、焦点、已输入的都不丢）；球友约定就地展开（closeSheet 会关掉整页，不能再叠弹层）。
  * 提交 / 失败 / 成功全部复用原来的 npFinish → nbqNpDone，只是忙与错误走 NbqFlow 的 busy / err（keep：出错不清空输入）。 */
-const NP_LV=[['刚入门',1.5],['能对拉',3],['能打比赛',5]];
 function nbqFlowProfile(){
   NP.ntrp=NP_LV.some(x=>x[1]===NP.ntrp)?NP.ntrp:3;   // 默认「能对拉」；从旧弹层带过来的别的数值落回默认
   const sh=$('#sheet');if(sh&&sh.classList.contains('show')){UI.sheetBack=null;sbaBlur();sh.classList.remove('show');$('#sbg').classList.remove('show')}   // 底下还留着旧的验证码弹层（登录整页没开时）：直接收起，不走 closeSheet（它会记「放弃登录」）
