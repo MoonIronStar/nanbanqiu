@@ -187,10 +187,10 @@ async function run(b,plat){const W=plat==='Web',ctx=await ctxFor(b,plat),pg=awai
   await S('f_type',[['filter_type',{type:'doubles',on:true}]],()=>click(`${FS} [data-fty="doubles"]`),{only:true});
   await S('f_tag',[['filter_tag',{tag:'newbie',on:true}]],()=>click(`${FS} [data-sx="ftag"][data-v="newbie"]`),{only:true});
   await S('f_tag_off',[['filter_tag',{tag:'newbie',on:false}]],()=>click(`${FS} [data-sx="ftag"][data-v="newbie"]`),{only:true});
-  if(W){await S('f_radius',[['filter_radius',{km:20}]],()=>click(`${FS} [data-radius="20"]`),{only:true})}
+  if(W){await S('f_radius',[['filter_radius',{km:10}]],()=>click(`${FS} [data-radius="10"]`),{only:true})}
   await S('f_reset',[['filter_reset',{}]],()=>click(`${FS} [data-a="fReset"]`),{only:true});
   await close();
-  if(!W){await click('#chips [data-a="loc"]');await wait(300);await S('f_radius',[['filter_radius',{km:20}]],()=>click('#sheet [data-radius="20"]'),{only:true});
+  if(!W){await click('#chips [data-a="loc"]');await wait(300);await S('f_radius',[['filter_radius',{km:10}]],()=>click('#sheet [data-radius="10"]'),{only:true});
     await S('suburb',[['loc_suburb_pick',{suburb:'Box Hill',via:'search'}]],async()=>{await pg.fill('#sbQ','Box Hill');await click('#sbBody [data-suburb="Box Hill"]')},{only:true})}
   else{await S('suburb',[['loc_suburb_pick',{suburb:'Box Hill',via:'search'}]],async()=>{await pg.click('#fSub');await pg.fill('#fSub','Box Hill');await wait(100);await click('[data-subpick="Box Hill"]')},{only:true})}
   if(W)await S('day',[['day_select',{offset:2,via:'pager'}]],()=>click('[data-a="next"]'),{only:true,common:false});
@@ -212,13 +212,13 @@ async function run(b,plat){const W=plat==='Web',ctx=await ctxFor(b,plat),pg=awai
   await S('logout',[['logout',{}],['session_start',{entry:'direct'}]],async()=>{if(W){await click('[data-a="umenu"]');await click('#umenu [data-a="logout"]')}else{await js(()=>openSettings());await click('#sheet [data-a="logout"]')}},{only:true});
   {const L=R[plat].logout.all;const lo=L.find(e=>e.ev==='logout'),ss=L.find(e=>e.ev==='session_start');T(plat+' logout → new anon & sid',lo&&ss&&lo.anon===anon0&&ss.anon!==anon0&&ss.sid!==lo.sid&&ss.uid===null,[lo&&lo.anon,ss&&ss.anon])}
   await goTab('me');await wait(300);
-  await S('analytics_off',[['analytics_off',{}]],()=>click((W?'#colL':'#meBody')+' [data-anx]'),{only:true});
+  await S('analytics_off',[['analytics_off',{}]],()=>js(()=>anSetOff(true)),{only:true});   // 一期「使用数据」入口已隐藏：直接调开关
   {const L=R[plat].analytics_off.all;T(plat+' analytics_off is last',L.length&&L[L.length-1].ev==='analytics_off',L.map(e=>e.ev))}
   await S('off_silent',[],async()=>{await goTab('disc');await wait(200);await click(W?'#colL [data-flv="1"]':'#chips [data-a="filter"]');await close();await click('[data-mode="map"]')});
   T(plat+' nothing sent while off',R[plat].off_silent.all.length===0,R[plat].off_silent.all.map(e=>e.ev));
   await pg.reload();await wait(900);T(plat+' reload while off: nothing',(await ev()).length===0);
   await close();await goTab('me');await wait(300);
-  await S('analytics_on',[['analytics_on',{}]],()=>click((W?'#colL':'#meBody')+' [data-anx]'));
+  await S('analytics_on',[['analytics_on',{}]],()=>js(()=>anSetOff(false)));
   T(plat+' no page errors',!errs.length,errs);
   await ctx.close()}
 

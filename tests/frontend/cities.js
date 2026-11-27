@@ -16,19 +16,19 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     const info = () => pg.evaluate(() => ({ key: CITY.key, title: document.title, loc: LOC && LOC.label, lat: LOC && LOC.lat,
       xhs: (() => { try { return xhsText(api.get(GAMES.find(g => g.share_code).id)) } catch (e) { return 'ERR ' + e.message } })(),
       ...(() => { track('share_click', { to: 'probe' }); const all = AN.pre.concat(AN_LOG); return { ev: (all.find(e => e.ev === 'session_start') || {}).city, ev2: all.length > 1 && all.every(e => e.city === CITY.key) } })(),
-      slogan: [...document.querySelectorAll('[data-city-slogan]')].map(x => x.textContent).join() }));
+      slogan: [...document.querySelectorAll('.logo small')].map(x => x.textContent).join() }));
     for (const p of ['/', '/melbourne/', '/melbourne/g/7Kq2', '/g/7Kq2', '/p/1', '/MELBOURNE', '/nowhere/']) {
       await open(p); const x = await info();
       T(`${f} ${p} → 墨尔本`, x.key === 'melb' && x.title === '南伴球 · 墨尔本网球约局' && x.ev2, x);
     }
     await open('/melbourne/'); let x = await info();
     T(`${f} 墨尔本：默认位置 Melbourne CBD，分享文案带 #墨尔本网球`, x.loc === 'Melbourne CBD' && x.lat === -37.8136 && /🎾 墨尔本约球/.test(x.xhs) && /#墨尔本网球 #墨尔本约球/.test(x.xhs), x);
-    if (W) T(`${f} 墨尔本：左上角「墨尔本网球约局」`, /^墨尔本网球约局/.test(x.slogan), x.slogan);
+    if (W) T(`${f} 墨尔本：左上角「附近的🎾小伙伴」`, /^附近的🎾小伙伴/.test(x.slogan), x.slogan);
     await open('/perth/'); x = await info();
     T(`${f} /perth/ → 珀斯：标题、默认位置`, x.key === 'per' && x.title === '南伴球 · 珀斯网球约局' && x.loc === 'Perth' && x.lat === -31.9505, x);
     T(`${f} /perth/：分享文案和话题跟着城市`, /🎾 珀斯约球/.test(x.xhs) && /#珀斯网球 #珀斯约球/.test(x.xhs) && !/墨尔本/.test(x.xhs), x.xhs);
     T(`${f} /perth/：埋点带城市 per`, x.ev2, x);
-    if (W) T(`${f} /perth/：左上角「珀斯网球约局」`, /^珀斯网球约局/.test(x.slogan), x.slogan);
+    if (W) T(`${f} /perth/：左上角副标题不带城市名，各城市一致`, /^附近的🎾小伙伴/.test(x.slogan), x.slogan);
     const q = await pg.evaluate(() => {
       const t1 = Date.parse('2027-01-15T12:30:00Z'), t2 = Date.parse('2027-01-15T15:30:00Z');   // 墨尔本 23:30 = 珀斯 20:30；珀斯 23:30
       return { a: nrQuiet(t1) === t1, b: new Date(nrQuiet(t2)).toISOString(), c: emDay(Date.parse('2027-01-15T15:30:00Z')) }

@@ -15,6 +15,7 @@ const TYPE={singles:'单打',doubles:'双打',rally:'拉球'}, TYPE_EN={singles:
 const CAP={singles:2,doubles:4,rally:2};
 const SURF={hard:'硬地',clay:'红土',synclay:'人工红土',grass:'草地',synthetic:'人造草'};
 const LEVELS=[2.5,3.0,3.5,4.0,4.5,5.0];
-const RADII=[2,5,10,20,50];     // 上限 50 km，不提供“不限”
+const RADII=[2,5,10,20,50];
+const RADIUS_DEFAULT=20;   // 发现页默认只看附近 20 km（初始值与「重置」共用这一个）     // 上限 50 km，不提供“不限”
 const BANDS=[['am','上午','6–12 点',0,12],['pm','下午','12–17 点',12,17],['ev','晚上','17 点后',17,24]];
 const BAND_MAX=3;               // 每个时段最多直接显示 3 局

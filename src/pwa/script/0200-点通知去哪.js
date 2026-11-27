@@ -84,9 +84,20 @@ function selectGame(id,scroll){UI.sel=id;const c=api.get(id);
   if(scroll){const el=$(`.mcard[data-sel="${id}"]`);el&&el.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})}}
 
 /* ---------- 我的球局：按月分组 + 滚动加载 ---------- */
+/* 未登录预览：让没登录的人看到登录后「我的球局」的样子（只是示例，不读接口；淡出 + 一张登录卡，同网页端） */
+const PV_US=[['koala',2],['cat',4],['rabbit',6],['bird',1],['bear',5]].map(([a,c],i)=>({id:'pv'+i,name:'?',avatar_kind:'animal',animal:a,color:ZCOL[c],card_theme:'court'}));
+function mineSampleHTML(){
+  const day=n=>{const x=new Date(NOW);x.setDate(x.getDate()+n);return x};
+  const rows=[[2,'09:00','Tally Ho TC','双打 · 中级',[0,1,2],'p-green','已加入',''],[3,'17:30','Glenvale TC','单打 · 初级',[3,4],'p-amber','待确认','pending'],
+    [-5,'09:00','Tally Ho TC','双打 · 中级',[0,1,2],'p-done','已结束','past']];
+  const item=([n,t,v,s,u,pc,pt,cls])=>{const d=day(n);return `<div class="ti ${cls}"><div class="ti-date"><b>${d.getDate()}</b><span>${WD[d.getDay()]}</span></div><div class="ti-rail"><i></i></div>
+    <div class="ti-card"><div class="ti-r1"><b class="num">${t}</b><span class="pill ${pc}">${pt}</span></div><div class="ti-r2">${v}</div><div class="ti-r3"><span>${s}</span><span class="stack">${u.map(i=>av(PV_US[i],'sm')).join('')}</span></div></div></div>`};
+  const d=day(-5);
+  return `<div class="pv-body" aria-hidden="true"><div class="tstat"><span><b>2</b>即将开始</span><span><b>9</b>已结束</span><span><b>3</b>本月</span></div>
+    <div class="tsec">即将开始</div>${rows.slice(0,2).map(item).join('')}<div class="nowmark">现在</div><div class="tmon">${d.getFullYear()}年${d.getMonth()+1}月</div>${item(rows[2])}</div>`}
 function renderMine(){
   const b=$('#mineBody');
-  if(!ME){b.innerHTML=authView({out:()=>loginCTA('登录后查看你的球局')});return}
+  if(!ME){b.innerHTML=authView({out:()=>`<div class="pv">${mineSampleHTML()}<div class="pv-cta">${loginCTA('登录后查看你的球局','i-cal',1)}</div></div>`});return}
   const all=api.mine(),up=all.filter(c=>!c.past&&c.status!=='cancelled').sort((a,b)=>a.start-b.start),past=all.filter(c=>c.past||c.status==='cancelled').sort((a,b)=>b.start-a.start);
   if(!all.length){b.innerHTML=ivqHTML()+`<div class="empty"><div class="ic"><svg width="28" height="28"><use href="#i-cal"/></svg></div><b>还没有球局</b><br><button class="sbtn p" style="flex:none" data-tab="disc">去发现</button></div>`+commHTML();return}
   const thisMonth=past.filter(c=>c.start.getMonth()===NOW.getMonth()&&c.start.getFullYear()===NOW.getFullYear()).length;
@@ -100,15 +111,16 @@ function renderMine(){
     +(past.length>UI.pastShown?`<div class="sentinel" id="sentinel">更早的球局 · 还有 ${past.length-UI.pastShown} 场</div>`:past.length?`<div class="sentinel" style="border:0">已经到底了 · 共 ${past.length} 场</div>`:'')+commHTML();
   const s=$('#sentinel');if(s&&'IntersectionObserver'in window){const io=new IntersectionObserver(es=>{if(es[0].isIntersecting){io.disconnect();UI.pastShown+=20;renderMine()}},{root:$('#scr-mine'),rootMargin:'300px'});io.observe(s)}
 }
-const loginCTA=t=>`<div class="empty"><svg class="lg-solo" width="56" height="56"><use href="#logo"/></svg><b>${t}</b>手机号验证码登录，30 秒完成<br><br><button class="sbtn p" style="flex:none" data-a="login">登录 / 注册</button></div>`;
+const loginCTA=(t,ic='i-cal',card)=>`<div class="${card?'pv-card':'empty lgc'}"><span class="pv-ic"><svg width="30" height="30"><use href="#${ic}"/></svg></span><b>${t}</b>手机号验证码登录，30 秒完成<button class="sbtn p" data-a="login">登录 / 注册</button></div>`;
 
 /* ---------- 通知 ---------- */
 function pushCardHTML(){if(PUSH.enabled)return'';
+  if((ENV==='safari'||ENV==='wechat')&&typeof a2pGate==='function'&&!a2pGate(ENV==='wechat'?'wx':'notif'))return'';
   // 先让人看到「会收到什么」（App 图标上的红点），再告诉 TA 一步怎么做
   const t=ENV==='wechat'?['换到浏览器，才收得到提醒','微信里收不到申请和通过的通知','怎么换','i-share']:ENV==='safari'?[pnV2()&&!iosPushOk()?'所有球局，一眼看到':'有人申请，马上知道',a2n('放到主屏幕，像 App 一样收提醒',pnV2()&&!iosPushOk()?'比下载 App 更简单，放到桌面，附近的球局一眼看到':'比下载 App 更简单，放到桌面就能收提醒'),a2n('放到主屏幕','放到桌面'),'i-plus']:['有人申请，马上知道','申请、通过、开打前都会提醒你','开启提醒','i-bell'];
   return `<div class="pushcard"><span class="pc-ic"><svg viewBox="0 0 100 100"><use href="#logo"/></svg><i>1</i></span><div><b>${t[0]}</b><p>${t[1]}</p></div><button class="pc-go" data-a="enablePush"><svg><use href="#${t[3]}"/></svg>${t[2]}</button></div>`}
 function renderNotif(){
-  if(!ME){$('#notifBody').innerHTML=authView({out:()=>`<div class="pad">${loginCTA('登录后接收通知')}</div>`});return}
+  if(!ME){$('#notifBody').innerHTML=authView({out:()=>`<div class="pad">${loginCTA('登录后接收通知','i-bell')}</div>`});return}
   UI.msgTab=UI.msgTab||(chatUnread()?'chat':'ntf');const cu=chatUnread(),nu=nrBadgeN();
   const seg=`<div class="pad" style="padding-bottom:4px"><div class="seg2"><button data-cx2="chat" class="${UI.msgTab==='chat'?'on':''}">聊天${cu?`<i>${cu}</i>`:''}</button><button data-cx2="ntf" class="${UI.msgTab==='ntf'?'on':''}">通知${nu?`<i>${nu}</i>`:''}</button></div></div>`;
   if(UI.msgTab==='chat'){$('#notifBody').innerHTML=seg+`<div class="pad">${inboxHTML()}</div>`;return}

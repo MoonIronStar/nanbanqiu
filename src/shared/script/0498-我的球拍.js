@@ -6,7 +6,7 @@
  * 开关 NBQ_RACKETS_ON：11-18 所有者同意打开（#60 PR-D），所有环境默认开；
  *   任何设备可用 localStorage nbq_ff_rackets=0 单独关掉（应急、自动化测试）。关着时不显示入口、也不读接口。
  * PR2b（#389，ADR 0014）：品牌 → 系列两级库（GET /api/rackets/lib，第一次打开弹层时读，同一页面只读一次）；没读到 / 数据不对 / 演示模式 → 用 RK_BRANDS 兜底（发旧形状 {brand, series}）。
- *   弹层两步列表：品牌（顶上一个搜索框，搜到系列直接出「品牌 系列」行）→ 系列，点到系列就保存，没有保存按钮、没有说明句。库里的点选发 {brand_id, series_id}，「其他系列」发 other_text，「其他品牌」发旧形状 {brand:null, series}；这两个才有一个输入框 + 「完成」。
+ *   弹层一屏选完：搜索框 + 品牌 chips + 当前品牌的系列 chips（搜到系列直接出「品牌 系列」行），点到系列就保存，没有保存按钮、没有说明句。库里的点选发 {brand_id, series_id}，「其他系列」发 other_text，「其他品牌」发旧形状 {brand:null, series}；这两个才有一个输入框 + 「完成」。
  *   昵称（11-18 所有者决定）这一版不开放：不显示、不输入；服务器上已有的昵称编辑时原样带着（RK.keepNick），后续要开再加回输入框。
  *   老行（品牌对不上：brand_id 空、other_text / other_brand_text 皆空）照旧读 brand / series 列。
  *   埋点（字典 tests/spec/events_spec.md）：racket_picker_open / racket_brand_pick / racket_save（服务器保存成功后才发）/ racket_invalid；不记手写的文字。 */
@@ -37,7 +37,7 @@ const rkGroups=()=>RK_LIB.groups||RK_BRANDS.map(([b,l])=>({id:null,name:b,series
 const rkSeriesOf=g=>g.series.some(x=>x.other)?g.series:g.series.concat([{id:null,name:RK_OTHER_NAME,other:true,al:[]}]);   // 兜底列表没有「其他系列」，补一个
 function rkLibLoad(){if(RK_LIB.groups||RK_LIB.p||!nbqOn())return;
   RK_LIB.p=Promise.resolve().then(()=>NBQ_NET.get('/api/rackets/lib',null,{noauth:true})).then(r=>{const g=r&&r.ok?nbqFromRacketLib(r.data):null;if(!g)return;RK_LIB.groups=g;
-    if(rkOpen()&&!RK.touched){if(RK.mode==='swap')rkEnter();else if(RK.view==='brand'){const l=$('#rkLs');if(l)l.innerHTML=rkBrandRows()}}}).catch(()=>{}).finally(()=>{RK_LIB.p=null})}   // 到了就换上；用户已经点过 / 打过字就不动
+    if(rkOpen()&&!RK.touched){if(RK.mode==='swap')rkEnter();else if(RK.view==='brand'){RK.brand=null;rkPaint()}}}).catch(()=>{}).finally(()=>{RK_LIB.p=null})}   // 到了就换上；用户已经点过 / 打过字就不动
 // 埋点直接写 track('事件名', …)：static/check 按这个写法核对「代码里的事件名都在字典里、两端一致」；props 与字典逐字一致，不传手写文字
 // 读入（nbqApply 调用）：读到了 → 以服务器为准；没读到 → 保留这次之前的（同一个人），不清空
 function nbqRacketsIn(me,list,old){if(!me)return;if(Array.isArray(list)){me.rackets=list;return}if(!Array.isArray(me.rackets)&&Array.isArray(old))me.rackets=old}
@@ -48,13 +48,14 @@ const rkList=()=>{if(!ME)return null;if(Array.isArray(ME.rackets))return ME.rack
 const RK_ICO='<svg class="rk-hi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><g transform="rotate(45 14 10)"><ellipse cx="14" cy="8.6" rx="4.4" ry="6.1" stroke-width="1.7"/><path d="M12 4.2v8.8M14 2.6v12M16 4.2v8.8M9.9 6.6h8.2M9.7 9h8.6M9.9 11.4h8.2" stroke-width=".7" opacity=".6"/><path d="M14 14.7v2.2" stroke-width="1.5"/><path d="M14 17v5.2" stroke-width="2.6"/></g></svg>';
 const rkBr=r=>r.other_brand_text||r.brand||'';
 const rkName=r=>(rkBr(r)?rkBr(r)+' ':'')+r.series;
+const RK_TR=c=>`<span class="rk-tr" aria-hidden="true"><i class="${c}"></i></span>`;   // 右侧固定一列：箭头和「＋」同一列、同一中心线
 function rkRow(r,i){const sub=rkBr(r);
-  return `<button class="rk-row" data-a="rkSlot" data-i="${i}" aria-label="${i===0?'主力拍：':''}${esc(rkName(r))}，点开可以编辑、设为主力或删除"><span class="v"><b class="rk-se">${esc(r.series)}</b>${sub?`<small class="rk-br">${esc(sub)}</small>`:''}</span>${i===0?'<span class="rk-main">主力</span>':''}<i class="rk-chev" aria-hidden="true"></i></button>`}
-const rkAddRow=n=>`<button class="rk-row rk-add" data-a="rkSlot" data-i="${n}"><span class="rk-plus" aria-hidden="true">＋</span><span>添加球拍</span></button>`;
-// 个人页的一节：pwa = 分组标题 + 分组；web = 一张卡片
+  return `<button class="rk-row" data-a="rkSlot" data-i="${i}" aria-label="${i===0?'主力拍：':''}${esc(rkName(r))}，点开可以编辑、设为主力或删除"><span class="v"><span class="rk-tl"><b class="rk-se">${esc(r.series)}</b>${i===0?'<span class="rk-main">主力</span>':''}</span>${sub?`<small class="rk-br">${esc(sub)}</small>`:''}</span>${RK_TR('rk-chev')}</button>`}
+const rkAddRow=n=>`<button class="rk-row rk-add" data-a="rkSlot" data-i="${n}"><span class="rk-plus" aria-hidden="true"></span><span class="v"><b class="rk-se">添加球拍</b></span></button>`;   // 前面一个浅绿圆 + 加号；右侧不放东西（箭头那一列只给已有的球拍）
+// 个人页的一节：pwa = 分组标题 + 分组；web = 一张卡片。标题右侧「2/3」= 已放几把（读到了才显示）
 function rkSectionHTML(kind){if(!NBQ_RACKETS_ON||!ME)return '';
   const L=rkList(),rows=L===null?`<div class="rk-off">断线了。球拍等会儿再看。</div>`:L.map(rkRow).join('')+(L.length<RK_MAX?rkAddRow(L.length):'');
-  const h=`<span class="rk-h">${RK_ICO}我的球拍</span>`;
+  const h=`<span class="rk-h">${RK_ICO}我的球拍</span>`+(L?`<span class="rk-n">${L.length}/${RK_MAX}</span>`:'');
   return kind==='web'?`<div class="card rk-card"><div class="ch-h">${h}</div><div class="rk">${rows}</div></div>`
     :`<div class="sec-t">${h}</div><div class="rk rk-pwa">${rows}</div>`}
 
@@ -86,17 +87,25 @@ function rkBrandRows(){const q=RK.q.toLowerCase(),G=rkGroups(),oth=rkLi('rkOther
   const bs=G.filter(g=>g.name.toLowerCase().includes(q)),tk=rkTaken();   // 品牌名对上的出品牌行；只有系列 / 别名对上的直接出「品牌 系列」行，点了就保存
   return bs.map(rkBrandRow).join('')+G.filter(g=>!bs.includes(g)).flatMap(g=>rkMatchS(g,q).map(x=>rkSeriesRow(g,x,g.name+' '+x.name,tk))).join('')+oth}
 const rkSeriesRows=g=>{const tk=rkTaken();return rkSeriesOf(g).map(x=>rkSeriesRow(g,x,x.name,tk)).join('')};
+// 一屏选完：品牌 chips（含「其他品牌」）+ 当前品牌的系列 chips；点系列就保存。搜索时品牌 chips 收起，结果用行列表
+function rkCur(){const G=rkGroups(),b=RK.brand,g=b&&b!=='*'?(G.find(x=>x.name===b.name)||b):G[0];RK.brand=g;return g}   // 没选过 → 默认第一个品牌，一进来就能看到系列
+const rkBrandChips=()=>{const b=RK.brand;return rkGroups().map(g=>{const on=!!b&&b.name===g.name;return `<button class="rk-ch${on?' on':''}" data-a="rkBrand" data-b="${esc(g.name)}" aria-pressed="${on}">${esc(g.name)}</button>`}).join('')+'<button class="rk-ch ds" data-a="rkOther">其他品牌</button>'};
+function rkSeriesChips(g){const tk=rkTaken();return rkSeriesOf(g).map(x=>{const k=rkKey({brand:g.name,series:x.name}),own=!x.other&&tk.has(k),cur=!x.other&&RK.curKey===k;
+  return `<button class="rk-ch${x.other?' ds':''}${cur?' on':''}" data-a="rkSeries" data-b="${esc(g.name)}" data-s="${esc(x.name)}"${own?' disabled':''}>${esc(x.name)}${own?'<small>已在包里</small>':''}</button>`}).join('')}
+function rkBody(){if(RK.q)return `<div class="rk-sc"><div class="rk-ls" id="rkLs">${rkBrandRows()}</div></div>`;
+  const g=rkCur();return `<div class="rk-bc" id="rkBr">${rkBrandChips()}</div><div class="rk-sc"><div class="rk-sl">${esc(g.name)} 系列</div><div class="rk-cg" id="rkLs">${rkSeriesChips(g)}</div></div>`}
+function rkPaint(first){const d=$('#rkBd');if(!d)return;const o=$('#rkBr'),x=o?o.scrollLeft:0;d.innerHTML=rkBody();   // 只换下面这块：弹层、搜索框、键盘都不动
+  const n=$('#rkBr');if(!n)return;n.scrollLeft=x;   // 品牌一行横滑：重画后保持滚动位置，不跳回开头
+  if(first){const on=n.querySelector('.on');if(on)n.scrollLeft=Math.max(0,on.offsetLeft-(n.clientWidth-on.offsetWidth)/2)}}   // 刚打开：把选中的品牌滚到中间
 function rkRender(){const v=RK.view,b=RK.brand;
-  if(v==='series'&&b&&b!=='*'){const g=rkGroups().find(x=>x.name===b.name)||b;RK.brand=g;
-    rkShow(rkHead(g.name,true)+`<div class="rk-sc"><div class="rk-ls">${rkSeriesRows(g)}</div></div>`);return}
   if(v==='text'){const ph=b==='*'?'品牌和型号，例如 Diadem Elevate':'型号，例如 Pro Staff 97';
     rkShow(rkHead(b==='*'?'其他品牌':b.name+' · 其他系列',true)+`<div class="rk-sc rk-tx"><input id="rkName" class="inp" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="${ph}" aria-label="拍子名称" value="${esc(RK.other)}"><div class="rk-err" id="rkErr" role="alert"></div></div><div class="rk-ft"><button class="btn btn-p rk-save" data-a="rkSave"${rkValid()?'':' disabled'}>完成</button></div>`);
     const n=$('#rkName');n.addEventListener('input',()=>{RK.other=n.value;RK.touched=true;$('#rkErr').textContent='';const sv=document.querySelector('[data-a="rkSave"]');if(sv)sv.disabled=!rkValid()});
     n.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(!nbqImeEnter(e))n.blur()});return}
   RK.view='brand';
-  rkShow(rkHead('品牌',false)+`<input id="rkQ" class="inp rk-q" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="搜索" value="${esc(RK.q)}" aria-label="搜索球拍"><div class="rk-sc"><div class="rk-ls" id="rkLs">${rkBrandRows()}</div></div>`);
-  const q=$('#rkQ');
-  q.addEventListener('input',()=>{if(q.isComposing)return;RK.q=rkClean(q.value);RK.touched=true;$('#rkLs').innerHTML=rkBrandRows()});q.addEventListener('compositionend',()=>q.dispatchEvent(new Event('input')));
+  rkShow(rkHead(RK.mode==='swap'?'编辑球拍':'添加球拍',false)+`<input id="rkQ" class="inp rk-q" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="搜品牌或系列，如 radical、易佐" value="${esc(RK.q)}" aria-label="搜索球拍"><div class="rk-bd" id="rkBd">${rkBody()}</div>`);
+  rkPaint(true);const q=$('#rkQ');
+  q.addEventListener('input',()=>{if(q.isComposing)return;RK.q=rkClean(q.value);RK.touched=true;rkPaint()});q.addEventListener('compositionend',()=>q.dispatchEvent(new Event('input')));
   q.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(!nbqImeEnter(e))q.blur()})}
 const rkDraw=rkRender;
 const rkFocus=()=>{const i=$('#rkName');if(i)i.focus({preventScroll:true})};   // 在点击的同一帧里聚焦，iOS 才肯弹键盘
@@ -106,7 +115,7 @@ function rkEnter(){const r=RK.mode==='swap'?(rkList()||[])[RK.i]:null;if(!r){RK.
   const G=rkGroups(),bn=rkBr(r).toLowerCase(),g=G.find(b=>r.brand_id&&b.id===r.brand_id)||G.find(b=>b.name.toLowerCase()===bn);
   if(!g){RK.brand='*';RK.ser=null;RK.other=rkName(r);RK.view='text';rkRender();rkFocus();return}
   RK.brand=g;const se=rkSeriesOf(g),x=se.find(s=>r.series_id&&s.id===r.series_id)||se.find(s=>!s.other&&s.name.toLowerCase()===r.series.toLowerCase());
-  if(x){RK.ser=x;RK.other='';RK.view='series'}else{RK.ser=se.find(s=>s.other);RK.other=r.other_text||r.series;RK.view='text'}
+  if(x){RK.ser=x;RK.other='';RK.view='brand'}else{RK.ser=se.find(s=>s.other);RK.other=r.other_text||r.series;RK.view='text'}
   rkRender();if(RK.view==='text')rkFocus()}
 function rkSlotSheet(i){const r=(rkList()||[])[i];RK.view='slot';
   rkShow(`<div class="rk-hero">${rkBr(r)?`<small class="rk-br">${esc(rkBr(r))}</small>`:''}<b class="rk-ht">${esc(r.series)}</b></div>
@@ -157,12 +166,12 @@ function rkAct(a){const d=a.dataset,L=rkList();
       if(L[i]){RK.i=i;rkSlotSheet(i);return}
       Object.assign(RK,{i:L.length,mode:'add',brand:null,ser:null,q:'',other:'',view:'brand',touched:false,keepNick:null,curKey:null});rkLibLoad();rkRender();track('racket_picker_open',{mode:'add',slot:RK.i+1});return}
     case'rkEdit':{const r=L&&L[RK.i];if(!r)return;Object.assign(RK,{mode:'swap',brand:null,ser:null,q:'',other:'',touched:false,keepNick:r.nickname||null,curKey:rkKey({brand:rkBr(r),series:r.series})});rkEnter();rkLibLoad();track('racket_picker_open',{mode:'swap',slot:RK.i+1});return}
-    case'rkBrand':{const g=rkGroups().find(b=>b.name===d.b);if(!g)return;Object.assign(RK,{touched:true,brand:g,ser:null,other:'',view:'series'});rkRender();track('racket_brand_pick',{brand:g.name});return}   // 品牌名来自库 / 兜底列表，不是手写
+    case'rkBrand':{const g=rkGroups().find(b=>b.name===d.b);if(!g)return;Object.assign(RK,{touched:true,brand:g,ser:null,other:'',q:''});const qi=$('#rkQ');if(qi)qi.value='';rkPaint();track('racket_brand_pick',{brand:g.name});return}   // 品牌名来自库 / 兜底列表，不是手写
     case'rkOther':if(RK.brand!=='*')track('racket_brand_pick',{brand:'other'});Object.assign(RK,{touched:true,brand:'*',ser:null,other:'',view:'text'});rkRender();rkFocus();return;
     case'rkSeries':{const g=rkGroups().find(b=>b.name===d.b),x=g&&rkSeriesOf(g).find(s=>s.name===d.s);if(!x)return;RK.touched=true;
       if(x.other){Object.assign(RK,{brand:g,ser:x,other:'',view:'text'});rkRender();rkFocus();return}
       Object.assign(RK,{brand:g,ser:x,other:''});return void rkSubmit(a,false)}
-    case'rkBack':{if(RK.view==='text'&&RK.brand!=='*'){RK.view='series'}else{RK.view='brand';RK.brand=null;RK.ser=null}rkRender();return}
+    case'rkBack':{RK.view='brand';if(RK.brand==='*'){RK.brand=null;RK.ser=null}rkRender();return}
     case'rkSave':if(rkValid())rkSubmit(a,true);return;
     case'rkMain':{if(!L||!L[RK.i]||!RK.i)return;const n=[...L];[n[0],n[RK.i]]=[n[RK.i],n[0]];   // 和 1 号位交换，不做拖拽排序
       return void rkCommit(n,'已设为主力',a,{action:'main',source:rkSrc(L[RK.i])})}

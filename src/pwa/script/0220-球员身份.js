@@ -7,7 +7,7 @@ function playerCard(uid){const u=U(uid),s=stats(uid),home=(u.home_club_ids||[])[
       <div><b class="num">${s.streak}</b><span>连续周</span></div><div><b class="num">${s.clubs}</b><span>CLUB</span></div><div><b class="num">${s.played?Math.round(s.att*100)+'%':'—'}</b><span>赴约率</span></div></div>
     <div class="pc-foot"><span class="pc-no">NO. ${fmtNo(u.no)}</span><span class="bdg">${top.map(b=>`<i title="${b.name}">${b.mini}</i>`).join('')}</span></div><div class="pc-qrw"><div class="t"><b>扫码约我打球</b></div><div class="pc-qr"></div></div></div>`}
 function renderMe(){
-  if(!ME){$('#meBody').innerHTML=authView({out:()=>loginCTA('登录南伴球')+`<div class="group" style="margin-top:18px">${anPrivHTML('li')}</div>`+commHTML()});return}
+  if(!ME){$('#meBody').innerHTML=authView({out:()=>loginCTA('登录南伴球','i-user')+commHTML()});return}
   const s=stats(ME.id),pct=s.next?Math.round((s.points-LV[s.lv][0])/(s.next[0]-LV[s.lv][0])*100):100;
   const freq={};api.mine().filter(c=>c.past&&(c.mine==='approved'||c.isHost)).forEach(c=>freq[c.venue_id]=(freq[c.venue_id]||0)+1);
   const often=Object.entries(freq).filter(([id])=>!myClubIds().includes(id)).sort((a,b)=>b[1]-a[1]).slice(0,2);
@@ -29,7 +29,7 @@ function renderMe(){
 function settingsHTML(){return `<h3 class="sh-t">设置</h3>
   <div class="group">
     <button class="li" data-a="nrSet"><span class="ico" style="background:#E5484D"><svg><use href="#i-bell"/></svg></span><span class="v">提醒方式<small>${PUSH.enabled?'已开启':ENV==='wechat'?'微信内不可用':'未开启'}</small></span>${PUSH.enabled?'<span class="pill p-green">已开启</span>':'<svg class="ch"><use href="#i-ch"/></svg>'}</button>
-    ${ENV!=='pwa'?`<button class="li" data-a="${ENV==='wechat'?'wxguide':'a2hs'}"><span class="ico" style="background:var(--g)"><svg><use href="#i-home"/></svg></span><span class="v">添加到主屏幕</span><svg class="ch"><use href="#i-ch"/></svg></button>`:''}
+    ${ENV!=='pwa'?(a2pOn()&&a2pDecide('settings').screen==='installed'?`<div class="li"><span class="ico" style="background:var(--g)"><svg><use href="#i-home"/></svg></span><span class="v">添加到主屏幕<small>从桌面图标打开，就能收到提醒</small></span><span class="pill p-green">已添加</span></div>`:`<button class="li" data-a="${ENV==='wechat'?'wxguide':'a2hs'}"><span class="ico" style="background:var(--g)"><svg><use href="#i-home"/></svg></span><span class="v">添加到主屏幕</span><svg class="ch"><use href="#i-ch"/></svg></button>`):''}
     <button class="li" data-em="settings"><span class="ico" style="background:#3B82F6"><svg><use href="#i-mail"/></svg></span><span class="v">邮件提醒<small>${ME.email?esc(ME.email):'默认不发'}</small></span><svg class="ch"><use href="#i-ch"/></svg></button>
     <button class="li" data-sx="gender"><span class="ico" style="background:#C2476B"><svg><use href="#i-user"/></svg></span><span class="v">性别<small>${ME.gender==='f'?'女生':ME.gender==='m'?'男生':'未填写'}</small></span><svg class="ch"><use href="#i-ch"/></svg></button>
     ${invSetHTML('li')}<button class="li" data-a="blocklist"><span class="ico" style="background:#667085"><svg><use href="#i-ban"/></svg></span><span class="v">屏蔽名单<small>${ME.blocked.size?ME.blocked.size+' 人':'暂无'}</small></span><svg class="ch"><use href="#i-ch"/></svg></button>${anPrivHTML('li')}${pvExportHTML('li')}

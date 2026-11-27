@@ -104,4 +104,47 @@ T('已过期时断网：返回空但保留登录，网络回来再试能续上',
   const e5 = env({ url: 'https://p.supabase.co', key: 'k' }, [{ s: 401, d: { error: 'handoff_invalid' } }]); r = await e5.A.redeem('C'.repeat(43));
   T('码不对 / 用过 / 过期：报 handoff_invalid，不存登录', r.code === 'handoff_invalid' && e5.A.session() === null) }
 
+// ---- 多标签刷新锁（#732 2-6，ADR 0016 修订 2）：假认证服务端实现「刷新令牌轮换 + 10 秒重用宽限，超过就判重放、撤销整条会话」的真实语义 ----
+//   两个「标签」= 两个 sbAuthMake 共用一份存储；B 的请求因弱网晚 12 秒才到服务端。无锁：B 拿旧令牌被判重放 → 整条会话撤销、两个标签都掉登录；
+//   有锁：B 进锁后先重读存储，发现 A 已换好新令牌，不再刷新。io.lock 由页面接线在开关 NBQ_LOGINSAFE_ON 开着且浏览器有 Web Locks 时才传。
+{
+  const tabs = (withLock, lockImpl) => {
+    const mem = {}; let t = 1_800_000_000_000, held = Promise.resolve(), locks = 0, calls = 0, release; const gate = new Promise(r => { release = r });
+    const srv = { cur: 'RT0', prev: null, prevAt: 0, n: 0, revoked: false };   // 服务端：当前令牌、上一个令牌及其被换掉的时间
+    const ok = () => ({ s: 200, d: { access_token: 'AT' + srv.n, refresh_token: srv.cur, expires_in: 3600, user: { id: 'u-1' } } });
+    const handle = rt => { calls++;
+      if (srv.revoked) return { s: 400, d: { error_code: 'refresh_token_not_found' } };
+      if (rt === srv.cur) { srv.prev = rt; srv.prevAt = t; srv.cur = 'RT' + (++srv.n); return ok() }
+      if (rt === srv.prev && t - srv.prevAt <= 10_000) return ok();   // 宽限内重用：给同一个新令牌
+      srv.revoked = true; return { s: 400, d: { error_code: 'refresh_token_already_used' } } };   // 超过宽限：重放 → 撤销整条
+    const mk = slow => sbAuthMake(CFG, { now: () => t, store: { get: k => mem[k] ?? null, set: (k, v) => { mem[k] = v }, del: k => { delete mem[k] } },
+      fetch: async (u, o) => { if (slow) await gate; const r = handle(JSON.parse(o.body).refresh_token); return { ok: r.s < 300, status: r.s, json: async () => r.d } },
+      ...(withLock ? { lock: lockImpl || (fn => { locks++; const run = held.then(() => fn()); held = run.catch(() => { }); return run }) } : {}) });
+    mem.nbq_sb = JSON.stringify({ access_token: 'AT0', refresh_token: 'RT0', expires_at: Math.floor(t / 1000) + 20, uid: 'u-1', phone: '61412345678' });   // 20 秒后过期 → 都要刷新
+    return { A: mk(false), B: mk(true), mem, srv, stat: () => ({ locks, calls }), late: () => { t += 12_000; release() } } };
+  // 无锁：复现问题（先红的证据）
+  let x = tabs(false); let pa = x.A.fresh(), pb = x.B.fresh(); await pa; x.late(); const [ra, rb] = [await pa, await pb];
+  T('无锁（现状）：A 先刷新成功，B 的请求晚 12 秒才到 → 被判重放，整条会话撤销', ra && ra.access_token === 'AT1' && x.srv.revoked === true && rb === null && x.A.session() === null, { ra, rb, rev: x.srv.revoked });
+  // 有锁：两个标签只刷新一次，都保持登录
+  x = tabs(true); pa = x.A.fresh(); pb = x.B.fresh(); await pa; x.late(); const [la, lb] = [await pa, await pb];
+  T('有锁：两个标签并发刷新只向服务端发 1 次，会话没被撤销', x.stat().calls === 1 && x.srv.revoked === false, x.stat());
+  T('有锁：A、B 都拿到有效登录，且是同一个新令牌（B 进锁后重读了存储，没用旧令牌）', la && lb && la.refresh_token === 'RT1' && lb.refresh_token === 'RT1' && lb.access_token === 'AT1', { la, lb });
+  T('有锁：存储里是新令牌，没被清', JSON.parse(x.mem.nbq_sb).refresh_token === 'RT1');
+  // 没过期：快路径不进锁
+  x = tabs(true); x.mem.nbq_sb = JSON.stringify({ access_token: 'AT0', refresh_token: 'RT0', expires_at: Math.floor(1_800_000_000_000 / 1000) + 3000, uid: 'u-1', phone: '' });
+  T('有锁：登录态没过期时不进锁、不发请求（零额外开销）', (await x.B.fresh()).access_token === 'AT0' && x.stat().locks === 0 && x.stat().calls === 0);
+  // 锁拿不到 / 超时（页面接线返回 undefined）：不清登录、不发请求，只要还没真过期就继续用
+  x = tabs(true, async () => undefined); let r0 = await x.B.fresh();
+  T('拿不到锁（超时）：不清登录、不刷新；还没真过期就继续用现有登录', r0 && r0.access_token === 'AT0' && x.stat().calls === 0 && !!x.mem.nbq_sb, { r0, st: x.stat() });
+  x = tabs(true, async () => undefined); x.mem.nbq_sb = JSON.stringify({ ...JSON.parse(x.mem.nbq_sb), expires_at: Math.floor(1_800_000_000_000 / 1000) - 5 });
+  T('拿不到锁且已真过期：返回空，但不删存储（下次打开再试，不白白掉登录）', (await x.B.fresh()) === null && !!x.mem.nbq_sb);
+  // 锁里抛错：不把登录弄丢
+  x = tabs(true, async () => { throw new Error('lock boom') });
+  T('锁实现抛错：不抛给调用方、不清存储', (await x.B.fresh().catch(() => 'THROW')) !== 'THROW' && !!x.mem.nbq_sb);
+  // own 会话（交接码签发）刷新令牌不轮换：不进锁，路径不动
+  { let locks = 0; const mem = { nbq_sb: JSON.stringify({ access_token: 'O', refresh_token: 'OR', expires_at: Math.floor(1_800_000_000_000 / 1000) + 10, uid: 'u1', own: true }) };
+    const A = sbAuthMake(CFG, { now: () => 1_800_000_000_000, store: { get: k => mem[k] ?? null, set: (k, v) => { mem[k] = v }, del: k => { delete mem[k] } }, lock: fn => { locks++; return fn() },
+      fetch: async () => ({ ok: true, status: 200, json: async () => ({ access_token: 'O2', refresh_token: 'OR', expires_in: 3600 }) }) });
+    const s2 = await A.fresh(); T('own 会话：不进锁，照常续期且仍是 own', locks === 0 && s2.access_token === 'O2' && s2.own === true, { locks, s2 }) }
+}
 console.log(`\nsb_auth: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
