@@ -10,7 +10,7 @@ META = dict(
     use='小红书第二张图，引导扫码进 www.nanbanqiu.app',
 )
 
-DIM, BRIGHT, LIME, SEAM = (150, 196, 170), (250, 254, 246), '#C2E557', '#1B6B4E'
+DIM, BRIGHT, LIME, SEAM = (150, 196, 170), (250, 254, 246), '#D3F25C', '#FFFFFF'
 
 
 def tone(t):
@@ -51,7 +51,7 @@ def days(x, y, size):
         field = 1 - .62 * math.hypot((cx - x) / size - .22, (cy - y) / size - .12)
         t = max(0, min(1, field + random.uniform(-.34, .2)))
         if i in balls:
-            out.append(f'<use href="#b264" opacity="{.78 + .22 * t:.2f}" transform="translate({cx:.2f} {cy:.2f}) scale({c * .47 / 100:.4f})"/>')
+            out.append(f'<use href="#b264" opacity="{.92 + .08 * t:.2f}" transform="translate({cx:.2f} {cy:.2f}) scale({c * .5 / 100:.4f})"/>')
         else:
             out.append(f'<rect x="{x + k * c + c * .08:.2f}" y="{y + r * c + c * .08:.2f}" width="{c * .84:.2f}" height="{c * .84:.2f}" rx="{c * .3:.2f}" fill="{tone(t)}"/>')
     for (r0, k0) in [(0, 0), (0, n - 7), (n - 7, 0)]:
@@ -61,8 +61,8 @@ def days(x, y, size):
     return ''.join(out)
 
 
-BALL = (f'<g id="b264"><circle r="100" fill="{LIME}"/><g fill="none" stroke="{SEAM}" stroke-width="13" stroke-linecap="round" transform="rotate(-28)">'
-        '<path d="M-52 -62 C-24 -30 -24 30 -52 62"/><path d="M52 -62 C24 -30 24 30 52 62"/></g></g>')
+BALL = (f'<g id="b264"><circle r="100" fill="{LIME}"/><g fill="none" stroke="{SEAM}" stroke-width="15" stroke-linecap="round" transform="rotate(-28)">'
+        '<path d="M-62 -52 C-30 -24 -30 24 -62 52"/><path d="M62 -52 C30 -24 30 24 62 52"/></g></g>')
 
 
 def svg():
