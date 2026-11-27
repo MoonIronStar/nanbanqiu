@@ -7,7 +7,10 @@
  * 输入 c：entry 入口 · env 'pwa'|'safari'|'wechat'（detectEnv）· kind 'ios_safari'|'ios_other'|'inapp'|'android'|'desktop'（a2hsKind）· standalone · hasInstallEvent（安卓 beforeinstallprompt）
  *   · st · now 毫秒 · sessionShown 这个页面会话里已出过被动提示。
  * 输出 {show, reason, screen}：screen 'guide' 演示 · 'ask'「桌面上已经有南伴球了吗？」· 'installed' 已放到桌面（只给显式入口）；reason 必在 NBQ_A2HS_REASONS 里，被抑制时拿去发 a2hs_suppressed 埋点。 */
-const NBQ_A2HS_PASSIVE=['gate','card','notif','applied','invite','wx'],NBQ_A2HS_EXPLICIT=['settings'];
+const NBQ_A2HS_PASSIVE=['gate','card','notif','applied','invite','wx'],NBQ_A2HS_EXPLICIT=['settings'],NBQ_A2HS_PERSIST=['wxbar'];
+/* 常驻入口 wxbar（微信顶部横条）：页面上一直挂着、没有「以后再说」，所以不计 shown、不占会话 / 间隔 / 终身预算，只在「已确认 / 已自述」时撤掉。
+ * 微信里被动提示的终身上限（4 次）用完后：「申请 / 邀约已发送」这两个高意愿时刻每 30 天最多再出现 1 次（#808 D1），其余入口仍静音。 */
+const NBQ_A2HS_WX_MOMENT=['applied','invite'],NBQ_A2HS_WX_ROLL_DAYS=30;
 const NBQ_A2HS_CLAIM_DAYS=60,NBQ_A2HS_ASK_DAYS=180,NBQ_A2HS_BACKOFF=[3,7,30,90],NBQ_A2HS_LIFE_CAP=4,NBQ_A2HS_GAP_DAYS=3;
 const NBQ_A2HS_REASONS=['in_app','confirmed','claimed','no_install_event','lifetime_cap','backoff','session_budget','budget','gate_seen','bad_entry','ok','desktop','ask_claimed','ask_expired','installed'];
 /* 浏览器类型（纯函数，表驱动）：ua + 触点数 → 'ios_safari'|'ios_other'|'inapp'|'android'|'desktop'。顺序有意义，先中先得。
@@ -46,7 +49,8 @@ function nbqA2hsMerge(a,b,now){a=nbqA2hsClean(a,now);b=nbqA2hsClean(b,now);const
   return m}
 function nbqA2hsDecide(c){c=c||{};const now=+c.now||0,st=nbqA2hsClean(c.st,now),no=r=>({show:false,reason:r,screen:''});
   const explicit=NBQ_A2HS_EXPLICIT.includes(c.entry);
-  if(!explicit&&!NBQ_A2HS_PASSIVE.includes(c.entry))return no('bad_entry');
+  const persist=NBQ_A2HS_PERSIST.includes(c.entry);
+  if(!explicit&&!persist&&!NBQ_A2HS_PASSIVE.includes(c.entry))return no('bad_entry');
   if(c.standalone||c.env==='pwa')return no('in_app');
   if(c.kind==='desktop'&&!explicit)return no('desktop');   // 非移动端：被动入口不提示（设置页仍可看步骤）
   const claimOk=!!st.claimed_at&&now-st.claimed_at<nbqA2hsD(st.claim_ttl_days||NBQ_A2HS_CLAIM_DAYS);
@@ -54,8 +58,10 @@ function nbqA2hsDecide(c){c=c||{};const now=+c.now||0,st=nbqA2hsClean(c.st,now),
     return{show:true,reason:claimOk?'ask_claimed':'ok',screen:claimOk?'ask':'guide'}}
   if(st.confirmed)return no('confirmed');
   if(claimOk)return no('claimed');
+  if(persist)return{show:true,reason:'ok',screen:''};   // 常驻入口到此为止：不看预算
   if(c.kind==='android'&&!c.hasInstallEvent)return no('no_install_event');   // 安卓没有安装事件 = 已装或浏览器不支持：不主动提示（显式入口仍给菜单步骤）
-  if((st.passive_count||0)>=NBQ_A2HS_LIFE_CAP)return no('lifetime_cap');
+  const roll=c.env==='wechat'&&NBQ_A2HS_WX_MOMENT.includes(c.entry)&&(!st.last_passive_at||now-st.last_passive_at>=nbqA2hsD(NBQ_A2HS_WX_ROLL_DAYS));   // 微信「申请 / 邀约已发送」：封顶后每 30 天放行 1 次
+  if((st.passive_count||0)>=NBQ_A2HS_LIFE_CAP&&!roll)return no('lifetime_cap');
   if(c.entry==='gate'&&(st.passive_count||0)>0)return no('gate_seen');   // 登录前拦截：本机只出一次
   const dn=st.dismiss_count||0;if(dn>0&&st.last_dismissed_at&&now-st.last_dismissed_at<nbqA2hsD(NBQ_A2HS_BACKOFF[Math.min(dn,NBQ_A2HS_BACKOFF.length)-1]))return no('backoff');
   if(c.sessionShown)return no('session_budget');
