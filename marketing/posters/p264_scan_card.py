@@ -5,24 +5,31 @@ from footer_qr import _matrix
 META = dict(
     id=264, slug='scan-card', title='扫码加入球局', lines=['扫码加入球局'],
     style=['二维码', '极简', '排版'], tone='深色', demo=True,
-    concept='一格一天。码的每个方格是一天，亮度深浅像打球频率，中间唯一的黄绿是今天；全靠版式表达，不写说明。',
+    concept='一格一天。码的每个方格是一天：打了球的天是一颗小网球，没打的天是一粒柔白方块；全靠版式表达，不写说明。',
     use='小红书第二张图，引导扫码进 www.nanbanqiu.app',
 )
 
-LV = ['#BCDDC6', '#D3EAD7', '#E9F5E8', '#FFFFFF']   # 亮度四档：少 → 多
+DAY, LIME, SEAM = '#DDEBDB', '#C6EA3D', '#F4FAF0'
+BALL = ('<g id="b264"><circle r="100" fill="#C6EA3D"/><g fill="none" stroke="#F4FAF0" stroke-width="13" transform="rotate(-28)">'
+        '<path d="M-67 -74 C-30 -34 -30 34 -67 74"/><path d="M67 -74 C30 -34 30 34 67 74"/></g></g>')
 
 
 def days(x, y, size):
-    """一格一天：每个深色模块 = 一天，亮度四档（装饰，不代表真实数据）；定位点是实心边框。"""
+    """一格一天：每个深色模块 = 一天。打了球的天是一颗小网球，没打的天是一粒柔白方块；
+    定位点是实心白框。球的分布是装饰（不代表真实数据）。"""
     M = _matrix(); n = len(M); c = size / n; out = []
     fin = lambda r, k: (r < 7 and k < 7) or (r < 7 and k >= n - 7) or (r >= n - 7 and k < 7)
-    mid = n // 2
+    prev = False
     for r in range(n):
         for k in range(n):
-            if not M[r][k] or fin(r, k) or (r - mid) ** 2 + (k - mid) ** 2 < 3.6 ** 2:
-                continue
-            lv = random.choices(range(4), weights=[1, 2, 3, 3])[0]
-            out.append(f'<rect x="{x + k * c + c * .07:.2f}" y="{y + r * c + c * .07:.2f}" width="{c * .86:.2f}" height="{c * .86:.2f}" rx="{c * .24:.2f}" fill="{LV[lv]}"/>')
+            if not M[r][k] or fin(r, k):
+                prev = False; continue
+            ball = random.random() < (.36 if prev else .17)      # 打球的日子会连着
+            prev = ball
+            if ball:
+                out.append(f'<use href="#b264" transform="translate({x + (k + .5) * c:.2f} {y + (r + .5) * c:.2f}) scale({c * .5 / 100:.4f})"/>')
+            else:
+                out.append(f'<rect x="{x + k * c + c * .07:.2f}" y="{y + r * c + c * .07:.2f}" width="{c * .86:.2f}" height="{c * .86:.2f}" rx="{c * .24:.2f}" fill="{DAY}"/>')
     for (r0, k0) in [(0, 0), (0, n - 7), (n - 7, 0)]:
         fx, fy = x + k0 * c, y + r0 * c
         out.append(f'<rect x="{fx + .5 * c:.2f}" y="{fy + .5 * c:.2f}" width="{6 * c:.2f}" height="{6 * c:.2f}" rx="{1.4 * c:.2f}" fill="none" stroke="#FFFFFF" stroke-width="{c:.2f}"/>'
@@ -47,6 +54,7 @@ def svg():
     rule = f'<path d="M{qx} {ty - 92} H{qx + Q}" stroke="#fff" stroke-opacity=".22" stroke-width="1.5"/>'
     body = f'''
 <defs>
+{BALL}
 <radialGradient id="bg264" cx="50%" cy="38%" r="80%"><stop offset="0" stop-color="#10503A"/><stop offset="1" stop-color="#082B1E"/></radialGradient>
 <radialGradient id="halo264" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#E9F6E4" stop-opacity=".30"/><stop offset=".55" stop-color="#CFE9CF" stop-opacity=".10"/><stop offset="1" stop-color="#CFE9CF" stop-opacity="0"/></radialGradient>
 <linearGradient id="pearl264" gradientUnits="userSpaceOnUse" x1="{qx}" y1="{qy}" x2="{qx + Q}" y2="{qy + Q}"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#F2F8EE"/><stop offset="1" stop-color="#DCEBD9"/></linearGradient>
@@ -57,8 +65,6 @@ def svg():
 {ticks}
 <g filter="url(#gl264)" opacity=".55">{qr}</g>
 {qr}
-<g filter="url(#gl264)" opacity=".8"><circle cx="{cx}" cy="{cy}" r="58" fill="#C6EA3D"/></g>
-{seamdisc(cx, cy, 55, -28, fill="#C6EA3D", seam="#F4FAF0", id="q")}
 <text x="540" y="{ty + 86}" text-anchor="middle" font-family="{SANS}" font-weight="500" font-size="19" letter-spacing="7" fill="#fff" opacity=".5">WWW.NANBANQIU.APP</text>
 {heading}
 {footer.mark(1262, '#fff')}
