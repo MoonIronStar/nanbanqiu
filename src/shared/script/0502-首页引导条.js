@@ -66,8 +66,14 @@ function nbqIntroPlay(el){
   const Ls=D+T+700;
   A(q('#niLens'),[{opacity:.06},{opacity:1}],{duration:3200,delay:Ls,easing:SOFT,...F});
   A(q('#niGlow'),[{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'scale(1)'}],{duration:3600,delay:Ls,easing:SOFT,...F});
-  A(dim,[{'--nir':'0px'},{'--nir':'var(--nrmax)'}],{duration:4400,delay:Ls+300,easing:'cubic-bezier(.45,.05,.35,1)',fill:'forwards'});
-  setTimeout(()=>{if(NBQ_INTRO.state==='show')dim.style.setProperty('--nir','var(--nrmax)')},(Ls+4800)*K);
+  // 夜色退去：不再让浏览器去「插值自定义属性」（--nir）——没有 @property 支持 / 微信内核 / 部分 iOS 上它会变成「到一半才跳」：灯亮到一半停住、然后夜色突然全开（11-27 手机上发现）。
+  // 改成：用一个只当「时钟」的 WAAPI 动画（opacity 1→1，不改变画面）出带缓动的进度，每帧自己算半径、直接写进遮罩；所有浏览器行为一致，测试仍可暂停 / 定格这个动画。
+  const dimA=A(dim,[{opacity:1},{opacity:1}],{duration:4400,delay:Ls+300,easing:'cubic-bezier(.45,.05,.35,1)',...F}),nrmax=parseFloat(dim.style.getPropertyValue('--nrmax'))||0;
+  const paint=r=>{dim.style.setProperty('--nir',r.toFixed(1)+'px');const m=`radial-gradient(circle at ${lx.toFixed(1)}px ${ly.toFixed(1)}px,transparent 0,transparent ${(r-240).toFixed(1)}px,#000 ${r.toFixed(1)}px)`;dim.style.webkitMaskImage=m;dim.style.maskImage=m};
+  const tick=()=>{if(NBQ_INTRO.state!=='show'||!el.isConnected)return;let g=0;try{g=dimA.effect.getComputedTiming().progress||0}catch(_){}
+    paint(nrmax*Math.min(1,Math.max(0,g)));if(g<1)requestAnimationFrame(tick)};
+  paint(0);requestAnimationFrame(tick);
+  setTimeout(()=>{if(NBQ_INTRO.state==='show')paint(nrmax)},(Ls+4800)*K);   // 兜底：万一帧回调被系统停掉，到点也一定全开（不会停在半路）
   setTimeout(()=>{if(NBQ_INTRO.state==='show')A(q('#niGlow'),[{opacity:1},{opacity:.92}],{duration:6000,direction:'alternate',iterations:Infinity,easing:'ease-in-out'})},(Ls+3600)*K);
   // 文字 → 停约 3 秒 → 淡出收起
   A(q('#niEb'),[{opacity:0},{opacity:1}],{duration:1100,delay:Ls+3700,...F});
