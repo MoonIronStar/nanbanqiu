@@ -309,18 +309,20 @@ async function nbqAfterLogin(){const e=await nbqEnter();SBA_BUSY=false;
   toast('欢迎回来');const nx=AUTH.next;AUTH.next=null;typeof closeSheet==='function'?closeSheet():closeModal();render();if(nx)setTimeout(nx,380);else if(typeof pnAfterLogin==='function')setTimeout(pnAfterLogin,600)}
 // 「姓」只存英文首字母（服务端只收 [A-Za-z]，#778 问题 A）：输入 Zhang 取 Z；空 / 首字符不是英文字母（如中文）= 当作没填，不拦、不报错（选填项不该挡住注册）
 function npLastInitial(raw){const c=String(raw||'').trim().charAt(0);return/[A-Za-z]/.test(c)?c.toUpperCase():''}
+// 暂时性失败自动重试一次（间隔 0.8 秒）；bad(结果)=true 才重试。只给幂等调用用
+async function nbqRetryOnce(f,bad){let r=await f();if(bad(r)){await new Promise(s=>setTimeout(s,800));r=await f()}return r}
 // 新号码填完资料（两端 npDone 调用）：注册 → 常去球场 → 性别 → 读入
 async function nbqNpDone(n,o){   // o.pact：整页 v3 小字里给用户看过《球友约定》，点按钮 = 同意，请求里一并带 pact:true（#711）；旧弹层不传 → 请求体和原来一样
   const fl=typeof NbqFlow!=='undefined'&&NbqFlow.isOpen()&&NbqFlow.step()==='profile',   // 整页 v3：处理中 / 错误走 NbqFlow（防连点、页内红字、不清空输入）；旧弹层 / 网页端走原来的按钮与 #npErr
     last=npLastInitial($('#npLast')&&$('#npLast').value),btn=fl?null:document.querySelector('[data-a="npDone"]'),
     err=m=>{if(fl){NbqFlow.busy(false);NbqFlow.err(m,1);return}const e=$('#npErr');if(e)e.textContent=m;if(btn)btn.disabled=false};
   if(fl)NbqFlow.busy(true,'处理中…');else if(btn){if(btn.disabled)return;btn.disabled=true}
-  const reg=await NBQ_NET.post('/api/me/register',Object.assign({nickname:n,last_initial:last||null,utr:NP.ntrp,utr_estimated:true,adult:true},o&&o.pact===true?{pact:true}:{}));
+  const reg=await nbqRetryOnce(()=>NBQ_NET.post('/api/me/register',Object.assign({nickname:n,last_initial:last||null,utr:NP.ntrp,utr_estimated:true,adult:true},o&&o.pact===true?{pact:true}:{})),r=>!r.ok&&(r.status===0||r.status>=500));   // 注册接口幂等（同号码重复提交 = 返回已有资料）：断网 / 超时 / 5xx 自动重发一次，不让新用户点两下（正式站 11-27 反馈：第一次「出了点问题」，再点就过）
   if(!reg.ok)return err(reg.code==='invalid'?'资料有一项没填对：昵称 1–20 个字，「姓」只填英文字母':apiErrText(reg.code));   // invalid 按字段提示（规格 §1），不进全站 API_ERR
   let warn=false;   // 常去球场 / 性别没存成：提示要让用户看见，刷新会把它吞掉（#304），所以这种情况不刷新
   if(NP.clubs&&NP.clubs.length){const c=await NBQ_NET.put('/api/me/clubs',{venue_ids:[...NP.clubs].slice(0,3)});if(!c.ok){warn=true;toast(apiErrText(c.code))}}
   if(NP.gender==='f'||NP.gender==='m'){const g=await NBQ_NET.patch('/api/me',{gender:NP.gender});if(!g.ok){warn=true;toast(apiErrText(g.code))}}
-  const e=await nbqEnter();if(e.st==='gone')return err('');if(e.st!=='ok')return err(apiErrText(e.code||'unknown'));
+  const e=await nbqRetryOnce(nbqEnter,e=>e.st==='new'||(e.st==='error'&&(e.code==='network'||e.code==='db_unavailable')));if(e.st==='gone')return err('');if(e.st!=='ok')return err(apiErrText(e.code||'unknown'));   // 刚注册完读入失败 / 读到「还没资料」（冷启动、副本延迟）：自动再读一次
   if(!warn&&!AUTH.next&&typeof hoLoginReload==='function'&&await hoLoginReload('账号已创建'))return;   // 新号码也一样：填完资料趁这一下刷新一次（#299）
   toast('账号已创建');const nx=AUTH.next;AUTH.next=null;NP={ntrp:3.0,clubs:[]};typeof closeSheet==='function'?closeSheet():closeModal();render();if(nx)setTimeout(nx,380);else if(typeof pnAfterLogin==='function')setTimeout(pnAfterLogin,600)}
 
