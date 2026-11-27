@@ -176,7 +176,8 @@ const nbqFF=(n,v)=>!!v&&!NBQ_OFF.includes(nbqOffKey(n));
 /* 新用户资料页 v3 的开关与三档水平（#778；手机端整页 + 网页端弹窗共用一份，改档位 / 开关只改这里；原在 pwa/0261-NbqFlow.js） */
 /* #778 步骤 3：新用户资料页 v3 整页（与登录整页是两个独立开关；2026-11-27 所有者决定正式站默认开；关 = 旧弹层，旧代码保留到观察期结束；本地 / 测试要旧弹层：localStorage nbq_ff_profile=0；开关定义必须单行以分号结尾，release_safety 按行抽取） */
 const NBQ_FLOW_PROFILE_ON=nbqFF('NBQ_FLOW_PROFILE_ON',(()=>{try{return localStorage.getItem('nbq_ff_profile')!=='0'}catch(_){return true}})());
-const NP_LV=[['刚入门',1.5],['能对拉',3],['能打比赛',5]];
+const NP_LV=[['刚入门',1.5,'刚开始学，还在练基本功'],['能对拉',3,'能稳定对拉10个回合以上'],['能打比赛',5,'会发球，打过比赛']],   // 第三项 = 选中后显示的白话说明（不写 UTR 数字：两套自评口径没统一，#103）
+  npLvHint=v=>{const x=NP_LV.find(a=>a[1]===v);return x?x[2]:''};
 const nbqOffPick=d=>d&&d.switches&&typeof d.switches==='object'?Object.keys(d.switches).filter(k=>/^off_[a-z0-9_]+$/.test(k)&&d.switches[k]===true).sort():null;
 async function nbqOffSync(net){try{const r=await net.get('/api/switches',null,{noauth:true});if(!r||!r.ok)return;const l=nbqOffPick(r.data);if(l)localStorage.setItem('nbq_off',JSON.stringify(l))}catch(_){}}
 if(NBQ_NET)nbqOffSync(NBQ_NET);
