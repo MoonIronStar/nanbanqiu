@@ -23,6 +23,7 @@ export const RULES = [
   [/^src\/pwa\/(script\/0261|style\/0305)|^tests\/(frontend\/nbqflow\.js|unit\/nbqflow_contract\.mjs)/, ['frontend/nbqflow', 'unit/nbqflow_contract']],   // NbqFlow 整页流程（ADR 0021）
   [/^src\/shared\/script\/0490/, ['unit/sb_auth', 'sb_login', 'frontend/real_data', 'frontend/real_write', 'frontend/handoff']],
   [/^server\/api\/jwt\.mjs$/, ['pg/api_handoff']],
+  [/^server\/api\/(bot_ua\.mjs|handler\.mjs)$|^functions\/api\/|^worker\/index\.mjs$/, ['unit/events_ua_filter']],   // 埋点入口过滤自动化流量（11-27）
   [/^(tools\/lib\/release_hold\.mjs|\.githooks\/pre-push|tools\/(pr_merge|pr_say|handoff_check)\.(sh|mjs))$/, ['unit/release_hold', 'unit/merge_gate_integrity', 'unit/release_safety']],   // 发布暂停标记与合并 / 推送闸门（ADR 0016 修订 2）
   [/^src\/shared\/script\/0495/, ['frontend/e2e_fullstack', 'unit/nbq_net', 'frontend/real_data', 'frontend/real_write', 'frontend/real_invite', 'frontend/real_chat', 'frontend/real_safety', 'frontend/real_after']],
   [/^src\/shared\/script\/0290/, ['frontend/real_after']],
