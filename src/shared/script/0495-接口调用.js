@@ -214,7 +214,7 @@ function nbqApply(r){if(!r||!r.ok||!r.registered)return false;
   Object.keys(VEN).forEach(k=>delete VEN[k]);r.venues.forEach(v=>{VEN[v.id]=v});
   Object.keys(USERS).forEach(k=>delete USERS[k]);Object.assign(USERS,r.users);
   GAMES.length=0;r.games.forEach(g=>GAMES.push(g));PARTS.length=0;r.parts.forEach(p=>PARTS.push(p));
-  ME=USERS[r.me];if(ME)ME.blocked=new Set(r.blocked||[]);if(ME&&r.after)nbqApplyAfter(r.after,ME.id);if(ME&&r.reports)nbqApplyReports(r.reports,ME.id);INVITES.length=0;(r.invites||[]).forEach(i=>INVITES.push(i));nbqInvVenues(VEN,INVITES,(ME&&ME.home_club_ids||[])[0]);nbqBadgesIn(r.badges);if(typeof nbqRacketsIn==='function')nbqRacketsIn(ME,r.rackets,rk0);if(typeof nbqBuddiesIn==='function')nbqBuddiesIn(r.buddies);nbqLinkKeep();nbqRenderSoon();if(!NBQ_STALE)nbqSnapSoon();return true}
+  ME=USERS[r.me];if(ME)ME.blocked=new Set(r.blocked||[]);if(ME&&r.after)nbqApplyAfter(r.after,ME.id);if(ME&&r.reports)nbqApplyReports(r.reports,ME.id);INVITES.length=0;(r.invites||[]).forEach(i=>INVITES.push(i));nbqInvVenues(VEN,INVITES,(ME&&ME.home_club_ids||[])[0]);nbqBadgesIn(r.badges);if(typeof nbqRacketsIn==='function')nbqRacketsIn(ME,r.rackets,rk0);if(typeof nbqBuddiesIn==='function')nbqBuddiesIn(r.buddies);nbqLinkKeep();nbqRenderSoon();if(!NBQ_STALE){nbqSnapSoon();if(typeof a2pConfirmInApp==='function')a2pConfirmInApp()}return true}
 
 // 我的举报（11-05）：处理中的举报以服务器为准（刷新 / 换设备后还认得出「已举报」）；读不到（null）时保持原样，不清空
 function nbqApplyReports(list,me){
@@ -257,8 +257,9 @@ function nbqSnapClear(){try{localStorage.removeItem(NBQ_SNAP_K)}catch(e){}}
 function nbqSnapLoad(){try{const s=SBA.on()&&SBA.session();const t=localStorage.getItem(NBQ_SNAP_K);if(!t)return false;
   const o=JSON.parse(t,nbqSetR);if(!s||!o||o.v!==NBQ_SNAP_V||o.uid!==s.uid||Date.now()-o.at>NBQ_SNAP_AGE||!o.r||!o.r.users||!o.r.users[o.r.me]){nbqSnapClear();return false}
   const r=Object.assign({ok:true,registered:true,venues:[],games:[],parts:[]},o.r);r.venues=r.venues.map(v=>v);
-  if(!nbqApply(r)){nbqSnapClear();return false}
-  if(Array.isArray(o.notifs))NOTIFS.splice(0,NOTIFS.length,...o.notifs);NBQ_STALE=true;return true}catch(e){nbqSnapClear();nbqClear();return false}}
+  NBQ_STALE=true;   // 先标旧数据：nbqApply 里「读到最新才做」的动作（如 a2hs confirm）靠它判断
+  if(!nbqApply(r)){NBQ_STALE=false;nbqSnapClear();return false}
+  if(Array.isArray(o.notifs))NOTIFS.splice(0,NOTIFS.length,...o.notifs);NBQ_STALE=true;return true}catch(e){NBQ_STALE=false;nbqSnapClear();nbqClear();return false}}
 // 快照画出来之后发现登录其实已失效 / 退出：回到未登录
 function nbqSnapDrop(){nbqSnapClear();if(NBQ_STALE){NBQ_STALE=false;nbqClear();if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqBoot()}}
 // 启动（两端 seed() 之后调用）：真实模式先清掉演示数据；球场和公开球局不用登录，先读进来（新用户选 Home Club 要用球场）
