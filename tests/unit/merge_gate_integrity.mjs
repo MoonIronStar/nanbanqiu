@@ -23,7 +23,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-gate-')), repo = path.joi
 const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...a], { cwd: repo, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 fs.mkdirSync(path.join(repo, 'tools'), { recursive: true }); fs.mkdirSync(path.join(repo, '.github')); fs.mkdirSync(bin);
 for (const f of GATE) { const s = path.join(ROOT, f); fs.mkdirSync(path.dirname(path.join(repo, f)), { recursive: true }); fs.writeFileSync(path.join(repo, f), fs.existsSync(s) ? fs.readFileSync(s) : '') }
-fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\ncase "$*" in *"repos/SMG562/nanbanqiu/pulls/9 "*|*"pulls/9 --jq"*) echo "open main feat 0000000000000000000000000000000000000000 false SMG562/nanbanqiu";; *) exit 1;; esac\n', { mode: 0o755 });
+fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\ncase "$*" in *"repos/SMG562/nanbanqiu/pulls/9 "*|*"pulls/9 --jq"*) echo "open main feat 0000000000000000000000000000000000000000 false SMG562/nanbanqiu";; *issues/65/labels*) [ -n "$FAKE_HOLD_LABEL" ] && echo \'["发布暂停"]\' || exit 1;; *) exit 1;; esac\n', { mode: 0o755 });   // 标签读取：默认失败（= 读不到），FAKE_HOLD_LABEL 时返回挂了「发布暂停」
 execFileSync('git', ['init', '-q', '--bare', bare], { env }); git('init', '-q', '-b', 'main'); git('add', '-A'); git('commit', '-qm', 'base'); git('remote', 'add', 'origin', bare); git('push', '-q', 'origin', 'main'); git('fetch', '-q', 'origin');
 const go = (x = {}) => spawnSync('bash', ['tools/pr_merge.sh', '9', '--check'], { cwd: repo, env: { ...env, PATH: bin + ':' + process.env.PATH, NBQ_HOLD_BASE: 'http://127.0.0.1:1', NBQ_HOLD_OVERRIDE: '', ...x }, encoding: 'utf8', timeout: 30e3 });   // 默认连不上暂停标记接口 = 不拦，测试不依赖真网络
 fs.appendFileSync(path.join(repo, 'tools/review_carry.mjs'), '\n// 放宽\n');
@@ -36,6 +36,7 @@ git('reset', '-q', '--hard', 'origin/main'); r = go(); T('和 main 一致 → �
   r = go({ NBQ_HOLD_BASE: B }); T('暂停中 → pr_merge 不合并：❌ 点名 off_release_hold 并说明放行办法', /❌ 发布暂停中[^\n]*off_release_hold/.test(r.stdout) && /NBQ_HOLD_OVERRIDE/.test(r.stdout) && /没有合并/.test(r.stdout), r.stdout);
   r = go({ NBQ_HOLD_BASE: B, NBQ_HOLD_OVERRIDE: '热修 S0 回滚后补文档' }); T('暂停中 + 带原因 → 不因暂停而拦，原因被打印', !/❌ 发布暂停中/.test(r.stdout) && /热修 S0 回滚后补文档/.test(r.stdout), r.stdout);
   r = go(); T('暂停标记读不到 → 不拦、提示未能核对', !/❌ 发布暂停中/.test(r.stdout) && /未能核对暂停标记/.test(r.stdout), r.stdout);
+  r = go({ FAKE_HOLD_LABEL: '1' }); T('云端场景：正式站读不到、#65 挂了「发布暂停」标签 → pr_merge 不合并，点名标签', /❌ 发布暂停中[^\n]*标签「发布暂停」/.test(r.stdout) && /没有合并/.test(r.stdout), r.stdout);
   holdSrv.kill(); const off = spawn(process.execPath, ['-e', "const s=require('http').createServer((q,r)=>{r.setHeader('content-type','application/json');r.end('{\"switches\":{}}')});s.listen(0,'127.0.0.1',()=>console.log(s.address().port))"], { env });
   const p2 = await new Promise(res => off.stdout.once('data', d => res(String(d).trim()))); r = go({ NBQ_HOLD_BASE: `http://127.0.0.1:${p2}` }); off.kill();
   T('没暂停 → ✅ 发布没有暂停', /✅ 发布没有暂停/.test(r.stdout), r.stdout); }
