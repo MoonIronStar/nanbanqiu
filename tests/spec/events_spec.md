@@ -8,7 +8,7 @@
 - 隐私：不记录聊天内容、手机号、精确位置、性别值；用户关闭「使用数据」后不发任何事件（含未登录访客）。
 - source: C = 前端（两端都必须发，同名同 props），S = 服务端/API 层。
 - 场边（sb_*，第八批 F2）：两端都发（网页端 F3 起）；post_id 是场边发布的 id，不记发布和回复的内容。
-- login_open 的 trigger 取值另有 link（分享链接落地登录）、scan（扫球员码落地登录），字典「props」列没改（改库要迁移，等一并再登记）。
+- login_open 的 trigger 取值另有 link（分享链接落地登录）、scan（扫球员码落地登录），字典「props」列没改（改库要迁移，等一并再登记）。a2hs_open / a2hs_go / a2hs_back 的 via、login_open 的 gate 同理（#808 复查，先只加 props，字典等 PR D 一并登记）；登录前拦截漏斗 = a2hs_open(via=gate) → a2hs_go(via=gate) → a2hs_back(via=gate) / login_open(gate=skip) → 登录成功。
 
 | 事件 | 分类 | 来源 | 说明 | props |
 |---|---|---|---|---|

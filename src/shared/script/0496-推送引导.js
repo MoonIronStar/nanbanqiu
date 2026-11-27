@@ -145,4 +145,5 @@ function pnAfterLogin(){if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME|
 // 新风格（开关 NBQ_A2HS2_ON，脚本在 pwa/0265；调用时才读，不在加载期碰后面才定义的 const）
 function pnV2(){try{return typeof NBQ_A2HS2_ON!=='undefined'&&!!NBQ_A2HS2_ON}catch(_){return false}}
 function pnSampleHTML(){return `<div class="a2v-card pn-sample"><img src="/icons/icon-180.png" alt=""><div><b>南伴球</b><span>Sam 同意了一起打球，周六 9:00 见</span></div></div>`}
-function authAnyway(){if(typeof a2pLater==='function')a2pLater();try{sessionStorage.setItem('nbq_a2hs_first','1')}catch(_){}const p=PN_AUTH||{};PN_AUTH=null;openAuth(p.next,p.why)}
+let A2P_GATE_SKIP=false;   // 给埋点读（0400 的 login_open 带 gate:'skip'），读完清掉
+function authAnyway(){A2P_GATE_SKIP=true;if(typeof a2pLater==='function')a2pLater();try{sessionStorage.setItem('nbq_a2hs_first','1')}catch(_){}const p=PN_AUTH||{};PN_AUTH=null;openAuth(p.next,p.why)}
