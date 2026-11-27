@@ -97,6 +97,15 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   const st = async i => { await s.click(`.a2v-c li[data-i="${i}"]`); return s.pg.evaluate(() => { const g = (q, k) => getComputedStyle(document.querySelector(q))[k]; return { step: document.querySelector('.a2d').dataset.step, pop: g('.a2d-pop', 'opacity'), shs: g('.a2d-shs', 'transform'), dlg: g('.a2d-dlg', 'transform'), cur: [...document.querySelectorAll('.a2v-c li')].map(x => x.classList.contains('cur')) } }) };
   const s1 = await st(1), s2 = await st(2), s0 = await st(0);
   T('⑥ 减少动态效果：点第 2 条 → 分享面板出现、菜单收起；点第 3 条 → 「添加到主屏幕」页出现；点第 1 条回到菜单（三步都看得到）', s1.step === '1' && s1.pop === '0' && s1.shs === 'none' && JSON.stringify(s1.cur) === '[false,true,false]' && s2.step === '2' && s2.dlg === 'none' && JSON.stringify(s2.cur) === '[false,false,true]' && s0.step === '0' && s0.pop === '1' && s0.shs !== 'none', [s1, s2, s0]);
+  const rm2 = await s.pg.evaluate(() => ({ ring: getComputedStyle(document.querySelector('.a2d-mb'), '::after').opacity, hint: getComputedStyle(document.querySelector('.a2v-rm')).display }));
+  T('⑥ 减少动态效果：第一步静态也圈出「≡」，并提示「点上面的步骤」', rm2.ring === '1' && rm2.hint === 'block', rm2);
+  await s.ctx.close();
+  // ⑥ 弹层收起后演示动画必须暂停（无限循环的动画留在屏外会一直耗电）；正常模式不显示点步骤的提示
+  s = await mk(UAS.ios_safari, true); await s.open(); await s.click('[data-a="a2hsNext"]');
+  const run = () => s.pg.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#sheet')).length);
+  const on = await run(); await s.pg.evaluate(() => closeSheet()); await s.pg.waitForTimeout(500); const off = await run();
+  const hint = await s.pg.evaluate(() => { openA2HS(); a2hsNav(1); return getComputedStyle(document.querySelector('.a2v-rm')).display });
+  T('⑥ 弹层收起后演示动画全部暂停；重新打开又在动；正常模式不显示「点上面的步骤」', on > 0 && off === 0 && hint === 'none' && await (async () => { await s.pg.waitForTimeout(400); return (await run()) > 0 })(), { on, off, hint });
   await s.ctx.close();
 
   // ⑦ 小屏不横向溢出
