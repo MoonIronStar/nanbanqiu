@@ -352,9 +352,13 @@ function App(el,init){
     grp.animate([{height:'0px'},{height:h+'px'}],{duration:SB_TEMPO.dur*700*k,easing:'cubic-bezier(.19,1,.22,1)'}).onfinish=()=>grp.replaceWith(...grp.children);
     entRun(its,true,0);setTimeout(()=>dv.classList.add('on'),(SB_TEMPO.start*.6+800)*k);
     setTimeout(()=>{its.forEach(e=>e.classList.add('settle'));dv.classList.remove('on');setTimeout(()=>{its.forEach(e=>e.classList.remove('fresh','settle'));dv.remove()},3300*k)},6500*k)};
+  // 首页「空状态」与数据是否一致：空 ⟺ 邀请（.sbe）+ list.emp。增量改 DOM（发布 / 点胶囊 / 到期 / 撤回）会跨过这条边界，对不上就整页重画（11-27：发第一条后邀请还在 #811；点胶囊 / 最后一条消失同类）
+  const homeStale=()=>{const mine=!!(S.mineOnly&&S.homes.length),fil=mine||!!S.f;return !!(S.real&&S.loaded&&!fil&&!S.L.some(x=>pass(x)&&fOk(x)&&!held(x)))!==list.classList.contains('emp')};
+  const homeSync=(ms=0)=>setTimeout(()=>{if(homeStale()){drawHome();sc.scrollTop=0}},ms);   // 删除类要等收起动画（440ms）走完再看
   const flushNew=()=>{const q=S.pend;S.pend=null;S.qn=0;const m=$('[data-more]');if(m)m.classList.remove('show');
     if(S.f&&S.f.k==='topic'&&S.vw==='grid'){drawHome();return}
     const xs=q?q.filter(x=>S.L.includes(x)&&pass(x)&&fOk(x)).sort((a,b)=>b.t-a.t):[];   // 最新的在最上
+    if(xs.length&&homeStale()){drawHome();sc.scrollTop=0;return}   // 空首页点胶囊：整页重画，邀请去掉
     entTop(()=>entNew(xs))};
   // 球场页 / 话题墙的胶囊：点了才放进来，直接放、不做增高动画，回顶、收起
   const flushCourt=()=>{const q=S.cpend;S.cpend=null;const cl=$('[data-s="court"]');
@@ -368,7 +372,7 @@ function App(el,init){
     // 自己刚发的照旧立刻出现。
     if(!mine&&pass(x)&&fOk(x)){(S.pend=S.pend||[]).push(x);pillSync()}
     else if(S.f&&S.f.k==='topic'&&S.vw==='grid'){if(fOk(x))setTimeout(drawHome,30)}
-    else if(mine&&pass(x)&&fOk(x)&&list.classList.contains('emp')){drawHome();sc.scrollTop=0}   // 一条都没有时发的第一条：空状态邀请要换成有内容的列表（11-27 用户：发完上面还停着「说一句 / 发照片」）
+    else if(mine&&pass(x)&&fOk(x)&&homeStale()){drawHome();sc.scrollTop=0}   // 一条都没有时发的第一条：空状态邀请要换成有内容的列表（11-27 用户：发完上面还停着「说一句 / 发照片」）
     else if(pass(x)&&fOk(x))birth(prep(LH(x)),{k:S.k,typing:!mine});
     if(S.court&&S.court===x.w&&!x.area){const cl=$('[data-s="court"]');if(cl){
       if(mine){cl.querySelector('.empty')?.remove();cl.insertAdjacentHTML('afterbegin',LH(x,{court:1}));birth(cl.firstElementChild.querySelector('.ln'),{k:S.k,typing:false});$('[data-ccnt]').textContent=`近 3 小时 · ${courtRows().length} 条`}
@@ -583,7 +587,7 @@ function App(el,init){
     if(d.keep1){const x=find(d.keep1);x.keep=true;$('.remind').classList.remove('show');toast('留下来了，只有你看得到');return}
     if('letgo' in d){$('.remind').classList.remove('show');return}
     if('undo' in d){const x=S.lastMine;if(!x)return;if(S.real)sendDelete(x);$('.undo').classList.remove('show');el.querySelectorAll(`[data-s] [data-ln="${x.id}"],.wall [data-ln="${x.id}"]`).forEach(collapse);
-      S.L=S.L.filter(y=>y!==x);if(x.topic&&S.T[x.topic].n===x.floor){S.T[x.topic].n--;const c=list.querySelector('.tpc');if(c)c.outerHTML=topicCard()}setCnt();S.lastMine=null;toast('已撤回');return}
+      S.L=S.L.filter(y=>y!==x);if(x.topic&&S.T[x.topic].n===x.floor){S.T[x.topic].n--;const c=list.querySelector('.tpc');if(c)c.outerHTML=topicCard()}setCnt();S.lastMine=null;homeSync(480);toast('已撤回');return}
     if(d.topic){if(t.closest('.sheet,.tpc,.wg')){setF({k:'topic',v:d.topic});return}setF(S.f&&S.f.k==='topic'&&S.f.v===d.topic?null:{k:'topic',v:d.topic});return}
     if('fx' in d){setF(null);return}
     if(d.vw){if(S.vw===d.vw)return;S.vw=d.vw;el.querySelectorAll('[data-vw]').forEach(b=>b.classList.toggle('on',b===t));swap(null,true);return}
@@ -666,7 +670,7 @@ function App(el,init){
     try{const r=await net.get('/api/sideline/feed',{limit:20},{anon:true});if(!r.ok||!rlNet())return;
       const posts=r.data.posts||[];rlTopics(r.data,posts);const c=rlCtx(r.data.profiles||{}),seen=new Set(posts.map(p=>String(p.id))),minT=r.data.next?Math.min(...posts.map(p=>sbTs(p.publish_at))):0;
       const dead=S.L.filter(x=>!x.tmp&&!seen.has(String(x.id))&&x.t>=minT);
-      if(dead.length){dead.forEach(x=>el.querySelectorAll(`[data-s] [data-ln="${x.id}"]`).forEach(collapse));S.L=S.L.filter(x=>!dead.includes(x));S.pend=(S.pend||[]).filter(x=>S.L.includes(x));
+      if(dead.length){dead.forEach(x=>el.querySelectorAll(`[data-s] [data-ln="${x.id}"]`).forEach(collapse));S.L=S.L.filter(x=>!dead.includes(x));S.pend=(S.pend||[]).filter(x=>S.L.includes(x));homeSync(480);
         if(S.open&&!find(S.open)){shut();toast('这条已经不在了')}pillSync();setCnt()}
       posts.slice().reverse().forEach(p=>{const x=find(p.id);
         if(x){if(!x._bn){x.b=Math.max(0,(+p.balls||0)-(p.my_ball?1:0));x.my=!!p.my_ball}x.rn=+p.replies||0;paintBall(x)}
@@ -692,7 +696,7 @@ function App(el,init){
   const sendDelete=async x=>{const net=rlNet();if(!net||!x)return;if(x.tmp){x.cancel=1;return}S.gone.add(String(x.id));const r=await net.del('/api/sideline/posts/'+x.id);
     if(!r.ok&&r.status!==404){S.gone.delete(String(x.id));if(r.code!=='login_required')say(r.code);loadFeed()}};
   const realSend=async(x,b,restore,after)=>{const net=rlNet();if(!net)return;const slot='sbpost',k=NBQ_IDEM.key(slot,b),r=await net.post('/api/sideline/posts',b,{idem:k});NBQ_IDEM.done(slot,r);
-    if(!r.ok){if(x){const old=x.id;S.L=S.L.filter(y=>y!==x);S.pend=(S.pend||[]).filter(y=>y!==x);el.querySelectorAll(`[data-s] [data-ln="${old}"],.wall [data-ln="${old}"]`).forEach(collapse);S.lastMine=null;$('.undo').classList.remove('show');setCnt();pillSync()}
+    if(!r.ok){if(x){const old=x.id;S.L=S.L.filter(y=>y!==x);S.pend=(S.pend||[]).filter(y=>y!==x);el.querySelectorAll(`[data-s] [data-ln="${old}"],.wall [data-ln="${old}"]`).forEach(collapse);S.lastMine=null;$('.undo').classList.remove('show');setCnt();pillSync();homeSync(480)}
       if(r.code!=='login_required')say(r.code);if(restore)restore();return}
     if(after)after();if(!x)return;const old=x.id;x.id=r.data.id;x.floor=+r.data.floor||x.floor;x.t=sbTs(r.data.publish_at);delete x.tmp;
     if(r.data.topic_id&&r.data.topic_id!==x.topic){x.topic=r.data.topic_id;sbTopicEnsure(S.T,x.topic);sbTopicEnsure(TOPICS,x.topic)}
