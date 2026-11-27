@@ -45,6 +45,7 @@ def mapl(pal, box, K, lng_c, lat_c, cid, chip=True, avoid=(), chip_dx=40, chip_d
         for p_ in sorted(pins, key=lambda p: -p[2]):
             if all(math.hypot(p_[0] - q[0], p_[1] - q[1]) > pal.get('gap', 110) for q in keep): keep.append(p_)
         pins = sorted(keep[:pal['npins']], key=lambda p: p[2])
+    if pal.get('ghost'): pins = []
     for i, (x, y, sp) in enumerate(pins):
         r = 8 + sp * 1.8; t = random.random()
         for j in range(2):
@@ -60,7 +61,7 @@ def mapl(pal, box, K, lng_c, lat_c, cid, chip=True, avoid=(), chip_dx=40, chip_d
             taken.append((rc[0] - 24, rc[1] - 10, rc[2] + 24, rc[3] + 10))
             lab += f'<text x="{x:.0f}" y="{y:.0f}" text-anchor="middle" font-family="{SANS}" font-weight="600" font-size="13" letter-spacing="5" fill="{pal['ink']}" opacity=".62">{t}</text>'
     if pal.get('labels', True): m += lab
-    if chip:
+    if chip and pins:
         hx, hy, _ = max(pins, key=lambda p: p[2]); cw, ch = 268, 52
         cx0 = min(max(hx + chip_dx, x0 + 24), x1 - 24 - cw); cy0 = hy + chip_dy
         m += f'<path d="M{hx+14:.0f} {hy-14:.0f} L{cx0+24:.0f} {cy0+ch:.0f}" stroke="{pal['chip']}" stroke-width="1.8" fill="none"/><rect x="{cx0:.0f}" y="{cy0:.0f}" width="{cw}" height="{ch}" rx="26" fill="{pal['chip']}"/><circle cx="{cx0+26:.0f}" cy="{cy0+26:.0f}" r="7" fill="{pal['chipdot']}"/><text x="{cx0+44:.0f}" y="{cy0+33:.0f}" font-family="{SANS}" font-weight="700" font-size="21" letter-spacing="1" fill="{pal['chiptx']}">周六 08:00 · 缺 2 位</text>'
@@ -73,11 +74,14 @@ def footer_row(ink, dot, bg, qink=None):
 
 
 def chrome(P, head=HEAD):
-    """页眉（左上落款）+ 标题一行 + 底部字标和二维码。head = (前半句, 后半句, 句号)。"""
+    """页眉（左上落款）+ 标题一行 + 底部字标和二维码 + 地图版权。head = (前半句, 后半句, 句号)。"""
     b = footer.top_lockup(color=P['ink'], y=84)
-    b += f'<text x="84" y="172" font-family="{SERIF}" font-weight="700" font-size="58" letter-spacing="3" fill="{P["t1"]}">{head[0]}<tspan fill="{P["t2"]}">{head[1]}</tspan>{head[2]}</text>'
+    b += f'<text x="84" y="196" font-family="{SERIF}" font-weight="700" font-size="82" letter-spacing="4" fill="{P["t1"]}">{head[0]}<tspan fill="{P["t2"]}">{head[1]}</tspan>{head[2]}</text>'
     b += footer_row(P['ink'], P['dot'], P['bg'], P['ink'])
+    b += credit(P['ink'])
     return b
+def credit(ink, x=84, y=1316, anchor='start', op=.62):
+    return f'<text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{SANS}" font-size="13" letter-spacing="1" fill="{ink}" opacity="{op}">地图 © OpenStreetMap contributors · 球场位置为示意</text>'
 
 def mkpal(bg, g_green, g_sea, g_road, g_ro, wl, wg, wr, ws, t1, t2, ink, outl, ping, dot=LIME):
     base = dict(ink='#000', rc='sptm', rail=False, labels=False, npins=9, gap=95, chip=LIME, chipdot=DEEP, chiptx=DEEP)
@@ -94,37 +98,113 @@ PALETTES = {
  '蜜桃': mkpal('#E9BBA8', '#E3B09B', '#F0C8B8', '#C9806A', .5, '#0B3B2A', '#14503A', '#FBEDE0', '#FBEDE0', '#0B3B2A', '#C2410C', '#0B3B2A', '#0B3B2A', '#0B3B2A', '#0B3B2A'),
  '芥黄': mkpal('#DDA93F', '#D6A038', '#E6B857', '#B07F1E', .5, '#0B3B2A', '#14503A', '#FFF3D6', '#FFF3D6', '#0B3B2A', '#8A3A12', '#0B3B2A', '#0B3B2A', '#0B3B2A', '#0B3B2A'),
 }
+def _off(c, d):
+    """曲线 c 向两侧各偏移 d，返回两条平行线。"""
+    A, B = [], []
+    for i, (x, y) in enumerate(c):
+        a, b = c[max(i - 1, 0)], c[min(i + 1, len(c) - 1)]; dx, dy = b[0] - a[0], b[1] - a[1]; ln = math.hypot(dx, dy) or 1
+        A.append((x - dy / ln * d, y + dx / ln * d)); B.append((x + dy / ln * d, y - dx / ln * d))
+    return A, B
 def BALLP(P, head=HEAD):
-    cx, cy, r = 540, 690, 440; w, g = P['win'], P['gh']
-    b = f'<rect width="{W}" height="{H}" fill="{P["bg"]}"/>' + mapl(g, (0, cy - 675, W, cy + 675), 3500, 145.085, -37.855, 'bg', chip=False)
+    cx, cy, r = 540, 705, 425; w, g = P['win'], P['gh']
+    b = f'<rect width="{W}" height="{H}" fill="{P["bg"]}"/>' + mapl(g, (0, cy - 725, W, cy + 725), 3500, 145.085, -37.855, 'bg', chip=False)
     b += f'<circle cx="{cx+18}" cy="{cy+18}" r="{r}" fill="none" stroke="{P["outl"]}" stroke-width="3.5" opacity=".9"/>'
-    b += f'<clipPath id="bc"><circle cx="{cx}" cy="{cy}" r="{r}"/></clipPath><g clip-path="url(#bc)">{mapl(w, (0, cy-r, W, cy+r), 3500, 145.085, -37.855, "bm", chip=False)}'
-    k = 1.3; R2 = 1.06 * r; sc = w['road']
-    b += ''.join(f'<circle cx="{cx+sg*k*r}" cy="{cy}" r="{R2}" fill="none" stroke="{sc}" stroke-width="34" stroke-opacity=".26"/>' for sg in (-1, 1))
-    b += ''.join(f'<circle cx="{cx+sg*k*r}" cy="{cy}" r="{R2+dr}" fill="none" stroke="{sc}" stroke-width="1.8" stroke-opacity=".8"/>' for sg in (-1, 1) for dr in (-17, 17)) + '</g>'
+    s = r / 100; sc = w['sea']
+    b += f'<clipPath id="bc"><circle cx="{cx}" cy="{cy}" r="{r}"/></clipPath><g clip-path="url(#bc)">{mapl(w, (0, cy-r, W, cy+r), 3500, 145.085, -37.855, "bm", chip=True, chip_dx=60, chip_dy=-120)}'
+    # 球缝：与小球同一条曲线（真实网球的双瓣缝线），半透明带 + 两条细边线，窗内地图透出来
+    b += f'<g transform="translate({cx} {cy}) rotate(-22)">'
+    for sg in (-1, 1):
+        c = _bez((sg * 67 * s, -74 * s), (sg * 30 * s, -34 * s), (sg * 30 * s, 34 * s), (sg * 67 * s, 74 * s), 60)
+        A, B = _off(c, 19)
+        b += f'<path d="{_d(c, False)}" fill="none" stroke="{sc}" stroke-opacity=".2" stroke-width="38" stroke-linecap="butt"/>'
+        b += ''.join(f'<path d="{_d(l, False)}" fill="none" stroke="{sc}" stroke-opacity=".85" stroke-width="1.7"/>' for l in (A, B))
+    b += '</g>'
+    # 毛绒质感 + 球体明暗（很淡）
+    b += (f'<g transform="translate({cx} {cy}) scale({s})"><circle r="100" fill="#000" filter="url(#fuzz)" opacity=".16" style="mix-blend-mode:multiply"/>'
+          f'<circle r="100" fill="url(#bsh)"/></g>')
+    b += '</g>'
+    b += f'<circle cx="{cx}" cy="{cy}" r="{r-1.5}" fill="none" stroke="{sc}" stroke-opacity=".5" stroke-width="3"/>'
+    b += '<defs><radialGradient id="bsh" cx="34%" cy="28%" r="90%"><stop offset="0" stop-color="#fff" stop-opacity=".13"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset=".82" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></radialGradient></defs>'
     return b + chrome(P, head)
 
+def _sg(v): return 1 if v >= 0 else -1
+def egg(rx, ry, n=2.0, k=0.0, N=160, t0=0.0, t1=2 * math.pi):
+    """球拍拍头轮廓：略呈蛋形的超椭圆，上宽下窄（局部坐标，原点在拍头中心，y 向下）。"""
+    pts = []
+    for i in range(N + 1):
+        t = t0 + (t1 - t0) * i / N; s, c = math.sin(t), math.cos(t)
+        pts.append((rx * _sg(s) * abs(s) ** (2 / n) * (1 + k * c), -ry * _sg(c) * abs(c) ** (2 / n)))
+    return pts
+def _d(pts, close=True): return 'M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in pts) + ('Z' if close else '')
+def _bez(p0, p1, p2, p3, n=28):
+    out = []
+    for i in range(n + 1):
+        t = i / n; u = 1 - t
+        out.append((u**3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t**3 * p3[0], u**3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t**3 * p3[1]))
+    return out
+def _ribbon(c, w0, w1):
+    """沿中线 c 生成宽度从 w0 渐变到 w1 的带状多边形。"""
+    L, R = [], []
+    for i, (x, y) in enumerate(c):
+        a, b = c[max(i - 1, 0)], c[min(i + 1, len(c) - 1)]; dx, dy = b[0] - a[0], b[1] - a[1]; ln = math.hypot(dx, dy) or 1
+        nx, ny = -dy / ln, dx / ln; w = (w0 + (w1 - w0) * i / (len(c) - 1)) / 2
+        L.append((x + nx * w, y + ny * w)); R.append((x - nx * w, y - ny * w))
+    return L + R[::-1]
+def racket_parts(rx=248, ry=300, fw=36, throat=96, hlen=210):
+    """球拍各部件（局部坐标）：返回 dict(frame, shafts, handle, ...)，全是闭合路径 d。"""
+    outer, inner, mid = egg(rx + fw / 2, ry + fw / 2), egg(rx - fw / 2, ry - fw / 2), egg(rx, ry)
+    frame = _d(outer) + _d(inner[::-1])
+    hy0 = ry + fw / 2 + throat; shafts = []
+    for sg in (-1, 1):
+        t = math.pi + sg * -.58                     # 拍框底部两侧的接点
+        px, py = rx * math.sin(t), -ry * math.cos(t)
+        c = _bez((px, py - 6), (px * .8, py + 40), (sg * 30, hy0 - 40), (sg * 17, hy0 + 8))
+        shafts.append(_d(_ribbon(c, 30, 24)))
+    # 拍柄：八角形手感，中段略粗，尾端外扩
+    hw = [(0, 22), (.1, 24), (.5, 26), (.86, 27.5), (1, 34)]
+    def half(f):
+        for (a, wa), (b, wb) in zip(hw, hw[1:]):
+            if f <= b: return wa + (wb - wa) * (f - a) / (b - a)
+        return hw[-1][1]
+    ys = [hy0 - 4 + hlen * i / 30 for i in range(31)]
+    hp = [(-half(i / 30), y) for i, y in enumerate(ys)] + [(half(i / 30), y) for i, y in reversed(list(enumerate(ys)))]
+    handle = _d(hp)
+    return dict(outer=outer, inner=inner, mid=mid, frame=frame, shafts=shafts, handle=handle, hy0=hy0, hend=hy0 - 4 + hlen, half=half, hlen=hlen, rx=rx, ry=ry, fw=fw)
 
 def RACKETP(P, head=HEAD):
-    w, g = P["win"], P["gh"]
-    th = 24                      # 倾角（度）：拍头朝右上，拍柄朝左下
-    cx, cy, rx, ry = 560, 600, 285, 355
-    b = f'<rect width="{W}" height="{H}" fill="{P["bg"]}"/>' + mapl(g, (0, 625 - 675, W, 625 + 675), 3300, 145.075, -37.85, 'rg', chip=False)
-    def rk(extra=''):
-        # 局部坐标：拍头中心为原点，竖直
-        return (f'<ellipse rx="{rx}" ry="{ry}" {extra}/>')
-    # 错位描边（整支球拍）
-    b += (f'<g transform="translate({cx+18} {cy+18}) rotate({th})" fill="none" stroke="{P['outl']}" stroke-width="3.5">'
-          f'<ellipse rx="{rx+14}" ry="{ry+14}"/><path d="M-40 {ry+8} L-24 {ry+110} L24 {ry+110} L40 {ry+8}"/><rect x="-26" y="{ry+110}" width="52" height="250" rx="12"/></g>')
-    # 地图（只在拍头里）
-    b += f'<clipPath id="rh"><ellipse transform="translate({cx} {cy}) rotate({th})" rx="{rx}" ry="{ry}"/></clipPath><g clip-path="url(#rh)">{mapl(w, (0, 190, W, 1060), 3300, 145.075, -37.85, "rm", chip=False)}</g>'
-    # 拍线
-    sl = ''.join(f'<line x1="{x}" y1="{-ry}" x2="{x}" y2="{ry}"/>' for x in range(-rx + 40, rx, 48)) + ''.join(f'<line x1="{-rx}" y1="{y}" x2="{rx}" y2="{y}"/>' for y in range(-ry + 40, ry, 48))
-    b += f'<g transform="translate({cx} {cy}) rotate({th})"><clipPath id="rl"><ellipse rx="{rx}" ry="{ry}"/></clipPath><g clip-path="url(#rl)" stroke="{w['road']}" stroke-width="2" stroke-opacity=".38">{sl}</g>'
-    # 拍喉、拍柄先画，拍框盖在上面（接口干净）
-    b += f'<path d="M-62 {ry-30} Q-34 {ry+70} -26 {ry+112} L26 {ry+112} Q34 {ry+70} 62 {ry-30} Z" fill="{w['road']}"/><rect x="-26" y="{ry+104}" width="52" height="256" rx="12" fill="{w['road']}"/>'
-    b += ''.join(f'<line x1="-26" y1="{y}" x2="26" y2="{y+14}" stroke="{P['bg']}" stroke-width="3" stroke-opacity=".6"/>' for y in range(ry + 134, ry + 350, 26))
-    b += f'<ellipse rx="{rx+4}" ry="{ry+4}" fill="none" stroke="{w['road']}" stroke-width="28"/>'
+    w, g = dict(P['win'], ro=.48), P['gh']
+    th = 30; cx, cy = 640, 560
+    R = racket_parts(); rx, ry, fw = R['rx'], R['ry'], R['fw']
+    frame_c, grip_c, line_c = w['sea'], w['land'], P['bg']
+    b = f'<rect width="{W}" height="{H}" fill="{P["bg"]}"/>' + mapl(g, (0, 625 - 725, W, 625 + 725), 3300, 145.075, -37.85, 'rg', chip=False)
+    sil = f'<path d="{R["frame"]}" fill-rule="evenodd"/>' + ''.join(f'<path d="{s}"/>' for s in R['shafts']) + f'<path d="{R["handle"]}"/>'
+    # 错位描边：整支球拍的外轮廓（并集），用 mask 挖掉内部，只留外圈
+    b += (f'<defs><mask id="rko" maskUnits="userSpaceOnUse" x="-600" y="-700" width="1200" height="1700"><rect x="-600" y="-700" width="1200" height="1700" fill="#fff"/><g fill="#000">{sil}</g></mask></defs>'
+          f'<g transform="translate({cx+18} {cy+18}) rotate({th})"><g mask="url(#rko)" fill="none" stroke="{P["outl"]}" stroke-width="7" stroke-linejoin="round">{sil}</g></g>')
+    b += f'<g transform="translate({cx} {cy}) rotate({th})"><g mask="url(#rko)" fill="none" stroke="{w["land"]}" stroke-width="6" stroke-linejoin="round">{sil}</g></g>'
+    inner_pts = R['inner']
+    b += f'<clipPath id="rh"><path transform="translate({cx} {cy}) rotate({th})" d="{_d(inner_pts)}"/></clipPath><g clip-path="url(#rh)">{mapl(w, (0, 190, W, 1060), 3300, 145.075, -37.85, "rm", chip=False)}</g>'
+    # 拍线：16 根主线 × 19 根横线，夹在拍框内侧；中间略密，两侧略疏，更像真实线床
+    iw, ih = rx - fw / 2, ry - fw / 2
+    mains = ''.join(f'<line x1="{x:.1f}" y1="{-ih-6}" x2="{x:.1f}" y2="{ih+6}"/>' for x in [iw * (-1 + 2 * (i + 1) / 7) for i in range(6)])
+    cross = ''.join(f'<line x1="{-iw-6}" y1="{y:.1f}" x2="{iw+6}" y2="{y:.1f}"/>' for y in [ih * (-1 + 2 * (i + 1) / 8) for i in range(7)])
+    b += f'<g transform="translate({cx} {cy}) rotate({th})">'
+    b += f'<clipPath id="rl"><path d="{_d(inner_pts)}"/></clipPath><g clip-path="url(#rl)" stroke="{frame_c}" stroke-width="5" stroke-opacity=".8">{mains}{cross}</g>'
+    # 拍喉两根杆 + 拍柄
+    b += ''.join(f'<path d="{s}" fill="{frame_c}"/>' for s in R['shafts'])
+    b += f'<path d="{R["frame"]}" fill="{frame_c}" fill-rule="evenodd"/>'
+    # 拍框细节：中线凹槽、穿线孔、顶部护框（深色）
+    # 拍柄：深色握把 + 斜向缠带 + 尾端护帽
+    hy0, hend, hlen, half = R['hy0'], R['hend'], R['hlen'], R['half']
+    b += f'<path d="{R["handle"]}" fill="{frame_c}"/><clipPath id="rgp"><path d="{R["handle"]}"/></clipPath>'
+    b += f'<g clip-path="url(#rgp)"><rect x="-40" y="{hy0+26}" width="80" height="{hlen-52}" fill="{grip_c}"/>'
+    b += ''.join(f'<line x1="-34" y1="{y+17}" x2="34" y2="{y-17}" stroke="{frame_c}" stroke-opacity=".5" stroke-width="2.6"/>' for y in range(int(hy0 + 32), int(hend - 22), 20))
+    b += f'<line x1="0" y1="{hy0+26}" x2="0" y2="{hend-26}" stroke="#000" stroke-opacity=".18" stroke-width="1.4"/>'
+    b += ''.join(f'<line x1="{sx*half(.5)*.55:.1f}" y1="{hy0+26}" x2="{sx*half(.5)*.55:.1f}" y2="{hend-26}" stroke="#000" stroke-opacity=".12" stroke-width="1.2"/>' for sx in (-1, 1))
+    b += f'<rect x="-40" y="{hy0+14}" width="80" height="12" fill="{frame_c}"/><line x1="-40" y1="{hy0+26}" x2="40" y2="{hy0+26}" stroke="{grip_c}" stroke-opacity=".7" stroke-width="2"/>'
+    b += f'<rect x="-40" y="{hend-26}" width="80" height="40" fill="{frame_c}"/><line x1="-40" y1="{hend-26}" x2="40" y2="{hend-26}" stroke="{grip_c}" stroke-opacity=".7" stroke-width="2.4"/>'
+    b += f'<line x1="-40" y1="{hend-12}" x2="40" y2="{hend-12}" stroke="{grip_c}" stroke-opacity=".25" stroke-width="1.4"/></g>'
+    b += f'<path d="{R["handle"]}" fill="none" stroke="{grip_c}" stroke-opacity=".0"/>'
     b += '</g>'
     return b + chrome(P, head)
 
@@ -141,7 +221,7 @@ def land_scene(pal, proj, nping=7):
     poly = lambda rs: ' '.join(pts(r, True) for r in rs)
     polys = lambda k: ' '.join(poly(p) for p in OSM.get(k, []))
     lin = lambda k: ''.join(pts(l) for l in OSM.get(k, []))
-    b = f'<rect width="{W}" height="{H}" fill="{pal["sea"]}"/>'
+    b = f'<rect width="{W}" height="{H}" fill="{pal["sea"]}"/><g mask="url(#gfade)">'
     # 陆地 = 保留范围的大矩形 − 海洋（evenodd）
     far = [(144.82, -38.08), (145.32, -38.08), (145.32, -37.62), (144.82, -37.62)]
     b += f'<path d="{pts(far, True)} {polys("ocean")}" fill="{pal["land"]}" fill-rule="evenodd"/>'
@@ -150,6 +230,10 @@ def land_scene(pal, proj, nping=7):
     b += f'<path d="{lin("river")}" stroke="{pal["sea"]}" stroke-width="3" fill="none" stroke-linecap="round"/>'
     for k, w, o in [('s', .9, .35), ('p', 1.5, .6), ('t', 2.0, .8), ('m', 2.6, .9)]:
         b += f'<path d="{lin(k)}" fill="none" stroke="{pal["road"]}" stroke-opacity="{o}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>'
+    # 大地向右上方渐隐（蒙版渐变），不再被一刀切断：透明线从 (0,760) 斜到 (1080,600)，往下 260px 全不透明
+    b += ('</g><defs><linearGradient id="gfadeg" gradientUnits="userSpaceOnUse" x1="540" y1="680" x2="578" y2="937">'
+          '<stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".35" stop-color="#fff" stop-opacity=".3"/><stop offset=".7" stop-color="#fff" stop-opacity=".78"/><stop offset="1" stop-color="#fff"/></linearGradient>'
+          '<mask id="gfade" maskUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1350"><rect width="1080" height="1350" fill="url(#gfadeg)"/></mask></defs>')
     # 球场：立在地面上
     random.seed(7); cand = []
     for nm, sb, lng, lat, gm, sp in DEMO:
@@ -179,6 +263,7 @@ def POSTER(pal, proj):
     b += footer.top_lockup(color=pal['t1'], y=84)
     b += f'<text x="80" y="262" font-family="{SERIF}" font-weight="700" font-size="{fs}" letter-spacing="2" fill="{pal["t1"]}">附近有局<tspan>，</tspan></text><text x="80" y="392" font-family="{SERIF}" font-weight="700" font-size="{fs}" letter-spacing="2" fill="{pal["t2"]}">随时开打</text>' + ball('hd', 80 + 4 * (fs + 2) + 32, 392 - 18, 21, -22)
     b += f'<g transform="translate(-380 -2)">{footer.mark(1250, pal["f"], ring=pal["land"], dots=LIME)}</g>' + qr(884, 1170, 100, pal['f']).replace('fill="#C6EA3D"', f'fill="{LIME}"')
+    b += credit(pal["f"], op=.9)
     return b
 GROUND_PALETTES = {
  'clay': dict(sea='#F4E7D0', land='#C95F36', green='#BE5530', road='#FFE9D0', ping='#F4E7D0', shadow='#5A2410', chip='#0B3B2A', chiptx='#F4E7D0', t1='#0B3B2A', t2='#C95F36', f='#F4E7D0', light=True),
