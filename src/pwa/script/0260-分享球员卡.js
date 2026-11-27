@@ -157,7 +157,7 @@ function openWxGuide(){$('#wxg').hidden=false;$('#wxg').innerHTML=`<svg class="a
   <h3>用 Safari 打开</h3><p class="lead">${a2n('微信里收不到通知。换到 Safari，<em>不再弹提示</em>，有人申请时<em>第一时间</em>通知你','微信里收不到提醒。换到 Safari，把南伴球放到桌面，<em>所有球局</em>和<em>回复</em>都不错过')}</p>
   <div class="ntf"><svg class="ic"><use href="#logo"/></svg><div><b>南伴球<small>现在</small></b><span>Grace 申请加入你周六 9:00 的球局</span></div></div>
   <ol><li><i>1</i><div>点击右上角 <span class="kbd">···</span></div></li><li><i>2</i><div>选择「在 Safari 中打开」<small>Android 选「在浏览器打开」</small></div></li></ol><p class="lead" style="margin-top:10px">${a2n('打开后按提示添加到主屏幕，在桌面图标里登录一次即可','打开后按提示放到桌面，从图标打开会自动登录')}</p>
-  <button class="btn" data-a="wxclose">知道了</button>`}
+  <button class="btn" data-a="wxclose">知道了</button>${a2pHaveBtn('a2v-l')}`}
 // 添加到主屏幕（10-29 重做）：按浏览器给最直白的步骤，每一步配和真实界面一致的图标；没有演示按钮
 // iOS Safari：底部工具栏的分享（新版 Safari 工具栏收起时，在地址栏的 ≡ / ⋯ 菜单里）→ 添加到主屏幕 → 添加
 // iOS 其他浏览器 / App 内置浏览器：先换到 Safari（复制链接）；安卓 Chrome：能一键就一键（beforeinstallprompt），否则 ⋮ 菜单

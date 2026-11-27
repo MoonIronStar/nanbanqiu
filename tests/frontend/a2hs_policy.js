@@ -2,7 +2,7 @@
 //   为什么：各入口各自判断，才会重复提醒、发版后又出来、清了 Safari 缓存就忘了。
 //   查什么：① 开关关：行为和原来一样，不写 nbq_a2hs_v2  ② 开关开：小卡片出现记一次 shown，重画不重复记；同一页面会话里别的入口被预算挡掉
 //     ③ 「以后再说」→ 卡片消失（退避）  ④ 「好的」→ 算已添加，卡片和登录前拦截都不再出  ⑤ 只有旧键 nbq_a2hs_ok → 只读迁移（算已添加，读的时候不写新键）
-//     ⑥ 服务器说 confirmed（/api/me.a2hs）→ 不提示，设置页行变成「已添加」  ⑦ 发版模拟：换 nbq-build 重载，已「以后再说」/ 已添加的仍不提示  ⑧ 微信里顶部横条同受规则管
+//     ⑥ 服务器说 confirmed（/api/me.a2hs）→ 不提示，设置页行变成「已添加」  ⑦ 发版模拟：换 nbq-build 重载，已「以后再说」/ 已添加的仍不提示  ⑧ 微信里顶部横条常驻、不占预算  ⑨ 图标里 confirm  ⑩ 「桌面上已经有了」出口
 //   查不到什么：真机上 iOS 的行为、服务器写入（tests/pg/api_write）。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -71,11 +71,47 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   T('⑦ 发版后（构建号变了）重载：「以后再说」的状态还在，卡片仍不出，状态原样没变', /b2-new-release/.test(String(o.b)) && o.n === false && o.st === st1, { o, st1 });
   await s.ctx.close();
 
-  // ⑧ 微信顶部横条
+  // ⑧ 微信顶部横条（#808 PR C：常驻入口 wxbar，不记 shown、不占预算，只在已确认 / 已自述时撤掉，状态变化后来回切换）
   s = await mk(true);
-  o = await s.pg.evaluate(([prep]) => { eval('(' + prep + ')')(); localStorage.removeItem('nbq_a2hs_v2'); const r = {}; setEnv('wechat'); a2hsKind = () => 'inapp'; document.documentElement.classList.remove('a2p-wx-off'); a2pWxBar(); r.first = !document.documentElement.classList.contains('a2p-wx-off');
-    A2P.grant = {}; A2P.session = false; localStorage.setItem('nbq_a2hs_v2', JSON.stringify({ passive_count: 4, last_passive_at: Date.now() - 400 * 864e5 })); a2pWxBar(); r.cap = document.documentElement.classList.contains('a2p-wx-off'); return r }, [prep.toString()]);
-  T('⑧ 微信顶部横条：首次显示；被动提示终身 4 次用完后藏起来', o.first && o.cap, o);
+  o = await s.pg.evaluate(([prep, v2]) => { eval('(' + prep + ')')(); const f = eval('(' + v2 + ')'); localStorage.removeItem('nbq_a2hs_v2'); localStorage.removeItem('nbq_a2hs_ok'); localStorage.removeItem('nbq_a2hs_at'); const r = {}, hid = () => document.documentElement.classList.contains('a2p-wx-off');
+    setEnv('wechat'); a2hsKind = () => 'inapp'; A2P.grant = {}; A2P.session = false; ME.a2hs = null; document.documentElement.classList.remove('a2p-wx-off');
+    a2pWxBar(); a2pWxBar(); r.first = !hid(); r.stored = f(); r.session = A2P.session;      // 启动判两次：横条在，且没记 shown、没占本会话预算
+    r.applied = a2pGate('applied');                                                         // 随后「申请已发送」仍是第一次，能出
+    localStorage.setItem('nbq_a2hs_v2', JSON.stringify({ passive_count: 4, last_passive_at: Date.now() - 400 * 864e5 })); A2P.session = false; a2pWxBar(); r.capShown = !hid();   // 终身 4 次用完：横条常驻不受影响
+    ME.a2hs = { confirmed: true }; a2pWxBar(); r.confirmedHid = hid();                      // 服务器确认：撤掉
+    ME.a2hs = null; a2pWxBar(); r.backAfterClear = !hid();                                  // 状态没了（换账号 / 读回新数据）：又回来
+    a2pEvent('ask_yes'); r.claimHid = hid(); return r }, [prep.toString(), v2.toString()]);
+  T('⑧ 微信横条：启动不记 shown、不占会话预算（「申请已发送」仍能出）；终身 4 次用完仍显示；已确认 / 自述「已有」撤掉，状态没了又回来',
+    o.first && o.stored === null && o.session === false && o.applied === true && o.capShown && o.confirmedHid && o.backAfterClear && o.claimHid, o);
+  // 开关关：横条与原来一样（不被藏、不写状态）
+  await s.ctx.close(); s = await mk(false);
+  o = await s.pg.evaluate(([prep]) => { eval('(' + prep + ')')(); localStorage.removeItem('nbq_a2hs_v2'); setEnv('wechat'); ME.a2hs = { confirmed: true }; a2pWxBar(); return { hid: document.documentElement.classList.contains('a2p-wx-off'), v: localStorage.getItem('nbq_a2hs_v2') } }, [prep.toString()]);
+  T('⑧ 开关关：微信横条不被藏、不写状态', o.hid === false && o.v === null, o);
+  await s.ctx.close();
+
+  // ⑩ 「桌面上已经有了」出口（#808 PR C）：为什么屏 / 先用 Safari 打开屏 / 微信遮罩；点了记自述 180 天并关掉；开关关时都没有这个按钮
+  s = await mk(true);
+  o = await s.pg.evaluate(async ([prep, v2]) => { eval('(' + prep + ')')(); const f = eval('(' + v2 + ')'); const r = {}, has = () => !!document.querySelector('[data-a=a2hsHave]'), wait = () => new Promise(z => setTimeout(z, 50));
+    localStorage.removeItem('nbq_a2hs_v2'); localStorage.removeItem('nbq_a2hs_ok'); ME.a2hs = null;
+    a2hsScreen('why'); r.why = has(); a2hsScreen('open'); r.open = has();
+    setEnv('wechat'); openWxGuide(); r.wx = has() && !document.getElementById('wxg').hidden; r.wxCss = getComputedStyle(document.querySelector('#wxg [data-a=a2hsHave]')).color;
+    document.querySelector('#wxg [data-a=a2hsHave]').click(); await wait();
+    const st = f() || {}; r.claimed = st.claimed_at > 0 && st.claim_ttl_days === 180; r.wxHidden = document.getElementById('wxg').hidden; r.bar = document.documentElement.classList.contains('a2p-wx-off');
+    setEnv('safari'); localStorage.removeItem('nbq_a2hs_v2'); a2hsScreen('why'); await wait(); document.querySelector('[data-a=a2hsHave]').click(); await wait();
+    r.sheetClosed = !document.querySelector('#sheet.show'); r.claimed2 = ((f() || {}).claim_ttl_days === 180); r.passive = a2pDecide('card').reason; return r }, [prep.toString(), v2.toString()]);
+  T('⑩ 开关开：为什么屏 / 先用 Safari 打开屏 / 微信遮罩都有「桌面上已经有了」；点了记自述 180 天、关掉弹层或遮罩、微信横条撤掉、被动入口不再提示',
+    o.why && o.open && o.wx && o.claimed && o.wxHidden && o.bar && o.sheetClosed && o.claimed2 && o.passive === 'claimed', o);
+  await s.ctx.close(); s = await mk(false);
+  o = await s.pg.evaluate(([prep]) => { eval('(' + prep + ')')(); const r = {}, has = () => !!document.querySelector('[data-a=a2hsHave]'); a2hsScreen('why'); r.why = has(); a2hsScreen('open'); r.open = has(); setEnv('wechat'); openWxGuide(); r.wx = has(); return r }, [prep.toString()]);
+  T('⑩ 开关关：三处都没有「桌面上已经有了」（一字不变）', !o.why && !o.open && !o.wx, o);
+  await s.ctx.close();
+
+  // ⑧b 微信里「邀约已发送」要走 invite 入口（不是 wx）：终身 4 次用完、距上次 ≥ 30 天仍能出一次；普通入口（game）仍静音（复核发现 0496 曾把微信里的邀约也传成 wx）
+  s = await mk(true);
+  o = await s.pg.evaluate(([prep]) => { eval('(' + prep + ')')(); const r = {}; setEnv('wechat'); a2hsKind = () => 'inapp'; PUSH.enabled = false;
+    const cap = d => { localStorage.setItem('nbq_a2hs_v2', JSON.stringify({ passive_count: 4, last_passive_at: Date.now() - d * 864e5 })); A2P.grant = {}; A2P.session = false };
+    cap(40); r.inv40 = pushNudgeHTML('invite').length > 0; cap(40); r.game40 = pushNudgeHTML('game').length > 0; cap(10); r.inv10 = pushNudgeHTML('invite').length > 0; return r }, [prep.toString()]);
+  T('⑧b 微信里终身 4 次用完：邀约已发送距上次 40 天仍出，10 天内不出，普通球局入口不出', o.inv40 === true && o.game40 === false && o.inv10 === false, o);
   await s.ctx.close();
 
   // ⑨ 图标里登录后主动 confirm（#808 PR A）：不依赖开关与埋点；每设备成功一次；失败下次再试；服务器已 confirmed 不发
