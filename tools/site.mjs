@@ -151,6 +151,7 @@ a small{color:var(--mut);font-weight:400}a:hover{border-color:var(--g)}
 <a href="web.html">电脑网页端<small>Web</small></a>
 <a href="admin.html">管理后台<small>Admin</small></a>
 <a href="materials.html">宣传物料<small>Marketing</small></a>
+<a href="https://claude.ai/artifact/PqaPYrbPm4WwK77ziWdseu" target="_blank" rel="noopener">物料总览<small>总入口 · 需登录</small></a>
 </main></body></html>
 `;
 }

@@ -17,6 +17,14 @@
     lime         荧光黄绿，字深绿（活泼、节日、亮色）
     fade         无边缘渐隐：底部自然暗下去，没有弧线（想要“没有栏”的栏）
 不会选就 glass-dark（深色底）/ glass-light（浅色底）。
+
+ D. 「左上角落款」top_lockup(...) —— 左上角 `南伴球  www.NanBanQiu.app` + 一条细线（11-26 所有者定稿，15 号雷达）。
+    字号 21、不透明度 .92、网址不单独压暗；细线比文字右端**多出 12px（约 3%）**——刚好齐平反显短，略长像有意留的呼吸。
+    用法：<g fill="#F7EBD6">{top_lockup()}</g>；换字号 / 位置 / 多出量都是参数，线长按字宽自动算，不用手量。
+ C. 「邀球角标」qr_corner(dark=True)  —— 右上角贴合底色的透明底二维码 + 一行「一起打网球」，
+    和上面 A / B 叠用（底部落款不动）。深色海报 dark=True（奶白码点），浅色海报 dark=False（深绿码点）。
+    用法：return page(body + mark(1262, '#fff') + qr_corner(dark=True))
+    细节、备选样式、生成命令见 marketing/qr/README.md。
 """
 from lib import W, H, SANS, C
 
@@ -50,6 +58,12 @@ def mark(cy=1262, color='#fff', size=1.0, sub=False, ring='#0B3B2A', dots='#C6EA
  </g>
  <text x="540" y="{cy + 22 * s:.0f}" text-anchor="middle" font-family="{SANS}" font-weight="700" font-size="{40 * s:.0f}" letter-spacing="{14 * s:.0f}">南伴球</text>{en}
 </g>'''
+
+
+def qr_corner(dark=True, **kw):
+    """邀球角标：官网二维码（右上角）。dark：海报右上角偏深 → True；偏浅 → False。"""
+    from footer_qr import top_qr, CREAM, DEEP
+    return top_qr(CREAM if dark else DEEP, **kw)
 
 
 def _bar_path(y0=Y0, rise=RISE):
@@ -117,3 +131,18 @@ if __name__ == '__main__':
         r, c = i % 7, i // 7
         sheet.paste(im, (c * 550, r * 185))
     sheet.save(sys.argv[1] if len(sys.argv) > 1 else '/tmp/footer_sheet.jpg', quality=88)
+
+
+def top_lockup(x=84, y=86, size=21, overshoot=12, url='www.NanBanQiu.app', color='#F7EBD6', op=.92, rule_op=.26, gap=16, ls=4):
+    """左上角落款：`南伴球` + 网址一行，下面一条细线。细线右端 = 文字右端 + overshoot（默认 12px ≈ 3%，所有者 11-26 定）。
+    文字宽度用思源黑体 Medium 实测（缺字体时按字号估算），再扣掉末字右侧留白 ≈ 0.15×字号，与像素实测一致（21px 时文字右端 454、线 466）。"""
+    try:
+        from PIL import ImageFont
+        ft = ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc', size, index=2)
+        adv = lambda t: sum(ft.getlength(c) + ls for c in t)
+    except Exception:
+        adv = lambda t: sum((size if ord(c) > 255 else size * .6) + ls for c in t)
+    end = x + adv('南伴球') + gap + adv(url) - ls - .15 * size
+    ry = y + 20
+    return (f'<text x="{x}" y="{y}" font-family="{SANS}" font-size="{size}" font-weight="500" letter-spacing="{ls}" fill="{color}" opacity="{op}">南伴球<tspan dx="{gap}">{url}</tspan></text>'
+            f'<line x1="{x}" y1="{ry}" x2="{end + overshoot:.0f}" y2="{ry}" stroke="{color}" stroke-opacity="{rule_op}" stroke-width="1"/>')

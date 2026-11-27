@@ -73,7 +73,7 @@ function openOtp(){if(NbqFlow.isOpen()){NbqFlow.go('otp','f');return}openSheet(`
   setTimeout(()=>{const o=$('#otp');if(!o)return;o.focus({preventScroll:true});o.oninput=()=>{o.value=o.value.replace(/\D/g,'');const st=$('#otpSt');if(st&&st.className==='otp-st err'){st.className='otp-st';st.textContent=''}if(o.value.length===6){sbaOtpDone(o.value)}}},350)}
 function openNewProfile(){NbqFlow.close(true);const near=Object.values(VEN).sort((a,b)=>km(LOC,a)-km(LOC,b)).slice(0,6);
   const draw=()=>openSheet(`<div class="sh-t">欢迎来到南伴球 👋</div>
-  <div class="lab">昵称</div><input class="inp" id="npName" maxlength="20" placeholder="球友怎么称呼你" value="${esc(NP.name||'')}"><div class="lab">姓氏首字母</div><input class="inp" id="npLast" data-keep maxlength="1" placeholder="选填，如 W" style="width:88px;text-transform:uppercase" value="${esc(NP.last||'')}">
+  <div class="lab">昵称</div><input class="inp" id="npName" maxlength="20" placeholder="球友怎么称呼你" value="${esc(NP.name||'')}"><div class="lab">姓 <span>选填</span></div><input class="inp" id="npLast" data-keep maxlength="20" autocapitalize="words" placeholder="英文，如 Zhang" value="${esc(NP.last||'')}">
   <div class="lab">UTR</div><div class="utrin"><button data-nlv="${Math.max(UTR_MIN,NP.ntrp-.5)}">−</button><b>${f1(NP.ntrp)}</b><button data-nlv="${Math.min(UTR_MAX,NP.ntrp+.5)}">+</button></div>
   <div class="utre">${UTR_EST.map(([l,v])=>`<button data-nlv="${v}" class="${NP.ntrp===v?'on':''}">${l}</button>`).join('')}</div>
   <div class="lab">性别</div><div class="opt eq">${[['f','女生'],['m','男生'],['x','不透露']].map(([k,l])=>`<button data-sx="npg" data-v="${k}" class="${(NP.gender||'x')===k?'on':''}">${l}</button>`).join('')}</div>
@@ -92,8 +92,8 @@ function openApply(id){APPLY_ETA=0;const c=api.get(id),h=c.host,gap=ME.ntrp<c.nt
   ${gap?`<div class="warn">你的水平 ${f1(ME.ntrp)} 与要求 ${lvl(c)} 有差距，可能不会通过。</div>`:''}
   <div style="height:16px"></div><button class="btn btn-p" data-a="doApply" data-g="${id}">发送申请</button>`)}
 function openApplied(id){const c=api.get(id);
-  const card=ENV==='wechat'?`<button class="btn btn-p" data-a="wxguide">在浏览器打开，接收通知</button><p class="fine" style="margin:6px 0 4px">微信内无法推送通知</p>`
-    :ENV==='safari'?(a2hsAdded()?`<p class="fine" style="margin:6px 0 4px">从桌面的南伴球图标打开，就能收到回复提醒</p>`:`<button class="btn btn-p" data-a="a2hs">${a2n('添加到主屏幕，接收通知',iosPushOk()?'放到桌面，不错过回复':'放到桌面，所有球局一眼看到')}</button>`):PUSH.enabled?'':`<button class="btn btn-p" data-a="enablePush">开启通知</button>`;
+  const card=ENV==='wechat'?(!a2pGate('applied')?'':`<button class="btn btn-p" data-a="wxguide">在浏览器打开，接收通知</button><p class="fine" style="margin:6px 0 4px">微信内无法推送通知</p>`)
+    :ENV==='safari'?(a2hsAdded()?`<p class="fine" style="margin:6px 0 4px">从桌面的南伴球图标打开，就能收到回复提醒</p>`:!a2pGate('applied')?'':`<button class="btn btn-p" data-a="a2hs">${a2n('添加到主屏幕，接收通知',iosPushOk()?'放到桌面，不错过回复':'放到桌面，所有球局一眼看到')}</button>`):PUSH.enabled?'':`<button class="btn btn-p" data-a="enablePush">开启通知</button>`;
   openSheet(`<div class="center"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-check"/></svg></div><div class="sh-t">申请已发送</div><p class="sh-s">${esc(c.host.name)} 确认后${NOTIFY_WHERE()}</p></div>${card}${emAskHTML(false)}<div style="height:8px"></div><button class="btn ${/btn-p/.test(card)?'btn-link w100':'btn-p'}" data-a="close">好的</button>`)}
 function openLeave(id){const c=api.get(id),appr=c.mine==='approved';
   openSheet(`<div class="sh-t">${appr?'取消参加？':'撤回申请？'}</div><p class="sh-s">${appr?`${esc(c.host.name)} 会收到通知，名额会重新开放。${ugLeaveTxt(c)}`:'撤回后可以重新申请。'}</p>
@@ -102,7 +102,7 @@ function openCancelGame(id){const c=api.get(id),n=c.appr.length-1+c.pend.length;
   openSheet(`<div class="sh-t">取消这个球局？</div><p class="sh-s">${n?`${n} 位球友会收到通知。`:'还没有球友加入。'}</p>
   <button class="btn btn-d" data-a="doCancelGame" data-g="${id}">取消球局</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">保留</button>`)}
 let CL=[],CLQ='';const CLUB_COLL=new Intl.Collator(['zh-Hans-u-co-pinyin','en'],{sensitivity:'base',numeric:true});
-function clubRows(){const q=CLQ.trim().toLowerCase(),vs=Object.values(VEN).filter(v=>!q||(v.name+' '+v.short+' '+v.suburb+' '+(v.pc||'')).toLowerCase().includes(q));if(q&&!vs.length)return '<div class="vp-none">没找到，换个词</div>';return vs.sort((a,b)=>CLUB_COLL.compare(a.name,b.name)).map(v=>{const i=CL.indexOf(v.id);return `<button class="cp${i>=0?' on':''}" data-cl="${v.id}"><span class="v"><b>${esc(v.name)}</b><small>${esc(v.suburb)} · ${surfTxt(v)}</small></span>${i===0?'<span class="cpm on" title="主 Club"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.3 6.9 19l1.1-5.6-4.2-3.9 5.7-.7z" fill="currentColor"/></svg>主 Club</span>':i>0?`<span class="cpm" data-clmain="${v.id}" title="设为主 Club"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.3 6.9 19l1.1-5.6-4.2-3.9 5.7-.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>`:''}<span class="ck"><svg><use href="#i-check"/></svg></span></button>`}).join('')}
+function clubRows(){const q=CLQ.trim(),vs=q?venQuery(Object.values(VEN),q,{limit:60}).map(h=>h.v):Object.values(VEN).sort((a,b)=>CLUB_COLL.compare(a.name,b.name));if(q&&!vs.length)return '<div class="vp-none">没找到，换个词</div>';return vs.map(v=>{const i=CL.indexOf(v.id);return `<button class="cp${i>=0?' on':''}" data-cl="${v.id}"><span class="v"><b>${esc(v.name)}</b><small>${esc(v.suburb)} · ${surfTxt(v)}</small></span>${i===0?'<span class="cpm on" title="主 Club"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.3 6.9 19l1.1-5.6-4.2-3.9 5.7-.7z" fill="currentColor"/></svg>主 Club</span>':i>0?`<span class="cpm" data-clmain="${v.id}" title="设为主 Club"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.3 6.9 19l1.1-5.6-4.2-3.9 5.7-.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>`:''}<span class="ck"><svg><use href="#i-check"/></svg></span></button>`}).join('')}
 document.addEventListener('input',e=>{if(e.target.id==='clQ'){CLQ=e.target.value;const l=document.getElementById('clList');if(l)l.innerHTML=clubRows()}});
 function openClubs(){CL=[...myClubIds()];CLQ='';openSheet(`<div class="sh-t">我的 Club</div>
   <div class="vp" style="margin:0 0 8px"><div class="vp-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="clQ" placeholder="搜索 Club 名称或区域" autocomplete="off" spellcheck="false"></div></div>
@@ -162,8 +162,9 @@ let A2HS_EV=null;
 //   之后在这个浏览器里不再出现「添加到主屏幕」的卡片和登录前的建议；看过步骤的 7 天内（nbq_a2hs_at），顺带出现的小卡片也不再出现，只留「申请已发送」后那一个按钮
 const a2hsGet=k=>{try{return localStorage.getItem(k)}catch(_){return null}},a2hsPut=(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}};
 const A2HS_OK_DAYS=45;   // 「我已添加」是用户自己说的，点错了也不该永远不提醒：45 天后失效（新引导 14 天，见 a2hsAdded）
-const a2hsAdded=()=>{if(typeof ME!=='undefined'&&ME&&ME.installed===true)return true;   // 服务器说这个人从桌面图标打开过（/api/me.installed）：永久算已添加，不用 14 天
-  const t=+a2hsGet('nbq_a2hs_ok')||0,d=(typeof NBQ_A2HS2_ON!=='undefined'&&NBQ_A2HS2_ON)?14:A2HS_OK_DAYS;return t>0&&Date.now()-t<d*864e5},a2hsRecent=()=>Date.now()-(+a2hsGet('nbq_a2hs_at')||0)<7*864e5;
+const a2hsAdded=()=>{if(typeof a2pOn==='function'&&a2pOn())return a2pAdded();   // 开关 NBQ_A2HS_POLICY_ON 开：只认 0262 的规则（服务器确认 + 自述有效期）
+  if(typeof ME!=='undefined'&&ME&&ME.installed===true)return true;   // 服务器说这个人从桌面图标打开过（/api/me.installed）：永久算已添加，不用 14 天
+  const t=+a2hsGet('nbq_a2hs_ok')||0,d=(typeof NBQ_A2HS2_ON!=='undefined'&&NBQ_A2HS2_ON)?14:A2HS_OK_DAYS;return t>0&&Date.now()-t<d*864e5},a2hsRecent=()=>!(typeof a2pOn==='function'&&a2pOn())&&Date.now()-(+a2hsGet('nbq_a2hs_at')||0)<7*864e5;
 function a2hsKind(){const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1);
   if(/MicroMessenger|xhsdiscover|XiaoHongShu|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(ua)||(ios&&!/Safari/.test(ua)))return'inapp';
   if(ios)return/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|DuckDuckGo/.test(ua)?'ios_other':'ios_safari';

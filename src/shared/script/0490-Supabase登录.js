@@ -48,14 +48,21 @@ function sbAuthMake(cfg,io){
       const s=keep(d,null);return{ok:true,uid:s.uid}},
     session(){return rd(K)},
     // 取有效登录态：快过期（60 秒内）就用 refresh token 换新；换不了（被撤销）清掉；断网保留，下次再试
+    //   多标签刷新锁（#732 2-6）：io.lock（页面接线在 NBQ_LOGINSAFE_ON 开着且有 Web Locks 时才传）让同一时刻只有一个标签去刷新；进锁后先重读存储——别的标签已换好就直接用，不再拿旧令牌去换（轮换开着、重用宽限只有 10 秒，晚到的旧令牌会被判重放、整条会话撤销）。
+    //   锁超时 / 抛错 = io.lock 返回 undefined：不清登录、不刷新，只要还没真过期就继续用；own 会话刷新令牌不轮换，不进锁
     fresh(){const s=rd(K);if(!s||!on())return Promise.resolve(null);if(s.expires_at-io.now()/1000>60)return Promise.resolve(s);
       if(inflight)return inflight;
-      inflight=(async()=>{
-        const r=s.own?await own('/api/session/refresh',{refresh_token:s.refresh_token}):await call('/auth/v1/token?grant_type=refresh_token',{refresh_token:s.refresh_token});
-        if(r.ok&&r.data&&r.data.access_token)return keep(r.data,s);
+      const refresh=async cur=>{
+        const r=cur.own?await own('/api/session/refresh',{refresh_token:cur.refresh_token}):await call('/auth/v1/token?grant_type=refresh_token',{refresh_token:cur.refresh_token});
+        if(r.ok&&r.data&&r.data.access_token)return keep(r.data,cur);
         // 只有服务端明确说令牌无效（400 / 401 / 403）才清掉登录；断网、限流（429）、服务端临时出错（5xx）都保留，下次再试
         if(r.status===400||r.status===401||r.status===403){del(K);return null}
-        return s.expires_at>io.now()/1000?s:null})().finally(()=>{inflight=null});
+        return cur.expires_at>io.now()/1000?cur:null};
+      const alive=()=>{const c=rd(K);return c&&c.expires_at>io.now()/1000?c:null};
+      inflight=(async()=>{
+        if(!io.lock||s.own)return refresh(s);
+        let got;try{got=await io.lock(async()=>{const c=rd(K);if(!c)return null;if(c.expires_at-io.now()/1000>60)return c;return refresh(c)})}catch(_){got=undefined}
+        return got===undefined?alive():got})().finally(()=>{inflight=null});
       return inflight},
     async logout(){const s=rd(K);del(K);if(s&&on()){try{s.own?await own('/api/session/logout',{refresh_token:s.refresh_token}):await call('/auth/v1/logout',{},s.access_token)}catch(_){}}},
     // 用交接码换登录（桌面图标第一次打开）。已经有登录就不换；返回 {ok} 或 {ok:false,code}（network = 没连上，码还没用掉，可以再试）
@@ -71,7 +78,16 @@ function sbAuthMake(cfg,io){
 async function sbSmsPaused(io){try{const r=await io.fetch('/api/switches',{method:'GET',cache:'no-store'});if(!r||!r.ok)return false;const d=await r.json();return !!(d&&d.switches&&d.switches.sms_paused===true)}catch(_){return false}}
 
 /* ---- 页面接线（用到页面变量：toast、apiErrText、openOtp、openNewProfile、api、ME、render……）---- */
-const SBA=sbAuthMake(SB_CFG,{fetch:(u,o)=>fetch(u,o),now:()=>Date.now(),
+// 多标签刷新锁（#732 2-6）：只在 NBQ_LOGINSAFE_ON 开着（正式站默认关）且浏览器有 Web Locks 时才有 lock；否则 io.lock 是 undefined = 与原来完全一样。
+//   进锁最多等 10 秒、锁内最多占 20 秒；等不到 / 超时 / 出错都返回 undefined，由 sbAuthMake 保住登录（不清、不刷新）
+function nbqLoginSafe(){try{return typeof NBQ_LOGINSAFE_ON!=='undefined'&&NBQ_LOGINSAFE_ON===true&&!!(navigator.locks&&navigator.locks.request)}catch(_){return false}}
+function nbqLoginLock(fn){
+  const ac=typeof AbortController==='function'?new AbortController():null,w=ac?setTimeout(()=>ac.abort(),10000):0;let held=0;
+  return navigator.locks.request('nbq_sb_refresh',ac?{mode:'exclusive',signal:ac.signal}:{mode:'exclusive'},async()=>{
+    clearTimeout(w);let t;try{const v=await Promise.race([fn(),new Promise(r=>{t=setTimeout(()=>r(undefined),20000)})]);
+      await new Promise(r=>setTimeout(r,150));return v}   // 写完后再多持锁 150ms：不同标签（不同进程）的 localStorage 同步有延迟，立刻放锁的话，下一个标签进锁重读可能还读到旧令牌（11-27 真浏览器两标签实测出现过）
+    finally{clearTimeout(t)}}).catch(()=>{clearTimeout(w);return undefined})}
+const SBA=sbAuthMake(SB_CFG,{fetch:(u,o)=>fetch(u,o),now:()=>Date.now(),get lock(){return nbqLoginSafe()?nbqLoginLock:undefined},
   store:{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v),del:k=>localStorage.removeItem(k)}});
 let SBA_BUSY=false;
 const sbaMsg=c=>SB_TXT[c]||apiErrText(c);

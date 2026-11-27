@@ -7,7 +7,7 @@ function playerCard(uid,cls=''){const u=U(uid),s=stats(uid),home=(u.home_club_id
       <div><b class="num">${s.streak}</b><span>连续周</span></div><div><b class="num">${s.clubs}</b><span>CLUB</span></div><div><b class="num">${s.played?Math.round(s.att*100)+'%':'—'}</b><span>赴约率</span></div></div>
     <div class="pc-foot"><span class="pc-no">NO. ${fmtNo(u.no)}</span><span class="bdg">${top.map(b=>`<i title="${b.name}">${b.mini}</i>`).join('')}</span></div><div class="pc-qrw"><div class="t"><b>扫码约我打球</b></div><div class="pc-qr"></div></div></div>`}
 function profileHTML(){
-  if(!ME)return authView({out:()=>`<div class="card" style="padding:20px"><b style="font-size:16px">还没有登录</b><p class="pm" style="margin:4px 0 12px">登录后查看你的球局和球员卡</p><button class="btn btn-p w100" data-a="login">登录 / 注册</button></div><div class="card" style="padding:4px 0">${anPrivHTML('set')}</div>`});
+  if(!ME)return authView({out:()=>`<div class="card" style="padding:20px"><b style="font-size:16px">还没有登录</b><p class="pm" style="margin:4px 0 12px">登录后查看你的球局和球员卡</p><button class="btn btn-p w100" data-a="login">登录 / 注册</button></div>`});   // 一期隐藏「使用数据」入口（anPrivHTML 保留，二期再放出）
   const s=stats(ME.id),freq={};api.mine().filter(c=>c.past&&(c.mine==='approved'||c.isHost)).forEach(c=>freq[c.venue_id]=(freq[c.venue_id]||0)+1);
   const often=Object.entries(freq).filter(([id])=>!myClubIds().includes(id)).sort((a,b)=>b[1]-a[1]).slice(0,2);
   const pct=s.next?Math.round((s.points-LV[s.lv][0])/(s.next[0]-LV[s.lv][0])*100):100;
@@ -22,7 +22,7 @@ function profileHTML(){
   ${nrDev(ME).mobile.push||PUSH.enabled?'':`<div class="card" style="padding:4px 0"><button class="set" data-a="nrSet"><span class="ico" style="background:#E5484D"><svg><use href="#i-bell"/></svg></span><span class="v">通知未开启</span></button></div>`}`;
 }
 // 「我的球局」左栏只放摘要；资料、UTR、球拍、球友、设置都在「我的」标签（#134 P1）
-function mineSumHTML(){if(!ME)return profileHTML();
+function mineSumHTML(){if(!ME)return mineSampleSide();
   const s=stats(ME.id),t=new Date(),m=api.mine().filter(c=>c.past&&c.status!=='cancelled'&&(c.mine==='approved'||c.isHost)&&new Date(c.start).getFullYear()===t.getFullYear()&&new Date(c.start).getMonth()===t.getMonth()).length;
   return `<div class="card minesum"><b class="ms-n">${esc(cardName(ME))}</b><span class="ms-l">${JOURNEY[s.lv].e} Lv${s.lv+1} ${LV[s.lv][1]}</span><span class="ms-m">本月打了 ${m} 场 · 共 ${s.played} 场</span><button class="btn btn-sm" data-tab="me">编辑资料 ›</button></div>`}
 function renderLeft(){$('#colL').innerHTML=UI.tab==='disc'?filtersHTML():UI.tab==='me'?profileHTML():mineSumHTML();bindSub($('#colL'))}
@@ -134,9 +134,22 @@ function renderMap(all){
 }
 
 /* ---------- 中栏：我的球局（按月分组 + 滚动加载） ---------- */
+/* 未登录预览：让没登录的人看到登录后「我的球局」的样子（只是示例，不读接口；淡出 + 一张登录卡） */
+const PV_US=[['koala',2],['cat',4],['rabbit',6],['bird',1],['bear',5]].map(([a,c],i)=>({id:'pv'+i,name:'?',avatar_kind:'animal',animal:a,color:ZCOL[c],card_theme:'court'}));
+function mineSampleSide(){return `<div class="card minesum pv-side" aria-hidden="true"><b class="ms-n">你的名字</b><span class="ms-l">${JOURNEY[1].e} Lv2 ${LV[1][1]}</span><span class="ms-m">本月打了 3 场 · 共 12 场</span></div>`}
+function mineSampleHTML(){
+  const day=n=>{const x=new Date(NOW);x.setDate(x.getDate()+n);return x};
+  const rows=[[2,'09:00','Tally Ho TC','双打 · 中级',[0,1,2],'p-green','已加入',''],[3,'17:30','Glenvale TC','单打 · 初级',[3,4],'p-amber','待确认','pending'],
+    [-5,'09:00','Tally Ho TC','双打 · 中级',[0,1,2],'p-done','已结束','past'],[-12,'17:00','Syndal TC','单打 · 中级',[3,4],'p-done','已结束','past']];
+  const item=([n,t,v,s,u,pc,pt,cls])=>{const d=day(n);return `<div class="ti ${cls}"><div class="ti-date"><b>${d.getDate()}</b><span>${WD[d.getDay()]}</span></div><div class="ti-rail"><i></i></div>
+    <div class="ti-card"><span class="ti-time num">${t}</span><span class="ti-body"><b>${v}</b><span>${s}</span></span><span class="stack">${u.map(i=>av(PV_US[i],'sm')).join('')}</span><span class="pill ${pc}">${pt}</span></div></div>`};
+  const mon=d=>d.getFullYear()+'年'+(d.getMonth()+1)+'月';let p='',last='';
+  rows.slice(2).forEach(r=>{const d=day(r[0]),m=mon(d);if(m!==last){p+=`<div class="tmon">${m}</div>`;last=m}p+=item(r)});
+  return `<div class="pv-body" aria-hidden="true"><div class="tstat"><span><b>2</b>即将开始</span><span><b>9</b>已结束</span><span><b>3</b>本月</span></div>
+    <div class="tl2"><div class="tsec">即将开始</div>${rows.slice(0,2).map(item).join('')}<div class="nowmark">现在</div>${p}</div></div>`}
 function renderMine(){
-  let h=`<div class="ctool"><div><h1>我的球局</h1><div class="sub">${ME?'':authView({wait:'',out:()=>'登录后查看'})}</div></div></div>`;
-  if(!ME){$('#colC').innerHTML=authView({wait:h+sbaWaitHTML(),out:()=>h+`<div class="card empty"><div class="ic"><svg width="28" height="28"><use href="#i-cal"/></svg></div><b>登录后查看你的球局</b><br><button class="btn btn-p btn-sm" data-a="login">登录 / 注册</button></div>`});return}
+  let h=`<div class="ctool"><div><h1>我的球局</h1><div class="sub"></div></div></div>`;
+  if(!ME){$('#colC').innerHTML=authView({wait:h+sbaWaitHTML(),out:()=>h+`<div class="pv">${mineSampleHTML()}<div class="pv-cta"><div class="pv-card"><span class="pv-ic"><svg width="30" height="30"><use href="#i-cal"/></svg></span><b>登录后查看你的球局</b><button class="btn btn-p" data-a="login">登录 / 注册</button></div></div></div>`});return}
   const all=api.mine(),up=all.filter(c=>!c.past&&c.status!=='cancelled').sort((a,b)=>a.start-b.start),past=all.filter(c=>c.past||c.status==='cancelled').sort((a,b)=>b.start-a.start);
   const thisMonth=past.filter(c=>c.start.getMonth()===NOW.getMonth()&&c.start.getFullYear()===NOW.getFullYear()).length;
   h+=`<div class="tstat"><span><b>${up.length}</b>即将开始</span><span><b>${past.length}</b>已结束</span><span><b>${thisMonth}</b>本月</span></div>`;

@@ -31,7 +31,8 @@ const ROOT = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
   const hd = fs.readFileSync(path.join(out, '_headers'), 'utf8');
   T('_headers：全站不让搜索引擎收录、页面不缓存', /^\/\*\n/.test(hd) && /X-Robots-Tag: noindex/.test(hd) && /Cache-Control: no-cache/.test(hd), hd);
   const idx = fs.readFileSync(path.join(out, 'index.html'), 'utf8'), links = [...idx.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
-  T('入口页：手机端 / 网页端 / 后台 / 宣传物料，链接都指向 site/ 里的文件', JSON.stringify(links) === '["pwa.html","web.html","admin.html","materials.html"]' && links.every(l => files.includes(l)), links);
+  const ext = links.filter(l => /^https:\/\//.test(l)), local = links.filter(l => !/^https:\/\//.test(l));
+  T('入口页：手机端 / 网页端 / 后台 / 宣传物料，链接都指向 site/ 里的文件；另有一个物料总览外链', JSON.stringify(local) === '["pwa.html","web.html","admin.html","materials.html"]' && local.every(l => files.includes(l)) && JSON.stringify(ext) === '["https://claude.ai/artifact/PqaPYrbPm4WwK77ziWdseu"]', links);
   T('入口页写着这次部署的提交（Cloudflare 给的提交号前 7 位）', /提交 0123abc /.test(idx) && /name="robots" content="noindex"/.test(idx));
 
   // Cloudflare 部署配置：只发布 site/
@@ -46,7 +47,7 @@ const ROOT = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
     r.writeHead(200, { 'content-type': types[f.split('.').pop()] || 'application/octet-stream' }); r.end(fs.readFileSync(f)) }).listen(0);
   const base = `http://127.0.0.1:${srv.address().port}`;
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
-  for (const [name, vp, check] of [['index.html', { width: 390, height: 844 }, () => document.querySelectorAll('a').length === 4],
+  for (const [name, vp, check] of [['index.html', { width: 390, height: 844 }, () => document.querySelectorAll('a').length === 5],
     ['materials.html', { width: 390, height: 844 }, () => document.querySelectorAll('#grid .card').length >= 16 && document.documentElement.scrollWidth <= innerWidth],
     ['pwa.html', { width: 390, height: 844 }, () => typeof ME !== 'undefined' && document.querySelectorAll('#tabbar [data-tab]').length >= 4 && CITY.slug === 'melbourne'],
     ['web.html', { width: 1440, height: 900 }, () => typeof ME !== 'undefined' && document.querySelectorAll('#tabs [data-tab]').length === 3 && CITY.slug === 'melbourne'],
