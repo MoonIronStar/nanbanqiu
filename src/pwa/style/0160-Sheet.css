@@ -89,3 +89,9 @@ select.inp{appearance:none;background:#F7F8F7 url("data:image/svg+xml,%3Csvg xml
 .sheet.top .grab{display:none}
 .sheet.top{padding-top:20px;--stop:calc(var(--sb) + var(--wx) + 26px + 5dvh);top:var(--stop);bottom:auto;left:12px;right:12px;border-radius:20px;padding-bottom:18px;max-height:calc(100% - var(--stop) - 14px);transform:translateY(-120%)}
 .sheet.top.show{transform:none}
+/* 「减少动态效果」：弹层不从底部滑上来，改成淡入淡出（#829 第 4 项）；关着时不挡点击 */
+@media (prefers-reduced-motion:reduce){
+.sheet,.sheet.top{transform:none;opacity:0;pointer-events:none;transition:opacity .18s}
+.sheet.show,.sheet.top.show{opacity:1;pointer-events:auto}
+.sbg{transition-duration:.18s}
+}
