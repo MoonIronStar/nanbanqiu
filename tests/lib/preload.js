@@ -94,6 +94,8 @@ Module._load = function (request, parent, isMain) {
   };
   const wrapCtx = ctx => {
     ctx.addInitScript(initScript, { ts: NBQ_TS, seed: NBQ_SEED });
+    // 登录整页（NBQ_FLOW_LOGIN_ON）2026-11-27 起正式站默认开：绝大多数前台测试走的是旧登录弹层的选择器，这里统一钉旧弹层（只在没设过时钉；要测整页的 nbqflow / np_profile_v3 自己写 nbq_ff_flow=1，照常生效）。整页本身由 frontend/nbqflow 守着。
+    ctx.addInitScript(() => { try { if (localStorage.getItem('nbq_ff_flow') === null) localStorage.setItem('nbq_ff_flow', '0') } catch (_) {} });
     ctx.route(/^https?:\/\//, r => r.abort()).catch(() => {});
     noVendor(ctx);
     const np = ctx.newPage.bind(ctx);
