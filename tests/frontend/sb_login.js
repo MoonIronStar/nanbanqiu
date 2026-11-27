@@ -99,6 +99,31 @@ const SB = 'https://abc.supabase.co';
       if (!on) T(tag('刷新锁开关关（现状）：不进锁；B 晚到被判重放，整条会话撤销、本机登录被清'), flagOn === false && srv.revoked === true && left === null, { flagOn, srv, ra, rb, left });
       else T(tag('刷新锁开关开：两个标签只向服务端刷新 1 次，会话没撤销，都拿到同一个新令牌，存储是新令牌'), flagOn === true && srv.calls === 1 && srv.revoked === false && ra === 'RT1' && rb === 'RT1' && left === 'RT1', { flagOn, srv, ra, rb, left });
       T(tag('刷新锁：没有页面报错'), e2.length === 0, e2); await c2.close() }
+    // ⑥ 登录丢失事件 login_lost（#732 2-5）：开关开（nbq_ff_loginsafe=1）的设备上，丢失记原因码、不带账号标识；主动退出不算；开关关不记也不写标记
+    {
+      const c3 = await b.newContext({ viewport: { width: 390, height: 844 } }), S3 = 'https://lost.supabase.co'; await c3.addInitScript(() => { window.AN_LOG = [] });
+      await c3.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) }));
+      await c3.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await c3.route('https://basemaps.cartocdn.com/**', r => r.abort());
+      await c3.route(S3 + '/**', r => r.fulfill({ status: 400, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ error_code: 'refresh_token_already_used' }) }));
+      const q = await c3.newPage(), e3 = []; q.on('pageerror', e => e3.push(e.message));
+      const sess = exp => JSON.stringify({ access_token: 'A', refresh_token: 'R', expires_at: exp, uid: 'u-lost', phone: '61412345678' });
+      const boot = async (flag, store) => { await q.goto('https://nanbanqiu.test/'); await q.evaluate(([flag, store]) => { localStorage.clear(); if (flag) localStorage.setItem('nbq_ff_loginsafe', '1'); for (const [k, v] of Object.entries(store)) localStorage.setItem(k, v === '@far' ? JSON.stringify({ access_token: 'A', refresh_token: 'R', expires_at: Math.floor(Date.now() / 1000) + 7200, uid: 'u-lost', phone: '' }) : v) }, [flag, store]); await q.reload(); await q.settle(300) };
+      const lost = () => q.evaluate(() => window.AN_LOG.filter(e => e.ev === 'login_lost').map(e => e.props)), had = () => q.evaluate(() => localStorage.getItem('nbq_had_session'));
+      await boot(true, { nbq_sb: '@far' }); T(tag('login_lost：有效登录 → 写标记、不记事件'), await had() === '1' && (await lost()).length === 0);
+      await q.evaluate(() => { localStorage.removeItem('nbq_sb'); localStorage.setItem('nbq_intro', '1') }); await q.reload(); await q.settle(300);
+      let l = await lost(); T(tag('login_lost：标记在、nbq_sb 没了、别的 nbq_ 键还在 → partial_clear，且标记清掉'), l.length === 1 && l[0].reason === 'partial_clear' && Object.keys(l[0]).join() === 'reason' && await had() === null, l);
+      await q.reload(); await q.settle(300); T(tag('login_lost：同一次丢失不重复记'), (await lost()).length === 0);   // 重载后 AN_LOG 是新页面的，没有第二次
+      await boot(true, { nbq_sb: '@far' }); await q.evaluate(() => { localStorage.setItem('nbq_sb', '{坏掉') }); await q.reload(); await q.settle(300);
+      l = await lost(); T(tag('login_lost：nbq_sb 在但读不了 → parse'), l.length === 1 && l[0].reason === 'parse', l);
+      await boot(true, { nbq_sb: '@far' }); await q.evaluate(u => { SB_CFG.url = u; SB_CFG.key = 'k'; sbaLogout() }, S3); await q.settle(200); await q.reload(); await q.settle(300);
+      T(tag('login_lost：主动退出不算丢失（标记清掉，之后不记）'), (await lost()).length === 0 && await had() === null);
+      await boot(true, { nbq_sb: '@far' }); await q.evaluate(s => { SB_CFG.url = s; SB_CFG.key = 'k'; const v = JSON.parse(localStorage.getItem('nbq_sb')); v.expires_at = 1; localStorage.setItem('nbq_sb', JSON.stringify(v)) }, S3);
+      await q.evaluate(() => SBA.fresh()); l = await lost();
+      T(tag('login_lost：续期被服务端拒 → revoked，登录清掉，标记清掉'), l.length === 1 && l[0].reason === 'revoked' && await q.evaluate(() => localStorage.getItem('nbq_sb')) === null && await had() === null, l);
+      await boot(false, { nbq_sb: '@far' }); T(tag('login_lost：开关关 → 不写标记'), await had() === null);
+      await q.evaluate(() => { localStorage.removeItem('nbq_sb'); localStorage.setItem('nbq_had_session', '1'); localStorage.setItem('nbq_intro', '1') }); await q.reload(); await q.settle(300);
+      T(tag('login_lost：开关关 → 即使有标记也不记事件'), (await lost()).length === 0);
+      T(tag('login_lost：没有页面报错'), e3.length === 0, e3); await c3.close() }
     await ctx.close();
   }
   await b.close(); console.log(`sb_login: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
