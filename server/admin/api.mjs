@@ -264,6 +264,20 @@ export const ROUTES = {
       if (v.status !== 'pending') throw Object.assign(new Error('state_changed'), { code: 'state_changed' });
       await db.query('select admin_venue_review($1::uuid, $2, $3::uuid)', [b.id, b.action, b.merge_into ?? null]); return { ok: true } }, b);
   } },
+  // ---------- 球场别名（ADR 0022）：搜球场 + 看 / 加 / 删它的叫法。表前台后台都读不到，全走数据库函数（权限、城市范围、操作日志都在函数里）----------
+  'GET /admin/api/venues/aliases': { name: 'venues_aliases', perm: 'venue.review', run: (req, d, b, route) => {
+    const q = (new URL(req.url).searchParams.get('q') || '').trim().slice(0, 40);
+    return authed(req, d, route, async db => ({ venues: (await db.query('select admin_list_venue_aliases($1) as v', [q])).rows[0].v }));
+  } },
+  'POST /admin/api/venues/alias_add': { name: 'venues_alias_add', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    const al = typeof b.alias === 'string' ? b.alias.trim() : '';
+    if (!UUID.test(b.venue_id || '') || al.length < 1 || al.length > 80 || (b.kind != null && !['former', 'alias', 'zh'].includes(b.kind))) return fail(bad(), 'venues_alias_add');
+    return authed(req, d, route, async db => ({ ok: true, id: (await db.query('select admin_venue_alias_add($1::uuid, $2, $3) as id', [b.venue_id, al, b.kind ?? 'alias'])).rows[0].id }), b);
+  } },
+  'POST /admin/api/venues/alias_remove': { name: 'venues_alias_remove', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    if (!UUID.test(b.id || '')) return fail(bad(), 'venues_alias_remove');
+    return authed(req, d, route, async db => { await db.query('select admin_venue_alias_remove($1::uuid)', [b.id]); return { ok: true } }, b);
+  } },
   // ---------- 球友列表（#27 第 3 步，只读）----------
   // 查询参数：q（昵称包含 / 编号 #0062 或 62）、status（六种状态之一）、offset（每页 50）。限城市的管理员只看自己城市的人。
   // 权限用 user.status（运营 / owner）：只读角色在库里本来就看不到个人名单（nbq_viewer 只有统计），所以不能用 page.view。
