@@ -93,16 +93,16 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   s = await mk(true);
   o = await s.pg.evaluate(async ([prep, v2]) => { eval('(' + prep + ')')(); const f = eval('(' + v2 + ')'); const r = {}, has = () => !!document.querySelector('[data-a=a2hsHave]'), wait = () => new Promise(z => setTimeout(z, 50));
     localStorage.removeItem('nbq_a2hs_v2'); localStorage.removeItem('nbq_a2hs_ok'); ME.a2hs = null;
-    a2hsScreen('why'); r.why = has(); a2hsScreen('open'); r.open = has();
+    a2hsScreen('how'); r.why = has(); a2hsScreen('open'); r.open = has();
     setEnv('wechat'); openWxGuide(); r.wx = has() && !document.getElementById('wxg').hidden; r.wxCss = getComputedStyle(document.querySelector('#wxg [data-a=a2hsHave]')).color;
     document.querySelector('#wxg [data-a=a2hsHave]').click(); await wait();
     const st = f() || {}; r.claimed = st.claimed_at > 0 && st.claim_ttl_days === 180; r.wxHidden = document.getElementById('wxg').hidden; r.bar = document.documentElement.classList.contains('a2p-wx-off');
-    setEnv('safari'); localStorage.removeItem('nbq_a2hs_v2'); a2hsScreen('why'); await wait(); document.querySelector('[data-a=a2hsHave]').click(); await wait();
+    setEnv('safari'); localStorage.removeItem('nbq_a2hs_v2'); a2hsScreen('how'); await wait(); document.querySelector('[data-a=a2hsHave]').click(); await wait();
     r.sheetClosed = !document.querySelector('#sheet.show'); r.claimed2 = ((f() || {}).claim_ttl_days === 180); r.passive = a2pDecide('card').reason; return r }, [prep.toString(), v2.toString()]);
   T('⑩ 开关开：为什么屏 / 先用 Safari 打开屏 / 微信遮罩都有「桌面上已经有了」；点了记自述 180 天、关掉弹层或遮罩、微信横条撤掉、被动入口不再提示',
     o.why && o.open && o.wx && o.claimed && o.wxHidden && o.bar && o.sheetClosed && o.claimed2 && o.passive === 'claimed', o);
   await s.ctx.close(); s = await mk(false);
-  o = await s.pg.evaluate(([prep]) => { eval('(' + prep + ')')(); const r = {}, has = () => !!document.querySelector('[data-a=a2hsHave]'); a2hsScreen('why'); r.why = has(); a2hsScreen('open'); r.open = has(); setEnv('wechat'); openWxGuide(); r.wx = has(); return r }, [prep.toString()]);
+  o = await s.pg.evaluate(([prep]) => { eval('(' + prep + ')')(); const r = {}, has = () => !!document.querySelector('[data-a=a2hsHave]'); a2hsScreen('how'); r.why = has(); a2hsScreen('open'); r.open = has(); setEnv('wechat'); openWxGuide(); r.wx = has(); return r }, [prep.toString()]);
   T('⑩ 开关关：三处都没有「桌面上已经有了」（一字不变）', !o.why && !o.open && !o.wx, o);
   await s.ctx.close();
 

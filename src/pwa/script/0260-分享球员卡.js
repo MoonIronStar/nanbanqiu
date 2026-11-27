@@ -184,7 +184,7 @@ function a2hsSteps(k){
     +a2s(2,'向上滑，点「添加到主屏幕」','在分享菜单里往上滑一点就能看到','plus')
     +a2s(3,'点右上角「添加」','桌面出现南伴球图标，之后从它打开','add')}
 function openA2HS(gate){a2hsPut('nbq_a2hs_at',String(Date.now()));if(typeof hoGuide==='function')hoGuide();
-  if(typeof a2hsV2==='function'&&a2hsV2()){a2hsScreen(a2hsKind()==='ios_safari'?'why':'open',gate===true);return}   // 新引导（开关 NBQ_A2HS2_ON，script/0265）；安卓仍走下面
+  if(typeof a2hsV2==='function'&&a2hsV2()){a2hsScreen(a2hsKind()==='ios_safari'?'how':'open',gate===true);return}   // 新引导（开关 NBQ_A2HS2_ON，script/0265）；安卓仍走下面
   const k=a2hsKind(),head=`<div class="center"><img src="/icons/icon-180.png" alt="" class="a2ic"><div class="sh-t">添加到主屏幕</div></div>`;
   let top='',main='';
   if(k==='inapp'||k==='ios_other'){
