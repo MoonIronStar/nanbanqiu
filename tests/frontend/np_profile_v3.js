@@ -52,8 +52,11 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
       await pg.goto('https://nanbanqiu.app/'); await pg.settle(800);
       await pg.evaluate(o => { localStorage.clear(); if (o) localStorage.setItem('nbq_ff_profile', '1') }, on); await pg.reload(); await pg.settle(800);
       await pg.evaluate(() => { openAuth(null) }); await pg.settle(300);
-      await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.fill('#otp', '123456');   // 登录仍是旧弹层（登录整页开关 nbq_ff_flow 没开），只测资料页
-      const ok = await pg.waitForSelector(on ? '#nbqflow #npName' : '#sheet #npName', { timeout: on ? 4000 : 10000 }).then(() => true, () => false); await pg.settle(300); return ok };
+      await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.waitForSelector('#otp');   // 登录仍是旧弹层（登录整页开关 nbq_ff_flow 没开），只测资料页
+      // 验证码框的输入监听在页面里延后 ~350ms 才挂上，机器慢时固定等待会填早：等资料页出现，没出现就清空重填（最多 4 次，不靠固定延时）
+      const sel = on ? '#nbqflow #npName' : '#sheet #npName'; let ok = false;
+      for (let k = 0; k < 4 && !ok; k++) { await pg.settle(500); await pg.fill('#otp', '').catch(() => {}); await pg.fill('#otp', '123456').catch(() => {}); ok = await pg.waitForSelector(sel, { timeout: 3000 }).then(() => true, () => false) }
+      await pg.settle(300); return ok };
     const text = () => pg.evaluate(() => (document.querySelector('#nbqflow') || document.querySelector('#sheet') || document.body).innerText);
     const submit = async (name, last, lvLabel) => {
       await pg.fill('#npName', name); await pg.fill('#npLast', last);
