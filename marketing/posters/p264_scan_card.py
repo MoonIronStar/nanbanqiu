@@ -18,6 +18,12 @@ def svg():
         f'<path d="M{x} {y + dy * 26} L{x} {y} L{x + dx * 26} {y}" fill="none" stroke="{cream}" stroke-opacity=".34" stroke-width="2"/>'
         for x, y, dx, dy in [(64, 64, 1, 1), (W - 64, 64, -1, 1), (64, H - 64, 1, -1), (W - 64, H - 64, -1, -1)])
     qr = qr_svg(qx, qy, Q, ink='url(#pearl264)', sq=True, hole=None)
+    # 标题宽度 = 码宽：6 个字等距，首字左缘对齐左定位点，末字右缘对齐右定位点
+    fs, ch = 82, '扫码加入球局'
+    gap = (Q - len(ch) * fs) / (len(ch) - 1)
+    ty = qy + Q + 150
+    heading = ''.join(f'<text x="{qx + i * (fs + gap) + fs / 2:.1f}" y="{ty}" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="{fs}" fill="#F4FAF0">{c}</text>' for i, c in enumerate(ch))
+    rule = f'<path d="M{qx} {ty - 92} H{qx + Q}" stroke="#fff" stroke-opacity=".22" stroke-width="1.5"/>'
     body = f'''
 <defs>
 <radialGradient id="bg264" cx="50%" cy="38%" r="80%"><stop offset="0" stop-color="#10503A"/><stop offset="1" stop-color="#082B1E"/></radialGradient>
@@ -33,8 +39,8 @@ def svg():
 <circle cx="{cx}" cy="{cy}" r="46" fill="#0C4430"/>
 <circle cx="{cx}" cy="{cy}" r="46" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>
 {ball('q', cx, cy, 33, rot=-22)}
-<text x="540" y="{qy + Q + 62}" text-anchor="middle" font-family="{SANS}" font-weight="500" font-size="18" letter-spacing="8" fill="#fff" opacity=".5">WWW.NANBANQIU.APP</text>
-<text x="546" y="{qy + Q + 190}" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="46" letter-spacing="12" fill="#F4FAF0">扫码加入球局</text>
+<text x="540" y="{ty + 86}" text-anchor="middle" font-family="{SANS}" font-weight="500" font-size="19" letter-spacing="7" fill="#fff" opacity=".5">WWW.NANBANQIU.APP</text>
+{heading}
 {footer.mark(1262, '#fff')}
 {grain(.14)}'''
     return page(body)
