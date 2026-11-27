@@ -1,0 +1,350 @@
+{
+ "title": "地图海报 261 · 设计草稿库",
+ "desc": "「附近有局，随时开打。」8 轮设计草稿（真实 OSM 地图，演示数据）：编号 R<轮>-<序>，索引见 marketing/digest/proto/map_poster/README.md",
+ "items": [
+  {
+   "f": "r0_01.webp",
+   "title": "R0-01 261 现行版 · 红土方板地图",
+   "lines": "附近有局，随时开打。",
+   "concept": "红土底、奶油路网与海湾、荧光球场闪动、一处「周六 08:00 · 缺 2 位」、句号是球。（状态：现行（待换新方向））",
+   "use": "地图海报 261 设计草稿，第 0 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r1_00.webp",
+   "title": "R1-00 总览",
+   "lines": "地图上闪着的，都是球局。",
+   "concept": "四方向并排。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 1 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r1_a.webp",
+   "title": "R1-A 纸本印刷",
+   "lines": "地图上闪着的，都是球局。",
+   "concept": "奶油纸面、浅玉海湾、白色道路、深绿图框。（状态：候选）",
+   "use": "地图海报 261 设计草稿，第 1 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r1_b.webp",
+   "title": "R1-B 玉绿线稿",
+   "lines": "地图上闪着的，都是球局。",
+   "concept": "整页南伴绿，奶油细线路网。（状态：候选）",
+   "use": "地图海报 261 设计草稿，第 1 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r1_c.webp",
+   "title": "R1-C 荧光负形",
+   "lines": "地图上闪着的，都是球局。",
+   "concept": "整页荧光黄绿，深绿墨线路网。（状态：候选（海湾偏重））",
+   "use": "地图海报 261 设计草稿，第 1 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r1_d.webp",
+   "title": "R1-D 红土球场",
+   "lines": "地图上闪着的，都是球局。",
+   "concept": "红土底，奶油道路，海湾留白。（状态：采用为主色）",
+   "use": "地图海报 261 设计草稿，第 1 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r2_00.webp",
+   "title": "R2-00 总览",
+   "lines": "附近有局，随时开打。",
+   "concept": "三种版式。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 2 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r2_x.webp",
+   "title": "R2-X 版式 X 竖排栏",
+   "lines": "附近有局，随时开打。",
+   "concept": "红土窄栏竖排标题，地图通高出血。（状态：候选）",
+   "use": "地图海报 261 设计草稿，第 2 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r2_y.webp",
+   "title": "R2-Y 版式 Y 巨字+出血地图",
+   "lines": "附近有局，随时开打。",
+   "concept": "156 号大标题，地图通栏出血，奶油图例卡落款。（状态：候选（推荐））",
+   "use": "地图海报 261 设计草稿，第 2 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r2_z.webp",
+   "title": "R2-Z 版式 Z 标题即图例",
+   "lines": "附近有局，随时开打。",
+   "concept": "满版地图，标题装进奶油图例框。（状态：候选）",
+   "use": "地图海报 261 设计草稿，第 2 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r3_00.webp",
+   "title": "R3-00 总览（含 261 现行版）",
+   "lines": "附近有局，随时开打。",
+   "concept": "七种配色。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 3 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r3_01.webp",
+   "title": "R3-01 配色 · 红土",
+   "lines": "附近有局，随时开打。",
+   "concept": "版式 Y。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 3 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r3_02.webp",
+   "title": "R3-02 配色 · 澳网蓝",
+   "lines": "附近有局，随时开打。",
+   "concept": "版式 Y。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 3 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r3_03.webp",
+   "title": "R3-03 配色 · 草地",
+   "lines": "附近有局，随时开打。",
+   "concept": "版式 Y。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 3 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r3_04.webp",
+   "title": "R3-04 配色 · 蜜桃",
+   "lines": "附近有局，随时开打。",
+   "concept": "版式 Y。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 3 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r3_05.webp",
+   "title": "R3-05 配色 · 玉绿",
+   "lines": "附近有局，随时开打。",
+   "concept": "版式 Y。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 3 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r3_06.webp",
+   "title": "R3-06 配色 · 荧光",
+   "lines": "附近有局，随时开打。",
+   "concept": "版式 Y。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 3 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r3_07.webp",
+   "title": "R3-07 配色 · 纸本",
+   "lines": "附近有局，随时开打。",
+   "concept": "版式 Y。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 3 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r4_00.webp",
+   "title": "R4-00 总览",
+   "lines": "附近有局，随时开打。",
+   "concept": "三个大胆概念。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 4 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r4_a.webp",
+   "title": "R4-A 局（已否决）",
+   "lines": "附近有局，随时开打。",
+   "concept": "巨大「局」字，字里透出地图。（状态：已否决）",
+   "use": "地图海报 261 设计草稿，第 4 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r4_b.webp",
+   "title": "R4-B 球场城",
+   "lines": "附近有局，随时开打。",
+   "concept": "地图裁成横向球场，场线压地图，标题在球网两侧。（状态：候选（未选））",
+   "use": "地图海报 261 设计草稿，第 4 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r4_c.webp",
+   "title": "R4-C 孔版套印",
+   "lines": "附近有局，随时开打。",
+   "concept": "荧光黄绿 + 深青两版套色错位、网点、纸纹。（状态：候选（质感最强））",
+   "use": "地图海报 261 设计草稿，第 4 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r5_00.webp",
+   "title": "R5-00 总览",
+   "lines": "附近有局，随时开打。",
+   "concept": "简化版三配色。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 5 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r5_01.webp",
+   "title": "R5-01 简化 · 红土",
+   "lines": "附近有局，随时开打。",
+   "concept": "只留主干道，7 个球场，一处标注。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 5 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r5_02.webp",
+   "title": "R5-02 简化 · 澳网蓝",
+   "lines": "附近有局，随时开打。",
+   "concept": "同上。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 5 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r5_03.webp",
+   "title": "R5-03 简化 · 纸本",
+   "lines": "附近有局，随时开打。",
+   "concept": "同上。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 5 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r6_00.webp",
+   "title": "R6-00 总览",
+   "lines": "附近有局，随时开打。",
+   "concept": "大地透视三配色。（状态：候选）",
+   "use": "地图海报 261 设计草稿，第 6 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r6_01.webp",
+   "title": "R6-01 大地 · 红土",
+   "lines": "附近有局，随时开打。",
+   "concept": "地图出血、近大远小、球立在地面、涟漪为地面椭圆。（状态：候选）",
+   "use": "地图海报 261 设计草稿，第 6 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r6_02.webp",
+   "title": "R6-02 大地 · 澳网蓝",
+   "lines": "附近有局，随时开打。",
+   "concept": "同上。（状态：候选）",
+   "use": "地图海报 261 设计草稿，第 6 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r6_03.webp",
+   "title": "R6-03 大地 · 草地绿",
+   "lines": "附近有局，随时开打。",
+   "concept": "同上。（状态：候选）",
+   "use": "地图海报 261 设计草稿，第 6 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r7_00.webp",
+   "title": "R7-00 总览（v2）",
+   "lines": "附近有局，随时开打。",
+   "concept": "球 / 球拍。（状态：当前主线）",
+   "use": "地图海报 261 设计草稿，第 7 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r7_01.webp",
+   "title": "R7-01 球 / 球拍 v1（窗外纯色，球缝实心）",
+   "lines": "附近有局，随时开打。",
+   "concept": "历史稿：当前脚本不再复现。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 7 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r7_a.webp",
+   "title": "R7-A 网球 v2",
+   "lines": "附近有局，随时开打。",
+   "concept": "窗内深绿路网，窗外同色系雾化地图；球缝半透明宽带加细线。（状态：当前主线）",
+   "use": "地图海报 261 设计草稿，第 7 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r7_b.webp",
+   "title": "R7-B 球拍 v2",
+   "lines": "附近有局，随时开打。",
+   "concept": "倾斜球拍，拍线淡淡笼着地图；错位描边。（状态：当前主线）",
+   "use": "地图海报 261 设计草稿，第 7 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r8_00.webp",
+   "title": "R8-00 总览",
+   "lines": "附近有局，随时开打。",
+   "concept": "球版八种配色。（状态：当前主线）",
+   "use": "地图海报 261 设计草稿，第 8 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r8_01.webp",
+   "title": "R8-01 球版 · 红土",
+   "lines": "附近有局，随时开打。",
+   "concept": "球版配色单张。（状态：候选）",
+   "use": "地图海报 261 设计草稿，第 8 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r8_02.webp",
+   "title": "R8-02 球版 · 澳网蓝",
+   "lines": "附近有局，随时开打。",
+   "concept": "球版配色单张。（状态：候选）",
+   "use": "地图海报 261 设计草稿，第 8 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r8_03.webp",
+   "title": "R8-03 球版 · 鼠尾草",
+   "lines": "附近有局，随时开打。",
+   "concept": "球版配色单张。（状态：候选（最克制））",
+   "use": "地图海报 261 设计草稿，第 8 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r8_04.webp",
+   "title": "R8-04 球版 · 纸本米",
+   "lines": "附近有局，随时开打。",
+   "concept": "球版配色单张。（状态：候选（最克制））",
+   "use": "地图海报 261 设计草稿，第 8 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r8_05.webp",
+   "title": "R8-05 球版 · 夜玉",
+   "lines": "附近有局，随时开打。",
+   "concept": "球版配色单张。（状态：候选）",
+   "use": "地图海报 261 设计草稿，第 8 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r8_06.webp",
+   "title": "R8-06 球版 · 雾蓝",
+   "lines": "附近有局，随时开打。",
+   "concept": "球版配色单张。（状态：候选）",
+   "use": "地图海报 261 设计草稿，第 8 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r8_07.webp",
+   "title": "R8-07 球版 · 蜜桃",
+   "lines": "附近有局，随时开打。",
+   "concept": "球版配色单张。（状态：候选）",
+   "use": "地图海报 261 设计草稿，第 8 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r8_08.webp",
+   "title": "R8-08 球版 · 芥黄",
+   "lines": "附近有局，随时开打。",
+   "concept": "球版配色单张。（状态：候选）",
+   "use": "地图海报 261 设计草稿，第 8 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  }
+ ]
+}
