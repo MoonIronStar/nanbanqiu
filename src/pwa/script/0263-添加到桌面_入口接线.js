@@ -27,3 +27,20 @@ const a2pAdded=()=>{const r=a2pDecide('card').reason;return r==='confirmed'||r==
 const a2pLater=()=>{if(a2pOn())a2pEvent('dismiss')};
 // 微信里页面顶部的横条是静态 HTML（样式 .env-wechat .wxtip）：开关开且决策说不出时，给 <html> 加类把它藏起来；启动时判一次
 function a2pWxBar(){if(!a2pOn()||ENV!=='wechat')return;if(!a2pAllow('wx').show)document.documentElement.classList.add('a2p-wx-off')}
+
+// 从桌面图标打开且已登录：告诉服务器「这台设备确实装好了」（confirm）。不依赖任何开关、不依赖埋点（关了使用数据的用户 /api/events 会整批丢掉，所以不能靠 sessions.standalone）。
+// 每台设备只成功一次：成功才写本机标记 nbq_a2hs_cf，失败 / 没网下次读到数据时再试；同一时刻只发一个请求；服务器已说 confirmed 就不发。
+function a2pPost(u,b){return typeof NBQ_NET!=='undefined'&&NBQ_NET?NBQ_NET.post(u,b):null}   // 单独一个口，测试里可替换
+function a2pConfirmInApp(){
+  if(ENV!=='pwa'||typeof ME==='undefined'||!ME||A2P.cfBusy)return;
+  if(ME.a2hs&&ME.a2hs.confirmed===true)return;
+  try{if(localStorage.getItem('nbq_a2hs_cf')==='1')return}catch(_){}
+  const pr=a2pPost('/api/me/a2hs',{event:'confirm'});if(!pr)return;   // 演示模式没有网络层：不发
+  A2P.cfBusy=true;const uid=ME.id;
+  pr.then(r=>{A2P.cfBusy=false;
+    if(!r||!r.ok)return;
+    try{localStorage.setItem('nbq_a2hs_cf','1')}catch(_){}
+    if(typeof ME!=='undefined'&&ME&&ME.id===uid)ME.a2hs=r.data&&typeof r.data==='object'?r.data:nbqA2hsApply(ME.a2hs,'confirm',Date.now())
+  }).catch(()=>{A2P.cfBusy=false})}
+// 安卓：用户点了系统「安装」或浏览器告诉我们装好了 → 记「自述已添加」（只在策略开关开时记，和其他自述入口一致）
+function a2pAndroidInstalled(){if(a2pOn())a2pEvent('ask_yes')}
