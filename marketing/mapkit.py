@@ -209,7 +209,7 @@ def RACKETP(P, head=HEAD):
     return b + chrome(P, head)
 
 
-def mk(S=1.5, b=.0009, K=3000, lng_near=145.27, lat_c=-37.862, yb=1480, cx=585, lat_shift=0):
+def mk(S=1.5, b=.0006, K=3000, lng_near=145.27, lat_c=-37.862, yb=1480, cx=585, lat_shift=0):
     def proj(lng, lat):
         dist = (lng_near - lng) * K; a = (lat - lat_c) * K / COS
         if dist < 0: dist = 0
@@ -221,7 +221,7 @@ def land_scene(pal, proj, nping=7):
     poly = lambda rs: ' '.join(pts(r, True) for r in rs)
     polys = lambda k: ' '.join(poly(p) for p in OSM.get(k, []))
     lin = lambda k: ''.join(pts(l) for l in OSM.get(k, []))
-    b = f'<rect width="{W}" height="{H}" fill="{pal["sea"]}"/><g mask="url(#gfade)">'
+    b = f'<rect width="{W}" height="{H}" fill="{pal["sea"]}"/><g mask="url(#gfade)"><g mask="url(#gfade2)">'
     # 陆地 = 保留范围的大矩形 − 海洋（evenodd）
     far = [(144.82, -38.08), (145.32, -38.08), (145.32, -37.62), (144.82, -37.62)]
     b += f'<path d="{pts(far, True)} {polys("ocean")}" fill="{pal["land"]}" fill-rule="evenodd"/>'
@@ -231,8 +231,8 @@ def land_scene(pal, proj, nping=7):
     for k, w, o in [('s', .9, .35), ('p', 1.5, .6), ('t', 2.0, .8), ('m', 2.6, .9)]:
         b += f'<path d="{lin(k)}" fill="none" stroke="{pal["road"]}" stroke-opacity="{o}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>'
     # 大地向右上方渐隐（蒙版渐变），不再被一刀切断：透明线从 (0,760) 斜到 (1080,600)，往下 260px 全不透明
-    b += ('</g><defs><linearGradient id="gfadeg" gradientUnits="userSpaceOnUse" x1="540" y1="680" x2="578" y2="937">'
-          '<stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".35" stop-color="#fff" stop-opacity=".3"/><stop offset=".7" stop-color="#fff" stop-opacity=".78"/><stop offset="1" stop-color="#fff"/></linearGradient>'
+    b += ('</g></g><defs><linearGradient id="gfade2g" gradientUnits="userSpaceOnUse" x1="0" y1="400" x2="0" y2="620"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="gfade2" maskUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1350"><rect width="1080" height="1350" fill="url(#gfade2g)"/></mask><linearGradient id="gfadeg" gradientUnits="userSpaceOnUse" x1="470" y1="1080" x2="1010" y2="330">'
+          '<stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#fff"/><stop offset=".75" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
           '<mask id="gfade" maskUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1350"><rect width="1080" height="1350" fill="url(#gfadeg)"/></mask></defs>')
     # 球场：立在地面上
     random.seed(7); cand = []
