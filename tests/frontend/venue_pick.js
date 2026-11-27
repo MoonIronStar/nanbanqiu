@@ -33,6 +33,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       // 真点一下「使用当前位置」
       await pg.evaluate(() => { openCreate(); NG.search = true; drawCreate() }); await wait(300);
       const hasBtn = await pg.evaluate(() => !!document.querySelector('[data-ng="vpLocate"]')); T(N + ' 界面里有「使用当前位置」', hasBtn);
+      if (name === 'pwa') { const chip = await pg.evaluate(() => { const id = Object.values(VEN).find(v => v.short === 'NTC').id; NG.venue_id = id; NG.search = false; drawCreate(); const on = document.querySelector('#sheet .iv-chips .on'); return on ? on.textContent : null }); T(N + ' 选中 NTC 后，已选那一格显示官方全名', /^National Tennis Centre \(Tennis World\)/.test(chip || ''), chip); await pg.evaluate(() => { NG.search = true; drawCreate() }) }
       if (hasBtn) { await pg.evaluate(() => document.querySelector('[data-ng="vpLocate"]').click()); await wait(400) }
       const after = await pg.evaluate(() => ({ geo: window.__geo, src: LOC.source, label: LOC.label, dom: (document.querySelector('.vp-list') || {}).textContent || '', sec: [...document.querySelectorAll('.vp-sec')].map(e => e.textContent) }));
       T(N + ' 点了会请求定位', after.geo === 1, after);

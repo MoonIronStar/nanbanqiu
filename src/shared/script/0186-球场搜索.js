@@ -13,7 +13,7 @@ const venNoParen=n=>String(n||'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').
 const VEN_ALIAS_IX=(()=>{const m=new Map();(typeof VEN_ALIAS!=='undefined'?VEN_ALIAS:[]).forEach(e=>m.set(venCompact(e.short)+'|'+venCompact(e.suburb),e.aliases));return m})();
 const VEN_FULL_IX=new Set((typeof VEN_SHOW_FULL!=='undefined'?VEN_SHOW_FULL:[]).map(k=>k.split('|').map(venCompact).join('|')));
 // 选球场列表里一行的球场名：NTC / Tennis World 显示全名，其余显示简称
-function venLabel(v){return v.name&&VEN_FULL_IX.has(venCompact(v.short)+'|'+venCompact(v.suburb))?v.name:v.short}
+function venLabel(v){return v.name&&VEN_FULL_IX.has(venCompact(v.short)+'|'+venCompact(v.suburb))?v.name:v.short||v.name}
 const VEN_CACHE=new WeakMap();
 // 一个球场的所有叫法（变体）+ 词表；按 名字 / 简称 / 区 / 别名 的内容做缓存键，改名后自动重算
 function venEntry(v){
