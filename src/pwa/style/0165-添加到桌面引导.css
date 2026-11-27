@@ -1,5 +1,5 @@
 /* ============ 添加到桌面引导 v2（开关 NBQ_A2HS2_ON，脚本在 script/0265）============
-   一屏一件事：为什么 → 怎么做（演示）→ 去桌面。演示是纯 CSS 循环：9 秒 = 三步各 3 秒，没有定时器，弹层一关就停；开了「减少动态效果」就停在第一步。 */
+   一屏一件事：为什么 → 怎么做（演示）→ 去桌面。演示是纯 CSS 循环：9 秒 = 三步各 3 秒，没有定时器；弹层收起（#sheet 去掉 .show，内容还留在屏外）就暂停，页面切到后台浏览器自己也会停；开了「减少动态效果」就不自动播放，停在第一步、点步骤切换。 */
 .a2v{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:6px}
 .a2v-ic{width:84px;height:84px;border-radius:22.37%;box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 10px 24px rgba(15,90,63,.28),0 2px 6px rgba(15,90,63,.16)}
 .a2v-t{margin:18px 0 0;font-size:26px;line-height:1.2;letter-spacing:-.024em;font-weight:600;text-wrap:balance}
@@ -71,10 +71,14 @@
 .a2v-home .me img{width:100%;height:100%;border-radius:22.37%;display:block;box-shadow:0 0 0 3px var(--lime),0 10px 22px rgba(0,0,0,.28)}
 @keyframes a2bob{0%,100%{transform:translateY(0)}35%{transform:translateY(-8px)}}
 .a2v-dock{position:absolute;left:12px;right:12px;bottom:10px;height:50px;border-radius:20px;background:rgba(255,255,255,.28);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+/* 弹层关了动画要停：.sheet 收起只是平移到屏外，里面的节点还在，无限循环的动画会一直在后台跑（耗电，低电量模式更明显；11-27 实测收起后仍有 14 个动画在跑）。暂停而不是清掉，重开时 openSheet 会整块重画，从头播 */
+#sheet:not(.show) .a2d *,#sheet:not(.show) .a2d *::after,#sheet:not(.show) .a2v-c li,#sheet:not(.show) .a2v-c .hl,#sheet:not(.show) .a2v-c u,#sheet:not(.show) .a2v-home .me{animation-play-state:paused}
+.a2v-rm{display:none}
 @media (max-height:760px){.a2d{height:206px}.a2v-home{height:150px}.a2v-dock{display:none}.a2v-ic{width:68px;height:68px}.a2v-t{margin-top:12px}}
 @media (prefers-reduced-motion:reduce){   /* 不自动播放：点哪一条步骤，演示就停在哪一步，三步都看得到 */
   .a2d *,.a2d *::after,.a2v-c li,.a2v-c .hl,.a2v-c u,.a2v-home .me{animation:none!important;transition:none!important}
-  .a2d-pop{opacity:0;transform:none}.a2d[data-step="0"] .a2d-pop{opacity:1}
+  .a2v-rm{display:block}
+  .a2d-pop{opacity:0;transform:none}.a2d[data-step="0"] .a2d-pop{opacity:1}.a2d[data-step="0"] .a2d-mb::after{opacity:1;transform:none}   /* 第一步要圈出「≡」：动画里的光圈被关掉后，静态也得留着，否则只看到弹出的菜单，不知道点哪 */
   .a2d[data-step="1"] .a2d-shs,.a2d[data-step="2"] .a2d-dlg{transform:none}
   .a2v-c li{opacity:.5;cursor:pointer}.a2v-c li.cur{opacity:1}.a2v-c li.cur .hl,.a2v-c li.cur u{opacity:1}}
 .pn-sample{margin-top:18px;box-shadow:0 6px 22px rgba(0,0,0,.08),inset 0 0 0 1px var(--line)}.pn-sample img{width:38px;height:38px}.pn-sample span{display:block;margin-top:2px;font-size:14px;color:var(--ink)}
