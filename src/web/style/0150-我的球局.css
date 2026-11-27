@@ -62,5 +62,5 @@
 .lgc b{font-size:20px;line-height:1.25;font-weight:800}
 .lgc .btn{width:100%;height:48px;border-radius:999px;font-size:16px;font-weight:700}
 
-/* 未登录登录卡：只动这张卡，放在视口偏上（视觉重心约 36%，不压在中下部；示例列表与淡出层位置不变） */
-.is-mine .pv-card{position:fixed;left:50%;top:calc(var(--nav) + (100vh - var(--nav))*.36);transform:translate(-50%,-50%)}
+/* 未登录登录卡：只动这张卡，放在视口偏上（视觉重心约 45%，只比正中略高，别把示例球局全盖住，不压在中下部；示例列表与淡出层位置不变） */
+.is-mine .pv-card{position:fixed;left:50%;top:calc(var(--nav) + (100vh - var(--nav))*.45);transform:translate(-50%,-50%)}
