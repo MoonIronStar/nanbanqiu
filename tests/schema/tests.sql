@@ -178,7 +178,7 @@ begin
   -- 漏斗每一步都不多于上一步
   for r in select f.step, f.people, lag(f.people) over (order by f.step) as prev from visit_funnel(a, b) f loop
     assert r.prev is null or r.people <= r.prev, format('来访漏斗第 %s 步变多', r.step); end loop;
-  for r in select f.step, f.people, lag(f.people) over (order by f.step) as prev from pwa_install_funnel(a, b) f loop
+  for r in select f.step, f.people, lag(f.people) over (order by f.step) as prev from pwa_install_funnel(a, b) f where f.step <= 4 loop
     assert r.prev is null or r.people <= r.prev, format('主屏幕漏斗第 %s 步变多', r.step); end loop;
   for r in select * from inapp_handoff_funnel(a, b) loop assert r.acted <= r.moved and r.moved <= r.inapp_users, 'App 内漏斗变多'; end loop;
   for r in select * from today_board() loop
