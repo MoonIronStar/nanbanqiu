@@ -257,7 +257,7 @@ function vpHTML(a,f){if(f.adding){const d=f.adding;
     <div class="vp-l">场地类型 <span>可多选</span></div><div class="iv-chips">${Object.entries(SURF).map(([k,l])=>`<button data-${a}="addSurf" data-v="${k}" class="${d.surf.includes(k)?'on':''}">${l}</button>`).join('')}</div>
     <button class="iv-go" data-${a}="addSave" style="margin-top:14px">添加并选用</button>
     <p class="iv-hint" style="margin-top:8px">核实之前，这个球场只会出现在你自己的球局里</p></div>`}
-  return `<div class="vp"><div class="vp-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="${a}Q" placeholder="搜索球场名称或区域" value="${esc(f.q||'')}" autocomplete="off"></div><div class="vp-list" id="${a}Res">${a==='iv'?venueResults():vpList(a,f)}</div></div>`}
+  return `<div class="vp"><div class="vp-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="${a}Q" placeholder="搜索球场名称或区域" value="${esc(f.q||'')}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></div><div class="vp-list" id="${a}Res">${a==='iv'?venueResults():vpList(a,f)}</div></div>`}
 function vpKeep(a,f){if(!f.adding)return;const g=id=>{const e=document.getElementById(a+id);return e?e.value:null};const n=g('AN'),sh=g('AS'),u=g('AU');
   if(n!=null){if(f.adding.short===autoShort(f.adding.name)||!f.adding.short)f.adding.short=sh===f.adding.short?autoShort(n):sh;else f.adding.short=sh;f.adding.name=n}if(u!=null)f.adding.suburb=u}
 function vpAct(f,act,el){const v=el.dataset.v;
