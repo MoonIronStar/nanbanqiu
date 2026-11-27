@@ -5,32 +5,36 @@ from footer_qr import qr_svg
 META = dict(
     id=264, slug='scan-card', title='扫码加入球局', lines=['扫码加入球局'],
     style=['二维码', '极简', '排版'], tone='深色', demo=False,
-    concept='球员卡背面：深绿底，一块奶白码牌，码是唯一的主角，下面只有一行字。',
-    use='线下张贴 / 球场入口，扫码进 www.nanbanqiu.app',
+    concept='球员卡背面：深绿底，无底牌，莹白的码点自己发着柔光，下面只有一行字。',
+    use='小红书第二张图，引导扫码进 www.nanbanqiu.app',
 )
 
 def svg():
     random.seed(264)
-    P, PX, PY = 720, 180, 250           # 码牌边长与左上角
-    Q = 552; qx, qy = 540 - Q / 2, PY + 74
+    Q = 600; qx, qy = 540 - Q / 2, 250
     cx, cy = 540, qy + Q / 2
-    cream, ink = '#F7EBD6', '#0B3B2A'
+    cream = '#F7EBD6'
     ticks = ''.join(
-        f'<path d="M{x} {y + dy * 26} L{x} {y} L{x + dx * 26} {y}" fill="none" stroke="{cream}" stroke-opacity=".38" stroke-width="2"/>'
+        f'<path d="M{x} {y + dy * 26} L{x} {y} L{x + dx * 26} {y}" fill="none" stroke="{cream}" stroke-opacity=".34" stroke-width="2"/>'
         for x, y, dx, dy in [(64, 64, 1, 1), (W - 64, 64, -1, 1), (64, H - 64, 1, -1), (W - 64, H - 64, -1, -1)])
+    qr = qr_svg(qx, qy, Q, ink='url(#pearl264)', sq=True, hole=None)
     body = f'''
-<defs><radialGradient id="bg264" cx="50%" cy="38%" r="80%"><stop offset="0" stop-color="#0F4A36"/><stop offset="1" stop-color="#082B1E"/></radialGradient>
-<filter id="sh264" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="26"/></filter></defs>
+<defs>
+<radialGradient id="bg264" cx="50%" cy="38%" r="80%"><stop offset="0" stop-color="#10503A"/><stop offset="1" stop-color="#082B1E"/></radialGradient>
+<radialGradient id="halo264" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#E9F6E4" stop-opacity=".30"/><stop offset=".55" stop-color="#CFE9CF" stop-opacity=".10"/><stop offset="1" stop-color="#CFE9CF" stop-opacity="0"/></radialGradient>
+<linearGradient id="pearl264" gradientUnits="userSpaceOnUse" x1="{qx}" y1="{qy}" x2="{qx + Q}" y2="{qy + Q}"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#F2F8EE"/><stop offset="1" stop-color="#DCEBD9"/></linearGradient>
+<filter id="gl264" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="9"/></filter>
+</defs>
 <rect width="{W}" height="{H}" fill="url(#bg264)"/>
+<ellipse cx="540" cy="{cy}" rx="560" ry="520" fill="url(#halo264)"/>
 {ticks}
-<rect x="{PX}" y="{PY + 26}" width="{P}" height="{P}" rx="36" fill="#031A11" opacity=".55" filter="url(#sh264)"/>
-<rect x="{PX}" y="{PY}" width="{P}" height="{P}" rx="36" fill="{cream}"/>
-<rect x="{PX + 14}" y="{PY + 14}" width="{P - 28}" height="{P - 28}" rx="20" fill="none" stroke="{ink}" stroke-opacity=".22" stroke-width="1.5"/>
-{qr_svg(qx, qy, Q, ink=ink, sq=True, hole=cream)}
-<circle cx="{cx}" cy="{cy}" r="40" fill="{cream}"/>
-{ball('q', cx, cy, 30, rot=-22)}
-<text x="540" y="{PY + P - 36}" text-anchor="middle" font-family="{SANS}" font-weight="500" font-size="19" letter-spacing="8" fill="{ink}" opacity=".6">WWW.NANBANQIU.APP</text>
-<text x="546" y="{PY + P + 112}" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="46" letter-spacing="12" fill="{cream}">扫码加入球局</text>
+<g filter="url(#gl264)" opacity=".55">{qr}</g>
+{qr}
+<circle cx="{cx}" cy="{cy}" r="46" fill="#0C4430"/>
+<circle cx="{cx}" cy="{cy}" r="46" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>
+{ball('q', cx, cy, 33, rot=-22)}
+<text x="540" y="{qy + Q + 62}" text-anchor="middle" font-family="{SANS}" font-weight="500" font-size="18" letter-spacing="8" fill="#fff" opacity=".5">WWW.NANBANQIU.APP</text>
+<text x="546" y="{qy + Q + 190}" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="46" letter-spacing="12" fill="#F4FAF0">扫码加入球局</text>
 {footer.mark(1262, '#fff')}
 {grain(.14)}'''
     return page(body)
