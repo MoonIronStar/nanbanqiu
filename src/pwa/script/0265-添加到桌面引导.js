@@ -32,7 +32,7 @@ function a2vHtml(k){
     return `<div class="a2v"><img class="a2v-ic" src="/icons/icon-180.png" alt=""><h2 class="a2v-t">先用 Safari 打开</h2>
       <p class="a2v-s">${inapp?'微信等 App 里不能放到桌面。':'只有 Safari 能把网页放到 iPhone 桌面。'}</p>
       <div class="a2v-card"><img src="/icons/icon-180.png" alt=""><div><b>南伴球</b><span>${esc(location.host)}</span></div></div></div>
-      <div style="height:18px"></div><button class="btn btn-p" data-a="a2hsLink">复制链接</button><button class="a2v-l" data-a="close">以后再说</button>`}
+      <div style="height:18px"></div><button class="btn btn-p" data-a="a2hsLink">复制链接</button><button class="a2v-l" data-a="a2hsLater">以后再说</button>`}
   if(k==='how')return a2vHow();
   if(k==='go'){const ho=typeof HO_READY!=='undefined'&&HO_READY;
     return `<div class="a2v"><h2 class="a2v-t sm">放好了吗？</h2><p class="a2v-s">回到桌面，点南伴球。${ho?'从图标打开，自动登录。':'从图标打开，登录一次，之后都不用再登录。'}</p>
@@ -41,7 +41,7 @@ function a2vHtml(k){
       <button class="btn btn-p" data-a="a2hsDone">好的</button><button class="a2v-l" data-a="a2hsBack">还没添加？再看一遍</button>`}
   return `<div class="a2v"><img class="a2v-ic" src="/icons/icon-180.png" alt=""><h2 class="a2v-t">比下载 App 更简单</h2>
     <ul class="a2v-p">${A2V_PERKS.map(p=>`<li><span class="g">${a2vSvg(A2V_G[p[0]])}</span><div><b>${p[1]}</b>${p[2]?`<span>${p[2]}</span>`:''}</div></li>`).join('')}</ul></div>
-    <div style="height:14px"></div><button class="btn btn-p" data-a="a2hsNext">放到桌面</button>${A2V.gate?'<button class="a2v-l" data-a="authAnyway">先在浏览器里用</button>':'<button class="a2v-l" data-a="close">以后再说</button>'}`}
+    <div style="height:14px"></div><button class="btn btn-p" data-a="a2hsNext">放到桌面</button>${A2V.gate?'<button class="a2v-l" data-a="authAnyway">先在浏览器里用</button>':'<button class="a2v-l" data-a="a2hsLater">以后再说</button>'}`}
 function a2hsScreen(k,gate){A2V.k=k;if(gate!==undefined)A2V.gate=gate;openSheet(a2vHtml(k));if(k==='go')try{track('a2hs_back')}catch(_){}}   // 「放好了吗」出现 = 用户添加完回到了页面（a2hs_back 埋点）
 // 开了「减少动态效果」时演示不自动播放：点哪一条步骤，演示就停在哪一步（样式见 0165 的 reduced-motion 段；正常模式点了没有可见变化）
 function a2hsStep(i){const d=document.querySelector('.a2d');if(!d)return;d.dataset.step=i;document.querySelectorAll('.a2v-c li').forEach((x,k)=>x.classList.toggle('cur',k===i))}

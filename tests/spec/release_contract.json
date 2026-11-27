@@ -1,7 +1,7 @@
 {
  "说明": "发布安全网登记表（棘轮，tests/unit/release_safety.mjs 读）。flags=正式站默认值（true 开 / false 关；改它必须有所有者决定并写进 PR）；switches=后台止血开关；storage_protected=登录 / 交接相关，改名或格式不兼容会让全员掉登录；storage_known=其余已登记存储键；api_routes=前台接口清单，只增不减（ADR 0013）。重新生成：NBQ_SNAPSHOT=1 node tests/unit/release_safety.mjs",
  "flags": {
-  "NBQ_A2HS2_ON": false, "NBQ_INTRO_ON": true,
+  "NBQ_A2HS2_ON": false, "NBQ_A2HS_POLICY_ON": false, "NBQ_INTRO_ON": true,
   "NBQ_RACKETS_ON": true,
   "NBQ_UTR_ON": false,
   "NBQ_BUDDIES_ON": false,
@@ -26,8 +26,10 @@
  ],
  "storage_known": [
   "nbq_a2hs_first",
+  "nbq_a2hs_v2",
   "nbq_a2hs_go",
   "nbq_ff_a2hs2",
+  "nbq_ff_a2hs_policy",
   "nbq_ff_buddies",
   "nbq_ff_intro",
   "nbq_ff_loginsafe",
@@ -115,6 +117,7 @@
   "POST /api/invites/:id/counter",
   "POST /api/invites/:id/decline",
   "POST /api/invites/:id/withdraw",
+  "POST /api/me/a2hs",
   "POST /api/me/badges",
   "POST /api/me/badges/seen",
   "POST /api/me/pact",

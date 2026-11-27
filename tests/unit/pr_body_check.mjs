@@ -11,6 +11,8 @@ T('有完整一行 → 过', checkBody(TBL + RISK, SRC).length === 0, checkBody(
 T('「入口清单：无（理由）」→ 过', checkBody('入口清单：无（只改文案，不涉及用户数据）\n' + RISK, SRC).length === 0);
 T('「入口清单：无」没理由 → 不过', checkBody('入口清单：无\n' + RISK, SRC).length > 0);
 T('只改文档：不要求入口清单', checkBody(RISK, DOC).length === 0);
+T('只改素材 / 文档：不勾风险类别也过', !checkBody('改了海报', ['marketing/brand/logo.py', 'marketing/avatar/a.svg', '元素库.md']).some(x => /风险类别/.test(x)));
+T('素材 + 代码混改：仍要勾', checkBody('x', ['marketing/a.svg', 'tools/x.sh']).some(x => /风险类别/.test(x)));
 T('风险类别没勾 → 不过', checkBody(TBL + '- [ ] 较大风险　- [ ] 小修小补\n', SRC).some(x => /风险类别/.test(x)));
 T('合并：较大风险、真机项没勾 → 不过', checkBody(TBL + RISK + HW, SRC, { merge: true }).length >= 2);
 T('合并：真机项都勾了 → 过', checkBody(TBL + RISK + HW_OK, SRC, { merge: true }).length === 0, checkBody(TBL + RISK + HW_OK, SRC, { merge: true }));

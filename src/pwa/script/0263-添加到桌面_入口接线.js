@@ -1,0 +1,29 @@
+/* ===== 添加到桌面：入口接线（#307 第 3 步）。规则在 0262（纯函数），本文件只接线，不加规则 =====
+ * 开关 NBQ_A2HS_POLICY_ON：正式站默认关，关时所有入口与原来一字不差；测试环境开；任何设备可用 localStorage nbq_ff_a2hs_policy=1 单独打开。
+ * 状态：本机 nbq_a2hs_v2（JSON）与服务器 ME.a2hs 每次读时合并（nbqA2hsMerge：取更多 / 更新，登录前后不回退）；旧键 nbq_a2hs_ok / nbq_a2hs_at 只读迁移（不删；开着时 ok 仍双写，关开关能回到旧行为）。
+ * 事件：被动提示出现→shown · 以后再说 / 先在浏览器里用→dismiss · 好的 / 我已添加→claim。先写本机，登录用户再 POST /api/me/a2hs，用服务器返回覆盖 ME.a2hs。
+ * 同一个页面会话里，入口画面会重画很多次：a2pAllow 对每个入口只判一次、只记一次 shown，之后重画沿用同一结果（点了「以后再说 / 好的」才清掉）。 */
+const NBQ_A2HS_POLICY_ON=nbqFF('NBQ_A2HS_POLICY_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_a2hs_policy')==='1'}catch(_){return false}})());
+const A2P={session:false,grant:{}};
+const a2pOn=()=>NBQ_A2HS_POLICY_ON;
+function a2pLocal(){let r=null;try{r=JSON.parse(localStorage.getItem('nbq_a2hs_v2')||'null')}catch(_){}
+  if(r&&typeof r==='object')return r;
+  r={};const ok=+a2hsGet('nbq_a2hs_ok')||0,at=+a2hsGet('nbq_a2hs_at')||0;
+  if(ok>0){r.claimed_at=ok;r.claim_ttl_days=NBQ_A2HS_CLAIM_DAYS}if(at>0)r.last_passive_at=at;return r}
+const a2pState=()=>nbqA2hsMerge(a2pLocal(),typeof ME!=='undefined'&&ME?ME.a2hs:null,Date.now());
+function a2pDecide(entry){return nbqA2hsDecide({entry,env:ENV,kind:a2hsKind(),standalone:ENV==='pwa',hasInstallEvent:!!A2HS_EV,st:a2pState(),now:Date.now(),sessionShown:A2P.session})}
+function a2pEvent(ev){const now=Date.now(),st=nbqA2hsApply(a2pState(),ev,now);
+  try{localStorage.setItem('nbq_a2hs_v2',JSON.stringify(st))}catch(_){}
+  if(ev!=='shown')A2P.grant={};
+  if(typeof ME!=='undefined'&&ME){ME.a2hs=nbqA2hsApply(ME.a2hs,ev,now);   // 先乐观更新：否则「还没有」清掉的自述会被服务器旧值合并回来
+    if(typeof NBQ_NET!=='undefined'&&NBQ_NET)NBQ_NET.post('/api/me/a2hs',{event:ev}).then(r=>{if(r&&r.ok&&r.data&&typeof ME!=='undefined'&&ME)ME.a2hs=r.data}).catch(()=>{})}
+  return st}
+function a2pAllow(entry){if(A2P.grant[entry])return A2P.grant[entry];
+  const d=a2pDecide(entry);if(d.show){A2P.grant[entry]=d;A2P.session=true;a2pEvent('shown')}return d}
+// 入口统一问法：开关关 = 照旧显示；开 = 问决策函数（被动入口各调一次，显式入口 settings 用 a2pDecide）
+const a2pGate=entry=>!a2pOn()||a2pAllow(entry).show;
+const a2pAdded=()=>{const r=a2pDecide('card').reason;return r==='confirmed'||r==='claimed'};
+// 用户点了「以后再说」「先在浏览器里用」：记一次 dismiss（开关关时什么都不记）
+const a2pLater=()=>{if(a2pOn())a2pEvent('dismiss')};
+// 微信里页面顶部的横条是静态 HTML（样式 .env-wechat .wxtip）：开关开且决策说不出时，给 <html> 加类把它藏起来；启动时判一次
+function a2pWxBar(){if(!a2pOn()||ENV!=='wechat')return;if(!a2pAllow('wx').show)document.documentElement.classList.add('a2p-wx-off')}
