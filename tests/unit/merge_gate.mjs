@@ -10,7 +10,7 @@ T('全部满足 → 可合并', v().pass === true);
 T('PR 已关闭 / 目标不是 main → 不可', fails({ state: 'closed' }).includes('open') && fails({ base: 'staging' }).includes('open'));
 T('不能快进且放宽没过 → 不可；放宽通过 → 可', fails({ ff: 'no', ffWhy: 'x' }).includes('ff') && v({ ff: 'relaxed', ffWhy: '文件不重叠' }).pass);
 T('tests-fast / tests 任一没跑 / 失败 / 进行中 → 不可', fails({ ci: { 'tests-fast': 'success', tests: null } }).join() === 'tests' && fails({ ci: { 'tests-fast': 'failure', tests: 'success' } }).join() === 'tests-fast' && fails({ ci: { 'tests-fast': 'success', tests: 'in_progress' } }).join() === 'tests');
-T('只改 *.md：不需要运行记录', v({ docsOnly: true, ci: {} }).pass);
+T('只改文档 / 图片（不命中 tests paths）：不需要运行记录', v({ docsOnly: true, ci: {} }).pass);
 T('改了数据库：没有 db-parity → 不可；有 → 可', fails({ dbChanged: true }).join() === 'db' && v({ dbChanged: true, dbParity: true }).pass);
 T('PR 描述核对没过 → 不可，并带原因', (() => { const r = evaluate(base({ bodyOk: false, bodyWhy: '缺入口清单' })); return !r.pass && /缺入口清单/.test(r.items.find(x => x.id === 'body').msg) })());
 T('红线：所有者 / 共同所有者可合，其他人不可', v({ level: 'owner', me: 'SMG562' }).pass && v({ level: 'owner', me: 'MDD1102' }).pass && fails({ level: 'owner', me: 'someone' }).join() === 'level' && fails({ level: 'owner', me: '' }).join() === 'level');
