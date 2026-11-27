@@ -51,6 +51,7 @@
     {"id": "brand-spec-into-repo", "title": "标志规范 v1.0（claude.ai artifact HsgcFhsvmiunzDJ6CM9LMH）的 marketing/brand/（logo.py / svg / glyphs.json）没进仓库：找到源文件提交，或按规范页数据重建", "blocks": "头像 / 品牌物料取标志", "who": "ai"},
     {"id": "loginlost-event-migration", "title": "两库执行 20261202_login_lost_event.sql（只往事件字典加 login_lost 一行；先测试库再正式库，之后才合并 2-5 的 PR）", "blocks": "PR 2-5（#732 login_lost）", "verify": {"kind": "migration", "file": "20261202_login_lost_event.sql"}},
     {"id": "loginlost-device-check", "title": "#776 真机：预览站（开关默认开）正常登录、退出、再登录，各一遍：刷新后仍在登录、换设备 / 换浏览器登同一账号仍在，且没有多余弹层；做完在对话里说一声，AI 勾 PR 描述并合并", "blocks": "PR #776（#732 2-5）"},
+    {"id": "qr264-scan-check", "title": "264「扫码加入球局」真机实扫：几台手机 + 微信扫码 + 相机 + 小红书内长按识别，是否都能读出 https://www.nanbanqiu.app/；这是深底浅点的反色码，失败则退到奶白纸面整张海报的备选（见 .claude/skills/nanbanqiu-poster/二维码海报.md）；做完在对话里说一声并说明用的扫码工具", "blocks": "264 发小红书"},
     {"id": "ime-device-check", "title": "真机看输入法与键盘（PR #784 + 输入法统一层）：iPhone Safari / PWA / 微信内置各一遍，用系统拼音和搜狗各试——球拍弹层搜索打拼音不乱跳、选字后才出结果、点键盘「确认」不误提交；点「其他品牌」/ 返回弹层不跳不闪；弹层贴屏幕上方、键盘弹出收起后上方没有空区；安卓 Gboard 一遍；有问题在预览站网址后加 ?dbg 截图发我；做完在对话里说一声，AI 记回执"}
 ]
 }
