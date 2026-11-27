@@ -12,7 +12,12 @@ export const PREVIEW_ROOT = 'nanbanqiu-preview.pages.dev';
 export const NARROW = 900;   // 电脑窗口窄于 900 用手机版
 export const TOUCH = '(hover: none) and (pointer: coarse)';   // 主要输入是手指：手机、iPad（接了键盘触控板也还是手指为主）
 export const isProd = h => /^(www\.)?nanbanqiu\.app$/.test(String(h || ''));
-const HTML = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' };
+// 收录（11-27）：只有正式域名的城市页可以被搜索引擎收录；预览 / 测试站一律 noindex。/g /p 分享页、/admin、/api 自带 noindex，不在这里。
+const htmlHeaders = host => ({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...(isProd(host) ? {} : { 'x-robots-tag': 'noindex, nofollow' }) });
+export const SITE_ORIGIN = 'https://nanbanqiu.app';
+export const SITEMAP_PATHS = ['/melbourne/', '/privacy.html', '/terms.html'];
+export const robotsTxt = host => isProd(host) ? `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nDisallow: /g/\nDisallow: /p/\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n';
+export const sitemapXml = () => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${SITEMAP_PATHS.map(x => `<url><loc>${SITE_ORIGIN}${x}</loc></url>`).join('\n')}\n</urlset>\n`;
 
 export const CITY_PATH = '/melbourne/';
 const SLUGS = ['melbourne', 'sydney'];
@@ -48,8 +53,10 @@ export async function siteRoute(request) {
   const m = p.match(/^\/([a-z]+)\/?$/);
   if (m && SLUGS.includes(m[1])) {
     if (p === '/' + m[1]) return new Response(null, { status: 302, headers: { location: p + '/' + url.search, 'cache-control': 'no-store' } });
-    return new Response(head ? null : chooserHTML(), { status: 200, headers: HTML });
+    return new Response(head ? null : chooserHTML(), { status: 200, headers: htmlHeaders(url.hostname) });
   }
+  if (p === '/robots.txt') return new Response(head ? null : robotsTxt(url.hostname), { status: 200, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+  if (p === '/sitemap.xml' && isProd(url.hostname)) return new Response(head ? null : sitemapXml(), { status: 200, headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
   if (OLD.test(p) && url.hostname !== PREVIEW_ROOT && request.headers.get('sec-fetch-dest') === 'document')
     return new Response(null, { status: 302, headers: { location: CITY_PATH + url.search, 'cache-control': 'no-store' } });
   if (isProd(url.hostname) && /^\/materials(\.html)?\/?$/.test(p)) return new Response(null, { status: 302, headers: { location: '/', 'cache-control': 'no-store' } });

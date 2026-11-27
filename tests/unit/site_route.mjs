@@ -45,6 +45,15 @@ for (const p of ['/materials.html', '/materials']) { r = await siteRoute(req('ht
 T('预览站 /materials.html 照常（不管）', (await siteRoute(req(`https://${PREVIEW_ROOT}/materials.html`))) === null);
 T('其他路径不管：/api、/g、/pwa.html、/admin、静态文件、POST /', (await Promise.all(['/api/health', '/g/abc', '/pwa.html', '/web.html', '/admin', '/sw.js'].map(p => siteRoute(req('https://nanbanqiu.app' + p))))).every(x => x === null) && (await siteRoute(req('https://nanbanqiu.app/', 'POST'))) === null);
 
+// 收录（11-27）：正式域名城市页可收录，预览 / 测试 noindex；robots.txt / sitemap.xml 按域名出
+{ const { robotsTxt, sitemapXml } = await import('../../server/site_route.mjs');
+  const ci = async h => (await siteRoute(req(`https://${h}/melbourne/`))).headers.get('x-robots-tag');
+  T('正式站 /melbourne/ 不带 noindex；预览站、测试站、分支预览带', (await ci('nanbanqiu.app')) === null && (await ci(PREVIEW_ROOT)) === 'noindex, nofollow' && (await ci('staging.nanbanqiu-preview.pages.dev')) === 'noindex, nofollow' && (await ci('seo-index.nanbanqiu-preview.pages.dev')) === 'noindex, nofollow');
+  const rb = async h => { const r = await siteRoute(req(`https://${h}/robots.txt`)); return r && await r.text() };
+  T('robots.txt：正式站允许抓取并指向 sitemap，禁 /api /admin /g /p；预览站全禁', /Allow: \//.test(await rb('nanbanqiu.app')) && /Sitemap: https:\/\/nanbanqiu\.app\/sitemap\.xml/.test(await rb('nanbanqiu.app')) && ['/api/', '/admin', '/g/', '/p/'].every(x => robotsTxt('nanbanqiu.app').includes('Disallow: ' + x)) && /Disallow: \/\n/.test(await rb(PREVIEW_ROOT)) && !/Allow/.test(await rb(PREVIEW_ROOT)));
+  const sm = await siteRoute(req('https://nanbanqiu.app/sitemap.xml')), smt = sm && await sm.text();
+  T('sitemap.xml：正式站有城市页、隐私、条款；预览站没有', sm && sm.status === 200 && /<loc>https:\/\/nanbanqiu\.app\/melbourne\/<\/loc>/.test(smt) && /privacy\.html/.test(smt) && /terms\.html/.test(smt) && (await siteRoute(req(`https://${PREVIEW_ROOT}/sitemap.xml`))) === null, smt); }
+
 // 接线
 const mw = fs.readFileSync(path.join(ROOT, 'functions', '_middleware.js'), 'utf8');
 T('functions/_middleware.js 用 siteRoute，不归它管时 next()', /siteRoute/.test(mw) && /ctx\.next\(\)/.test(mw));
