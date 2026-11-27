@@ -84,12 +84,11 @@ DEV.addEventListener('click',e=>{
     case'a2hs':openA2HS();break;
     case'a2hsLater':a2pLater();closeSheet();break;
     case'a2hsDone':a2hsPut('nbq_a2hs_ok',String(Date.now()));if(a2pOn())a2pEvent('claim');UI.sheetBack=null;closeSheet();   // 登录前拦截的弹层挂着「划掉=以后再说」：点「好的」是确认，不能再被记成一次「以后再说」
-    toast('好的，以后从桌面的南伴球图标打开');render();break;
+    toast('好的，以后从桌面的南伴球图标打开',typeof pnV2==='function'&&pnV2()?{ms:6000}:undefined);render();break;   // 新引导：这句是用户刚从桌面回来看到的第一句话，2.3 秒读不完就没了，留 6 秒
     case'a2hsGo':if(A2HS_EV){const ev=A2HS_EV;ev.prompt();ev.userChoice.then(r=>{A2HS_EV=null;closeSheet();if(r&&r.outcome==='accepted'){a2pAndroidInstalled();toast('已添加到主屏幕')}},()=>{})}break;
     case'a2hsHave':a2pHave();break;
     case'a2hsBack':a2hsNav(-1);break;
     case'a2hsStep':a2hsStep(+a.dataset.i);break;
-    case'a2hsNx':{const d=document.querySelector('.a2d');if(d)a2hsStep((+d.dataset.step+1)%3);break}   // 减少动态效果时：演示框里的「下一步」，一步一步看
     case'a2hsLink':copy(location.href.split('#')[0],'链接已复制，到 Safari 粘贴打开');break;
     case'logout':sbaLogout();ME=null;toast('已退出登录');render();break;
     case'create':closeDetail();openCreate();break;

@@ -15,7 +15,7 @@ const A2V_SHARE=a2vSvg('<path d="M12 15V3.5M8 7l4-4 4 4"/><path d="M7 10H6a1.5 1
   A2V_MARK=a2vSvg('<path d="M6 4h12v17l-6-4-6 4z"/>'),A2V_FIND=a2vSvg('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/>'),
   A2V_COPY=a2vSvg('<rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),A2V_PLUS=a2vSvg('<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7M8.5 12h7"/>');
 function a2vHow(){return `<div class="a2v"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><h2 class="a2v-t sm">放到桌面</h2><p class="a2v-s">有人回复，马上知道</p></div>
-  <div class="a2d-w"><div class="a2d" data-step="0" aria-hidden="true"><div class="a2d-pg"><i></i><i></i><i></i><i></i></div>
+  <div class="a2d" data-step="0" aria-hidden="true"><div class="a2d-pg"><i></i><i></i><i></i><i></i></div>
     <div class="a2d-bar"><span class="a2d-lp gl">${a2vSvg('<path d="m14.5 5.5-6 6.5 6 6.5"/>')}${a2vSvg('<path d="m9.5 5.5 6 6.5-6 6.5"/>')}</span>
       <span class="a2d-url gl"><span class="a2d-mb">${a2vSvg('<path d="M5 7.5h14M5 12h14M5 16.5h14"/>')}</span><em>nanbanqiu.app</em></span>
       <span class="a2d-rp gl">${a2vSvg('<rect x="4" y="6" width="12" height="12" rx="2.5"/><path d="M8 3h10a2 2 0 0 1 2 2v10"/>')}</span></div>
@@ -25,7 +25,6 @@ function a2vHow(){return `<div class="a2v"><img class="a2v-ic sm" src="/icons/ic
       <div class="a2d-sw">${a2vSvg('<path d="m6 14 6-6 6 6"/>')}上滑</div></div>
     <div class="a2d-dlg"><div class="a2d-top"><span class="c">取消</span><span class="t">添加到主屏幕</span><span class="ad">添加</span></div>
       <div class="a2d-app"><img src="/icons/icon-180.png" alt=""><div><b>南伴球</b><span>nanbanqiu.app</span></div></div>${a2vIos26()?'<div class="a2d-wa"><span>作为网页 App 打开</span><span class="pd-tg on"><i></i></span></div>':''}</div></div>
-    <button class="a2d-nx" data-a="a2hsNx">下一步${a2vSvg('<path d="m9.5 5.5 6 6.5-6 6.5"/>')}</button></div>
   <ol class="a2v-c">${A2V_STEPS.map((t,i)=>`<li class="${i?'':'cur'}" data-a="a2hsStep" data-i="${i}"><span class="hl"></span><i><u>${i+1}</u>${i+1}</i><b>${t}</b></li>`).join('')}</ol>
   <p class="a2v-end"></p>`}   // 第一屏不放「以后再说」「桌面上已经有了」：要关就下滑 / 点遮罩（见 a2hsScreen 的 sheetBack），界面只剩「看演示、照着做」
 function a2vHtml(k){

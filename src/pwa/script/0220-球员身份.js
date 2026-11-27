@@ -23,7 +23,7 @@ function renderMe(){
   ${partnersHTML()}
   <div class="sec-t">更多</div><div class="group"><button class="li" data-a="sbAlbum"><span class="ico sb"><svg><use href="#i-side"/></svg></span><span class="v">我发布的场边</span><svg class="ch"><use href="#i-ch"/></svg></button>
     <button class="li" data-a="settings"><span class="ico" style="background:#667085"><svg><use href="#i-gear"/></svg></span><span class="v">设置</span><svg class="ch"><use href="#i-ch"/></svg></button></div>
-  ${PUSH.enabled||ENV==='wechat'?'':`<div class="group" style="margin-top:14px"><button class="li" data-a="nrSet"><span class="ico" style="background:#E5484D"><svg><use href="#i-bell"/></svg></span><span class="v">通知未开启</span><svg class="ch"><use href="#i-ch"/></svg></button></div>`}`;
+  ${PUSH.enabled||ENV==='wechat'?'':`<div class="group" style="margin-top:14px"><button class="li" data-a="nrSet"><span class="ico" style="background:#E5484D"><svg><use href="#i-bell"/></svg></span><span class="v">${a2n('通知未开启','打开通知，不错过球友消息')}</span><svg class="ch"><use href="#i-ch"/></svg></button></div>`}`;
 }
 // 设置子页（#134 P2）：设置收进「我的」页底部的「设置」行（顶部只留一个消息铃铛）
 function settingsHTML(){return `<h3 class="sh-t">设置</h3>

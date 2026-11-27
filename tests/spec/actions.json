@@ -71,7 +71,6 @@
   "a:a2hsHave": "local",
   "a:a2hsBack": "local",
   "a:a2hsStep": "local",
-  "a:a2hsNx": "local",
   "sx:endSeries": "baseline",
   "sx:impPick": "write:e2e_fullstack",
   "sx:softNoGo": "baseline",

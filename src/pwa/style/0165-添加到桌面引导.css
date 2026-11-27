@@ -75,15 +75,13 @@
 .a2v-dock{position:absolute;left:12px;right:12px;bottom:10px;height:50px;border-radius:20px;background:rgba(255,255,255,.28);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 /* 弹层关了动画要停：.sheet 收起只是平移到屏外，里面的节点还在，无限循环的动画会一直在后台跑（耗电，低电量模式更明显；11-27 实测收起后仍有 14 个动画在跑）。暂停而不是清掉，重开时 openSheet 会整块重画，从头播 */
 #sheet:not(.show) .a2d *,#sheet:not(.show) .a2d *::after,#sheet:not(.show) .a2v-c li,#sheet:not(.show) .a2v-c .hl,#sheet:not(.show) .a2v-c u,#sheet:not(.show) .a2v-home .me{animation-play-state:paused}
-.a2d-w{display:flex;flex-direction:column;width:100%}
-.a2d-nx{display:none;align-self:flex-end;margin-top:8px;height:32px;padding:0 6px 0 12px;border:0;border-radius:16px;background:var(--g);color:#fff;font:inherit;font-size:13px;font-weight:600;align-items:center;gap:2px;cursor:pointer}.a2d-nx svg{width:16px;height:16px}
 .a2v-end{margin:0;height:4px}
 .a2d-wa{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:10px 12px;border-radius:15px;background:var(--bg);font-size:13.5px;font-weight:600;box-shadow:0 0 0 2px var(--g)}
 .pd-tg.on::before{animation:none;opacity:1}.pd-tg.on i{animation:none;transform:translateX(18px)}
 @media (max-height:760px){.a2d{height:206px}.a2v-home{height:150px}.a2v-dock{display:none}.a2v-ic{width:68px;height:68px}.a2v-ic.sm{width:48px;height:48px}.a2v-t{margin-top:12px}.a2v-t.sm{margin-top:8px}}
 @media (prefers-reduced-motion:reduce){   /* 不自动播放：点哪一条步骤，演示就停在哪一步，三步都看得到 */
   .a2d *,.a2d *::after,.a2v-c li,.a2v-c .hl,.a2v-c u,.a2v-home .me{animation:none!important;transition:none!important}
-  .a2d-nx{display:flex}   /* 演示不自动播放时，框里出现「下一步」，一步一步点着看（不再用一行字解释「点上面的步骤」） */
+  .a2v-c li{box-shadow:inset 0 0 0 1px var(--line)}   /* 演示不自动播放时，三个步骤画成可点的卡片（点哪个看哪步），不另放按钮、不加说明文字 */
   .a2d-pop{opacity:0;transform:none}.a2d[data-step="0"] .a2d-pop{opacity:1}.a2d[data-step="0"] .a2d-mb::after{opacity:1;transform:none}   /* 第一步要圈出「≡」：动画里的光圈被关掉后，静态也得留着，否则只看到弹出的菜单，不知道点哪 */
   .a2d[data-step="1"] .a2d-shs,.a2d[data-step="2"] .a2d-dlg{transform:none}
   .a2v-c li{opacity:.5;cursor:pointer}.a2v-c li.cur{opacity:1}.a2v-c li.cur .hl,.a2v-c li.cur u{opacity:1}}
