@@ -26,6 +26,12 @@ def footer_mark(cy=1262, color='#fff', size=1.0, sub=False, ring='#0B3B2A', dots
 
 
 @layer
+def top_lockup(x=84, y=86, size=21, overshoot=12, url='www.NanBanQiu.app', color='#F7EBD6', op=.92, **kw):
+    """【T-01 左上角落款】`南伴球  网址` + 细线；线长自动 = 文字右端 + overshoot（默认 12px ≈ 3%，所有者 11-26 定）。元素库见 skill nanbanqiu-poster/元素库.md。"""
+    return A(_footer.top_lockup(x, y, size, overshoot, url, color, op, **kw))
+
+
+@layer
 def grain(op=.18, light=False):
     return A(_grain(op, light))
 

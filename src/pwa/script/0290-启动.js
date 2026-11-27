@@ -1,6 +1,6 @@
 /* ============================== 启动 ============================== */
 (function tick(){const d=new Date();$('#clock').textContent=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');setTimeout(tick,3e4)})();
-seed();nbqBoot();ENV=detectEnv();setEnv(ENV);
+seed();nbqBoot();ENV=detectEnv();setEnv(ENV);a2pWxBar();
 const m=location.hash.match(/#\/g\/(\w+)/)||location.pathname.match(/\/g\/(\w+)/);
 if(typeof NBQ_PUSH_N!=='undefined'&&NBQ_PUSH_N)LOC.asked=true;
 try{if(sessionStorage.getItem('nbq_a2hs_go')==='1')LOC.asked=true}catch(_){}   // 刷新回来是为了接着看「添加到主屏幕」步骤页（#299，shared 0496 hoGuide）：这次不弹位置授权，免得盖住它   // 从推送打开：这次不弹位置授权，免得盖住要打开的会话 / 球局（同 #/g/、#/u/ 等链接路由；#203 开正式站引导条时 real_chat 发现）
