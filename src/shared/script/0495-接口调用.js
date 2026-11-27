@@ -259,7 +259,7 @@ function nbqSnapLoad(){try{const s=SBA.on()&&SBA.session();const t=localStorage.
   const r=Object.assign({ok:true,registered:true,venues:[],games:[],parts:[]},o.r);r.venues=r.venues.map(v=>v);
   NBQ_STALE=true;   // 先标旧数据：nbqApply 里「读到最新才做」的动作（如 a2hs confirm）靠它判断
   if(!nbqApply(r)){NBQ_STALE=false;nbqSnapClear();return false}
-  if(Array.isArray(o.notifs))NOTIFS.splice(0,NOTIFS.length,...o.notifs);NBQ_STALE=true;return true}catch(e){nbqSnapClear();nbqClear();return false}}
+  if(Array.isArray(o.notifs))NOTIFS.splice(0,NOTIFS.length,...o.notifs);NBQ_STALE=true;return true}catch(e){NBQ_STALE=false;nbqSnapClear();nbqClear();return false}}
 // 快照画出来之后发现登录其实已失效 / 退出：回到未登录
 function nbqSnapDrop(){nbqSnapClear();if(NBQ_STALE){NBQ_STALE=false;nbqClear();if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqBoot()}}
 // 启动（两端 seed() 之后调用）：真实模式先清掉演示数据；球场和公开球局不用登录，先读进来（新用户选 Home Club 要用球场）
