@@ -194,7 +194,7 @@ function openA2HS(gate){a2hsPut('nbq_a2hs_at',String(Date.now()));if(typeof hoGu
   else main=`<div class="a2steps">${a2hsSteps(k)}</div>`;
   openSheet(head+top+main+`<p class="a2foot">${k==='android'?'添加后从桌面图标打开，再按提示允许通知':(typeof HO_READY!=='undefined'&&HO_READY?'添加后从桌面图标打开，会自动登录，再允许通知即可（需要 iOS 16.4 或更新）':'添加后从桌面图标打开，登录一次、允许通知，之后都不用再登录（需要 iOS 16.4 或更新）')}</p><button class="btn btn-s" data-a="a2hsDone" style="margin-top:6px">我已添加</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">稍后</button>`)}
 function enablePush(){if(ENV==='wechat'){closeSheet();openWxGuide();return}if(ENV==='safari'){openA2HS();return}
-  const done=()=>{if(NBQ_NET){const ok='Notification'in window&&Notification.permission==='granted';closeSheet();if(ok)nbqPushSub().then(r=>{toast(r?'通知已开启':'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()});else{toast('没有开启通知，可以在系统设置里打开');render()}return}PUSH.enabled=true;closeSheet();toast('通知已开启');render()};
+  const done=()=>{if(NBQ_NET){const ok='Notification'in window&&Notification.permission==='granted';closeSheet();if(ok)nbqPushSub().then(r=>{toast(r?'通知已开启':typeof pnV2==='function'&&pnV2()?pnWhyText(NBQ_PUSH_WHY):'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()});else{toast('没有开启通知，可以在系统设置里打开');render()}return}PUSH.enabled=true;closeSheet();toast('通知已开启');render()};
   if('Notification'in window&&Notification.permission!=='denied'){try{Notification.requestPermission().then(done,done)}catch(e){done()}}else done()}
 
 /* 发起球局 */

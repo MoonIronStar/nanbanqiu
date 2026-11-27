@@ -27,8 +27,47 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await pg.evaluate(() => { closeSheet(); openPushDenied() }); await pg.settle(400);
     const d = await pg.evaluate(() => ({ t: (document.querySelector('#sheet') || document.body).innerText, n: document.querySelectorAll('.pdsteps li').length, r: !!document.querySelector('[data-a="pushRecheck"]') }));
     T(`开关${L}：被拒指引仍是 3 步 + 我已打开`, d.n === 3 && d.r, d);
-    T(`开关${L}：被拒指引${flag ? '带「为什么要开」' : '是旧文案'}`, flag ? /去手机「设置」里打开/.test(d.t) : /需要通知才能第一时间告诉你/.test(d.t), d.t);
+    T(`开关${L}：被拒指引${flag ? '是新版（标题 + 一句话，三步各有图标）' : '是旧文案'}`, flag ? /通知被关掉了/.test(d.t) && /去手机里打开，回来就好/.test(d.t) : /需要通知才能第一时间告诉你/.test(d.t), d.t);
+    // 11-27 复核：新开关下的闭环。关着时一字不变（旧规则：问一次就不再问；挡住 = 丢掉）
+    const pol = await pg.evaluate(() => {
+      const r = {}, set = (n, at) => { localStorage.setItem('nbq_push_asked', '1'); localStorage.setItem('nbq_push_ask', JSON.stringify({ n, at })) };
+      set(1, Date.now() - 4 * 864e5); r.after4d = pnAskDue();   // 上次「以后再说」4 天前
+      set(1, Date.now() - 1 * 864e5); r.after1d = pnAskDue();   // 才隔 1 天
+      set(3, Date.now() - 30 * 864e5); r.third = pnAskDue();    // 已经问过 3 次：不再问
+      localStorage.removeItem('nbq_push_ask'); localStorage.setItem('nbq_push_asked', '1'); r.legacy = pnAskDue();   // 旧版留下的「问过了」：当作 1 次、时间未知 → 新版可再问一次
+      localStorage.removeItem('nbq_push_ask'); localStorage.removeItem('nbq_push_asked'); r.fresh = pnAskDue();
+      pnAskMark(); r.marked = pnAskState().n === 1 && localStorage.getItem('nbq_push_asked') === '1'; pnAskMark(); r.twice = pnAskState().n;
+      localStorage.removeItem('nbq_push_ask'); localStorage.removeItem('nbq_push_asked');
+      return r });
+    T(`开关${L}：再问的节奏${flag ? '（隔 3 天、最多 3 次；旧版标记当 1 次）' : '（旧规则：问过一次就不再问）'}`, (flag ? pol.after4d && !pol.after1d && !pol.third && pol.legacy : !pol.after4d && !pol.after1d && !pol.third && !pol.legacy) && pol.fresh && pol.marked && pol.twice === 2, pol);
+    await pg.evaluate(() => { closeSheet(); document.querySelector('#sheet').classList.remove('show') }); await pg.settle(300);
+    await pg.evaluate(() => { localStorage.removeItem('nbq_push_ask'); localStorage.removeItem('nbq_push_asked'); openSheet('<div id="other">别的弹层</div>') }); await pg.settle(400);
+    const blk = await pg.evaluate(() => { const caps = []; const st = window.setTimeout; window.setTimeout = function (f, ms) { caps.push(ms); return st.apply(this, arguments) }; PN_RT = 0; PN_RT_T = null; pnAfterLogin(); window.setTimeout = st; const r = { asked: localStorage.getItem('nbq_push_asked'), timer: caps.includes(15000), sheet: !!document.querySelector('#other'), st: pushState() }; PN_RT_T = null; return r });
+    T(`开关${L}：被别的弹层挡住${flag ? '：不算问过，15 秒后重试' : '：丢掉（旧行为）'}`, flag ? blk.asked === null && blk.timer && blk.sheet : blk.asked === null && !blk.timer && blk.sheet, blk);
+    const rt = await pg.evaluate(() => { PN_RT = 0; PN_RT_T = null; const r = []; const st = window.setTimeout; window.setTimeout = function (f, ms) { if (ms === 15000) r.push(1); return st.call(this, () => { }, 0) }; for (let i = 0; i < 9; i++) { PN_RT_T = null; pnRetry() } window.setTimeout = st; PN_RT_T = null; closeSheet(); return r.length });
+    T(`开关${L}：重试最多 6 次，不会一直挂着`, rt === 6, rt);
+    // 被拒指引：从系统设置回来，权限已是「允许」→ 自动接着开（新版）；旧版要自己点「我已打开」
+    const dn = await pg.evaluate(async () => { closeSheet(); document.querySelector('#sheet').classList.remove('show'); PUSH.enabled = false; openPushDenied(); await new Promise(r => setTimeout(r, 400)); const g = Object.getOwnPropertyDescriptor(Notification, 'permission'); Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' });
+      Object.defineProperty(document, 'visibilityState', { get: () => 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); await new Promise(r => setTimeout(r, 400));
+      const r = { closed: !document.querySelector('#sheet').classList.contains('show'), on: PUSH.enabled === true }; Object.defineProperty(Notification, 'permission', g); PUSH.enabled = false; return r });
+    T(`开关${L}：从设置回来${flag ? '：权限已允许就自动接着开' : '：不自动检测'}`, flag ? dn.closed && dn.on : !dn.on, dn);
     T(`开关${L}：没有脚本错误`, !errs.length, errs); await ctx.close();
+  }
+  {   // 提示话术 / 预览 / 减少动态效果
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '1') } catch (_) { } });
+    const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.test/'); await pg.settle(500);
+    const w = await pg.evaluate(() => ({ a: pnWhyText('subscribe'), b: pnWhyText('api:500'), c: pnWhyText('sw'), d: pnWhyText('unsupported') }));
+    T('开通知没成功：话术不含内部原因（subscribe / api / sw），说清「已允许但没连上，再点一次」', ['a', 'b', 'c'].every(k => /还没连上/.test(w[k]) && !/subscribe|api|sw/.test(w[k])) && /不支持/.test(w.d), w);
+    await pg.evaluate(() => { openSheet(pnSampleHTML()); openSheet('<div class="a2v">' + pnSampleHTML() + '</div>') }); await pg.settle(300);
+    const rm = await pg.evaluate(() => ({ ban: getComputedStyle(document.querySelector('.pn-b1')).animationName, hasIcon: document.querySelector('.pn-b1 img').getAttribute('src') === '/icons/icon-180.png', txt: document.querySelector('.pn-b1').innerText }));
+    await pg.evaluate(() => { closeSheet(); openPushDenied() }); await pg.settle(300);
+    const rm2 = await pg.evaluate(() => ({ tg: getComputedStyle(document.querySelector('.pd-tg'), '::before').animationName, on: getComputedStyle(document.querySelector('.pd-tg'), '::before').opacity, knob: getComputedStyle(document.querySelector('.pd-tg i')).transform, steps: document.querySelectorAll('.pd2 li .g svg').length }));
+    T('减少动态效果：通知预览不动、被拒指引的开关直接画成「已打开」；三步都有图标；预览用真图标', rm.ban === 'none' && rm.hasIcon && /Sam 同意了一起打球，周六 9:00 见/.test(rm.txt) && rm2.tg === 'none' && rm2.on === '1' && rm2.knob !== 'none' && rm2.steps === 3, { rm, rm2 });
+    T('通知引导（减少动态效果）没有脚本错误', !errs.length, errs); await ctx.close();
   }
   await b.close(); console.log(`push_v2: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1) });

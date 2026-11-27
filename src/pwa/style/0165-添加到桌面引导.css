@@ -83,4 +83,23 @@
   .a2d-pop{opacity:0;transform:none}.a2d[data-step="0"] .a2d-pop{opacity:1}.a2d[data-step="0"] .a2d-mb::after{opacity:1;transform:none}   /* 第一步要圈出「≡」：动画里的光圈被关掉后，静态也得留着，否则只看到弹出的菜单，不知道点哪 */
   .a2d[data-step="1"] .a2d-shs,.a2d[data-step="2"] .a2d-dlg{transform:none}
   .a2v-c li{opacity:.5;cursor:pointer}.a2v-c li.cur{opacity:1}.a2v-c li.cur .hl,.a2v-c li.cur u{opacity:1}}
-.pn-sample{margin-top:18px;box-shadow:0 6px 22px rgba(0,0,0,.08),inset 0 0 0 1px var(--line)}.pn-sample img{width:38px;height:38px}.pn-sample span{display:block;margin-top:2px;font-size:14px;color:var(--ink)}
+/* 通知引导：锁屏通知预览（一层暗示还有更多）+ 被关掉后的三步图标 */
+.pn-ban{position:relative;width:100%;margin-top:18px;padding-bottom:12px}
+.pn-ban i{position:absolute;left:16px;right:16px;bottom:0;height:30px;border-radius:0 0 18px 18px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)}
+.pn-b1{position:relative;display:flex;gap:12px;align-items:center;text-align:left;padding:12px 14px;border-radius:20px;background:#fff;box-shadow:0 6px 22px rgba(0,0,0,.08),inset 0 0 0 1px var(--line);animation:pnin .6s cubic-bezier(.2,.85,.25,1) both}
+.pn-b1 img{width:40px;height:40px;border-radius:22.37%;flex:none;background:var(--gs)}
+.pn-b1 div{flex:1;min-width:0}.pn-b1 p{display:flex;justify-content:space-between;margin:0;font-size:13.5px}.pn-b1 em{font-style:normal;font-size:12.5px;color:var(--mut)}
+.pn-b1 span{display:block;margin-top:2px;font-size:14px;line-height:1.35;color:var(--ink)}
+@keyframes pnin{from{opacity:0;transform:translateY(-14px) scale(.96)}to{opacity:1;transform:none}}
+.pd2{list-style:none;margin:16px 0 18px;padding:0;display:grid;gap:12px}
+.pd2 li{display:flex;gap:12px;align-items:center;text-align:left;padding-left:0}
+.pd2 .g{flex:none;width:40px;height:40px;border-radius:13px;background:var(--gs);color:var(--g);display:grid;place-items:center}
+.pd2 svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pd2 b{flex:1;font-size:14.5px;font-weight:600;line-height:1.35}
+.pd-tg{flex:none;position:relative;width:46px;height:28px;border-radius:14px;background:var(--line)}
+.pd-tg::before{content:"";position:absolute;inset:0;border-radius:14px;background:var(--g);opacity:0;animation:pdtg 3s ease-in-out infinite}   /* 绿色用透明度叠层，不在关键帧里改 background（iOS 上不可靠，见演示高亮） */
+.pd-tg i{position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px var(--line);animation:pdki 3s ease-in-out infinite}
+@keyframes pdtg{0%,30%{opacity:0}45%,100%{opacity:1}}
+@keyframes pdki{0%,30%{transform:none}45%,100%{transform:translateX(18px)}}
+#sheet:not(.show) .pn-b1,#sheet:not(.show) .pd-tg::before,#sheet:not(.show) .pd-tg i{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.pn-b1{animation:none}.pd-tg::before,.pd-tg i{animation:none}.pd-tg::before{opacity:1}.pd-tg i{transform:translateX(18px)}}
