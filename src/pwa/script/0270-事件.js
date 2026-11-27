@@ -84,7 +84,7 @@ DEV.addEventListener('click',e=>{
     case'a2hs':openA2HS();break;
     case'a2hsLater':a2pLater();closeSheet();break;
     case'a2hsDone':a2hsPut('nbq_a2hs_ok',String(Date.now()));if(a2pOn())a2pEvent('claim');UI.sheetBack=null;closeSheet();   // 登录前拦截的弹层挂着「划掉=以后再说」：点「好的」是确认，不能再被记成一次「以后再说」
-    toast('好的，以后从桌面的南伴球图标打开',typeof pnV2==='function'&&pnV2()?{ms:6000}:undefined);render();break;   // 新引导：这句是用户刚从桌面回来看到的第一句话，2.3 秒读不完就没了，留 6 秒
+    toast('好的，以后从桌面的南伴球图标打开',typeof pnV2==='function'&&pnV2()?{ms:4000}:undefined);render();break;   // 新引导：这句是用户刚从桌面回来看到的第一句话，2.3 秒读不完就没了，留 4 秒
     case'a2hsGo':if(A2HS_EV){const ev=A2HS_EV;ev.prompt();ev.userChoice.then(r=>{A2HS_EV=null;closeSheet();if(r&&r.outcome==='accepted'){a2pAndroidInstalled();toast('已添加到主屏幕')}},()=>{})}break;
     case'a2hsHave':a2pHave();break;
     case'a2hsBack':a2hsNav(-1);break;
