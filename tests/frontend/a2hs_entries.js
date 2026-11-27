@@ -103,6 +103,12 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
     await pg.evaluate(() => openAuth(null)); await pg.settle(500);
     T('⑩ 拦截流程：演示屏 / 自动换成的「放好了吗」/ 点「再看一遍」回到的演示屏，都挂着「划掉 = 以后再说」', b1 && goShown && b2 && b3, { b1, goShown, b2, b3 });
     T('⑩ 在「放好了吗」划掉弹层：记「本次不再拦」，之后再点登录直接进登录、不再弹引导', gone && await pg.evaluate(() => !!document.querySelector('#ph') && !document.querySelector('.a2d')), { gone });
+    // 「好的」/「桌面上已经有了」是确认，不能被「划掉=以后再说」再记一次（复核：拦截流程里 sheetBack 挂着，closeSheet 会走到 gateDismiss）
+    const cnt = await pg.evaluate(async () => { window.__lt = 0; gateDismiss = function () { window.__lt++; UI.sheetBack = null; closeSheet() }; closeSheet(); document.querySelector('#sheet').classList.remove('show'); sessionStorage.removeItem('nbq_a2hs_first'); localStorage.removeItem('nbq_a2hs_ok');
+      openA2HS(true); await new Promise(r => setTimeout(r, 400)); a2hsScreen('go'); await new Promise(r => setTimeout(r, 400)); const r = { hasBack: typeof UI.sheetBack === 'function' };
+      document.querySelector('[data-a="a2hsDone"]').click(); await new Promise(r => setTimeout(r, 400)); r.afterDone = window.__lt; r.ok = !!localStorage.getItem('nbq_a2hs_ok');
+      document.querySelector('#sheet').classList.remove('show'); openA2HS(true); await new Promise(r => setTimeout(r, 400)); document.querySelector('#sbg').click(); await new Promise(r => setTimeout(r, 400)); r.afterSwipe = window.__lt; return r });
+    T('⑩ 拦截流程：点「好的」不记「以后再说」（只记自述已添加）；划掉才记一次', cnt.hasBack && cnt.afterDone === 0 && cnt.ok && cnt.afterSwipe === 1, cnt);
     T('⑩ 没有脚本错误', errs.length === 0, errs); await ctx.close();
   }
 

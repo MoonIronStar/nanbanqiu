@@ -83,7 +83,8 @@ DEV.addEventListener('click',e=>{
     case'wxclose':$('#wxg').hidden=true;break;
     case'a2hs':openA2HS();break;
     case'a2hsLater':a2pLater();closeSheet();break;
-    case'a2hsDone':a2hsPut('nbq_a2hs_ok',String(Date.now()));if(a2pOn())a2pEvent('claim');closeSheet();toast('好的，以后从桌面的南伴球图标打开');render();break;
+    case'a2hsDone':a2hsPut('nbq_a2hs_ok',String(Date.now()));if(a2pOn())a2pEvent('claim');UI.sheetBack=null;closeSheet();   // 登录前拦截的弹层挂着「划掉=以后再说」：点「好的」是确认，不能再被记成一次「以后再说」
+    toast('好的，以后从桌面的南伴球图标打开');render();break;
     case'a2hsGo':if(A2HS_EV){const ev=A2HS_EV;ev.prompt();ev.userChoice.then(r=>{A2HS_EV=null;closeSheet();if(r&&r.outcome==='accepted'){a2pAndroidInstalled();toast('已添加到主屏幕')}},()=>{})}break;
     case'a2hsHave':a2pHave();break;
     case'a2hsBack':a2hsNav(-1);break;
