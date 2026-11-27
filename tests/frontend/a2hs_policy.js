@@ -106,6 +106,14 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   T('⑩ 开关关：三处都没有「桌面上已经有了」（一字不变）', !o.why && !o.open && !o.wx, o);
   await s.ctx.close();
 
+  // ⑧b 微信里「邀约已发送」要走 invite 入口（不是 wx）：终身 4 次用完、距上次 ≥ 30 天仍能出一次；普通入口（game）仍静音（复核发现 0496 曾把微信里的邀约也传成 wx）
+  s = await mk(true);
+  o = await s.pg.evaluate(([prep]) => { eval('(' + prep + ')')(); const r = {}; setEnv('wechat'); a2hsKind = () => 'inapp'; PUSH.enabled = false;
+    const cap = d => { localStorage.setItem('nbq_a2hs_v2', JSON.stringify({ passive_count: 4, last_passive_at: Date.now() - d * 864e5 })); A2P.grant = {}; A2P.session = false };
+    cap(40); r.inv40 = pushNudgeHTML('invite').length > 0; cap(40); r.game40 = pushNudgeHTML('game').length > 0; cap(10); r.inv10 = pushNudgeHTML('invite').length > 0; return r }, [prep.toString()]);
+  T('⑧b 微信里终身 4 次用完：邀约已发送距上次 40 天仍出，10 天内不出，普通球局入口不出', o.inv40 === true && o.game40 === false && o.inv10 === false, o);
+  await s.ctx.close();
+
   // ⑨ 图标里登录后主动 confirm（#808 PR A）：不依赖开关与埋点；每设备成功一次；失败下次再试；服务器已 confirmed 不发
   s = await mk(false);   // 开关关也要发
   o = await s.pg.evaluate(async ([prep]) => { eval('(' + prep + ')')(); const r = {}; localStorage.removeItem('nbq_a2hs_cf'); localStorage.removeItem('nbq_a2hs_v2');

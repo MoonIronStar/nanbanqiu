@@ -14,9 +14,10 @@ const a2pState=()=>nbqA2hsMerge(a2pLocal(),typeof ME!=='undefined'&&ME?ME.a2hs:n
 function a2pDecide(entry){return nbqA2hsDecide({entry,env:ENV,kind:a2hsKind(),standalone:ENV==='pwa',hasInstallEvent:!!A2HS_EV,st:a2pState(),now:Date.now(),sessionShown:A2P.session})}
 function a2pEvent(ev){const now=Date.now(),st=nbqA2hsApply(a2pState(),ev,now);
   try{localStorage.setItem('nbq_a2hs_v2',JSON.stringify(st))}catch(_){}
-  if(ev!=='shown'){A2P.grant={};if(typeof a2pWxBar==='function')a2pWxBar()}
+  if(ev!=='shown')A2P.grant={};
   if(typeof ME!=='undefined'&&ME){ME.a2hs=nbqA2hsApply(ME.a2hs,ev,now);   // 先乐观更新：否则「还没有」清掉的自述会被服务器旧值合并回来
-    if(typeof NBQ_NET!=='undefined'&&NBQ_NET)NBQ_NET.post('/api/me/a2hs',{event:ev}).then(r=>{if(r&&r.ok&&r.data&&typeof ME!=='undefined'&&ME)ME.a2hs=r.data}).catch(()=>{})}
+    if(typeof NBQ_NET!=='undefined'&&NBQ_NET)NBQ_NET.post('/api/me/a2hs',{event:ev}).then(r=>{if(r&&r.ok&&r.data&&typeof ME!=='undefined'&&ME){ME.a2hs=r.data;a2pWxBar()}}).catch(()=>{})}
+  if(ev!=='shown')a2pWxBar();   // 在乐观更新 ME 之后再判横条；服务器返回覆盖后再判一次
   return st}
 function a2pAllow(entry){if(A2P.grant[entry])return A2P.grant[entry];
   const d=a2pDecide(entry);if(d.show){A2P.grant[entry]=d;A2P.session=true;a2pEvent('shown')}return d}
