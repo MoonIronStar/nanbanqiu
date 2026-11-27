@@ -16,7 +16,7 @@ const B1_EVENTS=[   // 与 events_spec.md v2 逐条一致（名称、分类、�
  ["pwa_installed", "安装", "安装完成", "os", "client"],
  ["pwa_first_launch", "安装", "第一次从主屏幕打开", "os", "client"],
  ["a2hs_open", "安装", "打开「添加到主屏幕」引导", "env, via(gate/other)", "client"],
- ["a2hs_go", "安装", "（11-27 起停发）旧两屏版第一屏点「放到桌面」；现在打开即演示，漏斗看 a2hs_open → a2hs_back", "via(gate/other)", "client"],
+ ["a2hs_go", "安装", "引导第一屏点「放到桌面」", "via(gate/other)", "client"],
  ["a2hs_back", "安装", "从添加步骤回到页面，看到「放好了吗」", "via(gate/other)", "client"],
  ["a2hs_suppressed", "安装", "添加到桌面提示被策略挡下（只在开了 NBQ_A2HS_POLICY_ON 的设备上记；每页面会话每入口 + 原因一次）", "entry(gate/card/notif/applied/invite/wx/wxbar), reason(confirmed/claimed/backoff/session_budget/budget/lifetime_cap/gate_seen/no_install_event/ask_claimed/ask_expired)", "client"],
  ["a2hs_ask", "安装", "弹出「桌面上已经有南伴球了吗？」自述屏（每页面会话每入口一次）", "entry", "client"],
