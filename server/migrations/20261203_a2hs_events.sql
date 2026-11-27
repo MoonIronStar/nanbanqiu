@@ -17,4 +17,8 @@ insert into event_definitions(event, category, description, props, source, statu
  ('a2hs_suppressed','安装','添加到桌面提示被策略挡下（只在开了 NBQ_A2HS_POLICY_ON 的设备上记；每页面会话每入口 + 原因一次）','entry(gate/card/notif/applied/invite/wx/wxbar), reason(confirmed/claimed/backoff/session_budget/budget/lifetime_cap/gate_seen/no_install_event/ask_claimed/ask_expired)','client','active',null),
  ('a2hs_ask','安装','弹出「桌面上已经有南伴球了吗？」自述屏（每页面会话每入口一次）','entry','client','active',null)
 on conflict (event) do update set status='active', description=excluded.description, props=excluded.props;
+-- 旧事件补登 props：a2hs_open/go/back 的 via(gate/other)、login_open 的 gate(skip)（#829 第 1 项，并进 PR D）
+update event_definitions set props='env, via(gate/other)' where event='a2hs_open';
+update event_definitions set props='via(gate/other)' where event in ('a2hs_go','a2hs_back');
+update event_definitions set props='trigger(apply/create/invite/chat/manual/sideline/...), gate(skip)' where event='login_open';
 insert into schema_migrations(version) values ('20261203_a2hs_events') on conflict do nothing;
