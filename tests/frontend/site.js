@@ -29,7 +29,10 @@ const ROOT = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
   const rt = JSON.parse(fs.readFileSync(path.join(out, '_routes.json'), 'utf8'));
   T('_routes.json：首页、/api、/g、/p 经过函数，其余静态文件不经过', rt.version === 1 && ['/', '/api/*', '/g/*', '/p/*'].every(x => rt.include.includes(x)) && !rt.include.includes('/*'), rt);
   const hd = fs.readFileSync(path.join(out, '_headers'), 'utf8');
-  T('_headers：全站不让搜索引擎收录、页面不缓存', /^\/\*\n/.test(hd) && /X-Robots-Tag: noindex/.test(hd) && /Cache-Control: no-cache/.test(hd), hd);
+  // 11-27：预览 / 测试（*.pages.dev）全站 noindex；正式域名不能被 /* 的 noindex 误伤（隐私、条款要能被收录），入口 / 开发用文件各自 noindex
+  const blk = k => (hd.split(/\n\n/).find(b => b.split('\n')[0] === k) || '');
+  T('_headers：*.pages.dev 全站 noindex；/* 本身不带 noindex（正式域名可收录）；页面不缓存', /X-Robots-Tag: noindex/.test(blk('https://*.pages.dev/*')) && !/X-Robots-Tag/.test(blk('/*')) && /Cache-Control: no-cache/.test(blk('/*')), hd);
+  T('_headers：正式域名上的入口 / 开发用文件各自 noindex，隐私、条款不在其中', ['/pwa.html', '/web.html', '/admin.html', '/materials.html', '/materials/*', '/vendor/*', '/version.json', '/build.json'].every(k => /X-Robots-Tag: noindex/.test(blk(k))) && !/privacy|terms/.test(hd), hd);
   const idx = fs.readFileSync(path.join(out, 'index.html'), 'utf8'), links = [...idx.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
   const ext = links.filter(l => /^https:\/\//.test(l)), local = links.filter(l => !/^https:\/\//.test(l));
   T('入口页：手机端 / 网页端 / 后台 / 宣传物料，链接都指向 site/ 里的文件；另有一个物料总览外链', JSON.stringify(local) === '["pwa.html","web.html","admin.html","materials.html"]' && local.every(l => files.includes(l)) && JSON.stringify(ext) === '["https://claude.ai/artifact/PqaPYrbPm4WwK77ziWdseu"]', links);
