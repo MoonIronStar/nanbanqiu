@@ -109,6 +109,15 @@ const SRC = fs.readFileSync(path.join(DIR, 'src/shared/script/0156-输入法统�
   T('失焦（没有待补发的内容）→ onDoc 不重发', !(await calls()).some(x => x.startsWith('d:')), await calls());
   await ev('D1.off();D2()');
 
+  // ---- 10. 拼写中失焦、compositionend 没来（iOS 元素被换掉）：onDoc 靠 focusout 捕获阶段记下的 lost 才补发得出这一次（11-27 复核发现此路径没有断言）----
+  await ev('window.C=[];document.getElementById("dyn").innerHTML="<input id=\\"lq\\">";window.D3=nbqText.onDoc("#dyn input",v=>C.push({v,why:"l"}),{dedupe:false})');
+  // 用手写事件而不是 CDP：真 Chromium 失焦时会自己补一个 compositionend，盖住这条路径；iOS 元素被换掉时不会补
+  await ev('(()=>{const e=document.getElementById("lq");e.focus();e.dispatchEvent(new CompositionEvent("compositionstart",{bubbles:true}));e.value="nihao";e.dispatchEvent(new InputEvent("input",{bubbles:true,isComposing:true}))})()');
+  T('拼写中（onDoc）→ 还没发', (await calls()).length === 0, await calls());
+  await pg.focus('#r');
+  T('拼写中失焦、没有 compositionend → onDoc 失焦补发一次', JSON.stringify(await calls()) === '["nihao/l"]', await calls());
+  await ev('D3()');
+
   T('全程没有页面错误', errs.length === 0, errs);
   await b.close();
   console.log(`\nime_layer: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
