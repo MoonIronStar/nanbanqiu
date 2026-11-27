@@ -20,8 +20,10 @@ export const RULES = [
   [/^(sw\.js|manifest\.webmanifest|tools\/site\.mjs|functions\/.*\.js|server\/og\/|icons\/)/, ['unit/static_refs']],   // 静态资源 404 守卫（C1）
   [/^vendor\//, ['frontend/vendor_load', 'frontend/csp', 'frontend/site', 'unit/vendor_local']],   // 第三方库本站托管（L5）
   [/^src\/(shared|pwa|web)\/side\/|^src\/(pwa|web)\/side\//, ['side', 'e2e/sb', 'visual/']],
+  [/^src\/pwa\/(script\/0261|style\/0305)|^tests\/(frontend\/nbqflow\.js|unit\/nbqflow_contract\.mjs)/, ['frontend/nbqflow', 'unit/nbqflow_contract']],   // NbqFlow 整页流程（ADR 0021）
   [/^src\/shared\/script\/0490/, ['unit/sb_auth', 'sb_login', 'frontend/real_data', 'frontend/real_write', 'frontend/handoff']],
   [/^server\/api\/jwt\.mjs$/, ['pg/api_handoff']],
+  [/^(tools\/lib\/release_hold\.mjs|\.githooks\/pre-push|tools\/(pr_merge|pr_say|handoff_check)\.(sh|mjs))$/, ['unit/release_hold', 'unit/merge_gate_integrity', 'unit/release_safety']],   // 发布暂停标记与合并 / 推送闸门（ADR 0016 修订 2）
   [/^src\/shared\/script\/0495/, ['frontend/e2e_fullstack', 'unit/nbq_net', 'frontend/real_data', 'frontend/real_write', 'frontend/real_invite', 'frontend/real_chat', 'frontend/real_safety', 'frontend/real_after']],
   [/^src\/shared\/script\/0290/, ['frontend/real_after']],
   [/^src\/shared\/script\/0150/, ['frontend/real_invite']],
@@ -41,7 +43,11 @@ export const RULES = [
   [/^schema\.sql$/, ['schema/', 'pg/', 'frontend/e2e_fullstack']],
   [/^server\/api\//, ['pg/api', 'frontend/e2e_fullstack']],
   // 服务端
-  [/^server\/seed\/|^tools\/venues_seed\.mjs$|^src\/shared\/script\/0080-数据\.js$/, ['pg/venues_seed']],
+  [/^server\/seed\/|^tools\/venues_seed\.mjs$|^src\/shared\/script\/0080-数据\.js$/, ['pg/venues_seed', 'pg/venue_aliases']],
+  [/^server\/migrations\/20261202_venue_aliases\.sql$/, ['pg/venue_aliases', 'pg/venues_seed']],   // ADR 0022 第 2 步：别名表 + 改名迁移
+  [/^server\/migrations\/20261203_admin_venue_alias\.sql$/, ['pg/admin_venues', 'pg/venue_aliases']],   // ADR 0022 第 2 步后半：后台增删别名函数
+  [/^src\/shared\/script\/(0080-数据|0185-球场别名|0186-球场搜索)\.js$/, ['unit/venue_search']],                  // ADR 0021：球场搜索引擎 + 别名
+  [/^src\/shared\/script\/(0150|0185|0186|0180)-|^src\/(pwa|web)\/script\/0260-/, ['frontend/venue_pick']],   // 三处球场搜索框
   [/^server\/api\/|^functions\/api\/|^worker\/|^package(-lock)?\.json$/, ['unit/api', 'pg/api', 'frontend/site']],
   [/^server\/(notify|ops|admin)\/|^server\/(routes|headers)\./, ['pg/', 'admin/']],
   [/^server\/admin\/|^functions\/admin\/|^worker\/|^tools\/site\.mjs$/, ['pg/admin_api', 'pg/admin_reports', 'pg/admin_venues', 'pg/admin_users', 'pg/admin_games', 'static/admin_api_routes', 'e2e_admin_login']],   // #27：后台接口

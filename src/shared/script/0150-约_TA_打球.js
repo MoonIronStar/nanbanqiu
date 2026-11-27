@@ -130,7 +130,7 @@ function sendInvite(){keepForm();if(!formOK())return;const f=IVF;
   INVITES.unshift(inv);notifyInv(f.to,'invite',inv,ME.id);IVF=null;
   INV_OPEN(invSentHTML(inv.to,invWhen(inv),invWhere(inv)))}
 function customVenue(name){name=name.trim().slice(0,40);if(!name)return null;
-  const hit=Object.values(VEN).find(v=>v.name.toLowerCase()===name.toLowerCase());if(hit)return hit.id;
+  const hit=venFind(Object.values(VEN),{name,short:'',suburb:''});if(hit)return hit.id;
   const base=VEN[invHome(ME)]||VEN.v1,id='c'+(++NID);
   VEN[id]={id,name,short:name,suburb:'自填场地',lat:base.lat,lng:base.lng,surface:'hard',custom:true};return id}
 
@@ -206,7 +206,7 @@ function drawInvNo(i){const u=U(i.from===ME.id?i.to:i.from);
     <button class="mt-sec" data-iv="noBack" style="display:block;margin:8px auto 0;border:0;background:none;font:inherit;color:var(--mut)">返回</button></div>`)}
 
 /* ---------- 私人球局：互相展示微信号（默认关闭，双方都打开才可见） ---------- */
-function privHTML(c){if(c.visibility!=='private')return'';const me=ME&&c.appr.some(p=>p.user_id===ME.id);
+function privHTML(c){if(c.visibility!=='private')return'';if(!NBQ_PRIVWX_ON)return`<div class="priv"><div class="priv-h">🔒 仅你们两人可见</div></div>`;const me=ME&&c.appr.some(p=>p.user_id===ME.id);
   const wx=c.wx||{},other=c.appr.map(p=>U(p.user_id)).find(u=>!ME||u.id!==ME.id),both=ME&&other&&wx[ME.id]&&wx[other.id];
   return `<div class="priv"><div class="priv-h">🔒 仅你们两人可见</div>
     ${me?`<div class="priv-row"><span>向对方展示我的微信号</span><button class="tg ${wx[ME.id]?'on':''}" data-iv="wx" data-g="${c.id}"></button></div>
@@ -223,7 +223,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-iv]');if(
   invAct(a,el)},true);
 /* 点了「说一句」就进入精简视图并一直留着：键盘收起（点「完成」）后表单不再展开、位置不跳；要改时间 / 地点点摘要旁的「修改」 */
 document.addEventListener('focusin',e=>{if(e.target.id==='ivNote'&&IVF&&IVF.kind==='new'&&!IVF.compact){IVF.compact=true;const r=e.target.closest('.iv');if(r)r.classList.add('compact')}});
-document.addEventListener('input',e=>{if(e.target.id!=='ivQ'||!IVF)return;IVF.q=e.target.value;const r=document.getElementById('ivRes');if(r)r.innerHTML=venueResults()});
+nbqText.onDoc('#ivQ',v=>{if(!IVF)return;IVF.q=v;const r=document.getElementById('ivRes');if(r)r.innerHTML=venueResults()},{clean:v=>v,dedupe:false});   // 输入法统一层（0156）
 document.addEventListener('keydown',e=>{if(nbqImeEnter(e))return;   // 中文输入法拼写中的回车只是「确认拼音」
   if(e.target.id==='ivQ'&&e.key==='Enter'&&!nbqImeEnter(e)&&IVF&&IVF.q.trim()){e.preventDefault();const hit=document.querySelector('#ivRes [data-iv]');if(hit)hit.click()}});
 

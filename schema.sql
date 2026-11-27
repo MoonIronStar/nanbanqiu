@@ -718,16 +718,19 @@ insert into event_definitions (event,category,description,props,source,status,re
  ('pwa_install_prompt','安装','浏览器给出安装提示','','client','active',null),
  ('pwa_installed','安装','安装完成','os','client','active',null),
  ('pwa_first_launch','安装','第一次从主屏幕打开','os','client','active',null),
- ('a2hs_open','安装','打开「添加到主屏幕」引导','env','client','active',null),
- ('a2hs_go','安装','引导第一屏点「放到桌面」','','client','active',null),
- ('a2hs_back','安装','从添加步骤回到页面，看到「放好了吗」','','client','active',null),
+ ('a2hs_open','安装','打开「添加到主屏幕」引导','env, via(gate/other)','client','active',null),
+ ('a2hs_go','安装','引导第一屏点「放到桌面」','via(gate/other)','client','active',null),
+ ('a2hs_back','安装','从添加步骤回到页面，看到「放好了吗」','via(gate/other)','client','active',null),
+ ('a2hs_suppressed','安装','添加到桌面提示被策略挡下（只在开了 NBQ_A2HS_POLICY_ON 的设备上记；每页面会话每入口 + 原因一次）','entry(gate/card/notif/applied/invite/wx/wxbar), reason(confirmed/claimed/backoff/session_budget/budget/lifetime_cap/gate_seen/no_install_event/ask_claimed/ask_expired)','client','active',null),
+ ('a2hs_ask','安装','弹出「桌面上已经有南伴球了吗？」自述屏（每页面会话每入口一次）','entry','client','active',null),
  ('analytics_off','隐私','关闭使用数据（发完这一条后停止）','','client','active',null),
  ('analytics_on','隐私','重新打开使用数据','','client','active',null),
- ('login_open','登录','打开登录（含被动触发）','trigger(apply/create/invite/chat/manual/sideline/...)','client','active',null),
+ ('login_open','登录','打开登录（含被动触发）','trigger(apply/create/invite/chat/manual/sideline/...), gate(skip)','client','active',null),
  ('login_send_code','登录','发送验证码的结果（号码格式通过才发；真实登录拿到结果后才记）','ok, reason(rate_limited/provider_error/network/paused/unknown，仅失败), cc, n(本次登录第几次发送)','client','active',null),
  ('login_resend','登录','重发验证码（第 2 次及以后的发送）','n','client','active',null),
  ('login_verify','登录','提交验证码的结果','ok, reason(wrong_code/too_many/network/unknown，仅失败), secs(从发码成功到提交的秒数)','client','active',null),
  ('login_abandon','登录','关闭登录窗口时还停在手机号页 / 验证码页','step(phone/otp), n','client','active',null),
+ ('login_lost','登录','登录丢失（只在开了 NBQ_LOGINSAFE_ON 的设备上记；不带账号标识；主动退出不算）','reason(revoked/parse/partial_clear)','client','active',null),
  ('login_success','登录','登录成功','is_new, trigger, entry','client','active',null),
  ('signup_complete','登录','新用户填完资料','ntrp, clubs_n, gender_given, avatar_kind','client','active',null),
  ('logout','登录','退出登录（之后换新 anon）','','client','active',null),
@@ -873,8 +876,8 @@ on conflict (event) do update set status='deprecated', replaced_by=excluded.repl
 -- 其余不在 spec 里的旧名：标记废弃（新库里不会有这些行；老库迁移时生效）
 update event_definitions set status='deprecated'
  where status='active' and event <> all (array[
-   'session_start', 'page_view', 'page_time', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back',
-   'analytics_off', 'analytics_on', 'login_open', 'login_send_code', 'login_resend', 'login_verify', 'login_abandon', 'login_success', 'signup_complete', 'logout', 'account_blocked', 'account_delete', 'account_restore', 'filter_open',
+   'session_start', 'page_view', 'page_time', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back', 'a2hs_suppressed', 'a2hs_ask',
+   'analytics_off', 'analytics_on', 'login_open', 'login_send_code', 'login_resend', 'login_verify', 'login_abandon', 'login_lost', 'login_success', 'signup_complete', 'logout', 'account_blocked', 'account_delete', 'account_restore', 'filter_open',
    'filter_reset', 'filter_utr_band', 'filter_type', 'filter_tag', 'filter_radius', 'day_select', 'view_mode', 'loc_suburb_pick', 'location_allow',
    'map_day', 'map_cluster_open', 'game_select', 'game_view', 'women_lock_view', 'game_create_start', 'game_create_submit', 'game_edit',
    'game_postpone', 'unfilled_action', 'game_cancel_open', 'game_cancel', 'game_apply_open', 'game_apply_submit', 'game_join_instant',
@@ -2186,6 +2189,9 @@ returns table(step int, name text, people bigint) language sql stable security d
   s4 as (select * from s3 where user_id in (select user_id from sessions where standalone and started_at > now() - interval '7 days'))
   select 1, '在手机浏览器里用过', (select count(*) from s1) union all select 2, '打开过添加引导', (select count(*) from s2)
   union all select 3, '已添加到主屏幕', (select count(*) from s3) union all select 4, '最近 7 天还从主屏幕打开', (select count(*) from s4)
+  -- 旁支（不是漏斗里的下一步，可能比第 4 步多）：被新提示策略挡下的人 / 被问过「桌面上已经有了吗」的人（#808 PR D）
+  union all select 5, '（旁支）提示被策略挡下', (select count(distinct user_id) from events where event='a2hs_suppressed' and user_id is not null and occurred_at >= p_from and occurred_at < p_to)
+  union all select 6, '（旁支）被问「桌面上已经有了吗」', (select count(distinct user_id) from events where event='a2hs_ask' and user_id is not null and occurred_at >= p_from and occurred_at < p_to)
 $$;
 
 -- 微信 / 小红书里的球友去哪了（任意区间）：按登录后的用户 ID 串起不同环境
@@ -8590,5 +8596,148 @@ grant execute on function is_internal_user(uuid) to nbq_admin, nbq_service;
 grant execute on function admin_mark_internal(uuid, boolean, text), admin_list_internal() to nbq_admin;
 
 insert into schema_migrations(version) values ('20261201_internal_users') on conflict do nothing;
+
+-- 添加到桌面：提示状态记在服务器（#307 第 2 步；可重复执行，内容与 schema.sql 同名段落一致）。纯新增，不改任何现有对象（ADR 0013）：
+--   为什么：iOS 不给网页判断「桌面有没有图标」的接口，本机 localStorage 又会被 Safari 清掉（7 天不活跃）、换浏览器就没有；记在服务器，登录用户换设备 / 换浏览器 / 清缓存都不会被重复提示。
+--   · user_a2hs_state：每个用户一行，只存计数和时间（无个人信息）。前台角色读不到表，只能走下面两个函数，只看 / 改自己
+--   · api_me_a2hs()：读（随 /api/me 一起返回）。confirmed = 记过「已确认」或有从主屏幕图标打开过的会话（api_me_installed），只增不减；时间一律返回毫秒，和前台规则函数 nbqA2hsDecide 的入参一致
+--   · api_me_a2hs_put(事件)：写。时间用服务器的 now()，不信客户端时钟；事件只有 shown / dismiss / claim / ask_yes / ask_no / confirm；每小时 30 次
+create table if not exists user_a2hs_state (
+  user_id           uuid primary key references users(id) on delete cascade,
+  claimed_at        timestamptz,
+  claim_ttl_days    int check (claim_ttl_days between 1 and 365),
+  confirmed_at      timestamptz,
+  dismiss_count     int not null default 0 check (dismiss_count between 0 and 99),
+  last_dismissed_at timestamptz,
+  passive_count     int not null default 0 check (passive_count between 0 and 99),
+  last_passive_at   timestamptz,
+  updated_at        timestamptz not null default now()
+);
+alter table user_a2hs_state enable row level security;
+drop policy if exists svc_all on user_a2hs_state; create policy svc_all on user_a2hs_state to nbq_service using (true) with check (true);
+revoke all on user_a2hs_state from public, anon, authenticated, nbq_viewer, nbq_user, nbq_admin;
+grant select on user_a2hs_state to nbq_service;
+insert into rate_rules(rule, grp, win, max_hits, per_key, code, note) values
+ ('a2hs_state_hour', 'a2hs_state', '1 hour', 30, false, 'rate_limited', '添加到桌面提示状态：每小时 30 次')
+on conflict (rule) do nothing;
+
+create or replace function api_me_a2hs() returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_strip_nulls(jsonb_build_object(
+    'confirmed', (s.confirmed_at is not null) or api_me_installed(),
+    'claimed_at', (extract(epoch from s.claimed_at) * 1000)::bigint, 'claim_ttl_days', s.claim_ttl_days,
+    'dismiss_count', coalesce(s.dismiss_count, 0), 'last_dismissed_at', (extract(epoch from s.last_dismissed_at) * 1000)::bigint,
+    'passive_count', coalesce(s.passive_count, 0), 'last_passive_at', (extract(epoch from s.last_passive_at) * 1000)::bigint))
+  from (select nbq_me() as uid) u left join user_a2hs_state s on s.user_id = u.uid $$;
+
+create or replace function api_me_a2hs_put(p_event text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me();
+begin
+  if p_event is null or p_event not in ('shown', 'dismiss', 'claim', 'ask_yes', 'ask_no', 'confirm') then perform nbq_err('invalid', 'event'); end if;
+  perform nbq_rate(u::text, 'a2hs_state');
+  insert into user_a2hs_state(user_id) values (u) on conflict (user_id) do nothing;
+  update user_a2hs_state set
+    passive_count     = case when p_event = 'shown' then least(passive_count + 1, 99) else passive_count end,
+    last_passive_at   = case when p_event = 'shown' then now() else last_passive_at end,
+    dismiss_count     = case when p_event = 'dismiss' then least(dismiss_count + 1, 99) else dismiss_count end,
+    last_dismissed_at = case when p_event = 'dismiss' then now() else last_dismissed_at end,
+    claimed_at        = case when p_event in ('claim', 'ask_yes') then now() when p_event = 'ask_no' then null else claimed_at end,
+    claim_ttl_days    = case when p_event = 'claim' then 60 when p_event = 'ask_yes' then 180 when p_event = 'ask_no' then null else claim_ttl_days end,
+    confirmed_at      = case when p_event = 'confirm' then coalesce(confirmed_at, now()) else confirmed_at end,   -- 只增不减：任何事件都不会清掉
+    updated_at        = now()
+  where user_id = u;
+  return api_me_a2hs();
+end $$;
+revoke execute on function api_me_a2hs(), api_me_a2hs_put(text) from public, anon, authenticated, nbq_viewer, nbq_admin;
+grant execute on function api_me_a2hs(), api_me_a2hs_put(text) to nbq_user, nbq_service;
+
+insert into schema_migrations(version) values ('20261202_a2hs_state') on conflict do nothing;
+
+-- 球场别名表 + 两家球场改名（ADR 0022 第 2 步；可重复执行，内容与 schema.sql 同名段落一致）。纯新增 + 两条幂等 update（ADR 0013：不改现有字段形状）：
+--   · venue_aliases：一个球场的多种叫法（曾用名 / 另一种写法 / 中文名）。raw 文本，不存归一化列（归一化在前台引擎里做，规则改了不用迁移）。
+--     status：approved 才对外下发（/api/venues 只带 approved）；pending / rejected 留给第 4 步「建议别名」。source：seed 种子 · admin 后台 · suggested 用户建议。
+--     同一球场里别名按「小写」唯一；前台角色读不到这张表（只能经 /api/venues 看到 approved 的）。
+--   · 改名（所有者 11-26 / 11-27 定）：NTC 官方名 = National Tennis Centre (Tennis World)；Tennis World 那家显示名加「(NTC)」。
+--     只在名字还是旧名时才改（已改过 / 后台手工改过的不动），可重复执行。
+create table if not exists venue_aliases (
+  id         uuid primary key default gen_random_uuid(),
+  venue_id   uuid not null references venues(id) on delete cascade,
+  alias      text not null check (char_length(btrim(alias)) between 1 and 80),
+  kind       text not null default 'alias' check (kind in ('former', 'alias', 'zh')),
+  status     text not null default 'approved' check (status in ('approved', 'pending', 'rejected')),
+  source     text not null default 'admin' check (source in ('seed', 'admin', 'suggested')),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists venue_aliases_venue_alias_key on venue_aliases (venue_id, lower(btrim(alias)));
+alter table venue_aliases enable row level security;
+drop policy if exists svc_all on venue_aliases; create policy svc_all on venue_aliases to nbq_service using (true) with check (true);
+revoke all on venue_aliases from public, anon, authenticated, nbq_viewer, nbq_user, nbq_admin;
+grant select on venue_aliases to nbq_service;
+
+update venues set name = 'National Tennis Centre (Tennis World)'
+  where short_name = 'NTC' and suburb = 'Melbourne CBD' and name = 'Melbourne Park Tennis Centre';
+update venues set name = 'Tennis World Melbourne Olympic Park (NTC)'
+  where short_name = 'Tennis World' and suburb = 'Melbourne CBD' and name = 'Tennis World Melbourne Olympic Park';
+
+insert into venue_aliases (venue_id, alias, kind, status, source)
+select v.id, a.alias, a.kind, 'approved', 'seed'
+  from venues v
+  join (values ('Melbourne Park Tennis Centre (NTC)', 'former'), ('Melbourne Park Tennis Centre', 'former'),
+               ('National Tennis Centre', 'alias'), ('国家网球中心', 'zh')) as a(alias, kind) on true
+ where v.short_name = 'NTC' and v.suburb = 'Melbourne CBD'
+on conflict do nothing;
+
+insert into schema_migrations(version) values ('20261202_venue_aliases') on conflict do nothing;
+
+-- 后台增删球场别名（ADR 0022 第 2 步后半；可重复执行，内容与 schema.sql 同名段落一致）。纯新增三个函数，不改表（ADR 0013）：
+--   · 权限沿用 venue.review（运营 / 所有者）；限城市的管理员只能动自己城市的球场（nbq_admin_act 按目标球场的城市判断）；每次增删写操作日志。
+--   · venue_aliases 表前台和后台角色都读不到（RLS + revoke），所以读也走 security definer 函数。
+--   · 加别名：同球场里同一个叫法（按小写）已存在 → 改成 approved（把「待审核 / 被拒」的救回来），不重复。删：硬删，日志里留原文。
+create or replace function admin_venue_alias_add(p_venue uuid, p_alias text, p_kind text default 'alias') returns uuid language plpgsql security definer set search_path = public as $$
+declare a text := btrim(coalesce(p_alias, '')); new_id uuid;
+begin
+  if p_venue is null or char_length(a) not between 1 and 80 or p_kind is null or p_kind not in ('former', 'alias', 'zh') then perform nbq_err('invalid', 'alias'); end if;
+  if not exists (select 1 from venues where id = p_venue) then perform nbq_err('not_found'); end if;
+  perform nbq_admin_act('venue.review', p_venue::text, null, jsonb_build_object('action', 'alias_add', 'alias', a, 'kind', p_kind));
+  insert into venue_aliases(venue_id, alias, kind, status, source) values (p_venue, a, p_kind, 'approved', 'admin')
+  on conflict (venue_id, lower(btrim(alias))) do update set status = 'approved', kind = excluded.kind
+  returning venue_aliases.id into new_id;
+  return new_id;
+end $$;
+
+create or replace function admin_venue_alias_remove(p_alias uuid) returns void language plpgsql security definer set search_path = public as $$
+declare r venue_aliases;
+begin
+  select * into r from venue_aliases where id = p_alias;
+  if not found then perform nbq_err('not_found'); end if;
+  perform nbq_admin_act('venue.review', r.venue_id::text, null, jsonb_build_object('action', 'alias_remove', 'alias', r.alias, 'kind', r.kind, 'status', r.status, 'source', r.source));
+  delete from venue_aliases where id = p_alias;
+end $$;
+
+-- 搜球场并带出它的全部别名（含待审核 / 被拒的，后台要看见）。p_q 为空 = 列出有别名的球场；最多 30 个；限城市的管理员只看自己城市的。
+create or replace function admin_list_venue_aliases(p_q text default null) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare a admin_users; p admin_perms; q text := lower(btrim(coalesce(p_q, '')));
+begin
+  select * into a from admin_users where id = nbq_admin_id();
+  if not found or a.disabled then perform nbq_err('admin_session_expired'); end if;
+  select * into p from admin_perms where action = 'venue.review';
+  if not found or not (a.role = any(p.roles)) then perform nbq_err('admin_forbidden', 'venue.review'); end if;
+  return coalesce((select jsonb_agg(x order by x->>'name') from (
+    select jsonb_build_object('id', v.id, 'name', v.name, 'short_name', v.short_name, 'suburb', v.suburb,
+      'aliases', coalesce((select jsonb_agg(jsonb_build_object('id', al.id, 'alias', al.alias, 'kind', al.kind, 'status', al.status, 'source', al.source) order by al.created_at, al.alias)
+                             from venue_aliases al where al.venue_id = v.id), '[]'::jsonb)) as x
+      from venues v
+     where v.status = 'active' and (a.cities is null or v.city = any(a.cities))
+       and ((q = '' and exists (select 1 from venue_aliases al where al.venue_id = v.id))
+         or (q <> '' and (position(q in lower(v.name)) > 0 or position(q in lower(v.short_name)) > 0 or position(q in lower(coalesce(v.suburb, ''))) > 0
+                          or exists (select 1 from venue_aliases al where al.venue_id = v.id and position(q in lower(al.alias)) > 0))))
+     order by v.name limit 30) t), '[]'::jsonb);
+end $$;
+
+revoke execute on function admin_venue_alias_add(uuid, text, text), admin_venue_alias_remove(uuid), admin_list_venue_aliases(text) from public, nbq_user, nbq_viewer;
+grant execute on function admin_venue_alias_add(uuid, text, text), admin_venue_alias_remove(uuid), admin_list_venue_aliases(text) to nbq_admin;
+
+insert into schema_migrations(version) values ('20261203_admin_venue_alias') on conflict do nothing;
+insert into schema_migrations(version) values ('20261202_login_lost_event') on conflict do nothing;
+insert into schema_migrations(version) values ('20261203_a2hs_events') on conflict do nothing;
 -- 场边话题新版（26 个）是配置数据，只在已有的库里用迁移发布成第 2 版；新库先保持第 1 版（测试 / 对照靠它），要用时在后台发布或执行该迁移
 insert into schema_migrations(version) values ('20261202_sb_topics_v2') on conflict do nothing;

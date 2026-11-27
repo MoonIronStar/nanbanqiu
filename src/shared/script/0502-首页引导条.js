@@ -34,7 +34,7 @@ function nbqIntroDone(by){
   if(NBQ_INTRO.state!=='show')return;NBQ_INTRO.state='done';clearTimeout(NBQ_INTRO.t);
   const el=document.getElementById('nbqIntro');if(!el)return;
   if((by==='x'||by==='auto')&&!nbqIntroRM()){const auto=by==='auto';el.classList.add('out');   // 像关灯 / 谢幕：整条渐隐，再向上折叠；球不动
-    setTimeout(()=>el.classList.add('shut'),auto?650:350);setTimeout(()=>el.remove(),auto?1500:1100)}
+    setTimeout(()=>el.classList.add('shut'),auto?260:120);setTimeout(()=>el.remove(),auto?1450:1250)}   // 文字先退、整条稍后渐隐、折叠更晚更慢（三层错开），1s 走完再移除
   else{el.classList.add('shut');setTimeout(()=>el.remove(),750)}}   // 要等折叠动画（.6s）走完再移除，否则移除时剩余高度一下跳掉
 // 球：从右进场，真实弹跳 + 一条连续的减速曲线（没有折角）：
 //   水平：x(t)=205+135·(1-t/T)²，一路自然减速、滚到停；竖直：先自由下落 100，再三次抛物线弹跳（40 → 14.4 → 5.2，恢复系数约 0.6，时长随 √高度），最后一小跳后只滚不弹
@@ -78,7 +78,7 @@ function nbqIntroStart(el){
   el.addEventListener('pointerenter',()=>{NBQ_INTRO.hover=true});el.addEventListener('pointerleave',()=>{NBQ_INTRO.hover=false});
   const go=()=>{if(NBQ_INTRO.state!=='show'||!el.isConnected)return;if(!NBQ_INTRO.force)nbqIntroMark();nbqIntroPlay(el)};   // 页面可见时才开始并记当天额度
   if(document.hidden){const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);go()}};document.addEventListener('visibilitychange',f)}else go()}
-function nbqIntroHTML(){const city=typeof CITY!=='undefined'&&CITY.zh?CITY.zh:'';
+function nbqIntroHTML(){
   return `<section class="nbq-intro" id="nbqIntro" aria-label="南伴球"><div class="ni-wrap"><div class="ni-box">
   <div class="ni-scene" aria-hidden="true"><svg viewBox="0 0 300 170" preserveAspectRatio="xMaxYMid meet"><defs>
    <radialGradient id="niGl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF4C8" stop-opacity=".72"/><stop offset=".5" stop-color="#FFF4C8" stop-opacity=".22"/><stop offset="1" stop-color="#FFF4C8" stop-opacity="0"/></radialGradient>
@@ -97,7 +97,7 @@ function nbqIntroHTML(){const city=typeof CITY!=='undefined'&&CITY.zh?CITY.zh:''
     <g clip-path="url(#niBc)"><g id="niBSpin" fill="none" stroke-linecap="round"><path d="M-12.2 -4.5C-4.5 -1.5 -4.5 6.5 -8 10.3M12.2 4.5C4.5 1.5 4.5 -6.5 8 -10.3" stroke="#5B7400" stroke-opacity=".35" stroke-width="2" transform="translate(.4 .5)"/><path d="M-12.2 -4.5C-4.5 -1.5 -4.5 6.5 -8 10.3M12.2 4.5C4.5 1.5 4.5 -6.5 8 -10.3" stroke="#F7FBE6" stroke-width="1.5"/></g></g>
     <circle r="13" fill="url(#niBs)"/><circle r="13" fill="url(#niBl)" filter="url(#niFz)" opacity=".45"/><ellipse cx="-4.6" cy="-5.6" rx="3.3" ry="1.9" transform="rotate(-35 -4.6 -5.6)" fill="#fff" opacity=".42"/></g></g></g></g></svg></div>
   <button class="ni-x" data-a="introX" aria-label="知道了，关闭"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
-  <div class="ni-txt"><div class="ni-eb" id="niEb">${esc(city)}华人网球约局</div><h2><span class="ni-ln"><span id="niH">挑一场，<em>加入。</em></span></span></h2></div></div></div></section>`}
+  <div class="ni-txt"><div class="ni-eb" id="niEb">附近有局，随时开打</div><h2><span class="ni-ln"><span id="niH">挑一场，<em>加入。</em></span></span></h2></div></div></div></section>`}
 // 两端在渲染首页时调用：here = 现在是不是首页
 function nbqIntroSync(host,here){if(!host)return;const el=host.querySelector('#nbqIntro');
   if(here&&nbqIntroShowing()){if(!el){host.innerHTML=nbqIntroHTML();nbqIntroStart(host.querySelector('#nbqIntro'))}}

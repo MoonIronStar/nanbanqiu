@@ -13,6 +13,7 @@
 .wxg h3{font-size:26px;font-weight:800;line-height:1.25;letter-spacing:.2px}
 .wxg .lead{font-size:15px;line-height:1.6;color:rgba(255,255,255,.72);margin-top:8px}
 .wxg .lead em{font-style:normal;color:var(--lime);font-weight:600}
+.wxg .a2v-l{color:rgba(255,255,255,.72);margin-top:6px}
 .wxg .ntf{margin-top:22px;display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:11px 12px}
 .wxg .ntf .ic{width:36px;height:36px;border-radius:9px;flex:none}
 .wxg .ntf div{flex:1;min-width:0;font-size:13px;line-height:1.4}

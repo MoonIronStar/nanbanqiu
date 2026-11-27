@@ -70,6 +70,7 @@ shared/style/0310-我的UTR.css
 shared/style/0320-球友.css
 shared/style/0330-首页引导条.css
 shared/style/0340-验证码状态.css
+shared/style/0350-微信群入口开关.css
 web/page/0020-页面.html
 shared/page/0010-页面.html
 shared/script/0010-开头.js
@@ -100,6 +101,7 @@ shared/script/0130-API.js
 web/script/0120-API.js
 web/script/0130-渲染.js
 shared/script/0140-渲染.js
+shared/script/0156-输入法统一层.js
 shared/script/0150-约_TA_打球.js
 shared/script/0155-弹层输入框通用规则.js
 web/script/0140-约_TA_打球.js
@@ -107,6 +109,8 @@ shared/script/0160-约_TA_打球.js
 shared/script/0170-固定球局_双打缺几人_常一起打_女生局_新手友好.js
 web/script/0150-固定球局_双打缺几人_常一起打_女生局_新手友好.js
 shared/script/0180-固定球局_双打缺几人_常一起打_女生局_新手友好.js
+shared/script/0185-球场别名.js
+shared/script/0186-球场搜索.js
 shared/script/0190-消息.js
 shared/script/0200-埋点_v2_核心.js
 web/script/0160-埋点_v2_核心.js
@@ -157,6 +161,7 @@ shared/script/0499-我的UTR.js
 shared/script/0500-球友.js
 shared/script/0501-首页引导条_规则.js
 shared/script/0502-首页引导条.js
+shared/script/0503-私人局微信号.js
 web/script/0260-分享球员卡.js
 web/script/0270-事件.js
 web/script/0280-演示.js

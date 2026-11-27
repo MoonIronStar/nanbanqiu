@@ -111,10 +111,11 @@ function renderMine(){
     +(past.length>UI.pastShown?`<div class="sentinel" id="sentinel">更早的球局 · 还有 ${past.length-UI.pastShown} 场</div>`:past.length?`<div class="sentinel" style="border:0">已经到底了 · 共 ${past.length} 场</div>`:'')+commHTML();
   const s=$('#sentinel');if(s&&'IntersectionObserver'in window){const io=new IntersectionObserver(es=>{if(es[0].isIntersecting){io.disconnect();UI.pastShown+=20;renderMine()}},{root:$('#scr-mine'),rootMargin:'300px'});io.observe(s)}
 }
-const loginCTA=(t,ic='i-cal',card)=>`<div class="${card?'pv-card':'empty lgc'}"><span class="pv-ic"><svg width="30" height="30"><use href="#${ic}"/></svg></span><b>${t}</b>手机号验证码登录，30 秒完成<button class="sbtn p" data-a="login">登录 / 注册</button></div>`;
+const loginCTA=(t,ic='i-cal',card)=>`<div class="${card?'pv-card':'empty lgc'}"><span class="pv-ic"><svg width="30" height="30"><use href="#${ic}"/></svg></span><b>${t}</b><button class="sbtn p" data-a="login">登录 / 注册</button></div>`;
 
 /* ---------- 通知 ---------- */
 function pushCardHTML(){if(PUSH.enabled)return'';
+  if((ENV==='safari'||ENV==='wechat')&&typeof a2pGate==='function'&&!a2pGate(ENV==='wechat'?'wx':'notif'))return'';
   // 先让人看到「会收到什么」（App 图标上的红点），再告诉 TA 一步怎么做
   const t=ENV==='wechat'?['换到浏览器，才收得到提醒','微信里收不到申请和通过的通知','怎么换','i-share']:ENV==='safari'?[pnV2()&&!iosPushOk()?'所有球局，一眼看到':'有人申请，马上知道',a2n('放到主屏幕，像 App 一样收提醒',pnV2()&&!iosPushOk()?'比下载 App 更简单，放到桌面，附近的球局一眼看到':'比下载 App 更简单，放到桌面就能收提醒'),a2n('放到主屏幕','放到桌面'),'i-plus']:['有人申请，马上知道','申请、通过、开打前都会提醒你','开启提醒','i-bell'];
   return `<div class="pushcard"><span class="pc-ic"><svg viewBox="0 0 100 100"><use href="#logo"/></svg><i>1</i></span><div><b>${t[0]}</b><p>${t[1]}</p></div><button class="pc-go" data-a="enablePush"><svg><use href="#${t[3]}"/></svg>${t[2]}</button></div>`}

@@ -43,7 +43,7 @@ const FLAG = () => { try { localStorage.setItem('nbq_ff_intro', '1') } catch (_)
     p = await open();
     const st = await p.evaluate(() => ({ me: typeof ME !== 'undefined' && !!ME, txt: (document.getElementById('nbqIntro') || {}).innerText || '' }));
     T(f + ' 第一次来、没登录：显示引导条', await has(p), st);
-    T(f + ' 文案：城市名 + 一句话引导', /墨尔本华人网球约局/.test(st.txt) && /挑一场，加入。/.test(st.txt), st.txt);
+    T(f + ' 文案：小标题 + 一句话引导', /附近有局，随时开打/.test(st.txt) && /挑一场，加入。/.test(st.txt), st.txt);
     if (!W) T(f + ' 引导条在的时候不弹位置授权', !(await locAsk(p)));
     const r0 = await seen(p); T(f + ' 显示时就记下今天这一端的额度', !!r0 && r0.v === 2 && r0.days[SURF] === await today(p) && r0.n === 1 && !r0.days[OTHER], r0);
     await p.click('#nbqIntro [data-a="introX"]'); await p.settle(600);
@@ -91,10 +91,10 @@ const FLAG = () => { try { localStorage.setItem('nbq_ff_intro', '1') } catch (_)
     T(f + ' 另一端今天看过：这一端仍显示', await has(p)); await p.context().close();
     p = await open({ init: seed(3, 1) });
     T(f + ' 旧版 v1 记录：照常显示', await has(p)); const r2 = await seen(p); T(f + ' 旧版 v1 记录：升级成 v2 并保留首次时间', r2 && r2.v === 2 && r2.first > 0 && r2.days[SURF] === await today(p), r2); await p.context().close();
-    // 停留后自动收起（把时间缩到 4%），收起后当天不再出现
-    p = await open({ init: () => { window.__NBQ_INTRO_K = 0.04 } });
+    // 停留后自动收起（把时间缩到 8%），收起后当天不再出现
+    p = await open({ init: () => { window.__NBQ_INTRO_K = 0.08 } });
     T(f + ' 自动收起：先显示', await has(p));
-    await p.settle(2800); T(f + ' 自动收起：停留后消失', !(await has(p))); await p.context().close();
+    await p.settle(3400); T(f + ' 自动收起：停留后消失', !(await has(p))); await p.context().close();
     // 系统开了「减少动态效果」：不播动画，直接显示最终文字
     p = await open({ rm: true });
     const rmv = await p.evaluate(() => { const h = document.getElementById('niH'); return h ? +getComputedStyle(h).opacity : -1 });

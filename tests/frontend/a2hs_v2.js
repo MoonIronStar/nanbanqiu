@@ -31,7 +31,7 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   let t = await s.txt();
   T('① 第一屏：新标题和副标题', /比下载 App 更简单/.test(t) && !/把南伴球放到桌面/.test(t), t.slice(0, 120));
   T('① 第一屏：三个好处（不用下载 / 球友回复 / 不错过球局），不再有「一点就开」', /不用下载/.test(t) && /有人回复，马上提醒/.test(t) && /附近球局，一眼看到/.test(t) && !/一点就开/.test(t), t);
-  T('① 第一屏：主按钮「放到桌面」，下面是「以后再说」；没有旧的三行步骤，用的是真图标', await s.pg.evaluate(() => !!document.querySelector('[data-a="a2hsNext"]') && !!document.querySelector('[data-a="close"]') && !document.querySelector('.a2s') && document.querySelector('.a2v-ic').getAttribute('src') === '/icons/icon-180.png'));
+  T('① 第一屏：主按钮「放到桌面」，下面是「以后再说」；没有旧的三行步骤，用的是真图标', await s.pg.evaluate(() => !!document.querySelector('[data-a="a2hsNext"]') && !!document.querySelector('[data-a="a2hsLater"]') && !document.querySelector('.a2s') && document.querySelector('.a2v-ic').getAttribute('src') === '/icons/icon-180.png'));
   T('⑤ 打开时埋点 a2hs_open 一次、hoGuide 调用一次', await s.pg.evaluate(() => window.__tr.filter(x => x === 'a2hs_open').length === 1 && window.__hg === 1), await s.pg.evaluate(() => [window.__tr, window.__hg]));
   await s.click('[data-a="a2hsNext"]'); t = await s.txt();
   T('① 第二屏：「三步，放到桌面」，三个步骤文字、演示；没有「我已添加」按钮', /三步，放到桌面/.test(t) && /点「≡」，选「分享」/.test(t) && /往上滑，点「添加到主屏幕」/.test(t) && /点右上角的「添加」/.test(t) && !/我已添加/.test(t) && await s.pg.evaluate(() => !!document.querySelector('.a2d') && document.querySelectorAll('.a2v-c li').length === 3 && !document.querySelector('.a2v-c ~ .btn, .a2d ~ .btn')), t);
@@ -74,7 +74,7 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   T('① 没有脚本错误', s.errs.length === 0, s.errs); await s.ctx.close();
 
   // ③ 「以后再说」不记「我已添加」
-  s = await mk(UAS.ios_safari, true); await s.open(); await s.click('[data-a="close"]');
+  s = await mk(UAS.ios_safari, true); await s.open(); await s.click('[data-a="a2hsLater"]');
   T('③ 点「以后再说」：弹层收起，不记「我已添加」', await s.pg.evaluate(() => !localStorage.getItem('nbq_a2hs_ok') && !document.querySelector('#sheet').classList.contains('show')));
   await s.ctx.close();
 
@@ -97,6 +97,31 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   const st = async i => { await s.click(`.a2v-c li[data-i="${i}"]`); return s.pg.evaluate(() => { const g = (q, k) => getComputedStyle(document.querySelector(q))[k]; return { step: document.querySelector('.a2d').dataset.step, pop: g('.a2d-pop', 'opacity'), shs: g('.a2d-shs', 'transform'), dlg: g('.a2d-dlg', 'transform'), cur: [...document.querySelectorAll('.a2v-c li')].map(x => x.classList.contains('cur')) } }) };
   const s1 = await st(1), s2 = await st(2), s0 = await st(0);
   T('⑥ 减少动态效果：点第 2 条 → 分享面板出现、菜单收起；点第 3 条 → 「添加到主屏幕」页出现；点第 1 条回到菜单（三步都看得到）', s1.step === '1' && s1.pop === '0' && s1.shs === 'none' && JSON.stringify(s1.cur) === '[false,true,false]' && s2.step === '2' && s2.dlg === 'none' && JSON.stringify(s2.cur) === '[false,false,true]' && s0.step === '0' && s0.pop === '1' && s0.shs !== 'none', [s1, s2, s0]);
+  const rm2 = await s.pg.evaluate(() => ({ ring: getComputedStyle(document.querySelector('.a2d-mb'), '::after').opacity, hint: getComputedStyle(document.querySelector('.a2v-rm')).display }));
+  T('⑥ 减少动态效果：第一步静态也圈出「≡」，并提示「点上面的步骤」', rm2.ring === '1' && rm2.hint === 'block', rm2);
+  await s.ctx.close();
+  // ⑥ 弹层收起后演示动画必须暂停（无限循环的动画留在屏外会一直耗电）；正常模式不显示点步骤的提示
+  s = await mk(UAS.ios_safari, true); await s.open(); await s.click('[data-a="a2hsNext"]');
+  const run = () => s.pg.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#sheet')).length);
+  const on = await run(); await s.pg.evaluate(() => closeSheet()); await s.pg.waitForTimeout(500); const off = await run();
+  const hint = await s.pg.evaluate(() => { openA2HS(); a2hsNav(1); return getComputedStyle(document.querySelector('.a2v-rm')).display });
+  T('⑥ 弹层收起后演示动画全部暂停；重新打开又在动；正常模式不显示「点上面的步骤」', on > 0 && off === 0 && hint === 'none' && await (async () => { await s.pg.waitForTimeout(400); return (await run()) > 0 })(), { on, off, hint });
+  await s.ctx.close();
+
+  // ⑤ 登录前拦截的埋点与出口：a2hs_open / a2hs_go / a2hs_back 带 via；「先在浏览器里用 / 登录」之后的 login_open 带 gate:skip（不新增事件名，免迁移）
+  s = await mk(UAS.ios_safari, true); await s.pg.evaluate(() => { window.__tp = []; const o = track; track = function (n, p) { window.__tp.push([n, p]); return o.apply(this, arguments) } });
+  const ev = n => s.pg.evaluate(n => window.__tp.filter(x => x[0] === n).map(x => x[1]), n);
+  await s.pg.evaluate(() => openA2HS(true)); await s.pg.waitForTimeout(300); await s.click('[data-a="a2hsNext"]');
+  const howTxt = await s.txt(); await s.pg.evaluate(() => a2hsScreen('go')); const goTxt = await s.txt();
+  const gSkip = await s.pg.evaluate(() => !!document.querySelector('#sheet [data-a="authAnyway"]'));
+  await s.click('[data-a="authAnyway"]'); await s.pg.waitForTimeout(300);
+  const lo = await ev('login_open'), op = await ev('a2hs_open'), go = await ev('a2hs_go'), bk = await ev('a2hs_back');
+  T('⑤ 登录前拦截：a2hs_open / a2hs_go / a2hs_back 都带 via=gate；跳过后的 login_open 带 gate=skip', op.length === 1 && op[0].via === 'gate' && go[0] && go[0].via === 'gate' && bk[0] && bk[0].via === 'gate' && lo.length === 1 && lo[0].gate === 'skip', { op, go, bk, lo });
+  T('⑤ 「怎么做」屏有「看不到≡」兜底提示；拦截流程的「放好了吗」屏有「先在浏览器里登录」出口', /看不到「≡」？点屏幕底部的「分享」/.test(howTxt) && gSkip && /先在浏览器里登录/.test(goTxt), { howTxt, goTxt });
+  await s.pg.evaluate(() => { closeSheet(); openAuth(null, '测试') }); await s.pg.waitForTimeout(300);
+  T('⑤ 之后普通打开登录：login_open 不带 gate（标记读完即清）', (await ev('login_open')).length === 2 && (await ev('login_open'))[1].gate === undefined, await ev('login_open'));
+  await s.pg.evaluate(() => { closeSheet(); window.__tp.length = 0; openA2HS(); a2hsScreen('go') }); await s.pg.waitForTimeout(300);
+  T('⑤ 非拦截入口：via=other，「放好了吗」屏没有「先在浏览器里登录」', (await ev('a2hs_open'))[0].via === 'other' && (await ev('a2hs_back'))[0].via === 'other' && !/先在浏览器里登录/.test(await s.txt()), { o: await ev('a2hs_open'), b: await ev('a2hs_back') });
   await s.ctx.close();
 
   // ⑦ 小屏不横向溢出

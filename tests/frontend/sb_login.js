@@ -76,6 +76,54 @@ const SB = 'https://abc.supabase.co';
     await pg.reload(); await pg.settle(300); await cfg(); await pg.evaluate(() => sbaRestore()); await pg.settle(600);
     T(tag('登录态过期且续期被拒：不自动登录，本机清掉'), await meName() === null && await pg.evaluate(() => localStorage.getItem('nbq_sb')) === null);
     T(tag('没有页面报错'), errs.length === 0, errs);
+    // ⑤ 多标签刷新锁（#732 2-6）：同一浏览器两个标签、假认证服务端有「令牌轮换 + 重用宽限（这里 1.5 秒，真实是 10 秒）超过就撤销整条会话」；B 的请求晚 2.5 秒到
+    //    开关关（正式站默认）= 现状，B 被判重放、会话撤销；开关开（localStorage nbq_ff_loginsafe=1）= 只刷新一次，两个标签都保持登录
+    for (const on of [false, true]) {
+      const c2 = await b.newContext({ viewport: { width: 390, height: 844 } }), S2 = 'https://lock.supabase.co', srv = { cur: 'RT0', prev: null, at: 0, n: 0, revoked: false, calls: 0 };
+      await c2.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) }));
+      await c2.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await c2.route('https://basemaps.cartocdn.com/**', r => r.abort());
+      await c2.route(S2 + '/**', async r => { const page = r.request().frame().page(); if (page.__slow) await new Promise(k => setTimeout(k, 2500));
+        srv.calls++; const rt = JSON.parse(r.request().postData()).refresh_token; let x;
+        if (srv.revoked) x = { s: 400, d: { error_code: 'refresh_token_not_found' } };
+        else if (rt === srv.cur) { srv.prev = rt; srv.at = Date.now(); srv.cur = 'RT' + (++srv.n); x = { s: 200, d: { access_token: 'AT' + srv.n, refresh_token: srv.cur, expires_in: 3600, user: { id: 'u-lock' } } } }
+        else if (rt === srv.prev && Date.now() - srv.at <= 1500) x = { s: 200, d: { access_token: 'AT' + srv.n, refresh_token: srv.cur, expires_in: 3600, user: { id: 'u-lock' } } };
+        else { srv.revoked = true; x = { s: 400, d: { error_code: 'refresh_token_already_used' } } }
+        r.fulfill({ status: x.s, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(x.d) }) });
+      const pa = await c2.newPage(), pb = await c2.newPage(), e2 = []; pa.on('pageerror', e => e2.push(e.message)); pb.on('pageerror', e => e2.push(e.message));
+      await pa.goto('https://nanbanqiu.test/'); await pa.evaluate(flag => { if (flag) localStorage.setItem('nbq_ff_loginsafe', '1'); localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT0', refresh_token: 'RT0', expires_at: Math.floor(Date.now() / 1000) + 20, uid: 'u-lock', phone: '61412345678' })) }, on);   // 过期时间用页面自己的时钟（测试预加载把页面时间固定了）
+      await pa.reload(); await pb.goto('https://nanbanqiu.test/'); pb.__slow = true;
+      for (const p of [pa, pb]) await p.evaluate(u => { SB_CFG.url = u; SB_CFG.key = 'sb_publishable_test' }, S2);
+      const flagOn = await pb.evaluate(() => nbqLoginSafe());
+      const [ra, rb] = await Promise.all([pa.evaluate(() => SBA.fresh().then(s => s && s.refresh_token)), pb.evaluate(() => SBA.fresh().then(s => s && s.refresh_token))]);
+      const left = await pa.evaluate(() => { const v = localStorage.getItem('nbq_sb'); return v && JSON.parse(v).refresh_token });
+      if (!on) T(tag('刷新锁开关关（现状）：不进锁；B 晚到被判重放，整条会话撤销、本机登录被清'), flagOn === false && srv.revoked === true && left === null, { flagOn, srv, ra, rb, left });
+      else T(tag('刷新锁开关开：两个标签只向服务端刷新 1 次，会话没撤销，都拿到同一个新令牌，存储是新令牌'), flagOn === true && srv.calls === 1 && srv.revoked === false && ra === 'RT1' && rb === 'RT1' && left === 'RT1', { flagOn, srv, ra, rb, left });
+      T(tag('刷新锁：没有页面报错'), e2.length === 0, e2); await c2.close() }
+    // ⑥ 登录丢失事件 login_lost（#732 2-5）：开关开（nbq_ff_loginsafe=1）的设备上，丢失记原因码、不带账号标识；主动退出不算；开关关不记也不写标记
+    {
+      const c3 = await b.newContext({ viewport: { width: 390, height: 844 } }), S3 = 'https://lost.supabase.co'; await c3.addInitScript(() => { window.AN_LOG = [] });
+      await c3.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) }));
+      await c3.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await c3.route('https://basemaps.cartocdn.com/**', r => r.abort());
+      await c3.route(S3 + '/**', r => r.fulfill({ status: 400, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ error_code: 'refresh_token_already_used' }) }));
+      const q = await c3.newPage(), e3 = []; q.on('pageerror', e => e3.push(e.message));
+      const sess = exp => JSON.stringify({ access_token: 'A', refresh_token: 'R', expires_at: exp, uid: 'u-lost', phone: '61412345678' });
+      const boot = async (flag, store) => { await q.goto('https://nanbanqiu.test/'); await q.evaluate(([flag, store]) => { localStorage.clear(); if (flag) localStorage.setItem('nbq_ff_loginsafe', '1'); for (const [k, v] of Object.entries(store)) localStorage.setItem(k, v === '@far' ? JSON.stringify({ access_token: 'A', refresh_token: 'R', expires_at: Math.floor(Date.now() / 1000) + 7200, uid: 'u-lost', phone: '' }) : v) }, [flag, store]); await q.reload(); await q.settle(300) };
+      const lost = () => q.evaluate(() => window.AN_LOG.filter(e => e.ev === 'login_lost').map(e => e.props)), had = () => q.evaluate(() => localStorage.getItem('nbq_had_session'));
+      await boot(true, { nbq_sb: '@far' }); T(tag('login_lost：有效登录 → 写标记、不记事件'), await had() === '1' && (await lost()).length === 0);
+      await q.evaluate(() => { localStorage.removeItem('nbq_sb'); localStorage.setItem('nbq_intro', '1') }); await q.reload(); await q.settle(300);
+      let l = await lost(); T(tag('login_lost：标记在、nbq_sb 没了、别的 nbq_ 键还在 → partial_clear，且标记清掉'), l.length === 1 && l[0].reason === 'partial_clear' && Object.keys(l[0]).join() === 'reason' && await had() === null, l);
+      await q.reload(); await q.settle(300); T(tag('login_lost：同一次丢失不重复记'), (await lost()).length === 0);   // 重载后 AN_LOG 是新页面的，没有第二次
+      await boot(true, { nbq_sb: '@far' }); await q.evaluate(() => { localStorage.setItem('nbq_sb', '{坏掉') }); await q.reload(); await q.settle(300);
+      l = await lost(); T(tag('login_lost：nbq_sb 在但读不了 → parse'), l.length === 1 && l[0].reason === 'parse', l);
+      await boot(true, { nbq_sb: '@far' }); await q.evaluate(u => { SB_CFG.url = u; SB_CFG.key = 'k'; sbaLogout() }, S3); await q.settle(200); await q.reload(); await q.settle(300);
+      T(tag('login_lost：主动退出不算丢失（标记清掉，之后不记）'), (await lost()).length === 0 && await had() === null);
+      await boot(true, { nbq_sb: '@far' }); await q.evaluate(s => { SB_CFG.url = s; SB_CFG.key = 'k'; const v = JSON.parse(localStorage.getItem('nbq_sb')); v.expires_at = 1; localStorage.setItem('nbq_sb', JSON.stringify(v)) }, S3);
+      await q.evaluate(() => SBA.fresh()); l = await lost();
+      T(tag('login_lost：续期被服务端拒 → revoked，登录清掉，标记清掉'), l.length === 1 && l[0].reason === 'revoked' && await q.evaluate(() => localStorage.getItem('nbq_sb')) === null && await had() === null, l);
+      await boot(false, { nbq_sb: '@far' }); T(tag('login_lost：开关关 → 不写标记'), await had() === null);
+      await q.evaluate(() => { localStorage.removeItem('nbq_sb'); localStorage.setItem('nbq_had_session', '1'); localStorage.setItem('nbq_intro', '1') }); await q.reload(); await q.settle(300);
+      T(tag('login_lost：开关关 → 即使有标记也不记事件'), (await lost()).length === 0);
+      T(tag('login_lost：没有页面报错'), e3.length === 0, e3); await c3.close() }
     await ctx.close();
   }
   await b.close(); console.log(`sb_login: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

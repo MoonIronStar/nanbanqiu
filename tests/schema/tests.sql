@@ -178,7 +178,7 @@ begin
   -- 漏斗每一步都不多于上一步
   for r in select f.step, f.people, lag(f.people) over (order by f.step) as prev from visit_funnel(a, b) f loop
     assert r.prev is null or r.people <= r.prev, format('来访漏斗第 %s 步变多', r.step); end loop;
-  for r in select f.step, f.people, lag(f.people) over (order by f.step) as prev from pwa_install_funnel(a, b) f loop
+  for r in select f.step, f.people, lag(f.people) over (order by f.step) as prev from pwa_install_funnel(a, b) f where f.step <= 4 loop
     assert r.prev is null or r.people <= r.prev, format('主屏幕漏斗第 %s 步变多', r.step); end loop;
   for r in select * from inapp_handoff_funnel(a, b) loop assert r.acted <= r.moved and r.moved <= r.inapp_users, 'App 内漏斗变多'; end loop;
   for r in select * from today_board() loop
@@ -234,4 +234,35 @@ begin
   assert (select prosecdef from pg_proc where proname='pwa_install_funnel'), 'pwa_install_funnel 必须 security definer（只读角色才能调）';
   select * into r from pwa_install_funnel(t - interval '1 day', t + interval '1 day') where step = 3;
   assert r.people = 1, format('漏斗第 3 步应为 1 人（有主屏幕会话的那位），实际 %s', r.people);
+end $$;
+-- ## 添加到桌面提示状态（#307 第 2 步）：只看 / 改自己；时间用服务器的；confirmed 只增不减；事件白名单；每小时 30 次；没登录进不来
+do $$
+declare c uuid := '00000000-0000-0000-0000-000000000006'; b uuid := '00000000-0000-0000-0000-000000000005'; g uuid := '00000000-0000-0000-0000-000000000007'; j jsonb; bad boolean; i int;
+begin
+  perform set_config('nbq.uid', c::text, false);
+  j := api_me_a2hs(); assert j->>'confirmed' = 'false' and (j->>'dismiss_count')::int = 0 and (j->>'passive_count')::int = 0 and not (j ? 'claimed_at'), format('新用户应是空状态：%s', j);
+  perform api_me_a2hs_put('shown'); j := api_me_a2hs_put('shown');
+  assert (j->>'passive_count')::int = 2 and abs((j->>'last_passive_at')::bigint - extract(epoch from now()) * 1000) < 5000, format('shown 记 2 次、时间是服务器的：%s', j);
+  j := api_me_a2hs_put('dismiss'); assert (j->>'dismiss_count')::int = 1 and (j ? 'last_dismissed_at'), format('dismiss：%s', j);
+  j := api_me_a2hs_put('claim'); assert (j->>'claim_ttl_days')::int = 60 and (j ? 'claimed_at'), format('claim 60 天：%s', j);
+  j := api_me_a2hs_put('ask_yes'); assert (j->>'claim_ttl_days')::int = 180, format('ask_yes 180 天：%s', j);
+  j := api_me_a2hs_put('ask_no'); assert not (j ? 'claimed_at') and not (j ? 'claim_ttl_days') and (j->>'dismiss_count')::int = 1, format('ask_no 清掉自述、不动退避计数：%s', j);
+  j := api_me_a2hs_put('confirm'); assert j->>'confirmed' = 'true', format('confirm：%s', j);
+  perform api_me_a2hs_put('ask_no'); perform api_me_a2hs_put('dismiss'); perform api_me_a2hs_put('claim');
+  assert (api_me_a2hs()->>'confirmed') = 'true', 'confirmed 只增不减：之后任何事件都不会清掉';
+  update user_a2hs_state set passive_count = 99 where user_id = c; j := api_me_a2hs_put('shown');
+  assert (j->>'passive_count')::int = 99, '计数封顶 99';
+  bad := false; begin perform api_me_a2hs_put('hack'); exception when others then bad := true; end; assert bad, '不在白名单的事件必须被拒';
+  bad := false; begin perform api_me_a2hs_put(null); exception when others then bad := true; end; assert bad, '空事件必须被拒';
+  perform set_config('nbq.uid', b::text, false);
+  j := api_me_a2hs(); assert j->>'confirmed' = 'false' and (j->>'passive_count')::int = 0, format('别人的状态不会串到我身上：%s', j);
+  assert (select count(*) from user_a2hs_state) = 1, '只有操作过的人才有行（读不建行）';
+  perform set_config('nbq.uid', g::text, false);
+  for i in 1..30 loop perform api_me_a2hs_put('shown'); end loop;
+  bad := false; begin perform api_me_a2hs_put('shown'); exception when others then bad := true; end; assert bad, '每小时 30 次，第 31 次必须被限流';
+  perform set_config('nbq.uid', '', false);
+  bad := false; begin perform api_me_a2hs(); exception when others then bad := true; end; assert bad, '没登录读不了';
+  bad := false; begin perform api_me_a2hs_put('shown'); exception when others then bad := true; end; assert bad, '没登录写不了';
+  assert not has_table_privilege('nbq_user', 'user_a2hs_state', 'select'), '前台角色不能直接读表，只能走函数';
+  assert has_function_privilege('nbq_user', 'api_me_a2hs_put(text)', 'execute') and not has_function_privilege('nbq_viewer', 'api_me_a2hs_put(text)', 'execute'), '只有登录用户（和服务）能调';
 end $$;

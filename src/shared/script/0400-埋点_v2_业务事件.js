@@ -60,7 +60,8 @@ function trig(next,why){if(AN.trig)return AN.trig;const el=Date.now()-(AN.clickT
 function AN_WHY_TRIG(w){w=String(w||'');return/聊天/.test(w)?'chat':/性别/.test(w)?'create':/设置/.test(w)?'settings':/举报/.test(w)?'report':/约 TA/.test(w)?'invite':/球局/.test(w)&&/查看/.test(w)?'link':/球员卡/.test(w)?'card':'other'}
 wrap('openAuth',o=>function(next,why){
   if(document.getElementById('otp')&&AUTH&&AN.login)return o.call(this,AUTH.next,AN.login.why);   // 验证码页「修改手机号」：还是同一次登录
-  AN.login={trigger:trig(next,why),why};AN.clickEl=null;AN.lg={n:0};const r=o.apply(this,arguments);track('login_open',{trigger:AN.login.trigger});anOverlay('login');return r});
+  AN.login={trigger:trig(next,why),why};AN.clickEl=null;AN.lg={n:0};const r=o.apply(this,arguments);const gs=typeof A2P_GATE_SKIP!=='undefined'&&A2P_GATE_SKIP;if(gs)A2P_GATE_SKIP=false;   // 登录前「添加到桌面」拦截点了「先在浏览器里用」：登录漏斗里能分出这批人
+  track('login_open',gs?{trigger:AN.login.trigger,gate:'skip'}:{trigger:AN.login.trigger});anOverlay('login');return r});
 // 登录漏斗（#297）：发送结果 / 验证结果 / 重发 / 放弃。不记手机号；原因用固定枚举（不用自由文本）。
 //   真实登录由 0490 的 sbaSendThen / sbaOtpDone 在拿到结果时调用；演示登录（没配 Supabase）没有失败，沿用下面两个 wrap（发码 = 打开验证码页，验证 = 打开资料页）
 const AN_SEND_RSN={otp_too_fast:'rate_limited',rate_limited:'rate_limited',sms_failed:'provider_error',sms_paused:'paused',network:'network'};
@@ -216,7 +217,7 @@ wrap('enablePush',o=>function(){const env=AENV.env;
   const rp=Notification.requestPermission;let asked=false;
   try{Notification.requestPermission=function(){asked=true;const p=rp.apply(Notification,arguments);Promise.resolve(p).then(x=>track('push_enable',{result:x==='granted'?'granted':'denied',env,from:window.PUSH_FROM||'card'}),()=>track('push_enable',{result:'denied',env,from:window.PUSH_FROM||'card'}));return p};
     return o.apply(this,arguments)}finally{Notification.requestPermission=rp;if(!asked)track('push_enable',{result:'unsupported',env,from:window.PUSH_FROM||'card'})}});
-['openA2HS','openWxGuide'].forEach(n=>wrap(n,o=>function(){const r=o.apply(this,arguments);track('a2hs_open',{env:AENV.env});return r}));
+['openA2HS','openWxGuide'].forEach(n=>wrap(n,o=>function(){const r=o.apply(this,arguments);track('a2hs_open',{env:AENV.env,via:n==='openA2HS'&&arguments[0]===true?'gate':'other'});return r}));
 addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-em]');if(!b||!me())return;const k=b.dataset.em;
   if(k==='save'){const v=((document.getElementById('emkIn')||{}).value||'').trim();if(emOK(v))track('email_settings_save',{on:true})}
   if(k==='setSave'){const v=((document.getElementById('emSet')||{}).value||'').trim();if(!v||emOK(v))track('email_settings_save',{on:!!v})}

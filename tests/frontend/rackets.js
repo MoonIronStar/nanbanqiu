@@ -75,15 +75,49 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
     T(tag('读入后页面：主力 Speed/Head（老行回退旧列）+ 空槽'), await until(async () => await tiles() === '*Speed/Head +'), await tiles());
     T(tag('只有一组行：第一行「主力」、末尾一行「添加球拍」；没有头像框，没有昵称'), await pg.evaluate(() => document.querySelectorAll('.rk .rk-row').length === 2 && !!document.querySelector('.rk .rk-row .rk-main') && document.querySelectorAll('.rk .rk-add').length === 1 && !document.querySelector('.rk .rk-av')));
 
-    // —— 添加：两步列表（品牌 → 系列），点到系列就保存；没有保存按钮、没有昵称、没有说明句
+    // —— 添加：一屏选完（品牌 chips + 系列 chips），点到系列就保存；没有保存按钮、没有昵称、没有说明句
     await open(1); const g0 = S.libGets;
-    T(tag('点空槽 → 品牌列表：搜索框 + 4 个品牌 + 其他品牌；没有昵称 / 保存 / 说明句'), await pg.evaluate(() => !!document.querySelector('.rk-pk #rkQ') && document.querySelectorAll('#rkLs [data-a="rkBrand"]').length === 4 && !!document.querySelector('#rkLs [data-a="rkOther"]') && !document.querySelector('#rkNick') && !document.querySelector('[data-a="rkSave"]') && !/所有球友可见|选品牌和系列/.test(document.querySelector('.rk-pk').textContent)));
+    T(tag('点空槽 → 一屏：搜索框 + 4 个品牌 chips + 其他品牌；默认选中第一个品牌并直接显示它的系列；没有昵称 / 保存 / 说明句'), await pg.evaluate(() => !!document.querySelector('.rk-pk #rkQ') && document.querySelectorAll('#rkBr [data-a="rkBrand"]').length === 4 && !!document.querySelector('#rkBr [data-a="rkOther"]') && document.querySelector('#rkBr [data-a="rkBrand"]').getAttribute('aria-pressed') === 'true' && document.querySelectorAll('#rkLs [data-a="rkSeries"]').length === 3 && !document.querySelector('[data-a="rkBack"]') && !document.querySelector('#rkNick') && !document.querySelector('[data-a="rkSave"]') && !/所有球友可见|选品牌和系列/.test(document.querySelector('.rk-pk').textContent)));
+    if (!W) {   // 手机端：贴屏幕上方的浮卡（输入框始终在键盘上方，不靠 visualViewport 对位）。键盘是模拟的（.kb + --vvh），真机仍要看
+      T(tag('贴上方浮卡：选拍弹层是 .sheet.top，没有把手'), await pg.evaluate(() => { const s = document.getElementById('sheet'); return s.classList.contains('top') && s.classList.contains('show') && getComputedStyle(s.querySelector('.grab')).display === 'none' }));
+      const kb = await pg.evaluate(() => { const d = document.querySelector('.device'); d.classList.add('kb'); d.style.setProperty('--vvh', '508px'); return new Promise(r => setTimeout(() => { const s = document.getElementById('sheet').getBoundingClientRect(), q = document.getElementById('rkQ').getBoundingClientRect(), dv = d.getBoundingClientRect(); r({ sb: s.bottom, st: s.top, qt: q.top, qb: q.bottom, dt: dv.top, dh: dv.height }) }, 450)) });
+      T(tag('模拟键盘（可视区 508px）：弹层整块在可视区内、搜索框在键盘上方、外壳顶 = 0（没有顶部空区）'), kb.sb <= 508 && kb.st >= 0 && kb.qb <= 508 && kb.qt >= 0 && kb.dt === 0 && kb.dh === 508, kb);
+      await pg.evaluate(() => { const d = document.querySelector('.device'); d.classList.remove('kb'); d.style.removeProperty('--vvh') }); await pg.settle(450);
+    }
     T(tag('搜索框 16px（iOS 不放大）'), W || await pg.evaluate(() => parseFloat(getComputedStyle(document.getElementById('rkQ')).fontSize) >= 16));
     T(tag('品牌名当文字显示（无 img、脚本没执行）'), await pg.evaluate(() => !document.querySelector('.rk-pk img') && window.__rkx === undefined));
     await tap('[data-a="rkBrand"][data-b="Wilson"]'); await pg.settle(100);
-    T(tag('Wilson 的系列：Blade / Pro Staff / 其他系列；有返回'), await txt('#sheet .rk-ls [data-a="rkSeries"], #modal .rk-ls [data-a="rkSeries"]') === 'Blade|Pro Staff|其他系列' && await pg.evaluate(() => !!document.querySelector('.rk-pk [data-a="rkBack"]') && document.querySelector('.rk-tt').textContent === 'Wilson'), await txt('.rk-ls [data-a="rkSeries"]'));
-    await tap('[data-a="rkBack"]'); await pg.settle(100);
-    T(tag('返回 → 回到品牌列表'), await pg.evaluate(() => document.querySelectorAll('#rkLs [data-a="rkBrand"]').length === 4));
+    T(tag('点 Wilson：同一屏换成 Blade / Pro Staff / 其他系列；Wilson 高亮；没有返回键、标题不变'), await txt('#rkLs [data-a="rkSeries"]') === 'Blade|Pro Staff|其他系列' && await pg.evaluate(() => document.querySelector('#rkBr [data-b="Wilson"]').getAttribute('aria-pressed') === 'true' && !document.querySelector('.rk-pk [data-a="rkBack"]') && document.querySelector('.rk-tt').textContent === '添加球拍'), await txt('#rkLs [data-a="rkSeries"]'));
+    // —— 流畅度（11-27 真机反馈卡顿）：切品牌只改高亮和系列，不重建品牌行；拼音没确认前不重画结果；确认后才搜
+    await pg.evaluate(() => { document.getElementById('rkBr').__m = 1; document.querySelector('.rk-pk').__m = 1 });
+    await tap('[data-a="rkBrand"][data-b="Head"]'); await pg.settle(100);
+    T(tag('流畅：切品牌不重建品牌行和弹层（节点还是原来那个），高亮跟着走'), await pg.evaluate(() => document.getElementById('rkBr').__m === 1 && document.querySelector('.rk-pk').__m === 1 && document.querySelector('#rkBr [data-b="Head"]').getAttribute('aria-pressed') === 'true' && document.querySelector('#rkBr [data-b="Wilson"]').getAttribute('aria-pressed') === 'false' && document.querySelectorAll('#rkBr .on').length === 1));
+    await tap('[data-a="rkBrand"][data-b="Wilson"]'); await pg.settle(100);
+    await pg.evaluate(() => { const q = document.getElementById('rkQ'); q.focus(); q.value = 'ra'; q.dispatchEvent(new CompositionEvent('compositionstart')); q.dispatchEvent(new InputEvent('input', { isComposing: true })); window.__rkBd = document.getElementById('rkBd').innerHTML });
+    await pg.settle(60);
+    T(tag('输入法：拼音还没确认（isComposing）→ 不搜、不重画（品牌行还在）'), await pg.evaluate(() => !!document.getElementById('rkBr') && document.getElementById('rkBd').innerHTML === window.__rkBd));
+    await pg.evaluate(() => { const q = document.getElementById('rkQ'); q.value = 'radical'; q.dispatchEvent(new CompositionEvent('compositionend')) });
+    await pg.settle(80);
+    T(tag('输入法：确认后才搜，出「Head Radical」行'), await txt('#rkLs [data-a="rkSeries"]') === 'Head Radical');
+    await pg.evaluate(() => { const q = document.getElementById('rkQ'); q.value = 'radical'; document.getElementById('rkLs').__m = 1; q.dispatchEvent(new InputEvent('input')) });
+    await pg.settle(60);
+    T(tag('流畅：搜索词没变（重复的 input 事件）→ 不重画结果'), await pg.evaluate(() => document.getElementById('rkLs').__m === 1));
+    await pg.evaluate(() => { const q = document.getElementById('rkQ'); q.value = ''; q.dispatchEvent(new InputEvent('input')) });
+    await pg.settle(80);
+    T(tag('清空搜索 → 品牌行和系列回来，弹层节点没换'), await pg.evaluate(() => document.querySelector('.rk-pk').__m === 1 && !!document.getElementById('rkBr') && document.querySelectorAll('#rkBr [data-a="rkBrand"]').length === 4));
+    await tap('[data-a="rkBrand"][data-b="Wilson"]'); await pg.settle(100);
+    await tap('[data-a="rkBrand"][data-b="Head"]'); await pg.settle(100);
+    T(tag('再点 Head：系列换成 Speed（已在包里）/ Radical / 其他系列，不换屏'), await txt('#rkLs [data-a="rkSeries"]') === 'Speed已在包里|Radical|其他系列');
+    {   // 真输入法（CDP imeSetComposition：真的 compositionstart / update / input(isComposing) / compositionend）。Chromium 里最后一次 input 仍带 isComposing，先于 compositionend
+      const cd = await pg.context().newCDPSession(pg);
+      await pg.evaluate(() => { document.getElementById('rkBr').__m = 1; document.getElementById('rkQ').focus() });
+      for (const t of ['ra', 'radi']) await cd.send('Input.imeSetComposition', { text: t, selectionStart: t.length, selectionEnd: t.length });
+      await pg.settle(60);
+      T(tag('真输入法：拼音还没确认（ra / radi）→ 品牌行节点还在、没有搜索结果行'), await pg.evaluate(() => document.getElementById('rkBr').__m === 1 && !document.querySelector('#rkLs.rk-ls')));
+      await cd.send('Input.insertText', { text: 'radical' }); await pg.settle(100);
+      T(tag('真输入法：确认后才搜，出「Head Radical」（提交那次 input 不会丢）'), await txt('#rkLs [data-a="rkSeries"]') === 'Head Radical', await txt('#rkLs [data-a="rkSeries"]'));
+      await pg.evaluate(() => { const q = document.getElementById('rkQ'); q.value = ''; q.dispatchEvent(new InputEvent('input')) }); await pg.settle(80);
+    }
     await tap('[data-a="rkBrand"][data-b="Wilson"]'); await pg.settle(100);
     const n0 = putN(); await tap('[data-a="rkSeries"][data-s="Blade"]'); await until(async () => (await tiles()).includes('Blade'));
     T(tag('添加：点到系列就保存，PUT 整组（老行旧形状，新的发 brand_id / series_id）'), same(lastPut(), { rackets: [{ brand: 'Head', series: 'Speed' }, { brand_id: U(2), series_id: U(4) }] }) && putN() === n0 + 1, lastPut());
@@ -119,9 +153,7 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
     await tap('.rk [data-a="rkSlot"][data-i="2"]'); await pg.settle(200); await tap('[data-a="rkEdit"]'); await pg.settle(300);
     T(tag('编辑：直接停在「Wilson · 其他系列」，带出文字'), await pg.evaluate(() => document.querySelector('.rk-tt').textContent === 'Wilson · 其他系列' && document.getElementById('rkName').value === 'Pro Staff 97'));
     await tap('[data-a="rkBack"]'); await pg.settle(100);
-    T(tag('返回 → Wilson 系列列表（其他系列没有勾）→ 再返回 → 品牌列表'), await pg.evaluate(() => !!document.querySelector('.rk-tt') && document.querySelector('.rk-tt').textContent === 'Wilson' && !document.querySelector('.rk-ck')));
-    await tap('[data-a="rkBack"]'); await pg.settle(100);
-    T(tag('品牌列表'), await pg.evaluate(() => document.querySelectorAll('#rkLs [data-a="rkBrand"]').length === 4));
+    T(tag('返回 → 回到一屏：标题「编辑球拍」，Wilson 高亮，系列里没有选中的（手写的不在库里）'), await pg.evaluate(() => document.querySelector('.rk-tt').textContent === '编辑球拍' && document.querySelector('#rkBr [data-b="Wilson"]').getAttribute('aria-pressed') === 'true' && !document.querySelector('#rkLs .rk-ch.on')));
     await tap('[data-a="rkBrand"][data-b="Wilson"]'); await tap('[data-a="rkSeries"][data-s="其他系列"]'); await pg.settle(200);
     await setIn('rkName', 'Pro Staff 98'); await tap('[data-a="rkSave"]'); await until(async () => (await tiles()).includes('Pro Staff 98'));
     T(tag('编辑：昵称原样带着，其余照新的'), same(lastPut().rackets[2], { brand_id: U(2), other_text: 'Pro Staff 98', nickname: '老伙计' }), lastPut());
@@ -141,7 +173,12 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
     T(tag('删除：清空内存 → 重读 → 还在'), await reread() === '*Speed/Head Blade/Wilson +', await tiles());
 
     // —— 其他品牌：一个输入框，发旧形状 {brand:null, series}
-    await open(2); await tap('#rkLs [data-a="rkOther"]'); await pg.settle(300);
+    await open(2); await pg.evaluate(() => { const k = document.querySelector('.rk-pk'); k.__m = 1; window.__rkH = k.offsetHeight; window.__rkG = (document.querySelector('#sheet .grab') || {}).__m = 1 });
+    await tap('#rkBr [data-a="rkOther"]'); await pg.settle(300);
+    T(tag('流畅：品牌 → 其他品牌 原地换内容：弹层节点不变、把手不重建、高度不变（不上下跳）'), await pg.evaluate(() => { const k = document.querySelector('.rk-pk'); return k.__m === 1 && k.offsetHeight === window.__rkH && (W_ => W_ || !document.querySelector('#sheet .grab') || document.querySelector('#sheet .grab').__m === 1)(!document.querySelector('#sheet')) }), await pg.evaluate(() => [document.querySelector('.rk-pk').__m, document.querySelector('.rk-pk').offsetHeight, window.__rkH]));
+    await tap('[data-a="rkBack"]'); await pg.settle(300);
+    T(tag('流畅：返回 原地换回：弹层节点不变、高度不变'), await pg.evaluate(() => { const k = document.querySelector('.rk-pk'); return k.__m === 1 && k.offsetHeight === window.__rkH && !!document.getElementById('rkBr') }), await pg.evaluate(() => [document.querySelector('.rk-pk').__m, document.querySelector('.rk-pk').offsetHeight, window.__rkH]));
+    await tap('#rkBr [data-a="rkOther"]'); await pg.settle(300);
     T(tag('其他品牌：只有名称输入框 + 完成（灰），没有系列'), await pg.evaluate(() => !!document.getElementById('rkName') && !document.querySelector('[data-a="rkSeries"]') && document.querySelector('.rk-tt').textContent === '其他品牌') && await saveDis());
     await setIn('rkName', 'Diadem Elevate'); await tap('[data-a="rkSave"]'); await until(async () => (await tiles()).includes('Diadem'));
     T(tag('其他品牌：发旧形状 {brand:null, series}'), same(lastPut().rackets[2], { brand: null, series: 'Diadem Elevate' }), lastPut());
@@ -149,7 +186,7 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
 
     // —— 编辑老行：停在 Head 的系列列表，Speed 打了勾；点回 Speed 就升级成新形状
     await tap('.rk [data-a="rkSlot"][data-i="0"]'); await pg.settle(200); await tap('[data-a="rkEdit"]'); await pg.settle(300);
-    T(tag('编辑老行：停在 Head 的系列列表，Speed 打了勾'), await pg.evaluate(() => document.querySelector('.rk-tt').textContent === 'Head' && document.querySelector('.rk-ck').closest('[data-a="rkSeries"]').dataset.s === 'Speed'));
+    T(tag('编辑老行：一屏里 Head 高亮、Speed 选中'), await pg.evaluate(() => document.querySelector('.rk-tt').textContent === '编辑球拍' && document.querySelector('#rkBr [data-b="Head"]').getAttribute('aria-pressed') === 'true' && document.querySelector('#rkLs .rk-ch.on').dataset.s === 'Speed'));
     await tap('[data-a="rkSeries"][data-s="Speed"]'); await until(async () => !(await sheetOpen()));
     T(tag('编辑老行：发新形状'), same(lastPut().rackets[0], { brand_id: U(1), series_id: U(1) }), lastPut());
 
@@ -180,7 +217,7 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
     for (const [lib, why] of [[null, '500'], [{ raw: { brands: [{ id: 'bad', name: 'Evil', series: [] }, { id: U(1), name: '', series: [] }] } }, '坏行']]) {
       S.lib = lib; S.rk = [{ brand: 'Head', series: 'Speed' }]; await pg.evaluate(() => { try { closeSheet() } catch (_) { } try { closeModal() } catch (_) { } }); await pg.reload(); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME && Array.isArray(ME.rackets), null, { timeout: 8000 }).catch(() => { }); await toMe(); await pg.settle(300);
       await open(1); await pg.settle(600);
-      T(tag(`库${why}：用内置 7 个品牌（+ 其他品牌），不显示坏数据`), await pg.evaluate(() => document.querySelectorAll('#rkLs [data-a="rkBrand"]').length === 7 && !/Evil/.test(document.querySelector('.rk-pk').textContent)), await txt('#rkLs [data-a="rkBrand"]'));
+      T(tag(`库${why}：用内置 7 个品牌（+ 其他品牌），不显示坏数据`), await pg.evaluate(() => document.querySelectorAll('#rkBr [data-a="rkBrand"]').length === 7 && !/Evil/.test(document.querySelector('.rk-pk').textContent)), await txt('#rkBr [data-a="rkBrand"]'));
       await tap('[data-a="rkBrand"][data-b="Wilson"]'); await pg.settle(100); await tap('[data-a="rkSeries"][data-s="Blade"]'); await until(async () => (await tiles()).includes('Blade'));
       T(tag(`库${why}：保存发旧形状 {brand, series}`), same(lastPut().rackets[1], { brand: 'Wilson', series: 'Blade' }), lastPut());
       await pg.evaluate(() => { try { closeSheet() } catch (_) { } try { closeModal() } catch (_) { } }) }

@@ -65,13 +65,14 @@ function nbqColor(k){if(typeof k==='string'&&/^#[0-9a-f]{3,8}$/i.test(k))return 
 function nbqFromUser(u){if(!u)return null;
   return{id:u.id,no:u.member_no,name:u.nickname,last:u.last_initial||'',ntrp:u.utr,utr_estimated:!!u.utr_estimated,
     avatar_kind:nbqEnum('avatar_kind',u.avatar_kind||'letter',['letter','animal'],'letter'),animal:u.avatar_animal||'tiger',color:nbqColor(u.avatar_color),card_theme:u.card_theme==null?u.card_theme:nbqEnum('card_theme',u.card_theme,['court','hard','clay','grass','night'],'court'),seal_roll:u.seal_roll,wechat:u.wechat_id||undefined,invite_from:u.invite_from||undefined,email:u.mail_set?NBQ_EMAIL_SET:null,emPrefs:u.mail_prefs||undefined,
-    played:u.played,hosted:u.hosted,kudos:u.kudos,level:u.level,gone:!!u.gone,installed:u.installed===true,gender:u.gender==null?null:nbqEnum('gender',u.gender,['f','m'],null),pact_at:u.pact_accepted_at?nbqMs(u.pact_accepted_at):null,home_club_ids:Array.isArray(u.club_ids)?u.club_ids:(u.card_venue_id?[u.card_venue_id]:[]),
+    played:u.played,hosted:u.hosted,kudos:u.kudos,level:u.level,gone:!!u.gone,installed:u.installed===true,a2hs:u.a2hs&&typeof u.a2hs==='object'?u.a2hs:null,gender:u.gender==null?null:nbqEnum('gender',u.gender,['f','m'],null),pact_at:u.pact_accepted_at?nbqMs(u.pact_accepted_at):null,home_club_ids:Array.isArray(u.club_ids)?u.club_ids:(u.card_venue_id?[u.card_venue_id]:[]),
     rackets:Array.isArray(u.rackets)&&typeof nbqFromRackets==='function'?nbqFromRackets(u.rackets):undefined,   // 球友卡片带的球拍（#60 PR-C）；/api/me 没有这个字段 = undefined
     blocked:new Set(),base:{}}}
 // 球场 → VEN 条目（接口的 suburb / surfaces 等原样带上）
 function nbqFromVenue(v){const sf=Array.isArray(v.surfaces)&&v.surfaces.length?v.surfaces.map(x=>nbqEnum('surface',x,['hard','clay','synclay','grass','synthetic'],'hard')):['hard'];   // 接口是多选 surfaces；前台显示「红土 / 硬地」用 surfaces，surface 只是第一个（11-03：之前只带了第一个，多场地球场少显示）
   return{id:v.id,name:v.name,short:v.short_name||v.name,suburb:v.suburb,lat:v.lat,lng:v.lng,
-  surface:sf[0],surfaces:sf,courts:v.courts,lights:!!v.lights,indoor:!!v.indoor,booking_url:v.booking_url||null}}
+  surface:sf[0],surfaces:sf,courts:v.courts,lights:!!v.lights,indoor:!!v.indoor,booking_url:v.booking_url||null,
+  aliases:Array.isArray(v.aliases)?v.aliases.filter(a=>a&&typeof a.t==='string'&&a.t).map(a=>({t:a.t,k:['former','alias','zh'].includes(a.k)?a.k:'alias'})):[]}}   // 别名（ADR 0022）：只带 approved 的；旧接口没有这个字段 = 空，前台仍用内置种子别名
 // 球局卡片 → GAMES 条目。前台沿用演示数据的形状：开始时间是 ISO 字符串，水平范围叫 ntrp_min / ntrp_max（值就是 UTR）；接口的 utr_min / utr_max 两个名字都留着
 const nbqIso=t=>t==null?null:new Date(t).toISOString();
 function nbqFromGame(g){return{...g,starts_at:nbqIso(g.starts_at),original_start:nbqIso(g.original_start),postponed_at:nbqIso(g.postponed_at),time_set_at:nbqIso(g.time_set_at),
@@ -175,6 +176,12 @@ const nbqFF=(n,v)=>!!v&&!NBQ_OFF.includes(nbqOffKey(n));
 const nbqOffPick=d=>d&&d.switches&&typeof d.switches==='object'?Object.keys(d.switches).filter(k=>/^off_[a-z0-9_]+$/.test(k)&&d.switches[k]===true).sort():null;
 async function nbqOffSync(net){try{const r=await net.get('/api/switches',null,{noauth:true});if(!r||!r.ok)return;const l=nbqOffPick(r.data);if(l)localStorage.setItem('nbq_off',JSON.stringify(l))}catch(_){}}
 if(NBQ_NET)nbqOffSync(NBQ_NET);
+// 登录保护（#732 2-6）：多标签刷新锁，正式站默认关；测试库 / 预览站开；正式站内部账号在自己设备上 localStorage nbq_ff_loginsafe=1 先开。远程可关 off_loginsafe
+const NBQ_LOGINSAFE_ON=nbqFF('NBQ_LOGINSAFE_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_loginsafe')==='1'}catch(_){return false}})());
+// 「加入微信约球群」入口总开关（11-27 先全关，后续再决定是否打开）：关 = 首页浮钮 / 页脚 / 设置里的「微信约球群」都不显示（样式见 shared/style/0350）；
+// 「分享到微信群」是转发球局，不受影响。正式站默认关；任何设备可用 localStorage nbq_ff_community=1 单独打开；远程可关 off_community。守卫按行抽取，这一行必须单行、行尾不留注释
+const NBQ_COMMUNITY_ON=nbqFF('NBQ_COMMUNITY_ON',(()=>{try{return localStorage.getItem('nbq_ff_community')==='1'}catch(_){return false}})());
+try{document.documentElement.classList.toggle('nbq-no-comm',!NBQ_COMMUNITY_ON)}catch(_){}
 /* ---- 新版本提示（#63 第 3 件，ADR 0013）----
  * 长时间开着的标签页 / PWA 不会自己换新代码。页面回到前台、且距上次检查 ≥ 10 分钟时取 /build.json 比较；不一样（或接口回 426 client_outdated、
  * 或 Service Worker 发现新版）→ 顶上一条不打断的提示「有新版本 · 点一下刷新」：不弹层、不抢焦点；正在输入时先不出，离开输入框再出。
@@ -211,7 +218,7 @@ function nbqApply(r){if(!r||!r.ok||!r.registered)return false;
   Object.keys(VEN).forEach(k=>delete VEN[k]);r.venues.forEach(v=>{VEN[v.id]=v});
   Object.keys(USERS).forEach(k=>delete USERS[k]);Object.assign(USERS,r.users);
   GAMES.length=0;r.games.forEach(g=>GAMES.push(g));PARTS.length=0;r.parts.forEach(p=>PARTS.push(p));
-  ME=USERS[r.me];if(ME)ME.blocked=new Set(r.blocked||[]);if(ME&&r.after)nbqApplyAfter(r.after,ME.id);if(ME&&r.reports)nbqApplyReports(r.reports,ME.id);INVITES.length=0;(r.invites||[]).forEach(i=>INVITES.push(i));nbqInvVenues(VEN,INVITES,(ME&&ME.home_club_ids||[])[0]);nbqBadgesIn(r.badges);if(typeof nbqRacketsIn==='function')nbqRacketsIn(ME,r.rackets,rk0);if(typeof nbqBuddiesIn==='function')nbqBuddiesIn(r.buddies);nbqLinkKeep();nbqRenderSoon();if(!NBQ_STALE)nbqSnapSoon();return true}
+  ME=USERS[r.me];if(ME)ME.blocked=new Set(r.blocked||[]);if(ME&&r.after)nbqApplyAfter(r.after,ME.id);if(ME&&r.reports)nbqApplyReports(r.reports,ME.id);INVITES.length=0;(r.invites||[]).forEach(i=>INVITES.push(i));nbqInvVenues(VEN,INVITES,(ME&&ME.home_club_ids||[])[0]);nbqBadgesIn(r.badges);if(typeof nbqRacketsIn==='function')nbqRacketsIn(ME,r.rackets,rk0);if(typeof nbqBuddiesIn==='function')nbqBuddiesIn(r.buddies);nbqLinkKeep();nbqRenderSoon();if(!NBQ_STALE){nbqSnapSoon();if(typeof a2pConfirmInApp==='function')a2pConfirmInApp();if(typeof a2pWxBar==='function')a2pWxBar()}return true}
 
 // 我的举报（11-05）：处理中的举报以服务器为准（刷新 / 换设备后还认得出「已举报」）；读不到（null）时保持原样，不清空
 function nbqApplyReports(list,me){
@@ -254,8 +261,9 @@ function nbqSnapClear(){try{localStorage.removeItem(NBQ_SNAP_K)}catch(e){}}
 function nbqSnapLoad(){try{const s=SBA.on()&&SBA.session();const t=localStorage.getItem(NBQ_SNAP_K);if(!t)return false;
   const o=JSON.parse(t,nbqSetR);if(!s||!o||o.v!==NBQ_SNAP_V||o.uid!==s.uid||Date.now()-o.at>NBQ_SNAP_AGE||!o.r||!o.r.users||!o.r.users[o.r.me]){nbqSnapClear();return false}
   const r=Object.assign({ok:true,registered:true,venues:[],games:[],parts:[]},o.r);r.venues=r.venues.map(v=>v);
-  if(!nbqApply(r)){nbqSnapClear();return false}
-  if(Array.isArray(o.notifs))NOTIFS.splice(0,NOTIFS.length,...o.notifs);NBQ_STALE=true;return true}catch(e){nbqSnapClear();nbqClear();return false}}
+  NBQ_STALE=true;   // 先标旧数据：nbqApply 里「读到最新才做」的动作（如 a2hs confirm）靠它判断
+  if(!nbqApply(r)){NBQ_STALE=false;nbqSnapClear();return false}
+  if(Array.isArray(o.notifs))NOTIFS.splice(0,NOTIFS.length,...o.notifs);NBQ_STALE=true;return true}catch(e){NBQ_STALE=false;nbqSnapClear();nbqClear();return false}}
 // 快照画出来之后发现登录其实已失效 / 退出：回到未登录
 function nbqSnapDrop(){nbqSnapClear();if(NBQ_STALE){NBQ_STALE=false;nbqClear();if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqBoot()}}
 // 启动（两端 seed() 之后调用）：真实模式先清掉演示数据；球场和公开球局不用登录，先读进来（新用户选 Home Club 要用球场）
@@ -294,12 +302,16 @@ async function nbqAfterLogin(){const e=await nbqEnter();SBA_BUSY=false;
   if(e.st==='new'){openNewProfile();return}
   if(!AUTH.next&&typeof hoLoginReload==='function'&&await hoLoginReload())return;   // 登录完趁这一下刷新一次（#299），刷新后由 hoBack 接着
   toast('欢迎回来');const nx=AUTH.next;AUTH.next=null;typeof closeSheet==='function'?closeSheet():closeModal();render();if(nx)setTimeout(nx,380);else if(typeof pnAfterLogin==='function')setTimeout(pnAfterLogin,600)}
+// 「姓」只存英文首字母（服务端只收 [A-Za-z]，#778 问题 A）：输入 Zhang 取 Z；空 / 首字符不是英文字母（如中文）= 当作没填，不拦、不报错（选填项不该挡住注册）
+function npLastInitial(raw){const c=String(raw||'').trim().charAt(0);return/[A-Za-z]/.test(c)?c.toUpperCase():''}
 // 新号码填完资料（两端 npDone 调用）：注册 → 常去球场 → 性别 → 读入
-async function nbqNpDone(n){
-  const last=($('#npLast')&&$('#npLast').value.trim().slice(0,1).toUpperCase())||'',btn=document.querySelector('[data-a="npDone"]'),err=m=>{const e=$('#npErr');if(e)e.textContent=m;if(btn)btn.disabled=false};
-  if(btn){if(btn.disabled)return;btn.disabled=true}
-  const reg=await NBQ_NET.post('/api/me/register',{nickname:n,last_initial:last||null,utr:NP.ntrp,utr_estimated:!!NP.est,adult:true});
-  if(!reg.ok)return err(apiErrText(reg.code));
+async function nbqNpDone(n,o){   // o.pact：整页 v3 小字里给用户看过《球友约定》，点按钮 = 同意，请求里一并带 pact:true（#711）；旧弹层不传 → 请求体和原来一样
+  const fl=typeof NbqFlow!=='undefined'&&NbqFlow.isOpen()&&NbqFlow.step()==='profile',   // 整页 v3：处理中 / 错误走 NbqFlow（防连点、页内红字、不清空输入）；旧弹层 / 网页端走原来的按钮与 #npErr
+    last=npLastInitial($('#npLast')&&$('#npLast').value),btn=fl?null:document.querySelector('[data-a="npDone"]'),
+    err=m=>{if(fl){NbqFlow.busy(false);NbqFlow.err(m,1);return}const e=$('#npErr');if(e)e.textContent=m;if(btn)btn.disabled=false};
+  if(fl)NbqFlow.busy(true,'处理中…');else if(btn){if(btn.disabled)return;btn.disabled=true}
+  const reg=await NBQ_NET.post('/api/me/register',Object.assign({nickname:n,last_initial:last||null,utr:NP.ntrp,utr_estimated:true,adult:true},o&&o.pact===true?{pact:true}:{}));
+  if(!reg.ok)return err(reg.code==='invalid'?'资料有一项没填对：昵称 1–20 个字，「姓」只填英文字母':apiErrText(reg.code));   // invalid 按字段提示（规格 §1），不进全站 API_ERR
   let warn=false;   // 常去球场 / 性别没存成：提示要让用户看见，刷新会把它吞掉（#304），所以这种情况不刷新
   if(NP.clubs&&NP.clubs.length){const c=await NBQ_NET.put('/api/me/clubs',{venue_ids:[...NP.clubs].slice(0,3)});if(!c.ok){warn=true;toast(apiErrText(c.code))}}
   if(NP.gender==='f'||NP.gender==='m'){const g=await NBQ_NET.patch('/api/me',{gender:NP.gender});if(!g.ok){warn=true;toast(apiErrText(g.code))}}

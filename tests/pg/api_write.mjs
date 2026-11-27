@@ -47,6 +47,19 @@ try {
   r = await call('POST', '/api/games', tH, await NG({ starts_at: 'not-a-time' })); T('发局：时间格式不对 → 422 invalid（不外露数据库原文）', r.s === 422 && r.j.error === 'invalid' && !/timestamp|syntax/.test(JSON.stringify(r.j)), r);
   r = await call('POST', '/api/games', tQ, await NG()); T('发局：没确认球友约定 → 428 pact_required', r.s === 428 && r.j.error === 'pact_required', r);
   r = await call('POST', '/api/me/pact', tQ); T('确认球友约定', r.s === 200 && r.j.ok === true, r);
+  // 添加到桌面提示状态（#307）：读随 /api/me、写走白名单事件；只改自己；没登录 401
+  r = await call('GET', '/api/me', tQ); T('添加到桌面：/api/me 带 a2hs（新用户是空状态）', r.s === 200 && r.j.user.a2hs && r.j.user.a2hs.confirmed === false && r.j.user.a2hs.passive_count === 0, r.j);
+  r = await call('POST', '/api/me/a2hs', tQ, { event: 'shown' }); T('添加到桌面：shown 记一次、返回最新状态（时间是服务器的）', r.s === 200 && r.j.passive_count === 1 && typeof r.j.last_passive_at === 'number', r);
+  r = await call('POST', '/api/me/a2hs', tQ, { event: 'hack' }); T('添加到桌面：不在白名单的事件 → 422 invalid', r.s === 422 && r.j.error === 'invalid', r);
+  r = await call('POST', '/api/me/a2hs', tQ, { event: 5 }); T('添加到桌面：事件不是文字 → 422 invalid', r.s === 422 && r.j.error === 'invalid', r);
+  r = await call('POST', '/api/me/a2hs', undefined, { event: 'shown' }); T('添加到桌面：没登录 → 401', r.s === 401, r);
+  r = await call('GET', '/api/me', tH); T('添加到桌面：别人的状态不会串过来', r.s === 200 && r.j.user.a2hs.passive_count === 0, r.j);
+  // #808 PR A：关了「使用数据」的用户（/api/events 整批丢弃）从图标打开后，前台主动发 confirm，服务器照记；/api/me.a2hs.confirmed 变 true，且重复发不报错
+  r = await call('PATCH', '/api/me', tH, { analytics_opt_out: true }); T('添加到桌面：先把 tH 的使用数据关掉', r.s === 200, r);
+  r = await call('POST', '/api/me/a2hs', tH, { event: 'confirm' }); T('添加到桌面：opt-out 用户 confirm → 200 且 confirmed=true', r.s === 200 && r.j.confirmed === true, r);
+  r = await call('GET', '/api/me', tH); T('添加到桌面：opt-out 用户的 /api/me.a2hs.confirmed 读回 true', r.s === 200 && r.j.user.a2hs.confirmed === true, r.j);
+  r = await call('POST', '/api/me/a2hs', tH, { event: 'confirm' }); T('添加到桌面：confirm 重复发幂等', r.s === 200 && r.j.confirmed === true, r);
+  r = await call('PATCH', '/api/me', tH, { analytics_opt_out: false }); T('添加到桌面：还原 tH 的使用数据', r.s === 200, r);
   // 徽章（11-04）：获得记录和「已庆祝」存服务器
   r = await call('GET', '/api/me/badges', tQ); T('徽章：一开始没有', r.s === 200 && Array.isArray(r.j.badges) && r.j.badges.length === 0, r);
   r = await call('POST', '/api/me/badges', tQ, { codes: ['first', 'ten', 'bogus'] }); T('徽章：记录获得', r.s === 200 && r.j.ok === true, r);

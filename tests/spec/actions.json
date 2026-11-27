@@ -67,6 +67,8 @@
   "a:a2hsLink": "baseline",
   "a:a2hsGo": "baseline",
   "a:a2hsDone": "local",
+  "a:a2hsLater": "local",
+  "a:a2hsHave": "local",
   "a:a2hsNext": "local",
   "a:a2hsBack": "local",
   "a:a2hsStep": "local",
