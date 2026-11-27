@@ -103,12 +103,12 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   s = await mk(UAS.ios_safari, true); await s.pg.evaluate(() => { window.__tp = []; const o = track; track = function (n, p) { window.__tp.push([n, p]); return o.apply(this, arguments) } });
   const ev = n => s.pg.evaluate(n => window.__tp.filter(x => x[0] === n).map(x => x[1]), n);
   await s.pg.evaluate(() => openA2HS(true)); await s.pg.waitForTimeout(300);
-  const howTxt = await s.txt(); await s.pg.evaluate(() => a2hsScreen('go')); const goTxt = await s.txt();
+  const howTxt = await s.txt(); const howSkip = await s.pg.evaluate(() => !!document.querySelector('#sheet .a2v-end ~ [data-a="authAnyway"]')); await s.pg.evaluate(() => a2hsScreen('go')); const goTxt = await s.txt();
   const gSkip = await s.pg.evaluate(() => !!document.querySelector('#sheet [data-a="authAnyway"]'));
   await s.click('[data-a="authAnyway"]'); await s.pg.waitForTimeout(300);
   const lo = await ev('login_open'), op = await ev('a2hs_open'), go = await ev('a2hs_go'), bk = await ev('a2hs_back');
   T('⑤ 登录前拦截：a2hs_open / a2hs_go / a2hs_back 都带 via=gate；跳过后的 login_open 带 gate=skip', op.length === 1 && op[0].via === 'gate' && go.length === 0 && bk[0] && bk[0].via === 'gate' && lo.length === 1 && lo[0].gate === 'skip', { op, go, bk, lo });
-  T('⑤ 拦截流程：演示屏没有按钮（下滑 = 先在浏览器里用），「放好了吗」屏有「先在浏览器里登录」出口', !/先在浏览器里用|以后再说/.test(howTxt) && gSkip && /先在浏览器里登录/.test(goTxt), { howTxt, goTxt });
+  T('⑤ 拦截流程：演示屏底部有可见的「先在浏览器里登录」文字链（11-27 起；下滑 / 点遮罩仍等于它），无「以后再说」；「放好了吗」屏也有同一出口', !/先在浏览器里用|以后再说/.test(howTxt) && howSkip && /先在浏览器里登录/.test(howTxt) && gSkip && /先在浏览器里登录/.test(goTxt), { howTxt, goTxt, howSkip });
   await s.pg.evaluate(() => { closeSheet(); openAuth(null, '测试') }); await s.pg.waitForTimeout(300);
   T('⑤ 之后普通打开登录：login_open 不带 gate（标记读完即清）', (await ev('login_open')).length === 2 && (await ev('login_open'))[1].gate === undefined, await ev('login_open'));
   await s.pg.evaluate(() => { closeSheet(); window.__tp.length = 0; openA2HS(); a2hsScreen('go') }); await s.pg.waitForTimeout(300);

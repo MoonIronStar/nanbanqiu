@@ -27,7 +27,7 @@ function a2vHow(){return `<div class="a2v"><img class="a2v-ic sm" src="/icons/ic
     <div class="a2d-dlg"><div class="a2d-top"><span class="c">取消</span><span class="t">添加到主屏幕</span><span class="ad">添加</span></div>
       <div class="a2d-app"><img src="/icons/icon-180.png" alt=""><div><b>南伴球</b><span>nanbanqiu.app</span></div></div>${a2vIos26()?'<div class="a2d-wa"><span>作为网页 App 打开</span><span class="pd-tg on"><i></i></span></div>':''}</div></div>
   <ol class="a2v-c">${A2V_STEPS.map((t,i)=>`<li class="${i?'':'cur'}" data-a="a2hsStep" data-i="${i}"><span class="hl"></span><i><u>${i+1}</u>${i+1}</i><b>${t}</b></li>`).join('')}</ol>
-  <p class="a2v-end"></p>`}   // 第一屏不放「以后再说」「桌面上已经有了」：要关就下滑 / 点遮罩（见 a2hsScreen 的 sheetBack），界面只剩「看演示、照着做」
+  <p class="a2v-end"></p>${A2V.gate?'<button class="a2v-l" data-a="authAnyway">先在浏览器里登录</button>':''}`}   // 第一屏不放「以后再说」「桌面上已经有了」：要关就下滑 / 点遮罩（见 a2hsScreen 的 sheetBack）。例外（11-27 所有者反馈）：登录前拦截时底部放一行淡色文字链「先在浏览器里登录」——点遮罩外才能出去太隐蔽，用户以为只能添加
 function a2vHtml(k){
   if(k==='open'){const inapp=a2hsKind()==='inapp';
     return `<div class="a2v"><img class="a2v-ic" src="/icons/icon-180.png" alt=""><h2 class="a2v-t">先用 Safari 打开</h2>
