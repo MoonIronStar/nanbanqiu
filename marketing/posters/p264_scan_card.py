@@ -1,34 +1,51 @@
 from lib import *
 import footer
-from footer_qr import _matrix
+import qrcode
+from qrcode import constants as QC
 
 META = dict(
     id=264, slug='scan-card', title='扫码加入球局', lines=['扫码加入球局'],
     style=['二维码', '极简', '排版'], tone='深色', demo=True,
-    concept='一格一天。码的每个方格是一天：打了球的天是一颗黄绿小网球，没打的天是一粒白方块；无底牌、无光晕，全靠版式表达。',
+    concept='一格一天，正好 365 格。亮格是一年里的每一天：打了球的 52 天是黄绿小网球（约每周一次），其余是白方块；无底牌、无光晕，全靠版式表达。',
     use='小红书第二张图，引导扫码进 www.nanbanqiu.app',
 )
 
 DAY, LIME, SEAM = '#FFFFFF', '#C6EA3D', '#1B6B4E'
 
 
+URL = 'https://www.nanbanqiu.app/'
+FLIPS = [(27, 28), (4, 20), (27, 19), (7, 12), (18, 28)]   # 补 5 格凑满 365（都在纠错能力内，已实扫验证）
+N_BALL = 52                                                  # 约每周一次
+
+
+def matrix():
+    q = qrcode.QRCode(version=3, error_correction=QC.ERROR_CORRECT_M, border=0, mask_pattern=2)
+    q.add_data(URL); q.make(fit=False)
+    M = [r[:] for r in q.get_matrix()]
+    for r, k in FLIPS:
+        M[r][k] = True
+    return M
+
+
 def days(x, y, size):
-    """一格一天：每个深色模块 = 一天。没打的天 = 白方块，打了球的天 = 黄绿小网球。
+    """一格一天：定位点之外正好 365 个亮格 = 一年的每一天。没打的天 = 白方块，打了球的天（52 天）= 黄绿小网球。
     不加任何底色 / 光晕，边缘全部锐利（反色码，对比最大化）。球的分布是装饰，不代表真实数据。"""
-    M = _matrix(); n = len(M); c = size / n; out = []
+    M = matrix(); n = len(M); c = size / n; out = []
     fin = lambda r, k: (r < 7 and k < 7) or (r < 7 and k >= n - 7) or (r >= n - 7 and k < 7)
-    prev = False
-    for r in range(n):
-        for k in range(n):
-            if not M[r][k] or fin(r, k):
-                prev = False; continue
-            ball = random.random() < (.34 if prev else .15)      # 打球的日子会连着
-            prev = ball
-            cx, cy = x + (k + .5) * c, y + (r + .5) * c
-            if ball:
-                out.append(f'<use href="#b264" transform="translate({cx:.2f} {cy:.2f}) scale({c * .5 / 100:.4f})"/>')
-            else:
-                out.append(f'<rect x="{x + k * c + c * .05:.2f}" y="{y + r * c + c * .05:.2f}" width="{c * .9:.2f}" height="{c * .9:.2f}" rx="{c * .2:.2f}" fill="{DAY}"/>')
+    cells = [(r, k) for r in range(n) for k in range(n) if M[r][k] and not fin(r, k)]
+    assert len(cells) == 365, len(cells)
+    balls = set()
+    while len(balls) < N_BALL:                     # 打球的日子会连着：一段 1–3 天
+        i = random.randrange(365)
+        for j in range(i, min(365, i + random.choice([1, 1, 2, 2, 3]))):
+            if len(balls) < N_BALL:
+                balls.add(j)
+    for i, (r, k) in enumerate(cells):
+        cx, cy = x + (k + .5) * c, y + (r + .5) * c
+        if i in balls:
+            out.append(f'<use href="#b264" transform="translate({cx:.2f} {cy:.2f}) scale({c * .5 / 100:.4f})"/>')
+        else:
+            out.append(f'<rect x="{x + k * c + c * .05:.2f}" y="{y + r * c + c * .05:.2f}" width="{c * .9:.2f}" height="{c * .9:.2f}" rx="{c * .2:.2f}" fill="{DAY}"/>')
     for (r0, k0) in [(0, 0), (0, n - 7), (n - 7, 0)]:
         fx, fy = x + k0 * c, y + r0 * c
         out.append(f'<rect x="{fx + .5 * c:.2f}" y="{fy + .5 * c:.2f}" width="{6 * c:.2f}" height="{6 * c:.2f}" rx="{1.2 * c:.2f}" fill="none" stroke="#FFFFFF" stroke-width="{c:.2f}"/>'
