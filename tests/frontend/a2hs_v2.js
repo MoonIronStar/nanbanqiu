@@ -15,7 +15,7 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const mk = async (ua, flag, size = { width: 390, height: 844 }, reduce = false) => {
     const ctx = await b.newContext({ viewport: size, userAgent: ua, hasTouch: true, isMobile: true, reducedMotion: reduce ? 'reduce' : 'no-preference' });
-    if (flag) await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '1') } catch (_) { } });
+    await ctx.addInitScript(v => { try { localStorage.setItem('nbq_ff_a2hs2', v); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }, flag ? '1' : '0');   // 2026-11-27 起正式站默认开：「开关关」要显式写 0
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
@@ -161,5 +161,18 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
     const bad = Object.entries(res).filter(([, r]) => r.over || r.overlap || !r.meOk || r.maxBtn > 48);
     T(`⑭ ${w}×${h}：演示屏 / 放好了吗 / 先用 Safari 打开 三屏都不溢出、不重叠、按钮 ≤ 48px、图标完整`, bad.length === 0, bad);
     await s.ctx.close() }
+
+  // ⑮ 正式站默认值（2026-11-27 所有者决定）：什么都不写 = 两个开关都开；localStorage 写 0 = 各自关掉（出事预案之一）；iPhone Safari 默认就是新引导
+  for (const [init, want] of [[null, [true, true]], [['0', '0'], [false, false]], [['0', null], [false, true]], [[null, '0'], [true, false]]]) {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: UAS.ios_safari, hasTouch: true, isMobile: true });
+    if (init) await ctx.addInitScript(([a, p]) => { try { if (a !== null) localStorage.setItem('nbq_ff_a2hs2', a); if (p !== null) localStorage.setItem('nbq_ff_a2hs_policy', p) } catch (_) { } }, init);
+    const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.test/'); await pg.settle(500);
+    const r = await pg.evaluate(() => { openA2HS(); return { v2: NBQ_A2HS2_ON, policy: NBQ_A2HS_POLICY_ON, env: typeof NBQ_ENV === 'undefined' ? '' : NBQ_ENV } }); await pg.settle(400);
+    const ui = await pg.evaluate(() => ({ nu: !!document.querySelector('.a2d'), old: document.querySelectorAll('.a2s').length === 3 }));
+    T(`⑮ 默认值 ${JSON.stringify(init)}：新引导 ${want[0] ? '开' : '关'}、规则 ${want[1] ? '开' : '关'}，界面是${want[0] ? '新的' : '旧的'}`, r.v2 === want[0] && r.policy === want[1] && r.env !== 'staging' && (want[0] ? ui.nu && !ui.old : ui.old && !ui.nu) && errs.length === 0, { r, ui, errs });
+    await ctx.close() }
   await b.close(); console.log(`a2hs_v2: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1) });

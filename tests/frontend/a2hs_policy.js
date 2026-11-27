@@ -11,7 +11,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const mk = async (flag, build) => {   // 构建号由部署时写进页面（<meta name="nbq-build">），这里手工写一个
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });   // 演示数据只在非 iPhone UA 下加载（和 a2hs_entries 一样）
-    await ctx.addInitScript(f => { window.AN_LOG = []; try { localStorage.setItem('nbq_ff_a2hs2', '1'); if (f) localStorage.setItem('nbq_ff_a2hs_policy', '1') } catch (_) { } }, flag);
+    await ctx.addInitScript(f => { window.AN_LOG = []; try { localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_a2hs_policy', f ? '1' : '0') } catch (_) { } }, flag);
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html'), 'utf8').replace('</head>', `<meta name="nbq-build" content="${build || 'b1'}"></head>`) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
