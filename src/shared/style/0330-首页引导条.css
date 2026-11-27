@@ -3,7 +3,7 @@
 @property --nir{syntax:'<length>';inherits:false;initial-value:0px}
 .nbq-intro{display:grid;grid-template-rows:1fr;transition:grid-template-rows .6s cubic-bezier(.3,.7,.2,1),opacity .5s,margin .6s}
 /* 自己收起（out）：折叠与渐隐重叠、用更长更柔的缓动，下面的内容像被轻轻托上来；其余提前结束保持快收 */
-.nbq-intro.out{transition:grid-template-rows .95s cubic-bezier(.32,.72,0,1),opacity .6s cubic-bezier(.4,0,.6,1) .25s,margin .95s cubic-bezier(.32,.72,0,1)}
+.nbq-intro.out{transition:grid-template-rows 1s cubic-bezier(.45,0,.2,1),opacity .5s ease .3s,margin 1s cubic-bezier(.45,0,.2,1)}
 .nbq-intro.shut{grid-template-rows:0fr;opacity:0;margin-top:0!important;margin-bottom:0!important}
 .nbq-intro>.ni-wrap{min-height:0;overflow:hidden;border-radius:20px}
 .nbq-intro .ni-box{position:relative;isolation:isolate;overflow:hidden;border-radius:20px;min-height:124px;display:flex;align-items:center;color:#F7EBD6;background:linear-gradient(180deg,#0B3B2A,#12482F)}
@@ -28,10 +28,10 @@
 .nbq-intro .ni-x:hover{opacity:1}.nbq-intro .ni-x:hover::before{background:rgba(255,255,255,.18);transform:scale(1.1)}
 .nbq-intro .ni-x svg{position:relative;width:11px;height:11px}
 .nbq-intro .ni-x:focus-visible{outline:2px solid #C6EA3D;outline-offset:-4px;border-radius:50%}
-/* 退场（11-27 重做，更柔）：先是文字轻轻上抬淡去，随即整条像关灯一样渐隐并微微上收（只位移不缩放，球不动），折叠在渐隐中途就开始，下面的内容连续上移，不留「先空一块再跳」 */
-.nbq-intro.out .ni-box{opacity:0;transform:translateY(-12px);transition:opacity .75s cubic-bezier(.4,0,.6,1) .12s,transform .95s cubic-bezier(.32,.72,0,1)}
-.nbq-intro.out .ni-txt,.nbq-intro.out .ni-x{transition:opacity .38s cubic-bezier(.4,0,1,1),transform .5s cubic-bezier(.32,.72,0,1),filter .4s;opacity:0!important;transform:translateY(-8px);filter:blur(3px)}
-.nbq-intro.out .ni-x{transition-duration:.25s}
+/* 退场（11-27 第三版，「呼吸」节奏）：像一口气缓缓呼出——文字先退（0–.45s），整条稍后渐隐（.15s 起、.7s），高度折叠更晚更慢（.26s 起、1s，起步柔、收尾长长地落稳），
+ * 三层依次错开、各自比前一层慢一点（跟随与余韵），下面的内容最后才轻轻落位；全程对称缓动，没有突然的起步或急停；只位移不缩放，球不动 */
+.nbq-intro.out .ni-box{opacity:0;transform:translateY(-6px);transition:opacity .7s cubic-bezier(.4,0,.2,1) .15s,transform 1s cubic-bezier(.45,0,.2,1)}
+.nbq-intro.out .ni-txt,.nbq-intro.out .ni-x{transition:opacity .45s cubic-bezier(.4,0,.2,1),transform .6s cubic-bezier(.4,0,.2,1),filter .45s;opacity:0!important;transform:translateY(-4px);filter:blur(2px)}
 @media (min-width:720px){
   .nbq-intro .ni-box{min-height:156px}
   .nbq-intro .ni-txt{padding:26px 0 26px 38px}
