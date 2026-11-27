@@ -219,6 +219,22 @@ try {
     T('8.3 刷新后在「最近处理」：成立、处理人、备注', await until(async () => { const t = await txt(p, '#page'); return /申诉人丙/.test(t) && /成立/.test(t) && /Amy/.test(t) && /聊天记录显示到了/.test(t) }));
     T('8.4 没有页面错误', !pe.length, pe); await ctx.close();
   }
+  // ================= 9. 球场别名（球场页的别名卡片：搜 → 加 → 刷新还在 → 删） =================
+  {
+    await q(`insert into suburbs(name,postcode,centroid) values ('Brighton','3186','POINT(145 -37.9)') on conflict do nothing`).catch(() => { });
+    const Va = (await one(`insert into venues(name,short_name,suburb,postcode,location,surfaces,status,city) values ('Alias E2E Court','AEC','Brighton','3186','POINT(145 -37.9)','{hard}','active','melb') returning id`)).id;
+    const { p, pe, ctx } = await session('ops@x.com'); await goPage(p, 'venues');
+    T('9.1 球场页有「球场别名」卡片和搜索框', await until(() => p.evaluate(() => !!document.querySelector('[data-alq]') && /球场别名/.test(document.getElementById('page').innerText))));
+    await p.fill('[data-alq]', 'alias e2e');
+    T('9.2 搜球场名 → 出现这个球场，旁边有「加一个叫法」', await until(() => p.evaluate(id => !!document.querySelector(`[data-alin="${id}"]`), Va)));
+    await p.fill(`[data-alin="${Va}"]`, '别名测试场'); await p.selectOption(`[data-alk="${Va}"]`, 'zh'); await p.click(`[data-al="add"][data-id="${Va}"]`);
+    T('9.3 加别名 → 库里有一条（中文名、approved、admin），页面上出现它', await until(async () => { const r = await one(`select alias, kind, status, source from venue_aliases where venue_id=$1`, [Va]); return r && r.alias === '别名测试场' && r.kind === 'zh' && r.status === 'approved' && r.source === 'admin' && /别名测试场/.test(await txt(p, '#page')) }));
+    await reload(p); await goPage(p, 'venues'); await p.fill('[data-alq]', 'alias e2e');
+    T('9.4 刷新后重新搜：别名还在', await until(async () => /别名测试场/.test(await txt(p, '#page'))));
+    await p.click(`[data-al="rm"]`);
+    T('9.5 点 × 删除 → 库里没了，页面上也没了', await until(async () => !(await one(`select 1 from venue_aliases where venue_id=$1`, [Va])) && !/别名测试场/.test(await txt(p, '#page'))));
+    T('9.6 没有页面错误', !pe.length, pe); await ctx.close();
+  }
   // ================= 4. 管理员与操作日志（放最后：会改管理员角色） =================
   {
     const op = await session('ops@x.com'); await goPage(op.p, 'admin');

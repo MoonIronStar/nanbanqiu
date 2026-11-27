@@ -33,6 +33,15 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     const lab = await q(`r=>({loc:(r.querySelector('.compose [data-cpl] span')||{}).textContent||'',pickOn:r.querySelector('.pick').classList.contains('on')})`);
     T(N + ' 选中搜索结果：标签显示它的名字（不是内部编号）', !lab.pickOn && !/^v\d+$/i.test(lab.loc) && real.includes(lab.loc), lab);
     await q(`r=>{r.querySelector('.compose [data-cpl2]').click()}`); await W(900);
+    {   // 输入法（场边手写的同一规则：拼音没确认不搜、compositionend 补搜）：Chromium 真输入法事件
+      const cd = await ctx.newCDPSession(pg); await pg.focus('[data-cq]');
+      const before = (await pick()).names.join('|');
+      for (const t of ['zz', 'zzqq']) await cd.send('Input.imeSetComposition', { text: t, selectionStart: t.length, selectionEnd: t.length });
+      s = await pick();
+      T(N + ' 真输入法：拼音没确认（zz / zzqq）→ 列表不变（不按拼音字母搜）', s.names.length > 0 && s.names.join('|') === before, s);
+      await cd.send('Input.insertText', { text: 'kooyong' }); await W(150); s = await pick();
+      T(N + ' 真输入法：确认后才搜，只剩 Kooyong（提交那次 input 不丢）', s.names.length > 0 && s.names.every(n => /Kooyong/i.test(n)), s);
+    }
     await type(''); s = await pick();
     T(N + ' 选过的球场再打开：「已选」里还在', s.groups.includes('已选') || s.groups.includes('我的球场'), s.groups);
     await q(`r=>{r.querySelector('[data-clocate]').click()}`); await W(600);

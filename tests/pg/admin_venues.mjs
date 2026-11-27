@@ -81,5 +81,35 @@ try {
   r = await call('GET', '/admin/api/venues', { cookie: op }); T('处理后的球场不再出现在待审核里', r.j.pending.length === 0, r.j.pending);
   // 前台视角：通过的球场对所有人可见，驳回 / 合并的不可见（和 /api/venues 同一个条件）
   T('前台只看得到 active 的球场', (await q(`select id from venues where status='active' and id = any($1)`, [[P1, P2, P3]])).rows.map(x => x.id).join() === P2);
+  // ---------- 球场别名（ADR 0022）：搜 / 加 / 删，权限、城市范围、留痕 ----------
+  const AL = async (id) => (await q(`select alias, kind, status, source from venue_aliases where venue_id=$1 order by alias`, [id])).rows;
+  r = await call('GET', '/admin/api/venues/aliases'); T('别名：未登录读 → 401', r.s === 401, r);
+  r = await call('GET', '/admin/api/venues/aliases', { cookie: vw }); T('别名：只读角色读 → 403', r.s === 403 && r.j.error === 'admin_forbidden', r);
+  r = await call('POST', '/admin/api/venues/alias_add', { cookie: vw, body: { venue_id: G1, alias: 'x' } }); T('别名：只读角色加 → 403', r.s === 403, r);
+  r = await call('POST', '/admin/api/venues/alias_add', { cookie: op, body: { venue_id: G1, alias: '  Glen Ct  ', kind: 'alias' } });
+  const A1 = r.j.id; T('别名：运营加 → 200，返回 id，名字去掉首尾空格，approved / admin', r.s === 200 && /^[0-9a-f-]{36}$/.test(A1 || '') && JSON.stringify(await AL(G1)) === JSON.stringify([{ alias: 'Glen Ct', kind: 'alias', status: 'approved', source: 'admin' }]), [r, await AL(G1)]);
+  r = await call('POST', '/admin/api/venues/alias_add', { cookie: op, body: { venue_id: G1, alias: 'GLEN CT', kind: 'zh' } });
+  T('别名：同球场同一个叫法（大小写不同）→ 不重复，返回同一个 id，kind 更新', r.s === 200 && r.j.id === A1 && (await AL(G1)).length === 1 && (await AL(G1))[0].kind === 'zh', [r, await AL(G1)]);
+  await q(`insert into venue_aliases(venue_id, alias, status, source) values ($1, 'Pending One', 'pending', 'suggested')`, [G1]);
+  r = await call('POST', '/admin/api/venues/alias_add', { cookie: op, body: { venue_id: G1, alias: 'pending one' } });
+  T('别名：把「待审核」的同名叫法救回成 approved', r.s === 200 && (await AL(G1)).find(x => x.alias === 'Pending One').status === 'approved', await AL(G1));
+  for (const [n, body, s] of [['空白别名', { venue_id: G1, alias: '   ' }, 422], ['81 个字', { venue_id: G1, alias: 'x'.repeat(81) }, 422], ['kind 不在白名单', { venue_id: G1, alias: 'ok', kind: 'zzz' }, 422], ['球场 id 不是 uuid', { venue_id: 'nope', alias: 'ok' }, 422], ['球场不存在', { venue_id: ZERO, alias: 'ok' }, 404]]) {
+    r = await call('POST', '/admin/api/venues/alias_add', { cookie: op, body }); T(`别名：${n} → ${s}`, r.s === s, r);
+  }
+  r = await call('GET', '/admin/api/venues/aliases?q=glen', { cookie: op }); const gv = (r.j.venues || []).find(v => v.id === G1);
+  T('别名：搜 glen 找到球场并带出全部别名（含 id / kind / status / source）', r.s === 200 && gv && gv.aliases.length === 2 && gv.aliases.every(x => x.id && x.kind && x.status && x.source), r.j);
+  r = await call('GET', '/admin/api/venues/aliases?q=glen%20ct', { cookie: op }); T('别名：按别名内容也能搜到球场', (r.j.venues || []).some(v => v.id === G1), r.j);
+  r = await call('GET', '/admin/api/venues/aliases', { cookie: op }); T('别名：不带搜索词 = 列出有别名的球场', (r.j.venues || []).some(v => v.id === G1) && (r.j.venues || []).every(v => v.aliases.length > 0), r.j);
+  r = await call('GET', '/admin/api/venues/aliases?q=%25', { cookie: op }); T('别名：搜索词里的 % 不当通配符', (r.j.venues || []).length === 0, r.j);
+  r = await call('POST', '/admin/api/venues/alias_add', { cookie: sy, body: { venue_id: G1, alias: 'melb only' } }); T('别名：限悉尼的运营给墨尔本球场加 → 403，没写进去', r.s === 403 && !(await AL(G1)).some(x => x.alias === 'melb only'), r);
+  r = await call('POST', '/admin/api/venues/alias_add', { cookie: sy, body: { venue_id: G3, alias: 'Syd Ct' } }); T('别名：限悉尼的运营给悉尼球场加 → 200', r.s === 200, r);
+  r = await call('GET', '/admin/api/venues/aliases', { cookie: sy }); T('别名：限悉尼的运营只看得到悉尼的球场', r.s === 200 && r.j.venues.length === 1 && r.j.venues[0].id === G3, r.j);
+  r = await call('POST', '/admin/api/venues/alias_remove', { cookie: sy, body: { id: A1 } }); T('别名：限悉尼的运营删墨尔本球场的别名 → 403，还在', r.s === 403 && (await AL(G1)).some(x => x.alias === 'Glen Ct'), r);
+  r = await call('POST', '/admin/api/venues/alias_remove', { cookie: op, body: { id: 'nope' } }); T('别名：删除 id 不是 uuid → 422', r.s === 422, r);
+  r = await call('POST', '/admin/api/venues/alias_remove', { cookie: op, body: { id: A1 } }); T('别名：运营删 → 200，行没了', r.s === 200 && !(await AL(G1)).some(x => x.alias === 'Glen Ct'), r);
+  r = await call('POST', '/admin/api/venues/alias_remove', { cookie: op, body: { id: A1 } }); T('别名：再删一次 → 404', r.s === 404, r);
+  const lg = (await q(`select detail from admin_audit_log where action='venue.review' and detail->>'action' in ('alias_add','alias_remove') order by id`)).rows.map(x => x.detail);
+  T('别名：留痕——加 / 删都写了操作日志，删除的日志带原文', lg.some(d => d.action === 'alias_add' && d.alias === 'Glen Ct') && lg.some(d => d.action === 'alias_remove' && d.alias === 'Glen Ct' && d.status === 'approved'), lg);
+  T('别名：前台和后台数据库角色都读不到别名表（只能走函数）', !(await one(`select has_table_privilege('nbq_admin', 'venue_aliases', 'select') or has_table_privilege('nbq_user', 'venue_aliases', 'select') as ok`)).ok);
   await K.done();
 } catch (e) { await K.done(e) }
