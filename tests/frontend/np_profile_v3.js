@@ -28,7 +28,7 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
       if (p === '/api/games/mine') return J(r, 200, { games: [], participants: [], profiles: {} });
       if (p === '/api/me' && m === 'GET') return J(r, 200, S.registered ? { registered: true, user: S.me } : { registered: false });
       if (p === '/api/me/register') { S.regs.push(body);   // 和 server/api/handler.mjs 同一套：adult 必须为 true；pact 可选，为 true 时记 pact_accepted_at
-        if (S.failNext) { const e = S.failNext; S.failNext = null; return J(r, 422, { error: e }) }
+        if (S.failNext) { const e = S.failNext; S.failNext = null; return typeof e === 'number' ? J(r, e, { error: 'db_unavailable' }) : J(r, 422, { error: e }) }
         if (body.adult !== true) return J(r, 422, { error: 'adult_required' });
         if (body.last_initial != null && !/^[A-Za-z]$/.test(body.last_initial)) return J(r, 422, { error: 'invalid', detail: 'last_initial' });
         S.registered = true; S.me = { id: ME, member_no: 1288, nickname: body.nickname, last_initial: body.last_initial, utr: body.utr, utr_estimated: body.utr_estimated, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', pact_accepted_at: body.pact === true ? '2026-11-27T05:00:00Z' : null, club_ids: [], gender: null, created_at: new Date().toISOString() };
@@ -134,6 +134,10 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     T(tag('失败后：按钮恢复可点、文字还是「开始约球」、输入框可改、昵称与姓不丢'), !f1.dis && !f1.ro && f1.cta === '开始约球' && f1.name === 'Retry' && f1.last === 'Li', f1);
     await pg.click('.nf-cta'); await pg.click('.nf-cta', { force: true }).catch(() => {}); await pg.settle(900);
     T(tag('失败后再点：注册成功；连点不重复提交（本轮共 2 次请求：1 失败 + 1 成功）'), S.registered === true && S.regs.length === 2, S.regs.length);
+    // ---- 暂时性失败（正式站 11-27 反馈：新用户第一次点「出了点问题」，再点就过）：注册接口幂等，5xx 自动重发一次，用户只点一下 ----
+    await toProfile(); S.failNext = 503; S.regs.length = 0;
+    await pg.fill('#npName', 'Flaky'); await pg.fill('#npLast', 'Li'); await pg.click('.nf-cta'); await pg.settle(2500);
+    T(tag('注册第一次 503：自动重发一次，用户只点一下就成功、整页关闭、无红字'), S.registered === true && S.regs.length === 2 && await pg.evaluate(() => !document.querySelector('#nbqflow') && !!ME), S.regs.length);
     // ---- 关闭：走 closeSheet，不记登录「放弃」（已过手机号 / 验证码页） ----
     await toProfile(); await pg.evaluate(() => { window.__nf = []; document.addEventListener('nbqflow', e => __nf.push(e.detail.flow + ':' + e.detail.kind)) });
     await pg.click('.nf-b[data-nf="close"]'); await pg.settle(300);
