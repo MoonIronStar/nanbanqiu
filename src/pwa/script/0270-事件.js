@@ -56,7 +56,7 @@ DEV.addEventListener('click',e=>{
     case'sendCode':{const p=$('#ph');if(p){const e=phoneE164($('#cc').value,p.value);if(!e){const k=phoneCountry($('#cc').value);p.focus();p.style.borderColor='var(--red)';toast('请输入'+k.zh+'手机号，如 '+k.hint);return}AUTH.phone=p.value;AUTH.cc=$('#cc').value;AUTH.e164=e}sbaSendThen(openOtp);break}
     case'npDone':{const n=$('#npName').value.trim();if(!n){$('#npErr').textContent='请填写昵称';return}{const bad=NICK_BAD(n);if(bad){$('#npErr').textContent=bad;return}}if(!$('#npAdult')||!$('#npAdult').checked){$('#npErr').textContent=apiErrText('adult_required');return}
       if(NBQ_NET){nbqNpDone(n);break}
-      api.login({name:n,last:($('#npLast')&&$('#npLast').value.trim().slice(0,1).toUpperCase())||'',ntrp:NP.ntrp,home_club_ids:[...NP.clubs],gender:NP.gender==='f'||NP.gender==='m'?NP.gender:null,adult_confirmed_at:new Date().toISOString(),terms_version:LEGAL_V.terms,privacy_version:LEGAL_V.privacy});/* = api_consent_accept(true) */sbaSaveProf();toast('账号已创建 · 以后打开链接自动登录');const nx=AUTH.next;AUTH.next=null;NP={ntrp:3.0,clubs:[]};closeSheet();render();if(nx)setTimeout(nx,380);break}
+      api.login({name:n,last:npLastInitial($('#npLast')&&$('#npLast').value),ntrp:NP.ntrp,home_club_ids:[...NP.clubs],gender:NP.gender==='f'||NP.gender==='m'?NP.gender:null,adult_confirmed_at:new Date().toISOString(),terms_version:LEGAL_V.terms,privacy_version:LEGAL_V.privacy});/* = api_consent_accept(true) */sbaSaveProf();toast('账号已创建 · 以后打开链接自动登录');const nx=AUTH.next;AUTH.next=null;NP={ntrp:3.0,clubs:[]};closeSheet();render();if(nx)setTimeout(nx,380);break}
     case'apply':need(()=>gateApply(g,()=>openApply(g)),'发送申请前，先用手机号验证一下');break;
     case'doApply':{if(api.get(g).start<=NOW&&!APPLY_ETA){toast('选一下大概多久能到');break}
       if(NBQ_NET){if(window.APPLY_BUSY)break;window.APPLY_BUSY=true;nbqApplyReq(g,$('#applyMsg').value.trim(),APPLY_ETA).then(d=>{window.APPLY_BUSY=false;if(d){render();openApplied(g)}},e=>{window.APPLY_BUSY=false;throw e});break}api.apply(g,$('#applyMsg').value.trim(),APPLY_ETA);render();openApplied(g);break}
@@ -83,7 +83,8 @@ DEV.addEventListener('click',e=>{
     case'wxguide':closeSheet();openWxGuide();break;
     case'wxclose':$('#wxg').hidden=true;break;
     case'a2hs':openA2HS();break;
-    case'a2hsDone':a2hsPut('nbq_a2hs_ok',String(Date.now()));closeSheet();toast('好的，以后从桌面的南伴球图标打开');render();break;
+    case'a2hsLater':a2pLater();closeSheet();break;
+    case'a2hsDone':a2hsPut('nbq_a2hs_ok',String(Date.now()));if(a2pOn())a2pEvent('claim');closeSheet();toast('好的，以后从桌面的南伴球图标打开');render();break;
     case'a2hsGo':if(A2HS_EV){const ev=A2HS_EV;ev.prompt();ev.userChoice.then(r=>{A2HS_EV=null;closeSheet();if(r&&r.outcome==='accepted')toast('已添加到主屏幕')},()=>{})}break;
     case'a2hsNext':a2hsNav(1);break;
     case'a2hsBack':a2hsNav(-1);break;

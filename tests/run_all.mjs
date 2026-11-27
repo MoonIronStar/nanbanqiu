@@ -109,6 +109,7 @@ add('pg', 'pg/sb_photo_read', ['node', path.join(HERE, 'pg/sb_photo_read.mjs')],
 add('pg', 'pg/sb_config', ['node', path.join(HERE, 'pg/sb_config.mjs')], { pass: [/sb_config: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/admin_api', ['node', path.join(HERE, 'pg/admin_api.mjs')], { pass: [/admin_api: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/admin_reports', ['node', path.join(HERE, 'pg/admin_reports.mjs')], { pass: [/admin_reports: \d+ 通过, 0 失败/], timeout: 300 });
+add('pg', 'pg/venue_aliases', ['node', path.join(HERE, 'pg/venue_aliases.mjs')], { pass: [/venue_aliases: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/admin_venues', ['node', path.join(HERE, 'pg/admin_venues.mjs')], { pass: [/admin_venues: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/admin_users', ['node', path.join(HERE, 'pg/admin_users.mjs')], { pass: [/admin_users: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/admin_games', ['node', path.join(HERE, 'pg/admin_games.mjs')], { pass: [/admin_games: \d+ 通过, 0 失败/], timeout: 300 });
@@ -172,6 +173,7 @@ add('frontend', 'frontend/pages', ['node', '-r', PRELOAD, path.join(HERE, 'front
 add('frontend', 'frontend/side', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 第八批 场边接入
 add('frontend', 'frontend/side_write', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_write.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 第八批 F1b 场边发布与互动
 add('frontend', 'frontend/utr', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/utr.js')], { pass: [/utr: \d+ 通过, 0 失败/], timeout: 300 });   // 我的 UTR #101
+add('frontend', 'frontend/np_profile', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/np_profile.js')], { pass: [/np_profile: \d+ 通过, 0 失败/], timeout: 300 });   // 新用户资料页 #778：「姓」只收英文字母、422 有人话提示、按钮恢复可点
 add('frontend', 'frontend/toast', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/toast.js')], { pass: [/PASS toast/], timeout: 300 });   // 公共提示条：角色 / 时长 / 只有一份（体验优化 A1，#619）
 add('frontend', 'frontend/rackets', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/rackets.js')], { pass: [/rackets: \d+ 通过, 0 失败/], timeout: 300 });   // 我的球拍 #60 PR-B
 add('frontend', 'frontend/racket_card', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/racket_card.js')], { pass: [/racket_card: \d+ 通过, 0 失败/], timeout: 300 });   // 球员卡显示球拍 #60 PR-C2
@@ -231,6 +233,7 @@ add('frontend', 'frontend/share_sheet', ['node', '-r', PRELOAD, path.join(HERE, 
 add('frontend', 'frontend/a2hs', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs.js')], { pass: [/a2hs: \d+ 通过, 0 失败/], timeout: 300 });
 add('frontend', 'frontend/a2hs_v2', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs_v2.js')], { pass: [/a2hs_v2: \d+ 通过, 0 失败/], timeout: 300 });   // 添加到桌面引导 v2（开关 NBQ_A2HS2_ON，11-15）
 add('frontend', 'frontend/a2hs_entries', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs_entries.js')], { pass: [/a2hs_entries: \d+ 通过, 0 失败/], timeout: 300 });   // 添加到桌面引导 v2 第 2 个 PR：所有入口的说法统一
+add('frontend', 'frontend/a2hs_policy', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs_policy.js')], { pass: [/a2hs_policy: \d+ 通过, 0 失败/], timeout: 300 });   // 添加到桌面治理 PR-3：入口统一走决策函数（开关 NBQ_A2HS_POLICY_ON）
 add('frontend', 'frontend/a2hs_ios_ver', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs_ios_ver.js')], { pass: [/a2hs_ios_ver: \d+ 通过, 0 失败/], timeout: 300 });   // 添加到桌面引导 v2：iOS 16.4 以下入口不承诺马上提醒
 add('frontend', 'frontend/push_onboarding', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/push_onboarding.js')], { pass: [/push_onboarding: \d+ 通过, 0 失败/], timeout: 300 });
 add('frontend', 'frontend/badge_seen', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/badge_seen.js')], { pass: [/badge_seen: \d+ 通过, 0 失败/], timeout: 300 });

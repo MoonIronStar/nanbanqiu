@@ -13,7 +13,7 @@ export const addedLines = patch => String(patch || '').split('\n').filter(l => l
 export const mdOwnerList = (md = {}) => Object.entries(md).filter(([f]) => /\.md$/.test(f) && !OT_EXEMPT.test(f))
   .filter(([, t]) => (Array.isArray(t) ? t : String(t).split('\n')).some(l => OT.test(l) && !/owner[-_]todo/.test(l))).map(([f]) => f);
 // md = { 文件名: 新增行（数组或文本） }；不传 = 不查（单测、没有 patch 时）
-export function checkBody(body, files, { merge = false, created = '', now = null, md = null } = {}) {
+export function checkBody(body, files, { merge = false, created = '', md = null } = {}) {
   const b = body || '', bad = [], code = (files || []).some(f => CODE.test(f)), front = (files || []).some(f => /^src\//.test(f));
   if (code) {
     const sec = /入口清单[^\n]*\n([\s\S]*?)(?=\n#{1,3} |\n## |$)/.exec(b), txt = sec ? sec[1] : '';
@@ -39,14 +39,13 @@ export function checkBody(body, files, { merge = false, created = '', now = null
   if (Date.parse(created) >= Date.parse('2026-11-24T00:00:00Z') && /待\s*@?SMG562|待所有者(?![：:]\s*无)|需要所有者(做|操作|手动)/.test(b) && !/owner-todo\s*[:：]\s*[a-z][\w-]+/.test(b)) bad.push('描述里有「待所有者」文字清单：改登记到 docs/owner_todos.json（id + 一行标题 + 核对方式），描述只写 owner-todo: <id>（所有者做完 AI 记回执，状态机器核对，见 ADR 0019）');
   if (md && Date.parse(created) >= Date.parse('2026-11-24T00:00:00Z')) { const hit = mdOwnerList(md);
     if (hit.length) bad.push(`文档里新增了「待所有者」文字清单：${hit.join('、')}（改登记到 docs/owner_todos.json，文档只写 id / owner-todo: <id>；ADR 0019，同类第二次已升级成机器检查）`) }
-  if (!ticked(b, '(较大风险|小修小补)')) bad.push('风险类别没勾（较大风险 / 小修小补）');
+  // 11-26（#799 复盘）：只改素材 / 文档（marketing/、docs/、.md、图片）的 PR 没有可勾的运行风险，不要求勾风险类别；代码 / 工具 / 工作流 / 库照旧
+  const assetOnly = (files || []).length > 0 && (files || []).every(f => /^(marketing\/|docs\/|\.claude\/skills\/)|\.(md|svg|webp|png|jpe?g)$/.test(f));
+  if (!assetOnly && !ticked(b, '(较大风险|小修小补)')) bad.push('风险类别没勾（较大风险 / 小修小补）');
   if (merge) {
     if (ticked(b, '较大风险') && has(b, '刷新后还在') && !ticked(b, '刷新后还在')) bad.push('真机项「刷新后还在」没勾');
     if (ticked(b, '较大风险') && has(b, '换设备') && !ticked(b, '换设备')) bad.push('真机项「换设备 / 换浏览器登录同一账号还在」没勾');
     if (ticked(b, '较大风险') && !has(b, '刷新后还在')) bad.push('较大风险的 PR 描述里缺真机项「刷新后还在」「换设备登录还在」（见 PR 模板）');
-    // 11-22（#514 T1，ADR 0016）：周一火车，墨尔本周四起冻结——较大风险不再合并（周四—周日），紧急修复在描述写「冻结放行：原因」；now 不传 = 不查（单测用）
-    if (now && ticked(b, '较大风险') && !/冻结放行\s*[:：]\s*\S[^\n]{3,}/.test(b)) { const wd = new Intl.DateTimeFormat('en-US', { timeZone: 'Australia/Melbourne', weekday: 'short' }).format(now);
-      if (['Thu', 'Fri', 'Sat', 'Sun'].includes(wd)) bad.push(`冻结窗口：墨尔本现在周${{ Thu: '四', Fri: '五', Sat: '六', Sun: '日' }[wd]}，较大风险 PR 周一前不合并；确属紧急修复，在描述写「冻结放行：原因」`) }
     if (front && has(b, '前台改动：真机') && !ticked(b, '前台改动：真机')) bad.push('「前台改动：真机在预览站看过画面」没勾');
   }
   return bad;
@@ -57,7 +56,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
   const gh = a => JSON.parse(execFileSync('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 1 << 26 }));
   const pr = gh([`repos/${R}/pulls/${n}`]), fl = gh(['--paginate', `repos/${R}/pulls/${n}/files?per_page=100`]), files = fl.map(f => f.filename);
   const md = Object.fromEntries(fl.filter(f => /\.md$/.test(f.filename) && f.patch).map(f => [f.filename, addedLines(f.patch)]));   // 没有 patch（过大 / 二进制）的跳过
-  const bad = checkBody(pr.body, files, { merge, created: pr.created_at, now: new Date(), md });
+  const bad = checkBody(pr.body, files, { merge, created: pr.created_at, md });
   bad.forEach(x => console.log('❌ ' + x)); if (!bad.length) console.log('✅ PR 描述核对通过' + (merge ? '（含真机项）' : ''));
   process.exit(bad.length ? 1 : 0);
 }

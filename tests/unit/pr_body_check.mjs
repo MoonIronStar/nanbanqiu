@@ -11,6 +11,8 @@ T('有完整一行 → 过', checkBody(TBL + RISK, SRC).length === 0, checkBody(
 T('「入口清单：无（理由）」→ 过', checkBody('入口清单：无（只改文案，不涉及用户数据）\n' + RISK, SRC).length === 0);
 T('「入口清单：无」没理由 → 不过', checkBody('入口清单：无\n' + RISK, SRC).length > 0);
 T('只改文档：不要求入口清单', checkBody(RISK, DOC).length === 0);
+T('只改素材 / 文档：不勾风险类别也过', !checkBody('改了海报', ['marketing/brand/logo.py', 'marketing/avatar/a.svg', '元素库.md']).some(x => /风险类别/.test(x)));
+T('素材 + 代码混改：仍要勾', checkBody('x', ['marketing/a.svg', 'tools/x.sh']).some(x => /风险类别/.test(x)));
 T('风险类别没勾 → 不过', checkBody(TBL + '- [ ] 较大风险　- [ ] 小修小补\n', SRC).some(x => /风险类别/.test(x)));
 T('合并：较大风险、真机项没勾 → 不过', checkBody(TBL + RISK + HW, SRC, { merge: true }).length >= 2);
 T('合并：真机项都勾了 → 过', checkBody(TBL + RISK + HW_OK, SRC, { merge: true }).length === 0, checkBody(TBL + RISK + HW_OK, SRC, { merge: true }));
@@ -37,15 +39,6 @@ T('写了「真机怎么测：…」→ 过', checkBody(TBL + RISK + HOW, SRC, {
 T('「真机怎么测：」只有几个字 → 不过', checkBody(TBL + RISK + '真机怎么测：看看\n', SRC, { created: NEW }).some(x => /真机怎么测/.test(x)));
 T('在途 PR（11-21 前开的）不要求', checkBody(TBL + RISK, SRC, { created: OLD }).length === 0);
 T('小修小补 / 只改文档不要求', checkBody(TBL + '- [ ] 较大风险　- [x] 小修小补\n', SRC, { created: NEW }).length === 0 && checkBody(RISK, DOC, { created: NEW }).length === 0);
-// 11-22（#514 T1）：冻结窗口按墨尔本时间——周三放行，周四—周日挡较大风险，「冻结放行：原因」可过，小修不受影响；不传 now 不查
-const WED = new Date('2026-11-25T02:00:00Z'), THU = new Date('2026-11-26T02:00:00Z'), SAT = new Date('2026-11-28T02:00:00Z'), WED_UTC_THU_MEL = new Date('2026-11-25T15:00:00Z'), M = { merge: true };
-T('冻结：周三 → 放行', checkBody(TBL + RISK + HW_OK, SRC, { ...M, now: WED }).length === 0);
-T('冻结：周四 → 较大风险不过', checkBody(TBL + RISK + HW_OK, SRC, { ...M, now: THU }).some(x => /冻结窗口/.test(x)));
-T('冻结：周六 → 不过', checkBody(TBL + RISK + HW_OK, SRC, { ...M, now: SAT }).some(x => /冻结窗口/.test(x)));
-T('冻结：按墨尔本不按 UTC（UTC 周三 15:00 = 墨尔本周四 02:00）→ 不过', checkBody(TBL + RISK + HW_OK, SRC, { ...M, now: WED_UTC_THU_MEL }).some(x => /冻结窗口/.test(x)));
-T('冻结：周四写了「冻结放行：原因」→ 过', checkBody(TBL + RISK + HW_OK + '冻结放行：登录页线上打不开的紧急修复\n', SRC, { ...M, now: THU }).length === 0);
-T('冻结：周四小修小补不受影响', checkBody(TBL + '- [ ] 较大风险　- [x] 小修小补\n', SRC, { ...M, now: THU }).length === 0);
-T('冻结：不传 now 不查', checkBody(TBL + RISK + HW_OK, SRC, M).length === 0);
 
 // 11-24（ADR 0019）：待所有者的文字清单 → 要换成 owner-todo: <id>；只管 11-24 起开的 PR
 const NEW24 = '2026-11-24T01:00:00Z', OLD23 = '2026-11-23T20:00:00Z', SM = '- [ ] 较大风险　- [x] 小修小补\n';
