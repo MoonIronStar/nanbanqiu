@@ -1,6 +1,6 @@
 // 埋点 v2 端到端验证：两端用真实界面操作走一遍，检查每个动作的事件「只发一次、props 齐全、两端一致、都在字典里」
 // 运行：NODE_PATH=$(npm root -g) node verify.js
-const {chromium}=require('playwright');const fs=require('fs');
+const {chromium}=require('playwright');const {fillProfile}=require('../lib/np_profile.js');const fs=require('fs');
 const SPEC=new Set(fs.readFileSync(require('path').join(__dirname,'..','spec','events_spec.md'),'utf8').split('\n').map(l=>(l.match(/^\| ([a-z0-9_]+) \|/)||[])[1]).filter(Boolean));
 const NOISE=new Set(['page_view','page_time','ui_action','app_hide','app_show','card_image_render','game_view','women_lock_view','card_share_error']);
 const FAKE=+new Date('2026-10-14T13:10:00+11:00');
@@ -53,10 +53,12 @@ async function run(b,plat){const W=plat==='Web',ctx=await ctxFor(b,plat),pg=awai
   T(plat+' edit phone keeps next',await js(()=>typeof AUTH.next==='function'));
   await S('send_code2',[['login_send_code',{cc:'+61',ok:true,n:2}],['login_resend',{n:2}]],async()=>{await pg.fill('#ph','0412 345 678');await click('[data-a="sendCode"]')},{only:true});
   await S('verify',[['login_verify',{ok:true}]],async()=>{await wait(500);await pg.fill('#otp','123456')},{only:true});
-  await S('signup',[['login_success',{is_new:true,trigger:'apply',entry:'direct'}],['signup_complete',{ntrp:3,clubs_n:0,gender_given:false,avatar_kind:'letter'}],['pact_view',{via:'gate'}]],
-    async()=>{await wait(300);await pg.fill('#npName','Tess');await pg.check('#npAdult');await click('[data-a="npDone"]');await wait(900)},{only:true});
+  const FP=await js(()=>typeof NBQ_FLOW_PROFILE_ON!=='undefined'&&NBQ_FLOW_PROFILE_ON);   // 资料页整页 v3（PWA 默认）：注册时点按钮 = 同意球友约定并记 pact_at（#711），注册完直接进申请，不再弹公约；网页端 / 旧弹层仍走公约弹层
+  await S('signup',[['login_success',{is_new:true,trigger:'apply',entry:'direct'}],['signup_complete',{ntrp:3,clubs_n:0,gender_given:false,avatar_kind:'letter'}],...(FP?[['game_apply_open',{game_id:g0}]]:[['pact_view',{via:'gate'}]])],
+    async()=>{await wait(300);await fillProfile(pg,'Tess');await wait(900)},{only:true});
   const meId=await js(()=>ME&&ME.id);T(plat+' logged in',!!meId,meId);
-  await S('pact_accept',[['pact_accept',{via:'apply'}],['game_apply_open',{game_id:g0}]],async()=>{await click('[data-pact="ok"]');await wait(700)},{only:true});
+  if(FP)T(plat+' 整页注册后不弹球友约定、申请页已打开',await js(()=>!document.querySelector('[data-pact="ok"]')&&!!document.querySelector('[data-a="doApply"]')));
+  else await S('pact_accept',[['pact_accept',{via:'apply'}],['game_apply_open',{game_id:g0}]],async()=>{await click('[data-pact="ok"]');await wait(700)},{only:true});
   await S('apply_submit',[['game_apply_submit',{game_id:g0,has_message:true,played_n:0,avatar_kind:'letter',minutes_to_start:x=>typeof x==='number'&&x>0}]],()=>click('[data-a="doApply"]'),{only:true});
   await close();
   await S('withdraw',[['apply_withdraw',{game_id:g0}]],async()=>{await click((W?'#colR':'#dAct')+' [data-a="leave"]');await click('[data-a="doLeave"]')},{only:true});
@@ -244,12 +246,13 @@ async function entries(b,plat){const W=plat==='Web',out={};
   {const [L,r]=await one('#/p/0062',async pg=>{const a=await pg.evaluate(()=>AN_LOG.splice(0));
       // 未登录在球员卡点「约 TA 打球」：打开登录，登录后回到邀约表单
       await pg.locator('[data-iv="new"][data-u="jason"]').first().click();await pg.settle(400);await pg.fill('#ph','0412 345 678');await pg.locator('[data-a="sendCode"]').first().click();await pg.settle(500);
-      await pg.fill('#otp','654321');await pg.settle(400);await pg.fill('#npName','Ivy');await pg.check('#npAdult');await pg.locator('[data-a="npDone"]').first().click();await pg.settle(900);
-      await pg.locator('[data-pact="ok"]').first().click();await pg.settle(800);const form=await pg.evaluate(()=>!!document.querySelector('[data-iv="send"]')&&IVF&&IVF.to);return {a,form}});
+      await pg.fill('#otp','654321');await pg.settle(400);await fillProfile(pg,'Ivy');await pg.settle(900);
+      const fp=await pg.evaluate(()=>typeof NBQ_FLOW_PROFILE_ON!=='undefined'&&NBQ_FLOW_PROFILE_ON);   // 整页 v3：注册时已记球友约定，不弹公约，直接回到邀约表单（#711）
+      if(!fp){await pg.locator('[data-pact="ok"]').first().click();await pg.settle(800)}else await pg.settle(300);const form=await pg.evaluate(()=>!!document.querySelector('[data-iv="send"]')&&IVF&&IVF.to);return {a,form,fp}});
    const cv=r.a.filter(e=>e.ev==='card_view');T(plat+' #/p/0062 → card_view link',cv.length===1&&cv[0].props.target_uid==='jason'&&cv[0].props.via==='link'&&cv[0].props.own===false,cv.map(e=>e.props));
    const lo=L.filter(e=>e.ev==='login_open'),ls=L.filter(e=>e.ev==='login_success'),pa=L.filter(e=>e.ev==='pact_accept'),io=L.filter(e=>e.ev==='invite_open');
    T(plat+' guest invite → login trigger invite',lo.length===1&&lo[0].props.trigger==='invite'&&ls.length===1&&ls[0].props.trigger==='invite',[lo.map(e=>e.props),ls.map(e=>e.props)]);
-   T(plat+' guest invite → back to form after login',r.form==='jason'&&pa.length===1&&pa[0].props.via==='invite'&&io.length===1&&io[0].props.target_uid==='jason',[r.form,pa.map(e=>e.props),io.map(e=>e.props)])}
+   T(plat+' guest invite → back to form after login',r.form==='jason'&&(r.fp?pa.length===0:pa.length===1&&pa[0].props.via==='invite')&&io.length===1&&io[0].props.target_uid==='jason',[r.form,r.fp,pa.map(e=>e.props),io.map(e=>e.props)])}
   return out}
 
 (async()=>{const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
@@ -260,7 +263,8 @@ async function entries(b,plat){const W=plat==='Web',out={};
     const gs=ALL[p].filter(e=>e.ev==='gender_set');T(p+' gender_set has no value',gs.length===2&&gs.every(e=>!/"[fm]"/.test(JSON.stringify(e.props))&&!('value'in e.props)&&!('gender'in e.props)),gs.map(e=>e.props))}
   // 两端同一个动作：事件名和 props 一致（时间、编号类的值不比）
   const norm=e=>{const p={};Object.keys(e.props||{}).sort().forEach(k=>{const v=e.props[k];p[k]=/^(minutes_to_start|ms|secs|ms_since_request|from|to|notif_id|invite_id|game_id|vw|days_since_signup|landing|value)$/.test(k)&&!(e.ev==='badge_share'&&k==='to')&&!(e.ev!=='card_customize'&&k==='value')?typeof v:v});return e.ev+' '+JSON.stringify(p)};
-  let same=0;for(const k of Object.keys(R.PWA)){const a=R.PWA[k],w=R.Web[k];if(!a||!w||!a.common)continue;const A=a.core.map(norm).sort(),B=w.core.map(norm).sort();if(eq(A,B))same++;else T('parity '+k,false,{PWA:A,Web:B})}
+  let same=0;for(const k of Object.keys(R.PWA)){const a=R.PWA[k],w=R.Web[k];if(!a||!w||!a.common)continue;const dropPact=k==='signup'?(x=>!/^(game_apply_open|pact_view) /.test(x)):(()=>true),   // 注册步骤的唯一允许差异：PWA 整页 v3 注册时已记球友约定（不弹公约、直接进申请），网页端仍先弹公约（#711）
+    A=a.core.map(norm).filter(dropPact).sort(),B=w.core.map(norm).filter(dropPact).sort();if(eq(A,B))same++;else T('parity '+k,false,{PWA:A,Web:B})}
   console.log(`parity steps equal: ${same}`);
   for(const p of ['PWA','Web']){const ua={};ALL[p].filter(e=>e.ev==='ui_action').forEach(e=>{const k=e.props.attr+':'+e.props.action;ua[k]=(ua[k]||0)+1});console.log(p,'ui_action',JSON.stringify(ua));
     const pv=ALL[p].filter(e=>e.ev==='page_view').map(e=>e.props.screen);console.log(p,'page_view',pv.length,pv.slice(0,60).join('>'));

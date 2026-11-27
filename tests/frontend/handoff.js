@@ -80,7 +80,7 @@ const USER = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr:
   // ①c 新号码：填完资料后也一样，刷新一次再进入（用户的真机：新账号填资料后添加到桌面，打开还是没登录）
   { const rec = () => { try { sessionStorage.setItem('__ld', String((+sessionStorage.getItem('__ld') || 0) + 1)); document.addEventListener('DOMContentLoaded', () => { try { const l = document.querySelector('link[rel="manifest"]'); sessionStorage.setItem('__mf' + sessionStorage.getItem('__ld'), l ? l.getAttribute('href') : 'none') } catch (_) { } }) } catch (_) { } };
     s = await open(IOS, 'https://nanbanqiu.app/', { init: rec, newUser: true });
-    await s.pg.evaluate(() => go('me')); await s.login(); await s.pg.waitForFunction(() => typeof NP !== 'undefined' && !!document.querySelector('[data-a="npDone"]'), null, { timeout: 10000 }).catch(() => { });
+    await s.pg.evaluate(() => go('me')); await s.login(); await s.pg.waitForFunction(() => typeof NP !== 'undefined' && !!(document.querySelector('[data-a="npDone"]') || document.querySelector('#nbqflow #npName')), null, { timeout: 10000 }).catch(() => { });
     await s.pg.evaluate(() => nbqNpDone('Sam'));
     await s.pg.waitForFunction(() => sessionStorage.getItem('__ld') === '2' && typeof ME !== 'undefined' && !!ME, null, { timeout: 15000 }).catch(() => { }); await s.pg.settle(1200);
     const st = await s.pg.evaluate(() => ({ ld: sessionStorage.getItem('__ld'), m2: sessionStorage.getItem('__mf2'), tab: UI.tab, me: !!ME, toast: (document.querySelector('#toast') || {}).innerText || '' }));
@@ -92,7 +92,7 @@ const USER = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr:
   { const rec = () => { try { sessionStorage.setItem('__ld', String((+sessionStorage.getItem('__ld') || 0) + 1)) } catch (_) { } };
     // 新号码：常去球场没存成（mock 里 /api/me/clubs 回 404）→ 不刷新，提示留在屏幕上
     s = await open(IOS, 'https://nanbanqiu.app/', { init: rec, newUser: true });
-    await s.pg.evaluate(() => go('me')); await s.login(); await s.pg.waitForFunction(() => typeof NP !== 'undefined' && !!document.querySelector('[data-a="npDone"]'), null, { timeout: 10000 }).catch(() => { });
+    await s.pg.evaluate(() => go('me')); await s.login(); await s.pg.waitForFunction(() => typeof NP !== 'undefined' && !!(document.querySelector('[data-a="npDone"]') || document.querySelector('#nbqflow #npName')), null, { timeout: 10000 }).catch(() => { });
     await s.pg.evaluate(v => { NP.clubs = [v]; nbqNpDone('Sam') }, V1); await s.pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 15000 }).catch(() => { }); await s.pg.settle(1500);
     T('①d 常去球场没存成：不刷新（提示不被吞掉），已登录', await s.pg.evaluate(() => sessionStorage.getItem('__ld') === '1' && !!ME), await s.pg.evaluate(() => sessionStorage.getItem('__ld')));
     T('①d 没有页面报错', !s.errs.length, s.errs); await s.ctx.close();
