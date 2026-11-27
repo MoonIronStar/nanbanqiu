@@ -61,6 +61,7 @@
     {"id": "l1-push-e2e-device", "title": "#53 L1 推送全流程真机（上线闸门）：一台 iPhone 走通「微信链接 → Safari → 添加到主屏幕 → 重新登录 → 允许通知 → 锁屏收到推送 → 点通知打开对应页面」，每步记一行；登录那一步顺便确认验证码短信真的到手（有条件用 Telstra / Optus / Vodafone 各一个号码）；做完在对话里说一声，AI 勾 #53 L1", "blocks": "上线（#53 L1，闸门）"},
     {"id": "vonage-sender-id", "title": "#11 短信发件人登记（上线给真用户发短信前必须完成）：Vonage 11-16 回信要你补两样——①一段说明（NanBanQiu 是 nanbanqiu.app 的品牌名，Han Liu 是域名注册人）②注册商后台截图 / WHOIS 证明注册人；回信后 Vonage 转 ACMA。**无回应的兜底**：上线前用真号码实测验证码能收到，收不到就改用 Vonage 的澳洲数字发件号；做完在对话里说一声", "blocks": "上线（#11，闸门）"},
     {"id": "prod-test-phones-delete", "title": "#14 删除 Supabase 测试手机号（假手机号 + 固定验证码，任何人知道号码就能登录）：Supabase → Authentication → Phone → Test phone numbers，正式库 nanbanqiu-au 必须清空；**放在你最后一次用它测试之后、上线前做**；测试库可以留；做完在对话里说一声，AI 记回执并关 #14（不要把号码和验证码贴出来）", "blocks": "上线（#14，闸门）"},
-    {"id": "prod-feed-clean-verify", "title": "上线前核对正式站场边没有测试帖（11-24 线上有一条正文「test.」、带 Dora 报告截图的帖子；`prod-test-content-cleanup` 11-26 是按你的要求先标完成、AI 未核实）：登录正式站看一眼场边，应是空状态或种子内容；做完在对话里说一声", "blocks": "上线（首日内容）"}
+    {"id": "prod-feed-clean-verify", "title": "上线前核对正式站场边没有测试帖（11-24 线上有一条正文「test.」、带 Dora 报告截图的帖子；`prod-test-content-cleanup` 11-26 是按你的要求先标完成、AI 未核实）：登录正式站看一眼场边，应是空状态或种子内容；做完在对话里说一声", "blocks": "上线（首日内容）"},
+    {"id": "sb-topics-v2-migration", "title": "两库执行 20261202_sb_topics_v2.sql（场边话题新版 26 个；先测试库再正式库；跑前在库里查 select id,title from sb_topics where kind='user' and merged_into is null，有和新话题名同名的先告诉 AI）（Actions → staging-migrate → Run workflow：target=production、ref=sb-topics-v2；之后跑 db-parity，再合并 PR #770）", "blocks": "PR #770（场边话题新版）"}
 ]
 }
