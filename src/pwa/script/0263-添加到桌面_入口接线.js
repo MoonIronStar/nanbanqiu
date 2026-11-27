@@ -45,3 +45,11 @@ function a2pConfirmInApp(){
   }).catch(()=>{A2P.cfBusy=false})}
 // 安卓：用户点了系统「安装」或浏览器告诉我们装好了 → 记「自述已添加」（只在策略开关开时记，和其他自述入口一致）
 function a2pAndroidInstalled(){if(a2pOn())a2pEvent('ask_yes')}
+// 在 Safari 里打开设置：服务器可能刚在图标里记了 confirm，而本页数据是快照 / 几分钟前读的（真机 11-27：要等约 5 分钟才显示「已添加」）。
+// 所以打开设置时、还没 confirmed 就强制重读一次（30 秒内最多一次），读到了就把设置面板重画。
+function a2pRecheck(){
+  if(ENV==='pwa'||typeof ME==='undefined'||!ME||(ME.a2hs&&ME.a2hs.confirmed===true))return;
+  if(typeof nbqFresh!=='function'||Date.now()-(A2P.rc||0)<30000)return;
+  A2P.rc=Date.now();
+  nbqFresh(true).then(ok=>{if(!ok||typeof ME==='undefined'||!ME||!ME.a2hs||ME.a2hs.confirmed!==true)return;
+    const h=document.querySelector('#sheet.show .sh-t');if(h&&h.textContent==='设置')openSheet(settingsHTML(),true)}).catch(()=>{})}

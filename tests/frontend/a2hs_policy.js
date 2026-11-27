@@ -102,5 +102,14 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   T('⑨ 开关关：安卓装好不写 nbq_a2hs_v2', o === null, o);
   await s.ctx.close();
 
+  // ⑩ Safari 里打开设置：还没 confirmed 就强制重读一次（30 秒内最多一次）；读到 confirmed 后设置面板重画成「已添加」（真机 11-27 延迟 5 分钟）
+  s = await mk(true);
+  o = await s.pg.evaluate(async ([prep]) => { eval('(' + prep + ')')(); localStorage.removeItem('nbq_a2hs_ok'); localStorage.removeItem('nbq_a2hs_v2'); const r = {}; let n = 0;
+    nbqFresh = async () => { n++; ME.a2hs = { confirmed: true }; return true };
+    ME.a2hs = null; openSettings(); r.before = /已添加/.test(document.querySelector('#sheet').textContent); await new Promise(z => setTimeout(z, 80));
+    r.after = /已添加/.test(document.querySelector('#sheet').textContent); r.n = n; openSettings(); await new Promise(z => setTimeout(z, 50)); r.n2 = n; return r }, [prep.toString()]);
+  T('⑩ Safari 里开设置：强制重读一次，读到 confirmed 后面板变「已添加」；已 confirmed 不再读', o.before === false && o.after === true && o.n === 1 && o.n2 === 1, o);
+  await s.ctx.close();
+
   console.log(`a2hs_policy: ${pass} 通过, ${fail} 失败`); await b.close(); process.exit(fail ? 1 : 0)
 })().catch(e => { console.log('FAIL 异常', e); process.exit(1) });
