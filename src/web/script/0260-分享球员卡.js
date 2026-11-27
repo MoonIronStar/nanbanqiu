@@ -33,7 +33,8 @@ function openAuth(next,why){AUTH.next=next;openModal(`<div class="m-b"><span cla
 function openOtp(){openModal(`<div class="m-b"><button class="btn-link" data-a="login" style="margin:-6px 0 8px">‹ 修改手机号</button><div class="m-t">输入验证码</div><p class="m-s">已发送至 ${esc(AUTH.cc)} ${esc(AUTH.phone)}</p><input class="inp otp num" id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······"><div class="otp-st" id="otpSt" role="status" aria-live="polite"></div><div class="fine" id="resend">60 秒后可重新发送</div></div>`,'sm');
   let n=60;clearInterval(AUTH.t);AUTH.t=setInterval(()=>{n--;const r=$('#resend');if(!r){clearInterval(AUTH.t);return}r.innerHTML=n>0?n+' 秒后可重新发送':'<b style="color:var(--g);cursor:pointer" data-a="sendCode">重新发送</b>';if(n<=0)clearInterval(AUTH.t)},1000);
   setTimeout(()=>{const o=$('#otp');o.focus();o.oninput=()=>{o.value=o.value.replace(/\D/g,'');const st=$('#otpSt');if(st&&st.className==='otp-st err'){st.className='otp-st';st.textContent=''}if(o.value.length===6){sbaOtpDone(o.value)}}},60)}
-function openNewProfile(){const near=Object.values(VEN).sort((a,b)=>km(LOC,a)-km(LOC,b)).slice(0,6);
+function openNewProfile(){if(typeof NBQ_FLOW_PROFILE_ON!=='undefined'&&NBQ_FLOW_PROFILE_ON){nbqWebProfile();return}   // #778 网页端：开关开 = 弹窗里换成 v3 内容（和手机端同字段 / 同档位 / 同提交）；关 = 下面的旧弹层
+  const near=Object.values(VEN).sort((a,b)=>km(LOC,a)-km(LOC,b)).slice(0,6);
   const draw=()=>openModal(`<div class="m-b"><div class="m-t">欢迎来到南伴球 👋</div>
   <div class="lab">昵称</div><input class="inp" id="npName" maxlength="20" placeholder="球友怎么称呼你" value="${esc(NP.name||'')}"><div class="lab">姓 <span>选填</span></div><input class="inp" id="npLast" data-keep maxlength="20" autocapitalize="words" placeholder="英文，如 Zhang" value="${esc(NP.last||'')}">
   <div class="lab">UTR</div><div class="utrin"><button data-nlv="${Math.max(UTR_MIN,NP.ntrp-.5)}">−</button><b>${f1(NP.ntrp)}</b><button data-nlv="${Math.min(UTR_MAX,NP.ntrp+.5)}">+</button></div>
@@ -43,6 +44,21 @@ function openNewProfile(){const near=Object.values(VEN).sort((a,b)=>km(LOC,a)-km
   <label class="npadult"><input type="checkbox" id="npAdult"${NP.adult?' checked':''}><span>我已满 18 岁，并同意${legalLinks()}</span></label>
   <div id="npErr" style="color:var(--red);font-size:13px;margin-top:6px"></div><div style="height:12px"></div><button class="btn btn-p w100" data-a="npDone">${AUTH.next?'完成并继续':'完成'}</button></div>`,'sm');
   NP.redraw=()=>{NP.name=$('#npName').value;NP.adult=!!($('#npAdult')&&$('#npAdult').checked);draw()};draw()}
+/* 网页端新用户资料 v3（#778）：仍是居中弹窗（网页端登录就是弹窗，保持「弹窗接弹窗」），内容与手机端整页一致：昵称 + 姓（只存首字母）+ 三档水平（NP_LV）+「开始约球」，
+ * 18 岁 / 条款 / 《球友约定》改成按钮下小字，点按钮 = 同意，提交 adult:true + pact:true；性别 / Home Club 不在这里问。提交走 npDone → nbqNpDone，错误写进 #npErr。
+ * 点档位只改选中态、不重画弹窗（输入框节点不变：中文输入法组合期、焦点、已输入的都不丢）；球友约定就地展开。 */
+function nbqWebProfile(){
+  NP.ntrp=NP_LV.some(x=>x[1]===NP.ntrp)?NP.ntrp:3;
+  openModal(`<div class="m-b"><div class="m-t">欢迎来到南伴球 👋</div>
+  <div class="lab">昵称</div><input class="inp" id="npName" maxlength="20" autocomplete="nickname" placeholder="球友怎么称呼你" value="${esc(NP.name||'')}">
+  <div class="lab">姓 <span>选填</span></div><input class="inp" id="npLast" data-keep maxlength="20" autocapitalize="words" placeholder="英文，如 Zhang" value="${esc(NP.last||'')}">
+  <div class="lab">水平</div><div class="opt eq" role="radiogroup" aria-label="水平">${NP_LV.map(([l,v])=>`<button type="button" role="radio" aria-checked="${NP.ntrp===v}" data-nplv="${v}" class="${NP.ntrp===v?'on':''}">${l}</button>`).join('')}</div>
+  <div id="npErr" style="color:var(--red);font-size:13px;margin-top:6px"></div><div style="height:12px"></div><button class="btn btn-p w100" data-a="npDone" data-v3="1">开始约球</button>
+  <div class="fine">点「开始约球」，即表示你已年满 18 岁，并同意${legalLinks()}，以及<a href="#" role="button" data-nfpact>《球友约定》</a><div id="nfPact" hidden>${pactHTML(true)}</div></div></div>`,'sm');
+  const m=$('#modal'),g=m.querySelector('.opt.eq'),a=m.querySelector('[data-nfpact]'),pc=m.querySelector('#nfPact');
+  g.addEventListener('click',e=>{const b=e.target.closest('[data-nplv]');if(!b)return;NP.ntrp=+b.dataset.nplv;g.querySelectorAll('button').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))})});
+  a.addEventListener('click',e=>{e.preventDefault();pc.hidden=!pc.hidden});
+  m.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.keyCode===229||e.target.tagName!=='INPUT'||!m.querySelector('[data-v3]'))return;e.preventDefault();if(e.target.id==='npName')$('#npLast').focus();else m.querySelector('[data-v3]').click()})}   // 回车：昵称 → 姓 → 提交；输入法拼写中的回车（isComposing / 229）是确认候选词，不算
 function openApply(id){APPLY_ETA=0;const c=api.get(id),h=c.host,gap=ME.ntrp<c.ntrp_min-.5||ME.ntrp>c.ntrp_max+1;
   openModal(`<div class="m-b"><div class="m-t">申请加入</div>
   <div class="mini">${av(h)}<div style="flex:1;min-width:0"><b>${relDay(c.start)} ${hm(c.start)} · ${esc(c.v.short)}</b><span class="s">${TYPE[c.game_type]} · UTR ${lvl(c)} · 发起人 ${esc(h.name)}</span></div></div>

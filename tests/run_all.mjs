@@ -176,6 +176,7 @@ add('frontend', 'frontend/side_write', ['node', '-r', PRELOAD, path.join(HERE, '
 add('frontend', 'frontend/utr', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/utr.js')], { pass: [/utr: \d+ 通过, 0 失败/], timeout: 300 });   // 我的 UTR #101
 add('frontend', 'frontend/np_profile', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/np_profile.js')], { pass: [/np_profile: \d+ 通过, 0 失败/], timeout: 300 });   // 新用户资料页 #778：「姓」只收英文字母、422 有人话提示、按钮恢复可点
 add('frontend', 'frontend/np_profile_v3', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/np_profile_v3.js')], { pass: [/np_profile_v3: \d+ 通过, 0 失败/], timeout: 300 });   // 新用户资料页 v3 整页 #778 步骤 3（开关 NBQ_FLOW_PROFILE_ON）：关 = 旧弹层不变；开 = 三档水平 / 小字同意 + pact / 失败恢复 / 回车 / 版面量化
+add('frontend', 'frontend/np_profile_web', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/np_profile_web.js')], { pass: [/np_profile_web: \d+ 通过, 0 失败/], timeout: 300 });   // 网页端新用户资料 v3 弹窗 #778：开关共用、同字段 / 同档位 / 同提交（adult + pact），关 = 旧弹层不变
 add('frontend', 'frontend/toast', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/toast.js')], { pass: [/PASS toast/], timeout: 300 });   // 公共提示条：角色 / 时长 / 只有一份（体验优化 A1，#619）
 add('frontend', 'frontend/rackets', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/rackets.js')], { pass: [/rackets: \d+ 通过, 0 失败/], timeout: 300 });   // 我的球拍 #60 PR-B
 add('frontend', 'frontend/racket_card', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/racket_card.js')], { pass: [/racket_card: \d+ 通过, 0 失败/], timeout: 300 });   // 球员卡显示球拍 #60 PR-C2
