@@ -9,7 +9,7 @@ const RSW_ITEMS=[
   ['sms_paused','停发短信','开：前台不再向手机发验证码，提示「短信验证码暂时停发」；已登录的人不受影响。'],
   ['photos_paused','停传照片','开：场边不再接收新照片（上传返回「照片上传暂时关闭」，前台隐藏相机入口）；已发的照片照常显示，文字照常发。']];
 // 前台功能熄灭（ADR 0017，#514 T6 ③）：键 = off_<NBQ_*_ON 去前后缀小写>；清单与 tests/spec/release_contract.json 的 flags 一一对应（release_safety ③ 守着）。开 = 对全体关掉该功能，用户下次打开 / 刷新生效
-const RSW_FF=[['off_a2hs2','添加到桌面引导（二期）'],['off_a2hs_policy','添加到桌面：统一提示规则'],['off_intro','首页引导条（球场灯）'],['off_flow_login','登录整页流程（NbqFlow）'],['off_rackets','我的球拍'],['off_rk_top','球拍弹层：贴屏幕上方'],['off_utr','我的 UTR'],['off_buddies','球友'],['off_sb_photos','场边：照片'],['off_sb_photo_post','场边：照片发布'],['off_sb_later','场边：稍后公开'],['off_sb_newtopic','场边：发起新话题'],['off_sb_fills','场边：话题开头三行'],['off_sb_tones','场边：照片色调'],['off_privwx','私人球局：互相展示微信号'],['off_loginsafe','登录保护（多标签刷新锁）']];
+const RSW_FF=[['off_a2hs2','添加到桌面引导（二期）'],['off_a2hs_policy','添加到桌面：统一提示规则'],['off_intro','首页引导条（球场灯）'],['off_flow_login','登录整页流程（NbqFlow）'],['off_flow_profile','新用户资料页整页（NbqFlow）'],['off_rackets','我的球拍'],['off_rk_top','球拍弹层：贴屏幕上方'],['off_utr','我的 UTR'],['off_buddies','球友'],['off_sb_photos','场边：照片'],['off_sb_photo_post','场边：照片发布'],['off_sb_later','场边：稍后公开'],['off_sb_newtopic','场边：发起新话题'],['off_sb_fills','场边：话题开头三行'],['off_sb_tones','场边：照片色调'],['off_privwx','私人球局：互相展示微信号'],['off_loginsafe','登录保护（多标签刷新锁）']];
 async function rswLoad(){if(RSW.loading)return;RSW.loading=true;const r=await admApi('GET','/switches');RSW.loading=false;
   if(r.status===401)return toLogin('登录已过期，请重新登录');
   if(r.ok&&r.body&&Array.isArray(r.body.switches)){RSW.d=r.body.switches;RSW.err=null}else RSW.err=realErr(r);if(RL.me&&S.page==='switches')render()}

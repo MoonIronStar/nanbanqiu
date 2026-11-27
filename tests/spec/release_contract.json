@@ -3,6 +3,7 @@
  "flags": {
   "NBQ_A2HS2_ON": false, "NBQ_A2HS_POLICY_ON": false, "NBQ_INTRO_ON": true,
   "NBQ_FLOW_LOGIN_ON": false,
+  "NBQ_FLOW_PROFILE_ON": false,
   "NBQ_RACKETS_ON": true,
   "NBQ_RK_TOP_ON": true,
   "NBQ_UTR_ON": false,
@@ -33,6 +34,7 @@
   "nbq_ff_a2hs2",
   "nbq_ff_a2hs_policy",
   "nbq_ff_flow",
+  "nbq_ff_profile",
   "nbq_ff_buddies",
   "nbq_ff_intro",
   "nbq_ff_loginsafe",
