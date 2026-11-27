@@ -30,6 +30,8 @@ T('前置没做完 = blocked', st(dep, { prs: { 9: { merged: false } } }).flag =
 T('前置做完 = 待办', st(dep, { prs: { 9: { merged: true, at: 'x' } } }).flag === 'open');
 
 // ⑤ 作业：最近成功 = 已做
+// 11-27 假警报：backup 作业只在定时触发时才跑，push 触发的 smoke 运行里它是 skipped；不加 event 只看最近 12 次运行，main 一天几十次推送就把定时那次挤出去 → 误报「备份没成功」
+{ const it = reg.items.find(x => x.id === 'backup-job-ok'); T('backup-job-ok 只认定时触发（否则被 push 运行挤出窗口误报）', it?.verify?.event === 'schedule', it?.verify) }
 const job = [{ id: 'bk', title: 'b', verify: { kind: 'job_ok', workflow: 'smoke.yml', job: 'backup' } }];
 T('作业成功 = 已做', st(job, { jobs: { 'smoke.yml/backup': { run: 5, at: 'x' } } }).bk === 'done');
 T('作业近期没成功 = 待办', st(job, { jobs: { 'smoke.yml/backup': null } }).bk === 'open');
