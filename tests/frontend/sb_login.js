@@ -1,7 +1,7 @@
 // 5g 前台接入 Supabase 登录（两端）：用假的 Supabase 接口（浏览器里拦截）跑完整流程。
 //   ① 没配置 = 演示登录照旧，不发任何 supabase 请求  ② 配置后：发码 → 验码 → 新号码填资料 → 刷新页面自动登录 → 退出后刷新不再登录
 //   ③ 老用户（有资料）验码后直接进，不再填资料  ④ 发码失败 / 验证码错：有提示、不进下一步、能重试
-const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const { chromium } = require('playwright'); const { fillProfile } = require('../lib/np_profile.js'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
 const SB = 'https://abc.supabase.co';
@@ -53,7 +53,7 @@ const SB = 'https://abc.supabase.co';
     // 验证码对：新号码 → 填资料
     R.verify = OKV('u-new'); await typeCode('222222');
     T(tag('验证码对（新号码）：进填资料页'), await pg.$('#npName') !== null);
-    await pg.fill('#npName', 'Sam'); await pg.check('#npAdult'); await pg.click('[data-a="npDone"]'); await pg.settle(500);
+    await fillProfile(pg, 'Sam'); await pg.settle(500);
     T(tag('填完资料：已登录'), await meName() === 'Sam');
     const stored = await pg.evaluate(() => JSON.parse(localStorage.getItem('nbq_sb') || 'null'));
     T(tag('登录态存在本机'), stored && stored.uid === 'u-new' && stored.refresh_token === 'RT-u-new', stored);

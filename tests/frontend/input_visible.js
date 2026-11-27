@@ -2,7 +2,8 @@
 // 模拟：手机窄矮视口 + 外壳加 .kb（和 0285 视口守卫弹键盘时一样）→ 逐个聚焦输入框 → 像 iOS 那样滚到可见 → 断言：
 //   ① 没有被折起 / 隐藏（display:none）② 焦点还在（没被重画弄丢）③ 在可见区内 ④ 它所在的位置最上层就是它自己（没被浮层盖住）。
 // 新增弹层表单：把打开它的办法加到 FLOWS，就会自动被检查。
-const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const { chromium } = require('playwright'); const { pinOldProfile } = require('../lib/np_profile.js');   // 本文件按旧弹层的输入框（npName / npLast 草稿）测键盘可见性；新整页见 np_profile_v3
+ const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const FLOWS = [
@@ -23,6 +24,7 @@ const FLOWS = [
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true });
+  await pinOldProfile(ctx);
   const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
   await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
@@ -75,7 +77,7 @@ const FLOWS = [
   T('无脚本错误', errs.length === 0, errs);
   // （标记和真实聊天一致：外面包 .cxsheet；之前少了这层，测不到 70vh 把输入栏挤出去）聊天弹层 + 键盘：可视区矮到 300 时，输入栏也必须在外壳可见区内（11-16 真机：消息区最小高度把输入栏挤出去）
   for (const h of [470, 300]) {
-    const c3 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), p3 = await c3.newPage();
+    const c3 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await pinOldProfile(c3); const p3 = await c3.newPage();
     await p3.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
     await p3.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await p3.route('https://basemaps.cartocdn.com/**', r => r.abort());
     await p3.goto('https://nanbanqiu.test/'); await p3.waitForTimeout(700);

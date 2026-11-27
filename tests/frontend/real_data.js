@@ -2,7 +2,8 @@
 //   ① 预览站 pages.dev：数据仍是演示，不发 /api 请求  ② nanbanqiu.app 未登录：演示数据被清空，只读公开球场
 //   ③ 老用户登录：读入我 / 球局 / 球友，球局卡片字段对得上前台（ntrp_min…）  ④ 新号码：选球场 → 注册 → 常去球场 → 读入
 //   ⑤ 刷新页面自动恢复（含令牌过期后续期、续期遇到临时错误自动重试、令牌被撤销才清登录）  ⑥ 退出清空  ⑦ 全程没有页面报错
-const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const { chromium } = require('playwright'); const { pinOldProfile } = require('../lib/np_profile.js');   // 本文件的注册段测旧弹层的 Home Club / 性别（v3 整页不再问这两项，见 np_profile_v3）
+ const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
@@ -17,6 +18,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     const W = f.includes('Web'), ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
+    await pinOldProfile(ctx);
     const pg = await ctx.newPage(), errs = [], api = []; pg.on('pageerror', e => errs.push(e.message));
     const S = { registered: true, meUser: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: iso(-100), gender: 'f', club_ids: [V2] }, now: Date.now(), regBody: null, clubsBody: null, genderBody: null, build: null, remote: null, bj: 0, hdrs: [], force426: false };
     const tag = s => `${f} ${s}`, GM = () => ({ ...GAME, starts_at: new Date(S.now + 30 * 3600e3).toISOString() });   // 页面里的时钟被测试框架固定在 10-14，球局时间跟着页面走

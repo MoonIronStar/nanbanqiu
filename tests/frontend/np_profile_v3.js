@@ -4,7 +4,7 @@
 //          提交 adult:true + pact:true；档位 1.5 / 3 / 5（暂定，#103 统一后再改一处）、一律 utr_estimated；姓填中文当没填；
 //          失败后按钮恢复、输入不丢；成功后账号已记球友约定（pactGate 不再弹）。
 // 先红后绿：本文件在没有 nbqFlowProfile 时全红（见 PR 描述）。键盘 / 输入法真机项由所有者确认（owner_todos nbqflow-profile-device-check）。
-const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const { chromium } = require('playwright'); const { pinOldProfile } = require('../lib/np_profile.js'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
 const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co', ME = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', V1 = '11111111-1111-4111-8111-111111111111';
@@ -18,7 +18,7 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     const ctx = await b.newContext({ viewport: { width: 390, height: H }});   // 不用 iOS UA：Safari 浏览器里登录前会先弹「添加到主屏幕」（a2hs 闸），和资料页无关
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     pg.settle = ms => new Promise(r => setTimeout(r, ms));
-    if (on) await pg.addInitScript(() => { try { localStorage.setItem('nbq_ff_profile', '1') } catch (_) {} });
+    if (!on) await pinOldProfile(ctx);   // 开 = 不设任何本地值，测正式站默认；关 = 显式钉旧弹层（nbq_ff_profile=0）
     const S = { registered: false, regs: [], failNext: null, me: null };
     const J = (r, s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
     await pg.route('https://nanbanqiu.app/**', r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) });
@@ -50,7 +50,7 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
     const toProfile = async () => { S.registered = false; S.regs.length = 0;
       await pg.goto('https://nanbanqiu.app/'); await pg.settle(800);
-      await pg.evaluate(o => { localStorage.clear(); if (o) localStorage.setItem('nbq_ff_profile', '1') }, on); await pg.reload(); await pg.settle(800);
+      await pg.evaluate(o => { localStorage.clear(); if (!o) localStorage.setItem('nbq_ff_profile', '0') }, on); await pg.reload(); await pg.settle(800);
       await pg.evaluate(() => { openAuth(null) }); await pg.settle(300);
       await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.waitForSelector('#otp');   // 登录仍是旧弹层（登录整页开关 nbq_ff_flow 没开），只测资料页
       // 验证码框的输入监听在页面里延后 ~350ms 才挂上，机器慢时固定等待会填早：等资料页出现，没出现就清空重填（最多 4 次，不靠固定延时）
@@ -73,7 +73,7 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
       T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close(); continue;
     }
     // ---- 开：整页 ----
-    T(tag('开关值为开、是整页（不是旧弹层）'), await pg.evaluate(() => NBQ_FLOW_PROFILE_ON === true && !!document.querySelector('#nbqflow') && !document.querySelector('#sheet #npName') && NbqFlow.step() === 'profile'));
+    T(tag('正式站默认（不设任何本地值）：开关为开、是整页（不是旧弹层）'), await pg.evaluate(() => NBQ_FLOW_PROFILE_ON === true && !!document.querySelector('#nbqflow') && !document.querySelector('#sheet #npName') && NbqFlow.step() === 'profile'));
     T(tag('整页接在旧登录弹层之后：底下的旧验证码弹层与遮罩已收起（没有残留 show）'), await pg.evaluate(() => !document.querySelector('#sheet').classList.contains('show') && !document.querySelector('#sbg').classList.contains('show') && !UI.sheetBack));
     const t = await text();
     T(tag('文案：标题 / 字段 / 三档 / 按钮 / 小字'), t.includes('欢迎来到南伴球 👋') && t.includes('昵称') && t.includes('姓') && t.includes('刚入门') && t.includes('能对拉') && t.includes('能打比赛') && t.includes('开始约球') && t.includes('球友约定') && t.includes('用户协议') && t.includes('隐私政策') && t.includes('18'), t);
@@ -129,13 +129,23 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     await toProfile(); await pg.evaluate(() => { window.__nf = []; document.addEventListener('nbqflow', e => __nf.push(e.detail.flow + ':' + e.detail.kind)) });
     await pg.click('.nf-b[data-nf="close"]'); await pg.settle(300);
     T(tag('点 ✕：整页关闭，事件 profile:close'), await pg.evaluate(() => !document.querySelector('#nbqflow') && __nf.includes('profile:close')), await pg.evaluate(() => __nf));
+    if (H === 844) {   // 衔接：登录整页（NbqFlow，nbq_ff_flow=1）→ 资料整页：同一个整页壳换内容，不叠两层、事件序列 close:otp → open:profile、旧弹层没被带出来
+      await pg.evaluate(() => { localStorage.clear(); localStorage.setItem('nbq_ff_flow', '1') }); S.registered = false; S.regs.length = 0; await pg.reload(); await pg.settle(800);
+      await pg.evaluate(() => { window.__ev = []; document.addEventListener('nbqflow', e => __ev.push(e.detail.flow + ':' + e.detail.kind + (e.detail.step ? ':' + e.detail.step : ''))); openAuth(null) }); await pg.settle(300);
+      await pg.fill('#ph', '0412 345 678'); await pg.click('#nbqflow .nf-cta'); await pg.waitForSelector('#otp'); let ok2 = false;
+      for (let k = 0; k < 4 && !ok2; k++) { await pg.settle(500); await pg.fill('#otp', '').catch(() => {}); await pg.fill('#otp', '123456').catch(() => {}); ok2 = await pg.waitForSelector('#nbqflow #npName', { timeout: 3000 }).then(() => true, () => false) }
+      const j = await pg.evaluate(() => ({ n: document.querySelectorAll('#nbqflow').length, step: NbqFlow.step(), ev: __ev.join(), sheet: document.querySelector('#sheet').classList.contains('show') }));
+      T(tag('登录整页 → 资料整页：只有一个整页壳、当前步 profile、旧弹层没出现'), ok2 && j.n === 1 && j.step === 'profile' && !j.sheet, j);
+      T(tag('登录整页 → 资料整页：事件序列 login 整页先关、profile 再开（login_* 漏斗事件不变）'), /login:close:otp,profile:open:profile$/.test(j.ev), j.ev);
+      await pg.fill('#npName', 'Combo'); await pg.click('#nbqflow .nf-cta'); await pg.settle(900);
+      T(tag('登录整页 → 资料整页：注册成功，整页关闭、已记球友约定'), S.regs.length === 1 && S.regs[0].pact === true && await pg.evaluate(() => !document.querySelector('#nbqflow') && !!ME && !!ME.pact_at), S.regs);
+    }
     T(tag('无脚本错误'), errs.length === 0, errs);
     await ctx.close();
   }
   {   // 演示模式（NBQ_NET 为空，没连真实数据）：整页走 npFinish 的本地建号路径，参数和旧弹层一致，并记球友约定
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }), pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     pg.settle = ms => new Promise(r => setTimeout(r, ms));
-    await pg.addInitScript(() => { try { localStorage.setItem('nbq_ff_profile', '1') } catch (_) {} });
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
     await pg.goto('https://nanbanqiu.test/'); await pg.settle(800);

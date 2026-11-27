@@ -1,6 +1,7 @@
 // NbqFlow 登录整页流程（#689 第 1 个 PR，开关 NBQ_FLOW_LOGIN_ON）：步骤切换 / 返回 / 防重复 / 错误清空 / 键盘高度下输入框仍在可视区；关开关 = 旧弹层。
 // iOS 真键盘本地复现不了：这里只做「模拟键盘高度（缩小视口）」的量化断言，真机项由所有者 ?dbg 数值确认。
-const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const { chromium } = require('playwright'); const { pinOldProfile } = require('../lib/np_profile.js');   // 本文件测登录整页；登录完成后进的是旧资料弹层（新资料整页的衔接见 np_profile_v3）
+ const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
@@ -8,6 +9,7 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   for (const on of [true, false]) {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: IOS, hasTouch: true, isMobile: true });
+    await pinOldProfile(ctx);
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     if (on) await pg.addInitScript(() => { try { localStorage.setItem('nbq_ff_flow', '1') } catch (_) {} });
     await pg.addInitScript(() => { window.AN_LOG = [] });   // 埋点测试钩子（anPush 会把事件同步进来）
