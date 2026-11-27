@@ -1,7 +1,7 @@
 // 添加到桌面引导 v2（开关 NBQ_A2HS2_ON，11-15；11-27 改一屏）：打开即演示屏（图标 + 一句好处 + 循环演示 + 三个短词）→ 去桌面。
 //   没有「我已添加」按钮：用户一点「添加」系统就把他带回桌面，不会回来点；回到页面时才显示「放好了吗？」（用页面可见性模拟）。
 //   为什么：旧引导是三行文字，用户要自己把文字对到屏幕上；真机上第一次添加最容易卡在「分享按钮在哪」。
-//   查什么：① 开关开 + iPhone Safari：三屏能往前 / 往回走，文案是新的，没有旧的三行步骤  ② iPhone 其他浏览器 / App 内置浏览器：先让换 Safari（复制链接），不进三步
+//   查什么：① 开关开 + iPhone Safari：三屏能往前 / 往回走，文案是新的，没有旧的三行步骤  ② iPhone 其他浏览器 / App 内置浏览器：先让换 Safari（只有「复制链接」「以后再说」两个选项，没有「桌面上已经有了」）
 //           ③ 点「好的」才记「我已添加」，点「以后再说」不记  ④ 开关关 / 安卓：完全是旧界面  ⑤ 埋点 a2hs_open 只在打开时发一次，翻页不重复；hoGuide 照常调用
 //           ⑥ 演示真的在动（CSS 动画 9 秒一圈），开了「减少动态效果」就不动  ⑦ 小屏（320×568）不横向溢出  ⑧ 「好的」屏的文案随登录交接是否就绪变化
 //   查不到什么：iOS 真机上 Safari 的实际样子、用户看懂没有（真机清单 + 之后的埋点漏斗）。
@@ -72,7 +72,7 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   // ② 其他浏览器 / App 内置浏览器：先换 Safari
   for (const [k, re] of [['ios_other', /只有 Safari 能把网页放到 iPhone 桌面/], ['inapp', /微信等 App 里不能放到桌面/]]) {
     s = await mk(UAS[k], true); await s.open(); t = await s.txt();
-    T(`② ${k}：「先用 Safari 打开」+ 对应说明 + 复制链接，不进三步`, /先用 Safari 打开/.test(t) && re.test(t) && await s.pg.evaluate(() => !!document.querySelector('[data-a="a2hsLink"]') && !document.querySelector('[data-a="a2hsNext"]') && !document.querySelector('.a2s')), t);
+    T(`② ${k}：「先用 Safari 打开」+ 对应说明 + 复制链接，不进三步`, /先用 Safari 打开/.test(t) && re.test(t) && await s.pg.evaluate(() => !!document.querySelector('[data-a="a2hsLink"]') && !!document.querySelector('#sheet [data-a="a2hsLater"]') && !document.querySelector('#sheet [data-a="a2hsHave"]') && !document.querySelector('.a2s')), t);
     T(`② ${k}：没有脚本错误`, s.errs.length === 0, s.errs); await s.ctx.close() }
 
   // ④ 开关关 / 安卓：旧界面
