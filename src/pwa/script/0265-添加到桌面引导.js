@@ -12,7 +12,7 @@ const a2vSvg=d=>`<svg viewBox="0 0 24 24">${d}</svg>`;
 const A2V_SHARE=a2vSvg('<path d="M12 15V3.5M8 7l4-4 4 4"/><path d="M7 10H6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18 10h-1"/>'),
   A2V_MARK=a2vSvg('<path d="M6 4h12v17l-6-4-6 4z"/>'),A2V_FIND=a2vSvg('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/>'),
   A2V_COPY=a2vSvg('<rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),A2V_PLUS=a2vSvg('<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7M8.5 12h7"/>');
-function a2vHow(){return `<div class="a2v"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><h2 class="a2v-t sm">放到桌面</h2><p class="a2v-s">有人回复，马上提醒你</p></div>
+function a2vHow(){return `<div class="a2v"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><h2 class="a2v-t sm">放到桌面</h2><p class="a2v-s">有人回复，马上知道</p></div>
   <div class="a2d" data-step="0" aria-hidden="true"><div class="a2d-pg"><i></i><i></i><i></i><i></i></div>
     <div class="a2d-bar"><span class="a2d-lp gl">${a2vSvg('<path d="m14.5 5.5-6 6.5 6 6.5"/>')}${a2vSvg('<path d="m9.5 5.5 6 6.5-6 6.5"/>')}</span>
       <span class="a2d-url gl"><span class="a2d-mb">${a2vSvg('<path d="M5 7.5h14M5 12h14M5 16.5h14"/>')}</span><em>nanbanqiu.app</em></span>

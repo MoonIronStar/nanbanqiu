@@ -32,8 +32,8 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
       return o });
     if (flag) {
       T(`① ${L}：邀约 / 分享后的小卡片：「放到桌面」+「放到桌面，有人回复你马上知道」`, /放到桌面，有人回复你马上知道/.test(o.nudge) && /放到桌面/.test(o.nudge) && !/主屏幕/.test(o.nudge), o.nudge);
-      T(`② ${L}：通知页顶部卡片：「比下载 App 更简单，放到桌面就能收提醒」+「放到桌面」`, /比下载 App 更简单，放到桌面就能收提醒/.test(o.card) && /放到桌面/.test(o.card) && !/主屏幕/.test(o.card), o.card);
-      T(`③ ${L}：「申请已发送」弹层的按钮：「放到桌面，不错过回复」`, /放到桌面，不错过回复/.test(o.applied) && !/添加到主屏幕，接收通知/.test(o.applied), o.applied);
+      T(`② ${L}：通知页顶部卡片：「放到桌面，有人回复你马上知道」+「放到桌面」`, /放到桌面，有人回复你马上知道/.test(o.card) && /放到桌面/.test(o.card) && !/主屏幕/.test(o.card), o.card);
+      T(`③ ${L}：「申请已发送」弹层的按钮：「放到桌面，回复马上知道」`, /放到桌面，回复马上知道/.test(o.applied) && !/添加到主屏幕，接收通知/.test(o.applied), o.applied);
       T(`④ ${L}：微信遮罩：把南伴球放到桌面、从图标打开会自动登录，不再写「在桌面图标里登录一次」`, /把南伴球放到桌面/.test(o.wx) && /从图标打开会自动登录/.test(o.wx) && !/登录一次即可/.test(o.wx), o.wx);
       T(`⑥ ${L}：「我已添加」14 天内有效、20 天后失效`, o.ok[10] === true && o.ok[20] === false && o.ok[50] === false, o.ok);
     } else {
@@ -62,17 +62,17 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
     await pg.evaluate(() => openAuth(null)); await pg.settle(500);
     const g = await pg.evaluate(() => ({ txt: document.querySelector('#sheet').innerText, any: !!document.querySelector('[data-a="authAnyway"]'), tr: window.__tr.filter(x => x === 'a2hs_open').length, hg: window.__hg, net: !!NBQ_NET, env: ENV }));
     if (flag) {
-      T(`⑤ ${L}：登录前拦截换成新引导第一屏（放到桌面 + 有人回复，马上提醒你），不再是「先添加到主屏幕，再登录」`, g.net && g.env === 'safari' && /有人回复，马上提醒你/.test(g.txt) && /放到桌面/.test(g.txt) && !/先添加到主屏幕，再登录/.test(g.txt) && !/不共用登录/.test(g.txt), g);
+      T(`⑤ ${L}：登录前拦截换成新引导第一屏（放到桌面 + 有人回复，马上知道），不再是「先添加到主屏幕，再登录」`, g.net && g.env === 'safari' && /有人回复，马上知道/.test(g.txt) && /放到桌面/.test(g.txt) && !/先添加到主屏幕，再登录/.test(g.txt) && !/不共用登录/.test(g.txt), g);
       T(`⑤ ${L}：下面是「先在浏览器里用」，hoGuide 和 a2hs_open 各一次`, g.any && /先在浏览器里用/.test(g.txt) && g.tr === 1 && g.hg === 1, g);
       await pg.evaluate(() => document.querySelector('[data-a="authAnyway"]').click()); await pg.settle(500);
-      T(`⑤ ${L}：点「先在浏览器里用」直接进登录（有手机号输入框），同一次打开里不再问`, await pg.evaluate(() => !!document.querySelector('#ph') && !/有人回复，马上提醒你/.test(document.querySelector('#sheet').innerText) && sessionStorage.getItem('nbq_a2hs_first') === '1'));
+      T(`⑤ ${L}：点「先在浏览器里用」直接进登录（有手机号输入框），同一次打开里不再问`, await pg.evaluate(() => !!document.querySelector('#ph') && !/有人回复，马上知道/.test(document.querySelector('#sheet').innerText) && sessionStorage.getItem('nbq_a2hs_first') === '1'));
       await pg.evaluate(() => { closeSheet(); openAuth(null) }); await pg.settle(400);
-      T(`⑤ ${L}：同一次打开里再点登录，不再出引导`, await pg.evaluate(() => !/有人回复，马上提醒你/.test(document.querySelector('#sheet').innerText)));
+      T(`⑤ ${L}：同一次打开里再点登录，不再出引导`, await pg.evaluate(() => !/有人回复，马上知道/.test(document.querySelector('#sheet').innerText)));
       await pg.evaluate(() => { sessionStorage.removeItem('nbq_a2hs_first'); closeSheet(); openAuth(null) }); await pg.settle(500);
-      const d0 = await pg.evaluate(() => { const f = (() => { try { return JSON.parse(localStorage.getItem('nbq_a2hs_v2') || '{}') } catch (_) { return {} } })(); return { n: f.dismiss_count || 0, shown: /有人回复，马上提醒你/.test(document.querySelector('#sheet').innerText) } });
+      const d0 = await pg.evaluate(() => { const f = (() => { try { return JSON.parse(localStorage.getItem('nbq_a2hs_v2') || '{}') } catch (_) { return {} } })(); return { n: f.dismiss_count || 0, shown: /有人回复，马上知道/.test(document.querySelector('#sheet').innerText) } });
       await pg.evaluate(() => document.querySelector('#sbg').click()); await pg.settle(500);
       await pg.evaluate(() => openAuth(null)); await pg.settle(400);
-      const d1 = await pg.evaluate(() => { const f = (() => { try { return JSON.parse(localStorage.getItem('nbq_a2hs_v2') || '{}') } catch (_) { return {} } })(); return { n: f.dismiss_count || 0, again: /有人回复，马上提醒你/.test(document.querySelector('#sheet').innerText), first: sessionStorage.getItem('nbq_a2hs_first') } });
+      const d1 = await pg.evaluate(() => { const f = (() => { try { return JSON.parse(localStorage.getItem('nbq_a2hs_v2') || '{}') } catch (_) { return {} } })(); return { n: f.dismiss_count || 0, again: /有人回复，马上知道/.test(document.querySelector('#sheet').innerText), first: sessionStorage.getItem('nbq_a2hs_first') } });
       T(`⑤ ${L}：点遮罩划掉拦截弹层 = 记一次「以后再说」，同一次打开里再点登录不再弹`, d0.shown && d1.first === '1' && !d1.again && d1.n >= d0.n, { d0, d1 });
     } else {
       T(`⑤ ${L}：登录前拦截仍是旧弹层`, /先添加到主屏幕，再登录/.test(g.txt) && /不共用登录/.test(g.txt) && !/比下载 App 更简单/.test(g.txt), g.txt);
