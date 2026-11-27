@@ -4,12 +4,25 @@
  * 本文件（第 1 个 PR）只定规则，不接任何入口；接入在后续 PR（开关 NBQ_A2HS_POLICY_ON）。状态与发版无关：任何输入里都不含构建号 / 版本号。
  * 状态 st（缺字段 = 没发生过；读进来先过 nbqA2hsClean）：confirmed 服务器确认从桌面图标打开过（只增不减）· claimed_at 用户自述「已添加」· claim_ttl_days 自述有效天数（默认 60，「桌面已有」确认后 180）
  *   dismiss_count / last_dismissed_at 点「以后再说」· passive_count / last_passive_at 被动提示出现过几次、最近一次。
- * 输入 c：entry 入口 · env 'pwa'|'safari'|'wechat'（detectEnv）· kind 'ios_safari'|'ios_other'|'inapp'|'android'（a2hsKind）· standalone · hasInstallEvent（安卓 beforeinstallprompt）
+ * 输入 c：entry 入口 · env 'pwa'|'safari'|'wechat'（detectEnv）· kind 'ios_safari'|'ios_other'|'inapp'|'android'|'desktop'（a2hsKind）· standalone · hasInstallEvent（安卓 beforeinstallprompt）
  *   · st · now 毫秒 · sessionShown 这个页面会话里已出过被动提示。
  * 输出 {show, reason, screen}：screen 'guide' 演示 · 'ask'「桌面上已经有南伴球了吗？」· 'installed' 已放到桌面（只给显式入口）；reason 必在 NBQ_A2HS_REASONS 里，被抑制时拿去发 a2hs_suppressed 埋点。 */
 const NBQ_A2HS_PASSIVE=['gate','card','notif','applied','invite','wx'],NBQ_A2HS_EXPLICIT=['settings'];
 const NBQ_A2HS_CLAIM_DAYS=60,NBQ_A2HS_ASK_DAYS=180,NBQ_A2HS_BACKOFF=[3,7,30,90],NBQ_A2HS_LIFE_CAP=4,NBQ_A2HS_GAP_DAYS=3;
-const NBQ_A2HS_REASONS=['in_app','confirmed','claimed','no_install_event','lifetime_cap','backoff','session_budget','budget','gate_seen','bad_entry','ok','ask_claimed','ask_expired','installed'];
+const NBQ_A2HS_REASONS=['in_app','confirmed','claimed','no_install_event','lifetime_cap','backoff','session_budget','budget','gate_seen','bad_entry','ok','desktop','ask_claimed','ask_expired','installed'];
+/* 浏览器类型（纯函数，表驱动）：ua + 触点数 → 'ios_safari'|'ios_other'|'inapp'|'android'|'desktop'。顺序有意义，先中先得。
+ *   inapp 微信 / 小红书 / IG / FB / Line / 安卓 WebView；iOS 里没有 Safari 标记的也是内置浏览器；国内 App 浏览器（QQ / 夸克 / UC / 百度 / 搜狗 / 小米 / 华为 / 支付宝 / 钉钉 / 抖音 / 微博）：iOS 当「其他浏览器」，安卓当 inapp。
+ *   desktop 非移动端：不提示添加到桌面。 */
+const NBQ_A2HS_UA_INAPP=/MicroMessenger|xhsdiscover|XiaoHongShu|Instagram|FBAN|FBAV|Line\/|; wv\)/i,
+  NBQ_A2HS_UA_CN=/MQQBrowser|QQBrowser|UCBrowser|Quark|baiduboxapp|SogouMobile|MiuiBrowser|HuaweiBrowser|AlipayClient|DingTalk|aweme|Weibo/i,
+  NBQ_A2HS_UA_IOS_OTHER=/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|DuckDuckGo/;
+function nbqA2hsKindOf(ua,touch){ua=String(ua||'');touch=+touch||0;
+  const ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh|Mac OS X/.test(ua)&&touch>1);   // iPadOS 13+ 的桌面 UA 自称 Mac，靠触点数认出来
+  if(NBQ_A2HS_UA_INAPP.test(ua))return'inapp';
+  if(ios){if(NBQ_A2HS_UA_CN.test(ua)||NBQ_A2HS_UA_IOS_OTHER.test(ua))return'ios_other';
+    return/Safari/.test(ua)?'ios_safari':'inapp'}
+  if(/Android|HarmonyOS|OpenHarmony/i.test(ua))return NBQ_A2HS_UA_CN.test(ua)?'inapp':'android';
+  return'desktop'}
 const nbqA2hsD=d=>d*864e5;
 function nbqA2hsClean(raw,now){const o={};if(!raw||typeof raw!=='object')return o;now=+now||0;
   const ts=k=>{const v=raw[k];if(typeof v==='number'&&isFinite(v)&&v>0)o[k]=Math.min(Math.floor(v),now)};   // 将来的时间（时钟回拨 / 脏数据）按「现在」算：保守抑制，不会因此多提示
@@ -35,6 +48,7 @@ function nbqA2hsDecide(c){c=c||{};const now=+c.now||0,st=nbqA2hsClean(c.st,now),
   const explicit=NBQ_A2HS_EXPLICIT.includes(c.entry);
   if(!explicit&&!NBQ_A2HS_PASSIVE.includes(c.entry))return no('bad_entry');
   if(c.standalone||c.env==='pwa')return no('in_app');
+  if(c.kind==='desktop'&&!explicit)return no('desktop');   // 非移动端：被动入口不提示（设置页仍可看步骤）
   const claimOk=!!st.claimed_at&&now-st.claimed_at<nbqA2hsD(st.claim_ttl_days||NBQ_A2HS_CLAIM_DAYS);
   if(explicit){if(st.confirmed)return{show:true,reason:'installed',screen:'installed'};
     return{show:true,reason:claimOk?'ask_claimed':'ok',screen:claimOk?'ask':'guide'}}
