@@ -11,6 +11,8 @@
  *   老行（品牌对不上：brand_id 空、other_text / other_brand_text 皆空）照旧读 brand / series 列。
  *   埋点（字典 tests/spec/events_spec.md）：racket_picker_open / racket_brand_pick / racket_save（服务器保存成功后才发）/ racket_invalid；不记手写的文字。 */
 const NBQ_RACKETS_ON=nbqFF('NBQ_RACKETS_ON',(()=>{try{return localStorage.getItem('nbq_ff_rackets')!=='0'}catch(_){return true}})());
+// 手机端选拍弹层贴屏幕上方（11-27）；关 = 回到贴底。远程熄灭键 off_rk_top。守卫按行抽取，这一行必须单行、行尾不留注释
+const NBQ_RK_TOP_ON=nbqFF('NBQ_RK_TOP_ON',(()=>{try{return localStorage.getItem('nbq_ff_rk_top')!=='0'}catch(_){return true}})());
 const RK_MAX=3,RK_LEN=30;
 // 兜底列表：热门品牌 + 系列（只用文字，不发 id）。和种子一致；正常以服务器的品牌 → 系列库为准
 const RK_BRANDS=[['Wilson',['Pro Staff','Blade','Clash','Ultra','Burn','Shift']],['Babolat',['Pure Drive','Pure Aero','Pure Strike']],['Head',['Speed','Radical','Gravity','Prestige','Extreme','Boom']],
@@ -67,7 +69,10 @@ function rkCardHTML(uid){if(!NBQ_RACKETS_ON)return '';const u=USERS[uid],L=u&&!u
 // RK.brand：品牌组 | '*'（其他品牌）| null；RK.ser：系列 | null；view：brand（选品牌 + 搜索）/ series（选系列）/ text（其他：写名字）/ slot（操作）/ del（删除确认）
 const RK={i:0,mode:'add',brand:null,ser:null,q:'',other:'',view:null,touched:false,keepNick:null,curKey:null};
 const rkSheet=()=>typeof openSheet==='function';
-function rkShow(html){html=`<div class="rk-pk">${html}</div>`;if(rkSheet())openSheet(html);else openModal(`<div class="m-b">${html}</div>`,'sm')}
+function rkShow(html){
+  const host=$(rkSheet()?'#sheet.show':'#mbg.show #modal'),pk=host&&host.querySelector('.rk-pk:not(.ut-pk)');   // .rk-pk 类 UTR 弹层也在用，别劫持它
+  if(pk){RK.hold=Math.max(RK.hold||0,pk.offsetHeight);pk.style.setProperty('--rk-h',RK.hold+'px');pk.innerHTML=html;return}   // 弹层已开着：原地换内容，不重建外壳；高度锁在见过的最大值，品牌页 ⇄ 输入页不上下跳、不闪
+  RK.hold=0;html=`<div class="rk-pk">${html}</div>`;if(rkSheet())openSheet(html,false,false,NBQ_RK_TOP_ON);else openModal(`<div class="m-b">${html}</div>`,'sm')}
 const rkHide=()=>{RK.view=null;if(rkSheet())closeSheet();else closeModal()};
 // 选拍弹层开着吗（看底板：手机端 #sheet 的 show 要下一帧才加，#sbg 是立刻加的）
 const rkOpen=()=>rkSheet()?!!(document.querySelector('#sbg.show')&&document.querySelector('#sheet .rk-pk')):!!(document.querySelector('#mbg.show')&&document.querySelector('#modal .rk-pk'));
@@ -92,20 +97,33 @@ function rkCur(){const G=rkGroups(),b=RK.brand,g=b&&b!=='*'?(G.find(x=>x.name===
 const rkBrandChips=()=>{const b=RK.brand;return rkGroups().map(g=>{const on=!!b&&b.name===g.name;return `<button class="rk-ch${on?' on':''}" data-a="rkBrand" data-b="${esc(g.name)}" aria-pressed="${on}">${esc(g.name)}</button>`}).join('')+'<button class="rk-ch ds" data-a="rkOther">其他品牌</button>'};
 function rkSeriesChips(g){const tk=rkTaken();return rkSeriesOf(g).map(x=>{const k=rkKey({brand:g.name,series:x.name}),own=!x.other&&tk.has(k),cur=!x.other&&RK.curKey===k;
   return `<button class="rk-ch${x.other?' ds':''}${cur?' on':''}" data-a="rkSeries" data-b="${esc(g.name)}" data-s="${esc(x.name)}"${own?' disabled':''}>${esc(x.name)}${own?'<small>已在包里</small>':''}</button>`}).join('')}
+const rkSeriesBlock=g=>`<div class="rk-sl">${esc(g.name)} 系列</div><div class="rk-cg" id="rkLs">${rkSeriesChips(g)}</div>`;
+const rkBrKey=()=>rkGroups().map(g=>g.name).join('\u001f');   // 品牌行的「身份」：品牌名一样就原地改高亮，不重建
 function rkBody(){if(RK.q)return `<div class="rk-sc"><div class="rk-ls" id="rkLs">${rkBrandRows()}</div></div>`;
-  const g=rkCur();return `<div class="rk-bc" id="rkBr">${rkBrandChips()}</div><div class="rk-sc"><div class="rk-sl">${esc(g.name)} 系列</div><div class="rk-cg" id="rkLs">${rkSeriesChips(g)}</div></div>`}
-function rkPaint(first){const d=$('#rkBd');if(!d)return;const o=$('#rkBr'),x=o?o.scrollLeft:0;d.innerHTML=rkBody();   // 只换下面这块：弹层、搜索框、键盘都不动
-  const n=$('#rkBr');if(!n)return;n.scrollLeft=x;   // 品牌一行横滑：重画后保持滚动位置，不跳回开头
-  if(first){const on=n.querySelector('.on');if(on)n.scrollLeft=Math.max(0,on.offsetLeft-(n.clientWidth-on.offsetWidth)/2)}}   // 刚打开：把选中的品牌滚到中间
+  const g=rkCur();return `<div class="rk-bc" id="rkBr" data-k="${esc(rkBrKey())}">${rkBrandChips()}</div><div class="rk-sc">${rkSeriesBlock(g)}</div>`}
+const rkMid=n=>{const on=n.querySelector('.on');if(on)n.scrollLeft=Math.max(0,on.offsetLeft-(n.clientWidth-on.offsetWidth)/2)};   // 把选中的品牌滚到中间
+const rkSee=n=>{const on=n.querySelector('.on');if(!on)return;const l=on.offsetLeft,r=l+on.offsetWidth;   // 选中的被边缘遮住了才平滑挪一下，不跳
+  if(l<n.scrollLeft+8||r>n.scrollLeft+n.clientWidth-8)n.scrollTo({left:Math.max(0,l-(n.clientWidth-on.offsetWidth)/2),behavior:'smooth'})};
+// 只换下面这块（弹层、搜索框、键盘都不动），并且能不重建就不重建（11-27 真机：切品牌 / 打字「不流畅」）：
+//   品牌行还在、品牌没变 → 只改高亮 + 只换系列；结果和上一次一模一样 → 什么都不做；搜索 ⇄ 品牌行来回 → 记住横滑位置。
+function rkPaint(first){const d=$('#rkBd');if(!d)return;let br=$('#rkBr');
+  if(br&&!RK.q&&d.contains(br)&&br.dataset.k===rkBrKey()){
+    const g=rkCur();br.querySelectorAll('[data-a="rkBrand"]').forEach(b=>{const on=b.dataset.b===g.name;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+    const sc=d.querySelector('.rk-sc'),h=rkSeriesBlock(g);if(sc)nbqPaint(sc,h)
+    nbqPaint.reset(d);if(first)rkMid(br);else rkSee(br);return}
+  const h=rkBody();if(first)nbqPaint.reset(d);   // 结果和上一次一模一样 → 不重画（nbqPaint，0156）
+  if(br)RK.bx=br.scrollLeft;if(!nbqPaint(d,h))return;br=$('#rkBr');if(!br)return;
+  if(first||RK.bx==null)rkMid(br);else br.scrollLeft=RK.bx}
 function rkRender(){const v=RK.view,b=RK.brand;
   if(v==='text'){const ph=b==='*'?'品牌和型号，例如 Diadem Elevate':'型号，例如 Pro Staff 97';
     rkShow(rkHead(b==='*'?'其他品牌':b.name+' · 其他系列',true)+`<div class="rk-sc rk-tx"><input id="rkName" class="inp" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="${ph}" aria-label="拍子名称" value="${esc(RK.other)}"><div class="rk-err" id="rkErr" role="alert"></div></div><div class="rk-ft"><button class="btn btn-p rk-save" data-a="rkSave"${rkValid()?'':' disabled'}>完成</button></div>`);
     const n=$('#rkName');n.addEventListener('input',()=>{RK.other=n.value;RK.touched=true;$('#rkErr').textContent='';const sv=document.querySelector('[data-a="rkSave"]');if(sv)sv.disabled=!rkValid()});
     n.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(!nbqImeEnter(e))n.blur()});return}
-  RK.view='brand';
+  RK.view='brand';RK.bx=null;
   rkShow(rkHead(RK.mode==='swap'?'编辑球拍':'添加球拍',false)+`<input id="rkQ" class="inp rk-q" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="搜品牌或系列，如 radical、易佐" value="${esc(RK.q)}" aria-label="搜索球拍"><div class="rk-bd" id="rkBd">${rkBody()}</div>`);
   rkPaint(true);const q=$('#rkQ');
-  q.addEventListener('input',()=>{if(q.isComposing)return;RK.q=rkClean(q.value);RK.touched=true;rkPaint()});q.addEventListener('compositionend',()=>q.dispatchEvent(new Event('input')));
+  // 输入法（统一层 0156）：拼音没确认不发；确认 / 失焦才发；词没变不发。球拍这里只管「词变了 → 重画」
+  RK.qb=nbqText.bind(q,v=>{RK.q=v;RK.touched=true;rkPaint()},{init:RK.q});
   q.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(!nbqImeEnter(e))q.blur()})}
 const rkDraw=rkRender;
 const rkFocus=()=>{const i=$('#rkName');if(i)i.focus({preventScroll:true})};   // 在点击的同一帧里聚焦，iOS 才肯弹键盘
@@ -166,7 +184,7 @@ function rkAct(a){const d=a.dataset,L=rkList();
       if(L[i]){RK.i=i;rkSlotSheet(i);return}
       Object.assign(RK,{i:L.length,mode:'add',brand:null,ser:null,q:'',other:'',view:'brand',touched:false,keepNick:null,curKey:null});rkLibLoad();rkRender();track('racket_picker_open',{mode:'add',slot:RK.i+1});return}
     case'rkEdit':{const r=L&&L[RK.i];if(!r)return;Object.assign(RK,{mode:'swap',brand:null,ser:null,q:'',other:'',touched:false,keepNick:r.nickname||null,curKey:rkKey({brand:rkBr(r),series:r.series})});rkEnter();rkLibLoad();track('racket_picker_open',{mode:'swap',slot:RK.i+1});return}
-    case'rkBrand':{const g=rkGroups().find(b=>b.name===d.b);if(!g)return;Object.assign(RK,{touched:true,brand:g,ser:null,other:'',q:''});const qi=$('#rkQ');if(qi)qi.value='';rkPaint();track('racket_brand_pick',{brand:g.name});return}   // 品牌名来自库 / 兜底列表，不是手写
+    case'rkBrand':{const g=rkGroups().find(b=>b.name===d.b);if(!g)return;Object.assign(RK,{touched:true,brand:g,ser:null,other:'',q:''});const qi=$('#rkQ');if(qi)qi.value='';if(RK.qb)RK.qb.reset('');rkPaint();track('racket_brand_pick',{brand:g.name});return}   // 品牌名来自库 / 兜底列表，不是手写
     case'rkOther':if(RK.brand!=='*')track('racket_brand_pick',{brand:'other'});Object.assign(RK,{touched:true,brand:'*',ser:null,other:'',view:'text'});rkRender();rkFocus();return;
     case'rkSeries':{const g=rkGroups().find(b=>b.name===d.b),x=g&&rkSeriesOf(g).find(s=>s.name===d.s);if(!x)return;RK.touched=true;
       if(x.other){Object.assign(RK,{brand:g,ser:x,other:'',view:'text'});rkRender();rkFocus();return}
