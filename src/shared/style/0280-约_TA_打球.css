@@ -13,7 +13,7 @@
 .iv-per button i{position:absolute;top:9px;margin-left:2px;width:5px;height:5px;border-radius:50%;background:#176B4D}
 .iv-slots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .iv-slots button{height:38px;border-radius:10px;border:0;background:#F3F5F3;font:inherit;font-size:14px;font-weight:600;color:#1F2A23;font-variant-numeric:tabular-nums;cursor:pointer;transition:background .15s}
-.iv-slots button:hover:not(:disabled):not(.on){background:#E7EDE8}
+@media (hover:hover){.iv-slots button:hover:not(:disabled):not(.on){background:#E7EDE8}}
 .iv-slots button.on{background:#176B4D;color:#fff}
 .iv-slots button:disabled{color:#C8CDC8;background:#F8F9F8;cursor:default}
 .iv-sum{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:11px 14px;border-radius:12px;background:#EAF4EE;color:#0F5A3F;font-size:13.5px}
