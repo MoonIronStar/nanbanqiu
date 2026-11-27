@@ -106,7 +106,7 @@ try {
     await admin.query('delete from blocks'); await admin.query('delete from user_clubs'); for (const t of ['impressions', 'noshow_reports', 'game_feel', 'player_prefs', 'player_pref_mutes', 'user_badges', 'reports']) await admin.query(`delete from ${t}`); await admin.query('delete from game_participants where user_id = $1 and game_id = $2', [H, G]);   // 两个文件各自从干净状态开始
     await admin.query('delete from user_rackets'); await admin.query(`delete from events where event like 'racket_%'`);
     const W = f.includes('Web'), ctx = await br.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
-    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_rackets', '1') } catch (_) { } });   // 我的球拍开关（正式站默认关，测试环境开）
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_rackets', '1'); localStorage.setItem('nbq_ff_flow', '0') } catch (_) { } });   // 我的球拍开关（正式站默认关，测试环境开）；登录整页 2026-11-27 起默认开，本测试走旧登录弹层的选择器，钉旧弹层（这个文件自己建浏览器，不经 preload）
     const pg = await ctx.newPage(), perr = []; pg.on('pageerror', e => perr.push(e.message));
     const AT = await token(AH);
     await pg.route('https://nanbanqiu.app/**', async r => { const rq = r.request(), u = new URL(rq.url());
