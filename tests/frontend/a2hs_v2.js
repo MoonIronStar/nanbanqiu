@@ -108,6 +108,22 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   T('⑥ 弹层收起后演示动画全部暂停；重新打开又在动；正常模式不显示「点上面的步骤」', on > 0 && off === 0 && hint === 'none' && await (async () => { await s.pg.waitForTimeout(400); return (await run()) > 0 })(), { on, off, hint });
   await s.ctx.close();
 
+  // ⑤ 登录前拦截的埋点与出口：a2hs_open / a2hs_go / a2hs_back 带 via；「先在浏览器里用 / 登录」之后的 login_open 带 gate:skip（不新增事件名，免迁移）
+  s = await mk(UAS.ios_safari, true); await s.pg.evaluate(() => { window.__tp = []; const o = track; track = function (n, p) { window.__tp.push([n, p]); return o.apply(this, arguments) } });
+  const ev = n => s.pg.evaluate(n => window.__tp.filter(x => x[0] === n).map(x => x[1]), n);
+  await s.pg.evaluate(() => openA2HS(true)); await s.pg.waitForTimeout(300); await s.click('[data-a="a2hsNext"]');
+  const howTxt = await s.txt(); await s.pg.evaluate(() => a2hsScreen('go')); const goTxt = await s.txt();
+  const gSkip = await s.pg.evaluate(() => !!document.querySelector('#sheet [data-a="authAnyway"]'));
+  await s.click('[data-a="authAnyway"]'); await s.pg.waitForTimeout(300);
+  const lo = await ev('login_open'), op = await ev('a2hs_open'), go = await ev('a2hs_go'), bk = await ev('a2hs_back');
+  T('⑤ 登录前拦截：a2hs_open / a2hs_go / a2hs_back 都带 via=gate；跳过后的 login_open 带 gate=skip', op.length === 1 && op[0].via === 'gate' && go[0] && go[0].via === 'gate' && bk[0] && bk[0].via === 'gate' && lo.length === 1 && lo[0].gate === 'skip', { op, go, bk, lo });
+  T('⑤ 「怎么做」屏有「看不到≡」兜底提示；拦截流程的「放好了吗」屏有「先在浏览器里登录」出口', /看不到「≡」？点屏幕底部的「分享」/.test(howTxt) && gSkip && /先在浏览器里登录/.test(goTxt), { howTxt, goTxt });
+  await s.pg.evaluate(() => { closeSheet(); openAuth(null, '测试') }); await s.pg.waitForTimeout(300);
+  T('⑤ 之后普通打开登录：login_open 不带 gate（标记读完即清）', (await ev('login_open')).length === 2 && (await ev('login_open'))[1].gate === undefined, await ev('login_open'));
+  await s.pg.evaluate(() => { closeSheet(); window.__tp.length = 0; openA2HS(); a2hsScreen('go') }); await s.pg.waitForTimeout(300);
+  T('⑤ 非拦截入口：via=other，「放好了吗」屏没有「先在浏览器里登录」', (await ev('a2hs_open'))[0].via === 'other' && (await ev('a2hs_back'))[0].via === 'other' && !/先在浏览器里登录/.test(await s.txt()), { o: await ev('a2hs_open'), b: await ev('a2hs_back') });
+  await s.ctx.close();
+
   // ⑦ 小屏不横向溢出
   s = await mk(UAS.ios_safari, true, { width: 320, height: 568 }); await s.open();
   for (const step of ['why', 'how', 'go']) {
