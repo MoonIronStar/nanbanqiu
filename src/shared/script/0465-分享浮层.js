@@ -96,7 +96,7 @@ var NbqShare=(function(){
     s.root.querySelectorAll('.nbqs-pane').forEach(p=>{p.hidden=p.dataset.ch!==k});
     sync(s);emit(s,'select',{from});ensure(s,k)}
 
-  /** 主按钮：复制文案 + 系统分享面板（图 + 文案）；不支持就保存图片并提示去 App 里发布 */
+  /** 主按钮：复制文案 + 系统分享面板（只带图；文案在剪贴板里。图 + 文案一起交给小红书会让它读剪贴板后卡住，11-27 真机）；不支持就保存图片并提示去 App 里发布 */
   function go(s){const k=s.ch,a=s.a[k],c=chOf(s,k),text=s.cfg.text(k),blob=a.blob,name=s.cfg.file(k);
     try{navigator.clipboard&&navigator.clipboard.writeText(text).catch(()=>{})}catch(e){}
     const done=ok=>emit(s,'go',{ch:k,ok});
@@ -104,7 +104,7 @@ var NbqShare=(function(){
       else toast('文案已复制');done(!!blob)};
     const file=blob&&new File([blob],name,{type:'image/png'});
     if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
-      try{navigator.share({files:[file],text}).then(()=>done(true),err=>{if(!err||err.name!=='AbortError'){emit(s,'error',{reason:'share_'+(err&&err.name||'error')});fallback()}else done(false)})}
+      try{navigator.share({files:[file]}).then(()=>done(true),err=>{if(!err||err.name!=='AbortError'){emit(s,'error',{reason:'share_'+(err&&err.name||'error')});fallback()}else done(false)})}
       catch(err){emit(s,'error',{reason:'share_'+(err&&err.name||'error')});fallback()}
       return}
     fallback()}
