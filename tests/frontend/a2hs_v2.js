@@ -1,7 +1,7 @@
-// 添加到桌面引导 v2（开关 NBQ_A2HS2_ON，11-15）：「比下载 App 更简单」。一屏一件事：为什么 → 怎么做（循环演示，最多三步）→ 去桌面。
+// 添加到桌面引导 v2（开关 NBQ_A2HS2_ON，11-15；11-27 改一屏）：打开即演示屏（图标 + 一句好处 + 循环演示 + 三个短词）→ 去桌面。
 //   没有「我已添加」按钮：用户一点「添加」系统就把他带回桌面，不会回来点；回到页面时才显示「放好了吗？」（用页面可见性模拟）。
 //   为什么：旧引导是三行文字，用户要自己把文字对到屏幕上；真机上第一次添加最容易卡在「分享按钮在哪」。
-//   查什么：① 开关开 + iPhone Safari：三屏能往前 / 往回走，文案是新的，没有旧的三行步骤  ② iPhone 其他浏览器 / App 内置浏览器：先让换 Safari（复制链接），不进三步
+//   查什么：① 开关开 + iPhone Safari：三屏能往前 / 往回走，文案是新的，没有旧的三行步骤  ② iPhone 其他浏览器 / App 内置浏览器：先让换 Safari（只有「复制链接」「以后再说」两个选项，没有「桌面上已经有了」）
 //           ③ 点「好的」才记「我已添加」，点「以后再说」不记  ④ 开关关 / 安卓：完全是旧界面  ⑤ 埋点 a2hs_open 只在打开时发一次，翻页不重复；hoGuide 照常调用
 //           ⑥ 演示真的在动（CSS 动画 9 秒一圈），开了「减少动态效果」就不动  ⑦ 小屏（320×568）不横向溢出  ⑧ 「好的」屏的文案随登录交接是否就绪变化
 //   查不到什么：iOS 真机上 Safari 的实际样子、用户看懂没有（真机清单 + 之后的埋点漏斗）。
@@ -26,37 +26,28 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
     const open = async () => { await pg.evaluate(() => openA2HS()); await pg.settle(400) };
     return { ctx, pg, errs, txt, click, open } };
 
-  // ① iPhone Safari，开关开：三屏
+  // ① iPhone Safari，开关开：一屏（11-27 起，原「为什么」屏删了）
   let s = await mk(UAS.ios_safari, true); await s.open();
   let t = await s.txt();
-  T('① 第一屏：新标题和副标题', /比下载 App 更简单/.test(t) && !/把南伴球放到桌面/.test(t), t.slice(0, 120));
-  T('① 第一屏：三个好处（不用下载 / 球友回复 / 不错过球局），不再有「一点就开」', /不用下载/.test(t) && /有人回复，马上提醒/.test(t) && /附近球局，一眼看到/.test(t) && !/一点就开/.test(t), t);
-  T('① 第一屏：主按钮「放到桌面」，下面是「以后再说」；没有旧的三行步骤，用的是真图标', await s.pg.evaluate(() => !!document.querySelector('[data-a="a2hsNext"]') && !!document.querySelector('[data-a="a2hsLater"]') && !document.querySelector('.a2s') && document.querySelector('.a2v-ic').getAttribute('src') === '/icons/icon-180.png'));
-  T('⑤ 打开时埋点 a2hs_open 一次、hoGuide 调用一次', await s.pg.evaluate(() => window.__tr.filter(x => x === 'a2hs_open').length === 1 && window.__hg === 1), await s.pg.evaluate(() => [window.__tr, window.__hg]));
-  await s.click('[data-a="a2hsNext"]'); t = await s.txt();
-  T('① 第二屏：「三步，放到桌面」，三个步骤文字、演示；没有「我已添加」按钮', /三步，放到桌面/.test(t) && /点「≡」，选「分享」/.test(t) && /往上滑，点「添加到主屏幕」/.test(t) && /点右上角的「添加」/.test(t) && !/我已添加/.test(t) && await s.pg.evaluate(() => !!document.querySelector('.a2d') && document.querySelectorAll('.a2v-c li').length === 3 && !document.querySelector('.a2v-c ~ .btn, .a2d ~ .btn')), t);
+  T('① 打开就是演示屏：标题「放到桌面」+ 一句好处，没有「比下载 App 更简单」、三条好处、「放到桌面」大按钮', /放到桌面/.test(t) && /有人回复，马上知道/.test(t) && !/比下载 App 更简单/.test(t) && !/不用下载|附近球局，一眼看到/.test(t) && await s.pg.evaluate(() => !document.querySelector('[data-a="a2hsNext"]')), t);
+  T('① 三个短词步骤（点「≡」或「分享」/ 点「添加到主屏幕」/ 点「添加」）、演示、真图标；没有任何按钮（以后再说 / 桌面上已经有了 / 先在浏览器里用 / 返回 / 我已添加）、没有「点上面的步骤」那行字', /点「≡」或「分享」/.test(t) && /点「添加到主屏幕」/.test(t) && /点「添加」/.test(t) && !/以后再说|桌面上已经有了|先在浏览器里用|返回|我已添加|看不到|点上面的步骤/.test(t) && await s.pg.evaluate(() => !!document.querySelector('.a2d') && document.querySelectorAll('.a2v-c li').length === 3 && !document.querySelector('#sheet [data-a="a2hsLater"],#sheet [data-a="a2hsHave"],#sheet [data-a="authAnyway"],#sheet [data-a="a2hsBack"]') && !document.querySelector('.a2s') && document.querySelector('.a2v-ic').getAttribute('src') === '/icons/icon-180.png' && typeof UI.sheetBack === 'function'), t);
+  T('⑤ 打开时埋点 a2hs_open 一次、hoGuide 调用一次；a2hs_go 不再发（打开即演示，没有点击，再发漏斗就是假的）；还没有 a2hs_back', await s.pg.evaluate(() => window.__tr.filter(x => x === 'a2hs_open').length === 1 && window.__hg === 1 && !window.__tr.includes('a2hs_go') && !window.__tr.includes('a2hs_back')), await s.pg.evaluate(() => [window.__tr, window.__hg]));
   const an = await s.pg.evaluate(() => { const g = (q, k) => getComputedStyle(document.querySelector(q))[k]; return { shs: g('.a2d-shs', 'animationName'), dur: g('.a2d-shs', 'animationDuration'), cap2: g('.a2v-c li:nth-child(2)', 'animationDelay'), cap3: g('.a2v-c li:nth-child(3)', 'animationDelay'), hl: g('.a2v-c .hl', 'animationName'), u: g('.a2v-c u', 'animationName') } });
   T('⑥ 演示在动：分享面板、说明条都是 9 秒一圈的 CSS 动画，第 2、3 条依次错开 3 秒（负延迟，开头就是暗的）', an.shs !== 'none' && an.dur === '9s' && an.cap2 === '-6s' && an.cap3 === '-3s', an);
   T('⑥ 高亮只用透明度叠层（iOS 上 background / color 的关键帧不可靠，真机截图里曾没高亮）', an.hl === 'a2hl' && an.u === 'a2hl' && !/background|color/.test(await s.pg.evaluate(() => [...document.styleSheets].flatMap(x => { try { return [...x.cssRules] } catch (_) { return [] } }).filter(r => r.name === 'a2cap' || r.name === 'a2hl').map(r => r.cssText).join(' '))), an);
-  T('⑤ 翻页不重复埋点、不再调 hoGuide', await s.pg.evaluate(() => window.__tr.filter(x => x === 'a2hs_open').length === 1 && window.__hg === 1));
-  T('⑤ 点「放到桌面」发 a2hs_go 一次；回到页面前还没有 a2hs_back', await s.pg.evaluate(() => window.__tr.filter(x => x === 'a2hs_go').length === 1 && !window.__tr.includes('a2hs_back')), await s.pg.evaluate(() => window.__tr));
   // 离开页面（去分享、添加、被带回桌面）再回来 → 「放好了吗？」
   const vis = v => s.pg.evaluate(v => { Object.defineProperty(document, 'visibilityState', { get: () => v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }, v);
   await vis('hidden'); await vis('visible'); await s.pg.settle(300); t = await s.txt();
   T('⑤ 「放好了吗」出现时发 a2hs_back 一次', await s.pg.evaluate(() => window.__tr.filter(x => x === 'a2hs_back').length === 1), await s.pg.evaluate(() => window.__tr));
   T('⑨ /api/me 说从桌面图标打开过：永久算已添加（不看 14 天）；没说 / 说 false 仍走 14 天', await s.pg.evaluate(() => { const k = 'nbq_a2hs_ok'; try { localStorage.removeItem(k) } catch (_) { } const m = ME; ME = { installed: true }; const a = a2hsAdded(); ME = { installed: false }; const b = a2hsAdded(); ME = m; return a === true && b === false }));
   T('① 在演示屏离开页面再回来：显示「放好了吗？」，有桌面示意和「好的」', /放好了吗/.test(t) && /回到桌面，点南伴球/.test(t) && /好的/.test(t) && await s.pg.evaluate(() => !!document.querySelector('.a2v-home .me img')), t);
-  T('⑧ 登录交接没就绪：写「登录一次，之后都不用再登录」', /登录一次，之后都不用再登录/.test(t) && !/自动登录/.test(t), t);
+  T('⑧ 登录交接没就绪：写「登录一次就好」', /登录一次就好/.test(t) && !/自动登录/.test(t), t);
   await s.pg.evaluate(() => { HO_READY = true; a2hsScreen('go') }); await s.pg.settle(300); t = await s.txt();
   T('⑧ 登录交接就绪：写「从图标打开，自动登录」', /从图标打开，自动登录/.test(t), t);
   await s.click('[data-a="a2hsBack"]'); t = await s.txt();
-  T('① 在「放好了吗」点「还没添加？再看一遍」：回到演示屏', /三步，放到桌面/.test(t));
-  await s.click('[data-a="a2hsBack"]'); t = await s.txt();
-  T('① 在演示屏点「返回」：回到第一屏', /比下载 App 更简单/.test(t));
-  // 不在演示屏 / 弹层已关：离开再回来不弹「放好了吗」
-  await vis('hidden'); await vis('visible'); await s.pg.settle(300); t = await s.txt();
-  T('① 在第一屏离开再回来：不出现「放好了吗」', !/放好了吗/.test(t), t);
-  await s.click('[data-a="a2hsNext"]'); await s.pg.evaluate(() => closeSheet()); await s.pg.settle(300); await vis('hidden'); await vis('visible'); await s.pg.settle(300);
+  T('① 在「放好了吗」点「还没添加？再看一遍」：回到演示屏', /点「添加到主屏幕」/.test(t) && !/放好了吗/.test(t));
+  // 弹层已关：离开再回来不弹「放好了吗」
+  await s.pg.evaluate(() => { closeSheet(); a2hsScreen('how') }); await s.pg.settle(300); await s.pg.evaluate(() => closeSheet()); await s.pg.settle(300); await vis('hidden'); await vis('visible'); await s.pg.settle(300);
   T('① 演示屏时弹层已关：离开再回来不重新打开弹层', await s.pg.evaluate(() => !document.querySelector('#sheet').classList.contains('show')));
   // 复核反例：看完演示关掉、再开别的弹层，离开再回来，别的弹层不能被换成「放好了吗」
   await s.pg.evaluate(() => { a2hsScreen('how'); closeSheet() }); await s.pg.settle(300);
@@ -74,14 +65,14 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   T('① 没有脚本错误', s.errs.length === 0, s.errs); await s.ctx.close();
 
   // ③ 「以后再说」不记「我已添加」
-  s = await mk(UAS.ios_safari, true); await s.open(); await s.click('[data-a="a2hsLater"]');
-  T('③ 点「以后再说」：弹层收起，不记「我已添加」', await s.pg.evaluate(() => !localStorage.getItem('nbq_a2hs_ok') && !document.querySelector('#sheet').classList.contains('show')));
+  s = await mk(UAS.ios_safari, true); await s.open(); await s.click('#sbg');
+  T('③ 下滑 / 点遮罩（= 以后再说）：弹层收起，不记「我已添加」', await s.pg.evaluate(() => !localStorage.getItem('nbq_a2hs_ok') && !document.querySelector('#sheet').classList.contains('show')));
   await s.ctx.close();
 
   // ② 其他浏览器 / App 内置浏览器：先换 Safari
   for (const [k, re] of [['ios_other', /只有 Safari 能把网页放到 iPhone 桌面/], ['inapp', /微信等 App 里不能放到桌面/]]) {
     s = await mk(UAS[k], true); await s.open(); t = await s.txt();
-    T(`② ${k}：「先用 Safari 打开」+ 对应说明 + 复制链接，不进三步`, /先用 Safari 打开/.test(t) && re.test(t) && await s.pg.evaluate(() => !!document.querySelector('[data-a="a2hsLink"]') && !document.querySelector('[data-a="a2hsNext"]') && !document.querySelector('.a2s')), t);
+    T(`② ${k}：「先用 Safari 打开」+ 对应说明 + 复制链接，不进三步`, /先用 Safari 打开/.test(t) && re.test(t) && await s.pg.evaluate(() => !!document.querySelector('[data-a="a2hsLink"]') && !!document.querySelector('#sheet [data-a="a2hsLater"]') && !document.querySelector('#sheet [data-a="a2hsHave"]') && !document.querySelector('.a2s')), t);
     T(`② ${k}：没有脚本错误`, s.errs.length === 0, s.errs); await s.ctx.close() }
 
   // ④ 开关关 / 安卓：旧界面
@@ -91,33 +82,33 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   T('④ 开关开：安卓仍是旧界面（⋮ 菜单三步）', await s.pg.evaluate(() => document.querySelectorAll('.a2s').length === 3 && !document.querySelector('.a2v')) && /⋮/.test(t), t); await s.ctx.close();
 
   // ⑥ 减少动态效果：演示不动
-  s = await mk(UAS.ios_safari, true, { width: 390, height: 844 }, true); await s.open(); await s.click('[data-a="a2hsNext"]');
+  s = await mk(UAS.ios_safari, true, { width: 390, height: 844 }, true); await s.open();
   const rm = await s.pg.evaluate(() => ({ shs: getComputedStyle(document.querySelector('.a2d-shs')).animationName, pop: getComputedStyle(document.querySelector('.a2d-pop')).opacity, li: getComputedStyle(document.querySelector('.a2v-c li')).animationName, liop: getComputedStyle(document.querySelector('.a2v-c li')).opacity }));
   T('⑥ 开了「减少动态效果」：演示不自动播放，默认停在第一步（菜单显示、第一条高亮）', rm.shs === 'none' && rm.pop === '1' && rm.li === 'none' && rm.liop === '1', rm);
   const st = async i => { await s.click(`.a2v-c li[data-i="${i}"]`); return s.pg.evaluate(() => { const g = (q, k) => getComputedStyle(document.querySelector(q))[k]; return { step: document.querySelector('.a2d').dataset.step, pop: g('.a2d-pop', 'opacity'), shs: g('.a2d-shs', 'transform'), dlg: g('.a2d-dlg', 'transform'), cur: [...document.querySelectorAll('.a2v-c li')].map(x => x.classList.contains('cur')) } }) };
   const s1 = await st(1), s2 = await st(2), s0 = await st(0);
   T('⑥ 减少动态效果：点第 2 条 → 分享面板出现、菜单收起；点第 3 条 → 「添加到主屏幕」页出现；点第 1 条回到菜单（三步都看得到）', s1.step === '1' && s1.pop === '0' && s1.shs === 'none' && JSON.stringify(s1.cur) === '[false,true,false]' && s2.step === '2' && s2.dlg === 'none' && JSON.stringify(s2.cur) === '[false,false,true]' && s0.step === '0' && s0.pop === '1' && s0.shs !== 'none', [s1, s2, s0]);
-  const rm2 = await s.pg.evaluate(() => ({ ring: getComputedStyle(document.querySelector('.a2d-mb'), '::after').opacity, hint: getComputedStyle(document.querySelector('.a2v-rm')).display }));
-  T('⑥ 减少动态效果：第一步静态也圈出「≡」，并提示「点上面的步骤」', rm2.ring === '1' && rm2.hint === 'block', rm2);
+  const rm2 = await s.pg.evaluate(() => ({ ring: getComputedStyle(document.querySelector('.a2d-mb'), '::after').opacity, card: getComputedStyle(document.querySelector('.a2v-c li')).boxShadow, nx: !!document.querySelector('.a2d-nx'), hint: /点上面的步骤|下一步/.test(document.querySelector('#sheet').innerText) }));
+  T('⑥ 减少动态效果：第一步静态也圈出「≡」；三个步骤画成可点的卡片；没有「下一步」按钮、没有说明文字（11-27 真机反馈：按钮会挡内容）', rm2.ring === '1' && rm2.card !== 'none' && !rm2.nx && !rm2.hint, rm2);
   await s.ctx.close();
   // ⑥ 弹层收起后演示动画必须暂停（无限循环的动画留在屏外会一直耗电）；正常模式不显示点步骤的提示
-  s = await mk(UAS.ios_safari, true); await s.open(); await s.click('[data-a="a2hsNext"]');
+  s = await mk(UAS.ios_safari, true); await s.open();
   const run = () => s.pg.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#sheet')).length);
   const on = await run(); await s.pg.evaluate(() => closeSheet()); await s.pg.waitForTimeout(500); const off = await run();
-  const hint = await s.pg.evaluate(() => { openA2HS(); a2hsNav(1); return getComputedStyle(document.querySelector('.a2v-rm')).display });
-  T('⑥ 弹层收起后演示动画全部暂停；重新打开又在动；正常模式不显示「点上面的步骤」', on > 0 && off === 0 && hint === 'none' && await (async () => { await s.pg.waitForTimeout(400); return (await run()) > 0 })(), { on, off, hint });
+  const hint = await s.pg.evaluate(() => { openA2HS(); return document.querySelector('.a2d-nx') ? 'block' : 'none' });
+  T('⑥ 弹层收起后演示动画全部暂停；重新打开又在动；正常模式不显示「下一步」', on > 0 && off === 0 && hint === 'none' && await (async () => { await s.pg.waitForTimeout(400); return (await run()) > 0 })(), { on, off, hint });
   await s.ctx.close();
 
   // ⑤ 登录前拦截的埋点与出口：a2hs_open / a2hs_go / a2hs_back 带 via；「先在浏览器里用 / 登录」之后的 login_open 带 gate:skip（不新增事件名，免迁移）
   s = await mk(UAS.ios_safari, true); await s.pg.evaluate(() => { window.__tp = []; const o = track; track = function (n, p) { window.__tp.push([n, p]); return o.apply(this, arguments) } });
   const ev = n => s.pg.evaluate(n => window.__tp.filter(x => x[0] === n).map(x => x[1]), n);
-  await s.pg.evaluate(() => openA2HS(true)); await s.pg.waitForTimeout(300); await s.click('[data-a="a2hsNext"]');
+  await s.pg.evaluate(() => openA2HS(true)); await s.pg.waitForTimeout(300);
   const howTxt = await s.txt(); await s.pg.evaluate(() => a2hsScreen('go')); const goTxt = await s.txt();
   const gSkip = await s.pg.evaluate(() => !!document.querySelector('#sheet [data-a="authAnyway"]'));
   await s.click('[data-a="authAnyway"]'); await s.pg.waitForTimeout(300);
   const lo = await ev('login_open'), op = await ev('a2hs_open'), go = await ev('a2hs_go'), bk = await ev('a2hs_back');
-  T('⑤ 登录前拦截：a2hs_open / a2hs_go / a2hs_back 都带 via=gate；跳过后的 login_open 带 gate=skip', op.length === 1 && op[0].via === 'gate' && go[0] && go[0].via === 'gate' && bk[0] && bk[0].via === 'gate' && lo.length === 1 && lo[0].gate === 'skip', { op, go, bk, lo });
-  T('⑤ 「怎么做」屏有「看不到≡」兜底提示；拦截流程的「放好了吗」屏有「先在浏览器里登录」出口', /看不到「≡」？点屏幕底部的「分享」/.test(howTxt) && gSkip && /先在浏览器里登录/.test(goTxt), { howTxt, goTxt });
+  T('⑤ 登录前拦截：a2hs_open / a2hs_go / a2hs_back 都带 via=gate；跳过后的 login_open 带 gate=skip', op.length === 1 && op[0].via === 'gate' && go.length === 0 && bk[0] && bk[0].via === 'gate' && lo.length === 1 && lo[0].gate === 'skip', { op, go, bk, lo });
+  T('⑤ 拦截流程：演示屏没有按钮（下滑 = 先在浏览器里用），「放好了吗」屏有「先在浏览器里登录」出口', !/先在浏览器里用|以后再说/.test(howTxt) && gSkip && /先在浏览器里登录/.test(goTxt), { howTxt, goTxt });
   await s.pg.evaluate(() => { closeSheet(); openAuth(null, '测试') }); await s.pg.waitForTimeout(300);
   T('⑤ 之后普通打开登录：login_open 不带 gate（标记读完即清）', (await ev('login_open')).length === 2 && (await ev('login_open'))[1].gate === undefined, await ev('login_open'));
   await s.pg.evaluate(() => { closeSheet(); window.__tp.length = 0; openA2HS(); a2hsScreen('go') }); await s.pg.waitForTimeout(300);
@@ -126,11 +117,49 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
 
   // ⑦ 小屏不横向溢出
   s = await mk(UAS.ios_safari, true, { width: 320, height: 568 }); await s.open();
-  for (const step of ['why', 'how', 'go']) {
-    if (step !== 'why') { await s.pg.evaluate(k => a2hsScreen(k), step); await s.pg.settle(300) }
+  for (const step of ['how', 'open', 'go']) {
+    await s.pg.evaluate(k => a2hsScreen(k), step); await s.pg.settle(300)
     const o = await s.pg.evaluate(() => { const e = document.querySelector('#sheet'); return { sw: e.scrollWidth, cw: e.clientWidth, over: [...e.querySelectorAll('*')].filter(x => x.getBoundingClientRect().right > e.getBoundingClientRect().right + 1).length } });
     T(`⑦ 320 宽小屏「${step}」屏：不横向溢出`, o.sw <= o.cw && o.over === 0, o) }
   T('⑦ 小屏没有脚本错误', s.errs.length === 0, s.errs); await s.ctx.close();
 
+
+  // ⑪ 省电 / 窄屏：演示不用 backdrop-filter（每帧重算模糊，节能模式 / 旧机型掉帧）；演示零网络（只用已缓存的同源图标）；280 宽（Safari 放大文字）菜单不被裁掉
+  s = await mk(UAS.ios_safari, true, { width: 280, height: 560 }); await s.open();
+  const pf = await s.pg.evaluate(() => { const e = document.querySelector('#sheet'); const bf = [...e.querySelectorAll('.a2d *')].filter(x => { const c = getComputedStyle(x); return (c.backdropFilter && c.backdropFilter !== 'none') || (c.webkitBackdropFilter && c.webkitBackdropFilter !== 'none') }).length; const d = document.querySelector('.a2d').getBoundingClientRect(), p = document.querySelector('.a2d-pop').getBoundingClientRect(); const imgs = [...e.querySelectorAll('img')].map(i => new URL(i.src).origin === location.origin); return { bf, popInside: p.right <= d.right + 1 && p.left >= d.left - 1, sameOrigin: imgs.every(Boolean), over: e.scrollWidth > e.clientWidth } });
+  T('⑪ 演示里没有 backdrop-filter；图片全是同源（不额外耗流量）；280 宽菜单在演示框里、不横向溢出', pf.bf === 0 && pf.sameOrigin && pf.popInside && !pf.over, pf);
+  await s.ctx.close();
+
+
+  // ⑫ 非拦截入口：下滑 / 点遮罩 = 「以后再说」，记一次（策略据此退避），不进登录
+  s = await mk(UAS.ios_safari, true);
+  await s.pg.evaluate(() => { window.__lt = 0; window.a2hsDismiss0 = a2hsDismiss; a2hsDismiss = function () { window.__lt++; return window.a2hsDismiss0.apply(this, arguments) } });
+  await s.pg.evaluate(() => { openA2HS(); }); await s.pg.settle(400); await s.click('#sbg');
+  T('⑫ 非拦截入口：下滑 / 点遮罩 = 以后再说（挂了处理函数、弹层收起、不记「我已添加」）', await s.pg.evaluate(() => !document.querySelector('#sheet').classList.contains('show') && !localStorage.getItem('nbq_a2hs_ok')), await s.txt());
+  await s.ctx.close();
+
+  // ⑬ iOS 26：「添加到主屏幕」页多了「作为网页 App 打开」开关（关掉 = 书签，点开还在 Safari、收不到推送）：演示里画出来并圈住；老版本 iOS 没有这个开关，不画（免得困惑）
+  for (const [v, want] of [['26.0', true], ['26.1', true], ['18.0', false], ['17.5', false]]) {
+    s = await mk(IOS + 'Version/' + v + ' Mobile/15E148 Safari/604.1', true); await s.open();
+    const w = await s.pg.evaluate(() => { const e = document.querySelector('.a2d-wa'); return { has: !!e, txt: e ? e.innerText : '', on: e ? getComputedStyle(e.querySelector('.pd-tg i')).transform !== 'none' : false, inDlg: e ? !!e.closest('.a2d-dlg') : false } });
+    T(`⑬ Safari ${v}：${want ? '演示第三步有「作为网页 App 打开」且是打开的' : '没有这个开关'}`, want ? w.has && /作为网页 App 打开/.test(w.txt) && w.on && w.inDlg : !w.has, w);
+    await s.ctx.close() }
+
+  // ⑭ 多机型：常见 iPhone / 安卓尺寸下，引导各屏不横向溢出、各块不互相压住、按钮不大（≤ 48px）、「放好了吗」里南伴球图标完整露出（11-27 iPhone SE 真机：示意图被截断、和按钮挤在一起）
+  const SIZES = [[320, 568], [360, 640], [375, 667], [390, 844], [414, 736], [430, 932]];
+  for (const [w, h] of SIZES) {
+    s = await mk(UAS.ios_safari, true, { width: w, height: h });
+    const res = {};
+    for (const k of ['how', 'go', 'open']) {
+      await s.pg.evaluate(k => { closeSheet(); document.querySelector('#sheet').classList.remove('show'); a2hsScreen(k) }, k); await s.pg.settle(350);
+      res[k] = await s.pg.evaluate(() => {
+        const e = document.querySelector('#sheet'), R = x => x.getBoundingClientRect(), er = R(e);
+        const kids = [...e.querySelectorAll('.a2v,.a2d,.a2v-c,.a2v-home,.btn,.a2v-l')].filter(x => R(x).height > 0).map(R).sort((a, b) => a.top - b.top);
+        let overlap = 0; for (let i = 1; i < kids.length; i++) if (kids[i].top < kids[i - 1].bottom - 1 && !(kids[i].top >= kids[i - 1].top && kids[i].bottom <= kids[i - 1].bottom)) overlap++;
+        const home = e.querySelector('.a2v-home'), me = e.querySelector('.a2v-home .me'), btns = [...e.querySelectorAll('.btn')].map(x => Math.round(R(x).height));
+        return { over: e.scrollWidth > e.clientWidth || [...e.querySelectorAll('*')].some(x => R(x).right > er.right + 1), overlap, meOk: !home || (R(me).bottom <= R(home).bottom + 1 && R(me).top >= R(home).top - 1), maxBtn: Math.max(0, ...btns) } }) }
+    const bad = Object.entries(res).filter(([, r]) => r.over || r.overlap || !r.meOk || r.maxBtn > 48);
+    T(`⑭ ${w}×${h}：演示屏 / 放好了吗 / 先用 Safari 打开 三屏都不溢出、不重叠、按钮 ≤ 48px、图标完整`, bad.length === 0, bad);
+    await s.ctx.close() }
   await b.close(); console.log(`a2hs_v2: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1) });

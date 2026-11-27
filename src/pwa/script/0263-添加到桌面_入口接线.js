@@ -34,7 +34,8 @@ const a2pLater=()=>{if(a2pOn())a2pEvent('dismiss')};
 function a2pWxBar(){if(!a2pOn()||ENV!=='wechat')return;const d=a2pDecide('wxbar');if(!d.show)a2pSuppressed('wxbar',d.reason);document.documentElement.classList.toggle('a2p-wx-off',!d.show)}
 // 「桌面上已经有了」出口（引导「为什么」屏 / 「先用 Safari 打开」屏 / 微信遮罩）：记自述 180 天（ask_yes），关掉弹层与遮罩。
 // 为什么需要：iPhone 上 Safari / 桌面图标 / 微信的存储互不相通，已装用户换环境会被当新人再教一遍，可能放出第二个图标。
-function a2pHave(){if(a2pOn())a2pEvent('ask_yes');closeSheet();const g=document.getElementById('wxg');if(g)g.hidden=true;toast('好的，从桌面图标打开，登录信息都在');if(typeof render==='function')render()}
+function a2pHave(){if(a2pOn())a2pEvent('ask_yes');UI.sheetBack=null;closeSheet();   // 同 a2hsDone：确认不是「以后再说」
+ const g=document.getElementById('wxg');if(g)g.hidden=true;toast('好的，从桌面图标打开，登录信息都在');if(typeof render==='function')render()}
 const a2pHaveBtn=cls=>a2pOn()?`<button class="${cls}" data-a="a2hsHave">桌面上已经有了</button>`:'';
 
 // 从桌面图标打开且已登录：告诉服务器「这台设备确实装好了」（confirm）。不依赖任何开关、不依赖埋点（关了使用数据的用户 /api/events 会整批丢掉，所以不能靠 sessions.standalone）。

@@ -23,6 +23,7 @@ function pushNudgeHTML(why){
   const st=pushState();if(st==='on'||st==='unsupported'||st==='installed'||(st==='need_install'&&typeof a2hsRecent==='function'&&a2hsRecent()))return'';
   if((st==='need_install'||st==='wechat')&&typeof a2pGate==='function'&&!a2pGate(why==='invite'?'invite':st==='wechat'?'wx':'card'))return'';   // 开关 NBQ_A2HS_POLICY_ON：被动入口只问 0262 的决策
   const t=(PN_TXT[why]||PN_TXT.game).slice(),b=PN_BTN[st].slice();if(st==='need_install')b[0]=a2n(b[0],'放到桌面');   // 文案开关在用到时才取：NBQ_A2HS2_ON 在后面的 pwa/0265 才定义，加载时取会撞上还没初始化的 const
+  if(pnV2())t[0]=why==='invite'?'对方回复，马上知道':'有人申请，马上知道';   // 全站同一句：有人回复 / 申请，「马上知道」（旧：第一时间知道 / 不错过 混着用）
   const oldIos=st==='need_install'&&pnV2()&&!iosPushOk();if(oldIos)t[0]='所有球局，一眼看到';
   const sub=st==='need_install'?a2n('放到主屏幕后，才能像 App 一样收提醒',oldIos?'放到桌面，附近的球局一眼看到':'放到桌面，有人回复你马上知道'):st==='denied'?'':st==='wechat'?'微信里收不到提醒，换到浏览器':'';
   return `<div class="pushcard pnudge" data-pn="${why}"><span class="pc-ic"><svg viewBox="0 0 100 100"><use href="#logo"/></svg><i>1</i></span><div><b>${t[0]}</b>${sub?`<p>${sub}</p>`:''}</div><button class="pc-go" data-a="${b[1]}" data-pf="${why}"><svg><use href="#${b[2]}"/></svg>${b[0]}</button></div>`}
@@ -31,13 +32,24 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 // 被拒绝后：不再弹系统窗口，指引去系统设置
 function openPushDenied(){const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1);
   const steps=ios?['打开 iPhone 的「设置」','点「通知」，找到「南伴球」','打开「允许通知」']:['长按桌面上的南伴球图标，点「应用信息」','点「通知」','打开「允许通知」'];
-  openSheet(`<div class="center"><div class="sh-t">通知现在是关闭的</div><p class="sh-s">${pnV2()?'去手机「设置」里打开：':'需要通知才能第一时间告诉你。请在手机「设置」里打开：'}</p></div>
+  if(pnV2()){   // 新版：三步各配一个图标，最后一步画出「开关打开」的样子；用户从设置回来时自动检测（见下面的 visibilitychange），不用再点按钮
+    const ic=[ios?'<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>':'<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M11 18h2"/>','<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>','<rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="16" cy="12" r="2.4"/>'];
+    openSheet(`<div class="a2v"><h2 class="a2v-t sm">通知被关掉了</h2><p class="a2v-s">去手机里打开，回来就好</p></div>
+    <ol class="pdsteps pd2">${steps.map((t,k)=>`<li><span class="g"><svg viewBox="0 0 24 24">${ic[k]}</svg></span><b>${t}</b>${k===2?'<span class="pd-tg" aria-hidden="true"><i></i></span>':''}</li>`).join('')}</ol>
+    <button class="btn btn-p" data-a="pushRecheck">我已打开</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">稍后</button>`);return}
+  openSheet(`<div class="center"><div class="sh-t">通知现在是关闭的</div><p class="sh-s">需要通知才能第一时间告诉你。请在手机「设置」里打开：</p></div>
   <ol class="pdsteps">${steps.map(s=>`<li>${s}</li>`).join('')}</ol>
   <button class="btn btn-p" data-a="pushRecheck">我已打开</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">稍后</button>`)}
+// 用户从系统设置回到页面：权限已经是「允许」就直接接着开（订阅 + 提示），不用他再找按钮。只在「被拒指引」弹层开着时检查
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!pnV2())return;
+  const e=document.getElementById('sheet');if(!e||!e.classList.contains('show')||!e.querySelector('[data-a="pushRecheck"]'))return;
+  if('Notification'in window&&Notification.permission==='granted')pushRecheck()});
+// 开通知没成功时给用户看的话：不把内部原因（sw / subscribe / api:500）直接念给用户
+function pnWhyText(why){return why==='unsupported'?'这台手机暂时不支持通知':'通知已允许，但还没连上。稍后再点一次「开启提醒」'}
 function pushRecheck(){
   if(typeof NBQ_NET==='undefined'||!NBQ_NET){PUSH.enabled=true;closeSheet();render();return}
   if(!('Notification'in window)||Notification.permission!=='granted'){toast('还没检测到，打开后再点一次');return}
-  closeSheet();nbqPushSub().then(r=>{toast(r?'通知已开启':'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()})}
+  closeSheet();nbqPushSub().then(r=>{toast(r?'通知已开启':pnV2()?pnWhyText(NBQ_PUSH_WHY):'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()})}
 {const _ep=enablePush;enablePush=function(){
   if(typeof AN_BUILD!=='undefined'&&AN_BUILD==='pwa'&&'Notification'in window&&Notification.permission==='denied'&&!(typeof ENV!=='undefined'&&(ENV==='wechat'||ENV==='safari'))){
     try{track('push_enable',{result:'denied',env:AENV.env,from:window.PUSH_FROM||'card'})}catch(_){}openPushDenied();return}
@@ -129,23 +141,39 @@ let PN_AUTH=null;
     let seen=false;try{seen=sessionStorage.getItem('nbq_a2hs_first')==='1'}catch(_){}
     if(!seen&&!(typeof a2hsAdded==='function'&&a2hsAdded())&&(typeof a2pGate!=='function'||!a2pOn()||a2pGate('gate'))&&typeof NBQ_NET!=='undefined'&&NBQ_NET&&typeof ENV!=='undefined'&&ENV==='safari'&&typeof a2hsKind==='function'&&a2hsKind()==='ios_safari'){
       PN_AUTH={next,why};
-      if(typeof a2hsV2==='function'&&a2hsV2()){openA2HS(true);UI.sheetBack=gateDismiss;return}   // 新引导的「为什么」屏，下面留「先在浏览器里用」（authAnyway）；hoGuide 和 a2hs_open 埋点都在 openA2HS 里
+      if(typeof a2hsV2==='function'&&a2hsV2()){openA2HS(true);return}   // 新引导：演示屏没有按钮，下滑 / 点遮罩 = 先在浏览器里用（sheetBack 由 a2hsScreen 挂，别在这里覆盖）；hoGuide 和 a2hs_open 埋点都在 openA2HS 里
       openSheet(`<div class="center"><div class="sh-t">先添加到主屏幕，再登录</div><p class="sh-s">浏览器和桌面图标不共用登录，从桌面图标打开后再登录即可。</p></div>
       <button class="btn btn-p" data-a="a2hs">添加到主屏幕</button><div style="height:8px"></div><button class="btn btn-s" data-a="authAnyway">先在浏览器里用</button>`);UI.sheetBack=gateDismiss;return}
     return _oa.call(this,next,why)}}}
 // 主屏幕 App 里登录完（没有接着要做的事）：一步开通知。只问一次；系统弹窗只在用户点了「开启通知」之后出现
+// 问的节奏（新引导开关开时；11-27）：旧规则是「一辈子只问一次」，点了「以后再说」就再也看不到——但用户多半只是当时没空，不是不要。
+//   改成：最多问 3 次、两次之间隔 3 天；被别的弹层 / 球局详情挡住时不算问过，稍后重试（旧版是直接丢掉这次机会，之后再没有入口）。已开启 / 被系统拒绝的人不会走到这里
+const PN_ASK_KEY='nbq_push_ask';
+function pnAskState(){let s=null;try{s=JSON.parse(localStorage.getItem(PN_ASK_KEY)||'null')}catch(_){}
+  if(s&&typeof s.n==='number')return s;let old=null;try{old=localStorage.getItem('nbq_push_asked')}catch(_){}return{n:old==='1'?1:0,at:0}}
+function pnAskDue(){if(!pnV2()){try{return localStorage.getItem('nbq_push_asked')!=='1'}catch(_){return false}}
+  const s=pnAskState();return s.n===0||(s.n<3&&Date.now()-s.at>=3*864e5)}
+function pnAskMark(){const n=pnAskState().n+1;try{localStorage.setItem('nbq_push_asked','1');localStorage.setItem(PN_ASK_KEY,JSON.stringify({n,at:Date.now()}))}catch(_){return false}return true}   // 先算好 n 再写：旧键一写，pnAskState 就会把它当成「已问过 1 次」，第一次问就记成 2
+let PN_RT=0,PN_RT_T=null;   // 被挡住后的重试：最多 6 次、每次隔 15 秒，同一时刻只挂一个定时器
+function pnRetry(){if(PN_RT_T||PN_RT>=6)return;PN_RT++;PN_RT_T=setTimeout(()=>{PN_RT_T=null;pnAfterLogin()},15000)}
 function pnAfterLogin(){if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME||typeof ENV==='undefined'||ENV!=='pwa'||pushState()!=='ask')return;
-  if(document.querySelector('#sheet.show,.sheet.show')||(typeof UI!=='undefined'&&UI.detail))return;   // 正在看别的：不打断
-  try{if(localStorage.getItem('nbq_push_asked')==='1')return;localStorage.setItem('nbq_push_asked','1')}catch(_){return}
+  if(!pnAskDue())return;
+  if(pnV2()&&'Notification'in window&&Notification.permission==='granted')return;   // 已经允许过：订阅有没有连上交给启动时的静默补订阅（nbqPushHeal），不再弹询问（订阅状态还没读到时 pushState 会暂时说「还没开」）
+  const typing=(()=>{const e=document.activeElement;return!!e&&(/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName)||e.isContentEditable)})();   // 正在打字 / 看聊天：启动后 5 秒的自动询问不能打断（同 hoStaleReload 的判断，#304）
+  if(document.querySelector('#sheet.show,.sheet.show')||(typeof UI!=='undefined'&&UI.detail)||(pnV2()&&(typing||document.querySelector('.cxsheet,.cx-web .cx-r')))){if(pnV2())pnRetry();return}   // 正在看别的：不打断（新引导：稍后再来）
+  if(!pnAskMark())return;
   window.PUSH_FROM='login';
-  if(pnV2()){openSheet(`<div class="a2v"><h2 class="a2v-t sm">有人回复，马上知道</h2><p class="a2v-s">球友的回复会像这样出现在手机上。</p>${pnSampleHTML()}</div>
+  if(pnV2()){openSheet(`<div class="a2v"><h2 class="a2v-t sm">有人回复，马上知道</h2>${pnSampleHTML()}</div>
   <button class="btn btn-p" data-a="enablePush">开启通知</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">以后再说</button>`);return}
   openSheet(`<div class="center"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-bell"/></svg></div><div class="sh-t">开启通知</div><p class="sh-s">有人申请、同意或回复你时，第一时间告诉你。</p></div>
   <button class="btn btn-p" data-a="enablePush">开启通知</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">以后再说</button>`)}
 // 新风格（开关 NBQ_A2HS2_ON，脚本在 pwa/0265；调用时才读，不在加载期碰后面才定义的 const）
 function pnV2(){try{return typeof NBQ_A2HS2_ON!=='undefined'&&!!NBQ_A2HS2_ON}catch(_){return false}}
-function pnSampleHTML(){return `<div class="a2v-card pn-sample"><img src="/icons/icon-180.png" alt=""><div><b>南伴球</b><span>Sam 同意了一起打球，周六 9:00 见</span></div></div>`}
+// 锁屏通知的样子（假的一条，叠一层暗示「还有更多」）：让用户看到「开了之后手机上会出现什么」，比一段解释更有说服力
+function pnSampleHTML(){return `<div class="pn-ban" aria-hidden="true"><i></i><div class="pn-b1"><img src="/icons/icon-180.png" alt=""><div><p><b>南伴球</b><em>现在</em></p><span>Sam 同意了一起打球，周六 9:00 见</span></div></div></div>`}
 let A2P_GATE_SKIP=false;   // 给埋点读（0400 的 login_open 带 gate:'skip'），读完清掉
 // 拦截弹层被划掉 / 点遮罩 = 按「以后再说」记一次，同一次打开里不再弹（#829 第 2 项）；点按钮进下一屏会重置 sheetBack，不会走到这里
 function gateDismiss(){PN_AUTH=null;try{sessionStorage.setItem('nbq_a2hs_first','1')}catch(_){}if(typeof a2pLater==='function')a2pLater();UI.sheetBack=null;closeSheet()}
 function authAnyway(){A2P_GATE_SKIP=true;if(typeof a2pLater==='function')a2pLater();try{sessionStorage.setItem('nbq_a2hs_first','1')}catch(_){}const p=PN_AUTH||{};PN_AUTH=null;openAuth(p.next,p.why)}
+// 已登录的人每次启动读入后，也看一眼「是不是该问」（5 秒后，让他先看到页面）：覆盖「登录早就完成、之后才有这个引导」「上次点了以后再说，隔了 3 天」的人。pnAfterLogin 自己判断条件，不满足直接返回
+if(typeof nbqPushState==='function'){const _ps=nbqPushState;nbqPushState=function(){const r=_ps.apply(this,arguments);if(pnV2())setTimeout(()=>pnAfterLogin(),5000);return r}}

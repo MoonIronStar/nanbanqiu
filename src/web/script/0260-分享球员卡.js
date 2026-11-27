@@ -50,13 +50,10 @@ function openNewProfile(){if(typeof NBQ_FLOW_PROFILE_ON!=='undefined'&&NBQ_FLOW_
 function nbqWebProfile(){
   NP.ntrp=NP_LV.some(x=>x[1]===NP.ntrp)?NP.ntrp:3;
   openModal(`<div class="m-b"><div class="m-t">欢迎来到南伴球 👋</div>
-  <div class="lab">昵称</div><input class="inp" id="npName" maxlength="20" autocomplete="nickname" placeholder="球友怎么称呼你" value="${esc(NP.name||'')}">
-  <div class="lab">姓 <span>选填</span></div><input class="inp" id="npLast" data-keep maxlength="20" autocapitalize="words" placeholder="英文，如 Zhang" value="${esc(NP.last||'')}">
-  <div class="lab">水平</div><div class="opt eq" role="radiogroup" aria-label="水平">${NP_LV.map(([l,v])=>`<button type="button" role="radio" aria-checked="${NP.ntrp===v}" data-nplv="${v}" class="${NP.ntrp===v?'on':''}">${l}</button>`).join('')}</div>
+  ${npProfileFields()}
   <div id="npErr" style="color:var(--red);font-size:13px;margin-top:6px"></div><div style="height:12px"></div><button class="btn btn-p w100" data-a="npDone" data-v3="1">开始约球</button>
   <div class="fine">点「开始约球」，即表示你已年满 18 岁，并同意${legalLinks()}，以及<a href="#" role="button" data-nfpact>《球友约定》</a><div id="nfPact" hidden>${pactHTML(true)}</div></div></div>`,'sm');
-  const m=$('#modal'),g=m.querySelector('.opt.eq'),a=m.querySelector('[data-nfpact]'),pc=m.querySelector('#nfPact');
-  g.addEventListener('click',e=>{const b=e.target.closest('[data-nplv]');if(!b)return;NP.ntrp=+b.dataset.nplv;g.querySelectorAll('button').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))})});
+  const m=$('#modal'),a=m.querySelector('[data-nfpact]'),pc=m.querySelector('#nfPact');npProfileBind(m);
   a.addEventListener('click',e=>{e.preventDefault();pc.hidden=!pc.hidden});
   m.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.keyCode===229||e.target.tagName!=='INPUT'||!m.querySelector('[data-v3]'))return;e.preventDefault();if(e.target.id==='npName')$('#npLast').focus();else m.querySelector('[data-v3]').click()})}   // 回车：昵称 → 姓 → 提交；输入法拼写中的回车（isComposing / 229）是确认候选词，不算
 function openApply(id){APPLY_ETA=0;const c=api.get(id),h=c.host,gap=ME.ntrp<c.ntrp_min-.5||ME.ntrp>c.ntrp_max+1;

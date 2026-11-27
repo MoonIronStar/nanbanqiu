@@ -1,20 +1,20 @@
-/* ===================== 添加到桌面引导 v2（11-15 起）：「比下载 App 更简单」 =====================
+/* ===================== 添加到桌面引导 v2（11-15 起；11-27 改一屏版） =====================
  * 为什么：iPhone 上浏览器和桌面图标不共用登录；推送也只有从桌面图标打开才收得到。旧引导把「添加到主屏幕」写成三行文字，用户要自己把文字对到屏幕上。
- * 做法：一屏一件事——为什么（三个具体好处）→ 怎么做（循环演示 Safari 最下面那一排，最多三步）。
+ * 做法（11-27 起一屏）：图标 + 一句话好处 + 循环演示（Safari 最下面那一排）+ 三个短词；让用户「看」而不是「读」。原来的「为什么」屏（三条好处、一个「放到桌面」按钮）删了：它只是在演示前多挡一下。
  *   没有「我已添加」按钮：用户一点「添加」，系统就把他带回桌面，不会回来点它。用户从桌面回到这个页面时（页面重新可见），才显示「放好了吗？」（去桌面点南伴球）。
  * 开关 NBQ_A2HS2_ON：测试环境（分支预览，连测试库）开；正式站默认关；任何设备可用 localStorage nbq_ff_a2hs2=1 单独打开。
  * 范围：只管 iPhone（Safari / 其他浏览器 / App 内置浏览器）；安卓仍是原来的一键安装 / ⋮ 菜单。入口仍是 openA2HS()（埋点 a2hs_open、hoGuide 刷新都在它那里），这里只换画面。 */
 const NBQ_A2HS2_ON=nbqFF('NBQ_A2HS2_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_a2hs2')==='1'}catch(_){return false}})());
 const a2hsV2=()=>NBQ_A2HS2_ON&&/^ios_|^inapp$/.test(a2hsKind());
-const A2V={k:'why',gate:false};
-const A2V_G={dl:'<path d="M12 3v11.5M7.5 10.5l4.5 4.5 4.5-4.5M5 19.5h14"/>',bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>',ok:'<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>'};
-const A2V_PERKS=[['dl','不用下载',''],['bell','有人回复，马上提醒',''],['ok','附近球局，一眼看到','']];
-const A2V_STEPS=['点「≡」，选「分享」','往上滑，点「添加到主屏幕」','点右上角的「添加」'];
+const A2V={k:'how',gate:false};
+const A2V_STEPS=['点「≡」或「分享」','点「添加到主屏幕」','点「添加」'];
+// iOS 26 的「添加到主屏幕」页多了「作为网页 App 打开」开关：关掉就只是个书签（点开还在 Safari 里、收不到推送；长按图标会看到「删除书签」）。iOS 26 的 Safari UA 里系统版本被冻结，只能看 Version/26+
+const a2vIos26=()=>{const m=/Version\/(\d+)/.exec(navigator.userAgent||'');return /iPhone|iPad/.test(navigator.userAgent||'')&&!!m&&+m[1]>=26};
 const a2vSvg=d=>`<svg viewBox="0 0 24 24">${d}</svg>`;
 const A2V_SHARE=a2vSvg('<path d="M12 15V3.5M8 7l4-4 4 4"/><path d="M7 10H6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18 10h-1"/>'),
   A2V_MARK=a2vSvg('<path d="M6 4h12v17l-6-4-6 4z"/>'),A2V_FIND=a2vSvg('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/>'),
   A2V_COPY=a2vSvg('<rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),A2V_PLUS=a2vSvg('<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7M8.5 12h7"/>');
-function a2vHow(){return `<h2 class="a2v-t sm">三步，放到桌面</h2>
+function a2vHow(){return `<div class="a2v"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><h2 class="a2v-t sm">放到桌面</h2><p class="a2v-s">有人回复，马上知道</p></div>
   <div class="a2d" data-step="0" aria-hidden="true"><div class="a2d-pg"><i></i><i></i><i></i><i></i></div>
     <div class="a2d-bar"><span class="a2d-lp gl">${a2vSvg('<path d="m14.5 5.5-6 6.5 6 6.5"/>')}${a2vSvg('<path d="m9.5 5.5 6 6.5-6 6.5"/>')}</span>
       <span class="a2d-url gl"><span class="a2d-mb">${a2vSvg('<path d="M5 7.5h14M5 12h14M5 16.5h14"/>')}</span><em>nanbanqiu.app</em></span>
@@ -24,31 +24,30 @@ function a2vHow(){return `<h2 class="a2v-t sm">三步，放到桌面</h2>
       <div class="a2d-r f"><span>拷贝</span>${A2V_COPY}</div><div class="a2d-r f"><span>添加书签</span>${A2V_MARK}</div><div class="a2d-r hit"><span>添加到主屏幕</span>${A2V_PLUS}</div><div class="a2d-r f"><span>查找页面</span>${A2V_FIND}</div>
       <div class="a2d-sw">${a2vSvg('<path d="m6 14 6-6 6 6"/>')}上滑</div></div>
     <div class="a2d-dlg"><div class="a2d-top"><span class="c">取消</span><span class="t">添加到主屏幕</span><span class="ad">添加</span></div>
-      <div class="a2d-app"><img src="/icons/icon-180.png" alt=""><div><b>南伴球</b><span>nanbanqiu.app</span></div></div></div></div>
+      <div class="a2d-app"><img src="/icons/icon-180.png" alt=""><div><b>南伴球</b><span>nanbanqiu.app</span></div></div>${a2vIos26()?'<div class="a2d-wa"><span>作为网页 App 打开</span><span class="pd-tg on"><i></i></span></div>':''}</div></div>
   <ol class="a2v-c">${A2V_STEPS.map((t,i)=>`<li class="${i?'':'cur'}" data-a="a2hsStep" data-i="${i}"><span class="hl"></span><i><u>${i+1}</u>${i+1}</i><b>${t}</b></li>`).join('')}</ol>
-  <p class="a2v-fine">看不到「≡」？点屏幕底部的「分享」按钮</p>
-  <p class="a2v-fine a2v-rm">点上面的步骤，看每一步是什么样</p>
-  <button class="a2v-l" data-a="a2hsBack">返回</button>`}
+  <p class="a2v-end"></p>`}   // 第一屏不放「以后再说」「桌面上已经有了」：要关就下滑 / 点遮罩（见 a2hsScreen 的 sheetBack），界面只剩「看演示、照着做」
 function a2vHtml(k){
   if(k==='open'){const inapp=a2hsKind()==='inapp';
     return `<div class="a2v"><img class="a2v-ic" src="/icons/icon-180.png" alt=""><h2 class="a2v-t">先用 Safari 打开</h2>
       <p class="a2v-s">${inapp?'微信等 App 里不能放到桌面。':'只有 Safari 能把网页放到 iPhone 桌面。'}</p>
       <div class="a2v-card"><img src="/icons/icon-180.png" alt=""><div><b>南伴球</b><span>${esc(location.host)}</span></div></div></div>
-      <div style="height:18px"></div><button class="btn btn-p" data-a="a2hsLink">复制链接</button><button class="a2v-l" data-a="a2hsLater">以后再说</button>${a2pHaveBtn('a2v-l')}`}
-  if(k==='how')return a2vHow();
+      <div style="height:18px"></div><button class="btn btn-p" data-a="a2hsLink">复制链接</button><button class="a2v-l" data-a="a2hsLater">以后再说</button>`}   // 只剩两个选项：「桌面上已经有了」不让用户自己选——有没有图标由系统判断（服务器确认从图标打开过就永久不再提示）
   if(k==='go'){const ho=typeof HO_READY!=='undefined'&&HO_READY;
-    return `<div class="a2v"><h2 class="a2v-t sm">放好了吗？</h2><p class="a2v-s">回到桌面，点南伴球。${ho?'从图标打开，自动登录。':'从图标打开，登录一次，之后都不用再登录。'}</p>
-      <div class="a2v-home" aria-hidden="true"><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><span class="me"><img src="/icons/icon-180.png" alt=""></span><i class="a"></i><i class="a"></i><div class="a2v-dock"></div></div>
-      <p class="a2v-fine">找不到？往左滑到最后一页。</p></div>
+    return `<div class="a2v"><h2 class="a2v-t sm">放好了吗？</h2><p class="a2v-s">回到桌面，点南伴球。<br>${ho?'从图标打开，自动登录':'从图标打开，登录一次就好'}</p>
+      <div class="a2v-home" aria-hidden="true"><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><span class="me"><img src="/icons/icon-180.png" alt=""></span><i class="a"></i><i class="a"></i><div class="a2v-dock"></div></div></div>
       <button class="btn btn-p" data-a="a2hsDone">好的</button><button class="a2v-l" data-a="a2hsBack">还没添加？再看一遍</button>${A2V.gate?'<button class="a2v-l" data-a="authAnyway">先在浏览器里登录</button>':''}`}
-  return `<div class="a2v"><img class="a2v-ic" src="/icons/icon-180.png" alt=""><h2 class="a2v-t">比下载 App 更简单</h2>
-    <ul class="a2v-p">${A2V_PERKS.map(p=>`<li><span class="g">${a2vSvg(A2V_G[p[0]])}</span><div><b>${p[1]}</b>${p[2]?`<span>${p[2]}</span>`:''}</div></li>`).join('')}</ul></div>
-    <div style="height:14px"></div><button class="btn btn-p" data-a="a2hsNext">放到桌面</button>${A2V.gate?'<button class="a2v-l" data-a="authAnyway">先在浏览器里用</button>':'<button class="a2v-l" data-a="a2hsLater">以后再说</button>'}${a2pHaveBtn('a2v-l')}`}
-function a2hsScreen(k,gate){A2V.k=k;if(gate!==undefined)A2V.gate=gate;openSheet(a2vHtml(k));if(k==='go')try{track('a2hs_back',{via:A2V.gate?'gate':'other'})}catch(_){}}   // 「放好了吗」出现 = 用户添加完回到了页面（a2hs_back 埋点）
+  return a2vHow()}
+function a2hsScreen(k,gate){A2V.k=k;if(gate!==undefined)A2V.gate=gate;openSheet(a2vHtml(k));
+  if(k==='how')UI.sheetBack=A2V.gate&&typeof authAnyway==='function'?authAnyway:a2hsDismiss;   // 演示屏没有「以后再说」按钮：下滑 / 点遮罩就是「以后再说」。登录前拦截里等于「先在浏览器里用」——直接接着进登录，不用用户再点一次登录
+  else if(A2V.gate&&typeof gateDismiss==='function')UI.sheetBack=gateDismiss;   // 登录前拦截：openSheet 每次都会清掉 sheetBack，所以每换一屏（回来后自动换成「放好了吗」、点「再看一遍」）都要重新挂，否则划掉弹层就不记「以后再说」，下一次点登录又弹一遍
+  if(k==='go')try{track('a2hs_back',{via:A2V.gate?'gate':'other'})}catch(_){}}   // 「放好了吗」出现 = 用户添加完回到了页面（a2hs_back 埋点）。a2hs_go 11-27 起不再发：打开即演示，没有「点放到桌面」这一下，再发就等于 a2hs_open，漏斗是假的
 // 开了「减少动态效果」时演示不自动播放：点哪一条步骤，演示就停在哪一步（样式见 0165 的 reduced-motion 段；正常模式点了没有可见变化）
+// 下滑 / 点遮罩关掉演示屏 = 「以后再说」（记一次，策略据此退避）；不是登录前拦截时用
+function a2hsDismiss(){if(typeof a2pLater==='function')a2pLater();UI.sheetBack=null;closeSheet()}
 function a2hsStep(i){const d=document.querySelector('.a2d');if(!d)return;d.dataset.step=i;document.querySelectorAll('.a2v-c li').forEach((x,k)=>x.classList.toggle('cur',k===i))}
-// 放到桌面 → 怎么做；返回 → 上一屏（「放好了吗」的「再看一遍」回到演示）
-function a2hsNav(d){if(A2V.k==='go'){if(d<0)a2hsScreen('how');return}if(A2V.k==='why'&&d>0)try{track('a2hs_go',{via:A2V.gate?'gate':'other'})}catch(_){}const seq=['why','how'],i=seq.indexOf(A2V.k);if(i<0)return;const n=seq[i+d];if(n)a2hsScreen(n)}
+// 「放好了吗」的「再看一遍」回到演示
+function a2hsNav(d){if(A2V.k==='go'&&d<0)a2hsScreen('how')}
 // 用户在演示那一屏离开页面（去分享、添加、被带回桌面），再回来：显示「放好了吗？」。只在「演示屏正在显示」时触发（离开前后各查一次，中间被换成别的弹层 / 关掉都不触发）；全局只挂一个监听
 // 「演示屏正在显示」：弹层开着、且里面确实是演示（.a2d）。只看 #sheet 开着不够——别的弹层共用 #sheet，A2V.k 在弹层关掉后也不会重置（复核：别的弹层会被误换成「放好了吗」）
 const a2vShown=()=>{const e=document.getElementById('sheet');return !!e&&e.classList.contains('show')&&!!e.querySelector('.a2d')};

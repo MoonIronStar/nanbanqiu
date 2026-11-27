@@ -1,0 +1,9 @@
+/* 新用户资料页 v3 共用样式（#778）：昵称 + 姓一行、实时预览、三档水平 + 说明；只用现有字号 / 色变量 / 圆角，间距按 8 / 12 / 18 三档 */
+.np-row{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:8px}.np-row .lab{margin-top:0}.np-row .inp{min-width:0}
+.np-pv{display:flex;align-items:center;gap:10px;margin:12px 2px 6px}
+.np-av{width:28px;height:28px;border-radius:50%;background:var(--gs);color:var(--g);display:grid;place-items:center;font-size:13px;font-weight:600;flex:none}
+.np-pv b{font-size:15px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.np-pv.ghost b{color:var(--mut);font-weight:500}.np-pv.ghost .np-av{background:var(--line);color:var(--mut)}
+.np-lv button{height:40px;font-size:14px;transition:transform .12s}.np-lv button:active{transform:scale(.97)}
+.np-lvh{min-height:16px;margin:8px 2px 0;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){.np-lv button{transition:none}.np-lv button:active{transform:none}}

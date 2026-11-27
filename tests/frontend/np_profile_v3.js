@@ -80,7 +80,7 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     T(tag('不出现：UTR 数字 / Home Club / 性别 / 复选框 / 步进按钮'), await pg.evaluate(() => { const r = document.querySelector('#nbqflow'); return !/UTR|Home Club|性别|女生|男生/.test(r.innerText) && !r.querySelector('input[type=checkbox]') && !r.querySelector('.utrin') && !/\d\.\d/.test(r.querySelector('.opt.eq').innerText) }));
     T(tag('默认「能对拉」选中，且是 radiogroup（aria-checked）'), await pg.evaluate(() => { const bs = [...document.querySelectorAll('#nbqflow .opt.eq button')]; return bs.length === 3 && bs.filter(x => x.classList.contains('on')).map(x => x.textContent).join() === '能对拉' && document.querySelector('#nbqflow .opt.eq').getAttribute('role') === 'radiogroup' && bs.every(x => x.getAttribute('role') === 'radio' && x.getAttribute('aria-checked') === String(x.classList.contains('on'))) }));
     T(tag('从旧弹层带来的非三档数值（如 3.5）→ 落回默认「能对拉」，NP.ntrp 同步为 3'), await (async () => { await pg.evaluate(() => { NP.ntrp = 3.5; openNewProfile() }); await pg.settle(300); return pg.evaluate(() => NP.ntrp === 3 && [...document.querySelectorAll('#nbqflow .opt.eq button.on')].map(x => x.textContent).join() === '能对拉') })());
-    T(tag('「姓」与昵称同宽对齐'), await pg.evaluate(() => { const a = document.querySelector('#npName').getBoundingClientRect(), c = document.querySelector('#npLast').getBoundingClientRect(); return Math.abs(a.width - c.width) < 1 && Math.abs(a.left - c.left) < 1 }));
+    T(tag('昵称与姓同一行：顶部对齐、姓框 128 宽、昵称占剩余宽度；占位文字「比如 Jason」「比如 Zhang」；两个字段都有标签'), await pg.evaluate(() => { const a = document.querySelector('#npName').getBoundingClientRect(), c = document.querySelector('#npLast').getBoundingClientRect(); return Math.abs(a.top - c.top) < 1 && Math.abs(c.width - 128) < 2 && a.width > c.width && document.querySelector('#npName').placeholder === '比如 Jason' && document.querySelector('#npLast').placeholder === '比如 Zhang' && /昵称/.test(document.querySelector('#npName').parentNode.innerText) && /姓/.test(document.querySelector('#npLast').parentNode.innerText) && !/选填/.test(document.querySelector('#npLast').parentNode.innerText) }));
     const L = await pg.evaluate(() => { const t = document.querySelector('.nf-t').getBoundingClientRect(), c = document.querySelector('.nf-cta').getBoundingClientRect(), n = document.querySelector('#nbqflow .fine'), foot = document.querySelector('.nf-foot'), h = innerHeight;
       return { r: t.top / h, ctaBottom: c.bottom, h, consentInNote: !!n && /同意/.test(n.textContent) && n.getBoundingClientRect().top >= c.bottom - 1 && n.getBoundingClientRect().top - c.bottom < 60, footHasConsent: !!foot && /同意|协议|隐私|约定/.test(foot.textContent), focused: document.activeElement && document.activeElement.id } });
     T(tag('版面契约：标题在屏高 15%–40%（矮屏不加留白，只要求在 40% 内）'), H === 844 ? L.r >= .15 && L.r <= .4 : L.r <= .4, L);
@@ -90,6 +90,9 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
       T(tag('矮屏：整页可滚动，滚一下主按钮完整在可视区'), sc.ov === 'auto' && sc.bottom <= sc.h, sc); await pg.evaluate(() => { document.querySelector('#nbqflow').scrollTop = 0 }) }
     T(tag('版面契约：同意文字紧跟主按钮（note），页脚里没有同意 / 条款文字'), L.consentInNote && !L.footHasConsent, L);
     T(tag('聚焦：自动聚焦昵称（第一个输入框）'), L.focused === 'npName', L);
+    T(tag('实时预览：还没输入昵称时显示示例 N / Nan Ban Qiu（灰）；输入就换成自己的'), await pg.evaluate(() => { const v = document.querySelector('#npPv'); return v.classList.contains('ghost') && v.querySelector('.np-av').textContent === 'N' && v.querySelector('b').textContent === 'Nan Ban Qiu' }));
+    T(tag('实时预览：昵称 Jason + 姓 Zhang → 头像 J、名字「Jason Z.」；昵称 Nan Ban Qiu（姓空）→ N / Nan Ban Qiu；中文昵称 小毛 → 头像「小」；中文姓不加后缀'), await (async () => { const rd = () => pg.evaluate(() => { const v = document.querySelector('#npPv'); return v.querySelector('.np-av').textContent + '|' + v.querySelector('b').textContent + '|' + v.classList.contains('ghost') }); const out = []; await pg.fill('#npName', 'Jason'); await pg.fill('#npLast', 'Zhang'); out.push(await rd()); await pg.fill('#npLast', ''); await pg.fill('#npName', 'Nan Ban Qiu'); out.push(await rd()); await pg.fill('#npName', '小毛'); out.push(await rd()); await pg.fill('#npLast', '张'); out.push(await rd()); await pg.fill('#npName', ''); await pg.fill('#npLast', ''); out.push(await rd()); return out.join(' ; ') === 'J|Jason Z.|false ; N|Nan Ban Qiu|false ; 小|小毛|false ; 小|小毛|false ; N|Nan Ban Qiu|true' })());
+    T(tag('水平说明在三个按钮下方（不在标签行），能对拉 = 「能稳定对拉10个回合以上」，不含 UTR 数字，点档位就地更新'), await (async () => { const row = () => pg.evaluate(() => { const h = document.querySelector('#npLvHint'), g = document.querySelector('#nbqflow .np-lv'); return { below: h.getBoundingClientRect().top >= g.getBoundingClientRect().bottom, t: h.textContent, noNum: !/\d\.\d|UTR/.test(h.textContent) } }); const o = []; for (const l of ['刚入门', '能对拉', '能打比赛']) { await pg.click(`#nbqflow .np-lv button:has-text("${l}")`); o.push(await row()) } await pg.click(`#nbqflow .np-lv button:has-text("能打比赛")`); return o.every(x => x.below && x.noNum) && o.map(x => x.t).join('|') === '刚开始学，还在练基本功|能稳定对拉10个回合以上|会发球，打过比赛' })());
     // 点档位：不整页重画（输入框同一个节点、已输入的昵称与焦点不丢，中文输入法组合期不被打断）
     await pg.fill('#npName', '小毛'); await pg.evaluate(() => { document.querySelector('#npName').__keep = 1 });
     await pg.click('.opt.eq button:has-text("能打比赛")'); await pg.settle(150);
@@ -110,8 +113,14 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     const e1 = await pg.evaluate(() => ({ err: document.querySelector('#nfErr').textContent, name: document.querySelector('#npName').value, last: document.querySelector('#npLast').value }));
     T(tag('昵称含联系方式 → 沿用 NICK_BAD 提示、不发请求、已输入的不清空'), e1.err !== '' && S.regs.length === 0 && e1.name === 'wx12345678' && e1.last === 'Zhang', [e1, S.regs]);
     // ---- 提交：中文姓当没填；默认档 3；adult + pact ----
-    await submit('Newbie', '张', null);
-    T(tag('提交（前面点过「能打比赛」、姓填中文）：utr 5、estimated、adult、pact、last_initial 为空'), S.regs.length === 1 && S.regs[0].utr === 5 && S.regs[0].utr_estimated === true && S.regs[0].adult === true && S.regs[0].pact === true && S.regs[0].last_initial == null && S.regs[0].nickname === 'Newbie', S.regs);
+    // 姓必填：留空 / 中文姓 → 页内提示「请用英文填写姓，比如 Zhang」，不发请求，已输入的不清空
+    await pg.fill('#npName', 'Newbie'); await pg.fill('#npLast', ''); await pg.click('.nf-cta'); await pg.settle(300);
+    const r0 = await pg.evaluate(() => ({ err: (document.querySelector('#nfErr') || document.querySelector('#npErr')).textContent, name: document.querySelector('#npName').value }));
+    T(tag('姓留空 → 提示「请用英文填写姓，比如 Zhang」、不发请求、昵称不清空'), r0.err === '请用英文填写姓，比如 Zhang' && S.regs.length === 0 && r0.name === 'Newbie', [r0, S.regs]);
+    await pg.fill('#npLast', '张'); await pg.click('.nf-cta'); await pg.settle(300);
+    T(tag('姓填中文 → 同样提示、不发请求'), (await pg.evaluate(() => (document.querySelector('#nfErr') || document.querySelector('#npErr')).textContent)) === '请用英文填写姓，比如 Zhang' && S.regs.length === 0, S.regs);
+    await submit('Newbie', 'Zhang', null);
+    T(tag('提交（前面点过「能打比赛」、姓 Zhang）：utr 5、estimated、adult、pact、last_initial 为 Z'), S.regs.length === 1 && S.regs[0].utr === 5 && S.regs[0].utr_estimated === true && S.regs[0].adult === true && S.regs[0].pact === true && S.regs[0].last_initial === 'Z' && S.regs[0].nickname === 'Newbie', S.regs);
     T(tag('成功：整页关闭、账号已记球友约定（pactGate 不再拦）'), await pg.evaluate(() => !document.querySelector('#nbqflow') && !!ME && !!ME.pact_at), await pg.evaluate(() => ({ flow: !!document.querySelector('#nbqflow'), err: (document.querySelector('#nfErr') || {}).textContent, busy: document.querySelector('.nf-cta') && document.querySelector('.nf-cta').textContent, me: ME && { pact_at: ME.pact_at } })));
     for (const [lab, v] of [['刚入门', 1.5], ['能打比赛', 5], ['能对拉', 3], [null, 3]]) {
       await toProfile(); await submit('Newbie', 'z', lab);
@@ -137,7 +146,7 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
       const j = await pg.evaluate(() => ({ n: document.querySelectorAll('#nbqflow').length, step: NbqFlow.step(), ev: __ev.join(), sheet: document.querySelector('#sheet').classList.contains('show') }));
       T(tag('登录整页 → 资料整页：只有一个整页壳、当前步 profile、旧弹层没出现'), ok2 && j.n === 1 && j.step === 'profile' && !j.sheet, j);
       T(tag('登录整页 → 资料整页：事件序列 login 整页先关、profile 再开（login_* 漏斗事件不变）'), /login:close:otp,profile:open:profile$/.test(j.ev), j.ev);
-      await pg.fill('#npName', 'Combo'); await pg.click('#nbqflow .nf-cta'); await pg.settle(900);
+      await pg.fill('#npName', 'Combo'); await pg.fill('#npLast', 'Wu'); await pg.click('#nbqflow .nf-cta'); await pg.settle(900);
       T(tag('登录整页 → 资料整页：注册成功，整页关闭、已记球友约定'), S.regs.length === 1 && S.regs[0].pact === true && await pg.evaluate(() => !document.querySelector('#nbqflow') && !!ME && !!ME.pact_at), S.regs);
     }
     T(tag('无脚本错误'), errs.length === 0, errs);
