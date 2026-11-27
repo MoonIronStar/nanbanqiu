@@ -68,6 +68,12 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
       T(`⑤ ${L}：点「先在浏览器里用」直接进登录（有手机号输入框），同一次打开里不再问`, await pg.evaluate(() => !!document.querySelector('#ph') && !/比下载 App 更简单/.test(document.querySelector('#sheet').innerText) && sessionStorage.getItem('nbq_a2hs_first') === '1'));
       await pg.evaluate(() => { closeSheet(); openAuth(null) }); await pg.settle(400);
       T(`⑤ ${L}：同一次打开里再点登录，不再出引导`, await pg.evaluate(() => !/比下载 App 更简单/.test(document.querySelector('#sheet').innerText)));
+      await pg.evaluate(() => { sessionStorage.removeItem('nbq_a2hs_first'); closeSheet(); openAuth(null) }); await pg.settle(500);
+      const d0 = await pg.evaluate(() => { const f = (() => { try { return JSON.parse(localStorage.getItem('nbq_a2hs_v2') || '{}') } catch (_) { return {} } })(); return { n: f.dismiss_count || 0, shown: /比下载 App 更简单/.test(document.querySelector('#sheet').innerText) } });
+      await pg.evaluate(() => document.querySelector('#sbg').click()); await pg.settle(500);
+      await pg.evaluate(() => openAuth(null)); await pg.settle(400);
+      const d1 = await pg.evaluate(() => { const f = (() => { try { return JSON.parse(localStorage.getItem('nbq_a2hs_v2') || '{}') } catch (_) { return {} } })(); return { n: f.dismiss_count || 0, again: /比下载 App 更简单/.test(document.querySelector('#sheet').innerText), first: sessionStorage.getItem('nbq_a2hs_first') } });
+      T(`⑤ ${L}：点遮罩划掉拦截弹层 = 记一次「以后再说」，同一次打开里再点登录不再弹`, d0.shown && d1.first === '1' && !d1.again && d1.n >= d0.n, { d0, d1 });
     } else {
       T(`⑤ ${L}：登录前拦截仍是旧弹层`, /先添加到主屏幕，再登录/.test(g.txt) && /不共用登录/.test(g.txt) && !/比下载 App 更简单/.test(g.txt), g.txt);
     }
