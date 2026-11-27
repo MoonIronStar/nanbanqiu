@@ -6,11 +6,16 @@ from qrcode import constants as QC
 META = dict(
     id=264, slug='scan-card', title='扫码加入球局', lines=['扫码加入球局'],
     style=['二维码', '极简', '排版'], tone='深色', demo=True,
-    concept='一格一天，正好 365 格。亮格是一年里的每一天：打了球的 52 天是黄绿小网球（约每周一次），其余是白方块；无底牌、无光晕，全靠版式表达。',
+    concept='一格一天，正好 365 格。没打的天是深浅不一的月白小方块，光从左上斜洒下来；打了球的 52 天是黄绿小网球（约每周一次）；无底牌、无光晕。',
     use='小红书第二张图，引导扫码进 www.nanbanqiu.app',
 )
 
-DAY, LIME, SEAM = '#FFFFFF', '#C6EA3D', '#1B6B4E'
+DIM, BRIGHT, LIME, SEAM = (150, 196, 170), (250, 254, 246), '#C2E557', '#1B6B4E'
+
+
+def tone(t):
+    """t∈[0,1]：0 = 最深的一粒（仍是淡月白，对比足够扫码），1 = 最亮。"""
+    return '#%02X%02X%02X' % tuple(round(a + (b - a) * t) for a, b in zip(DIM, BRIGHT))
 
 
 URL = 'https://www.nanbanqiu.app/'
@@ -42,14 +47,17 @@ def days(x, y, size):
                 balls.add(j)
     for i, (r, k) in enumerate(cells):
         cx, cy = x + (k + .5) * c, y + (r + .5) * c
+        # 光从左上方斜洒下来：越靠近光源越亮，再叠一点逐格的深浅（有的天亮，有的天淡）
+        field = 1 - .62 * math.hypot((cx - x) / size - .22, (cy - y) / size - .12)
+        t = max(0, min(1, field + random.uniform(-.34, .2)))
         if i in balls:
-            out.append(f'<use href="#b264" transform="translate({cx:.2f} {cy:.2f}) scale({c * .5 / 100:.4f})"/>')
+            out.append(f'<use href="#b264" opacity="{.78 + .22 * t:.2f}" transform="translate({cx:.2f} {cy:.2f}) scale({c * .47 / 100:.4f})"/>')
         else:
-            out.append(f'<rect x="{x + k * c + c * .05:.2f}" y="{y + r * c + c * .05:.2f}" width="{c * .9:.2f}" height="{c * .9:.2f}" rx="{c * .2:.2f}" fill="{DAY}"/>')
+            out.append(f'<rect x="{x + k * c + c * .08:.2f}" y="{y + r * c + c * .08:.2f}" width="{c * .84:.2f}" height="{c * .84:.2f}" rx="{c * .3:.2f}" fill="{tone(t)}"/>')
     for (r0, k0) in [(0, 0), (0, n - 7), (n - 7, 0)]:
         fx, fy = x + k0 * c, y + r0 * c
-        out.append(f'<rect x="{fx + .5 * c:.2f}" y="{fy + .5 * c:.2f}" width="{6 * c:.2f}" height="{6 * c:.2f}" rx="{1.2 * c:.2f}" fill="none" stroke="#FFFFFF" stroke-width="{c:.2f}"/>'
-                   f'<rect x="{fx + 2 * c:.2f}" y="{fy + 2 * c:.2f}" width="{3 * c:.2f}" height="{3 * c:.2f}" rx="{.8 * c:.2f}" fill="#FFFFFF"/>')
+        out.append(f'<rect x="{fx + .5 * c:.2f}" y="{fy + .5 * c:.2f}" width="{6 * c:.2f}" height="{6 * c:.2f}" rx="{1.2 * c:.2f}" fill="none" stroke="#EEF7EA" stroke-width="{c:.2f}"/>'
+                   f'<rect x="{fx + 2 * c:.2f}" y="{fy + 2 * c:.2f}" width="{3 * c:.2f}" height="{3 * c:.2f}" rx="{.9 * c:.2f}" fill="#EEF7EA"/>')
     return ''.join(out)
 
 
@@ -68,10 +76,10 @@ def svg():
     fs, ch = 82, '扫码加入球局'
     gap = (Q - len(ch) * fs) / (len(ch) - 1)
     ty = qy + Q + 130
-    heading = ''.join(f'<text x="{qx + i * (fs + gap) + fs / 2:.1f}" y="{ty}" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="{fs}" fill="#F4FAF0">{c}</text>' for i, c in enumerate(ch))
+    heading = ''.join(f'<text x="{qx + i * (fs + gap) + fs / 2:.1f}" y="{ty}" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="{fs}" fill="#EEF6E8" fill-opacity=".94">{c}</text>' for i, c in enumerate(ch))
     body = f'''
 <defs>{BALL}
-<radialGradient id="bg264" cx="50%" cy="38%" r="80%"><stop offset="0" stop-color="#10503A"/><stop offset="1" stop-color="#082B1E"/></radialGradient>
+<radialGradient id="bg264" cx="30%" cy="22%" r="95%"><stop offset="0" stop-color="#17614A"/><stop offset=".5" stop-color="#0C3A2B"/><stop offset="1" stop-color="#05190F"/></radialGradient>
 </defs>
 <rect width="{W}" height="{H}" fill="url(#bg264)"/>
 {ticks}
