@@ -31,7 +31,7 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   let t = await s.txt();
   T('① 打开就是演示屏：标题「放到桌面」+ 一句好处，没有「比下载 App 更简单」、三条好处、「放到桌面」大按钮', /放到桌面/.test(t) && /有人回复，马上提醒你/.test(t) && !/比下载 App 更简单/.test(t) && !/不用下载|附近球局，一眼看到/.test(t) && await s.pg.evaluate(() => !document.querySelector('[data-a="a2hsNext"]')), t);
   T('① 三个短词步骤（点「≡」或「分享」/ 点「添加到主屏幕」/ 点「添加」）、演示；没有「我已添加」、没有「看不到≡」小字、没有「返回」；只有「以后再说」；用的是真图标', /点「≡」或「分享」/.test(t) && /点「添加到主屏幕」/.test(t) && /点「添加」/.test(t) && !/我已添加|看不到|返回/.test(t) && await s.pg.evaluate(() => !!document.querySelector('.a2d') && document.querySelectorAll('.a2v-c li').length === 3 && !!document.querySelector('[data-a="a2hsLater"]') && !document.querySelector('[data-a="a2hsBack"]') && !document.querySelector('.a2s') && document.querySelector('.a2v-ic').getAttribute('src') === '/icons/icon-180.png'), t);
-  T('⑤ 打开时埋点 a2hs_open 一次、hoGuide 调用一次、a2hs_go 一次（打开即进演示）；还没有 a2hs_back', await s.pg.evaluate(() => window.__tr.filter(x => x === 'a2hs_open').length === 1 && window.__hg === 1 && window.__tr.filter(x => x === 'a2hs_go').length === 1 && !window.__tr.includes('a2hs_back')), await s.pg.evaluate(() => [window.__tr, window.__hg]));
+  T('⑤ 打开时埋点 a2hs_open 一次、hoGuide 调用一次；a2hs_go 不再发（打开即演示，没有点击，再发漏斗就是假的）；还没有 a2hs_back', await s.pg.evaluate(() => window.__tr.filter(x => x === 'a2hs_open').length === 1 && window.__hg === 1 && !window.__tr.includes('a2hs_go') && !window.__tr.includes('a2hs_back')), await s.pg.evaluate(() => [window.__tr, window.__hg]));
   const an = await s.pg.evaluate(() => { const g = (q, k) => getComputedStyle(document.querySelector(q))[k]; return { shs: g('.a2d-shs', 'animationName'), dur: g('.a2d-shs', 'animationDuration'), cap2: g('.a2v-c li:nth-child(2)', 'animationDelay'), cap3: g('.a2v-c li:nth-child(3)', 'animationDelay'), hl: g('.a2v-c .hl', 'animationName'), u: g('.a2v-c u', 'animationName') } });
   T('⑥ 演示在动：分享面板、说明条都是 9 秒一圈的 CSS 动画，第 2、3 条依次错开 3 秒（负延迟，开头就是暗的）', an.shs !== 'none' && an.dur === '9s' && an.cap2 === '-6s' && an.cap3 === '-3s', an);
   T('⑥ 高亮只用透明度叠层（iOS 上 background / color 的关键帧不可靠，真机截图里曾没高亮）', an.hl === 'a2hl' && an.u === 'a2hl' && !/background|color/.test(await s.pg.evaluate(() => [...document.styleSheets].flatMap(x => { try { return [...x.cssRules] } catch (_) { return [] } }).filter(r => r.name === 'a2cap' || r.name === 'a2hl').map(r => r.cssText).join(' '))), an);
@@ -107,7 +107,7 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   const gSkip = await s.pg.evaluate(() => !!document.querySelector('#sheet [data-a="authAnyway"]'));
   await s.click('[data-a="authAnyway"]'); await s.pg.waitForTimeout(300);
   const lo = await ev('login_open'), op = await ev('a2hs_open'), go = await ev('a2hs_go'), bk = await ev('a2hs_back');
-  T('⑤ 登录前拦截：a2hs_open / a2hs_go / a2hs_back 都带 via=gate；跳过后的 login_open 带 gate=skip', op.length === 1 && op[0].via === 'gate' && go[0] && go[0].via === 'gate' && bk[0] && bk[0].via === 'gate' && lo.length === 1 && lo[0].gate === 'skip', { op, go, bk, lo });
+  T('⑤ 登录前拦截：a2hs_open / a2hs_go / a2hs_back 都带 via=gate；跳过后的 login_open 带 gate=skip', op.length === 1 && op[0].via === 'gate' && go.length === 0 && bk[0] && bk[0].via === 'gate' && lo.length === 1 && lo[0].gate === 'skip', { op, go, bk, lo });
   T('⑤ 拦截流程：演示屏底部是「先在浏览器里用」（不是「以后再说」），「放好了吗」屏有「先在浏览器里登录」出口', /先在浏览器里用/.test(howTxt) && !/以后再说/.test(howTxt) && gSkip && /先在浏览器里登录/.test(goTxt), { howTxt, goTxt });
   await s.pg.evaluate(() => { closeSheet(); openAuth(null, '测试') }); await s.pg.waitForTimeout(300);
   T('⑤ 之后普通打开登录：login_open 不带 gate（标记读完即清）', (await ev('login_open')).length === 2 && (await ev('login_open'))[1].gate === undefined, await ev('login_open'));
@@ -122,6 +122,13 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
     const o = await s.pg.evaluate(() => { const e = document.querySelector('#sheet'); return { sw: e.scrollWidth, cw: e.clientWidth, over: [...e.querySelectorAll('*')].filter(x => x.getBoundingClientRect().right > e.getBoundingClientRect().right + 1).length } });
     T(`⑦ 320 宽小屏「${step}」屏：不横向溢出`, o.sw <= o.cw && o.over === 0, o) }
   T('⑦ 小屏没有脚本错误', s.errs.length === 0, s.errs); await s.ctx.close();
+
+
+  // ⑪ 省电 / 窄屏：演示不用 backdrop-filter（每帧重算模糊，节能模式 / 旧机型掉帧）；演示零网络（只用已缓存的同源图标）；280 宽（Safari 放大文字）菜单不被裁掉
+  s = await mk(UAS.ios_safari, true, { width: 280, height: 560 }); await s.open();
+  const pf = await s.pg.evaluate(() => { const e = document.querySelector('#sheet'); const bf = [...e.querySelectorAll('.a2d *')].filter(x => { const c = getComputedStyle(x); return (c.backdropFilter && c.backdropFilter !== 'none') || (c.webkitBackdropFilter && c.webkitBackdropFilter !== 'none') }).length; const d = document.querySelector('.a2d').getBoundingClientRect(), p = document.querySelector('.a2d-pop').getBoundingClientRect(); const imgs = [...e.querySelectorAll('img')].map(i => new URL(i.src).origin === location.origin); return { bf, popInside: p.right <= d.right + 1 && p.left >= d.left - 1, sameOrigin: imgs.every(Boolean), over: e.scrollWidth > e.clientWidth } });
+  T('⑪ 演示里没有 backdrop-filter；图片全是同源（不额外耗流量）；280 宽菜单在演示框里、不横向溢出', pf.bf === 0 && pf.sameOrigin && pf.popInside && !pf.over, pf);
+  await s.ctx.close();
 
   await b.close(); console.log(`a2hs_v2: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1) });

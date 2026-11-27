@@ -79,5 +79,32 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
     }
     T(`⑤ ${L}：真实模式无脚本错误`, errs.length === 0, errs); await ctx.close();
   }
+
+  // ---------- 登录前拦截：每换一屏都要重新挂「划掉 = 以后再说」（openSheet 每次清掉 sheetBack；11-27 复核补）----------
+  {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: IOS, hasTouch: true, isMobile: true });
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '1') } catch (_) { } });
+    const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.route('https://nanbanqiu.app/**', r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) });
+      if (u.pathname === '/api/me') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ registered: false }) });
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ games: [], venues: [], notifications: [], invites: [], participants: [] }) }) });
+    await pg.route(SB + '/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.app/'); await pg.settle(800);
+    const vis = v => pg.evaluate(v => { Object.defineProperty(document, 'visibilityState', { get: () => v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }, v);
+    const hasBack = () => pg.evaluate(() => typeof UI.sheetBack === 'function'), txt = () => pg.evaluate(() => document.querySelector('#sheet').innerText);
+    await pg.evaluate(() => openAuth(null)); await pg.settle(500);
+    const b1 = await hasBack();
+    await vis('hidden'); await vis('visible'); await pg.settle(300); const goShown = /放好了吗/.test(await txt()), b2 = await hasBack();
+    await pg.evaluate(() => document.querySelector('[data-a="a2hsBack"]').click()); await pg.settle(300); const b3 = await hasBack() && !!(await pg.evaluate(() => document.querySelector('.a2d')));
+    await vis('hidden'); await vis('visible'); await pg.settle(300);
+    await pg.evaluate(() => document.querySelector('#sbg').click()); await pg.settle(500);
+    const gone = await pg.evaluate(() => !document.querySelector('#sheet').classList.contains('show') && sessionStorage.getItem('nbq_a2hs_first') === '1');
+    await pg.evaluate(() => openAuth(null)); await pg.settle(500);
+    T('⑩ 拦截流程：演示屏 / 自动换成的「放好了吗」/ 点「再看一遍」回到的演示屏，都挂着「划掉 = 以后再说」', b1 && goShown && b2 && b3, { b1, goShown, b2, b3 });
+    T('⑩ 在「放好了吗」划掉弹层：记「本次不再拦」，之后再点登录直接进登录、不再弹引导', gone && await pg.evaluate(() => !!document.querySelector('#ph') && !document.querySelector('.a2d')), { gone });
+    T('⑩ 没有脚本错误', errs.length === 0, errs); await ctx.close();
+  }
+
   await b.close(); console.log(`a2hs_entries: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1) });
