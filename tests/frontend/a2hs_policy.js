@@ -78,5 +78,38 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   T('⑧ 微信顶部横条：首次显示；被动提示终身 4 次用完后藏起来', o.first && o.cap, o);
   await s.ctx.close();
 
+  // ⑨ 图标里登录后主动 confirm（#808 PR A）：不依赖开关与埋点；每设备成功一次；失败下次再试；服务器已 confirmed 不发
+  s = await mk(false);   // 开关关也要发
+  o = await s.pg.evaluate(async ([prep]) => { eval('(' + prep + ')')(); const r = {}; localStorage.removeItem('nbq_a2hs_cf'); localStorage.removeItem('nbq_a2hs_v2');
+    let calls = []; let mode = 'ok'; a2pPost = (u, b) => { calls.push([u, b.event]); return mode === 'ok' ? Promise.resolve({ ok: true, data: { confirmed: true } }) : mode === 'bad' ? Promise.resolve({ ok: false, code: 'net' }) : Promise.reject(new Error('x')) };
+    const wait = () => new Promise(z => setTimeout(z, 30));
+    setEnv('safari'); ME.analytics_opt_out = true; ME.a2hs = null; a2pConfirmInApp(); await wait(); r.safari = calls.length;           // 不在图标里：不发
+    setEnv('pwa'); mode = 'bad'; a2pConfirmInApp(); await wait(); r.fail1 = calls.length; r.flagAfterFail = localStorage.getItem('nbq_a2hs_cf');   // 失败：不记标记
+    mode = 'throw'; a2pConfirmInApp(); await wait(); r.fail2 = calls.length;
+    mode = 'ok'; a2pConfirmInApp(); a2pConfirmInApp(); await wait(); r.ok = calls.length; r.flag = localStorage.getItem('nbq_a2hs_cf'); r.uid = String(ME.id); r.me = ME.a2hs && ME.a2hs.confirmed;   // 同时两次只发一个
+    ME.a2hs = null; a2pConfirmInApp(); await wait(); r.again = calls.length;                  // 本机已成功过：不再发
+    localStorage.removeItem('nbq_a2hs_cf'); ME.a2hs = { confirmed: true }; a2pConfirmInApp(); await wait(); r.srv = calls.length;      // 服务器已 true：不发
+    ME.id = 'other-user'; ME.a2hs = null; a2pConfirmInApp(); await wait(); r.other = calls.length; ME.id = r.uid;      // 同一台设备换个账号：照发
+    r.ev = calls.every(c => c[0] === '/api/me/a2hs' && c[1] === 'confirm'); r.opt = ME.analytics_opt_out; return r }, [prep.toString()]);
+  T('⑨ 图标里登录后发 confirm：Safari 不发；失败不记标记、下次再试；成功只发一次且 opt-out 账号照发；已 confirmed / 本机已成功不再发',
+    o.safari === 0 && o.fail1 === 1 && o.flagAfterFail === null && o.fail2 === 2 && o.ok === 3 && o.flag === o.uid && o.me === true && o.again === 3 && o.srv === 3 && o.other === 4 && o.ev && o.opt === true, o);
+  // 安卓：装好 → 记 ask_yes（开关开才记）
+  await s.ctx.close(); s = await mk(true);
+  o = await s.pg.evaluate(() => { localStorage.removeItem('nbq_a2hs_v2'); localStorage.removeItem('nbq_a2hs_ok'); a2pAndroidInstalled(); const f = JSON.parse(localStorage.getItem('nbq_a2hs_v2') || 'null'); return { f, d: f && f.claim_ttl_days } }, []);
+  T('⑨ 安卓 appinstalled / 点了安装：记 ask_yes（claimed_at + 180 天）', o.f && o.f.claimed_at > 0 && o.d === 180, o);
+  await s.ctx.close(); s = await mk(false);
+  o = await s.pg.evaluate(() => { localStorage.removeItem('nbq_a2hs_v2'); a2pAndroidInstalled(); return localStorage.getItem('nbq_a2hs_v2') }, []);
+  T('⑨ 开关关：安卓装好不写 nbq_a2hs_v2', o === null, o);
+  await s.ctx.close();
+
+  // ⑩ Safari 里打开设置：还没 confirmed 就强制重读一次（30 秒内最多一次）；读到 confirmed 后设置面板重画成「已添加」（真机 11-27 延迟 5 分钟）
+  s = await mk(true);
+  o = await s.pg.evaluate(async ([prep]) => { eval('(' + prep + ')')(); localStorage.removeItem('nbq_a2hs_ok'); localStorage.removeItem('nbq_a2hs_v2'); const r = {}; let n = 0;
+    nbqFresh = async () => { n++; ME.a2hs = { confirmed: true }; return true };
+    ME.a2hs = null; openSettings(); r.before = /已添加/.test(document.querySelector('#sheet').textContent); await new Promise(z => setTimeout(z, 80));
+    r.after = /已添加/.test(document.querySelector('#sheet').textContent); r.n = n; openSettings(); await new Promise(z => setTimeout(z, 50)); r.n2 = n; return r }, [prep.toString()]);
+  T('⑩ Safari 里开设置：强制重读一次，读到 confirmed 后面板变「已添加」；已 confirmed 不再读', o.before === false && o.after === true && o.n === 1 && o.n2 === 1, o);
+  await s.ctx.close();
+
   console.log(`a2hs_policy: ${pass} 通过, ${fail} 失败`); await b.close(); process.exit(fail ? 1 : 0)
 })().catch(e => { console.log('FAIL 异常', e); process.exit(1) });

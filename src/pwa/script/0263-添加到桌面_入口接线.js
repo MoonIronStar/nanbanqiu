@@ -27,3 +27,29 @@ const a2pAdded=()=>{const r=a2pDecide('card').reason;return r==='confirmed'||r==
 const a2pLater=()=>{if(a2pOn())a2pEvent('dismiss')};
 // 微信里页面顶部的横条是静态 HTML（样式 .env-wechat .wxtip）：开关开且决策说不出时，给 <html> 加类把它藏起来；启动时判一次
 function a2pWxBar(){if(!a2pOn()||ENV!=='wechat')return;if(!a2pAllow('wx').show)document.documentElement.classList.add('a2p-wx-off')}
+
+// 从桌面图标打开且已登录：告诉服务器「这台设备确实装好了」（confirm）。不依赖任何开关、不依赖埋点（关了使用数据的用户 /api/events 会整批丢掉，所以不能靠 sessions.standalone）。
+// 每台设备每个账号只成功一次：成功才写本机标记 nbq_a2hs_cf（值 = 用户 id，同机换账号各发各的），失败 / 没网下次读到数据时再试；同一时刻只发一个请求；服务器已说 confirmed 就不发。
+function a2pPost(u,b){return typeof NBQ_NET!=='undefined'&&NBQ_NET?NBQ_NET.post(u,b):null}   // 单独一个口，测试里可替换
+function a2pConfirmInApp(){
+  if(ENV!=='pwa'||typeof ME==='undefined'||!ME||A2P.cfBusy)return;
+  if(typeof NBQ_STALE!=='undefined'&&NBQ_STALE)return;   // 还在用快照里的旧数据：等读回最新的再说
+  if(ME.a2hs&&ME.a2hs.confirmed===true)return;
+  try{if(localStorage.getItem('nbq_a2hs_cf')===String(ME.id))return}catch(_){}
+  const pr=a2pPost('/api/me/a2hs',{event:'confirm'});if(!pr)return;   // 演示模式没有网络层：不发
+  A2P.cfBusy=true;const uid=ME.id;
+  pr.then(r=>{A2P.cfBusy=false;
+    if(!r||!r.ok)return;
+    try{localStorage.setItem('nbq_a2hs_cf',String(uid))}catch(_){}
+    if(typeof ME!=='undefined'&&ME&&ME.id===uid)ME.a2hs=r.data&&typeof r.data==='object'?r.data:nbqA2hsApply(ME.a2hs,'confirm',Date.now())
+  }).catch(()=>{A2P.cfBusy=false})}
+// 安卓：用户点了系统「安装」或浏览器告诉我们装好了 → 记「自述已添加」（只在策略开关开时记，和其他自述入口一致）
+function a2pAndroidInstalled(){if(a2pOn())a2pEvent('ask_yes')}
+// 在 Safari 里打开设置：服务器可能刚在图标里记了 confirm，而本页数据是快照 / 几分钟前读的（真机 11-27：要等约 5 分钟才显示「已添加」）。
+// 所以打开设置时、还没 confirmed 就强制重读一次（30 秒内最多一次），读到了就把设置面板重画。
+function a2pRecheck(){
+  if(ENV==='pwa'||typeof ME==='undefined'||!ME||(ME.a2hs&&ME.a2hs.confirmed===true))return;
+  if(typeof nbqFresh!=='function'||Date.now()-(A2P.rc||0)<30000)return;
+  A2P.rc=Date.now();
+  nbqFresh(true).then(ok=>{if(!ok||typeof ME==='undefined'||!ME||!ME.a2hs||ME.a2hs.confirmed!==true)return;
+    const h=document.querySelector('#sheet.show .sh-t');if(h&&h.textContent==='设置')openSheet(settingsHTML(),true)}).catch(()=>{})}
