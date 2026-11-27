@@ -14,7 +14,7 @@ const a2pState=()=>nbqA2hsMerge(a2pLocal(),typeof ME!=='undefined'&&ME?ME.a2hs:n
 function a2pDecide(entry){return nbqA2hsDecide({entry,env:ENV,kind:a2hsKind(),standalone:ENV==='pwa',hasInstallEvent:!!A2HS_EV,st:a2pState(),now:Date.now(),sessionShown:A2P.session})}
 function a2pEvent(ev){const now=Date.now(),st=nbqA2hsApply(a2pState(),ev,now);
   try{localStorage.setItem('nbq_a2hs_v2',JSON.stringify(st))}catch(_){}
-  if(ev!=='shown')A2P.grant={};
+  if(ev!=='shown'){A2P.grant={};if(typeof a2pWxBar==='function')a2pWxBar()}
   if(typeof ME!=='undefined'&&ME){ME.a2hs=nbqA2hsApply(ME.a2hs,ev,now);   // 先乐观更新：否则「还没有」清掉的自述会被服务器旧值合并回来
     if(typeof NBQ_NET!=='undefined'&&NBQ_NET)NBQ_NET.post('/api/me/a2hs',{event:ev}).then(r=>{if(r&&r.ok&&r.data&&typeof ME!=='undefined'&&ME)ME.a2hs=r.data}).catch(()=>{})}
   return st}
@@ -25,8 +25,13 @@ const a2pGate=entry=>!a2pOn()||a2pAllow(entry).show;
 const a2pAdded=()=>{const r=a2pDecide('card').reason;return r==='confirmed'||r==='claimed'};
 // 用户点了「以后再说」「先在浏览器里用」：记一次 dismiss（开关关时什么都不记）
 const a2pLater=()=>{if(a2pOn())a2pEvent('dismiss')};
-// 微信里页面顶部的横条是静态 HTML（样式 .env-wechat .wxtip）：开关开且决策说不出时，给 <html> 加类把它藏起来；启动时判一次
-function a2pWxBar(){if(!a2pOn()||ENV!=='wechat')return;if(!a2pAllow('wx').show)document.documentElement.classList.add('a2p-wx-off')}
+// 微信里页面顶部的横条是静态 HTML（样式 .env-wechat .wxtip）：它是常驻入口 wxbar，只看「已确认 / 已自述」，不记 shown、不占预算（否则启动就把「申请已发送」的名额用掉）。
+// 启动判一次；读到最新数据（nbqApply）和状态变化（a2pEvent）后再判，来回切换 <html> 上的类：已装用户快照旧了先闪出来，读回后收掉。
+function a2pWxBar(){if(!a2pOn()||ENV!=='wechat')return;document.documentElement.classList.toggle('a2p-wx-off',!a2pDecide('wxbar').show)}
+// 「桌面上已经有了」出口（引导「为什么」屏 / 「先用 Safari 打开」屏 / 微信遮罩）：记自述 180 天（ask_yes），关掉弹层与遮罩。
+// 为什么需要：iPhone 上 Safari / 桌面图标 / 微信的存储互不相通，已装用户换环境会被当新人再教一遍，可能放出第二个图标。
+function a2pHave(){if(a2pOn())a2pEvent('ask_yes');closeSheet();const g=document.getElementById('wxg');if(g)g.hidden=true;toast('好的，从桌面图标打开，登录信息都在');if(typeof render==='function')render()}
+const a2pHaveBtn=cls=>a2pOn()?`<button class="${cls}" data-a="a2hsHave">桌面上已经有了</button>`:'';
 
 // 从桌面图标打开且已登录：告诉服务器「这台设备确实装好了」（confirm）。不依赖任何开关、不依赖埋点（关了使用数据的用户 /api/events 会整批丢掉，所以不能靠 sessions.standalone）。
 // 每台设备每个账号只成功一次：成功才写本机标记 nbq_a2hs_cf（值 = 用户 id，同机换账号各发各的），失败 / 没网下次读到数据时再试；同一时刻只发一个请求；服务器已说 confirmed 就不发。

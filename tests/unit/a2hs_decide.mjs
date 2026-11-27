@@ -4,7 +4,7 @@ import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { file
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
 const FILE = path.join(DIR, 'src/pwa/script/0262-添加到桌面_提示规则.js'), src = fs.readFileSync(FILE, 'utf8');
-const ctx = vm.createContext({ Date, Math, Object, Number, Array, isFinite }); vm.runInContext(src + '\n;this.X={nbqA2hsDecide,nbqA2hsApply,nbqA2hsMerge,nbqA2hsClean,NBQ_A2HS_REASONS,NBQ_A2HS_PASSIVE,NBQ_A2HS_EXPLICIT,NBQ_A2HS_BACKOFF,NBQ_A2HS_LIFE_CAP};', ctx);
+const ctx = vm.createContext({ Date, Math, Object, Number, Array, isFinite }); vm.runInContext(src + '\n;this.X={nbqA2hsDecide,nbqA2hsApply,nbqA2hsMerge,nbqA2hsClean,NBQ_A2HS_REASONS,NBQ_A2HS_PASSIVE,NBQ_A2HS_EXPLICIT,NBQ_A2HS_PERSIST,NBQ_A2HS_BACKOFF,NBQ_A2HS_LIFE_CAP};', ctx);
 const X = ctx.X, D = X.nbqA2hsDecide, DAY = 864e5, NOW = Date.UTC(2026, 10, 27);
 const base = { entry: 'card', env: 'safari', kind: 'ios_safari', standalone: false, hasInstallEvent: false, st: {}, now: NOW, sessionShown: false };
 const d = (o) => D({ ...base, ...o }), r = (o) => d(o).reason, sh = (o) => d(o).show;
@@ -50,23 +50,42 @@ T('合并：confirmed 取或；计数、时间取大；自述取较新的那条�
 T('合并：与顺序无关；空 + 空 = 空；一边脏数据不影响另一边', JSON.stringify(M({ passive_count: 2 }, { dismiss_count: 1 }, NOW)) === JSON.stringify(M({ dismiss_count: 1 }, { passive_count: 2 }, NOW)) && JSON.stringify(M(null, 'x', NOW)) === '{}' && M('x', { confirmed: true }, NOW).confirmed === true);
 
 // ④ 全组合不变量
-const ENTRIES = [...X.NBQ_A2HS_PASSIVE, ...X.NBQ_A2HS_EXPLICIT], ENVS = ['safari', 'wechat', 'pwa'], KINDS = ['ios_safari', 'ios_other', 'inapp', 'android'];
+const ENTRIES = [...X.NBQ_A2HS_PASSIVE, ...X.NBQ_A2HS_EXPLICIT, ...X.NBQ_A2HS_PERSIST], ENVS = ['safari', 'wechat', 'pwa'], KINDS = ['ios_safari', 'ios_other', 'inapp', 'android', 'desktop'];
 const STS = [{}, { confirmed: true }, { claimed_at: NOW - DAY }, { claimed_at: NOW - 90 * DAY }, { claimed_at: NOW - 90 * DAY, claim_ttl_days: 180 }, { dismiss_count: 1, last_dismissed_at: NOW - DAY }, { dismiss_count: 4, last_dismissed_at: NOW - 100 * DAY }, { passive_count: 1, last_passive_at: NOW - DAY }, { passive_count: 4, last_passive_at: NOW - 400 * DAY }, { confirmed: true, claimed_at: NOW, dismiss_count: 9, passive_count: 9 }, { last_passive_at: NOW + DAY }, { claimed_at: 'x', dismiss_count: -3 }];
 let n = 0, bad = {};
 const flag = (k, c, o) => { (bad[k] = bad[k] || []).length < 2 && bad[k].push([c, o]) };
 for (const entry of ENTRIES) for (const env of ENVS) for (const kind of KINDS) for (const standalone of [false, true]) for (const hasInstallEvent of [false, true]) for (const st of STS) for (const sessionShown of [false, true]) {
-  const c = { entry, env, kind, standalone, hasInstallEvent, st, now: NOW, sessionShown }, o = D(c), passive = X.NBQ_A2HS_PASSIVE.includes(entry); n++;
+  const c = { entry, env, kind, standalone, hasInstallEvent, st, now: NOW, sessionShown }, o = D(c), passive = X.NBQ_A2HS_PASSIVE.includes(entry), persist = X.NBQ_A2HS_PERSIST.includes(entry), explicit = X.NBQ_A2HS_EXPLICIT.includes(entry); n++;
   if (!X.NBQ_A2HS_REASONS.includes(o.reason)) flag('原因不在清单里', c, o);
-  if (typeof o.show !== 'boolean' || (o.show && !['guide', 'ask', 'installed'].includes(o.screen)) || (!o.show && o.screen !== '')) flag('输出形状不对', c, o);
+  if (typeof o.show !== 'boolean' || (o.show && !['guide', 'ask', 'installed'].includes(o.screen) && !(persist && o.screen === '')) || (!o.show && o.screen !== '')) flag('输出形状不对', c, o);
   if ((standalone || env === 'pwa') && o.show) flag('在图标里不该提示', c, o);
   if (passive && st && st.confirmed === true && o.show) flag('已确认后被动提示', c, o);
   if (passive && sessionShown && o.show) flag('同会话第二次被动提示', c, o);
-  if (passive && st && st.passive_count >= 4 && o.show) flag('超过终身封顶', c, o);
+  if (passive && st && st.passive_count >= 4 && o.show && !(env === 'wechat' && ['applied', 'invite'].includes(entry) && (!st.last_passive_at || NOW - st.last_passive_at >= 30 * DAY))) flag('超过终身封顶', c, o);
+  if (persist && st && st.confirmed === true && o.show) flag('已确认后常驻入口还在', c, o);
+  if (persist && o.show && (o.reason !== 'ok' || o.screen !== '')) flag('常驻入口输出不对', c, o);
   if (passive && o.screen === 'installed') flag('被动入口出了「已安装」屏', c, o);
-  if (!passive && !standalone && env !== 'pwa' && !o.show) flag('设置页该永远能点', c, o);
+  if (explicit && !standalone && env !== 'pwa' && !o.show) flag('设置页该永远能点', c, o);
   if (JSON.stringify(D(c)) !== JSON.stringify(o)) flag('同输入不同输出', c, o);
 }
 T(`不变量：${n} 个组合全部满足（原因合法 / 输出形状 / 图标里不提示 / 已确认不提示 / 会话预算 / 终身封顶 / 设置页常开 / 确定性）`, Object.keys(bad).length === 0, bad);
+
+// ④b 微信（#808 PR C）：横条常驻不占预算；终身上限用完后「申请 / 邀约已发送」每 30 天放行 1 次；其余入口仍静音
+{ const W = { env: 'wechat', kind: 'inapp' };
+  T('微信横条（wxbar）：什么状态都没有 → 显示，且不要求演示屏（screen 空）', JSON.stringify(d({ ...W, entry: 'wxbar' })) === JSON.stringify({ show: true, reason: 'ok', screen: '' }), d({ ...W, entry: 'wxbar' }));
+  T('微信横条：不受预算影响（本会话已出过 / 3 天内出过 / 终身 4 次 / 点过以后再说都照常显示）', sh({ ...W, entry: 'wxbar', sessionShown: true, st: { passive_count: 9, last_passive_at: NOW - 1000, dismiss_count: 3, last_dismissed_at: NOW - 1000 } }) === true);
+  T('微信横条：已确认 / 自述有效期内撤掉；自述过期（60 天后）又回来；在图标里不显示', r({ ...W, entry: 'wxbar', st: { confirmed: true } }) === 'confirmed' && r({ ...W, entry: 'wxbar', st: { claimed_at: NOW - DAY } }) === 'claimed' && sh({ ...W, entry: 'wxbar', st: { claimed_at: NOW - 61 * DAY } }) === true && r({ ...W, entry: 'wxbar', standalone: true }) === 'in_app');
+  T('微信序列：首次「申请已发送」ok → 同会话再来 session_budget → 1 天后 budget → 4 天后 ok', sh({ ...W, entry: 'applied' }) === true && r({ ...W, entry: 'applied', sessionShown: true, st: { passive_count: 1, last_passive_at: NOW } }) === 'session_budget' && r({ ...W, entry: 'applied', st: { passive_count: 1, last_passive_at: NOW - DAY } }) === 'budget' && sh({ ...W, entry: 'applied', st: { passive_count: 1, last_passive_at: NOW - 4 * DAY } }) === true);
+  const cap = (o, ago) => ({ ...W, ...o, st: { passive_count: 4, last_passive_at: NOW - ago * DAY } });
+  T('终身 4 次后：申请 / 邀约已发送 29 天内静音，30 天后放行 1 次', r(cap({ entry: 'applied' }, 29)) === 'lifetime_cap' && sh(cap({ entry: 'applied' }, 30)) === true && r(cap({ entry: 'invite' }, 29)) === 'lifetime_cap' && sh(cap({ entry: 'invite' }, 31)) === true);
+  T('终身 4 次后：其余微信入口（wx / notif / card / gate）永久静音，Safari 里的申请 / 邀约也不放行', ['wx', 'notif', 'card', 'gate'].every(e => r(cap({ entry: e }, 400)) === 'lifetime_cap') && r(cap({ entry: 'applied', env: 'safari', kind: 'ios_safari' }, 400)) === 'lifetime_cap');
+  { const o = { passive_count: 4, last_passive_at: NOW - 40 * DAY }, e = x => ({ ...W, entry: 'applied', st: { ...o, ...x } });
+    T('封顶后放行仍守其他规则：已确认 / 自述有效 / 点过以后再说退避中不放行', r(e({ confirmed: true })) === 'confirmed' && r(e({ claimed_at: NOW - DAY })) === 'claimed' && r(e({ dismiss_count: 1, last_dismissed_at: NOW - DAY })) === 'backoff' && sh(e({})) === true) }
+  // 两年模拟：微信里每次「申请已发送」都出现，用户都点「以后再说」之外不操作 → 封顶后一年最多 ≈12 次，不是每次
+  let st = {}, shown = 0; for (let t = NOW; t < NOW + 730 * DAY; t += DAY) { if (D({ ...base, ...W, entry: 'applied', st, now: t }).show) { shown++; st = A(st, 'shown', t) } }
+  T(`微信两年模拟（每天一次申请已发送、从不点任何按钮）：共出现 ${shown} 次——前 4 次按 3 天间隔，之后每 30 天 1 次（≤ 4 + 24）`, shown > 4 && shown <= 4 + 24, shown);
+  T('「桌面上已经有了」= ask_yes：自述 180 天，之后微信被动入口静音、横条撤掉', (() => { const s2 = A({}, 'ask_yes', NOW); return s2.claim_ttl_days === 180 && r({ ...W, entry: 'applied', st: s2 }) === 'claimed' && r({ ...W, entry: 'wxbar', st: s2 }) === 'claimed' && sh({ ...W, entry: 'wxbar', st: s2, now: NOW + 181 * DAY }) === true })());
+}
 
 // ⑤ 退避序列：用户每次都点「以后再说」，时间一天天走两年
 { let st = {}, t = NOW, shown = []; const end = NOW + 730 * DAY;
