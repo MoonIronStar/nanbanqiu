@@ -1,0 +1,2 @@
+/* 加入微信约球群的入口总开关（NBQ_COMMUNITY_ON，默认关）：关时一并隐藏首页浮钮 / 页脚 / 设置里的入口 */
+html.nbq-no-comm #commPill,html.nbq-no-comm [data-a="community"],html.nbq-no-comm [data-a="commOpen"]{display:none!important}

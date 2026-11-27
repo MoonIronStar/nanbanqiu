@@ -70,6 +70,7 @@ shared/style/0310-我的UTR.css
 shared/style/0320-球友.css
 shared/style/0330-首页引导条.css
 shared/style/0340-验证码状态.css
+shared/style/0350-微信群入口开关.css
 web/page/0020-页面.html
 shared/page/0010-页面.html
 shared/script/0010-开头.js

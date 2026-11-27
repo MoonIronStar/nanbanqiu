@@ -178,6 +178,10 @@ async function nbqOffSync(net){try{const r=await net.get('/api/switches',null,{n
 if(NBQ_NET)nbqOffSync(NBQ_NET);
 // 登录保护（#732 2-6）：多标签刷新锁，正式站默认关；测试库 / 预览站开；正式站内部账号在自己设备上 localStorage nbq_ff_loginsafe=1 先开。远程可关 off_loginsafe
 const NBQ_LOGINSAFE_ON=nbqFF('NBQ_LOGINSAFE_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_loginsafe')==='1'}catch(_){return false}})());
+// 「加入微信约球群」入口总开关（11-27 先全关，后续再决定是否打开）：关 = 首页浮钮 / 页脚 / 设置里的「微信约球群」都不显示（样式见 shared/style/0350）；
+// 「分享到微信群」是转发球局，不受影响。正式站默认关；任何设备可用 localStorage nbq_ff_community=1 单独打开；远程可关 off_community。守卫按行抽取，这一行必须单行、行尾不留注释
+const NBQ_COMMUNITY_ON=nbqFF('NBQ_COMMUNITY_ON',(()=>{try{return localStorage.getItem('nbq_ff_community')==='1'}catch(_){return false}})());
+try{document.documentElement.classList.toggle('nbq-no-comm',!NBQ_COMMUNITY_ON)}catch(_){}
 /* ---- 新版本提示（#63 第 3 件，ADR 0013）----
  * 长时间开着的标签页 / PWA 不会自己换新代码。页面回到前台、且距上次检查 ≥ 10 分钟时取 /build.json 比较；不一样（或接口回 426 client_outdated、
  * 或 Service Worker 发现新版）→ 顶上一条不打断的提示「有新版本 · 点一下刷新」：不弹层、不抢焦点；正在输入时先不出，离开输入框再出。
