@@ -85,9 +85,9 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   s = await mk(UAS.ios_safari, true, { width: 390, height: 844 }, true); await s.open();
   const rm = await s.pg.evaluate(() => ({ shs: getComputedStyle(document.querySelector('.a2d-shs')).animationName, pop: getComputedStyle(document.querySelector('.a2d-pop')).opacity, li: getComputedStyle(document.querySelector('.a2v-c li')).animationName, liop: getComputedStyle(document.querySelector('.a2v-c li')).opacity }));
   T('⑥ 开了「减少动态效果」：演示不自动播放，默认停在第一步（菜单显示、第一条高亮）', rm.shs === 'none' && rm.pop === '1' && rm.li === 'none' && rm.liop === '1', rm);
-  const st = async i => { await s.click(`.a2v-c li[data-i="${i}"]`); return s.pg.evaluate(() => { const g = (q, k) => getComputedStyle(document.querySelector(q))[k]; return { step: document.querySelector('.a2d').dataset.step, pop: g('.a2d-pop', 'opacity'), shs: g('.a2d-shs', 'transform'), dlg: g('.a2d-dlg', 'transform'), cur: [...document.querySelectorAll('.a2v-c li')].map(x => x.classList.contains('cur')) } }) };
+  const st = async i => { await s.click(`.a2v-c li[data-i="${i}"]`); return s.pg.evaluate(() => { const g = (q, k) => getComputedStyle(document.querySelector(q))[k]; return { step: document.querySelector('.a2d').dataset.step, pop: g('.a2d-pop', 'opacity'), shs: g('.a2d-shs', 'transform'), cur: [...document.querySelectorAll('.a2v-c li')].map(x => x.classList.contains('cur')) } }) };
   const s1 = await st(1), s0 = await st(0);
-  T('⑥ 减少动态效果：点第 2 条 → 分享面板和「添加到主屏幕」页都出现、菜单收起；点第 1 条回到菜单（两步都看得到）', s1.step === '1' && s1.pop === '0' && s1.shs === 'none' && s1.dlg === 'none' && JSON.stringify(s1.cur) === '[false,true]' && s0.step === '0' && s0.pop === '1' && s0.shs !== 'none', [s1, s0]);
+  T('⑥ 减少动态效果：点第 2 条 → 分享面板出现、菜单收起；点第 1 条回到菜单（两步都看得到）', s1.step === '1' && s1.pop === '0' && s1.shs === 'none' && JSON.stringify(s1.cur) === '[false,true]' && s0.step === '0' && s0.pop === '1' && s0.shs !== 'none', [s1, s0]);
   const rm2 = await s.pg.evaluate(() => ({ ring: getComputedStyle(document.querySelector('.a2d-mb'), '::after').opacity, card: getComputedStyle(document.querySelector('.a2v-c li')).boxShadow, nx: !!document.querySelector('.a2d-nx'), hint: /点上面的步骤|下一步/.test(document.querySelector('#sheet').innerText) }));
   T('⑥ 减少动态效果：第一步静态也圈出「≡」；两个步骤画成可点的卡片；没有「下一步」按钮、没有说明文字（11-27 真机反馈：按钮会挡内容）', rm2.ring === '1' && rm2.card !== 'none' && !rm2.nx && !rm2.hint, rm2);
   await s.ctx.close();
@@ -138,12 +138,10 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   T('⑫ 非拦截入口：下滑 / 点遮罩 = 以后再说（挂了处理函数、弹层收起、不记「我已添加」）', await s.pg.evaluate(() => !document.querySelector('#sheet').classList.contains('show') && !localStorage.getItem('nbq_a2hs_ok')), await s.txt());
   await s.ctx.close();
 
-  // ⑬ iOS 26：「添加到主屏幕」页多了「作为网页 App 打开」开关（关掉 = 书签，点开还在 Safari、收不到推送）：演示里画出来并圈住；老版本 iOS 没有这个开关，不画（免得困惑）
-  for (const [v, want] of [['26.0', true], ['26.1', true], ['18.0', false], ['17.5', false]]) {
-    s = await mk(IOS + 'Version/' + v + ' Mobile/15E148 Safari/604.1', true); await s.open();
-    const w = await s.pg.evaluate(() => { const e = document.querySelector('.a2d-wa'); return { has: !!e, txt: e ? e.innerText : '', on: e ? getComputedStyle(e.querySelector('.pd-tg i')).transform !== 'none' : false, inDlg: e ? !!e.closest('.a2d-dlg') : false } });
-    T(`⑬ Safari ${v}：${want ? '演示第三步有「作为网页 App 打开」且是打开的' : '没有这个开关'}`, want ? w.has && /作为网页 App 打开/.test(w.txt) && w.on && w.inDlg : !w.has, w);
-    await s.ctx.close() }
+  // ⑬ 演示只有两屏（菜单 → 分享面板）：没有第三屏的「添加到主屏幕」确认页，也没有「作为网页 App 打开」开关（11-27 所有者：第三步多余）
+  s = await mk(IOS + 'Version/26.0 Mobile/15E148 Safari/604.1', true); await s.open();
+  T('⑬ iOS 26 也只有两屏：没有确认页 / 开关', await s.pg.evaluate(() => !document.querySelector('.a2d-dlg') && !document.querySelector('.a2d-wa') && document.querySelectorAll('.a2v-c li').length === 2));
+  await s.ctx.close();
 
   // ⑭ 多机型：常见 iPhone / 安卓尺寸下，引导各屏不横向溢出、各块不互相压住、按钮不大（≤ 48px）、「放好了吗」里南伴球图标完整露出（11-27 iPhone SE 真机：示意图被截断、和按钮挤在一起）
   const SIZES = [[320, 568], [360, 640], [375, 667], [390, 844], [414, 736], [430, 932]];

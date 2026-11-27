@@ -8,7 +8,7 @@
 const NBQ_A2HS2_ON=nbqFF('NBQ_A2HS2_ON',(()=>{try{return localStorage.getItem('nbq_ff_a2hs2')!=='0'}catch(_){return true}})());
 const a2hsV2=()=>NBQ_A2HS2_ON&&/^ios_|^inapp$/.test(a2hsKind());
 const A2V={k:'how',gate:false};
-const A2V_STEPS=['点「≡」或「分享」','点「添加到主屏幕」'];   // 11-27 两步（所有者：第三步「点添加」多余）；演示里后半段仍会滑出「添加」页，算在第二步里
+const A2V_STEPS=['点「≡」或「分享」','点「添加到主屏幕」'];   // 11-27 两步：演示也只有两屏（所有者：第三步「点添加」那一屏多余）
 // iOS 26 的「添加到主屏幕」页多了「作为网页 App 打开」开关：关掉就只是个书签（点开还在 Safari 里、收不到推送；长按图标会看到「删除书签」）。iOS 26 的 Safari UA 里系统版本被冻结，只能看 Version/26+
 const a2vIos26=()=>{const m=/Version\/(\d+)/.exec(navigator.userAgent||'');return /iPhone|iPad/.test(navigator.userAgent||'')&&!!m&&+m[1]>=26};
 const a2vSvg=d=>`<svg viewBox="0 0 24 24">${d}</svg>`;
@@ -24,8 +24,7 @@ function a2vHow(){return `<div class="a2v"><img class="a2v-ic sm" src="/icons/ic
     <div class="a2d-shs"><div class="a2d-hd"><img src="/icons/icon-180.png" alt=""><div><b>南伴球</b><span>nanbanqiu.app</span></div></div>
       <div class="a2d-r f"><span>拷贝</span>${A2V_COPY}</div><div class="a2d-r f"><span>添加书签</span>${A2V_MARK}</div><div class="a2d-r hit"><span>添加到主屏幕</span>${A2V_PLUS}</div><div class="a2d-r f"><span>查找页面</span>${A2V_FIND}</div>
       <div class="a2d-sw">${a2vSvg('<path d="m6 14 6-6 6 6"/>')}上滑</div></div>
-    <div class="a2d-dlg"><div class="a2d-top"><span class="c">取消</span><span class="t">添加到主屏幕</span><span class="ad">添加</span></div>
-      <div class="a2d-app"><img src="/icons/icon-180.png" alt=""><div><b>南伴球</b><span>nanbanqiu.app</span></div></div>${a2vIos26()?'<div class="a2d-wa"><span>作为网页 App 打开</span><span class="pd-tg on"><i></i></span></div>':''}</div></div>
+    </div>
   <ol class="a2v-c">${A2V_STEPS.map((t,i)=>`<li class="${i?'':'cur'}" data-a="a2hsStep" data-i="${i}"><span class="hl"></span><i><u>${i+1}</u>${i+1}</i><b>${t}</b></li>`).join('')}</ol>
   <p class="a2v-end"></p>${A2V.gate?'<button class="a2v-l" data-a="authAnyway">先在浏览器里登录</button>':''}`}   // 第一屏不放「以后再说」「桌面上已经有了」：要关就下滑 / 点遮罩（见 a2hsScreen 的 sheetBack）。例外（11-27 所有者反馈）：登录前拦截时底部放一行淡色文字链「先在浏览器里登录」——点遮罩外才能出去太隐蔽，用户以为只能添加
 function a2vHtml(k){
