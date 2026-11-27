@@ -7,6 +7,7 @@
 命令行预览：python3 marketing/mapkit.py ball 鼠尾草 /tmp/a.png        # 也可 racket / ground
 调色板：PALETTES（ball / racket 共用，8 种）；GROUND_PALETTES（ground，3 种）。改色 = 复制一项改色值，不要改函数。
 数据：marketing/digest/osm_melb.json（osm_base.py 生成，© OpenStreetMap contributors，海报上要标注）；球场是 treasure.py 的 DEMO 示意数据（demo=True）。
+已上线：261 球 / 262 拍 / 263 大地（PR #804）。改引擎后 build.py 要 --force（缓存只认 pNN 源码）；SVG id 全局唯一。
 经验与坑：.claude/skills/nanbanqiu-map-poster/SKILL.md ；草稿库：marketing/digest/proto/map_poster/README.md"""
 import sys, json, math, ast, re, os, random
 MK = os.path.dirname(os.path.abspath(__file__))

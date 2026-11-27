@@ -1,11 +1,11 @@
 # 地图海报 261 · 设计草稿库
 
-> 「附近有局，随时开打。」——用**真实的墨尔本地图**做的宣传海报，8 轮设计探索的全部草稿、脚本和所有者反馈。
+> 「附近有局，随时开打。」——用**真实的墨尔本地图**做的宣传海报，9 轮设计探索的全部草稿、脚本和所有者反馈。
 > 页面：预览站「专题」tab →「地图海报 261 · 设计草稿库」（`materials.html`，推送到 main 后自动出现）。
 > 本文件由 `build_drafts.py` 生成（改表后重跑），不要手改下面两张表。
 
 ## 怎么找、怎么继续
-- **编号规则**：`R<轮>-<序>`，如 `R8-03` = 第 8 轮第 3 张（鼠尾草）；`-00` = 该轮总览拼图；字母序号（`R2-Y`）= 方案名。**编号用了就不改**，被取代的标「被取代」，不删。
+- **编号规则**：`R<轮>-<序>`，如 `R8-03` = 第 8 轮第 3 张（鼠尾草）；`R9-F1..F3` = 定稿上线的 261 / 262 / 263；`-00` = 该轮总览拼图；字母序号（`R2-Y`）= 方案名。**编号用了就不改**，被取代的标「被取代」，不删。
 - **文件名**：`topics/map-poster-drafts/r8_03.webp`（编号小写、`-` 换 `_`），720 宽；总览 1500 宽。
 - **复现某一张**：看下表「脚本」列，`python3 marketing/digest/proto/map_poster/<脚本>.py <输出目录> [配色名…]`，输出 1080×1350 PNG + 总览 jpg。脚本之间的依赖：`r3_colorways`（地图渲染内核 `mapl()`）← `r4_bold` ← `r7_ball_racket` / `r8_ball_colorways`；`r5_clean` 也用 `r3`。
 - **新开一轮**：写 `r9_xxx.py`（先 import 现有内核），在 `build_drafts.py` 的 `ROUNDS` / `ITEMS` 追加行，重跑 `python3 marketing/digest/proto/map_poster/build_drafts.py`。
@@ -34,7 +34,8 @@
 | R5 | `r5_clean.py` | 简化版：只留海岸 / 河道 / 主干道，7 个球场，一处标注 | 要跳出方板 |
 | R6 | `r6_ground.py` | 大地透视：地图从下沿左右出血，海岸线即地平线 | 「不错」 |
 | R7 | `r7_ball_racket.py` | 大网球 / 网球拍当窗口，地图透过它显现（窗外为同色系雾化地图） | 窗外别完全遮住；球缝别实心；要自然和谐、克制 |
-| R8 | `r8_ball_colorways.py` | 球版八种配色（鼠尾草、纸本米最克制，红土最有冲击力） | 待选 |
+| R8 | `r8_ball_colorways.py` | 球版八种配色（鼠尾草、纸本米最克制，红土最有冲击力） | 选定鼠尾草；三种窗口（球 / 拍 / 大地）都要，细节要到位 |
+| R9 | `marketing/mapkit.py` | 定稿精修：球 / 拍 / 大地三窗口落成正式 261 / 262 / 263（引擎 mapkit，手工迭代稿，无独立脚本） | 球拍别画蛋形、按参考图（大圆头、短拍喉、短握把、稀疏拍线）；轮廓要清楚；大地要向右上延伸、渐隐、不被一刀切；「图没问题，合并吧」 |
 
 ## 全部草稿
 | 编号 | 名称 | 图 | 脚本 | 状态 |
@@ -82,3 +83,20 @@
 | R8-06 | 球版 · 雾蓝 | `topics/map-poster-drafts/r8_06.webp` | `r8_ball_colorways.py` | 候选 |
 | R8-07 | 球版 · 蜜桃 | `topics/map-poster-drafts/r8_07.webp` | `r8_ball_colorways.py` | 候选 |
 | R8-08 | 球版 · 芥黄 | `topics/map-poster-drafts/r8_08.webp` | `r8_ball_colorways.py` | 候选 |
+| R9-00 | 总览（上：精修前 / 下：定稿 261 262 263） | `topics/map-poster-drafts/r9_00.webp` | `marketing/mapkit.py` | 当前主线 |
+| R9-01 | 球 · 精修前基线 | `topics/map-poster-drafts/r9_01.webp` | `marketing/mapkit.py` | 被取代 |
+| R9-02 | 拍 · 精修前基线 | `topics/map-poster-drafts/r9_02.webp` | `marketing/mapkit.py` | 被取代 |
+| R9-03 | 大地 · 精修前基线 | `topics/map-poster-drafts/r9_03.webp` | `marketing/mapkit.py` | 被取代 |
+| R9-04 | 拍 · 蛋形拍头 v1 | `topics/map-poster-drafts/r9_04.webp` | `marketing/mapkit.py` | 已否决（蛋形） |
+| R9-05 | 拍 · 蛋形拍头 v2 | `topics/map-poster-drafts/r9_05.webp` | `marketing/mapkit.py` | 已否决（蛋形） |
+| R9-06 | 拍 · 圆形拍头首版 | `topics/map-poster-drafts/r9_06.webp` | `marketing/mapkit.py` | 被取代 |
+| R9-07 | 拍 · 握把半边丢失（bug） | `topics/map-poster-drafts/r9_07.webp` | `marketing/mapkit.py` | 被取代（含 bug） |
+| R9-08 | 拍 · 握把细节版 | `topics/map-poster-drafts/r9_08.webp` | `marketing/mapkit.py` | 被取代 |
+| R9-09 | 拍 · 参考图版（定稿） | `topics/map-poster-drafts/r9_09.webp` | `marketing/mapkit.py` | 定稿（262） |
+| R9-10 | 大地 · 加版权落款 | `topics/map-poster-drafts/r9_10.webp` | `marketing/mapkit.py` | 被取代 |
+| R9-11 | 大地 · 首版渐隐 | `topics/map-poster-drafts/r9_11.webp` | `marketing/mapkit.py` | 被取代 |
+| R9-12 | 大地 · 向右上延伸 | `topics/map-poster-drafts/r9_12.webp` | `marketing/mapkit.py` | 被取代 |
+| R9-13 | 大地 · 双层蒙版（定稿） | `topics/map-poster-drafts/r9_13.webp` | `marketing/mapkit.py` | 定稿（263） |
+| R9-F1 | 正式 261 · 球窗口 · 鼠尾草 | `topics/map-poster-drafts/r9_f1.webp` | `marketing/mapkit.py` | 正式上线（261） |
+| R9-F2 | 正式 262 · 球拍窗口 · 鼠尾草 | `topics/map-poster-drafts/r9_f2.webp` | `marketing/mapkit.py` | 正式上线（262） |
+| R9-F3 | 正式 263 · 大地 · 玉绿 | `topics/map-poster-drafts/r9_f3.webp` | `marketing/mapkit.py` | 正式上线（263） |

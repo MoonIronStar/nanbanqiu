@@ -1,6 +1,6 @@
 {
  "title": "地图海报 261 · 设计草稿库",
- "desc": "「附近有局，随时开打。」8 轮设计草稿（真实 OSM 地图，演示数据）：编号 R<轮>-<序>，索引见 marketing/digest/proto/map_poster/README.md",
+ "desc": "「附近有局，随时开打。」9 轮设计草稿（真实 OSM 地图，演示数据）：编号 R<轮>-<序>，索引见 marketing/digest/proto/map_poster/README.md",
  "items": [
   {
    "f": "r0_01.webp",
@@ -344,6 +344,142 @@
    "lines": "附近有局，随时开打。",
    "concept": "球版配色单张。（状态：候选）",
    "use": "地图海报 261 设计草稿，第 8 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r9_00.webp",
+   "title": "R9-00 总览（上：精修前 / 下：定稿 261 262 263）",
+   "lines": "附近有局，随时开打。",
+   "concept": "三窗口精修前后对比。（状态：当前主线）",
+   "use": "地图海报 261 设计草稿，第 9 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r9_01.webp",
+   "title": "R9-01 球 · 精修前基线",
+   "lines": "附近有局，随时开打。",
+   "concept": "标题 58 号，窗外有杂乱涟漪圈，球缝是圆弧宽带，底部有一条未铺满的色带。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 9 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r9_02.webp",
+   "title": "R9-02 拍 · 精修前基线",
+   "lines": "附近有局，随时开打。",
+   "concept": "椭圆拍头 + 粗糙拍喉 + 无细节握把，窗外涟漪圈杂乱。所有者：「拍子形状不逼真」。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 9 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r9_03.webp",
+   "title": "R9-03 大地 · 精修前基线",
+   "lines": "附近有局，随时开打。",
+   "concept": "地图在地平线处被一刀切断。所有者：「被一根线切断」。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 9 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r9_04.webp",
+   "title": "R9-04 拍 · 蛋形拍头 v1",
+   "lines": "附近有局，随时开打。",
+   "concept": "上宽下窄的蛋形拍头、开口拍喉。所有者：「不要蛋形，用原来的圆形」。（状态：已否决（蛋形））",
+   "use": "地图海报 261 设计草稿，第 9 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r9_05.webp",
+   "title": "R9-05 拍 · 蛋形拍头 v2",
+   "lines": "附近有局，随时开打。",
+   "concept": "蛋形调整，拍喉收窄、整体放大。同样因蛋形被否决，但拍喉 / 护框 / 穿线孔的做法被后续沿用。（状态：已否决（蛋形））",
+   "use": "地图海报 261 设计草稿，第 9 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r9_06.webp",
+   "title": "R9-06 拍 · 圆形拍头首版",
+   "lines": "附近有局，随时开打。",
+   "concept": "回到圆形拍头，保留新拍喉、拍线 16×19、穿线孔、顶部深色护框。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 9 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r9_07.webp",
+   "title": "R9-07 拍 · 握把半边丢失（bug）",
+   "lines": "附近有局，随时开打。",
+   "concept": "握把只画出右半边：clipPath id 与雾化地图的 rg 重名。已修，记入经验教训。（状态：被取代（含 bug））",
+   "use": "地图海报 261 设计草稿，第 9 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r9_08.webp",
+   "title": "R9-08 拍 · 握把细节版",
+   "lines": "附近有局，随时开打。",
+   "concept": "修好重名后：深色缠带斜纹、八角中脊线、顶部收口胶带、尾端护帽；外轮廓深色线。所有者：「比例和拍柄细节一定要到位，轮廓要清楚」。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 9 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r9_09.webp",
+   "title": "R9-09 拍 · 参考图版（定稿）",
+   "lines": "附近有局，随时开打。",
+   "concept": "按所有者给的 Adobe Stock 线稿图：大圆头、短拍喉（闭合三角）、短握把、稀疏 6×7 粗拍线；窗内道路调淡以便拍线分明。（状态：定稿（262））",
+   "use": "地图海报 261 设计草稿，第 9 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r9_10.webp",
+   "title": "R9-10 大地 · 加版权落款",
+   "lines": "附近有局，随时开打。",
+   "concept": "加 © OpenStreetMap 落款，地图仍在地平线被切断。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 9 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r9_11.webp",
+   "title": "R9-11 大地 · 首版渐隐",
+   "lines": "附近有局，随时开打。",
+   "concept": "蒙版渐变让大地在地平线处虚化，不再有切线，但仍只到画面中部。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 9 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r9_12.webp",
+   "title": "R9-12 大地 · 向右上延伸",
+   "lines": "附近有局，随时开打。",
+   "concept": "放缓透视（b 0.0009→0.0006），地图延伸到标题右侧；顶部仍残留一条横边。（状态：被取代）",
+   "use": "地图海报 261 设计草稿，第 9 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r9_13.webp",
+   "title": "R9-13 大地 · 双层蒙版（定稿）",
+   "lines": "附近有局，随时开打。",
+   "concept": "对角蒙版（左下实 → 右上透明）× 顶部竖向蒙版，横边消失，地图自然伸向右上。（状态：定稿（263））",
+   "use": "地图海报 261 设计草稿，第 9 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r9_f1.webp",
+   "title": "R9-F1 正式 261 · 球窗口 · 鼠尾草",
+   "lines": "附近有局，随时开打。",
+   "concept": "定稿海报：球窗口、窗外雾化、半透明双瓣球缝、一处标注。（状态：正式上线（261））",
+   "use": "地图海报 261 设计草稿，第 9 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r9_f2.webp",
+   "title": "R9-F2 正式 262 · 球拍窗口 · 鼠尾草",
+   "lines": "附近有局，随时开打。",
+   "concept": "定稿海报：参考图版球拍。（状态：正式上线（262））",
+   "use": "地图海报 261 设计草稿，第 9 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
+   "demo": true
+  },
+  {
+   "f": "r9_f3.webp",
+   "title": "R9-F3 正式 263 · 大地 · 玉绿",
+   "lines": "附近有局，随时开打。",
+   "concept": "定稿海报：大地向右上渐隐。（状态：正式上线（263））",
+   "use": "地图海报 261 设计草稿，第 9 轮；复现与继续优化见 marketing/digest/proto/map_poster/README.md",
    "demo": true
   }
  ]
