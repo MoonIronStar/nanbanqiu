@@ -34,8 +34,20 @@ T('③ sbFlag（场边开关）走 nbqFF', /const sbFlag=[^\n]*nbqFF\(k,/.test(A
   T('③ 接口返回异常 = null（调用方不改已记的）', a.nbqOffPick(null) === null && a.nbqOffPick({}) === null && a.nbqOffPick({ switches: 1 }) === null);
 }
 // ③ 后台「前台功能」清单（ADR 0017）：必须等于登记的开关（登记 = 可被远程关），键名 = off_<去前后缀小写>
-{ const adm = rd('src/admin/script/0365-真数据_开关.js'), ks = [...adm.matchAll(/\['(off_[a-z0-9_]+)','/g)].map(m => m[1]);
-  T('③ 后台「前台功能」清单 = 登记的开关', same(ks, Object.keys(C.flags).map(n => 'off_' + n.replace(/^NBQ_/, '').replace(/_ON$/, '').toLowerCase())), ks); }
+{ const adm = rd('src/admin/script/0365-真数据_开关.js'), ff = (adm.match(/const RSW_FF=\[(.*?)\];/s) || [, ''])[1], items = (adm.match(/const RSW_ITEMS=\[(.*?)\]\];/s) || [, ''])[1];
+  const ks = [...ff.matchAll(/\['(off_[a-z0-9_]+)','/g)].map(m => m[1]);   // 只扫 RSW_FF 一段：流程闸门开关在 RSW_ITEMS，不是前台功能
+  T('③ 后台「前台功能」清单 = 登记的开关', ks.length > 0 && same(ks, Object.keys(C.flags).map(n => 'off_' + n.replace(/^NBQ_/, '').replace(/_ON$/, '').toLowerCase())), ks);
+  // ③b 流程闸门开关（ADR 0016 修订 2）：off_release_hold 只给流程工具读。后台能开关它、接口放行这种键名、前台不会因它关掉任何功能、手册写了怎么用
+  const ps = C.process_switches || [];
+  T('③b 登记了流程闸门开关 off_release_hold', same(ps, ['off_release_hold']), ps);
+  for (const k of ps) {
+    T(`③b ${k} 在后台 RSW_ITEMS 里（所有者能开关）、不在前台功能清单里`, items.includes(`'${k}'`) && !ks.includes(k));
+    T(`③b ${k} 符合后台接口与库允许的 off_* 键名`, /^off_[a-z0-9_]{1,40}$/.test(k) && rd('server/admin/api.mjs').includes('off_[a-z0-9_]{1,40}'));
+    T(`③b 前台开着 ${k} 也不会远程关掉任何已登记功能`, (() => { const src = ['const NBQ_OFF=', 'const nbqOffKey=', 'const nbqFF=', 'const nbqOffPick='].map(p => ALL.split('\n').find(l => l.startsWith(p))).join('\n');
+      const c = vm.runInNewContext(src.replace(/^const NBQ_OFF=.*$/m, 'const NBQ_OFF=' + JSON.stringify([k])) + ';({nbqFF})', {}); return Object.keys(C.flags).every(f => c.nbqFF(f, true) === true) })());
+    T(`③b 手册 §6 写明 ${k}（谁开、怎么关、热修怎么放行）`, MANUAL.includes(k) && /NBQ_HOLD_OVERRIDE/.test(MANUAL));
+  }
+  T('③b 流程闸门读取脚本存在，pr_merge / pre-push / handoff_check 三处都接了', ['tools/pr_merge.sh', '.githooks/pre-push', 'tools/handoff_check.sh'].every(f => rd(f).includes('tools/lib/release_hold.mjs')) && rd('tools/pr_merge.sh').includes('GATE="tools/pr_merge.sh tools/lib/release_hold.mjs')); }
 for (const k of new Set([...declared, ...Object.keys(flags)])) T(`① 开关 ${k} 已登记`, k in C.flags, k);
 for (const [k, v] of Object.entries(C.flags)) T(`① 开关 ${k} 正式站默认 ${v ? '开' : '关'}（改默认值要同时改登记表并写明所有者决定；求值不出来也算红）`, flags[k] === v, flags[k]);
 const adminKeys = (rd('server/admin/api.mjs').match(/\[('register_paused'[^\]]*)\]\.includes\(b\.key\)/) || [, ''])[1].match(/\w+/g) || [];

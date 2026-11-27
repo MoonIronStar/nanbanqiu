@@ -27,6 +27,11 @@ while read -r lref lsha rref rsha; do
   esac
   [ "$rref" = "refs/heads/main" ] || continue
   [ "$lsha" = "0000000000000000000000000000000000000000" ] && continue
+  # 发布暂停标记（ADR 0016 修订 2 第 7 条，流程闸门）：回滚 / 事故期间后台开着 off_release_hold → 不推 main。脚本缺（旧检出）/ 读不到 = 不拦；只有退出码 3 才拦；热修 NBQ_HOLD_OVERRIDE="原因"
+  if [ -f tools/lib/release_hold.mjs ] && command -v node >/dev/null 2>&1; then
+    hm=$(node tools/lib/release_hold.mjs --gate 2>&1); hr=$?
+    if [ "$hr" = 3 ]; then echo "推送被拦下[nbq:block:pre_push]：$hm"; exit 1; fi; [ -z "$hm" ] || echo "提醒：$hm"
+  fi
   base="$rsha"; [ "$base" = "0000000000000000000000000000000000000000" ] && continue
   git cat-file -e "$base^{commit}" 2>/dev/null || continue
   n=$(git diff --diff-filter=D --name-only "$base" "$lsha" | wc -l)

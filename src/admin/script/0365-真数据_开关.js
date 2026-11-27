@@ -7,7 +7,8 @@ const RSW_ITEMS=[
   ['register_paused','暂停注册','开：新号码注册被拒（已有账号照常登录、照常使用）。'],
   ['maintenance','维护页','开：除版本和开关查询外，所有前台接口返回「维护中」；后台不受影响（要靠它关）。'],
   ['sms_paused','停发短信','开：前台不再向手机发验证码，提示「短信验证码暂时停发」；已登录的人不受影响。'],
-  ['photos_paused','停传照片','开：场边不再接收新照片（上传返回「照片上传暂时关闭」，前台隐藏相机入口）；已发的照片照常显示，文字照常发。']];
+  ['photos_paused','停传照片','开：场边不再接收新照片（上传返回「照片上传暂时关闭」，前台隐藏相机入口）；已发的照片照常显示，文字照常发。'],
+  ['off_release_hold','暂停发布（流程闸门）','开：回滚或出事后，合并和推 main 会被合并检查与推送钩子拦住（防止下一次合并盖掉回滚）；用户端、前台完全不受影响。修好后先在 #65「本周」块写一句原因，再关闭。']];
 // 前台功能熄灭（ADR 0017，#514 T6 ③）：键 = off_<NBQ_*_ON 去前后缀小写>；清单与 tests/spec/release_contract.json 的 flags 一一对应（release_safety ③ 守着）。开 = 对全体关掉该功能，用户下次打开 / 刷新生效
 const RSW_FF=[['off_a2hs2','添加到桌面引导（二期）'],['off_a2hs_policy','添加到桌面：统一提示规则'],['off_intro','首页引导条（球场灯）'],['off_flow_login','登录整页流程（NbqFlow）'],['off_rackets','我的球拍'],['off_rk_top','球拍弹层：贴屏幕上方'],['off_utr','我的 UTR'],['off_buddies','球友'],['off_sb_photos','场边：照片'],['off_sb_photo_post','场边：照片发布'],['off_sb_later','场边：稍后公开'],['off_sb_newtopic','场边：发起新话题'],['off_sb_fills','场边：话题开头三行'],['off_sb_tones','场边：照片色调'],['off_privwx','私人球局：互相展示微信号'],['off_loginsafe','登录保护（多标签刷新锁）']];
 async function rswLoad(){if(RSW.loading)return;RSW.loading=true;const r=await admApi('GET','/switches');RSW.loading=false;
