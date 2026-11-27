@@ -23,6 +23,8 @@
 | a2hs_open | 安装 | C | 打开「添加到主屏幕」引导 | env |
 | a2hs_go | 安装 | C | 引导第一屏点「放到桌面」 | — |
 | a2hs_back | 安装 | C | 从添加步骤回到页面，看到「放好了吗」 | — |
+| a2hs_suppressed | 安装 | C | 添加到桌面提示被策略挡下（只在开了 NBQ_A2HS_POLICY_ON 的设备上记；每页面会话每入口 + 原因一次） | entry(gate/card/notif/applied/invite/wx/wxbar), reason(confirmed/claimed/backoff/session_budget/budget/lifetime_cap/gate_seen/no_install_event/ask_claimed/ask_expired) |
+| a2hs_ask | 安装 | C | 弹出「桌面上已经有南伴球了吗？」自述屏（每页面会话每入口一次） | entry |
 | analytics_off | 隐私 | C | 关闭使用数据（发完这一条后停止） | — |
 | analytics_on | 隐私 | C | 重新打开使用数据 | — |
 | login_open | 登录 | C | 打开登录（含被动触发） | trigger(apply/create/invite/chat/manual/sideline/...) |

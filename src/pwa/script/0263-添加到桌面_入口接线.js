@@ -4,7 +4,7 @@
  * 事件：被动提示出现→shown · 以后再说 / 先在浏览器里用→dismiss · 好的 / 我已添加→claim。先写本机，登录用户再 POST /api/me/a2hs，用服务器返回覆盖 ME.a2hs。
  * 同一个页面会话里，入口画面会重画很多次：a2pAllow 对每个入口只判一次、只记一次 shown，之后重画沿用同一结果（点了「以后再说 / 好的」才清掉）。 */
 const NBQ_A2HS_POLICY_ON=nbqFF('NBQ_A2HS_POLICY_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_a2hs_policy')==='1'}catch(_){return false}})());
-const A2P={session:false,grant:{}};
+const A2P={session:false,grant:{},sup:{}};
 const a2pOn=()=>NBQ_A2HS_POLICY_ON;
 function a2pLocal(){let r=null;try{r=JSON.parse(localStorage.getItem('nbq_a2hs_v2')||'null')}catch(_){}
   if(r&&typeof r==='object')return r;
@@ -19,8 +19,11 @@ function a2pEvent(ev){const now=Date.now(),st=nbqA2hsApply(a2pState(),ev,now);
     if(typeof NBQ_NET!=='undefined'&&NBQ_NET)NBQ_NET.post('/api/me/a2hs',{event:ev}).then(r=>{if(r&&r.ok&&r.data&&typeof ME!=='undefined'&&ME){ME.a2hs=r.data;a2pWxBar()}}).catch(()=>{})}
   if(ev!=='shown')a2pWxBar();   // 在乐观更新 ME 之后再判横条；服务器返回覆盖后再判一次
   return st}
+// 可观测（#808 D）：被策略挡下记 a2hs_suppressed(entry,reason)，每页面会话每「入口 + 原因」一次；in_app / desktop / bad_entry 不是策略在起作用（图标里、电脑上、写错名），不记。只在开关开时调用；只记被动入口 + 微信横条，显式入口（设置页）不记。
+const A2P_QUIET=['in_app','desktop','bad_entry','ok'];
+function a2pSuppressed(entry,reason){const k=entry+'|'+reason;if(A2P.sup[k]||A2P_QUIET.includes(reason))return;A2P.sup[k]=1;try{track('a2hs_suppressed',{entry,reason})}catch(_){}}
 function a2pAllow(entry){if(A2P.grant[entry])return A2P.grant[entry];
-  const d=a2pDecide(entry);if(d.show){A2P.grant[entry]=d;A2P.session=true;a2pEvent('shown')}return d}
+  const d=a2pDecide(entry);if(d.show){A2P.grant[entry]=d;A2P.session=true;a2pEvent('shown');if(d.screen==='ask')try{track('a2hs_ask',{entry})}catch(_){}}else a2pSuppressed(entry,d.reason);return d}
 // 入口统一问法：开关关 = 照旧显示；开 = 问决策函数（被动入口各调一次，显式入口 settings 用 a2pDecide）
 const a2pGate=entry=>!a2pOn()||a2pAllow(entry).show;
 const a2pAdded=()=>{const r=a2pDecide('card').reason;return r==='confirmed'||r==='claimed'};
@@ -28,7 +31,7 @@ const a2pAdded=()=>{const r=a2pDecide('card').reason;return r==='confirmed'||r==
 const a2pLater=()=>{if(a2pOn())a2pEvent('dismiss')};
 // 微信里页面顶部的横条是静态 HTML（样式 .env-wechat .wxtip）：它是常驻入口 wxbar，只看「已确认 / 已自述」，不记 shown、不占预算（否则启动就把「申请已发送」的名额用掉）。
 // 启动判一次；读到最新数据（nbqApply）和状态变化（a2pEvent）后再判，来回切换 <html> 上的类：已装用户快照旧了先闪出来，读回后收掉。
-function a2pWxBar(){if(!a2pOn()||ENV!=='wechat')return;document.documentElement.classList.toggle('a2p-wx-off',!a2pDecide('wxbar').show)}
+function a2pWxBar(){if(!a2pOn()||ENV!=='wechat')return;const d=a2pDecide('wxbar');if(!d.show)a2pSuppressed('wxbar',d.reason);document.documentElement.classList.toggle('a2p-wx-off',!d.show)}
 // 「桌面上已经有了」出口（引导「为什么」屏 / 「先用 Safari 打开」屏 / 微信遮罩）：记自述 180 天（ask_yes），关掉弹层与遮罩。
 // 为什么需要：iPhone 上 Safari / 桌面图标 / 微信的存储互不相通，已装用户换环境会被当新人再教一遍，可能放出第二个图标。
 function a2pHave(){if(a2pOn())a2pEvent('ask_yes');closeSheet();const g=document.getElementById('wxg');if(g)g.hidden=true;toast('好的，从桌面图标打开，登录信息都在');if(typeof render==='function')render()}

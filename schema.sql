@@ -721,6 +721,8 @@ insert into event_definitions (event,category,description,props,source,status,re
  ('a2hs_open','安装','打开「添加到主屏幕」引导','env','client','active',null),
  ('a2hs_go','安装','引导第一屏点「放到桌面」','','client','active',null),
  ('a2hs_back','安装','从添加步骤回到页面，看到「放好了吗」','','client','active',null),
+ ('a2hs_suppressed','安装','添加到桌面提示被策略挡下（只在开了 NBQ_A2HS_POLICY_ON 的设备上记；每页面会话每入口 + 原因一次）','entry(gate/card/notif/applied/invite/wx/wxbar), reason(confirmed/claimed/backoff/session_budget/budget/lifetime_cap/gate_seen/no_install_event/ask_claimed/ask_expired)','client','active',null),
+ ('a2hs_ask','安装','弹出「桌面上已经有南伴球了吗？」自述屏（每页面会话每入口一次）','entry','client','active',null),
  ('analytics_off','隐私','关闭使用数据（发完这一条后停止）','','client','active',null),
  ('analytics_on','隐私','重新打开使用数据','','client','active',null),
  ('login_open','登录','打开登录（含被动触发）','trigger(apply/create/invite/chat/manual/sideline/...)','client','active',null),
@@ -874,7 +876,7 @@ on conflict (event) do update set status='deprecated', replaced_by=excluded.repl
 -- 其余不在 spec 里的旧名：标记废弃（新库里不会有这些行；老库迁移时生效）
 update event_definitions set status='deprecated'
  where status='active' and event <> all (array[
-   'session_start', 'page_view', 'page_time', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back',
+   'session_start', 'page_view', 'page_time', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back', 'a2hs_suppressed', 'a2hs_ask',
    'analytics_off', 'analytics_on', 'login_open', 'login_send_code', 'login_resend', 'login_verify', 'login_abandon', 'login_lost', 'login_success', 'signup_complete', 'logout', 'account_blocked', 'account_delete', 'account_restore', 'filter_open',
    'filter_reset', 'filter_utr_band', 'filter_type', 'filter_tag', 'filter_radius', 'day_select', 'view_mode', 'loc_suburb_pick', 'location_allow',
    'map_day', 'map_cluster_open', 'game_select', 'game_view', 'women_lock_view', 'game_create_start', 'game_create_submit', 'game_edit',
@@ -2187,6 +2189,9 @@ returns table(step int, name text, people bigint) language sql stable security d
   s4 as (select * from s3 where user_id in (select user_id from sessions where standalone and started_at > now() - interval '7 days'))
   select 1, '在手机浏览器里用过', (select count(*) from s1) union all select 2, '打开过添加引导', (select count(*) from s2)
   union all select 3, '已添加到主屏幕', (select count(*) from s3) union all select 4, '最近 7 天还从主屏幕打开', (select count(*) from s4)
+  -- 旁支（不是漏斗里的下一步，可能比第 4 步多）：被新提示策略挡下的人 / 被问过「桌面上已经有了吗」的人（#808 PR D）
+  union all select 5, '（旁支）提示被策略挡下', (select count(distinct user_id) from events where event='a2hs_suppressed' and user_id is not null and occurred_at >= p_from and occurred_at < p_to)
+  union all select 6, '（旁支）被问「桌面上已经有了吗」', (select count(distinct user_id) from events where event='a2hs_ask' and user_id is not null and occurred_at >= p_from and occurred_at < p_to)
 $$;
 
 -- 微信 / 小红书里的球友去哪了（任意区间）：按登录后的用户 ID 串起不同环境
@@ -8733,3 +8738,4 @@ grant execute on function admin_venue_alias_add(uuid, text, text), admin_venue_a
 
 insert into schema_migrations(version) values ('20261203_admin_venue_alias') on conflict do nothing;
 insert into schema_migrations(version) values ('20261202_login_lost_event') on conflict do nothing;
+insert into schema_migrations(version) values ('20261203_a2hs_events') on conflict do nothing;
