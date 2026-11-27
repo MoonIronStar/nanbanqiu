@@ -625,7 +625,9 @@ function App(el,init){
   let hi=0;const showHint=o=>{S.hq=o;S.hintAt=Date.now();if(hint.textContent===o.t)return;hint.classList.add('out');setTimeout(()=>{hint.textContent=S.hq.t;hint.classList.remove('out')},300)};
   S.hq=hintsFor()[0];hint.textContent=S.hq.t;S.rehint=()=>{hi=0;showHint(hintsFor()[0])};
   setInterval(()=>{if(inp.value||AE()===inp||S.lpOn||S.cmp||Date.now()-(S.hintAt||0)<CFG.settings.hint_hold*1000-200||!el.getClientRects().length)return;const L=hintsFor();showHint(L[++hi%L.length])},CFG.settings.hint_every*1000);
-  el.addEventListener('input',e=>{if(e.target.matches('[data-cq]')){const b=$('.pick .pk-b');if(b&&S.cmp)b.innerHTML=pkBody(S.cmp,e.target.value)}if(e.target.matches('[data-tq]')){const tl=$('.csh-p .tl');if(tl)tl.innerHTML=tRows(e.target.value.trim().replace(/^#+/,''))}});
+  // 输入法：拼音没确认（e.isComposing）不搜；compositionend 时补搜一次（Chromium 最后一次 input 仍带 isComposing，先于 compositionend）。场边是独立 shadow bundle，用不了 0156，这里手写同一规则
+  const qin=e=>{if(e.type==='input'&&e.isComposing)return;if(e.target.matches('[data-cq]')){const b=$('.pick .pk-b');if(b&&S.cmp)b.innerHTML=pkBody(S.cmp,e.target.value)}if(e.target.matches('[data-tq]')){const tl=$('.csh-p .tl');if(tl)tl.innerHTML=tRows(e.target.value.trim().replace(/^#+/,''))}};
+  el.addEventListener('input',qin);el.addEventListener('compositionend',qin);
   el.addEventListener('click',e=>{if(S.lpOn&&!e.target.closest('.lp,[data-place]'))closeLp()},true);
   if(S.lpDemo)setTimeout(openLp,900);
   if(S.qDemo)setTimeout(()=>{S.hq=HQ(S.T.ootd.ask,'ootd');hint.textContent=S.hq.t;S.qhq=S.hq;S.qtp='ootd';drawQ();el.classList.add('qing');inp.value='第一次穿网球裙上场，有点紧张';drawComposer()},700);

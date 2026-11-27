@@ -56,7 +56,7 @@ function sbAuthMake(cfg,io){
         const r=cur.own?await own('/api/session/refresh',{refresh_token:cur.refresh_token}):await call('/auth/v1/token?grant_type=refresh_token',{refresh_token:cur.refresh_token});
         if(r.ok&&r.data&&r.data.access_token)return keep(r.data,cur);
         // 只有服务端明确说令牌无效（400 / 401 / 403）才清掉登录；断网、限流（429）、服务端临时出错（5xx）都保留，下次再试
-        if(r.status===400||r.status===401||r.status===403){del(K);return null}
+        if(r.status===400||r.status===401||r.status===403){del(K);try{io.onLost&&io.onLost('revoked')}catch(_){}return null}   // onLost：登录被服务端撤销（#732 2-5 login_lost），只通知、不影响结果
         return cur.expires_at>io.now()/1000?cur:null};
       const alive=()=>{const c=rd(K);return c&&c.expires_at>io.now()/1000?c:null};
       inflight=(async()=>{
@@ -87,7 +87,21 @@ function nbqLoginLock(fn){
     clearTimeout(w);let t;try{const v=await Promise.race([fn(),new Promise(r=>{t=setTimeout(()=>r(undefined),20000)})]);
       await new Promise(r=>setTimeout(r,150));return v}   // 写完后再多持锁 150ms：不同标签（不同进程）的 localStorage 同步有延迟，立刻放锁的话，下一个标签进锁重读可能还读到旧令牌（11-27 真浏览器两标签实测出现过）
     finally{clearTimeout(t)}}).catch(()=>{clearTimeout(w);return undefined})}
-const SBA=sbAuthMake(SB_CFG,{fetch:(u,o)=>fetch(u,o),now:()=>Date.now(),get lock(){return nbqLoginSafe()?nbqLoginLock:undefined},
+// 登录丢失事件 login_lost（#732 2-5）：只在 NBQ_LOGINSAFE_ON 开着的设备上采，**只记原因码，不带账号标识**；不改任何登录行为。
+//   标记键 nbq_had_session（「这台设备曾有过会话」）：看到有效登录就写；主动退出（sbaLogout）清掉；丢失被记过一次也清掉，不重复记。
+//   原因码：revoked（刷新被服务端拒，含多标签重放撤销）· parse（nbq_sb 在但读不了）· partial_clear（标记在、nbq_sb 没了、别的 nbq_ 键还在）。
+//   测不到：整库 localStorage 被清（标记同时没了）——只能靠 2-9 探针与主屏安装率间接看
+const NBQ_HAD='nbq_had_session';
+function nbqLossOn(){try{return typeof NBQ_LOGINSAFE_ON!=='undefined'&&NBQ_LOGINSAFE_ON===true}catch(_){return false}}
+function nbqLossTrack(reason){if(!nbqLossOn())return;try{localStorage.removeItem(NBQ_HAD)}catch(_){}try{if(typeof track==='function')track('login_lost',{reason})}catch(_){}}
+function nbqLossCheck(){if(!nbqLossOn())return;try{
+  const raw=localStorage.getItem('nbq_sb');let ok=false;
+  if(raw!=null){try{const s=JSON.parse(raw);ok=!!(s&&s.refresh_token)}catch(_){ok=false}}
+  if(ok){localStorage.setItem(NBQ_HAD,'1');return}
+  if(localStorage.getItem(NBQ_HAD)!=='1')return;
+  if(raw!=null)nbqLossTrack('parse');
+  else if(Object.keys(localStorage).some(k=>/^nbq_/.test(k)&&k!==NBQ_HAD&&!/^nbq_ff_/.test(k)))nbqLossTrack('partial_clear')}catch(_){}}
+const SBA=sbAuthMake(SB_CFG,{fetch:(u,o)=>fetch(u,o),now:()=>Date.now(),get lock(){return nbqLoginSafe()?nbqLoginLock:undefined},onLost:r=>nbqLossTrack(r),
   store:{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v),del:k=>localStorage.removeItem(k)}});
 let SBA_BUSY=false;
 const sbaMsg=c=>SB_TXT[c]||apiErrText(c);
@@ -115,7 +129,7 @@ function sbaOtpDone(code){
     const nx=AUTH.next;AUTH.next=null;typeof closeSheet==='function'?closeSheet():closeModal();render();if(nx)setTimeout(nx,380)})}
 // 资料填完后记下，下次直接进（接真后端后这份资料由数据库给）
 function sbaSaveProf(){const s=SBA.on()&&SBA.session();if(s&&ME)SBA.setProf(s.uid,ME)}
-function sbaLogout(){if(typeof hoClear==='function')hoClear();if(typeof nbqSnapClear==='function')nbqSnapClear();NBQ_STALE=false;if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqPushOff();if(SBA.on())SBA.logout();if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqBoot()}   // 真实模式：清掉我的数据，重新读公开球局
+function sbaLogout(){try{localStorage.removeItem(NBQ_HAD)}catch(_){}if(typeof hoClear==='function')hoClear();if(typeof nbqSnapClear==='function')nbqSnapClear();NBQ_STALE=false;if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqPushOff();if(SBA.on())SBA.logout();if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqBoot()}   // 真实模式：清掉我的数据，重新读公开球局
 let SBA_TRY=0;
 // 打开页面：有登录态又有资料 → 自动登录；碰上网络没准备好（手机从后台冷启动常见）会重试，页面重新可见 / 网络恢复时也再试
 // 本机有登录记录、正在把「我」读回来：页面右上角先画占位，不要闪一下「登录」（11-03）。读完、没有登录记录、或重试用完就不再等
@@ -143,4 +157,4 @@ function sbaRestore(){if(!SBA.on()||(ME&&!NBQ_STALE))return;if(sbaHandoff()||SBA
 function sbaWake(){if(!ME&&SBA.on()&&(SBA.session()||SBA_HO)){SBA_TRY=0;sbaRestore()}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sbaWake()});
 window.addEventListener('online',sbaWake);window.addEventListener('pageshow',sbaWake);
-setTimeout(sbaRestore,0);
+setTimeout(nbqLossCheck,0);setTimeout(sbaRestore,0);
