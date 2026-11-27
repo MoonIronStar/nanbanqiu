@@ -33,6 +33,10 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       // 真点一下「使用当前位置」
       await pg.evaluate(() => { openCreate(); NG.search = true; drawCreate() }); await wait(300);
       const hasBtn = await pg.evaluate(() => !!document.querySelector('[data-ng="vpLocate"]')); T(N + ' 界面里有「使用当前位置」', hasBtn);
+      if (name === 'pwa' && mode === 'grant') {   // 键盘定位（11-27 真机；和真机同序：先聚焦，键盘随后才弹出，.kb 会收起没有焦点的 .kbhide）：搜索框获得焦点后，页面要把它顶到键盘上方可见处。键盘是模拟的（.kb + --vvh 508px），真机仍要看
+        const kb = await pg.evaluate(() => new Promise(r => { const d = document.querySelector('.device'); const q = document.getElementById('ngQ'); q.focus(); d.classList.add('kb'); d.style.setProperty('--vvh', '508px'); setTimeout(() => { const b = q.getBoundingClientRect(); r({ bottom: Math.round(b.bottom), top: Math.round(b.top), vvh: 508, focused: document.activeElement === q }); d.classList.remove('kb'); d.style.removeProperty('--vvh') }, 800) }));
+        T(N + ' 键盘弹出后：场地搜索框在键盘上方可见（不被挡住）', kb.focused && kb.top >= 0 && kb.bottom <= kb.vvh, kb);
+      }
       if (hasBtn) { await pg.evaluate(() => document.querySelector('[data-ng="vpLocate"]').click()); await wait(400) }
       const after = await pg.evaluate(() => ({ geo: window.__geo, src: LOC.source, label: LOC.label, dom: (document.querySelector('.vp-list') || {}).textContent || '', sec: [...document.querySelectorAll('.vp-sec')].map(e => e.textContent) }));
       T(N + ' 点了会请求定位', after.geo === 1, after);
