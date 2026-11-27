@@ -198,6 +198,7 @@ add('frontend', 'frontend/venue_pick', ['node', '-r', PRELOAD, path.join(HERE, '
 add('frontend', 'frontend/invite_form', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/invite_form.js')], { pass: [/invite_form: \d+ passed, 0 failed/], timeout: 300 });   // 约 TA 表单：滚动不跳、发送条固定、说一句快捷短语
 add('frontend', 'frontend/input_visible', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/input_visible.js')], { pass: [/input_visible: \d+ passed, 0 failed/], timeout: 300 });   // 键盘弹出时每个弹层输入框都看得见、点得到
 add('frontend', 'frontend/side_empty', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_empty.js')], { pass: [/side_empty: \d+ passed, 0 failed/], timeout: 300 });   // 场边首页空状态：不重复「今日推荐」卡、邀请居中、对比度
+add('frontend', 'frontend/side_transition', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_transition.js')], { pass: [/side_transition: \d+ passed, 0 failed/], timeout: 300 });   // 场边首页空 ↔ 有内容的过渡：点胶囊 / 最后一条消失 / 发布被拒回滚（11-27）
 add('frontend', 'frontend/paper_consistency', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/paper_consistency.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 默认印色纸白：各处真实渲染像素一致
 add('frontend', 'frontend/side_scroll', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_scroll.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 场边整页上移 / 卡顿回归
 add('frontend', 'frontend/side_notif', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_notif.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 第八批 F2 场边通知 + 埋点
