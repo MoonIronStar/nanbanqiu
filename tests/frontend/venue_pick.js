@@ -40,6 +40,13 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       if (name === 'pwa') {   // iOS：悬停样式没套 @media (hover:hover) 时，第一下点击只触发「悬停」、不触发点击，要点第二下才选中（11-27 真机：选球场后默认的还亮着）
         const bad = await pg.evaluate(() => { const out = []; const walk = (rules, inHover) => { for (const r of rules) { if (r.cssRules && r.media) walk(r.cssRules, inHover || /hover:\s*hover/.test(r.media.mediaText)); else if (r.selectorText && !inHover && /(\.vp-row|\.iv-slots)[^,{]*:hover/.test(r.selectorText)) out.push(r.selectorText) } }; for (const sh of document.styleSheets) { try { walk(sh.cssRules, false) } catch (e) { } } return out });
         T(N + ' 选球场的行 / 时间格：悬停样式只在支持悬停的设备上生效（否则 iOS 要点两下）', bad.length === 0, bad) }
+      if (name === 'pwa' && mode === 'grant') {   // 11-27 真机：键盘开着点结果，第一下只把键盘收了、布局一动，点击落空，选不中。模拟：手指一按下就把列表整体挪 200px（相当于键盘收起、页面重排），再抬手
+        await pg.evaluate(() => { NG.q = 'ntc'; NG.search = true; drawCreate(); window.__shift = () => { const r = document.getElementById('ngRes'); r.style.marginTop = '200px' }; document.addEventListener('touchstart', window.__shift, { once: true, passive: true }) }); await wait(300);
+        const pt = await pg.evaluate(() => { const e = document.querySelector('#ngRes .vp-row'); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, id: e.dataset.v } });
+        await pg.touchscreen.tap(pt.x, pt.y); await wait(500);
+        const got = await pg.evaluate(() => ({ venue: NG.venue_id, search: NG.search }));
+        T(N + ' 按下后布局被挪动（键盘收起）也能选中第一行', got.venue === pt.id && got.search === false, { pt, got });
+        await pg.evaluate(() => { const r = document.getElementById('ngRes'); if (r) r.style.marginTop = ''; NG.q = ''; NG.venue_id = Object.values(VEN)[0].id; NG.search = true; drawCreate() }); await wait(200) }
       if (name === 'pwa') { const chip = await pg.evaluate(() => { const id = Object.values(VEN).find(v => v.short === 'NTC').id; NG.venue_id = id; NG.search = false; drawCreate(); const on = document.querySelector('#sheet .iv-chips .on'); return on ? on.textContent : null }); T(N + ' 选中 NTC 后，已选那一格显示官方全名', /^National Tennis Centre \(Tennis World\)/.test(chip || ''), chip); await pg.evaluate(() => { NG.search = true; drawCreate() }) }
       if (hasBtn) { await pg.evaluate(() => document.querySelector('[data-ng="vpLocate"]').click()); await wait(400) }
       const after = await pg.evaluate(() => ({ geo: window.__geo, src: LOC.source, label: LOC.label, dom: (document.querySelector('.vp-list') || {}).textContent || '', sec: [...document.querySelectorAll('.vp-sec')].map(e => e.textContent) }));
