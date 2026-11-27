@@ -257,7 +257,8 @@ function nbqSnapClear(){try{localStorage.removeItem(NBQ_SNAP_K)}catch(e){}}
 function nbqSnapLoad(){try{const s=SBA.on()&&SBA.session();const t=localStorage.getItem(NBQ_SNAP_K);if(!t)return false;
   const o=JSON.parse(t,nbqSetR);if(!s||!o||o.v!==NBQ_SNAP_V||o.uid!==s.uid||Date.now()-o.at>NBQ_SNAP_AGE||!o.r||!o.r.users||!o.r.users[o.r.me]){nbqSnapClear();return false}
   const r=Object.assign({ok:true,registered:true,venues:[],games:[],parts:[]},o.r);r.venues=r.venues.map(v=>v);
-  if(!nbqApply(r)){nbqSnapClear();return false}
+  NBQ_STALE=true;   // 先标旧数据：nbqApply 里「读到最新才做」的动作（如 a2hs confirm）靠它判断
+  if(!nbqApply(r)){NBQ_STALE=false;nbqSnapClear();return false}
   if(Array.isArray(o.notifs))NOTIFS.splice(0,NOTIFS.length,...o.notifs);NBQ_STALE=true;return true}catch(e){nbqSnapClear();nbqClear();return false}}
 // 快照画出来之后发现登录其实已失效 / 退出：回到未登录
 function nbqSnapDrop(){nbqSnapClear();if(NBQ_STALE){NBQ_STALE=false;nbqClear();if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqBoot()}}

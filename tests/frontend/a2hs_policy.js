@@ -86,12 +86,13 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     setEnv('safari'); ME.analytics_opt_out = true; ME.a2hs = null; a2pConfirmInApp(); await wait(); r.safari = calls.length;           // 不在图标里：不发
     setEnv('pwa'); mode = 'bad'; a2pConfirmInApp(); await wait(); r.fail1 = calls.length; r.flagAfterFail = localStorage.getItem('nbq_a2hs_cf');   // 失败：不记标记
     mode = 'throw'; a2pConfirmInApp(); await wait(); r.fail2 = calls.length;
-    mode = 'ok'; a2pConfirmInApp(); a2pConfirmInApp(); await wait(); r.ok = calls.length; r.flag = localStorage.getItem('nbq_a2hs_cf'); r.me = ME.a2hs && ME.a2hs.confirmed;   // 同时两次只发一个
+    mode = 'ok'; a2pConfirmInApp(); a2pConfirmInApp(); await wait(); r.ok = calls.length; r.flag = localStorage.getItem('nbq_a2hs_cf'); r.uid = String(ME.id); r.me = ME.a2hs && ME.a2hs.confirmed;   // 同时两次只发一个
     ME.a2hs = null; a2pConfirmInApp(); await wait(); r.again = calls.length;                  // 本机已成功过：不再发
     localStorage.removeItem('nbq_a2hs_cf'); ME.a2hs = { confirmed: true }; a2pConfirmInApp(); await wait(); r.srv = calls.length;      // 服务器已 true：不发
+    ME.id = 'other-user'; ME.a2hs = null; a2pConfirmInApp(); await wait(); r.other = calls.length; ME.id = r.uid;      // 同一台设备换个账号：照发
     r.ev = calls.every(c => c[0] === '/api/me/a2hs' && c[1] === 'confirm'); r.opt = ME.analytics_opt_out; return r }, [prep.toString()]);
   T('⑨ 图标里登录后发 confirm：Safari 不发；失败不记标记、下次再试；成功只发一次且 opt-out 账号照发；已 confirmed / 本机已成功不再发',
-    o.safari === 0 && o.fail1 === 1 && o.flagAfterFail === null && o.fail2 === 2 && o.ok === 3 && o.flag === '1' && o.me === true && o.again === 3 && o.srv === 3 && o.ev && o.opt === true, o);
+    o.safari === 0 && o.fail1 === 1 && o.flagAfterFail === null && o.fail2 === 2 && o.ok === 3 && o.flag === o.uid && o.me === true && o.again === 3 && o.srv === 3 && o.other === 4 && o.ev && o.opt === true, o);
   // 安卓：装好 → 记 ask_yes（开关开才记）
   await s.ctx.close(); s = await mk(true);
   o = await s.pg.evaluate(() => { localStorage.removeItem('nbq_a2hs_v2'); localStorage.removeItem('nbq_a2hs_ok'); a2pAndroidInstalled(); const f = JSON.parse(localStorage.getItem('nbq_a2hs_v2') || 'null'); return { f, d: f && f.claim_ttl_days } }, []);
