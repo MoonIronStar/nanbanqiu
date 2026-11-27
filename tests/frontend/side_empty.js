@@ -30,6 +30,10 @@ const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) +
       T(`${N}：计数是 0，小圆点不闪绿（.quiet）`, m.quiet);
       await pg.evaluate(() => document.querySelector('#sbHost').shadowRoot.querySelector('[data-esay]:not([data-esay="pic"])').click()); await pg.settle(700);
       T(`${N}：点「说一句」进写页`, await pg.evaluate(() => document.querySelector('#sbHost').shadowRoot.querySelector('.compose').getBoundingClientRect().top < 300));
+      // ⑥ 11-27 用户真机：一条都没有时发了第一条，上面还停着话题邀请（说一句 / 发照片），应该变成有内容的列表
+      await pg.fill('#sbHost >> [data-ctext]', '第一条动态'); await pg.click('#sbHost >> .compose [data-cgo]'); await pg.settle(1500);
+      const a = await pg.evaluate(() => { const r = document.querySelector('#sbHost').shadowRoot, l = r.querySelector('[data-s=home]'); return { emp: l.classList.contains('emp'), sbe: r.querySelectorAll('.sbe').length, empty: r.querySelectorAll('[data-s=home] .empty').length, mine: [...r.querySelectorAll('[data-s=home] [data-ln]')].some(n => /第一条动态/.test(n.textContent)) } });
+      T(`${N}：发出第一条后，空状态邀请消失、列表居中样式去掉、新动态在列表里`, !a.emp && a.sbe === 0 && a.empty === 0 && a.mine, a);
     } else {
       T(`${N}：话题卡照旧在列表里、不是空状态布局`, m.itc === 1 && m.tpc >= 1 && !m.emp && !m.sbe && m.posts >= 2, m);
       T(`${N}：有帖子时计数小圆点照常（不是 .quiet）`, !m.quiet, m);
