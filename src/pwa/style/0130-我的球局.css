@@ -32,7 +32,7 @@
 .pv{position:relative;height:520px;overflow:hidden}
 .pv-body{pointer-events:none;user-select:none;-webkit-user-select:none}
 .pv .tmon{position:static}
-.pv-cta{position:absolute;inset:36px 0 0;display:flex;align-items:flex-start;justify-content:center;padding:28px 16px 0;background:linear-gradient(rgba(242,244,242,0),rgba(242,244,242,.88) 22%,var(--bg) 48%)}
+.pv-cta{position:absolute;inset:90px 0 0;display:flex;align-items:flex-start;justify-content:center;padding:48px 16px 0;background:linear-gradient(rgba(242,244,242,0),rgba(242,244,242,.88) 30%,var(--bg) 62%)}
 .pv-card,.lgc{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;color:var(--mut);font-size:14px}
 .pv-card{width:100%;max-width:340px;padding:26px 24px 24px;border-radius:28px;background:rgba(255,255,255,.82);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);border:1px solid rgba(255,255,255,.9);box-shadow:0 10px 30px rgba(0,0,0,.18)}
 .lgc{padding:56px 20px 24px}

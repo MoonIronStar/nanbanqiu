@@ -111,7 +111,7 @@ function renderMine(){
     +(past.length>UI.pastShown?`<div class="sentinel" id="sentinel">更早的球局 · 还有 ${past.length-UI.pastShown} 场</div>`:past.length?`<div class="sentinel" style="border:0">已经到底了 · 共 ${past.length} 场</div>`:'')+commHTML();
   const s=$('#sentinel');if(s&&'IntersectionObserver'in window){const io=new IntersectionObserver(es=>{if(es[0].isIntersecting){io.disconnect();UI.pastShown+=20;renderMine()}},{root:$('#scr-mine'),rootMargin:'300px'});io.observe(s)}
 }
-const loginCTA=(t,ic='i-cal',card)=>`<div class="${card?'pv-card':'empty lgc'}"><span class="pv-ic"><svg width="30" height="30"><use href="#${ic}"/></svg></span><b>${t}</b>手机号验证码登录，30 秒完成<button class="sbtn p" data-a="login">登录 / 注册</button></div>`;
+const loginCTA=(t,ic='i-cal',card)=>`<div class="${card?'pv-card':'empty lgc'}"><span class="pv-ic"><svg width="30" height="30"><use href="#${ic}"/></svg></span><b>${t}</b><button class="sbtn p" data-a="login">登录 / 注册</button></div>`;
 
 /* ---------- 通知 ---------- */
 function pushCardHTML(){if(PUSH.enabled)return'';
