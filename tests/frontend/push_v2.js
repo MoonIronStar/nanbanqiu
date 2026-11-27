@@ -46,6 +46,10 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T(`开关${L}：被别的弹层挡住${flag ? '：不算问过，15 秒后重试' : '：丢掉（旧行为）'}`, flag ? blk.asked === null && blk.timer && blk.sheet : blk.asked === null && !blk.timer && blk.sheet, blk);
     const rt = await pg.evaluate(() => { PN_RT = 0; PN_RT_T = null; const r = []; const st = window.setTimeout; window.setTimeout = function (f, ms) { if (ms === 15000) r.push(1); return st.call(this, () => { }, 0) }; for (let i = 0; i < 9; i++) { PN_RT_T = null; pnRetry() } window.setTimeout = st; PN_RT_T = null; closeSheet(); return r.length });
     T(`开关${L}：重试最多 6 次，不会一直挂着`, rt === 6, rt);
+    // 正在输入时不弹（新版：不算问过、稍后重试；旧版不管）
+    await pg.evaluate(() => { closeSheet(); document.querySelector('#sheet').classList.remove('show'); localStorage.removeItem('nbq_push_ask'); localStorage.removeItem('nbq_push_asked'); const i = document.createElement('input'); i.id = 'tmpIn'; document.body.appendChild(i); i.focus() }); await pg.settle(300);
+    const ty = await pg.evaluate(() => { PN_RT = 0; PN_RT_T = null; pnAfterLogin(); const r = { asked: localStorage.getItem('nbq_push_asked'), shown: !!document.querySelector('#sheet.show [data-a="enablePush"]'), timer: !!PN_RT_T }; PN_RT_T = null; document.getElementById('tmpIn').remove(); document.querySelector('#sheet').classList.remove('show'); return r });
+    T(`开关${L}：正在输入时${flag ? '不弹、不算问过、稍后重试' : '（旧行为，不检查）'}`, flag ? !ty.shown && ty.asked === null && ty.timer : true, ty);
     // 被拒指引：从系统设置回来，权限已是「允许」→ 自动接着开（新版）；旧版要自己点「我已打开」
     const dn = await pg.evaluate(async () => { closeSheet(); document.querySelector('#sheet').classList.remove('show'); PUSH.enabled = false; openPushDenied(); await new Promise(r => setTimeout(r, 400)); const g = Object.getOwnPropertyDescriptor(Notification, 'permission'); Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' });
       Object.defineProperty(document, 'visibilityState', { get: () => 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); await new Promise(r => setTimeout(r, 400));

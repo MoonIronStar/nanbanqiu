@@ -158,7 +158,8 @@ let PN_RT=0,PN_RT_T=null;   // 被挡住后的重试：最多 6 次、每次隔 
 function pnRetry(){if(PN_RT_T||PN_RT>=6)return;PN_RT++;PN_RT_T=setTimeout(()=>{PN_RT_T=null;pnAfterLogin()},15000)}
 function pnAfterLogin(){if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME||typeof ENV==='undefined'||ENV!=='pwa'||pushState()!=='ask')return;
   if(!pnAskDue())return;
-  if(document.querySelector('#sheet.show,.sheet.show')||(typeof UI!=='undefined'&&UI.detail)){if(pnV2())pnRetry();return}   // 正在看别的：不打断（新引导：稍后再来）
+  const typing=(()=>{const e=document.activeElement;return!!e&&(/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName)||e.isContentEditable)})();   // 正在打字 / 看聊天：启动后 5 秒的自动询问不能打断（同 hoStaleReload 的判断，#304）
+  if(document.querySelector('#sheet.show,.sheet.show')||(typeof UI!=='undefined'&&UI.detail)||(pnV2()&&(typing||document.querySelector('.cxsheet,.cx-web .cx-r')))){if(pnV2())pnRetry();return}   // 正在看别的：不打断（新引导：稍后再来）
   if(!pnAskMark())return;
   window.PUSH_FROM='login';
   if(pnV2()){openSheet(`<div class="a2v"><h2 class="a2v-t sm">有人回复，马上知道</h2>${pnSampleHTML()}</div>
