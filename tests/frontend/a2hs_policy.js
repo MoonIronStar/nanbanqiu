@@ -11,7 +11,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const mk = async (flag, build) => {   // 构建号由部署时写进页面（<meta name="nbq-build">），这里手工写一个
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });   // 演示数据只在非 iPhone UA 下加载（和 a2hs_entries 一样）
-    await ctx.addInitScript(f => { try { localStorage.setItem('nbq_ff_a2hs2', '1'); if (f) localStorage.setItem('nbq_ff_a2hs_policy', '1') } catch (_) { } }, flag);
+    await ctx.addInitScript(f => { window.AN_LOG = []; try { localStorage.setItem('nbq_ff_a2hs2', '1'); if (f) localStorage.setItem('nbq_ff_a2hs_policy', '1') } catch (_) { } }, flag);
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html'), 'utf8').replace('</head>', `<meta name="nbq-build" content="${build || 'b1'}"></head>`) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
@@ -145,6 +145,23 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     ME.a2hs = null; openSettings(); r.before = /已添加/.test(document.querySelector('#sheet').textContent); await new Promise(z => setTimeout(z, 80));
     r.after = /已添加/.test(document.querySelector('#sheet').textContent); r.n = n; openSettings(); await new Promise(z => setTimeout(z, 50)); r.n2 = n; return r }, [prep.toString()]);
   T('⑩ Safari 里开设置：强制重读一次，读到 confirmed 后面板变「已添加」；已 confirmed 不再读', o.before === false && o.after === true && o.n === 1 && o.n2 === 1, o);
+  await s.ctx.close();
+
+  // ⑪ 可观测（#808 D）：被策略挡下记 a2hs_suppressed，每会话每「入口 + 原因」一次；放行 / 图标里 / 开关关不记；自述屏出现记 a2hs_ask 一次
+  s = await mk(true);
+  o = await s.pg.evaluate(async ([prep]) => { eval('(' + prep + ')')(); localStorage.removeItem('nbq_a2hs_ok'); localStorage.removeItem('nbq_a2hs_v2'); const r = {}; const ev = n => AN.pre.concat(window.AN_LOG).filter(e => e.ev === n);
+    pushNudgeHTML('game'); r.s0 = ev('a2hs_suppressed').length;                       // 放行：不记
+    pushNudgeHTML('game'); pushCardHTML(); pushCardHTML();                              // 通知页卡片被会话预算挡掉，重画两次只记一次
+    r.s1 = ev('a2hs_suppressed').map(e => e.props); r.noEntry = ev('a2hs_suppressed').every(e => e.props.entry && e.props.reason);
+    a2pDecide('settings'); a2pAdded(); r.s2 = ev('a2hs_suppressed').length;           // 显式入口 / 只读判断：不记
+    a2pEvent('claim'); A2P.grant = {}; a2pAllow('gate'); A2P.grant = {}; a2pAllow('gate'); a2pAllow('notif'); r.s3 = ev('a2hs_suppressed').map(e => e.props.entry + ':' + e.props.reason);
+    const o1 = A2P.grant; A2P.grant = {}; localStorage.setItem('nbq_a2hs_v2', JSON.stringify({ claimed_at: Date.now() - 400 * 864e5, claim_ttl_days: 180 })); a2pAllow('settings'); r.ask = ev('a2hs_ask').length; a2pAllow('settings'); r.ask2 = ev('a2hs_ask').length; r.askProps = (ev('a2hs_ask')[0] || {}).props; return r }, [prep.toString()]);
+  T('⑪ 被挡下记 a2hs_suppressed(entry,reason)：放行不记，同入口同原因只记一次，显式入口 / 只读判断不记', o.s0 === 0 && o.s1.length === 1 && o.s1[0].entry === 'notif' && o.s1[0].reason === 'session_budget' && o.noEntry && o.s2 === 1, o);
+  T('⑪ 换原因（已自述已添加）再挡：另记一条，同原因不重复', o.s3.length === 3 && o.s3[1] === 'gate:claimed' && o.s3[2] === 'notif:claimed', o);
+  T('⑪ 自述过期出「桌面上已经有了吗」屏：记 a2hs_ask 一次（带入口）', o.ask === 1 && o.ask2 === 1 && o.askProps && o.askProps.entry === 'settings', o);
+  await s.ctx.close(); s = await mk(false);
+  o = await s.pg.evaluate(async ([prep]) => { eval('(' + prep + ')')(); pushNudgeHTML('game'); pushCardHTML(); a2pLater(); return AN.pre.concat(window.AN_LOG).filter(e => /^a2hs_(suppressed|ask)$/.test(e.ev)).length }, [prep.toString()]);
+  T('⑪ 开关关：不记 a2hs_suppressed / a2hs_ask', o === 0, o);
   await s.ctx.close();
 
   console.log(`a2hs_policy: ${pass} 通过, ${fail} 失败`); await b.close(); process.exit(fail ? 1 : 0)
