@@ -2,7 +2,7 @@
 // ① 静态：pr_merge.sh 执行到的 tools/ 脚本（含它们 import 的本地模块）都在 GATE 名单里——以后加检查忘了加名单就红
 // ② 行为：临时仓库里，工作区改过闸门脚本 → 直接拒绝、不碰 GitHub；和 main 一致 → 过了自检往下走
 // 用法：node tests/unit/merge_gate_integrity.mjs [仓库根目录]
-import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawnSync, execFileSync } from 'child_process'; import { fileURLToPath } from 'url';
+import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawn, spawnSync, execFileSync } from 'child_process'; import { fileURLToPath } from 'url';
 const ROOT = process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (!ok && x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 const SRC = fs.readFileSync(path.join(ROOT, 'tools/pr_merge.sh'), 'utf8');
@@ -25,10 +25,19 @@ fs.mkdirSync(path.join(repo, 'tools'), { recursive: true }); fs.mkdirSync(path.j
 for (const f of GATE) { const s = path.join(ROOT, f); fs.mkdirSync(path.dirname(path.join(repo, f)), { recursive: true }); fs.writeFileSync(path.join(repo, f), fs.existsSync(s) ? fs.readFileSync(s) : '') }
 fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\ncase "$*" in *"repos/SMG562/nanbanqiu/pulls/9 "*|*"pulls/9 --jq"*) echo "open main feat 0000000000000000000000000000000000000000 false SMG562/nanbanqiu";; *) exit 1;; esac\n', { mode: 0o755 });
 execFileSync('git', ['init', '-q', '--bare', bare], { env }); git('init', '-q', '-b', 'main'); git('add', '-A'); git('commit', '-qm', 'base'); git('remote', 'add', 'origin', bare); git('push', '-q', 'origin', 'main'); git('fetch', '-q', 'origin');
-const go = () => spawnSync('bash', ['tools/pr_merge.sh', '9', '--check'], { cwd: repo, env: { ...env, PATH: bin + ':' + process.env.PATH }, encoding: 'utf8', timeout: 30e3 });
+const go = (x = {}) => spawnSync('bash', ['tools/pr_merge.sh', '9', '--check'], { cwd: repo, env: { ...env, PATH: bin + ':' + process.env.PATH, NBQ_HOLD_BASE: 'http://127.0.0.1:1', NBQ_HOLD_OVERRIDE: '', ...x }, encoding: 'utf8', timeout: 30e3 });   // 默认连不上暂停标记接口 = 不拦，测试不依赖真网络
 fs.appendFileSync(path.join(repo, 'tools/review_carry.mjs'), '\n// 放宽\n');
 let r = go(); T('工作区改了闸门脚本（没提交）→ 拒绝，退出码 2，点名文件', r.status === 2 && /review_carry\.mjs/.test(r.stdout) && /checkout --detach origin\/main/.test(r.stdout), r.stdout + r.stderr);
 git('commit', '-qam', 'weaken'); r = go(); T('分支上提交了闸门改动 → 同样拒绝', r.status === 2 && /和 origin\/main 不一致/.test(r.stdout), r.stdout);
 git('reset', '-q', '--hard', 'origin/main'); r = go(); T('和 main 一致 → 自检通过、继续往下核对', !/和 origin\/main 不一致/.test(r.stdout) && /PR #9 打开着/.test(r.stdout) && /快进|main 前进了/.test(r.stdout), r.stdout + r.stderr);
+// 发布暂停标记（ADR 0016 修订 2）：pr_merge 在子进程里起一个假的 /api/switches（本进程用 spawnSync，服务器必须在别的进程）
+{ const holdSrv = spawn(process.execPath, ['-e', "const s=require('http').createServer((q,r)=>{r.setHeader('content-type','application/json');r.end(JSON.stringify({switches:process.env.HOLD==='1'?{off_release_hold:true}:{}}))});s.listen(0,'127.0.0.1',()=>console.log(s.address().port))"], { env: { ...env, HOLD: '1' } });
+  const port = await new Promise(res => holdSrv.stdout.once('data', d => res(String(d).trim()))), B = `http://127.0.0.1:${port}`;
+  r = go({ NBQ_HOLD_BASE: B }); T('暂停中 → pr_merge 不合并：❌ 点名 off_release_hold 并说明放行办法', /❌ 发布暂停中[^\n]*off_release_hold/.test(r.stdout) && /NBQ_HOLD_OVERRIDE/.test(r.stdout) && /没有合并/.test(r.stdout), r.stdout);
+  r = go({ NBQ_HOLD_BASE: B, NBQ_HOLD_OVERRIDE: '热修 S0 回滚后补文档' }); T('暂停中 + 带原因 → 不因暂停而拦，原因被打印', !/❌ 发布暂停中/.test(r.stdout) && /热修 S0 回滚后补文档/.test(r.stdout), r.stdout);
+  r = go(); T('暂停标记读不到 → 不拦、提示未能核对', !/❌ 发布暂停中/.test(r.stdout) && /未能核对暂停标记/.test(r.stdout), r.stdout);
+  holdSrv.kill(); const off = spawn(process.execPath, ['-e', "const s=require('http').createServer((q,r)=>{r.setHeader('content-type','application/json');r.end('{\"switches\":{}}')});s.listen(0,'127.0.0.1',()=>console.log(s.address().port))"], { env });
+  const p2 = await new Promise(res => off.stdout.once('data', d => res(String(d).trim()))); r = go({ NBQ_HOLD_BASE: `http://127.0.0.1:${p2}` }); off.kill();
+  T('没暂停 → ✅ 发布没有暂停', /✅ 发布没有暂停/.test(r.stdout), r.stdout); }
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`merge_gate_integrity: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
