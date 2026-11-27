@@ -141,7 +141,7 @@ let PN_AUTH=null;
     let seen=false;try{seen=sessionStorage.getItem('nbq_a2hs_first')==='1'}catch(_){}
     if(!seen&&!(typeof a2hsAdded==='function'&&a2hsAdded())&&(typeof a2pGate!=='function'||!a2pOn()||a2pGate('gate'))&&typeof NBQ_NET!=='undefined'&&NBQ_NET&&typeof ENV!=='undefined'&&ENV==='safari'&&typeof a2hsKind==='function'&&a2hsKind()==='ios_safari'){
       PN_AUTH={next,why};
-      if(typeof a2hsV2==='function'&&a2hsV2()){openA2HS(true);UI.sheetBack=gateDismiss;return}   // 新引导的「为什么」屏，下面留「先在浏览器里用」（authAnyway）；hoGuide 和 a2hs_open 埋点都在 openA2HS 里
+      if(typeof a2hsV2==='function'&&a2hsV2()){openA2HS(true);return}   // 新引导：演示屏没有按钮，下滑 / 点遮罩 = 先在浏览器里用（sheetBack 由 a2hsScreen 挂，别在这里覆盖）；hoGuide 和 a2hs_open 埋点都在 openA2HS 里
       openSheet(`<div class="center"><div class="sh-t">先添加到主屏幕，再登录</div><p class="sh-s">浏览器和桌面图标不共用登录，从桌面图标打开后再登录即可。</p></div>
       <button class="btn btn-p" data-a="a2hs">添加到主屏幕</button><div style="height:8px"></div><button class="btn btn-s" data-a="authAnyway">先在浏览器里用</button>`);UI.sheetBack=gateDismiss;return}
     return _oa.call(this,next,why)}}}

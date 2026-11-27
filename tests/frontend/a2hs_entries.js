@@ -63,17 +63,14 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
     const g = await pg.evaluate(() => ({ txt: document.querySelector('#sheet').innerText, any: !!document.querySelector('[data-a="authAnyway"]'), tr: window.__tr.filter(x => x === 'a2hs_open').length, hg: window.__hg, net: !!NBQ_NET, env: ENV }));
     if (flag) {
       T(`⑤ ${L}：登录前拦截换成新引导第一屏（放到桌面 + 有人回复，马上知道），不再是「先添加到主屏幕，再登录」`, g.net && g.env === 'safari' && /有人回复，马上知道/.test(g.txt) && /放到桌面/.test(g.txt) && !/先添加到主屏幕，再登录/.test(g.txt) && !/不共用登录/.test(g.txt), g);
-      T(`⑤ ${L}：下面是「先在浏览器里用」，hoGuide 和 a2hs_open 各一次`, g.any && /先在浏览器里用/.test(g.txt) && g.tr === 1 && g.hg === 1, g);
-      await pg.evaluate(() => document.querySelector('[data-a="authAnyway"]').click()); await pg.settle(500);
-      T(`⑤ ${L}：点「先在浏览器里用」直接进登录（有手机号输入框），同一次打开里不再问`, await pg.evaluate(() => !!document.querySelector('#ph') && !/有人回复，马上知道/.test(document.querySelector('#sheet').innerText) && sessionStorage.getItem('nbq_a2hs_first') === '1'));
+      T(`⑤ ${L}：第一屏没有按钮（没有「先在浏览器里用」「以后再说」「桌面上已经有了」），hoGuide 和 a2hs_open 各一次`, !g.any && !/先在浏览器里用|以后再说|桌面上已经有了/.test(g.txt) && g.tr === 1 && g.hg === 1, g);
+      // 下滑 / 点遮罩 = 「先在浏览器里用」：记一次「以后再说」、记本次不再拦，并且直接接着进登录（用户本来就是要登录）
+      const d0 = await pg.evaluate(() => { const f = (() => { try { return JSON.parse(localStorage.getItem('nbq_a2hs_v2') || '{}') } catch (_) { return {} } })(); return { n: f.dismiss_count || 0, back: typeof UI.sheetBack === 'function' } });
+      await pg.evaluate(() => document.querySelector('#sbg').click()); await pg.settle(600);
+      const d1 = await pg.evaluate(() => { const f = (() => { try { return JSON.parse(localStorage.getItem('nbq_a2hs_v2') || '{}') } catch (_) { return {} } })(); return { n: f.dismiss_count || 0, login: !!document.querySelector('#ph'), guide: !!document.querySelector('.a2d'), first: sessionStorage.getItem('nbq_a2hs_first') } });
+      T(`⑤ ${L}：下滑 / 点遮罩 = 先在浏览器里用：记一次「以后再说」，直接进登录（有手机号输入框），同一次打开里不再问`, d0.back && d1.login && !d1.guide && d1.first === '1' && d1.n >= d0.n, { d0, d1 });
       await pg.evaluate(() => { closeSheet(); openAuth(null) }); await pg.settle(400);
-      T(`⑤ ${L}：同一次打开里再点登录，不再出引导`, await pg.evaluate(() => !/有人回复，马上知道/.test(document.querySelector('#sheet').innerText)));
-      await pg.evaluate(() => { sessionStorage.removeItem('nbq_a2hs_first'); closeSheet(); openAuth(null) }); await pg.settle(500);
-      const d0 = await pg.evaluate(() => { const f = (() => { try { return JSON.parse(localStorage.getItem('nbq_a2hs_v2') || '{}') } catch (_) { return {} } })(); return { n: f.dismiss_count || 0, shown: /有人回复，马上知道/.test(document.querySelector('#sheet').innerText) } });
-      await pg.evaluate(() => document.querySelector('#sbg').click()); await pg.settle(500);
-      await pg.evaluate(() => openAuth(null)); await pg.settle(400);
-      const d1 = await pg.evaluate(() => { const f = (() => { try { return JSON.parse(localStorage.getItem('nbq_a2hs_v2') || '{}') } catch (_) { return {} } })(); return { n: f.dismiss_count || 0, again: /有人回复，马上知道/.test(document.querySelector('#sheet').innerText), first: sessionStorage.getItem('nbq_a2hs_first') } });
-      T(`⑤ ${L}：点遮罩划掉拦截弹层 = 记一次「以后再说」，同一次打开里再点登录不再弹`, d0.shown && d1.first === '1' && !d1.again && d1.n >= d0.n, { d0, d1 });
+      T(`⑤ ${L}：同一次打开里再点登录，不再出引导`, await pg.evaluate(() => !document.querySelector('.a2d')));
     } else {
       T(`⑤ ${L}：登录前拦截仍是旧弹层`, /先添加到主屏幕，再登录/.test(g.txt) && /不共用登录/.test(g.txt) && !/比下载 App 更简单/.test(g.txt), g.txt);
     }
@@ -107,8 +104,8 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
     const cnt = await pg.evaluate(async () => { window.__lt = 0; gateDismiss = function () { window.__lt++; UI.sheetBack = null; closeSheet() }; closeSheet(); document.querySelector('#sheet').classList.remove('show'); sessionStorage.removeItem('nbq_a2hs_first'); localStorage.removeItem('nbq_a2hs_ok');
       openA2HS(true); await new Promise(r => setTimeout(r, 400)); a2hsScreen('go'); await new Promise(r => setTimeout(r, 400)); const r = { hasBack: typeof UI.sheetBack === 'function' };
       document.querySelector('[data-a="a2hsDone"]').click(); await new Promise(r => setTimeout(r, 400)); r.afterDone = window.__lt; r.ok = !!localStorage.getItem('nbq_a2hs_ok');
-      document.querySelector('#sheet').classList.remove('show'); openA2HS(true); await new Promise(r => setTimeout(r, 400)); document.querySelector('#sbg').click(); await new Promise(r => setTimeout(r, 400)); r.afterSwipe = window.__lt; return r });
-    T('⑩ 拦截流程：点「好的」不记「以后再说」（只记自述已添加）；划掉才记一次', cnt.hasBack && cnt.afterDone === 0 && cnt.ok && cnt.afterSwipe === 1, cnt);
+      document.querySelector('#sheet').classList.remove('show'); openA2HS(true); await new Promise(r => setTimeout(r, 400)); a2hsScreen('go'); await new Promise(r => setTimeout(r, 400)); document.querySelector('#sbg').click(); await new Promise(r => setTimeout(r, 400)); r.afterSwipe = window.__lt; return r });
+    T('⑩ 拦截流程：点「好的」不记「以后再说」（只记自述已添加）；在「放好了吗」划掉才记一次', cnt.hasBack && cnt.afterDone === 0 && cnt.ok && cnt.afterSwipe === 1, cnt);
     T('⑩ 没有脚本错误', errs.length === 0, errs); await ctx.close();
   }
 

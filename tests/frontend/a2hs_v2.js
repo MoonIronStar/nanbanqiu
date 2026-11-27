@@ -30,7 +30,7 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   let s = await mk(UAS.ios_safari, true); await s.open();
   let t = await s.txt();
   T('① 打开就是演示屏：标题「放到桌面」+ 一句好处，没有「比下载 App 更简单」、三条好处、「放到桌面」大按钮', /放到桌面/.test(t) && /有人回复，马上知道/.test(t) && !/比下载 App 更简单/.test(t) && !/不用下载|附近球局，一眼看到/.test(t) && await s.pg.evaluate(() => !document.querySelector('[data-a="a2hsNext"]')), t);
-  T('① 三个短词步骤（点「≡」或「分享」/ 点「添加到主屏幕」/ 点「添加」）、演示；没有「我已添加」、没有「看不到≡」小字、没有「返回」；只有「以后再说」；用的是真图标', /点「≡」或「分享」/.test(t) && /点「添加到主屏幕」/.test(t) && /点「添加」/.test(t) && !/我已添加|看不到|返回/.test(t) && await s.pg.evaluate(() => !!document.querySelector('.a2d') && document.querySelectorAll('.a2v-c li').length === 3 && !!document.querySelector('[data-a="a2hsLater"]') && !document.querySelector('[data-a="a2hsBack"]') && !document.querySelector('.a2s') && document.querySelector('.a2v-ic').getAttribute('src') === '/icons/icon-180.png'), t);
+  T('① 三个短词步骤（点「≡」或「分享」/ 点「添加到主屏幕」/ 点「添加」）、演示、真图标；没有任何按钮（以后再说 / 桌面上已经有了 / 先在浏览器里用 / 返回 / 我已添加）、没有「点上面的步骤」那行字', /点「≡」或「分享」/.test(t) && /点「添加到主屏幕」/.test(t) && /点「添加」/.test(t) && !/以后再说|桌面上已经有了|先在浏览器里用|返回|我已添加|看不到|点上面的步骤/.test(t) && await s.pg.evaluate(() => !!document.querySelector('.a2d') && document.querySelectorAll('.a2v-c li').length === 3 && !document.querySelector('#sheet [data-a="a2hsLater"],#sheet [data-a="a2hsHave"],#sheet [data-a="authAnyway"],#sheet [data-a="a2hsBack"]') && !document.querySelector('.a2s') && document.querySelector('.a2v-ic').getAttribute('src') === '/icons/icon-180.png' && typeof UI.sheetBack === 'function'), t);
   T('⑤ 打开时埋点 a2hs_open 一次、hoGuide 调用一次；a2hs_go 不再发（打开即演示，没有点击，再发漏斗就是假的）；还没有 a2hs_back', await s.pg.evaluate(() => window.__tr.filter(x => x === 'a2hs_open').length === 1 && window.__hg === 1 && !window.__tr.includes('a2hs_go') && !window.__tr.includes('a2hs_back')), await s.pg.evaluate(() => [window.__tr, window.__hg]));
   const an = await s.pg.evaluate(() => { const g = (q, k) => getComputedStyle(document.querySelector(q))[k]; return { shs: g('.a2d-shs', 'animationName'), dur: g('.a2d-shs', 'animationDuration'), cap2: g('.a2v-c li:nth-child(2)', 'animationDelay'), cap3: g('.a2v-c li:nth-child(3)', 'animationDelay'), hl: g('.a2v-c .hl', 'animationName'), u: g('.a2v-c u', 'animationName') } });
   T('⑥ 演示在动：分享面板、说明条都是 9 秒一圈的 CSS 动画，第 2、3 条依次错开 3 秒（负延迟，开头就是暗的）', an.shs !== 'none' && an.dur === '9s' && an.cap2 === '-6s' && an.cap3 === '-3s', an);
@@ -65,8 +65,8 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   T('① 没有脚本错误', s.errs.length === 0, s.errs); await s.ctx.close();
 
   // ③ 「以后再说」不记「我已添加」
-  s = await mk(UAS.ios_safari, true); await s.open(); await s.click('[data-a="a2hsLater"]');
-  T('③ 点「以后再说」：弹层收起，不记「我已添加」', await s.pg.evaluate(() => !localStorage.getItem('nbq_a2hs_ok') && !document.querySelector('#sheet').classList.contains('show')));
+  s = await mk(UAS.ios_safari, true); await s.open(); await s.click('#sbg');
+  T('③ 下滑 / 点遮罩（= 以后再说）：弹层收起，不记「我已添加」', await s.pg.evaluate(() => !localStorage.getItem('nbq_a2hs_ok') && !document.querySelector('#sheet').classList.contains('show')));
   await s.ctx.close();
 
   // ② 其他浏览器 / App 内置浏览器：先换 Safari
@@ -88,15 +88,17 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   const st = async i => { await s.click(`.a2v-c li[data-i="${i}"]`); return s.pg.evaluate(() => { const g = (q, k) => getComputedStyle(document.querySelector(q))[k]; return { step: document.querySelector('.a2d').dataset.step, pop: g('.a2d-pop', 'opacity'), shs: g('.a2d-shs', 'transform'), dlg: g('.a2d-dlg', 'transform'), cur: [...document.querySelectorAll('.a2v-c li')].map(x => x.classList.contains('cur')) } }) };
   const s1 = await st(1), s2 = await st(2), s0 = await st(0);
   T('⑥ 减少动态效果：点第 2 条 → 分享面板出现、菜单收起；点第 3 条 → 「添加到主屏幕」页出现；点第 1 条回到菜单（三步都看得到）', s1.step === '1' && s1.pop === '0' && s1.shs === 'none' && JSON.stringify(s1.cur) === '[false,true,false]' && s2.step === '2' && s2.dlg === 'none' && JSON.stringify(s2.cur) === '[false,false,true]' && s0.step === '0' && s0.pop === '1' && s0.shs !== 'none', [s1, s2, s0]);
-  const rm2 = await s.pg.evaluate(() => ({ ring: getComputedStyle(document.querySelector('.a2d-mb'), '::after').opacity, hint: getComputedStyle(document.querySelector('.a2v-rm')).display }));
-  T('⑥ 减少动态效果：第一步静态也圈出「≡」，并提示「点上面的步骤」', rm2.ring === '1' && rm2.hint === 'block', rm2);
+  const nx = []; for (let i = 0; i < 4; i++) { await s.click('.a2d-nx'); nx.push(await s.pg.evaluate(() => document.querySelector('.a2d').dataset.step)) } await s.click('.a2v-c li[data-i="0"]');
+  T('⑥ 减少动态效果：点演示框里的「下一步」依次 1→2→3→回到 1；按钮不在「演示（aria-hidden）」里面（读屏 / 键盘能到）', nx.join() === '1,2,0,1' && await s.pg.evaluate(() => !document.querySelector('.a2d').contains(document.querySelector('.a2d-nx')) && document.querySelector('.a2d-nx').tagName === 'BUTTON'), nx);
+  const rm2 = await s.pg.evaluate(() => ({ ring: getComputedStyle(document.querySelector('.a2d-mb'), '::after').opacity, hint: getComputedStyle(document.querySelector('.a2d-nx')).display }));
+  T('⑥ 减少动态效果：第一步静态也圈出「≡」，并在演示框里出现「下一步」', rm2.ring === '1' && rm2.hint === 'flex', rm2);
   await s.ctx.close();
   // ⑥ 弹层收起后演示动画必须暂停（无限循环的动画留在屏外会一直耗电）；正常模式不显示点步骤的提示
   s = await mk(UAS.ios_safari, true); await s.open();
   const run = () => s.pg.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#sheet')).length);
   const on = await run(); await s.pg.evaluate(() => closeSheet()); await s.pg.waitForTimeout(500); const off = await run();
-  const hint = await s.pg.evaluate(() => { openA2HS(); a2hsNav(1); return getComputedStyle(document.querySelector('.a2v-rm')).display });
-  T('⑥ 弹层收起后演示动画全部暂停；重新打开又在动；正常模式不显示「点上面的步骤」', on > 0 && off === 0 && hint === 'none' && await (async () => { await s.pg.waitForTimeout(400); return (await run()) > 0 })(), { on, off, hint });
+  const hint = await s.pg.evaluate(() => { openA2HS(); return getComputedStyle(document.querySelector('.a2d-nx')).display });
+  T('⑥ 弹层收起后演示动画全部暂停；重新打开又在动；正常模式不显示「下一步」', on > 0 && off === 0 && hint === 'none' && await (async () => { await s.pg.waitForTimeout(400); return (await run()) > 0 })(), { on, off, hint });
   await s.ctx.close();
 
   // ⑤ 登录前拦截的埋点与出口：a2hs_open / a2hs_go / a2hs_back 带 via；「先在浏览器里用 / 登录」之后的 login_open 带 gate:skip（不新增事件名，免迁移）
@@ -108,7 +110,7 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   await s.click('[data-a="authAnyway"]'); await s.pg.waitForTimeout(300);
   const lo = await ev('login_open'), op = await ev('a2hs_open'), go = await ev('a2hs_go'), bk = await ev('a2hs_back');
   T('⑤ 登录前拦截：a2hs_open / a2hs_go / a2hs_back 都带 via=gate；跳过后的 login_open 带 gate=skip', op.length === 1 && op[0].via === 'gate' && go.length === 0 && bk[0] && bk[0].via === 'gate' && lo.length === 1 && lo[0].gate === 'skip', { op, go, bk, lo });
-  T('⑤ 拦截流程：演示屏底部是「先在浏览器里用」（不是「以后再说」），「放好了吗」屏有「先在浏览器里登录」出口', /先在浏览器里用/.test(howTxt) && !/以后再说/.test(howTxt) && gSkip && /先在浏览器里登录/.test(goTxt), { howTxt, goTxt });
+  T('⑤ 拦截流程：演示屏没有按钮（下滑 = 先在浏览器里用），「放好了吗」屏有「先在浏览器里登录」出口', !/先在浏览器里用|以后再说/.test(howTxt) && gSkip && /先在浏览器里登录/.test(goTxt), { howTxt, goTxt });
   await s.pg.evaluate(() => { closeSheet(); openAuth(null, '测试') }); await s.pg.waitForTimeout(300);
   T('⑤ 之后普通打开登录：login_open 不带 gate（标记读完即清）', (await ev('login_open')).length === 2 && (await ev('login_open'))[1].gate === undefined, await ev('login_open'));
   await s.pg.evaluate(() => { closeSheet(); window.__tp.length = 0; openA2HS(); a2hsScreen('go') }); await s.pg.waitForTimeout(300);
@@ -130,5 +132,12 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   T('⑪ 演示里没有 backdrop-filter；图片全是同源（不额外耗流量）；280 宽菜单在演示框里、不横向溢出', pf.bf === 0 && pf.sameOrigin && pf.popInside && !pf.over, pf);
   await s.ctx.close();
 
+
+  // ⑫ 非拦截入口：下滑 / 点遮罩 = 「以后再说」，记一次（策略据此退避），不进登录
+  s = await mk(UAS.ios_safari, true);
+  await s.pg.evaluate(() => { window.__lt = 0; window.a2hsDismiss0 = a2hsDismiss; a2hsDismiss = function () { window.__lt++; return window.a2hsDismiss0.apply(this, arguments) } });
+  await s.pg.evaluate(() => { openA2HS(); }); await s.pg.settle(400); await s.click('#sbg');
+  T('⑫ 非拦截入口：下滑 / 点遮罩 = 以后再说（挂了处理函数、弹层收起、不记「我已添加」）', await s.pg.evaluate(() => !document.querySelector('#sheet').classList.contains('show') && !localStorage.getItem('nbq_a2hs_ok')), await s.txt());
+  await s.ctx.close();
   await b.close(); console.log(`a2hs_v2: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1) });

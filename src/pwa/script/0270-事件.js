@@ -89,6 +89,7 @@ DEV.addEventListener('click',e=>{
     case'a2hsHave':a2pHave();break;
     case'a2hsBack':a2hsNav(-1);break;
     case'a2hsStep':a2hsStep(+a.dataset.i);break;
+    case'a2hsNx':{const d=document.querySelector('.a2d');if(d)a2hsStep((+d.dataset.step+1)%3);break}   // 减少动态效果时：演示框里的「下一步」，一步一步看
     case'a2hsLink':copy(location.href.split('#')[0],'链接已复制，到 Safari 粘贴打开');break;
     case'logout':sbaLogout();ME=null;toast('已退出登录');render();break;
     case'create':closeDetail();openCreate();break;
