@@ -154,6 +154,33 @@ function vgAskGeo(id){const v=VG.data&&VG.data.geo.find(x=>x.id===id);if(!v)retu
   d.onclick=ev=>{if(ev.target.closest('[data-admrx]'))d.classList.remove('show');else if(ev.target.closest('[data-vgok]'))go()};
   d.onkeydown=ev=>{if(ev.key==='Enter'&&nbqImeEnterAdm(ev))go();if(ev.key==='Escape')d.classList.remove('show')}}
 const nbqImeEnterAdm=e=>!e.isComposing&&e.keyCode!==229;
+// 球场别名（ADR 0022）：搜球场 → 看 / 加 / 删它的叫法。搜索框打字不重绘整页（和球友页一样，等 350ms 再读）
+const AL={q:'',rows:null,err:null,loading:false,busy:new Set(),tm:0,gen:0};
+const AL_KIND={former:'曾用名',alias:'另一种叫法',zh:'中文名'},AL_ST={pending:'待审核',rejected:'被拒'};
+async function alLoad(){const g=++AL.gen;AL.loading=true;
+  const r=await admApi('GET','/venues/aliases?q='+encodeURIComponent(AL.q));if(g!==AL.gen)return;AL.loading=false;
+  if(r.status===401)return toLogin('登录已过期，请重新登录');
+  if(r.ok&&r.body&&Array.isArray(r.body.venues)){AL.rows=r.body.venues;AL.err=null}
+  else AL.err=r.status===403?'你的角色不能管理别名':r.ok?'服务返回的内容不对，请稍后再试':realErr(r);
+  if(RL.me&&S.page==='venues'){const had=document.activeElement&&document.activeElement.matches&&document.activeElement.matches('[data-alq]');render();
+    if(had){const el=document.querySelector('[data-alq]');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}}}}
+async function alPost(path,body,key,okText){if(AL.busy.has(key))return;AL.busy.add(key);render();
+  const r=await admApi('POST',path,body);AL.busy.delete(key);
+  if(r.status===401)return toLogin('登录已过期，请重新登录');
+  admToast(r.ok?okText:r.error==='invalid'?'别名不能为空，最长 80 个字':r.error==='not_found'?'球场或别名已不存在，已刷新':realErr(r));
+  await alLoad();if(RL.me&&S.page==='venues')render()}
+function alCard(){
+  if(AL.rows===null&&!AL.err&&!AL.loading)alLoad();
+  const vrow=v=>{const b=AL.busy.has(v.id);
+    const chips=v.aliases.map(x=>`<span class="pill${x.status==='approved'?'':' w'}" style="margin:2px 6px 2px 0">${esc(x.alias)} <small style="color:var(--mut)">${esc(AL_KIND[x.kind]||x.kind)}${AL_ST[x.status]?' · '+AL_ST[x.status]:''}</small> <button class="btn sm" data-al="rm" data-id="${esc(x.id)}" title="删除这个叫法"${AL.busy.has(x.id)?' disabled':''}>×</button></span>`).join('');
+    return `<tr><td><b style="font-weight:600">${esc(v.name)}</b><br><small style="color:var(--mut)">${esc(v.short_name)} · ${esc(v.suburb||'—')}</small></td>
+    <td>${chips||'<small style="color:var(--mut)">还没有别名</small>'}</td>
+    <td><div class="rowacts"><input class="search" data-alin="${esc(v.id)}" maxlength="80" placeholder="加一个叫法" style="width:150px"><select class="search" data-alk="${esc(v.id)}"><option value="alias">另一种叫法</option><option value="zh">中文名</option><option value="former">曾用名</option></select><button class="btn sm p" data-al="add" data-id="${esc(v.id)}"${b?' disabled':''}>加</button></div></td></tr>`};
+  return `<div class="card"><div class="ch"><b>球场别名</b><small>用户搜别名也能找到这个球场</small></div>
+  <p class="cap">先搜球场（名字 / 简称 / 区 / 已有别名），再给它加用户常说的叫法；搜索忽略大小写、标点、空格。已有的别名点 × 删除。代码里内置的几条别名不在这里显示。每次增删都写入操作日志。</p>
+  <input class="search" data-alq style="width:100%;max-width:320px" placeholder="搜球场，例如 NTC / Kooyong" value="${esc(AL.q)}">
+  ${AL.err?`<p class="cap" style="color:var(--crit)">${esc(AL.err)}${AL.rows?'（下面是上次读到的）':''}</p>`:''}
+  ${AL.rows===null?'<p class="cap">读取中…</p>':AL.rows.length?`<table><thead><tr><th>球场</th><th>别名</th><th></th></tr></thead><tbody>${AL.rows.map(vrow).join('')}</tbody></table>`:`<div class="empty">${AL.q?'没找到这个球场':'还没有球场有别名，搜一个球场开始加'}</div>`}</div>`}
 const vgMap=v=>`https://www.google.com/maps/search/?api=1&query=${v.lat},${v.lng}`;
 function realVenuesPage(){
   if(VG.data===null&&!VG.err&&!VG.loading)vgLoad();
@@ -172,7 +199,7 @@ function realVenuesPage(){
   ${D.pending.length?`<table><thead><tr><th>球场</th><th>位置</th><th>附近</th><th></th></tr></thead><tbody>${D.pending.map(prow).join('')}</tbody></table>`:'<div class="empty">没有待审核的球场 ✓</div>'}</div>
   <div class="card"><div class="ch"><b>待核对位置</b><small>已核对 ${done} / ${D.active_total} · 还差 ${D.geo_todo}${D.geo.length<D.geo_todo?`（下面先显示 ${D.geo.length} 个）`:''}</small></div>
   <p class="cap">这些球场的位置还是所在区的中心估值，可能偏几百米到几公里。点「在谷歌地图打开」看红点是否在球场上：对 → 「位置没错」；不对 → 在地图上找到球场，复制坐标点「改位置」。每次操作都写入操作日志。</p>
-  ${D.geo.length?`<table><thead><tr><th>球场</th><th>区</th><th>现在的位置</th><th></th><th></th></tr></thead><tbody>${D.geo.map(grow).join('')}</tbody></table>`:'<div class="empty">所有球场的位置都核对过了 ✓</div>'}</div>`}
+  ${D.geo.length?`<table><thead><tr><th>球场</th><th>区</th><th>现在的位置</th><th></th><th></th></tr></thead><tbody>${D.geo.map(grow).join('')}</tbody></table>`:'<div class="empty">所有球场的位置都核对过了 ✓</div>'}</div>${alCard()}`}
 if(NBQ_MODE==='real'){document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-vg]');if(!b||b.disabled)return;
   const k=b.dataset.vg,id=b.dataset.id;
   if(k==='reload'){VG.data=null;VG.err=null;VG.loadedAt=0;render();return}
@@ -181,7 +208,14 @@ if(NBQ_MODE==='real'){document.addEventListener('click',e=>{const b=e.target.clo
   if(k==='approve')return vgPost('/venues/review',{id,action:'approve'},'已通过，球场对所有人可见');
   if(k==='reject')return vgPost('/venues/review',{id,action:'reject'},'已驳回');
   if(k==='merge'){const s=document.querySelector(`[data-vgsel="${id}"]`);return vgPost('/venues/review',{id,action:'merge',merge_into:s&&s.value},'已合并')}});
-  document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('[data-vgsel]');if(s)VG.sel[s.dataset.vgsel]=s.value})}
+  document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('[data-vgsel]');if(s)VG.sel[s.dataset.vgsel]=s.value});
+  const alType=e=>{const i=e.target.closest&&e.target.closest('[data-alq]');if(!i||e.isComposing)return;AL.q=i.value;clearTimeout(AL.tm);AL.tm=setTimeout(()=>{AL.rows=null;alLoad()},350)};
+  document.addEventListener('input',alType);document.addEventListener('compositionend',alType);
+  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-al]');if(!b||b.disabled)return;const id=b.dataset.id;
+    if(b.dataset.al==='rm')return alPost('/venues/alias_remove',{id},id,'已删除这个叫法');
+    const inp=document.querySelector(`[data-alin="${id}"]`),k=document.querySelector(`[data-alk="${id}"]`),t=inp?inp.value.trim():'';
+    if(!t){admToast('先写下要加的叫法');return}
+    alPost('/venues/alias_add',{venue_id:id,alias:t,kind:k?k.value:'alias'},id,'已加上，用户搜这个叫法就能找到')})}
 
 
 // ---------- 球友（#27 第 3 步，只读）：搜索 · 按状态筛 · 每页 50 ----------

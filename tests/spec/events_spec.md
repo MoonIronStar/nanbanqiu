@@ -30,6 +30,7 @@
 | login_resend | 登录 | C | 重发验证码（第 2 次及以后的发送） | n |
 | login_verify | 登录 | C | 提交验证码的结果 | ok, reason(wrong_code/too_many/network/unknown，仅失败), secs(从发码成功到提交的秒数) |
 | login_abandon | 登录 | C | 关闭登录窗口时还停在手机号页 / 验证码页 | step(phone/otp), n |
+| login_lost | 登录 | C | 登录丢失（只在开了 NBQ_LOGINSAFE_ON 的设备上记；不带账号标识；主动退出不算） | reason(revoked/parse/partial_clear) |
 | login_success | 登录 | C | 登录成功 | is_new, trigger, entry |
 | signup_complete | 登录 | C | 新用户填完资料 | ntrp, clubs_n, gender_given, avatar_kind |
 | logout | 登录 | C | 退出登录（之后换新 anon） | — |
