@@ -4,6 +4,7 @@
 exports.pinOldProfile = ctx => ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_profile', '0') } catch (_) {} });
 exports.fillProfile = async (pg, name) => {
   await pg.fill('#npName', name);
+  if (await pg.$('#nbqflow, [data-v3]')) await pg.fill('#npLast', 'Tester');   // v3（整页 / 网页端弹窗）姓必填；旧弹层选填，不动
   if (await pg.$('#nbqflow')) await pg.click('#nbqflow .nf-cta');
   else { if (await pg.$('#npAdult')) await pg.check('#npAdult'); await pg.locator('[data-a="npDone"]').first().click() }   // 网页端 v3 弹窗没有复选框（小字同意），旧弹层有
 };

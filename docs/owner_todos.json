@@ -63,6 +63,7 @@
     {"id": "prod-test-phones-delete", "title": "#14 删除 Supabase 测试手机号（假手机号 + 固定验证码，任何人知道号码就能登录）：Supabase → Authentication → Phone → Test phone numbers，正式库 nanbanqiu-au 必须清空；**放在你最后一次用它测试之后、上线前做**；测试库可以留；做完在对话里说一声，AI 记回执并关 #14（不要把号码和验证码贴出来）", "blocks": "上线（#14，闸门）"},
     {"id": "prod-feed-clean-verify", "title": "上线前核对正式站场边没有测试帖（11-24 线上有一条正文「test.」、带 Dora 报告截图的帖子；`prod-test-content-cleanup` 11-26 是按你的要求先标完成、AI 未核实）：登录正式站看一眼场边，应是空状态或种子内容；做完在对话里说一声", "blocks": "上线（首日内容）"},
     {"id": "sb-topics-v2-migration", "title": "两库执行 20261202_sb_topics_v2.sql（场边话题新版 26 个；先测试库再正式库；跑前在库里查 select id,title from sb_topics where kind='user' and merged_into is null，有和新话题名同名的先告诉 AI）（Actions → staging-migrate → Run workflow：target=production、ref=sb-topics-v2；之后跑 db-parity，再合并 PR #770）", "blocks": "PR #770（场边话题新版）"},
-    {"id": "web-profile-v3-desktop-check", "title": "网页端新用户资料 v3 弹窗（预览站默认开）：电脑 Chrome / Safari 各用一个新手机号走一遍登录 → 资料——弹窗里只有昵称 + 姓 + 三档水平 + 「开始约球」，小字里能展开《球友约定》，中文输入法拼写中点档位不丢字、回车昵称→姓→提交；注册完成后弹窗关闭、不再弹球友约定；做完在对话里说一声", "blocks": "网页端资料页 v3（#778）"}
+    {"id": "web-profile-v3-desktop-check", "title": "网页端新用户资料 v3 弹窗（预览站默认开）：电脑 Chrome / Safari 各用一个新手机号走一遍登录 → 资料——弹窗里只有昵称 + 姓 + 三档水平 + 「开始约球」，小字里能展开《球友约定》，中文输入法拼写中点档位不丢字、回车昵称→姓→提交；注册完成后弹窗关闭、不再弹球友约定；做完在对话里说一声", "blocks": "网页端资料页 v3（#778）"},
+    {"id": "profile-v3-polish-device-check", "title": "资料页 v3 打磨真机（手机整页 + 电脑弹窗）：昵称 + 姓一行、占位文字「比如 Jason」「比如 Zhang」、实时预览（没输入时示例 N / Nan Ban Qiu，输入后变成自己的）、姓必填（留空或填中文会提示）、水平说明在三个按钮下方；中文输入法拼写中预览不打断输入；做完在对话里说一声", "blocks": "资料页 v3 打磨（#778）"}
 ]
 }
