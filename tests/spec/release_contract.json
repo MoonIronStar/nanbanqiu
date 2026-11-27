@@ -1,5 +1,5 @@
 {
- "说明": "发布安全网登记表（棘轮，tests/unit/release_safety.mjs 读）。flags=正式站默认值（true 开 / false 关；改它必须有所有者决定并写进 PR）；switches=后台止血开关；storage_protected=登录 / 交接相关，改名或格式不兼容会让全员掉登录；storage_known=其余已登记存储键；api_routes=前台接口清单，只增不减（ADR 0013）。重新生成：NBQ_SNAPSHOT=1 node tests/unit/release_safety.mjs",
+ "说明": "发布安全网登记表（棘轮，tests/unit/release_safety.mjs 读）。flags=正式站默认值（true 开 / false 关；改它必须有所有者决定并写进 PR）；switches=后台止血开关；process_switches=流程闸门开关（只给 pr_merge / pre-push / handoff_check 读，前台不读、不是功能开关，ADR 0016 修订 2）；storage_protected=登录 / 交接相关，改名或格式不兼容会让全员掉登录；storage_known=其余已登记存储键；api_routes=前台接口清单，只增不减（ADR 0013）。重新生成：NBQ_SNAPSHOT=1 node tests/unit/release_safety.mjs",
  "flags": {
   "NBQ_A2HS2_ON": false, "NBQ_A2HS_POLICY_ON": false, "NBQ_INTRO_ON": true,
   "NBQ_FLOW_LOGIN_ON": false,
@@ -7,6 +7,7 @@
   "NBQ_RACKETS_ON": true,
   "NBQ_RK_TOP_ON": true,
   "NBQ_UTR_ON": false,
+  "NBQ_COMMUNITY_ON": false,
   "NBQ_BUDDIES_ON": false,
   "NBQ_SB_PHOTOS_ON": true, "NBQ_SB_PHOTO_POST": true,
   "NBQ_SB_LATER_ON": false,
@@ -21,6 +22,9 @@
   "maintenance",
   "sms_paused",
   "photos_paused"
+ ],
+ "process_switches": [
+  "off_release_hold"
  ],
  "storage_protected": [
   "nbq_sb",
@@ -44,6 +48,7 @@
   "nbq_ff_rackets",
   "nbq_ff_rk_top",
   "nbq_ff_utr",
+  "nbq_ff_community",
   "nbq_ho_back",
   "nbq_ho_done",
   "nbq_ho_rl",

@@ -43,7 +43,7 @@ for(const plat of ['PWA','Web']){const W=plat==='Web';
   await S('lvinfo',[['level_info_open',{}]],()=>click(`${W?'#colL':'#meBody'} [data-sx="lvinfo"]`));await close();
   await S('clubs_open',[['club_add_open',{}]],()=>click(`${W?'#colL':'#meBody'} [data-a="editClubs"]`));
   await S('clubs_save',[['home_clubs_save',{n:1}]],()=>click('[data-a="saveClubs"]'));
-  if(!W){await S('community',[['community_open',{}]],()=>js(()=>openSettings()).then(()=>click(`${L} [data-a="community"]`)));await close();
+  if(!W){await S('community',[['community_open',{}]],()=>js(()=>{document.documentElement.classList.remove('nbq-no-comm');openSettings()}).then(()=>click(`${L} [data-a="community"]`)));await close();
     await S('contact',[['contact_open',{}]],()=>js(()=>openSettings()).then(()=>click(`${L} [data-a="contact"]`)));await close()}
   else{await S('contact',[['contact_open',{}]],async()=>{await click('[data-a="umenu"]');await click('#umenu [data-a="contact"]')});await close()}
   // 发起人：每周发布 · 多人申请排序 / 展开
