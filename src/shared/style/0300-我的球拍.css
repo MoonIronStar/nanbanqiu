@@ -28,8 +28,10 @@
 .rk-n{font-size:12px;font-weight:500;color:var(--mut)}
 .rk-off{padding:16px;font-size:13px;color:var(--mut)}
 /* 弹层：弹层自己不滚（避免两层滚动，键盘弹出时 iOS 会把输入框滚走），只有 .rk-sc 能滚 */
-.rk-pk{display:flex;flex-direction:column;max-height:min(82dvh,calc(var(--vvh,100dvh) - var(--sb,0px) - var(--wx,0px) - var(--shgap,56px) - 45px - var(--hb,0px)))}   /* 45px = 弹层上下内边距 + 把手 */
+.rk-pk{--rk-mh:min(82dvh,calc(var(--vvh,100dvh) - var(--sb,0px) - var(--wx,0px) - var(--shgap,56px) - 45px - var(--hb,0px)));display:flex;flex-direction:column;max-height:var(--rk-mh);min-height:min(var(--rk-h,0px),var(--rk-mh))}   /* 45px = 弹层上下内边距 + 把手 */
 .sheet:has(.rk-pk){overflow:hidden}
+/* 手机端贴上方的浮卡（.sheet.top，和登录 / 新用户资料同做法）：输入框离屏幕顶近、始终在键盘上方，iOS 不会把页面顶上去，就没有「外壳和可视区对不上、弹层上方多出一块空区」（11-27 真机）。高度 = 可视区 − 顶部留白 − 下边距 − 卡片上下内边距 38px */
+.sheet.top .rk-pk{--rk-mh:min(82dvh,calc(var(--vvh,100dvh) - var(--stop) - 14px - 38px))}
 .rk-hd{flex:none;display:flex;align-items:center;justify-content:space-between;min-height:44px}
 .rk-tt{flex:1;min-width:0;text-align:center;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rk-bk{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;background:none;color:var(--g)}
