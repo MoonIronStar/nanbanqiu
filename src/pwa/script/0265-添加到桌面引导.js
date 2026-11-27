@@ -26,6 +26,7 @@ function a2vHow(){return `<h2 class="a2v-t sm">三步，放到桌面</h2>
     <div class="a2d-dlg"><div class="a2d-top"><span class="c">取消</span><span class="t">添加到主屏幕</span><span class="ad">添加</span></div>
       <div class="a2d-app"><img src="/icons/icon-180.png" alt=""><div><b>南伴球</b><span>nanbanqiu.app</span></div></div></div></div>
   <ol class="a2v-c">${A2V_STEPS.map((t,i)=>`<li class="${i?'':'cur'}" data-a="a2hsStep" data-i="${i}"><span class="hl"></span><i><u>${i+1}</u>${i+1}</i><b>${t}</b></li>`).join('')}</ol>
+  <p class="a2v-fine a2v-rm">点上面的步骤，看每一步是什么样</p>
   <button class="a2v-l" data-a="a2hsBack">返回</button>`}
 function a2vHtml(k){
   if(k==='open'){const inapp=a2hsKind()==='inapp';
