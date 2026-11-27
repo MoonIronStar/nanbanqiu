@@ -232,6 +232,7 @@ add('frontend', 'frontend/share_sheet', ['node', '-r', PRELOAD, path.join(HERE, 
 add('frontend', 'frontend/a2hs', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs.js')], { pass: [/a2hs: \d+ 通过, 0 失败/], timeout: 300 });
 add('frontend', 'frontend/a2hs_v2', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs_v2.js')], { pass: [/a2hs_v2: \d+ 通过, 0 失败/], timeout: 300 });   // 添加到桌面引导 v2（开关 NBQ_A2HS2_ON，11-15）
 add('frontend', 'frontend/a2hs_entries', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs_entries.js')], { pass: [/a2hs_entries: \d+ 通过, 0 失败/], timeout: 300 });   // 添加到桌面引导 v2 第 2 个 PR：所有入口的说法统一
+add('frontend', 'frontend/a2hs_policy', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs_policy.js')], { pass: [/a2hs_policy: \d+ 通过, 0 失败/], timeout: 300 });   // 添加到桌面治理 PR-3：入口统一走决策函数（开关 NBQ_A2HS_POLICY_ON）
 add('frontend', 'frontend/a2hs_ios_ver', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs_ios_ver.js')], { pass: [/a2hs_ios_ver: \d+ 通过, 0 失败/], timeout: 300 });   // 添加到桌面引导 v2：iOS 16.4 以下入口不承诺马上提醒
 add('frontend', 'frontend/push_onboarding', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/push_onboarding.js')], { pass: [/push_onboarding: \d+ 通过, 0 失败/], timeout: 300 });
 add('frontend', 'frontend/badge_seen', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/badge_seen.js')], { pass: [/badge_seen: \d+ 通过, 0 失败/], timeout: 300 });

@@ -62,7 +62,7 @@ T('每个已跟踪文件要么触发测试、要么在不测名单里（新目�
 // ③ 被排除的目录
 const EXC = FAST.filter(p => p[0] === '!').map(p => p.slice(1).replace(/\/\*\*$/, ''));
 T('至少有一个被排除的目录（没有就说明规则被改掉了，更新这个测试）', EXC.length >= 1, EXC);
-const ALLOW_REF = new Set(['tools/lint_icons.py', 'tests/unit/ci_paths.mjs', 'tools/gate.sh', 'tools/site.mjs']);   // 本来就是顶替它的检查、本守卫自己，或 gate.sh 照抄排除规则（下面对照）；site.mjs（11-22，所有者同意）只把图标 svg 拷进预览站物料页展示，改图标不必跑完整测试
+const ALLOW_REF = new Set(['tools/lint_icons.py', 'tests/unit/ci_paths.mjs', 'tools/gate.sh', 'tools/site.mjs', 'tools/pr_merge.sh', 'tools/merge_gate.mjs']);   // 11-26：pr_merge.sh / merge_gate.mjs 也照抄 tests 的 paths 判断「文档 / 图片等不触发测试的 PR 不要运行记录」   // 本来就是顶替它的检查、本守卫自己，或 gate.sh 照抄排除规则（下面对照）；site.mjs（11-22，所有者同意）只把图标 svg 拷进预览站物料页展示，改图标不必跑完整测试
 const CODE_DIRS = /^(tests|tools|server|functions|worker|notify-worker|src|\.githooks)\//, CODE_EXT = /\.(m?js|cjs|py|sh|html|json|sql|ya?ml)$/;
 for (const dir of EXC) {
   const refs = [];
