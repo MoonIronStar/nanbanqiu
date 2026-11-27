@@ -174,6 +174,8 @@ function pnSampleHTML(){return `<div class="pn-ban" aria-hidden="true"><i></i><d
 let A2P_GATE_SKIP=false;   // 给埋点读（0400 的 login_open 带 gate:'skip'），读完清掉
 // 拦截弹层被划掉 / 点遮罩 = 按「以后再说」记一次，同一次打开里不再弹（#829 第 2 项）；点按钮进下一屏会重置 sheetBack，不会走到这里
 function gateDismiss(){PN_AUTH=null;try{sessionStorage.setItem('nbq_a2hs_first','1')}catch(_){}if(typeof a2pLater==='function')a2pLater();UI.sheetBack=null;closeSheet()}
-function authAnyway(){A2P_GATE_SKIP=true;if(typeof a2pLater==='function')a2pLater();try{sessionStorage.setItem('nbq_a2hs_first','1')}catch(_){}const p=PN_AUTH||{};PN_AUTH=null;openAuth(p.next,p.why)}
+function authAnyway(){A2P_GATE_SKIP=true;if(typeof a2pLater==='function')a2pLater();try{sessionStorage.setItem('nbq_a2hs_first','1')}catch(_){}const p=PN_AUTH||{};PN_AUTH=null;
+  {const sh=document.getElementById('sheet'),bg=document.getElementById('sbg');if(sh&&sh.classList.contains('show')){UI.sheetBack=null;if(typeof sbaBlur==='function')sbaBlur();sh.classList.remove('show');if(bg)bg.classList.remove('show')}}   // 登录整页（NbqFlow）是盖在 #sheet 上面打开的、不会替换它：不先收起，登录完成整页一关，引导弹层又露出来盖住「我的」（11-27 真机）。直接收起，不走 closeSheet（它会记「放弃登录」）
+  openAuth(p.next,p.why)}
 // 已登录的人每次启动读入后，也看一眼「是不是该问」（5 秒后，让他先看到页面）：覆盖「登录早就完成、之后才有这个引导」「上次点了以后再说，隔了 3 天」的人。pnAfterLogin 自己判断条件，不满足直接返回
 if(typeof nbqPushState==='function'){const _ps=nbqPushState;nbqPushState=function(){const r=_ps.apply(this,arguments);if(pnV2())setTimeout(()=>pnAfterLogin(),5000);return r}}
