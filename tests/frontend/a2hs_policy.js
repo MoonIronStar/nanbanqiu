@@ -1,0 +1,82 @@
+// 添加到桌面治理 PR-3（#307，开关 NBQ_A2HS_POLICY_ON）：入口统一走 nbqA2hsDecide（规则本身在 tests/unit/a2hs_decide.mjs）。
+//   为什么：各入口各自判断，才会重复提醒、发版后又出来、清了 Safari 缓存就忘了。
+//   查什么：① 开关关：行为和原来一样，不写 nbq_a2hs_v2  ② 开关开：小卡片出现记一次 shown，重画不重复记；同一页面会话里别的入口被预算挡掉
+//     ③ 「以后再说」→ 卡片消失（退避）  ④ 「好的」→ 算已添加，卡片和登录前拦截都不再出  ⑤ 只有旧键 nbq_a2hs_ok → 只读迁移（算已添加，读的时候不写新键）
+//     ⑥ 服务器说 confirmed（/api/me.a2hs）→ 不提示，设置页行变成「已添加」  ⑦ 发版模拟：换 nbq-build 重载，已「以后再说」/ 已添加的仍不提示  ⑧ 微信里顶部横条同受规则管
+//   查不到什么：真机上 iOS 的行为、服务器写入（tests/pg/api_write）。
+const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
+(async () => {
+  const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+  const mk = async (flag, build) => {   // 构建号由部署时写进页面（<meta name="nbq-build">），这里手工写一个
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });   // 演示数据只在非 iPhone UA 下加载（和 a2hs_entries 一样）
+    await ctx.addInitScript(f => { try { localStorage.setItem('nbq_ff_a2hs2', '1'); if (f) localStorage.setItem('nbq_ff_a2hs_policy', '1') } catch (_) { } }, flag);
+    const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html'), 'utf8').replace('</head>', `<meta name="nbq-build" content="${build || 'b1'}"></head>`) }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.test/'); await pg.settle(600);
+    return { ctx, pg, errs } };
+  const prep = () => { setWho(Object.keys(USERS)[0], true); setEnv('safari'); a2hsKind = () => 'ios_safari'; PUSH.enabled = false };   // 演示数据要非 iPhone UA，所以把「是什么浏览器」直接定成 iPhone Safari
+  const v2 = () => { try { return JSON.parse(localStorage.getItem('nbq_a2hs_v2') || 'null') } catch (_) { return 'bad' } };
+
+  // ① 开关关：和原来一样
+  let s = await mk(false);
+  let o = await s.pg.evaluate(([prep, v2]) => { eval('(' + prep + ')')(); const f = eval('(' + v2 + ')'); const r = {}; r.n1 = pushNudgeHTML('game').length > 0; r.n2 = pushNudgeHTML('game').length > 0; r.card = pushCardHTML().length > 0; r.v2 = f(); r.on = NBQ_A2HS_POLICY_ON; return r }, [prep.toString(), v2.toString()]);
+  T('① 开关关：卡片照旧出（两个入口都出），不写 nbq_a2hs_v2', o.n1 && o.n2 && o.card && o.v2 === null && o.on === false, o);
+  await s.ctx.close();
+
+  // ② 开关开：出现记一次，重画不重复；同会话别的入口被挡
+  s = await mk(true);
+  o = await s.pg.evaluate(([prep, v2]) => { eval('(' + prep + ')')(); const f = eval('(' + v2 + ')'); const r = {}; localStorage.removeItem('nbq_a2hs_ok'); localStorage.removeItem('nbq_a2hs_at');
+    r.n1 = pushNudgeHTML('game').length > 0; r.c1 = (f() || {}).passive_count; r.n2 = pushNudgeHTML('game').length > 0; r.c2 = (f() || {}).passive_count; r.card = pushCardHTML().length > 0; r.c3 = (f() || {}).passive_count; return r }, [prep.toString(), v2.toString()]);
+  T('② 开关开：卡片出，记 1 次 shown；重画仍在、不重复记；同一会话里通知页卡片被预算挡掉', o.n1 && o.c1 === 1 && o.n2 && o.c2 === 1 && o.card === false && o.c3 === 1, o);
+
+  // ③ 以后再说 → 卡片消失
+  o = await s.pg.evaluate(([prep, v2]) => { const f = eval('(' + v2 + ')'); const r = {}; a2pLater(); r.d = (f() || {}).dismiss_count; r.n = pushNudgeHTML('game').length > 0; return r }, [prep.toString(), v2.toString()]);
+  T('③ 点「以后再说」：记 dismiss，卡片随即消失', o.d === 1 && o.n === false, o);
+  await s.ctx.close();
+
+  // ④ 好的 → 算已添加：卡片、登录前拦截都不再出；开关关时 ok 仍双写
+  s = await mk(true);
+  o = await s.pg.evaluate(([prep, v2]) => { eval('(' + prep + ')')(); const f = eval('(' + v2 + ')'); const r = {}; localStorage.removeItem('nbq_a2hs_ok'); localStorage.removeItem('nbq_a2hs_at');
+    openA2HS(); document.querySelector('#sheet').classList.add('show'); a2hsScreen('go'); const btn = document.querySelector('#sheet [data-a="a2hsDone"]'); r.has = !!btn; btn && btn.click();
+    r.claimed = !!(f() || {}).claimed_at; r.ok = !!localStorage.getItem('nbq_a2hs_ok'); r.added = a2hsAdded(); r.n = pushNudgeHTML('game').length > 0; r.card = pushCardHTML().length > 0; return r }, [prep.toString(), v2.toString()]);
+  T('④ 点「好的」：记 claim，旧键也写（回滚安全），算已添加，卡片不再出', o.has && o.claimed && o.ok && o.added && o.n === false && o.card === false, o);
+  await s.ctx.close();
+
+  // ⑤ 只有旧键：只读迁移
+  s = await mk(true);
+  o = await s.pg.evaluate(([prep, v2]) => { eval('(' + prep + ')')(); const f = eval('(' + v2 + ')'); const r = {}; localStorage.removeItem('nbq_a2hs_v2'); localStorage.setItem('nbq_a2hs_ok', String(Date.now() - 10 * 864e5));
+    r.added = a2hsAdded(); r.n = pushNudgeHTML('game').length > 0; r.v2 = f(); return r }, [prep.toString(), v2.toString()]);
+  T('⑤ 只有旧键 nbq_a2hs_ok（10 天前）：算已添加、不出卡片，读的时候不写 nbq_a2hs_v2', o.added && o.n === false && o.v2 === null, o);
+  await s.ctx.close();
+
+  // ⑥ 服务器确认 → 不提示；设置页行变「已添加」；开关关时设置页还是可点的入口
+  s = await mk(true);
+  o = await s.pg.evaluate(([prep]) => { eval('(' + prep + ')')(); const r = {}; localStorage.removeItem('nbq_a2hs_ok'); localStorage.removeItem('nbq_a2hs_v2');
+    ME.a2hs = { confirmed: true, dismiss_count: 0, passive_count: 0 }; r.added = a2hsAdded(); r.n = pushNudgeHTML('game').length > 0; r.set = settingsHTML().replace(/<[^>]+>/g, ' ');
+    ME.a2hs = null; r.set2 = /data-a="a2hs"/.test(settingsHTML()); return r }, [prep.toString()]);
+  T('⑥ 服务器 confirmed：不提示；设置页行显示「已添加」；没确认时设置页仍是可点的入口', o.added && o.n === false && /已添加/.test(o.set) && o.set2 === true, o);
+  await s.ctx.close();
+
+  // ⑦ 发版模拟：换 nbq-build 重载，状态不随版本变
+  s = await mk(true, 'b1');
+  await s.pg.evaluate(([prep]) => { eval('(' + prep + ')')(); localStorage.removeItem('nbq_a2hs_ok'); localStorage.removeItem('nbq_a2hs_v2'); pushNudgeHTML('game'); a2pLater() }, [prep.toString()]);
+  const st1 = await s.pg.evaluate(() => localStorage.getItem('nbq_a2hs_v2'));
+  await s.pg.unroute('https://nanbanqiu.test/**');
+  await s.pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html'), 'utf8').replace('</head>', '<meta name="nbq-build" content="b2-new-release"></head>') }));
+  await s.pg.reload(); await s.pg.settle(600);
+  o = await s.pg.evaluate(([prep]) => { eval('(' + prep + ')')(); return { b: NBQ_BUILD, n: pushNudgeHTML('game').length > 0, st: localStorage.getItem('nbq_a2hs_v2') } }, [prep.toString()]);
+  T('⑦ 发版后（构建号变了）重载：「以后再说」的状态还在，卡片仍不出，状态原样没变', /b2-new-release/.test(String(o.b)) && o.n === false && o.st === st1, { o, st1 });
+  await s.ctx.close();
+
+  // ⑧ 微信顶部横条
+  s = await mk(true);
+  o = await s.pg.evaluate(([prep]) => { eval('(' + prep + ')')(); localStorage.removeItem('nbq_a2hs_v2'); const r = {}; setEnv('wechat'); a2hsKind = () => 'inapp'; document.documentElement.classList.remove('a2p-wx-off'); a2pWxBar(); r.first = !document.documentElement.classList.contains('a2p-wx-off');
+    A2P.grant = {}; A2P.session = false; localStorage.setItem('nbq_a2hs_v2', JSON.stringify({ passive_count: 4, last_passive_at: Date.now() - 400 * 864e5 })); a2pWxBar(); r.cap = document.documentElement.classList.contains('a2p-wx-off'); return r }, [prep.toString()]);
+  T('⑧ 微信顶部横条：首次显示；被动提示终身 4 次用完后藏起来', o.first && o.cap, o);
+  await s.ctx.close();
+
+  console.log(`a2hs_policy: ${pass} 通过, ${fail} 失败`); await b.close(); process.exit(fail ? 1 : 0)
+})().catch(e => { console.log('FAIL 异常', e); process.exit(1) });
