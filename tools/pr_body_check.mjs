@@ -39,7 +39,9 @@ export function checkBody(body, files, { merge = false, created = '', md = null 
   if (Date.parse(created) >= Date.parse('2026-11-24T00:00:00Z') && /待\s*@?SMG562|待所有者(?![：:]\s*无)|需要所有者(做|操作|手动)/.test(b) && !/owner-todo\s*[:：]\s*[a-z][\w-]+/.test(b)) bad.push('描述里有「待所有者」文字清单：改登记到 docs/owner_todos.json（id + 一行标题 + 核对方式），描述只写 owner-todo: <id>（所有者做完 AI 记回执，状态机器核对，见 ADR 0019）');
   if (md && Date.parse(created) >= Date.parse('2026-11-24T00:00:00Z')) { const hit = mdOwnerList(md);
     if (hit.length) bad.push(`文档里新增了「待所有者」文字清单：${hit.join('、')}（改登记到 docs/owner_todos.json，文档只写 id / owner-todo: <id>；ADR 0019，同类第二次已升级成机器检查）`) }
-  if (!ticked(b, '(较大风险|小修小补)')) bad.push('风险类别没勾（较大风险 / 小修小补）');
+  // 11-26（#799 复盘）：只改素材 / 文档（marketing/、docs/、.md、图片）的 PR 没有可勾的运行风险，不要求勾风险类别；代码 / 工具 / 工作流 / 库照旧
+  const assetOnly = (files || []).length > 0 && (files || []).every(f => /^(marketing\/|docs\/|\.claude\/skills\/)|\.(md|svg|webp|png|jpe?g)$/.test(f));
+  if (!assetOnly && !ticked(b, '(较大风险|小修小补)')) bad.push('风险类别没勾（较大风险 / 小修小补）');
   if (merge) {
     if (ticked(b, '较大风险') && has(b, '刷新后还在') && !ticked(b, '刷新后还在')) bad.push('真机项「刷新后还在」没勾');
     if (ticked(b, '较大风险') && has(b, '换设备') && !ticked(b, '换设备')) bad.push('真机项「换设备 / 换浏览器登录同一账号还在」没勾');
