@@ -74,10 +74,12 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     }
     // ---- 开：整页 ----
     T(tag('开关值为开、是整页（不是旧弹层）'), await pg.evaluate(() => NBQ_FLOW_PROFILE_ON === true && !!document.querySelector('#nbqflow') && !document.querySelector('#sheet #npName') && NbqFlow.step() === 'profile'));
+    T(tag('整页接在旧登录弹层之后：底下的旧验证码弹层与遮罩已收起（没有残留 show）'), await pg.evaluate(() => !document.querySelector('#sheet').classList.contains('show') && !document.querySelector('#sbg').classList.contains('show') && !UI.sheetBack));
     const t = await text();
     T(tag('文案：标题 / 字段 / 三档 / 按钮 / 小字'), t.includes('欢迎来到南伴球 👋') && t.includes('昵称') && t.includes('姓') && t.includes('刚入门') && t.includes('能对拉') && t.includes('能打比赛') && t.includes('开始约球') && t.includes('球友约定') && t.includes('用户协议') && t.includes('隐私政策') && t.includes('18'), t);
     T(tag('不出现：UTR 数字 / Home Club / 性别 / 复选框 / 步进按钮'), await pg.evaluate(() => { const r = document.querySelector('#nbqflow'); return !/UTR|Home Club|性别|女生|男生/.test(r.innerText) && !r.querySelector('input[type=checkbox]') && !r.querySelector('.utrin') && !/\d\.\d/.test(r.querySelector('.opt.eq').innerText) }));
     T(tag('默认「能对拉」选中，且是 radiogroup（aria-checked）'), await pg.evaluate(() => { const bs = [...document.querySelectorAll('#nbqflow .opt.eq button')]; return bs.length === 3 && bs.filter(x => x.classList.contains('on')).map(x => x.textContent).join() === '能对拉' && document.querySelector('#nbqflow .opt.eq').getAttribute('role') === 'radiogroup' && bs.every(x => x.getAttribute('role') === 'radio' && x.getAttribute('aria-checked') === String(x.classList.contains('on'))) }));
+    T(tag('从旧弹层带来的非三档数值（如 3.5）→ 落回默认「能对拉」，NP.ntrp 同步为 3'), await (async () => { await pg.evaluate(() => { NP.ntrp = 3.5; openNewProfile() }); await pg.settle(300); return pg.evaluate(() => NP.ntrp === 3 && [...document.querySelectorAll('#nbqflow .opt.eq button.on')].map(x => x.textContent).join() === '能对拉') })());
     T(tag('「姓」与昵称同宽对齐'), await pg.evaluate(() => { const a = document.querySelector('#npName').getBoundingClientRect(), c = document.querySelector('#npLast').getBoundingClientRect(); return Math.abs(a.width - c.width) < 1 && Math.abs(a.left - c.left) < 1 }));
     const L = await pg.evaluate(() => { const t = document.querySelector('.nf-t').getBoundingClientRect(), c = document.querySelector('.nf-cta').getBoundingClientRect(), n = document.querySelector('#nbqflow .fine'), foot = document.querySelector('.nf-foot'), h = innerHeight;
       return { r: t.top / h, ctaBottom: c.bottom, h, consentInNote: !!n && /同意/.test(n.textContent) && n.getBoundingClientRect().top >= c.bottom - 1 && n.getBoundingClientRect().top - c.bottom < 60, footHasConsent: !!foot && /同意|协议|隐私|约定/.test(foot.textContent), focused: document.activeElement && document.activeElement.id } });
@@ -129,6 +131,22 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     T(tag('点 ✕：整页关闭，事件 profile:close'), await pg.evaluate(() => !document.querySelector('#nbqflow') && __nf.includes('profile:close')), await pg.evaluate(() => __nf));
     T(tag('无脚本错误'), errs.length === 0, errs);
     await ctx.close();
+  }
+  {   // 演示模式（NBQ_NET 为空，没连真实数据）：整页走 npFinish 的本地建号路径，参数和旧弹层一致，并记球友约定
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }), pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+    pg.settle = ms => new Promise(r => setTimeout(r, ms));
+    await pg.addInitScript(() => { try { localStorage.setItem('nbq_ff_profile', '1') } catch (_) {} });
+    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.test/'); await pg.settle(800);
+    const tg = s => '演示模式 ' + s;
+    T(tg('没有 NBQ_NET、开关为开'), await pg.evaluate(() => !NBQ_NET && NBQ_FLOW_PROFILE_ON === true));
+    await pg.evaluate(() => { window.__lg = null; const o = api.login; api.login = function (a) { window.__lg = a; return o.apply(this, arguments) }; NP.ntrp = 3; openNewProfile() }); await pg.settle(300);
+    await pg.fill('#npName', 'Demo'); await pg.fill('#npLast', 'Zhang'); await pg.click('.opt.eq button:has-text("能打比赛")'); await pg.click('.nf-cta'); await pg.settle(600);
+    const d = await pg.evaluate(() => ({ lg: window.__lg, flow: !!document.querySelector('#nbqflow'), me: !!ME, pact: ME && !!ME.pact_at }));
+    T(tg('本地建号参数：昵称 / 姓首字母 / 档位 5 / 未选性别与球场 / 同意版本都在'), !!d.lg && d.lg.name === 'Demo' && d.lg.last === 'Z' && d.lg.ntrp === 5 && d.lg.gender === null && Array.isArray(d.lg.home_club_ids) && d.lg.home_club_ids.length === 0 && !!d.lg.adult_confirmed_at && !!d.lg.terms_version && !!d.lg.privacy_version, d);
+    T(tg('成功：整页关闭、已登录、已记球友约定（pact_at）'), !d.flow && d.me && d.pact, d);
+    T(tg('无脚本错误'), errs.length === 0, errs); await ctx.close();
   }
   await b.close(); console.log(`\nnp_profile_v3: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })();
