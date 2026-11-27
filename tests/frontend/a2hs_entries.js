@@ -63,7 +63,7 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
     const g = await pg.evaluate(() => ({ txt: document.querySelector('#sheet').innerText, any: !!document.querySelector('[data-a="authAnyway"]'), tr: window.__tr.filter(x => x === 'a2hs_open').length, hg: window.__hg, net: !!NBQ_NET, env: ENV }));
     if (flag) {
       T(`⑤ ${L}：登录前拦截换成新引导第一屏（放到桌面 + 有人回复，马上知道），不再是「先添加到主屏幕，再登录」`, g.net && g.env === 'safari' && /有人回复，马上知道/.test(g.txt) && /放到桌面/.test(g.txt) && !/先添加到主屏幕，再登录/.test(g.txt) && !/不共用登录/.test(g.txt), g);
-      T(`⑤ ${L}：第一屏没有按钮（没有「先在浏览器里用」「以后再说」「桌面上已经有了」），hoGuide 和 a2hs_open 各一次`, !g.any && !/先在浏览器里用|以后再说|桌面上已经有了/.test(g.txt) && g.tr === 1 && g.hg === 1, g);
+      T(`⑤ ${L}：第一屏只有底部一个「先在浏览器里登录」文字链（11-27 起；没有「先在浏览器里用」「以后再说」「桌面上已经有了」），hoGuide 和 a2hs_open 各一次`, g.any && /先在浏览器里登录/.test(g.txt) && !/先在浏览器里用|以后再说|桌面上已经有了/.test(g.txt) && g.tr === 1 && g.hg === 1, g);
       // 下滑 / 点遮罩 = 「先在浏览器里用」：记一次「以后再说」、记本次不再拦，并且直接接着进登录（用户本来就是要登录）
       const d0 = await pg.evaluate(() => { const f = (() => { try { return JSON.parse(localStorage.getItem('nbq_a2hs_v2') || '{}') } catch (_) { return {} } })(); return { n: f.dismiss_count || 0, back: typeof UI.sheetBack === 'function' } });
       await pg.evaluate(() => document.querySelector('#sbg').click()); await pg.settle(600);
