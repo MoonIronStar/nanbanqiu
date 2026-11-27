@@ -18,6 +18,7 @@ pwa/style/0140-notifications.css
 pwa/style/0150-me.css
 pwa/style/0160-Sheet.css
 pwa/style/0165-添加到桌面引导.css
+pwa/style/0305-NbqFlow.css
 pwa/style/0170-share.css
 pwa/style/0180-overlays.css
 pwa/style/0190-demo_panel.css
@@ -95,6 +96,7 @@ shared/script/0130-API.js
 pwa/script/0110-API.js
 pwa/script/0120-渲染.js
 shared/script/0140-渲染.js
+shared/script/0156-输入法统一层.js
 shared/script/0150-约_TA_打球.js
 shared/script/0155-弹层输入框通用规则.js
 pwa/script/0130-约_TA_打球.js
@@ -160,6 +162,7 @@ pwa/script/0260-分享球员卡.js
 pwa/script/0262-添加到桌面_提示规则.js
 pwa/script/0263-添加到桌面_入口接线.js
 pwa/script/0265-添加到桌面引导.js
+pwa/script/0261-NbqFlow.js
 pwa/script/0270-事件.js
 pwa/script/0280-环境_演示.js
 pwa/script/0285-视口.js

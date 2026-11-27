@@ -42,7 +42,7 @@ function openSuburbPicker(){SBS.q='';SBS.letter=null;openSheet(`<div class="sh-t
   <button class="btn btn-s" data-a="locAllow" style="color:var(--blue);margin-bottom:6px"><svg><use href="#i-nav"/></svg>使用当前位置</button>
   <div class="lab">距离</div><div class="opt eq" style="--n:5">${RADII.map(r=>`<button class="${F.radius===r?'on':''}" data-radius="${r}">${r} km</button>`).join('')}</div>
   <div class="lab">区域</div><div class="sbq"><svg><use href="#i-pin"/></svg><input id="sbQ" placeholder="区名、邮编或中文名" autocomplete="off" spellcheck="false"></div>
-  <div id="sbBody">${sbBody()}</div>`,true);const i=$('#sbQ');i.oninput=()=>{SBS.q=i.value;SBS.letter=null;$('#sbBody').innerHTML=sbBody()}}
+  <div id="sbBody">${sbBody()}</div>`,true);const i=$('#sbQ');nbqText.bind(i,v=>{SBS.q=v;SBS.letter=null;$('#sbBody').innerHTML=sbBody()},{clean:v=>v,dedupe:false})}   // 输入法统一层（0156）
 const sbRow=(s,q)=>`<button class="sbr${LOC.label===s.name?' on':''}" data-suburb="${esc(s.name)}"><span>${sbHL(s.name,q)}</span><em>${s.pc}</em></button>`;
 const SB_AZ=[...new Set(SUBURBS.map(s=>s.name[0].toUpperCase()))].sort();
 // 区域：搜索 + 最近 + 常用 + 按首字母。每一行右边统一是邮编
@@ -63,14 +63,15 @@ function openFilter(){const draw=()=>openSheet(`<div class="sh-t">筛选</div>
 /* 登录 */
 let AUTH={next:null,phone:'',cc:'+61',t:0},NP={ntrp:3.0,clubs:[]};
 function openAuth(next,why){AUTH.next=next;
+  if(typeof NBQ_FLOW_LOGIN_ON!=='undefined'&&NBQ_FLOW_LOGIN_ON){nbqFlowLogin(why);return}   // #689：开关开 = 全屏分步流程；关 = 下面的旧弹层
   openSheet(`<div class="sh-t">用手机号继续</div>${why?`<p class="sh-s">${why}</p>`:''}
   <div class="phone"><select class="inp" id="cc">${COUNTRIES.map(k=>`<option>${k.dial}</option>`).join('')}</select><input class="inp" id="ph" inputmode="tel" autocomplete="tel" placeholder="0412 345 678"></div>
   <div style="height:12px"></div><button class="btn btn-p" data-a="sendCode">获取验证码</button><p class="fine">${typeof SBA!=='undefined'&&SBA.on()?'目前仅支持澳洲手机号（04 开头）<br>':'演示：任意手机号和 6 位验证码<br>'}继续即表示同意${legalLinks()}</p>`);$('#sheet').classList.add('top');setTimeout(()=>$('#ph')&&$('#ph').focus({preventScroll:true}),350)}
-function openOtp(){openSheet(`<button class="btn-link" data-a="login" style="height:auto;margin-bottom:6px">‹ 修改手机号</button><div class="sh-t">输入验证码</div><p class="sh-s">已发送至 ${esc(AUTH.cc)} ${esc(AUTH.phone)}</p>
+function openOtp(){if(NbqFlow.isOpen()){NbqFlow.go('otp','f');return}openSheet(`<button class="btn-link" data-a="login" style="height:auto;margin-bottom:6px">‹ 修改手机号</button><div class="sh-t">输入验证码</div><p class="sh-s">已发送至 ${esc(AUTH.cc)} ${esc(AUTH.phone)}</p>
   <input class="inp otp num" id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······"><div class="otp-st" id="otpSt" role="status" aria-live="polite"></div><div class="fine" id="resend">60 秒后可重新发送</div>`);$('#sheet').classList.add('top');
   let n=60;clearInterval(AUTH.t);AUTH.t=setInterval(()=>{n--;const r=$('#resend');if(!r){clearInterval(AUTH.t);return}r.innerHTML=n>0?n+' 秒后可重新发送':'<b style="color:var(--g)" data-a="sendCode">重新发送</b>';if(n<=0)clearInterval(AUTH.t)},1000);
   setTimeout(()=>{const o=$('#otp');if(!o)return;o.focus({preventScroll:true});o.oninput=()=>{o.value=o.value.replace(/\D/g,'');const st=$('#otpSt');if(st&&st.className==='otp-st err'){st.className='otp-st';st.textContent=''}if(o.value.length===6){sbaOtpDone(o.value)}}},350)}
-function openNewProfile(){const near=Object.values(VEN).sort((a,b)=>km(LOC,a)-km(LOC,b)).slice(0,6);
+function openNewProfile(){NbqFlow.close(true);const near=Object.values(VEN).sort((a,b)=>km(LOC,a)-km(LOC,b)).slice(0,6);
   const draw=()=>openSheet(`<div class="sh-t">欢迎来到南伴球 👋</div>
   <div class="lab">昵称</div><input class="inp" id="npName" maxlength="20" placeholder="球友怎么称呼你" value="${esc(NP.name||'')}"><div class="lab">姓 <span>选填</span></div><input class="inp" id="npLast" data-keep maxlength="20" autocapitalize="words" placeholder="英文，如 Zhang" value="${esc(NP.last||'')}">
   <div class="lab">UTR</div><div class="utrin"><button data-nlv="${Math.max(UTR_MIN,NP.ntrp-.5)}">−</button><b>${f1(NP.ntrp)}</b><button data-nlv="${Math.min(UTR_MAX,NP.ntrp+.5)}">+</button></div>
@@ -102,7 +103,7 @@ function openCancelGame(id){const c=api.get(id),n=c.appr.length-1+c.pend.length;
   <button class="btn btn-d" data-a="doCancelGame" data-g="${id}">取消球局</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">保留</button>`)}
 let CL=[],CLQ='';const CLUB_COLL=new Intl.Collator(['zh-Hans-u-co-pinyin','en'],{sensitivity:'base',numeric:true});
 function clubRows(){const q=CLQ.trim(),vs=q?venQuery(Object.values(VEN),q,{limit:60}).map(h=>h.v):Object.values(VEN).sort((a,b)=>CLUB_COLL.compare(a.name,b.name));if(q&&!vs.length)return '<div class="vp-none">没找到，换个词</div>';return vs.map(v=>{const i=CL.indexOf(v.id);return `<button class="cp${i>=0?' on':''}" data-cl="${v.id}"><span class="v"><b>${esc(v.name)}</b><small>${esc(v.suburb)} · ${surfTxt(v)}</small></span>${i===0?'<span class="cpm on" title="主 Club"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.3 6.9 19l1.1-5.6-4.2-3.9 5.7-.7z" fill="currentColor"/></svg>主 Club</span>':i>0?`<span class="cpm" data-clmain="${v.id}" title="设为主 Club"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.3 6.9 19l1.1-5.6-4.2-3.9 5.7-.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>`:''}<span class="ck"><svg><use href="#i-check"/></svg></span></button>`}).join('')}
-document.addEventListener('input',e=>{if(e.target.id==='clQ'){CLQ=e.target.value;const l=document.getElementById('clList');if(l)l.innerHTML=clubRows()}});
+nbqText.onDoc('#clQ',v=>{CLQ=v;const l=document.getElementById('clList');if(l)l.innerHTML=clubRows()},{clean:v=>v,dedupe:false});   // 输入法统一层（0156）
 function openClubs(){CL=[...myClubIds()];CLQ='';openSheet(`<div class="sh-t">我的 Club</div>
   <div class="vp" style="margin:0 0 8px"><div class="vp-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="clQ" placeholder="搜索 Club 名称或区域" autocomplete="off" spellcheck="false"></div></div>
   <div id="clList">${clubRows()}</div>

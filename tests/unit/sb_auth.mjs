@@ -147,4 +147,16 @@ T('已过期时断网：返回空但保留登录，网络回来再试能续上',
       fetch: async () => ({ ok: true, status: 200, json: async () => ({ access_token: 'O2', refresh_token: 'OR', expires_in: 3600 }) }) });
     const s2 = await A.fresh(); T('own 会话：不进锁，照常续期且仍是 own', locks === 0 && s2.access_token === 'O2' && s2.own === true, { locks, s2 }) }
 }
+
+// ---- login_lost 钩子（#732 2-5）：只有服务端明确撤销（400 / 401 / 403）才通知 onLost('revoked')；断网 / 429 / 5xx 保留登录、不通知；通知抛错不影响结果 ----
+{
+  const mk = (replies, onLost) => { const mem = {}; let t = 1_800_000_000_000; const io = { now: () => t, store: { get: k => mem[k] ?? null, set: (k, v) => { mem[k] = v }, del: k => { delete mem[k] } },
+      fetch: async () => { const r = replies.shift(); if (r === 'net') throw new Error('x'); return { ok: r.s < 300, status: r.s, json: async () => r.d } }, onLost };
+    mem.nbq_sb = JSON.stringify({ access_token: 'A', refresh_token: 'R', expires_at: Math.floor(t / 1000) + 5, uid: 'u', phone: '' }); return { A: sbAuthMake(CFG, io), mem } };
+  for (const [name, rep, want] of [['400 撤销', { s: 400, d: { error_code: 'refresh_token_not_found' } }, 1], ['401', { s: 401, d: {} }, 1], ['403', { s: 403, d: {} }, 1], ['断网', 'net', 0], ['429 限流', { s: 429, d: {} }, 0], ['500', { s: 500, d: {} }, 0]]) {
+    const got = []; const x = mk([rep], r => got.push(r)); await x.A.fresh();
+    T(`onLost：续期 ${name} → 通知 ${want} 次${want ? '（revoked）' : '，登录保留'}`, got.length === want && (!want || got[0] === 'revoked') && (!!x.mem.nbq_sb) === !want, got) }
+  const y = mk([{ s: 400, d: {} }], () => { throw new Error('boom') }); T('onLost 抛错：不影响结果（仍清登录、返回空）', (await y.A.fresh()) === null && !y.mem.nbq_sb);
+  const z = mk([{ s: 400, d: {} }], undefined); T('没传 onLost：照常', (await z.A.fresh()) === null);
+}
 console.log(`\nsb_auth: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

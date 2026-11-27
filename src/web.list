@@ -100,6 +100,7 @@ shared/script/0130-API.js
 web/script/0120-API.js
 web/script/0130-渲染.js
 shared/script/0140-渲染.js
+shared/script/0156-输入法统一层.js
 shared/script/0150-约_TA_打球.js
 shared/script/0155-弹层输入框通用规则.js
 web/script/0140-约_TA_打球.js
