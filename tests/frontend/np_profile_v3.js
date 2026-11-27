@@ -94,6 +94,8 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     await pg.fill('#npName', '小毛'); await pg.evaluate(() => { document.querySelector('#npName').__keep = 1 });
     await pg.click('.opt.eq button:has-text("能打比赛")'); await pg.settle(150);
     T(tag('点档位：不重画（昵称节点还在、值不丢），选中态与 aria-checked 同步'), await pg.evaluate(() => { const n = document.querySelector('#npName'); const on = [...document.querySelectorAll('#nbqflow .opt.eq button')].filter(x => x.classList.contains('on')); return n.__keep === 1 && n.value === '小毛' && on.length === 1 && on[0].textContent === '能打比赛' && on[0].getAttribute('aria-checked') === 'true' }));
+    T(tag('水平说明：标签行右侧随选中档变白话说明（不含数字），点档位就地更新、选「能打比赛」后为「会发球，打过比赛」'), await pg.evaluate(() => { const h = document.querySelector('#npLvHint'); return !!h && h.closest('.lab') && h.textContent === '会发球，打过比赛' && !/\d/.test(h.textContent) }));
+    T(tag('水平说明：三档各一句（刚开始学… / 能稳定对拉… / 会发球…）'), await (async () => { const out = []; for (const l of ['刚入门', '能对拉', '能打比赛']) { await pg.click(`#nbqflow .opt.eq button:has-text("${l}")`); out.push(await pg.evaluate(() => document.querySelector('#npLvHint').textContent)) } await pg.click(`#nbqflow .opt.eq button:has-text("能打比赛")`); return out.join('|') === '刚开始学，还在练基本功|能稳定对拉几个来回|会发球，打过比赛' })());
     // 回车：昵称 → 跳到「姓」；输入法拼写中的回车不跳不提交；「姓」里回车 = 提交
     await pg.fill('#npName', 'Enter'); await pg.focus('#npName');
     await pg.evaluate(() => { document.querySelector('#npName').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true })) });
