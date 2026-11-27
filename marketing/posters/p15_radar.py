@@ -23,11 +23,6 @@ def svg():
         dots+=f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{9 if big else 6}" fill="#E4F76A"/>'
     a0,a1=math.radians(-95),math.radians(-35)
     wedge=f'M{cx} {cy} L{cx+R*math.cos(a0)} {cy+R*math.sin(a0)} A{R} {R} 0 0 1 {cx+R*math.cos(a1)} {cy+R*math.sin(a1)} Z'
-    from footer_qr import qr_svg
-    qs=116; qx=578; qy=1160; ink='#B5D3BF'; ty=qy+qs+30
-    ribbon=f'<g>{qr_svg(qx,qy,qs,ink=ink,hole=None)}<circle cx="{qx+6}" cy="{ty-5.5}" r="6" fill="#C6EA3D" stroke="{ink}" stroke-opacity=".55" stroke-width="1.2"/><text x="{qx+19}" y="{ty}" textLength="{qs-19}" lengthAdjust="spacing" font-family="{SANS}" font-weight="600" font-size="15.5" fill="{ink}" opacity=".92">扫码加入球局</text></g>'
-    from footer import top_lockup   # 左上角落款统一用模板（线长自动 = 文字右端 + 12px）
-    lockup=top_lockup()
     body=f'''
 <defs>
 <radialGradient id="bg15" cx="50%" cy="62%" r="75%"><stop offset="0" stop-color="#14503a"/><stop offset="1" stop-color="#040F0A"/></radialGradient>
@@ -40,12 +35,10 @@ def svg():
 <circle cx="{cx}" cy="{cy}" r="70" fill="#C6EA3D" opacity=".35" filter="url(#bl14)"/>
 {ball('rd',cx,cy,44,-22)}
 <g fill="#F7EBD6">
- {lockup}
  <text x="80" y="222" font-family="{SERIF}" font-weight="700" font-size="70" letter-spacing="3">附近<tspan>，</tspan><tspan dx="-20">总有人</tspan></text>
  <text x="80" y="310" font-family="{SERIF}" font-weight="700" font-size="70" letter-spacing="3" fill="#C6EA3D">也想打球</text>
  <text x="84" y="364" font-family="{SANS}" font-size="25" font-weight="500" letter-spacing="6" fill="#F7EBD6" opacity=".82">在南伴球<tspan dx="-9">，</tspan><tspan dx="-12">找到附近的网球小伙伴</tspan></text>
 </g>
-{ribbon}
-<g transform="translate(-80 0)">{wordmark(1226,"#fff",sub=False)}</g>
+{wordmark(1226,"#fff",sub=False)}
 {grain(.18)}'''
     return page(body)
