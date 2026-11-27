@@ -14,7 +14,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   const jpg = Buffer.from(await pg.evaluate(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 400; const g = c.getContext('2d'); g.fillStyle = '#c60'; g.fillRect(0, 0, 600, 400); return c.toDataURL('image/jpeg', .9).split(',')[1] }), 'base64');
   await pg.evaluate(() => { window.NBQ_SB_PHOTO_POST = true });
   await pg.click('#tabbar [data-tab="side"]'); await W(1500);
-  const open = async () => { await pg.evaluate(new Function(`${SR}.querySelector('[data-esay]').click()`)); await W(1000) };
+  // 发完第一条后空状态邀请（[data-esay]）会消失（11-27 修），之后从输入栏的相机进发布页
+  const open = async () => { await pg.evaluate(new Function(`${SR}.querySelector('[data-esay],[data-cam]').click()`)); await W(1000) };
   await open();
   // ① 上传失败：红点 + 一行重试，发布按钮仍是「发布」
   S.putFail = true; await pg.setInputFiles('#sbHost >> [data-cfile]', [{ name: 'a.jpg', mimeType: 'image/jpeg', buffer: jpg }]); await W(4500);
