@@ -108,6 +108,26 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
     T('⑩ 拦截流程：点「好的」不记「以后再说」（只记自述已添加）；在「放好了吗」划掉才记一次', cnt.hasBack && cnt.afterDone === 0 && cnt.ok && cnt.afterSwipe === 1, cnt);
     T('⑩ 没有脚本错误', errs.length === 0, errs); await ctx.close();
   }
+  // ---------- 登录前拦截：登录整页（nbq_ff_flow=1）开在 #sheet 上面：点「先在浏览器里登录」后下面的引导弹层必须收起，登录整页关掉后不能再露出来（11-27 真机）----------
+  {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: IOS, hasTouch: true, isMobile: true });
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_flow', '1'); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } });
+    const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.route('https://nanbanqiu.app/**', r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) });
+      if (u.pathname === '/api/me') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ registered: false }) });
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ games: [], venues: [], notifications: [], invites: [], participants: [] }) }) });
+    await pg.route(SB + '/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.app/'); await pg.settle(800);
+    await pg.evaluate(() => openAuth(null)); await pg.settle(500);
+    await pg.evaluate(() => { a2hsScreen('go') }); await pg.settle(400);
+    await pg.evaluate(() => document.querySelector('[data-a="authAnyway"]').click()); await pg.settle(700);
+    const st1 = await pg.evaluate(() => ({ flow: typeof NbqFlow !== 'undefined' && NbqFlow.isOpen(), sheetShown: document.querySelector('#sheet').classList.contains('show'), ph: !!document.querySelector('#ph') }));
+    await pg.evaluate(() => { NbqFlow.close(true) }); await pg.settle(600);
+    const st2 = await pg.evaluate(() => ({ flow: NbqFlow.isOpen(), sheetShown: document.querySelector('#sheet').classList.contains('show') }));
+    T('⑯ 点「先在浏览器里登录」：登录整页打开、引导弹层已收起；整页关掉后引导不再露出来', st1.flow && st1.ph && !st1.sheetShown && !st2.flow && !st2.sheetShown, { st1, st2 });
+    T('⑯ 没有脚本错误', errs.length === 0, errs); await ctx.close();
+  }
 
   await b.close(); console.log(`a2hs_entries: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1) });
