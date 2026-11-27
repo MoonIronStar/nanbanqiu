@@ -34,7 +34,7 @@ function nbqIntroDone(by){
   if(NBQ_INTRO.state!=='show')return;NBQ_INTRO.state='done';clearTimeout(NBQ_INTRO.t);
   const el=document.getElementById('nbqIntro');if(!el)return;
   if((by==='x'||by==='auto')&&!nbqIntroRM()){const auto=by==='auto';el.classList.add('out');   // 像关灯 / 谢幕：整条渐隐，再向上折叠；球不动
-    setTimeout(()=>el.classList.add('shut'),auto?380:260);setTimeout(()=>el.remove(),auto?1500:1350)}   // 折叠在渐隐中途就开始（与淡出重叠），.95s 走完再移除
+    setTimeout(()=>el.classList.add('shut'),auto?260:120);setTimeout(()=>el.remove(),auto?1450:1250)}   // 文字先退、整条稍后渐隐、折叠更晚更慢（三层错开），1s 走完再移除
   else{el.classList.add('shut');setTimeout(()=>el.remove(),750)}}   // 要等折叠动画（.6s）走完再移除，否则移除时剩余高度一下跳掉
 // 球：从右进场，真实弹跳 + 一条连续的减速曲线（没有折角）：
 //   水平：x(t)=205+135·(1-t/T)²，一路自然减速、滚到停；竖直：先自由下落 100，再三次抛物线弹跳（40 → 14.4 → 5.2，恢复系数约 0.6，时长随 √高度），最后一小跳后只滚不弹
