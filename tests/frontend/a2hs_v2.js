@@ -41,7 +41,7 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   T('⑤ 「放好了吗」出现时发 a2hs_back 一次', await s.pg.evaluate(() => window.__tr.filter(x => x === 'a2hs_back').length === 1), await s.pg.evaluate(() => window.__tr));
   T('⑨ /api/me 说从桌面图标打开过：永久算已添加（不看 14 天）；没说 / 说 false 仍走 14 天', await s.pg.evaluate(() => { const k = 'nbq_a2hs_ok'; try { localStorage.removeItem(k) } catch (_) { } const m = ME; ME = { installed: true }; const a = a2hsAdded(); ME = { installed: false }; const b = a2hsAdded(); ME = m; return a === true && b === false }));
   T('① 在演示屏离开页面再回来：显示「放好了吗？」，有桌面示意和「好的」', /放好了吗/.test(t) && /回到桌面，点南伴球/.test(t) && /好的/.test(t) && await s.pg.evaluate(() => !!document.querySelector('.a2v-home .me img')), t);
-  T('⑧ 登录交接没就绪：写「登录一次，之后都不用再登录」', /登录一次，之后都不用再登录/.test(t) && !/自动登录/.test(t), t);
+  T('⑧ 登录交接没就绪：写「登录一次就好」', /登录一次就好/.test(t) && !/自动登录/.test(t), t);
   await s.pg.evaluate(() => { HO_READY = true; a2hsScreen('go') }); await s.pg.settle(300); t = await s.txt();
   T('⑧ 登录交接就绪：写「从图标打开，自动登录」', /从图标打开，自动登录/.test(t), t);
   await s.click('[data-a="a2hsBack"]'); t = await s.txt();
@@ -143,6 +143,23 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
     s = await mk(IOS + 'Version/' + v + ' Mobile/15E148 Safari/604.1', true); await s.open();
     const w = await s.pg.evaluate(() => { const e = document.querySelector('.a2d-wa'); return { has: !!e, txt: e ? e.innerText : '', on: e ? getComputedStyle(e.querySelector('.pd-tg i')).transform !== 'none' : false, inDlg: e ? !!e.closest('.a2d-dlg') : false } });
     T(`⑬ Safari ${v}：${want ? '演示第三步有「作为网页 App 打开」且是打开的' : '没有这个开关'}`, want ? w.has && /作为网页 App 打开/.test(w.txt) && w.on && w.inDlg : !w.has, w);
+    await s.ctx.close() }
+
+  // ⑭ 多机型：常见 iPhone / 安卓尺寸下，引导各屏不横向溢出、各块不互相压住、按钮不大（≤ 48px）、「放好了吗」里南伴球图标完整露出（11-27 iPhone SE 真机：示意图被截断、和按钮挤在一起）
+  const SIZES = [[320, 568], [360, 640], [375, 667], [390, 844], [414, 736], [430, 932]];
+  for (const [w, h] of SIZES) {
+    s = await mk(UAS.ios_safari, true, { width: w, height: h });
+    const res = {};
+    for (const k of ['how', 'go', 'open']) {
+      await s.pg.evaluate(k => { closeSheet(); document.querySelector('#sheet').classList.remove('show'); a2hsScreen(k) }, k); await s.pg.settle(350);
+      res[k] = await s.pg.evaluate(() => {
+        const e = document.querySelector('#sheet'), R = x => x.getBoundingClientRect(), er = R(e);
+        const kids = [...e.querySelectorAll('.a2v,.a2d,.a2v-c,.a2v-home,.btn,.a2v-l')].filter(x => R(x).height > 0).map(R).sort((a, b) => a.top - b.top);
+        let overlap = 0; for (let i = 1; i < kids.length; i++) if (kids[i].top < kids[i - 1].bottom - 1 && !(kids[i].top >= kids[i - 1].top && kids[i].bottom <= kids[i - 1].bottom)) overlap++;
+        const home = e.querySelector('.a2v-home'), me = e.querySelector('.a2v-home .me'), btns = [...e.querySelectorAll('.btn')].map(x => Math.round(R(x).height));
+        return { over: e.scrollWidth > e.clientWidth || [...e.querySelectorAll('*')].some(x => R(x).right > er.right + 1), overlap, meOk: !home || (R(me).bottom <= R(home).bottom + 1 && R(me).top >= R(home).top - 1), maxBtn: Math.max(0, ...btns) } }) }
+    const bad = Object.entries(res).filter(([, r]) => r.over || r.overlap || !r.meOk || r.maxBtn > 48);
+    T(`⑭ ${w}×${h}：演示屏 / 放好了吗 / 先用 Safari 打开 三屏都不溢出、不重叠、按钮 ≤ 48px、图标完整`, bad.length === 0, bad);
     await s.ctx.close() }
   await b.close(); console.log(`a2hs_v2: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1) });

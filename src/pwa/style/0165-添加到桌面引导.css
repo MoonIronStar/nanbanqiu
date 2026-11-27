@@ -65,8 +65,12 @@
 @keyframes a2cap{0%,32%{opacity:1}34%,100%{opacity:.42}}
 @keyframes a2hl{0%,32%{opacity:1}34%,100%{opacity:0}}
 
+/* 引导 / 询问弹层里的按钮：比全站默认（52px）矮一圈，不抢画面（11-27 真机反馈：按钮太大） */
+#sheet .a2v~.btn{height:46px;border-radius:14px;font-size:15.5px}
+#sheet .a2v~.a2v-l{height:40px;font-size:14.5px}
+
 /* 去桌面 */
-.a2v-home{position:relative;width:100%;height:240px;margin-top:20px;border-radius:24px;background:radial-gradient(120% 90% at 20% 0%,#8FC7AC,#3E8C6D 55%,#1F5A44);padding:16px;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:min-content;gap:14px 10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);overflow:hidden}
+.a2v-home{position:relative;width:100%;height:240px;margin:20px 0 18px;border-radius:24px;background:radial-gradient(120% 90% at 20% 0%,#8FC7AC,#3E8C6D 55%,#1F5A44);padding:16px;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:min-content;gap:14px 10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);overflow:hidden}
 .a2v-home .a{aspect-ratio:1;border-radius:22.37%;background:rgba(255,255,255,.5)}
 .a2v-home .a:nth-child(3n){background:rgba(255,255,255,.32)}.a2v-home .a:nth-child(5n){background:rgba(255,255,255,.62)}
 .a2v-home .me{aspect-ratio:1;animation:a2bob 1.7s ease-in-out infinite}
@@ -78,7 +82,7 @@
 .a2v-end{margin:0;height:4px}
 .a2d-wa{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:10px 12px;border-radius:15px;background:var(--bg);font-size:13.5px;font-weight:600;box-shadow:0 0 0 2px var(--g)}
 .pd-tg.on::before{animation:none;opacity:1}.pd-tg.on i{animation:none;transform:translateX(18px)}
-@media (max-height:760px){.a2d{height:206px}.a2v-home{height:150px}.a2v-dock{display:none}.a2v-ic{width:68px;height:68px}.a2v-ic.sm{width:48px;height:48px}.a2v-t{margin-top:12px}.a2v-t.sm{margin-top:8px}}
+@media (max-height:760px){.a2d{height:206px}.a2v-home{height:auto;padding:14px}.a2v-home .a:nth-child(-n+4){display:none}.a2v-dock{display:none}   /* 矮屏（iPhone SE 等）：只留一排图标，南伴球图标完整露出；之前固定高度 150px 把第二排图标切掉半截，还和下面的按钮挤在一起（11-27 真机） */.a2v-ic{width:68px;height:68px}.a2v-ic.sm{width:48px;height:48px}.a2v-t{margin-top:12px}.a2v-t.sm{margin-top:8px}}
 @media (prefers-reduced-motion:reduce){   /* 不自动播放：点哪一条步骤，演示就停在哪一步，三步都看得到 */
   .a2d *,.a2d *::after,.a2v-c li,.a2v-c .hl,.a2v-c u,.a2v-home .me{animation:none!important;transition:none!important}
   .a2v-c li{box-shadow:inset 0 0 0 1px var(--line)}   /* 演示不自动播放时，三个步骤画成可点的卡片（点哪个看哪步），不另放按钮、不加说明文字 */
