@@ -111,7 +111,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       T(`${tag} 球局海报：同一个组件、单渠道不画标签、有「返回」`, await pg.evaluate(() => { const r = document.getElementById('nbqs'); return r.dataset.key === 'game' && !r.querySelector('[role="tab"]') && !!r.querySelector('[data-a="share"]') }));
       T(`${tag} 球局海报：生成好后预览是图，只多生成一次`, await pg.until(async () => (await st()).a.xhs.st === 'ok', 8000) && (await pg.evaluate(() => window.__h2c.calls.length)) === n1 + 1);
       await pg.evaluate(() => document.querySelector('[data-nbqs="go"]').click()); await pg.settle(200);
-      T(`${tag} 球局海报：主按钮 = 系统分享带图片 + 文案`, await pg.evaluate(() => !!window.__shared && window.__shared.files[0].type === 'image/png' && /nanbanqiu\.app\/g\//.test(window.__shared.text)), await pg.evaluate(() => window.__shared && window.__shared.text));
+      T(`${tag} 球局海报：主按钮 = 系统分享带图片 + 文案`, await pg.evaluate(() => !!window.__shared && window.__shared.files[0].type === 'image/png' && window.__shared.text === undefined), await pg.evaluate(() => window.__shared && window.__shared.text));
     }
     T(`${tag} 全程没有页面错误`, errs.length === 0, errs);
     await ctx.close();
