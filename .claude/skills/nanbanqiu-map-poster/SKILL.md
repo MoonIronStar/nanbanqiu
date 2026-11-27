@@ -1,0 +1,33 @@
+---
+name: nanbanqiu-map-poster
+description: 做「用真实地图当主视觉」的南伴球海报时使用（附近球局、地图找局、墨尔本/悉尼地图宣传图、地图海报改配色/改窗口）：5 行出图的引擎 mapkit、OpenFreeMap 真实矢量瓦片管线、已验证的设计口味、43 张草稿的索引。不用重新取数据、不用通读草稿代码。
+---
+
+# 地图海报（真实 OSM 底图）
+
+**一句话做法**：取真实矢量瓦片 → 转成本地紧凑 JSON → 用自己的调色重新渲染。不要找现成地图截图（版权、风格不可控、不精确）。数据真实（海岸 / 河道 / 道路 / 公园 / 网球场地块），颜色和线宽完全自己控制，才有「设计过的地图」的质感。
+
+## 快速路径（新海报约 5 行，省 token）
+1. `python3 marketing/mapkit.py ball 鼠尾草 /tmp/a.png`（或 `racket` / `ground`）→ 只读 `/tmp/a.png` 的缩略（`PIL thumbnail((540,720))` 存 `/tmp/看.jpg` 再 Read，别读原图）。
+2. 选定后写 `marketing/posters/pNN_xxx.py`：`from lib import *; import mapkit`，`META` 照 `posters/p261_map_ping.py` 抄，`def svg(): return mapkit.poster('ball', '鼠尾草')`（文案换：`head=('前半句，','后半句','。')`）。
+3. `python3 marketing/build.py --only NN` → `node tests/frontend/site.js` → `bash marketing/poster_ship.sh <批次名>`。
+4. **改色**：复制 `mapkit.PALETTES` 里一项改色值（别改函数）；**换窗口**：`kind` 三选一；**要对比**：一次出 3–8 张拼成 sheet 只读一张。
+
+| kind | 画面 | 适合 |
+|---|---|---|
+| `ball` | 一颗大网球当窗口，窗内清晰地图，窗外同一张地图雾化，球缝半透明 | 最简洁有力（所有者倾向） |
+| `racket` | 倾斜球拍当窗口，拍线淡淡笼着 | 更有动势 |
+| `ground` | 地图像大地一样出血、透视向海湾缩进，球立在地面上 | 纵深、冲击力 |
+
+配色（`PALETTES`，球 / 拍共用）：红土 · 澳网蓝 · 鼠尾草 · 纸本米 · 夜玉 · 雾蓝 · 蜜桃 · 芥黄（最克制：鼠尾草、纸本米；最有冲击力：红土）。大地版 `GROUND_PALETTES`：clay / blue / jade。
+
+## 不要做
+- 不要重新下瓦片、不要读 `osm_melb.json`（5MB）、不要通读 `marketing/digest/proto/map_poster/r*.py`（草稿脚本，要找某张的做法看 README 表里的编号和脚本名，再只读那个函数）。
+- 不要把地图放成画面正中的四方块、不要叠雷达环 / 扫描扇、不要重色渐变和黑色上下底、不要「局」字取景（均被所有者否决）。
+- 球场位置、局数、「周六 08:00 · 缺 2 位」是示意数据：`META.demo=True`。底图要标 **© OpenStreetMap contributors**（落款区小字）。
+
+## 数据（要换城市 / 更新时才碰）
+`python3 marketing/osm_base.py`：OpenFreeMap（`tiles.openfreemap.org/planet` 的 TileJSON → z12 瓦片，gzip pbf）→ 解码 → 合并裁剪 → `marketing/digest/osm_melb.json`。换悉尼：改 `BB`/`KEEP` 两个范围。需要环境放行 `tiles.openfreemap.org`（`update_environment`，所有者已授权）；`pip install mapbox-vector-tile shapely`。
+
+## 详细经验和坑
+`经验教训.md`（本目录）：技术坑、流程坑、设计决策、改进清单。草稿库索引：`marketing/digest/proto/map_poster/README.md`（编号 R<轮>-<序>，预览站「专题」tab）。
