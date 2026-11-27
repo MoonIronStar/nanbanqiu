@@ -165,10 +165,7 @@ const A2HS_OK_DAYS=45;   // 「我已添加」是用户自己说的，点错了�
 const a2hsAdded=()=>{if(typeof a2pOn==='function'&&a2pOn())return a2pAdded();   // 开关 NBQ_A2HS_POLICY_ON 开：只认 0262 的规则（服务器确认 + 自述有效期）
   if(typeof ME!=='undefined'&&ME&&ME.installed===true)return true;   // 服务器说这个人从桌面图标打开过（/api/me.installed）：永久算已添加，不用 14 天
   const t=+a2hsGet('nbq_a2hs_ok')||0,d=(typeof NBQ_A2HS2_ON!=='undefined'&&NBQ_A2HS2_ON)?14:A2HS_OK_DAYS;return t>0&&Date.now()-t<d*864e5},a2hsRecent=()=>!(typeof a2pOn==='function'&&a2pOn())&&Date.now()-(+a2hsGet('nbq_a2hs_at')||0)<7*864e5;
-function a2hsKind(){const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1);
-  if(/MicroMessenger|xhsdiscover|XiaoHongShu|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(ua)||(ios&&!/Safari/.test(ua)))return'inapp';
-  if(ios)return/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|DuckDuckGo/.test(ua)?'ios_other':'ios_safari';
-  return'android'}
+function a2hsKind(){return nbqA2hsKindOf(navigator.userAgent||'',navigator.maxTouchPoints||0)}   // 识别规则是纯函数，在 script/0262（tests/unit/a2hs_kind）
 const A2G={
   share:'<svg viewBox="0 0 24 24"><path d="M12 15V3.5M8 7l4-4 4 4M7.5 10H6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18 10h-1.5"/></svg>',
   plus:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7M8.5 12h7"/></svg>',
