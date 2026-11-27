@@ -4,7 +4,8 @@
  *   没有「我已添加」按钮：用户一点「添加」，系统就把他带回桌面，不会回来点它。用户从桌面回到这个页面时（页面重新可见），才显示「放好了吗？」（去桌面点南伴球）。
  * 开关 NBQ_A2HS2_ON：测试环境（分支预览，连测试库）开；正式站默认关；任何设备可用 localStorage nbq_ff_a2hs2=1 单独打开。
  * 范围：只管 iPhone（Safari / 其他浏览器 / App 内置浏览器）；安卓仍是原来的一键安装 / ⋮ 菜单。入口仍是 openA2HS()（埋点 a2hs_open、hoGuide 刷新都在它那里），这里只换画面。 */
-const NBQ_A2HS2_ON=nbqFF('NBQ_A2HS2_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_a2hs2')==='1'}catch(_){return false}})());
+// 2026-11-27 所有者决定正式站默认开（#841 真机通过）；要旧界面：localStorage nbq_ff_a2hs2=0；出事：后台「开关」页「前台功能」栏关 off_a2hs2
+const NBQ_A2HS2_ON=nbqFF('NBQ_A2HS2_ON',(()=>{try{return localStorage.getItem('nbq_ff_a2hs2')!=='0'}catch(_){return true}})());
 const a2hsV2=()=>NBQ_A2HS2_ON&&/^ios_|^inapp$/.test(a2hsKind());
 const A2V={k:'how',gate:false};
 const A2V_STEPS=['点「≡」或「分享」','点「添加到主屏幕」','点「添加」'];

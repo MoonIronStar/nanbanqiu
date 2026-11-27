@@ -3,7 +3,8 @@
  * 状态：本机 nbq_a2hs_v2（JSON）与服务器 ME.a2hs 每次读时合并（nbqA2hsMerge：取更多 / 更新，登录前后不回退）；旧键 nbq_a2hs_ok / nbq_a2hs_at 只读迁移（不删；开着时 ok 仍双写，关开关能回到旧行为）。
  * 事件：被动提示出现→shown · 以后再说 / 先在浏览器里用→dismiss · 好的 / 我已添加→claim。先写本机，登录用户再 POST /api/me/a2hs，用服务器返回覆盖 ME.a2hs。
  * 同一个页面会话里，入口画面会重画很多次：a2pAllow 对每个入口只判一次、只记一次 shown，之后重画沿用同一结果（点了「以后再说 / 好的」才清掉）。 */
-const NBQ_A2HS_POLICY_ON=nbqFF('NBQ_A2HS_POLICY_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_a2hs_policy')==='1'}catch(_){return false}})());
+// 2026-11-27 所有者决定正式站默认开（与 NBQ_A2HS2_ON 一起开：规则管各入口的频率）；要旧行为：localStorage nbq_ff_a2hs_policy=0；出事：关 off_a2hs_policy
+const NBQ_A2HS_POLICY_ON=nbqFF('NBQ_A2HS_POLICY_ON',(()=>{try{return localStorage.getItem('nbq_ff_a2hs_policy')!=='0'}catch(_){return true}})());
 const A2P={session:false,grant:{},sup:{}};
 const a2pOn=()=>NBQ_A2HS_POLICY_ON;
 function a2pLocal(){let r=null;try{r=JSON.parse(localStorage.getItem('nbq_a2hs_v2')||'null')}catch(_){}
