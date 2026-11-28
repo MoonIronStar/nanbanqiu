@@ -43,15 +43,13 @@ def svg():
 </g>
 <g transform="translate(0 112)">{cols}</g>
 <!-- card -->
-<g transform="translate(548 452)">
- <ellipse cx="220" cy="112" rx="190" ry="12" fill="#000" opacity=".35" filter="url(#bl14)"/>
- <rect width="440" height="96" rx="26" fill="url(#cd3)"/>
- <rect x=".5" y=".5" width="439" height="95" rx="25.5" fill="none" stroke="#fff" stroke-opacity=".18"/>
- <circle cx="48" cy="48" r="24" fill="#E8D5B0"/>
- <text x="48" y="57" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="25" fill="#0B3B2A">陈</text>
- <text x="90" y="38" font-family="{SANS}" font-size="15" font-weight="500" fill="#F7EBD6" opacity=".7" letter-spacing="2">小陈</text>
- <text x="414" y="38" text-anchor="end" font-family="{SANS}" font-size="14" fill="#fff" opacity=".42" letter-spacing="2">刚刚</text>
- <text x="90" y="72" font-family="{SANS}" font-size="23" font-weight="700" fill="#fff" letter-spacing="1">周六 09:00，单打缺你一个。</text>
+<g transform="translate(560 372)" opacity=".62">
+ <rect width="428" height="92" rx="26" fill="url(#cd3)"/>
+ <rect x=".5" y=".5" width="427" height="91" rx="25.5" fill="none" stroke="#fff" stroke-opacity=".16"/>
+ <image href="data:image/svg+xml;base64,{ico}" x="24" y="18" width="30" height="30" clip-path="url(#ic3)"/>
+ <text x="66" y="39" font-family="{SANS}" font-size="15" font-weight="500" fill="#F7EBD6" opacity=".8" letter-spacing="3">南伴球</text>
+ <text x="402" y="39" text-anchor="end" font-family="{SANS}" font-size="14" fill="#fff" opacity=".5" letter-spacing="2">现在</text>
+ <text x="26" y="73" font-family="{SANS}" font-size="23" font-weight="700" fill="#fff" letter-spacing="1">周六 09:00，单打缺你一个。</text>
 </g>
 {wordmark(1196,"#fff",sub=False)}
 <text x="543" y="1274" text-anchor="middle" font-family="{SANS}" font-size="20" fill="#F7EBD6" opacity=".78" letter-spacing="6">来南伴球，找到附近的球搭子</text>
