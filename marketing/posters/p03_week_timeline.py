@@ -38,13 +38,14 @@ def svg():
 <rect width="{W}" height="900" fill="url(#lamp)"/>
 <g filter="url(#bl28)"><circle cx="860" cy="60" r="80" fill="#FFD9A0" opacity=".28"/></g>
 <g fill="#F7EBD6">
- <text x="80" y="224" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3">这周，</text>
- <text x="80" y="320" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3">打几场？</text>
+ <text x="80" y="208" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3">这周，</text>
+ <text x="80" y="304" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3">打几场？</text>
 </g>
 <g transform="translate(0 120)">{cols}</g>
 <!-- card -->
-<g transform="translate(448 384)">
+<g transform="translate(168 414) scale(.86)">
  <ellipse cx="270" cy="142" rx="240" ry="14" fill="#000" opacity=".4" filter="url(#bl14)"/>
+ <path d="M246 120 L270 146 L294 120 Z" fill="#123B2B"/>
  <rect width="540" height="126" rx="30" fill="url(#cd3)"/>
  <rect x=".5" y=".5" width="539" height="125" rx="29.5" fill="none" stroke="#fff" stroke-opacity=".2"/>
  <image href="data:image/svg+xml;base64,{ico}" x="28" y="20" width="34" height="34" clip-path="url(#ic3)"/>
