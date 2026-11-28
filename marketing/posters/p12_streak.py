@@ -10,22 +10,21 @@ META = dict(
 
 def svg():
     random.seed(42)
-    cols,rows,cs,gap=13,7,40,9
-    gw=cols*cs+(cols-1)*gap; x0=(W-gw)//2; y0=560
+    cols,rows,cs,gap=13,7,46,10
+    gw=cols*cs+(cols-1)*gap; x0=(W-gw)//2; y0=430
     cc=["#12301F","#2E6B4A","#7FB83A","#C6EA3D"]
     cells=''; last=None
     for c in range(cols):
         for r in range(rows):
-            fut = c==cols-1 and r>3
+            fut = False
             if fut: lvl=0
             else:
-                p=random.random()
-                if r>=5: lvl = 3 if p<.45 else (2 if p<.7 else (1 if p<.8 else 0))
-                else: lvl = 2 if p<.12 else (1 if p<.25 else 0)
-                if c<2: lvl=max(0,lvl-1)
+                p=random.random(); t=c/(cols-1)
+                if r>=5: lvl = 3 if p<.05+.85*t else (2 if p<.3+.62*t else (1 if p<.5+.48*t else 0))
+                else: lvl = 3 if p<.5*t*t else (2 if p<.08+.4*t else (1 if p<.12+.55*t else 0))
             x=x0+c*(cs+gap); y=y0+r*(cs+gap)
-            cells+=f'<rect x="{x}" y="{y}" width="{cs}" height="{cs}" rx="10" fill="{cc[lvl]}" opacity="{.45 if fut else 1}"/>'
-            if c==cols-1 and r==2: last=(x+cs/2,y+cs/2)
+            cells+=f'<rect x="{x}" y="{y}" width="{cs}" height="{cs}" rx="11" fill="{cc[lvl]}" opacity="{.45 if fut else 1}"/>'
+            if c==cols-1 and r==5: last=(x+cs/2,y+cs/2)
     gh=rows*cs+(rows-1)*gap; gx1=x0+gw
     marks=''.join(f'<text x="{x0+c*(cs+gap)}" y="{y0-18}" font-family="{SANS}" font-size="16" fill="#fff" opacity=".4" letter-spacing="3">{t}</text>' for c,t in ((0,"8月"),(4,"9月"),(9,"10月")))
     leg=''.join(f'<rect x="{gx1-4*18+i*18}" y="{y0+gh+28}" width="12" height="12" rx="4" fill="{c}"/>' for i,c in enumerate(cc))
@@ -33,15 +32,15 @@ def svg():
     body=f'''
 <defs><radialGradient id="bg12" cx="50%" cy="35%" r="90%"><stop offset="0" stop-color="#0E3A2B"/><stop offset="1" stop-color="#05140E"/></radialGradient></defs>
 <rect width="{W}" height="{H}" fill="url(#bg12)"/>
-<g transform="translate(0 -36)">
-<text x="540" y="318" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="4" fill="#F7EBD6">有人一起，</text>
-<text x="540" y="410" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="4" fill="#C6EA3D">打球就成了习惯。</text>
+<g transform="translate(0 0)">
+<text x="540" y="200" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="54" letter-spacing="4" fill="#F7EBD6">有人一起，</text>
+<text x="540" y="272" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="54" letter-spacing="4" fill="#C6EA3D">打球就成了习惯。</text>
 {marks}{cells}
-<circle cx="{last[0]}" cy="{last[1]}" r="36" fill="#C6EA3D" opacity=".35" filter="url(#bl14)"/>
-{ball('hm',last[0],last[1],24,-22)}
-<text x="{x0}" y="{y0+gh+40}" font-family="{SANS}" font-size="16" fill="#fff" opacity=".45" letter-spacing="3">每个亮点，都是一场球</text>
+<circle cx="{last[0]}" cy="{last[1]}" r="44" fill="#C6EA3D" opacity=".4" filter="url(#bl14)"/>
+{ball('hm',last[0],last[1],28,-22)}
+<text x="{x0}" y="{y0+gh+40}" font-family="{SANS}" font-size="16" fill="#fff" opacity=".45" letter-spacing="3">13 周，31 场，越打越亮</text>
 {leg}
-<g transform="translate(190 1000)">
+<g transform="translate(190 920)">
  <rect x="36" y="22" width="628" height="120" rx="28" fill="#fff" opacity=".035"/>
  <rect x="18" y="11" width="664" height="120" rx="29" fill="#fff" opacity=".055"/>
  <ellipse cx="350" cy="140" rx="300" ry="16" fill="#000" opacity=".35" filter="url(#bl14)"/>
@@ -62,7 +61,8 @@ def svg():
  </g>
 </g>
 </g>
-<text x="540" y="1200" text-anchor="middle" font-family="{SANS}" font-size="20" fill="#fff" opacity=".65" letter-spacing="6">来南伴球，找到附近的球搭子</text>
-{wordmark(1272,"#fff",sub=False)}
+<line x1="330" y1="1138" x2="372" y2="1138" stroke="#C6EA3D" stroke-opacity=".6"/><line x1="708" y1="1138" x2="750" y2="1138" stroke="#C6EA3D" stroke-opacity=".6"/>
+<text x="540" y="1146" text-anchor="middle" font-family="{SANS}" font-size="19" fill="#fff" opacity=".7" letter-spacing="5">来南伴球，找到附近的球搭子</text>
+{wordmark(1250,"#fff",sub=False)}
 {grain(.18)}'''
     return page(body)
