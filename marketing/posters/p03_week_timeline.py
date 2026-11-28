@@ -38,8 +38,8 @@ def svg():
 <rect width="{W}" height="900" fill="url(#lamp)"/>
 <g filter="url(#bl28)"><circle cx="560" cy="40" r="80" fill="#FFD9A0" opacity=".28"/></g>
 <g fill="#F7EBD6">
- <text x="80" y="196" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3">这周，</text>
- <text x="80" y="292" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3">打几场？</text>
+ <text x="80" y="300" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3">这周，</text>
+ <text x="80" y="396" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3">打几场？</text>
 </g>
 <g transform="translate(0 36)">{cols}</g>
 <!-- card -->
