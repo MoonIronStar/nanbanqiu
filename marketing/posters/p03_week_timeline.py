@@ -43,13 +43,13 @@ def svg():
 </g>
 <g transform="translate(0 112)">{cols}</g>
 <!-- card -->
-<g transform="translate(658 372)" opacity=".62">
- <rect width="330" height="92" rx="26" fill="url(#cd3)"/>
- <rect x=".5" y=".5" width="329" height="91" rx="25.5" fill="none" stroke="#fff" stroke-opacity=".16"/>
+<g transform="translate(560 372)" opacity=".62">
+ <rect width="428" height="92" rx="26" fill="url(#cd3)"/>
+ <rect x=".5" y=".5" width="427" height="91" rx="25.5" fill="none" stroke="#fff" stroke-opacity=".16"/>
  <image href="data:image/svg+xml;base64,{ico}" x="24" y="18" width="30" height="30" clip-path="url(#ic3)"/>
  <text x="66" y="39" font-family="{SANS}" font-size="15" font-weight="500" fill="#F7EBD6" opacity=".8" letter-spacing="3">南伴球</text>
- <text x="304" y="39" text-anchor="end" font-family="{SANS}" font-size="14" fill="#fff" opacity=".5" letter-spacing="2">现在</text>
- <text x="26" y="73" font-family="{SANS}" font-size="23" font-weight="700" fill="#fff" letter-spacing="1">周六 09:00 · 单打</text>
+ <text x="402" y="39" text-anchor="end" font-family="{SANS}" font-size="14" fill="#fff" opacity=".5" letter-spacing="2">现在</text>
+ <text x="26" y="73" font-family="{SANS}" font-size="23" font-weight="700" fill="#fff" letter-spacing="1">周六 09:00 · 单打 · 缺 1 人</text>
 </g>
 {wordmark(1196,"#fff",sub=False)}
 <text x="543" y="1274" text-anchor="middle" font-family="{SANS}" font-size="20" fill="#F7EBD6" opacity=".78" letter-spacing="6">来南伴球，找到附近的球搭子</text>
