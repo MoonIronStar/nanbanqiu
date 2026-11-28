@@ -1,11 +1,36 @@
 # 南伴球 · 快速自动测试（11-03）：静态 + 单元 + 数据库（不开浏览器），每次推送都跑、**不被后面的推送取消**，
 #   所以每个提交都有一个确定的「通过 / 失败」。浏览器那部分在 tests.yml（连续推送时只跑最新一次）。
 #   推到 main 的提交已在分支上通过（快进合并 = 同一提交号）→ 复用结果、不重跑（11-04，tools/ci_reuse.sh）。
+#   11-28 省额度：分支推送不再跑（11 月实测 338 次 × 约 3.6 分钟，草稿 PR 每推一次都烧）。改为：推 main + 非草稿 PR（opened / synchronize / reopened / ready_for_review）；
+#   草稿 PR 不开机器（运行标题带「未测：草稿」，ci_reuse / pr_merge / gate 都不认它，和 tests.yml 同一口径）。没 PR 的分支靠本地 pre-push；pr_merge.sh 对没有运行记录的提交会自动手动触发一次。
 name: tests-fast
+run-name: "${{ github.event_name == 'workflow_dispatch' && 'tests-fast（手动）' || github.event_name == 'pull_request' && format('PR #{0} {1}{2}', github.event.pull_request.number, github.event.pull_request.draft && '未测：草稿 · ' || '', github.event.pull_request.title) || github.event.head_commit.message || 'tests-fast' }}"
 
 on:
   push:
-    branches: ['**']   # 所有分支（11-03：之前只有 main，分支上的提交没有任何自动检查）
+    branches: [main]
+    paths:
+      - '**.html'
+      - 'src/**'               # 11-11（ADR 0011）：页面 HTML 不再入库，改样式 / 拼接清单只动 src/ 下的 .css / .list，也要跑测试
+      - '**.js'
+      - '**.mjs'
+      - '**.cjs'
+      - '**.sql'
+      - '**.py'
+      - 'manifest.webmanifest'
+      - 'tests/**'
+      - '.github/workflows/**'
+      - '.github/actions/**'     # 11-19：工作流共用的 composite action（tests/unit/ci_paths 盯着，两份工作流必须一致）
+      - '**.json'               # 11-04：依赖（package*.json）、海报清单、数据文件；以前改了不跑任何测试（tests/unit/ci_paths 盯着，两份工作流必须一致）
+      - '**.jsonc'              # 部署配置（wrangler）
+      - '**.sh'                 # 流程脚本（gate / sync_verify / handoff_check …）
+      - '.githooks/**'          # 提交前 / 推送前检查
+      - '.gitattributes'        # 合并规则（生成文件 / 拼接清单；tests/unit/merge_rules 测它）
+      - 'vendor/**'             # 11-11：第三方库本站托管（leaflet / qrcodejs / html2canvas），页面直接加载
+      - '!marketing/icons/**'   # 11-04：小毛图标（svg + 出图脚本）没有任何测试或站点引用，只跑 icons-lint.yml；放在最后，否定规则只作用于它前面的规则
+  pull_request:                 # 11-28：PR 上先测（非草稿）；paths 必须和 push 一致（tests/unit/ci_paths 盯着）
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '**.html'
       - 'src/**'               # 11-11（ADR 0011）：页面 HTML 不再入库，改样式 / 拼接清单只动 src/ 下的 .css / .list，也要跑测试
@@ -33,7 +58,7 @@ permissions:
   pull-requests: read   # 压缩合并后按「内容相同」找 PR 上测过的提交（tools/ci_reuse.sh）
 
 concurrency:
-  group: tests-fast-${{ github.sha }}
+  group: tests-fast-${{ github.event.pull_request.head.sha || github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -52,7 +77,7 @@ jobs:
 
   fast:
     needs: reuse
-    if: ${{ !cancelled() && needs.reuse.outputs.hit != '1' }}   # reuse 没开机器（PR / 分支）或查询出错 → 照常测试；只有命中才跳过
+    if: ${{ !cancelled() && needs.reuse.outputs.hit != '1' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}   # reuse 没开机器（PR）或查询出错 → 照常测试；只有命中才跳过；草稿 PR 不测
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -60,6 +85,8 @@ jobs:
       TZ: Australia/Melbourne
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}   # PR：测 PR 最新提交本身（不是临时合并结果），和 tests.yml 一致；合并只快进，main 上就是这个提交
       - name: 取 origin/main（migration_audit 的「已合并的迁移不许改」要对照它）
         run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main || echo '取不到 origin/main，migration_audit 会跳过这一项'
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

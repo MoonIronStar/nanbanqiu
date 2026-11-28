@@ -86,6 +86,11 @@ T('关键文件改动一定触发 tests-fast 和 tests', missing.length === 0, m
 // ⑤ 按提交复用结果（11-04）：PR 上测过的提交快进到 main 后不重跑。前提必须守住，否则会「复用」到没测过的东西
 const PR = pushPaths('tests.yml', 'pull_request');
 T('tests.yml 的 pull_request.paths 和 push.paths 完全一致（否则有的改动 PR 上不测、合并后却被复用）', !!PR && JSON.stringify(PR) === JSON.stringify(FULL), { PR, FULL });
+// 11-28：tests-fast 也改成「推 main + 非草稿 PR」（分支推送不再跑）：PR 的 paths 必须和 push 一致，草稿 PR 运行标题带「未测：草稿」（复用 / 合并 / 闸门靠它排除），PR 测的是 PR 最新提交本身
+{ const PRF = pushPaths('tests-fast.yml', 'pull_request'), fy = (() => { try { return fs.readFileSync(path.join(WF, 'tests-fast.yml'), 'utf8') } catch { return '' } })();
+  T('tests-fast.yml：pull_request.paths 和 push.paths 完全一致', !!PRF && JSON.stringify(PRF) === JSON.stringify(FAST), { PRF });
+  T('tests-fast.yml：push 只认 main（分支推送不再各烧一次）', /\n  push:\n    branches: \[main\]\n/.test(fy));
+  T('tests-fast.yml：草稿 PR 不开机器、标题带「未测：草稿」、PR 测最新提交本身', fy.includes("github.event.pull_request.draft && '未测：草稿") && /needs\.reuse\.outputs\.hit != '1' && !\(github\.event_name == 'pull_request' && github\.event\.pull_request\.draft\)/.test(fy) && fy.includes('github.event.pull_request.head.sha')); }
 const rd = f => { try { return fs.readFileSync(f, 'utf8') } catch { return '' } };
 const reuse = rd(path.join(ROOT, 'tools', 'ci_reuse.sh')), merge = rd(path.join(ROOT, 'tools', 'pr_merge.sh')), tests = rd(path.join(WF, 'tests.yml')), fastY = rd(path.join(WF, 'tests-fast.yml'));
 // 11-05：「没有运行记录」时 jq 输出「null  null」而不是「null」；用 = null 判断就永远不会自动触发 tests-fast（PR #43 合并时撞上）
