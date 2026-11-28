@@ -14,7 +14,12 @@ for (const f of fs.readdirSync(WF).filter(f => /\.ya?ml$/.test(f))) {
     T(`${f}:${name} sparse-checkout 里没有字面 \\n（要用 | 块标量逐行写）`, !/\\n/.test(list));
     const paths = list.split(/\n|\\n/).map(s => s.trim().replace(/^\//, '')).filter(Boolean);
     const used = [...b.matchAll(/(?:node|bash)\s+(tools\/[\w./-]+)/g)].map(x => x[1]);
-    for (const u of used) T(`${f}:${name} 用到 ${u}，必须在 sparse-checkout 里`, paths.some(p => u === p || u.startsWith(p.replace(/\/?$/, '/'))));
+    const has = u => paths.some(p => u === p || u.startsWith(p.replace(/\/?$/, '/')));
+    for (const u of used) T(`${f}:${name} 用到 ${u}，必须在 sparse-checkout 里`, has(u));
+    // ③ 脚本 import 的本地模块（含再往下的）也必须在清单里（11-29 加：脚本改成 import tools/lib/repo.mjs 后，pr-checklist 稀疏检出里没有它，作业直接挂）
+    const seen = new Set(used), todo = [...used];
+    while (todo.length) { const u = todo.pop(); if (!u.endsWith('.mjs') || !fs.existsSync(path.join(ROOT, u))) continue;
+      for (const im of fs.readFileSync(path.join(ROOT, u), 'utf8').matchAll(/from '(\.\.?\/[\w./-]+\.mjs)'/g)) { const d = path.posix.join(path.posix.dirname(u), im[1]); if (seen.has(d)) continue; seen.add(d); todo.push(d); T(`${f}:${name} 的 ${u} 引入了 ${d}，必须在 sparse-checkout 里`, has(d)) } }
   }
 }
 console.log(`workflow_sparse: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

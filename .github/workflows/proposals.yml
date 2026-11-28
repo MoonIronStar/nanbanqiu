@@ -33,6 +33,7 @@ jobs:
         with:
           sparse-checkout: |
             tools/proposal_tick.mjs
+            tools/lib/repo.mjs
           sparse-checkout-cone-mode: false
       - name: 对账提案
         env: { GH_TOKEN: '${{ github.token }}' }
