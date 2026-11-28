@@ -43,9 +43,8 @@ def svg():
 </g>
 <g transform="translate(0 120)">{cols}</g>
 <!-- card -->
-<g transform="translate(168 414) scale(.86)">
+<g transform="translate(524 430) scale(.86)">
  <ellipse cx="270" cy="142" rx="240" ry="14" fill="#000" opacity=".4" filter="url(#bl14)"/>
- <path d="M246 120 L270 146 L294 120 Z" fill="#123B2B"/>
  <rect width="540" height="126" rx="30" fill="url(#cd3)"/>
  <rect x=".5" y=".5" width="539" height="125" rx="29.5" fill="none" stroke="#fff" stroke-opacity=".2"/>
  <image href="data:image/svg+xml;base64,{ico}" x="28" y="20" width="34" height="34" clip-path="url(#ic3)"/>
