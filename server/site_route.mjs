@@ -33,7 +33,7 @@ export const chooserScript = () => `var t=!!(window.matchMedia&&matchMedia('${TO
 fetch(a,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(h){window.__nbqS=document.querySelector('meta[property="og:title"]')&&{t:document.title,m:[].map.call(document.querySelectorAll('meta[property^="og:"],meta[name="description"]'),function(e){return e.outerHTML})};document.open();document.write(h);document.close();if(window.__nbqS){var fx=function(){document.title=window.__nbqS.t;window.__nbqS.m.forEach(function(x){var d=document.createElement('div');d.innerHTML=x;var n=d.firstChild,k=n.getAttribute('property')?'property':'name',o=document.querySelector('meta['+k+'="'+n.getAttribute(k)+'"]');o?o.replaceWith(n):document.head.appendChild(n)})};fx();[50,500,1500].forEach(function(ms){setTimeout(fx,ms)})}}).catch(function(){location.replace(a+location.search+location.hash)})`;
 export const chooserHTML = () => `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#176B4D"><title>南伴球</title><link rel="apple-touch-icon" href="/icons/icon-180.png">
+<meta name="theme-color" content="#176B4D"><title>南伴球</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/icon-180.png">
 <script data-ho>${HO_EARLY}</script>
 <script>${chooserScript()}</script>
 <style>html,body{margin:0;height:100%;background:#F2F4F2}</style></head><body>

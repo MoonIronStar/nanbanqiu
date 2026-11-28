@@ -23,6 +23,7 @@ const ROOT = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
   const png = f => { const b = fs.readFileSync(path.join(out, f)); return b.slice(1, 4).toString() === 'PNG' ? [b.readUInt32BE(16), b.readUInt32BE(20)] : null };
   const mf = JSON.parse(fs.readFileSync(path.join(out, 'manifest.webmanifest'), 'utf8'));
   T('图标：180 / 192 / 512 / maskable 512 都是对应尺寸的 PNG', JSON.stringify([png('icons/icon-180.png'), png('icons/icon-192.png'), png('icons/icon-512.png'), png('icons/icon-maskable-512.png')]) === '[[180,180],[192,192],[512,512],[512,512]]');
+  T('网站图标：/favicon.ico 在 site/ 里、是 ICO（含 48 的倍数尺寸）；隐私、条款页都声明了', (() => { const b = fs.readFileSync(path.join(out, 'favicon.ico')); return b.readUInt16LE(0) === 0 && b.readUInt16LE(2) === 1 && b.readUInt16LE(4) >= 3 })() && ['privacy.html', 'terms.html'].every(f => /rel="icon" href="\/favicon\.ico"/.test(fs.readFileSync(path.join(out, f), 'utf8'))));
   T('manifest 里的图标文件都在 site/ 里', mf.icons.length >= 3 && mf.icons.every(i => files.includes(i.src.replace(/^\//, ''))), mf.icons);
   T('页面的 apple-touch-icon 指向 site/ 里的文件', (() => { const m = fs.readFileSync(path.join(out, 'pwa.html'), 'utf8').match(/rel="apple-touch-icon" href="([^"]+)"/); return !!m && files.includes(m[1].replace(/^\//, '')) })());
   T('预览站 manifest：从 /pwa.html 打开（不是入口页），快捷方式同', mf.start_url === '/pwa.html?source=pwa' && mf.id === '/pwa.html' && mf.shortcuts.every(x => x.url.startsWith('/pwa.html?')), mf);

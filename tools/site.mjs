@@ -28,6 +28,8 @@ export const FILES = {
   // Service Worker（推送订阅要用；根路径 /sw.js，范围整个网站）
   'sw.js': 'sw.js',
   // 主屏幕图标（页面里写的是 /icons/…；没有这些文件时 iOS 会拿页面标题的第一个字「南」生成图标）
+  // 浏览器标签 / 搜索结果的网站图标：Google 只认首页（/melbourne/ 的壳）声明的 favicon，根路径 /favicon.ico 也要有文件
+  'favicon.ico': 'icons/favicon.ico',
   'icons/icon-180.png': 'icons/icon-180.png',
   'icons/icon-192.png': 'icons/icon-192.png',
   'icons/icon-512.png': 'icons/icon-512.png',
