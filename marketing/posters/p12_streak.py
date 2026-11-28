@@ -26,11 +26,6 @@ def svg():
                 else: lvl = 2 if p<.12 else (1 if p<.25 else 0)
                 if c<2: lvl=max(0,lvl-1)
             x=x0+c*(cs+gap); y=y0+r*(cs+gap)
-            if c==cols-1 and r==6: continue
-            if c==cols-1 and r==5:
-                nx,ny=x+cs/2,y+cs/2
-                cells+=f'<rect x="{x}" y="{y}" width="{cs}" height="{cs}" rx="11" fill="#C6EA3D" opacity=".16"/><rect x="{x+1}" y="{y+1}" width="{cs-2}" height="{cs-2}" rx="10" fill="none" stroke="#C6EA3D" stroke-width="2.4" stroke-dasharray="6 6"/>'
-                continue
             cells+=f'<rect x="{x}" y="{y}" width="{cs}" height="{cs}" rx="11" fill="{cc[lvl]}" opacity="{.45 if fut else 1}"/>'
             if c==cols-1 and r==2: last=(x+cs/2,y+cs/2)
     if not last: last=(x0+12*(cs+gap)+cs/2,y0+2*(cs+gap)+cs/2)
@@ -46,13 +41,9 @@ def svg():
 <text x="540" y="200" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="54" letter-spacing="4" fill="#F7EBD6">有人一起，</text>
 <text x="540" y="272" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="54" letter-spacing="4" fill="#C6EA3D">打球就成了习惯。</text>
 {marks}{rowl}{cells}
-<defs><linearGradient id="th12" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C6EA3D" stop-opacity=".85"/><stop offset="1" stop-color="#C6EA3D" stop-opacity=".25"/></linearGradient></defs>
-<rect x="{nx-1}" y="{ny+cs/2+6}" width="2" height="{912-(ny+cs/2+6)}" fill="url(#th12)"/>
-<circle cx="{nx}" cy="912" r="5" fill="#C6EA3D"/><circle cx="{nx}" cy="912" r="12" fill="#C6EA3D" opacity=".3" filter="url(#bl6)"/>
 <circle cx="{last[0]}" cy="{last[1]}" r="44" fill="#C6EA3D" opacity=".4" filter="url(#bl14)"/>
 {ball('hm',last[0],last[1],28,-22)}
-<text x="{x0}" y="{y0+gh+40}" font-family="{SANS}" font-size="16" fill="#fff" opacity=".45" letter-spacing="3">每个亮点，都是一场球</text>
-<g transform="translate(150 912)">
+<g transform="translate(150 960)">
  <ellipse cx="390" cy="146" rx="330" ry="16" fill="#000" opacity=".35" filter="url(#bl14)"/>
  <rect width="780" height="132" rx="32" fill="#17402F"/>
  <rect width="780" height="132" rx="32" fill="#fff" opacity=".09"/>
@@ -64,8 +55,8 @@ def svg():
  <text x="30" y="90" font-family="{SANS}" font-size="28" font-weight="700" fill="#fff" letter-spacing="1.5">周六 09:00 · 双打 · 缺 1 人</text>
  <text x="30" y="118" font-family="{SANS}" font-size="17" fill="#fff" opacity=".6" letter-spacing="1.5">水平接近 · 离你 3 km · 点一下就能申请</text>
 </g>
-<line x1="330" y1="1138" x2="372" y2="1138" stroke="#C6EA3D" stroke-opacity=".6"/><line x1="708" y1="1138" x2="750" y2="1138" stroke="#C6EA3D" stroke-opacity=".6"/>
-<text x="540" y="1146" text-anchor="middle" font-family="{SANS}" font-size="19" fill="#fff" opacity=".7" letter-spacing="5">来南伴球，找到附近的球搭子</text>
+<text x="540" y="892" text-anchor="middle" font-family="{SANS}" font-size="22" fill="#F7EBD6" opacity=".85" letter-spacing="6">来南伴球，找到附近的球搭子</text>
+<path d="M528 920 L540 932 L552 920" fill="none" stroke="#C6EA3D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 {wordmark(1250,"#fff",sub=False)}
 {grain(.18)}'''
     return page(body)
