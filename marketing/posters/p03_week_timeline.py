@@ -21,22 +21,22 @@ def svg():
         top=830-int(340*hh)
         cols+=f'<line x1="{cx}" y1="{top+36}" x2="{cx}" y2="830" stroke="#F4FBE0" stroke-opacity="{.5 if hi else .18}" stroke-width="{3 if hi else 2}" stroke-dasharray="{"0" if hi else "3 9"}"/>'
         if hi:
-            cols+=f'<circle cx="{cx}" cy="{top}" r="150" fill="#C6EA3D" opacity=".25" filter="url(#bl28)"/>'
+            cols+=f'<circle cx="{cx}" cy="{top}" r="120" fill="#C6EA3D" opacity=".22" filter="url(#bl28)"/>'
             cols+=ball('c'+str(i),cx,top,56,-22)
         else:
-            cols+=f'<circle cx="{cx}" cy="{top}" r="28" fill="#C6EA3D" opacity="{.35+.4*hh:.2f}"/>'
+            cols+=f'<circle cx="{cx}" cy="{top}" r="28" fill="#C6EA3D" opacity="{.22+.3*hh:.2f}"/>'
         cols+=f'<text x="{cx}" y="868" text-anchor="middle" font-family="{SANS}" font-size="24" font-weight="{700 if hi else 400}" fill="#fff" opacity="{1 if hi else .6}" letter-spacing="2">{days[i]}</text>'
-        cols+=f'<text x="{cx}" y="900" text-anchor="middle" font-family="{SANS}" font-size="14" fill="#fff" opacity=".4" letter-spacing="2">{["THU","FRI","SAT","SUN","MON","TUE","WED"][i]}</text>'
+        cols+=f'<text x="{cx}" y="900" text-anchor="middle" font-family="{SANS}" font-size="13" fill="#fff" opacity=".3" letter-spacing="4">{["THU","FRI","SAT","SUN","MON","TUE","WED"][i]}</text>'
     body=f'''
 <defs>
 <linearGradient id="bg3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A1F1A"/><stop offset=".6" stop-color="#0B3B2A"/><stop offset="1" stop-color="#06140F"/></linearGradient>
 <linearGradient id="cd3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B4B38"/><stop offset="1" stop-color="#123B2B"/></linearGradient>
 <clipPath id="ic3"><rect x="28" y="20" width="34" height="34" rx="9"/></clipPath>
-<radialGradient id="lamp" cx="50%" cy="0%" r="70%"><stop offset="0" stop-color="#FFD9A0" stop-opacity=".45"/><stop offset="1" stop-color="#FFD9A0" stop-opacity="0"/></radialGradient>
+<radialGradient id="lamp" cx="50%" cy="0%" r="70%"><stop offset="0" stop-color="#FFD9A0" stop-opacity=".3"/><stop offset="1" stop-color="#FFD9A0" stop-opacity="0"/></radialGradient>
 </defs>
 <rect width="{W}" height="{H}" fill="url(#bg3)"/>
 <rect width="{W}" height="900" fill="url(#lamp)"/>
-<g filter="url(#bl28)"><circle cx="180" cy="120" r="50" fill="#FFD9A0" opacity=".5"/><circle cx="520" cy="80" r="64" fill="#FFD9A0" opacity=".45"/><circle cx="900" cy="130" r="56" fill="#FFD9A0" opacity=".5"/></g>
+<g filter="url(#bl28)"><circle cx="860" cy="70" r="70" fill="#FFD9A0" opacity=".3"/></g>
 <g fill="#F7EBD6">
  <text x="80" y="196" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3">这周，</text>
  <text x="80" y="292" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3">打几场？</text>
