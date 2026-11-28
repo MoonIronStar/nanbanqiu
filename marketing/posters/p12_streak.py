@@ -13,7 +13,7 @@ def svg():
     random.seed(42)
     ico=base64.b64encode(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','icons','icon.svg'),'rb').read()).decode()
     cols,rows,cs,gap=13,7,46,10; pitch=cs+gap
-    gw=cols*pitch-gap; x0=(W-gw)//2; y0=466
+    gw=cols*pitch-gap; x0=(W-gw)//2; y0=456
     cc=["#12301F","#2E6B4A","#7FB83A","#C6EA3D"]
     cells=''; ball_at=None
     for c in range(cols):
@@ -31,7 +31,7 @@ def svg():
     months=''.join(f'<text x="{x0+c*pitch}" y="{y0-20}">{t}</text>' for c,t in ((0,"8月"),(4,"9月"),(9,"10月")))
     rowl=''.join(f'<text x="{x0-18}" y="{y0+r*pitch+cs/2+6}" text-anchor="end">{t}</text>' for r,t in ((0,"一"),(2,"三"),(4,"五"),(6,"日")))
     gb=y0+rows*pitch-gap
-    cy=gb+76; cardy=cy+24
+    cy=gb+76; cardy=gb+68
     body=f'''
 <defs>
 <radialGradient id="bg12" cx="50%" cy="38%" r="90%"><stop offset="0" stop-color="#0E3A2B"/><stop offset="1" stop-color="#05140E"/></radialGradient>
@@ -48,7 +48,6 @@ def svg():
 {cells}
 <circle cx="{ball_at[0]}" cy="{ball_at[1]}" r="42" fill="#C6EA3D" opacity=".4" filter="url(#bl14)"/>
 {ball('hm',ball_at[0],ball_at[1],27,-22)}
-<text x="{x0}" y="{cy}" font-family="{SANS}" font-size="18" fill="#F7EBD6" opacity=".72" letter-spacing="4">来南伴球，找到附近的球搭子</text>
 <g transform="translate({x0} {cardy})">
  <ellipse cx="{gw/2}" cy="152" rx="{gw/2-20}" ry="16" fill="#000" opacity=".4" filter="url(#bl14)"/>
  <rect width="{gw}" height="132" rx="32" fill="url(#cd12)"/>
@@ -59,6 +58,7 @@ def svg():
  <text x="28" y="92" font-family="{SANS}" font-size="29" font-weight="700" fill="#fff" letter-spacing="1.5">周六 09:00 · 双打 · 缺 1 人</text>
  <text x="28" y="119" font-family="{SANS}" font-size="17" fill="#fff" opacity=".62" letter-spacing="1.5">水平接近 · 离你 3 km · 点一下就能申请</text>
 </g>
-{wordmark(1262,"#fff",sub=False)}
+{wordmark(1216,"#fff",sub=False)}
+<text x="543" y="1296" text-anchor="middle" font-family="{SANS}" font-size="20" fill="#F7EBD6" opacity=".78" letter-spacing="6">来南伴球，找到附近的球搭子</text>
 {grain(.18)}'''
     return page(body)
