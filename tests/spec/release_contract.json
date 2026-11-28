@@ -15,7 +15,7 @@
   "NBQ_SB_FILLS_ON": false,
   "NBQ_SB_TONES_ON": false,
   "NBQ_PRIVWX_ON": false,
-  "NBQ_LOGINSAFE_ON": false
+  "NBQ_LOGINSAFE_ON": true
  },
  "switches": [
   "register_paused",
