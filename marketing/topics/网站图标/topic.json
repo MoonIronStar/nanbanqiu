@@ -1,0 +1,7 @@
+{
+  "title": "网站图标",
+  "desc": "谷歌搜索结果页 / 浏览器标签用的 favicon：纯图标（两颗网球、绿底、无文字），ico 内含 16/32/48/96/192 px。",
+  "items": [
+    { "f": "favicon-192.png", "title": "favicon 192px 预览", "concept": "沿用 App 图标 icons/icon.svg，不带文字；谷歌要求 48px 的整数倍", "use": "线上地址 /icons/favicon.ico（源文件 icons/favicon.ico）；重新生成见 tools/make_icons.mjs 同款渲染" }
+  ]
+}
