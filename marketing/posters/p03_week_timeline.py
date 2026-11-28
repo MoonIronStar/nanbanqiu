@@ -18,7 +18,7 @@ def svg():
     for i,(x,hh) in enumerate(zip(xs,heights)):
         cx=x+30
         hi = (i==2)
-        top=830-int(340*hh)
+        top=830-int(300*hh)
         cols+=f'<line x1="{cx}" y1="{top+36}" x2="{cx}" y2="830" stroke="#F4FBE0" stroke-opacity="{.5 if hi else .18}" stroke-width="{3 if hi else 2}" stroke-dasharray="{"0" if hi else "3 9"}"/>'
         if hi:
             cols+=f'<circle cx="{cx}" cy="{top}" r="120" fill="#C6EA3D" opacity=".22" filter="url(#bl28)"/>'
@@ -38,12 +38,12 @@ def svg():
 <rect width="{W}" height="900" fill="url(#lamp)"/>
 <g filter="url(#bl28)"><circle cx="860" cy="60" r="80" fill="#FFD9A0" opacity=".28"/></g>
 <g fill="#F7EBD6">
- <text x="80" y="252" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3">这周，</text>
- <text x="80" y="348" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3">打几场？</text>
+ <text x="80" y="224" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3">这周，</text>
+ <text x="80" y="320" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3">打几场？</text>
 </g>
-<g transform="translate(0 0)">{cols}</g>
+<g transform="translate(0 120)">{cols}</g>
 <!-- card -->
-<g transform="translate(84 950)">
+<g transform="translate(448 384)">
  <ellipse cx="270" cy="142" rx="240" ry="14" fill="#000" opacity=".4" filter="url(#bl14)"/>
  <rect width="540" height="126" rx="30" fill="url(#cd3)"/>
  <rect x=".5" y=".5" width="539" height="125" rx="29.5" fill="none" stroke="#fff" stroke-opacity=".2"/>
