@@ -36,24 +36,24 @@ def svg():
 </defs>
 <rect width="{W}" height="{H}" fill="url(#bg3)"/>
 <rect width="{W}" height="900" fill="url(#lamp)"/>
-<g filter="url(#bl28)"><circle cx="860" cy="70" r="70" fill="#FFD9A0" opacity=".3"/></g>
+<g filter="url(#bl28)"><circle cx="560" cy="40" r="80" fill="#FFD9A0" opacity=".28"/></g>
 <g fill="#F7EBD6">
  <text x="80" y="196" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3">这周，</text>
  <text x="80" y="292" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3">打几场？</text>
 </g>
-<g transform="translate(0 -30)">{cols}</g>
+<g transform="translate(0 36)">{cols}</g>
 <!-- card -->
-<g transform="translate(84 930)">
- <ellipse cx="280" cy="142" rx="250" ry="14" fill="#000" opacity=".4" filter="url(#bl14)"/>
- <rect width="560" height="126" rx="30" fill="url(#cd3)"/>
- <rect x=".5" y=".5" width="559" height="125" rx="29.5" fill="none" stroke="#fff" stroke-opacity=".2"/>
+<g transform="translate(84 1090)">
+ <ellipse cx="270" cy="142" rx="240" ry="14" fill="#000" opacity=".4" filter="url(#bl14)"/>
+ <rect width="540" height="126" rx="30" fill="url(#cd3)"/>
+ <rect x=".5" y=".5" width="539" height="125" rx="29.5" fill="none" stroke="#fff" stroke-opacity=".2"/>
  <image href="data:image/svg+xml;base64,{ico}" x="28" y="20" width="34" height="34" clip-path="url(#ic3)"/>
  <text x="76" y="43" font-family="{SANS}" font-size="16" font-weight="500" fill="#F7EBD6" opacity=".75" letter-spacing="3">南伴球</text>
- <text x="534" y="43" text-anchor="end" font-family="{SANS}" font-size="15" fill="#fff" opacity=".45" letter-spacing="2">现在</text>
+ <text x="514" y="43" text-anchor="end" font-family="{SANS}" font-size="15" fill="#fff" opacity=".45" letter-spacing="2">现在</text>
  <text x="30" y="88" font-family="{SANS}" font-size="29" font-weight="700" fill="#fff" letter-spacing="1.5">周六 09:00 · 单打 · 缺 1 人</text>
  <text x="30" y="113" font-family="{SANS}" font-size="17" fill="#fff" opacity=".62" letter-spacing="1.5">水平接近 · 离你 3 km · 点一下就能申请</text>
 </g>
-<g transform="translate(-375 0)">{wordmark(1186,"#fff",sub=False)}</g>
-<text x="86" y="1264" text-anchor="start" font-family="{SANS}" font-size="20" fill="#F7EBD6" opacity=".78" letter-spacing="6">来南伴球，找到附近的球搭子</text>
+<g transform="translate(375 0)">{wordmark(150,"#fff",sub=False)}</g>
+<text x="1000" y="214" text-anchor="end" font-family="{SANS}" font-size="18" fill="#F7EBD6" opacity=".78" letter-spacing="4">来南伴球，找到附近的球搭子</text>
 {grain(.18)}'''
     return page(body)
