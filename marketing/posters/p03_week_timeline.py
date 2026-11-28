@@ -53,7 +53,7 @@ def svg():
  <text x="30" y="88" font-family="{SANS}" font-size="29" font-weight="700" fill="#fff" letter-spacing="1.5">周六 09:00 · 单打 · 缺 1 人</text>
  <text x="30" y="113" font-family="{SANS}" font-size="17" fill="#fff" opacity=".62" letter-spacing="1.5">水平接近 · 离你 3 km · 点一下就能申请</text>
 </g>
-<g transform="translate(375 0)">{wordmark(150,"#fff",sub=False)}</g>
-<text x="1000" y="214" text-anchor="end" font-family="{SANS}" font-size="18" fill="#F7EBD6" opacity=".78" letter-spacing="4">来南伴球，找到附近的球搭子</text>
+<g transform="translate(375 0)">{wordmark(174,"#fff",sub=False)}</g>
+<text x="1000" y="236" text-anchor="end" font-family="{SANS}" font-size="18" fill="#F7EBD6" opacity=".78" letter-spacing="4">来南伴球，找到附近的球搭子</text>
 {grain(.18)}'''
     return page(body)
