@@ -31,7 +31,7 @@ def svg():
 <defs>
 <linearGradient id="bg3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A1F1A"/><stop offset=".6" stop-color="#0B3B2A"/><stop offset="1" stop-color="#06140F"/></linearGradient>
 <linearGradient id="cd3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B4B38"/><stop offset="1" stop-color="#123B2B"/></linearGradient>
-<clipPath id="ic3"><rect x="26" y="20" width="34" height="34" rx="9"/></clipPath>
+<clipPath id="ic3"><rect x="28" y="20" width="34" height="34" rx="9"/></clipPath>
 <radialGradient id="lamp" cx="50%" cy="0%" r="70%"><stop offset="0" stop-color="#FFD9A0" stop-opacity=".45"/><stop offset="1" stop-color="#FFD9A0" stop-opacity="0"/></radialGradient>
 </defs>
 <rect width="{W}" height="{H}" fill="url(#bg3)"/>
@@ -43,15 +43,15 @@ def svg():
 </g>
 {cols}
 <!-- card -->
-<g transform="translate(84 972)">
- <ellipse cx="360" cy="140" rx="320" ry="14" fill="#000" opacity=".4" filter="url(#bl14)"/>
- <rect width="720" height="124" rx="30" fill="url(#cd3)"/>
- <rect x=".5" y=".5" width="719" height="123" rx="29.5" fill="none" stroke="#fff" stroke-opacity=".2"/>
- <image href="data:image/svg+xml;base64,{ico}" x="26" y="20" width="34" height="34" clip-path="url(#ic3)"/>
- <text x="74" y="43" font-family="{SANS}" font-size="16" font-weight="500" fill="#F7EBD6" opacity=".75" letter-spacing="3">南伴球</text>
- <text x="694" y="43" text-anchor="end" font-family="{SANS}" font-size="15" fill="#fff" opacity=".45" letter-spacing="2">现在</text>
- <text x="28" y="86" font-family="{SANS}" font-size="28" font-weight="700" fill="#fff" letter-spacing="1.5">周六 09:00 · 单打 · 缺 1 人</text>
- <text x="28" y="111" font-family="{SANS}" font-size="17" fill="#fff" opacity=".62" letter-spacing="1.5">水平接近 · 离你 3 km · 点一下就能申请</text>
+<g transform="translate(260 972)">
+ <ellipse cx="280" cy="142" rx="250" ry="14" fill="#000" opacity=".4" filter="url(#bl14)"/>
+ <rect width="560" height="126" rx="30" fill="url(#cd3)"/>
+ <rect x=".5" y=".5" width="559" height="125" rx="29.5" fill="none" stroke="#fff" stroke-opacity=".2"/>
+ <image href="data:image/svg+xml;base64,{ico}" x="28" y="20" width="34" height="34" clip-path="url(#ic3)"/>
+ <text x="76" y="43" font-family="{SANS}" font-size="16" font-weight="500" fill="#F7EBD6" opacity=".75" letter-spacing="3">南伴球</text>
+ <text x="534" y="43" text-anchor="end" font-family="{SANS}" font-size="15" fill="#fff" opacity=".45" letter-spacing="2">现在</text>
+ <text x="30" y="88" font-family="{SANS}" font-size="29" font-weight="700" fill="#fff" letter-spacing="1.5">周六 09:00 · 单打 · 缺 1 人</text>
+ <text x="30" y="113" font-family="{SANS}" font-size="17" fill="#fff" opacity=".62" letter-spacing="1.5">水平接近 · 离你 3 km · 点一下就能申请</text>
 </g>
 {wordmark(1216,"#fff",sub=False)}
 <text x="543" y="1296" text-anchor="middle" font-family="{SANS}" font-size="20" fill="#F7EBD6" opacity=".78" letter-spacing="6">来南伴球，找到附近的球搭子</text>
