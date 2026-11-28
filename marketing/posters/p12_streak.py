@@ -1,7 +1,7 @@
 from lib import *  # 品牌常量和绘图工具，用法见 .claude/skills/nanbanqiu-poster/SKILL.md
 
 META = dict(
-    id=12, slug='streak', title='打卡', lines=['约上人，', '才坚持得住。'],
+    id=12, slug='streak', title='打卡', lines=['有人一起，', '打球就成了习惯。'],
     style=['信息图'], tone='深色', demo=True,
     concept='类似 GitHub 的打卡热力图，周末最亮，最新一格是一颗发光的球',
     use='讲坚持打球、长期习惯',
@@ -35,17 +35,15 @@ def svg():
 <defs><radialGradient id="bg12" cx="50%" cy="30%" r="90%"><stop offset="0" stop-color="#0E3A2B"/><stop offset="1" stop-color="#040F0A"/></radialGradient></defs>
 <rect width="{W}" height="{H}" fill="url(#bg12)"/>
 <g fill="#F7EBD6">
- <text x="84" y="150" font-family="{SANS}" font-size="17" font-weight="500" letter-spacing="9" opacity=".7">LAST 13 WEEKS</text>
- <line x1="84" y1="176" x2="150" y2="176" stroke="#C6EA3D" stroke-width="3"/>
- <text x="80" y="330" font-family="{SERIF}" font-weight="700" font-size="108" letter-spacing="4">约上人，</text>
- <text x="80" y="450" font-family="{SERIF}" font-weight="700" font-size="108" letter-spacing="4" fill="#C6EA3D">才坚持得住。</text>
+ <text x="80" y="270" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3">有人一起，</text>
+ <text x="80" y="382" font-family="{SERIF}" font-weight="700" font-size="84" letter-spacing="3" fill="#C6EA3D">打球就成了习惯。</text>
 </g>
 {marks}{rowl}{cols_svg}
 <circle cx="{last[0]}" cy="{last[1]}" r="60" fill="#C6EA3D" opacity=".4" filter="url(#bl14)"/>
 {ball('hm',last[0],last[1],34,-22)}
 <text x="84" y="1054" font-family="{SANS}" font-size="20" fill="#fff" opacity=".55" letter-spacing="3">每个亮点，都是一场球</text>
 <text x="770" y="1052" text-anchor="end" font-family="{SANS}" font-size="16" fill="#fff" opacity=".4">少</text>{leg}<text x="948" y="1052" font-family="{SANS}" font-size="16" fill="#fff" opacity=".4">多</text>
-<text x="540" y="1190" text-anchor="middle" font-family="{SANS}" font-size="24" fill="#fff" opacity=".75" letter-spacing="6">有人约，就有每一周的球</text>
+<text x="540" y="1190" text-anchor="middle" font-family="{SANS}" font-size="24" fill="#fff" opacity=".75" letter-spacing="6">来南伴球，找到附近的球搭子</text>
 {wordmark(1268,"#fff",sub=False)}
 {grain(.18)}'''
     return page(body)
