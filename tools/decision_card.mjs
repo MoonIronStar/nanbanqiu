@@ -3,6 +3,7 @@
 //   git diff --name-only ... | node tools/decision_card.mjs --level   从标准输入读文件名，打印 owner / review / self
 // 级别：owner = 动了 CODEOWNERS 里的红线（只有所有者能合）；review = 需要「独立复核：通过 <提交号前 7 位>」留言；self = 自助合并。
 import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process'; import { fileURLToPath } from 'url';
+import { REPO } from './lib/repo.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 需要独立复核的路径（ADR 0012，11-13 收窄：只留公共层 / 接口 / 迁移；tools、.github、skills、测试辅助改为自助 + CI + 每周抽查）
 export const REVIEW = [/^src\/shared\/script\/(0130|0140|0155|0495)/, /^server\/(api|admin)\//, /^server\/migrations\//, /^schema\.sql$/, /^tests\/(run_all\.mjs|lib\/)/, /^functions\//];
@@ -19,7 +20,7 @@ const gh = (...a) => execFileSync('gh', ['api', ...a], { encoding: 'utf8' });
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const a = process.argv[2];
   if (a === '--level') { const files = fs.readFileSync(0, 'utf8').split('\n').map(s => s.trim()).filter(Boolean); console.log(levelOf(files, CO()).level); process.exit(0) }
-  const R = 'repos/SMG562/nanbanqiu';
+  const R = `repos/${REPO}`;
   const pr = JSON.parse(gh(`${R}/pulls/${a}`));
   const files = JSON.parse(gh('--paginate', `${R}/pulls/${a}/files`, '--jq', '[.[]|{f:.filename,a:.additions,d:.deletions}]').replace(/\]\s*\[/g, ','));
   const L = levelOf(files.map(x => x.f), CO());

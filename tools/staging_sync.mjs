@@ -5,13 +5,14 @@
 // 只做「快进」：用 API 更新引用且 force=false，staging 上有 main 里没有的提交（分叉）就不推、让任务变红，永不强推。
 // 核对：轮询 /version.json 的 sha 直到等于 main 的提交（最多 10 分钟），对不上就让任务变红（有人收到通知）。
 import path from 'node:path'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+import { REPO } from './lib/repo.mjs';
 export const SITE = 'https://staging.nanbanqiu-preview.pages.dev', WAIT_MS = 10 * 60e3, STEP_MS = 20e3;
 // compare(staging...main).status：ahead = main 比 staging 多（可快进）；identical = 一样；behind / diverged = 不能快进
 export const decide = status => status === 'ahead' ? 'push' : status === 'identical' ? 'noop' : 'skip';
 export const versionOk = (json, sha) => { try { return String(JSON.parse(json).sha || '').startsWith(sha.slice(0, 7)) } catch { return false } };
 
 async function main() {
-  const dry = process.argv.includes('--dry'), R = process.env.GITHUB_REPOSITORY || 'SMG562/nanbanqiu';
+  const dry = process.argv.includes('--dry'), R = REPO;
   const gh = (...a) => execFileSync('gh', ['api', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const main = gh(`repos/${R}/git/ref/heads/main`, '--jq', '.object.sha');          // 始终同步到「现在的 main」，不是触发事件那个提交（排队时旧事件不会把 staging 拉回去）
   const status = gh(`repos/${R}/compare/staging...${main}`, '--jq', '.status'), act = decide(status);

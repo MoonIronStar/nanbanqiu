@@ -3,11 +3,12 @@
 // 两边（所有者侧、协作者侧）的定时会话都读它，按 tools/review_sweep.md 复核；不复核自己写的（作者 = 当前 gh 账号的跳过）。
 //   node tools/review_queue.mjs [--me=<账号>] [--json]     不写任何东西；要 gh 登录
 import { execFileSync } from 'node:child_process'; import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
+import { REPO } from './lib/repo.mjs';
 import { gather } from './collab_board.mjs';
 export const queue = (rows, me) => rows.filter(({ p, c }) => c.ball === 'review' && !p.draft && p.author !== me)
   .map(({ p, c }) => ({ number: p.number, title: p.title, author: p.author, branch: p.branch, sha: p.sha.slice(0, 7), why: c.reason, idleDays: c.idle })).sort((a, b) => b.idleDays - a.idleDays || a.number - b.number);
 function main() {
-  const A = process.argv.slice(2), R = process.env.GITHUB_REPOSITORY || 'SMG562/nanbanqiu';
+  const A = process.argv.slice(2), R = REPO;
   const me = (A.find(x => x.startsWith('--me=')) || '').slice(5) || execFileSync('gh', ['api', 'user', '--jq', '.login'], { encoding: 'utf8' }).trim();
   if (!me) { console.error('读不到当前 gh 账号：加 --me=<账号>（不知道自己是谁就没法排除自己写的）'); process.exit(2) }
   const q = queue(gather(R), me);

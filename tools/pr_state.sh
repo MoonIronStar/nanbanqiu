@@ -5,7 +5,7 @@
 # 规矩：一个会话 = 一个 Issue = 一个分支 = 这个分支上的 PR；当前检出的分支 ≠ PR 的分支 → 拒绝（别的会话只许留言）。
 # 例外只有 NBQ_PR_OVERRIDE="原因"（所有者当场点头的），原因会写进 PR 留言留痕。
 set -eu
-PR="${1:?用法：bash tools/pr_state.sh <PR号> status|ready|draft}"; ACT="${2:-status}"; R=SMG562/nanbanqiu
+PR="${1:?用法：bash tools/pr_state.sh <PR号> status|ready|draft}"; ACT="${2:-status}"; R=$(node "$(dirname "$0")/lib/repo.mjs")
 read -r HEAD DRAFT STATE MERGED SHA < <(gh api "repos/$R/pulls/$PR" --jq '[.head.ref,.draft,.state,.merged,.head.sha[0:7]]|@tsv')
 if gh api "repos/$R/git/ref/heads/$HEAD" --silent 2>/dev/null; then BR=在; else BR=已不在; fi
 echo "PR #$PR 分支 $HEAD（远端$BR）｜ 头提交 $SHA ｜ 草稿=$DRAFT ｜ $STATE 已合并=$MERGED ｜ 当前检出分支 $(git rev-parse --abbrev-ref HEAD)"

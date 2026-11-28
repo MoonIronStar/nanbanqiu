@@ -8,6 +8,7 @@
 // 恢复：git push origin archive/<分支>:refs/heads/<分支>
 // 为什么：合并后没删分支 + 每个 AI 会话一个 claude/* 分支，11-10 远端堆到 55 个，真正在做的不到 10 个（Issue 见 PR 描述）。
 import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+import { REPO } from './lib/repo.mjs';
 
 export const PROTECTED = ['main', 'staging'];   // staging = 测试推送固定地址 staging.nanbanqiu-preview.pages.dev（ADR 0007），不能删
 export const GRACE_DAYS = 3;                     // 没 PR 的新分支、刚关的 PR：3 天内不动（分支存活 ≤ 3 天的规矩，也给正在进行的会话留余地）
@@ -51,7 +52,7 @@ export function contained(tip, main = 'origin/main', cwd) {
 
 function main() {
   const A = process.argv.slice(2), has = f => A.includes(f), opt = k => (A.find(a => a.startsWith(k + '=')) || '').slice(k.length + 1);
-  const R = process.env.GITHUB_REPOSITORY || 'SMG562/nanbanqiu';
+  const R = REPO;
   process.chdir(path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
   const [maj, min] = git('version').match(/(\d+)\.(\d+)/).slice(1).map(Number);
   if (maj < 2 || (maj === 2 && min < 38)) { console.error('需要 git ≥ 2.38（merge-tree --write-tree）'); process.exit(2) }

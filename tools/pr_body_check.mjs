@@ -2,6 +2,7 @@
 //   否则 CI 变红；合并时（--merge）还要求真机两项「刷新后还在」「换设备登录还在」已勾（较大风险的 PR）。
 // 用法：node tools/pr_body_check.mjs <PR号> [--merge]　　或被测试 import：checkBody(body, files, {merge})
 import { execFileSync } from 'child_process'; import { fileURLToPath } from 'url'; import { realpathSync } from 'fs';
+import { REPO } from './lib/repo.mjs';
 const CODE = /^(src\/|server\/|schema\.sql|sw\.js|worker\/)/;
 const ticked = (b, re) => new RegExp(`- \\[[xX]\\][^\\n]*${re}`).test(b);
 const has = (b, re) => new RegExp(`- \\[[ xX]\\][^\\n]*${re}`).test(b);
@@ -51,7 +52,7 @@ export function checkBody(body, files, { merge = false, created = '', md = null 
   return bad;
 }
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
-  const n = process.argv[2], merge = process.argv.includes('--merge'), R = process.env.GITHUB_REPOSITORY || 'SMG562/nanbanqiu';
+  const n = process.argv[2], merge = process.argv.includes('--merge'), R = REPO;
   if (!n) { console.error('用法：node tools/pr_body_check.mjs <PR号> [--merge]'); process.exit(2) }
   const gh = a => JSON.parse(execFileSync('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 1 << 26 }));
   const pr = gh([`repos/${R}/pulls/${n}`]), fl = gh(['--paginate', `repos/${R}/pulls/${n}/files?per_page=100`]), files = fl.map(f => f.filename);

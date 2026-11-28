@@ -8,7 +8,7 @@ T('gh pr view 拦', !!G.pollingBlock('gh pr view 314 --json state'));
 T('手写 until 轮询拦', !!G.pollingBlock('until gh api repos/a/b/pulls/1 --jq .merged; do sleep 20; done'));
 T('while sleep gh run 拦', !!G.pollingBlock('while true; do gh run list; sleep 30; done'));
 T('ci_wait.sh / pr_state.sh / pr_merge.sh 放行', !G.pollingBlock('bash tools/ci_wait.sh 314') && !G.pollingBlock('bash tools/pr_state.sh 314 status') && !G.pollingBlock('bash tools/pr_merge.sh --check 314'));
-T('普通 gh api / git 命令放行', !G.pollingBlock('gh api repos/SMG562/nanbanqiu/pulls/314') && !G.pollingBlock('git status && git log -3'));
+T('普通 gh api / git 命令放行', !G.pollingBlock('gh api repos/acme/widgets/pulls/314') && !G.pollingBlock('git status && git log -3'));
 T('非 Bash 工具不管；Bash 命中给 deny', G.preDecision({ tool_name: 'Read', tool_input: {} }) === null && G.preDecision({ tool_name: 'Bash', tool_input: { command: 'gh pr view 1' } }).hookSpecificOutput.permissionDecision === 'deny');
 // 同一文件反复改
 const ev = (f, n) => Array.from({ length: n }, () => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Edit', input: { file_path: f } }] } })).join('\n');
@@ -52,7 +52,7 @@ const lj = [hu('human'), u('l1', 100000), hu('human'), u('l2', 120000), hu('task
 const ll = G.ledgerLine(lj, 'MDD1102', new Date('2026-11-18T01:00:00Z'));
 T('台账行：固定格式、含登录名 / 日期 / 回合 / 各闸门命中；不含对话内容', /^NBQ-LEDGER v1 \| MDD1102 \| 2026-11-18 \| human=3 notif=1 \| readPerHuman=\d+ \| notifShare=\d+ \| ctxMax=140K \| asks=\d \| hits=long:0,edits:0,poll:0,wake:2,bigread:1,ask:0 \| blocks=-$/.test(ll) && !/好|要我/.test(ll), ll);
 T('台账行末尾 blocks=：按闸门数 [nbq:block:<闸门>] 命中；没有则 -（11-19 #410）', G.blockCounts('[nbq:block:pr_say_review] x [nbq:block:pre_push] y [nbq:block:pr_say_review] [nbq:poll]') === 'pr_say_review:2,pre_push:1' && G.blockCounts('') === '-' && /blocks=pre_push:1$/.test(G.ledgerLine(lj + '\n[nbq:block:pre_push]', 'x')));
-T('gh pr list / gh issue view|list 会 403：手写拒绝并给 REST 替代（11-19）；gh api 放行', ['gh pr list --state open', 'gh issue view 12', 'gh issue list -l x'].every(c => /REST|gh api/.test(G.pollingBlock(c) || '')) && G.pollingBlock('gh api repos/SMG562/nanbanqiu/pulls?state=open') === null);
+T('gh pr list / gh issue view|list 会 403：手写拒绝并给 REST 替代（11-19）；gh api 放行', ['gh pr list --state open', 'gh issue view 12', 'gh issue list -l x'].every(c => /REST|gh api/.test(G.pollingBlock(c) || '')) && G.pollingBlock('gh api repos/acme/widgets/pulls?state=open') === null);
 T('warn 标签也记账：blockCounts 数 [nbq:warn:x]', G.blockCounts('[nbq:warn:repush] a [nbq:block:pre_push] [nbq:warn:repush]') === 'repush:2,pre_push:1');
 { const f = x => fs.readFileSync(path.join(DIR, x), 'utf8');   // 闸门接线：脚本里真有这些标签（漂移会红）
   T('11-19 批次闸门已接线：pr_state（报错带修复命令 / 重叠提醒）与 pre-push（重推提醒）', /nbq:block:pr_state_branch/.test(f('tools/pr_state.sh')) && /git checkout -B/.test(f('tools/pr_state.sh')) && /nbq:warn:overlap/.test(f('tools/pr_state.sh')) && /nbq:warn:repush/.test(f('.githooks/pre-push')) && ['pr_state_branch', 'warn:overlap', 'warn:repush'].every(k => ['SKILL.md', '日常.md', '复盘与标准.md', '省token.md', '分支与PR.md'].map(n => f('.claude/skills/collaborator-pitfalls/' + n)).join('\n').includes(k))); }

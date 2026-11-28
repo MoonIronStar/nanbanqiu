@@ -21,8 +21,11 @@
       "mcp__remote-devices__device_commit_files",
       "mcp__remote-devices__device_list_dir",
       "Bash(gh api -X POST repos/SMG562/nanbanqiu/issues/:*)",
+      "Bash(gh api -X POST repos/MoonIronStar/nanbanqiu/issues/:*)",
       "Bash(gh api -X PATCH repos/SMG562/nanbanqiu/issues/:*)",
+      "Bash(gh api -X PATCH repos/MoonIronStar/nanbanqiu/issues/:*)",
       "Bash(gh api -X POST repos/SMG562/nanbanqiu/pulls:*)",
+      "Bash(gh api -X POST repos/MoonIronStar/nanbanqiu/pulls:*)",
       "Bash(bash tools/handoff_check.sh:*)",
       "Bash(bash tools/new_branch.sh:*)",
       "Bash(bash tools/pr_say.sh:*)",
@@ -37,7 +40,8 @@
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
       "Bash(gh api -X DELETE:*)",
-      "Bash(gh api -X PUT repos/SMG562/nanbanqiu/pulls/:*)"
+      "Bash(gh api -X PUT repos/SMG562/nanbanqiu/pulls/:*)",
+      "Bash(gh api -X PUT repos/MoonIronStar/nanbanqiu/pulls/:*)"
     ]
   },
   "hooks": {

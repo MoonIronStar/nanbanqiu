@@ -6,6 +6,7 @@
 //   ③ 更新置顶 Issue「协作看板」的正文（内容没变不写）；红线集合变了就在看板里 @所有者 一次。
 // 安全：只读 PR 元数据，不执行 PR 里的任何代码（工作流只用默认分支的版本）；评论正文只做正则匹配，不进 shell；机器人的评论不算「独立复核」（pr_merge.sh 认的字符串在提醒里写成占位符）。
 import { collect } from './review_state.mjs';
+import { REPO } from './lib/repo.mjs';
 import { execFileSync } from 'node:child_process'; import crypto from 'node:crypto'; import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
 import { levelOf, redLines } from './decision_card.mjs'; import { carries } from './review_carry.mjs';
 
@@ -205,7 +206,7 @@ export function gather(R, now = Date.now()) {
   return rows;
 }
 function main() {
-  const dry = process.argv.includes('--dry'), R = process.env.GITHUB_REPOSITORY || OWNER + '/nanbanqiu', now = Date.now();
+  const dry = process.argv.includes('--dry'), R = REPO, now = Date.now();
   const post = (n, body) => dry ? console.log(`[评论 #${n}] ${body.split('\n').slice(1, 3).join(' ')}`) : gh('-X', 'POST', `repos/${R}/issues/${n}/comments`, '-f', `body=${body}`);
   const rows = gather(R, now);
   const board = render(rows, now); console.log(board);

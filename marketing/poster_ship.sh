@@ -5,7 +5,7 @@
 # 之后：推完就结束本轮，不在对话里等 CI（CI 绿由自动合并 / land_pr 接手；别在一轮里等超过 10 分钟）。
 # 前提：当前在 new_branch.sh 开的分支上，改动只在 marketing/（混了 lib/build/render/assets 要走完整 CI，脚本会提醒）。
 set -eu
-NAME="${1:?用法：bash marketing/poster_ship.sh <批次名> [--no-pr]}"; NOPR="${2:-}"; R=SMG562/nanbanqiu
+NAME="${1:?用法：bash marketing/poster_ship.sh <批次名> [--no-pr]}"; NOPR="${2:-}"; R=$(node "$(dirname "$0")/../tools/lib/repo.mjs")
 cd "$(dirname "$0")/.."
 BR=$(git rev-parse --abbrev-ref HEAD)
 [ "$BR" != main ] || { echo "❌ 在 main 上：先 bash tools/new_branch.sh <分支名>"; exit 1; }

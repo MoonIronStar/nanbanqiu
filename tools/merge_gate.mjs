@@ -6,7 +6,8 @@
 // 现在**不是**必需检查，也不会开 auto-merge：影子运行一周、与 pr_merge.sh 结论一致率 ≥ 95% 后，才由所有者决定设为必需检查（红线）。
 // 判断全在 evaluate(facts)（纯函数，tests/unit/merge_gate.mjs 逐项覆盖）；gather(N) 只负责从 GitHub / git 取事实，复用 review_state / review_carry / decision_card / pr_body_check / merge_drift，不再另写一份规则。
 import { execFileSync, spawnSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), R = 'SMG562/nanbanqiu';
+import { REPO } from './lib/repo.mjs';
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), R = REPO;
 const ok = (id, msg) => ({ id, ok: true, msg }), no = (id, msg) => ({ id, ok: false, msg });
 
 // facts: { state, base, sha, ff:'ff'|'relaxed'|'no', ffWhy, docsOnly, ci:{'tests-fast','tests'}: 'success'|<其它描述>|null,

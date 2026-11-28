@@ -5,7 +5,8 @@
 // 把该跑的命令写给会话（pr_say.sh 标签「交接」+ 提交号，正文 @ 对方）。没有 PR 时提示先开草稿 PR。
 // 安全阀：同一次停止只退回一次（stop_hook_active）；main / 无提交 / gh 读不到 / 任何出错 → 放行；NBQ_CLOSE_GUARD=0 关。
 import { execFileSync } from 'node:child_process';
-export const R = 'SMG562/nanbanqiu';
+import { REPO } from './repo.mjs';
+export const R = REPO;
 // pr: {number,draft,merged}|null（含已合并 / 已关闭的：合并后分支还在本地，不能当成「没有 PR」）；comments: 该 PR 的评论正文数组；ahead: 比 origin/main 多的提交数；pushed: 头提交已在远端
 export function decide({ branch, sha, ahead, pushed, pr, comments = [], lessons = false, stopHookActive = false, off = false }) {
   if (off || stopHookActive || !branch || branch === 'main' || branch === 'HEAD' || !(ahead > 0) || !sha) return null;

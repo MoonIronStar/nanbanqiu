@@ -4,7 +4,7 @@
 #   bash tools/integration_preview.sh --dry <PR 号> …          只演练：本地合并看有没有冲突，不推
 # 合不上的 PR（冲突）跳过并列出，不会卡住其余；临时分支从来不合进 main（合并仍走各自的 PR），不强推、不删分支。
 set -u
-R=SMG562/nanbanqiu; DRY=0; [ "${1:-}" = "--dry" ] && { DRY=1; shift; }
+R=$(node "$(dirname "$0")/lib/repo.mjs"); DRY=0; [ "${1:-}" = "--dry" ] && { DRY=1; shift; }
 [ $# -ge 1 ] || { echo "用法：bash tools/integration_preview.sh [--dry] <PR 号> …"; exit 2; }
 cd "$(dirname "$0")/.."
 [ -z "$(git status --porcelain)" ] || { echo "工作区不干净，先提交或放一边"; exit 1; }

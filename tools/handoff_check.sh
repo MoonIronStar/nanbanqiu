@@ -6,6 +6,7 @@
 #       bash tools/handoff_check.sh（需要 origin/main 有足够历史：git fetch --depth=200 origin main）
 #       bash tools/handoff_check.sh --brief   精简版（约 15 行以内，只留：身份、落后提示、没合并的 PR、在制品、失败 CI、Issue「本周」块）；开场接手默认用它，要全貌再不带参数跑
 cd "$(dirname "$0")/.."
+NBQ=$(node tools/lib/repo.mjs)   # 仓库名唯一来源（tools/lib/repo.mjs）
 # #560 E3：--topic <主题> 自检卡（≤12 行，只指路不抄规则；不连 gh，几毫秒）。引用的文件由 tests/unit/quiet_tools.mjs 校验存在
 if [ "${1:-}" = "--topic" ]; then
   case "${2:-}" in
@@ -21,19 +22,19 @@ fi
 # #563 E4：--draft <Issue号> [主题] 交接五块草稿（只打印；来源=Issue 标题 / 分支改动 / 开着的 PR / topic 卡；验收留「待填」不编造）
 if [ "${1:-}" = "--draft" ]; then
   n="${2:-}"; case "$n" in ''|*[!0-9]*) echo "用法：bash tools/handoff_check.sh --draft <Issue号> [前台|数据库|推送|合并|文档]"; exit 2;; esac
-  t=$(gh api "repos/SMG562/nanbanqiu/issues/$n" --jq .title 2>/dev/null) || t=""; [ -z "$t" ] && t="（gh 读不到 #$n 标题，手填）"
+  t=$(gh api "repos/$NBQ/issues/$n" --jq .title 2>/dev/null) || t=""; [ -z "$t" ] && t="（gh 读不到 #$n 标题，手填）"
   fs=$(git diff --name-only origin/main...HEAD 2>/dev/null | head -n 8 | sed 's/^/  - /'); [ -z "$fs" ] && fs="  - （分支相对 origin/main 无改动，手填）"
-  prs=$(gh api "repos/SMG562/nanbanqiu/pulls?state=open" --jq '.[]|"  - #\(.number)\(if .draft then " [草稿]" else "" end) \(.head.ref)"' 2>/dev/null | head -n 5); [ -z "$prs" ] && prs="  - 无 / 读不到（先 bash tools/pr_state.sh <号> status 实查）"
+  prs=$(gh api "repos/$NBQ/pulls?state=open" --jq '.[]|"  - #\(.number)\(if .draft then " [草稿]" else "" end) \(.head.ref)"' 2>/dev/null | head -n 5); [ -z "$prs" ] && prs="  - 无 / 读不到（先 bash tools/pr_state.sh <号> status 实查）"
   echo "## 交接草稿（Issue #$n：$t）"
   echo "**背景**：（一句，待填）"; echo "**范围与疑似位置**（章节名不用行号）："; echo "$fs"
   echo "**动手前先查**：bash tools/handoff_check.sh --brief；开着的 PR："; echo "$prs"
   echo "**验收标准**：（待填）"
   echo "**做法提醒**：$( [ -n "${3:-}" ] && bash "$0" --topic "$3" | head -n 1 || echo "bash tools/handoff_check.sh --topic <主题> 取自检卡")"
-  echo "**起手提示**：做 Issue #$n。先读 \`gh api repos/SMG562/nanbanqiu/issues/$n --jq .body\`；不用读进度记录全文，不跑 handoff_check。完成标准见 Issue 验收。"
+  echo "**起手提示**：做 Issue #$n。先读 \`gh api repos/$NBQ/issues/$n --jq .body\`；不用读进度记录全文，不跑 handoff_check。完成标准见 Issue 验收。"
   exit 0
 fi
 BRIEF=0; [ "${1:-}" = "--brief" ] && BRIEF=1
-R=gh; REPO=SMG562/nanbanqiu; F=进度记录.md
+R=gh; REPO=$NBQ; F=进度记录.md
 # 11-10（逃逸缺陷 #160）：对话里的人默认就是 gh 账号本人（用户 11-10 明确：别再问）。给用户的步骤按这个角色写
 me=$($R api user --jq .login 2>/dev/null || echo "?"); case "$me" in SMG562) role="所有者";; "?") role="未知（gh 读不到，先问）";; *) role="协作者";; esac
 if [ "$BRIEF" = 1 ]; then echo "身份：$me = 对话里的人本人（$role），不再问；步骤只写 $role 能做的"; else echo "身份：本会话 gh 账号 $me → 对话里的人就是 $me 本人（$role）。不要再问身份；给的步骤只写 $role 能做的，所有者的事直接留言到 #108（@SMG562），不让用户转达；等所有者的后续订阅那个 PR 自动接上，不让用户盯"; fi

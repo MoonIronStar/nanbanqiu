@@ -67,7 +67,7 @@ jobs:
 
   # 每日球局海报出图（ADR 0018 PR 5）
   digest:
-    if: github.repository == 'SMG562/nanbanqiu' && ((github.event_name == 'schedule' && github.event.schedule != '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && inputs.digest))
+    if: !github.event.repository.fork && ((github.event_name == 'schedule' && github.event.schedule != '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && inputs.digest))
     concurrency: { group: 'daily-digest-${{ matrix.prefix }}', cancel-in-progress: false }
     # 定时：正式（空前缀）和测试库（staging/）各跑一遍，测试库的快照也自动出图（#567 验收「测试库连续 7 天」）；手动：只跑填的那个前缀
     strategy:

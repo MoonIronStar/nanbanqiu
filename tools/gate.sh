@@ -2,7 +2,7 @@
 # 上线闸门（11-03）：这个提交的三项线上检查都过了，才算「已验证」。
 #   bash tools/gate.sh [提交号，默认 HEAD]      退出码 0 = 三项都通过；否则列出哪项没过 / 没跑完 / 被取消
 # 三项：tests-fast（静态+单元+数据库）· tests（浏览器）· smoke（线上冒烟）。被取消 / 没跑完都算没过——汇报「通过」前必须过这一关。
-R=SMG562/nanbanqiu
+R=$(node "$(dirname "$0")/lib/repo.mjs")
 SHA=$(git rev-parse "${1:-HEAD}")
 ok=0
 # 11-05：推 main 只在改了这些路径时才触发 smoke（与 .github/workflows/smoke.yml 的 paths 保持一致，tests/unit/ci_paths 盯着）；
