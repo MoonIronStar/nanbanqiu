@@ -35,7 +35,7 @@ description: 做南伴球的宣传海报、每日球局推广图、朋友圈 / �
 **会话边界（#629 A3）**：一个系列批次 = 一个会话；交接评论固定三行：`现状：` 最大编号 / 已出张数 / PR 号 ｜ `下一步：` 下一批主题与文案 id ｜ `坑：` 本批踩到的一条。
 1. `python3 marketing/build.py --list`：看已有海报的编号 · 标题 · 风格 · 创意，**不重复**；**编号先查别的分支**（`git ls-remote` + 各分支 `marketing/posters/`，多个对话会同时出图，11-08 撞过 85–88）；想不到方向就看文末「还没做的方向」。
 2. 新建 `marketing/posters/pNN_slug.py`（NN 接着最大编号，slug 用连字符，文件名里换成下划线），照下面的模板写 `META` 和 `svg()`。
-2b. 字体、playwright、Pillow 缺了 `build.py` 出图前自动补装（不用手装）；装不上会明确报错。
+2b. 字体 / 库缺了：`build.py` 在 Linux 自动补装；Mac 打印安装说明（下载要用户同意）。
 3. `python3 marketing/build.py --only NN`：出 `img/NN-slug.webp`（1080×1350）、`thumb/`（360×450），登记 `posters.json`，并**自动检查文字**（出画布 / 离边太近 / 互相压住；旋转组里的文字可能误报）。
 4. 看图：Read `marketing/img/NN-slug.webp`（一张约 2k token）。多张对比用 `--sheet /tmp/s.jpg`（缩略总览，一次读完）。改数字或文案后重跑 `--only NN`，不要整文件重写。
 5. 收尾：`node marketing/check_manifest.mjs`（1 秒，核对 posters.json、源文件、图片对得上）→ 提交（`marketing/` 里的源文件、素材库、posters.json、img、thumb）→ 推送。**纯海报改动不跑测试**（11-30）：CI 只做同一份文件核对，约半分钟；改出图引擎 lib / build / render / checks / footer / brand 才跑测试。

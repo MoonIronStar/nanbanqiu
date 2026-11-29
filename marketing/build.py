@@ -13,9 +13,9 @@
   python3 marketing/build.py --check                 只核对：posters.json、源文件、图片三者一致（不画图，测试用）
 
 画完会自动检查文字：出画布 / 文字互相压住 / 离边太近，只警告不中断。
-依赖：playwright（chromium）、Pillow、字体 Noto CJK。
+依赖：playwright（chromium）、Pillow、字体 Noto CJK。Linux 缺了自动补装；Mac 要 Python 3.12+，缺什么会打印一次性安装说明（不自动下载）。
 """
-import argparse, glob, hashlib, importlib.util, json, os, sys, tempfile
+import argparse, glob, hashlib, importlib.util, json, os, re, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -25,6 +25,7 @@ import checks  # noqa: E402
 
 IMG, THUMB, MANIFEST = (os.path.join(HERE, d) for d in ('img', 'thumb', 'posters.json'))
 CACHE = os.path.join(HERE, '.cache', 'keys.json')
+MAC_FONT_DIRS = [os.path.expanduser('~/Library/Fonts'), '/Library/Fonts']
 OPT = ('size',)  # 选填；只有非默认 4:5 的海报写（posters.json 里没有就是 4:5）
 FIELDS = ('id', 'slug', 'title', 'lines', 'style', 'tone', 'demo', 'concept', 'use')
 
@@ -33,7 +34,12 @@ def load_posters():
     out = {}
     for f in sorted(glob.glob(os.path.join(HERE, 'posters', 'p[0-9][0-9]*_*.py'))):
         spec = importlib.util.spec_from_file_location(os.path.basename(f)[:-3], f)
-        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        m = importlib.util.module_from_spec(spec)
+        try: spec.loader.exec_module(m)
+        except SyntaxError:                  # 部分海报源文件 / 公共模块用了 3.12 才支持的 f-string
+            if sys.version_info >= (3, 12): raise
+            why = f'Python 3.12+（现在 {".".join(map(str, sys.version_info[:3]))}，编译不过 {os.path.basename(f)} 或它引用的模块）'
+            sys.exit(mac_help([why]) if sys.platform == 'darwin' else f'出图要用 {why}')
         meta = m.META
         missing = [k for k in FIELDS if k not in meta]
         if missing: sys.exit(f'{os.path.basename(f)}：META 缺 {missing}')
@@ -90,7 +96,11 @@ def drafts(items, path):
 def launch(p):
     # 容器里 pip 的 playwright 与预装浏览器版本对不上：有预装就直接指过去
     _pre = '/opt/pw-browsers/chromium'
-    return p.chromium.launch(executable_path=_pre, args=['--no-sandbox']) if os.path.exists(_pre) else p.chromium.launch()
+    if os.path.exists(_pre): return p.chromium.launch(executable_path=_pre, args=['--no-sandbox'])
+    try: return p.chromium.launch()
+    except Exception as e:
+        if sys.platform != 'darwin': raise
+        sys.exit(mac_help([f'playwright 的 chromium（{str(e).splitlines()[0][:80]}）']))
 
 
 def render(selected, hires, review_png):
@@ -189,8 +199,31 @@ def props_catalog():
     print(f'共 {len(REGISTRY)} 个；用法 from assets import REGISTRY 或 from assets.props import xxx；遇到库里没有的元素先抽成资产再用')
 
 
+def mac_missing():
+    """Mac 缺哪些：思源字体（family 名要带 CJK，Google Fonts 的 Noto Serif SC 对不上）和 Python 包。只查本地，不联网。"""
+    have = [f for d in MAC_FONT_DIRS for _, _, fs in os.walk(d) for f in fs]
+    out = [f'字体 Noto {k} CJK' for k in ('Sans', 'Serif') if not any(re.match(rf'Noto{k}CJK.*\.(ttc|otf|ttf)$', f) for f in have)]
+    return out + [pkg for mod, pkg in (('playwright', 'playwright'), ('PIL', 'Pillow'), ('qrcode', 'qrcode')) if not importlib.util.find_spec(mod)]
+
+
+def mac_help(missing):
+    return f"""本机出图缺：{'、'.join(missing)}
+一次性安装（会联网下载，同意后自己在终端运行；本脚本不自动下载）：
+  brew install python@3.12
+  brew install --cask font-noto-sans-cjk font-noto-serif-cjk
+  "$(brew --prefix python@3.12)/bin/python3.12" -m venv ~/.venvs/nbq
+  ~/.venvs/nbq/bin/pip install playwright Pillow qrcode
+  ~/.venvs/nbq/bin/python -m playwright install chromium
+以后每个新终端先运行下面这行（之后 python3 就是 3.12，poster_ship.sh 也用它）：
+  source ~/.venvs/nbq/bin/activate"""
+
+
 def ensure_render_deps():
-    """出图前自检并自动补装：思源字体、playwright、Pillow（新容器每次都缺，不再靠人记）。"""
+    """出图前自检：Linux 容器自动补装思源字体、playwright、Pillow（新容器每次都缺）；Mac 只报缺什么 + 安装说明。"""
+    if sys.platform == 'darwin':
+        miss = mac_missing()
+        if miss: sys.exit(mac_help(miss))
+        return
     import subprocess
     def run(*c): return subprocess.run(c, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
     n = subprocess.run('fc-list :lang=zh | grep -c Noto', shell=True, capture_output=True, text=True).stdout.strip()
@@ -218,6 +251,7 @@ if __name__ == '__main__':
         for i, (m, _) in sorted(allp.items()): print(f'{i:02d} {m["title"]}｜{"/".join(m["style"])}·{m["tone"]}｜{m["concept"]}')
         sys.exit(0)
     if a.audit:
+        ensure_render_deps()
         from PIL import Image
         n = 0
         for i, (m, mod) in sorted(allp.items()):
