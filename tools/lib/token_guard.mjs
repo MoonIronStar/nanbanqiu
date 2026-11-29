@@ -21,7 +21,7 @@ export function pollingBlock(cmd) {
   if (/\b(while|until)\b[\s\S]*\b(sleep|gh|curl)\b[\s\S]*\bdone\b/.test(cmd) || /\bsleep\s+\d+[\s\S]*\bgh\s+(api|run)\b/.test(cmd) || /\bgh\s+(api|run)\b[\s\S]*\bsleep\s+\d+/.test(cmd)) return '别手写轮询循环：等 CI 用 `bash tools/ci_wait.sh [提交号|PR号]`；有 PR 订阅就推完结束本轮，事件会唤醒你。';
   return null;
 }
-const deny = (k, r) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `[nbq:${k}] ${r}` } });   // [nbq:种类] 标签 = 台账数命中用
+const deny = (k, r) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `[nbq:${k}] ${r}` } });   // [nbq:种类] 标签 = 台账数命中用（只认真实记录位置，见 gateHitsOf）
 // ①b 大会话里订阅 PR / 设兜底唤醒 → 每个通知回合都整段重读历史（实测 0.23–0.42M，输出只有几百 token）。大会话（≥NOSUB K）直接拒绝，给替代
 export function wakeBlock(tool, ctx) {
   const k = NOSUB(); if (!k || !WAKE.test(String(tool)) || ctx < k * 1000) return null;
@@ -76,9 +76,30 @@ export function stopReason(input, { dir = os.tmpdir() } = {}) {
 
 // ④ 机器台账（11-17）：每个会话一行纯数字（无对话内容）写进 Issue #349，所有者与协作者两侧同一份代码；每周一定时任务读它，判每条闸门「有没有效 / 过没过时」。NBQ_LEDGER=0 不上报。
 export const LEDGER_ISSUE = 349, HIT_KINDS = ['long', 'edits', 'poll', 'wake', 'bigread', 'ask'];
-export const blockCounts = jsonl => { const m = {}; for (const [, g] of String(jsonl).matchAll(/\[nbq:(?:block|warn):([\w-]+)\]/g)) m[g] = (m[g] || 0) + 1; return Object.entries(m).map(([g, n]) => `${g}:${n}`).join(',') || '-' };   // 11-19（#410）：各闸门拒绝信息带 [nbq:block:<闸门名>]，这里按闸门数命中，写进台账末尾 blocks=
+// 11-29（#879）改口径：以前全文匹配标签，读源码 / 文档、记录里的副本也计数（虚高，此日之前的 hits= / blocks= 不可比）。现在只认三处：
+//   钩子拒绝 = is_error 的工具结果以拒绝信息开头；Stop 提醒 = isMeta 的「Stop hook …」消息里「· [nbq:种类]」行；
+//   脚本闸门 = Bash 输出里以脚本实际打印格式出现的行（新增闸门照这个格式写，单测按脚本里的闸门名核对）
+const DENIED = /^(?:PreToolUse:\S+ hook (?:blocking )?error[^\n]*?)?\[nbq:(poll|wake|bigread)\]/, STOPPED = /^· \[nbq:(long|edits|ask)\]/gm;
+const PRINTED = [/^\s*(?:推送被拦下|提交被拦下|提醒|❌ |⚠️ )\[nbq:(?:block|warn):([\w-]+)\]/, /^\s*(?:如果这个 PR 就是你这个会话开的|→ 有没满足的项，没有合并|doc_budget: \d+ 份文档).*\[nbq:block:([\w-]+)\]\s*$/];
+const textOf = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => x?.text || '').join('\n') : '';
+export function gateHitsOf(jsonl) {
+  const hits = {}, blocks = {}, bash = new Set(), add = (m, k) => { m[k] = (m[k] || 0) + 1 };
+  for (const l of String(jsonl).split('\n')) {
+    if (!l.includes('"tool_use"') && !l.includes('[nbq:')) continue; let o; try { o = JSON.parse(l) } catch { continue }
+    const c = o.message?.content;
+    if (o.type === 'assistant' && Array.isArray(c)) for (const x of c) if (x?.type === 'tool_use' && x.name === 'Bash') bash.add(x.id);
+    if (o.type !== 'user') continue;
+    if (o.isMeta && /^Stop hook (feedback|blocking error)/.test(textOf(c))) for (const [, k] of textOf(c).matchAll(STOPPED)) add(hits, k);
+    if (Array.isArray(c)) for (const x of c) {
+      if (x?.type !== 'tool_result') continue; const t = textOf(x.content), d = x.is_error && DENIED.exec(t);
+      if (d) add(hits, d[1]); else if (bash.has(x.tool_use_id)) for (const line of t.split('\n')) { const g = PRINTED.map(re => re.exec(line)).find(Boolean); if (g) add(blocks, g[1]) }
+    }
+  }
+  return { hits, blocks };
+}
+export const blockCounts = jsonl => Object.entries(gateHitsOf(jsonl).blocks).map(([g, n]) => `${g}:${n}`).join(',') || '-';   // 台账末尾 blocks=（#410）
 export function ledgerLine(jsonl, login, now = new Date()) {   // 格式固定，周任务按它解析；只含数字和登录名
-  const r = analyze(jsonl), hits = HIT_KINDS.map(k => `${k}:${(jsonl.match(new RegExp(`\\[nbq:${k}\\]`, 'g')) || []).length}`).join(',');
+  const r = analyze(jsonl), n = gateHitsOf(jsonl).hits, hits = HIT_KINDS.map(k => `${k}:${n[k] || 0}`).join(',');
   return `NBQ-LEDGER v1 | ${String(login).replace(/[^\w-]/g, '')} | ${now.toISOString().slice(0, 10)} | human=${r.human} notif=${r.notif} | readPerHuman=${r.readPerHuman} | notifShare=${r.read ? Math.round(r.notifRead * 100 / r.read) : 0} | ctxMax=${Math.round(r.ctxMax / 1000)}K | asks=${r.asks} | hits=${hits} | blocks=${blockCounts(jsonl)}`;
 }
 export function postLedger(input, { dir = os.tmpdir(), run = spawnSync, now = Date.now() } = {}) {
