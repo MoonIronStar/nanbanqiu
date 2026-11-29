@@ -105,7 +105,7 @@ jobs:
             echo "skip=0" >> "$GITHUB_OUTPUT"   # 查不到（接口出错 / 第一次）一律照常测，宁可多跑不漏测
           fi
 
-  scope:                 # 11-22（#557）：PR 只改海报素材 / 文档 → 不开浏览器测试分片，只跑下面的 lite（站点核对 site.js + 海报尺寸，约 3 分钟）；查不到 / 有别的文件一律完整测试
+  scope:                 # 11-22（#557）：PR 只改海报素材 / 文档 → 不开浏览器测试分片（11-29 治理：轻量类再加 owner_todos.json、技能说明、tests/{unit,static,pg,schema}——这几类测试 PR 上由 tests-fast 跑，浏览器分片本来就 --skip 它们；docs/应急 不算，sw_selfdestruct 会读），只跑下面的 lite（站点核对 site.js + 海报尺寸，约 3 分钟）；查不到 / 有别的文件一律完整测试
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -118,7 +118,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           # 轻量类：海报源文件 / 出图 / 缩略图 / 清单、docs 与根目录文档、技能说明（.md）。marketing/lib.py、build.py、render.py、assets 不在内：它们会影响出图和测试
-          LITE_RE='^(marketing/(posters/p[0-9]+_[a-z0-9_]+\.py|img/[^/]+\.webp|thumb/[^/]+\.webp|posters\.json)|.*\.md)$'
+          LITE_RE='^(marketing/(posters/p[0-9]+_[a-z0-9_]+\.py|img/[^/]+\.webp|thumb/[^/]+\.webp|posters\.json)|docs/owner_todos\.json|\.claude/skills/.*|tests/(unit|static|pg|schema)/.*|.*\.md)$'
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[].filename' 2>/dev/null || true)
           if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE "$LITE_RE"; then
             echo "lite=1" >> "$GITHUB_OUTPUT"; echo "只改海报素材 / 文档：跳过浏览器测试分片，跑 lite" >> "$GITHUB_STEP_SUMMARY"
