@@ -76,9 +76,26 @@ export function stopReason(input, { dir = os.tmpdir() } = {}) {
 
 // ④ 机器台账（11-17）：每个会话一行纯数字（无对话内容）写进 Issue #349，所有者与协作者两侧同一份代码；每周一定时任务读它，判每条闸门「有没有效 / 过没过时」。NBQ_LEDGER=0 不上报。
 export const LEDGER_ISSUE = 349, HIT_KINDS = ['long', 'edits', 'poll', 'wake', 'bigread', 'ask'];
-export const blockCounts = jsonl => { const m = {}; for (const [, g] of String(jsonl).matchAll(/\[nbq:(?:block|warn):([\w-]+)\]/g)) m[g] = (m[g] || 0) + 1; return Object.entries(m).map(([g, n]) => `${g}:${n}`).join(',') || '-' };   // 11-19（#410）：各闸门拒绝信息带 [nbq:block:<闸门名>]，这里按闸门数命中，写进台账末尾 blocks=
+// 只数「钩子真拒绝 / Stop 真提醒 / 脚本真打出」的标签：读源码、文档、记录里出现的不算（#879；11-29 改口径，之前的台账数不可比）
+const DENY = /^(?:PreToolUse:\S+ hook (?:blocking )?error: (?:\[[^\n]*?\]: )?)?\[nbq:([\w-]+)\]/;   // 被拒的工具结果以它开头
+const PRINTED = /^(?:❌ |⚠️ |推送被拦下|提交被拦下|提醒|→ 有没满足的项，没有合并。 ?| {3}如果这个 PR [^\n$]*)\[nbq:(?:block|warn):([\w-]+)\]/gm;   // 脚本输出的行首；源码 / grep / diff 的行首是代码、行号或引号。新增闸门的句式要在这里（单测会红）
+export function gateEvents(jsonl) {
+  const hits = {}, blocks = {}, bash = new Set(), add = (m, k) => { m[k] = (m[k] || 0) + 1 };
+  const text = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(b => b?.text || '').join('\n') : '';
+  for (const l of String(jsonl).split('\n')) {
+    if (!l.includes('"tool_use"') && !l.includes('[nbq:')) continue; let o; try { o = JSON.parse(l) } catch { continue }
+    const c = o.message?.content;
+    if (o.type === 'assistant' && Array.isArray(c)) for (const b of c) if (b?.type === 'tool_use' && b.name === 'Bash') bash.add(b.id);
+    if (o.type !== 'user') continue;   // attachment / stop_hook_summary 是同一次提醒的副本
+    if (o.isMeta && text(c).startsWith('Stop hook feedback')) for (const [, k] of text(c).matchAll(/^· \[nbq:([\w-]+)\]/gm)) add(hits, k);
+    if (Array.isArray(c)) for (const b of c) { if (b?.type !== 'tool_result') continue; const s = text(b.content), d = b.is_error && DENY.exec(s);
+      if (d) add(hits, d[1]); else if (bash.has(b.tool_use_id)) for (const [, g] of s.matchAll(PRINTED)) add(blocks, g) }
+  }
+  return { hits, blocks };
+}
+export const blockCounts = jsonl => Object.entries(gateEvents(jsonl).blocks).map(([g, n]) => `${g}:${n}`).join(',') || '-';   // 11-19（#410）：脚本带 [nbq:block|warn:<闸门名>]，按闸门数，写进台账末尾 blocks=
 export function ledgerLine(jsonl, login, now = new Date()) {   // 格式固定，周任务按它解析；只含数字和登录名
-  const r = analyze(jsonl), hits = HIT_KINDS.map(k => `${k}:${(jsonl.match(new RegExp(`\\[nbq:${k}\\]`, 'g')) || []).length}`).join(',');
+  const r = analyze(jsonl), ev = gateEvents(jsonl).hits, hits = HIT_KINDS.map(k => `${k}:${ev[k] || 0}`).join(',');
   return `NBQ-LEDGER v1 | ${String(login).replace(/[^\w-]/g, '')} | ${now.toISOString().slice(0, 10)} | human=${r.human} notif=${r.notif} | readPerHuman=${r.readPerHuman} | notifShare=${r.read ? Math.round(r.notifRead * 100 / r.read) : 0} | ctxMax=${Math.round(r.ctxMax / 1000)}K | asks=${r.asks} | hits=${hits} | blocks=${blockCounts(jsonl)}`;
 }
 export function postLedger(input, { dir = os.tmpdir(), run = spawnSync, now = Date.now() } = {}) {
