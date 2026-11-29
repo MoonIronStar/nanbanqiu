@@ -17,12 +17,12 @@ function repPanel(type,id,via,ctx){
 function repOpen(type,id,via,ctx){if(!ME)return;
   if(repOpenOf(type,id)){
     // 真实模式：本机记着「处理中」，但后台可能已处理完（页面开着没刷新）→ 先问服务器，已处理就允许重新举报；问不到时按本机记的来
-    if(NBQ_NET){nbqReportsPull().then(ok=>{if(ok&&!repOpenOf(type,id))repPanel(type,id,via,ctx);else toast('你已经举报过，我们正在处理')});return}
+    if(NBQ_NET){nbqReportsPull().then(ok=>{if(!ME)return;if(ok&&!repOpenOf(type,id))repPanel(type,id,via,ctx);else toast('你已经举报过，我们正在处理')});return}
     toast('你已经举报过，我们正在处理');return}
   repPanel(type,id,via,ctx)}
 async function repSubmit(reason){const c=REPCUR;if(!c||!ME)return;const el=document.getElementById('repNote'),note=(el&&el.value||'').trim().slice(0,200);
   if(reason==='other'&&!note){if(el){el.focus();el.placeholder='请简单说一下发生了什么'}return}
-  if(NBQ_NET&&!await nbqReportSend(c,reason,note))return;   // 真实模式：服务器收下才算（重复 / 超限会提示原因，面板留着）
+  if(NBQ_NET&&!await nbqReportSend(c,reason,note)||!ME)return;   // 真实模式：服务器收下才算（重复 / 超限会提示原因，面板留着）
   REPORTS.unshift({id:'r'+Date.now().toString(36)+REPORTS.length,reporter_id:ME.id,target_type:c.type,target_id:c.id,reason,note:note||null,via:c.via,ctx:c.ctx,source:'in_app',status:'open',created_at:Date.now()});
   track('report_submit',{target_type:c.type,reason,has_note:!!note,via:c.via});REPCUR=null;UF_CLOSE();toast('已收到，我们会在 24 小时内处理')}
 // 入口：球员卡「举报」（原来打开邮件）、聊天底部「举报」（原来只弹提示）

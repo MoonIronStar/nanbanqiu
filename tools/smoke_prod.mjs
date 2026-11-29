@@ -52,7 +52,12 @@ if (process.argv.includes('--api-only')) { console.log(fail ? `\n冒烟测试（
   T('apex 的分享链接 → 301 到 www，路径和参数原样', a.s === 301 && a.l === want, a);
   const w = await first(want).catch(e => ({ s: 0, l: String(e) }));
   T('www 的分享链接本身不再跳（标准域名直接出卡片）', w.s === 200, w);
-  // 待办：Cloudflare 控制台那条 apex→www 规则删掉、由代码接手后，再加「apex 的 /api 不被 301」（现在那条规则连 /api 一起跳，先不测）
+  // /api 与 /admin 不是页面：POST 经 301 会丢请求体，/admin 跳走会绕开 Access（NO_CANONICAL_REDIRECT）。
+  // 11-30 控制台那条 apex→www 规则已停用，由代码接手；这里防它被重新启用或代码回退（只看「不是 3xx」，不依赖库连得上）
+  for (const p of ['/api/health', '/admin/api/health']) {
+    const r = await first('https://nanbanqiu.app' + p).catch(e => ({ s: 0, l: String(e) }));
+    T(`apex 的 ${p} 不被 301（不跳到 www）`, r.s > 0 && !(r.s >= 300 && r.s < 400 && /^https?:\/\/www\.nanbanqiu\.app/.test(r.l || '')), r);
+  }
 }
 // ⑤ 正式首页与后台保护（11-03 第一轮）
 { const home = await get('/').catch(() => ({ s: 0, t: '' }));

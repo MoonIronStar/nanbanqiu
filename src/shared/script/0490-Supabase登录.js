@@ -133,8 +133,10 @@ function sbaLogout(){try{localStorage.removeItem(NBQ_HAD)}catch(_){}if(typeof ho
 // 登录在使用途中失效（续期被服务端撤销、接口回 401、别的标签清掉了登录）：和主动退出走同一条路回到未登录，开着的详情 / 弹层一起收起。
 //   断网 / 429 / 5xx 时 nbq_sb 还在，不走这里。提示晚一拍弹：同时失败的请求各自会弹错误提示，这一句要留在最后
 function sbaDropLayers(){UI.sheetBack=UI.modalBack=null;UI.detail=UI.sel=null;UI.landing=false;
-  typeof closeSheet==='function'?closeSheet():closeModal();document.querySelectorAll('#detail,#pop,#umenu').forEach(e=>e.classList.remove('show'))}
-function sbaLost(){if(!ME)return;sbaDropLayers();sbaLogout();ME=null;setTimeout(()=>toast('登录已失效，请重新登录'),0);render()}
+  typeof closeSheet==='function'?closeSheet():closeModal();document.querySelectorAll('#detail,#pop,#umenu').forEach(e=>e.classList.remove('show'));
+  if(typeof bdgClose==='function')bdgClose(true);if(typeof lateChipOff==='function')lateChipOff();const im=document.querySelector('#imgSaveBox button');if(im)im.click()}   // 挂在 body 上的浮层也收起：徽章 / 等级动画、晚到的浮动入口、保存图片的大图
+function sbaLost(){if(!ME)return;nbqLossCheck();sbaDropLayers();   // 先记丢失原因：下一步退出会清掉标记。别的标签主动退出 / 已记过撤销时标记已清，不会重复记
+  sbaLogout();ME=null;setTimeout(()=>toast('登录已失效，请重新登录'),0);render()}
 let SBA_TRY=0;
 // 打开页面：有登录态又有资料 → 自动登录；碰上网络没准备好（手机从后台冷启动常见）会重试，页面重新可见 / 网络恢复时也再试
 // 本机有登录记录、正在把「我」读回来：页面右上角先画占位，不要闪一下「登录」（11-03）。读完、没有登录记录、或重试用完就不再等
