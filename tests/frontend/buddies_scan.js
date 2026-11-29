@@ -120,7 +120,7 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
     // —— 等卡的这几秒里用户已经去别处：不自动弹卡盖住人家，留一个可点的入口（11-29：点了「球局」，约 4 秒后球员卡盖在「我的球局」上）
     const gate = () => { let open; const p = new Promise(r => open = r); return { p, open } };
     const tabBtn = t => `${W ? '#tabs' : '#tabbar'} [data-tab="${t}"]`;
-    const chip = () => pg.evaluate(() => { const c = document.getElementById('bdChip'); return c ? c.innerText.replace(/\s+/g, ' ') : '' });
+    const chip = () => pg.evaluate(() => { const c = document.getElementById('lateChip'); return c ? c.innerText.replace(/\s+/g, ' ') : '' });
     const restored = () => until(() => pg.evaluate(() => !!ME && !NBQ_STALE));
     const idle = () => new Promise(r => setTimeout(r, 1500));   // 重试间隔 500ms：多等几拍，确认确实没有弹
     const scanHeld = async (key = 'meWait') => { const g = gate(); S[key] = g.p; S.byNo.length = 0; await land('2001?s=qr'); await noFx(); return () => { S[key] = null; g.open() } };
@@ -131,7 +131,7 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
     await held('等待中换到「球局」', () => pg.click(tabBtn('mine')), 'mine');
     const seen0 = (await evs('buddy_scan_view')).length;
     T(tag('没看到卡就不记 buddy_scan_view'), seen0 === 0, await evs('buddy_scan_view'));
-    await noFx(); await pg.click('#bdChip');
+    await noFx(); await pg.click('#lateChip');
     T(tag('点入口：打开 Xin 的卡，有「加为球友」，入口收起'), await until(async () => /xin/i.test(await layerText()) && (await cardBtns() || {}).add) && !(await chip()), [await layerText(), await cardBtns(), await chip()]);
     T(tag('点入口看到卡：记 buddy_scan_view'), (await evs('buddy_scan_view')).filter(p => p.target_uid === X).length === 1, await evs('buddy_scan_view'));
     await held('换走又换回首页', async () => { await pg.click(tabBtn('mine')); await pg.settle(100); await noFx(); await pg.click(tabBtn('disc')) }, 'disc');
@@ -151,7 +151,7 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
     { const release = await scanHeld('revoke'); await pg.click(tabBtn('mine')); release();
       T(tag('登录失效且换了页：给「登录后看」入口'), await until(async () => /登录后看 TA 的球员卡/.test(await chip())), [await chip(), await layerText()]); await idle();
       T(tag('登录失效且换了页：不自动弹登录框'), !(await pg.$('#ph')), await layerText());
-      await noFx(); await pg.click('#bdChip'); await login();
+      await noFx(); await pg.click('#lateChip'); await login();
       T(tag('点入口登录后：回到 Xin 的卡'), await until(async () => /xin/i.test(await layerText())), await layerText()) }
 
     // —— 编号不存在 / 扫自己的码

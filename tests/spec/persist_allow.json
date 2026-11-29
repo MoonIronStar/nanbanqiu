@@ -8,7 +8,8 @@
   "NR_LOG": "local：本机通知去重日志",
   "NR_SYS": "local：系统通知类型表",
   "NR_CHAT": "local：私信通知 5 分钟去重",
-  "INV_TOLD": "local：邀约过期只提示一次"
+  "INV_TOLD": "local：邀约过期只提示一次",
+  "LATE": "local：本次打开期间盯着用户去了哪（0494），刷新即重来"
  },
  "entries": [
   {

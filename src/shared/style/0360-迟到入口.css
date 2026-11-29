@@ -1,0 +1,2 @@
+/* 等数据时用户已经去别处：不自动弹出，给一个可点的入口（shared 0494）。底色、字号、层级沿用 .toast；放在普通提示条上方，互不遮挡，也不压顶部的通知横幅 */
+.toast.late-chip{bottom:calc(140px + var(--hb,0px));border:0;font-family:inherit;white-space:nowrap;pointer-events:auto;cursor:pointer}
