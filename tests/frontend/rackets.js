@@ -60,7 +60,7 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
     const reread = async () => { await pg.evaluate(async () => { ME.rackets = undefined; await nbqRefresh() }); await pg.settle(300); return tiles() };
     const rkEv = () => pg.evaluate(() => (AN.pre || []).concat(window.AN_LOG || []).filter(e => /^racket_/.test(e.ev)).map(e => ({ ev: e.ev, p: e.props })));
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    const login = async () => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.fill('#otp', '123456');
+    const login = async () => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456');
       await pg.waitForFunction(() => typeof ME !== 'undefined' && ME && ME.name === 'Sam', null, { timeout: 10000 }).catch(() => { }); await pg.settle(300) };
     const open = async i => { await tap(`.rk [data-a="rkSlot"][data-i="${i}"]`); await until(async () => await pg.evaluate(() => !!document.querySelector('.rk-pk')), 15); await pg.settle(150) };
 

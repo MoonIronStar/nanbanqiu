@@ -55,7 +55,7 @@ let BASE = Date.now();
     await pg.goto('https://nanbanqiu.app/'); await pg.settle(600);
     BASE = await pg.evaluate(() => Date.now());
     S.msgs[T1] = [{ id: 1, sender_id: ME, body: '周六见', created_at: iso(-3) }, { id: 2, sender_id: HOST, body: '好的，我订场', created_at: iso(-2) }];
-    await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.fill('#otp', '123456');
+    await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456');
     await until(() => pg.evaluate(() => ME && THREADS.length === 1));
     T(tag('登录后读入会话列表：一个私信，最后一句和未读来自服务器'), await pg.evaluate(() => THREADS.length === 1 && lastMsg(THREADS[0]).text === '好的，我订场' && chatUnread() === 1), await pg.evaluate(() => [THREADS.length, chatUnread()]));
     T(tag('收件箱里能看到最后一句'), await pg.evaluate(() => /好的，我订场/.test(inboxHTML())));
@@ -94,7 +94,7 @@ let BASE = Date.now();
     // 点新消息的推送（地址带 ?t=会话&n=通知&k=chat）：直接打开那个会话，不去通知页
     await pg.evaluate(() => { try { CX_CLOSE() } catch (e) { } }); await pg.settle(400); S.log.length = 0;
     await pg.goto('https://nanbanqiu.app/?t=' + T1 + '&n=9&k=chat'); await pg.settle(600);
-    if (!(await pg.evaluate(() => !!ME))) { await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.fill('#otp', '123456') }
+    if (!(await pg.evaluate(() => !!ME))) { await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456') }
     await until(() => pg.evaluate(() => !!document.getElementById('cxMsgs') && /周六见/.test(document.getElementById('cxMsgs').innerText)));
     T(tag('点新消息的推送：直接打开那个会话（看到消息），不去通知页'), /周六见/.test(await msgsText()) && !(await pg.evaluate(() => UI.msgTab === 'ntf' && !document.getElementById('cxMsgs'))), await msgsText());
     T(tag('全程没有页面报错'), errs.length === 0, errs);

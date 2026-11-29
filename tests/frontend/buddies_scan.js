@@ -58,7 +58,7 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
       return { add: !!el.querySelector('[data-act="bdAdd"]'), wait: !!el.querySelector('.bd-wait'), buddy: /你们是球友/.test((el.querySelector('.bd-st') || {}).textContent || ''), del: !!el.querySelector('[data-act="bdDel"]') } }, W);
     const toastTxt = () => pg.evaluate(() => { const t = document.querySelector('#toast'); return t ? t.textContent : '' });
     const evs = k => pg.evaluate(k => (window.AN_LOG || []).filter(e => e.ev === k).map(e => e.props), k);
-    const login = async () => { await until(async () => !!(await pg.$('#ph')), 25); await pg.fill('#ph', '0412 345 678'); await noFx(); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.fill('#otp', '123456');
+    const login = async () => { await until(async () => !!(await pg.$('#ph')), 25); await pg.fill('#ph', '0412 345 678'); await noFx(); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456');
       await pg.waitForFunction(() => typeof ME !== 'undefined' && ME && ME.name === 'Sam', null, { timeout: 10000 }).catch(() => { }); await pg.settle(400) };
     const land = async q => { await pg.goto('https://nanbanqiu.app/p/' + q); await pg.settle(300) };
 
