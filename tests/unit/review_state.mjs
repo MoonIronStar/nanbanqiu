@@ -20,14 +20,16 @@ const pm = rd('tools/pr_merge.sh');
 T('pr_merge.sh 用 review_state.mjs 取通过的提交号，不再在全文里 grep 这句话', /node tools\/review_state\.mjs pass/.test(pm) && !/grep -qF "独立复核：通过/.test(pm) && !/grep -oE '独立复核：通过/.test(pm));
 const wf = rd('.github/workflows/collab-board.yml'), imports = [...rd('tools/collab_board.mjs').matchAll(/from '\.\/([\w-]+\.mjs)'/g)].map(m => 'tools/' + m[1]);
 T('collab-board.yml 的 sparse-checkout 含 collab_board.mjs 所有相对 import（以后加 import 忘了改工作流会在这里红）', imports.includes('tools/review_state.mjs') && imports.every(f => wf.includes(f)), imports);
-// pr_say.sh：非复核标签的正文里出现复核句式 → 拒发（不碰网络：守卫在第一次 gh 调用之前）
+// pr_say.sh：非复核标签的正文里出现复核句式 → 自动改写成「复核结论…」再发送，不拦（11-29：128 次拦截后会话仍反复撞同一句，拦截只让会话多白跑一轮；改写是降级方向，不会伪造复核）
 const d = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-say-')); fs.writeFileSync(path.join(d, 'gh'), '#!/usr/bin/env bash\necho GH_CALLED "$@"\n'); fs.chmodSync(path.join(d, 'gh'), 0o755);
 const say = (tag, body) => spawnSync('bash', ['tools/pr_say.sh', '1', tag, 'abcdef1', body], { cwd: ROOT, env: { ...process.env, PATH: d + ':' + process.env.PATH }, encoding: 'utf8' });
 let r = say('补充', '引用一下：独立复核：通过 abcdef1 是格式');
-T('pr_say：非复核标签 + 正文含「独立复核：通过 <提交号>」→ 退出码 3、没调 gh', r.status === 3 && !/GH_CALLED/.test(r.stdout + r.stderr) && /请换个说法/.test(r.stderr), r);
-r = say('补充', '独立复核（abcdef1，x）：要改 这种也拦');
-T('pr_say：拦截提示带机器标签 [nbq:block:pr_say_review] 和替代说法（11-19，#410 试点 ①，同类已第 3 次）', /\[nbq:block:pr_say_review\]/.test(r.stderr) && /复核结论：通过/.test(r.stderr) && /标签写成「独立复核：通过」/.test(r.stderr), r.stderr);
-T('pr_say：「独立复核（提交号）：要改」同样拦', r.status === 3, r.status);
+T('pr_say：非复核标签 + 正文含「独立复核：通过 <提交号>」→ 不拦，改写成「复核结论：通过」后发送', r.status === 0 && /GH_CALLED/.test(r.stdout) && /复核结论：通过 abcdef1/.test(r.stdout) && !/独立复核：通过 abcdef1/.test(r.stdout), r);
+T('pr_say：改写时打印一行提示（机器标签 [nbq:warn:pr_say_review]，台账仍计数、能看到有没有降下来）', /\[nbq:warn:pr_say_review\]/.test(r.stderr) && !/nbq:block:pr_say_review/.test(r.stderr), r.stderr);
+r = say('补充', '独立复核（abcdef1，x）：要改 这种也改写');
+T('pr_say：「独立复核（提交号）：要改」同样改写后发送', r.status === 0 && /复核结论（abcdef1，x）：要改/.test(r.stdout) && !/独立复核（abcdef1/.test(r.stdout), r);
+r = say('独立复核：通过', '真复核：结论通过');
+T('pr_say：标签本身是「独立复核…」时不改写', r.status === 0 && !/rewrite/.test(r.stderr), r);
 r = say('接手 PR', '正常说明，没有复核句式');
 T('pr_say：正常正文不拦（走到 gh）', r.status !== 3 && /GH_CALLED/.test(r.stdout), r);
 r = say('说明', '独立复核（abcdef1 见上）已沿用；另（说明）：无');

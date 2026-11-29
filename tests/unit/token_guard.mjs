@@ -9,6 +9,12 @@ T('手写 until 轮询拦', !!G.pollingBlock('until gh api repos/a/b/pulls/1 --j
 T('while sleep gh run 拦', !!G.pollingBlock('while true; do gh run list; sleep 30; done'));
 T('ci_wait.sh / pr_state.sh / pr_merge.sh 放行', !G.pollingBlock('bash tools/ci_wait.sh 314') && !G.pollingBlock('bash tools/pr_state.sh 314 status') && !G.pollingBlock('bash tools/pr_merge.sh --check 314'));
 T('普通 gh api / git 命令放行', !G.pollingBlock('gh api repos/acme/widgets/pulls/314') && !G.pollingBlock('git status && git log -3'));
+// 11-29：没有 --help 的脚本被传 --help = 真跑
+const NH = (c) => G.noHelpBlock(c, DIR);
+T('没有 --help 的脚本传 --help 拦（actions_usage.mjs 11-29 真跑了 5 分钟）', !!NH('node tools/lib/actions_usage.mjs --help') && !!NH('node tools/lib/actions_usage.mjs --since=2026-11-01 --help') && /head -20 tools\/lib\/actions_usage\.mjs/.test(NH('node tools/lib/actions_usage.mjs -h')));
+T('自己处理 --help 的脚本 / 没传 --help / 文件不存在 → 放行', (() => { const r = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-nh-')); fs.mkdirSync(path.join(r, 'tools')); fs.writeFileSync(path.join(r, 'tools/h.mjs'), "if (process.argv.includes('--help')) console.log('用法')"); return !G.noHelpBlock('node tools/h.mjs --help', r) })() && !NH('node tools/lib/actions_usage.mjs --since=2026-11-28') && !NH('node tools/nope_not_here.mjs --help') && !NH('git log --help'));
+process.env.CLAUDE_PROJECT_DIR = DIR;
+T('preDecision：Bash 里无 --help 脚本传 --help → deny 并带 [nbq:poll] 标签（沿用 poll 计数，不改台账行格式）', JSON.stringify(G.preDecision({ tool_name: 'Bash', tool_input: { command: 'node tools/lib/actions_usage.mjs --help' } }) || {}).includes('[nbq:poll]'));
 T('非 Bash 工具不管；Bash 命中给 deny', G.preDecision({ tool_name: 'Read', tool_input: {} }) === null && G.preDecision({ tool_name: 'Bash', tool_input: { command: 'gh pr view 1' } }).hookSpecificOutput.permissionDecision === 'deny');
 // 同一文件反复改
 const ev = (f, n) => Array.from({ length: n }, () => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Edit', input: { file_path: f } }] } })).join('\n');

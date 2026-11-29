@@ -21,6 +21,15 @@ export function pollingBlock(cmd) {
   if (/\b(while|until)\b[\s\S]*\b(sleep|gh|curl)\b[\s\S]*\bdone\b/.test(cmd) || /\bsleep\s+\d+[\s\S]*\bgh\s+(api|run)\b/.test(cmd) || /\bgh\s+(api|run)\b[\s\S]*\bsleep\s+\d+/.test(cmd)) return '别手写轮询循环：等 CI 用 `bash tools/ci_wait.sh [提交号|PR号]`；有 PR 订阅就推完结束本轮，事件会唤醒你。';
   return null;
 }
+// ①d 对「没有 --help 的脚本」传 --help / -h = 脚本会被真跑（11-29：actions_usage.mjs --help 真跑了 5 分钟全量报表）→ 先拒绝，叫去读文件头注释；脚本自己处理 --help 的放行
+export function noHelpBlock(cmd, root = process.cwd()) {
+  if (typeof cmd !== 'string') return null;
+  const m = cmd.match(/(?:node|bash)\s+((?:\.\/)?tools\/[\w./-]+\.(?:mjs|sh|py))((?:\s+[^\s;&|]+)*?)\s+(?:--help|-h)(?=\s|$|[;&|])/);
+  if (!m) return null;
+  let src = ''; try { src = fs.readFileSync(path.join(root, m[1]), 'utf8') } catch { return null }   // 读不到 → 放行
+  if (/--help|\[ *"\$\{?1[:-]*\}?" *= *-h|-h\)/.test(src)) return null;
+  return `\`${m[1]}\` 没有 --help，传了会被当普通参数真跑（11-29 实例：跑了 5 分钟全量报表）。先看文件头注释：\`head -20 ${m[1]}\`；重活先用小窗口，后台跑、输出写文件。`;
+}
 const deny = (k, r) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `[nbq:${k}] ${r}` } });   // [nbq:种类] 标签 = 台账数命中用（只认真实记录位置，见 gateHitsOf）
 // ①b 大会话里订阅 PR / 设兜底唤醒 → 每个通知回合都整段重读历史（实测 0.23–0.42M，输出只有几百 token）。大会话（≥NOSUB K）直接拒绝，给替代
 export function wakeBlock(tool, ctx) {
@@ -37,7 +46,7 @@ export function bigReadBlock(tool, inp, size) {
 }
 export function preDecision(input) {
   const tool = input.tool_name, inp = input.tool_input || {};
-  if (tool === 'Bash') { const r = pollingBlock(inp.command); return r ? deny('poll', r) : null }
+  if (tool === 'Bash') { const r = pollingBlock(inp.command); if (r) return deny('poll', r); const h = noHelpBlock(inp.command, process.env.CLAUDE_PROJECT_DIR || process.cwd()); return h ? deny('poll', h) : null }
   if (tool === 'Read') { let size = 0; try { size = fs.statSync(inp.file_path).size } catch { } const r = bigReadBlock(tool, inp, size); return r ? deny('bigread', r) : null }
   if (WAKE.test(String(tool))) {   // 只拦第一次（协作者 #346 的设计：用户明确要就再调一次放行，不会死锁）；命中数进台账，由周体检判这样够不够
     const r = wakeBlock(tool, input.transcript_path ? ctxNowOf(input.transcript_path) : 0); if (!r) return null;
