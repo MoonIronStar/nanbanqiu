@@ -6,6 +6,7 @@ import { connectFromEnv } from '../api/connect.mjs';
 import { dispatch, flushEmail } from './sender.mjs';
 import { webPush } from './webpush.mjs';
 import { resend } from './resend.mjs';
+import { CANONICAL_ORIGIN } from '../site_route.mjs';
 import { runDigest, r2Store } from './digest.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -25,7 +26,7 @@ export async function runNotify(env, { connect = connectFromEnv(env), fetch: f =
     try { const s = await dispatch(pool, { push, now: now(), version: env.NBQ_VERSION }); out.passes++; for (const k of ['delivered', 'deferred', 'stale', 'merged', 'emailQueued', 'errors', 'retried']) out[k] += s[k] || 0 }
     catch (e) { log.error?.('dispatch_error', errWhy(e)); break }          // 下一分钟再来；细节不外露
   }
-  if (mail) try { const s = await flushEmail(pool, { mail, now: now(), baseUrl: env.BASE_URL || 'https://nanbanqiu.app' }); for (const k of ['sent', 'skipped', 'failed']) out[k] += s[k] || 0 }
+  if (mail) try { const s = await flushEmail(pool, { mail, now: now(), baseUrl: env.BASE_URL || CANONICAL_ORIGIN }); for (const k of ['sent', 'skipped', 'failed']) out[k] += s[k] || 0 }
   catch (e) { log.error?.('email_error', errWhy(e)) }
   if (env.DIGEST_ENABLED === '1') try { const s = await runDigest(pool, { now: now(), mail, env, log, store: env.DIGESTS ? r2Store(env.DIGESTS) : null }); out.digest = s } catch (e) { log.error?.('digest_error', errWhy(e)) }   // 每日球局海报（ADR 0018）：9:00 冻结快照 + 9:45 提醒；默认关
   return out;

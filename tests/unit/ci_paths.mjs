@@ -114,7 +114,7 @@ T('夜间全量 gate：只在 schedule 时运行、只认 schedule 触发且成�
 { const m = tests.match(/LITE_RE='([^']+)'/), R = m && new RegExp(m[1].replace(/\\\\/g, '\\'));
   T('tests.yml scope：只在 pull_request 分类，轻量类 = 海报 pNN 源文件 / img / thumb / posters.json / .md，lib.py build.py render.py assets 不算，查不到默认 lite=0',
     /scope:[^\n]*\n\s+if: github.event_name == 'pull_request'/.test(tests) && !!R
-    && ['marketing/posters/p93_x.py', 'marketing/img/93-a.webp', 'marketing/thumb/93-a.webp', 'marketing/posters.json', '开发规矩.md', 'docs/design/决定记录.md', 'docs/owner_todos.json', '.claude/skills/x/SKILL.md', '.claude/skills/x/ref.json', 'tests/unit/ci_paths.mjs', 'tests/static/a.mjs', 'tests/pg/a.mjs', 'tests/schema/a.mjs'].every(f => R.test(f))
+    && ['marketing/posters/p93_x.py', 'marketing/img/93-a.webp', 'marketing/thumb/93-a.webp', 'marketing/posters.json', '开发规矩.md', 'docs/design/决定记录.md', 'docs/owner_todos.json', 'docs/owner_todos/x-y.json', '.claude/skills/x/SKILL.md', '.claude/skills/x/ref.json', 'tests/unit/ci_paths.mjs', 'tests/static/a.mjs', 'tests/pg/a.mjs', 'tests/schema/a.mjs'].every(f => R.test(f))
     && ['marketing/lib.py', 'marketing/build.py', 'marketing/render.py', 'marketing/assets/a.json', 'marketing/four_times.py', 'tests/x.mjs', 'tests/frontend/a.js', 'tests/e2e/a.mjs', 'tests/lib/preload.js', 'tests/spec/test_weights.json', 'docs/应急/sw_selfdestruct.js', 'docs/other.json', 'src/a.css', '.github/workflows/tests.yml'].every(f => !R.test(f))
     && /echo "lite=0" >> "\$GITHUB_OUTPUT"/.test(tests));
   T('tests.yml lite 任务：跑站点核对 + 海报尺寸，不在草稿 PR 上跑', /lite:[\s\S]*?if: \$\{\{ !cancelled\(\) && needs.scope.outputs.lite == '1' && !github.event.pull_request.draft \}\}[\s\S]*?--grep=frontend\/site,poster_sizes/.test(tests)) }

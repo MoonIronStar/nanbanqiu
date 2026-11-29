@@ -14,7 +14,20 @@ export const TOUCH = '(hover: none) and (pointer: coarse)';   // 主要输入是
 export const isProd = h => /^(www\.)?nanbanqiu\.app$/.test(String(h || ''));
 // 收录（11-27）：只有正式域名的城市页可以被搜索引擎收录；预览 / 测试站一律 noindex。/g /p 分享页、/admin、/api 自带 noindex，不在这里。
 const htmlHeaders = host => ({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...(isProd(host) ? {} : { 'x-robots-tag': 'noindex, nofollow' }) });
-export const SITE_ORIGIN = 'https://nanbanqiu.app';
+// 域名单一来源（11-29，微信分享标题闪回的根因：分享链接是 apex、上午新加了 apex→www 的 301，微信分享扩展不跟跳转）：
+//   标准域名只有一个 = CANONICAL_HOST；所有对外发出去的链接（分享、二维码、邮件、推送、sitemap、og:url）都用它。
+//   别名域名（现在只有 apex；将来新增的域名只加进 ALIAS_HOSTS）上的页面请求 301 到标准域名，保留路径和参数。
+//   前台常量 NBQ_CANON（src/shared/script/0210-埋点_v2_核心.js）必须与这里一致，tests/static/domain_origin 核对。
+export const CANONICAL_HOST = 'www.nanbanqiu.app';
+export const CANONICAL_ORIGIN = 'https://' + CANONICAL_HOST;
+export const ALIAS_HOSTS = ['nanbanqiu.app'];
+export const SITE_ORIGIN = CANONICAL_ORIGIN;
+// 不跳的路径：/admin（Access 只保护 apex 的 /admin*，ADMIN_HOSTS 也只登记 apex，跳走 = 绕开保护，11-29 smoke 红过）、/api（不是页面；POST 经 301 会丢请求体）
+export const NO_CANONICAL_REDIRECT = /^\/(admin|api)(\/|$)/;
+export function canonicalRedirect(url) {
+  if (!ALIAS_HOSTS.includes(url.hostname) || NO_CANONICAL_REDIRECT.test(url.pathname)) return null;
+  return CANONICAL_ORIGIN + url.pathname + url.search;
+}
 export const SITEMAP_PATHS = ['/melbourne/', '/privacy.html', '/terms.html'];
 // 不要在 robots.txt 里禁 /g/ /p/：微信 / 链接预览抓取方遵守它，抓不到分享页就退回通用卡片标题（11-29 真机）；分享页靠响应头 noindex 不被收录。
 export const robotsTxt = host => isProd(host) ? `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n';
@@ -47,6 +60,8 @@ const OLD = /^\/(pwa|web)(\.html)?$/;
 export async function siteRoute(request) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
   const url = new URL(request.url), p = url.pathname, head = request.method === 'HEAD';
+  const canon = canonicalRedirect(url);   // 别名域名 → 标准域名（现在 Cloudflare 控制台那条规则先生效；它删掉后由这里接手，行为一致）
+  if (canon) return new Response(null, { status: 301, headers: { location: canon, 'cache-control': 'no-store' } });
   if (p === '/') {
     if (url.hostname === PREVIEW_ROOT) return null;
     return new Response(null, { status: 302, headers: { location: CITY_PATH + url.search, 'cache-control': 'no-store' } });

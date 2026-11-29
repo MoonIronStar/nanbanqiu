@@ -1,0 +1,1 @@
+{"seq":26,"id":"sw-selfdestruct-drill","title":"#509 自毁 SW 真机演练（PR #624 的验收 ③）：预览站装好旧 SW 的手机上，把 sw.js 换成 docs/应急/sw_selfdestruct.js，用户无需重装、登录不丢；务必确认推送订阅是否随注销作废；结果填 docs/演练记录.md"}
