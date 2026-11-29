@@ -43,9 +43,37 @@ export function budgetLevel(usedMin, budgetMin, daysIn, daysInMonth) {
   return { projected, level };
 }
 
+// 按「重复类型」拆一个 workflow 的运行（11-29，P3 判断用）：把每次运行归到一类，再按类汇总次数和分钟。
+//   runs: [{id, head_sha, event, conclusion, created_at, title}]；minutesById: { [id]: 分钟 }。草稿 PR 运行标题带「未测：草稿」（没开机器）。
+//   「同提交号再跑」= 同一 PR 提交号已有一次非草稿、非取消的 PR 运行；「main push（已测过）」= main 上这个提交号之前有成功的 PR 运行（复用，应只占约 1 分钟）。
+//   「main push（没测过的）」分钟高 = 复用没命中（压缩合并 / 提交号变了），这是 11-18~11-27 约 14% 分钟的来源。
+export const DRAFT_MARK = '未测：草稿';
+export function categorizeRuns(runs) {
+  const live = runs.filter(r => r.conclusion !== 'skipped'), bySha = new Map();
+  for (const r of live) (bySha.get(r.head_sha) || bySha.set(r.head_sha, []).get(r.head_sha)).push(r);
+  const draft = r => String(r.title || '').includes(DRAFT_MARK);
+  const firstReal = sha => (bySha.get(sha) || []).filter(x => x.event === 'pull_request' && x.conclusion !== 'cancelled' && !draft(x)).sort((a, b) => a.created_at < b.created_at ? -1 : 1)[0];
+  const cat = r => {
+    if (draft(r)) return '草稿 PR（没开机器）';
+    if (r.conclusion === 'cancelled') return '被取消的 ' + (r.event === 'pull_request' ? 'PR 运行' : r.event === 'push' ? 'push 运行' : r.event + ' 运行');
+    if (r.event === 'push') return (bySha.get(r.head_sha) || []).some(x => x.event === 'pull_request' && x.conclusion === 'success' && !draft(x) && x.created_at < r.created_at) ? 'main push（这个提交号 PR 上已测过）' : 'main push（没测过的提交号）';
+    if (r.event === 'workflow_dispatch') return '手动触发';
+    if (r.event === 'schedule') return '定时';
+    return firstReal(r.head_sha)?.id === r.id ? 'PR 运行（这个提交号第一次）' : 'PR 运行（同提交号再跑）';
+  };
+  return new Map(live.map(r => [r.id, cat(r)]));
+}
+export function summarizeByCategory(runs, minutesById = {}) {
+  const cats = categorizeRuns(runs), by = new Map();
+  for (const [id, c] of cats) { const x = by.get(c) || by.set(c, { category: c, runs: 0, minutes: 0 }).get(c); x.runs++; x.minutes += minutesById[id] || 0 }
+  const rows = [...by.values()].sort((a, b) => b.minutes - a.minutes), total = rows.reduce((s, r) => s + r.minutes, 0);
+  return { rows, total };
+}
+
 // 命令行（只读）：node tools/lib/actions_usage.mjs --since=2026-11-22 [--until=2026-11-29] [--sample=250] [--budget=6000]
 //   --sample=N：除 tests / tests-fast 外，每个 workflow 最多取 N 次运行的 job 明细再外推（默认 250；0 = 全量，慢）
 //   --budget=M：月预算（分钟），按已过天数外推整月并给出 ok / warn / over（over 时退出码 2）
+//   --breakdown=tests.yml：只拉这一个 workflow，按「重复类型」（PR 第一次 / 同提交号再跑 / main push 复用与否 / 取消 / 草稿…）汇总次数和分钟（全量取 job，天数多会慢，建议 ≤ 7 天）
 //   接口单次只给前 1000 条运行，所以按天取（created=YYYY-MM-DD）。需要 gh 已登录。放在 lib 里是因为 tools/ 脚本数有上限（doc_budget，只降不升）。
 import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import path from 'node:path';
 import { REPO } from './repo.mjs';
@@ -55,6 +83,17 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const today = new Date().toISOString().slice(0, 10);
   const since = arg('since', today.slice(0, 8) + '01'), until = arg('until', today), sample = +arg('sample', 250), budget = +arg('budget', 0);
   const gh = p => JSON.parse(execFileSync('gh', ['api', '--paginate', '--slurp', p], { encoding: 'utf8', maxBuffer: 1 << 28 }));
+  const bd = arg('breakdown', '');
+  if (bd) {
+    const { execFile } = await import('node:child_process'), days0 = []; for (let t = Date.parse(since); t <= Date.parse(until); t += 864e5) days0.push(new Date(t).toISOString().slice(0, 10));
+    const rs = []; for (const d of days0) for (const page of gh(`repos/${REPO}/actions/workflows/${bd}/runs?created=${d}&per_page=100`)) for (const r of page.workflow_runs || []) rs.push({ id: r.id, head_sha: r.head_sha, event: r.event, conclusion: r.conclusion, created_at: r.created_at, title: r.display_title || '' });
+    const q = rs.filter(r => r.conclusion !== 'skipped'), mins = {};
+    await Promise.all(Array.from({ length: 6 }, async () => { while (q.length) { const r = q.shift(); try { const out = await new Promise((ok, no) => execFile('gh', ['api', `repos/${REPO}/actions/runs/${r.id}/jobs?per_page=100`, '--jq', '[.jobs[]|{started_at,completed_at}]'], { maxBuffer: 1 << 24 }, (e, o) => e ? no(e) : ok(o))); mins[r.id] = JSON.parse(out).reduce((a, j) => a + jobMinutes(j), 0) } catch { /* 取不到的不计 */ } } }));
+    const { rows: br, total: bt } = summarizeByCategory(rs, mins);
+    console.log(`${REPO} ${bd} ${since} ~ ${until}：${rs.length} 次运行，合计 ${bt} 分钟（job 向上取整，全量）`);
+    for (const r of br) console.log(r.category.padEnd(34) + String(r.runs).padStart(6) + String(r.minutes).padStart(8) + (bt ? ' ' + Math.round(r.minutes * 100 / bt) + '%' : ''));
+    process.exit(0);
+  }
   const days = []; for (let t = Date.parse(since); t <= Date.parse(until); t += 864e5) days.push(new Date(t).toISOString().slice(0, 10));
   
   const runs = [];

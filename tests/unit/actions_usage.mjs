@@ -1,5 +1,5 @@
 // tools/lib/actions_usage.mjs 的守卫（11-29，Actions 分钟治理 P0）：计费口径写错会让「省了多少分钟」的结论全错，所以单独测。
-import { jobMinutes, summarize, budgetLevel, wfName, MAX_JOB_MIN } from '../../tools/lib/actions_usage.mjs';
+import { jobMinutes, summarize, budgetLevel, wfName, MAX_JOB_MIN, categorizeRuns, summarizeByCategory } from '../../tools/lib/actions_usage.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (!ok && x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const J = (a, b, name = 'j') => ({ name, started_at: a, completed_at: b });
 
@@ -35,4 +35,17 @@ T('完全没取到明细 → 估算 0（不凭空编数）', summarize(r4, {}).r
 T('预算 8000：预计 6000 = 75% → ok', budgetLevel(2000, 8000, 10, 30).level === 'ok' && budgetLevel(2000, 8000, 10, 30).projected === 6000);
 T('预算 7000：预计 6000 > 75% → warn', budgetLevel(2000, 7000, 10, 30).level === 'warn');
 T('预算 5000：预计 6000 → over', budgetLevel(2000, 5000, 10, 30).level === 'over');
+
+// ④ 按重复类型拆（P3 判断）：草稿不算「第一次」、main push 看之前有没有成功的 PR 运行、取消单列
+{ const R = (id, sha, event, conclusion, at, title = '') => ({ id, head_sha: sha, event, conclusion, created_at: at, title });
+  const rs = [R(1, 'a', 'pull_request', 'success', '2026-11-01T01', '未测：草稿 · x'), R(2, 'a', 'pull_request', 'success', '2026-11-01T02'), R(3, 'a', 'push', 'success', '2026-11-01T03'),
+    R(4, 'b', 'push', 'success', '2026-11-01T04'), R(5, 'c', 'pull_request', 'cancelled', '2026-11-01T05'), R(6, 'c', 'pull_request', 'success', '2026-11-01T06'), R(7, 'c', 'pull_request', 'success', '2026-11-01T07'),
+    R(8, 'd', 'push', 'skipped', '2026-11-01T08'), R(9, 'e', 'workflow_dispatch', 'success', '2026-11-01T09')];
+  const c = categorizeRuns(rs);
+  T('草稿运行单列，不当「第一次」', c.get(1) === '草稿 PR（没开机器）' && c.get(2) === 'PR 运行（这个提交号第一次）', [...c]);
+  T('main push：这个提交号 PR 上已测过 = 复用类；没测过 = 单列', c.get(3) === 'main push（这个提交号 PR 上已测过）' && c.get(4) === 'main push（没测过的提交号）', [...c]);
+  T('取消单列；同提交号第二次非取消 PR 运行 = 再跑；跳过的不进表', c.get(5) === '被取消的 PR 运行' && c.get(6) === 'PR 运行（这个提交号第一次）' && c.get(7) === 'PR 运行（同提交号再跑）' && !c.has(8) && c.get(9) === '手动触发', [...c]);
+  const sb = summarizeByCategory(rs, { 2: 14, 3: 1, 4: 25, 5: 6, 6: 14, 7: 14, 9: 9 });
+  T('按分钟从多到少汇总，合计 = 各类之和', sb.total === 83 && sb.rows[0].minutes === 28 && sb.rows.reduce((s, r) => s + r.minutes, 0) === 83, sb) }
+
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
