@@ -1,5 +1,5 @@
 // 海报尺寸预设守卫（#518 第 3 步）：4:5 输出不变；3:4 / 9:16 画布尺寸对、内容贴底、上方补场景顶部色；未知预设报错；posters.json 的 size 选填。
-import { spawnSync } from 'child_process'; import path from 'path'; import { fileURLToPath } from 'url';
+import { spawnSync } from 'child_process'; import { readFileSync } from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (!ok && x !== undefined ? ' ' + String(x).slice(0, 300) : '')) };
 const py = `
@@ -64,4 +64,8 @@ const e = spawnSync('python3', ['-c', envPy], { cwd: ROOT, encoding: 'utf8' });
 if (e.error) console.log('SKIP 出图环境（没有 python3）');
 else { const got = Object.fromEntries(e.stdout.split('\n').map(l => l.split(' ')).filter(a => /^[A-Z_0-9]+$/.test(a[0]) && /^(True|False)$/.test(a[1])));
   for (const k of ['IMPORT', 'MAC_HELP', 'MAC_NO_DOWNLOAD', 'MAC_FONT_STRICT', 'MAC_READY', 'MAC_BROWSER', 'OLD_PYTHON', 'LINUX_AUTO']) T(`出图环境 ${k}`, got[k] === 'True', (e.stderr || '').trim().split('\n').slice(-1)[0]) }
+// 收尾脚本（11-30，#522 流程优化 4）：提交说明和 PR 模板不写死某次会话链接、不固定 @ 某个人
+const ship = readFileSync(path.join(ROOT, 'marketing', 'poster_ship.sh'), 'utf8');
+T('poster_ship.sh 没有写死的会话链接', !/claude\.ai\/code\/session|Claude-Session/.test(ship));
+T('poster_ship.sh 不固定 @ 某个账号', !/@(SMG562|MDD1102)\b/.test(ship));
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
