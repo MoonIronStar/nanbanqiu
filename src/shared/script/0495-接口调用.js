@@ -272,7 +272,7 @@ function nbqSnapLoad(){try{const s=SBA.on()&&SBA.session();const t=localStorage.
 // 快照画出来之后发现登录其实已失效 / 退出：回到未登录
 function nbqSnapDrop(){nbqSnapClear();if(NBQ_STALE){NBQ_STALE=false;nbqClear();if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqBoot()}}
 // 启动（两端 seed() 之后调用）：真实模式先清掉演示数据；球场和公开球局不用登录，先读进来（新用户选 Home Club 要用球场）
-async function nbqBoot(){if(!NBQ_NET)return;nbqLinkWatch();nbqClear();nbqSnapLoad();const ep=NBQ_EPOCH;
+async function nbqBoot(){if(!NBQ_NET)return;nbqLinkWatch();nbqPushWatch();nbqClear();nbqSnapLoad();const ep=NBQ_EPOCH;
   const [v,pub]=await Promise.all([NBQ_NET.get('/api/venues',null,{anon:true}),nbqLoadPublic(NBQ_NET)]);
   if(ME||ep!==NBQ_EPOCH)return;   // 读的时候已经登录进来了，以登录后读入的为准；又清空重读过的以后一次为准（否则公开球局读进两份）
   if(v.ok){Object.keys(VEN).forEach(k=>delete VEN[k]);(v.data.venues||[]).forEach(x=>{VEN[x.id]=nbqFromVenue(x)})}
@@ -309,7 +309,7 @@ async function nbqEnter(){const ep=NBQ_EPOCH,r=await nbqLoadAll(NBQ_NET);
   if(!r.ok)return{st:'error',code:r.code};
   if(!r.registered)return{st:'new'};
   // hoBack：刷新回来立刻回到原标签页并提示，不等后面的核对请求
-  NBQ_STALE=false;nbqApply(r);nbqLinkOpen();if(typeof hoBack==='function')hoBack();if(typeof hoPrep==='function')hoPrep().then(ok=>{if(ok&&typeof hoStaleReload==='function'&&hoStaleReload())return;if(typeof hoResume==='function')hoResume()}).catch(()=>{});nbqNtfStart();nbqPushState();nbqPullNotifs().then(nbqOpenFromPush);nbqPullThreads().then(c=>{if(c)nbqRenderSoon();if(NBQ_PUSH_T&&!NBQ_PUSH_T_DONE)nbqOpenFromPush()});nbqPushSub();return{st:'ok'}}
+  NBQ_STALE=false;nbqApply(r);nbqLinkOpen();if(typeof hoBack==='function')hoBack();if(typeof hoPrep==='function')hoPrep().then(ok=>{if(ok&&typeof hoStaleReload==='function'&&hoStaleReload())return;if(typeof hoResume==='function')hoResume()}).catch(()=>{});nbqNtfStart();nbqPushState();nbqPullNotifs().then(()=>nbqOpenFromPush());nbqPullThreads().then(c=>{if(c)nbqRenderSoon();if(NBQ_PUSH_T&&!NBQ_PUSH_T_DONE)nbqOpenFromPush()});nbqPushSub();return{st:'ok'}}
 // 验证码通过之后（sbaOtpDone 调用）
 async function nbqAfterLogin(){const e=await nbqEnter();SBA_BUSY=false;
   if(e.st==='gone')return;
@@ -558,16 +558,24 @@ if(NBQ_NET&&typeof nrOpen==='function'){const _nbqNo=nrOpen;nrOpen=function(n){
 const NBQ_PUSH_N=(()=>{try{return new URL(location.href).searchParams.get('n')}catch(e){return null}})();
 let NBQ_PUSH_DONE=false;
 const NBQ_PUSH_T=(()=>{try{return new URL(location.href).searchParams.get('t')}catch(e){return null}})();   // 新消息推送：?t=<会话 id>，点开直接进那个会话
-// 打开推送指向的会话：先读会话列表（会话可能是刚建的），找不到就算了
-async function nbqOpenThreadFromPush(tid){if(!NBQ_NET||!ME||!tid)return false;
+// 从推送打开也走 0494：读通知 / 会话要几秒，期间用户换过页就不盖上去，给可点的入口（11-29）
+let NBQ_PUSH_W=null;
+const nbqPushLate=chat=>lateWatch({own:v=>!chat&&v==='notif'});   // 通知类推送的目标就是通知页，自己走过去不算离开
+function nbqPushWatch(){if((NBQ_PUSH_N||NBQ_PUSH_T)&&!NBQ_PUSH_W)NBQ_PUSH_W=nbqPushLate(NBQ_PUSH_T)}   // 启动时就开始盯（nbqBoot）
+const nbqPushShut=()=>{try{closeSheet&&closeSheet()}catch(e){}try{UI.detail&&closeDetail&&closeDetail()}catch(e){}};
+// 打开推送指向的会话：先读会话列表（会话可能是刚建的）和消息，找不到就算了；w 不传 = 从现在算起
+async function nbqOpenThreadFromPush(tid,w){if(!NBQ_NET||!ME||!tid)return false;w=w||nbqPushLate(true);
   if(!THREADS.some(t=>t.id===tid))await nbqPullThreads();
-  if(!THREADS.some(t=>t.id===tid))return false;
-  try{closeSheet&&closeSheet()}catch(e){}try{UI.detail&&closeDetail&&closeDetail()}catch(e){}
-  openThread(tid);return true}
+  const t=THREADS.find(t=>t.id===tid);if(!t)return false;
+  await nbqLoadMsgs(t);if(!ME)return false;
+  if(lateBusy(w))lateChip('新消息在这儿',()=>{sbaDropLayers();openThread(tid)});   // 点入口：同链接入口，弹层 / 弹窗 / 详情全收掉
+  else{nbqPushShut();NBQ_NET.post('/api/threads/'+tid+'/read');cxDraw(tid)}
+  return true}
 let NBQ_PUSH_T_DONE=false;
-function nbqOpenFromPush(force){if(!ME||(!force&&(NBQ_PUSH_DONE||!NBQ_PUSH_N)))return;
-  if(NBQ_PUSH_T&&!NBQ_PUSH_T_DONE){NBQ_PUSH_T_DONE=true;NBQ_PUSH_DONE=true;nbqOpenThreadFromPush(NBQ_PUSH_T);return}   // 新消息的推送：去会话，不去通知页
+function nbqOpenFromPush(force,w){if(!ME||(!force&&(NBQ_PUSH_DONE||!NBQ_PUSH_N)))return;
+  if(!force)w=NBQ_PUSH_W;
+  if(NBQ_PUSH_T&&!NBQ_PUSH_T_DONE){NBQ_PUSH_T_DONE=true;NBQ_PUSH_DONE=true;nbqOpenThreadFromPush(NBQ_PUSH_T,w);return}   // 新消息的推送：去会话，不去通知页
   NBQ_PUSH_DONE=true;
-  if(typeof go==='function'&&typeof UI!=='undefined'&&typeof NR_PLAT!=='undefined'&&NR_PLAT==='mobile'){try{closeSheet&&closeSheet();UI.detail&&closeDetail&&closeDetail()}catch(e){}UI.msgTab='ntf';go('notif')}}
+  if(typeof go==='function'&&typeof UI!=='undefined'&&typeof NR_PLAT!=='undefined'&&NR_PLAT==='mobile'){const open=()=>{nbqPushShut();UI.msgTab='ntf';go('notif')};if(w&&lateBusy(w))lateChip('新通知在这儿',()=>{sbaDropLayers();open()});else open()}}
 // 页面已经开着时点推送：Service Worker 不再让页面整个重新加载（会闪过入口页、发现页），而是发一条消息过来，这里读新通知再切到通知页
-if(NBQ_NET&&'serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(!e.data||e.data.type!=='nbq_open_notif')return;if(e.data.kind==='chat'&&e.data.thread_id){nbqOpenThreadFromPush(e.data.thread_id);return}nbqPullNotifs().then(()=>nbqOpenFromPush(true))});
+if(NBQ_NET&&'serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(!e.data||e.data.type!=='nbq_open_notif')return;if(e.data.kind==='chat'&&e.data.thread_id){nbqOpenThreadFromPush(e.data.thread_id);return}const w=nbqPushLate();nbqPullNotifs().then(()=>nbqOpenFromPush(true,w))});

@@ -1,0 +1,99 @@
+// 点推送进来（?n= / ?t= / SW 消息）：通知、会话读回来之前用户已经去别处，不能再切页 / 开聊天盖上来（11-29，同类 0494）。
+//   为什么：读完直接 closeSheet、closeDetail、切通知页或打开会话；普通启动有未读通知时也会被切到通知页（fresh 被当成 force）。
+//   查什么（两端，把接口卡住）：① ?n= 读通知途中换页 ② ?t= 读会话 / 读消息途中换页 ③ 页面开着收到 SW 消息后换页
+//     以上都停在原处、给可点入口、点入口打开  ④ 没换页：照旧打开（含点推送时本来开着的弹层照旧关掉）⑤ 不是点推送进来的：不切页
+//     ⑥ 弹层 / 弹窗（含带「上一层」的、消息浮层、详情）开着时点入口：全部收起，看得到通知页 / 会话（同 share_link_late ⑧）
+//   查不到什么：真机系统通知、点推送前停在非首页又在等待中退回首页（0494「只关掉东西不算」）。
+const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
+const ME = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', HOST = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', G1 = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', T1 = '22222222-2222-4222-8222-222222222222';
+const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'green', card_theme: 'court', created_at: '2026-01-01T00:00:00Z' });
+const V1 = '11111111-1111-4111-8111-111111111111';
+const VENUE = { id: V1, name: 'Test Tennis Club', short_name: 'Test TC', suburb: 'Malvern', surfaces: ['hard'], courts: 4, lights: true, indoor: false, booking_url: null, lat: -37.86, lng: 145.03 };
+const GAME = { id: G1, share_code: 'Ab3k', host_id: HOST, host_nickname: 'Host', host_utr: 5.5, venue_id: V1, venue_name: 'Test Tennis Club', short_name: 'Test TC', starts_at: '2026-10-16T08:00:00Z', duration_min: 120, game_type: 'doubles', capacity: 4, utr_min: 4, utr_max: 6.5, note: '', status: 'open', tags: [], visibility: 'public', filled: 0, join_mode: 'approve', city: 'melb', approved_count: 1, pending_count: 0, spots_left: 3 };
+const CHAT = n => '?t=' + T1 + '&n=' + n + '&k=chat';   // 真实推送网址：?t=会话 + sw.js 追加的 n / k
+const gate = () => { let open; const p = new Promise(r => open = r); return { p, open } };
+(async () => {
+  const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+  for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
+    const W = f.includes('Web'), tag = s => `${f} ${s}`;
+    const open = async (url, S = {}) => {
+      S.hold = S.hold || {}; S.api = [];
+      const ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } }), pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+      await ctx.addInitScript(() => localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_at: 4e9, uid: 'sb-1', phone: '61412345678' })));
+      await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()), p = u.pathname; if (!p.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
+        const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) }); S.api.push(p);
+        if (S.hold[p]) await S.hold[p];
+        const me = { ...card(ME, 'Sam', 1288), gender: null, club_ids: [], pact_accepted_at: '2026-01-01T00:00:00Z' };
+        if (r.request().method() !== 'GET') return J(200, { ok: true });
+        if (p === '/api/venues') return J(200, { venues: [VENUE] });
+        if (p === '/api/games') return J(200, { games: [GAME] });
+        if (p === '/api/me') return J(200, { registered: true, user: me });
+        if (p === '/api/games/mine') return J(200, { games: [GAME], participants: [], profiles: { [ME]: me, [HOST]: card(HOST, 'Host', 1200) } });
+        if (p === '/api/invites') return J(200, { invites: [], profiles: {} });
+        if (p === '/api/notifications') return J(200, { notifications: [{ id: 9, kind: 'approved', game_id: G1, from_user: HOST, read_at: null, created_at: '2026-10-14T01:00:00Z' }] });
+        if (p === '/api/profiles') return J(200, { profiles: { [HOST]: card(HOST, 'Host', 1200) } });
+        if (p === '/api/threads') return J(200, { threads: [{ id: T1, kind: 'dm', game_id: null, other_id: HOST, last_body: '周六见', last_at: '2026-10-14T01:00:00Z', last_sender: HOST, unread: true }] });
+        if (p === `/api/threads/${T1}/messages`) return J(200, { messages: [{ id: 1, sender_id: HOST, body: '周六见', created_at: '2026-10-14T01:00:00Z' }] });
+        return J(404, { error: 'not_found' }) });
+      await pg.route(u => !/^https:\/\/nanbanqiu\.app\//.test(u.toString()), r => r.abort());
+      await pg.goto('https://nanbanqiu.app/' + url); await pg.settle(600);
+      const until = async (fn, n = 40) => { const t0 = Date.now(); while (Date.now() - t0 < n * 200) { try { if (await fn()) return true } catch (_) { } await new Promise(r => setTimeout(r, 100)) } return false };
+      const at = () => pg.evaluate(() => ({ tab: UI.tab, msg: UI.msgTab, chat: !!document.querySelector('#cxMsgs') && !!document.querySelector('#sbg.show,#mbg.show,#pop.show') }));
+      const goTab = t => pg.click(`${W ? '#tabs' : '#tabbar'} [data-tab="${t}"]`);
+      const chip = () => pg.evaluate(() => { const c = document.getElementById('lateChip'); return c ? c.innerText.replace(/\s+/g, ' ') : '' });
+      const asked = async p => until(async () => S.api.includes(p));
+      const swMsg = d => pg.evaluate(d => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'nbq_open_notif', ...d } })), d);
+      return { pg, ctx, errs, S, until, at, goTab, chip, asked, swMsg };
+    };
+    const idle = () => new Promise(r => setTimeout(r, 1500));
+    const hold = (S, p) => { const g = gate(); S.hold = { ...S.hold, [p]: g.p }; return () => { delete S.hold[p]; g.open() } };
+    const onNtf = a => a.tab === 'notif' && a.msg === 'ntf';
+    const msgs = `/api/threads/${T1}/messages`;
+    // 网页端不订阅推送、通知推送不切页（只有手机端 ?n= / 通知类消息有画面动作）
+    const cases = [...(W ? [] : [['① ?n= 读通知途中换页', '?n=9', '/api/notifications', null, onNtf], ['③ 开着页面收到通知消息后换页', '', '/api/notifications', { kind: 'approved' }, onNtf]]),
+      ['② ?t= 读会话途中换页', CHAT(9), '/api/threads', null, a => a.chat], ['② ?t= 读消息途中换页', CHAT(9), msgs, null, a => a.chat],
+      ['③ 开着页面收到聊天消息后换页', '', msgs, { kind: 'chat', thread_id: T1 }, a => a.chat]];
+    for (const [name, url, api, msg, opened] of cases) {
+      const S = {}; let release = msg ? null : hold(S, api); const s = await open(url, S);
+      if (msg) { await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1)); await idle(); release = hold(S, api); S.api.length = 0; await s.swMsg(msg) }
+      await s.asked(api); await s.goTab('mine'); await s.pg.settle(200); release();
+      await s.until(async () => !!(await s.chip()) || opened(await s.at())); await idle();
+      let a = await s.at();
+      T(tag(name + '：停在「我的」，不盖上来'), a.tab === 'mine' && !a.chat, a);
+      T(tag(name + '：给可点的入口'), /新(通知|消息)/.test(await s.chip()), await s.chip());
+      if (await s.chip()) { await s.pg.click('#lateChip');
+        T(tag(name + '：点入口打开，入口收起'), await s.until(async () => opened(await s.at())) && !(await s.chip()), { at: await s.at(), chip: await s.chip() }) }
+      T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close();
+    }
+    // ④：没换页：照旧打开，不出入口
+    for (const [name, url, opened] of [...(W ? [] : [['④ ?n= 没换页', '?n=9', onNtf]]), ['④ ?t= 没换页', CHAT(9), a => a.chat]]) {
+      const s = await open(url, {});
+      T(tag(name + '：照旧打开，不出入口'), await s.until(async () => opened(await s.at())) && !(await s.chip()), { at: await s.at(), chip: await s.chip() });
+      T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
+    // ④：点推送时本来开着弹层：照旧关掉并打开
+    for (const [name, msg, opened] of [...(W ? [] : [['④ 开着弹层收到通知消息', { kind: 'approved' }, onNtf]]), ['④ 开着弹层收到聊天消息', { kind: 'chat', thread_id: T1 }, a => a.chat]]) {
+      const s = await open('', {}); await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1)); await idle();
+      await s.goTab('mine'); await s.pg.evaluate(() => { const h = '<div id="oldLayer">旧弹层</div>'; typeof openSheet === 'function' ? openSheet(h) : openModal(h) }); await s.pg.settle(300);
+      await s.swMsg(msg);
+      T(tag(name + '：关掉旧弹层并打开，不出入口'), await s.until(async () => opened(await s.at())) && !(await s.chip()) && await s.pg.evaluate(() => !document.querySelector('#sbg.show #oldLayer')), { at: await s.at(), chip: await s.chip() });
+      T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
+    // ⑥：别的弹层开着时点入口：收起后打开，目标不能画在弹层底下、也不能只退一层
+    for (const [name, url, api, chat] of [...(W ? [] : [['⑥ 弹层开着时点通知入口', '?n=9', '/api/notifications', false]]), ['⑥ 弹层开着时点消息入口', CHAT(9), msgs, true]]) {
+      const S = {}, release = hold(S, api), s = await open(url, S); await s.asked(api);
+      await s.pg.evaluate(([W, G1]) => { if (W) { openModal('<div class="m-b">别的弹窗</div>'); UI.modalBack = () => openModal('<div class="m-b">上一层</div>'); document.querySelector('#pop').classList.add('show') }
+        else { openDetail(G1); openSheet('<div>别的弹层</div>'); UI.sheetBack = () => openSheet('<div>上一层</div>') } }, [W, G1]); await s.pg.settle(300); release();
+      T(tag(name + '：给可点的入口'), await s.until(async () => /新(通知|消息)/.test(await s.chip())), await s.chip());
+      if (await s.chip()) { await s.pg.click('#lateChip'); await idle();
+        const left = await s.pg.evaluate(() => [...document.querySelectorAll('#sbg.show,#sheet.show,#mbg.show,#pop.show,#detail.show')].map(e => e.id)), a = await s.at();
+        const want = chat ? (W ? ['mbg'] : ['sheet', 'sbg']) : [];
+        T(tag(name + '：旧弹层全部收起，看得到目标'), left.sort().join() === want.sort().join() && (chat ? a.chat : onNtf(a)), { left, at: a }) }
+      T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
+    // ⑤：普通启动（有未读通知）：不切到通知页
+    { const s = await open('', {}); await s.asked('/api/notifications'); await s.until(async () => await s.pg.evaluate(() => NOTIFS.length === 1)); await idle();
+      const a = await s.at(); T(tag('⑤ 普通启动有未读通知：停在首页'), a.tab === 'disc' && !a.chat && !(await s.chip()), a); await s.ctx.close() }
+  }
+  await b.close();
+  console.log(`push_open_late: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+})();
