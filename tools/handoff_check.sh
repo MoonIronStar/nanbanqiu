@@ -54,7 +54,7 @@ for n in $($R api "repos/$REPO/pulls?state=open&per_page=30" --jq '.[].number' 2
 done | grep . || echo "  无"
   echo "── 失败 / 被取消的 CI（最近 10 次）："; $R api "repos/$REPO/actions/runs?per_page=10" --jq '.workflow_runs[]|select(.status=="completed" and .conclusion!="success" and .conclusion!="skipped")|"  \(.path|split("/")|last) \(.head_sha[0:7]) \(.conclusion)"' 2>/dev/null | head -n 3 | grep . || echo "  无"
   b65=$($R api "repos/$REPO/issues/65" --jq .body 2>/dev/null)
-  d65=$(printf '%s\n' "$b65" | grep -oE '目标上线日 *[:：]? *20[0-9]{2}-[0-9]{2}-[0-9]{2}' | grep -oE '20[0-9]{2}-[0-9]{2}-[0-9]{2}' | head -1); [ -n "$d65" ] && echo "── 上线倒计时：目标 $d65，还有 $(( ($(TZ=Australia/Melbourne date -d "$d65" +%s) - $(TZ=Australia/Melbourne date -d "$(TZ=Australia/Melbourne date +%F)" +%s)) / 86400 )) 天（#65 倒计时行；排期两侧同一份）"
+  d65=$(printf '%s\n' "$b65" | grep -oE '目标上线日 *[:：]? *20[0-9]{2}-[0-9]{2}-[0-9]{2}' | grep -oE '20[0-9]{2}-[0-9]{2}-[0-9]{2}' | head -1); [ -n "$d65" ] && echo "── 上线倒计时：目标 $d65，还有 $(node -e 'const [a, b] = process.argv.slice(1).map(Date.parse); console.log((a - b) / 864e5)' "$d65" "$(TZ=Australia/Melbourne date +%F)") 天（#65 倒计时行；排期两侧同一份）"
   echo "── 本周（Issue #65 顶部块；走 REST，会话里 GraphQL 被拦）："; printf '%s\n' "$b65" | sed -n '/^## 本周/,/^---/p' | grep -E '^\|' | grep -vE '^\| *(事项|---)' | head -n 5 | perl -Mutf8 -CSD -F'\|' -lane 'for(@F){s/^\s+|\s+$//g} $t=$F[1]; $t=~s/[：（(].*//; $t=substr($t,0,60)."…" if length($t)>60; print "  - $t · $F[2] · $F[-1]"' | grep . || echo "  读不到（gh api repos/$REPO/issues/65）"
   # 发布工程 T7：#65「本周」块里固定一行「**本周发布负责人**：负责人 X · 值守 Y · 复核 Z」；缺了 / 还是「待定」就提示
   ro=$(printf '%s\n' "$b65" | sed -n '/^## 本周/,/^---/p' | grep -m1 '本周发布负责人' | cut -c1-120); { [ -z "$ro" ] || printf '%s' "$ro" | grep -q '待定'; } && echo "── ⚠ 本周发布负责人没定：在 #65「本周」块写一行「**本周发布负责人**：负责人 X · 值守 Y · 复核 Z」" || echo "── $ro"
@@ -83,6 +83,6 @@ echo "── 近 7 天协作规则 / 合并闸门的变化（仅供知悉，不�
 echo "── 文档同步体检（#397）："; drift=0
 sz=$(wc -c < "$F" | tr -d ' '); [ "$sz" -gt 15360 ] && { echo "  ⚠ $F 有 ${sz} 字节，超过 15KB 目标：把长段原文移到 docs/历史/（并在 进度记录_历史.md 索引补一行）"; drift=1; }
 for n in $($R api "repos/$REPO/issues/372" --jq .body 2>/dev/null | grep -E '^- \[ \]' | grep -oE '#[0-9]+' | sort -un | tr -d '#'); do st=$($R api "repos/$REPO/issues/$n" --jq .state 2>/dev/null); [ "$st" = "closed" ] && { echo "  ⚠ #372 里 #$n 已关闭但框没打勾"; drift=1; }; done
-if [ -f docs/决定台账.md ]; then old=$(grep -E '^\| [0-9]{2}-[0-9]{2} \|.*\| (生效|待所有者) \|$' docs/决定台账.md | wc -l | tr -d ' '); stale=$(git log -1 --format=%cs -- docs/决定台账.md 2>/dev/null); [ -n "$stale" ] && [ "$(( ($(date +%s) - $(date -d "$stale" +%s)) / 86400 ))" -gt 90 ] && { echo "  ⚠ docs/决定台账.md 已超 90 天没更新（$old 行生效 / 待所有者），复核一遍"; drift=1; }; fi
+if [ -f docs/决定台账.md ]; then old=$(grep -E '^\| [0-9]{2}-[0-9]{2} \|.*\| (生效|待所有者) \|$' docs/决定台账.md | wc -l | tr -d ' '); stale=$(git log -1 --format=%ct -- docs/决定台账.md 2>/dev/null); [ -n "$stale" ] && [ "$(( ($(date +%s) - stale) / 86400 ))" -gt 90 ] && { echo "  ⚠ docs/决定台账.md 已超 90 天没更新（$old 行生效 / 待所有者），复核一遍"; drift=1; }; fi
 [ "$drift" = 0 ] && echo "  无漂移"
 echo "（任何一节不是「无」：记录可能过时——先把这些写进进度记录，再告诉用户「记录比实际落后，以下是我根据 git / PR / CI 补上的」。）"

@@ -21,7 +21,7 @@ F='.workflow_runs[]|[.id,.workflow_id,.name,(.display_title|gsub("[\\t\\n]";" ")
 # 所有「还没跑起来」的运行 + 正在跑 / 等审批的（排队时找「前面是谁」用）
 ALL=$(for s in waiting pending queued in_progress; do gh api "repos/$R/actions/runs?status=$s&per_page=50" --jq "$F" 2>/dev/null | sed "s/\$/\t$s/"; done)
 [ -z "$ALL" ] && { echo "没有排队或等审批的运行。"; exit 0; }
-age() { echo $(( (NOW - $(date -d "$1" +%s)) / 60 )); }
+age() { echo $(( (NOW - $(jq -rn --arg t "$1" '$t|fromdateiso8601')) / 60 )); }   # 不用 date -d：macOS 的 date 不认
 # 这个提交对应的 PR 号（没有就空）
 prof() { gh api "repos/$R/commits/$1/pulls" --jq '.[0].number // empty' 2>/dev/null; }
 say() { # 号 标签 提交 正文
