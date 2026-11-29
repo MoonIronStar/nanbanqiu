@@ -14,7 +14,7 @@ def svg():
     sx, sy, sr = 540, 790, 210
     P = lambda t: persp(t, -120, 1200, 1340, hy + 8, 360, 720)
     ln = ''
-    for t in (0, .35, .7, 1):
+    for t in (0, .35, 1):  # 网后那条横线不画：透过网眼会像多出一根网绳
         y, l, r = P(t); ln += f'<path d="M{l:.0f} {y:.0f} L{r:.0f} {y:.0f}"/>'
     for t in (0, 1):
         pass
@@ -27,7 +27,7 @@ def svg():
  <linearGradient id="sk29" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B3B2A"/><stop offset=".3" stop-color="#3C6B58"/><stop offset=".55" stop-color="#E39A72"/><stop offset=".68" stop-color="#F2B134"/><stop offset="1" stop-color="#FFD977"/></linearGradient>
  <radialGradient id="sun29" cx="38%" cy="32%" r="80%"><stop offset="0" stop-color="#FFF6CF"/><stop offset=".6" stop-color="#FFD978"/><stop offset="1" stop-color="#F29A3A"/></radialGradient>
  <linearGradient id="gr29" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B5A3D"/><stop offset=".2" stop-color="#0E4A33"/><stop offset="1" stop-color="#04180F"/></linearGradient>
- <pattern id="mesh29" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M0 0 H14 M0 0 V14" stroke="#7FA98F" stroke-width="1.6" fill="none"/></pattern>
+ <pattern id="mesh29" y="1012" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M0 .8 H16 M.8 0 V16" stroke="#FFF8E8" stroke-width="1.6" fill="none"/></pattern>
 </defs>
 <rect width="{W}" height="{H}" fill="url(#sk29)"/>
 <circle cx="{sx}" cy="{sy}" r="{sr*2.1:.0f}" fill="#FFD977" opacity=".35" filter="url(#bl60)"/>
@@ -39,9 +39,9 @@ def svg():
 <ellipse cx="540" cy="{hy+22}" rx="420" ry="26" fill="#FFD977" opacity=".5" filter="url(#bl14)"/>
 <g stroke="#F6D9A8" stroke-width="3" fill="none" opacity=".35" stroke-linecap="round">{ln}</g>
 <g>
-  <rect x="0" y="1010" width="1080" height="96" fill="#04180F" opacity=".92"/>
-  <rect x="0" y="1010" width="1080" height="96" fill="url(#mesh29)" opacity=".35"/>
-  <rect x="0" y="1000" width="1080" height="12" fill="#04180F"/><path d="M0 1004 H1080" stroke="#F3E6CC" stroke-width="4" opacity=".55"/>
+  <rect x="0" y="1010" width="1080" height="96" fill="url(#mesh29)" opacity=".7"/>
+  <path d="M0 1106 H1080" stroke="#FFF8E8" stroke-width="3" opacity=".8"/>
+  <rect x="0" y="1000" width="1080" height="12" fill="#FFF8E8"/>
   <rect x="70" y="960" width="16" height="190" rx="6" fill="#04180F"/><rect x="994" y="960" width="16" height="190" rx="6" fill="#04180F"/>
 </g>
 {tag('BEFORE SUNSET', color='#F7EBD6')}
