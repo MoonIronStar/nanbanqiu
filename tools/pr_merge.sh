@@ -96,7 +96,8 @@ case "$(echo "$CHG" | node tools/decision_card.mjs --level 2>/dev/null)" in
     else no "需要独立复核：另开一个没看过本次过程的会话只读复核，在 PR 留言「独立复核：通过 ${SHA:0:7}」（写明看了什么、风险、怎么回退）"; fi ;;
   *) yes "自助合并：无红线、无需复核" ;;
 esac
-[ -z "$(git status --porcelain)" ] && yes "本地工作区干净" || no "本地有没提交的改动"
+DIRTY=$(git -c core.quotepath=off status --porcelain)   # 11-29：拦下时点名文件——有一次拦完重跑又干净了，事后查不出是什么
+[ -z "$DIRTY" ] && yes "本地工作区干净" || no "本地有没提交的改动：$(printf '%s' "$DIRTY" | head -5 | tr '\n' ' ')"
 # 发布暂停标记（ADR 0016 修订 2 第 5–8 条）：回滚 / 事故期间后台开着 off_release_hold → 不合并（流程闸门）；读不到 = 不暂停，只提示；退出码 3 才算拦
 HM=$(node tools/lib/release_hold.mjs --gate 2>&1); HR=$?
 if [ "$HR" = 3 ]; then no "$HM"
