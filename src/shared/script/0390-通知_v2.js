@@ -60,7 +60,7 @@ function pactGate(next){if(!ME||ME.pact_at){next();return}PACT_NEXT=next;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pact]');if(!b)return;e.stopPropagation();e.preventDefault();const k=b.dataset.pact;
   if(k==='1'){pactOpen();return}
   if(k==='ok'&&ME){const n=PACT_NEXT;PACT_NEXT=null;
-    if(typeof NBQ_NET!=='undefined'&&NBQ_NET){NBQ_NET.post('/api/me/pact').then(r=>{if(r.ok){ME.pact_at=Date.now();UF_CLOSE();if(n)setTimeout(n,260)}else toast(apiErrText(r.code))});return}   // 真实模式：同意约定要先记到数据库
+    if(typeof NBQ_NET!=='undefined'&&NBQ_NET){NBQ_NET.post('/api/me/pact').then(r=>{if(!ME)return;if(r.ok){ME.pact_at=Date.now();UF_CLOSE();if(n)setTimeout(n,260)}else toast(apiErrText(r.code))});return}   // 真实模式：同意约定要先记到数据库
     ME.pact_at=Date.now();UF_CLOSE();if(n)setTimeout(n,260);return}
   PACT_NEXT=null;UF_CLOSE()},true);
 if(typeof gateApply==='function'){const _pgA=gateApply;gateApply=function(id,next){const c=api.get(id);if(c&&typeof isW==='function'&&isW(c)&&typeof womenOK==='function'&&!womenOK(ME))return _pgA(id,next);pactGate(()=>_pgA(id,next))}}   // 女生局本来就进不去：先给原因，不先弹公约

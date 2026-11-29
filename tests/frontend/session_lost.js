@@ -4,10 +4,13 @@
 //     ② 开着球局详情时撤销 → 详情关掉、不报脚本错误  ③ 开着弹层时撤销 → 弹层收起
 //     ④ 别的标签清掉了登录 → 下一次请求时本页也回到未登录  ⑤ 启动时（画着快照）撤销 → 未登录 + 提示
 //     ⑥ 断网 / 429 / 5xx：保留登录、页面不变、不提示  ⑦ 接口先回 401（开着详情）：同样回到未登录
+//   PR 891 复核后续：⑧ 续期不经接口层被拒也立即回到未登录；调用方跟着弹错误提示时，「登录已失效」仍留在最后
+//     ⑨ 操作进行中失效（点开聊天、赛后点选、发消息、发邀约……）不报脚本错误  ⑩ 挂在 body 上的浮层一起收起
+//     ⑪ 登录记录凭空消失仍记 partial_clear；别的标签主动退出（标记一起清了）不记
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
-const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co', ME = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', HOST = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', V1 = '11111111-1111-4111-8111-111111111111', G1 = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co', ME = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', HOST = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', V1 = '11111111-1111-4111-8111-111111111111', G1 = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', G2 = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', suburb: 'Malvern', surfaces: ['hard'], courts: 4, lights: true, indoor: false, booking_url: null, lat: -37.86, lng: 145.03 }];
 const USER = { id: ME, member_no: 1288, nickname: 'Samantha', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date(Date.now() - 864e5).toISOString(), gender: 'f', club_ids: [V1], pact_accepted_at: new Date().toISOString() };
 const LOST = '登录已失效，请重新登录';
@@ -20,14 +23,18 @@ const LOST = '登录已失效，请重新登录';
     const S = { now: 0, refresh: 'ok' };
     const game = () => ({ id: G1, share_code: 'Ab3k', host_id: HOST, host_nickname: 'Host', host_utr: 5.5, venue_id: V1, venue_name: 'Test Tennis Club', short_name: 'Test TC', starts_at: new Date(S.now + 30 * 3600e3).toISOString(), duration_min: 120, game_type: 'doubles', capacity: 4,
       utr_min: 4, utr_max: 6.5, note: '周六双打', status: 'open', tags: [], visibility: 'public', filled: 0, join_mode: 'approve', city: 'melb', approved_count: 1, pending_count: 0, spots_left: 3 });
-    await pg.route('https://nanbanqiu.app/**', r => { const u = new URL(r.request().url()), m = r.request().method(), p = u.pathname; if (!p.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
+    const ended = () => ({ ...game(), id: G2, share_code: 'Zz9q', starts_at: new Date(S.now - 5 * 3600e3).toISOString() });
+    await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()), m = r.request().method(), p = u.pathname; if (!p.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
       const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
-      if (m !== 'GET') return J(200, { ok: true });
+      if (S.hold === m + ' ' + p) { S.hold = null; await new Promise(res => { S.release = res }) }
+      if (S.leave401 && m === 'DELETE') return J(401, { error: 'session_revoked' });
+      if (m !== 'GET') return J(200, { ok: true, id: 'srv-1' });
+      if (p === '/api/me' && !r.request().headers().authorization) return J(401, { error: 'login_required' });
       if (p === '/api/venues') return J(200, { venues: VENUES });
       if (p === '/api/me') return J(200, { registered: true, user: USER });
       if (p === '/api/games') return J(200, { games: [game()] });
       if (p === '/api/games/mine' && S.api401) return J(401, { error: 'session_revoked' });
-      if (p === '/api/games/mine') return J(200, { games: [], participants: [], profiles: {} });
+      if (p === '/api/games/mine') return J(200, { games: [ended()], participants: [[HOST, 'host'], [ME, 'player']].map(([id, role]) => ({ game_id: G2, user_id: id, role, status: 'approved' })), profiles: { [HOST]: { ...USER, id: HOST, member_no: 1200, nickname: 'Host' } } });
       if (p === '/api/invites') return J(200, { invites: [], profiles: {} });
       return J(404, { error: 'not_found' }) });
     await pg.route(SB + '/**', r => { const u = r.request().url(), H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
@@ -38,7 +45,7 @@ const LOST = '登录已失效，请重新登录';
     await pg.route(u => !/^https:\/\/(nanbanqiu\.app|xosrdkrkfxkdrwldfhac\.supabase\.co)\//.test(u.toString()), r => r.abort());
     const ready = async () => { await pg.waitForFunction(() => typeof openAuth === 'function' && typeof nbqApply === 'function'); await pg.settle(800) };
     const toMe = () => pg.evaluate(w => { if (w) { UI.tab = 'me'; render() } else go('me') }, W);
-    const login = async () => { await pg.evaluate(() => { try { sessionStorage.setItem('nbq_a2hs_first', '1') } catch (_) { } openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.waitForFunction(() => { const o = document.getElementById('otp'); return !!o && typeof o.oninput === 'function' }); await pg.fill('#otp', '123456');
+    const login = async () => { await pg.evaluate(() => { try { sessionStorage.setItem('nbq_a2hs_first', '1') } catch (_) { } bdgClose(true); document.getElementById('imgSaveBox')?.remove(); openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.waitForFunction(() => { const o = document.getElementById('otp'); return !!o && typeof o.oninput === 'function' }); await pg.fill('#otp', '123456');
       await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 10000 }).catch(() => { }); await pg.settle(800); await toMe(); await pg.evaluate(() => nbqSnapSave()); await pg.settle(300) };
     const expire = () => pg.evaluate(() => { const k = JSON.parse(localStorage.getItem('nbq_sb')); k.expires_at = Math.floor(Date.now() / 1000) - 7200; localStorage.setItem('nbq_sb', JSON.stringify(k)) });
     const clearToast = () => pg.evaluate(() => { const t = document.getElementById('toast'); t.textContent = ''; t.classList.remove('show') });
@@ -95,6 +102,52 @@ const LOST = '登录已失效，请重新登录';
     await pg.evaluate(([w, g]) => { if (w) { UI.tab = 'disc'; UI.sel = g; render() } else { go('disc'); openDetail(g) } }, [W, G1]); await pg.settle(400);
     S.api401 = true; await pg.evaluate(() => nbqFresh(true)); await pg.settle(900); S.api401 = false; await toMe(); await pg.settle(300); s = await st();
     T(tag('接口回 401：回到未登录页面，清登录和快照，给一句提示，公开球局一份'), loggedOut(s) && !s.sb && !s.snap && s.games === 1 && s.toast.includes(LOST), brief(s));
+
+    // ⑧ 续期被拒不经接口层（直接调 fresh）：onLost 自己就要把页面带回未登录
+    S.refresh = 'ok'; await login(); await clearToast(); await expire(); S.refresh = 400; await pg.evaluate(() => SBA.fresh()); await pg.settle(900); s = await st();
+    T(tag('续期直接被拒（没有接口请求兜底）：立即回到未登录，有提示'), loggedOut(s) && !s.snap && s.toast.includes(LOST), brief(s));
+    // ⑧ 写操作回 401：调用方紧接着弹自己的错误提示，最后留下的要是「登录已失效」
+    S.refresh = 'ok'; await login(); await clearToast(); S.leave401 = true; await pg.evaluate(g => nbqLeave(g), G1); await pg.settle(900); S.leave401 = false; s = await st();
+    T(tag('写操作回 401：最后留在屏幕上的是「登录已失效」，不是调用方的错误提示'), !s.me && s.toast.includes(LOST), s.toast);
+
+    // ⑨ 操作进行中登录失效。hold = 这个请求停在路上，期间由别的请求发现撤销，然后它才成功返回；没有 hold = 操作自己的请求发现撤销
+    const sheet = h => pg.evaluate(([w, h]) => { const x = eval(h); w ? openModal(x) : openSheet(x) }, [W, h]);
+    const run = js => () => pg.evaluate(js => { eval(js) }, js), click = sel => () => pg.evaluate(s => document.querySelector(s).click(), sel);
+    const ids = `const H='${HOST}',G='${G2}';`, th = `THREADS.push({id:'T1',type:'dm',members:[ME.id,'${HOST}'],srv:true});`;
+    for (const c of [
+      { n: '点开聊天', go: run(th + "openThread('T1')") },
+      { n: '赛后点「多遇到」', setup: run(ids + 'rcOpen(G)'), go: click('.rc [data-rc="more"]') },
+      { n: '赛后点好印象', setup: run(ids + 'rcOpen(G)'), go: async () => { await click('.rc [data-rcx="imp"]')(); await click('.rc [data-rcx="tag"]')() } },
+      { n: '球员卡点「多遇到」', setup: () => sheet(`pcPrivHTML('${HOST}')`), go: click('[data-pcp="more"]') },
+      { n: '球员卡送印象', setup: () => sheet(`kudosHTML('${HOST}')`), go: click('[data-sx="impPick"]') },
+      { n: '发消息', hold: 'POST /api/threads/T1/messages', go: run(th + "CXCUR='T1';nbqSendMsg(THREADS[THREADS.length-1],'hi')") },
+      { n: '发邀约', hold: 'POST /api/invites', go: run(ids + `nbqInviteSend({to:H,o:1,t:'18:00',e:'20:00',venue_id:'${V1}',game_type:'singles',note:''},'ok')`) },
+      { n: '提交举报', hold: 'POST /api/reports', go: run(ids + "repPanel('user',H,'card');repSubmit('harass')") },
+      { n: '重查举报', hold: 'GET /api/reports/mine', go: run(ids + "REPORTS.push({reporter_id:ME.id,target_type:'user',target_id:H,status:'open'});repOpen('user',H,'card')") },
+      { n: '同意球友约定', setup: run('ME.pact_at=null;pactGate(()=>{})'), hold: 'POST /api/me/pact', go: click('[data-pact="ok"]') },
+      { n: '加球友', hold: 'POST /api/buddies/requests', go: run(ids + 'bdAdd(H)') },
+      { n: '等级动画的定时器', go: run('LVREC[ME.id]={lv:1,seen:false};BDG[ME.id]={};bdgAuto();sbaLost()') },
+    ]) {
+      S.refresh = 'ok'; await login(); await clearToast(); if (c.setup) await c.setup(); await pg.settle(300); const n0 = errs.length;
+      if (c.hold) { S.hold = c.hold; S.release = null; await c.go(); await pg.until(() => !!S.release, 5000) } else { await expire(); S.refresh = 400 }
+      if (c.hold) { await expire(); S.refresh = 400; await pg.evaluate(() => nbqFresh(true)); await pg.settle(600); if (S.release) S.release() } else await c.go();
+      await pg.settle(1200); s = await st();
+      T(tag(`${c.n}时登录失效：不报脚本错误，停在未登录，提示是「登录已失效」`), errs.length === n0 && !s.me && s.toast.includes(LOST), [errs.slice(n0), s.toast]);
+    }
+
+    // ⑩ 挂在 body 上的浮层
+    for (const [n, js, sel] of [['徽章浮层', 'bdgShow(ME.id,BADGES[0][0])', '#bdgFx'], ['保存图片大图', "Object.defineProperty(navigator,'canShare',{value:()=>false,configurable:true});imgSave(new Blob(['x'],{type:'image/png'}),'a.png')", '#imgSaveBox'], ['晚到的浮动入口', "lateChip('球员卡在这儿',()=>{})", '#lateChip']]) {
+      S.refresh = 'ok'; await login(); await run(js)(); await pg.settle(400); const had = await pg.evaluate(s => !!document.querySelector(s), sel);
+      await expire(); S.refresh = 400; await pg.evaluate(() => nbqFresh(true)); await pg.settle(900);
+      T(tag(`开着${n}时撤销：浮层收起`), had && !(await pg.evaluate(s => !!document.querySelector(s), sel)), had);
+    }
+
+    // ⑪ 丢登录埋点
+    const spy = () => pg.evaluate(() => { window.__lost = []; if (!window.__spy) { window.__spy = 1; const t = track; track = function (n, p) { if (n === 'login_lost') window.__lost.push(p.reason); return t.apply(this, arguments) } } });
+    for (const [n, drop, want] of [['登录记录凭空消失', ['nbq_sb'], 'partial_clear'], ['别的标签主动退出', ['nbq_sb', 'nbq_had_session'], '']]) {
+      S.refresh = 'ok'; await login(); await spy(); await pg.evaluate(async k => { nbqLossCheck(); k.forEach(x => localStorage.removeItem(x)); await NBQ_NET.get('/api/games/mine') }, drop); await pg.settle(600);
+      const got = await pg.evaluate(() => window.__lost.join()); T(tag(`${n}：login_lost 记「${want || '无'}」`), got === want, got);
+    }
 
     T(tag('全程没有页面报错'), errs.length === 0, errs); await ctx.close();
   }
