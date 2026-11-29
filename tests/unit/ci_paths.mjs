@@ -134,4 +134,11 @@ T('闸门 / 合并 / 复用都不把「重拍截图基准」的运行当成测�
     T('gate.sh 的「会不会触发测试」判断和 tests-fast.yml 的 paths 对每个文件结论一致（改 paths 要同步改 gate.sh）', diff.length === 0, diff.slice(0, 12));
     T('gate.sh 对照样例：纯文档不触发，页面源码 / 脚本触发', !gt('进度记录.md') && !gt('marketing/icons/a.py') && gt('src/a.css') && gt('tools/gate.sh')) } }
 
+// 11-29（Actions 分钟治理 P2）：collab-board 11 月开了 5,989 次机器（约 7,600 分钟）。触发收窄的两条不许悄悄退回：
+//   ① workflow_run 只认 tests（不再认 tests-fast：两份都触发 = 每个提交开两台机器）；② 草稿 PR 的 synchronize 在 job 级 if 里跳过（不开机器），其余事件（开 / 转 Ready / 转草稿 / 关 / 定时 / 评论）照常
+{ const cb = fs.readFileSync(path.join(WF, 'collab-board.yml'), 'utf8');
+  T('collab-board.yml：workflow_run 只认 tests', /workflow_run:\s*\n\s*workflows: \[tests\]\s/.test(cb) && !/workflows: \[[^\]]*tests-fast/.test(cb));
+  T('collab-board.yml：草稿 PR 的 synchronize 在 board 任务的 if 里跳过', /board:[\s\S]*?if:[^\n]*github\.event_name != 'pull_request_target' \|\| github\.event\.action != 'synchronize' \|\| github\.event\.pull_request\.draft == false/.test(cb));
+  T('collab-board.yml：转 Ready / 转草稿 / 开 / 关 仍会触发（草稿过滤只针对 synchronize）', /pull_request_target:\s*\n\s*types: \[[^\]]*ready_for_review[^\]]*converted_to_draft[^\]]*closed[^\]]*\]/.test(cb)); }
+
 console.log(`\nci_paths: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
