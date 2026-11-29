@@ -23,11 +23,11 @@ def svg():
     birds = ''.join(f'<path transform="translate({x} {y}) scale({s})" d="M-14 0 Q-7 -9 0 0 Q7 -9 14 0" fill="none" stroke="#0B3B2A" stroke-width="3" stroke-linecap="round"/>'
                     for x, y, s in [(250, 560, 1.1), (320, 520, .8), (870, 470, .9), (800, 520, .6), (190, 610, .6)])
     # 球网：两柱之间，网口自然垂落（两端 1004，中间约低 18），网底平直
-    x0, x1, e, c, base = 78, 1002, 1004, 1040, 1106
+    x0, x1, e, c, base = 86, 994, 1004, 1040, 1106  # x0 / x1 = 两柱内沿，淡网不透进半透明的柱子
     top = lambda x: e + (c - e) * 2 * (x - x0) / (x1 - x0) * (1 - (x - x0) / (x1 - x0))
     mix = lambda v, f: v + (base - v) * f
     curve = lambda f: f'M{x0} {mix(e, f):.1f} Q540 {mix(c, f):.1f} {x1} {mix(e, f):.1f}'
-    mesh = ''.join(f'M{x} {top(x):.1f} V{base}' for x in range(x0 + 14, x1, 16)) + ''.join(curve(i / 6) for i in range(1, 6))
+    mesh = ''.join(f'M{x} {top(x):.1f} V{base}' for x in range(x0 + 6, x1, 16)) + ''.join(curve(i / 6) for i in range(1, 6))
     body = f'''
 <defs>
  <linearGradient id="sk29" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B3B2A"/><stop offset=".3" stop-color="#3C6B58"/><stop offset=".55" stop-color="#E39A72"/><stop offset=".68" stop-color="#F2B134"/><stop offset="1" stop-color="#FFD977"/></linearGradient>
@@ -44,10 +44,10 @@ def svg():
 <ellipse cx="540" cy="{hy+22}" rx="420" ry="26" fill="#FFD977" opacity=".5" filter="url(#bl14)"/>
 <g stroke="#F6D9A8" stroke-width="3" fill="none" opacity=".35" stroke-linecap="round">{ln}</g>
 <g>
-  <path d="{mesh}" fill="none" stroke="#020F09" stroke-width="1.5" opacity=".52"/>
-  <path d="M{x0} {base} H{x1}" stroke="#020F09" stroke-width="2.5" opacity=".55"/>
-  <path d="{curve(0)}" fill="none" stroke="#020F09" stroke-width="11" opacity=".6"/>
-  <g fill="#020F09" opacity=".68"><rect x="70" y="960" width="16" height="190" rx="6"/><rect x="994" y="960" width="16" height="190" rx="6"/></g>
+  <path d="{mesh}" fill="none" stroke="#E9E4CF" stroke-width="1.2" opacity=".26"/>
+  <path d="M{x0} {base} H{x1}" stroke="#E9E4CF" stroke-width="1.6" opacity=".28"/>
+  <path d="{curve(0)}" fill="none" stroke="#E9E4CF" stroke-width="9" opacity=".42"/>
+  <g fill="#020F09" opacity=".42"><rect x="70" y="960" width="16" height="190" rx="6"/><rect x="994" y="960" width="16" height="190" rx="6"/></g>
 </g>
 {tag('BEFORE SUNSET', color='#F7EBD6')}
 {headline(META['lines'], y=330, size=104, colors=(C['cream'], C['amber']), ls=4)}
