@@ -14,12 +14,17 @@ const SB = 'https://abc.supabase.co';
     const OKV = uid => ({ s: 200, d: { access_token: 'AT-' + uid, refresh_token: 'RT-' + uid, expires_in: 3600, user: { id: uid, phone: '61412345678' } } });
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
-    await pg.route(SB + '/**', r => { const u = r.request().url(); reqs.push({ u, body: r.request().postData() }); const k = u.includes('/otp') ? 'otp' : u.includes('/verify') ? 'verify' : u.includes('/token') ? 'refresh' : 'logout';
-      const x = R[k] || { s: 204, d: null }; r.fulfill({ status: x.s, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: x.d == null ? '' : JSON.stringify(x.d) }) });
+    // 假接口故意晚 600ms 回（#884）：比 settle 的安静判定慢，让「验码页还没出来 / 验码结果还没回来就往下走」每次都暴露，不靠 CI 碰运气
+    await pg.route(SB + '/**', async r => { const u = r.request().url(); reqs.push({ u, body: r.request().postData() }); const k = u.includes('/otp') ? 'otp' : u.includes('/verify') ? 'verify' : u.includes('/token') ? 'refresh' : 'logout';
+      const x = R[k] || { s: 204, d: null }; await new Promise(z => setTimeout(z, 600));
+      await r.fulfill({ status: x.s, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: x.d == null ? '' : JSON.stringify(x.d) }).catch(() => { }) });   // 页面这时可能已刷新，请求作废
     const open = async () => { await pg.goto('https://nanbanqiu.test/'); await pg.settle(500) };
     const cfg = () => pg.evaluate(u => { SB_CFG.url = u; SB_CFG.key = 'sb_publishable_test' }, SB);
-    const startLogin = async () => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(400); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400) };
-    const typeCode = async c => { await pg.fill('#otp', c); await pg.settle(500) };
+    const startLogin = async () => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(400); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await sbDone(); await pg.settle(400) };
+    // settle 不等网络请求（#884）：发码 / 验码要等页面处理完回复（SBA_BUSY 放开）
+    const sbDone = () => pg.until(() => pg.evaluate(() => !SBA_BUSY));
+    // 验码框出现后过一会儿才绑 oninput（PWA 旧弹层 350ms），绑上之前填的码没人收、不会发验码请求（#884）
+    const typeCode = async c => { await pg.until(() => pg.evaluate(() => !!document.querySelector('#otp')?.oninput)); await pg.fill('#otp', c); await sbDone(); await pg.settle(500) };
     const meName = () => pg.evaluate(() => ME && ME.name);
     const tag = s => `${f} ${s}`;
 
@@ -31,7 +36,7 @@ const SB = 'https://abc.supabase.co';
     // ② 配置后：发码失败
     await open(); await cfg(); await pg.evaluate(() => { window.AN_LOG = [] }); R.otp = { s: 429, d: { error_code: 'over_sms_send_rate_limit' } };
     await startLogin(); T(tag('发码太快：留在手机号页，有提示'), await pg.$('#otp') === null && await pg.$('#ph') !== null && /60 秒/.test(await pg.evaluate(() => document.body.innerText)));
-    R.otp = { s: 200, d: {} }; await pg.click('[data-a="sendCode"]'); await pg.settle(400);
+    R.otp = { s: 200, d: {} }; await pg.click('[data-a="sendCode"]'); await sbDone(); await pg.settle(400);
     const sent = reqs.filter(r => r.u.endsWith('/auth/v1/otp')).pop();
     T(tag('发码成功：进验证码页，请求带 E.164 手机号'), await pg.$('#otp') !== null && JSON.parse(sent.body).phone === '+61412345678', sent);
     // 验证码错
@@ -62,7 +67,7 @@ const SB = 'https://abc.supabase.co';
     await pg.addInitScript(() => { }); await pg.reload(); await pg.settle(300); await cfg(); await pg.evaluate(() => sbaRestore()); await pg.settle(600);
     T(tag('刷新后自动登录，昵称还在'), await meName() === 'Sam');
     // 退出：本机清掉 + 通知 Supabase；再刷新不再登录
-    reqs.length = 0; await pg.evaluate(() => { document.querySelector('[data-a="logout"]') ? document.querySelector('[data-a="logout"]').click() : (sbaLogout(), ME = null, render()) }); await pg.settle(500);
+    reqs.length = 0; await pg.evaluate(() => { document.querySelector('[data-a="logout"]') ? document.querySelector('[data-a="logout"]').click() : (sbaLogout(), ME = null, render()) }); await pg.until(() => reqs.some(r => r.u.endsWith('/auth/v1/logout'))); await pg.settle(500);
     T(tag('退出后 ME 为空，通知了 supabase /logout，本机登录态清空'), await meName() === null && reqs.some(r => r.u.endsWith('/auth/v1/logout')) && await pg.evaluate(() => localStorage.getItem('nbq_sb')) === null, reqs);
     await pg.reload(); await pg.settle(300); await cfg(); await pg.evaluate(() => sbaRestore()); await pg.settle(500);
     T(tag('退出后刷新：不会自动登录'), await meName() === null);
@@ -73,7 +78,7 @@ const SB = 'https://abc.supabase.co';
     // ④ 登录态被服务器撤销：刷新时续期被拒，清掉
     await pg.evaluate(() => { const s = JSON.parse(localStorage.getItem('nbq_sb')); s.expires_at = 1; localStorage.setItem('nbq_sb', JSON.stringify(s)) });
     R.refresh = { s: 400, d: { error_code: 'refresh_token_not_found' } };
-    await pg.reload(); await pg.settle(300); await cfg(); await pg.evaluate(() => sbaRestore()); await pg.settle(600);
+    await pg.reload(); await pg.settle(300); await cfg(); await pg.evaluate(() => sbaRestore()); await pg.until(() => pg.evaluate(() => localStorage.getItem('nbq_sb') === null)); await pg.settle(600);
     T(tag('登录态过期且续期被拒：不自动登录，本机清掉'), await meName() === null && await pg.evaluate(() => localStorage.getItem('nbq_sb')) === null);
     T(tag('没有页面报错'), errs.length === 0, errs);
     // ⑤ 多标签刷新锁（#732 2-6）：同一浏览器两个标签、假认证服务端有「令牌轮换 + 重用宽限（这里 1.5 秒，真实是 10 秒）超过就撤销整条会话」；B 的请求晚 2.5 秒到
