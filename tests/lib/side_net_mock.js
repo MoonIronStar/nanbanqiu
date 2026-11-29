@@ -81,14 +81,17 @@ async function install(pg, o) {
     mm = p.match(/^\/api\/sideline\/posts\/([0-9a-f-]{36})$/);
     if (mm && m === 'DELETE') { S.posts = S.posts.filter(q => q.id !== mm[1]); return J(r, 200, { ok: true }) }
     return J(r, 404, { error: 'not_found' }) });
-  await pg.route(SBU + '/**', r => { const v = r.request().url().includes('/verify'); r.fulfill({ status: v ? 200 : 204, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: v ? JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_in: 3600, user: { id: 'sb-1', phone: '61412345678' } }) : '' }) });
+  await pg.route(SBU + '/**', async r => { const v = r.request().url().includes('/verify'); await new Promise(z => setTimeout(z, 600));   // 故意晚回，让上面那个时序每次都跑到
+    await r.fulfill({ status: v ? 200 : 204, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: v ? JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_in: 3600, user: { id: 'sb-1', phone: '61412345678' } }) : '' }).catch(() => { }) });
   await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
   return { S, prof, feedOut, iso, ids: { V1, ME, MIA, JAY, P1, P2, P3, P4, P5 }, VENUES, NOW, J };
 }
 // 登录：用假手机号 + 假验证码走真实登录流程（假 Supabase 放行），登录后关掉定位弹层。pg 已装好 install 的路由。
 async function signIn(pg, url) {
   await pg.goto(url || 'https://nanbanqiu.app/'); await pg.settle(600);
-  await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.fill('#otp', '123456');
+  await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]');
+  // 验码框出现后过一会儿才绑 oninput，而且 settle 不等网络请求（#884 同一类）：绑上之前填的码没人收，ME 一直是 null
+  await pg.until(() => pg.evaluate(() => !!document.querySelector('#otp')?.oninput)); await pg.fill('#otp', '123456');
   await pg.waitForFunction(() => ME && ME.name === 'Sam', null, { timeout: 20000 }).catch(() => { }); await pg.settle(300);
   await pg.evaluate(() => { LOC.asked = true; closeSheet() }); await pg.settle(300);
 }
