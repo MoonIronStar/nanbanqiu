@@ -1,18 +1,28 @@
 {
-  "说明": "测试分片（run_all --shard）用的预估用时，单位秒；只登记慢的，没登记的按 15 秒算。数据来自 tests.yml 注解「用时最长」（11-11，2 核机器同时跑 2 项时的数）。差一些没关系——它只决定怎么分份，不影响测什么；任何一项都不会被漏掉（tests/unit/shard 守着）。刷新：看最近一次 tests 运行的「用时最长」注解，把前 15 项更新到这里。",
+  "说明": "测试分片（run_all --shard）用的预估用时，单位秒；只登记慢的，没登记的按 15 秒算。数据来自 tests.yml 注解「用时最长」（11-11，2 核机器同时跑 2 项时的数）。差一些没关系——它只决定怎么分份，不影响测什么；任何一项都不会被漏掉（tests/unit/shard 守着）。刷新：看最近一次 tests 运行的「用时最长」注解，把前 15 项更新到这里。 11-28：按 PR 运行的「用时最长」注解刷新前 15 项（4 分片）。",
   "seconds": {
     "frontend/xss@PWA": 70,
     "frontend/xss@Web": 70,
-    "frontend/verify": 110,
-    "frontend/demos@10-14T1510@PWA": 50,
-    "frontend/demos@10-14T1510@Web": 50,
-    "frontend/e2e_admin_login": 59,
+    "frontend/verify": 78,
+    "frontend/demos@10-14T1510@PWA": 48,
+    "frontend/demos@10-14T1510@Web": 48,
+    "frontend/e2e_admin_login": 36,
     "frontend/csp": 55,
-    "frontend/side_notif": 53,
+    "frontend/side_notif": 59,
     "frontend/side_real": 45,
-    "frontend/rackets": 45,
+    "frontend/rackets": 41,
     "frontend/notif_open": 45,
     "pg/perf@对照": 32,
-    "pg/perf@一年": 540
+    "pg/perf@一年": 540,
+    "frontend/handoff": 100,
+    "frontend/np_profile_v3": 85,
+    "frontend/logout_race": 50,
+    "frontend/sb_login": 39,
+    "frontend/real_write": 34,
+    "frontend/buddies": 34,
+    "frontend/e2e_fullstack": 29,
+    "frontend/verify2": 29,
+    "frontend/share_sheet": 29,
+    "frontend/input_visible": 28
   }
 }

@@ -24,8 +24,8 @@ concurrency:
 
 jobs:
   board:
-    # 11-22（#538）：上游 tests / tests-fast 被取消（同一 PR 连续推送时旧运行被取消）的完成事件没有新信息，跳过；接替它的新运行完成时会再触发一次
-    if: (github.event_name != 'issue_comment' || github.event.issue.pull_request) && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled')
+    # 11-22（#538）：上游 tests / tests-fast 被取消（同一 PR 连续推送时旧运行被取消）的完成事件没有新信息，跳过；接替它的新运行完成时会再触发一次；11-28：草稿 PR 的运行（标题带「未测：草稿」，没开机器、立刻完成）同样没有新信息，跳过
+    if: (github.event_name != 'issue_comment' || github.event.issue.pull_request) && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion != 'cancelled' && !contains(github.event.workflow_run.display_title, '未测：草稿')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:                   # 写权限只给看板 job（影子 job 只读）
