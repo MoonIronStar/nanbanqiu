@@ -231,7 +231,7 @@ function nbqApplyReports(list,me){
   list.forEach(x=>{REPORTS.push({id:'srv'+x.target_type+x.target_id,reporter_id:me,target_type:x.target_type,target_id:x.target_id,reason:x.reason,note:null,via:null,ctx:null,source:'in_app',status:'open',created_at:nbqMs(x.created_at)||Date.now()})})}
 // 向服务器重读「我的举报」（真实模式）；读到返回 true，读不到返回 false 且不动本机记录
 async function nbqReportsPull(){if(!NBQ_NET||!ME)return false;const r=await NBQ_NET.get('/api/reports/mine');
-  if(!r.ok||!Array.isArray(r.data.reports))return false;nbqApplyReports(r.data.reports,ME.id);return true}
+  if(!ME||!r.ok||!Array.isArray(r.data.reports))return false;nbqApplyReports(r.data.reports,ME.id);return true}
 // 赛后记录（第 6 轮 6d）：我的多遇到 / 少遇到 → OPIN；近 7 天的赛后感受 → AFTER（读不到时保持原样，不清空）
 function nbqApplyAfter(a,me){
   Object.keys(OPIN).forEach(k=>delete OPIN[k]);Object.keys(LESS_IV).forEach(k=>delete LESS_IV[k]);
@@ -352,10 +352,10 @@ const NBQ_BUSY=new Set();   // 同一个操作进行中不重复提交（连点�
 // call: net => Promise<{ok,data,code,...}>；返回成功时的 data，失败返回 null（已提示）
 async function nbqWrite(key,call){
   if(NBQ_STALE){toast('正在更新数据，请稍等一下再试');if(typeof sbaRestore==='function')sbaRestore();return null}   // 画的是上次的快照，不拿旧数据去写
-  if(NBQ_BUSY.has(key))return null;NBQ_BUSY.add(key);
+  if(NBQ_BUSY.has(key))return null;NBQ_BUSY.add(key);const ep=NBQ_EPOCH;
   try{const r=await call(NBQ_NET);
     if(!r.ok){if(r.code!=='login_required')toast(apiErrText(r.code));if(r.status>0&&r.code!=='login_required')await nbqRefresh();render();return null}
-    await nbqRefresh();return r.data||{}}
+    await nbqRefresh();return ep===NBQ_EPOCH?r.data||{}:null}   // 期间退出过 / 登录失效：按没做成返回，调用处不再往下读 ME
   finally{NBQ_BUSY.delete(key)}}
 // 我的 Club：接口一次最多 3 个（PUT /api/me/clubs）；改完走 nbqWrite 重读，页面上的「我的 Club」以服务器为准（11-03：之前只改内存，刷新就丢，真实模式下也不会显示）
 // 资料类修改（11-03）：前台先改内存（立刻看到），再写到服务器；之前只改内存，刷新就回到旧值（印章颜色 / 动物 / 卡面主题 / 微信号 / 邀约限制 / 性别 / 邮箱）
@@ -437,7 +437,7 @@ async function nbqReportSend(c,reason,note){const k='rep'+c.type+c.id;if(NBQ_BUS
   try{const r=await NBQ_NET.post('/api/reports',{target_type:c.type,target_id:c.id,reason,note:note||'',via:c.via,...(c.ctx?{context_ref:String(c.ctx)}:{})});
     if(!r.ok){
       if(r.code==='report_duplicate'){   // 服务器上已有这条处理中的举报（多半是别的设备举报的）：读回让本机认得出，关掉面板
-        await nbqReportsPull();if(!repOpenOf(c.type,c.id))REPORTS.unshift({id:'dup'+c.type+c.id,reporter_id:ME.id,target_type:c.type,target_id:c.id,reason:reason,note:null,via:c.via,ctx:c.ctx,source:'in_app',status:'open',created_at:Date.now()});
+        await nbqReportsPull();if(!ME)return false;if(!repOpenOf(c.type,c.id))REPORTS.unshift({id:'dup'+c.type+c.id,reporter_id:ME.id,target_type:c.type,target_id:c.id,reason:reason,note:null,via:c.via,ctx:c.ctx,source:'in_app',status:'open',created_at:Date.now()});
         REPCUR=null;UF_CLOSE();toast(apiErrText(r.code));return false}
       if(r.code!=='login_required')toast(apiErrText(r.code));return false}return true}
   finally{NBQ_BUSY.delete(k)}}
@@ -471,7 +471,7 @@ async function nbqThreadOpen(tid){let t=THREADS.find(x=>x.id===tid);if(!t)return
 async function nbqSendMsg(t,text){const k='msg'+t.id;if(NBQ_BUSY.has(k))return;NBQ_BUSY.add(k);
   const b={body:text},ik=NBQ_IDEM.key(k,b);   // 断网后再点「发送」沿用同一个 key：不会发出两条（#276）
   try{const r=await NBQ_NET.post('/api/threads/'+t.id+'/messages',b,{idem:ik});NBQ_IDEM.done(k,r);
-    if(!r.ok){if(r.code!=='login_required')toast(apiErrText(r.code));return}   // 没发出去：输入框里的字留着
+    if(!ME)return;if(!r.ok){if(r.code!=='login_required')toast(apiErrText(r.code));return}   // 没发出去：输入框里的字留着
     MSGS.push({tid:t.id,from:ME.id,text,at:Date.now(),id:r.data.id});LASTREAD[ME.id+'|'+t.id]=Date.now();cxDraw(t.id);track('chat_send',{type:t.type,quick:QUICK.includes(text)})}
   finally{NBQ_BUSY.delete(k)}}
 // 开着会话时读新消息；有新的就重画（输入框里写了一半的字和光标保留）

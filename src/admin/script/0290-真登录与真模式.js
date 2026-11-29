@@ -25,7 +25,7 @@ function realErr(r){const e=r.error;
   if(r.status===0)return '网络不通，检查网络后再试';
   if(e==='admin_locked'||e==='rate_limited'){const m=r.retry?Math.max(1,Math.ceil(r.retry/60)):15;return `输错次数太多，请 ${m} 分钟后再试`}
   if(e==='db_unavailable'||r.status===503)return '服务暂时不可用，请稍后再试（不是密码的问题）';
-  if(r.status===404)return '这个网址没有开通后台';
+  if(r.status===404)return /^www\.nanbanqiu\.app$/i.test(location.hostname)?'这个网址没有开通后台，请改用 nanbanqiu.app/admin（不带 www）':'这个网址没有开通后台';
   if(e==='csrf')return '请求被拒绝，请刷新页面后再试';
   if(e==='invalid')return '请检查填写的内容';
   if(r.status===413||r.status===415||e==='bad_json')return '请求格式不对，请刷新页面后再试';
