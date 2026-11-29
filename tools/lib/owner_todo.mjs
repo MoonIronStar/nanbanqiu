@@ -4,7 +4,8 @@
 // 核对类型：pr_merged{pr} · migration{file}（db-parity 成功且那次运行的提交里已含该迁移文件 = 两库都执行了，见 tools/db_parity.sh「缺：」）· job_ok{workflow,job[,event,maxHours]}（最近成功的作业；加 event=schedule 只认定时触发的，加 maxHours 超时没有就算「待办」= 监控备份没断）· probe{keys}（smoke.yml 的 owner-state 作业输出 NBQ_PROBE：Secrets / 桶在不在）· manual（只能人做，靠回执）
 // 判定函数是纯函数（evaluate），网络都在 gather；gh 读不到时状态是「未核对」，不是「待办」，不替所有者下结论。
 import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
-export const PROBE_RE = /NBQ_PROBE (\{"[^\n]*\})/, REPO = 'SMG562/nanbanqiu', ackTag = id => `<!-- nbq-owner-done:${id} -->`;
+import { REPO as _REPO } from './repo.mjs';
+export const PROBE_RE = /NBQ_PROBE (\{"[^\n]*\})/, REPO = _REPO, ackTag = id => `<!-- nbq-owner-done:${id} -->`;
 const gh = (...a) => JSON.parse(execFileSync('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }));
 export const jobKey = v => `${v.workflow}/${v.job}${v.event ? '@' + v.event : ''}`;
 const tryGh = (...a) => { try { return gh(...a) } catch { return null } };

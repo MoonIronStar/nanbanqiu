@@ -14,7 +14,7 @@
 # 全部满足才推；推送时自动带 NBQ_UNTESTED="PR #N CI 已绿 tests-fast#运行号 tests#运行号 @提交号"（pre-push 闸门认作 PR 上已测过，不再要求本地戳）。
 # 合并后再跑：bash tools/gate.sh <提交号>（tests-fast · tests · smoke 三项）才算上线。
 set -u
-R=SMG562/nanbanqiu; N="${1:?用法：bash tools/pr_merge.sh <PR 号> [--check]}"; CHECK="${2:-}"
+R=$(node "$(dirname "$0")/lib/repo.mjs"); N="${1:?用法：bash tools/pr_merge.sh <PR 号> [--check]}"; CHECK="${2:-}"
 cd "$(dirname "$0")/.."
 CI_IDS=""; bad=0; no() { echo "❌ $*"; bad=1; }; yes() { echo "✅ $*"; }
 P=$(gh api "repos/$R/pulls/$N" --jq '[.state, .base.ref, .head.ref, .head.sha, (.merged|tostring), (.head.repo.full_name // "-")]|join(" ")') || { echo "读不到 PR #$N"; exit 2; }
@@ -41,7 +41,7 @@ git fetch -q origin main "$HEAD" 2>/dev/null; git fetch -q --unshallow 2>/dev/nu
 git cat-file -e "$SHA^{commit}" 2>/dev/null || git fetch -q origin "$SHA" 2>/dev/null
 # 11-12：闸门只认 main 上的版本。本脚本和它执行的检查在工作区里跑，分支上改过（哪怕没提交）就可能被放宽；
 #   .claude/settings.json 免确认放行本脚本的前提就是这一条（tests/unit/merge_gate_integrity 守着：执行到的脚本都要在名单里）
-GATE="tools/pr_merge.sh tools/lib/release_hold.mjs tools/pr_say.sh tools/merge_drift.sh tools/pr_body_check.mjs tools/decision_card.mjs tools/review_state.mjs tools/review_carry.mjs .github/CODEOWNERS"
+GATE="tools/pr_merge.sh tools/lib/repo.mjs tools/lib/release_hold.mjs tools/pr_say.sh tools/merge_drift.sh tools/pr_body_check.mjs tools/decision_card.mjs tools/review_state.mjs tools/review_carry.mjs .github/CODEOWNERS"
 GD=$(git diff --name-only origin/main -- $GATE 2>&1) && [ -z "$GD" ] || { echo "❌ 合并检查脚本和 origin/main 不一致（${GD:-读不到 origin/main}）：在最新 main 上跑  git checkout --detach origin/main && bash tools/pr_merge.sh $N"; exit 2; }
 # 11-11（#125，所有者定）：main 前进了不一定要重合 main——只多文档、或文件完全不重叠且合并预演干净，就认 PR 上已测结果（tools/merge_drift.sh；库结构 / 闸门 / CI 永远严格）
 RELAXED=0

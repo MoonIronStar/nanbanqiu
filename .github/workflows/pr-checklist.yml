@@ -16,7 +16,11 @@ jobs:
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { sparse-checkout: tools/pr_body_check.mjs, sparse-checkout-cone-mode: false }
+        with:
+          sparse-checkout: |
+            tools/pr_body_check.mjs
+            tools/lib/repo.mjs
+          sparse-checkout-cone-mode: false
       - name: 核对 PR 描述
         env: { GH_TOKEN: '${{ github.token }}' }
         run: node tools/pr_body_check.mjs ${{ github.event.pull_request.number }}

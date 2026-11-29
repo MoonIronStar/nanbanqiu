@@ -2,6 +2,7 @@
 // 由 tools/role_guard.mjs 按钩子事件分发（Stop 已接线；PreToolUse 已接线：Bash / Read / 订阅与唤醒类工具）。
 // 安全阀：任何出错 / 读不到 → 放行；每种提醒每个会话只出一次（标记文件），绝不卡死会话。
 import fs from 'node:fs'; import { spawnSync } from 'node:child_process'; import os from 'node:os'; import path from 'node:path'; import { analyze, summary, ASK } from './token_report.mjs';
+import { REPO } from './repo.mjs';
 export const PRE_SNIPPET = '"PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/role_guard.mjs\\"", "timeout": 10 }] }]';
 const NOSUB = () => process.env.NBQ_NOSUB_K !== undefined ? +process.env.NBQ_NOSUB_K : 60, BIGREAD = () => (+process.env.NBQ_BIGREAD_KB || 20) * 1024, BIGIMG = () => (+process.env.NBQ_BIGIMG_KB || 250) * 1024;   // NBQ_NOSUB_K=0 关掉「大会话拒绝订阅/唤醒」
 const WAKE = /subscribe_pr_activity|send_later|ScheduleWakeup|CronCreate/;   // 不含 create_trigger：定时任务每次新开会话，不重读本会话历史（#346 协作者先发现，我这边曾误拦）
@@ -16,7 +17,7 @@ const KB = () => +process.env.NBQ_SESSION_KB || 1024, MIN_EDITS = () => +process
 // ① 手写轮询 / 会 403 重试的命令 → 直接拒绝并给替代品（PreToolUse）
 export function pollingBlock(cmd) {
   if (typeof cmd !== 'string' || /tools\/(ci_wait|pr_state|pr_merge|gate)\.sh/.test(cmd.split(/[;&|\n]/)[0])) return null;
-  if (/\bgh\s+(pr\s+(view|checks|status|list)|issue\s+(view|list))\b/.test(cmd)) return '`gh pr view/checks/list`、`gh issue view/list` 在云会话里走 GraphQL 会 403 并白白重试（11-19 又踩）。查状态用 `bash tools/pr_state.sh <PR号> status`；列表 / 详情用 REST：`gh api "repos/SMG562/nanbanqiu/pulls?state=open"`、`gh api repos/SMG562/nanbanqiu/issues/<号>`；等 CI 用 `bash tools/ci_wait.sh <PR号>`。';
+  if (/\bgh\s+(pr\s+(view|checks|status|list)|issue\s+(view|list))\b/.test(cmd)) return '`gh pr view/checks/list`、`gh issue view/list` 在云会话里走 GraphQL 会 403 并白白重试（11-19 又踩）。查状态用 `bash tools/pr_state.sh <PR号> status`；列表 / 详情用 REST：`gh api "repos/' + REPO + '/pulls?state=open"`、`gh api repos/' + REPO + '/issues/<号>`；等 CI 用 `bash tools/ci_wait.sh <PR号>`。';
   if (/\b(while|until)\b[\s\S]*\b(sleep|gh|curl)\b[\s\S]*\bdone\b/.test(cmd) || /\bsleep\s+\d+[\s\S]*\bgh\s+(api|run)\b/.test(cmd) || /\bgh\s+(api|run)\b[\s\S]*\bsleep\s+\d+/.test(cmd)) return '别手写轮询循环：等 CI 用 `bash tools/ci_wait.sh [提交号|PR号]`；有 PR 订阅就推完结束本轮，事件会唤醒你。';
   return null;
 }
@@ -88,7 +89,7 @@ export function postLedger(input, { dir = os.tmpdir(), run = spawnSync, now = Da
     const sz = fs.statSync(input.transcript_path).size, n = Math.min(sz, 32 << 20), fd = fs.openSync(input.transcript_path, 'r'); let tail; try { const b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, sz - n); tail = b.toString('utf8') } finally { fs.closeSync(fd) }
     if (analyze(tail).human < 3) return null;   // 太短的会话不记，免噪音
     const who = run('gh', ['api', 'user', '--jq', '.login'], { encoding: 'utf8', timeout: 6000 }); if (who.status !== 0) return null;
-    const body = ledgerLine(tail, who.stdout.trim()), base = `repos/SMG562/nanbanqiu/issues`;
+    const body = ledgerLine(tail, who.stdout.trim()), base = `repos/${REPO}/issues`;
     const r = id ? run('gh', ['api', '-X', 'PATCH', `${base}/comments/${id}`, '-f', `body=${body}`, '--jq', '.id'], { encoding: 'utf8', timeout: 8000 }) : run('gh', ['api', '-X', 'POST', `${base}/${LEDGER_ISSUE}/comments`, '-f', `body=${body}`, '--jq', '.id'], { encoding: 'utf8', timeout: 8000 });
     if (r.status === 0 && /^\d+$/.test(String(r.stdout).trim())) { fs.writeFileSync(mark, String(r.stdout).trim()); return body }
   } catch { }

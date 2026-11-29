@@ -12,18 +12,18 @@ T('pr_merge.sh 有 GATE 名单且包含自己和 CODEOWNERS', GATE.includes('too
 const run = [...SRC.matchAll(/(?:\$\(|\|\s*)(?:node|bash) (tools\/[\w.\/-]+)/g)].map(m => m[1]);
 const deps = new Set(run), todo = [...run];
 while (todo.length) { const f = todo.pop(); if (!f.endsWith('.mjs')) continue;
-  for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/from '\.\/([\w.-]+\.mjs)'/g)) { const d = 'tools/' + m[1]; if (!deps.has(d)) { deps.add(d); todo.push(d) } } }
+  for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/from '(\.\.?\/[\w.\/-]+\.mjs)'/g)) { const d = path.posix.join(path.posix.dirname(f), m[1]); if (!deps.has(d)) { deps.add(d); todo.push(d) } } }
 const miss = [...deps].filter(f => !GATE.includes(f));
 T('执行到的检查脚本（含 import）都在 GATE 名单里', run.length >= 5 && !miss.length, { run, miss });
 T('自检在第一个检查脚本执行之前', SRC.indexOf('GD=$(git diff') > 0 && SRC.indexOf('GD=$(git diff') < SRC.indexOf('bash tools/merge_drift.sh "$SHA"'));
 
 // ② 行为：假 gh 返回一个打开的 PR；临时仓库 + 本地裸库当 origin
-const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))), NBQ_REPO: 'acme/widgets' };   // 假仓库名：不依赖运行环境（迁到组织前后都一样）
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-gate-')), repo = path.join(tmp, 'r'), bare = path.join(tmp, 'o.git'), bin = path.join(tmp, 'bin');
 const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...a], { cwd: repo, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 fs.mkdirSync(path.join(repo, 'tools'), { recursive: true }); fs.mkdirSync(path.join(repo, '.github')); fs.mkdirSync(bin);
 for (const f of GATE) { const s = path.join(ROOT, f); fs.mkdirSync(path.dirname(path.join(repo, f)), { recursive: true }); fs.writeFileSync(path.join(repo, f), fs.existsSync(s) ? fs.readFileSync(s) : '') }
-fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\ncase "$*" in *"repos/SMG562/nanbanqiu/pulls/9 "*|*"pulls/9 --jq"*) echo "open main feat 0000000000000000000000000000000000000000 false SMG562/nanbanqiu";; *issues/65/labels*) [ -n "$FAKE_HOLD_LABEL" ] && echo \'["发布暂停"]\' || exit 1;; *) exit 1;; esac\n', { mode: 0o755 });   // 标签读取：默认失败（= 读不到），FAKE_HOLD_LABEL 时返回挂了「发布暂停」
+fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\ncase "$*" in *"repos/acme/widgets/pulls/9 "*|*"pulls/9 --jq"*) echo "open main feat 0000000000000000000000000000000000000000 false acme/widgets";; *issues/65/labels*) [ -n "$FAKE_HOLD_LABEL" ] && echo \'["发布暂停"]\' || exit 1;; *) exit 1;; esac\n', { mode: 0o755 });   // 标签读取：默认失败（= 读不到），FAKE_HOLD_LABEL 时返回挂了「发布暂停」
 execFileSync('git', ['init', '-q', '--bare', bare], { env }); git('init', '-q', '-b', 'main'); git('add', '-A'); git('commit', '-qm', 'base'); git('remote', 'add', 'origin', bare); git('push', '-q', 'origin', 'main'); git('fetch', '-q', 'origin');
 const go = (x = {}) => spawnSync('bash', ['tools/pr_merge.sh', '9', '--check'], { cwd: repo, env: { ...env, PATH: bin + ':' + process.env.PATH, NBQ_HOLD_BASE: 'http://127.0.0.1:1', NBQ_HOLD_OVERRIDE: '', ...x }, encoding: 'utf8', timeout: 30e3 });   // 默认连不上暂停标记接口 = 不拦，测试不依赖真网络
 fs.appendFileSync(path.join(repo, 'tools/review_carry.mjs'), '\n// 放宽\n');

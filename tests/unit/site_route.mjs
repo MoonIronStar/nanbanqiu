@@ -30,6 +30,7 @@ T(`电脑分界 ${NARROW}：899 手机版、900 网页版`, (await goes(html, NA
 T('原地载入：地址栏不变（fetch 后 document.write，参数和 # 本来就在地址栏里）', /document\.write/.test(html) && /fetch\(a/.test(html));
 { const js = html.match(/<script>([\s\S]*?)<\/script>/)[1]; let to = null; const win = { innerWidth: 390, screen: { width: 390 }, matchMedia: () => ({ matches: true }), location: { search: '?n=3', hash: '#/g/W2m5', replace: u => { to = u } }, fetch: () => Promise.reject(0), document: {} }; win.window = win; vm.runInNewContext(js, win); await new Promise(r => setTimeout(r, 20));
   T('fetch 失败：退回跳转到该版本，参数和 # 带上', to === '/pwa.html?n=3#/g/W2m5', to) }
+T('壳声明了网站图标（Google 搜索结果的 favicon 只认首页声明）', /<link rel="icon" href="\/favicon\.ico"/.test(html) && /<link rel="icon"[^>]*icon-192\.png/.test(html));
 T('页面带主屏幕图标；安装配置由头部同步脚本写入（不写静态 link）', /document\.write\('<link rel="manifest"/.test(html) && !/<link rel="manifest"/.test(html.replace(/<script data-ho>[\s\S]*?<\/script>/, '')) && /rel="apple-touch-icon" href="\/icons\/icon-180\.png"/.test(html));
 r = await siteRoute(req('https://nanbanqiu.app/melbourne/', 'HEAD'));
 T('HEAD /melbourne/：200、没有正文', r.status === 200 && (await r.text()) === '');

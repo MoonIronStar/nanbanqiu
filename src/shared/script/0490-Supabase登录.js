@@ -78,7 +78,7 @@ function sbAuthMake(cfg,io){
 async function sbSmsPaused(io){try{const r=await io.fetch('/api/switches',{method:'GET',cache:'no-store'});if(!r||!r.ok)return false;const d=await r.json();return !!(d&&d.switches&&d.switches.sms_paused===true)}catch(_){return false}}
 
 /* ---- 页面接线（用到页面变量：toast、apiErrText、openOtp、openNewProfile、api、ME、render……）---- */
-// 多标签刷新锁（#732 2-6）：只在 NBQ_LOGINSAFE_ON 开着（正式站默认关）且浏览器有 Web Locks 时才有 lock；否则 io.lock 是 undefined = 与原来完全一样。
+// 多标签刷新锁（#732 2-6）：只在 NBQ_LOGINSAFE_ON 开着（正式站 11-29 起默认开）且浏览器有 Web Locks 时才有 lock；否则 io.lock 是 undefined = 与原来完全一样。
 //   进锁最多等 10 秒、锁内最多占 20 秒；等不到 / 超时 / 出错都返回 undefined，由 sbAuthMake 保住登录（不清、不刷新）
 function nbqLoginSafe(){try{return typeof NBQ_LOGINSAFE_ON!=='undefined'&&NBQ_LOGINSAFE_ON===true&&!!(navigator.locks&&navigator.locks.request)}catch(_){return false}}
 function nbqLoginLock(fn){

@@ -71,7 +71,7 @@ const cli = (m, extra = {}, args = ['--gate']) => { mode = m; return run('node',
 // 真 pre-push：临时仓库 + 本地裸库；钩子和读取脚本都复制自本仓库
 { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-hold-')), repo = path.join(tmp, 'r'), bare = path.join(tmp, 'o.git'), hooks = path.join(tmp, 'hooks');
   fs.mkdirSync(hooks); fs.copyFileSync(path.join(ROOT, '.githooks/pre-push'), path.join(hooks, 'pre-push')); fs.chmodSync(path.join(hooks, 'pre-push'), 0o755);
-  const withLib = () => { fs.mkdirSync(path.join(repo, 'tools/lib'), { recursive: true }); fs.copyFileSync(path.join(ROOT, 'tools/lib/release_hold.mjs'), path.join(repo, 'tools/lib/release_hold.mjs')) };
+  const withLib = () => { fs.mkdirSync(path.join(repo, 'tools/lib'), { recursive: true }); for (const f of ['release_hold.mjs', 'repo.mjs']) fs.copyFileSync(path.join(ROOT, 'tools/lib', f), path.join(repo, 'tools/lib', f)) };
   const gx = (env, ...a) => run('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=' + hooks, ...a], { cwd: repo, env: { NBQ_HOLD_BASE: BASE, NBQ_HOLD_OVERRIDE: '', NBQ_REPUSH_CHECK: '0', NBQ_HOLD_GH: FAKE_GH, FAKE_LABELS: '[]', FAKE_FAIL: '', ...env } }), g = (...a) => gx({}, ...a);
   const commit = async n => { fs.writeFileSync(path.join(repo, n + '.md'), n); await g('add', '-A'); await g('commit', '-qm', n) };   // 只改 .md：不触发「改了代码要有测试戳」那条
   await run('git', ['init', '-q', '--bare', bare]); fs.mkdirSync(repo); await g('init', '-q', '-b', 'main'); withLib(); await g('remote', 'add', 'origin', bare);

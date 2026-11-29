@@ -19,9 +19,11 @@ while read -r lref lsha rref rsha; do
   esac
   # 11-19：非草稿 PR 的完整 tests 要跑 30–43 分钟，每次推新提交都从头重算 → 正在跑时提醒（只提醒、读不到就静默；NBQ_REPUSH_CHECK=0 关）
   case "$rref" in refs/heads/main|refs/heads/staging) ;; refs/heads/*)
-    if [ "${NBQ_REPUSH_CHECK:-1}" != 0 ] && [ "$lsha" != "$Z" ] && git remote get-url origin 2>/dev/null | grep -q 'SMG562/nanbanqiu' && command -v gh >/dev/null 2>&1; then
-      hs=$(timeout 8 gh api "repos/SMG562/nanbanqiu/pulls?state=open&head=SMG562:${rref#refs/heads/}" --jq '.[0]|select(.draft==false)|.head.sha' 2>/dev/null)
-      [ -z "$hs" ] || [ "$(timeout 8 gh api "repos/SMG562/nanbanqiu/actions/runs?head_sha=$hs&per_page=30" --jq '[.workflow_runs[]|select(.name=="tests" and .status!="completed")]|length' 2>/dev/null || echo 0)" -eq 0 ] || \
+    # 11-29：仓库名从 tools/lib/repo.mjs 取（唯一来源）；origin 不是这个仓库（测试临时仓库、别的项目）就不查。head= 用仓库所属账号（组织或个人）
+    NBQR=$(node "$(dirname "$0")/../tools/lib/repo.mjs" 2>/dev/null)
+    if [ "${NBQ_REPUSH_CHECK:-1}" != 0 ] && [ "$lsha" != "$Z" ] && [ -n "$NBQR" ] && git remote get-url origin 2>/dev/null | grep -qiF "$NBQR" && command -v gh >/dev/null 2>&1; then
+      hs=$(timeout 8 gh api "repos/$NBQR/pulls?state=open&head=${NBQR%%/*}:${rref#refs/heads/}" --jq '.[0]|select(.draft==false)|.head.sha' 2>/dev/null)
+      [ -z "$hs" ] || [ "$(timeout 8 gh api "repos/$NBQR/actions/runs?head_sha=$hs&per_page=30" --jq '[.workflow_runs[]|select(.name=="tests" and .status!="completed")]|length' 2>/dev/null || echo 0)" -eq 0 ] || \
         echo "提醒[nbq:warn:repush]：这个分支的 PR 已转 Ready，完整 tests 正在跑（约 35 分钟）；这次推送会让它从头重算。能攒成一次推送就先别推（改完这轮要改的再推）。"
     fi ;;
   esac

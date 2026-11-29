@@ -8,7 +8,7 @@ B="${1:?用法：bash tools/new_branch.sh <分支名>}"; cd "$(dirname "$0")/.."
 git fetch -q origin main
 # 11-10（#158）：开新分支 = 开新在制品。非草稿 PR 已到上限、或有可删 / 待决定的分支时提醒（不拦：先收尾再开新的）
 me=$(gh api user --jq .login 2>/dev/null || echo "")
-nd=$(gh api "repos/SMG562/nanbanqiu/pulls?state=open&per_page=100" --jq "[.[]|select(.draft==false and .user.login==\"$me\")]|length" 2>/dev/null || echo "?")
+nd=$(gh api "repos/$(node tools/lib/repo.mjs)/pulls?state=open&per_page=100" --jq "[.[]|select(.draft==false and .user.login==\"$me\")]|length" 2>/dev/null || echo "?")
 [ -n "$me" ] || nd="?"
 [ "$nd" = "?" ] || [ "$nd" -lt 2 ] || echo "⚠️ 你已有 $nd 个非草稿 PR（每人上限 2）：先合并 / 转草稿 / 关掉旧的，再开新的"
 # 11-19（#410 试点 ⑥）：脚本 / 工作流件数余量（满了就要并入现有文件，别等 doc_budget 在提交时才报错）

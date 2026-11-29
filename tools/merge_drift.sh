@@ -12,7 +12,7 @@ set -u
 #   以「schema.sql / server/migrations 最后一次改动」的提交时间为锚点：只多合并 main / 改了别的文件不作废，库结构再改才作废；
 #   取不到改动记录就退回头提交时间（原规则，更严）；_bundle.sql 是生成文件（ADR 0011）不算。放在这里而不是新脚本：tools 脚本数有上限（ADR 0012）
 if [ "${1:-}" = --db-parity ]; then
-  SHA="${2:?用法：bash tools/merge_drift.sh --db-parity <PR 提交号>}"; R=SMG562/nanbanqiu; cd "$(dirname "$0")/.."
+  SHA="${2:?用法：bash tools/merge_drift.sh --db-parity <PR 提交号>}"; R=$(node "$(dirname "$0")/lib/repo.mjs"); cd "$(dirname "$0")/.."
   T=$(git log -1 --format=%cI "$SHA" -- schema.sql server/migrations ':!server/migrations/_bundle.sql' 2>/dev/null); [ -n "$T" ] || T=$(git show -s --format=%cI "$SHA" 2>/dev/null)
   [ -n "$T" ] || { echo "no 取不到提交$SHA -"; exit 1; }
   RUNS=$(gh api "repos/$R/actions/workflows/db-parity.yml/runs?per_page=10" 2>/dev/null) || { echo "no 读不到db-parity运行记录 $T"; exit 1; }
