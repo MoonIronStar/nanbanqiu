@@ -76,7 +76,6 @@
   {"id": "sched-task-repo-rename", "title": "4 个定时任务（协作收件箱、每周规则体检、每月删规矩、所有者侧复核巡检）提示词里的仓库名已是 MoonIronStar/nanbanqiu（11-29 20:18 已改好，实查 list_triggers 确认）；只剩一件事：11-30 10:17（墨尔本）之后核对 #216 出现【规则体检】（上次 11-22 失败是账号用量上限，不是仓库名）", "blocks": "效率治理：周体检闭环、协作收件箱、复核巡检都靠这几个定时会话"},
   {"id": "collab-inbox-frequency", "title": "决定「协作收件箱」定时任务是否降频：现每小时（墨尔本 8-22 点，一天最多 15 个会话），协作者仍活跃；定时会话本身是固定开销，上次规则体检曾因账号用量上限失败。默认方案：先保持；若 12-06 前再出现用量上限失败，降为每 2 小时", "blocks": "效率治理：定时会话固定开销与用量上限"},
   {"id": "skills-save-and-retire", "title": "在 claude.ai 技能设置里：保存本轮 5 条技能改进提案（org-transfer-playbook、small-team-working-agreements、new-src-file-and-pr-preflight、prompt-governance、concurrent-owner-todo-triage，已在对话里以卡片提交），并停用全部标 -obsolete 的技能（empty-state-ux、frontend-state-ui-consistency、character-design、design-taste 的 obsolete 版）；AI 只能提案，不能改你的技能", "blocks": "效率治理：技能清单每会话固定读取成本；旧仓库名残留会让新会话挂载失败"},
-  {"id": "handoff-cards-index", "title": "项目文档已 199 份（六成是交接卡，很多写明「被取代」，检索会混进旧卡）：默认方案是先建一份《索引_交接与经验》只列当前有效的最近 3 份交接与按主题的经验入口，不删；要删被取代的旧交接卡，需你在对话里明说「删」", "blocks": "效率治理：文档本身成了成本（方案 W8、W9）"},
-  {"id": "domain-redirect-cf-rule-removal", "title": "域名 301 已搬进代码（PR 合并并经 smoke ⑥ 验证后）：在 Cloudflare 控制台删掉 apex-to-www-301 那条 Redirect Rule（删前先停用观察；回退 = 重新启用）；删后 AI 补一条「apex 的 /api 不被 301」smoke 检查。将来新增别名域名只改 server/site_route.mjs 的 ALIAS_HOSTS，并在 Cloudflare 给该域名绑定到 Pages 项目，不再手建重定向规则", "blocks": "域名规则只由代码一处管理；控制台规则连 /api 一起跳，是已知残留风险"}
+  {"id": "handoff-cards-index", "title": "项目文档已 199 份（六成是交接卡，很多写明「被取代」，检索会混进旧卡）：默认方案是先建一份《索引_交接与经验》只列当前有效的最近 3 份交接与按主题的经验入口，不删；要删被取代的旧交接卡，需你在对话里明说「删」", "blocks": "效率治理：文档本身成了成本（方案 W8、W9）"}
 ]
 }
