@@ -136,7 +136,7 @@ const LOST = '登录已失效，请重新登录';
     }
 
     // ⑩ 挂在 body 上的浮层
-    for (const [n, js, sel] of [['徽章浮层', 'bdgShow(ME.id,BADGES[0][0])', '#bdgFx'], ['保存图片大图', "Object.defineProperty(navigator,'canShare',{value:()=>false,configurable:true});imgSave(new Blob(['x'],{type:'image/png'}),'a.png')", '#imgSaveBox'], ['球员卡浮动入口', "bdChip('球员卡在这儿',()=>{})", '#bdChip']]) {
+    for (const [n, js, sel] of [['徽章浮层', 'bdgShow(ME.id,BADGES[0][0])', '#bdgFx'], ['保存图片大图', "Object.defineProperty(navigator,'canShare',{value:()=>false,configurable:true});imgSave(new Blob(['x'],{type:'image/png'}),'a.png')", '#imgSaveBox'], ['晚到的浮动入口', "lateChip('球员卡在这儿',()=>{})", '#lateChip']]) {
       S.refresh = 'ok'; await login(); await run(js)(); await pg.settle(400); const had = await pg.evaluate(s => !!document.querySelector(s), sel);
       await expire(); S.refresh = 400; await pg.evaluate(() => nbqFresh(true)); await pg.settle(900);
       T(tag(`开着${n}时撤销：浮层收起`), had && !(await pg.evaluate(s => !!document.querySelector(s), sel)), had);
