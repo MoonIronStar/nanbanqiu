@@ -29,7 +29,8 @@ const { U, NOW } = M;
   const v1 = await E(() => JSON.parse(JSON.stringify(SB.CFG)));
   cfgV2 = JSON.parse(JSON.stringify(v1)); cfgV2.topics = cfgV2.topics.filter(t => !['ootd', 'pet', 'trip', 'sunset'].includes(t.id)); cfgV2.week = cfgV2.week.map(w => w.dow === 3 ? { ...w, auto_hot: false, topic_id: 'brain' } : w.dow === 5 ? { ...w, topic_id: 'love' } : w.dow === 6 ? { ...w, topic_id: 'good' } : w.dow === 7 ? { ...w, topic_id: 'dopa', alt_topic_id: 'good' } : w);
   cfgV2.slots = cfgV2.slots.map(s => ({ ...s, topics: s.topics.map(t => t === 'sunset' ? 'spot' : t) })); S.cfg = cfgV2;
-  await E(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400);
+  await E(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]');
+  await pg.until(() => E(() => !!document.querySelector('#otp')?.oninput)); await pg.settle(400);   // 等验码页出来、事件绑好再填（#884 同类，见 side_net_mock.signIn）
   { const t = await E(() => { const e = document.querySelector('#sheet'); const r = e.getBoundingClientRect(); return { top: e.classList.contains('top'), y: Math.round(r.top), h: innerHeight } }); T('登录弹层贴在屏幕上方（输入框不被键盘顶走，页面不跳）', t.top && t.y >= 0 && t.y < t.h / 4, t) }
   await pg.fill('#otp', '123456');
   await pg.waitForFunction(() => ME && ME.name === 'Sam', null, { timeout: 20000 }).catch(() => { }); await pg.settle(300);
