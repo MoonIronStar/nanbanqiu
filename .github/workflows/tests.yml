@@ -111,6 +111,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       lite: ${{ steps.s.outputs.lite }}
+      posters: ${{ steps.s.outputs.posters }}
     steps:
       - id: s
         env:
@@ -119,16 +120,39 @@ jobs:
         run: |
           # 轻量类：海报源文件 / 出图 / 缩略图 / 清单、docs 与根目录文档、技能说明（.md）。marketing/lib.py、build.py、render.py、assets 不在内：它们会影响出图和测试
           LITE_RE='^(marketing/(posters/p[0-9]+_[a-z0-9_]+\.py|img/[^/]+\.webp|thumb/[^/]+\.webp|posters\.json)|docs/owner_todos(/[^/]+)?\.json|\.claude/skills/.*|tests/(unit|static|pg|schema)/.*|.*\.md)$'
-          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[].filename' 2>/dev/null || true)
+          # 11-30（共同所有者定：改海报不跑测试）：全是海报素材 → 不跑测试套件。两份工作流这条正则必须一致（tests/unit/ci_paths 盯着）；出图引擎和代码不算
+          POSTER_RE='^(marketing/((posters|assets)/[A-Za-z0-9_]+\.py|(img|thumb|elements|hires)/[^/]+\.(webp|md)|posters\.json|[^/]+\.md)|docs/design/[^/]+\.md|\.claude/skills/nanbanqiu-(map-)?poster/[^/]+\.md)$'
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)' 2>/dev/null || true)
+          if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE "$POSTER_RE"; then
+            { echo "posters=1"; echo "lite=1"; } >> "$GITHUB_OUTPUT"; echo "纯海报改动：不跑测试，只核对清单和图片" >> "$GITHUB_STEP_SUMMARY"; exit 0
+          else
+            echo "posters=0" >> "$GITHUB_OUTPUT"
+          fi
           if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE "$LITE_RE"; then
             echo "lite=1" >> "$GITHUB_OUTPUT"; echo "只改海报素材 / 文档：跳过浏览器测试分片，跑 lite" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "lite=0" >> "$GITHUB_OUTPUT"   # 查不到、有别的文件：完整测试，宁可多跑不漏测
           fi
 
+  posters:               # 纯海报 PR：十几秒的文件核对（清单、源文件、图片对得上 + 源文件语法），免得坏清单进 main 卡住别人的 PR；不装依赖、不开浏览器
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.posters == '1' && !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+          sparse-checkout: marketing
+      - name: 核对海报文件
+        run: |
+          node marketing/check_manifest.mjs
+          python3 -m py_compile marketing/posters/*.py marketing/assets/*.py
+
   lite:                  # 只改海报素材 / 文档的 PR：站点核对（posters.json、源文件、图片对得上）+ 海报尺寸预设；任务成功 = 本次 tests 运行成功（pr_merge / gate 认）
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.lite == '1' && !github.event.pull_request.draft }}
+    if: ${{ !cancelled() && needs.scope.outputs.lite == '1' && needs.scope.outputs.posters != '1' && !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env: { TZ: Australia/Melbourne }
