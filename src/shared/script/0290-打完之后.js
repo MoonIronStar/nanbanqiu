@@ -60,7 +60,7 @@ function rcHTML(gid){const g=GAMES.find(x=>x.id===gid),c=V(g),me=ME.id,a=AFTER[g
     <button class="btn btn-p w100" data-rc="done" data-g="${gid}">好了</button></div>`}
 function rcOpen(gid){if(!ME)return;const g=GAMES.find(x=>x.id===gid);if(!rcEligible(g,ME.id)){toast('这局已经过了可以填写的时间');return}
   const k=gid+'|'+ME.id;(AFTER[k]=AFTER[k]||{}).seen=true;AFTER[k].notified=true;UF_OPEN(rcHTML(gid))}
-function rcRedraw(gid){const el=document.querySelector('.rc');if(el)el.outerHTML=rcHTML(gid)}
+function rcRedraw(gid){if(!ME)return;const el=document.querySelector('.rc');if(el)el.outerHTML=rcHTML(gid)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rc]');if(!b||!ME)return;e.stopPropagation();const k=b.dataset.rc,gid=b.dataset.g,uid=b.dataset.u,me=ME.id;
   if(k==='open'){rcOpen(gid);return}
   const key=gid+'|'+me,a=AFTER[key]=AFTER[key]||{};
@@ -81,7 +81,7 @@ const _rcInvBtn=invBtnHTML;invBtnHTML=function(uid){if(!ME||uid===ME.id||blocked
   if(lessHas(uid,ME.id)&&/data-iv="new"/.test(h))h='<div class="invbtn off">TA 暂时不接受邀约</div>';
   return h+(playedTogether(ME.id,uid)?pcPrivHTML(uid):'')};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pcp]');if(!b||!ME)return;e.stopPropagation();const uid=b.dataset.u;
-  if(nbqOn()){nbqPrefSet(uid,b.dataset.pcp).then(()=>{const el=document.querySelector(`.pcp[data-u="${uid}"]`);if(el)el.outerHTML=pcPrivHTML(uid)});return}
+  if(nbqOn()){nbqPrefSet(uid,b.dataset.pcp).then(()=>{if(!ME)return;const el=document.querySelector(`.pcp[data-u="${uid}"]`);if(el)el.outerHTML=pcPrivHTML(uid)});return}
   setOpin(ME.id,uid,b.dataset.pcp,null);const el=document.querySelector(`.pcp[data-u="${uid}"]`);if(el)el.outerHTML=pcPrivHTML(uid)},true);
 const _rcCan=canInvite;canInvite=function(to){const r=_rcCan(to);if(r)return r;if(lessHas(to,ME.id))return'TA 暂时不接受邀约';return null};
 

@@ -123,8 +123,8 @@ async function bdAdd(uid){if(BD_BUSY||!ME)return;if(NBQ_STALE){toast('正在更�
   const src=BD_LAND&&BD_LAND.uid===uid?BD_LAND.src:'other';BD_BUSY=true;
   try{const r=await NBQ_NET.post('/api/buddies/requests',{to_user:uid,source:src});
     track('buddy_request_send',{target_uid:uid,result:r.ok?(r.data&&r.data.status)||'pending':'fail',err:r.ok?null:r.code,source:src});
-    if(!r.ok){toast(apiErrText(r.code));return}
-    await nbqRefresh();const u=U(uid);
+    if(!ME)return;if(!r.ok){toast(apiErrText(r.code));return}
+    await nbqRefresh();if(!ME)return;const u=U(uid);
     toast(r.data&&r.data.status==='buddies'?`你和 ${u?u.name.split(' ')[0]:'TA'} 成为球友了`:'已发送，等 TA 确认');openCard(uid)}
   finally{BD_BUSY=false}}
 function bdDelAsk(uid){const u=U(uid);if(!u)return;
