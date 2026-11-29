@@ -302,7 +302,7 @@ async function nbqLinkOpen(){if(!NBQ_NET||NBQ_LINK.done||typeof location==='unde
   const open=()=>{const x=GAMES.find(x=>x.share_code===code);if(!x){toast('这场球局已结束或不公开');return}if(AN_BUILD==='pwa')openDetail(x.id,true);else{UI.landing=code;render()}};
   if(w.showing()){if(AN_BUILD!=='pwa')render();return}
   if(w.closed)return;
-  if(lateBusy(w))lateChip('链接里的球局在这儿',open);else open()}
+  if(lateBusy(w))lateChip('链接里的球局在这儿',()=>{sbaDropLayers();open()});else open()}   // 点入口时开着的弹层 / 弹窗先全收掉，球局不能画在底下
 // 登录后进入：{st:'ok'} 已有资料并读入 · {st:'new'} 新号码还没资料 · {st:'error',code} · {st:'gone'} 读取途中退出了（什么都不做）
 async function nbqEnter(){const ep=NBQ_EPOCH,r=await nbqLoadAll(NBQ_NET);
   if(ep!==NBQ_EPOCH)return{st:'gone'};   // 读取途中退出 / 换了人：不再套用（#202）

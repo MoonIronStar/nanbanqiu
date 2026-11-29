@@ -4,6 +4,7 @@
 //     ③ 看不到的局（未登录 404）且换了页：不自动弹登录框；点入口 → 登录 → 回到球局  ④ 等待中没离开首页：照旧自动打开
 //     ⑤ 用快照先打开、用户关掉后最新数据才回来：不重新打开  ⑥ 没换页时走链接的登录面板登录 → 回到球局
 //     ⑦ iPhone Safari（登录前先过「添加到主屏幕」引导）：换没换页，登录后都回到球局
+//     ⑧ 弹层 / 弹窗（含带「上一层」的、消息浮层）开着时点入口：全部收起，看得到这一局
 //   查不到什么：微信内置浏览器、真机（真机清单）。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -87,6 +88,12 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
       await s.until(async () => !!(await s.pg.$('#ph'))); await s.login();
       T(tag('⑥ 链接的登录面板登录后：打开这一局'), await s.until(async () => await s.shown() === G3), { shown: await s.shown(), chip: await s.chip(), api: s.S.api });
       T(tag('⑥ 没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
+    // ⑧：别的弹层开着时点入口：收起后打开，不能画在弹层底下
+    { const S = {}, release = hold(S, '/api/games'), s = await open('Ab3k', S);
+      await s.pg.evaluate(W => { if (W) { openModal('<div class="m-b">别的弹窗</div>'); document.querySelector('#pop').classList.add('show') } else { openSheet('<div>别的弹层</div>'); UI.sheetBack = () => openSheet('<div>上一层</div>') } }, W); release();
+      await s.until(async () => !!(await s.chip())); await s.clickChip(); await s.pg.settle(600);
+      const left = await s.pg.evaluate(() => [...document.querySelectorAll('#sbg.show,#sheet.show,#mbg.show,#pop.show')].map(e => e.id));
+      T(tag('⑧ 弹层开着时点入口：弹层全部收起，看得到这一局'), !left.length && await s.shown() === G1, { left, shown: await s.shown() }); await s.ctx.close() }
     // ⑦：iPhone Safari 登录前多一层引导（引导也是登录的一步）
     if (!W) for (const move of [false, true]) { const name = '⑦ Safari 引导' + (move ? '（换页后点入口）' : '（没换页）');
       const S = { ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1' }, release = hold(S, '/api/game'), s = await open('Priv1', S);
@@ -102,7 +109,7 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
       await s.until(async () => await s.shown() === G1);
       T(tag('⑤ 快照先画出这一局'), await s.shown() === G1, { shown: await s.shown() });
       await s.pg.click(W ? '#landRoot [data-a="home"]' : '#detail [data-a="explore"], #detail [data-a="back"]'); await s.goTab('mine'); await s.pg.settle(200); release();
-      await s.until(async () => await s.pg.evaluate(() => !NBQ_STALE)); await idle();
+      T(tag('⑤ 最新数据读回来了'), await s.until(async () => await s.pg.evaluate(() => !NBQ_STALE))); await idle();
       T(tag('⑤ 关掉后最新数据回来：不重新打开'), await s.shown() == null && await s.tab() === 'mine', { shown: await s.shown(), tab: await s.tab() });
       T(tag('⑤ 没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
   }
