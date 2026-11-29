@@ -1,0 +1,1 @@
+{"seq":43,"id":"a2hs-policy-device-check","title":"真机看「添加到桌面」统一规则（#307 PR-3，预览站已开新规则）：iPhone 首次添加→从图标登录→回 Safari 看设置页显示「已添加」；加第二个图标看登录与提示；清 Safari 网站数据后仍按服务器状态不再提示；微信内置浏览器顶部横条；安卓 Chrome 有 / 无安装事件；做完在对话里说一声，AI 记回执","blocks":"#307 PR-3 的正式站开关 NBQ_A2HS_POLICY_ON"}

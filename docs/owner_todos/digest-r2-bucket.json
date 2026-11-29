@@ -1,0 +1,1 @@
+{"seq":9,"id":"digest-r2-bucket","title":"Cloudflare 建私有桶 nbq-digests","blocks":"#579","verify":{"kind":"probe","keys":["r2.digests_bucket"]}}

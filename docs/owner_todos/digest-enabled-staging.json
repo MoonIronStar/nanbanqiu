@@ -1,0 +1,1 @@
+{"seq":16,"id":"digest-enabled-staging","title":"合并后测试库发送程序设 DIGEST_ENABLED=1，先跑一周再开正式","needs":["pr-579-merged"]}

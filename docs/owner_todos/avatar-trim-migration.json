@@ -1,0 +1,1 @@
+{"seq":18,"id":"avatar-trim-migration","title":"正式库执行 20261129_avatar_animal_trim.sql（动物头像 26→21，已选乌龟/刺猬/袋鼠/燕子/蜜蜂的用户回到字母头像）；顺序：先跑迁移、再合并前端 PR（Actions → staging-migrate → Run workflow：target=production、ref=main）","verify":{"kind":"migration","file":"20261129_avatar_animal_trim.sql"}}

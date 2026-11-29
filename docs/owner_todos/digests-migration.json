@@ -1,0 +1,1 @@
+{"seq":5,"id":"digests-migration","title":"两库执行 20261126_digests.sql","blocks":"#579","verify":{"kind":"migration","file":"20261126_digests.sql"}}
