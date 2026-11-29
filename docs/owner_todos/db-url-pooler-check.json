@@ -1,0 +1,1 @@
+{"seq":27,"id":"db-url-pooler-check","title":"#136 压测前置：确认正式库与测试库 Workers 的 DB_URL 是 Supabase 连接池（Supavisor 事务模式 6543）还是直连 5432（每个请求新开连接，高峰易打满）；只回答「池 / 直连」，不要贴连接串；AI 据此定压测参数"}

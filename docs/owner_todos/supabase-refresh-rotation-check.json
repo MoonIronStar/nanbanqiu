@@ -1,0 +1,1 @@
+{"seq":40,"id":"supabase-refresh-rotation-check","title":"读 Supabase 项目设置：刷新令牌是否开了轮换与重用宽限（Authentication → Sessions）；把「开 / 关 + 宽限秒数」贴回 #717（只贴设置，不贴密钥）；决定多标签刷新锁的紧迫度","blocks":"ADR 0016 修订 2 · P2 多标签锁"}

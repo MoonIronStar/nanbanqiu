@@ -1,0 +1,1 @@
+{"seq":20,"id":"digest-enabled-prod","title":"测试库连续 7 天（11-25 至 12-01）每天 9:05 出图、邮件到 DIGEST_TO 正常后，正式发送程序设 DIGEST_ENABLED=1 并部署（deploy_notify.mjs --expect=<指纹>）"}
