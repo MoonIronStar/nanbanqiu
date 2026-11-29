@@ -44,10 +44,10 @@ def svg():
 <ellipse cx="540" cy="{hy+22}" rx="420" ry="26" fill="#FFD977" opacity=".5" filter="url(#bl14)"/>
 <g stroke="#F6D9A8" stroke-width="3" fill="none" opacity=".35" stroke-linecap="round">{ln}</g>
 <g>
-  <path d="{mesh}" fill="none" stroke="#E9E4CF" stroke-width="1.3" opacity=".36"/>
-  <path d="M{x0} {base} H{x1}" stroke="#E9E4CF" stroke-width="2" opacity=".4"/>
-  <path d="{curve(0)}" fill="none" stroke="#E9E4CF" stroke-width="11" opacity=".62"/>
-  <rect x="70" y="960" width="16" height="190" rx="6" fill="#6A8B74"/><rect x="994" y="960" width="16" height="190" rx="6" fill="#6A8B74"/>
+  <path d="{mesh}" fill="none" stroke="#020F09" stroke-width="1.5" opacity=".52"/>
+  <path d="M{x0} {base} H{x1}" stroke="#020F09" stroke-width="2.5" opacity=".55"/>
+  <path d="{curve(0)}" fill="none" stroke="#020F09" stroke-width="11" opacity=".6"/>
+  <g fill="#020F09" opacity=".68"><rect x="70" y="960" width="16" height="190" rx="6"/><rect x="994" y="960" width="16" height="190" rx="6"/></g>
 </g>
 {tag('BEFORE SUNSET', color='#F7EBD6')}
 {headline(META['lines'], y=330, size=104, colors=(C['cream'], C['amber']), ls=4)}
