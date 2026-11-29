@@ -1,0 +1,1 @@
+{"seq":60,"id":"prod-test-phones-delete","title":"#14 删除 Supabase 测试手机号（假手机号 + 固定验证码，任何人知道号码就能登录）：Supabase → Authentication → Phone → Test phone numbers，正式库 nanbanqiu-au 必须清空；**放在你最后一次用它测试之后、上线前做**；测试库可以留；做完在对话里说一声，AI 记回执并关 #14（不要把号码和验证码贴出来）","blocks":"上线（#14，闸门）"}

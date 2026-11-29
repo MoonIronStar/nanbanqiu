@@ -1,0 +1,1 @@
+{"seq":6,"id":"digest-admin-migration","title":"两库执行 20261127_digest_admin.sql（每日海报后台页；先正式库再合并 PR 6）","blocks":"PR 6（#567）","verify":{"kind":"migration","file":"20261127_digest_admin.sql"}}

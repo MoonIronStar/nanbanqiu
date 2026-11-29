@@ -1,0 +1,1 @@
+{"seq":55,"id":"l9-account-security","title":"#53 L9 账号安全（二期 / 上线后第一周，所有者 11-27 18:06 决定一期不做，不阻塞上线）：Cloudflare 用 Google 登录，Google 两步验证所有者说已开（AI 未核实）；待做：①Vonage、Resend 开两步验证 ②备用 owner 不求助你独立登录 Cloudflare 并看到 R2 备份桶 ③Cloudflare 自带两步验证（先 Forgot Password 设密码）；做完在对话里说一声，AI 勾 L9"}

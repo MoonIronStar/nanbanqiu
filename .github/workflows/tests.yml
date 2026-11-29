@@ -118,7 +118,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           # 轻量类：海报源文件 / 出图 / 缩略图 / 清单、docs 与根目录文档、技能说明（.md）。marketing/lib.py、build.py、render.py、assets 不在内：它们会影响出图和测试
-          LITE_RE='^(marketing/(posters/p[0-9]+_[a-z0-9_]+\.py|img/[^/]+\.webp|thumb/[^/]+\.webp|posters\.json)|docs/owner_todos\.json|\.claude/skills/.*|tests/(unit|static|pg|schema)/.*|.*\.md)$'
+          LITE_RE='^(marketing/(posters/p[0-9]+_[a-z0-9_]+\.py|img/[^/]+\.webp|thumb/[^/]+\.webp|posters\.json)|docs/owner_todos(/[^/]+)?\.json|\.claude/skills/.*|tests/(unit|static|pg|schema)/.*|.*\.md)$'
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[].filename' 2>/dev/null || true)
           if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE "$LITE_RE"; then
             echo "lite=1" >> "$GITHUB_OUTPUT"; echo "只改海报素材 / 文档：跳过浏览器测试分片，跑 lite" >> "$GITHUB_STEP_SUMMARY"

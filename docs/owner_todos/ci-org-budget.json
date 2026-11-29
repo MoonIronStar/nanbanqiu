@@ -1,0 +1,1 @@
+{"seq":70,"id":"ci-org-budget","title":"GitHub 组织 MoonIronStar → Billing → Budgets and alerts：给 Actions 设月预算上限（例如 $20）并开 75% / 100% 邮件告警（预算 $0 时转私有后 CI 会被阻断，合并闸门全停）","blocks":"仓库转私有"}

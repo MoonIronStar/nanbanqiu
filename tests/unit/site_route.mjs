@@ -1,7 +1,7 @@
 // 正式首页（server/site_route.mjs，11-03 第一轮）：nanbanqiu.app 打开不再是入口页；触屏设备（手机、iPad）横竖都是手机版，电脑按窗口宽度；
 // 预览站根仍是入口页；正式站不露宣传物料；Pages 中间件、Workers 入口接上；_routes.json 覆盖要经过函数的路径（漏了 /api 整个接口 404）。
 import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { fileURLToPath } from 'node:url';
-import { siteRoute, isProd, PREVIEW_ROOT, NARROW, TOUCH } from '../../server/site_route.mjs';
+import { siteRoute, isProd, PREVIEW_ROOT, NARROW, TOUCH, CANONICAL_HOST, CANONICAL_ORIGIN, ALIAS_HOSTS, canonicalRedirect, SITE_ORIGIN } from '../../server/site_route.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 300) : '')) };
 const req = (u, method = 'GET') => new Request(u, { method });
@@ -15,9 +15,9 @@ async function goes(html, innerWidth, screenWidth, search = '', hash = '', touch
 }
 
 T('isProd：nanbanqiu.app 和 www，别的不算', isProd('nanbanqiu.app') && isProd('www.nanbanqiu.app') && !isProd(PREVIEW_ROOT) && !isProd('staging.nanbanqiu-preview.pages.dev') && !isProd('evilnanbanqiu.app'));
-let r = await siteRoute(req('https://nanbanqiu.app/?source=pwa'));
+let r = await siteRoute(req('https://www.nanbanqiu.app/?source=pwa'));
 T('正式站 /：302 到 /melbourne/，参数带上，不缓存', r.status === 302 && r.headers.get('location') === '/melbourne/?source=pwa' && /no-store/.test(r.headers.get('cache-control')), r.headers.get('location'));
-r = await siteRoute(req('https://nanbanqiu.app/melbourne/')); const html = await r.text();
+r = await siteRoute(req('https://www.nanbanqiu.app/melbourne/')); const html = await r.text();
 T('/melbourne/：200，不缓存，不是入口页（没有后台、宣传物料链接、「演示数据」）', r.status === 200 && /no-store/.test(r.headers.get('cache-control')) && !/admin|materials|演示数据|管理后台/.test(html), html.slice(0, 200));
 const cases = [['iPhone 竖屏', 390, 390, true, '/pwa.html'], ['iPhone 横屏', 844, 390, true, '/pwa.html'], ['iPhone Pro Max 横屏（932 宽）', 932, 430, true, '/pwa.html'],
   ['iPad mini 竖屏', 744, 744, true, '/pwa.html'], ['iPad Pro 11 竖屏', 834, 834, true, '/pwa.html'], ['iPad Air 横屏', 1180, 820, true, '/pwa.html'], ['iPad Pro 12.9 横屏', 1366, 1024, true, '/pwa.html'],
@@ -32,28 +32,39 @@ T('原地载入：地址栏不变（fetch 后 document.write，参数和 # 本�
   T('fetch 失败：退回跳转到该版本，参数和 # 带上', to === '/pwa.html?n=3#/g/W2m5', to) }
 T('壳声明了网站图标（Google 搜索结果的 favicon 只认首页声明）', /<link rel="icon" href="\/favicon\.ico"/.test(html) && /<link rel="icon"[^>]*icon-192\.png/.test(html));
 T('页面带主屏幕图标；安装配置由头部同步脚本写入（不写静态 link）', /document\.write\('<link rel="manifest"/.test(html) && !/<link rel="manifest"/.test(html.replace(/<script data-ho>[\s\S]*?<\/script>/, '')) && /rel="apple-touch-icon" href="\/icons\/icon-180\.png"/.test(html));
-r = await siteRoute(req('https://nanbanqiu.app/melbourne/', 'HEAD'));
+r = await siteRoute(req('https://www.nanbanqiu.app/melbourne/', 'HEAD'));
 T('HEAD /melbourne/：200、没有正文', r.status === 200 && (await r.text()) === '');
 T('预览站根：不管（交给静态入口页）', (await siteRoute(req(`https://${PREVIEW_ROOT}/`))) === null && (await siteRoute(req(`https://${PREVIEW_ROOT}/?x=1`))) === null);
 r = await siteRoute(req('https://staging.nanbanqiu-preview.pages.dev/'));
 T('分支预览根：和正式站一样进 /melbourne/（合并前真机能测）', r && r.status === 302 && r.headers.get('location') === '/melbourne/');
-T('/melbourne（没斜杠）→ /melbourne/；/sydney/ 同一个壳；别的城市名不管', (await siteRoute(req('https://nanbanqiu.app/melbourne?a=1'))).headers.get('location') === '/melbourne/?a=1' && (await (await siteRoute(req('https://nanbanqiu.app/sydney/'))).text()) === html && (await siteRoute(req('https://nanbanqiu.app/paris/'))) === null);
+T('/melbourne（没斜杠）→ /melbourne/；/sydney/ 同一个壳；别的城市名不管', (await siteRoute(req('https://www.nanbanqiu.app/melbourne?a=1'))).headers.get('location') === '/melbourne/?a=1' && (await (await siteRoute(req('https://www.nanbanqiu.app/sydney/'))).text()) === html && (await siteRoute(req('https://www.nanbanqiu.app/paris/'))) === null);
 const nav = { 'sec-fetch-dest': 'document' };
-for (const p of ['/pwa.html', '/web.html', '/pwa', '/web']) { r = await siteRoute(new Request('https://nanbanqiu.app' + p + '?source=pwa', { headers: nav })); T(`旧地址 ${p} 被浏览器直接打开 → /melbourne/?source=pwa`, r && r.status === 302 && r.headers.get('location') === '/melbourne/?source=pwa', r && r.headers.get('location')) }
-T('页面自己 fetch /pwa.html（不是导航）不跳，否则死循环', (await siteRoute(new Request('https://nanbanqiu.app/pwa.html', { headers: { 'sec-fetch-dest': 'empty' } }))) === null && (await siteRoute(req('https://nanbanqiu.app/web.html'))) === null);
+for (const p of ['/pwa.html', '/web.html', '/pwa', '/web']) { r = await siteRoute(new Request('https://www.nanbanqiu.app' + p + '?source=pwa', { headers: nav })); T(`旧地址 ${p} 被浏览器直接打开 → /melbourne/?source=pwa`, r && r.status === 302 && r.headers.get('location') === '/melbourne/?source=pwa', r && r.headers.get('location')) }
+T('页面自己 fetch /pwa.html（不是导航）不跳，否则死循环', (await siteRoute(new Request('https://www.nanbanqiu.app/pwa.html', { headers: { 'sec-fetch-dest': 'empty' } }))) === null && (await siteRoute(req('https://www.nanbanqiu.app/web.html'))) === null);
 T('预览站根的 /pwa.html 入口页直达照常', (await siteRoute(new Request(`https://${PREVIEW_ROOT}/pwa.html`, { headers: nav }))) === null);
-for (const p of ['/materials.html', '/materials']) { r = await siteRoute(req('https://nanbanqiu.app' + p)); T(`正式站 ${p} → 回首页`, r && r.status === 302 && r.headers.get('location') === '/') }
+for (const p of ['/materials.html', '/materials']) { r = await siteRoute(req('https://www.nanbanqiu.app' + p)); T(`正式站 ${p} → 回首页`, r && r.status === 302 && r.headers.get('location') === '/') }
 T('预览站 /materials.html 照常（不管）', (await siteRoute(req(`https://${PREVIEW_ROOT}/materials.html`))) === null);
-T('其他路径不管：/api、/g、/pwa.html、/admin、静态文件、POST /', (await Promise.all(['/api/health', '/g/abc', '/pwa.html', '/web.html', '/admin', '/sw.js'].map(p => siteRoute(req('https://nanbanqiu.app' + p))))).every(x => x === null) && (await siteRoute(req('https://nanbanqiu.app/', 'POST'))) === null);
+T('其他路径不管：/api、/g、/pwa.html、/admin、静态文件、POST /', (await Promise.all(['/api/health', '/g/abc', '/pwa.html', '/web.html', '/admin', '/sw.js'].map(p => siteRoute(req('https://www.nanbanqiu.app' + p))))).every(x => x === null) && (await siteRoute(req('https://www.nanbanqiu.app/', 'POST'))) === null);
 
 // 收录（11-27）：正式域名城市页可收录，预览 / 测试 noindex；robots.txt / sitemap.xml 按域名出
 { const { robotsTxt, sitemapXml } = await import('../../server/site_route.mjs');
   const ci = async h => (await siteRoute(req(`https://${h}/melbourne/`))).headers.get('x-robots-tag');
-  T('正式站 /melbourne/ 不带 noindex；预览站、测试站、分支预览带', (await ci('nanbanqiu.app')) === null && (await ci(PREVIEW_ROOT)) === 'noindex, nofollow' && (await ci('staging.nanbanqiu-preview.pages.dev')) === 'noindex, nofollow' && (await ci('seo-index.nanbanqiu-preview.pages.dev')) === 'noindex, nofollow');
+  T('正式站 /melbourne/ 不带 noindex；预览站、测试站、分支预览带', (await ci('www.nanbanqiu.app')) === null && (await ci(PREVIEW_ROOT)) === 'noindex, nofollow' && (await ci('staging.nanbanqiu-preview.pages.dev')) === 'noindex, nofollow' && (await ci('seo-index.nanbanqiu-preview.pages.dev')) === 'noindex, nofollow');
   const rb = async h => { const r = await siteRoute(req(`https://${h}/robots.txt`)); return r && await r.text() };
-  T('robots.txt：正式站允许抓取并指向 sitemap，禁 /api /admin、不禁 /g /p（分享卡片抓取要放行）；预览站全禁', /Allow: \//.test(await rb('nanbanqiu.app')) && /Sitemap: https:\/\/nanbanqiu\.app\/sitemap\.xml/.test(await rb('nanbanqiu.app')) && ['/api/', '/admin'].every(x => robotsTxt('nanbanqiu.app').includes('Disallow: ' + x)) && !/Disallow: \/(g|p)\//.test(robotsTxt('nanbanqiu.app')) && /Disallow: \/\n/.test(await rb(PREVIEW_ROOT)) && !/Allow/.test(await rb(PREVIEW_ROOT)));
-  const sm = await siteRoute(req('https://nanbanqiu.app/sitemap.xml')), smt = sm && await sm.text();
-  T('sitemap.xml：正式站有城市页、隐私、条款；预览站没有', sm && sm.status === 200 && /<loc>https:\/\/nanbanqiu\.app\/melbourne\/<\/loc>/.test(smt) && /privacy\.html/.test(smt) && /terms\.html/.test(smt) && (await siteRoute(req(`https://${PREVIEW_ROOT}/sitemap.xml`))) === null, smt); }
+  T('robots.txt：正式站允许抓取并指向 sitemap，禁 /api /admin、不禁 /g /p（分享卡片抓取要放行）；预览站全禁', /Allow: \//.test(await rb('www.nanbanqiu.app')) && /Sitemap: https:\/\/www\.nanbanqiu\.app\/sitemap\.xml/.test(await rb('www.nanbanqiu.app')) && ['/api/', '/admin'].every(x => robotsTxt('nanbanqiu.app').includes('Disallow: ' + x)) && !/Disallow: \/(g|p)\//.test(robotsTxt('nanbanqiu.app')) && /Disallow: \/\n/.test(await rb(PREVIEW_ROOT)) && !/Allow/.test(await rb(PREVIEW_ROOT)));
+  const sm = await siteRoute(req('https://www.nanbanqiu.app/sitemap.xml')), smt = sm && await sm.text();
+  T('sitemap.xml：正式站有城市页、隐私、条款；预览站没有', sm && sm.status === 200 && /<loc>https:\/\/www\.nanbanqiu\.app\/melbourne\/<\/loc>/.test(smt) && /privacy\.html/.test(smt) && /terms\.html/.test(smt) && (await siteRoute(req(`https://${PREVIEW_ROOT}/sitemap.xml`))) === null, smt); }
+
+
+// 域名单一来源（11-29）：别名域名页面请求 301 到标准域名，保留路径和参数；/admin、/api、标准域名本身、预览站不动
+{ const cr = async u => { const r = await siteRoute(req(u)); return r && { s: r.status, l: r.headers.get('location'), c: r.headers.get('cache-control') } };
+  T('标准域名 = www；别名只有 apex；SITE_ORIGIN 就是标准域名', CANONICAL_HOST === 'www.nanbanqiu.app' && CANONICAL_ORIGIN === 'https://www.nanbanqiu.app' && SITE_ORIGIN === CANONICAL_ORIGIN && ALIAS_HOSTS.length === 1 && ALIAS_HOSTS[0] === 'nanbanqiu.app' && !ALIAS_HOSTS.includes(CANONICAL_HOST));
+  let x = await cr('https://nanbanqiu.app/g/8ad0d0?s=wx&f=0002'); T('apex 的分享链接 → 301 到 www，路径和参数原样', x && x.s === 301 && x.l === 'https://www.nanbanqiu.app/g/8ad0d0?s=wx&f=0002' && /no-store/.test(x.c), x);
+  x = await cr('https://nanbanqiu.app/melbourne/'); T('apex 城市页 → 301 到 www', x && x.s === 301 && x.l === 'https://www.nanbanqiu.app/melbourne/', x);
+  for (const p of ['/admin', '/admin/', '/admin/api/me', '/api/health', '/api/me/utr']) T('apex ' + p + ' 不跳（后台 Access 只保护 apex；接口不是页面）', canonicalRedirect(new URL('https://nanbanqiu.app' + p)) === null, p);
+  T('/administrator、/apiary 这类前缀相同的路径照常跳', canonicalRedirect(new URL('https://nanbanqiu.app/administrator')) !== null && canonicalRedirect(new URL('https://nanbanqiu.app/apiary')) !== null);
+  T('标准域名自己、预览站、分支预览站、伪造域名都不跳', ['https://www.nanbanqiu.app/g/abc', `https://${PREVIEW_ROOT}/g/abc`, 'https://x.nanbanqiu-preview.pages.dev/g/abc', 'https://nanbanqiu.app.evil.com/g/abc'].every(u => canonicalRedirect(new URL(u)) === null));
+  T('将来新增别名域名只需加进 ALIAS_HOSTS：任意别名都按同一规则跳', ALIAS_HOSTS.every(h => canonicalRedirect(new URL(`https://${h}/g/x?s=1`)) === `${CANONICAL_ORIGIN}/g/x?s=1`)); }
 
 // 接线
 const mw = fs.readFileSync(path.join(ROOT, 'functions', '_middleware.js'), 'utf8');

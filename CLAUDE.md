@@ -23,7 +23,7 @@
 - **【仅所有者】写文件到电脑 / 部署发送程序都要核对**：同步用 `sync_files.sh` 写、`sync_verify.sh` 回读一致才算完；部署发送程序必须 `deploy_notify.mjs --expect=<指纹>`（步骤见 `开发规矩.md`）。
 - **改前台、用户可改的数据、弹层 / 输入框 / 键盘、公共层**：先读 `.claude/skills/frontend-state-ui-consistency`（入口清单、`nbqApply`、opt-in 等细则）；`pr-checklist` / `persist_audit` 会拦漏项。
 - **改规则 = 同时改旧规则的测试**；用户明确说过的要求先写成测试再改；用户发现的问题记 `逃逸缺陷.md`，同类第二次升级成自动检查。
-- **进度靠脚本**：`bash tools/handoff_check.sh`；拍板写进 Issue；`进度记录.md` 只改长期事实；**待所有者事项只登记 `docs/owner_todos.json`，状态机器核对（ADR 0019），不抄进交接 / PR 描述 / 回复，只写 id；所有者说做完 → `node tools/lib/owner_todo.mjs --done <id> "依据"`**。
+- **进度靠脚本**：`bash tools/handoff_check.sh`；拍板写进 Issue；`进度记录.md` 只改长期事实；**待所有者事项只登记 `docs/owner_todos/`，状态机器核对（ADR 0019），不抄进交接 / PR 描述 / 回复，只写 id；所有者说做完 → `node tools/lib/owner_todo.mjs --done <id> "依据"`**。
 - **不确定原因先拿数据**（只读 SQL、截图、日志一行），不把推测当结论；**汇报 PR / 分支 / CI 现状先实查**（`bash tools/pr_state.sh <PR号> status`、`ci_wait.sh`），不转述脚本提示和评论里的提交号。
 - **规则预算**（ADR 0020）：本文件、技能入口加一条删一条；他档超线先搬后删（`doc_budget --spill-plan`）。
 

@@ -1,0 +1,1 @@
+{"seq":24,"id":"rollback-drill-1124","title":"11-24 正式回滚演练（#64，#65 原计划）：回滚发送程序约 5 分钟内应收到 UptimeRobot Down 邮件、恢复后收到 Up；顺带目测手机推送；按 .claude/skills/ops-drill 两个 11-20 章节一条命令整段粘贴，约 10 分钟；结果加一行进 docs/演练记录.md，通过后请所有者确认关 #64"}
