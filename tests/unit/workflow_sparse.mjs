@@ -9,7 +9,9 @@ for (const f of fs.readdirSync(WF).filter(f => /\.ya?ml$/.test(f))) {
   const jobs = txt.split(/^jobs:\n/m)[1]; if (!jobs) continue;
   for (const b of jobs.split(/^  (?=[A-Za-z0-9_-]+:\s*$)/m)) {
     const name = (b.match(/^([A-Za-z0-9_-]+):/) || [])[1]; if (!name) continue;
-    const m = b.match(/sparse-checkout:\s*(\|[-+]?\n((?:\s{10,}[^\n]*\n?)+)|'([^']*)'|"([^"]*)")/); if (!m) continue;
+    // ④ 每个开机器的作业必须有作业级 timeout-minutes（11-29：deploy-notify 漏写；卡住默认可挂 6 小时白烧分钟，等审批的 job 也靠它兜底）
+    if (/^\s{4}runs-on:/m.test(b)) T(`${f}:${name} 必须有作业级 timeout-minutes`, /^\s{4}timeout-minutes:/m.test(b));
+    const m =b.match(/sparse-checkout:\s*(\|[-+]?\n((?:\s{10,}[^\n]*\n?)+)|'([^']*)'|"([^"]*)")/); if (!m) continue;
     const list = m[2] != null ? m[2] : (m[3] ?? m[4]);
     T(`${f}:${name} sparse-checkout 里没有字面 \\n（要用 | 块标量逐行写）`, !/\\n/.test(list));
     const paths = list.split(/\n|\\n/).map(s => s.trim().replace(/^\//, '')).filter(Boolean);
