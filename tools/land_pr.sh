@@ -3,7 +3,7 @@
 #   bash tools/land_pr.sh <PR 号>           真落地：全绿就合并（输出首行「将合并」，11-24 起）
 #   bash tools/land_pr.sh <PR 号> --dry     只看检查、不动任何东西（不转 Ready、不合 main、不合并）；--check 是同义词
 #   （11-24 逃逸：以为 --check 只检查，实际被忽略、真合并了 → 现在认这两个旗标，别的旗标一律拒绝）
-# 流程：已合并→直接说 · 草稿→转 Ready（pr_state 核对描述）· 分支落后 main→合并 main 并推（纯文档 PR 或你正在这个分支上才做）·
+# 流程：已合并→直接说 · 草稿→转 Ready（pr_state 核对描述）· 分支落后 main→先问 merge_drift.sh，可放宽就不动分支，否则合并 main 并推（纯文档 PR 或你正在这个分支上才做）·
 #   等 CI（ci_wait）→ 复查 pr_merge --check，只在「还没跑完」时再等 → 全 ✅ 就用最新 main 上的 pr_merge.sh 合并 → 回帖「已合并」。
 # 只有红线 / 要独立复核 / 4 类单向门（ADR 0012）才停下：自动发「交接」@ 所有者（写明卡在哪），不用另发；CI 红 / 描述没过 → 打印原因，退出 1，自己修了再跑。
 # 为什么在最新 main 上跑 pr_merge.sh：旧分支上的旧脚本会把文档 PR 判成要跑测试，白烧 Actions（逃逸缺陷 11-09）。
@@ -29,13 +29,18 @@ echo "▶ 将合并 #$N（真落地，全绿就合；只想看检查用 --dry）
 if [ "$DR" = true ]; then bash tools/pr_state.sh "$N" ready || { echo "❌ 转 Ready 没过（见上），修好再跑"; exit 1; }; fi
 NON=$(gh api "repos/$R/pulls/$N/files" --paginate --jq '.[].filename' | grep -v '\.md$' || true)
 git fetch -q origin main "$SHA"
+git checkout -q -B landing origin/main   # 最新 main 上的 merge_drift.sh / pr_merge.sh
 if ! git merge-base --is-ancestor origin/main "$SHA" && { [ -z "$NON" ] || [ "$START" = "$REF" ]; }; then
-  git checkout -q -B "$REF" "$SHA"
-  git merge -q --no-edit -m "合并 origin/main，为快进合并做准备" origin/main || { git merge --abort; back; echo "❌ 合并冲突：#$N 要作者处理"; exit 3; }
-  git push -q origin "HEAD:refs/heads/$REF" 2>&1 | grep -v '^remote:' || true
-  SHA=$(git rev-parse HEAD); sleep 4   # 等 GitHub 更新 PR 的头提交
+  # 11-29：落后不一定要合 main——merge_drift 判可放宽（只多文档 / 文件不重叠且预演干净）就认已测结果，别推新提交让 CI 重跑
+  if DRIFT=$(bash tools/merge_drift.sh "$SHA" 2>&1); then echo "ℹ️ main 前进了，但$DRIFT：不合 main、不重跑"
+  else
+    git checkout -q -B "$REF" "$SHA"
+    git merge -q --no-edit -m "合并 origin/main，为快进合并做准备" origin/main || { git merge --abort; back; echo "❌ 合并冲突：#$N 要作者处理"; exit 3; }
+    git push -q origin "HEAD:refs/heads/$REF" 2>&1 | grep -v '^remote:' || true
+    SHA=$(git rev-parse HEAD); sleep 4   # 等 GitHub 更新 PR 的头提交
+    git checkout -q -B landing origin/main
+  fi
 fi
-git checkout -q -B landing origin/main   # 最新 main 上的 pr_merge.sh
 [ -z "$NON" ] || bash tools/ci_wait.sh "$N" --timeout=420 | tail -6
 # --check 里的红分三类：①还没跑完 → 等（最多 8 次，约 3 分钟）②不能快进（等 CI 期间 main 又前进了）→ 自己合 main 并推，重等 CI（最多 2 次）③其余立刻停
 BAD=""; WAITS=0; SYNCS=0
