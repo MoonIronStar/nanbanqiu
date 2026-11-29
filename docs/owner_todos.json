@@ -72,6 +72,7 @@
   {"id": "org-claude-app", "title": "转移后给 MoonIronStar 安装 Claude 的 GitHub 应用并勾选 nanbanqiu 仓库（否则新会话挂载不上）", "blocks": "组织迁移阶段 3 验收"},
   {"id": "ci-private-switch-date", "title": "决定仓库转私有的日期：建议等 Actions 分钟治理 P1+P2 复测达标后（公开仓库分钟免费，转私有后按分钟计费；方案见项目文档《方案_2026-11-29_Actions分钟治理与Blacksmith评估》）", "blocks": "仓库转私有"},
   {"id": "ci-org-budget", "title": "GitHub 组织 MoonIronStar → Billing → Budgets and alerts：给 Actions 设月预算上限（例如 $20）并开 75% / 100% 邮件告警（预算 $0 时转私有后 CI 会被阻断，合并闸门全停）", "blocks": "仓库转私有"},
-  {"id": "ci-blacksmith-app", "title": "（仅当决定迁 Blacksmith）给组织 MoonIronStar 安装 Blacksmith GitHub App 并只勾选 nanbanqiu；免费 3000 分钟/月（每组织），先确认 GitHub 是否对 Actions 另收平台费", "blocks": "Actions 治理 P4"}
+  {"id": "ci-blacksmith-app", "title": "（仅当决定迁 Blacksmith）给组织 MoonIronStar 安装 Blacksmith GitHub App 并只勾选 nanbanqiu；免费 3000 分钟/月（每组织），先确认 GitHub 是否对 Actions 另收平台费", "blocks": "Actions 治理 P4"},
+  {"id": "sched-task-repo-rename", "title": "把 4 个定时任务（协作收件箱、每周规则体检、每月删规矩、所有者侧复核巡检）提示词里的仓库名 SMG562/nanbanqiu 改成 MoonIronStar/nanbanqiu（仓库已转组织，旧名在会话里 403，add_repo 旧名接不上）；改完后在 11-30 10:17 之后核对 #216 出现【规则体检】", "blocks": "效率治理：周体检闭环、协作收件箱、复核巡检都靠这几个定时会话"}
 ]
 }
