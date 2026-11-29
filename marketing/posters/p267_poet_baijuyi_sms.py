@@ -3,150 +3,165 @@ from poet import vtext, seal, footer, DAI
 
 META = dict(
     id=267, slug='poet-baijuyi-sms', title='古代来的信', lines=['晚来天欲雨', '能打一场无'],
-    style=['古风', '诗人', '短信', '现代版式'], tone='亮色', demo=True,
-    concept='手机短信和古人书信长在一起：屏幕就是一张宣纸信笺，有朱丝栏版框；状态栏是笺头（酉时三刻、驿站信号、墨锭电量），摄像头岛是一枚玉；气泡是笺条，照片四角贴着相角，旁边贴一枚「南伴」邮票和邮戳；回的「来。」被盖了朱印「已阅」，「正在输入」是三点未干的墨，发送键是朱印「寄」。白居易发来：刘十九，炉子生好了／窗外落雨的球场与红泥小火炉／晚来天欲雨，能打一场无？',
-    use='诗人打球系列 · 白居易（二）；约球邀请 / 有人在雨前想起你',
+    style=['古风', '诗人', '短信', '生活瞬间'], tone='亮色', demo=True,
+    concept='一个傍晚的瞬间：球场长椅上侧躺着一部手机，旁边是敞开的球包、刚拿出来的球和几滴雨。屏幕里白居易发来短信：场地拖好了。／一张照片（刚拖完水的球场，围网、球网、刮水器，长椅上敞开的球包里拿出了球）／晚来天欲雨，能打一场无？你回「来。」又补一句「拍子已经在车上了。」输入框里灰色的提示：别回「看情况」。唐朝人的邀约，和今天约球群里的一模一样。',
+    use='雨天约球 / 有人在雨前想起你',
 )
-
 GREY = '#8A857A'
 
 
-def bubble(x, y, w, text, out=False, size=27):
+def bubble(x, y, w, text, out=False, size=24):
     fill, col = ('#176B4D', '#FFF6DA') if out else ('#E9E5DA', '#2B3A3A')
-    tail = (f'<path d="M{x + w - 14} {y + 44} q16 8 26 4 q-14 -6 -14 -22Z" fill="{fill}"/>' if out else
-            f'<path d="M{x + 14} {y + 44} q-16 8 -26 4 q14 -6 14 -22Z" fill="{fill}"/>')
-    return (f'<rect x="{x}" y="{y}" width="{w}" height="62" rx="31" fill="{fill}"/>{tail}'
-            f'<text x="{x + w / 2}" y="{y + 41}" text-anchor="middle" font-family="{SANS}" font-weight="500" font-size="{size}" fill="{col}">{text}</text>')
+    h = 54
+    tail = (f'<path d="M{x + w - 12} {y + h - 8} q14 8 24 4 q-12 -5 -12 -20Z" fill="{fill}"/>' if out else
+            f'<path d="M{x + 12} {y + h - 8} q-14 8 -24 4 q12 -5 12 -20Z" fill="{fill}"/>')
+    return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="27" fill="{fill}"/>{tail}'
+            f'<text x="{x + w / 2}" y="{y + 36}" text-anchor="middle" font-family="{SANS}" font-weight="500" font-size="{size}" fill="{col}">{text}</text>')
 
 
-def photo(x, y, w=500, h=290):
+def photo(x, y, w=440, h=330):
     r = random.Random(267)
-    o = [f'<defs><clipPath id="ph267"><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="28"/></clipPath>'
-         '<linearGradient id="psk267" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A7A8C"/><stop offset=".6" stop-color="#9FBCB4"/><stop offset="1" stop-color="#F0D9A0"/></linearGradient>'
-         '<linearGradient id="pct267" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F8A6E"/><stop offset="1" stop-color="#176B4D"/></linearGradient>'
-         '<linearGradient id="ptb267" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B27843"/><stop offset="1" stop-color="#7A4A2A"/></linearGradient>'
-         '<linearGradient id="pst267" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9B3524"/><stop offset=".5" stop-color="#C9503A"/><stop offset="1" stop-color="#8A2D1E"/></linearGradient>'
-         '<radialGradient id="pgl267"><stop offset="0" stop-color="#FFD98A" stop-opacity=".8"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></radialGradient>'
-         '<filter id="pm267"><feGaussianBlur stdDeviation="6"/></filter></defs>']
+    d = ('<defs><clipPath id="ph267"><rect x="%d" y="%d" width="%d" height="%d" rx="24"/></clipPath>'
+         '<linearGradient id="psk267" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#587F90"/><stop offset=".7" stop-color="#B4C8BE"/><stop offset="1" stop-color="#EBD7A2"/></linearGradient>'
+         '<linearGradient id="pct267" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F8A6E"/><stop offset="1" stop-color="#18704F"/></linearGradient>'
+         '<linearGradient id="pbg267" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6E8F7C"/><stop offset="1" stop-color="#7FA08B"/></linearGradient>'
+         '<linearGradient id="pwd267" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C58E55"/><stop offset="1" stop-color="#9B6A3A"/></linearGradient>'
+         '<pattern id="pfn267" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0 H9 M0 0 V9" stroke="#2D5A47" stroke-width="1.1" opacity=".55"/></pattern>'
+         '<pattern id="pnt267" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 0 H7 M0 0 V7" stroke="#EAF2EC" stroke-width=".8" opacity=".75"/></pattern>'
+         '<radialGradient id="plg267"><stop offset="0" stop-color="#FFF1C4" stop-opacity=".9"/><stop offset="1" stop-color="#FFF1C4" stop-opacity="0"/></radialGradient>'
+         '<filter id="pm267"><feGaussianBlur stdDeviation="5"/></filter></defs>') % (x, y, w, h)
+    X = lambda v: x + v
+    Y = lambda v: y + v
     g = [f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="url(#psk267)"/>',
-         f'<ellipse cx="{x + 150}" cy="{y + 60}" rx="190" ry="34" fill="#3F6C7E" opacity=".85" filter="url(#pm267)"/>',
-         f'<ellipse cx="{x + 370}" cy="{y + 90}" rx="170" ry="28" fill="#4A7788" opacity=".75" filter="url(#pm267)"/>',
-         f'<rect x="{x}" y="{y + 150}" width="{w}" height="{h - 150}" fill="url(#pct267)"/>',
-         f'<g stroke="#E8F4EC" stroke-width="2.5" fill="none" opacity=".8"><path d="M{x + 190} {y + 150} H{x + 330}"/><path d="M{x + 190} {y + 150} L{x + 40} {y + 260} M{x + 330} {y + 150} L{x + 480} {y + 260}"/><path d="M{x + 250} {y + 170} V{y + 232}"/></g>',
-         f'<path d="M{x + 180} {y + 176} H{x + 340}" stroke="#F4F8F0" stroke-width="6" opacity=".75"/>']
-    for gx in (x + 60, x + 440):
-        g.append(f'<circle cx="{gx}" cy="{y + 128}" r="22" fill="url(#pgl267)"/><circle cx="{gx}" cy="{y + 128}" r="2.5" fill="#FFF1C4"/>')
-    g.append(f'<rect x="{x}" y="{y + h - 88}" width="{w}" height="{h - 262}" fill="url(#ptb267)"/><rect x="{x}" y="{y + h - 88}" width="{w}" height="2.5" fill="#D9A06A" opacity=".7"/>')
-    # 小火炉 + 罐
-    sx, sy = x + 120, y + h - 20
-    g.append(f'<circle cx="{sx}" cy="{sy - 30}" r="120" fill="url(#pgl267)"/>'
-             f'<path d="M{sx - 36} {sy} Q{sx - 38} {sy - 44} {sx - 22} {sy - 66} H{sx + 22} Q{sx + 38} {sy - 44} {sx + 36} {sy}Z" fill="url(#pst267)"/>'
-             f'<ellipse cx="{sx}" cy="{sy - 66}" rx="25" ry="5" fill="#2A1008"/>'
-             f'<path d="M{sx - 11} {sy} Q{sx - 11} {sy - 30} {sx} {sy - 34} Q{sx + 11} {sy - 30} {sx + 11} {sy}Z" fill="#FF8A3D"/>'
-             f'<path d="M{sx - 24} {sy - 70} Q{sx - 25} {sy - 98} {sx} {sy - 101} Q{sx + 25} {sy - 98} {sx + 24} {sy - 70}Z" fill="#8A5A3A"/>'
-             f'<ellipse cx="{sx}" cy="{sy - 100}" rx="22" ry="5" fill="#6E4428"/>')
-    for dx, op in ((-8, .55), (6, .45)):
-        g.append(f'<path d="M{sx + dx} {sy - 106} q-9 -14 0 -28 t0 -28" stroke="#FFFFFF" stroke-width="3.5" fill="none" stroke-linecap="round" opacity="{op}"/>')
-    # 盏 + 球
-    cx, cy = x + 250, y + h - 28
-    g.append(f'<ellipse cx="{cx}" cy="{cy}" rx="34" ry="7" fill="#7FA89A"/>')
-    g.append(ball('p267', cx, cy - 6, 17))
-    g.append(f'<path d="M{cx - 34} {cy} Q{cx - 34} {cy + 24} {cx} {cy + 24} Q{cx + 34} {cy + 24} {cx + 34} {cy} Q{cx} {cy + 10} {cx - 34} {cy}Z" fill="#CFE2D4"/>')
-    rain = ''.join(f'<path d="M{rx:.0f} {ry:.0f} l-6 20"/>' for rx, ry in [(r.uniform(x, x + w), r.uniform(y, y + 250)) for _ in range(40)])
-    g.append(f'<g stroke="#FFFFFF" stroke-width="1.3" opacity=".5">{rain}</g>')
-    o.append(f'<g clip-path="url(#ph267)">{"".join(g)}</g>')
-    return ''.join(o)
+         f'<ellipse cx="{X(120)}" cy="{Y(40)}" rx="170" ry="26" fill="#3F6C7E" opacity=".85" filter="url(#pm267)"/>',
+         f'<ellipse cx="{X(340)}" cy="{Y(70)}" rx="150" ry="22" fill="#4C7889" opacity=".7" filter="url(#pm267)"/>']
+    # 围网（防风网）+ 球场灯
+    g.append(f'<rect x="{x}" y="{Y(112)}" width="{w}" height="62" fill="url(#pbg267)"/><rect x="{x}" y="{Y(112)}" width="{w}" height="62" fill="url(#pfn267)"/>'
+             f'<rect x="{x}" y="{Y(112)}" width="{w}" height="3" fill="#E3EEE6" opacity=".7"/>')
+    for lx in (58, 392):
+        g.append(f'<path d="M{X(lx)} {Y(60)} V{Y(112)}" stroke="#5C7A6E" stroke-width="3"/><circle cx="{X(lx)}" cy="{Y(58)}" r="32" fill="url(#plg267)"/><rect x="{X(lx) - 9}" y="{Y(54)}" width="18" height="6" rx="2" fill="#FFF6D6"/>')
+    # 场地：刚拖过水
+    g.append(f'<rect x="{x}" y="{Y(174)}" width="{w}" height="{h - 174}" fill="url(#pct267)"/>')
+    lx_ = lambda yy: 130 - 210 * (yy - 186) / 144
+    rx_ = lambda yy: 310 + 210 * (yy - 186) / 144
+    g.append(f'<g stroke="#EAF4EC" stroke-width="2.2" fill="none" opacity=".85"><path d="M{X(lx_(186))} {Y(186)} H{X(rx_(186))}"/><path d="M{X(lx_(186))} {Y(186)} L{X(lx_(330))} {Y(330)} M{X(rx_(186))} {Y(186)} L{X(rx_(330))} {Y(330)}"/>'
+             f'<path d="M{X(lx_(262))} {Y(262)} H{X(rx_(262))}"/><path d="M{X(220)} {Y(230)} V{Y(262)}"/></g>')
+    for i in range(7):                                                              # 刮水器拖过的一道道痕
+        yy = 250 + i * 12
+        g.append(f'<path d="M{X(0)} {Y(yy + 16)} L{X(210)} {Y(yy)}" stroke="#7FD0A6" stroke-width="1.4" opacity=".25"/>')
+    g.append(f'<path d="M{X(250)} {Y(292)} q40 -16 90 -8 q40 8 60 22 q-70 14 -150 -14Z" fill="#CFE3E8" opacity=".38"/>')   # 还没拖到的积水
+    g.append(f'<path d="M{X(270)} {Y(292)} q30 -8 60 -4" stroke="#FFFFFF" stroke-width="1.6" fill="none" opacity=".6"/>')
+    # 球网
+    nl, nr = lx_(220) - 8, rx_(220) + 8
+    g.append(f'<rect x="{X(nl)}" y="{Y(204)}" width="{nr - nl}" height="24" fill="#1F4538" opacity=".55"/><rect x="{X(nl)}" y="{Y(204)}" width="{nr - nl}" height="24" fill="url(#pnt267)"/>'
+             f'<rect x="{X(nl)}" y="{Y(202)}" width="{nr - nl}" height="4.5" fill="#F4F8F0"/>'
+             f'<rect x="{X(nl) - 3}" y="{Y(198)}" width="6" height="40" fill="#C9D3CC"/><rect x="{X(nr) - 3}" y="{Y(198)}" width="6" height="40" fill="#C9D3CC"/>'
+             f'<path d="M{X(220)} {Y(206)} V{Y(228)}" stroke="#F4F8F0" stroke-width="3"/>')
+    # 刮水器靠在网柱上
+    g.append(f'<path d="M{X(nl) + 3} {Y(206)} L{X(64)} {Y(300)}" stroke="#7A5A3A" stroke-width="5" stroke-linecap="round"/>'
+             f'<rect x="{X(30)}" y="{Y(298)}" width="76" height="8" rx="3" fill="#2E3A36"/><rect x="{X(30)}" y="{Y(305)}" width="76" height="3" fill="#8DA29A"/>')
+    # 长椅 + 敞开的球包 + 球
+    g.append(f'<rect x="{X(230)}" y="{Y(298)}" width="{w - 230}" height="16" fill="url(#pwd267)"/><rect x="{X(230)}" y="{Y(314)}" width="{w - 230}" height="20" fill="#8A5A30"/><path d="M{X(230)} {Y(306)} H{X(w)}" stroke="#6B4325" stroke-width="1.4" opacity=".6"/>')
+    g.append(f'<ellipse cx="{X(330)}" cy="{Y(300)}" rx="84" ry="7" fill="#3A2012" opacity=".35"/>')
+    g.append(f'<g transform="translate({X(388)} {Y(268)}) rotate(14)"><path d="M0 40 V4" stroke="#2E211A" stroke-width="7" stroke-linecap="round"/><ellipse cx="0" cy="-30" rx="26" ry="36" fill="none" stroke="#2E211A" stroke-width="5"/>'
+             + ''.join(f'<path d="M-24 {yy} H24" stroke="#E8DFC8" stroke-width="1" opacity=".8"/>' for yy in range(-52, -6, 9)) + '</g>')
+    g.append(f'<path d="M{X(262)} {Y(300)} Q{X(258)} {Y(262)} {X(284)} {Y(258)} H{X(376)} Q{X(402)} {Y(262)} {X(398)} {Y(300)}Z" fill="#5E8F7A"/>'
+             f'<path d="M{X(262)} {Y(300)} Q{X(258)} {Y(262)} {X(284)} {Y(258)} H{X(376)} Q{X(402)} {Y(262)} {X(398)} {Y(300)}Z" fill="none" stroke="#3F6E5B" stroke-width="2"/>'
+             f'<path d="M{X(278)} {Y(262)} Q{X(330)} {Y(250)} {X(382)} {Y(262)} L{X(378)} {Y(272)} Q{X(330)} {Y(262)} {X(282)} {Y(272)}Z" fill="#1E3F32"/>'
+             f'<path d="M{X(274)} {Y(268)} H{X(386)}" stroke="#D8E6DC" stroke-width="2" stroke-dasharray="3 3" opacity=".8"/>'
+             f'<rect x="{X(300)}" y="{Y(280)}" width="46" height="14" rx="3" fill="#F3E6CC" opacity=".9"/>')
+    g.append(ball('pb1', X(306), Y(258), 12))
+    g.append(ball('pb2', X(332), Y(254), 12))
+    g.append(ball('pb3', X(250), Y(292), 11))                                   # 已经拿出来的一颗，滚在长椅边
+    rain = ''.join(f'<path d="M{rx:.0f} {ry:.0f} l-5 17"/>' for rx, ry in [(r.uniform(x, x + w), r.uniform(y, y + 200)) for _ in range(22)])
+    g.append(f'<g stroke="#FFFFFF" stroke-width="1.2" opacity=".45">{rain}</g>')
+    g.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#000" opacity=".04"/>')
+    return d + f'<g clip-path="url(#ph267)">{"".join(g)}</g>'
 
 
-def seal_sq(cx, cy, s, txt, rot=0, op=.92):
-    return (f'<g transform="rotate({rot} {cx} {cy})" opacity="{op}" filter="url(#rough2)"><rect x="{cx - s / 2}" y="{cy - s / 2}" width="{s}" height="{s}" rx="{s * .08}" fill="#C23A2B"/>'
-            f'<rect x="{cx - s / 2 + s * .07}" y="{cy - s / 2 + s * .07}" width="{s * .86}" height="{s * .86}" rx="{s * .05}" fill="none" stroke="#F6EBD3" stroke-width="{s * .035}" opacity=".7"/>'
-            + ''.join(f'<text x="{cx + dx}" y="{cy + dy}" text-anchor="middle" font-family="{SERIF}" font-weight="900" font-size="{s * (.4 if len(txt) < 3 else .38)}" fill="#F6EBD3">{c}</text>' for c, dx, dy in
-                      zip(txt, *(((0, 0), (-s * .02, s * .34)) if len(txt) == 2 else ((s * .2, s * .2, -s * .2, -s * .2), (-s * .06, s * .32, -s * .06, s * .32)))) ) + '</g>')
+def drop(cx, cy, r):
+    return (f'<ellipse cx="{cx}" cy="{cy}" rx="{r}" ry="{r * 1.12}" fill="#DDEAF0" opacity=".35"/><ellipse cx="{cx}" cy="{cy}" rx="{r}" ry="{r * 1.12}" fill="none" stroke="#FFFFFF" stroke-width="1.2" opacity=".7"/>'
+            f'<ellipse cx="{cx - r * .3}" cy="{cy - r * .35}" rx="{r * .28}" ry="{r * .2}" fill="#FFFFFF" opacity=".9"/>')
 
 
 def svg():
-    sx, sy, sw, sh = 130, 66, 660, 1076
-    PAPER, RED = '#F7ECD4', '#C23A2B'
-    p = ['<defs><linearGradient id="wall267" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F1E1BA"/><stop offset="1" stop-color="#DDBF8A"/></linearGradient>'
-         f'<clipPath id="scr267"><rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" rx="52"/></clipPath>'
-         '<linearGradient id="jd267" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C9E3D2"/><stop offset="1" stop-color="#7FB69A"/></linearGradient>'
-         '<filter id="sh267"><feGaussianBlur stdDeviation="16"/></filter></defs>',
-         '<rect width="1080" height="1350" fill="url(#wall267)"/>',
-         f'<rect x="{sx - 6}" y="{sy + 26}" width="{sw + 12}" height="{sh + 8}" rx="60" fill="#6B4325" opacity=".38" filter="url(#sh267)"/>']
-    # 机身侧键：像卷轴的轴头
-    for yy, hh in ((sy + 230, 70), (sy + 330, 70), (sy + 180, 36)):
-        p.append(f'<rect x="{sx - 24}" y="{yy}" width="10" height="{hh}" rx="4" fill="#B98F5A"/>')
-    p.append(f'<rect x="{sx + sw + 14}" y="{sy + 280}" width="10" height="110" rx="4" fill="#B98F5A"/>')
-    p.append(f'<rect x="{sx - 14}" y="{sy - 14}" width="{sw + 28}" height="{sh + 28}" rx="64" fill="#B98F5A"/>'
-             f'<rect x="{sx - 8}" y="{sy - 8}" width="{sw + 16}" height="{sh + 16}" rx="60" fill="#8A5A3A"/>'
-             f'<rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" rx="52" fill="{PAPER}"/>')
+    r = random.Random(2670)
+    PW, PH = 526, 1120
+    px, py = 150, 56
+    sx, sy, sw, sh = px + 11, py + 11, PW - 22, PH - 22
+    p = ['<defs><linearGradient id="wd267" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#E4C08A"/><stop offset="1" stop-color="#D8B07A"/></linearGradient>'
+         f'<clipPath id="scr267"><rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" rx="54"/></clipPath>'
+         '<linearGradient id="gls267" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+         '<filter id="sh267"><feGaussianBlur stdDeviation="14"/></filter><filter id="sh2267"><feGaussianBlur stdDeviation="5"/></filter></defs>']
+    # 长椅木板
+    p.append('<rect width="1080" height="1350" fill="url(#wd267)"/>')
+    for yy in (330, 700, 1050):
+        p.append(f'<path d="M0 {yy} H1080" stroke="#A9773F" stroke-width="5" opacity=".5"/><path d="M0 {yy + 5} H1080" stroke="#F2D9A8" stroke-width="2" opacity=".5"/>')
+    for _ in range(60):
+        y0 = r.uniform(0, 1190); x0 = r.uniform(-100, 1000); L = r.uniform(120, 420)
+        p.append(f'<path d="M{x0:.0f} {y0:.0f} q{L / 2:.0f} {r.uniform(-5, 5):.1f} {L:.0f} {r.uniform(-4, 4):.1f}" stroke="#B88A52" stroke-width="{r.uniform(.8, 1.8):.1f}" fill="none" opacity="{r.uniform(.15, .35):.2f}"/>')
+    # 球包一角、球拍把手（右下），和落在木板上的雨点
+    p.append('<ellipse cx="900" cy="1090" rx="200" ry="22" fill="#5A3A1E" opacity=".3" filter="url(#sh2267)"/>')
+    p.append('<path d="M1080 930 Q860 920 760 1010 Q730 1100 790 1180 H1080Z" fill="#5E8F7A"/><path d="M1080 930 Q860 920 760 1010 Q730 1100 790 1180 H1080Z" fill="none" stroke="#3F6E5B" stroke-width="4"/>'
+             '<path d="M780 1040 Q900 1020 1080 1040" stroke="#D8E6DC" stroke-width="3" stroke-dasharray="6 5" opacity=".85" fill="none"/>'
+             '<path d="M770 1100 Q760 1060 800 1056 H1080 V1140 H800Z" fill="#4E7F6A" opacity=".6"/>'
+             '<rect x="840" y="1070" width="86" height="30" rx="5" fill="#F3E6CC" opacity=".92"/><text x="883" y="1091" text-anchor="middle" font-family="' + SANS + '" font-weight="700" font-size="16" letter-spacing="3" fill="#176B4D">南伴</text>')
+    p.append('<path d="M900 936 Q960 860 1030 934" fill="none" stroke="#2F5A49" stroke-width="16" stroke-linecap="round"/><path d="M900 936 Q960 872 1030 934" fill="none" stroke="#6FA38C" stroke-width="5" stroke-linecap="round" opacity=".7"/>'
+             '<path d="M790 1010 Q860 990 1080 996" fill="none" stroke="#2F5A49" stroke-width="3" opacity=".8"/>'
+             '<rect x="792" y="1062" width="150" height="110" rx="16" fill="#4E7F6A" stroke="#3F6E5B" stroke-width="3"/><path d="M792 1090 H942" stroke="#3F6E5B" stroke-width="2.5"/>'
+             '<path d="M800 1004 Q900 984 1060 1002" fill="none" stroke="#1E3F32" stroke-width="7" stroke-linecap="round"/>'
+             '<path d="M1000 1000 l16 22" stroke="#D8E6DC" stroke-width="3.5" stroke-linecap="round"/><circle cx="1019" cy="1027" r="5" fill="#D8E6DC"/>')
+    p.append(ball('bg267', 760, 1098, 30))
+    p.append('<ellipse cx="768" cy="1124" rx="30" ry="6" fill="#5A3A1E" opacity=".35"/>')
+    for _ in range(26):
+        x0, y0 = r.uniform(30, 1060), r.uniform(20, 1190)
+        if px - 20 < x0 < px + PW + 30 and py - 20 < y0 < py + PH + 30: continue
+        rr = r.uniform(3, 8)
+        p.append(f'<ellipse cx="{x0:.0f}" cy="{y0:.0f}" rx="{rr * 1.2:.1f}" ry="{rr:.1f}" fill="#A9773F" opacity=".38"/><ellipse cx="{x0 - rr * .3:.0f}" cy="{y0 - rr * .3:.0f}" rx="{rr * .35:.1f}" ry="{rr * .2:.1f}" fill="#FFF2D6" opacity=".75"/>')
+    # 手机（略斜放）
+    cxp, cyp = px + PW / 2, py + PH / 2
+    ph = [f'<rect x="{px + 8}" y="{py + 22}" width="{PW}" height="{PH}" rx="72" fill="#4A2E14" opacity=".45" filter="url(#sh267)"/>']
+    for yy, hh in ((py + 190, 44), (py + 250, 70), (py + 336, 70)):
+        ph.append(f'<rect x="{px - 5}" y="{yy}" width="6" height="{hh}" rx="3" fill="#1A2A22"/>')
+    ph.append(f'<rect x="{px + PW - 1}" y="{py + 290}" width="6" height="100" rx="3" fill="#1A2A22"/>')
+    ph.append(f'<rect x="{px}" y="{py}" width="{PW}" height="{PH}" rx="66" fill="#1C2D25"/><rect x="{px + 2}" y="{py + 2}" width="{PW - 4}" height="{PH - 4}" rx="64" fill="none" stroke="#3E5A4C" stroke-width="2"/>'
+              f'<rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" rx="54" fill="#FBF8F1"/>')
     s = []
-    # 朱丝栏
-    s.append(''.join(f'<path d="M{sx + 38 + i * 56} {sy + 215} V{sy + sh - 110}" stroke="{RED}" stroke-width="1.4" opacity=".16"/>' for i in range(12)))
-    # 版框
-    s.append(f'<rect x="{sx + 14}" y="{sy + 14}" width="{sw - 28}" height="{sh - 28}" rx="40" fill="none" stroke="{RED}" stroke-width="2.4" opacity=".65"/>'
-             f'<rect x="{sx + 22}" y="{sy + 22}" width="{sw - 44}" height="{sh - 44}" rx="34" fill="none" stroke="{RED}" stroke-width="1" opacity=".4"/>')
-    # 笺头 = 状态栏
-    s.append(f'<text x="{sx + 62}" y="{sy + 66}" font-family="{SERIF}" font-weight="900" font-size="26" fill="#2B3A3A">酉时三刻</text>')
-    s.append(f'<rect x="{sx + sw / 2 - 58}" y="{sy + 34}" width="116" height="38" rx="19" fill="url(#jd267)" stroke="#6FA088" stroke-width="2"/><circle cx="{sx + sw / 2 + 34}" cy="{sy + 53}" r="7" fill="#2E5E4A"/>'
-             f'<path d="M{sx + sw / 2 - 36} {sy + 44} q14 -4 26 0" stroke="#fff" stroke-width="3" fill="none" opacity=".7" stroke-linecap="round"/>')
-    s.append(f'<text x="{sx + sw - 196}" y="{sy + 64}" text-anchor="end" font-family="{SANS}" font-weight="600" font-size="19" fill="#2B3A3A">驿站</text>'
-             + ''.join(f'<rect x="{sx + sw - 188 + i * 9}" y="{sy + 64 - 7 - i * 4}" width="5" height="{7 + i * 4}" rx="1.5" fill="#2B3A3A"/>' for i in range(4)))
-    s.append(f'<rect x="{sx + sw - 138}" y="{sy + 47}" width="58" height="22" rx="5" fill="#2B2B2B"/><rect x="{sx + sw - 134}" y="{sy + 51}" width="34" height="14" rx="3" fill="#D6A84A"/>'
-             f'<text x="{sx + sw - 90}" y="{sy + 64}" text-anchor="middle" font-family="{SERIF}" font-weight="900" font-size="12" fill="#D6A84A">墨</text>')
-    # 抬头：朱印 + 手书
-    s.append(f'<text x="{sx + 56}" y="{sy + 160}" font-family="{SANS}" font-weight="300" font-size="54" fill="#176B4D">‹</text>')
-    s.append(seal_sq(sx + sw / 2 - 118, sy + 128, 58, '乐天', 0))
-    s.append(f'<text x="{sx + sw / 2 - 76}" y="{sy + 126}" font-family="{SERIF}" font-weight="900" font-size="34" fill="#2B3A3A">白居易 手书</text>')
-    s.append(f'<text x="{sx + sw / 2 - 76}" y="{sy + 156}" font-family="{SANS}" font-weight="500" font-size="18" letter-spacing="3" fill="#8A7A5A">乐天 · 致刘十九</text>')
-    s.append(f'<path d="M{sx + 40} {sy + 190} H{sx + sw - 40}" stroke="{RED}" stroke-width="2.4" opacity=".65"/><path d="M{sx + 40} {sy + 197} H{sx + sw - 40}" stroke="{RED}" stroke-width="1" opacity=".45"/>'
-             f'<path d="M{sx + sw / 2} {sy + 184} l9 9 l-9 9 l-9 -9Z" fill="{PAPER}" stroke="{RED}" stroke-width="2"/>')
-    s.append(f'<text x="{sx + sw / 2}" y="{sy + 232}" text-anchor="middle" font-family="{SERIF}" font-weight="600" font-size="20" letter-spacing="6" fill="#8A7A5A">今日 · 傍晚</text>')
-    lx = sx + 44
-    def slip(x, y, w, text, size=27):
-        return (f'<rect x="{x}" y="{y}" width="{w}" height="62" rx="12" fill="#F1E0BA" stroke="#C9A66B" stroke-width="1.6"/>'
-                f'<rect x="{x + 5}" y="{y + 5}" width="{w - 10}" height="52" rx="8" fill="none" stroke="#C9A66B" stroke-width=".8" opacity=".7"/>'
-                f'<text x="{x + w / 2}" y="{y + 41}" text-anchor="middle" font-family="{SERIF}" font-weight="600" font-size="{size}" fill="#2B3A3A">{text}</text>')
-    s.append(slip(lx, sy + 256, 340, '刘十九，炉子生好了。'))
-    py = sy + 346
-    s.append(photo(lx, py))
-    for cxn, cyn, dx, dy in ((lx, py, 1, 1), (lx + 500, py, -1, 1), (lx, py + 290, 1, -1), (lx + 500, py + 290, -1, -1)):   # 相角
-        s.append(f'<path d="M{cxn} {cyn + dy * 34} L{cxn} {cyn} L{cxn + dx * 34} {cyn}Z" fill="#8A5A3A" opacity=".92"/>')
-    s.append(f'<text x="{lx + 2}" y="{py + 290 + 30}" font-family="{SERIF}" font-weight="500" font-size="18" letter-spacing="4" fill="#8A7A5A">炉边小景 · 酉初</text>')
-    # 邮票 + 邮戳
-    stx, sty = lx + 530, py + 26
-    s.append(f'<g transform="rotate(5 {stx + 44} {sty + 54})"><rect x="{stx}" y="{sty}" width="88" height="108" fill="#FBF3DF" stroke="#C9A66B" stroke-width="1.5" stroke-dasharray="5 4"/>'
-             f'<rect x="{stx + 8}" y="{sty + 8}" width="72" height="80" fill="#176B4D"/>'
-             f'<circle cx="{stx + 44}" cy="{sty + 44}" r="19" fill="#C6EA3D"/><path d="M{stx + 28} {sty + 34} q16 10 0 20 M{stx + 60} {sty + 34} q-16 10 0 20" stroke="#fff" stroke-width="2" fill="none" opacity=".9"/>'
-             f'<text x="{stx + 44}" y="{sty + 102}" text-anchor="middle" font-family="{SERIF}" font-weight="900" font-size="14" fill="#8A5A3A">南伴 壹局</text></g>')
-    pcx, pcy, pr = stx + 6, sty + 118, 44
-    s.append(f'<g transform="rotate(-14 {pcx} {pcy})" opacity=".78" fill="none" stroke="#3A4A5A" stroke-width="2.4"><circle cx="{pcx}" cy="{pcy}" r="{pr}"/><circle cx="{pcx}" cy="{pcy}" r="{pr - 7}" stroke-width="1"/>'
-             f'<path id="pm267" d="M{pcx - pr + 12} {pcy} A{pr - 12} {pr - 12} 0 1 1 {pcx + pr - 12} {pcy} A{pr - 12} {pr - 12} 0 1 1 {pcx - pr + 12} {pcy}" stroke="none"/>'
-             f'<text font-family="{SERIF}" font-weight="900" font-size="13" fill="#3A4A5A" stroke="none" letter-spacing="2"><textPath href="#pm267" startOffset="0">驿 · 长安 · 墨尔本 ·</textPath></text>'
-             f'<text x="{pcx}" y="{pcy + 6}" text-anchor="middle" font-family="{SANS}" font-weight="800" font-size="17" fill="#3A4A5A" stroke="none">17:47</text>'
-             f"</g>")
-    s.append(slip(lx, sy + 706, 420, '晚来天欲雨，能打一场无？'))
-    ox = sx + sw - 44 - 100
-    s.append(f'<rect x="{ox}" y="{sy + 796}" width="100" height="62" rx="31" fill="#176B4D"/><path d="M{ox + 86} {sy + 840} q18 6 26 -2 q-12 -2 -14 -18Z" fill="#176B4D"/>'
-             f'<text x="{ox + 50}" y="{sy + 838}" text-anchor="middle" font-family="{SERIF}" font-weight="900" font-size="32" fill="#FFF6DA">来。</text>')
-    s.append(seal_sq(ox + 104, sy + 866, 58, '已阅', rot=-9))       # 朱印盖在回信上
-    s.append(f'<text x="{ox + 100}" y="{sy + 916}" text-anchor="end" font-family="{SERIF}" font-weight="500" font-size="18" letter-spacing="3" fill="#8A7A5A">已读 · 酉时三刻</text>')
-    # 正在输入：三点未干的墨
-    s.append(f'<rect x="{lx}" y="{sy + 910}" width="112" height="56" rx="12" fill="#F1E0BA" stroke="#C9A66B" stroke-width="1.6"/>'
-             f'<circle cx="{lx + 30}" cy="{sy + 938}" r="8" fill="#2B2B2B" opacity=".85"/><circle cx="{lx + 58}" cy="{sy + 938}" r="6.5" fill="#2B2B2B" opacity=".6"/>'
-             f'<path d="M{lx + 82} {sy + 931} q9 0 9 8 q0 10 -9 10 q-9 0 -9 -10 q0 -8 9 -8Z" fill="#2B2B2B" opacity=".35"/><path d="M{lx + 82} {sy + 949} v10" stroke="#2B2B2B" stroke-width="2.4" opacity=".3" stroke-linecap="round"/>')
-    # 回信栏：提笔 + 寄
-    s.append(f'<path d="M{sx + 40} {sy + sh - 104} H{sx + sw - 40}" stroke="{RED}" stroke-width="2" opacity=".55"/>')
-    s.append(f'<rect x="{sx + 56}" y="{sy + sh - 86}" width="{sw - 170}" height="54" rx="12" fill="none" stroke="#C9A66B" stroke-width="1.8"/>')
-    s.append(f'<text x="{sx + 84}" y="{sy + sh - 51}" font-family="{SERIF}" font-weight="500" font-size="22" letter-spacing="3" fill="#B7A98A">提笔回信……</text>')
-    s.append(seal_sq(sx + sw - 76, sy + sh - 60, 56, '寄', rot=3).replace('x="{', 'x="'))
-    p.append(f'<g clip-path="url(#scr267)">{"".join(s)}</g>')
-    p.append(f'<rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" rx="52" fill="none" stroke="#8A5A3A" stroke-width="2" opacity=".5"/>')
-    p.append(vtext('晚来天欲雨', 1006, 130, 58, DAI, 1.12, 700))
-    p.append(vtext('能打一场无', 926, 130, 58, DAI, 1.12, 700))
-    p.append(seal(966, 560, 40, '南伴'))
-    p.append('<rect y="1196" width="1080" height="154" fill="#0B3B2A"/>')
-    footer(p, '有人在雨前想起你。', '诗人打球 · 拾贰 / 白居易《问刘十九》', 'A LETTER FROM THE TANG DYNASTY, DELIVERED.')
-    p.append(grain(.12, True))
+    cx = sx + sw / 2
+    s.append(f'<text x="{sx + 44}" y="{sy + 50}" font-family="{SANS}" font-weight="700" font-size="22" fill="#2B3A3A">17:47</text>')
+    s.append(f'<rect x="{cx - 54}" y="{sy + 16}" width="108" height="32" rx="16" fill="#1C2D25"/>')
+    s.append(f'<text x="{sx + sw - 104}" y="{sy + 47}" text-anchor="end" font-family="{SANS}" font-weight="600" font-size="17" fill="#2B3A3A">驿站 5G</text>')
+    s.append(f'<rect x="{sx + sw - 92}" y="{sy + 29}" width="40" height="19" rx="5" fill="none" stroke="#2B3A3A" stroke-width="1.8"/><rect x="{sx + sw - 89}" y="{sy + 32}" width="25" height="13" rx="3" fill="#C6EA3D"/><rect x="{sx + sw - 50}" y="{sy + 36}" width="3.5" height="7" rx="1.7" fill="#2B3A3A"/>')
+    s.append(f'<text x="{sx + 34}" y="{sy + 128}" font-family="{SANS}" font-weight="300" font-size="50" fill="#176B4D">‹</text>')
+    s.append(f'<circle cx="{cx}" cy="{sy + 100}" r="29" fill="#C23A2B"/><text x="{cx}" y="{sy + 113}" text-anchor="middle" font-family="{SERIF}" font-weight="900" font-size="33" fill="#F6EBD3">白</text>')
+    s.append(f'<text x="{cx}" y="{sy + 152}" text-anchor="middle" font-family="{SANS}" font-weight="600" font-size="20" fill="#2B3A3A">白居易 ›</text>')
+    s.append(f'<path d="M{sx} {sy + 176} H{sx + sw}" stroke="#E4DFD2" stroke-width="2"/>')
+    s.append(f'<text x="{cx}" y="{sy + 212}" text-anchor="middle" font-family="{SANS}" font-weight="500" font-size="17" fill="{GREY}">今天 17:47</text>')
+    lx = sx + 28
+    s.append(bubble(lx, sy + 232, 226, '场地拖好了。'))
+    s.append(photo(lx, sy + 306))
+    s.append(bubble(lx, sy + 660, 372, '晚来天欲雨，能打一场无？'))
+    rx0 = sx + sw - 28
+    s.append(bubble(rx0 - 84, sy + 738, 84, '来。', out=True, size=26))
+    s.append(bubble(rx0 - 272, sy + 802, 272, '拍子已经在车上了。', out=True))
+    s.append(f'<text x="{rx0}" y="{sy + 884}" text-anchor="end" font-family="{SANS}" font-weight="500" font-size="16" fill="{GREY}">已读 17:48</text>')
+    s.append(f'<rect x="{lx}" y="{sy + 908}" width="92" height="46" rx="23" fill="#E9E5DA"/>' + ''.join(f'<circle cx="{lx + 28 + i * 18}" cy="{sy + 931}" r="5.6" fill="#A9A396" opacity="{.5 + .25 * i}"/>' for i in range(3)))
+    s.append(f'<path d="M{sx} {sy + sh - 98} H{sx + sw}" stroke="#E4DFD2" stroke-width="2"/>')
+    s.append(f'<circle cx="{sx + 40}" cy="{sy + sh - 62}" r="18" fill="#E9E5DA"/><path d="M{sx + 40} {sy + sh - 71} V{sy + sh - 53} M{sx + 31} {sy + sh - 62} H{sx + 49}" stroke="#8A857A" stroke-width="2.6" stroke-linecap="round"/>')
+    s.append(f'<rect x="{sx + 72}" y="{sy + sh - 88}" width="{sw - 150}" height="50" rx="25" fill="none" stroke="#D6D0C0" stroke-width="2"/>')
+    s.append(f'<text x="{sx + 96}" y="{sy + sh - 56}" font-family="{SANS}" font-size="19" fill="#A9A396">别回“看情况”</text>')
+    s.append(f'<circle cx="{sx + sw - 44}" cy="{sy + sh - 62}" r="21" fill="#176B4D"/><path d="M{sx + sw - 44} {sy + sh - 52} V{sy + sh - 72} M{sx + sw - 52} {sy + sh - 63} L{sx + sw - 44} {sy + sh - 72} L{sx + sw - 36} {sy + sh - 63}" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>')
+    s.append(f'<rect x="{cx - 66}" y="{sy + sh - 18}" width="132" height="5" rx="2.5" fill="#2B3A3A" opacity=".85"/>')
+    s.append(f'<rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" fill="url(#gls267)"/>')            # 玻璃反光
+    for dx, dy, rr in ((60, 330, 7), (420, 90, 5), (452, 160, 8), (330, 520, 5), (470, 700, 6), (90, 980, 5), (400, 1040, 7)):   # 屏幕上的雨滴
+        s.append(drop(sx + dx, sy + dy, rr))
+    ph.append(f'<g clip-path="url(#scr267)">{"".join(s)}</g>')
+    p.append(f'<g transform="rotate(-2.5 {cxp} {cyp})">{"".join(ph)}</g>')
+    # 竖排诗
+    p.append(vtext('晚来天欲雨', 960, 150, 78, DAI, 1.12, 700))
+    p.append(vtext('能打一场无', 866, 150, 78, DAI, 1.12, 700))
+    p.append(seal(913, 700, 44, '南伴'))
+    p.append('<rect y="1210" width="1080" height="140" fill="#0B3B2A"/>')
+    footer(p, '有人在雨前想起你。', '唐 · 白居易《问刘十九》', '', y=1266)
+    p.append(grain(.1, True))
     return page(''.join(p))
