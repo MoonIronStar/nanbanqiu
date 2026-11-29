@@ -22,7 +22,7 @@ function openContact(){openSheet(`<div class="sh-t">联系我们</div>
   <a href="mailto:hello@nanbanqiu.app?subject=${encodeURIComponent('南伴球反馈')}"><span style="font-size:22px">💬</span><span><b>建议与反馈</b><small>功能建议、Bug、球场信息更正 · hello@nanbanqiu.app</small></span></a>
   <a href="mailto:club@nanbanqiu.app?subject=${encodeURIComponent('Club 合作')}"><span style="font-size:22px">🏟</span><span><b>Club / 球场合作</b><small>场地优惠、活动合作 · club@nanbanqiu.app</small></span></a></div>
   <p class="fine">写明对方昵称、球局时间和经过</p>`)}
-function openCommunity(){openSheet(`<div class="center"><div class="bigic" style="background:#E7F7EC;color:#07C160"><svg><use href="#i-wx"/></svg></div><div class="sh-t">加南伴球小助手，进球友群</div><p class="sh-s">长按识别二维码，备注「南伴球」，拉你进群</p><div class="qr" id="cqr"></div></div>`);qr($('#cqr'),'https://nanbanqiu.app/'+CITY.slug+'/community')}
+function openCommunity(){openSheet(`<div class="center"><div class="bigic" style="background:#E7F7EC;color:#07C160"><svg><use href="#i-wx"/></svg></div><div class="sh-t">加南伴球小助手，进球友群</div><p class="sh-s">长按识别二维码，备注「南伴球」，拉你进群</p><div class="qr" id="cqr"></div></div>`);qr($('#cqr'),shareURL('https://nanbanqiu.app/'+CITY.slug+'/community'))}
 function qr(el,text){if(!el)return;el.innerHTML='';if(window.QRCode)new QRCode(el,{text,width:156,height:156,colorDark:'#1B2620',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});else el.innerHTML=`<div style="color:#1B2620;width:100%;height:100%">${qrSVG(text)}</div>`}
 
 /* 位置 */
@@ -126,7 +126,7 @@ const ogLHTML=c=>`<div class="ogL"><div class="l"><svg viewBox="0 0 100 100"><us
 // 分享球局：「发到微信群」= 系统分享面板 → 选「微信」→「发送给朋友」，对方收到的是链接卡片（标题 / 描述 / 缩略图来自服务端 og 标签，预览图就是它的样子）；
 // 微信里打开时没有系统面板，改成提示点右上角 ···；没有系统分享（电脑等）才退回复制文案
 function setOg(c){const m=(p,v)=>{let e=document.querySelector(`meta[property="${p}"]`);if(!e){e=document.createElement('meta');e.setAttribute('property',p);document.head.appendChild(e)}e.setAttribute('content',v)};
-  m('og:title',ogTitle(c));m('og:description',ogDesc(c));m('og:url','https://nanbanqiu.app/g/'+c.share_code)}
+  m('og:title',ogTitle(c));m('og:description',ogDesc(c));m('og:url',nbqLinkFor('https://nanbanqiu.app/g/'+c.share_code,location.hostname))}
 function wxShare(id){const c=api.get(id);setOg(c);
   if(ENV==='wechat'){closeSheet();openWxShareGuide();return}
   const fb=()=>copy(shareText(c),'已复制，去微信群粘贴');

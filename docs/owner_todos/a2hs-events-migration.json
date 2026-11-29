@@ -1,0 +1,1 @@
+{"seq":50,"id":"a2hs-events-migration","title":"两库执行 20261203_a2hs_events.sql（事件字典加 a2hs_suppressed / a2hs_ask，漏斗多两行旁支；Actions → staging-migrate：先 staging 再 production，之后跑 db-parity，才合并 #825）","blocks":"PR D（#808，#825）","verify":{"kind":"migration","file":"20261203_a2hs_events.sql"}}

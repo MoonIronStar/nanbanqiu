@@ -1,0 +1,1 @@
+{"seq":39,"id":"release-branch-cutover","title":"三天一版 P5（#717、ADR 0016 修订 2 第 21–22 条）：评估后再定——P1–P4 完成后用 2–3 次真实发版看「开关 + Cloudflare 回滚 + 暂停标记」够不够；够用则不切；不够才由所有者决定是否把 Cloudflare 生产分支改指 release（单向门）。不催办；做完在对话里说一声，AI 记回执","blocks":"ADR 0016 修订 1 的 P5/P6"}

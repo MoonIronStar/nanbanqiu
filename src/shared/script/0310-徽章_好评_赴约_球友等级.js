@@ -137,7 +137,7 @@ function lvShow(uid){const r=LVREC[uid],j=JOURNEY[r.lv],s=stats(uid),nx=JOURNEY[
     <div class="bfx-m">已经有 ${s.kudosFrom} 位球友给你留下过好评</div>${nx?`<div class="bfx-nx">下一级「${nx.n}」：${esc(s.hint.replace(/，就能升到.*$/,''))}</div>`:''}
     <div class="bfx-b"><button class="bfx-s" data-bfx="close">收下了</button></div></div></div>`);requestAnimationFrame(()=>{const x=document.getElementById('bdgFx');x&&x.classList.add('on')})}
 const _grAuto=bdgAuto;bdgAuto=function(){if(!ME)return;if(bdgPending().filter(c=>!BDG_SHOWN.has(ME.id+'|'+c)).length)return _grAuto();const r=LVREC[ME.id];if(!r||r.seen||bdgBusy())return;
-  clearTimeout(bdgAuto.lt);bdgAuto.lt=setTimeout(()=>{if(!bdgBusy()&&LVREC[ME.id]&&!LVREC[ME.id].seen)lvShow(ME.id)},800)};
+  clearTimeout(bdgAuto.lt);bdgAuto.lt=setTimeout(()=>{if(ME&&!bdgBusy()&&LVREC[ME.id]&&!LVREC[ME.id].seen)lvShow(ME.id)},800)};
 
 // ---------- 通知 ----------
 const _grRcTick=rcTick;rcTick=function(){const due=RCQ.filter(x=>x.kind==='levelup'&&x.at<=Date.now());due.forEach(x=>{RCQ.splice(RCQ.indexOf(x),1);const n={id:++NID,user_id:x.uid,kind:'levelup',game_id:null,from:x.uid,lv:+x.from,at:Date.now(),read:false};NOTIFS.unshift(n);

@@ -74,7 +74,7 @@ const _admLogin=doLogin;doLogin=function(e){const sel=document.getElementById('d
  * 真实环境：城市页读 admin_city_overview()、city_checklist()；改状态 admin_city_status()；导出名单 admin_city_waitlist()；标记已通知 admin_city_waitlist_done()。
  * 顶部城市筛选：两个以上城市试运行 / 正式后才出现；真实环境各页面的接口带 ?city=（统计函数的 p_city）。演示数据只有墨尔本。 */
 var CITY_ADM=[
- {key:'melb',zh:'墨尔本',slug:'melbourne',status:'on',beta:'2026-09-01',community:'https://nanbanqiu.app/community',wl:0,wlp:0},
+ {key:'melb',zh:'墨尔本',slug:'melbourne',status:'on',beta:'2026-09-01',community:'https://www.nanbanqiu.app/community',wl:0,wlp:0},
  {key:'syd',zh:'悉尼',slug:'sydney',status:'off',wl:37,wlp:37},
  {key:'bne',zh:'布里斯班',slug:'brisbane',status:'off',wl:12,wlp:12},
  {key:'per',zh:'珀斯',slug:'perth',status:'off',wl:9,wlp:9},

@@ -1,0 +1,1 @@
+{"seq":62,"id":"sb-topics-v2-migration","title":"两库执行 20261202_sb_topics_v2.sql（场边话题新版 26 个；先测试库再正式库；跑前在库里查 select id,title from sb_topics where kind='user' and merged_into is null，有和新话题名同名的先告诉 AI）（Actions → staging-migrate → Run workflow：target=production、ref=sb-topics-v2；之后跑 db-parity，再合并 PR #770）","blocks":"PR #770（场边话题新版）"}

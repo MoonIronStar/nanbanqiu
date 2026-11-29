@@ -1,0 +1,1 @@
+{"seq":8,"id":"off-switches-migration","title":"两库执行 20261125_off_switches.sql","verify":{"kind":"migration","file":"20261125_off_switches.sql"}}
