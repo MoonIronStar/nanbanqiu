@@ -6,6 +6,7 @@
 // 路径通配按 GitHub 规则近似：** 匹配含 / 的任意字符，* 不含 /；! 只排除它前面的规则（所以排除放最后）。
 // 背景见 开发规矩.md §4「CI 路径规则」。
 import fs from 'fs'; import path from 'path'; import { spawnSync } from 'child_process'; import { fileURLToPath } from 'url';
+import os from 'os'; import { cleanGitEnv } from '../lib/git_env.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = process.env.NBQ_CI_ROOT || path.join(HERE, '..', '..');
 const WF = path.join(ROOT, '.github', 'workflows');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 900))) };
@@ -140,5 +141,18 @@ T('闸门 / 合并 / 复用都不把「重拍截图基准」的运行当成测�
   T('collab-board.yml：workflow_run 只认 tests', /workflow_run:\s*\n\s*workflows: \[tests\]\s/.test(cb) && !/workflows: \[[^\]]*tests-fast/.test(cb));
   T('collab-board.yml：草稿 PR 的 synchronize 在 board 任务的 if 里跳过', /board:[\s\S]*?if:[^\n]*github\.event_name != 'pull_request_target' \|\| github\.event\.action != 'synchronize' \|\| github\.event\.pull_request\.draft == false/.test(cb));
   T('collab-board.yml：转 Ready / 转草稿 / 开 / 关 仍会触发（草稿过滤只针对 synchronize）', /pull_request_target:\s*\n\s*types: \[[^\]]*ready_for_review[^\]]*converted_to_draft[^\]]*closed[^\]]*\]/.test(cb)); }
+
+// 11-29：gate.sh 认不出提交号（合并后还没 git fetch）时三项全「不适用」、退出 0 = 假绿；合并提交的 diff-tree 默认没有输出，同样被当成「没改东西」。真跑一遍脚本（临时仓库 + 查不到任何运行记录的假 gh）
+{ const d = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-gate-')), repo = path.join(d, 'r'), bin = path.join(d, 'bin'); fs.mkdirSync(repo); fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const env = { ...cleanGitEnv(), PATH: bin + path.delimiter + process.env.PATH };
+  const git = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.hooksPath=/dev/null', ...a], { cwd: repo, env, encoding: 'utf8' }).stdout.trim();
+  const commit = f => { fs.writeFileSync(path.join(repo, f), f); git('add', '-A'); git('commit', '-qm', f); return git('rev-parse', 'HEAD') };
+  git('init', '-q'); git('checkout', '-qb', 'main'); const doc = commit('a.md'); git('checkout', '-qb', 's'); commit('x.js'); git('checkout', '-q', 'main'); commit('b.md'); git('merge', '-q', '--no-ff', '--no-edit', 's');
+  const gate = ref => spawnSync('bash', [path.join(ROOT, 'tools', 'gate.sh'), ref], { cwd: repo, env, encoding: 'utf8' });
+  const u = gate('0123abc'); T('gate.sh：认不出的提交号 → 不放行，也不显示「不适用」', u.status === 1 && /认不出提交/.test(u.stdout) && !u.stdout.includes('⚪'), [u.status, u.stdout]);
+  const m = gate('HEAD'); T('gate.sh：合并提交带进了脚本、没有运行记录 → 没过', m.status === 1 && /❌ tests：/.test(m.stdout), [m.status, m.stdout]);
+  const c = gate(doc); T('gate.sh：只改文档的提交仍是「不适用」、放行（对照）', c.status === 0 && /⚪ tests：不适用/.test(c.stdout), [c.status, c.stdout]);
+  fs.rmSync(d, { recursive: true, force: true }) }
 
 console.log(`\nci_paths: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
