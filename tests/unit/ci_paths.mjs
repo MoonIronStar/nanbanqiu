@@ -91,7 +91,7 @@ T('tests.yml 的 pull_request.paths 和 push.paths 完全一致（否则有的�
 { const PRF = pushPaths('tests-fast.yml', 'pull_request'), fy = (() => { try { return fs.readFileSync(path.join(WF, 'tests-fast.yml'), 'utf8') } catch { return '' } })();
   T('tests-fast.yml：pull_request.paths 和 push.paths 完全一致', !!PRF && JSON.stringify(PRF) === JSON.stringify(FAST), { PRF });
   T('tests-fast.yml：push 只认 main（分支推送不再各烧一次）', /\n  push:\n    branches: \[main\]\n/.test(fy));
-  T('tests-fast.yml：草稿 PR 不开机器、标题带「未测：草稿」、PR 测最新提交本身', fy.includes("github.event.pull_request.draft && '未测：草稿") && /needs\.reuse\.outputs\.hit != '1' && !\(github\.event_name == 'pull_request' && github\.event\.pull_request\.draft\)/.test(fy) && fy.includes('github.event.pull_request.head.sha')); }
+  T('tests-fast.yml：草稿 PR 不开机器、标题带「未测：草稿」、PR 测最新提交本身', fy.includes("github.event.pull_request.draft && '未测：草稿") && /needs\.reuse\.outputs\.hit != '1' && !\(github\.event_name == 'pull_request' && github\.event\.pull_request\.draft\)/.test(fy) && /scope:[^\n]*\n\s+if: github\.event_name == 'pull_request'/.test(fy) && fy.includes('github.event.pull_request.head.sha')); }
 const rd = f => { try { return fs.readFileSync(f, 'utf8') } catch { return '' } };
 const reuse = rd(path.join(ROOT, 'tools', 'ci_reuse.sh')), merge = rd(path.join(ROOT, 'tools', 'pr_merge.sh')), tests = rd(path.join(WF, 'tests.yml')), fastY = rd(path.join(WF, 'tests-fast.yml'));
 // 11-05：「没有运行记录」时 jq 输出「null  null」而不是「null」；用 = null 判断就永远不会自动触发 tests-fast（PR #43 合并时撞上）
@@ -101,7 +101,7 @@ T('pr_merge.sh：判断「没有运行记录」用 null* 前缀匹配，不用 =
   T('pr_merge.sh 的判断：「null  null」「null」「」都算没有记录；「completed success 123」不算', cond('null  null') === 'yes' && cond('null') === 'yes' && cond('') === 'yes' && cond('completed success 123') === 'no' && cond('in_progress  123') === 'no') }
 T('复用按提交号（head_sha）或「内容 tree 完全相同」查，只认通过的运行，不认重拍截图基准的运行（ADR 0010）', reuse.includes('head_sha=$1') && reuse.includes('find_id "$SHA"') && reuse.includes('.commit.tree.sha') && reuse.includes('conclusion==\\"success\\"') && reuse.includes('visual-baseline'));
 const testIfGate = /needs: \[reuse, gate, scope\]\n\s+if: \$\{\{ !cancelled\(\) && needs.reuse.outputs.hit != '1' && !\(github.event_name == 'pull_request' && github.event.pull_request.draft\) && needs.gate.outputs.skip != '1' && needs.scope.outputs.lite != '1' \}\}/;
-const testIf = /needs: reuse\n\s+if: \$\{\{ !cancelled\(\) && needs.reuse.outputs.hit != '1'( && !\(github.event_name == 'pull_request' && github.event.pull_request.draft\))? \}\}/;
+const testIf = /needs: \[reuse, scope\]\n\s+if: \$\{\{ !cancelled\(\) && needs.reuse.outputs.hit != '1' && !\(github.event_name == 'pull_request' && github.event.pull_request.draft\) && needs.scope.outputs.posters != '1' \}\}/;
 T('两个工作流都只在「推到 main」时开复用检查；没检查 / 检查出错照常测试，只有命中才跳过', /reuse:[^\n]*\n\s+if: github.event_name == 'push'\n/.test(tests) && /reuse:[^\n]*\n\s+if: github.ref == 'refs\/heads\/main' && github.event_name == 'push'\n/.test(fastY)
   && testIfGate.test(tests) && testIf.test(fastY));
 // 11-12（#214 阶段 1f）：夜间全量——只有 schedule 才查 gate；main 还是上次夜间全量通过的提交才跳过；查不到一律照常测（宁可多跑不漏测）
@@ -117,7 +117,16 @@ T('夜间全量 gate：只在 schedule 时运行、只认 schedule 触发且成�
     && ['marketing/posters/p93_x.py', 'marketing/img/93-a.webp', 'marketing/thumb/93-a.webp', 'marketing/posters.json', '开发规矩.md', 'docs/design/决定记录.md', 'docs/owner_todos.json', 'docs/owner_todos/x-y.json', '.claude/skills/x/SKILL.md', '.claude/skills/x/ref.json', 'tests/unit/ci_paths.mjs', 'tests/static/a.mjs', 'tests/pg/a.mjs', 'tests/schema/a.mjs'].every(f => R.test(f))
     && ['marketing/lib.py', 'marketing/build.py', 'marketing/render.py', 'marketing/assets/a.json', 'marketing/four_times.py', 'tests/x.mjs', 'tests/frontend/a.js', 'tests/e2e/a.mjs', 'tests/lib/preload.js', 'tests/spec/test_weights.json', 'docs/应急/sw_selfdestruct.js', 'docs/other.json', 'src/a.css', '.github/workflows/tests.yml'].every(f => !R.test(f))
     && /echo "lite=0" >> "\$GITHUB_OUTPUT"/.test(tests));
-  T('tests.yml lite 任务：跑站点核对 + 海报尺寸，不在草稿 PR 上跑', /lite:[\s\S]*?if: \$\{\{ !cancelled\(\) && needs.scope.outputs.lite == '1' && !github.event.pull_request.draft \}\}[\s\S]*?--grep=frontend\/site,poster_sizes/.test(tests)) }
+  T('tests.yml lite 任务：跑站点核对 + 海报尺寸，不在草稿 PR 上跑', /lite:[\s\S]*?if: \$\{\{ !cancelled\(\) && needs.scope.outputs.lite == '1' && needs.scope.outputs.posters != '1' && !github.event.pull_request.draft \}\}[\s\S]*?--grep=frontend\/site,poster_sizes/.test(tests)) }
+// 11-30（共同所有者定：改海报不跑测试）：纯海报素材 PR 两个工作流都不跑测试套件，只做十几秒的文件核对（清单 / 源文件 / 图片对得上，免得坏清单进 main 卡住别人的 PR）。
+// 守住：两处判断同一条正则；出图引擎（lib / build / render / checks / footer / brand）和任何别的目录不算海报素材；查不到一律照常测试
+{ const re = y => (y.match(/POSTER_RE='([^']+)'/) || [])[1], a = re(tests), b = re(fastY), R = a && new RegExp(a);
+  T('tests.yml 和 tests-fast.yml 的 POSTER_RE 完全一致', !!a && a === b, { a, b });
+  T('POSTER_RE：海报源文件 / 素材库 / 出图 / 清单 / 海报文档算，出图引擎和代码不算', !!R
+    && ['marketing/posters/p29_sunset_net.py', 'marketing/assets/dusk.py', 'marketing/assets/__init__.py', 'marketing/img/29-a.webp', 'marketing/thumb/29-a.webp', 'marketing/elements/S-黄昏球场.webp', 'marketing/hires/README.md', 'marketing/posters.json', 'marketing/资源索引.md', 'docs/design/决定记录.md', '.claude/skills/nanbanqiu-poster/元素库.md', '.claude/skills/nanbanqiu-map-poster/SKILL.md'].every(f => R.test(f))
+    && ['marketing/lib.py', 'marketing/build.py', 'marketing/render.py', 'marketing/checks.py', 'marketing/footer.py', 'marketing/brand/logo.py', 'marketing/check_manifest.mjs', 'marketing/poster_ship.sh', 'marketing/digest/a.py', '.claude/skills/x/SKILL.md', '.claude/settings.json', 'docs/应急/sw_selfdestruct.js', 'src/a.css', 'tests/frontend/site.js', '.github/workflows/tests.yml'].every(f => !R.test(f)));
+  T('两处都把改名前的旧路径一起算（把代码改名进 marketing/ 不能绕过测试），查不到默认 posters=0', [tests, fastY].every(y => y.includes('.previous_filename') && /echo "posters=0" >> "\$GITHUB_OUTPUT"/.test(y)));
+  T('纯海报 PR 仍做文件核对：清单脚本 + 源文件语法', /\n  posters:[\s\S]*?needs\.scope\.outputs\.posters == '1'[\s\S]*?node marketing\/check_manifest\.mjs[\s\S]*?py_compile/.test(tests)); }
 T('PR 测的是 PR 最新提交本身，且和推 main 跑同一条命令', tests.includes('github.event.pull_request.head.sha') && tests.includes('[ "${{ github.event_name }}" = "push" ] || [ "${{ github.event_name }}" = "pull_request" ]'));
 T('合并脚本只快进（把测过的提交号推成 main）、不强推，并核对测试 / db-parity / 工作区', merge.includes('merge-base --is-ancestor origin/main') && merge.includes('git push origin "$SHA:refs/heads/main"') && !/git push[^\n]*(--force|\s-f\s)/.test(merge) && merge.includes('db-parity') && merge.includes('status --porcelain'));
 
