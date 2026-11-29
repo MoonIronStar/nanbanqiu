@@ -21,7 +21,7 @@ function anBoot(){if(AN.ready)return;AN.ready=true;const now=Date.now(),last=+an
   AN.pre.splice(0).forEach(e=>{e.sid=AN.sid;anPush(e)});
   if(AN.qp.n||AN.qp.k){const nid=AN.qp.n;track('notif_open',{kind:AN.qp.k||null,from:'push',notif_id:anNid(nid)});
     try{const u=new URL(location.href);u.searchParams.delete('n');u.searchParams.delete('k');history.replaceState(null,'',u.pathname+u.search+u.hash)}catch(e){}
-    if(typeof ME!=='undefined'&&ME){const n=NOTIFS.find(x=>String(x.id)===String(nid)&&x.user_id===ME.id);if(n){AN.ctx='notif';nrOpen(n)}}}}
+    if(typeof ME!=='undefined'&&ME){const n=NOTIFS.find(x=>String(x.id)===String(nid)&&x.user_id===ME.id);if(n){AN.ctx='notif';typeof nbqPushOwn==='function'?nbqPushOwn(()=>nrOpen(n,'cold')):nrOpen(n)}}}}
 const anNid=x=>x==null?null:/^\d+$/.test(String(x))?+x:String(x);
 setTimeout(anBoot,0);
 if(AN_BUILD==='pwa')addEventListener('hashchange',()=>anRoute());

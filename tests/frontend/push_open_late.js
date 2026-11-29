@@ -2,6 +2,7 @@
 //   为什么：读完直接 closeSheet、closeDetail、切通知页或打开会话；普通启动有未读通知时也会被切到通知页（fresh 被当成 force）。
 //   查什么（两端，把接口卡住）：① ?n= 读通知途中换页 ② ?t= 读会话 / 读消息途中换页 ③ 页面开着收到 SW 消息后换页
 //     以上都停在原处、给可点入口、点入口打开  ④ 没换页：照旧打开（含点推送时本来开着的弹层照旧关掉）⑤ 不是点推送进来的：不切页
+//     ⑦ 本机快照里已有这条通知时冷启动（含要先重读的申请通知）；聊天推送标已读的时机
 //     ⑥ 弹层 / 弹窗（含带「上一层」的、消息浮层、详情）开着时点入口：全部收起，看得到通知页 / 会话（同 share_link_late ⑧）
 //   查不到什么：真机系统通知、点推送前停在非首页又在等待中退回首页（0494「只关掉东西不算」）。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
@@ -32,7 +33,7 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
         if (p === '/api/me') return J(200, { registered: true, user: me });
         if (p === '/api/games/mine') return J(200, { games: [GAME], participants: [], profiles: { [ME]: me, [HOST]: card(HOST, 'Host', 1200) } });
         if (p === '/api/invites') return J(200, { invites: [], profiles: {} });
-        if (p === '/api/notifications') return J(200, { notifications: [{ id: 9, kind: 'approved', game_id: G1, from_user: HOST, read_at: null, created_at: '2026-10-14T01:00:00Z' }] });
+        if (p === '/api/notifications') return J(200, { notifications: [{ id: 9, kind: S.kind || 'approved', game_id: G1, actor_id: HOST, read_at: null, created_at: '2026-10-14T01:00:00Z' }] });
         if (p === '/api/profiles') return J(200, { profiles: { [HOST]: card(HOST, 'Host', 1200) } });
         if (p === '/api/threads') return J(200, { threads: [{ id: T1, kind: 'dm', game_id: null, other_id: HOST, last_body: '周六见', last_at: '2026-10-14T01:00:00Z', last_sender: HOST, unread: true }] });
         if (p === `/api/threads/${T1}/messages`) return J(200, { messages: [{ id: 1, sender_id: HOST, body: '周六见', created_at: '2026-10-14T01:00:00Z' }] });
@@ -50,7 +51,7 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
     const idle = () => new Promise(r => setTimeout(r, 1500));
     const hold = (S, p) => { const g = gate(); S.hold = { ...S.hold, [p]: g.p }; return () => { delete S.hold[p]; g.open() } };
     const onNtf = a => a.tab === 'notif' && a.msg === 'ntf';
-    const msgs = `/api/threads/${T1}/messages`;
+    const msgs = `/api/threads/${T1}/messages`, read = `/api/threads/${T1}/read`, reads = s => s.S.api.filter(p => p === read).length;
     // 网页端不订阅推送、通知推送不切页（只有手机端 ?n= / 通知类消息有画面动作）
     const cases = [...(W ? [] : [['① ?n= 读通知途中换页', '?n=9', '/api/notifications', null, onNtf], ['③ 开着页面收到通知消息后换页', '', '/api/notifications', { kind: 'approved' }, onNtf]]),
       ['② ?t= 读会话途中换页', CHAT(9), '/api/threads', null, a => a.chat], ['② ?t= 读消息途中换页', CHAT(9), msgs, null, a => a.chat],
@@ -60,23 +61,27 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
       if (msg) { await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1)); await idle(); release = hold(S, api); S.api.length = 0; await s.swMsg(msg) }
       await s.asked(api); await s.goTab('mine'); await s.pg.settle(200); release();
       await s.until(async () => !!(await s.chip()) || opened(await s.at())); await idle();
-      let a = await s.at();
+      let a = await s.at(); const chat = url.startsWith('?t=') || !!(msg && msg.kind === 'chat');
+      if (chat) T(tag(name + '：还没点开，不标已读'), reads(s) === 0, s.S.api);
       T(tag(name + '：停在「我的」，不盖上来'), a.tab === 'mine' && !a.chat, a);
       T(tag(name + '：给可点的入口'), /新(通知|消息)/.test(await s.chip()), await s.chip());
       if (await s.chip()) { await s.pg.click('#lateChip');
-        T(tag(name + '：点入口打开，入口收起'), await s.until(async () => opened(await s.at())) && !(await s.chip()), { at: await s.at(), chip: await s.chip() }) }
+        T(tag(name + '：点入口打开，入口收起'), await s.until(async () => opened(await s.at())) && !(await s.chip()), { at: await s.at(), chip: await s.chip() });
+        if (chat) T(tag(name + '：点开后标已读'), await s.until(async () => reads(s) === 1), s.S.api) }
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close();
     }
     // ④：没换页：照旧打开，不出入口
     for (const [name, url, opened] of [...(W ? [] : [['④ ?n= 没换页', '?n=9', onNtf]]), ['④ ?t= 没换页', CHAT(9), a => a.chat]]) {
       const s = await open(url, {});
       T(tag(name + '：照旧打开，不出入口'), await s.until(async () => opened(await s.at())) && !(await s.chip()), { at: await s.at(), chip: await s.chip() });
+      if (/\?t=/.test(url)) T(tag(name + '：标已读一次'), await s.until(async () => reads(s) === 1), s.S.api);
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
     // ④：点推送时本来开着弹层：照旧关掉并打开
     for (const [name, msg, opened] of [...(W ? [] : [['④ 开着弹层收到通知消息', { kind: 'approved' }, onNtf]]), ['④ 开着弹层收到聊天消息', { kind: 'chat', thread_id: T1 }, a => a.chat]]) {
       const s = await open('', {}); await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1)); await idle();
       await s.goTab('mine'); await s.pg.evaluate(() => { const h = '<div id="oldLayer">旧弹层</div>'; typeof openSheet === 'function' ? openSheet(h) : openModal(h) }); await s.pg.settle(300);
       await s.swMsg(msg);
+      if (msg.kind === 'chat') T(tag(name + '：标已读一次'), await s.until(async () => reads(s) === 1), s.S.api);
       T(tag(name + '：关掉旧弹层并打开，不出入口'), await s.until(async () => opened(await s.at())) && !(await s.chip()) && await s.pg.evaluate(() => !document.querySelector('#sbg.show #oldLayer')), { at: await s.at(), chip: await s.chip() });
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
     // ⑥：别的弹层开着时点入口：收起后打开，目标不能画在弹层底下、也不能只退一层
@@ -89,6 +94,18 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
         const left = await s.pg.evaluate(() => [...document.querySelectorAll('#sbg.show,#sheet.show,#mbg.show,#pop.show,#detail.show')].map(e => e.id)), a = await s.at();
         const want = chat ? (W ? ['mbg'] : ['sheet', 'sbg']) : [];
         T(tag(name + '：旧弹层全部收起，看得到目标'), left.sort().join() === want.sort().join() && (chat ? a.chat : onNtf(a)), { left, at: a }) }
+      T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
+    // ⑦：本机快照里已有这条通知时冷启动：anBoot 先按快照打开它的去处，那是本流程自己开的（独立复核发现）
+    for (const kind of ['approved', 'request']) for (const move of [false, true]) {
+      if (!move && W) continue; if (move && kind === 'approved') continue;   // 同步打开的去处一启动就开了，来不及换页
+      const name = `⑦ 快照冷启动 ${kind}` + (move ? ' 读数据途中换页' : ' 没操作'), S = { kind }, s = await open('', S);
+      const snap = () => s.pg.evaluate(() => /"id":9\b/.test(localStorage.getItem('nbq_snap') || ''));
+      T(tag(name + '：前置，快照里有这条通知'), await s.until(snap), await s.pg.evaluate(() => (localStorage.getItem('nbq_snap') || '').slice(0, 300)));
+      const release = hold(S, '/api/games/mine'); S.api.length = 0; await s.pg.goto('https://nanbanqiu.app/?n=9&k=' + kind); await s.pg.settle(600);
+      if (move) { await s.goTab('mine'); await s.pg.settle(200) }
+      release(); await s.asked('/api/notifications'); await idle(); await idle(); const a = await s.at();
+      if (move) { T(tag(name + '：停在「我的」，给入口'), a.tab === 'mine' && await s.pg.evaluate(() => !UI.detail && !UI.sel) && /新通知/.test(await s.chip()), { at: a, chip: await s.chip() }) }
+      else T(tag(name + '：进通知页，不出入口'), (kind === 'request' || onNtf(a)) && !(await s.chip()), { at: a, chip: await s.chip(), detail: await s.pg.evaluate(() => UI.detail) });
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
     // ⑤：普通启动（有未读通知）：不切到通知页
     { const s = await open('', {}); await s.asked('/api/notifications'); await s.until(async () => await s.pg.evaluate(() => NOTIFS.length === 1)); await idle();

@@ -550,7 +550,7 @@ if(NBQ_NET){const _oa=openAuth;openAuth=function(next,why){
 
 // 点「申请加入」通知：内存里没有这条申请（还是旧数据）就先重读一次，再打开球局并定位到申请人，避免只看到球局详情却没有同意 / 婉拒
 if(NBQ_NET&&typeof nrOpen==='function'){const _nbqNo=nrOpen;nrOpen=function(n){
-  if(n&&n.kind==='request'&&n.from&&!PARTS.some(p=>p.game_id===n.game_id&&p.user_id===n.from&&p.status==='pending')){const a=arguments,t=this;nbqRefresh().then(()=>_nbqNo.apply(t,a));return}
+  if(n&&n.kind==='request'&&n.from&&!PARTS.some(p=>p.game_id===n.game_id&&p.user_id===n.from&&p.status==='pending')){const a=arguments,t=this;const open=()=>_nbqNo.apply(t,a);nbqRefresh().then(a[1]==='cold'?()=>nbqPushOwn(open):open);return}
   return _nbqNo.apply(this,arguments)};if(NR_PLAT==='mobile')ntfOpen=nrOpen}
 
 // 点推送通知打开：地址带 ?n=<通知 id>（sw.js 加的）。登录读入后，手机端直接打开「消息 → 通知」页（申请的接受 / 婉拒按钮就在那一行）；
@@ -562,6 +562,8 @@ const NBQ_PUSH_T=(()=>{try{return new URL(location.href).searchParams.get('t')}c
 let NBQ_PUSH_W=null;
 const nbqPushLate=chat=>lateWatch({own:v=>!chat&&v==='notif'});   // 通知类推送的目标就是通知页，自己走过去不算离开
 function nbqPushWatch(){if((NBQ_PUSH_N||NBQ_PUSH_T)&&!NBQ_PUSH_W)NBQ_PUSH_W=nbqPushLate(NBQ_PUSH_T)}   // 启动时就开始盯（nbqBoot）
+// 带 ?n= 冷启动、本机快照里有这条时，anBoot（shared 0400）先打开它的去处：本流程自己开的，不算用户换页；要先重读的（申请）期间换过页就给入口
+function nbqPushOwn(open){const w=NBQ_PUSH_W;if(!ME)return;if(w&&lateBusy(w)){lateChip('新通知在这儿',()=>{sbaDropLayers();open()});return}open();if(w)lateReset(w)}
 const nbqPushShut=()=>{try{closeSheet&&closeSheet()}catch(e){}try{UI.detail&&closeDetail&&closeDetail()}catch(e){}};
 // 打开推送指向的会话：先读会话列表（会话可能是刚建的）和消息，找不到就算了；w 不传 = 从现在算起
 async function nbqOpenThreadFromPush(tid,w){if(!NBQ_NET||!ME||!tid)return false;w=w||nbqPushLate(true);
