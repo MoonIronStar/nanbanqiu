@@ -272,7 +272,7 @@ function nbqSnapLoad(){try{const s=SBA.on()&&SBA.session();const t=localStorage.
 // 快照画出来之后发现登录其实已失效 / 退出：回到未登录
 function nbqSnapDrop(){nbqSnapClear();if(NBQ_STALE){NBQ_STALE=false;nbqClear();if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqBoot()}}
 // 启动（两端 seed() 之后调用）：真实模式先清掉演示数据；球场和公开球局不用登录，先读进来（新用户选 Home Club 要用球场）
-async function nbqBoot(){if(!NBQ_NET)return;nbqClear();nbqSnapLoad();const ep=NBQ_EPOCH;
+async function nbqBoot(){if(!NBQ_NET)return;nbqLinkWatch();nbqClear();nbqSnapLoad();const ep=NBQ_EPOCH;
   const [v,pub]=await Promise.all([NBQ_NET.get('/api/venues',null,{anon:true}),nbqLoadPublic(NBQ_NET)]);
   if(ME||ep!==NBQ_EPOCH)return;   // 读的时候已经登录进来了，以登录后读入的为准；又清空重读过的以后一次为准（否则公开球局读进两份）
   if(v.ok){Object.keys(VEN).forEach(k=>delete VEN[k]);(v.data.venues||[]).forEach(x=>{VEN[x.id]=nbqFromVenue(x)})}
@@ -281,29 +281,39 @@ async function nbqBoot(){if(!NBQ_NET)return;nbqClear();nbqSnapLoad();const ep=NB
 // 分享链接 /g/码（真实模式，11-13）：球局是异步读进来的，启动时按码找不到，所以读完（未登录读公开球局、或登录后读入）再打开这一局。
 //   公开列表里没有的（超过 100 场 / 开打超过 30 分钟）按分享码单独取；单独取来的那一局记在 NBQ_LINK.g，之后重读球局（nbqApply 整个替换）时补回去。
 //   未登录时取不到（女生局、私人局要登录才看得到）：先不算完，登录读入后再试一次
-const NBQ_LINK={done:false,g:null,asked:false,old:false};
+//   读回来之前用户已经去别处：不盖上去，给可点的入口；看到过又自己关掉的：不再打开（0494，11-29）
+const NBQ_LINK={done:false,g:null,asked:false,w:null,old:false};
+const nbqLinkCode=()=>{if(typeof location==='undefined')return null;const m=location.hash.match(/#\/g\/(\w+)/)||location.pathname.match(/\/g\/(\w+)/);return m?m[1]:null};
+// 启动时就开始盯着用户去了哪；own / showing = 链接里这一局自己的画面
+function nbqLinkWatch(){const code=nbqLinkCode();if(!code||NBQ_LINK.w)return;const web=AN_BUILD!=='pwa',id=()=>(GAMES.find(x=>x.share_code===code)||{}).id;
+  NBQ_LINK.w=lateWatch({own:v=>v===code||v===id(),showing:()=>{const i=id();return(web&&UI.landing===code)||(!!i&&(UI.detail===i||(web&&UI.sel===i)))}})}
 function nbqLinkKeep(){const g=NBQ_LINK.g;if(g&&!GAMES.some(x=>x.id===g.id)){const c={...g};GAMES.push(c);nbqCompose([c],PARTS,USERS)}}   // 放副本：nbqCompose 会往 filled 上累加
 // 整页刷新后快照画着链接里这一局，最新列表里却没有它（只能按分享码单独取）：先留着旧的画着（不然重画时找不到球局报错），再去取新的（11-29）
-function nbqLinkHold(next){if(NBQ_LINK.done||NBQ_LINK.g||typeof location==='undefined')return;
-  const m=location.hash.match(/#\/g\/(\w+)/)||location.pathname.match(/\/g\/(\w+)/),o=m&&GAMES.find(x=>x.share_code===m[1]);
+function nbqLinkHold(next){if(NBQ_LINK.done||NBQ_LINK.g)return;
+  const code=nbqLinkCode(),o=code&&GAMES.find(x=>x.share_code===code);
   if(o&&!next.some(x=>x.id===o.id)){NBQ_LINK.g={...o,filled:(o.filled||0)-(o.unknown_n||0)};NBQ_LINK.old=true}}
 async function nbqLinkFresh(){const o=NBQ_LINK.g,ep=NBQ_EPOCH,r=await NBQ_NET.get('/api/game',{code:o.share_code},ME?undefined:{noauth:true});
   if(ep!==NBQ_EPOCH||!NBQ_LINK.old||(!r.ok&&r.status!==404))return;   // 断网 / 服务器忙：旧的先留着，下次读完再试
   NBQ_LINK.old=false;NBQ_LINK.done=true;NBQ_LINK.g=r.ok&&r.data.game?nbqFromGame(r.data.game):null;
   [GAMES,PARTS].forEach(l=>{for(let i=l.length;i--;)if((l===GAMES?l[i].id:l[i].game_id)===o.id)l.splice(i,1)});
   if(NBQ_LINK.g){nbqLinkKeep();nbqRenderSoon();return}
-  if(UI.sel===o.id)UI.sel=null;if(UI.landing===o.share_code)UI.landing=null;if(UI.detail===o.id)closeDetail();else render();toast('这场球局已结束或不公开')}
+  if(UI.sel===o.id)UI.sel=null;if(UI.landing===o.share_code)UI.landing=null;if(UI.detail===o.id)closeDetail();else nbqRenderSoon();toast('这场球局已结束或不公开')}
 async function nbqLinkOpen(){if(!NBQ_NET||NBQ_LINK.done||typeof location==='undefined')return;
   if(NBQ_LINK.old)return nbqLinkFresh();
-  const m=location.hash.match(/#\/g\/(\w+)/)||location.pathname.match(/\/g\/(\w+)/);if(!m){NBQ_LINK.done=true;return}
-  const code=m[1],anon=!ME;let g=GAMES.find(x=>x.share_code===code);
+  const code=nbqLinkCode();if(!code){NBQ_LINK.done=true;return}
+  nbqLinkWatch();const w=NBQ_LINK.w,anon=!ME;let g=GAMES.find(x=>x.share_code===code);
   if(!g){const r=await NBQ_NET.get('/api/game',{code},anon?{noauth:true}:undefined);
     if(NBQ_LINK.done||(!r.ok&&r.status!==404))return;   // 断网 / 服务器忙：留到下次读完再试
     if(r.ok&&r.data.game){NBQ_LINK.g=nbqFromGame(r.data.game);nbqLinkKeep();g=GAMES.find(x=>x.id===NBQ_LINK.g.id)}}
   if(!g){if(!anon){NBQ_LINK.done=true;toast('这场球局已结束或不公开');return}
-    if(!NBQ_LINK.asked&&typeof openAuth==='function'){NBQ_LINK.asked=true;AN.trig='link';try{openAuth(null,'登录后查看这场球局')}finally{AN.trig=null}}return}   // 未登录看不到（女生局 / 私人局 / 已结束）：给出路——登录面板；登录读入后 nbqEnter 会再试一次（11-14 所有者评审）
+    if(!NBQ_LINK.asked&&typeof openAuth==='function'){NBQ_LINK.asked=true;
+      const ask=next=>{AN.trig='link';try{openAuth(next,'登录后查看这场球局')}finally{AN.trig=null}lateReset(w)};
+      if(lateBusy(w))lateChip('登录后查看这场球局',()=>ask(()=>nbqLinkOpen()));else ask(null)}return}   // 未登录看不到（女生局 / 私人局 / 已结束）：给出路——登录面板；登录读入后 nbqEnter 会再试一次（11-14 所有者评审）
   NBQ_LINK.done=true;
-  if(AN_BUILD==='pwa'){if(!UI.detail)openDetail(g.id,true)}else{UI.landing=code;render()}}
+  const open=()=>{const x=GAMES.find(x=>x.share_code===code);if(!x){toast('这场球局已结束或不公开');return}if(AN_BUILD==='pwa')openDetail(x.id,true);else{UI.landing=code;render()}};
+  if(w.showing()){if(AN_BUILD!=='pwa')render();return}
+  if(w.closed)return;
+  if(lateBusy(w))lateChip('链接里的球局在这儿',()=>{sbaDropLayers();open()});else open()}   // 点入口时开着的弹层 / 弹窗先全收掉，球局不能画在底下
 // 登录后进入：{st:'ok'} 已有资料并读入 · {st:'new'} 新号码还没资料 · {st:'error',code} · {st:'gone'} 读取途中退出了（什么都不做）
 async function nbqEnter(){const ep=NBQ_EPOCH,r=await nbqLoadAll(NBQ_NET);
   if(ep!==NBQ_EPOCH)return{st:'gone'};   // 读取途中退出 / 换了人：不再套用（#202）
