@@ -1,0 +1,1 @@
+{"seq":11,"id":"backup-job-ok","title":"正式库每日加密备份跑通（backup 环境 5 个 Secret + nbq-backups 桶）","verify":{"kind":"job_ok","workflow":"smoke.yml","job":"backup","event":"schedule"}}

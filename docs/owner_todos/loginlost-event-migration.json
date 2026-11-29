@@ -1,0 +1,1 @@
+{"seq":49,"id":"loginlost-event-migration","title":"两库执行 20261202_login_lost_event.sql（只往事件字典加 login_lost 一行；先测试库再正式库，之后才合并 2-5 的 PR）","blocks":"PR 2-5（#732 login_lost）","verify":{"kind":"migration","file":"20261202_login_lost_event.sql"}}

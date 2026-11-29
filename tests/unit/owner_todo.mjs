@@ -1,9 +1,21 @@
 // 所有者待办登记表（tools/lib/owner_todo.mjs，ADR 0019）：判定是纯函数，不碰网络。用 11-24 的真实事故当用例：做完的事不能再被报成待办。
 import fs from 'node:fs';
-import { evaluate, render, ackTag, PROBE_RE, jobKey } from '../../tools/lib/owner_todo.mjs';
+import crypto from 'node:crypto'; import os from 'node:os'; import path from 'node:path'; import assert from 'node:assert';
+import { evaluate, render, ackTag, PROBE_RE, jobKey, loadRegistry, splitRegistry, mergeRegistry } from '../../tools/lib/owner_todo.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const NOW = Date.parse('2026-11-24T06:00:00Z'), st = (items, F) => Object.fromEntries(evaluate(items, F, NOW).map(r => [r.id, r.state]));
-const reg = JSON.parse(fs.readFileSync(new URL('../../docs/owner_todos.json', import.meta.url), 'utf8'));
+const reg = loadRegistry();
+// ⓪ 一项一个文件（#889，免得共享清单每次合并都冲突）：拆分前后逐项相等；旧单文件冻结（有人又往里追加 = 被静默忽略，测试直接红）
+const OLD = fs.readFileSync(new URL('../../docs/owner_todos.json', import.meta.url), 'utf8'), oldReg = JSON.parse(OLD);
+const eq = (a, b) => { try { assert.deepStrictEqual(a, b); return true } catch { return false } };
+{ const { meta, files } = splitRegistry(oldReg);
+  T('拆分再合并 = 原清单（逐项、顺序都相等）', eq(mergeRegistry(meta, files), { 说明: oldReg.说明, ack_issue: oldReg.ack_issue, items: oldReg.items }));
+  T('旧单文件已冻结：新增待办写 docs/owner_todos/<id>.json，别改旧文件', crypto.createHash('sha256').update(OLD).digest('hex') === '0126a88225929708da916c2db25f87082a1620908bd3256138f119aa869b793e');
+  T('文件名 = <id>.json', Object.entries(files).every(([f, v]) => f === v.id + '.json'));
+  T('新增项不写 seq 排最后、同样没 seq 的按 id 排（并行新增不冲突）', eq(mergeRegistry({}, { 'b.json': { id: 'b' }, 'a.json': { id: 'a' }, 'z.json': { seq: 1, id: 'z' } }).items.map(i => i.id), ['z', 'a', 'b']));
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'todos-')); fs.writeFileSync(path.join(d, '_meta.json'), '{"ack_issue":1}'); fs.writeFileSync(path.join(d, 'x.json'), '{"seq":1,"id":"x","title":"t"}'); fs.writeFileSync(path.join(d, 'note.txt'), 'ignore');
+  T('loadRegistry 读目录：_meta + 每项一个文件，seq 不外露，非 json 忽略', eq(loadRegistry(new URL('file://' + d + '/')), { ack_issue: 1, items: [{ id: 'x', title: 't' }] })); }
+T('真实目录：每个文件名 = id，且都带 seq 或排在最后', fs.readdirSync(new URL('../../docs/owner_todos/', import.meta.url)).filter(f => f !== '_meta.json').every(f => reg.items.some(i => f === i.id + '.json')));
 
 // ① 登记表自身：id 唯一、needs 指向存在的 id、核对类型认识、回执 Issue 有号
 const ids = reg.items.map(i => i.id);

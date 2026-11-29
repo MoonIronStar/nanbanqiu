@@ -1,0 +1,1 @@
+{"seq":29,"id":"staging-db-pooler-switch","title":"#136 只在测试环境把 Pages 的 DB_URL 换成 Supavisor 事务池连接串（端口 6543，Supabase → Connect → Transaction pooler）；发送程序保持原样；换完验 GET /api/health?db=1 与 node tools/smoke_prod.mjs --base=https://staging.nanbanqiu-preview.pages.dev --no-wait --api-only，再按同参数重跑压测对比；回退 = 把原 5432 串改回（先在密码管理器留一份）；不要贴连接串"}

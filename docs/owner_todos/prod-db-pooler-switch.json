@@ -1,0 +1,1 @@
+{"seq":31,"id":"prod-db-pooler-switch","title":"#136 正式环境把 Pages（Production）的 DB_URL 端口 5432 → 6543（事务池）：低峰做；先在密码管理器留原串；Secret 只能整条重填；改完 Retry deployment，验 GET /api/health?db=1 与 node tools/smoke_prod.mjs --api-only；回退 = 改回 5432 再重部署；发送程序（直连）不动；测试环境已验证 0 错误，一期规模下是保险不是闸门（详见 perf.md「负载与连接池」）","needs":["staging-db-pooler-switch"]}

@@ -1,0 +1,1 @@
+{"seq":7,"id":"women-read-gate-migration","title":"两库执行 20261130_women_read_gate.sql（女生局读取在库里拦；先 staging 再正式库，之后才合并 PR）","blocks":"女生局读取修复 PR","verify":{"kind":"migration","file":"20261130_women_read_gate.sql"}}
