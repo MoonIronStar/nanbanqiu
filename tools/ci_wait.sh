@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 等一个提交的 CI 跑完，并一次输出紧凑结果（11-11）。会话里不用再手写轮询循环、也不用逐个读注解——那样既费 token 又容易漏看「偶发失败」。
 #   bash tools/ci_wait.sh [<提交号 | PR 号 | 运行号 | 分支名>]   默认 HEAD
+#       运行号（8 位以上纯数字）只等、只报这一次运行：同一提交上别的运行（如草稿的「跳过」）不混进来（11-30，#909）
 #   --timeout=秒      最多等多久（默认 540，留在单次命令 10 分钟上限内；超时退出 3，再调一次接着等）
 #   --no-wait         不等，只看现在的状态
 #   --stuck [--min=分钟] [--max=分钟] [--say]   【11-19】排队 / 等审批看门狗：列出停在「等审批（waiting）」或「排队（pending / queued）」的运行，
@@ -12,7 +13,7 @@
 #       等 CI 时本脚本自动批准这类运行并继续等；其他任何提交的待批准运行一律不碰，只提示要所有者批准。
 # 只用 REST（会话里 GraphQL 被拦）；注解是读取结果的唯一办法（日志 / 附件下载被拦）。
 set -u
-R=$(node "$(dirname "$0")/lib/repo.mjs"); TMO=540; WAIT=1; ARG=""; STUCK=0; MIN=3; MAX=1440; SAY=0
+R=$(node "$(dirname "$0")/lib/repo.mjs"); TMO=540; WAIT=1; ARG=""; RUN=""; STUCK=0; MIN=3; MAX=1440; SAY=0
 for a in "$@"; do case "$a" in --timeout=*) TMO="${a#--timeout=}";; --no-wait) WAIT=0;; --stuck) STUCK=1;; --min=*) MIN="${a#--min=}";; --max=*) MAX="${a#--max=}";; --say) SAY=1;; *) ARG="$a";; esac; done
 cd "$(dirname "$0")/.."
 if [ "$STUCK" = 1 ]; then
@@ -57,14 +58,17 @@ fi
 case "$ARG" in
   "") SHA=$(git rev-parse HEAD);;
   *[!0-9]*) SHA=$(git rev-parse "$ARG^{commit}" 2>/dev/null || git rev-parse "origin/$ARG^{commit}" 2>/dev/null) || { echo "找不到 $ARG"; exit 2; };;
-  *) if [ "${#ARG}" -ge 8 ]; then SHA=$(gh api "repos/$R/actions/runs/$ARG" --jq .head_sha 2>/dev/null) || { echo "找不到运行 $ARG"; exit 2; }   # 8 位以上的纯数字 = 运行号
+  *) if [ "${#ARG}" -ge 8 ]; then RUN="$ARG"; SHA=$(gh api "repos/$R/actions/runs/$ARG" --jq .head_sha 2>/dev/null) || { echo "找不到运行 $ARG"; exit 2; }   # 8 位以上的纯数字 = 运行号
      else SHA=$(gh api "repos/$R/pulls/$ARG" --jq .head.sha 2>/dev/null) || { echo "找不到 PR #$ARG"; exit 2; }; fi;;
 esac
-runs() { gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=30" --jq '.workflow_runs[]|"\(.id) \(.status) \(.name)"' 2>/dev/null; }
+runs() {
+  local q="runs?head_sha=$SHA&per_page=30" f='.workflow_runs[]|'; [ -z "$RUN" ] || { q="runs/$RUN"; f=''; }
+  gh api "repos/$R/actions/$q" --jq "$f"'"\(.id) \(.status) \(.name)"' 2>/dev/null; }
 # 11-20：自动批准机器人截图基准提交的待批准运行（条件见文件头；每个提交只判断一次）
 ELIG_SHA=""; ELIG=0
 approve_bot() {
   local pend; pend=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=30" --jq '.workflow_runs[]|select(.conclusion=="action_required" and .head_repository.full_name=="'"$R"'")|.id' 2>/dev/null)
+  [ -z "$RUN" ] || pend=$(printf '%s\n' "$pend" | grep -x "$RUN")
   [ -n "$pend" ] || return 0
   if [ "$ELIG_SHA" != "$SHA" ]; then ELIG_SHA="$SHA"
     [ "$(gh api "repos/$R/commits/$SHA" --jq '(.commit.author.name=="github-actions" and (.author.login=="actions-user" or .author.login=="github-actions[bot]")) and (.commit.message|startswith("截图基准：")) and ((.files|length)>0) and ([.files[].filename|startswith("tests/visual/baseline/")]|all)' 2>/dev/null)" = true ] && ELIG=1 || ELIG=0
@@ -79,18 +83,22 @@ while :; do
   L=$(runs)
   if [ -n "$L" ] && ! echo "$L" | grep -qE ' (in_progress|queued|waiting|pending|requested) '; then break; fi
   [ "$WAIT" = 0 ] && break
-  if [ -z "$L" ] && [ $(( $(date +%s) - T0 )) -gt 90 ]; then echo "CI ${SHA:0:7}：90 秒内没有任何运行（这个提交可能没碰任何会触发测试的路径，如只改了 .md）"; exit 0; fi
+  if [ -z "$RUN" ] && [ -z "$L" ] && [ $(( $(date +%s) - T0 )) -gt 90 ]; then echo "CI ${SHA:0:7}：90 秒内没有任何运行（这个提交可能没碰任何会触发测试的路径，如只改了 .md）"; exit 0; fi
   [ $(( $(date +%s) - T0 )) -ge "$TMO" ] && { echo "CI ${SHA:0:7}：还没跑完（已等 ${TMO}s）。再调一次接着等。"; echo "$L"; exit 3; }
   sleep 10
 done
-SHA="$SHA" R="$R" python3 - <<'PY'
+SHA="$SHA" R="$R" RUN="$RUN" python3 - <<'PY'
 import json, os, re, subprocess, sys, datetime as d
-R, SHA = os.environ['R'], os.environ['SHA']
+R, SHA, RUN = os.environ['R'], os.environ['SHA'], os.environ['RUN']
 def gh(path, jq=None):
     c = ['gh', 'api', path] + (['--jq', jq] if jq else [])
     p = subprocess.run(c, capture_output=True, text=True); return p.stdout if p.returncode == 0 else ''
 ts = lambda s: d.datetime.fromisoformat(s.replace('Z', '+00:00')).timestamp()
-runs = json.loads(gh(f'repos/{R}/actions/runs?head_sha={SHA}&per_page=30') or '{"workflow_runs":[]}')['workflow_runs']
+if RUN:
+    one = gh(f'repos/{R}/actions/runs/{RUN}')
+    if not one: print(f'读不到运行 {RUN}，结果未知：再调一次'); sys.exit(2)
+    runs = [json.loads(one)]
+else: runs = json.loads(gh(f'repos/{R}/actions/runs?head_sha={SHA}&per_page=30') or '{"workflow_runs":[]}')['workflow_runs']
 def jobs_of(r): return json.loads(gh(f"repos/{R}/actions/runs/{r['id']}/jobs?per_page=50") or '{"jobs":[]}')['jobs']
 def reused_run(jobs): return bool(jobs) and any(j['name'] == 'reuse' and j['conclusion'] == 'success' for j in jobs) and all(j['conclusion'] == 'skipped' for j in jobs if j['name'] != 'reuse')
 by = {}
@@ -122,7 +130,7 @@ for name, r in sorted(by.items()):
     reused = r['_reused']
     lines.append(f"{'✅' if ok else '❌'} {name:<13} {concl:<9} {dur:>4}s{extra}{'  （复用同一提交已通过的结果，没重跑）' if reused else ''}")
     for f in flaky: lines.append(f"   ⚠ 偶发失败（重跑才过）{f}")
-print(f"CI {SHA[:7]}（{len(by)} 个工作流）")
+print(f"CI {SHA[:7]}（{'只看运行 #' + RUN if RUN else f'{len(by)} 个工作流'}）")
 print('\n'.join(lines))
 if notes: print('\n'.join(notes[:12]))
 if slow: print('最慢：' + '、'.join(f"{n} {s}s" for s, n in sorted(slow, reverse=True)[:5]))
