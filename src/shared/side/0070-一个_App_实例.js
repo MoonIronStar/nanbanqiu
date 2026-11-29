@@ -319,7 +319,7 @@ function App(el,init){
     return `<div class="tpc" data-topic="${TODAY}"><div><span class="k">${T.k}</span><span class="tt">#${esc(T.t)}</span><small>已有 <span class="n"><b>${T.n}</b></span> ${S.real?'条 · 说一句':'张 · 我也发一张'}</small></div><div class="stk">${th.map(x=>`<i>${PIC(x.pic,'band',x.tone)}</i>`).join('')}</div></div>`};
   // 空状态 = 邀请（不造假）：今日话题 + 一句提问 + 3 个一点即填 + 说一句 / 发照片（照片开关关时只有「说一句」；电脑端右栏此时整个收起）
   function emptyCard(){const T=S.T[TODAY];if(!T)return '<div class="empty">今天还没有人说话 · 来说第一句吧</div>';
-    const F=(T.fills||[]).slice(0,3),ph=SB_PHOTOS_ON();
+    const F=(T.fills||[]).slice(0,3),ph=SB_PHOTOS_ON()&&(!S.real||SB_PHOTO_POST()&&S.phOff!==true);   // 真实模式下发图被紧急关 / 后台暂停时不摆「发照片」（点进去是死路）
     return `<div class="empty sbe"><span class="k">${esc(T.k||'今日话题')}</span><b>#${esc(T.t)}</b><p>${esc(T.ask||'今天还没有人说话 · 来说第一句吧')}</p>${F.length?`<div class="sts">${F.map(f=>`<button class="st" data-efill="${esc(f)}">${esc(f)}…</button>`).join('')}</div>`:''}<div class="ebt"><button class="go" data-esay>说一句</button>${ph?'<button data-esay="pic">发照片</button>':''}</div></div>`}
   const refreshTopic=x=>{const old=list.querySelector('.tpc');
     if(old&&x.topic===TODAY){const n=S.T[TODAY].n,tmp=document.createElement('div');tmp.innerHTML=topicCard();const nc=tmp.firstElementChild;
@@ -527,7 +527,7 @@ function App(el,init){
       if(A==='mute'){const x=find(S.open);x.closed=!x.closed;track('sb_replies_toggle',{post_id:x.id,open:!x.closed});drawSheet();toast(x.closed?'已关闭回复':'已允许回复')}
       if(A==='share'){S.share='photo';drawShare();state()}
       return}
-    if('efill' in d||'esay' in d){openCompose({topic:TODAY,text:d.efill||'',ph:S.T[TODAY]&&S.T[TODAY].ask,lib:d.esay==='pic'});return}
+    if('efill' in d||'esay' in d){const pic=d.esay==='pic';openCompose({topic:TODAY,text:d.efill||'',ph:S.T[TODAY]&&S.T[TODAY].ask,lib:pic&&!phReal()});if(pic&&phReal()&&!phOff()){const cf=$('[data-cfile]');if(cf)cf.click()}return}   // 发照片：真实模式直接弹系统选图（同相机按钮）；不展开旧示意图相册（它不再内置图片，只剩 5 个空格 · 11-30）
     if('qtx' in d){S.qtp=null;drawQ();return}
     if('qx' in d){const q=S.qhq||{};const v=inp.value.trim();inp.value='';drawComposer();qClose();inp.blur();openCompose({text:v,ph:q.t,topic:S.qtp,sc:q.sc});return}
     if('place' in d){S.lpOn?closeLp():openLp();return}
