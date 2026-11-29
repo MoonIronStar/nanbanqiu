@@ -69,6 +69,9 @@
   {"id": "org-transfer-window", "title": "定仓库转到组织 MoonIronStar 的窗口（周一至周三、避开发版冻结与上线日）并确认可以开始转移；转移当天先开「发布暂停」，≤2 小时内要么验收通过要么回退", "blocks": "组织迁移阶段 3（见方案_仓库迁移到组织_完整执行方案）"},
   {"id": "org-secrets-backup", "title": "转移前把 12 个 Secrets 的原值存进密码管理器（转移不会丢，但回退 / 重建时要用；值只能在你手里，不要发给我）", "blocks": "组织迁移阶段 3 入口条件"},
   {"id": "org-cloudflare-reauth", "title": "转移后在 Cloudflare Pages 重新授权 GitHub 连接并选 MoonIronStar/nanbanqiu，触发一次预览部署确认通", "blocks": "组织迁移阶段 3 验收"},
-  {"id": "org-claude-app", "title": "转移后给 MoonIronStar 安装 Claude 的 GitHub 应用并勾选 nanbanqiu 仓库（否则新会话挂载不上）", "blocks": "组织迁移阶段 3 验收"}
+  {"id": "org-claude-app", "title": "转移后给 MoonIronStar 安装 Claude 的 GitHub 应用并勾选 nanbanqiu 仓库（否则新会话挂载不上）", "blocks": "组织迁移阶段 3 验收"},
+  {"id": "ci-private-switch-date", "title": "决定仓库转私有的日期：建议等 Actions 分钟治理 P1+P2 复测达标后（公开仓库分钟免费，转私有后按分钟计费；方案见项目文档《方案_2026-11-29_Actions分钟治理与Blacksmith评估》）", "blocks": "仓库转私有"},
+  {"id": "ci-org-budget", "title": "GitHub 组织 MoonIronStar → Billing → Budgets and alerts：给 Actions 设月预算上限（例如 $20）并开 75% / 100% 邮件告警（预算 $0 时转私有后 CI 会被阻断，合并闸门全停）", "blocks": "仓库转私有"},
+  {"id": "ci-blacksmith-app", "title": "（仅当决定迁 Blacksmith）给组织 MoonIronStar 安装 Blacksmith GitHub App 并只勾选 nanbanqiu；免费 3000 分钟/月（每组织），先确认 GitHub 是否对 Actions 另收平台费", "blocks": "Actions 治理 P4"}
 ]
 }
