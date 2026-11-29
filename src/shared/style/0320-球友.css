@@ -16,5 +16,3 @@
 /* B2：球员卡上的按钮和状态用现成的 .invbtn.soft / .invbtn.wait（两端、深浅底都配好了），这里只补状态行里的「删除球友」 */
 .bd-st{text-align:center;cursor:default}
 .bd-x{border:0;background:none;font:inherit;font-size:12px;color:inherit;opacity:.85;cursor:pointer;padding:2px 0;text-decoration:underline}
-/* 扫码后用户已经去别处：不弹卡，顶部给一个可点的入口（底色、字号、层级沿用 .toast；放在普通提示条上方，互不遮挡，也不压顶部的通知横幅） */
-.toast.bd-chip{bottom:calc(140px + var(--hb,0px));border:0;font-family:inherit;white-space:nowrap;pointer-events:auto;cursor:pointer}
