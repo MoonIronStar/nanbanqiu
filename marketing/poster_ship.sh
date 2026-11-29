@@ -48,7 +48,7 @@ BODY=$(mktemp); cat >"$BODY" <<B
 
 https://claude.ai/code/session_014vi3eXFDjnJND3gNe3z1UH
 B
-N=$(gh api "repos/$R/pulls?head=SMG562:$BR&state=open" --jq '.[0].number // empty' 2>/dev/null || true)
+N=$(gh api "repos/$R/pulls?head=MoonIronStar:$BR&state=open" --jq '.[0].number // empty' 2>/dev/null || true)
 [ -n "$N" ] || N=$(gh api "repos/$R/pulls" -f title="海报：$NAME" -f head="$BR" -f base=main -F draft=true -F body=@"$BODY" --jq .number)
 echo "PR #$N（草稿）"; bash tools/pr_state.sh "$N" ready | tail -2
 gh pr merge "$N" --auto --squash >/dev/null 2>&1 && echo "✅ 已启用自动合并" || echo "⚠ 自动合并没能从脚本启用（云会话 GraphQL 被拦）：用 MCP 工具 enable_pr_auto_merge（PR #$N），然后结束本轮"

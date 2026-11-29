@@ -9,7 +9,7 @@ description: 所有者说「看看协作者更新了什么 / 审 PR / 协作情�
 
 ## 一、盘点（≈ 5 个命令，别逐个打开 PR）
 1. `bash tools/handoff_check.sh`：进度记录落后于实际的部分（提交 / 开着的 PR / CI）。
-2. 会话里 `gh pr view` / `gh issue list` 走 GraphQL，**会 403**；一律 REST：`gh api repos/SMG562/nanbanqiu/pulls/<号> --jq '…'` 和 `…/pulls/<号>/files --paginate --jq '.[]|"\(.status[0:1]) \(.filename) +\(.additions)/-\(.deletions)"'`。
+2. 会话里 `gh pr view` / `gh issue list` 走 GraphQL，**会 403**；一律 REST：`gh api repos/MoonIronStar/nanbanqiu/pulls/<号> --jq '…'` 和 `…/pulls/<号>/files --paginate --jq '.[]|"\(.status[0:1]) \(.filename) +\(.additions)/-\(.deletions)"'`。
 3. 先读协作者自己整理的交接（Issue「所有者回来后」类，如 #108）和「经验」类 Issue（如 #113）——它们通常已经排好顺序，**直接复核它，别重新发明清单**。
 4. 按 `协作实践.md` §11 与 `docs/adr/0010` 分级：**红线**（正式库、部署与密钥、隐私文案、闸门本身、规则文件）只有所有者在当前对话点头才合；红线以外（A–E）满足「CI 绿 + 描述核对 + 独立复核」就自助合并，不要等所有者。
 5. 只对**文档类**读补丁（`/pulls/<号>/files` 的 `.patch`）；代码类先看文件清单和行数，再决定读哪几个文件。

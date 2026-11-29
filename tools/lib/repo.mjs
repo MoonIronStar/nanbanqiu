@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const FALLBACK_REPO = 'SMG562/nanbanqiu';
+export const FALLBACK_REPO = 'MoonIronStar/nanbanqiu';
 const RE = /^(?:git@github\.com:|ssh:\/\/git@github\.com\/|https?:\/\/(?:[^/@\s]+@)?github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
 
 // 纯函数：remote 地址 → "owner/name" 或 null
