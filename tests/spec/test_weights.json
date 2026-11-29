@@ -17,6 +17,7 @@
     "frontend/handoff": 100,
     "frontend/np_profile_v3": 85,
     "frontend/logout_race": 50,
+    "frontend/session_lost": 60,
     "frontend/sb_login": 39,
     "frontend/real_write": 34,
     "frontend/buddies": 34,

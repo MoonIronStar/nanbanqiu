@@ -165,8 +165,8 @@ const NBQ_BUILD=(()=>{try{const m=document.querySelector('meta[name="nbq-build"]
 const nbqBuildHdr=()=>NBQ_BUILD?{'X-NBQ-Build':NBQ_BUILD}:{};
 const NBQ_IDEM=nbqIdemMake();   // 重复提交的 key（#276）：发局、发消息用
 const NBQ_NET=NBQ_REAL?nbqNetMake({fetch:(u,o)=>fetch(u,o),base:'',build:NBQ_BUILD,onOutdated:()=>nbqUpdShow(),onMaintenance:()=>nbqMaintShow(),
-  token:async()=>{const s=await SBA.fresh();return s?s.access_token:null},
-  onAuthLost:()=>{sbaLogout();render()}}):null;
+  token:async()=>{const s=await SBA.fresh();if(!s&&!SBA.session())sbaLost();return s?s.access_token:null},   // 登录记录没了（别的标签清掉的）：本页也回到未登录
+  onAuthLost:()=>{if(ME)sbaLost();else{sbaLogout();render()}}}):null;
 /* ---- 远程熄灭（ADR 0017，#514 T6 ②）：前台开关 = 本地值 AND 未被远程关 ----
  * 后台给某功能开 off_<功能名>（NBQ_BUDDIES_ON → off_buddies），/api/switches 就多返回 off_buddies:true。启动时读一次，结果存 localStorage nbq_off；
  * 各 NBQ_*_ON 在加载时经 nbqFF 求值，所以关闭在「读到之后的下一次打开 / 刷新」生效，已开着的页面不动。读不到 / 返回异常一律保持原样（不因接口故障关功能、也不清掉已记的）。 */
@@ -272,9 +272,9 @@ function nbqSnapLoad(){try{const s=SBA.on()&&SBA.session();const t=localStorage.
 // 快照画出来之后发现登录其实已失效 / 退出：回到未登录
 function nbqSnapDrop(){nbqSnapClear();if(NBQ_STALE){NBQ_STALE=false;nbqClear();if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqBoot()}}
 // 启动（两端 seed() 之后调用）：真实模式先清掉演示数据；球场和公开球局不用登录，先读进来（新用户选 Home Club 要用球场）
-async function nbqBoot(){if(!NBQ_NET)return;nbqClear();nbqSnapLoad();
+async function nbqBoot(){if(!NBQ_NET)return;nbqClear();nbqSnapLoad();const ep=NBQ_EPOCH;
   const [v,pub]=await Promise.all([NBQ_NET.get('/api/venues',null,{anon:true}),nbqLoadPublic(NBQ_NET)]);
-  if(ME)return;   // 读的时候已经登录进来了，以登录后读入的为准
+  if(ME||ep!==NBQ_EPOCH)return;   // 读的时候已经登录进来了，以登录后读入的为准；又清空重读过的以后一次为准（否则公开球局读进两份）
   if(v.ok){Object.keys(VEN).forEach(k=>delete VEN[k]);(v.data.venues||[]).forEach(x=>{VEN[x.id]=nbqFromVenue(x)})}
   if(pub.ok){Object.assign(USERS,pub.users);pub.games.forEach(g=>GAMES.push(g));pub.parts.forEach(p=>PARTS.push(p))}
   render();nbqLinkOpen()}
