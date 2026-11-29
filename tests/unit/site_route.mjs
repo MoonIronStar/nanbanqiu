@@ -51,7 +51,7 @@ T('其他路径不管：/api、/g、/pwa.html、/admin、静态文件、POST /',
   const ci = async h => (await siteRoute(req(`https://${h}/melbourne/`))).headers.get('x-robots-tag');
   T('正式站 /melbourne/ 不带 noindex；预览站、测试站、分支预览带', (await ci('nanbanqiu.app')) === null && (await ci(PREVIEW_ROOT)) === 'noindex, nofollow' && (await ci('staging.nanbanqiu-preview.pages.dev')) === 'noindex, nofollow' && (await ci('seo-index.nanbanqiu-preview.pages.dev')) === 'noindex, nofollow');
   const rb = async h => { const r = await siteRoute(req(`https://${h}/robots.txt`)); return r && await r.text() };
-  T('robots.txt：正式站允许抓取并指向 sitemap，禁 /api /admin /g /p；预览站全禁', /Allow: \//.test(await rb('nanbanqiu.app')) && /Sitemap: https:\/\/nanbanqiu\.app\/sitemap\.xml/.test(await rb('nanbanqiu.app')) && ['/api/', '/admin', '/g/', '/p/'].every(x => robotsTxt('nanbanqiu.app').includes('Disallow: ' + x)) && /Disallow: \/\n/.test(await rb(PREVIEW_ROOT)) && !/Allow/.test(await rb(PREVIEW_ROOT)));
+  T('robots.txt：正式站允许抓取并指向 sitemap，禁 /api /admin、不禁 /g /p（分享卡片抓取要放行）；预览站全禁', /Allow: \//.test(await rb('nanbanqiu.app')) && /Sitemap: https:\/\/nanbanqiu\.app\/sitemap\.xml/.test(await rb('nanbanqiu.app')) && ['/api/', '/admin'].every(x => robotsTxt('nanbanqiu.app').includes('Disallow: ' + x)) && !/Disallow: \/(g|p)\//.test(robotsTxt('nanbanqiu.app')) && /Disallow: \/\n/.test(await rb(PREVIEW_ROOT)) && !/Allow/.test(await rb(PREVIEW_ROOT)));
   const sm = await siteRoute(req('https://nanbanqiu.app/sitemap.xml')), smt = sm && await sm.text();
   T('sitemap.xml：正式站有城市页、隐私、条款；预览站没有', sm && sm.status === 200 && /<loc>https:\/\/nanbanqiu\.app\/melbourne\/<\/loc>/.test(smt) && /privacy\.html/.test(smt) && /terms\.html/.test(smt) && (await siteRoute(req(`https://${PREVIEW_ROOT}/sitemap.xml`))) === null, smt); }
 

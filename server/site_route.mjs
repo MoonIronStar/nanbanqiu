@@ -16,7 +16,8 @@ export const isProd = h => /^(www\.)?nanbanqiu\.app$/.test(String(h || ''));
 const htmlHeaders = host => ({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...(isProd(host) ? {} : { 'x-robots-tag': 'noindex, nofollow' }) });
 export const SITE_ORIGIN = 'https://nanbanqiu.app';
 export const SITEMAP_PATHS = ['/melbourne/', '/privacy.html', '/terms.html'];
-export const robotsTxt = host => isProd(host) ? `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nDisallow: /g/\nDisallow: /p/\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n';
+// 不要在 robots.txt 里禁 /g/ /p/：微信 / 链接预览抓取方遵守它，抓不到分享页就退回通用卡片标题（11-29 真机）；分享页靠响应头 noindex 不被收录。
+export const robotsTxt = host => isProd(host) ? `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n';
 export const sitemapXml = () => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${SITEMAP_PATHS.map(x => `<url><loc>${SITE_ORIGIN}${x}</loc></url>`).join('\n')}\n</urlset>\n`;
 
 export const CITY_PATH = '/melbourne/';
