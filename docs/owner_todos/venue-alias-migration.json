@@ -1,0 +1,1 @@
+{"seq":4,"id":"venue-alias-migration","title":"正式库执行 20261202_venue_aliases.sql 与 20261203_admin_venue_alias.sql（球场别名表 + NTC / Tennis World 改名 + 后台别名函数）；先正式库、再让前端上线（Actions → staging-migrate → target=production、ref=main），跑完后 db-parity","blocks":"ADR 0022 第 2 步上线","verify":{"kind":"migration","file":"20261203_admin_venue_alias.sql"}}
