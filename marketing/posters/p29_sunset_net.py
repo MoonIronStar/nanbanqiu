@@ -1,4 +1,5 @@
 from lib import *
+from footer import mark  # 底部标准落款（元素库 T-02）
 
 META = dict(
     id=29, slug='sunset-net', title='日落之前', lines=['日落之前，', '再打一局。'],
@@ -51,6 +52,6 @@ def svg():
 </g>
 {tag('BEFORE SUNSET', color='#F7EBD6')}
 {headline(META['lines'], y=330, size=104, colors=(C['cream'], C['amber']), ls=4)}
-{wordmark(1268, '#F3E6CC', sub=False, op=.95)}
+{mark(1262, '#fff')}
 {grain(.2)}'''
     return page(body)
