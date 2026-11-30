@@ -4,7 +4,8 @@
 const layerSig=el=>{const r=el.querySelector('.grab')?el.querySelector('.grab').nextElementSibling:el.firstElementChild;return r?r.className+'|'+((r.querySelector('b,.sh-t,h2,h3')||{}).textContent||''):''};
 function openSheet(html,tall=false,dark=false,top=false){UI.sheetBack=null;const s=$('#sheet'),was=s.classList.contains('show')||!!s._rs,sig0=was?layerSig(s):null,top0=s.scrollTop,dr0=was&&window.nbqDraftsTake?nbqDraftsTake(s):null;if(s.classList.contains('top')!==top&&s.classList.contains('top')){s.classList.remove('top','show');s._rs=1;void s.offsetWidth}if(top)s.classList.add('top');s.innerHTML='<div class="grab"></div>'+html;s.classList.toggle('tall',tall);s.classList.toggle('dark',dark);const same=sig0!==null&&sig0===layerSig(s);s.scrollTop=same?top0:0;if(same&&dr0)nbqDraftsPut(s,dr0);$('#sbg').classList.add('show');requestAnimationFrame(()=>{s._rs=0;s.classList.add('show')})}
 function closeSheet(){if(typeof NbqFlow!=='undefined'&&NbqFlow.isOpen()){NbqFlow.close();return}if(UI.sheetBack){const f=UI.sheetBack;UI.sheetBack=null;f();return}sbaBlur();$('#sheet').classList.remove('show');$('#sbg').classList.remove('show')}
-$('#sbg').onclick=closeSheet;
+// 键盘开着时点遮罩：只收键盘（失焦），不退层——否则「点空白」会同时收键盘和退回上一层，看起来像闪到别的页面
+$('#sbg').onclick=()=>{const a=document.activeElement;if(a&&a!==document.body&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&!/^(checkbox|radio|button|submit|range|file)$/.test(a.type||'')){a.blur();return}closeSheet()};
 /* 弹层手势（11-03）：顶部留白可点收起；把手 / 弹层顶部（内容已在最上面）往下拖，松手时拖过 ~110px 或甩得够快就收起，否则弹回；
    输入框、横向滑动不接管；弹层内容没滚到顶时不抢滚动。收起走 closeSheet()（弹层里有「返回上一层」时先返回，和点遮罩一致）。Esc 也能收起。 */
 (function(){const s=$('#sheet'),bg=$('#sbg');let g=null;

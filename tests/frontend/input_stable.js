@@ -96,6 +96,24 @@ const INIT = `(()=>{const vv=new EventTarget();Object.assign(vv,{height:${VH},wi
     T('键盘收起事件不来：失焦 2s 后外壳恢复整屏（没有 .kb / --vvh / 位移，顶 0 高 844）', after.kb === false && !after.vvh && !after.tf && after.top === 0 && after.h === VH, after);
     await ctx.close();
   }
+  // ⑧ 键盘开着点遮罩（卡片上方的空白）：只收键盘，不能同时退回上一层（真机表现为「闪跳到别的页面」）
+  {
+    const ctx = await b.newContext({ viewport: { width: 390, height: VH }, hasTouch: true, isMobile: true }); await pinOldProfile(ctx); await ctx.addInitScript(INIT);
+    const pg = await ctx.newPage();
+    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.test/'); await pg.waitForTimeout(800);
+    await pg.evaluate(() => { setWho('jason', true) }); await pg.waitForTimeout(500);
+    await pg.evaluate(() => { openCreate() }); await pg.waitForTimeout(700);
+    await pg.evaluate(() => { window.__back = 0; UI.sheetBack = () => { window.__back++ }; document.querySelector('#ngNote').focus({ preventScroll: true }) }); await pg.waitForTimeout(500);
+    await pg.evaluate(() => document.querySelector('#sbg').click()); await pg.waitForTimeout(300);
+    const r1 = await pg.evaluate(() => ({ back: window.__back, shown: document.querySelector('#sheet').classList.contains('show'), focus: document.activeElement.id }));
+    T('键盘开着点遮罩：只失焦，不退层、不关弹层', r1.back === 0 && r1.shown && r1.focus !== 'ngNote', r1);
+    await pg.evaluate(() => document.querySelector('#sbg').click()); await pg.waitForTimeout(200);
+    const r2 = await pg.evaluate(() => window.__back);
+    T('键盘已收起再点遮罩：照常退层', r2 === 1, r2);
+    await ctx.close();
+  }
   // ⑥ 输入框被从页面里移除（选完球场后搜索框消失）：浏览器不触发 focusout，也没有最后一次视口事件，外壳不能卡在键盘布局
   {
     const ctx = await b.newContext({ viewport: { width: 390, height: VH }, hasTouch: true, isMobile: true }); await pinOldProfile(ctx); await ctx.addInitScript(INIT); await ctx.addInitScript('window.__stuck=1');
