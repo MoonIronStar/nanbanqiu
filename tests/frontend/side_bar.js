@@ -70,8 +70,9 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
     await pg.setViewportSize({ width: 390, height: 844 }); await W(500) }
   // 沙盒没有真键盘：把视口缩到 470 高 = 键盘升起（.device.kb），再放回 844 = 键盘收起。
   for (const [name, btn, sel] of [['话题', '.compose [data-ctp]', '.csh'], ['发布设置', '.compose [data-cset]', '.csh'], ['球场（搜索更多）', '.compose [data-cpl2]', '.pick']]) {
-    await pg.setViewportSize({ width: 390, height: 470 }); await W(500);
+    // 真实顺序：先聚焦输入框、键盘才升起（视口才缩）；先缩后聚焦时 0285 会把缩小当成普通尺寸变化
     await q(`r=>{const t=r.querySelector('.compose [data-ctext]');t.focus()}`); await W(100);
+    await pg.setViewportSize({ width: 390, height: 470 }); await W(500);
     await pg.evaluate(`window.__s=[];const r=document.querySelector('#sbHost').shadowRoot;window.__t=setInterval(()=>{const e=r.querySelector('${sel}'),p=r.querySelector('${sel === '.csh' ? '.csh-p' : '.pick'}');window.__s.push({on:e.classList.contains('on'),top:Math.round(p.getBoundingClientRect().top),kb:document.querySelector('.device').classList.contains('kb')})},20)`);
     await q(`r=>{r.querySelector('${btn}').click()}`); await W(150);
     const early = await E(() => window.__s.slice(-1)[0]);

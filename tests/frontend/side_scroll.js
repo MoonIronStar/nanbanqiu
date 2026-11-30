@@ -21,6 +21,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   // ---- 键盘弹出：外壳缩到可视区，底栏收走；收起后恢复 ----
   const fake = (h, top) => E(([h, top]) => { const vv = visualViewport; Object.defineProperty(vv, 'height', { value: h, configurable: true }); Object.defineProperty(vv, 'offsetTop', { value: top, configurable: true }); vv.dispatchEvent(new Event('resize')) }, [h, top]);
   const geo = () => E(() => { const d = document.querySelector('.device'), r = d.getBoundingClientRect(); return { kb: d.classList.contains('kb'), top: r.top, h: r.height, tab: document.querySelector('#tabbar').getBoundingClientRect().top, box: document.querySelector('#sbHost').shadowRoot.querySelector('.box').getBoundingClientRect().bottom } });
+  // 真实键盘一定先有输入框聚焦（0285：没有任何输入框聚焦 0.7s 以上就不认键盘）：先聚焦一个输入框，再缩视口
+  await E(() => { const i = document.createElement('input'); i.id = '__kbf'; i.style.cssText = 'position:fixed;left:0;top:0;opacity:0;width:1px;height:1px'; document.body.appendChild(i); i.focus() }); await W(1000);   // 等过 0285 聚焦后 900ms 的预进入窗口，后面假键盘的升起 / 收起才不被推迟
   await fake(520, 0); await W(400); let g = await geo();
   T('键盘弹出：外壳高度 = 可视区', g.kb && g.h === 520, g);
   T('键盘弹出：底栏收到可视区外，输入框贴着键盘上沿', g.tab >= 520 && g.box <= 520 && g.box > 440, g);

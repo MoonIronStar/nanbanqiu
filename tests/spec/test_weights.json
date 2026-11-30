@@ -24,6 +24,7 @@
     "frontend/e2e_fullstack": 29,
     "frontend/verify2": 29,
     "frontend/share_sheet": 29,
-    "frontend/input_visible": 28
+    "frontend/input_visible": 28,
+    "frontend/input_stable": 40
   }
 }

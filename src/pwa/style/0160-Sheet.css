@@ -6,6 +6,7 @@
 .sheet{position:absolute;left:0;right:0;bottom:0;z-index:210;background:#fff;border-radius:24px 24px 0 0;padding:8px 20px calc(18px + var(--hb));transform:translateY(105%);transition:transform .34s cubic-bezier(.2,.85,.25,1);max-height:calc(100% - var(--sb) - var(--wx) - var(--shgap));overscroll-behavior:contain;overflow-y:auto}
 .sheet.show{transform:none}
 .sheet.tall{height:calc(100% - var(--sb) - var(--wx) - var(--shgap))}
+.device:not(.kb) .sheet{transition:transform .34s cubic-bezier(.2,.85,.25,1),height .24s cubic-bezier(.2,.85,.25,1),max-height .24s cubic-bezier(.2,.85,.25,1)}   /* 收起键盘：弹层顶部间距 10→60px 也滑过去（只在无 .kb 一侧，理由同 0020） */
 .sheet.dark{background:#0F1512;color:#fff}
 .sheet.dark .grab{background:#3A443E}
 .sheet.dark .pm{color:#9BA79F}
