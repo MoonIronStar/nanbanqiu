@@ -227,12 +227,12 @@ function vpList(a,f,theirs=[]){const noAdd=NBQ_NET&&a==='ng',q=(f.q||'').trim().
   // 每一行只显示两样：左边球场名，右边所在的区
   const row=v=>`<button class="vp-row${f.venue_id===v.id?' on':''}" data-${a}="pickVen" data-v="${v.id}"><span class="vp-t"><b>${esc(venLabel(v))}</b></span><em>${esc(v.suburb)}${vpKm(v)==null?'':' · '+vpFmt(vpKm(v))}</em></button>`;
   const locRow=vpHere()&&LOC.source==='gps'?'':`<button class="vp-row vp-new" data-${a}="vpLocate"${f.locating?' disabled':''}><span class="vp-t"><b>${f.locating?'定位中…':'使用当前位置'}</b></span><em>${vpHere()?'现按 '+esc(LOC.label):'看离你最近的球场'}</em></button>`;
-  const noAddNote='<div class="vp-none">没有你的球场？发球局暂时只能选已收录的球场</div>',qn=venCompact(f.q).length,addRow=noAdd?'':`<button class="vp-row vp-new" data-${a}="addVen"><span class="vp-t"><b>＋ 添加球场</b></span><em>${qn>=2?'没找到':'列表里没有'}</em></button>`;   // 搜索引擎至少要 2 个字：只输入 1 个字时不能说「没找到」
+  const qn=venCompact(f.q).length,addRow=noAdd?'':`<button class="vp-row vp-new" data-${a}="addVen"><span class="vp-t"><b>＋ 添加球场</b></span><em>${qn>=2?'没找到':'列表里没有'}</em></button>`;   // 搜索引擎至少要 2 个字：只输入 1 个字时不能说「没找到」
   if(q){const vs=venQuery(pool,f.q,{km:vpKm,limit:8}).map(h=>h.v);   // 搜索规则全在 0186-球场搜索.js（别名 / 缩写 / 拼写统一 / 歧义），这里不再自己匹配
     const ps=q.length>=2&&vs.length<3?placeSearch(q,vs):[];
-    return vs.map(row).join('')+(ps.length?`<div class="vp-sec">地图上的结果<span>Google 地图</span></div>`+ps.map(p=>`<button class="vp-row vp-map" data-${a}="pickPlace" data-v="${p.pid}"><span class="vp-t"><b>${esc(p.name)}</b></span><em>${esc(p.suburb)}</em></button>`).join(''):vs.length?'':qn<2?`<div class="vp-none">再输入一个字，开始搜索</div>`:`<div class="vp-none">${noAdd?'没找到。发球局只能选已收录的球场，换个词试试':'没找到，换个词'}</div>`)+addRow}
+    return vs.map(row).join('')+(ps.length?`<div class="vp-sec">地图上的结果<span>Google 地图</span></div>`+ps.map(p=>`<button class="vp-row vp-map" data-${a}="pickPlace" data-v="${p.pid}"><span class="vp-t"><b>${esc(p.name)}</b></span><em>${esc(p.suburb)}</em></button>`).join(''):vs.length?'':qn<2?`<div class="vp-none">再输入一个字，开始搜索</div>`:`<div class="vp-none">${noAdd?'暂未发现该球场，换个试试':'没找到，换个词'}</div>`)+addRow}
   if(f.letter){const vs=pool.filter(v=>v.short.toUpperCase().startsWith(f.letter)).sort((x,y)=>x.short.localeCompare(y.short));
-    return `<button class="vp-back" data-${a}="vpLetter" data-v="">‹ ${f.letter}<span>${vs.length} 个球场</span></button>`+vs.map(row).join('')+(noAdd?noAddNote:addRow)}
+    return `<button class="vp-back" data-${a}="vpLetter" data-v="">‹ ${f.letter}<span>${vs.length} 个球场</span></button>`+vs.map(row).join('')+addRow}
   // 常用：对方的 Club（约 TA 时）+ 我的 Club + 我最常去的；最近：最近选过的
   const often={};GAMES.forEach(g=>{if(PARTS.some(p=>p.game_id===g.id&&p.user_id===ME.id&&p.status==='approved'))often[g.venue_id]=(often[g.venue_id]||0)+1});
   const common=[...theirs,...(ME.home_club_ids||[]),...Object.entries(often).sort((x,y)=>y[1]-x[1]).map(x=>x[0])].filter((v,i,arr)=>VEN[v]&&arr.indexOf(v)===i).slice(0,5);
@@ -240,7 +240,7 @@ function vpList(a,f,theirs=[]){const noAdd=NBQ_NET&&a==='ng',q=(f.q||'').trim().
   const near=vpHere()?pool.filter(v=>!common.includes(v.id)&&!recent.includes(v.id)).sort((x,y)=>vpKm(x)-vpKm(y)).slice(0,5):[];
   const letters=[...new Set(pool.map(v=>v.short[0].toUpperCase()))].sort();
   return (common.length?`<div class="vp-sec">常用</div>`+common.map(v=>row(VEN[v])).join(''):'')+(near.length?`<div class="vp-sec">附近<span>${LOC.source==='gps'?'你的位置':esc(LOC.label)}</span></div>`+near.map(row).join(''):'')+locRow+(recent.length?`<div class="vp-sec">最近</div>`+recent.map(v=>row(VEN[v])).join(''):'')
-    +`<div class="vp-sec">按首字母</div><div class="vp-az">${letters.map(l=>`<button data-${a}="vpLetter" data-v="${l}">${l}</button>`).join('')}</div>`+(noAdd?noAddNote:addRow)}
+    +`<div class="vp-sec">按首字母</div><div class="vp-az">${letters.map(l=>`<button data-${a}="vpLetter" data-v="${l}">${l}</button>`).join('')}</div>`+addRow}
 var VPR={recent:[]};
 /* 地图搜索：真实环境调用 Google Places Autocomplete（限澳大利亚、偏向当前城市 CITY、只要场所）——
  * 一次输入过程 = 1 个 session（选中后再取一次 Place Details，同属这个 session），每月前 5,000 个 session 免费。
