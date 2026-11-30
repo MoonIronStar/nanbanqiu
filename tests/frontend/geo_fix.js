@@ -97,7 +97,10 @@ const GW = { latitude: -37.8783, longitude: 145.1647 };      // Glen Waverley：
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await ctx.addInitScript(() => { window.__calls = 0; window.__mode = 'ok';
       Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition(ok, no) { window.__calls++; const m = window.__mode; setTimeout(() => {
-        if (m === 'ok') { ok({ coords: { latitude: -37.8783, longitude: 145.1647, accuracy: 25 } }); ok({ coords: { latitude: -37.8, longitude: 145.0, accuracy: 25 } }) }   // 故意回调两次：只应处理第一次
+        if (m === 'pos') { const q = window.__pos; ok({ coords: { latitude: q.lat, longitude: q.lng, accuracy: 20 } }) }
+        else if (m === 'ok') { ok({ coords: { latitude: -37.8783, longitude: 145.1647, accuracy: 25 } }); ok({ coords: { latitude: -37.8, longitude: 145.0, accuracy: 25 } }) }   // 故意回调两次：只应处理第一次
+        else if (m === 'far') ok({ coords: { latitude: -33.8688, longitude: 151.2093, accuracy: 20 } })   // 悉尼：不在本城
+        else if (m === 'coarse') ok({ coords: { latitude: -37.8783, longitude: 145.1647, accuracy: 20000 } })   // IP / Wi‑Fi 粗定位
         else if (m === 'both') { no({ code: 2 }); ok({ coords: { latitude: -37.8783, longitude: 145.1647, accuracy: 25 } }) }
         else no({ code: +m }) }, 0) } } }) });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
@@ -117,6 +120,48 @@ const GW = { latitude: -37.8783, longitude: 145.1647 };      // Glen Waverley：
     const v = await pg.evaluate(() => new Promise(res => { window.__mode = '2'; LOC = { label: 'Malvern', lat: -37.845, lng: 145.01, source: 'manual', asked: true }; document.getElementById('toast').textContent = '';
       vpLocate(ok => setTimeout(() => res({ ok, label: LOC.label, src: LOC.source, toast: document.getElementById('toast').textContent }), 50)) }));
     T('vpLocate 取不到位置：done(false)、位置不变、提示不说权限', v.ok === false && v.src === 'manual' && v.label === 'Malvern' && !/权限/.test(v.toast) && /暂时|稍后/.test(v.toast), v);
+    // vpLocate（发球局 / 约 TA 选球场里的「使用当前位置」）要和 requestLocation 是同一套语义（方案 11-30 P2）：
+    //   成功：走 setLoc（存本机、重绘页面），提示「已定位到 X」，粗定位时提示可手选；失败：位置不变，只有「已有真实位置」才写「仍按…」，权限文案和 requestLocation 同一句
+    const MALV = { label: 'Malvern', lat: -37.845, lng: 145.01, source: 'manual', asked: true }, DEF = null;
+    const vp = (mode, loc) => pg.evaluate(([m, loc]) => new Promise(res => { window.__mode = m; window.__rc = 0;
+      if (!window.__rw) { window.__rw = 1; const o = render; render = function () { window.__rc++; return o.apply(this, arguments) } }
+      LOC = loc ? { ...loc } : { label: CITY.center, lat: CITY.lat, lng: CITY.lng, source: 'default', asked: false }; try { localStorage.removeItem('nbq_loc') } catch (e) {}
+      document.getElementById('toast').textContent = ''; let n = 0;
+      vpLocate(ok => { n++; setTimeout(() => res({ ok, n, label: LOC.label, src: LOC.source, toast: document.getElementById('toast').textContent, rc: window.__rc, saved: (() => { try { return JSON.parse(localStorage.getItem('nbq_loc')) } catch (e) { return null } })() }), 80) }) }), [mode, loc]);
+    let q = await vp('ok', DEF);
+    T('vpLocate 成功：done(true)、gps、区名 Glen Waverley、提示「已定位到」', q.ok === true && q.n === 1 && q.src === 'gps' && q.label === 'Glen Waverley' && /已定位到 Glen Waverley/.test(q.toast), q);
+    T('vpLocate 成功：存入本机、页面重绘过（地图 / 列表按新位置）', q.saved && q.saved.label === 'Glen Waverley' && q.rc >= 1, q);
+    q = await vp('coarse', DEF); T('vpLocate 粗定位：提示精度低、建议手选区', q.src === 'gps' && /精度|粗略/.test(q.toast) && /手选|手动/.test(q.toast), q);
+    q = await vp('1', DEF); T('vpLocate 拒绝（没有真实位置）：说权限、位置不变、不重绘、不写「仍按」（列表并没有按它排）', q.ok === false && q.src === 'default' && /未获得位置权限/.test(q.toast) && !/仍按/.test(q.toast) && q.rc === 0, q);
+    q = await vp('1', MALV); T('vpLocate 拒绝（已有手选位置）：位置不变，提示仍按「Malvern」', q.src === 'manual' && q.label === 'Malvern' && /未获得位置权限/.test(q.toast) && /仍按「Malvern」/.test(q.toast), q);
+    q = await vp('2', DEF); T('vpLocate 取不到位置（没有真实位置）：不说权限、不写「仍按」', q.ok === false && !/权限/.test(q.toast) && !/仍按/.test(q.toast) && q.src === 'default', q);
+    q = await vp('far', DEF); T('vpLocate 不在本城：提示「目前不在…附近」、位置不变', q.ok === false && /目前不在.+附近/.test(q.toast) && q.src === 'default', q);
+    q = await vp('far', MALV); T('vpLocate 不在本城（已有手选位置）：位置仍是 Malvern', q.src === 'manual' && q.label === 'Malvern', q);
+    // 发球局表单开着时定位：表单里填的东西不能丢（setLoc 会重绘整页，表单在弹层里要保持）
+    const fm = await pg.evaluate(() => new Promise(res => { window.__mode = 'ok'; ME = USERS.jason; LOC = { label: CITY.center, lat: CITY.lat, lng: CITY.lng, source: 'default', asked: false };
+      ngInit(); NG.search = true; NG.note = '备注X'; NG.dur = 120; const v0 = NG.venue_id; drawCreate();
+      const had = !!document.querySelector('[data-ng="vpLocate"]'); vpAct(NG, 'vpLocate', document.querySelector('[data-ng="vpLocate"]') || { dataset: {} });
+      setTimeout(() => { const nt = document.getElementById('ngNote'), vr = document.querySelector('.vp-row:not(.vp-new)'); res({ had, note: NG.note, dur: NG.dur, v0, v1: NG.venue_id, input: nt && nt.value, src: LOC.source, locating: NG.locating, dist: vr ? /\d(\.\d)? km|\d+ m/.test(vr.textContent) : null, n: document.querySelectorAll('.ngf').length }) }, 400) }));
+    T('发球局表单开着时定位：表单没丢（备注、时长、球场、输入框还在，且只有一份）', fm.had && fm.note === '备注X' && fm.dur === 120 && fm.v0 === fm.v1 && fm.input === '备注X' && fm.n === 1 && fm.locating === false, fm);
+    T('发球局表单开着时定位：列表带上了距离', fm.src === 'gps' && fm.dist === true, fm);
+    // 11-30 通读 P4（#934）：GPS 取「最近的区」不能得到购物中心 / 道路 / 机场 / 校园这类非居住地名（SUBURBS 里有，供搜索与已存的区用，不删）
+    const NOGPS = ['Box Hill Central', 'Highpoint City', 'Essendon Fields', 'Garden City', 'Chapel Street North', 'Lygon Street North', 'Brighton Road', 'North Road', 'Heidelberg Rgh', 'Bedford Road', 'St Kilda Road Central', 'St Kilda Road Melbourne', 'University of Melbourne', 'Melbourne Airport', 'Moorabbin Airport', 'Brentford Square', 'Victoria Gardens', 'Watergardens', 'Waverley Gardens', 'Hopetoun Gardens'];
+    const gps = await pg.evaluate(async names => {
+      const out = [];
+      for (const n of names) { const s = SUBURBS.find(x => x.name === n); if (!s) { out.push({ n, missing: true }); continue }
+        window.__mode = 'pos'; window.__pos = { lat: s.lat, lng: s.lng };
+        out.push(await new Promise(res => nbqGeoFix((lat, lng, b) => res({ n, got: b.name, pc: b.pc }), r => res({ n, fail: r })))) }
+      return out }, NOGPS);
+    T('GPS 取区：名单里的非居住地名都还在 SUBURBS（只是不当 GPS 结果，搜索与已存的区不受影响）', gps.every(x => !x.missing), gps.filter(x => x.missing));
+    T('GPS 取区：落在购物中心 / 道路 / 机场 / 校园坐标上，结果不是名单内的名字（共 ' + NOGPS.length + ' 个）', gps.every(x => x.got && !NOGPS.includes(x.got)), gps.filter(x => !x.got || NOGPS.includes(x.got)).slice(0, 6));
+    const cmp = await pg.evaluate(names => {   // 100 个固定随机点：名单外的点结果与旧实现（直接找最近）逐点相等；名单内的点换成最近的居住地名
+      let seed = 20261130; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296; const bad = []; let n = 0, moved = 0;
+      for (let i = 0; i < 100; i++) { const p = { lat: -38.0 + rnd() * 0.45, lng: 144.7 + rnd() * 0.65 }; let o = null, d = 1e9; SUBURBS.forEach(s => { const x = km(p, s); if (x < d) { d = x; o = s } });
+        const g = typeof sbGpsNear === 'function' ? sbGpsNear(p) : null; n++;
+        if (!g) { bad.push({ i, err: 'no sbGpsNear' }); continue }
+        if (names.includes(o.name)) { moved++; if (names.includes(g.name)) bad.push({ i, o: o.name, g: g.name }) } else if (g.name !== o.name) bad.push({ i, o: o.name, g: g.name }) }
+      return { n, moved, bad: bad.slice(0, 5) } }, NOGPS);
+    T('GPS 取区：100 个固定随机点，名单外的点与旧实现逐点相等，名单内的点不再返回非居住地名', cmp.bad.length === 0 && cmp.n === 100, cmp);
     T('无脚本错误（公共入口）', errs.length === 0, errs);
     await b.close();
   }

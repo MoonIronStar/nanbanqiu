@@ -11,7 +11,8 @@ description: 做南伴球的宣传海报、每日球局推广图、朋友圈 / �
 
 | 要做什么 | 先读 |
 |---|---|
-| 找标志 / 图标 / 海报 / 页面链接 | `marketing/资源索引.md`（标志变体 11 个已存 `marketing/logos/`） |
+| 用某个元素（标志 / 落款 / 场景） | `python3 marketing/el.py <编号或名字>`（登记表 `marketing/elements/README.md`） |
+| 找图标 / 海报 / 页面链接 | `marketing/资源索引.md` |
 | **任何新图**（必读，约 3k token） | `设计总纲.md`：性格、十条原则、颜色、字号、版式、文案、自检、迭代机制 |
 | 想不到做什么 / 怕撞题 / 选画风 | `风格库.md`：每种画风的工具、用户评价、✅/➖/❌ 结论、按用途挑 |
 | 古风、诗词、节令 | `系列_诗人打球.md`（固定系列，用 `marketing/poet.py`） |
@@ -35,7 +36,7 @@ description: 做南伴球的宣传海报、每日球局推广图、朋友圈 / �
 **会话边界（#629 A3）**：一个系列批次 = 一个会话；交接评论固定三行：`现状：` 最大编号 / 已出张数 / PR 号 ｜ `下一步：` 下一批主题与文案 id ｜ `坑：` 本批踩到的一条。
 1. `python3 marketing/build.py --list`：看已有海报的编号 · 标题 · 风格 · 创意，**不重复**；**编号先查别的分支**（`git ls-remote` + 各分支 `marketing/posters/`，多个对话会同时出图，11-08 撞过 85–88）；想不到方向就看文末「还没做的方向」。
 2. 新建 `marketing/posters/pNN_slug.py`（NN 接着最大编号，slug 用连字符，文件名里换成下划线），照下面的模板写 `META` 和 `svg()`。
-2b. 字体、playwright、Pillow 缺了 `build.py` 出图前自动补装（不用手装）；装不上会明确报错。
+2b. 字体 / 库缺了：`build.py` 在 Linux 自动补装；Mac 打印安装说明（下载要用户同意）。
 3. `python3 marketing/build.py --only NN`：出 `img/NN-slug.webp`（1080×1350）、`thumb/`（360×450），登记 `posters.json`，并**自动检查文字**（出画布 / 离边太近 / 互相压住；旋转组里的文字可能误报）。
 4. 看图：Read `marketing/img/NN-slug.webp`（一张约 2k token）。多张对比用 `--sheet /tmp/s.jpg`（缩略总览，一次读完）。改数字或文案后重跑 `--only NN`，不要整文件重写。
 5. 收尾：`node marketing/check_manifest.mjs`（1 秒，核对 posters.json、源文件、图片对得上）→ 提交（`marketing/` 里的源文件、素材库、posters.json、img、thumb）→ 推送。**纯海报改动不跑测试**（11-30）：CI 只做同一份文件核对，约半分钟；改出图引擎 lib / build / render / checks / footer / brand 才跑测试。
@@ -118,7 +119,7 @@ def svg():
 - 浅色底 wordmark 颜色 `#0B3B2A`；深绿地面上不要用深色字（6 号清晨球场就踩过）。
 - 球和文字别叠在一起：先算好球的上沿 / 下沿再定标题和品牌标位置（1 号、3 号都返工过）。
 - 圆环、拱形等几何图形先算坐标再写，别靠试；画完用 `--only` 看图，不要靠想象。
-- **可复用元素有名字和编号（T-01 左上角落款、R-01 雷达…）**：做海报先查 `元素库.md`；标志规范不在仓库，见 `品牌与头像.md`。
+- **可复用元素有名字和编号（M-03 点式签名 · 居中、T-01 左上角落款…）**：做海报先 `python3 marketing/el.py`；标志规范不在仓库，见 `品牌与头像.md`。
 - **小橘猫（11-22，98–100，待用户点评）**：`marketing/cat.py`（`sitting` / `curled`，扁平橘身 + 深橘条纹 + 奶油胸口，深棕细线五官），不是小毛、小绒那套角色，别混用；创意走形似双关（蜷睡猫 = 一颗球）和大实话（没收球、眼睛跟着球走）。
 - **出图小坑（11-22）**：`--only 230,231` 逗号可一次出多张（11-24 实测，同一个浏览器，比循环省内存）；三位编号已支持（`p100_*.py`）；依赖 build.py 自动补装。
 - **找别的会话的成果**：让用户说分支名，再 `git fetch` + `git ls-tree` 取图，细节见 `marketing/topics/README.md`。

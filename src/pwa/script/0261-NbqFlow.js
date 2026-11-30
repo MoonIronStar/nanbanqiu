@@ -46,7 +46,7 @@ function nbqFlowLogin(why){
       foot:'手机号只用于登录和球局通知，不会公开。',
       show:()=>{const p=$('#ph');if(p)p.addEventListener('input',()=>nfPhoneFmt(p))},
       validate:()=>{const e=phoneE164($('#cc').value,$('#ph').value);if(!e){const k=phoneCountry($('#cc').value);return '请输入'+k.zh+'手机号，如 '+k.hint}return ''},
-      submit:()=>{AUTH.phone=$('#ph').value;AUTH.cc=$('#cc').value;AUTH.e164=phoneE164(AUTH.cc,AUTH.phone);sbaSendThen(()=>NbqFlow.go('otp','f'))}},
+      submit:()=>{AUTH.phone=$('#ph').value;AUTH.cc=$('#cc').value;AUTH.e164=phoneE164(AUTH.cc,AUTH.phone);if(SBA_BUSY)return;NbqFlow.busy(true,'正在发送…');sbaSendThen(()=>{NbqFlow.busy(false);NbqFlow.go('otp','f')},m=>{NbqFlow.busy(false);NbqFlow.err(m,1)})}},   // 失败写在页内（#nfErr），按钮恢复；不靠底部提示（键盘会盖住）
     {id:'otp',head:()=>nfIc('msg'),title:'输入验证码',foot:'没收到？确认号码没错，或等倒计时结束后重发。',
       render:()=>`<p class="nf-s" style="margin:0 0 12px">已发送至 ${esc(AUTH.cc)} ${esc(AUTH.phone)}</p><div class="nf-otp"><input class="inp otp num" id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="6 位验证码"><div class="nf-cells" aria-hidden="true">${'<i></i>'.repeat(6)}</div></div><div class="otp-st" id="otpSt" role="status" aria-live="polite"></div><div class="fine" id="resend">60 秒后可重新发送</div>`,
       show:()=>{let n=60;clearInterval(AUTH.t);AUTH.t=setInterval(()=>{n--;const r=$('#resend');if(!r){clearInterval(AUTH.t);return}r.innerHTML=n>0?n+' 秒后可重新发送':'<b style="color:var(--g)" data-a="sendCode">重新发送</b>';if(n<=0)clearInterval(AUTH.t)},1000);
