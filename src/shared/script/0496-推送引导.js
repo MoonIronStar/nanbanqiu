@@ -49,24 +49,34 @@ function pnWhyText(why){return why==='unsupported'?'这台手机暂时不支持�
 // 通知权限多路核对（11-30 真机：系统设置里「允许通知」是开的，页面里 Notification.permission 却读到 denied）：
 // 三路读数（Notification.permission、permissions.query、pushManager.permissionState）任一路说 granted 就按已允许处理；
 // 真的没允许，pushManager.subscribe 会自己失败，由 nbqPushSub 报「没连上」，不会误报成功
+// 单路读数最多等 PN_TMO 毫秒：某一路永不返回（iOS 上这几个接口偶发挂起）就按「没读到」继续下一路，最坏 3 路共约 4.5 秒内必有结果。返回 {v:值} / {err:1} / {to:1}
+let PN_TMO=1500;
+const pnWithin=p=>new Promise(res=>{let done=0;const fin=r=>{if(!done){done=1;clearTimeout(t);res(r)}},t=setTimeout(()=>fin({to:1}),PN_TMO);Promise.resolve(p).then(v=>fin({v}),()=>fin({err:1}))});
 let PN_LAST=null;   // 最近一次权限核对的原始读数（只给埋点 / 排查用）：np=Notification.permission · pq=permissions.query · ps=pushManager.permissionState · sa=是否桌面 App 模式 · ios=系统版本
 async function pnPermNow(){
   const d={np:'Notification'in window?Notification.permission:'none',pq:'-',ps:'-',sa:0,ios:''};PN_LAST=d;
   try{d.sa=(matchMedia('(display-mode: standalone)').matches||navigator.standalone)?1:0;const m=/OS (\d+)[_.](\d+)/.exec(navigator.userAgent||'');d.ios=m?m[1]+'.'+m[2]:''}catch(_){}
   if(d.np==='granted')return'granted';
-  try{if(navigator.permissions&&navigator.permissions.query){const q=await navigator.permissions.query({name:'notifications'});d.pq=q&&q.state||'?';if(d.pq==='granted')return'granted'}}catch(_){d.pq='err'}
-  try{if('serviceWorker'in navigator){const reg=await navigator.serviceWorker.getRegistration();if(!reg)d.ps='noreg';else if(reg.pushManager&&reg.pushManager.permissionState){const s=await reg.pushManager.permissionState({userVisibleOnly:true});d.ps=s;if(s==='granted')return'granted'}}}catch(_){d.ps='err'}
+  try{if(navigator.permissions&&navigator.permissions.query){const r=await pnWithin(navigator.permissions.query({name:'notifications'}));d.pq=r.to?'to':r.err?'err':r.v&&r.v.state||'?';if(d.pq==='granted')return'granted'}}catch(_){d.pq='err'}
+  try{if('serviceWorker'in navigator){const g=await pnWithin(navigator.serviceWorker.getRegistration());if(g.to)d.ps='to';else if(g.err)d.ps='err';else if(!g.v)d.ps='noreg';else if(g.v.pushManager&&g.v.pushManager.permissionState){const r=await pnWithin(g.v.pushManager.permissionState({userVisibleOnly:true}));d.ps=r.to?'to':r.err?'err':r.v;if(r.v==='granted')return'granted'}}}catch(_){d.ps='err'}
   return d.np}
 function pushRecheck(){
   if(typeof NBQ_NET==='undefined'||!NBQ_NET){PUSH.enabled=true;closeSheet();render();return}
   return pnRecheckReal()}
+// 「只收自己的弹层」：核对完成时用户可能已切到别的弹层，只有还开着的是「我已打开」指引才关
+function pnCloseOwnSheet(){const e=document.getElementById('sheet');if(e&&e.querySelector('[data-a="pushRecheck"]'))closeSheet()}
+// 单飞：核对要等一会儿，期间重复点击 / 从设置回来的自动检测都直接忽略，不并发多次核对和订阅（开通知的 PN_ENABLING 同理）
+let PN_RECHECKING=false,PN_ENABLING=false;
 async function pnRecheckReal(){
-  if(await pnPermNow()!=='granted'){toast('还没检测到。请完全关闭南伴球，再重新打开');return}
-  closeSheet();nbqPushSub().then(r=>{toast(r?'通知已开启':pnV2()?pnWhyText(NBQ_PUSH_WHY):'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()})}
+  if(PN_RECHECKING)return;PN_RECHECKING=true;
+  try{if(await pnPermNow()!=='granted'){toast('还没检测到。请完全关闭南伴球，再重新打开');return}
+    pnCloseOwnSheet();const r=await nbqPushSub();toast(r?'通知已开启':pnV2()?pnWhyText(NBQ_PUSH_WHY):'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()}
+  finally{PN_RECHECKING=false}}
 {const _ep=enablePush;enablePush=function(){
   if(typeof AN_BUILD!=='undefined'&&AN_BUILD==='pwa'&&'Notification'in window&&Notification.permission==='denied'&&!(typeof ENV!=='undefined'&&(ENV==='wechat'||ENV==='safari'))){
+    if(PN_ENABLING)return;PN_ENABLING=true;
     pnPermNow().then(p=>{if(p==='granted'){try{track('push_enable',{result:'denied_but_granted',env:AENV.env,from:window.PUSH_FROM||'card',d:PN_LAST})}catch(_){}pushRecheck();return}
-      try{track('push_enable',{result:'denied',env:AENV.env,from:window.PUSH_FROM||'card',d:PN_LAST})}catch(_){}openPushDenied()});return}
+      try{track('push_enable',{result:'denied',env:AENV.env,from:window.PUSH_FROM||'card',d:PN_LAST})}catch(_){}openPushDenied()}).finally(()=>{PN_ENABLING=false});return}
   return _ep.apply(this,arguments)}}
 // 启动时静默补订阅：已允许通知，但服务器里没有这台设备（订阅丢了、被推送服务判为失效、重装过）→ 重新订阅一次。不弹窗，只做一次
 let NBQ_HEAL_DONE=false;
