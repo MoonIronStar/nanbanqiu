@@ -23,8 +23,9 @@ for (const p of list) {
   }
 }
 // 元素库登记表（elements/README.md，el.py 和物料页都读它）：编号不重复、指向的文件 / 函数存在、标志与头像矢量都登记了
-const rows = [...fs.readFileSync(path.join(M, 'elements', 'README.md'), 'utf8').matchAll(/^\| \*\*([A-Z]-\d\d(?:-v\d+)?)\*\* \| .+? \| `(.+?)` \|/gm)].map(m => ({ id: m[1], ref: m[2] }));
-if (!rows.length) errs.push('元素库：表里一行都没读到');
+const reg = fs.readFileSync(path.join(M, 'elements', 'README.md'), 'utf8');
+const rows = [...reg.matchAll(/^\| \*\*([A-Z]-\d\d(?:-v\d+)?)\*\* \| .+? \| `(.+?)` \| .+? \| .+? \|$/gm)].map(m => ({ id: m[1], ref: m[2] }));
+if (!rows.length || rows.length !== (reg.match(/^\| \*\*/gm) || []).length) errs.push('元素库：有行没读出来（要 5 栏：**编号** | 名称 | `文件或函数` | 规则 | 出处，格子里别用竖线）');
 for (const { id, ref } of rows) {
   if (rows.filter(r => r.id === id).length > 1) errs.push(`元素库编号重复：${id}`);
   if (ref.includes('/')) { if (!fs.existsSync(path.join(M, ref))) errs.push(`元素库 ${id}：文件不存在 ${ref}`); continue }
