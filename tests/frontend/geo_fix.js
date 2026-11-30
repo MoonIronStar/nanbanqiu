@@ -97,7 +97,8 @@ const GW = { latitude: -37.8783, longitude: 145.1647 };      // Glen Waverley：
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await ctx.addInitScript(() => { window.__calls = 0; window.__mode = 'ok';
       Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition(ok, no) { window.__calls++; const m = window.__mode; setTimeout(() => {
-        if (m === 'ok') { ok({ coords: { latitude: -37.8783, longitude: 145.1647, accuracy: 25 } }); ok({ coords: { latitude: -37.8, longitude: 145.0, accuracy: 25 } }) }   // 故意回调两次：只应处理第一次
+        if (m === 'pos') { const q = window.__pos; ok({ coords: { latitude: q.lat, longitude: q.lng, accuracy: 20 } }) }
+        else if (m === 'ok') { ok({ coords: { latitude: -37.8783, longitude: 145.1647, accuracy: 25 } }); ok({ coords: { latitude: -37.8, longitude: 145.0, accuracy: 25 } }) }   // 故意回调两次：只应处理第一次
         else if (m === 'both') { no({ code: 2 }); ok({ coords: { latitude: -37.8783, longitude: 145.1647, accuracy: 25 } }) }
         else no({ code: +m }) }, 0) } } }) });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
@@ -117,6 +118,24 @@ const GW = { latitude: -37.8783, longitude: 145.1647 };      // Glen Waverley：
     const v = await pg.evaluate(() => new Promise(res => { window.__mode = '2'; LOC = { label: 'Malvern', lat: -37.845, lng: 145.01, source: 'manual', asked: true }; document.getElementById('toast').textContent = '';
       vpLocate(ok => setTimeout(() => res({ ok, label: LOC.label, src: LOC.source, toast: document.getElementById('toast').textContent }), 50)) }));
     T('vpLocate 取不到位置：done(false)、位置不变、提示不说权限', v.ok === false && v.src === 'manual' && v.label === 'Malvern' && !/权限/.test(v.toast) && /暂时|稍后/.test(v.toast), v);
+    // 11-30 通读 P4（#934）：GPS 取「最近的区」不能得到购物中心 / 道路 / 机场 / 校园这类非居住地名（SUBURBS 里有，供搜索与已存的区用，不删）
+    const NOGPS = ['Box Hill Central', 'Highpoint City', 'Essendon Fields', 'Garden City', 'Chapel Street North', 'Lygon Street North', 'Brighton Road', 'North Road', 'Heidelberg Rgh', 'Bedford Road', 'St Kilda Road Central', 'St Kilda Road Melbourne', 'University of Melbourne', 'Melbourne Airport', 'Moorabbin Airport', 'Brentford Square', 'Victoria Gardens', 'Watergardens', 'Waverley Gardens', 'Hopetoun Gardens'];
+    const gps = await pg.evaluate(async names => {
+      const out = [];
+      for (const n of names) { const s = SUBURBS.find(x => x.name === n); if (!s) { out.push({ n, missing: true }); continue }
+        window.__mode = 'pos'; window.__pos = { lat: s.lat, lng: s.lng };
+        out.push(await new Promise(res => nbqGeoFix((lat, lng, b) => res({ n, got: b.name, pc: b.pc }), r => res({ n, fail: r })))) }
+      return out }, NOGPS);
+    T('GPS 取区：名单里的非居住地名都还在 SUBURBS（只是不当 GPS 结果，搜索与已存的区不受影响）', gps.every(x => !x.missing), gps.filter(x => x.missing));
+    T('GPS 取区：落在购物中心 / 道路 / 机场 / 校园坐标上，结果不是名单内的名字（共 ' + NOGPS.length + ' 个）', gps.every(x => x.got && !NOGPS.includes(x.got)), gps.filter(x => !x.got || NOGPS.includes(x.got)).slice(0, 6));
+    const cmp = await pg.evaluate(names => {   // 100 个固定随机点：名单外的点结果与旧实现（直接找最近）逐点相等；名单内的点换成最近的居住地名
+      let seed = 20261130; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296; const bad = []; let n = 0, moved = 0;
+      for (let i = 0; i < 100; i++) { const p = { lat: -38.0 + rnd() * 0.45, lng: 144.7 + rnd() * 0.65 }; let o = null, d = 1e9; SUBURBS.forEach(s => { const x = km(p, s); if (x < d) { d = x; o = s } });
+        const g = typeof sbGpsNear === 'function' ? sbGpsNear(p) : null; n++;
+        if (!g) { bad.push({ i, err: 'no sbGpsNear' }); continue }
+        if (names.includes(o.name)) { moved++; if (names.includes(g.name)) bad.push({ i, o: o.name, g: g.name }) } else if (g.name !== o.name) bad.push({ i, o: o.name, g: g.name }) }
+      return { n, moved, bad: bad.slice(0, 5) } }, NOGPS);
+    T('GPS 取区：100 个固定随机点，名单外的点与旧实现逐点相等，名单内的点不再返回非居住地名', cmp.bad.length === 0 && cmp.n === 100, cmp);
     T('无脚本错误（公共入口）', errs.length === 0, errs);
     await b.close();
   }
