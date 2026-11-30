@@ -61,7 +61,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
         s = await list('zzzzqq'); T(N + ' 有位置时无结果也提示', /没找到，换个词/.test(s.text));
       } else {
         T(N + ' 无权限：位置不变、不出假距离、列表还能用', after.src === 'default' && !/\bkm\b/.test(after.dom) && after.dom.length > 20, after);
-        T(N + ' 无权限：给出提示（toast）', await pg.evaluate(() => /没获得位置权限/.test(document.body.innerText)));
+        T(N + ' 无权限：给出提示（toast）', await pg.evaluate(() => /未获得位置权限/.test(document.body.innerText)));
       }
       if (mode === 'grant') {   // 11-30 通读 P3（#934）：新添加球场的数据口径、地图结果、单字符提示。演示模式页面；真实模式见循环之后
         const mk = (extra) => pg.evaluate(e => { ME = USERS.jason; ngInit(); NG.search = true; NG.adding = Object.assign({ name: 'Zeta Test Tennis Club', short: 'Zeta TC', suburb: 'Box Hill', surf: ['hard'] }, e); const ok = vpAct(NG, 'addSave', { dataset: {} }); const v = Object.values(VEN).find(x => x.short === (e.short || 'Zeta TC')); const sb = SUBURBS.find(s => s.name === (v && v.suburb)) || null; return { ok, v: v && { pc: v.pc, lat: v.lat, lng: v.lng, suburb: v.suburb }, sb: sb && { pc: sb.pc, lat: sb.lat, lng: sb.lng } } }, extra || {});

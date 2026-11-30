@@ -219,9 +219,10 @@ const GEO_WHY={nogeo:'无法获取位置',denied:'未获得位置权限',unavail
 const geoWhy=r=>r==='far'?'你目前不在'+CITY.zh+'附近':GEO_WHY[r]||GEO_WHY.unavailable;
 const geoCoarse=a=>a>GEO_COARSE?'（定位较粗略，约 '+Math.round(a/1000)+' km，可手动选区更准）':'';
 function locNoFix(msg){toast(msg+(vpHere()?'，仍按「'+LOC.label+'」附近排':''))}
-function vpLocate(done){const bad=m=>{toast(m);done(false)};
-  nbqGeoFix((lat,lng,b)=>{LOC={...LOC,lat,lng,label:b.name,source:'gps',asked:true};nbqLocSave();done(true)},
-    r=>bad(r==='nogeo'||r==='far'?geoWhy(r):r==='denied'?'没获得位置权限，先按「'+LOC.label+'」附近排':'暂时获取不到位置，先按「'+LOC.label+'」附近排'))}
+// 选球场里的「使用当前位置」：和 requestLocation 同一套语义（setLoc 落地 + 重绘、成功提示、粗定位提示）；失败不改 LOC，文案走 locNoFix（只有已有真实位置才写「仍按…」）。方案 11-30 P2
+function vpLocate(done){
+  nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps');toast('已定位到 '+b.name+geoCoarse(acc));done(true)},
+    r=>{locNoFix(geoWhy(r));done(false)})}
 function vpList(a,f,theirs=[]){const q=(f.q||'').trim().toLowerCase(),pool=Object.values(VEN).filter(v=>!v.custom||v.owner===ME.id);
   // 每一行只显示两样：左边球场名，右边所在的区
   const row=v=>`<button class="vp-row${f.venue_id===v.id?' on':''}" data-${a}="pickVen" data-v="${v.id}"><span class="vp-t"><b>${esc(venLabel(v))}</b></span><em>${esc(v.suburb)}${vpKm(v)==null?'':' · '+vpFmt(vpKm(v))}</em></button>`;
