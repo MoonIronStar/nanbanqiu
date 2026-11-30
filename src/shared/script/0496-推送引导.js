@@ -49,11 +49,14 @@ function pnWhyText(why){return why==='unsupported'?'这台手机暂时不支持�
 // 通知权限多路核对（11-30 真机：系统设置里「允许通知」是开的，页面里 Notification.permission 却读到 denied）：
 // 三路读数（Notification.permission、permissions.query、pushManager.permissionState）任一路说 granted 就按已允许处理；
 // 真的没允许，pushManager.subscribe 会自己失败，由 nbqPushSub 报「没连上」，不会误报成功
+let PN_LAST=null;   // 最近一次权限核对的原始读数（只给埋点 / 排查用）：np=Notification.permission · pq=permissions.query · ps=pushManager.permissionState · sa=是否桌面 App 模式 · ios=系统版本
 async function pnPermNow(){
-  const np='Notification'in window?Notification.permission:'denied';if(np==='granted')return'granted';
-  try{if(navigator.permissions&&navigator.permissions.query){const q=await navigator.permissions.query({name:'notifications'});if(q&&q.state==='granted')return'granted'}}catch(_){}
-  try{if('serviceWorker'in navigator){const reg=await navigator.serviceWorker.getRegistration();if(reg&&reg.pushManager&&reg.pushManager.permissionState){const s=await reg.pushManager.permissionState({userVisibleOnly:true});if(s==='granted')return'granted'}}}catch(_){}
-  return np}
+  const d={np:'Notification'in window?Notification.permission:'none',pq:'-',ps:'-',sa:0,ios:''};PN_LAST=d;
+  try{d.sa=(matchMedia('(display-mode: standalone)').matches||navigator.standalone)?1:0;const m=/OS (\d+)[_.](\d+)/.exec(navigator.userAgent||'');d.ios=m?m[1]+'.'+m[2]:''}catch(_){}
+  if(d.np==='granted')return'granted';
+  try{if(navigator.permissions&&navigator.permissions.query){const q=await navigator.permissions.query({name:'notifications'});d.pq=q&&q.state||'?';if(d.pq==='granted')return'granted'}}catch(_){d.pq='err'}
+  try{if('serviceWorker'in navigator){const reg=await navigator.serviceWorker.getRegistration();if(!reg)d.ps='noreg';else if(reg.pushManager&&reg.pushManager.permissionState){const s=await reg.pushManager.permissionState({userVisibleOnly:true});d.ps=s;if(s==='granted')return'granted'}}}catch(_){d.ps='err'}
+  return d.np}
 function pushRecheck(){
   if(typeof NBQ_NET==='undefined'||!NBQ_NET){PUSH.enabled=true;closeSheet();render();return}
   return pnRecheckReal()}
@@ -62,8 +65,8 @@ async function pnRecheckReal(){
   closeSheet();nbqPushSub().then(r=>{toast(r?'通知已开启':pnV2()?pnWhyText(NBQ_PUSH_WHY):'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()})}
 {const _ep=enablePush;enablePush=function(){
   if(typeof AN_BUILD!=='undefined'&&AN_BUILD==='pwa'&&'Notification'in window&&Notification.permission==='denied'&&!(typeof ENV!=='undefined'&&(ENV==='wechat'||ENV==='safari'))){
-    pnPermNow().then(p=>{if(p==='granted'){try{track('push_enable',{result:'denied_but_granted',env:AENV.env,from:window.PUSH_FROM||'card'})}catch(_){}pushRecheck();return}
-      try{track('push_enable',{result:'denied',env:AENV.env,from:window.PUSH_FROM||'card'})}catch(_){}openPushDenied()});return}
+    pnPermNow().then(p=>{if(p==='granted'){try{track('push_enable',{result:'denied_but_granted',env:AENV.env,from:window.PUSH_FROM||'card',d:PN_LAST})}catch(_){}pushRecheck();return}
+      try{track('push_enable',{result:'denied',env:AENV.env,from:window.PUSH_FROM||'card',d:PN_LAST})}catch(_){}openPushDenied()});return}
   return _ep.apply(this,arguments)}}
 // 启动时静默补订阅：已允许通知，但服务器里没有这台设备（订阅丢了、被推送服务判为失效、重装过）→ 重新订阅一次。不弹窗，只做一次
 let NBQ_HEAL_DONE=false;

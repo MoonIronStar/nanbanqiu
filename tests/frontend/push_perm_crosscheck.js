@@ -17,9 +17,9 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   // 桩：Notification.permission 固定读 denied；permissions.query 的答案由 window.__q 决定；nbqPushSub 记录是否被调用
   const setup = q => pg.evaluate(q => {
     Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'denied' });
-    window.__q = q; window.__sub = 0; window.__toasts = [];
+    window.__q = q; window.__sub = 0; window.__toasts = []; window.__ev = [];
     Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: window.__q }) } });
-    if (!window.__stubbed) { window.__stubbed = 1; nbqPushSub = async function () { window.__sub++; NBQ_PUSH_WHY = ''; PUSH.enabled = true; return true }; const o = toast; toast = function (m) { window.__toasts.push(m); return o.apply(this, arguments) } }
+    if (!window.__stubbed) { window.__stubbed = 1; window.__ev = []; const ot = track; track = function (e, p) { window.__ev.push([e, p]); return ot.apply(this, arguments) }; nbqPushSub = async function () { window.__sub++; NBQ_PUSH_WHY = ''; PUSH.enabled = true; return true }; const o = toast; toast = function (m) { window.__toasts.push(m); return o.apply(this, arguments) } }
     closeSheet(); document.querySelector('#sheet').classList.remove('show'); PUSH.enabled = false }, q);
   const sheet = () => pg.evaluate(() => ({ shown: document.querySelector('#sheet').classList.contains('show'), t: document.querySelector('#sheet').innerText, denied: !!document.querySelector('#sheet.show [data-a="pushRecheck"]'), on: PUSH.enabled === true }));
   const tick = () => pg.evaluate(() => new Promise(r => setTimeout(r, 500)));
@@ -35,6 +35,13 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   const c = await sheet();
   T('三路都不是 granted：弹被拒指引', c.denied && /通知被关掉了/.test(c.t), c);
   T('被拒指引提示「完全关闭南伴球再重新打开」', /完全关闭/.test(c.t) && /重新打开/.test(c.t), c.t);
+
+  // 诊断：被拒时的埋点带三路原始读数，之后能直接看到真机到底是哪一路不一致
+  const ev = await pg.evaluate(() => window.__ev.filter(x => x[0] === 'push_enable').map(x => x[1]));
+  T('被拒埋点带三路原始读数 d（np / pq / ps / sa）', ev.length === 1 && ev[0].result === 'denied' && ev[0].d && ev[0].d.np === 'denied' && ev[0].d.pq === 'denied' && 'ps' in ev[0].d && 'sa' in ev[0].d, ev);
+  await setup('granted'); await pg.evaluate(() => enablePush()); await tick();
+  const ev2 = await pg.evaluate(() => window.__ev.filter(x => x[0] === 'push_enable').map(x => x[1]));
+  T('读 denied 但权限查询 granted：埋点 denied_but_granted 也带读数', ev2.length === 1 && ev2[0].result === 'denied_but_granted' && ev2[0].d && ev2[0].d.pq === 'granted', ev2);
 
   // ③ 真实模式的「我已打开」（pnRecheckReal）：权限查询已是 granted → 接着订阅，不提示「还没检测到」
   await setup('granted'); await pg.evaluate(() => pnRecheckReal()); await tick();
