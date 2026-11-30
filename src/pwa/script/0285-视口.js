@@ -6,7 +6,7 @@
 (function(){
   const vv=window.visualViewport,d=document.querySelector('.device'),mq=matchMedia('(max-width:560px)');
   if(!vv||!d)return;
-  let raf=0,kb=false,hold=0,base=Math.max(innerHeight,vv.height+vv.offsetTop),dbg=null;
+  let raf=0,kb=false,hold=0,blurAt=0,base=Math.max(innerHeight,vv.height+vv.offsetTop),dbg=null;
   const typing=()=>{let a=document.activeElement;while(a&&a.shadowRoot&&a.shadowRoot.activeElement)a=a.shadowRoot.activeElement;return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||!!a&&a.isContentEditable};
   const reset=()=>{if(scrollX||scrollY)scrollTo(0,0)};
   const off=()=>{if(!kb&&!d.style.transform&&!d.style.getPropertyValue('--vvh'))return;kb=false;d.classList.remove('kb');d.style.removeProperty('--vvh');d.style.transform=''};
@@ -17,7 +17,9 @@
     const sr=s.getBoundingClientRect(),ar=a.getBoundingClientRect(),dy=ar.top-(sr.top+(sr.height-ar.height)/2);if(Math.abs(dy)>1)s.scrollTop+=dy};
   const sync=()=>{raf=0;
     if(!mq.matches||vv.scale>1.02){off();paint();return}              // 电脑演示 / 用户双指放大：不动
-    const h=vv.height,open=base-h>120&&typing()||base-h>200;           // 高度少了一大截（有输入框在打字 120，没有则要 200）= 键盘
+    // 高度少了一大截（有输入框在打字 120，没有则要 200）= 键盘。没有任何输入框聚焦超过 0.7s 一定没有键盘：iOS 收键盘动画比 420ms 长、
+    // 最后一次 resize 又可能不来，外壳会卡在「键盘时的缩高 + 位移」= 卡片上方一大块空白（12-01 真机），所以这时不再看高度，强制恢复
+    const h=vv.height,open=typing()?base-h>120:base-h>200&&Date.now()-blurAt<700;
     if(open){kb=true;d.classList.add('kb');d.style.setProperty('--vvh',h+'px');d.style.transform=vv.offsetTop?`translateY(${vv.offsetTop}px)`:''}
     else if(hold>Date.now()&&typing()){setTimeout(ask,hold-Date.now()+30)}   // 刚聚焦、键盘还没升起：保持预进入的键盘布局，别摘了又加（那是抖动）
     else{off();reset();if(!typing())base=Math.max(innerHeight,h+vv.offsetTop)}   // 没键盘：更新「正常高度」（地址栏收放也会变）
@@ -32,6 +34,6 @@
   // 聚焦的同一刻就进入键盘布局（折叠、弹层高度一次到位），不等键盘升起后才变：之前是 iOS 平移 → 60ms 才加 .kb 弹层重排 → 450ms 再滚一次，三段先后发生 = 点输入框时页面抖一下
   addEventListener('focusin',e=>{const t=e.target;if(mq.matches&&vv.scale<=1.02&&t&&t.id!=='cxIn'&&/^(INPUT|TEXTAREA)$/.test(t.tagName)&&!/^(checkbox|radio|range|file|button|submit|hidden)$/.test(t.type||'')){hold=Date.now()+900;if(!kb){kb=true;d.classList.add('kb')}follow()}
     setTimeout(ask,60);setTimeout(ask,350)});
-  addEventListener('focusout',()=>{setTimeout(()=>{ask();reset()},120);setTimeout(()=>{ask();reset()},420)});
+  addEventListener('focusout',()=>{blurAt=Date.now();setTimeout(()=>{ask();reset()},120);setTimeout(()=>{ask();reset()},420);setTimeout(ask,800);setTimeout(ask,1500)});
   sync();
 })();
