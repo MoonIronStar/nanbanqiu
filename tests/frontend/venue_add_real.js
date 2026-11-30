@@ -84,6 +84,23 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     await pg.evaluate(([to, id]) => { IVF = { to, o: 2, t: '10:00', e: '11:30', venue_id: id, game_type: 'singles', note: '' }; nbqInviteSend(IVF, '<div>ok</div>') }, [OTHER, c.id]); await pg.settle(500);
     const ib = S.bodies['POST /api/invites'] || {};
     T(tag('约 TA：自填球场只传 venue_name，不传 venue_id'), ib.venue_name === 'My Backyard Courts' && !('venue_id' in ib), ib);
+    // ⑤ 发球局 vs 约 TA（12-01 真机：在发布球局里添加球场，结果却说「只能约 TA」，流程对不上）：服务器没有「用户提交球场」接口，自己添加的球场发不了球局。
+    //   所以发球局（ng）真实模式：列表里不放、不给「添加球场」入口，直接说清楚；约 TA（iv）照旧能添加、能选，并且说明只能约 TA。
+    const lists = await pg.evaluate(() => { ngInit(); IVF = { to: 'x', o: 2, t: '10:00', e: '11:30', venue_id: null, game_type: 'singles', note: '', q: '' };
+      const H = (a, f, q) => { f.q = q; f.adding = null; f.letter = null; return vpList(a, f) };
+      return { ng0: H('ng', NG, ''), ngMine: H('ng', NG, 'My Backyard'), ngNone: H('ng', NG, 'zzzzqq'), iv0: H('iv', IVF, ''), ivMine: H('iv', IVF, 'My Backyard') } });
+    T(tag('发球局（真实模式）：任何状态都没有「添加球场」入口'), !/data-ng="addVen"/.test(lists.ng0 + lists.ngMine + lists.ngNone), lists.ng0.slice(-300));
+    T(tag('发球局（真实模式）：没找到球场时说清楚只能选已收录的'), /没找到/.test(lists.ngNone) && /只能选已收录/.test(lists.ngNone) && /只能选已收录/.test(lists.ng0), [lists.ngNone.slice(-200), lists.ng0.slice(-200)]);
+    T(tag('发球局（真实模式）：自己添加的球场不出现在可选列表（选了也发不出去）'), !/My Backyard/.test(lists.ngMine), lists.ngMine.slice(0, 300));
+    T(tag('约 TA（真实模式）：有「添加球场」入口，自己添加的球场能搜到'), /data-iv="addVen"/.test(lists.iv0) && /My Backyard/.test(lists.ivMine), lists.ivMine.slice(0, 200));
+    const af = await pg.evaluate(() => { IVF.adding = { name: 'Foo Courts', short: 'Foo', suburb: '', surf: ['hard'] }; const h = vpHTML('iv', IVF); IVF.adding = { name: 'Foo Courts', short: 'Foo', suburb: '', surf: ['hard'] };
+      vpAct(IVF, 'addSave', { dataset: {} }); const t1 = document.querySelector('#toast').textContent; const no = auSugg('iv', 'zzzzzzzz');
+      IVF.adding = { name: 'Foo Courts', short: 'Foo', suburb: 'Malvern', surf: ['hard'] }; vpAct(IVF, 'addSave', { dataset: {} }); const t2 = document.querySelector('#toast').textContent; return { h, t1, no, t2 } });
+    T(tag('添加表单：区域提示简洁自然（不再有「输入邮编最快」）'), /所在区域/.test(af.h) && !/邮编最快/.test(af.h) && /邮编或区名/.test(af.h), af.h.slice(0, 900));
+    T(tag('添加表单：没选区域时提示「请选择所在区域」'), af.t1 === '请选择所在区域', af.t1);
+    T(tag('添加表单：区域没搜到时的提示不再绕（没有「试试邮编」）'), /没找到/.test(af.no) && !/试试邮编/.test(af.no), af.no);
+    T(tag('添加表单（约 TA）：说明这个球场暂时只能用来约 TA，不再说「只出现在你自己的球局」'), /只能用来约 TA/.test(af.h) && !/你自己的球局/.test(af.h), af.h.slice(-300));
+    T(tag('约 TA 添加成功：提示可以用来约 TA，不说「还没收录」'), /约 TA/.test(af.t2) && !/还没收录/.test(af.t2), af.t2);
     T(tag('全程没有页面报错'), errs.length === 0, errs);
     await ctx.close();
 

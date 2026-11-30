@@ -46,7 +46,16 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
         await pg.touchscreen.tap(pt.x, pt.y); await wait(500);
         const got = await pg.evaluate(() => ({ venue: NG.venue_id, search: NG.search }));
         T(N + ' 按下后布局被挪动（键盘收起）也能选中第一行', got.venue === pt.id && got.search === false, { pt, got });
-        await pg.evaluate(() => { const r = document.getElementById('ngRes'); if (r) r.style.marginTop = ''; NG.q = ''; NG.venue_id = Object.values(VEN)[0].id; NG.search = true; drawCreate() }); await wait(200) }
+        await pg.evaluate(() => { const r = document.getElementById('ngRes'); if (r) r.style.marginTop = ''; NG.q = ''; NG.venue_id = Object.values(VEN)[0].id; NG.search = true; drawCreate() }); await wait(200)
+        // 同一个场景，点最下面的「＋ 添加球场」行：以前它不在 touchend 修复的选择器里，真机 12-01：第一下没反应，要点两下才出现输入框
+        for (const [q, rowSel, okFn] of [['zzzzqq', '#ngRes .vp-row.vp-new', () => !!(NG.adding)]]) {
+          await pg.evaluate(q => { NG.adding = null; NG.q = q; NG.search = true; drawCreate(); window.__shift = () => { const r = document.getElementById('ngRes'); r.style.marginTop = '200px' }; document.addEventListener('touchstart', window.__shift, { once: true, passive: true }) }, q); await wait(300);
+          const pa = await pg.evaluate(sel => { const e = document.querySelector(sel); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, rowSel);
+          await pg.touchscreen.tap(pa.x, pa.y); await wait(500);
+          const opened = await pg.evaluate(() => ({ adding: !!NG.adding, input: !!document.getElementById('ngAN') }));
+          T(N + ' 按下后布局被挪动（键盘收起）：第一下点「添加球场」就出现输入框', opened.adding && opened.input, { pa, opened });
+          await pg.evaluate(() => { const r = document.getElementById('ngRes'); if (r) r.style.marginTop = ''; NG.adding = null; NG.q = ''; NG.search = true; drawCreate() }); await wait(200) }
+      }
       if (name === 'pwa') { const chip = await pg.evaluate(() => { const id = Object.values(VEN).find(v => v.short === 'NTC').id; NG.venue_id = id; NG.search = false; drawCreate(); const on = document.querySelector('#sheet .iv-chips .on'); return on ? on.textContent : null }); T(N + ' 选中 NTC 后，已选那一格显示官方全名', /^National Tennis Centre \(Tennis World\)/.test(chip || ''), chip); await pg.evaluate(() => { NG.search = true; drawCreate() }) }
       if (hasBtn) { await pg.evaluate(() => document.querySelector('[data-ng="vpLocate"]').click()); await wait(400) }
       const after = await pg.evaluate(() => ({ geo: window.__geo, src: LOC.source, label: LOC.label, dom: (document.querySelector('.vp-list') || {}).textContent || '', sec: [...document.querySelectorAll('.vp-sec')].map(e => e.textContent) }));
