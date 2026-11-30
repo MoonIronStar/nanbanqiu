@@ -515,7 +515,7 @@ let NBQ_PUSH_WHY='';   // 最近一次推送订阅没成功的原因（提示给
 async function nbqPushSub(){NBQ_PUSH_WHY='';if(!NBQ_NET||!ME)return false;
   if(NR_PLAT==='desktop'){NBQ_PUSH_WHY='desktop';return false}   // 11-03 你定的：电脑端不订阅推送，提醒只推手机
   if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){NBQ_PUSH_WHY='unsupported';return false}
-  if(Notification.permission!=='granted'){NBQ_PUSH_WHY='permission';return false}
+  if(Notification.permission!=='granted'&&!(typeof pnPermNow==='function'&&await pnPermNow()==='granted')){NBQ_PUSH_WHY='permission';return false}
   let step='key';
   try{const k=await NBQ_NET.get('/api/push/key',null,{anon:true});if(!k.ok||!k.data.key){NBQ_PUSH_WHY='key';return false}
     step='sw';const reg=await navigator.serviceWorker.register('/sw.js');

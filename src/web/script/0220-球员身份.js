@@ -174,14 +174,14 @@ function passHTML0(c){const st=stateOf(c);
   const people=seatsHTML(c,st);
   return `<div class="pass">${BAND?`<div class="pass-band ${BAND[0]}">${BAND[1]?`<svg><use href="#${BAND[1]}"/></svg>`:''}${esc(BAND[2])}</div>`:''}
     <div class="pass-main"><div class="pass-day">${dateLine(c.start)}</div><div class="pass-time num"><b>${hm(c.start)}</b><span>– ${hm(c.end)}</span>${lt(c.start)}</div>
-      <a class="pass-place" href="https://maps.google.com/?q=${encodeURIComponent(c.v.name+' '+c.v.suburb+' VIC')}" target="_blank" rel="noopener"><span class="pi"><svg><use href="#i-pin"/></svg></span><span><b>${esc(c.v.name)}</b><small>${esc(c.v.suburb)} · ${c.dist.toFixed(1)} km</small></span></a>
+      <a class="pass-place" href="${venMapURL(c.v,'pin')}" target="_blank" rel="noopener"><span class="pi"><svg><use href="#i-pin"/></svg></span><span><b>${esc(c.v.name)}</b><small>${esc(c.v.suburb)} · ${c.dist.toFixed(1)} km</small></span></a>
       <div class="pass-meta"><div><small>玩法</small><b>${TYPE[c.game_type]}</b></div><div><small>水平</small><b>${lvl(c)}</b></div><div><small>场地</small><b>${surfTxt(c.v)}</b></div></div>
       ${gxHTML(c)}${c.note?`<div class="note">${esc(c.note)}</div>`:''}</div>
     ${privHTML(c)}
     <div class="pass-people"><div class="pp-h"><b>球友</b><span>${c.spots>0&&!['cancelled','past'].includes(st)?`还缺 ${c.spots} 位`:`${c.appr.length} 人`}</span></div><div class="people">${people}</div></div></div>`}
 function requestsHTML(c){if(!(c.isHost&&c.pend.length&&!['past','cancelled'].includes(stateOf(c))))return'';
   return `<div class="sec-t">申请 · ${c.pend.length}</div>`+c.pend.map(p=>{const u=U(p.user_id),s=stats(u.id);return `<div class="req"><div class="req-top"><button data-user="${u.id}">${av(u)}<div><b>${esc(u.name)}</b> <span class="lvchip" style="background:${LVCOLOR[s.lv]}">Lv${s.lv+1} ${LV[s.lv][1]}</span><div class="pm">UTR ${f1(u.ntrp)} · 已打 ${s.played} 场 · ${s.kudos} 个赞${wTrust(c,u)}${lessHas(ME.id,u.id)?' · <span class="lt">你设过少遇到</span>':''}</div></div></button><span class="pm">${ago(p.created_at)}</span></div>${p.message?`<div class="quote">“${esc(p.message)}”</div>`:''}<div class="acts"><button class="btn btn-p btn-sm" data-a="approve" data-g="${c.id}" data-u="${u.id}">接受</button><button class="btn btn-s btn-sm" data-sx="softNo" data-g="${c.id}" data-u="${u.id}">婉拒</button></div></div>`}).join('')}
-function actionsHTML(c){const st=stateOf(c),nav=`https://maps.google.com/?daddr=${encodeURIComponent(c.v.name+' VIC')}`,safe='<div class="safe"><svg width="14" height="14" style="color:var(--g)"><use href="#i-shield"/></svg>见面前，看看<b data-pact="1">球友约定</b>和<b data-a="safety">安全须知</b></div>';
+function actionsHTML(c){const st=stateOf(c),nav=venMapURL(c.v,'dir'),safe='<div class="safe"><svg width="14" height="14" style="color:var(--g)"><use href="#i-shield"/></svg>见面前，看看<b data-pact="1">球友约定</b>和<b data-a="safety">安全须知</b></div>';
   if(ME&&blockedPair(ME.id,c.host_id))return `<div class="cap">你与发起人之间存在屏蔽关系，无法申请</div>`;
   return {open:`${lateNote(c)}<button class="btn btn-p w100" data-a="apply" data-g="${c.id}">申请加入</button>`,
   pending:`<button class="btn btn-o w100" data-a="leave" data-g="${c.id}">撤回申请</button>${safe}`,
