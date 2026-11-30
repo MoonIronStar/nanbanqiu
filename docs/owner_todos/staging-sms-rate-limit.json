@@ -1,0 +1,1 @@
+{"id":"staging-sms-rate-limit","title":"测试库 nanbanqiu-staging 的短信每小时额度（11-30 实测已用完，后端回 SMS rate limit exceeded，预览站测试号登录被挡）：Supabase 测试库 → Authentication → Rate Limits → sms/h 调高（测试库没有真实费用，建议 ≥ 200；正式库保持 30，L2 已定）；调完在预览站用测试号点一次「获取验证码」应进验证码页；做完在对话里说一声，AI 记回执","blocks":"预览站真机验证（#935、#937）"}
