@@ -112,9 +112,9 @@ function sbaBlur(){const a=document.activeElement;if(a&&a!==document.body&&/^(IN
 function sbaOtpState(k,msg){const s=$('#otpSt'),r=$('#resend'),o=$('#otp');if(!s){if(k==='err')toast(msg);return}
   if(k==='busy'){s.className='otp-st busy';s.innerHTML='<i class="otp-spin"></i>正在登录…';if(r)r.hidden=true;if(o){o.readOnly=true;o.classList.add('busy');o.blur()}return}
   s.className='otp-st err';s.textContent=msg;if(r)r.hidden=false;if(o){o.readOnly=false;o.classList.remove('busy','shake');o.value='';void o.offsetWidth;o.classList.add('shake');o.focus()}}
-function sbaSendThen(next){if(!SBA.on()){next();return}
+function sbaSendThen(next,fail){if(!SBA.on()){next();return}   // fail(msg)：调用方自己在页内显示错误（整页登录流程）；不传 = 弹提示，并先收键盘（手机键盘会盖住底部提示，11-30 预览站真机只看到「按钮动一下」）
   if(SBA_BUSY)return;SBA_BUSY=true;sbaSendBusy(true);
-  sbSmsPaused({fetch:(u,o)=>fetch(u,o)}).then(p=>p?{ok:false,code:'sms_paused'}:SBA.send(AUTH.e164)).then(r=>{SBA_BUSY=false;sbaSendBusy(false);if(typeof anLoginSend==='function')anLoginSend(r.ok,r.code);if(r.ok)next();else toast(sbaMsg(r.code))})}
+  sbSmsPaused({fetch:(u,o)=>fetch(u,o)}).then(p=>p?{ok:false,code:'sms_paused'}:SBA.send(AUTH.e164)).then(r=>{SBA_BUSY=false;sbaSendBusy(false);if(typeof anLoginSend==='function')anLoginSend(r.ok,r.code);if(r.ok)next();else{const m=sbaMsg(r.code);if(fail)fail(m);else{sbaBlur();toast(m)}}})}
 // 验证码输满 6 位
 function sbaOtpDone(code){
   if(!SBA.on()){clearInterval(AUTH.t);sbaBlur();openNewProfile();return}
