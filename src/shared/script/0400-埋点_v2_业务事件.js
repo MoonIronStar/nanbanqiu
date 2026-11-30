@@ -64,7 +64,7 @@ wrap('openAuth',o=>function(next,why){
   track('login_open',gs?{trigger:AN.login.trigger,gate:'skip'}:{trigger:AN.login.trigger});anOverlay('login');return r});
 // 登录漏斗（#297）：发送结果 / 验证结果 / 重发 / 放弃。不记手机号；原因用固定枚举（不用自由文本）。
 //   真实登录由 0490 的 sbaSendThen / sbaOtpDone 在拿到结果时调用；演示登录（没配 Supabase）没有失败，沿用下面两个 wrap（发码 = 打开验证码页，验证 = 打开资料页）
-const AN_SEND_RSN={otp_too_fast:'rate_limited',rate_limited:'rate_limited',sms_failed:'provider_error',sms_paused:'paused',network:'network'};
+const AN_SEND_RSN={otp_too_fast:'rate_limited',sms_quota:'rate_limited',rate_limited:'rate_limited',sms_failed:'provider_error',sms_paused:'paused',network:'network'};
 function anLoginSend(ok,code){const lg=AN.lg||(AN.lg={n:0});lg.n++;const p={ok:!!ok,cc:AUTH.cc,n:lg.n};if(!ok)p.reason=AN_SEND_RSN[code]||'unknown';
   track('login_send_code',p);if(lg.n>1)track('login_resend',{n:lg.n});if(ok)lg.t=Date.now()}
 function anLoginVerify(ok,code){const lg=AN.lg||(AN.lg={n:0}),p={ok:!!ok};if(lg.t)p.secs=Math.round((Date.now()-lg.t)/1000);

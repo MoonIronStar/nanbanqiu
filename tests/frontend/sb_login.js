@@ -48,9 +48,15 @@ const SB = 'https://abc.supabase.co';
       R.otp = { s: 200, d: {} }; await pg.evaluate(() => { document.querySelector('[data-nf="cta"]').click() }); await sbDone(); await pg.settle(900);
       T(tag('整页流程：重试成功 → 进验证码页'), await pg.$('#otp') !== null);
       await pg.evaluate(() => localStorage.removeItem('nbq_ff_flow')) }
+    // 整个项目每小时短信额度用完（后端同一个 error_code，原文 SMS rate limit exceeded）：等 60 秒没用，不能这么写；留在手机号页并说清楚
+    await open(); await cfg(); R.otp = { s: 429, d: { error_code: 'over_sms_send_rate_limit', msg: 'SMS rate limit exceeded' } }; await pg.evaluate(() => { openAuth(null) }); await pg.settle(500); await pg.fill('#ph', '0412 345 678');
+    await pg.evaluate(() => { document.querySelector('#ph').focus(); document.querySelector('[data-a="sendCode"]').click() }); await sbDone(); await pg.settle(300);
+    const qt = await pg.evaluate(() => (document.querySelector('#toast') || {}).textContent || '');
+    T(tag('短信额度用完：提示「暂时发不出去」，不写「60 秒后」，留在手机号页'), /暂时发不出去/.test(qt) && !/60 秒/.test(qt) && await pg.$('#otp') === null && await pg.$('#ph') !== null, qt);
     // ② 配置后：发码失败
-    await open(); await cfg(); await pg.evaluate(() => { window.AN_LOG = [] }); R.otp = { s: 429, d: { error_code: 'over_sms_send_rate_limit' } };
-    await startLogin(); T(tag('发码太快：留在手机号页，有提示'), await pg.$('#otp') === null && await pg.$('#ph') !== null && /60 秒/.test(await pg.evaluate(() => document.body.innerText)));
+    await open(); await cfg(); await pg.evaluate(() => { window.AN_LOG = [] }); R.otp = { s: 429, d: { error_code: 'over_sms_send_rate_limit', msg: 'For security purposes, you can only request this after 48 seconds.' } };
+    await startLogin(); T(tag('同号 60 秒冷却：上一条验证码仍有效（测试号的固定码一直有效），直接进验证码页，不卡在手机号页'), await pg.$('#otp') !== null && await pg.$('#ph') === null);
+    await pg.evaluate(() => { [...document.querySelectorAll('[data-a="login"]')].find(x => /修改手机号/.test(x.textContent)).click() }); await pg.settle(500); await pg.fill('#ph', '0412 345 678');   // 「‹ 修改手机号」回手机号页再发一次
     R.otp = { s: 200, d: {} }; await pg.click('[data-a="sendCode"]'); await sbDone(); await pg.settle(400);
     const sent = reqs.filter(r => r.u.endsWith('/auth/v1/otp')).pop();
     T(tag('发码成功：进验证码页，请求带 E.164 手机号'), await pg.$('#otp') !== null && JSON.parse(sent.body).phone === '+61412345678', sent);

@@ -18,7 +18,7 @@ const NBQ_ENV=nbqEnvOf(typeof location!=='undefined'?location.hostname:'');
 const SB_CFG=NBQ_ENV==='staging'?SB_STAGING:NBQ_ENV==='none'?{url:'',key:''}:SB_REAL;
 const SB_ERR_MAP={over_sms_send_rate_limit:'otp_too_fast',over_request_rate_limit:'rate_limited',otp_expired:'otp_wrong',otp_disabled:'sms_failed',sms_send_failed:'sms_failed',phone_provider_disabled:'sms_failed',validation_failed:'otp_wrong',invalid_credentials:'otp_wrong',user_banned:'account_banned'};
 // 只有登录这一步用得到的提示（不在后端接口的错误码表里）；其余沿用 apiErrText
-const SB_TXT={sms_paused:'短信验证码暂时停发，请稍后再试',otp_wrong:'验证码不对或已过期，请重新输入',sms_failed:'短信暂时发不出去，请稍后再试',network:'网络不通，请检查后再试'};
+const SB_TXT={sms_paused:'短信验证码暂时停发，请稍后再试',otp_wrong:'验证码不对或已过期，请重新输入',sms_failed:'短信暂时发不出去，请稍后再试',sms_quota:'验证码发送人数较多，暂时发不出去，请过一会儿再试',network:'网络不通，请检查后再试'};
 const SB_PROF_KEYS=['name','last','ntrp','home_club_ids','gender','adult_confirmed_at','terms_version','privacy_version'];
 function sbAuthMake(cfg,io){
   const K='nbq_sb',base=()=>String(cfg.url||'').replace(/\/+$/,'');
@@ -26,7 +26,9 @@ function sbAuthMake(cfg,io){
   const rd=k=>{try{return JSON.parse(io.store.get(k)||'null')}catch(_){return null}};
   const wr=(k,v)=>{try{io.store.set(k,JSON.stringify(v))}catch(_){}};
   const del=k=>{try{io.store.del(k)}catch(_){}};
-  const codeOf=(st,d)=>{const c=d&&(d.error_code||d.code);if(typeof c==='string'&&SB_ERR_MAP[c])return SB_ERR_MAP[c];
+  const codeOf=(st,d)=>{const c=d&&(d.error_code||d.code);
+    // 同一个 error_code（over_sms_send_rate_limit）有两种意思：同号 60 秒冷却（原文 For security purposes…after N seconds）和整个项目每小时短信额度用完（原文 SMS rate limit exceeded，等 60 秒没用）。按原文分开（11-30 测试库实测）
+    if(c==='over_sms_send_rate_limit'&&/sms rate limit exceeded/i.test(String((d&&(d.msg||d.message))||'')))return 'sms_quota';if(typeof c==='string'&&SB_ERR_MAP[c])return SB_ERR_MAP[c];
     if(st===429)return 'rate_limited';if(st===400||st===401||st===403||st===422)return 'otp_wrong';return 'unknown'};
   async function call(path,body,token){
     let r;try{r=await io.fetch(base()+path,{method:'POST',headers:{'Content-Type':'application/json',apikey:cfg.key,Authorization:'Bearer '+(token||cfg.key)},body:JSON.stringify(body||{})})}catch(_){return{ok:false,status:0,code:'network'}}
@@ -114,7 +116,8 @@ function sbaOtpState(k,msg){const s=$('#otpSt'),r=$('#resend'),o=$('#otp');if(!s
   s.className='otp-st err';s.textContent=msg;if(r)r.hidden=false;if(o){o.readOnly=false;o.classList.remove('busy','shake');o.value='';void o.offsetWidth;o.classList.add('shake');o.focus()}}
 function sbaSendThen(next,fail){if(!SBA.on()){next();return}   // fail(msg)：调用方自己在页内显示错误（整页登录流程）；不传 = 弹提示，并先收键盘（手机键盘会盖住底部提示，11-30 预览站真机只看到「按钮动一下」）
   if(SBA_BUSY)return;SBA_BUSY=true;sbaSendBusy(true);
-  sbSmsPaused({fetch:(u,o)=>fetch(u,o)}).then(p=>p?{ok:false,code:'sms_paused'}:SBA.send(AUTH.e164)).then(r=>{SBA_BUSY=false;sbaSendBusy(false);if(typeof anLoginSend==='function')anLoginSend(r.ok,r.code);if(r.ok)next();else{const m=sbaMsg(r.code);if(fail)fail(m);else{sbaBlur();toast(m)}}})}
+  sbSmsPaused({fetch:(u,o)=>fetch(u,o)}).then(p=>p?{ok:false,code:'sms_paused'}:SBA.send(AUTH.e164)).then(r=>{SBA_BUSY=false;sbaSendBusy(false);if(typeof anLoginSend==='function')anLoginSend(r.ok,r.code);if(r.ok||r.code==='otp_too_fast')next();   // 同号 60 秒内已发过：上一条验证码仍有效（测试号的固定码一直有效），直接去输入，别把人留在手机号页
+    else{const m=sbaMsg(r.code);if(fail)fail(m);else{sbaBlur();toast(m)}}})}
 // 验证码输满 6 位
 function sbaOtpDone(code){
   if(!SBA.on()){clearInterval(AUTH.t);sbaBlur();openNewProfile();return}
