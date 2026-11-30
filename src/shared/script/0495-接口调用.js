@@ -331,7 +331,7 @@ async function nbqNpDone(n,o){   // o.pact：整页 v3 小字里给用户看过�
   const reg=await nbqRetryOnce(()=>NBQ_NET.post('/api/me/register',Object.assign({nickname:n,last_initial:last||null,utr:NP.ntrp,utr_estimated:true,adult:true},o&&o.pact===true?{pact:true}:{})),r=>!r.ok&&(r.status===0||r.status>=500));   // 注册接口幂等（同号码重复提交 = 返回已有资料）：断网 / 超时 / 5xx 自动重发一次，不让新用户点两下（正式站 11-27 反馈：第一次「出了点问题」，再点就过）
   if(!reg.ok)return err(reg.code==='invalid'?'资料有一项没填对：昵称 1–20 个字，「姓」只填英文字母':apiErrText(reg.code));   // invalid 按字段提示（规格 §1），不进全站 API_ERR
   let warn=false;   // 常去球场 / 性别没存成：提示要让用户看见，刷新会把它吞掉（#304），所以这种情况不刷新
-  if(NP.clubs&&NP.clubs.length){const c=await NBQ_NET.put('/api/me/clubs',{venue_ids:[...NP.clubs].slice(0,3)});if(!c.ok){warn=true;toast(apiErrText(c.code))}}
+  if(NP.clubs&&NP.clubs.length){const c=await NBQ_NET.put('/api/me/clubs',{venue_ids:[...NP.clubs].filter(id=>!nbqIsCustom(id)).slice(0,3)});if(!c.ok){warn=true;toast(apiErrText(c.code))}}
   if(NP.gender==='f'||NP.gender==='m'){const g=await NBQ_NET.patch('/api/me',{gender:NP.gender});if(!g.ok){warn=true;toast(apiErrText(g.code))}}
   const e=await nbqRetryOnce(nbqEnter,e=>e.st==='new'||(e.st==='error'&&(e.code==='network'||e.code==='db_unavailable')));if(e.st==='gone')return err('');if(e.st!=='ok')return err(apiErrText(e.code||'unknown'));   // 刚注册完读入失败 / 读到「还没资料」（冷启动、副本延迟）：自动再读一次
   if(!warn&&!AUTH.next&&typeof hoLoginReload==='function'&&await hoLoginReload('账号已创建'))return;   // 新号码也一样：填完资料趁这一下刷新一次（#299）

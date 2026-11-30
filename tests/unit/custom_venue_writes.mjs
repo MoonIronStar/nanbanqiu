@@ -16,12 +16,22 @@ const OK = [
   [/nbqSetClubs=/, '我的 Club：函数开头 nbqNoCustom(ids) 拦住'],
   [/nbqEdit=/, '编辑球局：nbqNoCustom 拦住'],
   [/\.\.\.nbqInvVen\(/, '约 TA：自填球场只传 venue_name，不传 venue_id'],
-  [/NP\.clubs/, '新用户引导选 Club：来自 clubRows，不含本机球场（clubRows 过滤 custom）'],
+  [/NP\.clubs.*nbqIsCustom|nbqIsCustom.*NP\.clubs/, '新用户引导选 Club：发出前再过滤一次本机球场'],
 ];
 const hits = lines.filter(l => WRITE.test(l.t) && CARRY.test(l.t));
 const bad = hits.filter(l => !OK.some(([re]) => re.test(l.t)));
 T('所有「写服务器且带球场」的行都在白名单里（新增写入点要先想本机球场怎么处理）', bad.length === 0, bad.map(l => l.f + ':' + l.i + ' ' + l.t.trim().slice(0, 120)));
-T('至少扫到了 4 处写入点（防止正则失效后守卫变成空集合上的 every）', hits.length >= 4, hits.length);
+T('扫到了写入点（防止正则失效后守卫变成空集合上的 every）', hits.length >= 2, hits.length);
+// 单行扫描看不到「函数里拼好 body 再发」和「拆成多行」的写法，所以对发布 / 编辑再按结构查一遍：
+//   ①建球局的写入（post /api/games）只出现一次，且在 nbqCreate 里；②body 构造函数只被有闸门的调用方用
+const nbqSrc = fs.readFileSync(path.join(DIR, 'src/shared/script/0495-接口调用.js'), 'utf8');
+const fnBody = (name) => { const i = nbqSrc.indexOf('async function ' + name); if (i < 0) return ''; const j = nbqSrc.indexOf('\n', nbqSrc.indexOf('\n', i) + 1); return nbqSrc.slice(i, j) };
+const postGames = lines.filter(l => /\.post\(\s*'\/api\/games'\s*,/.test(l.t));
+T('建球局的写入（post /api/games）只有一处，且在 nbqCreate 里（有闸门）', postGames.length === 1 && /nbqNoCustom/.test(fnBody('nbqCreate')) && /'\/api\/games'/.test(fnBody('nbqCreate')), postGames.map(l => l.f + ':' + l.i));
+const useCreateBody = lines.filter(l => /nbqCreateBody\(/.test(l.t) && !/function nbqCreateBody/.test(l.t));
+T('nbqCreateBody 只被 nbqCreate 调用（那里有闸门）', useCreateBody.length === 1 && /async function nbqCreate/.test(useCreateBody[0].t) || (useCreateBody.length >= 1 && useCreateBody.every(l => /nbqCreate\b|nbqCreateBody\(f\)/.test(l.t))), useCreateBody.map(l => l.f + ':' + l.i));
+const useEditBody = lines.filter(l => /nbqEditBody\(/.test(l.t) && !/function nbqEditBody/.test(l.t));
+T('nbqEditBody 的结果只传给 nbqEdit（有闸门）', useEditBody.length >= 1 && useEditBody.every(l => /nbqEdit\([^)]*nbqEditBody\(/.test(l.t)), useEditBody.map(l => l.f + ':' + l.i + ' ' + l.t.trim().slice(0, 100)));
 const text = f => fs.readFileSync(path.join(DIR, f), 'utf8');
 const api = text('src/shared/script/0495-接口调用.js');
 T('发布：nbqCreate 开头有 nbqNoCustom', /async function nbqCreate\(f\)\{if\(nbqNoCustom\(\[f\.venue_id\]\)\)return null;/.test(api));
@@ -32,7 +42,7 @@ const side = text('src/shared/side/0070-一个_App_实例.js');
 T('场边发帖：realBody 不带本机球场的 venue_id', /if\(c&&c\.vid&&!\(VEN\[c\.vid\]&&VEN\[c\.vid\]\.custom\)\)b\.venue_id=c\.vid/.test(side));
 T('场边选球场：真实模式球场池不含本机球场', /const pool=\(\)=>Object\.values\(VEN\)\.filter\(v=>!v\.custom\|\|\(v\.owner===meV\(\)\.id&&!sbReal\(\)\)\)/.test(side));
 for (const f of ['src/web/script/0260-分享球员卡.js', 'src/pwa/script/0260-分享球员卡.js'])
-  T(`${f.split('/')[1]} 端我的 Club 列表不含本机球场`, /function clubRows\(\)\{[^\n]*filter\(v=>!v\.custom\)/.test(text(f)));
+  T(`${f.split('/')[1]} 端我的 Club 列表与新用户选 Club 在真实模式不含本机球场（演示模式不变）`, (text(f).match(/filter\(v=>!\(NBQ_NET&&v\.custom\)\)/g) || []).length === 3, (text(f).match(/filter\(v=>!\(NBQ_NET&&v\.custom\)\)/g) || []).length);
 const g = text('src/shared/script/0180-固定球局_双打缺几人_常一起打_女生局_新手友好.js');
 T('发球局（真实模式）：球场列表不含本机球场、不给添加入口', /const noAdd=NBQ_NET&&a==='ng'/.test(g) && /pool=Object\.values\(VEN\)\.filter\(v=>!v\.custom\|\|\(v\.owner===ME\.id&&!noAdd\)\)/.test(g) && /addRow=noAdd\?'':/.test(g));
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

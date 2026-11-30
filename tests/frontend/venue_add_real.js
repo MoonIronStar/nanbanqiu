@@ -46,7 +46,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     T(tag('登录后是真实模式（有 NBQ_NET）'), await pg.evaluate(() => !!NBQ_NET && !!ME));
 
     // 用页面自己的「添加并选用」流程造一个自填球场（addSave），而不是手写 VEN 条目
-    const addCustom = () => pg.evaluate(() => { ngInit(); NG.adding = { name: 'My Backyard Courts', short: 'My Backyard', suburb: 'Malvern', surf: ['hard'] }; vpAct(NG, 'addSave', { dataset: {} }); return { id: NG.venue_id, custom: !!(VEN[NG.venue_id] && VEN[NG.venue_id].custom) } });
+    const addCustom = () => pg.evaluate(() => { ngInit(); IVF = { kind: 'new', to: 'x', o: 2, t: '10:00', e: '11:30', dur: 90, per: 0, venue_id: null, extra: null, search: false, q: '', game_type: 'singles', note: '', hint: '' }; IVF.adding = { name: 'My Backyard Courts', short: 'My Backyard', suburb: 'Malvern', surf: ['hard'] }; vpAct(IVF, 'addSave', { dataset: {} }); NG.venue_id = IVF.venue_id; IVF = null; return { id: NG.venue_id, custom: !!(VEN[NG.venue_id] && VEN[NG.venue_id].custom) } });
     const c = await addCustom();
     T(tag('前提：添加球场后选中了本机自填球场（custom）'), c.custom && /^c\d+$/.test(c.id), c);
 
@@ -100,6 +100,8 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     T(tag('添加表单：没选区域时提示「请选择所在区域」'), af.t1 === '请选择所在区域', af.t1);
     T(tag('添加表单：区域没搜到时的提示不再绕（没有「试试邮编」）'), /没找到/.test(af.no) && !/试试邮编/.test(af.no), af.no);
     T(tag('添加表单（约 TA）：说明这个球场暂时只能用来约 TA，不再说「只出现在你自己的球局」'), /只能用来约 TA/.test(af.h) && !/你自己的球局/.test(af.h), af.h.slice(-300));
+    const defense = await pg.evaluate(() => { ngInit(); NG.adding = null; const r = ['addVen', 'addSave', 'pickPlace'].map(a => vpAct(NG, a, { dataset: { v: 'x' } })); return { r, adding: NG.adding } });
+    T(tag('发球局（真实模式）：即使被触发，添加球场的动作也被挡住（不留下半截添加表单）'), defense.r.every(x => x === false) && !defense.adding, defense);
     T(tag('约 TA 添加成功：提示可以用来约 TA，不说「还没收录」'), /约 TA/.test(af.t2) && !/还没收录/.test(af.t2), af.t2);
     T(tag('全程没有页面报错'), errs.length === 0, errs);
     await ctx.close();
@@ -113,6 +115,8 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     const demo = await p2.evaluate(() => { ME = USERS.jason; return typeof NBQ_NET === 'undefined' || !NBQ_NET }).catch(() => null);
     const ok2 = await p2.evaluate(() => { try { if (!ME) return 'noMe'; ngInit(); NG.adding = { name: 'My Backyard Courts', short: 'My Backyard', suburb: 'Malvern', surf: ['hard'] }; vpAct(NG, 'addSave', { dataset: {} }); const n = GAMES.length; NG.o = 2; NG.t = '10:00'; ngPublish(); return GAMES.length === n + 1 && GAMES.some(g => g.venue_id === NG.venue_id) } catch (e) { return String(e) } });
     T(tag('演示模式：添加球场后照常发布（行为不变）'), demo === true && ok2 === true, [demo, ok2]);
+    const demoClub = await p2.evaluate(() => { try { CLQ = ''; return /My Backyard/.test(clubRows()) } catch (e) { return String(e) } });
+    T(tag('演示模式：我的 Club 列表仍能看到自己添加的球场（行为不变）'), demoClub === true, demoClub);
     T(tag('演示模式：没有页面报错'), errs2.length === 0, errs2);
     await ctx2.close();
   }

@@ -274,6 +274,7 @@ function vpHTML(a,f){if(f.adding){const d=f.adding;
 function vpKeep(a,f){if(!f.adding)return;const g=id=>{const e=document.getElementById(a+id);return e?e.value:null};const n=g('AN'),sh=g('AS'),u=g('AU');
   if(n!=null){if(f.adding.short===autoShort(f.adding.name)||!f.adding.short)f.adding.short=sh===f.adding.short?autoShort(n):sh;else f.adding.short=sh;f.adding.name=n}if(u!=null)f.adding.suburb=u}
 function vpAct(f,act,el){const v=el.dataset.v;
+  if(NBQ_NET&&f===NG&&(act==='addVen'||act==='addSave'||act==='pickPlace'))return false;   // 真实模式的发球局没有添加球场（入口不画；这里再挡一道，防以后哪里漏画）
   switch(act){
     case'pickVen':f.venue_id=v;f.q='';f.search=false;f.adding=null;f.letter=null;VPR.recent=[v,...VPR.recent.filter(x=>x!==v)].slice(0,5);return true;
     case'vpLetter':f.letter=v||null;return true;
