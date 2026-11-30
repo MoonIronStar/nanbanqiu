@@ -61,7 +61,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
         s = await list('zzzzqq'); T(N + ' 有位置时无结果也提示', /没找到，换个词/.test(s.text));
       } else {
         T(N + ' 无权限：位置不变、不出假距离、列表还能用', after.src === 'default' && !/\bkm\b/.test(after.dom) && after.dom.length > 20, after);
-        T(N + ' 无权限：给出提示（toast）', await pg.evaluate(() => /没获得位置权限/.test(document.body.innerText)));
+        T(N + ' 无权限：给出提示（toast）', await pg.evaluate(() => /未获得位置权限/.test(document.body.innerText)));
       }
       T(N + ' 无脚本错误', errs.length === 0, errs);
       await b.close();
