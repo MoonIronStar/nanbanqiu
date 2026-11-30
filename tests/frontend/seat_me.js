@@ -21,7 +21,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       if (!el) return { missing: c.id };
       const dots = el.querySelector('.dots'), is = [...dots.children], me = is[0], cs = e => getComputedStyle(e);
       const others = [...document.querySelectorAll(SEL)].filter(x => x !== el && !x.classList.contains('mine') && x.querySelector('.dots'));
-      return { cap: c.capacity, n: is.length, meTxt: me.textContent, meCls: me.className, meW: me.getBoundingClientRect().width, dotW: (is[1] || me).getBoundingClientRect().width,
+      const dimBg = {}; for (const k of ['full', 'past']) { el.classList.add(k); dimBg[k] = cs(me).backgroundColor; el.classList.remove(k) }
+      return { dimBg, cap: c.capacity, n: is.length, meTxt: me.textContent, meCls: me.className, meW: me.getBoundingClientRect().width, dotW: (is[1] || me).getBoundingClientRect().width,
         meBg: cs(me).backgroundColor, meFg: cs(me).color, meCount: dots.querySelectorAll('i.me').length, rowBg: cs(el).backgroundColor, tag: (el.querySelector('.tagx') || {}).textContent,
         otherMe: others.reduce((s, x) => s + x.querySelectorAll('i.me').length, 0), otherN: others.length, allTags: [...document.querySelectorAll(SEL + ' .tagx')].map(x => x.textContent),
         meMid: me.getBoundingClientRect().top + me.getBoundingClientRect().height / 2, dotMid: is[1] ? is[1].getBoundingClientRect().top + is[1].getBoundingClientRect().height / 2 : null };
@@ -32,6 +33,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       T(tag('第一个座位是「我」，只有一个'), r.meTxt === '我' && r.meCount === 1, [r.meTxt, r.meCount]);
       T(tag('「我」是深绿底白字，不是透明'), r.meBg !== 'rgba(0, 0, 0, 0)' && r.meBg !== 'rgb(255, 255, 255)' && r.meFg === 'rgb(255, 255, 255)', [r.meBg, r.meFg]);
       T(tag('「我」约是圆点的 2 倍，且在同一条中线上'), r.dotW > 0 && Math.abs(r.meW / r.dotW - 2) < .2 && (r.dotMid == null || Math.abs(r.meMid - r.dotMid) <= 1), [r.meW, r.dotW, r.meMid, r.dotMid]);
+      T(tag('已满 / 已结束 / 进行中的局里，「我」仍是深绿底（不被灰点规则盖掉）'), r.dimBg.full === r.meBg && r.dimBg.past === r.meBg, [r.dimBg, r.meBg]);
       T(tag('我的局整行不再是绿底'), r.rowBg === 'rgb(255, 255, 255)', r.rowBg);
       T(tag('别人的局没有「我」'), r.otherMe === 0, [r.otherMe, r.otherN]);
       T(tag('状态字：没有「我发起 / 已加入」，「缺」后不带空格'), r.allTags.length > 0 && !r.allTags.some(t => /我发起|已加入|缺 /.test(t)), r.allTags);
