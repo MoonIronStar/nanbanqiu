@@ -1,0 +1,44 @@
+// 球局列表的座位与状态字（12-01 方案定稿）：我在的局（发起 / 已加入）第一个座位是深绿底白色「我」，
+// 别人是普通圆点、空位是空心圈；文案「缺N」（不带空格，≤3 字）；我的局不再整行变绿。
+// 手机端 .gr、网页端 .gc 两份样式各写各的，两端都量。
+const { chromium } = require('playwright');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
+(async () => {
+  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+  for (const [f, vp] of [['南伴球_PWA.html', { width: 390, height: 844 }], ['南伴球_Web.html', { width: 1440, height: 900 }]]) {
+    const W = f.includes('Web'), tag = s => (W ? 'Web ' : 'PWA ') + s, sel = W ? '.gc' : '.gr';
+    const ctx = await b.newContext({ viewport: vp, hasTouch: !W, isMobile: !W }); const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.goto('file:///mnt/user-data/outputs/' + f); await pg.settle(800);
+    await pg.evaluate(() => { typeof closeSheet === 'function' && closeSheet(); setWho('jason', true); typeof closeSheet === 'function' && closeSheet() }); await pg.settle(300);
+    const r = await pg.evaluate(([SEL, WEBM]) => {
+      const all = api.list().filter(c => !c.past && (c.isHost || c.mine === 'approved'));
+      if (!all.length) return { none: 1 };
+      const c = all[0]; UI.tab = 'disc'; UI.mode = typeof UI.mode === 'string' && UI.mode === 'map' ? (document.querySelector('[data-mode="agenda"]') ? 'agenda' : 'cal') : UI.mode;
+      if (typeof UI.day === 'number') UI.day = dOff(c.start); if (typeof UI.page === 'number') UI.page = Math.max(0, Math.min(2, dOff(c.start)));
+      try { BANDS.forEach(b => UI.exp && UI.exp.add && UI.exp.add(UI.day + '-' + b[0])) } catch (e) {}
+      render();
+      const el = document.querySelector(SEL + '[data-' + (WEBM ? 'sel' : 'open') + '="' + c.id + '"]');
+      if (!el) return { missing: c.id };
+      const dots = el.querySelector('.dots'), is = [...dots.children], me = is[0], cs = e => getComputedStyle(e);
+      const others = [...document.querySelectorAll(SEL)].filter(x => x !== el && !x.classList.contains('mine') && x.querySelector('.dots'));
+      return { cap: c.capacity, n: is.length, meTxt: me.textContent, meCls: me.className, meW: me.getBoundingClientRect().width, dotW: (is[1] || me).getBoundingClientRect().width,
+        meBg: cs(me).backgroundColor, meFg: cs(me).color, meCount: dots.querySelectorAll('i.me').length, rowBg: cs(el).backgroundColor, tag: (el.querySelector('.tagx') || {}).textContent,
+        otherMe: others.reduce((s, x) => s + x.querySelectorAll('i.me').length, 0), otherN: others.length, allTags: [...document.querySelectorAll(SEL + ' .tagx')].map(x => x.textContent),
+        meMid: me.getBoundingClientRect().top + me.getBoundingClientRect().height / 2, dotMid: is[1] ? is[1].getBoundingClientRect().top + is[1].getBoundingClientRect().height / 2 : null };
+    }, [sel, W]).catch(e => ({ err: String(e) }));
+    T(tag('取到我的局并画出来'), r && !r.none && !r.missing && !r.err, r);
+    if (r && r.n) {
+      T(tag('座位总数 = 容量'), r.n === r.cap, [r.n, r.cap]);
+      T(tag('第一个座位是「我」，只有一个'), r.meTxt === '我' && r.meCount === 1, [r.meTxt, r.meCount]);
+      T(tag('「我」是深绿底白字，不是透明'), r.meBg !== 'rgba(0, 0, 0, 0)' && r.meBg !== 'rgb(255, 255, 255)' && r.meFg === 'rgb(255, 255, 255)', [r.meBg, r.meFg]);
+      T(tag('「我」约是圆点的 2 倍，且在同一条中线上'), r.dotW > 0 && Math.abs(r.meW / r.dotW - 2) < .2 && (r.dotMid == null || Math.abs(r.meMid - r.dotMid) <= 1), [r.meW, r.dotW, r.meMid, r.dotMid]);
+      T(tag('我的局整行不再是绿底'), r.rowBg === 'rgb(255, 255, 255)', r.rowBg);
+      T(tag('别人的局没有「我」'), r.otherMe === 0, [r.otherMe, r.otherN]);
+      T(tag('状态字：没有「我发起 / 已加入」，「缺」后不带空格'), r.allTags.length > 0 && !r.allTags.some(t => /我发起|已加入|缺 /.test(t)), r.allTags);
+      T(tag('状态字最多 3 个字（「N 个申请」除外）'), r.allTags.every(t => /个申请/.test(t) || [...t.trim()].length <= 3), r.allTags);
+    }
+    T(tag('无页面报错'), errs.length === 0, errs);
+    await ctx.close();
+  }
+  await b.close(); console.log('seat_me: ' + pass + ' 通过, ' + fail + ' 失败'); process.exit(fail ? 1 : 0);
+})();

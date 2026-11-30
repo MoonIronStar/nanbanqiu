@@ -16,16 +16,14 @@
 .gr-m b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gr-m span{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gr-r{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
-.dots{display:flex;gap:3px}
-.dots i{width:7px;height:7px;border-radius:50%;background:var(--g)}
+.dots{display:flex;align-items:center;gap:5px}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--g)}
 .dots i.o{background:transparent;border:1.5px solid #B9C1B9}
+/* 我的座位：深绿底白「我」，直径是圆点的 2 倍；申请中换浅绿底（不加描边） */
+.dots i.me{width:18px;height:18px;background:var(--g);color:#fff;font:600 11px/18px -apple-system,"PingFang SC","Noto Sans SC",sans-serif;text-align:center;font-style:normal}
+.dots i.me.p{background:var(--gs);color:var(--g)}
 .tagx{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;white-space:nowrap;background:var(--gs);color:var(--g)}
 .gr.hot .tagx{background:#EEF8C8;color:#3F5600}
-.gr.mine{background:var(--g);color:#fff}
-.gr.mine::before{background:var(--lime)}
-.gr.mine .gr-t span,.gr.mine .gr-m span{color:rgba(255,255,255,.75)}
-.gr.mine .dots i{background:#fff}.gr.mine .dots i.o{background:transparent;border-color:rgba(255,255,255,.55)}
-.gr.mine .tagx{background:rgba(255,255,255,.18);color:#fff}
 .gr.pending{background:#FFFBEE}
 .gr.pending::before{background:#E0A100}
 .gr.pending .tagx{background:var(--amberbg);color:var(--amber)}

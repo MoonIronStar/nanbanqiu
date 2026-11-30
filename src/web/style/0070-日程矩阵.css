@@ -25,16 +25,13 @@
 .gc-v{font-size:13.5px;font-weight:600;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gc-m{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gc-f{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:7px}
-.dots{display:flex;gap:3px}
-.dots i{width:8px;height:8px;border-radius:50%;background:var(--g)}
+.dots{display:flex;align-items:center;gap:5px}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--g)}
+.dots i.me{width:18px;height:18px;background:var(--g);color:#fff;font:600 11px/18px -apple-system,"PingFang SC","Noto Sans SC",sans-serif;text-align:center;font-style:normal}
+.dots i.me.p{background:var(--gs);color:var(--g)}
 .dots i.o{background:transparent;border:1.5px solid #B9C1B9}
 .tagx{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap}
 .gc.hot .tagx{background:#EEF8C8;color:#3F5600}
-.gc.mine{background:var(--g);border-color:var(--g);color:#fff}
-.gc.mine::before{background:var(--lime)}
-.gc.mine .gc-r1 span,.gc.mine .gc-m{color:rgba(255,255,255,.75)}
-.gc.mine .dots i{background:#fff}.gc.mine .dots i.o{background:transparent;border-color:rgba(255,255,255,.55)}
-.gc.mine .tagx{background:rgba(255,255,255,.18);color:#fff}
 .gc.mine.sel{box-shadow:0 0 0 2px var(--ink)}
 .gc.pending{background:#FFFBEE;border-color:#F2DFA6}
 .gc.pending::before{background:#E0A100}
