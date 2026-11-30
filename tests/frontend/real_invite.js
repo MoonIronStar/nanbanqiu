@@ -87,7 +87,7 @@ const at = (k, h, m = 0) => { const d = new Date(BASE); d.setHours(0, 0, 0, 0); 
 
     // 发邀约：失败（错误码提示、表单还在）→ 成功
     await pg.evaluate(h => { newInvite(h); IVF.venue_id = null }, HOST); await pg.settle(300);
-    await pg.evaluate(v => { IVF.venue_id = v; IVF.note = '带球拍'; IVF.t = '09:00'; setEnd(IVF); IVF.o = 5; IVF.per = perOf('09:00'); drawInviteForm() }, V1); await pg.settle(200);
+    await pg.evaluate(v => { IVF.venue_id = v; IVF.search = false; IVF.note = '带球拍'; IVF.t = '09:00'; setEnd(IVF); IVF.o = 5; IVF.per = perOf('09:00'); drawInviteForm() }, V1); await pg.settle(200);
     S.fail = 'invite_daily_limit'; S.log.length = 0; await tap('[data-iv="send"]');
     T(tag('发邀约失败（每天上限）：提示对应文字，表单还在'), /今天已经发出 3 个邀约/.test(await toasts()) && (await pg.evaluate(() => !!IVF)), await toasts());
     S.fail = null; S.log.length = 0; await tap('[data-iv="send"]'); await until(() => pg.evaluate(() => INVITES.length === 5));

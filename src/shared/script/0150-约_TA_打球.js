@@ -100,7 +100,7 @@ function _drawInviteForm(){const f=IVF,u=U(f.to),counter=f.kind==='counter',mine
     <div class="iv-sum"><b>${esc(dayTxt(f.o))}</b><span>${f.t} – ${f.e}</span></div>
     ${(()=>{const c=ivClash(f);return c?`<div class="iv-warn">${c}</div>`:''})()}
     <div class="iv-l">在哪打</div>
-    <div class="iv-chips">${venueChoices().map(v=>`<button data-iv="ven" data-v="${v}" class="${f.venue_id===v?'on':''}">${esc(venLabel(VEN[v]))}<small>${tag(v)}</small></button>`).join('')}<button data-iv="more" class="${f.search?'on2':''}">其他场地</button></div>
+    <div class="iv-chips">${venueChoices().map(v=>`<button data-iv="ven" data-v="${v}" class="${f.venue_id===v&&!f.search?'on':''}">${esc(venLabel(VEN[v]))}<small>${tag(v)}</small></button>`).join('')}<button data-iv="more" class="${f.search?'on2':''}">其他场地</button></div>
     ${f.search||f.adding?vpHTML('iv',f):''}
     ${counter?'':`<div class="iv-l">玩法</div>
     <div class="iv-seg">${['singles','rally'].map(k=>`<button data-iv="type" data-v="${k}" class="${f.game_type===k?'on':''}">${TYPE[k]}</button>`).join('')}</div>`}
@@ -120,7 +120,7 @@ function ivClash(f){if(!ME||f.kind==='counter'&&false)return'';const a=dayAt(f.o
   if(t&&PARTS.some(p=>p.game_id===t.id&&p.user_id===ME.id&&p.status==='approved'))return `你们 ${w(t)} 已经有一场了，换个时间约吧`;
   if(m)return `你这个时间已有一场球局（${w(m)}），确定要约吗？`;return''}
 function keepForm(){if(!IVF)return;const n=document.getElementById('ivNote');if(n)IVF.note=n.value;const q=document.getElementById('ivQ');if(q)IVF.q=q.value;vpKeep('iv',IVF)}
-function formOK(){const f=IVF;if(!f.venue_id){toast('选一个场地吧');return false}
+function formOK(){const f=IVF;if(!f.venue_id||f.search){toast('选一个场地吧');return false}
   if(dayAt(f.o,f.t)<=NOW){toast('这个时间已经过了');return false}if(toMin(f.e)<=toMin(f.t)){toast('结束时间要晚于开始时间');return false}return true}
 const invSentHTML=(to,when,where)=>`<div class="iv iv-done"><div class="iv-ok">✓</div><b>邀约已发送</b><p>${esc(cardName(U(to)))} 回复后会通知你<br>${esc(when)} · ${esc(where)}</p>${pushNudgeHTML('invite')}<button class="iv-go" data-iv="close">好的</button></div>`;
 function sendInvite(){keepForm();if(!formOK())return;const f=IVF;

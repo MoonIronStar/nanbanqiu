@@ -1,5 +1,5 @@
 // Home Club 列表加搜索（#335 C，11-17）：只加搜索框，列表仍按拼音字母排序、不显示距离（loc_persist 守着 11-03 那两条）。
-// 搜索：按名称 / 区 / 邮编过滤；无结果「没找到，换个词」；过滤时已选的不丢；清空回到完整字母序；键盘升起时搜索框在可视区。
+// 搜索：按名称 / 区 / 邮编过滤；无结果「未搜到球场，换一个试试」；过滤时已选的不丢；清空回到完整字母序；键盘升起时搜索框在可视区。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
@@ -24,7 +24,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     const wantPc = await pg.evaluate(pc => Object.values(VEN).filter(v => (v.pc || '').includes(pc)).length, pc);
     T(name + ' 搜邮编可用（用数据里真实的邮编）', !!pc && wantPc > 0 && s.names.length === wantPc && !s.none, { pc, n: s.names.length, wantPc });
     await type('zzqq'); s = await rows();
-    T(name + ' 无结果：提示「没找到，换个词」，没有行', s.none && /没找到，换个词/.test(s.text) && s.names.length === 0, s);
+    T(name + ' 无结果：提示「未搜到球场，换一个试试」，没有行', s.none && /未搜到球场，换一个试试/.test(s.text) && s.names.length === 0, s);
     await type('malv'); s = await rows();
     T(name + ' 过滤后按相关度排（名称开头命中排第一，ADR 0022）、不显示距离', s.names.length > 0 && /^malv/i.test(s.names[0]) && !/\bkm\b/.test(s.text), s.names.slice(0, 4));
     // 过滤时点选一个，清空后仍是已选

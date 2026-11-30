@@ -73,5 +73,7 @@ function venPlaceDup(pool,p,near){const byId=pool.find(v=>v.place_id&&v.place_id
   const byName=venFind(pool,{name:p.name,short:'',suburb:''});if(byName)return byName;
   const n=pool.filter(v=>near(p,v));return n.length===1?n[0]:null}
 /* 前台入口：venSearch + 邮编直搜（输入 3 到 4 位数字时按邮编找）。三处搜索框（发布球局 / 约 TA / 我的 Club）都走这一个，别各写各的。 */
+// 邮编：优先用球场自带的；真实模式从服务器读来的球场没有 pc，按所在区查 SUBURBS（12-01 真机：搜 3163 搜不到）
+function venPc(v){if(v.pc)return v.pc;const s=typeof SUBURBS!=='undefined'?SUBURBS.find(x=>x.name===v.suburb):null;return s?s.pc:''}
 function venQuery(pool,q,opt){const s=String(q||'').trim(),r=venSearch(pool,s,opt);if(!/^\d{3,4}$/.test(s))return r;
-  const have=new Set(r.map(x=>x.v));return [...r,...pool.filter(v=>!have.has(v)&&String(v.pc||'').includes(s)).map(v=>({v,tier:3,via:null,amb:false}))]}
+  const have=new Set(r.map(x=>x.v));return [...r,...pool.filter(v=>!have.has(v)&&String(venPc(v)).includes(s)).map(v=>({v,tier:3,via:null,amb:false}))]}

@@ -85,12 +85,12 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     const ib = S.bodies['POST /api/invites'] || {};
     T(tag('约 TA：自填球场只传 venue_name，不传 venue_id'), ib.venue_name === 'My Backyard Courts' && !('venue_id' in ib), ib);
     // ⑤ 发球局 vs 约 TA（12-01 真机：在发布球局里添加球场，结果却说「只能约 TA」，流程对不上）：服务器没有「用户提交球场」接口，自己添加的球场发不了球局。
-    //   所以发球局（ng）真实模式：列表里不放、不给「添加球场」入口，搜不到只说「暂未发现该球场，换个试试」；约 TA（iv）照旧能添加、能选，并且说明只能约 TA。
+    //   所以发球局（ng）真实模式：列表里不放、不给「添加球场」入口，搜不到只说「未搜到球场，换一个试试」；约 TA（iv）照旧能添加、能选，并且说明只能约 TA。
     const lists = await pg.evaluate(() => { ngInit(); IVF = { to: 'x', o: 2, t: '10:00', e: '11:30', venue_id: null, game_type: 'singles', note: '', q: '' };
       const H = (a, f, q) => { f.q = q; f.adding = null; f.letter = null; return vpList(a, f) };
       return { ng0: H('ng', NG, ''), ngMine: H('ng', NG, 'My Backyard'), ngNone: H('ng', NG, 'zzzzqq'), iv0: H('iv', IVF, ''), ivMine: H('iv', IVF, 'My Backyard') } });
     T(tag('发球局（真实模式）：任何状态都没有「添加球场」入口'), !/data-ng="addVen"/.test(lists.ng0 + lists.ngMine + lists.ngNone), lists.ng0.slice(-300));
-    T(tag('发球局（真实模式）：没找到球场时只说「暂未发现该球场，换个试试」；列表底部没有多余提示'), /暂未发现该球场，换个试试/.test(lists.ngNone) && !/没有你的球场|只能选已收录/.test(lists.ng0 + lists.ngMine + lists.ngNone), [lists.ngNone.slice(-200), lists.ng0.slice(-200)]);
+    T(tag('发球局（真实模式）：没找到球场时只说「未搜到球场，换一个试试」；列表底部没有多余提示'), /未搜到球场，换一个试试/.test(lists.ngNone) && !/没有你的球场|只能选已收录/.test(lists.ng0 + lists.ngMine + lists.ngNone), [lists.ngNone.slice(-200), lists.ng0.slice(-200)]);
     T(tag('发球局（真实模式）：自己添加的球场不出现在可选列表（选了也发不出去）'), !/My Backyard/.test(lists.ngMine), lists.ngMine.slice(0, 300));
     T(tag('约 TA（真实模式）：有「添加球场」入口，自己添加的球场能搜到'), /data-iv="addVen"/.test(lists.iv0) && /My Backyard/.test(lists.ivMine), lists.ivMine.slice(0, 200));
     const af = await pg.evaluate(() => { IVF.adding = { name: 'Foo Courts', short: 'Foo', suburb: '', surf: ['hard'] }; const h = vpHTML('iv', IVF); IVF.adding = { name: 'Foo Courts', short: 'Foo', suburb: '', surf: ['hard'] };

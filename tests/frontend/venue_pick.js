@@ -18,7 +18,13 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       const list = (q = '') => pg.evaluate(q => { NG.q = q; const d = document.createElement('div'); d.innerHTML = vpList('ng', NG); return { text: d.textContent, rows: [...d.querySelectorAll('.vp-row:not(.vp-new)')].map(e => e.textContent), sec: [...d.querySelectorAll('.vp-sec')].map(e => e.textContent), loc: !!d.querySelector('[data-ng="vpLocate"]') } }, q);
       let s = await list();
       T(N + ' 没有真实位置：不画假距离，有「使用当前位置」', !/\bkm\b/.test(s.text) && s.loc && !s.sec.some(x => /^附近/.test(x)), s);
-      s = await list('zzzzqq'); T(N + ' 无结果：提示「没找到，换个词」', /没找到，换个词/.test(s.text), s.text);
+      s = await list('zzzzqq'); T(N + ' 无结果：提示「未搜到球场，换一个试试」', /未搜到球场，换一个试试/.test(s.text), s.text);
+      // 12-01 真机：按邮编搜不到（真实模式从服务器读来的球场没有 pc）。这里把所有球场的 pc 去掉，模拟服务器来的数据
+      s = await pg.evaluate(() => { const bak = {}; Object.values(VEN).forEach(v => { bak[v.id] = v.pc; delete v.pc }); NG.q = '3163'; const d = document.createElement('div'); d.innerHTML = vpList('ng', NG); const r = [...d.querySelectorAll('.vp-row:not(.vp-new)')].map(e => e.textContent); const sub = Object.values(VEN).filter(v => SUBURBS.find(x => x.name === v.suburb && String(x.pc) === '3163')).length; Object.values(VEN).forEach(v => { if (bak[v.id]) v.pc = bak[v.id] }); return { r, sub } });
+      T(N + ' 搜邮编「3163」（球场无 pc 字段）能搜到该区的球场', s.sub > 0 && s.r.length > 0, s);
+      // 12-01 真机：点「其他场地」后，左边默认的球场就不再是选中状态；收起后恢复
+      s = await pg.evaluate(() => { const on = f => { const d = document.createElement('div'); d.innerHTML = ngFormHTML(); return d.querySelectorAll('.iv-chips [data-ng="ven"].on').length }; NG.venue_id = (ME.home_club_ids || [])[0] || Object.keys(VEN)[0]; NG.search = false; const a = on(); NG.search = true; const b = on(); NG.search = false; return { a, b, c: on() } });
+      T(N + ' 其他场地展开时默认球场不再高亮，收起后恢复', s.a === 1 && s.b === 0 && s.c === 1, s);
       // 球场别名搜索（ADR 0021）：断言页面 DOM 里的行，不是内存。NTC 与 Tennis World Melbourne Olympic Park 是两家（所有者 11-26）；11-27 起两家显示名都带 (NTC)
       for (const q of ['ntc', 'N.T.C', 'national tennis centre', 'National Tennis Center', '国家网球中心']) { s = await list(q); T(N + ` 搜「${q}」→ 第一行是 NTC（列表显示官方全名）`, /^National Tennis Centre/.test(s.rows[0] || ''), s.rows) }
       s = await list('ntc'); T(N + ' 搜「ntc」两家（显示名都带 NTC）：NTC 第一行，Tennis World 第二行，没有别的', s.rows.length === 2 && /^National Tennis Centre/.test(s.rows[0]) && /^Tennis World/.test(s.rows[1]), s.rows);
@@ -67,7 +73,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
         await pg.reload(); await wait(1900);
         const re = await pg.evaluate(() => ({ src: LOC.source, geo: window.__geo, txt: (() => { ME = USERS.jason; ngInit(); NG.search = true; const d = document.createElement('div'); d.innerHTML = vpList('ng', NG); return d.textContent })() }));
         T(N + ' 刷新后：位置还在，「附近」还在，没有自动再问一次', re.src === 'gps' && /附近/.test(re.txt) && /\d(\.\d)? km|\d+ m/.test(re.txt) && re.geo <= 1, re);
-        s = await list('zzzzqq'); T(N + ' 有位置时无结果也提示', /没找到，换个词/.test(s.text));
+        s = await list('zzzzqq'); T(N + ' 有位置时无结果也提示', /未搜到球场，换一个试试/.test(s.text));
       } else {
         T(N + ' 无权限：位置不变、不出假距离、列表还能用', after.src === 'default' && !/\bkm\b/.test(after.dom) && after.dom.length > 20, after);
         T(N + ' 无权限：给出提示（toast）', await pg.evaluate(() => /未获得位置权限/.test(document.body.innerText)));
