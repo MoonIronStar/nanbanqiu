@@ -96,6 +96,24 @@ const INIT = `(()=>{const vv=new EventTarget();Object.assign(vv,{height:${VH},wi
     T('键盘收起事件不来：失焦 2s 后外壳恢复整屏（没有 .kb / --vvh / 位移，顶 0 高 844）', after.kb === false && !after.vvh && !after.tf && after.top === 0 && after.h === VH, after);
     await ctx.close();
   }
+  // ⑥ 输入框被从页面里移除（选完球场后搜索框消失）：浏览器不触发 focusout，也没有最后一次视口事件，外壳不能卡在键盘布局
+  {
+    const ctx = await b.newContext({ viewport: { width: 390, height: VH }, hasTouch: true, isMobile: true }); await pinOldProfile(ctx); await ctx.addInitScript(INIT); await ctx.addInitScript('window.__stuck=1');
+    const pg = await ctx.newPage();
+    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.test/'); await pg.waitForTimeout(800);
+    await pg.evaluate(() => { setWho('jason', true) }); await pg.waitForTimeout(500);
+    await pg.evaluate(() => { openCreate() }); await pg.waitForTimeout(700);
+    await pg.evaluate(() => document.querySelector('#ngNote').focus({ preventScroll: true })); await pg.waitForTimeout(1000);
+    const up = await pg.evaluate(() => document.querySelector('.device').classList.contains('kb'));
+    await pg.evaluate(() => { document.addEventListener('focusout', e => e.stopImmediatePropagation(), true); document.querySelector('#ngNote').remove() });
+    await pg.waitForTimeout(2000);
+    const after = await pg.evaluate(() => { const d = document.querySelector('.device'); return { kb: d.classList.contains('kb'), vvh: d.style.getPropertyValue('--vvh'), tf: d.style.transform, top: Math.round(d.getBoundingClientRect().top), h: Math.round(d.getBoundingClientRect().height), active: document.activeElement && document.activeElement.tagName } });
+    T('输入框被移除：此前确实在键盘布局（前提）', up === true, up);
+    T('输入框被移除且没有 focusout：2s 后外壳恢复整屏', after.kb === false && !after.vvh && !after.tf && after.top === 0 && after.h === VH, after);
+    await ctx.close();
+  }
   T('检查到的输入框数量合理（防止检查失效）', tested >= 11, tested);
   T('无脚本错误', errs.length === 0, errs.slice(0, 3));
   await b.close();
