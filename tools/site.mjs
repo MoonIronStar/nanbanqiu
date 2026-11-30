@@ -97,12 +97,12 @@ export function ideaLines() {
   } catch { return [] }
 }
 export function posterStatus() { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'marketing', 'status.json'), 'utf8')) } catch { return {} } }
-// 元素库：marketing/elements/README.md 的表（el.py 同读）；有 svg / webp 就当预览图，函数类用 elements/<字母>-*.webp（有才显示）
+// 元素库：marketing/elements/README.md 的表（el.py 同读）；预览图：svg / webp 元素用本身；其余用 elements/<编号>.webp，或整组样张 elements/<字母>-*.webp
 export function elementItems() {
   try {
     const dir = path.join(ROOT, 'marketing', 'elements'), sheets = fs.readdirSync(dir).filter(f => f.endsWith('.webp'));
     return [...fs.readFileSync(path.join(dir, 'README.md'), 'utf8').matchAll(/^\| \*\*([A-Z]-\d\d(?:-v\d+)?)\*\* \| (.+?) \| `(.+?)` \| (.+?) \| .+? \|$/gm)].map(([, id, name, ref, rule]) => {
-      const sheet = sheets.find(f => f.startsWith(id[0] + '-'));
+      const sheet = sheets.includes(`${id}.webp`) ? `${id}.webp` : sheets.find(f => f.startsWith(id[0] + '-') && !/^[A-Z]-\d\d/.test(f));
       const from = /\.(svg|webp)$/.test(ref) ? `marketing/${ref}` : sheet && `marketing/elements/${sheet}`;
       return { id, name, ref, rule: rule.replace(/`/g, ''), from, img: from ? `materials/elements/${id}${path.extname(from)}` : '' };
     });
@@ -208,7 +208,7 @@ h1{margin:0 0 4px;font-size:22px;color:var(--g)}.note{margin:0 0 14px;color:var(
 <div class="chips" id="chips"></div></header>
 <main><div class="grid" id="grid"></div>
 <section id="assets" hidden><p class="note">做新海报时直接引用这些图层（配置里写 a='名字'）；定稿即冻结，要改另起 _v2。「用过」= 被几张现有海报引用。</p><div class="alist">${assets.map(a => `<div class="ai"><b>${esc(a.name)}</b><span class="k">${esc(a.kind)}</span><span class="u">${a.uses ? '用过 ' + a.uses + ' 张' : '未被海报用过'}</span><p>${esc(a.doc || '（无说明）')}</p><code>${esc(a.args)}</code></div>`).join('')}</div></section>
-<section id="elements" hidden><p class="note">点「复制指令」，把那句话发给 AI，补上海报编号和要改什么即可。</p><div class="alist">${elements.map(e => `<div class="ai"><b>${esc(e.id)} ${esc(e.name)}</b>${e.img ? `<img src="${esc(e.img)}" alt="${esc(e.name)}" loading="lazy">` : ''}<p>${esc(e.rule)}</p><code>${esc(e.ref)}</code><button type="button" data-say="${esc(`海报：<编号> ｜ 元素：${e.id} ${e.name}（位置、大小）｜ 改什么：… ｜ 出什么：小红书高清`)}">复制指令</button></div>`).join('')}</div></section>
+<section id="elements" hidden><p class="note">点图看大图；点「复制指令」，把那句话发给 AI，补上海报编号和要改什么即可。</p><div class="alist">${elements.map(e => `<div class="ai"><b>${esc(e.id)} ${esc(e.name)}</b>${e.img ? `<a href="${esc(e.img)}" target="_blank"><img src="${esc(e.img)}" alt="${esc(e.name)}" loading="lazy"></a>` : ''}<p>${esc(e.rule)}</p><code>${esc(e.ref)}</code><button type="button" data-say="${esc(`海报：<编号> ｜ 元素：${e.id} ${e.name}（位置、大小）｜ 改什么：… ｜ 出什么：小红书高清`)}">复制指令</button></div>`).join('')}</div></section>
 <section id="ideas" hidden><p class="note">还没做、可以挑着做的方向（来自 品味手册 §八）。</p><div class="alist">${ideas.map(l => `<div class="ai"><p>${esc(l.replace(/^- /, '')).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p></div>`).join('')}</div></section></main>
 <div id="lb" role="dialog" aria-modal="true" aria-label="海报大图"><div class="stage"><img id="lbimg" alt=""></div>
 <div class="info"><h2 id="lbt"></h2><p id="lbl"></p><p id="lbc"></p><p id="lbu"></p><p class="dm" id="lbd"></p></div>

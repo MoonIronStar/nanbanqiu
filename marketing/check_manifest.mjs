@@ -32,6 +32,8 @@ for (const { id, ref } of rows) {
   const parts = ref.split('.'), fn = parts.pop(), f = path.join(M, ...parts) + '.py';
   if (!fs.existsSync(f) || !new RegExp(`^def ${fn}\\(`, 'm').test(fs.readFileSync(f, 'utf8'))) errs.push(`元素库 ${id}：找不到函数 ${ref}`);
 }
+const shots = fs.readdirSync(path.join(M, 'elements'));
+for (const { id, ref } of rows) if (!/\.(svg|webp)$/.test(ref) && !shots.some(f => f === `${id}.webp` || (f.startsWith(id[0] + '-') && f.endsWith('.webp') && !/^[A-Z]-\d\d/.test(f)))) errs.push(`元素库 ${id}：缺预览图 elements/${id}.webp`);
 for (const d of ['logos', 'avatar']) for (const f of fs.readdirSync(path.join(M, d)).filter(f => f.endsWith('.svg'))) if (!rows.some(r => r.ref === `${d}/${f}`)) errs.push(`${d}/${f} 没登记进元素库（elements/README.md 加一行）`);
 if (errs.length) { console.error(errs.map(e => '❌ ' + e).join('\n')); process.exit(1) }
 console.log(`✅ 海报文件一致：${list.length} 张，元素库 ${rows.length} 个`);

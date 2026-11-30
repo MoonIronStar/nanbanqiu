@@ -79,6 +79,7 @@ const ROOT = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
     T('物料：资产库 ≥ 10 个图层（场景 / 角色 / 道具 / 文字），待做方向 ≥ 5 条', S.assetItems().length >= 10 && ['场景', '角色', '道具', '文字层'].every(k => S.assetItems().some(a => a.kind === k)) && S.ideaLines().length >= 5);
     const els = S.elementItems(), cp = require('child_process'), run = (c, a) => { try { return cp.execFileSync(c, a, { cwd: ROOT, encoding: 'utf8', stdio: 'pipe' }) } catch (e) { return String(e.stderr || e.message) } };
     T('元素库：M-01…M-11 都在，预览图进了 site/', Array.from({ length: 11 }, (_, i) => `M-${String(i + 1).padStart(2, '0')}`).every(id => els.some(e => e.id === id && files.includes(e.img))), els.map(e => e.id));
+    T('元素库：每个元素都有预览图可看', els.length >= 26 && els.every(e => e.img && files.includes(e.img)), els.filter(e => !e.img).map(e => e.id));
     T('元素库：序号 / 名字能查到「点式签名 · 居中」', ['03', '点式签名居中'].every(q => run('python3', ['marketing/el.py', q]).startsWith('M-03 点式签名 · 居中')));
     T('元素库：登记表和文件对得上（check_manifest）', run('node', ['marketing/check_manifest.mjs']).startsWith('✅'), run('node', ['marketing/check_manifest.mjs']));
     T('物料：编号不重复，每张有文案、创意、用途', new Set(list.map(p => p.id)).size === list.length && list.every(p => p.lines.length && p.concept && p.use && p.title));
