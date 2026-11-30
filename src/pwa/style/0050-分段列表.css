@@ -53,6 +53,7 @@
 .glist .gr::before{left:18px;right:0;top:0;bottom:auto;width:auto;height:1px;border-radius:0;background:#EEF0EE}
 .glist .gr:first-child::before{display:none}
 .glist .gr-t{width:52px}
+.glist .gr-t:has(.lt){width:auto;min-width:52px}   /* 手机不在墨尔本时区时多一行「当地 HH:MM」，栏宽随内容（11-09 的规则，不能被上面的定宽盖掉） */
 .glist .gr-t b{font-size:18px;font-weight:500;line-height:24px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .glist .gr-m b{font-size:15px;line-height:24px}
 .glist .gr-t span,.glist .gr-m span{font-size:13px;line-height:18px}
