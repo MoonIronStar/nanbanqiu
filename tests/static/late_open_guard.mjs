@@ -2,6 +2,8 @@
 //   查什么：两端拼好的脚本里，await 之后或 .then / .catch 回调里调用打开画面的函数（OPEN），或给 UI.tab / detail / sel / selVenue / landing 赋值。
 //   放行：① 所在顶层函数里有 lateBusy( ② 被调函数自己带 lateBusy ③ 下面豁免清单（用户点击发起的流程，写理由；清单过期也报错）。
 //   查不到什么：等待前定义、等待后才调用的本地闭包；回调式等待（onload、定位）；名字不在 OPEN 里的包装函数；lateWatch 开始得太晚。
+//     放行偏宽（独立复核实测）：顶层函数 / IIFE 源码里出现 lateBusy( 就整段放行（注释也算）；被调函数按名字放行（某个同名包装带 lateBusy 即全站放行，不看传没传 w）；
+//     豁免只认「文件#顶层函数→被调名」，里面再加同名自动打开不报；IIFE 里声明的 openX 当本地同名；window.openX()、Object.assign(UI,…)。
 import fs from 'fs'; import os from 'os'; import path from 'path'; import { createRequire } from 'module'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = path.resolve(process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..'));
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 800) : '')) };
@@ -18,11 +20,11 @@ const EXEMPT = {
   'shared/script/0495-接口调用.js#nbqAfterLogin→openNewProfile': '用户提交验证码后的下一步',
   'shared/script/0495-接口调用.js#openAuth→openNewProfile': '要打开登录面板时发现已验证、没资料：改开填资料（调用方是点击，或已过 lateBusy 的流程）',
   'shared/script/0495-接口调用.js#nbqThreadOpen→cxDraw': '点会话 / 「发消息」打开聊天；推送进来的不走这里（点了入口才走）',
-  'shared/script/0495-接口调用.js#nbqSendMsg→cxDraw': '点「发送」后重画当前会话',
-  'shared/script/0495-接口调用.js#nbqChatLive→cxDraw': '只重画正开着的会话',
+  'shared/script/0495-接口调用.js#nbqSendMsg→cxDraw': '点「发送」后重画会话（已知缺陷：发送途中关掉会话也会弹回，见 #905 另议）',
+  'shared/script/0495-接口调用.js#nbqChatLive→cxDraw': '已知缺陷（#905 另议）：关掉会话、换页后来新消息，会话自己弹回并标已读；修好前暂豁免',
   'shared/script/0496-推送引导.js#enablePush→openPushDenied': '点「开启提醒」后读一次本机通知权限（不等网络），读完打开「去设置里打开」指引',
-  'shared/script/0500-球友.js#bdAdd→openCard': '点「加球友」后重画当前球员卡',
-  'shared/script/0500-球友.js#bdDel→openCard': '点「移除球友」后重画当前球员卡',
+  'shared/script/0500-球友.js#bdAdd→openCard': '点「加球友」后重画球员卡（不查卡还开没开）',
+  'shared/script/0500-球友.js#bdDel→openCard': '点「移除球友」后重画球员卡（不查卡还开没开）',
 };
 const mods = path.join(path.resolve(process.env.NBQ_CACHE || path.join(os.homedir(), '.cache', 'nbq-tests')), 'lint', 'node_modules');
 if (!fs.existsSync(path.join(mods, 'espree'))) { console.log('FAIL 没装 ESLint（run_all 会自动装到 ' + mods + '）'); process.exit(1) }
@@ -31,12 +33,13 @@ const load = f => import(pathToFileURL(path.join(DIR, 'tools', f)).href);
 const { assemble } = await load('build.mjs'), { scriptText } = await load('lint.mjs');
 const isFn = n => /Function(Declaration|Expression)$/.test(n.type);
 const kids = n => Object.values(n).flat().filter(v => v && typeof v.type === 'string');
+const hasAwait = n => n.type === 'AwaitExpression' || (!isFn(n) && kids(n).some(hasAwait));   // openX(await …)、UI.tab = await …
 // 返回「没放行也没豁免之前」的全部命中键 → 行号；mutate(源码) 给自检用
 function scan(mutate = s => s) {
   const hits = [], guarded = new Set();
   for (const t of ['pwa', 'web']) {
     const { text, parts } = assemble(t, DIR), src = mutate(scriptText(text));
-    const where = l => { const p = parts.find(p => l >= p.start && l < p.start + p.lines); return [p.rel, l - p.start + 1] };
+    const where = l => { const p = parts.find(p => l >= p.start && l < p.start + p.lines); return p ? [p.rel, l - p.start + 1] : ['自检', l] };   // 自检追加的代码不属于任何源文件
     const walk = (n, c) => {
       const waited = () => c.late || (c.fn && c.fn.awaits.some(e => e < n.range[0]));
       if (isFn(n)) {
@@ -48,14 +51,14 @@ function scan(mutate = s => s) {
       }
       if (n.type === 'AwaitExpression') c.fn?.awaits.push(n.range[1]);
       const add = what => { const [rel, line] = where(n.loc.start.line); hits.push({ key: `${rel}#${c.top?.name || 'anon'}→${what}`, line, what, guard: !!c.top?.guard }) };
-      if (n.type === 'AssignmentExpression' && n.left.object?.name === 'UI' && UIKEY.test(n.left.property?.name) && waited() && n.right.value !== null && n.right.value !== false) add('UI.' + n.left.property.name);
+      if (n.type === 'AssignmentExpression' && n.left.object?.name === 'UI' && UIKEY.test(n.left.property?.name) && (waited() || hasAwait(n.right)) && n.right.value !== null && n.right.value !== false) add('UI.' + n.left.property.name);
       if (n.type === 'CallExpression') {
         const f = n.callee;
         if (f.type === 'MemberExpression' && /^(then|catch|finally)$/.test(f.property.name)) {
           walk(f, c); const inner = { ...c, late: true };
           n.arguments.forEach(a => { if (a.type === 'Identifier' && OPEN.test(a.name)) add(a.name); walk(a, inner) }); return;
         }
-        if (f.type === 'Identifier' && OPEN.test(f.name) && !c.locals?.has(f.name) && waited()) add(f.name);
+        if (f.type === 'Identifier' && OPEN.test(f.name) && !c.locals?.has(f.name) && (waited() || n.arguments.some(hasAwait))) add(f.name);
       }
       for (const [k, v] of Object.entries(n)) {
         const cc = n.type === 'VariableDeclarator' && k === 'init' ? { ...c, name: n.id.name } : n.type === 'AssignmentExpression' && k === 'right' ? { ...c, name: n.left.name } : c;
@@ -76,5 +79,10 @@ for (const [name, fn] of [['分享链接', 'nbqLinkOpen'], ['扫码球员卡', '
   const m = scan(s => { const i = s.indexOf(`function ${fn}(`), j = s.indexOf('\nfunction ', i + 10), k = s.indexOf('\nasync function ', i + 10), end = Math.min(...[j, k].filter(x => x > 0));
     return s.slice(0, i) + s.slice(i, end).replaceAll('lateBusy(', 'noBusy(') + s.slice(end) });
   T(`自检：${name}去掉 lateBusy 会被报出来`, [...m.keys()].some(k => k.includes(`#${fn}→`) && !EXEMPT[k]), [...m.keys()].filter(k => k.includes(fn)));
+}
+// 自检：等待写在实参 / 赋值右侧也要报
+for (const [name, body] of [['实参里等待', 'openCard(await x())'], ['赋值右侧等待', 'UI.tab=await x()']]) {
+  const m = scan(s => s + `\nasync function lateSelf(){${body}}\n`);
+  T(`自检：${name}会被报出来`, [...m.keys()].some(k => k.includes('#lateSelf→')), body);
 }
 console.log(`late_open_guard: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
