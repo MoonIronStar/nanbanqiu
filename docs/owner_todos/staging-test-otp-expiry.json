@@ -1,0 +1,1 @@
+{"id":"staging-test-otp-expiry","title":"测试库「Test OTPs Valid Until」2026-12-31 到期前续期（Supabase 测试库 → Authentication → Sign In / Providers → Phone → Test OTPs Valid Until）：到期后测试号会被当成真实号码，后端去调 Twilio（占位账号）失败并耗尽每小时短信额度，预览站登录会全部被挡（11-30 就是这样发生的）；续期时只改日期、别删号码；正式库不要有测试号（prod-test-phones-delete）；做完在对话里说一声，AI 记回执","blocks":"预览站用测试号登录"}
