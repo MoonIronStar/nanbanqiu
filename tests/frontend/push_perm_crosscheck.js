@@ -75,6 +75,13 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   const j = await pg.evaluate(() => ({ sub: window.__sub, toasts: window.__toasts }));
   T('两路都挂起时点「我已打开」：超时后提示还没检测到，不订阅', j.sub === 0 && j.toasts.some(t => /还没检测到/.test(t)), j);
 
+  // ⑥b 订阅挂起：nbqPushSub 永不返回（sw 注册 / subscribe 偶发挂起）也不能把「我已打开」永久锁死：超时后放锁、提示没连上，再点能重新来
+  await setup('granted'); await pg.evaluate(() => { try { PN_SUB_TMO = 100 } catch (_) { } nbqPushSub = async function () { window.__sub++; return new Promise(() => { }) }; pnRecheckReal() }); await pg.evaluate(() => new Promise(r => setTimeout(r, 600)));
+  await pg.evaluate(() => pnRecheckReal()); await pg.evaluate(() => new Promise(r => setTimeout(r, 600)));
+  const n = await pg.evaluate(() => ({ sub: window.__sub, toasts: window.__toasts.length }));
+  T('订阅挂起：超时后放锁，再点一次能重新订阅，两次都有提示', n.sub === 2 && n.toasts === 2, n);
+  await pg.evaluate(() => { nbqPushSub = async function () { window.__sub++; NBQ_PUSH_WHY = ''; PUSH.enabled = true; return true }; try { PN_SUB_TMO = 20000 } catch (_) { } });
+
   // ⑦ 另外两路读数：permissionState 说 granted 也算；没注册 / 抛错 / 不支持都按没读到，不报脚本错误
   await setup('denied', 0, { ps: 'granted' }); await pg.evaluate(() => pnRecheckReal()); await tick();
   T('只有 pushManager.permissionState 说 granted：接着订阅', (await pg.evaluate(() => window.__sub)) === 1);
