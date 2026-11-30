@@ -226,10 +226,10 @@ function vpList(a,f,theirs=[]){const q=(f.q||'').trim().toLowerCase(),pool=Objec
   // 每一行只显示两样：左边球场名，右边所在的区
   const row=v=>`<button class="vp-row${f.venue_id===v.id?' on':''}" data-${a}="pickVen" data-v="${v.id}"><span class="vp-t"><b>${esc(venLabel(v))}</b></span><em>${esc(v.suburb)}${vpKm(v)==null?'':' · '+vpFmt(vpKm(v))}</em></button>`;
   const locRow=vpHere()&&LOC.source==='gps'?'':`<button class="vp-row vp-new" data-${a}="vpLocate"${f.locating?' disabled':''}><span class="vp-t"><b>${f.locating?'定位中…':'使用当前位置'}</b></span><em>${vpHere()?'现按 '+esc(LOC.label):'看离你最近的球场'}</em></button>`;
-  const addRow=`<button class="vp-row vp-new" data-${a}="addVen"><span class="vp-t"><b>＋ 添加球场</b></span><em>${q?'没找到':'列表里没有'}</em></button>`;
+  const qn=venCompact(f.q).length,addRow=`<button class="vp-row vp-new" data-${a}="addVen"><span class="vp-t"><b>＋ 添加球场</b></span><em>${qn>=2?'没找到':'列表里没有'}</em></button>`;   // 搜索引擎至少要 2 个字：只输入 1 个字时不能说「没找到」
   if(q){const vs=venQuery(pool,f.q,{km:vpKm,limit:8}).map(h=>h.v);   // 搜索规则全在 0186-球场搜索.js（别名 / 缩写 / 拼写统一 / 歧义），这里不再自己匹配
     const ps=q.length>=2&&vs.length<3?placeSearch(q,vs):[];
-    return vs.map(row).join('')+(ps.length?`<div class="vp-sec">地图上的结果<span>Google 地图</span></div>`+ps.map(p=>`<button class="vp-row vp-map" data-${a}="pickPlace" data-v="${p.pid}"><span class="vp-t"><b>${esc(p.name)}</b></span><em>${esc(p.suburb)}</em></button>`).join(''):vs.length?'':`<div class="vp-none">没找到，换个词</div>`)+addRow}
+    return vs.map(row).join('')+(ps.length?`<div class="vp-sec">地图上的结果<span>Google 地图</span></div>`+ps.map(p=>`<button class="vp-row vp-map" data-${a}="pickPlace" data-v="${p.pid}"><span class="vp-t"><b>${esc(p.name)}</b></span><em>${esc(p.suburb)}</em></button>`).join(''):vs.length?'':qn<2?`<div class="vp-none">再输入一个字，开始搜索</div>`:`<div class="vp-none">没找到，换个词</div>`)+addRow}
   if(f.letter){const vs=pool.filter(v=>v.short.toUpperCase().startsWith(f.letter)).sort((x,y)=>x.short.localeCompare(y.short));
     return `<button class="vp-back" data-${a}="vpLetter" data-v="">‹ ${f.letter}<span>${vs.length} 个球场</span></button>`+vs.map(row).join('')+addRow}
   // 常用：对方的 Club（约 TA 时）+ 我的 Club + 我最常去的；最近：最近选过的
@@ -250,7 +250,14 @@ const PLACES=[
   {pid:'p_bb',name:'Brighton Beach Tennis Club',addr:'Brighton VIC 3186',suburb:'Brighton',lat:-37.9180,lng:144.9890},
   {pid:'p_ntc',name:'National Tennis Centre',addr:'Olympic Blvd, Melbourne VIC 3000',suburb:'Melbourne',lat:-37.8218,lng:144.9781},
 ];
-const placeSearch=(q,local)=>PLACES.filter(p=>(p.name+' '+p.addr).toLowerCase().includes(q)&&!Object.values(VEN).some(v=>v.place_id===p.pid)&&!venFind(Object.values(VEN),{name:p.name,short:'',suburb:''})).slice(0,5);
+// 样例只给演示模式：真实模式没有 Places 调用，样例坐标是假的（11-30 通读 D2）。匹配和球场搜索一样先抹平（center≈centre、标点、大小写）
+const placeSearch=(q,local)=>{const qc=venCompact(q);if(NBQ_NET||qc.length<2)return[];return PLACES.filter(p=>venCompact(p.name+' '+p.addr).includes(qc)&&!Object.values(VEN).some(v=>v.place_id===p.pid)&&!venFind(Object.values(VEN),{name:p.name,short:'',suburb:''})).slice(0,5)};
+// 地图结果的区名 → SUBURBS 里的区（库里叫 Melbourne CBD，地图写 Melbourne）：同名 → 华人叫法表 → Melbourne → CBD → 离坐标最近的区
+const placeSub=p=>{const k=String(p.suburb||'').trim().toLowerCase();let s=SUBURBS.find(x=>x.name.toLowerCase()===k);
+  if(!s){const nm=Object.entries(SB_ALIAS).find(e=>e[0].toLowerCase()===k);if(nm)s=SUBURBS.find(x=>x.name===nm[1])}
+  if(!s&&k==='melbourne')s=SUBURBS.find(x=>x.name==='Melbourne CBD');
+  if(!s){let d=1e9;SUBURBS.forEach(x=>{const m=km(p,x);if(m<d){d=m;s=x}})}
+  return s};
 // 去重：同一个 place_id，或者 150 米内已经有收录的球场 → 直接用已有的
 const placeDup=p=>{const all=Object.values(VEN);return all.find(v=>v.place_id===p.pid)||venPlaceDup(all.filter(v=>!v.custom||v.owner===ME.id),p,(a,b)=>km(a,b)<.15)};   // 同一坐标可能有几家（NTC / Tennis World）：名字对得上才合并，对不上不替用户选
 function vpHTML(a,f){if(f.adding){const d=f.adding;
@@ -279,10 +286,10 @@ function vpAct(f,act,el){const v=el.dataset.v;
     case'addSurf':{const s=f.adding.surf;f.adding.surf=s.includes(v)?s.filter(x=>x!==v):[...s,v];return true}
     case'addSave':{const d=f.adding,name=d.name.trim(),short=(d.short||autoShort(name)).trim();
       if(name.length<3){toast('填一下球场全称');return false}if(!d.place&&!SUBURBS.some(x=>x.name===(d.suburb||'').trim())){toast('选一下所在区域，输入邮编最快');return false}if(!d.surf.length){toast('选一种场地类型');return false}
-      const hit=venFind(Object.values(VEN),{name,short,suburb:d.place?d.place.suburb:d.suburb});
+      const sb=d.place?placeSub(d.place):SUBURBS.find(x=>x.name===d.suburb.trim()),hit=venFind(Object.values(VEN),{name,short,suburb:sb?sb.name:''});
       if(hit){f.venue_id=hit.id;f.adding=null;f.search=false;f.q='';toast(`已有「${hit.short}」，直接选用了`);return true}
       const base=VEN[(ME.home_club_ids||[])[0]]||{lat:LOC.lat,lng:LOC.lng},id='c'+(++NID);
-      const pl=d.place;VEN[id]={id,name,short,suburb:(pl?pl.suburb:d.suburb.trim())||'—',lat:pl?pl.lat:base.lat,lng:pl?pl.lng:base.lng,place_id:pl?pl.pid:null,surface:d.surf[0],surfaces:[...d.surf],custom:true,pending:true,owner:ME.id};
+      const pl=d.place;VEN[id]={id,name,short,suburb:sb?sb.name:'—',pc:sb?sb.pc:null,lat:pl?pl.lat:sb?sb.lat:base.lat,lng:pl?pl.lng:sb?sb.lng:base.lng,place_id:pl?pl.pid:null,surface:d.surf[0],surfaces:[...d.surf],custom:true,pending:true,owner:ME.id};
       f.venue_id=id;f.adding=null;f.search=false;f.q='';toast('已添加，核实后会加入公共球场列表');return true}
   }return false}
 document.addEventListener('input',e=>{const id=e.target.id;if(id==='ngAN'||id==='ivAN'){const a=id.slice(0,2),f=a==='ng'?NG:IVF,s=document.getElementById(a+'AS');if(f&&f.adding&&s&&(s.value===''||s.value===f.adding.short)){f.adding.short=autoShort(e.target.value);s.value=f.adding.short}if(f&&f.adding)f.adding.name=e.target.value}});
