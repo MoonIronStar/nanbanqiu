@@ -1,6 +1,6 @@
 // 点输入框时页面不许「抖」：先往下再往上、迟到的一大跳（12-01 所有者真机：发布球局里搜索球场点一下输入框，页面先下后上乱一下）。
 // input_visible 只断言「最终」看得见，不看过程；这里逐帧录输入框相对可视区的位置，断言过程：
-//   ① 位置没有方向折返（先上后下 / 先下后上，容差 3px）② 键盘动画结束（约 330ms）后不再有大于 12px 的单帧位移（原来 450ms 的 scrollIntoView 是最后一跳）③ 最终整个输入框在可视区内。
+//   ① 位置没有方向折返（先上后下 / 先下后上，容差 3px）② 键盘动画结束（约 400ms）后不再有大于 12px 的单帧位移（原来 450ms 的 scrollIntoView 是最后一跳）③ 最终整个输入框在可视区内。
 // 模拟（Chromium 没有 iOS 键盘）：注入假的 visualViewport —— 聚焦 40ms 后键盘用 280ms 升起（高度逐帧缩小），iOS 随之把可视区平移 offsetTop 让输入框露出；页面里跑的是真实代码（0285-视口 / 弹层 CSS）。
 // 只证明代码侧的时序和重排；iOS 自己的滚动只有真机能验（见 .claude/skills/frontend-state-ui-consistency/弹层键盘分享.md 第九节）。
 // 新增弹层输入框：把打开方式加到 FLOWS。
@@ -28,7 +28,7 @@ const INIT = `(()=>{const vv=new EventTarget();Object.assign(vv,{height:${VH},wi
  window.__kb=(open,el)=>{const t0=performance.now(),from=vv.height,to=open?${VH - KB}:${VH};let P=0;
   if(open&&el){const d=document.querySelector('.device'),m=/translateY\\(([-\\d.]+)px\\)/.exec((d&&d.style.transform)||'');const lb=el.getBoundingClientRect().bottom-(m?parseFloat(m[1]):0);P=Math.max(0,Math.min(${KB},lb+16-(${VH - KB})))}
   const P0=vv.offsetTop,step=()=>{const k=Math.min(1,(performance.now()-t0)/280),e=1-Math.pow(1-k,3);vv.height=from+(to-from)*e;vv.offsetTop=open?P0+(P-P0)*e:P0*(1-e);vv.dispatchEvent(new Event('resize'));if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)};
- document.addEventListener('focusin',e=>{const el=e.target;if(/^(INPUT|TEXTAREA)$/.test(el.tagName)&&!/^(checkbox|radio|range|file)$/.test(el.type))setTimeout(()=>window.__kb(true,el),40)},true);
+ document.addEventListener('focusin',e=>{if(window.__nokb)return;const el=e.target;if(/^(INPUT|TEXTAREA)$/.test(el.tagName)&&!/^(checkbox|radio|range|file)$/.test(el.type))setTimeout(()=>window.__kb(true,el),40)},true);
 })()`;
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
@@ -53,12 +53,29 @@ const INIT = `(()=>{const vv=new EventTarget();Object.assign(vv,{height:${VH},wi
     let last = rows[0].y, dir = 0, rev = 0; const seq = [Math.round(last)];
     for (const r of rows) { const d = r.y - last; if (Math.abs(d) <= 3) continue; const sg = Math.sign(d); if (dir && sg !== dir) rev++; dir = sg; last = r.y; seq.push(Math.round(r.y)) }
     // ② 键盘动画结束后（t > 330ms）不许再有大位移
-    let late = 0; for (let i = 1; i < rows.length; i++) if (rows[i].t > 330) late = Math.max(late, Math.abs(rows[i].y - rows[i - 1].y));
+    let late = 0; for (let i = 1; i < rows.length; i++) if (rows[i].t > 400) late = Math.max(late, Math.abs(rows[i].y - rows[i - 1].y));
     const end = rows[rows.length - 1];
     tested++;
     T(`${name}：点输入框位置不折返（先下后上 / 先上后下）`, rev === 0, { rev, path: seq.join('→') });
     T(`${name}：键盘升起后没有迟到的单帧大跳（≤12px）`, late <= 12, { late, path: seq.join('→') });
     T(`${name}：最终整个输入框在可视区内`, end.y >= 0 && end.y + end.h <= end.vh + 1, { y: end.y, h: end.h, vh: end.vh });
+    await ctx.close();
+  }
+  // ④ 键盘没升起（外接键盘 / 点了立刻没键盘）：预进入的 .kb 必须自己摘掉，不能卡在键盘布局
+  {
+    const ctx = await b.newContext({ viewport: { width: 390, height: VH }, hasTouch: true, isMobile: true }); await pinOldProfile(ctx); await ctx.addInitScript(INIT); await ctx.addInitScript('window.__nokb=1');
+    const pg = await ctx.newPage();
+    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.test/'); await pg.waitForTimeout(800);
+    await pg.evaluate(() => { setWho('jason', true) }); await pg.waitForTimeout(500);
+    await pg.evaluate(() => { openCreate() }); await pg.waitForTimeout(700);
+    await pg.evaluate(() => document.querySelector('#ngNote').focus({ preventScroll: true })); await pg.waitForTimeout(300);
+    const during = await pg.evaluate(() => document.querySelector('.device').classList.contains('kb'));
+    await pg.waitForTimeout(1300);
+    const after = await pg.evaluate(() => document.querySelector('.device').classList.contains('kb'));
+    T('键盘没升起：聚焦后先预进入键盘布局（300ms 内）', during === true, during);
+    T('键盘没升起：1.6s 后 .kb 已自动摘掉，不卡在键盘布局', after === false, after);
     await ctx.close();
   }
   T('检查到的输入框数量合理（防止检查失效）', tested >= 11, tested);

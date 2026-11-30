@@ -12,7 +12,8 @@
   const off=()=>{if(!kb&&!d.style.transform&&!d.style.getPropertyValue('--vvh'))return;kb=false;d.classList.remove('kb');d.style.removeProperty('--vvh');d.style.transform=''};
   // 选球场搜索框（发球局 ngQ / 约 TA ivQ）：结果列表在输入框下面，所以输入框要居中而不是贴键盘。每次视口变化都跟着居中一次，
   // 不再等 450ms 后单独 scrollIntoView（那一跳是「先往下再往上」的最后一段，见 tests/frontend/input_stable.js）。
-  const follow=()=>{const a=document.activeElement,s=a&&a.id&&/^(ngQ|ivQ)$/.test(a.id)&&a.closest('#sheet');if(!s)return;
+  const follow=()=>{if(hold<Date.now())return;   // 只在聚焦后 900ms 的键盘升起窗口内居中，之后不抢用户手动滚动（独立复核建议）
+    const a=document.activeElement,s=a&&a.id&&/^(ngQ|ivQ)$/.test(a.id)&&a.closest('#sheet');if(!s)return;
     const sr=s.getBoundingClientRect(),ar=a.getBoundingClientRect(),dy=ar.top-(sr.top+(sr.height-ar.height)/2);if(Math.abs(dy)>1)s.scrollTop+=dy};
   const sync=()=>{raf=0;
     if(!mq.matches||vv.scale>1.02){off();paint();return}              // 电脑演示 / 用户双指放大：不动
