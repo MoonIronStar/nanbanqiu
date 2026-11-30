@@ -1,0 +1,1 @@
+{"id":"venue-add-real-check","title":"真机在预览站看一遍：真实模式「添加球场」后发布球局会提示「还没收录，暂时只能用来约 TA」而不是报错；约 TA 仍能选自己添加的球场；发布表单开着时后台刷新不再崩","blocks":"fix-venue-real-gate（球场写入闸门）合并","who":"owner"}

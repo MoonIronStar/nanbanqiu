@@ -1,0 +1,1 @@
+{"id":"venue-user-submit-decision","title":"拍板：用户「添加球场」要不要做成真提交（POST /api/venues/suggest，写 venues 待审核，需正式库迁移批准）；Google 地图搜索是否接入（密钥 / CSP / 费用）。定之前真实模式只允许把自添球场用于约 TA，且不展示写死的地图样例","blocks":"真实模式下添加球场后发公开球局","who":"owner"}

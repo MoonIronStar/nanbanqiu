@@ -91,7 +91,7 @@ function ngInit(){const mine=ME.home_club_ids||[],o=firstFree(0)&&dayAt(0,'19:30
   NG={o,t,per:perOf(t),dur:90,venue_id:mine[0]||null,search:!mine.length,q:'',type:'singles',miss:3,lv:'near',mn:null,mx:null,tags:new Set(),rep:false,hide:true,note:''};ngLv()}
 function ngLv(){const a=UTR_MIN,z=UTR_MAX;
   if(NG.lv==='near'){NG.mn=Math.max(a,ME.ntrp-1);NG.mx=Math.min(z,ME.ntrp+1)}else if(NG.lv==='any'){NG.mn=a;NG.mx=z}}
-function ngVenues(){const mine=ME.home_club_ids||[],l=[...mine];if(NG.venue_id&&!l.includes(NG.venue_id))l.push(NG.venue_id);return l}
+function ngVenues(){const mine=ME.home_club_ids||[],l=[...mine];if(NG.venue_id&&!l.includes(NG.venue_id))l.push(NG.venue_id);return l.filter(v=>VEN[v])}   // 读不到的球场不画（同 myClubIds）：否则 venLabel(undefined) 让整张表单画不出来
 function ngVenueList(){return vpList('ng',NG)}
 function ngVenueListOld(){const q=NG.q.trim().toLowerCase(),shown=ngVenues(),ref=VEN[(ME.home_club_ids||[])[0]]||LOC;
   let vs=Object.values(VEN).filter(v=>!v.custom&&!shown.includes(v.id)&&(!q||(v.name+' '+v.short+' '+v.suburb).toLowerCase().includes(q))).sort((a,b)=>km(ref,a)-km(ref,b)).slice(0,12);
@@ -283,7 +283,7 @@ function vpAct(f,act,el){const v=el.dataset.v;
       if(hit){f.venue_id=hit.id;f.adding=null;f.search=false;f.q='';toast(`已有「${hit.short}」，直接选用了`);return true}
       const base=VEN[(ME.home_club_ids||[])[0]]||{lat:LOC.lat,lng:LOC.lng},id='c'+(++NID);
       const pl=d.place;VEN[id]={id,name,short,suburb:(pl?pl.suburb:d.suburb.trim())||'—',lat:pl?pl.lat:base.lat,lng:pl?pl.lng:base.lng,place_id:pl?pl.pid:null,surface:d.surf[0],surfaces:[...d.surf],custom:true,pending:true,owner:ME.id};
-      f.venue_id=id;f.adding=null;f.search=false;f.q='';toast('已添加，核实后会加入公共球场列表');return true}
+      f.venue_id=id;f.adding=null;f.search=false;f.q='';toast(NBQ_NET?'已添加。还没收录，暂时只能用来约 TA':'已添加，核实后会加入公共球场列表');return true}
   }return false}
 document.addEventListener('input',e=>{const id=e.target.id;if(id==='ngAN'||id==='ivAN'){const a=id.slice(0,2),f=a==='ng'?NG:IVF,s=document.getElementById(a+'AS');if(f&&f.adding&&s&&(s.value===''||s.value===f.adding.short)){f.adding.short=autoShort(e.target.value);s.value=f.adding.short}if(f&&f.adding)f.adding.name=e.target.value}});
 document.addEventListener('keydown',e=>{if(e.target.id==='ngQ'&&e.key==='Enter'&&!nbqImeEnter(e)){e.preventDefault();const b=document.querySelector('#ngRes [data-ng]');b&&b.click()}});
