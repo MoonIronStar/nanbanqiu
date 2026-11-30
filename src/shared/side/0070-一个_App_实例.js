@@ -184,7 +184,9 @@ function App(el,init){
   const kbDown=cb=>{const dev=document.querySelector('.device'),a=el.getRootNode().activeElement;
     if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName))a.blur();
     if(!dev||!dev.classList.contains('kb')){cb();return}
-    let done=false;const go=()=>{if(done)return;done=true;mo.disconnect();clearTimeout(t);requestAnimationFrame(()=>requestAnimationFrame(cb))};
+    let done=false;const go=()=>{if(done)return;done=true;mo.disconnect();clearTimeout(t);
+      // 12-01：外壳高度收键盘时有 .24s 过渡（0020-Stage_device.css）；等它走完再放行，否则弹层在还没长回整屏的外壳里滑入 = 冲顶再回落
+      const fin=()=>requestAnimationFrame(()=>requestAnimationFrame(cb)),te=e=>{if(e.target===dev&&e.propertyName==='height'){dev.removeEventListener('transitionend',te);clearTimeout(t2);fin()}},t2=setTimeout(()=>{dev.removeEventListener('transitionend',te);fin()},320);dev.addEventListener('transitionend',te)};
     const mo=new MutationObserver(()=>{if(!dev.classList.contains('kb'))go()}),t=setTimeout(go,600);mo.observe(dev,{attributes:true,attributeFilter:['class']})};
   const openSh=k=>{S.cmp.sh=k;$('.csh-p').innerHTML=shHTML(k);kbDown(()=>{if(S.cmp&&S.cmp.sh===k)$('.csh').classList.add('on')})};
   const closeSh=()=>{const was=S.cmp.sh;S.cmp.sh=null;$('.csh').classList.remove('on');setTimeout(()=>{drawCompose();if(was==='topic')topicIn()},380)};

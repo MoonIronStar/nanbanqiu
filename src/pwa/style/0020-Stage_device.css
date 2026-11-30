@@ -13,6 +13,7 @@
   .stage{padding:0;display:block;min-height:0;height:100%}
   .device{position:fixed;left:0;top:0;width:100%;height:var(--vvh,100%);border-radius:0;box-shadow:none;--sb:env(safe-area-inset-top);--hb:env(safe-area-inset-bottom)}
   /* 键盘弹出（0285-视口.js 加 .kb）：外壳缩到键盘上方的可视区，底栏收走，输入框贴着键盘 */
+  .device:not(.kb){transition:height .24s cubic-bezier(.2,.85,.25,1)}   /* 键盘收起：外壳高度滑到位（原先瞬间切换，iOS 键盘要 ~250ms 才滑完，弹层一帧跳 240px = 「咯噔」）。只放在无 .kb 一侧：升起时折叠是瞬间的，高度渐变会和它反向 = 先掉后升。transform 不加过渡：它要和 iOS 平移同帧抵消 */
   .device.kb{--hb:0px;--tabh:0px;--barpb:10px}
   .device.kb .tabbar{transform:translateY(105%);pointer-events:none}
   .tabbar{transition:transform .2s ease}

@@ -114,6 +114,23 @@ const INIT = `(()=>{const vv=new EventTarget();Object.assign(vv,{height:${VH},wi
     T('输入框被移除且没有 focusout：2s 后外壳恢复整屏', after.kb === false && !after.vvh && !after.tf && after.top === 0 && after.h === VH, after);
     await ctx.close();
   }
+  // ⑦ 收键盘：弹层要滑下去，不能一帧跳到位（真机「点别处卡片下降不丝滑」：外壳高度瞬间切换，iOS 键盘要 ~250ms 才收完，弹层底边一帧跳 240px）
+  {
+    const ctx = await b.newContext({ viewport: { width: 390, height: VH }, hasTouch: true, isMobile: true }); await pinOldProfile(ctx); await ctx.addInitScript(INIT);
+    const pg = await ctx.newPage();
+    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.test/'); await pg.waitForTimeout(800);
+    await pg.evaluate(() => { setWho('jason', true) }); await pg.waitForTimeout(500);
+    await pg.evaluate(() => { openCreate() }); await pg.waitForTimeout(700);
+    await pg.evaluate(() => document.querySelector('#ngNote').focus({ preventScroll: true })); await pg.waitForTimeout(1200);
+    const r = await pg.evaluate(async () => { const sh = document.getElementById('sheet'), rows = [], t0 = performance.now(); const snap = () => rows.push(sh.getBoundingClientRect().bottom); snap(); document.activeElement.blur();
+      await new Promise(res => { const f = () => { snap(); if (performance.now() - t0 < 1200) requestAnimationFrame(f); else res() }; requestAnimationFrame(f) });
+      let m = 0, n = 0; for (let i = 1; i < rows.length; i++) { const d = Math.abs(rows[i] - rows[i - 1]); if (d > m) m = d; if (d > 1) n++ } return { maxStep: Math.round(m), frames: n, from: Math.round(rows[0]), to: Math.round(rows[rows.length - 1]) } });
+    T('收键盘：弹层底边最大单帧位移 ≤ 120px（不是一帧跳到位）', r.maxStep <= 120, r);
+    T('收键盘：弹层底边最终回到整屏底部', r.to === VH, r);
+    await ctx.close();
+  }
   T('检查到的输入框数量合理（防止检查失效）', tested >= 11, tested);
   T('无脚本错误', errs.length === 0, errs.slice(0, 3));
   await b.close();

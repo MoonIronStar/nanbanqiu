@@ -6,7 +6,7 @@
 (function(){
   const vv=window.visualViewport,d=document.querySelector('.device'),mq=matchMedia('(max-width:560px)');
   if(!vv||!d)return;
-  let raf=0,kb=false,hold=0,blurAt=0,poll=0,base=Math.max(innerHeight,vv.height+vv.offsetTop),dbg=null;
+  let raf=0,kb=false,hold=0,blurAt=0,poll=0,ft=0,base=Math.max(innerHeight,vv.height+vv.offsetTop),dbg=null;
   const typing=()=>{let a=document.activeElement;while(a&&a.shadowRoot&&a.shadowRoot.activeElement)a=a.shadowRoot.activeElement;return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||!!a&&a.isContentEditable};
   const reset=()=>{if(scrollX||scrollY)scrollTo(0,0)};
   const off=()=>{if(!kb&&!d.style.transform&&!d.style.getPropertyValue('--vvh'))return;kb=false;d.classList.remove('kb');d.style.removeProperty('--vvh');d.style.transform=''};
@@ -26,10 +26,15 @@
     if(open){kb=true;d.classList.add('kb');d.style.setProperty('--vvh',h+'px');d.style.transform=vv.offsetTop?`translateY(${vv.offsetTop}px)`:''}
     else if(hold>Date.now()&&typing()){setTimeout(ask,hold-Date.now()+30)}   // 刚聚焦、键盘还没升起：保持预进入的键盘布局，别摘了又加（那是抖动）
     else{off();reset();if(!typing()){const nb=Math.max(innerHeight,h+vv.offsetTop);if(nb>=base-120)base=nb}}   // 只升不跌过一个键盘：iOS 26 键盘开着时 innerHeight 也可能缩小，不能把缩小后的值当成「正常高度」   // 没键盘：更新「正常高度」（地址栏收放也会变）
-    tick();if(kb)follow();paint()};
-  const paint=()=>{if(!dbg)return;dbg.textContent=`innerH ${innerHeight}  vvH ${Math.round(vv.height)}  vvTop ${Math.round(vv.offsetTop)}  scale ${vv.scale.toFixed(2)}\nbase ${base}  kb ${kb}  typing ${typing()}  scrollY ${Math.round(scrollY)}\ndevice ${Math.round(d.getBoundingClientRect().top)}→${Math.round(d.getBoundingClientRect().bottom)}`};
+    tick();if(kb){follow();if(hold>Date.now()){clearTimeout(ft);ft=setTimeout(follow,270)}}   // 外壳 / 弹层高度有 .24s 过渡，过渡走完再居中一次
+    paint()};
+  const paint=()=>{if(!dbg)return;dbg.textContent=`innerH ${innerHeight}  vvH ${Math.round(vv.height)}  vvTop ${Math.round(vv.offsetTop)}  scale ${vv.scale.toFixed(2)}\nbase ${base}  kb ${kb}  typing ${typing()}  scrollY ${Math.round(scrollY)}\ndevice ${Math.round(d.getBoundingClientRect().top)}→${Math.round(d.getBoundingClientRect().bottom)}\nvvhVar '${d.style.getPropertyValue('--vvh')}'  tf '${d.style.transform}'  blur ${blurAt?Math.round((Date.now()-blurAt)/100)/10+'s':'-'}  act ${(document.activeElement||{}).tagName}#${(document.activeElement||{}).id||''}\nbuild ${(document.querySelector('meta[name="nbq-build"]')||{}).content||'?'}`};
   const ask=()=>{if(!raf)raf=requestAnimationFrame(sync)};
-  if(/[?&]dbg\b/.test(location.search)){dbg=document.createElement('pre');dbg.style.cssText='position:fixed;left:6px;top:calc(env(safe-area-inset-top) + 4px);z-index:99999;margin:0;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.72);color:#9f9;font:11px/1.35 ui-monospace,monospace;pointer-events:none;white-space:pre';document.body.appendChild(dbg);setInterval(paint,300)}
+  const mkDbg=()=>{if(dbg||!document.body)return;dbg=document.createElement('pre');dbg.style.cssText='position:fixed;left:6px;top:calc(env(safe-area-inset-top) + 4px);z-index:99999;margin:0;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.72);color:#9f9;font:11px/1.35 ui-monospace,monospace;pointer-events:none;white-space:pre';document.body.appendChild(dbg);setInterval(paint,300)};
+  if(/[?&]dbg\b/.test(location.search))mkDbg();
+  // 自动诊断：没有任何输入框聚焦超过 1.2s，却仍像键盘状态（.kb / --vvh / 位移 / 外壳没贴满）= 卡片上方空白那类问题。自己把数值显示出来，截图即可，不用再手动加 ?dbg
+  const suspect=()=>{if(typing()||Date.now()-blurAt<1200||!blurAt)return false;const r=d.getBoundingClientRect();return kb||!!d.style.transform||!!d.style.getPropertyValue('--vvh')||r.top>1||r.bottom<innerHeight-60||vv.offsetTop>1||scrollY>0};
+  setInterval(()=>{if(!dbg&&mq.matches&&typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'&&suspect())mkDbg()},700);   // 只在测试环境（分支预览）自动出现，正式站用户永远看不到
   vv.addEventListener('resize',ask);vv.addEventListener('scroll',ask);
   addEventListener('scroll',()=>{if(!kb)reset()},{passive:true});
   addEventListener('resize',ask);
