@@ -49,7 +49,7 @@ export const RULES = [
   [/^server\/migrations\/20261203_admin_venue_alias\.sql$/, ['pg/admin_venues', 'pg/venue_aliases']],   // ADR 0022 第 2 步后半：后台增删别名函数
   [/^src\/shared\/script\/(0080-数据|0185-球场别名|0186-球场搜索)\.js$/, ['unit/venue_search', 'unit/ven_map_url']],                  // ADR 0022：球场搜索引擎 + 别名
   [/^src\/shared\/script\/(0150|0185|0186|0180)-|^src\/(pwa|web)\/script\/0260-/, ['frontend/venue_pick']],   // 三处球场搜索框
-  [/^src\/shared\/script\/(0150|0180|0495)-|^src\/(pwa|web)\/script\/0260-|^tests\/frontend\/venue_add_real\.js$/, ['frontend/venue_add_real']],   // 真实模式自填球场闸门（方案 11-30 P1）
+  [/^src\/shared\/script\/(0150|0180|0495)-|^src\/shared\/side\/0070-|^src\/(pwa|web)\/script\/0260-|^tests\/frontend\/venue_add_real\.js$/, ['frontend/venue_add_real', 'unit/custom_venue_writes']],   // 真实模式自填球场闸门（方案 11-30 P1）
   [/^server\/api\/|^functions\/api\/|^worker\/|^package(-lock)?\.json$/, ['unit/api', 'pg/api', 'frontend/site']],
   [/^server\/(notify|ops|admin)\/|^server\/(routes|headers)\./, ['pg/', 'admin/']],
   [/^server\/admin\/|^functions\/admin\/|^worker\/|^tools\/site\.mjs$/, ['pg/admin_api', 'pg/admin_reports', 'pg/admin_venues', 'pg/admin_users', 'pg/admin_games', 'static/admin_api_routes', 'e2e_admin_login']],   // #27：后台接口
