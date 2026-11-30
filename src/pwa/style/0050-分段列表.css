@@ -53,7 +53,7 @@
 .glist .gr::before{left:18px;right:0;top:0;bottom:auto;width:auto;height:1px;border-radius:0;background:#EEF0EE}
 .glist .gr:first-child::before{display:none}
 .glist .gr-t{width:52px}
-.glist .gr-t b{font-size:20px;line-height:24px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.glist .gr-t b{font-size:18px;font-weight:500;line-height:24px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .glist .gr-m b{font-size:15px;line-height:24px}
 .glist .gr-t span,.glist .gr-m span{font-size:13px;line-height:18px}
 .glist .gr-r{gap:4px}

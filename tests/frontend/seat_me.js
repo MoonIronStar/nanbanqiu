@@ -47,13 +47,14 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
         if (!l || !g.length) return { none: 1 };
         const second = g[1], tg = g[0].querySelector('.tagx'), tb = g[0].querySelector('.gr-t b'), ls = cs(l);
         return { lBg: ls.backgroundColor, lR: parseFloat(ls.borderTopLeftRadius), lOv: ls.overflow, rowBg: cs(g[0]).backgroundColor, rowR: parseFloat(cs(g[0]).borderTopLeftRadius), rowH: g[0].getBoundingClientRect().height,
-          line: second ? [cs(second, '::before').height, cs(second, '::before').backgroundColor] : null, first: cs(g[0], '::before').display, tagBg: cs(tg).backgroundColor, tagFs: cs(tg).fontSize, tagW: cs(tg).fontWeight, timeFs: cs(tb).fontSize, trunc: [...l.querySelectorAll('.gr-m b')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent), names: [...l.querySelectorAll('.gr-m b')].map(e => e.textContent.length), n: g.length, gap: second ? second.getBoundingClientRect().top - g[0].getBoundingClientRect().bottom : null };
+          line: second ? [cs(second, '::before').height, cs(second, '::before').backgroundColor] : null, first: cs(g[0], '::before').display, tagBg: cs(tg).backgroundColor, tagFs: cs(tg).fontSize, tagW: cs(tg).fontWeight, timeFs: cs(tb).fontSize, timeW: cs(tb).fontWeight, venW: cs(g[0].querySelector('.gr-m b')).fontWeight, wrap: [...l.querySelectorAll('.gr-t > span:not(.lt)')].filter(e => e.getBoundingClientRect().height > 20).map(e => e.textContent), trunc: [...l.querySelectorAll('.gr-m b')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent), names: [...l.querySelectorAll('.gr-m b')].map(e => e.textContent.length), n: g.length, gap: second ? second.getBoundingClientRect().top - g[0].getBoundingClientRect().bottom : null };
       });
       T(tag('列表容器：白底、圆角 20、裁切'), !q.none && q.lBg === 'rgb(255, 255, 255)' && q.lR === 20 && q.lOv === 'hidden', q);
       T(tag('行本身没有底色和圆角，行与行之间没有缝'), !q.none && q.rowBg === 'rgba(0, 0, 0, 0)' && q.rowR === 0 && (q.gap === null || q.gap === 0), q);
       T(tag('行之间一条 1px 细线，第一行上面没有'), !q.none && (q.line === null || q.line[0] === '1px') && q.first === 'none', q);
       T(tag('状态字是灰色文字：无底色、13px、600'), !q.none && q.tagBg === 'rgba(0, 0, 0, 0)' && q.tagFs === '13px' && q.tagW === '600', q);
-      T(tag('时间 20px，行高不小于 76'), !q.none && q.timeFs === '20px' && q.rowH >= 76, q);
+      T(tag('时间 18px / 500（比场馆名轻，不抢视觉重心），行高不小于 76'), !q.none && q.timeFs === '18px' && q.timeW === '500' && +q.venW > +q.timeW && q.rowH >= 76, q);
+      T(tag('时长（1.5 小时）不换行'), !q.none && q.wrap.length === 0, q.wrap);
       T(tag('场馆名在 390 宽下不被截成「…」'), !q.none && q.trunc.length === 0, q.trunc);
     }
     {   // 待确认：淡绿，不是琥珀（12-01 所有者要求）；状态字两端都没有胶囊底色
