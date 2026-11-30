@@ -29,7 +29,7 @@ const fnBody = (name) => { const i = nbqSrc.indexOf('async function ' + name); i
 const postGames = lines.filter(l => /\.post\(\s*'\/api\/games'\s*,/.test(l.t));
 T('建球局的写入（post /api/games）只有一处，且在 nbqCreate 里（有闸门）', postGames.length === 1 && /nbqNoCustom/.test(fnBody('nbqCreate')) && /'\/api\/games'/.test(fnBody('nbqCreate')), postGames.map(l => l.f + ':' + l.i));
 const useCreateBody = lines.filter(l => /nbqCreateBody\(/.test(l.t) && !/function nbqCreateBody/.test(l.t));
-T('nbqCreateBody 只被 nbqCreate 调用（那里有闸门）', useCreateBody.length === 1 && /async function nbqCreate/.test(useCreateBody[0].t) || (useCreateBody.length >= 1 && useCreateBody.every(l => /nbqCreate\b|nbqCreateBody\(f\)/.test(l.t))), useCreateBody.map(l => l.f + ':' + l.i));
+T('nbqCreateBody 只被 nbqCreate 调用（那里有闸门）', useCreateBody.length === 1 && /async function nbqCreate\(f\)\{if\(nbqNoCustom/.test(useCreateBody[0].t), useCreateBody.map(l => l.f + ':' + l.i));
 const useEditBody = lines.filter(l => /nbqEditBody\(/.test(l.t) && !/function nbqEditBody/.test(l.t));
 T('nbqEditBody 的结果只传给 nbqEdit（有闸门）', useEditBody.length >= 1 && useEditBody.every(l => /nbqEdit\([^)]*nbqEditBody\(/.test(l.t)), useEditBody.map(l => l.f + ':' + l.i + ' ' + l.t.trim().slice(0, 100)));
 const text = f => fs.readFileSync(path.join(DIR, f), 'utf8');
