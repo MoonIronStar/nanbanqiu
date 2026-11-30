@@ -34,7 +34,7 @@ function openPushDenied(){const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod
   const steps=ios?['打开 iPhone 的「设置」','点「通知」，找到「南伴球」','打开「允许通知」']:['长按桌面上的南伴球图标，点「应用信息」','点「通知」','打开「允许通知」'];
   if(pnV2()){   // 新版：三步各配一个图标，最后一步画出「开关打开」的样子；用户从设置回来时自动检测（见下面的 visibilitychange），不用再点按钮
     const ic=[ios?'<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>':'<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M11 18h2"/>','<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>','<rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="16" cy="12" r="2.4"/>'];
-    openSheet(`<div class="a2v"><h2 class="a2v-t sm">通知被关掉了</h2><p class="a2v-s">去手机里打开，回来就好</p></div>
+    openSheet(`<div class="a2v"><h2 class="a2v-t sm">通知被关掉了</h2><p class="a2v-s">去手机里打开，回来就好。改完后请完全关闭南伴球，再重新打开</p></div>
     <ol class="pdsteps pd2">${steps.map((t,k)=>`<li><span class="g"><svg viewBox="0 0 24 24">${ic[k]}</svg></span><b>${t}</b>${k===2?'<span class="pd-tg" aria-hidden="true"><i></i></span>':''}</li>`).join('')}</ol>
     <button class="btn btn-p" data-a="pushRecheck">我已打开</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">稍后</button>`);return}
   openSheet(`<div class="center"><div class="sh-t">通知现在是关闭的</div><p class="sh-s">需要通知才能第一时间告诉你。请在手机「设置」里打开：</p></div>
@@ -43,16 +43,27 @@ function openPushDenied(){const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod
 // 用户从系统设置回到页面：权限已经是「允许」就直接接着开（订阅 + 提示），不用他再找按钮。只在「被拒指引」弹层开着时检查
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!pnV2())return;
   const e=document.getElementById('sheet');if(!e||!e.classList.contains('show')||!e.querySelector('[data-a="pushRecheck"]'))return;
-  if('Notification'in window&&Notification.permission==='granted')pushRecheck()});
+  pnPermNow().then(p=>{if(p==='granted')pushRecheck()})});
 // 开通知没成功时给用户看的话：不把内部原因（sw / subscribe / api:500）直接念给用户
 function pnWhyText(why){return why==='unsupported'?'这台手机暂时不支持通知':'通知已允许，但还没连上。稍后再点一次「开启提醒」'}
+// 通知权限多路核对（11-30 真机：系统设置里「允许通知」是开的，页面里 Notification.permission 却读到 denied）：
+// 三路读数（Notification.permission、permissions.query、pushManager.permissionState）任一路说 granted 就按已允许处理；
+// 真的没允许，pushManager.subscribe 会自己失败，由 nbqPushSub 报「没连上」，不会误报成功
+async function pnPermNow(){
+  const np='Notification'in window?Notification.permission:'denied';if(np==='granted')return'granted';
+  try{if(navigator.permissions&&navigator.permissions.query){const q=await navigator.permissions.query({name:'notifications'});if(q&&q.state==='granted')return'granted'}}catch(_){}
+  try{if('serviceWorker'in navigator){const reg=await navigator.serviceWorker.getRegistration();if(reg&&reg.pushManager&&reg.pushManager.permissionState){const s=await reg.pushManager.permissionState({userVisibleOnly:true});if(s==='granted')return'granted'}}}catch(_){}
+  return np}
 function pushRecheck(){
   if(typeof NBQ_NET==='undefined'||!NBQ_NET){PUSH.enabled=true;closeSheet();render();return}
-  if(!('Notification'in window)||Notification.permission!=='granted'){toast('还没检测到，打开后再点一次');return}
+  return pnRecheckReal()}
+async function pnRecheckReal(){
+  if(await pnPermNow()!=='granted'){toast('还没检测到。请完全关闭南伴球，再重新打开');return}
   closeSheet();nbqPushSub().then(r=>{toast(r?'通知已开启':pnV2()?pnWhyText(NBQ_PUSH_WHY):'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()})}
 {const _ep=enablePush;enablePush=function(){
   if(typeof AN_BUILD!=='undefined'&&AN_BUILD==='pwa'&&'Notification'in window&&Notification.permission==='denied'&&!(typeof ENV!=='undefined'&&(ENV==='wechat'||ENV==='safari'))){
-    try{track('push_enable',{result:'denied',env:AENV.env,from:window.PUSH_FROM||'card'})}catch(_){}openPushDenied();return}
+    pnPermNow().then(p=>{if(p==='granted'){try{track('push_enable',{result:'denied_but_granted',env:AENV.env,from:window.PUSH_FROM||'card'})}catch(_){}pushRecheck();return}
+      try{track('push_enable',{result:'denied',env:AENV.env,from:window.PUSH_FROM||'card'})}catch(_){}openPushDenied()});return}
   return _ep.apply(this,arguments)}}
 // 启动时静默补订阅：已允许通知，但服务器里没有这台设备（订阅丢了、被推送服务判为失效、重装过）→ 重新订阅一次。不弹窗，只做一次
 let NBQ_HEAL_DONE=false;
