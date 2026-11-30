@@ -16,7 +16,7 @@
 .gr-m b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gr-m span{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gr-r{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
-.dots{display:flex;align-items:center;gap:6px}
+.dots{display:flex;align-items:center;gap:5px}
 .dots i{width:10px;height:10px;border-radius:50%;background:var(--g)}
 .dots i.o{background:transparent;border:1.5px solid #B9C1B9}
 /* 我的座位：深绿底白「我」，直径是圆点的 2 倍；申请中换浅绿底（不加描边） */
@@ -48,13 +48,13 @@
 /* 12-01 方案第 2 步：一天里每个时段是一个白色圆角容器，行之间一条细线；状态字是灰色文字不是胶囊（只在 .glist 里生效，约 TA 弹层里复用的 .gr 不动） */
 .band{margin:24px 2px 8px;padding:0 18px;font-weight:600;color:var(--mut);letter-spacing:.04em}
 .glist{gap:0;background:#fff;border-radius:20px;overflow:hidden}
-.glist .gr{background:transparent;border-radius:0;padding:18px 20px;min-height:84px;gap:16px;transition:background .12s}
+.glist .gr{background:transparent;border-radius:0;padding:16px 16px 16px 18px;min-height:76px;gap:12px;transition:background .12s}
 .glist .gr:active{transform:none;background:#F4F6F4}
-.glist .gr::before{left:20px;right:0;top:0;bottom:auto;width:auto;height:1px;border-radius:0;background:#EEF0EE}
+.glist .gr::before{left:18px;right:0;top:0;bottom:auto;width:auto;height:1px;border-radius:0;background:#EEF0EE}
 .glist .gr:first-child::before{display:none}
-.glist .gr-t{width:64px}
-.glist .gr-t b{font-size:24px;line-height:28px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.glist .gr-m b{font-size:16px;line-height:28px}
+.glist .gr-t{width:52px}
+.glist .gr-t b{font-size:20px;line-height:24px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.glist .gr-m b{font-size:15px;line-height:24px}
 .glist .gr-t span,.glist .gr-m span{font-size:13px;line-height:18px}
 .glist .gr-r{gap:4px}
 .glist .tagx,.glist .gr.hot .tagx,.glist .gr.full .tagx,.glist .gr.live .tagx,.glist .gr.pending .tagx{padding:0;background:none;font-size:13px;line-height:18px;font-weight:600;color:var(--mut)}
