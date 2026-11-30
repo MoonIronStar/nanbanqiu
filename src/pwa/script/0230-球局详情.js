@@ -8,7 +8,7 @@ function passHTML0(c){const st=stateOf(c);
   const people=seatsHTML(c,st);
   return `<div class="pass">${BAND?`<div class="pass-band ${BAND[0]}">${BAND[1]?`<svg><use href="#${BAND[1]}"/></svg>`:''}${esc(BAND[2])}</div>`:''}
     <div class="pass-main"><div class="pass-day">${dateLine(c.start)}</div><div class="pass-time num"><b>${hm(c.start)}</b><span>– ${hm(c.end)}</span>${lt(c.start)}</div>
-      <a class="pass-place" href="https://maps.google.com/?q=${encodeURIComponent(c.v.name+' '+c.v.suburb+' VIC')}" target="_blank" rel="noopener"><span class="pi"><svg><use href="#i-pin"/></svg></span><span><b>${esc(c.v.name)}</b><small>${esc(c.v.suburb)} · ${c.dist.toFixed(1)} km</small></span><svg class="go" width="16" height="16"><use href="#i-ch"/></svg></a>
+      <a class="pass-place" href="${venMapURL(c.v,'pin')}" target="_blank" rel="noopener"><span class="pi"><svg><use href="#i-pin"/></svg></span><span><b>${esc(c.v.name)}</b><small>${esc(c.v.suburb)} · ${c.dist.toFixed(1)} km</small></span><svg class="go" width="16" height="16"><use href="#i-ch"/></svg></a>
       <div class="pass-meta"><div><small>玩法</small><b>${TYPE[c.game_type]}</b></div><div><small>水平</small><b>${lvl(c)}</b></div><div><small>场地</small><b>${surfTxt(c.v)}</b></div></div>
       ${gxHTML(c)}${c.note?`<div class="note">${esc(c.note)}</div>`:''}</div>
     ${privHTML(c)}
@@ -22,7 +22,7 @@ function renderDetail(){
   if(!womenLock(c))b+=requestsHTML(c);
   if(UI.landing)b+=`<div class="cap" style="margin-top:22px">南伴球 · ${esc(CITY.zh)}网球约局</div><button class="btn btn-s" data-a="explore" style="margin-top:10px">看看更多球局</button>`;
   $('#dBody').innerHTML=b;
-  const nav=`https://maps.google.com/?daddr=${encodeURIComponent(c.v.name+' VIC')}`,safe=`<div class="safe"><svg width="14" height="14" style="color:var(--g)"><use href="#i-shield"/></svg>见面前，看看<b data-pact="1">球友约定</b>和<b data-a="safety">安全须知</b></div>`;
+  const nav=venMapURL(c.v,'dir'),safe=`<div class="safe"><svg width="14" height="14" style="color:var(--g)"><use href="#i-shield"/></svg>见面前，看看<b data-pact="1">球友约定</b>和<b data-a="safety">安全须知</b></div>`;
   $('#dAct').innerHTML={
     open:`${lateNote(c)}<button class="btn btn-p" data-a="apply">申请加入</button>`,
     pending:`<button class="btn btn-s" data-a="leave">撤回申请</button>${safe}`,
