@@ -172,7 +172,7 @@ function invAct(act,el){const i=IVP&&invOf(IVP.id);
     case'per':keepForm();IVF.per=+el.dataset.v;drawInviteForm();break;
     case'tm':keepForm();IVF.t=el.dataset.v;setEnd(IVF);drawInviteForm();break;
     case'dur':keepForm();IVF.dur=+el.dataset.v;setEnd(IVF);drawInviteForm();break;
-    case'ven':keepForm();IVF.venue_id=el.dataset.v;drawInviteForm();break;
+    case'ven':keepForm();IVF.venue_id=el.dataset.v;IVF.search=false;IVF.adding=null;IVF.q='';drawInviteForm();break;
     case'more':keepForm();IVF.search=!IVF.search;IVF.adding=null;IVF.q='';drawInviteForm();break;
     case'customVen':keepForm();{const id=customVenue(IVF.q);if(id){IVF.venue_id=id;IVF.q='';IVF.search=false}}drawInviteForm();break;
     case'type':keepForm();IVF.game_type=el.dataset.v;drawInviteForm();break;

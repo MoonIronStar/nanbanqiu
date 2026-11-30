@@ -154,7 +154,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-ng]');if(
   switch(a){
     case'day':f.o=+v;if(dayAt(f.o,f.t)<=NOW){const t=firstFree(f.o);if(t){f.t=t;f.per=perOf(t)}}break;
     case'per':f.per=+v;break;case'tm':f.t=v;break;case'dur':f.dur=+v;break;
-    case'ven':f.venue_id=v;break;case'more':f.search=!f.search;f.adding=null;f.q='';break;
+    case'ven':f.venue_id=v;f.search=false;f.adding=null;f.q='';break;case'more':f.search=!f.search;f.adding=null;f.q='';break;
     case'pickVen':f.venue_id=v;f.q='';f.search=false;break;
     case'customVen':{const id=customVenue(f.q);if(id){f.venue_id=id;f.q='';f.search=false}break}
     case'type':f.type=v;break;case'miss':f.miss=+v;break;
@@ -227,10 +227,10 @@ function vpList(a,f,theirs=[]){const noAdd=NBQ_NET&&a==='ng',q=(f.q||'').trim().
   // 每一行只显示两样：左边球场名，右边所在的区
   const row=v=>`<button class="vp-row${f.venue_id===v.id&&!f.search?' on':''}" data-${a}="pickVen" data-v="${v.id}"><span class="vp-t"><b>${esc(venLabel(v))}</b></span><em>${esc(v.suburb)}${vpKm(v)==null?'':' · '+vpFmt(vpKm(v))}</em></button>`;
   const locRow=vpHere()&&LOC.source==='gps'?'':`<button class="vp-row vp-new" data-${a}="vpLocate"${f.locating?' disabled':''}><span class="vp-t"><b>${f.locating?'定位中…':'使用当前位置'}</b></span><em>${vpHere()?'现按 '+esc(LOC.label):'看离你最近的球场'}</em></button>`;
-  const qn=venCompact(f.q).length,addRow=noAdd?'':`<button class="vp-row vp-new" data-${a}="addVen"><span class="vp-t"><b>＋ 添加球场</b></span><em>${qn>=2?'未搜到球场':'列表里没有'}</em></button>`;   // 搜索引擎至少要 2 个字：只输入 1 个字时不能说「没找到」
+  const qn=venCompact(f.q).length,addRow=noAdd?'':`<button class="vp-row vp-new" data-${a}="addVen"><span class="vp-t"><b>＋ 添加球场</b></span><em>${qn>=2?'未搜到球场':'列表里没有'}</em></button>`;   // 搜索引擎至少要 2 个字：只输入 1 个字时不能说「未搜到」
   if(q){const vs=venQuery(pool,f.q,{km:vpKm,limit:8}).map(h=>h.v);   // 搜索规则全在 0186-球场搜索.js（别名 / 缩写 / 拼写统一 / 歧义），这里不再自己匹配
     const ps=q.length>=2&&vs.length<3?placeSearch(q,vs):[];
-    return vs.map(row).join('')+(ps.length?`<div class="vp-sec">地图上的结果<span>Google 地图</span></div>`+ps.map(p=>`<button class="vp-row vp-map" data-${a}="pickPlace" data-v="${p.pid}"><span class="vp-t"><b>${esc(p.name)}</b></span><em>${esc(p.suburb)}</em></button>`).join(''):vs.length?'':qn<2?`<div class="vp-none">再输入一个字，开始搜索</div>`:`<div class="vp-none">${noAdd?'未搜到球场，换一个试试':'未搜到球场，换一个试试'}</div>`)+addRow}
+    return vs.map(row).join('')+(ps.length?`<div class="vp-sec">地图上的结果<span>Google 地图</span></div>`+ps.map(p=>`<button class="vp-row vp-map" data-${a}="pickPlace" data-v="${p.pid}"><span class="vp-t"><b>${esc(p.name)}</b></span><em>${esc(p.suburb)}</em></button>`).join(''):vs.length?'':qn<2?`<div class="vp-none">再输入一个字，开始搜索</div>`:`<div class="vp-none">未搜到球场，换一个试试</div>`)+addRow}
   if(f.letter){const vs=pool.filter(v=>v.short.toUpperCase().startsWith(f.letter)).sort((x,y)=>x.short.localeCompare(y.short));
     return `<button class="vp-back" data-${a}="vpLetter" data-v="">‹ ${f.letter}<span>${vs.length} 个球场</span></button>`+vs.map(row).join('')+addRow}
   // 常用：对方的 Club（约 TA 时）+ 我的 Club + 我最常去的；最近：最近选过的
