@@ -54,15 +54,14 @@
 .glist .gr:first-child::before{display:none}
 .glist .gr-t{width:52px;text-align:right}   /* 时间栏不做格子：时间和时长靠右对齐到同一条竖线（像日历的小时标签），这条线正好贴着场馆名 */
 .glist .gr-t:has(.lt){width:auto;min-width:52px}   /* 手机不在墨尔本时区时多一行「当地 HH:MM」，栏宽随内容（11-09 的规则，不能被上面的定宽盖掉） */
-.glist .gr-t b{font-size:18px;font-weight:500;line-height:22px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.glist .gr-t b{font-size:16px;font-weight:500;line-height:24px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .glist .gr-m b{font-size:15px;line-height:24px}
 .glist .gr-t span,.glist .gr-m span{display:block;font-size:13px;line-height:18px;white-space:nowrap}
-.glist .gr-r{gap:4px}
-.glist .tagx,.glist .gr.hot .tagx,.glist .gr.full .tagx,.glist .gr.live .tagx,.glist .gr.pending .tagx{padding:0;background:none;font-size:13px;line-height:18px;font-weight:600;color:var(--mut)}
+.glist .gr-r{gap:0}.glist .gr-r .dots{height:24px}   /* 右栏两行的行高与左 / 中栏一致（24 + 18），第二行的时长 / 玩法 · UTR / 状态字才在同一条基线上 */
+.glist .tagx,.glist .gr.hot .tagx,.glist .gr.full .tagx,.glist .gr.live .tagx,.glist .gr.pending .tagx{padding:0;background:none;font-size:13px;line-height:18px;font-weight:400;color:var(--mut)}   /* 第二行三个字同字号同字重，强调只靠颜色 */
 .glist .gr.full,.glist .gr.past{background:transparent}
 .glist .gr.pending{background:var(--gss)}   /* 待确认：淡绿底（12-01 所有者要求，不用琥珀） */
 .glist .gr.pending .tagx{color:var(--g)}
 .glist .gr.live .tagx{color:var(--g)}
 .glist .gr.full .tagx,.glist .gr.past .tagx{color:#7F8882}
-.glist .gr.past .tagx{font-weight:600}
 .glist .morebtn{border:0;border-top:1px solid #EEF0EE;border-radius:0;height:52px;background:transparent;font-size:16px;color:var(--mut)}
