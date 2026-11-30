@@ -6,16 +6,21 @@
 (function(){
   const vv=window.visualViewport,d=document.querySelector('.device'),mq=matchMedia('(max-width:560px)');
   if(!vv||!d)return;
-  let raf=0,kb=false,base=Math.max(innerHeight,vv.height+vv.offsetTop),dbg=null;
+  let raf=0,kb=false,hold=0,base=Math.max(innerHeight,vv.height+vv.offsetTop),dbg=null;
   const typing=()=>{let a=document.activeElement;while(a&&a.shadowRoot&&a.shadowRoot.activeElement)a=a.shadowRoot.activeElement;return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||!!a&&a.isContentEditable};
   const reset=()=>{if(scrollX||scrollY)scrollTo(0,0)};
   const off=()=>{if(!kb&&!d.style.transform&&!d.style.getPropertyValue('--vvh'))return;kb=false;d.classList.remove('kb');d.style.removeProperty('--vvh');d.style.transform=''};
+  // 选球场搜索框（发球局 ngQ / 约 TA ivQ）：结果列表在输入框下面，所以输入框要居中而不是贴键盘。每次视口变化都跟着居中一次，
+  // 不再等 450ms 后单独 scrollIntoView（那一跳是「先往下再往上」的最后一段，见 tests/frontend/input_stable.js）。
+  const follow=()=>{const a=document.activeElement,s=a&&a.id&&/^(ngQ|ivQ)$/.test(a.id)&&a.closest('#sheet');if(!s)return;
+    const sr=s.getBoundingClientRect(),ar=a.getBoundingClientRect(),dy=ar.top-(sr.top+(sr.height-ar.height)/2);if(Math.abs(dy)>1)s.scrollTop+=dy};
   const sync=()=>{raf=0;
     if(!mq.matches||vv.scale>1.02){off();paint();return}              // 电脑演示 / 用户双指放大：不动
     const h=vv.height,open=base-h>120&&typing()||base-h>200;           // 高度少了一大截（有输入框在打字 120，没有则要 200）= 键盘
     if(open){kb=true;d.classList.add('kb');d.style.setProperty('--vvh',h+'px');d.style.transform=vv.offsetTop?`translateY(${vv.offsetTop}px)`:''}
+    else if(hold>Date.now()&&typing()){setTimeout(ask,hold-Date.now()+30)}   // 刚聚焦、键盘还没升起：保持预进入的键盘布局，别摘了又加（那是抖动）
     else{off();reset();if(!typing())base=Math.max(innerHeight,h+vv.offsetTop)}   // 没键盘：更新「正常高度」（地址栏收放也会变）
-    paint()};
+    if(kb)follow();paint()};
   const paint=()=>{if(!dbg)return;dbg.textContent=`innerH ${innerHeight}  vvH ${Math.round(vv.height)}  vvTop ${Math.round(vv.offsetTop)}  scale ${vv.scale.toFixed(2)}\nbase ${base}  kb ${kb}  typing ${typing()}  scrollY ${Math.round(scrollY)}\ndevice ${Math.round(d.getBoundingClientRect().top)}→${Math.round(d.getBoundingClientRect().bottom)}`};
   const ask=()=>{if(!raf)raf=requestAnimationFrame(sync)};
   if(/[?&]dbg\b/.test(location.search)){dbg=document.createElement('pre');dbg.style.cssText='position:fixed;left:6px;top:calc(env(safe-area-inset-top) + 4px);z-index:99999;margin:0;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.72);color:#9f9;font:11px/1.35 ui-monospace,monospace;pointer-events:none;white-space:pre';document.body.appendChild(dbg);setInterval(paint,300)}
@@ -23,7 +28,9 @@
   addEventListener('scroll',()=>{if(!kb)reset()},{passive:true});
   addEventListener('resize',ask);
   addEventListener('orientationchange',()=>{base=0;setTimeout(()=>{base=Math.max(innerHeight,vv.height+vv.offsetTop);ask()},400)});
-  addEventListener('focusin',()=>{setTimeout(ask,60);setTimeout(ask,350)});
+  // 聚焦的同一刻就进入键盘布局（折叠、弹层高度一次到位），不等键盘升起后才变：之前是 iOS 平移 → 60ms 才加 .kb 弹层重排 → 450ms 再滚一次，三段先后发生 = 点输入框时页面抖一下
+  addEventListener('focusin',e=>{const t=e.target;if(mq.matches&&vv.scale<=1.02&&t&&t.id!=='cxIn'&&/^(INPUT|TEXTAREA)$/.test(t.tagName)&&!/^(checkbox|radio|range|file|button|submit|hidden)$/.test(t.type||'')){hold=Date.now()+900;if(!kb){kb=true;d.classList.add('kb')}follow()}
+    setTimeout(ask,60);setTimeout(ask,350)});
   addEventListener('focusout',()=>{setTimeout(()=>{ask();reset()},120);setTimeout(()=>{ask();reset()},420)});
   sync();
 })();

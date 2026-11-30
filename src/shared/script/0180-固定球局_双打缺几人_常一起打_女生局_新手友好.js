@@ -173,8 +173,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-ng]');if(
 let vpTap=null;
 document.addEventListener('touchstart',e=>{const b=e.touches.length===1&&e.target.closest&&e.target.closest('.vp-row[data-ng="pickVen"],.vp-row[data-iv="pickVen"]');vpTap=b?{b,x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}:null},{passive:true});
 document.addEventListener('touchend',e=>{const k=vpTap;vpTap=null;const c=e.changedTouches[0];if(!k||!c||Math.abs(c.clientX-k.x)>10||Math.abs(c.clientY-k.y)>10||Date.now()-k.t>600||!k.b.isConnected)return;e.preventDefault();k.b.click()},{passive:false});
-// 选球场搜索框（发球局 ngQ / 约 TA ivQ）：键盘弹出后把它顶到可见处。0285-视口 在聚焦后 60ms / 350ms 才把外壳缩到可视区，所以等 450ms 再滚（滚早了会被缩高冲掉）
-document.addEventListener('focusin',e=>{const t=e.target;if(t.id==='ngQ'||t.id==='ivQ')setTimeout(()=>{if(document.activeElement===t)t.scrollIntoView({block:'center'})},450)});
+// 选球场搜索框（发球局 ngQ / 约 TA ivQ）键盘弹出后的居中，统一由 0285-视口.js 的 follow() 随视口变化一次到位（原先这里 450ms 后再 scrollIntoView，是「点一下页面先往下再往上」的最后一跳）
 document.addEventListener('focusin',e=>{if(e.target.id==='ngNote'&&NG&&NG.o!=null&&!NG.compact){NG.compact=true;const r=e.target.closest('.iv');if(r)r.classList.add('compact')}});   // 同约 TA 表单：点了输入框就一直精简
 nbqText.onDoc('#ngQ',v=>{if(!NG)return;NG.q=v;const r=document.getElementById('ngRes');if(r)r.innerHTML=ngVenueList()},{clean:v=>v,dedupe:false});   // 输入法统一层（0156）：拼音没确认不搜，确认后搜一次
 
