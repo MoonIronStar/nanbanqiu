@@ -184,6 +184,7 @@ def brief(allp):
         if os.path.basename(f) == '__init__.py': continue
         defs = re.findall(r'^def (\w+)\(([^,)=]*)', open(f).read(), re.M)
         print(f'  {os.path.basename(f)[:-3]}: ' + '、'.join(f'{n}({a.strip()}…)' if a.strip() else f'{n}()' for n, a in defs if not n.startswith('_')))
+    print('元素（标志 / 落款 / 场景，别手画）：python3 marketing/el.py <编号|名字>；海报里 import el → el.use(\'M-03\', x, y, w)')
     print('先画前三步：①3–4 个文字候选（一句画面+一句文案）按下面 1–7 自检，选定再画 ②--only NN --sheet /tmp/s.jpg 只读总览 ③只重读被改的图')
     print('自检 10 条（详见 自检卡.md）：\n' + BRIEF_CHECKS)
     print('收尾：bash marketing/poster_ship.sh <批次名>（check → site.js → 推送 → 草稿 PR → Ready → 自动合并），推完结束本轮')
