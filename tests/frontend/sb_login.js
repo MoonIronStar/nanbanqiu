@@ -55,8 +55,7 @@ const SB = 'https://abc.supabase.co';
     T(tag('短信额度用完：提示「暂时发不出去」，不写「60 秒后」，留在手机号页'), /暂时发不出去/.test(qt) && !/60 秒/.test(qt) && await pg.$('#otp') === null && await pg.$('#ph') !== null, qt);
     // ② 配置后：发码失败
     await open(); await cfg(); await pg.evaluate(() => { window.AN_LOG = [] }); R.otp = { s: 429, d: { error_code: 'over_sms_send_rate_limit', msg: 'For security purposes, you can only request this after 48 seconds.' } };
-    await startLogin(); T(tag('同号 60 秒冷却：上一条验证码仍有效（测试号的固定码一直有效），直接进验证码页，不卡在手机号页'), await pg.$('#otp') !== null && await pg.$('#ph') === null);
-    await pg.evaluate(() => { [...document.querySelectorAll('[data-a="login"]')].find(x => /修改手机号/.test(x.textContent)).click() }); await pg.settle(500); await pg.fill('#ph', '0412 345 678');   // 「‹ 修改手机号」回手机号页再发一次
+    await startLogin(); T(tag('同号 60 秒冷却：留在手机号页，有提示'), await pg.$('#otp') === null && await pg.$('#ph') !== null && /60 秒/.test(await pg.evaluate(() => document.body.innerText)));
     R.otp = { s: 200, d: {} }; await pg.click('[data-a="sendCode"]'); await sbDone(); await pg.settle(400);
     const sent = reqs.filter(r => r.u.endsWith('/auth/v1/otp')).pop();
     T(tag('发码成功：进验证码页，请求带 E.164 手机号'), await pg.$('#otp') !== null && JSON.parse(sent.body).phone === '+61412345678', sent);
