@@ -20,6 +20,7 @@ const EXEMPT = {
   'shared/script/0495-接口调用.js#nbqThreadOpen→cxDraw': '点会话 / 「发消息」打开聊天；推送进来的不走这里（点了入口才走）',
   'shared/script/0495-接口调用.js#nbqSendMsg→cxDraw': '点「发送」后重画当前会话',
   'shared/script/0495-接口调用.js#nbqChatLive→cxDraw': '只重画正开着的会话',
+  'shared/script/0496-推送引导.js#enablePush→openPushDenied': '点「开启提醒」后读一次本机通知权限（不等网络），读完打开「去设置里打开」指引',
   'shared/script/0500-球友.js#bdAdd→openCard': '点「加球友」后重画当前球员卡',
   'shared/script/0500-球友.js#bdDel→openCard': '点「移除球友」后重画当前球员卡',
 };
