@@ -55,6 +55,18 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       T(tag('状态字是灰色文字：无底色、13px、600'), !q.none && q.tagBg === 'rgba(0, 0, 0, 0)' && q.tagFs === '13px' && q.tagW === '600', q);
       T(tag('时间 24px，行高不小于 84'), !q.none && q.timeFs === '24px' && q.rowH >= 84, q);
     }
+    {   // 待确认：淡绿，不是琥珀（12-01 所有者要求）；状态字两端都没有胶囊底色
+      const pq = await pg.evaluate(([SEL]) => {
+        const el = document.querySelector(SEL + ' .tagx') && document.querySelector(SEL); if (!el) return { none: 1 };
+        const cs = e => getComputedStyle(e), tg = el.querySelector('.tagx'), out = {}; el.style.transition = 'none'; tg.style.transition = 'none';
+        for (const k of ['pending', 'hot', 'full']) { el.classList.remove('mine', 'pending', 'hot', 'full', 'past', 'live'); el.classList.add(k); out[k] = [cs(el).backgroundColor, cs(tg).backgroundColor, cs(tg).color] }
+        return out;
+      }, [sel]);
+      const green = c => { const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(c); return !!m && +m[2] > +m[1] && +m[2] >= +m[3] };
+      if (!W) T(tag('待确认的行是淡绿底，字是绿色（不是琥珀 / 黄）'), !pq.none && green(pq.pending[0]) && green(pq.pending[2]), pq.pending);
+      else T(tag('待确认的卡片字是绿色，不是琥珀'), !pq.none && green(pq.pending[2]), pq.pending);
+      T(tag('缺N / 待确认 / 已满 的状态字没有底色（不是胶囊）'), !pq.none && ['pending', 'hot', 'full'].every(k => pq[k][1] === 'rgba(0, 0, 0, 0)'), pq);
+    }
     T(tag('无页面报错'), errs.length === 0, errs);
     await ctx.close();
   }

@@ -58,8 +58,9 @@
 .glist .gr-t span,.glist .gr-m span{font-size:13px;line-height:18px}
 .glist .gr-r{gap:4px}
 .glist .tagx,.glist .gr.hot .tagx,.glist .gr.full .tagx,.glist .gr.live .tagx,.glist .gr.pending .tagx{padding:0;background:none;font-size:13px;line-height:18px;font-weight:600;color:var(--mut)}
-.glist .gr.pending,.glist .gr.full,.glist .gr.past{background:transparent}
-.glist .gr.pending .tagx{color:var(--amber)}
+.glist .gr.full,.glist .gr.past{background:transparent}
+.glist .gr.pending{background:var(--gss)}   /* 待确认：淡绿底（12-01 所有者要求，不用琥珀） */
+.glist .gr.pending .tagx{color:var(--g)}
 .glist .gr.live .tagx{color:var(--g)}
 .glist .gr.full .tagx,.glist .gr.past .tagx{color:#7F8882}
 .glist .gr.past .tagx{font-weight:600}
