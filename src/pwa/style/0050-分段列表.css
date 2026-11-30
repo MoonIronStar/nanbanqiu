@@ -48,15 +48,15 @@
 /* 12-01 方案第 2 步：一天里每个时段是一个白色圆角容器，行之间一条细线；状态字是灰色文字不是胶囊（只在 .glist 里生效，约 TA 弹层里复用的 .gr 不动） */
 .band{margin:24px 2px 8px;padding:0 18px;font-weight:600;color:var(--mut);letter-spacing:.04em}
 .glist{gap:0;background:#fff;border-radius:20px;overflow:hidden}
-.glist .gr{background:transparent;border-radius:0;padding:16px 16px 16px 18px;min-height:76px;gap:12px;transition:background .12s}
+.glist .gr{background:transparent;border-radius:0;padding:12px 14px 12px 12px;min-height:76px;gap:12px;transition:background .12s}
 .glist .gr:active{transform:none;background:#F4F6F4}
-.glist .gr::before{left:18px;right:0;top:0;bottom:auto;width:auto;height:1px;border-radius:0;background:#EEF0EE}
+.glist .gr::before{left:12px;right:0;top:0;bottom:auto;width:auto;height:1px;border-radius:0;background:#EEF0EE}
 .glist .gr:first-child::before{display:none}
-.glist .gr-t{width:52px}
-.glist .gr-t:has(.lt){width:auto;min-width:52px}   /* 手机不在墨尔本时区时多一行「当地 HH:MM」，栏宽随内容（11-09 的规则，不能被上面的定宽盖掉） */
-.glist .gr-t b{font-size:18px;font-weight:500;line-height:24px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.glist .gr-t{width:56px;padding:8px 2px;border-radius:12px;background:var(--bg);text-align:center}   /* 时间块是一个格子：时间和时长上下居中，所有行同宽 */
+.glist .gr-t:has(.lt){width:auto;min-width:56px;padding-left:6px;padding-right:6px}   /* 手机不在墨尔本时区时多一行「当地 HH:MM」，栏宽随内容（11-09 的规则，不能被上面的定宽盖掉） */
+.glist .gr-t b{font-size:18px;font-weight:500;line-height:22px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .glist .gr-m b{font-size:15px;line-height:24px}
-.glist .gr-t span,.glist .gr-m span{font-size:13px;line-height:18px}
+.glist .gr-t span,.glist .gr-m span{display:block;font-size:13px;line-height:18px;white-space:nowrap}
 .glist .gr-r{gap:4px}
 .glist .tagx,.glist .gr.hot .tagx,.glist .gr.full .tagx,.glist .gr.live .tagx,.glist .gr.pending .tagx{padding:0;background:none;font-size:13px;line-height:18px;font-weight:600;color:var(--mut)}
 .glist .gr.full,.glist .gr.past{background:transparent}
