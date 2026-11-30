@@ -210,7 +210,7 @@ const GEO_T1=10000,GEO_T2=25000,GEO_DOG=60000,GEO_COARSE=5000;
 function nbqGeoFix(ok,fail){if(!navigator.geolocation)return fail('nogeo');
   let done=false,told=false,dog=0;const stop=()=>{done=true;clearTimeout(dog)};
   const good=p=>{if(done)return;stop();const{latitude:lat,longitude:lng,accuracy}=p.coords;if(km({lat,lng},CITY)>CITY.km+5)return fail('far');
-    let b=SUBURBS[0],d=1e9;SUBURBS.forEach(s=>{const x=km({lat,lng},s);if(x<d){d=x;b=s}});ok(lat,lng,b,accuracy)};
+    const b=sbGpsNear({lat,lng})||SUBURBS[0];ok(lat,lng,b,accuracy)};
   const go=(o,retry)=>navigator.geolocation.getCurrentPosition(good,e=>{if(done)return;const c=e&&e.code;
     if(c===3&&retry)return go({timeout:GEO_T2,maximumAge:6e5},false);stop();const r=c===1?'denied':'unavailable';if(r==='denied'||!told)fail(r)},o);
   dog=setTimeout(()=>{if(!done){told=true;fail('unavailable')}},GEO_DOG);go({timeout:GEO_T1,maximumAge:6e5},true)}
@@ -256,7 +256,7 @@ const placeSearch=(q,local)=>{const qc=venCompact(q);if(NBQ_NET||qc.length<2)ret
 const placeSub=p=>{const k=String(p.suburb||'').trim().toLowerCase();let s=SUBURBS.find(x=>x.name.toLowerCase()===k);
   if(!s){const nm=Object.entries(SB_ALIAS).find(e=>e[0].toLowerCase()===k);if(nm)s=SUBURBS.find(x=>x.name===nm[1])}
   if(!s&&k==='melbourne')s=SUBURBS.find(x=>x.name==='Melbourne CBD');
-  if(!s){let d=1e9;SUBURBS.forEach(x=>{const m=km(p,x);if(m<d){d=m;s=x}})}
+  if(!s)s=sbGpsNear(p)
   return s};
 // 去重：同一个 place_id，或者 150 米内已经有收录的球场 → 直接用已有的
 const placeDup=p=>{const all=Object.values(VEN);return all.find(v=>v.place_id===p.pid)||venPlaceDup(all.filter(v=>!v.custom||v.owner===ME.id),p,(a,b)=>km(a,b)<.15)};   // 同一坐标可能有几家（NTC / Tennis World）：名字对得上才合并，对不上不替用户选
