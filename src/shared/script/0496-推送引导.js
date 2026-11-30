@@ -66,11 +66,11 @@ function pushRecheck(){
 // 「只收自己的弹层」：核对完成时用户可能已切到别的弹层，只有还开着的是「我已打开」指引才关
 function pnCloseOwnSheet(){const e=document.getElementById('sheet');if(e&&e.querySelector('[data-a="pushRecheck"]'))closeSheet()}
 // 单飞：核对要等一会儿，期间重复点击 / 从设置回来的自动检测都直接忽略，不并发多次核对和订阅（开通知的 PN_ENABLING 同理）
-let PN_RECHECKING=false,PN_ENABLING=false;
+let PN_RECHECKING=false,PN_ENABLING=false,PN_SUB_TMO=20000;   // PN_SUB_TMO：订阅（sw 注册 / subscribe 偶发挂起）最多等这么久，超时放锁并提示没连上，不能让「我已打开」永久失灵
 async function pnRecheckReal(){
   if(PN_RECHECKING)return;PN_RECHECKING=true;
   try{if(await pnPermNow()!=='granted'){toast('还没检测到。请完全关闭南伴球，再重新打开');return}
-    pnCloseOwnSheet();const r=await nbqPushSub();toast(r?'通知已开启':pnV2()?pnWhyText(NBQ_PUSH_WHY):'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()}
+    pnCloseOwnSheet();const r=await Promise.race([nbqPushSub(),new Promise(res=>setTimeout(()=>{NBQ_PUSH_WHY='timeout';res(false)},PN_SUB_TMO))]);toast(r?'通知已开启':pnV2()?pnWhyText(NBQ_PUSH_WHY):'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()}
   finally{PN_RECHECKING=false}}
 {const _ep=enablePush;enablePush=function(){
   if(typeof AN_BUILD!=='undefined'&&AN_BUILD==='pwa'&&'Notification'in window&&Notification.permission==='denied'&&!(typeof ENV!=='undefined'&&(ENV==='wechat'||ENV==='safari'))){
