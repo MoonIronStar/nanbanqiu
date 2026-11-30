@@ -63,9 +63,31 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
         T(N + ' 无权限：位置不变、不出假距离、列表还能用', after.src === 'default' && !/\bkm\b/.test(after.dom) && after.dom.length > 20, after);
         T(N + ' 无权限：给出提示（toast）', await pg.evaluate(() => /没获得位置权限/.test(document.body.innerText)));
       }
+      if (mode === 'grant') {   // 11-30 通读 P3（#934）：新添加球场的数据口径、地图结果、单字符提示。演示模式页面；真实模式见循环之后
+        const mk = (extra) => pg.evaluate(e => { ME = USERS.jason; ngInit(); NG.search = true; NG.adding = Object.assign({ name: 'Zeta Test Tennis Club', short: 'Zeta TC', suburb: 'Box Hill', surf: ['hard'] }, e); const ok = vpAct(NG, 'addSave', { dataset: {} }); const v = Object.values(VEN).find(x => x.short === (e.short || 'Zeta TC')); const sb = SUBURBS.find(s => s.name === (v && v.suburb)) || null; return { ok, v: v && { pc: v.pc, lat: v.lat, lng: v.lng, suburb: v.suburb }, sb: sb && { pc: sb.pc, lat: sb.lat, lng: sb.lng } } }, extra || {});
+        let a = await mk();
+        T(N + ' 添加球场（手输区名）：带上所选区的邮编', !!a.v && !!a.sb && !!a.sb.pc && a.v.pc === a.sb.pc, a);
+        T(N + ' 添加球场：坐标取所选区，不是主 Club / 当前位置', !!a.v && !!a.sb && a.v.lat === a.sb.lat && a.v.lng === a.sb.lng, a);
+        s = await list(a.sb ? a.sb.pc : '3128'); T(N + ' 添加后用邮编搜得到自己', s.rows.some(r => /^Zeta TC/.test(r)), s.rows);
+        a = await mk({ short: 'Fitzroy Gdn TC', name: 'Fitzroy Gardens Tennis Court', suburb: '', place: { pid: 'p_fg', name: 'Fitzroy Gardens Tennis Court', addr: 'Wellington Pde, East Melbourne VIC 3002', suburb: 'Melbourne', lat: -37.8120, lng: 144.9800 } });
+        T(N + ' 地图结果的区名映射到 SUBURBS（Melbourne → Melbourne CBD），带邮编', !!a.v && a.v.suburb === 'Melbourne CBD' && !!a.sb && !!a.sb.pc && a.v.pc === a.sb.pc, a);
+        const ps = await pg.evaluate(() => { Object.keys(VEN).forEach(k => { if (/albert reserve/i.test(VEN[k].name)) delete VEN[k] }); return placeSearch('tennis center', []).map(p => p.name) }); T(N + ' 地图结果也走统一抹平：tennis center 命中 Tennis Centre', ps.includes('Albert Reserve Tennis Centre'), ps);
+        s = await list('a'); T(N + ' 只输入 1 个字：提示再输入一个字，不说「没找到」', /再输入一个字/.test(s.text) && !/没找到/.test(s.text), s.text);
+      }
       T(N + ' 无脚本错误', errs.length === 0, errs);
       await b.close();
     }
   }
+  {   // 真实模式：不展示 PLACES 样例（全仓库没有 Places 调用，样例坐标是假的）
+    const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+    for (const [name, file] of [['pwa', '南伴球_PWA.html'], ['web', '南伴球_Web.html']]) {
+      const pg = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+      await pg.route('https://nanbanqiu.app/**', r => { const u = new URL(r.request().url()); if (u.pathname.startsWith('/api/')) return r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' }); r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, file)) }) });
+      await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://xosrdkrkfxkdrwldfhac.supabase.co/**', r => r.fulfill({ status: 204, body: '' }));
+      await pg.goto('https://nanbanqiu.app/'); await pg.waitForTimeout(900);
+      const r = await pg.evaluate(() => ({ net: !!NBQ_NET, ps: placeSearch('box hill city', []).length, html: vpList('ng', { q: 'brighton beach tennis club' }) }));
+      T(`${name}/真实模式 不展示「地图上的结果」样例`, r.net && r.ps === 0 && !/地图上的结果/.test(r.html), { net: r.net, ps: r.ps });
+      T(`${name}/真实模式 无脚本错误`, errs.length === 0, errs) }
+    await b.close() }
   console.log(`venue_pick: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

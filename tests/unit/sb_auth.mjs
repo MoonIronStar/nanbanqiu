@@ -30,6 +30,8 @@ T('发码：POST /auth/v1/otp，带 apikey、手机号、create_user', r.ok && e
 T('发码：url 末尾的斜杠不会变成双斜杠', !e.calls[0].u.includes('co//'));
 for (const [name, rep, code] of [
   ['发太快 → otp_too_fast', { s: 429, d: { error_code: 'over_sms_send_rate_limit' } }, 'otp_too_fast'],
+  ['同号冷却（后端原文 For security purposes…after N seconds）→ otp_too_fast', { s: 429, d: { error_code: 'over_sms_send_rate_limit', msg: 'For security purposes, you can only request this after 48 seconds.' } }, 'otp_too_fast'],
+  ['整个项目每小时短信额度用完（原文 SMS rate limit exceeded，同一个 error_code）→ sms_quota，不能说「60 秒后重试」（11-30 测试库实测）', { s: 429, d: { error_code: 'over_sms_send_rate_limit', msg: 'SMS rate limit exceeded' } }, 'sms_quota'],
   ['请求太多 → rate_limited', { s: 429, d: { error_code: 'over_request_rate_limit' } }, 'rate_limited'],
   ['短信服务商失败 → sms_failed', { s: 500, d: { error_code: 'sms_send_failed' } }, 'sms_failed'],
   ['号码不被接受（422）→ sms_failed，不显示成验证码错', { s: 422, d: { error_code: 'validation_failed' } }, 'sms_failed'],

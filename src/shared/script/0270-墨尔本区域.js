@@ -14,6 +14,9 @@ function sbSearch(q,n=8){q=q.trim().toLowerCase();if(!q)return[];const out=[],se
   SUBURBS.forEach(s=>{const nm=s.name.toLowerCase();if(nm.startsWith(q)||s.pc.startsWith(q))add(s)});
   SUBURBS.forEach(s=>{const nm=s.name.toLowerCase();if(nm.includes(' '+q)||q.length>=3&&nm.includes(q))add(s)});
   return out.slice(0,n)}
+// GPS / 地图结果「取最近的区」不能落到购物中心、道路、机场、校园这类非居住地名（它们留在 SUBURBS 里供搜索和已存的区用）
+const SB_NOGPS=new Set(['Box Hill Central', 'Highpoint City', 'Essendon Fields', 'Garden City', 'Chapel Street North', 'Lygon Street North', 'Brighton Road', 'North Road', 'Heidelberg Rgh', 'Bedford Road', 'St Kilda Road Central', 'St Kilda Road Melbourne', 'University of Melbourne', 'Melbourne Airport', 'Moorabbin Airport', 'Brentford Square', 'Victoria Gardens', 'Watergardens', 'Waverley Gardens', 'Hopetoun Gardens']);
+const sbGpsNear=p=>{let b=null,d=1e9;SUBURBS.forEach(s=>{if(SB_NOGPS.has(s.name))return;const x=km(p,s);if(x<d){d=x;b=s}});return b};
 const sbNear=p=>{let b=null,d=1e9;SUBURBS.forEach(s=>{const x=km(p,s);if(x<d){d=x;b=s}});return b};
 function sbCounts(){const m={};api.list().filter(c=>!c.past).forEach(c=>{const s=sbNear(c.v);if(s)m[s.name]=(m[s.name]||0)+1});return m}
 // 常用区域（每个人不一样）：按信号的确定程度排 —— ①我的 Club 所在区 ②最近 60 天我真正去过的区（发起 / 加入 / 申请，越近权重越高）

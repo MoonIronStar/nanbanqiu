@@ -1,4 +1,4 @@
-/* 球场搜索引擎（ADR 0021）：纯函数，不碰页面、不读全局状态，所以能放进空沙盒单测（tests/unit/venue_search.mjs）。
+/* 球场搜索引擎（ADR 0022）：纯函数，不碰页面、不读全局状态，所以能放进空沙盒单测（tests/unit/venue_search.mjs）。
    数据：球场对象 {name, short, suburb, aliases?}；别名来自对象自带的 aliases（接口下发，PR2）和 0185 的种子（键 = 简称 + 区）。
    规则一句话：先把输入和球场的每个叫法都「抹平」（大小写 / 标点 / 空格 / center≈centre / 全角），再按「完全相等 > 前缀 > 词前缀 > 包含 > 拼错一点」分档。
    两条硬规矩：①缩写（NTC）只认完全相等和前缀，绝不模糊；②别名撞车（一个词指向多家）时全部列出，不替用户选。 */
@@ -10,6 +10,9 @@ const venTokens=s=>{const m=String(s==null?'':s).normalize('NFKD').replace(/[̀-
 const venCompact=s=>venTokens(s).join('');
 // 括号里的内容（National Tennis Centre (Tennis World)）：整名、去括号两种写法都算球场的名字
 const venNoParen=n=>String(n||'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim();
+// 地图链接（导航 dir / 定位 pin）：名字 + 区 + VIC。名字里已含区名就不重复拼；同名不同区（St James 在 Brighton 和 Coburg North 各一家）靠区分开。
+function venMapURL(v,mode){if(!v||!v.name)return '';const n=String(v.name),sb=String(v.suburb||''),q=sb&&!venCompact(n).includes(venCompact(sb))?n+' '+sb:n;
+  return 'https://maps.google.com/?'+(mode==='pin'?'q':'daddr')+'='+encodeURIComponent(q+' VIC')}
 const VEN_ALIAS_IX=(()=>{const m=new Map();(typeof VEN_ALIAS!=='undefined'?VEN_ALIAS:[]).forEach(e=>m.set(venCompact(e.short)+'|'+venCompact(e.suburb),e.aliases));return m})();
 const VEN_FULL_IX=new Set((typeof VEN_SHOW_FULL!=='undefined'?VEN_SHOW_FULL:[]).map(k=>k.split('|').map(venCompact).join('|')));
 // 选球场列表里一行的球场名：NTC / Tennis World 显示全名，其余显示简称

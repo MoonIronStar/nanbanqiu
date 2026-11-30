@@ -16,14 +16,16 @@ for (const f of FILES) {
   T(`${f}：没有 eval / new Function`, !/[^.\w]eval\(|new Function\(/.test(h.replace(/<script[^>]*src=[^>]*><\/script>/g, '')), (h.match(/.{30}(?:[^.\w]eval\(|new Function\().{30}/g) || []).slice(0, 3));
   // ⑥ href / src 里的插值：只允许白名单
   // u.url = 场边发布页的本地缩略图，只来自 URL.createObjectURL(File)（blob:），不含用户文字
-  const OK = /^(nav|url|u\.url|phSrc\(.*\)|reportMail\(\)|esc\(.*\)|encodeURIComponent\(.*\)|shareURL\(.*\)|.*\.dataURL|.*toDataURL\(.*\))$/;
+  const OK = /^(nav|url|u\.url|phSrc\(.*\)|reportMail\(\)|esc\(.*\)|encodeURIComponent\(.*\)|shareURL\(.*\)|venMapURL\(.*\)|.*\.dataURL|.*toDataURL\(.*\))$/;
   const bad = [...h.matchAll(/(?:href|src)="\$\{([^}]{0,80})\}/g)].map(m => m[1]).filter(e => !OK.test(e));
   T(`${f}：href / src 里的插值都在白名单里`, !bad.length, bad);
 }
 // nav / reportMail 的定义里用户文字都经过 encodeURIComponent
 for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
   const h = src(f), navs = [...h.matchAll(/nav=`([^`]*)`/g)].map(m => m[1]), rm = (h.match(/(?:function reportMail\([^)]*\)\{|reportMail=[^=]*=>)[^\n]*/) || [''])[0];
-  T(`${f}：导航链接只拼 Google 地图 + encodeURIComponent`, navs.length > 0 && navs.every(n => /^https:\/\/(www\.google\.com\/maps\/|maps\.google\.com\/\?)/.test(n) && [...n.matchAll(/\$\{([^}]*)\}/g)].every(m => /^encodeURIComponent\(/.test(m[1]))), navs);
+  // 导航 / 定位链接统一由 venMapURL 生成（0186）：只拼 Google 地图 + encodeURIComponent；别处不得再自己拼 maps.google.com
+  const vm = (h.match(/function venMapURL\([^)]*\)\{[^\n]*\n[^\n]*/) || [''])[0], mapStrs = h.replace(vm, '').match(/https:\/\/maps\.google\.com[^'"`\s]*/g) || [];
+  T(`${f}：导航链接只拼 Google 地图 + encodeURIComponent（venMapURL 统一生成）`, vm.includes("'https://maps.google.com/?'") && /encodeURIComponent\(q\+' VIC'\)/.test(vm) && (vm.match(/encodeURIComponent/g) || []).length === 1 && navs.every(n => /^https:\/\/(www\.google\.com\/maps\/|maps\.google\.com\/\?)/.test(n) && [...n.matchAll(/\$\{([^}]*)\}/g)].every(m => /^encodeURIComponent\(/.test(m[1]))) && !mapStrs.length, { vm: vm.slice(0, 200), navs, mapStrs });
   T(`${f}：举报邮件链接是 mailto + encodeURIComponent`, /`mailto:safety@nanbanqiu\.app\?subject=\$\{encodeURIComponent\(/.test(rm) && /&body=\$\{encodeURIComponent\(/.test(rm) && (rm.match(/\$\{/g) || []).length === 4, rm.slice(0, 300));
 }
 // ② CSV
