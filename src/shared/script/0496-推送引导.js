@@ -70,7 +70,7 @@ let PN_RECHECKING=false,PN_ENABLING=false,PN_SUB_TMO=20000;   // PN_SUB_TMO：�
 async function pnRecheckReal(){
   if(PN_RECHECKING)return;PN_RECHECKING=true;
   try{if(await pnPermNow()!=='granted'){toast('还没检测到。请完全关闭南伴球，再重新打开');return}
-    pnCloseOwnSheet();const r=await Promise.race([nbqPushSub(),new Promise(res=>setTimeout(()=>{NBQ_PUSH_WHY='timeout';res(false)},PN_SUB_TMO))]);toast(r?'通知已开启':pnV2()?pnWhyText(NBQ_PUSH_WHY):'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()}
+    pnCloseOwnSheet();let tm;const r=await Promise.race([nbqPushSub(),new Promise(res=>{tm=setTimeout(()=>{NBQ_PUSH_WHY='timeout';res(false)},PN_SUB_TMO)})]);clearTimeout(tm);toast(r?'通知已开启':pnV2()?pnWhyText(NBQ_PUSH_WHY):'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()}
   finally{PN_RECHECKING=false}}
 {const _ep=enablePush;enablePush=function(){
   if(typeof AN_BUILD!=='undefined'&&AN_BUILD==='pwa'&&'Notification'in window&&Notification.permission==='denied'&&!(typeof ENV!=='undefined'&&(ENV==='wechat'||ENV==='safari'))){
