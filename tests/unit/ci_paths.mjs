@@ -106,6 +106,9 @@ T('两个工作流都只在「推到 main」时开复用检查；没检查 / 检
   && testIfGate.test(tests) && testIf.test(fastY));
 // 11-12（#214 阶段 1f）：夜间全量——只有 schedule 才查 gate；main 还是上次夜间全量通过的提交才跳过；查不到一律照常测（宁可多跑不漏测）
 T('夜间全量 gate：只在 schedule 时运行、只认 schedule 触发且成功的上一次、同一提交才 skip，查询失败默认 skip=0', /gate:[^\n]*\n\s+if: github.event_name == 'schedule'/.test(tests) && tests.includes('event=schedule&status=success') && /\$last" = "\$SHA"/.test(tests) && /echo "skip=0"[^\n]*\n/.test(tests) && /\|\| true\)/.test(tests) && /cron: '0 16 \* \* 0,3'/.test(tests));
+// 12-01（#964）：定时完整测试红了要有人知道（11-25、11-29 红了没人看，快照悄悄过期）：只有 schedule 且汇总任务失败才开 / 续 Issue；这个任务不检出代码、权限只多 issues: write
+{ const ra = (tests.match(/\n  red-alert:[\s\S]*?(?=\n  [a-z-]+:  )/) || [''])[0];
+  T('定时完整测试红了会开 / 续 Issue：只在 schedule 且 test 失败时、不检出代码、只多 issues: write', /needs: test\n\s+if: \$\{\{ always\(\) && github.event_name == 'schedule' && needs.test.result == 'failure' \}\}/.test(ra) && /\n\s+issues: write\s/.test(ra) && !/uses: actions\/checkout/.test(ra) && !/contents: write/.test(ra) && /runs\/\$RUN_ID\/jobs/.test(ra) && /issues\/\$num\/comments/.test(ra)); }
 { const gate = fs.readFileSync(path.join(ROOT, 'tools/gate.sh'), 'utf8'), mark = '未测：草稿';   // 11-07 省额度：草稿 PR 不测，但运行结论仍是 success → 必须靠标题排除，否则会被当成「测过」
   T('草稿 PR 不跑浏览器测试，运行标题带「未测：草稿」，复用 / 合并 / 上线闸门都排除它', /hit != '1' && !\(github.event_name == 'pull_request' && github.event.pull_request.draft\)/.test(tests)
     && tests.includes("github.event.pull_request.draft && '" + mark) && reuse.includes('visual-baseline|' + mark) && gate.includes('visual-baseline|' + mark)
