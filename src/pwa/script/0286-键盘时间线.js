@@ -10,7 +10,7 @@
    scrMax / scrRev / scrKey = 同样的位移与折返，但按「屏幕坐标」= 页面内坐标 - vvTop 算；maxKey = 页面内坐标里跳得最大的是哪条边（dT/dB 外壳，sT/sB 弹层）；
    panMax = vvTop 最大值（iOS 平移量）；scrollJump = scrollY 相邻帧最大跳变；miss = 外壳暂时不在页面里的帧数。 */
 function nbqKbAnalyze(F){
-  const o={n:F.length,maxStep:0,reversals:0,grayVV:0,grayIdle:0,settleMs:0,endFull:false,endVvTop:0,endScrollY:0,maxKey:'',scrMax:0,scrRev:0,scrKey:'',panMax:0,scrollJump:0};
+  const o={n:F.length,maxStep:0,reversals:0,grayVV:0,grayIdle:0,settleMs:0,endFull:false,endVvTop:0,endScrollY:0,maxKey:'',scrMax:0,scrRev:0,scrKey:'',panMax:0,scrollJump:0,blurMs:-1,vvBackMs:-1,kbOffMs:-1};
   if(!F.length)return o;
   const K=['dT','dB','sT','sB'],dir={},sdir={};
   F.forEach((f,i)=>{
@@ -23,6 +23,8 @@ function nbqKbAnalyze(F){
       const e=(f[k]-f.vvTop)-(p[k]-p.vvTop),b=Math.abs(e);if(b>o.scrMax){o.scrMax=b;o.scrKey=k}
       if(b>=2){const s=e>0?1:-1;if(sdir[k]&&sdir[k]!==s)o.scrRev++;sdir[k]=s}});
     const jy=Math.abs(f.y-p.y);if(jy>o.scrollJump)o.scrollJump=jy;
+    /* 点选类（click:…）：三个「第一次」的时刻，量「选中 → 键盘收」的先后：输入框失焦（blurMs）、可视区回到近整屏即键盘真的下去了（vvBackMs）、外壳摘掉 .kb（kbOffMs） */
+    const t=Math.round(f.t-F[0].t);if(o.blurMs<0&&p.typing&&!f.typing)o.blurMs=t;if(o.vvBackMs<0&&p.vvH+p.vvTop<p.innerH-120&&f.vvH+f.vvTop>=f.innerH-120)o.vvBackMs=t;if(o.kbOffMs<0&&p.kb&&!f.kb)o.kbOffMs=t;
     if(moved)o.settleMs=Math.round(f.t-F[0].t)});
   const L=F[F.length-1];
   o.endFull=Math.abs(L.dT)<=1&&Math.abs(L.dB-L.innerH)<=1;o.endVvTop=Math.round(L.vvTop);o.endScrollY=Math.round(L.y);
@@ -56,19 +58,23 @@ function nbqKbAnalyze(F){
       extra=`\n键盘自己收了：聚焦后${r.since}ms，仍聚焦${r.act}\n此前：${r.trail.map(x=>`${x.t-Math.round(lastIn)}${x.k}${x.v?':'+x.v:''}`).join(' ')}`;draw()}}
     else kbUp=false};
   vv.addEventListener('resize',onv('R'));vv.addEventListener('scroll',onv('S'));
+  let cur=null;   // 当前这条录像；click: 开头的 2 秒内不被随后的 focusin / focusout 截断（点选常常紧跟着失焦，截断就量不到「点选→键盘下去」）
+  const busyClick=()=>cur&&/^click:/.test(cur.r.ev)&&performance.now()-cur.t0<2000;
   function start(ev){
-    const S0=document.getElementById('sheet'),D0=dev(),r={ev,act:act(),env,mode,at:Math.round(performance.now()-T0),cls0:D0?D0.className:'',tr:S0?getComputedStyle(S0).transitionProperty:'',frames:[],sum:null};log.push(r);rec.n++;const t0=performance.now(),id=rec.n;
+    const S0=document.getElementById('sheet'),D0=dev(),r={ev,act:act(),env,mode,at:Math.round(performance.now()-T0),cls0:D0?D0.className:'',tr:S0?getComputedStyle(S0).transitionProperty:'',frames:[],sum:null};log.push(r);rec.n++;const t0=performance.now(),id=rec.n;cur={r,t0};
     (function tick(){
       if(id!==rec.n)return;                                   // 被新一次聚焦 / 失焦接替
       const t=performance.now()-t0,d=dev(),S=document.getElementById('sheet');
       if(!d){r.miss=(r.miss|0)+1;if(t<2000)return requestAnimationFrame(tick)}   // 外壳暂时不在：记缺帧，不记假数据
       else{const a=d.getBoundingClientRect(),s=S?S.getBoundingClientRect():{top:0,bottom:0};
-      r.frames.push({t:Math.round(t*10)/10,vvH:vv.height,vvTop:vv.offsetTop,innerH:innerHeight,dT:a.top,dB:a.bottom,sT:s.top,sB:s.bottom,typing:typing(act()),y:scrollY});
+      r.frames.push({t:Math.round(t*10)/10,vvH:vv.height,vvTop:vv.offsetTop,innerH:innerHeight,dT:a.top,dB:a.bottom,sT:s.top,sB:s.bottom,typing:typing(act()),y:scrollY,kb:d.classList.contains('kb')});
       if(t<2000)return requestAnimationFrame(tick)}
       r.sum=nbqKbAnalyze(r.frames);if(r.miss)r.sum.miss=r.miss;{const D1=dev();r.cls1=D1?D1.className:''}
       const L=r.frames[r.frames.length-1]||{};   // 终帧：弹层下沿与可视区底的差（页面坐标）=「缝」，截图就能读，不必复制 JSON
-      lastTxt=`${ev}${r.act||'-'} [${env}/${mode}]\n帧${r.sum.n} 最大单帧${r.sum.maxStep.toFixed(1)}px 折返${r.sum.reversals}\n灰底vv ${r.sum.grayVV} / 空闲 ${r.sum.grayIdle}\n稳定${r.sum.settleMs}ms 终态${r.sum.endFull?'整屏':'未满'} vvTop${r.sum.endVvTop} scrollY${r.sum.endScrollY}\n屏幕最大单帧${r.sum.scrMax.toFixed(1)}(${r.sum.scrKey||'-'}) 折返${r.sum.scrRev} 页内最大层${r.sum.maxKey||'-'} 平移${Math.round(r.sum.panMax)} 滚动跳${Math.round(r.sum.scrollJump)}\n过渡${r.tr||'-'} 类${r.cls0||'-'}→${r.cls1||'-'}\n终帧 弹层下沿${Math.round(L.sB)} 可视区${Math.round(L.vvTop)}+${Math.round(L.vvH)} 缝${Math.round(L.vvTop+L.vvH-L.sB)}\n`;draw()}
+      lastTxt=`${ev}${r.act||'-'} [${env}/${mode}]\n帧${r.sum.n} 最大单帧${r.sum.maxStep.toFixed(1)}px 折返${r.sum.reversals}\n灰底vv ${r.sum.grayVV} / 空闲 ${r.sum.grayIdle}\n稳定${r.sum.settleMs}ms 终态${r.sum.endFull?'整屏':'未满'} vvTop${r.sum.endVvTop} scrollY${r.sum.endScrollY}\n屏幕最大单帧${r.sum.scrMax.toFixed(1)}(${r.sum.scrKey||'-'}) 折返${r.sum.scrRev} 页内最大层${r.sum.maxKey||'-'} 平移${Math.round(r.sum.panMax)} 滚动跳${Math.round(r.sum.scrollJump)}\n点选→失焦${r.sum.blurMs}ms 键盘下去${r.sum.vvBackMs}ms 摘.kb ${r.sum.kbOffMs}ms\n过渡${r.tr||'-'} 类${r.cls0||'-'}→${r.cls1||'-'}\n终帧 弹层下沿${Math.round(L.sB)} 可视区${Math.round(L.vvTop)}+${Math.round(L.vvH)} 缝${Math.round(L.vvTop+L.vvH-L.sB)}\n`;draw()}
     )()}
-  addEventListener('focusin',()=>{lastIn=performance.now()-T0;extra='';note('focusin');start('focusin')},true);addEventListener('focusout',()=>{kbUp=false;note('focusout');start('focusout')},true);   // 捕获阶段：先于 0285 的类切换，第一帧 = 切换前的画面，才能量到聚焦那一帧的跳
+  addEventListener('focusin',()=>{lastIn=performance.now()-T0;extra='';note('focusin');if(!busyClick())start('focusin')},true);addEventListener('focusout',()=>{kbUp=false;note('focusout');if(!busyClick())start('focusout')},true);   // 捕获阶段：先于 0285 的类切换，第一帧 = 切换前的画面，才能量到聚焦那一帧的跳
+  /* 点选类触发：打字时（输入框聚焦、键盘在）点了别的东西（点搜索结果 / 球场 / 球拍型号）才开始录，题头 click:元素。选中后键盘收得顺不顺只看这条。 */
+  addEventListener('click',e=>{if(!typing(act())||(e.target.closest&&e.target.closest('input,textarea')))return;note('click',tg(e));start('click:'+tg(e)+' ')},true);
   window.NBQ_KBTL={log,analyze:nbqKbAnalyze};
 })();

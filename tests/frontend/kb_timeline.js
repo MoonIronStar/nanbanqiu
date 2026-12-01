@@ -70,6 +70,17 @@ async function run(b, opts, tag) {
   const norm = await g.E(() => NBQ_KBTL.log.filter(l => l.ev === 'kbgone').length);
   T('[M16] 正常失焦收键盘（有 focusout）不记 kbgone', norm === 0, norm);
   await g.ctx.close();
+  // ---- [pick] 点选类记录：打字时点了别的东西（搜索结果）才开录；摘要里有「点选→失焦 / 键盘下去 / 摘 .kb」三个时刻 ----
+  g = await openKbPage(b, { kind: 'tab', barH: 50 }, '?dbg&kbmode=aria'); await g.open(); await g.E(() => document.getElementById('rkQ').focus()); await g.W(800);
+  await g.E(() => { const x = document.querySelector('#rkLs button'); x && x.click() }); await g.W(2300);
+  const pk = await g.E(() => { const x = NBQ_KBTL.log.filter(l => /^click:/.test(l.ev)).pop(); return x && { ev: x.ev, n: x.frames.length, s: x.sum } });
+  T('[pick] 打字时点搜索结果：记一条 click: 开头的记录，摘要有 blurMs / vvBackMs / kbOffMs 三个字段', pk && pk.n >= 60 && ['blurMs', 'vvBackMs', 'kbOffMs'].every(k => Number.isFinite(pk.s[k])), pk);
+  const nIn = await g.E(() => { const q = document.getElementById('rkQ'); q.focus(); const n0 = NBQ_KBTL.log.filter(l => /^click:/.test(l.ev)).length; q.click(); return NBQ_KBTL.log.filter(l => /^click:/.test(l.ev)).length - n0 });
+  T('[pick] 点输入框自己不算点选（不开 click: 记录）', nIn === 0, nIn);
+  // 摘要口径：合成帧（blur 在 t=100，键盘下去在 t=300，摘类在 t=250）
+  const sy = await g.E(() => { const f = (t, typing, vvH, kb) => ({ t, vvH, vvTop: 0, innerH: 800, dT: 0, dB: 800, sT: 0, sB: 800, typing, y: 0, kb }); return NBQ_KBTL.analyze([f(0, true, 450, true), f(100, false, 450, true), f(250, false, 450, false), f(300, false, 800, false)]) });
+  T('[pick] 摘要口径：blurMs=100、kbOffMs=250、vvBackMs=300', sy.blurMs === 100 && sy.kbOffMs === 250 && sy.vvBackMs === 300, sy);
+  await g.ctx.close();
   T('页面没有报错', r.errs.length === 0, r.errs);
   await r.ctx.close(); await b.close();
   console.log(`kb_timeline: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
