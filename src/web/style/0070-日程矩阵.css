@@ -25,23 +25,20 @@
 .gc-v{font-size:13.5px;font-weight:600;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gc-m{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gc-f{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:7px}
-.dots{display:flex;gap:3px}
-.dots i{width:8px;height:8px;border-radius:50%;background:var(--g)}
+.dots{display:flex;align-items:center;gap:5px}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--g)}
+.dots i.me{width:18px;height:18px;background:var(--g);color:#fff;font:600 11px/18px -apple-system,"PingFang SC","Noto Sans SC",sans-serif;text-align:center;font-style:normal}
+.dots i.me.p{background:var(--gs);color:var(--g)}
 .dots i.o{background:transparent;border:1.5px solid #B9C1B9}
-.tagx{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap}
-.gc.hot .tagx{background:#EEF8C8;color:#3F5600}
-.gc.mine{background:var(--g);border-color:var(--g);color:#fff}
-.gc.mine::before{background:var(--lime)}
-.gc.mine .gc-r1 span,.gc.mine .gc-m{color:rgba(255,255,255,.75)}
-.gc.mine .dots i{background:#fff}.gc.mine .dots i.o{background:transparent;border-color:rgba(255,255,255,.55)}
-.gc.mine .tagx{background:rgba(255,255,255,.18);color:#fff}
+.tagx{font-size:12px;font-weight:600;padding:0;color:var(--mut);white-space:nowrap}   /* 12-01：状态字是灰色文字，不是胶囊 */
 .gc.mine.sel{box-shadow:0 0 0 2px var(--ink)}
-.gc.pending{background:#FFFBEE;border-color:#F2DFA6}
-.gc.pending::before{background:#E0A100}
-.gc.pending .tagx{background:var(--amberbg);color:var(--amber)}
+.gc.pending{background:var(--gss);border-color:var(--gs)}
+.gc.pending::before{background:var(--g)}
+.gc.pending .tagx{color:var(--g)}
 .gc.full,.gc.past{background:#F6F7F6}
 .gc.full::before,.gc.past::before{background:#C3C9C3}
 .gc.full .gc-r1 b,.gc.full .gc-v,.gc.past .gc-r1 b,.gc.past .gc-v{color:var(--mut)}
 .gc.full .dots i,.gc.past .dots i{background:#B9C1B9}
-.gc.full .tagx,.gc.past .tagx{background:#ECEFEC;color:#6B726B}
+.gc.full .dots i.o,.gc.past .dots i.o{border-color:#DADFDA}.gc .dots i.me{background:var(--g)}.gc .dots i.me.p{background:var(--gs)}.gc.past .dots i.me{opacity:.55}
+.gc.full .tagx,.gc.past .tagx{color:#7F8882}
 .gc.past .tagx{padding:0;background:none;color:var(--mut);font-size:12px;font-weight:500;display:inline-flex;align-items:center;gap:4px}.gc.past .tagx::before{content:"";width:13px;height:13px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8.5 12.5l2.5 2.5 4.5-5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8.5 12.5l2.5 2.5 4.5-5'/%3E%3C/svg%3E") center/contain no-repeat}

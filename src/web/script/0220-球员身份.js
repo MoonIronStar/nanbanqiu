@@ -70,13 +70,13 @@ function renderDisc(){
   else{if(MAP.lf){MAP.lf.remove();MAP.lf=null}$('#colC').innerHTML=h+`<div class="card mapbox"><div class="mapel" id="mapEl"></div>${md}</div>`}
   renderMap(all);
 }
-function gcState(c){const r=gcState0(c);if(!c.past&&c.start<=NOW){const j=c.lateOpen&&c.spots>0&&!c.isHost&&!c.mine;r.cls=j?r.cls:(r.cls==='mine'?'mine':'past')+' live';r.tag=j?'已开打 · 可加入':'进行中'}return r}
+function gcState(c){const r=gcState0(c);if(!c.past&&c.start<=NOW){const j=c.lateOpen&&c.spots>0&&!c.isHost&&!c.mine;r.cls=j?r.cls:(r.cls==='mine'?'mine':'past')+' live';r.tag=j?'已开打':'进行中'}return r}
 function gcState0(c){const st=stateOf(c);return {st,cls:st==='host'||st==='approved'?'mine':st==='pending'||st==='held'||st==='invited'?'pending':st==='full'||st==='rejected'?'full':st==='past'?'past':c.spots===1?'hot':'',
-  tag:st==='host'?(c.pend.length?`${c.pend.length} 个申请`:'我发起'):st==='approved'?'已加入':st==='held'?'保留中':st==='invited'?'受邀':st==='pending'?'待确认':st==='full'?'已满':st==='rejected'?'没排上':st==='past'?'已结束':`缺 ${c.spots}`}}
+  tag:listSeatTag(c,st)||(st==='held'?'保留中':st==='invited'?'受邀':st==='pending'?'待确认':st==='full'?'已满':st==='rejected'?'没排上':st==='past'?'已结束':`缺${c.spots}`)}}
 function gcHTML(c){const{cls,tag}=gcState(c);
   return `<button class="gc ${cls}${UI.sel===c.id?' sel':''}" data-sel="${c.id}"><div class="gc-r1"><b class="num">${hm(c.start)}</b>${lt(c.start)}<span class="gc-d">${c.duration_min/60} 小时</span></div>
     <div class="gc-v">${esc(c.v.short)}</div><div class="gc-m">${TYPE[c.game_type]} · <i class="gc-u">UTR </i>${lvl(c)}</div>
-    <div class="gc-f"><span class="dots">${Array.from({length:c.capacity},(_,k)=>`<i${k<c.appr.length?'':k<c.appr.length+c.hold.length?' class="h"':' class="o"'}></i>`).join('')}</span><span class="tagx">${tag}</span></div></button>`}
+    <div class="gc-f"><span class="dots">${listSeats(c)}</span><span class="tagx">${tag}</span></div></button>`}
 function gcRow(c){const{cls,tag}=gcState(c);return `<button class="gc row ${cls}${UI.sel===c.id?' sel':''}" data-sel="${c.id}"><b class="num">${hm(c.start)}</b>${lt(c.start)}<span class="v">${esc(c.v.short)}</span><span class="l">${tag}</span></button>`}
 /* 同一格排序：我的 → 待确认 → 可申请（水平越接近、距离越近越靠前） → 已满 / 已结束 */
 function rank(c){const{st}=gcState(c);const tier=st==='host'||st==='approved'?0:st==='pending'?1:st==='open'?2:3;const paceMiss=F.tags&&['match','relax'].some(t=>F.tags.has(t))&&!(c.tags||[]).some(t=>F.tags.has(t))?300:0;
@@ -101,7 +101,7 @@ function agendaHTML(all){
         if(rest.length)inner+=open?rest.sort((x,y)=>x.start-y.start).map(gcHTML).join('')+`<button class="morebtn" data-exp="${key}">收起</button>`
           :`<button class="morebtn" data-exp="${key}"><span class="stk">${rest.slice(0,4).map(()=>'<i></i>').join('')}</span>另外 ${rest.length} 局<svg width="14" height="14"><use href="#i-down"/></svg></button>`}
       h+=`<div class="ag-cell${o===0?' today':''}">${inner}</div>`})});
-  return h+`</div></div><div class="legend"><span><i style="background:#fff;border:1px solid var(--line);box-shadow:inset 3px 0 0 var(--g)"></i>可申请</span><span><i style="background:var(--g)"></i>我的球局</span><span><i style="background:#FFF4D6;border:1px solid #F2DFA6"></i>等待确认</span><span><i style="background:#ECEFEC"></i>已满 / 已结束</span><span style="margin-left:auto">每格最多显示 ${CELL_MAX} 局，按与你的匹配度排序</span></div>`;
+  return h+`</div></div><div class="legend"><span><i style="background:#fff;border:1px solid var(--line);box-shadow:inset 3px 0 0 var(--g)"></i>可申请</span><span><i style="width:16px;height:16px;border-radius:50%;background:var(--g);color:#fff;font:600 10px/16px sans-serif;text-align:center;font-style:normal">我</i>我在这局</span><span><i style="background:#FFF4D6;border:1px solid #F2DFA6"></i>等待确认</span><span><i style="background:#ECEFEC"></i>已满 / 已结束</span><span style="margin-left:auto">每格最多显示 ${CELL_MAX} 局，按与你的匹配度排序</span></div>`;
 }
 function renderMap(all){
   const items=all.filter(c=>!c.past&&dOff(c.start)>=UI.page&&dOff(c.start)<UI.page+5&&dOff(c.start)===UI.page+UI.mapDay),el=$('#mapEl');

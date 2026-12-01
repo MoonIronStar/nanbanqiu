@@ -1,0 +1,103 @@
+// 球局列表的座位与状态字（12-01 方案定稿）：我在的局（发起 / 已加入）第一个座位是深绿底白色「我」，
+// 别人是普通圆点、空位是空心圈；文案「缺N」（不带空格，≤3 字）；我的局不再整行变绿。
+// 手机端 .gr、网页端 .gc 两份样式各写各的，两端都量。
+const { chromium } = require('playwright');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
+(async () => {
+  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+  for (const [f, vp] of [['南伴球_PWA.html', { width: 390, height: 844 }], ['南伴球_Web.html', { width: 1440, height: 900 }]]) {
+    const W = f.includes('Web'), tag = s => (W ? 'Web ' : 'PWA ') + s, sel = W ? '.gc' : '.gr';
+    const ctx = await b.newContext({ viewport: vp, hasTouch: !W, isMobile: !W }); const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.goto('file:///mnt/user-data/outputs/' + f); await pg.settle(800);
+    await pg.evaluate(() => { typeof closeSheet === 'function' && closeSheet(); setWho('jason', true); typeof closeSheet === 'function' && closeSheet() }); await pg.settle(300);
+    const r = await pg.evaluate(([SEL, WEBM]) => {
+      const all = api.list().filter(c => !c.past && (c.isHost || c.mine === 'approved'));
+      if (!all.length) return { none: 1 };
+      const c = all[0]; UI.tab = 'disc'; UI.mode = typeof UI.mode === 'string' && UI.mode === 'map' ? (document.querySelector('[data-mode="agenda"]') ? 'agenda' : 'cal') : UI.mode;
+      if (typeof UI.day === 'number') UI.day = dOff(c.start); if (typeof UI.page === 'number') UI.page = Math.max(0, Math.min(2, dOff(c.start)));
+      try { BANDS.forEach(b => UI.exp && UI.exp.add && UI.exp.add(UI.day + '-' + b[0])) } catch (e) {}
+      render();
+      const el = document.querySelector(SEL + '[data-' + (WEBM ? 'sel' : 'open') + '="' + c.id + '"]');
+      if (!el) return { missing: c.id };
+      const dots = el.querySelector('.dots'), is = [...dots.children], me = is[0], cs = e => getComputedStyle(e);
+      const others = [...document.querySelectorAll(SEL)].filter(x => x !== el && !x.classList.contains('mine') && x.querySelector('.dots'));
+      const dimBg = {}; for (const k of ['full', 'past']) { el.classList.add(k); dimBg[k] = cs(me).backgroundColor; el.classList.remove(k) }
+      const hol = el.querySelector('.dots i.o'); let holDim = null; if (hol) { const a = getComputedStyle(hol).borderTopColor; el.classList.add('full'); holDim = [a, getComputedStyle(hol).borderTopColor]; el.classList.remove('full') }
+      return { holDim, dimBg, cap: c.capacity, n: is.length, meTxt: me.textContent, meCls: me.className, meW: me.getBoundingClientRect().width, dotW: (is[1] || me).getBoundingClientRect().width,
+        meBg: cs(me).backgroundColor, meFg: cs(me).color, meCount: dots.querySelectorAll('i.me').length, rowBg: cs(el).backgroundColor, tag: (el.querySelector('.tagx') || {}).textContent,
+        otherMe: others.reduce((s, x) => s + x.querySelectorAll('i.me').length, 0), otherN: others.length, allTags: [...document.querySelectorAll(SEL + ' .tagx')].map(x => x.textContent),
+        meMid: me.getBoundingClientRect().top + me.getBoundingClientRect().height / 2, dotMid: is[1] ? is[1].getBoundingClientRect().top + is[1].getBoundingClientRect().height / 2 : null };
+    }, [sel, W]).catch(e => ({ err: String(e) }));
+    T(tag('取到我的局并画出来'), r && !r.none && !r.missing && !r.err, r);
+    if (r && r.n) {
+      T(tag('座位总数 = 容量'), r.n === r.cap, [r.n, r.cap]);
+      T(tag('第一个座位是「我」，只有一个'), r.meTxt === '我' && r.meCount === 1, [r.meTxt, r.meCount]);
+      T(tag('「我」是深绿底白字，不是透明'), r.meBg !== 'rgba(0, 0, 0, 0)' && r.meBg !== 'rgb(255, 255, 255)' && r.meFg === 'rgb(255, 255, 255)', [r.meBg, r.meFg]);
+      T(tag('「我」约是圆点的 2 倍，且在同一条中线上'), r.dotW > 0 && Math.abs(r.meW / r.dotW - 2) < .2 && (r.dotMid == null || Math.abs(r.meMid - r.dotMid) <= 1), [r.meW, r.dotW, r.meMid, r.dotMid]);
+      T(tag('已满 / 已结束 / 进行中的局里，「我」仍是深绿底（不被灰点规则盖掉）'), r.dimBg.full === r.meBg && r.dimBg.past === r.meBg, [r.dimBg, r.meBg]);
+      T(tag('灰色行（已满 / 没排上 / 已结束）里空心圈也变淡，不再暗示还有位置'), !r.holDim || r.holDim[0] !== r.holDim[1], r.holDim);
+      T(tag('我的局整行不再是绿底'), r.rowBg !== 'rgb(23, 107, 77)', r.rowBg);
+      T(tag('别人的局没有「我」'), r.otherMe === 0, [r.otherMe, r.otherN]);
+      T(tag('状态字：没有「我发起 / 已加入」，「缺」后不带空格'), r.allTags.length > 0 && !r.allTags.some(t => /我发起|已加入|缺 /.test(t)), r.allTags);
+      T(tag('状态字最多 3 个字（「N 个申请」除外）'), r.allTags.every(t => /个申请/.test(t) || [...t.trim()].length <= 3), r.allTags);
+    }
+    if (!W) {   // 12-01 方案第 2 步（手机端）：每个时段是一个白色圆角容器，行之间一条细线，状态字是灰色文字而不是胶囊
+      const q = await pg.evaluate(() => {
+        const l = document.querySelector('.glist'), g = l && l.querySelectorAll('.gr'), cs = (e, p) => getComputedStyle(e, p);
+        if (!l || !g.length) return { none: 1 };
+        const second = g[1], tg = g[0].querySelector('.tagx'), tb = g[0].querySelector('.gr-t b'), ls = cs(l);
+        return { lBg: ls.backgroundColor, lR: parseFloat(ls.borderTopLeftRadius), lOv: ls.overflow, rowBg: cs(g[0]).backgroundColor, rowR: parseFloat(cs(g[0]).borderTopLeftRadius), rowH: g[0].getBoundingClientRect().height,
+          line: second ? [cs(second, '::before').height, cs(second, '::before').backgroundColor] : null, first: cs(g[0], '::before').display, tagBg: cs(tg).backgroundColor, tagFs: cs(tg).fontSize, tagW: cs(tg).fontWeight, timeFs: cs(tb).fontSize, timeW: cs(tb).fontWeight, venW: cs(g[0].querySelector('.gr-m b')).fontWeight, tile: [...l.querySelectorAll('.gr-t:not(:has(.lt))')].map(e => { const r = e.getBoundingClientRect(), b = e.querySelector('b').getBoundingClientRect(), d = e.querySelector('span').getBoundingClientRect(), c = getComputedStyle(e);
+          const base = el => { const p = document.createElement('i'); p.style.cssText = 'display:inline-block;width:0;height:0'; el.appendChild(p); const y = p.getBoundingClientRect().bottom; p.remove(); return y };
+          const row = e.closest('.gr'), v = row.querySelector('.gr-m b'), m = row.querySelector('.gr-m span');
+          return { w: Math.round(r.width), bg: c.backgroundColor, ta: c.textAlign, dr: Math.abs((b.left + b.width) - (d.left + d.width)), dr2: Math.abs((b.right) - (r.right - parseFloat(c.paddingRight))), b1: Math.abs(base(e.querySelector('b')) - base(v)), b2: Math.abs(base(e.querySelector('span')) - base(m)) } }), l2: [...g].slice(0, 4).map(row => { const base = el => { const p = document.createElement('i'); p.style.cssText = 'display:inline-block;width:0;height:0'; el.appendChild(p); const y = p.getBoundingClientRect().bottom; p.remove(); return y };
+          const a = row.querySelector('.gr-t > span'), b = row.querySelector('.gr-m > span'), c = row.querySelector('.tagx'), d = row.querySelector('.dots'), cs = e => getComputedStyle(e), ys = [base(a), base(b), base(c)];
+          return { spread: Math.max(...ys) - Math.min(...ys), fs: [...new Set([a, b, c].map(e => cs(e).fontSize))], fw: [...new Set([a, b, c].map(e => cs(e).fontWeight))], rr: Math.abs(d.getBoundingClientRect().right - c.getBoundingClientRect().right), l1: Math.abs((d.getBoundingClientRect().top + d.getBoundingClientRect().height / 2) - (row.querySelector('.gr-m b').getBoundingClientRect().top + row.querySelector('.gr-m b').getBoundingClientRect().height / 2)) } }), wrap: [...l.querySelectorAll('.gr-t > span:not(.lt)')].filter(e => e.getBoundingClientRect().height > 20).map(e => e.textContent), trunc: [...l.querySelectorAll('.gr-m b')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent), names: [...l.querySelectorAll('.gr-m b')].map(e => e.textContent.length), n: g.length, gap: second ? second.getBoundingClientRect().top - g[0].getBoundingClientRect().bottom : null };
+      });
+      T(tag('列表容器：白底、圆角 20、裁切'), !q.none && q.lBg === 'rgb(255, 255, 255)' && q.lR === 20 && q.lOv === 'hidden', q);
+      T(tag('行本身没有底色和圆角，行与行之间没有缝'), !q.none && q.rowBg === 'rgba(0, 0, 0, 0)' && q.rowR === 0 && (q.gap === null || q.gap === 0), q);
+      T(tag('行之间一条 1px 细线，第一行上面没有'), !q.none && (q.line === null || q.line[0] === '1px') && q.first === 'none', q);
+      T(tag('状态字是灰色文字：无底色、13px、400'), !q.none && q.tagBg === 'rgba(0, 0, 0, 0)' && q.tagFs === '13px' && q.tagW === '400', q);
+      T(tag('时间 16px / 500（比场馆名轻，不抢视觉重心），行高不小于 76'), !q.none && q.timeFs === '16px' && q.timeW === '500' && +q.venW > +q.timeW && q.rowH >= 76, q);
+      T(tag('时间栏：所有行同宽，没有底色，右对齐（时间和时长的右边缘在同一条竖线上）'), !q.none && q.tile.length > 0 && q.tile.every(t => t.w === q.tile[0].w && t.bg === 'rgba(0, 0, 0, 0)' && t.ta === 'right' && t.dr <= 1), q.tile);
+      T(tag('基线对齐：时间与场馆名、时长与副信息各在同一条基线上（差 ≤ 1px）'), !q.none && q.tile.length > 0 && q.tile.every(t => t.b1 <= 1 && t.b2 <= 1), q.tile);
+      T(tag('第二行三个字（时长 / 玩法 · UTR / 缺N）在同一条基线上（差 ≤ 1px）'), !q.none && q.l2.length > 0 && q.l2.every(r => r.spread <= 1), q.l2);
+      T(tag('第二行三个字同字号同字重（13px / 400），不用加粗做强调'), !q.none && q.l2.length > 0 && q.l2.every(r => r.fs.length === 1 && r.fs[0] === '13px' && r.fw.length === 1 && r.fw[0] === '400'), q.l2);
+      T(tag('座位和状态字右边缘在同一条竖线上；座位与场馆名同一行中线'), !q.none && q.l2.length > 0 && q.l2.every(r => r.rr <= 1 && r.l1 <= 2), q.l2);
+      T(tag('时长（1.5 小时）不换行'), !q.none && q.wrap.length === 0, q.wrap);
+      T(tag('场馆名在 390 宽下不被截成「…」'), !q.none && q.trunc.length === 0, q.trunc);
+    }
+    {   // 待确认：淡绿，不是琥珀（12-01 所有者要求）；状态字两端都没有胶囊底色
+      const pq = await pg.evaluate(([SEL]) => {
+        const el = document.querySelector(SEL + ' .tagx') && document.querySelector(SEL); if (!el) return { none: 1 };
+        const cs = e => getComputedStyle(e), tg = el.querySelector('.tagx'), out = {}; el.style.transition = 'none'; tg.style.transition = 'none';
+        for (const k of ['pending', 'hot', 'full']) { el.classList.remove('mine', 'pending', 'hot', 'full', 'past', 'live'); el.classList.add(k); out[k] = [cs(el).backgroundColor, cs(tg).backgroundColor, cs(tg).color] }
+        return out;
+      }, [sel]);
+      const green = c => { const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(c); return !!m && +m[2] > +m[1] && +m[2] >= +m[3] };
+      if (!W) T(tag('待确认的行是淡绿底，字是绿色（不是琥珀 / 黄）'), !pq.none && green(pq.pending[0]) && green(pq.pending[2]), pq.pending);
+      else T(tag('待确认的卡片字是绿色，不是琥珀'), !pq.none && green(pq.pending[2]), pq.pending);
+      T(tag('缺N / 待确认 / 已满 的状态字没有底色（不是胶囊）'), !pq.none && ['pending', 'hot', 'full'].every(k => pq[k][1] === 'rgba(0, 0, 0, 0)'), pq);
+    }
+    {   // 申请中（待确认）：「我」是浅绿底深绿字，占一个空位（复核员 12-01 指出此前无测试覆盖）
+      const pd = await pg.evaluate(([SEL, WEBM]) => {
+        const base = api.list().filter(c => !c.past && !c.isHost && !c.mine && c.spots > 0);
+        if (!base.length) return { none: 1 };
+        const c = base[0], ol = api.list; api.list = () => ol().map(x => x.id === c.id ? { ...x, mine: 'pending', isHost: false } : x);
+        UI.tab = 'disc'; if (typeof UI.day === 'number') UI.day = dOff(c.start); if (typeof UI.page === 'number') UI.page = Math.max(0, Math.min(2, dOff(c.start)));
+        try { BANDS.forEach(b => UI.exp && UI.exp.add && UI.exp.add(UI.day + '-' + b[0])) } catch (e) {}
+        render();
+        const el = document.querySelector(SEL + '[data-' + (WEBM ? 'sel' : 'open') + '="' + c.id + '"]'), dots = el && el.querySelector('.dots'); api.list = ol;
+        if (!dots) return { missing: c.id };
+        const is = [...dots.children], me = dots.querySelector('i.me'), cs = getComputedStyle(me);
+        return { n: is.length, cap: c.capacity, meN: dots.querySelectorAll('i.me').length, first: is[0] === me, txt: me.textContent, cls: me.className, bg: cs.backgroundColor, fg: cs.color, tag: (el.querySelector('.tagx') || {}).textContent };
+      }, [sel, W]);
+      const rgb = c => (/rgb\((\d+), (\d+), (\d+)\)/.exec(c) || []).slice(1).map(Number);
+      T(tag('申请中：第一个座位是「我」（仅一个），座位总数仍 = 容量，占一个空位'), !pd.none && !pd.missing && pd.first && pd.meN === 1 && pd.txt === '我' && pd.n === pd.cap, pd);
+      T(tag('申请中的「我」是浅绿底（不是深绿）、深绿字，状态字「待确认」'), !pd.none && !pd.missing && rgb(pd.bg).length === 3 && rgb(pd.bg).reduce((a, b) => a + b) > 600 && rgb(pd.bg)[1] > rgb(pd.bg)[0] && rgb(pd.fg)[1] > rgb(pd.fg)[0] && rgb(pd.fg).reduce((a, b) => a + b) < 400 && pd.tag === '待确认', pd);
+    }
+    T(tag('无页面报错'), errs.length === 0, errs);
+    await ctx.close();
+  }
+  await b.close(); console.log('seat_me: ' + pass + ' 通过, ' + fail + ' 失败'); process.exit(fail ? 1 : 0);
+})();
