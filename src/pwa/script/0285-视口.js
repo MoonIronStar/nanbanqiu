@@ -8,9 +8,9 @@
   if(!vv||!d)return;
   /* ?kbmode=native（Issue #951 P1 实验，默认 js = 下面的老做法）：键盘交给 iOS 原生处理，外壳不缩高、不位移、不读 vv 数值；
      聚焦时只加 .kb .kbn 两个类（CSS 一次性切换，弹层贴顶，见 0160-Sheet.css），失焦 50ms 后摘掉，键盘收起稳定 600ms 后对账一次。
-     网址带 ?kbmode=native 写入 localStorage（主屏图标 / 微信里改不了网址），?kbmode=js 清除；浮层 ?dbg 显示当前模式。
+     网址带 ?dbg&kbmode=native（或在预览站）写入 localStorage（主屏图标 / 微信里改不了网址），不带 ?dbg 的 ?kbmode=native 只管这一次，?kbmode=js 清除；浮层 ?dbg 显示当前模式。
      平台假设与失效降级见 PR / Issue #951：假设错了 = 切回 js，旧代码保留到 P4 观察期过。 */
-  let KBM='js';try{const q=location.search.match(/[?&]kbmode=(\w+)/);if(q){q[1]==='native'?localStorage.setItem('nbq_kbmode','native'):localStorage.removeItem('nbq_kbmode');KBM=q[1]==='native'?'native':'js'}else if(localStorage.getItem('nbq_kbmode')==='native')KBM='native'}catch(_){KBM=/[?&]kbmode=native\b/.test(location.search)?'native':'js'}
+  let KBM='js';try{const q=location.search.match(/[?&]kbmode=(\w+)/);if(q){const nat=q[1]==='native',keep=/[?&]dbg\b/.test(location.search)||typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging';nat?keep&&localStorage.setItem('nbq_kbmode','native'):localStorage.removeItem('nbq_kbmode');KBM=nat?'native':'js'}else if(localStorage.getItem('nbq_kbmode')==='native')KBM='native'}catch(_){KBM=/[?&]kbmode=native(?:&|$)/.test(location.search)?'native':'js'}   // 只有带 ?dbg 或预览站才写存储：别人发来的 ?kbmode=native 链接只管这一次打开，不会把正式用户永久切走
   window.NBQ_KBMODE=KBM;
   let raf=0,kb=false,base=Math.max(innerHeight,vv.height+vv.offsetTop),dbg=null;
   const typing=()=>{let a=document.activeElement;while(a&&a.shadowRoot&&a.shadowRoot.activeElement)a=a.shadowRoot.activeElement;return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||!!a&&a.isContentEditable};

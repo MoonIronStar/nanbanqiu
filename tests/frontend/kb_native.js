@@ -19,6 +19,7 @@ async function flow(b, model, query, tag) {
   const mk = async q => { const p = await openKbPage(b, { kind: 'tab' }, q); const m = await p.E(() => ({ m: NBQ_KBMODE, ls: localStorage.getItem('nbq_kbmode') })); await p.pg.close(); return { ...m, p } };
   let m = await mk('?dbg'); T('默认 = js，不写存储', m.m === 'js' && m.ls === null, m); await m.p.ctx.close();
   m = await mk('?dbg&kbmode=native'); const ctx = m.p.ctx; T('?kbmode=native → native，并记住', m.m === 'native' && m.ls === 'native', m);
+  let nd = await mk('?kbmode=native'); T('不带 ?dbg 的 ?kbmode=native：本次生效但不写存储（别人发的链接不能永久切走正式用户）', nd.m === 'native' && nd.ls === null, nd); await nd.p.ctx.close();
   const pg2 = await openKbPage(b, {}, '?dbg', ctx); const again = await pg2.E(() => NBQ_KBMODE); T('下次不带参数仍是 native（主屏图标 / 微信里改不了网址）', again === 'native', again); await pg2.pg.close();
   const pg3 = await openKbPage(b, {}, '?dbg&kbmode=js', ctx); const back = await pg3.E(() => ({ m: NBQ_KBMODE, ls: localStorage.getItem('nbq_kbmode') })); T('?kbmode=js → 回到 js 并清除记忆', back.m === 'js' && back.ls === null, back); await pg3.pg.close(); await ctx.close();
   // ---- 同一替身、同一流程：js 对照 vs native ----
@@ -46,6 +47,31 @@ async function flow(b, model, query, tag) {
   p = await openKbPage(b, { kind: 'tab' }, '?dbg&kbmode=native'); await p.open(); await p.E(() => document.getElementById('rkQ').focus()); await p.W(500);
   const sw = await p.E(async () => { const j = document.createElement('input'); j.style.cssText = 'position:absolute;top:0;opacity:.01'; document.body.appendChild(j); const seen = []; new MutationObserver(() => seen.push(document.querySelector('.device').classList.contains('kb'))).observe(document.querySelector('.device'), { attributes: true, attributeFilter: ['class'] }); j.focus(); await new Promise(x => setTimeout(x, 400)); return { kb: document.querySelector('.device').classList.contains('kb'), seen } });
   T('native：输入框之间切换，.kb 始终在（没有摘了又加）', sw.kb && sw.seen.every(Boolean), sw);
+  // ---- blur 后 50ms 内聚焦另一元素（真实切换路径）：不摘类；超过 50ms 才摘 ----
+  p = await openKbPage(b, { kind: 'tab' }, '?dbg&kbmode=native'); await p.open(); await p.E(() => document.getElementById('rkQ').focus()); await p.W(500);
+  const race = await p.E(async () => { const D = document.querySelector('.device'), j = document.createElement('input'); j.style.cssText = 'position:absolute;top:0;opacity:.01'; document.body.appendChild(j); const seen = []; new MutationObserver(() => seen.push(D.classList.contains('kb'))).observe(D, { attributes: true, attributeFilter: ['class'] }); document.activeElement.blur(); await new Promise(x => setTimeout(x, 20)); j.focus(); await new Promise(x => setTimeout(x, 300)); const a = { kb: D.classList.contains('kb'), seen: seen.slice() }; j.blur(); await new Promise(x => setTimeout(x, 120)); return { ...a, after: D.classList.contains('kb') } });
+  T('native：blur 后 20ms 内聚焦另一个输入框 → .kb 没有被摘', race.kb && race.seen.every(Boolean), race);
+  T('native：真的失焦（无新聚焦）120ms 后 → .kb 摘掉', race.after === false, race);
+  await p.ctx.close();
+  // ---- 普通弹层 / tall 弹层贴顶（球拍弹层本来就是 .top，盖不到这条规则）----
+  for (const [name, tall] of [['普通弹层', false], ['tall 弹层', true]]) {
+    p = await openKbPage(b, { kind: 'standalone' }, '?dbg&kbmode=native'); await p.E(() => { setWho('jason', true) }); await p.W(400);
+    await p.E(t => { openSheet('<div style="height:600px">x</div><input id="tq">', t) }, tall); await p.W(600);
+    const before = await p.E(() => { const r = document.getElementById('sheet').getBoundingClientRect(); return { sT: r.top, sB: r.bottom, top: document.getElementById('sheet').classList.contains('top') } });
+    await p.E(() => document.getElementById('tq').focus()); await p.W(300);
+    const g = await p.E(() => { const r = document.getElementById('sheet').getBoundingClientRect(), s = getComputedStyle(document.getElementById('sheet')); return { sT: r.top, sB: r.bottom, h: r.height, ih: innerHeight, pos: s.top, top: document.getElementById('sheet').classList.contains('top') } });
+    T(`native ${name}：非 .top；聚焦前贴底（底边 ≈ 整屏），聚焦后贴顶且底边 ≤ 整屏 - 键盘`, !g.top && before.sB >= g.ih - 1 && g.sB <= g.ih - 336 && g.sT >= 0, { before, g });
+    if (tall) T('native tall 弹层：高度 = 整屏 - 状态栏 - 顶部留白 - 预估键盘（不超过键盘上方）', g.h <= g.ih - 360 + 1 && g.h > 300, g);
+    await p.ctx.close();
+  }
+  // ---- 用户双指放大（scale>1.02）/ 桌面宽度：native 也保持「不动」，不加类 ----
+  p = await openKbPage(b, { kind: 'tab' }, '?dbg&kbmode=native'); await p.open();
+  await p.E(() => { Object.defineProperty(visualViewport, 'scale', { get: () => 1.5, configurable: true }); document.getElementById('rkQ').focus() }); await p.W(200);
+  T('native：用户放大（scale 1.5）时聚焦不加 .kb', !(await p.E(cls)).kb, await p.E(cls));
+  await p.ctx.close();
+  p = await openKbPage(b, { kind: 'tab' }, '?dbg&kbmode=native'); await p.open(); await p.pg.setViewportSize({ width: 900, height: 700 }); await p.W(300);
+  await p.E(() => { document.getElementById('rkQ') && document.getElementById('rkQ').focus() }); await p.W(200);
+  T('native：桌面宽度（>560）聚焦不加 .kb', !(await p.E(cls)).kb, await p.E(cls));
   await p.ctx.close(); await b.close();
   console.log(`kb_native: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })();

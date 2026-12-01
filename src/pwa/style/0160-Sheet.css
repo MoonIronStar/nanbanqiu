@@ -8,11 +8,10 @@
 .sheet.tall{height:calc(100% - var(--sb) - var(--wx) - var(--shgap))}
 /* ?kbmode=native（Issue #951 P1，默认关；.kbn 只在 0285 的 native 模式聚焦时才有）：外壳不缩高（--vvh 只给子元素当「键盘上方高度」用），
    弹层贴顶、高度上限 = 整屏 - 预估键盘 --kbest（取 iPhone 竖屏最高约 346pt 并留余量；键盘更矮 = 下方多一截遮罩，不会遮住输入框）。
-   只作用于已显示的弹层（.show）：收起动画走原来的 translateY(105%)，不会从顶部滑下来。.sheet.top 本来就贴顶，不动。 */
+   tall 弹层的 height 被上面的 max-height 封顶，不用单独写。只作用于已显示的弹层（.show）：收起动画走原来的 translateY(105%)，不会从顶部滑下来。.sheet.top 本来就贴顶，不动。 */
 .device.kbn{--kbest:360px;--kbh:calc(100dvh - var(--sb) - var(--wx) - var(--shgap) - var(--kbest));--vvh:calc(100dvh - var(--kbest))}
 @media (max-width:560px){.device.kbn{height:100%}}
 .device.kbn .sheet.show:not(.top){top:calc(var(--sb) + var(--wx) + var(--shgap));bottom:auto;max-height:var(--kbh)}
-.device.kbn .sheet.tall.show:not(.top){height:var(--kbh)}
 .sheet.dark{background:#0F1512;color:#fff}
 .sheet.dark .grab{background:#3A443E}
 .sheet.dark .pm{color:#9BA79F}
