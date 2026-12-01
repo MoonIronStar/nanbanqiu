@@ -99,6 +99,19 @@ async function flow(b, model, query, tag) {
   await p.E(() => { Object.defineProperty(visualViewport, 'scale', { get: () => 1.5, configurable: true }); document.getElementById('rkQ').focus() }); await p.W(200);
   T('native：用户放大（scale 1.5）时聚焦不加 .kb', !(await p.E(cls)).kb, await p.E(cls));
   await p.ctx.close();
+  // ---- Issue #951 真机第三轮：点空白时 iOS 把键盘收了、输入框仍聚焦、没有 focusout（替身 noblur）。类只在失焦时摘 → 弹层停在抬起位置，下面一大片遮罩空白 ----
+  for (const m of ['lift', 'native']) {
+    p = await openKbPage(b, { kind: 'tab' }, '?dbg&kbmode=' + m); await p.open(); await p.E(() => document.getElementById('rkQ').focus()); await p.W(500);
+    const up = await p.E(cls); await p.E(() => { __iosKb.close() }); await p.W(1500);
+    const dn = { ...(await p.E(cls)), act: await p.E(() => document.activeElement.id) };
+    T(`[stuck] ${m}：键盘收了但输入框仍聚焦（无 focusout）：对账摘掉 .kb .kbn，弹层回到贴底`, up.kbn && dn.act === 'rkQ' && !dn.kb && !dn.kbn, { up, dn });
+    await p.E(() => { __iosKb.open() }); await p.W(1500); const re = await p.E(cls);
+    T(`[stuck] ${m}：键盘在同一输入框上重新升起（无新 focusin）：类重新加上，输入框不被盖住`, re.kb && re.kbn, re);
+    await p.ctx.close();
+  }
+  // 硬件键盘 / 键盘从未升起（vv 一直没缩）：聚焦后遇到 vv 事件不能把类摘了再让弹层乱跳（只在「见过键盘」之后才摘）
+  p = await openKbPage(b, { kind: 'standalone' }, '?dbg&kbmode=lift'); await p.open(); await p.E(() => { document.getElementById('rkQ').focus(); visualViewport.dispatchEvent(new Event('scroll')) }); await p.W(1500);
+  const hw = await p.E(cls); T('[stuck] lift：从没见过键盘（vv 未缩）时遇到 vv 事件，不摘类', hw.kb && hw.kbn, hw); await p.ctx.close();
   p = await openKbPage(b, { kind: 'tab' }, '?dbg&kbmode=native'); await p.open(); await p.pg.setViewportSize({ width: 900, height: 700 }); await p.W(300);
   await p.E(() => { document.getElementById('rkQ') && document.getElementById('rkQ').focus() }); await p.W(200);
   T('native：桌面宽度（>560）聚焦不加 .kb', !(await p.E(cls)).kb, await p.E(cls));

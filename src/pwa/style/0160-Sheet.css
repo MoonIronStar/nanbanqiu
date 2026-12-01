@@ -16,6 +16,8 @@
 .device.kbl .sheet{transition:transform .34s cubic-bezier(.2,.85,.25,1),bottom .25s ease,max-height .25s ease}
 .device.kbl .sheet.drag{transition:none}   /* 手指拖动收起时不带过渡（特异性要压过上一条，同原 .sheet.drag） */
 .device.kbn.kbl .sheet.show:not(.top){bottom:var(--kbest);max-height:var(--kbh)}
+/* ?kbmode=aria4：键盘收起时由 0285 手动补偿滚动（Safari 没有 overflow-anchor，Chromium 有；关掉自带的，两边行为一致） */
+.device.kba .sheet{overflow-anchor:none}
 .sheet.dark{background:#0F1512;color:#fff}
 .sheet.dark .grab{background:#3A443E}
 .sheet.dark .pm{color:#9BA79F}

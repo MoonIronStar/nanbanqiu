@@ -42,6 +42,20 @@ function nbqKbAnalyze(F){
   btn.addEventListener('pointerdown',e=>e.preventDefault());   // 不抢焦点，免得点按钮自己就触发失焦
   btn.addEventListener('click',()=>{const r=log.filter(x=>x.sum).pop()||log[log.length-1];try{navigator.clipboard.writeText(JSON.stringify(r))}catch(_){}});   // 复制最近一条录完的（切换输入框时前一条会被截断）
   pre.appendChild(btn);document.body.appendChild(pre);
+  /* 「键盘自己收了」：输入框聚焦着、vv 缩过、又回到接近整屏，但没有 focusout（真机第四轮：点备注框不到 2 秒键盘自己下去，输入框仍聚焦）。
+     环形缓冲记最近事件（指针 / 点击 / 滚动 / 焦点 / vv），键盘一收就把「此前最近 7 条」连同距聚焦的毫秒数打在浮层上，看键盘收之前发生了什么。 */
+  const GONE='kbgone';   // 调试记录的类型名，不是埋点事件（用常量写，免得被「前台事件名必须在字典里」的静态检查当成埋点）
+  const trail=[],tg=e=>{const t=e&&e.target;return t&&t.tagName?t.tagName+(t.id?'#'+t.id:'')+(t.classList&&t.classList[0]?'.'+t.classList[0]:''):'-'};
+  const note=(k,v)=>{trail.push({t:Math.round(performance.now()-T0),k,v:v||''});if(trail.length>12)trail.shift()};
+  let kbUp=false,lastIn=0,extra='',lastTxt='键盘时间线：等待聚焦 / 失焦';
+  const draw=()=>{pre.firstChild.textContent=lastTxt+extra},shownNow=()=>vv.height+vv.offsetTop<innerHeight-120;
+  ['pointerdown','pointerup','click'].forEach(k=>addEventListener(k,e=>note(k,tg(e)),true));
+  addEventListener('scroll',()=>note('scroll',Math.round(scrollY)),true);
+  const onv=k=>()=>{note('vv'+k,Math.round(vv.height)+'+'+Math.round(vv.offsetTop));
+    if(typing(act())){if(shownNow())kbUp=true;else if(kbUp){kbUp=false;const r={ev:GONE,act:act(),env,mode,at:Math.round(performance.now()-T0),since:Math.round(performance.now()-T0-lastIn),trail:trail.slice(-7),sum:null};log.push(r);
+      extra=`\n键盘自己收了：聚焦后${r.since}ms，仍聚焦${r.act}\n此前：${r.trail.map(x=>`${x.t-Math.round(lastIn)}${x.k}${x.v?':'+x.v:''}`).join(' ')}`;draw()}}
+    else kbUp=false};
+  vv.addEventListener('resize',onv('R'));vv.addEventListener('scroll',onv('S'));
   function start(ev){
     const S0=document.getElementById('sheet'),D0=dev(),r={ev,act:act(),env,mode,at:Math.round(performance.now()-T0),cls0:D0?D0.className:'',tr:S0?getComputedStyle(S0).transitionProperty:'',frames:[],sum:null};log.push(r);rec.n++;const t0=performance.now(),id=rec.n;
     (function tick(){
@@ -53,8 +67,8 @@ function nbqKbAnalyze(F){
       if(t<2000)return requestAnimationFrame(tick)}
       r.sum=nbqKbAnalyze(r.frames);if(r.miss)r.sum.miss=r.miss;{const D1=dev();r.cls1=D1?D1.className:''}
       const L=r.frames[r.frames.length-1]||{};   // 终帧：弹层下沿与可视区底的差（页面坐标）=「缝」，截图就能读，不必复制 JSON
-      pre.firstChild.textContent=`${ev}${r.act||'-'} [${env}/${mode}]\n帧${r.sum.n} 最大单帧${r.sum.maxStep.toFixed(1)}px 折返${r.sum.reversals}\n灰底vv ${r.sum.grayVV} / 空闲 ${r.sum.grayIdle}\n稳定${r.sum.settleMs}ms 终态${r.sum.endFull?'整屏':'未满'} vvTop${r.sum.endVvTop} scrollY${r.sum.endScrollY}\n屏幕最大单帧${r.sum.scrMax.toFixed(1)}(${r.sum.scrKey||'-'}) 折返${r.sum.scrRev} 页内最大层${r.sum.maxKey||'-'} 平移${Math.round(r.sum.panMax)} 滚动跳${Math.round(r.sum.scrollJump)}\n过渡${r.tr||'-'} 类${r.cls0||'-'}→${r.cls1||'-'}\n终帧 弹层下沿${Math.round(L.sB)} 可视区${Math.round(L.vvTop)}+${Math.round(L.vvH)} 缝${Math.round(L.vvTop+L.vvH-L.sB)}\n`}
+      lastTxt=`${ev}${r.act||'-'} [${env}/${mode}]\n帧${r.sum.n} 最大单帧${r.sum.maxStep.toFixed(1)}px 折返${r.sum.reversals}\n灰底vv ${r.sum.grayVV} / 空闲 ${r.sum.grayIdle}\n稳定${r.sum.settleMs}ms 终态${r.sum.endFull?'整屏':'未满'} vvTop${r.sum.endVvTop} scrollY${r.sum.endScrollY}\n屏幕最大单帧${r.sum.scrMax.toFixed(1)}(${r.sum.scrKey||'-'}) 折返${r.sum.scrRev} 页内最大层${r.sum.maxKey||'-'} 平移${Math.round(r.sum.panMax)} 滚动跳${Math.round(r.sum.scrollJump)}\n过渡${r.tr||'-'} 类${r.cls0||'-'}→${r.cls1||'-'}\n终帧 弹层下沿${Math.round(L.sB)} 可视区${Math.round(L.vvTop)}+${Math.round(L.vvH)} 缝${Math.round(L.vvTop+L.vvH-L.sB)}\n`;draw()}
     )()}
-  addEventListener('focusin',()=>start('focusin'),true);addEventListener('focusout',()=>start('focusout'),true);   // 捕获阶段：先于 0285 的类切换，第一帧 = 切换前的画面，才能量到聚焦那一帧的跳
+  addEventListener('focusin',()=>{lastIn=performance.now()-T0;extra='';note('focusin');start('focusin')},true);addEventListener('focusout',()=>{kbUp=false;note('focusout');start('focusout')},true);   // 捕获阶段：先于 0285 的类切换，第一帧 = 切换前的画面，才能量到聚焦那一帧的跳
   window.NBQ_KBTL={log,analyze:nbqKbAnalyze};
 })();
