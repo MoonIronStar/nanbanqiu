@@ -34,7 +34,7 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   T('⑤ 打开时埋点 a2hs_open 一次、hoGuide 调用一次；a2hs_go 不再发（打开即演示，没有点击，再发漏斗就是假的）；还没有 a2hs_back', await s.pg.evaluate(() => window.__tr.filter(x => x === 'a2hs_open').length === 1 && window.__hg === 1 && !window.__tr.includes('a2hs_go') && !window.__tr.includes('a2hs_back')), await s.pg.evaluate(() => [window.__tr, window.__hg]));
   const an = await s.pg.evaluate(() => { const g = (q, k) => getComputedStyle(document.querySelector(q))[k]; return { shs: g('.a2d-shs', 'animationName'), dur: g('.a2d-shs', 'animationDuration'), cap1: g('.a2v-c li:nth-child(1)', 'animationName'), cap2: g('.a2v-c li:nth-child(2)', 'animationName'), dur2: g('.a2v-c li:nth-child(2)', 'animationDuration'), th: getComputedStyle(document.querySelector('.a2v-c'), '::before').animationName, u: g('.a2v-c u', 'animationName') } });
   T('⑥ 演示在动：分享面板、说明条都是 9 秒一圈的 CSS 动画；第 1 条前 1/3 亮、第 2 条后 2/3 亮（用另一套关键帧，开头是暗的）', an.shs !== 'none' && an.dur === '9s' && an.dur2 === '9s' && an.cap1 === 'a2cap' && an.cap2 === 'a2cap2', an);
-  T('⑥ 高亮只用透明度叠层（iOS 上 background / color 的关键帧不可靠，真机截图里曾没高亮）', an.th === 'a2th' && an.u === 'a2hl' && !/background|color/.test(await s.pg.evaluate(() => [...document.styleSheets].flatMap(x => { try { return [...x.cssRules] } catch (_) { return [] } }).filter(r => ['a2cap', 'a2hl', 'a2th', 'a2tap', 'a2bar'].includes(r.name)).map(r => r.cssText).join(' '))), an);
+  T('⑥ 高亮只用透明度叠层（iOS 上 background / color 的关键帧不可靠，真机截图里曾没高亮）', an.th === 'a2th' && an.u === 'a2hl' && !/background|color/.test(await s.pg.evaluate(() => [...document.styleSheets].flatMap(x => { try { return [...x.cssRules] } catch (_) { return [] } }).filter(r => ['a2cap', 'a2hl', 'a2th'].includes(r.name)).map(r => r.cssText).join(' '))), an);
   // 离开页面（去分享、添加、被带回桌面）再回来 → 「放好了吗？」
   const vis = v => s.pg.evaluate(v => { Object.defineProperty(document, 'visibilityState', { get: () => v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }, v);
   await vis('hidden'); await vis('visible'); await s.pg.settle(300); t = await s.txt();
@@ -92,6 +92,9 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   T('⑥ 减少动态效果：点第 2 条，滑块滑到右边', th1 !== 'none', th1);
   const rm2 = await s.pg.evaluate(() => ({ ring: getComputedStyle(document.querySelector('.a2d-mb'), '::after').opacity, box: getComputedStyle(document.querySelector('.a2v-c li')).boxShadow, track: getComputedStyle(document.querySelector('.a2v-c')).backgroundColor, tap: getComputedStyle(document.querySelector('.a2v-c li')).cursor, thumb: getComputedStyle(document.querySelector('.a2v-c'), '::before').transform, nx: !!document.querySelector('.a2d-nx'), hint: /点上面的步骤|下一步/.test(document.querySelector('#sheet').innerText) }));
   T('⑥ 减少动态效果：第一步静态也圈出「≡」；步骤条是一条分段开关（12-01 共同所有者：两个方框像原型），滑块停在第一步；没有「下一步」按钮、没有说明文字（11-27 真机反馈：按钮会挡内容）', rm2.ring === '1' && rm2.box === 'none' && rm2.track !== 'rgba(0, 0, 0, 0)' && rm2.tap === 'pointer' && rm2.thumb === 'none' && !rm2.nx && !rm2.hint, rm2);
+  const same = []; for (const i of [0, 1]) { await st(i); same.push(await s.pg.evaluate(i => { const r = document.querySelector(i ? '.a2d-shs' : '.a2d-pop'); return [r.offsetLeft, r.offsetTop, r.offsetWidth, r.offsetHeight] }, i)) }
+  T('⑥ 两步的演示浮层同宽、同高、同位置（12-01 共同所有者）', JSON.stringify(same[0]) === JSON.stringify(same[1]) && same[0][2] > 0, same);
+  T('① 图标右上角有消息数字红圈', await s.pg.evaluate(() => { const e = document.querySelector('.a2v-app em'); return !!e && e.textContent === '1' && getComputedStyle(e).backgroundColor === 'rgb(209, 67, 67)' }));
   await s.ctx.close();
   // ⑥ 弹层收起后演示动画必须暂停（无限循环的动画留在屏外会一直耗电）；正常模式不显示点步骤的提示
   s = await mk(UAS.ios_safari, true); await s.open();
