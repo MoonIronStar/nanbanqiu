@@ -1,0 +1,51 @@
+// Issue #951 P1：?kbmode=native 实验开关（默认关）。用 iOS 键盘保真替身（tests/lib/ios_kb_model.js）同流程对照 js / native。
+// 退出标准①②的可自动化部分：native 下外壳在整个过程中一帧都不动（dT=0、dB=整屏）；弹层落在「整屏 - 键盘」之上；收起后类自己摘掉。
+// js（现状）作对照：同样的替身下外壳会缩高 / 位移（证明这个测试会红，也给 P2 留基线）。替身未覆盖：真滚动 / 微信 / 真键盘曲线，真机另测（owner-todo kb-native-device-compare）。
+const { chromium } = require('playwright'); const { openKbPage } = require('../lib/kb_page.js');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 500))) };
+const devSteps = fr => Math.max(0, ...fr.slice(1).flatMap((f, i) => [Math.abs(f.dT - fr[i].dT), Math.abs(f.dB - fr[i].dB)]));
+const cls = () => { const d = document.querySelector('.device'); return { kb: d.classList.contains('kb'), kbn: d.classList.contains('kbn'), tf: d.style.transform, vvh: d.style.getPropertyValue('--vvh') } };
+async function flow(b, model, query, tag) {
+  const p = await openKbPage(b, model, query); const { E, W } = p; await p.open();
+  await E(() => document.getElementById('rkQ').focus()); await W(60); const c0 = await E(cls); await W(2300);
+  const fin = await E(() => { const r = NBQ_KBTL.log.filter(x => x.ev === 'focusin').pop(), s = document.getElementById('sheet').getBoundingClientRect(), d = document.querySelector('.device').getBoundingClientRect(); return { frames: r.frames, mode: r.mode, sT: s.top, sB: s.bottom, dT: d.top, dB: d.bottom, ih: innerHeight, sh: document.getElementById('sheet').className } });
+  await E(() => document.activeElement.blur()); await W(120); const c1 = await E(cls); await W(2300);
+  const out = await E(() => ({ fr: NBQ_KBTL.log.filter(x => x.ev === 'focusout').pop().frames, c: (() => { const d = document.querySelector('.device'); return { kb: d.classList.contains('kb'), kbn: d.classList.contains('kbn') } })() }));
+  return { ...p, c0, c1, fin, out, tag };
+}
+(async () => {
+  const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium' });
+  // ---- 开关：默认 js；?kbmode=native 记住；?kbmode=js 清除；存储不可用也不崩 ----
+  const mk = async q => { const p = await openKbPage(b, { kind: 'tab' }, q); const m = await p.E(() => ({ m: NBQ_KBMODE, ls: localStorage.getItem('nbq_kbmode') })); await p.pg.close(); return { ...m, p } };
+  let m = await mk('?dbg'); T('默认 = js，不写存储', m.m === 'js' && m.ls === null, m); await m.p.ctx.close();
+  m = await mk('?dbg&kbmode=native'); const ctx = m.p.ctx; T('?kbmode=native → native，并记住', m.m === 'native' && m.ls === 'native', m);
+  const pg2 = await openKbPage(b, {}, '?dbg', ctx); const again = await pg2.E(() => NBQ_KBMODE); T('下次不带参数仍是 native（主屏图标 / 微信里改不了网址）', again === 'native', again); await pg2.pg.close();
+  const pg3 = await openKbPage(b, {}, '?dbg&kbmode=js', ctx); const back = await pg3.E(() => ({ m: NBQ_KBMODE, ls: localStorage.getItem('nbq_kbmode') })); T('?kbmode=js → 回到 js 并清除记忆', back.m === 'js' && back.ls === null, back); await pg3.pg.close(); await ctx.close();
+  // ---- 同一替身、同一流程：js 对照 vs native ----
+  for (const [kind, model] of [['标签页', { kind: 'tab', barH: 50 }], ['主屏+iOS26', { kind: 'standalone', stick: true }]]) {
+    const js = await flow(b, model, '?dbg', 'js'), nat = await flow(b, model, '?dbg&kbmode=native', 'native'); const kbH = 336;
+    const jsStep = Math.max(devSteps(js.fin.frames), devSteps(js.out.fr)), natStep = Math.max(devSteps(nat.fin.frames), devSteps(nat.out.fr));
+    console.log(`测量：${kind} 外壳最大单帧位移 js=${jsStep} native=${natStep}`);
+    T(`${kind} 对照：js 现状下外壳会动（测试能变红）`, jsStep > 12, jsStep);
+    T(`${kind} native：聚焦 → 外壳一帧都不动（聚焦与失焦全过程单帧位移 0）`, natStep === 0 && nat.fin.mode === 'native', { natStep, mode: nat.fin.mode });
+    T(`${kind} native：聚焦同一刻（60ms 内、vv 还没更新）已加 .kb .kbn，不写 transform / --vvh`, nat.c0.kb && nat.c0.kbn && !nat.c0.tf && !nat.c0.vvh, nat.c0);
+    T(`${kind} native：外壳 = 整屏，弹层落在键盘上方、顶部不越过状态栏`, nat.fin.dT === 0 && nat.fin.dB === nat.fin.ih && nat.fin.sB <= nat.fin.ih - kbH && nat.fin.sT >= 0, nat.fin);
+    T(`${kind} native：失焦 120ms 内类摘掉（弹层回到底部），不等键盘动画`, !nat.c1.kb && !nat.c1.kbn, nat.c1);
+    T(`${kind} js：默认模式行为不变（聚焦同一刻没有 .kbn；.kbn 只属于 native）`, !js.c0.kbn, js.c0);
+    T(`${kind}：页面没有报错`, js.errs.length === 0 && nat.errs.length === 0, [js.errs, nat.errs]);
+    await js.ctx.close(); await nat.ctx.close();
+  }
+  // ---- iOS 行为：点空白 / 元素被移除时没有 focusout，键盘照收 → 静默期对账把类摘掉 ----
+  let p = await openKbPage(b, { kind: 'tab' }, '?dbg&kbmode=native'); await p.open(); await p.E(() => document.getElementById('rkQ').focus()); await p.W(500);
+  await p.E(() => { addEventListener('focusout', e => e.stopImmediatePropagation(), true); document.getElementById('rkQ').remove(); __iosKb.close() }); await p.W(300);
+  const still = await p.E(cls); await p.W(1500); const gone = await p.E(cls);
+  T('native：没有 focusout 时，键盘刚收（vv 还没更新）类先不动', still.kb, still);
+  T('native：vv 更新后静默 600ms，对账摘掉 .kb .kbn（元素被移除也不卡在键盘态）', !gone.kb && !gone.kbn, gone);
+  await p.ctx.close();
+  // ---- 输入框之间切换：不闪、不摘 ----
+  p = await openKbPage(b, { kind: 'tab' }, '?dbg&kbmode=native'); await p.open(); await p.E(() => document.getElementById('rkQ').focus()); await p.W(500);
+  const sw = await p.E(async () => { const j = document.createElement('input'); j.style.cssText = 'position:absolute;top:0;opacity:.01'; document.body.appendChild(j); const seen = []; new MutationObserver(() => seen.push(document.querySelector('.device').classList.contains('kb'))).observe(document.querySelector('.device'), { attributes: true, attributeFilter: ['class'] }); j.focus(); await new Promise(x => setTimeout(x, 400)); return { kb: document.querySelector('.device').classList.contains('kb'), seen } });
+  T('native：输入框之间切换，.kb 始终在（没有摘了又加）', sw.kb && sw.seen.every(Boolean), sw);
+  await p.ctx.close(); await b.close();
+  console.log(`kb_native: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
+})();

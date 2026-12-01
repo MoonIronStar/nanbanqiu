@@ -2,23 +2,15 @@
 // ① 逐条验证替身的真实性清单（用例名里的 [id] 被 tests/unit/ios_kb_model 守着）；② 在当前代码（kbmode=js）上跑出基线数字（"测量：" 行，不设阈值，P1/P2 对照用）。
 // 口径守卫：reversals / grayVV / grayIdle / endFull / settleMs 的算法由 tests/unit/ios_kb_model 的合成帧守；本文件只证明记录器在真页面里录得出、摘要字段有限。
 // 替身未覆盖：真滚动 / 真键盘动画 / 微信 WKWebView（只有真机）；Chromium 聚焦不会平移页面。
-const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path'); const { iosKbInit } = require('../lib/ios_kb_model.js');
-const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
+const { chromium } = require('playwright'); const { openKbPage } = require('../lib/kb_page.js');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 400))) };
-const OPEN = `Object.assign(RK,{i:0,mode:'add',brand:null,ser:null,q:'',other:'',view:'brand',touched:false,keepNick:null,curKey:null});rkRender()`;
 async function run(b, opts, tag) {
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await ctx.addInitScript(iosKbInit(opts));
-  const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-  await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
-  await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
-  await pg.goto('https://nanbanqiu.test/?dbg'); await pg.waitForTimeout(700); await pg.evaluate(() => { setWho('jason', true) }); await pg.waitForTimeout(500);
-  await pg.evaluate(j => (0, eval)(j), OPEN); await pg.waitForTimeout(500);
-  const E = f => pg.evaluate(f), W = ms => pg.waitForTimeout(ms);
+  const { ctx, pg, E, W, errs, open } = await openKbPage(b, opts, '?dbg'); await open();
   const vvNow = () => E(() => ({ h: visualViewport.height, top: visualViewport.offsetTop, n: __iosKb.log.length }));
   const base = await vvNow();
   await E(() => document.getElementById('rkQ').focus()); await W(100); const at100 = await vvNow(); await W(450); const after = await vvNow();
-  await W(1900); const open = await E(() => { const r = NBQ_KBTL.log.filter(x => x.ev === 'focusin').pop(); return r && { sum: r.sum, n: r.frames.length, act: r.act, env: r.env, mode: r.mode } });
-  return { ctx, pg, E, W, vvNow, base, at100, after, open, errs, tag };
+  await W(1900); const open2 = await E(() => { const r = NBQ_KBTL.log.filter(x => x.ev === 'focusin').pop(); return r && { sum: r.sum, n: r.frames.length, act: r.act, env: r.env, mode: r.mode } });
+  return { ctx, pg, E, W, vvNow, base, at100, after, open: open2, errs, tag };
 }
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium' });
