@@ -17,10 +17,10 @@ rows 11
   "rejected:full_auto"
  ],
  "rej": [
-  "full 这局已经满员啦 / 今晚 19:00 · Glendearg All Saints TC ›",
-  "full 这局已经满员啦 / 今晚 19:00 · Glendearg All Saints TC ›",
-  "full 这局已经满员啦 / 今晚 19:00 · Glendearg All Saints TC ›",
-  "full 这局已经满员啦 / 今晚 19:00 · Glendearg All Saints TC ›"
+  "full 这局已经满员了 / 今晚 19:00 · Glendearg All Saints TC ›",
+  "full 这局已经满员了 / 今晚 19:00 · Glendearg All Saints TC ›",
+  "full 这局已经满员了 / 今晚 19:00 · Glendearg All Saints TC ›",
+  "full 这局已经满员了 / 今晚 19:00 · Glendearg All Saints TC ›"
  ]
 }
 []
