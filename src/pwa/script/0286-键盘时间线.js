@@ -25,7 +25,7 @@ function nbqKbAnalyze(F){
   if(!vv||!d)return;
   if(!(/[?&]dbg\b/.test(location.search)||typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'))return;
   const env=/MicroMessenger/i.test(navigator.userAgent)?'wechat':(navigator.standalone||matchMedia('(display-mode:standalone)').matches)?'standalone':'safari-tab';
-  const mode=(location.search.match(/[?&]kbmode=(\w+)/)||[0,'js'])[1],T0=performance.now(),log=[],S=document.getElementById('sheet');
+  const mode=window.NBQ_KBMODE||'js',T0=performance.now(),log=[],S=document.getElementById('sheet');
   const act=()=>{let a=document.activeElement;while(a&&a.shadowRoot&&a.shadowRoot.activeElement)a=a.shadowRoot.activeElement;return a&&a!==document.body?a.tagName+(a.id?'#'+a.id:''):''};
   const typing=a=>/^(INPUT|TEXTAREA|SELECT)/.test(a);
   const rec={n:0},pre=document.createElement('pre'),btn=document.createElement('button');
