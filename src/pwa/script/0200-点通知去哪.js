@@ -32,12 +32,14 @@ function renderCal(items){
   let h=`<div class="dayhead"><b>${UI.day===0?'今天':UI.day===1?'明天':WD[d.getDay()]} · ${d.getMonth()+1}月${d.getDate()}日</b>${LIST_HIDDEN[UI.day]?`<span>只显示最近的 ${DAY_CAP} 局</span>`:''}</div>`;
   if(!items.length){const all=api.list(),cnt=o=>all.filter(c=>dOff(c.start)===o&&!c.past).length;let nx=null;for(let k=1;k<7&&nx==null;k++)for(const o of [UI.day+k,UI.day-k])if(o>=0&&o<7&&cnt(o)){nx=o;break}
     const nd=nx!=null?dayAt(nx):null,ff=(F.levels.size||F.types.size||(F.tags&&F.tags.size));$('#calView').innerHTML=h+`<div class="none"><p>${ff?'当前条件下，这天没有球局':'这天还没有球局'}</p><button class="none-go" data-a="create">发起一局</button>${nx!=null?`<button class="none-alt" data-day="${nx}">${nx===0?'今天':nx===1?'明天':WD[nd.getDay()]} ${nd.getMonth()+1}/${nd.getDate()} 有 ${cnt(nx)} 局 ›</button>`:ff?`<button class="none-alt" data-a="fReset">查看全部球局 ›</button>`:''}</div>`;return}
-  BANDS.forEach(b=>{const list=items.filter(c=>c.start.getHours()>=b[3]&&c.start.getHours()<b[4]);if(!list.length)return;
+  const ended=items.filter(c=>c.past).sort((x,y)=>x.start-y.start);   // 已结束的局默认折叠到当天底部一行（12-01 所有者同意）
+  BANDS.forEach(b=>{const list=items.filter(c=>!c.past&&c.start.getHours()>=b[3]&&c.start.getHours()<b[4]);if(!list.length)return;
     const ranked=[...list].sort((x,y)=>rank(x)-rank(y)),show=ranked.slice(0,BAND_MAX).sort((x,y)=>x.start-y.start),rest=ranked.slice(BAND_MAX).sort((x,y)=>x.start-y.start),key=UI.day+'-'+b[0],open=UI.exp.has(key);
     h+=`<div class="band" data-b="${b[0]}">${b[1]}</div><div class="glist">${show.map(c=>grHTML(c)).join('')}`;
     if(rest.length)h+=open?rest.map(c=>grHTML(c)).join('')+`<button class="morebtn" data-exp="${key}">收起</button>`
       :`<button class="morebtn" data-exp="${key}"><span class="stk">${rest.slice(0,4).map(()=>'<i></i>').join('')}</span>另外 ${rest.length} 局<svg><use href="#i-down"/></svg></button>`;
     h+='</div>'});
+  if(ended.length){const ek=UI.day+'-ended';h+=`<div class="glist gend">${UI.exp.has(ek)?ended.map(c=>grHTML(c)).join('')+`<button class="morebtn" data-exp="${ek}">收起</button>`:`<button class="morebtn" data-exp="${ek}">已结束 ${ended.length} 局<svg><use href="#i-down"/></svg></button>`}</div>`}
   $('#calView').innerHTML=h+commHTML();
   if(UI._scrollNow){UI._scrollNow=false;calScrollNow()}
 }

@@ -79,6 +79,18 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       else T(tag('待确认的卡片字是绿色，不是琥珀'), !pq.none && green(pq.pending[2]), pq.pending);
       T(tag('缺N / 待确认 / 已满 的状态字没有底色（不是胶囊）'), !pq.none && ['pending', 'hot', 'full'].every(k => pq[k][1] === 'rgba(0, 0, 0, 0)'), pq);
     }
+    if (!W) {   // 12-01 同意的方向：已结束的局默认折叠成当天底部一行「已结束 N 局」，点开才显示
+      const e = await pg.evaluate(() => {
+        const day = typeof UI.day === 'number' ? UI.day : 0, L = api.list().filter(c => dOff(c.start) === day && !c.past);
+        if (L.length < 2) return { none: 1 };
+        const c = L[0], ol = api.list; api.list = () => ol().map(x => x.id === c.id ? { ...x, past: true } : x); UI.mode = 'cal'; UI.exp = new Set(); render();
+        const q = () => ({ rows: document.querySelectorAll('.gend .gr').length, btn: (document.querySelector('.gend .morebtn') || {}).textContent || '', pastInMain: [...document.querySelectorAll('.glist:not(.gend) .gr')].filter(x => x.dataset.open === c.id).length });
+        const a = q(); UI.exp.add(day + '-ended'); render(); const o = q(); UI.exp = new Set(); api.list = ol; render();
+        return { a, o, n: [...a.btn.matchAll(/\d+/g)][0] };
+      });
+      T(tag('已结束的局默认折叠成「已结束 N 局」，不在时段列表里'), !e.none && e.a.rows === 0 && /已结束 \d+ 局/.test(e.a.btn) && e.a.pastInMain === 0 && [...e.a.btn.trim()].length <= 7, e);
+      T(tag('点开「已结束 N 局」后显示已结束的局，并有「收起」'), !e.none && e.o.rows >= 1 && /收起/.test(e.o.btn), e);
+    }
     {   // 申请中（待确认）：「我」是浅绿底深绿字，占一个空位（复核员 12-01 指出此前无测试覆盖）
       const pd = await pg.evaluate(([SEL, WEBM]) => {
         const base = api.list().filter(c => !c.past && !c.isHost && !c.mine && c.spots > 0);
