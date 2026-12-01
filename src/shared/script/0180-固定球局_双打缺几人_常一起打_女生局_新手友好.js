@@ -342,7 +342,7 @@ function softNoHTML(g,uid){const u=U(uid);
 function rejText(n){const p=PARTS.find(p=>p.game_id===n.game_id&&p.user_id===n.user_id),x=SOFTNO.find(x=>p&&x[0]===p.reason);const host=(()=>{const g=GAMES.find(g=>g.id===n.game_id);return g?U(g.host_id):null})();return (x?x[2]:'这局人已经凑齐了')+(p&&p.note?` · ${host?host.name.split(' ')[0]:'发起人'}：「${p.note}」`:'')}
 /* 座位（12-01 方案定稿）：我在的局（发起 / 已加入）第一个座位是深绿底「我」，申请中是浅绿底「我」（占一个空位）；别人实心圆点，保留的座位 .h，空位空心圈。总数 = 容量 */
 function listSeats(c){const id=ME&&ME.id,inN=c.appr.some(p=>p.user_id===id),pd=!inN&&c.mine==='pending',oth=c.appr.length-(inN?1:0),n=c.capacity-(inN||pd?1:0);
-  let h=inN?'<i class="me">我</i>':pd?'<i class="me p">我</i>':'';
+  let h=inN?'<i class="me"><span>我</span></i>':pd?'<i class="me p"><span>我</span></i>':'';
   for(let k=0;k<n;k++)h+=k<oth?'<i></i>':k<oth+c.hold.length?'<i class="h"></i>':'<i class="o"></i>';
   return h}
 /* 状态字（≤3 字）：我的局不再写「我发起 / 已加入」（座位里的「我」已经说了），只写缺几个或已满；发起人有待处理申请时仍写「N 个申请」 */
