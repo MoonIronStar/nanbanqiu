@@ -165,6 +165,13 @@ T('闸门 / 合并 / 复用都不把「重拍截图基准」的运行当成测�
   const u = gate('0123abc'); T('gate.sh：认不出的提交号 → 不放行，也不显示「不适用」', u.status === 1 && /认不出提交/.test(u.stdout) && !u.stdout.includes('⚪'), [u.status, u.stdout]);
   const m = gate('HEAD'); T('gate.sh：合并提交带进了脚本、没有运行记录 → 没过', m.status === 1 && /❌ tests：/.test(m.stdout), [m.status, m.stdout]);
   const c = gate(doc); T('gate.sh：只改文档的提交仍是「不适用」、放行（对照）', c.status === 0 && /⚪ tests：不适用/.test(c.stdout), [c.status, c.stdout]);
+  // 12-01（本线待办③）：分支尖是 sync_main 合进来的合并提交（^1 = 分支自己的上一个提交，^2 = main）。旧写法对 ^1 比，会把 main 上已经跑过 smoke / tests 的 src 改动算进这个分支，
+  // 只改文档的分支被误报 ❌「没有运行记录」。分支尖要对 main 的分叉点比（= 将来推到 main 时才会新增的那部分）。
+  git('checkout', '-q', 'main'); git('checkout', '-qb', 'o'); const od = commit('d.md'); git('checkout', '-q', 'main'); fs.mkdirSync(path.join(repo, 'src'));
+  commit('src/y.js'); git('update-ref', 'refs/remotes/origin/main', 'main'); git('checkout', '-q', 'o'); git('merge', '-q', '--no-ff', '--no-edit', 'main');
+  const tip = gate('HEAD'); T('gate.sh：分支尖是合并了 main 的合并提交、分支自己只改文档 → 不把 main 上已测的 src 改动算进来（smoke / tests 都「不适用」）', tip.status === 0 && /⚪ smoke：不适用/.test(tip.stdout) && /⚪ tests：不适用/.test(tip.stdout), [tip.status, tip.stdout]);
+  git('checkout', '-q', 'main'); git('checkout', '-qb', 'p'); commit('z.js'); git('checkout', '-q', 'main'); commit('c.md'); git('update-ref', 'refs/remotes/origin/main', 'main'); git('checkout', '-q', 'p'); git('merge', '-q', '--no-ff', '--no-edit', 'main');
+  const tp = gate('HEAD'); T('gate.sh：合并尖的分支自己改了脚本 → 仍然要测（对照，不能把真改动放过去）', tp.status === 1 && /❌ tests：/.test(tp.stdout), [tp.status, tp.stdout]);
   fs.rmSync(d, { recursive: true, force: true }) }
 
 console.log(`\nci_paths: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
