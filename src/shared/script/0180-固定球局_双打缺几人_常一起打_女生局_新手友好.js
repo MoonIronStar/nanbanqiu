@@ -97,11 +97,6 @@ function venDefaults(){const often={};GAMES.forEach(g=>{if(PARTS.some(p=>p.game_
 function venChips(){const h=(ME.home_club_ids||[]).filter(v=>VEN[v]);return [...new Set([...h,...venDefaults()])].slice(0,Math.max(3,h.length))}   // 芯片：Home Club 全部 + 常去的补到 3 个
 function ngVenues(){const l=venChips();if(NG.venue_id&&!l.includes(NG.venue_id))l.push(NG.venue_id);return l.filter(v=>VEN[v])}   // 读不到的球场不画（同 myClubIds）：否则 venLabel(undefined) 让整张表单画不出来
 function ngVenueList(){return vpList('ng',NG)}
-function ngVenueListOld(){const q=NG.q.trim().toLowerCase(),shown=ngVenues(),ref=VEN[(ME.home_club_ids||[])[0]]||LOC;
-  let vs=Object.values(VEN).filter(v=>!v.custom&&!shown.includes(v.id)&&(!q||(v.name+' '+v.short+' '+v.suburb).toLowerCase().includes(q))).sort((a,b)=>km(ref,a)-km(ref,b)).slice(0,12);
-  const exact=q&&Object.values(VEN).some(v=>v.name.toLowerCase()===q||v.short.toLowerCase()===q);
-  return vs.map(v=>`<button data-ng="pickVen" data-v="${v.id}">${esc(venLabel(v))}<small>${surfTxt(v)} · ${km(ref,v).toFixed(1)} km</small></button>`).join('')
-    +(q&&!exact?`<button data-ng="customVen">使用「${esc(NG.q.trim())}」<small>自己填写的场地</small></button>`:'')||'<span class="iv-hint">没有找到，换个关键词</span>'}
 /* 「想对球友说的」：点一下加上一句最常用、最让人安心的话，再点一次去掉；也可以自己写 */
 const NOTE_Q=['场地已订好','我带新球','灯光费 AA','新手也欢迎','会提前 10 分钟到','打完有空一起吃饭'];
 const noteParts=n=>String(n||'').split(/[，,；;]\s*/).map(x=>x.trim()).filter(Boolean),noteHas=(n,q)=>noteParts(n).includes(q);
@@ -160,7 +155,6 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-ng]');if(
     case'per':f.per=+v;break;case'tm':f.t=v;break;case'dur':f.dur=+v;break;
     case'ven':f.venue_id=v;f.search=false;f.adding=null;f.q='';break;case'more':f.search=!f.search;f.adding=null;f.q='';break;
     case'pickVen':f.venue_id=v;f.q='';f.search=false;break;
-    case'customVen':{const id=customVenue(f.q);if(id){f.venue_id=id;f.q='';f.search=false}break}
     case'type':f.type=v;break;case'miss':f.miss=+v;break;
     case'lv':{const was=f.lv;f.lv=v;if(v==='custom'&&was==='any'){f.mn=Math.max(UTR_MIN,ME.ntrp-1);f.mx=Math.min(UTR_MAX,ME.ntrp+1)}ngLv();if(v==='any')f.tags.add('newbie');break}
     case'mn':f.mn=Math.min(UTR_MAX,Math.max(UTR_MIN,f.mn+(v==='+'?.5:-.5)));if(f.mn>f.mx)f.mx=f.mn;break;
@@ -227,6 +221,15 @@ function locNoFix(msg){toast(msg+(vpHere()?'，仍按「'+LOC.label+'」附近�
 function vpLocate(done){
   nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps');toast('已定位到 '+b.name+geoCoarse(acc));done(true)},
     r=>{locNoFix(geoWhy(r));done(false)})}
+// 两端共用（原 PWA / Web 各一份逐字相同，P6 纯搬迁）：setLoc / fallbackLoc / nbqLocQuiet / clubRows；requestLocation 两端只差关层函数，仍各留一份
+function setLoc(lat,lng,label,source){LOC={...LOC,lat,lng,label,source,asked:true};nbqLocSave();if(MAP.lf)MAP.lf.setView([lat,lng],12);render()}
+// 取位置失败的回退：已有真实位置（定位 / 手选 / 主 Club）就保留，只提示；还没有才回到「我的 Club 或城市中心」（11-26：以前一律覆盖，手选的位置也被盖成 CBD）
+function fallbackLoc(msg){if(vpHere()){LOC={...LOC,asked:true};nbqLocSave();toast(msg+'，仍按「'+LOC.label+'」附近排');render();return}
+  const v=ME&&myClubIds().length?VEN[myClubIds()[0]]:null;if(v){setLoc(v.lat,v.lng,v.short,'club');toast(msg+'，以 '+v.short+' 为中心')}else{setLoc(CITY.lat,CITY.lng,CITY.center,'default');toast(msg+'，以 '+CITY.center+' 为中心')}}
+/* 已授权过位置才在后台悄悄更新；没授权不弹任何提示（iPhone 桌面 App 每次启动都弹的根源） */
+function nbqLocQuiet(){try{if(LOC.source!=='gps'||!navigator.permissions||!navigator.geolocation)return;navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state!=='granted')return;nbqGeoFix((lat,lng,b)=>setLoc(lat,lng,b.name,'gps'),()=>{})}).catch(()=>{})}catch(e){}}
+setTimeout(nbqLocQuiet,1500);
+function clubRows(){const q=CLQ.trim(),vs=q?venQuery(Object.values(VEN).filter(v=>!(NBQ_NET&&v.custom)),q,{limit:60}).map(h=>h.v):Object.values(VEN).filter(v=>!(NBQ_NET&&v.custom)).sort((a,b)=>CLUB_COLL.compare(a.name,b.name));if(q&&!vs.length)return '<div class="vp-none">未搜到球场，换一个试试</div>';return vs.map(v=>{const i=CL.indexOf(v.id);return `<button class="cp${i>=0?' on':''}" data-cl="${v.id}"><span class="v"><b>${esc(v.name)}</b><small>${esc(v.suburb)} · ${surfTxt(v)}</small></span>${i===0?'<span class="cpm on" title="主 Club"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.3 6.9 19l1.1-5.6-4.2-3.9 5.7-.7z" fill="currentColor"/></svg>主 Club</span>':i>0?`<span class="cpm" data-clmain="${v.id}" title="设为主 Club"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.3 6.9 19l1.1-5.6-4.2-3.9 5.7-.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>`:''}<span class="ck"><svg><use href="#i-check"/></svg></span></button>`}).join('')}
 function vpList(a,f,theirs=[]){const noAdd=NBQ_NET&&a==='ng',q=(f.q||'').trim().toLowerCase(),pool=Object.values(VEN).filter(v=>!v.custom||(v.owner===ME.id&&!noAdd));   // 真实模式的发球局：自己添加的球场只在本机、发不了球局（服务器没有提交球场的接口），所以不放进列表、也不给添加入口（12-01 真机）
   // 每一行只显示两样：左边球场名，右边所在的区
   const row=v=>`<button class="vp-row${f.venue_id===v.id&&!f.search?' on':''}" data-${a}="pickVen" data-v="${v.id}"><span class="vp-t"><b>${esc(venLabel(v))}</b></span><em>${esc(v.suburb)}${vpKm(v)==null?'':' · '+vpFmt(vpKm(v))}</em></button>`;
