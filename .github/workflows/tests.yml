@@ -318,6 +318,31 @@ jobs:
           echo "分片结果：$R"
           [ "$R" = success ] || { echo "::error title=浏览器测试::有分片没通过（$R），看上面各个 test (i/n) 任务的注解"; exit 1; }
 
+  red-alert:             # 12-01（#964）：定时完整测试红了没人看（11-25、11-29 两次红都没被发现，快照悄悄过期）→ 红了就在固定标题的 Issue 留言（没有就新开）。只有 schedule 触发；不检出、不跑任何测试 / PR 代码，只带 issues: write
+    needs: test
+    if: ${{ always() && github.event_name == 'schedule' && needs.test.result == 'failure' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read          # 查哪几个分片红了
+      issues: write          # 开 / 续 Issue
+    steps:
+      - name: 开或续「定时完整测试红了」Issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          title="定时完整测试（full）红了：需要有人看"
+          failed=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '[.jobs[]|select(.conclusion=="failure")|.name]|join("、")' || echo "（没查到）")
+          url="https://github.com/$REPO/actions/runs/$RUN_ID"
+          body=$(printf '定时完整测试红了（main %s）。\n\n- 运行：%s\n- 红的任务：%s\n- 具体哪几项测试：打开运行页，各 test (i/n) 任务的注解里有「项目名: 原因」。\n\n**先查再改**：本机 `node tests/run_all.mjs --only=<套件> --grep=<项目名>` 复现；快照类先逐行核对差异确实来自某个有意的提交，再 `--update-snapshots`，不要直接更新。\n\n（自动消息：只有定时触发的完整测试红了才发；同一个 Issue 继续留言，修好后关掉即可，下次红了会新开。）' "${SHA:0:7}" "$url" "$failed")
+          num=$(gh api "repos/$REPO/issues?state=open&per_page=100" --jq "[.[]|select(.pull_request==null and .title==\"$title\")][0].number // empty")
+          if [ -n "$num" ]; then gh api "repos/$REPO/issues/$num/comments" -f body="$body" --silent; else gh api "repos/$REPO/issues" -f title="$title" -f body="$body" --silent; fi
+
   baseline-commit:       # 11-11（#178）：重拍的基准提交回触发分支。只有它带 contents: write，且不运行任何测试 / PR 代码，只搬运截图
     needs: shard
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.mode == 'visual-baseline' && needs.shard.result == 'success' }}   # 11-13：不写状态函数时隐含 success()，gate / reuse 被跳过（#222 起）就连带跳过本任务，重拍的基准推不回分支；!cancelled() 只看 shard
