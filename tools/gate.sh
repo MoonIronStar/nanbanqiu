@@ -7,9 +7,13 @@ R=$(node "$(dirname "$0")/lib/repo.mjs")
 REF="${1:-HEAD}"
 SHA=$(git rev-parse --verify -q "$REF^{commit}") || { git fetch -q origin main 2>/dev/null; SHA=$(git rev-parse --verify -q "$REF^{commit}"); } ||
   { echo "❌ 认不出提交 $REF（先 git fetch 或核对提交号；认不出 = 没过）"; exit 1; }
-# 这个提交改了哪些文件。合并提交和第一父提交比：diff-tree 对合并提交默认没有输出，会被当成「没改东西」
+# 这个提交改了哪些文件。合并提交不能用 diff-tree（对合并提交默认没有输出，会被当成「没改东西」）。
+# 已在 main 上的合并提交（PR 合并）和第一父提交比；还没进 main 的分支尖（sync_main 把 main 合进来的）要和 main 的分叉点比——
+# 对 ^1 比会把 main 上已测过的改动算成这个分支的（只改文档的分支误报 ❌），还会漏掉分支自己被合并盖住的改动（12-01）。
 changed() {
-  if git rev-parse -q --verify "$SHA^2" >/dev/null; then git -c core.quotepath=off diff --name-only "$SHA^1" "$SHA"
+  if git rev-parse -q --verify "$SHA^2" >/dev/null; then
+    local B=; git merge-base --is-ancestor "$SHA" origin/main 2>/dev/null || B=$(git merge-base "$SHA" origin/main 2>/dev/null)
+    git -c core.quotepath=off diff --name-only "${B:-$SHA^1}" "$SHA"
   else git -c core.quotepath=off diff-tree --no-commit-id --name-only -r --root "$SHA"; fi 2>/dev/null
 }
 ok=0
