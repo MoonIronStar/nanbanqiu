@@ -33,7 +33,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       T(tag('座位总数 = 容量'), r.n === r.cap, [r.n, r.cap]);
       T(tag('第一个座位是「我」，只有一个'), r.meTxt === '我' && r.meCount === 1, [r.meTxt, r.meCount]);
       T(tag('「我」是深绿底白字，不是透明'), r.meBg !== 'rgba(0, 0, 0, 0)' && r.meBg !== 'rgb(255, 255, 255)' && r.meFg === 'rgb(255, 255, 255)', [r.meBg, r.meFg]);
-      T(tag('「我」约是圆点的 2 倍，且在同一条中线上'), r.dotW > 0 && Math.abs(r.meW / r.dotW - 2) < .2 && (r.dotMid == null || Math.abs(r.meMid - r.dotMid) <= 1), [r.meW, r.dotW, r.meMid, r.dotMid]);
+      T(tag('「我」是圆点的倍数（网页端 2 倍；手机端 12/8 = 1.5 倍，12-02 定稿），且在同一条中线上'), r.dotW > 0 && Math.abs(r.meW / r.dotW - (W ? 2 : 1.5)) < .1 && (r.dotMid == null || Math.abs(r.meMid - r.dotMid) <= 1), [r.meW, r.dotW, r.meMid, r.dotMid]);
       T(tag('已满 / 已结束 / 进行中的局里，「我」仍是深绿底（不被灰点规则盖掉）'), r.dimBg.full === r.meBg && r.dimBg.past === r.meBg, [r.dimBg, r.meBg]);
       T(tag('灰色行（已满 / 没排上 / 已结束）里空心圈也变淡，不再暗示还有位置'), !r.holDim || r.holDim[0] !== r.holDim[1], r.holDim);
       T(tag('我的局整行不再是绿底'), r.rowBg !== 'rgb(23, 107, 77)', r.rowBg);
@@ -62,10 +62,31 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       T(tag('时间栏：所有行同宽，没有底色，右对齐（时间和时长的右边缘在同一条竖线上）'), !q.none && q.tile.length > 0 && q.tile.every(t => t.w === q.tile[0].w && t.bg === 'rgba(0, 0, 0, 0)' && t.ta === 'right' && t.dr <= 1), q.tile);
       T(tag('基线对齐：时间与场馆名、时长与副信息各在同一条基线上（差 ≤ 1px）'), !q.none && q.tile.length > 0 && q.tile.every(t => t.b1 <= 1 && t.b2 <= 1), q.tile);
       T(tag('第二行三个字（时长 / 玩法 · UTR / 缺N）在同一条基线上（差 ≤ 1px）'), !q.none && q.l2.length > 0 && q.l2.every(r => r.spread <= 1), q.l2);
-      T(tag('第二行三个字同字号同字重（13px / 400），不用加粗做强调'), !q.none && q.l2.length > 0 && q.l2.every(r => r.fs.length === 1 && r.fs[0] === '13px' && r.fw.length === 1 && r.fw[0] === '400'), q.l2);
+      T(tag('第二行三个字同字重 400、不加粗；时长 12px，玩法 · UTR 与状态字 13px（12-02 所有者定稿：时长改 12px）'), !q.none && q.l2.length > 0 && q.l2.every(r => r.fs.slice().sort().join() === '12px,13px' && r.fw.length === 1 && r.fw[0] === '400'), q.l2);
       T(tag('座位和状态字右边缘在同一条竖线上；座位与场馆名同一行中线'), !q.none && q.l2.length > 0 && q.l2.every(r => r.rr <= 1 && r.l1 <= 2), q.l2);
       T(tag('时长（1.5 小时）不换行'), !q.none && q.wrap.length === 0, q.wrap);
       T(tag('场馆名在 390 宽下不被截成「…」'), !q.none && q.trunc.length === 0, q.trunc);
+      {   // 12-02 Issue #971 PR1：座位点缩小、「我」圆 12px 且字用 scale 缩小不溢出、时长「1.5小时」、三栏间距
+        const z = await pg.evaluate(() => {
+          const l = document.querySelector('.glist'), cs = e => getComputedStyle(e), rc = e => e.getBoundingClientRect();
+          const mine = [...l.querySelectorAll('.gr')].find(x => x.querySelector('.dots i.me')); if (!mine) return { none: 1 };
+          const me = mine.querySelector('.dots i.me'), inner = me.firstElementChild, dots = mine.querySelector('.dots'), plain = dots.querySelector('i:not(.me):not(.o)') || dots.querySelector('i:not(.me)');
+          const hol = l.querySelector('.dots i.o'), mr = rc(me), ir = inner ? rc(inner) : null;
+          const row = mine, t = row.querySelector('.gr-t'), tb = t.querySelector('b'), ts = t.querySelector(':scope > span:not(.lt)'), m = row.querySelector('.gr-m'), rs = cs(row);
+          const nowrap = ts ? cs(ts).whiteSpace : null;
+          return { meW: mr.width, meH: mr.height, meOv: cs(me).overflow, meScroll: [me.scrollWidth, me.clientWidth], innerFs: inner ? cs(inner).fontSize : null, innerTf: inner ? cs(inner).transform : null,
+            innerBox: ir && [ir.left - mr.left, mr.right - ir.right, ir.top - mr.top, mr.bottom - ir.bottom].map(v => Math.round(v * 10) / 10), innerGlyphW: ir && ir.width,
+            dotW: plain ? rc(plain).width : null, gap: cs(dots).columnGap, holBorder: (() => { for (const ss of document.styleSheets) { let rs; try { rs = ss.cssRules } catch (_) { continue } for (const r of rs) if (r.selectorText && /\.glist \.dots i\.o(,|$)/.test(r.selectorText) && r.style.borderWidth) return r.style.borderWidth } return null })(),
+            durTxt: ts && ts.textContent, durFs: ts && cs(ts).fontSize, nowrap, durR: ts && rc(ts).right, timeR: rc(tb).right, durL: ts && rc(ts).left, timeL: rc(tb).left, durW: ts && rc(ts).width, timeW: rc(tb).width,
+            padL: rs.paddingLeft, padR: rs.paddingRight, rowGap: rs.columnGap, tm: rc(t).right, mL: rc(m).left, rightEdge: rc(dots).right, rowRight: rc(row).right - parseFloat(rs.paddingRight), rFlex: cs(row.querySelector('.gr-r')).flexGrow + ' ' + cs(row.querySelector('.gr-r')).flexShrink };
+        });
+        T(tag('座位点 8px、间距 4px、空位描边 1.25px'), !z.none && Math.abs(z.dotW - 8) < .1 && z.gap === '4px' && z.holBorder === '1.25px', z);
+        T(tag('「我」圆 12px（普通点的 1.5 倍），裁切 overflow:hidden'), !z.none && Math.abs(z.meW - 12) < .1 && Math.abs(z.meH - 12) < .1 && z.meOv === 'hidden', z);
+        T(tag('「我」字：12px 渲染 + scale(.54)，视觉约 6.5px，不溢出圆（四边都留白、scrollWidth 不超）'), !z.none && z.innerFs === '12px' && z.innerTf !== 'none' && Math.abs(z.innerGlyphW - 6.5) < 1 && z.innerBox.every(v => v >= -.01) && z.meScroll[0] <= z.meScroll[1] + 1, z);
+        T(tag('时长「1.5小时」：去空格、12px、不换行'), !z.none && /^[\d.]+小时$/.test(z.durTxt || '') && z.durFs === '12px' && z.nowrap === 'nowrap', z);
+        T(tag('时间与时长右边缘对齐（≤1px），宽度相差 ≤ 8px（左边缘随之基本对齐；PingFang 真机再量）'), !z.none && Math.abs(z.durR - z.timeR) <= 1 && Math.abs(z.durW - z.timeW) <= 8, z);
+        T(tag('三栏间距：时间栏→球场栏 22px；卡片左右内边距 18px；座位列靠右贴内边距'), !z.none && z.rowGap === '22px' && z.padL === '18px' && z.padR === '18px' && Math.abs(z.rightEdge - z.rowRight) <= 1, z);
+      }
     }
     {   // 待确认：淡绿，不是琥珀（12-01 所有者要求）；状态字两端都没有胶囊底色
       const pq = await pg.evaluate(([SEL]) => {
@@ -120,7 +141,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       T(tag('令牌 --card = #FAFBFA'), ln.card === '#FAFBFA', ln);
       if (W) T(tag('网页端球局卡片用 --card 底色'), !ln.none && ln.bg === 'rgb(250, 251, 250)', ln);
       else {
-        T(tag('分割线两头对称缩进 16，行左右内边距相等（线的终点正好落在座位 / 状态字右边缘）'), !ln.none && ln.L === 16 && ln.R === 16 && ln.padL === 16 && ln.padR === 16 && ln.tagRight === ln.R, ln);
+        T(tag('分割线两头对称缩进 18（12-02 由 16 改 18），行左右内边距相等（线的终点正好落在座位 / 状态字右边缘）'), !ln.none && ln.L === 18 && ln.R === 18 && ln.padL === 18 && ln.padR === 18 && ln.tagRight === ln.R, ln);
         T(tag('分割线 1px，用 --line2（#EFF1EF）；容器有 1px --line 描边'), !ln.none && ln.lineH === '1px' && ln.lineBg === 'rgb(239, 241, 239)' && ln.border === 1 && ln.borderColor === 'rgb(229, 232, 229)', ln);
       }
     }

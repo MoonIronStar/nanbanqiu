@@ -28,7 +28,7 @@ function grState(c){const r=grState0(c);if(!c.past&&c.start<=NOW){const j=c.late
 function grState0(c){const st=stateOf(c);return {st,cls:st==='host'||st==='approved'?'mine':st==='pending'||st==='held'||st==='invited'?'pending':st==='full'||st==='rejected'?'full':st==='past'?'past':c.spots===1?'hot':'',
   tag:listSeatTag(c,st)||(st==='held'?'保留中':st==='invited'?'受邀':st==='pending'?'待确认':st==='full'?'已满':st==='rejected'?'没排上':st==='past'?'已结束':`缺${c.spots}`)}}
 function grHTML(c,row){const{cls,tag}=grState(c);
-  return `<button class="gr ${cls}${row?' row':''}" data-open="${c.id}"><div class="gr-t"><b class="num">${hm(c.start)}</b>${lt(c.start)}${row?'':`<span>${c.duration_min/60} 小时</span>`}</div>
+  return `<button class="gr ${cls}${row?' row':''}" data-open="${c.id}"><div class="gr-t"><b class="num">${hm(c.start)}</b>${lt(c.start)}${row?'':`<span>${c.duration_min/60}小时</span>`}</div>
     <div class="gr-m"><b>${esc(c.v.short)}</b>${row?'':`<span>${TYPE[c.game_type]} · UTR ${lvl(c)}</span>`}</div>
     <div class="gr-r">${row?'':`<span class="dots">${listSeats(c)}</span>`}<span class="tagx">${tag}</span></div></button>`}
 function rank(c){const{st}=grState(c);const tier=st==='host'||st==='approved'?0:st==='pending'?1:st==='open'?2:3;const paceMiss=F.tags&&['match','relax'].some(t=>F.tags.has(t))&&!(c.tags||[]).some(t=>F.tags.has(t))?300:0;const fit=ME?Math.abs((c.ntrp_min+c.ntrp_max)/2-ME.ntrp):0;return tier*1000+paceMiss+fit*40+c.dist}
