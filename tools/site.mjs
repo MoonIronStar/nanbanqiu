@@ -97,6 +97,18 @@ export function ideaLines() {
   } catch { return [] }
 }
 export function posterStatus() { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'marketing', 'status.json'), 'utf8')) } catch { return {} } }
+// 元素库：marketing/elements/README.md 的表（el.py 同读）；预览图：svg / webp 元素用本身；其余用 elements/<编号>.webp，或整组样张 elements/<字母>-*.webp
+export function elementItems() {
+  try {
+    const dir = path.join(ROOT, 'marketing', 'elements'), sheets = fs.readdirSync(dir).filter(f => f.endsWith('.webp'));
+    return [...fs.readFileSync(path.join(dir, 'README.md'), 'utf8').matchAll(/^\| \*\*([A-Z]-\d\d(?:-v\d+)?)\*\* \| (.+?) \| `(.+?)` \| (.+?) \| .+? \|$/gm)].map(([, id, name, ref, rule]) => {
+      const sheet = sheets.includes(`${id}.webp`) ? `${id}.webp` : sheets.find(f => f.startsWith(id[0] + '-') && !/^[A-Z]-\d\d/.test(f));
+      const from = /\.(svg|webp)$/.test(ref) ? `marketing/${ref}` : sheet && `marketing/elements/${sheet}`;
+      return { id, name, ref, rule: rule.replace(/`/g, ''), from, img: from ? `materials/elements/${id}${path.extname(from)}` : '' };
+    });
+  } catch { return [] }
+}
+for (const e of elementItems()) if (e.img) FILES[e.img] = e.from;
 // 代码里最新的数据库迁移（文件名去掉 .sql）；线上库执行到的版本要等于它（/api/version 的 schema.latest）
 export function migrations() { try { return fs.readdirSync(path.join(ROOT, 'server', 'migrations')).filter(f => f.endsWith('.sql') && !f.startsWith('_')).sort().map(f => f.replace(/\.sql$/, '')) } catch { return [] } }
 export const latestMigration = () => migrations().pop() || null;
@@ -157,7 +169,7 @@ a small{color:var(--mut);font-weight:400}a:hover{border-color:var(--g)}
 </main></body></html>
 `;
 }
-export function materialsHTML(list, sha, when, icons = iconItems(), status = posterStatus(), assets = assetItems(), ideas = ideaLines(), topics = topicItems()) {
+export function materialsHTML(list, sha, when, icons = iconItems(), status = posterStatus(), assets = assetItems(), ideas = ideaLines(), topics = topicItems(), elements = elementItems()) {
   const data = [...list.map(p => ({ id: p.id, f: posterName(p), st: status[p.id] || '', size: p.size, title: p.title, lines: p.lines, style: p.style, tone: p.tone, demo: !!p.demo, concept: p.concept, use: p.use })), ...icons.map(p => ({ ...p, size: '1:1' })), ...topics.map(({ from, thFrom, ...p }) => p)];
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
   return `<!doctype html>
@@ -179,6 +191,7 @@ h1{margin:0 0 4px;font-size:22px;color:var(--g)}.note{margin:0 0 14px;color:var(
 .card img{width:100%;height:100%;object-fit:cover;display:block}
 .alist{display:grid;gap:10px;padding-bottom:40px}.ai{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}.ai b{font-size:14px}.ai .k,.ai .u{margin-left:8px;font-size:11px;color:var(--mut);background:var(--bg);border-radius:999px;padding:1px 8px}.ai .u{color:var(--g)}.ai p{margin:6px 0 0;font-size:13px}.ai code{display:block;margin-top:6px;font-size:11px;color:var(--mut);word-break:break-all}[hidden]{display:none!important}
 .card .bd.st{right:auto;left:8px;background:rgba(11,59,42,.88);color:#C6EA3D}.card .im.ic{background:#fff}.card .bd{position:absolute;right:8px;top:8px;background:rgba(255,255,255,.92);color:#8A5A00;font-size:11px;border-radius:999px;padding:1px 8px}
+#elements img{display:block;width:100%;max-height:220px;object-fit:contain;background:#0B3B2A;border-radius:10px;padding:14px;margin-top:8px}#elements button{margin-top:8px;border:1px solid var(--g);background:#fff;color:var(--g);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
 .card b{display:block;margin-top:8px;font-size:14px}.card small{color:var(--mut);font-size:12px}
 #lb{position:fixed;inset:0;z-index:10;background:rgba(8,18,14,.96);color:#fff;display:none;flex-direction:column}
 #lb.on{display:flex}#lb .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px 12px 4px}
@@ -191,10 +204,11 @@ h1{margin:0 0 4px;font-size:22px;color:var(--g)}.note{margin:0 0 14px;color:var(
 </style></head><body>
 <header><a class="back" href="index.html">← 预览首页</a><h1>宣传物料与素材索引</h1>
 <p class="note">${list.length} 张海报 + ${icons.length} 个空状态图标${topics.length ? ` + ${topics.length} 张专题设计` : ''} · 按标签筛选 · 点开看大图，长按或「保存大图」存到手机 · 带「示意」的海报里，时间、人数、位置只是排版示例${sha ? ` · 提交 ${esc(sha)}` : ''}${when ? ` · ${esc(when)}` : ''}</p>
-<div class="chips tabs" id="tabs"><button type="button" aria-pressed="true" data-t="g">素材</button><button type="button" aria-pressed="false" data-t="t">专题 ${topics.length}</button><button type="button" aria-pressed="false" data-t="a">资产库 ${assets.length}</button><button type="button" aria-pressed="false" data-t="i">待做方向</button></div>
+<div class="chips tabs" id="tabs"><button type="button" aria-pressed="true" data-t="g">素材</button><button type="button" aria-pressed="false" data-t="t">专题 ${topics.length}</button><button type="button" aria-pressed="false" data-t="a">资产库 ${assets.length}</button><button type="button" aria-pressed="false" data-t="e">元素库 ${elements.length}</button><button type="button" aria-pressed="false" data-t="i">待做方向</button></div>
 <div class="chips" id="chips"></div></header>
 <main><div class="grid" id="grid"></div>
 <section id="assets" hidden><p class="note">做新海报时直接引用这些图层（配置里写 a='名字'）；定稿即冻结，要改另起 _v2。「用过」= 被几张现有海报引用。</p><div class="alist">${assets.map(a => `<div class="ai"><b>${esc(a.name)}</b><span class="k">${esc(a.kind)}</span><span class="u">${a.uses ? '用过 ' + a.uses + ' 张' : '未被海报用过'}</span><p>${esc(a.doc || '（无说明）')}</p><code>${esc(a.args)}</code></div>`).join('')}</div></section>
+<section id="elements" hidden><p class="note">点图看大图；点「复制指令」，把那句话发给 AI，补上海报编号和要改什么即可。</p><div class="alist">${elements.map(e => `<div class="ai"><b>${esc(e.id)} ${esc(e.name)}</b>${e.img ? `<a href="${esc(e.img)}" target="_blank"><img src="${esc(e.img)}" alt="${esc(e.name)}" loading="lazy"></a>` : ''}<p>${esc(e.rule)}</p><code>${esc(e.ref)}</code><button type="button" data-say="${esc(`海报：<编号> ｜ 元素：${e.id} ${e.name}（位置、大小）｜ 改什么：… ｜ 出什么：小红书高清`)}">复制指令</button></div>`).join('')}</div></section>
 <section id="ideas" hidden><p class="note">还没做、可以挑着做的方向（来自 品味手册 §八）。</p><div class="alist">${ideas.map(l => `<div class="ai"><p>${esc(l.replace(/^- /, '')).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p></div>`).join('')}</div></section></main>
 <div id="lb" role="dialog" aria-modal="true" aria-label="海报大图"><div class="stage"><img id="lbimg" alt=""></div>
 <div class="info"><h2 id="lbt"></h2><p id="lbl"></p><p id="lbc"></p><p id="lbu"></p><p class="dm" id="lbd"></p></div>
@@ -219,7 +233,8 @@ $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('close').onclick=
 addEventListener('keydown',e=>{if(!$('lb').classList.contains('on'))return;if(e.key==='Escape')shut();if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
 let x0=null;$('lb').addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});$('lb').addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>60)step(dx<0?1:-1)});
 function fromHash(){const h=location.hash.match(/^#(\\d+)$/);if(!h)return;const q=D.find(p=>p.id===+h[1]);if(q&&q.topic){if(mode!=='t')$('tabs').querySelector('[data-t=t]').click();flt=q.topic;chipsFor(topics);draw()}open(+h[1])}
-$('tabs').onclick=e=>{const t=e.target.dataset&&e.target.dataset.t;if(!t)return;[...$('tabs').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));if(t==='g'||t==='t'){mode=t;flt=t==='t'?topics[0]||'':'全部';chipsFor(t==='t'?topics:['全部',...[...new Set(P.flatMap(p=>[p.tone,...p.style]))]]);draw()}$('chips').hidden=$('grid').hidden=t!=='g'&&t!=='t';$('assets').hidden=t!=='a';$('ideas').hidden=t!=='i'};
+$('tabs').onclick=e=>{const t=e.target.dataset&&e.target.dataset.t;if(!t)return;[...$('tabs').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));if(t==='g'||t==='t'){mode=t;flt=t==='t'?topics[0]||'':'全部';chipsFor(t==='t'?topics:['全部',...[...new Set(P.flatMap(p=>[p.tone,...p.style]))]]);draw()}$('chips').hidden=$('grid').hidden=t!=='g'&&t!=='t';$('assets').hidden=t!=='a';$('elements').hidden=t!=='e';$('ideas').hidden=t!=='i'};
+$('elements').onclick=e=>{const b=e.target.closest('button[data-say]');if(!b)return;const s=b.dataset.say;(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(()=>{b.textContent='已复制'},()=>{b.textContent=s});setTimeout(()=>{if(b.textContent==='已复制')b.textContent='复制指令'},1500)};
 draw();fromHash();addEventListener('hashchange',fromHash);
 </script></body></html>
 `;
