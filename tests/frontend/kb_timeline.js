@@ -1,0 +1,60 @@
+// Issue #951 P0：键盘逐帧时间线记录器（src/pwa/script/0286）+ iOS 键盘保真替身（tests/lib/ios_kb_model.js）。只测量，不改行为。
+// ① 逐条验证替身的真实性清单（用例名里的 [id] 被 tests/unit/ios_kb_model 守着）；② 在当前代码（kbmode=js）上跑出基线数字（"测量：" 行，不设阈值，P1/P2 对照用）。
+// 替身未覆盖：真滚动 / 真键盘动画 / 微信 WKWebView（只有真机）；Chromium 聚焦不会平移页面。
+const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path'); const { iosKbInit } = require('../lib/ios_kb_model.js');
+const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 400))) };
+const OPEN = `Object.assign(RK,{i:0,mode:'add',brand:null,ser:null,q:'',other:'',view:'brand',touched:false,keepNick:null,curKey:null});rkRender()`;
+async function run(b, opts, tag) {
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await ctx.addInitScript(iosKbInit(opts));
+  const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
+  await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+  await pg.goto('https://nanbanqiu.test/?dbg'); await pg.waitForTimeout(700); await pg.evaluate(() => { setWho('jason', true) }); await pg.waitForTimeout(500);
+  await pg.evaluate(j => (0, eval)(j), OPEN); await pg.waitForTimeout(500);
+  const E = f => pg.evaluate(f), W = ms => pg.waitForTimeout(ms);
+  const vvNow = () => E(() => ({ h: visualViewport.height, top: visualViewport.offsetTop, n: __iosKb.log.length }));
+  const base = await vvNow();
+  await E(() => document.getElementById('rkQ').focus()); await W(100); const at100 = await vvNow(); await W(450); const after = await vvNow();
+  await W(1900); const open = await E(() => { const r = NBQ_KBTL.log.filter(x => x.ev === 'focusin').pop(); return r && { sum: r.sum, n: r.frames.length, act: r.act, env: r.env, mode: r.mode } });
+  return { ctx, pg, E, W, vvNow, base, at100, after, open, errs, tag };
+}
+(async () => {
+  const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium' });
+  // ---- 标签页：晚到 + 离散 + 平移 + 地址栏不计入 ----
+  let r = await run(b, { kind: 'tab', barH: 50 }, 'tab'); let { E, W } = r;
+  T('[late] 标签页：聚焦后 100ms vv 还没变（晚到）', r.at100.h === r.base.h && r.at100.n === 0, [r.base, r.at100]);
+  T('[late] 标签页：动画结束后才更新', r.after.h !== r.base.h, r.after);
+  T('[discrete] 开键盘只更新一次，不是逐帧', r.after.n === 1, r.after);
+  T('[pan] 开键盘后 offsetTop = 平移 18', r.after.top === 18, r.after);
+  T('[bar] vv.height = 844 - 336 - 50（地址栏不计入）', r.after.h === 844 - 336 - 50, r.after);
+  T('记录器：聚焦后录到 2 秒的逐帧（≥60 帧）、活动元素 = INPUT#rkQ、环境 = safari-tab', r.open && r.open.n >= 60 && r.open.act === 'INPUT#rkQ' && r.open.env === 'safari-tab' && r.open.mode === 'js', r.open);
+  T('记录器：摘要字段齐全且都是有限数', r.open && ['maxStep', 'reversals', 'grayVV', 'grayIdle', 'settleMs'].every(k => Number.isFinite(r.open.sum[k])), r.open);
+  console.log('测量：标签页 聚焦', JSON.stringify(r.open.sum));
+  // [noblur]：不经任何 focus 事件把键盘收掉（点空白 / 输入框被移除）——记录器仍要在下一次聚焦 / 失焦时才开录，替身自己要能收
+  await E(() => { document.getElementById('rkQ').remove(); __iosKb.close() }); await W(450); const gone = await r.vvNow();
+  T('[noblur] 元素被移除、无 focusout，替身仍能收键盘（vv 回到 844、偏移归零）', gone.h === 844 && gone.top === 0, gone);
+  await r.ctx.close();
+  // ---- 标签页：先聚焦、再失焦（走 focusout），测收起侧；并记基线 ----
+  r = await run(b, { kind: 'tab' }, 'tab2'); ({ E, W } = r);
+  await E(() => document.activeElement.blur()); await W(2400);
+  const out = await E(() => { const x = NBQ_KBTL.log.filter(x => x.ev === 'focusout').pop(); return x && { sum: x.sum, n: x.frames.length } });
+  T('记录器：失焦后也录 2 秒并出摘要', out && out.n >= 60 && !!out.sum, out);
+  console.log('测量：标签页 失焦', JSON.stringify(out && out.sum));
+  await r.ctx.close();
+  // ---- 切换输入框：键盘不收 ----
+  r = await run(b, { kind: 'tab' }, 'sw'); ({ E, W } = r);
+  const sw = await E(async () => { const i = document.querySelector('#sheet input, #sheet textarea'); const j = document.createElement('input'); j.id = 'x2'; j.style.cssText = 'position:absolute;top:0;left:0;opacity:.01'; document.body.appendChild(j); j.focus(); await new Promise(x => setTimeout(x, 200)); return { open: __iosKb.S.open, n: __iosKb.log.length, same: i !== j } });
+  T('[switch] 输入框之间切换：键盘不收、不多出一次更新', sw.open && sw.n === 1, sw);
+  await r.ctx.close();
+  // ---- 主屏：当刻更新；stick：收起后偏移不归零 ----
+  r = await run(b, { kind: 'standalone', stick: true }, 'sa'); ({ E, W } = r);
+  T('[late] 主屏：聚焦后 100ms 内已更新', r.at100.h !== r.base.h, [r.base, r.at100]);
+  await E(() => document.activeElement.blur()); await W(2400);
+  const st = await E(() => ({ top: visualViewport.offsetTop, h: visualViewport.height, rec: NBQ_KBTL.log.filter(x => x.ev === 'focusout').pop().sum }));
+  T('[stick] 收起后 vv.height 回到 844 但 offsetTop 仍 = 18，摘要 endVvTop = 18', st.h === 844 && st.top === 18 && st.rec.endVvTop === 18, st);
+  console.log('测量：主屏+stick 失焦', JSON.stringify(st.rec));
+  T('页面没有报错', r.errs.length === 0, r.errs);
+  await r.ctx.close(); await b.close();
+  console.log(`kb_timeline: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
+})();
