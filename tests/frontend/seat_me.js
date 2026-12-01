@@ -108,6 +108,18 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       T(tag('申请中：第一个座位是「我」（仅一个），座位总数仍 = 容量，占一个空位'), !pd.none && !pd.missing && pd.first && pd.meN === 1 && pd.txt === '我' && pd.n === pd.cap, pd);
       T(tag('申请中的「我」是浅绿底（不是深绿）、深绿字，状态字「待确认」'), !pd.none && !pd.missing && rgb(pd.bg).length === 3 && rgb(pd.bg).reduce((a, b) => a + b) > 600 && rgb(pd.bg)[1] > rgb(pd.bg)[0] && rgb(pd.fg)[1] > rgb(pd.fg)[0] && rgb(pd.fg).reduce((a, b) => a + b) < 400 && pd.tag === '待确认', pd);
     }
+    {   // 详情页「球友」一栏同步（12-01 所有者选方案 A）：「还缺 N 位」→「缺N」，申请中写「待确认」
+      const dc = await pg.evaluate(([WEBM]) => {
+        const open = id => { if (WEBM) { UI.sel = id; render() } else { closeDetail && closeDetail(); openDetail(id) } };
+        const chip = () => { const e = document.querySelector('.pp-h span'); return e ? e.textContent : null };
+        const L = api.list().filter(c => !c.past && !c.isHost && !c.mine && c.spots > 0); if (!L.length) return { none: 1 };
+        const c = L[0]; open(c.id); const a = chip();
+        const og = api.get; api.get = i => { const x = og.call(api, i); return x && x.id === c.id ? { ...x, mine: 'pending', isHost: false } : x }; open(c.id); const p = chip(); api.get = og;
+        return { a, p, spots: c.spots };
+      }, [W]);
+      T(tag('详情页球友一栏：没加入时写「缺N」，不再是「还缺 N 位」'), !dc.none && dc.a === '缺' + dc.spots, dc);
+      T(tag('详情页球友一栏：申请中写「待确认」'), !dc.none && dc.p === '待确认', dc);
+    }
     T(tag('无页面报错'), errs.length === 0, errs);
     await ctx.close();
   }
