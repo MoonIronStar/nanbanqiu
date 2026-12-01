@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 纯海报 PR 的唯一检查（CI posters 任务，也可本地跑）：node marketing/check_manifest.mjs
-// 只看文件对不对得上：posters.json ↔ posters/pNN_slug.py ↔ img / thumb（尺寸按 size 预设）。和 tests/frontend/site.js 的物料项同一套规则，不装依赖、不开浏览器。
+// 只看文件对不对得上：posters.json ↔ posters/pNN_slug.py ↔ img / thumb（尺寸按 size 预设）；元素库登记表 ↔ 文件。和 tests/frontend/site.js 的物料项同一套规则，不装依赖、不开浏览器。
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const M = path.dirname(fileURLToPath(import.meta.url)), errs = [];
 const SZ = { '4:5': [1080, 1350], '3:4': [1080, 1440], '9:16': [1080, 1920], '2.35:1': [1080, 460] };   // 同 marketing/lib.py SIZES
@@ -22,5 +22,18 @@ for (const p of list) {
     if (!g || g[0] !== w || g[1] !== h) errs.push(`${rel} 应为 ${w}×${h} 的 webp，实际 ${g ? g.join('×') : '不是 webp'}`);
   }
 }
+// 元素库登记表（elements/README.md，el.py 和物料页都读它）：编号不重复、指向的文件 / 函数存在、标志与头像矢量都登记了
+const reg = fs.readFileSync(path.join(M, 'elements', 'README.md'), 'utf8');
+const rows = [...reg.matchAll(/^\| \*\*([A-Z]-\d\d(?:-v\d+)?)\*\* \| .+? \| `(.+?)` \| .+? \| .+? \|$/gm)].map(m => ({ id: m[1], ref: m[2] }));
+if (!rows.length || rows.length !== (reg.match(/^\| \*\*/gm) || []).length) errs.push('元素库：有行没读出来（要 5 栏：**编号** | 名称 | `文件或函数` | 规则 | 出处，格子里别用竖线）');
+for (const { id, ref } of rows) {
+  if (rows.filter(r => r.id === id).length > 1) errs.push(`元素库编号重复：${id}`);
+  if (ref.includes('/')) { if (!fs.existsSync(path.join(M, ref))) errs.push(`元素库 ${id}：文件不存在 ${ref}`); continue }
+  const parts = ref.split('.'), fn = parts.pop(), f = path.join(M, ...parts) + '.py';
+  if (!fs.existsSync(f) || !new RegExp(`^def ${fn}\\(`, 'm').test(fs.readFileSync(f, 'utf8'))) errs.push(`元素库 ${id}：找不到函数 ${ref}`);
+}
+const shots = fs.readdirSync(path.join(M, 'elements'));
+for (const { id, ref } of rows) if (!/\.(svg|webp)$/.test(ref) && !shots.some(f => f === `${id}.webp` || (f.startsWith(id[0] + '-') && f.endsWith('.webp') && !/^[A-Z]-\d\d/.test(f)))) errs.push(`元素库 ${id}：缺预览图 elements/${id}.webp`);
+for (const d of ['logos', 'avatar']) for (const f of fs.readdirSync(path.join(M, d)).filter(f => f.endsWith('.svg'))) if (!rows.some(r => r.ref === `${d}/${f}`)) errs.push(`${d}/${f} 没登记进元素库（elements/README.md 加一行）`);
 if (errs.length) { console.error(errs.map(e => '❌ ' + e).join('\n')); process.exit(1) }
-console.log(`✅ 海报文件一致：${list.length} 张`);
+console.log(`✅ 海报文件一致：${list.length} 张，元素库 ${rows.length} 个`);

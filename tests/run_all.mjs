@@ -83,6 +83,8 @@ add('static', 'static/migration_audit', ['node', path.join(DIR, 'tools/migration
 add('static', 'static/doc_budget', ['node', path.join(DIR, 'tools/doc_budget.mjs')], { pass: [/doc_budget: \d+ 份文档, 0 份超预算, 0 份缺失/], timeout: 60 });
 // 两个前台 HTML = src/ 拼出来的（R0）
 add('static', 'static/build', ['node', path.join(HERE, 'static/build.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 120 });
+// 「异步回来抢画面」守卫：等数据后自动打开画面必须走 lateBusy，用户点击发起的进豁免清单
+add('static', 'static/late_open_guard', ['node', path.join(HERE, 'static/late_open_guard.mjs'), DIR], { pass: [/late_open_guard: \d+ passed, 0 failed/], timeout: 120, env: { NBQ_CACHE: CACHE } });
 // 前台脚本的代码检查：没定义的名字、重复声明……（R0，ESLint 版本见 tests/lint/package.json）
 add('static', 'static/lint', ['node', path.join(HERE, 'static/lint.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 180, env: { NBQ_CACHE: CACHE } });
 add('static', 'static/cities_front', ['node', path.join(HERE, 'static/cities_front.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
@@ -196,6 +198,7 @@ add('frontend', 'frontend/intro', ['node', '-r', PRELOAD, path.join(HERE, 'front
 add('frontend', 'frontend/intro_motion', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/intro_motion.js')], { pass: [/intro_motion: \d+ passed, 0 failed/], timeout: 300 });   // 首页引导条运动不变式（11-19）：场景不变 / 球一直亮 / 弹跳平滑 / 灯亮不闪 / 退场球不动
 add('frontend', 'frontend/layout_tz', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/layout_tz.js')], { pass: [/layout_tz: \d+ passed, 0 failed/], timeout: 400 });   // 排版守卫：非墨尔本时区 × 窄屏，卡片文字不压住（11-09 逃逸）
 add('frontend', 'frontend/side_home', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_home.js')], { pass: [/side_home: \d+ passed, 0 failed/], timeout: 300 });   // 场边左上「场边」点一下回主页（#460 第 1 步）：详情 / 相册 / 筛选 / 发布页草稿确认 / 键盘
+add('frontend', 'frontend/seat_me', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/seat_me.js')], { pass: [/seat_me: \d+ 通过, 0 失败/], timeout: 300 });   // 球局列表座位「我」字 + 缺N 文案（12-01 方案定稿）
 add('frontend', 'frontend/side_court_pick', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_court_pick.js')], { pass: [/side_court_pick: \d+ passed, 0 failed/], timeout: 300 });   // 场边选球场接真实球场（#335 B2）：附近 + 距离、搜索、无结果、无权限、刷新后还在、键盘升起
 add('frontend', 'frontend/club_search', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/club_search.js')], { pass: [/club_search: \d+ passed, 0 failed/], timeout: 300 });   // Home Club 列表加搜索（#335 C）：仍按字母序、不显示距离
 add('frontend', 'frontend/venue_pick', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/venue_pick.js')], { pass: [/venue_pick: \d+ passed, 0 failed/], timeout: 300 });   // 通用选球场（#335 B1）：附近 + 距离、无结果、无定位权限、刷新后还在
@@ -351,7 +354,7 @@ if (LIST.some(t => t.suite === 'schema')) {
     try { execSync('npm install --no-audit --no-fund', { cwd: sd, stdio: 'inherit' }) } catch (_) { need(false, 'PGlite 安装失败（需要能访问 npm）') }
   }
 }
-if (LIST.some(t => t.id === 'static/lint')) {
+if (LIST.some(t => t.id === 'static/lint' || t.id === 'static/late_open_guard')) {
   const ld = path.join(CACHE, 'lint'), want = fs.readFileSync(path.join(HERE, 'lint', 'package.json'), 'utf8');
   const cur = fs.existsSync(path.join(ld, 'package.json')) ? fs.readFileSync(path.join(ld, 'package.json'), 'utf8') : '';
   if (!fs.existsSync(path.join(ld, 'node_modules', 'eslint')) || cur !== want) {

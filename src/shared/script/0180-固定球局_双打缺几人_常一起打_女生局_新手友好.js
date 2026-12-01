@@ -219,9 +219,10 @@ const GEO_WHY={nogeo:'无法获取位置',denied:'未获得位置权限',unavail
 const geoWhy=r=>r==='far'?'你目前不在'+CITY.zh+'附近':GEO_WHY[r]||GEO_WHY.unavailable;
 const geoCoarse=a=>a>GEO_COARSE?'（定位较粗略，约 '+Math.round(a/1000)+' km，可手动选区更准）':'';
 function locNoFix(msg){toast(msg+(vpHere()?'，仍按「'+LOC.label+'」附近排':''))}
-function vpLocate(done){const bad=m=>{toast(m);done(false)};
-  nbqGeoFix((lat,lng,b)=>{LOC={...LOC,lat,lng,label:b.name,source:'gps',asked:true};nbqLocSave();done(true)},
-    r=>bad(r==='nogeo'||r==='far'?geoWhy(r):r==='denied'?'没获得位置权限，先按「'+LOC.label+'」附近排':'暂时获取不到位置，先按「'+LOC.label+'」附近排'))}
+// 选球场里的「使用当前位置」：和 requestLocation 同一套语义（setLoc 落地 + 重绘、成功提示、粗定位提示）；失败不改 LOC，文案走 locNoFix（只有已有真实位置才写「仍按…」）。方案 11-30 P2
+function vpLocate(done){
+  nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps');toast('已定位到 '+b.name+geoCoarse(acc));done(true)},
+    r=>{locNoFix(geoWhy(r));done(false)})}
 function vpList(a,f,theirs=[]){const q=(f.q||'').trim().toLowerCase(),pool=Object.values(VEN).filter(v=>!v.custom||v.owner===ME.id);
   // 每一行只显示两样：左边球场名，右边所在的区
   const row=v=>`<button class="vp-row${f.venue_id===v.id?' on':''}" data-${a}="pickVen" data-v="${v.id}"><span class="vp-t"><b>${esc(venLabel(v))}</b></span><em>${esc(v.suburb)}${vpKm(v)==null?'':' · '+vpFmt(vpKm(v))}</em></button>`;
@@ -331,4 +332,10 @@ function softNoHTML(g,uid){const u=U(uid);
   return `<div class="softno"><div class="sn-h">婉拒 ${esc(u.name.split(' ')[0])} 的申请</div>
     <input class="sn-note" id="snNote" maxlength="30" placeholder="想对 TA 说一句？（可选）比如：下周六还有一局"><div class="sn-list">${SOFTNO.map(([k,a,b])=>`<button data-sx="softNoGo" data-g="${g}" data-u="${uid}" data-v="${k}"><b>${a}</b><small>TA 会看到：「${b}」</small></button>`).join('')}</div></div>`}
 function rejText(n){const p=PARTS.find(p=>p.game_id===n.game_id&&p.user_id===n.user_id),x=SOFTNO.find(x=>p&&x[0]===p.reason);const host=(()=>{const g=GAMES.find(g=>g.id===n.game_id);return g?U(g.host_id):null})();return (x?x[2]:'这局人已经凑齐了')+(p&&p.note?` · ${host?host.name.split(' ')[0]:'发起人'}：「${p.note}」`:'')}
-
+/* 座位（12-01 方案定稿）：我在的局（发起 / 已加入）第一个座位是深绿底「我」，申请中是浅绿底「我」（占一个空位）；别人实心圆点，保留的座位 .h，空位空心圈。总数 = 容量 */
+function listSeats(c){const id=ME&&ME.id,inN=c.appr.some(p=>p.user_id===id),pd=!inN&&c.mine==='pending',oth=c.appr.length-(inN?1:0),n=c.capacity-(inN||pd?1:0);
+  let h=inN?'<i class="me">我</i>':pd?'<i class="me p">我</i>':'';
+  for(let k=0;k<n;k++)h+=k<oth?'<i></i>':k<oth+c.hold.length?'<i class="h"></i>':'<i class="o"></i>';
+  return h}
+/* 状态字（≤3 字）：我的局不再写「我发起 / 已加入」（座位里的「我」已经说了），只写缺几个或已满；发起人有待处理申请时仍写「N 个申请」 */
+function listSeatTag(c,st){if(st==='host'&&c.pend.length)return `${c.pend.length} 个申请`;if(st==='host'||st==='approved')return c.spots>0?`缺${c.spots}`:'已满';return null}
