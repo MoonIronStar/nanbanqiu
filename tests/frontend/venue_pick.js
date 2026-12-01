@@ -28,6 +28,9 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       // 复核补：展开搜索后点左边的球场芯片 = 选定它（高亮、能通过「选一个场地」校验）；展开且没选时不能发布
       s = await pg.evaluate(() => { const v0 = (ME.home_club_ids || [])[0] || Object.keys(VEN)[0]; NG.venue_id = v0; NG.search = true; const blocked = (() => { let t = ''; const bk = window.toast; window.toast = m => { t = m }; ngPublish(); window.toast = bk; return t })(); const el = document.createElement('div'); el.innerHTML = ngFormHTML(); const b = el.querySelector('.iv-chips [data-ng="ven"]'); return { blocked, hasChip: !!b } });
       T(N + ' 展开搜索且没选：发布被拦「选一个场地吧」', s.blocked === '选一个场地吧', s);
+      // 复核补（第三轮）：发球局底部摘要也跟着高亮走，展开其他场地时不显示旧球场名
+      s = await pg.evaluate(() => { const v0 = Object.keys(VEN)[0]; NG.venue_id = v0; NG.search = true; const d = document.createElement('div'); d.innerHTML = ngFormHTML(); const t1 = (d.querySelector('.iv-kbsum span') || {}).textContent || ''; NG.search = false; d.innerHTML = ngFormHTML(); const t2 = (d.querySelector('.iv-kbsum span') || {}).textContent || ''; return { t1, t2, name: venTxt(v0) } });
+      T(N + ' 发球局摘要：展开其他场地显示「还没选场地」，收起后恢复球场名', /还没选场地/.test(s.t1) && !s.t1.includes(s.name) && s.t2.includes(s.name), s);
       // 复核补（第二轮）：「修改球局」保存也要过同一道闸门，展开其他场地且没选时不能保存
       s = await pg.evaluate(() => { const v0 = Object.keys(VEN)[0]; NG.venue_id = v0; NG.search = true; NG.edit = 'x'; const bak = api.get; api.get = () => ({}); let t = ''; const bt = window.toast; window.toast = m => { t = m }; try { geSave() } catch (e) { t = 'ERR ' + e.message } window.toast = bt; api.get = bak; NG.edit = null; NG.search = false; return { t } });
       T(N + ' 修改球局：展开其他场地且没选，保存被拦「选一个场地吧」', s.t === '选一个场地吧', s);
