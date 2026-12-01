@@ -9,7 +9,12 @@
   let raf=0,kb=false,hold=0,blurAt=0,poll=0,ft=0,base=Math.max(innerHeight,vv.height+vv.offsetTop),dbg=null;
   const typing=()=>{let a=document.activeElement;while(a&&a.shadowRoot&&a.shadowRoot.activeElement)a=a.shadowRoot.activeElement;return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||!!a&&a.isContentEditable};
   const reset=()=>{if(scrollX||scrollY)scrollTo(0,0)};
-  const off=()=>{if(!kb&&!d.style.transform&&!d.style.getPropertyValue('--vvh'))return;kb=false;d.classList.remove('kb');d.style.removeProperty('--vvh');d.style.transform=''};
+  const off=()=>{if(!kb&&!d.style.transform&&!d.style.getPropertyValue('--vvh'))return;
+    // 收键盘：外壳要从「缩高 + 下移 offsetTop」回到「贴满」。原来 transform 瞬间清零、高度却从缩后的值滑起 → 弹层底边先瞬间上跳 offsetTop 再滑下 = 点空白时「上下抖一下」（12-01 真机四轮）。
+    // 这里先把高度换成「当前底边」、同一帧清 transform（底边位置不变，iOS 此时的可视区已回到顶，顶边回 0 即上方不再露底），再让高度从那里滑到 100%。
+    const r=d.getBoundingClientRect();
+    if(r.top>1&&r.bottom>r.top){d.style.transition='none';d.style.setProperty('--vvh',Math.round(r.bottom)+'px');d.style.transform='';void d.offsetHeight;d.style.transition=''}
+    kb=false;d.classList.remove('kb');d.style.removeProperty('--vvh');d.style.transform=''};
   // 选球场搜索框（发球局 ngQ / 约 TA ivQ）：结果列表在输入框下面，所以输入框要居中而不是贴键盘。每次视口变化都跟着居中一次，
   // 不再等 450ms 后单独 scrollIntoView（那一跳是「先往下再往上」的最后一段，见 tests/frontend/input_stable.js）。
   const follow=()=>{if(hold<Date.now())return;   // 只在聚焦后 900ms 的键盘升起窗口内居中，之后不抢用户手动滚动（独立复核建议）
@@ -22,7 +27,8 @@
     if(!mq.matches||vv.scale>1.02){off();paint();return}              // 电脑演示 / 用户双指放大：不动
     // 高度少了一大截（有输入框在打字 120，没有则要 200）= 键盘。没有任何输入框聚焦超过 0.7s 一定没有键盘：iOS 收键盘动画比 420ms 长、
     // 最后一次 resize 又可能不来，外壳会卡在「键盘时的缩高 + 位移」= 卡片上方一大块空白（12-01 真机），所以这时不再看高度，强制恢复
-    const h=vv.height,open=typing()?base-h>120:base-h>200&&Date.now()-blurAt<700;
+    const h=vv.height,open=typing()?base-h>120:base-h>200&&Date.now()-blurAt<100;   // 失焦后只留 100ms（给「输入框之间切换」用）：iOS 键盘 ~250ms 收完但 vv 数值要等动画结束才更新，旧的 700ms 里外壳停在缩高 + 下移 = 卡片上方 / 下方露灰底（12-01 真机四轮截图 kb true typing false vvTop 157 blur 0.4s）
+    
     if(open){kb=true;d.classList.add('kb');d.style.setProperty('--vvh',h+'px');d.style.transform=vv.offsetTop?`translateY(${vv.offsetTop}px)`:''}
     else if(hold>Date.now()&&typing()){setTimeout(ask,hold-Date.now()+30)}   // 刚聚焦、键盘还没升起：保持预进入的键盘布局，别摘了又加（那是抖动）
     else{off();reset();if(!typing()){const nb=Math.max(innerHeight,h+vv.offsetTop);if(nb>=base-120)base=nb}}   // 只升不跌过一个键盘：iOS 26 键盘开着时 innerHeight 也可能缩小，不能把缩小后的值当成「正常高度」   // 没键盘：更新「正常高度」（地址栏收放也会变）

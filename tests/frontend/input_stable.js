@@ -149,6 +149,30 @@ const INIT = `(()=>{const vv=new EventTarget();Object.assign(vv,{height:${VH},wi
     T('收键盘：弹层底边最终回到整屏底部', r.to === VH, r);
     await ctx.close();
   }
+  // ⑨ 点空白收键盘（真机四轮截图：kb true typing false vvTop 157 blur 0.4s，键盘已收、外壳还停在缩高 + 下移 157px = 卡片上方 / 下方露灰底；之后清位移时底边先瞬间上跳再滑下 = 抖一下）
+  //   模拟：键盘升起后把可视区平移定在 157px（iOS 为了露出输入框），失焦后视口数值停在旧值（__stuck，数值要等动画结束才更新）
+  {
+    const ctx = await b.newContext({ viewport: { width: 390, height: VH }, hasTouch: true, isMobile: true }); await pinOldProfile(ctx); await ctx.addInitScript(INIT); await ctx.addInitScript('window.__stuck=1');
+    const pg = await ctx.newPage();
+    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.test/'); await pg.waitForTimeout(800);
+    await pg.evaluate(() => { setWho('jason', true) }); await pg.waitForTimeout(500);
+    await pg.evaluate(() => { openCreate() }); await pg.waitForTimeout(700);
+    await pg.evaluate(() => document.querySelector('#ngNote').focus({ preventScroll: true })); await pg.waitForTimeout(900);
+    await pg.evaluate(() => { const vv = window.visualViewport; vv.offsetTop = 157; vv.dispatchEvent(new Event('resize')) }); await pg.waitForTimeout(300);
+    const r = await pg.evaluate(async () => { const d = document.querySelector('.device'), sh = document.getElementById('sheet'), rows = [], t0 = performance.now();
+      const snap = () => rows.push({ t: performance.now() - t0, top: d.getBoundingClientRect().top, b: sh.getBoundingClientRect().bottom }); snap();
+      const pre = { top: Math.round(d.getBoundingClientRect().top), tf: d.style.transform }; document.activeElement.blur();
+      await new Promise(res => { const f = () => { snap(); if (performance.now() - t0 < 1000) requestAnimationFrame(f); else res() }; requestAnimationFrame(f) });
+      let up = 0; for (let i = 1; i < rows.length; i++) up = Math.max(up, rows[i - 1].b - rows[i].b);   // 底边向上跳的最大单帧
+      const at = rows.filter(x => x.t >= 250)[0];
+      return { pre, up: Math.round(up), topAt250: Math.round(at.top), end: Math.round(rows[rows.length - 1].top) } });
+    T('点空白收键盘：前提——外壳确实停在位移状态', r.pre.top === 157, r.pre);
+    T('点空白收键盘：250ms 后外壳顶边已回 0（上方不再露灰底）', r.topAt250 === 0, r);
+    T('点空白收键盘：弹层底边不向上跳（≤3px/帧，不是「先上跳再下滑」）', r.up <= 3, r);
+    await ctx.close();
+  }
   T('检查到的输入框数量合理（防止检查失效）', tested >= 11, tested);
   T('无脚本错误', errs.length === 0, errs.slice(0, 3));
   await b.close();
