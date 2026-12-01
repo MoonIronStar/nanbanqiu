@@ -20,14 +20,17 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       T(N + ' 没有真实位置：不画假距离，有「使用当前位置」', !/\bkm\b/.test(s.text) && s.loc && !s.sec.some(x => /^附近/.test(x)), s);
       s = await list('zzzzqq'); T(N + ' 无结果：提示「未搜到球场，换一个试试」', /未搜到球场，换一个试试/.test(s.text), s.text);
       // 12-01 真机：按邮编搜不到（真实模式从服务器读来的球场没有 pc）。这里把所有球场的 pc 去掉，模拟服务器来的数据
-      s = await pg.evaluate(() => { const bak = {}; Object.values(VEN).forEach(v => { bak[v.id] = v.pc; delete v.pc }); NG.q = '3163'; const d = document.createElement('div'); d.innerHTML = vpList('ng', NG); const r = [...d.querySelectorAll('.vp-row:not(.vp-new)')].map(e => e.textContent); const sub = Object.values(VEN).filter(v => SUBURBS.find(x => x.name === v.suburb && String(x.pc) === '3163')).length; Object.values(VEN).forEach(v => { if (bak[v.id]) v.pc = bak[v.id] }); return { r, sub } });
-      T(N + ' 搜邮编「3163」（球场无 pc 字段）能搜到该区的球场', s.sub > 0 && s.r.length >= Math.min(s.sub, 8), s);
+      s = await pg.evaluate(() => { const bak = {}; Object.values(VEN).forEach(v => { bak[v.id] = v.pc; delete v.pc }); NG.q = '3163'; const d = document.createElement('div'); d.innerHTML = vpList('ng', NG); const r = [...d.querySelectorAll('.vp-row:not(.vp-new)')].map(e => e.textContent); const inD = Object.values(VEN).filter(v => SUBURBS.find(x => x.name === v.suburb && String(x.pc) === '3163')), sub = inD.length, names = inD.map(v => venLabel(v)), bad = r.filter(t => !names.some(n => t.includes(n))); Object.values(VEN).forEach(v => { if (bak[v.id]) v.pc = bak[v.id] }); return { r, sub, bad } });
+      T(N + ' 搜邮编「3163」（球场无 pc 字段）能搜到该区的球场', s.sub > 0 && s.r.length >= Math.min(s.sub, 8) && s.bad.length === 0, s);
       // 12-01 真机：点「其他场地」后，左边默认的球场就不再是选中状态；收起后恢复
       s = await pg.evaluate(() => { const on = f => { const d = document.createElement('div'); d.innerHTML = ngFormHTML(); return d.querySelectorAll('.iv-chips [data-ng="ven"].on').length }; NG.venue_id = (ME.home_club_ids || [])[0] || Object.keys(VEN)[0]; NG.search = false; const a = on(); NG.search = true; const b = on(); NG.search = false; return { a, b, c: on() } });
       T(N + ' 其他场地展开时默认球场不再高亮，收起后恢复', s.a === 1 && s.b === 0 && s.c === 1, s);
       // 复核补：展开搜索后点左边的球场芯片 = 选定它（高亮、能通过「选一个场地」校验）；展开且没选时不能发布
       s = await pg.evaluate(() => { const v0 = (ME.home_club_ids || [])[0] || Object.keys(VEN)[0]; NG.venue_id = v0; NG.search = true; const blocked = (() => { let t = ''; const bk = window.toast; window.toast = m => { t = m }; ngPublish(); window.toast = bk; return t })(); const el = document.createElement('div'); el.innerHTML = ngFormHTML(); const b = el.querySelector('.iv-chips [data-ng="ven"]'); return { blocked, hasChip: !!b } });
       T(N + ' 展开搜索且没选：发布被拦「选一个场地吧」', s.blocked === '选一个场地吧', s);
+      // 复核补（第二轮）：「修改球局」保存也要过同一道闸门，展开其他场地且没选时不能保存
+      s = await pg.evaluate(() => { const v0 = Object.keys(VEN)[0]; NG.venue_id = v0; NG.search = true; NG.edit = 'x'; const bak = api.get; api.get = () => ({}); let t = ''; const bt = window.toast; window.toast = m => { t = m }; try { geSave() } catch (e) { t = 'ERR ' + e.message } window.toast = bt; api.get = bak; NG.edit = null; NG.search = false; return { t } });
+      T(N + ' 修改球局：展开其他场地且没选，保存被拦「选一个场地吧」', s.t === '选一个场地吧', s);
       s = await pg.evaluate(() => { const ids = Object.keys(VEN), v0 = ids[0], v1 = ids[1]; NG.venue_id = v0; NG.search = true; NG.q = 'x'; const b = document.createElement('button'); b.dataset.ng = 'ven'; b.dataset.v = v1; document.body.appendChild(b); b.click(); b.remove(); return { id: NG.venue_id === v1, search: NG.search, q: NG.q } });
       T(N + ' 展开搜索后点左边的球场芯片：选定它并收起搜索', s.id && s.search === false && s.q === '', s);
       // 球场别名搜索（ADR 0021）：断言页面 DOM 里的行，不是内存。NTC 与 Tennis World Melbourne Olympic Park 是两家（所有者 11-26）；11-27 起两家显示名都带 (NTC)
