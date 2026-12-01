@@ -11,7 +11,10 @@
    tall 弹层的 height 被上面的 max-height 封顶，不用单独写。只作用于已显示的弹层（.show）：收起动画走原来的 translateY(105%)，不会从顶部滑下来。.sheet.top 本来就贴顶，不动。 */
 .device.kbn{--kbest:360px;--kbh:calc(100dvh - var(--sb) - var(--wx) - var(--shgap) - var(--kbest));--vvh:calc(100dvh - var(--kbest))}
 @media (max-width:560px){.device.kbn{height:100%}}
-.device.kbn .sheet.show:not(.top){top:calc(var(--sb) + var(--wx) + var(--shgap));bottom:auto;max-height:var(--kbh)}
+.device.kbn:not(.kbl) .sheet.show:not(.top){top:calc(var(--sb) + var(--wx) + var(--shgap));bottom:auto;max-height:var(--kbh)}
+/* ?kbmode=lift：不换锚点，保持贴底，只把底边抬到预估键盘上沿，用过渡动画（native 贴顶会在聚焦 / 失焦各整屏跳一次，约 430px）。.kbl 常驻（lift 模式），.kbn 随聚焦；键盘比预估矮 = 下方多一截遮罩 */
+.device.kbl .sheet{transition:transform .34s cubic-bezier(.2,.85,.25,1),bottom .25s ease,max-height .25s ease}
+.device.kbn.kbl .sheet.show:not(.top){bottom:var(--kbest);max-height:var(--kbh)}
 .sheet.dark{background:#0F1512;color:#fff}
 .sheet.dark .grab{background:#3A443E}
 .sheet.dark .pm{color:#9BA79F}

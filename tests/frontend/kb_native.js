@@ -1,16 +1,18 @@
-// Issue #951 P1：?kbmode=native 实验开关（默认关）。用 iOS 键盘保真替身（tests/lib/ios_kb_model.js）同流程对照 js / native。
+// Issue #951 P1：?kbmode=native|lift 实验开关（默认关）。native = 弹层贴顶（聚焦 / 失焦各整屏跳一次）；lift = 保持贴底、底边抬到预估键盘上沿 + 过渡（无瞬移）。用 iOS 键盘保真替身（tests/lib/ios_kb_model.js）同流程对照 js / native。
 // 退出标准①②的可自动化部分：native 下外壳在整个过程中一帧都不动（dT=0、dB=整屏）；弹层落在「整屏 - 键盘」之上；收起后类自己摘掉。
 // js（现状）作对照：同样的替身下外壳会缩高 / 位移（证明这个测试会红，也给 P2 留基线）。替身未覆盖：真滚动 / 微信 / 真键盘曲线，真机另测（owner-todo kb-native-device-compare）。
 const { chromium } = require('playwright'); const { openKbPage } = require('../lib/kb_page.js');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 500))) };
+const shSteps = fr => Math.max(0, ...fr.slice(1).flatMap((f, i) => [Math.abs(f.sT - fr[i].sT), Math.abs(f.sB - fr[i].sB)]));
 const devSteps = fr => Math.max(0, ...fr.slice(1).flatMap((f, i) => [Math.abs(f.dT - fr[i].dT), Math.abs(f.dB - fr[i].dB)]));
-const cls = () => { const d = document.querySelector('.device'); return { kb: d.classList.contains('kb'), kbn: d.classList.contains('kbn'), tf: d.style.transform, vvh: d.style.getPropertyValue('--vvh') } };
+const cls = () => { const d = document.querySelector('.device'); return { kb: d.classList.contains('kb'), kbn: d.classList.contains('kbn'), kbl: d.classList.contains('kbl'), tf: d.style.transform, vvh: d.style.getPropertyValue('--vvh') } };
 async function flow(b, model, query, tag) {
-  const p = await openKbPage(b, model, query); const { E, W } = p; await p.open();
-  await E(() => document.getElementById('rkQ').focus()); await W(60); const c0 = await E(cls); await W(2300);
+  const p = await openKbPage(b, model, query); const { E, W } = p; await E(() => { setWho('jason', true) }); await W(400);
+  await E(() => { openSheet('<div style="height:600px">x</div><input id="tq">', false) }); await W(600);   // 普通弹层（非 .top）：球拍弹层本来就贴顶，量不出贴顶 / 抬升的差别
+  await E(() => document.getElementById('tq').focus()); await W(60); const c0 = await E(cls); await W(2300);
   const fin = await E(() => { const r = NBQ_KBTL.log.filter(x => x.ev === 'focusin').pop(), s = document.getElementById('sheet').getBoundingClientRect(), d = document.querySelector('.device').getBoundingClientRect(); return { frames: r.frames, mode: r.mode, sT: s.top, sB: s.bottom, dT: d.top, dB: d.bottom, ih: innerHeight, sh: document.getElementById('sheet').className } });
   await E(() => document.activeElement.blur()); await W(120); const c1 = await E(cls); await W(2300);
-  const out = await E(() => ({ fr: NBQ_KBTL.log.filter(x => x.ev === 'focusout').pop().frames, c: (() => { const d = document.querySelector('.device'); return { kb: d.classList.contains('kb'), kbn: d.classList.contains('kbn') } })() }));
+  const out = await E(() => ({ fr: NBQ_KBTL.log.filter(x => x.ev === 'focusout').pop().frames, c: null }));
   return { ...p, c0, c1, fin, out, tag };
 }
 (async () => {
@@ -19,12 +21,15 @@ async function flow(b, model, query, tag) {
   const mk = async q => { const p = await openKbPage(b, { kind: 'tab' }, q); const m = await p.E(() => ({ m: NBQ_KBMODE, ls: localStorage.getItem('nbq_kbmode') })); await p.pg.close(); return { ...m, p } };
   let m = await mk('?dbg'); T('默认 = js，不写存储', m.m === 'js' && m.ls === null, m); await m.p.ctx.close();
   m = await mk('?dbg&kbmode=native'); const ctx = m.p.ctx; T('?kbmode=native → native，并记住', m.m === 'native' && m.ls === 'native', m);
+  let lf = await mk('?dbg&kbmode=lift'); T('?dbg&kbmode=lift → lift，并记住', lf.m === 'lift' && lf.ls === 'lift', lf); await lf.p.ctx.close();
+  lf = await mk('?dbg&kbmode=foo'); T('未知取值 → js，不写存储', lf.m === 'js' && lf.ls === null, lf); await lf.p.ctx.close();
+  lf = await mk('?kbmode=lift'); T('不带 ?dbg 的 ?kbmode=lift：本次生效但不写存储', lf.m === 'lift' && lf.ls === null, lf); await lf.p.ctx.close();
   let nd = await mk('?kbmode=native'); T('不带 ?dbg 的 ?kbmode=native：本次生效但不写存储（别人发的链接不能永久切走正式用户）', nd.m === 'native' && nd.ls === null, nd); await nd.p.ctx.close();
   const pg2 = await openKbPage(b, {}, '?dbg', ctx); const again = await pg2.E(() => NBQ_KBMODE); T('下次不带参数仍是 native（主屏图标 / 微信里改不了网址）', again === 'native', again); await pg2.pg.close();
   const pg3 = await openKbPage(b, {}, '?dbg&kbmode=js', ctx); const back = await pg3.E(() => ({ m: NBQ_KBMODE, ls: localStorage.getItem('nbq_kbmode') })); T('?kbmode=js → 回到 js 并清除记忆', back.m === 'js' && back.ls === null, back); await pg3.pg.close(); await ctx.close();
   // ---- 同一替身、同一流程：js 对照 vs native ----
   for (const [kind, model] of [['标签页', { kind: 'tab', barH: 50 }], ['主屏+iOS26', { kind: 'standalone', stick: true }]]) {
-    const js = await flow(b, model, '?dbg', 'js'), nat = await flow(b, model, '?dbg&kbmode=native', 'native'); const kbH = 336;
+    const js = await flow(b, model, '?dbg', 'js'), nat = await flow(b, model, '?dbg&kbmode=native', 'native'), lift = await flow(b, model, '?dbg&kbmode=lift', 'lift'); const kbH = 336;
     const jsStep = Math.max(devSteps(js.fin.frames), devSteps(js.out.fr)), natStep = Math.max(devSteps(nat.fin.frames), devSteps(nat.out.fr));
     console.log(`测量：${kind} 外壳最大单帧位移 js=${jsStep} native=${natStep}`);
     T(`${kind} 对照：js 现状下外壳会动（测试能变红）`, jsStep > 12, jsStep);
@@ -34,7 +39,17 @@ async function flow(b, model, query, tag) {
     T(`${kind} native：失焦 120ms 内类摘掉（弹层回到底部），不等键盘动画`, !nat.c1.kb && !nat.c1.kbn, nat.c1);
     T(`${kind} js：默认模式行为不变（聚焦同一刻没有 .kbn；.kbn 只属于 native）`, !js.c0.kbn, js.c0);
     T(`${kind}：页面没有报错`, js.errs.length === 0 && nat.errs.length === 0, [js.errs, nat.errs]);
-    await js.ctx.close(); await nat.ctx.close();
+    // lift：同样外壳不动；聚焦同一刻加 .kbl .kbn；弹层保持贴底、底边抬到预估键盘上沿；聚焦 / 失焦全过程弹层没有「瞬移」（单帧位移远小于 native 的整屏跳）
+    const liftDev = Math.max(devSteps(lift.fin.frames), devSteps(lift.out.fr)), natSh = Math.max(shSteps(nat.fin.frames), shSteps(nat.out.fr)), liftSh = Math.max(shSteps(lift.fin.frames), shSteps(lift.out.fr));
+    console.log(`测量：${kind} 弹层最大单帧位移 native=${Math.round(natSh)} lift=${Math.round(liftSh)}`);
+    T(`${kind} lift：外壳一帧都不动`, liftDev === 0 && lift.fin.mode === 'lift', { liftDev, mode: lift.fin.mode });
+    T(`${kind} lift：聚焦同一刻已加 .kbl .kbn，不写 transform / --vvh`, lift.c0.kb && lift.c0.kbn && lift.c0.kbl && !lift.c0.tf && !lift.c0.vvh, lift.c0);
+    T(`${kind} lift：弹层仍贴底，底边抬到键盘上方（≤ 整屏 - 336）`, lift.fin.sB <= lift.fin.ih - 336 && lift.fin.sB >= lift.fin.ih - 360 - 2, lift.fin);
+    T(`${kind} lift：失焦 120ms 内类摘掉（.kbl 常驻）`, !lift.c1.kb && !lift.c1.kbn && lift.c1.kbl, lift.c1);
+    T(`${kind} 对照：native 贴顶在聚焦 / 失焦各有一次整屏跳（弹层单帧位移 > 200，记录器能量到）`, natSh > 200, natSh);
+    T(`${kind} lift：弹层没有瞬移（单帧位移 < 120，且 < native 的一半）`, liftSh < 120 && liftSh < natSh / 2, { liftSh, natSh });
+    T(`${kind} lift：页面没有报错`, lift.errs.length === 0, lift.errs);
+    await js.ctx.close(); await nat.ctx.close(); await lift.ctx.close();
   }
   // ---- iOS 行为：点空白 / 元素被移除时没有 focusout，键盘照收 → 静默期对账把类摘掉 ----
   let p = await openKbPage(b, { kind: 'tab' }, '?dbg&kbmode=native'); await p.open(); await p.E(() => document.getElementById('rkQ').focus()); await p.W(500);

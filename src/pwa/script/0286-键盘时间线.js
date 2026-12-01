@@ -45,6 +45,6 @@ function nbqKbAnalyze(F){
       r.sum=nbqKbAnalyze(r.frames);
       pre.firstChild.textContent=`${ev} ${r.act||'-'} [${env}/${mode}]\n帧${r.sum.n} 最大单帧${r.sum.maxStep.toFixed(1)}px 折返${r.sum.reversals}\n灰底vv ${r.sum.grayVV} / 空闲 ${r.sum.grayIdle}\n稳定${r.sum.settleMs}ms 终态${r.sum.endFull?'整屏':'未满'} vvTop${r.sum.endVvTop} scrollY${r.sum.endScrollY}\n`}
     )()}
-  addEventListener('focusin',()=>start('focusin'));addEventListener('focusout',()=>start('focusout'));
+  addEventListener('focusin',()=>start('focusin'),true);addEventListener('focusout',()=>start('focusout'),true);   // 捕获阶段：先于 0285 的类切换，第一帧 = 切换前的画面，才能量到聚焦那一帧的跳
   window.NBQ_KBTL={log,analyze:nbqKbAnalyze};
 })();
