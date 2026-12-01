@@ -36,13 +36,14 @@ const data = { posts, replies: {}, venues, profiles: base.profiles };
 
   // 每张卡的结构 + 底行测量（按正文区分）
   const probe = () => q(`r=>[...r.querySelectorAll('[data-ln]')].map(ln=>{const m=ln.querySelector('.m'),bd=ln.querySelector('.bd'),mr=m.getBoundingClientRect(),kids=[...m.children],last=kids[kids.length-1].getBoundingClientRect(),cnt=ln.querySelector('.cnt'),ball=ln.querySelector('.ball'),tpt=ln.querySelector('.tpt'),pl=ln.querySelector('.pl');
-    return {tx:ln.querySelector('.tx').textContent,pc:ln.classList.contains('pc'),h:ln.getBoundingClientRect().height,tpt:tpt?tpt.textContent:null,tptBefore:tpt?!!(tpt.compareDocumentPosition(ln.querySelector('.t'))&4):null,tplInM:!!m.querySelector('.tpl'),flr:(ln.querySelector('.flr')||{}).textContent||null,sw:m.scrollWidth,cw:m.clientWidth,mR:mr.right,lnR:ln.getBoundingClientRect().right,maxR:Math.max(...[...m.querySelectorAll('*')].map(k=>k.getBoundingClientRect().right)),lastR:last.right,cntR:cnt?cnt.getBoundingClientRect().right:null,ballR:ball.getBoundingClientRect().right,pl:pl?pl.textContent:null,plW:pl?pl.getBoundingClientRect().width:null,tptTop:tpt?tpt.getBoundingClientRect().top:null,tTop:ln.querySelector('.t').getBoundingClientRect().top}})`);
+    return {tx:ln.querySelector('.tx').textContent,pc:ln.classList.contains('pc'),h:ln.getBoundingClientRect().height,tpt:tpt?tpt.textContent:null,tptW:tpt?Math.round(tpt.getBoundingClientRect().width):0,bdW:Math.round(bd.getBoundingClientRect().width),tptBefore:tpt?!!(tpt.compareDocumentPosition(ln.querySelector('.t'))&4):null,tplInM:!!m.querySelector('.tpl'),flr:(ln.querySelector('.flr')||{}).textContent||null,sw:m.scrollWidth,cw:m.clientWidth,mR:mr.right,lnR:ln.getBoundingClientRect().right,maxR:Math.max(...[...m.querySelectorAll('*')].map(k=>k.getBoundingClientRect().right)),lastR:last.right,cntR:cnt?cnt.getBoundingClientRect().right:null,ballR:ball.getBoundingClientRect().right,pl:pl?pl.textContent:null,plW:pl?pl.getBoundingClientRect().width:null,tptTop:tpt?tpt.getBoundingClientRect().top:null,tTop:ln.querySelector('.t').getBoundingClientRect().top}})`);
   let P = await probe(); const by = s => P.find(x => x.tx.includes(s));
   T('渲染了 6 张卡', P.length === 6, P.map(x => x.tx));
 
   // 1 结构：文字话题帖话题条在标题上方，底行里没有话题
   const t1 = by('今天的配色'), t3 = by('晚霞'), t4 = by('武网'), plain = by('风好大'), pho = by('清晨');
   T('话题帖：标题上方有话题条（含楼号）', !!t1.tpt && t1.tpt.startsWith('#') && t1.tpt.includes('No.31') && t1.tptBefore === true && t1.tptTop < t1.tTop, t1);
+  T('话题条只占文字那么宽：点右边空白不触发话题筛选（独立复核 12-01）', t1.tptW > 0 && t1.tptW < t1.bdW * 0.6, [t1.tptW, t1.bdW]);
   T('另两张话题帖同样', !!t3.tpt && t3.tpt.includes('No.153') && !!t4.tpt && t4.tpt.includes('No.12'), [t3.tpt, t4.tpt]);
   T('话题帖底行里没有话题', !t1.tplInM && !t3.tplInM && !t4.tplInM, [t1.tplInM, t3.tplInM, t4.tplInM]);
   T('无话题帖没有话题条', plain.tpt === null && !plain.tplInM, plain);
