@@ -114,7 +114,7 @@ function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';if(
     <div class="iv-seg">${DURS.map(m=>`<button data-ng="dur" data-v="${m}" class="${f.dur===m?'on':''}">${durLbl(m)}</button>`).join('')}</div>
     <div class="iv-sum"><b>${esc(dayTxt(f.o))}</b><span>${f.t} – ${fromMin(toMin(f.t)+f.dur)}</span></div>
     <div class="iv-l">在哪打</div>
-    <div class="iv-chips">${ngVenues().map(v=>`<button data-ng="ven" data-v="${v}" class="${f.venue_id===v&&!f.search?'on':''}">${esc(venLabel(VEN[v]))}<small>${VEN[v].pending?'待核实':surfTxt(VEN[v])}</small></button>`).join('')}${ngVenues().length?`<button data-ng="more" class="${f.search?'on2':''}">其他场地</button>`:''}</div>
+    <div class="iv-chips">${ngVenues().map(v=>`<button data-ng="ven" data-v="${v}" class="${f.venue_id===v&&!f.search?'on':''}"${vpRv(f,v)}>${esc(venLabel(VEN[v]))}<small>${VEN[v].pending?'待核实':surfTxt(VEN[v])}</small></button>`).join('')}${ngVenues().length?`<button data-ng="more" class="${f.search?'on2':''}">其他场地</button>`:''}</div>
     ${f.search||f.adding?vpHTML('ng',f):''}
     <div class="iv-l">玩法</div>
     <div class="iv-seg">${['singles','doubles','rally'].map(k=>`<button data-ng="type" data-v="${k}" class="${f.type===k?'on':''}">${TYPE[k]}</button>`).join('')}</div>
@@ -248,7 +248,8 @@ function vpList(a,f,theirs=[]){const noAdd=NBQ_NET&&a==='ng',q=(f.q||'').trim().
   const letters=[...new Set(pool.map(v=>v.short[0].toUpperCase()))].sort();
   return (common.length?`<div class="vp-sec">常用</div>`+common.map(v=>row(VEN[v])).join(''):'')+(near.length?`<div class="vp-sec">附近<span>${LOC.source==='gps'?'你的位置':esc(LOC.label)}</span></div>`+near.map(row).join(''):'')+locRow+(recent.length?`<div class="vp-sec">最近</div>`+recent.map(v=>row(VEN[v])).join(''):'')
     +`<div class="vp-sec">按首字母</div><div class="vp-az">${letters.map(l=>`<button data-${a}="vpLetter" data-v="${l}">${l}</button>`).join('')}</div>`+addRow}
-var VPR={recent:[]};
+var VPR={recent:[]},VP_RV=0;   // VP_RV：刚选中球场的时刻。芯片上带 data-reveal，0285 在键盘收起（表单把折起的块展开）后把它滚进可视区（#951 12-02：选完球场看不到选中项）
+const vpRv=(f,v)=>f.venue_id===v&&!f.search&&Date.now()-VP_RV<4000?` data-reveal="${VP_RV}"`:'';
 /* 地图搜索：真实环境调用 Google Places Autocomplete（限澳大利亚、偏向当前城市 CITY、只要场所）——
  * 一次输入过程 = 1 个 session（选中后再取一次 Place Details，同属这个 session），每月前 5,000 个 session 免费。
  * 只在本站球场里搜不到、且输入 ≥ 2 个字时才去请求，输入停 300ms 再发；原型用下面的样例数据。 */
@@ -280,7 +281,8 @@ function vpHTML(a,f){if(f.adding){const d=f.adding;
   return `<div class="vp"><div class="vp-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="${a}Q" placeholder="搜索球场名称或区域" value="${esc(f.q||'')}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></div><div class="vp-list" id="${a}Res">${a==='iv'?venueResults():vpList(a,f)}</div></div>`}
 function vpKeep(a,f){if(!f.adding)return;const g=id=>{const e=document.getElementById(a+id);return e?e.value:null};const n=g('AN'),sh=g('AS'),u=g('AU');
   if(n!=null){if(f.adding.short===autoShort(f.adding.name)||!f.adding.short)f.adding.short=sh===f.adding.short?autoShort(n):sh;else f.adding.short=sh;f.adding.name=n}if(u!=null)f.adding.suburb=u}
-function vpAct(f,act,el){const v=el.dataset.v;
+function vpAct(f,act,el){const v0=f.venue_id,ok=vpAct1(f,act,el);if(ok&&f.venue_id&&!f.search&&(f.venue_id!==v0||act==='pickVen'))VP_RV=Date.now();return ok}
+function vpAct1(f,act,el){const v=el.dataset.v;
   if(NBQ_NET&&f===NG&&(act==='addVen'||act==='addSave'||act==='pickPlace'))return false;   // 真实模式的发球局没有添加球场（入口不画；这里再挡一道，防以后哪里漏画）
   switch(act){
     case'pickVen':f.venue_id=v;f.q='';f.search=false;f.adding=null;f.letter=null;VPR.recent=[v,...VPR.recent.filter(x=>x!==v)].slice(0,5);return true;
