@@ -87,11 +87,15 @@ function lvInfoHTML(){const s=ME?stats(ME.id):null;
 const NG_TAGS=['newbie','women'],PACE=[['match','认真比赛','会计分，希望对手水平接近'],['relax','轻松随意','不计分，拉拉球、动一动就好']];
 function normTags(g){const t=new Set(g.tags||[]);if(['casual','easy','drill'].some(k=>t.has(k))){['casual','easy','drill'].forEach(k=>t.delete(k));if(!t.has('match'))t.add('relax')}
   if(t.has('newballs')){t.delete('newballs');if(!noteHas(g.note,'我带新球'))g.note=[...noteParts(g.note),'我带新球'].join('，')}t.delete('booked');g.tags=[...t]}
-function ngInit(){const mine=ME.home_club_ids||[],o=firstFree(0)&&dayAt(0,'19:30')>NOW?0:1,t=dayAt(o,'18:00')>NOW?'18:00':firstFree(o);
+function ngInit(){const mine=venDefaults(),o=firstFree(0)&&dayAt(0,'19:30')>NOW?0:1,t=dayAt(o,'18:00')>NOW?'18:00':firstFree(o);
   NG={o,t,per:perOf(t),dur:90,venue_id:mine[0]||null,search:!mine.length,q:'',type:'singles',miss:3,lv:'near',mn:null,mx:null,tags:new Set(),rep:false,hide:true,note:''};ngLv()}
 function ngLv(){const a=UTR_MIN,z=UTR_MAX;
   if(NG.lv==='near'){NG.mn=Math.max(a,ME.ntrp-1);NG.mx=Math.min(z,ME.ntrp+1)}else if(NG.lv==='any'){NG.mn=a;NG.mx=z}}
-function ngVenues(){const mine=ME.home_club_ids||[],l=[...mine];if(NG.venue_id&&!l.includes(NG.venue_id))l.push(NG.venue_id);return l.filter(v=>VEN[v])}   // 读不到的球场不画（同 myClubIds）：否则 venLabel(undefined) 让整张表单画不出来
+// 默认球场 = 我的 Home Club，其次是我常去的（打过 / 发过的球局里次数最多的）。没有任何记录才让用户自己搜（12-01 真机：没设 Home Club 时发球局默认落在「其他场地」）
+function venDefaults(){const often={};GAMES.forEach(g=>{if(PARTS.some(p=>p.game_id===g.id&&p.user_id===ME.id&&p.status==='approved'))often[g.venue_id]=(often[g.venue_id]||0)+1});
+  return [...(ME.home_club_ids||[]),...Object.entries(often).sort((x,y)=>y[1]-x[1]).map(x=>x[0])].filter((v,i,arr)=>VEN[v]&&(!VEN[v].custom||!NBQ_NET)&&arr.indexOf(v)===i)}
+function venChips(){const h=(ME.home_club_ids||[]).filter(v=>VEN[v]);return [...new Set([...h,...venDefaults()])].slice(0,Math.max(3,h.length))}   // 芯片：Home Club 全部 + 常去的补到 3 个
+function ngVenues(){const l=venChips();if(NG.venue_id&&!l.includes(NG.venue_id))l.push(NG.venue_id);return l.filter(v=>VEN[v])}   // 读不到的球场不画（同 myClubIds）：否则 venLabel(undefined) 让整张表单画不出来
 function ngVenueList(){return vpList('ng',NG)}
 function ngVenueListOld(){const q=NG.q.trim().toLowerCase(),shown=ngVenues(),ref=VEN[(ME.home_club_ids||[])[0]]||LOC;
   let vs=Object.values(VEN).filter(v=>!v.custom&&!shown.includes(v.id)&&(!q||(v.name+' '+v.short+' '+v.suburb).toLowerCase().includes(q))).sort((a,b)=>km(ref,a)-km(ref,b)).slice(0,12);
@@ -115,7 +119,7 @@ function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';
     <div class="iv-seg">${DURS.map(m=>`<button data-ng="dur" data-v="${m}" class="${f.dur===m?'on':''}">${durLbl(m)}</button>`).join('')}</div>
     <div class="iv-sum"><b>${esc(dayTxt(f.o))}</b><span>${f.t} – ${fromMin(toMin(f.t)+f.dur)}</span></div>
     <div class="iv-l">在哪打</div>
-    <div class="iv-chips">${ngVenues().map(v=>`<button data-ng="ven" data-v="${v}" class="${f.venue_id===v&&!f.search?'on':''}">${esc(venLabel(VEN[v]))}<small>${VEN[v].pending?'待核实':surfTxt(VEN[v])}</small></button>`).join('')}<button data-ng="more" class="${f.search?'on2':''}">其他场地</button></div>
+    <div class="iv-chips">${ngVenues().map(v=>`<button data-ng="ven" data-v="${v}" class="${f.venue_id===v&&!f.search?'on':''}">${esc(venLabel(VEN[v]))}<small>${VEN[v].pending?'待核实':surfTxt(VEN[v])}</small></button>`).join('')}${ngVenues().length?`<button data-ng="more" class="${f.search?'on2':''}">其他场地</button>`:''}</div>
     ${f.search||f.adding?vpHTML('ng',f):''}
     <div class="iv-l">玩法</div>
     <div class="iv-seg">${['singles','doubles','rally'].map(k=>`<button data-ng="type" data-v="${k}" class="${f.type===k?'on':''}">${TYPE[k]}</button>`).join('')}</div>

@@ -76,4 +76,7 @@ function venPlaceDup(pool,p,near){const byId=pool.find(v=>v.place_id&&v.place_id
 // 邮编：优先用球场自带的；真实模式从服务器读来的球场没有 pc，按所在区查 SUBURBS（12-01 真机：搜 3163 搜不到）
 function venPc(v){if(v.pc)return v.pc;const s=typeof SUBURBS!=='undefined'?SUBURBS.find(x=>x.name===v.suburb):null;return s?s.pc:''}
 function venQuery(pool,q,opt){const s=String(q||'').trim(),r=venSearch(pool,s,opt);if(!/^\d{3,4}$/.test(s))return r;
-  const have=new Set(r.map(x=>x.v));return [...r,...pool.filter(v=>!have.has(v)&&String(venPc(v)).includes(s)).map(v=>({v,tier:3,via:null,amb:false}))]}
+  // 邮编命中的球场：有距离就近的在前（12-01 真机：按球场库原顺序排，2.0 / 2.1 km 排在 1.5 / 1.6 km 前面），没距离按简称；给了 limit 就截断
+  const have=new Set(r.map(x=>x.v)),d=v=>{const k=opt&&opt.km?opt.km(v):null;return k==null?1e9:k};
+  const more=pool.filter(v=>!have.has(v)&&String(venPc(v)).includes(s)).sort((a,b)=>d(a)-d(b)||String(a.short).localeCompare(String(b.short))).map(v=>({v,tier:3,via:null,amb:false})),all=[...r,...more];
+  return opt&&opt.limit?all.slice(0,opt.limit):all}

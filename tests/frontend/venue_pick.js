@@ -22,6 +22,20 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       // 12-01 真机：按邮编搜不到（真实模式从服务器读来的球场没有 pc）。这里把所有球场的 pc 去掉，模拟服务器来的数据
       s = await pg.evaluate(() => { const bak = {}; Object.values(VEN).forEach(v => { bak[v.id] = v.pc; delete v.pc }); NG.q = '3163'; const d = document.createElement('div'); d.innerHTML = vpList('ng', NG); const r = [...d.querySelectorAll('.vp-row:not(.vp-new)')].map(e => e.textContent); const inD = Object.values(VEN).filter(v => SUBURBS.find(x => x.name === v.suburb && String(x.pc) === '3163')), sub = inD.length, names = inD.map(v => venLabel(v)), bad = r.filter(t => !names.some(n => t.includes(n))); Object.values(VEN).forEach(v => { if (bak[v.id]) v.pc = bak[v.id] }); return { r, sub, bad } });
       T(N + ' 搜邮编「3163」（球场无 pc 字段）能搜到该区的球场', s.sub > 0 && s.r.length >= Math.min(s.sub, 8) && s.bad.length === 0, s);
+      // 12-01 真机：按邮编搜，结果要按离我近→远排（原来按球场库顺序，2.0 / 2.1 km 排在 1.5 / 1.6 km 前面）
+      s = await pg.evaluate(() => { setLoc(-37.895, 145.07, '测试点', 'gps'); NG.search = true; NG.q = '3163'; const d = document.createElement('div'); d.innerHTML = vpList('ng', NG); setLoc(CITY.lat, CITY.lng, CITY.center, 'default'); const km = [...d.querySelectorAll('.vp-row:not(.vp-new):not(.vp-map)')].map(e => { const m = e.textContent.match(/([\d.]+) (km|m)\b/); return m ? parseFloat(m[1]) / (m[2] === 'm' ? 1000 : 1) : NaN }); return { km } });
+      T(N + ' 搜邮编「3163」：结果按距离由近到远', s.km.length >= 2 && s.km.every(x => !isNaN(x)) && s.km.every((x, i) => i === 0 || x >= s.km[i - 1]), s);
+      // 12-01 真机：发球局 / 约 TA 默认球场——Home Club > 常去的 > 才让用户自己搜；没有任何记录时不再留一个孤零零的「其他场地」按钮
+      s = await pg.evaluate(() => {
+        const bakMe = ME, out = {}, g0 = GAMES.find(g => VEN[g.venue_id] && !VEN[g.venue_id].custom), ids = Object.keys(VEN);
+        const chips = () => { const d = document.createElement('div'); d.innerHTML = ngFormHTML(); return { more: d.querySelectorAll('[data-ng="more"]').length, chips: d.querySelectorAll('.iv-chips [data-ng="ven"]').length, on: d.querySelectorAll('.iv-chips [data-ng="ven"].on').length } };
+        ME = { ...bakMe, id: 'zz_none', home_club_ids: [] }; ngInit(); out.none = { v: NG.venue_id, search: NG.search, ...chips() };
+        PARTS.push({ game_id: g0.id, user_id: 'zz_none', status: 'approved' }); ngInit(); out.often = { v: NG.venue_id, want: g0.venue_id, search: NG.search, ...chips() }; PARTS.pop();
+        ME = { ...bakMe, id: 'zz_none', home_club_ids: [ids[1]] }; ngInit(); out.home = { v: NG.venue_id, want: ids[1], search: NG.search, ...chips() };
+        ME = bakMe; return out });
+      T(N + ' 发球局默认球场：没有任何记录 → 直接搜索、没有「其他场地」按钮、没选中', s.none.v === null && s.none.search === true && s.none.more === 0 && s.none.on === 0, s.none);
+      T(N + ' 发球局默认球场：没设 Home Club 但有常去的 → 默认选中它，有「其他场地」', s.often.v === s.often.want && s.often.search === false && s.often.more === 1 && s.often.on === 1, s.often);
+      T(N + ' 发球局默认球场：有 Home Club → 照旧选第一个', s.home.v === s.home.want && s.home.search === false && s.home.more === 1, s.home);
       // 12-01 真机：点「其他场地」后，左边默认的球场就不再是选中状态；收起后恢复
       s = await pg.evaluate(() => { const on = f => { const d = document.createElement('div'); d.innerHTML = ngFormHTML(); return d.querySelectorAll('.iv-chips [data-ng="ven"].on').length }; NG.venue_id = (ME.home_club_ids || [])[0] || Object.keys(VEN)[0]; NG.search = false; const a = on(); NG.search = true; const b = on(); NG.search = false; return { a, b, c: on() } });
       T(N + ' 其他场地展开时默认球场不再高亮，收起后恢复', s.a === 1 && s.b === 0 && s.c === 1, s);

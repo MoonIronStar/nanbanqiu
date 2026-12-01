@@ -62,7 +62,7 @@ function invBtnHTML(uid){if(ME&&(uid===ME.id||ME.blocked.has(uid)||blockedPair(M
 let IVF=null;
 function newInvite(to){if(!ME){openAuth(()=>newInvite(to),'登录后就可以约 TA 打球');return}const why=canInvite(to);if(why){toast(why);return}
   let o=1;while(o<6&&dayAt(o).getDay()!==6)o++;       // 默认最近的周六
-  const mine=ME.home_club_ids||[];
+  const mine=venDefaults();
   IVF={kind:'new',to,o,t:'09:00',e:'10:30',dur:90,per:0,venue_id:mine[0]||null,extra:null,search:!mine.length,q:'',game_type:'singles',note:'',hint:''};
   if(!lastTimeDefaults(IVF))strangerDefaults(IVF);drawInviteForm()}
 /* 没一起打过：优先选你们共同所属的 Club，其次 TA 的主 Club；只用双方资料里已有的数据，不额外检索 */
@@ -75,7 +75,7 @@ function lastTimeDefaults(f){const last=gamesTogether(ME.id,f.to).filter(g=>new 
   if(o==null||perOf(t)<0)return false;f.o=o;f.t=t;f.per=perOf(t);f.dur=DURS.reduce((a,m)=>Math.abs(m-last.duration_min)<Math.abs(a-last.duration_min)?m:a,90);setEnd(f);
   if(VEN[last.venue_id])f.venue_id=last.venue_id;f.search=false;f.game_type=last.game_type==='rally'?'rally':'singles';
   f.hint=`已按你们上一场预填：${WD[wd]} ${t} · ${venTxt(last.venue_id)}`;return true}
-function venueChoices(){const f=IVF,base=f.kind==='counter'?[...new Set([f.orig,...(ME.home_club_ids||[])])]:(ME.home_club_ids||[]);
+function venueChoices(){const f=IVF,base=f.kind==='counter'?[...new Set([f.orig,...venChips()])]:venChips();
   const list=[...base];if(f.venue_id&&!list.includes(f.venue_id))list.push(f.venue_id);return list.filter(v=>VEN[v])}
 function venueResults(){const o=U(IVF.to)||{};return vpList('iv',IVF,o.home_club_ids||[])}
 const ivScroller=()=>{let e=document.querySelector('.iv');while(e&&e!==document.body){if(/(auto|scroll)/.test(getComputedStyle(e).overflowY)&&e.scrollHeight>e.clientHeight)return e;e=e.parentElement}return null};   // 只给测试用；重画不跳回顶部由 openSheet / openModal 统一保证
@@ -100,7 +100,7 @@ function _drawInviteForm(){const f=IVF,u=U(f.to),counter=f.kind==='counter',mine
     <div class="iv-sum"><b>${esc(dayTxt(f.o))}</b><span>${f.t} – ${f.e}</span></div>
     ${(()=>{const c=ivClash(f);return c?`<div class="iv-warn">${c}</div>`:''})()}
     <div class="iv-l">在哪打</div>
-    <div class="iv-chips">${venueChoices().map(v=>`<button data-iv="ven" data-v="${v}" class="${f.venue_id===v&&!f.search?'on':''}">${esc(venLabel(VEN[v]))}<small>${tag(v)}</small></button>`).join('')}<button data-iv="more" class="${f.search?'on2':''}">其他场地</button></div>
+    <div class="iv-chips">${venueChoices().map(v=>`<button data-iv="ven" data-v="${v}" class="${f.venue_id===v&&!f.search?'on':''}">${esc(venLabel(VEN[v]))}<small>${tag(v)}</small></button>`).join('')}${venueChoices().length?`<button data-iv="more" class="${f.search?'on2':''}">其他场地</button>`:''}</div>
     ${f.search||f.adding?vpHTML('iv',f):''}
     ${counter?'':`<div class="iv-l">玩法</div>
     <div class="iv-seg">${['singles','rally'].map(k=>`<button data-iv="type" data-v="${k}" class="${f.game_type===k?'on':''}">${TYPE[k]}</button>`).join('')}</div>`}
