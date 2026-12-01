@@ -132,6 +132,30 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       }, [W]);
       T(tag('球局详情卡片 .pass 底色是 --card'), !pb.none && !pb.missing && pb.bg === 'rgb(250, 251, 250)', pb);
     }
+    if (W) {   // 网页端窄格（容器 ≤118px 隐藏座位）与紧凑行里「我的局」的标识（12-01 所有者选方案 A：只留第一个座位「我」）
+      const nr = await pg.evaluate(() => {
+        render(); const mineC = api.list().find(c => !c.past && (c.isHost || c.mine === 'approved')), othC = (e => e && api.get(e.dataset.sel))([...document.querySelectorAll('.gc:not(.row)')].find(e => !e.querySelector('i.me') && e.querySelector('.dots i')));
+        const vis = e => e && getComputedStyle(e).display !== 'none';
+        const narrow = id => { const el = document.querySelector('.gc[data-sel="' + id + '"]'); if (!el) return null; el.style.width = '110px'; const me = el.querySelector('.gc-f .dots i.me'), oth = [...el.querySelectorAll('.gc-f .dots i:not(.me)')]; const r = { me: vis(me), othersShown: oth.filter(vis).length, w: Math.round(el.getBoundingClientRect().width), tag: vis(el.querySelector('.gc-f .tagx')) }; el.style.width = ''; return r };
+        const row = c => { const h = document.createElement('div'); h.style.cssText = 'position:fixed;left:0;top:0;width:260px;z-index:99'; h.innerHTML = gcRow(c); document.body.appendChild(h); const r = h.querySelector('.gc.row'), me = r.querySelector('.dots i.me'), t = r.querySelector('.l'); const out = { me: !!me, txt: me && me.textContent, w: me && Math.round(me.getBoundingClientRect().width), right: me && t ? me.getBoundingClientRect().right <= t.getBoundingClientRect().left + 1 : null, overflow: r.scrollWidth > r.clientWidth + 1 }; h.remove(); return out };
+        return { nMine: narrow(mineC.id), nOth: narrow(othC.id), rMine: row(mineC), rOth: row(othC) };
+      });
+      T(tag('窄格（≤118px）：我的局保留「我」座位，别的座位仍隐藏，状态字还在'), !nr.none && nr.nMine && nr.nMine.w <= 118 && nr.nMine.me === true && nr.nMine.othersShown === 0 && nr.nMine.tag, nr);
+      T(tag('窄格：别人的局没有「我」，座位全隐藏'), !nr.none && nr.nOth && !nr.nOth.me && nr.nOth.othersShown === 0, nr);
+      T(tag('紧凑行：我的局在状态字左边有「我」，别人的局没有，行不溢出'), !nr.none && nr.rMine.me && nr.rMine.txt === '我' && nr.rMine.right === true && !nr.rMine.overflow && !nr.rOth.me, nr);
+    }
+    {   // 详情页「球友」一栏同步（12-01 所有者选方案 A）：「还缺 N 位」→「缺N」，申请中写「待确认」
+      const dc = await pg.evaluate(([WEBM]) => {
+        const open = id => { if (WEBM) { UI.sel = id; render() } else { closeDetail && closeDetail(); openDetail(id) } };
+        const chip = () => { const e = document.querySelector('.pp-h span'); return e ? e.textContent : null };
+        const L = api.list().filter(c => !c.past && !c.isHost && !c.mine && c.spots > 0); if (!L.length) return { none: 1 };
+        const c = L[0]; open(c.id); const a = chip();
+        const og = api.get; api.get = i => { const x = og.call(api, i); return x && x.id === c.id ? { ...x, mine: 'pending', isHost: false } : x }; open(c.id); const p = chip(); api.get = og;
+        return { a, p, spots: c.spots };
+      }, [W]);
+      T(tag('详情页球友一栏：没加入时写「缺N」，不再是「还缺 N 位」'), !dc.none && dc.a === '缺' + dc.spots, dc);
+      T(tag('详情页球友一栏：申请中写「待确认」'), !dc.none && dc.p === '待确认', dc);
+    }
     T(tag('无页面报错'), errs.length === 0, errs);
     await ctx.close();
   }

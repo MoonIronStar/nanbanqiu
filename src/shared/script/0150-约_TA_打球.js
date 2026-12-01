@@ -129,10 +129,6 @@ function sendInvite(){keepForm();if(!formOK())return;const f=IVF;
   if(lessHas(ME.id,f.to))setOpin(ME.id,f.to,'ok',null);   // 主动约 TA，说明不再想少遇到
   INVITES.unshift(inv);notifyInv(f.to,'invite',inv,ME.id);IVF=null;
   INV_OPEN(invSentHTML(inv.to,invWhen(inv),invWhere(inv)))}
-function customVenue(name){name=name.trim().slice(0,40);if(!name)return null;
-  const hit=venFind(Object.values(VEN),{name,short:'',suburb:''});if(hit)return hit.id;
-  const base=VEN[invHome(ME)]||VEN.v1,id='c'+(++NID);
-  VEN[id]={id,name,short:name,suburb:'自填场地',lat:base.lat,lng:base.lng,surface:'hard',custom:true};return id}
 
 /* ---------- 查看 / 回复邀约 ---------- */
 let IVP=null;
@@ -174,7 +170,6 @@ function invAct(act,el){const i=IVP&&invOf(IVP.id);
     case'dur':keepForm();IVF.dur=+el.dataset.v;setEnd(IVF);drawInviteForm();break;
     case'ven':keepForm();IVF.venue_id=el.dataset.v;IVF.search=false;IVF.adding=null;IVF.q='';drawInviteForm();break;
     case'more':keepForm();IVF.search=!IVF.search;IVF.adding=null;IVF.q='';drawInviteForm();break;
-    case'customVen':keepForm();{const id=customVenue(IVF.q);if(id){IVF.venue_id=id;IVF.q='';IVF.search=false}}drawInviteForm();break;
     case'type':keepForm();IVF.game_type=el.dataset.v;drawInviteForm();break;
     case'expand':keepForm();IVF.compact=false;drawInviteForm();break;
     case'qp':{const t=(IVF.stranger?IV_QP_NEW:IV_QP_PLAYED)[+el.dataset.v];if(t){IVF.note=t;const n=document.getElementById('ivNote');if(n){n.value=t;n.blur()}}}break;
