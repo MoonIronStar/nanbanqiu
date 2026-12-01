@@ -54,7 +54,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
           const a = row.querySelector('.gr-t > span'), b = row.querySelector('.gr-m > span'), c = row.querySelector('.tagx'), d = row.querySelector('.dots'), cs = e => getComputedStyle(e), ys = [base(a), base(b), base(c)];
           return { spread: Math.max(...ys) - Math.min(...ys), fs: [...new Set([a, b, c].map(e => cs(e).fontSize))], fw: [...new Set([a, b, c].map(e => cs(e).fontWeight))], rr: Math.abs(d.getBoundingClientRect().right - c.getBoundingClientRect().right), l1: Math.abs((d.getBoundingClientRect().top + d.getBoundingClientRect().height / 2) - (row.querySelector('.gr-m b').getBoundingClientRect().top + row.querySelector('.gr-m b').getBoundingClientRect().height / 2)) } }), wrap: [...l.querySelectorAll('.gr-t > span:not(.lt)')].filter(e => e.getBoundingClientRect().height > 20).map(e => e.textContent), trunc: [...l.querySelectorAll('.gr-m b')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent), names: [...l.querySelectorAll('.gr-m b')].map(e => e.textContent.length), n: g.length, gap: second ? second.getBoundingClientRect().top - g[0].getBoundingClientRect().bottom : null };
       });
-      T(tag('列表容器：白底、圆角 20、裁切'), !q.none && q.lBg === 'rgb(255, 255, 255)' && q.lR === 20 && q.lOv === 'hidden', q);
+      T(tag('列表容器：卡片底色 --card（#FAFBFA，介于白和页面底之间）、圆角 20、裁切'), !q.none && q.lBg === 'rgb(250, 251, 250)' && q.lR === 20 && q.lOv === 'hidden', q);
       T(tag('行本身没有底色和圆角，行与行之间没有缝'), !q.none && q.rowBg === 'rgba(0, 0, 0, 0)' && q.rowR === 0 && (q.gap === null || q.gap === 0), q);
       T(tag('行之间一条 1px 细线，第一行上面没有'), !q.none && (q.line === null || q.line[0] === '1px') && q.first === 'none', q);
       T(tag('状态字是灰色文字：无底色、13px、400'), !q.none && q.tagBg === 'rgba(0, 0, 0, 0)' && q.tagFs === '13px' && q.tagW === '400', q);
@@ -107,6 +107,22 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       const rgb = c => (/rgb\((\d+), (\d+), (\d+)\)/.exec(c) || []).slice(1).map(Number);
       T(tag('申请中：第一个座位是「我」（仅一个），座位总数仍 = 容量，占一个空位'), !pd.none && !pd.missing && pd.first && pd.meN === 1 && pd.txt === '我' && pd.n === pd.cap, pd);
       T(tag('申请中的「我」是浅绿底（不是深绿）、深绿字，状态字「待确认」'), !pd.none && !pd.missing && rgb(pd.bg).length === 3 && rgb(pd.bg).reduce((a, b) => a + b) > 600 && rgb(pd.bg)[1] > rgb(pd.bg)[0] && rgb(pd.fg)[1] > rgb(pd.fg)[0] && rgb(pd.fg).reduce((a, b) => a + b) < 400 && pd.tag === '待确认', pd);
+    }
+    {   // 12-01 发现页精修：分割线两头对称缩进、行右边距 = 左边距、球局卡片统一用 --card 底色（网页端 .gc 同）
+      const ln = await pg.evaluate(([WEBM]) => {
+        const cs = (e, p) => getComputedStyle(e, p), card = getComputedStyle(document.documentElement).getPropertyValue('--card').trim();
+        if (WEBM) { const g = document.querySelector('.gc:not(.row)'); return g ? { card, bg: cs(g).backgroundColor } : { none: 1 } }
+        const l = document.querySelector('.glist'), rows = l && l.querySelectorAll('.gr'); if (!l || rows.length < 2) return { none: 1 };
+        const r = rows[1], b = cs(r, '::before'), rr = r.getBoundingClientRect(), lr = l.getBoundingClientRect(), bd = parseFloat(cs(l).borderTopWidth);
+        const tg = r.querySelector('.tagx').getBoundingClientRect(), pad = parseFloat(cs(r).paddingRight), padL = parseFloat(cs(r).paddingLeft);
+        return { card, L: parseFloat(b.left), R: parseFloat(b.right), padR: pad, padL, border: bd, borderColor: cs(l).borderTopColor, lineBg: b.backgroundColor, tagRight: Math.round(rr.right - tg.right), lineH: b.height };
+      }, [W]);
+      T(tag('令牌 --card = #FAFBFA'), ln.card === '#FAFBFA', ln);
+      if (W) T(tag('网页端球局卡片用 --card 底色'), !ln.none && ln.bg === 'rgb(250, 251, 250)', ln);
+      else {
+        T(tag('分割线两头对称缩进 16，行左右内边距相等（线的终点正好落在座位 / 状态字右边缘）'), !ln.none && ln.L === 16 && ln.R === 16 && ln.padL === 16 && ln.padR === 16 && ln.tagRight === ln.R, ln);
+        T(tag('分割线 1px，用 --line2（#EFF1EF）；容器有 1px --line 描边'), !ln.none && ln.lineH === '1px' && ln.lineBg === 'rgb(239, 241, 239)' && ln.border === 1 && ln.borderColor === 'rgb(229, 232, 229)', ln);
+      }
     }
     T(tag('无页面报错'), errs.length === 0, errs);
     await ctx.close();

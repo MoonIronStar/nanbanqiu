@@ -47,10 +47,10 @@
 
 /* 12-01 方案第 2 步：一天里每个时段是一个白色圆角容器，行之间一条细线；状态字是灰色文字不是胶囊（只在 .glist 里生效，约 TA 弹层里复用的 .gr 不动） */
 .band{margin:24px 2px 8px;padding:0 18px;font-weight:600;color:var(--mut);letter-spacing:.04em}
-.glist{gap:0;background:#fff;border-radius:20px;overflow:hidden}
-.glist .gr{background:transparent;border-radius:0;padding:14px 14px 14px 16px;min-height:76px;gap:14px;transition:background .12s}
+.glist{gap:0;background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.glist .gr{background:transparent;border-radius:0;padding:14px 16px;min-height:76px;gap:14px;transition:background .12s}
 .glist .gr:active{transform:none;background:#F4F6F4}
-.glist .gr::before{left:16px;right:0;top:0;bottom:auto;width:auto;height:1px;border-radius:0;background:#EEF0EE}
+.glist .gr::before{left:16px;right:16px;top:0;bottom:auto;width:auto;height:1px;border-radius:0;background:var(--line2)}   /* 分割线两头对称缩进 16，和行内容左右边界对齐 */
 .glist .gr:first-child::before{display:none}
 .glist .gr-t{width:52px;text-align:right}   /* 时间栏不做格子：时间和时长靠右对齐到同一条竖线（像日历的小时标签），这条线正好贴着场馆名 */
 .glist .gr-t:has(.lt){width:auto;min-width:52px}   /* 手机不在墨尔本时区时多一行「当地 HH:MM」，栏宽随内容（11-09 的规则，不能被上面的定宽盖掉） */
@@ -64,5 +64,5 @@
 .glist .gr.pending .tagx{color:var(--g)}
 .glist .gr.live .tagx{color:var(--g)}
 .glist .gr.full .tagx,.glist .gr.past .tagx{color:#7F8882}
-.glist .morebtn{border:0;border-top:1px solid #EEF0EE;border-radius:0;height:52px;background:transparent;font-size:16px;color:var(--mut)}
+.glist .morebtn{border:0;border-radius:0;height:52px;background:linear-gradient(var(--line2),var(--line2)) 16px 0/calc(100% - 32px) 1px no-repeat;font-size:16px;color:var(--mut)}
 .glist.gend{margin-top:16px}   /* 已结束折叠行：和上面的时段列表隔开一点 */

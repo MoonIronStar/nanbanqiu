@@ -14,7 +14,7 @@
 .ag-cell.today{background:#FAFCFA}
 .ag-grid>:nth-last-child(-n+6){border-bottom:0}
 .ag-empty{flex:1;display:grid;place-items:center;color:#D0D5D0;font-size:12px}
-.gc{position:relative;display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 10px 9px 12px;transition:box-shadow .15s,border-color .15s,transform .12s;overflow:hidden}
+.gc{position:relative;display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 10px 9px 12px;transition:box-shadow .15s,border-color .15s,transform .12s;overflow:hidden}
 .gc::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--g)}
 .gc:hover{box-shadow:0 6px 18px -8px rgba(16,24,40,.25);border-color:#CDD3CD;transform:translateY(-1px)}
 .gc.sel{border-color:var(--g);box-shadow:0 0 0 2px var(--g)}
