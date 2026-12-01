@@ -18,6 +18,18 @@
 .fb .sp{font-style:normal;margin:0 6px;opacity:.5}
 .fb .mdot{display:inline-flex;align-items:center;gap:3px}.fb .mdot i{width:3px;height:3px;border-radius:50%;background:currentColor}
 .fb .fx{flex:none;height:28px;padding:0 0 0 8px;font-size:13px;font-weight:500;color:var(--g);white-space:nowrap}
+/* 12-02 顶部排版整理（Issue 971 PR3）：一条左脊（x=16：logo 图标 / 定位图标 / 日期）、一条右脊（铃铛与筛选图标同一列、同尺寸 23px、中心对齐）。
+   层级 品牌 < 导航 < 内容：logo 减重、分段按钮收小、铃铛徽标缩小贴角不再盖住铃铛（徽标各页共用，一起改）；定位行 40→36。
+   铃铛的位置 / 尺寸不动：「各页同一个位置」是 side.js 守着的规则（发现页那一行 52px 居中）。 */
+#scr-disc .tb-row{gap:8px}
+#scr-disc .logo{gap:7px;font-size:18px;font-weight:700;letter-spacing:.01em}
+#scr-disc .logo svg{width:26px;height:26px}
+#scr-disc .seg{border-radius:9px}
+#scr-disc .seg button{padding:5px 13px;border-radius:7px;font-size:13px;line-height:20px}
+.fb .fic{margin-right:-8px}.fb .fic svg{width:23px;height:23px}
+.tbell .badge{min-width:16px;height:16px;font-size:10px;padding:0 3px;border-width:1.5px;top:3px;right:1px}
+.fb .locrow{height:36px}.fb .locb{height:36px}
+.fb .fic.on{background:radial-gradient(circle,var(--gs) 0 17px,transparent 17.5px)}
 .week{display:grid;grid-template-columns:repeat(7,1fr);padding:2px 0 10px}
 .wd{display:flex;flex-direction:column;align-items:center;gap:3px}
 .wd small{font-size:11px;color:var(--mut);font-weight:600}

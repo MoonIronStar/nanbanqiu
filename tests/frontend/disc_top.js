@@ -27,6 +27,15 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   T('超过 3 个选项：显示前 3 个 + 三个 3px 小圆点（不是「+N」也不是「…」字符），圆点与文字同一条中线', many.sum.startsWith('UTR3–5·双打·单打·') && many.mdot && many.mdot.length === 3 && many.mdot.every(d => d[0] === 3 && d[1] === 3) && !many.plus && Math.abs(many.mdMid - many.ftMid) <= 2 && many.sumDots === 3, many);
   T('3 个选项时不出圆点', !on1.mdot, on1.mdot);
   T('摘要左缘对齐定位文字起点（x=42）', Math.abs(on1.x1 - on1.x2) <= 1 && Math.abs(on1.x1 - 42) <= 1, [on1.x1, on1.x2]);
+  // 12-02 PR3 排版整理：右脊（铃铛与筛选图标同一列、同尺寸）、左脊（logo / 定位图标 / 日期同一条线）、徽标缩小贴角、logo 减重
+  const lay = await pg.evaluate(() => { const rc = e => e.getBoundingClientRect(), cs = e => getComputedStyle(e), q = s => document.querySelector(s);
+    const bell = rc(q('#scr-disc .tbell svg')), fic = rc(q('#chips .fic svg')), bd = rc(q('#scr-disc .tbell .badge')), bellBtn = rc(q('#scr-disc .tbell')), logo = rc(q('#scr-disc .logo svg')), lp = rc(q('#chips .lp')), wd = rc(q('#week .wd'));
+    return { bw: bell.width, fw: fic.width, cx: [bell.left + bell.width / 2, fic.left + fic.width / 2], bd: [bd.width, bd.height], bdOver: bd.left - (bell.left + bell.width / 2), logoL: logo.left, lpL: lp.left, logoW: logo.width, logoFw: cs(q('#scr-disc .logo')).fontWeight, segFs: cs(q('#modeSeg button')).fontSize, locH: rc(q('#chips .locrow')).height };
+  });
+  T('右脊：铃铛与筛选图标同尺寸 23px，竖直中心线对齐（≤1px）', lay.bw === 23 && lay.fw === 23 && Math.abs(lay.cx[0] - lay.cx[1]) <= 1, lay);
+  T('左脊：logo 图标与定位图标左缘对齐（≤1px）', Math.abs(lay.logoL - lay.lpL) <= 1, lay);
+  T('铃铛徽标 ≤ 16px 且只压在铃铛右半边（不盖住铃铛主体）', lay.bd[0] <= 17 && lay.bd[1] === 16 && lay.bdOver >= 0, lay);
+  T('logo 图标 26px、字重 700（减重，让位给内容）；分段按钮 13px；定位行高 36px', lay.logoW === 26 && lay.logoFw === '700' && lay.segFs === '13px' && lay.locH === 36, lay);
   // 交互：点图标 / 点摘要行 → openFilter；点「× 清除」→ 清空且不开弹层
   const act = await pg.evaluate(async () => {
     F.levels.clear(); F.types.clear(); F.tags && F.tags.clear(); F.types.add('doubles'); render();
