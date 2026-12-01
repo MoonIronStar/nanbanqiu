@@ -12,7 +12,7 @@ function passHTML0(c){const st=stateOf(c);
       <div class="pass-meta"><div><small>玩法</small><b>${TYPE[c.game_type]}</b></div><div><small>水平</small><b>${lvl(c)}</b></div><div><small>场地</small><b>${surfTxt(c.v)}</b></div></div>
       ${gxHTML(c)}${c.note?`<div class="note">${esc(c.note)}</div>`:''}</div>
     ${privHTML(c)}
-    <div class="pass-people"><div class="pp-h"><b>球友</b><span>${c.spots>0&&!['cancelled','past'].includes(st)?`还缺 ${c.spots} 位`:`${c.appr.length} 人`}</span></div><div class="people">${people}</div></div></div>`}
+    <div class="pass-people"><div class="pp-h"><b>球友</b><span>${c.spots>0&&!['cancelled','past'].includes(st)?(st==='pending'?'待确认':`缺${c.spots}`):`${c.appr.length} 人`}</span></div><div class="people">${people}</div></div></div>`}
 function renderDetail(){
   const c=api.get(UI.detail),st=stateOf(c),blocked=ME&&blockedPair(ME.id,c.host_id);
   $('#dNav').innerHTML=UI.landing?`<button class="nb-brand" data-a="explore" aria-label="回到首页"><svg><use href="#logo"/></svg>南伴球</button><button class="navbtn" data-a="share"><svg><use href="#i-share"/></svg></button>`

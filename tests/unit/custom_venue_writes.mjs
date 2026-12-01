@@ -41,8 +41,10 @@ T('约 TA：自填球场只传名字', /const nbqInvVen=id=>\{const v=VEN\[id\];
 const side = text('src/shared/side/0070-一个_App_实例.js');
 T('场边发帖：realBody 不带本机球场的 venue_id', /if\(c&&c\.vid&&!\(VEN\[c\.vid\]&&VEN\[c\.vid\]\.custom\)\)b\.venue_id=c\.vid/.test(side));
 T('场边选球场：真实模式球场池不含本机球场', /const pool=\(\)=>Object\.values\(VEN\)\.filter\(v=>!v\.custom\|\|\(v\.owner===meV\(\)\.id&&!sbReal\(\)\)\)/.test(side));
+// P6：clubRows 搬进 shared（0180）：过滤从「端内 3 处」变成「端内 1 处 + shared 2 处」，合计仍是 3 处
+const noCus = f => (text(f).match(/filter\(v=>!\(NBQ_NET&&v\.custom\)\)/g) || []).length, G0180 = 'src/shared/script/0180-固定球局_双打缺几人_常一起打_女生局_新手友好.js';
 for (const f of ['src/web/script/0260-分享球员卡.js', 'src/pwa/script/0260-分享球员卡.js'])
-  T(`${f.split('/')[1]} 端我的 Club 列表与新用户选 Club 在真实模式不含本机球场（演示模式不变）`, (text(f).match(/filter\(v=>!\(NBQ_NET&&v\.custom\)\)/g) || []).length === 3, (text(f).match(/filter\(v=>!\(NBQ_NET&&v\.custom\)\)/g) || []).length);
+  T(`${f.split('/')[1]} 端我的 Club 列表与新用户选 Club 在真实模式不含本机球场（演示模式不变）`, noCus(f) + noCus(G0180) === 3, [noCus(f), noCus(G0180)]);
 const g = text('src/shared/script/0180-固定球局_双打缺几人_常一起打_女生局_新手友好.js');
 T('发球局（真实模式）：球场列表不含本机球场、不给添加入口', /const noAdd=NBQ_NET&&a==='ng'/.test(g) && /pool=Object\.values\(VEN\)\.filter\(v=>!v\.custom\|\|\(v\.owner===ME\.id&&!noAdd\)\)/.test(g) && /addRow=noAdd\?'':/.test(g));
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
