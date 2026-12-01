@@ -26,6 +26,17 @@ s = A([f(0, 0, 844, 500), f(16, 0, 844, 501.5), f(32, 0, 844, 500)]);
 s = A([f(0, 0, 844, 500), f(16, 0, 844, 510), f(32, 0, 844, 510)]);
 T('摘要：10px 的位移（2~30px）也算「还没稳定」：settleMs = 16（守住阈值 1px）', s.settleMs === 16 && s.maxStep === 10, s);
 T('摘要：<2px 的抖动不算折返', s.reversals === 0, s);
+// v2：iOS 平移可视视口 = 页面内坐标不动、屏幕上整体移动（只看 maxStep 会漏）
+s = A([f(0, 0, 844, 500, 844), f(16, 0, 844, 500, 844, { vvTop: 77 }), f(32, 0, 844, 500, 844, { vvTop: 77 })]);
+T('[M14] 平移 77px：页内 maxStep = 0，屏幕 scrMax = 77，平移量 panMax = 77', s.maxStep === 0 && s.scrMax === 77 && s.panMax === 77 && s.scrKey !== '', s);
+s = A([f(0, 0, 844, 500, 844), f(16, 0, 844, 500, 844, { vvTop: 77 }), f(32, 0, 844, 500, 844, { vvTop: 0 })]);
+T('[M14] 平移上去又回来 = 屏幕折返 ≥1 次，而页内折返为 0', s.scrRev >= 1 && s.reversals === 0, s);
+s = A([f(0, 0, 844, 500, 844), f(16, 0, 844, 560, 844)]);
+T('[M14] 页内坐标跳 60：maxKey 指出是弹层上沿 sT', s.maxStep === 60 && s.maxKey === 'sT', s);
+s = A([f(0, 0, 844, 500, 844, { y: 0 }), f(16, 0, 844, 500, 844, { y: 77 })]);
+T('[M14] scrollY 0→77：scrollJump = 77', s.scrollJump === 77, s);
+s = A([f(0, 0, 844), f(16, 0, 844)]);
+T('[M14] 静止时新字段全为 0 / 空', s.scrMax === 0 && s.scrRev === 0 && s.panMax === 0 && s.scrollJump === 0 && s.maxKey === '' && s.scrKey === '', s);
 T('摘要：空输入不崩', A([]).n === 0);
 const fe = fs.readFileSync(path.join(DIR, 'tests/frontend/kb_timeline.js'), 'utf8');
 for (const x of M.FIDELITY) T(`真实性清单 [${x.id}] 在浏览器测试里有用例，且有来源`, fe.includes(`[${x.id}]`) && !!x.src && !!x.how);
