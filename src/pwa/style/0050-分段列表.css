@@ -65,3 +65,4 @@
 .glist .gr.live .tagx{color:var(--g)}
 .glist .gr.full .tagx,.glist .gr.past .tagx{color:#7F8882}
 .glist .morebtn{border:0;border-top:1px solid #EEF0EE;border-radius:0;height:52px;background:transparent;font-size:16px;color:var(--mut)}
+.glist.gend{margin-top:16px}   /* 已结束折叠行：和上面的时段列表隔开一点 */

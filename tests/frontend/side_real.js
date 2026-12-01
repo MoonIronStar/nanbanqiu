@@ -108,6 +108,16 @@ const { U, NOW } = M;
   S.log.length = 0; await acts(P5, 'del'); await until(() => S.log.some(x => x.startsWith('DELETE')));
   await until(async () => !(await rows()).some(x => x.includes('今晚七点有人打吗')));
   T('删除（帖子菜单）：DELETE /posts/:id，列表里拿掉', S.log.join() === 'DELETE /api/sideline/posts/P5' && !(await rows()).some(x => x.includes('今晚七点有人打吗')), [S.log, await rows()]);
+  // 球场选择（12-01 全局排查）：自己在本机添加的球场（c<N>）服务器不认，场边发帖会带 venue_id；真实模式下不能出现在可选里，更不能发出去
+  await E(() => { const me = (typeof ME === 'object' && ME) || {}; const b = Object.values(VEN)[0]; VEN.c901 = { id: 'c901', name: 'My Backyard Courts', short: 'My Backyard', suburb: 'Malvern', lat: b.lat, lng: b.lng, surface: 'hard', custom: true, pending: true, owner: me.id } });
+  await sr('[data-in]').fill('选球场'); await sr('[data-in]').dispatchEvent('input'); await pg.settle(300);
+  await E(() => { const b = VEN.c901; setLoc(b.lat, b.lng, 'Malvern', 'gps') });
+  const shadowAll = sel => E(q => [...document.querySelector('#sbHost').shadowRoot.querySelectorAll(q)].map(b => b.textContent.trim()), sel);
+  const hasPlace = await E(() => !!document.querySelector('#sbHost').shadowRoot.querySelector('[data-place]'));
+  if (hasPlace) { await sr('[data-place]').first().dispatchEvent('click'); await pg.settle(600) }
+  const picks = await shadowAll('.lq, [data-lq], [data-loc]');
+  T('场边选球场（真实模式）：自己在本机添加的球场不在可选里（发出去服务器不认）', hasPlace && picks.some(x => /Test T/.test(x)) && !picks.some(x => /My Backyard/.test(x)), { hasPlace, picks });
+  await E(() => { delete VEN.c901 });
   // 重复提交（#291）：断网后再点「发布」沿用同一个 Idempotency-Key；成功后再发 = 新 key
   S.drop = pk; S.idk[pk] = []; await sr('[data-in]').fill('断网重发那条'); await sr('[data-send]').click();
   await until(() => S.idk[pk].length >= 1); await until(async () => !(await rows()).some(x => x.includes('断网重发那条'))); await pg.settle(400);
