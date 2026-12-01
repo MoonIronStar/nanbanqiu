@@ -219,6 +219,7 @@ add('frontend', 'frontend/side_scroll', ['node', '-r', PRELOAD, path.join(HERE, 
 add('frontend', 'frontend/kb_timeline', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_timeline.js')], { pass: [/kb_timeline: \d+ 通过, 0 失败/], timeout: 180 });   // 键盘逐帧时间线记录器 + iOS 键盘保真替身（Issue #951 P0，只测量）
 add('frontend', 'frontend/kb_native', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_native.js')], { pass: [/kb_native: \d+ 通过, 0 失败/], timeout: 240 });   // ?kbmode=native 实验开关：同替身同流程对照 js（Issue #951 P1）
 add('frontend', 'frontend/kb_aria', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_aria.js')], { pass: [/kb_aria: \d+ 通过, 0 失败/], timeout: 300 });   // ?kbmode=aria1|2|3 借鉴成熟库三步（同步聚焦离屏 / 实测 inset / 滚动锁与再点叫回），H8 替身对照（Issue #951）
+add('frontend', 'frontend/kb_anchor', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_anchor.js')], { pass: [/kb_anchor: \d+ 通过, 0 失败/], timeout: 420 });   // ?kbmode=aria4 键盘收起滚动锚定：三种屏高 × 两种替身 + 通用弹层 + 边界（Issue #951）
 add('frontend', 'frontend/side_notif', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_notif.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 第八批 F2 场边通知 + 埋点
 add('frontend', 'frontend/side_real', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_real.js')], { pass: [/side_real: \d+ 通过, 0 失败/], timeout: 300 });   // #369 PR-B 场边接真后端（真实模式）
 add('frontend', 'frontend/web_side', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/web_side.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 第八批 F3 网页端接入场边
