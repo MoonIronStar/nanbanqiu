@@ -20,7 +20,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await ask();
     const t = await pg.evaluate(() => (document.querySelector('#sheet') || document.body).innerText);
     T(`开关${L}：有开启通知 / 以后再说`, /开启通知/.test(t) && /以后再说/.test(t), t);
-    T(`开关${L}：${flag ? '有通知样例，没有旧文案' : '旧文案，没有样例'}`, flag ? /Sam 同意了一起打球，周六 9:00 见/.test(t) && /有人回复，马上知道/.test(t) && !/第一时间告诉你/.test(t) : /第一时间告诉你/.test(t) && !/Sam 同意/.test(t), t);
+    T(`开关${L}：${flag ? '有通知样例，没有旧文案' : '旧文案，没有样例'}`, flag ? /Sam 同意了一起打球，周六 9:00 见/.test(t) && /球友回复，马上知道/.test(t) && !/第一时间告诉你/.test(t) : /第一时间告诉你/.test(t) && !/Sam 同意/.test(t), t);
     await pg.evaluate(() => document.querySelector('#sheet').classList.remove('show')); await pg.settle(400);
     await pg.evaluate(() => pnAfterLogin()); await pg.settle(300);
     T(`开关${L}：只问一次`, await pg.evaluate(() => !document.querySelector('#sheet.show [data-a="enablePush"]')));
