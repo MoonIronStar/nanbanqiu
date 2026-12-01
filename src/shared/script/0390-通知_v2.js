@@ -15,7 +15,7 @@ if(NR_PLAT==='mobile')ntfOpen=nrOpen;
 function nrList(){return ME?ntfGroup(NOTIFS.filter(n=>n.user_id===ME.id&&!n.hide&&!(n.kind==='request'&&n.from&&blockedPair(ME.id,n.from)))):[]}
 function nrBadgeN(){return ME?nrList().filter(n=>!n.read).length:0}
 function nrBadge(){if(NR_PLAT==='mobile'){if(typeof renderBadge==='function')renderBadge()}else if(typeof renderNav==='function')renderNav()}
-if(NR_PLAT==='mobile'){renderBadge=function(){const n=ME?nrBadgeN()+chatUnread():0;const b=$('#nBadge');if(!b)return;b.hidden=!n;b.textContent=n}}
+if(NR_PLAT==='mobile'){renderBadge=function(){const n=ME?nrBadgeN()+chatUnread():0;const b=$('#nBadge');if(!b)return;b.hidden=!n;b.textContent=n>99?'99+':n}}   // 手机端铃铛 99+ 上限（12-02 所有者定稿）
 else{const _nrNav=renderNav;renderNav=function(){_nrNav();const n=nrBadgeN()+(ME?chatUnread():0),b=$('#nBadge');if(b){b.hidden=!n;b.textContent=n}}}
 
 // ---------- 通知文案补充 ----------
