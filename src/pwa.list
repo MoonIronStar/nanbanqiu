@@ -170,6 +170,10 @@ pwa/script/0265-添加到桌面引导.js
 pwa/script/0261-NbqFlow.js
 pwa/script/0270-事件.js
 pwa/script/0280-环境_演示.js
+pwa/script/0281-键盘_露出.js
+pwa/script/0282-键盘_锚点.js
+pwa/script/0283-键盘_探测.js
+pwa/script/0284-键盘_焦点.js
 pwa/script/0285-视口.js
 pwa/script/0286-键盘时间线.js
 pwa/script/0290-启动.js
