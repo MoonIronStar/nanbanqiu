@@ -124,6 +124,14 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
         T(tag('分割线 1px，用 --line2（#EFF1EF）；容器有 1px --line 描边'), !ln.none && ln.lineH === '1px' && ln.lineBg === 'rgb(239, 241, 239)' && ln.border === 1 && ln.borderColor === 'rgb(229, 232, 229)', ln);
       }
     }
+    {   // 球局详情卡片（.pass）也用 --card 底色，和列表里的球局卡片一致
+      const pb = await pg.evaluate(([WEBM]) => {
+        const c = api.list().find(x => !x.past); if (!c) return { none: 1 };
+        if (WEBM) { UI.sel = c.id; render() } else { closeDetail && closeDetail(); openDetail(c.id) }
+        const p = document.querySelector('.pass'); return p ? { bg: getComputedStyle(p).backgroundColor } : { missing: 1 };
+      }, [W]);
+      T(tag('球局详情卡片 .pass 底色是 --card'), !pb.none && !pb.missing && pb.bg === 'rgb(250, 251, 250)', pb);
+    }
     T(tag('无页面报错'), errs.length === 0, errs);
     await ctx.close();
   }
