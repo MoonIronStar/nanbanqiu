@@ -168,13 +168,15 @@ function rkBuild(){const nick=RK.keepNick||null,g=RK.brand,txt=rkClean(RK.other)
   if(g==='*')return{brand:null,series:txt,catalog_id:null,brand_id:null,series_id:null,other_text:null,other_brand_text:null,nickname:nick};
   if(RK.ser.other)return{brand:g.name,series:txt,catalog_id:null,brand_id:g.id,series_id:null,other_text:g.id?txt:null,other_brand_text:null,nickname:nick};
   return{brand:g.name,series:RK.ser.name,catalog_id:null,brand_id:g.id,series_id:RK.ser.id,other_text:null,other_brand_text:null,nickname:nick}}
+// 点到系列的当刻就让搜索框失焦：保存要等服务器（可能几百毫秒到几秒），不先收的话键盘一直顶着，保存完弹层关了键盘才突然下去（真机 12-02）
+const rkBlur=()=>{const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.closest('.rk-pk'))a.blur()};
 // 提交当前选的：ev = 点选（catalog）还是手写（other）；重复的当场提示
 function rkSubmit(btn,other){const e=$('#rkErr');let err=null;
   if(other)err=rkCheck(rkClean(RK.other));
   const r=err?null:rkBuild();
   if(!err&&rkTaken().has(rkKey({brand:rkBr(r),series:r.series})))err=['dup','这把已经在包里了'];
   if(err){if(e)e.textContent=err[1];else toast(err[1]);track('racket_invalid',{reason:err[0]});return}
-  const L=[...(rkList()||[])],ev=other?'other':'catalog',i=$('#rkName');if(i)i.blur();
+  const L=[...(rkList()||[])],ev=other?'other':'catalog',i=$('#rkName');if(i)i.blur();rkBlur();
   if(RK.mode==='swap'){L[RK.i]=r;return void rkCommit(L,'已更新 '+rkName(r),btn,{action:'swap',source:ev})}
   L.push(r);return void rkCommit(L,L.length===1?'主力拍已就位':'已放进包里',btn,{action:'add',source:ev})}
 // 事件（两端 0270 的 switch 转过来）
