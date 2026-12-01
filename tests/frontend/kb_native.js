@@ -46,6 +46,7 @@ async function flow(b, model, query, tag) {
     T(`${kind} lift：聚焦同一刻已加 .kbl .kbn，不写 transform / --vvh`, lift.c0.kb && lift.c0.kbn && lift.c0.kbl && !lift.c0.tf && !lift.c0.vvh, lift.c0);
     T(`${kind} lift：弹层仍贴底，底边抬到键盘上方（≤ 整屏 - 336）`, lift.fin.sB <= lift.fin.ih - 336 && lift.fin.sB >= lift.fin.ih - 360 - 2, lift.fin);
     T(`${kind} lift：失焦 120ms 内类摘掉（.kbl 常驻）`, !lift.c1.kb && !lift.c1.kbn && lift.c1.kbl, lift.c1);
+    T(`${kind} 记录器：聚焦记录的第一帧是类切换前的画面（弹层仍贴底、之后一帧才跳）——捕获阶段监听`, nat.fin.frames[0].sB >= nat.fin.ih - 1 && nat.fin.frames[1].sB < nat.fin.ih - 100, { f0: nat.fin.frames[0].sB, f1: nat.fin.frames[1].sB }); // M5：改回冒泡阶段会红
     T(`${kind} 对照：native 贴顶在聚焦 / 失焦各有一次整屏跳（弹层单帧位移 > 200，记录器能量到）`, natSh > 200, natSh);
     T(`${kind} lift：弹层没有瞬移（单帧位移 < 120，且 < native 的一半）`, liftSh < 120 && liftSh < natSh / 2, { liftSh, natSh });
     T(`${kind} lift：页面没有报错`, lift.errs.length === 0, lift.errs);
@@ -79,6 +80,20 @@ async function flow(b, model, query, tag) {
     if (tall) T('native tall 弹层：高度 = 整屏 - 状态栏 - 顶部留白 - 预估键盘（不超过键盘上方）', g.h <= g.ih - 360 + 1 && g.h > 300, g);
     await p.ctx.close();
   }
+  // ---- lift 的 CSS 契约：过渡列表含 transform（弹层滑入 / 滑出不被覆盖）、拖拽收起时无过渡、聚焦后 max-height = --kbh、--kbh 有 220px 兜底 ----
+  p = await openKbPage(b, { kind: 'standalone' }, '?dbg&kbmode=lift'); await p.E(() => { setWho('jason', true) }); await p.W(400);
+  await p.E(() => { openSheet('<div style="height:600px">x</div><input id="tq">', false) }); await p.W(600);
+  const css0 = await p.E(() => { const s = document.getElementById('sheet'), c = getComputedStyle(s); return { tp: c.transitionProperty, mh: c.maxHeight } });
+  T('lift：.sheet 的过渡列表含 transform、bottom、max-height（弹层滑入 / 滑出动画没被覆盖）', /transform/.test(css0.tp) && /bottom/.test(css0.tp) && /max-height/.test(css0.tp), css0);
+  const drag = await p.E(() => { const s = document.getElementById('sheet'); s.classList.add('drag'); const t = getComputedStyle(s).transitionProperty, d = getComputedStyle(s).transitionDuration; s.classList.remove('drag'); return { t, d } });
+  T('lift：拖拽收起（.drag）时 transition 关掉，手指拖动不发黏', drag.t === 'none' || /^(0s,? ?)+$/.test(drag.d), drag);
+  await p.E(() => document.getElementById('tq').focus()); await p.W(700);
+  const mh = await p.E(() => { const D = document.querySelector('.device'), s = document.getElementById('sheet'); return { mh: parseFloat(getComputedStyle(s).maxHeight), kbh: parseFloat((() => { const e = document.createElement('div'); e.style.height = getComputedStyle(D).getPropertyValue('--kbh'); document.body.appendChild(e); const h = e.getBoundingClientRect().height; e.remove(); return h })()), ih: innerHeight } });
+  T('lift：聚焦后弹层 max-height = --kbh（≥ 220 兜底）', Math.abs(mh.mh - mh.kbh) < 1 && mh.kbh >= 220, mh);
+  await p.pg.setViewportSize({ width: 375, height: 560 }); await p.W(400);
+  const small = await p.E(() => { const D = document.querySelector('.device'), e = document.createElement('div'); e.style.height = getComputedStyle(D).getPropertyValue('--kbh'); document.body.appendChild(e); const h = e.getBoundingClientRect().height; e.remove(); return h });
+  T('矮屏（560 高）：--kbh 不会小于 220px 兜底', small >= 220 - 0.5, small);
+  await p.ctx.close();
   // ---- 用户双指放大（scale>1.02）/ 桌面宽度：native 也保持「不动」，不加类 ----
   p = await openKbPage(b, { kind: 'tab' }, '?dbg&kbmode=native'); await p.open();
   await p.E(() => { Object.defineProperty(visualViewport, 'scale', { get: () => 1.5, configurable: true }); document.getElementById('rkQ').focus() }); await p.W(200);
