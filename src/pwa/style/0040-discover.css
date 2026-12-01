@@ -14,7 +14,7 @@
 .fb .fic svg{width:24px;height:24px;stroke:currentColor}.fb .fic .kb{fill:#fff}
 .fb .fic.on{color:var(--g)}
 .fb .fsum{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:28px;padding-left:26px;font-size:13px;font-weight:500;line-height:20px;color:var(--g)}
-.fb .fs-t{display:flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap}
+.fb .fs-t{display:flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap;padding:0;font:inherit;color:inherit;text-align:left}
 .fb .sp{font-style:normal;margin:0 6px;opacity:.5}
 .fb .mdot{display:inline-flex;align-items:center;gap:3px}.fb .mdot i{width:3px;height:3px;border-radius:50%;background:currentColor}
 .fb .fx{flex:none;height:28px;padding:0 0 0 8px;font-size:13px;font-weight:500;color:var(--g);white-space:nowrap}

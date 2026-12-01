@@ -262,7 +262,7 @@ addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-i
  * null = 已经由上面的结果事件 / 打开事件覆盖，不再重复记 */
 const G=d=>({game_id:gid(d)});
 const AN_MAP={
-  a:{filter:d=>(anOverlay('filter'),['filter_open']),filterModal:d=>(anOverlay('filter'),['filter_open']),fReset:'filter_reset',
+  a:{filter:d=>(anOverlay('filter'),['filter_open']),filterModal:d=>(anOverlay('filter'),['filter_open']),fReset:'filter_reset',fClear:'filter_reset',
      sysShare:d=>['share_system',G(d)],wxShare:d=>['share_system',G(d)],ics:d=>['calendar_add',G(d)],
      editClubs:'club_add_open',report:d=>ME?['report_open',{target_type:'user',via:'card'}]:null,
      apply:null,doApply:null,approve:null,reject:null,leave:null,doLeave:null,cancelGame:null,doCancelGame:null,share:null,poster:null,saveCard:null,doSaveCard:null,myCard:null,custom:null,

@@ -38,14 +38,21 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   T('logo 图标 26px、字重 700（减重，让位给内容）；分段按钮 13px；定位行高 36px', lay.logoW === 26 && lay.logoFw === '700' && lay.segFs === '13px' && lay.locH === 36, lay);
   // 交互：点图标 / 点摘要行 → openFilter；点「× 清除」→ 清空且不开弹层
   const act = await pg.evaluate(async () => {
-    F.levels.clear(); F.types.clear(); F.tags && F.tags.clear(); F.types.add('doubles'); render();
+    F.levels.clear(); F.types.clear(); F.tags && F.tags.clear(); F.types.add('doubles'); F.levels.add(2); F.tags = F.tags || new Set(); F.tags.add('women'); F.utr = [3, 5]; F.radius = 10; render();
     const orig = window.openFilter; let n = 0; window.openFilter = () => { n++ }; const out = {};
     document.querySelector('#chips .fic').click(); out.icon = n; n = 0;
     document.querySelector('#chips .fsum').click(); out.row = n; n = 0;
-    document.querySelector('#chips .fx').click(); out.clearOpens = n; out.cleared = F.types.size === 0 && F.levels.size === 0 && !document.querySelector('#chips .fsum');
+    document.querySelector('#chips .fx').click(); out.clearOpens = n; out.cleared = F.types.size === 0 && F.levels.size === 0 && F.tags.size === 0 && F.utr == null && !document.querySelector('#chips .fsum'); out.radiusKept = F.radius === 10; F.radius = RADIUS_DEFAULT;
     document.querySelector('#chips [data-a="loc"]').click(); out.locOpensFilter = n; window.openFilter = orig; return out;
   });
-  T('点图标打开 openFilter；点摘要行也打开；点「× 清除」只清除不开弹层（也不能调到 UI.redrawFilter：弹层没开时它会把弹层打开）；定位仍是 data-a="loc"（不开筛选）', act.icon === 1 && act.row === 1 && act.clearOpens === 0 && act.cleared && act.locOpensFilter === 0, act);
+  T('点图标打开 openFilter；点摘要行也打开；点「× 清除」清空水平 / 玩法 / UTR / 标签、不动距离、不开弹层（也不能调到 UI.redrawFilter：弹层没开时它会把弹层打开）；定位仍是 data-a="loc"（不开筛选）', act.icon === 1 && act.row === 1 && act.clearOpens === 0 && act.cleared && act.radiusKept && act.locOpensFilter === 0, act);
+  // 复核补的断言：定位名含 HTML 字符按文字显示（esc）；图标 aria-label 带「已选 N 项」；摘要行不嵌套可点元素；99+ 时徽标不超出按钮
+  const ex = await pg.evaluate(() => { const o = LOC.label; LOC.label = '<b>x</b>&'; F.levels.clear(); F.types.clear(); F.tags && F.tags.clear(); F.types.add('doubles'); render();
+    const lt = document.querySelector('#chips .lt1'), r = { txt: lt.textContent, kids: lt.children.length, aria: document.querySelector('#chips .fic').getAttribute('aria-label'), role: document.querySelector('#chips .fsum').getAttribute('role'), nested: document.querySelectorAll('#chips .fsum [role=button]').length };
+    LOC.label = o; F.types.clear(); render(); return r });
+  T('定位名含 <b>& 原样显示为文字；图标 aria-label 带已选项数；摘要行没有嵌套的 role=button', ex.txt.startsWith('<b>x</b>&') && ex.kids === 0 && /已选 1 项/.test(ex.aria) && ex.role === null && ex.nested === 0, ex);
+  const bg = await pg.evaluate(() => { const saved = NOTIFS, c = chatUnread(); NOTIFS = Array.from({ length: 250 - c }, (_, i) => ({ id: 'zz' + i, user_id: ME.id, read: false })); renderBadge(); const b = document.querySelector('#scr-disc .tbell .badge').getBoundingClientRect(), t = document.querySelector('#scr-disc .tbell').getBoundingClientRect(), s = document.querySelector('#scr-disc .tbell svg').getBoundingClientRect(); NOTIFS = saved; renderBadge(); return { txt: '99+', bw: b.width, inside: b.right <= t.right + 1 && b.left >= t.left - 1, over: b.left - (s.left + s.width / 2) } });
+  T('99+ 时徽标仍在铃铛按钮内，向左加宽但不越过铃铛中心 10px 以上', bg.inside && bg.over >= -10, bg);
   // 铃铛
   const bell = await pg.evaluate(() => { const o = {}, saved = NOTIFS, c = chatUnread(); for (const n of [5, 99, 100, 250]) { NOTIFS = Array.from({ length: n - c }, (_, i) => ({ id: 'zz' + i, user_id: ME.id, read: false })); renderBadge(); o[n] = [document.querySelector('#nBadge').hidden, document.querySelector('#nBadge').textContent] } NOTIFS = saved.slice(); NOTIFS.length = 0; renderBadge(); o.zero = [document.querySelector('#nBadge').hidden, c]; NOTIFS = saved; return o });
   T('铃铛：5 显示 5；99 显示 99；100 以上显示 99+', (bell.zero[1] > 0 || bell.zero[0] === true) && bell[5][1] === '5' && bell[99][1] === '99' && bell[100][1] === '99+' && bell[250][1] === '99+', bell);
