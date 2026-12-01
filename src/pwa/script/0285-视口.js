@@ -28,10 +28,15 @@
   if(KBM!=='js'){   // native / lift：同一套类切换，只有 CSS 摆法不同（lift = 保持贴底、把底边抬到预估键盘上沿并带过渡，native = 弹层贴顶）
     if(KBM==='lift')d.classList.add('kbl');
     let q=0,z=0;const rm=()=>d.classList.remove('kb','kbn');
-    const calm=()=>{clearTimeout(z);z=setTimeout(()=>{if(typing())return;rm();if(scrollX||scrollY)scrollTo(0,0)},600)};   // 静默期对账：没在打字就摘类（覆盖元素被移除无 focusout）、清残留滚动
+    /* 静默期对账：没在打字就摘类（覆盖元素被移除无 focusout）、清残留滚动。
+       还有一种：iOS 点空白会把键盘收了、输入框却仍聚焦、不派发 focusout（真机第三轮：弹层停在抬高 360 处，下面一大片遮罩）。
+       所以「见过键盘」（vv 缩过）之后又回到接近整屏 = 键盘已收，哪怕还聚焦也摘类；键盘在同一输入框上重新升起时（无新 focusin）再加回来。vv 只当「有没有键盘」的探测，不用它定尺寸。 */
+    let seen=false;const shown=()=>vv.height+vv.offsetTop<innerHeight-120;   // 120：与 js 模式「有输入框在打字」的判键盘阈值一致
+    const calm=()=>{clearTimeout(z);z=setTimeout(()=>{if(typing()){if(seen&&!shown()){seen=false;rm()}return}seen=false;rm();if(scrollX||scrollY)scrollTo(0,0)},600)};
+    const onvv=()=>{if(typing()&&shown()&&mq.matches&&vv.scale<=1.02){seen=true;if(!d.classList.contains('kbn'))d.classList.add('kb','kbn')}calm()};
     addEventListener('focusin',()=>{clearTimeout(q);if(typing()&&mq.matches&&vv.scale<=1.02)d.classList.add('kb','kbn')});
     addEventListener('focusout',()=>{clearTimeout(q);q=setTimeout(()=>{if(!typing())rm()},50);calm()});   // 50ms：输入框之间切换不算收起
-    vv.addEventListener('resize',calm);vv.addEventListener('scroll',calm);
+    vv.addEventListener('resize',onvv);vv.addEventListener('scroll',onvv);
     return}
   vv.addEventListener('resize',ask);vv.addEventListener('scroll',ask);
   addEventListener('scroll',()=>{if(!kb)reset()},{passive:true});
