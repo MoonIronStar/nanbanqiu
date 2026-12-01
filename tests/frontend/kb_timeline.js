@@ -1,5 +1,6 @@
 // Issue #951 P0：键盘逐帧时间线记录器（src/pwa/script/0286）+ iOS 键盘保真替身（tests/lib/ios_kb_model.js）。只测量，不改行为。
 // ① 逐条验证替身的真实性清单（用例名里的 [id] 被 tests/unit/ios_kb_model 守着）；② 在当前代码（kbmode=js）上跑出基线数字（"测量：" 行，不设阈值，P1/P2 对照用）。
+// 口径守卫：reversals / grayVV / grayIdle / endFull / settleMs 的算法由 tests/unit/ios_kb_model 的合成帧守；本文件只证明记录器在真页面里录得出、摘要字段有限。
 // 替身未覆盖：真滚动 / 真键盘动画 / 微信 WKWebView（只有真机）；Chromium 聚焦不会平移页面。
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path'); const { iosKbInit } = require('../lib/ios_kb_model.js');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -32,8 +33,11 @@ async function run(b, opts, tag) {
   T('记录器：摘要字段齐全且都是有限数', r.open && ['maxStep', 'reversals', 'grayVV', 'grayIdle', 'settleMs'].every(k => Number.isFinite(r.open.sum[k])), r.open);
   console.log('测量：标签页 聚焦', JSON.stringify(r.open.sum));
   // [noblur]：不经任何 focus 事件把键盘收掉（点空白 / 输入框被移除）——记录器仍要在下一次聚焦 / 失焦时才开录，替身自己要能收
-  await E(() => { document.getElementById('rkQ').remove(); __iosKb.close() }); await W(450); const gone = await r.vvNow();
+  // Chromium 移除焦点元素时会补发 focusout（iOS 不会，所以这里不能靠它）：先移除并等事件落定，再清零计数，只数「替身收键盘」自己引发的 focus 事件
+  await E(() => { document.getElementById('rkQ').remove() }); await W(100);
+  await E(() => { window.__fev = 0; addEventListener('focusin', () => __fev++); addEventListener('focusout', () => __fev++); __iosKb.close() }); await W(450); const gone = await r.vvNow();
   T('[noblur] 元素被移除、无 focusout，替身仍能收键盘（vv 回到 844、偏移归零）', gone.h === 844 && gone.top === 0, gone);
+  T('[noblur] 替身收键盘本身不派发任何 focusin / focusout', await E(() => window.__fev) === 0);
   await r.ctx.close();
   // ---- 标签页：先聚焦、再失焦（走 focusout），测收起侧；并记基线 ----
   r = await run(b, { kind: 'tab' }, 'tab2'); ({ E, W } = r);
@@ -44,8 +48,8 @@ async function run(b, opts, tag) {
   await r.ctx.close();
   // ---- 切换输入框：键盘不收 ----
   r = await run(b, { kind: 'tab' }, 'sw'); ({ E, W } = r);
-  const sw = await E(async () => { const i = document.querySelector('#sheet input, #sheet textarea'); const j = document.createElement('input'); j.id = 'x2'; j.style.cssText = 'position:absolute;top:0;left:0;opacity:.01'; document.body.appendChild(j); j.focus(); await new Promise(x => setTimeout(x, 200)); return { open: __iosKb.S.open, n: __iosKb.log.length, same: i !== j } });
-  T('[switch] 输入框之间切换：键盘不收、不多出一次更新', sw.open && sw.n === 1, sw);
+  const sw = await E(async () => { const seen = []; addEventListener('focusout', () => seen.push(__iosKb.S.open)); const i = document.querySelector('#sheet input, #sheet textarea'); const j = document.createElement('input'); j.id = 'x2'; j.style.cssText = 'position:absolute;top:0;left:0;opacity:.01'; document.body.appendChild(j); j.focus(); await new Promise(x => setTimeout(x, 200)); await new Promise(x => setTimeout(x, 500)); return { open: __iosKb.S.open, n: __iosKb.log.length, seen, closes: __iosKb.log.filter(l => l.kind === 'close').length } });
+  T('[switch] 输入框之间切换：键盘不收、不多出一次更新', sw.open && sw.n === 1 && sw.closes === 0 && sw.seen.length > 0 && sw.seen.every(Boolean), sw);   // seen = 每次 focusout 当刻键盘是否仍算开着：删掉 50ms 判定会变 false
   await r.ctx.close();
   // ---- 主屏：当刻更新；stick：收起后偏移不归零 ----
   r = await run(b, { kind: 'standalone', stick: true }, 'sa'); ({ E, W } = r);

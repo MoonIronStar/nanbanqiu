@@ -33,7 +33,7 @@ function nbqKbAnalyze(F){
   pre.textContent='键盘时间线：等待聚焦 / 失焦';
   btn.textContent='复制';btn.style.cssText='display:block;margin-top:4px;font:11px ui-monospace,monospace';
   btn.addEventListener('pointerdown',e=>e.preventDefault());   // 不抢焦点，免得点按钮自己就触发失焦
-  btn.addEventListener('click',()=>{const r=log[log.length-1];try{navigator.clipboard.writeText(JSON.stringify(r))}catch(_){}});
+  btn.addEventListener('click',()=>{const r=log.filter(x=>x.sum).pop()||log[log.length-1];try{navigator.clipboard.writeText(JSON.stringify(r))}catch(_){}});   // 复制最近一条录完的（切换输入框时前一条会被截断）
   pre.appendChild(btn);document.body.appendChild(pre);
   function start(ev){
     const r={ev,act:act(),env,mode,at:Math.round(performance.now()-T0),frames:[],sum:null};log.push(r);rec.n++;const t0=performance.now(),id=rec.n;
