@@ -108,6 +108,18 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       T(tag('申请中：第一个座位是「我」（仅一个），座位总数仍 = 容量，占一个空位'), !pd.none && !pd.missing && pd.first && pd.meN === 1 && pd.txt === '我' && pd.n === pd.cap, pd);
       T(tag('申请中的「我」是浅绿底（不是深绿）、深绿字，状态字「待确认」'), !pd.none && !pd.missing && rgb(pd.bg).length === 3 && rgb(pd.bg).reduce((a, b) => a + b) > 600 && rgb(pd.bg)[1] > rgb(pd.bg)[0] && rgb(pd.fg)[1] > rgb(pd.fg)[0] && rgb(pd.fg).reduce((a, b) => a + b) < 400 && pd.tag === '待确认', pd);
     }
+    if (W) {   // 网页端窄格（容器 ≤118px 隐藏座位）与紧凑行里「我的局」的标识（12-01 所有者选方案 A：只留第一个座位「我」）
+      const nr = await pg.evaluate(() => {
+        render(); const mineC = api.list().find(c => !c.past && (c.isHost || c.mine === 'approved')), othC = (e => e && api.get(e.dataset.sel))([...document.querySelectorAll('.gc:not(.row)')].find(e => !e.querySelector('i.me') && e.querySelector('.dots i')));
+        const vis = e => e && getComputedStyle(e).display !== 'none';
+        const narrow = id => { const el = document.querySelector('.gc[data-sel="' + id + '"]'); if (!el) return null; el.style.width = '110px'; const me = el.querySelector('.gc-f .dots i.me'), oth = [...el.querySelectorAll('.gc-f .dots i:not(.me)')]; const r = { me: vis(me), othersShown: oth.filter(vis).length, w: Math.round(el.getBoundingClientRect().width), tag: vis(el.querySelector('.gc-f .tagx')) }; el.style.width = ''; return r };
+        const row = c => { const h = document.createElement('div'); h.style.cssText = 'position:fixed;left:0;top:0;width:260px;z-index:99'; h.innerHTML = gcRow(c); document.body.appendChild(h); const r = h.querySelector('.gc.row'), me = r.querySelector('.dots i.me'), t = r.querySelector('.l'); const out = { me: !!me, txt: me && me.textContent, w: me && Math.round(me.getBoundingClientRect().width), right: me && t ? me.getBoundingClientRect().right <= t.getBoundingClientRect().left + 1 : null, overflow: r.scrollWidth > r.clientWidth + 1 }; h.remove(); return out };
+        return { nMine: narrow(mineC.id), nOth: narrow(othC.id), rMine: row(mineC), rOth: row(othC) };
+      });
+      T(tag('窄格（≤118px）：我的局保留「我」座位，别的座位仍隐藏，状态字还在'), !nr.none && nr.nMine && nr.nMine.w <= 118 && nr.nMine.me === true && nr.nMine.othersShown === 0 && nr.nMine.tag, nr);
+      T(tag('窄格：别人的局没有「我」，座位全隐藏'), !nr.none && nr.nOth && !nr.nOth.me && nr.nOth.othersShown === 0, nr);
+      T(tag('紧凑行：我的局在状态字左边有「我」，别人的局没有，行不溢出'), !nr.none && nr.rMine.me && nr.rMine.txt === '我' && nr.rMine.right === true && !nr.rMine.overflow && !nr.rOth.me, nr);
+    }
     T(tag('无页面报错'), errs.length === 0, errs);
     await ctx.close();
   }
