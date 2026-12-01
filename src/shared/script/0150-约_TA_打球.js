@@ -73,7 +73,7 @@ function strangerDefaults(f){const u=U(f.to)||{},mine=ME.home_club_ids||[],their
 function lastTimeDefaults(f){const last=gamesTogether(ME.id,f.to).filter(g=>new Date(g.starts_at)<NOW).sort((a,b)=>new Date(b.starts_at)-new Date(a.starts_at))[0];if(!last)return false;
   const s=new Date(last.starts_at),t=hm(s),wd=s.getDay();let o=null;for(let k=0;k<7;k++)if(dayAt(k).getDay()===wd&&dayAt(k,t)>NOW){o=k;break}
   if(o==null||perOf(t)<0)return false;f.o=o;f.t=t;f.per=perOf(t);f.dur=DURS.reduce((a,m)=>Math.abs(m-last.duration_min)<Math.abs(a-last.duration_min)?m:a,90);setEnd(f);
-  if(VEN[last.venue_id])f.venue_id=last.venue_id;f.search=false;f.game_type=last.game_type==='rally'?'rally':'singles';
+  if(VEN[last.venue_id]){f.venue_id=last.venue_id;f.search=false}f.game_type=last.game_type==='rally'?'rally':'singles';
   f.hint=`已按你们上一场预填：${WD[wd]} ${t} · ${venTxt(last.venue_id)}`;return true}
 function venueChoices(){const f=IVF,base=f.kind==='counter'?[...new Set([f.orig,...venChips()])]:venChips();
   const list=[...base];if(f.venue_id&&!list.includes(f.venue_id))list.push(f.venue_id);return list.filter(v=>VEN[v])}
@@ -81,7 +81,7 @@ function venueResults(){const o=U(IVF.to)||{};return vpList('iv',IVF,o.home_club
 const ivScroller=()=>{let e=document.querySelector('.iv');while(e&&e!==document.body){if(/(auto|scroll)/.test(getComputedStyle(e).overflowY)&&e.scrollHeight>e.clientHeight)return e;e=e.parentElement}return null};   // 只给测试用；重画不跳回顶部由 openSheet / openModal 统一保证
 const IV_QP_PLAYED=['上次打得很开心，再来一局','这周有空吗？','想再切磋一下'],IV_QP_NEW=['想认识一下，一起练练','水平差不多，来一场吧','周末有空一起打吗？'];
 function drawInviteForm(){_drawInviteForm()}
-function _drawInviteForm(){const f=IVF,u=U(f.to),counter=f.kind==='counter',mine=ME.home_club_ids||[];
+function _drawInviteForm(){const f=IVF,u=U(f.to),counter=f.kind==='counter',mine=ME.home_club_ids||[];if(!f.search&&!venueChoices().length)f.search=true;   // 同发球局：没有芯片时直接展开搜索
   const d0=firstFree(0)?0:1,days=Array.from({length:7-d0},(_,k)=>d0+k);   // 今天还来得及就从今天起，否则从明天起，共 7 天
   const P=PERIODS[f.per],slots=[];for(let m=P[1];m<=P[2];m+=30)slots.push(fromMin(m));
   const tag=v=>counter&&v===f.orig?'原地点':VEN[v]&&VEN[v].custom?'自己填写':VEN[v]?surfTxt(VEN[v]):'';

@@ -36,6 +36,9 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       T(N + ' 发球局默认球场：没有任何记录 → 直接搜索、没有「其他场地」按钮、没选中', s.none.v === null && s.none.search === true && s.none.more === 0 && s.none.on === 0, s.none);
       T(N + ' 发球局默认球场：没设 Home Club 但有常去的 → 默认选中它，有「其他场地」', s.often.v === s.often.want && s.often.search === false && s.often.more === 1 && s.often.on === 1, s.often);
       T(N + ' 发球局默认球场：有 Home Club → 照旧选第一个', s.home.v === s.home.want && s.home.search === false && s.home.more === 1, s.home);
+      // 复核补：没有芯片、search=false、没选球场（例如重发 / 还价的原球场读不到）→ 画表单时自动展开搜索，不能卡死
+      const s2 = await pg.evaluate(() => { const bakMe = ME; ME = { ...bakMe, id: 'zz_none', home_club_ids: [] }; ngInit(); NG.search = false; NG.venue_id = 'nope'; const d = document.createElement('div'); d.innerHTML = ngFormHTML(); const o = { search: NG.search, box: d.querySelectorAll('.vp-q, input[id=ngQ], .vp-list, #ngQ').length, more: d.querySelectorAll('[data-ng="more"]').length }; ME = bakMe; return o });
+      T(N + ' 发球局：没有任何芯片且没选中 → 自动展开搜索（不会卡死）', s2.search === true && s2.box > 0 && s2.more === 0, s2);
       // 12-01 真机：点「其他场地」后，左边默认的球场就不再是选中状态；收起后恢复
       s = await pg.evaluate(() => { const on = f => { const d = document.createElement('div'); d.innerHTML = ngFormHTML(); return d.querySelectorAll('.iv-chips [data-ng="ven"].on').length }; NG.venue_id = (ME.home_club_ids || [])[0] || Object.keys(VEN)[0]; NG.search = false; const a = on(); NG.search = true; const b = on(); NG.search = false; return { a, b, c: on() } });
       T(N + ' 其他场地展开时默认球场不再高亮，收起后恢复', s.a === 1 && s.b === 0 && s.c === 1, s);

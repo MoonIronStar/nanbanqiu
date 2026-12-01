@@ -105,7 +105,7 @@ function ngVenueListOld(){const q=NG.q.trim().toLowerCase(),shown=ngVenues(),ref
 /* 「想对球友说的」：点一下加上一句最常用、最让人安心的话，再点一次去掉；也可以自己写 */
 const NOTE_Q=['场地已订好','我带新球','灯光费 AA','新手也欢迎','会提前 10 分钟到','打完有空一起吃饭'];
 const noteParts=n=>String(n||'').split(/[，,；;]\s*/).map(x=>x.trim()).filter(Boolean),noteHas=(n,q)=>noteParts(n).includes(q);
-function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';
+function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';if(!f.search&&!ngVenues().length)f.search=true;   // 一个芯片都没有（也没选中的球场）时必须展开搜索，否则「其他场地」按钮被隐藏就没处选了
   const d0=firstFree(0)?0:1,days=Array.from({length:7-d0},(_,k)=>d0+k);
   const P=PERIODS[f.per],slots=[];for(let m=P[1];m<=P[2];m+=30)slots.push(fromMin(m));
   const lvTxt=f.lv==='any'?'不限':`UTR ${f1(f.mn)} – ${f1(f.mx)}`;
