@@ -43,6 +43,13 @@ async function run(b, opts, tag) {
   const sw = await E(async () => { const seen = []; addEventListener('focusout', () => seen.push(__iosKb.S.open)); const i = document.querySelector('#sheet input, #sheet textarea'); const j = document.createElement('input'); j.id = 'x2'; j.style.cssText = 'position:absolute;top:0;left:0;opacity:.01'; document.body.appendChild(j); j.focus(); await new Promise(x => setTimeout(x, 200)); await new Promise(x => setTimeout(x, 500)); return { open: __iosKb.S.open, n: __iosKb.log.length, seen, closes: __iosKb.log.filter(l => l.kind === 'close').length } });
   T('[switch] 输入框之间切换：键盘不收、不多出一次更新', sw.open && sw.n === 1 && sw.closes === 0 && sw.seen.length > 0 && sw.seen.every(Boolean), sw);   // seen = 每次 focusout 当刻键盘是否仍算开着：删掉 50ms 判定会变 false
   await r.ctx.close();
+  // ---- M13：外壳节点被换掉（重渲染）——记录器每帧重新取节点并先断言它还在页面里，不读已脱离节点的 0 值 ----
+  r = await run(b, { kind: 'tab' }, 'swap'); ({ E, W } = r);
+  await E(() => { const x = document.createElement('input'); x.id = 'kbx'; x.style.cssText = 'position:absolute;top:0;left:0;opacity:.01'; document.body.appendChild(x); x.focus() }); await W(50);
+  await E(() => { const o = document.querySelector('.device'), n = document.createElement('div'); n.className = o.className; n.style.cssText = o.style.cssText; while (o.firstChild) n.appendChild(o.firstChild); o.replaceWith(n) }); await W(2300);
+  const sw2 = await E(() => { const x = NBQ_KBTL.log.filter(x => x.ev === 'focusin').pop(); return x && { sum: x.sum, miss: x.miss | 0, n: x.frames.length, zero: x.frames.filter(f => f.dB === 0).length } });
+  T('[M13] 外壳被换掉后：没有读到脱离节点的 0 值帧，灰底帧为 0', sw2 && sw2.zero === 0 && sw2.sum.grayVV === 0, sw2);
+  await r.ctx.close();
   // ---- 主屏：当刻更新；stick：收起后偏移不归零 ----
   r = await run(b, { kind: 'standalone', stick: true }, 'sa'); ({ E, W } = r);
   T('[late] 主屏：聚焦后 100ms 内已更新', r.at100.h !== r.base.h, [r.base, r.at100]);

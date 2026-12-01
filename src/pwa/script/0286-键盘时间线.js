@@ -21,11 +21,11 @@ function nbqKbAnalyze(F){
   o.endFull=Math.abs(L.dT)<=1&&Math.abs(L.dB-L.innerH)<=1;o.endVvTop=Math.round(L.vvTop);o.endScrollY=Math.round(L.y);
   return o}
 (function(){
-  const vv=window.visualViewport,d=document.querySelector('.device');
-  if(!vv||!d)return;
+  const vv=window.visualViewport,dev=()=>{const x=document.querySelector('.device');return x&&x.isConnected?x:null};   // 每帧重取并先断言还在页面里：外壳被重渲染换掉后，旧节点读出来全是 0（M13）
+  if(!vv||!dev())return;
   if(!(/[?&]dbg\b/.test(location.search)||typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'))return;
   const env=/MicroMessenger/i.test(navigator.userAgent)?'wechat':(navigator.standalone||matchMedia('(display-mode:standalone)').matches)?'standalone':'safari-tab';
-  const mode=window.NBQ_KBMODE||'js',T0=performance.now(),log=[],S=document.getElementById('sheet');
+  const mode=window.NBQ_KBMODE||'js',T0=performance.now(),log=[];
   const act=()=>{let a=document.activeElement;while(a&&a.shadowRoot&&a.shadowRoot.activeElement)a=a.shadowRoot.activeElement;return a&&a!==document.body?a.tagName+(a.id?'#'+a.id:''):''};
   const typing=a=>/^(INPUT|TEXTAREA|SELECT)/.test(a);
   const rec={n:0},pre=document.createElement('pre'),btn=document.createElement('button');
@@ -39,10 +39,12 @@ function nbqKbAnalyze(F){
     const r={ev,act:act(),env,mode,at:Math.round(performance.now()-T0),frames:[],sum:null};log.push(r);rec.n++;const t0=performance.now(),id=rec.n;
     (function tick(){
       if(id!==rec.n)return;                                   // 被新一次聚焦 / 失焦接替
-      const t=performance.now()-t0,a=d.getBoundingClientRect(),s=S?S.getBoundingClientRect():{top:0,bottom:0};
+      const t=performance.now()-t0,d=dev(),S=document.getElementById('sheet');
+      if(!d){r.miss=(r.miss|0)+1;if(t<2000)return requestAnimationFrame(tick)}   // 外壳暂时不在：记缺帧，不记假数据
+      else{const a=d.getBoundingClientRect(),s=S?S.getBoundingClientRect():{top:0,bottom:0};
       r.frames.push({t:Math.round(t*10)/10,vvH:vv.height,vvTop:vv.offsetTop,innerH:innerHeight,dT:a.top,dB:a.bottom,sT:s.top,sB:s.bottom,typing:typing(act()),y:scrollY});
-      if(t<2000)return requestAnimationFrame(tick);
-      r.sum=nbqKbAnalyze(r.frames);
+      if(t<2000)return requestAnimationFrame(tick)}
+      r.sum=nbqKbAnalyze(r.frames);if(r.miss)r.sum.miss=r.miss;
       pre.firstChild.textContent=`${ev} ${r.act||'-'} [${env}/${mode}]\n帧${r.sum.n} 最大单帧${r.sum.maxStep.toFixed(1)}px 折返${r.sum.reversals}\n灰底vv ${r.sum.grayVV} / 空闲 ${r.sum.grayIdle}\n稳定${r.sum.settleMs}ms 终态${r.sum.endFull?'整屏':'未满'} vvTop${r.sum.endVvTop} scrollY${r.sum.endScrollY}\n`}
     )()}
   addEventListener('focusin',()=>start('focusin'),true);addEventListener('focusout',()=>start('focusout'),true);   // 捕获阶段：先于 0285 的类切换，第一帧 = 切换前的画面，才能量到聚焦那一帧的跳
