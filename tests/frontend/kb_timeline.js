@@ -22,7 +22,9 @@ async function run(b, opts, tag) {
   T('[pan] 开键盘后 offsetTop = 平移 18', r.after.top === 18, r.after);
   T('[bar] vv.height = 844 - 336 - 50（地址栏不计入）', r.after.h === 844 - 336 - 50, r.after);
   T('记录器：聚焦后录到 2 秒的逐帧（≥60 帧）、活动元素 = INPUT#rkQ、环境 = safari-tab', r.open && r.open.n >= 60 && r.open.act === 'INPUT#rkQ' && r.open.env === 'safari-tab' && r.open.mode === 'js', r.open);
-  T('记录器：摘要字段齐全且都是有限数', r.open && ['maxStep', 'reversals', 'grayVV', 'grayIdle', 'settleMs'].every(k => Number.isFinite(r.open.sum[k])), r.open);
+  T('记录器：摘要字段齐全且都是有限数', r.open && ['maxStep', 'reversals', 'grayVV', 'grayIdle', 'settleMs', 'scrMax', 'scrRev', 'panMax', 'scrollJump'].every(k => Number.isFinite(r.open.sum[k])), r.open);
+  T('[M14] 记录器：替身平移 18px 在摘要里量得到（panMax = 18，屏幕位移 scrMax ≥ 17），记录头带过渡属性与类名', r.open.sum.panMax === 18 && r.open.sum.scrMax >= 17 && await E(() => { const x = NBQ_KBTL.log.filter(l => l.ev === 'focusin').pop(); return typeof x.tr === 'string' && typeof x.cls0 === 'string' && typeof x.cls1 === 'string' }), r.open.sum);
+  T('[M15] 记录器浮层带「过渡 / 类 / 终帧缝」三项读数（真机截图即可读，不必复制 JSON）', await E(() => { const t = [...document.querySelectorAll('pre')].map(x => x.textContent).find(t => t.includes('最大单帧')) || ''; return /过渡\S* 类\S*→\S*/.test(t) && /终帧 弹层下沿-?\d+ 可视区-?\d+\+-?\d+ 缝-?\d+/.test(t) }), await E(() => [...document.querySelectorAll('pre')].map(x => x.textContent).find(t => t.includes('最大单帧')) || ''));
   console.log('测量：标签页 聚焦', JSON.stringify(r.open.sum));
   // [noblur]：不经任何 focus 事件把键盘收掉（点空白 / 输入框被移除）——记录器仍要在下一次聚焦 / 失焦时才开录，替身自己要能收
   // Chromium 移除焦点元素时会补发 focusout（iOS 不会，所以这里不能靠它）：先移除并等事件落定，再清零计数，只数「替身收键盘」自己引发的 focus 事件
@@ -42,6 +44,13 @@ async function run(b, opts, tag) {
   r = await run(b, { kind: 'tab' }, 'sw'); ({ E, W } = r);
   const sw = await E(async () => { const seen = []; addEventListener('focusout', () => seen.push(__iosKb.S.open)); const i = document.querySelector('#sheet input, #sheet textarea'); const j = document.createElement('input'); j.id = 'x2'; j.style.cssText = 'position:absolute;top:0;left:0;opacity:.01'; document.body.appendChild(j); j.focus(); await new Promise(x => setTimeout(x, 200)); await new Promise(x => setTimeout(x, 500)); return { open: __iosKb.S.open, n: __iosKb.log.length, seen, closes: __iosKb.log.filter(l => l.kind === 'close').length } });
   T('[switch] 输入框之间切换：键盘不收、不多出一次更新', sw.open && sw.n === 1 && sw.closes === 0 && sw.seen.length > 0 && sw.seen.every(Boolean), sw);   // seen = 每次 focusout 当刻键盘是否仍算开着：删掉 50ms 判定会变 false
+  await r.ctx.close();
+  // ---- M13：外壳节点被换掉（重渲染）——记录器每帧重新取节点并先断言它还在页面里，不读已脱离节点的 0 值 ----
+  r = await run(b, { kind: 'tab' }, 'swap'); ({ E, W } = r);
+  await E(() => { const x = document.createElement('input'); x.id = 'kbx'; x.style.cssText = 'position:absolute;top:0;left:0;opacity:.01'; document.body.appendChild(x); x.focus() }); await W(50);
+  await E(() => { const o = document.querySelector('.device'), n = document.createElement('div'); n.className = o.className; n.style.cssText = o.style.cssText; while (o.firstChild) n.appendChild(o.firstChild); o.replaceWith(n) }); await W(2300);
+  const sw2 = await E(() => { const x = NBQ_KBTL.log.filter(x => x.ev === 'focusin').pop(); return x && { sum: x.sum, miss: x.miss | 0, n: x.frames.length, zero: x.frames.filter(f => f.dB === 0).length } });
+  T('[M13] 外壳被换掉后：没有读到脱离节点的 0 值帧，灰底帧为 0', sw2 && sw2.zero === 0 && sw2.sum.grayVV === 0, sw2);
   await r.ctx.close();
   // ---- 主屏：当刻更新；stick：收起后偏移不归零 ----
   r = await run(b, { kind: 'standalone', stick: true }, 'sa'); ({ E, W } = r);
