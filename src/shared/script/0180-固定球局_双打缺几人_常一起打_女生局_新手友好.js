@@ -87,11 +87,15 @@ function lvInfoHTML(){const s=ME?stats(ME.id):null;
 const NG_TAGS=['newbie','women'],PACE=[['match','认真比赛','会计分，希望对手水平接近'],['relax','轻松随意','不计分，拉拉球、动一动就好']];
 function normTags(g){const t=new Set(g.tags||[]);if(['casual','easy','drill'].some(k=>t.has(k))){['casual','easy','drill'].forEach(k=>t.delete(k));if(!t.has('match'))t.add('relax')}
   if(t.has('newballs')){t.delete('newballs');if(!noteHas(g.note,'我带新球'))g.note=[...noteParts(g.note),'我带新球'].join('，')}t.delete('booked');g.tags=[...t]}
-function ngInit(){const mine=ME.home_club_ids||[],o=firstFree(0)&&dayAt(0,'19:30')>NOW?0:1,t=dayAt(o,'18:00')>NOW?'18:00':firstFree(o);
+function ngInit(){const mine=venDefaults(),o=firstFree(0)&&dayAt(0,'19:30')>NOW?0:1,t=dayAt(o,'18:00')>NOW?'18:00':firstFree(o);
   NG={o,t,per:perOf(t),dur:90,venue_id:mine[0]||null,search:!mine.length,q:'',type:'singles',miss:3,lv:'near',mn:null,mx:null,tags:new Set(),rep:false,hide:true,note:''};ngLv()}
 function ngLv(){const a=UTR_MIN,z=UTR_MAX;
   if(NG.lv==='near'){NG.mn=Math.max(a,ME.ntrp-1);NG.mx=Math.min(z,ME.ntrp+1)}else if(NG.lv==='any'){NG.mn=a;NG.mx=z}}
-function ngVenues(){const mine=ME.home_club_ids||[],l=[...mine];if(NG.venue_id&&!l.includes(NG.venue_id))l.push(NG.venue_id);return l}
+// 默认球场 = 我的 Home Club，其次是我常去的（打过 / 发过的球局里次数最多的）。没有任何记录才让用户自己搜（12-01 真机：没设 Home Club 时发球局默认落在「其他场地」）
+function venDefaults(){const often={};GAMES.forEach(g=>{if(PARTS.some(p=>p.game_id===g.id&&p.user_id===ME.id&&p.status==='approved'))often[g.venue_id]=(often[g.venue_id]||0)+1});
+  return [...(ME.home_club_ids||[]),...Object.entries(often).sort((x,y)=>y[1]-x[1]).map(x=>x[0])].filter((v,i,arr)=>VEN[v]&&(!VEN[v].custom||!NBQ_NET)&&arr.indexOf(v)===i)}
+function venChips(){const h=(ME.home_club_ids||[]).filter(v=>VEN[v]);return [...new Set([...h,...venDefaults()])].slice(0,Math.max(3,h.length))}   // 芯片：Home Club 全部 + 常去的补到 3 个
+function ngVenues(){const l=venChips();if(NG.venue_id&&!l.includes(NG.venue_id))l.push(NG.venue_id);return l.filter(v=>VEN[v])}   // 读不到的球场不画（同 myClubIds）：否则 venLabel(undefined) 让整张表单画不出来
 function ngVenueList(){return vpList('ng',NG)}
 function ngVenueListOld(){const q=NG.q.trim().toLowerCase(),shown=ngVenues(),ref=VEN[(ME.home_club_ids||[])[0]]||LOC;
   let vs=Object.values(VEN).filter(v=>!v.custom&&!shown.includes(v.id)&&(!q||(v.name+' '+v.short+' '+v.suburb).toLowerCase().includes(q))).sort((a,b)=>km(ref,a)-km(ref,b)).slice(0,12);
@@ -101,7 +105,7 @@ function ngVenueListOld(){const q=NG.q.trim().toLowerCase(),shown=ngVenues(),ref
 /* 「想对球友说的」：点一下加上一句最常用、最让人安心的话，再点一次去掉；也可以自己写 */
 const NOTE_Q=['场地已订好','我带新球','灯光费 AA','新手也欢迎','会提前 10 分钟到','打完有空一起吃饭'];
 const noteParts=n=>String(n||'').split(/[，,；;]\s*/).map(x=>x.trim()).filter(Boolean),noteHas=(n,q)=>noteParts(n).includes(q);
-function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';
+function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';if(!f.search&&!ngVenues().length)f.search=true;   // 一个芯片都没有（也没选中的球场）时必须展开搜索，否则「其他场地」按钮被隐藏就没处选了
   const d0=firstFree(0)?0:1,days=Array.from({length:7-d0},(_,k)=>d0+k);
   const P=PERIODS[f.per],slots=[];for(let m=P[1];m<=P[2];m+=30)slots.push(fromMin(m));
   const lvTxt=f.lv==='any'?'不限':`UTR ${f1(f.mn)} – ${f1(f.mx)}`;
@@ -115,7 +119,7 @@ function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';
     <div class="iv-seg">${DURS.map(m=>`<button data-ng="dur" data-v="${m}" class="${f.dur===m?'on':''}">${durLbl(m)}</button>`).join('')}</div>
     <div class="iv-sum"><b>${esc(dayTxt(f.o))}</b><span>${f.t} – ${fromMin(toMin(f.t)+f.dur)}</span></div>
     <div class="iv-l">在哪打</div>
-    <div class="iv-chips">${ngVenues().map(v=>`<button data-ng="ven" data-v="${v}" class="${f.venue_id===v?'on':''}">${esc(venLabel(VEN[v]))}<small>${VEN[v].pending?'待核实':surfTxt(VEN[v])}</small></button>`).join('')}<button data-ng="more" class="${f.search?'on2':''}">其他场地</button></div>
+    <div class="iv-chips">${ngVenues().map(v=>`<button data-ng="ven" data-v="${v}" class="${f.venue_id===v&&!f.search?'on':''}">${esc(venLabel(VEN[v]))}<small>${VEN[v].pending?'待核实':surfTxt(VEN[v])}</small></button>`).join('')}${ngVenues().length?`<button data-ng="more" class="${f.search?'on2':''}">其他场地</button>`:''}</div>
     ${f.search||f.adding?vpHTML('ng',f):''}
     <div class="iv-l">玩法</div>
     <div class="iv-seg">${['singles','doubles','rally'].map(k=>`<button data-ng="type" data-v="${k}" class="${f.type===k?'on':''}">${TYPE[k]}</button>`).join('')}</div>
@@ -132,7 +136,7 @@ function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';
     <div class="iv-chips ngtg">${NG_TAGS.filter(k=>k!=='women'||womenOK(ME)).map(k=>`<button data-ng="tag" data-v="${k}" class="${f.tags.has(k)?'on':''}">${TAGS[k][0]}</button>`).join('')}</div>
     ${f.tags.has('women')?'<div class="iv-hint">女生局：只有女生能看到和报名</div>':f.lv==='any'&&f.tags.has('newbie')?'<div class="iv-hint">水平不限，已自动加上「新手友好」</div>':''}
     </div>
-    <div class="iv-kbsum"><span>${esc(dayTxt(f.o))} ${f.t}–${fromMin(toMin(f.t)+f.dur)} · ${esc(venTxt(f.venue_id)||'还没选场地')} · ${TYPE[f.type]||''}</span><button type="button" data-ng="expand">修改</button></div>
+    <div class="iv-kbsum"><span>${esc(dayTxt(f.o))} ${f.t}–${fromMin(toMin(f.t)+f.dur)} · ${esc((f.search?'':venTxt(f.venue_id))||'还没选场地')} · ${TYPE[f.type]||''}</span><button type="button" data-ng="expand">修改</button></div>
     <div class="iv-l">想对球友说的 <span>选填</span></div>
     <input id="ngNote" class="iv-in" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="补充一句" value="${esc(f.note)}">
     <div class="ntq">${NOTE_Q.map(q=>`<button data-ng="noteQ" data-v="${q}" class="${noteHas(f.note,q)?'on':''}">${noteHas(f.note,q)?'✓ ':'+ '}${q}</button>`).join('')}</div>
@@ -141,10 +145,10 @@ function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';
     </div>
     <button class="iv-go" data-ng="publish">${f.edit?'保存修改':'发布'}</button>
     </div>`}
-function ngPreview(){const v=VEN[NG.venue_id];if(!v)return'';return ogAHTML({v,start:dayAt(NG.o,NG.t),game_type:NG.type,ntrp_min:NG.mn,ntrp_max:NG.mx,spots:NG.type==='doubles'?NG.miss:1,host:ME})}
+function ngPreview(){const v=NG.search?null:VEN[NG.venue_id];if(!v)return'';return ogAHTML({v,start:dayAt(NG.o,NG.t),game_type:NG.type,ntrp_min:NG.mn,ntrp_max:NG.mx,spots:NG.type==='doubles'?NG.miss:1,host:ME})}
 function ngKeep(){const n=document.getElementById('ngNote');if(n)NG.note=n.value;const q=document.getElementById('ngQ');if(q)NG.q=q.value;vpKeep('ng',NG)}
 function drawCreate(){CREATE_OPEN(ngFormHTML(),ngPreview())}
-function ngPublish(){if(NG.edit){geSave();return}ngKeep();const f=NG;if(!f.venue_id){toast('选一个场地吧');return}if(dayAt(f.o,f.t)<=NOW){toast('这个时间已经过了');return}
+function ngPublish(){if(NG.edit){geSave();return}ngKeep();const f=NG;if(!f.venue_id||f.search){toast('选一个场地吧');return}if(dayAt(f.o,f.t)<=NOW){toast('这个时间已经过了');return}
   if(NBQ_NET){const b=document.querySelector('[data-ng="publish"]');if(b){if(b.disabled)return;b.disabled=true;b.textContent='发布中…'}   // 11-14：发布要等服务器回来，这期间按钮要有反应（以前点了像没点）
     nbqCreate(f).then(id=>{if(id)CREATE_DONE(id,f.o);else if(b&&b.isConnected){b.disabled=false;b.textContent='发布'}});return}   // 真实模式：先调接口，读入后再显示结果页
   const id=api.create({venue_id:f.venue_id,starts_at:dayAt(f.o,f.t).toISOString(),duration_min:f.dur,game_type:f.type,ntrp_min:f.mn,ntrp_max:f.mx,note:f.note.trim().slice(0,60)});
@@ -154,7 +158,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-ng]');if(
   switch(a){
     case'day':f.o=+v;if(dayAt(f.o,f.t)<=NOW){const t=firstFree(f.o);if(t){f.t=t;f.per=perOf(t)}}break;
     case'per':f.per=+v;break;case'tm':f.t=v;break;case'dur':f.dur=+v;break;
-    case'ven':f.venue_id=v;break;case'more':f.search=!f.search;f.adding=null;f.q='';break;
+    case'ven':f.venue_id=v;f.search=false;f.adding=null;f.q='';break;case'more':f.search=!f.search;f.adding=null;f.q='';break;
     case'pickVen':f.venue_id=v;f.q='';f.search=false;break;
     case'customVen':{const id=customVenue(f.q);if(id){f.venue_id=id;f.q='';f.search=false}break}
     case'type':f.type=v;break;case'miss':f.miss=+v;break;
@@ -168,10 +172,10 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-ng]');if(
     case'rep':f.rep=!f.rep;break;case'hide':f.hide=!f.hide;break;case'instant':f.instant=!f.instant;break;
     case'publish':ngPublish();return;
   }drawCreate()},true);
-// 选球场结果行（发球局 / 约 TA）：iOS 键盘开着时，第一下点击会先收键盘、页面重排，随后的 click 落到别处（真机 11-27：要点两下才选中，页面还晃一下）。
+// 选球场列表里所有可点的行（选球场 / 添加球场 / 地图结果 / 使用当前位置；发球局 / 约 TA）：iOS 键盘开着时，第一下点击会先收键盘、页面重排，随后的 click 落到别处（真机 11-27：要点两下才选中，页面还晃一下；12-01：「添加球场」行当时没覆盖，也要点两下）。
 // 改成手指抬起（touchend）时就对「按下时的那一行」触发点击，并吞掉后面那次 click。手指移动 >10px（在滚动）或超过 600ms（长按）不算点击
 let vpTap=null;
-document.addEventListener('touchstart',e=>{const b=e.touches.length===1&&e.target.closest&&e.target.closest('.vp-row[data-ng="pickVen"],.vp-row[data-iv="pickVen"]');vpTap=b?{b,x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}:null},{passive:true});
+document.addEventListener('touchstart',e=>{const b=e.touches.length===1&&e.target.closest&&e.target.closest('.vp-row[data-ng],.vp-row[data-iv]');vpTap=b?{b,x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}:null},{passive:true});
 document.addEventListener('touchend',e=>{const k=vpTap;vpTap=null;const c=e.changedTouches[0];if(!k||!c||Math.abs(c.clientX-k.x)>10||Math.abs(c.clientY-k.y)>10||Date.now()-k.t>600||!k.b.isConnected)return;e.preventDefault();k.b.click()},{passive:false});
 // 选球场搜索框（发球局 ngQ / 约 TA ivQ）：键盘弹出后把它顶到可见处。0285-视口 在聚焦后 60ms / 350ms 才把外壳缩到可视区，所以等 450ms 再滚（滚早了会被缩高冲掉）
 document.addEventListener('focusin',e=>{const t=e.target;if(t.id==='ngQ'||t.id==='ivQ')setTimeout(()=>{if(document.activeElement===t)t.scrollIntoView({block:'center'})},450)});
@@ -223,14 +227,14 @@ function locNoFix(msg){toast(msg+(vpHere()?'，仍按「'+LOC.label+'」附近�
 function vpLocate(done){
   nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps');toast('已定位到 '+b.name+geoCoarse(acc));done(true)},
     r=>{locNoFix(geoWhy(r));done(false)})}
-function vpList(a,f,theirs=[]){const q=(f.q||'').trim().toLowerCase(),pool=Object.values(VEN).filter(v=>!v.custom||v.owner===ME.id);
+function vpList(a,f,theirs=[]){const noAdd=NBQ_NET&&a==='ng',q=(f.q||'').trim().toLowerCase(),pool=Object.values(VEN).filter(v=>!v.custom||(v.owner===ME.id&&!noAdd));   // 真实模式的发球局：自己添加的球场只在本机、发不了球局（服务器没有提交球场的接口），所以不放进列表、也不给添加入口（12-01 真机）
   // 每一行只显示两样：左边球场名，右边所在的区
-  const row=v=>`<button class="vp-row${f.venue_id===v.id?' on':''}" data-${a}="pickVen" data-v="${v.id}"><span class="vp-t"><b>${esc(venLabel(v))}</b></span><em>${esc(v.suburb)}${vpKm(v)==null?'':' · '+vpFmt(vpKm(v))}</em></button>`;
+  const row=v=>`<button class="vp-row${f.venue_id===v.id&&!f.search?' on':''}" data-${a}="pickVen" data-v="${v.id}"><span class="vp-t"><b>${esc(venLabel(v))}</b></span><em>${esc(v.suburb)}${vpKm(v)==null?'':' · '+vpFmt(vpKm(v))}</em></button>`;
   const locRow=vpHere()&&LOC.source==='gps'?'':`<button class="vp-row vp-new" data-${a}="vpLocate"${f.locating?' disabled':''}><span class="vp-t"><b>${f.locating?'定位中…':'使用当前位置'}</b></span><em>${vpHere()?'现按 '+esc(LOC.label):'看离你最近的球场'}</em></button>`;
-  const qn=venCompact(f.q).length,addRow=`<button class="vp-row vp-new" data-${a}="addVen"><span class="vp-t"><b>＋ 添加球场</b></span><em>${qn>=2?'没找到':'列表里没有'}</em></button>`;   // 搜索引擎至少要 2 个字：只输入 1 个字时不能说「没找到」
+  const qn=venCompact(f.q).length,addRow=noAdd?'':`<button class="vp-row vp-new" data-${a}="addVen"><span class="vp-t"><b>＋ 添加球场</b></span><em>列表里没有</em></button>`;
   if(q){const vs=venQuery(pool,f.q,{km:vpKm,limit:8}).map(h=>h.v);   // 搜索规则全在 0186-球场搜索.js（别名 / 缩写 / 拼写统一 / 歧义），这里不再自己匹配
     const ps=q.length>=2&&vs.length<3?placeSearch(q,vs):[];
-    return vs.map(row).join('')+(ps.length?`<div class="vp-sec">地图上的结果<span>Google 地图</span></div>`+ps.map(p=>`<button class="vp-row vp-map" data-${a}="pickPlace" data-v="${p.pid}"><span class="vp-t"><b>${esc(p.name)}</b></span><em>${esc(p.suburb)}</em></button>`).join(''):vs.length?'':qn<2?`<div class="vp-none">再输入一个字，开始搜索</div>`:`<div class="vp-none">没找到，换个词</div>`)+addRow}
+    return vs.map(row).join('')+(ps.length?`<div class="vp-sec">地图上的结果<span>Google 地图</span></div>`+ps.map(p=>`<button class="vp-row vp-map" data-${a}="pickPlace" data-v="${p.pid}"><span class="vp-t"><b>${esc(p.name)}</b></span><em>${esc(p.suburb)}</em></button>`).join(''):vs.length?'':qn<2?`<div class="vp-none">再输入一个字，开始搜索</div>`:`<div class="vp-none">未搜到球场，换一个试试</div>`)+addRow}
   if(f.letter){const vs=pool.filter(v=>v.short.toUpperCase().startsWith(f.letter)).sort((x,y)=>x.short.localeCompare(y.short));
     return `<button class="vp-back" data-${a}="vpLetter" data-v="">‹ ${f.letter}<span>${vs.length} 个球场</span></button>`+vs.map(row).join('')+addRow}
   // 常用：对方的 Club（约 TA 时）+ 我的 Club + 我最常去的；最近：最近选过的
@@ -266,14 +270,15 @@ function vpHTML(a,f){if(f.adding){const d=f.adding;
     ${d.place?`<div class="vp-place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><div><b>${esc(d.name)}</b><span>${esc(d.place.addr)}</span></div></div>`:`
     <label>球场全称<input id="${a}AN" class="iv-in" value="${esc(d.name)}" placeholder="例如 Albert Park Tennis Centre" autocomplete="off"></label>`}
     <label>简称 <span>显示在球局里，最多 18 个字符</span><input id="${a}AS" class="iv-in" value="${esc(d.short)}" placeholder="例如 Albert Park TC" maxlength="18" autocomplete="off"></label>
-    ${d.place?'':`    <label>所在区域 <span>输入邮编最快，比如 3163</span><input id="${a}AU" class="iv-in" value="${esc(d.suburb)}" placeholder="邮编或区名" autocomplete="off" inputmode="search"></label><div class="au-s" id="${a}AUs">${auSugg(a,d.suburb)}</div>`}
+    ${d.place?'':`    <label>所在区域 <span>邮编或区名</span><input id="${a}AU" class="iv-in" value="${esc(d.suburb)}" placeholder="例如 3163" autocomplete="off" inputmode="search"></label><div class="au-s" id="${a}AUs">${auSugg(a,d.suburb)}</div>`}
     <div class="vp-l">场地类型 <span>可多选</span></div><div class="iv-chips">${Object.entries(SURF).map(([k,l])=>`<button data-${a}="addSurf" data-v="${k}" class="${d.surf.includes(k)?'on':''}">${l}</button>`).join('')}</div>
     <button class="iv-go" data-${a}="addSave" style="margin-top:14px">添加并选用</button>
-    <p class="iv-hint" style="margin-top:8px">核实之前，这个球场只会出现在你自己的球局里</p></div>`}
+    <p class="iv-hint" style="margin-top:8px">${NBQ_NET?'这个球场暂时只能用来约 TA':'核实之前，这个球场只会出现在你自己的球局里'}</p></div>`}
   return `<div class="vp"><div class="vp-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="${a}Q" placeholder="搜索球场名称或区域" value="${esc(f.q||'')}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></div><div class="vp-list" id="${a}Res">${a==='iv'?venueResults():vpList(a,f)}</div></div>`}
 function vpKeep(a,f){if(!f.adding)return;const g=id=>{const e=document.getElementById(a+id);return e?e.value:null};const n=g('AN'),sh=g('AS'),u=g('AU');
   if(n!=null){if(f.adding.short===autoShort(f.adding.name)||!f.adding.short)f.adding.short=sh===f.adding.short?autoShort(n):sh;else f.adding.short=sh;f.adding.name=n}if(u!=null)f.adding.suburb=u}
 function vpAct(f,act,el){const v=el.dataset.v;
+  if(NBQ_NET&&f===NG&&(act==='addVen'||act==='addSave'||act==='pickPlace'))return false;   // 真实模式的发球局没有添加球场（入口不画；这里再挡一道，防以后哪里漏画）
   switch(act){
     case'pickVen':f.venue_id=v;f.q='';f.search=false;f.adding=null;f.letter=null;VPR.recent=[v,...VPR.recent.filter(x=>x!==v)].slice(0,5);return true;
     case'vpLetter':f.letter=v||null;return true;
@@ -286,12 +291,12 @@ function vpAct(f,act,el){const v=el.dataset.v;
     case'addCancel':f.adding=null;return true;
     case'addSurf':{const s=f.adding.surf;f.adding.surf=s.includes(v)?s.filter(x=>x!==v):[...s,v];return true}
     case'addSave':{const d=f.adding,name=d.name.trim(),short=(d.short||autoShort(name)).trim();
-      if(name.length<3){toast('填一下球场全称');return false}if(!d.place&&!SUBURBS.some(x=>x.name===(d.suburb||'').trim())){toast('选一下所在区域，输入邮编最快');return false}if(!d.surf.length){toast('选一种场地类型');return false}
+      if(name.length<3){toast('填一下球场全称');return false}if(!d.place&&!SUBURBS.some(x=>x.name===(d.suburb||'').trim())){toast('请选择所在区域');return false}if(!d.surf.length){toast('选一种场地类型');return false}
       const sb=d.place?placeSub(d.place):SUBURBS.find(x=>x.name===d.suburb.trim()),hit=venFind(Object.values(VEN),{name,short,suburb:sb?sb.name:''});
       if(hit){f.venue_id=hit.id;f.adding=null;f.search=false;f.q='';toast(`已有「${hit.short}」，直接选用了`);return true}
       const base=VEN[(ME.home_club_ids||[])[0]]||{lat:LOC.lat,lng:LOC.lng},id='c'+(++NID);
       const pl=d.place;VEN[id]={id,name,short,suburb:sb?sb.name:'—',pc:sb?sb.pc:null,lat:pl?pl.lat:sb?sb.lat:base.lat,lng:pl?pl.lng:sb?sb.lng:base.lng,place_id:pl?pl.pid:null,surface:d.surf[0],surfaces:[...d.surf],custom:true,pending:true,owner:ME.id};
-      f.venue_id=id;f.adding=null;f.search=false;f.q='';toast('已添加，核实后会加入公共球场列表');return true}
+      f.venue_id=id;f.adding=null;f.search=false;f.q='';toast(NBQ_NET?'已添加，可以用来约 TA':'已添加，核实后会加入公共球场列表');return true}
   }return false}
 document.addEventListener('input',e=>{const id=e.target.id;if(id==='ngAN'||id==='ivAN'){const a=id.slice(0,2),f=a==='ng'?NG:IVF,s=document.getElementById(a+'AS');if(f&&f.adding&&s&&(s.value===''||s.value===f.adding.short)){f.adding.short=autoShort(e.target.value);s.value=f.adding.short}if(f&&f.adding)f.adding.name=e.target.value}});
 document.addEventListener('keydown',e=>{if(e.target.id==='ngQ'&&e.key==='Enter'&&!nbqImeEnter(e)){e.preventDefault();const b=document.querySelector('#ngRes [data-ng]');b&&b.click()}});

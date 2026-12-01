@@ -220,7 +220,8 @@ function nbqClear(){NBQ_EPOCH++;if(typeof BUDDY!=='undefined')BUDDY={ok:false,li
 // 把读入的结果换进内存数据（只在真实模式、登录后调用）。整体替换 VEN / USERS / GAMES / PARTS，不与演示数据混用
 function nbqApply(r){if(!r||!r.ok||!r.registered)return false;
   const rk0=ME&&ME.id===r.me?ME.rackets:undefined;   // 我的球拍：这次没读到就沿用之前的（同一个人），不清空
-  Object.keys(VEN).forEach(k=>delete VEN[k]);r.venues.forEach(v=>{VEN[v.id]=v});
+  const mineVen=Object.values(VEN).filter(v=>v.custom&&v.owner===r.me);   // 我在本机添加、还没收录的球场：重读球场列表时不能丢（丢了，开着的发布表单下一次重画就读到 undefined 报错）
+  Object.keys(VEN).forEach(k=>delete VEN[k]);r.venues.forEach(v=>{VEN[v.id]=v});mineVen.forEach(v=>{VEN[v.id]=v});
   Object.keys(USERS).forEach(k=>delete USERS[k]);Object.assign(USERS,r.users);
   GAMES.length=0;r.games.forEach(g=>GAMES.push(g));PARTS.length=0;r.parts.forEach(p=>PARTS.push(p));
   ME=USERS[r.me];if(ME)ME.blocked=new Set(r.blocked||[]);if(ME&&r.after)nbqApplyAfter(r.after,ME.id);if(ME&&r.reports)nbqApplyReports(r.reports,ME.id);INVITES.length=0;(r.invites||[]).forEach(i=>INVITES.push(i));nbqInvVenues(VEN,INVITES,(ME&&ME.home_club_ids||[])[0]);nbqBadgesIn(r.badges);if(typeof nbqRacketsIn==='function')nbqRacketsIn(ME,r.rackets,rk0);if(typeof nbqBuddiesIn==='function')nbqBuddiesIn(r.buddies);nbqLinkKeep();nbqRenderSoon();if(!NBQ_STALE){nbqSnapSoon();if(typeof a2pConfirmInApp==='function')a2pConfirmInApp();if(typeof a2pWxBar==='function')a2pWxBar()}return true}
@@ -330,7 +331,7 @@ async function nbqNpDone(n,o){   // o.pact：整页 v3 小字里给用户看过�
   const reg=await nbqRetryOnce(()=>NBQ_NET.post('/api/me/register',Object.assign({nickname:n,last_initial:last||null,utr:NP.ntrp,utr_estimated:true,adult:true},o&&o.pact===true?{pact:true}:{})),r=>!r.ok&&(r.status===0||r.status>=500));   // 注册接口幂等（同号码重复提交 = 返回已有资料）：断网 / 超时 / 5xx 自动重发一次，不让新用户点两下（正式站 11-27 反馈：第一次「出了点问题」，再点就过）
   if(!reg.ok)return err(reg.code==='invalid'?'资料有一项没填对：昵称 1–20 个字，「姓」只填英文字母':apiErrText(reg.code));   // invalid 按字段提示（规格 §1），不进全站 API_ERR
   let warn=false;   // 常去球场 / 性别没存成：提示要让用户看见，刷新会把它吞掉（#304），所以这种情况不刷新
-  if(NP.clubs&&NP.clubs.length){const c=await NBQ_NET.put('/api/me/clubs',{venue_ids:[...NP.clubs].slice(0,3)});if(!c.ok){warn=true;toast(apiErrText(c.code))}}
+  if(NP.clubs&&NP.clubs.length){const c=await NBQ_NET.put('/api/me/clubs',{venue_ids:[...NP.clubs].filter(id=>!nbqIsCustom(id)).slice(0,3)});if(!c.ok){warn=true;toast(apiErrText(c.code))}}
   if(NP.gender==='f'||NP.gender==='m'){const g=await NBQ_NET.patch('/api/me',{gender:NP.gender});if(!g.ok){warn=true;toast(apiErrText(g.code))}}
   const e=await nbqRetryOnce(nbqEnter,e=>e.st==='new'||(e.st==='error'&&(e.code==='network'||e.code==='db_unavailable')));if(e.st==='gone')return err('');if(e.st!=='ok')return err(apiErrText(e.code||'unknown'));   // 刚注册完读入失败 / 读到「还没资料」（冷启动、副本延迟）：自动再读一次
   if(!warn&&!AUTH.next&&typeof hoLoginReload==='function'&&await hoLoginReload('账号已创建'))return;   // 新号码也一样：填完资料趁这一下刷新一次（#299）
@@ -371,7 +372,7 @@ function nbqSaveCard(){if(!nbqOn()||!ME)return;
   const body={avatar_kind:ME.avatar_kind||'letter',avatar_animal:ME.animal||null,avatar_color:nbqColorName(ME.color),seal_roll:ME.seal_roll||0,card_theme:ME.card_theme||'court'};
   clearTimeout(NBQ_CARD_T);NBQ_CARD_T=setTimeout(async()=>{const r=await NBQ_NET.patch('/api/me',body);if(!r.ok){if(r.code!=='login_required')toast('没保存上：'+apiErrText(r.code));await nbqRefresh();render()}},500)}
 const CLUB_MAX=3;
-const nbqSetClubs=ids=>nbqWrite('clubs',n=>n.put('/api/me/clubs',{venue_ids:[...new Set(ids)].slice(0,CLUB_MAX)}));
+const nbqSetClubs=async ids=>nbqNoCustom(ids)?null:nbqWrite('clubs',n=>n.put('/api/me/clubs',{venue_ids:[...new Set(ids)].slice(0,CLUB_MAX)}));
 const nbqApplyReq=(id,msg,eta)=>nbqWrite('apply'+id,n=>n.post('/api/games/'+id+'/requests',{message:msg||'',...(eta?{eta}:{})}));
 const nbqJoin=id=>nbqWrite('join'+id,n=>n.post('/api/games/'+id+'/join'));
 const nbqLeave=id=>nbqWrite('leave'+id,n=>n.del('/api/games/'+id+'/requests/me'));
@@ -387,10 +388,14 @@ function nbqCreateBody(f){return{venue_id:f.venue_id,starts_at:dayAt(f.o,f.t).to
 function nbqEditBody(f,ns,apCount){const b={starts_at:ns.toISOString(),duration_min:f.dur,venue_id:f.venue_id,utr_min:f.mn,utr_max:f.mx,
   note:(f.note||'').trim().slice(0,60),tags:[...f.tags],join_mode:ugMode(f)};
   if(f.type==='doubles')b.filled=Math.max(0,CAP.doubles-apCount-f.miss);return b}
-const nbqEdit=(id,body)=>nbqWrite('edit'+id,n=>n.patch('/api/games/'+id,body));
+const nbqEdit=async(id,body)=>nbqNoCustom([body&&body.venue_id])?null:nbqWrite('edit'+id,n=>n.patch('/api/games/'+id,body));
 const nbqPostpone=id=>nbqWrite('postpone'+id,n=>n.post('/api/games/'+id+'/postpone'));
 const nbqAck=(id,choice)=>nbqWrite('ack'+id,n=>n.post('/api/games/'+id+'/change-ack',{choice}));
-async function nbqCreate(f){const b=nbqCreateBody(f);   // 断网后再点「发布」沿用同一个 key：不会建出两局（#276）；key 在 nbqWrite 放行后才取，被「发送中」拦下的点击不动槽位
+// 自填球场（「添加球场」建的 c<N>）只在本机：服务器没有「用户提交球场」的接口，发布 / 编辑球局、保存我的 Club 都要求服务器球场 id，发出去必被拒。
+//   所以这三处写入统一在这里拦住并说清楚；约 TA 走 nbqInvVen（只传名字），不受影响。方案 2026-11-30 P1。
+const nbqIsCustom=id=>{const v=VEN[id];return !!(v&&v.custom)};
+function nbqNoCustom(ids){if(!(ids||[]).some(nbqIsCustom))return false;toast('这个球场还没收录，暂时只能用来约 TA');return true}
+async function nbqCreate(f){if(nbqNoCustom([f.venue_id]))return null;const b=nbqCreateBody(f);   // 断网后再点「发布」沿用同一个 key：不会建出两局（#276）；key 在 nbqWrite 放行后才取，被「发送中」拦下的点击不动槽位
   const d=await nbqWrite('create',async n=>{const k=NBQ_IDEM.key('create',b),r=await n.post('/api/games',b,{idem:k});NBQ_IDEM.done('create',r);return r});return d&&d.id||null}
 
 /* ---- 邀约写操作（第 6 轮）：先调接口，成功后重读（以服务器为准）；失败提示错误码，邀约卡 / 表单留在原处 ---- */

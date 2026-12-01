@@ -39,7 +39,7 @@ const sbHL=(n,q)=>{q=(q||'').trim();const i=q?n.toLowerCase().indexOf(q.toLowerC
 
 /* 添加球场 · 所在区域：输入邮编（3163 → Carnegie / Glen Huntly / Murrumbeena）或区名，点一下填好；保存时只接受列表里的区 */
 function auSugg(a,val){const q=String(val||'').trim();if(!q||SUBURBS.some(s=>s.name===q))return'';const m=sbSearch(q,6);
-  return m.length?m.map(s=>`<button data-${a}="auPick" data-v="${esc(s.name)}"><span>${sbHL(s.name,/^\d/.test(q)?'':q)}</span><em>${s.pc}</em></button>`).join(''):'<div class="au-no">没有这个区，试试邮编</div>'}
+  return m.length?m.map(s=>`<button data-${a}="auPick" data-v="${esc(s.name)}"><span>${sbHL(s.name,/^\d/.test(q)?'':q)}</span><em>${s.pc}</em></button>`).join(''):'<div class="au-no">没找到这个区，换个写法试试</div>'}
 nbqText.onDoc('#ngAU,#ivAU',(v,o)=>{const id=o.el.id,a=id.slice(0,2),f=a==='ng'?NG:IVF;if(!f||!f.adding)return;f.adding.suburb=v;f.adding.pc=null;const box=document.getElementById(a+'AUs');if(box)box.innerHTML=auSugg(a,v)},{clean:v=>v,dedupe:false});   // 输入法统一层（0156）
 Object.values(VEN).forEach(v=>{const s=SUBURBS.find(x=>x.name===v.suburb);if(s)v.pc=s.pc});
 
