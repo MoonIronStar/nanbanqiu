@@ -24,6 +24,7 @@ async function run(b, opts, tag) {
   T('记录器：聚焦后录到 2 秒的逐帧（≥60 帧）、活动元素 = INPUT#rkQ、环境 = safari-tab', r.open && r.open.n >= 60 && r.open.act === 'INPUT#rkQ' && r.open.env === 'safari-tab' && r.open.mode === 'js', r.open);
   T('记录器：摘要字段齐全且都是有限数', r.open && ['maxStep', 'reversals', 'grayVV', 'grayIdle', 'settleMs', 'scrMax', 'scrRev', 'panMax', 'scrollJump'].every(k => Number.isFinite(r.open.sum[k])), r.open);
   T('[M14] 记录器：替身平移 18px 在摘要里量得到（panMax = 18，屏幕位移 scrMax ≥ 17），记录头带过渡属性与类名', r.open.sum.panMax === 18 && r.open.sum.scrMax >= 17 && await E(() => { const x = NBQ_KBTL.log.filter(l => l.ev === 'focusin').pop(); return typeof x.tr === 'string' && typeof x.cls0 === 'string' && typeof x.cls1 === 'string' }), r.open.sum);
+  T('[M15] 记录器浮层带「过渡 / 类 / 终帧缝」三项读数（真机截图即可读，不必复制 JSON）', await E(() => { const t = [...document.querySelectorAll('pre')].map(x => x.textContent).find(t => t.includes('最大单帧')) || ''; return /过渡\S* 类\S*→\S*/.test(t) && /终帧 弹层下沿-?\d+ 可视区-?\d+\+-?\d+ 缝-?\d+/.test(t) }), await E(() => [...document.querySelectorAll('pre')].map(x => x.textContent).find(t => t.includes('最大单帧')) || ''));
   console.log('测量：标签页 聚焦', JSON.stringify(r.open.sum));
   // [noblur]：不经任何 focus 事件把键盘收掉（点空白 / 输入框被移除）——记录器仍要在下一次聚焦 / 失焦时才开录，替身自己要能收
   // Chromium 移除焦点元素时会补发 focusout（iOS 不会，所以这里不能靠它）：先移除并等事件落定，再清零计数，只数「替身收键盘」自己引发的 focus 事件

@@ -52,7 +52,8 @@ function nbqKbAnalyze(F){
       r.frames.push({t:Math.round(t*10)/10,vvH:vv.height,vvTop:vv.offsetTop,innerH:innerHeight,dT:a.top,dB:a.bottom,sT:s.top,sB:s.bottom,typing:typing(act()),y:scrollY});
       if(t<2000)return requestAnimationFrame(tick)}
       r.sum=nbqKbAnalyze(r.frames);if(r.miss)r.sum.miss=r.miss;{const D1=dev();r.cls1=D1?D1.className:''}
-      pre.firstChild.textContent=`${ev} ${r.act||'-'} [${env}/${mode}]\n帧${r.sum.n} 最大单帧${r.sum.maxStep.toFixed(1)}px 折返${r.sum.reversals}\n灰底vv ${r.sum.grayVV} / 空闲 ${r.sum.grayIdle}\n稳定${r.sum.settleMs}ms 终态${r.sum.endFull?'整屏':'未满'} vvTop${r.sum.endVvTop} scrollY${r.sum.endScrollY}\n屏幕最大单帧${r.sum.scrMax.toFixed(1)}(${r.sum.scrKey||'-'}) 折返${r.sum.scrRev} 页内最大层${r.sum.maxKey||'-'} 平移${Math.round(r.sum.panMax)} 滚动跳${Math.round(r.sum.scrollJump)}\n`}
+      const L=r.frames[r.frames.length-1]||{};   // 终帧：弹层下沿与可视区底的差（页面坐标）=「缝」，截图就能读，不必复制 JSON
+      pre.firstChild.textContent=`${ev}${r.act||'-'} [${env}/${mode}]\n帧${r.sum.n} 最大单帧${r.sum.maxStep.toFixed(1)}px 折返${r.sum.reversals}\n灰底vv ${r.sum.grayVV} / 空闲 ${r.sum.grayIdle}\n稳定${r.sum.settleMs}ms 终态${r.sum.endFull?'整屏':'未满'} vvTop${r.sum.endVvTop} scrollY${r.sum.endScrollY}\n屏幕最大单帧${r.sum.scrMax.toFixed(1)}(${r.sum.scrKey||'-'}) 折返${r.sum.scrRev} 页内最大层${r.sum.maxKey||'-'} 平移${Math.round(r.sum.panMax)} 滚动跳${Math.round(r.sum.scrollJump)}\n过渡${r.tr||'-'} 类${r.cls0||'-'}→${r.cls1||'-'}\n终帧 弹层下沿${Math.round(L.sB)} 可视区${Math.round(L.vvTop)}+${Math.round(L.vvH)} 缝${Math.round(L.vvTop+L.vvH-L.sB)}\n`}
     )()}
   addEventListener('focusin',()=>start('focusin'),true);addEventListener('focusout',()=>start('focusout'),true);   // 捕获阶段：先于 0285 的类切换，第一帧 = 切换前的画面，才能量到聚焦那一帧的跳
   window.NBQ_KBTL={log,analyze:nbqKbAnalyze};
