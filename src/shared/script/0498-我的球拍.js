@@ -152,17 +152,15 @@ function rkWire(r){const n=r.nickname?{nickname:r.nickname}:{};
 async function rkCommit(next,done,btn,ev){const L=rkList();
   if(L===null){toast('球拍还没读到，稍等一下再试');return false}
   const keep=next.slice(0,RK_MAX),pk=document.querySelector('.rk-pk');if(pk)pk.classList.add('busy');if(btn)btn.classList.add('busy');
-  /* 保存要等服务器：弹层里浮一条小状态条（转圈 +「添加中…」），不写在按钮上——按钮是入口，不该同时说明状态（所有者 12-02）。
-     绝对定位、不占位，弹层高度不跳；0.25 秒后才淡入，保存得快就根本不出现；失败 / 完成后在 finally 里撤掉。 */
-  const st=({add:'添加中…',swap:'保存中…',main:'设置中…',remove:'删除中…'})[ev&&ev.action]||'保存中…',pill=document.createElement('div');
-  pill.className='rk-st';pill.setAttribute('role','status');pill.innerHTML='<i class="otp-spin" aria-hidden="true"></i><span></span>';pill.lastChild.textContent=st;if(pk)pk.appendChild(pill);if(btn)btn.setAttribute('aria-busy','true');
+  /* 保存要等服务器：状态胶囊交给公共的 nbqPend（0493，ADR 0024）：挂进弹层里（host），文案按操作；已有 toast 确认，不加 ✓。不写在按钮上（所有者 12-02）。 */
+  const st=({add:'添加中…',swap:'保存中…',main:'设置中…',remove:'删除中…'})[ev&&ev.action]||'保存中…';if(btn)btn.setAttribute('aria-busy','true');
   try{
-    if(nbqOn()){const d=await nbqWrite('rackets',n=>n.put('/api/me/rackets',{rackets:keep.map(rkWire)}));if(d===null)return false;
+    if(nbqOn()){const d=await nbqWrite('rackets',n=>n.put('/api/me/rackets',{rackets:keep.map(rkWire)}),{verb:st,done:null,host:pk});if(d===null)return false;
       const got=nbqFromRackets(d.rackets);if(ME&&got)ME.rackets=got}
     else ME.rackets=keep;
     if(ev)track('racket_save',{action:ev.action,source:ev.source,n_after:(rkList()||[]).length});
     rkHide();toast(done);render();return true}
-  finally{if(pk)pk.classList.remove('busy');pill.remove();if(btn){btn.classList.remove('busy');btn.removeAttribute('aria-busy')}}}
+  finally{if(pk)pk.classList.remove('busy');if(btn){btn.classList.remove('busy');btn.removeAttribute('aria-busy')}}}
 // 当场校验（与服务器同一套规则，服务器为准）：返回 [原因, 提示]；原因进 racket_invalid
 function rkCheck(v){const bad='名字里不能有链接、@ 或一长串数字';
   if(!v)return['empty','写一下拍子的名字'];if([...v].length>RK_LEN)return['long',`最多 ${RK_LEN} 个字`];
