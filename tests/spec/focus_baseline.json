@@ -1,0 +1,83 @@
+{
+ "_说明": "脚本聚焦登记表（K2c，Issue #951）：未带 {preventScroll:true} 的元素聚焦只许在此登记，只许减不许增。取 ctx：node tests/unit/kb_focus_guard.mjs --list。risk=低/中/不涉及键盘（依据：读过上下文；中=可能与验证码页上移同类，推断未实测）；plan=谁来清（K5-A 弹层类 / K5-B 长表单 / K5-C 整页类 / 保留）。修好一处（加 preventScroll）就删这一条并把 max 减 1。",
+ "max": 11,
+ "entries": [
+  {
+   "file": "src/pwa/script/0270-事件.js",
+   "ctx": "oneCountry($('#cc').value);p.focus(",
+   "risk": "低",
+   "note": "旧登录弹层（NBQ_FLOW_LOGIN_ON 关时才走）：手机号校验失败，在点击处理里同步聚焦 #ph；在手势内、弹层非整页。",
+   "plan": "K5-A：弹层类输入迁到 NbqKb 聚焦入口时一并带 preventScroll"
+  },
+  {
+   "file": "src/shared/script/0030-城市.js",
+   "ctx": "e.borderColor='var(--red)';i.focus(",
+   "risk": "低",
+   "note": "候补邮箱校验失败：submit 处理里同步聚焦 #csE，短弹层（A 类）。",
+   "plan": "K5-A"
+  },
+  {
+   "file": "src/shared/script/0180-固定球局_双打缺几人_常一起打_女生局_新手友好.js",
+   "ctx": ".getElementById('ngAN');i&&i.focus(",
+   "risk": "中",
+   "note": "点「添加球场」后 setTimeout 60ms 才聚焦 #ngAN：已超出手势窗口，iOS 可能不弹键盘，且聚焦时可能把输入框滚进视野（审计 B 类，推断，未实测）。",
+   "plan": "K5-B：长表单迁移时改为手势内同步聚焦 + data-reveal；先看 R1 真机数据再定"
+  },
+  {
+   "file": "src/shared/script/0420-站内举报.js",
+   "ctx": "==='other'&&!note){if(el){el.focus(",
+   "risk": "低",
+   "note": "举报选「其他」未填原因：在点击处理里同步聚焦 #repNote，弹层内。",
+   "plan": "K5-A"
+  },
+  {
+   "file": "src/shared/script/0465-分享浮层.js",
+   "ctx": "[data-v=\"${n.k}\"]`);if(nb)nb.focus(",
+   "risk": "不涉及键盘",
+   "note": "分享渠道按钮的左右方向键漫游（物理键盘事件），聚焦的是按钮不是输入框，不弹虚拟键盘；加 preventScroll 会改变漫游时的滚动行为，需单独评估。",
+   "plan": "保留：非键盘路径；K7 清理时顺手评估"
+  },
+  {
+   "file": "src/shared/script/0490-Supabase登录.js",
+   "ctx": "h;o.classList.add('shake');o.focus(",
+   "risk": "中",
+   "note": "验证码输错：抖动、清空后 o.focus()；输入框此时多半仍聚焦，键盘已收时可能再触发一次「抢先滚」，与验证码页「上移 37 再落回」同类候选（审计 §2，推断，未实测）。",
+   "plan": "K5-C：整页类迁移；R1/R2 在验证码页每臂 ≥5 次后用数据定"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "');if(n&&v){n.value=v;if(f)n.focus(",
+   "risk": "低",
+   "note": "聊天重绘后只在「重绘前输入框本来就聚焦」时恢复聚焦（f=activeElement===输入框），不是新开键盘。",
+   "plan": "K5-B"
+  },
+  {
+   "file": "src/web/script/0260-分享球员卡.js",
+   "ctx": "meout(()=>$('#ph')&&$('#ph').focus(",
+   "risk": "低",
+   "note": "电脑网页端登录弹层：setTimeout 60ms 聚焦手机号框；电脑端没有虚拟键盘。",
+   "plan": "保留：桌面端（D5）；K7 清理时评估"
+  },
+  {
+   "file": "src/web/script/0260-分享球员卡.js",
+   "ctx": "out(()=>{const o=$('#otp');o.focus(",
+   "risk": "低",
+   "note": "电脑网页端验证码框 setTimeout 60ms 聚焦；桌面。",
+   "plan": "保留：桌面端（D5）"
+  },
+  {
+   "file": "src/web/script/0260-分享球员卡.js",
+   "ctx": "t.id==='npName')$('#npLast').focus(",
+   "risk": "不涉及键盘",
+   "note": "电脑网页端资料表单回车从昵称跳到姓氏（物理键盘）；桌面。",
+   "plan": "保留：桌面端（D5）"
+  },
+  {
+   "file": "src/web/script/0270-事件.js",
+   "ctx": "e.borderColor='var(--red)';p.focus(",
+   "risk": "低",
+   "note": "电脑网页端手机号校验失败聚焦；桌面。",
+   "plan": "保留：桌面端（D5）"
+  }
+ ]
+}
