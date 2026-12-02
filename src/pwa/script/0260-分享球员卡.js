@@ -40,10 +40,11 @@ function requestLocation(){closeSheet();nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,l
 // 被拒绝后：页面不能再弹系统窗口，只能指引去设置（Issue #981，和通知的 openPushDenied 同一家族）；本次打开 App 只弹一次
 let GEO_DENIED_SHOWN=false;
 function openGeoDenied(){if(GEO_DENIED_SHOWN)return;GEO_DENIED_SHOWN=true;const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1);
-  const steps=ios?['打开 iPhone 的「设置」','点「隐私与安全」→「定位服务」，找到「南伴球」']:['长按桌面上的南伴球图标，点「应用信息」','点「权限」→「位置」'];
-  const ic=[ios?'<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>':'<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M11 18h2"/>','<path d="M12 21s6-5.6 6-10a6 6 0 0 0-12 0c0 4.4 6 10 6 10z"/><circle cx="12" cy="11" r="2.2"/>'];
-  openSheet(`<div class="a2v"><h2 class="a2v-t sm">位置被关掉了</h2><p class="a2v-s">去手机里打开，回来就好</p></div>
-  <ol class="pdsteps pd2">${steps.map((t,k)=>`<li><span class="g"><svg viewBox="0 0 24 24">${ic[k]}</svg></span><b>${t}</b></li>`).join('')}</ol>
+  // 两步：序号 + 竖线串起；第一步一行字，第二步「路径标签 + 一行动作」（Issue #981，设计稿 A）
+  const s1=ios?'打开「设置」':'长按南伴球图标，点「应用信息」',path=ios?['隐私与安全','定位服务']:['权限'],s2=ios?'找到「南伴球」':'找到「位置」';
+  openSheet(`<div class="a2v"><h2 class="a2v-t sm">打开位置</h2><p class="a2v-s">两步就好，回来自动找附近球局</p></div>
+  <ol class="pdsteps gd"><li><span class="gd-n">1</span><b class="gd-t1">${s1}</b></li>
+  <li><span class="gd-n">2</span><div class="gd-x"><div class="gd-path">${path.map((t,k)=>(k?'<i>›</i>':'')+'<span>'+t+'</span>').join('')}</div><b class="gd-t2">${s2}</b></div></li></ol>
   <button class="btn btn-p" data-a="geoRecheck">我已打开</button><button class="lc-skip" data-a="locPick">手动选择</button>`)}
 function geoPermNow(){try{return navigator.permissions&&navigator.permissions.query?navigator.permissions.query({name:'geolocation'}).then(r=>r.state,()=>'?'):Promise.resolve('?')}catch(e){return Promise.resolve('?')}}
 // 点「我已打开」：已允许就直接定位；还是关着就留在弹层里提示；读不到状态（部分 iOS）就直接试一次定位
