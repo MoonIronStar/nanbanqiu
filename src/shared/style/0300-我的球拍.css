@@ -58,7 +58,6 @@ button.rk-bk::before{content:"";display:block;width:10px;height:10px;margin-left
 .rk-ch:active{background:var(--line);transform:scale(.97)}
 .rk-ch.busy{background:var(--g);color:#fff;opacity:1}   /* 点下去先变绿：不用等服务器，当场知道点中了 */
 .rk-ch.on{background:var(--g);color:#fff;font-weight:600}
-.rk-ch.ds{border:1px dashed var(--dim);background:none;color:var(--ink2)}
 .rk-ch small{font-size:11px;color:var(--mut)}
 .rk-ch[disabled]{color:var(--mut);cursor:default}.rk-ch[disabled]:active{background:var(--bg)}
 .rk-ch:focus-visible{outline:2px solid var(--g);outline-offset:2px}
@@ -69,13 +68,14 @@ button.rk-bk::before{content:"";display:block;width:10px;height:10px;margin-left
 .rk-err{min-height:20px;margin:8px 4px 0;font-size:13px;color:var(--red)}
 .rk-ft{flex:none;padding-top:12px}
 .rk-save[disabled]{opacity:.45}
-.rk-li.busy>:not(span:first-child){display:none}   /* 保存中：收掉右侧的对勾 / 箭头，让位给状态字 */
-.rk-li.busy::after{content:attr(data-st);flex:none;font-size:14px;font-weight:600;color:var(--g)}   /* 「添加中…」：只在保存期间出现 */
-.rk-ch.busy::after{content:attr(data-st);font-size:12px;font-weight:600;opacity:.9}   /* 胶囊里的系列：名字后面跟「添加中…」 */
+.rk-pk{position:relative}
+.rk-st{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 14px 8px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);box-shadow:0 1px 3px rgba(0,0,0,.12);font-size:13px;font-weight:500;color:var(--ink2);white-space:nowrap;pointer-events:none;opacity:0;animation:rkStIn .2s ease .25s forwards}   /* 保存中的小状态条：浮在弹层底部、不占位；0.25s 后才淡入，保存快就不出现 */
+.rk-st .otp-spin{width:14px;height:14px;color:var(--g)}
+@keyframes rkStIn{to{opacity:1}}
 .rk-pk.busy{pointer-events:none}.rk-pk.busy .rk-li:not(.busy),.rk-pk.busy .rk-ch:not(.busy){opacity:.45}
 /* 别人球员卡弹层里的球拍一行（#60 PR-C）：弹层底色深浅不一，只用 currentColor + 透明度 */
 .rk-pc{display:flex;align-items:flex-start;gap:12px;margin:16px 0 0;font-size:15px;line-height:1.4;text-align:left}.rk-pc .rk-h{flex:none;opacity:.7}
 .rk-pl{display:flex;flex-direction:column;gap:4px;min-width:0}.rk-pi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.rk-pi em{margin-right:8px;font-style:normal;font-size:11px;font-weight:500;opacity:.65}
 .rk .rk-row,.rk-li{transition:background .12s}
 .rk-ch{transition:background .12s,color .12s,transform .12s}
-@media (prefers-reduced-motion:reduce){.rk .rk-row,.rk-li,.rk-ch{transition:none}.rk-ch:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.rk-st{animation-duration:.01s}.rk-st .otp-spin{animation:none;border-top-color:currentColor;opacity:.5}.rk .rk-row,.rk-li,.rk-ch{transition:none}.rk-ch:active{transform:none}}
