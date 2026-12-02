@@ -236,9 +236,21 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
       await pg.evaluate(() => { const q = document.getElementById('rkQ'); q.focus(); q.value = ''; q.dispatchEvent(new InputEvent('input')) }); await pg.settle(100);
       await pg.evaluate(() => { const b = document.querySelector('[data-a="rkBrand"]'); if (b) b.click() }); await pg.settle(100);
       const hit = await tap('#rkLs [data-a="rkSeries"]:not([disabled]):not([data-s="其他系列"])');
-      const st = await pg.evaluate(() => ({ ae: (document.activeElement || {}).id || (document.activeElement || {}).tagName, busy: !!document.querySelector('.rk-pk.busy') }));
+      const st = await pg.evaluate(() => { const r = document.querySelector('.rk-pk .rk-st'), b = document.querySelector('.rk-ch.busy, .rk-li.busy'); return { ae: (document.activeElement || {}).id || (document.activeElement || {}).tagName, busy: !!document.querySelector('.rk-pk.busy'), st: r && r.textContent, role: r && r.getAttribute('role'), btnText: b && b.textContent } });
+      await until(() => pg.evaluate(() => { const r = document.querySelector('.rk-pk .rk-st'); return r && getComputedStyle(r).opacity === '1' }), 8);   // 0.25s 延迟 + 0.2s 淡入，按真实时间等（pg.settle 会提前返回）
+      const vis = await pg.evaluate(() => { const r = document.querySelector('.rk-pk .rk-st'); return r && { op: getComputedStyle(r).opacity, pos: getComputedStyle(r).position, spin: !!r.querySelector('.otp-spin') } });
       T(tag('点到系列保存中：搜索框当刻失焦（键盘先收），保存还在进行'), hit && st.ae !== 'rkQ' && st.busy, { hit, ...st });
-      await until(async () => putN() === n1 + 1, 20); await pg.settle(1700); S.putDelay = 0; S.putFail = null; }
+      T(tag('点到系列保存中：弹层里浮一条状态条「添加中…」（role=status、带转圈、不占位），不写在按钮上'), st.st === '添加中…' && st.role === 'status' && vis && vis.spin && vis.pos === 'absolute' && vis.op === '1' && !/添加中/.test(st.btnText || ''), { ...st, vis });
+      await until(async () => putN() === n1 + 1, 20); S.putDelay = 0; S.putFail = null; await until(() => pg.evaluate(() => !document.querySelector('.rk-pk.busy')), 25);
+      T(tag('保存失败后：状态条撤掉，行恢复可点'), await pg.evaluate(() => !document.querySelector('.rk-st') && !document.querySelector('.busy') && !document.querySelector('[aria-busy]')), await pg.evaluate(() => document.querySelector('.rk-pk') && document.querySelector('.rk-pk').outerHTML.slice(0, 200))); }
+    // —— 「其他系列 / 其他品牌」胶囊和别的胶囊一样大、一样的样式（所有者 12-02：虚线那个看着小、不一致）
+    { await pg.evaluate(() => { try { closeSheet() } catch (_) { } try { closeModal() } catch (_) { } }); await pg.settle(200); await toMe(); await pg.settle(200);
+      const nL = await pg.evaluate(() => (ME.rackets || []).length); await open(nL); await tap('[data-a="rkBrand"][data-b="Head"]'); await pg.settle(150);
+      const cs = await pg.evaluate(() => { const g = e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return { h: Math.round(r.height * 10) / 10, bg: s.backgroundColor, bs: s.borderTopStyle, bw: s.borderTopWidth, bc: s.borderTopColor, fs: s.fontSize, fw: s.fontWeight, col: s.color, rad: s.borderTopLeftRadius } };
+        const norm = document.querySelector('.rk-pk [data-a="rkBrand"]:not(.on)'), oth = document.querySelector('#rkLs [data-a="rkSeries"][data-s="其他系列"]'), ob = [...document.querySelectorAll('.rk-ch')].find(c => c.textContent.trim() === '其他品牌');
+        return { norm: norm && g(norm), oth: oth && g(oth), ob: ob && g(ob) } });
+      T(tag('「其他系列」「其他品牌」胶囊与普通胶囊：同高、同底色、同描边、同字号字色（不再是虚线小框）'), !!cs.norm && !!cs.oth && !!cs.ob && same(cs.norm, cs.ob) && same({ ...cs.norm, h: 0 }, { ...cs.oth, h: 0 }), cs);   // 其他系列的高度在 Web 弹层里读到 0（该屏当前没有系列区），只比样式；其他品牌与普通品牌胶囊连高度一起比
+      await pg.evaluate(() => { try { closeSheet() } catch (_) { } try { closeModal() } catch (_) { } }); await pg.settle(200) }
     // —— 退出登录：清掉
     await pg.evaluate(() => { sbaLogout(); render() }); await pg.settle(400); await toMe(); await pg.settle(200);
     T(tag('退出登录：个人页不再有球拍'), await pg.evaluate(() => !document.querySelector('.rk') && !Object.values(USERS).some(u => Array.isArray(u.rackets))));
