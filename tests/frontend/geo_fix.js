@@ -80,13 +80,13 @@ const GW = { latitude: -37.8783, longitude: 145.1647 };      // Glen Waverley：
     // 10 没有 accuracy 字段（旧浏览器 / 其它测试的模拟）：按精准处理
     r = await run([{ ok: GW }]);
     T(name + ' 没有 accuracy：按精准处理', r.src === 'gps' && !/精度|粗略/.test(r.toast), r);
-    // 10b 被拒绝后的设置指引弹层（Issue #981，只在 PWA）：弹一次、三步 + 我已打开 + 手动选择；回来已允许自动定位；不重复弹
+    // 10b 被拒绝后的设置指引弹层（Issue #981，只在 PWA）：弹一次、两步 + 我已打开 + 手动选择；回来已允许自动定位；不重复弹
     if (name === 'pwa') {
       const sheet = () => pg.evaluate(() => { const e = document.getElementById('sheet'); return { on: !!(e && e.classList.contains('show') && e.querySelector('[data-a="geoRecheck"]')), steps: e ? e.querySelectorAll('.pdsteps li').length : 0, skip: !!(e && e.querySelector('[data-a="locPick"]')) } });
       await pg.evaluate(() => { GEO_DENIED_SHOWN = false; closeSheet() }); await pg.waitForTimeout(400);
       await run([{ err: 1 }]); await pg.waitForTimeout(400);
       let sh = await sheet();
-      T(name + ' 被拒绝：弹出设置指引（三步 + 我已打开 + 手动选择）', sh.on && sh.steps === 3 && sh.skip, sh);
+      T(name + ' 被拒绝：弹出设置指引（两步 + 我已打开 + 手动选择）', sh.on && sh.steps === 2 && sh.skip, sh);
       await pg.evaluate(() => closeSheet()); await pg.waitForTimeout(400);
       await run([{ err: 1 }]); await pg.waitForTimeout(400);
       sh = await sheet();
