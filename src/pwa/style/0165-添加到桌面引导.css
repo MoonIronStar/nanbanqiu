@@ -114,10 +114,18 @@
 .lc-map{position:relative;width:100%;margin:18px 0 0;border-radius:20px;background:#fff;box-shadow:0 6px 22px rgba(0,0,0,.08),inset 0 0 0 1px var(--line);animation:pnin .6s cubic-bezier(.2,.85,.25,1) both;overflow:hidden}
 .lc-map svg{display:block;width:100%;height:auto}
 .lc-map span{position:absolute;transform:translate(-50%,-130%);padding:2px 7px;border-radius:12px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.12);font-size:11.5px;font-weight:600;white-space:nowrap}
-.lc-pulse{transform-origin:150px 78px;animation:lcpulse 2.4s ease-out infinite}
-@keyframes lcpulse{from{transform:scale(1);opacity:.35}to{transform:scale(3.4);opacity:0}}
-@media (prefers-reduced-motion:reduce){.lc-pulse{animation:none}}
 .lc-map span b{color:var(--g)}
 .lc-skip{display:block;width:100%;margin-top:6px;padding:12px 0;border:0;background:none;font:inherit;font-size:15px;color:var(--mut);text-align:center}
 .lc-skip:active{color:var(--ink2)}
 .lc-priv{margin:12px 0 20px;font-size:13px;color:var(--mut)}
+/* 「发现附近的球局」：从你这里荡开一圈圈波纹，波纹先「扫」到哪个球场，哪个就弹出来、标上局数（只用 transform / opacity；减弱动态效果下直接显示结果） */
+.lc-rip{transform-origin:150px 78px;vector-effect:non-scaling-stroke;opacity:0;animation:lcrip 3s cubic-bezier(.3,.6,.4,1) infinite}
+.lc-rip.r2{animation-delay:1.5s}
+@keyframes lcrip{0%{transform:scale(1);opacity:.5}100%{transform:scale(8.6);opacity:0}}
+.lc-d{transform-box:fill-box;transform-origin:center;animation:lcdot .5s cubic-bezier(.3,1.5,.5,1) both}
+.lc-d.d1{animation-delay:.9s}.lc-d.d2{animation-delay:1.25s}.lc-d.d3{animation-delay:1.6s}
+@keyframes lcdot{from{transform:scale(0);opacity:0}to{transform:none;opacity:1}}
+.lc-map span{animation:lclab .45s ease-out both}
+.lc-map span.d1{animation-delay:1.05s}.lc-map span.d2{animation-delay:1.4s}.lc-map span.d3{animation-delay:1.75s}
+@keyframes lclab{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.lc-rip{animation:none;opacity:0}.lc-d,.lc-map span{animation:none}}
