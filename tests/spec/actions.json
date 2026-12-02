@@ -23,6 +23,7 @@
   "a:filter": "baseline",
   "sx:ftag": "baseline",
   "a:fReset": "baseline",
+  "a:fClear": "local",
   "a:login": "baseline",
   "a:enablePush": "baseline",
   "a:myCard": "baseline",

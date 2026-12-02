@@ -84,7 +84,8 @@ function App(el,init){
   const meV=()=>{const m=S.getMe?S.getMe():(typeof ME!=='undefined'?ME:null);return m&&typeof m==='object'?m:{home_club_ids:[]}};
   const pool=()=>Object.values(VEN).filter(v=>!v.custom||(v.owner===meV().id&&!sbReal()));   // 真实模式：自己在本机添加的球场服务器不认（发帖会带 venue_id），不放进可选（12-01 全局排查）
   // 真实球场用「简称」当键（帖子 / 提示 / 标签直接显示键，不能是内部编号）；和演示球场或别的球场重名时加区名
-  const courtOf=v=>{let k=v.short;if(COURTS[k]&&COURTS[k].vid!==v.id)k=v.short+' · '+v.suburb;if(COURTS[k]&&COURTS[k].vid!==v.id)k+=' #'+v.id;if(!COURTS[k])COURTS[k]={n:v.short,area:v.suburb,f:[],games:'',v:1,vid:v.id};if(hereOK())KM[k]=km(LOC,v);return k};
+  const clash=(k,v)=>COURTS[k]&&COURTS[k].vid&&COURTS[k].vid!==v.id;   // 只有「别的真实球场」才算撞名；内置演示球场（无 vid）不算，真实球场直接接管那个键（#963）
+  const courtOf=v=>{let k=v.short;if(clash(k,v))k=v.short+' · '+v.suburb;if(clash(k,v))k+=' #'+v.id;if(!COURTS[k]||!COURTS[k].vid)COURTS[k]={n:v.short,area:v.suburb,f:[],games:'',v:1,vid:v.id};if(hereOK())KM[k]=km(LOC,v);return k};
   const locSub=(k,g)=>g==='here'?'你在这里':COURTS[k].v?(KM[k]!=null&&hereOK()?fkm(KM[k]):''):fkm(KM[k]);   // 真实球场只留距离，不标区（区会把球场名挤成省略号）
   const locGroups=cur=>{const seen=new Set(),G=[];const take=(ks,g,l,n)=>{let a=ks.filter(k=>k&&COURTS[k]&&!seen.has(k));if(n)a=a.slice(0,n);a.forEach(k=>seen.add(k));if(a.length)G.push({g,l,a})};
     if(real()){take((meV().home_club_ids||[]).filter(i=>VEN[i]).map(i=>courtOf(VEN[i])),'mine','我的球场');

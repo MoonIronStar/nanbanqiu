@@ -32,6 +32,7 @@ DEV.addEventListener('click',e=>{
     case'close':closeSheet();break;
     case'explore':closeSheet();closeDetail();go('disc');break;
     case'filter':openFilter();break;
+    case'fClear':F.levels.clear();F.types.clear();F.utr=null;F.tags&&F.tags.clear();render();break;   // 首页摘要行的「× 清除」：只清选项，不动距离；不能走 fReset（它会调 UI.redrawFilter，弹层没开时会把弹层重新打开）
     case'fReset':F.levels.clear();F.types.clear();F.utr=null;F.tags&&F.tags.clear();F.radius=RADIUS_DEFAULT;render();UI.redrawFilter();break;
     case'loc':case'locPick':openSuburbPicker();break;
     case'locAllow':requestLocation();break;

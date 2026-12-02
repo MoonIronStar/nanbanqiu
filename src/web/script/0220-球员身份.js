@@ -77,7 +77,7 @@ function gcHTML(c){const{cls,tag}=gcState(c);
   return `<button class="gc ${cls}${UI.sel===c.id?' sel':''}" data-sel="${c.id}"><div class="gc-r1"><b class="num">${hm(c.start)}</b>${lt(c.start)}<span class="gc-d">${c.duration_min/60} 小时</span></div>
     <div class="gc-v">${esc(c.v.short)}</div><div class="gc-m">${TYPE[c.game_type]} · <i class="gc-u">UTR </i>${lvl(c)}</div>
     <div class="gc-f"><span class="dots">${listSeats(c)}</span><span class="tagx">${tag}</span></div></button>`}
-function gcRow(c){const{cls,tag}=gcState(c);return `<button class="gc row ${cls}${UI.sel===c.id?' sel':''}" data-sel="${c.id}"><b class="num">${hm(c.start)}</b>${lt(c.start)}<span class="v">${esc(c.v.short)}</span>${(m=>m?`<span class="dots">${m[0]}</span>`:'')(listSeats(c).match(/<i class="me[^"]*">我<\/i>/))}<span class="l">${tag}</span></button>`}
+function gcRow(c){const{cls,tag}=gcState(c);return `<button class="gc row ${cls}${UI.sel===c.id?' sel':''}" data-sel="${c.id}"><b class="num">${hm(c.start)}</b>${lt(c.start)}<span class="v">${esc(c.v.short)}</span>${(m=>m?`<span class="dots">${m[0]}</span>`:'')(listSeats(c).match(/<i class="me[^"]*"><span>我<\/span><\/i>/))}<span class="l">${tag}</span></button>`}
 /* 同一格排序：我的 → 待确认 → 可申请（水平越接近、距离越近越靠前） → 已满 / 已结束 */
 function rank(c){const{st}=gcState(c);const tier=st==='host'||st==='approved'?0:st==='pending'?1:st==='open'?2:3;const paceMiss=F.tags&&['match','relax'].some(t=>F.tags.has(t))&&!(c.tags||[]).some(t=>F.tags.has(t))?300:0;
   const fit=ME?Math.abs((c.ntrp_min+c.ntrp_max)/2-ME.ntrp):0;return tier*1000+paceMiss+fit*40+c.dist}
