@@ -7,6 +7,7 @@
 #   等 CI（ci_wait）→ 复查 pr_merge --check，只在「还没跑完」时再等 → 全 ✅ 就用最新 main 上的 pr_merge.sh 合并 → 回帖「已合并」。
 # 只有红线 / 要独立复核 / 4 类单向门（ADR 0012）才停下：自动发「交接」@ 所有者（写明卡在哪），不用另发；CI 红 / 描述没过 → 打印原因，退出 1，自己修了再跑。
 # 为什么在最新 main 上跑 pr_merge.sh：旧分支上的旧脚本会把文档 PR 判成要跑测试，白烧 Actions（逃逸缺陷 11-09）。
+# 切到最新 main / PR 提交一律用游离 HEAD，不建、不挪任何本地分支（11-30，#909：各 worktree 共用 landing 分支会互相挪动、报假的脏工作区）。
 set -u; N=""; DRY=0
 for a in "$@"; do case "$a" in --dry|--check) DRY=1;; -*) echo "❌ 不认识的旗标：$a（只有 --dry / --check：只检查不合并）"; exit 2;; *) [ -z "$N" ] && N="$a" || { echo "❌ 多余参数：$a"; exit 2; };; esac; done
 [ -n "$N" ] || { echo "用法：bash tools/land_pr.sh <PR 号> [--dry]"; exit 2; }
@@ -17,10 +18,22 @@ read -r ST MG DR REF SHA < <(gh api "repos/$R/pulls/$N" --jq '[.state,(.merged|t
 [ "$MG" = true ] && { echo "✅ #$N 已合并，无事可做"; exit 0; }
 [ "$ST" = open ] || { echo "❌ #$N 已关闭，没合并"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "❌ 工作区有没提交的改动，先处理"; exit 1; }
-START=$(git rev-parse --abbrev-ref HEAD); back() { git checkout -q "$START" 2>/dev/null || true; }
-if [ "$DRY" = 1 ]; then   # 只检查：全程只读（fetch + 在 landing 上跑 pr_merge --check），不转 Ready、不推、不合并
+START=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD); SYNCED=""   # 原来就是游离 HEAD 的，记提交号
+back() {
+  git checkout -q "$START" 2>/dev/null || return 0
+  [ -z "$SYNCED" ] || git merge -q --ff-only "$SYNCED" 2>/dev/null || echo "ℹ️ 本地 $START 没快进（有没推的提交？），远端已是 ${SYNCED:0:7}"
+}
+at() { git checkout -q --detach "$1" || { back; echo "❌ 切不到 $1，没合并"; exit 1; }; }
+sync_pr() {   # 在 PR 提交上合最新 main 并推回 PR 分支，然后回到最新 main
+  at "$SHA"
+  git merge -q --no-edit -m "合并 origin/main，为快进合并做准备" origin/main || { git merge --abort; back; echo "❌ 合并冲突：#$N 要作者处理"; exit 3; }
+  git push -q origin "HEAD:refs/heads/$REF" 2>&1 | grep -v '^remote:' || true
+  SHA=$(git rev-parse HEAD); [ "$START" != "$REF" ] || SYNCED="$SHA"
+  sleep 4; at origin/main   # 等 GitHub 更新 PR 的头提交
+}
+if [ "$DRY" = 1 ]; then   # 只检查：全程只读（fetch + 在最新 main 上跑 pr_merge --check），不转 Ready、不推、不合并
   echo "🔎 --dry：只检查，不会合并 #$N"
-  git fetch -q origin main; git checkout -q -B landing origin/main
+  git fetch -q origin main; at origin/main
   OUT=$(bash tools/pr_merge.sh "$N" --check 2>&1); back; printf '%s\n' "$OUT" | tail -15
   if printf '%s\n' "$OUT" | grep -q '^❌'; then echo "→ 现在不会合并（见上面的 ❌）"; exit 1; fi
   echo "→ 检查全绿：去掉 --dry 再跑就会真合并"; exit 0
@@ -29,30 +42,21 @@ echo "▶ 将合并 #$N（真落地，全绿就合；只想看检查用 --dry）
 if [ "$DR" = true ]; then bash tools/pr_state.sh "$N" ready || { echo "❌ 转 Ready 没过（见上），修好再跑"; exit 1; }; fi
 NON=$(gh api "repos/$R/pulls/$N/files" --paginate --jq '.[].filename' | grep -v '\.md$' || true)
 git fetch -q origin main "$SHA"
-git checkout -q -B landing origin/main   # 最新 main 上的 merge_drift.sh / pr_merge.sh
+at origin/main   # 最新 main 上的 merge_drift.sh / pr_merge.sh
 if ! git merge-base --is-ancestor origin/main "$SHA" && { [ -z "$NON" ] || [ "$START" = "$REF" ]; }; then
   # 11-29：落后不一定要合 main——merge_drift 判可放宽（只多文档 / 文件不重叠且预演干净）就认已测结果，别推新提交让 CI 重跑
   if DRIFT=$(bash tools/merge_drift.sh "$SHA" 2>&1); then echo "ℹ️ main 前进了，但$DRIFT：不合 main、不重跑"
-  else
-    git checkout -q -B "$REF" "$SHA"
-    git merge -q --no-edit -m "合并 origin/main，为快进合并做准备" origin/main || { git merge --abort; back; echo "❌ 合并冲突：#$N 要作者处理"; exit 3; }
-    git push -q origin "HEAD:refs/heads/$REF" 2>&1 | grep -v '^remote:' || true
-    SHA=$(git rev-parse HEAD); sleep 4   # 等 GitHub 更新 PR 的头提交
-    git checkout -q -B landing origin/main
-  fi
+  else sync_pr; fi
 fi
 [ -z "$NON" ] || bash tools/ci_wait.sh "$N" --timeout=420 | tail -6
 # --check 里的红分三类：①还没跑完 → 等（最多 8 次，约 3 分钟）②不能快进（等 CI 期间 main 又前进了）→ 自己合 main 并推，重等 CI（最多 2 次）③其余立刻停
 BAD=""; WAITS=0; SYNCS=0
 while :; do
-  git fetch -q origin main; git checkout -q -B landing origin/main   # 等 CI 期间 main 会前进，每轮都换到最新，否则 pr_merge 会报「检查脚本和 origin/main 不一致」
+  git fetch -q origin main; at origin/main   # 等 CI 期间 main 会前进，每轮都换到最新，否则 pr_merge 会报「检查脚本和 origin/main 不一致」
   OUT=$(bash tools/pr_merge.sh "$N" --check 2>&1); BAD=$(printf '%s\n' "$OUT" | grep '^❌' || true)
   [ -z "$BAD" ] && break
   if printf '%s' "$BAD" | grep -q '不能快进' && [ "$SYNCS" -lt 2 ] && { [ -z "$NON" ] || [ "$START" = "$REF" ]; }; then
-    SYNCS=$((SYNCS + 1)); git checkout -q -B "$REF" "$SHA"; git fetch -q origin main
-    git merge -q --no-edit -m "合并 origin/main，为快进合并做准备" origin/main || { git merge --abort; git checkout -q -B landing origin/main; back; echo "❌ 合并冲突：#$N 要作者处理"; exit 3; }
-    git push -q origin "HEAD:refs/heads/$REF" 2>&1 | grep -v '^remote:' || true
-    SHA=$(git rev-parse HEAD); sleep 4; git checkout -q -B landing origin/main; bash tools/ci_wait.sh "$N" --timeout=420 | tail -4; continue
+    SYNCS=$((SYNCS + 1)); git fetch -q origin main; sync_pr; bash tools/ci_wait.sh "$N" --timeout=420 | tail -4; continue
   fi
   printf '%s' "$BAD" | grep -qE '还没有运行记录|in_progress|queued|pending|waiting' && [ "$WAITS" -lt 8 ] || break
   WAITS=$((WAITS + 1)); bash tools/ci_wait.sh "$N" --timeout=120 >/dev/null 2>&1
