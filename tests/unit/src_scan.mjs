@@ -5,6 +5,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
 
 // blank：盖掉注释，长度与换行位置不变（登记键、位置都靠它）
 T('blank：行注释 / 块注释 / 跨行块注释被盖掉，长度不变', ['a(); // x()', '/* a() */ b()', 'a;\n/*\n a()\n*/\nb'].every(s => blank(s).length === s.length && !/a\(\)/.test(blank(s).replace('a();', ''))));
+T('blank：多行文本里列 0 的 // 注释也盖掉（不能只认整段开头）；行内 a//b 仍不算', blank('x=1;\n// a.go()\ny=2;\n  // b.go()\nz') === 'x=1;\n' + ' '.repeat(9) + '\ny=2;\n' + ' '.repeat(11) + '\nz' && blank('x\na//b') === 'x\na//b');
 T('blank：换行数不变（行号相关的报错位置不漂）', blank('a\n/*\n\n*/\nb // c\nd').split('\n').length === 6);
 T('blank：字符串里的 // 不当注释（https://、协议头）', blank('u="https://x/y";f()') === 'u="https://x/y";f()');
 T('blank：注释在行首 / 空白 / ; { } ( ) , 后才算；a//b、https://、"//cdn" 不算', blank('a//b') === 'a//b' && blank('a //b') === 'a    ' && blank('x;//c') === 'x;   ' && blank('if(a){//c\nb') === 'if(a){   \nb' && blank('f("//cdn/x")') === 'f("//cdn/x")' && blank('f(`//c`)') === 'f(`//c`)');

@@ -42,7 +42,7 @@ T('自测 红：名字像 window 但不是（mywindow / 很长的标识符以 wi
 // ---- 自测：绿（不能误伤）----
 T('自测 绿：带 {preventScroll:true}（含空白 / 换行 / 多个选项）', ['a.focus({preventScroll:true})', 'a.focus({ preventScroll : true })', 'a.focus({\n preventScroll:true,\n})', 'a?.focus({preventScroll:true})', 'try{a.focus({preventScroll:true})}catch(e){}'].every(s => unsafe(s).length === 0));
 T('自测 绿：window.focus() / self.focus() / top.focus()（窗口聚焦，不是元素）', ['window.focus()', 'n.onclick=()=>{window.focus();x()}', 'self.focus()', 'top.focus()', ';window . focus ()'].every(s => unsafe(s).length === 0));
-T('自测 绿：注释里的不算（行注释 / 块注释 / 跨行块注释）', ['// a.focus()', 'x=1; // a.focus()', 'x=1;// a.focus()', 'if(a){// a.focus()\n}', '/* a.focus() */', '/*\n * a.focus()\n */ y=2'].every(s => unsafe(s).length === 0 && scan(s).autofocus.length === 0));
+T('自测 绿：注释里的不算（行注释 / 块注释 / 跨行块注释）', ['// a.focus()', 'y=1;\n// a.focus()\nz=2', 'x=1; // a.focus()', 'x=1;// a.focus()', 'if(a){// a.focus()\n}', '/* a.focus() */', '/*\n * a.focus()\n */ y=2'].every(s => unsafe(s).length === 0 && scan(s).autofocus.length === 0));
 T('自测 绿：字符串里的 // 不被当成注释吃掉后面的真调用', unsafe('u="https://x.y/z";a.focus()').length === 1);
 T('自测 绿：同名但不是调用（focus 作属性 / 事件名 / 方法名）', ['a.addEventListener("focus",f)', 'x.onfocus=f', 'a.focused=1', 'const focus=1', 'a.focus=function(){}', 'a.blur()'].every(s => unsafe(s).length === 0));
 T('自测 登记键稳定：前面加几行 / 换行，ctx 不变（不靠行号）', (() => { const pad = 'abcdefghijklmnopqrstuvwxyz0123;q&&'; return unsafe('x=1;\n' + pad + 'q.focus()')[0].ctx === unsafe('\n\n\n\ny=2;\n\n' + pad + 'q.focus()')[0].ctx })());

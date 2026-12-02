@@ -2,8 +2,8 @@
 // 只做「文本层」的事：去注释、找调用、括号配对取参数、生成不靠行号的登记键、列文件。不解析 JS（不是 AST），所以每个守卫都要带「扫描器漏掉什么形态」的合成自测。
 import fs from 'fs'; import path from 'path';
 
-// 注释盖掉（保持字符位置不变）：块注释可跨行；行注释要求 // 前是行首 / 空白 / ; { } ( ) ,（真代码里 `x;// 说明`、`){// 说明` 很常见），不是 : 引号 字母，免得吃掉 "https://" 和 "//cdn"。
-export const blank = t => t.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' ')).replace(/(^|[ \t;{}(),])\/\/[^\n]*/g, (m, p) => p + ' '.repeat(m.length - p.length));
+// 注释盖掉（保持字符位置不变）：块注释可跨行；行注释（m 标志：每行开头的 // 也算，原先只认整段文本开头，列 0 的注释没盖掉）要求 // 前是行首 / 空白 / ; { } ( ) ,（真代码里 `x;// 说明`、`){// 说明` 很常见），不是 : 引号 字母，免得吃掉 "https://" 和 "//cdn"。
+export const blank = t => t.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' ')).replace(/(^|[ \t;{}(),])\/\/[^\n]*/gm, (m, p) => p + ' '.repeat(m.length - p.length));
 
 // 参数文本：i = 开括号之后的位置，返回到配对的 ')' 之前；尊重字符串（含转义）、嵌套括号；最多看 max 个字符，防失控
 export const argsOf = (t, i, max = 400) => { let d = 1, j = i, q = ''; for (; j < t.length && j < i + max; j++) { const c = t[j];
