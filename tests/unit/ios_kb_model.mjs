@@ -37,6 +37,11 @@ s = A([f(0, 0, 844, 500, 844, { y: 0 }), f(16, 0, 844, 500, 844, { y: 77 })]);
 T('[M14] scrollY 0→77：scrollJump = 77', s.scrollJump === 77, s);
 s = A([f(0, 0, 844), f(16, 0, 844)]);
 T('[M14] 静止时新字段全为 0 / 空', s.scrMax === 0 && s.scrRev === 0 && s.panMax === 0 && s.scrollJump === 0 && s.maxKey === '' && s.scrKey === '', s);
+// K2a：整页流程（#nbqflow）自己滚动，window 的 scrollY 看不见——flowJump / flowEnd 读帧里的 fs（scrollTop）
+s = A([f(0, 0, 844, 500, 844, { fs: 0 }), f(16, 0, 844, 500, 844, { fs: 37 }), f(32, 0, 844, 500, 844, { fs: 300 })]);
+T('[K2a] 流程容器 scrollTop 0→37→300：flowJump = 263，flowEnd = 300，而 window 的 scrollJump 仍是 0', s.flowJump === 263 && s.flowEnd === 300 && s.scrollJump === 0, s);
+s = A([f(0, 0, 844), f(16, 0, 844)]);
+T('[K2a] 帧里没有 fs（旧数据 / 没开流程）：flowJump = flowEnd = 0，不出 NaN', s.flowJump === 0 && s.flowEnd === 0, s);
 T('摘要：空输入不崩', A([]).n === 0);
 const fe = fs.readFileSync(path.join(DIR, 'tests/frontend/kb_timeline.js'), 'utf8');
 for (const x of M.FIDELITY) T(`真实性清单 [${x.id}] 在浏览器测试里有用例，且有来源`, fe.includes(`[${x.id}]`) && !!x.src && !!x.how);

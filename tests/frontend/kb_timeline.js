@@ -26,6 +26,24 @@ async function run(b, opts, tag) {
   T('[M14] 记录器：替身平移 18px 在摘要里量得到（panMax = 18，屏幕位移 scrMax ≥ 17），记录头带过渡属性与类名', r.open.sum.panMax === 18 && r.open.sum.scrMax >= 17 && await E(() => { const x = NBQ_KBTL.log.filter(l => l.ev === 'focusin').pop(); return typeof x.tr === 'string' && typeof x.cls0 === 'string' && typeof x.cls1 === 'string' }), r.open.sum);
   T('[M15] 记录器浮层带「过渡 / 类 / 终帧缝」三项读数（真机截图即可读，不必复制 JSON）', await E(() => { const t = [...document.querySelectorAll('pre')].map(x => x.textContent).find(t => t.includes('最大单帧')) || ''; return /过渡\S* 类\S*→\S*/.test(t) && /终帧 弹层下沿-?\d+ 可视区-?\d+\+-?\d+ 缝-?\d+/.test(t) }), await E(() => [...document.querySelectorAll('pre')].map(x => x.textContent).find(t => t.includes('最大单帧')) || ''));
   console.log('测量：标签页 聚焦', JSON.stringify(r.open.sum));
+  // ---- K2a：浮层「请求→实际」；点选类（键盘开着点非输入框）；整页流程容器的滚动 ----
+  const line1 = await E(() => [...document.querySelectorAll('pre')].map(x => x.textContent).find(t => t.includes('最大单帧')).split('\n')[0]);
+  T('[K2a] 浮层第一行 = 请求 js → 实际 js，没有回落警告', line1 === '请求 js → 实际 js', line1);
+  await E(() => { const x = document.createElement('button'); x.id = 'tapx'; x.className = 'pick-row on'; x.textContent = 'x'; document.body.appendChild(x); document.getElementById('rkQ').focus() }); await W(60);
+  const nTap0 = await E(() => NBQ_KBTL.log.filter(l => l.ev === 'tap').length);
+  await E(() => document.getElementById('tapx').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await W(2200);
+  const tap = await E(() => { const t = NBQ_KBTL.log.filter(l => l.ev === 'tap'); const x = t[t.length - 1]; return { n: t.length, tgt: x && x.tgt, frames: x ? x.frames.length : 0, sum: !!(x && x.sum), act: x && x.act } });
+  T('[K2a] 键盘开着点按钮：多一条 tap 记录，tgt = BUTTON#tapx.pick-row（标签#id.首个类），录满 2 秒并出摘要，活动元素仍是输入框', tap.n === nTap0 + 1 && tap.tgt === 'BUTTON#tapx.pick-row' && tap.frames >= 60 && tap.sum && tap.act === 'INPUT#rkQ', tap);
+  await E(() => document.getElementById('rkQ').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await W(50);
+  T('[K2a] 点输入框自己不算点选（交给 focusin 记录）', await E(() => NBQ_KBTL.log.filter(l => l.ev === 'tap').length) === tap.n);
+  await E(() => document.activeElement.blur()); await W(100);
+  await E(() => document.getElementById('tapx').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await W(50);
+  T('[K2a] 没有输入框聚焦时点按钮不录（键盘没开，零干扰）', await E(() => NBQ_KBTL.log.filter(l => l.ev === 'tap').length) === tap.n);
+  await E(() => { const n = document.createElement('div'); n.id = 'nbqflow'; n.style.cssText = 'position:fixed;left:0;top:0;width:10px;height:100px;overflow:auto;opacity:.01'; n.innerHTML = '<div style="height:1000px"></div>'; document.body.appendChild(n); document.getElementById('rkQ').focus() }); await W(200);
+  await E(() => { document.getElementById('nbqflow').scrollTop = 150 }); await W(2100);
+  const fl = await E(() => { const x = NBQ_KBTL.log.filter(l => l.ev === 'focusin').pop(); return x && x.sum && { j: x.sum.flowJump, e: x.sum.flowEnd, sj: x.sum.scrollJump } });
+  T('[K2a] #nbqflow 内部滚动 150：flowJump = 150、flowEnd = 150，window 的 scrollJump 看不见（= 0）', fl && fl.j === 150 && fl.e === 150 && fl.sj === 0, fl);
+  await E(() => document.getElementById('nbqflow').remove());
   // [noblur]：不经任何 focus 事件把键盘收掉（点空白 / 输入框被移除）——记录器仍要在下一次聚焦 / 失焦时才开录，替身自己要能收
   // Chromium 移除焦点元素时会补发 focusout（iOS 不会，所以这里不能靠它）：先移除并等事件落定，再清零计数，只数「替身收键盘」自己引发的 focus 事件
   await E(() => { document.getElementById('rkQ').remove() }); await W(100);
@@ -33,6 +51,14 @@ async function run(b, opts, tag) {
   T('[noblur] 元素被移除、无 focusout，替身仍能收键盘（vv 回到 844、偏移归零）', gone.h === 844 && gone.top === 0, gone);
   T('[noblur] 替身收键盘本身不派发任何 focusin / focusout', await E(() => window.__fev) === 0);
   await r.ctx.close();
+  {   // 请求 aria 但本构建没有该模式：静默回落 js——浮层必须点明（12-02 13:17 两臂同代码的教训）
+    const q = await openKbPage(b, { kind: 'tab' }, '?dbg&kbmode=aria'); await q.open();
+    const l = await q.E(() => [...document.querySelectorAll('pre')].map(x => x.textContent).find(t => t.includes('键盘时间线') || t.includes('请求')).split('\n')[0]);
+    const rec = await q.E(() => { document.getElementById('rkQ').focus(); return 1 }); await q.W(2300);
+    const rr = await q.E(() => { const x = NBQ_KBTL.log.filter(l => l.ev === 'focusin').pop(); return x && { req: x.req, mode: x.mode } });
+    T('[K2a] ?kbmode=aria 在没有 aria 的构建上：浮层写「请求 aria → 实际 js ⚠回落」，记录头 req=aria / mode=js', /^请求 aria → 实际 js\s+⚠回落/.test(l) && rr && rr.req === 'aria' && rr.mode === 'js', [l, rr]);
+    await q.ctx.close();
+  }
   // ---- 标签页：先聚焦、再失焦（走 focusout），测收起侧；并记基线 ----
   r = await run(b, { kind: 'tab' }, 'tab2'); ({ E, W } = r);
   await E(() => document.activeElement.blur()); await W(2400);
