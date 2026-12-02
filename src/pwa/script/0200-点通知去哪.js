@@ -5,11 +5,7 @@ const commHTML=()=>'';
 /* ---------- 发现 ---------- */
 function renderDisc(){
   nbqIntroSync($('#introHost'),UI.tab==='disc');
-  const lvT=F.levels.size?'UTR '+[...F.levels].sort().map(i=>UB[i][2]).join(' / '):'全部水平';
-  $('#chips').innerHTML=`<button class="chip" data-a="loc"><svg><use href="#i-pin"/></svg>${esc(LOC.label)} · ${F.radius} km</button>
-    <button class="chip${F.levels.size?' on':''}" data-a="filter">${lvT}</button>
-    <button class="chip${F.types.size?' on':''}" data-a="filter">${F.types.size?[...F.types].map(t=>TYPE[t]).join('/'):'全部玩法'}</button>
-    <button class="chip${F.tags&&F.tags.has('newbie')?' on':''}" data-sx="ftag" data-v="newbie">🌱 新手友好</button>${(()=>{const o=[['women','女生局'],['match','认真比赛'],['relax','轻松随意']].filter(([k])=>F.tags&&F.tags.has(k));return o.length?`<button class="chip on" data-a="filter">${o.map(x=>x[1]).join('/')}</button>`:''})()}`;
+  $('#chips').innerHTML=discTopHTML();
   const all=api.list();let w='';
   for(let o=0;o<7;o++){const d=dayAt(o),n=all.filter(c=>dOff(c.start)===o&&!c.past).length;
     w+=`<button class="wd${o===0?' today':''}${o===UI.day?' on':''}" data-day="${o}"><small>${o===0?'今天':WD[d.getDay()].slice(1)}</small><b>${d.getDate()}</b><i>${n?Array.from({length:Math.min(n,3)},()=>'<span></span>').join(''):'<span class="z"></span>'}</i></button>`}
@@ -19,11 +15,20 @@ function renderDisc(){
   $('#calView').hidden=UI.mode!=='cal';$('#mapView').hidden=UI.mode!=='map';
   UI.mode==='cal'?renderCal(items):renderMap(items);
 }
+/* 12-02 首页顶部（Issue 971 PR2）：定位行 + 一个筛选图标；有筛选时图标下一行是单色摘要。选项都在 openFilter 里，定位仍走 data-a="loc" */
+const DISC_SUM_MAX=3;
+function discSumItems(){const it=[];if(F.levels.size)it.push('UTR '+[...F.levels].sort().map(i=>UB[i][2]).join(' / '));[...F.types].forEach(t=>it.push(TYPE[t]));
+  [['newbie','新手友好'],['women','女生局'],['match','认真比赛'],['relax','轻松随意']].forEach(([k,n])=>{if(F.tags&&F.tags.has(k))it.push(n)});return it}
+function discFilterIcon(on){const x1=on?18:8,x2=on?18:16;   // 已筛选：两个滑块推到右端、轨道变绿；滑块大小样式与未筛选完全一样（只改位置和颜色）
+  return `<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path class="tr" d="M3 8h18M3 16h18"/><circle class="kb" cx="${x1}" cy="8" r="2.6"/><circle class="kb" cx="${x2}" cy="16" r="2.6"/></svg>`}
+function discTopHTML(){const it=discSumItems(),on=it.length>0,shown=it.slice(0,DISC_SUM_MAX).map(esc).join('<i class="sp">·</i>');
+  return `<div class="locrow"><button class="locb" data-a="loc"><svg class="lp"><use href="#i-pin"/></svg><span class="lt1">${esc(LOC.label)} · ${F.radius} km</span><svg class="dn"><use href="#i-down"/></svg></button>
+    <button class="fic${on?' on':''}" data-a="filter" aria-label="${on?'筛选（已选 '+it.length+' 项）':'筛选'}">${discFilterIcon(on)}</button></div>${on?`<div class="fsum" data-a="filter"><button class="fs-t" data-a="filter">${shown}${it.length>DISC_SUM_MAX?'<i class="sp">·</i><span class="mdot"><i></i><i></i><i></i></span>':''}</button><button class="fx" data-a="fClear">× 清除</button></div>`:''}`}
 function grState(c){const r=grState0(c);if(!c.past&&c.start<=NOW){const j=c.lateOpen&&c.spots>0&&!c.isHost&&!c.mine;r.cls=j?r.cls:(r.cls==='mine'?'mine':'past')+' live';r.tag=j?'已开打':'进行中'}return r}
 function grState0(c){const st=stateOf(c);return {st,cls:st==='host'||st==='approved'?'mine':st==='pending'||st==='held'||st==='invited'?'pending':st==='full'||st==='rejected'?'full':st==='past'?'past':c.spots===1?'hot':'',
   tag:listSeatTag(c,st)||(st==='held'?'保留中':st==='invited'?'受邀':st==='pending'?'待确认':st==='full'?'已满':st==='rejected'?'没排上':st==='past'?'已结束':`缺${c.spots}`)}}
 function grHTML(c,row){const{cls,tag}=grState(c);
-  return `<button class="gr ${cls}${row?' row':''}" data-open="${c.id}"><div class="gr-t"><b class="num">${hm(c.start)}</b>${lt(c.start)}${row?'':`<span>${c.duration_min/60} 小时</span>`}</div>
+  return `<button class="gr ${cls}${row?' row':''}" data-open="${c.id}"><div class="gr-t"><b class="num">${hm(c.start)}</b>${lt(c.start)}${row?'':`<span>${c.duration_min/60}小时</span>`}</div>
     <div class="gr-m"><b>${esc(c.v.short)}</b>${row?'':`<span>${TYPE[c.game_type]} · UTR ${lvl(c)}</span>`}</div>
     <div class="gr-r">${row?'':`<span class="dots">${listSeats(c)}</span>`}<span class="tagx">${tag}</span></div></button>`}
 function rank(c){const{st}=grState(c);const tier=st==='host'||st==='approved'?0:st==='pending'?1:st==='open'?2:3;const paceMiss=F.tags&&['match','relax'].some(t=>F.tags.has(t))&&!(c.tags||[]).some(t=>F.tags.has(t))?300:0;const fit=ME?Math.abs((c.ntrp_min+c.ntrp_max)/2-ME.ntrp):0;return tier*1000+paceMiss+fit*40+c.dist}
@@ -119,7 +124,7 @@ const loginCTA=(t,ic='i-cal',card)=>`<div class="${card?'pv-card':'empty lgc'}">
 function pushCardHTML(){if(PUSH.enabled)return'';
   if((ENV==='safari'||ENV==='wechat')&&typeof a2pGate==='function'&&!a2pGate(ENV==='wechat'?'wx':'notif'))return'';
   // 先让人看到「会收到什么」（App 图标上的红点），再告诉 TA 一步怎么做
-  const t=ENV==='wechat'?['换到浏览器，才收得到提醒','微信里收不到申请和通过的通知','怎么换','i-share']:ENV==='safari'?[pnV2()&&!iosPushOk()?'所有球局，一眼看到':'有人申请，马上知道',a2n('放到主屏幕，像 App 一样收提醒',pnV2()&&!iosPushOk()?'放到桌面，附近的球局一眼看到':'放到桌面，有人回复你马上知道'),a2n('放到主屏幕','放到桌面'),'i-plus']:['有人申请，马上知道','申请、通过、开打前都会提醒你','开启提醒','i-bell'];
+  const t=ENV==='wechat'?['换到浏览器，才收得到提醒','微信里收不到申请和通过的通知','怎么换','i-share']:ENV==='safari'?[pnV2()&&!iosPushOk()?'所有球局，一眼看到':'有人申请，马上知道',a2n('放到主屏幕，像 App 一样收提醒',pnV2()&&!iosPushOk()?'放到桌面，附近的球局一眼看到':'放到桌面，球友回复马上知道'),a2n('放到主屏幕','放到桌面'),'i-plus']:['有人申请，马上知道','申请、通过、开打前都会提醒你','开启提醒','i-bell'];
   return `<div class="pushcard"><span class="pc-ic"><svg viewBox="0 0 100 100"><use href="#logo"/></svg><i>1</i></span><div><b>${t[0]}</b><p>${t[1]}</p></div><button class="pc-go" data-a="enablePush"><svg><use href="#${t[3]}"/></svg>${t[2]}</button></div>`}
 function renderNotif(){
   if(!ME){$('#notifBody').innerHTML=authView({out:()=>`<div class="pad">${loginCTA('登录后接收通知','i-bell')}</div>`});return}

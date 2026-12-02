@@ -27,7 +27,7 @@ const U = v => `Mozilla/5.0 (iPhone; CPU iPhone OS ${v} like Mac OS X) AppleWebK
     T(`${L}：版本判断 16.0/16.3.1 不支持，16.4/18/读不到 支持`, !o['16.0'].ok && !o['16.3.1'].ok && o['16.4'].ok && o['18'].ok && o.none.ok, o);
     for (const k of ['16.4', '18', 'none']) {
       const x = o[k];
-      if (flag) T(`${L}：iOS ${k} 仍是「马上知道 / 收提醒 / 回复马上知道」`, /有人回复你马上知道/.test(x.nudge) && /放到桌面，有人回复你马上知道/.test(x.card) && /放到桌面，回复马上知道/.test(x.applied), x);
+      if (flag) T(`${L}：iOS ${k} 仍是「马上知道 / 收提醒 / 回复马上知道」`, /球友回复马上知道/.test(x.nudge) && /放到桌面，球友回复马上知道/.test(x.card) && /放到桌面，回复马上知道/.test(x.applied), x);
       else T(`${L}：iOS ${k} 旧说法不变`, /放到主屏幕后，才能像 App 一样收提醒/.test(x.nudge) && /放到主屏幕，像 App 一样收提醒/.test(x.card) && /添加到主屏幕，接收通知/.test(x.applied), x);
     }
     for (const k of ['16.0', '16.3.1']) {

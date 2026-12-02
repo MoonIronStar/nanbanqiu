@@ -4,6 +4,32 @@
 .chip{flex:none;display:flex;align-items:center;gap:5px;height:32px;padding:0 12px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--ink2);white-space:nowrap}
 .chip.on{background:var(--g);border-color:var(--g);color:#fff}
 .chip svg{width:14px;height:14px}
+/* 12-02 首页顶部（Issue 971 PR2）：定位行 + 一个筛选图标；摘要行整行单色品牌绿；文字起点都在 x=42（16 边距 + 20 图标 + 6 间距） */
+.chips.fb{display:block;overflow:visible;padding:0 0 6px;margin:0}
+.fb .locrow{display:flex;align-items:center;justify-content:space-between;height:40px}
+.fb .locb{display:flex;align-items:center;gap:6px;min-width:0;height:40px;padding:0;font-size:15px;font-weight:600;color:var(--ink)}
+.fb .locb .lp{flex:none;width:20px;height:20px;color:var(--g)}.fb .locb .dn{flex:none;width:14px;height:14px;color:var(--mut)}
+.fb .lt1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb .fic{flex:none;width:40px;height:40px;margin-right:-8px;display:grid;place-items:center;color:var(--ink)}
+.fb .fic svg{width:24px;height:24px;stroke:currentColor}.fb .fic .kb{fill:#fff}
+.fb .fic.on{color:var(--g)}
+.fb .fsum{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:28px;padding-left:26px;font-size:13px;font-weight:500;line-height:20px;color:var(--g)}
+.fb .fs-t{display:flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap;padding:0;font:inherit;color:inherit;text-align:left}
+.fb .sp{font-style:normal;margin:0 6px;opacity:.5}
+.fb .mdot{display:inline-flex;align-items:center;gap:3px}.fb .mdot i{width:3px;height:3px;border-radius:50%;background:currentColor}
+.fb .fx{flex:none;height:28px;padding:0 0 0 8px;font-size:13px;font-weight:500;color:var(--g);white-space:nowrap}
+/* 12-02 顶部排版整理（Issue 971 PR3）：一条左脊（x=16：logo 图标 / 定位图标 / 日期）、一条右脊（铃铛与筛选图标同一列、同尺寸 23px、中心对齐）。
+   层级 品牌 < 导航 < 内容：logo 减重、分段按钮收小、铃铛徽标缩小贴角不再盖住铃铛（徽标各页共用，一起改）；定位行 40→36。
+   铃铛的位置 / 尺寸不动：「各页同一个位置」是 side.js 守着的规则（发现页那一行 52px 居中）。 */
+#scr-disc .tb-row{gap:8px}
+#scr-disc .logo{gap:7px;font-size:18px;font-weight:700;letter-spacing:.01em}
+#scr-disc .logo svg{width:26px;height:26px}
+#scr-disc .seg{border-radius:9px}
+#scr-disc .seg button{padding:5px 13px;border-radius:7px;font-size:13px;line-height:20px}
+.fb .fic{margin-right:-8px}.fb .fic svg{width:23px;height:23px}
+.tbell .badge{min-width:16px;height:16px;font-size:10px;padding:0 3px;border-width:1.5px;top:3px;right:1px}
+.fb .locrow{height:36px}.fb .locb{height:36px}
+.fb .fic.on{background:radial-gradient(circle,var(--gs) 0 17px,transparent 17.5px)}
 .week{display:grid;grid-template-columns:repeat(7,1fr);padding:2px 0 10px}
 .wd{display:flex;flex-direction:column;align-items:center;gap:3px}
 .wd small{font-size:11px;color:var(--mut);font-weight:600}

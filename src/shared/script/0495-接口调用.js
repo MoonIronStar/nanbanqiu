@@ -349,15 +349,18 @@ async function nbqFresh(force){if(!NBQ_NET||typeof document==='undefined'||docum
   const ep=NBQ_EPOCH,pub=await nbqLoadPublic(NBQ_NET);if(ep!==NBQ_EPOCH||ME||!pub.ok)return false;
   GAMES.length=0;PARTS.length=0;Object.assign(USERS,pub.users);pub.games.forEach(g=>GAMES.push(g));pub.parts.forEach(p=>PARTS.push(p));nbqLinkKeep();nbqRenderSoon();return true}
 if(typeof document!=='undefined'&&NBQ_NET){document.addEventListener('visibilitychange',()=>{nbqFresh()});addEventListener('pageshow',()=>{nbqFresh()});addEventListener('online',()=>{nbqFresh()});setInterval(()=>{nbqFresh()},120000)}
+// 保存反馈胶囊（0493，ADR 0024）开关；可远程熄灭 off_pend
+const NBQ_PEND_ON=nbqFF('NBQ_PEND_ON',(()=>{try{return localStorage.getItem('nbq_ff_pend')!=='0'}catch(_){return true}})());
 const NBQ_BUSY=new Set();   // 同一个操作进行中不重复提交（连点）
 // call: net => Promise<{ok,data,code,...}>；返回成功时的 data，失败返回 null（已提示）
-async function nbqWrite(key,call){
+// opt（可选，ADR 0024）：{verb:'添加中…',done:null|'已…',host:弹层元素,silent}——要等服务器时浮一个小状态胶囊（nbqPend，0493）；不传 = 和以前完全一样
+async function nbqWrite(key,call,opt){
   if(NBQ_STALE){toast('正在更新数据，请稍等一下再试');if(typeof sbaRestore==='function')sbaRestore();return null}   // 画的是上次的快照，不拿旧数据去写
-  if(NBQ_BUSY.has(key))return null;NBQ_BUSY.add(key);const ep=NBQ_EPOCH;
+  if(NBQ_BUSY.has(key))return null;NBQ_BUSY.add(key);const ep=NBQ_EPOCH;let good=false;const endPend=opt&&typeof nbqPend!=='undefined'?nbqPend.begin(key,opt):null;
   try{const r=await call(NBQ_NET);
     if(!r.ok){if(r.code!=='login_required')toast(apiErrText(r.code));if(r.status>0&&r.code!=='login_required')await nbqRefresh();render();return null}
-    await nbqRefresh();return ep===NBQ_EPOCH?r.data||{}:null}   // 期间退出过 / 登录失效：按没做成返回，调用处不再往下读 ME
-  finally{NBQ_BUSY.delete(key)}}
+    await nbqRefresh();good=ep===NBQ_EPOCH;return good?r.data||{}:null}   // 期间退出过 / 登录失效：按没做成返回，调用处不再往下读 ME
+  finally{NBQ_BUSY.delete(key);if(endPend)endPend(good)}}
 // 我的 Club：接口一次最多 3 个（PUT /api/me/clubs）；改完走 nbqWrite 重读，页面上的「我的 Club」以服务器为准（11-03：之前只改内存，刷新就丢，真实模式下也不会显示）
 // 资料类修改（11-03）：前台先改内存（立刻看到），再写到服务器；之前只改内存，刷新就回到旧值（印章颜色 / 动物 / 卡面主题 / 微信号 / 邀约限制 / 性别 / 邮箱）
 const NBQ_EMAIL_SET='（已保存）';   // 接口出于隐私不返回邮箱本身，只告诉前台「设置过」

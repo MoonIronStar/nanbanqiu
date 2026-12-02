@@ -1,4 +1,4 @@
-chips South Camberwell TC · 20 km | 全部水平 | 全部玩法 | 🌱 新手友好 | 认真比赛
+chips South Camberwell TC · 20 km | 认真比赛 | × 清除
 loc has club false
 filter has club false
 radius after reset 20

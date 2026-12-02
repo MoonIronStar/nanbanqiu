@@ -1,6 +1,6 @@
 /* ===================== 添加到桌面引导 v2（11-15 起；11-27 改一屏版） =====================
  * 为什么：iPhone 上浏览器和桌面图标不共用登录；推送也只有从桌面图标打开才收得到。旧引导把「添加到主屏幕」写成三行文字，用户要自己把文字对到屏幕上。
- * 做法（11-27 起一屏）：图标 + 一句话好处 + 循环演示（Safari 最下面那一排）+ 三个短词；让用户「看」而不是「读」。原来的「为什么」屏（三条好处、一个「放到桌面」按钮）删了：它只是在演示前多挡一下。
+ * 做法（11-27 起一屏）：图标 + 一句话好处 + 循环演示（Safari 最下面那一排）+ 分段步骤条；让用户「看」而不是「读」。原来的「为什么」屏（三条好处、一个「放到桌面」按钮）删了：它只是在演示前多挡一下。
  *   没有「我已添加」按钮：用户一点「添加」，系统就把他带回桌面，不会回来点它。用户从桌面回到这个页面时（页面重新可见），才显示「放好了吗？」（去桌面点南伴球）。
  * 开关 NBQ_A2HS2_ON：测试环境（分支预览，连测试库）开；正式站默认关；任何设备可用 localStorage nbq_ff_a2hs2=1 单独打开。
  * 范围：只管 iPhone（Safari / 其他浏览器 / App 内置浏览器）；安卓仍是原来的一键安装 / ⋮ 菜单。入口仍是 openA2HS()（埋点 a2hs_open、hoGuide 刷新都在它那里），这里只换画面。 */
@@ -14,16 +14,16 @@ const a2vIos26=()=>{const m=/Version\/(\d+)/.exec(navigator.userAgent||'');retur
 const a2vSvg=d=>`<svg viewBox="0 0 24 24">${d}</svg>`;
 const A2V_SHARE=a2vSvg('<path d="M12 15V3.5M8 7l4-4 4 4"/><path d="M7 10H6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18 10h-1"/>'),
   A2V_MARK=a2vSvg('<path d="M6 4h12v17l-6-4-6 4z"/>'),A2V_FIND=a2vSvg('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/>'),
-  A2V_COPY=a2vSvg('<rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),A2V_PLUS=a2vSvg('<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7M8.5 12h7"/>');
-function a2vHow(){return `<div class="a2v"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><h2 class="a2v-t sm">放到桌面</h2><p class="a2v-s">有人回复，马上知道</p></div>
+  A2V_PLUS=a2vSvg('<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7M8.5 12h7"/>');
+function a2vHow(){return `<div class="a2v"><span class="a2v-app"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><em aria-hidden="true">1</em></span><h2 class="a2v-t sm">放到桌面</h2><p class="a2v-s">球友回复，马上知道</p></div>
   <div class="a2d" data-step="0" aria-hidden="true"><div class="a2d-pg"><i></i><i></i><i></i><i></i></div>
     <div class="a2d-bar"><span class="a2d-lp gl">${a2vSvg('<path d="m14.5 5.5-6 6.5 6 6.5"/>')}${a2vSvg('<path d="m9.5 5.5 6 6.5-6 6.5"/>')}</span>
       <span class="a2d-url gl"><span class="a2d-mb">${a2vSvg('<path d="M5 7.5h14M5 12h14M5 16.5h14"/>')}</span><em>nanbanqiu.app</em></span>
       <span class="a2d-rp gl">${a2vSvg('<rect x="4" y="6" width="12" height="12" rx="2.5"/><path d="M8 3h10a2 2 0 0 1 2 2v10"/>')}</span></div>
     <div class="a2d-pop gl"><div class="a2d-r hit"><span>分享</span>${A2V_SHARE}</div><div class="a2d-r f"><span>添加书签</span>${A2V_MARK}</div><div class="a2d-r f"><span>查找页面</span>${A2V_FIND}</div></div>
-    <div class="a2d-shs">      <div class="a2d-r f"><span>拷贝</span>${A2V_COPY}</div><div class="a2d-r f"><span>添加书签</span>${A2V_MARK}</div><div class="a2d-r hit"><span>添加到主屏幕</span>${A2V_PLUS}</div><div class="a2d-r f"><span>查找页面</span>${A2V_FIND}</div></div>
+    <div class="a2d-shs gl"><div class="a2d-r f"><span>添加书签</span>${A2V_MARK}</div><div class="a2d-r hit"><span>添加到主屏幕</span>${A2V_PLUS}</div><div class="a2d-r f"><span>查找页面</span>${A2V_FIND}</div></div>
     </div>
-  <ol class="a2v-c">${A2V_STEPS.map((t,i)=>`<li class="${i?'':'cur'}" data-a="a2hsStep" data-i="${i}"><span class="hl"></span><i><u>${i+1}</u>${i+1}</i><b>${t}</b></li>`).join('')}</ol>
+  <ol class="a2v-c">${A2V_STEPS.map((t,i)=>`<li class="${i?'':'cur'}" data-a="a2hsStep" data-i="${i}"><i><u>${i+1}</u>${i+1}</i><b>${t}</b></li>`).join('')}</ol>
   <p class="a2v-end"></p>${A2V.gate?'<button class="a2v-l" data-a="authAnyway">先在浏览器里登录</button>':''}`}   // 第一屏不放「以后再说」「桌面上已经有了」：要关就下滑 / 点遮罩（见 a2hsScreen 的 sheetBack）。例外（11-27 所有者反馈）：登录前拦截时底部放一行淡色文字链「先在浏览器里登录」——点遮罩外才能出去太隐蔽，用户以为只能添加
 function a2vHtml(k){
   if(k==='open'){const inapp=a2hsKind()==='inapp';

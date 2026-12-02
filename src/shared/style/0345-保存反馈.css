@@ -1,0 +1,8 @@
+/* 保存反馈胶囊（nbqPend，ADR 0024）：toast 同一个槽，样式只用现有令牌 / 阴影，不新增种类；不占位、不抢点击 */
+.nbq-st{position:absolute;left:50%;bottom:calc(92px + var(--hb,0px));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 14px 8px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);box-shadow:0 1px 3px rgba(0,0,0,.12);font-size:13px;line-height:18px;font-weight:600;color:var(--ink2);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .16s}
+.nbq-st.show{opacity:1}
+.nbq-st .otp-spin{width:14px;height:14px;color:var(--g)}
+.nbq-st .ck{display:none;flex:none;color:var(--g)}
+.nbq-st.ok{color:var(--g)}.nbq-st.ok .otp-spin{display:none}.nbq-st.ok .ck{display:block}
+.rk-pk .nbq-st{position:absolute;bottom:14px}
+@media (prefers-reduced-motion:reduce){.nbq-st{transition:none}.nbq-st .otp-spin{animation:none;border-top-color:currentColor;opacity:.5}}

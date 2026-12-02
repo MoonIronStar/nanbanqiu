@@ -26,9 +26,15 @@ function openCommunity(){openSheet(`<div class="center"><div class="bigic" style
 function qr(el,text){if(!el)return;el.innerHTML='';if(window.QRCode)new QRCode(el,{text,width:156,height:156,colorDark:'#1B2620',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});else el.innerHTML=`<div style="color:#1B2620;width:100%;height:100%">${qrSVG(text)}</div>`}
 
 /* 位置 */
+// 定位询问：和「放到桌面」「开启通知」同一套结构（标题 + 一句话 + 一块「能得到什么」的预览 + 一个主按钮）。预览是示意（aria-hidden），球场和局数都不是真实数据。
+// 不放第二个大按钮：「手动选择」降为主按钮下方的一行文字，免得和主按钮抢视线；划掉弹层 = 暂不
+function locPreviewHTML(){
+  return `<div class="lc-map" aria-hidden="true"><svg viewBox="0 0 300 132"><g fill="none" stroke="#D5DDD8"><circle cx="150" cy="78" r="26"/><circle cx="150" cy="78" r="52"/><circle cx="150" cy="78" r="78"/></g><circle class="lc-rip" cx="150" cy="78" r="9" fill="none" stroke="#1F7A45" stroke-width="1.5"/><circle cx="150" cy="78" r="8" fill="#1F7A45" stroke="#fff" stroke-width="3"/>
+    <g fill="#1F7A45" stroke="#fff" stroke-width="2"><circle class="lc-d" cx="203" cy="52" r="5"/><circle class="lc-d" cx="92" cy="104" r="5"/><circle class="lc-d" cx="226" cy="100" r="5"/></g></svg>
+    <span style="left:66%;top:36%">Hawthorn TC · <b>2 局</b></span><span style="left:33%;top:76%">NTC · <b>1 局</b></span><span style="left:74%;top:73%">Glenvale TC · <b>3 局</b></span></div>`}
 function openLocSheet(){LOC.asked=true;nbqLocSave();
-  openSheet(`<div class="center"><div class="bigic" style="background:#EAF2FE;color:var(--blue)"><svg><use href="#i-nav"/></svg></div><div class="sh-t">允许南伴球使用你的位置？</div><p class="sh-s">只用于显示附近球局，不会公开你的位置</p></div>
-  <button class="btn btn-p" data-a="locAllow">允许</button><div style="height:8px"></div><button class="btn btn-s" data-a="locPick">暂不</button>`)}
+  openSheet(`<div class="a2v"><h2 class="a2v-t sm">发现附近的球局</h2>${locPreviewHTML()}<p class="lc-priv">位置只用来排序，不会公开给任何人</p></div>
+  <button class="btn btn-p" data-a="locAllow">使用我的位置</button><button class="lc-skip" data-a="locPick">手动选择</button>`)}
 const nbqLocSave=()=>{try{localStorage.setItem('nbq_loc',JSON.stringify({city:CITY.slug,lat:LOC.lat,lng:LOC.lng,label:LOC.label,source:LOC.source}))}catch(e){}};
 function requestLocation(){closeSheet();nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps');toast('已定位到 '+b.name+geoCoarse(acc))},r=>r==='unavailable'?locNoFix(geoWhy(r)):fallbackLoc(geoWhy(r)))}
 function openSuburbPicker(){SBS.q='';SBS.letter=null;openSheet(`<div class="sh-t">位置与距离</div>

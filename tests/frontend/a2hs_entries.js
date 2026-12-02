@@ -31,8 +31,8 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
       const day = 864e5; o.ok = {}; for (const d of [10, 20, 50]) { localStorage.setItem('nbq_a2hs_ok', String(Date.now() - d * day)); o.ok[d] = a2hsAdded() }
       return o });
     if (flag) {
-      T(`① ${L}：邀约 / 分享后的小卡片：「放到桌面」+「放到桌面，有人回复你马上知道」`, /放到桌面，有人回复你马上知道/.test(o.nudge) && /放到桌面/.test(o.nudge) && !/主屏幕/.test(o.nudge), o.nudge);
-      T(`② ${L}：通知页顶部卡片：「放到桌面，有人回复你马上知道」+「放到桌面」`, /放到桌面，有人回复你马上知道/.test(o.card) && /放到桌面/.test(o.card) && !/主屏幕/.test(o.card), o.card);
+      T(`① ${L}：邀约 / 分享后的小卡片：「放到桌面」+「放到桌面，球友回复马上知道」`, /放到桌面，球友回复马上知道/.test(o.nudge) && /放到桌面/.test(o.nudge) && !/主屏幕/.test(o.nudge), o.nudge);
+      T(`② ${L}：通知页顶部卡片：「放到桌面，球友回复马上知道」+「放到桌面」`, /放到桌面，球友回复马上知道/.test(o.card) && /放到桌面/.test(o.card) && !/主屏幕/.test(o.card), o.card);
       T(`③ ${L}：「申请已发送」弹层的按钮：「放到桌面，回复马上知道」`, /放到桌面，回复马上知道/.test(o.applied) && !/添加到主屏幕，接收通知/.test(o.applied), o.applied);
       T(`④ ${L}：微信遮罩：把南伴球放到桌面、从图标打开会自动登录，不再写「在桌面图标里登录一次」`, /把南伴球放到桌面/.test(o.wx) && /从图标打开会自动登录/.test(o.wx) && !/登录一次即可/.test(o.wx), o.wx);
       T(`⑥ ${L}：「我已添加」14 天内有效、20 天后失效`, o.ok[10] === true && o.ok[20] === false && o.ok[50] === false, o.ok);
@@ -62,7 +62,7 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
     await pg.evaluate(() => openAuth(null)); await pg.settle(500);
     const g = await pg.evaluate(() => ({ txt: document.querySelector('#sheet').innerText, any: !!document.querySelector('[data-a="authAnyway"]'), tr: window.__tr.filter(x => x === 'a2hs_open').length, hg: window.__hg, net: !!NBQ_NET, env: ENV }));
     if (flag) {
-      T(`⑤ ${L}：登录前拦截换成新引导第一屏（放到桌面 + 有人回复，马上知道），不再是「先添加到主屏幕，再登录」`, g.net && g.env === 'safari' && /有人回复，马上知道/.test(g.txt) && /放到桌面/.test(g.txt) && !/先添加到主屏幕，再登录/.test(g.txt) && !/不共用登录/.test(g.txt), g);
+      T(`⑤ ${L}：登录前拦截换成新引导第一屏（放到桌面 + 球友回复，马上知道），不再是「先添加到主屏幕，再登录」`, g.net && g.env === 'safari' && /球友回复，马上知道/.test(g.txt) && /放到桌面/.test(g.txt) && !/先添加到主屏幕，再登录/.test(g.txt) && !/不共用登录/.test(g.txt), g);
       T(`⑤ ${L}：第一屏只有底部一个「先在浏览器里登录」文字链（11-27 起；没有「先在浏览器里用」「以后再说」「桌面上已经有了」），hoGuide 和 a2hs_open 各一次`, g.any && /先在浏览器里登录/.test(g.txt) && !/先在浏览器里用|以后再说|桌面上已经有了/.test(g.txt) && g.tr === 1 && g.hg === 1, g);
       // 下滑 / 点遮罩 = 「先在浏览器里用」：记一次「以后再说」、记本次不再拦，并且直接接着进登录（用户本来就是要登录）
       const d0 = await pg.evaluate(() => { const f = (() => { try { return JSON.parse(localStorage.getItem('nbq_a2hs_v2') || '{}') } catch (_) { return {} } })(); return { n: f.dismiss_count || 0, back: typeof UI.sheetBack === 'function' } });
