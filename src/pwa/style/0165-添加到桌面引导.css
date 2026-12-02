@@ -109,3 +109,15 @@
 @keyframes pdki{0%,30%{transform:none}45%,100%{transform:translateX(18px)}}
 #sheet:not(.show) .pn-b1,#sheet:not(.show) .pd-tg::before,#sheet:not(.show) .pd-tg i{animation-play-state:paused}
 @media (prefers-reduced-motion:reduce){.pn-b1{animation:none}.pd-tg::before,.pd-tg i{animation:none}.pd-tg::before{opacity:1}.pd-tg i{transform:translateX(18px)}}
+
+/* 定位询问的预览（示意，不是真实距离）：和通知弹层的仿真横幅同一种「叠卡」写法 */
+.lc-map{position:relative;width:100%;margin:18px 0 0;border-radius:20px;background:#fff;box-shadow:0 6px 22px rgba(0,0,0,.08),inset 0 0 0 1px var(--line);animation:pnin .6s cubic-bezier(.2,.85,.25,1) both;overflow:hidden}
+.lc-map svg{display:block;width:100%;height:auto}
+.lc-map span{position:absolute;transform:translate(-50%,-130%);padding:2px 7px;border-radius:12px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.12);font-size:11.5px;font-weight:600;white-space:nowrap}
+.lc-pulse{transform-origin:150px 78px;animation:lcpulse 2.4s ease-out infinite}
+@keyframes lcpulse{from{transform:scale(1);opacity:.35}to{transform:scale(3.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){.lc-pulse{animation:none}}
+.lc-map span b{color:var(--g)}
+.lc-skip{display:block;width:100%;margin-top:6px;padding:12px 0;border:0;background:none;font:inherit;font-size:15px;color:var(--mut);text-align:center}
+.lc-skip:active{color:var(--ink2)}
+.lc-priv{margin:12px 0 20px;font-size:13px;color:var(--mut)}
