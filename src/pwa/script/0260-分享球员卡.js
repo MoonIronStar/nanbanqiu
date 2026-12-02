@@ -30,8 +30,8 @@ function qr(el,text){if(!el)return;el.innerHTML='';if(window.QRCode)new QRCode(e
 // 不放第二个大按钮：「手动选择」降为主按钮下方的一行文字，免得和主按钮抢视线；划掉弹层 = 暂不
 function locPreviewHTML(){
   return `<div class="lc-map" aria-hidden="true"><svg viewBox="0 0 300 132"><g fill="none" stroke="#D5DDD8"><circle cx="150" cy="78" r="26"/><circle cx="150" cy="78" r="52"/><circle cx="150" cy="78" r="78"/></g><circle class="lc-rip" cx="150" cy="78" r="9" fill="none" stroke="#1F7A45" stroke-width="1.5"/><circle cx="150" cy="78" r="8" fill="#1F7A45" stroke="#fff" stroke-width="3"/>
-    <g fill="#1F7A45" stroke="#fff" stroke-width="2"><circle class="lc-d d1" cx="203" cy="52" r="5"/><circle class="lc-d d2" cx="92" cy="104" r="5"/><circle class="lc-d d3" cx="226" cy="100" r="5"/></g></svg>
-    <span class="d1" style="left:66%;top:36%">Hawthorn TC · <b>2 局</b></span><span class="d2" style="left:33%;top:76%">NTC · <b>1 局</b></span><span class="d3" style="left:74%;top:73%">Glenvale TC · <b>3 局</b></span></div>`}
+    <g fill="#1F7A45" stroke="#fff" stroke-width="2"><circle class="lc-d" cx="203" cy="52" r="5"/><circle class="lc-d" cx="92" cy="104" r="5"/><circle class="lc-d" cx="226" cy="100" r="5"/></g></svg>
+    <span style="left:66%;top:36%">Hawthorn TC · <b>2 局</b></span><span style="left:33%;top:76%">NTC · <b>1 局</b></span><span style="left:74%;top:73%">Glenvale TC · <b>3 局</b></span></div>`}
 function openLocSheet(){LOC.asked=true;nbqLocSave();
   openSheet(`<div class="a2v"><h2 class="a2v-t sm">发现附近的球局</h2>${locPreviewHTML()}<p class="lc-priv">位置只用来排序，不会公开给任何人</p></div>
   <button class="btn btn-p" data-a="locAllow">使用我的位置</button><button class="lc-skip" data-a="locPick">手动选择</button>`)}
