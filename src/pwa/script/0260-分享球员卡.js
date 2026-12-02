@@ -36,7 +36,22 @@ function openLocSheet(){LOC.asked=true;nbqLocSave();
   openSheet(`<div class="a2v"><h2 class="a2v-t sm">发现附近的球局</h2>${locPreviewHTML()}<p class="lc-priv">位置只用来排序，不会公开给任何人</p></div>
   <button class="btn btn-p" data-a="locAllow">使用我的位置</button><button class="lc-skip" data-a="locPick">手动选择</button>`)}
 const nbqLocSave=()=>{try{localStorage.setItem('nbq_loc',JSON.stringify({city:CITY.slug,lat:LOC.lat,lng:LOC.lng,label:LOC.label,source:LOC.source}))}catch(e){}};
-function requestLocation(){closeSheet();nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps');toast('已定位到 '+b.name+geoCoarse(acc))},r=>r==='unavailable'?locNoFix(geoWhy(r)):fallbackLoc(geoWhy(r)))}
+function requestLocation(){closeSheet();nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps');toast('已定位到 '+b.name+geoCoarse(acc))},r=>{r==='unavailable'?locNoFix(geoWhy(r)):fallbackLoc(geoWhy(r));if(r==='denied')openGeoDenied()})}
+// 被拒绝后：页面不能再弹系统窗口，只能指引去设置（Issue #981，和通知的 openPushDenied 同一家族）；本次打开 App 只弹一次
+let GEO_DENIED_SHOWN=false;
+function openGeoDenied(){if(GEO_DENIED_SHOWN)return;GEO_DENIED_SHOWN=true;const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1);
+  const steps=ios?['打开「设置」→「隐私与安全性」→「定位服务」→「南伴球」','选「使用 App 期间」']:['长按南伴球图标 →「应用信息」→「权限」→「位置」','选「仅在使用时允许」'];
+  const ic=['<path d="M12 21s6-5.6 6-10a6 6 0 0 0-12 0c0 4.4 6 10 6 10z"/><circle cx="12" cy="11" r="2.2"/>','<rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="16" cy="12" r="2.4"/>'];
+  openSheet(`<div class="a2v"><h2 class="a2v-t sm">位置被关掉了</h2><p class="a2v-s">去手机里打开，回来就好</p></div>
+  <ol class="pdsteps pd2">${steps.map((t,k)=>`<li><span class="g"><svg viewBox="0 0 24 24">${ic[k]}</svg></span><b>${t}</b>${k===1?'<span class="pd-tg" aria-hidden="true"><i></i></span>':''}</li>`).join('')}</ol>
+  <button class="btn btn-p" data-a="geoRecheck">我已打开</button><button class="lc-skip" data-a="locPick">手动选择</button>`)}
+function geoPermNow(){try{return navigator.permissions&&navigator.permissions.query?navigator.permissions.query({name:'geolocation'}).then(r=>r.state,()=>'?'):Promise.resolve('?')}catch(e){return Promise.resolve('?')}}
+// 点「我已打开」：已允许就直接定位；还是关着就留在弹层里提示；读不到状态（部分 iOS）就直接试一次定位
+function geoRecheck(){geoPermNow().then(st=>{if(st==='denied'){toast('位置还没打开，到设置里再看看');return}GEO_DENIED_SHOWN=false;requestLocation()})}
+// 用户从系统设置回到页面：权限变成「允许」就自动接着定位。只在「被拒指引」弹层开着时检查
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;
+  const e=document.getElementById('sheet');if(!e||!e.classList.contains('show')||!e.querySelector('[data-a="geoRecheck"]'))return;
+  geoPermNow().then(st=>{if(st==='granted')geoRecheck()})});
 function openSuburbPicker(){SBS.q='';SBS.letter=null;openSheet(`<div class="sh-t">位置与距离</div>
   <button class="btn btn-s" data-a="locAllow" style="color:var(--blue);margin-bottom:6px"><svg><use href="#i-nav"/></svg>使用当前位置</button>
   <div class="lab">距离</div><div class="opt eq" style="--n:5">${RADII.map(r=>`<button class="${F.radius===r?'on':''}" data-radius="${r}">${r} km</button>`).join('')}</div>
