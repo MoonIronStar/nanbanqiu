@@ -236,9 +236,11 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
       await pg.evaluate(() => { const q = document.getElementById('rkQ'); q.focus(); q.value = ''; q.dispatchEvent(new InputEvent('input')) }); await pg.settle(100);
       await pg.evaluate(() => { const b = document.querySelector('[data-a="rkBrand"]'); if (b) b.click() }); await pg.settle(100);
       const hit = await tap('#rkLs [data-a="rkSeries"]:not([disabled]):not([data-s="其他系列"])');
-      const st = await pg.evaluate(() => ({ ae: (document.activeElement || {}).id || (document.activeElement || {}).tagName, busy: !!document.querySelector('.rk-pk.busy') }));
+      const st = await pg.evaluate(() => { const r = document.querySelector('.rk-li.busy, .rk-ch.busy'); return { ae: (document.activeElement || {}).id || (document.activeElement || {}).tagName, busy: !!document.querySelector('.rk-pk.busy'), st: r && r.dataset.st, shown: r && getComputedStyle(r, '::after').content } });
       T(tag('点到系列保存中：搜索框当刻失焦（键盘先收），保存还在进行'), hit && st.ae !== 'rkQ' && st.busy, { hit, ...st });
-      await until(async () => putN() === n1 + 1, 20); await pg.settle(1700); S.putDelay = 0; S.putFail = null; }
+      T(tag('点到系列保存中：被点的那个系列（行或胶囊）显示「添加中…」（真的画出来了，不只是属性）'), st.st === '添加中…' && st.shown === '"添加中…"', st);
+      await until(async () => putN() === n1 + 1, 20); S.putDelay = 0; S.putFail = null; await until(() => pg.evaluate(() => !document.querySelector('.rk-pk.busy')), 25);
+      T(tag('保存失败后：「添加中…」撤掉，行恢复可点'), await pg.evaluate(() => !document.querySelector('[data-st]') && !document.querySelector('.busy') && !document.querySelector('[aria-busy]')), await pg.evaluate(() => document.querySelector('.rk-pk') && document.querySelector('.rk-pk').outerHTML.slice(0, 200))); }
     // —— 退出登录：清掉
     await pg.evaluate(() => { sbaLogout(); render() }); await pg.settle(400); await toMe(); await pg.settle(200);
     T(tag('退出登录：个人页不再有球拍'), await pg.evaluate(() => !document.querySelector('.rk') && !Object.values(USERS).some(u => Array.isArray(u.rackets))));
