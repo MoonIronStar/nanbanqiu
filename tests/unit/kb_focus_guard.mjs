@@ -10,27 +10,19 @@
 //   范围：src 下除 admin（桌面后台，独立构建）外的所有 .js；admin 排除是显式的（下面自测钉住）。
 // 自测先行：规则写错（永远绿）比没有规则更糟，所以先用合成样本证明「会红」，再扫真源码。
 import fs from 'fs'; import path from 'path';
+import { findCalls, ctxAt, srcJsFiles } from '../lib/src_scan.mjs';   // 扫描小工具与 nbq_pend_guard 共用（去注释 / 括号配对 / 登记键）
 const DIR = process.argv.slice(2).find(a => !a.startsWith('--')) || process.cwd();
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 
 // ---- 扫描器 ----
-// 注释盖掉（保持字符位置不变）：块注释可跨行；行注释要求 // 前是空白或行首，免得吃掉 "https://"。
-const blank = t => t.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' ')).replace(/(^|[ \t])\/\/[^\n]*/g, (m, p) => p + ' '.repeat(m.length - p.length));
 const CALL = [/(?:\?\.|\.)\s*focus\s*(?:\?\.)?\s*\(/g, /\[\s*['"`]focus['"`]\s*\]\s*(?:\?\.)?\s*\(/g, /\.focus\s*\.\s*(?:call|apply)\s*\(/g];
 const WIN = /(?<![\w$.])(?:window|self|top|parent|globalThis)\s*$/;   // 接收者恰好是窗口对象（this.window.focus 之类不算，保守当元素处理）；整段前缀判断，长标识符被截断不会误判
-const args = (t, i) => { let d = 1, j = i, q = ''; for (; j < t.length && j < i + 400; j++) { const c = t[j];
-  if (q) { if (c === '\\') j++; else if (c === q) q = ''; continue }
-  if (c === '"' || c === "'" || c === '`') q = c; else if (c === '(') d++; else if (c === ')' && --d === 0) break }
-  return t.slice(i, j) };
 // → { calls:[{ctx, safe, win, at}], autofocus:[ctx] }
 export function scan(text) {
-  const t = blank(text), seen = new Set(), calls = [], autofocus = [];
-  for (const re of CALL) { re.lastIndex = 0; let m; while ((m = re.exec(t))) { const at = m.index; if (seen.has(at)) continue; seen.add(at);
-    const a = args(t, m.index + m[0].length), end = m.index + m[0].length;
-    const win = WIN.test(t.slice(0, at));
-    calls.push({ at, win, safe: /preventScroll\s*:\s*true/.test(a), ctx: t.slice(Math.max(0, at - 28), end).replace(/\s+/g, ' ').trim() }) } }
-  const af = /\bautofocus\b/gi; let m; while ((m = af.exec(t))) autofocus.push(t.slice(Math.max(0, m.index - 28), m.index + 9).replace(/\s+/g, ' ').trim());
-  return { calls: calls.sort((x, y) => x.at - y.at), autofocus } }
+  const { t, hits } = findCalls(text, CALL), autofocus = [];
+  const calls = hits.map(h => ({ at: h.at, win: WIN.test(t.slice(0, h.at)), safe: /preventScroll\s*:\s*true/.test(h.args), ctx: h.ctx }));
+  const af = /\bautofocus\b/gi; let m; while ((m = af.exec(t))) autofocus.push(ctxAt(t, m.index, m.index + 9));
+  return { calls, autofocus } }
 const unsafe = text => scan(text).calls.filter(c => !c.win && !c.safe);
 
 // ---- 自测：红（扫描器必须抓得到）----
@@ -50,15 +42,13 @@ T('自测 红：名字像 window 但不是（mywindow / 很长的标识符以 wi
 // ---- 自测：绿（不能误伤）----
 T('自测 绿：带 {preventScroll:true}（含空白 / 换行 / 多个选项）', ['a.focus({preventScroll:true})', 'a.focus({ preventScroll : true })', 'a.focus({\n preventScroll:true,\n})', 'a?.focus({preventScroll:true})', 'try{a.focus({preventScroll:true})}catch(e){}'].every(s => unsafe(s).length === 0));
 T('自测 绿：window.focus() / self.focus() / top.focus()（窗口聚焦，不是元素）', ['window.focus()', 'n.onclick=()=>{window.focus();x()}', 'self.focus()', 'top.focus()', ';window . focus ()'].every(s => unsafe(s).length === 0));
-T('自测 绿：注释里的不算（行注释 / 块注释 / 跨行块注释）', ['// a.focus()', 'x=1; // a.focus()', '/* a.focus() */', '/*\n * a.focus()\n */ y=2'].every(s => unsafe(s).length === 0 && scan(s).autofocus.length === 0));
+T('自测 绿：注释里的不算（行注释 / 块注释 / 跨行块注释）', ['// a.focus()', 'x=1; // a.focus()', 'x=1;// a.focus()', 'if(a){// a.focus()\n}', '/* a.focus() */', '/*\n * a.focus()\n */ y=2'].every(s => unsafe(s).length === 0 && scan(s).autofocus.length === 0));
 T('自测 绿：字符串里的 // 不被当成注释吃掉后面的真调用', unsafe('u="https://x.y/z";a.focus()').length === 1);
 T('自测 绿：同名但不是调用（focus 作属性 / 事件名 / 方法名）', ['a.addEventListener("focus",f)', 'x.onfocus=f', 'a.focused=1', 'const focus=1', 'a.focus=function(){}', 'a.blur()'].every(s => unsafe(s).length === 0));
 T('自测 登记键稳定：前面加几行 / 换行，ctx 不变（不靠行号）', (() => { const pad = 'abcdefghijklmnopqrstuvwxyz0123;q&&'; return unsafe('x=1;\n' + pad + 'q.focus()')[0].ctx === unsafe('\n\n\n\ny=2;\n\n' + pad + 'q.focus()')[0].ctx })());
 
 // ---- 真源码 ----
-const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
-const rel = f => path.relative(DIR, f).split(path.sep).join('/');
-const all = walk(path.join(DIR, 'src')).filter(f => f.endsWith('.js')).map(rel);
+const all = srcJsFiles(DIR);
 const SKIP = /^src\/admin\//;   // 桌面后台：独立构建（admin.list），不在手机 / 电脑前台里
 T('范围：admin 被显式排除，且 src/admin 确实存在（目录改名会让排除失效，这里先红）', all.some(f => SKIP.test(f)) && all.filter(f => !SKIP.test(f)).length > 50);
 const files = all.filter(f => !SKIP.test(f));
