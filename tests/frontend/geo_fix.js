@@ -80,6 +80,22 @@ const GW = { latitude: -37.8783, longitude: 145.1647 };      // Glen Waverley：
     // 10 没有 accuracy 字段（旧浏览器 / 其它测试的模拟）：按精准处理
     r = await run([{ ok: GW }]);
     T(name + ' 没有 accuracy：按精准处理', r.src === 'gps' && !/精度|粗略/.test(r.toast), r);
+    // 10b 被拒绝后的设置指引弹层（Issue #981，只在 PWA）：弹一次、三步 + 我已打开 + 手动选择；回来已允许自动定位；不重复弹
+    if (name === 'pwa') {
+      const sheet = () => pg.evaluate(() => { const e = document.getElementById('sheet'); return { on: !!(e && e.classList.contains('show') && e.querySelector('[data-a="geoRecheck"]')), steps: e ? e.querySelectorAll('.pdsteps li').length : 0, skip: !!(e && e.querySelector('[data-a="locPick"]')) } });
+      await pg.evaluate(() => { GEO_DENIED_SHOWN = false; closeSheet() }); await pg.waitForTimeout(400);
+      await run([{ err: 1 }]); await pg.waitForTimeout(400);
+      let sh = await sheet();
+      T(name + ' 被拒绝：弹出设置指引（三步 + 我已打开 + 手动选择）', sh.on && sh.steps === 3 && sh.skip, sh);
+      await pg.evaluate(() => closeSheet()); await pg.waitForTimeout(400);
+      await run([{ err: 1 }]); await pg.waitForTimeout(400);
+      sh = await sheet();
+      T(name + ' 再次被拒绝：不重复弹', !sh.on, sh);
+      await pg.evaluate((GW) => { Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: window.__perm }) } }); window.__geo.n = 0; window.__geo.steps = [{ ok: GW, acc: 30 }]; window.__perm = 'denied'; geoRecheck() }, GW); await pg.waitForTimeout(500);
+      T(name + ' 我已打开但权限仍是拒绝：不再定位', await pg.evaluate(() => window.__geo.n) === 0);
+      await pg.evaluate(() => { window.__perm = 'granted'; geoRecheck() }); await pg.waitForTimeout(800);
+      T(name + ' 权限已允许：自动定位并落地', await pg.evaluate(() => window.__geo.n === 1 && LOC.source === 'gps'));
+    }
     // 11 浏览器永不回调：兜底在有限时间内收尾（不卡死），不改位置。用伪时钟快进，不真等
     await pg.evaluate(() => { window.__geo.steps = [{ hang: true }]; LOC = { label: 'Malvern', lat: -37.845, lng: 145.01, source: 'manual', asked: true }; window.__hang = null; window.__settled = 0; });
     await pg.clock.install();

@@ -36,6 +36,7 @@ DEV.addEventListener('click',e=>{
     case'fReset':F.levels.clear();F.types.clear();F.utr=null;F.tags&&F.tags.clear();F.radius=RADIUS_DEFAULT;render();UI.redrawFilter();break;
     case'loc':case'locPick':openSuburbPicker();break;
     case'locAllow':requestLocation();break;
+    case'geoRecheck':geoRecheck();break;
     case'commClose':UI.comm=false;render();toast('可在「我的 → 微信约球群」再次找到');break;
     case'community':openCommunity();break;
     case'settings':openSettings();break;

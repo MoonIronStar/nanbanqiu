@@ -267,7 +267,7 @@ const AN_MAP={
      editClubs:'club_add_open',report:d=>ME?['report_open',{target_type:'user',via:'card'}]:null,
      apply:null,doApply:null,approve:null,reject:null,leave:null,doLeave:null,cancelGame:null,doCancelGame:null,share:null,poster:null,saveCard:null,doSaveCard:null,myCard:null,custom:null,
      login:null,sendCode:null,npDone:null,logout:null,enablePush:null,create:null,publish:null,safety:null,contact:null,community:null,commOpen:null,doBlock:null,unblock:null,
-     saveClubs:null,addClub:null,nrSet:null,prev:null,next:null,today:null,notif:null,a2hs:null,wxguide:null,locAllow:null},
+     saveClubs:null,addClub:null,nrSet:null,prev:null,next:null,today:null,notif:null,a2hs:null,wxguide:null,locAllow:null,geoRecheck:null},
   sx:{softNo:d=>['host_decline_open',{game_id:d.g,target_uid:d.u}],lvinfo:'level_info_open',xhsCopy:d=>['share_xhs_copy',G(d)],dlPoster:d=>['poster_download',G(d)],
       endSeries:d=>['series_end',G(d)],gender:d=>me()?['gender_open']:null,softNoGo:null,impPick:null,gConfirm:null,ftag:null},
   iv:{new:null,send:null,accept:null,noGo:null,sendCounter:null,withdraw:null},
