@@ -4,5 +4,6 @@
 .nbq-st .otp-spin{width:14px;height:14px;color:var(--g)}
 .nbq-st .ck{display:none;flex:none;color:var(--g)}
 .nbq-st.ok{color:var(--g)}.nbq-st.ok .otp-spin{display:none}.nbq-st.ok .ck{display:block}
+.toast.show:not(.late-chip)~.nbq-st{opacity:0}   /* 同一个位置：提示条显示时胶囊让位 */
 .rk-pk .nbq-st{position:absolute;bottom:14px}
 @media (prefers-reduced-motion:reduce){.nbq-st{transition:none}.nbq-st .otp-spin{animation:none;border-top-color:currentColor;opacity:.5}}

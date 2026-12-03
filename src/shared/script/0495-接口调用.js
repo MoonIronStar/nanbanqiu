@@ -346,11 +346,16 @@ if(typeof document!=='undefined'&&NBQ_NET){document.addEventListener('visibility
 // 保存反馈胶囊（0493，ADR 0024）开关；可远程熄灭 off_pend
 const NBQ_PEND_ON=nbqFF('NBQ_PEND_ON',(()=>{try{return localStorage.getItem('nbq_ff_pend')!=='0'}catch(_){return true}})());
 const NBQ_BUSY=new Set();   // 同一个操作进行中不重复提交（连点）
+// 要显示胶囊的写入先收键盘：键盘开着时，页面底部的胶囊会被盖住（#951 D9）
+function nbqKbAway(){const a=typeof document!=='undefined'&&document.activeElement;if(a&&(/^(INPUT|TEXTAREA)$/.test(a.tagName)||a.isContentEditable))a.blur()}
+// 不用胶囊上打勾（done:null）：这些操作做完另有提示条或结果页
+const nbqSay=k=>({verb:NBQ_PEND_V[k],done:null});
 // call: net => Promise<{ok,data,code,...}>；返回成功时的 data，失败返回 null（已提示）
 // opt（可选，ADR 0024）：{verb:'添加中…',done:null|'已…',host:弹层元素,silent}——要等服务器时浮一个小状态胶囊（nbqPend，0493）；不传 = 和以前完全一样
 async function nbqWrite(key,call,opt){
   if(NBQ_STALE){toast('正在更新数据，请稍等一下再试');if(typeof sbaRestore==='function')sbaRestore();return null}   // 画的是上次的快照，不拿旧数据去写
   if(NBQ_BUSY.has(key))return null;NBQ_BUSY.add(key);const ep=NBQ_EPOCH;let good=false;const endPend=opt&&typeof nbqPend!=='undefined'?nbqPend.begin(key,opt):null;
+  if(endPend&&!opt.silent&&NBQ_PEND_ON)nbqKbAway();
   try{const r=await call(NBQ_NET);
     if(!r.ok){if(r.code!=='login_required')toast(apiErrText(r.code));if(r.status>0&&r.code!=='login_required')await nbqRefresh();render();return null}
     await nbqRefresh();good=ep===NBQ_EPOCH;return good?r.data||{}:null}   // 期间退出过 / 登录失效：按没做成返回，调用处不再往下读 ME
@@ -370,10 +375,10 @@ function nbqSaveCard(){if(!nbqOn()||!ME)return;
   clearTimeout(NBQ_CARD_T);NBQ_CARD_T=setTimeout(async()=>{const r=await NBQ_NET.patch('/api/me',body);if(!r.ok){if(r.code!=='login_required')toast('没保存上：'+apiErrText(r.code));await nbqRefresh();render()}},500)}
 const CLUB_MAX=3;
 const nbqSetClubs=async ids=>nbqNoCustom(ids)?null:nbqWrite('clubs',n=>n.put('/api/me/clubs',{venue_ids:[...new Set(ids)].slice(0,CLUB_MAX)}));
-const nbqApplyReq=(id,msg,eta)=>nbqWrite('apply'+id,n=>n.post('/api/games/'+id+'/requests',{message:msg||'',...(eta?{eta}:{})}));
-const nbqJoin=id=>nbqWrite('join'+id,n=>n.post('/api/games/'+id+'/join'));
-const nbqLeave=id=>nbqWrite('leave'+id,n=>n.del('/api/games/'+id+'/requests/me'));
-const nbqCancel=id=>nbqWrite('cancel'+id,n=>n.post('/api/games/'+id+'/cancel'));
+const nbqApplyReq=(id,msg,eta)=>nbqWrite('apply'+id,n=>n.post('/api/games/'+id+'/requests',{message:msg||'',...(eta?{eta}:{})}),nbqSay('apply'));
+const nbqJoin=id=>nbqWrite('join'+id,n=>n.post('/api/games/'+id+'/join'),nbqSay('join'));
+const nbqLeave=id=>nbqWrite('leave'+id,n=>n.del('/api/games/'+id+'/requests/me'),nbqSay('leave'));
+const nbqCancel=id=>nbqWrite('cancel'+id,n=>n.post('/api/games/'+id+'/cancel'),nbqSay('cancel'));
 const nbqApprove=(id,uid)=>nbqWrite('dec'+id+uid,n=>n.post('/api/games/'+id+'/requests/'+uid+'/approve'));
 // 婉拒原因：前台的 full / friends → known，level → level，next / 其他 → pass（后端只有 known | level | pass）
 const nbqReason=r=>({full:'known',friends:'known',known:'known',level:'level'})[r]||'pass';
@@ -393,7 +398,7 @@ const nbqAck=(id,choice)=>nbqWrite('ack'+id,n=>n.post('/api/games/'+id+'/change-
 const nbqIsCustom=id=>{const v=VEN[id];return !!(v&&v.custom)};
 function nbqNoCustom(ids){if(!(ids||[]).some(nbqIsCustom))return false;toast('这个球场还没收录，暂时只能用来约 TA');return true}
 async function nbqCreate(f){if(nbqNoCustom([f.venue_id]))return null;const b=nbqCreateBody(f);   // 断网后再点「发布」沿用同一个 key：不会建出两局（#276）；key 在 nbqWrite 放行后才取，被「发送中」拦下的点击不动槽位
-  const d=await nbqWrite('create',async n=>{const k=NBQ_IDEM.key('create',b),r=await n.post('/api/games',b,{idem:k});NBQ_IDEM.done('create',r);return r});return d&&d.id||null}
+  const d=await nbqWrite('create',async n=>{const k=NBQ_IDEM.key('create',b),r=await n.post('/api/games',b,{idem:k});NBQ_IDEM.done('create',r);return r},nbqSay('publish'));return d&&d.id||null}
 
 /* ---- 邀约写操作（第 6 轮）：先调接口，成功后重读（以服务器为准）；失败提示错误码，邀约卡 / 表单留在原处 ---- */
 const nbqInvVen=id=>{const v=VEN[id];return v&&v.custom?{venue_name:v.name}:{venue_id:id}};   // 自填场地只传名字
