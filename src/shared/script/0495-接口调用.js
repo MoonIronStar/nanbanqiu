@@ -81,9 +81,9 @@ function nbqFromPart(p){return{game_id:p.game_id,user_id:p.user_id,role:p.role,s
   reason:p.decline_reason||undefined,note:p.decline_note||undefined,change_ack:p.change_ack||undefined,
   eta_min:p.eta_min||0,created_at:nbqMs(p.created_at),approved_at:nbqMs(p.approved_at),left_at:nbqMs(p.left_at)}}
 // 邀约（第 6 轮）：接口给具体的开始 / 结束时间，前台用「第几天 + 时:分」（o / t / e）。自填场地（只有 venue_name）用 'n:名字' 当 id
-const nbqHM=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
-function nbqInvSlot(s,e){const a=new Date(s),b=new Date(e),t0=new Date(typeof T0!=='undefined'?T0:Date.now());t0.setHours(0,0,0,0);   // 和页面的 dayAt 同一个「今天」(T0)
- const d=new Date(a);d.setHours(0,0,0,0);return{o:Math.round((d-t0)/864e5),t:nbqHM(a),e:nbqHM(b)}}
+const nbqHM=d=>{const w=cwOf(d);return String(w.getHours()).padStart(2,'0')+':'+String(w.getMinutes()).padStart(2,'0')};
+function nbqInvSlot(s,e){const a=new Date(s),b=new Date(e),t0=cwDayStart(typeof T0!=='undefined'?T0:Date.now());   // 和页面的 dayAt 同一个「今天」(T0)
+ return{o:Math.round((cwDayStart(a)-t0)/864e5),t:nbqHM(a),e:nbqHM(b)}}
 const nbqInvVid=(id,name)=>id||(name?'n:'+name:null);
 function nbqFromInvite(i){const v=nbqInvVid(i.venue_id,i.venue_name),c=i.counter_starts_at&&i.counter_ends_at;
   return{id:i.id,from:i.from_user,to:i.to_user,...nbqInvSlot(i.starts_at,i.ends_at),venue_id:v,game_type:nbqEnum('game_type',i.game_type,['singles','rally','doubles'],'singles'),note:i.note||'',
@@ -167,12 +167,6 @@ const NBQ_IDEM=nbqIdemMake();   // 重复提交的 key（#276）：发局、发�
 const NBQ_NET=NBQ_REAL?nbqNetMake({fetch:(u,o)=>fetch(u,o),base:'',build:NBQ_BUILD,onOutdated:()=>nbqUpdShow(),onMaintenance:()=>nbqMaintShow(),
   token:async()=>{const s=await SBA.fresh();if(!s&&!SBA.session())sbaLost();return s?s.access_token:null},   // 登录记录没了（别的标签清掉的）：本页也回到未登录
   onAuthLost:()=>{if(ME)sbaLost();else{sbaLogout();render()}}}):null;
-/* ---- 远程熄灭（ADR 0017，#514 T6 ②）：前台开关 = 本地值 AND 未被远程关 ----
- * 后台给某功能开 off_<功能名>（NBQ_BUDDIES_ON → off_buddies），/api/switches 就多返回 off_buddies:true。启动时读一次，结果存 localStorage nbq_off；
- * 各 NBQ_*_ON 在加载时经 nbqFF 求值，所以关闭在「读到之后的下一次打开 / 刷新」生效，已开着的页面不动。读不到 / 返回异常一律保持原样（不因接口故障关功能、也不清掉已记的）。 */
-const NBQ_OFF=(()=>{try{const a=JSON.parse(localStorage.getItem('nbq_off')||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}})();
-const nbqOffKey=n=>'off_'+String(n).replace(/^NBQ_/,'').replace(/_ON$/,'').toLowerCase();
-const nbqFF=(n,v)=>!!v&&!NBQ_OFF.includes(nbqOffKey(n));
 /* 新用户资料页 v3 的开关与三档水平（#778；手机端整页 + 网页端弹窗共用一份，改档位 / 开关只改这里；原在 pwa/0261-NbqFlow.js） */
 /* #778 步骤 3：新用户资料页 v3 整页（与登录整页是两个独立开关；2026-11-27 所有者决定正式站默认开；关 = 旧弹层，旧代码保留到观察期结束；本地 / 测试要旧弹层：localStorage nbq_ff_profile=0；开关定义必须单行以分号结尾，release_safety 按行抽取） */
 const NBQ_FLOW_PROFILE_ON=nbqFF('NBQ_FLOW_PROFILE_ON',(()=>{try{return localStorage.getItem('nbq_ff_profile')!=='0'}catch(_){return true}})());

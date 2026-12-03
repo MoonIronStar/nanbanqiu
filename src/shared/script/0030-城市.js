@@ -20,7 +20,24 @@ const phoneCountry=cc=>COUNTRIES.find(k=>k.dial===cc)||COUNTRIES[0];
 const phoneE164=(cc,raw)=>{const k=phoneCountry(cc),dd=k.dial.slice(1);let d=String(raw||'').replace(/\D/g,'');if(d.startsWith(dd)&&d.length>dd.length+8)d=d.slice(dd.length);const e='+'+dd+d.replace(/^0+/,'');return new RegExp(k.re).test(e)?e:null};
 // 手机时区和城市不同时，另标城市当地时间（例：人在墨尔本看珀斯的局 →「当地 07:30」）；同一时区什么都不加
 const cityOffset=(d,tz)=>{const p=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(d).reduce((o,x)=>(o[x.type]=x.value,o),{});return Math.round((Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute)-Math.floor(+d/6e4)*6e4)/6e4)};
-const lt=d=>{d=new Date(d);if(-d.getTimezoneOffset()===cityOffset(d,CITY.tz))return '';const p=new Intl.DateTimeFormat('en-AU',{timeZone:CITY.tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d);return `<span class="lt">当地 ${p}</span>`};
+const lt=d=>{d=new Date(d);if(-d.getTimezoneOffset()===cityOffset(d,CITY.tz))return '';if(NBQ_CITYTZ_ON)return `<span class="lt">${esc(CITY.zh)}时间</span>`;   // 主时间已是城市时间：只说明是哪里的时间
+const p=new Intl.DateTimeFormat('en-AU',{timeZone:CITY.tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d);return `<span class="lt">当地 ${p}</span>`};
+/* ---- 远程熄灭（ADR 0017，#514 T6 ②）：前台开关 = 本地值 AND 未被远程关 ----
+ * 后台给某功能开 off_<功能名>（NBQ_BUDDIES_ON → off_buddies），/api/switches 就多返回 off_buddies:true。启动时读一次，结果存 localStorage nbq_off；
+ * 各 NBQ_*_ON 在加载时经 nbqFF 求值，所以关闭在「读到之后的下一次打开 / 刷新」生效，已开着的页面不动。读不到 / 返回异常一律保持原样（不因接口故障关功能、也不清掉已记的）。 */
+const NBQ_OFF=(()=>{try{const a=JSON.parse(localStorage.getItem('nbq_off')||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}})();
+const nbqOffKey=n=>'off_'+String(n).replace(/^NBQ_/,'').replace(/_ON$/,'').toLowerCase();
+const nbqFF=(n,v)=>!!v&&!NBQ_OFF.includes(nbqOffKey(n));
+/* ---- 球局时间按城市时区（#997）----
+ * 开关开：「今天 / 几点」按球场所在城市算，选 19:00 存的就是当地 19:00；关：照旧按手机时区。写入和显示用同一个开关，不能只开一半。
+ * cwOf(时刻) = 城市墙上时间（只提供读数方法，不受手机夏令时影响）；cwAt(年,月0起,日,时,分) = 反过来得到真实时刻（日期可溢出，如 32 日）。
+ * 夏令时：跳过的那一小时顺延一小时；重复的那一小时取第一次。 */
+const NBQ_CITYTZ_ON=nbqFF('NBQ_CITYTZ_ON',(()=>{try{return localStorage.getItem('nbq_ff_citytz')==='1'}catch(_){return false}})());
+const cwOf=(d,tz=CITY.tz,on=NBQ_CITYTZ_ON)=>{const x=new Date(d);if(!on)return x;const u=new Date(+x+cityOffset(x,tz)*6e4);
+  return{getFullYear:()=>u.getUTCFullYear(),getMonth:()=>u.getUTCMonth(),getDate:()=>u.getUTCDate(),getDay:()=>u.getUTCDay(),getHours:()=>u.getUTCHours(),getMinutes:()=>u.getUTCMinutes()}};
+const cwAt=(y,m,d,h=0,mi=0,tz=CITY.tz,on=NBQ_CITYTZ_ON)=>{if(!on)return new Date(y,m,d,h,mi);const w=Date.UTC(y,m,d,h,mi),off=t=>cityOffset(new Date(t),tz)*6e4;
+  const a=w-off(w-864e5),b=w-off(w+864e5),fit=[a,b].filter(t=>t+off(t)===w);return new Date(fit.length?Math.min(...fit):a)};
+const cwDayStart=(d,add=0,tz=CITY.tz,on=NBQ_CITYTZ_ON)=>{const w=cwOf(d,tz,on);return cwAt(w.getFullYear(),w.getMonth(),w.getDate()+add,0,0,tz,on)};
 // 还没开放的城市：盖一层「X 即将开放」+ 开放时通知我（POST /api/city-waitlist → api_city_waitlist）；下面给已开放城市的入口
 function citySoon(){if(['on','beta'].includes(CITY.status)||document.getElementById('citySoon'))return false;
   const open=CITIES.filter(c=>c.status==='on'),box=document.getElementById('dev'),d=document.createElement('div'),st=document.createElement('style');
