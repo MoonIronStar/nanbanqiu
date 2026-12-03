@@ -8,6 +8,8 @@ const nbqAgo=(t,now=Date.now())=>{const at=t==null||t===''?NaN:+new Date(t);if(!
   const a=nbqYMD(at),b=nbqYMD(now),n=Math.round((Date.UTC(b.y,b.m-1,b.d)-Date.UTC(a.y,a.m-1,a.d))/864e5);
   return n<=1?'昨天':n<7?n+' 天前':`${a.y===b.y?'':a.y+'年'}${a.m}月${a.d}日`};
 const ago=t=>nbqAgo(t);
+// [{t}] 按城市当地的年月分组，组和组内都是新的在前
+const nbqByMonth=list=>{const g=[];[...list].sort((a,b)=>b.t-a.t).forEach(x=>{const {y,m}=nbqYMD(x.t);let l=g[g.length-1];if(!l||l.y!==y||l.m!==m)g.push(l={y,m,items:[]});l.items.push(x)});return g};
 // 头像 = 首字母 + 背景色（不支持上传照片）。8 种颜色都能配白字，和卡片主题色形成对比
 const AVC=[['coral','珊瑚','#F0674A'],['amber','琥珀','#E08A12'],['rose','樱粉','#E0548A'],['wine','酒红','#A8325A'],['violet','紫罗兰','#7B68EE'],['sky','天蓝','#2C98EC'],['teal','湖青','#11A394'],['slate','石墨','#3A4252']];
 const AVC_REC={court:['coral','rose','amber'],hard:['amber','coral','rose'],clay:['sky','teal','violet'],grass:['rose','violet','coral'],night:['amber','coral','teal']};   // 每种卡片主题的推荐对比色

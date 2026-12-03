@@ -167,6 +167,13 @@ const { U, NOW } = M;
   await E(() => SBV.api.album()); await until(() => S.log.includes('GET /api/sideline/mine'));
   await until(async () => (await SRQ('.album', 'r.textContent')).includes('上周发的那一条'));
   T('相册（我发过的）：读 /mine，已过 24 小时的那条在里面', (await SRQ('.album', 'r.textContent')).includes('上周发的那一条'), await SRQ('.album', 'r.textContent'));
+  // 跨年分组（12-03）：看页面上的月份标题和顺序
+  await E(() => { document.querySelector('#sbHost').shadowRoot.querySelector('[data-aback]').click() });
+  S.mine = [['61', '2023-12-20T10:00:00+11:00'], ['62', '2024-01-05T10:00:00+11:00'], ['63', '2024-12-31T13:30:00Z']].map(([n, t]) => ({ ...mk('e1e1e1e1-0000-4000-8000-0000000000' + n, '跨年' + n, true), publish_at: t }));
+  S.log.length = 0; await E(() => SBV.api.album()); await until(async () => (await SRQ('.album', 'r.textContent')).includes('跨年63'));
+  const mons = await SRQ('.album', "[...r.querySelectorAll('.mon, .ag em')].map(e => e.textContent)");
+  T('相册跨年：标题带年份、按时间新到旧（城市时区的日期）', JSON.stringify(mons) === JSON.stringify(['2025年1月', '1.1', '2024年1月', '1.5', '2023年12月', '12.20']), mons);
+  S.mine = [mk(P6, '上周发的那一条', true)];
   await E(() => { const h = document.querySelector('#sbHost').shadowRoot; h.querySelector('[data-aback]').click() });
   T('通知点开：不在已读列表里的 → 先读那一条再打开', await E(async id => { const ok = await SBV.api.ensure(id); SBV.api.open(id); return ok }, P7) && await until(async () => (await SRQ('.sheet', 'r.textContent')).includes('通知里的那一条')) !== false, await SRQ('.sheet', 'r.textContent'));
   T('通知点开：读不到的（已删 / 看不到）→ 不打开、说已经不在了', (await E(id => SBV.api.ensure(id), U('5'))) === false);
