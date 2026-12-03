@@ -1,5 +1,13 @@
 const km=(a,b)=>{const R=6371,r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dn=r(b.lng-a.lng);const x=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2;return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x))};
-const ago=t=>{const m=Math.max(1,Math.round((Date.now()-t)/6e4));return m<60?m+' 分钟前':Math.round(m/60)+' 小时前'};
+// 时间戳在城市时区里是哪年哪月哪日（日历日一律按城市，不按手机时区）
+let nbqYmdFmt;
+const nbqYMD=t=>{nbqYmdFmt=nbqYmdFmt||new Intl.DateTimeFormat('en-US',{timeZone:CITY.tz,year:'numeric',month:'numeric',day:'numeric'});const p={};nbqYmdFmt.formatToParts(new Date(t)).forEach(x=>p[x.type]=+x.value);return {y:p.year,m:p.month,d:p.day}};
+// 「过去发生的事」的时间文字，全站唯一实现（业务规则「时间显示」）；缺失 / 解析不了 → 空白
+const nbqAgo=(t,now=Date.now())=>{const at=t==null||t===''?NaN:+new Date(t);if(!Number.isFinite(at))return '';const s=now-at;
+  if(s<6e4)return '刚刚';if(s<36e5)return Math.floor(s/6e4)+' 分钟前';if(s<864e5)return Math.floor(s/36e5)+' 小时前';
+  const a=nbqYMD(at),b=nbqYMD(now),n=Math.round((Date.UTC(b.y,b.m-1,b.d)-Date.UTC(a.y,a.m-1,a.d))/864e5);
+  return n<=1?'昨天':n<7?n+' 天前':`${a.y===b.y?'':a.y+'年'}${a.m}月${a.d}日`};
+const ago=t=>nbqAgo(t);
 // 头像 = 首字母 + 背景色（不支持上传照片）。8 种颜色都能配白字，和卡片主题色形成对比
 const AVC=[['coral','珊瑚','#F0674A'],['amber','琥珀','#E08A12'],['rose','樱粉','#E0548A'],['wine','酒红','#A8325A'],['violet','紫罗兰','#7B68EE'],['sky','天蓝','#2C98EC'],['teal','湖青','#11A394'],['slate','石墨','#3A4252']];
 const AVC_REC={court:['coral','rose','amber'],hard:['amber','coral','rose'],clay:['sky','teal','violet'],grass:['rose','violet','coral'],night:['amber','coral','teal']};   // 每种卡片主题的推荐对比色
