@@ -7,8 +7,8 @@ function renderDisc(){
   nbqIntroSync($('#introHost'),UI.tab==='disc');
   $('#chips').innerHTML=discTopHTML();
   const all=api.list();let w='';
-  for(let o=0;o<7;o++){const d=dayAt(o),n=all.filter(c=>dOff(c.start)===o&&!c.past).length;
-    w+=`<button class="wd${o===0?' today':''}${o===UI.day?' on':''}" data-day="${o}"><small>${o===0?'今天':WD[d.getDay()].slice(1)}</small><b>${d.getDate()}</b><i>${n?Array.from({length:Math.min(n,3)},()=>'<span></span>').join(''):'<span class="z"></span>'}</i></button>`}
+  for(let o=0;o<7;o++){const d=dayAt(o),n=all.filter(c=>dOff(c.start)===o&&!c.past).length,x=cwOf(d);
+    w+=`<button class="wd${o===0?' today':''}${o===UI.day?' on':''}" data-day="${o}"><small>${o===0?'今天':WD[x.getDay()].slice(1)}</small><b>${x.getDate()}</b><i>${n?Array.from({length:Math.min(n,3)},()=>'<span></span>').join(''):'<span class="z"></span>'}</i></button>`}
   $('#week').innerHTML=w;
   const items=all.filter(c=>dOff(c.start)===UI.day);
   $$('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===UI.mode));
@@ -33,12 +33,12 @@ function grHTML(c,row){const{cls,tag}=grState(c);
     <div class="gr-r">${row?'':`<span class="dots">${listSeats(c)}</span>`}<span class="tagx">${tag}</span></div></button>`}
 function rank(c){const{st}=grState(c);const tier=st==='host'||st==='approved'?0:st==='pending'?1:st==='open'?2:3;const paceMiss=F.tags&&['match','relax'].some(t=>F.tags.has(t))&&!(c.tags||[]).some(t=>F.tags.has(t))?300:0;const fit=ME?Math.abs((c.ntrp_min+c.ntrp_max)/2-ME.ntrp):0;return tier*1000+paceMiss+fit*40+c.dist}
 function renderCal(items){
-  const d=dayAt(UI.day),open=items.filter(c=>!c.past).reduce((s,c)=>s+Math.max(0,c.spots),0);
+  const d=cwOf(dayAt(UI.day)),open=items.filter(c=>!c.past).reduce((s,c)=>s+Math.max(0,c.spots),0);
   let h=`<div class="dayhead"><b>${UI.day===0?'今天':UI.day===1?'明天':WD[d.getDay()]} · ${d.getMonth()+1}月${d.getDate()}日</b>${LIST_HIDDEN[UI.day]?`<span>只显示最近的 ${DAY_CAP} 局</span>`:''}</div>`;
   if(!items.length){const all=api.list(),cnt=o=>all.filter(c=>dOff(c.start)===o&&!c.past).length;let nx=null;for(let k=1;k<7&&nx==null;k++)for(const o of [UI.day+k,UI.day-k])if(o>=0&&o<7&&cnt(o)){nx=o;break}
-    const nd=nx!=null?dayAt(nx):null,ff=(F.levels.size||F.types.size||(F.tags&&F.tags.size));$('#calView').innerHTML=h+`<div class="none"><p>${ff?'当前条件下，这天没有球局':'这天还没有球局'}</p><button class="none-go" data-a="create">发起一局</button>${nx!=null?`<button class="none-alt" data-day="${nx}">${nx===0?'今天':nx===1?'明天':WD[nd.getDay()]} ${nd.getMonth()+1}/${nd.getDate()} 有 ${cnt(nx)} 局 ›</button>`:ff?`<button class="none-alt" data-a="fReset">查看全部球局 ›</button>`:''}</div>`;return}
+    const nd=nx!=null?cwOf(dayAt(nx)):null,ff=(F.levels.size||F.types.size||(F.tags&&F.tags.size));$('#calView').innerHTML=h+`<div class="none"><p>${ff?'当前条件下，这天没有球局':'这天还没有球局'}</p><button class="none-go" data-a="create">发起一局</button>${nx!=null?`<button class="none-alt" data-day="${nx}">${nx===0?'今天':nx===1?'明天':WD[nd.getDay()]} ${nd.getMonth()+1}/${nd.getDate()} 有 ${cnt(nx)} 局 ›</button>`:ff?`<button class="none-alt" data-a="fReset">查看全部球局 ›</button>`:''}</div>`;return}
   const ended=items.filter(c=>c.past).sort((x,y)=>x.start-y.start);   // 已结束的局默认折叠到当天底部一行（12-01 所有者同意）
-  BANDS.forEach(b=>{const list=items.filter(c=>!c.past&&c.start.getHours()>=b[3]&&c.start.getHours()<b[4]);if(!list.length)return;
+  BANDS.forEach(b=>{const list=items.filter(c=>!c.past&&cwOf(c.start).getHours()>=b[3]&&cwOf(c.start).getHours()<b[4]);if(!list.length)return;
     const ranked=[...list].sort((x,y)=>rank(x)-rank(y)),show=ranked.slice(0,BAND_MAX).sort((x,y)=>x.start-y.start),rest=ranked.slice(BAND_MAX).sort((x,y)=>x.start-y.start),key=UI.day+'-'+b[0],open=UI.exp.has(key);
     h+=`<div class="band" data-b="${b[0]}">${b[1]}</div><div class="glist">${show.map(c=>grHTML(c)).join('')}`;
     if(rest.length)h+=open?rest.map(c=>grHTML(c)).join('')+`<button class="morebtn" data-exp="${key}">收起</button>`
@@ -107,12 +107,13 @@ function renderMine(){
   if(!ME){b.innerHTML=authView({out:()=>`<div class="pv">${mineSampleHTML()}<div class="pv-cta">${loginCTA('登录后查看你的球局','i-cal',1)}</div></div>`});return}
   const all=api.mine(),up=all.filter(c=>!c.past&&c.status!=='cancelled').sort((a,b)=>a.start-b.start),past=all.filter(c=>c.past||c.status==='cancelled').sort((a,b)=>b.start-a.start);
   if(!all.length){b.innerHTML=ivqHTML()+`<div class="empty"><div class="ic"><svg width="28" height="28"><use href="#i-cal"/></svg></div><b>还没有球局</b><br><button class="sbtn p" style="flex:none" data-tab="disc">去发现</button></div>`+commHTML();return}
-  const thisMonth=past.filter(c=>c.start.getMonth()===NOW.getMonth()&&c.start.getFullYear()===NOW.getFullYear()).length;
+  const thisMonth=past.filter(c=>cwOf(c.start).getMonth()===cwOf(NOW).getMonth()&&cwOf(c.start).getFullYear()===cwOf(NOW).getFullYear()).length;
   const item=c=>{const st=stateOf(c),o=dOff(c.start),cls=c.past||c.status==='cancelled'?'past':st==='pending'?'pending':'';
-    return `<div class="ti ${cls}"><div class="ti-date${o===0?' today':''}"><b>${c.start.getDate()}</b><span>${o===0?'今天':o===1?'明天':WD[c.start.getDay()]}</span></div><div class="ti-rail"><i></i></div>
+    return `<div class="ti ${cls}"><div class="ti-date${o===0?' today':''}"><b>${cwOf(c.start).getDate()}</b><span>${o===0?'今天':o===1?'明天':WD[cwOf(c.start).getDay()]}</span></div><div class="ti-rail"><i></i></div>
     <button class="ti-card" data-open="${c.id}"><div class="ti-r1"><b class="num">${hm(c.start)}</b>${lt(c.start)}${pill(c)}</div><div class="ti-r2">${esc(c.v.name)}</div>
     <div class="ti-r3"><span>${TYPE[c.game_type]} · ${lvl(c)}</span><span class="stack">${stackAv(c)}</span></div></button></div>`};
-  let p='',lastM='';past.slice(0,UI.pastShown).forEach(c=>{const m=c.start.getFullYear()+'年'+(c.start.getMonth()+1)+'月';if(m!==lastM){p+=`<div class="tmon">${m}<span>${past.filter(x=>x.start.getFullYear()+'年'+(x.start.getMonth()+1)+'月'===m).length} 场</span></div>`;lastM=m}p+=item(c)});
+  const mon=t=>{const d=cwOf(t);return d.getFullYear()+'年'+(d.getMonth()+1)+'月'};
+  let p='',lastM='';past.slice(0,UI.pastShown).forEach(c=>{const m=mon(c.start);if(m!==lastM){p+=`<div class="tmon">${m}<span>${past.filter(x=>mon(x.start)===m).length} 场</span></div>`;lastM=m}p+=item(c)});
   b.innerHTML=`<div class="tstat"><span><b>${up.length}</b>即将开始</span><span><b>${past.length}</b>已结束</span><span><b>${thisMonth}</b>本月</span></div>`+ivqHTML()
     +(up.length?`<div class="tsec">即将开始</div>${up.map(item).join('')}`:'')+`<div class="nowmark">现在</div>`+p
     +(past.length>UI.pastShown?`<div class="sentinel" id="sentinel">更早的球局 · 还有 ${past.length-UI.pastShown} 场</div>`:past.length?`<div class="sentinel" style="border:0">已经到底了 · 共 ${past.length} 场</div>`:'')+commHTML();

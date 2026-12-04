@@ -29,10 +29,11 @@ const NBQ_OFF=(()=>{try{const a=JSON.parse(localStorage.getItem('nbq_off')||'[]'
 const nbqOffKey=n=>'off_'+String(n).replace(/^NBQ_/,'').replace(/_ON$/,'').toLowerCase();
 const nbqFF=(n,v)=>!!v&&!NBQ_OFF.includes(nbqOffKey(n));
 /* ---- 球局时间按城市时区（#997）----
+ * 测试环境默认开；这里比 0490 先执行，NBQ_ENV 还没定义，用提升的函数声明 nbqEnvOf 判断。
  * 开关开：「今天 / 几点」按球场所在城市算，选 19:00 存的就是当地 19:00；关：照旧按手机时区。写入和显示用同一个开关，不能只开一半。
  * cwOf(时刻) = 城市墙上时间（只提供读数方法，不受手机夏令时影响）；cwAt(年,月0起,日,时,分) = 反过来得到真实时刻（日期可溢出，如 32 日）。
  * 夏令时：跳过的那一小时顺延一小时；重复的那一小时取第一次。 */
-const NBQ_CITYTZ_ON=nbqFF('NBQ_CITYTZ_ON',(()=>{try{return localStorage.getItem('nbq_ff_citytz')==='1'}catch(_){return false}})());
+const NBQ_CITYTZ_ON=nbqFF('NBQ_CITYTZ_ON',(()=>{if(typeof nbqEnvOf==='function'&&nbqEnvOf(location.hostname)==='staging')return true;try{return localStorage.getItem('nbq_ff_citytz')==='1'}catch(_){return false}})());
 const cwOf=(d,tz=CITY.tz,on=NBQ_CITYTZ_ON)=>{const x=new Date(d);if(!on)return x;const u=new Date(+x+cityOffset(x,tz)*6e4);
   return{getFullYear:()=>u.getUTCFullYear(),getMonth:()=>u.getUTCMonth(),getDate:()=>u.getUTCDate(),getDay:()=>u.getUTCDay(),getHours:()=>u.getUTCHours(),getMinutes:()=>u.getUTCMinutes()}};
 const cwAt=(y,m,d,h=0,mi=0,tz=CITY.tz,on=NBQ_CITYTZ_ON)=>{if(!on)return new Date(y,m,d,h,mi);const w=Date.UTC(y,m,d,h,mi),off=t=>cityOffset(new Date(t),tz)*6e4;

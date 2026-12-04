@@ -4,5 +4,5 @@
 var _sn=(UI._scrollNow=true);
 function calScrollNow(){if(UI.day!==0||UI.mode!=='cal')return;const cv=$('#calView'),bs=[...cv.querySelectorAll('.band[data-b]')];if(bs.length<2)return;
   const today=api.list().filter(c=>dOff(c.start)===0).sort((a,b)=>a.start-b.start),g=today.find(c=>c.end>NOW);
-  const key=g?BANDS.find(b=>g.start.getHours()>=b[3]&&g.start.getHours()<b[4])[0]:bs[bs.length-1].dataset.b,el=cv.querySelector(`.band[data-b="${key}"]`);
+  const key=g?BANDS.find(b=>cwOf(g.start).getHours()>=b[3]&&cwOf(g.start).getHours()<b[4])[0]:bs[bs.length-1].dataset.b,el=cv.querySelector(`.band[data-b="${key}"]`);
   if(!el||el===bs[0])return;cv.scrollTop=Math.max(0,el.offsetTop-6)}

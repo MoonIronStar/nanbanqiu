@@ -26,11 +26,11 @@ function seedSocial(){SERIES=[];KUDOS=new Map();IMPSEL=null;if(USERS.ryan)USERS.
   let o1=GAMES.find(g=>g.id==='g6');o1=o1?dOff(new Date(o1.starts_at)):1;
   GAMES.push({id:'g20',share_code:'W2m5',starts_at:dayAt(o1,'10:00').toISOString(),duration_min:90,venue_id:'v1',game_type:'doubles',ntrp_min:3.0,ntrp_max:3.5,capacity:4,filled:1,host_id:'grace',note:'周末女生双打，节奏轻松',status:'open',tags:['women']});
   PARTS.push({game_id:'g20',user_id:'grace',role:'host',status:'approved',message:'',created_at:Date.now()-864e5},{game_id:'g20',user_id:'sarah',role:'player',status:'approved',message:'',created_at:Date.now()-5e7});
-  for(let k=1,n=0;k<=40&&n<3;k++){if(dayAt(-k).getDay()!==0)continue;const id='wp'+n;GAMES.push({id,share_code:'WP'+n,starts_at:dayAt(-k,'10:00').toISOString(),duration_min:90,venue_id:'v1',game_type:'doubles',ntrp_min:3.0,ntrp_max:3.5,capacity:4,host_id:'grace',note:'',status:'completed',tags:['women']});
+  for(let k=1,n=0;k<=40&&n<3;k++){if(cwOf(dayAt(-k)).getDay()!==0)continue;const id='wp'+n;GAMES.push({id,share_code:'WP'+n,starts_at:dayAt(-k,'10:00').toISOString(),duration_min:90,venue_id:'v1',game_type:'doubles',ntrp_min:3.0,ntrp_max:3.5,capacity:4,host_id:'grace',note:'',status:'completed',tags:['women']});
     ['grace','sarah','mia'].forEach((u,j)=>PARTS.push({game_id:id,user_id:u,role:j?'player':'host',status:'approved',message:'',created_at:0}));n++}
   {const gt=GAMES.find(g=>g.id==='g10');if(gt){const o=dOff(new Date(gt.starts_at));[['g21','08:00','singles','sarah',3.0,3.5],['g22','17:30','rally','david',3.0,3.5]].forEach(([id,t,ty,h,a,b])=>{GAMES.push({id,share_code:id.toUpperCase(),starts_at:dayAt(o,t).toISOString(),duration_min:90,venue_id:'v2',game_type:ty,ntrp_min:a,ntrp_max:b,capacity:CAP[ty],host_id:h,note:'',status:'open',tags:[]});PARTS.push({game_id:id,user_id:h,role:'host',status:'approved',message:'',created_at:0})})}}
   const s={id:'S1',host_id:'han',wd:3,t:'19:00',dur:90,venue_id:'v2',game_type:'doubles',filled:0,ntrp_min:3.0,ntrp_max:3.5,note:'周三晚上双打，节奏适中',tags:[],active:true};SERIES.push(s);
-  let k=0;for(let o=-1;o>=-35&&k<3;o--){if(dayAt(o).getDay()!==3)continue;const id='sp'+k;
+  let k=0;for(let o=-1;o>=-35&&k<3;o--){if(cwOf(dayAt(o)).getDay()!==3)continue;const id='sp'+k;
     GAMES.push({id,share_code:'SP'+k,starts_at:dayAt(o,'19:00').toISOString(),duration_min:90,venue_id:'v2',game_type:'doubles',ntrp_min:3.0,ntrp_max:3.5,capacity:4,host_id:'han',note:s.note,status:'completed',tags:[],series_id:'S1'});
     PARTS.push({game_id:id,user_id:'han',role:'host',status:'approved',message:'',created_at:0});['jason','grace','tom'].forEach(u=>PARTS.push({game_id:id,user_id:u,role:'player',status:'approved',message:'',created_at:0}));k++}
   housekeep();toUTR();seedChat()}
@@ -45,7 +45,7 @@ function impOf(u){if(!u.imp){const t=(u.base&&u.base.kudos)||0,h=hashS(u.id),w=I
 function impressionsHTML(u,title){const e=Object.entries(impOf(u)).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3);if(!e.length)return`<div class="imps" data-u="${u.id}" data-t="${title}"></div>`;
   return `<div class="imps" data-u="${u.id}" data-t="${title}"><div class="imps-t">${title}</div><div class="imps-c">${e.map(([k,n])=>`<span>${IMPK[k][1]} ${IMPK[k][2]}<em>${n}</em></span>`).join('')}</div></div>`}
 function kudosTarget(uid){return gamesTogether(ME.id,uid).filter(g=>{const end=+new Date(g.starts_at)+g.duration_min*6e4;return end<+NOW&&+NOW-end<14*864e5}).sort((a,b)=>new Date(b.starts_at)-new Date(a.starts_at))[0]}
-function kudosHTML(uid){if(!ME||uid===ME.id||blockedPair(ME.id,uid))return'';const g=kudosTarget(uid);if(!g)return'';const k=ME.id+'|'+uid+'|'+g.id,given=KUDOS.get(k)||[],d=new Date(g.starts_at);
+function kudosHTML(uid){if(!ME||uid===ME.id||blockedPair(ME.id,uid))return'';const g=kudosTarget(uid);if(!g)return'';const k=ME.id+'|'+uid+'|'+g.id,given=KUDOS.get(k)||[],d=cwOf(g.starts_at);
   const when=`${d.getMonth()+1}/${d.getDate()} ${WD[d.getDay()]} · ${venTxt(g.venue_id)}`;
   return `<div class="impg"><div class="impg-t">给 TA 留个印象<small>${esc(when)} 一起打过 · 点一下就送出，再点一下撤回</small></div>
     <div class="impg-c">${IMP.map(x=>`<button data-sx="impPick" data-u="${uid}" data-g="${g.id}" data-v="${x[0]}" class="${given.includes(x[0])?'on':''}">${x[1]} ${x[2]}</button>`).join('')}</div></div>`}
@@ -106,7 +106,7 @@ function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';if(
   const lvTxt=f.lv==='any'?'不限':`UTR ${f1(f.mn)} – ${f1(f.mx)}`;
   return `<div class="iv ngf${f.compact?' compact':''}"><div class="kbhide">
     <div class="iv-l">哪天</div>
-    <div class="iv-days">${days.map(o=>{const d=dayAt(o);return `<button data-ng="day" data-v="${o}" class="${f.o===o?'on':''}"><small>${o===0?'今天':o===1?'明天':WD[d.getDay()]}</small><b>${d.getDate()}</b></button>`}).join('')}</div>
+    <div class="iv-days">${days.map(o=>{const d=cwOf(dayAt(o));return `<button data-ng="day" data-v="${o}" class="${f.o===o?'on':''}"><small>${o===0?'今天':o===1?'明天':WD[d.getDay()]}</small><b>${d.getDate()}</b></button>`}).join('')}</div>
     <div class="iv-l">几点开始</div>
     <div class="iv-tp"><div class="iv-per">${PERIODS.map((p,k)=>`<button data-ng="per" data-v="${k}" class="${f.per===k?'on':''}">${p[0]}${perOf(f.t)===k?'<i></i>':''}</button>`).join('')}</div>
       <div class="iv-slots">${slots.map(t=>`<button data-ng="tm" data-v="${t}" class="${f.t===t?'on':''}" ${dayAt(f.o,t)<=NOW?'disabled':''}>${t}</button>`).join('')}</div></div>
@@ -319,7 +319,7 @@ const utrHit=c=>!F.utr||(c.ntrp_max>=F.utr.lo&&c.ntrp_min<=(F.utr.hi>=UR_MAX?99:
 const utrChip=()=>F.utr?`UTR ${urTxt(F.utr.lo,F.utr.hi)}`:'全部水平';
 
 /* ---------- 小红书球票：日期写具体（发布可能不在当天），副券上一个小二维码，扫码直达这局 ---------- */
-const xhsDate=d=>`${d.getMonth()+1}月${d.getDate()}日 ${WD[d.getDay()]}`;
+const xhsDate=t=>{const d=cwOf(t);return `${d.getMonth()+1}月${d.getDate()}日 ${WD[d.getDay()]}`};
 function ticketHTML(c){const url=shareURL('https://nanbanqiu.app/g/'+(c.share_code||''),'qr');
   return `<div class="ogT"><div class="t-main"><div class="t-top"><svg><use href="#logo-mark"/></svg><b>南伴球</b><span>${esc(CITY.zh)}网球约球</span></div>
     <div class="t-body"><div class="t-date">${xhsDate(c.start)}</div><div class="t-time">${hm(c.start)}</div><div class="t-place">${esc(c.v.short)}</div>
