@@ -10,10 +10,11 @@ export function melbToday(now = new Date()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now).filter(x => x.type !== 'literal').map(x => [x.type, +x.value]));
   return [p.year, p.month, p.day];
 }
-// 和前台 relDay 同一套：今晚 / 今天 / 明晚 / 明天 / 后天 / 昨天 / 周几（17 点后算「晚」）
+// 和前台 relDay 同一套：今晚 / 今天 / 明晚 / 明天 / 后天 / 昨天 / 3–6 天后周几 / 其余日期（17 点后算「晚」）
 export function relDay(o, t, now = new Date()) {
-  const [y, m, d] = melbToday(now), dow = new Date(Date.UTC(y, m - 1, d + o)).getUTCDay(), ev = +t.slice(0, 2) >= 17;
-  return o === 0 ? (ev ? '今晚' : '今天') : o === 1 ? (ev ? '明晚' : '明天') : o === 2 ? '后天' : o === -1 ? '昨天' : WD[dow];
+  const [y, m, d] = melbToday(now), x = new Date(Date.UTC(y, m - 1, d + o)), dow = x.getUTCDay(), ev = +t.slice(0, 2) >= 17;
+  const date = `${x.getUTCFullYear() === y ? '' : x.getUTCFullYear() + '年'}${x.getUTCMonth() + 1}月${x.getUTCDate()}日 `;
+  return o === 0 ? (ev ? '今晚' : '今天') : o === 1 ? (ev ? '明晚' : '明天') : o === 2 ? '后天' : o === -1 ? '昨天' : (o > 2 && o < 7 ? '' : date) + WD[dow];
 }
 export const ogTitle = (g, now) => `${relDay(g.o, g.t, now)} ${g.t} · ${g.v} · ${g.closed || (g.spots > 0 ? `缺${g.spots}位球友 · UTR ${g.lvl}` : '已满员')}`;
 export const ogDesc = g => `${TYPE[g.type]}｜发起人 ${g.host}${g.hu ? ' UTR ' + g.hu : ''}`;
