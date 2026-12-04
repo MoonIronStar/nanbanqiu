@@ -117,6 +117,20 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
       const e2 = await pg.evaluate(([v, f]) => { const g = eval('(' + f + ')')(v); g.t = '12:00'; return nbqCreate(g) }, [V1, F.toString()]);
       const k2 = S.idk['POST /api/games'];
       T(tag('发送中改了表单再点：被拦下不发请求；断网后再点原来的内容 → 沿用原来的 key'), d1 === null && d2 === null && k2.length === 2 && k2[1] === k2[0] && e2 === G3, [d1, d2, e2, k2]); }
+    // #1013 备注上限 60（与服务器一致）：新建、修改写出去的值 = 框里看到的值；快捷短语放不下就整条不加
+    for (const mode of ['新建', '修改']) {
+      const KEY = mode === '新建' ? 'POST /api/games' : `PATCH /api/games/${G3}`; delete S.bodies[KEY];
+      await pg.evaluate(([m, g, v]) => { if (m === '新建') { openCreate(); Object.assign(NG, { venue_id: v, search: false, o: 4, t: '13:00', note: '' }); drawCreate() } else geOpen(g) }, [mode, G3, V1]); await pg.settle(300);
+      await pg.fill('#ngNote', ''); await pg.focus('#ngNote'); await pg.keyboard.type('字'.repeat(57));
+      await pg.evaluate(() => document.querySelector('[data-ng="noteQ"][data-v="我带新球"]').click()); await pg.settle(200);
+      const kept = await pg.inputValue('#ngNote'), tip = await toasts();
+      T(tag(`备注·${mode}：快捷短语放不下 → 不加、不截半句、提示`), kept === '字'.repeat(57) && /备注最多 60 字/.test(tip), [kept.length, tip]);
+      await pg.focus('#ngNote'); await pg.keyboard.press('End'); await pg.keyboard.type('多'.repeat(30));
+      const seen = await pg.inputValue('#ngNote'); await pg.evaluate(() => ngPublish()); await until(async () => !!S.bodies[KEY]);
+      T(tag(`备注·${mode}：最多打到 60，发出去的 = 框里看到的`), seen.length === 60 && (S.bodies[KEY] || {}).note === seen, [seen.length, ((S.bodies[KEY] || {}).note || '').length]);
+      await pg.settle(900); await pg.evaluate(() => { NG.edit = null; try { UI.detail && closeDetail() } catch (e) { } try { typeof closeSheet === 'function' ? closeSheet() : closeModal() } catch (e) { } }); await pg.settle(300);
+    }
+    await pg.evaluate(() => nbqRefresh()); await pg.settle(300);
     // 4c：改局 / 放宽 / 顺延 / 确认改动
     const exp = await pg.evaluate(([g]) => { geOpen(g); document.getElementById('ngNote').value = '改个备注'; NG.mn = 3; const e = NG.type === 'doubles' ? Math.max(0, CAP.doubles - api.get(g).appr.length - NG.miss) : null; geSave(); return e }, [G3]); await pg.settle(500);
     const eb = S.bodies[`PATCH /api/games/${G3}`] || {};
