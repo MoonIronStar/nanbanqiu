@@ -76,14 +76,14 @@ function openClubs(){CL=[...myClubIds()];CLQ='';openModal(`<div class="m-b"><div
   <div class="vp" style="margin:0 0 8px"><div class="vp-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="clQ" placeholder="搜索 Club 名称或区域" autocomplete="off" spellcheck="false"></div></div>
   <div id="clList">${clubRows()}</div>
   <div style="position:sticky;bottom:-26px;margin:12px -28px -26px;padding:12px 28px 26px;background:linear-gradient(to top,#fff 78%,rgba(255,255,255,0))"><button class="btn btn-p w100" data-a="saveClubs">完成${CL.length?`（${CL.length}）`:''}</button></div></div>`,'md')}
-const shareText=c=>`🎾 南伴球｜${relDay(c.start)} ${hm(c.start)} ${c.v.short}\n${TYPE[c.game_type]} · UTR ${lvl(c)} · ${gClosed(c)||(c.spots>0?'缺 '+c.spots+' 位':'已满')}\n👉 ${shareURL('https://nanbanqiu.app/g/'+c.share_code,'text')}`;
-const ogTitle=c=>`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · ${gClosed(c)||(c.spots>0?`缺${c.spots}位球友 · UTR ${lvl(c)}`:'已满员')}`;
+const shareText=c=>`🎾 南伴球｜${xhsDate(c.start)} ${hm(c.start)} ${c.v.short}\n${TYPE[c.game_type]} · UTR ${lvl(c)} · ${gClosed(c)||(c.spots>0?'缺 '+c.spots+' 位':'已满')}\n👉 ${shareURL('https://nanbanqiu.app/g/'+c.share_code,'text')}`;
+const ogTitle=c=>`${xhsDate(c.start)} ${hm(c.start)} · ${c.v.short} · ${gClosed(c)||(c.spots>0?`缺${c.spots}位球友 · UTR ${lvl(c)}`:'已满员')}`;
 const ogDesc=c=>`${TYPE[c.game_type]}｜发起人 ${c.host.name}${c.host.ntrp==null?'':' UTR '+f1(c.host.ntrp)}`;
 const ogAHTML=c=>`<div class="ogW">${ticketHTML(c)}</div>`;
 function openShare(id){const c=api.get(id),h=c.host,url=shareURL('https://nanbanqiu.app/g/'+c.share_code,'webqr');
   openModal(`<div class="m-b"><div class="m-t">分享球局</div>  <div class="shr">
     <section><div class="shr-h"><span class="si wx"><svg><use href="#i-wx"/></svg></span><b>微信群</b></div>
-      <div class="shr-pv"><div class="wxchat"><div class="wxmsg">${av(h)}<div class="wxbub">${relDay(c.start)}有人一起打吗？👇</div></div><div class="wxmsg">${av(h)}<div class="wxcard"><b>${esc(ogTitle(c))}</b><div class="r"><p>${esc(ogDesc(c))}</p><div class="th"><div class="thumb"><svg viewBox="0 0 100 100"><use href="#logo"/></svg></div></div></div><div class="src">南伴球</div></div></div></div></div>
+      <div class="shr-pv"><div class="wxchat"><div class="wxmsg">${av(h)}<div class="wxbub">${xhsDate(c.start)}有人一起打吗？👇</div></div><div class="wxmsg">${av(h)}<div class="wxcard"><b>${esc(ogTitle(c))}</b><div class="r"><p>${esc(ogDesc(c))}</p><div class="th"><div class="thumb"><svg viewBox="0 0 100 100"><use href="#logo"/></svg></div></div></div><div class="src">南伴球</div></div></div></div></div>
             <div class="shr-qr"><div class="qr" id="sqr1"></div><p><b>微信扫一扫</b></p></div></section>
     <section><div class="shr-h"><span class="si xhs">书</span><b>小红书</b></div>
       <div class="shr-pv">${ogAHTML(c)}</div>
