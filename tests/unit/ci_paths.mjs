@@ -123,6 +123,7 @@ T('夜间全量 gate：只在 schedule 时运行、只认 schedule 触发且成�
     && ['marketing/posters/p93_x.py', 'marketing/img/93-a.webp', 'marketing/thumb/93-a.webp', 'marketing/posters.json', '开发规矩.md', 'docs/design/决定记录.md', 'docs/owner_todos.json', 'docs/owner_todos/x-y.json', '.claude/skills/x/SKILL.md', '.claude/skills/x/ref.json', 'tests/unit/ci_paths.mjs', 'tests/static/a.mjs', 'tests/pg/a.mjs', 'tests/schema/a.mjs'].every(f => R.test(f))
     && ['marketing/lib.py', 'marketing/build.py', 'marketing/render.py', 'marketing/assets/a.json', 'marketing/four_times.py', 'tests/x.mjs', 'tests/frontend/a.js', 'tests/e2e/a.mjs', 'tests/lib/preload.js', 'tests/spec/test_weights.json', 'docs/应急/sw_selfdestruct.js', 'docs/other.json', 'src/a.css', '.github/workflows/tests.yml'].every(f => !R.test(f))
     && /echo "lite=0" >> "\$GITHUB_OUTPUT"/.test(tests));
+  T('tests.yml scope：草稿 PR 不开机器', /\n  scope:[^\n]*\n\s+if: github\.event_name == 'pull_request' && !github\.event\.pull_request\.draft/.test(tests))
   T('tests.yml lite 任务：跑站点核对 + 海报尺寸，不在草稿 PR 上跑', /lite:[\s\S]*?if: \$\{\{ !cancelled\(\) && needs.scope.outputs.lite == '1' && needs.scope.outputs.posters != '1' && !github.event.pull_request.draft \}\}[\s\S]*?--grep=frontend\/site,poster_sizes/.test(tests)) }
 // 11-30（共同所有者定：改海报不跑测试）：纯海报素材 PR 两个工作流都不跑测试套件，只做十几秒的文件核对（清单 / 源文件 / 图片对得上，免得坏清单进 main 卡住别人的 PR）。
 // 守住：两处判断同一条正则；出图引擎（lib / build / render / checks / footer / brand）和任何别的目录不算海报素材；查不到一律照常测试
