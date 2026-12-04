@@ -23,7 +23,7 @@ function profileHTML(){
 }
 // 「我的球局」左栏只放摘要；资料、UTR、球拍、球友、设置都在「我的」标签（#134 P1）
 function mineSumHTML(){if(!ME)return mineSampleSide();
-  const s=stats(ME.id),t=new Date(),m=api.mine().filter(c=>c.past&&c.status!=='cancelled'&&(c.mine==='approved'||c.isHost)&&new Date(c.start).getFullYear()===t.getFullYear()&&new Date(c.start).getMonth()===t.getMonth()).length;
+  const s=stats(ME.id),t=new Date(),m=api.mine().filter(c=>c.past&&c.status!=='cancelled'&&(c.mine==='approved'||c.isHost)&&cwOf(c.start).getFullYear()===cwOf(t).getFullYear()&&cwOf(c.start).getMonth()===cwOf(t).getMonth()).length;
   return `<div class="card minesum"><b class="ms-n">${esc(cardName(ME))}</b><span class="ms-l">${JOURNEY[s.lv].e} Lv${s.lv+1} ${LV[s.lv][1]}</span><span class="ms-m">本月打了 ${m} 场 · 共 ${s.played} 场</span><button class="btn btn-sm" data-tab="me">编辑资料 ›</button></div>`}
 function renderLeft(){$('#colL').innerHTML=UI.tab==='disc'?filtersHTML():UI.tab==='me'?profileHTML():mineSumHTML();bindSub($('#colL'))}
 /* ---------- 选区域：一个输入框，输入区名或邮编即时联想；空着时给「最近用过」和「附近有球局的区域」 ----------
@@ -59,7 +59,7 @@ function bindSub(root){const inp=$('#fSub',root),dd=$('#fSubDD',root);if(!inp)re
 /* ---------- 中栏：发现 ---------- */
 function renderCenter(){UI.tab==='disc'?renderDisc():UI.tab==='me'?($('#colC').innerHTML=''):renderMine()}
 function renderDisc(){
-  const all=api.list(),d0=dayAt(UI.page),d4=dayAt(UI.page+4),nf=F.levels.size+F.types.size+(F.tags?F.tags.size:0);
+  const all=api.list(),d0=cwOf(dayAt(UI.page)),d4=cwOf(dayAt(UI.page+4)),nf=F.levels.size+F.types.size+(F.tags?F.tags.size:0);
   let h=`<div class="ctool"><div><h1>${d0.getMonth()+1}月${d0.getDate()}日 – ${d4.getMonth()===d0.getMonth()?'':d4.getMonth()+1+'月'}${d4.getDate()}日</h1><div class="sub">${esc(LOC.label)+' · '+F.radius+' km 内'}${Object.keys(LIST_HIDDEN).length?` · 球局较多，每天只显示最近的 ${DAY_CAP} 局`:''}</div></div>
 
     <div class="pgn"><button data-a="prev" title="前几天" ${UI.page?'':'disabled'}>‹</button><button data-a="next" title="后几天" ${UI.page>=2?'disabled':''}>›</button></div><div class="sp"></div><button class="btn btn-o btn-sm fbtn" data-a="filterModal"><svg><use href="#i-filter"/></svg>筛选${nf?' · '+nf:''}</button>
@@ -84,16 +84,16 @@ function rank(c){const{st}=gcState(c);const tier=st==='host'||st==='approved'?0:
 function agendaHTML(all){
   const days=[0,1,2,3,4].map(i=>UI.page+i);
   const vis=all;
-  const bands=BANDS.filter(b=>vis.some(c=>days.includes(dOff(c.start))&&c.start.getHours()>=b[3]&&c.start.getHours()<b[4]));
+  const bands=BANDS.filter(b=>vis.some(c=>days.includes(dOff(c.start))&&cwOf(c.start).getHours()>=b[3]&&cwOf(c.start).getHours()<b[4]));
   if(!bands.length)return (F.levels.size||F.types.size||(F.tags&&F.tags.size))?`<div class="card none"><p>当前条件下没有球局</p><button class="none-go" data-a="create">发起一局</button><button class="none-alt" data-a="fReset">查看全部球局 ›</button></div>`:`<div class="card none"><p>这几天还没有球局</p><button class="none-go" data-a="create">发起一局</button></div>`;
   let h=`<div class="card ag"><div class="ag-grid"><div class="ag-h"></div>`;
-  days.forEach(o=>{const d=dayAt(o),n=all.filter(c=>dOff(c.start)===o&&!c.past).length;
+  days.forEach(o=>{const d=cwOf(dayAt(o)),n=all.filter(c=>dOff(c.start)===o&&!c.past).length;
     h+=`<div class="ag-h${o===0?' today':''}"><small>${dayName(o)}${o<2?' · '+WD[d.getDay()]:''}</small><div class="d"><b>${d.getDate()}</b></div></div>`});
   // 第一屏从「此刻」开始：今天第一局还没结束的球局所在的时段；今天没有就取当前时间所在（或之后）的时段
-  const g0=days[0]===0?all.filter(c=>dOff(c.start)===0&&c.end>NOW).sort((a,b)=>a.start-b.start)[0]:null,hr0=g0?g0.start.getHours():NOW.getHours();
+  const g0=days[0]===0?all.filter(c=>dOff(c.start)===0&&c.end>NOW).sort((a,b)=>a.start-b.start)[0]:null,hr0=cwOf(g0?g0.start:NOW).getHours();
   const nowBand=days[0]===0?(bands.find(b=>hr0>=b[3]&&hr0<b[4])||bands.find(b=>b[4]>hr0)||bands[bands.length-1]):null;
   bands.forEach(b=>{h+=`<div class="ag-band${b===nowBand?' now':''}">${b[1]}</div>`;
-    days.forEach(o=>{const items=vis.filter(c=>dOff(c.start)===o&&c.start.getHours()>=b[3]&&c.start.getHours()<b[4]).sort((x,y)=>rank(x)-rank(y));
+    days.forEach(o=>{const items=vis.filter(c=>dOff(c.start)===o&&cwOf(c.start).getHours()>=b[3]&&cwOf(c.start).getHours()<b[4]).sort((x,y)=>rank(x)-rank(y));
       const key=o+'-'+b[0],open=UI.exp.has(key);let inner='';
       if(!items.length)inner='<div class="ag-empty">·</div>';
       else{const show=items.slice(0,CELL_MAX),rest=items.slice(CELL_MAX);
@@ -143,7 +143,7 @@ function mineSampleHTML(){
     [-5,'09:00','Tally Ho TC','双打 · 中级',[0,1,2],'p-done','已结束','past'],[-12,'17:00','Syndal TC','单打 · 中级',[3,4],'p-done','已结束','past']];
   const item=([n,t,v,s,u,pc,pt,cls])=>{const d=day(n);return `<div class="ti ${cls}"><div class="ti-date"><b>${d.getDate()}</b><span>${WD[d.getDay()]}</span></div><div class="ti-rail"><i></i></div>
     <div class="ti-card"><span class="ti-time num">${t}</span><span class="ti-body"><b>${v}</b><span>${s}</span></span><span class="stack">${u.map(i=>av(PV_US[i],'sm')).join('')}</span><span class="pill ${pc}">${pt}</span></div></div>`};
-  const mon=d=>d.getFullYear()+'年'+(d.getMonth()+1)+'月';let p='',last='';
+  const mon=d=>d.getFullYear()+'年'+(d.getMonth()+1)+'月';let p='',last='';   // 示例数据，按手机日期即可
   rows.slice(2).forEach(r=>{const d=day(r[0]),m=mon(d);if(m!==last){p+=`<div class="tmon">${m}</div>`;last=m}p+=item(r)});
   return `<div class="pv-body" aria-hidden="true"><div class="tstat"><span><b>2</b>即将开始</span><span><b>9</b>已结束</span><span><b>3</b>本月</span></div>
     <div class="tl2"><div class="tsec">即将开始</div>${rows.slice(0,2).map(item).join('')}<div class="nowmark">现在</div>${p}</div></div>`}
@@ -151,15 +151,16 @@ function renderMine(){
   let h=`<div class="ctool"><div><h1>我的球局</h1><div class="sub"></div></div></div>`;
   if(!ME){$('#colC').innerHTML=authView({wait:h+sbaWaitHTML(),out:()=>h+`<div class="pv">${mineSampleHTML()}<div class="pv-cta"><div class="pv-card"><span class="pv-ic"><svg width="30" height="30"><use href="#i-cal"/></svg></span><b>登录后查看你的球局</b><button class="btn btn-p" data-a="login">登录 / 注册</button></div></div></div>`});return}
   const all=api.mine(),up=all.filter(c=>!c.past&&c.status!=='cancelled').sort((a,b)=>a.start-b.start),past=all.filter(c=>c.past||c.status==='cancelled').sort((a,b)=>b.start-a.start);
-  const thisMonth=past.filter(c=>c.start.getMonth()===NOW.getMonth()&&c.start.getFullYear()===NOW.getFullYear()).length;
+  const thisMonth=past.filter(c=>cwOf(c.start).getMonth()===cwOf(NOW).getMonth()&&cwOf(c.start).getFullYear()===cwOf(NOW).getFullYear()).length;
   h+=`<div class="tstat"><span><b>${up.length}</b>即将开始</span><span><b>${past.length}</b>已结束</span><span><b>${thisMonth}</b>本月</span></div>`;
   h+=ivqHTML();
   const item=c=>{const st=stateOf(c),o=dOff(c.start),cls=c.past||c.status==='cancelled'?'past':st==='pending'?'pending':'';
-    return `<div class="ti ${cls}"><div class="ti-date${o===0?' today':''}"><b>${c.start.getDate()}</b><span>${o===0?'今天':o===1?'明天':WD[c.start.getDay()]}</span></div><div class="ti-rail"><i></i></div>
+    return `<div class="ti ${cls}"><div class="ti-date${o===0?' today':''}"><b>${cwOf(c.start).getDate()}</b><span>${o===0?'今天':o===1?'明天':WD[cwOf(c.start).getDay()]}</span></div><div class="ti-rail"><i></i></div>
     <button class="ti-card${UI.sel===c.id?' sel':''}" data-sel="${c.id}"><span class="ti-time num">${hm(c.start)}${lt(c.start)}</span><span class="ti-body"><b>${esc(c.v.name)}</b><span>${TYPE[c.game_type]} · ${lvl(c)}</span></span><span class="stack">${stackAv(c)}</span>${pill(c)}</button></div>`};
   if(!all.length){$('#colC').innerHTML=h+`<div class="card empty"><div class="ic"><svg width="28" height="28"><use href="#i-cal"/></svg></div><b>还没有球局</b><br><button class="btn btn-p btn-sm" data-tab="disc">去发现</button></div>`;return}
+  const mon=t=>{const d=cwOf(t);return d.getFullYear()+'年'+(d.getMonth()+1)+'月'};
   let p='',lastM='';const shown=past.slice(0,UI.pastShown);
-  shown.forEach(c=>{const m=c.start.getFullYear()+'年'+(c.start.getMonth()+1)+'月';if(m!==lastM){const n=past.filter(x=>x.start.getFullYear()+'年'+(x.start.getMonth()+1)+'月'===m).length;p+=`<div class="tmon">${m}<span>${n} 场</span></div>`;lastM=m}p+=item(c)});
+  shown.forEach(c=>{const m=mon(c.start);if(m!==lastM){const n=past.filter(x=>mon(x.start)===m).length;p+=`<div class="tmon">${m}<span>${n} 场</span></div>`;lastM=m}p+=item(c)});
   h+=`<div class="tl2">${up.length?`<div class="tsec">即将开始</div>${up.map(item).join('')}`:''}<div class="nowmark">现在</div>${p}
     ${past.length>UI.pastShown?`<div class="sentinel" id="sentinel">继续滚动加载更早的球局 · 还有 ${past.length-UI.pastShown} 场</div>`:past.length?`<div class="sentinel" style="border:0">已经到底了 · 共 ${past.length} 场</div>`:''}</div>`;
   $('#colC').innerHTML=h;
