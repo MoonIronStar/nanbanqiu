@@ -98,6 +98,7 @@ function venChips(){const h=(ME.home_club_ids||[]).filter(v=>VEN[v]);return [...
 function ngVenues(){const l=venChips();if(NG.venue_id&&!l.includes(NG.venue_id))l.push(NG.venue_id);return l.filter(v=>VEN[v])}   // 读不到的球场不画（同 myClubIds）：否则 venLabel(undefined) 让整张表单画不出来
 function ngVenueList(){return vpList('ng',NG)}
 /* 「想对球友说的」：点一下加上一句最常用、最让人安心的话，再点一次去掉；也可以自己写 */
+const NOTE_MAX=60;   // 与服务器、接口写出时的 slice 同一个数（#1013）
 const NOTE_Q=['场地已订好','我带新球','灯光费 AA','新手也欢迎','会提前 10 分钟到','打完有空一起吃饭'];
 const noteParts=n=>String(n||'').split(/[，,；;]\s*/).map(x=>x.trim()).filter(Boolean),noteHas=(n,q)=>noteParts(n).includes(q);
 function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';if(!f.search&&!ngVenues().length)f.search=true;   // 一个芯片都没有（也没选中的球场）时必须展开搜索，否则「其他场地」按钮被隐藏就没处选了
@@ -133,7 +134,7 @@ function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';if(
     </div>
     <div class="iv-kbsum"><span>${esc(dayTxt(f.o))} ${f.t}–${fromMin(toMin(f.t)+f.dur)} · ${esc((f.search?'':venTxt(f.venue_id))||'还没选场地')} · ${TYPE[f.type]||''}</span><button type="button" data-ng="expand">修改</button></div>
     <div class="iv-l">想对球友说的 <span>选填</span></div>
-    <input id="ngNote" class="iv-in" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="补充一句" value="${esc(f.note)}">
+    <input id="ngNote" class="iv-in" maxlength="${NOTE_MAX}" enterkeyhint="done" autocomplete="off" placeholder="补充一句" value="${esc(f.note)}">
     <div class="ntq">${NOTE_Q.map(q=>`<button data-ng="noteQ" data-v="${q}" class="${noteHas(f.note,q)?'on':''}">${noteHas(f.note,q)?'✓ ':'+ '}${q}</button>`).join('')}</div>
     <div class="kbhide">${ugToggleHTML(f)}<div class="tgl ngrep" data-ng="hide"><span>约满后不再公开</span><span class="sw${f.hide?' on':''}"></span></div>
     <div class="tgl ngrep" data-ng="rep"${f.edit?' style="display:none"':''}><span>每周重复<small>每周这个时间自动发布</small></span><span class="sw${f.rep?' on':''}"></span></div>
@@ -161,7 +162,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-ng]');if(
     case'mx':f.mx=Math.min(UTR_MAX,Math.max(UTR_MIN,f.mx+(v==='+'?.5:-.5)));if(f.mx<f.mn)f.mn=f.mx;break;
     case'pace':{const on=f.tags.has(v);PACE.forEach(p=>f.tags.delete(p[0]));if(!on)f.tags.add(v);break}
     case'tag':{if(f.tags.has(v))f.tags.delete(v);else{f.tags.add(v);if(v==='match'){f.tags.delete('casual');f.tags.delete('drill')}if(v==='casual'||v==='drill')f.tags.delete('match')}break}
-    case'noteQ':{const ps=noteParts(f.note);f.note=(noteHas(f.note,v)?ps.filter(x=>x!==v):[...ps,v]).join('，').slice(0,80);break}
+    case'noteQ':{const ps=noteParts(f.note),has=noteHas(f.note,v),n=(has?ps.filter(x=>x!==v):[...ps,v]).join('，');   // 放不下就整条不加，不截半句
+      if(!has&&n.length>NOTE_MAX)toast(`备注最多 ${NOTE_MAX} 字`);else f.note=n;break}
     case'expand':f.compact=false;break;
     case'rep':f.rep=!f.rep;break;case'hide':f.hide=!f.hide;break;case'instant':f.instant=!f.instant;break;
     case'publish':ngPublish();return;
