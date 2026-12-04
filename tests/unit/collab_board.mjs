@@ -37,6 +37,8 @@ T('红线 + 作者不是共同所有者：仍是所有者', classify(base({ leve
 const COT = '/schema.sql @SMG562 @MDD1102\n/server/migrations/ @SMG562 @MDD1102\n/tools/pr_merge.sh @SMG562\n/docs/adr/ @SMG562\n';
 T('共同所有者：改的红线路径 CODEOWNERS 那一行都写了他 → 自己合', coOwns(['schema.sql', 'server/migrations/1.sql'], COT, 'MDD1102'));
 T('共同所有者：红线里有只写 @SMG562 的路径（pr_merge.sh / ADR）→ 仍要所有者合（#250 的指正）', !coOwns(['schema.sql', 'tools/pr_merge.sh'], COT, 'MDD1102') && !coOwns(['docs/adr/0012.md'], COT, 'MDD1102'));
+T('#1029：collab-board.yml 只写 @SMG562 → 共同所有者不能合', !coOwns(['.github/workflows/collab-board.yml'], fs.readFileSync(new URL('../../.github/CODEOWNERS', import.meta.url), 'utf8'), 'MDD1102'));
+T('pr_merge.sh 对共同所有者按路径判（--co-ok）', /decision_card\.mjs --co-ok "\$ME"/.test(fs.readFileSync(new URL('../../tools/pr_merge.sh', import.meta.url), 'utf8')));
 T('没有红线文件 → 不适用', !coOwns([], COT, 'MDD1102'));
 
 // ② 复核留言解析：和 pr_merge.sh 认的字符串一致；机器人的话不算
