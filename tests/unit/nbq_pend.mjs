@@ -60,4 +60,26 @@ function mkEnv(flagOn = true) {
 { const e = mkEnv(); const end = e.pend.begin('k', { verb: '发送中…', done: null, now: true }); e.advance(300); end(false); e.advance(549); T('now 但失败：仍按最短停留', e.shown()); e.advance(1); T('满 600ms 后收', !e.shown()) }
 { const e = mkEnv(); const a = e.pend.begin('a', { verb: '加入中…', done: null }); e.advance(100); const b = e.pend.begin('b', { verb: '发送中…', done: null, now: true }); e.advance(300); b(true);
   T('now 结束时还有别的写入在进行：交给它，不收', e.shown() && e.text() === '加入中…'); a(true) }
+// nbqWrite 里「要不要收键盘」（0495）：只有「显示胶囊的写入」才让输入框失焦——开关关 / 静默 / 没传 opt 都不动焦点
+{ const api = fs.readFileSync(path.join(root, 'src/shared/script/0495-接口调用.js'), 'utf8');
+  const cut = api.slice(api.indexOf('const NBQ_BUSY'), api.indexOf('\n// 我的 Club'));
+  const run = async (flag, opt) => { let blurred = 0; const sb = { NBQ_STALE: false, NBQ_EPOCH: 1, NBQ_NET: {}, NBQ_PEND_ON: flag, document: { activeElement: { tagName: 'TEXTAREA', blur: () => blurred++ } },
+      nbqPend: { begin: (k, o) => () => { } }, nbqRefresh: async () => { }, render() { }, toast() { }, apiErrText: x => x };
+    const ctx = vm.createContext(sb); vm.runInContext(cut + '\n;this.__w=nbqWrite;', ctx); await ctx.__w('k', async () => ({ ok: true }), opt); return blurred };
+  T('收键盘：显示胶囊的写入 → 失焦一次', await run(true, { verb: '发送中…' }) === 1);
+  T('收键盘：开关关着 → 不动焦点', await run(false, { verb: '发送中…' }) === 0);
+  T('收键盘：静默写入 → 不动焦点', await run(true, { silent: true }) === 0);
+  T('收键盘：没传 opt 的写入 → 不动焦点', await run(true, undefined) === 0); }
+// 样式（12-04 所有者选 C 磨砂玻璃）：模糊画不出来（旧设备 / 渲染器）时也要读得清——按「正后方是纯黑」的最坏情况算对比度
+{ const css = fs.readFileSync(path.join(root, 'src/shared/style/0345-保存反馈.css'), 'utf8');
+  const vars = fs.readFileSync(path.join(root, 'src/pwa/style/0010-开头.css'), 'utf8'), v = n => vars.match(new RegExp(n + ':(#[0-9A-Fa-f]{6})'))[1];
+  const base = (css.match(/\.nbq-st\{[^}]*\}/) || [''])[0], bg = base.match(/background:rgba\((\d+),(\d+),(\d+),(\.\d+)\)/);
+  const lum = c => { const [r, g, b] = c.map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b };
+  const cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05) }, rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const worst = bg ? [1, 2, 3].map(i => Number(bg[i]) * Number(bg[4])) : null;
+  T('磨砂：底色半透明 + 两种前缀的 backdrop-filter（iOS 15–17 只认 -webkit-）', !!bg && /-webkit-backdrop-filter:/.test(base) && /[;{]backdrop-filter:/.test(base), base);
+  T('磨砂：正后方纯黑时，文字（--ink）对比度仍 ≥ 7', !!worst && cr(rgb(v('--ink')), worst) >= 7, worst && cr(rgb(v('--ink')), worst));
+  T('磨砂：正后方纯黑时，✓ 态绿字（--g）对比度仍 ≥ 4.5', !!worst && cr(rgb(v('--g')), worst) >= 4.5, worst && cr(rgb(v('--g')), worst));
+  T('磨砂：不支持模糊的浏览器退回实底', /@supports not \(\(backdrop-filter:[^{]*-webkit-backdrop-filter:[^{]*\{\.nbq-st\{background:var\(--card\)\}\}/.test(css));
+  T('磨砂：系统要求降低透明度时退回实底、不模糊', /@media \(prefers-reduced-transparency:reduce\)\{\.nbq-st\{background:var\(--card\);-webkit-backdrop-filter:none;backdrop-filter:none\}\}/.test(css)); }
 console.log(`nbq_pend: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

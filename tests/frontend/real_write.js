@@ -200,6 +200,17 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
       S.my1 = null; await pg.evaluate(() => nbqRefresh()); await pg.settle(300); S.slow = 400;
       const left = await pg.evaluate(async g => { let seen = false; const t = setInterval(() => { const e = document.querySelector('.nbq-st'); if (e && e.classList.contains('show')) seen = true }, 20); await nbqApplyReq(g, 'x'); clearInterval(t); return { seen, op: +getComputedStyle(document.querySelector('.nbq-st')).opacity } }, G1);
       T(tag('保存反馈：成功返回当刻胶囊已看不见（不盖结果页）'), left.seen && left.op === 0, left); S.slow = 900;
+      // 没传 opt 的写入（改资料等）：没有胶囊，也不动焦点
+      const kept = await pg.evaluate(async () => { const i = document.getElementById('__kb'); i.focus(); const p = nbqPatchMe('t', { card_theme: 'court' }); const k = document.activeElement === i; await p; return k });
+      T(tag('保存反馈：没传 opt 的写入不动焦点'), kept === true, kept);
+      // 发布失败（断网）：按钮恢复可点
+      S.drop = 'POST /api/games'; await pg.evaluate(v => { ngInit(); NG.venue_id = v; NG.search = false; NG.o = 5; NG.t = '11:00'; drawCreate(); ngPublish() }, V1);
+      const back = await until(async () => await pg.evaluate(() => { const b = document.querySelector('[data-ng="publish"]'); return !!b && !b.disabled && !document.querySelector('.nbq-st.show') })).then(() => pg.evaluate(() => { const b = document.querySelector('[data-ng="publish"]'); return !!b && !b.disabled }));
+      T(tag('保存反馈·发布失败：按钮恢复可点'), back === true && S.drop === null, [back, S.drop]);
+      await pg.evaluate(() => { if (typeof closeSheet === 'function') closeSheet(); if (typeof closeModal === 'function') closeModal() }).catch(() => {});
+      // ✓ 态：图标就是 14px 的勾，不许被页面里别的同名样式套上边框（原类名 .ck 撞了勾选框样式）
+      const ck = await pg.evaluate(() => { const end = nbqPend.begin('ck', {}); const e = () => document.querySelector('.nbq-st'); return new Promise(done => setTimeout(() => { end(true); setTimeout(() => { const i = e().querySelector('svg'), s = getComputedStyle(i); done({ ok: e().classList.contains('ok'), w: parseFloat(s.width), b: parseFloat(s.borderTopWidth) }) }, 800) }, 400)) });
+      T(tag('保存反馈：✓ 图标 14px、无边框'), ck.ok && ck.w === 14 && ck.b === 0, ck); await gone();
       // 提示条出现时胶囊让位（成功的 toast 紧跟在写入结束后，胶囊还在最短停留里）
       S.my1 = null; await pg.evaluate(() => nbqRefresh()); await pg.settle(300);
       S.fail = 'game_full'; await go("g => nbqApplyReq(g, 'x')", G1); await until(async () => (await cap()) === '发送中…');

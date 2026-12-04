@@ -13,7 +13,7 @@ const nbqPend=(()=>{
   const on=()=>typeof NBQ_PEND_ON==='undefined'||!!NBQ_PEND_ON;
   const ensure=()=>{if(el)return el;if(typeof document==='undefined')return null;
     el=document.createElement('div');el.className='nbq-st';el.setAttribute('role','status');
-    el.innerHTML='<i class="otp-spin" aria-hidden="true"></i><svg class="ck" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.4l3 3 6-6.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span>';
+    el.innerHTML='<i class="otp-spin" aria-hidden="true"></i><svg class="nbq-ck" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.4l3 3 6-6.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span>';
     return el};
   const label=t=>{const e=ensure();if(!e)return;const sp=e.querySelector('span');if(sp&&sp.textContent!==t)sp.textContent=t};
   const mount=host=>{const e=ensure();if(!e)return;
