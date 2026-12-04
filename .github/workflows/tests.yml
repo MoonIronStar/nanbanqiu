@@ -112,6 +112,7 @@ jobs:
     outputs:
       lite: ${{ steps.s.outputs.lite }}
       posters: ${{ steps.s.outputs.posters }}
+      style: ${{ steps.s.outputs.style }}
     steps:
       - id: s
         env:
@@ -128,6 +129,9 @@ jobs:
           else
             echo "posters=0" >> "$GITHUB_OUTPUT"
           fi
+          # 12-04（#522）纯样式选测·影子运行：只记「是不是纯样式 PR」，不影响下面跑什么。公共层 src/shared、拼接清单 .list、别的任何文件都不算
+          STYLE_RE='^src/(pwa|web|admin)/.*\.css$'
+          if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE "$STYLE_RE"; then echo "style=1" >> "$GITHUB_OUTPUT"; else echo "style=0" >> "$GITHUB_OUTPUT"; fi
           if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE "$LITE_RE"; then
             echo "lite=1" >> "$GITHUB_OUTPUT"; echo "只改海报素材 / 文档：跳过浏览器测试分片，跑 lite" >> "$GITHUB_STEP_SUMMARY"
           else
@@ -297,6 +301,11 @@ jobs:
               msg = '；'.join(r.get('why', []) + r.get('fails', [])).replace('\n', ' ')[:3000]   # fails = 具体的 FAIL / 报错行（run_all 记的）
               print(f"::error title={r['id']}::{msg}")
           PY
+
+      - name: 影子选测（纯样式 PR，只记录不改变跑什么，#522）
+        if: always() && needs.scope.outputs.style == '1'
+        continue-on-error: true
+        run: node -e "import('./tests/lib/select.mjs').then(m => m.printStyleShadow('tests/reports'))"
 
       - name: 上传报告
         if: always()

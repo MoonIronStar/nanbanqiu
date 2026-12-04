@@ -1,6 +1,6 @@
 // 测试入口的 --changed / --failed（tests/lib/select.mjs + run_all.mjs）：选择规则、失败名单更新、规则里的名字没有过期、端到端用临时 git 仓库走一遍
 import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawnSync } from 'child_process'; import { fileURLToPath } from 'url'; import { cleanGitEnv } from '../lib/git_env.mjs';
-import { BASE, RULES, selectByChanged, matches, updateFailed, missingFrom, touchedNames, regressionHits } from '../lib/select.mjs';
+import { BASE, RULES, selectByChanged, matches, updateFailed, missingFrom, touchedNames, regressionHits, STYLE_KEEP, styleShadow } from '../lib/select.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), TESTS = path.join(HERE, '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 600))) };
 const has = (r, t) => r.tokens.includes(t);
@@ -104,6 +104,22 @@ fs.rmSync(tmp, { recursive: true, force: true });
   T('没有改动 → 一个都不选', regressionHits([], src).length === 0 && touchedNames('').length === 0);
   const ra = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run_all.mjs'), 'utf8');
   T('run_all 接上：--changed 时也登记回归测试，按 regressionHits 选', /!QUICK \|\| args\.changed/.test(ra) && /regressionHits\(touchedNames\(/.test(ra) && /CHG\.reg\.includes\(t\.id\)/.test(ra));
+}
+
+// 纯样式 PR 选测·影子运行（#522）
+{
+  const r = (id, ok, ms = 1000) => ({ id, ok, ms });
+  const first = [r('visual/shots', false), r('frontend/layout_tz@citytz', true), r('frontend/verify', false, 5000), r('frontend/side', false, 2000), r('frontend/utr', true, 3000)];
+  const s = styleShadow([first, [r('frontend/verify', true), r('frontend/side', false)]]);
+  T('影子：保留项（含 @ 变体）不算跳过；跳过项的秒数只算第一次', s.kept === 2 && s.skipped === 3 && s.seconds === 10, s);
+  T('影子：重跑才过的也记为红，仍红的另记', s.red.join() === 'frontend/verify,frontend/side' && s.still.join() === 'frontend/side', s);
+  const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const ids = idsOf(run(['--list', '--quick'], {}, root)).map(x => x.split('@')[0]);
+  T('影子：保留名单里的每个名字都是真实的测试', STYLE_KEEP.every(k => ids.includes(k)), STYLE_KEEP.filter(k => !ids.includes(k)));
+  const wf = fs.readFileSync(path.join(root, '.github/workflows/tests.yml'), 'utf8'), m = wf.match(/STYLE_RE='([^']+)'/), R = m && new RegExp(m[1]);
+  T('影子：只认 src/{pwa,web,admin} 下的 .css；公共层 / .list / 脚本 / 测试 / 文档不算', !!R && ['src/pwa/style/0010-a.css', 'src/web/style/a.css', 'src/admin/style/a.css'].every(f => R.test(f))
+    && ['src/shared/style/0010-a.css', 'src/pwa.list', 'src/web/web.list', 'src/pwa/script/a.js', 'src/pwa/page/a.html', 'tests/visual/baseline/a.png', 'a.md', 'x.css'].every(f => !R.test(f)));
+  T('影子：只记录——shard 的开跑条件和命令不读 style，记录步骤出错不影响结果', wf.split('outputs.style').length === 3 && /needs\.scope\.outputs\.style == '1'\n\s+continue-on-error: true\n/.test(wf));
 }
 
 console.log(`\nselect: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

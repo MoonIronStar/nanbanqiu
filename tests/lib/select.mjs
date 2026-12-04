@@ -4,6 +4,8 @@
 //            [文件路径的正则, [测试名里含的字, ...]]；测试名用 substring 匹配，和 --grep 一样。
 //            新增源文件目录、新增测试时，同步改这里（unit/select 会核对每个「字」至少匹配一个真实的测试名）。
 // --failed   只重跑「失败过、之后还没通过」的项。名单存在 tests/reports/failed.json，每次跑完按结果更新。
+import fs from 'node:fs';
+import path from 'node:path';
 
 // 任何改动都跑的基础项（和提交前检查一样，几秒）
 export const BASE = ['static/', 'unit/'];
@@ -121,4 +123,32 @@ export function regressionHits(names, sources) {
   const words = Object.fromEntries(ids.map(id => [id, new Set(sources[id].match(/[A-Za-z_$][\w$-]*/g) || [])]));
   const keep = names.filter(n => ids.filter(id => words[id].has(n)).length <= Math.max(1, ids.length / 2));
   return ids.filter(id => keep.some(n => words[id].has(n))).sort();
+}
+
+// ---------- 纯样式 PR 选测·影子运行（12-04，#522） ----------
+// 只记录、不改变实际跑什么：tests.yml 的 scope 判出纯样式 PR 后，各分片跑完报「启用的话会跳过哪些、其中哪些红了」。
+// 启用时保留的项 = 截图对比 + 版式量尺（名字按 @ 之前整名匹配）；新增版式类测试要加进来（unit/select 核对每个名字真实存在）。
+export const STYLE_KEEP = ['visual/shots', ...['card_layout', 'layout_tz', 'dom_integrity', 'paper_consistency', 'web_login_layout', 'input_visible',
+  'side_card_meta', 'side_compose_toolbar', 'side_compose_type', 'side_scroll', 'sheet_gestures', 'intro_motion', 'seat_me', 'disc_top', 'side_empty', 'invite_form'].map(n => 'frontend/' + n)];
+
+// runs：这台机器上每次 run_all 的 results 数组（第一次 + 失败项重跑）。任一次红过就算红（含重跑通过的偶发）；最后一次还红记在 still
+export function styleShadow(runs) {
+  const seen = new Map();
+  for (const r of runs.flat()) {
+    const t = seen.get(r.id) || { ms: 0, red: false };
+    seen.set(r.id, { ms: t.ms || r.ms || 0, red: t.red || !r.ok, still: !r.ok });
+  }
+  const skip = [...seen].filter(([id]) => !STYLE_KEEP.includes(id.split('@')[0]));
+  return { kept: seen.size - skip.length, skipped: skip.length, seconds: Math.round(skip.reduce((n, [, t]) => n + t.ms, 0) / 1000),
+    red: skip.filter(([, t]) => t.red).map(([id]) => id), still: skip.filter(([, t]) => t.still).map(([id]) => id) };
+}
+
+export function printStyleShadow(dir) {
+  // 报告目录名是时间戳，字典序 = 先后
+  const runs = (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []).map(d => path.join(dir, d, 'results.json'))
+    .filter(f => fs.existsSync(f)).map(f => JSON.parse(fs.readFileSync(f, 'utf8')).results);
+  if (!runs.length) return console.log('::warning title=影子选测::没有测试报告，本分片不计入样本');
+  const s = styleShadow(runs);
+  console.log(`::notice title=影子选测::纯样式 PR；启用的话跳过 ${s.skipped} 项（约 ${s.seconds} 秒）、保留 ${s.kept} 项；跳过项变红 ${s.red.length}` +
+    (s.red.length ? `：${s.red.join('、')}（重跑后仍红：${s.still.join('、') || '无'}）` : ''));
 }
