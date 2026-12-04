@@ -8,6 +8,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
 const API0 = { share_code: 'Zz9k', starts_at: '2026-10-29T07:30:00Z', short_name: 'Tennis World', game_type: 'doubles', capacity: 4, filled: 2, utr_min: 3, utr_max: 4, host_nickname: 'Han', host_utr: 4 };
 const NOW = new Date('2026-10-29T08:00:00+11:00');   // 墨尔本周四
 T('relDay：今晚 / 今天 / 明晚 / 明天 / 后天 / 昨天 / 周几', [relDay(0, '18:00', NOW), relDay(0, '09:00', NOW), relDay(1, '19:00', NOW), relDay(1, '08:00', NOW), relDay(2, '10:00', NOW), relDay(-1, '10:00', NOW), relDay(3, '10:00', NOW), relDay(6, '10:00', NOW)].join() === '今晚,今天,明晚,明天,后天,昨天,周日,周三');
+T('relDay：3–6 天写星期，其余写日期，跨年带年份（#997，和前台一致）', [relDay(-2, '10:00', NOW), relDay(7, '10:00', NOW), relDay(70, '10:00', NOW)].join() === '10月27日 周二,11月5日 周四,2027年1月7日 周四', [relDay(-2, '10:00', NOW), relDay(7, '10:00', NOW), relDay(70, '10:00', NOW)]);
 T('relDay：按墨尔本日期算（UTC 还是前一天时）', relDay(0, '18:00', new Date('2026-10-28T14:30:00Z')) === '今晚' && relDay(1, '18:00', new Date('2026-10-28T14:30:00Z')) === '明晚');
 const G = { code: 'x', o: 0, t: '18:00', v: 'South Camberwell TC', type: 'singles', spots: 1, lvl: '4.5', host: 'Han Liu', hu: '4.5' };
 T('标题：缺位', ogTitle(G, NOW) === '今晚 18:00 · South Camberwell TC · 缺1位球友 · UTR 4.5', ogTitle(G, NOW));

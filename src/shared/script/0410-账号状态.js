@@ -11,7 +11,7 @@
 const ACCT_WRITE=['apply','join','create','invite','accept','chat','counter','sb_post','sb_reply','sb_ball'];   // sb_* = 场边发布 / 回复 / 网球（数据库 nbq_sb_gate）
 const ACCT_DEL_KEEP=30*864e5;
 const acctSt=u=>{if(!u)return'active';if(u.status==='suspended'&&u.status_until&&u.status_until<=Date.now()){u.status='active';u.status_until=null;u.status_reason=null}return u.status||'active'};
-const acctDate=t=>{const d=cwOf(t);return `${d.getMonth()+1}月${d.getDate()}日`};
+const acctDate=t=>mdText(cwOf(t));
 // 能不能做：返回 null = 可以；否则返回拦截原因的种类
 function acctCan(action,o={}){if(!ME)return null;const s=acctSt(ME);
   if(s==='active')return null;
