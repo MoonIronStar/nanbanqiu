@@ -9,7 +9,7 @@ PR="${1:?用法：bash tools/pr_state.sh <PR号> status|ready|draft}"; ACT="${2:
 read -r HEAD DRAFT STATE MERGED SHA < <(gh api "repos/$R/pulls/$PR" --jq '[.head.ref,.draft,.state,.merged,.head.sha]|@tsv')
 FULL="$SHA"; SHA="${SHA:0:7}"
 if gh api "repos/$R/git/ref/heads/$HEAD" --silent 2>/dev/null; then BR=在; else BR=已不在; fi
-echo "PR #$PR 分支 $HEAD（远端$BR）｜ 头提交 $SHA ｜ 草稿=$DRAFT ｜ $STATE 已合并=$MERGED ｜ 当前检出分支 $(git rev-parse --abbrev-ref HEAD)"
+echo "PR #$PR 分支 ${HEAD}（远端${BR}）｜ 头提交 $SHA ｜ 草稿=$DRAFT ｜ $STATE 已合并=$MERGED ｜ 当前检出分支 $(git rev-parse --abbrev-ref HEAD)"
 # 11-25：开着的 PR 顺带报「落后 main 几个提交、缺哪些 PR」——预览里看不到刚合并的东西，多半是分支切早了
 if [ "$STATE" = open ]; then
   BEHIND=$(gh api "repos/$R/compare/main...$HEAD" --jq .behind_by 2>/dev/null || echo 0)
@@ -19,18 +19,18 @@ fi
 # 向人汇报 PR / 分支现状（在不在、合没合、最新提交号）之前跑 status，数字从这里抄，不凭记忆、不转述别的脚本的提示（11-12：误报「分支没删掉」「最新提交 616ae0b」两次都是没核对）
 [ "$ACT" = status ] && exit 0
 if [ "$ACT" = mine ]; then
-  [ "$(git rev-parse --abbrev-ref HEAD)" = "$HEAD" ] && { echo "✅ 是我的 PR（分支 $HEAD）"; exit 0; }
-  echo "⛔ 不是我的 PR（它属于分支 $HEAD）：不改状态、不推提交、不回机器人评论；有话用 bash tools/pr_say.sh 留一条带标签的评论；然后取消订阅这个 PR 的活动。"; exit 3
+  [ "$(git rev-parse --abbrev-ref HEAD)" = "$HEAD" ] && { echo "✅ 是我的 PR（分支 ${HEAD}）"; exit 0; }
+  echo "⛔ 不是我的 PR（它属于分支 ${HEAD}）：不改状态、不推提交、不回机器人评论；有话用 bash tools/pr_say.sh 留一条带标签的评论；然后取消订阅这个 PR 的活动。"; exit 3
 fi
 [ "$STATE" = open ] || { echo "PR 不是 open，不改状态"; exit 1; }
 if [ "$(git rev-parse --abbrev-ref HEAD)" != "$HEAD" ]; then
   if [ -z "${NBQ_PR_OVERRIDE:-}" ]; then
     echo "⛔ 这个 PR 属于分支 $HEAD 的会话。你不在这个分支上：不要改它的草稿 / Ready 状态。"
     echo "   要它改：在 PR 上留言【请转草稿】/【请转 Ready】+ 理由，由所属会话自己改（见 docs/协作分工.md §1b）。"
-    echo "   如果这个 PR 就是你这个会话开的：先 git checkout -B $HEAD origin/$HEAD（浅克隆先 git fetch --depth=50 origin +refs/heads/$HEAD:refs/remotes/origin/$HEAD），再重跑本命令。[nbq:block:pr_state_branch]"
+    echo "   如果这个 PR 就是你这个会话开的：先 git checkout -B $HEAD origin/${HEAD}（浅克隆先 git fetch --depth=50 origin +refs/heads/$HEAD:refs/remotes/origin/${HEAD}），再重跑本命令。[nbq:block:pr_state_branch]"
     exit 2
   fi
-  gh pr comment "$PR" -R "$R" --body "【越权改状态】$ACT：$NBQ_PR_OVERRIDE（所有者点头）" >/dev/null
+  gh pr comment "$PR" -R "$R" --body "【越权改状态】${ACT}：${NBQ_PR_OVERRIDE}（所有者点头）" >/dev/null
 fi
 # 转 Ready 前先核对 PR 描述（风险类别 / 入口清单等）：别等到 pr_merge --check 才发现（逃逸：描述没勾风险类别）
 if [ "$ACT" = ready ] && [ "$DRAFT" = true ] && [ -z "${NBQ_PR_OVERRIDE:-}" ]; then
@@ -49,12 +49,12 @@ if [ "$ACT" = ready ] && [ "$DRAFT" = true ]; then
   else why="读不到 PR 改了哪些文件，没法核对"; fi
   if [ -n "$why" ]; then
     if [ -z "${NBQ_UNTESTED:-}" ]; then
-      echo "❌ [nbq:block:ready_untested] 不转 Ready：$why。"
+      echo "❌ [nbq:block:ready_untested] 不转 Ready：${why}。"
       echo "   在本分支提交并推完，跑 node tests/run_all.mjs --changed=origin/main（全绿且工作区干净时自动盖戳），再转 Ready；确实跑不了：NBQ_UNTESTED=\"原因\"。"
       exit 5
     fi
-    echo "未跑相关测试就转 Ready，原因：$NBQ_UNTESTED（$why）"
-    gh api -X POST "repos/$R/issues/$PR/comments" -f body="【未测转 Ready】$SHA：$NBQ_UNTESTED" >/dev/null || echo "⚠️ 原因没能留到 PR 上，请手动补一条评论"
+    echo "未跑相关测试就转 Ready，原因：${NBQ_UNTESTED}（${why}）"
+    gh api -X POST "repos/$R/issues/$PR/comments" -f body="【未测转 Ready】${SHA}：$NBQ_UNTESTED" >/dev/null || echo "⚠️ 原因没能留到 PR 上，请手动补一条评论"
   fi
 fi
 # 11-19（#426/#427 同改 doc_budget.mjs，冲突 + tests 重跑一轮）：转 Ready 前看有没有别的开着的 PR 也在改同一批文件（只提醒，不拦）

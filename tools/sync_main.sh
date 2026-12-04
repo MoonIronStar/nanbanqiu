@@ -5,18 +5,19 @@
 # 为什么：11-11 数据——近 14 天约 55 次「合并 origin/main，为快进合并做准备」，每次手工 fetch / merge / push / 轮询。
 # 冲突：只有 .gitattributes 里登记的（*.list、tests/run_all.mjs 两边各加一行）和「旧分支带着已不入库的生成文件」自动处理；其余列出文件后 merge --abort，由作者判断。
 set -eu
-export NBQ_REPUSH="${NBQ_REPUSH:-sync_main 合并 main 以便快进}"   # 这里的推送是为了合并，本就要重跑 tests（pre-push 否则会拦）
 # 用 git 找仓库根目录，不用 $0：旧分支没有本脚本时按文档用管道运行（git show origin/main:tools/sync_main.sh | bash），
 #   那时 $0 是 bash，dirname/.. 会跑到仓库外的上一层（11-11 协作者实测；上一层若也是仓库，就会在错的仓库里合并推送）
 R=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "❌ 当前目录不在 git 仓库里：先 cd 到 nanbanqiu 仓库再运行"; exit 1; }
 cd "$R"
 B=$(git rev-parse --abbrev-ref HEAD)
-case "$B" in main|staging|HEAD) echo "❌ 不在功能分支上（现在是 $B）"; exit 1;; esac
+case "$B" in main|staging|HEAD) echo "❌ 不在功能分支上（现在是 ${B}）"; exit 1;; esac
 [ -z "$(git status --porcelain)" ] || { echo "❌ 工作区有没提交的改动，先提交或处理"; exit 1; }
 git fetch -q origin main
 # 11-19（#410 试点 ③）：浅克隆里 HEAD..origin/main 会把没连上的历史也数进去（谎报「多 N 个提交」）→ 先加深再数
 [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ] && { git fetch -q --depth=300 origin main "$B" 2>/dev/null || true; }
 n=$(git rev-list --count HEAD..origin/main)
+# 本地和远端一致 = 这次只推合并提交，本就要重跑 tests → 替它带原因；带着没推的新提交就照常过 pre-push 的拦截
+[ "$(git ls-remote origin "refs/heads/$B" 2>/dev/null | cut -f1)" != "$(git rev-parse HEAD)" ] || export NBQ_REPUSH="${NBQ_REPUSH:-sync_main 合并 main 以便快进}"
 [ "$n" -gt 0 ] || { echo "✅ $B 已包含最新 main，不用合"; exit 0; }
 base=$(git merge-base HEAD origin/main 2>/dev/null) || { git fetch -q --deepen=200 origin main "$B" 2>/dev/null || true; base=$(git merge-base HEAD origin/main); }
 theirs=$(git -c core.quotepath=off diff --name-only "$base" origin/main | sort); mine=$(git -c core.quotepath=off diff --name-only "$base" HEAD | sort)
@@ -42,4 +43,4 @@ git merge -q --no-edit -m "合并 origin/main，为快进合并做准备" origin
   else
     echo "❌ [nbq:block:sync_main] 合并冲突：$(echo "$U" | tr '\n' ' ')"; git merge --abort; echo "已 --abort，分支没变。"; exit 3
   fi; }
-git push -q origin "HEAD:refs/heads/$B" && echo "→ 已合并并推送 $B。下一步：bash tools/ci_wait.sh"
+git push -q origin "HEAD:refs/heads/$B" && echo "→ 已合并并推送 ${B}。下一步：bash tools/ci_wait.sh"

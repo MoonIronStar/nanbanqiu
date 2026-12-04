@@ -1,7 +1,7 @@
 // 转 Ready 闸门（#522，12-05）：改了代码的 PR，头提交没有「相关测试全绿」戳就不给转 Ready；NBQ_UNTESTED="原因" 放行并在 PR 留言。
 // 另测盖戳（tests/lib/stamp.mjs）在 git worktree 里也写得进去（原来写 <目录>/.git/…，worktree 里 .git 是文件，静默失败）。临时仓库 + 假 gh。
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
-import { cleanGitEnv } from '../lib/git_env.mjs'; import { writeStamp } from '../lib/stamp.mjs';
+import { cleanGitEnv } from '../lib/git_env.mjs'; import { writeStamp, stampable } from '../lib/stamp.mjs';
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-ready-'));
@@ -26,7 +26,7 @@ case "$*" in
   *) printf 'feat\\ttrue\\topen\\tfalse\\t%s\\n' "$SHA";;
 esac
 `, { mode: 0o755 });
-  const ready = (extra = {}) => { fs.writeFileSync(log, ''); const r = spawnSync('bash', ['tools/pr_state.sh', '9', 'ready'], { cwd: wt, encoding: 'utf8', env: { ...env, PATH: bin + path.delimiter + env.PATH, NBQ_REPO: 'o/r', LOG: log, SHA: sha, FILES: 'src/a.js', NBQ_UNTESTED: '', NBQ_PR_OVERRIDE: '', ...extra } }); return { st: r.status, out: r.stdout + r.stderr, log: fs.readFileSync(log, 'utf8') } };
+  const ready = (extra = {}) => { fs.writeFileSync(log, ''); const r = spawnSync('bash', ['tools/pr_state.sh', '9', 'ready'], { cwd: wt, encoding: 'utf8', env: { ...env, PATH: bin + path.delimiter + env.PATH, NBQ_REPO: 'o/r', LOG: log, SHA: sha, FILES: 'src/a.js', NBQ_UNTESTED: '', NBQ_PR_OVERRIDE: '', LC_ALL: 'en_US.UTF-8', ...extra } }); return { st: r.status, out: r.stdout + r.stderr, log: fs.readFileSync(log, 'utf8') } };
   const blocked = r => r.st !== 0 && /nbq:block:ready_untested/.test(r.out) && !/ready/.test(r.log);
   const passed = r => r.st === 0 && /^ready$/m.test(r.log);
   let r = ready(); T('改了代码、没有戳：拦下，给出要跑的命令和跳过办法', blocked(r) && /run_all\.mjs --changed=origin\/main/.test(r.out) && /NBQ_UNTESTED/.test(r.out), r);
@@ -41,5 +41,11 @@ esac
   fs.rmSync(path.join(wt, 'dirty'));
   T('worktree 里能盖戳', writeStamp(wt) === true && fs.existsSync(stamp));
   r = ready(); T('有当前提交的戳：放行', passed(r) && !/comment/.test(r.log), r);
+  const full = { changed: 'origin/main' };
+  T('完整相关测试（可跳 visual / pg）能盖戳', stampable(full) && stampable({ ...full, skip: 'pg,visual' }));
+  T('缩小过的跑法不盖戳', [{ changed: 'HEAD~1' }, { changed: true }, { ...full, grep: 'x' }, { ...full, only: 'unit' }, { ...full, shard: '1/4' }, { ...full, fast: true }, { ...full, skip: 'frontend' }, {}].every(a => !stampable(a)));
+  T('run_all 真的接了盖戳', /if \(!nFail && stampable\(args\)\) writeStamp\(DIR\)/.test(fs.readFileSync(path.join(ROOT, 'tests/run_all.mjs'), 'utf8')));
+  const bare = ['tools/pr_state.sh', '.githooks/pre-push', 'tools/sync_main.sh', 'tools/land_pr.sh'].filter(f => /\$[A-Za-z_]\w*[^\x00-\x7f]/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
+  T('$变量 紧挨中文要写 ${变量}（macOS bash 3.2 会报 unbound variable）', !bare.length, bare);
 } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
 console.log(`ready_gate: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

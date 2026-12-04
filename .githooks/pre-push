@@ -13,8 +13,8 @@ while read -r lref lsha rref rsha; do
       git merge-base --is-ancestor "$rsha" "$lsha" 2>/dev/null || why="改写远端历史（远端 ${rsha:0:7} 不是要推的提交的祖先，或本地没有它：先 git fetch）：${rref#refs/heads/}"
     fi
     if [ -n "$why" ]; then
-      if [ -n "$NBQ_REWRITE" ]; then echo "改写 / 删除远端历史，原因：$NBQ_REWRITE（$why）"
-      else echo "推送被拦下[nbq:block:pre_push]：这次会$why。普通推送不会这样；确实需要请 NBQ_REWRITE=\"原因\" git push …"; exit 1; fi
+      if [ -n "$NBQ_REWRITE" ]; then echo "改写 / 删除远端历史，原因：${NBQ_REWRITE}（${why}）"
+      else echo "推送被拦下[nbq:block:pre_push]：这次会${why}。普通推送不会这样；确实需要请 NBQ_REWRITE=\"原因\" git push …"; exit 1; fi
     fi ;;
   esac
   # 非草稿 PR 的完整 tests 要跑约 35 分钟，每次推新提交都从头重算 → 正在跑时拦下（11-19 起提醒，12-05 起拦，#522）。NBQ_REPUSH="原因" 放行；读不到 = 不拦
