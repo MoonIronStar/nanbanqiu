@@ -32,17 +32,26 @@ function threadHTML(t){const ms=tMsgs(t),closed=gameClosed(t),other=t.type==='dm
   const sub=t.type==='dm'?`一起打过 ${playedCount(ME.id,other.id)} 场`:`${gMembers(t.game_id).length} 人 · 球局聊天`;
   let last=0,h='';ms.forEach(m=>{if(m.at-last>30*6e4)h+=`<div class="cx-ts">${cxTime(m.at)}${dOff(new Date(m.at))===0?'':' '+hm(new Date(m.at))}</div>`;last=m.at;const me=m.from===ME.id,u=U(m.from);
     h+=`<div class="cx-m${me?' mine':''}">${me?'':`<span data-user="${u.id}">${av(u,'sm')}</span>`}<div>${!me&&t.type==='game'?`<small>${esc(u.name.split(' ')[0])}</small>`:''}<p>${esc(m.text)}</p></div></div>`});
-  return `<div class="cx-th"><div class="cx-hd">${CX_BACK?`<button class="cx-back" data-cx="inbox">‹</button>`:''}${cxAv(t)}<div><b>${esc(cxTitle(t))}</b><small>${sub}</small></div>${t.type==='game'?`<button class="cx-link" data-cx="toGame" data-g="${t.game_id}">球局</button>`:`<button class="cx-link" data-user="${other.id}">球员卡</button>`}</div>
+  return `<div class="cx-th" data-t="${t.id}" data-closed="${closed}"><div class="cx-hd">${CX_BACK?`<button class="cx-back" data-cx="inbox">‹</button>`:''}${cxAv(t)}<div><b>${esc(cxTitle(t))}</b><small>${sub}</small></div>${t.type==='game'?`<button class="cx-link" data-cx="toGame" data-g="${t.game_id}">球局</button>`:`<button class="cx-link" data-user="${other.id}">球员卡</button>`}</div>
     <div class="cx-msgs" id="cxMsgs">${h||`<div class="cx-ts">${t.type==='game'?'和同局球友打个招呼吧':'说点什么吧'}</div>`}</div>
     ${closed?`<div class="cx-closed">球局已结束，聊天已关闭</div>`:`<div class="cx-quick">${QUICK.map(q=>`<button data-cx="quick" data-v="${q}">${q}</button>`).join('')}</div>
     <div class="cx-in"><input id="cxIn" enterkeyhint="send" maxlength="200" placeholder="开始聊天" autocomplete="off"><button data-cx="send">发送</button></div>
     <div class="cx-foot">不会显示你的手机号 · 只能发文字 · <a data-cx="report">举报</a></div>`}</div>`}
 function openThread(tid){if(NBQ_NET){nbqThreadOpen(tid);return}cxDraw(tid)}   // 真实模式：先在服务器建会话、读消息，再画
-function cxDraw(tid){if(!ME)return;CXCUR=tid;const t=THREADS.find(x=>x.id===tid);LASTREAD[ME.id+'|'+tid]=Date.now();CX_SHOW(t);INV_RENDER();
+// 开着的就是这个会话、关闭状态没变：只换标题行、消息区、网页端左侧列表。#cxIn 节点不能动——重建会丢焦点、收键盘、打断拼音（#1013）
+function cxPatch(t){const th=document.querySelector('#sheet.show .cx-th,#mbg.show .cx-th');
+  if(!th||th.dataset.t!==String(t.id)||th.dataset.closed!==String(gameClosed(t)))return false;
+  const next=document.createElement('template');next.innerHTML=threadHTML(t);
+  ['.cx-hd','.cx-msgs'].forEach(s=>{th.querySelector(s).innerHTML=next.content.querySelector(s).innerHTML});
+  const lh=document.querySelector('#mbg .cx-lh');if(lh)lh.nextElementSibling.outerHTML=inboxHTML();return true}
+// 发成功后清输入框：只清还是发出去的那句的框（等网络时又打的字留着）
+function cxClear(tid,text){const i=document.querySelector(`.cx-th[data-t="${tid}"] #cxIn`);if(i&&i.value.trim().slice(0,200)===text)i.value=''}
+function cxDraw(tid){if(!ME)return;CXCUR=tid;const t=THREADS.find(x=>x.id===tid);LASTREAD[ME.id+'|'+tid]=Date.now();if(!cxPatch(t))CX_SHOW(t);INV_RENDER();
   setTimeout(()=>{const b=document.getElementById('cxMsgs');if(b)b.scrollTop=b.scrollHeight},30)}
-function cxSend(text){text=String(text||'').trim().slice(0,200);if(!text)return;if(/https?:\/\/|www\./i.test(text)){toast('暂不支持发送链接');return}
-  const t=THREADS.find(x=>x.id===CXCUR);if(NBQ_NET){nbqSendMsg(t,text);return}
-  MSGS.push({tid:t.id,from:ME.id,text,at:Date.now()});LASTREAD[ME.id+'|'+t.id]=Date.now();cxDraw(t.id);
+function cxSend(text,typed){   // typed = 从输入框发的（快捷短语不是，发完不清草稿）
+  text=String(text||'').trim().slice(0,200);if(!text)return;if(/https?:\/\/|www\./i.test(text)){toast('暂不支持发送链接');return}
+  const t=THREADS.find(x=>x.id===CXCUR);if(NBQ_NET){nbqSendMsg(t,text,typed);return}
+  MSGS.push({tid:t.id,from:ME.id,text,at:Date.now()});LASTREAD[ME.id+'|'+t.id]=Date.now();cxDraw(t.id);if(typed)cxClear(t.id,text);
   if(t.type==='dm'){const o=cxOther(t);setTimeout(()=>{MSGS.push({tid:t.id,from:o,text:/晚到/.test(text)?'没事，慢慢来，我先热身 👌':/到了/.test(text)?'我也快到了！':'好的 👌',at:Date.now()});
     if(CXCUR===t.id&&document.getElementById('cxMsgs'))cxDraw(t.id);else{INV_RENDER();nrChat(t,lastMsg(t),()=>INV_BANNER(U(o).name,lastMsg(t).text,()=>openThread(t.id)))}},1600)}}
 function chatBtnHTML(uid){if(!canDM(uid))return'';const t=dmThread(uid),n=t?cxUnread(t):0;return `<button class="kdb cxbtn" data-cx="dm" data-u="${uid}">💬 发消息${n?` · ${n} 条未读`:''}</button>`}
@@ -56,11 +65,11 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-cx]');if(
     case'dm':openThread(dmThread(d.u,true).id);break;
     case'game':openThread(gameThread(d.g,true).id);break;
     case'quick':cxSend(d.v);break;
-    case'send':{const i=document.getElementById('cxIn');cxSend(i&&i.value);break}
+    case'send':{const i=document.getElementById('cxIn');cxSend(i&&i.value,true);break}
     case'toGame':CX_CLOSE();INV_GAME(d.g);break;
     case'report':toast('已收到举报，我们会尽快核实');break;
   }},true);
-document.addEventListener('keydown',e=>{if(e.target.id==='cxIn'&&e.key==='Enter'&&!nbqImeEnter(e)){e.preventDefault();cxSend(e.target.value)}});
+document.addEventListener('keydown',e=>{if(e.target.id==='cxIn'&&e.key==='Enter'&&!nbqImeEnter(e)){e.preventDefault();cxSend(e.target.value,true)}});
 function seedChat(){THREADS=[];MSGS=[];LASTREAD={};CXCUR=null;const now=Date.now();
   const g=gameThread('g6',true),dm={id:'t1',type:'dm',members:['han','jason']};THREADS.push(dm);
   MSGS.push({tid:g.id,from:'tom',text:'明天 9 点见，我订了 3 号场',at:now-5*36e5},{tid:g.id,from:'grace',text:'好的👌 我带一筒新球',at:now-4.6*36e5},{tid:g.id,from:'jason',text:'收到，8:50 到',at:now-4.2*36e5},{tid:g.id,from:'tom',text:'明天可能有小雨，早上我看一下再说',at:now-40*6e4});

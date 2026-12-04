@@ -1,6 +1,6 @@
 {
  "_说明": "脚本聚焦登记表（K2c，Issue #951）：未带 {preventScroll:true} 的元素聚焦只许在此登记，只许减不许增。取 ctx：node tests/unit/kb_focus_guard.mjs --list。risk=低/中/不涉及键盘（依据：读过上下文；中=可能与验证码页上移同类，推断未实测）；plan=谁来清（K5-A 弹层类 / K5-B 长表单 / K5-C 整页类 / 保留）。修好一处（加 preventScroll）就删这一条并把 max 减 1。",
- "max": 11,
+ "max": 10,
  "entries": [
   {
    "file": "src/pwa/script/0270-事件.js",
@@ -43,13 +43,6 @@
    "risk": "中",
    "note": "验证码输错：抖动、清空后 o.focus()；输入框此时多半仍聚焦，键盘已收时可能再触发一次「抢先滚」，与验证码页「上移 37 再落回」同类候选（审计 §2，推断，未实测）。",
    "plan": "K5-C：整页类迁移；R1/R2 在验证码页每臂 ≥5 次后用数据定"
-  },
-  {
-   "file": "src/shared/script/0495-接口调用.js",
-   "ctx": "');if(n&&v){n.value=v;if(f)n.focus(",
-   "risk": "低",
-   "note": "聊天重绘后只在「重绘前输入框本来就聚焦」时恢复聚焦（f=activeElement===输入框），不是新开键盘。",
-   "plan": "K5-B"
   },
   {
    "file": "src/web/script/0260-分享球员卡.js",

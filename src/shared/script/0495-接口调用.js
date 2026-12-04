@@ -470,16 +470,16 @@ async function nbqThreadOpen(tid){let t=THREADS.find(x=>x.id===tid);if(!t)return
     if(!r.ok){toast(apiErrText(r.code));return}
     const ex=THREADS.find(x=>x.id===r.data.id&&x!==t);if(ex){THREADS.splice(THREADS.indexOf(t),1);t=ex}else{t.id=r.data.id;delete t.tmp;t.srv=true}}
   await nbqLoadMsgs(t);NBQ_NET.post('/api/threads/'+t.id+'/read');cxDraw(t.id)}
-async function nbqSendMsg(t,text){const k='msg'+t.id;if(NBQ_BUSY.has(k))return;NBQ_BUSY.add(k);
+async function nbqSendMsg(t,text,typed){const k='msg'+t.id;if(NBQ_BUSY.has(k))return;NBQ_BUSY.add(k);
   const b={body:text},ik=NBQ_IDEM.key(k,b);   // 断网后再点「发送」沿用同一个 key：不会发出两条（#276）
   try{const r=await NBQ_NET.post('/api/threads/'+t.id+'/messages',b,{idem:ik});NBQ_IDEM.done(k,r);
     if(!ME)return;if(!r.ok){if(r.code!=='login_required')toast(apiErrText(r.code));return}   // 没发出去：输入框里的字留着
-    MSGS.push({tid:t.id,from:ME.id,text,at:Date.now(),id:r.data.id});LASTREAD[ME.id+'|'+t.id]=Date.now();cxDraw(t.id);track('chat_send',{type:t.type,quick:QUICK.includes(text)})}
+    MSGS.push({tid:t.id,from:ME.id,text,at:Date.now(),id:r.data.id});LASTREAD[ME.id+'|'+t.id]=Date.now();cxDraw(t.id);if(typed)cxClear(t.id,text);track('chat_send',{type:t.type,quick:QUICK.includes(text)})}
   finally{NBQ_BUSY.delete(k)}}
-// 开着会话时读新消息；有新的就重画（输入框里写了一半的字和光标保留）
+// 开着会话时读新消息；有新的就刷新（cxDraw 原地更新时输入框不动；只有整层重画时把写了一半的字放回去）
 async function nbqChatLive(){if(!NBQ_NET||!ME||!CXCUR||document.visibilityState!=='visible')return;const t=THREADS.find(x=>x.id===CXCUR);if(!t||t.tmp||!document.getElementById('cxMsgs'))return;
-  if(!await nbqLoadMsgs(t))return;const i=document.getElementById('cxIn'),v=i?i.value:'',f=i&&document.activeElement===i;
-  NBQ_NET.post('/api/threads/'+t.id+'/read');cxDraw(t.id);const n=document.getElementById('cxIn');if(n&&v){n.value=v;if(f)n.focus()}}
+  if(!await nbqLoadMsgs(t))return;const i=document.getElementById('cxIn'),v=i?i.value:'';
+  NBQ_NET.post('/api/threads/'+t.id+'/read');cxDraw(t.id);const n=document.getElementById('cxIn');if(n&&n!==i&&v)n.value=v}
 
 /* ---- 通知（第 5 轮）：列表 / 未读 / 已读同步、推送订阅、埋点上报 ---- */
 // 真实模式下通知由服务器生成（球局上的动作触发），前台不再自己造：本地的 notify / notifyInv 直接不动作

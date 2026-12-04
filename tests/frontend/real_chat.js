@@ -10,6 +10,15 @@ const V1 = U('1'), ME = U('a'), HOST = U('b'), T1 = U('2'), T2 = U('3'), G1 = U(
 const card = (id, n, no) => ({ id, member_no: no, nickname: n, last_initial: 'W', utr: 5.5, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', seal_roll: 3, card_theme: 'court', played: 4, hosted: 1, kudos: 2, level: 'fresh', gone: false });
 const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', suburb: 'Malvern', surfaces: ['hard'], courts: 4, lights: true, indoor: false, booking_url: null, lat: -37.86, lng: 145.03 }];
 let BASE = Date.now();
+// 输入框节点与焦点（#1013）：markIn 记下当前节点并聚焦；sameIn(值) = 还是它、焦点在它上面、值相符
+const inputKit = pg => {
+  const inState = () => pg.evaluate(() => { const i = document.getElementById('cxIn'); return { same: i === window.__in, focus: !!i && document.activeElement === i, v: i && i.value } });
+  return { inState,
+    markIn: v => pg.evaluate(v => { const i = window.__in = document.getElementById('cxIn'); i.value = v; i.focus() }, v),
+    typeIn: v => pg.evaluate(v => { const i = document.getElementById('cxIn'); i.value = v }, v),
+    tapSend: () => pg.evaluate(() => document.querySelector('[data-cx="send"]').click()),
+    sameIn: async v => { const s = await inState(); return s.same && s.focus && s.v === v } };
+};
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
@@ -43,7 +52,7 @@ let BASE = Date.now();
       if (p === '/api/threads') { if (body.game_id === G1) { S.t2 = true; return J(200, { id: T2 }) } return J(200, { id: T1 }) }
       if (p === `/api/threads/${T1}/read`) { S.t1read = true; return J(200, { ok: true }) }
       if (p === `/api/threads/${T2}/read`) return J(200, { ok: true });
-      if (p === `/api/threads/${T1}/messages`) { if (S.fail) return J(429, { error: S.fail }); const id = ++S.nextId; S.msgs[T1].push({ id, sender_id: ME, body: body.body, created_at: new Date(BASE).toISOString() }); return J(200, { id }) }
+      if (p === `/api/threads/${T1}/messages`) { if (S.hold) await S.hold; if (S.fail) return J(429, { error: S.fail }); const id = ++S.nextId; S.msgs[T1].push({ id, sender_id: ME, body: body.body, created_at: new Date(BASE).toISOString() }); return J(200, { id }) }
       return J(404, { error: 'not_found' }) });
     await pg.route(SB + '/**', r => { const u = r.request().url(); const v = u.includes('/verify');
       r.fulfill({ status: v ? 200 : 204, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: v ? JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_in: 3600, user: { id: 'sb-1', phone: '61412345678' } }) : '' }) });
@@ -51,6 +60,7 @@ let BASE = Date.now();
     const toasts = () => pg.evaluate(() => document.querySelector('#toast') && document.querySelector('#toast').textContent);
     const until = fn => pg.until(fn, 20 * 300);   // 按真实时间等（pg.until，tests/lib/preload 第 9 条）
     const msgsText = () => pg.evaluate(() => (document.getElementById('cxMsgs') || {}).innerText || '');
+    const { markIn, typeIn, tapSend, sameIn, inState } = inputKit(pg);
 
     await pg.goto('https://nanbanqiu.app/'); await pg.settle(600);
     BASE = await pg.evaluate(() => Date.now());
@@ -87,6 +97,21 @@ let BASE = Date.now();
     await pg.evaluate(() => nbqChatLive()); await until(() => msgsText().then(t => /我到了/.test(t)));
     T(tag('轮询：对方的新消息出现，输入到一半的字保留'), /我到了/.test(await msgsText()) && (await pg.inputValue('#cxIn')) === '再发一条', [await msgsText(), await pg.inputValue('#cxIn')]);
 
+    // #1013：同一会话里发送 / 回车 / 快捷短语 / 轮询都不换 #cxIn 节点、不丢焦点（el.click() 不移动焦点，等同 iOS 点按钮）
+    { await markIn('');
+      await typeIn('点按钮发'); await tapSend(); await until(() => msgsText().then(t => /点按钮发/.test(t)));
+      T(tag('原地·点发送：输入框是同一个节点、焦点还在、已清空'), await sameIn(''), await inState());
+      await typeIn('回车发'); await pg.keyboard.press('Enter'); await until(() => msgsText().then(t => /回车发/.test(t)));
+      T(tag('原地·回车：同一节点、焦点还在、已清空'), await sameIn(''), await inState());
+      await typeIn('草稿'); await pg.evaluate(() => document.querySelector('[data-cx="quick"]').click()); await until(() => msgsText().then(t => /我到了\s*$/.test(t)));
+      T(tag('原地·快捷短语：同一节点、焦点还在、草稿不清'), await sameIn('草稿'), await inState());
+      S.msgs[T1].push({ id: 900, sender_id: HOST, body: '<b>轮询来的</b>', created_at: iso(0) }); await pg.evaluate(() => nbqChatLive()); await until(() => msgsText().then(t => /轮询来的/.test(t)));
+      T(tag('原地·轮询新消息：同一节点、焦点和草稿还在，内容仍转义'), await sameIn('草稿') && /<b>轮询来的<\/b>/.test(await msgsText()), await inState());
+      if (W) T(tag('原地：网页端左侧列表预览跟着更新'), await pg.evaluate(() => /轮询来的/.test(document.querySelector('.cx-web .cx-l').innerText) && !document.querySelector('.cx-web .cx-l i')));
+      let go; S.hold = new Promise(r => go = r); await typeIn('慢网这句'); await tapSend(); await typeIn('等的时候又打的'); go(); S.hold = null; await until(() => msgsText().then(t => /慢网这句/.test(t)));
+      T(tag('原地·等网络时又打的字不被清'), await sameIn('等的时候又打的'), await inState());
+      await typeIn('') }
+
     // 球局群聊：第一次点开才在服务器建
     await pg.evaluate(() => { try { CX_CLOSE() } catch (e) { } }); await pg.settle(500);
     S.log.length = 0; await pg.evaluate(g => openThread(gameThread(g, true).id), G1); await until(() => pg.evaluate(() => THREADS.length > 0 && !THREADS.some(t => t.tmp)));
@@ -98,6 +123,37 @@ let BASE = Date.now();
     await until(() => pg.evaluate(() => !!document.getElementById('cxMsgs') && /周六见/.test(document.getElementById('cxMsgs').innerText)));
     T(tag('点新消息的推送：直接打开那个会话（看到消息），不去通知页'), /周六见/.test(await msgsText()) && !(await pg.evaluate(() => UI.msgTab === 'ntf' && !document.getElementById('cxMsgs'))), await msgsText());
     T(tag('全程没有页面报错'), errs.length === 0, errs);
+    await ctx.close();
+  }
+  // #1013 演示模式（两端）：同样不换节点；换会话、球局结束仍整层重画
+  for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
+    const W = f.includes('Web'), ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
+    const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message)); const tag = s => `${f} 演示 ${s}`;
+    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.test/'); await pg.settle(700); await pg.evaluate(() => { setWho('jason', true); ME.pact_at = ME.pact_at || Date.now() }); await pg.settle(300);
+    const until = fn => pg.until(fn, 20 * 300), { markIn, typeIn, tapSend, sameIn, inState } = inputKit(pg), has = x => pg.evaluate(x => ((document.getElementById('cxMsgs') || {}).innerText || '').includes(x), x);
+    await pg.evaluate(() => openThread('t1')); await pg.settle(500); await markIn('');
+    await typeIn('我到了'); await tapSend(); await pg.settle(100);
+    T(tag('点发送：同一节点、焦点还在、已清空'), await has('我到了') && await sameIn(''), await inState());
+    await typeIn('草稿'); await until(() => has('我也快到了'));
+    T(tag('对方回复：同一节点、焦点和草稿还在'), await has('我也快到了') && await sameIn('草稿'), await inState());
+    await typeIn('回车这句'); await pg.keyboard.press('Enter'); await pg.settle(100);
+    T(tag('回车：同一节点、焦点还在、已清空'), await has('回车这句') && await sameIn(''), await inState());
+    await typeIn('留着'); await pg.evaluate(() => document.querySelector('[data-cx="quick"]').click()); await pg.settle(100);
+    T(tag('快捷短语：同一节点、焦点还在、草稿不清'), await sameIn('留着'), await inState());
+    await typeIn('看 www.x.com'); await tapSend(); await pg.settle(100);
+    T(tag('发送被拦（链接）：字还在'), await sameIn('看 www.x.com'), await inState());
+    await pg.evaluate(() => openThread('t1')); await pg.settle(300);
+    T(tag('再点开着的会话：不换节点'), await sameIn('看 www.x.com'), await inState());
+    const gt = await pg.evaluate(() => gameThread('g6', true).id); await pg.evaluate(t => openThread(t), gt); await pg.settle(300);
+    T(tag('换会话：整层重画（新节点、空）'), await pg.evaluate(() => document.getElementById('cxIn') !== window.__in && document.getElementById('cxIn').value === ''));
+    await pg.evaluate(t => { GAMES.find(g => g.id === 'g6').status = 'cancelled'; cxDraw(t) }, gt); await pg.settle(300);
+    T(tag('球局结束：整层重画成关闭态'), await pg.evaluate(() => !document.getElementById('cxIn') && !!document.querySelector('.cx-closed')));
+    await pg.evaluate(() => { GAMES.find(g => g.id === 'g6').status = 'open'; openThread('t1') }); await pg.settle(300); await markIn('');
+    await pg.evaluate(() => CX_CLOSE()); await pg.settle(500); await pg.evaluate(() => openThread('t1')); await pg.settle(500);
+    T(tag('关掉后再开：整层重画、弹层出现'), await pg.evaluate(() => document.getElementById('cxIn') !== window.__in && !!document.querySelector('#sheet.show .cx-th, #mbg.show .cx-th')));
+    T(tag('没有页面报错'), errs.length === 0, errs);
     await ctx.close();
   }
   await b.close(); console.log(`\nreal_chat: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
