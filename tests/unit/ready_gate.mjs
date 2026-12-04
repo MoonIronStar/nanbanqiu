@@ -1,0 +1,45 @@
+// 转 Ready 闸门（#522，12-05）：改了代码的 PR，头提交没有「相关测试全绿」戳就不给转 Ready；NBQ_UNTESTED="原因" 放行并在 PR 留言。
+// 另测盖戳（tests/lib/stamp.mjs）在 git worktree 里也写得进去（原来写 <目录>/.git/…，worktree 里 .git 是文件，静默失败）。临时仓库 + 假 gh。
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
+import { cleanGitEnv } from '../lib/git_env.mjs'; import { writeStamp } from '../lib/stamp.mjs';
+const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-ready-'));
+const env = { ...cleanGitEnv(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+try {
+  const w = path.join(tmp, 'w'), wt = path.join(tmp, 'wt'), bin = path.join(tmp, 'bin'), log = path.join(tmp, 'log');
+  const git = (cwd, ...a) => { const r = spawnSync('git', a, { cwd, env, encoding: 'utf8' }); if (r.status !== 0) throw new Error('git ' + a.join(' ') + ': ' + r.stderr); return r.stdout.trim() };
+  const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(w, f)), { recursive: true }); fs.writeFileSync(path.join(w, f), t) };
+  fs.mkdirSync(w); fs.mkdirSync(bin); git(w, 'init', '-q', '-b', 'main');
+  for (const f of ['tools/pr_state.sh', 'tools/lib/repo.mjs']) put(f, fs.readFileSync(path.join(ROOT, f), 'utf8'));
+  for (const f of ['tools/pr_body_check.mjs', 'tools/overlap_check.mjs', 'tools/lib/behind_main.mjs']) put(f, '');
+  put('src/a.js', '1'); git(w, 'add', '-A'); git(w, 'commit', '-qm', 'base');
+  git(w, 'worktree', 'add', '-q', '-b', 'feat', wt); fs.writeFileSync(path.join(wt, 'src/a.js'), '2'); git(wt, 'commit', '-qam', 'feat');
+  const sha = git(wt, 'rev-parse', 'HEAD'), stamp = path.join(git(wt, 'rev-parse', '--absolute-git-dir'), 'nbq_changed_ok');
+  // 假 gh：PR 头 = $SHA，改的文件 = $FILES；状态改动和留言记到日志
+  fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
+case "$*" in
+  *"/files"*) [ "$FILES" = fail ] && exit 1; printf '%s\\n' $FILES;;
+  *"/comments"*) echo "comment $*" >> "$LOG";;
+  *"/ccr/"*) echo ready >> "$LOG";;
+  *"/git/ref/"*|*"/compare/"*) echo 0;;
+  *) printf 'feat\\ttrue\\topen\\tfalse\\t%s\\n' "$SHA";;
+esac
+`, { mode: 0o755 });
+  const ready = (extra = {}) => { fs.writeFileSync(log, ''); const r = spawnSync('bash', ['tools/pr_state.sh', '9', 'ready'], { cwd: wt, encoding: 'utf8', env: { ...env, PATH: bin + path.delimiter + env.PATH, NBQ_REPO: 'o/r', LOG: log, SHA: sha, FILES: 'src/a.js', NBQ_UNTESTED: '', NBQ_PR_OVERRIDE: '', ...extra } }); return { st: r.status, out: r.stdout + r.stderr, log: fs.readFileSync(log, 'utf8') } };
+  const blocked = r => r.st !== 0 && /nbq:block:ready_untested/.test(r.out) && !/ready/.test(r.log);
+  const passed = r => r.st === 0 && /^ready$/m.test(r.log);
+  let r = ready(); T('改了代码、没有戳：拦下，给出要跑的命令和跳过办法', blocked(r) && /run_all\.mjs --changed=origin\/main/.test(r.out) && /NBQ_UNTESTED/.test(r.out), r);
+  fs.writeFileSync(stamp, git(w, 'rev-parse', 'HEAD^{tree}') + '\n');
+  r = ready(); T('戳对的是别的内容（改完没重跑）：拦下', blocked(r), r);
+  r = ready({ NBQ_UNTESTED: '云会话跑不了浏览器测试' }); T('带原因：放行，并在 PR 上留言记原因', passed(r) && /comment .*云会话跑不了浏览器测试/s.test(r.log), r);
+  r = ready({ FILES: 'docs/a.md marketing/x.js shot.png' }); T('只改文档 / 宣传图：不要戳', passed(r), r);
+  r = ready({ FILES: 'fail' }); T('读不到改动文件：拦下（可带原因跳过）', blocked(r), r);
+  r = ready({ SHA: '0'.repeat(40) }); T('本地没有 PR 头提交：拦下', blocked(r), r);
+  fs.writeFileSync(path.join(wt, 'dirty'), 'x'); fs.rmSync(stamp);
+  T('工作区不干净：不盖戳', writeStamp(wt) === false && !fs.existsSync(stamp));
+  fs.rmSync(path.join(wt, 'dirty'));
+  T('worktree 里能盖戳', writeStamp(wt) === true && fs.existsSync(stamp));
+  r = ready(); T('有当前提交的戳：放行', passed(r) && !/comment/.test(r.log), r);
+} finally { fs.rmSync(tmp, { recursive: true, force: true }) }
+console.log(`ready_gate: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

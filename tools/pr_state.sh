@@ -6,7 +6,8 @@
 # 例外只有 NBQ_PR_OVERRIDE="原因"（所有者当场点头的），原因会写进 PR 留言留痕。
 set -eu
 PR="${1:?用法：bash tools/pr_state.sh <PR号> status|ready|draft}"; ACT="${2:-status}"; R=$(node "$(dirname "$0")/lib/repo.mjs")
-read -r HEAD DRAFT STATE MERGED SHA < <(gh api "repos/$R/pulls/$PR" --jq '[.head.ref,.draft,.state,.merged,.head.sha[0:7]]|@tsv')
+read -r HEAD DRAFT STATE MERGED SHA < <(gh api "repos/$R/pulls/$PR" --jq '[.head.ref,.draft,.state,.merged,.head.sha]|@tsv')
+FULL="$SHA"; SHA="${SHA:0:7}"
 if gh api "repos/$R/git/ref/heads/$HEAD" --silent 2>/dev/null; then BR=在; else BR=已不在; fi
 echo "PR #$PR 分支 $HEAD（远端$BR）｜ 头提交 $SHA ｜ 草稿=$DRAFT ｜ $STATE 已合并=$MERGED ｜ 当前检出分支 $(git rev-parse --abbrev-ref HEAD)"
 # 11-25：开着的 PR 顺带报「落后 main 几个提交、缺哪些 PR」——预览里看不到刚合并的东西，多半是分支切早了
@@ -34,6 +35,27 @@ fi
 # 转 Ready 前先核对 PR 描述（风险类别 / 入口清单等）：别等到 pr_merge --check 才发现（逃逸：描述没勾风险类别）
 if [ "$ACT" = ready ] && [ "$DRAFT" = true ] && [ -z "${NBQ_PR_OVERRIDE:-}" ]; then
   node tools/pr_body_check.mjs "$PR" || { echo "⛔ PR 描述没过核对（见上），先改描述再转 Ready；PR 模板：.github/pull_request_template.md"; exit 4; }
+fi
+# 12-05（#522）：本地测过再转 Ready——改了代码（口径同 pre-push：不含 marketing / 文档 / 图片）→ PR 头提交要有「相关测试全绿」戳。
+# 跑不了本地测试（云会话等）：NBQ_UNTESTED="原因"，原因会留在 PR 上。
+if [ "$ACT" = ready ] && [ "$DRAFT" = true ]; then
+  why=""
+  if FILES=$(gh api "repos/$R/pulls/$PR/files" --paginate --jq '.[].filename'); then
+    if printf '%s\n' "$FILES" | grep -vE '^marketing/|\.(md|png|jpg)$' | grep -q .; then
+      git cat-file -e "$FULL^{commit}" 2>/dev/null || git fetch -q origin "$HEAD" 2>/dev/null || true
+      want=$(git rev-parse -q --verify "$FULL^{tree}" 2>/dev/null) || want=""
+      [ -n "$want" ] && [ "$(cat "$(git rev-parse --git-dir)/nbq_changed_ok" 2>/dev/null)" = "$want" ] || why="PR 改了代码，头提交 $SHA 没有「相关测试全绿」记录"
+    fi
+  else why="读不到 PR 改了哪些文件，没法核对"; fi
+  if [ -n "$why" ]; then
+    if [ -z "${NBQ_UNTESTED:-}" ]; then
+      echo "❌ [nbq:block:ready_untested] 不转 Ready：$why。"
+      echo "   在本分支提交并推完，跑 node tests/run_all.mjs --changed=origin/main（全绿且工作区干净时自动盖戳），再转 Ready；确实跑不了：NBQ_UNTESTED=\"原因\"。"
+      exit 5
+    fi
+    echo "未跑相关测试就转 Ready，原因：$NBQ_UNTESTED（$why）"
+    gh api -X POST "repos/$R/issues/$PR/comments" -f body="【未测转 Ready】$SHA：$NBQ_UNTESTED" >/dev/null || echo "⚠️ 原因没能留到 PR 上，请手动补一条评论"
+  fi
 fi
 # 11-19（#426/#427 同改 doc_budget.mjs，冲突 + tests 重跑一轮）：转 Ready 前看有没有别的开着的 PR 也在改同一批文件（只提醒，不拦）
 if [ "$ACT" = ready ] && [ "$DRAFT" = true ]; then ov=$(node tools/overlap_check.mjs 2>/dev/null | grep '^⚠️ #' || true); [ -z "$ov" ] || echo "$ov"$'\n'"⚠️ [nbq:warn:overlap] 上面的 PR 和本 PR 改了同一批文件：先合一个，另一个再 bash tools/sync_main.sh；别各自转 Ready 后才撞冲突（冲突重推 = tests 重跑约 35 分钟）。"; fi
