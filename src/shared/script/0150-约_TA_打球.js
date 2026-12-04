@@ -23,7 +23,7 @@ function canInvite(to){if(!ME)return'请先登录';const u=U(to);if(!u||to===ME.
   if(INVITES.some(i=>i.from===ME.id&&i.to===to&&['pending','counter'].includes(i.status)&&!invExpired(i)))return'已经约过 TA 了，等 TA 回复吧';return null}
 
 /* ---------- 时间 / 地点 文案 ---------- */
-const dayTxt=o=>{const d=dayAt(o);return `${o===0?'今天':o===1?'明天':WD[d.getDay()]} ${d.getMonth()+1}/${d.getDate()}`};
+const dayTxt=o=>{const d=cwOf(dayAt(o));return `${o===0?'今天':o===1?'明天':WD[d.getDay()]} ${d.getMonth()+1}/${d.getDate()}`};
 const toMin=t=>{const[h,m]=t.split(':');return +h*60+ +m},fromMin=m=>`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
 const durTxt=(t,e)=>{const m=toMin(e)-toMin(t);return m%60?`${(m/60).toFixed(1)} 小时`:`${m/60} 小时`};
 const venTxt=v=>VEN[v]?VEN[v].short||VEN[v].name:'';
@@ -61,7 +61,7 @@ function invBtnHTML(uid){if(ME&&(uid===ME.id||ME.blocked.has(uid)||blockedPair(M
 /* ---------- 发起 / 改时间：共用一张表单 ---------- */
 let IVF=null;
 function newInvite(to){if(!ME){openAuth(()=>newInvite(to),'登录后就可以约 TA 打球');return}const why=canInvite(to);if(why){toast(why);return}
-  let o=1;while(o<6&&dayAt(o).getDay()!==6)o++;       // 默认最近的周六
+  let o=1;while(o<6&&cwOf(dayAt(o)).getDay()!==6)o++;       // 默认最近的周六
   const mine=venDefaults();
   IVF={kind:'new',to,o,t:'09:00',e:'10:30',dur:90,per:0,venue_id:mine[0]||null,extra:null,search:!mine.length,q:'',game_type:'singles',note:'',hint:''};
   if(!lastTimeDefaults(IVF))strangerDefaults(IVF);drawInviteForm()}
@@ -71,7 +71,7 @@ function strangerDefaults(f){const u=U(f.to)||{},mine=ME.home_club_ids||[],their
   else if(theirs[0]&&VEN[theirs[0]]){f.venue_id=theirs[0];f.search=false;f.hint=`TA 的主 Club 是 ${venTxt(theirs[0])}，已选这里`}}
 /* 打过球：按你们上一场的星期 / 时间 / 场地 / 玩法预填，一键就能发 */
 function lastTimeDefaults(f){const last=gamesTogether(ME.id,f.to).filter(g=>new Date(g.starts_at)<NOW).sort((a,b)=>new Date(b.starts_at)-new Date(a.starts_at))[0];if(!last)return false;
-  const s=new Date(last.starts_at),t=hm(s),wd=s.getDay();let o=null;for(let k=0;k<7;k++)if(dayAt(k).getDay()===wd&&dayAt(k,t)>NOW){o=k;break}
+  const s=new Date(last.starts_at),t=hm(s),wd=cwOf(s).getDay();let o=null;for(let k=0;k<7;k++)if(cwOf(dayAt(k)).getDay()===wd&&dayAt(k,t)>NOW){o=k;break}
   if(o==null||perOf(t)<0)return false;f.o=o;f.t=t;f.per=perOf(t);f.dur=DURS.reduce((a,m)=>Math.abs(m-last.duration_min)<Math.abs(a-last.duration_min)?m:a,90);setEnd(f);
   if(VEN[last.venue_id]){f.venue_id=last.venue_id;f.search=false}f.game_type=last.game_type==='rally'?'rally':'singles';
   f.hint=`已按你们上一场预填：${WD[wd]} ${t} · ${venTxt(last.venue_id)}`;return true}
@@ -91,7 +91,7 @@ function _drawInviteForm(){const f=IVF,u=U(f.to),counter=f.kind==='counter',mine
     ${f.stranger&&!counter?(()=>{const s=stats(f.to);return `<div class="iv-trust"><span>赴约率 <b>${s.played?Math.round(s.att*100)+'%':'—'}</b></span><span>好评 <b>${s.kudos}</b></span><span>打过 <b>${s.played}</b> 场</span></div>`})():''}
     ${f.hint&&!counter?`<div class="iv-hint2">${esc(f.hint)}</div>`:''}
     <div class="iv-l">哪天</div>
-    <div class="iv-days">${days.map(o=>{const d=dayAt(o);return `<button data-iv="day" data-v="${o}" class="${f.o===o?'on':''}"><small>${o===0?'今天':o===1?'明天':WD[d.getDay()]}</small><b>${d.getDate()}</b></button>`}).join('')}</div>
+    <div class="iv-days">${days.map(o=>{const d=cwOf(dayAt(o));return `<button data-iv="day" data-v="${o}" class="${f.o===o?'on':''}"><small>${o===0?'今天':o===1?'明天':WD[d.getDay()]}</small><b>${d.getDate()}</b></button>`}).join('')}</div>
     <div class="iv-l">几点开始</div>
     <div class="iv-tp"><div class="iv-per">${PERIODS.map((p,k)=>`<button data-iv="per" data-v="${k}" class="${f.per===k?'on':''}">${p[0]}${perOf(f.t)===k?'<i></i>':''}</button>`).join('')}</div>
       <div class="iv-slots">${slots.map(t=>{const off=dayAt(f.o,t)<=NOW;return `<button data-iv="tm" data-v="${t}" class="${f.t===t?'on':''}" ${off?'disabled':''}>${t}</button>`}).join('')}</div></div>
@@ -229,6 +229,6 @@ function ivSetSheet(){INV_OPEN(`<div class="iv"><div class="iv-h"><div><b>谁可
   <div class="ivset">${IVSET.map(x=>`<button class="${(ME.invite_from||'all')===x[0]?'on':''}" data-ivset="${x[0]}"><b>${x[1]}</b><small>${x[2]}</small></button>`).join('')}</div></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ivset]');if(!b)return;e.stopPropagation();const v=b.dataset.ivset;
   if(v==='open'){ivSetSheet();return}if(nbqCardBlocked())return;ME.invite_from=v;if(nbqOn())nbqPatchMe('inv',{invite_from:v});INV_CLOSE();INV_RENDER();toast('已更新：'+IVSET.find(x=>x[0]===v)[1])},true);
-const INV_DEMO=()=>{let o=1;while(o<6&&dayAt(o).getDay()!==6)o++;const inv={id:++NID,from:'han',to:'jason',o,t:'09:00',e:'10:30',venue_id:'v2',game_type:'singles',note:'上次双打配合很好，想约你单挑一局',status:'pending',at:Date.now(),countered:false};INVITES.unshift(inv);return inv};
+const INV_DEMO=()=>{let o=1;while(o<6&&cwOf(dayAt(o)).getDay()!==6)o++;const inv={id:++NID,from:'han',to:'jason',o,t:'09:00',e:'10:30',venue_id:'v2',game_type:'singles',note:'上次双打配合很好，想约你单挑一局',status:'pending',at:Date.now(),countered:false};INVITES.unshift(inv);return inv};
 
 

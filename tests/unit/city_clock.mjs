@@ -33,5 +33,9 @@ for (const end of ['pwa', 'web']) {
 process.env.TZ = 'Asia/Shanghai';
 const off = load(false, '2026-12-02T20:00:00Z');   // 上海 12/3 04:00
 T('开关关：照旧按手机时区', iso(off.dayAt(0, '19:00')) === '2026-12-03T11:00:00.000Z' && off.hm(off.dayAt(0, '19:00')) === '19:00', iso(off.dayAt(0, '19:00')));
+// 测试环境（分支预览）默认开，正式站默认关
+const flag = city.find(l => l.startsWith('const NBQ_CITYTZ_ON='));
+const flagAt = env => vm.runInNewContext(flag + ';NBQ_CITYTZ_ON', { nbqFF: (k, v) => v, nbqEnvOf: () => env, location: { hostname: 'x' }, localStorage: { getItem: () => null } });
+T('开关：staging 默认开、prod 默认关', flagAt('staging') === true && flagAt('prod') === false);
 process.env.TZ = tz0;
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
