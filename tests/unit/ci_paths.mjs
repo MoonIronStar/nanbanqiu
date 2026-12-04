@@ -150,6 +150,7 @@ T('闸门 / 合并 / 复用都不把「重拍截图基准」的运行当成测�
 // 11-29（Actions 分钟治理 P2）：collab-board 11 月开了 5,989 次机器（约 7,600 分钟）。触发收窄的两条不许悄悄退回：
 //   ① workflow_run 只认 tests（不再认 tests-fast：两份都触发 = 每个提交开两台机器）；② 草稿 PR 的 synchronize 在 job 级 if 里跳过（不开机器），其余事件（开 / 转 Ready / 转草稿 / 关 / 定时 / 评论）照常
 { const cb = fs.readFileSync(path.join(WF, 'collab-board.yml'), 'utf8');
+  T('collab-board.yml：定时 6 小时一次；评论只有人发的、带【或「复核」的 PR 评论才开机器（#522）', /cron: '17 \*\/6 \* \* \*'/.test(cb) && /github\.event\.issue\.pull_request && github\.event\.comment\.user\.type != 'Bot' && \(contains\(github\.event\.comment\.body, '【'\) \|\| contains\(github\.event\.comment\.body, '复核'\)\)/.test(cb));
   T('collab-board.yml：workflow_run 只认 tests', /workflow_run:\s*\n\s*workflows: \[tests\]\s/.test(cb) && !/workflows: \[[^\]]*tests-fast/.test(cb));
   T('collab-board.yml：草稿 PR 的 synchronize 在 board 任务的 if 里跳过', /board:[\s\S]*?if:[^\n]*github\.event_name != 'pull_request_target' \|\| github\.event\.action != 'synchronize' \|\| github\.event\.pull_request\.draft == false/.test(cb));
   T('collab-board.yml：转 Ready / 转草稿 / 开 / 关 仍会触发（草稿过滤只针对 synchronize）', /pull_request_target:\s*\n\s*types: \[[^\]]*ready_for_review[^\]]*converted_to_draft[^\]]*closed[^\]]*\]/.test(cb)); }
