@@ -111,7 +111,7 @@ jobs:
           fi
 
   scope:                 # 11-22（#557）：PR 只改海报素材 / 文档 → 不开浏览器测试分片（11-29 治理：轻量类再加 owner_todos.json、技能说明、tests/{unit,static,pg,schema}——这几类测试 PR 上由 tests-fast 跑，浏览器分片本来就 --skip 它们；docs/应急 不算，sw_selfdestruct 会读），只跑下面的 lite（站点核对 site.js + 海报尺寸，约 3 分钟）；查不到 / 有别的文件一律完整测试
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft   # 12-05（#522）：草稿不测，也不为分类开机器（一次至少计 1 分钟）
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
