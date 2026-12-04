@@ -29,5 +29,28 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T(name + ' 无脚本错误', errs.length === 0, errs);
     await b.close();
   }
+  // 12-04（所有者真机）：没问过位置时发布球局，发布成功切回首页，定位卡闪一下又被分享卡盖掉，还把这次询问机会记成「已问过」
+  {
+    const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+    const pg = await (await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.test/'); await pg.waitForTimeout(1500);
+    await pg.evaluate(() => { setWho('jason', true); closeSheet(); LOC.asked = false; openCreate() }); await pg.waitForTimeout(600);
+    await pg.evaluate(() => {
+      window.__locShown = false; const sh = document.querySelector('#sheet');
+      new MutationObserver(() => { if (sh.querySelector('[data-a="locAllow"]')) window.__locShown = true }).observe(sh, { subtree: true, childList: true });
+      NG.venue_id = NG.venue_id || Object.keys(VEN)[0]; NG.o = 2; document.querySelector('[data-ng="publish"]').click();
+    });
+    await pg.waitForTimeout(1500);
+    const r = await pg.evaluate(() => ({ locShown: window.__locShown, asked: LOC.asked, share: /分享球局/.test(document.querySelector('#sheet.show')?.innerText || '') }));
+    T('pwa 发布后：分享卡照常出现', r.share, r);
+    T('pwa 发布后：定位卡一次都没出现过', !r.locShown, r);
+    T('pwa 发布后：没有记成「已问过位置」', r.asked === false, r);
+    await pg.evaluate(() => { closeSheet(); closeDetail(); go('me'); go('disc') }); await pg.waitForTimeout(700);
+    T('pwa 之后正常回首页：照常询问位置', await pg.evaluate(() => !!document.querySelector('#sheet.show [data-a="locAllow"]')));
+    T('pwa 发布后：无脚本错误', errs.length === 0, errs);
+    await b.close();
+  }
   console.log(`loc_persist: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();
