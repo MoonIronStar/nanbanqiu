@@ -8,13 +8,13 @@
 import { collect } from './review_state.mjs';
 import { REPO } from './lib/repo.mjs';
 import { execFile, execFileSync } from 'node:child_process'; import crypto from 'node:crypto'; import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
-import { levelOf, redLines } from './decision_card.mjs'; import { carries } from './review_carry.mjs';
+import { levelOf, redLines, coOwns } from './decision_card.mjs'; import { carries } from './review_carry.mjs';
 
 export const OWNER = 'SMG562', WIP_LIMIT = 2, IDLE_DAYS = 3, D = 864e5;
 // 11-13（#233 活锁）：协作者每合一次 main 要等约 5 分钟 CI，而 main 约 20 分钟动一次、所有者约 16 分钟才看一次，同步永远追不上。
 // 同一个 PR 已「合并 main」≥ SYNC_LOOP 次、CI 又是绿的 = 别再同步，留【可合】让所有者当场合（GitHub 的 Approve 不是闸门）。
 // 11-13（协作者指出，#250）：共同所有者只在「CODEOWNERS 那一行也写了他」的路径上能自己合；只写 @SMG562 的路径（pr_merge.sh、gate.sh、CLAUDE.md、ADR、collab-board.yml …）GitHub 分支规则要所有者审，由所有者会话当场合
-export const coOwns = (ownerFiles, codeownersText, login) => { const lines = codeownersText.split('\n').filter(l => /^\//.test(l) && l.includes('@' + login)), res = redLines(lines.join('\n')); return ownerFiles.length > 0 && ownerFiles.every(f => res.some(r => r.test(f))) };
+export { coOwns };
 export const SYNC_LOOP = 2;
 // 11-13（#266）：也认 sync_main.sh 写的「合并 origin/main，为快进合并做准备」（以前只认英文，脚本同步全算 0 次，提示从没触发）
 export const syncsOf = commits => commits.filter(c => (c.parents || []).length > 1 && /^(Merge (remote-tracking )?(branch )?'?(origin\/)?main\b|合并 (origin\/)?main(?![\w\/-]))/.test(c.message || '')).length;
