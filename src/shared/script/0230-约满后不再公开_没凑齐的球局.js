@@ -21,7 +21,7 @@ function openUnfilled(id){const c=api.get(id);if(!c)return;const g=GAMES.find(x=
     UF_OPEN(`<div class="uf"><div class="uf-h">${c.spots<=0?'这局已经凑齐了 🎾':g.status==='cancelled'?'这局已取消':'这局没有凑齐'}</div><p class="uf-s">${esc(relDay(c.start))} ${hm(c.start)} · ${esc(c.v.short)} · ${TYPE[c.game_type]}</p>
       <div class="uf-l">${c.spots>0?ufRow('again',id,'用同样的设置再发一局','场地、玩法、水平都帮你填好，选个新时间就行','p'):''}${ufRow('close',id,'知道了',c.spots>0?'这局已经从发现页撤下':'')}</div></div>`);return}
   const wide=c.ntrp_min<=UTR_MIN&&c.ntrp_max>=UTR_MAX,nmn=Math.max(UTR_MIN,c.ntrp_min-1),nmx=Math.min(UTR_MAX,c.ntrp_max+1);
-  const ns=new Date(+c.start+36e5),ne=new Date(+c.end+36e5),late=ne.getHours()+ne.getMinutes()/60>23||ne.getHours()<6||ne.getDate()!==ns.getDate();
+  const ns=new Date(+c.start+36e5),ne=new Date(+c.end+36e5),we=cwOf(ne),late=we.getHours()+we.getMinutes()/60>23||we.getHours()<6||we.getDate()!==cwOf(ns).getDate();
   UF_OPEN(`<div class="uf"><div class="uf-h">${c.start<=NOW?`还缺 ${c.spots} 位，已开打 · ${hm(new Date(+c.start+LATE_JOIN))} 前别人还能申请`:`还缺 ${c.spots} 位，${ufLeft(c)}后开打`}</div><p class="uf-s">${esc(relDay(c.start))} ${hm(c.start)} · ${esc(c.v.short)} · ${TYPE[c.game_type]}</p>
     <div class="uf-l">${c.start<=NOW?ufRow('closeFull',id,'人齐了，不再接受申请','现场已经凑齐了 / 不想再等'):''}${ufRow('share',id,'再分享一次','发到微信群，附近的球友更容易看到','p')}
       ${wide?'':ufRow('widen',id,'放宽水平要求',`UTR ${f1(c.ntrp_min)}–${f1(c.ntrp_max)} → ${f1(nmn)}–${f1(nmx)}`)}
@@ -34,7 +34,7 @@ function ufDelayConfirm(id){const c=api.get(id),ns=new Date(+c.start+36e5),ne=ne
   UF_OPEN(`<div class="uf"><div class="uf-h">顺延到 ${hm(ns)}–${hm(ne)}？</div><p class="uf-s">先确认场地 ${hm(c.end)} 之后还能续订。${n.length?`${n.map(p=>esc(U(p.user_id).name.split(' ')[0])).join('、')} 会收到通知，时间不合适可以退出。`:''}只能顺延一次。</p>
     <div class="uf-l">${ufRow('delayGo',id,'确认顺延','','p')}${ufRow('open',id,'返回','')}</div></div>`)}
 function ufAgain(id){const g=GAMES.find(x=>x.id===id);UF_CLOSE();if(typeof closeDetail==='function'&&UI.detail)closeDetail();
-  setTimeout(()=>{openCreate();const s0=new Date(g.starts_at);s0.setMinutes(s0.getMinutes()<30?0:30);let t=hm(s0);if(perOf(t)<0)t=firstFree(1)||'18:00';Object.assign(NG,{o:1,t,per:perOf(t),dur:g.duration_min,venue_id:g.venue_id,search:false,type:g.game_type,miss:g.game_type==='doubles'?3-(g.filled||0):3,lv:'custom',mn:g.ntrp_min,mx:g.ntrp_max,tags:new Set(g.tags||[]),note:g.note||'',hide:g.hide_done!==false});
+  setTimeout(()=>{openCreate();const s0=cwOf(g.starts_at);let t=String(s0.getHours()).padStart(2,'0')+(s0.getMinutes()<30?':00':':30');if(perOf(t)<0)t=firstFree(1)||'18:00';Object.assign(NG,{o:1,t,per:perOf(t),dur:g.duration_min,venue_id:g.venue_id,search:false,type:g.game_type,miss:g.game_type==='doubles'?3-(g.filled||0):3,lv:'custom',mn:g.ntrp_min,mx:g.ntrp_max,tags:new Set(g.tags||[]),note:g.note||'',hide:g.hide_done!==false});
     if(dayAt(NG.o,NG.t)<=NOW){const f=firstFree(NG.o);if(f){NG.t=f;NG.per=perOf(f)}}drawCreate()},220)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-uf]');if(!b)return;e.stopPropagation();const k=b.dataset.uf,id=b.dataset.g,g=GAMES.find(x=>x.id===id);
   const pop=document.getElementById('pop');if(pop)pop.classList.remove('show');
