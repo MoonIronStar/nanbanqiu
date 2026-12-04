@@ -1,7 +1,7 @@
 // 转 Ready 闸门（#522，12-05）：改了代码的 PR，头提交没有「相关测试全绿」戳就不给转 Ready；NBQ_UNTESTED="原因" 放行并在 PR 留言。
 // 另测盖戳（tests/lib/stamp.mjs）在 git worktree 里也写得进去（原来写 <目录>/.git/…，worktree 里 .git 是文件，静默失败）。临时仓库 + 假 gh。
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
-import { cleanGitEnv } from '../lib/git_env.mjs'; import { writeStamp, stampable } from '../lib/stamp.mjs';
+import { cleanGitEnv } from '../lib/git_env.mjs'; import { writeStamp, stampable } from '../lib/stamp.mjs'; import { splitNoDb } from '../lib/nodb.mjs';
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-ready-'));
@@ -45,6 +45,13 @@ esac
   T('完整相关测试（可跳 visual / pg）能盖戳', stampable(full) && stampable({ ...full, skip: 'pg,visual' }));
   T('缩小过的跑法不盖戳', [{ changed: 'HEAD~1' }, { changed: true }, { ...full, grep: 'x' }, { ...full, only: 'unit' }, { ...full, shard: '1/4' }, { ...full, fast: true }, { ...full, skip: 'frontend' }, {}].every(a => !stampable(a)));
   T('run_all 真的接了盖戳', /if \(!nFail && stampable\(args\)\) writeStamp\(DIR\)/.test(fs.readFileSync(path.join(ROOT, 'tests/run_all.mjs'), 'utf8')));
+  const L = [{ id: 'pg/a', suite: 'pg' }, { id: 'frontend/e2e', suite: 'frontend', db: true }, { id: 'unit/a', suite: 'unit' }];
+  const split = (o = {}) => splitNoDb(L, { args: full, ci: false, ready: false, ...o });
+  T('本机无数据库：--changed 只跳要数据库的项', split().run.map(t => t.id).join() === 'unit/a' && split().skipped.join() === 'pg/a,frontend/e2e', split());
+  T('有数据库 / CI / 点名跑：一项不跳', [{ ready: true }, { ci: true }, { args: {} }, { args: { ...full, only: 'pg' } }, { args: { ...full, grep: 'e2e' } }].every(o => !split(o).skipped.length));
+  const all = fs.readFileSync(path.join(ROOT, 'tests/run_all.mjs'), 'utf8').split('\n');
+  const unmarked = fs.readdirSync(path.join(ROOT, 'tests/e2e')).filter(f => f.endsWith('.mjs') && /cluster\.mjs/.test(fs.readFileSync(path.join(ROOT, 'tests/e2e', f), 'utf8')) && all.some(l => l.includes(`'e2e/${f}'`) && !l.includes("add('pg'") && !l.includes('db: true')));
+  T('用数据库的端到端测试都标了 db: true', !unmarked.length, unmarked);
   const bare = ['tools/pr_state.sh', '.githooks/pre-push', 'tools/sync_main.sh', 'tools/land_pr.sh'].filter(f => /\$[A-Za-z_]\w*[^\x00-\x7f]/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
   T('$变量 紧挨中文要写 ${变量}（macOS bash 3.2 会报 unbound variable）', !bare.length, bare);
 } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
