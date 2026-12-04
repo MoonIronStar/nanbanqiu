@@ -27,6 +27,19 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await jump(48); await p.settle(500);
     const q = await p.evaluate(() => ({ o: NG.o, past: dayAt(NG.o, NG.t) <= NOW, d: cwOf(dayAt(NG.o)).getDate() }));
     T(tag('过期的选择保持原日期并判为已过'), q.o === -1 && q.past && q.d === 16, q);
+    // 正在输入时过零点：偏移和按钮都先不动（点哪天就是哪天），离开输入框后一起挪
+    const f = await p.evaluate(() => { NG.o = 2; NG.search = true; drawCreate(); document.querySelector('#ngQ').focus(); return +T0 });
+    await jump(24); await p.settle(300);
+    const k = await p.evaluate(() => ({ t0: +T0, o: NG.o, focus: document.activeElement.id }));
+    T(tag('输入中：T0 和偏移不动'), k.focus === 'ngQ' && k.t0 === f && k.o === 2, k);
+    await p.evaluate(() => { document.activeElement.blur(); nbqDayRoll() }); await p.settle(300);
+    const m = await p.evaluate(() => ({ t0: +T0, o: NG.o, on: document.querySelector('[data-ng="day"].on')?.dataset.v }));
+    T(tag('离开输入框后一起挪'), m.t0 > f && m.o === 1 && m.on === '1', m);
+    if (W) for (const [md, want] of [[0, [0, 1]], [2, [2, 1]]]) {   // 后一页：选中的日子 = page + mapDay
+      await p.evaluate(md => { UI.page = 2; UI.mapDay = md; render() }, md); await jump(24); await p.settle(300);
+      const g = await p.evaluate(() => [UI.page, UI.mapDay]);
+      T(tag('后一页 mapDay=' + md + '：地图日期不换天'), g[0] === want[0] && g[1] === want[1], g);
+    }
     T(tag('没有页面错误'), !errs.length, errs);
     await p.close();
   }

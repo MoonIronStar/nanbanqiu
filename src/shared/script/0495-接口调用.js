@@ -344,15 +344,15 @@ async function nbqFresh(force){if(!NBQ_NET||typeof document==='undefined'||docum
   GAMES.length=0;PARTS.length=0;Object.assign(USERS,pub.users);pub.games.forEach(g=>GAMES.push(g));pub.parts.forEach(p=>PARTS.push(p));nbqLinkKeep();nbqRenderSoon();return true}
 if(typeof document!=='undefined'&&NBQ_NET){document.addEventListener('visibilitychange',()=>{nbqFresh()});addEventListener('pageshow',()=>{nbqFresh()});addEventListener('online',()=>{nbqFresh()});setInterval(()=>{nbqFresh()},120000)}
 /* 跨天刷新（#997）：主屏 App 从后台回来不会重新载入，NOW / T0 要跟着走。界面里存的「距今天几天」（日期条、发局 / 邀约表单、邀约）一起挪，指向的日期不变；
-   挪成负数 = 已过期，提交时照常提示「这个时间已经过了」。正在输入时不重画，下一次检查再画 */
-let NBQ_DAY_DIRTY=false;
+   挪成负数 = 已过期，提交时照常提示「这个时间已经过了」。正在输入时只更新 NOW，T0、偏移和画面整体推迟到下一次检查（只挪数不重画，点日期按钮会差一天） */
 function nbqDayRoll(){if(typeof T0==='undefined'||document.visibilityState==='hidden')return;
-  NOW=new Date();const t=cwDayStart(NOW),d=Math.round((t-T0)/864e5);
-  if(d){T0=t;NBQ_DAY_DIRTY=true;
-    const move=x=>{if(x&&typeof x.o==='number')x.o-=d};INVITES.forEach(i=>{move(i);move(i.counter)});move(NG);move(IVF);
-    if(UI.day!=null)UI.day=Math.max(0,UI.day-d);if(UI.mapDay!=null)UI.mapDay=Math.max(0,UI.mapDay-d);UI.exp=new Set()}
-  const a=document.activeElement;if(!NBQ_DAY_DIRTY||a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
-  NBQ_DAY_DIRTY=false;const open=c=>document.querySelector('#sheet.show '+c+',#mbg.show '+c);
+  NOW=new Date();const t=cwDayStart(NOW),d=Math.round((t-T0)/864e5),el=document.activeElement;
+  if(!d||el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))return;
+  T0=t;const move=x=>{if(x&&typeof x.o==='number')x.o-=d};INVITES.forEach(i=>{move(i);move(i.counter)});move(NG);move(IVF);
+  if(UI.day!=null)UI.day=Math.max(0,UI.day-d);
+  if(UI.mapDay!=null){const a=Math.max(0,UI.page+UI.mapDay-d);if(a<UI.page)UI.page=0;UI.mapDay=Math.min(4,a-UI.page)}   // 网页端选中的日子 = page + mapDay
+  UI.exp=new Set();
+  const open=c=>document.querySelector('#sheet.show '+c+',#mbg.show '+c);
   if(open('.ngf')){ngKeep();drawCreate()}else if(IVF&&open('.iv-days')){keepForm();drawInviteForm()}
   render()}
 if(typeof document!=='undefined'&&typeof T0!=='undefined'){document.addEventListener('visibilitychange',nbqDayRoll);addEventListener('pageshow',nbqDayRoll);addEventListener('focus',nbqDayRoll);setInterval(nbqDayRoll,30000)}
