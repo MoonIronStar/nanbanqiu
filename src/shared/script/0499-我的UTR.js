@@ -10,7 +10,7 @@ const UT_EST=[['刚开始学',1],['能稳定对拉',1.5],['会发球、能打比
 const UT={uid:null,at:null,profile:null,got:false,p:null,mode:'off',est:1};
 const utFmt=v=>String(Math.round((+v||0)*100)/100);
 const utShown=()=>ME.utr_estimated?'≈'+(+ME.ntrp).toFixed(1):utFmt(ME.ntrp);
-function utAgo(t){if(!t)return '';const d=Math.floor((Date.now()-t)/864e5);return d<1?'今天更新':d<7?d+' 天前更新':d<60?Math.floor(d/7)+' 周前更新':d<730?Math.floor(d/30)+' 个月前更新':'很久没更新'}
+function utAgo(t){if(!t)return '';const d=Math.max(0,-dOff(new Date(t)));return d<1?'今天更新':d<7?d+' 天前更新':d<60?Math.floor(d/7)+' 周前更新':d<730?Math.floor(d/30)+' 个月前更新':'很久没更新'}
 // 链接 → 主页编号（与服务器 api_set_utr 同一套；空 = ''，认不出 = null）
 function utProfile(s){s=String(s==null?'':s).trim();if(!s)return '';if(/^\d{4,12}$/.test(s))return s;
   const m=s.match(/^(?:https?:\/\/)?(?:app\.|www\.)?(?:utrsports\.net|universaltennis\.com)\/profiles\/(\d{4,12})(?:[/?#].*)?$/i);return m?m[1]:null}
