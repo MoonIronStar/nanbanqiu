@@ -196,6 +196,10 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
       const pub = await pg.evaluate(() => { const b = document.querySelector('[data-ng="publish"]'); return b && { text: b.textContent.trim(), disabled: b.disabled } });
       T(tag('保存反馈·发布：胶囊「发布中…」，按钮禁用但文字不变'), (await cap()) === '发布中…' && !!pub && pub.disabled && pub.text === '发布', [await cap(), pub]); await gone();
       await pg.evaluate(() => { NG.edit = null; if (typeof closeSheet === 'function') closeSheet(); if (typeof closeModal === 'function') closeModal() }).catch(() => {});
+      // 成功后马上是结果页：写入返回当刻胶囊就得看不见（12-04 所有者选 A；快返回时原来要凑满 600ms，会盖在结果页上）
+      S.my1 = null; await pg.evaluate(() => nbqRefresh()); await pg.settle(300); S.slow = 400;
+      const left = await pg.evaluate(async g => { let seen = false; const t = setInterval(() => { const e = document.querySelector('.nbq-st'); if (e && e.classList.contains('show')) seen = true }, 20); await nbqApplyReq(g, 'x'); clearInterval(t); return { seen, op: +getComputedStyle(document.querySelector('.nbq-st')).opacity } }, G1);
+      T(tag('保存反馈：成功返回当刻胶囊已看不见（不盖结果页）'), left.seen && left.op === 0, left); S.slow = 900;
       // 提示条出现时胶囊让位（成功的 toast 紧跟在写入结束后，胶囊还在最短停留里）
       S.my1 = null; await pg.evaluate(() => nbqRefresh()); await pg.settle(300);
       S.fail = 'game_full'; await go("g => nbqApplyReq(g, 'x')", G1); await until(async () => (await cap()) === '发送中…');

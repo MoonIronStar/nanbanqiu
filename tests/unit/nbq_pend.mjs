@@ -54,4 +54,10 @@ function mkEnv(flagOn = true) {
   T('新的到点接手：取消收尾，仍显示忙碌态', e.shown() && !e.el().cls.has('ok')); e.advance(2000); T('旧的收尾定时器不会把新的收掉', e.shown()); s2(true); e.advance(3000); T('最终全部收掉', !e.shown()); }
 { const e = mkEnv(); const a = e.pend.begin('a', { verb: '保存中…' }); e.advance(1000); a(true); e.advance(0); const b = e.pend.begin('b', {}); e.advance(200); b(true); e.advance(699);
   T('✓ 收尾期间一个快操作（没到 250ms 就结束）不改它的节奏：第 899ms 仍在', e.shown() && e.el().cls.has('ok')); e.advance(1); T('✓ 仍按自己的 900ms 准点收（不被快操作顺延）', !e.shown()); }
+{ const e = mkEnv(); const end = e.pend.begin('k', { verb: '发送中…', done: null, now: true }); e.advance(300); end(true);
+  T('now（马上有结果页）：成功当刻收掉，不凑 600ms，且不做淡出', !e.shown() && e.el().cls.has('cut'), [...e.el().cls]);
+  const b = e.pend.begin('b', { verb: '保存中…', done: null }); e.advance(250); T('下一次出现恢复正常淡入', e.shown() && !e.el().cls.has('cut'), [...e.el().cls]); b(true) }
+{ const e = mkEnv(); const end = e.pend.begin('k', { verb: '发送中…', done: null, now: true }); e.advance(300); end(false); e.advance(549); T('now 但失败：仍按最短停留', e.shown()); e.advance(1); T('满 600ms 后收', !e.shown()) }
+{ const e = mkEnv(); const a = e.pend.begin('a', { verb: '加入中…', done: null }); e.advance(100); const b = e.pend.begin('b', { verb: '发送中…', done: null, now: true }); e.advance(300); b(true);
+  T('now 结束时还有别的写入在进行：交给它，不收', e.shown() && e.text() === '加入中…'); a(true) }
 console.log(`nbq_pend: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

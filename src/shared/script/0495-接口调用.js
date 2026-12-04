@@ -349,7 +349,7 @@ const NBQ_BUSY=new Set();   // 同一个操作进行中不重复提交（连点�
 // 要显示胶囊的写入先收键盘：键盘开着时，页面底部的胶囊会被盖住（#951 D9）
 function nbqKbAway(){const a=typeof document!=='undefined'&&document.activeElement;if(a&&(/^(INPUT|TEXTAREA)$/.test(a.tagName)||a.isContentEditable))a.blur()}
 // 不用胶囊上打勾（done:null）：这些操作做完另有提示条或结果页
-const nbqSay=k=>({verb:NBQ_PEND_V[k],done:null});
+const nbqSay=k=>({verb:NBQ_PEND_V[k],done:null,now:true});
 // call: net => Promise<{ok,data,code,...}>；返回成功时的 data，失败返回 null（已提示）
 // opt（可选，ADR 0024）：{verb:'添加中…',done:null|'已…',host:弹层元素,silent}——要等服务器时浮一个小状态胶囊（nbqPend，0493）；不传 = 和以前完全一样
 async function nbqWrite(key,call,opt){
