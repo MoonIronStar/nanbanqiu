@@ -4,10 +4,11 @@
 #     PR / 推 main 的快速档只跑浏览器测试，不腾磁盘、不装 pglast（只有完整档要；PostgreSQL 浏览器端到端测试也要，照装）。
 #   推送到 main：同一个提交已在 PR 上通过 → 复用结果、不重跑（11-04，tools/ci_reuse.sh，只认完全相同的提交号；合并用 tools/pr_merge.sh 只快进）；
 #   否则照常跑快速测试（--quick --fast）。只改文档不跑。
-#   每周日凌晨（墨尔本时间约 3 点）+ 手动：完整测试（含一年数据量性能、全部时间点、回归快照）。
+#   12-05（#522）：PR 头提交已绿、压缩合并到 main → main 上不再重跑浏览器分片（tests-fast 照跑）；改由每天定时对最新 main 跑。
+#   定时（墨尔本约 3 点）：周一、周四完整测试，其余几天快速档；手动：完整测试（含一年数据量性能、全部时间点、回归快照）。
 #   结果：Actions 页面的摘要 = tests/reports/<时间>/summary.md；完整报告和日志在 Artifacts 里下载。
 name: tests
-run-name: "${{ github.event_name == 'workflow_dispatch' && format('tests（手动 {0}）', inputs.mode) || github.event_name == 'pull_request' && format('PR #{0} {1}{2}', github.event.pull_request.number, github.event.pull_request.draft && '未测：草稿 · ' || '', github.event.pull_request.title) || github.event.head_commit.message || 'tests' }}"
+run-name: "${{ github.event_name == 'workflow_dispatch' && format('tests（手动 {0}）', inputs.mode) || github.event_name == 'schedule' && format('tests（定时 {0}）', github.event.schedule == '0 16 * * 0,3' && 'full' || 'quick') || github.event_name == 'pull_request' && format('PR #{0} {1}{2}', github.event.pull_request.number, github.event.pull_request.draft && '未测：草稿 · ' || '', github.event.pull_request.title) || github.event.head_commit.message || 'tests' }}"
 
 on:
   push:
@@ -55,6 +56,7 @@ on:
       - '!marketing/icons/**'   # 11-04：同 tests-fast.yml；海报（marketing/posters 等）仍会触发，因为 tests/frontend/site.js 检查它们
   schedule:
     - cron: '0 16 * * 0,3'      # 11-22（#538）：每晚 → 每周两次（周日、周三 UTC 16:00 = 墨尔本周一、周四 03:00，正好在周一上线和周四冻结之前）；main 自上次全量通过后没有新提交就跳过（gate 任务）。上线前仍可手动跑 full
+    - cron: '0 16 * * 1,2,4,5,6'  # 12-05（#522）：其余五天跑快速档（和 PR 同一套），接替「main 每个压缩合并提交重跑一轮」
   workflow_dispatch:
     inputs:
       mode:
@@ -97,10 +99,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
+          SCHEDULE: ${{ github.event.schedule }}
         run: |
-          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?event=schedule&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' 2>/dev/null || true)
+          # 完整档只认上一次完整档；快速档认任意一次定时通过（12-05：加了每天快速档后，别让它把周一 / 周四的完整档顶掉）
+          if [ "$SCHEDULE" = '0 16 * * 0,3' ]; then want='select(.display_title|test("定时 quick")|not)'; else want='.'; fi
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?event=schedule&status=success&per_page=30" --jq "[.workflow_runs[]|$want][0].head_sha // empty" 2>/dev/null || true)
           if [ -n "$last" ] && [ "$last" = "$SHA" ]; then
-            echo "skip=1" >> "$GITHUB_OUTPUT"; echo "main 自上次夜间全量通过（${SHA:0:7}）后没有新提交：本次跳过" >> "$GITHUB_STEP_SUMMARY"
+            echo "skip=1" >> "$GITHUB_OUTPUT"; echo "main 自上次定时测试通过（${SHA:0:7}）后没有新提交：本次跳过" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "skip=0" >> "$GITHUB_OUTPUT"   # 查不到（接口出错 / 第一次）一律照常测，宁可多跑不漏测
           fi
@@ -193,7 +198,7 @@ jobs:
     env:
       NBQ_CACHE: ${{ github.workspace }}/.nbq-cache
       TZ: Australia/Melbourne
-      NBQ_LITE: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}   # 快速档：下面「跑测试」--skip=static,unit,schema,pg，用不到 pglast / 大磁盘（PostgreSQL 仍要：e2e_fullstack、e2e_admin_login）
+      NBQ_LITE: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event.schedule == '0 16 * * 1,2,4,5,6' }}   # 快速档：下面「跑测试」--skip=static,unit,schema,pg，用不到 pglast / 大磁盘（PostgreSQL 仍要：e2e_fullstack、e2e_admin_login）
     # 并发数保持每台 2 项（11-11 试过 4：2 次运行各偶发 1 项失败——visual/shots、frontend/buddies，重跑才过；并行已由分片提供）
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -254,9 +259,11 @@ jobs:
 
       - name: 跑测试
         if: github.event_name != 'workflow_dispatch' || inputs.mode != 'visual-baseline'
+        env:
+          SCHEDULE: ${{ github.event.schedule }}   # 经环境变量传进脚本，不直接展开（zizmor template-injection）
         run: |
           run_tests() {
-            if [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event_name }}" = "pull_request" ]; then   # PR 和推 main 跑同一套，复用才成立
+            if [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event_name }}" = "pull_request" ] || [ "$SCHEDULE" = "0 16 * * 1,2,4,5,6" ]; then   # PR 和推 main 跑同一套，复用才成立
               node tests/run_all.mjs --quick --fast --skip=static,unit,schema,pg --shard=${{ matrix.shard }} --jobs=2   # 静态 / 单元 / 数据库由 tests-fast.yml 跑（不被取消）
             elif [ "${{ inputs.mode }}" = "quick" ]; then
               node tests/run_all.mjs --quick --fast --shard=${{ matrix.shard }} --jobs=2
@@ -327,13 +334,13 @@ jobs:
           title="定时完整测试（full）红了：需要有人看"
           failed=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '[.jobs[]|select(.conclusion=="failure")|.name]|join("、")' || echo "（没查到）")
           url="https://github.com/$REPO/actions/runs/$RUN_ID"
-          head=$(printf '定时完整测试红了（main %s）。\n\n- 运行：%s\n- 红的任务：%s\n' "${SHA:0:7}" "$url" "$failed")
+          head=$(printf '定时测试红了（完整档或每天的快速档，main %s）。\n\n- 运行：%s\n- 红的任务：%s\n' "${SHA:0:7}" "$url" "$failed")
           rest=$(cat <<'MSG'
           - 具体哪几项测试：打开运行页，各 test (i/n) 任务的注解里有「项目名: 原因」。
 
           **先查再改**：本机 `node tests/run_all.mjs --only=<套件> --grep=<项目名>` 复现；快照类先逐行核对差异确实来自某个有意的提交，再 `--update-snapshots`，不要直接更新。
 
-          （自动消息：只有定时触发的完整测试红了才发；同一个 Issue 继续留言，修好后关掉即可，下次红了会新开。）
+          （自动消息：只有定时触发的测试红了才发；同一个 Issue 继续留言，修好后关掉即可，下次红了会新开。）
           MSG
           )
           body="$head"$'\n'"$rest"

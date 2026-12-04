@@ -108,7 +108,7 @@ T('tests-fast.yml 只有 fast 一个作业；除检出和两步判断外，每�
   && fastY.slice(fastY.indexOf('    steps:')).split(/^      - /m).slice(4).every(x => /env\.NBQ_SKIP != '1'/.test(x)));
 T('tests.yml 没有只做汇总的 test 作业，分片矩阵仍 fail-fast: false', !/\n  test:/.test(tests) && /fail-fast: false/.test(tests));
 // 11-12（#214 阶段 1f）：夜间全量——只有 schedule 才查 gate；main 还是上次夜间全量通过的提交才跳过；查不到一律照常测（宁可多跑不漏测）
-T('夜间全量 gate：只在 schedule 时运行、只认 schedule 触发且成功的上一次、同一提交才 skip，查询失败默认 skip=0', /gate:[^\n]*\n\s+if: github.event_name == 'schedule'/.test(tests) && tests.includes('event=schedule&status=success') && /\$last" = "\$SHA"/.test(tests) && /echo "skip=0"[^\n]*\n/.test(tests) && /\|\| true\)/.test(tests) && /cron: '0 16 \* \* 0,3'/.test(tests));
+T('夜间全量 gate：只在 schedule 时运行、只认 schedule 触发且成功的上一次、同一提交才 skip，查询失败默认 skip=0', /gate:[^\n]*\n\s+if: github.event_name == 'schedule'/.test(tests) && tests.includes('event=schedule&status=success') && /\$last" = "\$SHA"/.test(tests) && /echo "skip=0"[^\n]*\n/.test(tests) && /\|\| true\)/.test(tests) && /cron: '0 16 \* \* 0,3'/.test(tests) && /cron: '0 16 \* \* 1,2,4,5,6'/.test(tests) && /定时 quick/.test(tests));
 // 12-01（#964）：定时完整测试红了要有人知道（11-25、11-29 红了没人看，快照悄悄过期）：只有 schedule 且汇总任务失败才开 / 续 Issue；这个任务不检出代码、权限只多 issues: write
 { const ra = (tests.match(/\n  red-alert:[\s\S]*?(?=\n  [a-z-]+:  )/) || [''])[0];
   T('定时完整测试红了会开 / 续 Issue：只在 schedule 且分片失败时、不检出代码、只多 issues: write', /needs: shard\n\s+if: \$\{\{ always\(\) && github.event_name == 'schedule' && needs.shard.result == 'failure' \}\}/.test(ra) && /\n\s+issues: write\s/.test(ra) && !/uses: actions\/checkout/.test(ra) && !/contents: write/.test(ra) && /runs\/\$RUN_ID\/jobs/.test(ra) && /issues\/\$num\/comments/.test(ra)); }
