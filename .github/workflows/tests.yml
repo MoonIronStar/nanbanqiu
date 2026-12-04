@@ -306,21 +306,9 @@ jobs:
           path: tests/reports/
           retention-days: 14
 
-  test:                  # 汇总：所有分片都成功才算成功。名字保持 test（以前是单个任务）；复用命中 / 草稿 PR 时分片被跳过 → 这里也跳过，整个运行仍是 success（gate / pr_merge / ci_reuse 看的是整个运行的结论）
-    needs: shard
-    if: ${{ !cancelled() && needs.shard.result != 'skipped' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: 所有分片都通过？
-        env: { R: "${{ needs.shard.result }}" }
-        run: |
-          echo "分片结果：$R"
-          [ "$R" = success ] || { echo "::error title=浏览器测试::有分片没通过（$R），看上面各个 test (i/n) 任务的注解"; exit 1; }
-
   red-alert:             # 12-01（#964）：定时完整测试红了没人看（11-25、11-29 两次红都没被发现，快照悄悄过期）→ 红了就在固定标题的 Issue 留言（没有就新开）。只有 schedule 触发；不检出、不跑任何测试 / PR 代码，只带 issues: write
-    needs: test
-    if: ${{ always() && github.event_name == 'schedule' && needs.test.result == 'failure' }}
+    needs: shard
+    if: ${{ always() && github.event_name == 'schedule' && needs.shard.result == 'failure' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
