@@ -2,7 +2,7 @@
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DEV=$('#dev');
-const NOW=new Date(), T0=cwDayStart(NOW);
+let NOW=new Date(), T0=cwDayStart(NOW);   // 回前台 / 过零点由 nbqDayRoll 更新（#997）
 const BASE=cwOf(NOW).getHours()>=17?1:0;
 const dayAt=(o,t='00:00')=>{const d=cwOf(T0),[h,m]=t.split(':');return cwAt(d.getFullYear(),d.getMonth(),d.getDate()+o,+h,+m)};
 const WD=['周日','周一','周二','周三','周四','周五','周六'], WDE=['SUN','MON','TUE','WED','THU','FRI','SAT'];

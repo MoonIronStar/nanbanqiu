@@ -229,6 +229,7 @@ add('frontend', 'frontend/account', ['node', '-r', PRELOAD, path.join(HERE, 'fro
 add('frontend', 'frontend/report', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/report.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
 add('frontend', 'frontend/notif_open', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/notif_open.js')], { pass: [/\d+ passed, 0 failed/], timeout: 400 });
 add('frontend', 'frontend/dst', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/dst.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
+add('frontend', 'frontend/day_roll', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/day_roll.js')], { pass: [/day_roll: \d+ 通过, 0 失败/], timeout: 300 });   // 开着过零点：NOW / T0 和界面里的日期偏移（#997）
 for (const P of ['PWA', 'Web']) add('frontend', 'frontend/xss@' + P, ['node', '-r', PRELOAD, path.join(HERE, 'frontend/xss.js')], { env: { XSS_ONLY: P }, pass: [/PASS xss/], timeout: 900 });   // 11-11：两端互不依赖，拆成两项并行（原来一项串行约 140s）
 add('frontend', 'frontend/csp', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/csp.js')], { pass: [/PASS csp/], timeout: 600 });
 add('frontend', 'frontend/map_radius', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/map_radius.js')], { pass: [/map_radius: \d+ 通过, 0 失败/], timeout: 300 });   // #705 ②：筛选距离变了，地图视野跟着变（带真 Leaflet）
