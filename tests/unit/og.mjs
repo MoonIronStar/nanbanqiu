@@ -1,20 +1,20 @@
 // 分享链接卡片（server/og）：文案规则、head 改写（转义、补标签）、通用兜底、整页处理（用仓库里的手机端 / 网页端页面当资源）
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { relDay, ogTitle, ogDesc, rewriteHead, cardFor, fromApiGame, BRAND } from '../../server/og/card.mjs';
+import { dayText, ogTitle, ogDesc, rewriteHead, cardFor, fromApiGame, BRAND } from '../../server/og/card.mjs';
 import { sharePage } from '../../server/og/page.mjs';
 import { FILES } from '../../tools/site.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 300) : '')) };
 const API0 = { share_code: 'Zz9k', starts_at: '2026-10-29T07:30:00Z', short_name: 'Tennis World', game_type: 'doubles', capacity: 4, filled: 2, utr_min: 3, utr_max: 4, host_nickname: 'Han', host_utr: 4 };
 const NOW = new Date('2026-10-29T08:00:00+11:00');   // 墨尔本周四
-T('relDay：今晚 / 今天 / 明晚 / 明天 / 后天 / 昨天 / 周几', [relDay(0, '18:00', NOW), relDay(0, '09:00', NOW), relDay(1, '19:00', NOW), relDay(1, '08:00', NOW), relDay(2, '10:00', NOW), relDay(-1, '10:00', NOW), relDay(3, '10:00', NOW), relDay(6, '10:00', NOW)].join() === '今晚,今天,明晚,明天,后天,昨天,周日,周三');
-T('relDay：3–6 天写星期，其余写日期，跨年带年份（#997，和前台一致）', [relDay(-2, '10:00', NOW), relDay(7, '10:00', NOW), relDay(70, '10:00', NOW)].join() === '10月27日 周二,11月5日 周四,2027年1月7日 周四', [relDay(-2, '10:00', NOW), relDay(7, '10:00', NOW), relDay(70, '10:00', NOW)]);
-T('relDay：按墨尔本日期算（UTC 还是前一天时）', relDay(0, '18:00', new Date('2026-10-28T14:30:00Z')) === '今晚' && relDay(1, '18:00', new Date('2026-10-28T14:30:00Z')) === '明晚');
+T('日期一律写绝对日期，不写今天 / 明晚（#997 §3 D：聊天软件会缓存预览）', [-2, 0, 1, 2, 7].map(o => dayText(o, NOW)).join() === '10月27日 周二,10月29日 周四,10月30日 周五,10月31日 周六,11月5日 周四', [-2, 0, 1, 2, 7].map(o => dayText(o, NOW)));
+T('跨年带年份', dayText(70, NOW) === '2027年1月7日 周四', dayText(70, NOW));
+T('按墨尔本日期算（UTC 还是前一天时）', dayText(0, new Date('2026-10-28T14:30:00Z')) === '10月29日 周四');
 const G = { code: 'x', o: 0, t: '18:00', v: 'South Camberwell TC', type: 'singles', spots: 1, lvl: '4.5', host: 'Han Liu', hu: '4.5' };
-T('标题：缺位', ogTitle(G, NOW) === '今晚 18:00 · South Camberwell TC · 缺1位球友 · UTR 4.5', ogTitle(G, NOW));
-T('标题：已满员', ogTitle({ ...G, spots: 0 }, NOW) === '今晚 18:00 · South Camberwell TC · 已满员');
+T('标题：缺位', ogTitle(G, NOW) === '10月29日 周四 18:00 · South Camberwell TC · 缺1位球友 · UTR 4.5', ogTitle(G, NOW));
+T('标题：已满员', ogTitle({ ...G, spots: 0 }, NOW) === '10月29日 周四 18:00 · South Camberwell TC · 已满员');
 T('描述', ogDesc(G) === '单打｜发起人 Han Liu UTR 4.5' && ogDesc({ ...G, type: 'doubles' }).startsWith('双打｜') && ogDesc({ ...G, type: 'rally' }).startsWith('拉球｜'));
-T('已取消 / 已结束：标题不写「缺N位」（#316）', ogTitle({ ...G, closed: '已取消' }, NOW) === '今晚 18:00 · South Camberwell TC · 已取消' && ogTitle({ ...G, closed: '已结束' }, NOW).endsWith('已结束'));
+T('已取消 / 已结束：标题不写「缺N位」（#316）', ogTitle({ ...G, closed: '已取消' }, NOW) === '10月29日 周四 18:00 · South Camberwell TC · 已取消' && ogTitle({ ...G, closed: '已结束' }, NOW).endsWith('已结束'));
 T('发起人 UTR 为空：描述不写 0.0（#316）', ogDesc({ ...G, hu: '' }) === '单打｜发起人 Han Liu' && !/0\.0/.test(fromApiGame({ ...API0, host_utr: null }, NOW).hu) && ogDesc(fromApiGame({ ...API0, host_utr: null }, NOW)) === '双打｜发起人 Han');
 T('接口球局状态 cancelled / completed → closed', fromApiGame({ ...API0, status: 'cancelled' }, NOW).closed === '已取消' && fromApiGame({ ...API0, status: 'completed' }, NOW).closed === '已结束' && fromApiGame({ ...API0, status: 'open' }, NOW).closed === '');
 const H = '<head><title>旧</title><meta property="og:title" content="旧标题"><meta property="og:image" content="x"></head><body></body>';
@@ -43,10 +43,10 @@ T('整页：不依赖静态资源服务（资源取不到也照常给壳）', r.
 // 真实球局（接口版）：时间按墨尔本、缺位 = 容量 - 已加入、水平范围；查不到 / 出错退回演示快照或通用卡片
 const API = { share_code: 'Zz9k', starts_at: '2026-10-29T07:30:00Z', short_name: 'Tennis World', game_type: 'doubles', capacity: 4, filled: 2, utr_min: 3, utr_max: 4, host_nickname: 'Han', host_utr: 4 };   // 墨尔本 10-29 18:30（今晚）
 const ag = fromApiGame(API, NOW);
-T('接口球局 → 卡片字段：今晚 18:30、缺 2 位、UTR 3.0–4.0', ag.o === 0 && ag.t === '18:30' && ag.spots === 2 && ag.lvl === '3.0–4.0' && ag.host === 'Han' && ag.hu === '4.0' && ogTitle(ag, NOW) === '今晚 18:30 · Tennis World · 缺2位球友 · UTR 3.0–4.0', ag);
+T('接口球局 → 卡片字段：10月29日 18:30、缺 2 位、UTR 3.0–4.0', ag.o === 0 && ag.t === '18:30' && ag.spots === 2 && ag.lvl === '3.0–4.0' && ag.host === 'Han' && ag.hu === '4.0' && ogTitle(ag, NOW) === '10月29日 周四 18:30 · Tennis World · 缺2位球友 · UTR 3.0–4.0', ag);
 T('接口球局：水平不限 / 单一值 / 已满', fromApiGame({ ...API, utr_min: 1, utr_max: 16 }, NOW).lvl === '不限' && fromApiGame({ ...API, utr_min: 4, utr_max: 4 }, NOW).lvl === '4.0' && fromApiGame({ ...API, filled: 4 }, NOW).spots === 0);
 r = await sharePage('g', 'Zz9k', req('/g/Zz9k', MOB), env, D, async () => ag); t = await r.text();
-T('整页：真实球局的分享链接带这条球局自己的标题（不是通用卡片）', /og:title" content="今晚 18:30 · Tennis World/.test(t) && !t.includes(BRAND.desc), t.slice(0, 0));
+T('整页：真实球局的分享链接带这条球局自己的标题（不是通用卡片）', /og:title" content="[^"]*日 周. 18:30 · Tennis World/.test(t) && !t.includes(BRAND.desc), t.slice(0, 0));
 r = await sharePage('g', 'Zz9k', req('/g/Zz9k', MOB), env, D, async () => { throw new Error('超时') }); t = await r.text();
 T('整页：接口出错 → 退回通用卡片，不报错', r.status === 200 && t.includes(BRAND.title));
 T('链接卡片图（og:image）在站点发布清单里（11-16：新图没登记，线上落回首页、微信没图）', Object.prototype.hasOwnProperty.call(FILES, BRAND.image.replace(/^\//, '')), BRAND.image);

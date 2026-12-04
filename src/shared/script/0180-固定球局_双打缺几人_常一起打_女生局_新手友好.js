@@ -321,7 +321,7 @@ const utrHit=c=>!F.utr||(c.ntrp_max>=F.utr.lo&&c.ntrp_min<=(F.utr.hi>=UR_MAX?99:
 const utrChip=()=>F.utr?`UTR ${urTxt(F.utr.lo,F.utr.hi)}`:'全部水平';
 
 /* ---------- 小红书球票：日期写具体（发布可能不在当天），副券上一个小二维码，扫码直达这局 ---------- */
-const xhsDate=t=>{const d=cwOf(t);return `${d.getMonth()+1}月${d.getDate()}日 ${WD[d.getDay()]}`};
+const xhsDate=t=>{const d=cwOf(t);return `${mdText(d)} ${WD[d.getDay()]}`};   // 分享出去的日期（链接卡片 / 文案 / 图）只用绝对日期，跨年带年份（#997 §3 D）
 function ticketHTML(c){const url=shareURL('https://nanbanqiu.app/g/'+(c.share_code||''),'qr');
   return `<div class="ogT"><div class="t-main"><div class="t-top"><svg><use href="#logo-mark"/></svg><b>南伴球</b><span>${esc(CITY.zh)}网球约球</span></div>
     <div class="t-body"><div class="t-date">${xhsDate(c.start)}</div><div class="t-time">${hm(c.start)}</div><div class="t-place">${esc(c.v.short)}</div>

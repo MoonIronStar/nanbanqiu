@@ -37,5 +37,30 @@ for (const phone of ['Australia/Melbourne', 'Australia/Perth', 'Asia/Shanghai', 
   eq(tag('UTR 3 周'), m.utAgo(+at('2026-11-12T07:00:00+11:00')), '3 周前更新');
   eq(tag('UTR 缺时间'), m.utAgo(0), '');
 }
+// 分享出去的文字和图只用绝对日期（#997 §3 D、§6 第 7 项）：链接标题 / 复制文案 / 小红书图 / 场边分享图
+const one = (f, p) => { const l = rd(f).find(x => x.trimStart().startsWith(p)); if (!l) throw new Error(f + ' 找不到 ' + p); return l };
+const side = 'src/shared/side/0070-一个_App_实例.js';
+for (const phone of ['Australia/Melbourne', 'Asia/Shanghai', 'America/Los_Angeles']) {
+  process.env.TZ = phone;
+  for (const end of ['pwa', 'web']) {
+    const L = f => rd(`src/${end}/script/${f}`), own = ['let NOW=', 'const WD=', 'const hm=', 'const mdText='].map(p => L('0030-工具.js').find(l => l.startsWith(p)));
+    const share = ['const shareText=', 'const ogTitle='].map(p => one(`src/${end}/script/0260-分享球员卡.js`, p));
+    const code = [`const NBQ_CITYTZ_ON=true;const CITY={tz:'Australia/Melbourne'};const TYPE={singles:'单打'},gClosed=()=>'',lvl=()=>'4.0',shareURL=u=>u;`, core, ...own,
+      one('src/shared/script/0180-固定球局_双打缺几人_常一起打_女生局_新手友好.js', 'const xhsDate='), ...share].join('\n').replace('NOW=new Date()', "NOW=new Date('2026-12-03T07:00:00+11:00')");
+    const m = vm.runInNewContext(code + '\n;({xhsDate,shareText,ogTitle})', { Intl, Date, Math, String });
+    const g = s => ({ start: at(s + '+11:00'), v: { short: 'Tennis World' }, spots: 1, game_type: 'singles', share_code: 'x' }), tag = n => `${end} ${phone} ${n}`;
+    eq(tag('链接标题 今晚的局写日期'), m.ogTitle(g('2026-12-03T18:00:00')), '12月3日 周四 18:00 · Tennis World · 缺1位球友 · UTR 4.0');
+    eq(tag('复制文案 明天的局写日期'), m.shareText(g('2026-12-04T09:00:00')).split('\n')[0], '🎾 南伴球｜12月4日 周五 09:00 Tennis World');
+    eq(tag('分享图日期 跨年带年份'), m.xhsDate(at('2027-01-03T10:00:00+11:00')), '2027年1月3日 周日');
+  }
+  const dt = vm.runInNewContext(`const CITY={tz:'Australia/Melbourne'};let nbqYmdFmt;\n${core}\n${one('src/shared/script/0040-工具.js', 'const nbqYMD=')}\n${one(side, 'const dt=')}\n;dt`,
+    { Intl, Math, String, Date: class extends Date { static now() { return +new Date('2026-12-03T07:00:00+11:00') } } });
+  eq(`${phone} 场边分享图按城市时间`, dt(+at('2026-12-02T23:30:00+11:00')), '12.02  23:30');
+  eq(`${phone} 场边分享图 跨年带年份`, dt(+at('2025-12-31T23:30:00+11:00')), '2025.12.31  23:30');
+}
+for (const end of ['pwa', 'web']) {   // 分享用的几行里不许再出现相对日期
+  const hit = rd(`src/${end}/script/0260-分享球员卡.js`).filter(l => /shareText=|ogTitle=|class="ogL"|class="wxbub"/.test(l) && /relDay\(/.test(l));
+  eq(`${end} 分享内容不用 relDay`, hit.length, 0);
+}
 process.env.TZ = tz0;
 console.log(`date_text: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
