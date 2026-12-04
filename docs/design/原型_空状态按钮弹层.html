@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>空状态 · 按钮 · 弹层 设计稿</title>
+<style>
+:root{--bg:#F2F4F2;--g:#176B4D;--lime:#C6EA3D;--ink:#1B2620;--ink2:#44504A;--mut:#5F6D66;--dim:#7F8882;--line:#E5E8E5;--red:#B3382C}
+*{box-sizing:border-box;margin:0}
+body{font:14px/1.5 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;background:#E4E8E4;color:var(--ink);padding:28px 20px 60px}
+h1{font-size:22px}h2{font-size:17px;margin:44px 0 4px}.sub{color:var(--mut);margin-bottom:16px;max-width:760px}
+.row{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start}
+.fr{width:290px}.fr>i{display:block;font-style:normal;font-size:12px;color:var(--mut);margin:0 0 6px 4px}
+.ph{background:var(--bg);border-radius:26px;border:6px solid #1B2620;height:520px;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.top{height:44px;display:flex;align-items:center;padding:0 16px;font-weight:700;font-size:16px;background:var(--bg)}
+.tab{height:50px;margin-top:auto;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;font-size:11px;color:var(--dim)}
+.tab b{color:var(--g)}
+.empty{text-align:center;padding:14px 22px 10px}
+.empty img{width:200px;height:auto;display:block;margin:0 auto 6px}
+.empty h3{font-size:18px;letter-spacing:.01em}.empty p{color:var(--mut);font-size:13.5px;margin:4px 0 16px}
+.btn{height:50px;border-radius:15px;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;width:100%;border:0;font-family:inherit}
+.p{background:var(--g);color:#fff}.s{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.t{background:none;color:var(--g);height:40px;font-size:14px}.d{background:#fff;color:var(--red);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.btn+.btn{margin-top:8px}
+.chip{display:inline-block;background:#fff;border-radius:99px;padding:3px 10px;font-size:12px;color:var(--ink2);margin:2px}
+.chip u{text-decoration:none;color:var(--dim);margin-left:4px}
+.sg{background:#fff;border-radius:14px;padding:11px 14px;text-align:left;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;font-size:13.5px}
+.sg em{font-style:normal;color:var(--g);font-weight:600}
+.card{background:#fff;border-radius:16px;margin:0 14px 10px;padding:12px 14px;font-size:13px;color:var(--ink2)}
+.card b{color:var(--ink);font-size:14px;display:block}
+.dash{border:1.5px dashed #B9C4BD;background:transparent;border-radius:16px;margin:0 14px 10px;padding:14px;text-align:center;color:var(--g);font-weight:600}
+.dim{position:absolute;inset:0;background:rgba(10,20,15,.45)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:24px 24px 0 0;padding:8px 20px 22px}
+.sheet .h{width:36px;height:4px;border-radius:9px;background:#D5DAD6;margin:0 auto 14px}
+.sheet h3{font-size:18px}.sheet p{color:var(--mut);font-size:13px;margin:4px 0 14px}
+.tbl{background:#fff;border-radius:16px;padding:16px;max-width:760px}
+.tbl table{border-collapse:collapse;width:100%;font-size:13px}.tbl td,.tbl th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.dis{opacity:.4}.ld{background:var(--g);color:#fff;opacity:.85}
+.pri{background:#fff;border-radius:16px;padding:16px 20px;max-width:760px}.pri li{margin:5px 0 5px 18px}
+.tag{font-size:11px;background:var(--lime);color:#1B2620;border-radius:6px;padding:1px 6px;margin-left:6px;font-weight:700}
+</style></head><body>
+<h1>空状态 · 按钮 · 弹层 设计稿 <span class="tag">仅设计，未改代码</span></h1>
+<p class="sub">现状（实查 src）：空状态 29 处全是同一个纯文字块 <code>.empty</code>（一个小方块 + 两行字），仓库里 36 个小毛图标和 23 张舞台风插画<b>一张都没接进 App</b>；按钮有 11 种类名、弹层只有一个 <code>.sheet</code> 壳但内容各写各的。下面按「最值得先做」排序出稿，选定后再动代码。</p>
+
+<h2>A · 空状态（先做这 4 个，覆盖 29 处里最常见的）</h2>
+<p class="sub">规则沿用 <code>nanbanqiu-empty-state-ux</code>：会心一笑主句 + 一句下一步；有数据才展示数字；一个主按钮。</p>
+<div class="row">
+
+<div class="fr"><i>A1 某天没有球局（首页 / 日历）</i><div class="ph"><div class="top">发现</div>
+<div class="empty"><img src="../../marketing/icons/舞台风/stage-no-games.svg" alt=""><h3>该你发球了。</h3><p>周三还没有球局。</p>
+<div class="btn p">我来发一局</div><div class="btn t" style="margin-top:2px">有球局通知我</div>
+<div class="sg" style="margin-top:6px"><span>周六有 5 局</span><em>去看看 ›</em></div></div>
+<div class="tab"><b>发现</b><span>我的</span><span>消息</span><span>我</span></div></div></div>
+
+<div class="fr"><i>A2 筛选后没有（自适应放宽，有建议时「发一局」降为次按钮）</i><div class="ph"><div class="top">发现</div>
+<div style="padding:0 16px"><span class="chip">5 km<u>✕</u></span><span class="chip">中级<u>✕</u></span><span class="chip">双打<u>✕</u></span></div>
+<div class="empty"><img src="../../marketing/icons/舞台风/stage-no-results.svg" alt="" style="width:150px"><h3>条件有点挑。</h3><p>放宽一档，就有球局了：</p>
+<div class="sg"><span>距离放到 10 km</span><em>3 局 ›</em></div><div class="sg"><span>日期改到周六</span><em>5 局 ›</em></div>
+<div class="btn s" style="margin-top:4px">自己发一局</div></div>
+<div class="tab"><b>发现</b><span>我的</span><span>消息</span><span>我</span></div></div></div>
+
+<div class="fr"><i>A3 我的球局为空（用「虚线球局卡」代替空白，填空心理）</i><div class="ph"><div class="top">我的球局</div>
+<div class="empty" style="padding-bottom:0"><img src="../../marketing/icons/舞台风/stage-first-game.svg" alt="" style="width:150px"><h3>球拍在包里睡着了。</h3><p>报名或发起后，球局会在这里。</p></div>
+<div class="dash">＋ 发起你的第一局<br><span style="font-weight:400;color:var(--mut);font-size:12px">时间 / 球场照上一次预填</span></div>
+<div class="btn s" style="margin:0 14px;width:auto">去发现页约一局</div>
+<div class="tab"><span>发现</span><b>我的</b><span>消息</span><span>我</span></div></div></div>
+
+<div class="fr"><i>A4 断线 / 加载失败（所有页共用一个组件，带重试）</i><div class="ph"><div class="top">消息</div>
+<div class="empty"><img src="../../marketing/icons/舞台风/stage-offline.svg" alt=""><h3>断线了。</h3><p>网络有点忙，稍后再试。</p>
+<div class="btn p" style="width:60%;margin:0 auto">重试</div></div>
+<div class="tab"><span>发现</span><span>我的</span><b>消息</b><span>我</span></div></div></div>
+</div>
+
+<h2>B · 按钮：11 种类名收敛成 4 档 × 4 状态</h2>
+<p class="sub">每屏只允许 1 个主按钮；高度 50（整行）/ 40（弹层内、卡片内）/ 32（行内小按钮）三档；危险操作永远是次按钮外形 + 红字，主按钮位给「取消」。</p>
+<div class="row"><div class="fr" style="width:300px"><i>四档外形</i>
+<div class="btn p">主按钮 · 报名</div><div class="btn s">次按钮 · 自己发一局</div><div class="btn d">危险 · 退出球局</div><div class="btn t">文字链 · 稍后再说</div></div>
+<div class="fr" style="width:300px"><i>状态（以主按钮为例）</i>
+<div class="btn p">默认</div><div class="btn p" style="background:#0F5239;transform:scale(.98)">按下（深一档 + 缩 2%）</div><div class="btn p ld">报名中…（保留宽度，文字换成转圈）</div><div class="btn p dis">已满员（置灰 + 原因写在按钮上）</div></div></div>
+
+<h2>C · 弹层：一个壳 + 三种内容</h2>
+<p class="sub">壳已存在（<code>.sheet</code>，24px 圆角、把手、遮罩），缺的是内容规范：标题一行 + 必要时一句副标题（只限不可逆 / 权限 / 出错三种，见前端风格 §7）；底部按钮永远「主在上、次在下」。</p>
+<div class="row">
+<div class="fr"><i>C1 确认（不可逆）</i><div class="ph"><div class="top">球局详情</div><div class="dim"></div>
+<div class="sheet"><div class="h"></div><h3>退出这局球？</h3><p>距开始不到 2 小时，退出会记一次临时退出。</p><div class="btn p">再想想</div><div class="btn d">仍然退出</div></div></div></div>
+
+<div class="fr"><i>C2 成功（舞台风插画 + 一句话，自动 3 秒收起）</i><div class="ph"><div class="top">球局详情</div><div class="dim"></div>
+<div class="sheet" style="text-align:center"><div class="h"></div><img src="../../marketing/icons/舞台风/stage-joined.svg" alt="" style="width:170px"><h3>位置给你留好了。</h3><p style="margin-bottom:12px">发起人确认后会通知你。</p><div class="btn s">好的</div></div></div></div>
+
+<div class="fr"><i>C3 权限说明（为什么要）</i><div class="ph"><div class="top">发现</div><div class="dim"></div>
+<div class="sheet"><div class="h"></div><h3>打开通知？</h3><p>只用来告诉你：申请结果、有人加入、开球前提醒。</p><div class="btn p">打开通知</div><div class="btn t">暂时不要</div></div></div></div>
+</div>
+
+<h2>D · 「这些子界面和元素」具体还包括哪些（按价值排序，供你勾选）</h2>
+<div class="pri"><ol>
+<li><b>空状态 4 个模板（A1–A4）</b>：一个共用组件替换 29 处纯文字块，图用已有舞台风 SVG，改动集中在 <code>.empty</code>。<span class="tag">建议先做</span></li>
+<li><b>按钮收敛（B）</b>：先做外形与状态规范 + 新代码只用 4 档，旧类名随碰随换（棘轮）。</li>
+<li><b>弹层三件套（C）</b>：确认 / 成功 / 权限，统一按钮顺序与副标题规则。</li>
+<li>骨架屏 / 加载（现在「正在恢复登录…」纯文字）：「热身中」+ 列表灰块。</li>
+<li>Toast 轻提示（成功 / 失败）与通知红点、角标。</li>
+<li>球局卡片状态标签（已满 / 已取消 / 快开始）、头像占位、表单错误提示与输入框聚焦态。</li>
+<li>网页端（电脑）版同一组件的宽屏排法；管理后台空表格（独立，优先级最低）。</li>
+</ol></div>
+</body></html>
