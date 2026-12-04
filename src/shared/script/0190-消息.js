@@ -43,7 +43,15 @@ function cxPatch(t){const th=document.querySelector('#sheet.show .cx-th,#mbg.sho
   if(!th||th.dataset.t!==String(t.id)||th.dataset.closed!==String(gameClosed(t)))return false;
   const next=document.createElement('template');next.innerHTML=threadHTML(t);
   ['.cx-hd','.cx-msgs'].forEach(s=>{th.querySelector(s).innerHTML=next.content.querySelector(s).innerHTML});
-  const lh=document.querySelector('#mbg .cx-lh');if(lh)lh.nextElementSibling.outerHTML=inboxHTML();return true}
+  cxList();return true}
+// 网页端弹窗左侧的会话列表
+function cxList(){const lh=document.querySelector('#mbg .cx-lh');if(lh)lh.nextElementSibling.outerHTML=inboxHTML()}
+// 用户眼前开着的是不是这个会话（手机端看遮罩：#sheet 的 show 晚一帧才加上）
+function cxOn(tid){const th=document.querySelector('#mbg.show .cx-th')||(document.querySelector('#sbg.show')&&document.querySelector('#sheet .cx-th'));return CXCUR===tid&&!!th&&th.dataset.t===String(tid)}
+// 晚到的返回、用户已经不在这个会话：只更新会话列表和红点，不切画面、不碰输入框（#1021）。页面上正在别处打字就不重画页面
+function cxSync(){cxList();const a=document.activeElement;
+  if(!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&!a.closest('#sheet,#modal')))INV_RENDER();
+  if(typeof nrBadge==='function')nrBadge()}
 // 发成功后清输入框：只清还是发出去的那句的框（等网络时又打的字留着）
 function cxClear(tid,text){const i=document.querySelector(`.cx-th[data-t="${tid}"] #cxIn`);if(i&&i.value.trim().slice(0,200)===text)i.value=''}
 function cxDraw(tid){if(!ME)return;CXCUR=tid;const t=THREADS.find(x=>x.id===tid);LASTREAD[ME.id+'|'+tid]=Date.now();if(!cxPatch(t))CX_SHOW(t);INV_RENDER();

@@ -45,7 +45,7 @@ const inputKit = pg => {
         if (p === '/api/notifications') return J(200, { notifications: [] });
         if (p === '/api/profiles') return J(200, { profiles: { [HOST]: card(HOST, 'Host', 1200) } });
         if (p === '/api/threads') return J(200, { threads: threads() });
-        if (p === `/api/threads/${T1}/messages`) { S.msgGets++; return J(200, { messages: S.msgs[T1] }) }
+        if (p === `/api/threads/${T1}/messages`) { S.msgGets++; if (S.holdGet) await S.holdGet; return J(200, { messages: S.msgs[T1] }) }
         if (p === `/api/threads/${T2}/messages`) return J(200, { messages: [] });
         return J(404, { error: 'not_found' }) }
       if (p === '/api/me/pact') return J(200, { ok: true });
@@ -116,6 +116,55 @@ const inputKit = pg => {
     await pg.evaluate(() => { try { CX_CLOSE() } catch (e) { } }); await pg.settle(500);
     S.log.length = 0; await pg.evaluate(g => openThread(gameThread(g, true).id), G1); await until(() => pg.evaluate(() => THREADS.length > 0 && !THREADS.some(t => t.tmp)));
     T(tag('球局群聊：POST /api/threads 带球局，建好后能打开'), S.log[0] === 'POST /api/threads' && S.bodies['POST /api/threads'].game_id === G1 && (await pg.evaluate(() => THREADS.some(t => t.type === 'game' && t.id !== undefined && !t.tmp && t.srv))), [S.log, await pg.evaluate(() => THREADS.map(t => [t.id, t.type, !!t.tmp]))]);
+    // #1021：等网络时换了会话 / 关了聊天，晚到的返回只更新数据和列表，不切画面、不动输入框、不标已读
+    { const th = () => pg.evaluate(() => { const e = document.querySelector('#mbg.show .cx-th') || (document.querySelector('#sbg.show') && document.querySelector('#sheet .cx-th')); return e ? e.dataset.t : null });
+      const open = async t => { await pg.evaluate(t => openThread(t), t); await until(() => th().then(x => x === t)); await pg.settle(500) };
+      const start = t => pg.evaluate(t => { openThread(t) }, t);
+      const close = async () => { await pg.evaluate(() => CX_CLOSE()); await pg.settle(500) };
+      const unread = () => pg.evaluate(t => cxUnread(THREADS.find(x => x.id === t)), T1);
+      const hold = k => { let go; S[k] = new Promise(r => go = r); return () => { go(); S[k] = null } };
+      const reads = () => S.log.filter(x => x === 'POST /api/threads/T1/read').length;
+      const preview = x => pg.evaluate(x => document.querySelector('.cx-web .cx-l').innerText.includes(x), x);
+      let n = 2000; const incoming = async body => { S.msgs[T1].push({ id: ++n, sender_id: HOST, body, created_at: new Date(await pg.evaluate(() => Date.now())).toISOString() }); S.t1read = false };
+      const lateGet = async (kick, between) => { const go = hold('holdGet'), g = S.msgGets; await kick(); await until(() => S.msgGets > g); await between(); S.log.length = 0; go(); await pg.settle(700) };
+      const poll = () => pg.evaluate(() => { nbqChatLive() });
+      const stayB = async () => (await th()) === T2 && await sameIn('给B的话');
+      const toB = async () => { await open(T2); await markIn('给B的话') };
+
+      await close(); await open(T1); await typeIn('A的草稿'); await incoming('晚到的轮询'); await lateGet(poll, toB);
+      T(tag('换会话后轮询返回：停在新会话，同一输入框、焦点、草稿原样'), await stayB(), [await th(), await inState()]);
+      T(tag('换会话后轮询返回：不标已读，未读数仍在，消息已入库'), reads() === 0 && (await unread()) > 0 && await pg.evaluate(() => MSGS.some(m => m.text === '晚到的轮询')), [S.log, await unread()]);
+      if (W) T(tag('换会话后轮询返回：左侧列表预览更新'), await preview('晚到的轮询'));
+      await open(T1);
+      T(tag('换会话后轮询返回：回到旧会话，草稿框里没有别处的字'), (await pg.inputValue('#cxIn')) === '', await inState());
+
+      await typeIn('慢发的话'); let go = hold('hold'); await tapSend(); await pg.settle(100); await toB(); go(); await until(() => pg.evaluate(() => MSGS.some(m => m.text === '慢发的话'))); await pg.settle(500);
+      T(tag('发送途中换会话：停在新会话，同一输入框、焦点、草稿原样'), await stayB(), [await th(), await inState()]);
+      if (W) T(tag('发送途中换会话：左侧列表预览更新'), await preview('慢发的话'));
+      await open(T1);
+      T(tag('发送途中换会话：回到旧会话看得到这条，草稿框没有别处的字'), /慢发的话/.test(await msgsText()) && (await pg.inputValue('#cxIn')) === '', [await msgsText(), await inState()]);
+
+      await incoming('关层后的轮询'); await lateGet(poll, close);
+      T(tag('关掉聊天后轮询返回：不弹回、不标已读、未读仍在'), (await th()) === null && reads() === 0 && (await unread()) > 0, [await th(), S.log, await unread()]);
+      { const g = S.msgGets; await pg.evaluate(() => nbqChatLive()); await pg.settle(300);
+        T(tag('聊天关着：轮询不再读这个会话'), S.msgGets === g && (await th()) === null, [S.msgGets - g, await th()]) }
+
+      await open(T1); await typeIn('关层时发的'); go = hold('hold'); await tapSend(); await pg.settle(100); await close(); go(); await until(() => pg.evaluate(() => MSGS.some(m => m.text === '关层时发的'))); await pg.settle(500);
+      T(tag('发送途中关掉聊天：不弹回'), (await th()) === null, await th());
+
+      await open(T2); await incoming('点开时的新消息'); await lateGet(() => start(T1), toB);
+      T(tag('点开会话未返回时换到别的会话：停在后点的那个，输入框不动'), await stayB(), [await th(), await inState()]);
+      T(tag('点开会话未返回时换走：旧会话不标已读'), reads() === 0, S.log);
+      await lateGet(() => start(T1), close);
+      T(tag('点开会话未返回时关掉聊天：不弹回、不标已读'), (await th()) === null && reads() === 0, [await th(), S.log]);
+      await open(T1); await close(); await pg.evaluate(() => { CXCUR = null; CX_INBOX() }); await pg.settle(500); await lateGet(() => start(T1), async () => { await pg.evaluate(t => cxDraw(t), T2); await pg.settle(500) });   // 推送等路径另开了会话
+      T(tag('点开会话未返回时别处开了另一个会话：不抢回去'), (await th()) === T2 && reads() === 0, [await th(), S.log]);
+      await close(); await lateGet(() => start(T1), async () => { await pg.evaluate(h => openCard(h), HOST); await pg.settle(500) });
+      T(tag('点开会话未返回时打开了球员卡：不盖上去'), (await th()) === null && reads() === 0, [await th(), S.log]);
+      await pg.evaluate(() => { try { closeSheet() } catch (e) { } try { closeModal() } catch (e) { } const p = document.getElementById('pop'); if (p) p.classList.remove('show') }); await pg.settle(500);
+      await open(T1);
+      T(tag('之后再点开：正常打开并标已读'), /点开时的新消息/.test(await msgsText()) && (await unread()) === 0, [await msgsText(), await unread()]);
+    }
     // 点新消息的推送（地址带 ?t=会话&n=通知&k=chat）：直接打开那个会话，不去通知页
     await pg.evaluate(() => { try { CX_CLOSE() } catch (e) { } }); await pg.settle(400); S.log.length = 0;
     await pg.goto('https://nanbanqiu.app/?t=' + T1 + '&n=9&k=chat'); await pg.settle(600);
