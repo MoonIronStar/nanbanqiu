@@ -54,7 +54,7 @@ jobs:
           [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "::error::只能从 main 运行（现在是 $GITHUB_REF）"; exit 1; }
           printf '%s' "$REF" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$' && ! printf '%s' "$REF" | grep -q '\.\.' \
             || { echo "::error::分支名不合法"; exit 1; }
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: "${{ github.event_name == 'push' && github.sha || 'main' }}", fetch-depth: 0, persist-credentials: false }   # 自动：就用这次 push 的提交
       - name: 只取该分支的 server/migrations/*.sql
         env: { REF: "${{ inputs.ref || 'main' }}", EV: "${{ github.event_name }}" }
@@ -135,7 +135,7 @@ jobs:
           [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "::error::只能从 main 运行（现在是 $GITHUB_REF）"; exit 1; }
           printf '%s' "$REF" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$' && ! printf '%s' "$REF" | grep -q '\.\.' || { echo "::error::分支名不合法（正式库必须写 ref）"; exit 1; }
           printf '%s' "$SHA" | grep -Eq '^[0-9a-f]{7,40}$' || { echo "::error::正式库必须填 sha（7–40 位小写十六进制）"; exit 1; }
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: main, fetch-depth: 0, persist-credentials: false }
       - name: 取分支头，核对提交号，只留迁移目录
         id: p
@@ -182,7 +182,7 @@ jobs:
       contents: read
       actions: write   # 只用来在最后触发 db-parity（只读核对）
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: main, fetch-depth: 0, persist-credentials: false }
       - name: 缺 Secret 就明说
         env: { P: "${{ secrets.NBQ_DB_URL_PROD }}", S: "${{ secrets.NBQ_DB_URL_STAGING }}" }
