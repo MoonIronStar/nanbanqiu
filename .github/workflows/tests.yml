@@ -259,9 +259,11 @@ jobs:
 
       - name: 跑测试
         if: github.event_name != 'workflow_dispatch' || inputs.mode != 'visual-baseline'
+        env:
+          SCHEDULE: ${{ github.event.schedule }}   # 经环境变量传进脚本，不直接展开（zizmor template-injection）
         run: |
           run_tests() {
-            if [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event_name }}" = "pull_request" ] || [ "${{ github.event.schedule }}" = "0 16 * * 1,2,4,5,6" ]; then   # PR 和推 main 跑同一套，复用才成立
+            if [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event_name }}" = "pull_request" ] || [ "$SCHEDULE" = "0 16 * * 1,2,4,5,6" ]; then   # PR 和推 main 跑同一套，复用才成立
               node tests/run_all.mjs --quick --fast --skip=static,unit,schema,pg --shard=${{ matrix.shard }} --jobs=2   # 静态 / 单元 / 数据库由 tests-fast.yml 跑（不被取消）
             elif [ "${{ inputs.mode }}" = "quick" ]; then
               node tests/run_all.mjs --quick --fast --shard=${{ matrix.shard }} --jobs=2
