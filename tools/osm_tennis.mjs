@@ -11,7 +11,7 @@ let data;
 for (const h of hosts) {
   try {
     console.log('请求', h);
-    const r = await fetch(h, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'nanbanqiu-venue-check/1.0 (liuhan213@gmail.com)' } });
+    const r = await fetch(h, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'nanbanqiu-venue-check/1.0 (+https://nanbanqiu.app)' } });
     if (!r.ok) { console.log('  HTTP', r.status); continue; }
     data = await r.json(); break;
   } catch (e) { console.log('  失败', e.message); }

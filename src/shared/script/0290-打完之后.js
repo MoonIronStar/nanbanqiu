@@ -43,7 +43,7 @@ const _rcCreate=api.create;api.create=function(d){const id=_rcCreate.call(api,d)
 // 结尾的好感受：一个数字 + 一句只属于这场的亮点（第一场 / 里程碑 / 第一次来这个球场 / 和同一个人第 N 场 / 本月第 N 场），不做成任务
 const RC_MILE=[10,25,50,100,150,200,300,500];
 function rcHero(g,uid){const s=stats(uid),n=s.played,c=V(g),os=rcOthers(g,uid),mine=GAMES.filter(x=>x.status!=='cancelled'&&rcEnd(x)<=Date.now()&&PARTS.some(p=>p.game_id===x.id&&p.user_id===uid&&p.status==='approved'));
-  const st=new Date(g.starts_at),month=mine.filter(x=>{const d=new Date(x.starts_at);return d.getFullYear()===st.getFullYear()&&d.getMonth()===st.getMonth()}).length,
+  const st=cwOf(g.starts_at),month=mine.filter(x=>{const d=cwOf(x.starts_at);return d.getFullYear()===st.getFullYear()&&d.getMonth()===st.getMonth()}).length,
     atV=mine.filter(x=>x.venue_id===g.venue_id).length,pal=os.map(u=>[u,playedCount(uid,u)]).sort((a,b)=>b[1]-a[1])[0];
   const hl=n<=1?'你在南伴球的第一场 🎾':RC_MILE.includes(n)?`第 ${n} 场，一个小里程碑 🎉`:atV===1?`第一次在 ${esc(c.v.short)} 打球`:pal&&pal[1]>=3?`和 ${esc(U(pal[0]).name.split(' ')[0])} 一起打的第 ${pal[1]} 场`:`${st.getMonth()+1} 月的第 ${month} 场`;
   return {n,hl}}

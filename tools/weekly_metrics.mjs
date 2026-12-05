@@ -31,7 +31,7 @@ export function compute({ runs, pulls, now, days = 7, commits, drillText }) {
   const by = {}; for (const p of merged) if (p.user?.login && p.user.type !== 'Bot' && !/\[bot\]$/.test(p.user.login)) (by[p.user.login] ??= []).push((Date.parse(p.merged_at) - Date.parse(p.created_at)) / H);
   const leadBy = Object.entries(by).map(([u, a]) => ({ u, n: a.length, med: median(a), p90: pct(a, 0.9) })).sort((a, b) => b.n - a.n);
   const mergeMain = commits ? { n: commits.filter(c => isMergeMain(c.commit?.message ?? c.message)).length, all: commits.length } : null;
-  // 变更失败率 / 恢复时间：看 smoke（推 main 后核对线上 + 每 6 小时）
+  // 变更失败率 / 恢复时间：看 smoke（推 main 后核对线上 + 每 12 小时）
   const smoke = runs.filter(r => wf(r) === 'smoke' && r.status === 'completed' && ['success', 'failure'].includes(r.conclusion)).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
   const smokePush = smoke.filter(r => r.event === 'push');
   const cfr = smokePush.length ? smokePush.filter(r => r.conclusion === 'failure').length / smokePush.length : null;

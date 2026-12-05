@@ -40,6 +40,7 @@ function measure(sel) {
     const W = f === 'Web', HTML = fs.readFileSync(path.join(DIR, '南伴球_' + f + '.html'));
     for (const tz of TZS) for (const vw of (W ? [1280, 1024] : [320, 390])) {
       const ctx = await b.newContext({ viewport: { width: vw, height: W ? 860 : 844 }, timezoneId: tz });
+      if (process.env.NBQ_CITYTZ) await ctx.addInitScript(() => localStorage.setItem('nbq_ff_citytz', '1'));   // 开关开：时间栏标的是「墨尔本时间」（#997）
       const p = await ctx.newPage(); p.on('pageerror', x => errs.push(f + ' ' + x.message));
       await p.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML }));
       await p.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await p.route('https://basemaps.cartocdn.com/**', r => r.abort());

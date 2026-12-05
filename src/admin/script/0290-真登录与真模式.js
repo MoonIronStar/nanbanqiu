@@ -90,7 +90,13 @@ function realAccountPage(){const m=RL.me,perms=Array.isArray(m.perms)?m.perms:[]
 // 球场审核、场边举报还在后面的步骤，这一页只放举报，页脚如实写明。刚处理完立即重读，不在本地改状态（刷新后还在 = 以服务器为准）。
 const RP={list:null,err:null,loading:false,loadedAt:0,busy:new Set()};
 const RP_TYPE={user:'用户',game:'球局'};
-function rpAgo(t){const m=Math.max(0,Math.round((Date.now()-new Date(t))/6e4));return m<1?'刚刚':m<60?m+' 分钟前':m<1440?Math.round(m/60)+' 小时前':m<2880?'昨天':Math.round(m/1440)+' 天前'}
+// 后台时间（#997 第 8 项）：规则同前台 nbqAgo（unit/admin_time 对照）；日期钟点一律按墨尔本，不跟浏览器时区
+const ADM_TZ='Australia/Melbourne';
+const admYMD=t=>new Intl.DateTimeFormat('en-CA',{timeZone:ADM_TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(t).split('-').map(Number);
+function rpAgo(t){const at=t==null||t===''?NaN:+new Date(t);if(!Number.isFinite(at))return '';const now=Date.now(),s=now-at;
+  if(s<6e4)return '刚刚';if(s<36e5)return Math.floor(s/6e4)+' 分钟前';if(s<864e5)return Math.floor(s/36e5)+' 小时前';
+  const a=admYMD(at),b=admYMD(now),n=Math.round((Date.UTC(b[0],b[1]-1,b[2])-Date.UTC(a[0],a[1]-1,a[2]))/864e5);
+  return n<=1?'昨天':n<7?n+' 天前':`${a[0]===b[0]?'':a[0]+'年'}${a[1]}月${a[2]}日`}
 function rpSrc(r){return r.source==='email'?'邮件录入':r.via==='chat'?'站内 · 聊天':'站内 · 球员卡'}
 async function rpLoad(){if(RP.loading)return;RP.loading=true;
   const r=await admApi('GET','/reports');RP.loading=false;RP.loadedAt=Date.now();
@@ -245,7 +251,8 @@ async function upLoad(more){const g=++UP.gen;UP.loading=true;UP.err=null;
   else UP.err=r.status===403?'你的角色不能查看球友':r.ok?'服务返回的内容不对，请稍后再试':realErr(r);
   if(RL.me&&S.page==='users'){const had=document.activeElement&&document.activeElement.matches&&document.activeElement.matches('[data-upq]');render();
     if(had){const el=document.querySelector('[data-upq]');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}}}}
-const upDate=t=>{if(!t)return '—';const d=new Date(t);return isNaN(d)?'—':d.toLocaleDateString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit'})};
+const upDate=t=>{const d=new Date(t||NaN);return isNaN(d)?'—':admYMD(d).map(n=>String(n).padStart(2,'0')).join('/')};
+const admStamp=t=>{const d=new Date(t||NaN);return isNaN(d)?'—':upDate(d)+' '+d.toLocaleTimeString('en-GB',{timeZone:ADM_TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'})};
 function realUsersPage(){
   if(!UP.loaded&&!UP.loading&&!UP.err)upLoad(false);
   const total=Object.values(UP.counts).reduce((a,b)=>a+b,0);
