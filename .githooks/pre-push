@@ -13,19 +13,22 @@ while read -r lref lsha rref rsha; do
       git merge-base --is-ancestor "$rsha" "$lsha" 2>/dev/null || why="改写远端历史（远端 ${rsha:0:7} 不是要推的提交的祖先，或本地没有它：先 git fetch）：${rref#refs/heads/}"
     fi
     if [ -n "$why" ]; then
-      if [ -n "$NBQ_REWRITE" ]; then echo "改写 / 删除远端历史，原因：$NBQ_REWRITE（$why）"
-      else echo "推送被拦下[nbq:block:pre_push]：这次会$why。普通推送不会这样；确实需要请 NBQ_REWRITE=\"原因\" git push …"; exit 1; fi
+      if [ -n "$NBQ_REWRITE" ]; then echo "改写 / 删除远端历史，原因：${NBQ_REWRITE}（${why}）"
+      else echo "推送被拦下[nbq:block:pre_push]：这次会${why}。普通推送不会这样；确实需要请 NBQ_REWRITE=\"原因\" git push …"; exit 1; fi
     fi ;;
   esac
-  # 11-19：非草稿 PR 的完整 tests 要跑 30–43 分钟，每次推新提交都从头重算 → 正在跑时提醒（只提醒、读不到就静默；NBQ_REPUSH_CHECK=0 关）
+  # 非草稿 PR 的完整 tests 要跑约 35 分钟，每次推新提交都从头重算 → 正在跑时拦下（11-19 起提醒，12-05 起拦，#522）。NBQ_REPUSH="原因" 放行；读不到 = 不拦
   case "$rref" in refs/heads/main|refs/heads/staging) ;; refs/heads/*)
     # 11-29：仓库名从 tools/lib/repo.mjs 取（唯一来源）；origin 不是这个仓库（测试临时仓库、别的项目）就不查。head= 用仓库所属账号（组织或个人）
     NBQR=$(node "$(dirname "$0")/../tools/lib/repo.mjs" 2>/dev/null)
-    if [ "${NBQ_REPUSH_CHECK:-1}" != 0 ] && [ "$lsha" != "$Z" ] && [ -n "$NBQR" ] && git remote get-url origin 2>/dev/null | grep -qiF "$NBQR" && command -v gh >/dev/null 2>&1; then
+    if [ "$lsha" != "$Z" ] && [ -n "$NBQR" ] && git remote get-url origin 2>/dev/null | grep -qiF "$NBQR" && command -v gh >/dev/null 2>&1; then
       lim="$(dirname "$0")/../tests/lib/q.sh"   # 每次 gh 限时 8 秒（macOS 没有 timeout，q.sh 里有兜底）
-      hs=$(bash "$lim" --raw --timeout=8 gh api "repos/$NBQR/pulls?state=open&head=${NBQR%%/*}:${rref#refs/heads/}" --jq '.[0]|select(.draft==false)|.head.sha' 2>/dev/null)
-      [ -z "$hs" ] || [ "$(bash "$lim" --raw --timeout=8 gh api"repos/$NBQR/actions/runs?head_sha=$hs&per_page=30" --jq '[.workflow_runs[]|select(.name=="tests" and .status!="completed")]|length' 2>/dev/null || echo 0)" -eq 0 ] || \
-        echo "提醒[nbq:warn:repush]：这个分支的 PR 已转 Ready，完整 tests 正在跑（约 35 分钟）；这次推送会让它从头重算。能攒成一次推送就先别推（改完这轮要改的再推）。"
+      hs=$(bash "$lim" --raw --timeout=8 gh api "repos/$NBQR/pulls?state=open&head=${NBQR%%/*}:${rref#refs/heads/}" --jq '.[0]|select(.draft==false)|.head.sha' 2>/dev/null) || hs=""
+      run=0; [ -z "$hs" ] || run=$(bash "$lim" --raw --timeout=8 gh api "repos/$NBQR/actions/runs?head_sha=$hs&per_page=30" --jq '[.workflow_runs[]|select(.name=="tests" and .status!="completed")]|length' 2>/dev/null) || run=0
+      case "$run" in ''|0|*[!0-9]*) ;; *)
+        if [ -n "$NBQ_REPUSH" ]; then echo "tests 正在跑仍推送，原因：$NBQ_REPUSH"
+        else echo "推送被拦下[nbq:block:repush]：这个分支的 PR 已转 Ready，完整 tests 正在跑（约 35 分钟），这次推送会让它从头重算。把这轮要改的攒齐，等它跑完再推（或先 bash tools/pr_state.sh <PR号> draft）；确实要现在推：NBQ_REPUSH=\"原因\" git push …"; exit 1; fi ;;
+      esac
     fi ;;
   esac
   [ "$rref" = "refs/heads/main" ] || continue
