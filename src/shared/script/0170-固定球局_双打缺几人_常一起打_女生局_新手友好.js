@@ -22,12 +22,12 @@ function tagFilter(c){if(!F.tags||!F.tags.size)return true;const ct=c.tags||[],s
 
 /* ---------- 固定球局：到期自动发布下一场（一场普通的新球局） ---------- */
 function housekeep(){ufKeep();
-  SERIES.filter(s=>s.active).forEach(s=>{let o=null;for(let k=0;k<7;k++)if(dayAt(k).getDay()===s.wd&&dayAt(k,s.t)>NOW){o=k;break}if(o==null)return;
+  SERIES.filter(s=>s.active).forEach(s=>{let o=null;for(let k=0;k<7;k++)if(cwOf(dayAt(k)).getDay()===s.wd&&dayAt(k,s.t)>NOW){o=k;break}if(o==null)return;
     const iso=dayAt(o,s.t).toISOString();if(GAMES.some(g=>g.series_id===s.id&&g.starts_at===iso))return;
     const id='s'+(++NID);GAMES.push({id,share_code:Math.random().toString(36).slice(2,6),starts_at:iso,duration_min:s.dur,venue_id:s.venue_id,game_type:s.game_type,ntrp_min:s.ntrp_min,ntrp_max:s.ntrp_max,capacity:CAP[s.game_type],filled:s.filled||0,host_id:s.host_id,note:s.note,status:'open',tags:[...s.tags],hide_done:!!s.hide_done,series_id:s.id});
     PARTS.push({game_id:id,user_id:s.host_id,role:'host',status:'approved',message:'',created_at:Date.now()})})}
 function makeSeries(gid){const g=GAMES.find(x=>x.id===gid),st=new Date(g.starts_at);
-  const s={id:'S'+(++NID),host_id:g.host_id,wd:st.getDay(),t:hm(st),dur:g.duration_min,venue_id:g.venue_id,game_type:g.game_type,filled:g.filled||0,ntrp_min:g.ntrp_min,ntrp_max:g.ntrp_max,note:g.note,tags:[...(g.tags||[])],hide_done:!!g.hide_done,active:true};
+  const s={id:'S'+(++NID),host_id:g.host_id,wd:cwOf(st).getDay(),t:hm(st),dur:g.duration_min,venue_id:g.venue_id,game_type:g.game_type,filled:g.filled||0,ntrp_min:g.ntrp_min,ntrp_max:g.ntrp_max,note:g.note,tags:[...(g.tags||[])],hide_done:!!g.hide_done,active:true};
   SERIES.push(s);g.series_id=s.id;return s}
 
 /* ---------- 常一起打（只有自己看得到） ---------- */

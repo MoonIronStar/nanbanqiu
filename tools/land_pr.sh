@@ -9,7 +9,8 @@
 # 为什么在最新 main 上跑 pr_merge.sh：旧分支上的旧脚本会把文档 PR 判成要跑测试，白烧 Actions（逃逸缺陷 11-09）。
 # 切到最新 main / PR 提交一律用游离 HEAD，不建、不挪任何本地分支（11-30，#909：各 worktree 共用 landing 分支会互相挪动、报假的脏工作区）。
 set -u; N=""; DRY=0
-for a in "$@"; do case "$a" in --dry|--check) DRY=1;; -*) echo "❌ 不认识的旗标：$a（只有 --dry / --check：只检查不合并）"; exit 2;; *) [ -z "$N" ] && N="$a" || { echo "❌ 多余参数：$a"; exit 2; };; esac; done
+export NBQ_REPUSH="${NBQ_REPUSH:-land_pr 合并 main 以便快进}"   # 这里的推送是为了合并，本就要重跑 tests（pre-push 否则会拦）
+for a in "$@"; do case "$a" in --dry|--check) DRY=1;; -*) echo "❌ 不认识的旗标：${a}（只有 --dry / --check：只检查不合并）"; exit 2;; *) [ -z "$N" ] && N="$a" || { echo "❌ 多余参数：$a"; exit 2; };; esac; done
 [ -n "$N" ] || { echo "用法：bash tools/land_pr.sh <PR 号> [--dry]"; exit 2; }
 R=$(node "$(dirname "$0")/lib/repo.mjs"); cd "$(dirname "$0")/.."
 # 整个脚本包进函数：中途 checkout 到别的分支会换掉本文件，bash 是边读边执行的，不包起来会读到新文件的内容
@@ -38,14 +39,14 @@ if [ "$DRY" = 1 ]; then   # 只检查：全程只读（fetch + 在最新 main �
   if printf '%s\n' "$OUT" | grep -q '^❌'; then echo "→ 现在不会合并（见上面的 ❌）"; exit 1; fi
   echo "→ 检查全绿：去掉 --dry 再跑就会真合并"; exit 0
 fi
-echo "▶ 将合并 #$N（真落地，全绿就合；只想看检查用 --dry）"
+echo "▶ 将合并 #$N （真落地，全绿就合；只想看检查用 --dry）"
 if [ "$DR" = true ]; then bash tools/pr_state.sh "$N" ready || { echo "❌ 转 Ready 没过（见上），修好再跑"; exit 1; }; fi
 NON=$(gh api "repos/$R/pulls/$N/files" --paginate --jq '.[].filename' | grep -v '\.md$' || true)
 git fetch -q origin main "$SHA"
 at origin/main   # 最新 main 上的 merge_drift.sh / pr_merge.sh
 if ! git merge-base --is-ancestor origin/main "$SHA" && { [ -z "$NON" ] || [ "$START" = "$REF" ]; }; then
   # 11-29：落后不一定要合 main——merge_drift 判可放宽（只多文档 / 文件不重叠且预演干净）就认已测结果，别推新提交让 CI 重跑
-  if DRIFT=$(bash tools/merge_drift.sh "$SHA" 2>&1); then echo "ℹ️ main 前进了，但$DRIFT：不合 main、不重跑"
+  if DRIFT=$(bash tools/merge_drift.sh "$SHA" 2>&1); then echo "ℹ️ main 前进了，但${DRIFT}：不合 main、不重跑"
   else sync_pr; fi
 fi
 [ -z "$NON" ] || bash tools/ci_wait.sh "$N" --timeout=420 | tail -6
@@ -72,6 +73,6 @@ if printf '%s' "$BAD" | grep -qE '改了红线文件|需要独立复核'; then
   bash tools/pr_say.sh "$N" 交接 "${SHA:0:7}" "$OWN 待你们：$(printf '%s' "$BAD" | head -2 | tr '\n' ' ')。其余检查已绿；你们点头后会话用 land_pr.sh 合并。" | tail -1
   echo "→ 红线 / 需复核：已自动发交接，等所有者；其余不用再通知"; exit 2
 fi
-echo "→ 不是所有者的事（CI 红 / 描述没过 / 不能快进等）：按上面原因修，推新提交后再跑 land_pr.sh（PR #$N 分支：$REF）"; exit 1
+echo "→ 不是所有者的事（CI 红 / 描述没过 / 不能快进等）：按上面原因修，推新提交后再跑 land_pr.sh（PR #$N 分支：${REF}）"; exit 1
 }
 main "$@"

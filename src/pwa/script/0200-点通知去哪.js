@@ -5,39 +5,46 @@ const commHTML=()=>'';
 /* ---------- 发现 ---------- */
 function renderDisc(){
   nbqIntroSync($('#introHost'),UI.tab==='disc');
-  const lvT=F.levels.size?'UTR '+[...F.levels].sort().map(i=>UB[i][2]).join(' / '):'全部水平';
-  $('#chips').innerHTML=`<button class="chip" data-a="loc"><svg><use href="#i-pin"/></svg>${esc(LOC.label)} · ${F.radius} km</button>
-    <button class="chip${F.levels.size?' on':''}" data-a="filter">${lvT}</button>
-    <button class="chip${F.types.size?' on':''}" data-a="filter">${F.types.size?[...F.types].map(t=>TYPE[t]).join('/'):'全部玩法'}</button>
-    <button class="chip${F.tags&&F.tags.has('newbie')?' on':''}" data-sx="ftag" data-v="newbie">🌱 新手友好</button>${(()=>{const o=[['women','女生局'],['match','认真比赛'],['relax','轻松随意']].filter(([k])=>F.tags&&F.tags.has(k));return o.length?`<button class="chip on" data-a="filter">${o.map(x=>x[1]).join('/')}</button>`:''})()}`;
+  $('#chips').innerHTML=discTopHTML();
   const all=api.list();let w='';
-  for(let o=0;o<7;o++){const d=dayAt(o),n=all.filter(c=>dOff(c.start)===o&&!c.past).length;
-    w+=`<button class="wd${o===0?' today':''}${o===UI.day?' on':''}" data-day="${o}"><small>${o===0?'今天':WD[d.getDay()].slice(1)}</small><b>${d.getDate()}</b><i>${n?Array.from({length:Math.min(n,3)},()=>'<span></span>').join(''):'<span class="z"></span>'}</i></button>`}
+  for(let o=0;o<7;o++){const d=dayAt(o),n=all.filter(c=>dOff(c.start)===o&&!c.past).length,x=cwOf(d);
+    w+=`<button class="wd${o===0?' today':''}${o===UI.day?' on':''}" data-day="${o}"><small>${o===0?'今天':WD[x.getDay()].slice(1)}</small><b>${x.getDate()}</b><i>${n?Array.from({length:Math.min(n,3)},()=>'<span></span>').join(''):'<span class="z"></span>'}</i></button>`}
   $('#week').innerHTML=w;
   const items=all.filter(c=>dOff(c.start)===UI.day);
   $$('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===UI.mode));
   $('#calView').hidden=UI.mode!=='cal';$('#mapView').hidden=UI.mode!=='map';
   UI.mode==='cal'?renderCal(items):renderMap(items);
 }
-function grState(c){const r=grState0(c);if(!c.past&&c.start<=NOW){const j=c.lateOpen&&c.spots>0&&!c.isHost&&!c.mine;r.cls=j?r.cls:(r.cls==='mine'?'mine':'past')+' live';r.tag=j?'已开打 · 可加入':'进行中'}return r}
+/* 12-02 首页顶部（Issue 971 PR2）：定位行 + 一个筛选图标；有筛选时图标下一行是单色摘要。选项都在 openFilter 里，定位仍走 data-a="loc" */
+const DISC_SUM_MAX=3;
+function discSumItems(){const it=[];if(F.levels.size)it.push('UTR '+[...F.levels].sort().map(i=>UB[i][2]).join(' / '));[...F.types].forEach(t=>it.push(TYPE[t]));
+  [['newbie','新手友好'],['women','女生局'],['match','认真比赛'],['relax','轻松随意']].forEach(([k,n])=>{if(F.tags&&F.tags.has(k))it.push(n)});return it}
+function discFilterIcon(on){const x1=on?18:8,x2=on?18:16;   // 已筛选：两个滑块推到右端、轨道变绿；滑块大小样式与未筛选完全一样（只改位置和颜色）
+  return `<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path class="tr" d="M3 8h18M3 16h18"/><circle class="kb" cx="${x1}" cy="8" r="2.6"/><circle class="kb" cx="${x2}" cy="16" r="2.6"/></svg>`}
+function discTopHTML(){const it=discSumItems(),on=it.length>0,shown=it.slice(0,DISC_SUM_MAX).map(esc).join('<i class="sp">·</i>');
+  return `<div class="locrow"><button class="locb" data-a="loc"><svg class="lp"><use href="#i-pin"/></svg><span class="lt1">${esc(LOC.label)} · ${F.radius} km</span><svg class="dn"><use href="#i-down"/></svg></button>
+    <button class="fic${on?' on':''}" data-a="filter" aria-label="${on?'筛选（已选 '+it.length+' 项）':'筛选'}">${discFilterIcon(on)}</button></div>${on?`<div class="fsum" data-a="filter"><button class="fs-t" data-a="filter">${shown}${it.length>DISC_SUM_MAX?'<i class="sp">·</i><span class="mdot"><i></i><i></i><i></i></span>':''}</button><button class="fx" data-a="fClear">× 清除</button></div>`:''}`}
+function grState(c){const r=grState0(c);if(!c.past&&c.start<=NOW){const j=c.lateOpen&&c.spots>0&&!c.isHost&&!c.mine;r.cls=j?r.cls:(r.cls==='mine'?'mine':'past')+' live';r.tag=j?'已开打':'进行中'}return r}
 function grState0(c){const st=stateOf(c);return {st,cls:st==='host'||st==='approved'?'mine':st==='pending'||st==='held'||st==='invited'?'pending':st==='full'||st==='rejected'?'full':st==='past'?'past':c.spots===1?'hot':'',
-  tag:st==='host'?(c.pend.length?`${c.pend.length} 个申请`:'我发起'):st==='approved'?'已加入':st==='held'?'保留中':st==='invited'?'受邀':st==='pending'?'待确认':st==='full'?'已满':st==='rejected'?'没排上':st==='past'?'已结束':`缺 ${c.spots}`}}
+  tag:listSeatTag(c,st)||(st==='held'?'保留中':st==='invited'?'受邀':st==='pending'?'待确认':st==='full'?'已满':st==='rejected'?'没排上':st==='past'?'已结束':`缺${c.spots}`)}}
 function grHTML(c,row){const{cls,tag}=grState(c);
-  return `<button class="gr ${cls}${row?' row':''}" data-open="${c.id}"><div class="gr-t"><b class="num">${hm(c.start)}</b>${lt(c.start)}${row?'':`<span>${c.duration_min/60} 小时</span>`}</div>
+  return `<button class="gr ${cls}${row?' row':''}" data-open="${c.id}"><div class="gr-t"><b class="num">${hm(c.start)}</b>${lt(c.start)}${row?'':`<span>${c.duration_min/60}小时</span>`}</div>
     <div class="gr-m"><b>${esc(c.v.short)}</b>${row?'':`<span>${TYPE[c.game_type]} · UTR ${lvl(c)}</span>`}</div>
-    <div class="gr-r">${row?'':`<span class="dots">${Array.from({length:c.capacity},(_,k)=>`<i${k<c.appr.length?'':k<c.appr.length+c.hold.length?' class="h"':' class="o"'}></i>`).join('')}</span>`}<span class="tagx">${tag}</span></div></button>`}
+    <div class="gr-r">${row?'':`<span class="dots">${listSeats(c)}</span>`}<span class="tagx">${tag}</span></div></button>`}
 function rank(c){const{st}=grState(c);const tier=st==='host'||st==='approved'?0:st==='pending'?1:st==='open'?2:3;const paceMiss=F.tags&&['match','relax'].some(t=>F.tags.has(t))&&!(c.tags||[]).some(t=>F.tags.has(t))?300:0;const fit=ME?Math.abs((c.ntrp_min+c.ntrp_max)/2-ME.ntrp):0;return tier*1000+paceMiss+fit*40+c.dist}
 function renderCal(items){
-  const d=dayAt(UI.day),open=items.filter(c=>!c.past).reduce((s,c)=>s+Math.max(0,c.spots),0);
+  const d=cwOf(dayAt(UI.day)),open=items.filter(c=>!c.past).reduce((s,c)=>s+Math.max(0,c.spots),0);
   let h=`<div class="dayhead"><b>${UI.day===0?'今天':UI.day===1?'明天':WD[d.getDay()]} · ${d.getMonth()+1}月${d.getDate()}日</b>${LIST_HIDDEN[UI.day]?`<span>只显示最近的 ${DAY_CAP} 局</span>`:''}</div>`;
   if(!items.length){const all=api.list(),cnt=o=>all.filter(c=>dOff(c.start)===o&&!c.past).length;let nx=null;for(let k=1;k<7&&nx==null;k++)for(const o of [UI.day+k,UI.day-k])if(o>=0&&o<7&&cnt(o)){nx=o;break}
-    const nd=nx!=null?dayAt(nx):null,ff=(F.levels.size||F.types.size||(F.tags&&F.tags.size));$('#calView').innerHTML=h+`<div class="none"><p>${ff?'当前条件下，这天没有球局':'这天还没有球局'}</p><button class="none-go" data-a="create">发起一局</button>${nx!=null?`<button class="none-alt" data-day="${nx}">${nx===0?'今天':nx===1?'明天':WD[nd.getDay()]} ${nd.getMonth()+1}/${nd.getDate()} 有 ${cnt(nx)} 局 ›</button>`:ff?`<button class="none-alt" data-a="fReset">查看全部球局 ›</button>`:''}</div>`;return}
-  BANDS.forEach(b=>{const list=items.filter(c=>c.start.getHours()>=b[3]&&c.start.getHours()<b[4]);if(!list.length)return;
+    const nd=nx!=null?cwOf(dayAt(nx)):null,ff=(F.levels.size||F.types.size||(F.tags&&F.tags.size));$('#calView').innerHTML=h+`<div class="none"><p>${ff?'当前条件下，这天没有球局':'这天还没有球局'}</p><button class="none-go" data-a="create">发起一局</button>${nx!=null?`<button class="none-alt" data-day="${nx}">${nx===0?'今天':nx===1?'明天':WD[nd.getDay()]} ${nd.getMonth()+1}/${nd.getDate()} 有 ${cnt(nx)} 局 ›</button>`:ff?`<button class="none-alt" data-a="fReset">查看全部球局 ›</button>`:''}</div>`;return}
+  const ended=items.filter(c=>c.past).sort((x,y)=>x.start-y.start);   // 已结束的局默认折叠到当天底部一行（12-01 所有者同意）
+  BANDS.forEach(b=>{const list=items.filter(c=>!c.past&&cwOf(c.start).getHours()>=b[3]&&cwOf(c.start).getHours()<b[4]);if(!list.length)return;
     const ranked=[...list].sort((x,y)=>rank(x)-rank(y)),show=ranked.slice(0,BAND_MAX).sort((x,y)=>x.start-y.start),rest=ranked.slice(BAND_MAX).sort((x,y)=>x.start-y.start),key=UI.day+'-'+b[0],open=UI.exp.has(key);
     h+=`<div class="band" data-b="${b[0]}">${b[1]}</div><div class="glist">${show.map(c=>grHTML(c)).join('')}`;
     if(rest.length)h+=open?rest.map(c=>grHTML(c)).join('')+`<button class="morebtn" data-exp="${key}">收起</button>`
       :`<button class="morebtn" data-exp="${key}"><span class="stk">${rest.slice(0,4).map(()=>'<i></i>').join('')}</span>另外 ${rest.length} 局<svg><use href="#i-down"/></svg></button>`;
     h+='</div>'});
+  if(ended.length){const ek=UI.day+'-ended';h+=`<div class="glist gend">${UI.exp.has(ek)?ended.map(c=>grHTML(c)).join('')+`<button class="morebtn" data-exp="${ek}">收起</button>`:`<button class="morebtn" data-exp="${ek}">已结束 ${ended.length} 局<svg><use href="#i-down"/></svg></button>`}</div>`}
   $('#calView').innerHTML=h+commHTML();
   if(UI._scrollNow){UI._scrollNow=false;calScrollNow()}
 }
@@ -100,12 +107,13 @@ function renderMine(){
   if(!ME){b.innerHTML=authView({out:()=>`<div class="pv">${mineSampleHTML()}<div class="pv-cta">${loginCTA('登录后查看你的球局','i-cal',1)}</div></div>`});return}
   const all=api.mine(),up=all.filter(c=>!c.past&&c.status!=='cancelled').sort((a,b)=>a.start-b.start),past=all.filter(c=>c.past||c.status==='cancelled').sort((a,b)=>b.start-a.start);
   if(!all.length){b.innerHTML=ivqHTML()+`<div class="empty"><div class="ic"><svg width="28" height="28"><use href="#i-cal"/></svg></div><b>还没有球局</b><br><button class="sbtn p" style="flex:none" data-tab="disc">去发现</button></div>`+commHTML();return}
-  const thisMonth=past.filter(c=>c.start.getMonth()===NOW.getMonth()&&c.start.getFullYear()===NOW.getFullYear()).length;
+  const thisMonth=past.filter(c=>cwOf(c.start).getMonth()===cwOf(NOW).getMonth()&&cwOf(c.start).getFullYear()===cwOf(NOW).getFullYear()).length;
   const item=c=>{const st=stateOf(c),o=dOff(c.start),cls=c.past||c.status==='cancelled'?'past':st==='pending'?'pending':'';
-    return `<div class="ti ${cls}"><div class="ti-date${o===0?' today':''}"><b>${c.start.getDate()}</b><span>${o===0?'今天':o===1?'明天':WD[c.start.getDay()]}</span></div><div class="ti-rail"><i></i></div>
+    return `<div class="ti ${cls}"><div class="ti-date${o===0?' today':''}"><b>${cwOf(c.start).getDate()}</b><span>${o===0?'今天':o===1?'明天':WD[cwOf(c.start).getDay()]}</span></div><div class="ti-rail"><i></i></div>
     <button class="ti-card" data-open="${c.id}"><div class="ti-r1"><b class="num">${hm(c.start)}</b>${lt(c.start)}${pill(c)}</div><div class="ti-r2">${esc(c.v.name)}</div>
     <div class="ti-r3"><span>${TYPE[c.game_type]} · ${lvl(c)}</span><span class="stack">${stackAv(c)}</span></div></button></div>`};
-  let p='',lastM='';past.slice(0,UI.pastShown).forEach(c=>{const m=c.start.getFullYear()+'年'+(c.start.getMonth()+1)+'月';if(m!==lastM){p+=`<div class="tmon">${m}<span>${past.filter(x=>x.start.getFullYear()+'年'+(x.start.getMonth()+1)+'月'===m).length} 场</span></div>`;lastM=m}p+=item(c)});
+  const mon=t=>{const d=cwOf(t);return d.getFullYear()+'年'+(d.getMonth()+1)+'月'};
+  let p='',lastM='';past.slice(0,UI.pastShown).forEach(c=>{const m=mon(c.start);if(m!==lastM){p+=`<div class="tmon">${m}<span>${past.filter(x=>mon(x.start)===m).length} 场</span></div>`;lastM=m}p+=item(c)});
   b.innerHTML=`<div class="tstat"><span><b>${up.length}</b>即将开始</span><span><b>${past.length}</b>已结束</span><span><b>${thisMonth}</b>本月</span></div>`+ivqHTML()
     +(up.length?`<div class="tsec">即将开始</div>${up.map(item).join('')}`:'')+`<div class="nowmark">现在</div>`+p
     +(past.length>UI.pastShown?`<div class="sentinel" id="sentinel">更早的球局 · 还有 ${past.length-UI.pastShown} 场</div>`:past.length?`<div class="sentinel" style="border:0">已经到底了 · 共 ${past.length} 场</div>`:'')+commHTML();
@@ -117,7 +125,7 @@ const loginCTA=(t,ic='i-cal',card)=>`<div class="${card?'pv-card':'empty lgc'}">
 function pushCardHTML(){if(PUSH.enabled)return'';
   if((ENV==='safari'||ENV==='wechat')&&typeof a2pGate==='function'&&!a2pGate(ENV==='wechat'?'wx':'notif'))return'';
   // 先让人看到「会收到什么」（App 图标上的红点），再告诉 TA 一步怎么做
-  const t=ENV==='wechat'?['换到浏览器，才收得到提醒','微信里收不到申请和通过的通知','怎么换','i-share']:ENV==='safari'?[pnV2()&&!iosPushOk()?'所有球局，一眼看到':'有人申请，马上知道',a2n('放到主屏幕，像 App 一样收提醒',pnV2()&&!iosPushOk()?'放到桌面，附近的球局一眼看到':'放到桌面，有人回复你马上知道'),a2n('放到主屏幕','放到桌面'),'i-plus']:['有人申请，马上知道','申请、通过、开打前都会提醒你','开启提醒','i-bell'];
+  const t=ENV==='wechat'?['换到浏览器，才收得到提醒','微信里收不到申请和通过的通知','怎么换','i-share']:ENV==='safari'?[pnV2()&&!iosPushOk()?'所有球局，一眼看到':'有人申请，马上知道',a2n('放到主屏幕，像 App 一样收提醒',pnV2()&&!iosPushOk()?'放到桌面，附近的球局一眼看到':'放到桌面，球友回复马上知道'),a2n('放到主屏幕','放到桌面'),'i-plus']:['有人申请，马上知道','申请、通过、开打前都会提醒你','开启提醒','i-bell'];
   return `<div class="pushcard"><span class="pc-ic"><svg viewBox="0 0 100 100"><use href="#logo"/></svg><i>1</i></span><div><b>${t[0]}</b><p>${t[1]}</p></div><button class="pc-go" data-a="enablePush"><svg><use href="#${t[3]}"/></svg>${t[2]}</button></div>`}
 function renderNotif(){
   if(!ME){$('#notifBody').innerHTML=authView({out:()=>`<div class="pad">${loginCTA('登录后接收通知','i-bell')}</div>`});return}

@@ -4,7 +4,7 @@
 .dp-h .sp{flex:1}
 .dp-b{overflow-y:auto;flex:1;scrollbar-width:thin}
 .dp-f{padding:12px 0 0;display:flex;flex-direction:column;gap:6px}
-.pass{background:#fff;border-radius:22px;border:1px solid var(--line);box-shadow:var(--sh);overflow:hidden}
+.pass{background:var(--card);border-radius:22px;border:1px solid var(--line);box-shadow:var(--sh);overflow:hidden}
 .pass-band{display:flex;align-items:center;gap:8px;padding:11px 18px;font-size:13.5px;font-weight:700}
 .pass-band svg{width:17px;height:17px}
 .band-green{background:var(--g);color:#fff}.band-amber{background:var(--amberbg);color:var(--amber)}.band-gray{background:#ECEFEC;color:#5D645D}

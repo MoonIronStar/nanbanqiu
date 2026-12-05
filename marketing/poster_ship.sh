@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 出图批次一条命令收尾（Issue #629 A1）。tools/ 脚本数已满（ADR 0012），所以放在 marketing/。
 #   bash marketing/poster_ship.sh <批次名> [--no-pr]
-# 流程：build --check → tests/frontend/site.js → 提交推送 → 开草稿 PR（固定模板，@SMG562）→ 转 Ready → 尝试启用自动合并 → 印出图列表。
+# 流程：build --check → check_manifest.mjs → 提交推送 → 开草稿 PR（固定模板）→ 转 Ready → 尝试启用自动合并 → 印出图列表。
 # 之后：推完就结束本轮，不在对话里等 CI（CI 绿由自动合并 / land_pr 接手；别在一轮里等超过 10 分钟）。
 # 前提：当前在 new_branch.sh 开的分支上，改动只在 marketing/（混了 lib/build/render/assets 要走完整 CI，脚本会提醒）。
 set -eu
@@ -10,21 +10,20 @@ cd "$(dirname "$0")/.."
 BR=$(git rev-parse --abbrev-ref HEAD)
 [ "$BR" != main ] || { echo "❌ 在 main 上：先 bash tools/new_branch.sh <分支名>"; exit 1; }
 python3 marketing/build.py --check || exit 1
-node tests/frontend/site.js 2>&1 | tail -3
+node marketing/check_manifest.mjs || exit 1
 git add marketing
 [ -n "$(git status --porcelain)" ] && [ -z "$(git status --porcelain | grep -v '^[AMDR] *marketing/')" ] || { echo "❌ 有 marketing/ 以外的改动或没有改动：先处理"; git status --short | head; exit 1; }
-git diff --cached --name-only | grep -E '^marketing/(lib|build|render|checks)\.|^marketing/assets/' >/dev/null && echo "⚠ 改了公共层（lib/build/render/assets）：CI 走完整测试，约 10+ 分钟，不要在对话里等"
+git diff --cached --name-only | grep -E '^marketing/((lib|build|render|checks|footer|footer_qr)\.|brand/)' >/dev/null && echo "⚠ 改了出图引擎（lib/build/render/checks/footer/brand）：CI 走完整测试，约 10+ 分钟，不要在对话里等"
 LIST=$(git diff --cached --name-only --diff-filter=AM | grep -E '^marketing/img/' | sed 's#marketing/img/##; s#\.webp##' | tr '\n' ' ')
 git commit -q -m "海报：$NAME（$LIST）
 
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_014vi3eXFDjnJND3gNe3z1UH"
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 git push -q -u origin "HEAD:$BR"
 echo "✅ 已推送 $BR"; echo "出图：${LIST:-（无新图）}"
 [ "$NOPR" = --no-pr ] && exit 0
 BODY=$(mktemp); cat >"$BODY" <<B
 ## 改了什么
-海报批次「$NAME」：$LIST（只含 \`marketing/\`）。@SMG562 知会，无需审批。
+海报批次「$NAME」：$LIST（只含 \`marketing/\`）。
 
 入口清单：无（只加宣传物料，不涉及用户可改数据）
 
@@ -45,8 +44,6 @@ BODY=$(mktemp); cat >"$BODY" <<B
 ## 合并前
 - [x] CI：tests-fast / tests 全绿（等 CI）
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
-
-https://claude.ai/code/session_014vi3eXFDjnJND3gNe3z1UH
 B
 N=$(gh api "repos/$R/pulls?head=MoonIronStar:$BR&state=open" --jq '.[0].number // empty' 2>/dev/null || true)
 [ -n "$N" ] || N=$(gh api "repos/$R/pulls" -f title="海报：$NAME" -f head="$BR" -f base=main -F draft=true -F body=@"$BODY" --jq .number)

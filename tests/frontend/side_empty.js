@@ -1,7 +1,7 @@
 // 场边首页空状态（11-24 用户：没有球局时，上边白框里的「今日推荐」卡和下面的邀请完全重复，去掉；页面布局 / 字体颜色再优化）。
 // 查：① 一条都没有（真实模式、已读入）：列表里没有话题卡（.tpc / .itc），只有一张邀请（.sbe），邀请在标题与输入栏之间垂直居中、不压住输入栏；
 //    ② 邀请里的文字对比度 ≥ 4.5:1（小标题 / 话题名 / 提问 / 芯片 / 按钮）；③ 计数是 0 时小圆点不闪绿（.quiet，静态灰色）；
-//    ④ 有帖子时话题卡照旧在列表里（没有误删）、不是空状态居中布局；⑤ 点「说一句」照常进写页。
+//    ④ 有帖子时话题卡照旧在列表里（没有误删）、不是空状态居中布局；⑤ 点「说一句」照常进写页；⑦ 点「发照片」弹系统选图、不出现空相册格子（11-30 正式站缺陷）。
 const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js'); const M = require('../lib/side_net_mock.js'); const path = require('path');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
@@ -28,6 +28,13 @@ const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) +
       const low = Object.entries(m.cols).filter(([k, c]) => c && k !== 'go' && ratio(c, m.bgc) < 4.5).map(([k, c]) => [k, c, ratio(c, m.bgc).toFixed(2)]);
       T(`${N}：邀请里的文字对比度 ≥ 4.5:1`, Object.values(m.cols).every(Boolean) && low.length === 0, { low, cols: m.cols });
       T(`${N}：计数是 0，小圆点不闪绿（.quiet）`, m.quiet);
+      // ⑦ 11-30 用户正式站：空状态点「发照片」，写页中间一个 5 格的空预览框、没有图（旧示意图相册 .lib 早已不再内置图片，格子全空）。
+      //    真实模式下这个入口必须和写页相机按钮一样：直接弹系统选图，不展开 .lib，写页里也没有 .pkb 空格子。
+      const fcP = pg.waitForEvent('filechooser', { timeout: 4000 }).catch(() => null);
+      await pg.locator('#sbHost').locator('[data-esay="pic"]').click(); const chooser = await fcP; await pg.settle(700);
+      const lb = await pg.evaluate(() => { const r = document.querySelector('#sbHost').shadowRoot; return { compose: !!r.querySelector('.compose [data-ctext]'), lib: r.querySelectorAll('.compose .lib').length, pkb: r.querySelectorAll('.compose .pkb').length } });
+      T(`${N}：点「发照片」= 弹系统选图，写页里没有 5 格空相册（.lib / .pkb）`, !!chooser && lb.compose && lb.lib === 0 && lb.pkb === 0, { chooser: !!chooser, lb });
+      await pg.evaluate(() => document.querySelector('#sbHost').shadowRoot.querySelector('.compose [data-cx]').click()); await pg.settle(700);
       await pg.evaluate(() => document.querySelector('#sbHost').shadowRoot.querySelector('[data-esay]:not([data-esay="pic"])').click()); await pg.settle(700);
       T(`${N}：点「说一句」进写页`, await pg.evaluate(() => document.querySelector('#sbHost').shadowRoot.querySelector('.compose').getBoundingClientRect().top < 300));
       // ⑥ 11-27 用户真机：一条都没有时发了第一条，上面还停着话题邀请（说一句 / 发照片），应该变成有内容的列表
