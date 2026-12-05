@@ -328,6 +328,10 @@ function planShards(list, n) {
   return bins;
 }
 let LIST = T.filter(t => (!SEL || picked(t)) && (!ONLY || ONLY.includes(t.suite)) && !(SKIP && SKIP.includes(t.suite)) && (!GREP || GREP.some(g => t.id.includes(g))) && !(FAST && t.slow));
+// #1022：显式给了 --only / --grep 却一项都配不上（组名当成测试名、拼错）→ 报错退出，别打印「全部通过」。--changed / --failed 合法选出 0 项不受影响
+if ((ONLY || GREP) && (SEL ? !T.some(t => (!ONLY || ONLY.includes(t.suite)) && (!GREP || GREP.some(g => t.id.includes(g)))) : !LIST.length)) {
+  console.error(`过滤条件匹配 0 项：${ONLY ? ' --only=' + ONLY.join(',') : ''}${GREP ? ' --grep=' + GREP.join(',') : ''}\n  --only 只认组名：${[...new Set(T.map(t => t.suite))].join(' ')}；按测试名挑用 --grep=<名字里的字>`); process.exit(2)
+}
 if (SHARD) {
   const bins = planShards(LIST, SHARD.n), mine = bins[SHARD.i - 1];
   LIST = LIST.filter(t => mine.ids.has(t.id)).sort((a, b) => weightOf(b) - weightOf(a));   // 大的先开跑，最后留小的补缝，机器内部也不拖尾
