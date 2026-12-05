@@ -1,0 +1,1 @@
+{"seq":38,"id":"internal-users-migration","title":"两库执行 20261201_internal_users.sql（内部账号标记 2-1；先测试库再正式库，之后才合并 PR）","blocks":"P2-1 PR（#732）","verify":{"kind":"migration","file":"20261201_internal_users.sql"}}

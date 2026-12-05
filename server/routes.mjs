@@ -11,6 +11,7 @@
 //   db：{ cityBySlug(slug) → {key, slug, name_zh, status, community_url} | null, routeCity(kind, code) → slug | null }
 //       真实环境用 pgLookup(pool)（以 nbq_service 调 city_by_slug / route_city）
 import { SECURITY_HEADERS } from './headers.mjs';
+import { CANONICAL_ORIGIN } from './site_route.mjs';
 
 export const DEFAULT_SLUG = 'melbourne';
 export const PASS = /^\/(api|admin|icons|og|unsub|privacy\.html|terms\.html|sw\.js|community|robots\.txt|favicon\.ico)(\/|$)/;   // 原样交给静态文件 / 接口
@@ -39,7 +40,7 @@ export async function resolve(pathname, search, ua, db) {
 
 // 页面里按城市替换：标题、分享预览、PWA 安装配置地址（页面里的城市名由 CITIES 决定，这里只管搜索引擎和微信 / 小红书预览看到的）
 const attr = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export function cityPage(html, city, origin = 'https://nanbanqiu.app') {
+export function cityPage(html, city, origin = CANONICAL_ORIGIN) {
   const t = `南伴球 · ${city.name_zh}网球约局`, soon = !['on', 'beta'].includes(city.status);
   const desc = soon ? `南伴球 · ${city.name_zh}即将开放，留下邮箱，开放时第一时间通知你` : `找到同水平的网球搭子，申请加入${city.name_zh}附近的球局｜南伴球 · ${city.name_zh}网球约局`;
   return html

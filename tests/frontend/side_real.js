@@ -108,6 +108,16 @@ const { U, NOW } = M;
   S.log.length = 0; await acts(P5, 'del'); await until(() => S.log.some(x => x.startsWith('DELETE')));
   await until(async () => !(await rows()).some(x => x.includes('今晚七点有人打吗')));
   T('删除（帖子菜单）：DELETE /posts/:id，列表里拿掉', S.log.join() === 'DELETE /api/sideline/posts/P5' && !(await rows()).some(x => x.includes('今晚七点有人打吗')), [S.log, await rows()]);
+  // 球场选择（12-01 全局排查）：自己在本机添加的球场（c<N>）服务器不认，场边发帖会带 venue_id；真实模式下不能出现在可选里，更不能发出去
+  await E(() => { const me = (typeof ME === 'object' && ME) || {}; const b = Object.values(VEN)[0]; VEN.c901 = { id: 'c901', name: 'My Backyard Courts', short: 'My Backyard', suburb: 'Malvern', lat: b.lat, lng: b.lng, surface: 'hard', custom: true, pending: true, owner: me.id } });
+  await sr('[data-in]').fill('选球场'); await sr('[data-in]').dispatchEvent('input'); await pg.settle(300);
+  await E(() => { const b = VEN.c901; setLoc(b.lat, b.lng, 'Malvern', 'gps') });
+  const shadowAll = sel => E(q => [...document.querySelector('#sbHost').shadowRoot.querySelectorAll(q)].map(b => b.textContent.trim()), sel);
+  const hasPlace = await E(() => !!document.querySelector('#sbHost').shadowRoot.querySelector('[data-place]'));
+  if (hasPlace) { await sr('[data-place]').first().dispatchEvent('click'); await pg.settle(600) }
+  const picks = await shadowAll('.lq, [data-lq], [data-loc]');
+  T('场边选球场（真实模式）：自己在本机添加的球场不在可选里（发出去服务器不认）', hasPlace && picks.some(x => /Test T/.test(x)) && !picks.some(x => /My Backyard/.test(x)), { hasPlace, picks });
+  await E(() => { delete VEN.c901 });
   // 重复提交（#291）：断网后再点「发布」沿用同一个 Idempotency-Key；成功后再发 = 新 key
   S.drop = pk; S.idk[pk] = []; await sr('[data-in]').fill('断网重发那条'); await sr('[data-send]').click();
   await until(() => S.idk[pk].length >= 1); await until(async () => !(await rows()).some(x => x.includes('断网重发那条'))); await pg.settle(400);
@@ -157,6 +167,13 @@ const { U, NOW } = M;
   await E(() => SBV.api.album()); await until(() => S.log.includes('GET /api/sideline/mine'));
   await until(async () => (await SRQ('.album', 'r.textContent')).includes('上周发的那一条'));
   T('相册（我发过的）：读 /mine，已过 24 小时的那条在里面', (await SRQ('.album', 'r.textContent')).includes('上周发的那一条'), await SRQ('.album', 'r.textContent'));
+  // 跨年分组（12-03）：看页面上的月份标题和顺序
+  await E(() => { document.querySelector('#sbHost').shadowRoot.querySelector('[data-aback]').click() });
+  S.mine = [['61', '2023-12-20T10:00:00+11:00'], ['62', '2024-01-05T10:00:00+11:00'], ['63', '2024-12-31T13:30:00Z']].map(([n, t]) => ({ ...mk('e1e1e1e1-0000-4000-8000-0000000000' + n, '跨年' + n, true), publish_at: t }));
+  S.log.length = 0; await E(() => SBV.api.album()); await until(async () => (await SRQ('.album', 'r.textContent')).includes('跨年63'));
+  const mons = await SRQ('.album', "[...r.querySelectorAll('.mon, .ag em')].map(e => e.textContent)");
+  T('相册跨年：标题带年份、按时间新到旧（城市时区的日期）', JSON.stringify(mons) === JSON.stringify(['2025年1月', '1.1', '2024年1月', '1.5', '2023年12月', '12.20']), mons);
+  S.mine = [mk(P6, '上周发的那一条', true)];
   await E(() => { const h = document.querySelector('#sbHost').shadowRoot; h.querySelector('[data-aback]').click() });
   T('通知点开：不在已读列表里的 → 先读那一条再打开', await E(async id => { const ok = await SBV.api.ensure(id); SBV.api.open(id); return ok }, P7) && await until(async () => (await SRQ('.sheet', 'r.textContent')).includes('通知里的那一条')) !== false, await SRQ('.sheet', 'r.textContent'));
   T('通知点开：读不到的（已删 / 看不到）→ 不打开、说已经不在了', (await E(id => SBV.api.ensure(id), U('5'))) === false);

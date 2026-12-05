@@ -22,22 +22,37 @@ function openContact(){openSheet(`<div class="sh-t">联系我们</div>
   <a href="mailto:hello@nanbanqiu.app?subject=${encodeURIComponent('南伴球反馈')}"><span style="font-size:22px">💬</span><span><b>建议与反馈</b><small>功能建议、Bug、球场信息更正 · hello@nanbanqiu.app</small></span></a>
   <a href="mailto:club@nanbanqiu.app?subject=${encodeURIComponent('Club 合作')}"><span style="font-size:22px">🏟</span><span><b>Club / 球场合作</b><small>场地优惠、活动合作 · club@nanbanqiu.app</small></span></a></div>
   <p class="fine">写明对方昵称、球局时间和经过</p>`)}
-function openCommunity(){openSheet(`<div class="center"><div class="bigic" style="background:#E7F7EC;color:#07C160"><svg><use href="#i-wx"/></svg></div><div class="sh-t">加南伴球小助手，进球友群</div><p class="sh-s">长按识别二维码，备注「南伴球」，拉你进群</p><div class="qr" id="cqr"></div></div>`);qr($('#cqr'),'https://nanbanqiu.app/'+CITY.slug+'/community')}
+function openCommunity(){openSheet(`<div class="center"><div class="bigic" style="background:#E7F7EC;color:#07C160"><svg><use href="#i-wx"/></svg></div><div class="sh-t">加南伴球小助手，进球友群</div><p class="sh-s">长按识别二维码，备注「南伴球」，拉你进群</p><div class="qr" id="cqr"></div></div>`);qr($('#cqr'),shareURL('https://nanbanqiu.app/'+CITY.slug+'/community'))}
 function qr(el,text){if(!el)return;el.innerHTML='';if(window.QRCode)new QRCode(el,{text,width:156,height:156,colorDark:'#1B2620',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});else el.innerHTML=`<div style="color:#1B2620;width:100%;height:100%">${qrSVG(text)}</div>`}
 
 /* 位置 */
+// 定位询问：和「放到桌面」「开启通知」同一套结构（标题 + 一句话 + 一块「能得到什么」的预览 + 一个主按钮）。预览是示意（aria-hidden），球场和局数都不是真实数据。
+// 不放第二个大按钮：「手动选择」降为主按钮下方的一行文字，免得和主按钮抢视线；划掉弹层 = 暂不
+function locPreviewHTML(){
+  return `<div class="lc-map" aria-hidden="true"><svg viewBox="0 0 300 132"><g fill="none" stroke="#D5DDD8"><circle cx="150" cy="78" r="26"/><circle cx="150" cy="78" r="52"/><circle cx="150" cy="78" r="78"/></g><circle class="lc-rip" cx="150" cy="78" r="9" fill="none" stroke="#1F7A45" stroke-width="1.5"/><circle cx="150" cy="78" r="8" fill="#1F7A45" stroke="#fff" stroke-width="3"/>
+    <g fill="#1F7A45" stroke="#fff" stroke-width="2"><circle class="lc-d" cx="203" cy="52" r="5"/><circle class="lc-d" cx="92" cy="104" r="5"/><circle class="lc-d" cx="226" cy="100" r="5"/></g></svg>
+    <span style="left:66%;top:36%">Hawthorn TC · <b>2 局</b></span><span style="left:33%;top:76%">NTC · <b>1 局</b></span><span style="left:74%;top:73%">Glenvale TC · <b>3 局</b></span></div>`}
 function openLocSheet(){LOC.asked=true;nbqLocSave();
-  openSheet(`<div class="center"><div class="bigic" style="background:#EAF2FE;color:var(--blue)"><svg><use href="#i-nav"/></svg></div><div class="sh-t">允许南伴球使用你的位置？</div><p class="sh-s">只用于显示附近球局，不会公开你的位置</p></div>
-  <button class="btn btn-p" data-a="locAllow">允许</button><div style="height:8px"></div><button class="btn btn-s" data-a="locPick">暂不</button>`)}
+  openSheet(`<div class="a2v"><h2 class="a2v-t sm">发现附近的球局</h2>${locPreviewHTML()}<p class="lc-priv">位置只用来排序，不会公开给任何人</p></div>
+  <button class="btn btn-p" data-a="locAllow">使用我的位置</button><button class="lc-skip" data-a="locPick">手动选择</button>`)}
 const nbqLocSave=()=>{try{localStorage.setItem('nbq_loc',JSON.stringify({city:CITY.slug,lat:LOC.lat,lng:LOC.lng,label:LOC.label,source:LOC.source}))}catch(e){}};
-function setLoc(lat,lng,label,source){LOC={...LOC,lat,lng,label,source,asked:true};nbqLocSave();if(MAP.lf)MAP.lf.setView([lat,lng],12);render()}
-// 取位置失败的回退：已有真实位置（定位 / 手选 / 主 Club）就保留，只提示；还没有才回到「我的 Club 或城市中心」（11-26：以前一律覆盖，手选的位置也被盖成 CBD）
-function fallbackLoc(msg){if(vpHere()){LOC={...LOC,asked:true};nbqLocSave();toast(msg+'，仍按「'+LOC.label+'」附近排');render();return}
-  const v=ME&&myClubIds().length?VEN[myClubIds()[0]]:null;if(v){setLoc(v.lat,v.lng,v.short,'club');toast(msg+'，以 '+v.short+' 为中心')}else{setLoc(CITY.lat,CITY.lng,CITY.center,'default');toast(msg+'，以 '+CITY.center+' 为中心')}}
-function requestLocation(){closeSheet();nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps');toast('已定位到 '+b.name+geoCoarse(acc))},r=>r==='unavailable'?locNoFix(geoWhy(r)):fallbackLoc(geoWhy(r)))}
-/* 已授权过位置才在后台悄悄更新；没授权不弹任何提示（iPhone 桌面 App 每次启动都弹的根源） */
-function nbqLocQuiet(){try{if(LOC.source!=='gps'||!navigator.permissions||!navigator.geolocation)return;navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state!=='granted')return;nbqGeoFix((lat,lng,b)=>setLoc(lat,lng,b.name,'gps'),()=>{})}).catch(()=>{})}catch(e){}}
-setTimeout(nbqLocQuiet,1500);
+function requestLocation(){closeSheet();nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps');toast('已定位到 '+b.name+geoCoarse(acc))},r=>{r==='unavailable'?locNoFix(geoWhy(r)):fallbackLoc(geoWhy(r));if(r==='denied')openGeoDenied()})}
+// 被拒绝后：页面不能再弹系统窗口，只能指引去设置（Issue #981，和通知的 openPushDenied 同一家族）；本次打开 App 只弹一次
+let GEO_DENIED_SHOWN=false;
+function openGeoDenied(){if(GEO_DENIED_SHOWN)return;GEO_DENIED_SHOWN=true;const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1);
+  // 两步：序号 + 竖线串起；第一步一行字，第二步「路径标签 + 一行动作」（Issue #981，设计稿 A）
+  const s1=ios?'打开「设置」':'长按南伴球图标，点「应用信息」',path=ios?['隐私与安全','定位服务']:['权限'],s2=ios?'找到「南伴球」':'找到「位置」';
+  openSheet(`<div class="a2v"><h2 class="a2v-t sm">打开位置</h2><p class="a2v-s">两步就好，回来自动找附近球局</p></div>
+  <ol class="pdsteps gd"><li><span class="gd-n">1</span><b class="gd-t1">${s1}</b></li>
+  <li><span class="gd-n">2</span><div class="gd-x"><div class="gd-path">${path.map((t,k)=>(k?'<i>›</i>':'')+'<span>'+t+'</span>').join('')}</div><b class="gd-t2">${s2}</b></div></li></ol>
+  <button class="btn btn-p" data-a="geoRecheck">我已打开</button><button class="lc-skip" data-a="locPick">手动选择</button>`)}
+function geoPermNow(){try{return navigator.permissions&&navigator.permissions.query?navigator.permissions.query({name:'geolocation'}).then(r=>r.state,()=>'?'):Promise.resolve('?')}catch(e){return Promise.resolve('?')}}
+// 点「我已打开」：已允许就直接定位；还是关着就留在弹层里提示；读不到状态（部分 iOS）就直接试一次定位
+function geoRecheck(){geoPermNow().then(st=>{if(st==='denied'){toast('位置还没打开，到设置里再看看');return}GEO_DENIED_SHOWN=false;requestLocation()})}
+// 用户从系统设置回到页面：权限变成「允许」就自动接着定位。只在「被拒指引」弹层开着时检查
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;
+  const e=document.getElementById('sheet');if(!e||!e.classList.contains('show')||!e.querySelector('[data-a="geoRecheck"]'))return;
+  geoPermNow().then(st=>{if(st==='granted')geoRecheck()})});
 function openSuburbPicker(){SBS.q='';SBS.letter=null;openSheet(`<div class="sh-t">位置与距离</div>
   <button class="btn btn-s" data-a="locAllow" style="color:var(--blue);margin-bottom:6px"><svg><use href="#i-nav"/></svg>使用当前位置</button>
   <div class="lab">距离</div><div class="opt eq" style="--n:5">${RADII.map(r=>`<button class="${F.radius===r?'on':''}" data-radius="${r}">${r} km</button>`).join('')}</div>
@@ -58,7 +73,7 @@ function openFilter(){const draw=()=>openSheet(`<div class="sh-t">筛选</div>
   <div class="lab">UTR</div><div class="opt eq" style="--n:5">${UB.map((b,i)=>`<button class="${F.levels.has(i)?'on':''}" data-flv="${i}">${b[2]}</button>`).join('')}</div>
   <div class="lab">玩法</div><div class="opt eq">${Object.entries(TYPE).map(([k,v])=>`<button class="${F.types.has(k)?'on':''}" data-fty="${k}">${v}</button>`).join('')}</div>
   ${tagFilterHTML(t=>`<div class="lab">${t}</div>`)}
-  <div class="row2" style="margin-top:22px"><button class="btn btn-s" data-a="fReset">重置</button>${(()=>{const L=api.list().filter(c=>!c.past),n=L.filter(c=>dOff(c.start)===UI.day).length;if(n)return `<button class="btn btn-p" data-a="close">显示 ${n} 个球局</button>`;const nx=[1,2,3,4,5,6].map(k=>UI.day+k).find(o=>o<7&&L.some(c=>dOff(c.start)===o));if(nx==null)return `<button class="btn btn-p" data-a="close">没有符合的球局</button>`;const d=dayAt(nx),m=L.filter(c=>dOff(c.start)===nx).length;return `<button class="btn btn-p" data-fday="${nx}">${nx===1?'明天':WD[d.getDay()]} ${d.getMonth()+1}/${d.getDate()} 有 ${m} 局</button>`})()}</div>`);UI.redrawFilter=draw;draw()}
+  <div class="row2" style="margin-top:22px"><button class="btn btn-s" data-a="fReset">重置</button>${(()=>{const L=api.list().filter(c=>!c.past),n=L.filter(c=>dOff(c.start)===UI.day).length;if(n)return `<button class="btn btn-p" data-a="close">显示 ${n} 个球局</button>`;const nx=[1,2,3,4,5,6].map(k=>UI.day+k).find(o=>o<7&&L.some(c=>dOff(c.start)===o));if(nx==null)return `<button class="btn btn-p" data-a="close">没有符合的球局</button>`;const d=cwOf(dayAt(nx)),m=L.filter(c=>dOff(c.start)===nx).length;return `<button class="btn btn-p" data-fday="${nx}">${nx===1?'明天':WD[d.getDay()]} ${d.getMonth()+1}/${d.getDate()} 有 ${m} 局</button>`})()}</div>`);UI.redrawFilter=draw;draw()}
 
 /* 登录 */
 let AUTH={next:null,phone:'',cc:'+61',t:0},NP={ntrp:3.0,clubs:[]};
@@ -72,7 +87,7 @@ function openOtp(){if(NbqFlow.isOpen()){NbqFlow.go('otp','f');return}openSheet(`
   let n=60;clearInterval(AUTH.t);AUTH.t=setInterval(()=>{n--;const r=$('#resend');if(!r){clearInterval(AUTH.t);return}r.innerHTML=n>0?n+' 秒后可重新发送':'<b style="color:var(--g)" data-a="sendCode">重新发送</b>';if(n<=0)clearInterval(AUTH.t)},1000);
   setTimeout(()=>{const o=$('#otp');if(!o)return;o.focus({preventScroll:true});o.oninput=()=>{o.value=o.value.replace(/\D/g,'');const st=$('#otpSt');if(st&&st.className==='otp-st err'){st.className='otp-st';st.textContent=''}if(o.value.length===6){sbaOtpDone(o.value)}}},350)}
 function openNewProfile(){NbqFlow.close(true);if(typeof NBQ_FLOW_PROFILE_ON!=='undefined'&&NBQ_FLOW_PROFILE_ON){nbqFlowProfile();return}   // #778 步骤 3：开关开 = 整页 v3；关 = 下面的旧弹层
-  const near=Object.values(VEN).sort((a,b)=>km(LOC,a)-km(LOC,b)).slice(0,6);
+  const near=Object.values(VEN).filter(v=>!(NBQ_NET&&v.custom)).sort((a,b)=>km(LOC,a)-km(LOC,b)).slice(0,6);
   const draw=()=>openSheet(`<div class="sh-t">欢迎来到南伴球 👋</div>
   <div class="lab">昵称</div><input class="inp" id="npName" maxlength="20" placeholder="球友怎么称呼你" value="${esc(NP.name||'')}"><div class="lab">姓 <span>选填</span></div><input class="inp" id="npLast" data-keep maxlength="20" autocapitalize="words" placeholder="英文，如 Zhang" value="${esc(NP.last||'')}">
   <div class="lab">UTR</div><div class="utrin"><button data-nlv="${Math.max(UTR_MIN,NP.ntrp-.5)}">−</button><b>${f1(NP.ntrp)}</b><button data-nlv="${Math.min(UTR_MAX,NP.ntrp+.5)}">+</button></div>
@@ -106,7 +121,6 @@ function openCancelGame(id){const c=api.get(id),n=c.appr.length-1+c.pend.length;
   openSheet(`<div class="sh-t">取消这个球局？</div><p class="sh-s">${n?`${n} 位球友会收到通知。`:'还没有球友加入。'}</p>
   <button class="btn btn-d" data-a="doCancelGame" data-g="${id}">取消球局</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">保留</button>`)}
 let CL=[],CLQ='';const CLUB_COLL=new Intl.Collator(['zh-Hans-u-co-pinyin','en'],{sensitivity:'base',numeric:true});
-function clubRows(){const q=CLQ.trim(),vs=q?venQuery(Object.values(VEN),q,{limit:60}).map(h=>h.v):Object.values(VEN).sort((a,b)=>CLUB_COLL.compare(a.name,b.name));if(q&&!vs.length)return '<div class="vp-none">没找到，换个词</div>';return vs.map(v=>{const i=CL.indexOf(v.id);return `<button class="cp${i>=0?' on':''}" data-cl="${v.id}"><span class="v"><b>${esc(v.name)}</b><small>${esc(v.suburb)} · ${surfTxt(v)}</small></span>${i===0?'<span class="cpm on" title="主 Club"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.3 6.9 19l1.1-5.6-4.2-3.9 5.7-.7z" fill="currentColor"/></svg>主 Club</span>':i>0?`<span class="cpm" data-clmain="${v.id}" title="设为主 Club"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.3 6.9 19l1.1-5.6-4.2-3.9 5.7-.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>`:''}<span class="ck"><svg><use href="#i-check"/></svg></span></button>`}).join('')}
 nbqText.onDoc('#clQ',v=>{CLQ=v;const l=document.getElementById('clList');if(l)l.innerHTML=clubRows()},{clean:v=>v,dedupe:false});   // 输入法统一层（0156）
 function openClubs(){CL=[...myClubIds()];CLQ='';openSheet(`<div class="sh-t">我的 Club</div>
   <div class="vp" style="margin:0 0 8px"><div class="vp-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="clQ" placeholder="搜索 Club 名称或区域" autocomplete="off" spellcheck="false"></div></div>
@@ -114,24 +128,27 @@ function openClubs(){CL=[...myClubIds()];CLQ='';openSheet(`<div class="sh-t">我
   <div style="position:sticky;bottom:calc(-18px - var(--hb));margin:12px -20px calc(-18px - var(--hb));padding:12px 20px calc(18px + var(--hb));background:linear-gradient(to top,#fff 78%,rgba(255,255,255,0))"><button class="btn btn-p" data-a="saveClubs">完成${CL.length?`（${CL.length}）`:''}</button></div>`,true)}
 
 /* 分享 */
-const shareText=c=>`🎾 南伴球｜${relDay(c.start)} ${hm(c.start)} ${c.v.short}\n${TYPE[c.game_type]} · UTR ${lvl(c)} · ${gClosed(c)||(c.spots>0?'缺 '+c.spots+' 位':'已满')}\n👉 ${shareURL('https://nanbanqiu.app/g/'+c.share_code,'text')}`;
+const shareText=c=>`🎾 南伴球｜${xhsDate(c.start)} ${hm(c.start)} ${c.v.short}\n${TYPE[c.game_type]} · UTR ${lvl(c)} · ${gClosed(c)||(c.spots>0?'缺 '+c.spots+' 位':'已满')}\n👉 ${shareURL('https://nanbanqiu.app/g/'+c.share_code,'text')}`;
 // 链接卡片的标题 / 描述：和服务端 server/og/card.mjs 同一套文案（tests/frontend/og_parity 逐个核对）
-const ogTitle=c=>`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · ${gClosed(c)||(c.spots>0?`缺${c.spots}位球友 · UTR ${lvl(c)}`:'已满员')}`;
+const ogTitle=c=>`${xhsDate(c.start)} ${hm(c.start)} · ${c.v.short} · ${gClosed(c)||(c.spots>0?`缺${c.spots}位球友 · UTR ${lvl(c)}`:'已满员')}`;
 const ogDesc=c=>`${TYPE[c.game_type]}｜发起人 ${c.host.name}${c.host.ntrp==null?'':' UTR '+f1(c.host.ntrp)}`;
 // 缩略图 = 链接卡片上真实显示的那张（服务端 og:image = /icons/og-share.jpg（300×300、7KB：微信对缩略图有体积限制，原 512 图 190KB 加载不出）），预览和真实卡片一致
 const thumbHTML=c=>`<div class="thumb"><svg viewBox="0 0 100 100"><use href="#logo"/></svg></div>`;
 const wxPreviewHTML=c=>{const h=c.host;return `<div class="wxchat"><div class="wxmsg">${av(h)}<div class="wxcard"><b>${esc(ogTitle(c))}</b><div class="r"><p>${esc(ogDesc(c))}</p><div class="th">${thumbHTML(c)}</div></div><div class="src">南伴球</div></div></div></div>`};
 const ogAHTML=c=>`<div class="ogW">${ticketHTML(c)}</div>`;
-const ogLHTML=c=>`<div class="ogL"><div class="l"><svg viewBox="0 0 100 100"><use href="#ball"/></svg><b>南伴球<small>${esc(CITY.zh)}网球约球</small></b></div><div class="r"><div class="t">${WD[c.start.getDay()]} · ${hm(c.start)} · ${relDay(c.start)}</div><div class="p">${esc(c.v.short)}</div><div class="v">${esc(c.v.name)} · ${TYPE[c.game_type]} · UTR ${lvl(c)}</div><div class="n"><i></i>${gClosed(c)||(c.spots>0?`缺 ${c.spots} 位球友`:'已满员')}</div></div></div>`;
+const ogLHTML=c=>`<div class="ogL"><div class="l"><svg viewBox="0 0 100 100"><use href="#ball"/></svg><b>南伴球<small>${esc(CITY.zh)}网球约球</small></b></div><div class="r"><div class="t">${xhsDate(c.start)} · ${hm(c.start)}</div><div class="p">${esc(c.v.short)}</div><div class="v">${esc(c.v.name)} · ${TYPE[c.game_type]} · UTR ${lvl(c)}</div><div class="n"><i></i>${gClosed(c)||(c.spots>0?`缺 ${c.spots} 位球友`:'已满员')}</div></div></div>`;
 // 分享球局：「发到微信群」= 系统分享面板 → 选「微信」→「发送给朋友」，对方收到的是链接卡片（标题 / 描述 / 缩略图来自服务端 og 标签，预览图就是它的样子）；
 // 微信里打开时没有系统面板，改成提示点右上角 ···；没有系统分享（电脑等）才退回复制文案
 function setOg(c){const m=(p,v)=>{let e=document.querySelector(`meta[property="${p}"]`);if(!e){e=document.createElement('meta');e.setAttribute('property',p);document.head.appendChild(e)}e.setAttribute('content',v)};
-  m('og:title',ogTitle(c));m('og:description',ogDesc(c));m('og:url','https://nanbanqiu.app/g/'+c.share_code)}
+  m('og:title',ogTitle(c));m('og:description',ogDesc(c));m('og:url',nbqLinkFor('https://nanbanqiu.app/g/'+c.share_code,location.hostname))}
 function wxShare(id){const c=api.get(id);setOg(c);
   if(ENV==='wechat'){closeSheet();openWxShareGuide();return}
   const fb=()=>copy(shareText(c),'已复制，去微信群粘贴');
   // iOS 分享面板把「当前页面标题」交给微信（不认 share() 的 title 参数）：分享前临时换成球局标题，结束后还原
-  const t0=window.__wxT0||(window.__wxT0=document.title),back=()=>{document.title=t0;window.__wxT0=0};document.title=ogTitle(c);
+  const t0=window.__wxT0||(window.__wxT0=document.title),u0=window.__wxU0||(window.__wxU0=location.pathname+location.search+location.hash),
+    back=()=>{document.title=t0;window.__wxT0=0;try{history.replaceState(history.state,'',u0)}catch(_){}window.__wxU0=0};document.title=ogTitle(c);
+  // 微信分享扩展随后会再抓「当前页面网址」的标题（先抓到「南伴球」、再抓到通用标题，把上面换好的盖掉，11-29 真机）：分享期间把地址栏临时换成这个球局的分享页网址（只换路径，同源），结束后还原
+  try{history.replaceState(history.state,'','/g/'+c.share_code+'?s=wx')}catch(_){}
   // 标签页标题要先生效（Safari 读的是它，不是 document.title 的瞬时值）：等 350ms 再弹面板，仍在点击后的有效时间内
   if(navigator.share)setTimeout(()=>navigator.share({title:ogTitle(c),url:shareURL('https://nanbanqiu.app/g/'+c.share_code,'wx')}).catch(e=>{if(!e||e.name!=='AbortError')fb()}).finally(back),350);else{back();fb()}}
 function openWxShareGuide(){$('#wxg').hidden=false;$('#wxg').innerHTML=`<svg class="arrow" viewBox="0 0 100 100" fill="none" stroke="#C6EA3D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 92 C 30 52, 55 32, 84 14"/><path d="M67 11 L85 13 L80 30"/></svg>

@@ -24,7 +24,6 @@ function bdSnap(){if(!BUDDY.ok||!ME)return null;const p=ME.id+'>';return{...BUDD
 const bdHidden=uid=>lessHas(ME.id,uid)||(typeof NBQ_STALE!=='undefined'&&NBQ_STALE&&(BUDDY.less||[]).includes(uid));
 // 还没失效、对方还在的待确认申请
 const bdIn=()=>!ME?[]:BUDDY.incoming.filter(r=>r.exp>Date.now()&&U(r.from)&&!blockedPair(ME.id,r.from));
-const bdWhen=t=>Date.now()-t<120e3?'刚刚':ago(t);
 // 我的球友：扫码球友 ∪ 半年内一起打过的人；多遇到在前，其次最近一次（一起打 / 成为球友）更近的在前
 function bdAll(){if(!ME)return[];const m=new Map();
   partnersOf(ME.id).forEach(x=>m.set(x.uid,{uid:x.uid,n:x.n,last:x.last,scan:false}));
@@ -35,7 +34,7 @@ const bdLine=x=>x.n?`一起打过 ${x.n} 场`:'当面扫码认识';
 const BD_SHOW=8;
 
 /* ---- 画 ---- */
-const bdReqHTML=r=>{const u=U(r.from);return `<button class="bd-req" data-act="bdOpen" data-id="${esc(r.id)}">${av(u)}<span class="bd-t"><b>${esc(u.name)}</b><small>想加你为球友 · ${esc(bdWhen(r.at))}扫了你的码</small></span><span class="go" aria-hidden="true">›</span></button>`};
+const bdReqHTML=r=>{const u=U(r.from);return `<button class="bd-req" data-act="bdOpen" data-id="${esc(r.id)}">${av(u)}<span class="bd-t"><b>${esc(u.name)}</b><small>想加你为球友 · ${esc(ago(r.at))}扫了你的码</small></span><span class="go" aria-hidden="true">›</span></button>`};
 function bdSectionHTML(){if(!ME)return'';const L=bdAll(),inc=bdIn();if(!L.length&&!inc.length)return'';
   const pals=L.slice(0,BD_SHOW).map(x=>{const u=U(x.uid);return `<button class="pal" data-user="${x.uid}">${av(u)}<b>${esc(u.name.split(' ')[0])}</b><small>${x.n?x.n+' 场':'扫码'}</small></button>`}).join('');
   return SX_SEC('我的球友','仅你可见',`<div class="bd">${inc.map(bdReqHTML).join('')}${L.length?`<div class="pals">${pals}</div>`:''}${L.length>BD_SHOW?`<button class="bd-all" data-act="bdList">全部 ${L.length} 位 ›</button>`:''}</div>`)}
@@ -44,7 +43,7 @@ function bdSectionHTML(){if(!ME)return'';const L=bdAll(),inc=bdIn();if(!L.length
 const bdShow=html=>{html=`<div class="bd-pk">${html}</div>`;if(typeof openSheet==='function')openSheet(html);else openModal(`<div class="m-b">${html}</div>`,'sm')};
 const bdClose=()=>{try{if(typeof closeSheet==='function')closeSheet();else closeModal()}catch(_){}};
 function bdConfirmHTML(r){const u=U(r.from),k=playedCount(ME.id,r.from);
-  return `<div class="bd-cf">${av(u)}<b class="bd-nm">${esc(u.name)}</b><p>${esc(bdWhen(r.at))}扫了你的码，想加你为球友${k?` · 你们一起打过 ${k} 场`:''}</p>
+  return `<div class="bd-cf">${av(u)}<b class="bd-nm">${esc(u.name)}</b><p>${esc(ago(r.at))}扫了你的码，想加你为球友${k?` · 你们一起打过 ${k} 场`:''}</p>
     <div class="bd-bt"><button class="${SX_BTN.p}" data-act="bdAccept" data-id="${esc(r.id)}">确认</button><button class="${SX_BTN.s}" data-act="bdIgnore" data-id="${esc(r.id)}">忽略</button></div>
     <small class="bd-note">忽略不会通知 TA。</small></div>`}
 function bdOpen(id,via){const r=bdIn().find(x=>x.id===id);if(!r){toast('这条申请已经处理过或失效了');render();return}
@@ -79,24 +78,29 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  *   没登录 → 先登录（文案说明为什么），登录后回到这张卡；正在恢复登录 / 画的是快照 → 等读完再取。
  * 「加为球友」只出现在这样进来的那张卡上（球员卡平时不放加好友按钮，远程拿不到入口）；来源按地址里的 s：qr = 球员卡背面，其他分享渠道 = link。
  * 发出后卡片显示「已发送，等 TA 确认」；对方先扫过我 → 直接成为球友。已是扫码球友：卡片上「你们是球友 · 删除球友」，删除前确认、不通知对方。
- * 开关关着 / 演示模式：走原来的路由，什么都不变。 */
-var BD_LAND=null;   // {no, src, uid, card, tries}
+ * 开关关着 / 演示模式：走原来的路由，什么都不变。
+ * 等卡的几秒里（恢复登录 + 取卡，最长约 30 秒）用户换过页、开过弹层 / 详情 / 聊天（也是弹层）：不自动弹卡 / 登录框盖住人家，
+ *   改给一个可点的入口（共用写法见 0494；11-29：点了「球局」，约 4 秒后球员卡盖在「我的球局」上）。 */
+var BD_LAND=null;   // {no, src, uid, card, tries, w}
 const bdSrc=()=>{const s=(typeof AN!=='undefined'&&AN.qp&&AN.qp.s)||'';return s==='qr'?'qr':s?'link':'other'};
 const bdHome=()=>{if(AN_BUILD==='pwa')go('disc');else{UI.landing=null;UI.tab='disc';UI.sel=null;render()}};
 {const _r=anRoute;anRoute=function(){if(!NBQ_BUDDIES_ON||!NBQ_NET||typeof USERS==='undefined')return _r.apply(this,arguments);
   const h=location.hash||'',m=h.match(/^#\/p\/(\d+)/)||(location.pathname||'').match(/\/p\/(\d+)\/?$/);if(!m)return _r.apply(this,arguments);
   if(h.startsWith('#/p/'))try{history.replaceState(null,'','#/')}catch(_){}
   if(BD_LAND&&BD_LAND.no===+m[1])return true;   // 同一个编号重复进来（PWA 的 hashchange）：不重复处理
-  BD_LAND={no:+m[1],src:bdSrc(),uid:null,card:null,tries:0};LOC.asked=true;bdHome();bdLandGo();return true}}
+  BD_LAND={no:+m[1],src:bdSrc(),uid:null,card:null,tries:0};LOC.asked=true;lateChipOff();bdHome();BD_LAND.w=lateWatch();bdLandGo();return true}}
 async function bdLandGo(){const L=BD_LAND;if(!L||L.uid)return;
   if(!ME||NBQ_STALE){
     if((typeof sbaWaiting==='function'&&sbaWaiting())||NBQ_STALE){if(++L.tries<60)setTimeout(bdLandGo,500);else BD_LAND=null;return}   // 正在恢复登录：最多等 30 秒
-    track('buddy_scan_view',{target_uid:null,logged_in:false,source:L.src});AN.trig='scan';try{openAuth(()=>bdLandGo(),'登录后就能看到 TA 的球员卡，加 TA 为球友')}finally{AN.trig=null}return}
+    if(lateBusy(L.w))lateChip('登录后看 TA 的球员卡',()=>bdLogin(L));else bdLogin(L);return}
   const r=await NBQ_NET.get('/api/players/no/'+L.no);if(BD_LAND!==L||!ME)return;
   if(!r.ok||!r.data||!r.data.player){BD_LAND=null;toast(r.code==='not_found'||r.ok?'没找到这位球友，可能已注销':apiErrText(r.code));return}
   const u=nbqFromUser(r.data.player);L.uid=u.id;L.card=r.data.player;if(!USERS[u.id])USERS[u.id]=u;
-  if(u.id!==ME.id)track('buddy_scan_view',{target_uid:u.id,logged_in:true,source:L.src});
-  AN.cardVia='link';openCard(u.id)}
+  if(lateBusy(L.w))lateChip(`${u.name.split(' ')[0]} 的球员卡在这儿`,()=>bdSee(L));else bdSee(L)}
+function bdSee(L){if(!ME||BD_LAND!==L||!U(L.uid))return;if(L.uid!==ME.id)track('buddy_scan_view',{target_uid:L.uid,logged_in:true,source:L.src});AN.cardVia='link';openCard(L.uid)}
+// 登录完接着取卡：是用户自己要看的，以登录完那一刻停的地方为准重新算
+function bdLogin(L){track('buddy_scan_view',{target_uid:null,logged_in:false,source:L.src});AN.trig='scan';
+  try{openAuth(()=>{const c=BD_LAND;if(c)lateReset(c.w);bdLandGo()},'登录后就能看到 TA 的球员卡，加 TA 为球友')}finally{AN.trig=null}}
 
 // 卡片上的按钮（接在「约 TA 打球」后面）
 {const _ib=invBtnHTML;invBtnHTML=function(uid){const h=_ib.apply(this,arguments);return NBQ_BUDDIES_ON?h+bdCardHTML(uid):h}}
@@ -111,8 +115,8 @@ async function bdAdd(uid){if(BD_BUSY||!ME)return;if(NBQ_STALE){toast('正在更�
   const src=BD_LAND&&BD_LAND.uid===uid?BD_LAND.src:'other';BD_BUSY=true;
   try{const r=await NBQ_NET.post('/api/buddies/requests',{to_user:uid,source:src});
     track('buddy_request_send',{target_uid:uid,result:r.ok?(r.data&&r.data.status)||'pending':'fail',err:r.ok?null:r.code,source:src});
-    if(!r.ok){toast(apiErrText(r.code));return}
-    await nbqRefresh();const u=U(uid);
+    if(!ME)return;if(!r.ok){toast(apiErrText(r.code));return}
+    await nbqRefresh();if(!ME)return;const u=U(uid);
     toast(r.data&&r.data.status==='buddies'?`你和 ${u?u.name.split(' ')[0]:'TA'} 成为球友了`:'已发送，等 TA 确认');openCard(uid)}
   finally{BD_BUSY=false}}
 function bdDelAsk(uid){const u=U(uid);if(!u)return;

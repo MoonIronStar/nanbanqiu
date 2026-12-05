@@ -1,0 +1,1 @@
+{"seq":56,"id":"backup-owner-rollback-drill","title":"备用 owner 回滚演练（ADR 0016 修订 2，每月一次，所有者与共同所有者各一次）：在自己的账号下登录 Cloudflare 做一次「前端回滚再恢复」，并在后台开关页开 / 关一次「暂停发布」；结果填 docs/演练记录.md；上线后首月内做第一次","blocks":"发布工程：备用 owner 演练（#823 C-8）"}

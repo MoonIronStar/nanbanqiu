@@ -44,6 +44,21 @@ if (process.argv.includes('--api-only')) { console.log(fail ? `\n冒烟测试（
 // ④ sw / manifest
 { const sw = await get('/sw.js').catch(() => ({ s: 0, t: '' })); T('/sw.js 可取', sw.s === 200 && /VERSION/.test(sw.t), sw.s);
   const m = await get('/manifest.webmanifest').catch(() => ({ s: 0 })); T('/manifest.webmanifest 可取', m.s === 200, m.s); }
+// ⑥ 域名单一来源（11-29）：别名域名（apex）的页面请求必须 301 到标准域名 www 并保留路径和参数。
+//    分享出去的链接是原样请求的这一条（微信分享扩展不跟跳转，标题闪回通用的根因）：只测规范域名测不出来
+{ const first = async (u) => { const r = await fetch(u, { redirect: 'manual' }); return { s: r.status, l: r.headers.get('location') } };
+  const want = 'https://www.nanbanqiu.app/g/smoke00?s=wx&f=0002';
+  const a = await first('https://nanbanqiu.app/g/smoke00?s=wx&f=0002').catch(e => ({ s: 0, l: String(e) }));
+  T('apex 的分享链接 → 301 到 www，路径和参数原样', a.s === 301 && a.l === want, a);
+  const w = await first(want).catch(e => ({ s: 0, l: String(e) }));
+  T('www 的分享链接本身不再跳（标准域名直接出卡片）', w.s === 200, w);
+  // /api 与 /admin 不是页面：POST 经 301 会丢请求体，/admin 跳走会绕开 Access（NO_CANONICAL_REDIRECT）。
+  // 11-30 控制台那条 apex→www 规则已停用，由代码接手；这里防它被重新启用或代码回退（只看「不是 3xx」，不依赖库连得上）
+  for (const p of ['/api/health', '/admin/api/health']) {
+    const r = await first('https://nanbanqiu.app' + p).catch(e => ({ s: 0, l: String(e) }));
+    T(`apex 的 ${p} 不被 301（不跳到 www）`, r.s > 0 && !(r.s >= 300 && r.s < 400 && /^https?:\/\/www\.nanbanqiu\.app/.test(r.l || '')), r);
+  }
+}
 // ⑤ 正式首页与后台保护（11-03 第一轮）
 { const home = await get('/').catch(() => ({ s: 0, t: '' }));
   T('首页 / 不是入口页（没有后台、宣传物料链接、「演示数据」）', home.s === 200 && !/admin\.html|materials\.html|演示数据|管理后台/.test(home.t), home.s);

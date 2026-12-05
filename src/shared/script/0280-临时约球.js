@@ -72,7 +72,7 @@ function ugOpenJoin(id){const c=api.get(id),h=c.host;
     <div class="mini">${av(h)}<div style="flex:1;min-width:0"><b>${relDay(c.start)} ${hm(c.start)} · ${esc(c.v.short)}</b><span class="s">${TYPE[c.game_type]} · UTR ${lvl(c)} · 发起人 ${esc(h.name)}</span></div></div>
     <p class="ugf">加入后 10 分钟内可以退出，不算临时退出</p>
     <button class="btn btn-p w100" data-ug="join" data-g="${id}">确认加入</button></div>`)}
-function ugJoined(id){const c=api.get(id),nav=`https://maps.google.com/?daddr=${encodeURIComponent(c.v.name+' VIC')}`;
+function ugJoined(id){const c=api.get(id),nav=venMapURL(c.v,'dir');
   UF_OPEN(`<div class="uf center ugj"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-check"/></svg></div><div class="uf-h">你已加入</div>
     <p class="uf-s">${relDay(c.start)} ${hm(c.start)} · ${esc(c.v.short)} · ${esc(c.host.name.split(' ')[0])} 会收到通知</p>
     <div class="ugb"><a class="btn btn-p" href="${nav}" target="_blank" rel="noopener">导航到球场</a><button class="btn btn-s" data-ug="done">好的</button></div></div>`)}

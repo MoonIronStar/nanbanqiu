@@ -25,7 +25,7 @@ function pushNudgeHTML(why){
   const t=(PN_TXT[why]||PN_TXT.game).slice(),b=PN_BTN[st].slice();if(st==='need_install')b[0]=a2n(b[0],'放到桌面');   // 文案开关在用到时才取：NBQ_A2HS2_ON 在后面的 pwa/0265 才定义，加载时取会撞上还没初始化的 const
   if(pnV2())t[0]=why==='invite'?'对方回复，马上知道':'有人申请，马上知道';   // 全站同一句：有人回复 / 申请，「马上知道」（旧：第一时间知道 / 不错过 混着用）
   const oldIos=st==='need_install'&&pnV2()&&!iosPushOk();if(oldIos)t[0]='所有球局，一眼看到';
-  const sub=st==='need_install'?a2n('放到主屏幕后，才能像 App 一样收提醒',oldIos?'放到桌面，附近的球局一眼看到':'放到桌面，有人回复你马上知道'):st==='denied'?'':st==='wechat'?'微信里收不到提醒，换到浏览器':'';
+  const sub=st==='need_install'?a2n('放到主屏幕后，才能像 App 一样收提醒',oldIos?'放到桌面，附近的球局一眼看到':'放到桌面，球友回复马上知道'):st==='denied'?'':st==='wechat'?'微信里收不到提醒，换到浏览器':'';
   return `<div class="pushcard pnudge" data-pn="${why}"><span class="pc-ic"><svg viewBox="0 0 100 100"><use href="#logo"/></svg><i>1</i></span><div><b>${t[0]}</b>${sub?`<p>${sub}</p>`:''}</div><button class="pc-go" data-a="${b[1]}" data-pf="${why}"><svg><use href="#${b[2]}"/></svg>${b[0]}</button></div>`}
 // 记下是从哪个引导点进来的（push_enable 埋点带 from）
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pf]');if(b)window.PUSH_FROM=b.dataset.pf},true);
@@ -34,7 +34,7 @@ function openPushDenied(){const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod
   const steps=ios?['打开 iPhone 的「设置」','点「通知」，找到「南伴球」','打开「允许通知」']:['长按桌面上的南伴球图标，点「应用信息」','点「通知」','打开「允许通知」'];
   if(pnV2()){   // 新版：三步各配一个图标，最后一步画出「开关打开」的样子；用户从设置回来时自动检测（见下面的 visibilitychange），不用再点按钮
     const ic=[ios?'<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>':'<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M11 18h2"/>','<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>','<rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="16" cy="12" r="2.4"/>'];
-    openSheet(`<div class="a2v"><h2 class="a2v-t sm">通知被关掉了</h2><p class="a2v-s">去手机里打开，回来就好</p></div>
+    openSheet(`<div class="a2v"><h2 class="a2v-t sm">通知被关掉了</h2><p class="a2v-s">去手机里打开，回来就好。改完后请完全关闭南伴球，再重新打开</p></div>
     <ol class="pdsteps pd2">${steps.map((t,k)=>`<li><span class="g"><svg viewBox="0 0 24 24">${ic[k]}</svg></span><b>${t}</b>${k===2?'<span class="pd-tg" aria-hidden="true"><i></i></span>':''}</li>`).join('')}</ol>
     <button class="btn btn-p" data-a="pushRecheck">我已打开</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">稍后</button>`);return}
   openSheet(`<div class="center"><div class="sh-t">通知现在是关闭的</div><p class="sh-s">需要通知才能第一时间告诉你。请在手机「设置」里打开：</p></div>
@@ -43,16 +43,40 @@ function openPushDenied(){const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod
 // 用户从系统设置回到页面：权限已经是「允许」就直接接着开（订阅 + 提示），不用他再找按钮。只在「被拒指引」弹层开着时检查
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!pnV2())return;
   const e=document.getElementById('sheet');if(!e||!e.classList.contains('show')||!e.querySelector('[data-a="pushRecheck"]'))return;
-  if('Notification'in window&&Notification.permission==='granted')pushRecheck()});
+  pnPermNow().then(p=>{if(p==='granted')pushRecheck()})});
 // 开通知没成功时给用户看的话：不把内部原因（sw / subscribe / api:500）直接念给用户
 function pnWhyText(why){return why==='unsupported'?'这台手机暂时不支持通知':'通知已允许，但还没连上。稍后再点一次「开启提醒」'}
+// 通知权限多路核对（11-30 真机：系统设置里「允许通知」是开的，页面里 Notification.permission 却读到 denied）：
+// 三路读数（Notification.permission、permissions.query、pushManager.permissionState）任一路说 granted 就按已允许处理；
+// 真的没允许，pushManager.subscribe 会自己失败，由 nbqPushSub 报「没连上」，不会误报成功
+// 单路读数最多等 PN_TMO 毫秒：某一路永不返回（iOS 上这几个接口偶发挂起）就按「没读到」继续下一路，最坏 3 路共约 4.5 秒内必有结果。返回 {v:值} / {err:1} / {to:1}
+let PN_TMO=1500;
+const pnWithin=p=>new Promise(res=>{let done=0;const fin=r=>{if(!done){done=1;clearTimeout(t);res(r)}},t=setTimeout(()=>fin({to:1}),PN_TMO);Promise.resolve(p).then(v=>fin({v}),()=>fin({err:1}))});
+let PN_LAST=null;   // 最近一次权限核对的原始读数（只给埋点 / 排查用）：np=Notification.permission · pq=permissions.query · ps=pushManager.permissionState · sa=是否桌面 App 模式 · ios=系统版本
+async function pnPermNow(){
+  const d={np:'Notification'in window?Notification.permission:'none',pq:'-',ps:'-',sa:0,ios:''};PN_LAST=d;
+  try{d.sa=(matchMedia('(display-mode: standalone)').matches||navigator.standalone)?1:0;const m=/OS (\d+)[_.](\d+)/.exec(navigator.userAgent||'');d.ios=m?m[1]+'.'+m[2]:''}catch(_){}
+  if(d.np==='granted')return'granted';
+  try{if(navigator.permissions&&navigator.permissions.query){const r=await pnWithin(navigator.permissions.query({name:'notifications'}));d.pq=r.to?'to':r.err?'err':r.v&&r.v.state||'?';if(d.pq==='granted')return'granted'}}catch(_){d.pq='err'}
+  try{if('serviceWorker'in navigator){const g=await pnWithin(navigator.serviceWorker.getRegistration());if(g.to)d.ps='to';else if(g.err)d.ps='err';else if(!g.v)d.ps='noreg';else if(g.v.pushManager&&g.v.pushManager.permissionState){const r=await pnWithin(g.v.pushManager.permissionState({userVisibleOnly:true}));d.ps=r.to?'to':r.err?'err':r.v;if(r.v==='granted')return'granted'}}}catch(_){d.ps='err'}
+  return d.np}
 function pushRecheck(){
   if(typeof NBQ_NET==='undefined'||!NBQ_NET){PUSH.enabled=true;closeSheet();render();return}
-  if(!('Notification'in window)||Notification.permission!=='granted'){toast('还没检测到，打开后再点一次');return}
-  closeSheet();nbqPushSub().then(r=>{toast(r?'通知已开启':pnV2()?pnWhyText(NBQ_PUSH_WHY):'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()})}
+  return pnRecheckReal()}
+// 「只收自己的弹层」：核对完成时用户可能已切到别的弹层，只有还开着的是「我已打开」指引才关
+function pnCloseOwnSheet(){const e=document.getElementById('sheet');if(e&&e.querySelector('[data-a="pushRecheck"]'))closeSheet()}
+// 单飞：核对要等一会儿，期间重复点击 / 从设置回来的自动检测都直接忽略，不并发多次核对和订阅（开通知的 PN_ENABLING 同理）
+let PN_RECHECKING=false,PN_ENABLING=false,PN_SUB_TMO=20000;   // PN_SUB_TMO：订阅（sw 注册 / subscribe 偶发挂起）最多等这么久，超时放锁并提示没连上，不能让「我已打开」永久失灵
+async function pnRecheckReal(){
+  if(PN_RECHECKING)return;PN_RECHECKING=true;
+  try{if(await pnPermNow()!=='granted'){toast('还没检测到。请完全关闭南伴球，再重新打开');return}
+    pnCloseOwnSheet();let tm;const r=await Promise.race([nbqPushSub(),new Promise(res=>{tm=setTimeout(()=>{NBQ_PUSH_WHY='timeout';res(false)},PN_SUB_TMO)})]);clearTimeout(tm);toast(r?'通知已开启':pnV2()?pnWhyText(NBQ_PUSH_WHY):'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()}
+  finally{PN_RECHECKING=false}}
 {const _ep=enablePush;enablePush=function(){
   if(typeof AN_BUILD!=='undefined'&&AN_BUILD==='pwa'&&'Notification'in window&&Notification.permission==='denied'&&!(typeof ENV!=='undefined'&&(ENV==='wechat'||ENV==='safari'))){
-    try{track('push_enable',{result:'denied',env:AENV.env,from:window.PUSH_FROM||'card'})}catch(_){}openPushDenied();return}
+    if(PN_ENABLING)return;PN_ENABLING=true;
+    pnPermNow().then(p=>{if(p==='granted'){try{track('push_enable',{result:'denied_but_granted',env:AENV.env,from:window.PUSH_FROM||'card',d:PN_LAST})}catch(_){}pushRecheck();return}
+      try{track('push_enable',{result:'denied',env:AENV.env,from:window.PUSH_FROM||'card',d:PN_LAST})}catch(_){}openPushDenied()}).finally(()=>{PN_ENABLING=false});return}
   return _ep.apply(this,arguments)}}
 // 启动时静默补订阅：已允许通知，但服务器里没有这台设备（订阅丢了、被推送服务判为失效、重装过）→ 重新订阅一次。不弹窗，只做一次
 let NBQ_HEAL_DONE=false;
@@ -110,16 +134,16 @@ async function hoPrep0(){
 function hoGuide(){hoPrep().then(ok=>{if(!ok||!HO_READY)return;
   if(hoHref()===HO_AT_LOAD){try{sessionStorage.removeItem('nbq_ho_rl')}catch(_){}return}
   try{if(sessionStorage.getItem('nbq_ho_rl')==='1')return;sessionStorage.setItem('nbq_ho_rl','1');sessionStorage.setItem('nbq_a2hs_go','1')}catch(_){return}
-  location.reload()}).catch(()=>{})}
+  hoReload('')}).catch(()=>{})}
 // 刚登录完、还停在验证码页（用户没动手）：iPhone Safari 第一次登录，页面打开时的安装配置不带码，iOS 之后不会再读——所以趁这一下就刷新一次，
 //   让用户不用「关标签页重开」也能直接添加到主屏幕。藏在「登录中」本来就有的等待里：要码最多等 1.5 秒（超时 / 要不到就不刷新，退回原来的行为）；
-//   落点和登录态不变，刷新后补一句「欢迎回来」并回到刚才的标签页（hoBack）。接着要做别的事（AUTH.next）的登录不刷新，那条路由 hoGuide 兜底。同一个标签页只刷新一次
+//   落点和登录态不变（hoReload），读完数据补一句「欢迎回来」（hoBack）。接着要做别的事（AUTH.next）的登录不刷新，那条路由 hoGuide 兜底。同一个标签页只刷新一次
 async function hoLoginReload(msg){
   try{if(sessionStorage.getItem('nbq_ho_rl')==='1')return false}catch(_){return false}
   const ok=await Promise.race([hoPrep(),new Promise(r=>setTimeout(()=>r(false),1500))]).catch(()=>false);
   if(!ok||!HO_READY||hoHref()===HO_AT_LOAD)return false;
-  try{sessionStorage.setItem('nbq_ho_rl','1');sessionStorage.setItem('nbq_ho_back',JSON.stringify({at:Date.now(),tab:typeof UI!=='undefined'&&UI.tab||'',msg:msg||'欢迎回来'}))}catch(_){return false}
-  location.reload();return true}
+  try{sessionStorage.setItem('nbq_ho_rl','1')}catch(_){return false}
+  hoReload(msg||'欢迎回来');return true}
 // 打开页面时本机缓存的码已被核对出作废（桌面图标把它用掉了、或别处退出作废）→ 已换了新码，但 iOS 读的是页面打开那一刻写进安装配置的旧码：
 //   这时直接用 Safari 自带分享添加，图标里是旧码，打开必然「没能自动登录」（11-15 真机）。所以刚打开就静默刷新一次，让加载时读到的就是新码。只在「加载时带的是码、现在换了」时刷新；同一个标签页只刷新一次
 function hoStaleReload(){
@@ -130,10 +154,16 @@ function hoStaleReload(){
   if(document.querySelector('.cxsheet,.cx-web .cx-r'))return false;   // 正在看聊天（#304）
   {const e=document.activeElement;if(e&&(/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName)||e.isContentEditable))return false}   // 输入框有焦点：不打断打字（#304）
   try{if(sessionStorage.getItem('nbq_ho_rl')==='1')return false;sessionStorage.setItem('nbq_ho_rl','1')}catch(_){return false}
-  location.reload();return true}
-function hoBack(){let b=null;try{b=JSON.parse(sessionStorage.getItem('nbq_ho_back')||'null');sessionStorage.removeItem('nbq_ho_back')}catch(_){}
-  if(!b||!(Date.now()-b.at<6e4))return;   // 刷新后没能进到已登录（新号码 / 出错）残留的标记：过一分钟就不再补「欢迎回来」（#304）
-  if(b.tab&&typeof go==='function'&&typeof UI!=='undefined'&&UI.tab!==b.tab)go(b.tab);toast(b.msg||'欢迎回来')}
+  hoReload('');return true}
+// 自己发起的整页刷新要让人几乎看不出来（11-29 用户反馈「登录后乱跳」）：刷新前存好登录快照、记下停在哪个标签页和要补的话；
+//   启动第一步就打开那一页（pwa 0290 调 hoReturnTab，只用一次）；读完数据后 hoBack 只补提示，**绝不换页**——这期间用户可能已经点到别处
+function hoReload(msg){try{sessionStorage.setItem('nbq_ho_back',JSON.stringify({at:Date.now(),tab:typeof UI!=='undefined'&&UI.tab||'',msg}))}catch(_){}
+  if(typeof nbqSnapSave==='function')nbqSnapSave();location.reload()}
+function hoMark(){let b=null;try{b=JSON.parse(sessionStorage.getItem('nbq_ho_back')||'null')}catch(_){}
+  return b&&Date.now()-b.at<6e4?b:null}   // 刷新后没能进到已登录（新号码 / 出错）残留的标记：过一分钟就作废（#304）
+function hoReturnTab(){const b=hoMark(),t=b&&['disc','mine','side','notif','me'].includes(b.tab)?b.tab:'';
+  if(t)try{sessionStorage.setItem('nbq_ho_back',JSON.stringify(Object.assign({},b,{tab:''})))}catch(_){}return t}
+function hoBack(){const b=hoMark();try{sessionStorage.removeItem('nbq_ho_back')}catch(_){}if(b&&b.msg)toast(b.msg)}
 function hoResume(){try{if(sessionStorage.getItem('nbq_a2hs_go')!=='1')return;sessionStorage.removeItem('nbq_a2hs_go')}catch(_){return}if(typeof openA2HS==='function')openA2HS()}
 let PN_AUTH=null;
 {if(typeof AN_BUILD!=='undefined'&&AN_BUILD==='pwa'&&typeof openAuth==='function'){const _oa=openAuth;
@@ -163,7 +193,7 @@ function pnAfterLogin(){if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME|
   if(document.querySelector('#sheet.show,.sheet.show')||(typeof UI!=='undefined'&&UI.detail)||(pnV2()&&(typing||document.querySelector('.cxsheet,.cx-web .cx-r')))){if(pnV2())pnRetry();return}   // 正在看别的：不打断（新引导：稍后再来）
   if(!pnAskMark())return;
   window.PUSH_FROM='login';
-  if(pnV2()){openSheet(`<div class="a2v"><h2 class="a2v-t sm">有人回复，马上知道</h2>${pnSampleHTML()}</div>
+  if(pnV2()){openSheet(`<div class="a2v"><h2 class="a2v-t sm">球友回复，马上知道</h2>${pnSampleHTML()}</div>
   <button class="btn btn-p" data-a="enablePush">开启通知</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">以后再说</button>`);return}
   openSheet(`<div class="center"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-bell"/></svg></div><div class="sh-t">开启通知</div><p class="sh-s">有人申请、同意或回复你时，第一时间告诉你。</p></div>
   <button class="btn btn-p" data-a="enablePush">开启通知</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">以后再说</button>`)}

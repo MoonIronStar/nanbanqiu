@@ -23,7 +23,7 @@ function cxTitle(t){if(t.type==='dm')return U(cxOther(t)).name;const c=V(GAMES.f
 function cxGroupMembers(t){const ids=gMembers(t.game_id).map(String),me=String(ME.id);return ids.filter(i=>i!==me).concat(ids.includes(me)?[me]:[]).map(i=>U(i)||U(+i)).filter(Boolean).slice(0,4)}
 function cxAv(t){if(t.type==='dm')return av(U(cxOther(t)));const m=cxGroupMembers(t);
   return m.length?`<span class="cx-gt n${m.length}">${m.map(u=>av(u)).join('')}</span>`:`<span class="av cx-gav"><svg viewBox="0 0 100 100"><use href="#ball"/></svg></span>`}
-const cxTime=at=>{const d=new Date(at),o=dOff(d);return o===0?hm(d):o===-1?'昨天':`${d.getMonth()+1}/${d.getDate()}`};
+const cxTime=at=>{const d=new Date(at),o=dOff(d),w=cwOf(d);return o===0?hm(d):o===-1?'昨天':`${w.getFullYear()===cwOf(NOW).getFullYear()?'':w.getFullYear()+'/'}${w.getMonth()+1}/${w.getDate()}`};
 
 function inboxHTML(){const L=myThreads();
   if(!L.length)return `<div class="empty"><div class="ic"><svg width="28" height="28"><use href="#i-ch"/></svg></div><b>还没有消息</b></div>`;
@@ -38,7 +38,7 @@ function threadHTML(t){const ms=tMsgs(t),closed=gameClosed(t),other=t.type==='dm
     <div class="cx-in"><input id="cxIn" enterkeyhint="send" maxlength="200" placeholder="开始聊天" autocomplete="off"><button data-cx="send">发送</button></div>
     <div class="cx-foot">不会显示你的手机号 · 只能发文字 · <a data-cx="report">举报</a></div>`}</div>`}
 function openThread(tid){if(NBQ_NET){nbqThreadOpen(tid);return}cxDraw(tid)}   // 真实模式：先在服务器建会话、读消息，再画
-function cxDraw(tid){CXCUR=tid;const t=THREADS.find(x=>x.id===tid);LASTREAD[ME.id+'|'+tid]=Date.now();CX_SHOW(t);INV_RENDER();
+function cxDraw(tid){if(!ME)return;CXCUR=tid;const t=THREADS.find(x=>x.id===tid);LASTREAD[ME.id+'|'+tid]=Date.now();CX_SHOW(t);INV_RENDER();
   setTimeout(()=>{const b=document.getElementById('cxMsgs');if(b)b.scrollTop=b.scrollHeight},30)}
 function cxSend(text){text=String(text||'').trim().slice(0,200);if(!text)return;if(/https?:\/\/|www\./i.test(text)){toast('暂不支持发送链接');return}
   const t=THREADS.find(x=>x.id===CXCUR);if(NBQ_NET){nbqSendMsg(t,text);return}

@@ -29,4 +29,17 @@ T('别名为空（空串、只有符号、纯中文）→ 不输出地址', ['',
   T('--contents：origin/main 自己不报', !names.includes('main'));
   fs.rmSync(d, { recursive: true, force: true });
 }
+{   // K2a（G1）：--has 预览核对，在临时仓库里跑真 CLI：有的模式 → 退出码 0，没有的 → 1，缺参数 / 不是仓库 → 2（防「预览不含被测代码却当对照」，也防出错被当成「不含」）
+  const { spawnSync: sp } = await import('child_process'); const cli = new URL('../../tools/preview_url.mjs', import.meta.url).pathname, env = cleanGitEnv();
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pvhas-')), g = (...a) => execFileSync('git', a, { cwd: d, env, encoding: 'utf8' });
+  g('init', '-q'); fs.mkdirSync(path.join(d, 'src/pwa/script'), { recursive: true }); fs.writeFileSync(path.join(d, 'src/pwa/script/0285-x.js'), "const km=m=>m==='native'?m:'js'\n");
+  g('add', '-A'); g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'x');
+  const run = (cwd, ...a) => sp('node', [cli, 'HEAD', ...a], { encoding: 'utf8', cwd, env });
+  const y = run(d, '--has', 'native'), n = run(d, '--has', 'aria'), m = run(d, '--has'), x = run(os.tmpdir(), '--has', 'native');
+  T('--has：分支里有的模式（native）→ 退出码 0 并列出位置', y.status === 0 && /含模式 'native'/.test(y.stdout), [y.status, y.stdout, y.stderr]);
+  T('--has：没有的模式（aria）→ 退出码 1 并提示会静默回落', n.status === 1 && /静默回落/.test(n.stdout), [n.status, n.stdout]);
+  T('--has：缺模式名 → 退出码 2', m.status === 2, m.stderr);
+  T('--has：不是 git 仓库（git 自己出错）→ 退出码 2，不会说成「不含」', x.status === 2 && !/不含模式/.test(x.stdout), [x.status, x.stdout, x.stderr]);
+  fs.rmSync(d, { recursive: true, force: true });
+}
 console.log(`preview_url: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -21,7 +21,7 @@ function anBoot(){if(AN.ready)return;AN.ready=true;const now=Date.now(),last=+an
   AN.pre.splice(0).forEach(e=>{e.sid=AN.sid;anPush(e)});
   if(AN.qp.n||AN.qp.k){const nid=AN.qp.n;track('notif_open',{kind:AN.qp.k||null,from:'push',notif_id:anNid(nid)});
     try{const u=new URL(location.href);u.searchParams.delete('n');u.searchParams.delete('k');history.replaceState(null,'',u.pathname+u.search+u.hash)}catch(e){}
-    if(typeof ME!=='undefined'&&ME){const n=NOTIFS.find(x=>String(x.id)===String(nid)&&x.user_id===ME.id);if(n){AN.ctx='notif';nrOpen(n)}}}}
+    if(typeof ME!=='undefined'&&ME){const n=NOTIFS.find(x=>String(x.id)===String(nid)&&x.user_id===ME.id);if(n){AN.ctx='notif';typeof nbqPushOwn==='function'?nbqPushOwn(()=>nrOpen(n,'cold')):nrOpen(n)}}}}
 const anNid=x=>x==null?null:/^\d+$/.test(String(x))?+x:String(x);
 setTimeout(anBoot,0);
 if(AN_BUILD==='pwa')addEventListener('hashchange',()=>anRoute());
@@ -64,7 +64,7 @@ wrap('openAuth',o=>function(next,why){
   track('login_open',gs?{trigger:AN.login.trigger,gate:'skip'}:{trigger:AN.login.trigger});anOverlay('login');return r});
 // 登录漏斗（#297）：发送结果 / 验证结果 / 重发 / 放弃。不记手机号；原因用固定枚举（不用自由文本）。
 //   真实登录由 0490 的 sbaSendThen / sbaOtpDone 在拿到结果时调用；演示登录（没配 Supabase）没有失败，沿用下面两个 wrap（发码 = 打开验证码页，验证 = 打开资料页）
-const AN_SEND_RSN={otp_too_fast:'rate_limited',rate_limited:'rate_limited',sms_failed:'provider_error',sms_paused:'paused',network:'network'};
+const AN_SEND_RSN={otp_too_fast:'rate_limited',sms_quota:'rate_limited',rate_limited:'rate_limited',sms_failed:'provider_error',sms_paused:'paused',network:'network'};
 function anLoginSend(ok,code){const lg=AN.lg||(AN.lg={n:0});lg.n++;const p={ok:!!ok,cc:AUTH.cc,n:lg.n};if(!ok)p.reason=AN_SEND_RSN[code]||'unknown';
   track('login_send_code',p);if(lg.n>1)track('login_resend',{n:lg.n});if(ok)lg.t=Date.now()}
 function anLoginVerify(ok,code){const lg=AN.lg||(AN.lg={n:0}),p={ok:!!ok};if(lg.t)p.secs=Math.round((Date.now()-lg.t)/1000);
@@ -262,12 +262,12 @@ addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-i
  * null = 已经由上面的结果事件 / 打开事件覆盖，不再重复记 */
 const G=d=>({game_id:gid(d)});
 const AN_MAP={
-  a:{filter:d=>(anOverlay('filter'),['filter_open']),filterModal:d=>(anOverlay('filter'),['filter_open']),fReset:'filter_reset',
+  a:{filter:d=>(anOverlay('filter'),['filter_open']),filterModal:d=>(anOverlay('filter'),['filter_open']),fReset:'filter_reset',fClear:'filter_reset',
      sysShare:d=>['share_system',G(d)],wxShare:d=>['share_system',G(d)],ics:d=>['calendar_add',G(d)],
      editClubs:'club_add_open',report:d=>ME?['report_open',{target_type:'user',via:'card'}]:null,
      apply:null,doApply:null,approve:null,reject:null,leave:null,doLeave:null,cancelGame:null,doCancelGame:null,share:null,poster:null,saveCard:null,doSaveCard:null,myCard:null,custom:null,
      login:null,sendCode:null,npDone:null,logout:null,enablePush:null,create:null,publish:null,safety:null,contact:null,community:null,commOpen:null,doBlock:null,unblock:null,
-     saveClubs:null,addClub:null,nrSet:null,prev:null,next:null,today:null,notif:null,a2hs:null,wxguide:null,locAllow:null},
+     saveClubs:null,addClub:null,nrSet:null,prev:null,next:null,today:null,notif:null,a2hs:null,wxguide:null,locAllow:null,geoRecheck:null},
   sx:{softNo:d=>['host_decline_open',{game_id:d.g,target_uid:d.u}],lvinfo:'level_info_open',xhsCopy:d=>['share_xhs_copy',G(d)],dlPoster:d=>['poster_download',G(d)],
       endSeries:d=>['series_end',G(d)],gender:d=>me()?['gender_open']:null,softNoGo:null,impPick:null,gConfirm:null,ftag:null},
   iv:{new:null,send:null,accept:null,noGo:null,sendCounter:null,withdraw:null},

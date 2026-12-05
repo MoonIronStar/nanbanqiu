@@ -4,10 +4,11 @@
 #     PR / 推 main 的快速档只跑浏览器测试，不腾磁盘、不装 pglast（只有完整档要；PostgreSQL 浏览器端到端测试也要，照装）。
 #   推送到 main：同一个提交已在 PR 上通过 → 复用结果、不重跑（11-04，tools/ci_reuse.sh，只认完全相同的提交号；合并用 tools/pr_merge.sh 只快进）；
 #   否则照常跑快速测试（--quick --fast）。只改文档不跑。
-#   每周日凌晨（墨尔本时间约 3 点）+ 手动：完整测试（含一年数据量性能、全部时间点、回归快照）。
+#   12-05（#522）：PR 头提交已绿、压缩合并到 main → main 上不再重跑浏览器分片（tests-fast 照跑）；改由每天定时对最新 main 跑。
+#   定时（墨尔本约 3 点）：周一、周四完整测试，其余几天快速档；手动：完整测试（含一年数据量性能、全部时间点、回归快照）。
 #   结果：Actions 页面的摘要 = tests/reports/<时间>/summary.md；完整报告和日志在 Artifacts 里下载。
 name: tests
-run-name: "${{ github.event_name == 'workflow_dispatch' && format('tests（手动 {0}）', inputs.mode) || github.event_name == 'pull_request' && format('PR #{0} {1}{2}', github.event.pull_request.number, github.event.pull_request.draft && '未测：草稿 · ' || '', github.event.pull_request.title) || github.event.head_commit.message || 'tests' }}"
+run-name: "${{ github.event_name == 'workflow_dispatch' && format('tests（手动 {0}）', inputs.mode) || github.event_name == 'schedule' && format('tests（定时 {0}）', github.event.schedule == '0 16 * * 0,3' && 'full' || 'quick') || github.event_name == 'pull_request' && format('PR #{0} {1}{2}', github.event.pull_request.number, github.event.pull_request.draft && '未测：草稿 · ' || '', github.event.pull_request.title) || github.event.head_commit.message || 'tests' }}"
 
 on:
   push:
@@ -55,6 +56,7 @@ on:
       - '!marketing/icons/**'   # 11-04：同 tests-fast.yml；海报（marketing/posters 等）仍会触发，因为 tests/frontend/site.js 检查它们
   schedule:
     - cron: '0 16 * * 0,3'      # 11-22（#538）：每晚 → 每周两次（周日、周三 UTC 16:00 = 墨尔本周一、周四 03:00，正好在周一上线和周四冻结之前）；main 自上次全量通过后没有新提交就跳过（gate 任务）。上线前仍可手动跑 full
+    - cron: '0 16 * * 1,2,4,5,6'  # 12-05（#522）：其余五天跑快速档（和 PR 同一套），接替「main 每个压缩合并提交重跑一轮」
   workflow_dispatch:
     inputs:
       mode:
@@ -97,20 +99,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
+          SCHEDULE: ${{ github.event.schedule }}
         run: |
-          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?event=schedule&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' 2>/dev/null || true)
+          # 完整档只认上一次完整档；快速档认任意一次定时通过（12-05：加了每天快速档后，别让它把周一 / 周四的完整档顶掉）
+          if [ "$SCHEDULE" = '0 16 * * 0,3' ]; then want='select(.display_title|test("定时 quick")|not)'; else want='.'; fi
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?event=schedule&status=success&per_page=30" --jq "[.workflow_runs[]|$want][0].head_sha // empty" 2>/dev/null || true)
           if [ -n "$last" ] && [ "$last" = "$SHA" ]; then
-            echo "skip=1" >> "$GITHUB_OUTPUT"; echo "main 自上次夜间全量通过（${SHA:0:7}）后没有新提交：本次跳过" >> "$GITHUB_STEP_SUMMARY"
+            echo "skip=1" >> "$GITHUB_OUTPUT"; echo "main 自上次定时测试通过（${SHA:0:7}）后没有新提交：本次跳过" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "skip=0" >> "$GITHUB_OUTPUT"   # 查不到（接口出错 / 第一次）一律照常测，宁可多跑不漏测
           fi
 
   scope:                 # 11-22（#557）：PR 只改海报素材 / 文档 → 不开浏览器测试分片（11-29 治理：轻量类再加 owner_todos.json、技能说明、tests/{unit,static,pg,schema}——这几类测试 PR 上由 tests-fast 跑，浏览器分片本来就 --skip 它们；docs/应急 不算，sw_selfdestruct 会读），只跑下面的 lite（站点核对 site.js + 海报尺寸，约 3 分钟）；查不到 / 有别的文件一律完整测试
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft   # 12-05（#522）：草稿不测，也不为分类开机器（一次至少计 1 分钟）
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       lite: ${{ steps.s.outputs.lite }}
+      posters: ${{ steps.s.outputs.posters }}
     steps:
       - id: s
         env:
@@ -118,17 +124,40 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           # 轻量类：海报源文件 / 出图 / 缩略图 / 清单、docs 与根目录文档、技能说明（.md）。marketing/lib.py、build.py、render.py、assets 不在内：它们会影响出图和测试
-          LITE_RE='^(marketing/(posters/p[0-9]+_[a-z0-9_]+\.py|img/[^/]+\.webp|thumb/[^/]+\.webp|posters\.json)|docs/owner_todos\.json|\.claude/skills/.*|tests/(unit|static|pg|schema)/.*|.*\.md)$'
-          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[].filename' 2>/dev/null || true)
+          LITE_RE='^(marketing/(posters/p[0-9]+_[a-z0-9_]+\.py|img/[^/]+\.webp|thumb/[^/]+\.webp|posters\.json)|docs/owner_todos(/[^/]+)?\.json|\.claude/skills/.*|tests/(unit|static|pg|schema)/.*|.*\.md)$'
+          # 11-30（共同所有者定：改海报不跑测试）：全是海报素材 → 不跑测试套件。两份工作流这条正则必须一致（tests/unit/ci_paths 盯着）；出图引擎和代码不算
+          POSTER_RE='^(marketing/((posters|assets)/[A-Za-z0-9_]+\.py|(img|thumb|elements|hires)/[^/]+\.(webp|md)|posters\.json|[^/]+\.md)|docs/design/[^/]+\.md|\.claude/skills/nanbanqiu-(map-)?poster/[^/]+\.md)$'
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)' 2>/dev/null || true)
+          if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE "$POSTER_RE"; then
+            { echo "posters=1"; echo "lite=1"; } >> "$GITHUB_OUTPUT"; echo "纯海报改动：不跑测试，只核对清单和图片" >> "$GITHUB_STEP_SUMMARY"; exit 0
+          else
+            echo "posters=0" >> "$GITHUB_OUTPUT"
+          fi
           if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE "$LITE_RE"; then
             echo "lite=1" >> "$GITHUB_OUTPUT"; echo "只改海报素材 / 文档：跳过浏览器测试分片，跑 lite" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "lite=0" >> "$GITHUB_OUTPUT"   # 查不到、有别的文件：完整测试，宁可多跑不漏测
           fi
 
+  posters:               # 纯海报 PR：十几秒的文件核对（清单、源文件、图片对得上 + 源文件语法），免得坏清单进 main 卡住别人的 PR；不装依赖、不开浏览器
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.posters == '1' && !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+          sparse-checkout: marketing
+      - name: 核对海报文件
+        run: |
+          node marketing/check_manifest.mjs
+          python3 -m py_compile marketing/posters/*.py marketing/assets/*.py
+
   lite:                  # 只改海报素材 / 文档的 PR：站点核对（posters.json、源文件、图片对得上）+ 海报尺寸预设；任务成功 = 本次 tests 运行成功（pr_merge / gate 认）
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.lite == '1' && !github.event.pull_request.draft }}
+    if: ${{ !cancelled() && needs.scope.outputs.lite == '1' && needs.scope.outputs.posters != '1' && !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env: { TZ: Australia/Melbourne }
@@ -169,7 +198,7 @@ jobs:
     env:
       NBQ_CACHE: ${{ github.workspace }}/.nbq-cache
       TZ: Australia/Melbourne
-      NBQ_LITE: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}   # 快速档：下面「跑测试」--skip=static,unit,schema,pg，用不到 pglast / 大磁盘（PostgreSQL 仍要：e2e_fullstack、e2e_admin_login）
+      NBQ_LITE: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event.schedule == '0 16 * * 1,2,4,5,6' }}   # 快速档：下面「跑测试」--skip=static,unit,schema,pg，用不到 pglast / 大磁盘（PostgreSQL 仍要：e2e_fullstack、e2e_admin_login）
     # 并发数保持每台 2 项（11-11 试过 4：2 次运行各偶发 1 项失败——visual/shots、frontend/buddies，重跑才过；并行已由分片提供）
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -230,9 +259,11 @@ jobs:
 
       - name: 跑测试
         if: github.event_name != 'workflow_dispatch' || inputs.mode != 'visual-baseline'
+        env:
+          SCHEDULE: ${{ github.event.schedule }}   # 经环境变量传进脚本，不直接展开（zizmor template-injection）
         run: |
           run_tests() {
-            if [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event_name }}" = "pull_request" ]; then   # PR 和推 main 跑同一套，复用才成立
+            if [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event_name }}" = "pull_request" ] || [ "$SCHEDULE" = "0 16 * * 1,2,4,5,6" ]; then   # PR 和推 main 跑同一套，复用才成立
               node tests/run_all.mjs --quick --fast --skip=static,unit,schema,pg --shard=${{ matrix.shard }} --jobs=2   # 静态 / 单元 / 数据库由 tests-fast.yml 跑（不被取消）
             elif [ "${{ inputs.mode }}" = "quick" ]; then
               node tests/run_all.mjs --quick --fast --shard=${{ matrix.shard }} --jobs=2
@@ -282,17 +313,39 @@ jobs:
           path: tests/reports/
           retention-days: 14
 
-  test:                  # 汇总：所有分片都成功才算成功。名字保持 test（以前是单个任务）；复用命中 / 草稿 PR 时分片被跳过 → 这里也跳过，整个运行仍是 success（gate / pr_merge / ci_reuse 看的是整个运行的结论）
+  red-alert:             # 12-01（#964）：定时完整测试红了没人看（11-25、11-29 两次红都没被发现，快照悄悄过期）→ 红了就在固定标题的 Issue 留言（没有就新开）。只有 schedule 触发；不检出、不跑任何测试 / PR 代码，只带 issues: write
     needs: shard
-    if: ${{ !cancelled() && needs.shard.result != 'skipped' }}
+    if: ${{ always() && github.event_name == 'schedule' && needs.shard.result == 'failure' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read          # 查哪几个分片红了
+      issues: write          # 开 / 续 Issue
     steps:
-      - name: 所有分片都通过？
-        env: { R: "${{ needs.shard.result }}" }
+      - name: 开或续「定时完整测试红了」Issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          SHA: ${{ github.sha }}
         run: |
-          echo "分片结果：$R"
-          [ "$R" = success ] || { echo "::error title=浏览器测试::有分片没通过（$R），看上面各个 test (i/n) 任务的注解"; exit 1; }
+          set -euo pipefail
+          title="定时完整测试（full）红了：需要有人看"
+          failed=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '[.jobs[]|select(.conclusion=="failure")|.name]|join("、")' || echo "（没查到）")
+          url="https://github.com/$REPO/actions/runs/$RUN_ID"
+          head=$(printf '定时测试红了（完整档或每天的快速档，main %s）。\n\n- 运行：%s\n- 红的任务：%s\n' "${SHA:0:7}" "$url" "$failed")
+          rest=$(cat <<'MSG'
+          - 具体哪几项测试：打开运行页，各 test (i/n) 任务的注解里有「项目名: 原因」。
+
+          **先查再改**：本机 `node tests/run_all.mjs --only=<套件> --grep=<项目名>` 复现；快照类先逐行核对差异确实来自某个有意的提交，再 `--update-snapshots`，不要直接更新。
+
+          （自动消息：只有定时触发的测试红了才发；同一个 Issue 继续留言，修好后关掉即可，下次红了会新开。）
+          MSG
+          )
+          body="$head"$'\n'"$rest"
+          num=$(gh api "repos/$REPO/issues?state=open&per_page=100" --jq "[.[]|select(.pull_request==null and .title==\"$title\")][0].number // empty")
+          if [ -n "$num" ]; then gh api "repos/$REPO/issues/$num/comments" -f body="$body" --silent; else gh api "repos/$REPO/issues" -f title="$title" -f body="$body" --silent; fi
 
   baseline-commit:       # 11-11（#178）：重拍的基准提交回触发分支。只有它带 contents: write，且不运行任何测试 / PR 代码，只搬运截图
     needs: shard

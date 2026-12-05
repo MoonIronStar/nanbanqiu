@@ -5,6 +5,9 @@
 .a2v-t{margin:18px 0 0;font-size:26px;line-height:1.2;letter-spacing:-.024em;font-weight:600;text-wrap:balance}
 .a2v-t.sm{margin-top:12px;font-size:24px}
 .a2v-ic.sm{width:56px;height:56px}
+.a2v-app{position:relative;display:block;line-height:0}
+.a2v-app em{position:absolute;top:-6px;right:-7px;min-width:20px;height:20px;border:2px solid #fff;border-radius:999px;background:var(--red);color:#fff;font-style:normal;font-size:12px;font-weight:700;line-height:16px;animation:a2badge .5s .6s cubic-bezier(.3,1.6,.5,1) both}   /* 「球友回复，马上知道」：图标自己演给人看，只弹一次 */
+@keyframes a2badge{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:none}}
 .a2v-s{margin:8px 0 0;max-width:20em;font-size:15.5px;line-height:1.5;color:var(--ink2);text-wrap:balance}
 .a2v-p{list-style:none;margin:22px 0 6px;padding:0;display:grid;gap:16px;width:100%;text-align:left}
 .a2v-p li{display:flex;gap:14px;align-items:center}
@@ -34,30 +37,32 @@
 .a2d-url em{flex:1;min-width:0;text-align:center;font-style:normal;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .a2d-mb{position:relative;flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center}
 .a2d-mb::after{content:"";position:absolute;inset:-3px;border:2.5px solid var(--g);border-radius:50%;opacity:0;animation:a2ring 9s infinite}
-@keyframes a2ring{0%{transform:scale(.8);opacity:1}10%{transform:scale(1.3);opacity:0}13%{transform:scale(.8);opacity:1}23%{transform:scale(1.3);opacity:0}26%{transform:scale(.8);opacity:1}36%{transform:scale(1.3);opacity:0}37%,100%{opacity:0}}
-.a2d-pop{position:absolute;left:92px;bottom:62px;width:min(170px,calc(100% - 104px));border-radius:18px;padding:5px;opacity:0;transform:translateY(8px) scale(.95);transform-origin:left bottom;animation:a2pop 9s infinite}
+@keyframes a2ring{0%{transform:scale(.8);opacity:1}12%{transform:scale(1.3);opacity:0}15%,37%{transform:none;opacity:1}41%,100%{transform:none;opacity:0}}   /* 弹一下后圈住「≡」不走：第一步的主角要一直看得见 */
+.a2d-pop,.a2d-shs{position:absolute;left:0;right:0;bottom:62px;width:min(224px,calc(100% - 24px));margin:0 auto;border-radius:18px;padding:5px;opacity:0;transform:translateY(8px) scale(.95);transform-origin:25% bottom}   /* 两步是同一张浮层：同宽、同高、同位置，只换内容；每一步只有一行亮 */
+.a2d-pop{animation:a2pop 9s infinite}.a2d-shs{animation:a2shs 9s infinite}
 @keyframes a2pop{0%{opacity:0;transform:translateY(8px) scale(.95)}4%,42%{opacity:1;transform:none}46%,100%{opacity:0;transform:translateY(8px) scale(.95)}}
-.a2d-shs .a2d-r{height:42px}   /* 去掉应用头和「上滑」后，四行撑满面板，下面不留白 */
 .a2d-r{display:flex;justify-content:space-between;align-items:center;height:34px;padding:0 11px;border-radius:11px;font-size:13.5px;color:var(--ink)}
 .a2d-r.f{color:var(--mut)}.a2d-r svg{width:17px;height:17px;color:var(--mut)}
 .a2d-r.hit{background:var(--gs);color:var(--g);font-weight:700;box-shadow:0 0 0 2px var(--g)}.a2d-r.hit svg{color:var(--g)}
-.a2d-shs{position:absolute;left:0;right:0;bottom:0;top:26px;border-radius:24px 24px 0 0;background:#fff;box-shadow:0 -8px 28px rgba(16,24,40,.16);padding:11px 12px;transform:translateY(105%);animation:a2shs 9s infinite}
-@keyframes a2shs{0%,45%{transform:translateY(105%)}51%,94%{transform:none}100%{transform:translateY(105%)}}
+@keyframes a2shs{0%,45%{opacity:0;transform:translateY(8px) scale(.95)}49%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:translateY(8px) scale(.95)}}
+.a2d-bar{animation:a2dim 9s infinite}@keyframes a2dim{0%,45%{opacity:1}49%,94%{opacity:.45}98%,100%{opacity:1}}   /* 第二步底下那排工具栏退后 */
 .a2d-top{display:flex;justify-content:space-between;align-items:center;height:34px;font-size:14px}
 .a2d-top .c{color:var(--mut)}.a2d-top .t{font-weight:700}
 .a2d-top .ad{padding:5px 13px;border-radius:999px;background:var(--gs);color:var(--g);font-weight:700;box-shadow:0 0 0 2px var(--g)}
 .a2d-app{display:flex;gap:12px;align-items:center;margin-top:16px;padding:12px;border-radius:15px;background:var(--bg)}
 .a2d-app img{width:48px;height:48px;border-radius:22.37%}.a2d-app b{display:block;font-size:15px}.a2d-app span{font-size:12.5px;color:var(--mut)}
-.a2v-c{list-style:none;margin:10px 0 2px;padding:0;display:grid;grid-template-columns:repeat(2,1fr);gap:4px;width:100%;text-align:center}
-.a2v-c li{position:relative;display:flex;flex-direction:column;gap:7px;align-items:center;padding:10px 4px 9px;opacity:.42;animation:a2cap 9s infinite}
-.a2v-c li:nth-child(2){animation-name:a2cap2}.a2v-c li:nth-child(2) .hl,.a2v-c li:nth-child(2) u{animation-name:a2hl2}   /* 两屏：菜单 0–45%，分享面板 46–100% */
-.a2v-c .hl{position:absolute;inset:0;border-radius:14px;background:var(--gs);opacity:0;animation:a2hl 9s infinite}
-.a2v-c i{position:relative;flex:none;width:24px;height:24px;border-radius:50%;background:var(--line);color:var(--ink2);font-style:normal;font-size:12.5px;font-weight:700;display:grid;place-items:center}
+/* 步骤条：一条轨道 + 一块跟着演示滑动的白色滑块（原来是左右两个方框）。只做这一件事，不加装饰：主角是上面演示里的「≡」「分享」 */
+.a2v-c{position:relative;list-style:none;margin:12px 0 2px;padding:4px;display:grid;grid-template-columns:repeat(2,1fr);width:100%;border-radius:18px;background:var(--bg);text-align:center}
+.a2v-c::before{content:"";position:absolute;left:4px;top:4px;bottom:4px;width:calc(50% - 4px);border-radius:14px;background:#fff;box-shadow:0 6px 22px rgba(0,0,0,.08),inset 0 0 0 1px var(--line);animation:a2th 9s cubic-bezier(.3,.7,.2,1) infinite}
+@keyframes a2th{0%,43%{transform:none}50%,94%{transform:translateX(100%)}100%{transform:none}}
+.a2v-c li{position:relative;display:flex;flex-direction:column;gap:6px;align-items:center;padding:9px 4px;opacity:.5;animation:a2cap 9s infinite}
+.a2v-c li:nth-child(2){animation-name:a2cap2}.a2v-c li:nth-child(2) u{animation-name:a2hl2}   /* 两屏：菜单 0–45%，分享面板 46–100% */
+.a2v-c i{position:relative;flex:none;width:22px;height:22px;border-radius:50%;background:var(--line);color:var(--ink2);font-style:normal;font-size:12px;font-weight:700;display:grid;place-items:center}
 .a2v-c u{position:absolute;inset:0;border-radius:50%;background:var(--g);color:#fff;text-decoration:none;display:grid;place-items:center;opacity:0;animation:a2hl 9s infinite}
-.a2v-c b{position:relative;font-size:13.5px;line-height:1.3;font-weight:600;text-wrap:balance}
-@keyframes a2cap{0%,44%{opacity:1}46%,100%{opacity:.42}}
+.a2v-c b{font-size:13.5px;line-height:1.3;font-weight:600;text-wrap:balance}
+@keyframes a2cap{0%,44%{opacity:1}46%,100%{opacity:.5}}
 @keyframes a2hl{0%,44%{opacity:1}46%,100%{opacity:0}}
-@keyframes a2cap2{0%,44%{opacity:.42}46%,100%{opacity:1}}
+@keyframes a2cap2{0%,44%{opacity:.5}46%,100%{opacity:1}}
 @keyframes a2hl2{0%,44%{opacity:0}46%,100%{opacity:1}}
 
 /* 引导 / 询问弹层里的按钮：比全站默认（52px）矮一圈，不抢画面（11-27 真机反馈：按钮太大） */
@@ -73,17 +78,17 @@
 @keyframes a2bob{0%,100%{transform:translateY(0)}35%{transform:translateY(-8px)}}
 .a2v-dock{position:absolute;left:12px;right:12px;bottom:10px;height:50px;border-radius:20px;background:rgba(255,255,255,.28);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 /* 弹层关了动画要停：.sheet 收起只是平移到屏外，里面的节点还在，无限循环的动画会一直在后台跑（耗电，低电量模式更明显；11-27 实测收起后仍有 14 个动画在跑）。暂停而不是清掉，重开时 openSheet 会整块重画，从头播 */
-#sheet:not(.show) .a2d *,#sheet:not(.show) .a2d *::after,#sheet:not(.show) .a2v-c li,#sheet:not(.show) .a2v-c .hl,#sheet:not(.show) .a2v-c u,#sheet:not(.show) .a2v-home .me{animation-play-state:paused}
+#sheet:not(.show) .a2d *,#sheet:not(.show) .a2d *::after,#sheet:not(.show) .a2v-c li,#sheet:not(.show) .a2v-c::before,#sheet:not(.show) .a2v-app em,#sheet:not(.show) .a2v-c u,#sheet:not(.show) .a2v-home .me{animation-play-state:paused}
 .a2v-end{margin:0;height:4px}
 #sheet .a2v-end~.a2v-l{margin-top:10px;height:44px;font-size:14px;color:var(--mut)}#sheet .a2v-end~.a2v-l::after{content:" ›"}   /* 登录前拦截的出口：次要文字链（比步骤卡弱一档），尾巴一个「›」表示会往前走，不是说明文字 */
 .pd-tg.on::before{animation:none;opacity:1}.pd-tg.on i{animation:none;transform:translateX(18px)}
-@media (max-height:760px){.a2d{height:206px}.a2v-home{height:auto;padding:14px}.a2v-home .a:nth-child(-n+4){display:none}.a2v-dock{display:none}   /* 矮屏（iPhone SE 等）：只留一排图标，南伴球图标完整露出；之前固定高度 150px 把第二排图标切掉半截，还和下面的按钮挤在一起（11-27 真机） */.a2v-ic{width:68px;height:68px}.a2v-ic.sm{width:48px;height:48px}.a2v-t{margin-top:12px}.a2v-t.sm{margin-top:8px}}
+@media (max-height:760px){.a2d{height:206px}.a2v-app em{top:-5px}.a2v-c{margin-top:8px}.a2v-c li{gap:4px;padding:6px 4px}.a2v-home{height:auto;padding:14px}.a2v-home .a:nth-child(-n+4){display:none}.a2v-dock{display:none}   /* 矮屏（iPhone SE 等）：只留一排图标，南伴球图标完整露出；之前固定高度 150px 把第二排图标切掉半截，还和下面的按钮挤在一起（11-27 真机） */.a2v-ic{width:68px;height:68px}.a2v-ic.sm{width:48px;height:48px}.a2v-t{margin-top:12px}.a2v-t.sm{margin-top:8px}}
 @media (prefers-reduced-motion:reduce){   /* 不自动播放：点哪一条步骤，演示就停在哪一步，三步都看得到 */
-  .a2d *,.a2d *::after,.a2v-c li,.a2v-c .hl,.a2v-c u,.a2v-home .me{animation:none!important;transition:none!important}
-  .a2v-c li{box-shadow:inset 0 0 0 1px var(--line)}   /* 演示不自动播放时，三个步骤画成可点的卡片（点哪个看哪步），不另放按钮、不加说明文字 */
+  .a2d *,.a2d *::after,.a2v-c::before,.a2v-c li,.a2v-c u,.a2v-app em,.a2v-home .me{animation:none!important;transition:none!important}
+  .a2d[data-step="1"]~.a2v-c::before{transform:translateX(100%)}   /* 演示不自动播放时，步骤条就是分段开关：点哪步滑块到哪步，不另放按钮、不加说明文字 */
   .a2d-pop{opacity:0;transform:none}.a2d[data-step="0"] .a2d-pop{opacity:1}.a2d[data-step="0"] .a2d-mb::after{opacity:1;transform:none}   /* 第一步要圈出「≡」：动画里的光圈被关掉后，静态也得留着，否则只看到弹出的菜单，不知道点哪 */
-  .a2d[data-step="1"] .a2d-shs{transform:none}
-  .a2v-c li{opacity:.5;cursor:pointer}.a2v-c li.cur{opacity:1}.a2v-c li.cur .hl,.a2v-c li.cur u{opacity:1}}
+  .a2d[data-step="1"] .a2d-shs{opacity:1;transform:none}.a2d[data-step="1"] .a2d-bar{opacity:.45}
+  .a2v-c li{opacity:.5;cursor:pointer}.a2v-c li.cur{opacity:1}.a2v-c li.cur u{opacity:1}}
 /* 通知引导：锁屏通知预览（一层暗示还有更多）+ 被关掉后的三步图标 */
 .pn-ban{position:relative;width:100%;margin-top:18px;padding-bottom:12px}
 .pn-ban i{position:absolute;left:16px;right:16px;bottom:0;height:30px;border-radius:0 0 18px 18px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)}
@@ -104,3 +109,32 @@
 @keyframes pdki{0%,30%{transform:none}45%,100%{transform:translateX(18px)}}
 #sheet:not(.show) .pn-b1,#sheet:not(.show) .pd-tg::before,#sheet:not(.show) .pd-tg i{animation-play-state:paused}
 @media (prefers-reduced-motion:reduce){.pn-b1{animation:none}.pd-tg::before,.pd-tg i{animation:none}.pd-tg::before{opacity:1}.pd-tg i{transform:translateX(18px)}}
+
+/* 定位询问的预览（示意，不是真实距离）：和通知弹层的仿真横幅同一种「叠卡」写法 */
+.lc-map{position:relative;width:100%;margin:18px 0 0;border-radius:20px;background:#fff;box-shadow:0 6px 22px rgba(0,0,0,.08),inset 0 0 0 1px var(--line);animation:pnin .6s cubic-bezier(.2,.85,.25,1) both;overflow:hidden}
+.lc-map svg{display:block;width:100%;height:auto}
+.lc-map span{position:absolute;transform:translate(-50%,-130%);padding:2px 7px;border-radius:12px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.12);font-size:11.5px;font-weight:600;white-space:nowrap}
+.lc-map span b{color:var(--g)}
+.lc-skip{display:block;width:100%;margin-top:6px;padding:12px 0;border:0;background:none;font:inherit;font-size:15px;color:var(--mut);text-align:center}
+.lc-skip:active{color:var(--ink2)}
+.lc-priv{margin:12px 0 20px;font-size:13px;color:var(--mut)}
+/* 「发现附近的球局」：一圈慢慢荡开的波纹（像呼吸，4.8 秒一次），球场和局数一起淡入一次后静止——同一时刻只有一个东西在动（只用 transform / opacity；减弱动态效果下直接显示结果） */
+.lc-rip{transform-origin:150px 78px;vector-effect:non-scaling-stroke;opacity:0;animation:lcrip 4.8s ease-out 1s infinite}
+@keyframes lcrip{0%{transform:scale(1);opacity:.4}100%{transform:scale(8.6);opacity:0}}
+.lc-d{transform-box:fill-box;transform-origin:center;animation:lcdot .9s ease-out .3s both}
+@keyframes lcdot{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.lc-map span{animation:lclab .9s ease-out .5s both}
+@keyframes lclab{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.lc-rip{animation:none;opacity:0}.lc-d,.lc-map span{animation:none}}
+
+/* 定位被拒绝指引（Issue 981，设计稿 A）：序号 + 竖线、路径标签 */
+.gd{list-style:none;margin:22px 6px 26px;padding:0;display:grid;gap:22px}
+.gd li{position:relative;display:flex;gap:14px;align-items:flex-start;text-align:left;padding-left:0}
+.gd li+li::before{content:"";position:absolute;left:12px;top:-18px;height:16px;width:2px;background:var(--line)}
+.gd-n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--g);color:#fff;font-size:13px;font-weight:600;display:grid;place-items:center;margin-top:2px}
+.gd-t1{flex:1;font-size:16px;font-weight:600;line-height:30px}
+.gd-x{flex:1;min-width:0}
+.gd-path{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gd-path span{background:var(--bg);color:var(--ink);border-radius:12px;padding:0 12px;font-size:14.5px;font-weight:600;line-height:30px}
+.gd-path i{font-style:normal;color:var(--dim);font-size:15px}
+.gd-t2{display:block;margin-top:10px;font-size:16px;font-weight:600;line-height:1.4}

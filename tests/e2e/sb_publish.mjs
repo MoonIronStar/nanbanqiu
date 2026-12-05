@@ -4,7 +4,7 @@
 //   退回第 1 版（第 3 版内容 = 第 1 版）后页面又变回原样。前台目前内置第 1 版、还没接真后端，所以这里用「换掉内置配置」代替网络下载。
 import { createRequire } from 'module'; import path from 'path'; import fs from 'fs'; import { fileURLToPath } from 'url';
 import { startCluster, loadSchema } from '../pg/cluster.mjs';
-const require = createRequire(import.meta.url); const pg = require('pg'); const { chromium } = require('playwright');
+const require = createRequire(import.meta.url); const pg = require('pg'); const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
 const J = JSON.stringify;
@@ -44,7 +44,7 @@ try {
     const full = path.join(DIR, file), html = fs.readFileSync(full, 'utf8');
     const m = html.match(/const SB_CONFIG=(\{.*?\});\nconst SB=/s); if (!m) throw new Error(file + ' 找不到内置配置');
     const body = payload ? html.replace(m[1], () => J({ config: payload.config, version: payload.version, published_at: payload.published_at })) : html;
-    const ctx = await browser.newContext({ viewport: { width: w, height: h } }); await ctx.addInitScript(() => { window.AN_LOG = [] });
+    const ctx = await browser.newContext({ viewport: { width: w, height: h } }); await ctx.addInitScript(() => { window.AN_LOG = [] }); await ctx.addInitScript(SB_FIXTURE_JS);   // 12-01：产品代码不再带演示动态，场边首页一条都没有时不画「今日推荐」卡（11-24 空状态）；要测卡片就像别的场边测试一样先注入夹具
     const page = await ctx.newPage(); const pe = []; page.on('pageerror', e => pe.push(e.message));
     await page.route(u => u.protocol === 'file:' && decodeURIComponent(u.pathname) === full, rt => rt.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body }));
     await page.goto('file://' + full); await page.waitForFunction(() => typeof SB !== 'undefined' && document.querySelector('#sbHost'), null, { timeout: 15000 });

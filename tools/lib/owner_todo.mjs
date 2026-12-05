@@ -1,4 +1,4 @@
-// 所有者待办登记表（ADR 0019，11-24）：「待所有者」事项只登记在 docs/owner_todos.json，状态一律由机器核对，不再抄进交接 / PR 描述 / 回复。
+// 所有者待办登记表（ADR 0019，11-24）：「待所有者」事项只登记在 docs/owner_todos/（一项一个文件 <id>.json + _meta.json，#889：共享清单每次合并都冲突；顺序看 seq，新增项不写 seq 就排最后），状态一律由机器核对，不再抄进交接 / PR 描述 / 回复。
 //   node tools/lib/owner_todo.mjs [--brief|--json]     列出还没做的（核对依据 + 核对时间）
 //   node tools/lib/owner_todo.mjs --done <id> "<依据>"  所有者在对话里说「做完了」→ 记一条回执（Issue 评论，公开、有时间、机器可读）
 // 核对类型：pr_merged{pr} · migration{file}（db-parity 成功且那次运行的提交里已含该迁移文件 = 两库都执行了，见 tools/db_parity.sh「缺：」）· job_ok{workflow,job[,event,maxHours]}（最近成功的作业；加 event=schedule 只认定时触发的，加 maxHours 超时没有就算「待办」= 监控备份没断）· probe{keys}（smoke.yml 的 owner-state 作业输出 NBQ_PROBE：Secrets / 桶在不在）· manual（只能人做，靠回执）
@@ -9,6 +9,12 @@ export const PROBE_RE = /NBQ_PROBE (\{"[^\n]*\})/, REPO = _REPO, ackTag = id => 
 const gh = (...a) => JSON.parse(execFileSync('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }));
 export const jobKey = v => `${v.workflow}/${v.job}${v.event ? '@' + v.event : ''}`;
 const tryGh = (...a) => { try { return gh(...a) } catch { return null } };
+
+// 登记表读写（#889）：拆分 / 合并是纯函数，测试用真实数据验「拆分前后逐项相等」
+export const TODO_DIR = new URL('../../docs/owner_todos/', import.meta.url);
+export const splitRegistry = reg => ({ meta: { 说明: reg.说明, ack_issue: reg.ack_issue }, files: Object.fromEntries(reg.items.map((it, i) => [`${it.id}.json`, { seq: i + 1, ...it }])) });
+export const mergeRegistry = (meta, files) => ({ ...meta, items: Object.values(files).sort((a, b) => (a.seq ?? 1e9) - (b.seq ?? 1e9) || a.id.localeCompare(b.id)).map(({ seq, ...it }) => it) });
+export const loadRegistry = (dir = TODO_DIR) => { const rd = f => JSON.parse(fs.readFileSync(new URL(f, dir), 'utf8')); return mergeRegistry(rd('_meta.json'), Object.fromEntries(fs.readdirSync(dir).filter(f => f.endsWith('.json') && f !== '_meta.json').map(f => [f, rd(f)]))) };
 
 // 纯函数：items + 事实 → 每项的状态。state：done 已做 · open 待所有者 · blocked 前置没做完 · unknown 机器核对不了（读不到 gh / 缺探针数据）
 export function evaluate(items, F = {}, now = Date.now()) {
@@ -38,12 +44,12 @@ export const render = (rs, { brief = false, now = Date.now() } = {}) => {
 };
 
 export function gather(items) {
-  const F = { acks: {}, prs: {}, migrations: {}, jobs: {} }, reg = JSON.parse(fs.readFileSync(new URL('../../docs/owner_todos.json', import.meta.url), 'utf8'));
+  const F = { acks: {}, prs: {}, migrations: {}, jobs: {} }, reg = loadRegistry();
   const cs = tryGh(`repos/${REPO}/issues/${reg.ack_issue}/comments?per_page=100`, '--paginate');
   if (cs) for (const c of cs) for (const it of items) if (c.body.includes(ackTag(it.id))) F.acks[it.id] = { at: c.created_at, by: c.user.login, note: (c.body.split('\n').find(l => l.startsWith('依据：')) || '').slice(3) };
   let parity;
   if (items.some(it => it.verify?.kind === 'probe' && !F.acks[it.id])) {   // 最近一次成功的 owner-state 作业 → 读日志里的 NBQ_PROBE 行（只有布尔，没有任何值）
-    for (const r of tryGh(`repos/${REPO}/actions/workflows/smoke.yml/runs?per_page=12`)?.workflow_runs ?? []) {
+    for (const r of tryGh(`repos/${REPO}/actions/workflows/smoke.yml/runs?per_page=30`)?.workflow_runs ?? []) {
       const j = tryGh(`repos/${REPO}/actions/runs/${r.id}/jobs`)?.jobs?.find(x => x.name === 'owner-state' && x.conclusion === 'success'); if (!j) continue;
       try { const m = execFileSync('gh', ['api', `repos/${REPO}/actions/jobs/${j.id}/logs`], { encoding: 'utf8', maxBuffer: 8 << 20, stdio: ['ignore', 'pipe', 'ignore'] }).match(PROBE_RE); if (m) { F.probe = { run: r.id, at: j.completed_at, data: JSON.parse(m[1]) }; break } } catch {}
     }
@@ -65,10 +71,10 @@ export function gather(items) {
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
-  const a = process.argv.slice(2), reg = JSON.parse(fs.readFileSync(new URL('../../docs/owner_todos.json', import.meta.url), 'utf8'));
+  const a = process.argv.slice(2), reg = loadRegistry();
   if (a[0] === '--done') {
     const [, id, note] = a, it = reg.items.find(i => i.id === id);
-    if (!it || !note) { console.error('用法：--done <id> "<依据>"；id 见 docs/owner_todos.json'); process.exit(2) }
+    if (!it || !note) { console.error('用法：--done <id> "<依据>"；id 见 docs/owner_todos/'); process.exit(2) }
     execFileSync('gh', ['api', `repos/${REPO}/issues/${reg.ack_issue}/comments`, '-f', `body=${ackTag(id)}\n✅ **${id}**：${it.title}\n依据：${note}\n\n> 所有者已做的回执（机器记账，勿删；状态由 tools/lib/owner_todo.mjs 读取）。`], { stdio: 'inherit' }); process.exit(0);
   }
   const rs = evaluate(reg.items, gather(reg.items));

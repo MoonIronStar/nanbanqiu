@@ -24,6 +24,8 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
     await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
       const m = r.request().method(), p = u.pathname, pd = r.request().postData(), body = pd ? JSON.parse(pd) : null; const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
       if (p !== '/api/events') S.log.push(m + ' ' + p);
+      if (S.meWait && p === '/api/me' && m === 'GET') await S.meWait;   // 让「恢复登录」停住，模拟扫码进来后要等几秒
+      if (S.noWait && p.startsWith('/api/players/no/')) await S.noWait;
       const mn = p.match(/^\/api\/players\/no\/(\d+)$/);
       if (mn && m === 'GET') { S.byNo.push(+mn[1]); const c = Object.values(S.cards).find(x => x.member_no === +mn[1]); return c ? J(200, { player: c }) : J(404, { error: 'not_found' }) }
       if (p === '/api/buddies' && m === 'GET') return J(200, { buddies: S.buddies.map(id => ({ user_id: id, since: iso(-1) })), incoming: S.incoming.map(x => ({ id: x.id, from_user: x.from, created_at: iso(-2), expires_at: iso(22) })),
@@ -46,7 +48,8 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
         if (p === '/api/invites') return J(200, { invites: [], profiles: {} });
         return J(404, { error: 'not_found' }) }
       return J(404, { error: 'not_found' }) });
-    await pg.route(SB + '/**', r => { const v = r.request().url().includes('/verify');
+    await pg.route(SB + '/**', async r => { const v = r.request().url().includes('/verify');
+      if (S.revoke && r.request().url().includes('grant_type=refresh_token')) { await S.revoke; return r.fulfill({ status: 400, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"error_code":"invalid_grant"}' }) }
       r.fulfill({ status: v ? 200 : 204, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: v ? JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_in: 3600, user: { id: 'sb-1', phone: '61412345678' } }) : '' }) });
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
     // 按真实时间等条件成立（pg.settle 页面空闲时会提前返回，#141）
@@ -113,6 +116,43 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
     const e0 = errs.length; await noFx(); await pg.click(W ? '#modal [data-act="bdDel"]' : '#sheet [data-act="bdDel"]'); await pg.settle(300);
     await noFx(); await pg.click(W ? '#modal [data-act="bdDelYes"]' : '#sheet [data-act="bdDelYes"]');
     T(tag('非扫码卡删除：DELETE 发出、弹层关掉、不报错'), await until(async () => S.dels.length === 2) && await until(async () => !(await layerText())) && errs.length === e0, [S.dels, await layerText(), errs.slice(e0)]);
+
+    // —— 等卡的这几秒里用户已经去别处：不自动弹卡盖住人家，留一个可点的入口（11-29：点了「球局」，约 4 秒后球员卡盖在「我的球局」上）
+    const gate = () => { let open; const p = new Promise(r => open = r); return { p, open } };
+    const tabBtn = t => `${W ? '#tabs' : '#tabbar'} [data-tab="${t}"]`;
+    const chip = () => pg.evaluate(() => { const c = document.getElementById('lateChip'); return c ? c.innerText.replace(/\s+/g, ' ') : '' });
+    const restored = () => until(() => pg.evaluate(() => !!ME && !NBQ_STALE));
+    const idle = () => new Promise(r => setTimeout(r, 1500));   // 重试间隔 500ms：多等几拍，确认确实没有弹
+    const scanHeld = async (key = 'meWait') => { const g = gate(); S[key] = g.p; S.byNo.length = 0; await land('2001?s=qr'); await noFx(); return () => { S[key] = null; g.open() } };
+    const held = async (name, act, wantTab) => { const release = await scanHeld(); await act(); await pg.settle(200); release(); await restored();
+      T(tag(name + '：照样取到卡，给可点的入口'), await until(async () => /Xin 的球员卡/.test(await chip())), [await chip(), S.byNo, await layerText()]);
+      await idle(); if (wantTab) T(tag(name + '：不自动弹卡，人还在原处'), !(await layerText()) && await pg.evaluate(() => UI.tab) === wantTab, [await layerText(), await pg.evaluate(() => UI.tab)]) };
+    S.outgoing = [];
+    await held('等待中换到「球局」', () => pg.click(tabBtn('mine')), 'mine');
+    const seen0 = (await evs('buddy_scan_view')).length;
+    T(tag('没看到卡就不记 buddy_scan_view'), seen0 === 0, await evs('buddy_scan_view'));
+    await noFx(); await pg.click('#lateChip');
+    T(tag('点入口：打开 Xin 的卡，有「加为球友」，入口收起'), await until(async () => /xin/i.test(await layerText()) && (await cardBtns() || {}).add) && !(await chip()), [await layerText(), await cardBtns(), await chip()]);
+    T(tag('点入口看到卡：记 buddy_scan_view'), (await evs('buddy_scan_view')).filter(p => p.target_uid === X).length === 1, await evs('buddy_scan_view'));
+    await held('换走又换回首页', async () => { await pg.click(tabBtn('mine')); await pg.settle(100); await noFx(); await pg.click(tabBtn('disc')) }, 'disc');
+    await held('等待中打开了弹层', () => pg.evaluate(() => bdShow('<div class="t-own">别的弹层</div>')), null);
+    T(tag('等待中打开了弹层：弹层没被球员卡换掉'), /别的弹层/.test(await layerText()), await layerText());
+    await held('等待中打开了球局详情', () => pg.evaluate(([W, G1]) => { if (W) select(G1); else openDetail(G1) }, [W, G1]), null);
+    T(tag('等待中打开了球局详情：详情还在，没弹层'), !(await layerText()) && await pg.evaluate(([W, G1]) => (W ? UI.sel : UI.detail) === G1, [W, G1]), [await layerText(), await pg.evaluate(() => [UI.sel, UI.detail])]);
+    // 卡片请求在路上时换页：同样不弹
+    { const release = await scanHeld('noWait'); await until(async () => S.byNo.length === 1); await pg.click(tabBtn('mine')); release();
+      T(tag('取卡途中换页：给入口'), await until(async () => /Xin 的球员卡/.test(await chip())), await chip()); await idle();
+      T(tag('取卡途中换页：不弹卡'), !(await layerText()), await layerText()) }
+    // 没动（只点了当前所在的「发现」）：和以前一样自动弹卡
+    { const release = await scanHeld(); await pg.click(tabBtn('disc')); await pg.settle(200); release();
+      T(tag('等待中没离开首页：照旧自动弹卡'), await until(async () => /xin/i.test(await layerText())) && !(await chip()), [await layerText(), await chip()]) }
+    // 登录其实已失效、用户又换了页：不弹登录框打断；点入口 → 登录 → 回到那张卡
+    await pg.evaluate(() => { const s = JSON.parse(localStorage.getItem('nbq_sb')); s.expires_at = 1; localStorage.setItem('nbq_sb', JSON.stringify(s)) });
+    { const release = await scanHeld('revoke'); await pg.click(tabBtn('mine')); release();
+      T(tag('登录失效且换了页：给「登录后看」入口'), await until(async () => /登录后看 TA 的球员卡/.test(await chip())), [await chip(), await layerText()]); await idle();
+      T(tag('登录失效且换了页：不自动弹登录框'), !(await pg.$('#ph')), await layerText());
+      await noFx(); await pg.click('#lateChip'); await login();
+      T(tag('点入口登录后：回到 Xin 的卡'), await until(async () => /xin/i.test(await layerText())), await layerText()) }
 
     // —— 编号不存在 / 扫自己的码
     await land('9999?s=qr');
