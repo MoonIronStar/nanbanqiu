@@ -36,7 +36,7 @@ const sbHints=(kind,court)=>{const sl=CFG.slots[slotNow()],night=!!sl&&sl.from>s
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ic=(id,c='i')=>`<svg class="${c}"><use href="#${id}"/></svg>`;
 const M=6e4,H=36e5,NOW=Date.now();
-const ago=t=>{const d=Math.max(0,(Date.now()-t)/M);return d<1?'刚刚':d<60?Math.floor(d)+' 分钟前':Math.floor(d/60)+' 小时前'};
+const ago=t=>nbqAgo(t);
 const hm=t=>new Date(t).toTimeString().slice(0,5);
 const alpha=t=>Math.max(.24,1-.76*Math.pow(Math.min(1,(Date.now()-t)/(24*H)),.6));
 const chars=s=>(String(s).match(/[A-Za-z0-9$.,'’\-–]+|\s+|[\s\S]/gu)||[]).map(t=>/^\s+$/.test(t)?t:`<span class="c">${esc(t)}</span>`).join('');

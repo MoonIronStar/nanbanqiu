@@ -45,9 +45,9 @@ T('③ sbFlag（场边开关）走 nbqFF', /const sbFlag=[^\n]*nbqFF\(k,/.test(A
     T(`③b ${k} 符合后台接口与库允许的 off_* 键名`, /^off_[a-z0-9_]{1,40}$/.test(k) && rd('server/admin/api.mjs').includes('off_[a-z0-9_]{1,40}'));
     T(`③b 前台开着 ${k} 也不会远程关掉任何已登记功能`, (() => { const src = ['const NBQ_OFF=', 'const nbqOffKey=', 'const nbqFF=', 'const nbqOffPick='].map(p => ALL.split('\n').find(l => l.startsWith(p))).join('\n');
       const c = vm.runInNewContext(src.replace(/^const NBQ_OFF=.*$/m, 'const NBQ_OFF=' + JSON.stringify([k])) + ';({nbqFF})', {}); return Object.keys(C.flags).every(f => c.nbqFF(f, true) === true) })());
-    T(`③b 手册 §6 写明 ${k}、标签「发布暂停」的开 / 关命令、热修怎么放行`, MANUAL.includes(k) && /NBQ_HOLD_OVERRIDE/.test(MANUAL) && /issues\/65\/labels -f 'labels\[\]=发布暂停'/.test(MANUAL) && /-X DELETE 'repos\/SMG562\/nanbanqiu\/issues\/65\/labels\/发布暂停'/.test(MANUAL));
+    T(`③b 手册 §6 写明 ${k}、标签「发布暂停」的开 / 关命令、热修怎么放行`, MANUAL.includes(k) && /NBQ_HOLD_OVERRIDE/.test(MANUAL) && /issues\/65\/labels -f 'labels\[\]=发布暂停'/.test(MANUAL) && /-X DELETE 'repos\/MoonIronStar\/nanbanqiu\/issues\/65\/labels\/发布暂停'/.test(MANUAL));
   }
-  T('③b 流程闸门读取脚本存在，pr_merge / pre-push / handoff_check 三处都接了', ['tools/pr_merge.sh', '.githooks/pre-push', 'tools/handoff_check.sh'].every(f => rd(f).includes('tools/lib/release_hold.mjs')) && rd('tools/pr_merge.sh').includes('GATE="tools/pr_merge.sh tools/lib/release_hold.mjs')); }
+  T('③b 流程闸门读取脚本存在，pr_merge / pre-push / handoff_check 三处都接了', ['tools/pr_merge.sh', '.githooks/pre-push', 'tools/handoff_check.sh'].every(f => rd(f).includes('tools/lib/release_hold.mjs')) && /^GATE="[^"]*\btools\/lib\/release_hold\.mjs/m.test(rd('tools/pr_merge.sh'))); }
 for (const k of new Set([...declared, ...Object.keys(flags)])) T(`① 开关 ${k} 已登记`, k in C.flags, k);
 for (const [k, v] of Object.entries(C.flags)) T(`① 开关 ${k} 正式站默认 ${v ? '开' : '关'}（改默认值要同时改登记表并写明所有者决定；求值不出来也算红）`, flags[k] === v, flags[k]);
 const adminKeys = (rd('server/admin/api.mjs').match(/\[('register_paused'[^\]]*)\]\.includes\(b\.key\)/) || [, ''])[1].match(/\w+/g) || [];

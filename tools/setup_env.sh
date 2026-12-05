@@ -42,8 +42,14 @@ else
 fi
 
 # 5. Playwright（前台 / 后台浏览器测试）：只检查，浏览器已预装
-if NODE_PATH="$(npm root -g 2>/dev/null)" node -e "require('playwright')" 2>/dev/null; then say "✓" "Playwright"
-else need "Playwright 没装：npm i -g playwright && npx playwright install chromium"; fi
+#    要同时核对「包」和「浏览器本体 + headless shell」：只装包不装浏览器时，旧写法会误报 ✓
+PWB="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}"
+if ! NODE_PATH="$(npm root -g 2>/dev/null)" node -e "require('playwright')" 2>/dev/null; then
+  need "Playwright 包没装：npm i -g playwright"
+elif ! NODE_PATH="$(npm root -g 2>/dev/null)" node -e "process.exit(require('fs').existsSync(require('playwright').chromium.executablePath())?0:1)" 2>/dev/null \
+  || ! ls -d "$PWB"/chromium_headless_shell-* >/dev/null 2>&1; then
+  need "Playwright 浏览器本体缺失（找过 $PWB）：npx playwright install chromium chromium-headless-shell"
+else say "✓" "Playwright（包 + 浏览器）"; fi
 
 echo
 if [ $MISS = 0 ]; then echo "环境齐了。跑测试：node tests/run_all.mjs --grep=<相关>（改了 schema.sql 加 pg/，例如 --grep=pg/,schema/）"; else echo "还缺 $MISS 项（见上面的 ✗）。"; exit 1; fi

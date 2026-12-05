@@ -82,7 +82,7 @@ const FAKE = +new Date('2026-10-27T14:00:00+11:00');   // 白天（通知不在�
 
   // ---- 没登录：第一次互动时登录，登录后接着做 ----
   const login = async (ph, name) => { await pg.fill('#ph', ph); await pg.locator('[data-a="sendCode"]').first().click(); await W(500); await pg.fill('#otp', '123456'); await W(400);
-    await pg.fill('#npName', name); await pg.check('#npAdult'); await pg.locator('[data-a="npDone"]').first().click(); await W(1000) };
+    await pg.fill('#npName', name); if (await pg.$('[data-v3]')) await pg.fill('#npLast', 'Tester'); if (await pg.$('#npAdult')) await pg.check('#npAdult'); await pg.locator('[data-a="npDone"]').first().click(); await W(1000) };   // 网页端 v3 弹窗没有复选框
   await E(() => { AN_LOG.length = 0 });
   const ball = sr('[data-s="home"] [data-ball]').first(), bid = await ball.getAttribute('data-ball');
   const on0 = await E(id => !!SBV.L.find(x => String(x.id) === id).my, bid);

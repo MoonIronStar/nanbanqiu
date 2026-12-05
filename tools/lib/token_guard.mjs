@@ -2,6 +2,7 @@
 // 由 tools/role_guard.mjs 按钩子事件分发（Stop 已接线；PreToolUse 已接线：Bash / Read / 订阅与唤醒类工具）。
 // 安全阀：任何出错 / 读不到 → 放行；每种提醒每个会话只出一次（标记文件），绝不卡死会话。
 import fs from 'node:fs'; import { spawnSync } from 'node:child_process'; import os from 'node:os'; import path from 'node:path'; import { analyze, summary, ASK } from './token_report.mjs';
+import { REPO } from './repo.mjs';
 export const PRE_SNIPPET = '"PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/role_guard.mjs\\"", "timeout": 10 }] }]';
 const NOSUB = () => process.env.NBQ_NOSUB_K !== undefined ? +process.env.NBQ_NOSUB_K : 60, BIGREAD = () => (+process.env.NBQ_BIGREAD_KB || 20) * 1024, BIGIMG = () => (+process.env.NBQ_BIGIMG_KB || 250) * 1024;   // NBQ_NOSUB_K=0 关掉「大会话拒绝订阅/唤醒」
 const WAKE = /subscribe_pr_activity|send_later|ScheduleWakeup|CronCreate/;   // 不含 create_trigger：定时任务每次新开会话，不重读本会话历史（#346 协作者先发现，我这边曾误拦）
@@ -16,11 +17,20 @@ const KB = () => +process.env.NBQ_SESSION_KB || 1024, MIN_EDITS = () => +process
 // ① 手写轮询 / 会 403 重试的命令 → 直接拒绝并给替代品（PreToolUse）
 export function pollingBlock(cmd) {
   if (typeof cmd !== 'string' || /tools\/(ci_wait|pr_state|pr_merge|gate)\.sh/.test(cmd.split(/[;&|\n]/)[0])) return null;
-  if (/\bgh\s+(pr\s+(view|checks|status|list)|issue\s+(view|list))\b/.test(cmd)) return '`gh pr view/checks/list`、`gh issue view/list` 在云会话里走 GraphQL 会 403 并白白重试（11-19 又踩）。查状态用 `bash tools/pr_state.sh <PR号> status`；列表 / 详情用 REST：`gh api "repos/SMG562/nanbanqiu/pulls?state=open"`、`gh api repos/SMG562/nanbanqiu/issues/<号>`；等 CI 用 `bash tools/ci_wait.sh <PR号>`。';
+  if (/\bgh\s+(pr\s+(view|checks|status|list)|issue\s+(view|list))\b/.test(cmd)) return '`gh pr view/checks/list`、`gh issue view/list` 在云会话里走 GraphQL 会 403 并白白重试（11-19 又踩）。查状态用 `bash tools/pr_state.sh <PR号> status`；列表 / 详情用 REST：`gh api "repos/' + REPO + '/pulls?state=open"`、`gh api repos/' + REPO + '/issues/<号>`；等 CI 用 `bash tools/ci_wait.sh <PR号>`。';
   if (/\b(while|until)\b[\s\S]*\b(sleep|gh|curl)\b[\s\S]*\bdone\b/.test(cmd) || /\bsleep\s+\d+[\s\S]*\bgh\s+(api|run)\b/.test(cmd) || /\bgh\s+(api|run)\b[\s\S]*\bsleep\s+\d+/.test(cmd)) return '别手写轮询循环：等 CI 用 `bash tools/ci_wait.sh [提交号|PR号]`；有 PR 订阅就推完结束本轮，事件会唤醒你。';
   return null;
 }
-const deny = (k, r) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `[nbq:${k}] ${r}` } });   // [nbq:种类] 标签 = 台账数命中用
+// ①d 对「没有 --help 的脚本」传 --help / -h = 脚本会被真跑（11-29：actions_usage.mjs --help 真跑了 5 分钟全量报表）→ 先拒绝，叫去读文件头注释；脚本自己处理 --help 的放行
+export function noHelpBlock(cmd, root = process.cwd()) {
+  if (typeof cmd !== 'string') return null;
+  const m = cmd.match(/(?:node|bash)\s+((?:\.\/)?tools\/[\w./-]+\.(?:mjs|sh|py))((?:\s+[^\s;&|]+)*?)\s+(?:--help|-h)(?=\s|$|[;&|])/);
+  if (!m) return null;
+  let src = ''; try { src = fs.readFileSync(path.join(root, m[1]), 'utf8') } catch { return null }   // 读不到 → 放行
+  if (/--help|\[ *"\$\{?1[:-]*\}?" *= *-h|-h\)/.test(src)) return null;
+  return `\`${m[1]}\` 没有 --help，传了会被当普通参数真跑（11-29 实例：跑了 5 分钟全量报表）。先看文件头注释：\`head -20 ${m[1]}\`；重活先用小窗口，后台跑、输出写文件。`;
+}
+const deny = (k, r) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `[nbq:${k}] ${r}` } });   // [nbq:种类] 标签 = 台账数命中用（只认真实记录位置，见 gateHitsOf）
 // ①b 大会话里订阅 PR / 设兜底唤醒 → 每个通知回合都整段重读历史（实测 0.23–0.42M，输出只有几百 token）。大会话（≥NOSUB K）直接拒绝，给替代
 export function wakeBlock(tool, ctx) {
   const k = NOSUB(); if (!k || !WAKE.test(String(tool)) || ctx < k * 1000) return null;
@@ -36,7 +46,7 @@ export function bigReadBlock(tool, inp, size) {
 }
 export function preDecision(input) {
   const tool = input.tool_name, inp = input.tool_input || {};
-  if (tool === 'Bash') { const r = pollingBlock(inp.command); return r ? deny('poll', r) : null }
+  if (tool === 'Bash') { const r = pollingBlock(inp.command); if (r) return deny('poll', r); const h = noHelpBlock(inp.command, process.env.CLAUDE_PROJECT_DIR || process.cwd()); return h ? deny('poll', h) : null }
   if (tool === 'Read') { let size = 0; try { size = fs.statSync(inp.file_path).size } catch { } const r = bigReadBlock(tool, inp, size); return r ? deny('bigread', r) : null }
   if (WAKE.test(String(tool))) {   // 只拦第一次（协作者 #346 的设计：用户明确要就再调一次放行，不会死锁）；命中数进台账，由周体检判这样够不够
     const r = wakeBlock(tool, input.transcript_path ? ctxNowOf(input.transcript_path) : 0); if (!r) return null;
@@ -75,9 +85,30 @@ export function stopReason(input, { dir = os.tmpdir() } = {}) {
 
 // ④ 机器台账（11-17）：每个会话一行纯数字（无对话内容）写进 Issue #349，所有者与协作者两侧同一份代码；每周一定时任务读它，判每条闸门「有没有效 / 过没过时」。NBQ_LEDGER=0 不上报。
 export const LEDGER_ISSUE = 349, HIT_KINDS = ['long', 'edits', 'poll', 'wake', 'bigread', 'ask'];
-export const blockCounts = jsonl => { const m = {}; for (const [, g] of String(jsonl).matchAll(/\[nbq:(?:block|warn):([\w-]+)\]/g)) m[g] = (m[g] || 0) + 1; return Object.entries(m).map(([g, n]) => `${g}:${n}`).join(',') || '-' };   // 11-19（#410）：各闸门拒绝信息带 [nbq:block:<闸门名>]，这里按闸门数命中，写进台账末尾 blocks=
+// 11-29（#879）改口径：以前全文匹配标签，读源码 / 文档、记录里的副本也计数（虚高，此日之前的 hits= / blocks= 不可比）。现在只认三处：
+//   钩子拒绝 = is_error 的工具结果以拒绝信息开头；Stop 提醒 = isMeta 的「Stop hook …」消息里「· [nbq:种类]」行；
+//   脚本闸门 = Bash 输出里以脚本实际打印格式出现的行（新增闸门照这个格式写，单测按脚本里的闸门名核对）
+const DENIED = /^(?:PreToolUse:\S+ hook (?:blocking )?error[^\n]*?)?\[nbq:(poll|wake|bigread)\]/, STOPPED = /^· \[nbq:(long|edits|ask)\]/gm;
+const PRINTED = [/^\s*(?:推送被拦下|提交被拦下|提醒|❌ |⚠️ )\[nbq:(?:block|warn):([\w-]+)\]/, /^\s*(?:如果这个 PR 就是你这个会话开的|→ 有没满足的项，没有合并|doc_budget: \d+ 份文档).*\[nbq:block:([\w-]+)\]\s*$/];
+const textOf = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => x?.text || '').join('\n') : '';
+export function gateHitsOf(jsonl) {
+  const hits = {}, blocks = {}, bash = new Set(), add = (m, k) => { m[k] = (m[k] || 0) + 1 };
+  for (const l of String(jsonl).split('\n')) {
+    if (!l.includes('"tool_use"') && !l.includes('[nbq:')) continue; let o; try { o = JSON.parse(l) } catch { continue }
+    const c = o.message?.content;
+    if (o.type === 'assistant' && Array.isArray(c)) for (const x of c) if (x?.type === 'tool_use' && x.name === 'Bash') bash.add(x.id);
+    if (o.type !== 'user') continue;
+    if (o.isMeta && /^Stop hook (feedback|blocking error)/.test(textOf(c))) for (const [, k] of textOf(c).matchAll(STOPPED)) add(hits, k);
+    if (Array.isArray(c)) for (const x of c) {
+      if (x?.type !== 'tool_result') continue; const t = textOf(x.content), d = x.is_error && DENIED.exec(t);
+      if (d) add(hits, d[1]); else if (bash.has(x.tool_use_id)) for (const line of t.split('\n')) { const g = PRINTED.map(re => re.exec(line)).find(Boolean); if (g) add(blocks, g[1]) }
+    }
+  }
+  return { hits, blocks };
+}
+export const blockCounts = jsonl => Object.entries(gateHitsOf(jsonl).blocks).map(([g, n]) => `${g}:${n}`).join(',') || '-';   // 台账末尾 blocks=（#410）
 export function ledgerLine(jsonl, login, now = new Date()) {   // 格式固定，周任务按它解析；只含数字和登录名
-  const r = analyze(jsonl), hits = HIT_KINDS.map(k => `${k}:${(jsonl.match(new RegExp(`\\[nbq:${k}\\]`, 'g')) || []).length}`).join(',');
+  const r = analyze(jsonl), n = gateHitsOf(jsonl).hits, hits = HIT_KINDS.map(k => `${k}:${n[k] || 0}`).join(',');
   return `NBQ-LEDGER v1 | ${String(login).replace(/[^\w-]/g, '')} | ${now.toISOString().slice(0, 10)} | human=${r.human} notif=${r.notif} | readPerHuman=${r.readPerHuman} | notifShare=${r.read ? Math.round(r.notifRead * 100 / r.read) : 0} | ctxMax=${Math.round(r.ctxMax / 1000)}K | asks=${r.asks} | hits=${hits} | blocks=${blockCounts(jsonl)}`;
 }
 export function postLedger(input, { dir = os.tmpdir(), run = spawnSync, now = Date.now() } = {}) {
@@ -88,7 +119,7 @@ export function postLedger(input, { dir = os.tmpdir(), run = spawnSync, now = Da
     const sz = fs.statSync(input.transcript_path).size, n = Math.min(sz, 32 << 20), fd = fs.openSync(input.transcript_path, 'r'); let tail; try { const b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, sz - n); tail = b.toString('utf8') } finally { fs.closeSync(fd) }
     if (analyze(tail).human < 3) return null;   // 太短的会话不记，免噪音
     const who = run('gh', ['api', 'user', '--jq', '.login'], { encoding: 'utf8', timeout: 6000 }); if (who.status !== 0) return null;
-    const body = ledgerLine(tail, who.stdout.trim()), base = `repos/SMG562/nanbanqiu/issues`;
+    const body = ledgerLine(tail, who.stdout.trim()), base = `repos/${REPO}/issues`;
     const r = id ? run('gh', ['api', '-X', 'PATCH', `${base}/comments/${id}`, '-f', `body=${body}`, '--jq', '.id'], { encoding: 'utf8', timeout: 8000 }) : run('gh', ['api', '-X', 'POST', `${base}/${LEDGER_ISSUE}/comments`, '-f', `body=${body}`, '--jq', '.id'], { encoding: 'utf8', timeout: 8000 });
     if (r.status === 0 && /^\d+$/.test(String(r.stdout).trim())) { fs.writeFileSync(mark, String(r.stdout).trim()); return body }
   } catch { }

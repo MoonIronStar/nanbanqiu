@@ -8739,3 +8739,5 @@ grant execute on function admin_venue_alias_add(uuid, text, text), admin_venue_a
 insert into schema_migrations(version) values ('20261203_admin_venue_alias') on conflict do nothing;
 insert into schema_migrations(version) values ('20261202_login_lost_event') on conflict do nothing;
 insert into schema_migrations(version) values ('20261203_a2hs_events') on conflict do nothing;
+-- 场边话题新版（26 个）是配置数据，只在已有的库里用迁移发布成第 2 版；新库先保持第 1 版（测试 / 对照靠它），要用时在后台发布或执行该迁移
+insert into schema_migrations(version) values ('20261202_sb_topics_v2') on conflict do nothing;

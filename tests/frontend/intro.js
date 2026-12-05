@@ -28,7 +28,7 @@ const FLAG = () => { try { localStorage.setItem('nbq_ff_intro', '1') } catch (_)
     // 往本机种一条「n 天前」的记录（v=1 旧版 / v=2 新版）；做成自包含的脚本文本，注入页面第一帧前执行
     const seed = (n, v, surf) => new Function(`const d=new Date(Date.now()-${n}*864e5),z=x=>String(x).padStart(2,'0'),k=d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate());
       localStorage.setItem('nbq_intro',JSON.stringify(${v}===1?{v:1,at:Date.now()-${n}*864e5,by:'x'}:{v:2,first:Date.now()-${n}*864e5,days:{${JSON.stringify(surf || '')}:k},n:1}))`);
-    const locAsk = p => p.evaluate(() => /允许南伴球使用你的位置/.test(document.body.innerText));
+    const locAsk = p => p.evaluate(() => /发现附近的球局/.test(document.body.innerText));
     const reload = async p => { await p.reload(); await p.settle(900) };
 
     let p = await open({ flag: false });

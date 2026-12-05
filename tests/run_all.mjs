@@ -30,6 +30,8 @@ import os from 'os';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { selectByChanged, matches, updateFailed, missingFrom, touchedNames, regressionHits } from './lib/select.mjs';
+import { writeStamp, stampable } from './lib/stamp.mjs';
+import { pgReady, splitNoDb } from './lib/nodb.mjs';
 // 11-10（环境假设第二次）：CI 两个工作流都设了 TZ=Australia/Melbourne，本地 / 云端会话却用机器时区（常是 UTC），
 //   同一个测试本地红、CI 绿（real_invite 在 Node 里造的 09:00 变 20:00，被误判成「本来就坏」）。本地也固定成和 CI 一样；NBQ_TZ 可改。
 process.env.TZ = process.env.NBQ_TZ || 'Australia/Melbourne';
@@ -58,7 +60,7 @@ const TIMES = QUICK ? ['2026-10-14T15:10:00+11:00'] : TIMES_FULL;
 const NOISE = /agent-proxy|connect_rejected|For details: curl|^\s*-\s+[a-z0-9.-]+:443|oldest \d+ not shown|^\s*$/;
 const COMMON_FORBID = [/^FAIL\b/m, /\b(TypeError|ReferenceError|SyntaxError|RangeError)\b/, /Cannot read propert/, /^\[ ['"`]/m, /errors \[ ['"]/, /Error: page\.|Timeout \d+ms exceeded/];
 const T = [];
-const add = (suite, id, cmd, o = {}) => { if (T.some(t => t.id === id)) throw new Error(`测试名重复：${id}（合并 main 后同一项被注册了两次？删掉多的那行）`); return T.push({ suite, id, cmd, timeout: o.timeout || 300, pass: o.pass || [], forbid: o.forbid ?? COMMON_FORBID, snapshot: !!o.snapshot, env: o.env || {}, needsExit0: o.needsExit0 ?? true, cwd: o.cwd, solo: !!o.solo, slow: !!o.slow }) };
+const add = (suite, id, cmd, o = {}) => { if (T.some(t => t.id === id)) throw new Error(`测试名重复：${id}（合并 main 后同一项被注册了两次？删掉多的那行）`); return T.push({ suite, id, cmd, timeout: o.timeout || 300, pass: o.pass || [], forbid: o.forbid ?? COMMON_FORBID, snapshot: !!o.snapshot, env: o.env || {}, needsExit0: o.needsExit0 ?? true, cwd: o.cwd, db: !!o.db, solo: !!o.solo, slow: !!o.slow }) };
 
 add('static', 'static/check', ['node', path.join(HERE, 'static/check.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 120 });
 // 前台两端的错误提示 = 接口规格的错误码表（4f-3）
@@ -67,7 +69,9 @@ add('static', 'static/xss_static', ['node', path.join(HERE, 'static/xss_static.m
 // 事务池守卫（#136）：server/ 里不许出现会话级 SET / LISTEN / 会话级 advisory lock / 命名预处理语句
 add('static', 'static/txpool_guard', ['node', path.join(HERE, 'static/txpool_guard.mjs'), DIR], { pass: [/txpool_guard: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/legal_pages', ['node', path.join(HERE, 'static/legal_pages.mjs'), DIR], { pass: [/legal_pages: \d+ passed, 0 failed/], timeout: 60 });
+add('static', 'static/sb_topics_v2', ['node', path.join(HERE, 'static/sb_topics_v2.mjs'), DIR], { pass: [/sb_topics_v2: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/notif_kind_cover', ['node', path.join(HERE, 'static/notif_kind_cover.mjs'), DIR], { pass: [/notif_kind_cover: \d+ passed, 0 failed/], timeout: 60 });
+add('static', 'static/domain_origin', ['node', path.join(HERE, 'static/domain_origin.mjs'), DIR], { pass: [/domain_origin: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/admin_perms', ['node', path.join(HERE, 'static/admin_perms.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/qr_encode', ['node', path.join(HERE, 'static/qr_encode.mjs'), DIR], { pass: [/qr_encode: \d+ 通过, 0 失败/], timeout: 60 });
 add('static', 'static/admin_api_routes', ['node', path.join(HERE, 'static/admin_api_routes.mjs'), DIR], { pass: [/admin_api_routes: \d+ passed, 0 failed/], timeout: 60 });
@@ -81,6 +85,8 @@ add('static', 'static/migration_audit', ['node', path.join(DIR, 'tools/migration
 add('static', 'static/doc_budget', ['node', path.join(DIR, 'tools/doc_budget.mjs')], { pass: [/doc_budget: \d+ 份文档, 0 份超预算, 0 份缺失/], timeout: 60 });
 // 两个前台 HTML = src/ 拼出来的（R0）
 add('static', 'static/build', ['node', path.join(HERE, 'static/build.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 120 });
+// 「异步回来抢画面」守卫：等数据后自动打开画面必须走 lateBusy，用户点击发起的进豁免清单
+add('static', 'static/late_open_guard', ['node', path.join(HERE, 'static/late_open_guard.mjs'), DIR], { pass: [/late_open_guard: \d+ passed, 0 failed/], timeout: 120, env: { NBQ_CACHE: CACHE } });
 // 前台脚本的代码检查：没定义的名字、重复声明……（R0，ESLint 版本见 tests/lint/package.json）
 add('static', 'static/lint', ['node', path.join(HERE, 'static/lint.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 180, env: { NBQ_CACHE: CACHE } });
 add('static', 'static/cities_front', ['node', path.join(HERE, 'static/cities_front.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
@@ -138,9 +144,9 @@ add('pg', 'pg/buddies', ['node', path.join(HERE, 'pg/buddies.mjs')], { pass: [/b
 add('pg', 'pg/admin_buddies', ['node', path.join(HERE, 'pg/admin_buddies.mjs')], { pass: [/admin_buddies: \d+ 通过, 0 失败/], timeout: 300 });   // 球友统计 #110 PR-A3
 add('pg', 'pg/utr', ['node', path.join(HERE, 'pg/utr.mjs')], { pass: [/utr: \d+ 通过, 0 失败/], timeout: 300 });   // 我的 UTR #101
 add('pg', 'pg/admin_utr', ['node', path.join(HERE, 'pg/admin_utr.mjs')], { pass: [/admin_utr: \d+ 通过, 0 失败/], timeout: 300 });   // 我的 UTR 后台 #101
-add('frontend', 'frontend/e2e_fullstack', ['node', path.join(HERE, 'e2e/fullstack.mjs')], { pass: [/fullstack: \d+ 通过, 0 失败/], timeout: 600 });
-add('frontend', 'frontend/e2e_admin_login', ['node', path.join(HERE, 'e2e/admin_login.mjs')], { pass: [/admin_login: \d+ 通过, 0 失败/], timeout: 600 });   // #27 B1 后台真登录 + 真模式外壳（真页面 ↔ 真 handleAdmin ↔ 真 PostgreSQL）；放 frontend 档：CI 的浏览器档才有 Chromium + PostgreSQL
-add('frontend', 'frontend/e2e_admin_ops', ['node', path.join(HERE, 'e2e/admin_ops.mjs')], { pass: [/admin_ops: \d+ 通过, 0 失败/], timeout: 600 });   // #27 第 4 步起：后台真数据页的处理操作（真页面 ↔ 真 handleAdmin ↔ 真 PostgreSQL）
+add('frontend', 'frontend/e2e_fullstack', ['node', path.join(HERE, 'e2e/fullstack.mjs')], { db: true, pass: [/fullstack: \d+ 通过, 0 失败/], timeout: 600 });
+add('frontend', 'frontend/e2e_admin_login', ['node', path.join(HERE, 'e2e/admin_login.mjs')], { db: true, pass: [/admin_login: \d+ 通过, 0 失败/], timeout: 600 });   // #27 B1 后台真登录 + 真模式外壳（真页面 ↔ 真 handleAdmin ↔ 真 PostgreSQL）；放 frontend 档：CI 的浏览器档才有 Chromium + PostgreSQL
+add('frontend', 'frontend/e2e_admin_ops', ['node', path.join(HERE, 'e2e/admin_ops.mjs')], { db: true, pass: [/admin_ops: \d+ 通过, 0 失败/], timeout: 600 });   // #27 第 4 步起：后台真数据页的处理操作（真页面 ↔ 真 handleAdmin ↔ 真 PostgreSQL）
 add('frontend', 'frontend/e2e_sw_selfdestruct', ['node', path.join(HERE, 'e2e/sw_selfdestruct.mjs')], { pass: [/sw_selfdestruct: \d+ 通过, 0 失败/], timeout: 300 });   // #509 自毁 SW：真 Chromium 里换掉 /sw.js → 缓存清光、注销、只刷新一次、登录态保留、不死循环
 add('pg', 'pg/api_read', ['node', path.join(HERE, 'pg/api_read.mjs')], { pass: [/api_read: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/api_events', ['node', path.join(HERE, 'pg/api_events.mjs')], { pass: [/api_events: \d+ 通过, 0 失败/], timeout: 300 });
@@ -175,6 +181,7 @@ add('frontend', 'frontend/side_write', ['node', '-r', PRELOAD, path.join(HERE, '
 add('frontend', 'frontend/utr', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/utr.js')], { pass: [/utr: \d+ 通过, 0 失败/], timeout: 300 });   // 我的 UTR #101
 add('frontend', 'frontend/np_profile', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/np_profile.js')], { pass: [/np_profile: \d+ 通过, 0 失败/], timeout: 300 });   // 新用户资料页 #778：「姓」只收英文字母、422 有人话提示、按钮恢复可点
 add('frontend', 'frontend/np_profile_v3', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/np_profile_v3.js')], { pass: [/np_profile_v3: \d+ 通过, 0 失败/], timeout: 300 });   // 新用户资料页 v3 整页 #778 步骤 3（开关 NBQ_FLOW_PROFILE_ON）：关 = 旧弹层不变；开 = 三档水平 / 小字同意 + pact / 失败恢复 / 回车 / 版面量化
+add('frontend', 'frontend/np_profile_web', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/np_profile_web.js')], { pass: [/np_profile_web: \d+ 通过, 0 失败/], timeout: 300 });   // 网页端新用户资料 v3 弹窗 #778：开关共用、同字段 / 同档位 / 同提交（adult + pact），关 = 旧弹层不变
 add('frontend', 'frontend/toast', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/toast.js')], { pass: [/PASS toast/], timeout: 300 });   // 公共提示条：角色 / 时长 / 只有一份（体验优化 A1，#619）
 add('frontend', 'frontend/rackets', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/rackets.js')], { pass: [/rackets: \d+ 通过, 0 失败/], timeout: 300 });   // 我的球拍 #60 PR-B
 add('frontend', 'frontend/racket_card', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/racket_card.js')], { pass: [/racket_card: \d+ 通过, 0 失败/], timeout: 300 });   // 球员卡显示球拍 #60 PR-C2
@@ -183,6 +190,7 @@ add('frontend', 'frontend/ime_sites', ['node', '-r', PRELOAD, path.join(HERE, 'f
 add('frontend', 'frontend/buddies', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/buddies.js')], { pass: [/buddies: \d+ 通过, 0 失败/], timeout: 300 });   // 球友 #110 PR-B1
 add('frontend', 'frontend/buddies_scan', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/buddies_scan.js')], { pass: [/buddies_scan: \d+ 通过, 0 失败/], timeout: 300 });   // 球友 #110 PR-B2 扫码加球友
 add('frontend', 'frontend/logout_race', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/logout_race.js')], { pass: [/logout_race: \d+ 通过, 0 失败/], timeout: 300 });   // 读到一半退出登录（11-09）
+add('frontend', 'frontend/session_lost', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/session_lost.js')], { pass: [/session_lost: \d+ 通过, 0 失败/], timeout: 300 });   // 使用途中登录被撤销 → 页面回到未登录（11-29）
 add('frontend', 'frontend/side_bar', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_bar.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 场边首页输入框：点一下进写页、不弹键盘
 add('frontend', 'frontend/sheet_gestures', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/sheet_gestures.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 手机端弹层：顶部留白可点、下拉收起
 add('frontend', 'frontend/loc_persist', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/loc_persist.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 定位只问一次 + Club 按字母排序
@@ -190,17 +198,26 @@ add('frontend', 'frontend/geo_fix', ['node', '-r', PRELOAD, path.join(HERE, 'fro
 add('frontend', 'frontend/late_join', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/late_join.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 开打后 30 分钟内仍可申请（11-04）
 add('frontend', 'frontend/intro', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/intro.js')], { pass: [/intro: \d+ passed, 0 failed/], timeout: 300 });   // 首页引导条（11-08）
 add('frontend', 'frontend/intro_motion', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/intro_motion.js')], { pass: [/intro_motion: \d+ passed, 0 failed/], timeout: 300 });   // 首页引导条运动不变式（11-19）：场景不变 / 球一直亮 / 弹跳平滑 / 灯亮不闪 / 退场球不动
+add('frontend', 'frontend/citytz', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/citytz.js')], { pass: [/citytz: \d+ 通过, 0 失败/], timeout: 400 });   // 非墨尔本手机发 / 改 / 邀约 = 墨尔本时间（#997）
 add('frontend', 'frontend/layout_tz', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/layout_tz.js')], { pass: [/layout_tz: \d+ passed, 0 failed/], timeout: 400 });   // 排版守卫：非墨尔本时区 × 窄屏，卡片文字不压住（11-09 逃逸）
+add('frontend', 'frontend/layout_tz@citytz', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/layout_tz.js')], { env: { NBQ_CITYTZ: '1' }, pass: [/layout_tz: \d+ passed, 0 failed/], timeout: 400 });
 add('frontend', 'frontend/side_home', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_home.js')], { pass: [/side_home: \d+ passed, 0 failed/], timeout: 300 });   // 场边左上「场边」点一下回主页（#460 第 1 步）：详情 / 相册 / 筛选 / 发布页草稿确认 / 键盘
+add('frontend', 'frontend/side_card_meta', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_card_meta.js')], { pass: [/side_card_meta: \d+ passed, 0 failed/], timeout: 300 });   // 场边列表卡片底行：文字话题帖话题条在标题上方、底行 390 / 320 宽都不溢出、计数不被切、照片卡与无话题卡不变（#950 UI 精修）
+add('frontend', 'frontend/side_court_label', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_court_label.js')], { pass: [/side_court_label: \d+ passed, 0 failed/], timeout: 300 });   // Issue #963：真实球场简称与内置演示球场同名时不加区名消歧；真实同名仍消歧
+add('frontend', 'frontend/disc_top', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/disc_top.js')], { pass: [/disc_top: \d+ 通过, 0 失败/], timeout: 300 });   // 首页顶部：定位行 + 筛选图标 + 摘要行 + 铃铛 99+（12-02，Issue 971 PR2）
+add('frontend', 'frontend/seat_me', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/seat_me.js')], { pass: [/seat_me: \d+ 通过, 0 失败/], timeout: 300 });   // 球局列表座位「我」字 + 缺N 文案（12-01 方案定稿）
 add('frontend', 'frontend/side_court_pick', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_court_pick.js')], { pass: [/side_court_pick: \d+ passed, 0 failed/], timeout: 300 });   // 场边选球场接真实球场（#335 B2）：附近 + 距离、搜索、无结果、无权限、刷新后还在、键盘升起
 add('frontend', 'frontend/club_search', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/club_search.js')], { pass: [/club_search: \d+ passed, 0 failed/], timeout: 300 });   // Home Club 列表加搜索（#335 C）：仍按字母序、不显示距离
 add('frontend', 'frontend/venue_pick', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/venue_pick.js')], { pass: [/venue_pick: \d+ passed, 0 failed/], timeout: 300 });   // 通用选球场（#335 B1）：附近 + 距离、无结果、无定位权限、刷新后还在
+add('frontend', 'frontend/venue_add_real', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/venue_add_real.js')], { pass: [/venue_add_real: \d+ 通过, 0 失败/], timeout: 300 });   // 真实模式下自填球场不发给服务器（发布 / 编辑 / 我的 Club）、重读后不丢、约 TA 仍传名字（11-30）
 add('frontend', 'frontend/invite_form', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/invite_form.js')], { pass: [/invite_form: \d+ passed, 0 failed/], timeout: 300 });   // 约 TA 表单：滚动不跳、发送条固定、说一句快捷短语
 add('frontend', 'frontend/input_visible', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/input_visible.js')], { pass: [/input_visible: \d+ passed, 0 failed/], timeout: 300 });   // 键盘弹出时每个弹层输入框都看得见、点得到
 add('frontend', 'frontend/side_empty', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_empty.js')], { pass: [/side_empty: \d+ passed, 0 failed/], timeout: 300 });   // 场边首页空状态：不重复「今日推荐」卡、邀请居中、对比度
 add('frontend', 'frontend/side_transition', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_transition.js')], { pass: [/side_transition: \d+ passed, 0 failed/], timeout: 300 });   // 场边首页空 ↔ 有内容的过渡：点胶囊 / 最后一条消失 / 发布被拒回滚（11-27）
 add('frontend', 'frontend/paper_consistency', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/paper_consistency.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 默认印色纸白：各处真实渲染像素一致
 add('frontend', 'frontend/side_scroll', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_scroll.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 场边整页上移 / 卡顿回归
+add('frontend', 'frontend/kb_timeline', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_timeline.js')], { pass: [/kb_timeline: \d+ 通过, 0 失败/], timeout: 180 });   // 键盘逐帧时间线记录器 + iOS 键盘保真替身（Issue #951 P0，只测量）
+add('frontend', 'frontend/kb_native', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_native.js')], { pass: [/kb_native: \d+ 通过, 0 失败/], timeout: 240 });   // ?kbmode=native 实验开关：同替身同流程对照 js（Issue #951 P1）
 add('frontend', 'frontend/side_notif', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_notif.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 第八批 F2 场边通知 + 埋点
 add('frontend', 'frontend/side_real', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_real.js')], { pass: [/side_real: \d+ 通过, 0 失败/], timeout: 300 });   // #369 PR-B 场边接真后端（真实模式）
 add('frontend', 'frontend/web_side', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/web_side.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 第八批 F3 网页端接入场边
@@ -214,6 +231,7 @@ add('frontend', 'frontend/account', ['node', '-r', PRELOAD, path.join(HERE, 'fro
 add('frontend', 'frontend/report', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/report.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
 add('frontend', 'frontend/notif_open', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/notif_open.js')], { pass: [/\d+ passed, 0 failed/], timeout: 400 });
 add('frontend', 'frontend/dst', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/dst.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
+add('frontend', 'frontend/day_roll', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/day_roll.js')], { pass: [/day_roll: \d+ 通过, 0 失败/], timeout: 300 });   // 开着过零点：NOW / T0 和界面里的日期偏移（#997）
 for (const P of ['PWA', 'Web']) add('frontend', 'frontend/xss@' + P, ['node', '-r', PRELOAD, path.join(HERE, 'frontend/xss.js')], { env: { XSS_ONLY: P }, pass: [/PASS xss/], timeout: 900 });   // 11-11：两端互不依赖，拆成两项并行（原来一项串行约 140s）
 add('frontend', 'frontend/csp', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/csp.js')], { pass: [/PASS csp/], timeout: 600 });
 add('frontend', 'frontend/map_radius', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/map_radius.js')], { pass: [/map_radius: \d+ 通过, 0 失败/], timeout: 300 });   // #705 ②：筛选距离变了，地图视野跟着变（带真 Leaflet）
@@ -310,6 +328,10 @@ function planShards(list, n) {
   return bins;
 }
 let LIST = T.filter(t => (!SEL || picked(t)) && (!ONLY || ONLY.includes(t.suite)) && !(SKIP && SKIP.includes(t.suite)) && (!GREP || GREP.some(g => t.id.includes(g))) && !(FAST && t.slow));
+// #1022：显式给了 --only / --grep 却一项都配不上（组名当成测试名、拼错）→ 报错退出，别打印「全部通过」。--changed / --failed 合法选出 0 项不受影响
+if ((ONLY || GREP) && (SEL ? !T.some(t => (!ONLY || ONLY.includes(t.suite)) && (!GREP || GREP.some(g => t.id.includes(g)))) : !LIST.length)) {
+  console.error(`过滤条件匹配 0 项：${ONLY ? ' --only=' + ONLY.join(',') : ''}${GREP ? ' --grep=' + GREP.join(',') : ''}\n  --only 只认组名：${[...new Set(T.map(t => t.suite))].join(' ')}；按测试名挑用 --grep=<名字里的字>`); process.exit(2)
+}
 if (SHARD) {
   const bins = planShards(LIST, SHARD.n), mine = bins[SHARD.i - 1];
   LIST = LIST.filter(t => mine.ids.has(t.id)).sort((a, b) => weightOf(b) - weightOf(a));   // 大的先开跑，最后留小的补缝，机器内部也不拖尾
@@ -331,6 +353,8 @@ if (SEL && !LIST.length && !args.list) { console.log('\n没有要跑的测试。
 if (args.list) { await new Promise(r => process.stdout.write(LIST.map(t => t.suite.padEnd(11) + ' ' + t.id).join('\n') + '\n', r)); process.exit(0) }
 
 // ---------- 环境检查 ----------
+const NODB = splitNoDb(LIST, { args, ci: !!process.env.CI, ready: pgReady() }); LIST = NODB.run;
+if (NODB.skipped.length) console.log(`⚠️ 本机没有 PostgreSQL + PostGIS，跳过 ${NODB.skipped.length} 项（CI 跑）：${NODB.skipped.join('、')}`);
 function need(ok, msg) { if (!ok) { console.error('环境不满足：' + msg); process.exit(2) } }
 need(+process.versions.node.split('.')[0] >= 18, 'Node.js 需要 18 以上（当前 ' + process.version + '）');
 let NODE_PATH = [process.env.NODE_PATH, path.join(CACHE, 'node_modules')];
@@ -347,7 +371,7 @@ if (LIST.some(t => t.suite === 'schema')) {
     try { execSync('npm install --no-audit --no-fund', { cwd: sd, stdio: 'inherit' }) } catch (_) { need(false, 'PGlite 安装失败（需要能访问 npm）') }
   }
 }
-if (LIST.some(t => t.id === 'static/lint')) {
+if (LIST.some(t => t.id === 'static/lint' || t.id === 'static/late_open_guard')) {
   const ld = path.join(CACHE, 'lint'), want = fs.readFileSync(path.join(HERE, 'lint', 'package.json'), 'utf8');
   const cur = fs.existsSync(path.join(ld, 'package.json')) ? fs.readFileSync(path.join(ld, 'package.json'), 'utf8') : '';
   if (!fs.existsSync(path.join(ld, 'node_modules', 'eslint')) || cur !== want) {
@@ -356,11 +380,7 @@ if (LIST.some(t => t.id === 'static/lint')) {
     try { execSync('npm install --no-audit --no-fund', { cwd: ld, stdio: 'inherit' }) } catch (_) { need(false, 'ESLint 安装失败（需要能访问 npm）') }
   }
 }
-if (LIST.some(t => t.suite === 'pg')) {
-  const base = '/usr/lib/postgresql', hasPg = !!process.env.NBQ_PGBIN || (fs.existsSync(base) && fs.readdirSync(base).some(v => fs.existsSync(path.join(base, v, 'bin', 'initdb'))));
-  const hasGis = !!process.env.NBQ_PGBIN || (fs.existsSync('/usr/share/postgresql') && fs.readdirSync('/usr/share/postgresql').some(v => fs.existsSync(path.join('/usr/share/postgresql', v, 'extension', 'postgis.control'))));
-  need(hasPg && hasGis, '真实数据库测试需要 PostgreSQL 15/16 和 PostGIS（' + (hasPg ? '缺 PostGIS' : '缺 PostgreSQL') + '）。一条命令装好：bash tools/setup_env.sh（或 apt install postgresql postgresql-16-postgis-3，或设置 NBQ_PGBIN）；暂时跳过：--only=static,schema,frontend,admin,regression');
-}
+if (LIST.some(t => t.suite === 'pg')) need(pgReady(), '真实数据库测试需要 PostgreSQL 15/16 和 PostGIS。一条命令装好：bash tools/setup_env.sh（或 apt install postgresql postgresql-16-postgis-3，或设置 NBQ_PGBIN）；暂时跳过：--only=static,schema,frontend,admin,regression');
 // pg 这个 npm 包：数据库测试要用，tests/e2e/*.mjs（浏览器测试组里的端到端）也要用。只选浏览器测试时以前不装，
 // 靠缓存碰巧有；tests/pg/package.json 一变（依赖升级）缓存失效，e2e 就报「Cannot find module 'pg'」（11-11 dependabot #93 暴露）。
 if (LIST.some(t => t.suite === 'pg' || t.cmd.some(x => /tests\/e2e\//.test(String(x))))) {
@@ -440,7 +460,7 @@ async function check(t) {
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, f))).digest('hex').slice(0, 16);
 const files = ['南伴球_PWA.html', '南伴球_Web.html', '南伴球_后台.html', 'schema.sql', 'sw.js', 'manifest.webmanifest'].filter(f => fs.existsSync(path.join(DIR, f)));
 const nFail = results.filter(r => !r.ok).length;
-const md = [`# 南伴球测试报告 · ${STAMP}`, '', `模式：${QUICK ? '快速' : '完整'}　结果：**${nFail ? nFail + ' 项失败' : '全部通过'}**（${results.length} 项）`, '',
+const md = [`# 南伴球测试报告 · ${STAMP}`, '', `模式：${QUICK ? '快速' : '完整'}${NODB.skipped.length ? `　跳过（本机无数据库，CI 跑）：${NODB.skipped.join('、')}` : ''}　结果：**${nFail ? nFail + ' 项失败' : '全部通过'}**（${results.length} 项）`, '',
   '## 被测文件', '', '| 文件 | sha256（前 16 位） |', '|---|---|', ...files.map(f => `| ${f} | \`${sha(f)}\` |`), '',
   '## 结果', '', '| 套件 | 测试 | 结果 | 用时 | 说明 |', '|---|---|---|---|---|',
   ...results.map(r => `| ${r.suite} | ${r.id} | ${r.ok ? '通过' : '**失败**'} | ${(r.ms / 1000).toFixed(0)}s | ${r.ok ? (r.note || r.summary.join(' · ').replace(/\|/g, '/')) : r.why.concat(r.fails.slice(0, 3)).join('；').replace(/\|/g, '/')} |`),
@@ -449,10 +469,9 @@ fs.writeFileSync(path.join(OUT, 'summary.md'), md + '\n');
 fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ stamp: STAMP, quick: QUICK, dir: DIR, files: Object.fromEntries(files.map(f => [f, sha(f)])), results }, null, 2));
 try { fs.writeFileSync(FAILED_FILE, JSON.stringify({ stamp: STAMP, ids: updateFailed(readFailed(), results) }, null, 2) + '\n') } catch { /* 名单写不了不影响测试结果 */ }
 if (!args.keep) fs.rmSync(WORK, { recursive: true, force: true });
-// 11-05：「相关测试全绿」的戳——pre-push 看它（.githooks/pre-push）。只有「--changed=<ref> 不带 --grep/--only、全部通过、工作区干净」才盖戳，内容 = 当时 HEAD 的树。
+// 11-05：「相关测试全绿」的戳——pre-push 和 pr_state.sh ready 看它（tests/lib/stamp.mjs）。只有 stampable 的跑法、全部通过、工作区干净才盖戳，内容 = 当时 HEAD 的树。
 try {
-  if (!nFail && args.changed && args.changed !== true && !args.grep && !args.only && !execFileSync('git', ['status', '--porcelain'], { cwd: DIR }).toString().trim())
-    fs.writeFileSync(path.join(DIR, '.git', 'nbq_changed_ok'), execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { cwd: DIR }).toString().trim() + '\n');
+  if (!nFail && stampable(args)) writeStamp(DIR);
 } catch (e) { /* 盖不了戳 = 推送时会要求重跑，不影响测试结果 */ }
 console.log(`\n${nFail ? '有 ' + nFail + ' 项失败' : '全部通过'} · 报告：${path.relative(process.cwd(), path.join(OUT, 'summary.md'))}`);
 process.exit(nFail ? 1 : 0);

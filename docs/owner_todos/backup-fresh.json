@@ -1,0 +1,1 @@
+{"seq":12,"id":"backup-fresh","title":"监控：正式库定时备份 26 小时内必须有一次定时（schedule）触发的成功；亮起 = 定时备份断了，先看 smoke.yml 的 backup 作业日志和 cron（17 1,13 / 47 7,19）","verify":{"kind":"job_ok","workflow":"smoke.yml","job":"backup","event":"schedule","maxHours":26},"who":"ai"}

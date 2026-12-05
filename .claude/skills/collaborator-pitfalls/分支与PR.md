@@ -14,10 +14,16 @@
 - **同改一个文件的 PR 要串行**：先合一个，另一个 `bash tools/sync_main.sh`；冲突手解时两边都留（`0070` / `side_real.js` 两个并列测试块、同一行的 `sz` / `lazy` 参数取并集）；推完 CI 重跑约 5 分钟，别在对话里等，`ci_wait.sh` 一次。
 - **草稿 PR 不跑 `tests`**：`pr_merge --check` 报「tests 还没有运行记录」多半是草稿；真机通过后才 `pr_state.sh <号> ready`。
 - **较大风险 PR 卡在真机时先缩范围**（11-25，#716/#723）：真机勾选只有所有者能勾，别替勾；能拆就把「接口 / 纯展示」和「登录账号」分开合（接口只加不改、成功页按钮样式 = 小修小补，自助合并）。产品上「同意约定」放在**第一次申请 / 发局**（意图时刻），不放注册页（注册已够长）。注册页里再开弹层（`UF_OPEN`）会顶掉填了一半的资料，要就地展开。`land_pr` 报 tests-fast 无记录，直接 `pr_merge.sh <号>` 会自动触发并等待。命令里别写裸 `cat > 文件`（卡在 stdin）。
-- **勾 PR 描述里的真机项**（所有者在对话里说「真机通过」后）：`gh api repos/SMG562/nanbanqiu/pulls/<号> --jq .body | sed 's/- \[ \] 前台改动：真机/- [x] 前台改动：真机/'` 写临时文件，再 `gh api -X PATCH … -F body=@文件`。
+- **勾 PR 描述里的真机项**（所有者在对话里说「真机通过」后）：`gh api repos/MoonIronStar/nanbanqiu/pulls/<号> --jq .body | sed 's/- \[ \] 前台改动：真机/- [x] 前台改动：真机/'` 写临时文件，再 `gh api -X PATCH … -F body=@文件`。
 - **本地单跑测试**：`node -r ./tests/lib/preload.js tests/frontend/side_real.js`（要 `./`，否则缺 `pg.settle`）；全量 `node tests/run_all.mjs --changed=origin/main` 超 10 分钟会转后台，等通知再推。**全量里偶发红先单跑**：`node tests/run_all.mjs --grep=<测试名>`（`--only` 是按套件名，写测试名会跑 0 项还报「全部通过」）；单跑过 + CI 绿 = 并发偶发，同一个测试第二次再出才开提案（#504：`e2e_admin_ops`、`sb_login` 各一次，没开）。
 - **行尾 `//` 注释会吞掉同一行后面的代码**：#504 里 `pg.on('pageerror')` 被吞，「全程没有页面报错」成空测试；写完用 `node --check` 之外，凡改「监听 / 断言」顺手把它故意弄坏一次看测试会不会红。
 - **交接说「未开 PR」不等于没开**：先 `list_pull_requests head=<分支>`（#504 其实已有草稿 #506）；PR 描述门禁：较大风险的 PR 必须有「刷新后还在」「换设备登录还在」两项，纯动效写「不涉及用户数据」并勾上，别硬造真机步骤。
 - **GitHub 工具别混用**：关 PR 用 `update_pull_request`，`issue_write update` 会覆盖**整个正文**（#504 误覆盖，靠正文右上角「Last edited by ▾」→ 最早一版找回；粘贴会带 `[+]` / `[/+]` diff 标记，要清掉）。动手前先 `get` 一次看它是 Issue 还是 PR；改正文前先把原文存到临时文件。
 - **动效 PR 必须出真实截图**：`overflow:hidden` 的 flex 子项被压扁、浅色主题下暖白不可见，计时和读代码都发现不了（见 `docs/design/列表入场编排.md` §七）。
 - **接到交接文档先对一遍 main 再动手**（11-21，#369 PR-D2）：交接写「PR-C 待做」其实早已合；写「删演示代码」实际牵连 App 演示模式、`PIC` 还渲染真照片；正式站开关默认值（如 `SB_PHOTO_POST`）是上线决定，没有所有者确认不替改——先在 Issue 开「提案」写默认方案，别空开分支。
+
+## 十四、叠在未合并 PR 上的本地分支（11-29，#900 → #905）
+- **别让它跟踪父分支**：从 `origin/<父分支>` 切出时用 `git checkout --no-track -b <名> origin/<父分支>`（已经跟踪了就 `git branch --unset-upstream <名>`），否则 `status` 报的是对父分支的领先 / 落后，`git pull` 会把父分支后续提交并进来。
+- **交接写死分叉点**：命令写成 `git rebase --onto origin/main <分叉提交号> <分支>`，父 PR 之后再加提交也照样成立；没推送就注明「唯一副本在哪台机器」。
+- **父 PR 复核改了写法，叠加分支的同类入口跟着查**：先补用例证实，红了再按同样写法改（#900 复核后链接入口改为先收弹层，推送入口待验）。
+- **做闸门 / 钩子（12-05 #1037）**：① worktree 里 `.git` 是文件，git 目录用 `git rev-parse --git-dir`；② macOS bash 3.2 + UTF-8 下 `$变量` 紧挨中文要写 `${变量}`；③ 钩子里的告警要有“假命令只认正确参数”的单测（`gh api"…` 少空格，提醒两周多从未生效）；④ 要求“本地全绿”前先在各人电脑上实跑一遍：Mac 缺 PostgreSQL 时 `frontend/e2e_*` 必红，盖不了戳。

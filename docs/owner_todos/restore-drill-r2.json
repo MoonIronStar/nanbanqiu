@@ -1,0 +1,1 @@
+{"seq":13,"id":"restore-drill-r2","title":"恢复演练：下载 R2 最新 .nbqb，用 backup.mjs restore 恢复到本机，记进 docs/演练记录.md（NBQ_BACKUP_KEY 只有所有者有）","needs":["pr-587-merged"]}

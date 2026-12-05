@@ -14,13 +14,15 @@ const V1 = '11111111-1111-4111-8111-111111111111', ME = 'aaaaaaaa-aaaa-4aaa-8aaa
 const USER = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date(Date.now() - 864e5).toISOString(), gender: 'f', club_ids: [], pact_accepted_at: new Date().toISOString() };
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+  const _nc = b.newContext.bind(b); b.newContext = async o => { const c = await _nc(o); await c.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '0'); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }); return c };   // 本文件测的是旧引导（开关关）：2026-11-27 起正式站默认开，要显式写 0
   const open = async (ua, url, S = {}) => { const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: ua }), pg = await ctx.newPage(), errs = [], api = []; pg.on('pageerror', e => errs.push(e.message));
-    if (S.init) await ctx.addInitScript(S.init, S.initArg);
+    if (S.init) await (S.initRaw ? ctx.addInitScript(S.init) : ctx.addInitScript(S.init, S.initArg));
     S = Object.assign({ handoff: 200, redeem: 200, manifest: 200, n: 0, revoked: 0, check: true, checks: 0, code: CODE }, S);
-    await pg.route('https://nanbanqiu.app/**', r => { const u = new URL(r.request().url()), m = r.request().method(), p = u.pathname; if (!p.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, F)) });
+    await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()), m = r.request().method(), p = u.pathname; if (!p.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, F)) });
       api.push(m + ' ' + p + u.search + (r.request().headers()['authorization'] ? ' [' + r.request().headers()['authorization'].slice(7) + ']' : '')); const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
       if (p === '/api/venues') return J(200, { venues: [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', suburb: 'Malvern', surfaces: ['hard'], courts: 4, lights: true, indoor: false, booking_url: null, lat: -37.86, lng: 145.03 }] });
       if (p === '/api/me/register') { S.reg = 1; return J(200, { ok: true }) }
+      if (p === '/api/me' && S.meDelay) await new Promise(d => setTimeout(d, S.meDelay));   // 慢网：读「我」要等一会儿（⑪）
       if (p === '/api/me') return J(200, S.newUser && !S.reg ? { registered: false } : { registered: true, user: USER });
       if (p === '/api/games') return J(200, { games: [] }); if (p === '/api/games/mine') return J(200, { games: [], participants: [], profiles: {} }); if (p === '/api/invites') return J(200, { invites: [], profiles: {} });
       if (p === '/api/session/handoff') { S.n++; return S.handoff === 200 ? J(200, { code: S.code, expires_at: new Date(Date.now() + 864e5).toISOString() }) : J(404, { error: 'handoff_unavailable' }) }
@@ -80,7 +82,7 @@ const USER = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr:
   // ①c 新号码：填完资料后也一样，刷新一次再进入（用户的真机：新账号填资料后添加到桌面，打开还是没登录）
   { const rec = () => { try { sessionStorage.setItem('__ld', String((+sessionStorage.getItem('__ld') || 0) + 1)); document.addEventListener('DOMContentLoaded', () => { try { const l = document.querySelector('link[rel="manifest"]'); sessionStorage.setItem('__mf' + sessionStorage.getItem('__ld'), l ? l.getAttribute('href') : 'none') } catch (_) { } }) } catch (_) { } };
     s = await open(IOS, 'https://nanbanqiu.app/', { init: rec, newUser: true });
-    await s.pg.evaluate(() => go('me')); await s.login(); await s.pg.waitForFunction(() => typeof NP !== 'undefined' && !!document.querySelector('[data-a="npDone"]'), null, { timeout: 10000 }).catch(() => { });
+    await s.pg.evaluate(() => go('me')); await s.login(); await s.pg.waitForFunction(() => typeof NP !== 'undefined' && !!(document.querySelector('[data-a="npDone"]') || document.querySelector('#nbqflow #npName')), null, { timeout: 10000 }).catch(() => { });
     await s.pg.evaluate(() => nbqNpDone('Sam'));
     await s.pg.waitForFunction(() => sessionStorage.getItem('__ld') === '2' && typeof ME !== 'undefined' && !!ME, null, { timeout: 15000 }).catch(() => { }); await s.pg.settle(1200);
     const st = await s.pg.evaluate(() => ({ ld: sessionStorage.getItem('__ld'), m2: sessionStorage.getItem('__mf2'), tab: UI.tab, me: !!ME, toast: (document.querySelector('#toast') || {}).innerText || '' }));
@@ -92,7 +94,7 @@ const USER = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr:
   { const rec = () => { try { sessionStorage.setItem('__ld', String((+sessionStorage.getItem('__ld') || 0) + 1)) } catch (_) { } };
     // 新号码：常去球场没存成（mock 里 /api/me/clubs 回 404）→ 不刷新，提示留在屏幕上
     s = await open(IOS, 'https://nanbanqiu.app/', { init: rec, newUser: true });
-    await s.pg.evaluate(() => go('me')); await s.login(); await s.pg.waitForFunction(() => typeof NP !== 'undefined' && !!document.querySelector('[data-a="npDone"]'), null, { timeout: 10000 }).catch(() => { });
+    await s.pg.evaluate(() => go('me')); await s.login(); await s.pg.waitForFunction(() => typeof NP !== 'undefined' && !!(document.querySelector('[data-a="npDone"]') || document.querySelector('#nbqflow #npName')), null, { timeout: 10000 }).catch(() => { });
     await s.pg.evaluate(v => { NP.clubs = [v]; nbqNpDone('Sam') }, V1); await s.pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 15000 }).catch(() => { }); await s.pg.settle(1500);
     T('①d 常去球场没存成：不刷新（提示不被吞掉），已登录', await s.pg.evaluate(() => sessionStorage.getItem('__ld') === '1' && !!ME), await s.pg.evaluate(() => sessionStorage.getItem('__ld')));
     T('①d 没有页面报错', !s.errs.length, s.errs); await s.ctx.close();
@@ -100,7 +102,7 @@ const USER = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr:
     s = await open(IOS, 'https://nanbanqiu.app/', { init: rec }); await s.login();
     await s.pg.waitForFunction(() => /\/api\/manifest\?h=/.test(document.querySelector('link[rel="manifest"]').getAttribute('href')), null, { timeout: 8000 }).catch(() => { });
     await s.pg.reload(); await s.pg.waitForFunction(() => typeof nbqApply === 'function' && !!ME, null, { timeout: 10000 }).catch(() => { }); await s.pg.settle(800);
-    const arm = () => s.pg.evaluate(() => { sessionStorage.removeItem('nbq_ho_rl'); HO_READY = true; HO_CLEARED = false; hoLink('N'.repeat(43)); AUTH.next = null; document.querySelectorAll('.cxsheet,#__in').forEach(e => e.remove()); if (document.activeElement) document.activeElement.blur() });
+    const arm = () => s.pg.evaluate(() => { closeSheet(); sessionStorage.removeItem('nbq_ho_rl'); HO_READY = true; HO_CLEARED = false; hoLink('N'.repeat(43)); AUTH.next = null; document.querySelectorAll('.cxsheet,#__in').forEach(e => e.remove()); if (document.activeElement) document.activeElement.blur() });
     const ld0 = await s.pg.evaluate(() => sessionStorage.getItem('__ld'));
     await arm(); T('①d 前提：加载时带码、现在换了新码', await s.pg.evaluate(() => /^\/api\/manifest\?h=/.test(HO_AT_LOAD) && hoHref() !== HO_AT_LOAD));
     await s.pg.evaluate(() => { AUTH.next = () => { } });
@@ -164,7 +166,7 @@ const USER = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr:
   { const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: IOS }), pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message)); let apiDone = 0, mode = 'ok';
     await ctx.addInitScript(([code, m]) => { try { if (m !== 'nosession') localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT', refresh_token: 'SBRT', expires_at: Math.floor(Date.now() / 1000) + 3000, uid: 'sb-1', phone: '61412345678' }));
       localStorage.setItem('nbq_ho', JSON.stringify({ code, exp: Date.now() + (m === 'expired' ? 60e3 : 20 * 3600e3), uid: 'x' })) } catch (_) { } }, [CODE, 'ok']);
-    await pg.route('https://nanbanqiu.app/**', r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, F)) }); /* 接口一律挂住：证明不靠网络 */ });
+    await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, F)) }); /* 接口一律挂住：证明不靠网络 */ });
     await pg.route(u => !/^https:\/\/nanbanqiu\.app\//.test(u.toString()), r => r.abort());
     await pg.goto('https://nanbanqiu.app/', { waitUntil: 'domcontentloaded' });
     const href = await pg.evaluate(() => document.querySelector('link[rel="manifest"]').getAttribute('href'));
@@ -175,7 +177,7 @@ const USER = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr:
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: IOS }), pg = await ctx.newPage();
     await ctx.addInitScript(([code, m]) => { try { if (m !== 'nosession') localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT', refresh_token: 'SBRT', expires_at: Math.floor(Date.now() / 1000) + 3000, uid: 'sb-1', phone: '61412345678' }));
       localStorage.setItem('nbq_ho', JSON.stringify({ code, exp: Date.now() + (m === 'expired' ? 60e3 : 20 * 3600e3), uid: 'x' })) } catch (_) { } }, [CODE, m]);
-    await pg.route('https://nanbanqiu.app/**', r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, F)) }) });
+    await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, F)) }) });
     await pg.route(u => !/^https:\/\/nanbanqiu\.app\//.test(u.toString()), r => r.abort());
     await pg.goto('https://nanbanqiu.app/', { waitUntil: 'domcontentloaded' });
     T(`⑦ ${why}：不提前换，安装配置原样`, await pg.evaluate(() => document.querySelector('link[rel="manifest"]').getAttribute('href')) === '/manifest.webmanifest'); await ctx.close(); }
@@ -237,6 +239,38 @@ const USER = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr:
     T(`⑨ ${why}：加载期间 manifest 的 link 没被改写过`, Array.isArray(r.mut) && r.mut.length === 0, r);
     T(`⑨ ${why}：页面只有一个 manifest link，它出现时就是最终值`, !!r.mf && r.mf.n === 1 && r.mf.href === want, r);
     await s.ctx.close() }
+
+  // ⑪ 登录后乱跳（11-29 用户反馈）：自己发起的整页刷新，以前先画未登录首页、读完数据才切回原标签页，中途换了页还会被拉回去。
+  //   查整个过程（每次加载每 30ms 记一次），不只查最后停在哪：刷新后第一眼就是原标签页且已登录、不弹位置授权；中途换页不被拉回；静默刷新不丢标签页
+  { const seq = () => { const n = (+sessionStorage.getItem('__ld') || 0) + 1; sessionStorage.setItem('__ld', String(n)); let last = '';
+      setInterval(() => { try { const t = UI.tab + '|' + (ME ? 1 : 0) + '|' + (/使用你的位置/.test((document.querySelector('#sheet.show') || {}).textContent || '') ? 1 : 0); if (t !== last) { last = t; const a = JSON.parse(sessionStorage.getItem('__seq' + n) || '[]'); a.push(t); sessionStorage.setItem('__seq' + n, JSON.stringify(a)) } } catch (_) { } }, 30) };
+    const seqOf = n => s.pg.evaluate(k => JSON.parse(sessionStorage.getItem('__seq' + k) || '[]'), n);
+    const fresh = () => s.pg.until(() => s.pg.evaluate(() => sessionStorage.getItem('__ld') === '2' && typeof ME !== 'undefined' && !!ME && !NBQ_STALE).catch(() => false), 20000);
+    s = await open(IOS, 'https://nanbanqiu.app/', { init: seq });
+    await s.pg.evaluate(() => go('me')); s.S.meDelay = 1200; await s.login(); await fresh(); await s.pg.settle(800);
+    let q = await seqOf(2);
+    T('⑪ 登录刷新后：从第一眼起就是「我的」、已登录、没有位置授权弹层', q.length > 0 && q.every(x => x === 'me|1|0'), q);
+    await s.pg.reload(); await s.pg.settle(800);
+    T('⑪ 标记只用一次：再打开照常从首页开始', await s.pg.evaluate(() => UI.tab) === 'disc'); await s.ctx.close();
+
+    s = await open(IOS, 'https://nanbanqiu.app/', { init: seq });
+    await s.pg.evaluate(() => go('me')); s.S.meDelay = 3000;
+    const doing = s.login();
+    await s.pg.until(() => s.pg.evaluate(() => sessionStorage.getItem('__ld') === '2' && typeof UI !== 'undefined' && typeof nbqApply === 'function').catch(() => false), 20000);
+    await s.pg.evaluate(() => document.querySelector('#tabbar [data-tab="mine"]').click()); await doing; await fresh(); await s.pg.settle(800);
+    T('⑪ 刷新后数据回来前换到「我的球局」：不被拉回', await s.pg.evaluate(() => UI.tab) === 'mine', await seqOf(2)); await s.ctx.close();
+
+    const stale = ([code]) => { try { if (sessionStorage.getItem('__seeded')) return; sessionStorage.setItem('__seeded', '1'); localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT', refresh_token: 'SBRT', expires_at: Math.floor(Date.now() / 1000) + 3000, uid: 'sb-1', phone: '61412345678' })); localStorage.setItem('nbq_ho', JSON.stringify({ code, exp: Date.now() + 20 * 3600e3, uid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' })) } catch (_) { } };
+    s = await open(IOS, 'https://nanbanqiu.app/', { init: `(${seq})();(${stale})(${JSON.stringify([CODE])})`, initRaw: true, check: false, code: 'N'.repeat(43), meDelay: 1500 });
+    await s.pg.evaluate(() => document.querySelector('#tabbar [data-tab="mine"]').click()); await fresh(); await s.pg.settle(800);
+    q = await seqOf(2);
+    T('⑪ 交接码作废的静默刷新：停在原来的「我的球局」，不扔回首页、不弹位置授权', q.length > 0 && q.every(x => x === 'mine|1|0'), q);
+
+    // 场边页的脚本在启动之后才载入：回到这一页也要能打开
+    await s.pg.evaluate(() => sessionStorage.setItem('nbq_ho_back', JSON.stringify({ at: Date.now(), tab: 'side', msg: '' }))); await s.pg.reload(); await s.pg.settle(1500);
+    T('⑪ 回到场边页：打开了、没报错', await s.pg.evaluate(() => UI.tab === 'side' && !document.querySelector('#scr-side').hidden && !!document.querySelector('#sbHost').shadowRoot) && !s.errs.length, s.errs);
+    await s.pg.evaluate(() => sessionStorage.setItem('nbq_ho_back', JSON.stringify({ at: Date.now() - 12e4, tab: 'me', msg: '' }))); await s.pg.reload(); await s.pg.settle(800);
+    T('⑪ 过期的标记：不影响启动', await s.pg.evaluate(() => UI.tab) === 'disc'); await s.ctx.close() }
 
   await b.close();
   console.log(`handoff: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

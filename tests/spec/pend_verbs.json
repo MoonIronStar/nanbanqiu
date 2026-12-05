@@ -1,0 +1,549 @@
+{
+ "_说明": "写入反馈登记表（N2a，Issue #951，ADR 0024）。writes = 每个 nbqWrite 调用的决定（动词 / 模式 / 批次）；direct = 绕开 nbqWrite 直接写接口的入口（silent 遥测与已读标记 / own-state 自带进行中状态 / migrate 应迁到 nbqWrite）；texts = 模块外手写的「xx中…」文案（只许减）。守卫 tests/unit/nbq_pend_guard.mjs 要求与代码一一对应：新增入口先在这里写明决定；接入动词后把 wave 改 done；迁走 / 删掉后删条目并把 max 减 1。取 ctx：node tests/unit/nbq_pend_guard.mjs --list。mode 默认 pending（先收键盘、弹层显示进行中，D9）；optimistic 要所有者逐动词点头并写 ownerOk:true，目前 0 条。",
+ "vocab": [
+  "加入中…",
+  "发布中…",
+  "发送中…",
+  "退出中…",
+  "取消中…",
+  "处理中…",
+  "保存中…",
+  "设置中…",
+  "删除中…",
+  "添加中…"
+ ],
+ "modes": [
+  "pending",
+  "sync",
+  "optimistic"
+ ],
+ "max": {
+  "writes": 26,
+  "direct": 28,
+  "texts": 10
+ },
+ "writes": [
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "per'}; const nbqPatchMe=(key,body)=>nbqWrite(",
+   "name": "nbqPatchMe",
+   "key": "'me'+key",
+   "verb": "保存中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "资料类修改的统一入口（昵称 / 微信号 / 性别 / 邀约限制 / 邮箱 / 印章…）：包装函数接一次，全部受益；接入时要让包装函数透传 opt",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "bs=async ids=>nbqNoCustom(ids)?null:nbqWrite(",
+   "name": "nbqSetClubs",
+   "key": "'clubs'",
+   "verb": "保存中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": ")); const nbqApplyReq=(id,msg,eta)=>nbqWrite(",
+   "name": "nbqApplyReq",
+   "key": "'apply'+id",
+   "verb": "发送中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "申请加入：发出申请等房主决定",
+   "wave": "done"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "nbqSay('apply')); const nbqJoin=id=>nbqWrite(",
+   "name": "nbqJoin",
+   "key": "'join'+id",
+   "verb": "加入中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "直接加入",
+   "wave": "done"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "nbqSay('join')); const nbqLeave=id=>nbqWrite(",
+   "name": "nbqLeave",
+   "key": "'leave'+id",
+   "verb": "退出中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "",
+   "wave": "done"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "qSay('leave')); const nbqCancel=id=>nbqWrite(",
+   "name": "nbqCancel",
+   "key": "'cancel'+id",
+   "verb": "取消中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "房主取消球局",
+   "wave": "done"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "ncel')); const nbqApprove=(id,uid)=>nbqWrite(",
+   "name": "nbqApprove",
+   "key": "'dec'+id+uid",
+   "verb": "处理中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "房主同意申请（与 nbqDecline 共用 key，二选一不并发）",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "st nbqDecline=(id,uid,reason,note)=>nbqWrite(",
+   "name": "nbqDecline",
+   "key": "'dec'+id+uid",
+   "verb": "处理中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "房主婉拒",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "oCustom([body&&body.venue_id])?null:nbqWrite(",
+   "name": "nbqEdit",
+   "key": "'edit'+id",
+   "verb": "保存中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "改局",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "/'+id,body)); const nbqPostpone=id=>nbqWrite(",
+   "name": "nbqPostpone",
+   "key": "'postpone'+id",
+   "verb": "处理中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "tpone')); const nbqAck=(id,choice)=>nbqWrite(",
+   "name": "nbqAck",
+   "key": "'ack'+id",
+   "verb": "处理中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "确认 / 回应",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "const d=await nbqWrite(",
+   "name": "create",
+   "key": "'create'",
+   "verb": "发布中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "发布球局（#1003 已接入）：进行中的字在保存反馈胶囊里，按钮上不写字（所有者 12-02 定）",
+   "wave": "done"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "teSend(f,doneHTML){ const d=await nbqWrite(",
+   "name": "invsend",
+   "key": "'invsend'+f.to",
+   "verb": "发送中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "邀约发出",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "nbqInviteAccept(i){ const d=await nbqWrite(",
+   "name": "invacc",
+   "key": "'invacc'+i.id",
+   "verb": "处理中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "InviteCounter(i,f){ const d=await nbqWrite(",
+   "name": "invctr",
+   "key": "'invctr'+i.id",
+   "verb": "发送中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "邀约还价",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "ecline(i,why,note){ const d=await nbqWrite(",
+   "name": "invno",
+   "key": "'invno'+i.id",
+   "verb": "处理中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "===ME.id?'counter':'invite',d=await nbqWrite(",
+   "name": "invwd",
+   "key": "'invwd'+i.id",
+   "verb": "取消中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "撤回邀约",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "const nbqRecap=(gid,body,key)=>nbqWrite(",
+   "name": "rc",
+   "key": "'rc'+(key||gid)",
+   "verb": "保存中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "赛后记录",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "nbqNoshow(gid,uid,on){const d=await nbqWrite(",
+   "name": "ns",
+   "key": "'ns'+gid+uid",
+   "verb": "处理中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "标记未到",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "howAppeal(gid,reason){const d=await nbqWrite(",
+   "name": "nsa",
+   "key": "'nsa'+gid",
+   "verb": "发送中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "未到申诉",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "ion nbqPrefSet(uid,v){const d=await nbqWrite(",
+   "name": "pref",
+   "key": "'pref'+uid",
+   "verb": "设置中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "对某人的偏好",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "tion nbqBlock(uid,on){const d=await nbqWrite(",
+   "name": "blk",
+   "key": "'blk'+uid",
+   "verb": "处理中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "拉黑 / 取消拉黑",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0498-我的球拍.js",
+   "ctx": "try{ if(nbqOn()){const d=await nbqWrite(",
+   "name": "rackets",
+   "key": "'rackets'",
+   "verb": "保存中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "已接入（#975）：按动作传 添加中 / 保存中 / 设置中 / 删除中（0498 的 st 映射，动词字面量在 texts 里登记，N2c 抽成公共动词表）",
+   "wave": "done"
+  },
+  {
+   "file": "src/shared/script/0499-我的UTR.js",
+   "ctx": "et x; if(nbqOn()){const d=await nbqWrite(",
+   "name": "utr",
+   "key": "'utr'",
+   "verb": "保存中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0500-球友.js",
+   "ctx": "示模式里不能加球友');return} const d=await nbqWrite(",
+   "name": "bd",
+   "key": "'bd:'+id",
+   "verb": "处理中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "球友申请：同意 / 婉拒",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0500-球友.js",
+   "ctx": "c function bdDel(uid){const d=await nbqWrite(",
+   "name": "bddel",
+   "key": "'bddel:'+uid",
+   "verb": "删除中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "",
+   "wave": "N2c"
+  }
+ ],
+ "direct": [
+  {
+   "file": "src/pwa/script/0263-添加到桌面_入口接线.js",
+   "ctx": "peof NBQ_NET!=='undefined'&&NBQ_NET)NBQ_NET.post(",
+   "kind": "silent",
+   "why": "a2hs 引导的埋点（用户无感）"
+  },
+  {
+   "file": "src/pwa/script/0263-添加到桌面_入口接线.js",
+   "ctx": "peof NBQ_NET!=='undefined'&&NBQ_NET?NBQ_NET.post(",
+   "kind": "silent",
+   "why": "添加到桌面引导的埋点 / 关闭记录的通用出口（用户无感）"
+  },
+  {
+   "file": "src/shared/script/0390-通知_v2.js",
+   "ctx": "eof NBQ_NET!=='undefined'&&NBQ_NET){NBQ_NET.post(",
+   "kind": "migrate",
+   "why": "用户点「我同意」后等服务器，现在没有任何反馈",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "nbqBadgeClaim(codes){const r=await NBQ_NET.post(",
+   "kind": "silent",
+   "why": "后台领取徽章，没有用户在等"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "on nbqBadgeSeen(code){const r=await NBQ_NET.post(",
+   "kind": "silent",
+   "why": "角标「已看」标记"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "const reg=await nbqRetryOnce(()=>NBQ_NET.post(",
+   "kind": "own-state",
+   "why": "注册流程：NbqFlow.busy('处理中…') / 按钮禁用，自带忙态（0495 里 nbqRegister）"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "ubs&&NP.clubs.length){const c=await NBQ_NET.put(",
+   "kind": "own-state",
+   "why": "注册流程内的 Club 写入，同一个忙态"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "'f'||NP.gender==='m'){const g=await NBQ_NET.patch(",
+   "kind": "own-state",
+   "why": "注册流程内的性别写入，同一个忙态"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "=setTimeout(async()=>{const r=await NBQ_NET.patch(",
+   "kind": "silent",
+   "why": "球员卡 / 头像换色：连点合并成一次、500ms 防抖的自动保存，失败走「没保存上」toast"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "{for(const u of uids){const r=await NBQ_NET.post(",
+   "kind": "migrate",
+   "why": "点赞 / 致谢：用户可见写入，现在没有进行中反馈",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "BQ_BUSY.add(k); try{const r=await NBQ_NET.post(",
+   "kind": "migrate",
+   "why": "举报：已有 NBQ_BUSY 连点保护，但没有进行中反馈",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "Reset(w); if(t.tmp){const r=await NBQ_NET.post(",
+   "kind": "own-state",
+   "why": "聊天新建会话：聊天自带发送态"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "))||lateBusy(w)){cxSync();return} NBQ_NET.post(",
+   "kind": "silent",
+   "why": "会话「已读」标记"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "try{const r=await NBQ_NET.post(",
+   "kind": "own-state",
+   "why": "聊天发送：幂等键 + 自带发送态 / 失败条（画布里的静默名单）"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": ";if(!cxOn(t.id)){cxSync();return} NBQ_NET.post(",
+   "kind": "silent",
+   "why": "会话「已读」标记"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "nst part=ids.slice(i,i+200),r=await NBQ_NET.post(",
+   "kind": "silent",
+   "why": "通知「已读」标记（分批）"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "='api';const j=sub.toJSON(),r=await NBQ_NET.post(",
+   "kind": "own-state",
+   "why": "推送订阅：推送引导自带步骤文案与状态"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "nt:null}}catch(_){} const r=await NBQ_NET.post(",
+   "kind": "silent",
+   "why": "推送诊断（画布里的静默名单）"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "else{nbqPushShut();NBQ_NET.post(",
+   "kind": "silent",
+   "why": "会话「已读」标记"
+  },
+  {
+   "file": "src/shared/script/0496-推送引导.js",
+   "ctx": "NBQ_NET!=='undefined'&&NBQ_NET&&ME)NBQ_NET.post(",
+   "kind": "silent",
+   "why": "登录交接收尾（fire-and-forget）"
+  },
+  {
+   "file": "src/shared/script/0496-推送引导.js",
+   "ctx": "if(good&&!HO_CHECKED){const k=await NBQ_NET.post(",
+   "kind": "own-state",
+   "why": "登录交接校验：HO_BUSY 防重入，流程自己控制按钮"
+  },
+  {
+   "file": "src/shared/script/0496-推送引导.js",
+   "ctx": "alse;HO_BUSY=true;let r;try{r=await NBQ_NET.post(",
+   "kind": "own-state",
+   "why": "登录交接发起：HO_BUSY 防重入，流程自己控制按钮"
+  },
+  {
+   "file": "src/shared/script/0500-球友.js",
+   "ctx": "';BD_BUSY=true; try{const r=await NBQ_NET.post(",
+   "kind": "migrate",
+   "why": "球友申请：用户可见写入，BD_BUSY 只防连点，没有进行中反馈",
+   "wave": "N2c"
+  },
+  {
+   "file": "src/shared/side/0068-照片管线.js",
+   "ctx": "name,v,blob,signal)=>{const r=await net.putRaw(",
+   "kind": "own-state",
+   "why": "场边照片队列：自带重试与进度（ADR 0021 §4：场边自成体系，只对齐口径）"
+  },
+  {
+   "file": "src/shared/side/0070-一个_App_实例.js",
+   "ctx": "lNet();if(!net)return;const r=await net.post(",
+   "kind": "own-state",
+   "why": "场边包：自带乐观更新 + 撤销（rlSafe）"
+  },
+  {
+   "file": "src/shared/side/0070-一个_App_实例.js",
+   "ctx": "one.add(String(x.id));const r=await net.del(",
+   "kind": "own-state",
+   "why": "场边包：删除自带乐观 + 撤销"
+  },
+  {
+   "file": "src/shared/side/0070-一个_App_实例.js",
+   "ctx": "ost',k=NBQ_IDEM.key(slot,b),r=await net.post(",
+   "kind": "own-state",
+   "why": "场边包：发帖自带幂等队列与失败重试（realSend）"
+  },
+  {
+   "file": "src/shared/side/0070-一个_App_实例.js",
+   "ctx": "x.id,k=NBQ_IDEM.key(slot,b),r=await net.post(",
+   "kind": "own-state",
+   "why": "场边包：回复自带幂等队列与失败重试（sendReply）"
+  }
+ ],
+ "texts": [
+  {
+   "file": "src/pwa/script/0261-NbqFlow.js",
+   "ctx": "rHTML;c.innerHTML=txt||'处理中…",
+   "why": "NbqFlow 整页流程自己的忙态默认文案（组件契约，ADR 0021）",
+   "plan": "保留；统一反馈时评估是否改成走 nbqPend"
+  },
+  {
+   "file": "src/shared/script/0180-固定球局_双打缺几人_常一起打_女生局_新手友好.js",
+   "ctx": "\"vp-t\"><b>${f.locating?'定位中…",
+   "why": "定位中…：读取类，不是写入",
+   "plan": "保留；NbqPend PR3（读取反馈）再评估"
+  },
+  {
+   "file": "src/shared/script/0465-分享浮层.js",
+   "ctx": "go.innerHTML=wait?'生成中…",
+   "why": "分享图本地生成中…：不是写服务器",
+   "plan": "保留"
+  },
+  {
+   "file": "src/shared/script/0465-分享浮层.js",
+   "ctx": "sabled aria-busy=\"true\">生成中…",
+   "why": "分享图生成按钮的静态 busy 态",
+   "plan": "保留"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "f(fl)NbqFlow.busy(true,'处理中…",
+   "why": "注册流程的 NbqFlow.busy 文案，同上第一条",
+   "plan": "保留；同 NbqFlow"
+  },
+  {
+   "file": "src/shared/script/0498-我的球拍.js",
+   "ctx": "const st=({add:'添加中…",
+   "why": "球拍动词映射 add：传给 nbqPend 的动词字面量",
+   "plan": "N2c：抽成公共动词表（vocab 对应的代码常量），删掉手写"
+  },
+  {
+   "file": "src/shared/script/0498-我的球拍.js",
+   "ctx": "t st=({add:'添加中…',swap:'保存中…",
+   "why": "球拍动词映射 swap",
+   "plan": "N2c 同上"
+  },
+  {
+   "file": "src/shared/script/0498-我的球拍.js",
+   "ctx": "添加中…',swap:'保存中…',main:'设置中…",
+   "why": "球拍动词映射 main",
+   "plan": "N2c 同上"
+  },
+  {
+   "file": "src/shared/script/0498-我的球拍.js",
+   "ctx": "中…',main:'设置中…',remove:'删除中…",
+   "why": "球拍动词映射 remove",
+   "plan": "N2c 同上"
+  },
+  {
+   "file": "src/shared/script/0498-我的球拍.js",
+   "ctx": "除中…'})[ev&&ev.action]||'保存中…",
+   "why": "球拍动词映射的默认值",
+   "plan": "N2c 同上"
+  }
+ ]
+}

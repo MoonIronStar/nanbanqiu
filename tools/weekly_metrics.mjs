@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 每周研发指标（11-07）：DORA 四项 + CI 分钟 + 不稳定信号 + 并行 PR，用数字盯效率和质量，不靠感觉。
-//   node tools/weekly_metrics.mjs [--days=7]        要 GH_TOKEN（或 GITHUB_TOKEN）、GITHUB_REPOSITORY（默认 SMG562/nanbanqiu）
+//   node tools/weekly_metrics.mjs [--days=7]        要 GH_TOKEN（或 GITHUB_TOKEN）、GITHUB_REPOSITORY（默认取 tools/lib/repo.mjs）
 //   node tools/weekly_metrics.mjs --from=<json>     离线：{ runs, pulls, now } （测试用）
 // 输出 Markdown；在 Actions 里同时写进 $GITHUB_STEP_SUMMARY。时长按运行的开始→结束算（≈计费分钟，多任务并行时偏小）。
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+import { REPO } from './lib/repo.mjs';
 
 const H = 3600e3, mins = r => Math.max(0, (Date.parse(r.updated_at) - Date.parse(r.run_started_at || r.created_at)) / 60e3);
 const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 };
@@ -30,7 +31,7 @@ export function compute({ runs, pulls, now, days = 7, commits, drillText }) {
   const by = {}; for (const p of merged) if (p.user?.login && p.user.type !== 'Bot' && !/\[bot\]$/.test(p.user.login)) (by[p.user.login] ??= []).push((Date.parse(p.merged_at) - Date.parse(p.created_at)) / H);
   const leadBy = Object.entries(by).map(([u, a]) => ({ u, n: a.length, med: median(a), p90: pct(a, 0.9) })).sort((a, b) => b.n - a.n);
   const mergeMain = commits ? { n: commits.filter(c => isMergeMain(c.commit?.message ?? c.message)).length, all: commits.length } : null;
-  // 变更失败率 / 恢复时间：看 smoke（推 main 后核对线上 + 每 6 小时）
+  // 变更失败率 / 恢复时间：看 smoke（推 main 后核对线上 + 每 12 小时）
   const smoke = runs.filter(r => wf(r) === 'smoke' && r.status === 'completed' && ['success', 'failure'].includes(r.conclusion)).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
   const smokePush = smoke.filter(r => r.event === 'push');
   const cfr = smokePush.length ? smokePush.filter(r => r.conclusion === 'failure').length / smokePush.length : null;
@@ -114,7 +115,7 @@ if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.rea
     const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
     if (!token) { console.error('要 GH_TOKEN / GITHUB_TOKEN（或用 --from=<json> 离线跑）'); process.exit(2) }
     const now = new Date().toISOString();
-    data = { ...(await fetchAll(process.env.GITHUB_REPOSITORY || 'SMG562/nanbanqiu', token, days, now)), now };
+    data = { ...(await fetchAll(REPO, token, days, now)), now };
   }
   let drillText = null; try { drillText = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', '演练记录.md'), 'utf8') } catch {}
   if (process.argv.includes('--drill')) {   // 给 handoff_check --brief 用：只在超期时打一行，离线、不要 token

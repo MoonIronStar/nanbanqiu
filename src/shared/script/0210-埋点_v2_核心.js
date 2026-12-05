@@ -9,7 +9,10 @@ const AN={q:[],sent:0,pre:[],ready:false,sid:null,last:0,ctx:'list',pv:null,over
 // 分享出去的链接都带上来源：?s=渠道&f=分享人编号 —— 站外回流能精确算到「哪种分享、谁分享的」
 // 渠道：link 复制链接 / text 复制文案 / sys 系统分享 / xhs 小红书 / moments 朋友圈 / qr 图片上的二维码 / webqr 电脑端扫码
 // 分享 / 二维码链接写的是正式域名；分支预览站（测试库）上换成当前站点，扫码才留在预览站、不跳到正式站（#208）。正式站、预览站根、本地都不变。
-function nbqLinkFor(url,host){return typeof nbqEnvOf==='function'&&nbqEnvOf(host)==='staging'?String(url).replace(/^https:\/\/nanbanqiu\.app(?=[/?#]|$)/,'https://'+host):url}
+// 域名单一来源（见 server/site_route.mjs CANONICAL_HOST）：对外发出去的链接，正式站（apex / www 打开都一样）一律用标准域名，分支预览站用当前站点；
+//   别的（本地、预览站根、伪造域名）原样。注释不能放在函数同一行（tests/unit/share_host 按行截取）
+const NBQ_CANON='https://www.nanbanqiu.app';
+function nbqLinkFor(url,host){const e=typeof nbqEnvOf==='function'?nbqEnvOf(host):'',o=e==='staging'?'https://'+host:e==='prod'?NBQ_CANON:null;return o?String(url).replace(/^https:\/\/(?:www\.)?nanbanqiu\.app(?=[/?#]|$)/,o):url}
 function shareURL(url,ch){url=nbqLinkFor(url,typeof location!=='undefined'?location.hostname:'');if(!ch)return url;let q='s='+ch;try{if(typeof ME!=='undefined'&&ME&&ME.no!=null)q+='&f='+(typeof fmtNo==='function'?fmtNo(ME.no):ME.no)}catch(e){}return url+(url.includes('?')?'&':'?')+q}
 // 进入方式：推送（?n=&k=）· 站外分享（带 s=）· 外部来源 · 直接（输入网址 / 收藏 / 主屏幕）
 AN.entry=AN.qp.n||AN.qp.k?'push':AN.qp.s?'share':(document.referrer&&!/nanbanqiu\.com/.test(document.referrer))?'external':'direct';

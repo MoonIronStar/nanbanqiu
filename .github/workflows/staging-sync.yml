@@ -24,6 +24,7 @@ jobs:
         with:
           sparse-checkout: |
             tools/staging_sync.mjs
+            tools/lib/repo.mjs
           sparse-checkout-cone-mode: false
       - name: staging 快进到 main 并核对测试站
         env: { GH_TOKEN: '${{ github.token }}' }

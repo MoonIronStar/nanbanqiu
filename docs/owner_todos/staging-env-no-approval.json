@@ -1,0 +1,1 @@
+{"seq":19,"id":"staging-env-no-approval","title":"GitHub → Settings → Environments → staging：取消 Required reviewers，保留 Deployment branches = main（ADR 0012 补充 7）；做完在对话里说一声，AI 记回执"}

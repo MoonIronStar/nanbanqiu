@@ -13,7 +13,8 @@ T('tests-fast / tests 任一没跑 / 失败 / 进行中 → 不可', fails({ ci:
 T('只改文档 / 图片（不命中 tests paths）：不需要运行记录', v({ docsOnly: true, ci: {} }).pass);
 T('改了数据库：没有 db-parity → 不可；有 → 可', fails({ dbChanged: true }).join() === 'db' && v({ dbChanged: true, dbParity: true }).pass);
 T('PR 描述核对没过 → 不可，并带原因', (() => { const r = evaluate(base({ bodyOk: false, bodyWhy: '缺入口清单' })); return !r.pass && /缺入口清单/.test(r.items.find(x => x.id === 'body').msg) })());
-T('红线：所有者 / 共同所有者可合，其他人不可', v({ level: 'owner', me: 'SMG562' }).pass && v({ level: 'owner', me: 'MDD1102' }).pass && fails({ level: 'owner', me: 'someone' }).join() === 'level' && fails({ level: 'owner', me: '' }).join() === 'level');
+T('红线：共同所有者改了 CODEOWNERS 行没写他的路径 → 不可合（#1029）', fails({ level: 'owner', me: 'MDD1102', coPathOk: false }).join() === 'level');
+T('红线：所有者 / 共同所有者可合，其他人不可', v({ level: 'owner', me: 'SMG562' }).pass && v({ level: 'owner', me: 'MDD1102', coPathOk: true }).pass && fails({ level: 'owner', me: 'someone' }).join() === 'level' && fails({ level: 'owner', me: '' }).join() === 'level');
 T('需复核：没有留言 → 不可；有「通过 <当前提交>」→ 可；只有旧提交的留言但沿用成立 → 可', fails({ level: 'review' }).join() === 'level' && v({ level: 'review', reviewPass: ['abcdef1'] }).pass && v({ level: 'review', reviewPass: ['1111111'], carryWhy: '只多合并 main' }).pass && fails({ level: 'review', reviewPass: ['1111111'] }).join() === 'level');
 T('其他 PR 检查（如 workflow-lint）红了 → 不可，并点名（#252 事故）', fails({ otherFail: 'workflow-lint' }).join() === 'others' && /workflow-lint/.test(evaluate(base({ otherFail: 'workflow-lint' })).items.find(x => x.id === 'others').msg) && v().pass);
 T('pr_merge.sh 也核对「其他检查红了」', pm0.includes('其他检查红了') && pm0.includes('workflow-lint'));

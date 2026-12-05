@@ -5,6 +5,7 @@
 //     push.send({endpoint, p256dh, auth, platform}, payload) → {status}（201 成功；404 / 410 订阅失效；其他 = 失败）
 //     mail.send({to, subject, text, unsubscribe}) → {id}；onEmailEvent() 处理退信 / 投诉回调
 import { RETRY_WINDOW_MS, RETRY_GAP_MS, transientStatus, priority, quietUntil, staleReason, pickChannels, emailPlan, pushText, emailSubject, EMAIL_RANK, EMAIL_MERGE_MS, EMAIL_DAILY_CAP, MERGE_REQ_MS, localDay } from './rules.mjs';
+import { CANONICAL_ORIGIN } from '../site_route.mjs';
 
 const ts = t => new Date(t).toISOString();
 // 暂时性的数据库错误（重试就会好）：40001 序列化冲突 · 40P01 死锁 · 55P03 等锁超时 · 57014 语句超时 / 被取消 · 57P0x 服务器关闭 · 08xxx 连接 · 53xxx 资源不足
@@ -139,7 +140,7 @@ export async function dispatch(pool, { push, now = Date.now(), limit = 200, vers
 }
 
 // 发出到期的邮件（重要的先发：change > result > request；每人每天最多 5 封）
-export async function flushEmail(pool, { mail, now = Date.now(), baseUrl = 'https://nanbanqiu.app' } = {}) {
+export async function flushEmail(pool, { mail, now = Date.now(), baseUrl = CANONICAL_ORIGIN } = {}) {
   const db = await pool.connect(); const stats = { sent: 0, skipped: 0, failed: 0 };
   try {
     await db.query('begin'); await db.query('set local role nbq_service');

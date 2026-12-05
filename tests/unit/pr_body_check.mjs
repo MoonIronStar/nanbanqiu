@@ -27,6 +27,12 @@ T('只同步了一部分 → 仍不过（点名没同步的那个）', (r => r.s
 T('全部写了已同步 → 过', checkBody(TBL + RISK + TODO + '已同步到电脑：server/migrations/x.sql、tools/admin_create.mjs\n', FILES2).length === 0, checkBody(TBL + RISK + TODO + '已同步到电脑：server/migrations/x.sql、tools/admin_create.mjs\n', FILES2));
 T('「你来做」只提 main 上已有的文件 → 不要求', checkBody(TBL + RISK + '## 你来做\n- 看 `tools/site.mjs`\n', FILES2).length === 0);
 T('改了技能 / 钩子、描述没 @SMG562 / @MDD1102 → 不过；写其一 → 过；普通文档不要求', (m => checkBody(RISK, ['.claude/skills/x/SKILL.md']).some(m) && !checkBody(RISK + '@SMG562 新增一条经验', ['.claude/settings.json']).some(m) && !checkBody(RISK + '@MDD1102 新增一条经验', ['.claude/settings.json']).some(m) && !checkBody(RISK, DOC).some(m))(x => /@SMG562 或 @MDD1102/.test(x)));
+// 11-30（#522 流程优化 2）：只动两个海报技能目录里的 .md → 不要求 @；混进别的经验 / 钩子 / ADR 文件、或目录里的非 .md，照旧要求
+const needAt = fl => checkBody(RISK, fl).some(x => /@SMG562 或 @MDD1102/.test(x));
+const PSK = '.claude/skills/nanbanqiu-poster/SKILL.md';
+T('只改海报技能 .md（两个目录、含子目录、混 marketing/）→ 不要求 @', !needAt([PSK, '.claude/skills/nanbanqiu-map-poster/经验教训.md', '.claude/skills/nanbanqiu-poster/sub/a.md', 'marketing/img/1-a.webp']));
+T('海报技能 .md 混别的技能 / 设置 / 逃逸缺陷 / ADR → 仍要求', ['.claude/skills/release-train/SKILL.md', '.claude/settings.json', '逃逸缺陷.md', 'docs/adr/0001-x.md'].every(f => needAt([PSK, f])));
+T('海报目录里的非 .md、名字相近的别的目录 → 仍要求', ['.claude/skills/nanbanqiu-poster/ref.json', '.claude/skills/nanbanqiu-map-poster/run.py', '.claude/skills/nanbanqiu-poster-x/SKILL.md', '.claude/skills/x/nanbanqiu-poster/a.md'].every(f => needAt([f])));
 // 11-19（#397 E）：改规则 / 范围要同时追加台账一行
 T('改了业务规则、没动台账 → 不过', checkBody(RISK, ['业务规则.md']).some(x => /台账/.test(x)));
 T('改了路线图、同时改了决定台账 → 过', checkBody(RISK, ['docs/roadmap.md', 'docs/决定台账.md']).length === 0);

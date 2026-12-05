@@ -10,6 +10,7 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
   // ---------- 演示模式：状态与引导卡 ----------
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     const W = f.includes('Web'), ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '0'); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } });   // 本文件测的是旧引导（开关关）：2026-11-27 起正式站默认开，要显式写 0
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
@@ -18,7 +19,7 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
       const r = await pg.evaluate(() => ({ nudge: typeof pushNudgeHTML === 'function' ? pushNudgeHTML('game') : 'nofn' }));
       T('电脑端：没有推送引导卡（11-03 定的：只推手机）', r.nudge === '' || r.nudge === 'nofn', r);
     } else {
-      const r = await pg.evaluate(() => {
+      const r = await pg.evaluate(async () => {
         setWho(Object.keys(USERS)[0], true); const o = {};
         setEnv('safari'); o.safari = pushState(); setEnv('wechat'); o.wechat = pushState(); setEnv('pwa'); PUSH.enabled = false;
         Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'default' });   // CI 的无头浏览器默认是 denied，不能依赖默认值
@@ -26,7 +27,7 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
         const orig = null; Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'denied' });
         o.denied = pushState(); o.deniedHtml = pushNudgeHTML('game');
         window.__req = 0; const oR = Notification.requestPermission; Notification.requestPermission = () => { window.__req++; return Promise.resolve('denied') };
-        enablePush(); o.sheet = document.body.innerText; o.req = window.__req;
+        enablePush(); await new Promise(r => setTimeout(r, 300)); o.sheet = document.body.innerText; o.req = window.__req;
         o.steps = document.querySelectorAll('.pdsteps li').length; o.recheck = !!document.querySelector('[data-a="pushRecheck"]');
         closeSheet(); Notification.requestPermission = oR; delete Notification.permission;
         PUSH.enabled = true; o.on = pushState(); o.onHtml = pushNudgeHTML('game'); PUSH.enabled = false;
@@ -48,6 +49,7 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
   // ---------- 真实模式（nanbanqiu.app，iPhone Safari UA）：先装后登录 · 静默补订阅 ----------
   {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: IOS, hasTouch: true, isMobile: true });
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '0'); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } });   // 本文件测的是旧引导（开关关）：2026-11-27 起正式站默认开，要显式写 0
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.app/**', r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) });
       if (u.pathname === '/api/me') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ registered: false }) });
@@ -76,6 +78,10 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
     T('补订阅：服务器没有这台设备 → 静默重订一次，状态变已开启', h.miss.sub === 1 && h.miss.en === true, h);
     T('补订阅：读诊断失败 → 不当作「没订阅」，不动', h.fail.sub === 0 && h.fail.en === false, h);
     T('补订阅：每次打开只做一次', h.once === 1, h);
+    // 权限核对进了真实的 nbqPushSub（不是桩）：页面读 denied、权限查询 granted → 过得了权限这一关（后面因测试接口没给密钥停在 key）；都 denied → 停在 permission
+    const q = await pg.evaluate(async () => { ME = ME || { id: 'me' }; Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'denied' }); const o = {};
+      for (const s of ['denied', 'granted']) { Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: s }) } }); await nbqPushSub(); o[s] = NBQ_PUSH_WHY } return o });
+    T('nbqPushSub：页面读 denied、权限查询 granted → 过了权限关；都 denied → 停在 permission', q.denied === 'permission' && q.granted === 'key', q);
     T('真实模式无脚本错误', errs.length === 0, errs); await ctx.close();
   }
   await b.close(); console.log(`push_onboarding: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

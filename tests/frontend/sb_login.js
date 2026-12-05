@@ -1,7 +1,7 @@
 // 5g 前台接入 Supabase 登录（两端）：用假的 Supabase 接口（浏览器里拦截）跑完整流程。
 //   ① 没配置 = 演示登录照旧，不发任何 supabase 请求  ② 配置后：发码 → 验码 → 新号码填资料 → 刷新页面自动登录 → 退出后刷新不再登录
 //   ③ 老用户（有资料）验码后直接进，不再填资料  ④ 发码失败 / 验证码错：有提示、不进下一步、能重试
-const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const { chromium } = require('playwright'); const { fillProfile } = require('../lib/np_profile.js'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
 const SB = 'https://abc.supabase.co';
@@ -14,12 +14,17 @@ const SB = 'https://abc.supabase.co';
     const OKV = uid => ({ s: 200, d: { access_token: 'AT-' + uid, refresh_token: 'RT-' + uid, expires_in: 3600, user: { id: uid, phone: '61412345678' } } });
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
-    await pg.route(SB + '/**', r => { const u = r.request().url(); reqs.push({ u, body: r.request().postData() }); const k = u.includes('/otp') ? 'otp' : u.includes('/verify') ? 'verify' : u.includes('/token') ? 'refresh' : 'logout';
-      const x = R[k] || { s: 204, d: null }; r.fulfill({ status: x.s, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: x.d == null ? '' : JSON.stringify(x.d) }) });
+    // 假接口故意晚 600ms 回（#884）：比 settle 的安静判定慢，让「验码页还没出来 / 验码结果还没回来就往下走」每次都暴露，不靠 CI 碰运气
+    await pg.route(SB + '/**', async r => { const u = r.request().url(); reqs.push({ u, body: r.request().postData() }); const k = u.includes('/otp') ? 'otp' : u.includes('/verify') ? 'verify' : u.includes('/token') ? 'refresh' : 'logout';
+      const x = R[k] || { s: 204, d: null }; await new Promise(z => setTimeout(z, 600));
+      await r.fulfill({ status: x.s, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: x.d == null ? '' : JSON.stringify(x.d) }).catch(() => { }) });   // 页面这时可能已刷新，请求作废
     const open = async () => { await pg.goto('https://nanbanqiu.test/'); await pg.settle(500) };
     const cfg = () => pg.evaluate(u => { SB_CFG.url = u; SB_CFG.key = 'sb_publishable_test' }, SB);
-    const startLogin = async () => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(400); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400) };
-    const typeCode = async c => { await pg.fill('#otp', c); await pg.settle(500) };
+    const startLogin = async () => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(400); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await sbDone(); await pg.settle(400) };
+    // settle 不等网络请求（#884）：发码 / 验码要等页面处理完回复（SBA_BUSY 放开）
+    const sbDone = () => pg.until(() => pg.evaluate(() => !SBA_BUSY));
+    // 验码框出现后过一会儿才绑 oninput（PWA 旧弹层 350ms），绑上之前填的码没人收、不会发验码请求（#884）
+    const typeCode = async c => { await pg.until(() => pg.evaluate(() => !!document.querySelector('#otp')?.oninput)); await pg.fill('#otp', c); await sbDone(); await pg.settle(500) };
     const meName = () => pg.evaluate(() => ME && ME.name);
     const tag = s => `${f} ${s}`;
 
@@ -28,10 +33,30 @@ const SB = 'https://abc.supabase.co';
     T(tag('没配置：直接进验证码页'), await pg.$('#otp') !== null);
     await typeCode('123456'); T(tag('没配置：任意 6 位码进填资料页，没有任何 supabase 请求'), await pg.$('#npName') !== null && reqs.length === 0, reqs);
 
+    // 11-30 预览站真机：点「获取验证码」被后端拒了，红字提示在屏幕底部、被手机键盘盖住，用户只看到「按钮动一下」。
+    //   手机上点按钮不会拿走输入框焦点（键盘留着），所以用 el.click() 模拟，不用 pg.click（它会把焦点移到按钮上，掩盖问题）
+    await open(); await cfg(); R.otp = { s: 500, d: { error_code: 'sms_send_failed' } }; await pg.evaluate(() => { openAuth(null) }); await pg.settle(500); await pg.fill('#ph', '0412 345 678');
+    await pg.evaluate(() => { document.querySelector('#ph').focus(); document.querySelector('[data-a="sendCode"]').click() }); await sbDone(); await pg.settle(300);
+    const act = () => pg.evaluate(() => { const a = document.activeElement; return a ? a.tagName : '' });
+    T(tag('旧弹层：发码被拒 → 提示可见（短信发不出去）且键盘已收起（焦点不在输入框）'), /短信暂时发不出去/.test(await pg.evaluate(() => (document.querySelector('#toast') || {}).textContent || '')) && !/^(INPUT|TEXTAREA|SELECT)$/.test(await act()), { act: await act() });
+    if (!W) {   // 整页登录流程（PWA；预览站默认开，正式站开关 nbq_ff_flow）：错误要写在页内（#nfErr），按钮恢复，键盘收起
+      await pg.evaluate(() => localStorage.setItem('nbq_ff_flow', '1')); await open(); await cfg();
+      await pg.evaluate(() => { openAuth(null) }); await pg.settle(500); await pg.fill('#ph', '0412 345 678');
+      await pg.evaluate(() => { document.querySelector('#ph').focus(); document.querySelector('[data-nf="cta"]').click() }); await sbDone(); await pg.settle(300);
+      const fl = await pg.evaluate(() => ({ err: (document.querySelector('#nfErr') || {}).textContent || '', dis: !!(document.querySelector('.nf-cta') || {}).disabled, otp: !!document.querySelector('#otp'), act: document.activeElement ? document.activeElement.tagName : '' }));
+      T(tag('整页流程：发码被拒 → 页内红字、按钮恢复可再点、没进验证码页、键盘已收起'), /短信暂时发不出去/.test(fl.err) && !fl.dis && !fl.otp && !/^(INPUT|TEXTAREA|SELECT)$/.test(fl.act), fl);
+      R.otp = { s: 200, d: {} }; await pg.evaluate(() => { document.querySelector('[data-nf="cta"]').click() }); await sbDone(); await pg.settle(900);
+      T(tag('整页流程：重试成功 → 进验证码页'), await pg.$('#otp') !== null);
+      await pg.evaluate(() => localStorage.removeItem('nbq_ff_flow')) }
+    // 整个项目每小时短信额度用完（后端同一个 error_code，原文 SMS rate limit exceeded）：等 60 秒没用，不能这么写；留在手机号页并说清楚
+    await open(); await cfg(); R.otp = { s: 429, d: { error_code: 'over_sms_send_rate_limit', msg: 'SMS rate limit exceeded' } }; await pg.evaluate(() => { openAuth(null) }); await pg.settle(500); await pg.fill('#ph', '0412 345 678');
+    await pg.evaluate(() => { document.querySelector('#ph').focus(); document.querySelector('[data-a="sendCode"]').click() }); await sbDone(); await pg.settle(300);
+    const qt = await pg.evaluate(() => (document.querySelector('#toast') || {}).textContent || '');
+    T(tag('短信额度用完：提示「暂时发不出去」，不写「60 秒后」，留在手机号页'), /暂时发不出去/.test(qt) && !/60 秒/.test(qt) && await pg.$('#otp') === null && await pg.$('#ph') !== null, qt);
     // ② 配置后：发码失败
-    await open(); await cfg(); await pg.evaluate(() => { window.AN_LOG = [] }); R.otp = { s: 429, d: { error_code: 'over_sms_send_rate_limit' } };
-    await startLogin(); T(tag('发码太快：留在手机号页，有提示'), await pg.$('#otp') === null && await pg.$('#ph') !== null && /60 秒/.test(await pg.evaluate(() => document.body.innerText)));
-    R.otp = { s: 200, d: {} }; await pg.click('[data-a="sendCode"]'); await pg.settle(400);
+    await open(); await cfg(); await pg.evaluate(() => { window.AN_LOG = [] }); R.otp = { s: 429, d: { error_code: 'over_sms_send_rate_limit', msg: 'For security purposes, you can only request this after 48 seconds.' } };
+    await startLogin(); T(tag('同号 60 秒冷却：留在手机号页，有提示'), await pg.$('#otp') === null && await pg.$('#ph') !== null && /60 秒/.test(await pg.evaluate(() => document.body.innerText)));
+    R.otp = { s: 200, d: {} }; await pg.click('[data-a="sendCode"]'); await sbDone(); await pg.settle(400);
     const sent = reqs.filter(r => r.u.endsWith('/auth/v1/otp')).pop();
     T(tag('发码成功：进验证码页，请求带 E.164 手机号'), await pg.$('#otp') !== null && JSON.parse(sent.body).phone === '+61412345678', sent);
     // 验证码错
@@ -53,7 +78,7 @@ const SB = 'https://abc.supabase.co';
     // 验证码对：新号码 → 填资料
     R.verify = OKV('u-new'); await typeCode('222222');
     T(tag('验证码对（新号码）：进填资料页'), await pg.$('#npName') !== null);
-    await pg.fill('#npName', 'Sam'); await pg.check('#npAdult'); await pg.click('[data-a="npDone"]'); await pg.settle(500);
+    await fillProfile(pg, 'Sam'); await pg.settle(500);
     T(tag('填完资料：已登录'), await meName() === 'Sam');
     const stored = await pg.evaluate(() => JSON.parse(localStorage.getItem('nbq_sb') || 'null'));
     T(tag('登录态存在本机'), stored && stored.uid === 'u-new' && stored.refresh_token === 'RT-u-new', stored);
@@ -62,7 +87,7 @@ const SB = 'https://abc.supabase.co';
     await pg.addInitScript(() => { }); await pg.reload(); await pg.settle(300); await cfg(); await pg.evaluate(() => sbaRestore()); await pg.settle(600);
     T(tag('刷新后自动登录，昵称还在'), await meName() === 'Sam');
     // 退出：本机清掉 + 通知 Supabase；再刷新不再登录
-    reqs.length = 0; await pg.evaluate(() => { document.querySelector('[data-a="logout"]') ? document.querySelector('[data-a="logout"]').click() : (sbaLogout(), ME = null, render()) }); await pg.settle(500);
+    reqs.length = 0; await pg.evaluate(() => { document.querySelector('[data-a="logout"]') ? document.querySelector('[data-a="logout"]').click() : (sbaLogout(), ME = null, render()) }); await pg.until(() => reqs.some(r => r.u.endsWith('/auth/v1/logout'))); await pg.settle(500);
     T(tag('退出后 ME 为空，通知了 supabase /logout，本机登录态清空'), await meName() === null && reqs.some(r => r.u.endsWith('/auth/v1/logout')) && await pg.evaluate(() => localStorage.getItem('nbq_sb')) === null, reqs);
     await pg.reload(); await pg.settle(300); await cfg(); await pg.evaluate(() => sbaRestore()); await pg.settle(500);
     T(tag('退出后刷新：不会自动登录'), await meName() === null);
@@ -73,11 +98,11 @@ const SB = 'https://abc.supabase.co';
     // ④ 登录态被服务器撤销：刷新时续期被拒，清掉
     await pg.evaluate(() => { const s = JSON.parse(localStorage.getItem('nbq_sb')); s.expires_at = 1; localStorage.setItem('nbq_sb', JSON.stringify(s)) });
     R.refresh = { s: 400, d: { error_code: 'refresh_token_not_found' } };
-    await pg.reload(); await pg.settle(300); await cfg(); await pg.evaluate(() => sbaRestore()); await pg.settle(600);
+    await pg.reload(); await pg.settle(300); await cfg(); await pg.evaluate(() => sbaRestore()); await pg.until(() => pg.evaluate(() => localStorage.getItem('nbq_sb') === null)); await pg.settle(600);
     T(tag('登录态过期且续期被拒：不自动登录，本机清掉'), await meName() === null && await pg.evaluate(() => localStorage.getItem('nbq_sb')) === null);
     T(tag('没有页面报错'), errs.length === 0, errs);
     // ⑤ 多标签刷新锁（#732 2-6）：同一浏览器两个标签、假认证服务端有「令牌轮换 + 重用宽限（这里 1.5 秒，真实是 10 秒）超过就撤销整条会话」；B 的请求晚 2.5 秒到
-    //    开关关（正式站默认）= 现状，B 被判重放、会话撤销；开关开（localStorage nbq_ff_loginsafe=1）= 只刷新一次，两个标签都保持登录
+    //    开关关（localStorage nbq_ff_loginsafe=0；正式站 11-29 起默认开）= 旧行为，B 被判重放、会话撤销；开关开（localStorage nbq_ff_loginsafe=1）= 只刷新一次，两个标签都保持登录
     for (const on of [false, true]) {
       const c2 = await b.newContext({ viewport: { width: 390, height: 844 } }), S2 = 'https://lock.supabase.co', srv = { cur: 'RT0', prev: null, at: 0, n: 0, revoked: false, calls: 0 };
       await c2.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) }));
@@ -90,7 +115,7 @@ const SB = 'https://abc.supabase.co';
         else { srv.revoked = true; x = { s: 400, d: { error_code: 'refresh_token_already_used' } } }
         r.fulfill({ status: x.s, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(x.d) }) });
       const pa = await c2.newPage(), pb = await c2.newPage(), e2 = []; pa.on('pageerror', e => e2.push(e.message)); pb.on('pageerror', e => e2.push(e.message));
-      await pa.goto('https://nanbanqiu.test/'); await pa.evaluate(flag => { if (flag) localStorage.setItem('nbq_ff_loginsafe', '1'); localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT0', refresh_token: 'RT0', expires_at: Math.floor(Date.now() / 1000) + 20, uid: 'u-lock', phone: '61412345678' })) }, on);   // 过期时间用页面自己的时钟（测试预加载把页面时间固定了）
+      await pa.goto('https://nanbanqiu.test/'); await pa.evaluate(flag => { localStorage.setItem('nbq_ff_loginsafe', flag ? '1' : '0'); localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT0', refresh_token: 'RT0', expires_at: Math.floor(Date.now() / 1000) + 20, uid: 'u-lock', phone: '61412345678' })) }, on);   // 过期时间用页面自己的时钟（测试预加载把页面时间固定了）
       await pa.reload(); await pb.goto('https://nanbanqiu.test/'); pb.__slow = true;
       for (const p of [pa, pb]) await p.evaluate(u => { SB_CFG.url = u; SB_CFG.key = 'sb_publishable_test' }, S2);
       const flagOn = await pb.evaluate(() => nbqLoginSafe());
@@ -107,7 +132,7 @@ const SB = 'https://abc.supabase.co';
       await c3.route(S3 + '/**', r => r.fulfill({ status: 400, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ error_code: 'refresh_token_already_used' }) }));
       const q = await c3.newPage(), e3 = []; q.on('pageerror', e => e3.push(e.message));
       const sess = exp => JSON.stringify({ access_token: 'A', refresh_token: 'R', expires_at: exp, uid: 'u-lost', phone: '61412345678' });
-      const boot = async (flag, store) => { await q.goto('https://nanbanqiu.test/'); await q.evaluate(([flag, store]) => { localStorage.clear(); if (flag) localStorage.setItem('nbq_ff_loginsafe', '1'); for (const [k, v] of Object.entries(store)) localStorage.setItem(k, v === '@far' ? JSON.stringify({ access_token: 'A', refresh_token: 'R', expires_at: Math.floor(Date.now() / 1000) + 7200, uid: 'u-lost', phone: '' }) : v) }, [flag, store]); await q.reload(); await q.settle(300) };
+      const boot = async (flag, store) => { await q.goto('https://nanbanqiu.test/'); await q.evaluate(([flag, store]) => { localStorage.clear(); localStorage.setItem('nbq_ff_loginsafe', flag ? '1' : '0'); for (const [k, v] of Object.entries(store)) localStorage.setItem(k, v === '@far' ? JSON.stringify({ access_token: 'A', refresh_token: 'R', expires_at: Math.floor(Date.now() / 1000) + 7200, uid: 'u-lost', phone: '' }) : v) }, [flag, store]); await q.reload(); await q.settle(300) };
       const lost = () => q.evaluate(() => window.AN_LOG.filter(e => e.ev === 'login_lost').map(e => e.props)), had = () => q.evaluate(() => localStorage.getItem('nbq_had_session'));
       await boot(true, { nbq_sb: '@far' }); T(tag('login_lost：有效登录 → 写标记、不记事件'), await had() === '1' && (await lost()).length === 0);
       await q.evaluate(() => { localStorage.removeItem('nbq_sb'); localStorage.setItem('nbq_intro', '1') }); await q.reload(); await q.settle(300);

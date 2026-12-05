@@ -2,7 +2,8 @@
 //   问题 A：「姓」填中文（张）→ 当作没填、照常注册（不拦、不 422）；填 z / Zhang → 发 Z；服务端 422 invalid 时有人话提示、按钮恢复可点。
 //   问题 B：新用户注册（含没点档位用默认）→ 请求里 utr_estimated 为真（注册页只有自选档位，不是「正式」水平）。
 // 先红后绿：本文件的 A、B 组断言在修复前实测为红（填「张」会发出 last_initial="张"、只显示笼统报错），见 PR 描述。
-const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const { chromium } = require('playwright'); const { pinOldProfile } = require('../lib/np_profile.js');   // 本文件专测旧弹层（#778 步骤 3 起 PWA 默认整页，新页见 np_profile_v3）
+ const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
 const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co', ME = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', V1 = '11111111-1111-4111-8111-111111111111';
@@ -12,6 +13,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     const W = f.includes('Web'), tag = s => `${W ? 'Web' : 'PWA'} ${s}`;
     const ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
+    await pinOldProfile(ctx);
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     pg.settle = ms => new Promise(r => setTimeout(r, ms));
     const S = { registered: false, regs: [], failNext: null, me: null };
@@ -37,7 +39,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     // 登录到「填资料」这一步（新号码）
     const toProfile = async () => { S.registered = false;
       await pg.goto('https://nanbanqiu.app/'); await pg.settle(800); await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.settle(800);
-      await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.fill('#otp', '123456');
+      await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456');
       await pg.waitForSelector('#npName', { timeout: 10000 }); await pg.settle(300) };
     const submit = async (name, last, pick) => {   // pick：点一档水平（null = 不点，用默认）
       await pg.fill('#npName', name); await pg.fill('#npLast', last);

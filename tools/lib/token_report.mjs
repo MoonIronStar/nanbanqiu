@@ -4,7 +4,9 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 const M = n => (n / 1e6).toFixed(2) + 'M', K = n => Math.round(n / 1024) + 'KB';
 const ctxOf = u => (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
 const text = c => typeof c === 'string' ? c : Array.isArray(c) ? c.filter(b => b && b.type === 'text').map(b => b.text).join('\n') : '';
-export const ASK = /(要我|需要我|是否|要不要|可以吗|好吗).{0,30}[吗？?]\s*$/;   // 收尾在问「要我…吗」= 多花一个完整历史重读的回合
+// 一回合的起点 = 一条「人 / 通知」的用户消息：content 是字符串，或是带非空文本块、且不含 tool_result 的数组（桌面端 / 云端会话常用数组；11-29 台账所有者侧 human 恒为 0 的根因）。
+const startsTurn = o => { const c = o.type === 'user' && o.message && o.message.content; return typeof c === 'string' || (Array.isArray(c) && !c.some(b => b && b.type === 'tool_result') && c.some(b => b && b.type === 'text' && typeof b.text === 'string' && b.text.trim())) };
+export const ASK =/(要我|需要我|是否|要不要|可以吗|好吗).{0,30}[吗？?]\s*$/;   // 收尾在问「要我…吗」= 多花一个完整历史重读的回合
 
 export function analyze(jsonl) {
   const ev = []; for (const l of jsonl.split('\n')) { if (!l) continue; try { ev.push(JSON.parse(l)) } catch { } }
@@ -14,7 +16,7 @@ export function analyze(jsonl) {
     for (const b of c) { if (b.type === 'tool_use') names.set(b.id, b.name); if (b.type === 'tool_result') sizes.push([names.get(b.tool_use_id) || '?', JSON.stringify(b.content || '').length]) } }
   const turns = []; let cur = null;                                                                  // 一回合 = 一条字符串用户消息（人 / 通知）到下一条之前
   for (const o of ev) {
-    if (o.type === 'user' && o.message && typeof o.message.content === 'string') { cur = { human: !!(o.origin ? o.origin.kind === 'human' : o.userType === 'external'), read: 0, calls: 0, last: '' }; turns.push(cur) }
+    if (startsTurn(o)) { cur = { human: !!(o.origin ? o.origin.kind === 'human' : o.userType === 'external'), read: 0, calls: 0, last: '' }; turns.push(cur) }
     else if (o.type === 'assistant' && o.message && o.message.usage && cur && calls.get(o.message.id || o.uuid) === o) { cur.read += o.message.usage.cache_read_input_tokens || 0; cur.calls++; const t = text(o.message.content).trim(); if (t) cur.last = t }
   }
   const all = [...calls.values()].map(o => o.message.usage), tot = k => all.reduce((s, u) => s + (u[k] || 0), 0), read = tot('cache_read_input_tokens');

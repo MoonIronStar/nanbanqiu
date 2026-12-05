@@ -7,8 +7,6 @@
  *   note = 紧跟主按钮的说明（同意 / 法律类必须放这里）；foot 只放「被盖住也无妨」的话。事件：document 上的 'nbqflow'（detail:{flow,kind:open|step|close,step}）。
  * 登录接线：沿用原来的 id / data-a（#cc #ph #otp #otpSt #resend sendCode），原有的发码 / 验证 / 登录后逻辑一行不改；关开关 = 旧弹层。 */
 const NBQ_FLOW_LOGIN_ON=nbqFF('NBQ_FLOW_LOGIN_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_flow')==='1'}catch(_){return false}})());
-/* #778 步骤 3：新用户资料页 v3 整页（与登录整页是两个独立开关；关 = 旧弹层；本地试用 localStorage nbq_ff_profile=1；开关定义必须单行以分号结尾，release_safety 按行抽取） */
-const NBQ_FLOW_PROFILE_ON=nbqFF('NBQ_FLOW_PROFILE_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_profile')==='1'}catch(_){return false}})());
 /* 头部图标方块（ADR 0021 修订 11-27：head 允许放「说明这一步做什么」的功能性图标，不放品牌 logo / 装饰）：内联 SVG，不引图标库；只在 .nf-head 里用 */
 const NF_IC={phone:'<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 6.5h2"/><path d="M12 17.5h.01"/>',
   msg:'<path d="M11 3h10v8h-3l-4 2v-2h-3z"/><path d="M15 16v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2"/><path d="M10 18h.01"/>'},
@@ -48,7 +46,7 @@ function nbqFlowLogin(why){
       foot:'手机号只用于登录和球局通知，不会公开。',
       show:()=>{const p=$('#ph');if(p)p.addEventListener('input',()=>nfPhoneFmt(p))},
       validate:()=>{const e=phoneE164($('#cc').value,$('#ph').value);if(!e){const k=phoneCountry($('#cc').value);return '请输入'+k.zh+'手机号，如 '+k.hint}return ''},
-      submit:()=>{AUTH.phone=$('#ph').value;AUTH.cc=$('#cc').value;AUTH.e164=phoneE164(AUTH.cc,AUTH.phone);sbaSendThen(()=>NbqFlow.go('otp','f'))}},
+      submit:()=>{AUTH.phone=$('#ph').value;AUTH.cc=$('#cc').value;AUTH.e164=phoneE164(AUTH.cc,AUTH.phone);if(SBA_BUSY)return;NbqFlow.busy(true,'正在发送…');sbaSendThen(()=>{NbqFlow.busy(false);NbqFlow.go('otp','f')},m=>{NbqFlow.busy(false);NbqFlow.err(m,1)})}},   // 失败写在页内（#nfErr），按钮恢复；不靠底部提示（键盘会盖住）
     {id:'otp',head:()=>nfIc('msg'),title:'输入验证码',foot:'没收到？确认号码没错，或等倒计时结束后重发。',
       render:()=>`<p class="nf-s" style="margin:0 0 12px">已发送至 ${esc(AUTH.cc)} ${esc(AUTH.phone)}</p><div class="nf-otp"><input class="inp otp num" id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="6 位验证码"><div class="nf-cells" aria-hidden="true">${'<i></i>'.repeat(6)}</div></div><div class="otp-st" id="otpSt" role="status" aria-live="polite"></div><div class="fine" id="resend">60 秒后可重新发送</div>`,
       show:()=>{let n=60;clearInterval(AUTH.t);AUTH.t=setInterval(()=>{n--;const r=$('#resend');if(!r){clearInterval(AUTH.t);return}r.innerHTML=n>0?n+' 秒后可重新发送':'<b style="color:var(--g)" data-a="sendCode">重新发送</b>';if(n<=0)clearInterval(AUTH.t)},1000);
@@ -59,18 +57,16 @@ function nbqFlowLogin(why){
  * 性别 / Home Club 不在这里问。18 岁 + 条款 + 《球友约定》改成按钮下的小字（note，紧跟主按钮，ADR 0021），点按钮 = 同意，提交 adult:true + pact:true（#711）。
  * 点档位只改选中态、不重画整页（昵称输入框节点不变：中文输入法组合期、焦点、已输入的都不丢）；球友约定就地展开（closeSheet 会关掉整页，不能再叠弹层）。
  * 提交 / 失败 / 成功全部复用原来的 npFinish → nbqNpDone，只是忙与错误走 NbqFlow 的 busy / err（keep：出错不清空输入）。 */
-const NP_LV=[['刚入门',1.5],['能对拉',3],['能打比赛',5]];
 function nbqFlowProfile(){
   NP.ntrp=NP_LV.some(x=>x[1]===NP.ntrp)?NP.ntrp:3;   // 默认「能对拉」；从旧弹层带过来的别的数值落回默认
   const sh=$('#sheet');if(sh&&sh.classList.contains('show')){UI.sheetBack=null;sbaBlur();sh.classList.remove('show');$('#sbg').classList.remove('show')}   // 底下还留着旧的验证码弹层（登录整页没开时）：直接收起，不走 closeSheet（它会记「放弃登录」）
   clearInterval(AUTH.t);
   NbqFlow.open({name:'profile',steps:[
     {id:'profile',title:'欢迎来到南伴球 👋',cta:'开始约球',
-      render:()=>`<div class="lab">昵称</div><input class="inp" id="npName" maxlength="20" autocomplete="nickname" enterkeyhint="next" placeholder="球友怎么称呼你" value="${esc(NP.name||'')}"><div class="lab">姓 <span>选填</span></div><input class="inp" id="npLast" maxlength="20" autocapitalize="words" enterkeyhint="go" placeholder="英文，如 Zhang" value="${esc(NP.last||'')}"><div class="lab">水平</div><div class="opt eq" role="radiogroup" aria-label="水平">${NP_LV.map(([l,v])=>`<button type="button" role="radio" aria-checked="${NP.ntrp===v}" data-nplv="${v}" class="${NP.ntrp===v?'on':''}">${l}</button>`).join('')}</div>`,
+      render:()=>npProfileFields(),
       note:`点「开始约球」，即表示你已年满 18 岁，并同意${legalLinks()}，以及<a href="#" role="button" data-nfpact>《球友约定》</a><div id="nfPact" hidden>${pactHTML(true)}</div>`,   // 同意文字紧跟主按钮（note），不放 foot
-      show:()=>{const g=$('#nbqflow .opt.eq'),a=$('#nbqflow [data-nfpact]'),pc=$('#nfPact');
-        if(g)g.addEventListener('click',e=>{const b=e.target.closest('[data-nplv]');if(!b)return;NP.ntrp=+b.dataset.nplv;g.querySelectorAll('button').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))})});
+      show:()=>{const a=$('#nbqflow [data-nfpact]'),pc=$('#nfPact');npProfileBind($('#nbqflow'));
         if(a&&pc)a.addEventListener('click',e=>{e.preventDefault();pc.hidden=!pc.hidden});
         $('#nbqflow .nf-f').addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.keyCode===229||e.target.tagName!=='INPUT')return;e.preventDefault();if(e.target.id==='npName')$('#npLast').focus({preventScroll:true});else $('#nbqflow .nf-cta').click()})},   // 回车：昵称 → 姓 → 提交（矮屏键盘盖住按钮时也能提交）；输入法拼写中的回车（isComposing / 229）是确认候选字，不当提交
-      validate:()=>{const n=$('#npName').value.trim();return n?(NICK_BAD(n)||''):'请填写昵称'},
+      validate:()=>npProfileCheck(),
       submit:()=>npFinish($('#npName').value.trim(),{pact:true})}]})}

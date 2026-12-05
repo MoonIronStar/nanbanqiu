@@ -18,7 +18,8 @@ const FLAG = k => { try { localStorage.setItem('nbq_ff_intro', '1'); if (k) wind
       await p.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await p.route('https://basemaps.cartocdn.com/**', r => r.abort());
       await p.goto('https://nanbanqiu.test/'); await p.waitForSelector('#niBall', { timeout: 5000 }); return p };
     // 定格到 t 毫秒（含入场前的延迟）并读数
-    const at = (p, t) => p.evaluate(t => { document.getAnimations().forEach(a => { const e = a.effect && a.effect.target; if (e && e.closest && e.closest('#nbqIntro')) { a.pause(); a.currentTime = t } });
+    const at = (p, t) => p.evaluate(async t => { document.getAnimations().forEach(a => { const e = a.effect && a.effect.target; if (e && e.closest && e.closest('#nbqIntro')) { a.pause(); a.currentTime = t } });
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));   // 夜色半径由每帧回调按动画进度写入，等两帧再读
       const r = document.getElementById('niBall').getBoundingClientRect(), g = id => document.getElementById(id), op = id => +getComputedStyle(g(id)).opacity;
       const m = new DOMMatrix(getComputedStyle(g('niBSpin')).transform);
       return { x: r.left + r.width / 2, bottom: r.bottom, rot: Math.atan2(m.b, m.a) * 180 / Math.PI, lens: op('niLens'), glow: op('niGlow'), nir: parseFloat(getComputedStyle(document.querySelector('.ni-dim')).getPropertyValue('--nir')) || 0 } }, t);
@@ -44,6 +45,7 @@ const FLAG = k => { try { localStorage.setItem('nbq_ff_intro', '1'); if (k) wind
     // 5) 灯亮不闪：灯芯 / 光晕 / 夜色半径只增不减（t 从 3700 到 7800）
     const L = []; for (let t = 3700; t <= 7800; t += 50) L.push(await at(p, t));
     for (const k of ['lens', 'glow', 'nir']) T(f + ' 灯亮不闪：' + k + ' 单调不减', L.every((s, i) => !i || s[k] >= L[i - 1][k] - 1e-3), L.map(s => +s[k].toFixed(3)).filter((v, i, a) => i && v < a[i - 1]));
+    T(f + ' 夜色是连续铺开的（不是到一半才突然全开）：至少 15 个不同的中间半径', new Set(L.map(s => Math.round(s.nir))).size >= 15, [...new Set(L.map(s => Math.round(s.nir)))].length);
     T(f + ' 灯亮：从暗到亮（灯芯 < .2 → 1）', L[0].lens < .2 && L[L.length - 1].lens > .99, [L[0].lens, L[L.length - 1].lens]);
     await p.context().close();
     // 6) 退场：整条渐隐再折叠，球不动（把时间缩到 4%，真实计时采样）
