@@ -4,7 +4,6 @@
 .gc.row b{font-size:13.5px;font-weight:700;flex:none}
 .gc.row .v{flex:1;min-width:0;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gc.row .l{font-size:11.5px;color:var(--mut);flex:none}
-.gc.mine.row .l{color:rgba(255,255,255,.75)}
 .morebtn{display:flex;align-items:center;justify-content:center;gap:6px;height:32px;border-radius:10px;border:1px dashed #C9D0C9;font-size:12.5px;font-weight:600;color:var(--g);background:rgba(255,255,255,.6)}
 .morebtn:hover{background:var(--gss);border-color:var(--g)}
 .morebtn .stk{display:flex}.morebtn .stk i{width:6px;height:6px;border-radius:50%;background:var(--g);margin-left:-1px;border:1px solid #fff}
@@ -12,3 +11,4 @@
 .legend span{display:flex;align-items:center;gap:6px}
 .legend i{width:10px;height:10px;border-radius:3px}
 
+.gc.row .dots{flex:none}

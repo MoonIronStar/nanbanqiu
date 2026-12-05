@@ -46,30 +46,31 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
         r.fulfill({ status: v ? 200 : 204, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: v ? JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_in: 3600, user: { id: 'sb-1', phone: '61412345678' } }) : '' }) });
       await pg.goto('https://nanbanqiu.app/g/Priv1'); S.now = await pg.evaluate(() => Date.now()); await pg.settle(400);
       const until = async (fn, n = 40) => { const t0 = Date.now(); while (Date.now() - t0 < n * 200) { try { if (await fn()) return true } catch (_) { } await new Promise(r => setTimeout(r, 100)) } return false };
+      const must = async (fn, n) => { if (!(await until(fn, n))) throw new Error('没等到：' + fn) };
       const shown = () => pg.evaluate(() => { const d = document.querySelector('#detail'); if (d) return d.classList.contains('show') ? UI.detail : null; if (!UI.landing) return UI.sel; const c = GAMES.find(g => g.share_code === UI.landing); return c ? c.id : null });
       const text = () => pg.evaluate(() => (document.querySelector('#detail') ? document.querySelector('#dBody') : document.querySelector('#landRoot')).innerText);
-      const login = async () => { await until(async () => !!(await pg.$('#ph'))); await pg.fill('#ph', '0412 345 678'); await pg.evaluate(() => { const x = document.getElementById('bdgFx'); if (x) x.remove() }); await pg.click('[data-a="sendCode"]'); await pg.settle(400);
+      const login = async () => { await must(async () => !!(await pg.$('#ph'))); await pg.fill('#ph', '0412 345 678'); await pg.evaluate(() => { const x = document.getElementById('bdgFx'); if (x) x.remove() }); await pg.click('[data-a="sendCode"]'); await pg.settle(400);
         await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456') };
-      return { pg, ctx, errs, S, until, shown, text, login };
+      return { pg, ctx, errs, S, until, must, shown, text, login };
     };
     const idle = () => new Promise(r => setTimeout(r, 1500));
     const hold = (S, p) => { const g = gate(); S.hold[p] = g.p; return () => { delete S.hold[p]; g.open() } };
     // 刷新之后：最新数据回来了、单独取的那一局还卡着 → 放行
     const check = async (name, s, release) => {
-      await s.until(async () => await s.pg.evaluate(() => typeof ME !== 'undefined' && !!ME && !NBQ_STALE)); await idle();
+      await s.must(async () => await s.pg.evaluate(() => typeof ME !== 'undefined' && !!ME && !NBQ_STALE)); await idle();
       T(tag(name + '：单独取的结果没回来时，没有页面报错'), !s.errs.length, s.errs);
       T(tag(name + '：单独取的结果没回来时，画面还是这一局'), await s.shown() === G3, { shown: await s.shown(), api: s.S.api.slice(-8) });
-      T(tag(name + '：缺几位没被重复累加'), (await s.text()).includes('还缺 1 位'), (await s.text()).slice(0, 300));
+      T(tag(name + '：缺几位没被重复累加'), /球友\s*缺1/.test(await s.text()), (await s.text()).slice(0, 300));
       s.S.note = '新备注'; release();
       T(tag(name + '：放行后是这一局，显示新读到的内容'), await s.until(async () => await s.shown() === G3 && (await s.text()).includes('新备注')), { shown: await s.shown(), text: (await s.text()).slice(0, 200) });
-      T(tag(name + '：放行后缺几位仍对'), (await s.text()).includes('还缺 1 位'), (await s.text()).slice(0, 300));
+      T(tag(name + '：放行后缺几位仍对'), /球友\s*缺1/.test(await s.text()), (await s.text()).slice(0, 300));
       await s.pg.evaluate(async () => { await nbqRefresh(); await nbqRefresh() }); await s.pg.settle(400);
-      T(tag(name + '：再读两遍后这一局还在，缺几位不变'), await s.shown() === G3 && (await s.text()).includes('还缺 1 位'), (await s.text()).slice(0, 300));
+      T(tag(name + '：再读两遍后这一局还在，缺几位不变'), await s.shown() === G3 && /球友\s*缺1/.test(await s.text()), (await s.text()).slice(0, 300));
       T(tag(name + '：全程没有页面报错'), !s.errs.length, s.errs);
     };
     // ①：iPhone Safari 登录触发整页刷新（刷新前已经单独取到这一局、进了快照）
     if (!W) { const s = await open({ ua: IOS });
-      await s.until(async () => !!(await s.pg.$('[data-a="authAnyway"]'))); await s.pg.click('[data-a="authAnyway"]');
+      await s.must(async () => !!(await s.pg.$('[data-a="authAnyway"]'))); await s.pg.click('[data-a="authAnyway"]');
       // 刷新前的那次读取放行，刷新后的卡住
       let release = () => { }; const docs = s.S.docs;
       s.pg.on('request', q => { if (q.isNavigationRequest() && !s.S.armed) { s.S.armed = true; release = hold(s.S, '/api/game') } });
@@ -78,11 +79,11 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
       await check('① 登录刷新', s, () => release()); await s.ctx.close() }
     // ② / ③：已登录、画面停在这一局时手动刷新
     for (const gone of [false, true]) { const s = await open({});
-      await s.login(); await s.until(async () => await s.shown() === G3);
-      await s.until(async () => await s.pg.evaluate(id => (localStorage.getItem('nbq_snap') || '').includes(id), G3));
+      await s.login(); await s.must(async () => await s.shown() === G3);
+      await s.must(async () => await s.pg.evaluate(id => (localStorage.getItem('nbq_snap') || '').includes(id), G3));
       const release = hold(s.S, '/api/game'); s.S.gone = gone; await s.pg.reload(); await s.pg.settle(600);
       if (!gone) await check('② 手动刷新', s, release);
-      else { await s.until(async () => await s.pg.evaluate(() => !NBQ_STALE)); await idle(); release();
+      else { await s.must(async () => await s.pg.evaluate(() => !NBQ_STALE)); await idle(); release();
         T(tag('③ 刷新后看不到了：收起这一局并提示'), await s.until(async () => await s.shown() == null && /已结束或不公开/.test(await s.pg.evaluate(() => document.body.innerText))), { shown: await s.shown() });
         T(tag('③ 没有页面报错'), !s.errs.length, s.errs) }
       await s.ctx.close() }

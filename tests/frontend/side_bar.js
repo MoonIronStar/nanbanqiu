@@ -32,7 +32,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   T('点击层盖住整个输入框；真输入框是点不到的 1px 幽灵；灰着的发送键不吃点击', cover.sameBox && cover.ghostNoPointer && cover.ghostTiny && cover.sendNoPointer, cover);
 
   const pos = await q(`r=>{const f=x=>{const b=r.querySelector(x).getBoundingClientRect();return [b.left,b.top,b.width,b.height].map(v=>Math.round(v*10)/10)};return {box:f('.bar .box'),where:f('[data-place]'),cam:f('[data-cam]'),send:f('[data-send]')}}`);
-  T('球场标签 / 发送键靠右排好，相机不占位（真实模式：照片入口在写页里，首页没有相机；量过坐标）', JSON.stringify(pos) === JSON.stringify({ box: [12, 726, 366, 50], where: [265.1, 735, 61.9, 32], cam: [0, 0, 0, 0], send: [333, 731, 40, 40] }), pos);
+  T('球场标签 / 发送键靠右排好，相机不占位（真实模式：照片入口在写页里，首页没有相机；量过坐标）', Object.entries({ box: [12, 726, 366, 50], where: [265.1, 735, 61.9, 32], cam: [0, 0, 0, 0], send: [333, 731, 40, 40] }).every(([k, w]) => w.every((v, i) => Math.abs(pos[k][i] - v) <= 1)), pos);   // 容 1px：标签宽随字体变（Mac 与 CI 差 0.5，#1040）
 
   // ---- 点提示文字区域 → 进写页，话题（当前提示的话题）带过去，首页输入框仍没焦点 ----
   const hintBefore = await q(`r=>r.querySelector('[data-hint]').textContent`);

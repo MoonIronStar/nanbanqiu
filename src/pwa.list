@@ -68,6 +68,7 @@ pwa/style/0290-第八批.css
 pwa/style/0300-右上角消息.css
 shared/style/0330-首页引导条.css
 shared/style/0340-验证码状态.css
+shared/style/0345-保存反馈.css
 shared/style/0350-微信群入口开关.css
 shared/style/0360-迟到入口.css
 pwa/page/0020-页面.html
@@ -152,6 +153,7 @@ shared/script/0470-分享球员卡.js
 pwa/script/0250-分享球员卡.js
 shared/script/0480-分享球员卡.js
 shared/script/0490-Supabase登录.js
+shared/script/0493-保存反馈.js
 shared/script/0494-异步不抢画面.js
 shared/script/0495-接口调用.js
 shared/script/0496-新用户资料页_v3共用.js
@@ -171,6 +173,7 @@ pwa/script/0261-NbqFlow.js
 pwa/script/0270-事件.js
 pwa/script/0280-环境_演示.js
 pwa/script/0285-视口.js
+pwa/script/0286-键盘时间线.js
 pwa/script/0290-启动.js
 pwa/page/0030-结尾.html
 shared/side/0010-开头.js

@@ -62,22 +62,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  reuse:                 # 只在推 main 时开机器（GitHub 按任务向上取整到分钟计费，空跑也算 1 分钟）
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      hit: ${{ steps.r.outputs.hit }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { sparse-checkout: tools/ci_reuse.sh, sparse-checkout-cone-mode: false }
-      - id: r
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: bash tools/ci_reuse.sh tests-fast
-
   fast:
-    needs: reuse
-    if: ${{ !cancelled() && needs.reuse.outputs.hit != '1' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}   # reuse 没开机器（PR）或查询出错 → 照常测试；只有命中才跳过；草稿 PR 不测
+    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}   # 草稿 PR 不开机器
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -87,34 +73,61 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}   # PR：测 PR 最新提交本身（不是临时合并结果），和 tests.yml 一致；合并只快进，main 上就是这个提交
+      # 12-04（#522）：原来的 reuse / scope 两个小作业并进来当步骤（每个作业至少计 1 分钟）。查询出错照常测试，只有命中才跳过后面的步骤
+      - name: 推 main：同一提交已通过就复用
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        continue-on-error: true
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          out=$(mktemp); GITHUB_OUTPUT="$out" bash tools/ci_reuse.sh tests-fast
+          if grep -qx 'hit=1' "$out"; then echo "NBQ_SKIP=1" >> "$GITHUB_ENV"; fi
+      - name: PR：纯海报素材不跑测试
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # 11-30（共同所有者定：改海报不跑测试）：全是海报素材 → 不跑测试套件。两份工作流这条正则必须一致（tests/unit/ci_paths 盯着）；出图引擎和代码不算
+          POSTER_RE='^(marketing/((posters|assets)/[A-Za-z0-9_]+\.py|(img|thumb|elements|hires)/[^/]+\.(webp|md)|posters\.json|[^/]+\.md)|docs/design/[^/]+\.md|\.claude/skills/nanbanqiu-(map-)?poster/[^/]+\.md)$'
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)' 2>/dev/null || true)
+          if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE "$POSTER_RE"; then
+            echo "NBQ_SKIP=1" >> "$GITHUB_ENV"; echo "纯海报改动：不跑测试（文件核对在 tests 的 posters 任务）" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "照常测试"
+          fi
       - name: 取 origin/main（migration_audit 的「已合并的迁移不许改」要对照它）
+        if: env.NBQ_SKIP != '1'
         run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main || echo '取不到 origin/main，migration_audit 会跳过这一项'
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: env.NBQ_SKIP != '1'
         with:
           node-version: '22'
       # 11-19（#432 ③b）：慢的是个别 runner 外网极慢（超时重试 / 换镜像无效，#438），改成缓存 .deb、命中就本地装；细节见 .github/actions/ci-apt/action.yml
       - name: 系统依赖（PostgreSQL 16 + PostGIS；pglast）
+        if: env.NBQ_SKIP != '1'
         uses: ./.github/actions/ci-apt
         with:
           name: fast
           packages: postgresql-16 postgresql-16-postgis-3
           pip: pglast
       - name: 依赖缓存（PGlite、pg）
+        if: env.NBQ_SKIP != '1'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .nbq-cache
           key: nbq-fast-${{ runner.os }}-${{ hashFiles('tests/pg/package.json', 'tests/schema/package.json', 'tests/lint/package.json') }}
       - name: 跑测试（静态 + 单元 + 数据库）
+        if: env.NBQ_SKIP != '1'
         run: node tests/run_all.mjs --quick --fast --only=static,unit,schema,pg --jobs=2
       - name: 摘要
-        if: always()
+        if: always() && env.NBQ_SKIP != '1'
         run: |
           R=$(ls -td tests/reports/*/ 2>/dev/null | head -1)
           if [ -n "$R" ] && [ -f "$R/summary.md" ]; then cat "$R/summary.md" >> "$GITHUB_STEP_SUMMARY"; else echo "没有生成报告（环境准备阶段失败，看上面的日志）" >> "$GITHUB_STEP_SUMMARY"; fi
 
       # 结果也写成注解：会话里的 Claude 用 gh api 读得到（日志和附件下载在会话里被拦）
       - name: 结果注解
-        if: always()
+        if: always() && env.NBQ_SKIP != '1'
         run: |
           R=$(ls -td tests/reports/*/ 2>/dev/null | head -1)
           [ -n "$R" ] && [ -f "$R/results.json" ] || { echo "::error title=测试没跑起来::环境准备阶段失败"; exit 0; }
@@ -131,7 +144,7 @@ jobs:
           PY
 
       - name: 上传报告
-        if: always()
+        if: always() && env.NBQ_SKIP != '1'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reports-${{ github.run_number }}

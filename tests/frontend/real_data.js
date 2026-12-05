@@ -58,7 +58,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     // 页面和内存必须一致（11-03 教训）：网页端右上角槽位要和 ME 对得上；手机端没有这个槽位就只看内存
     const uiHdr = () => pg.evaluate(() => { const m = document.querySelector('#meSlot'); return m ? { web: true, me: !!m.querySelector('.me'), login: !!m.querySelector('[data-a="login"]'), ME: !!ME } : { web: false, ME: !!ME } });
     const uiOK = async want => { await pg.settle(300); const h = await uiHdr(); return !h.web || (want ? h.me && !h.login : h.login && !h.me) };
-    const login = async () => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.fill('#otp', '123456'); await pg.until(() => pg.evaluate(() => (typeof ME !== 'undefined' && ME && document.querySelector('#meSlot .av, .av')) || document.querySelector('#npName')), 10000); await pg.settle(300) };   // 等页面真画出头像（或新号资料框）再往下读元素（#304 第5条）
+    const login = async () => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456'); await pg.until(() => pg.evaluate(() => (typeof ME !== 'undefined' && ME && document.querySelector('#meSlot .av, .av')) || document.querySelector('#npName')), 10000); await pg.settle(300) };   // 等页面真画出头像（或新号资料框）再往下读元素（#304 第5条）
 
     // ① 预览站：数据仍是演示
     await pg.goto('https://nanbanqiu-preview.pages.dev/'); await pg.settle(600);
@@ -78,7 +78,10 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     // ③ 老用户登录
     api.length = 0; await login(); s = await state();
     T(tag('登录后页面也是已登录的样子（右上角头像）'), await uiOK(true), await uiHdr());
+    // 手机端发现页没有头像，自己走到通知页量（#905：普通启动不再被切到通知页，原来这条靠那次误切页才量得到）
+    if (!W) { await pg.evaluate(() => { UI.msgTab = 'ntf'; go('notif') }); await pg.settle(300) }
     T(tag('头像印色：库里的色名 paper 换成纸白色值，页面上画的是纸白（不是黑色）'), await pg.evaluate(() => { const h = document.querySelector('#meSlot .av, .av'); return !!ME && ME.color === '#F4EFE3' && !!h && /F4EFE3/i.test(h.innerHTML) && !/color:\s*paper/i.test(h.innerHTML) }), await pg.evaluate(() => ({ c: ME.color, h: (document.querySelector('.av') || {}).innerHTML?.slice(0, 160) })));
+    if (!W) { await pg.evaluate(() => go('disc')); await pg.settle(300) }
     T(tag('老用户：读入我 / 球局 / 球友'), s.me === 'Sam' && s.g === 1 && s.u === 2 && api.includes('GET /api/games') && api.includes('GET /api/games/mine') && api.includes('GET /api/invites'), [s, api]);
     const g = await pg.evaluate(() => { const c = V(GAMES[0]); return { ntrp: [c.ntrp_min, c.ntrp_max], iso: typeof GAMES[0].starts_at, venue: c.v && c.v.short, spots: c.spots, host: c.host && c.host.name, club: ME.home_club_ids, gender: ME.gender } });
     T(tag('球局字段对得上前台：水平范围、开始时间、球场、空位、发起人'), g.ntrp[0] === 4 && g.ntrp[1] === 6.5 && g.iso === 'string' && g.venue === 'Test TC' && g.spots === 3 && g.host === 'Host', g);

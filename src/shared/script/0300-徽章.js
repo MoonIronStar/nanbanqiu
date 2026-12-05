@@ -23,7 +23,7 @@ function bdgSeenAdd(uid,code){try{const a=bdgSeenList(uid);if(!a.includes(code))
 const BDG_UNIT={first:'场',ten:'场',fifty:'场',hundred:'场',host10:'场',night:'场',early:'场',surface:'种场地',explorer:'个 Club',streak:'周',kudos:'次好评',partner:'场'};
 const BDG_CHAIN=[['first','ten','fifty','hundred']];
 // 连续周（真实球局）
-function bdgStreak(uid){const W=7*864e5,mon=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return +d};
+function bdgStreak(uid){const W=7*864e5,mon=t=>+cwDayStart(t,-((cwOf(t).getDay()+6)%7));
   const wk=new Set(GAMES.filter(g=>g.status!=='cancelled'&&rcEnd(g)<=Date.now()&&PARTS.some(p=>p.game_id===g.id&&p.user_id===uid&&p.status==='approved')).map(g=>mon(new Date(g.starts_at))));
   let w=mon(Date.now());if(!wk.has(w))w=mon(w-W+36e5);let n=0;while(wk.has(w)){n++;w=mon(w-W+36e5)}return n}
 const _bdgStats=stats;stats=function(uid){const s=_bdgStats(uid);s.streak=Math.max(s.streak||0,bdgStreak(uid));const rec=BDG[uid]||{};
@@ -48,7 +48,7 @@ let BDG_RARE={t:0,m:{}};
 function bdgRarity(code){if(Date.now()-BDG_RARE.t>6e4){const m={};let n=0;Object.keys(USERS).forEach(u=>{const s=stats(u);if(s.played<1)return;n++;s.badges.forEach(b=>{if(b.got)m[b.code]=(m[b.code]||0)+1})});BDG_RARE={t:Date.now(),m,n}}
   return Math.max(1,Math.round((BDG_RARE.m[code]||0)/Math.max(1,BDG_RARE.n)*100))}
 function bdgNext(s,code){const ch=BDG_CHAIN.find(c=>c.includes(code));if(!ch)return null;const i=ch.indexOf(code);const nx=s.badges.find(b=>b.code===ch[i+1]);return nx&&!nx.got?nx:null}
-const bdgDate=t=>{const d=new Date(t);return `${d.getFullYear()} 年 ${d.getMonth()+1} 月 ${d.getDate()} 日`};
+const bdgDate=t=>{const d=cwOf(t);return `${d.getFullYear()} 年 ${d.getMonth()+1} 月 ${d.getDate()} 日`};
 
 // ---------- 庆祝 / 查看 ----------
 function bdgShow(uid,code,mode){const s=stats(uid),b=s.badges.find(x=>x.code===code);if(!b)return;const self=!!ME&&uid===ME.id,r=(BDG[uid]||{})[code],isNew=self&&r&&!r.seen;
