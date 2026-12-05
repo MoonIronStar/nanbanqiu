@@ -55,7 +55,7 @@ const at = (k, h, m = 0) => { const d = new Date(BASE); d.setHours(0, 0, 0, 0); 
 
     await pg.goto('https://nanbanqiu.app/'); await pg.settle(600);
     BASE = await pg.evaluate(() => Date.now()); S.invs = [inv(I1, HOST, ME, 1, 9, { note: '周六打一盘' }), inv(I2, HOST, ME, 2, 10), inv(I3, HOST, ME, 3, 11), inv(I4, ME, HOST, 4, 8)];
-    await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.fill('#otp', '123456'); await until('登录后读入 4 条邀约', () => pg.evaluate(() => ME && INVITES.length === 4), 10000); await pg.settle(200);
+    await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456'); await until('登录后读入 4 条邀约', () => pg.evaluate(() => ME && INVITES.length === 4), 10000); await pg.settle(200);
     const a = await inv1(I1);
     T(tag('登录后读入：4 条邀约，时间换成「第几天 + 时:分」'), (await pg.evaluate(() => INVITES.length)) === 4 && a && a.status === 'pending' && a.o === 1 && a.t === '09:00' && a.e === '10:30' && a.venue_id === V1, a);
 
