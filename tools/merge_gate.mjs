@@ -11,7 +11,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), R = 
 const ok = (id, msg) => ({ id, ok: true, msg }), no = (id, msg) => ({ id, ok: false, msg });
 
 // facts: { state, base, sha, ff:'ff'|'relaxed'|'no', ffWhy, docsOnly, ci:{'tests-fast','tests'}: 'success'|<其它描述>|null,
-//          dbChanged, dbParity:bool, bodyOk:bool, bodyWhy, level:'owner'|'review'|'self', me, coOwners:[], reviewPass:[7位], carryWhy:string|null, clean:bool }
+//          dbChanged, dbParity:bool, bodyOk:bool, bodyWhy, level:'owner'|'review'|'self', me, coOwners:[], coPathOk:bool, reviewPass:[7位], carryWhy:string|null, clean:bool }
 export function evaluate(f) {
   const r = [], s7 = String(f.sha || '').slice(0, 7);
   r.push(f.state === 'open' && f.base === 'main' ? ok('open', `PR 打开着，目标 main（${s7}）`) : no('open', `PR 状态 ${f.state} / 目标 ${f.base}`));
@@ -24,8 +24,8 @@ export function evaluate(f) {
   r.push(!f.dbChanged ? ok('db', '没改数据库结构，不需要 db-parity') : f.dbParity ? ok('db', 'db-parity 在库结构最后一次改动之后通过') : no('db', '改了数据库：需要在库结构最后一次改动之后跑 db-parity 并通过'));
   r.push(f.bodyOk ? ok('body', 'PR 描述核对通过') : no('body', `PR 描述核对没过：${f.bodyWhy || ''}`.trim()));
   if (f.level === 'owner') {
-    const who = f.me === 'SMG562' ? '所有者' : (f.coOwners || []).includes(f.me) ? '共同所有者' : null;
-    r.push(who ? ok('level', `改了红线文件：${who} ${f.me} 合并`) : no('level', '改了红线文件：只有所有者或共同所有者能合'));
+    const who = f.me === 'SMG562' ? '所有者' : (f.coOwners || []).includes(f.me) && f.coPathOk ? '共同所有者' : null;
+    r.push(who ? ok('level', `改了红线文件：${who} ${f.me} 合并`) : no('level', '改了红线文件：只有所有者，或 CODEOWNERS 对应行写了他的共同所有者能合'));
   } else if (f.level === 'review') {
     r.push((f.reviewPass || []).includes(s7) ? ok('level', `独立复核：已有「通过 ${s7}」留言`) : f.carryWhy ? ok('level', `独立复核：沿用——${f.carryWhy}`) : no('level', '需要独立复核'));
   } else r.push(ok('level', '自助合并：无红线、无需复核'));
@@ -68,13 +68,14 @@ export function gather(N) {
   const level = sh('node', ['tools/decision_card.mjs', '--level'], files.join('\n')).stdout.trim() || 'self';
   const me = (() => { try { return gh('user', '--jq', '.login').trim() } catch { return '' } })();
   const co = (git('show', 'origin/main:.github/CO_OWNERS').stdout || '').split('\n').map(x => x.trim()).filter(x => x && !x.startsWith('#'));
+  const coPathOk = level === 'owner' && sh('node', ['tools/decision_card.mjs', '--co-ok', me], files.join('\n')).status === 0;
   let reviewPass = [], carryWhy = null;
   if (level === 'review') {
     const bodies = gh('--paginate', `repos/${R}/issues/${N}/comments`, '--jq', '[.[]|select(.user.type!="Bot")|.body]');
     reviewPass = sh('node', ['tools/review_state.mjs', 'pass'], bodies).stdout.split('\n').filter(Boolean);
     for (const o of reviewPass) { const c = sh('node', ['tools/review_carry.mjs', o, sha, 'origin/main']); if (c.status === 0) { carryWhy = c.stdout.trim(); break } }
   }
-  return { state: pr.state, base: pr.base.ref, sha, ff, ffWhy, docsOnly, ci, otherFail: otherFailNames, dbChanged, dbParity, bodyOk: pb.status === 0, bodyWhy: (pb.stdout + pb.stderr).trim().split('\n')[0], level, me, coOwners: co, reviewPass, carryWhy, clean: git('status', '--porcelain').stdout.trim() === '' };
+  return { state: pr.state, base: pr.base.ref, sha, ff, ffWhy, docsOnly, ci, otherFail: otherFailNames, dbChanged, dbParity, bodyOk: pb.status === 0, bodyWhy: (pb.stdout + pb.stderr).trim().split('\n')[0], level, me, coOwners: co, coPathOk, reviewPass, carryWhy, clean: git('status', '--porcelain').stdout.trim() === '' };
 }
 
 if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url))) {

@@ -88,7 +88,9 @@ PB=$(node tools/pr_body_check.mjs "$N" --merge 2>&1) && yes "PR 描述：入口�
 ME=$(gh api user --jq .login 2>/dev/null || echo "")
 case "$(echo "$CHG" | node tools/decision_card.mjs --level 2>/dev/null)" in
   owner) if [ "$ME" = SMG562 ]; then yes "改了红线文件：所有者本人合并"
-    elif git show origin/main:.github/CO_OWNERS 2>/dev/null | grep -v '^#' | grep -qxF "$ME"; then yes "改了红线文件：共同所有者 $ME 合并（名单在 main 的 .github/CO_OWNERS）"   # 11-13：所有者批准协作者接近所有者权限；名单只认 main 上的版本
+    elif git show origin/main:.github/CO_OWNERS 2>/dev/null | grep -v '^#' | grep -qxF "$ME"; then   # 名单只认 main 上的版本
+      if BAD=$(echo "$CHG" | node tools/decision_card.mjs --co-ok "$ME"); then yes "改了红线文件：共同所有者 $ME 合并（这些路径的 CODEOWNERS 行都写了他）"
+      else no "改了红线文件：${BAD:-读不到 CODEOWNERS} 的 CODEOWNERS 行没写 $ME，要所有者（SMG562）合，在 PR 上说明后等点头"; fi
     else no "改了红线文件（CODEOWNERS）：只有所有者（SMG562）或共同所有者（.github/CO_OWNERS）能合，在 PR 上说明后等点头"; fi ;;
   review) PASS=$(gh api "repos/$R/issues/$N/comments" --paginate --jq '[.[]|select(.user.type!="Bot")|.body]' 2>/dev/null | node tools/review_state.mjs pass 2>/dev/null)   # 解析统一在 review_state.mjs（只认留言第一行，#201）
     if printf '%s\n' "$PASS" | grep -qx "${SHA:0:7}"; then yes "独立复核：已有「通过 ${SHA:0:7}」留言"
