@@ -148,7 +148,7 @@ function App(el,init){
   const clearRto=()=>{if(!S.rto)return;S.rto=null;el.querySelectorAll('.sheet .rr.tgt').forEach(r=>r.classList.remove('tgt'));rtoHint('回复…')};
   const drawViewer=()=>{const x=find(S.view);if(!x)return;
     $('.viewer').innerHTML=`<button class="x" data-close>${ic('x')}</button>${x.pics&&x.pics.length>1?`<button class="vn l" data-vnav="-1" aria-label="上一张">${ic('back')}</button><button class="vn r" data-vnav="1" aria-label="下一张">${ic('back')}</button>`:''}<div class="img">${(x.pics&&x.pics.length?x.pics:[x.pic]).map(p=>`<div>${PIC(p,'full',x.tone)}</div>`).join('')}</div>${x.pics&&x.pics.length>1?`<div class="hd2 vd">${x.pics.map((_,i)=>`<i${i===(S.viewI||0)?' class="on"':''}></i>`).join('')}</div>`:''}
-      <div class="cap"><div class="t"><span class="tx">${esc(x.x)}</span></div><div class="m">${x.w?`<span class="pl">${esc(x.w)}</span><i>·</i>`:''}${String(x.id)[0]==='a'?`<span>${new Date(x.t).getMonth()+1}.${new Date(x.t).getDate()} · 仅自己可见</span>`:`<span>${ago(x.t)}</span><span class="sp"></span>${ballBtn(x)}`}</div></div>`;
+      <div class="cap"><div class="t"><span class="tx">${esc(x.x)}</span></div><div class="m">${x.w?`<span class="pl">${esc(x.w)}</span><i>·</i>`:''}${String(x.id)[0]==='a'?`<span>${nbqYMD(x.t).m}.${nbqYMD(x.t).d} · 仅自己可见</span>`:`<span>${ago(x.t)}</span><span class="sp"></span>${ballBtn(x)}`}</div></div>`;
     const im=$('.viewer .img');if(im&&im.children.length>1){im.scrollLeft=(S.viewI||0)*im.clientWidth;const sy=()=>{const k=Math.round(im.scrollLeft/im.clientWidth),n=im.children.length;S.viewI=k;el.querySelectorAll('.viewer .vd i').forEach((d,i)=>d.classList.toggle('on',i===k));const l=$('.viewer .vn.l'),r=$('.viewer .vn.r');if(l)l.classList.toggle('off',k<=0);if(r)r.classList.toggle('off',k>=n-1)};im.onscroll=sy;sy()}};
   const vGo=d=>{const im=$('.viewer .img');if(!S.view||!im||im.children.length<2)return;const k=Math.max(0,Math.min(im.children.length-1,(S.viewI||0)+d));im.scrollTo({left:k*im.clientWidth,behavior:'smooth'})};
   if(desk)document.addEventListener('keydown',e=>{if(!S.view||!el.isConnected)return;if(e.key==='ArrowLeft')vGo(-1);else if(e.key==='ArrowRight')vGo(1);else if(e.key==='Escape'){S.view=null;state()}});
@@ -284,7 +284,7 @@ function App(el,init){
     if(S.cmp.lib)S.libT=setTimeout(libFill,440)};
   const libFill=()=>{const C=S.cmp;if(!C||C.libReady)return;C.libReady=true;el.querySelectorAll('.compose .pkb').forEach(b=>{const q=b.dataset.pk;b.insertAdjacentHTML('afterbegin',PIC(q,'band'));const v=b.firstElementChild;if(v)v.animate([{opacity:0},{opacity:1}],{duration:180,easing:'ease-out'})})};
   // 带走一张图：9:16
-  const dt=t=>{const d=new Date(t);return `${d.getMonth()+1}.${String(d.getDate()).padStart(2,'0')}  ${hm(t)}`};
+  const dt=t=>{const d=cwOf(t,CITY.tz,true),y=d.getFullYear(),p=n=>String(n).padStart(2,'0');return `${y===nbqYMD(Date.now()).y?'':y+'.'}${d.getMonth()+1}.${p(d.getDate())}  ${p(d.getHours())}:${p(d.getMinutes())}`};   // 分享图：城市时间、绝对日期（#997）
   const MK=`<svg viewBox="0 0 100 100"><use href="#ballR"/></svg>场边<sup class="h24">24h</sup>`;
   const card0=(x,T)=>T==='photo'
     ?`<div class="fill">${PIC(x.pic,'full',x.tone)}</div><div class="scg"></div><div class="mk">${MK}<span>${esc(CITY.en.toUpperCase())}</span></div><div class="scb"><div class="s1">${esc(x.x)}</div><div class="s2">${x.w?esc(x.w)+'  ·  ':''}${dt(x.t)}</div>${U(x).anon?'':`<div class="s3">${esc(U(x).n)}</div>`}</div>`
@@ -302,11 +302,11 @@ function App(el,init){
       <p class="snote">${isW?'图上只有照片和编号，没有名字。':'只能分享自己发的，图上不含回复。'}</p>`};
   // 留给自己
   const keepRow=x=>`<div class="keep" data-keep="${x.id}"><div><b>${x.keep?'会留下来':'到期就消失'}</b><p>${x.keep?'24 小时后收进「我的」，只有你看得到':'想留下来？打开就好，只有你看得到'}</p></div><span class="tg${x.keep?' on':''}"></span></div>`;
-  const drawAlbum=()=>{const pend=S.L.filter(x=>x.mine&&Date.now()-x.t<24*H),MO={};S.A.forEach(x=>{const m=new Date(x.t).getMonth()+1;(MO[m]=MO[m]||[]).push(x)});
+  const drawAlbum=()=>{const pend=S.L.filter(x=>x.mine&&Date.now()-x.t<24*H),y0=nbqYMD(Date.now()).y,md=t=>{const d=nbqYMD(t);return `${d.m}.${d.d}`};
     $('.album').innerHTML=`<div class="cnav"><button class="ib" data-aback>${ic('back')}</button><button class="bkh" data-gohome>场边</button></div>
       <div class="scroll" style="padding-top:0"><div class="ah"><div class="k">${ic('lock')}仅自己可见</div><h3>我发布的场边</h3><p>你发的每一条，公开 24 小时后自动存到这里。</p></div>
       ${pend.length?`<div class="pend">${pend[0].pic?`<span class="th">${PIC(pend[0].pic,'hero',pend[0].tone,{sz:'48px',am:0})}</span>`:''}<div>公开中 <b>${pend.length} 条</b>，${life(pend[0].t).txt.replace('还剩 ','')}后存到这里</div></div>`:''}
-      ${Object.keys(MO).sort((a,b)=>b-a).map(m=>`<div class="mon">${['','一','二','三','四','五','六','七','八','九','十','十一','十二'][m]}月</div><div class="ag">${MO[m].map(x=>x.pic?`<div class="at" data-pic="${x.id}">${PIC(x.pic,'hero',x.tone,{sz:ALSZ,lazy:true})}<em>${new Date(x.t).getMonth()+1}.${new Date(x.t).getDate()}</em></div>`:`<div class="at tx3"><p>${esc(x.x)}</p><em>${new Date(x.t).getMonth()+1}.${new Date(x.t).getDate()}</em></div>`).join('')}</div>`).join('')}</div>`};
+      ${nbqByMonth(S.A).map(({y,m,items})=>`<div class="mon">${y===y0?['','一','二','三','四','五','六','七','八','九','十','十一','十二'][m]+'月':y+'年'+m+'月'}</div><div class="ag">${items.map(x=>x.pic?`<div class="at" data-pic="${x.id}">${PIC(x.pic,'hero',x.tone,{sz:ALSZ,lazy:true})}<em>${md(x.t)}</em></div>`:`<div class="at tx3"><p>${esc(x.x)}</p><em>${md(x.t)}</em></div>`).join('')}</div>`).join('')}</div>`};
   const showRemind=id=>{const x=find(id);if(!x)return;const r=$('.remind'),mins=Math.max(1,Math.round((24*H-(Date.now()-x.t))/M));
     r.innerHTML=`${x.pic?`<span class="th">${PIC(x.pic,'hero',x.tone,{sz:'48px',am:0})}</span>`:''}<div><p>「${esc(x.x.length>12?x.x.slice(0,12)+'…':x.x)}」还剩 <b>${mins} 分钟</b>，刚刚又有 3 个人点了网球。</p><div class="bt"><button class="k1" data-keep1="${x.id}">留下来</button><button data-letgo>让它走</button></div></div>`;
     r.classList.add('show')};

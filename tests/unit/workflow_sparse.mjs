@@ -24,4 +24,9 @@ for (const f of fs.readdirSync(WF).filter(f => /\.ya?ml$/.test(f))) {
       for (const im of fs.readFileSync(path.join(ROOT, u), 'utf8').matchAll(/from '(\.\.?\/[\w./-]+\.mjs)'/g)) { const d = path.posix.join(path.posix.dirname(u), im[1]); if (seen.has(d)) continue; seen.add(d); todo.push(d); T(`${f}:${name} 的 ${u} 引入了 ${d}，必须在 sparse-checkout 里`, has(d)) } }
   }
 }
+// ⑤ 作业按 cron 字面量分流（12-05，#522 降频）：改了 cron 忘改 if，作业会静默不跑
+for (const f of fs.readdirSync(WF).filter(f => /\.ya?ml$/.test(f))) {
+  const txt = fs.readFileSync(path.join(WF, f), 'utf8'), crons = new Set([...txt.matchAll(/^\s*- cron: '([^']+)'/gm)].map(m => m[1]));
+  for (const m of txt.matchAll(/github\.event\.schedule [=!]= '([^']+)'/g)) T(`${f}: if 里的 '${m[1]}' 必须是声明过的 cron`, crons.has(m[1]));
+}
 console.log(`workflow_sparse: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

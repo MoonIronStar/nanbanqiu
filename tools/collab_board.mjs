@@ -7,14 +7,14 @@
 // 安全：只读 PR 元数据，不执行 PR 里的任何代码（工作流只用默认分支的版本）；评论正文只做正则匹配，不进 shell；机器人的评论不算「独立复核」（pr_merge.sh 认的字符串在提醒里写成占位符）。
 import { collect } from './review_state.mjs';
 import { REPO } from './lib/repo.mjs';
-import { execFileSync } from 'node:child_process'; import crypto from 'node:crypto'; import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
-import { levelOf, redLines } from './decision_card.mjs'; import { carries } from './review_carry.mjs';
+import { execFile, execFileSync } from 'node:child_process'; import crypto from 'node:crypto'; import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
+import { levelOf, redLines, coOwns } from './decision_card.mjs'; import { carries } from './review_carry.mjs';
 
 export const OWNER = 'SMG562', WIP_LIMIT = 2, IDLE_DAYS = 3, D = 864e5;
 // 11-13（#233 活锁）：协作者每合一次 main 要等约 5 分钟 CI，而 main 约 20 分钟动一次、所有者约 16 分钟才看一次，同步永远追不上。
 // 同一个 PR 已「合并 main」≥ SYNC_LOOP 次、CI 又是绿的 = 别再同步，留【可合】让所有者当场合（GitHub 的 Approve 不是闸门）。
 // 11-13（协作者指出，#250）：共同所有者只在「CODEOWNERS 那一行也写了他」的路径上能自己合；只写 @SMG562 的路径（pr_merge.sh、gate.sh、CLAUDE.md、ADR、collab-board.yml …）GitHub 分支规则要所有者审，由所有者会话当场合
-export const coOwns = (ownerFiles, codeownersText, login) => { const lines = codeownersText.split('\n').filter(l => /^\//.test(l) && l.includes('@' + login)), res = redLines(lines.join('\n')); return ownerFiles.length > 0 && ownerFiles.every(f => res.some(r => r.test(f))) };
+export { coOwns };
 export const SYNC_LOOP = 2;
 // 11-13（#266）：也认 sync_main.sh 写的「合并 origin/main，为快进合并做准备」（以前只认英文，脚本同步全算 0 次，提示从没触发）
 export const syncsOf = commits => commits.filter(c => (c.parents || []).length > 1 && /^(Merge (remote-tracking )?(branch )?'?(origin\/)?main\b|合并 (origin\/)?main(?![\w\/-]))/.test(c.message || '')).length;
@@ -138,7 +138,7 @@ const GUIDE = `**怎么用**：每个 PR 的「球」由机器从 CI、冲突、
 //   规则：每个提交在 PR 评论里留标记 nbq-main:<提交号前 7 位>，重复运行不重发；一次运行一个 PR 最多一条（汇总这次的所有相关提交）；
 //   机器人的 PR 不发；一律 @ PR 作者（提交作者是会话署名，对不上 PR 作者，不按它判断）；跳过合并提交（「合并 origin/main」的改动文件是另一条线的全部改动，
 //   会把没改的文件说成同改；那些改动的原始提交本身也在时间窗里）。纯函数，网络在 main() 里。
-export const MAIN_WINDOW_H = 6;                                   // 看板每 3 小时兜底跑一次：看最近 6 小时，漏一轮也接得上
+export const MAIN_WINDOW_H = 12;                                  // 看板每 6 小时兜底跑一次：看最近 12 小时，漏一次也补得上（评论按提交去重）
 export const mainKey = sha => `nbq-main:${sha.slice(0, 7)}`;
 const mentionRe = n => new RegExp(`(^|[^\\w&/#])#${n}(?!\\d)`);
 export function mainNotices(prs, commits) {
@@ -186,29 +186,41 @@ export function render(rows, now = Date.now()) {
 
 // #471：maxBuffer 默认 1MB，大合并提交（6a82afd，patch JSON 约 0.9MB+）会 ENOBUFS 让整个看板失败
 const gh = (...a) => execFileSync('gh', ['api', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 }), list = path => JSON.parse(gh('--paginate', '--slurp', path)).flat();
+// #522：逐个串行读 19 个 PR 要 60～80 秒（按 2 分钟计费）。只有 GitHub 读取并发（CONCURRENCY 路）；写评论 / 标签和 git fetch 仍串行
+export const CONCURRENCY = 8;
+export async function pool(items, n, fn) { const out = new Array(items.length); let i = 0; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k], k) } })); return out }
+const ghA = (...a) => new Promise((ok, no) => execFile('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }, (e, out) => e ? no(e) : ok(out)));
+const listA = async path => JSON.parse(await ghA('--paginate', '--slurp', path)).flat();
 // 取开着的每个 PR 的状态（CI、复核、级别、落后 main 几个提交）并分类 → [{ p, c }]；看板和 tools/review_queue.mjs 共用（11-11：自动复核巡检）
-export function gather(R, now = Date.now()) {
-  const CO = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.github/CODEOWNERS'), 'utf8');
-  const rows = [];
-  for (const x of list(`repos/${R}/pulls?state=open&per_page=100`)) {
+export async function gather(R, now = Date.now()) {
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.github');
+  const CO = fs.readFileSync(path.join(dir, 'CODEOWNERS'), 'utf8'), coList = fs.readFileSync(path.join(dir, 'CO_OWNERS'), 'utf8').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+  // 草稿不读 commits / mergeable_state：classify 对草稿直接返回「排队中」，这两样和 db-parity、复核沿用都用不上
+  const reads = await pool(await listA(`repos/${R}/pulls?state=open&per_page=100`), CONCURRENCY, async x => {
     // 改动文件用 compare（main...提交，和 pr_merge.sh 看到的一致）；PR 的 files 接口在 main 前进后会滞后，把别人已合并的文件也算进来
-    const cmp = JSON.parse(gh(`repos/${R}/compare/main...${x.head.sha}`, '--jq', '{files:[.files[].filename],behind:.behind_by}')), files = cmp.files;
-    const runs = JSON.parse(gh(`repos/${R}/actions/runs?head_sha=${x.head.sha}&per_page=50`)).workflow_runs;
-    const st = w => runState(runs, w, now);
-    const comments = list(`repos/${R}/issues/${x.number}/comments?per_page=100`).map(c => ({ body: c.body || '', bot: c.user?.type === 'Bot', at: c.created_at }));
-    const syncs = syncsOf(list(`repos/${R}/pulls/${x.number}/commits?per_page=100`).map(c => ({ parents: c.parents, message: c.commit.message })));
-    const mergeable = gh(`repos/${R}/pulls/${x.number}`, '--jq', '.mergeable_state').trim();
-    const lv = levelOf(files, CO), isCo = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.github/CO_OWNERS'), 'utf8').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#')).includes(x.user.login);
+    const [cmp, runs, comments, commits, mergeable] = await Promise.all([
+      ghA(`repos/${R}/compare/main...${x.head.sha}`, '--jq', '{files:[.files[].filename],behind:.behind_by}').then(JSON.parse),
+      ghA(`repos/${R}/actions/runs?head_sha=${x.head.sha}&per_page=50`).then(t => JSON.parse(t).workflow_runs),
+      listA(`repos/${R}/issues/${x.number}/comments?per_page=100`),
+      x.draft ? [] : listA(`repos/${R}/pulls/${x.number}/commits?per_page=100`),
+      x.draft ? '' : ghA(`repos/${R}/pulls/${x.number}`, '--jq', '.mergeable_state').then(t => t.trim()),
+    ]);
+    return { x, cmp, runs, comments, commits, mergeable };
+  });
+  return reads.map(({ x, cmp, runs, commits, mergeable, ...r }) => {
+    const files = cmp.files, st = w => runState(runs, w, now);
+    const comments = r.comments.map(c => ({ body: c.body || '', bot: c.user?.type === 'Bot', at: c.created_at }));
+    const syncs = syncsOf(commits.map(c => ({ parents: c.parents, message: c.commit.message })));
+    const lv = levelOf(files, CO), isCo = coList.includes(x.user.login);
     const p = { number: x.number, title: x.title, branch: x.head.ref, author: x.user.login, draft: x.draft, sha: x.head.sha, mergeable, behind: cmp.behind, syncs, files, coOwner: isCo && lv.level === 'owner' && coOwns(lv.owner, CO, x.user.login), updated: x.updated_at, level: lv.level, ci: { tests: st('tests'), fast: st('tests-fast') }, labels: x.labels.map(l => l.name), deps: depsOf(x.body), comments };
-    p.db = dbFacts(x.number, p.sha, files); if (p.db.changed && p.db.parity === null) console.log(`::warning title=协作看板::#${x.number} 含数据库改动，但 db-parity 的判断取不到：${p.db.why}。看板暂不提醒所有者，请查原因（别让这个功能静默失效）`);   // 只有含库结构文件的 PR 才会去调 merge_drift.sh（很少）
-    p.review = reviewState(comments, p.sha, p.level === 'review' ? gitCarry(x.number, p.sha) : undefined); rows.push({ p, c: classify(p, now) });
-  }
-  return rows;
+    p.db = x.draft ? { changed: false, files: [], parity: null } : dbFacts(x.number, p.sha, files); if (p.db.changed && p.db.parity === null) console.log(`::warning title=协作看板::#${x.number} 含数据库改动，但 db-parity 的判断取不到：${p.db.why}。看板暂不提醒所有者，请查原因（别让这个功能静默失效）`);   // 只有含库结构文件的 PR 才会去调 merge_drift.sh（很少）
+    p.review = reviewState(comments, p.sha, p.level === 'review' && !x.draft ? gitCarry(x.number, p.sha) : undefined); return { p, c: classify(p, now) };
+  });
 }
-function main() {
+async function main() {
   const dry = process.argv.includes('--dry'), R = REPO, now = Date.now();
   const post = (n, body) => dry ? console.log(`[评论 #${n}] ${body.split('\n').slice(1, 3).join(' ')}`) : gh('-X', 'POST', `repos/${R}/issues/${n}/comments`, '-f', `body=${body}`);
-  const rows = gather(R, now);
+  const rows = await gather(R, now);
   const board = render(rows, now); console.log(board);
   for (const { p, c } of rows) {
     const want = labelsFor(p.labels, c.ball);
@@ -245,4 +257,4 @@ function main() {
   if (okey && okey !== prev) post(issue.number, `<!-- nbq-owner-set:${okey} -->\n@${OWNER} 现在需要你的 PR：${rows.filter(r => r.c.ball === 'owner').map(r => `#${r.p.number} ${r.p.title}（${r.c.reason}）`).join('；')}。其余不用你处理。`);
   else if (!okey && prev) post(issue.number, `<!-- nbq-owner-set: -->\n现在没有需要所有者处理的 PR。`);
 }
-if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url))) main();
+if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url))) await main();

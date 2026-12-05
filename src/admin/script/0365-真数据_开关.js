@@ -10,7 +10,7 @@ const RSW_ITEMS=[
   ['photos_paused','停传照片','开：场边不再接收新照片（上传返回「照片上传暂时关闭」，前台隐藏相机入口）；已发的照片照常显示，文字照常发。'],
   ['off_release_hold','暂停发布（流程闸门）','开：回滚或出事后，合并和推 main 会被合并检查与推送钩子拦住（防止下一次合并盖掉回滚）；用户端、前台完全不受影响。修好后先在 #65「本周」块写一句原因，再关闭。']];
 // 前台功能熄灭（ADR 0017，#514 T6 ③）：键 = off_<NBQ_*_ON 去前后缀小写>；清单与 tests/spec/release_contract.json 的 flags 一一对应（release_safety ③ 守着）。开 = 对全体关掉该功能，用户下次打开 / 刷新生效
-const RSW_FF=[['off_a2hs2','添加到桌面引导（二期）'],['off_a2hs_policy','添加到桌面：统一提示规则'],['off_intro','首页引导条（球场灯）'],['off_flow_login','登录整页流程（NbqFlow）'],['off_flow_profile','新用户资料页整页（NbqFlow）'],['off_rackets','我的球拍'],['off_rk_top','球拍弹层：贴屏幕上方'],['off_pend','保存中小提示（统一状态胶囊）'],['off_community','加入微信约球群入口（首页 / 页脚 / 设置）'],['off_utr','我的 UTR'],['off_buddies','球友'],['off_sb_photos','场边：照片'],['off_sb_photo_post','场边：照片发布'],['off_sb_later','场边：稍后公开'],['off_sb_newtopic','场边：发起新话题'],['off_sb_fills','场边：话题开头三行'],['off_sb_tones','场边：照片色调'],['off_privwx','私人球局：互相展示微信号'],['off_loginsafe','登录保护（多标签刷新锁）']];
+const RSW_FF=[['off_a2hs2','添加到桌面引导（二期）'],['off_a2hs_policy','添加到桌面：统一提示规则'],['off_intro','首页引导条（球场灯）'],['off_flow_login','登录整页流程（NbqFlow）'],['off_flow_profile','新用户资料页整页（NbqFlow）'],['off_rackets','我的球拍'],['off_rk_top','球拍弹层：贴屏幕上方'],['off_pend','保存中小提示（统一状态胶囊）'],['off_community','加入微信约球群入口（首页 / 页脚 / 设置）'],['off_utr','我的 UTR'],['off_buddies','球友'],['off_citytz','球局时间按城市时区'],['off_sb_photos','场边：照片'],['off_sb_photo_post','场边：照片发布'],['off_sb_later','场边：稍后公开'],['off_sb_newtopic','场边：发起新话题'],['off_sb_fills','场边：话题开头三行'],['off_sb_tones','场边：照片色调'],['off_privwx','私人球局：互相展示微信号'],['off_loginsafe','登录保护（多标签刷新锁）']];
 async function rswLoad(){if(RSW.loading)return;RSW.loading=true;const r=await admApi('GET','/switches');RSW.loading=false;
   if(r.status===401)return toLogin('登录已过期，请重新登录');
   if(r.ok&&r.body&&Array.isArray(r.body.switches)){RSW.d=r.body.switches;RSW.err=null}else RSW.err=realErr(r);if(RL.me&&S.page==='switches')render()}
@@ -19,11 +19,11 @@ function realSwitchesPage(){if(!realCan('switch.set'))return `<div class="card n
   if(!RSW.d)return `<div class="card nodata"><h2>开关</h2><p>${RSW.err?esc(RSW.err)+' <button class="btn sm" data-rsw="reload">重试</button>':'读取中…'}</p></div>`;
   const by={},b=RSW.busy?' disabled':'';RSW.d.forEach(x=>{by[x.key]=x});
   return RSW_ITEMS.map(([k,name,desc])=>{const on=!!(by[k]&&by[k].is_on);
-    return `<div class="card"><div class="ch"><b>${esc(name)}</b><span class="pill ${on?'w':'g'}">${on?'已开启':'关闭中'}</span><small>${by[k]&&by[k].updated_at?'上次改动 '+esc(String(by[k].updated_at).slice(0,16).replace('T',' ')):'还没改过'}</small></div>
+    return `<div class="card"><div class="ch"><b>${esc(name)}</b><span class="pill ${on?'w':'g'}">${on?'已开启':'关闭中'}</span><small>${by[k]&&by[k].updated_at?'上次改动 '+esc(admStamp(by[k].updated_at)):'还没改过'}</small></div>
     <p class="cap">${esc(desc)}</p><div class="rowacts"><button class="btn sm ${on?'':'p'}" data-rsw="set" data-k="${k}" data-v="${on?0:1}"${b}>${on?'关闭':'开启'}</button></div></div>`}).join('')
     +`<h3>前台功能（出问题时对全体关掉）</h3><p class="cap">开启 = 这个功能对所有人关掉（入口隐藏、不读接口）；用户下次打开或刷新后生效，已开着的页面不动。关闭 = 恢复原样。</p>`
     +RSW_FF.map(([k,name])=>{const on=!!(by[k]&&by[k].is_on);
-      return `<div class="card"><div class="ch"><b>${esc(name)}</b><span class="pill ${on?'w':'g'}">${on?'已远程关闭':'正常'}</span><small>${by[k]&&by[k].updated_at?'上次改动 '+esc(String(by[k].updated_at).slice(0,16).replace('T',' ')):'还没改过'}</small></div>
+      return `<div class="card"><div class="ch"><b>${esc(name)}</b><span class="pill ${on?'w':'g'}">${on?'已远程关闭':'正常'}</span><small>${by[k]&&by[k].updated_at?'上次改动 '+esc(admStamp(by[k].updated_at)):'还没改过'}</small></div>
       <div class="rowacts"><button class="btn sm ${on?'p':''}" data-rsw="set" data-k="${k}" data-v="${on?0:1}"${b}>${on?'恢复':'远程关闭'}</button></div></div>`}).join('')
     +`<p class="cap">每次开关都要写理由，和你的名字一起记进操作日志。前台最多约 5 秒内生效；开启「维护页」后别忘了关。</p>`}
 if(NBQ_MODE==='real'){REAL_PAGES.switches=()=>realSwitchesPage();REAL_RESET.push(()=>Object.assign(RSW,{d:null,err:null,loading:false,busy:false}));
