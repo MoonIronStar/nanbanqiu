@@ -3,7 +3,7 @@
 //   以前没有任何机器核对：新增一个 NBQ_NET.post 就多一个没有反馈、没有连点保护、没有「正在用旧快照」保护的入口；手写「xx中…」也各写各的（调研：后台十几处）。
 // 规则（只许减、数字偏大也红，同 K2c / ime_input_guard）
 //   N1 每个 nbqWrite(...) 调用都在 pend_verbs.json 的 writes 里一一对应：有动词（verb ∈ vocab）或 silent + 原因；mode ∈ pending / sync / optimistic，optimistic 要所有者点头（ownerOk）。
-//   N2 wave==='done' ⇔ 代码里第三参数确实带了 verb:（登记表与代码不许各说各话）；N2b / N2c = 还没接，列出接入批次。
+//   N2 wave==='done' ⇔ 代码里第三参数确实带了 verb: 或 nbqSay(k)（且 NBQ_PEND_V[k] = 登记动词）（登记表与代码不许各说各话）；N2b / N2c = 还没接，列出接入批次。
 //   N3 绕开 nbqWrite 直接写接口（NBQ_NET.post / put / putRaw / patch / del；场边包里的 net.*）每处都在 direct 里登记：silent（遥测 / 已读标记，原因）、own-state（自带进行中状态，原因）、migrate（应迁到 nbqWrite，批次）。
 //   N4 手写「xx中…」状态串（前台，admin 除外）只许在 0493 公共模块里；历史点位登记在 texts，只许减。
 //   范围：src 下除 admin 外的 .js。后台的「读取中…」归 NbqPend PR3，不在这里。已知局限（文本扫描，不是 AST）：用别名绕开（const n=NBQ_NET;n.post()）、动态拼方法名、eval，扫不到；评审时看。
@@ -21,13 +21,19 @@ const RE_TEXT = /[一-龥]{1,4}中(?:…|\.{3})/g;
 const isSide = f => /^src\/shared\/side\//.test(f);
 // 第三个顶层参数是否带 verb: （opt 对象里），第一个参数 = key 表达式
 const third = a => { const a1 = firstArg(a), r1 = a.slice(a1.length + 1), a2 = firstArg(r1); return r1.slice(a2.length + 1) };
-export function scanWrites(text) { return findCalls(text, RE_WRITE(), 36).hits.map(h => ({ ctx: h.ctx, key: firstArg(h.args).trim(), wired: /\bverb\s*:/.test(third(h.args)) })) }
+// 接入的两种写法：第三参数里字面量 verb: ，或整个第三参数是 nbqSay('k')（动词取 NBQ_PEND_V[k]，#1003）
+const sayKey = t => (/^\s*nbqSay\s*\(\s*['"](\w+)['"]\s*\)\s*$/.exec(t) || [])[1];
+export function scanWrites(text) { return findCalls(text, RE_WRITE(), 36).hits.map(h => { const t = third(h.args), say = sayKey(t); return { ctx: h.ctx, key: firstArg(h.args).trim(), say, wired: !!say || /\bverb\s*:/.test(t) } }) }
+export function pendVerbs(text) { const m = /const\s+NBQ_PEND_V\s*=\s*\{([^}]*)\}/.exec(text); return m ? Object.fromEntries([...m[1].matchAll(/(\w+)\s*:\s*'([^']*)'/g)].map(x => [x[1], x[2]])) : {} }
+export const sayMismatch = (say, verb, table) => !!say && table[say] !== verb;
 export function scanDirect(text, file = '') { return findCalls(text, [...RE_DIRECT(), ...(isSide(file) ? RE_SIDE() : [])], 36).hits.map(h => ({ ctx: h.ctx })) }
 export function scanTexts(text) { const t = blank(text), out = []; let m; RE_TEXT.lastIndex = 0; while ((m = RE_TEXT.exec(t))) out.push({ ctx: ctxAt(t, m.index, m.index + m[0].length, 24) }); return out }
 
 // ---- 自测：红 ----
 T('自测 红：nbqWrite 调用被找到，key 表达式取对（含加号 / 嵌套逗号）', (() => { const w = scanWrites("x=nbqWrite('dec'+id+uid,n=>n.post('/a/'+f(1,2),{a:1}))"); return w.length === 1 && w[0].key === "'dec'+id+uid" && !w[0].wired })());
 T('自测 红：第三参数带 verb: 才算已接入（不是回调体里出现 verb）', scanWrites("nbqWrite('a',n=>n.post('/x'),{verb:'加入中…'})")[0].wired === true && scanWrites("nbqWrite('a',n=>n.post('/x',{verb:1}))")[0].wired === false && scanWrites("nbqWrite('a',n=>n.post('/x'),{done:null})")[0].wired === false);
+T('自测 红：nbqSay(k) 算已接入并取出 k；别的调用 / 回调里的 nbqSay 不算', (() => { const a = scanWrites("nbqWrite('a',n=>n.post('/x'),nbqSay('join'))")[0]; return a.wired === true && a.say === 'join' })() && scanWrites("nbqWrite('a',n=>n.post('/x'),other('join'))")[0].wired === false && scanWrites("nbqWrite('a',n=>n.post('/x',nbqSay('join')))")[0].wired === false);
+T('自测 红：动词表解析得出；nbqSay 的动词与登记不一致或键不存在会红', (() => { const v = pendVerbs("const NBQ_PEND_V={join:'加入中…',leave:'退出中…'};"); return v.join === '加入中…' && !sayMismatch('join', '加入中…', v) && sayMismatch('join', '退出中…', v) && sayMismatch('nope', '加入中…', v) })());
 T('自测 红：nbqWrite 的定义不是调用；注释里的不算；空白变体算', scanWrites('async function nbqWrite(key,call,opt){}').length === 0 && scanWrites('// nbqWrite(a,b)\n/* nbqWrite(c) */').length === 0 && scanWrites('nbqWrite (k,c)').length === 1);
 T('自测 红：NBQ_NET 的写方法都抓（post / put / putRaw / patch / del / delete / call），空白变体也抓', ['post', 'put', 'putRaw', 'patch', 'del', 'delete', 'call'].every(m => scanDirect(`NBQ_NET.${m}('/x')`).length === 1) && scanDirect("NBQ_NET . post ('/x')").length === 1 && scanDirect("nbqRetryOnce(()=>NBQ_NET.post('/x'))").length === 1);
 T('自测 红：场边包里的本地 net.post / del / putRaw 抓得到，只在 src/shared/side/ 下扫', scanDirect("const r=await net.post('/x')", 'src/shared/side/0070-x.js').length === 1 && scanDirect("net.del('/x');net.putRaw('/y')", 'src/shared/side/0068-x.js').length === 2 && scanDirect("nbqWrite('k',net=>net.post('/x'))", 'src/shared/script/0500-x.js').length === 0);
@@ -45,6 +51,7 @@ T('范围：admin 被显式排除，且 src/admin 确实存在；公共模块 04
 const files = all.filter(f => !SKIP.test(f));
 const reg = JSON.parse(fs.readFileSync(path.join(DIR, 'tests/spec/pend_verbs.json'), 'utf8'));
 const W = [], D = [], X = [];
+const VERBS = pendVerbs(fs.readFileSync(path.join(DIR, MODULE), 'utf8'));
 for (const f of files) { const text = fs.readFileSync(path.join(DIR, f), 'utf8');
   for (const w of scanWrites(text)) W.push({ file: f, ...w }); for (const d of scanDirect(text, f)) D.push({ file: f, ...d });
   if (f !== MODULE) for (const x of scanTexts(text)) X.push({ file: f, ...x }) }
@@ -64,7 +71,7 @@ for (const e of reg.writes) { const id = e.file.split('/').pop() + ' ' + e.name;
   if (!reg.modes.includes(e.mode)) bad.push(id + ' mode'); if (e.mode === 'optimistic' && e.ownerOk !== true) bad.push(id + ' optimistic 缺所有者确认');
   if (e.silent) { if (!(e.why && e.why.length >= 6) || e.verb !== null || e.wave !== 'never') bad.push(id + ' silent 要写原因、verb=null、wave=never') }
   else { if (!reg.vocab.includes(e.verb)) bad.push(id + ' 动词不在 vocab'); if (!['done', 'N2b', 'N2c'].includes(e.wave)) bad.push(id + ' wave') }
-  const f = hw.get(e); if (f && (f.wired !== (e.wave === 'done'))) bad.push(id + ` 登记 wave=${e.wave} 但代码${f.wired ? '已' : '没'}带 verb:`) }
+  const f = hw.get(e); if (f && (f.wired !== (e.wave === 'done'))) bad.push(id + ` 登记 wave=${e.wave} 但代码${f.wired ? '已' : '没'}带 verb:`); if (f && sayMismatch(f.say, e.verb, VERBS)) bad.push(id + ` nbqSay('${f.say}') 是 ${VERBS[f.say]}，登记的是 ${e.verb}`) }
 T('N1/N2 writes：mode / 动词 / 静默原因 / wave 与代码是否真带 verb: 一致', bad.length === 0, bad);
 const badD = reg.direct.filter(e => !['silent', 'own-state', 'migrate'].includes(e.kind) || !(e.why && e.why.length >= 6) || (e.kind === 'migrate' ? !['N2b', 'N2c'].includes(e.wave) : e.wave !== undefined)).map(e => e.file.split('/').pop() + ' ' + e.ctx);
 T('N3 direct：每条写明 kind（silent / own-state / migrate）与原因；migrate 要有批次', badD.length === 0, badD);

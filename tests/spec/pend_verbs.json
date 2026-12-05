@@ -20,7 +20,7 @@
  "max": {
   "writes": 26,
   "direct": 28,
-  "texts": 11
+  "texts": 10
  },
  "writes": [
   {
@@ -54,40 +54,40 @@
    "mode": "pending",
    "silent": false,
    "why": "申请加入：发出申请等房主决定",
-   "wave": "N2b"
+   "wave": "done"
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
-   "ctx": "eta?{eta}:{})})); const nbqJoin=id=>nbqWrite(",
+   "ctx": "nbqSay('apply')); const nbqJoin=id=>nbqWrite(",
    "name": "nbqJoin",
    "key": "'join'+id",
    "verb": "加入中…",
    "mode": "pending",
    "silent": false,
    "why": "直接加入",
-   "wave": "N2b"
+   "wave": "done"
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
-   "ctx": "/'+id+'/join')); const nbqLeave=id=>nbqWrite(",
+   "ctx": "nbqSay('join')); const nbqLeave=id=>nbqWrite(",
    "name": "nbqLeave",
    "key": "'leave'+id",
    "verb": "退出中…",
    "mode": "pending",
    "silent": false,
    "why": "",
-   "wave": "N2b"
+   "wave": "done"
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
-   "ctx": "requests/me')); const nbqCancel=id=>nbqWrite(",
+   "ctx": "qSay('leave')); const nbqCancel=id=>nbqWrite(",
    "name": "nbqCancel",
    "key": "'cancel'+id",
    "verb": "取消中…",
    "mode": "pending",
    "silent": false,
    "why": "房主取消球局",
-   "wave": "N2b"
+   "wave": "done"
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
@@ -152,8 +152,8 @@
    "verb": "发布中…",
    "mode": "pending",
    "silent": false,
-   "why": "发布球局；0180 的发布按钮现在手写「发布中…」，接入时一并去掉（按钮上不写字，所有者 12-02 定）",
-   "wave": "N2b"
+   "why": "发布球局（#1003 已接入）：进行中的字在保存反馈胶囊里，按钮上不写字（所有者 12-02 定）",
+   "wave": "done"
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
@@ -273,7 +273,7 @@
    "verb": "保存中…",
    "mode": "pending",
    "silent": false,
-   "why": "已接入（#975）：按动作传 添加中 / 保存中 / 设置中 / 删除中（0498 的 st 映射，动词字面量在 texts 里登记，N2b 抽成公共动词表）",
+   "why": "已接入（#975）：按动作传 添加中 / 保存中 / 设置中 / 删除中（0498 的 st 映射，动词字面量在 texts 里登记，N2c 抽成公共动词表）",
    "wave": "done"
   },
   {
@@ -493,12 +493,6 @@
   },
   {
    "file": "src/shared/script/0180-固定球局_双打缺几人_常一起打_女生局_新手友好.js",
-   "ctx": "led=true;b.textContent='发布中…",
-   "why": "发布按钮手写「发布中…」（按钮上写字，所有者 12-02 已否决这种位置）",
-   "plan": "N2b：发布接入 nbqWrite 动词 + nbqPend 后删除"
-  },
-  {
-   "file": "src/shared/script/0180-固定球局_双打缺几人_常一起打_女生局_新手友好.js",
    "ctx": "\"vp-t\"><b>${f.locating?'定位中…",
    "why": "定位中…：读取类，不是写入",
    "plan": "保留；NbqPend PR3（读取反馈）再评估"
@@ -525,31 +519,31 @@
    "file": "src/shared/script/0498-我的球拍.js",
    "ctx": "const st=({add:'添加中…",
    "why": "球拍动词映射 add：传给 nbqPend 的动词字面量",
-   "plan": "N2b：抽成公共动词表（vocab 对应的代码常量），删掉手写"
+   "plan": "N2c：抽成公共动词表（vocab 对应的代码常量），删掉手写"
   },
   {
    "file": "src/shared/script/0498-我的球拍.js",
    "ctx": "t st=({add:'添加中…',swap:'保存中…",
    "why": "球拍动词映射 swap",
-   "plan": "N2b 同上"
+   "plan": "N2c 同上"
   },
   {
    "file": "src/shared/script/0498-我的球拍.js",
    "ctx": "添加中…',swap:'保存中…',main:'设置中…",
    "why": "球拍动词映射 main",
-   "plan": "N2b 同上"
+   "plan": "N2c 同上"
   },
   {
    "file": "src/shared/script/0498-我的球拍.js",
    "ctx": "中…',main:'设置中…',remove:'删除中…",
    "why": "球拍动词映射 remove",
-   "plan": "N2b 同上"
+   "plan": "N2c 同上"
   },
   {
    "file": "src/shared/script/0498-我的球拍.js",
    "ctx": "除中…'})[ev&&ev.action]||'保存中…",
    "why": "球拍动词映射的默认值",
-   "plan": "N2b 同上"
+   "plan": "N2c 同上"
   }
  ]
 }
