@@ -23,7 +23,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const word = s => s.toLowerCase().replace(/\b(tennis|club|centre|center|tc|inc|the)\b/g, '').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
 async function ask(q) {
   const u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=au&viewbox=144.4,-37.4,145.8,-38.5&bounded=1&q=' + encodeURIComponent(q);
-  const r = await fetch(u, { headers: { 'User-Agent': 'nanbanqiu-venue-check/1.0 (liuhan213@gmail.com)' } });
+  const r = await fetch(u, { headers: { 'User-Agent': 'nanbanqiu-venue-check/1.0 (+https://nanbanqiu.app)' } });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }

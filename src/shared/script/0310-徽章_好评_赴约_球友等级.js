@@ -11,7 +11,7 @@
  *   好评率用平滑后的比例：（好评 + 2.5）÷（场次 + 10），新人不会因为样本少被误判；
  *   例：200 场 20 次好评 ≈ 0.11；40 场 15 次好评 ≈ 0.35 —— 后者等级更高。打得多，用场次和徽章来体现。 */
 const GR={EARLY:8*60,NIGHT:19*60,PR:.25,PN:10,NS_WIN:48*36e5};
-const grMin=d=>d.getHours()*60+d.getMinutes();
+const grMin=d=>{const w=cwOf(d);return w.getHours()*60+w.getMinutes()};
 var NS={},NS_APPEAL={},NS_TOLD=new Set(),LVREC={},RC_IMP=new Set(),RC_NSASK=null;
 const nsKey=(g,t)=>g+'|'+t;
 function nsConfirmed(gid,t){const k=nsKey(gid,t),r=NS[k];if(!r||!r.size||NS_APPEAL[k])return false;const g=GAMES.find(x=>x.id===gid);if(!g)return false;
@@ -25,7 +25,7 @@ function grNoshow(uid){const b=(U(uid)||{}).base||{},now=Date.now();let all=b.no
 function grKudos(uid){const b=(U(uid)||{}).base||{};let n=0;const from=new Set();
   if(typeof KUDOS!=='undefined')KUDOS.forEach((tags,k)=>{const[r,t]=k.split('|');if(t!==uid||r===uid||!tags||!tags.length||blockedPair(r,t))return;n++;from.add(r)});
   const legacy=b.kudos||0;return {n:legacy+n,from:Math.round(legacy*.7)+from.size}}   // 历史数据没有来源，按 7 成估算不同球友数
-bdgStreak=function(uid){const W=7*864e5,mon=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return +d};
+bdgStreak=function(uid){const W=7*864e5,mon=t=>+cwDayStart(t,-((cwOf(t).getDay()+6)%7));
   const wk=new Set(grPlayed(uid).map(g=>mon(new Date(g.starts_at))));let w=mon(Date.now());if(!wk.has(w))w=mon(w-W+36e5);let n=0;while(wk.has(w)){n++;w=mon(w-W+36e5)}return n};
 
 // ---------- 徽章门槛 ----------
@@ -235,7 +235,7 @@ async function bdgPoster2(uid,code,to){const s=stats(uid),b=s.badges.find(x=>x.c
   x.textBaseline='alphabetic';
   x.fillStyle='#fff';x.font=`800 96px ${F}`;x.fillText(b.name,W/2,958);
   x.fillStyle='rgba(255,255,255,.78)';x.font=`500 38px ${F}`;x.fillText(b.desc,W/2,1022);
-  x.fillStyle='#C6EA3D';x.font=`700 34px ${F}`;const d=b.at?new Date(b.at):null;x.fillText(`${cardName(u)}${d?` · ${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} 获得`:''}`,W/2,1110);
+  x.fillStyle='#C6EA3D';x.font=`700 34px ${F}`;const d=b.at?cwOf(b.at):null;x.fillText(`${cardName(u)}${d?` · ${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} 获得`:''}`,W/2,1110);
   if(bdgRarity(code)<=50){x.fillStyle='rgba(255,255,255,.55)';x.font=`500 28px ${F}`;x.fillText(`只有 ${bdgRarity(code)}% 的球友有这枚徽章`,W/2,1160)}
   // 底部：一句话 + 二维码
   x.textAlign='left';x.fillStyle='rgba(255,255,255,.92)';x.font=`700 34px ${F}`;x.fillText('在'+CITY.zh+'，一起打网球',110,1290);
