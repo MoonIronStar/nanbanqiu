@@ -1,7 +1,7 @@
 // Actions 分钟用量的纯函数（11-29，方案「Actions 分钟治理」P0）：把运行列表 + 每个运行的 job 列表算成按 workflow 分组的报表。
 //   计费口径：每个 job 的分钟 = ceil((completed_at − started_at) / 60s)，与 GitHub 向上取整一致；没开始 / 没结束 / 时间倒挂的 job 记 0。
 //   等审批的 job 墙钟可达几十小时但不计费（11 月 staging-migrate 就这样被高估了 6,000 分钟），所以 maxJobMin 之上的 job 单独列出、不进合计。
-//   本文件只做计算，不联网；取数在 tools/lib/actions_usage.mjs。
+//   上半部分是计算与取数的纯函数（取数动作由参数传入），联网只发生在文件末尾的命令行入口。
 export const MAX_JOB_MIN = 360;   // GitHub 单 job 上限 6 小时；超过的一定是等待或数据异常
 
 export const jobMinutes = j => {
@@ -70,48 +70,116 @@ export function summarizeByCategory(runs, minutesById = {}) {
   return { rows, total };
 }
 
+// 取数（12-06）：以前取不到的运行被静默跳过（502 时少算且看不出来），重跑过的运行只算最后一次。现在：
+//   只对临时错误退避重试；仍取不到的计数并写明；401 / 404 等其他错误直接失败；额度用完（主限流）不重试。
+const FATAL_QUOTA = /API rate limit exceeded/i, SECONDARY = /secondary rate limit|HTTP 429/i;
+const TRANSIENT = /HTTP (500|502|503|504)\b|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|i\/o timeout|TLS handshake|connection reset|unexpected EOF|error connecting|dial tcp|stream error|\bEOF\b|GOAWAY|deadline exceeded|timed out|unreachable|timeout awaiting/i;
+export const errText = e => String(e?.stderr || e?.message || e);
+export const isTransient = e => !FATAL_QUOTA.test(errText(e)) && (SECONDARY.test(errText(e)) || TRANSIENT.test(errText(e)));
+export async function withRetry(fn, { tries = 4, baseMs = 2000, sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+  for (let i = 1; ; i++) {
+    try { return await fn() } catch (e) {
+      if (i >= tries || !isTransient(e)) throw e;
+      await sleep((SECONDARY.test(errText(e)) ? baseMs * 30 : baseMs) * 2 ** (i - 1));   // 次级限流要等约 1 分钟起
+    }
+  }
+}
+// 并发取数；临时错误重试后仍失败的记进 missing，其他错误整个中止
+export async function fetchAll(items, one, { n = 6, retry, onProgress, maxMissing = Infinity } = {}) {
+  const got = new Map(), missing = []; let next = 0, done = 0, fatal = null;
+  await Promise.all(Array.from({ length: n }, async () => {
+    while (!fatal && next < items.length && missing.length <= maxMissing) {
+      const it = items[next++];
+      try { got.set(it.id, await withRetry(() => one(it), retry)) } catch (e) { if (isTransient(e)) missing.push(it.id); else fatal ||= e }
+      onProgress?.(++done, items.length);
+    }
+  }));
+  if (fatal) throw fatal;
+  for (const it of items.slice(next)) missing.push(it.id);   // 缺口超限就熔断：持续限流时不再逐条退避几小时
+  return { got, missing };
+}
+// filter=all 带回每一次重跑的 job（都计费）；「只重跑失败项」时沿用的成功 job 会以同样的起止时间再列一次，去掉
+export const dedupeJobs = jobs => [...new Map(jobs.map(j => [`${j.name}|${j.started_at}|${j.completed_at}`, j])).values()];
+export const MAX_GAP = 0.01;
+// empty = 一次明细都没取到的 workflow（该行会显示 0 分钟）；open = 还没结束、按 0 计的 job 数（只标不完整，不算失败）
+export const gapLevel = (missing, asked, short = [], empty = [], open = 0) => ({ incomplete: missing > 0 || short.length > 0 || open > 0, fail: short.length > 0 || empty.length > 0 || (asked > 0 && missing / asked > MAX_GAP) });
+export const validArgs = ({ since, until, sample, budget, reserve }) => [since, until].every(d => /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d)) && since <= until && [sample, budget, reserve].every(n => Number.isFinite(n) && n >= 0);
+
 // 命令行（只读）：node tools/lib/actions_usage.mjs --since=2026-11-22 [--until=2026-11-29] [--sample=250] [--budget=6000]
 //   --sample=N：除 tests / tests-fast 外，每个 workflow 最多取 N 次运行的 job 明细再外推（默认 250；0 = 全量，慢）
 //   --budget=M：月预算（分钟），按已过天数外推整月并给出 ok / warn / over（over 时退出码 2）
 //   --breakdown=tests.yml：只拉这一个 workflow，按「重复类型」（PR 第一次 / 同提交号再跑 / main push 复用与否 / 取消 / 草稿…）汇总次数和分钟（全量取 job，天数多会慢，建议 ≤ 7 天）
 //   接口单次只给前 1000 条运行，所以按天取（created=YYYY-MM-DD）。需要 gh 已登录。放在 lib 里是因为 tools/ 脚本数有上限（doc_budget，只降不升）。
-import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import path from 'node:path';
-import { REPO } from './repo.mjs';
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+//   日期按 UTC。退出码：0 正常；1 出错（含 401 / 404）；2 超预算；3 数据不完整（取不到 > 1%、某天运行超过接口上限、或额度不够没开跑），首行标「不完整」。
+//   取 job 前先查接口余额（和其他会话共用），要留 --reserve=300 次，不够就停。进度走 stderr。
 
+import { execFile } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import path from 'node:path';
+import { REPO } from './repo.mjs';
+async function cli() {
   const arg = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d };
   const today = new Date().toISOString().slice(0, 10);
-  const since = arg('since', today.slice(0, 8) + '01'), until = arg('until', today), sample = +arg('sample', 250), budget = +arg('budget', 0);
-  const gh = p => JSON.parse(execFileSync('gh', ['api', '--paginate', '--slurp', p], { encoding: 'utf8', maxBuffer: 1 << 28 }));
-  const bd = arg('breakdown', '');
-  if (bd) {
-    const { execFile } = await import('node:child_process'), days0 = []; for (let t = Date.parse(since); t <= Date.parse(until); t += 864e5) days0.push(new Date(t).toISOString().slice(0, 10));
-    const rs = []; for (const d of days0) for (const page of gh(`repos/${REPO}/actions/workflows/${bd}/runs?created=${d}&per_page=100`)) for (const r of page.workflow_runs || []) rs.push({ id: r.id, head_sha: r.head_sha, event: r.event, conclusion: r.conclusion, created_at: r.created_at, title: r.display_title || '' });
-    const q = rs.filter(r => r.conclusion !== 'skipped'), mins = {};
-    await Promise.all(Array.from({ length: 6 }, async () => { while (q.length) { const r = q.shift(); try { const out = await new Promise((ok, no) => execFile('gh', ['api', `repos/${REPO}/actions/runs/${r.id}/jobs?per_page=100`, '--jq', '[.jobs[]|{started_at,completed_at}]'], { maxBuffer: 1 << 24 }, (e, o) => e ? no(e) : ok(o))); mins[r.id] = JSON.parse(out).reduce((a, j) => a + jobMinutes(j), 0) } catch { /* 取不到的不计 */ } } }));
-    const { rows: br, total: bt } = summarizeByCategory(rs, mins);
-    console.log(`${REPO} ${bd} ${since} ~ ${until}：${rs.length} 次运行，合计 ${bt} 分钟（job 向上取整，全量）`);
-    for (const r of br) console.log(r.category.padEnd(34) + String(r.runs).padStart(6) + String(r.minutes).padStart(8) + (bt ? ' ' + Math.round(r.minutes * 100 / bt) + '%' : ''));
-    process.exit(0);
-  }
+  const since = arg('since', today.slice(0, 8) + '01'), until = arg('until', today), sample = +arg('sample', 250), budget = +arg('budget', 0), reserve = +arg('reserve', 300), bd = arg('breakdown', '');
+  if (!validArgs({ since, until, sample, budget, reserve })) { console.log('参数不对：--since / --until 要 YYYY-MM-DD 且起 ≤ 止；--sample / --budget / --reserve 要非负数'); return 1 }
+  const retry = { baseMs: +(process.env.NBQ_RETRY_MS || 2000) }, t0 = Date.now(); let requests = 0;
+  const gh = (...a) => new Promise((ok, no) => { requests++; execFile('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: 120000 }, (e, out, se) => { if (e) { e.stderr = e.killed ? 'gh 120 秒没返回（timed out）' : se; return no(e) } try { ok(JSON.parse(out)) } catch (x) { x.stderr = `unexpected EOF（返回不是完整 JSON）`; no(x) } }) });
+  const pages = p => withRetry(() => gh('--paginate', '--slurp', p), retry);
+  const say = m => process.stderr.write(m + '\n');
+
   const days = []; for (let t = Date.parse(since); t <= Date.parse(until); t += 864e5) days.push(new Date(t).toISOString().slice(0, 10));
-  
-  const runs = [];
-  for (const d of days) for (const page of gh(`repos/${REPO}/actions/runs?created=${d}&per_page=100`)) for (const r of page.workflow_runs || [])
-    runs.push({ id: r.id, path: r.path, name: r.name, event: r.event, conclusion: r.conclusion, head_sha: r.head_sha, run_attempt: r.run_attempt });
-  
-  // 抽样：tests / tests-fast 全量（占大头），其余每个 workflow 取均匀间隔的 N 个
+  const byId = new Map(), short = [];
+  for (const d of days) {
+    const ps = await pages(`repos/${REPO}/actions/${bd ? `workflows/${bd}/` : ''}runs?created=${d}&per_page=100`);
+    const list = ps.flatMap(p => p.workflow_runs || []), all = ps[0]?.total_count || 0;
+    if (list.length < all) short.push(`${d} 只取到 ${list.length}/${all}`);
+    for (const r of list) byId.set(r.id, { id: r.id, path: r.path, name: r.name, event: r.event, conclusion: r.conclusion, head_sha: r.head_sha, run_attempt: r.run_attempt, created_at: r.created_at, title: r.display_title || '' });
+    say(`列运行 ${d}：累计 ${byId.size}`);
+  }
+  const runs = [...byId.values()];
+
+  // 抽样：tests / tests-fast 全量（占大头），其余每个 workflow 取均匀间隔的 N 个；--breakdown 全量
   const full = new Set(['tests.yml', 'tests-fast.yml']), groups = new Map();
   for (const r of runs) if (r.conclusion !== 'skipped') { const w = wfName(r); (groups.get(w) || groups.set(w, []).get(w)).push(r) }
   const pick = [];
-  for (const [w, rs] of groups) { if (full.has(w) || !sample || rs.length <= sample) pick.push(...rs); else { const step = rs.length / sample; for (let i = 0; i < sample; i++) pick.push(rs[Math.floor(i * step)]) } }
-  const jobsByRun = {};
-  for (const r of pick) { try { jobsByRun[r.id] = gh(`repos/${REPO}/actions/runs/${r.id}/jobs?per_page=100`).flatMap(p => p.jobs || []) } catch { /* 取不到的运行不计入抽样 */ } }
-  
+  for (const [w, rs] of groups) { if (bd || full.has(w) || !sample || rs.length <= sample) pick.push(...rs); else { const step = rs.length / sample; for (let i = 0; i < sample; i++) pick.push(rs[Math.floor(i * step)]) } }
+
+  const { resources: { core } } = await withRetry(() => gh('rate_limit'), retry);
+  if (pick.length > core.remaining - reserve) {
+    console.log(`【不完整】没开跑：要取 ${pick.length} 次运行的 job，接口余额 ${core.remaining}（要留 ${reserve}），${new Date(core.reset * 1000).toISOString()} 重置；缩短日期范围或调小 --sample`);
+    return 3;
+  }
+  const { got, missing } = await fetchAll(pick, async r => dedupeJobs((await gh('--paginate', '--slurp', `repos/${REPO}/actions/runs/${r.id}/jobs?filter=all&per_page=100`)).flatMap(p => p.jobs || [])),
+    { retry, maxMissing: Math.floor(pick.length * MAX_GAP), onProgress: (n, all) => { if (n % 100 === 0 || n === all) say(`取 job ${n}/${all}`) } });
+  const empty = [...groups.keys()].filter(w => !pick.some(r => wfName(r) === w && got.has(r.id)));
+  const open = [...got.values()].flat().filter(j => !j.completed_at).length;
+  const gap = gapLevel(missing.length, pick.length, short, empty, open), mark = gap.incomplete ? '【不完整】' : '';
+  say(`请求 ${requests} 次，用时 ${Math.round((Date.now() - t0) / 1000)} 秒`);
+  const warn = () => {
+    if (missing.length) console.log(`取不到 ${missing.length}/${pick.length} 次运行的 job（重试后仍失败，或缺口超限后没再取）：${missing.slice(0, 10).join(' ')}${missing.length > 10 ? ' …' : ''}`);
+    if (short.length) console.log(`运行列表被接口截断：${short.join('；')}`);
+    if (empty.length) console.log(`一次明细都没取到的 workflow（显示的 0 分钟不是实际值）：${empty.join(' ')}`);
+    if (open) console.log(`${open} 个 job 还没结束，按 0 计（范围含当天时常见）`);
+    return gap.fail ? 3 : 0;
+  };
+  const jobsByRun = Object.fromEntries(got);
+
+  if (bd) {
+    const mins = Object.fromEntries([...got].map(([id, js]) => [id, js.reduce((a, j) => a + (jobMinutes(j) > MAX_JOB_MIN ? 0 : jobMinutes(j)), 0)]));
+    const { rows: br, total: bt } = summarizeByCategory(runs, mins);
+    console.log(`${mark}${REPO} ${bd} ${since} ~ ${until}（UTC）：${runs.length} 次运行，合计 ${bt} 分钟（job 向上取整，全量${missing.length ? '；取不到的按 0 计' : ''}）`);
+    const long = [...got.values()].flat().filter(j => jobMinutes(j) > MAX_JOB_MIN).length;
+    if (long) console.log(`不计入 ${long} 个 >6 小时的 job`);
+    for (const r of br) console.log(r.category.padEnd(34) + String(r.runs).padStart(6) + String(r.minutes).padStart(8) + (bt ? ' ' + Math.round(r.minutes * 100 / bt) + '%' : ''));
+    return warn();
+  }
   const { rows, total, outliers } = summarize(runs, jobsByRun);
-  console.log(`${REPO} ${since} ~ ${until}：${runs.length} 次运行，估算 ${total} 分钟（job 向上取整；非全量的 workflow 为抽样外推）`);
+  console.log(`${mark}${REPO} ${since} ~ ${until}（UTC）：${runs.length} 次运行，估算 ${total} 分钟（job 向上取整；非全量的 workflow 为抽样外推）`);
   console.log('workflow'.padEnd(22) + 'runs'.padStart(6) + '估算分钟'.padStart(9) + '每次'.padStart(7) + '取消'.padStart(6) + '重跑提交号'.padStart(10) + '  触发');
   for (const r of rows) console.log(r.wf.padEnd(22) + String(r.runs).padStart(6) + String(r.estMinutes).padStart(9) + String(r.perRun).padStart(7) + String(r.cancelled).padStart(6) + `${r.rerunShas}/${r.shas}`.padStart(10) + '  ' + JSON.stringify(r.events));
   if (outliers.length) console.log(`不计入（>6 小时，多为等审批，不计费）：${outliers.map(o => `${o.wf}/${o.job}#${o.run} ${o.minutes}分钟`).join('；')}`);
-  if (budget) { const d = new Date(until), { projected, level } = budgetLevel(total, budget, d.getUTCDate(), new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()); console.log(`预算 ${budget}：整月预计 ${projected}（${level}）`); if (level === 'over') process.exitCode = 2 }
+  let rc = 0;
+  if (budget) { const d = new Date(until), { projected, level } = budgetLevel(total, budget, d.getUTCDate(), new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()); console.log(`预算 ${budget}：整月预计 ${projected}（${level}）`); if (level === 'over') rc = 2 }
+  return warn() || rc;
+}
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try { process.exitCode = await cli() } catch (e) { console.log(`【不完整】出错，没有出报表：${errText(e).trim().split('\n')[0]}`); process.exitCode = FATAL_QUOTA.test(errText(e)) || isTransient(e) ? 3 : 1 }
 }
