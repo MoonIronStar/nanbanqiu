@@ -593,11 +593,11 @@ function nbqPushWatch(){if((NBQ_PUSH_N||NBQ_PUSH_T)&&!NBQ_PUSH_W)NBQ_PUSH_W=nbqP
 function nbqPushOwn(open){const w=NBQ_PUSH_W;if(!ME)return;if(w&&lateBusy(w)){lateChip('新通知在这儿',()=>{sbaDropLayers();open()});return}open();if(w)lateReset(w)}
 const nbqPushShut=()=>{try{closeSheet&&closeSheet()}catch(e){}try{UI.detail&&closeDetail&&closeDetail()}catch(e){}};
 // 打开推送指向的会话：先读会话列表（会话可能是刚建的）和消息，找不到就算了；w 不传 = 从现在算起
-async function nbqOpenThreadFromPush(tid,w){if(!NBQ_NET||!ME||!tid)return false;w=w||nbqPushLate(true);
+async function nbqOpenThreadFromPush(tid,w){if(!NBQ_NET||!ME||!tid)return false;w=w||nbqPushLate(true);const tab=UI.tab;
   if(!THREADS.some(t=>t.id===tid))await nbqPullThreads();
   const t=THREADS.find(t=>t.id===tid);if(!t)return false;
   await nbqLoadMsgs(t);if(!ME)return false;
-  if(lateBusy(w))lateChip('新消息在这儿',()=>{sbaDropLayers();openThread(tid)});   // 点入口：同链接入口，弹层 / 弹窗 / 详情全收掉
+  if(lateBusy(w)||UI.tab!==tab)lateChip('新消息在这儿',()=>{sbaDropLayers();openThread(tid)});   // 页签单独比（lateBusy 不把回首页算离开）；点入口：弹层 / 弹窗 / 详情全收掉
   else{nbqPushShut();NBQ_NET.post('/api/threads/'+tid+'/read');cxDraw(tid)}
   return true}
 let NBQ_PUSH_T_DONE=false;
