@@ -108,7 +108,7 @@ T('tests-fast.yml 只有 fast 一个作业；除检出和两步判断外，每�
   && fastY.slice(fastY.indexOf('    steps:')).split(/^      - /m).slice(4).every(x => /env\.NBQ_SKIP != '1'/.test(x)));
 T('tests.yml 没有只做汇总的 test 作业，分片矩阵仍 fail-fast: false', !/\n  test:/.test(tests) && /fail-fast: false/.test(tests));
 // 11-12（#214 阶段 1f）：夜间全量——只有 schedule 才查 gate；main 还是上次夜间全量通过的提交才跳过；查不到一律照常测（宁可多跑不漏测）
-T('夜间全量 gate：只在 schedule 时运行、只认 schedule 触发且成功的上一次、同一提交才 skip，查询失败默认 skip=0', /gate:[^\n]*\n\s+if: github.event_name == 'schedule'/.test(tests) && tests.includes('event=schedule&status=success') && /\$last" = "\$SHA"/.test(tests) && /echo "skip=0"[^\n]*\n/.test(tests) && /\|\| true\)/.test(tests) && /cron: '0 16 \* \* 0,3'/.test(tests));
+T('夜间全量 gate：只在 schedule 时运行、只认 schedule 触发且成功的上一次、同一提交才 skip，查询失败默认 skip=0', /gate:[^\n]*\n\s+if: github.event_name == 'schedule'/.test(tests) && tests.includes('event=schedule&status=success') && /\$last" = "\$SHA"/.test(tests) && /echo "skip=0"[^\n]*\n/.test(tests) && /\|\| true\)/.test(tests) && /cron: '0 16 \* \* 0,3'/.test(tests) && /cron: '0 16 \* \* 1,2,4,5,6'/.test(tests) && /定时 quick/.test(tests));
 // 12-01（#964）：定时完整测试红了要有人知道（11-25、11-29 红了没人看，快照悄悄过期）：只有 schedule 且汇总任务失败才开 / 续 Issue；这个任务不检出代码、权限只多 issues: write
 { const ra = (tests.match(/\n  red-alert:[\s\S]*?(?=\n  [a-z-]+:  )/) || [''])[0];
   T('定时完整测试红了会开 / 续 Issue：只在 schedule 且分片失败时、不检出代码、只多 issues: write', /needs: shard\n\s+if: \$\{\{ always\(\) && github.event_name == 'schedule' && needs.shard.result == 'failure' \}\}/.test(ra) && /\n\s+issues: write\s/.test(ra) && !/uses: actions\/checkout/.test(ra) && !/contents: write/.test(ra) && /runs\/\$RUN_ID\/jobs/.test(ra) && /issues\/\$num\/comments/.test(ra)); }
@@ -123,6 +123,7 @@ T('夜间全量 gate：只在 schedule 时运行、只认 schedule 触发且成�
     && ['marketing/posters/p93_x.py', 'marketing/img/93-a.webp', 'marketing/thumb/93-a.webp', 'marketing/posters.json', '开发规矩.md', 'docs/design/决定记录.md', 'docs/owner_todos.json', 'docs/owner_todos/x-y.json', '.claude/skills/x/SKILL.md', '.claude/skills/x/ref.json', 'tests/unit/ci_paths.mjs', 'tests/static/a.mjs', 'tests/pg/a.mjs', 'tests/schema/a.mjs'].every(f => R.test(f))
     && ['marketing/lib.py', 'marketing/build.py', 'marketing/render.py', 'marketing/assets/a.json', 'marketing/four_times.py', 'tests/x.mjs', 'tests/frontend/a.js', 'tests/e2e/a.mjs', 'tests/lib/preload.js', 'tests/spec/test_weights.json', 'docs/应急/sw_selfdestruct.js', 'docs/other.json', 'src/a.css', '.github/workflows/tests.yml'].every(f => !R.test(f))
     && /echo "lite=0" >> "\$GITHUB_OUTPUT"/.test(tests));
+  T('tests.yml scope：草稿 PR 不开机器', /\n  scope:[^\n]*\n\s+if: github\.event_name == 'pull_request' && !github\.event\.pull_request\.draft/.test(tests))
   T('tests.yml lite 任务：跑站点核对 + 海报尺寸，不在草稿 PR 上跑', /lite:[\s\S]*?if: \$\{\{ !cancelled\(\) && needs.scope.outputs.lite == '1' && needs.scope.outputs.posters != '1' && !github.event.pull_request.draft \}\}[\s\S]*?--grep=frontend\/site,poster_sizes/.test(tests)) }
 // 11-30（共同所有者定：改海报不跑测试）：纯海报素材 PR 两个工作流都不跑测试套件，只做十几秒的文件核对（清单 / 源文件 / 图片对得上，免得坏清单进 main 卡住别人的 PR）。
 // 守住：两处判断同一条正则；出图引擎（lib / build / render / checks / footer / brand）和任何别的目录不算海报素材；查不到一律照常测试
@@ -151,12 +152,11 @@ T('闸门 / 合并 / 复用都不把「重拍截图基准」的运行当成测�
     T('gate.sh 对照样例：纯文档不触发，页面源码 / 脚本触发', !gt('进度记录.md') && !gt('marketing/icons/a.py') && gt('src/a.css') && gt('tools/gate.sh')) } }
 
 // 11-29（Actions 分钟治理 P2）：collab-board 11 月开了 5,989 次机器（约 7,600 分钟）。触发收窄的两条不许悄悄退回：
-//   ① workflow_run 只认 tests（不再认 tests-fast：两份都触发 = 每个提交开两台机器）；② 草稿 PR 的 synchronize 在 job 级 if 里跳过（不开机器），其余事件（开 / 转 Ready / 转草稿 / 关 / 定时 / 评论）照常
+//   ① workflow_run 只认 tests（不再认 tests-fast：两份都触发 = 每个提交开两台机器）；② 12-05 起不用 pull_request_target，改 push main
 { const cb = fs.readFileSync(path.join(WF, 'collab-board.yml'), 'utf8');
   T('collab-board.yml：定时 6 小时一次；评论只有人发的、带【或「复核」的 PR 评论才开机器（#522）', /cron: '17 \*\/6 \* \* \*'/.test(cb) && /github\.event\.issue\.pull_request && github\.event\.comment\.user\.type != 'Bot' && \(contains\(github\.event\.comment\.body, '【'\) \|\| contains\(github\.event\.comment\.body, '复核'\)\)/.test(cb));
   T('collab-board.yml：workflow_run 只认 tests', /workflow_run:\s*\n\s*workflows: \[tests\]\s/.test(cb) && !/workflows: \[[^\]]*tests-fast/.test(cb));
-  T('collab-board.yml：草稿 PR 的 synchronize 在 board 任务的 if 里跳过', /board:[\s\S]*?if:[^\n]*github\.event_name != 'pull_request_target' \|\| github\.event\.action != 'synchronize' \|\| github\.event\.pull_request\.draft == false/.test(cb));
-  T('collab-board.yml：转 Ready / 转草稿 / 开 / 关 仍会触发（草稿过滤只针对 synchronize）', /pull_request_target:\s*\n\s*types: \[[^\]]*ready_for_review[^\]]*converted_to_draft[^\]]*closed[^\]]*\]/.test(cb)); }
+  T('collab-board.yml：不用 pull_request_target（公开仓库默认拦），合并靠 push main 触发', !/^  pull_request_target:/m.test(cb) && /^  push:\n    branches: \[main\]/m.test(cb)); }
 
 // 11-29：gate.sh 认不出提交号（合并后还没 git fetch）时三项全「不适用」、退出 0 = 假绿；合并提交的 diff-tree 默认没有输出，同样被当成「没改东西」。真跑一遍脚本（临时仓库 + 查不到任何运行记录的假 gh）
 { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-gate-')), repo = path.join(d, 'r'), bin = path.join(d, 'bin'); fs.mkdirSync(repo); fs.mkdirSync(bin);

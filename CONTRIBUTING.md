@@ -42,7 +42,7 @@
 - 可以：开分支、推自己的分支、开 PR、用分支预览站（连测试库 staging）看效果。
 - PR 先开草稿（Draft，只跑快速检查）；改完、本地测过再点「Ready for review」，这时才跑浏览器测试（省 Actions 额度）。
 - 不可以：推 main、把密钥写进仓库 / PR / Issue。
-- **共同所有者**（`.github/CO_OWNERS`，11-13 起）还可：合并红线 PR、执行正式库迁移（先正式库再合前端）、部署、用独立 owner 后台账号；收回 = 删名单一行。
+- **共同所有者**（`.github/CO_OWNERS`，11-13 起）还可：合并红线 PR（限 CODEOWNERS 对应行也写了他的路径）、执行正式库迁移（先正式库再合前端）、部署、用独立 owner 后台账号；收回 = 删名单一行。
 - 仓库里的 `.claude/settings.json` 放行清单是所有者的（含 push）；协作者用自己的助手配置，防线是 `main` 分支保护。助手令牌用 fine-grained、只授权本仓库。
 - AI 工具入口：`AGENTS.md`（指向 `CLAUDE.md`）。
 - 用 Claude Code 的协作者：`CLAUDE.md` 里标「仅所有者」的条款对你不适用（如直推 main、同步到所有者电脑）。
