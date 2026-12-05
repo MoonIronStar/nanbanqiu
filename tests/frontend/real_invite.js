@@ -49,12 +49,13 @@ const at = (k, h, m = 0) => { const d = new Date(BASE); d.setHours(0, 0, 0, 0); 
     const toasts = () => pg.evaluate(() => document.querySelector('#toast') && document.querySelector('#toast').textContent);
     const inv1 = id => pg.evaluate(i => { const x = INVITES.find(v => v.id === i); return x && { status: x.status, o: x.o, t: x.t, e: x.e, no: x.no, noNote: x.noNote, counter: x.counter, game_id: x.game_id, venue_id: x.venue_id } }, id);
     const tap = async sel => { await pg.click(sel); await pg.settle(700) };
-    const until = fn => pg.until(fn, 20 * 300);   // 读入是异步的，按真实时间等到页面反映出来再断言（pg.until，tests/lib/preload 第 9 条）
-    const st = (id, v) => until(async () => { const x = await inv1(id); return x && x.status === v });
+    // 读入是异步的：按真实时间等页面反映出来（pg.until，tests/lib/preload 第 9 条）；等不到就直接报错，不拿没读到的数据往下断言
+    const until = async (what, fn, ms = 6000) => { if (!await pg.until(fn, ms)) throw new Error(`${tag(what)}：等了 ${ms / 1000} 秒读入还没到（写请求：${S.log.join() || '无'}；页面报错：${errs.join('; ') || '无'}）`) };
+    const st = (id, v) => until(`邀约状态变成 ${v}`, async () => { const x = await inv1(id); return x && x.status === v });
 
     await pg.goto('https://nanbanqiu.app/'); await pg.settle(600);
     BASE = await pg.evaluate(() => Date.now()); S.invs = [inv(I1, HOST, ME, 1, 9, { note: '周六打一盘' }), inv(I2, HOST, ME, 2, 10), inv(I3, HOST, ME, 3, 11), inv(I4, ME, HOST, 4, 8)];
-    await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.fill('#otp', '123456'); await pg.waitForFunction(() => ME && INVITES.length === 4, null, { timeout: 10000 }).catch(() => { }); await pg.settle(200);
+    await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.fill('#otp', '123456'); await until('登录后读入 4 条邀约', () => pg.evaluate(() => ME && INVITES.length === 4), 10000); await pg.settle(200);
     const a = await inv1(I1);
     T(tag('登录后读入：4 条邀约，时间换成「第几天 + 时:分」'), (await pg.evaluate(() => INVITES.length)) === 4 && a && a.status === 'pending' && a.o === 1 && a.t === '09:00' && a.e === '10:30' && a.venue_id === V1, a);
 
@@ -90,18 +91,18 @@ const at = (k, h, m = 0) => { const d = new Date(BASE); d.setHours(0, 0, 0, 0); 
     await pg.evaluate(v => { IVF.venue_id = v; IVF.search = false; IVF.note = '带球拍'; IVF.t = '09:00'; setEnd(IVF); IVF.o = 5; IVF.per = perOf('09:00'); drawInviteForm() }, V1); await pg.settle(200);
     S.fail = 'invite_daily_limit'; S.log.length = 0; await tap('[data-iv="send"]');
     T(tag('发邀约失败（每天上限）：提示对应文字，表单还在'), /今天已经发出 3 个邀约/.test(await toasts()) && (await pg.evaluate(() => !!IVF)), await toasts());
-    S.fail = null; S.log.length = 0; await tap('[data-iv="send"]'); await until(() => pg.evaluate(() => INVITES.length === 5));
+    S.fail = null; S.log.length = 0; await tap('[data-iv="send"]'); await until('发邀约后读入第 5 条', () => pg.evaluate(() => INVITES.length === 5));
     const sb = S.bodies['POST /api/invites'], sh = await pg.evaluate(b => [new Date(b.starts_at).getHours(), new Date(b.ends_at).getHours(), new Date(b.ends_at).getMinutes()], sb);   // 用页面的时区算
     T(tag('发邀约：POST，对方 / 时间 / 场地 / 玩法 / 备注都带上'), S.log.join() === 'POST /api/invites' && sb.to_user === HOST && sb.venue_id === V1 && sb.game_type === 'singles' && sb.note === '带球拍' && sh.join() === '9,10,30', [S.log, sb, sh]);
     T(tag('发邀约：读入后多一条我发出的，并显示「邀约已发送」'), (await pg.evaluate(() => INVITES.some(i => i.from === ME.id && i.status === 'pending'))) && /邀约已发送/.test(await pg.evaluate(() => document.body.innerText)));
 
     // 邀约类通知
     S.notifs = [{ id: '31', kind: 'invite', game_id: null, invite_id: I1, actor_id: HOST, read_at: null, created_at: new Date().toISOString() }, { id: '30', kind: 'invite_declined', game_id: null, invite_id: 'zzzzzzzz-0000-4000-8000-000000000000', actor_id: HOST, read_at: null, created_at: new Date().toISOString() }];
-    await pg.evaluate(() => nbqPullNotifs()); await until(() => pg.evaluate(() => NOTIFS.length > 0));
+    await pg.evaluate(() => nbqPullNotifs()); await until('通知读入', () => pg.evaluate(() => NOTIFS.length > 0));
     const nn = await pg.evaluate(() => NOTIFS.map(n => n.kind + ':' + n.invite_id));
     T(tag('通知：邀约类读入（带 invite_id），找不到邀约的不显示'), nn.length === 1 && nn[0] === 'invite:' + I1, nn);
     T(tag('全程没有页面报错'), errs.length === 0, errs);
     await ctx.close();
   }
   await b.close(); console.log(`\nreal_invite: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
-})();
+})().catch(e => { console.log('FAIL ' + e.message); console.log(`\nreal_invite: ${pass} 通过, ${fail + 1} 失败`); process.exit(1) });
