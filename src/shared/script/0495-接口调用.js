@@ -486,12 +486,12 @@ async function nbqLoadMsgs(t){const ep=NBQ_EPOCH,r=await NBQ_NET.get('/api/threa
 let NBQ_CX_N=0,NBQ_CX_W=null;   // 最后一次点开的是第几次；监视器只留一个（旧的那次本来就作废）
 async function nbqThreadOpen(tid){let t=THREADS.find(x=>x.id===tid);if(!t)return;
   // 等返回期间用户点了别的会话 / 关了弹层 / 换了页：不再画出来、不标已读（#1021）
-  const n=++NBQ_CX_N,from=CXCUR,up=()=>!!document.querySelector('#sbg.show,#mbg.show,#pop.show'),had=up(),w=NBQ_CX_W||(NBQ_CX_W=lateWatch());lateReset(w);
+  const n=++NBQ_CX_N,from=CXCUR,tab=UI.tab,up=()=>!!document.querySelector('#sbg.show,#mbg.show,#pop.show'),had=up(),w=NBQ_CX_W||(NBQ_CX_W=lateWatch());lateReset(w);
   if(t.tmp){const r=await NBQ_NET.post('/api/threads',t.type==='dm'?{user_id:cxOther(t)}:{game_id:t.game_id});
     if(!r.ok){toast(apiErrText(r.code));return}
     const ex=THREADS.find(x=>x.id===r.data.id&&x!==t);if(ex){THREADS.splice(THREADS.indexOf(t),1);t=ex}else{t.id=r.data.id;delete t.tmp;t.srv=true}}
   await nbqLoadMsgs(t);if(!ME)return;
-  if(n!==NBQ_CX_N||CXCUR!==from||(had&&!up())||lateBusy(w)){cxSync();return}
+  if(n!==NBQ_CX_N||CXCUR!==from||UI.tab!==tab||(had&&!up())||lateBusy(w)){cxSync();return}   // 页签单独比：lateBusy 不把回首页算离开
   NBQ_NET.post('/api/threads/'+t.id+'/read');cxDraw(t.id)}
 async function nbqSendMsg(t,text,typed){const k='msg'+t.id;if(NBQ_BUSY.has(k))return;NBQ_BUSY.add(k);
   const b={body:text},ik=NBQ_IDEM.key(k,b);   // 断网后再点「发送」沿用同一个 key：不会发出两条（#276）
