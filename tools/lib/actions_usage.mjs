@@ -103,7 +103,7 @@ export const dedupeJobs = jobs => [...new Map(jobs.map(j => [`${j.name}|${j.star
 export const MAX_GAP = 0.01;
 // empty = 一次明细都没取到的 workflow（该行会显示 0 分钟）；open = 还没结束、按 0 计的 job 数（只标不完整，不算失败）
 export const gapLevel = (missing, asked, short = [], empty = [], open = 0) => ({ incomplete: missing > 0 || short.length > 0 || open > 0, fail: short.length > 0 || empty.length > 0 || (asked > 0 && missing / asked > MAX_GAP) });
-export const validArgs = ({ since, until, sample, budget, reserve }) => [since, until].every(d => /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d))) && since <= until && [sample, budget, reserve].every(n => Number.isFinite(n) && n >= 0);
+export const validArgs = ({ since, until, sample, budget, reserve }) => [since, until].every(d => /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d)) && since <= until && [sample, budget, reserve].every(n => Number.isFinite(n) && n >= 0);
 
 // 命令行（只读）：node tools/lib/actions_usage.mjs --since=2026-11-22 [--until=2026-11-29] [--sample=250] [--budget=6000]
 //   --sample=N：除 tests / tests-fast 外，每个 workflow 最多取 N 次运行的 job 明细再外推（默认 250；0 = 全量，慢）
