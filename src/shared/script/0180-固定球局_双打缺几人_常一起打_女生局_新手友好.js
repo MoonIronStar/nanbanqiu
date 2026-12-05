@@ -26,11 +26,11 @@ function seedSocial(){SERIES=[];KUDOS=new Map();IMPSEL=null;if(USERS.ryan)USERS.
   let o1=GAMES.find(g=>g.id==='g6');o1=o1?dOff(new Date(o1.starts_at)):1;
   GAMES.push({id:'g20',share_code:'W2m5',starts_at:dayAt(o1,'10:00').toISOString(),duration_min:90,venue_id:'v1',game_type:'doubles',ntrp_min:3.0,ntrp_max:3.5,capacity:4,filled:1,host_id:'grace',note:'周末女生双打，节奏轻松',status:'open',tags:['women']});
   PARTS.push({game_id:'g20',user_id:'grace',role:'host',status:'approved',message:'',created_at:Date.now()-864e5},{game_id:'g20',user_id:'sarah',role:'player',status:'approved',message:'',created_at:Date.now()-5e7});
-  for(let k=1,n=0;k<=40&&n<3;k++){if(dayAt(-k).getDay()!==0)continue;const id='wp'+n;GAMES.push({id,share_code:'WP'+n,starts_at:dayAt(-k,'10:00').toISOString(),duration_min:90,venue_id:'v1',game_type:'doubles',ntrp_min:3.0,ntrp_max:3.5,capacity:4,host_id:'grace',note:'',status:'completed',tags:['women']});
+  for(let k=1,n=0;k<=40&&n<3;k++){if(cwOf(dayAt(-k)).getDay()!==0)continue;const id='wp'+n;GAMES.push({id,share_code:'WP'+n,starts_at:dayAt(-k,'10:00').toISOString(),duration_min:90,venue_id:'v1',game_type:'doubles',ntrp_min:3.0,ntrp_max:3.5,capacity:4,host_id:'grace',note:'',status:'completed',tags:['women']});
     ['grace','sarah','mia'].forEach((u,j)=>PARTS.push({game_id:id,user_id:u,role:j?'player':'host',status:'approved',message:'',created_at:0}));n++}
   {const gt=GAMES.find(g=>g.id==='g10');if(gt){const o=dOff(new Date(gt.starts_at));[['g21','08:00','singles','sarah',3.0,3.5],['g22','17:30','rally','david',3.0,3.5]].forEach(([id,t,ty,h,a,b])=>{GAMES.push({id,share_code:id.toUpperCase(),starts_at:dayAt(o,t).toISOString(),duration_min:90,venue_id:'v2',game_type:ty,ntrp_min:a,ntrp_max:b,capacity:CAP[ty],host_id:h,note:'',status:'open',tags:[]});PARTS.push({game_id:id,user_id:h,role:'host',status:'approved',message:'',created_at:0})})}}
   const s={id:'S1',host_id:'han',wd:3,t:'19:00',dur:90,venue_id:'v2',game_type:'doubles',filled:0,ntrp_min:3.0,ntrp_max:3.5,note:'周三晚上双打，节奏适中',tags:[],active:true};SERIES.push(s);
-  let k=0;for(let o=-1;o>=-35&&k<3;o--){if(dayAt(o).getDay()!==3)continue;const id='sp'+k;
+  let k=0;for(let o=-1;o>=-35&&k<3;o--){if(cwOf(dayAt(o)).getDay()!==3)continue;const id='sp'+k;
     GAMES.push({id,share_code:'SP'+k,starts_at:dayAt(o,'19:00').toISOString(),duration_min:90,venue_id:'v2',game_type:'doubles',ntrp_min:3.0,ntrp_max:3.5,capacity:4,host_id:'han',note:s.note,status:'completed',tags:[],series_id:'S1'});
     PARTS.push({game_id:id,user_id:'han',role:'host',status:'approved',message:'',created_at:0});['jason','grace','tom'].forEach(u=>PARTS.push({game_id:id,user_id:u,role:'player',status:'approved',message:'',created_at:0}));k++}
   housekeep();toUTR();seedChat()}
@@ -45,7 +45,7 @@ function impOf(u){if(!u.imp){const t=(u.base&&u.base.kudos)||0,h=hashS(u.id),w=I
 function impressionsHTML(u,title){const e=Object.entries(impOf(u)).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3);if(!e.length)return`<div class="imps" data-u="${u.id}" data-t="${title}"></div>`;
   return `<div class="imps" data-u="${u.id}" data-t="${title}"><div class="imps-t">${title}</div><div class="imps-c">${e.map(([k,n])=>`<span>${IMPK[k][1]} ${IMPK[k][2]}<em>${n}</em></span>`).join('')}</div></div>`}
 function kudosTarget(uid){return gamesTogether(ME.id,uid).filter(g=>{const end=+new Date(g.starts_at)+g.duration_min*6e4;return end<+NOW&&+NOW-end<14*864e5}).sort((a,b)=>new Date(b.starts_at)-new Date(a.starts_at))[0]}
-function kudosHTML(uid){if(!ME||uid===ME.id||blockedPair(ME.id,uid))return'';const g=kudosTarget(uid);if(!g)return'';const k=ME.id+'|'+uid+'|'+g.id,given=KUDOS.get(k)||[],d=new Date(g.starts_at);
+function kudosHTML(uid){if(!ME||uid===ME.id||blockedPair(ME.id,uid))return'';const g=kudosTarget(uid);if(!g)return'';const k=ME.id+'|'+uid+'|'+g.id,given=KUDOS.get(k)||[],d=cwOf(g.starts_at);
   const when=`${d.getMonth()+1}/${d.getDate()} ${WD[d.getDay()]} · ${venTxt(g.venue_id)}`;
   return `<div class="impg"><div class="impg-t">给 TA 留个印象<small>${esc(when)} 一起打过 · 点一下就送出，再点一下撤回</small></div>
     <div class="impg-c">${IMP.map(x=>`<button data-sx="impPick" data-u="${uid}" data-g="${g.id}" data-v="${x[0]}" class="${given.includes(x[0])?'on':''}">${x[1]} ${x[2]}</button>`).join('')}</div></div>`}
@@ -98,6 +98,7 @@ function venChips(){const h=(ME.home_club_ids||[]).filter(v=>VEN[v]);return [...
 function ngVenues(){const l=venChips();if(NG.venue_id&&!l.includes(NG.venue_id))l.push(NG.venue_id);return l.filter(v=>VEN[v])}   // 读不到的球场不画（同 myClubIds）：否则 venLabel(undefined) 让整张表单画不出来
 function ngVenueList(){return vpList('ng',NG)}
 /* 「想对球友说的」：点一下加上一句最常用、最让人安心的话，再点一次去掉；也可以自己写 */
+const NOTE_MAX=60;   // 与服务器、接口写出时的 slice 同一个数（#1013）
 const NOTE_Q=['场地已订好','我带新球','灯光费 AA','新手也欢迎','会提前 10 分钟到','打完有空一起吃饭'];
 const noteParts=n=>String(n||'').split(/[，,；;]\s*/).map(x=>x.trim()).filter(Boolean),noteHas=(n,q)=>noteParts(n).includes(q);
 function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';if(!f.search&&!ngVenues().length)f.search=true;   // 一个芯片都没有（也没选中的球场）时必须展开搜索，否则「其他场地」按钮被隐藏就没处选了
@@ -106,7 +107,7 @@ function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';if(
   const lvTxt=f.lv==='any'?'不限':`UTR ${f1(f.mn)} – ${f1(f.mx)}`;
   return `<div class="iv ngf${f.compact?' compact':''}"><div class="kbhide">
     <div class="iv-l">哪天</div>
-    <div class="iv-days">${days.map(o=>{const d=dayAt(o);return `<button data-ng="day" data-v="${o}" class="${f.o===o?'on':''}"><small>${o===0?'今天':o===1?'明天':WD[d.getDay()]}</small><b>${d.getDate()}</b></button>`}).join('')}</div>
+    <div class="iv-days">${days.map(o=>{const d=cwOf(dayAt(o));return `<button data-ng="day" data-v="${o}" class="${f.o===o?'on':''}"><small>${o===0?'今天':o===1?'明天':WD[d.getDay()]}</small><b>${d.getDate()}</b></button>`}).join('')}</div>
     <div class="iv-l">几点开始</div>
     <div class="iv-tp"><div class="iv-per">${PERIODS.map((p,k)=>`<button data-ng="per" data-v="${k}" class="${f.per===k?'on':''}">${p[0]}${perOf(f.t)===k?'<i></i>':''}</button>`).join('')}</div>
       <div class="iv-slots">${slots.map(t=>`<button data-ng="tm" data-v="${t}" class="${f.t===t?'on':''}" ${dayAt(f.o,t)<=NOW?'disabled':''}>${t}</button>`).join('')}</div></div>
@@ -133,7 +134,7 @@ function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';if(
     </div>
     <div class="iv-kbsum"><span>${esc(dayTxt(f.o))} ${f.t}–${fromMin(toMin(f.t)+f.dur)} · ${esc((f.search?'':venTxt(f.venue_id))||'还没选场地')} · ${TYPE[f.type]||''}</span><button type="button" data-ng="expand">修改</button></div>
     <div class="iv-l">想对球友说的 <span>选填</span></div>
-    <input id="ngNote" class="iv-in" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="补充一句" value="${esc(f.note)}">
+    <input id="ngNote" class="iv-in" maxlength="${NOTE_MAX}" enterkeyhint="done" autocomplete="off" placeholder="补充一句" value="${esc(f.note)}">
     <div class="ntq">${NOTE_Q.map(q=>`<button data-ng="noteQ" data-v="${q}" class="${noteHas(f.note,q)?'on':''}">${noteHas(f.note,q)?'✓ ':'+ '}${q}</button>`).join('')}</div>
     <div class="kbhide">${ugToggleHTML(f)}<div class="tgl ngrep" data-ng="hide"><span>约满后不再公开</span><span class="sw${f.hide?' on':''}"></span></div>
     <div class="tgl ngrep" data-ng="rep"${f.edit?' style="display:none"':''}><span>每周重复<small>每周这个时间自动发布</small></span><span class="sw${f.rep?' on':''}"></span></div>
@@ -144,8 +145,8 @@ function ngPreview(){const v=NG.search?null:VEN[NG.venue_id];if(!v)return'';retu
 function ngKeep(){const n=document.getElementById('ngNote');if(n)NG.note=n.value;const q=document.getElementById('ngQ');if(q)NG.q=q.value;vpKeep('ng',NG)}
 function drawCreate(){CREATE_OPEN(ngFormHTML(),ngPreview())}
 function ngPublish(){if(NG.edit){geSave();return}ngKeep();const f=NG;if(!f.venue_id||f.search){toast('选一个场地吧');return}if(dayAt(f.o,f.t)<=NOW){toast('这个时间已经过了');return}
-  if(NBQ_NET){const b=document.querySelector('[data-ng="publish"]');if(b){if(b.disabled)return;b.disabled=true;b.textContent='发布中…'}   // 11-14：发布要等服务器回来，这期间按钮要有反应（以前点了像没点）
-    nbqCreate(f).then(id=>{if(id)CREATE_DONE(id,f.o);else if(b&&b.isConnected){b.disabled=false;b.textContent='发布'}});return}   // 真实模式：先调接口，读入后再显示结果页
+  if(NBQ_NET){const b=document.querySelector('[data-ng="publish"]');if(b){if(b.disabled)return;b.disabled=true}   // 发布要等服务器回来：按钮只防重复点，进行中的字在保存反馈胶囊里（nbqSay，不写在按钮上）
+    nbqCreate(f).then(id=>{if(id)CREATE_DONE(id,f.o);else if(b&&b.isConnected)b.disabled=false});return}   // 真实模式：先调接口，读入后再显示结果页
   const id=api.create({venue_id:f.venue_id,starts_at:dayAt(f.o,f.t).toISOString(),duration_min:f.dur,game_type:f.type,ntrp_min:f.mn,ntrp_max:f.mx,note:f.note.trim().slice(0,60)});
   const g=GAMES.find(x=>x.id===id);g.tags=[...f.tags];g.hide_done=!!f.hide;g.created_at=Date.now();g.join_mode=ugMode(f);if(f.type==='doubles')g.filled=3-f.miss;if(f.rep)makeSeries(id);CREATE_DONE(id,f.o)}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-ng]');if(!el||!NG||NG.o==null)return;e.stopPropagation();const a=el.dataset.ng,v=el.dataset.v,f=NG;ngKeep();
@@ -161,7 +162,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-ng]');if(
     case'mx':f.mx=Math.min(UTR_MAX,Math.max(UTR_MIN,f.mx+(v==='+'?.5:-.5)));if(f.mx<f.mn)f.mn=f.mx;break;
     case'pace':{const on=f.tags.has(v);PACE.forEach(p=>f.tags.delete(p[0]));if(!on)f.tags.add(v);break}
     case'tag':{if(f.tags.has(v))f.tags.delete(v);else{f.tags.add(v);if(v==='match'){f.tags.delete('casual');f.tags.delete('drill')}if(v==='casual'||v==='drill')f.tags.delete('match')}break}
-    case'noteQ':{const ps=noteParts(f.note);f.note=(noteHas(f.note,v)?ps.filter(x=>x!==v):[...ps,v]).join('，').slice(0,80);break}
+    case'noteQ':{const ps=noteParts(f.note),has=noteHas(f.note,v),n=(has?ps.filter(x=>x!==v):[...ps,v]).join('，');   // 放不下就整条不加，不截半句
+      if(!has&&n.length>NOTE_MAX)toast(`备注最多 ${NOTE_MAX} 字`);else f.note=n;break}
     case'expand':f.compact=false;break;
     case'rep':f.rep=!f.rep;break;case'hide':f.hide=!f.hide;break;case'instant':f.instant=!f.instant;break;
     case'publish':ngPublish();return;
@@ -319,7 +321,7 @@ const utrHit=c=>!F.utr||(c.ntrp_max>=F.utr.lo&&c.ntrp_min<=(F.utr.hi>=UR_MAX?99:
 const utrChip=()=>F.utr?`UTR ${urTxt(F.utr.lo,F.utr.hi)}`:'全部水平';
 
 /* ---------- 小红书球票：日期写具体（发布可能不在当天），副券上一个小二维码，扫码直达这局 ---------- */
-const xhsDate=d=>`${d.getMonth()+1}月${d.getDate()}日 ${WD[d.getDay()]}`;
+const xhsDate=t=>{const d=cwOf(t);return `${mdText(d)} ${WD[d.getDay()]}`};   // 分享出去的日期（链接卡片 / 文案 / 图）只用绝对日期，跨年带年份（#997 §3 D）
 function ticketHTML(c){const url=shareURL('https://nanbanqiu.app/g/'+(c.share_code||''),'qr');
   return `<div class="ogT"><div class="t-main"><div class="t-top"><svg><use href="#logo-mark"/></svg><b>南伴球</b><span>${esc(CITY.zh)}网球约球</span></div>
     <div class="t-body"><div class="t-date">${xhsDate(c.start)}</div><div class="t-time">${hm(c.start)}</div><div class="t-place">${esc(c.v.short)}</div>
