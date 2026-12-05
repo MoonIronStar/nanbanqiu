@@ -5,7 +5,8 @@
 //     ⑦ 本机快照里已有这条通知时冷启动（含要先重读的申请通知）；聊天推送标已读的时机
 //     ⑥ 弹层 / 弹窗（含带「上一层」的、消息浮层、详情）开着时点入口：全部收起，看得到通知页 / 会话（同 share_link_late ⑧）
 //   页面开着时的消息一律由真 sw.js 从发送程序的推送数据生成，不手造：手造的带会话号，真 sw.js 发的没带（11-30）。
-//   查不到什么：真机系统通知、点推送前停在非首页又在等待中退回首页（0494「只关掉东西不算」）。
+//   查不到什么：真机系统通知；通知类推送在非首页触发、等待中退回首页（0494「只关掉东西不算」；聊天类见 ⑨）。
+//     ⑨ 聊天推送在别的页签触发、返回前切回首页：不盖、不标已读、给入口
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs'); const vm = require('vm'); const { pathToFileURL } = require('url');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
@@ -84,6 +85,22 @@ async function swSends(n) {
         if (chat) T(tag(name + '：点开后标已读'), await s.until(async () => reads(s) === 1), s.S.api) }
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close();
     }
+    // ⑨：在别的页签收到聊天消息、读完之前切回首页（lateAway 不把首页算离开，页签要单独比）
+    for (const [where, api] of [['读会话', '/api/threads'], ['读消息', msgs]]) {
+      const name = `⑨ 别的页签收到聊天消息、${where}途中回首页`, s = await open('', {}); if (!await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1))) throw new Error(tag(name) + '：没等到登录和会话读入'); await idle();
+      // 首次切页签可能弹引导层（本身就算「离开」）：先走一遍、收掉
+      const drop = async () => { await s.pg.evaluate(() => sbaDropLayers()); await s.pg.settle(500) };
+      await s.goTab('mine'); await drop(); await s.goTab('disc'); await drop(); await s.goTab('mine'); await drop();
+      if (api === '/api/threads') await s.pg.evaluate(() => THREADS.splice(0));   // 会话是刚建的：要先读列表
+      const release = hold(s.S, api); s.S.api.length = 0; await s.swMsg({ kind: 'chat', thread_id: T1 });
+      if (!await s.asked(api)) throw new Error(tag(name) + '：没等到请求 ' + api);
+      await s.goTab('disc'); await s.pg.settle(200); release();
+      T(tag(name + '：读完有入口或打开了'), await s.until(async () => !!(await s.chip()) || (await s.at()).chat)); await idle(); const a = await s.at();
+      T(tag(name + '：停在首页，不盖上来、不标已读'), a.tab === 'disc' && !a.chat && reads(s) === 0, { at: a, api: s.S.api });
+      T(tag(name + '：给可点的入口'), /新消息/.test(await s.chip()), await s.chip());
+      if (await s.chip()) { await s.pg.click('#lateChip');
+        T(tag(name + '：点入口打开并标已读'), await s.until(async () => (await s.at()).chat && reads(s) === 1), s.S.api) }
+      T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
     // ④：没换页：照旧打开，不出入口
     for (const [name, url, opened] of [...(W ? [] : [['④ ?n= 没换页', '?n=9', onNtf]]), ['④ ?t= 没换页', CHAT(9), a => a.chat]]) {
       const s = await open(url, {});
