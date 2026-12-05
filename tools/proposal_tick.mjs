@@ -5,6 +5,7 @@
 //   node tools/proposal_tick.mjs [--dry]     要 GH_TOKEN（或 GITHUB_TOKEN）；--dry 只打印将做的动作
 // 安全：Issue / 评论正文只做正则匹配，不进 shell，不执行任何内容；机器人评论不算异议也不算同意；工作流只在默认分支的版本上跑、只检出本文件。
 import { execFileSync } from 'node:child_process'; import { createHash } from 'node:crypto'; import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
+import { REPO } from './lib/repo.mjs';
 export const OWNER = 'SMG562', SILENCE_H = 24, H = 3600e3;
 export const LBL = { open: '提案', done: '已生效', objected: '有异议', owner: '需所有者' };
 export const HARD = /正式库|生产库|密钥|secret|隐私|删除|强推|force.?push|部署|费用|付款|CODEOWNERS|权限/i;   // 宁可多拦：误拦只是多等所有者一句话
@@ -83,7 +84,7 @@ function pingOwner({ gh, list, R, dry }) {
 }
 
 function main() {
-  const dry = process.argv.includes('--dry'), R = process.env.GITHUB_REPOSITORY || OWNER + '/nanbanqiu', now = Date.now();
+  const dry = process.argv.includes('--dry'), R = REPO, now = Date.now();
   const gh = (...a) => execFileSync('gh', ['api', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }), list = p => JSON.parse(gh('--paginate', '--slurp', p)).flat();
   for (const x of list(`repos/${R}/issues?labels=${encodeURIComponent(LBL.open)}&state=open&per_page=100`).filter(i => !i.pull_request)) {
     const raw = list(`repos/${R}/issues/${x.number}/comments?per_page=100`), comments = raw.map(c => ({ author: c.user?.login, body: c.body || '', bot: c.user?.type === 'Bot', at: c.created_at }));

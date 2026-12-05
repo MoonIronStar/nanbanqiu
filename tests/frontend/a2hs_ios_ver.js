@@ -9,7 +9,7 @@ const U = v => `Mozilla/5.0 (iPhone; CPU iPhone OS ${v} like Mac OS X) AppleWebK
   for (const flag of [true, false]) {
     const L = flag ? '开关开' : '开关关';
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
-    if (flag) await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '1') } catch (_) { } });
+    await ctx.addInitScript(v => { try { localStorage.setItem('nbq_ff_a2hs2', v); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }, flag ? '1' : '0');   // 2026-11-27 起正式站默认开：「开关关」要显式写 0
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
@@ -27,12 +27,12 @@ const U = v => `Mozilla/5.0 (iPhone; CPU iPhone OS ${v} like Mac OS X) AppleWebK
     T(`${L}：版本判断 16.0/16.3.1 不支持，16.4/18/读不到 支持`, !o['16.0'].ok && !o['16.3.1'].ok && o['16.4'].ok && o['18'].ok && o.none.ok, o);
     for (const k of ['16.4', '18', 'none']) {
       const x = o[k];
-      if (flag) T(`${L}：iOS ${k} 仍是「马上知道 / 收提醒 / 不错过回复」`, /有人回复你马上知道/.test(x.nudge) && /放到桌面就能收提醒/.test(x.card) && /放到桌面，不错过回复/.test(x.applied), x);
+      if (flag) T(`${L}：iOS ${k} 仍是「马上知道 / 收提醒 / 回复马上知道」`, /球友回复马上知道/.test(x.nudge) && /放到桌面，球友回复马上知道/.test(x.card) && /放到桌面，回复马上知道/.test(x.applied), x);
       else T(`${L}：iOS ${k} 旧说法不变`, /放到主屏幕后，才能像 App 一样收提醒/.test(x.nudge) && /放到主屏幕，像 App 一样收提醒/.test(x.card) && /添加到主屏幕，接收通知/.test(x.applied), x);
     }
     for (const k of ['16.0', '16.3.1']) {
       const x = o[k];
-      if (flag) T(`${L}：iOS ${k} 不承诺提醒，改说「所有球局一眼看到」`, /所有球局，一眼看到/.test(x.nudge) && !/马上知道|第一时间知道|收提醒/.test(x.nudge) && /一眼看到/.test(x.card) && !/收提醒|马上知道/.test(x.card) && /放到桌面，所有球局一眼看到/.test(x.applied) && !/不错过回复/.test(x.applied), x);
+      if (flag) T(`${L}：iOS ${k} 不承诺提醒，改说「所有球局一眼看到」`, /所有球局，一眼看到/.test(x.nudge) && !/马上知道|第一时间知道|收提醒/.test(x.nudge) && /一眼看到/.test(x.card) && !/收提醒|马上知道/.test(x.card) && /放到桌面，所有球局一眼看到/.test(x.applied) && !/回复马上知道/.test(x.applied), x);
       else T(`${L}：iOS ${k} 旧说法不变（开关关不动）`, /放到主屏幕后，才能像 App 一样收提醒/.test(x.nudge) && /添加到主屏幕，接收通知/.test(x.applied) && !/一眼看到/.test(x.nudge), x);
     }
     T(`${L}：无脚本错误`, errs.length === 0, errs); await ctx.close();

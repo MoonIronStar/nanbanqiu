@@ -43,7 +43,7 @@ const _rcCreate=api.create;api.create=function(d){const id=_rcCreate.call(api,d)
 // 结尾的好感受：一个数字 + 一句只属于这场的亮点（第一场 / 里程碑 / 第一次来这个球场 / 和同一个人第 N 场 / 本月第 N 场），不做成任务
 const RC_MILE=[10,25,50,100,150,200,300,500];
 function rcHero(g,uid){const s=stats(uid),n=s.played,c=V(g),os=rcOthers(g,uid),mine=GAMES.filter(x=>x.status!=='cancelled'&&rcEnd(x)<=Date.now()&&PARTS.some(p=>p.game_id===x.id&&p.user_id===uid&&p.status==='approved'));
-  const st=new Date(g.starts_at),month=mine.filter(x=>{const d=new Date(x.starts_at);return d.getFullYear()===st.getFullYear()&&d.getMonth()===st.getMonth()}).length,
+  const st=cwOf(g.starts_at),month=mine.filter(x=>{const d=cwOf(x.starts_at);return d.getFullYear()===st.getFullYear()&&d.getMonth()===st.getMonth()}).length,
     atV=mine.filter(x=>x.venue_id===g.venue_id).length,pal=os.map(u=>[u,playedCount(uid,u)]).sort((a,b)=>b[1]-a[1])[0];
   const hl=n<=1?'你在南伴球的第一场 🎾':RC_MILE.includes(n)?`第 ${n} 场，一个小里程碑 🎉`:atV===1?`第一次在 ${esc(c.v.short)} 打球`:pal&&pal[1]>=3?`和 ${esc(U(pal[0]).name.split(' ')[0])} 一起打的第 ${pal[1]} 场`:`${st.getMonth()+1} 月的第 ${month} 场`;
   return {n,hl}}
@@ -60,7 +60,7 @@ function rcHTML(gid){const g=GAMES.find(x=>x.id===gid),c=V(g),me=ME.id,a=AFTER[g
     <button class="btn btn-p w100" data-rc="done" data-g="${gid}">好了</button></div>`}
 function rcOpen(gid){if(!ME)return;const g=GAMES.find(x=>x.id===gid);if(!rcEligible(g,ME.id)){toast('这局已经过了可以填写的时间');return}
   const k=gid+'|'+ME.id;(AFTER[k]=AFTER[k]||{}).seen=true;AFTER[k].notified=true;UF_OPEN(rcHTML(gid))}
-function rcRedraw(gid){const el=document.querySelector('.rc');if(el)el.outerHTML=rcHTML(gid)}
+function rcRedraw(gid){if(!ME)return;const el=document.querySelector('.rc');if(el)el.outerHTML=rcHTML(gid)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rc]');if(!b||!ME)return;e.stopPropagation();const k=b.dataset.rc,gid=b.dataset.g,uid=b.dataset.u,me=ME.id;
   if(k==='open'){rcOpen(gid);return}
   const key=gid+'|'+me,a=AFTER[key]=AFTER[key]||{};
@@ -81,7 +81,7 @@ const _rcInvBtn=invBtnHTML;invBtnHTML=function(uid){if(!ME||uid===ME.id||blocked
   if(lessHas(uid,ME.id)&&/data-iv="new"/.test(h))h='<div class="invbtn off">TA 暂时不接受邀约</div>';
   return h+(playedTogether(ME.id,uid)?pcPrivHTML(uid):'')};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pcp]');if(!b||!ME)return;e.stopPropagation();const uid=b.dataset.u;
-  if(nbqOn()){nbqPrefSet(uid,b.dataset.pcp).then(()=>{const el=document.querySelector(`.pcp[data-u="${uid}"]`);if(el)el.outerHTML=pcPrivHTML(uid)});return}
+  if(nbqOn()){nbqPrefSet(uid,b.dataset.pcp).then(()=>{if(!ME)return;const el=document.querySelector(`.pcp[data-u="${uid}"]`);if(el)el.outerHTML=pcPrivHTML(uid)});return}
   setOpin(ME.id,uid,b.dataset.pcp,null);const el=document.querySelector(`.pcp[data-u="${uid}"]`);if(el)el.outerHTML=pcPrivHTML(uid)},true);
 const _rcCan=canInvite;canInvite=function(to){const r=_rcCan(to);if(r)return r;if(lessHas(to,ME.id))return'TA 暂时不接受邀约';return null};
 

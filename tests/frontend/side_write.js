@@ -1,7 +1,7 @@
 // 第八批 F1b：手机端场边的发布与互动。没登录在第一次互动时登录（登录后接着做、草稿还在）；
 // 发布 / 回复 / 网球看账号状态（暂停、封禁不行，待核实、受限可以）；不感兴趣、屏蔽、举报只要登录；
 // 按接口文档 §14 的错误码给提示（链接、频率、回复已关闭、重复举报）；话题名：太宽的词、相似词（配置）、同名并入、不允许的名字。
-const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js');
+const { chromium } = require('playwright'); const { fillProfile } = require('../lib/np_profile.js'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 400))) };
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
@@ -15,7 +15,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   const toast = () => E(() => { const t = document.querySelector('#sbHost').shadowRoot.querySelector('.toast'); return t.classList.contains('show') ? t.textContent : '' });
   const ev = n => E(n => AN_LOG.filter(e => e.ev === n).map(e => e.props), n);
   const login = async (ph, name) => { await pg.fill('#ph', ph); await pg.locator('[data-a="sendCode"]').first().click(); await W(500); await pg.fill('#otp', '123456'); await W(400);
-    await pg.fill('#npName', name); await pg.check('#npAdult'); await pg.locator('[data-a="npDone"]').first().click(); await W(1000) };
+    await fillProfile(pg, name); await W(1000) };
   await pg.click('#tabbar [data-tab="side"]'); await W(300);
   await E(() => { SBV.every = 1e9 }); await pg.waitForFunction(() => SBV.qi >= 1, null, { timeout: 4000, polling: 50 }).catch(() => {}); await W(300);   // 等第一条自动新动态冒出来（原来固定等 2.5 秒）   // 演示的自动新动态只冒第一条，之后不再冒，免得干扰数数
 

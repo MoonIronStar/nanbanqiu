@@ -3,7 +3,7 @@
 name: pr-checklist
 on:
   pull_request:
-    types: [opened, edited, reopened]   # 11-22（#538）：去掉 synchronize——每次推送都开机（草稿 PR 推得最勤）；转 Ready（pr_state.sh）和合并（pr_merge.sh --merge）时仍各核对一次同一份 tools/pr_body_check.mjs
+    types: [ready_for_review]   # 11-28：只在转 Ready 时跑一次（11 月 opened / edited 共 389 次，每次空开机器按 1 分钟计）；草稿阶段描述没写完本来就不该拦；转 Ready（pr_state.sh）和合并（pr_merge.sh --merge）时脚本仍各核对一次同一份 tools/pr_body_check.mjs
 permissions:
   contents: read
   pull-requests: read
@@ -16,7 +16,11 @@ jobs:
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { sparse-checkout: tools/pr_body_check.mjs, sparse-checkout-cone-mode: false }
+        with:
+          sparse-checkout: |
+            tools/pr_body_check.mjs
+            tools/lib/repo.mjs
+          sparse-checkout-cone-mode: false
       - name: 核对 PR 描述
         env: { GH_TOKEN: '${{ github.token }}' }
         run: node tools/pr_body_check.mjs ${{ github.event.pull_request.number }}

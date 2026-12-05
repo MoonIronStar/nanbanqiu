@@ -24,7 +24,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T(N + ' 打开球场选择页', s.on, s);
     T(N + ' 没有真实位置：不出假球场（演示球场名）、不出「附近」，有「使用当前位置」', !/Kooyong Lawn|Glen Iris Park|Fawkner Park\b.*5\.2/.test(s.text) && !s.groups.includes('附近') && s.loc && !/\bkm\b/.test(s.text), s);
     await type('zzqq'); s = await pick();
-    T(N + ' 搜索无结果：提示「没找到，换个词」', /没找到，换个词/.test(s.text) && s.names.length === 0, s);
+    T(N + ' 搜索无结果：提示「未搜到球场，换一个试试」', /未搜到球场，换一个试试/.test(s.text) && s.names.length === 0, s);
     await type('kooyong'); s = await pick();
     const real = await E(() => Object.values(VEN).filter(v => /kooyong/i.test(v.name + v.short)).map(v => v.short));
     T(N + ' 搜索有结果：列出的是真实球场（来自 VEN）', s.names.length > 0 && s.names.every(n => real.includes(n)), { s: s.names, real });

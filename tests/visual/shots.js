@@ -39,7 +39,7 @@ fs.mkdirSync(BASE, { recursive: true });
     if (UPDATE) { fs.writeFileSync(f, got); T(name + '：基准已更新', true); return }
     if (!fs.existsSync(f)) { T(name + '：没有基准图（NBQ_VISUAL_UPDATE=1 重拍）', false); return }
     const r = await compare(got, fs.readFileSync(f));
-    if (r.size) return T(name + '：尺寸变了', false, r.size);
+    if (r.size) { fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, name + '.新.png'), got); return T(name + '：尺寸变了', false, r.size) }
     const bad = r.n / r.total > RATIO;
     if (bad) { fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, name + '.新.png'), got); fs.writeFileSync(path.join(OUT, name + '.差异.png'), Buffer.from(r.diff, 'base64')) }
     T(name + '：与基准一致' + (r.n ? `（${r.n} 个点不同，${(r.n / r.total * 100).toFixed(3)}%）` : ''), !bad, bad ? { 不同的点: r.n, 占比: (r.n / r.total * 100).toFixed(2) + '%', 范围: r.box } : undefined);

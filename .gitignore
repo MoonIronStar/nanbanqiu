@@ -25,3 +25,7 @@ tools/out/australian_postcodes.csv
 
 # 海报渲染缓存
 marketing/.cache/
+
+# 本机杂物（11-29：它们让 new_branch.sh 以为有没提交的改动）
+.DS_Store
+/Claude outputs/

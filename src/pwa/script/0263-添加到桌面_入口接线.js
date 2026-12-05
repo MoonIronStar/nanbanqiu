@@ -3,7 +3,8 @@
  * 状态：本机 nbq_a2hs_v2（JSON）与服务器 ME.a2hs 每次读时合并（nbqA2hsMerge：取更多 / 更新，登录前后不回退）；旧键 nbq_a2hs_ok / nbq_a2hs_at 只读迁移（不删；开着时 ok 仍双写，关开关能回到旧行为）。
  * 事件：被动提示出现→shown · 以后再说 / 先在浏览器里用→dismiss · 好的 / 我已添加→claim。先写本机，登录用户再 POST /api/me/a2hs，用服务器返回覆盖 ME.a2hs。
  * 同一个页面会话里，入口画面会重画很多次：a2pAllow 对每个入口只判一次、只记一次 shown，之后重画沿用同一结果（点了「以后再说 / 好的」才清掉）。 */
-const NBQ_A2HS_POLICY_ON=nbqFF('NBQ_A2HS_POLICY_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_a2hs_policy')==='1'}catch(_){return false}})());
+// 2026-11-27 所有者决定正式站默认开（与 NBQ_A2HS2_ON 一起开：规则管各入口的频率）；要旧行为：localStorage nbq_ff_a2hs_policy=0；出事：关 off_a2hs_policy
+const NBQ_A2HS_POLICY_ON=nbqFF('NBQ_A2HS_POLICY_ON',(()=>{try{return localStorage.getItem('nbq_ff_a2hs_policy')!=='0'}catch(_){return true}})());
 const A2P={session:false,grant:{},sup:{}};
 const a2pOn=()=>NBQ_A2HS_POLICY_ON;
 function a2pLocal(){let r=null;try{r=JSON.parse(localStorage.getItem('nbq_a2hs_v2')||'null')}catch(_){}
@@ -34,7 +35,8 @@ const a2pLater=()=>{if(a2pOn())a2pEvent('dismiss')};
 function a2pWxBar(){if(!a2pOn()||ENV!=='wechat')return;const d=a2pDecide('wxbar');if(!d.show)a2pSuppressed('wxbar',d.reason);document.documentElement.classList.toggle('a2p-wx-off',!d.show)}
 // 「桌面上已经有了」出口（引导「为什么」屏 / 「先用 Safari 打开」屏 / 微信遮罩）：记自述 180 天（ask_yes），关掉弹层与遮罩。
 // 为什么需要：iPhone 上 Safari / 桌面图标 / 微信的存储互不相通，已装用户换环境会被当新人再教一遍，可能放出第二个图标。
-function a2pHave(){if(a2pOn())a2pEvent('ask_yes');closeSheet();const g=document.getElementById('wxg');if(g)g.hidden=true;toast('好的，从桌面图标打开，登录信息都在');if(typeof render==='function')render()}
+function a2pHave(){if(a2pOn())a2pEvent('ask_yes');UI.sheetBack=null;closeSheet();   // 同 a2hsDone：确认不是「以后再说」
+ const g=document.getElementById('wxg');if(g)g.hidden=true;toast('好的，从桌面图标打开，登录信息都在');if(typeof render==='function')render()}
 const a2pHaveBtn=cls=>a2pOn()?`<button class="${cls}" data-a="a2hsHave">桌面上已经有了</button>`:'';
 
 // 从桌面图标打开且已登录：告诉服务器「这台设备确实装好了」（confirm）。不依赖任何开关、不依赖埋点（关了使用数据的用户 /api/events 会整批丢掉，所以不能靠 sessions.standalone）。

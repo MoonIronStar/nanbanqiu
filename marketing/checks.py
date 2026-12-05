@@ -2,7 +2,7 @@
 入口：pixel_checks(PIL 图 1080×1350, svg 字符串) → 警告列表。阈值用 87 张已发布海报标定（见 --calibrate）。
 """
 import re
-from PIL import Image, ImageStat
+# Pillow 在用到的函数里才 import：build.py 开头就引本模块，缺库时要让 ensure_render_deps() 先有机会补装 / 说明
 
 LIME_L = 0.72  # #C6EA3D 的相对亮度，近似
 
@@ -25,12 +25,14 @@ def dot_contrast(im, svg):
 
 def thumb_range(im):
     """360 宽缩略图亮度的 5–95 分位跨度（0–255）：太小 = 糊成一片，缩略图认不出。"""
+    from PIL import Image
     g = im.convert('L').resize((360, 450), Image.LANCZOS).getdata()
     s = sorted(g); n = len(s); return s[int(n * .95)] - s[int(n * .05)]
 
 
 def empty_ratio(im, y0=700, y1=1190, cell=45, tol=14):
     """下半部（扣掉字标带）里「几乎纯色」格子的比例：高 = 大片空白。"""
+    from PIL import Image
     g = im.convert('L').resize((360, 450), Image.LANCZOS); k = cell // 3
     n = e = 0
     for y in range(y0 // 3, y1 // 3 - k + 1, k):

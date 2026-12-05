@@ -94,9 +94,9 @@ function rkBrandRows(){const q=RK.q.toLowerCase(),G=rkGroups(),oth=rkLi('rkOther
 const rkSeriesRows=g=>{const tk=rkTaken();return rkSeriesOf(g).map(x=>rkSeriesRow(g,x,x.name,tk)).join('')};
 // 一屏选完：品牌 chips（含「其他品牌」）+ 当前品牌的系列 chips；点系列就保存。搜索时品牌 chips 收起，结果用行列表
 function rkCur(){const G=rkGroups(),b=RK.brand,g=b&&b!=='*'?(G.find(x=>x.name===b.name)||b):G[0];RK.brand=g;return g}   // 没选过 → 默认第一个品牌，一进来就能看到系列
-const rkBrandChips=()=>{const b=RK.brand;return rkGroups().map(g=>{const on=!!b&&b.name===g.name;return `<button class="rk-ch${on?' on':''}" data-a="rkBrand" data-b="${esc(g.name)}" aria-pressed="${on}">${esc(g.name)}</button>`}).join('')+'<button class="rk-ch ds" data-a="rkOther">其他品牌</button>'};
+const rkBrandChips=()=>{const b=RK.brand;return rkGroups().map(g=>{const on=!!b&&b.name===g.name;return `<button class="rk-ch${on?' on':''}" data-a="rkBrand" data-b="${esc(g.name)}" aria-pressed="${on}">${esc(g.name)}</button>`}).join('')+'<button class="rk-ch" data-a="rkOther">其他品牌</button>'};
 function rkSeriesChips(g){const tk=rkTaken();return rkSeriesOf(g).map(x=>{const k=rkKey({brand:g.name,series:x.name}),own=!x.other&&tk.has(k),cur=!x.other&&RK.curKey===k;
-  return `<button class="rk-ch${x.other?' ds':''}${cur?' on':''}" data-a="rkSeries" data-b="${esc(g.name)}" data-s="${esc(x.name)}"${own?' disabled':''}>${esc(x.name)}${own?'<small>已在包里</small>':''}</button>`}).join('')}
+  return `<button class="rk-ch${cur?' on':''}" data-a="rkSeries" data-b="${esc(g.name)}" data-s="${esc(x.name)}"${own?' disabled':''}>${esc(x.name)}${own?'<small>已在包里</small>':''}</button>`}).join('')}
 const rkSeriesBlock=g=>`<div class="rk-sl">${esc(g.name)} 系列</div><div class="rk-cg" id="rkLs">${rkSeriesChips(g)}</div>`;
 const rkBrKey=()=>rkGroups().map(g=>g.name).join('\u001f');   // 品牌行的「身份」：品牌名一样就原地改高亮，不重建
 function rkBody(){if(RK.q)return `<div class="rk-sc"><div class="rk-ls" id="rkLs">${rkBrandRows()}</div></div>`;
@@ -120,7 +120,7 @@ function rkRender(){const v=RK.view,b=RK.brand;
     const n=$('#rkName');n.addEventListener('input',()=>{RK.other=n.value;RK.touched=true;$('#rkErr').textContent='';const sv=document.querySelector('[data-a="rkSave"]');if(sv)sv.disabled=!rkValid()});
     n.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(!nbqImeEnter(e))n.blur()});return}
   RK.view='brand';RK.bx=null;
-  rkShow(rkHead(RK.mode==='swap'?'编辑球拍':'添加球拍',false)+`<input id="rkQ" class="inp rk-q" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="搜品牌或系列，如 radical、易佐" value="${esc(RK.q)}" aria-label="搜索球拍"><div class="rk-bd" id="rkBd">${rkBody()}</div>`);
+  rkShow(rkHead(RK.mode==='swap'?'编辑球拍':'添加球拍',false)+`<input id="rkQ" class="inp rk-q" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="搜品牌或系列，比如 Speed, Ezone" value="${esc(RK.q)}" aria-label="搜索球拍"><div class="rk-bd" id="rkBd">${rkBody()}</div>`);
   rkPaint(true);const q=$('#rkQ');
   // 输入法（统一层 0156）：拼音没确认不发；确认 / 失焦才发；词没变不发。球拍这里只管「词变了 → 重画」
   RK.qb=nbqText.bind(q,v=>{RK.q=v;RK.touched=true;rkPaint()},{init:RK.q});
@@ -152,13 +152,15 @@ function rkWire(r){const n=r.nickname?{nickname:r.nickname}:{};
 async function rkCommit(next,done,btn,ev){const L=rkList();
   if(L===null){toast('球拍还没读到，稍等一下再试');return false}
   const keep=next.slice(0,RK_MAX),pk=document.querySelector('.rk-pk');if(pk)pk.classList.add('busy');if(btn)btn.classList.add('busy');
+  /* 保存要等服务器：状态胶囊交给公共的 nbqPend（0493，ADR 0024）：挂进弹层里（host），文案按操作；已有 toast 确认，不加 ✓。不写在按钮上（所有者 12-02）。 */
+  const st=({add:'添加中…',swap:'保存中…',main:'设置中…',remove:'删除中…'})[ev&&ev.action]||'保存中…';if(btn)btn.setAttribute('aria-busy','true');
   try{
-    if(nbqOn()){const d=await nbqWrite('rackets',n=>n.put('/api/me/rackets',{rackets:keep.map(rkWire)}));if(d===null)return false;
+    if(nbqOn()){const d=await nbqWrite('rackets',n=>n.put('/api/me/rackets',{rackets:keep.map(rkWire)}),{verb:st,done:null,host:pk});if(d===null)return false;
       const got=nbqFromRackets(d.rackets);if(ME&&got)ME.rackets=got}
     else ME.rackets=keep;
     if(ev)track('racket_save',{action:ev.action,source:ev.source,n_after:(rkList()||[]).length});
     rkHide();toast(done);render();return true}
-  finally{if(pk)pk.classList.remove('busy');if(btn)btn.classList.remove('busy')}}
+  finally{if(pk)pk.classList.remove('busy');if(btn){btn.classList.remove('busy');btn.removeAttribute('aria-busy')}}}
 // 当场校验（与服务器同一套规则，服务器为准）：返回 [原因, 提示]；原因进 racket_invalid
 function rkCheck(v){const bad='名字里不能有链接、@ 或一长串数字';
   if(!v)return['empty','写一下拍子的名字'];if([...v].length>RK_LEN)return['long',`最多 ${RK_LEN} 个字`];
@@ -168,13 +170,15 @@ function rkBuild(){const nick=RK.keepNick||null,g=RK.brand,txt=rkClean(RK.other)
   if(g==='*')return{brand:null,series:txt,catalog_id:null,brand_id:null,series_id:null,other_text:null,other_brand_text:null,nickname:nick};
   if(RK.ser.other)return{brand:g.name,series:txt,catalog_id:null,brand_id:g.id,series_id:null,other_text:g.id?txt:null,other_brand_text:null,nickname:nick};
   return{brand:g.name,series:RK.ser.name,catalog_id:null,brand_id:g.id,series_id:RK.ser.id,other_text:null,other_brand_text:null,nickname:nick}}
+// 点到系列的当刻就让搜索框失焦：保存要等服务器（可能几百毫秒到几秒），不先收的话键盘一直顶着，保存完弹层关了键盘才突然下去（真机 12-02）
+const rkBlur=()=>{const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.closest('.rk-pk'))a.blur()};
 // 提交当前选的：ev = 点选（catalog）还是手写（other）；重复的当场提示
 function rkSubmit(btn,other){const e=$('#rkErr');let err=null;
   if(other)err=rkCheck(rkClean(RK.other));
   const r=err?null:rkBuild();
   if(!err&&rkTaken().has(rkKey({brand:rkBr(r),series:r.series})))err=['dup','这把已经在包里了'];
   if(err){if(e)e.textContent=err[1];else toast(err[1]);track('racket_invalid',{reason:err[0]});return}
-  const L=[...(rkList()||[])],ev=other?'other':'catalog',i=$('#rkName');if(i)i.blur();
+  const L=[...(rkList()||[])],ev=other?'other':'catalog',i=$('#rkName');if(i)i.blur();rkBlur();
   if(RK.mode==='swap'){L[RK.i]=r;return void rkCommit(L,'已更新 '+rkName(r),btn,{action:'swap',source:ev})}
   L.push(r);return void rkCommit(L,L.length===1?'主力拍已就位':'已放进包里',btn,{action:'add',source:ev})}
 // 事件（两端 0270 的 switch 转过来）

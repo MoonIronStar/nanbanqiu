@@ -63,4 +63,6 @@ T('后台接口只 import 验证过的模块（crypto、pg 和本仓库文件）
 
 // ---- 响应不泄露 ----
 T('接口代码不 console.log 请求内容（日志只记路由名和错误码）', !/console\.(log|info|debug)/.test(apis) && !/console\.error\([^)]*(await |\.text\(|body|password|email)/.test(apis));
+// ---- 后台只在 apex 开通（ADMIN_HOSTS 只登记 nanbanqiu.app）：www 上 404 时要告诉人去哪 ----
+T('后台 404 提示：www 上指路到 nanbanqiu.app/admin，其他域名仍是「没有开通后台」', /r\.status===404\)return \/\^www\\\.nanbanqiu\\\.app\$\/i\.test\(location\.hostname\)\?'[^']*nanbanqiu\.app\/admin[^']*':'这个网址没有开通后台'/.test(rd('src/admin/script/0290-真登录与真模式.js')));
 console.log(`admin_api_routes: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

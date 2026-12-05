@@ -6,6 +6,7 @@
 //   尽量两边各抽一半（所有者的 PR 由协作者侧回看，协作者的由所有者侧回看）；某一边不够就用另一边补。
 // 回看什么：改动是否真的无需复核（分级对不对）、有没有漏测、描述和实际是否一致；发现问题记 逃逸缺陷.md，同类第二次升级成自动检查。
 import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import { REPO } from './lib/repo.mjs';
 export const OWNER = 'SMG562';
 export const isoWeek = t => { const d = new Date(Date.UTC(...(x => [x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate()])(new Date(t)))), n = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - n); const y = d.getUTCFullYear(); return `${y}-W${String(Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7)).padStart(2, '0')}` };
 const h = (week, n) => crypto.createHash('sha1').update(`${week}:${n}`).digest('hex');
@@ -27,6 +28,6 @@ if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.rea
   const arg = k => (process.argv.find(a => a.startsWith(`--${k}=`)) || '').split('=').slice(1).join('='), n = Number(arg('n') || 3), days = Number(arg('days') || 7);
   let pulls, week;
   if (arg('from')) { const j = JSON.parse(fs.readFileSync(arg('from'), 'utf8')); pulls = j.pulls; week = arg('week') || j.week }
-  else { const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN; if (!token) { console.error('要 GH_TOKEN / GITHUB_TOKEN（或用 --from=<json> 离线跑）'); process.exit(2) } const now = Date.now(); week = arg('week') || isoWeek(now); pulls = await fetchPulls(process.env.GITHUB_REPOSITORY || 'SMG562/nanbanqiu', token, days, now) }
+  else { const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN; if (!token) { console.error('要 GH_TOKEN / GITHUB_TOKEN（或用 --from=<json> 离线跑）'); process.exit(2) } const now = Date.now(); week = arg('week') || isoWeek(now); pulls = await fetchPulls(REPO, token, days, now) }
   console.log(render(pick(pulls, week, n), week));
 }

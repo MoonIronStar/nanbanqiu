@@ -18,7 +18,7 @@ const NBQ_ENV=nbqEnvOf(typeof location!=='undefined'?location.hostname:'');
 const SB_CFG=NBQ_ENV==='staging'?SB_STAGING:NBQ_ENV==='none'?{url:'',key:''}:SB_REAL;
 const SB_ERR_MAP={over_sms_send_rate_limit:'otp_too_fast',over_request_rate_limit:'rate_limited',otp_expired:'otp_wrong',otp_disabled:'sms_failed',sms_send_failed:'sms_failed',phone_provider_disabled:'sms_failed',validation_failed:'otp_wrong',invalid_credentials:'otp_wrong',user_banned:'account_banned'};
 // 只有登录这一步用得到的提示（不在后端接口的错误码表里）；其余沿用 apiErrText
-const SB_TXT={sms_paused:'短信验证码暂时停发，请稍后再试',otp_wrong:'验证码不对或已过期，请重新输入',sms_failed:'短信暂时发不出去，请稍后再试',network:'网络不通，请检查后再试'};
+const SB_TXT={sms_paused:'短信验证码暂时停发，请稍后再试',otp_wrong:'验证码不对或已过期，请重新输入',sms_failed:'短信暂时发不出去，请稍后再试',sms_quota:'验证码发送人数较多，暂时发不出去，请过一会儿再试',network:'网络不通，请检查后再试'};
 const SB_PROF_KEYS=['name','last','ntrp','home_club_ids','gender','adult_confirmed_at','terms_version','privacy_version'];
 function sbAuthMake(cfg,io){
   const K='nbq_sb',base=()=>String(cfg.url||'').replace(/\/+$/,'');
@@ -26,7 +26,9 @@ function sbAuthMake(cfg,io){
   const rd=k=>{try{return JSON.parse(io.store.get(k)||'null')}catch(_){return null}};
   const wr=(k,v)=>{try{io.store.set(k,JSON.stringify(v))}catch(_){}};
   const del=k=>{try{io.store.del(k)}catch(_){}};
-  const codeOf=(st,d)=>{const c=d&&(d.error_code||d.code);if(typeof c==='string'&&SB_ERR_MAP[c])return SB_ERR_MAP[c];
+  const codeOf=(st,d)=>{const c=d&&(d.error_code||d.code);
+    // 同一个 error_code（over_sms_send_rate_limit）有两种意思：同号 60 秒冷却（原文 For security purposes…after N seconds）和整个项目每小时短信额度用完（原文 SMS rate limit exceeded，等 60 秒没用）。按原文分开（11-30 测试库实测）
+    if(c==='over_sms_send_rate_limit'&&/sms rate limit exceeded/i.test(String((d&&(d.msg||d.message))||'')))return 'sms_quota';if(typeof c==='string'&&SB_ERR_MAP[c])return SB_ERR_MAP[c];
     if(st===429)return 'rate_limited';if(st===400||st===401||st===403||st===422)return 'otp_wrong';return 'unknown'};
   async function call(path,body,token){
     let r;try{r=await io.fetch(base()+path,{method:'POST',headers:{'Content-Type':'application/json',apikey:cfg.key,Authorization:'Bearer '+(token||cfg.key)},body:JSON.stringify(body||{})})}catch(_){return{ok:false,status:0,code:'network'}}
@@ -78,7 +80,7 @@ function sbAuthMake(cfg,io){
 async function sbSmsPaused(io){try{const r=await io.fetch('/api/switches',{method:'GET',cache:'no-store'});if(!r||!r.ok)return false;const d=await r.json();return !!(d&&d.switches&&d.switches.sms_paused===true)}catch(_){return false}}
 
 /* ---- 页面接线（用到页面变量：toast、apiErrText、openOtp、openNewProfile、api、ME、render……）---- */
-// 多标签刷新锁（#732 2-6）：只在 NBQ_LOGINSAFE_ON 开着（正式站默认关）且浏览器有 Web Locks 时才有 lock；否则 io.lock 是 undefined = 与原来完全一样。
+// 多标签刷新锁（#732 2-6）：只在 NBQ_LOGINSAFE_ON 开着（正式站 11-29 起默认开）且浏览器有 Web Locks 时才有 lock；否则 io.lock 是 undefined = 与原来完全一样。
 //   进锁最多等 10 秒、锁内最多占 20 秒；等不到 / 超时 / 出错都返回 undefined，由 sbAuthMake 保住登录（不清、不刷新）
 function nbqLoginSafe(){try{return typeof NBQ_LOGINSAFE_ON!=='undefined'&&NBQ_LOGINSAFE_ON===true&&!!(navigator.locks&&navigator.locks.request)}catch(_){return false}}
 function nbqLoginLock(fn){
@@ -101,7 +103,7 @@ function nbqLossCheck(){if(!nbqLossOn())return;try{
   if(localStorage.getItem(NBQ_HAD)!=='1')return;
   if(raw!=null)nbqLossTrack('parse');
   else if(Object.keys(localStorage).some(k=>/^nbq_/.test(k)&&k!==NBQ_HAD&&!/^nbq_ff_/.test(k)))nbqLossTrack('partial_clear')}catch(_){}}
-const SBA=sbAuthMake(SB_CFG,{fetch:(u,o)=>fetch(u,o),now:()=>Date.now(),get lock(){return nbqLoginSafe()?nbqLoginLock:undefined},onLost:r=>nbqLossTrack(r),
+const SBA=sbAuthMake(SB_CFG,{fetch:(u,o)=>fetch(u,o),now:()=>Date.now(),get lock(){return nbqLoginSafe()?nbqLoginLock:undefined},onLost:r=>{nbqLossTrack(r);sbaLost()},
   store:{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v),del:k=>localStorage.removeItem(k)}});
 let SBA_BUSY=false;
 const sbaMsg=c=>SB_TXT[c]||apiErrText(c);
@@ -112,9 +114,9 @@ function sbaBlur(){const a=document.activeElement;if(a&&a!==document.body&&/^(IN
 function sbaOtpState(k,msg){const s=$('#otpSt'),r=$('#resend'),o=$('#otp');if(!s){if(k==='err')toast(msg);return}
   if(k==='busy'){s.className='otp-st busy';s.innerHTML='<i class="otp-spin"></i>正在登录…';if(r)r.hidden=true;if(o){o.readOnly=true;o.classList.add('busy');o.blur()}return}
   s.className='otp-st err';s.textContent=msg;if(r)r.hidden=false;if(o){o.readOnly=false;o.classList.remove('busy','shake');o.value='';void o.offsetWidth;o.classList.add('shake');o.focus()}}
-function sbaSendThen(next){if(!SBA.on()){next();return}
+function sbaSendThen(next,fail){if(!SBA.on()){next();return}   // fail(msg)：调用方自己在页内显示错误（整页登录流程）；不传 = 弹提示，并先收键盘（手机键盘会盖住底部提示，11-30 预览站真机只看到「按钮动一下」）
   if(SBA_BUSY)return;SBA_BUSY=true;sbaSendBusy(true);
-  sbSmsPaused({fetch:(u,o)=>fetch(u,o)}).then(p=>p?{ok:false,code:'sms_paused'}:SBA.send(AUTH.e164)).then(r=>{SBA_BUSY=false;sbaSendBusy(false);if(typeof anLoginSend==='function')anLoginSend(r.ok,r.code);if(r.ok)next();else toast(sbaMsg(r.code))})}
+  sbSmsPaused({fetch:(u,o)=>fetch(u,o)}).then(p=>p?{ok:false,code:'sms_paused'}:SBA.send(AUTH.e164)).then(r=>{SBA_BUSY=false;sbaSendBusy(false);if(typeof anLoginSend==='function')anLoginSend(r.ok,r.code);if(r.ok)next();else{const m=sbaMsg(r.code);if(fail)fail(m);else{sbaBlur();toast(m)}}})}
 // 验证码输满 6 位
 function sbaOtpDone(code){
   if(!SBA.on()){clearInterval(AUTH.t);sbaBlur();openNewProfile();return}
@@ -130,6 +132,13 @@ function sbaOtpDone(code){
 // 资料填完后记下，下次直接进（接真后端后这份资料由数据库给）
 function sbaSaveProf(){const s=SBA.on()&&SBA.session();if(s&&ME)SBA.setProf(s.uid,ME)}
 function sbaLogout(){try{localStorage.removeItem(NBQ_HAD)}catch(_){}if(typeof hoClear==='function')hoClear();if(typeof nbqSnapClear==='function')nbqSnapClear();NBQ_STALE=false;if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqPushOff();if(SBA.on())SBA.logout();if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqBoot()}   // 真实模式：清掉我的数据，重新读公开球局
+// 登录在使用途中失效（续期被服务端撤销、接口回 401、别的标签清掉了登录）：和主动退出走同一条路回到未登录，开着的详情 / 弹层一起收起。
+//   断网 / 429 / 5xx 时 nbq_sb 还在，不走这里。提示晚一拍弹：同时失败的请求各自会弹错误提示，这一句要留在最后
+function sbaDropLayers(){UI.sheetBack=UI.modalBack=null;UI.detail=UI.sel=null;UI.landing=false;
+  typeof closeSheet==='function'?closeSheet():closeModal();document.querySelectorAll('#detail,#pop,#umenu').forEach(e=>e.classList.remove('show'));
+  if(typeof bdgClose==='function')bdgClose(true);if(typeof lateChipOff==='function')lateChipOff();const im=document.querySelector('#imgSaveBox button');if(im)im.click()}   // 挂在 body 上的浮层也收起：徽章 / 等级动画、晚到的浮动入口、保存图片的大图
+function sbaLost(){if(!ME)return;nbqLossCheck();sbaDropLayers();   // 先记丢失原因：下一步退出会清掉标记。别的标签主动退出 / 已记过撤销时标记已清，不会重复记
+  sbaLogout();ME=null;setTimeout(()=>toast('登录已失效，请重新登录'),0);render()}
 let SBA_TRY=0;
 // 打开页面：有登录态又有资料 → 自动登录；碰上网络没准备好（手机从后台冷启动常见）会重试，页面重新可见 / 网络恢复时也再试
 // 本机有登录记录、正在把「我」读回来：页面右上角先画占位，不要闪一下「登录」（11-03）。读完、没有登录记录、或重试用完就不再等

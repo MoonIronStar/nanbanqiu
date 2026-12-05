@@ -19,7 +19,8 @@
   // 所以光看 isComposing 不够：刚结束拼写 400ms 内的 Enter 一律当成「确认拼音」，什么都不做（键盘也不收）。
   let ceAt=0;document.addEventListener('compositionend',()=>{ceAt=Date.now()},true);
   window.nbqImeEnter=e=>!!(e.isComposing||e.keyCode===229||Date.now()-ceAt<400);
-  document.addEventListener('keydown',e=>{const el=e.target;if(e.key!=='Enter'||e.defaultPrevented||window.nbqImeEnter(e)||!isLine(el)||!inLayer(el))return;
+  document.addEventListener('keydown',e=>{const el=e.target;if(e.key!=='Enter'||e.defaultPrevented||window.nbqImeEnter(e)||!isLine(el)||!inLayer(el)||el.closest('.cx-in'))return;   // 聊天的回车只发送（0190），不收键盘（#1013）
+   
     e.preventDefault();const sel=el.dataset.enter;el.blur();
     if(sel){const b=document.querySelector(sel);if(b&&!b.disabled)b.click()}})
 })();

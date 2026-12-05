@@ -7,6 +7,7 @@
 //   node tools/overlap_check.mjs --hot [天] [次]   热点文件：近 N 天（默认 14）被提交 ≥ 次（默认 15）的文件
 // 只读：不改任何东西；gh 读不到时只报热点。
 import { execFileSync } from 'node:child_process'; import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
+import { REPO } from './lib/repo.mjs';
 const SKIP = /^(tests\/reports\/|marketing\/|site\/|icons\/|南伴球_(PWA|Web|后台)\.html$|server\/migrations\/_bundle\.sql$)/;   // 含生成文件（ADR 0011 起不入库，旧分支还带着）
 export const AUTO = /^(tests\/run_all\.mjs|src\/[^/]*\.list)$/;   // .gitattributes 里 merge=union：两边各加一行自动合并，不算撞车
 export const hotFiles = (logText, min = 15) => { const c = new Map(); for (const l of logText.split('\n')) { const f = l.trim(); if (f && !SKIP.test(f)) c.set(f, (c.get(f) || 0) + 1) }
@@ -24,7 +25,7 @@ const hot = (days, min) => hotFiles(sh('git', '-c', 'core.quotepath=false', 'log
 function openPRs(R) { const ps = gh('--paginate', `repos/${R}/pulls?state=open&per_page=100`).filter(p => !/dependabot/.test(p.user.login)), o = {};
   for (const p of ps) o[p.number] = { head: p.head.ref, draft: p.draft, files: gh('--paginate', `repos/${R}/pulls/${p.number}/files?per_page=100`).map(f => f.filename) }; return o }
 function main() {
-  const A = process.argv.slice(2), R = process.env.GITHUB_REPOSITORY || 'SMG562/nanbanqiu';
+  const A = process.argv.slice(2), R = REPO;
   if (A[0] === '--hot') { const d = +A[1] || 14, m = +A[2] || 15, h = hot(d, m); console.log(`热点文件（近 ${d} 天提交 ≥ ${m} 次）：`); h.forEach(([f, n]) => console.log(`  ${String(n).padStart(3)}  ${f}`)); if (!h.length) console.log('  无'); return }
   if (A[0] === '--dup') { const kws = A.slice(1).flatMap(k => k.split(/[-_/\s]+/)).filter(Boolean); if (!kws.length) { console.log('用法：--dup 关键词…'); return }
     const items = []; try { for (const p of gh('--paginate', `repos/${R}/pulls?state=open&per_page=100`)) items.push({ tag: `开着 #${p.number}${p.draft ? '[草稿]' : ''}`, text: `${p.title} ${p.head.ref}` });

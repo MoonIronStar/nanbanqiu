@@ -7,6 +7,7 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   android: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36' };
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+  const _nc = b.newContext.bind(b); b.newContext = async o => { const c = await _nc(o); await c.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '0'); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }); return c };   // 本文件测的是旧引导（开关关）：2026-11-27 起正式站默认开，要显式写 0
   for (const [kind, ua] of Object.entries(UAS)) {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: ua, hasTouch: true, isMobile: true });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));

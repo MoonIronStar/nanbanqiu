@@ -8,7 +8,8 @@
 //   环境变量：NBQ_HOLD_BASE（默认 https://nanbanqiu.app）· NBQ_HOLD_GH（gh 命令，默认 gh；两个都是测试用）· NBQ_HOLD_OVERRIDE="原因"（热修 / 确需合并时放行，原因会打印）
 // 读法：GET /api/switches（公开、不缓存）；app_switches_get 只返回已开的 off_*，所以「没有这个键」= 没暂停；接口读不到 / 返回不是预期结构 = 未知（不拦）。
 import { pathToFileURL } from 'node:url'; import { execFile } from 'node:child_process';
-export const HOLD_KEY = 'off_release_hold', HOLD_LABEL = '发布暂停', HOLD_ISSUE = 65, REPO = 'SMG562/nanbanqiu', DEFAULT_BASE = 'https://nanbanqiu.app', BLOCK_CODE = 3;
+import { REPO as _REPO } from './repo.mjs';
+export const HOLD_KEY = 'off_release_hold', HOLD_LABEL = '发布暂停', HOLD_ISSUE = 65, REPO = _REPO, DEFAULT_BASE = 'https://nanbanqiu.app', BLOCK_CODE = 3;
 
 // 纯函数：接口返回 → on | off | unknown。只认 === true（字符串 "true"、1 都不算开）
 export const parseHold = body => {

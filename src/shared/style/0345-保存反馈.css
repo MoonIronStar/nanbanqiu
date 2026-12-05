@@ -1,0 +1,13 @@
+/* 保存反馈胶囊（nbqPend，ADR 0024）：toast 同一个槽；磨砂玻璃（12-04 所有者选），阴影沿用现有浮层值（不新增种类）；不占位、不抢点击。
+   底色 .86 是下限依据：模糊画不出来、正后方纯黑时，绿色 ✓ 文字仍有 4.5:1（tests/unit/nbq_pend 守着），调低前先看那条测试 */
+.nbq-st{position:absolute;left:50%;bottom:calc(92px + var(--hb,0px));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:12px 20px 12px 16px;border-radius:999px;background:rgba(250,251,250,.86);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border:.5px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.12);font-size:15px;line-height:20px;font-weight:600;color:var(--ink);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .16s}
+.nbq-st.show{opacity:1}
+.nbq-st.cut{transition:none}
+.nbq-st .otp-spin{width:16px;height:16px;color:var(--g)}
+.nbq-st .nbq-ck{display:none;flex:none;color:var(--g)}
+.nbq-st.ok{color:var(--g)}.nbq-st.ok .otp-spin{display:none}.nbq-st.ok .nbq-ck{display:block}
+.toast.show:not(.late-chip)~.nbq-st{opacity:0}   /* 同一个位置：提示条显示时胶囊让位 */
+.rk-pk .nbq-st{position:absolute;bottom:14px}
+@media (prefers-reduced-motion:reduce){.nbq-st{transition:none}.nbq-st .otp-spin{animation:none;border-top-color:currentColor;opacity:.5}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.nbq-st{background:var(--card)}}
+@media (prefers-reduced-transparency:reduce){.nbq-st{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}}

@@ -23,13 +23,17 @@ const ROOT = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
   const png = f => { const b = fs.readFileSync(path.join(out, f)); return b.slice(1, 4).toString() === 'PNG' ? [b.readUInt32BE(16), b.readUInt32BE(20)] : null };
   const mf = JSON.parse(fs.readFileSync(path.join(out, 'manifest.webmanifest'), 'utf8'));
   T('图标：180 / 192 / 512 / maskable 512 都是对应尺寸的 PNG', JSON.stringify([png('icons/icon-180.png'), png('icons/icon-192.png'), png('icons/icon-512.png'), png('icons/icon-maskable-512.png')]) === '[[180,180],[192,192],[512,512],[512,512]]');
+  T('网站图标：/favicon.ico 在 site/ 里、是 ICO（含 48 的倍数尺寸）；隐私、条款页都声明了', (() => { const b = fs.readFileSync(path.join(out, 'favicon.ico')); return b.readUInt16LE(0) === 0 && b.readUInt16LE(2) === 1 && b.readUInt16LE(4) >= 3 })() && ['privacy.html', 'terms.html'].every(f => /rel="icon" href="\/favicon\.ico"/.test(fs.readFileSync(path.join(out, f), 'utf8'))));
   T('manifest 里的图标文件都在 site/ 里', mf.icons.length >= 3 && mf.icons.every(i => files.includes(i.src.replace(/^\//, ''))), mf.icons);
   T('页面的 apple-touch-icon 指向 site/ 里的文件', (() => { const m = fs.readFileSync(path.join(out, 'pwa.html'), 'utf8').match(/rel="apple-touch-icon" href="([^"]+)"/); return !!m && files.includes(m[1].replace(/^\//, '')) })());
   T('预览站 manifest：从 /pwa.html 打开（不是入口页），快捷方式同', mf.start_url === '/pwa.html?source=pwa' && mf.id === '/pwa.html' && mf.shortcuts.every(x => x.url.startsWith('/pwa.html?')), mf);
   const rt = JSON.parse(fs.readFileSync(path.join(out, '_routes.json'), 'utf8'));
   T('_routes.json：首页、/api、/g、/p 经过函数，其余静态文件不经过', rt.version === 1 && ['/', '/api/*', '/g/*', '/p/*'].every(x => rt.include.includes(x)) && !rt.include.includes('/*'), rt);
   const hd = fs.readFileSync(path.join(out, '_headers'), 'utf8');
-  T('_headers：全站不让搜索引擎收录、页面不缓存', /^\/\*\n/.test(hd) && /X-Robots-Tag: noindex/.test(hd) && /Cache-Control: no-cache/.test(hd), hd);
+  // 11-27：预览 / 测试（*.pages.dev）全站 noindex；正式域名不能被 /* 的 noindex 误伤（隐私、条款要能被收录），入口 / 开发用文件各自 noindex
+  const blk = k => (hd.split(/\n\n/).find(b => b.split('\n')[0] === k) || '');
+  T('_headers：*.pages.dev 全站 noindex；/* 本身不带 noindex（正式域名可收录）；页面不缓存', /X-Robots-Tag: noindex/.test(blk('https://*.pages.dev/*')) && !/X-Robots-Tag/.test(blk('/*')) && /Cache-Control: no-cache/.test(blk('/*')), hd);
+  T('_headers：正式域名上的入口 / 开发用文件各自 noindex，隐私、条款不在其中', ['/pwa.html', '/web.html', '/admin.html', '/materials.html', '/materials/*', '/vendor/*', '/version.json', '/build.json'].every(k => /X-Robots-Tag: noindex/.test(blk(k))) && !/privacy|terms/.test(hd), hd);
   const idx = fs.readFileSync(path.join(out, 'index.html'), 'utf8'), links = [...idx.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
   const ext = links.filter(l => /^https:\/\//.test(l)), local = links.filter(l => !/^https:\/\//.test(l));
   T('入口页：手机端 / 网页端 / 后台 / 宣传物料，链接都指向 site/ 里的文件；另有一个物料总览外链', JSON.stringify(local) === '["pwa.html","web.html","admin.html","materials.html"]' && local.every(l => files.includes(l)) && JSON.stringify(ext) === '["https://claude.ai/artifact/PqaPYrbPm4WwK77ziWdseu"]', links);
@@ -73,6 +77,11 @@ const ROOT = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
     const SZ = { '4:5': [1080, 1350], '3:4': [1080, 1440], '9:16': [1080, 1920], '2.35:1': [1080, 460] };   // 同 marketing/lib.py SIZES
     T('物料：大图 1080 宽、缩略图 360 宽，高按 size 预设（webp）', list.every(p => { const [w, h] = SZ[p.size || '4:5']; return JSON.stringify(webp(`materials/img/${S.posterName(p)}.webp`)) === JSON.stringify([w, h]) && JSON.stringify(webp(`materials/thumb/${S.posterName(p)}.webp`)) === JSON.stringify([360, Math.round(360 * h / w)]) }));
     T('物料：资产库 ≥ 10 个图层（场景 / 角色 / 道具 / 文字），待做方向 ≥ 5 条', S.assetItems().length >= 10 && ['场景', '角色', '道具', '文字层'].every(k => S.assetItems().some(a => a.kind === k)) && S.ideaLines().length >= 5);
+    const els = S.elementItems(), cp = require('child_process'), run = (c, a) => { try { return cp.execFileSync(c, a, { cwd: ROOT, encoding: 'utf8', stdio: 'pipe' }) } catch (e) { return String(e.stderr || e.message) } };
+    T('元素库：M-01…M-11 都在，预览图进了 site/', Array.from({ length: 11 }, (_, i) => `M-${String(i + 1).padStart(2, '0')}`).every(id => els.some(e => e.id === id && files.includes(e.img))), els.map(e => e.id));
+    T('元素库：每个元素都有预览图可看', els.length >= 26 && els.every(e => e.img && files.includes(e.img)), els.filter(e => !e.img).map(e => e.id));
+    T('元素库：序号 / 名字能查到「点式签名 · 居中」', ['03', '点式签名居中'].every(q => run('python3', ['marketing/el.py', q]).startsWith('M-03 点式签名 · 居中')));
+    T('元素库：登记表和文件对得上（check_manifest）', run('node', ['marketing/check_manifest.mjs']).startsWith('✅'), run('node', ['marketing/check_manifest.mjs']));
     T('物料：编号不重复，每张有文案、创意、用途', new Set(list.map(p => p.id)).size === list.length && list.every(p => p.lines.length && p.concept && p.use && p.title));
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort()); await ctx.route(/^http:\/\/127\.0\.0\.1/, r => r.continue());   // preload 默认拦掉所有 http，本站放行（和上面各页一样）
     const pg = await ctx.newPage(); await pg.goto(`${base}/materials.html`);

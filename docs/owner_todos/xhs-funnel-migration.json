@@ -1,0 +1,1 @@
+{"seq":17,"id":"xhs-funnel-migration","title":"正式库执行 20261128_xhs_funnel.sql（#608 已合并；后台「分享与拉新」页的新表要用；Actions → staging-migrate → Run workflow：target=production、ref=main、sha=1aae698b…）","verify":{"kind":"migration","file":"20261128_xhs_funnel.sql"}}

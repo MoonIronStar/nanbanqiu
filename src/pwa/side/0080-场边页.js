@@ -21,4 +21,4 @@ sbBadge();
 // 场边通知（shared/side/0090）用的两处：消息页开着就重画；点开 → 场边那条发布
 function sbNtfRedraw(){if(UI.tab==='notif')renderNotif()}
 function sbShow(id,rid){closeSheet();if(UI.detail)closeDetail();go('side');SBV.api.open(id,rid)}
-
+if(UI.tab==='side')sbBoot();   // 启动时就停在场边页（登录刷新后回到原页）：这段脚本载入后才能打开

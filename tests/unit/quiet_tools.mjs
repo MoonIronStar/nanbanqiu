@@ -22,6 +22,12 @@ r = run([Q, 'bash', '-c', 'for i in 1 2 3; do echo "plain line $i"; done; exit 2
 T('失败但没有任何报错关键词 → 退回给最后几行（不让会话两眼一抹黑）', /plain line 3/.test(r.stdout) && r.status === 2, r.stdout);
 r = run([Q, '--timeout=1', 'sleep', '5']);
 T('--timeout：超时终止，退出码 124', r.status === 124 && /超时/.test(r.stdout), r);
+// macOS 没有 GNU timeout：强制走 perl 兜底（CI 的 Linux 上也测得到）
+const noGnu = { env: { ...process.env, NBQ_NO_GNU_TIMEOUT: '1' } }, t0 = Date.now();
+r = run([Q, '--raw', '--timeout=1', 'bash', '-c', 'echo before; sleep 6 & wait'], noGnu);
+T('兜底超时：124，子进程一起终止（不等它跑完），--raw 原样透传输出', r.status === 124 && r.stdout === 'before\n' && Date.now() - t0 < 5000, r);
+r = run([Q, '--timeout=5', 'bash', '-c', 'exit 7'], noGnu); T('兜底：没超时 → 退出码原样透传', r.status === 7, r);
+r = run([Q, '--timeout=5', 'no_such_command_xyz'], noGnu); T('兜底：命令不存在 → 127', r.status === 127 && /❌/.test(r.stdout), r);
 r = run([Q, 'no_such_command_xyz']);
 T('命令不存在：失败而不是假通过（127）', r.status === 127 && /❌/.test(r.stdout), r);
 r = run([Q]); T('没给命令 → 用法 + 退出码 2', r.status === 2 && /用法/.test(r.stdout), r);

@@ -5,6 +5,7 @@
 import { OWN_ISS, issOf } from './jwt.mjs';
 import { checkJpeg, PHOTO_VARIANTS } from './photo_jpeg.mjs';
 import { VIEWS, expiryAt, photoUrl, verifyPhoto } from './photo_sign.mjs';
+import { isAutomationUa } from './bot_ua.mjs';
 const JSON_H = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 const send = (status, body, extra) => new Response(JSON.stringify(body), { status, headers: { ...JSON_H, ...extra } });
 const CE_HITS = new Map();   // 页面报错上报的按 IP 限流（每个实例各算各的，够挡刷）
@@ -396,6 +397,7 @@ const ROUTES = {
   // 前台每 10 秒攒批发来（sendBeacon 不能带请求头；已登录时前台改用 fetch 带令牌）。令牌有效才记 user_id，且只记「前台自称的 uid = 令牌对应的人」那几条；
   // 令牌坏了 / 没带 = 匿名记录（埋点不因登录问题丢）。只收字典里 source=client 且 active 的事件名；字段逐个检查，不合格的整条丢弃，从不返回错误细节。
   'POST /api/events': async (req, d) => {
+    if (d.dropAutomation && isAutomationUa(req.headers.get('User-Agent'))) return send(200, { ok: true, n: 0 });   // 冒烟测试 / 无头浏览器 / 爬虫：不入库（bot_ua.mjs），对前台和真人完全无感
     const t = await req.text(); if (t.length > 98304) return send(413, { error: 'too_large' });
     let b; try { b = JSON.parse(t) } catch (_) { return send(400, { error: 'bad_json' }) }
     const list = b && Array.isArray(b.events) ? b.events.slice(0, 100) : null; if (!list) return send(400, { error: 'bad_json' });

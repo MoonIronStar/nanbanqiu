@@ -24,7 +24,7 @@ function geDiff(c,f){const ns=dayAt(f.o,f.t),key=[],lite=[];
   if(f.type==='doubles'&&c.game_type==='doubles'&&f.miss!==c.spots)lite.push('缺几人');
   return {key,lite,ns}}
 function geSave(){ngKeep();const f=NG,c=api.get(f.edit);if(!c)return;
-  if(!f.venue_id){toast('选一个场地吧');return}if(dayAt(f.o,f.t)<=NOW){toast('这个时间已经过了');return}
+  if(!f.venue_id||f.search){toast('选一个场地吧');return}if(dayAt(f.o,f.t)<=NOW){toast('这个时间已经过了');return}
   const others=c.appr.filter(p=>p.user_id!==c.host_id).length+(c.filled||0);
   if(f.type!==c.game_type&&others+1>CAP[f.type]){toast(`已经有 ${others+1} 人，不能改成${TYPE[f.type]}`);return}
   if(f.type==='doubles'&&f.miss>CAP.doubles-1-others){f.miss=CAP.doubles-1-others}

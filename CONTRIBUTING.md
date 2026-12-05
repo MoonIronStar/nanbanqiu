@@ -13,13 +13,14 @@
 ## 日常流程
 - **领任务**：在 Issue 里指定自己为负责人；已有人领的不重复做。大改动、动公共层或数据库前，先在 Issue 说一声。
 - **没有 Issue 就没有开发**：先有 Issue（目的、范围、验收标准），再开分支；口头 / 微信里的需求先回到 Issue 写清。
-- **需要所有者做的事**（建桶、配 Secret、手动 SQL…）：登记 `docs/owner_todos.json`，描述只写 `owner-todo: <id>`，不写文字清单；做没做由机器核对（ADR 0019）。
+- **需要所有者做的事**（建桶、配 Secret、手动 SQL…）：登记 `docs/owner_todos/<id>.json`（一项一个文件，不改共享清单），描述只写 `owner-todo: <id>`，不写文字清单；做没做由机器核对（ADR 0019）。
 - **开分支**：`bash tools/new_branch.sh feature/<名字>`（或 `fix/<名字>`、`refactor/<名字>`；从最新 main 出发）。一个分支一个任务，**合并后立即删除，永不复用**；**不直推 main**，一个问题一个小 PR。第一次用带斜杠的分支名，确认预览站能打开。
 - **架构级决定**：先读 `docs/adr/`；碰到公共接口、库结构、目录结构、新依赖，先在 Issue 讨论，所有者拍板后写 ADR。所有者不在时按 [`docs/所有者不在时.md`](docs/所有者不在时.md)（提案 + 静默期，先做的只停在分支上）。
 - **PR**：用模板，写清「入口清单」「风险类别」「回退方式」；**目标 ≤ 200 行、硬上限 500 行手写改动，分支 ≤ 3 天，每人同时 ≤ 2 个在制品**；改公共层（`src/shared` 01xx/02xx、弹窗、通用监听）写「影响面 × 反例测试」。
 - **评审**：一个工作日内给第一轮意见；让代码更健康就批准，风格问题用 `nit:` 不阻塞。
 - **大功能**：拆成「扩展库 → 界面（开关关）→ 开开关」三个小 PR，每步合并后线上都安全。
 - **合并**：`bash tools/land_pr.sh <PR号>`（Ready→等 CI→自助合并）；仅红线 / 公共层 / 迁移要所有者，自动 @。
+- **本地测过再转 Ready、改动攒成一次推送**（脚本拦，所有人同一套，#522）：改了代码要先在 PR 头提交上跑绿 `node tests/run_all.mjs --changed=origin/main`，`pr_state.sh ready` / `land_pr.sh` 才转 Ready（跳过 `NBQ_UNTESTED="原因"`，会留在 PR 上）；Ready 的 PR `tests` 在跑时 `pre-push` 拦重推（跳过 `NBQ_REPUSH="原因"`）。拦不到的：GitHub 网页点 Ready / Update branch、没配 `core.hooksPath` 的检出；跑不了本地测试的云会话带原因跳过。CI 侧不兜底（它看不到本地戳，转 Ready 后照样跑全套）。
 - **分支归开它的那个会话或人**；别人只在 PR 留言，或从它开叠加分支，不往别人分支推（包括合 main）。功能 PR 不改 `进度记录.md`，进度写提交信息或 Issue。（#179 E1 E4）
 - **平时不追 main**：合并前先 `bash tools/pr_merge.sh <号> --check`；只有它说「不能快进」才 `bash tools/sync_main.sh`，等一次 CI 后马上合并。main 多的只是文档、或文件和你不重叠时它直接放行。（#179 E2）
 
@@ -42,7 +43,7 @@
 - 可以：开分支、推自己的分支、开 PR、用分支预览站（连测试库 staging）看效果。
 - PR 先开草稿（Draft，只跑快速检查）；改完、本地测过再点「Ready for review」，这时才跑浏览器测试（省 Actions 额度）。
 - 不可以：推 main、把密钥写进仓库 / PR / Issue。
-- **共同所有者**（`.github/CO_OWNERS`，11-13 起）还可：合并红线 PR、执行正式库迁移（先正式库再合前端）、部署、用独立 owner 后台账号；收回 = 删名单一行。
+- **共同所有者**（`.github/CO_OWNERS`，11-13 起）还可：合并红线 PR（限 CODEOWNERS 对应行也写了他的路径）、执行正式库迁移（先正式库再合前端）、部署、用独立 owner 后台账号；收回 = 删名单一行。
 - 仓库里的 `.claude/settings.json` 放行清单是所有者的（含 push）；协作者用自己的助手配置，防线是 `main` 分支保护。助手令牌用 fine-grained、只授权本仓库。
 - AI 工具入口：`AGENTS.md`（指向 `CLAUDE.md`）。
 - 用 Claude Code 的协作者：`CLAUDE.md` 里标「仅所有者」的条款对你不适用（如直推 main、同步到所有者电脑）。

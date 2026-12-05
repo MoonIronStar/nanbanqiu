@@ -3,6 +3,7 @@
 //   git diff --name-only ... | node tools/decision_card.mjs --level   从标准输入读文件名，打印 owner / review / self
 // 级别：owner = 动了 CODEOWNERS 里的红线（只有所有者能合）；review = 需要「独立复核：通过 <提交号前 7 位>」留言；self = 自助合并。
 import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process'; import { fileURLToPath } from 'url';
+import { REPO } from './lib/repo.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 需要独立复核的路径（ADR 0012，11-13 收窄：只留公共层 / 接口 / 迁移；tools、.github、skills、测试辅助改为自助 + CI + 每周抽查）
 export const REVIEW = [/^src\/shared\/script\/(0130|0140|0155|0495)/, /^server\/(api|admin)\//, /^server\/migrations\//, /^schema\.sql$/, /^tests\/(run_all\.mjs|lib\/)/, /^functions\//];
@@ -14,12 +15,18 @@ export function levelOf(files, codeownersText) {
   const review = files.filter(f => !owner.includes(f) && REVIEW.some(r => r.test(f)));
   return { level: owner.length ? 'owner' : review.length ? 'review' : 'self', owner, review };
 }
+// 共同所有者只能合「红线路径的 CODEOWNERS 行也写了他」的 PR（ADR 0012 §3）。看板、pr_merge.sh、merge_gate.mjs 共用这一份
+export const coOwns = (ownerFiles, codeownersText, login) => { const lines = codeownersText.split('\n').filter(l => /^\//.test(l) && l.includes('@' + login)), res = redLines(lines.join('\n')); return ownerFiles.length > 0 && ownerFiles.every(f => res.some(r => r.test(f))) };
 const CO = () => fs.readFileSync(path.join(ROOT, '.github/CODEOWNERS'), 'utf8');
 const gh = (...a) => execFileSync('gh', ['api', ...a], { encoding: 'utf8' });
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const a = process.argv[2];
   if (a === '--level') { const files = fs.readFileSync(0, 'utf8').split('\n').map(s => s.trim()).filter(Boolean); console.log(levelOf(files, CO()).level); process.exit(0) }
-  const R = 'repos/SMG562/nanbanqiu';
+  if (a === '--co-ok') { // 标准输入读文件名；退出 0 = 该账号作为共同所有者可合。CODEOWNERS 只认 origin/main
+    const files = fs.readFileSync(0, 'utf8').split('\n').map(s => s.trim()).filter(Boolean), text = execFileSync('git', ['show', 'origin/main:.github/CODEOWNERS'], { cwd: ROOT, encoding: 'utf8' });
+    const red = levelOf(files, text).owner; if (coOwns(red, text, process.argv[3])) process.exit(0);
+    console.log(red.filter(f => !coOwns([f], text, process.argv[3])).join('、')); process.exit(1) }
+  const R = `repos/${REPO}`;
   const pr = JSON.parse(gh(`${R}/pulls/${a}`));
   const files = JSON.parse(gh('--paginate', `${R}/pulls/${a}/files`, '--jq', '[.[]|{f:.filename,a:.additions,d:.deletions}]').replace(/\]\s*\[/g, ','));
   const L = levelOf(files.map(x => x.f), CO());

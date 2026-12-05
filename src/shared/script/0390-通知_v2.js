@@ -15,7 +15,7 @@ if(NR_PLAT==='mobile')ntfOpen=nrOpen;
 function nrList(){return ME?ntfGroup(NOTIFS.filter(n=>n.user_id===ME.id&&!n.hide&&!(n.kind==='request'&&n.from&&blockedPair(ME.id,n.from)))):[]}
 function nrBadgeN(){return ME?nrList().filter(n=>!n.read).length:0}
 function nrBadge(){if(NR_PLAT==='mobile'){if(typeof renderBadge==='function')renderBadge()}else if(typeof renderNav==='function')renderNav()}
-if(NR_PLAT==='mobile'){renderBadge=function(){const n=ME?nrBadgeN()+chatUnread():0;const b=$('#nBadge');if(!b)return;b.hidden=!n;b.textContent=n}}
+if(NR_PLAT==='mobile'){renderBadge=function(){const n=ME?nrBadgeN()+chatUnread():0;const b=$('#nBadge');if(!b)return;b.hidden=!n;b.textContent=n>99?'99+':n}}   // 手机端铃铛 99+ 上限（12-02 所有者定稿）
 else{const _nrNav=renderNav;renderNav=function(){_nrNav();const n=nrBadgeN()+(ME?chatUnread():0),b=$('#nBadge');if(b){b.hidden=!n;b.textContent=n}}}
 
 // ---------- 通知文案补充 ----------
@@ -39,7 +39,7 @@ function soonTick(){const now=Date.now();GAMES.forEach(g=>{if(g.status==='cancel
     const since=p.role==='host'?(g.created_at||0):(p.approved_at||0);if(since&&s-since<SOON_MIN*6e4)return;   // 开打前 30 分钟内才加入 / 才发布的，不提醒
     notify(p.user_id,'soon',g.id,null)})})}
 function soonOpen(id){const c=api.get(id);if(!c)return;const st=stateOf(c),os=c.appr.filter(p=>!ME||p.user_id!==ME.id).map(p=>U(p.user_id)).filter(Boolean),m=Math.max(0,Math.round((c.start-Date.now())/6e4));
-  const nav=`https://maps.google.com/?daddr=${encodeURIComponent(c.v.name+' VIC')}`;
+  const nav=venMapURL(c.v,'dir');
   UF_OPEN(`<div class="soon"><div class="sn-k">${m>0?`${m} 分钟后开打`:'已经开打'}</div><div class="sn-t num">${hm(c.start)} · ${esc(c.v.short)}</div>
     <div class="sn-p">${os.map(u=>`<span>${av(u,'sm')}${esc(u.name.split(' ')[0])}</span>`).join('')}</div>
     <div class="sn-b"><a class="btn btn-p" href="${nav}" target="_blank" rel="noopener">导航</a>${chatGameBtn(c,st)?`<button class="btn btn-s" data-sn="chat" data-g="${id}">球局聊天</button>`:''}</div>
@@ -60,7 +60,7 @@ function pactGate(next){if(!ME||ME.pact_at){next();return}PACT_NEXT=next;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pact]');if(!b)return;e.stopPropagation();e.preventDefault();const k=b.dataset.pact;
   if(k==='1'){pactOpen();return}
   if(k==='ok'&&ME){const n=PACT_NEXT;PACT_NEXT=null;
-    if(typeof NBQ_NET!=='undefined'&&NBQ_NET){NBQ_NET.post('/api/me/pact').then(r=>{if(r.ok){ME.pact_at=Date.now();UF_CLOSE();if(n)setTimeout(n,260)}else toast(apiErrText(r.code))});return}   // 真实模式：同意约定要先记到数据库
+    if(typeof NBQ_NET!=='undefined'&&NBQ_NET){NBQ_NET.post('/api/me/pact').then(r=>{if(!ME)return;if(r.ok){ME.pact_at=Date.now();UF_CLOSE();if(n)setTimeout(n,260)}else toast(apiErrText(r.code))});return}   // 真实模式：同意约定要先记到数据库
     ME.pact_at=Date.now();UF_CLOSE();if(n)setTimeout(n,260);return}
   PACT_NEXT=null;UF_CLOSE()},true);
 if(typeof gateApply==='function'){const _pgA=gateApply;gateApply=function(id,next){const c=api.get(id);if(c&&typeof isW==='function'&&isW(c)&&typeof womenOK==='function'&&!womenOK(ME))return _pgA(id,next);pactGate(()=>_pgA(id,next))}}   // 女生局本来就进不去：先给原因，不先弹公约
