@@ -162,6 +162,15 @@ const inputKit = pg => {
       await close(); await lateGet(() => start(T1), async () => { await pg.evaluate(h => openCard(h), HOST); await pg.settle(500) });
       T(tag('点开会话未返回时打开了球员卡：不盖上去'), (await th()) === null && reads() === 0, [await th(), S.log]);
       await pg.evaluate(() => { try { closeSheet() } catch (e) { } try { closeModal() } catch (e) { } const p = document.getElementById('pop'); if (p) p.classList.remove('show') }); await pg.settle(500);
+      // 从别的页签点开、返回前切回首页（lateAway 不把首页算离开）
+      const tab = async t => { await pg.click(`${W ? '#tabs' : '#tabbar'} [data-tab="${t}"]`); await pg.settle(300) };
+      // 首次切页签可能弹出引导弹层（本身就算「离开」，会让下一步测不到东西）：先走一遍、收掉
+      const dropSheet = async () => { await pg.evaluate(() => { sbaDropLayers() }); await pg.settle(500) };
+      await tab('mine'); await dropSheet(); await tab('disc'); await dropSheet();
+      await incoming('切页签时的新消息'); await tab('mine');
+      await lateGet(() => start(T1), () => tab('disc'));
+      T(tag('在别的页签点开会话、返回前切回首页：不盖上去、不标已读'), (await th()) === null && reads() === 0 && (await unread()) > 0, [await th(), S.log, await unread()]);
+      await close(); await tab('disc');
       await open(T1);
       T(tag('之后再点开：正常打开并标已读'), /点开时的新消息/.test(await msgsText()) && (await unread()) === 0, [await msgsText(), await unread()]);
     }
