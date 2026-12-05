@@ -5,7 +5,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
 const rd = f => fs.readFileSync(path.join(DIR, f), 'utf8');
 const city = rd('src/shared/script/0030-城市.js').split('\n'), pick = p => city.slice(city.findIndex(l => l.startsWith(p)));
 const core = [city.find(l => l.startsWith('const cityOffset=')), ...pick('const cwOf=').slice(0, 5)].join('\n');
-const dayLine = ['const NOW=', 'const dayAt=', 'const hm=', 'const dOff='];
+const dayLine = ['let NOW=', 'const dayAt=', 'const hm=', 'const dOff='];
 const load = (on, now) => { const tools = rd('src/pwa/script/0030-工具.js').split('\n');
   const code = `const NBQ_CITYTZ_ON=${on};const CITY={tz:'Australia/Melbourne'};\n${core}\n` + dayLine.map(p => tools.find(l => l.startsWith(p))).join('\n').replace('NOW=new Date()', `NOW=new Date('${now}')`) + '\n;({dayAt,hm,dOff,cwAt,cwOf,T0})';
   return vm.runInNewContext(code, { Intl, Date, Math, String }) };
@@ -26,7 +26,7 @@ for (const phone of ['Australia/Melbourne', 'Australia/Perth', 'Asia/Shanghai', 
 process.env.TZ = 'Asia/Shanghai';
 for (const end of ['pwa', 'web']) {
   const L = rd(`src/${end}/script/0030-工具.js`).split('\n'), line = p => L.find(l => l.startsWith(p));
-  const x = vm.runInNewContext(`const NBQ_CITYTZ_ON=true;const CITY={tz:'Australia/Melbourne'};\n${core}\n` + ['const NOW=', 'const WD=', 'const dOff=', 'const relDay=', 'const dateLine='].map(line).join('\n').replace('NOW=new Date()', "NOW=new Date('2026-12-02T20:00:00Z')") + '\n;({dateLine,relDay})', { Intl, Date, Math, String });
+  const x = vm.runInNewContext(`const NBQ_CITYTZ_ON=true;const CITY={tz:'Australia/Melbourne'};\n${core}\n` + ['let NOW=', 'const WD=', 'const dOff=', 'const mdText=', 'const relDay=', 'const dateLine='].map(line).join('\n').replace('NOW=new Date()', "NOW=new Date('2026-12-02T20:00:00Z')") + '\n;({dateLine,relDay})', { Intl, Date, Math, String });
   const d = new Date('2026-12-03T13:30:00Z');
   T(`${end} 日期行按城市`, x.dateLine(d) === '明天 · 12月4日 周五' && x.relDay(d) === '明天', [x.dateLine(d), x.relDay(d)]);
 }

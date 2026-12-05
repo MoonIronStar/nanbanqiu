@@ -23,7 +23,7 @@ function cxTitle(t){if(t.type==='dm')return U(cxOther(t)).name;const c=V(GAMES.f
 function cxGroupMembers(t){const ids=gMembers(t.game_id).map(String),me=String(ME.id);return ids.filter(i=>i!==me).concat(ids.includes(me)?[me]:[]).map(i=>U(i)||U(+i)).filter(Boolean).slice(0,4)}
 function cxAv(t){if(t.type==='dm')return av(U(cxOther(t)));const m=cxGroupMembers(t);
   return m.length?`<span class="cx-gt n${m.length}">${m.map(u=>av(u)).join('')}</span>`:`<span class="av cx-gav"><svg viewBox="0 0 100 100"><use href="#ball"/></svg></span>`}
-const cxTime=at=>{const d=new Date(at),o=dOff(d),w=cwOf(d);return o===0?hm(d):o===-1?'昨天':`${w.getMonth()+1}/${w.getDate()}`};
+const cxTime=at=>{const d=new Date(at),o=dOff(d),w=cwOf(d);return o===0?hm(d):o===-1?'昨天':`${w.getFullYear()===cwOf(NOW).getFullYear()?'':w.getFullYear()+'/'}${w.getMonth()+1}/${w.getDate()}`};
 
 function inboxHTML(){const L=myThreads();
   if(!L.length)return `<div class="empty"><div class="ic"><svg width="28" height="28"><use href="#i-ch"/></svg></div><b>还没有消息</b></div>`;

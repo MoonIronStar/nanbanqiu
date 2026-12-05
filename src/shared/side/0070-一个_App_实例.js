@@ -284,7 +284,7 @@ function App(el,init){
     if(S.cmp.lib)S.libT=setTimeout(libFill,440)};
   const libFill=()=>{const C=S.cmp;if(!C||C.libReady)return;C.libReady=true;el.querySelectorAll('.compose .pkb').forEach(b=>{const q=b.dataset.pk;b.insertAdjacentHTML('afterbegin',PIC(q,'band'));const v=b.firstElementChild;if(v)v.animate([{opacity:0},{opacity:1}],{duration:180,easing:'ease-out'})})};
   // 带走一张图：9:16
-  const dt=t=>{const d=new Date(t);return `${d.getMonth()+1}.${String(d.getDate()).padStart(2,'0')}  ${hm(t)}`};
+  const dt=t=>{const d=cwOf(t,CITY.tz,true),y=d.getFullYear(),p=n=>String(n).padStart(2,'0');return `${y===nbqYMD(Date.now()).y?'':y+'.'}${d.getMonth()+1}.${p(d.getDate())}  ${p(d.getHours())}:${p(d.getMinutes())}`};   // 分享图：城市时间、绝对日期（#997）
   const MK=`<svg viewBox="0 0 100 100"><use href="#ballR"/></svg>场边<sup class="h24">24h</sup>`;
   const card0=(x,T)=>T==='photo'
     ?`<div class="fill">${PIC(x.pic,'full',x.tone)}</div><div class="scg"></div><div class="mk">${MK}<span>${esc(CITY.en.toUpperCase())}</span></div><div class="scb"><div class="s1">${esc(x.x)}</div><div class="s2">${x.w?esc(x.w)+'  ·  ':''}${dt(x.t)}</div>${U(x).anon?'':`<div class="s3">${esc(U(x).n)}</div>`}</div>`
