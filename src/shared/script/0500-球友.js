@@ -24,7 +24,6 @@ function bdSnap(){if(!BUDDY.ok||!ME)return null;const p=ME.id+'>';return{...BUDD
 const bdHidden=uid=>lessHas(ME.id,uid)||(typeof NBQ_STALE!=='undefined'&&NBQ_STALE&&(BUDDY.less||[]).includes(uid));
 // 还没失效、对方还在的待确认申请
 const bdIn=()=>!ME?[]:BUDDY.incoming.filter(r=>r.exp>Date.now()&&U(r.from)&&!blockedPair(ME.id,r.from));
-const bdWhen=t=>Date.now()-t<120e3?'刚刚':ago(t);
 // 我的球友：扫码球友 ∪ 半年内一起打过的人；多遇到在前，其次最近一次（一起打 / 成为球友）更近的在前
 function bdAll(){if(!ME)return[];const m=new Map();
   partnersOf(ME.id).forEach(x=>m.set(x.uid,{uid:x.uid,n:x.n,last:x.last,scan:false}));
@@ -35,7 +34,7 @@ const bdLine=x=>x.n?`一起打过 ${x.n} 场`:'当面扫码认识';
 const BD_SHOW=8;
 
 /* ---- 画 ---- */
-const bdReqHTML=r=>{const u=U(r.from);return `<button class="bd-req" data-act="bdOpen" data-id="${esc(r.id)}">${av(u)}<span class="bd-t"><b>${esc(u.name)}</b><small>想加你为球友 · ${esc(bdWhen(r.at))}扫了你的码</small></span><span class="go" aria-hidden="true">›</span></button>`};
+const bdReqHTML=r=>{const u=U(r.from);return `<button class="bd-req" data-act="bdOpen" data-id="${esc(r.id)}">${av(u)}<span class="bd-t"><b>${esc(u.name)}</b><small>想加你为球友 · ${esc(ago(r.at))}扫了你的码</small></span><span class="go" aria-hidden="true">›</span></button>`};
 function bdSectionHTML(){if(!ME)return'';const L=bdAll(),inc=bdIn();if(!L.length&&!inc.length)return'';
   const pals=L.slice(0,BD_SHOW).map(x=>{const u=U(x.uid);return `<button class="pal" data-user="${x.uid}">${av(u)}<b>${esc(u.name.split(' ')[0])}</b><small>${x.n?x.n+' 场':'扫码'}</small></button>`}).join('');
   return SX_SEC('我的球友','仅你可见',`<div class="bd">${inc.map(bdReqHTML).join('')}${L.length?`<div class="pals">${pals}</div>`:''}${L.length>BD_SHOW?`<button class="bd-all" data-act="bdList">全部 ${L.length} 位 ›</button>`:''}</div>`)}
@@ -44,7 +43,7 @@ function bdSectionHTML(){if(!ME)return'';const L=bdAll(),inc=bdIn();if(!L.length
 const bdShow=html=>{html=`<div class="bd-pk">${html}</div>`;if(typeof openSheet==='function')openSheet(html);else openModal(`<div class="m-b">${html}</div>`,'sm')};
 const bdClose=()=>{try{if(typeof closeSheet==='function')closeSheet();else closeModal()}catch(_){}};
 function bdConfirmHTML(r){const u=U(r.from),k=playedCount(ME.id,r.from);
-  return `<div class="bd-cf">${av(u)}<b class="bd-nm">${esc(u.name)}</b><p>${esc(bdWhen(r.at))}扫了你的码，想加你为球友${k?` · 你们一起打过 ${k} 场`:''}</p>
+  return `<div class="bd-cf">${av(u)}<b class="bd-nm">${esc(u.name)}</b><p>${esc(ago(r.at))}扫了你的码，想加你为球友${k?` · 你们一起打过 ${k} 场`:''}</p>
     <div class="bd-bt"><button class="${SX_BTN.p}" data-act="bdAccept" data-id="${esc(r.id)}">确认</button><button class="${SX_BTN.s}" data-act="bdIgnore" data-id="${esc(r.id)}">忽略</button></div>
     <small class="bd-note">忽略不会通知 TA。</small></div>`}
 function bdOpen(id,via){const r=bdIn().find(x=>x.id===id);if(!r){toast('这条申请已经处理过或失效了');render();return}

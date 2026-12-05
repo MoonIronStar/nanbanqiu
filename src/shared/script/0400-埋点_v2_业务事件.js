@@ -262,12 +262,12 @@ addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-i
  * null = 已经由上面的结果事件 / 打开事件覆盖，不再重复记 */
 const G=d=>({game_id:gid(d)});
 const AN_MAP={
-  a:{filter:d=>(anOverlay('filter'),['filter_open']),filterModal:d=>(anOverlay('filter'),['filter_open']),fReset:'filter_reset',
+  a:{filter:d=>(anOverlay('filter'),['filter_open']),filterModal:d=>(anOverlay('filter'),['filter_open']),fReset:'filter_reset',fClear:'filter_reset',
      sysShare:d=>['share_system',G(d)],wxShare:d=>['share_system',G(d)],ics:d=>['calendar_add',G(d)],
      editClubs:'club_add_open',report:d=>ME?['report_open',{target_type:'user',via:'card'}]:null,
      apply:null,doApply:null,approve:null,reject:null,leave:null,doLeave:null,cancelGame:null,doCancelGame:null,share:null,poster:null,saveCard:null,doSaveCard:null,myCard:null,custom:null,
      login:null,sendCode:null,npDone:null,logout:null,enablePush:null,create:null,publish:null,safety:null,contact:null,community:null,commOpen:null,doBlock:null,unblock:null,
-     saveClubs:null,addClub:null,nrSet:null,prev:null,next:null,today:null,notif:null,a2hs:null,wxguide:null,locAllow:null},
+     saveClubs:null,addClub:null,nrSet:null,prev:null,next:null,today:null,notif:null,a2hs:null,wxguide:null,locAllow:null,geoRecheck:null},
   sx:{softNo:d=>['host_decline_open',{game_id:d.g,target_uid:d.u}],lvinfo:'level_info_open',xhsCopy:d=>['share_xhs_copy',G(d)],dlPoster:d=>['poster_download',G(d)],
       endSeries:d=>['series_end',G(d)],gender:d=>me()?['gender_open']:null,softNoGo:null,impPick:null,gConfirm:null,ftag:null},
   iv:{new:null,send:null,accept:null,noGo:null,sendCounter:null,withdraw:null},

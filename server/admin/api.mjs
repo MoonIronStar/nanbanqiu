@@ -149,9 +149,11 @@ export const STAT_NAMES = Object.keys(STATS);
 
 // 跑一个白名单统计：去掉值是 uuid 的列（按值判断，不按列名：from_user / to_user 这种也算），bigint / numeric 转成数字；noIds = 再去掉能认出人的列（导出不带用户 ID 时）
 const PERSON_COLS = new Set(['member_no', 'nickname', 'author', 'body']);
-async function runStat(db, name, f, t, c, noIds = false) {
-  const s = STATS[name], res = await db.query(s.sql, s.args(f, t, s.cityReq ? (c || 'melb') : c)), num = new Set(res.fields.filter(x => [20, 1700].includes(x.dataTypeID)).map(x => x.name));
-  return res.rows.slice(0, s.max || 200).map(r => Object.fromEntries(Object.entries(r).filter(([k, v]) => !(typeof v === 'string' && UUID.test(v)) && !(noIds && PERSON_COLS.has(k))).map(([k, v]) => [k, num.has(k) && v !== null ? +v : v])));
+// date 列（类型号 1082）被 node-pg 解析成「进程本地零点」：非 UTC 环境直接序列化会偏一天（#997）。统一成 UTC 零点（线上 Workers 本来就是 UTC，输出不变）
+const utcDay = d => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+export async function runStat(db, name, f, t, c, noIds = false) {
+  const s = STATS[name], res = await db.query(s.sql, s.args(f, t, s.cityReq ? (c || 'melb') : c)), num = new Set(res.fields.filter(x => [20, 1700].includes(x.dataTypeID)).map(x => x.name)), day = new Set(res.fields.filter(x => x.dataTypeID === 1082).map(x => x.name));
+  return res.rows.slice(0, s.max || 200).map(r => Object.fromEntries(Object.entries(r).filter(([k, v]) => !(typeof v === 'string' && UUID.test(v)) && !(noIds && PERSON_COLS.has(k))).map(([k, v]) => [k, num.has(k) && v !== null ? +v : day.has(k) && v instanceof Date ? utcDay(v) : v])));
 }
 
 // 需要登录的路由：校验会话 → 查权限 → 在对应数据库角色的事务里执行 fn(db, admin, body)

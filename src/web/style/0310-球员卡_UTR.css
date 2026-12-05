@@ -1,4 +1,4 @@
 .pgn{display:flex;gap:4px;margin-left:2px}.pgn button{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:#fff;font:inherit;font-size:17px;line-height:1;color:#3A443D;cursor:pointer}.pgn button:disabled{opacity:.35;cursor:default}
 .shr-a{display:flex;gap:8px;margin-top:10px}.shr-a .btn{flex:1}
 .flash{animation:flash 1.6s ease}@keyframes flash{0%,40%{box-shadow:0 0 0 2px var(--g),0 0 0 8px rgba(23,107,77,.12)}100%{box-shadow:0 0 0 0 transparent}}
-.gc-m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gc-u{font-style:normal}.gc-d{white-space:nowrap}.gc{container-type:inline-size}@container (max-width:118px){.gc-d,.gc-u{display:none}.gc-f .dots{display:none}}
+.gc-m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gc-u{font-style:normal}.gc-d{white-space:nowrap}.gc{container-type:inline-size}@container (max-width:118px){.gc-d,.gc-u{display:none}.gc-f .dots i:not(.me){display:none}.gc-f{min-height:18px}}

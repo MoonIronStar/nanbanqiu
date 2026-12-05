@@ -25,7 +25,7 @@ function pushNudgeHTML(why){
   const t=(PN_TXT[why]||PN_TXT.game).slice(),b=PN_BTN[st].slice();if(st==='need_install')b[0]=a2n(b[0],'放到桌面');   // 文案开关在用到时才取：NBQ_A2HS2_ON 在后面的 pwa/0265 才定义，加载时取会撞上还没初始化的 const
   if(pnV2())t[0]=why==='invite'?'对方回复，马上知道':'有人申请，马上知道';   // 全站同一句：有人回复 / 申请，「马上知道」（旧：第一时间知道 / 不错过 混着用）
   const oldIos=st==='need_install'&&pnV2()&&!iosPushOk();if(oldIos)t[0]='所有球局，一眼看到';
-  const sub=st==='need_install'?a2n('放到主屏幕后，才能像 App 一样收提醒',oldIos?'放到桌面，附近的球局一眼看到':'放到桌面，有人回复你马上知道'):st==='denied'?'':st==='wechat'?'微信里收不到提醒，换到浏览器':'';
+  const sub=st==='need_install'?a2n('放到主屏幕后，才能像 App 一样收提醒',oldIos?'放到桌面，附近的球局一眼看到':'放到桌面，球友回复马上知道'):st==='denied'?'':st==='wechat'?'微信里收不到提醒，换到浏览器':'';
   return `<div class="pushcard pnudge" data-pn="${why}"><span class="pc-ic"><svg viewBox="0 0 100 100"><use href="#logo"/></svg><i>1</i></span><div><b>${t[0]}</b>${sub?`<p>${sub}</p>`:''}</div><button class="pc-go" data-a="${b[1]}" data-pf="${why}"><svg><use href="#${b[2]}"/></svg>${b[0]}</button></div>`}
 // 记下是从哪个引导点进来的（push_enable 埋点带 from）
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pf]');if(b)window.PUSH_FROM=b.dataset.pf},true);
@@ -49,24 +49,34 @@ function pnWhyText(why){return why==='unsupported'?'这台手机暂时不支持�
 // 通知权限多路核对（11-30 真机：系统设置里「允许通知」是开的，页面里 Notification.permission 却读到 denied）：
 // 三路读数（Notification.permission、permissions.query、pushManager.permissionState）任一路说 granted 就按已允许处理；
 // 真的没允许，pushManager.subscribe 会自己失败，由 nbqPushSub 报「没连上」，不会误报成功
+// 单路读数最多等 PN_TMO 毫秒：某一路永不返回（iOS 上这几个接口偶发挂起）就按「没读到」继续下一路，最坏 3 路共约 4.5 秒内必有结果。返回 {v:值} / {err:1} / {to:1}
+let PN_TMO=1500;
+const pnWithin=p=>new Promise(res=>{let done=0;const fin=r=>{if(!done){done=1;clearTimeout(t);res(r)}},t=setTimeout(()=>fin({to:1}),PN_TMO);Promise.resolve(p).then(v=>fin({v}),()=>fin({err:1}))});
 let PN_LAST=null;   // 最近一次权限核对的原始读数（只给埋点 / 排查用）：np=Notification.permission · pq=permissions.query · ps=pushManager.permissionState · sa=是否桌面 App 模式 · ios=系统版本
 async function pnPermNow(){
   const d={np:'Notification'in window?Notification.permission:'none',pq:'-',ps:'-',sa:0,ios:''};PN_LAST=d;
   try{d.sa=(matchMedia('(display-mode: standalone)').matches||navigator.standalone)?1:0;const m=/OS (\d+)[_.](\d+)/.exec(navigator.userAgent||'');d.ios=m?m[1]+'.'+m[2]:''}catch(_){}
   if(d.np==='granted')return'granted';
-  try{if(navigator.permissions&&navigator.permissions.query){const q=await navigator.permissions.query({name:'notifications'});d.pq=q&&q.state||'?';if(d.pq==='granted')return'granted'}}catch(_){d.pq='err'}
-  try{if('serviceWorker'in navigator){const reg=await navigator.serviceWorker.getRegistration();if(!reg)d.ps='noreg';else if(reg.pushManager&&reg.pushManager.permissionState){const s=await reg.pushManager.permissionState({userVisibleOnly:true});d.ps=s;if(s==='granted')return'granted'}}}catch(_){d.ps='err'}
+  try{if(navigator.permissions&&navigator.permissions.query){const r=await pnWithin(navigator.permissions.query({name:'notifications'}));d.pq=r.to?'to':r.err?'err':r.v&&r.v.state||'?';if(d.pq==='granted')return'granted'}}catch(_){d.pq='err'}
+  try{if('serviceWorker'in navigator){const g=await pnWithin(navigator.serviceWorker.getRegistration());if(g.to)d.ps='to';else if(g.err)d.ps='err';else if(!g.v)d.ps='noreg';else if(g.v.pushManager&&g.v.pushManager.permissionState){const r=await pnWithin(g.v.pushManager.permissionState({userVisibleOnly:true}));d.ps=r.to?'to':r.err?'err':r.v;if(r.v==='granted')return'granted'}}}catch(_){d.ps='err'}
   return d.np}
 function pushRecheck(){
   if(typeof NBQ_NET==='undefined'||!NBQ_NET){PUSH.enabled=true;closeSheet();render();return}
   return pnRecheckReal()}
+// 「只收自己的弹层」：核对完成时用户可能已切到别的弹层，只有还开着的是「我已打开」指引才关
+function pnCloseOwnSheet(){const e=document.getElementById('sheet');if(e&&e.querySelector('[data-a="pushRecheck"]'))closeSheet()}
+// 单飞：核对要等一会儿，期间重复点击 / 从设置回来的自动检测都直接忽略，不并发多次核对和订阅（开通知的 PN_ENABLING 同理）
+let PN_RECHECKING=false,PN_ENABLING=false,PN_SUB_TMO=20000;   // PN_SUB_TMO：订阅（sw 注册 / subscribe 偶发挂起）最多等这么久，超时放锁并提示没连上，不能让「我已打开」永久失灵
 async function pnRecheckReal(){
-  if(await pnPermNow()!=='granted'){toast('还没检测到。请完全关闭南伴球，再重新打开');return}
-  closeSheet();nbqPushSub().then(r=>{toast(r?'通知已开启':pnV2()?pnWhyText(NBQ_PUSH_WHY):'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()})}
+  if(PN_RECHECKING)return;PN_RECHECKING=true;
+  try{if(await pnPermNow()!=='granted'){toast('还没检测到。请完全关闭南伴球，再重新打开');return}
+    pnCloseOwnSheet();let tm;const r=await Promise.race([nbqPushSub(),new Promise(res=>{tm=setTimeout(()=>{NBQ_PUSH_WHY='timeout';res(false)},PN_SUB_TMO)})]);clearTimeout(tm);toast(r?'通知已开启':pnV2()?pnWhyText(NBQ_PUSH_WHY):'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()}
+  finally{PN_RECHECKING=false}}
 {const _ep=enablePush;enablePush=function(){
   if(typeof AN_BUILD!=='undefined'&&AN_BUILD==='pwa'&&'Notification'in window&&Notification.permission==='denied'&&!(typeof ENV!=='undefined'&&(ENV==='wechat'||ENV==='safari'))){
+    if(PN_ENABLING)return;PN_ENABLING=true;
     pnPermNow().then(p=>{if(p==='granted'){try{track('push_enable',{result:'denied_but_granted',env:AENV.env,from:window.PUSH_FROM||'card',d:PN_LAST})}catch(_){}pushRecheck();return}
-      try{track('push_enable',{result:'denied',env:AENV.env,from:window.PUSH_FROM||'card',d:PN_LAST})}catch(_){}openPushDenied()});return}
+      try{track('push_enable',{result:'denied',env:AENV.env,from:window.PUSH_FROM||'card',d:PN_LAST})}catch(_){}openPushDenied()}).finally(()=>{PN_ENABLING=false});return}
   return _ep.apply(this,arguments)}}
 // 启动时静默补订阅：已允许通知，但服务器里没有这台设备（订阅丢了、被推送服务判为失效、重装过）→ 重新订阅一次。不弹窗，只做一次
 let NBQ_HEAL_DONE=false;
@@ -183,7 +193,7 @@ function pnAfterLogin(){if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME|
   if(document.querySelector('#sheet.show,.sheet.show')||(typeof UI!=='undefined'&&UI.detail)||(pnV2()&&(typing||document.querySelector('.cxsheet,.cx-web .cx-r')))){if(pnV2())pnRetry();return}   // 正在看别的：不打断（新引导：稍后再来）
   if(!pnAskMark())return;
   window.PUSH_FROM='login';
-  if(pnV2()){openSheet(`<div class="a2v"><h2 class="a2v-t sm">有人回复，马上知道</h2>${pnSampleHTML()}</div>
+  if(pnV2()){openSheet(`<div class="a2v"><h2 class="a2v-t sm">球友回复，马上知道</h2>${pnSampleHTML()}</div>
   <button class="btn btn-p" data-a="enablePush">开启通知</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">以后再说</button>`);return}
   openSheet(`<div class="center"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-bell"/></svg></div><div class="sh-t">开启通知</div><p class="sh-s">有人申请、同意或回复你时，第一时间告诉你。</p></div>
   <button class="btn btn-p" data-a="enablePush">开启通知</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">以后再说</button>`)}

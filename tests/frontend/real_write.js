@@ -42,6 +42,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
       if (p === '/api/me/pact') { S.me.pact_accepted_at = new Date().toISOString(); return J(200, { ok: true }) }
       if (p === '/api/games') { S.created = true; return J(201, { id: G3, share_code: 'New1' }) }
       if (p === `/api/games/${G1}/requests`) return S.fail ? J(409, { error: S.fail }) : (S.my1 = 'pending', J(200, { status: 'pending' }));
+      if (p === `/api/games/${G1}/join`) return (S.my1 = 'approved', J(200, { status: 'approved' }));
       if (p === `/api/games/${G1}/requests/me`) return (S.my1 = null, J(200, { status: 'withdrawn' }));
       if (p === `/api/games/${G2}/requests/${REQ}/approve`) return (S.reqStatus = 'approved', J(200, { status: 'approved' }));
       if (p === `/api/games/${G2}/requests/${REQ}/decline`) return (S.reqStatus = 'rejected', J(200, { ok: true }));
@@ -117,6 +118,20 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
       const e2 = await pg.evaluate(([v, f]) => { const g = eval('(' + f + ')')(v); g.t = '12:00'; return nbqCreate(g) }, [V1, F.toString()]);
       const k2 = S.idk['POST /api/games'];
       T(tag('发送中改了表单再点：被拦下不发请求；断网后再点原来的内容 → 沿用原来的 key'), d1 === null && d2 === null && k2.length === 2 && k2[1] === k2[0] && e2 === G3, [d1, d2, e2, k2]); }
+    // #1013 备注上限 60（与服务器一致）：新建、修改写出去的值 = 框里看到的值；快捷短语放不下就整条不加
+    for (const mode of ['新建', '修改']) {
+      const KEY = mode === '新建' ? 'POST /api/games' : `PATCH /api/games/${G3}`; delete S.bodies[KEY];
+      await pg.evaluate(([m, g, v]) => { if (m === '新建') { openCreate(); Object.assign(NG, { venue_id: v, search: false, o: 4, t: '13:00', note: '' }); drawCreate() } else geOpen(g) }, [mode, G3, V1]); await pg.settle(300);
+      await pg.fill('#ngNote', ''); await pg.focus('#ngNote'); await pg.keyboard.type('字'.repeat(57));
+      await pg.evaluate(() => document.querySelector('[data-ng="noteQ"][data-v="我带新球"]').click()); await pg.settle(200);
+      const kept = await pg.inputValue('#ngNote'), tip = await toasts();
+      T(tag(`备注·${mode}：快捷短语放不下 → 不加、不截半句、提示`), kept === '字'.repeat(57) && /备注最多 60 字/.test(tip), [kept.length, tip]);
+      await pg.focus('#ngNote'); await pg.keyboard.press('End'); await pg.keyboard.type('多'.repeat(30));
+      const seen = await pg.inputValue('#ngNote'); await pg.evaluate(() => ngPublish()); await until(async () => !!S.bodies[KEY]);
+      T(tag(`备注·${mode}：最多打到 60，发出去的 = 框里看到的`), seen.length === 60 && (S.bodies[KEY] || {}).note === seen, [seen.length, ((S.bodies[KEY] || {}).note || '').length]);
+      await pg.settle(900); await pg.evaluate(() => { NG.edit = null; try { UI.detail && closeDetail() } catch (e) { } try { typeof closeSheet === 'function' ? closeSheet() : closeModal() } catch (e) { } }); await pg.settle(300);
+    }
+    await pg.evaluate(() => nbqRefresh()); await pg.settle(300);
     // 4c：改局 / 放宽 / 顺延 / 确认改动
     const exp = await pg.evaluate(([g]) => { geOpen(g); document.getElementById('ngNote').value = '改个备注'; NG.mn = 3; const e = NG.type === 'doubles' ? Math.max(0, CAP.doubles - api.get(g).appr.length - NG.miss) : null; geSave(); return e }, [G3]); await pg.settle(500);
     const eb = S.bodies[`PATCH /api/games/${G3}`] || {};
@@ -178,6 +193,43 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     S.log.length = 0; await clk({ 'data-ivset': 'played' }); await pg.settle(700);
     T(tag('邀约限制：PATCH invite_from=played，重读后还在'), S.bodies['PATCH /api/me'].invite_from === 'played' && await pg.evaluate(() => ME.invite_from === 'played'), S.bodies['PATCH /api/me']);
     S.fail = null; S.me.avatar_color = 'paper'; S.me.card_theme = 'court'; await pg.evaluate(() => nbqRefresh()); await pg.settle(400);
+    // 保存反馈（#951 N2b，ADR 0024）：发布 / 申请 / 加入 / 退出 / 取消——点下当刻收键盘；慢写入浮胶囊；和提示条同一个位置，不同时出现
+    { const cap = () => pg.evaluate(() => { const e = document.querySelector('.nbq-st'); return e && e.classList.contains('show') ? e.textContent : '' });
+      const capSeen = () => pg.evaluate(() => { const e = document.querySelector('.nbq-st'); return !!e && +getComputedStyle(e).opacity > .05 });
+      const gone = () => until(async () => !(await cap()));
+      // 在输入框聚焦时发起写入，返回「调用返回当刻焦点是否已离开输入框」
+      const go = (code, arg) => pg.evaluate(([c, a]) => { let i = document.getElementById('__kb'); if (!i) { i = document.createElement('input'); i.id = '__kb'; document.body.appendChild(i) } i.focus(); const had = document.activeElement === i; eval('(' + c + ')')(a); return had && document.activeElement !== i }, [code, arg]);
+      S.my1 = null; S.g2Cancelled = false; S.fail = null; await pg.evaluate(() => nbqRefresh()); await pg.settle(300); S.slow = 900;
+      for (const [name, verb, code, arg] of [['申请', '发送中…', "g => nbqApplyReq(g, 'hi')", G1], ['退出', '退出中…', 'g => nbqLeave(g)', G1], ['加入', '加入中…', 'g => nbqJoin(g)', G1], ['取消', '取消中…', 'g => nbqCancel(g)', G2]]) {
+        const blurred = await go(code, arg); await until(async () => (await cap()) === verb); const seen = await cap(); await gone();
+        T(tag(`保存反馈·${name}：点下当刻收键盘`), blurred, blurred);
+        T(tag(`保存反馈·${name}：慢写入浮「${verb}」，结束后收掉`), seen === verb && !(await cap()), [seen, await cap()]) }
+      // 发布：按钮上不写字，只禁用；字在胶囊里
+      await pg.evaluate(v => { ngInit(); NG.venue_id = v; NG.search = false; NG.o = 4; NG.t = '10:00'; drawCreate(); ngPublish() }, V1);
+      await until(async () => (await cap()) === '发布中…');
+      const pub = await pg.evaluate(() => { const b = document.querySelector('[data-ng="publish"]'); return b && { text: b.textContent.trim(), disabled: b.disabled } });
+      T(tag('保存反馈·发布：胶囊「发布中…」，按钮禁用但文字不变'), (await cap()) === '发布中…' && !!pub && pub.disabled && pub.text === '发布', [await cap(), pub]); await gone();
+      await pg.evaluate(() => { NG.edit = null; if (typeof closeSheet === 'function') closeSheet(); if (typeof closeModal === 'function') closeModal() }).catch(() => {});
+      // 成功后马上是结果页：写入返回当刻胶囊就得看不见（12-04 所有者选 A；快返回时原来要凑满 600ms，会盖在结果页上）
+      S.my1 = null; await pg.evaluate(() => nbqRefresh()); await pg.settle(300); S.slow = 400;
+      const left = await pg.evaluate(async g => { let seen = false; const t = setInterval(() => { const e = document.querySelector('.nbq-st'); if (e && e.classList.contains('show')) seen = true }, 20); await nbqApplyReq(g, 'x'); clearInterval(t); return { seen, op: +getComputedStyle(document.querySelector('.nbq-st')).opacity } }, G1);
+      T(tag('保存反馈：成功返回当刻胶囊已看不见（不盖结果页）'), left.seen && left.op === 0, left); S.slow = 900;
+      // 没传 opt 的写入（改资料等）：没有胶囊，也不动焦点
+      const kept = await pg.evaluate(async () => { const i = document.getElementById('__kb'); i.focus(); const p = nbqPatchMe('t', { card_theme: 'court' }); const k = document.activeElement === i; await p; return k });
+      T(tag('保存反馈：没传 opt 的写入不动焦点'), kept === true, kept);
+      // 发布失败（断网）：按钮恢复可点
+      S.drop = 'POST /api/games'; await pg.evaluate(v => { ngInit(); NG.venue_id = v; NG.search = false; NG.o = 5; NG.t = '11:00'; drawCreate(); ngPublish() }, V1);
+      const back = await until(async () => await pg.evaluate(() => { const b = document.querySelector('[data-ng="publish"]'); return !!b && !b.disabled && !document.querySelector('.nbq-st.show') })).then(() => pg.evaluate(() => { const b = document.querySelector('[data-ng="publish"]'); return !!b && !b.disabled }));
+      T(tag('保存反馈·发布失败：按钮恢复可点'), back === true && S.drop === null, [back, S.drop]);
+      await pg.evaluate(() => { if (typeof closeSheet === 'function') closeSheet(); if (typeof closeModal === 'function') closeModal() }).catch(() => {});
+      // ✓ 态：图标就是 14px 的勾，不许被页面里别的同名样式套上边框（原类名 .ck 撞了勾选框样式）
+      const ck = await pg.evaluate(() => { const end = nbqPend.begin('ck', {}); const e = () => document.querySelector('.nbq-st'); return new Promise(done => setTimeout(() => { end(true); setTimeout(() => { const i = e().querySelector('svg'), s = getComputedStyle(i); done({ ok: e().classList.contains('ok'), w: parseFloat(s.width), b: parseFloat(s.borderTopWidth) }) }, 800) }, 400)) });
+      T(tag('保存反馈：✓ 图标 14px、无边框'), ck.ok && ck.w === 14 && ck.b === 0, ck); await gone();
+      // 提示条出现时胶囊让位（成功的 toast 紧跟在写入结束后，胶囊还在最短停留里）
+      S.my1 = null; await pg.evaluate(() => nbqRefresh()); await pg.settle(300);
+      S.fail = 'game_full'; await go("g => nbqApplyReq(g, 'x')", G1); await until(async () => (await cap()) === '发送中…');
+      await pg.evaluate(() => toast('试一条提示')); await pg.settle(250);
+      const hid = !(await capSeen()), still = await cap(); T(tag('保存反馈：提示条显示时胶囊还在进行中、但不叠在提示条上面'), hid && still === '发送中…', [hid, still]); await gone(); S.fail = null; S.slow = 0 }
     T(tag('全程没有页面报错'), errs.length === 0, errs);
     await ctx.close();
   }

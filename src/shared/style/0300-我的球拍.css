@@ -58,7 +58,6 @@ button.rk-bk::before{content:"";display:block;width:10px;height:10px;margin-left
 .rk-ch:active{background:var(--line);transform:scale(.97)}
 .rk-ch.busy{background:var(--g);color:#fff;opacity:1}   /* 点下去先变绿：不用等服务器，当场知道点中了 */
 .rk-ch.on{background:var(--g);color:#fff;font-weight:600}
-.rk-ch.ds{border:1px dashed var(--dim);background:none;color:var(--ink2)}
 .rk-ch small{font-size:11px;color:var(--mut)}
 .rk-ch[disabled]{color:var(--mut);cursor:default}.rk-ch[disabled]:active{background:var(--bg)}
 .rk-ch:focus-visible{outline:2px solid var(--g);outline-offset:2px}
@@ -69,6 +68,7 @@ button.rk-bk::before{content:"";display:block;width:10px;height:10px;margin-left
 .rk-err{min-height:20px;margin:8px 4px 0;font-size:13px;color:var(--red)}
 .rk-ft{flex:none;padding-top:12px}
 .rk-save[disabled]{opacity:.45}
+.rk-pk{position:relative}
 .rk-pk.busy{pointer-events:none}.rk-pk.busy .rk-li:not(.busy),.rk-pk.busy .rk-ch:not(.busy){opacity:.45}
 /* 别人球员卡弹层里的球拍一行（#60 PR-C）：弹层底色深浅不一，只用 currentColor + 透明度 */
 .rk-pc{display:flex;align-items:flex-start;gap:12px;margin:16px 0 0;font-size:15px;line-height:1.4;text-align:left}.rk-pc .rk-h{flex:none;opacity:.7}
