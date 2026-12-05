@@ -44,7 +44,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     await pg.route(SB + '/**', r => { const v = r.request().url().includes('/verify');
       r.fulfill({ status: v ? 200 : 204, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: v ? JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_in: 3600, user: { id: 'sb-1', phone: '61412345678' } }) : '' }) });
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
-    const login = async (name = 'Sam') => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.fill('#otp', '123456');
+    const login = async (name = 'Sam') => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456');
       await pg.waitForFunction(n => typeof ME !== 'undefined' && ME && ME.name === n, name, { timeout: 10000 }).catch(() => { }); await pg.settle(600) };
     const state = () => pg.evaluate(id => ({ me: !!ME, user: !!USERS[id], game: GAMES.some(g => g.note === '只有 Sam 看得到的局'), notifs: NOTIFS.length, page: /只有 Sam 看得到的局/.test(document.body.innerText) }), ME);
 

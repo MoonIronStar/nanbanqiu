@@ -1,8 +1,7 @@
 /* ===== 双打缺几人 / 标签 / 常一起打 / 女生局 ===== */
 .gt{display:inline-block;font-style:normal;font-size:10.5px;font-weight:700;border-radius:5px;padding:0 5px;margin-left:5px;vertical-align:1px;line-height:17px}
 .tg-w{background:#FBE9EF;color:#B23A62}.tg-n{background:#EEF6DA;color:#4B7412}.tg-a{background:#EEF0EE;color:#5B645D}
-.gr.mine .gt,.gc.mine .gt{background:rgba(255,255,255,.18);color:#fff}
-.dots i.h{background:#A7B0A8}.gr.mine .dots i.h,.gc.mine .dots i.h{background:rgba(255,255,255,.55)}
+.dots i.h{background:#A7B0A8}
 .gxs{margin-top:12px;display:flex;flex-direction:column;gap:9px}
 .gx{display:flex;gap:10px;align-items:flex-start}
 .gxi{flex:none;width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800}

@@ -8,7 +8,7 @@
 .nb-brand{border:0;background:none;padding:0;font-family:inherit;cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:800;color:var(--g);font-size:16px}
 .nb-brand svg{width:22px;height:22px}
 .pscroll{position:absolute;inset:0;overflow-y:auto;padding:calc(var(--sb) + var(--wx) + 58px) 16px calc(150px + var(--hb))}
-.pass{background:#fff;border-radius:26px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 12px 32px -16px rgba(16,24,40,.18);overflow:hidden}
+.pass{background:var(--card);border-radius:26px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 12px 32px -16px rgba(16,24,40,.18);overflow:hidden}
 .pass-band{display:flex;align-items:center;gap:8px;padding:12px 20px;font-size:14px;font-weight:700}
 .pass-band svg{width:18px;height:18px}
 .band-green{background:var(--g);color:#fff}.band-amber{background:var(--amberbg);color:var(--amber)}.band-gray{background:#ECEFEC;color:#5D645D}

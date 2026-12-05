@@ -81,9 +81,9 @@ function nbqFromPart(p){return{game_id:p.game_id,user_id:p.user_id,role:p.role,s
   reason:p.decline_reason||undefined,note:p.decline_note||undefined,change_ack:p.change_ack||undefined,
   eta_min:p.eta_min||0,created_at:nbqMs(p.created_at),approved_at:nbqMs(p.approved_at),left_at:nbqMs(p.left_at)}}
 // 邀约（第 6 轮）：接口给具体的开始 / 结束时间，前台用「第几天 + 时:分」（o / t / e）。自填场地（只有 venue_name）用 'n:名字' 当 id
-const nbqHM=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
-function nbqInvSlot(s,e){const a=new Date(s),b=new Date(e),t0=new Date(typeof T0!=='undefined'?T0:Date.now());t0.setHours(0,0,0,0);   // 和页面的 dayAt 同一个「今天」(T0)
- const d=new Date(a);d.setHours(0,0,0,0);return{o:Math.round((d-t0)/864e5),t:nbqHM(a),e:nbqHM(b)}}
+const nbqHM=d=>{const w=cwOf(d);return String(w.getHours()).padStart(2,'0')+':'+String(w.getMinutes()).padStart(2,'0')};
+function nbqInvSlot(s,e){const a=new Date(s),b=new Date(e),t0=cwDayStart(typeof T0!=='undefined'?T0:Date.now());   // 和页面的 dayAt 同一个「今天」(T0)
+ return{o:Math.round((cwDayStart(a)-t0)/864e5),t:nbqHM(a),e:nbqHM(b)}}
 const nbqInvVid=(id,name)=>id||(name?'n:'+name:null);
 function nbqFromInvite(i){const v=nbqInvVid(i.venue_id,i.venue_name),c=i.counter_starts_at&&i.counter_ends_at;
   return{id:i.id,from:i.from_user,to:i.to_user,...nbqInvSlot(i.starts_at,i.ends_at),venue_id:v,game_type:nbqEnum('game_type',i.game_type,['singles','rally','doubles'],'singles'),note:i.note||'',
@@ -167,12 +167,6 @@ const NBQ_IDEM=nbqIdemMake();   // 重复提交的 key（#276）：发局、发�
 const NBQ_NET=NBQ_REAL?nbqNetMake({fetch:(u,o)=>fetch(u,o),base:'',build:NBQ_BUILD,onOutdated:()=>nbqUpdShow(),onMaintenance:()=>nbqMaintShow(),
   token:async()=>{const s=await SBA.fresh();if(!s&&!SBA.session())sbaLost();return s?s.access_token:null},   // 登录记录没了（别的标签清掉的）：本页也回到未登录
   onAuthLost:()=>{if(ME)sbaLost();else{sbaLogout();render()}}}):null;
-/* ---- 远程熄灭（ADR 0017，#514 T6 ②）：前台开关 = 本地值 AND 未被远程关 ----
- * 后台给某功能开 off_<功能名>（NBQ_BUDDIES_ON → off_buddies），/api/switches 就多返回 off_buddies:true。启动时读一次，结果存 localStorage nbq_off；
- * 各 NBQ_*_ON 在加载时经 nbqFF 求值，所以关闭在「读到之后的下一次打开 / 刷新」生效，已开着的页面不动。读不到 / 返回异常一律保持原样（不因接口故障关功能、也不清掉已记的）。 */
-const NBQ_OFF=(()=>{try{const a=JSON.parse(localStorage.getItem('nbq_off')||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}})();
-const nbqOffKey=n=>'off_'+String(n).replace(/^NBQ_/,'').replace(/_ON$/,'').toLowerCase();
-const nbqFF=(n,v)=>!!v&&!NBQ_OFF.includes(nbqOffKey(n));
 /* 新用户资料页 v3 的开关与三档水平（#778；手机端整页 + 网页端弹窗共用一份，改档位 / 开关只改这里；原在 pwa/0261-NbqFlow.js） */
 /* #778 步骤 3：新用户资料页 v3 整页（与登录整页是两个独立开关；2026-11-27 所有者决定正式站默认开；关 = 旧弹层，旧代码保留到观察期结束；本地 / 测试要旧弹层：localStorage nbq_ff_profile=0；开关定义必须单行以分号结尾，release_safety 按行抽取） */
 const NBQ_FLOW_PROFILE_ON=nbqFF('NBQ_FLOW_PROFILE_ON',(()=>{try{return localStorage.getItem('nbq_ff_profile')!=='0'}catch(_){return true}})());
@@ -220,7 +214,8 @@ function nbqClear(){NBQ_EPOCH++;if(typeof BUDDY!=='undefined')BUDDY={ok:false,li
 // 把读入的结果换进内存数据（只在真实模式、登录后调用）。整体替换 VEN / USERS / GAMES / PARTS，不与演示数据混用
 function nbqApply(r){if(!r||!r.ok||!r.registered)return false;
   const rk0=ME&&ME.id===r.me?ME.rackets:undefined;   // 我的球拍：这次没读到就沿用之前的（同一个人），不清空
-  Object.keys(VEN).forEach(k=>delete VEN[k]);r.venues.forEach(v=>{VEN[v.id]=v});
+  const mineVen=Object.values(VEN).filter(v=>v.custom&&v.owner===r.me);   // 我在本机添加、还没收录的球场：重读球场列表时不能丢（丢了，开着的发布表单下一次重画就读到 undefined 报错）
+  Object.keys(VEN).forEach(k=>delete VEN[k]);r.venues.forEach(v=>{VEN[v.id]=v});mineVen.forEach(v=>{VEN[v.id]=v});
   Object.keys(USERS).forEach(k=>delete USERS[k]);Object.assign(USERS,r.users);
   GAMES.length=0;r.games.forEach(g=>GAMES.push(g));PARTS.length=0;r.parts.forEach(p=>PARTS.push(p));
   ME=USERS[r.me];if(ME)ME.blocked=new Set(r.blocked||[]);if(ME&&r.after)nbqApplyAfter(r.after,ME.id);if(ME&&r.reports)nbqApplyReports(r.reports,ME.id);INVITES.length=0;(r.invites||[]).forEach(i=>INVITES.push(i));nbqInvVenues(VEN,INVITES,(ME&&ME.home_club_ids||[])[0]);nbqBadgesIn(r.badges);if(typeof nbqRacketsIn==='function')nbqRacketsIn(ME,r.rackets,rk0);if(typeof nbqBuddiesIn==='function')nbqBuddiesIn(r.buddies);nbqLinkKeep();nbqRenderSoon();if(!NBQ_STALE){nbqSnapSoon();if(typeof a2pConfirmInApp==='function')a2pConfirmInApp();if(typeof a2pWxBar==='function')a2pWxBar()}return true}
@@ -330,7 +325,7 @@ async function nbqNpDone(n,o){   // o.pact：整页 v3 小字里给用户看过�
   const reg=await nbqRetryOnce(()=>NBQ_NET.post('/api/me/register',Object.assign({nickname:n,last_initial:last||null,utr:NP.ntrp,utr_estimated:true,adult:true},o&&o.pact===true?{pact:true}:{})),r=>!r.ok&&(r.status===0||r.status>=500));   // 注册接口幂等（同号码重复提交 = 返回已有资料）：断网 / 超时 / 5xx 自动重发一次，不让新用户点两下（正式站 11-27 反馈：第一次「出了点问题」，再点就过）
   if(!reg.ok)return err(reg.code==='invalid'?'资料有一项没填对：昵称 1–20 个字，「姓」只填英文字母':apiErrText(reg.code));   // invalid 按字段提示（规格 §1），不进全站 API_ERR
   let warn=false;   // 常去球场 / 性别没存成：提示要让用户看见，刷新会把它吞掉（#304），所以这种情况不刷新
-  if(NP.clubs&&NP.clubs.length){const c=await NBQ_NET.put('/api/me/clubs',{venue_ids:[...NP.clubs].slice(0,3)});if(!c.ok){warn=true;toast(apiErrText(c.code))}}
+  if(NP.clubs&&NP.clubs.length){const c=await NBQ_NET.put('/api/me/clubs',{venue_ids:[...NP.clubs].filter(id=>!nbqIsCustom(id)).slice(0,3)});if(!c.ok){warn=true;toast(apiErrText(c.code))}}
   if(NP.gender==='f'||NP.gender==='m'){const g=await NBQ_NET.patch('/api/me',{gender:NP.gender});if(!g.ok){warn=true;toast(apiErrText(g.code))}}
   const e=await nbqRetryOnce(nbqEnter,e=>e.st==='new'||(e.st==='error'&&(e.code==='network'||e.code==='db_unavailable')));if(e.st==='gone')return err('');if(e.st!=='ok')return err(apiErrText(e.code||'unknown'));   // 刚注册完读入失败 / 读到「还没资料」（冷启动、副本延迟）：自动再读一次
   if(!warn&&!AUTH.next&&typeof hoLoginReload==='function'&&await hoLoginReload('账号已创建'))return;   // 新号码也一样：填完资料趁这一下刷新一次（#299）
@@ -348,15 +343,36 @@ async function nbqFresh(force){if(!NBQ_NET||typeof document==='undefined'||docum
   const ep=NBQ_EPOCH,pub=await nbqLoadPublic(NBQ_NET);if(ep!==NBQ_EPOCH||ME||!pub.ok)return false;
   GAMES.length=0;PARTS.length=0;Object.assign(USERS,pub.users);pub.games.forEach(g=>GAMES.push(g));pub.parts.forEach(p=>PARTS.push(p));nbqLinkKeep();nbqRenderSoon();return true}
 if(typeof document!=='undefined'&&NBQ_NET){document.addEventListener('visibilitychange',()=>{nbqFresh()});addEventListener('pageshow',()=>{nbqFresh()});addEventListener('online',()=>{nbqFresh()});setInterval(()=>{nbqFresh()},120000)}
+/* 跨天刷新（#997）：主屏 App 从后台回来不会重新载入，NOW / T0 要跟着走。界面里存的「距今天几天」（日期条、发局 / 邀约表单、邀约）一起挪，指向的日期不变；
+   挪成负数 = 已过期，提交时照常提示「这个时间已经过了」。正在输入时只更新 NOW，T0、偏移和画面整体推迟到下一次检查（只挪数不重画，点日期按钮会差一天） */
+function nbqDayRoll(){if(typeof T0==='undefined'||document.visibilityState==='hidden')return;
+  NOW=new Date();const t=cwDayStart(NOW),d=Math.round((t-T0)/864e5),el=document.activeElement;
+  if(!d||el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))return;
+  T0=t;const move=x=>{if(x&&typeof x.o==='number')x.o-=d};INVITES.forEach(i=>{move(i);move(i.counter)});move(NG);move(IVF);
+  if(UI.day!=null)UI.day=Math.max(0,UI.day-d);
+  if(UI.mapDay!=null){const a=Math.max(0,UI.page+UI.mapDay-d);if(a<UI.page)UI.page=0;UI.mapDay=Math.min(4,a-UI.page)}   // 网页端选中的日子 = page + mapDay
+  UI.exp=new Set();
+  const open=c=>document.querySelector('#sheet.show '+c+',#mbg.show '+c);
+  if(open('.ngf')){ngKeep();drawCreate()}else if(IVF&&open('.iv-days')){keepForm();drawInviteForm()}
+  render()}
+if(typeof document!=='undefined'&&typeof T0!=='undefined'){document.addEventListener('visibilitychange',nbqDayRoll);addEventListener('pageshow',nbqDayRoll);addEventListener('focus',nbqDayRoll);setInterval(nbqDayRoll,30000)}
+// 保存反馈胶囊（0493，ADR 0024）开关；可远程熄灭 off_pend
+const NBQ_PEND_ON=nbqFF('NBQ_PEND_ON',(()=>{try{return localStorage.getItem('nbq_ff_pend')!=='0'}catch(_){return true}})());
 const NBQ_BUSY=new Set();   // 同一个操作进行中不重复提交（连点）
+// 要显示胶囊的写入先收键盘：键盘开着时，页面底部的胶囊会被盖住（#951 D9）
+function nbqKbAway(){const a=typeof document!=='undefined'&&document.activeElement;if(a&&(/^(INPUT|TEXTAREA)$/.test(a.tagName)||a.isContentEditable))a.blur()}
+// 不用胶囊上打勾（done:null）：这些操作做完另有提示条或结果页
+const nbqSay=k=>({verb:NBQ_PEND_V[k],done:null,now:true});
 // call: net => Promise<{ok,data,code,...}>；返回成功时的 data，失败返回 null（已提示）
-async function nbqWrite(key,call){
+// opt（可选，ADR 0024）：{verb:'添加中…',done:null|'已…',host:弹层元素,silent}——要等服务器时浮一个小状态胶囊（nbqPend，0493）；不传 = 和以前完全一样
+async function nbqWrite(key,call,opt){
   if(NBQ_STALE){toast('正在更新数据，请稍等一下再试');if(typeof sbaRestore==='function')sbaRestore();return null}   // 画的是上次的快照，不拿旧数据去写
-  if(NBQ_BUSY.has(key))return null;NBQ_BUSY.add(key);const ep=NBQ_EPOCH;
+  if(NBQ_BUSY.has(key))return null;NBQ_BUSY.add(key);const ep=NBQ_EPOCH;let good=false;const endPend=opt&&typeof nbqPend!=='undefined'?nbqPend.begin(key,opt):null;
+  if(endPend&&!opt.silent&&NBQ_PEND_ON)nbqKbAway();
   try{const r=await call(NBQ_NET);
     if(!r.ok){if(r.code!=='login_required')toast(apiErrText(r.code));if(r.status>0&&r.code!=='login_required')await nbqRefresh();render();return null}
-    await nbqRefresh();return ep===NBQ_EPOCH?r.data||{}:null}   // 期间退出过 / 登录失效：按没做成返回，调用处不再往下读 ME
-  finally{NBQ_BUSY.delete(key)}}
+    await nbqRefresh();good=ep===NBQ_EPOCH;return good?r.data||{}:null}   // 期间退出过 / 登录失效：按没做成返回，调用处不再往下读 ME
+  finally{NBQ_BUSY.delete(key);if(endPend)endPend(good)}}
 // 我的 Club：接口一次最多 3 个（PUT /api/me/clubs）；改完走 nbqWrite 重读，页面上的「我的 Club」以服务器为准（11-03：之前只改内存，刷新就丢，真实模式下也不会显示）
 // 资料类修改（11-03）：前台先改内存（立刻看到），再写到服务器；之前只改内存，刷新就回到旧值（印章颜色 / 动物 / 卡面主题 / 微信号 / 邀约限制 / 性别 / 邮箱）
 const NBQ_EMAIL_SET='（已保存）';   // 接口出于隐私不返回邮箱本身，只告诉前台「设置过」
@@ -371,11 +387,11 @@ function nbqSaveCard(){if(!nbqOn()||!ME)return;
   const body={avatar_kind:ME.avatar_kind||'letter',avatar_animal:ME.animal||null,avatar_color:nbqColorName(ME.color),seal_roll:ME.seal_roll||0,card_theme:ME.card_theme||'court'};
   clearTimeout(NBQ_CARD_T);NBQ_CARD_T=setTimeout(async()=>{const r=await NBQ_NET.patch('/api/me',body);if(!r.ok){if(r.code!=='login_required')toast('没保存上：'+apiErrText(r.code));await nbqRefresh();render()}},500)}
 const CLUB_MAX=3;
-const nbqSetClubs=ids=>nbqWrite('clubs',n=>n.put('/api/me/clubs',{venue_ids:[...new Set(ids)].slice(0,CLUB_MAX)}));
-const nbqApplyReq=(id,msg,eta)=>nbqWrite('apply'+id,n=>n.post('/api/games/'+id+'/requests',{message:msg||'',...(eta?{eta}:{})}));
-const nbqJoin=id=>nbqWrite('join'+id,n=>n.post('/api/games/'+id+'/join'));
-const nbqLeave=id=>nbqWrite('leave'+id,n=>n.del('/api/games/'+id+'/requests/me'));
-const nbqCancel=id=>nbqWrite('cancel'+id,n=>n.post('/api/games/'+id+'/cancel'));
+const nbqSetClubs=async ids=>nbqNoCustom(ids)?null:nbqWrite('clubs',n=>n.put('/api/me/clubs',{venue_ids:[...new Set(ids)].slice(0,CLUB_MAX)}));
+const nbqApplyReq=(id,msg,eta)=>nbqWrite('apply'+id,n=>n.post('/api/games/'+id+'/requests',{message:msg||'',...(eta?{eta}:{})}),nbqSay('apply'));
+const nbqJoin=id=>nbqWrite('join'+id,n=>n.post('/api/games/'+id+'/join'),nbqSay('join'));
+const nbqLeave=id=>nbqWrite('leave'+id,n=>n.del('/api/games/'+id+'/requests/me'),nbqSay('leave'));
+const nbqCancel=id=>nbqWrite('cancel'+id,n=>n.post('/api/games/'+id+'/cancel'),nbqSay('cancel'));
 const nbqApprove=(id,uid)=>nbqWrite('dec'+id+uid,n=>n.post('/api/games/'+id+'/requests/'+uid+'/approve'));
 // 婉拒原因：前台的 full / friends → known，level → level，next / 其他 → pass（后端只有 known | level | pass）
 const nbqReason=r=>({full:'known',friends:'known',known:'known',level:'level'})[r]||'pass';
@@ -387,11 +403,15 @@ function nbqCreateBody(f){return{venue_id:f.venue_id,starts_at:dayAt(f.o,f.t).to
 function nbqEditBody(f,ns,apCount){const b={starts_at:ns.toISOString(),duration_min:f.dur,venue_id:f.venue_id,utr_min:f.mn,utr_max:f.mx,
   note:(f.note||'').trim().slice(0,60),tags:[...f.tags],join_mode:ugMode(f)};
   if(f.type==='doubles')b.filled=Math.max(0,CAP.doubles-apCount-f.miss);return b}
-const nbqEdit=(id,body)=>nbqWrite('edit'+id,n=>n.patch('/api/games/'+id,body));
+const nbqEdit=async(id,body)=>nbqNoCustom([body&&body.venue_id])?null:nbqWrite('edit'+id,n=>n.patch('/api/games/'+id,body));
 const nbqPostpone=id=>nbqWrite('postpone'+id,n=>n.post('/api/games/'+id+'/postpone'));
 const nbqAck=(id,choice)=>nbqWrite('ack'+id,n=>n.post('/api/games/'+id+'/change-ack',{choice}));
-async function nbqCreate(f){const b=nbqCreateBody(f);   // 断网后再点「发布」沿用同一个 key：不会建出两局（#276）；key 在 nbqWrite 放行后才取，被「发送中」拦下的点击不动槽位
-  const d=await nbqWrite('create',async n=>{const k=NBQ_IDEM.key('create',b),r=await n.post('/api/games',b,{idem:k});NBQ_IDEM.done('create',r);return r});return d&&d.id||null}
+// 自填球场（「添加球场」建的 c<N>）只在本机：服务器没有「用户提交球场」的接口，发布 / 编辑球局、保存我的 Club 都要求服务器球场 id，发出去必被拒。
+//   所以这三处写入统一在这里拦住并说清楚；约 TA 走 nbqInvVen（只传名字），不受影响。方案 2026-11-30 P1。
+const nbqIsCustom=id=>{const v=VEN[id];return !!(v&&v.custom)};
+function nbqNoCustom(ids){if(!(ids||[]).some(nbqIsCustom))return false;toast('这个球场还没收录，暂时只能用来约 TA');return true}
+async function nbqCreate(f){if(nbqNoCustom([f.venue_id]))return null;const b=nbqCreateBody(f);   // 断网后再点「发布」沿用同一个 key：不会建出两局（#276）；key 在 nbqWrite 放行后才取，被「发送中」拦下的点击不动槽位
+  const d=await nbqWrite('create',async n=>{const k=NBQ_IDEM.key('create',b),r=await n.post('/api/games',b,{idem:k});NBQ_IDEM.done('create',r);return r},nbqSay('publish'));return d&&d.id||null}
 
 /* ---- 邀约写操作（第 6 轮）：先调接口，成功后重读（以服务器为准）；失败提示错误码，邀约卡 / 表单留在原处 ---- */
 const nbqInvVen=id=>{const v=VEN[id];return v&&v.custom?{venue_name:v.name}:{venue_id:id}};   // 自填场地只传名字
@@ -463,21 +483,28 @@ async function nbqLoadMsgs(t){const ep=NBQ_EPOCH,r=await NBQ_NET.get('/api/threa
   for(let i=MSGS.length-1;i>=0;i--)if(MSGS[i].tid===t.id)MSGS.splice(i,1);
   list.forEach(m=>MSGS.push(nbqFromMsg(m,t.id)));return list.length!==had}
 // 点开会话：本地临时会话先在服务器建好（私信 / 球局群聊），再读消息、标已读、画出来
+let NBQ_CX_N=0,NBQ_CX_W=null;   // 最后一次点开的是第几次；监视器只留一个（旧的那次本来就作废）
 async function nbqThreadOpen(tid){let t=THREADS.find(x=>x.id===tid);if(!t)return;
+  // 等返回期间用户点了别的会话 / 关了弹层 / 换了页：不再画出来、不标已读（#1021）
+  const n=++NBQ_CX_N,from=CXCUR,up=()=>!!document.querySelector('#sbg.show,#mbg.show,#pop.show'),had=up(),w=NBQ_CX_W||(NBQ_CX_W=lateWatch());lateReset(w);
   if(t.tmp){const r=await NBQ_NET.post('/api/threads',t.type==='dm'?{user_id:cxOther(t)}:{game_id:t.game_id});
     if(!r.ok){toast(apiErrText(r.code));return}
     const ex=THREADS.find(x=>x.id===r.data.id&&x!==t);if(ex){THREADS.splice(THREADS.indexOf(t),1);t=ex}else{t.id=r.data.id;delete t.tmp;t.srv=true}}
-  await nbqLoadMsgs(t);NBQ_NET.post('/api/threads/'+t.id+'/read');cxDraw(t.id)}
-async function nbqSendMsg(t,text){const k='msg'+t.id;if(NBQ_BUSY.has(k))return;NBQ_BUSY.add(k);
+  await nbqLoadMsgs(t);if(!ME)return;
+  if(n!==NBQ_CX_N||CXCUR!==from||(had&&!up())||lateBusy(w)){cxSync();return}
+  NBQ_NET.post('/api/threads/'+t.id+'/read');cxDraw(t.id)}
+async function nbqSendMsg(t,text,typed){const k='msg'+t.id;if(NBQ_BUSY.has(k))return;NBQ_BUSY.add(k);
   const b={body:text},ik=NBQ_IDEM.key(k,b);   // 断网后再点「发送」沿用同一个 key：不会发出两条（#276）
   try{const r=await NBQ_NET.post('/api/threads/'+t.id+'/messages',b,{idem:ik});NBQ_IDEM.done(k,r);
     if(!ME)return;if(!r.ok){if(r.code!=='login_required')toast(apiErrText(r.code));return}   // 没发出去：输入框里的字留着
-    MSGS.push({tid:t.id,from:ME.id,text,at:Date.now(),id:r.data.id});LASTREAD[ME.id+'|'+t.id]=Date.now();cxDraw(t.id);track('chat_send',{type:t.type,quick:QUICK.includes(text)})}
+    MSGS.push({tid:t.id,from:ME.id,text,at:Date.now(),id:r.data.id});
+    if(cxOn(t.id)){cxDraw(t.id);if(typed)cxClear(t.id,text)}else cxSync();   // 发送途中换了会话 / 关了聊天：不切回去（#1021）
+    track('chat_send',{type:t.type,quick:QUICK.includes(text)})}
   finally{NBQ_BUSY.delete(k)}}
-// 开着会话时读新消息；有新的就重画（输入框里写了一半的字和光标保留）
-async function nbqChatLive(){if(!NBQ_NET||!ME||!CXCUR||document.visibilityState!=='visible')return;const t=THREADS.find(x=>x.id===CXCUR);if(!t||t.tmp||!document.getElementById('cxMsgs'))return;
-  if(!await nbqLoadMsgs(t))return;const i=document.getElementById('cxIn'),v=i?i.value:'',f=i&&document.activeElement===i;
-  NBQ_NET.post('/api/threads/'+t.id+'/read');cxDraw(t.id);const n=document.getElementById('cxIn');if(n&&v){n.value=v;if(f)n.focus()}}
+// 开着会话时读新消息；有新的就原地刷新（cxDraw 不动输入框）。返回时已换会话 / 关了聊天：只更新列表，不标已读（#1021）
+async function nbqChatLive(){if(!NBQ_NET||!ME||!CXCUR||document.visibilityState!=='visible')return;const t=THREADS.find(x=>x.id===CXCUR);if(!t||t.tmp||!cxOn(t.id))return;
+  if(!await nbqLoadMsgs(t)||!ME)return;if(!cxOn(t.id)){cxSync();return}
+  NBQ_NET.post('/api/threads/'+t.id+'/read');cxDraw(t.id)}
 
 /* ---- 通知（第 5 轮）：列表 / 未读 / 已读同步、推送订阅、埋点上报 ---- */
 // 真实模式下通知由服务器生成（球局上的动作触发），前台不再自己造：本地的 notify / notifyInv 直接不动作
@@ -515,7 +542,7 @@ let NBQ_PUSH_WHY='';   // 最近一次推送订阅没成功的原因（提示给
 async function nbqPushSub(){NBQ_PUSH_WHY='';if(!NBQ_NET||!ME)return false;
   if(NR_PLAT==='desktop'){NBQ_PUSH_WHY='desktop';return false}   // 11-03 你定的：电脑端不订阅推送，提醒只推手机
   if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){NBQ_PUSH_WHY='unsupported';return false}
-  if(Notification.permission!=='granted'){NBQ_PUSH_WHY='permission';return false}
+  if(Notification.permission!=='granted'&&!(typeof pnPermNow==='function'&&await pnPermNow()==='granted')){NBQ_PUSH_WHY='permission';return false}
   let step='key';
   try{const k=await NBQ_NET.get('/api/push/key',null,{anon:true});if(!k.ok||!k.data.key){NBQ_PUSH_WHY='key';return false}
     step='sw';const reg=await navigator.serviceWorker.register('/sw.js');

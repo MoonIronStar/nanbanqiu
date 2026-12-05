@@ -77,6 +77,11 @@ const ROOT = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
     const SZ = { '4:5': [1080, 1350], '3:4': [1080, 1440], '9:16': [1080, 1920], '2.35:1': [1080, 460] };   // 同 marketing/lib.py SIZES
     T('物料：大图 1080 宽、缩略图 360 宽，高按 size 预设（webp）', list.every(p => { const [w, h] = SZ[p.size || '4:5']; return JSON.stringify(webp(`materials/img/${S.posterName(p)}.webp`)) === JSON.stringify([w, h]) && JSON.stringify(webp(`materials/thumb/${S.posterName(p)}.webp`)) === JSON.stringify([360, Math.round(360 * h / w)]) }));
     T('物料：资产库 ≥ 10 个图层（场景 / 角色 / 道具 / 文字），待做方向 ≥ 5 条', S.assetItems().length >= 10 && ['场景', '角色', '道具', '文字层'].every(k => S.assetItems().some(a => a.kind === k)) && S.ideaLines().length >= 5);
+    const els = S.elementItems(), cp = require('child_process'), run = (c, a) => { try { return cp.execFileSync(c, a, { cwd: ROOT, encoding: 'utf8', stdio: 'pipe' }) } catch (e) { return String(e.stderr || e.message) } };
+    T('元素库：M-01…M-11 都在，预览图进了 site/', Array.from({ length: 11 }, (_, i) => `M-${String(i + 1).padStart(2, '0')}`).every(id => els.some(e => e.id === id && files.includes(e.img))), els.map(e => e.id));
+    T('元素库：每个元素都有预览图可看', els.length >= 26 && els.every(e => e.img && files.includes(e.img)), els.filter(e => !e.img).map(e => e.id));
+    T('元素库：序号 / 名字能查到「点式签名 · 居中」', ['03', '点式签名居中'].every(q => run('python3', ['marketing/el.py', q]).startsWith('M-03 点式签名 · 居中')));
+    T('元素库：登记表和文件对得上（check_manifest）', run('node', ['marketing/check_manifest.mjs']).startsWith('✅'), run('node', ['marketing/check_manifest.mjs']));
     T('物料：编号不重复，每张有文案、创意、用途', new Set(list.map(p => p.id)).size === list.length && list.every(p => p.lines.length && p.concept && p.use && p.title));
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort()); await ctx.route(/^http:\/\/127\.0\.0\.1/, r => r.continue());   // preload 默认拦掉所有 http，本站放行（和上面各页一样）
     const pg = await ctx.newPage(); await pg.goto(`${base}/materials.html`);

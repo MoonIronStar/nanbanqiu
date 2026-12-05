@@ -1,19 +1,19 @@
 # 协作看板（11-11，#167 第四节）：每个 PR「球在谁手里」由机器推出，球换手时自动 @ 对方并写明下一步，所有者只在红线集合变化时被提醒一次。
 #   说明和判定规则见 tools/collab_board.mjs。约 20 秒、只读 PR 元数据，不执行任何 PR 里的代码：
-#   用的触发器（schedule / workflow_run / issue_comment / pull_request_target / 手动）都在默认分支的版本上跑，且只检出默认分支的几个脚本；PR 的提交只按需 git fetch 来比对目录树（复核沿用），不检出、不执行。
+#   用的触发器（schedule / workflow_run / issue_comment / push main / 手动）都在默认分支的版本上跑，且只检出默认分支的几个脚本；PR 的提交只按需 git fetch 来比对目录树（复核沿用），不检出、不执行。
 name: collab-board
 
 on:
   schedule:
-    - cron: '17 */3 * * *'          # 兜底：每 3 小时对一次账（久没动的提醒、漏掉的事件）
+    - cron: '17 */6 * * *'          # 兜底：每 6 小时对一次账（久没动的提醒、漏掉的事件）。12-04（#522）从 3 小时放宽；机器人和不带【 / 复核的评论不开机器
   workflow_dispatch:
   workflow_run:
     workflows: [tests]               # 11-29（Actions 分钟治理 P2）：只认 tests。tests-fast 约 3 分钟、tests 约 14 分钟，对同一提交先后完成，tests 完成时看板读到的 tests-fast 结论已是最终的；以前两份都触发 = 每个提交开两台机器
     types: [completed]
   issue_comment:
     types: [created]
-  pull_request_target:
-    types: [opened, reopened, ready_for_review, converted_to_draft, synchronize, closed]
+  push:
+    branches: [main]                 # 12-05（#522）：GitHub 12-02 起在公开仓库默认拦 pull_request_target（一律 startup_failure），不放开策略，改用本触发接住「合并」；开 / 转 Ready 由 workflow_run(tests) 接住，转草稿等下次事件或定时
 
 permissions:
   contents: read
@@ -25,7 +25,7 @@ concurrency:
 jobs:
   board:
     # 11-22（#538）：上游 tests / tests-fast 被取消（同一 PR 连续推送时旧运行被取消）的完成事件没有新信息，跳过；接替它的新运行完成时会再触发一次；11-28：草稿 PR 的运行（标题带「未测：草稿」，没开机器、立刻完成）同样没有新信息，跳过
-    if: (github.event_name != 'issue_comment' || github.event.issue.pull_request) && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion != 'cancelled' && !contains(github.event.workflow_run.display_title, '未测：草稿'))) && (github.event_name != 'pull_request_target' || github.event.action != 'synchronize' || github.event.pull_request.draft == false)   # 11-29（Actions 分钟治理 P2）：草稿 PR 的 synchronize（连续推送）没有新信息（草稿不测、球在作者）；开 / 转 Ready / 转草稿 / 关 仍触发。job 级 if 跳过的运行不开机器、不计分钟
+    if: (github.event_name != 'issue_comment' || (github.event.issue.pull_request && github.event.comment.user.type != 'Bot' && (contains(github.event.comment.body, '【') || contains(github.event.comment.body, '复核')))) && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion != 'cancelled' && !contains(github.event.workflow_run.display_title, '未测：草稿')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:                   # 写权限只给看板 job（影子 job 只读）

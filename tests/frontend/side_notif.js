@@ -79,6 +79,10 @@ const SPEC = {}; for (const l of fs.readFileSync(path.join(__dirname, '..', 'spe
   await E(() => SBV.bl.clear());
   const gone = await E(() => NOTIFS.find(n => n.sb_post_id === 901).id);
   await E(id => { go('notif'); UI.msgTab = 'ntf'; renderNotif() }, gone); await W(300);
+  // 超过一天的通知按天显示（12-03 逃逸「70 小时前」）：看页面上的字
+  await E(id => { NOTIFS.find(n => n.id === id).at = Date.now() - 70 * 36e5; renderNotif() }, gone);
+  const tm = await pg.locator(`[data-ntfo="${gone}"] .tm`).innerText();
+  T('70 小时前的通知显示「3 天前」', tm === '3 天前', tm);
   await pg.locator(`[data-ntfo="${gone}"]`).click(); await W(300);
   T('点开已不在的 → 「这条已经不在了」，留在消息页，标为已读', (await E(() => _tt)).includes('这条已经不在了') && await E(() => UI.tab) === 'notif' && await E(id => NOTIFS.find(n => n.id === id).read, gone), await E(() => _tt));
 
