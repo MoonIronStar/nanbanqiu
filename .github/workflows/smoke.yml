@@ -1,5 +1,5 @@
 # 南伴球 · 上线后冒烟测试（11-03）：推送到 main 后等线上换成这一版，再检查接口和手机端 / 网页端能不能正常打开。
-#   也每 6 小时跑一次（不等版本），线上出问题能尽早发现。结果在 Actions 页面；失败会让这一项变红。
+#   也每 12 小时跑一次（不等版本；12-05 #522 从 6 小时放宽，可用性另有 UptimeRobot），线上出问题能尽早发现。结果在 Actions 页面；失败会让这一项变红。
 #   L3 外部探测（#50）由 UptimeRobot 免费档承担（5 分钟一次，/version.json 关键字 · /api/health?db=1&sender=1 · /api/venues，见 docs/演练记录.md）；原来这里每 5 分钟的 probe 任务已删（#538，11-22）：GitHub 定时不可靠，私有仓库每次开机还要计费。
 name: smoke
 on:
@@ -7,7 +7,7 @@ on:
     branches: [main]
     paths: ['src/**', '**.html', 'sw.js', 'functions/**', 'server/**', 'tools/site.mjs', 'tools/smoke_prod.mjs']
   schedule:
-    - cron: '0 */6 * * *'
+    - cron: '0 */12 * * *'
     - cron: '17 1,13 * * *'   # 每日备份：UTC 01:17 / 13:17 = 墨尔本 12:17 / 00:17（夏令时），见 backup job
     - cron: '47 7,19 * * *'   # 备份冗余（11-24）：11-22 起 17 1,13 那条一次都没触发过（只有手动备份），GitHub 定时是尽力而为；再加 UTC 07:47 / 19:47 = 墨尔本 18:47 / 06:47
   workflow_dispatch:
@@ -89,7 +89,7 @@ jobs:
   owner-state:
     # 状态探针（ADR 0019，11-24）：只回答「所有者该配的东西在不在」，输出布尔，不输出任何值；tools/lib/owner_todo.mjs 读这一行（NBQ_PROBE）自动核对待办。
     #   加探针 = 在下面 env 里加一个 Secret 映射 + 在脚本里加一个键；桶只做 head-bucket（凭据本身就只授权该桶）。
-    if: github.event.schedule == '0 */6 * * *' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '0 */12 * * *' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

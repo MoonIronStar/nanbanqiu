@@ -7,9 +7,11 @@
 # 不复用：手动重拍截图基准的运行（visual-baseline，没有跑测试）、失败 / 取消 / 没跑完的运行、本次运行自己。
 set -u
 W="$1"; SHA="${2:-$GITHUB_SHA}"; OUT="${GITHUB_OUTPUT:-/dev/stdout}"
+# NBQ_PR_GREEN=1（gate.sh 核对「跳过」时用）：不认 push 运行——它自己可能就是跳过的，不能拿跳过证明跳过
+EV='"pull_request","push","workflow_dispatch"'; [ "${NBQ_PR_GREEN:-}" = 1 ] && EV='"pull_request","workflow_dispatch"'
 find_id() { gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$1&per_page=100" --jq "[.workflow_runs[]
   | select(.path==\".github/workflows/$W.yml\" and .status==\"completed\" and .conclusion==\"success\" and (.id|tostring)!=\"$GITHUB_RUN_ID\"
-           and (.event==\"pull_request\" or .event==\"push\" or .event==\"workflow_dispatch\")
+           and (.event as \$e | [$EV] | index(\$e))
            and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))] | sort_by(.created_at) | last | .id // empty" 2>/dev/null; }
 ID=$(find_id "$SHA"); VIA=""
 # 11-10（ADR 0010）：协作者用压缩 / rebase 合并时 main 上的提交号和测过的不同，但内容（tree）相同 → 按「内容完全相同」复用。
@@ -20,6 +22,17 @@ if [ -z "$ID" ]; then
     [ -n "$TREE" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$PS" --jq .commit.tree.sha 2>/dev/null)" = "$TREE" ] || continue
     ID=$(find_id "$PS"); [ -n "$ID" ] && { VIA="（内容相同：PR 提交 ${PS:0:7}）"; break; }
   done
+fi
+# 12-05（#522）：只对 main 上的 tests（浏览器）：本提交就是某个 PR 的合并结果、且该 PR 头提交最新一次 PR 运行是绿的 → 浏览器分片不再重跑
+#   （内容可能因 main 先前进而和测过的不同：由每天定时对最新 main 的浏览器测试兜底）。查不到 / 最新一次不是绿的 → 照常测。tests-fast 不走这条。
+if [ -z "$ID" ] && [ "$W" = tests ] && { [ "${GITHUB_REF:-}" = refs/heads/main ] || [ "${NBQ_PR_GREEN:-}" = 1 ]; }; then
+  PS=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" --jq "[.[]|select(.merged_at!=null and .base.ref==\"main\" and .merge_commit_sha==\"$SHA\")][0].head.sha // empty" 2>/dev/null)
+  if [ -n "$PS" ]; then
+    ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$PS&event=pull_request&per_page=100" --jq "[.workflow_runs[]
+      | select(.path==\".github/workflows/tests.yml\" and ((.display_title // \"\")|test(\"未测：草稿\")|not))]
+      | sort_by(.created_at) | last | select(.status==\"completed\" and .conclusion==\"success\") | .id // empty" 2>/dev/null)
+    [ -n "$ID" ] && VIA="（PR 头提交 ${PS:0:7} 已绿，已压缩合并；main 由定时浏览器测试兜底）"
+  fi
 fi
 if [ -n "$ID" ]; then
   echo "hit=1" >> "$OUT"

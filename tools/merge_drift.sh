@@ -5,7 +5,7 @@
 # 放宽条件：① main 多出来的文件都是 *.md；或 ② 与 PR 改的文件完全不重叠，且 git merge-tree 预演能干净合并。
 # 永远严格：**main 这边**动了 schema.sql、server/migrations/（迁移顺序会变）、闸门本身（tools/gate.sh、pr_merge.sh、merge_drift.sh、.githooks/）或测试 / 检查类 CI（.github/actions/、.github/workflows/ 里没列进 RELAXABLE 的；PR 要在新库结构 / 新闸门 / 新 CI 下重测）。
 #   只有 **PR 自己**改这些、main 没动时照常按下面的条件放宽：库结构（11-12，#229/#241：迁移已先在正式库跑、db-parity 绑库结构内容）、闸门 / 工作流（11-13，#253：被无关提交追着重跑）。
-# 放宽后的兜底：压缩合并后 main 自己跑 tests-fast / tests，红了立刻 revert；合并后照旧 bash tools/gate.sh <提交号>。
+# 放宽后的兜底：压缩合并后 main 自己跑 tests-fast；浏览器测试由每天定时对最新 main 跑（12-05，#522），红了尽快 revert / 修；合并后照旧 bash tools/gate.sh <提交号>。
 set -u
 # 子命令 --db-parity（11-13，#241）：改了库结构的 PR，db-parity 算不算数——唯一实现（pr_merge.sh ④ 和 tools/merge_gate.mjs 都只调它）
 #   bash tools/merge_drift.sh --db-parity <PR 提交号>   退出 0 = 算数（stdout：ok <运行号> <时间锚点>），1 = 不算（no <最近一次状态> <时间锚点>）
