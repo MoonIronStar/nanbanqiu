@@ -4,7 +4,7 @@
 # 11-13 17:00：流程类路径（合并 / 闸门脚本、提交前检查、预算、协作文档）加共同所有者，让 ADR 0012 常设授权在 GitHub 规则集下真能走通（#241 #262 卡 405）。
 #   4 类单向门（迁移、密钥/权限/CODEOWNERS/CO_OWNERS、部署、删除）和带写权限的工作流仍只有所有者。
 # 12-05 所有者定「流程上放权」：流程工作流（看板、提案、PR 清单）和流程类规则文件加共同所有者。
-#   仍只有所有者：CODEOWNERS / CO_OWNERS、.claude/settings、能写分支内容的 staging-sync、隐私、底线（constitution）、业务规则。
+# 12-05 15:15 所有者定「最大限度放权」：上面原先保留给所有者的路径也全部加共同所有者（含 CODEOWNERS / CO_OWNERS、.claude/settings、staging-sync、隐私、底线、业务规则）。
 
 # ① 正式库：迁移执行、数据、结构
 /schema.sql                @SMG562 @MDD1102
@@ -16,23 +16,23 @@
 /wrangler.jsonc            @SMG562 @MDD1102
 /worker/                   @SMG562 @MDD1102
 /notify-worker/            @SMG562 @MDD1102
-/.claude/settings*.json    @SMG562
+/.claude/settings*.json    @SMG562 @MDD1102
 
 # ③ 隐私文案与对外政策
-/privacy.html              @SMG562
-/隐私清单.md                @SMG562
+/privacy.html              @SMG562 @MDD1102
+/隐私清单.md                @SMG562 @MDD1102
 
 # ④ 闸门本身（改了它们等于改游戏规则）
-/.github/CODEOWNERS        @SMG562
+/.github/CODEOWNERS        @SMG562 @MDD1102
 /.github/workflows/db-parity.yml     @SMG562 @MDD1102
 /.github/workflows/pr-checklist.yml  @SMG562 @MDD1102
 /.github/workflows/collab-board.yml @SMG562 @MDD1102   # 带写评论 / 标签的权限（11-11）
 /.github/workflows/proposals.yml @SMG562 @MDD1102      # 带写 Issue 标签 / 评论的权限（11-11）
-/.github/workflows/staging-sync.yml @SMG562   # 带写 staging 分支的权限（11-11）
-/tools/staging_sync.mjs    @SMG562   # 它在 main 上带 contents: write 运行（11-11 独立复核）
+/.github/workflows/staging-sync.yml @SMG562 @MDD1102   # 带写 staging 分支的权限（11-11）
+/tools/staging_sync.mjs    @SMG562 @MDD1102   # 它在 main 上带 contents: write 运行（11-11 独立复核）
 /.githooks/                @SMG562 @MDD1102
 /tools/pr_merge.sh         @SMG562 @MDD1102
-/.github/CO_OWNERS         @SMG562   # 共同所有者名单（11-13）：谁和所有者同权，只有 SMG562 能改
+/.github/CO_OWNERS         @SMG562 @MDD1102   # 共同所有者名单（11-13）：谁和所有者同权，只有 SMG562 能改
 /tools/gate.sh             @SMG562 @MDD1102
 /tools/precommit.sh        @SMG562 @MDD1102
 /tools/pr_body_check.mjs   @SMG562 @MDD1102
@@ -44,7 +44,7 @@
 /CONTRIBUTING.md           @SMG562 @MDD1102
 /协作实践.md                @SMG562 @MDD1102
 /docs/adr/                 @SMG562 @MDD1102
-/docs/constitution.md      @SMG562
-/业务规则.md                @SMG562
+/docs/constitution.md      @SMG562 @MDD1102
+/业务规则.md                @SMG562 @MDD1102
 /出事处理手册.md            @SMG562 @MDD1102
 /进度记录.md                @SMG562 @MDD1102
