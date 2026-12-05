@@ -4,9 +4,10 @@
 //     以上都停在原处、给可点入口、点入口打开  ④ 没换页：照旧打开（含点推送时本来开着的弹层照旧关掉）⑤ 不是点推送进来的：不切页
 //     ⑦ 本机快照里已有这条通知时冷启动（含要先重读的申请通知）；聊天推送标已读的时机
 //     ⑥ 弹层 / 弹窗（含带「上一层」的、消息浮层、详情）开着时点入口：全部收起，看得到通知页 / 会话（同 share_link_late ⑧）
+//   页面开着时的消息一律由真 sw.js 从发送程序的推送数据生成，不手造：手造的带会话号，真 sw.js 发的没带（11-30）。
 //   查不到什么：真机系统通知；通知类推送在非首页触发、等待中退回首页（0494「只关掉东西不算」；聊天类见 ⑨）。
 //     ⑨ 聊天推送在别的页签触发、返回前切回首页：不盖、不标已读、给入口
-const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs'); const vm = require('vm'); const { pathToFileURL } = require('url');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 const ME = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', HOST = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', G1 = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', T1 = '22222222-2222-4222-8222-222222222222';
@@ -16,7 +17,20 @@ const VENUE = { id: V1, name: 'Test Tennis Club', short_name: 'Test TC', suburb:
 const GAME = { id: G1, share_code: 'Ab3k', host_id: HOST, host_nickname: 'Host', host_utr: 5.5, venue_id: V1, venue_name: 'Test Tennis Club', short_name: 'Test TC', starts_at: '2026-10-16T08:00:00Z', duration_min: 120, game_type: 'doubles', capacity: 4, utr_min: 4, utr_max: 6.5, note: '', status: 'open', tags: [], visibility: 'public', filled: 0, join_mode: 'approve', city: 'melb', approved_count: 1, pending_count: 0, spots_left: 3 };
 const CHAT = n => '?t=' + T1 + '&n=' + n + '&k=chat';   // 真实推送网址：?t=会话 + sw.js 追加的 n / k
 const gate = () => { let open; const p = new Promise(r => open = r); return { p, open } };
+const N_OK = { id: 9, kind: 'approved', game_id: G1 }, N_CHAT = { id: 9, kind: 'chat', thread_id: T1 };   // 库里的通知行
+// 点系统通知时页面收到什么：发送程序的推送数据（pushText + sender.mjs pushTo 加的 url，pg/notify 守着）→ 真 sw.js 的 push → notificationclick
+async function swSends(n) {
+  const { pushText } = await import(pathToFileURL(path.join(DIR, 'server/notify/rules.mjs')).href);
+  const payload = pushText(n, {}); payload.data.url = '/melbourne/' + (n.thread_id ? '?t=' + n.thread_id : '');
+  const L = {}; let data, msg, done;
+  const waitUntil = x => { done = x }, clients = { matchAll: async () => [{ focus: async () => { }, postMessage: m => { msg = m } }], openWindow: async () => { } };
+  vm.runInNewContext(fs.readFileSync(path.join(DIR, 'sw.js'), 'utf8'), { URL, clients, self: { addEventListener: (t, f) => { L[t] = f }, location: { origin: 'https://nanbanqiu.app' }, registration: { showNotification: async (_, o) => { data = o.data } } } });
+  L.push({ data: { json: () => JSON.parse(JSON.stringify(payload)) }, waitUntil }); await done;
+  L.notificationclick({ notification: { data, close() { } }, waitUntil }); await done;
+  return JSON.parse(JSON.stringify(msg));
+}
 (async () => {
+  { const m = await swSends(N_CHAT); T('sw.js 点开聊天推送：发给页面的消息带会话号', m.type === 'nbq_open_notif' && m.kind === 'chat' && m.thread_id === T1, m) }
   const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     const W = f.includes('Web'), tag = s => `${f} ${s}`;
@@ -46,7 +60,7 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
       const goTab = t => pg.click(`${W ? '#tabs' : '#tabbar'} [data-tab="${t}"]`);
       const chip = () => pg.evaluate(() => { const c = document.getElementById('lateChip'); return c ? c.innerText.replace(/\s+/g, ' ') : '' });
       const asked = async p => until(async () => S.api.includes(p));
-      const swMsg = d => pg.evaluate(d => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'nbq_open_notif', ...d } })), d);
+      const swMsg = async n => pg.evaluate(d => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: d })), await swSends(n));
       return { pg, ctx, errs, S, until, at, goTab, chip, asked, swMsg };
     };
     const idle = () => new Promise(r => setTimeout(r, 1500));
@@ -54,9 +68,9 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
     const onNtf = a => a.tab === 'notif' && a.msg === 'ntf';
     const msgs = `/api/threads/${T1}/messages`, read = `/api/threads/${T1}/read`, reads = s => s.S.api.filter(p => p === read).length;
     // 网页端不订阅推送、通知推送不切页（只有手机端 ?n= / 通知类消息有画面动作）
-    const cases = [...(W ? [] : [['① ?n= 读通知途中换页', '?n=9', '/api/notifications', null, onNtf], ['③ 开着页面收到通知消息后换页', '', '/api/notifications', { kind: 'approved' }, onNtf]]),
+    const cases = [...(W ? [] : [['① ?n= 读通知途中换页', '?n=9', '/api/notifications', null, onNtf], ['③ 开着页面收到通知消息后换页', '', '/api/notifications', N_OK, onNtf]]),
       ['② ?t= 读会话途中换页', CHAT(9), '/api/threads', null, a => a.chat], ['② ?t= 读消息途中换页', CHAT(9), msgs, null, a => a.chat],
-      ['③ 开着页面收到聊天消息后换页', '', msgs, { kind: 'chat', thread_id: T1 }, a => a.chat]];
+      ['③ 开着页面收到聊天消息后换页', '', msgs, N_CHAT, a => a.chat]];
     for (const [name, url, api, msg, opened] of cases) {
       const S = {}; let release = msg ? null : hold(S, api); const s = await open(url, S);
       if (msg) { await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1)); await idle(); release = hold(S, api); S.api.length = 0; await s.swMsg(msg) }
@@ -94,7 +108,7 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
       if (/\?t=/.test(url)) T(tag(name + '：标已读一次'), await s.until(async () => reads(s) === 1), s.S.api);
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
     // ④：点推送时本来开着弹层：照旧关掉并打开
-    for (const [name, msg, opened] of [...(W ? [] : [['④ 开着弹层收到通知消息', { kind: 'approved' }, onNtf]]), ['④ 开着弹层收到聊天消息', { kind: 'chat', thread_id: T1 }, a => a.chat]]) {
+    for (const [name, msg, opened] of [...(W ? [] : [['④ 开着弹层收到通知消息', N_OK, onNtf]]), ['④ 开着弹层收到聊天消息', N_CHAT, a => a.chat]]) {
       const s = await open('', {}); await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1)); await idle();
       await s.goTab('mine'); await s.pg.evaluate(() => { const h = '<div id="oldLayer">旧弹层</div>'; typeof openSheet === 'function' ? openSheet(h) : openModal(h) }); await s.pg.settle(300);
       await s.swMsg(msg);
