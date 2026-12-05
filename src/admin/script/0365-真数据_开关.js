@@ -19,11 +19,11 @@ function realSwitchesPage(){if(!realCan('switch.set'))return `<div class="card n
   if(!RSW.d)return `<div class="card nodata"><h2>开关</h2><p>${RSW.err?esc(RSW.err)+' <button class="btn sm" data-rsw="reload">重试</button>':'读取中…'}</p></div>`;
   const by={},b=RSW.busy?' disabled':'';RSW.d.forEach(x=>{by[x.key]=x});
   return RSW_ITEMS.map(([k,name,desc])=>{const on=!!(by[k]&&by[k].is_on);
-    return `<div class="card"><div class="ch"><b>${esc(name)}</b><span class="pill ${on?'w':'g'}">${on?'已开启':'关闭中'}</span><small>${by[k]&&by[k].updated_at?'上次改动 '+esc(String(by[k].updated_at).slice(0,16).replace('T',' ')):'还没改过'}</small></div>
+    return `<div class="card"><div class="ch"><b>${esc(name)}</b><span class="pill ${on?'w':'g'}">${on?'已开启':'关闭中'}</span><small>${by[k]&&by[k].updated_at?'上次改动 '+esc(admStamp(by[k].updated_at)):'还没改过'}</small></div>
     <p class="cap">${esc(desc)}</p><div class="rowacts"><button class="btn sm ${on?'':'p'}" data-rsw="set" data-k="${k}" data-v="${on?0:1}"${b}>${on?'关闭':'开启'}</button></div></div>`}).join('')
     +`<h3>前台功能（出问题时对全体关掉）</h3><p class="cap">开启 = 这个功能对所有人关掉（入口隐藏、不读接口）；用户下次打开或刷新后生效，已开着的页面不动。关闭 = 恢复原样。</p>`
     +RSW_FF.map(([k,name])=>{const on=!!(by[k]&&by[k].is_on);
-      return `<div class="card"><div class="ch"><b>${esc(name)}</b><span class="pill ${on?'w':'g'}">${on?'已远程关闭':'正常'}</span><small>${by[k]&&by[k].updated_at?'上次改动 '+esc(String(by[k].updated_at).slice(0,16).replace('T',' ')):'还没改过'}</small></div>
+      return `<div class="card"><div class="ch"><b>${esc(name)}</b><span class="pill ${on?'w':'g'}">${on?'已远程关闭':'正常'}</span><small>${by[k]&&by[k].updated_at?'上次改动 '+esc(admStamp(by[k].updated_at)):'还没改过'}</small></div>
       <div class="rowacts"><button class="btn sm ${on?'p':''}" data-rsw="set" data-k="${k}" data-v="${on?0:1}"${b}>${on?'恢复':'远程关闭'}</button></div></div>`}).join('')
     +`<p class="cap">每次开关都要写理由，和你的名字一起记进操作日志。前台最多约 5 秒内生效；开启「维护页」后别忘了关。</p>`}
 if(NBQ_MODE==='real'){REAL_PAGES.switches=()=>realSwitchesPage();REAL_RESET.push(()=>Object.assign(RSW,{d:null,err:null,loading:false,busy:false}));
