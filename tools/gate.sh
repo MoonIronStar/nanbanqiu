@@ -30,17 +30,32 @@ TESTS_EXCL='^marketing/icons/'
 tests_triggered() {
   changed | grep -vE "$TESTS_EXCL" | grep -qE "$TESTS_RE"
 }
+# 12-05（#522）：main 上的 tests 可能整轮成功但浏览器分片被跳过（复用 PR 结果）——「跳过」不等于通过，要核对到绿色运行。
+latest_id() { gh api "repos/$R/actions/runs?head_sha=$2&per_page=100" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$1.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|.id // empty" 2>/dev/null; }
+shards_ran() { # 运行号：这次运行自己真的测过（浏览器分片，或轻量 PR 的 lite / posters）
+  local n; n=$(gh api "repos/$R/actions/runs/$1/jobs?per_page=100" --jq '[.jobs[]|select(((.name|startswith("test (")) or .name=="lite" or .name=="posters") and .conclusion=="success")]|length' 2>/dev/null)
+  [ "${n:-0}" -gt 0 ] 2>/dev/null; }
+any_ran() { # 同一提交上别的绿色运行自己测过（例：直接推 main 跑过分片，之后的定时运行跳过）
+  local i; for i in $(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=100" --jq '[.workflow_runs[]|select(.path==".github/workflows/tests.yml" and .conclusion=="success" and ((.display_title // "")|test("visual-baseline|未测：草稿")|not))]|.[:6][].id' 2>/dev/null); do
+    [ "$i" != "$1" ] && shards_ran "$i" && { echo "同一提交的运行 $i 测过"; return 0; }; done; return 1; }
+reused() { # 运行号：本次没开分片 → 按 ci_reuse 的同一套规则找到 PR / 手动的绿色运行（同一提交 / 同内容 / PR 头提交），打印说明
+  local out sum rc; out=$(mktemp); sum=$(mktemp)
+  GITHUB_REPOSITORY="$R" GITHUB_RUN_ID="$1" GITHUB_OUTPUT="$out" GITHUB_STEP_SUMMARY="$sum" NBQ_PR_GREEN=1 bash "$(dirname "$0")/ci_reuse.sh" tests "$SHA" >/dev/null 2>&1
+  grep -qx 'hit=1' "$out"; rc=$?; [ $rc = 0 ] && cat "$sum"; rm -f "$out" "$sum"; return $rc; }
 # 11-20（#480）：某提交的运行被取消、但更新的 main 提交（包含它）同一工作流已绿 = 被后者覆盖，算过；找不到才仍按没过。
 covered_by() {
   git merge-base --is-ancestor "$SHA" origin/main 2>/dev/null || return 1
   for N in $(git rev-list --reverse --max-count=5 "$SHA..origin/main"); do
     C=$(gh api "repos/$R/actions/runs?head_sha=$N&per_page=100" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$1.yml\")]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\")\"" 2>/dev/null)
-    [ "$C" = "completed success" ] && { echo "${N:0:7}"; return 0; }
+    [ "$C" = "completed success" ] && { [ "$1" != tests ] || shards_ran "$(latest_id tests "$N")"; } && { echo "${N:0:7}"; return 0; }
   done; return 1
 }
 for W in tests-fast tests smoke; do
   L=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=100" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\")\"" 2>/dev/null); [ "$L" = "null " ] && L=""
-  if [ "$L" = "completed success" ]; then echo "✅ $W"
+  if [ "$L" = "completed success" ] && [ "$W" = tests ] && ID=$(latest_id tests "$SHA") && ! shards_ran "$ID"; then
+    if WHY=$(any_ran "$ID" || reused "$ID"); then echo "✅ tests（本轮没开浏览器分片：$WHY）"
+    else echo "❌ tests：运行 $ID 没开浏览器分片，也查不到可复用的绿色运行（手动跑：gh workflow run tests.yml --ref main -f mode=quick）"; ok=1; fi
+  elif [ "$L" = "completed success" ]; then echo "✅ $W"
   elif [ "$L" = "completed cancelled" ] && CB=$(covered_by "$W"); then echo "✅ $W（本轮被取消，由后续 main 提交 $CB 的绿灯覆盖）"
   elif [ -z "$L" ] && [ "$W" = smoke ] && ! smoke_triggered; then echo "⚪ smoke：不适用（这个提交没改会触发 smoke 的文件，见 smoke.yml 的 paths；定时冒烟另跑）"
   elif [ -z "$L" ] && [ "$W" != smoke ] && ! tests_triggered; then echo "⚪ $W：不适用（这个提交没改会触发测试的文件，见 $W.yml 的 paths）"
