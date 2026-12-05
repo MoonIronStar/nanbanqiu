@@ -382,13 +382,13 @@
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
-   "ctx": "t)return; if(t.tmp){const r=await NBQ_NET.post(",
+   "ctx": "Reset(w); if(t.tmp){const r=await NBQ_NET.post(",
    "kind": "own-state",
    "why": "聊天新建会话：聊天自带发送态"
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
-   "ctx": "t.srv=true}} await nbqLoadMsgs(t);NBQ_NET.post(",
+   "ctx": "))||lateBusy(w)){cxSync();return} NBQ_NET.post(",
    "kind": "silent",
    "why": "会话「已读」标记"
   },
@@ -400,7 +400,7 @@
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
-   "ctx": ",f=i&&document.activeElement===i; NBQ_NET.post(",
+   "ctx": ";if(!cxOn(t.id)){cxSync();return} NBQ_NET.post(",
    "kind": "silent",
    "why": "会话「已读」标记"
   },

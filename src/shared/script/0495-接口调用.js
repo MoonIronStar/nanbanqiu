@@ -483,21 +483,28 @@ async function nbqLoadMsgs(t){const ep=NBQ_EPOCH,r=await NBQ_NET.get('/api/threa
   for(let i=MSGS.length-1;i>=0;i--)if(MSGS[i].tid===t.id)MSGS.splice(i,1);
   list.forEach(m=>MSGS.push(nbqFromMsg(m,t.id)));return list.length!==had}
 // 点开会话：本地临时会话先在服务器建好（私信 / 球局群聊），再读消息、标已读、画出来
+let NBQ_CX_N=0,NBQ_CX_W=null;   // 最后一次点开的是第几次；监视器只留一个（旧的那次本来就作废）
 async function nbqThreadOpen(tid){let t=THREADS.find(x=>x.id===tid);if(!t)return;
+  // 等返回期间用户点了别的会话 / 关了弹层 / 换了页：不再画出来、不标已读（#1021）
+  const n=++NBQ_CX_N,from=CXCUR,up=()=>!!document.querySelector('#sbg.show,#mbg.show,#pop.show'),had=up(),w=NBQ_CX_W||(NBQ_CX_W=lateWatch());lateReset(w);
   if(t.tmp){const r=await NBQ_NET.post('/api/threads',t.type==='dm'?{user_id:cxOther(t)}:{game_id:t.game_id});
     if(!r.ok){toast(apiErrText(r.code));return}
     const ex=THREADS.find(x=>x.id===r.data.id&&x!==t);if(ex){THREADS.splice(THREADS.indexOf(t),1);t=ex}else{t.id=r.data.id;delete t.tmp;t.srv=true}}
-  await nbqLoadMsgs(t);NBQ_NET.post('/api/threads/'+t.id+'/read');cxDraw(t.id)}
-async function nbqSendMsg(t,text){const k='msg'+t.id;if(NBQ_BUSY.has(k))return;NBQ_BUSY.add(k);
+  await nbqLoadMsgs(t);if(!ME)return;
+  if(n!==NBQ_CX_N||CXCUR!==from||(had&&!up())||lateBusy(w)){cxSync();return}
+  NBQ_NET.post('/api/threads/'+t.id+'/read');cxDraw(t.id)}
+async function nbqSendMsg(t,text,typed){const k='msg'+t.id;if(NBQ_BUSY.has(k))return;NBQ_BUSY.add(k);
   const b={body:text},ik=NBQ_IDEM.key(k,b);   // 断网后再点「发送」沿用同一个 key：不会发出两条（#276）
   try{const r=await NBQ_NET.post('/api/threads/'+t.id+'/messages',b,{idem:ik});NBQ_IDEM.done(k,r);
     if(!ME)return;if(!r.ok){if(r.code!=='login_required')toast(apiErrText(r.code));return}   // 没发出去：输入框里的字留着
-    MSGS.push({tid:t.id,from:ME.id,text,at:Date.now(),id:r.data.id});LASTREAD[ME.id+'|'+t.id]=Date.now();cxDraw(t.id);track('chat_send',{type:t.type,quick:QUICK.includes(text)})}
+    MSGS.push({tid:t.id,from:ME.id,text,at:Date.now(),id:r.data.id});
+    if(cxOn(t.id)){cxDraw(t.id);if(typed)cxClear(t.id,text)}else cxSync();   // 发送途中换了会话 / 关了聊天：不切回去（#1021）
+    track('chat_send',{type:t.type,quick:QUICK.includes(text)})}
   finally{NBQ_BUSY.delete(k)}}
-// 开着会话时读新消息；有新的就重画（输入框里写了一半的字和光标保留）
-async function nbqChatLive(){if(!NBQ_NET||!ME||!CXCUR||document.visibilityState!=='visible')return;const t=THREADS.find(x=>x.id===CXCUR);if(!t||t.tmp||!document.getElementById('cxMsgs'))return;
-  if(!await nbqLoadMsgs(t))return;const i=document.getElementById('cxIn'),v=i?i.value:'',f=i&&document.activeElement===i;
-  NBQ_NET.post('/api/threads/'+t.id+'/read');cxDraw(t.id);const n=document.getElementById('cxIn');if(n&&v){n.value=v;if(f)n.focus()}}
+// 开着会话时读新消息；有新的就原地刷新（cxDraw 不动输入框）。返回时已换会话 / 关了聊天：只更新列表，不标已读（#1021）
+async function nbqChatLive(){if(!NBQ_NET||!ME||!CXCUR||document.visibilityState!=='visible')return;const t=THREADS.find(x=>x.id===CXCUR);if(!t||t.tmp||!cxOn(t.id))return;
+  if(!await nbqLoadMsgs(t)||!ME)return;if(!cxOn(t.id)){cxSync();return}
+  NBQ_NET.post('/api/threads/'+t.id+'/read');cxDraw(t.id)}
 
 /* ---- 通知（第 5 轮）：列表 / 未读 / 已读同步、推送订阅、埋点上报 ---- */
 // 真实模式下通知由服务器生成（球局上的动作触发），前台不再自己造：本地的 notify / notifyInv 直接不动作
