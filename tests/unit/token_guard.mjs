@@ -95,6 +95,9 @@ const L = await import(pathToFileURL(path.join(DIR, 'tools/lib/lessons_digest.mj
 const LG = n => `NBQ-LEDGER v1 | a | 2026-11-19 | human=3 notif=1 | readPerHuman=1 | notifShare=0 | ctxMax=1K | asks=0 | hits=long:0 | blocks=${n}`;
 T('③b 闸门命中：跨会话累加，同一闸门 ≥2 次才进升级候选；「-」与单次不进', JSON.stringify(L.gateHits([LG('pr_say_review:1,pre_push:1'), LG('pr_say_review:2'), LG('-'), 'x'])) === '[["pr_say_review",3]]' && L.gateHits([LG('a:1')]).length === 0);
 T('经验收集：只抓踩坑 / 教训行并去标记；重复的识别出来', (p => p.length === 2 && !/\*/.test(p[0]) && L.dupes([...p, p[0]]).length === 1)(L.pitfalls(['**踩过的坑**：A 别重踩\n无关行', '第二次出现 B'])));
-T('规则体检：取 #号 / 脚本名为证据；老且没用到才算候选删除；取 #216 最近一条【规则体检】', JSON.stringify(L.ruleKeys('1. 见 #333 与 `ci_wait.sh`')) === JSON.stringify(['#333', 'ci_wait.sh']) && L.stale(40, 0) && !L.stale(40, 1) && !L.stale(10, 0) && L.latestCheck(['x', '【规则体检】旧', '闲聊', '【规则体检】新']) === '【规则体检】新' && L.latestCheck(['x']) === '');
+T('规则体检：取 #号 / 脚本名为证据；老且没用到才算候选删除；取 #216 最近一条【规则体检】', JSON.stringify(L.ruleKeys('1. 见 #333 与 `ci_wait.sh`')) === JSON.stringify(['#333', 'ci_wait.sh']) && L.stale(40, 0) && !L.stale(40, 1) && !L.stale(10, 0) && L.latestCheck(['x', '【规则体检】旧', '闲聊', '【规则体检】新']) === '【规则体检】新' && L.latestCheck(['x']) === '' && L.latestCheck(['<!-- k -->\n【规则体检】甲', '说明：周任务会发「【规则体检】」']).endsWith('甲'));
+{ let a; const r = L.fetchBodies('issues/comments', [], (c, x) => { a = x; return '"甲\\n乙"\n"丙"\n' });
+  T('经验收集：评论翻页取全，多行正文不拆；取数失败是 null 不是空', a.includes('--paginate') && r.length === 2 && r[0] === '甲\n乙' && L.fetchBodies('x', [], () => { throw new Error('403') }) === null, r); }
 T('技能 §十一 点名 lessons_digest.mjs 与「净增 ≤ 0」', /lessons_digest\.mjs/.test(sk) && /净增行数必须 ≤ 0/.test(sk));
+T('每周复盘做法在、入口能找到、台账在', /每周复盘\.md/.test(sk) && /lessons_digest\.mjs/.test(fs.readFileSync(path.join(DIR, '.claude/skills/collaborator-pitfalls/每周复盘.md'), 'utf8')) && fs.existsSync(path.join(DIR, 'docs/历史/复盘/台账.md')));
 console.log(`token_guard: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
