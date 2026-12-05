@@ -3,7 +3,7 @@
 #   bash tools/land_pr.sh <PR 号>           真落地：全绿就合并（输出首行「将合并」，11-24 起）
 #   bash tools/land_pr.sh <PR 号> --dry     只看检查、不动任何东西（不转 Ready、不合 main、不合并）；--check 是同义词
 #   （11-24 逃逸：以为 --check 只检查，实际被忽略、真合并了 → 现在认这两个旗标，别的旗标一律拒绝）
-# 流程：已合并→直接说 · 草稿→转 Ready（pr_state 核对描述）· 分支落后 main→先问 merge_drift.sh，可放宽就不动分支，否则合并 main 并推（纯文档 PR 或你正在这个分支上才做）·
+# 流程：已合并→直接说 · 草稿→转 Ready（pr_state 核对描述；缺测试戳就先补跑 run_all --changed，需停在 PR 分支且等于 PR 头）· 分支落后 main→先问 merge_drift.sh，可放宽就不动分支，否则合并 main 并推（纯文档 PR 或你正在这个分支上才做）·
 #   等 CI（ci_wait）→ 复查 pr_merge --check，只在「还没跑完」时再等 → 全 ✅ 就用最新 main 上的 pr_merge.sh 合并 → 回帖「已合并」。
 # 只有红线 / 要独立复核 / 4 类单向门（ADR 0012）才停下：自动发「交接」@ 所有者（写明卡在哪），不用另发；CI 红 / 描述没过 → 打印原因，退出 1，自己修了再跑。
 # 为什么在最新 main 上跑 pr_merge.sh：旧分支上的旧脚本会把文档 PR 判成要跑测试，白烧 Actions（逃逸缺陷 11-09）。
@@ -14,6 +14,16 @@ for a in "$@"; do case "$a" in --dry|--check) DRY=1;; -*) echo "❌ 不认识的
 [ -n "$N" ] || { echo "用法：bash tools/land_pr.sh <PR 号> [--dry]"; exit 2; }
 R=$(node "$(dirname "$0")/lib/repo.mjs"); cd "$(dirname "$0")/.."
 # 整个脚本包进函数：中途 checkout 到别的分支会换掉本文件，bash 是边读边执行的，不包起来会读到新文件的内容
+supplement() {   # 只在「本地 = PR 头」时补跑（工作区干净前面已查）；任何一步不成立都停，PR 留在草稿
+  [ "$START" = "$REF" ] || { echo "❌ 不能自动补测：当前分支 ${START} 不是 PR 分支 ${REF}"; exit 1; }
+  [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "❌ 不能自动补测：本地 HEAD $(git rev-parse --short HEAD) 不是 PR 头 ${SHA:0:7}（先推送或拉取）"; exit 1; }
+  git fetch -q origin main || { echo "❌ 不能自动补测：拉不到 origin/main"; exit 1; }
+  local log trc; log=$(mktemp)
+  echo "▶ 补跑相关测试（可能超过 10 分钟，land_pr 请放后台）· 完整日志：$log"
+  node tests/run_all.mjs --changed=origin/main >"$log" 2>&1; trc=$?
+  tail -15 "$log"
+  [ "$trc" = 0 ] || { echo "❌ 补测没过（run_all 退出 ${trc}，2 = 环境不满足），不转 Ready；日志：$log"; exit 1; }
+}
 main() {
 read -r ST MG DR REF SHA < <(gh api "repos/$R/pulls/$N" --jq '[.state,(.merged|tostring),(.draft|tostring),.head.ref,.head.sha]|join(" ")') || { echo "❌ 读不到 PR #$N"; exit 1; }
 [ "$MG" = true ] && { echo "✅ #$N 已合并，无事可做"; exit 0; }
@@ -40,7 +50,12 @@ if [ "$DRY" = 1 ]; then   # 只检查：全程只读（fetch + 在最新 main �
   echo "→ 检查全绿：去掉 --dry 再跑就会真合并"; exit 0
 fi
 echo "▶ 将合并 #$N （真落地，全绿就合；只想看检查用 --dry）"
-if [ "$DR" = true ]; then bash tools/pr_state.sh "$N" ready || { echo "❌ 转 Ready 没过（见上），修好再跑"; exit 1; }; fi
+if [ "$DR" = true ]; then
+  bash tools/pr_state.sh "$N" ready; rc=$?
+  # 12-06：只缺「相关测试全绿」戳（退出 5）→ 在这里补跑一次再重试；判戳口径只在 pr_state，不另抄。绝不设 NBQ_UNTESTED
+  if [ "$rc" = 5 ]; then supplement; bash tools/pr_state.sh "$N" ready; rc=$?; fi
+  [ "$rc" = 0 ] || { echo "❌ 转 Ready 没过（见上），修好再跑"; exit 1; }
+fi
 NON=$(gh api "repos/$R/pulls/$N/files" --paginate --jq '.[].filename' | grep -v '\.md$' || true)
 git fetch -q origin main "$SHA"
 at origin/main   # 最新 main 上的 merge_drift.sh / pr_merge.sh
