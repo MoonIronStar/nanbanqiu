@@ -49,7 +49,7 @@ export function gather(items) {
   if (cs) for (const c of cs) for (const it of items) if (c.body.includes(ackTag(it.id))) F.acks[it.id] = { at: c.created_at, by: c.user.login, note: (c.body.split('\n').find(l => l.startsWith('依据：')) || '').slice(3) };
   let parity;
   if (items.some(it => it.verify?.kind === 'probe' && !F.acks[it.id])) {   // 最近一次成功的 owner-state 作业 → 读日志里的 NBQ_PROBE 行（只有布尔，没有任何值）
-    for (const r of tryGh(`repos/${REPO}/actions/workflows/smoke.yml/runs?per_page=12`)?.workflow_runs ?? []) {
+    for (const r of tryGh(`repos/${REPO}/actions/workflows/smoke.yml/runs?per_page=30`)?.workflow_runs ?? []) {
       const j = tryGh(`repos/${REPO}/actions/runs/${r.id}/jobs`)?.jobs?.find(x => x.name === 'owner-state' && x.conclusion === 'success'); if (!j) continue;
       try { const m = execFileSync('gh', ['api', `repos/${REPO}/actions/jobs/${j.id}/logs`], { encoding: 'utf8', maxBuffer: 8 << 20, stdio: ['ignore', 'pipe', 'ignore'] }).match(PROBE_RE); if (m) { F.probe = { run: r.id, at: j.completed_at, data: JSON.parse(m[1]) }; break } } catch {}
     }

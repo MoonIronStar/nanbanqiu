@@ -5,6 +5,7 @@
 //   ④ test_weights.json 里登记的名字都还存在（改名后登记会悄悄失效，按默认值分）
 //   ⑤ tests.yml 里 matrix 的分片列表自洽：每个列表是 1/n … n/n 完整的一组（漏一份 = 那一份的测试永远没人跑）
 //   ⑥ tests/frontend 下没登记的 .js 自动加入（run_all），已登记的不重复
+//   ⑦ --only / --grep 匹配 0 项要报错（#1022）
 import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawnSync } from 'child_process'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 500))) };
@@ -53,4 +54,10 @@ for (const l of lists) {
   const n = +l[0].split('/')[1];
   T(`tests.yml 分片列表 ${JSON.stringify(l)} 是完整的一组 1/${n}…${n}/${n}`, l.length === n && l.every((s, k) => s === `${k + 1}/${n}`), l);
 }
+// ⑦ #1022：--only / --grep 一项都配不上 → 非零退出并列出组名；配得上的照常
+for (const bad of [['--only=real_chat'], ['--grep=zz_no_such_test'], ['--only=static', '--grep=zz_no_such_test']]) {
+  const r = list(...bad);
+  T(`过滤匹配 0 项 ${bad.join(' ')} → 退出码 2，列出组名`, r.status === 2 && /匹配 0 项/.test(r.stderr) && /frontend/.test(r.stderr), { status: r.status, err: r.stderr.slice(0, 200) });
+}
+{ const r = list('--only=static'); T('过滤配得上时照常退出 0', r.status === 0 && ids(r).length > 0, r.status) }
 console.log(`\nshard: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
