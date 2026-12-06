@@ -115,6 +115,14 @@ async function swSends(n) {
       if (msg.kind === 'chat') T(tag(name + '：标已读一次'), await s.until(async () => reads(s) === 1), s.S.api);
       T(tag(name + '：关掉旧弹层并打开，不出入口'), await s.until(async () => opened(await s.at())) && !(await s.chip()) && await s.pg.evaluate(() => !document.querySelector('#sbg.show #oldLayer')), { at: await s.at(), chip: await s.chip() });
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
+    // ⑩：正开着这个会话、输入框里打了一半，又点同一会话的推送：不收弹层、草稿还在（#1067 第 1 项）
+    { const s = await open('', {}); T(tag('⑩ 前置：登录和会话读入'), await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1))); await idle();
+      await s.pg.evaluate(t => openThread(t), T1); const shown = await s.until(async () => (await s.at()).chat); T(tag('⑩ 前置：会话已打开'), shown, await s.at());
+      await s.pg.fill('#cxIn', '写到一半的草稿'); s.S.api.length = 0; await s.swMsg(N_CHAT); T(tag('⑩ 开着同一会话点推送：标已读'), await s.until(async () => reads(s) === 1), s.S.api); await idle();
+      const st = await s.pg.evaluate(() => ({ v: (document.querySelector('#cxIn') || {}).value, on: cxOn(UI.__t || CXCUR) }));
+      T(tag('⑩ 开着同一会话点推送：草稿还在、会话没被收掉'), st.v === '写到一半的草稿' && st.on, st);
+      T(tag('⑩ 开着同一会话点推送：仍标已读、不出入口'), reads(s) === 1 && !(await s.chip()), { api: s.S.api, chip: await s.chip() });
+      T(tag('⑩ 没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
     // ⑥：别的弹层开着时点入口：收起后打开，目标不能画在弹层底下、也不能只退一层
     for (const [name, url, api, chat] of [...(W ? [] : [['⑥ 弹层开着时点通知入口', '?n=9', '/api/notifications', false]]), ['⑥ 弹层开着时点消息入口', CHAT(9), msgs, true]]) {
       const S = {}, release = hold(S, api), s = await open(url, S); await s.asked(api);
