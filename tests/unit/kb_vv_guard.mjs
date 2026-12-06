@@ -11,7 +11,7 @@ const DIR = process.argv[2] || process.cwd();
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x) : '')) };
 // 键盘层：视口装配 / 时间线记录器（只读）。按名字列，不按编号段放行
 const LAYER = ['src/pwa/script/0285-视口.js', 'src/pwa/script/0286-键盘时间线.js'];
-const BASELINE = { 'src/pwa/script/0285-视口.js': { visualViewport: 1, innerHeight: 4 } };
+const BASELINE = { 'src/pwa/script/0285-视口.js': { visualViewport: 1, innerHeight: 5 } };   // K1a-1（#1080）：lift/native 实验层 shown() 多读 1 次 innerHeight 判「键盘已收」；#951 P3 删除跟随代码时一并回收
 const RULES = [['G1 visualViewport', /visualViewport/], ['G2 innerHeight', /\binnerHeight\b/], ['G3 写 --kb-inset', /(?<!var\(\s*)--kb-inset(?![\w-])/]];
 // files: { 相对路径: 文本 } → 违规列表（注释行不算；允许名单里的文件整体跳过）
 const scan = files => { const out = [];
