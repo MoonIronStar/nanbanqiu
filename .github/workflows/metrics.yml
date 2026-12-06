@@ -24,7 +24,6 @@ on:
 permissions:
   contents: read
   actions: read
-  checks: read             # 12-06（#522）：周报「影子捕获账」读测试任务的注解
   pull-requests: read
 
 jobs:
