@@ -334,7 +334,15 @@ jobs:
           title="定时完整测试（full）红了：需要有人看"
           failed=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '[.jobs[]|select(.conclusion=="failure")|.name]|join("、")' || echo "（没查到）")
           url="https://github.com/$REPO/actions/runs/$RUN_ID"
-          head=$(printf '定时测试红了（完整档或每天的快速档，main %s）。\n\n- 运行：%s\n- 红的任务：%s\n' "${SHA:0:7}" "$url" "$failed")
+          # 12-06（#522）：点名「自上次定时全绿以来」合并进 main 的人（没有上次绿的记录 → 只点最近一个提交的作者）。只读提交作者的登录名，机器人不点。
+          last=$(gh api "repos/$REPO/actions/workflows/tests.yml/runs?event=schedule&status=success&per_page=30" --jq '[.workflow_runs[].head_sha][0] // empty' 2>/dev/null || true)
+          if [ -n "$last" ] && [ "$last" != "$SHA" ]; then
+            who=$(gh api "repos/$REPO/compare/$last...$SHA" --jq '[.commits[]|.author.login // empty]|unique|map(select(test("\\[bot\\]$")|not))|.[:5]|map("@"+.)|join(" ")' 2>/dev/null || true)
+          fi
+          if [ -z "${who:-}" ]; then
+            who=$(gh api "repos/$REPO/commits/$SHA" --jq '(.author.login // empty)|select(test("\\[bot\\]$")|not)|"@"+.' 2>/dev/null || true)
+          fi
+          head=$(printf '定时测试红了（完整档或每天的快速档，main %s）。\n\n- 运行：%s\n- 红的任务：%s\n- 最近合并者（请先看是不是你的改动）：%s\n' "${SHA:0:7}" "$url" "$failed" "${who:-（没查到）}")
           rest=$(cat <<'MSG'
           - 具体哪几项测试：打开运行页，各 test (i/n) 任务的注解里有「项目名: 原因」。
 
