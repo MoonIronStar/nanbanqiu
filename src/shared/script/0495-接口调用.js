@@ -609,7 +609,7 @@ async function nbqOpenThreadFromPush(tid,w){if(!NBQ_NET||!ME||!tid)return false;
   const t=THREADS.find(t=>t.id===tid);if(!t)return false;
   await nbqLoadMsgs(t);if(!ME)return false;
   if(lateBusy(w)||UI.tab!==tab)lateChip('新消息在这儿',()=>{sbaDropLayers();openThread(tid)});   // 页签单独比（lateBusy 不把回首页算离开）；点入口：弹层 / 弹窗 / 详情全收掉
-  else{nbqPushShut();NBQ_NET.post('/api/threads/'+tid+'/read');cxDraw(tid)}
+  else{if(!cxOn(tid))nbqPushShut();NBQ_NET.post('/api/threads/'+tid+'/read');cxDraw(tid)}   // 正开着这个会话就别收弹层：打到一半的草稿会没（#1067）
   return true}
 let NBQ_PUSH_T_DONE=false;
 function nbqOpenFromPush(force,w){if(!ME||(!force&&(NBQ_PUSH_DONE||!NBQ_PUSH_N)))return;
