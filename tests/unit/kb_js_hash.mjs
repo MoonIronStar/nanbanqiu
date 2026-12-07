@@ -75,7 +75,7 @@ mut('绿：改 aria 分支（A3 档位）', 'gone=AL>=3', 'gone=AL>=2', true);
 mut('绿：改 native/lift 静默期 600ms', '},600)};', '},700)};', true);
 mut('绿：改 aria 的 --kbest 写法', "'--kbest',Math.round(innerHeight-vv.height-vv.offsetTop)+'px'", "'--kbest',Math.round(innerHeight-vv.height)+'px'", true);
 mut('绿：km 加一个模式', "m==='aria'?m:'js'", "m==='aria'||m==='zen'?m:'js'", true);
-mut('绿：改 AL 档位计算', "const AL=KBM==='aria'?3:", "const AL=KBM==='aria'?2:", true);
+mut('绿：改 AL 档位计算', "const AL=KBM==='aria'?4:", "const AL=KBM==='aria'?3:", true);
 mut('绿：js 段加注释、改空白', '  sync();\n})();', '  // 只是注释\n  sync(  );\n\n})();', true);
 // 红：改 js 段
 mut('红：js 判键盘阈值 120→130', 'base-h>120&&typing()', 'base-h>130&&typing()', false, true);
