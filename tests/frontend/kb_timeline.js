@@ -85,6 +85,17 @@ async function run(b, opts, tag) {
   const st = await E(() => ({ top: visualViewport.offsetTop, h: visualViewport.height, rec: NBQ_KBTL.log.filter(x => x.ev === 'focusout').pop().sum }));
   T('[stick] 收起后 vv.height 回到 844 但 offsetTop 仍 = 18，摘要 endVvTop = 18', st.h === 844 && st.top === 18 && st.rec.endVvTop === 18, st);
   console.log('测量：主屏+stick 失焦', JSON.stringify(st.rec));
+  // ---- [M16] 键盘自己收了：聚焦着、键盘升起过、又收了，没有 focusout（真机第四轮）。浮层要说出来，并带距聚焦毫秒数与此前最近事件；正常失焦收键盘不算 ----
+  let g = await openKbPage(b, { kind: 'tab', barH: 50 }, '?dbg'); await g.open(); await g.E(() => document.getElementById('rkQ').focus()); await g.W(800);
+  await g.E(() => { __iosKb.close() }); await g.W(400);
+  const kg = await g.E(() => { const x = NBQ_KBTL.log.filter(l => l.ev === 'kbgone').pop(), t = [...document.querySelectorAll('pre')].map(e => e.textContent).find(s => s.includes('键盘自己收了')) || ''; return { x: x && { since: x.since, act: x.act, n: x.trail.length, kinds: x.trail.map(y => y.k) }, t } });
+  T('[M16] 键盘自己收了（仍聚焦、无 focusout）：记一条 kbgone，带距聚焦毫秒数、此前最近事件，浮层说出来', kg.x && kg.x.act === 'INPUT#rkQ' && kg.x.since > 0 && kg.x.n >= 2 && kg.x.kinds.includes('focusin') && kg.x.kinds.includes('vvR') && /键盘自己收了：聚焦后\d+ms/.test(kg.t) && /此前：/.test(kg.t), kg);
+  await g.ctx.close();
+  g = await openKbPage(b, { kind: 'tab', barH: 50 }, '?dbg'); await g.open(); await g.E(() => document.getElementById('rkQ').focus()); await g.W(800);
+  await g.E(() => document.activeElement.blur()); await g.W(800);
+  const norm = await g.E(() => NBQ_KBTL.log.filter(l => l.ev === 'kbgone').length);
+  T('[M16] 正常失焦收键盘（有 focusout）不记 kbgone', norm === 0, norm);
+  await g.ctx.close();
   T('页面没有报错', r.errs.length === 0, r.errs);
   await r.ctx.close(); await b.close();
   console.log(`kb_timeline: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
