@@ -7,6 +7,8 @@
 // 累加档（Issue #1090）：另认一种 kv=m=>/^<模式>[<字符类>]$/.test(m||'')?m:km(m)，字符类只许单字符与 a-b 区间，枚举出全部档位；
 //   <模式> 必须是已登记模式，档位必须与该条目的 levels 逐个一致（多一档 / 少一档都红），KBM==='<档位>' 直接比较也按 levels 核对；
 //   累加档不占 max 名额。别的正则写法（\d+、量词、分组等）= 看不懂 = 红。
+// 档位正则（Issue #1090 交接）：kv 以外的正则里，紧跟 ^ / | / ( 写的 <模式>[<字符类>]（如 AL 的 /^aria[1-4]$/、catch 兜底的 (…|aria[1-4]?)），
+//   <模式> 有 levels 时字符类展开必须与 levels 逐个一致：某处漏认一档（如没认 aria4）= 红；字符类看不懂也红。
 // 到期判断用当天日期；环境变量 NBQ_TODAY=YYYY-MM-DD 可在本机预演。
 import fs from 'fs'; import path from 'path';
 const DIR = process.argv[2] || process.cwd();
@@ -25,7 +27,7 @@ const expand = cls => { const out = [];
 // → { defs: km 定义个数, bad: 看不懂的定义, modes: 代码里出现过的非默认模式名（含 KBM 直接比较的档位）,
 //     kvDefs: kv 定义个数, levels: { 模式: [档位…] } }
 export function parse(texts) {
-  const modes = new Set(), bad = [], levels = {}; let defs = 0, kvDefs = 0;
+  const modes = new Set(), bad = [], levels = {}, refs = []; let defs = 0, kvDefs = 0;
   const Q = `['"]([\\w-]+)['"]`;
   for (const raw of texts) { const t = blank(raw);
     for (const m of t.matchAll(/\bkm\s*=\s*\(?\s*m\s*\)?\s*=>\s*([^;]*);/g)) { defs++;
@@ -37,9 +39,10 @@ export function parse(texts) {
       const body = m[1].replace(/\s+/g, ''), k = body.match(/^\/\^([A-Za-z][\w-]*)\[([^\]]+)\]\$\/\.test\(m(?:\|\|(?:''|""))?\)\?m:km\(m\)$/), xs = k && expand(k[2]);
       if (!xs) { bad.push('kv ' + body.slice(0, 160)); continue }
       levels[k[1]] = [...new Set([...(levels[k[1]] || []), ...xs.map(x => k[1] + x)])].sort() }
-    for (const m of t.matchAll(new RegExp(`\\bKBM\\s*[!=]==?\\s*${Q}`, 'g'))) modes.add(m[1]) }
+    for (const m of t.matchAll(new RegExp(`\\bKBM\\s*[!=]==?\\s*${Q}`, 'g'))) modes.add(m[1]);
+    for (const m of t.matchAll(/(?<=[\^|(])([A-Za-z][\w-]*)\[([^\]]+)\]/g)) { const xs = expand(m[2]); refs.push({ mode: m[1], src: m[0], levels: xs && xs.map(x => m[1] + x).sort() }) } }
   modes.delete('js');
-  return { defs, bad, modes: [...modes].sort(), kvDefs, levels } }
+  return { defs, bad, modes: [...modes].sort(), kvDefs, levels, refs } }
 // → 问题列表（空 = 通过）
 export function check(found, reg, today) {
   const out = [], names = reg.modes.map(x => x.name), lv = found.levels || {};
@@ -57,6 +60,9 @@ export function check(found, reg, today) {
     if (!Array.isArray(d) || !d.length || d.some(x => typeof x !== 'string')) { out.push(`M1 ${b} 的 levels 应当是非空字符串数组`); continue }
     if (new Set(d).size !== d.length) out.push(`M1 ${b} 的 levels 有重名`);
     for (const x of d) if (!(lv[b] || []).includes(x)) out.push(`M1 ${b} 登记了累加档 ${x}，代码 kv 里没有：从 levels 删掉`) }
+  for (const r of found.refs || []) { const d = declared[r.mode]; if (!Array.isArray(d)) continue;
+    if (!r.levels) { out.push(`M1 档位正则 ${r.src} 的字符类看不懂（只许单字符与 a-b 区间）`); continue }
+    if (r.levels.join() !== [...d].sort().join()) out.push(`M1 档位正则 ${r.src} 认的是 ${r.levels.join('|')}，与 ${r.mode} 条目的 levels ${d.join('|')} 不一致（漏档或多档）`) }
   if (new Set(names).size !== names.length) out.push('M1 登记表里有重名');
   if (!(reg.max <= 3)) out.push('M2 max 不能超过 3（ADR 0026）');
   if (names.length > reg.max) out.push(`M2 非默认模式 ${names.length} 个，超过上限 ${reg.max}`);
@@ -104,6 +110,11 @@ T('自测 绿：KBM 直接比较已登记的档', run([code, kv3, "if(KBM==='a2'
 T('自测 红：KBM 直接比较没登记的档', run([code, kv3, "if(KBM==='a4')go()"], okL).some(s => s.includes('a4 没登记')));
 T('自测 绿：累加档不占 max 名额', run([code, kv3], { ...okL, max: 1 }).length === 0);
 T('自测 红：levels 不是数组', run([code, kv3], { max: 3, modes: [{ ...ok.modes[0], levels: 'a1' }] }).some(s => s.includes('非空字符串数组')));
+T('自测 绿：档位正则与 levels 一致', run([code, kv3, "const AL=/^a[1-3]$/.test(KBM)?1:0;const q=s.match(/(a|a[123]?)/);"], okL).length === 0);
+T('自测 红：档位正则漏一档', run([code, kv3, "const AL=/^a[12]$/.test(KBM)?1:0;"], okL).some(s => s.includes('a[12]') && s.includes('不一致')));
+T('自测 红：兜底正则多一档', run([code, kv3, "const q=s.match(/(x|a[1-4]?)/);"], okL).some(s => s.includes('a[1-4]') && s.includes('不一致')));
+T('自测 红：档位正则字符类看不懂', run([code, kv3, "const AL=/^a[^0]$/.test(KBM);"], okL).some(s => s.includes('字符类看不懂')));
+T('自测 绿：没登记 levels 的名字不管', run([code, "const z=/^q[12]$/.test(x);x=y[i];"]).length === 0);
 T('自测 绿：注释里的模式不算', run([code, "// KBM==='zz'\n/* km=m=>m==='q'?m:'js'; */"]).length === 0);
 
 // ---- 真源码 ----
@@ -121,7 +132,13 @@ const mutKv = (name, cls, expectOk) => { const n = [...s0.matchAll(KV)].length;
 if (aria && Array.isArray(aria.levels)) {
   mutKv('绿：kv 照 levels 逐个列出', aria.levels.map(x => x.slice(4)).join(''), true);
   mutKv('红：kv 多一档（未登记）', aria.levels.map(x => x.slice(4)).join('') + '9', false);
-  mutKv('红：kv 换成 \\d', '\\d', false) }
+  mutKv('红：kv 换成 \\d', '\\d', false);
+  // kv 以外的档位正则（AL、catch 兜底）：逐处删掉最后一档都要红；至少要有 2 处，免得正则改写后空转成绿
+  const RX = /(?<=[\^|(])aria\[([^\]]+)\]/g, at = [...s0.matchAll(RX)].map(m => m.index).filter(i => !/\bkv\s*=\s*m\s*=>\s*\/$/.test(s0.slice(Math.max(0, i - 20), i - 1)));
+  T('自测 真源码：kv 以外的 aria 档位正则至少 2 处（AL、catch 兜底）', at.length >= 2, { n: at.length });
+  const drop = aria.levels.map(x => x.slice(4)).slice(0, -1).join('');
+  for (const i of at) { const j = s0.indexOf(']', i), p = check(parse([...others, s0.slice(0, i) + 'aria[' + drop + s0.slice(j)]), reg, today);
+    T(`自测 真源码 红：第 ${s0.slice(0, i).split('\n').length} 行档位正则少认一档`, p.some(s => s.includes('不一致')), p) } }
 const problems = check(parse(texts), reg, today);
 T('键盘模式与登记表一致、数量与期限在预算内', problems.length === 0, problems);
 for (const x of reg.modes) { const d = Math.round((Date.parse(x.deleteBy) - Date.parse(today)) / 864e5); if (d >= 0 && d <= 21) console.log(`提醒：键盘模式 ${x.name} 还有 ${d} 天到删除期限 ${x.deleteBy}（到期这条守卫会红）`) }
