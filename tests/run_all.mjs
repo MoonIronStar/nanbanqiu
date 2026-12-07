@@ -18,7 +18,7 @@
  *   NBQ_FAILED_FILE  失败名单的位置（默认 tests/reports/failed.json；单元测试用）
  *   NBQ_DIR        被测文件所在目录（默认 tests 的上一级）
  *   NBQ_CACHE      依赖缓存目录（默认 ~/.cache/nbq-tests），数据库测试的 PGlite 装在这里
- *   NBQ_CHROMIUM   Chromium 路径（默认 /opt/pw-browsers/chromium，不存在就用 Playwright 自带的）
+ *   NBQ_CHROMIUM   Chromium 路径（默认 /opt/pw-browsers/chromium，再找 Mac 系统 Chrome，都没有用 Playwright 自带的）
  * 退出码：0 = 全部通过；1 = 有失败；2 = 环境不满足（会说明缺什么、怎么装）
  * 报告：tests/reports/<时间>/summary.md、results.json、logs/<测试>.log
  * ===================================================================== */
@@ -45,6 +45,8 @@ const GREP = args.grep ? String(args.grep).split(',').filter(Boolean) : null, FA
 const STAMP = new Date().toLocaleString('sv-SE', { timeZone: 'Australia/Melbourne' }).replace(' ', '_').replace(/:/g, '-');   // 墨尔本时间
 const OUT = path.join(HERE, 'reports', STAMP), LOGS = path.join(OUT, 'logs'), WORK = path.join(os.tmpdir(), 'nbq-work-' + STAMP);
 const PRELOAD = path.join(HERE, 'lib', 'preload.js');
+// 没设 NBQ_CHROMIUM 时在这里定一次、传给所有子进程（preload 和不走 preload 的 e2e 一致）；Mac 上没有它 → 浏览器测试 0 秒全红（复盘 2026-W49）
+if (!process.env.NBQ_CHROMIUM) { const c = ['/opt/pw-browsers/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => fs.existsSync(p)); if (c) process.env.NBQ_CHROMIUM = c }
 const SPEC = path.join(HERE, 'spec', 'events_spec.md');
 // ---------- 生成文件（ADR 0011）：三个页面 HTML 和 _bundle.sql 不入库，入口先按 src / 迁移现生成（本地、CI 一致；单个测试直接 node 跑之前也要先生成一次）----------
 if (!args.list) for (const s of ['build.mjs', 'migrate_bundle.mjs']) {
