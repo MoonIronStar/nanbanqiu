@@ -15,6 +15,13 @@
    "graduate": "不是现行排期的默认候选；只有 R2a / R2b 真机矩阵全过且所有者在 K6 拍板选它才转默认",
    "remove": "K7：删 0285 里的 lift 分支与 .kbl 样式，同时删本条",
    "deleteBy": "2027-02-28"
+  },
+  {
+   "name": "aria",
+   "created": "2026-12-07",
+   "graduate": "ADR 0026 唯一的新实现候选；档位 ?kbmode=aria1|aria2|aria3 是同一模式的累加步骤（aria = aria3），不另占名额。K6：K1–K5 合并、真机矩阵全过、所有者拍板后转默认",
+   "remove": "K6 未选它则删 0285 里的 aria 分支（AL / kv）与 kb_aria 测试，同时删本条；选它则转默认后删本条",
+   "deleteBy": "2027-02-28"
   }
  ]
 }

@@ -51,12 +51,12 @@ async function run(b, opts, tag) {
   T('[noblur] 元素被移除、无 focusout，替身仍能收键盘（vv 回到 844、偏移归零）', gone.h === 844 && gone.top === 0, gone);
   T('[noblur] 替身收键盘本身不派发任何 focusin / focusout', await E(() => window.__fev) === 0);
   await r.ctx.close();
-  {   // 请求 aria 但本构建没有该模式：静默回落 js——浮层必须点明（12-02 13:17 两臂同代码的教训）
-    const q = await openKbPage(b, { kind: 'tab' }, '?dbg&kbmode=aria'); await q.open();
+  {   // 请求本构建没有的模式（aria9；aria/aria1–3 自 K1a-2 #1081 起已存在）：静默回落 js——浮层必须点明（12-02 13:17 两臂同代码的教训）
+    const q = await openKbPage(b, { kind: 'tab' }, '?dbg&kbmode=aria9'); await q.open();
     const l = await q.E(() => [...document.querySelectorAll('pre')].map(x => x.textContent).find(t => t.includes('键盘时间线') || t.includes('请求')).split('\n')[0]);
     const rec = await q.E(() => { document.getElementById('rkQ').focus(); return 1 }); await q.W(2300);
     const rr = await q.E(() => { const x = NBQ_KBTL.log.filter(l => l.ev === 'focusin').pop(); return x && { req: x.req, mode: x.mode } });
-    T('[K2a] ?kbmode=aria 在没有 aria 的构建上：浮层写「请求 aria → 实际 js ⚠回落」，记录头 req=aria / mode=js', /^请求 aria → 实际 js\s+⚠回落/.test(l) && rr && rr.req === 'aria' && rr.mode === 'js', [l, rr]);
+    T('[K2a] ?kbmode=aria9（本构建没有）：浮层写「请求 aria9 → 实际 js ⚠回落」，记录头 req=aria9 / mode=js', /^请求 aria9 → 实际 js\s+⚠回落/.test(l) && rr && rr.req === 'aria9' && rr.mode === 'js', [l, rr]);
     await q.ctx.close();
   }
   // ---- 标签页：先聚焦、再失焦（走 focusout），测收起侧；并记基线 ----
