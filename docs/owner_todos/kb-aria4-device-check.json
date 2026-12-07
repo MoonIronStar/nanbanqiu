@@ -1,0 +1,1 @@
+{"id":"kb-aria4-device-check","title":"真机看键盘 aria4（iPhone，Safari 标签页开正式站 https://www.nanbanqiu.app/melbourne/?dbg&kbmode=aria4，浮层第一行应是「请求 aria4 → 实际 aria4」无 ⚠回落；看完用 ?kbmode=js 换回，实验模式会记在手机上）：发起球局 → 点备注框打字 → 点空白收键盘，页面不跳、输入框不掉到屏外；发起球局 / 约 TA 里「其他场地」搜索选一个球场后收键盘，选中的球场芯片自动露出在可视区。看过后在对话里说一声（好 / 哪里跳），AI 记回执并回 Issue #951","blocks":"#1088 aria4（K1a-3）真机确认 → #951 后续切默认","who":"owner"}
