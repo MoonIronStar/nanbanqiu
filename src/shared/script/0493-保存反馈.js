@@ -5,7 +5,7 @@
  * now:true（只和 done:null 一起用）：成功后马上有结果页 / 提示条的写入，成功当刻收、不凑 600ms、不淡出。
  * 同时只显示一个（取最后开始的），全部结束才收。按钮上不写字：这里只管胶囊。关着开关（NBQ_PEND_ON）= 全部不显示。 */
 // 公共动词表：页面和接口层只引用这里，不各自写「xx中…」（N2b，Issue #951）
-const NBQ_PEND_V={apply:'发送中…',join:'加入中…',leave:'退出中…',cancel:'取消中…',publish:'发布中…'};
+const NBQ_PEND_V={apply:'发送中…',join:'加入中…',leave:'退出中…',cancel:'取消中…',publish:'发布中…',save:'保存中…',del:'删除中…'};
 const NBQ_PEND_T={show:250,min:600,slow:4000,ok:900,fade:200};
 const nbqPend=(()=>{
   const T=NBQ_PEND_T,act=[],SLOW='网络有点慢，还在保存…';
