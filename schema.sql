@@ -1,4 +1,4 @@
--- ==============================================================
+-- =====================================================================
 --  南伴球 Southern Companion · 数据库设计 v4（v3 精简版 + 屏蔽 / 游戏化）
 --  PostgreSQL 15+ / Supabase + PostGIS
 --  v3 变化（按“非必要不添加”原则）：
@@ -9026,7 +9026,7 @@ begin
   return nbq_job_log('anonymize_deleted', n, t0);
 end $$;
 insert into schema_migrations(version) values ('20261208_growth_logs') on conflict do nothing;
-=======
+
 -- 场边帖子取消 24 小时时效（2026-12-08 所有者定）：只对「发帖时界面已经说明长期公开」的帖子生效。
 --   forever = 新版前台发帖时带 forever:true。老帖与旧版页面（仍写「公开 24 小时」）发的帖保持 false，按原承诺到期（所有者定：只对新帖生效）。
 --   public_hours 从此只管 forever = false 的帖子。回退：把 sb_post_public 换回 20261208 之前的定义（数据不用动）。
