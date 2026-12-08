@@ -131,8 +131,9 @@ const SB_POST_COLS = `p.id, p.user_id, p.city, p.body, p.topic_id, p.floor, p.ve
     coalesce(p.user_id = nbq_uid(), false) as mine,
     exists (select 1 from sb_balls b where b.post_id = p.id and b.user_id = nbq_uid()) as my_ball`;
 export const SB_FEED_SQL = `select ${SB_POST_COLS}, ${SB_CUR} as cur from sb_posts p
-   where p.city = $1 and p.status = 'visible' and p.deleted_at is null and p.publish_at <= now() and p.publish_at > now() - interval '48 hours'   -- 上限 48 小时 = public_hours 的最大值；让部分索引能用、帖子少时也不扫旧帖
-     and sb_post_public(p.id, nbq_uid()) and ($2::text is null or p.topic_id = $2)
+   where p.city = $1 and p.status = 'visible' and p.deleted_at is null and p.publish_at <= now()
+     and (p.forever or p.publish_at > now() - interval '48 hours')   -- 先缩范围，别逐行判权限扫全部历史；能不能看仍由 sb_post_public 判
+     and sb_post_public(p.id, nbq_uid()) and ($2::text is null or p.topic_id = $2) and ($6::uuid is null or p.venue_id = $6::uuid)
      and ($3::timestamptz is null or (p.publish_at, p.id) < ($3::timestamptz, $4::uuid))
    order by p.publish_at desc, p.id desc limit $5`;
 export const SB_MINE_SQL = `select ${SB_POST_COLS}, p.status, sb_post_public(p.id, nbq_uid()) as public, ${SB_CUR} as cur from sb_posts p
@@ -484,6 +485,16 @@ const ROUTES = {
     const list = r.map(x => x.brand_id != null ? { brand_id: x.brand_id, series_id: x.series_id ?? null, other_text: x.other_text ?? null, other_brand_text: x.other_brand_text ?? null, nickname: x.nickname ?? null }
       : UUID.test(str(x.catalog_id) || '') ? { catalog_id: x.catalog_id, nickname: x.nickname ?? null } : { brand: x.brand ?? null, series: x.series, nickname: x.nickname ?? null });   // 选自产品库只转 id；自由文字只转品牌 + 系列
     return { rackets: (await one(q, 'select api_set_rackets($1::jsonb) as v', [JSON.stringify(list)])).v } }),
+  // 我的网球手帐（#992，ADR 0025 D2）：读一次拉全量；写只走 api_growth_*（校验 / 限额 / 球局归属 / 笔记按 id 合并都在库里，detail 指出哪项）
+  'GET /api/growth': (req, d, p) => act(req, d, p, async q => (await one(q, 'select api_growth_get() as v')).v, { body: false }),
+  'POST /api/growth': (req, d, p) => act(req, d, p, async (q, b) => ({ log: (await one(q, 'select api_growth_save($1::jsonb) as v', [JSON.stringify(b)])).v }), { idem: 'POST /api/growth' }),
+  'DELETE /api/growth/:id': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_growth_del($1)', [x.id]); return { ok: true } }, { ids: ['id'], body: false }),
+  'POST /api/growth/insight': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (!UUID.test(str(b.note_id) || '') || typeof b.body !== 'string' || b.body.length > 2000) throw bad();
+    return { insights: (await one(q, 'select api_growth_insight($1, $2) as v', [b.note_id, b.body])).v } }, { idem: 'POST /api/growth/insight' }),
+  'POST /api/growth/ask-later': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (!UUID.test(str(b.note_id) || '')) throw bad();
+    return { asked_on: (await one(q, 'select api_growth_ask_later($1)::text as v', [b.note_id])).v } }),
   // 我的 UTR（#101）：正式 / 自评；写入只走 api_set_utr（校验、频率、历史都在库里），PATCH /api/me 不再放行 utr
   'GET /api/me/utr': (req, d, p) => act(req, d, p, async q => ({ utr: (await one(q, 'select api_my_utr() as v')).v }), { body: false }),
   'PUT /api/me/utr': (req, d, p) => act(req, d, p, async (q, b) => {
@@ -541,11 +552,12 @@ const ROUTES = {
     const ids = b.post_ids; if (!Array.isArray(ids) || ids.length > 50 || !ids.every(v => UUID.test(str(v) || ''))) throw Object.assign(new Error('invalid'), { code: 'P0001', detail: 'posts' });
     return { counted: (await one(q, 'select api_sb_view($1::uuid[], $2) as n', [ids, str(b.device)])).n } }, { anon: true }),
   'POST /api/sideline/posts/:id/share': (req, d, p) => act(req, d, p, async (q, b, x) => ({ counted: (await one(q, 'select api_sb_share($1, $2) as n', [x.id, str(b.device)])).n }), { ids: ['id'], anon: true }),
-  // 场边读（PR-A）：动态流 = 本城 24 小时内公开的、倒序、游标分页；没登录也能看（屏蔽 / 不感兴趣只对登录的人生效）
+  // 场边读（PR-A）：动态流 = 本城现在公开的（可按话题 / 球场筛）、倒序、游标分页；没登录也能看（屏蔽 / 不感兴趣只对登录的人生效）
   'GET /api/sideline/feed': (req, d, p) => act(req, d, p, async q => {
-    const { u, lim, ts, id } = sbPage(req), city = u.get('city') ?? 'melb', topic = u.get('topic');
+    const { u, lim, ts, id } = sbPage(req), city = u.get('city') ?? 'melb', topic = u.get('topic'), venue = u.get('venue');
+    if (venue !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(venue)) throw bad();
     if (!/^[a-z]{2,12}$/.test(city) || (topic !== null && !/^[a-z][a-z0-9_]{1,39}$/.test(topic))) throw bad();
-    const n = lim ?? 20; return sbPosts(q, d, (await q(SB_FEED_SQL, [city, topic, ts, id, n + 1])).rows, n) }, { body: false, anon: true }),
+    const n = lim ?? 20; return sbPosts(q, d, (await q(SB_FEED_SQL, [city, topic, ts, id, n + 1, venue])).rows, n) }, { body: false, anon: true }),
   // 我发过的（含已过 24 小时、只剩自己能看的；已删除的没有）：删除与回看用
   'GET /api/sideline/mine': (req, d, p) => act(req, d, p, async q => {
     const { lim, ts, id } = sbPage(req), n = lim ?? 30; return sbPosts(q, d, (await q(SB_MINE_SQL, [ts, id, n + 1])).rows, n) }, { body: false }),

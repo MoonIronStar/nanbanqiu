@@ -21,6 +21,7 @@
 | 官网二维码、海报落款样式（「邀球角标」等） | `marketing/qr/README.md` | 共同所有者 |
 | 以后再做 / 待人定 | GitHub Issues | 所有人 |
 | 每周复盘做法与改进台账 | `.claude/skills/collaborator-pitfalls/每周复盘.md`、`docs/历史/复盘/` | 共同所有者 |
+| 前端与整页原型迭代（全流程、对标、工具） | `docs/前端开发与多版本迭代最佳实践.md`、技能 `nanbanqiu-motion-delight/页面原型迭代.md`、`tools/proto/README.md` | 共同所有者 |
 | 省 token、效率工程 | `docs/效率工程.md` | 共同所有者 |
 | 理想测试流水线、小团队工程文化（参考） | `docs/参考_理想测试流水线与小团队工程文化.md` | 共同所有者 |
 | 出过什么问题、怎么拦住的 | `逃逸缺陷.md` | 发现人写；同类二次发生即升级 |

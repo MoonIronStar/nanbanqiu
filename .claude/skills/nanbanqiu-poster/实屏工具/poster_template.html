@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8">
+<!-- 模板：来自手帐海报 v7（所有者选定主推·象牙白）。实屏放 screens/，改 P 表即可；?v=b 深绿底，?v=d 竖排左文右机。 --><!-- v7（12-08）：按 v60「我的网球手帐」重拍实屏；文案去说教、去比较；?p=1..5 -->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1440px;overflow:hidden}
+body{position:relative;font-family:"PingFang SC",sans-serif;-webkit-font-smoothing:antialiased;color:#0E3B2B;
+ background:radial-gradient(70% 46% at 50% 30%,#FDFCF8 0,#F5F2EA 62%,#ECE8DD 100%)}
+body:before{content:"";position:absolute;inset:0;opacity:.045;mix-blend-mode:multiply;pointer-events:none;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+/* 标签：细线胶囊，不再是实心块 */
+.new{position:absolute;left:50%;top:100px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;height:44px;padding:0 24px 0 20px;border-radius:22px;
+ box-shadow:inset 0 0 0 1.5px rgba(14,59,43,.22);font-size:20px;letter-spacing:6px;font-weight:500;white-space:nowrap;color:#0E5139}
+.new i{width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#EFFA94,#C6EA3D 65%);box-shadow:0 0 0 3px rgba(198,234,61,.22)}
+.new em{width:1px;height:14px;background:rgba(14,59,43,.25)}
+
+h1{position:absolute;left:0;right:0;top:186px;text-align:center;font-family:"Songti SC",serif;font-weight:700;font-size:68px;line-height:1.4;letter-spacing:6px;color:#0E3B2B}
+h1 .b{display:inline-block;width:.26em;height:.26em;margin-left:.02em;border-radius:50%;vertical-align:.02em;
+ background:radial-gradient(circle at 34% 30%,#F3FB9F 0,#DDF35A 40%,#B5D333 100%);box-shadow:0 .04em .07em rgba(14,59,43,.22)}
+.sub{position:absolute;left:0;right:0;top:396px;text-align:center;font-size:24px;letter-spacing:5px;color:#76807A}
+
+/* 手机：细边、灵动岛、状态栏 */
+.phone{position:absolute;left:50%;top:478px;width:544px;height:1180px;transform:translateX(-50%);border-radius:84px;padding:14px;
+ background:#0E1110;box-shadow:0 0 0 2.5px #B9BDB7,0 0 0 4px #7E847F,0 70px 110px -50px rgba(14,59,43,.55),0 30px 50px -30px rgba(0,0,0,.3)}
+.scr{position:relative;border-radius:70px;overflow:hidden;height:100%;background:var(--sb)}
+.sb{height:60px;display:flex;align-items:center;justify-content:space-between;padding:6px 44px 0 52px;color:var(--sc);font:600 21px -apple-system,"SF Pro Text",sans-serif;background:var(--sb)}
+.sb svg{height:15px;fill:currentColor;margin-left:7px}
+.island{position:absolute;left:50%;top:16px;width:136px;height:38px;margin-left:-68px;border-radius:19px;background:#000;z-index:2}
+.phone img{display:block;width:100%;position:relative;z-index:0}.sb{position:relative;z-index:1}
+
+.ft{position:absolute;left:0;bottom:0;width:1080px;height:200px}
+
+/* v=b 深绿底 */
+body.b{background:radial-gradient(80% 55% at 50% 32%,#17684B 0,#0F5139 60%,#0B4330 100%);color:#F4F0E4}
+body.b:before{mix-blend-mode:overlay;opacity:.08}
+body.b .new{color:#F4F0E4;box-shadow:inset 0 0 0 1.5px rgba(244,240,228,.3)}body.b .new em{background:rgba(244,240,228,.35)}
+body.b h1{color:#F6F2E6}body.b .sub{color:rgba(244,240,228,.62)}
+body.b .phone{box-shadow:0 0 0 2.5px #8E958F,0 0 0 4px #4F5751,0 70px 110px -40px rgba(0,0,0,.55)}
+body.b .ft path:first-child{fill:#F4F0E4}body.b .ft path:nth-child(2){stroke:#0E5139;stroke-opacity:.12}
+body.b .ft text{fill:#0E5139}body.b .ft circle[stroke]{stroke:#F4F0E4}
+/* v=c 左文右机 */
+body.c .new{left:96px;transform:none;top:120px}
+body.c h1{left:96px;right:auto;top:214px;text-align:left;font-size:64px;line-height:1.5;letter-spacing:5px}
+body.c .sub{left:98px;right:auto;top:486px;text-align:left;font-size:22px;letter-spacing:3px;width:460px;line-height:1.7}
+body.c .no{display:block}
+.no{display:none;position:absolute;left:90px;bottom:236px;font:italic 400 150px Baskerville,serif;color:rgba(14,59,43,.13);letter-spacing:2px}
+body.c .phone{left:auto;right:-150px;top:150px;transform:rotate(-4deg);transform-origin:50% 0}
+body.c .rule{position:absolute;left:100px;top:452px;width:64px;height:2px;background:#C6EA3D}
+
+/* v=d 竖排左文 + 右侧整机 */
+body.d .new{left:96px;transform:none;top:120px}
+body.d h1{left:auto;right:auto;left:100px;top:226px;writing-mode:vertical-rl;text-align:left;font-size:66px;line-height:1.55;letter-spacing:14px;height:auto}
+body.d h1 .b{margin:.1em 0 0;vertical-align:0}
+body.d .sub{left:auto;right:auto;left:98px;top:auto;bottom:300px;width:auto;writing-mode:horizontal-tb;text-align:left;font-size:20px;letter-spacing:3px;color:#8A928D}
+body.d .rule{position:absolute;left:100px;bottom:356px;width:40px;height:2px;background:#C6EA3D}
+body.d .rule,body.d .sub{display:none}
+body.d .no{display:block;left:100px;bottom:262px;font:400 22px Baskerville,serif;font-style:normal;letter-spacing:6px;color:#8A928D}
+body.d h1 .s2{display:block;margin-block-start:40px;font:400 21px/1.6 'PingFang SC',sans-serif;letter-spacing:8px;color:#8A928D}
+body.d .phone{left:auto;right:96px;top:226px;width:540px;height:1180px;transform:none;
+ box-shadow:0 0 0 2.5px #B9BDB7,0 0 0 4px #7E847F,0 70px 110px -50px rgba(14,59,43,.5),0 30px 50px -30px rgba(0,0,0,.3)}
+</style></head><body>
+<div class="new"><i></i>新上线<em></em>网球手帐</div>
+<h1 id="t"></h1>
+<div class="sub" id="sub"></div><div class="rule"></div><div class="no" id="no"></div>
+<div class="phone"><div class="scr"><div class="island"></div>
+ <div class="sb"><span>9:41</span><span><svg viewBox="0 0 34 20"><rect x="0" y="13" width="6" height="7" rx="1.5"/><rect x="9" y="9" width="6" height="11" rx="1.5"/><rect x="18" y="5" width="6" height="15" rx="1.5"/><rect x="27" y="1" width="6" height="19" rx="1.5"/></svg><svg viewBox="0 0 28 20"><path d="M14 4c4 0 7.6 1.5 10.3 4l2-2.1C23 2.8 18.7 1 14 1S5 2.8 1.7 5.9l2 2.1C6.4 5.5 10 4 14 4zm0 6c2.3 0 4.4.9 6 2.3l2.1-2.1C20 8.2 17.1 7 14 7s-6 1.2-8.1 3.2L8 12.3C9.6 10.9 11.7 10 14 10zm0 6l3-3c-.8-.7-1.9-1-3-1s-2.2.3-3 1l3 3z"/></svg><svg viewBox="0 0 44 20"><rect x="1" y="1.5" width="37" height="17" rx="5" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.6"/><rect x="4" y="4.5" width="27" height="11" rx="2.6"/><rect x="40" y="7" width="2.6" height="6" rx="1.2" fill-opacity=".45"/></svg></span></div>
+ <img id="img"></div></div>
+<svg class="ft" viewBox="0 0 1080 200">
+ <path d="M0 78 Q540 4 1080 78 L1080 200 L0 200 Z" fill="#0E5139"/>
+ <path d="M0 78 Q540 4 1080 78" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1.5"/>
+ <g transform="translate(540 120)">
+  <g transform="translate(0 -36)"><circle cx="-14" cy="-4" r="11" fill="#C6EA3D"/><circle cx="6" cy="8" r="7" fill="#C6EA3D" stroke="#0E5139" stroke-width="2.5"/></g>
+  <text y="22" text-anchor="middle" fill="#fff" font-family="PingFang SC" font-weight="600" font-size="36" letter-spacing="14">南伴球</text>
+  <text y="50" text-anchor="middle" fill="#fff" fill-opacity=".5" font-family="Baskerville" font-size="14" letter-spacing="5">WWW.NANBANQIU.APP</text>
+ </g>
+</svg>
+<script>
+// [截图, 上移(pt), 状态栏底色, 状态栏字色, 标题, 副标题]
+const P={
+ 1:['sc_1_home.png',0,'#165E44','#fff','每一场球，<br>都算数','来南伴球，记录你的网球生活'],
+ 2:['sc_2_pen.png',0,'#F2F4F2','#111','球场上的手感，<br>趁热写下来',''],
+ 3:['sc_3b_radar.png',0,'#F2F4F2','#111','写着写着，<br>正手就稳了',''],
+ 4:['sc_4_trail.png',0,'#F2F4F2','#111','和谁打的，在哪打的，<br>手帐都记得',''],
+ 5:['sc_5_rv3.png',170,'#FBEDE3','#4A2208','一年的球，<br>攒成一本手帐',''],
+ 6:['sc_5_rv4.png',150,'#F7F8F5','#111','这一年写下的，<br>都还在',''],
+ 7:['sc_5_rv2.png',180,'#C6EA3D','#17260A','一年下来，<br>最常去的还是这里',''],
+};
+const q=new URLSearchParams(location.search);document.body.className=q.get('v')||'';const [src,off,sb,sc,t,sub]=P[+(q.get('p')||1)];
+document.documentElement.style.setProperty('--sb',sb);document.documentElement.style.setProperty('--sc',sc);
+const im=document.getElementById('img');im.src='screens/'+src;im.style.marginTop=-(off*516/390)+'px';
+document.getElementById('t').innerHTML=t+'<span class="b"></span>';document.getElementById('sub').textContent=sub;if(document.body.className==='d'&&sub)document.getElementById('t').insertAdjacentHTML('beforeend','<span class="s2">'+sub+'</span>');document.getElementById('no').textContent=String(Math.min(+(q.get('p')||1),5)).padStart(2,'0')+(document.body.className==='d'?'  /  05':'');if(document.body.className==='d')document.getElementById('t').innerHTML=document.getElementById('t').innerHTML.replace('，在','，<br>在');
+</script>
+</body></html>
