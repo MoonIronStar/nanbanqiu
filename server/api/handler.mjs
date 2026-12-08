@@ -131,8 +131,9 @@ const SB_POST_COLS = `p.id, p.user_id, p.city, p.body, p.topic_id, p.floor, p.ve
     coalesce(p.user_id = nbq_uid(), false) as mine,
     exists (select 1 from sb_balls b where b.post_id = p.id and b.user_id = nbq_uid()) as my_ball`;
 export const SB_FEED_SQL = `select ${SB_POST_COLS}, ${SB_CUR} as cur from sb_posts p
-   where p.city = $1 and p.status = 'visible' and p.deleted_at is null and p.publish_at <= now() and p.publish_at > now() - interval '48 hours'   -- 上限 48 小时 = public_hours 的最大值；让部分索引能用、帖子少时也不扫旧帖
-     and sb_post_public(p.id, nbq_uid()) and ($2::text is null or p.topic_id = $2)
+   where p.city = $1 and p.status = 'visible' and p.deleted_at is null and p.publish_at <= now()
+     and (p.forever or p.publish_at > now() - interval '48 hours')   -- 先缩范围，别逐行判权限扫全部历史；能不能看仍由 sb_post_public 判
+     and sb_post_public(p.id, nbq_uid()) and ($2::text is null or p.topic_id = $2) and ($6::uuid is null or p.venue_id = $6::uuid)
      and ($3::timestamptz is null or (p.publish_at, p.id) < ($3::timestamptz, $4::uuid))
    order by p.publish_at desc, p.id desc limit $5`;
 export const SB_MINE_SQL = `select ${SB_POST_COLS}, p.status, sb_post_public(p.id, nbq_uid()) as public, ${SB_CUR} as cur from sb_posts p
@@ -551,11 +552,12 @@ const ROUTES = {
     const ids = b.post_ids; if (!Array.isArray(ids) || ids.length > 50 || !ids.every(v => UUID.test(str(v) || ''))) throw Object.assign(new Error('invalid'), { code: 'P0001', detail: 'posts' });
     return { counted: (await one(q, 'select api_sb_view($1::uuid[], $2) as n', [ids, str(b.device)])).n } }, { anon: true }),
   'POST /api/sideline/posts/:id/share': (req, d, p) => act(req, d, p, async (q, b, x) => ({ counted: (await one(q, 'select api_sb_share($1, $2) as n', [x.id, str(b.device)])).n }), { ids: ['id'], anon: true }),
-  // 场边读（PR-A）：动态流 = 本城 24 小时内公开的、倒序、游标分页；没登录也能看（屏蔽 / 不感兴趣只对登录的人生效）
+  // 场边读（PR-A）：动态流 = 本城现在公开的（可按话题 / 球场筛）、倒序、游标分页；没登录也能看（屏蔽 / 不感兴趣只对登录的人生效）
   'GET /api/sideline/feed': (req, d, p) => act(req, d, p, async q => {
-    const { u, lim, ts, id } = sbPage(req), city = u.get('city') ?? 'melb', topic = u.get('topic');
+    const { u, lim, ts, id } = sbPage(req), city = u.get('city') ?? 'melb', topic = u.get('topic'), venue = u.get('venue');
+    if (venue !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(venue)) throw bad();
     if (!/^[a-z]{2,12}$/.test(city) || (topic !== null && !/^[a-z][a-z0-9_]{1,39}$/.test(topic))) throw bad();
-    const n = lim ?? 20; return sbPosts(q, d, (await q(SB_FEED_SQL, [city, topic, ts, id, n + 1])).rows, n) }, { body: false, anon: true }),
+    const n = lim ?? 20; return sbPosts(q, d, (await q(SB_FEED_SQL, [city, topic, ts, id, n + 1, venue])).rows, n) }, { body: false, anon: true }),
   // 我发过的（含已过 24 小时、只剩自己能看的；已删除的没有）：删除与回看用
   'GET /api/sideline/mine': (req, d, p) => act(req, d, p, async q => {
     const { lim, ts, id } = sbPage(req), n = lim ?? 30; return sbPosts(q, d, (await q(SB_MINE_SQL, [ts, id, n + 1])).rows, n) }, { body: false }),

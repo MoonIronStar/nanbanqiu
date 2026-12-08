@@ -2,7 +2,7 @@
 // 由 tools/role_guard.mjs 按钩子事件分发（Stop 已接线；PreToolUse 已接线：Bash / Read / 订阅与唤醒类工具）。
 // 安全阀：任何出错 / 读不到 → 放行；每种提醒每个会话只出一次（标记文件），绝不卡死会话。
 import fs from 'node:fs'; import { spawnSync } from 'node:child_process'; import os from 'node:os'; import path from 'node:path'; import { analyze, summary, ASK } from './token_report.mjs';
-import { REPO } from './repo.mjs';
+import { REPO } from './repo.mjs'; import { checkBody } from '../pr_body_check.mjs';
 export const PRE_SNIPPET = '"PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/role_guard.mjs\\"", "timeout": 10 }] }]';
 const NOSUB = () => process.env.NBQ_NOSUB_K !== undefined ? +process.env.NBQ_NOSUB_K : 60, BIGREAD = () => (+process.env.NBQ_BIGREAD_KB || 20) * 1024, BIGIMG = () => (+process.env.NBQ_BIGIMG_KB || 250) * 1024;   // NBQ_NOSUB_K=0 关掉「大会话拒绝订阅/唤醒」
 const WAKE = /subscribe_pr_activity|send_later|ScheduleWakeup|CronCreate/;   // 不含 create_trigger：定时任务每次新开会话，不重读本会话历史（#346 协作者先发现，我这边曾误拦）
@@ -36,6 +36,22 @@ export function noHelpBlock(cmd, root = process.cwd()) {
   if (/--help|\[ *"\$\{?1[:-]*\}?" *= *-h|-h\)/.test(src)) return null;
   return `\`${m[1]}\` 没有 --help，传了会被当普通参数真跑（11-29 实例：跑了 5 分钟全量报表）。先看文件头注释：\`head -20 ${m[1]}\`；重活先用小窗口，后台跑、输出写文件。`;
 }
+// ①e 开 PR 那一刻就核描述（12-08，同类第二次：12-06 经验 + #1118 被 land_pr 退回）：规则全用 pr_body_check.mjs 的 checkBody，不另写；
+//   正文取 --body-file / -F 文件（gh api 的 body=@文件），内联 --body 就拿整条命令当正文（只会少拦不会误拦）；改动文件 = origin/main...HEAD。出错 / 读不到 → 放行；NBQ_PRBODY=0 可关
+export function prBodyBlock(cmd, root = process.cwd(), files = null) {
+  if (typeof cmd !== 'string' || process.env.NBQ_PRBODY === '0' || /NBQ_PRBODY=0/.test(cmd)) return null;
+  const at = re => new RegExp('(?:^|[;&|\\n(]\\s*)(?:\\w+=\\S*\\s+)*gh\\s+' + re).test(cmd);   // 只认一段命令开头的 gh（grep / echo 里提到不算）
+  const api = at('api\\b[^\\n]*-X\\s*POST\\b[^\\n]*/pulls\\b(?!/)');
+  if (!api && !at('pr\\s+create\\b')) return null;
+  const f = api ? /\bbody=@(\S+)/.exec(cmd) : /(?:--body-file|-F)[\s=]+(['"]?)([^\s'"]+)\1/.exec(cmd);
+  let body = '';
+  if (f) { try { body = fs.readFileSync(path.resolve(root, f[api ? 1 : 2]), 'utf8') } catch { return null } }
+  else if (api ? /\bbody=/.test(cmd) : /(^|\s)(--body|-b)[\s=]/.test(cmd)) body = cmd;
+  if (!files) { const r = spawnSync('git', ['diff', '--name-only', 'origin/main...HEAD'], { cwd: root, encoding: 'utf8', timeout: 4000 }); if (r.status !== 0) return null; files = r.stdout.split('\n').filter(Boolean) }
+  if (!files.length) return null;
+  let bad; try { bad = checkBody(body, files, { created: new Date().toISOString() }) } catch { return null }
+  return bad.length ? `PR 描述过不了 tools/pr_body_check.mjs（land_pr.sh 转 Ready 时会退回）：${bad.join('；')}。按 .github/pull_request_template.md 补齐再开（风险类别写成 \`- [x] 小修小补\` / \`- [x] 较大风险\`）；确认无关可在命令前加 NBQ_PRBODY=0。` : null;
+}
 const deny = (k, r) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `[nbq:${k}] ${r}` } });   // [nbq:种类] 标签 = 台账数命中用（只认真实记录位置，见 gateHitsOf）
 // ①b 大会话里订阅 PR / 设兜底唤醒 → 每个通知回合都整段重读历史（实测 0.23–0.42M，输出只有几百 token）。大会话（≥NOSUB K）直接拒绝，给替代
 export function wakeBlock(tool, ctx) {
@@ -52,7 +68,7 @@ export function bigReadBlock(tool, inp, size) {
 }
 export function preDecision(input) {
   const tool = input.tool_name, inp = input.tool_input || {};
-  if (tool === 'Bash') { const r = pollingBlock(inp.command); if (r) return deny('poll', r); const h = noHelpBlock(inp.command, process.env.CLAUDE_PROJECT_DIR || process.cwd()); return h ? deny('poll', h) : null }
+  if (tool === 'Bash') { const r = pollingBlock(inp.command); if (r) return deny('poll', r); const root = process.env.CLAUDE_PROJECT_DIR || process.cwd(), h = noHelpBlock(inp.command, root) || prBodyBlock(inp.command, root); return h ? deny('poll', h) : null }
   if (tool === 'Read') { let size = 0; try { size = fs.statSync(inp.file_path).size } catch { } const r = bigReadBlock(tool, inp, size); return r ? deny('bigread', r) : null }
   if (WAKE.test(String(tool))) {   // 只拦第一次（协作者 #346 的设计：用户明确要就再调一次放行，不会死锁）；命中数进台账，由周体检判这样够不够
     const r = wakeBlock(tool, input.transcript_path ? ctxNowOf(input.transcript_path) : 0); if (!r) return null;
