@@ -73,9 +73,9 @@ async function swSends(n) {
       ['③ 开着页面收到聊天消息后换页', '', msgs, N_CHAT, a => a.chat]];
     for (const [name, url, api, msg, opened] of cases) {
       const S = {}; let release = msg ? null : hold(S, api); const s = await open(url, S);
-      if (msg) { await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1)); await idle(); release = hold(S, api); S.api.length = 0; await s.swMsg(msg) }
+      if (msg) { if (!(await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1)))) throw new Error(tag(name + '：等登录和会话读入超时（R003）')); await idle(); release = hold(S, api); S.api.length = 0; await s.swMsg(msg) }
       await s.asked(api); await s.goTab('mine'); await s.pg.settle(200); release();
-      await s.until(async () => !!(await s.chip()) || opened(await s.at())); await idle();
+      if (!(await s.until(async () => !!(await s.chip()) || opened(await s.at())))) throw new Error(tag(name + '：等入口出现或直接打开超时（R003）')); await idle();
       let a = await s.at(); const chat = url.startsWith('?t=') || !!(msg && msg.kind === 'chat');
       if (chat) T(tag(name + '：还没点开，不标已读'), reads(s) === 0, s.S.api);
       T(tag(name + '：停在「我的」，不盖上来'), a.tab === 'mine' && !a.chat, a);
@@ -109,7 +109,7 @@ async function swSends(n) {
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
     // ④：点推送时本来开着弹层：照旧关掉并打开
     for (const [name, msg, opened] of [...(W ? [] : [['④ 开着弹层收到通知消息', N_OK, onNtf]]), ['④ 开着弹层收到聊天消息', N_CHAT, a => a.chat]]) {
-      const s = await open('', {}); await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1)); await idle();
+      const s = await open('', {}); if (!(await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1)))) throw new Error(tag(name + '：等登录和会话读入超时（R003）')); await idle();
       await s.goTab('mine'); await s.pg.evaluate(() => { const h = '<div id="oldLayer">旧弹层</div>'; typeof openSheet === 'function' ? openSheet(h) : openModal(h) }); await s.pg.settle(300);
       await s.swMsg(msg);
       if (msg.kind === 'chat') T(tag(name + '：标已读一次'), await s.until(async () => reads(s) === 1), s.S.api);
@@ -147,7 +147,7 @@ async function swSends(n) {
       else T(tag(name + '：进通知页，不出入口'), (kind === 'request' || onNtf(a)) && !(await s.chip()), { at: a, chip: await s.chip(), detail: await s.pg.evaluate(() => UI.detail) });
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
     // ⑤：普通启动（有未读通知）：不切到通知页
-    { const s = await open('', {}); await s.asked('/api/notifications'); await s.until(async () => await s.pg.evaluate(() => NOTIFS.length === 1)); await idle();
+    { const s = await open('', {}); await s.asked('/api/notifications'); if (!(await s.until(async () => await s.pg.evaluate(() => NOTIFS.length === 1)))) throw new Error('等通知读入超时（R003）'); await idle();
       const a = await s.at(); T(tag('⑤ 普通启动有未读通知：停在首页'), a.tab === 'disc' && !a.chat && !(await s.chip()), a); await s.ctx.close() }
   }
   await b.close();
