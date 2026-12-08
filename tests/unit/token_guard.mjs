@@ -101,6 +101,10 @@ T('规则体检：取 #号 / 脚本名为证据；老且没用到才算候选删
 T('技能 §十一 点名 lessons_digest.mjs 与「净增 ≤ 0」', /lessons_digest\.mjs/.test(sk) && /净增行数必须 ≤ 0/.test(sk));
 T('每周复盘做法在、入口能找到、台账在', /每周复盘\.md/.test(sk) && /lessons_digest\.mjs/.test(fs.readFileSync(path.join(DIR, '.claude/skills/collaborator-pitfalls/每周复盘.md'), 'utf8')) && fs.existsSync(path.join(DIR, 'docs/历史/复盘/台账.md')));
 // 12-08 ①c 大会话来新请求：≥150K 注入「新任务开新会话」提示（只提示不拦），台账按 UserPromptSubmit 注入计 newtask
+T('单回合 cache 读 > 1M 也出 long（带数字），≤1M 不出；NBQ_TURN_M 可调', (h => h.length === 1 && h[0][0] === 'long' && /1\.3M/.test(h[0][1]))(G.stopNudges({ bytes: 1000, edits: [], ctx: 50000, turnRead: 1.3e6 })) && G.stopNudges({ bytes: 1000, edits: [], ctx: 50000, turnRead: 9e5 }).length === 0 && (() => { process.env.NBQ_TURN_M = '2'; const n = G.stopNudges({ bytes: 1000, edits: [], turnRead: 1.3e6 }).length; delete process.env.NBQ_TURN_M; return n === 0 })());
+{ const f = path.join(tmp, 'turn-heavy.jsonl'); fs.writeFileSync(f, [JSON.stringify({ type: 'user', userType: 'external', message: { content: '做事' } }), ...Array.from({ length: 10 }, (_, i) => u('h' + i, 110000))].join('\n'));
+  const r = G.stopReason({ transcript_path: f, session_id: 'th1' }, { dir: tmp });
+  T('端到端：上下文 110K 但本回合 10 次×110K=1.1M → 提示交接', /\[nbq:long\]/.test(r || '') && /1\.1M/.test(r), r); }
 T('long 提醒阈值 120K：125K 出、110K 不出', G.stopNudges({ bytes: 1000, edits: [], ctx: 125000 }).length === 1 && G.stopNudges({ bytes: 1000, edits: [], ctx: 110000 }).length === 0);
 { const big = path.join(tmp, 'np-big.jsonl'), small = path.join(tmp, 'np-small.jsonl'); fs.writeFileSync(big, u('n1', 160000)); fs.writeFileSync(small, u('n2', 90000));
   const nb = G.promptNote({ transcript_path: big }), hk = run(JSON.stringify({ hook_event_name: 'UserPromptSubmit', transcript_path: big, session_id: 'np1' }));
@@ -108,5 +112,9 @@ T('long 提醒阈值 120K：125K 出、110K 不出', G.stopNudges({ bytes: 1000,
   T('钩子：UserPromptSubmit 打印提示、退出 0、不出 block', hk.status === 0 && /\[nbq:newtask\]/.test(hk.stdout) && !/"block"/.test(hk.stdout), hk.stdout);
   const att = (ev, t) => J({ type: 'attachment', attachment: { type: 'hook_additional_context', hookEvent: ev, content: [t] } });
   T('台账 newtask：只认 UserPromptSubmit 注入；别的钩子、读到的副本不计', / hits=long:0,edits:0,poll:0,wake:0,bigread:0,ask:0,newtask:1 \| /.test(G.ledgerLine([att('UserPromptSubmit', nb), att('SessionStart', nb), tool('Read', nb), tool('Bash', nb)].join('\n'), 'x')), G.ledgerLine([att('UserPromptSubmit', nb)].join('\n'), 'x')); }
+{ const K = ['.claude/skills/x/a.md', 'tools/foo.mjs'], pc = 'gh pr' + ' create', B = (c, f = K) => G.prBodyBlock(c, DIR, f);   // 12-08：开 PR 就核描述（复用 checkBody）
+  T('开 PR 时描述缺勾 / 缺 @ → 拦并给模板路径；齐了、grep 里提到、读不到文件、NBQ_PRBODY=0 → 放行', /pull_request_template/.test(B(pc + ' --draft --body "hi"') || '') && /@SMG562/.test(B('cd x && ' + pc + ' --body "- [x] 小修小补"') || '')
+    && /风险类别/.test(B('gh api -X POST repos/a/b/pulls -f body="@MDD1102"') || '') && B(pc + ' --body "- [x] 小修小补 @MDD1102"') === null && B('grep "' + pc + '" x') === null
+    && B(pc + ' -F /nonexist/x.md') === null && B('NBQ_PRBODY=0 ' + pc + ' --body x') === null && B(pc + ' --body x', ['docs/a.md']) === null); }
 T('settings.json 接了 UserPromptSubmit', JSON.stringify(st.hooks.UserPromptSubmit || '').includes('role_guard.mjs'));
 console.log(`token_guard: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

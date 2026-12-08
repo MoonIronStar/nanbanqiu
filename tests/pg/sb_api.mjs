@@ -158,6 +158,11 @@ try {
   const PL = (await post(A2, { body: '晚点', later: true })).v.id;
   const PO = (await one(`insert into sb_posts(user_id,city,body,created_at,publish_at) values ($1,'melb','昨天',now()-interval '25 hours',now()-interval '25 hours') returning id`, [A2])).id;
   const reps = async p => (await one(`select replies from sb_posts where id=$1`, [p])).replies;
+  // 取消 24 小时时效（20261208）：只有发帖时带 forever:true 的才长期公开；旧版页面不带 → 照旧 24 小时
+  const PF = (await post(B2, { body: '长期的', forever: true })).v.id, flag = async p => (await one(`select forever from sb_posts where id=$1`, [p])).forever;
+  T('发帖带 forever:true 记下来；不带 = false', await flag(PF) === true && await flag(PA) === false);
+  await q(`update sb_posts set created_at = now() - interval '400 days', publish_at = now() - interval '400 days' where id = $1`, [PF]);
+  T('400 天前的长期帖：别人仍能回复、点网球', (await call(D2, `select api_sb_reply($1,$2,$3)`, [PF, '还在', null])).ok && (await call(D2, `select api_sb_ball($1)`, [PF])).ok);
   const rep = (uid, p, body, to) => call(uid, `select api_sb_reply($1,$2,$3)`, [p, body, to || null]);
 
   // ---------- 回复 ----------

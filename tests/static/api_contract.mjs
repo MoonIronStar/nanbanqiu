@@ -94,7 +94,7 @@ T('不走 act() 的写接口都已登记（新增写接口必须走 act：登录
 T('NO_ACT 没有过期项', [...NO_ACT].every(k => notAct.includes(k)), [...NO_ACT].filter(k => !notAct.includes(k)));
 const startOf = i => { let j = i + 1; while (j < lines.length && !/^  '(GET|POST|PUT|PATCH|DELETE) \/api/.test(lines[j])) j++; return lines.slice(i, j).join('\n') };   // 一条路由占的行
 const IDEM = writes.filter(k => /\bidem:\s*'/.test(startOf(lineOf(k))));
-T('带 Idempotency-Key 的只有规格 §0.2 写的 4 个接口（发局 / 发消息 / 场边发帖 / 场边回复）', IDEM.sort().join() === ['POST /api/games', 'POST /api/sideline/posts', 'POST /api/sideline/posts/:id/replies', 'POST /api/threads/:id/messages'].sort().join(), IDEM);
+T('带 Idempotency-Key 的只有规格 §0.2 写的 6 个接口（发局 / 发消息 / 场边发帖 / 场边回复 / 手帐写一条 / 手帐写体会）', IDEM.sort().join() === ['POST /api/games', 'POST /api/growth', 'POST /api/growth/insight', 'POST /api/sideline/posts', 'POST /api/sideline/posts/:id/replies', 'POST /api/threads/:id/messages'].sort().join(), IDEM);
 
 // ---- ⑤ 后端会返回的错误码都在规格 §1 ----
 const sec1 = spec.slice(spec.indexOf('## 1. 错误码'), spec.indexOf('\n## 2.')), specCodes = new Set([...sec1.matchAll(/^\| ([a-z_0-9 \/]+) \|/gm)].flatMap(m => m[1].split('/').map(x => x.trim())));

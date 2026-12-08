@@ -18,7 +18,7 @@
 ### 0.2 写操作的三条规矩
 1. **带当前状态条件**：改申请 / 邀约 / 球局时，数据库函数里一律 `where status = <调用时看到的状态>`。影响 0 行 = 别人刚改过，返回 409 `state_changed`，前台重新读取后提示。
 2. **同时操作**：数据库已保证不超员、不死锁（schema ⑧）。收到 40P01（死锁）/ 40001（序列化冲突）时整笔重试一次，仍失败返回 503 `busy_retry`。
-3. **重复提交**（#276）：发起球局、发消息、场边发帖、场边回复这 4 个会新插一行的接口认 `Idempotency-Key` 请求头（16–64 位字母、数字、`_`、`-`；前台每次点击生成一个，同一次点击的重发沿用）：同一个人同一个 key 24 小时内再来，返回第一次的结果、不再做一遍；同一个 key 用到别的接口 → 409 `idempotency_key_reused`；不带 key 照旧。其余写接口靠唯一约束或状态条件挡住重复（申请 → `already_applied`、约人 → `invite_pending`、举报 → `report_duplicate`，盘点见 #63），不认这个头。
+3. **重复提交**（#276）：发起球局、发消息、场边发帖、场边回复、手帐写一条（`POST /api/growth`）、手帐写体会（`POST /api/growth/insight`）这 6 个会新插一行的接口认 `Idempotency-Key` 请求头（16–64 位字母、数字、`_`、`-`；前台每次点击生成一个，同一次点击的重发沿用）：同一个人同一个 key 24 小时内再来，返回第一次的结果、不再做一遍；同一个 key 用到别的接口 → 409 `idempotency_key_reused`；不带 key 照旧。其余写接口靠唯一约束或状态条件挡住重复（申请 → `already_applied`、约人 → `invite_pending`、举报 → `report_duplicate`，盘点见 #63），不认这个头。
 
 ### 0.3 前置拦截（多数写接口都先过这三关，顺序固定）
 1. 登录：未登录 → 401 `login_required`
@@ -139,6 +139,7 @@
 | busy_retry | 503 | 网络有点忙，请再试一次 | 后端 |
 | invalid | 422 | 按字段提示（例：结束时间要晚于开始时间 · 选一个场地吧） | 后端 + 数据库约束 |
 | game_full | 409 | 刚刚满员了，看看附近其他球局 | 数据库 gp_guard |
+| limit | 409 | 已经到上限了，删掉一些再写 | 数据库（#992 手帐：每人 5000 条记录、每条想改进 20 条体会） |
 | game_closed | 409 | 这局已经取消了 | 数据库 |
 | game_started | 409 | 这局已经开打了 | 数据库 |
 | postpone_once | 409 | 只能顺延一次 | 数据库 |
@@ -288,6 +289,17 @@
 - 产品库（#60 A4，ADR 0009）：`GET /api/rackets/catalog` 不用登录，`{catalog:[{id, brand, series}]}` 只给 active，缓存 1 小时。PUT 的元素可以是 `{catalog_id}`（只转 id；隐藏的只有本来就有的人能留、合并掉的跟到新条目，不合法 → 422 detail `catalog_id`）或 `{brand, series}`（按品牌 + 系列 / 整串 / 别名不分大小写自动归到产品库，名字换成产品库的写法）。返回和 GET 都带 `catalog_id`（自由文字归不上为 null）
 - 品牌 → 系列（#377，ADR 0014，数据层已就绪、接口层 PR2 再转发）：函数 `api_set_rackets` 另收 `{brand_id, series_id | other_text, other_brand_text?, nickname?}`（nickname ≤ 12 字符，series_id 与 other_text 同给 → 422 detail `series`），返回另带 brand_id / series_id / other_text / other_brand_text / nickname；别人可见的读取用 `api_player_rackets2(uuid[])`（旧 `api_player_rackets` 不变）
 - 品牌 → 系列接口层（#377 PR2，只加不改）：`GET /api/rackets/lib` 不用登录，`{brands:[{id, name, series:[{id, name, is_other, aliases[]}]}]}`，只给 active，「其他系列」排各品牌最后，缓存 1 小时；`GET/PUT /api/me/rackets` 与球友卡片 `rackets[]`（读自 `api_player_rackets2`，不带 user_id）另带 `brand_id / series_id / other_text / other_brand_text / nickname`；PUT 元素新形状 `{brand_id, series_id | other_text, other_brand_text?, nickname?}`，旧形状 `{catalog_id}` / `{brand, series}` 也可带 `nickname`；字段类型不对 → 422 invalid，细项 detail 由函数给
+
+### 我的网球手帐（#992，ADR 0025 D2）· `GET /api/growth` · `POST /api/growth` · `DELETE /api/growth/:id` · `POST /api/growth/insight` · `POST /api/growth/ask-later` · `POST /api/growth/assess` · `POST /api/growth/skip`
+- 读 `api_growth_get()`：`{logs:[{id, game_id, played_on, kind, fmt, venue_id, place, partners[], opponents[], score, coach, lesson_kind, fee, dur_h, created_at, updated_at, notes:[{id, pos, kind, skill, body, asked_on, created_at, updated_at, insights:[{id, said_on, body, created_at}]}]}]}`，按 played_on、created_at 倒序；只有自己的（三张表 RLS，前台不能直接写表）
+- 写 `api_growth_save(p jsonb)` → `{log}`（同上一条的形状）：带 `id` = 更新（记录字段整条覆盖，`game_id` 不能改）；笔记**按 id 合并**：带 id 的改、不带的新建、没出现的删（体会跟着笔记走，不会因为重存而丢）；带 `Idempotency-Key` 幂等
+- 校验 → 422 invalid，detail：`format`（日期 / 数字 / uuid 解析失败）· `played_on`（1990-01-01 到当地明天）· `kind` · `fmt`（只对打球）· `lesson`（打球带了教练 / 课费 / 课型）· `lesson_kind` · `fee`（0–99999.99）· `dur_h`（0–12 不含两端）· `venue_id` · `place`（≤ 30）· `score`（≤ 30）· `coach`（≤ 20）· `partners`（≤ 3）· `opponents`（≤ 6，每个 ≤ 12）· `notes`（≤ 20）· `note_id`（不是这条记录下的）· `note_kind`（good / fix / idea）· `note_skill`（六项或空）· `note_body`（1–300）· `game_id`（不是自己发起 / 已通过参与的、未结束、已取消，或更新时想换）· `game_dup`（同一局已经记过）；文字都清洗并拒绝链接、@、连续 6 位以上数字
+- 不是自己的记录 / 笔记 → 404 not_found（detail `log` / `note`）；每人 5000 条记录、每条想改进 20 条体会 → 409 limit（detail `logs` / `insights`）
+- `POST /api/growth/insight {note_id, body}` → `{insights[]}`（该条全部体会），只对 `fix`，同时写 `asked_on` = 当地今天；`POST /api/growth/ask-later {note_id}` → `{asked_on}`；`DELETE /api/growth/:id` → `{ok}`，笔记、体会级联
+- 读回另带 `assess:[{assessed_on, serve, forehand, backhand, volley, footwork, mental, created_at, updated_at}]`（按日期升序，历史全留）和 `skips:[game_id]`（P1a-2）
+- `POST /api/growth/assess {serve?, forehand?, backhand?, volley?, footwork?, mental?}` → `{assess}`（当天那行）：各项 1–5 整数或 null，至少一项；一人一天（墨尔本）一行，当天再交 = 整行覆盖（没给的项变空）；不认幂等头（主键挡重复）。422 invalid detail：`body`（不是对象）· 项名（不是 1–5 整数）· `empty`（全空）
+- `POST /api/growth/skip {game_id}` → `{ok}`：球局「先不写」，存库（换设备不再冒出来）；只收自己发起 / 已通过参与、未取消且已结束的，否则 422 invalid detail `game_id`；重复点不报错
+- 导出 `api_export_me` 多一项 `growth:{logs, assessments, skips}`；注销满 30 天匿名化时删（`nbq_growth_wipe`，自评、先不写同删）
 
 ### GET /api/me/utr · PUT /api/me/utr `{utr, estimated, profile?}` · `api_set_utr(p jsonb)` / `api_my_utr()`（#101）
 - 返回 `{utr:{utr, estimated, profile, updated_at}}`（GET 和 PUT 一样）；updated_at 没确认过 = 注册时间；接口层只转发这三个字段，类型不对 → 422 invalid
@@ -669,6 +681,8 @@
 
 ### 14.1 读（#369 PR-A，11-18 加；三个读接口都在 `server/api/handler.mjs`，只加不改，不需要库迁移）
 规则仍由库里的行级权限决定（schema ㉕ `sb_post_public` / `sb_post_readable` / `sb_reply_read`），接口只拼查询、分页、整理返回：没登录也能看 24 小时内公开的；屏蔽双方互相看不到；点了不感兴趣的看不到；停用、封禁、注销的人发的看不到；后台隐藏的、本人删除的、还没到公开时间的看不到；自己的（没删的）一直看得到，删了就没了。前台拿不到：后台隐藏原因（`hidden_reason`）、照片识别标签、审核人。
+
+**时效（2026-12-08，`20261208_sb_forever`）**：`POST /api/sideline/posts` 可带 `forever: true`（新版前台恒带）→ 长期公开；不带 → 仍按 `public_hours`（24 小时），老帖与旧版页面的承诺不变。动态流没有时间下限，可选 `topic`、`venue`（uuid，格式不对 422）筛选；翻页用 `before` 游标。本节其余「24 小时」只指 `forever = false` 的帖子。
 - **GET /api/sideline/feed**（参数都可选，不传就用默认值，**别传空串**，空串 422：`city`=melb、`topic`、`before`、`limit`=20；不用登录；带令牌则以本人身份，屏蔽 / 不感兴趣才生效）：本城（默认 melb）24 小时内公开的动态，按公开时间倒序。`topic` 可选（话题 id）；`limit` 1–50，默认 20，超过按 50。**游标分页**：返回 `next`（最后一条的游标，没有下一页为 `null`），下一页带 `before=<next>`；游标 = 公开时间（微秒）+ id，同一时间的两条也不丢不重；游标格式不对 → 422 `invalid`。
   - 返回 `{ posts, next, topics, profiles }`。`posts[]`：`id, user_id, city, body, topic_id, floor, venue_id, photo_count, photos, tone, replies_open, publish_at, balls, replies, mine, my_ball`。**`photo_count` 与 `photos` 从第一天就在，加照片不改形状；11-19（#393 P2）起 `photos` 是 `[{idx, w, h, state, url?, t?, b?}]`，见 §14.17**。`topics`：`{id: {id, title, kind}}`（只含这页用到的；已下线的话题查不到，前台用配置里的名字兜底）；`profiles`：`{user_id: {id, member_no, nickname, last_initial, avatar_*, seal_roll, card_theme, level, gone}}`（和 `public_profiles` 一致，不含手机 / 微信 / 性别）。
   - 参数格式不对（city 不是 2–12 位小写字母、topic 不是话题 id 格式、limit 不是数字）→ 422 `invalid`；带了无效令牌 → 401（不悄悄当匿名）。

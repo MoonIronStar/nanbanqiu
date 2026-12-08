@@ -2,7 +2,7 @@
 // 由 tools/role_guard.mjs 按钩子事件分发（Stop 已接线；PreToolUse 已接线：Bash / Read / 订阅与唤醒类工具）。
 // 安全阀：任何出错 / 读不到 → 放行；每种提醒每个会话只出一次（标记文件），绝不卡死会话。
 import fs from 'node:fs'; import { spawnSync } from 'node:child_process'; import os from 'node:os'; import path from 'node:path'; import { analyze, summary, ASK } from './token_report.mjs';
-import { REPO } from './repo.mjs';
+import { REPO } from './repo.mjs'; import { checkBody } from '../pr_body_check.mjs';
 export const PRE_SNIPPET = '"PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/role_guard.mjs\\"", "timeout": 10 }] }]';
 const NOSUB = () => process.env.NBQ_NOSUB_K !== undefined ? +process.env.NBQ_NOSUB_K : 60, BIGREAD = () => (+process.env.NBQ_BIGREAD_KB || 20) * 1024, BIGIMG = () => (+process.env.NBQ_BIGIMG_KB || 250) * 1024;   // NBQ_NOSUB_K=0 关掉「大会话拒绝订阅/唤醒」
 const WAKE = /subscribe_pr_activity|send_later|ScheduleWakeup|CronCreate/;   // 不含 create_trigger：定时任务每次新开会话，不重读本会话历史（#346 协作者先发现，我这边曾误拦）
@@ -13,6 +13,7 @@ export function ctxNowOf(file) {   // 只读记录尾部 512KB，取最后一次
   return 0;
 }
 const KB = () => +process.env.NBQ_SESSION_KB || 1024, MIN_EDITS = () => +process.env.NBQ_EDIT_MIN || 4, CTX = () => +process.env.NBQ_CTX_K || 120;   // 上下文超 120K token 就该收尾换会话（比看文件大小准；12-08 由 150 降到 120，与效率工程 §七-4 一致）
+const TURN_M = () => +process.env.NBQ_TURN_M || 1;   // 单回合（一条用户消息起）cache 读超 1M token 也提示交接（#1116 第 5 条：工具调用多的回合每步都重读全段）
 const NEWTASK = () => process.env.NBQ_NEWTASK_K !== undefined ? +process.env.NBQ_NEWTASK_K : 150;   // NBQ_NEWTASK_K=0 关掉「大会话里来新请求先判是否新任务」
 // ①c 12-08（影子：只提示不拦）：超 150K 的会话里 45% 仍在接新请求、占 cache 读 84%。用户每发一条新消息，上下文 ≥ NEWTASK K 就注入一句：新任务开新会话，延续照做
 export function promptNote(input) {
@@ -36,6 +37,22 @@ export function noHelpBlock(cmd, root = process.cwd()) {
   if (/--help|\[ *"\$\{?1[:-]*\}?" *= *-h|-h\)/.test(src)) return null;
   return `\`${m[1]}\` 没有 --help，传了会被当普通参数真跑（11-29 实例：跑了 5 分钟全量报表）。先看文件头注释：\`head -20 ${m[1]}\`；重活先用小窗口，后台跑、输出写文件。`;
 }
+// ①e 开 PR 那一刻就核描述（12-08，同类第二次：12-06 经验 + #1118 被 land_pr 退回）：规则全用 pr_body_check.mjs 的 checkBody，不另写；
+//   正文取 --body-file / -F 文件（gh api 的 body=@文件），内联 --body 就拿整条命令当正文（只会少拦不会误拦）；改动文件 = origin/main...HEAD。出错 / 读不到 → 放行；NBQ_PRBODY=0 可关
+export function prBodyBlock(cmd, root = process.cwd(), files = null) {
+  if (typeof cmd !== 'string' || process.env.NBQ_PRBODY === '0' || /NBQ_PRBODY=0/.test(cmd)) return null;
+  const at = re => new RegExp('(?:^|[;&|\\n(]\\s*)(?:\\w+=\\S*\\s+)*gh\\s+' + re).test(cmd);   // 只认一段命令开头的 gh（grep / echo 里提到不算）
+  const api = at('api\\b[^\\n]*-X\\s*POST\\b[^\\n]*/pulls\\b(?!/)');
+  if (!api && !at('pr\\s+create\\b')) return null;
+  const f = api ? /\bbody=@(\S+)/.exec(cmd) : /(?:--body-file|-F)[\s=]+(['"]?)([^\s'"]+)\1/.exec(cmd);
+  let body = '';
+  if (f) { try { body = fs.readFileSync(path.resolve(root, f[api ? 1 : 2]), 'utf8') } catch { return null } }
+  else if (api ? /\bbody=/.test(cmd) : /(^|\s)(--body|-b)[\s=]/.test(cmd)) body = cmd;
+  if (!files) { const r = spawnSync('git', ['diff', '--name-only', 'origin/main...HEAD'], { cwd: root, encoding: 'utf8', timeout: 4000 }); if (r.status !== 0) return null; files = r.stdout.split('\n').filter(Boolean) }
+  if (!files.length) return null;
+  let bad; try { bad = checkBody(body, files, { created: new Date().toISOString() }) } catch { return null }
+  return bad.length ? `PR 描述过不了 tools/pr_body_check.mjs（land_pr.sh 转 Ready 时会退回）：${bad.join('；')}。按 .github/pull_request_template.md 补齐再开（风险类别写成 \`- [x] 小修小补\` / \`- [x] 较大风险\`）；确认无关可在命令前加 NBQ_PRBODY=0。` : null;
+}
 const deny = (k, r) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `[nbq:${k}] ${r}` } });   // [nbq:种类] 标签 = 台账数命中用（只认真实记录位置，见 gateHitsOf）
 // ①b 大会话里订阅 PR / 设兜底唤醒 → 每个通知回合都整段重读历史（实测 0.23–0.42M，输出只有几百 token）。大会话（≥NOSUB K）直接拒绝，给替代
 export function wakeBlock(tool, ctx) {
@@ -52,7 +69,7 @@ export function bigReadBlock(tool, inp, size) {
 }
 export function preDecision(input) {
   const tool = input.tool_name, inp = input.tool_input || {};
-  if (tool === 'Bash') { const r = pollingBlock(inp.command); if (r) return deny('poll', r); const h = noHelpBlock(inp.command, process.env.CLAUDE_PROJECT_DIR || process.cwd()); return h ? deny('poll', h) : null }
+  if (tool === 'Bash') { const r = pollingBlock(inp.command); if (r) return deny('poll', r); const root = process.env.CLAUDE_PROJECT_DIR || process.cwd(), h = noHelpBlock(inp.command, root) || prBodyBlock(inp.command, root); return h ? deny('poll', h) : null }
   if (tool === 'Read') { let size = 0; try { size = fs.statSync(inp.file_path).size } catch { } const r = bigReadBlock(tool, inp, size); return r ? deny('bigread', r) : null }
   if (WAKE.test(String(tool))) {   // 只拦第一次（协作者 #346 的设计：用户明确要就再调一次放行，不会死锁）；命中数进台账，由周体检判这样够不够
     const r = wakeBlock(tool, input.transcript_path ? ctxNowOf(input.transcript_path) : 0); if (!r) return null;
@@ -72,9 +89,10 @@ export function repeatedEdits(jsonl, min = 4) {
 }
 
 // ③ Stop 时的提醒（返回理由或 null）：会话太长 → 交接换新会话；同一文件改了 ≥ N 次 → 先停手取证
-export function stopNudges({ bytes, edits, done = new Set(), ctx = 0, report = '', ask = false }) {
+export function stopNudges({ bytes, edits, done = new Set(), ctx = 0, report = '', ask = false, turnRead = 0 }) {
   const out = [];
-  if ((bytes > KB() * 1024 || ctx > CTX() * 1000) && !done.has('long')) out.push(['long', `${report ? '本会话用量（自动统计）：\n' + report + '\n' : ''}本会话上下文已约 ${Math.round(ctx / 1000)}K token、记录 ${Math.round(bytes / 1024)} KB：长会话每一轮都要重读全部历史，越往后越贵。把这件事收尾，然后用 ≤ 5 行写「现状 / 下一步 / 踩过的坑」（有 Issue 先跑 \`bash tools/handoff_check.sh --draft <Issue号>\` 出草稿；贴到对应 Issue 或 PR 评论，不另建文件），建议用户新开会话只读这段，别在这个会话里接着做下一件事。`]);
+  const heavy = turnRead > TURN_M() * 1e6;
+  if ((bytes > KB() * 1024 || ctx > CTX() * 1000 || heavy) && !done.has('long')) out.push(['long', `${report ? '本会话用量（自动统计）：\n' + report + '\n' : ''}${heavy ? `这一回合 cache 读已约 ${(turnRead / 1e6).toFixed(1)}M token（> ${TURN_M()}M）；` : ''}本会话上下文已约 ${Math.round(ctx / 1000)}K token、记录 ${Math.round(bytes / 1024)} KB：长会话每一轮都要重读全部历史，越往后越贵。把这件事收尾，然后用 ≤ 5 行写「现状 / 下一步 / 踩过的坑」（有 Issue 先跑 \`bash tools/handoff_check.sh --draft <Issue号>\` 出草稿；贴到对应 Issue 或 PR 评论，不另建文件），建议用户新开会话只读这段，别在这个会话里接着做下一件事。`]);
   if (edits.length && !done.has('edits')) out.push(['edits', `同一文件已改 ${edits.slice(0, 3).map(([f, n]) => `${path.basename(f)}×${n}`).join('、')} 次。如果是在排查同一个问题而它还没好：先停手，不再改——① 全局 grep 同名 / 同类写法 ② 沿祖先链往上查（根因常在祖先容器上，不在出问题的元素上）③ 列 2–3 个假设并写明怎么证伪 ④ 一次性取证（一条只读 SQL / 一张截图 / 一行日志），再动手。若只是在写新功能，忽略本条。`]);
   if (ask && !done.has('ask')) out.push(['ask', '收尾在问「要我…吗」：每问一次 = 多一个整段历史重读的回合（约 0.4–0.5M）。不是红线 / 单向门（ADR 0012）就直接做完再汇报，别问；真要所有者定的，一次问清并给推荐。']);
   return out;
@@ -84,7 +102,7 @@ export function stopReason(input, { dir = os.tmpdir() } = {}) {
   const mark = k => path.join(dir, `nbq-guard-${sid}-${k}`), done = new Set(['long', 'edits', 'ask'].filter(k => fs.existsSync(mark(k))));
   const st = fs.statSync(f); let tail = ''; if (done.size < 3) { const n = Math.min(st.size, 32 << 20), fd = fs.openSync(f, 'r'); try { const b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); tail = b.toString('utf8') } finally { fs.closeSync(fd) } }
   const r = done.has('long') || !tail ? null : analyze(tail);
-  const hits = stopNudges({ bytes: st.size, edits: done.has('edits') ? [] : repeatedEdits(tail, MIN_EDITS()), done, ctx: r ? r.ctxNow : 0, report: r ? summary(r) : '', ask: !done.has('ask') && ASK.test(String(input.last_assistant_message || '').trim()) }); if (!hits.length) return null;
+  const hits = stopNudges({ bytes: st.size, edits: done.has('edits') ? [] : repeatedEdits(tail, MIN_EDITS()), done, ctx: r ? r.ctxNow : 0, report: r ? summary(r) : '', turnRead: r ? r.lastRead : 0, ask: !done.has('ask') && ASK.test(String(input.last_assistant_message || '').trim()) }); if (!hits.length) return null;
   for (const [k] of hits) try { fs.writeFileSync(mark(k), '1') } catch { }
   return '【省 token 提醒，只出一次】\n' + hits.map(h => `· [nbq:${h[0]}] ` + h[1]).join('\n');
 }
