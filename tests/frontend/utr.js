@@ -43,7 +43,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     const open = async () => { await pg.click('.ut .ut-row'); await pg.settle(400) };
     const sheetOpen = () => pg.evaluate(W => W ? document.querySelector('#mbg').classList.contains('show') && !!document.querySelector('#modal .ut-pk') : document.querySelector('#sheet').classList.contains('show') && !!document.querySelector('#sheet .ut-pk'), W);
     const login = async () => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456');
-      await pg.waitForFunction(() => typeof ME !== 'undefined' && ME && ME.name === 'Sam', null, { timeout: 10000 }).catch(() => { }); await pg.settle(300) };
+      await pg.waitForFunction(() => typeof ME !== 'undefined' && ME && ME.name === 'Sam', null, { timeout: 10000 }).catch(e => { throw new Error('登录后等 ME 就绪超时（R003）：' + e.message) }); await pg.settle(300) };
 
     await pg.goto('https://nanbanqiu.app/'); await pg.settle(600);
     S.at = new Date(await pg.evaluate(() => Date.now()) - 21 * 864e5).toISOString();   // 测试环境的页面时间是固定的，按页面时间算「3 周前」
@@ -102,7 +102,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     const EV = await pg.evaluate(() => (AN.pre || []).concat(window.AN_LOG || []).filter(e => /^utr_/.test(e.ev)).map(e => ({ ev: e.ev, p: e.props })));
     // —— 刷新后还在（从服务器读）
     S.me.utr = 4.62; S.me.utr_estimated = false;
-    await pg.reload(); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 8000 }).catch(() => { }); await toMe();
+    await pg.reload(); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 8000 }).catch(e => { throw new Error('刷新后等 ME 恢复超时（R003）：' + e.message) }); await toMe();
     T(tag('刷新后还在：正式 4.62'), await until(async () => await row() === '正式|4.62'), await row());
     T(tag('刷新后主页编号读回'), await until(() => pg.evaluate(() => UT.profile === '1234567')));
     // —— 埋点：只记类型 / 有无链接 / 升降，不记数值和编号

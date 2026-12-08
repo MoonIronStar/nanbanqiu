@@ -33,7 +33,7 @@ const meUser = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', ut
     await ctx.route(SB + '/**', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{}' }));
     const open = async (pg, which) => { cur = which; pg.on('pageerror', e => errs.push(e.message)); await pg.goto('https://nanbanqiu.app/' + (W ? '' : 'pwa.html')); await pg.settle(1200) };
     const st = pg => pg.evaluate(() => ({ me: typeof ME !== 'undefined' && ME ? ME.name : null, sb: !!localStorage.getItem('nbq_sb'), body: document.body.innerText.length, draft: (() => { try { return JSON.parse(localStorage.getItem('nbq_sb_draft') || 'null') } catch (_) { return null } })() }));
-    const want = async (pg, s) => { await pg.until(() => pg.evaluate(() => typeof ME !== 'undefined' && !!ME), 8000).catch(() => {}); const x = await st(pg); T(tg(`${s}：仍登录`), x.me === 'Sam' && x.sb, x); T(tg(`${s}：不白屏`), x.body > 40 && !errs.length, [x.body, errs]); if (!W) T(tg(`${s}：草稿在`), !!x.draft && x.draft.text === DRAFT, x.draft); errs.length = 0 };
+    const want = async (pg, s) => { const up = await pg.until(() => pg.evaluate(() => typeof ME !== 'undefined' && !!ME), 8000); const x = await st(pg); T(tg(`${s}：仍登录`), up && x.me === 'Sam' && x.sb, x); T(tg(`${s}：不白屏`), x.body > 40 && !errs.length, [x.body, errs]); if (!W) T(tg(`${s}：草稿在`), !!x.draft && x.draft.text === DRAFT, x.draft); errs.length = 0 };
     const reload = async (pg, which) => { cur = which; await pg.reload(); await pg.settle(1200) };
 
     // 夹具：历史上每种存储样本，当前构建都要读成已登录态（nbq_sb / nbq_ho 看内存里的登录；nbq_snap 看离线时用快照画出来）
