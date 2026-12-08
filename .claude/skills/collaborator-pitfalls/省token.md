@@ -10,6 +10,7 @@
    |---|---|---|
    | `long` 上下文 ≥120K 提醒（12-08 前 150K） | 11-17 | 每人类回合 cache 读 |
    | `newtask` ≥150K 时每条新消息提示「新任务开新会话」（UserPromptSubmit，只提示，`NBQ_NEWTASK_K`） | 12-08 | 超 150K 会话占比 |
+   | `ghdirect` 直接 `gh api …/pulls/<号>`（整份 JSON / 只取状态）、读 `actions/runs`、`gh run list/view` → 提示改用 `pr_state.sh` / `ci_wait.sh`（PreToolUse 注入，只提示、同会话同种一次，`NBQ_GHDIRECT=0`；#1103） | 12-09 | 同类调用次数 |
    | `edits` 同文件反复改 | 11-17 | 每 PR 平均回合 |
    | `poll` 手写轮询 / `gh pr list` 等云会话 403 写法拦截（11-19 补） | 11-17 | 通知占比 |
    | `wake` 大会话拒订阅 / 唤醒（#347） | 11-17 | 通知占比 |
