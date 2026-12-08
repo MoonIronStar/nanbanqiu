@@ -29,7 +29,7 @@ function App(el,init){
   const LH=(x,o={})=>lineHTML(x,Object.assign({my:S.homes},o));
   const LHL=()=>{let n=0;return x=>LH(x,{lazy:!!(x.pic&&x.pic.ph)&&n++>=2})};   // 主列表（#488）：前 2 张带图卡片立即加载（首屏，原生 lazy 会让首屏图晚一拍），其余屏外延迟；文字帖不占名额
   const mycHTML=()=>S.homes.length?`<div class="myc"><span class="lb">我的球场</span><button data-myc="" class="${!S.filt?'on':''}">全部</button>${S.homes.map(h=>{const n=S.L.filter(x=>x.w===h&&!x.area&&Date.now()-x.t<3*H).length;return `<button data-myc="${h}" class="${S.filt===h?'on':''}">${esc(COURTS[h].n)}${n?`<b>${n}</b>`:''}</button>`}).join('')}</div>`:'';
-  const rank=x=>(S.homes.includes(x.w)&&!x.area?1.6:1)*score(x)*(S.lc[catOf(x)]?.3:1)*(S.lu[U(x).n]?.3:1)*(S.lf&&(x.km||0)>2.5?.35:1);
+  const rank=x=>score(x)+Math.log((S.homes.includes(x.w)&&!x.area?1.6:1)*(S.lc[catOf(x)]?.3:1)*(S.lu[U(x).n]?.3:1)*(S.lf&&(x.km||0)>2.5?.35:1));
   // 一条流，最多一个筛选：只看我的球场 / 某个球场 / 某个话题
   const fOk=x=>S.mineOnly&&S.homes.length?(S.homes.includes(x.w)&&!x.area):!S.f?true:S.f.k==='court'?(x.w===S.f.v&&!x.area):x.topic===S.f.v;
   const fbarHTML=n=>{if(!S.f)return '';const tp=S.f.k==='topic',lab=tp?'#'+esc(S.T[S.f.v].t):esc(COURTS[S.f.v].n);
@@ -48,12 +48,42 @@ function App(el,init){
   const heldC=x=>!!S.cpend&&S.cpend.includes(x),heldW=x=>!!S.wpend&&S.wpend.includes(x);
   const pill2=(sel,q,ok)=>{const n=(q||[]).filter(x=>S.L.includes(x)&&ok(x)).length,m=$(sel);if(!m)return n;if(n){m.textContent=`↑ ${n} 条新动态`;m.classList.add('show')}else m.classList.remove('show');return n};
   const cpillSync=()=>pill2('[data-cmore]',S.cpend,x=>x.w===S.court&&!x.area),wpillSync=()=>pill2('[data-wmore]',S.wpend,x=>x.topic===S.wall);
+  // ---- 分页（取消 24 小时时效，20261208）：S.cur[视图] = 下一页游标（undefined 还没读过 · null 到底了）。视图 '' 首页 · 't:话题' · 'v:球场 id' · 'mine' 相册
+  S.cur={};S.busy={};S.perr={};S.paged={};S.batch=0;S.dry=0;
+  const courtKey=c=>{const v=c&&COURTS[c]&&COURTS[c].vid;return v?'v:'+v:''},homeKey=()=>S.f?(S.f.k==='topic'?'t:'+S.f.v:courtKey(S.f.v)):'';
+  const pgHTML=k=>{if(!S.real||!S.loaded)return '';const c=S.cur[k],own=k===''||k==='mine';
+    if(c===null)return S.paged[k]?'<div class="sbpg">没有更早的了</div>':'';
+    if(own?c===undefined:S.cur['']===null)return '';   // 首页还没读完；或全站都读完了（按话题 / 球场不用再单独取）
+    if(S.perr[k]||S.dry>=5)return `<button class="sbpg" data-pg="${k}" data-pgre>${S.perr[k]?'没读到更早的 · 点这里重试':'看更早的'}</button>`;
+    return `<div class="sbpg" data-pg="${k}"></div>`};
+  const pgIO=window.IntersectionObserver?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)loadMore(e.target.dataset.pg)}),{rootMargin:'0px 0px 400px'}):null;
+  const pgWatch=()=>el.querySelectorAll('.sbpg[data-pg]:not([data-pgre])').forEach(n=>{if(n._w)return;n._w=1;if(pgIO)pgIO.observe(n)});
+  // 只换底部那一行；新一批插在它前面，看过的卡片一张不动
+  const pgDraw=(k,add)=>{const put=(box,cards,opt)=>{if(!box)return;const old=box.querySelector(':scope>.sbpg');if(cards.length){box.querySelector(':scope>.empty')?.remove();const h=cards.map(x=>LH(x,opt)).join('');if(old)old.insertAdjacentHTML('beforebegin',h);else box.insertAdjacentHTML('beforeend',h)}if(old)old.remove()};
+    const tail=box=>{if(box)box.insertAdjacentHTML('beforeend',pgHTML(k))},byT=a=>a.slice().sort((x,y)=>y.t-x.t);
+    if(k==='mine'){const s=el.querySelector('.album .scroll'),t=s?s.scrollTop:0;if(S.album){drawAlbum();el.querySelector('.album .scroll').scrollTop=t}return}
+    if(S.wall&&k==='t:'+S.wall)drawWall();
+    if(S.court&&k===courtKey(S.court)){const b=el.querySelector('[data-s="court"]');if(b){const m=b.parentNode;m.querySelector(':scope>.sbpg')?.remove();put(b,byT(add.filter(x=>courtRows().includes(x))),{court:1});tail(m)}}
+    if(k===homeKey()){const xs=add.filter(x=>pass(x)&&fOk(x));
+      if(homeStale()||(S.f&&S.f.k==='topic'&&S.vw==='grid')){const t=sc.scrollTop;drawHome();sc.scrollTop=t}else{put(list,S.f?byT(xs):xs.slice().sort((a,b)=>rank(b)-rank(a)));tail(list)}}
+    setCnt();if(desk)drawRail();pgWatch()};
+  const loadMore=async(k,tap)=>{const net=rlNet();if(!net||!S.loaded||S.busy[k]||S.cur[k]===null||((k===''||k==='mine')&&S.cur[k]===undefined)||(S.perr[k]&&!tap))return;
+    if(tap)S.dry=0;S.busy[k]=1;delete S.perr[k];const ep=S.ep,q={};if(S.cur[k])q.before=S.cur[k];if(k[0]==='t')q.topic=k.slice(2);if(k[0]==='v')q.venue=k.slice(2);
+    const r=await net.get(k==='mine'?'/api/sideline/mine':'/api/sideline/feed',q,k==='mine'?undefined:{anon:true});delete S.busy[k];if(ep!==S.ep||!rlNet())return;
+    if(!r.ok){S.perr[k]=1;pgDraw(k,[]);return}
+    const posts=r.data.posts||[];rlTopics(r.data,posts);const c=rlCtx(r.data.profiles||{}),batch=k===''?++S.batch:0,add=[],pool=k==='mine'?S.A:S.L;
+    posts.forEach(p=>{if(S.gone.has(String(p.id)))return;const had=find(p.id);
+      if(k==='mine'){if(had)return;const x=sbFromPost(p,c);x.mine=true;x.album=1;if(p.status==='hidden')x.hid=1;pool.push(x);add.push(x);return}
+      let x=S.L.find(y=>String(y.id)===String(p.id));if(x){if(k===''&&x.side){x.side=0;x.pg=batch;add.push(x)}return}
+      x=sbFromPost(p,c);if(k==='')x.pg=batch;else x.side=1;pool.push(x);add.push(x)});
+    S.cur[k]=r.data.next||null;S.paged[k]=1;S.dry=add.some(x=>k==='mine'||fOk(x))?0:S.dry+1;recount();pgDraw(k,add)};
+  el.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pgre]');if(b)loadMore(b.dataset.pg,true)});
   const drawHome=()=>{setCnt();const mine=!!(S.mineOnly&&S.homes.length),fil=mine||!!S.f;
-    const L=S.L.filter(x=>pass(x)&&fOk(x)&&!held(x)).sort((a,b)=>fil?b.t-a.t:rank(b)-rank(a)),grid=S.f&&S.f.k==='topic'&&S.vw==='grid',rows=grid?[gridHTML(L)]:L.map(LHL());
+    const L=S.L.filter(x=>pass(x)&&fOk(x)&&!held(x)&&(S.f||!x.side)).sort((a,b)=>fil?b.t-a.t:(a.pg||0)-(b.pg||0)||rank(b)-rank(a)),grid=S.f&&S.f.k==='topic'&&S.vw==='grid',rows=grid?[gridHTML(L)]:L.map(LHL());
     if(!fil&&!desk&&L.length){rows.splice(2,0,`<div class="it itc">${topicCard()}</div>`);if(rows.length>8)rows.splice(7,0,hotHTML());if(rows.length>14)rows.splice(13,0,talkHTML())}
     if(S.real&&!fil&&!L.length)rows.push(S.loaded?emptyCard():`<div class="empty">${S.loadErr?'没连上网络，稍后会自动重试':'正在读取场边…'}</div>`);
     if(fil&&!rows.length)rows.push(`<div class="empty">${mine?'你的球场今天还很安静':'这里今天还很安静'}</div>`);
-    list.innerHTML=fbarHTML(L.length)+rows.join('');list.classList.toggle('emp',!!(S.real&&S.loaded&&!fil&&!L.length));   // 一条都没有：只留一张邀请，居中（不再叠一张重复的「今日推荐」卡，11-24）
+    list.innerHTML=fbarHTML(L.length)+rows.join('')+pgHTML(homeKey());pgWatch();list.classList.toggle('emp',!!(S.real&&S.loaded&&!fil&&!L.length));   // 一条都没有：只留一张邀请，居中（不再叠一张重复的「今日推荐」卡，11-24）
     {const sub=$('.hd .sub');if(sub)sub.classList.toggle('quiet',!S.L.filter(pass).length)}
     const mt=$('[data-mine]');if(mt){mt.classList.toggle('on',mine);mt.style.display=S.homes.length?'':'none'}
     pillSync();if(desk)drawRail()};
@@ -122,10 +152,10 @@ function App(el,init){
       <div class="scroll" style="padding-top:0"><div class="ch"><div class="k">${mine?'我的球场 · '+esc(c.area.split(' · ').pop()):esc(c.area)}</div><h3>${esc(c.n)}</h3></div>
       
       <div class="mod"><div class="mh"><span class="dot"></span><b>刚刚发生</b><small data-ccnt>近 3 小时 · ${L.length} 条</small></div>
-        <div data-s="court">${L.map(x=>LH(x,{court:1})).join('')||'<div class="empty">近 3 小时还没有动态</div>'}</div></div>
+        <div data-s="court">${L.map(x=>LH(x,{court:1})).join('')||'<div class="empty">近 3 小时还没有动态</div>'}</div>${pgHTML(courtKey(S.court))}</div>
       </div>
       <div class="bar"><div class="box"><span class="hint" style="right:60px">在 ${esc(S.court)} 发一条…</span><input maxlength="${CFG.settings.post_max_len}" data-cin><button class="send" data-csend disabled>${ic('up')}</button></div></div><button class="more" data-cmore></button>`;
-    cpillSync();
+    cpillSync();pgWatch();
     const ci=v.querySelector('[data-cin]'),cs=v.querySelector('[data-csend]'),ch=v.querySelector('.hint');
     ci.oninput=()=>{cs.disabled=!ci.value.trim();ch.style.display=ci.value?'none':'block'};ci.onkeydown=e=>{if(e.key==='Enter'&&!nbqImeEnter(e)&&!cs.disabled)cs.click()}};
   const drawSheet=()=>{const x=find(S.open);if(!x)return;const L=life(x.t),a=ago(x.t),ps=x.pics||[];
@@ -306,7 +336,7 @@ function App(el,init){
     $('.album').innerHTML=`<div class="cnav"><button class="ib" data-aback>${ic('back')}</button><button class="bkh" data-gohome>场边</button></div>
       <div class="scroll" style="padding-top:0"><div class="ah"><div class="k">${ic('lock')}仅自己可见</div><h3>我发布的场边</h3><p>你发的每一条，公开 24 小时后自动存到这里。</p></div>
       ${pend.length?`<div class="pend">${pend[0].pic?`<span class="th">${PIC(pend[0].pic,'hero',pend[0].tone,{sz:'48px',am:0})}</span>`:''}<div>公开中 <b>${pend.length} 条</b>，${life(pend[0].t).txt.replace('还剩 ','')}后存到这里</div></div>`:''}
-      ${nbqByMonth(S.A).map(({y,m,items})=>`<div class="mon">${y===y0?['','一','二','三','四','五','六','七','八','九','十','十一','十二'][m]+'月':y+'年'+m+'月'}</div><div class="ag">${items.map(x=>x.pic?`<div class="at" data-pic="${x.id}">${PIC(x.pic,'hero',x.tone,{sz:ALSZ,lazy:true})}<em>${md(x.t)}</em></div>`:`<div class="at tx3"><p>${esc(x.x)}</p><em>${md(x.t)}</em></div>`).join('')}</div>`).join('')}</div>`};
+      ${nbqByMonth(S.A).map(({y,m,items})=>`<div class="mon">${y===y0?['','一','二','三','四','五','六','七','八','九','十','十一','十二'][m]+'月':y+'年'+m+'月'}</div><div class="ag">${items.map(x=>x.pic?`<div class="at" data-pic="${x.id}">${PIC(x.pic,'hero',x.tone,{sz:ALSZ,lazy:true})}<em>${md(x.t)}</em></div>`:`<div class="at tx3"><p>${esc(x.x)}</p><em>${md(x.t)}</em></div>`).join('')}</div>`).join('')}${pgHTML('mine')}</div>`;pgWatch()};
   const showRemind=id=>{const x=find(id);if(!x)return;const r=$('.remind'),mins=Math.max(1,Math.round((24*H-(Date.now()-x.t))/M));
     r.innerHTML=`${x.pic?`<span class="th">${PIC(x.pic,'hero',x.tone,{sz:'48px',am:0})}</span>`:''}<div><p>「${esc(x.x.length>12?x.x.slice(0,12)+'…':x.x)}」还剩 <b>${mins} 分钟</b>，刚刚又有 3 个人点了网球。</p><div class="bt"><button class="k1" data-keep1="${x.id}">留下来</button><button data-letgo>让它走</button></div></div>`;
     r.classList.add('show')};
@@ -332,9 +362,9 @@ function App(el,init){
   const drawWall=()=>{const T=S.T[S.wall];if(!T)return;const P=S.L.filter(x=>x.topic===S.wall&&!heldW(x)&&Date.now()-x.t<24*H).sort((a,b)=>b.floor-a.floor),v=$('.wall'),old=v.querySelector('.scroll'),top=old?old.scrollTop:0;
     v.innerHTML=`<div class="cnav"><button class="ib" data-wback>${ic('back')}</button><button class="bkh" data-gohome>场边</button><button class="ib" data-wshare title="分享这个话题">${ic('share')}</button></div>
       <div class="scroll" style="padding-top:0"><div class="wh"><div class="k">${T.k}</div><h3>#${esc(T.t)}</h3><p>${esc(T.q)}</p><div class="ws"><span class="dot"></span><b>${T.n}</b> 张 · 最新在前</div></div>
-      <div class="wg">${P.map(x=>`<div class="wt${x.ed?' ed tx2':x.pic?'':' tx2'}"${x.ed?'':` data-ln="${x.id}"`}${x.pic?` style="aspect-ratio:${isPt(x.pic)?'4/5':'1/1'}"`:''}>${x.pic?PIC(x.pic,'hero',x.tone):`<p>${esc(x.x)}</p>`}<span class="fl">${x.ed?'No.1 · 场边出题':'No.'+x.floor}</span></div>`).join('')}</div></div>
+      <div class="wg">${P.map(x=>`<div class="wt${x.ed?' ed tx2':x.pic?'':' tx2'}"${x.ed?'':` data-ln="${x.id}"`}${x.pic?` style="aspect-ratio:${isPt(x.pic)?'4/5':'1/1'}"`:''}>${x.pic?PIC(x.pic,'hero',x.tone):`<p>${esc(x.x)}</p>`}<span class="fl">${x.ed?'No.1 · 场边出题':'No.'+x.floor}</span></div>`).join('')}</div>${pgHTML('t:'+S.wall)}</div>
       <button class="wfab" data-wgo>${ic('cam')}我也发一张</button><button class="more" data-wmore></button>`;
-    v.querySelector('.scroll').scrollTop=top;wpillSync()};
+    v.querySelector('.scroll').scrollTop=top;wpillSync();pgWatch()};
   const render=()=>{drawHome();drawComposer();if(S.court)drawCourt();if(S.open)drawSheet();if(S.view)drawViewer();if(S.wall)drawWall();if(S.album)drawAlbum();if(S.cmp)drawCompose();if(S.share)drawShare();state()};
 
   // 滚动状态：手指在屏幕上，或 250ms 内还在滚（惯性）
@@ -660,7 +690,8 @@ function App(el,init){
     for(let i=0;i<5;i++){const r=await net.get('/api/sideline/feed',before?{before}:{},{anon:true});
       if(ep!==S.ep)return false;
       if(!r.ok){if(!S.loaded){S.loadErr=r.code;drawHome()}return false}
-      all.push(...(r.data.posts||[]));Object.assign(prof,r.data.profiles||{});Object.assign(tops,r.data.topics||{});before=r.data.next;if(!before)break}
+      all.push(...(r.data.posts||[]));Object.assign(prof,r.data.profiles||{});Object.assign(tops,r.data.topics||{});before=r.data.next;const last=all[all.length-1];if(!before||sbTs(last.publish_at)<Date.now()-24*H)break}
+    S.cur={'':before||null};S.busy={};S.perr={};S.paged={};S.batch=0;S.dry=0;
     const d={posts:all,profiles:prof,topics:tops};sbLS(SB_FEED_KEY,{u:rlMe(),at:Date.now(),d});S.lastPoll=Date.now();useFeed(d);return true};
   // 配置：读最新版；只往前（内置 v1 / 旧缓存都不会盖掉后台发布的 v2）
   const cfgDone=()=>{TODAY=sbToday();sbApplyTopics(TOPICS);sbApplyTopics(S.T);S.L.forEach(x=>{if(x.topic){sbTopicEnsure(S.T,x.topic);sbTopicEnsure(TOPICS,x.topic)}});recount();if(S.rehint)S.rehint();render()};
@@ -674,7 +705,7 @@ function App(el,init){
       if(dead.length){dead.forEach(x=>el.querySelectorAll(`[data-s] [data-ln="${x.id}"]`).forEach(collapse));S.L=S.L.filter(x=>!dead.includes(x));S.pend=(S.pend||[]).filter(x=>S.L.includes(x));homeSync(480);
         if(S.open&&!find(S.open)){shut();toast('这条已经不在了')}pillSync();setCnt()}
       posts.slice().reverse().forEach(p=>{const x=find(p.id);
-        if(x){if(!x._bn){x.b=Math.max(0,(+p.balls||0)-(p.my_ball?1:0));x.my=!!p.my_ball}x.rn=+p.replies||0;paintBall(x)}
+        if(x){if(x.side){x.side=0;x.pg=0}if(!x._bn){x.b=Math.max(0,(+p.balls||0)-(p.my_ball?1:0));x.my=!!p.my_ball}x.rn=+p.replies||0;paintBall(x)}
         else if(!S.gone.has(String(p.id)))insertPost0(sbFromPost(p,c),false)});
       recount();setCnt()}
     finally{S.polling=false}};
@@ -715,6 +746,7 @@ function App(el,init){
   // 我发过的（#369 PR-C）：相册读 /api/sideline/mine，含已过 24 小时、被隐藏、还没公开的；进相册时读一次
   const loadMine=async()=>{const net=rlNet();if(!net||!rlMe())return;const all=[],prof={};let before=null;
     for(let i=0;i<4;i++){const r=await net.get('/api/sideline/mine',before?{before}:{});if(!r.ok||!rlNet())return;all.push(...(r.data.posts||[]));Object.assign(prof,r.data.profiles||{});rlTopics(r.data,r.data.posts);before=r.data.next;if(!before)break}
+    S.cur.mine=before||null;
     const c=rlCtx(prof),inL=new Set(S.L.map(x=>String(x.id)));
     S.A=all.filter(p=>!inL.has(String(p.id))&&!S.gone.has(String(p.id))).map(p=>{const x=sbFromPost(p,c);x.mine=true;x.album=1;if(p.status==='hidden')x.hid=1;return x});
     if(S.album)drawAlbum()};
@@ -756,7 +788,7 @@ function App(el,init){
   // 通知点开：那条不在已读的列表里（超过读的页数 / 已过 24 小时）→ 单独读一条放进去再打开；读不到 = 已经不在了
   const ensurePost=async id=>{if(find(id))return true;const net=rlNet();if(!net)return false;const r=await net.get('/api/sideline/posts/'+id,undefined,{anon:true});if(!r.ok||find(id))return !!find(id);
     const c=rlCtx(r.data.profiles||{});rlTopics(r.data,[r.data.post]);const x=sbFromPost(r.data.post,c);
-    if(r.data.post.public===false){x.album=1;S.A.push(x)}else{S.L.push(x);S.L.sort((a,b)=>b.t-a.t)}return true};
+    if(r.data.post.public===false){x.album=1;S.A.push(x)}else{x.side=1;S.L.push(x)}return true};
   const rlBoot=()=>{S.sig=sigNow();const c=sbLS(SB_FEED_KEY);
     if(c&&c.u===rlMe()&&c.d&&Date.now()-c.at<24*H){try{useFeed(c.d)}catch(e){}}
     loadFeed();cfgLoad();
