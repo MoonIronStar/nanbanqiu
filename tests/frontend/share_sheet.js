@@ -47,7 +47,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T(`${tag} 图生好后：按钮放开、预览是 <img>（生成好的那张）、保存图片可点`, await ready('moments') && await pg.evaluate(() => { const r = document.getElementById('nbqs'), g = r.querySelector('[data-nbqs="go"]'); return !g.disabled && /分享到微信/.test(g.textContent) && !!r.querySelector('.nbqs-pane:not([hidden]) .nbqs-m img[src^="blob:"]') && !r.querySelector('[data-nbqs="sub"][data-k="save"]').disabled }));
 
     // 当前这张好了之后，另一个渠道在后台自己生好：切过去直接是图，没有骨架闪一下
-    await pg.until(async () => (await st()).a.xhs.st === 'ok', 8000);
+    if (!(await pg.until(async () => (await st()).a.xhs.st === 'ok', 8000))) throw new Error('等小红书图生成好超时（R003）');
     T(`${tag} 另一个渠道后台预生成：没点之前就好了`, (await st()).a.xhs.st === 'ok');
     // ① ② ⑤ 切到小红书：节点不变、立刻切换、触发一次生成、二维码带 xhs
     const mark = await pg.evaluate(() => { const r = document.getElementById('nbqs'); r.__m = 1; r.querySelectorAll('.nbqs-pane').forEach(p => p.__m = 1); return window.__h2c.calls.length });
@@ -79,7 +79,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T(`${tag} 主按钮（没有系统分享）：走保存图片 + 提示，不抛错`, await pg.evaluate(() => window.__imgSave === 1 && /文案已复制/.test((document.querySelector('.toast,#toast') || {}).textContent || '')) && errs.length === 0, errs);
 
     // ④ 生成失败 → 重试；关掉浮层后排队的不再开始
-    await pg.evaluate(() => { window.__failN = 3; window.__ms = 100; saveCard('jason') }); await pg.until(async () => (await st()).a.moments.st === 'fail', 4000);
+    await pg.evaluate(() => { window.__failN = 3; window.__ms = 100; saveCard('jason') }); if (!(await pg.until(async () => (await st()).a.moments.st === 'fail', 4000))) throw new Error('等朋友圈图进入失败态超时（R003）');
     const fl = await pg.evaluate(() => ({ retry: !!document.querySelector('.nbqs-pane:not([hidden]) [data-nbqs="retry"]'), go: document.querySelector('[data-nbqs="go"]').disabled }));
     T(`${tag} 生成失败：预览处给「重试」，主按钮放开（走退路）`, fl.retry && !fl.go, fl);
     const nf = await pg.evaluate(() => window.__h2c.calls.length);
@@ -93,14 +93,14 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     // ⑦ 徽章
     const code = await pg.evaluate(() => { ME = USERS.han; const b = stats('han').badges.find(x => x.got); window.__pc = 0; const o = bdgPoster2; bdgPoster2 = function () { window.__pc++; return o.apply(this, arguments) }; return b && b.code });
     if (code) {
-      await pg.evaluate(c => { bdgShare('han', c) }, code); await pg.until(async () => (await st()).a.moments.st === 'ok', 8000);
+      await pg.evaluate(c => { bdgShare('han', c) }, code); if (!(await pg.until(async () => (await st()).a.moments.st === 'ok', 8000))) throw new Error('等朋友圈图生成好超时（R003）');
       const bo = await pg.evaluate(() => { const r = document.getElementById('nbqs'); return { key: r.dataset.key, tabs: r.querySelectorAll('[role="tab"]').length, img: !!r.querySelector('.nbqs-pane:not([hidden]) .nbqs-m img[src^="blob:"]'), copy: r.querySelector('[data-nbqs="sub"][data-k="copy"] em.t').textContent, tip: r.querySelector('.sc-fine').textContent, cls: r.classList.contains('bsh') } });
       T(`${tag} 徽章：同一个组件（两个标签、预览是图、「复制文案」）`, bo.key === 'badge' && bo.tabs === 2 && bo.img && bo.copy === '复制文案' && bo.cls, bo);
       { const hh = await heights(); T(`${tag} 徽章：切标签浮层高度不变`, hh[0] === hh[1] && hh[1] === hh[2], hh) }
       await pg.evaluate(() => document.querySelector('[data-nbqs="to"][data-v="xhs"]').click());
       const bx = await pg.evaluate(async code => { let got = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { got = t } }, configurable: true }); document.querySelector('[data-nbqs="sub"][data-k="copy"]').click(); await new Promise(r => setTimeout(r, 80)); const t = bshText('han', code, 'xhs'); return { ch: NbqShare.current().ch, ok: got === t.title + '\n\n' + t.body, got } }, code);
       T(`${tag} 徽章切小红书：「复制文案」复制的是小红书的标题 + 正文`, bx.ch === 'xhs' && bx.ok, bx);
-      await pg.until(async () => (await st()).a.xhs.st === 'ok', 8000); await pg.evaluate(async () => { for (let i = 0; i < 3; i++) { document.querySelector('[data-nbqs="to"][data-v="moments"]').click(); await new Promise(r => requestAnimationFrame(() => r())); document.querySelector('[data-nbqs="to"][data-v="xhs"]').click(); await new Promise(r => requestAnimationFrame(() => r())) } });
+      if (!(await pg.until(async () => (await st()).a.xhs.st === 'ok', 8000))) throw new Error('等小红书图生成好超时（R003）'); await pg.evaluate(async () => { for (let i = 0; i < 3; i++) { document.querySelector('[data-nbqs="to"][data-v="moments"]').click(); await new Promise(r => requestAnimationFrame(() => r())); document.querySelector('[data-nbqs="to"][data-v="xhs"]').click(); await new Promise(r => requestAnimationFrame(() => r())) } });
       T(`${tag} 徽章：两个渠道各生成一次，来回切不重画（bdgPoster2 共 2 次）`, (await pg.evaluate(() => window.__pc)) === 2, await pg.evaluate(() => window.__pc));
     } else T(`${tag} 徽章：演示用户有已获得的徽章`, false);
     // ⑧ 球局「发到小红书」（手机端，单渠道）：同一个组件，不画标签，有返回；生图一次；点主按钮 = 复制文案 + 系统分享带图
@@ -124,7 +124,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await pg.goto('https://nanbanqiu.test/'); await pg.settle(600);
     await pg.evaluate(() => { ME = USERS.han; navigator.canShare = () => false; window.__ev = []; document.addEventListener('nbqshare', e => window.__ev.push(e.detail.type + ':' + (e.detail.reason || '')));
       window.html2canvas = () => new Promise(ok => setTimeout(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 52; c.getContext('2d').fillRect(0, 0, 64, 52); ok(c) }, 9000)); saveCard('han') });
-    await pg.until(() => pg.evaluate(() => NbqShare.current().a.moments.st === 'slow'), 10500);
+    if (!(await pg.until(() => pg.evaluate(() => NbqShare.current().a.moments.st === 'slow'), 10500))) throw new Error('等朋友圈图进入慢状态超时（R003）');
     const sl = await pg.evaluate(() => ({ st: NbqShare.current().a.moments.st, go: document.querySelector('[data-nbqs="go"]').disabled, ev: window.__ev.join(' ') }));
     T('超过 8 秒：状态 slow、主按钮放开（走退路）、报 error:timeout', sl.st === 'slow' && !sl.go && /error:timeout/.test(sl.ev), sl);
     T('慢的图稍后好了：状态变 ok，预览补上 <img>', await pg.until(() => pg.evaluate(() => NbqShare.current().a.moments.st === 'ok' && !!document.querySelector('.nbqs-m img[src^="blob:"]')), 4000));
