@@ -3,16 +3,26 @@
 派生脚本（每版一个，十几行，放会话笔记目录，不进原型目录）：
     import sys; sys.path.insert(0, '<仓库>/tools/proto'); from derive import Proto
     p = Proto('docs/prototypes/网球日志_v66_书写.html', 67, '合并')  # → 同目录 网球日志_v67_合并.html，旧版不动
-    p.bump()                          # <title> 和 localStorage 键里的 v66 → v67（file:// 下各版共用存储，不换会串数据）
+    p.bump()                          # <title> 和 localStorage 键里的 v66 → v67（file:// 下各版共用存储，不换会串数据）；提示同步同系列场景清单
+    p.tokens()                        # 注入 前端风格.md 的令牌变量（@layer，原型自己的 :root 照样盖得住）；列出与令牌不同的同名变量
     p.R('旧串', '新串')                 # 断言式替换：旧串必须恰好出现 n 次（默认 1）
     p.block('/* 记录 */\\nfunction gameCard', 'function trail(', '新代码')  # 区间 [头, 尾)；锚点带下一行，免得撞上同名注释
     p.merge_css()                     # 合并末尾追加的覆盖层；之后改原规则，不再追加
-    p.save('v67：一句话说明')            # 写 proto-note、node --check 每段脚本、核对体积，没过不落盘
+    p.save('v67：一句话说明')            # 写 proto-note、node --check 每段脚本、核对体积，没过不落盘；警告比上一版新增的裸色值
 命令行：
     python3 tools/proto/derive.py merge 旧.html 新.html   只合并样式（验收：node tools/proto/proto.mjs diff）
     python3 tools/proto/derive.py check 页.html           对页里每段脚本跑 node --check
+    python3 tools/proto/derive.py colors 页.html          列出页里的裸色值（--变量 和 var() 兜底以外的颜色字面量）
 """
 import os, re, subprocess, sys, tempfile
+from collections import Counter
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+STYLE_DOC = os.path.join(ROOT, 'docs', 'design', '前端风格.md')
+TOKEN_TAG = '<style id="nbq-tokens">'
+# 同 proto.mjs props.rawColor（#1116 第 3 条）
+RAW = re.compile(r'#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\([^)]*\)', re.I)
+VAR = re.compile(r'var\([^()]*(?:\([^()]*\)[^()]*)*\)')
 
 
 def die(msg):
@@ -33,6 +43,39 @@ def check_scripts(html):
         if r.returncode:
             bad.append(f'第 {i + 1} 段脚本：' + r.stderr.strip().splitlines()[-1])
     return bad
+
+
+def design_tokens():
+    """前端风格.md §1 令牌表（<!-- tokens --> 之间）的手机版列：[(名, 值)]；「—」= 该端没有，跳过。"""
+    doc = open(STYLE_DOC, encoding='utf8').read()
+    m = re.search(r'<!-- tokens -->(.*?)<!-- /tokens -->', doc, re.S)
+    if not m:
+        die('前端风格.md 里没有 <!-- tokens --> 表')
+    out = []
+    for row in m[1].splitlines():
+        c = [x.strip().strip('`') for x in row.strip().strip('|').split('|')]
+        if len(c) >= 3 and c[0].startswith('--') and c[1] not in ('—', '-', ''):
+            out.append((c[0], c[1]))
+    if not out:
+        die('前端风格.md 令牌表解析出 0 个令牌')
+    return out
+
+
+def raw_colors(html):
+    """样式（第二段起的 <style> 及 style= 属性 / 脚本里拼的 style 串）里，--变量 以外的颜色字面量：Counter{'属性: 色值'}。
+    注入的令牌块不算，var() 的兜底值不算。"""
+    html = re.sub(re.escape(TOKEN_TAG) + r'.*?</style>', '', html, flags=re.S)
+    css = ' '.join(re.findall(r'<style[^>]*>(.*?)</style>', html, re.S))
+    rest = re.sub(r'<style[^>]*>.*?</style>', '', html, flags=re.S)
+    css += ' ; ' + ' ; '.join(re.findall(r'style\s*=\s*\\?["\'`]([^"\'`<>]*)', rest))
+    css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+    hit = Counter()
+    for prop, val in re.findall(r'(?<![\w-])([a-z-]+)\s*:\s*([^;{}]+)', css, re.I):
+        if prop.startswith('--'):
+            continue
+        for c in RAW.findall(VAR.sub('', val)):
+            hit[f'{prop}: {c.lower()}'] += 1
+    return hit
 
 
 class Proto:
@@ -72,6 +115,30 @@ class Proto:
         self.s = self.s.replace(t[0], t[0].replace(o, v), 1)
         self.s, k = re.subn(rf"(['\"][\w-]*_){o}(['\"])", rf'\g<1>{v}\2', self.s)
         print(f'bump: title + {k} 个存储键 {o} → {v}' + ('（没找到存储键：页面不存数据就没事）' if not k else ''))
+        self.scenario_hint()
+
+    def scenario_hint(self):
+        """场景清单跟原型走（#1116 第 2 条）：{系列}/场景.mjs，proto.mjs test / diff 不给清单时用它。"""
+        d = os.path.dirname(self.out)
+        c = [os.path.join(d, self.series, '场景.mjs')] + ([os.path.join(d, '场景.mjs')] if os.path.basename(d) == self.series else [])
+        f = next((x for x in c if os.path.exists(x)), None)
+        if f:
+            print(f'场景清单：{f}——这版改了选择器 / 状态 / 禁用词就同步改它（只改差异），proto.mjs test 不给清单时用它')
+        else:
+            print(f'场景清单：还没有 {c[0]}——复制 tools/proto/example_scenario.mjs 过去改选择器，之后每版只同步差异')
+
+    def tokens(self):
+        """把 前端风格.md 的令牌注入成 CSS 变量（#1116 第 4 条）：放在第一段 <style> 前、包在 @layer 里——
+        原型自己的 :root 同名变量照样生效（看不出变化），新写的样式直接 var(--g) 就能用，进正式代码零换算。
+        再跑一次只换内容不重复插。"""
+        tk = design_tokens()
+        block = TOKEN_TAG + '@layer tokens{:root{' + ';'.join(f'{k}:{v}' for k, v in tk) + '}}</style>'
+        self.s, k = re.subn(re.escape(TOKEN_TAG) + r'.*?</style>', lambda _: block, self.s, flags=re.S)
+        if not k:
+            self.R('<style>', block + '\n<style>')
+        own = dict(re.findall(r'(--[\w-]+)\s*:\s*([^;}]+)', re.search(r'<style>(.*?)</style>', self.s, re.S)[1].split('@media')[0]))
+        drift = [f'{n} {own[n].strip()}≠{v}' for n, v in tk if n in own and own[n].strip().lower() != v.lower()]
+        print(f'tokens: 注入 {len(tk)} 个令牌' + (f'；原型自定同名变量与令牌不同 {len(drift)} 个：' + '，'.join(drift) if drift else ''))
 
     def merge_css(self):
         before = self.s.index('</style>') - self.s.index('<style>')
@@ -93,6 +160,12 @@ class Proto:
         old = open(self.src, encoding='utf8').read()
         if strip(self.s) < strip(old) * 0.9:
             die(f'样式以外缩了 {strip(old)} → {strip(self.s)} 字符（区间锚点删多了？v57 踩过），没写文件')
+        new = raw_colors(self.s) - raw_colors(old)
+        if new:
+            n = sum(new.values())
+            print(f'警告：比上一版新增裸色值 {n} 处（改用 前端风格.md 的令牌 var(--g) 等；要新色先改文档）：' + '；'.join(list(new)[:6]) + ('…' if len(new) > 6 else ''))
+        else:
+            print('裸色值：没有新增')
         open(self.out, 'w', encoding='utf8').write(self.s)
         print(f'写出 {self.out}（{len(old)} → {len(self.s)} 字符）' + ('；合并过样式，先跑 proto.mjs diff 到 0 处不同' if self.merged else ''))
 
@@ -239,6 +312,9 @@ if __name__ == '__main__':
         bad = check_scripts(open(a[1], encoding='utf8').read())
         print('\n'.join(bad) or '脚本语法都过')
         sys.exit(1 if bad else 0)
+    elif len(a) == 2 and a[0] == 'colors':
+        h = raw_colors(open(a[1], encoding='utf8').read())
+        print(f'裸色值 {sum(h.values())} 处、{len(h)} 种：' + '；'.join(f'{k}×{n}' for k, n in h.most_common(12)))
     else:
         print(__doc__)
         sys.exit(2)

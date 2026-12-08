@@ -1,5 +1,7 @@
 // 整页单文件原型：自测 / 样式对照 / 截图拼图，三处共用一份「场景清单」（#992 v1–v67 沉淀，写法见 README.md）
-//   node tools/proto/proto.mjs test 场景.mjs 页.html [--shots=目录] [--only=375#]   每个状态查报错、横向溢出、undefined/NaN、禁用词、自定义断言
+//   清单里 props 点名启用内置性质断言：顶部对齐、只一个实心按钮、对比度、点击区、无数字、重复选择器、裸色值（#1116 第 3 条）
+//   node tools/proto/proto.mjs test [场景.mjs] 页.html [--shots=目录] [--only=375#] 每个状态查报错、横向溢出、undefined/NaN、禁用词、自定义断言
+//     不给清单：用同系列默认 docs/prototypes/{系列}/场景.mjs（页名 {系列}_v{号}_{版本名}.html；diff 同理）
 //   node tools/proto/proto.mjs diff 场景.mjs 旧.html 新.html [--only=…]           两页同步走同一串状态，逐元素比计算样式与位置；0 处不同为过
 //   node tools/proto/proto.mjs montage 出图.jpg a.jpg b.jpg …                       一排最多 5 张拼一张（读图前 sips -Z 1100 缩）
 // 浏览器：~/.cache/nbq-tests 里的 playwright + 系统 Chrome（PROTO_CHANNEL= 留空改用自带 Chromium）。退出码：有问题 1。
@@ -36,6 +38,65 @@ const dump = () => {
   return out;
 };
 
+// 性质断言（#1116 第 3 条）：清单里 props 点名才查，写法见 README。在页里跑；stat=true 时另查样式表（只查一次）
+const props = ({ cfg, stat }) => {
+  const out = [], cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const rgba = s => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = '#0000'; cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255] };
+  const lum = c => { const f = v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]) };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05) };
+  const over = (t, b) => [0, 1, 2].map(i => t[i] * t[3] + b[i] * (1 - t[3])).concat(1);
+  // 背后的实际底色：往上叠到不透明为止；途中有背景图 / 渐变就返回 null（算不准，跳过）
+  const bgOf = e => { const ls = []; for (let a = e; a; a = a.parentElement) { const c = getComputedStyle(a); if (c.backgroundImage !== 'none') return null; const k = rgba(c.backgroundColor); if (k[3] > 0) { ls.push(k); if (k[3] >= 1) break } } return ls.reduceRight((b, t) => over(t, b), [255, 255, 255, 1]) };
+  const name = e => (e.tagName.toLowerCase() + (e.classList.length ? '.' + [...e.classList].join('.') : '') + (e.id ? '#' + e.id : '')).slice(0, 40) + ((e.innerText || e.value || e.getAttribute('aria-label') || '').trim() ? `「${(e.innerText || e.value || e.getAttribute('aria-label')).trim().replace(/\s+/g, ' ').slice(0, 12)}」` : '');
+  // 看得见：有尺寸、不隐藏；在视口里的再做命中测试，被遮罩 / 弹层盖住的不算
+  const vis = e => {
+    const r = e.getBoundingClientRect(), c = getComputedStyle(e);
+    if (r.width < 1 || r.height < 1 || c.visibility === 'hidden' || e.closest('[aria-hidden="true"],[inert]')) return false;
+    for (let a = e; a; a = a.parentElement) if (+getComputedStyle(a).opacity < 0.05) return false;
+    const x = Math.min(Math.max(r.left + r.width / 2, 0), innerWidth - 1), y = r.top + r.height / 2;
+    if (y < 0 || y >= innerHeight) { for (let a = e; a; a = a.parentElement) if (getComputedStyle(a).position === 'fixed') return false; return true }   // 视口外：滚动可达才算
+    const t = document.elementFromPoint(x, y); return !!t && (e.contains(t) || t.contains(e));
+  };
+  const all = s => [...document.querySelectorAll(s)].filter(vis), pick = (v, d) => v === true ? d : v;
+  for (const g of cfg.align || []) {   // [[a, b, …], …] 每组第一个看得见的元素顶部对齐 ±1px
+    const es = g.map(s => all(s)[0]); if (es.some(e => !e)) continue;
+    const ts = es.map(e => Math.round(e.getBoundingClientRect().top));
+    if (Math.max(...ts) - Math.min(...ts) > 1) out.push(`顶部不齐 ${g.map((s, i) => s + '@' + ts[i]).join(' / ')}`);
+  }
+  if (cfg.oneSolid) {   // 实心 = 底色不透明且和背后底色对比 ≥ 1.5
+    const ss = all(pick(cfg.oneSolid, 'button, a, [role=button]')).filter(e => { const k = rgba(getComputedStyle(e).backgroundColor), b = e.parentElement && bgOf(e.parentElement); return k[3] >= 0.9 && b && ratio(k, b) >= 1.5 }).filter((e, i, a) => !a.some(o => o !== e && o.contains(e)));
+    if (ss.length > 1) out.push(`实心按钮 ${ss.length} 个：${ss.slice(0, 4).map(name).join(' ')}`);
+  }
+  if (cfg.tap) for (const e of all(pick(cfg.tap, 'button, a[href], [role=button], [onclick], input:not([type=hidden]), select, textarea'))) {
+    const r = e.getBoundingClientRect(), m = typeof cfg.tapMin === 'number' ? cfg.tapMin : 44;
+    if (r.width < m || r.height < m) out.push(`点击区 ${Math.round(r.width)}×${Math.round(r.height)} < ${m} ${name(e)}`);
+  }
+  if (cfg.contrast) for (const e of document.querySelectorAll('body *')) {   // 有直接文字的元素；大字（≥24px 或 ≥18.7px 粗体）按 3
+    if (!/\S/.test([...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('')) || !vis(e)) continue;
+    const c = getComputedStyle(e), b = bgOf(e); if (!b) continue;
+    const px = parseFloat(c.fontSize), big = px >= 24 || (px >= 18.66 && +c.fontWeight >= 700);
+    const need = big ? 3 : pick(cfg.contrast, 4.5), k = ratio(over(rgba(c.color), b), b);
+    if (k < need - 0.005) out.push(`对比度 ${k.toFixed(2)} < ${need} ${name(e)}`);
+  }
+  if (cfg.noDigit) for (const e of all(cfg.noDigit)) if (/\d/.test(e.innerText)) out.push(`不该有数字 ${name(e)}`);
+  if (!stat) return out;
+  const rules = [], walk = (list, ctx) => { for (const r of list) { if (r.selectorText != null) rules.push([ctx, r]); if (r.cssRules && r.selectorText == null) walk(r.cssRules, ctx + (r.conditionText || r.name || '') + '|') } };
+  for (const s of document.styleSheets) { try { walk(s.cssRules, '') } catch { } }
+  if (cfg.dupClass) {   // 同一条件下同一选择器写了不止一处（覆盖层没合并干净）
+    const cnt = {}; for (const [c, r] of rules) { const k = c + r.selectorText; cnt[k] = (cnt[k] || 0) + 1 }
+    const d = Object.entries(cnt).filter(x => x[1] > 1);
+    if (d.length) out.push(`重复选择器 ${d.length} 个：${d.slice(0, 6).map(([k, n]) => k.split('|').pop() + '×' + n).join('，')}`);
+  }
+  if (cfg.rawColor) {   // 自定义属性（--x）以外直接写的颜色字面量；var() 里的兜底值不算
+    const re = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(/i, hit = [];
+    const scan = (st, where) => { for (const p of st) if (!p.startsWith('--')) { const v = st.getPropertyValue(p).replace(/var\([^()]*(\([^()]*\)[^()]*)*\)/g, ''); if (re.test(v)) hit.push(`${where} { ${p}: ${v.trim().slice(0, 24)} }`) } };
+    for (const [, r] of rules) scan(r.style, r.selectorText.slice(0, 30));
+    for (const e of document.querySelectorAll('[style]')) scan(e.style, name(e) + '[style]');
+    if (hit.length) out.push(`裸色值 ${hit.length} 处：${hit.slice(0, 4).join('；')}`);
+  }
+  return out;
+};
+
 async function montage(out, files, w = 300) {
   const b = await launch(), p = await b.newPage({ viewport: { width: Math.min(files.length, 5) * (w + 6), height: 400 } });
   const img = f => `<img style="width:${w}px" src="data:image/jpeg;base64,${fs.readFileSync(f).toString('base64')}">`;
@@ -44,15 +105,27 @@ async function montage(out, files, w = 300) {
   console.log(`拼图 ${out}（${Math.round(fs.statSync(out).size / 1024)}KB；超过约 200KB 先 sips -Z 1100 再读）`);
 }
 
+// 同系列默认清单：页旁 {系列}/场景.mjs，或页本身就在 {系列}/ 目录里时同目录的 场景.mjs（#1116 第 2 条）
+function seriesScenario(page) {
+  const m = path.basename(page).match(/^(.+)_v\d+_[^/]*\.html$/), dir = path.dirname(path.resolve(page));
+  if (!m) { console.error(`页名不是 {系列}_v{号}_{版本名}.html，找不到默认清单，请给出场景.mjs：${page}`); process.exit(2) }
+  const c = [path.join(dir, m[1], '场景.mjs'), ...(path.basename(dir) === m[1] ? [path.join(dir, '场景.mjs')] : [])];
+  const f = c.find(x => fs.existsSync(x));
+  if (!f) { console.error(`没有同系列清单（找过 ${c.join('、')}）：复制 tools/proto/example_scenario.mjs 过去改选择器`); process.exit(2) }
+  console.log(`场景清单：${f}`);
+  return f;
+}
+
 async function run() {
   if (mode === 'montage') return montage(args[0], args.slice(1));
-  if (!['test', 'diff'].includes(mode) || args.length < (mode === 'diff' ? 3 : 2)) { console.log(fs.readFileSync(new URL(import.meta.url)).toString().split('\n').slice(0, 5).join('\n')); process.exit(2); }
+  if (['test', 'diff'].includes(mode) && /\.html?$/i.test(args[0] || '')) args.unshift(seriesScenario(args[0]));
+  if (!['test', 'diff'].includes(mode) || args.length < (mode === 'diff' ? 3 : 2)) { console.log(fs.readFileSync(new URL(import.meta.url)).toString().split('\n').slice(0, 6).join('\n')); process.exit(2); }
   const sc = (await import(pathToFileURL(path.resolve(args[0])).href)).default;
   const pages = args.slice(1).map(url);
   const widths = sc.widths || [320, 375, 1280], hashes = sc.hashes || [''];
   const vp = sc.viewport || (w => ({ width: w, height: w > 900 ? 820 : 740 }));
   const b = await launch(), bad = [], shots = [];
-  let n = 0;
+  let n = 0, statDone = false;
   const seen = new Set();
   for (const w of widths) for (const h of hashes) {
     const tag = `${w}${h || '#'}`;
@@ -84,6 +157,9 @@ async function run() {
       if (/undefined|NaN|\[object /.test(t.txt)) bad.push(`${key} 出现 undefined/NaN`);
       if (sc.banned && sc.banned.test(t.txt)) bad.push(`${key} 禁用词「${t.txt.match(sc.banned)[0]}」`);
       for (const m of (sc.check ? await sc.check(p, { w, h, label }) : []) || []) bad.push(`${key} ${m}`);
+      const pc = typeof sc.props === 'function' ? sc.props({ w, h, label }) : sc.props;
+      if (pc) for (const m of await p.evaluate(props, { cfg: pc, stat: !statDone })) if (!seen.has(m)) { seen.add(m); bad.push(`${key} ${m}`) }   // 同一条只报第一次出现
+      statDone = true;
       if (opt.shots && (sc.shots || []).includes(key)) {
         const f = path.join(opt.shots, key.replace(/[^\w一-龥]+/g, '_') + '.jpg');
         await p.screenshot({ path: f, type: 'jpeg', quality: 60 }); shots.push(f);
