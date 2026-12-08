@@ -1,7 +1,8 @@
 /* ===== 组件 ===== */
 // 排序：新鲜（刚发的十几分钟一定在上面）+ 热度（网球、回应）× 距离（越远沉得越快）
+//   返回对数分：次序与原式 2.2·e^(-age/.25) + e^(-age/5)·热度÷距离 相同，但多老的帖都不会归零并列（取消 24 小时时效，20261208）
 const score=x=>{const age=(Date.now()-x.t)/H,heat=Math.log1p(x.b+(x.my?1:0)+2*(x.rn!=null?x.rn:x.r.length)),d=x.km==null?2.5:x.km;
-  return 2.2*Math.exp(-age/.25)+Math.exp(-age/5)*(1+.45*heat)/(1+d/5)};
+  const a=Math.log(2.2)-age/.25,b=Math.log((1+.45*heat)/(1+d/5))-age/5;return Math.max(a,b)+Math.log1p(Math.exp(-Math.abs(a-b)))};
 const F99=n=>n>99?'99+':n;
 const ballBtn=(x,big)=>{const n=x.b+(x.my?1:0);return `<button class="ball${big?' big':''}${x.my?' on':''}" data-ball="${x.id}"><span class="bw"><svg viewBox="0 0 100 100"><use href="#${x.my?'ball':'ball0'}"/></svg></span><span class="odo">${n?`<b>${F99(n)}</b>`:''}</span></button>`};
 // 列表带图卡片的渲染宽（CSS 宽，给 srcset 的 sizes 用）：手机 = 视口 − 28（卡片左右各 14）；电脑版信息流列最宽 740 − 28 = 712。宁可写宽不写窄（写窄会选到小一档的图而发糊）
