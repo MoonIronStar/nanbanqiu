@@ -78,4 +78,8 @@ const out = render(evaluate([...man, ...dep], { acks: { bucket: { at: '2026-11-2
 T('简版不列已做项', !/bucket/.test(out) && /merge/.test(out), out);
 T('标题带核对时间与已做数', /已做 1 项/.test(out) && /2026-11-24 06:00/.test(out), out);
 T('回执标记稳定', ackTag('x') === '<!-- nbq-owner-done:x -->');
+// R002：待办让人在正式站开实验键盘模式（会记在手机上）时，必须写「换回」那一步；已作废的不查。
+const noExit = items => items.filter(i => !i.title.startsWith('【已作废') && /nanbanqiu\.app\S*kbmode=(?!js)/.test(i.title) && !i.title.includes('换回')).map(i => i.id);
+T('自测 红：正式站实验模式待办没写换回', noExit([{ id: 'x', title: '开 https://www.nanbanqiu.app/melbourne/?dbg&kbmode=aria4 看看' }]).length === 1);
+T('正式站实验模式待办都写了换回', noExit(reg.items).length === 0, noExit(reg.items));
 console.log(`owner_todo: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
