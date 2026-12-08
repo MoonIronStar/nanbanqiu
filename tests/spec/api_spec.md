@@ -669,6 +669,8 @@
 
 ### 14.1 读（#369 PR-A，11-18 加；三个读接口都在 `server/api/handler.mjs`，只加不改，不需要库迁移）
 规则仍由库里的行级权限决定（schema ㉕ `sb_post_public` / `sb_post_readable` / `sb_reply_read`），接口只拼查询、分页、整理返回：没登录也能看 24 小时内公开的；屏蔽双方互相看不到；点了不感兴趣的看不到；停用、封禁、注销的人发的看不到；后台隐藏的、本人删除的、还没到公开时间的看不到；自己的（没删的）一直看得到，删了就没了。前台拿不到：后台隐藏原因（`hidden_reason`）、照片识别标签、审核人。
+
+**时效（2026-12-08，`20261208_sb_forever`）**：`POST /api/sideline/posts` 可带 `forever: true`（新版前台恒带）→ 长期公开；不带 → 仍按 `public_hours`（24 小时），老帖与旧版页面的承诺不变。动态流没有时间下限，可选 `topic`、`venue`（uuid，格式不对 422）筛选；翻页用 `before` 游标。本节其余「24 小时」只指 `forever = false` 的帖子。
 - **GET /api/sideline/feed**（参数都可选，不传就用默认值，**别传空串**，空串 422：`city`=melb、`topic`、`before`、`limit`=20；不用登录；带令牌则以本人身份，屏蔽 / 不感兴趣才生效）：本城（默认 melb）24 小时内公开的动态，按公开时间倒序。`topic` 可选（话题 id）；`limit` 1–50，默认 20，超过按 50。**游标分页**：返回 `next`（最后一条的游标，没有下一页为 `null`），下一页带 `before=<next>`；游标 = 公开时间（微秒）+ id，同一时间的两条也不丢不重；游标格式不对 → 422 `invalid`。
   - 返回 `{ posts, next, topics, profiles }`。`posts[]`：`id, user_id, city, body, topic_id, floor, venue_id, photo_count, photos, tone, replies_open, publish_at, balls, replies, mine, my_ball`。**`photo_count` 与 `photos` 从第一天就在，加照片不改形状；11-19（#393 P2）起 `photos` 是 `[{idx, w, h, state, url?, t?, b?}]`，见 §14.17**。`topics`：`{id: {id, title, kind}}`（只含这页用到的；已下线的话题查不到，前台用配置里的名字兜底）；`profiles`：`{user_id: {id, member_no, nickname, last_initial, avatar_*, seal_roll, card_theme, level, gone}}`（和 `public_profiles` 一致，不含手机 / 微信 / 性别）。
   - 参数格式不对（city 不是 2–12 位小写字母、topic 不是话题 id 格式、limit 不是数字）→ 422 `invalid`；带了无效令牌 → 401（不悄悄当匿名）。
