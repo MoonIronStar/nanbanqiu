@@ -12,7 +12,13 @@ export function ctxNowOf(file) {   // 只读记录尾部 512KB，取最后一次
     const ls = b.toString('utf8').split('\n'); for (let i = ls.length - 1; i >= 0; i--) { if (!ls[i].includes('"usage"')) continue; try { const u = JSON.parse(ls[i]).message?.usage; if (u) return (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0) } catch { } } } finally { fs.closeSync(fd) } } catch { }
   return 0;
 }
-const KB = () => +process.env.NBQ_SESSION_KB || 1024, MIN_EDITS = () => +process.env.NBQ_EDIT_MIN || 4, CTX = () => +process.env.NBQ_CTX_K || 150;   // 上下文超 150K token 就该换会话（比看文件大小准）
+const KB = () => +process.env.NBQ_SESSION_KB || 1024, MIN_EDITS = () => +process.env.NBQ_EDIT_MIN || 4, CTX = () => +process.env.NBQ_CTX_K || 120;   // 上下文超 120K token 就该收尾换会话（比看文件大小准；12-08 由 150 降到 120，与效率工程 §七-4 一致）
+const NEWTASK = () => process.env.NBQ_NEWTASK_K !== undefined ? +process.env.NBQ_NEWTASK_K : 150;   // NBQ_NEWTASK_K=0 关掉「大会话里来新请求先判是否新任务」
+// ①c 12-08（影子：只提示不拦）：超 150K 的会话里 45% 仍在接新请求、占 cache 读 84%。用户每发一条新消息，上下文 ≥ NEWTASK K 就注入一句：新任务开新会话，延续照做
+export function promptNote(input) {
+  const k = NEWTASK(); if (!k || !input.transcript_path) return null; const ctx = ctxNowOf(input.transcript_path); if (ctx < k * 1000) return null;
+  return `[nbq:newtask] 本会话上下文已约 ${Math.round(ctx / 1000)}K，每一轮都要整段重读。先判断这条用户消息：①是新任务（不依赖本会话已做 / 已查 / 已定的东西）→ 不在这里做，用 start_session（initiation "offer"）开新会话，brief ≤ 5 行（现状 / 下一步 / 坑；有 Issue 用 \`bash tools/handoff_check.sh --draft <Issue号>\` 出草稿）；②是本会话的延续、小修或追问 → 照常做，不用提这条。（NBQ_NEWTASK_K=0 可关）`;
+}
 
 // ① 手写轮询 / 会 403 重试的命令 → 直接拒绝并给替代品（PreToolUse）
 export function pollingBlock(cmd) {
@@ -68,7 +74,7 @@ export function repeatedEdits(jsonl, min = 4) {
 // ③ Stop 时的提醒（返回理由或 null）：会话太长 → 交接换新会话；同一文件改了 ≥ N 次 → 先停手取证
 export function stopNudges({ bytes, edits, done = new Set(), ctx = 0, report = '', ask = false }) {
   const out = [];
-  if ((bytes > KB() * 1024 || ctx > CTX() * 1000) && !done.has('long')) out.push(['long', `${report ? '本会话用量（自动统计）：\n' + report + '\n' : ''}本会话上下文已约 ${Math.round(ctx / 1000)}K token、记录 ${Math.round(bytes / 1024)} KB：长会话每一轮都要重读全部历史，越往后越贵。把这件事收尾，然后用 ≤ 5 行写「现状 / 下一步 / 踩过的坑」（贴到对应 Issue 或 PR 评论，不另建文件），建议用户新开会话只读这段，别在这个会话里接着做下一件事。`]);
+  if ((bytes > KB() * 1024 || ctx > CTX() * 1000) && !done.has('long')) out.push(['long', `${report ? '本会话用量（自动统计）：\n' + report + '\n' : ''}本会话上下文已约 ${Math.round(ctx / 1000)}K token、记录 ${Math.round(bytes / 1024)} KB：长会话每一轮都要重读全部历史，越往后越贵。把这件事收尾，然后用 ≤ 5 行写「现状 / 下一步 / 踩过的坑」（有 Issue 先跑 \`bash tools/handoff_check.sh --draft <Issue号>\` 出草稿；贴到对应 Issue 或 PR 评论，不另建文件），建议用户新开会话只读这段，别在这个会话里接着做下一件事。`]);
   if (edits.length && !done.has('edits')) out.push(['edits', `同一文件已改 ${edits.slice(0, 3).map(([f, n]) => `${path.basename(f)}×${n}`).join('、')} 次。如果是在排查同一个问题而它还没好：先停手，不再改——① 全局 grep 同名 / 同类写法 ② 沿祖先链往上查（根因常在祖先容器上，不在出问题的元素上）③ 列 2–3 个假设并写明怎么证伪 ④ 一次性取证（一条只读 SQL / 一张截图 / 一行日志），再动手。若只是在写新功能，忽略本条。`]);
   if (ask && !done.has('ask')) out.push(['ask', '收尾在问「要我…吗」：每问一次 = 多一个整段历史重读的回合（约 0.4–0.5M）。不是红线 / 单向门（ADR 0012）就直接做完再汇报，别问；真要所有者定的，一次问清并给推荐。']);
   return out;
@@ -84,19 +90,20 @@ export function stopReason(input, { dir = os.tmpdir() } = {}) {
 }
 
 // ④ 机器台账（11-17）：每个会话一行纯数字（无对话内容）写进 Issue #349，所有者与协作者两侧同一份代码；每周一定时任务读它，判每条闸门「有没有效 / 过没过时」。NBQ_LEDGER=0 不上报。
-export const LEDGER_ISSUE = 349, HIT_KINDS = ['long', 'edits', 'poll', 'wake', 'bigread', 'ask'];
+export const LEDGER_ISSUE = 349, HIT_KINDS = ['long', 'edits', 'poll', 'wake', 'bigread', 'ask', 'newtask'];
 // 11-29（#879）改口径：以前全文匹配标签，读源码 / 文档、记录里的副本也计数（虚高，此日之前的 hits= / blocks= 不可比）。现在只认三处：
 //   钩子拒绝 = is_error 的工具结果以拒绝信息开头；Stop 提醒 = isMeta 的「Stop hook …」消息里「· [nbq:种类]」行；
 //   脚本闸门 = Bash 输出里以脚本实际打印格式出现的行（新增闸门照这个格式写，单测按脚本里的闸门名核对）
 const DENIED = /^(?:PreToolUse:\S+ hook (?:blocking )?error[^\n]*?)?\[nbq:(poll|wake|bigread)\]/, STOPPED = /^· \[nbq:(long|edits|ask)\]/gm;
 const PRINTED = [/^\s*(?:推送被拦下|提交被拦下|提醒|❌ |⚠️ )\[nbq:(?:block|warn):([\w-]+)\]/, /^\s*(?:如果这个 PR 就是你这个会话开的|→ 有没满足的项，没有合并|doc_budget: \d+ 份文档).*\[nbq:block:([\w-]+)\]\s*$/];
-const textOf = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => x?.text || '').join('\n') : '';
+const textOf = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => typeof x === 'string' ? x : x?.text || '').join('\n') : '';
 export function gateHitsOf(jsonl) {
   const hits = {}, blocks = {}, bash = new Set(), add = (m, k) => { m[k] = (m[k] || 0) + 1 };
   for (const l of String(jsonl).split('\n')) {
     if (!l.includes('"tool_use"') && !l.includes('[nbq:')) continue; let o; try { o = JSON.parse(l) } catch { continue }
     const c = o.message?.content;
     if (o.type === 'assistant' && Array.isArray(c)) for (const x of c) if (x?.type === 'tool_use' && x.name === 'Bash') bash.add(x.id);
+    if (o.type === 'attachment' && o.attachment?.type === 'hook_additional_context' && o.attachment.hookEvent === 'UserPromptSubmit' && /^\[nbq:newtask\]/m.test(textOf(o.attachment.content))) add(hits, 'newtask');   // 12-08 UserPromptSubmit 注入
     if (o.type !== 'user') continue;
     if (o.isMeta && /^Stop hook (feedback|blocking error)/.test(textOf(c))) for (const [, k] of textOf(c).matchAll(STOPPED)) add(hits, k);
     if (Array.isArray(c)) for (const x of c) {
