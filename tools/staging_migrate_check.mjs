@@ -137,25 +137,30 @@ export function check(sql) {
 // prior = 这次推送之前的 schema.sql + 全部迁移原文：名字在里面出现过的表 / 函数不算「新的」（替换旧函数、给旧表改权限都不自动）。
 const NAME = '(?:public\\.)?([a-z_][a-z0-9_]*)';
 const SAFE_DEFAULT = /^(null|true|false|-?\d+(\.\d+)?|' *'(::[a-z_]+(\[\])?)?|now\(\)|current_date|gen_random_uuid\(\))$/;
+// 整句必须在第一个括号组闭合处结束：create table … (…) as select / inherits 之类一律不算
+const endsAtParen = s => { let d = 0; for (let i = s.indexOf('('); i >= 0 && i < s.length; i++) { if (s[i] === '(') d++; else if (s[i] === ')' && !--d) return i === s.length - 1 } return false };
+// 索引只许普通列：表达式 / where 里能调函数，会在旧表每一行上执行
+const PLAIN_INDEX = /^create index if not exists [a-z0-9_]+ on (public\.)?[a-z0-9_]+ ?(using [a-z]+ ?)?\([a-z0-9_]+( (asc|desc))?( nulls (first|last))?(, ?[a-z0-9_]+( (asc|desc))?( nulls (first|last))?)*\)$/;
 const splitTop = s => { const out = []; let d = 0, cur = ''; for (const c of s) { if (c === '(') d++; else if (c === ')') d--; if (c === ',' && !d) { out.push(cur); cur = '' } else cur += c } return [...out, cur].map(x => x.trim()) };
 const safeColumn = c => {
   const m = /^add column if not exists [a-z_][a-z0-9_]* [a-z0-9_ ]+?(\(\d+(, ?\d+)?\))?(\[\])?( not null| null)?( default (.+?))?( not null| null)?$/.exec(c);
-  if (!m || /\b(primary|unique|references|check|constraint|generated|serial|bigserial)\b/.test(c)) return false;
+  if (!m || /\b(primary|unique|references|check|constraint|generated|\w*serial\w*)\b/.test(c)) return false;
   return m[6] ? SAFE_DEFAULT.test(m[6]) : !/ not null/.test(c);
 };
 export function additiveIssues(sql, prior = '') {
   const issues = check(sql); if (issues.length) return issues;
   const old = lex(prior).toLowerCase(), code = lex(sql, { strings: true, bodies: true }).toLowerCase();
-  const known = (kind, n) => new RegExp(`\\b${kind}\\s+(if\\s+not\\s+exists\\s+)?(public\\.)?${n}\\b`).test(old);
+  const known = (kinds, n) => new RegExp(`\\b(${kinds})\\s+(if\\s+not\\s+exists\\s+)?(public\\.)?${n}\\b`).test(old);
   const tables = new Set(), funcs = new Set(), definer = new Set(), revoked = new Set();
   const bad = (why, s) => issues.push({ line: 1, rule: '非纯新增', why: `${why}：${s.slice(0, 60)}` });
   // 函数头与体分开看：security definer 写在体外，体内容已被抹掉
   for (const raw of code.split(';')) {
     const s = raw.trim().replace(/\s+/g, ' '); let m;
     if (!s || /^(begin|commit|end|start transaction)$/.test(s) || /^comment on /.test(s)) continue;
-    if ((m = new RegExp(`^create table if not exists ${NAME} ?\\(`).exec(s))) { if (known('table', m[1])) bad('表以前就有', s); else tables.add(m[1]); continue }
-    if (/^create index if not exists /.test(s)) continue;
-    if ((m = new RegExp(`^create (or replace )?function ${NAME} ?\\(`).exec(s))) { if (known('function', m[2])) bad('替换或重载已有函数', s); else { funcs.add(m[2]); if (/\bsecurity definer\b/.test(s)) definer.add(m[2]) } continue }
+    if ((m = new RegExp(`^create table if not exists ${NAME} ?\\(`).exec(s))) { if (known('table|view|sequence|type', m[1])) bad('同名对象以前就有', s); else if (!endsAtParen(s)) bad('建表语句后面还有东西', s); else tables.add(m[1]); continue }
+    if (PLAIN_INDEX.test(s)) continue;
+    if ((m = new RegExp(`^create (or replace )?function ${NAME} ?\\(`).exec(s))) { if (known('function', m[2]) || funcs.has(m[2])) bad('替换或重载函数', s);
+      else { funcs.add(m[2]); if (/\bsecurity definer\b/.test(s)) { definer.add(m[2]); if (!/\bset search_path ?(=| to ) ?(public|pg_)/.test(s)) bad('security definer 没固定 search_path', s) } } continue }
     if ((m = new RegExp(`^alter table (?:if exists )?${NAME} (.+)$`).exec(s))) {
       if (m[2] === 'enable row level security' && tables.has(m[1])) continue;
       if (!splitTop(m[2]).every(safeColumn)) bad('只允许加可空或带常量默认值的列', s); continue }

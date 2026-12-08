@@ -102,7 +102,7 @@ create or replace function g() returns int language sql set search_path = public
 passes('字符串里的 JSON 双引号不算标识符', `update users set p = '{"a":true}'::jsonb where p = '{"b":1}'::jsonb;`);
 
 // —— 正式库自动执行的纯新增口径（#614）
-const PRIOR = `create table if not exists users (id uuid); create or replace function old_f() returns int language sql as $$ select 1 $$;`;
+const PRIOR = `create table if not exists users (id uuid); create view v_contacts as select 1; create or replace function old_f() returns int language sql as $$ select 1 $$;`;
 const auto = (n, sql) => T(`自动：${n}`, additiveIssues(sql, PRIOR).length === 0, additiveIssues(sql, PRIOR));
 const manual = (n, sql) => T(`手动：${n}`, additiveIssues(sql, PRIOR).length > 0);
 const REC = `insert into schema_migrations(version) values ('20261209_x') on conflict do nothing;`;
@@ -129,6 +129,18 @@ manual('触发器', `create trigger tg after insert on users for each row execut
 manual('唯一索引', `create unique index if not exists u on users (id);`);
 manual('记录语句里夹函数', `insert into schema_migrations(version) values (old_f());`);
 manual('删表', `drop table users;`);
+
+// 独立复核 0c19ff1 的反例
+manual('建表接 as select', `create table if not exists t(x) as select old_f();`);
+manual('建表接 with 删数据', `create table if not exists t(x) as with d as (delete from users returning id) select id from d;`);
+manual('inherits', `create table if not exists t (x int) inherits (users);`);
+manual('同名旧视图', `create table if not exists v_contacts(a int); grant select on v_contacts to nbq_user;`);
+manual('重载只收回一个', `create function n() returns int language sql security definer set search_path = public as $$ select 1 $$;
+create function n(a int) returns int language sql security definer set search_path = public as $$ select 1 $$; revoke execute on function n() from public;`);
+manual('security definer 缺 search_path', `create function n() returns int language sql security definer as $$ select 1 $$; revoke execute on function n() from public;`);
+for (const t of ['smallserial', 'serial4', 'serial8']) manual(t, `alter table users add column if not exists a ${t};`);
+manual('表达式索引', `create index if not exists i on users ((old_f()));`);
+manual('带 where 的索引', `create index if not exists i on users (id) where old_f() > 0;`);
 
 // —— 仓库里的真实迁移：被拦的只能是「角色 / 切换身份 / 权限」类（本来就该所有者手动执行）；断言规则，不写死文件名（#95 复核第 6 条）
 const MIG = path.join(DIR, 'server/migrations'), files = fs.readdirSync(MIG).filter(f => /^2026\d{4}_[a-z0-9_]+\.sql$/.test(f));
