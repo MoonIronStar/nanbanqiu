@@ -11,10 +11,9 @@ export default {
   settle: 1200, wait: 450,
   banned: /练成|作业|正在练|再写一条|存下/,
   shots: ['375# load', '375# card pending', '375# sheet lesson', '1280# load'],
-  async check(p) {   // 自定义断言：问候里不带数字（v64 所有者原则）
-    const g = await p.evaluate(() => (document.querySelector('.hi small') || {}).textContent || '');
-    return /\d/.test(g) ? ['问候里有数字：' + g] : [];
-  },
+  // 性质断言（README）：网页问候行与「2026 / 全部」顶部对齐（v68）、问候里不带数字（v64 所有者原则）；其余按需打开
+  props: ({ w }) => ({ align: w > 900 ? [['.hi', '#top .yr']] : [], noDigit: '.hi small', oneSolid: true, contrast: true, tap: false, dupClass: true, rawColor: false }),
+  async check() { return [] },   // 性质断言覆盖不到的，在这里写；返回问题数组
   async *states(p, { w, h, W }) {
     const close = async () => { await p.evaluate(() => window.closeSheet && closeSheet()); await W(300) };
     yield 'load';

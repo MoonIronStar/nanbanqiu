@@ -22,10 +22,12 @@ node tools/proto/proto.mjs test 场景.mjs docs/prototypes/网球日志_v67_合�
 
 ## 场景清单（一份写好，三处用）
 放 `docs/prototypes/{系列}/场景.mjs`（跟原型走，本机不进 git）：`proto.mjs test 页.html` / `diff 旧.html 新.html` 不给清单就用它；`derive.py` 的 `bump()` 会提示同步。
-`export default { widths, hashes, viewport(w), settle, wait, timeout, banned, shots, check(p), async *states(p,{w,h,W,fail}) }`
+`export default { widths, hashes, viewport(w), settle, wait, timeout, banned, shots, props, check(p), async *states(p,{w,h,W,fail}) }`
 - `states`：做完一串动作就 `yield '标签'`；跑器在每个标签处等 `wait` 再查 / 比 / 截。`fail(msg)` 记一条自定义问题。
-- `test` 每个标签自动查：页面报错、横向溢出、`undefined/NaN/[object`、`banned` 正则、`check()` 返回的问题。
+- `test` 每个标签自动查：页面报错、横向溢出、`undefined/NaN/[object`、`banned` 正则、`props` 点名的性质、`check()` 返回的问题。
 - `shots` 写 `'375# card pending'` 这种「宽 + hash + 空格 + 标签」，只截这几张，自动拼成 `拼图.jpg`。
+- `props`（性质断言，点名才查；写成 `({w,h,label}) => ({…})` 可按宽度 / 状态开关）：
+  `align: [['.hi', '#top .yr'], …]` 每组顶部 ±1px ｜ `oneSolid: true|选择器` 看得见的实心按钮最多一个 ｜ `contrast: true|4.5` 文字对比度（大字按 3）｜ `tap: true|选择器`、`tapMin: 44` 点击区 ｜ `noDigit: '.hi small'` ｜ `dupClass: true` 同条件下重复的选择器 ｜ `rawColor: true` `--变量` 以外的颜色字面量。后两条只查一次；同一条问题只报第一次出现。被遮罩 / 关着的弹层盖住的元素不算；有背景图 / 渐变的底色算不准，跳过对比度。
 - `diff` 两页各开一个上下文同步走，`reducedMotion: reduce`；悬停、按下态比不到，要看图。
 
 ## 验证记录
