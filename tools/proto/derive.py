@@ -3,7 +3,7 @@
 派生脚本（每版一个，十几行，放会话笔记目录，不进原型目录）：
     import sys; sys.path.insert(0, '<仓库>/tools/proto'); from derive import Proto
     p = Proto('docs/prototypes/网球日志_v66_书写.html', 67, '合并')  # → 同目录 网球日志_v67_合并.html，旧版不动
-    p.bump()                          # <title> 和 localStorage 键里的 v66 → v67（file:// 下各版共用存储，不换会串数据）
+    p.bump()                          # <title> 和 localStorage 键里的 v66 → v67（file:// 下各版共用存储，不换会串数据）；提示同步同系列场景清单
     p.R('旧串', '新串')                 # 断言式替换：旧串必须恰好出现 n 次（默认 1）
     p.block('/* 记录 */\\nfunction gameCard', 'function trail(', '新代码')  # 区间 [头, 尾)；锚点带下一行，免得撞上同名注释
     p.merge_css()                     # 合并末尾追加的覆盖层；之后改原规则，不再追加
@@ -72,6 +72,17 @@ class Proto:
         self.s = self.s.replace(t[0], t[0].replace(o, v), 1)
         self.s, k = re.subn(rf"(['\"][\w-]*_){o}(['\"])", rf'\g<1>{v}\2', self.s)
         print(f'bump: title + {k} 个存储键 {o} → {v}' + ('（没找到存储键：页面不存数据就没事）' if not k else ''))
+        self.scenario_hint()
+
+    def scenario_hint(self):
+        """场景清单跟原型走（#1116 第 2 条）：{系列}/场景.mjs，proto.mjs test / diff 不给清单时用它。"""
+        d = os.path.dirname(self.out)
+        c = [os.path.join(d, self.series, '场景.mjs')] + ([os.path.join(d, '场景.mjs')] if os.path.basename(d) == self.series else [])
+        f = next((x for x in c if os.path.exists(x)), None)
+        if f:
+            print(f'场景清单：{f}——这版改了选择器 / 状态 / 禁用词就同步改它（只改差异），proto.mjs test 不给清单时用它')
+        else:
+            print(f'场景清单：还没有 {c[0]}——复制 tools/proto/example_scenario.mjs 过去改选择器，之后每版只同步差异')
 
     def merge_css(self):
         before = self.s.index('</style>') - self.s.index('<style>')

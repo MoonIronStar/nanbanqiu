@@ -21,6 +21,7 @@ node tools/proto/proto.mjs test 场景.mjs docs/prototypes/网球日志_v67_合�
 跑一遍 3 宽 × 3 场景约 4 分钟：放后台跑（`run_in_background`），别手写轮询；调试先 `--only=375#`。
 
 ## 场景清单（一份写好，三处用）
+放 `docs/prototypes/{系列}/场景.mjs`（跟原型走，本机不进 git）：`proto.mjs test 页.html` / `diff 旧.html 新.html` 不给清单就用它；`derive.py` 的 `bump()` 会提示同步。
 `export default { widths, hashes, viewport(w), settle, wait, timeout, banned, shots, check(p), async *states(p,{w,h,W,fail}) }`
 - `states`：做完一串动作就 `yield '标签'`；跑器在每个标签处等 `wait` 再查 / 比 / 截。`fail(msg)` 记一条自定义问题。
 - `test` 每个标签自动查：页面报错、横向溢出、`undefined/NaN/[object`、`banned` 正则、`check()` 返回的问题。
