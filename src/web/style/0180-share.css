@@ -28,7 +28,7 @@
 .ogA .a-foot{display:flex;justify-content:space-between;font-size:11.5px;color:#999;margin-top:8px}
 .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,10px);z-index:200;background:rgba(20,24,22,.94);color:#fff;font-size:13.5px;font-weight:500;padding:10px 16px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none}
 .toast.show{opacity:1;transform:translate(-50%,0)}
-.nbq-st{position:fixed;bottom:28px;z-index:200}   /* 保存反馈胶囊（0345）：和 toast 同一个槽 */
+body .nbq-st{position:fixed;bottom:28px;z-index:200}   /* 保存反馈胶囊（0345）：和 toast 同一个槽。web 排在 0345 前面，同优先级会被 0345 的 absolute 盖掉；加 body 抬一级，但仍低于 .rk-pk .nbq-st（球拍弹层内保持 absolute） */
 .dn{position:fixed;right:20px;top:calc(var(--nav) + 12px);z-index:150;width:360px;background:rgba(250,250,250,.97);backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:flex;gap:10px;box-shadow:0 16px 40px -10px rgba(0,0,0,.3);transform:translateX(120%);transition:transform .4s cubic-bezier(.2,.9,.25,1.05);cursor:pointer}
 .dn.show{transform:none}
 .dn svg{width:36px;height:36px;border-radius:9px;flex:none}

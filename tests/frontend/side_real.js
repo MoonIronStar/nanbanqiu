@@ -102,7 +102,7 @@ const { U, NOW } = M;
   await until(() => E(() => { const r = SBV.L.find(x => x.x === '今晚七点有人打吗'); return r && !r.tmp && r.id === '88888888-8888-4888-8888-888888888888' }));
   T('发布成功：本地临时 id 换成服务器 id', await E(() => { const r = SBV.L.find(x => x.x === '今晚七点有人打吗'); return !!r && !r.tmp && r.id === '88888888-8888-4888-8888-888888888888' }));
   // 撤回 = DELETE
-  T('发布提示：「已发布，24 小时后到期」，没有撤回按钮', (await SRQ('.undo', 'r.textContent')).includes('24 小时后到期') && !(await SRQ('.undo', 'r.querySelector("[data-undo]")')), await SRQ('.undo', 'r.textContent'));
+  T('发布提示：「已发布」，没有撤回按钮', (await SRQ('.undo', 'r.textContent')).includes('已发布') && !(await SRQ('.undo', 'r.querySelector("[data-undo]")')), await SRQ('.undo', 'r.textContent'));
   const dc = sel => E(q => { const r = document.querySelector('#sbHost').shadowRoot.querySelector(q); if (r) r.click(); return !!r }, sel);
   const acts = async (id, act, ex) => { await dc('[data-s="home"] [data-ln="' + id + '"] .tx'); await until(async () => (await SRQ('.sheet', 'r.textContent')).length > 0); await pg.settle(600); await dc('.sheet [data-menu]'); await pg.settle(300); await pg.settle(400); await sr('.acts [data-act="' + act + '"]').click(); if (ex) { await pg.settle(300); await sr('.acts ' + ex).click(); await pg.settle(300) } };
   S.log.length = 0; await acts(P5, 'del'); await until(() => S.log.some(x => x.startsWith('DELETE')));
@@ -369,7 +369,7 @@ const { U, NOW } = M;
     const v = await pg.evaluate(() => { const i = document.querySelector('#sbHost').shadowRoot.querySelector('.viewer .img img'); return i && { s: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 } });
     T('#492 ② 大图弹层图 410：读新地址重画，src 换新且图显示出来', before && v && /x=new/.test(v.s) && v.ok && S.detailGets === 1 && S.phGets.some(x => /v1-f\?x=old 410/.test(x)), { before, v, dg: S.detailGets, gets: S.phGets });
     S.phMock = false; S.freshPh = false; }
-  // ---- #492 ③ 话题照片墙方格 / 相册「公开中」胶囊缩略：只拿缩略档（srcset+sizes），方格首屏外懒加载；不带氛围底 / 相框 ----
+  // ---- #492 ③ 话题照片墙方格：只拿缩略档（srcset+sizes），方格首屏外懒加载；不带氛围底 / 相框 ----
   { const mk = (i, mine) => ({ id: 'e1e1e1e1-0000-4000-8000-0000000006' + String(i).padStart(2, '0'), user_id: mine ? ME : JAY, city: 'melb', body: '', topic_id: 'brain', floor: 40 + i, venue_id: null, photo_count: 1, tone: '', replies_open: true, replies: 0, balls: 0, my_ball: false, mine: !!mine, publish_at: new Date(Date.now() - (i + 1) * 6e4).toISOString(), photos: [{ idx: 0, w: 1200, h: 1600, state: 'ok', t: `/api/sideline/photo/u9/g${i}-t?x=1`, url: `/api/sideline/photo/u9/g${i}-f?x=1`, b: `/api/sideline/photo/u9/g${i}-b?x=1` }] });
     S.jpg = jpg; S.phMock = true; S.posts = [0, 1, 2, 3, 4, 5].map(i => mk(i, i === 0)); S.mine = [];
     await pg.reload(); await pg.settle(900); await until(() => E(() => !!document.querySelector('#tabbar [data-tab="side"]'))); await E(() => { LOC.asked = true; closeSheet() }).catch(() => { }); await pg.click('#tabbar [data-tab="side"]'); await pg.settle(1200);
@@ -377,9 +377,6 @@ const { U, NOW } = M;
     const gd = await pg.evaluate(() => [...document.querySelector('#sbHost').shadowRoot.querySelectorAll('.itg .wt img.mi')].map(i => ({ ss: i.getAttribute('srcset'), sz: i.getAttribute('sizes'), lz: i.getAttribute('loading'), am: !!i.parentElement.querySelector('.amb'), w: i.getBoundingClientRect().width, vw: innerWidth })));
     T('#492 ③ 话题方格：6 张都带 srcset（t 720w + u 1200w）+ sizes；第 5 张起懒加载；无氛围底', gd.length === 6 && gd.every(x => /g\d-t\?x=1 720w, \S+g\d-f\?x=1 1200w/.test(x.ss || '') && x.sz && !x.am) && gd.slice(0, 4).every(x => x.lz !== 'lazy') && gd.slice(4).every(x => x.lz === 'lazy'), gd);
     T('#492 ③ 话题方格：sizes 不低估渲染宽（渲染宽 ≤ min(338,(视口−36)/2) + 0.5）', gd.length === 6 && gd.every(x => x.w > 50 && x.w <= Math.min(338, (x.vw - 36) / 2) + 0.5), gd);
-    await E(() => SBV.api.album()); await pg.settle(1200);
-    const cp = await pg.evaluate(() => { const i = document.querySelector('#sbHost').shadowRoot.querySelector('.album .pend .th img'); return i && { ss: i.getAttribute('srcset'), sz: i.getAttribute('sizes'), am: !!i.parentElement.querySelector('.amb') } });
-    T('#492 ③ 相册胶囊缩略：srcset + sizes=48px，不带氛围底', cp && /g0-t\?x=1 720w/.test(cp.ss || '') && cp.sz === '48px' && !cp.am, cp);
     S.phMock = false; S.mine = []; }
   // ---- #488 我的相册 3 列方格：用缩略档（srcset+sizes）+ 懒加载，不再拿 1.5MB 原图画一百多像素的格子 ----
   { const mine = i => ({ id: 'e1e1e1e1-0000-4000-8000-0000000003' + String(i).padStart(2, '0'), user_id: ME, city: 'melb', body: '', topic_id: null, floor: 0, venue_id: null, photo_count: 1, tone: '', replies_open: true, replies: 0, balls: 0, my_ball: false, mine: true, status: 'visible', publish_at: new Date(Date.now() - (i + 40) * 36e5).toISOString(), photos: [{ idx: 0, w: 1200, h: 1600, state: 'ok', t: `/api/sideline/photo/u9/m${i}-t?x=1`, url: `/api/sideline/photo/u9/m${i}-f?x=1`, b: `/api/sideline/photo/u9/m${i}-b?x=1` }] });

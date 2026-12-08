@@ -24,7 +24,7 @@ export function analyze(jsonl) {
   return { calls: all.length, turns: turns.length, human: hum.length, notif: non.length, read, create: tot('cache_creation_input_tokens'), out: tot('output_tokens'),
     ctxNow: all.length ? ctxOf(all[all.length - 1]) : 0, ctxMax: all.reduce((m, u) => Math.max(m, ctxOf(u)), 0),
     readPerHuman: hum.length ? Math.round(hum.reduce((s, t) => s + t.read, 0) / hum.length) : 0, notifRead: non.reduce((s, t) => s + t.read, 0),
-    asks: turns.filter(t => ASK.test(t.last)).length, big: sizes.sort((a, b) => b[1] - a[1]).slice(0, 3) };
+    asks: turns.filter(t => ASK.test(t.last)).length, lastRead: turns.length ? turns[turns.length - 1].read : 0, big: sizes.sort((a, b) => b[1] - a[1]).slice(0, 3) };
 }
 export function summary(r) {   // ≤5 行：总 token / 回合 / 最大头 / 次大头 / 建议
   if (!r.calls) return '（没有可统计的调用）';

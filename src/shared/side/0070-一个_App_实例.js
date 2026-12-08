@@ -5,7 +5,7 @@ function App(el,init){
   S.at=(init&&init.at)||null;S.loc=S.at||'';S.homes=(init&&init.home!==undefined)?(init.home?init.home.split(','):[]):['Kooyong','Glen Iris'];S.home=S.homes[0]||null;
   const desk=!!S.desk;el.classList.toggle('desk',desk);el.classList.toggle('embed',!!S.embed);el.classList.toggle('tap',!!S.embed||desk);const AE=()=>{const r=el.getRootNode();return r.activeElement||document.activeElement};
   el.innerHTML=`${desk||S.embed?'':`<div class="island"></div><div class="sbar"><span>${hm(Date.now())}</span><svg width="68" height="12" viewBox="0 0 68 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="1" width="3" height="11" rx="1"/><rect x="42" y="1" width="22" height="11" rx="3.2" fill="none" stroke="currentColor" stroke-opacity=".4"/><rect x="44" y="3" width="16" height="7" rx="1.6"/><rect x="65" y="4.5" width="2" height="4" rx="1" fill-opacity=".4"/></svg></div>`}
-    <div class="view home"><div class="hd"><div><h3 data-gohome role="button" tabindex="0" aria-label="回到场边主页">场边<sup class="h24">24h</sup></h3><div class="sub"><span class="dot"></span><span data-cnt></span></div></div><span class="sp"></span><button class="mine-t" data-mine><i></i>只看我的球场</button>${S.bell?`<button class="bell" data-bell aria-label="消息">${ic('i-bell')}<b data-bn hidden></b></button>`:''}</div>
+    <div class="view home"><div class="hd"><div><h3 data-gohome role="button" tabindex="0" aria-label="回到场边主页">场边</h3><div class="sub"><span class="dot"></span><span data-cnt></span></div></div><span class="sp"></span><button class="mine-t" data-mine><i></i>只看我的球场</button>${S.bell?`<button class="bell" data-bell aria-label="消息">${ic('i-bell')}<b data-bn hidden></b></button>`:''}</div>
       <div class="scroll" data-sc="home"><div data-s="home"></div></div><button class="more" data-more></button>${desk?'<aside class="rail"></aside>':''}<div class="remind"></div><div class="undo"></div>
       <div class="bar"><div class="qtp" data-qtp></div><div class="box"><span data-att></span><span class="hint hh" data-hint></span>${S.embed||desk?'<button class="open" data-open aria-label="写一条场边"></button>':''}<input data-in${S.embed||desk?' class="ghost" tabindex="-1" aria-hidden="true" autocomplete="off"':''} maxlength="${CFG.settings.post_max_len}"><button class="where" data-place></button><button class="cam" data-cam>${ic('cam')}</button><button class="send" data-send disabled>${ic('up')}</button><div class="lp" data-lp></div></div>
       ${desk?'':S.embed?'<div class="tabsp"></div>':`<div class="tabs"><span>${ic('i-compass')}发现</span><span>${ic('i-cal')}球局</span><span class="on">${ic('i-side')}场边</span><span data-me>${ic('i-user')}我的</span></div>`}</div></div>
@@ -18,10 +18,11 @@ function App(el,init){
   const say=c=>toast(S.err?S.err(c):c);   // 错误码 → 给用户看的话（接口文档 §1）
   const rcnt=x=>x.rl?x.r.length:x.rn!=null?x.rn:x.r.length;
   const find=id=>S.L.find(y=>String(y.id)===String(id))||S.A.find(y=>String(y.id)===String(id));
-  const pass=x=>Date.now()-x.t<24*H&&!x.ed;
-  // 113 条 · 每条只公开 24 小时
-  const setCnt=()=>{const n=S.L.filter(pass).length+(S.real?0:96),old=S._n,c=$('[data-cnt]');
-    if(old==null||!c.querySelector('.n'))c.innerHTML=`<span class="n"><b>${n}</b></span> 条 · 每条只公开 24 小时`;
+  const pass=x=>!x.ed,recent=x=>pass(x)&&Date.now()-x.t<24*H;   // pass = 能显示（不看时间，到期与否由接口决定）；recent = 算进「今天」的统计
+  // 顶上：今天 113 条
+  const setCnt=()=>{const n=S.L.filter(recent).length+(S.real?0:96),old=S._n,c=$('[data-cnt]');
+    if(!n){c.textContent='今天还没有新动态';S._n=n;return}
+    if(old==null||!c.querySelector('.n'))c.innerHTML=`今天 <span class="n"><b>${n}</b></span> 条`;
     else if(n!==old){const o=c.querySelector('.n'),up=n>old;o.innerHTML=`<span class="roll"><b>${up?old:n}</b><b>${up?n:old}</b></span>`;
       o.firstChild.animate(up?[{transform:'translateY(0)'},{transform:'translateY(-50%)'}]:[{transform:'translateY(-50%)'},{transform:'translateY(0)'}],{duration:560,easing:'cubic-bezier(.3,1.3,.5,1)',fill:'forwards'}).onfinish=()=>{o.innerHTML=`<b>${n}</b>`}}
     S._n=n};
@@ -29,14 +30,14 @@ function App(el,init){
   const LH=(x,o={})=>lineHTML(x,Object.assign({my:S.homes},o));
   const LHL=()=>{let n=0;return x=>LH(x,{lazy:!!(x.pic&&x.pic.ph)&&n++>=2})};   // 主列表（#488）：前 2 张带图卡片立即加载（首屏，原生 lazy 会让首屏图晚一拍），其余屏外延迟；文字帖不占名额
   const mycHTML=()=>S.homes.length?`<div class="myc"><span class="lb">我的球场</span><button data-myc="" class="${!S.filt?'on':''}">全部</button>${S.homes.map(h=>{const n=S.L.filter(x=>x.w===h&&!x.area&&Date.now()-x.t<3*H).length;return `<button data-myc="${h}" class="${S.filt===h?'on':''}">${esc(COURTS[h].n)}${n?`<b>${n}</b>`:''}</button>`}).join('')}</div>`:'';
-  const rank=x=>(S.homes.includes(x.w)&&!x.area?1.6:1)*score(x)*(S.lc[catOf(x)]?.3:1)*(S.lu[U(x).n]?.3:1)*(S.lf&&(x.km||0)>2.5?.35:1);
+  const rank=x=>score(x)+Math.log((S.homes.includes(x.w)&&!x.area?1.6:1)*(S.lc[catOf(x)]?.3:1)*(S.lu[U(x).n]?.3:1)*(S.lf&&(x.km||0)>2.5?.35:1));
   // 一条流，最多一个筛选：只看我的球场 / 某个球场 / 某个话题
   const fOk=x=>S.mineOnly&&S.homes.length?(S.homes.includes(x.w)&&!x.area):!S.f?true:S.f.k==='court'?(x.w===S.f.v&&!x.area):x.topic===S.f.v;
   const fbarHTML=n=>{if(!S.f)return '';const tp=S.f.k==='topic',lab=tp?'#'+esc(S.T[S.f.v].t):esc(COURTS[S.f.v].n);
-    return `<div class="fbar"><button class="fchip" data-fx>${lab}${ic('x')}</button><span>今天 ${n} 条</span>${tp?`<button class="fsh" data-tshare title="分享这个话题">${ic('share')}</button><span class="vw"><button data-vw="list" class="${S.vw!=='grid'?'on':''}" title="列表">${ic('i-list')}</button><button data-vw="grid" class="${S.vw==='grid'?'on':''}" title="照片墙">${ic('i-grid')}</button></span>`:''}</div>${tp?`<p class="fq">${esc(S.T[S.f.v].q)}</p>`:''}`};
+    return `<div class="fbar"><button class="fchip" data-fx>${lab}${ic('x')}</button><span data-fn>${cntTxt(n,homeKey())}</span>${tp?`<button class="fsh" data-tshare title="分享这个话题">${ic('share')}</button><span class="vw"><button data-vw="list" class="${S.vw!=='grid'?'on':''}" title="列表">${ic('i-list')}</button><button data-vw="grid" class="${S.vw==='grid'?'on':''}" title="照片墙">${ic('i-grid')}</button></span>`:''}</div>${tp?`<p class="fq">${esc(S.T[S.f.v].q)}</p>`:''}`};
   const gridHTML=L=>`<div class="it itg"><div class="wg">${L.map((x,i)=>`<div class="wt${x.pic?'':' tx2'}" data-ln="${x.id}"${x.pic?` style="aspect-ratio:${isPt(x.pic)?'4/5':'1/1'}"`:''}>${x.pic?PIC(x.pic,'hero',x.tone,{sz:'min(338px,calc((100vw - 36px)/2))',am:0,lazy:i>=4}):`<p>${esc(x.x)}</p>`}<span class="fl">${x.floor?'No.'+x.floor:''}</span></div>`).join('')}</div></div>`;
   // 手机：信息流里的引导
-  const DAYN=()=>{const Cn={},Tn={};S.L.forEach(x=>{if(!pass(x))return;if(x.w&&!x.area&&COURTS[x.w])Cn[x.w]=(Cn[x.w]||0)+1;if(x.topic)Tn[x.topic]=(Tn[x.topic]||0)+1});return {Cn,Tn}};
+  const DAYN=()=>{const Cn={},Tn={};S.L.forEach(x=>{if(!recent(x))return;if(x.w&&!x.area&&COURTS[x.w])Cn[x.w]=(Cn[x.w]||0)+1;if(x.topic)Tn[x.topic]=(Tn[x.topic]||0)+1});return {Cn,Tn}};
   const hotHTML=()=>{const top=Object.entries(DAYN().Cn).sort((a,b)=>b[1]-a[1]).slice(0,6);if(top.length<2)return '';
     return `<div class="it itm"><div class="mh3"><span class="dot"></span>此刻热闹的球场</div><div class="hs3">${top.map(([k,n])=>`<button class="hc2" data-court="${k}"><b>${S.homes.includes(k)?'<i class="mdot"></i>':''}${esc(COURTS[k].n)}</b><small>今天 ${n} 条</small></button>`).join('')}</div></div>`};
   const talkHTML=()=>{const t=Object.entries(DAYN().Tn).sort((a,b)=>b[1]-a[1]);if(!t.length)return '';
@@ -48,13 +49,44 @@ function App(el,init){
   const heldC=x=>!!S.cpend&&S.cpend.includes(x),heldW=x=>!!S.wpend&&S.wpend.includes(x);
   const pill2=(sel,q,ok)=>{const n=(q||[]).filter(x=>S.L.includes(x)&&ok(x)).length,m=$(sel);if(!m)return n;if(n){m.textContent=`↑ ${n} 条新动态`;m.classList.add('show')}else m.classList.remove('show');return n};
   const cpillSync=()=>pill2('[data-cmore]',S.cpend,x=>x.w===S.court&&!x.area),wpillSync=()=>pill2('[data-wmore]',S.wpend,x=>x.topic===S.wall);
+  // ---- 分页（取消 24 小时时效，20261208）：S.cur[视图] = 下一页游标（undefined 还没读过 · null 到底了）。视图 '' 首页 · 't:话题' · 'v:球场 id' · 'mine' 相册
+  S.cur={};S.busy={};S.perr={};S.paged={};S.batch=0;S.dry=0;
+  const courtKey=c=>{const v=c&&COURTS[c]&&COURTS[c].vid;return v?'v:'+v:''},homeKey=()=>S.f?(S.f.k==='topic'?'t:'+S.f.v:courtKey(S.f.v)):'';
+  const cntTxt=(n,k)=>n+(S.real&&S.cur['']!==null&&S.cur[k]!==null?'+':'')+' 条';   // 还没翻到底：带 +
+  const pgHTML=k=>{if(!S.real||!S.loaded)return '';const c=S.cur[k],own=k===''||k==='mine';
+    if(c===null)return S.paged[k]?'<div class="sbpg">没有更早的了</div>':'';
+    if(own?c===undefined:S.cur['']===null)return '';   // 首页还没读完；或全站都读完了（按话题 / 球场不用再单独取）
+    if(S.perr[k]||S.dry>=5)return `<button class="sbpg" data-pg="${k}" data-pgre>${S.perr[k]?'没读到更早的 · 点这里重试':'看更早的'}</button>`;
+    return `<div class="sbpg" data-pg="${k}"></div>`};
+  const pgIO=window.IntersectionObserver?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)loadMore(e.target.dataset.pg)}),{rootMargin:'0px 0px 400px'}):null;
+  const pgWatch=()=>el.querySelectorAll('.sbpg[data-pg]:not([data-pgre])').forEach(n=>{if(n._w)return;n._w=1;if(pgIO)pgIO.observe(n)});
+  // 只换底部那一行；新一批插在它前面，看过的卡片一张不动
+  const pgDraw=(k,add)=>{const put=(box,cards,opt)=>{if(!box)return;const old=box.querySelector(':scope>.sbpg');if(cards.length){box.querySelector(':scope>.empty')?.remove();const h=cards.map(x=>LH(x,opt)).join('');if(old)old.insertAdjacentHTML('beforebegin',h);else box.insertAdjacentHTML('beforeend',h)}if(old)old.remove()};
+    const tail=box=>{if(box)box.insertAdjacentHTML('beforeend',pgHTML(k))},byT=a=>a.slice().sort((x,y)=>y.t-x.t);
+    if(k==='mine'){const s=el.querySelector('.album .scroll'),t=s?s.scrollTop:0;if(S.album){drawAlbum();el.querySelector('.album .scroll').scrollTop=t}return}
+    if(S.wall&&k==='t:'+S.wall)drawWall();
+    if(S.court&&k===courtKey(S.court)){const b=el.querySelector('[data-s="court"]');if(b){const m=b.parentNode;m.querySelector(':scope>.sbpg')?.remove();put(b,byT(add.filter(x=>courtRows().includes(x))),{court:1});tail(m);const n=m.querySelector('[data-ccnt]');if(n)n.textContent=cntTxt(courtRows().length,k)}}
+    if(k===homeKey()){const xs=add.filter(x=>pass(x)&&fOk(x));
+      if(homeStale()||(S.f&&S.f.k==='topic'&&S.vw==='grid')){const t=sc.scrollTop;drawHome();sc.scrollTop=t}else{put(list,S.f?byT(xs):xs.slice().sort((a,b)=>rank(b)-rank(a)));tail(list);const n=list.querySelector('[data-fn]');if(n)n.textContent=cntTxt(S.L.filter(x=>pass(x)&&fOk(x)&&!held(x)).length,k)}}
+    setCnt();if(desk)drawRail();pgWatch()};
+  const loadMore=async(k,tap)=>{const net=rlNet();if(!net||!S.loaded||S.busy[k]||S.cur[k]===null||((k===''||k==='mine')&&S.cur[k]===undefined)||(S.perr[k]&&!tap))return;
+    if(tap)S.dry=0;S.busy[k]=1;delete S.perr[k];const ep=S.ep,q={};if(S.cur[k])q.before=S.cur[k];if(k[0]==='t')q.topic=k.slice(2);if(k[0]==='v')q.venue=k.slice(2);
+    const r=await net.get(k==='mine'?'/api/sideline/mine':'/api/sideline/feed',q,k==='mine'?undefined:{anon:true});delete S.busy[k];if(ep!==S.ep||!rlNet())return;
+    if(!r.ok){S.perr[k]=1;pgDraw(k,[]);return}
+    const posts=r.data.posts||[];rlTopics(r.data,posts);const c=rlCtx(r.data.profiles||{}),batch=k===''?++S.batch:0,add=[],pool=k==='mine'?S.A:S.L;
+    posts.forEach(p=>{if(S.gone.has(String(p.id)))return;
+      if(k==='mine'){if(S.A.some(y=>String(y.id)===String(p.id)))return;const x=sbFromPost(p,c);x.mine=true;x.album=1;x.priv=p.public===false;if(p.status==='hidden')x.hid=1;pool.push(x);add.push(x);return}
+      let x=S.L.find(y=>String(y.id)===String(p.id));if(x){if(k===''&&x.side){x.side=0;x.pg=batch;add.push(x)}return}
+      x=sbFromPost(p,c);if(k==='')x.pg=batch;else x.side=1;pool.push(x);add.push(x)});
+    S.cur[k]=r.data.next||null;S.paged[k]=1;S.dry=add.some(x=>k==='mine'||fOk(x))?0:S.dry+1;recount();pgDraw(k,add)};
+  el.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pgre]');if(b)loadMore(b.dataset.pg,true)});
   const drawHome=()=>{setCnt();const mine=!!(S.mineOnly&&S.homes.length),fil=mine||!!S.f;
-    const L=S.L.filter(x=>pass(x)&&fOk(x)&&!held(x)).sort((a,b)=>fil?b.t-a.t:rank(b)-rank(a)),grid=S.f&&S.f.k==='topic'&&S.vw==='grid',rows=grid?[gridHTML(L)]:L.map(LHL());
+    const L=S.L.filter(x=>pass(x)&&fOk(x)&&!held(x)&&(S.f||!x.side)).sort((a,b)=>fil?b.t-a.t:(a.pg||0)-(b.pg||0)||rank(b)-rank(a)),grid=S.f&&S.f.k==='topic'&&S.vw==='grid',rows=grid?[gridHTML(L)]:L.map(LHL());
     if(!fil&&!desk&&L.length){rows.splice(2,0,`<div class="it itc">${topicCard()}</div>`);if(rows.length>8)rows.splice(7,0,hotHTML());if(rows.length>14)rows.splice(13,0,talkHTML())}
     if(S.real&&!fil&&!L.length)rows.push(S.loaded?emptyCard():`<div class="empty">${S.loadErr?'没连上网络，稍后会自动重试':'正在读取场边…'}</div>`);
-    if(fil&&!rows.length)rows.push(`<div class="empty">${mine?'你的球场今天还很安静':'这里今天还很安静'}</div>`);
-    list.innerHTML=fbarHTML(L.length)+rows.join('');list.classList.toggle('emp',!!(S.real&&S.loaded&&!fil&&!L.length));   // 一条都没有：只留一张邀请，居中（不再叠一张重复的「今日推荐」卡，11-24）
-    {const sub=$('.hd .sub');if(sub)sub.classList.toggle('quiet',!S.L.filter(pass).length)}
+    if(fil&&!rows.length)rows.push(`<div class="empty">${mine?'你的球场还很安静':'这里还很安静'}</div>`);
+    list.innerHTML=fbarHTML(L.length)+rows.join('')+pgHTML(homeKey());pgWatch();list.classList.toggle('emp',!!(S.real&&S.loaded&&!fil&&!L.length));   // 一条都没有：只留一张邀请，居中（不再叠一张重复的「今日推荐」卡，11-24）
+    {const sub=$('.hd .sub');if(sub)sub.classList.toggle('quiet',!S.L.filter(recent).length)}
     const mt=$('[data-mine]');if(mt){mt.classList.toggle('on',mine);mt.style.display=S.homes.length?'':'none'}
     pillSync();if(desk)drawRail()};
   const swap=(after,keep)=>{el.querySelectorAll('.xfade').forEach(n=>n.remove());const c=sc.cloneNode(true),top=sc.scrollTop;c.classList.add('xfade');c.removeAttribute('data-sc');c.querySelectorAll('.typing,.fxb,.fxsh,.ring,.bsh,.xfade').forEach(n=>n.remove());
@@ -68,7 +100,7 @@ function App(el,init){
       else{const ch=fb.querySelector('.fchip');if(ch)ch.animate([{opacity:.35},{opacity:1}],{duration:200,easing:'ease-out'})}})};
   // 电脑：右边一列「此刻」
   const drawRail=()=>{const r=$('.rail');if(!r)return;const since=Date.now()-24*H,Cn={},Tn={};
-    S.L.forEach(x=>{if(x.w&&!x.area&&x.t>since&&COURTS[x.w])Cn[x.w]=(Cn[x.w]||0)+1;if(x.topic&&pass(x))Tn[x.topic]=(Tn[x.topic]||0)+1});
+    S.L.forEach(x=>{if(x.w&&!x.area&&x.t>since&&COURTS[x.w])Cn[x.w]=(Cn[x.w]||0)+1;if(x.topic&&recent(x))Tn[x.topic]=(Tn[x.topic]||0)+1});
     const top=Object.entries(Cn).sort((a,b)=>b[1]-a[1]).slice(0,5),mx=top.length?top[0][1]:1,tags=Object.entries(Tn).filter(([k])=>k!==TODAY).sort((a,b)=>b[1]-a[1]);
     const on=(k,v)=>S.f&&S.f.k===k&&S.f.v===v?' on':'';
     const bare=S.real&&!S.L.filter(pass).length&&!S.f&&!S.mineOnly;el.classList.toggle('norail',bare);if(bare){r.innerHTML='';return}   // 一条都没有：右栏整个收起，空页面只留中间的邀请
@@ -115,22 +147,22 @@ function App(el,init){
     $('[data-att]').innerHTML=S.photo?`<span class="att">${PIC('sunset','band')}</span>`:'';
     hint.style.display=inp.value?'none':'block';
     sendB.disabled=!(inp.value.trim()||S.photo)};
-  const courtRows=()=>S.L.filter(x=>x.w===S.court&&!x.area&&!heldC(x)&&Date.now()-x.t<3*H).sort((a,b)=>b.t-a.t);
+  const courtRows=()=>S.L.filter(x=>x.w===S.court&&!x.area&&!heldC(x)).sort((a,b)=>b.t-a.t);
   const drawCourt=()=>{const c=COURTS[S.court];if(!c)return;const L=courtRows(),v=$('.court');
     const mine=S.homes&&S.homes.includes(S.court);
     v.innerHTML=`<div class="cnav"><button class="ib" data-back>${ic('back')}</button><button class="bkh" data-gohome>场边</button></div>${desk?`<div class="dnav"><button class="backto" data-back>${ic('back')}<span>关闭</span></button></div>`:''}
       <div class="scroll" style="padding-top:0"><div class="ch"><div class="k">${mine?'我的球场 · '+esc(c.area.split(' · ').pop()):esc(c.area)}</div><h3>${esc(c.n)}</h3></div>
       
-      <div class="mod"><div class="mh"><span class="dot"></span><b>刚刚发生</b><small data-ccnt>近 3 小时 · ${L.length} 条</small></div>
-        <div data-s="court">${L.map(x=>LH(x,{court:1})).join('')||'<div class="empty">近 3 小时还没有动态</div>'}</div></div>
+      <div class="mod"><div class="mh"><span class="dot"></span><b>大家发的</b><small data-ccnt>${cntTxt(L.length,courtKey(S.court))}</small></div>
+        <div data-s="court">${L.map(x=>LH(x,{court:1})).join('')||'<div class="empty">这块场还没有动态</div>'}</div>${pgHTML(courtKey(S.court))}</div>
       </div>
       <div class="bar"><div class="box"><span class="hint" style="right:60px">在 ${esc(S.court)} 发一条…</span><input maxlength="${CFG.settings.post_max_len}" data-cin><button class="send" data-csend disabled>${ic('up')}</button></div></div><button class="more" data-cmore></button>`;
-    cpillSync();
+    cpillSync();pgWatch();
     const ci=v.querySelector('[data-cin]'),cs=v.querySelector('[data-csend]'),ch=v.querySelector('.hint');
     ci.oninput=()=>{cs.disabled=!ci.value.trim();ch.style.display=ci.value?'none':'block'};ci.onkeydown=e=>{if(e.key==='Enter'&&!nbqImeEnter(e)&&!cs.disabled)cs.click()}};
-  const drawSheet=()=>{const x=find(S.open);if(!x)return;const L=life(x.t),a=ago(x.t),ps=x.pics||[];
+  const drawSheet=()=>{const x=find(S.open);if(!x)return;const a=ago(x.t),ps=x.pics||[];
     $('.sheet').innerHTML=`<div class="grab"></div><button class="bkh" data-gohome>场边</button>
-      <div class="sh-top">${av(U(x),34)}<div class="who">${unb(U(x)).replace('class="un"','')}<small>${x.w?(x.area?`<span class="pl ar">${esc(x.w)} 附近</span>`:`<span class="pl" data-court="${esc(x.w)}">${esc(x.w)}</span>`)+'<i>·</i>':''}${lifeRing(x.t)}<span>${a}</span></small></div><span class="sp"></span>${x.mine&&x.pic?`<button class="ib2" data-share title="分享图片">${ic('share')}</button>`:''}<button class="ib2" data-menu>${ic('dots')}</button><button class="ib2 shx" data-shut>${ic('x')}</button></div>
+      <div class="sh-top">${av(U(x),34)}<div class="who">${unb(U(x)).replace('class="un"','')}<small>${x.w?(x.area?`<span class="pl ar">${esc(x.w)} 附近</span>`:`<span class="pl" data-court="${esc(x.w)}">${esc(x.w)}</span>`)+'<i>·</i>':''}<span>${a}</span></small></div><span class="sp"></span>${x.mine&&x.pic?`<button class="ib2" data-share title="分享图片">${ic('share')}</button>`:''}<button class="ib2" data-menu>${ic('dots')}</button><button class="ib2 shx" data-shut>${ic('x')}</button></div>
       <div class="sh-sc">${ps.length?`<div class="hero${isPt(ps[0])?' pt':''}"><div class="hs">${ps.map((p,i)=>`<div class="hp" data-pic="${x.id}" data-pi="${i}">${PIC(p,'hero',x.tone)}</div>`).join('')}</div>${ps.length>1?`<div class="hd2">${ps.map((_,i)=>`<i${i?'':' class="on"'}></i>`).join('')}</div>`:''}</div>`:''}
         <div class="sh-t">${esc(x.x)}</div>${x.topic?`<div class="floorbar"><button class="fb1" data-topic="${x.topic}"><b>#${esc(S.T[x.topic].t)}</b><span>No.${x.floor}</span>${ic('chev','')}</button>${x.real?'':`<button class="fb2" data-jie="${x.topic}">${ic('cam')}我也发一张</button>`}</div>`:''}
         
@@ -252,7 +284,7 @@ function App(el,init){
         <button class="ctop${C.topic?' on':''}" data-ctp><em>#</em><b>${C.topic?esc(S.T[C.topic].t):'加个话题'}</b>${ic('chev','cv')}</button>
         <textarea data-ctext maxlength="${CFG.settings.post_max_len}" rows="2" placeholder="${esc(ph)}">${esc(C.text)}</textarea>
         ${stHTML(C)}
-        <p class="cnote"${C.text?' style="display:none"':''}>${C.later?'2 小时后公开':'公开 24 小时'}${C.replyOn?'':' · 不允许回复'}，之后存进你的相册</p>
+        <p class="cnote"${C.text?' style="display:none"':''}>${C.later?'2 小时后公开':'所有人可见'}${C.replyOn?'':' · 不允许回复'}，一直保留，可随时删除</p>
         ${phBlk(C)}
         ${C.lib?`<div class="lib">${['outfit','shoes','gear','shadow','sunset'].map(q=>{const i=C.pics.indexOf(q);return `<button class="pkb${i>=0?' on':''}" data-pk="${q}">${C.libReady?PIC(q,'band'):''}<i>${i>=0?i+1:''}</i></button>`}).join('')}</div>`:''}
         ${SB_TONES_ON()&&(pic||C.ups.length)?`<div class="tones2">${TONES.map(t=>`<button class="${C.tone===t[0]?'on':''}" data-tone="${t[0]||'none'}">${t[1]}</button>`).join('')}</div>`:''}
@@ -285,7 +317,7 @@ function App(el,init){
   const libFill=()=>{const C=S.cmp;if(!C||C.libReady)return;C.libReady=true;el.querySelectorAll('.compose .pkb').forEach(b=>{const q=b.dataset.pk;b.insertAdjacentHTML('afterbegin',PIC(q,'band'));const v=b.firstElementChild;if(v)v.animate([{opacity:0},{opacity:1}],{duration:180,easing:'ease-out'})})};
   // 带走一张图：9:16
   const dt=t=>{const d=cwOf(t,CITY.tz,true),y=d.getFullYear(),p=n=>String(n).padStart(2,'0');return `${y===nbqYMD(Date.now()).y?'':y+'.'}${d.getMonth()+1}.${p(d.getDate())}  ${p(d.getHours())}:${p(d.getMinutes())}`};   // 分享图：城市时间、绝对日期（#997）
-  const MK=`<svg viewBox="0 0 100 100"><use href="#ballR"/></svg>场边<sup class="h24">24h</sup>`;
+  const MK=`<svg viewBox="0 0 100 100"><use href="#ballR"/></svg>场边`;
   const card0=(x,T)=>T==='photo'
     ?`<div class="fill">${PIC(x.pic,'full',x.tone)}</div><div class="scg"></div><div class="mk">${MK}<span>${esc(CITY.en.toUpperCase())}</span></div><div class="scb"><div class="s1">${esc(x.x)}</div><div class="s2">${x.w?esc(x.w)+'  ·  ':''}${dt(x.t)}</div>${U(x).anon?'':`<div class="s3">${esc(U(x).n)}</div>`}</div>`
     :`<div class="mk">${MK}<span>${esc(CITY.en.toUpperCase())}</span></div><div class="ph2">${PIC(x.pic,'full',x.tone)}</div><div class="s1">${esc(x.x)}</div><div class="s2">${x.w?esc(x.w)+'  ·  ':''}${dt(x.t)}</div><div class="ft"><span>${U(x).anon?'':esc(U(x).n)}</span><span>nanbanqiu.app</span></div>`;
@@ -301,17 +333,12 @@ function App(el,init){
       <div class="outs"><button data-sv="存到相册了">${ic('down')}<span>存到相册</span></button><button data-sv="打开 Instagram 快拍…">${ic('story')}<span>Instagram 快拍</span></button><button data-sv="打开小红书…">${ic('book')}<span>小红书</span></button></div>
       <p class="snote">${isW?'图上只有照片和编号，没有名字。':'只能分享自己发的，图上不含回复。'}</p>`};
   // 留给自己
-  const keepRow=x=>`<div class="keep" data-keep="${x.id}"><div><b>${x.keep?'会留下来':'到期就消失'}</b><p>${x.keep?'24 小时后收进「我的」，只有你看得到':'想留下来？打开就好，只有你看得到'}</p></div><span class="tg${x.keep?' on':''}"></span></div>`;
-  const drawAlbum=()=>{const pend=S.L.filter(x=>x.mine&&Date.now()-x.t<24*H),y0=nbqYMD(Date.now()).y,md=t=>{const d=nbqYMD(t);return `${d.m}.${d.d}`};
+  const drawAlbum=()=>{const mineA=S.A.filter(x=>!S.gone.has(String(x.id))),y0=nbqYMD(Date.now()).y,md=t=>{const d=nbqYMD(t);return `${d.m}.${d.d}`};
     $('.album').innerHTML=`<div class="cnav"><button class="ib" data-aback>${ic('back')}</button><button class="bkh" data-gohome>场边</button></div>
-      <div class="scroll" style="padding-top:0"><div class="ah"><div class="k">${ic('lock')}仅自己可见</div><h3>我发布的场边</h3><p>你发的每一条，公开 24 小时后自动存到这里。</p></div>
-      ${pend.length?`<div class="pend">${pend[0].pic?`<span class="th">${PIC(pend[0].pic,'hero',pend[0].tone,{sz:'48px',am:0})}</span>`:''}<div>公开中 <b>${pend.length} 条</b>，${life(pend[0].t).txt.replace('还剩 ','')}后存到这里</div></div>`:''}
-      ${nbqByMonth(S.A).map(({y,m,items})=>`<div class="mon">${y===y0?['','一','二','三','四','五','六','七','八','九','十','十一','十二'][m]+'月':y+'年'+m+'月'}</div><div class="ag">${items.map(x=>x.pic?`<div class="at" data-pic="${x.id}">${PIC(x.pic,'hero',x.tone,{sz:ALSZ,lazy:true})}<em>${md(x.t)}</em></div>`:`<div class="at tx3"><p>${esc(x.x)}</p><em>${md(x.t)}</em></div>`).join('')}</div>`).join('')}</div>`};
-  const showRemind=id=>{const x=find(id);if(!x)return;const r=$('.remind'),mins=Math.max(1,Math.round((24*H-(Date.now()-x.t))/M));
-    r.innerHTML=`${x.pic?`<span class="th">${PIC(x.pic,'hero',x.tone,{sz:'48px',am:0})}</span>`:''}<div><p>「${esc(x.x.length>12?x.x.slice(0,12)+'…':x.x)}」还剩 <b>${mins} 分钟</b>，刚刚又有 3 个人点了网球。</p><div class="bt"><button class="k1" data-keep1="${x.id}">留下来</button><button data-letgo>让它走</button></div></div>`;
-    r.classList.add('show')};
+      <div class="scroll" style="padding-top:0"><div class="ah"><h3>我发布的场边</h3><p>你发的每一条都在这里。</p></div>
+      ${nbqByMonth(mineA).map(({y,m,items})=>`<div class="mon">${y===y0?['','一','二','三','四','五','六','七','八','九','十','十一','十二'][m]+'月':y+'年'+m+'月'}</div><div class="ag">${items.map(x=>x.pic?`<div class="at" data-pic="${x.id}">${PIC(x.pic,'hero',x.tone,{sz:ALSZ,lazy:true})}<em>${md(x.t)}${x.priv?' · 仅自己':''}</em></div>`:`<div class="at tx3"><p>${esc(x.x)}</p><em>${md(x.t)}${x.priv?' · 仅自己':''}</em></div>`).join('')}</div>`).join('')}${pgHTML('mine')}</div>`;pgWatch()};
   let undoT;
-  const showUndo=msg=>{const u=$('.undo'),D=S.undoHold?6e5:8000;u.innerHTML=S.real?`<span>已发布，24 小时后到期</span><i></i>`:`<span>${msg}</span><button data-undo>撤回</button><i></i>`;u.classList.add('show');
+  const showUndo=msg=>{const u=$('.undo'),D=S.undoHold?6e5:8000;u.innerHTML=S.real?`<span>已发布</span><i></i>`:`<span>${msg}</span><button data-undo>撤回</button><i></i>`;u.classList.add('show');
     u.querySelector('i').animate([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],{duration:D,easing:'linear',fill:'forwards'});clearTimeout(undoT);undoT=setTimeout(()=>u.classList.remove('show'),D)};
   const collapse=row=>{const n=row.closest('.slot')||row.closest('.it')||row,h=n.offsetHeight;n.style.overflow='hidden';
     n.animate([{height:h+'px',opacity:1},{height:'0px',opacity:0,marginTop:'0px',marginBottom:'0px'}],{duration:440,easing:'cubic-bezier(.4,0,.2,1)'}).onfinish=()=>n.remove()};
@@ -329,12 +356,12 @@ function App(el,init){
       const nt=nc.querySelector('.stk i:last-child');if(nt&&x.pic)nt.animate([{transform:'translateY(-30px) rotate(20deg) scale(.6)',opacity:0},{transform:'rotate(8deg)',opacity:1}],{duration:700,delay:700,easing:'cubic-bezier(.3,1.4,.5,1)',fill:'backwards'})}
     if(S.wall===x.topic){if(x.mine){drawWall();const t=$(`.wall [data-ln="${x.id}"]`);if(t)t.classList.add('nw')}else{(S.wpend=S.wpend||[]).push(x);wpillSync()}}};
   // 话题墙：一栋楼
-  const drawWall=()=>{const T=S.T[S.wall];if(!T)return;const P=S.L.filter(x=>x.topic===S.wall&&!heldW(x)&&Date.now()-x.t<24*H).sort((a,b)=>b.floor-a.floor),v=$('.wall'),old=v.querySelector('.scroll'),top=old?old.scrollTop:0;
+  const drawWall=()=>{const T=S.T[S.wall];if(!T)return;const P=S.L.filter(x=>x.topic===S.wall&&!heldW(x)).sort((a,b)=>b.floor-a.floor),v=$('.wall'),old=v.querySelector('.scroll'),top=old?old.scrollTop:0;
     v.innerHTML=`<div class="cnav"><button class="ib" data-wback>${ic('back')}</button><button class="bkh" data-gohome>场边</button><button class="ib" data-wshare title="分享这个话题">${ic('share')}</button></div>
       <div class="scroll" style="padding-top:0"><div class="wh"><div class="k">${T.k}</div><h3>#${esc(T.t)}</h3><p>${esc(T.q)}</p><div class="ws"><span class="dot"></span><b>${T.n}</b> 张 · 最新在前</div></div>
-      <div class="wg">${P.map(x=>`<div class="wt${x.ed?' ed tx2':x.pic?'':' tx2'}"${x.ed?'':` data-ln="${x.id}"`}${x.pic?` style="aspect-ratio:${isPt(x.pic)?'4/5':'1/1'}"`:''}>${x.pic?PIC(x.pic,'hero',x.tone):`<p>${esc(x.x)}</p>`}<span class="fl">${x.ed?'No.1 · 场边出题':'No.'+x.floor}</span></div>`).join('')}</div></div>
+      <div class="wg">${P.map(x=>`<div class="wt${x.ed?' ed tx2':x.pic?'':' tx2'}"${x.ed?'':` data-ln="${x.id}"`}${x.pic?` style="aspect-ratio:${isPt(x.pic)?'4/5':'1/1'}"`:''}>${x.pic?PIC(x.pic,'hero',x.tone):`<p>${esc(x.x)}</p>`}<span class="fl">${x.ed?'No.1 · 场边出题':'No.'+x.floor}</span></div>`).join('')}</div>${pgHTML('t:'+S.wall)}</div>
       <button class="wfab" data-wgo>${ic('cam')}我也发一张</button><button class="more" data-wmore></button>`;
-    v.querySelector('.scroll').scrollTop=top;wpillSync()};
+    v.querySelector('.scroll').scrollTop=top;wpillSync();pgWatch()};
   const render=()=>{drawHome();drawComposer();if(S.court)drawCourt();if(S.open)drawSheet();if(S.view)drawViewer();if(S.wall)drawWall();if(S.album)drawAlbum();if(S.cmp)drawCompose();if(S.share)drawShare();state()};
 
   // 滚动状态：手指在屏幕上，或 250ms 内还在滚（惯性）
@@ -363,7 +390,7 @@ function App(el,init){
     entTop(()=>entNew(xs))};
   // 球场页 / 话题墙的胶囊：点了才放进来，直接放、不做增高动画，回顶、收起
   const flushCourt=()=>{const q=S.cpend;S.cpend=null;const cl=$('[data-s="court"]');
-    if(cl&&q&&q.length){cl.querySelector('.empty')?.remove();q.filter(x=>S.L.includes(x)&&x.w===S.court&&!x.area).sort((a,b)=>a.t-b.t).forEach(x=>cl.insertAdjacentHTML('afterbegin',LH(x,{court:1})));$('[data-ccnt]').textContent=`近 3 小时 · ${courtRows().length} 条`}
+    if(cl&&q&&q.length){cl.querySelector('.empty')?.remove();q.filter(x=>S.L.includes(x)&&x.w===S.court&&!x.area).sort((a,b)=>a.t-b.t).forEach(x=>cl.insertAdjacentHTML('afterbegin',LH(x,{court:1})));$('[data-ccnt]').textContent=cntTxt(courtRows().length,courtKey(S.court))}
     const m=$('[data-cmore]');if(m)m.classList.remove('show');const c=$('.court .scroll');if(c)c.scrollTop=0};
   const flushWall=()=>{S.wpend=null;drawWall();const w=$('.wall .scroll');if(w)w.scrollTop=0};
   // 新的一句
@@ -376,7 +403,7 @@ function App(el,init){
     else if(mine&&pass(x)&&fOk(x)&&homeStale()){drawHome();sc.scrollTop=0}   // 一条都没有时发的第一条：空状态邀请要换成有内容的列表（11-27 用户：发完上面还停着「说一句 / 发照片」）
     else if(pass(x)&&fOk(x))birth(prep(LH(x)),{k:S.k,typing:!mine});
     if(S.court&&S.court===x.w&&!x.area){const cl=$('[data-s="court"]');if(cl){
-      if(mine){cl.querySelector('.empty')?.remove();cl.insertAdjacentHTML('afterbegin',LH(x,{court:1}));birth(cl.firstElementChild.querySelector('.ln'),{k:S.k,typing:false});$('[data-ccnt]').textContent=`近 3 小时 · ${courtRows().length} 条`}
+      if(mine){cl.querySelector('.empty')?.remove();cl.insertAdjacentHTML('afterbegin',LH(x,{court:1}));birth(cl.firstElementChild.querySelector('.ln'),{k:S.k,typing:false});$('[data-ccnt]').textContent=cntTxt(courtRows().length,courtKey(S.court))}
       else{(S.cpend=S.cpend||[]).push(x);cpillSync()}}}};
   // 新的回应
   const insertPost=(x,mine)=>{if(mine)S.lastMine=x;if(x.topic&&!x.floor)x.floor=++S.T[x.topic].n;insertPost0(x,mine);if(x.topic)refreshTopic(x)};
@@ -496,7 +523,7 @@ function App(el,init){
   el.addEventListener('pointerdown',e=>{const r=e.target.closest('.lr');if(r){r.classList.add('tip');setTimeout(()=>r.classList.remove('tip'),1800)}});
   el.addEventListener('mousedown',e=>{if(e.target.closest&&e.target.closest('.compose .ctool button:not([data-cset]),.compose .cqk button'))e.preventDefault()});
   el.addEventListener('click',e=>{const vn=e.target.closest('[data-vnav]');if(vn){vGo(+vn.dataset.vnav);return}if(S.view&&e.target.classList&&e.target.classList.contains('img')&&e.target.closest('.viewer')){S.view=null;state();return}
-    const t=e.target.closest('[data-efill],[data-esay],[data-ball],[data-pic],[data-court],[data-ln],[data-send],[data-csend],[data-rsend],[data-place],[data-lq],[data-clocate],[data-qtx],[data-qx],[data-near],[data-cam],[data-open],[data-back],[data-close],[data-more],[data-cmore],[data-wmore],[data-shut],[data-menu],[data-act],[data-share],[data-tpl],[data-sx],[data-sv],[data-cx],[data-cgo],[data-pk],[data-pu],[data-pr],[data-prall],[data-tone],[data-cpl],[data-cpl2],[data-ql],[data-tg],[data-rp],[data-topic],[data-wback],[data-wshare],[data-wgo],[data-jie],[data-tp],[data-tnew],[data-tshare],[data-fill],[data-bell],[data-me],[data-aback],[data-user],[data-rto],[data-scok],[data-scno],[data-loc],[data-pkx],[data-rtox],[data-home2],[data-gohome],[data-myc],[data-mine],[data-fx],[data-vw],[data-cmt],[data-ctp],[data-cset],[data-cshx],[data-lib],[data-keep],[data-keep1],[data-letgo],[data-undo]');if(!t)return;const d=t.dataset;
+    const t=e.target.closest('[data-efill],[data-esay],[data-ball],[data-pic],[data-court],[data-ln],[data-send],[data-csend],[data-rsend],[data-place],[data-lq],[data-clocate],[data-qtx],[data-qx],[data-near],[data-cam],[data-open],[data-back],[data-close],[data-more],[data-cmore],[data-wmore],[data-shut],[data-menu],[data-act],[data-share],[data-tpl],[data-sx],[data-sv],[data-cx],[data-cgo],[data-pk],[data-pu],[data-pr],[data-prall],[data-tone],[data-cpl],[data-cpl2],[data-ql],[data-tg],[data-rp],[data-topic],[data-wback],[data-wshare],[data-wgo],[data-jie],[data-tp],[data-tnew],[data-tshare],[data-fill],[data-bell],[data-me],[data-aback],[data-user],[data-rto],[data-scok],[data-scno],[data-loc],[data-pkx],[data-rtox],[data-home2],[data-gohome],[data-myc],[data-mine],[data-fx],[data-vw],[data-cmt],[data-ctp],[data-cset],[data-cshx],[data-lib],[data-undo]');if(!t)return;const d=t.dataset;
     if(d.ball){e.stopPropagation();const id=d.ball;need('ball',()=>{const c=sbRate(S,'sb_ball');if(c)return say(c);tapBall(id);const x=find(id);track('sb_ball',{post_id:x.id,on:!!x.my,via:'tap'})});return}
     if(d.pic&&t.closest('.hero')){const k='p'+d.pic,now=Date.now();if(S._tap&&S._tap.k===k&&now-S._tap.t<300){clearTimeout(S._tap.h);S._tap=null;const h=t.closest('.hero'),id=d.pic;need('ball',()=>{const x=find(id),c=x&&!x.my&&sbRate(S,'sb_ball');if(c)return say(c);dbl(h,id,e)});return}const id=d.pic,pi=+d.pi||0;S._tap={k,t:now,h:setTimeout(()=>{S._tap=null;S.view=id;S.viewI=pi;drawViewer();state();track('sb_photo_view',{post_id:id})},280)};return}
     if(d.pic){S.view=d.pic;S.viewI=+((t.closest('[data-pi]')||{dataset:{}}).dataset.pi)||0;drawViewer();state();track('sb_photo_view',{post_id:d.pic});return}
@@ -584,9 +611,6 @@ function App(el,init){
     if('bell' in d){S.bell&&S.bell();return}
     if('me' in d){S.album=true;drawAlbum();state();if(S.real)loadMine();return}
     if('aback' in d){S.album=false;state();return}
-    if(d.keep){const x=find(d.keep);x.keep=!x.keep;t.querySelector('.tg').classList.toggle('on',x.keep);setTimeout(()=>{t.outerHTML=keepRow(x)},380);toast(x.keep?'好，到期后收进「我的」':'好，到期后自动消失');return}
-    if(d.keep1){const x=find(d.keep1);x.keep=true;$('.remind').classList.remove('show');toast('留下来了，只有你看得到');return}
-    if('letgo' in d){$('.remind').classList.remove('show');return}
     if('undo' in d){const x=S.lastMine;if(!x)return;if(S.real)sendDelete(x);$('.undo').classList.remove('show');el.querySelectorAll(`[data-s] [data-ln="${x.id}"],.wall [data-ln="${x.id}"]`).forEach(collapse);
       S.L=S.L.filter(y=>y!==x);if(x.topic&&S.T[x.topic].n===x.floor){S.T[x.topic].n--;const c=list.querySelector('.tpc');if(c)c.outerHTML=topicCard()}setCnt();S.lastMine=null;homeSync(480);toast('已撤回');return}
     if(d.topic){if(t.closest('.sheet,.tpc,.wg')){setF({k:'topic',v:d.topic});return}setF(S.f&&S.f.k==='topic'&&S.f.v===d.topic?null:{k:'topic',v:d.topic});return}
@@ -615,7 +639,6 @@ function App(el,init){
   if(S.rtoDemo)setTimeout(()=>{const r=$(`.sheet .rr[data-rto="${S.rtoDemo}"]`)||$('.sheet .rr[data-rto]:not([data-rto=""])');if(r)r.click()},900);
   if(S.dblDemo)setTimeout(()=>{const go=()=>{const h=S.dblDemo==='feed'?list.querySelector('[data-ln="20"]'):$('.sheet .hero');if(h&&!S.view&&!S.open===(S.dblDemo==='feed')){const r=h.getBoundingClientRect();bigBall(h,{clientX:r.left+r.width*.55,clientY:r.top+Math.min(r.height*.42,160)},S.dblDemo==='feed'?20:S.open)}};go();setInterval(go,3600)},1300);
   if(S.sheetScroll)setTimeout(()=>{const c=$('.sh-sc');if(c)c.scrollTop=S.sheetScroll},60);
-  if(S.remind)setTimeout(()=>showRemind(S.remind),900);
   if(S.undoDemo){S.undoHold=true;setTimeout(()=>{insertPost({id:++UID,t:Date.now(),x:'今天第一次发球直接得分',w:'Glen Iris',km:.8,b:0,r:[],mine:true,views:0},true);setTimeout(()=>showUndo('已发布'),300)},700)}
   if(S.fInit){S.f=S.fInit;S.vw=S.vwInit||(S.fInit.k==='topic'?'grid':'list');drawHome()}
   if(S.toMod)setTimeout(()=>{const m=list.querySelector('.itm');if(m)sc.scrollTop=m.offsetTop-110},50);
@@ -660,7 +683,8 @@ function App(el,init){
     for(let i=0;i<5;i++){const r=await net.get('/api/sideline/feed',before?{before}:{},{anon:true});
       if(ep!==S.ep)return false;
       if(!r.ok){if(!S.loaded){S.loadErr=r.code;drawHome()}return false}
-      all.push(...(r.data.posts||[]));Object.assign(prof,r.data.profiles||{});Object.assign(tops,r.data.topics||{});before=r.data.next;if(!before)break}
+      all.push(...(r.data.posts||[]));Object.assign(prof,r.data.profiles||{});Object.assign(tops,r.data.topics||{});before=r.data.next;const last=all[all.length-1];if(!before||sbTs(last.publish_at)<Date.now()-24*H)break}
+    S.cur={'':before||null};S.busy={};S.perr={};S.paged={};S.batch=0;S.dry=0;
     const d={posts:all,profiles:prof,topics:tops};sbLS(SB_FEED_KEY,{u:rlMe(),at:Date.now(),d});S.lastPoll=Date.now();useFeed(d);return true};
   // 配置：读最新版；只往前（内置 v1 / 旧缓存都不会盖掉后台发布的 v2）
   const cfgDone=()=>{TODAY=sbToday();sbApplyTopics(TOPICS);sbApplyTopics(S.T);S.L.forEach(x=>{if(x.topic){sbTopicEnsure(S.T,x.topic);sbTopicEnsure(TOPICS,x.topic)}});recount();if(S.rehint)S.rehint();render()};
@@ -674,7 +698,7 @@ function App(el,init){
       if(dead.length){dead.forEach(x=>el.querySelectorAll(`[data-s] [data-ln="${x.id}"]`).forEach(collapse));S.L=S.L.filter(x=>!dead.includes(x));S.pend=(S.pend||[]).filter(x=>S.L.includes(x));homeSync(480);
         if(S.open&&!find(S.open)){shut();toast('这条已经不在了')}pillSync();setCnt()}
       posts.slice().reverse().forEach(p=>{const x=find(p.id);
-        if(x){if(!x._bn){x.b=Math.max(0,(+p.balls||0)-(p.my_ball?1:0));x.my=!!p.my_ball}x.rn=+p.replies||0;paintBall(x)}
+        if(x){if(x.side){x.side=0;x.pg=0}if(!x._bn){x.b=Math.max(0,(+p.balls||0)-(p.my_ball?1:0));x.my=!!p.my_ball}x.rn=+p.replies||0;paintBall(x)}
         else if(!S.gone.has(String(p.id)))insertPost0(sbFromPost(p,c),false)});
       recount();setCnt()}
     finally{S.polling=false}};
@@ -690,7 +714,8 @@ function App(el,init){
     x.closed=d.post.replies_open===false;refreshRow(x);paintBall(x);
     if(String(S.open)===String(x.id)){const ri=$('[data-rin]'),v=ri&&ri.value;drawSheet();if(v){const n=$('[data-rin]');if(n){n.value=v;if(n.oninput)n.oninput()}}}};
   // 发布：body 里不带照片（一期纯文字）；topic_title = 大家发起的新话题（二期入口关着）
-  const realBody=(v,tp,lk,o={})=>{const b={body:v};if(tp){const T=S.T[tp];if(T&&T.fresh)b.topic_title=T.t;else b.topic_id=tp}const c=lk&&COURTS[lk];if(c&&c.vid&&!(VEN[c.vid]&&VEN[c.vid].custom))b.venue_id=c.vid;   // 本机球场不发给服务器（同 nbqNoCustom）
+  const realBody=(v,tp,lk,o={})=>{const b={body:v,forever:true};   // 界面已说明长期保留的版本才带（旧版页面发的仍 24 小时）
+    if(tp){const T=S.T[tp];if(T&&T.fresh)b.topic_title=T.t;else b.topic_id=tp}const c=lk&&COURTS[lk];if(c&&c.vid&&!(VEN[c.vid]&&VEN[c.vid].custom))b.venue_id=c.vid;   // 本机球场不发给服务器（同 nbqNoCustom）
   if(o.later)b.later=true;if(o.closed)b.replies_open=false;if(o.tone)b.tone=o.tone;if(o.ups&&o.ups.length)b.photos=o.ups.map(u=>({key:'sb/'+rlMe()+'/'+u.name+'.jpg',w:u.w,h:u.h}));return b};
   // 举报 / 不感兴趣 / 屏蔽：画面先动，接口失败再回滚并说人话（#369 PR-C）
   const rlSafe=async(path,b,undo)=>{const net=rlNet();if(!net)return;const r=await net.post(path,b);if(!r.ok){if(undo)undo();if(r.code!=='login_required')say(r.code)}};
@@ -715,8 +740,9 @@ function App(el,init){
   // 我发过的（#369 PR-C）：相册读 /api/sideline/mine，含已过 24 小时、被隐藏、还没公开的；进相册时读一次
   const loadMine=async()=>{const net=rlNet();if(!net||!rlMe())return;const all=[],prof={};let before=null;
     for(let i=0;i<4;i++){const r=await net.get('/api/sideline/mine',before?{before}:{});if(!r.ok||!rlNet())return;all.push(...(r.data.posts||[]));Object.assign(prof,r.data.profiles||{});rlTopics(r.data,r.data.posts);before=r.data.next;if(!before)break}
-    const c=rlCtx(prof),inL=new Set(S.L.map(x=>String(x.id)));
-    S.A=all.filter(p=>!inL.has(String(p.id))&&!S.gone.has(String(p.id))).map(p=>{const x=sbFromPost(p,c);x.mine=true;x.album=1;if(p.status==='hidden')x.hid=1;return x});
+    S.cur.mine=before||null;
+    const c=rlCtx(prof);
+    S.A=all.filter(p=>!S.gone.has(String(p.id))).map(p=>{const x=sbFromPost(p,c);x.mine=true;x.album=1;x.priv=p.public===false;if(p.status==='hidden')x.hid=1;return x});
     if(S.album)drawAlbum()};
   // 图片地址只有 15–30 分钟有效（#488）：页面久放后再画 / 懒加载才请求的图会 410。图出错 → 读这一条（/posts/:id 带新签名地址）→ 把页面里这条的图地址换成新的，让浏览器重试；同一条 2 分钟内只读一次（失败也不循环）
   const phFix=async img=>{const n=img.closest('[data-ln],[data-pic]'),vw=img.closest('.viewer');const id=n?n.dataset.ln||n.dataset.pic:vw&&S.view;if(!id)return;const x=find(id),net=rlNet();
@@ -756,7 +782,7 @@ function App(el,init){
   // 通知点开：那条不在已读的列表里（超过读的页数 / 已过 24 小时）→ 单独读一条放进去再打开；读不到 = 已经不在了
   const ensurePost=async id=>{if(find(id))return true;const net=rlNet();if(!net)return false;const r=await net.get('/api/sideline/posts/'+id,undefined,{anon:true});if(!r.ok||find(id))return !!find(id);
     const c=rlCtx(r.data.profiles||{});rlTopics(r.data,[r.data.post]);const x=sbFromPost(r.data.post,c);
-    if(r.data.post.public===false){x.album=1;S.A.push(x)}else{S.L.push(x);S.L.sort((a,b)=>b.t-a.t)}return true};
+    if(r.data.post.public===false){x.album=1;x.priv=true;S.A.push(x)}else{x.side=1;S.L.push(x)}return true};
   const rlBoot=()=>{S.sig=sigNow();const c=sbLS(SB_FEED_KEY);
     if(c&&c.u===rlMe()&&c.d&&Date.now()-c.at<24*H){try{useFeed(c.d)}catch(e){}}
     loadFeed();cfgLoad();

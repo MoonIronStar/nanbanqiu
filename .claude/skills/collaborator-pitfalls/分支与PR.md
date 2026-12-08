@@ -11,6 +11,7 @@
 
 ## 十三、串着合 PR / 接手别人分支 / 先查现状（11-20，#499/#500/#503，#501/#502）
 - **动手前先查「主线上是不是已经有了」**：#372 二期清单里的①乐观图块（#450）、③草稿带顺序（#475 `pgEnd`）主线早有，差点重复做；先 grep 现状，只补缺的（测试 / 边界），省一个 PR。
+- **解冲突别用「替换第一个匹配」的脚本**（12-09 #1123：`=======` 先匹配到 `schema.sql` 第 1 行注释横线，CI 库测试全红）：合 main 先 `bash tools/sync_main.sh`，它解不了的逐处 Edit；`precommit.sh` 0b 项会拦残留标记和「删掉两边都有的行」。
 - **同改一个文件的 PR 要串行**：先合一个，另一个 `bash tools/sync_main.sh`；冲突手解时两边都留（`0070` / `side_real.js` 两个并列测试块、同一行的 `sz` / `lazy` 参数取并集）；推完 CI 重跑约 5 分钟，别在对话里等，`ci_wait.sh` 一次。
 - **草稿 PR 不跑 `tests`**：`pr_merge --check` 报「tests 还没有运行记录」多半是草稿；真机通过后才 `pr_state.sh <号> ready`。
 - **较大风险 PR 卡在真机时先缩范围**（11-25，#716/#723）：真机勾选只有所有者能勾，别替勾；能拆就把「接口 / 纯展示」和「登录账号」分开合（接口只加不改、成功页按钮样式 = 小修小补，自助合并）。产品上「同意约定」放在**第一次申请 / 发局**（意图时刻），不放注册页（注册已够长）。注册页里再开弹层（`UF_OPEN`）会顶掉填了一半的资料，要就地展开。`land_pr` 报 tests-fast 无记录，直接 `pr_merge.sh <号>` 会自动触发并等待。命令里别写裸 `cat > 文件`（卡在 stdin）。
@@ -27,3 +28,21 @@
 - **交接写死分叉点**：命令写成 `git rebase --onto origin/main <分叉提交号> <分支>`，父 PR 之后再加提交也照样成立；没推送就注明「唯一副本在哪台机器」。
 - **父 PR 复核改了写法，叠加分支的同类入口跟着查**：先补用例证实，红了再按同样写法改（#900 复核后链接入口改为先收弹层，推送入口待验）。
 - **做闸门 / 钩子（12-05 #1037）**：① worktree 里 `.git` 是文件，git 目录用 `git rev-parse --git-dir`；② macOS bash 3.2 + UTF-8 下 `$变量` 紧挨中文要写 `${变量}`；③ 钩子里的告警要有“假命令只认正确参数”的单测（`gh api"…` 少空格，提醒两周多从未生效）；④ 要求“本地全绿”前先在各人电脑上实跑一遍：Mac 缺 PostgreSQL 时 `frontend/e2e_*` 必红，盖不了戳。
+
+## 十五、文档 / 技能 PR 的落地小坑（12-08，#1115 撞 #1118）
+- **开工前查有没有人刚改同一批文件**：`git fetch && git log --oneline -5 origin/main -- <文件>` + 开着的 PR 标题。并行会话 30 分钟内各做了一份同名原型模板，后合的冲突；处理：`git merge origin/main -X theirs` 以先合的为准，只补对方没有的那一栏，PR 标题改成「接 #号」。
+- **`land_pr.sh` 三个前置**：① 要在 PR 自己的分支上跑（不在就 `git checkout -B <分支> origin/<分支>`）；② 工作区要干净，别人留下的未提交改动只按路径暂存 `git stash push -u -- <路径>`，合完回 main `git stash pop`，不顺手提交；③ 改了技能 / 经验的 PR 描述要 @ 所有者或共同所有者一句话说明并勾风险类别（模板 `.github/pull_request_template.md`），否则转 Ready 被拦。
+- **自助合并被权限分类器拒**：第一次拒了就停下，一行说清要做什么、给可复制命令；所有者在对话里明确说「你来做 / 授权」后再跑同一条，别换写法绕。
+
+## 十六、带迁移的 PR 落地一次走完（12-09，#1123 / #1124 / #1127）
+- **所有者要做的一次问齐**：正式库迁移批准 + 无前台 PR 的真机两项（「刷新后还在 / 换设备还在」AI 不能自己勾，分类器会拦；描述里先写「无前台，以 `tests/pg/*` 读回替代，请所有者认可」，未勾）。两件放同一个问题里，省一个回合。
+- **批准后先实查再 land**：`gh api repos/MoonIronStar/nanbanqiu/actions/runs/<id> --jq .status` 是 `waiting` = 批准没生效；迁移跑完自动 db-parity。之后**分支再改 `schema.sql`（含合 main）就要补跑核对**：`gh workflow run db-parity.yml --ref main -f confirm=production`，不用重跑迁移。
+- **合 main 用 `sync_main.sh`**，别手写替换去冲突标记（误删到别处，CI 白红一轮；`precommit.sh` 0b 已拦，#1127）。
+- **Mac 本机 `--changed` 不可能全绿**（基点有红、缺 Playwright）：纯函数 / 钩子 / 库 PR 直接 `NBQ_UNTESTED="原因" bash tools/land_pr.sh <号>`，别先白跑 10 分钟补测。
+- **新 shared 脚本**要同时进 `src/pwa.list` 和 `src/web.list`（build 报「没写进 list」）；**改钩子 / 技能的 PR** 描述第一行就 @ 人（否则转 Ready 被拦）。
+- **跨会话草稿别放 /tmp**：重启即丢；放 `~/Documents/nbq-drafts/` 或直接推草稿分支。
+
+## 十七、开关后面的前台入口与本机浏览器测试（12-09，#1135）
+- **开关关着 = 页面零差异**：新入口（顶栏标签、列表行）开关开 + 登录时才**插进 DOM**，不要写死在页面里再 `hidden`——老测试数「顶栏正好 3 个」（`web_me` / `web_side` / `site`）会红，白等一轮 CI（约 35 分钟）。
+- **本机没装 Playwright 也能跑浏览器测试**：`NBQ_CHROMIUM="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" node tests/run_all.mjs --changed=origin/main --skip=visual`；改了顶栏 / 页签 / 公共层先跑再推，别直接 `NBQ_UNTESTED` 交给 CI。
+- **新前台功能的登记一次补齐**（静态检查会逐个拦）：`pend_verbs.json`（新 nbqWrite，max 跟着调）· `actions.json`（新 data-a）· `inputs.json`（新输入框；模板 id 进「无id输入」）· `release_contract.json`（开关 + `nbq_ff_*` 存储键）· 后台 `RSW_FF` 加 `off_*` · `run_all.mjs` 加测试 · CSS 注释别写 `#数字`（被当颜色）· 日期用 `cwDayStart` 不直接 `getFullYear`。

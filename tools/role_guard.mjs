@@ -95,6 +95,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const input = JSON.parse(fs.readFileSync(0, 'utf8') || '{}'), TG = await import('./lib/token_guard.mjs');
     if (input.hook_event_name === 'SessionStart') { process.stdout.write(TG.START_NOTE + '\n'); process.exit(0) }
+    if (input.hook_event_name === 'UserPromptSubmit') { const n = TG.promptNote(input); if (n) process.stdout.write(n + '\n'); process.exit(0) }   // 12-08：大会话来新请求 → 提示新任务开新会话（只提示）
     if (input.hook_event_name === 'PreToolUse') { const d = TG.preDecision(input); if (d) process.stdout.write(JSON.stringify(d) + '\n'); process.exit(0) }   // 11-17：省 token 护栏（手写轮询 / gh pr view）
     const text = typeof input.last_assistant_message === 'string' ? input.last_assistant_message : input.transcript_path ? lastTurnText(readTail(input.transcript_path)) : '';
     const login = ghLogin(), reason = decide({ login, text, stopHookActive: !!input.stop_hook_active, coOwners: login === OWNER_LOGIN ? [] : coOwnerList() });

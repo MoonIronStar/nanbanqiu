@@ -74,6 +74,7 @@ shared/style/0340-验证码状态.css
 shared/style/0345-保存反馈.css
 shared/style/0350-微信群入口开关.css
 shared/style/0360-迟到入口.css
+shared/style/0370-手帐.css
 web/page/0020-页面.html
 shared/page/0010-页面.html
 shared/script/0010-开头.js
@@ -168,6 +169,9 @@ shared/script/0500-球友.js
 shared/script/0501-首页引导条_规则.js
 shared/script/0502-首页引导条.js
 shared/script/0503-私人局微信号.js
+shared/script/0505-手帐_规则.js
+shared/script/0506-手帐_书写区.js
+shared/script/0507-手帐.js
 web/script/0260-分享球员卡.js
 web/script/0270-事件.js
 web/script/0280-演示.js

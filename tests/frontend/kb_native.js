@@ -27,6 +27,12 @@ async function flow(b, model, query, tag) {
   let nd = await mk('?kbmode=native'); T('不带 ?dbg 的 ?kbmode=native：本次生效但不写存储（别人发的链接不能永久切走正式用户）', nd.m === 'native' && nd.ls === null, nd); await nd.p.ctx.close();
   const pg2 = await openKbPage(b, {}, '?dbg', ctx); const again = await pg2.E(() => NBQ_KBMODE); T('下次不带参数仍是 native（主屏图标 / 微信里改不了网址）', again === 'native', again); await pg2.pg.close();
   const pg3 = await openKbPage(b, {}, '?dbg&kbmode=js', ctx); const back = await pg3.E(() => ({ m: NBQ_KBMODE, ls: localStorage.getItem('nbq_kbmode') })); T('?kbmode=js → 回到 js 并清除记忆', back.m === 'js' && back.ls === null, back); await pg3.pg.close(); await ctx.close();
+  // ---- 记住的模式 7 天后（页面时钟是替身，时差在页面里算）自动回到 js（R002：12-03 实验模式残留在正式站，聊天弹层不见）；没有时刻的旧记录先补时刻、本次照用 ----
+  const age = async (at) => { const c = await b.newContext(); await c.addInitScript(a => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', 1); localStorage.setItem('nbq_kbmode', 'native'); a === null ? localStorage.removeItem('nbq_kbmode_at') : localStorage.setItem('nbq_kbmode_at', String(Date.now() - a)) } }, at);
+    const p = await openKbPage(b, {}, '?dbg', c); const r = await p.E(() => ({ m: NBQ_KBMODE, ls: localStorage.getItem('nbq_kbmode'), at: localStorage.getItem('nbq_kbmode_at'), d: Date.now() - +localStorage.getItem('nbq_kbmode_at') })); await c.close(); return r };
+  let ag = await age(8 * 864e5); T('记住超过 7 天 → 回到 js 并清掉两个键', ag.m === 'js' && ag.ls === null && ag.at === null, ag);
+  ag = await age(864e5); T('记住 1 天 → 仍是 native', ag.m === 'native' && ag.ls === 'native', ag);
+  ag = await age(null); T('旧记录没有时刻 → 本次仍 native，并补上写入时刻（7 天后过期）', ag.m === 'native' && ag.at !== null && ag.d >= 0 && ag.d < 6e4, ag);
   // ---- 同一替身、同一流程：js 对照 vs native ----
   for (const [kind, model] of [['标签页', { kind: 'tab', barH: 50 }], ['主屏+iOS26', { kind: 'standalone', stick: true }]]) {
     const js = await flow(b, model, '?dbg', 'js'), nat = await flow(b, model, '?dbg&kbmode=native', 'native'), lift = await flow(b, model, '?dbg&kbmode=lift', 'lift'); const kbH = 336;
@@ -99,6 +105,19 @@ async function flow(b, model, query, tag) {
   await p.E(() => { Object.defineProperty(visualViewport, 'scale', { get: () => 1.5, configurable: true }); document.getElementById('rkQ').focus() }); await p.W(200);
   T('native：用户放大（scale 1.5）时聚焦不加 .kb', !(await p.E(cls)).kb, await p.E(cls));
   await p.ctx.close();
+  // ---- Issue #951 真机第三轮：点空白时 iOS 把键盘收了、输入框仍聚焦、没有 focusout（替身 noblur）。类只在失焦时摘 → 弹层停在抬起位置，下面一大片遮罩空白 ----
+  for (const m of ['lift', 'native']) {
+    p = await openKbPage(b, { kind: 'tab' }, '?dbg&kbmode=' + m); await p.open(); await p.E(() => document.getElementById('rkQ').focus()); await p.W(500);
+    const up = await p.E(cls); await p.E(() => { __iosKb.close() }); await p.W(1500);
+    const dn = { ...(await p.E(cls)), act: await p.E(() => document.activeElement.id) };
+    T(`[stuck] ${m}：键盘收了但输入框仍聚焦（无 focusout）：对账摘掉 .kb .kbn，弹层回到贴底`, up.kbn && dn.act === 'rkQ' && !dn.kb && !dn.kbn, { up, dn });
+    await p.E(() => { __iosKb.open() }); await p.W(1500); const re = await p.E(cls);
+    T(`[stuck] ${m}：键盘在同一输入框上重新升起（无新 focusin）：类重新加上，输入框不被盖住`, re.kb && re.kbn, re);
+    await p.ctx.close();
+  }
+  // 硬件键盘 / 键盘从未升起（vv 一直没缩）：聚焦后遇到 vv 事件不能把类摘了再让弹层乱跳（只在「见过键盘」之后才摘）
+  p = await openKbPage(b, { kind: 'standalone' }, '?dbg&kbmode=lift'); await p.open(); await p.E(() => { document.getElementById('rkQ').focus(); visualViewport.dispatchEvent(new Event('scroll')) }); await p.W(1500);
+  const hw = await p.E(cls); T('[stuck] lift：从没见过键盘（vv 未缩）时遇到 vv 事件，不摘类', hw.kb && hw.kbn, hw); await p.ctx.close();
   p = await openKbPage(b, { kind: 'tab' }, '?dbg&kbmode=native'); await p.open(); await p.pg.setViewportSize({ width: 900, height: 700 }); await p.W(300);
   await p.E(() => { document.getElementById('rkQ') && document.getElementById('rkQ').focus() }); await p.W(200);
   T('native：桌面宽度（>560）聚焦不加 .kb', !(await p.E(cls)).kb, await p.E(cls));

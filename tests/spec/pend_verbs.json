@@ -18,7 +18,7 @@
   "optimistic"
  ],
  "max": {
-  "writes": 26,
+  "writes": 28,
   "direct": 28,
   "texts": 10
  },
@@ -308,6 +308,28 @@
    "silent": false,
    "why": "",
    "wave": "N2c"
+  },
+  {
+   "file": "src/shared/script/0507-手帐.js",
+   "ctx": "k=NBQ_IDEM.key('growth',b),d=await nbqWrite(",
+   "name": "szSave",
+   "key": "'growth'",
+   "verb": "保存中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "手帐写一条 / 改记录（#992 P1b-2）：等服务器，成功 ✓ 记下了，读回为准",
+   "wave": "done"
+  },
+  {
+   "file": "src/shared/script/0507-手帐.js",
+   "ctx": ");szPaint();return} const d=await nbqWrite(",
+   "name": "szDelete",
+   "key": "'growthDel'+id",
+   "verb": "删除中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "手帐删一条记录（#992 P1b-2），删前要再点一次确认",
+   "wave": "done"
   }
  ],
  "direct": [
@@ -388,7 +410,7 @@
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
-   "ctx": "))||lateBusy(w)){cxSync();return} NBQ_NET.post(",
+   "ctx": "urn} NBQ_NET.post(",
    "kind": "silent",
    "why": "会话「已读」标记"
   },
@@ -424,7 +446,7 @@
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
-   "ctx": "else{nbqPushShut();NBQ_NET.post(",
+   "ctx": "else{if(!cxOn(tid))nbqPushShut();NBQ_NET.post(",
    "kind": "silent",
    "why": "会话「已读」标记"
   },

@@ -11,15 +11,19 @@ const FIDELITY = [
   { id: 'noblur', fact: '点非交互元素不派发 blur；元素被移除不触发 focusout，键盘仍会收', how: '__iosKb.close() 直接收键盘，不经任何 focus 事件', src: '技能 keyboard-jitter-debug' },
   { id: 'switch', fact: '输入框之间切换，键盘不收', how: 'focusout 后 50ms 内又聚焦到输入框则不收', src: '实测 / 常识' },
 ];
-const IOS_KB_DEFAULT = { kind: 'tab', H: 0, kbH: 336, barH: 0, panY: 18, animMs: 300, stick: false };
+// h8:true = 【假设 H8，未验证，不在 FIDELITY 里，只用于「若假设成立，哪种做法会躲开」的红绿对照】键盘出现过程中（聚焦起到 vv 更新那一刻）被聚焦的输入框位置变了 → 键盘放弃（vv 不更新，输入框仍聚焦）。
+// 位置基线 = 触摸开始时（有）或聚焦当刻的输入框 top；开着 h8 时 vv 更新至少晚 50ms（留出 rAF 把离屏的输入框放回来）。真机是否如此只能靠真机。
+const IOS_KB_DEFAULT = { kind: 'tab', H: 0, kbH: 336, barH: 0, panY: 18, animMs: 300, stick: false, h8: false };
 // 纯函数：一次开 / 收产生哪些 vv 更新（t = 触发后多少毫秒生效）。页面里的安装器与单测共用这一个。
 function iosKbPlan(o, kind) { const t = o.kind === 'tab' ? o.animMs : 0; return kind === 'open' ? [{ t, h: o.H - o.kbH - o.barH, top: o.panY }] : [{ t, h: o.H, top: o.stick ? o.panY : 0 }]; }
 function install(o, plan) {
   const vv = visualViewport, P = Object.getPrototypeOf(vv), g = k => Object.getOwnPropertyDescriptor(P, k).get, S = { h: null, top: null, open: false }, log = [], timers = [];   // null = 还没被替身改过，读真实值（安装时页面还没排版，innerHeight 不可信，所以不在这里取）
   Object.defineProperty(vv, 'height', { get: () => S.h == null ? g('height').call(vv) : S.h, configurable: true }); Object.defineProperty(vv, 'offsetTop', { get: () => S.top == null ? g('offsetTop').call(vv) : S.top, configurable: true });
-  const run = kind => { const O = Object.assign({}, o, { H: o.H || innerHeight }); window.__iosKb.plan = O; timers.splice(0).forEach(clearTimeout); S.open = kind === 'open'; plan(O, kind).forEach(u => timers.push(setTimeout(() => { S.h = u.h; S.top = u.top; log.push({ t: Math.round(performance.now()), kind, h: u.h, top: u.top }); vv.dispatchEvent(new Event('resize')); vv.dispatchEvent(new Event('scroll')) }, u.t))); };
+  const run = kind => { const O = Object.assign({}, o, { H: o.H || innerHeight }); window.__iosKb.plan = O; timers.splice(0).forEach(clearTimeout); S.open = kind === 'open'; plan(O, kind).forEach(u => timers.push(setTimeout(() => { if (O.h8 && kind === 'open' && S.base && S.base.el.isConnected && Math.abs(S.base.el.getBoundingClientRect().top - S.base.top) > 2) { S.gaveUp = true; log.push({ t: Math.round(performance.now()), kind: 'gaveup' }); return } S.h = u.h; S.top = u.top; log.push({ t: Math.round(performance.now()), kind, h: u.h, top: u.top }); vv.dispatchEvent(new Event('resize')); vv.dispatchEvent(new Event('scroll')) }, O.h8 && kind === 'open' ? Math.max(u.t, 50) : u.t))); };
   const isIn = () => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) };
-  addEventListener('focusin', () => { if (isIn() && !S.open) run('open') });
+  let down = null; addEventListener('touchstart', e => { const el = e.target && e.target.closest && e.target.closest('input,textarea'); down = el ? { el, top: el.getBoundingClientRect().top, t: performance.now() } : null }, true);
+  const aim = () => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a };
+  addEventListener('focusin', () => { if (isIn() && !S.open) { const a = aim(); S.gaveUp = false; S.base = down && down.el === a && performance.now() - down.t < 1500 ? { el: a, top: down.top } : { el: a, top: a.getBoundingClientRect().top }; run('open') } });
   addEventListener('focusout', () => setTimeout(() => { if (!isIn() && S.open) run('close') }, 50));
   window.__iosKb = { S, log, plan: o, open: () => run('open'), close: () => run('close') };
 }
