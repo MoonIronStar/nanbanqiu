@@ -128,5 +128,11 @@ T('long 提醒阈值 120K：125K 出、110K 不出', G.stopNudges({ bytes: 1000,
   T('开 PR 时描述缺勾 / 缺 @ → 拦并给模板路径；齐了、grep 里提到、读不到文件、NBQ_PRBODY=0 → 放行', /pull_request_template/.test(B(pc + ' --draft --body "hi"') || '') && /@SMG562/.test(B('cd x && ' + pc + ' --body "- [x] 小修小补"') || '')
     && /风险类别/.test(B('gh api -X POST repos/a/b/pulls -f body="@MDD1102"') || '') && B(pc + ' --body "- [x] 小修小补 @MDD1102"') === null && B('grep "' + pc + '" x') === null
     && B(pc + ' -F /nonexist/x.md') === null && B('NBQ_PRBODY=0 ' + pc + ' --body x') === null && B(pc + ' --body x', ['docs/a.md']) === null); }
+{ const K = ['.claude/skills/x/a.md'], L = (c, f = K) => G.prBodyBlock(c, DIR, f, { loose: true }), S = (c, f = K) => G.prBodyBlock(c, DIR, f), hd = (p, b) => `cat > ${p} <<'EOF'\n${b}\nEOF\n`;   // 12-09 影子：三处漏口
+  const api2 = 'gh api repos/a/b/pulls -X POST -F body=@/nx/b.md', var2 = 'S=/nx && ' + hd('$S/b.md', 'hi') + 'gh pr' + ' create --body-file $S/b.md';
+  T('漏口：POST 在 /pulls 后、$变量路径、heredoc 现写正文 → 严格放行、loose 命中；正文齐了 loose 也放行', S(hd('/nx/b.md', 'hi') + api2) === null && /风险类别/.test(L(hd('/nx/b.md', 'hi') + api2) || '')
+    && S(var2) === null && /@SMG562/.test(L(var2) || '') && L(var2.replace("\nhi\n", "\n- [x] 小修小补 @MDD1102\n")) === null && L('gh api repos/a/b/pulls/1 -X POST -f body=x') === null);
+  const d = G.preDecision({ tool_name: 'Bash', tool_input: { command: 'S=/nx && ' + hd('$S/b.md', 'hi') + 'gh api repos/a/b/pulls -X POST -F body=@$S/b.md' } });
+  T('preDecision：漏口只注入 [nbq:prgap] 提示、不 deny', !d || (!d.hookSpecificOutput.permissionDecision && /\[nbq:prgap\]/.test(d.hookSpecificOutput.additionalContext)), JSON.stringify(d)); }
 T('settings.json 接了 UserPromptSubmit', JSON.stringify(st.hooks.UserPromptSubmit || '').includes('role_guard.mjs'));
 console.log(`token_guard: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
