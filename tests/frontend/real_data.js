@@ -58,7 +58,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     // 页面和内存必须一致（11-03 教训）：网页端右上角槽位要和 ME 对得上；手机端没有这个槽位就只看内存
     const uiHdr = () => pg.evaluate(() => { const m = document.querySelector('#meSlot'); return m ? { web: true, me: !!m.querySelector('.me'), login: !!m.querySelector('[data-a="login"]'), ME: !!ME } : { web: false, ME: !!ME } });
     const uiOK = async want => { await pg.settle(300); const h = await uiHdr(); return !h.web || (want ? h.me && !h.login : h.login && !h.me) };
-    const login = async () => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456'); await pg.until(() => pg.evaluate(() => (typeof ME !== 'undefined' && ME && document.querySelector('#meSlot .av, .av')) || document.querySelector('#npName')), 10000); await pg.settle(300) };   // 等页面真画出头像（或新号资料框）再往下读元素（#304 第5条）
+    const login = async () => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456'); if (!(await pg.until(() => pg.evaluate(() => (typeof ME !== 'undefined' && ME && document.querySelector('#meSlot .av, .av')) || document.querySelector('#npName')), 10000))) throw new Error('登录后 10 秒没画出头像或新号资料框（不吞超时，R003）'); await pg.settle(300) };   // 等页面真画出头像（或新号资料框）再往下读元素（#304 第5条）
 
     // ① 预览站：数据仍是演示
     await pg.goto('https://nanbanqiu-preview.pages.dev/'); await pg.settle(600);
@@ -167,7 +167,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     await expire(); REF.n = 0; REF.mode = 'busy_once'; api.length = 0; await pg.reload(); await pg.settle(600); s = await state();
     T(tag('续期碰上服务端临时出错：先显示上次的快照（已登录样子），登录态保留'), s.me === 'Sam' && await pg.evaluate(() => !!localStorage.getItem('nbq_sb') && NBQ_STALE === true), s);
     { const w = await pg.evaluate(() => nbqJoin('GX')); T(tag('快照期间（数据可能是旧的）：写操作不放行、不发请求'), w === null && !api.some(x => /\/api\/games\/GX\/join/.test(x)), [w, api]) }
-    await pg.waitForFunction(() => typeof ME !== 'undefined' && ME && ME.name === 'Sam' && NBQ_STALE === false, null, { timeout: 8000 }).catch(() => { }); s = await state();
+    await pg.waitForFunction(() => typeof ME !== 'undefined' && ME && ME.name === 'Sam' && NBQ_STALE === false, null, { timeout: 8000 }).catch(e => { throw new Error('登录后等 ME 就绪超时（不吞超时，R003）：' + e.message) }); s = await state();
     T(tag('自动重试后换上最新数据（不用重新输手机号），快照标记解除'), s.me === 'Sam' && REF.n >= 2 && await pg.evaluate(() => NBQ_STALE === false), [s, REF.n]);
     await expire(); REF.mode = 'revoked'; await pg.reload(); await pg.settle(1200); s = await state();
     T(tag('令牌确实被撤销（400）：才清掉登录，快照也删掉'), s.me === null && await pg.evaluate(() => !localStorage.getItem('nbq_sb') && !localStorage.getItem('nbq_snap')), s);
