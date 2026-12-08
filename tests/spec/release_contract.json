@@ -36,6 +36,7 @@
  ],
  "storage_known": [
   "nbq_kbmode",
+  "nbq_kbmode_at",
   "nbq_a2hs_first",
   "nbq_a2hs_v2",
   "nbq_a2hs_cf",
