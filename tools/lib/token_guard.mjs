@@ -1,7 +1,7 @@
 // 省 token 的自动护栏（11-17）：把「一会话一件事 / 别手写轮询 / 同一处改两次没好就停手」从靠人记变成脚本管。
 // 由 tools/role_guard.mjs 按钩子事件分发（Stop 已接线；PreToolUse 已接线：Bash / Read / 订阅与唤醒类工具）。
 // 安全阀：任何出错 / 读不到 → 放行；每种提醒每个会话只出一次（标记文件），绝不卡死会话。
-import fs from 'node:fs'; import { spawnSync } from 'node:child_process'; import os from 'node:os'; import path from 'node:path'; import { analyze, summary, ASK } from './token_report.mjs';
+import fs from 'node:fs'; import { spawnSync } from 'node:child_process'; import os from 'node:os'; import path from 'node:path'; import { analyze, summary, ASK, ghKind, shellSegments } from './token_report.mjs';
 import { REPO } from './repo.mjs'; import { checkBody } from '../pr_body_check.mjs';
 export const PRE_SNIPPET = '"PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/role_guard.mjs\\"", "timeout": 10 }] }]';
 const NOSUB = () => process.env.NBQ_NOSUB_K !== undefined ? +process.env.NBQ_NOSUB_K : 60, BIGREAD = () => (+process.env.NBQ_BIGREAD_KB || 20) * 1024, BIGIMG = () => (+process.env.NBQ_BIGIMG_KB || 250) * 1024;   // NBQ_NOSUB_K=0 关掉「大会话拒绝订阅/唤醒」
@@ -52,6 +52,22 @@ export function prBodyBlock(cmd, root = process.cwd(), files = null) {
   let bad; try { bad = checkBody(body, files, { created: new Date().toISOString() }) } catch { return null }
   return bad.length ? `PR 描述过不了 tools/pr_body_check.mjs（land_pr.sh 转 Ready 时会退回）：${bad.join('；')}。按 .github/pull_request_template.md 补齐再开（风险类别写成 \`- [x] 小修小补\` / \`- [x] 较大风险\`）；确认无关可在命令前加 NBQ_PRBODY=0。` : null;
 }
+// ①f 直调 gh 但有现成脚本（#1103-2，影子：只提示不拦）：每类每个会话提示一次；NBQ_GHALT=0 关
+const GHALT = {
+  ci: '查 CI 用 `bash tools/ci_wait.sh [PR号|提交号]`（只看现状加 --no-wait）：一次给全各工作流结论和失败行',
+  pr: '查 / 改 PR 状态用 `bash tools/pr_state.sh <PR号> status|ready|draft`',
+  say: '留言用 `bash tools/pr_say.sh <号> <标签> <提交号|-> "<正文>"`（自带去重）',
+  merge: '合并用 `bash tools/land_pr.sh <PR号>`（转 Ready → 等 CI → 核对 → 合并）',
+};
+export function ghHint(cmd) {
+  if (typeof cmd !== 'string' || process.env.NBQ_GHALT === '0') return [];
+  return [...new Set(shellSegments(cmd).map(w => ghKind(w)?.alt).filter(Boolean))].map(k => [k, GHALT[k]]);
+}
+function ghNote(input, cmd) {
+  const sid = String(input.session_id || path.basename(input.transcript_path || 'x')).replace(/[^\w-]/g, '').slice(0, 64) || 'x';
+  const fresh = ghHint(cmd).filter(([k]) => { try { fs.writeFileSync(path.join(GDIR(), `nbq-guard-${sid}-gh-${k}`), '1', { flag: 'wx' }); return true } catch { return false } });
+  return fresh.length ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `[nbq:ghalt] 这条照常执行。下次这类事用现成脚本：${fresh.map(([, t]) => t).join('；')}。` } } : null;
+}
 const deny = (k, r) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `[nbq:${k}] ${r}` } });   // [nbq:种类] 标签 = 台账数命中用（只认真实记录位置，见 gateHitsOf）
 // ①b 大会话里订阅 PR / 设兜底唤醒 → 每个通知回合都整段重读历史（实测 0.23–0.42M，输出只有几百 token）。大会话（≥NOSUB K）直接拒绝，给替代
 export function wakeBlock(tool, ctx) {
@@ -68,7 +84,7 @@ export function bigReadBlock(tool, inp, size) {
 }
 export function preDecision(input) {
   const tool = input.tool_name, inp = input.tool_input || {};
-  if (tool === 'Bash') { const r = pollingBlock(inp.command); if (r) return deny('poll', r); const root = process.env.CLAUDE_PROJECT_DIR || process.cwd(), h = noHelpBlock(inp.command, root) || prBodyBlock(inp.command, root); return h ? deny('poll', h) : null }
+  if (tool === 'Bash') { const r = pollingBlock(inp.command); if (r) return deny('poll', r); const root = process.env.CLAUDE_PROJECT_DIR || process.cwd(), h = noHelpBlock(inp.command, root) || prBodyBlock(inp.command, root); return h ? deny('poll', h) : ghNote(input, inp.command) }
   if (tool === 'Read') { let size = 0; try { size = fs.statSync(inp.file_path).size } catch { } const r = bigReadBlock(tool, inp, size); return r ? deny('bigread', r) : null }
   if (WAKE.test(String(tool))) {   // 只拦第一次（协作者 #346 的设计：用户明确要就再调一次放行，不会死锁）；命中数进台账，由周体检判这样够不够
     const r = wakeBlock(tool, input.transcript_path ? ctxNowOf(input.transcript_path) : 0); if (!r) return null;
@@ -106,7 +122,7 @@ export function stopReason(input, { dir = os.tmpdir() } = {}) {
 }
 
 // ④ 机器台账（11-17）：每个会话一行纯数字（无对话内容）写进 Issue #349，所有者与协作者两侧同一份代码；每周一定时任务读它，判每条闸门「有没有效 / 过没过时」。NBQ_LEDGER=0 不上报。
-export const LEDGER_ISSUE = 349, HIT_KINDS = ['long', 'edits', 'poll', 'wake', 'bigread', 'ask', 'newtask'];
+export const LEDGER_ISSUE = 349, HIT_KINDS = ['long', 'edits', 'poll', 'wake', 'bigread', 'ask', 'newtask', 'ghalt'];
 // 11-29（#879）改口径：以前全文匹配标签，读源码 / 文档、记录里的副本也计数（虚高，此日之前的 hits= / blocks= 不可比）。现在只认三处：
 //   钩子拒绝 = is_error 的工具结果以拒绝信息开头；Stop 提醒 = isMeta 的「Stop hook …」消息里「· [nbq:种类]」行；
 //   脚本闸门 = Bash 输出里以脚本实际打印格式出现的行（新增闸门照这个格式写，单测按脚本里的闸门名核对）
@@ -120,6 +136,7 @@ export function gateHitsOf(jsonl) {
     const c = o.message?.content;
     if (o.type === 'assistant' && Array.isArray(c)) for (const x of c) if (x?.type === 'tool_use' && x.name === 'Bash') bash.add(x.id);
     if (o.type === 'attachment' && o.attachment?.type === 'hook_additional_context' && o.attachment.hookEvent === 'UserPromptSubmit' && /^\[nbq:newtask\]/m.test(textOf(o.attachment.content))) add(hits, 'newtask');   // 12-08 UserPromptSubmit 注入
+    if (o.type === 'attachment' && o.attachment?.type === 'hook_additional_context' && o.attachment.hookEvent === 'PreToolUse' && /^\[nbq:ghalt\]/m.test(textOf(o.attachment.content))) add(hits, 'ghalt');
     if (o.type !== 'user') continue;
     if (o.isMeta && /^Stop hook (feedback|blocking error)/.test(textOf(c))) for (const [, k] of textOf(c).matchAll(STOPPED)) add(hits, k);
     if (Array.isArray(c)) for (const x of c) {

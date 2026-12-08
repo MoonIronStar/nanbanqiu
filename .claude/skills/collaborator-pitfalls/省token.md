@@ -12,6 +12,7 @@
    | `newtask` ≥150K 时每条新消息提示「新任务开新会话」（UserPromptSubmit，只提示，`NBQ_NEWTASK_K`） | 12-08 | 超 150K 会话占比 |
    | `edits` 同文件反复改 | 11-17 | 每 PR 平均回合 |
    | `poll` 手写轮询 / `gh pr list` 等云会话 403 写法拦截（11-19 补） | 11-17 | 通知占比 |
+   | `ghalt` 直调 gh 但有现成脚本（ci / pr / say / merge）只提示，每类每会话一次（`NBQ_GHALT=0`；分类与计数 `token_report.mjs --gh`，#1103） | 12-09 | 直调 gh 次数 / 脚本次数 |
    | `wake` 大会话拒订阅 / 唤醒（#347） | 11-17 | 通知占比 |
    | `bigread` 整读大文件（#347） | 11-17 | 每人类回合 cache 读 |
    | `ask` 收尾提问提醒（#347） | 11-17 | asks 次数 |
