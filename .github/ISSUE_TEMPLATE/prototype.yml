@@ -1,0 +1,40 @@
+name: 新页面原型（整页迭代）
+description: 出 v1 前把方向说清楚；所有者在评论里认下才开工（流程见 .claude/skills/nanbanqiu-motion-delight/页面原型迭代.md）
+labels: []
+body:
+  - type: textarea
+    id: four
+    attributes:
+      label: 四句（缺一句不出 v1）
+      description: 给谁（打着玩 / 认真练）｜什么时候打开｜这页第一动作｜唯一主角
+    validations: { required: true }
+  - type: textarea
+    id: borrow
+    attributes:
+      label: 要学的原则或结构（不是换色）
+      description: 「借鉴 X」列成 2–5 个原则 / 结构点；没有写「无」
+    validations: { required: true }
+  - type: textarea
+    id: data
+    attributes:
+      label: 数据核对
+      description: 用到的表 / 字段（逐条对 ADR）；库里没有的写进「不做」；新概念先在这里问
+    validations: { required: true }
+  - type: textarea
+    id: rejected
+    attributes:
+      label: 已否方向（查 页面原型_经验.md、记忆、旧交接后抄过来）
+      description: 换名字不算新方向
+    validations: { required: true }
+  - type: textarea
+    id: directions
+    attributes:
+      label: 探索期：2–3 个方向的并排静态图
+      description: 先贴拼图，所有者挑一个后才做完整交互版
+    validations: { required: true }
+  - type: textarea
+    id: metrics
+    attributes:
+      label: 试点记数（收尾时填，对比手帐 #992：v67 版、v58–v64 加了又删）
+      description: 方向稳定前几版｜每版约多少 token｜加了又删的功能几个
+    validations: { required: false }
