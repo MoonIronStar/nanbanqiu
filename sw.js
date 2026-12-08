@@ -5,7 +5,7 @@
  * iOS：只有“添加到主屏幕”后从主屏幕打开（iOS 16.4+），并由用户点击触发授权，才能订阅推送。
  */
 const VERSION = 'nbq-v8';   // R3-2：每个城市一个网址（/melbourne/ …），离线壳按城市缓存；换版本让旧缓存失效
-const SHELL = ['/melbourne/', '/icons/icon-192.png'];
+const SHELL = ['/melbourne/', '/icons/icon-192.png', '/icons/icon-180.png'];   // 180：登录前「添加到桌面」拦截弹层和通知示例卡用它，弱网不再先空一下（#829 第 3 项）
 const PAGE_WAIT = 3500;   // 整页等网络最多这么久（毫秒），超过就先用缓存
 const PAGES = ['/pwa.html', '/web.html'];   // 整页：城市壳（选排版页）用 fetch 把其中一个载进来
 
