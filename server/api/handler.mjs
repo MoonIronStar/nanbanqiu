@@ -485,6 +485,16 @@ const ROUTES = {
     const list = r.map(x => x.brand_id != null ? { brand_id: x.brand_id, series_id: x.series_id ?? null, other_text: x.other_text ?? null, other_brand_text: x.other_brand_text ?? null, nickname: x.nickname ?? null }
       : UUID.test(str(x.catalog_id) || '') ? { catalog_id: x.catalog_id, nickname: x.nickname ?? null } : { brand: x.brand ?? null, series: x.series, nickname: x.nickname ?? null });   // 选自产品库只转 id；自由文字只转品牌 + 系列
     return { rackets: (await one(q, 'select api_set_rackets($1::jsonb) as v', [JSON.stringify(list)])).v } }),
+  // 我的网球手帐（#992，ADR 0025 D2）：读一次拉全量；写只走 api_growth_*（校验 / 限额 / 球局归属 / 笔记按 id 合并都在库里，detail 指出哪项）
+  'GET /api/growth': (req, d, p) => act(req, d, p, async q => (await one(q, 'select api_growth_get() as v')).v, { body: false }),
+  'POST /api/growth': (req, d, p) => act(req, d, p, async (q, b) => ({ log: (await one(q, 'select api_growth_save($1::jsonb) as v', [JSON.stringify(b)])).v }), { idem: 'POST /api/growth' }),
+  'DELETE /api/growth/:id': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_growth_del($1)', [x.id]); return { ok: true } }, { ids: ['id'], body: false }),
+  'POST /api/growth/insight': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (!UUID.test(str(b.note_id) || '') || typeof b.body !== 'string' || b.body.length > 2000) throw bad();
+    return { insights: (await one(q, 'select api_growth_insight($1, $2) as v', [b.note_id, b.body])).v } }, { idem: 'POST /api/growth/insight' }),
+  'POST /api/growth/ask-later': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (!UUID.test(str(b.note_id) || '')) throw bad();
+    return { asked_on: (await one(q, 'select api_growth_ask_later($1)::text as v', [b.note_id])).v } }),
   // 我的 UTR（#101）：正式 / 自评；写入只走 api_set_utr（校验、频率、历史都在库里），PATCH /api/me 不再放行 utr
   'GET /api/me/utr': (req, d, p) => act(req, d, p, async q => ({ utr: (await one(q, 'select api_my_utr() as v')).v }), { body: false }),
   'PUT /api/me/utr': (req, d, p) => act(req, d, p, async (q, b) => {
