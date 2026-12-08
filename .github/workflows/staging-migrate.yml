@@ -164,7 +164,7 @@ jobs:
           q "$PROD" -c "select version from schema_migrations" > /tmp/prod.txt
           # 排队中的运行可能被顶掉：基线之后还有「不是这次推送、正式库没记录」的迁移 → 停下叫人，不静默漏掉
           for p in server/migrations/2026*.sql; do
-            f=${p##*/}; [[ "$f" > "20261204" ]] || continue
+            f=${p##*/}; [ "${f%%_*}" -ge 20261204 ] || continue
             grep -qxF "$f" /tmp/files.txt || grep -qxF "${f%.sql}" /tmp/prod.txt || { echo "::error::更早的 $f 还没进正式库，请先手动处理"; exit 1; }
           done
           n=0
