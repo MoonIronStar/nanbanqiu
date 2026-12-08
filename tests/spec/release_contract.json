@@ -17,6 +17,7 @@
   "NBQ_SB_FILLS_ON": false,
   "NBQ_SB_TONES_ON": false,
   "NBQ_PRIVWX_ON": false,
+  "NBQ_GROWTH_ON": false,
   "NBQ_LOGINSAFE_ON": true
  },
  "switches": [
@@ -35,6 +36,7 @@
  ],
  "storage_known": [
   "nbq_kbmode",
+  "nbq_kbmode_at",
   "nbq_a2hs_first",
   "nbq_a2hs_v2",
   "nbq_a2hs_cf",
@@ -53,6 +55,7 @@
   "nbq_ff_rk_top",
   "nbq_ff_pend",
   "nbq_ff_utr",
+  "nbq_ff_growth",
   "nbq_ff_community",
   "nbq_ho_back",
   "nbq_ho_done",

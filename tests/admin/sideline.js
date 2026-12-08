@@ -11,7 +11,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   const audit0 = pg => pg.evaluate(() => S.audit[0]);
   // ---------- 运营 ----------
   { const { pg, errs } = await open('operator');
-    T('导航里有「场边 24h」四页', await pg.evaluate(() => ['sb', 'stopic', 'ssched', 'sguide'].every(k => !!document.querySelector(`#nav [data-pg="${k}"]`))));
+    T('导航里有「场边」四页', await pg.evaluate(() => ['sb', 'stopic', 'ssched', 'sguide'].every(k => !!document.querySelector(`#nav [data-pg="${k}"]`))));
     T('话题页的导航有红点（还没到门槛的 2 个话题）', await pg.evaluate(() => document.querySelector('#nav [data-pg="stopic"] i').textContent) === '2');
     for (const [p, t] of [['sb', '场边数据'], ['stopic', '话题'], ['ssched', '今日推荐排期'], ['sguide', '引导文案']]) { await go(pg, p); T(`${t}：标题和内容`, (await pg.textContent('#pt')) === t && (await pg.evaluate(() => document.querySelectorAll('#page .card').length)) >= 2) }
     await go(pg, 'sb'); T('场边数据：6 张指标卡、有筛选条', await pg.evaluate(() => document.querySelectorAll('#page .kpis6 .kpi').length) === 6 && await pg.evaluate(() => getComputedStyle(document.getElementById('rng')).display !== 'none'));

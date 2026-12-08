@@ -1,4 +1,4 @@
-// 第八批 F3：网页端接入场边。顶部导航 发现球局 / 我的球局 / 场边（24h）；场边页 = 设计稿 v35 的电脑版（左信息流、右边一列「此刻」），
+// 第八批 F3：网页端接入场边。顶部导航 发现球局 / 我的球局 / 场边；场边页 = 设计稿 v35 的电脑版（左信息流、右边一列「此刻」），
 // 放在 Shadow DOM 里，宽 1240 居中、占满导航以下；窄于 900 时右边一列收起、信息流居中；切走再回来滚动和草稿还在；
 // 写操作没登录先登录（登录后接着做）、账号状态拦截同手机端；场边通知进通知弹层和桌面横幅，点开 → 场边那条；右上角菜单「我发布的场边」；
 // 看不见场边时不自动冒新消息；场边事件网页端也发；动画结束不留；没有脚本错误。
@@ -22,8 +22,7 @@ const FAKE = +new Date('2026-10-27T14:00:00+11:00');   // 白天（通知不在�
   // ---- 导航 ----
   const tabs = await E(() => [...document.querySelectorAll('#tabs [data-tab]')].map(x => x.dataset.tab));
   T('导航：发现球局 / 我的球局 / 场边（「我的」收进头像菜单）', JSON.stringify(tabs) === '["disc","mine","side"]', tabs);
-  T('「场边」右上角带 24h', await E(() => { const b = document.querySelector('#tabs [data-tab="side"]'), s = b.querySelector('.h24'); if (!s) return false; const r = s.getBoundingClientRect(), t = b.getBoundingClientRect();
-    return s.textContent === '24h' && r.bottom < t.top + t.height / 2 && r.left > t.left + 20 }));
+  T('「场边」标签不再带 24h 角标', await E(() => { const b = document.querySelector('#tabs [data-tab="side"]'); return !!b && !b.querySelector('sup') && b.textContent.trim().startsWith('场边') && !b.textContent.includes('24h') }));
   T('三个导航按钮高度、上边一样', await E(() => new Set([...document.querySelectorAll('#tabs [data-tab]')].map(b => { const r = b.getBoundingClientRect(); return r.top + ',' + r.height })).size === 1));
   T('没打开过场边时不建 Shadow DOM', await E(() => !document.querySelector('#sbHost').shadowRoot && typeof SBV !== 'undefined' && SBV === null));
   await pg.click('#tabs [data-tab="side"]'); await W(300); await E(() => { SBV.every = 1e9 }); await pg.waitForFunction(() => SBV.qi >= 1, null, { timeout: 4000, polling: 50 }).catch(() => {}); await W(300);   // 等第一条自动新动态冒出来（原来固定等 2.5 秒）

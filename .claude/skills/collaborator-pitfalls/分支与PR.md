@@ -41,3 +41,8 @@
 - **Mac 本机 `--changed` 不可能全绿**（基点有红、缺 Playwright）：纯函数 / 钩子 / 库 PR 直接 `NBQ_UNTESTED="原因" bash tools/land_pr.sh <号>`，别先白跑 10 分钟补测。
 - **新 shared 脚本**要同时进 `src/pwa.list` 和 `src/web.list`（build 报「没写进 list」）；**改钩子 / 技能的 PR** 描述第一行就 @ 人（否则转 Ready 被拦）。
 - **跨会话草稿别放 /tmp**：重启即丢；放 `~/Documents/nbq-drafts/` 或直接推草稿分支。
+
+## 十七、开关后面的前台入口与本机浏览器测试（12-09，#1135）
+- **开关关着 = 页面零差异**：新入口（顶栏标签、列表行）开关开 + 登录时才**插进 DOM**，不要写死在页面里再 `hidden`——老测试数「顶栏正好 3 个」（`web_me` / `web_side` / `site`）会红，白等一轮 CI（约 35 分钟）。
+- **本机没装 Playwright 也能跑浏览器测试**：`NBQ_CHROMIUM="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" node tests/run_all.mjs --changed=origin/main --skip=visual`；改了顶栏 / 页签 / 公共层先跑再推，别直接 `NBQ_UNTESTED` 交给 CI。
+- **新前台功能的登记一次补齐**（静态检查会逐个拦）：`pend_verbs.json`（新 nbqWrite，max 跟着调）· `actions.json`（新 data-a）· `inputs.json`（新输入框；模板 id 进「无id输入」）· `release_contract.json`（开关 + `nbq_ff_*` 存储键）· 后台 `RSW_FF` 加 `off_*` · `run_all.mjs` 加测试 · CSS 注释别写 `#数字`（被当颜色）· 日期用 `cwDayStart` 不直接 `getFullYear`。

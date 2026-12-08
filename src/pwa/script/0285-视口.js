@@ -8,10 +8,10 @@
   if(!vv||!d)return;
   /* ?kbmode=native|lift（Issue #951 P1 实验，默认 js = 下面的老做法）：键盘交给 iOS 原生处理，外壳不缩高、不位移、不读 vv 数值；
      聚焦时只加 .kb .kbn 两个类（CSS 一次性切换，弹层贴顶，见 0160-Sheet.css），失焦 50ms 后摘掉，键盘收起稳定 600ms 后对账一次。
-     网址带 ?dbg&kbmode=native（或在预览站）写入 localStorage（主屏图标 / 微信里改不了网址），不带 ?dbg 的 ?kbmode=native 只管这一次，?kbmode=js 清除；浮层 ?dbg 显示当前模式。
+     网址带 ?dbg&kbmode=native（或在预览站）写入 localStorage（主屏图标 / 微信里改不了网址），不带 ?dbg 的 ?kbmode=native 只管这一次，?kbmode=js 清除；记住的模式 7 天后自动回到 js（nbq_kbmode_at 记写入时刻，旧记录先补时刻；12-03 实验模式残留在正式站致聊天弹层不见，R002）；浮层 ?dbg 显示当前模式。
      平台假设与失效降级见 PR / Issue #951：假设错了 = 切回 js，旧代码保留到 P4 观察期过。 */
   let KBM='js';const km=m=>m==='native'||m==='lift'||m==='aria'?m:'js';const kv=m=>/^aria[1-4]$/.test(m||'')?m:km(m);   // kv：aria1–4 是登记模式 aria 的累加档（ADR 0026 决定 4/7，不另占名额），其余值交给可枚举的 km
-  try{const q=location.search.match(/[?&]kbmode=(\w+)/);if(q){KBM=kv(q[1]);const keep=/[?&]dbg\b/.test(location.search)||typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging';KBM!=='js'?keep&&localStorage.setItem('nbq_kbmode',KBM):localStorage.removeItem('nbq_kbmode')}else KBM=kv(localStorage.getItem('nbq_kbmode'))}catch(_){const q=location.search.match(/[?&]kbmode=(native|lift|aria[1-4]?)(?:&|$)/);KBM=q?q[1]:'js'}   // 只有带 ?dbg 或预览站才写存储：别人发来的 ?kbmode=… 链接只管这一次，不会把正式用户永久切走
+  try{const q=location.search.match(/[?&]kbmode=(\w+)/);if(q){KBM=kv(q[1]);const keep=/[?&]dbg\b/.test(location.search)||typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging';KBM!=='js'?keep&&(localStorage.setItem('nbq_kbmode',KBM),localStorage.setItem('nbq_kbmode_at',Date.now())):(localStorage.removeItem('nbq_kbmode'),localStorage.removeItem('nbq_kbmode_at'))}else{const at=+localStorage.getItem('nbq_kbmode_at');if(localStorage.getItem('nbq_kbmode')&&(!at||Date.now()-at>6048e5)){at?(localStorage.removeItem('nbq_kbmode'),localStorage.removeItem('nbq_kbmode_at')):localStorage.setItem('nbq_kbmode_at',Date.now())}KBM=kv(localStorage.getItem('nbq_kbmode'))}}catch(_){const q=location.search.match(/[?&]kbmode=(native|lift|aria[1-4]?)(?:&|$)/);KBM=q?q[1]:'js'}   // 只有带 ?dbg 或预览站才写存储：别人发来的 ?kbmode=… 链接只管这一次，不会把正式用户永久切走
   window.NBQ_KBMODE=KBM;
   /* ?kbmode=aria1|aria2|aria3|aria4|aria（Issue #951 二期，借鉴 Base UI / React Aria 的做法，分四步累加，每步可单独上真机；aria = aria4）：
      A1 touchend 里同步 focus（iOS 只认手势内同步聚焦）+ 输入框瞬间离屏 + preventScroll（Safari 在 focus 事件之前就决定要不要把输入框滚进视野，让它「看不见」）；CSS 沿用 lift，聚焦当刻仍加 .kbn。
