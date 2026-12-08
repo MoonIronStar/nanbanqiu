@@ -1,0 +1,31 @@
+# tools/proto：整页单文件原型的派生、自测、对照、截图
+
+来源：「我的网球手帐」#992 v1–v67 和「一月看球」v1–v25。做法与取舍见技能 `.claude/skills/nanbanqiu-motion-delight/页面原型迭代.md`，复盘见 `docs/历史/复盘/2026-12-08_网球手帐原型v1-v67复盘.md`。
+原型本身在本机 `docs/prototypes/`（`.git/info/exclude`，不进 git）；这里只放通用工具。不占 `tools/` 顶层脚本名额（ADR 0012），只两份脚本，新功能并进去，不再加文件。
+
+| 文件 | 干什么 |
+|---|---|
+| `derive.py` | 从上一版派生新版：断言式替换、区间替换、换版本号与存储键、合并覆盖层、`node --check` 每段脚本、体积护栏 |
+| `proto.mjs` | `test` 自测 / `diff` 两页逐元素比计算样式 / `--shots` 截图 + 自动拼图 / `montage` 拼任意图 |
+| `example_scenario.mjs` | 场景清单样例（手帐 v66）：复制一份改选择器 |
+
+## 一版的完整流程（命令）
+```bash
+# 1 派生：写 mkNN.py（十几行，放会话笔记目录），见 derive.py 开头注释
+python3 mk67.py
+# 2 合并过样式就先验零差异（旧版 vs 新版，同一份场景清单）
+node tools/proto/proto.mjs diff 场景.mjs docs/prototypes/网球日志_v66_书写.html docs/prototypes/网球日志_v67_合并.html
+# 3 自测 + 只截点名的几张 + 拼一张图
+node tools/proto/proto.mjs test 场景.mjs docs/prototypes/网球日志_v67_合并.html --shots=<scratchpad>/shots
+```
+跑一遍 3 宽 × 3 场景约 4 分钟：放后台跑（`run_in_background`），别手写轮询；调试先 `--only=375#`。
+
+## 场景清单（一份写好，三处用）
+`export default { widths, hashes, viewport(w), settle, wait, timeout, banned, shots, check(p), async *states(p,{w,h,W,fail}) }`
+- `states`：做完一串动作就 `yield '标签'`；跑器在每个标签处等 `wait` 再查 / 比 / 截。`fail(msg)` 记一条自定义问题。
+- `test` 每个标签自动查：页面报错、横向溢出、`undefined/NaN/[object`、`banned` 正则、`check()` 返回的问题。
+- `shots` 写 `'375# card pending'` 这种「宽 + hash + 空格 + 标签」，只截这几张，自动拼成 `拼图.jpg`。
+- `diff` 两页各开一个上下文同步走，`reducedMotion: reduce`；悬停、按下态比不到，要看图。
+
+## 验证记录
+2026-12-08 在 v66 上实跑：`derive.py` 合并样式 40016 → 33441 字符、删失效选择器 33 个；`diff` 与 `test` 结果见 PR 描述。
