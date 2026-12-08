@@ -131,12 +131,31 @@ try {
   do { const x = await call('/api/sideline/mine?limit=3' + (cur ? '&before=' + encodeURIComponent(cur) : ''), tA); gm.push(...ids(x)); cur = x.j.next; pages++ } while (cur && pages < 20);
   T('我发过的：分页走到底 = 一次取完', JSON.stringify(gm) === JSON.stringify(allMine) && new Set(gm).size === gm.length, { gm, allMine });
 
+  // ---------- 取消 24 小时时效（20261208_sb_forever）：长期帖多久以前都在；隐藏 / 删除 / 屏蔽照旧挡 ----------
+  const V1 = '00000000-0000-4000-8000-000000000090';
+  await admin.query(`insert into suburbs(name,postcode,centroid) values ('Kooyong','3144','POINT(145.03 -37.84)') on conflict do nothing`);
+  await admin.query(`insert into venues(id,name,short_name,suburb,postcode,location,surfaces,status) values ($1,'Kooyong Lawn Tennis Club','Kooyong','Kooyong','3144','POINT(145.03 -37.84)','{grass}','active')`, [V1]);
+  const keep = async (who, body, ago, o) => { const id = await mkPost(who, body, { ago, ...o }); await admin.query(`update sb_posts set forever = true where id = $1`, [id]); return id };
+  const F1 = await keep('a', '长期-一个月前', '30 days'), F2 = await keep('a', '长期-400天前', '400 days');
+  await keep('a', '长期-隐藏', '30 days', { status: 'hidden' }); await keep('a', '长期-删除', '30 days', { deleted: true }); await keep('c', '长期-被B屏蔽', '30 days');
+  await admin.query(`update sb_posts set venue_id = $2 where id = $1`, [F2, V1]);
+  const walk = async (qs, tk) => { const out = []; let c = null, n = 0; do { const x = await call('/api/sideline/feed?limit=2' + qs + (c ? '&before=' + encodeURIComponent(c) : ''), tk); out.push(...ids(x)); c = x.j.next } while (c && ++n < 30); return out };
+  const anon = await walk(''), asB = await walk('', tB);
+  T('长期帖：没登录翻到底能看到一个月前和 400 天前的，不丢不重', anon.includes('长期-一个月前') && anon.at(-1) === '长期-400天前' && new Set(anon).size === anon.length, anon);
+  T('老帖（forever = false）过 24 小时照旧不出现；长期帖的隐藏 / 删除不出现', !anon.some(x => ['已过24小时', '长期-隐藏', '长期-删除'].includes(x)), anon);
+  T('长期帖：屏蔽仍然生效', !asB.includes('长期-被B屏蔽') && asB.includes('长期-一个月前'), asB);
+  T('按球场筛：只回这块场的（含很久以前的）', JSON.stringify(await walk('&venue=' + V1)) === JSON.stringify(['长期-400天前']), await walk('&venue=' + V1));
+  r = await call('/api/sideline/posts/' + F1, tB); T('详情：长期帖别人能看、public = true', r.s === 200 && r.j.post.public === true, r);
+  const FH = await keep('a', '长期-隐藏2', '30 days', { status: 'hidden' }), FD = await keep('a', '长期-删除2', '30 days', { deleted: true }), FL = await keep('a', '长期-还没到时间', '-2 hours');
+  for (const [n, id] of [['隐藏', FH], ['删除', FD], ['还没到发布时间', FL]]) { r = await call('/api/sideline/posts/' + id, tB); T('详情：长期帖' + n + ' → 别人看不到', r.s === 404, r) }
+
   // ---------- 状态变了立刻跟着变（不缓存）----------
   await admin.query(`update sb_posts set deleted_at = now() where id = $1`, [P.new]);
   r = await call('/api/sideline/feed'); T('本人删除后：动态流里立刻没了', !ids(r).includes('最新'), ids(r));
   r = await call('/api/sideline/posts/' + P.new); T('本人删除后：详情 404', r.s === 404, r);
   await admin.query(`update users set status='banned' where id = $1`, [UID.a]);
   r = await call('/api/sideline/feed'); T('作者被封后：他的帖子全部不在动态流里', !ids(r).some(x => ['中间', '快过期', '并列1', '并列2'].includes(x)) && ids(r).includes('B自己的帖'), ids(r));
+  r = await call('/api/sideline/posts/' + F1, tB); T('作者被封后：长期帖详情也看不到', r.s === 404, r);
 } catch (e) { fail++; console.log('FAIL 测试脚本异常', e && (e.stack || e.message || e)) }
 finally { try { await admin?.end() } catch (_) { } c.stop() }
 console.log(`sb_read: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
