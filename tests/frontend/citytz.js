@@ -44,7 +44,8 @@ const GAME_AT = '2026-10-16T08:00:00.000Z', INV_AT = '2026-10-17T08:00:00.000Z';
     await pg.goto('https://nanbanqiu.app/'); await pg.settle(600);
     await pg.evaluate(() => openAuth(null)); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400);
     // 本机偶发：验证码页刚画出来就填，输入没被接住 → 没登录就清空重填
-    for (let k = 0; k < 4 && !(await pg.evaluate(() => !!ME)); k++) { await pg.fill('#otp', ''); await pg.fill('#otp', '123456'); await pg.until(() => pg.evaluate(() => !!ME), 5000) }
+    for (let k = 0; k < 4 && !(await pg.evaluate(() => !!ME)); k++) { await pg.fill('#otp', ''); await pg.fill('#otp', '123456'); if (await pg.until(() => pg.evaluate(() => !!ME), 5000)) break }
+    if (!(await pg.evaluate(() => !!ME))) throw new Error('填 4 次验证码仍没登录上（R003）');
     await pg.waitForFunction(() => ME && GAMES.length === 1, null, { timeout: 20000 }); await pg.settle(300);
 
     if (!W) T(tag('首页日历标题是墨尔本的 14 号（和日期条一致）'), await pg.evaluate(() => /10月14日/.test(document.querySelector('#calView .dayhead').textContent)), await pg.evaluate(() => document.querySelector('#calView .dayhead').textContent));
@@ -57,7 +58,7 @@ const GAME_AT = '2026-10-16T08:00:00.000Z', INV_AT = '2026-10-17T08:00:00.000Z';
     const seen = await pg.evaluate(i => { const c = api.get(i); return [hm(c.start), dOff(c.start), dateLine(c.start), lt(c.start)] }, G3);
     T(tag('读回：19:00、第 2 天、10月16日，并标「墨尔本时间」'), seen[0] === '19:00' && seen[1] === 2 && /10月16日 周五/.test(seen[2]) && /墨尔本时间/.test(seen[3]), seen);
 
-    await pg.until(() => pg.evaluate(() => !!document.querySelector('[data-a="doShare"], .ogW, .wxchat')), 5000); await pg.settle(1500);   // 发布后会自动打开详情和分享面板，等它开完再改局
+    if (!(await pg.until(() => pg.evaluate(() => !!document.querySelector('[data-a="doShare"], .ogW, .wxchat')), 5000))) throw new Error('发布后等分享面板打开超时（R003）'); await pg.settle(1500);   // 发布后会自动打开详情和分享面板，等它开完再改局
     await pg.evaluate(i => geOpen(i), G3); await pg.settle(500);
     T(tag('改局：表单带出第 2 天 19:00'), await pg.evaluate(() => NG.o === 2 && NG.t === '19:00'), await pg.evaluate(() => [NG.o, NG.t]));
     await pg.fill('#ngNote', '带新球'); await tap('[data-ng="publish"]'); await until(async () => !!S.bodies[`PATCH /api/games/${G3}`]);

@@ -62,7 +62,7 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
     const toastTxt = () => pg.evaluate(() => { const t = document.querySelector('#toast'); return t ? t.textContent : '' });
     const reread = async () => { await pg.evaluate(async () => { BUDDY = { ok: false, list: [], incoming: [], outgoing: [] }; await nbqRefresh() }); await pg.settle(300); await toMe(); await pg.settle(200); return sec() };
     const login = async () => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456');
-      await pg.waitForFunction(() => typeof ME !== 'undefined' && ME && ME.name === 'Sam', null, { timeout: 10000 }).catch(() => { }); await pg.settle(400) };
+      await pg.waitForFunction(() => typeof ME !== 'undefined' && ME && ME.name === 'Sam', null, { timeout: 10000 }).catch(e => { throw new Error('登录后等 ME 就绪超时（R003）：' + e.message) }); await pg.settle(400) };
 
     await pg.goto('https://nanbanqiu.app/'); await pg.settle(600); S.now = await pg.evaluate(() => Date.now());
     S.incoming = [{ id: RX, from: X, at: iso(-0.01), exp: iso(23.9) }, { id: RY, from: Y, at: iso(-3), exp: iso(21) }];
@@ -126,7 +126,7 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
 
     // —— 刷新：服务器慢时先画快照里的球友（不先少一块），读完以服务器为准
     await pg.settle(1200); S.slowMe = 2500; S.buddies.push({ user_id: Y, since: iso(0) });
-    await pg.reload(); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 5000 }).catch(() => { }); await toMe(); await pg.settle(150);
+    await pg.reload(); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 5000 }).catch(e => { throw new Error('刷新后等 ME 恢复超时（R003）：' + e.message) }); await toMe(); await pg.settle(150);
     T(tag('刷新：还没读回来时先画快照里的球友（少遇到的 Lou 也不闪出来）'), await sec() === want2, await sec());
     await until(async () => (await sec() || '').includes('Yan'), 40); S.slowMe = 0;
     T(tag('刷新：读回来后换成服务器上的（换设备加的也在）'), /Yan\/扫码/.test(await sec() || ''), await sec());
