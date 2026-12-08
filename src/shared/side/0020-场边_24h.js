@@ -38,6 +38,5 @@ const ic=(id,c='i')=>`<svg class="${c}"><use href="#${id}"/></svg>`;
 const M=6e4,H=36e5,NOW=Date.now();
 const ago=t=>nbqAgo(t);
 const hm=t=>new Date(t).toTimeString().slice(0,5);
-const alpha=t=>Math.max(.24,1-.76*Math.pow(Math.min(1,(Date.now()-t)/(24*H)),.6));
 const chars=s=>(String(s).match(/[A-Za-z0-9$.,'’\-–]+|\s+|[\s\S]/gu)||[]).map(t=>/^\s+$/.test(t)?t:`<span class="c">${esc(t)}</span>`).join('');
 
