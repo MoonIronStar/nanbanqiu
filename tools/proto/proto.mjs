@@ -1,5 +1,6 @@
 // 整页单文件原型：自测 / 样式对照 / 截图拼图，三处共用一份「场景清单」（#992 v1–v67 沉淀，写法见 README.md）
-//   node tools/proto/proto.mjs test 场景.mjs 页.html [--shots=目录] [--only=375#]   每个状态查报错、横向溢出、undefined/NaN、禁用词、自定义断言
+//   node tools/proto/proto.mjs test [场景.mjs] 页.html [--shots=目录] [--only=375#] 每个状态查报错、横向溢出、undefined/NaN、禁用词、自定义断言
+//     不给清单：用同系列默认 docs/prototypes/{系列}/场景.mjs（页名 {系列}_v{号}_{版本名}.html；diff 同理）
 //   node tools/proto/proto.mjs diff 场景.mjs 旧.html 新.html [--only=…]           两页同步走同一串状态，逐元素比计算样式与位置；0 处不同为过
 //   node tools/proto/proto.mjs montage 出图.jpg a.jpg b.jpg …                       一排最多 5 张拼一张（读图前 sips -Z 1100 缩）
 // 浏览器：~/.cache/nbq-tests 里的 playwright + 系统 Chrome（PROTO_CHANNEL= 留空改用自带 Chromium）。退出码：有问题 1。
@@ -44,8 +45,20 @@ async function montage(out, files, w = 300) {
   console.log(`拼图 ${out}（${Math.round(fs.statSync(out).size / 1024)}KB；超过约 200KB 先 sips -Z 1100 再读）`);
 }
 
+// 同系列默认清单：页旁 {系列}/场景.mjs，或页本身就在 {系列}/ 目录里时同目录的 场景.mjs（#1116 第 2 条）
+function seriesScenario(page) {
+  const m = path.basename(page).match(/^(.+)_v\d+_[^/]*\.html$/), dir = path.dirname(path.resolve(page));
+  if (!m) { console.error(`页名不是 {系列}_v{号}_{版本名}.html，找不到默认清单，请给出场景.mjs：${page}`); process.exit(2) }
+  const c = [path.join(dir, m[1], '场景.mjs'), ...(path.basename(dir) === m[1] ? [path.join(dir, '场景.mjs')] : [])];
+  const f = c.find(x => fs.existsSync(x));
+  if (!f) { console.error(`没有同系列清单（找过 ${c.join('、')}）：复制 tools/proto/example_scenario.mjs 过去改选择器`); process.exit(2) }
+  console.log(`场景清单：${f}`);
+  return f;
+}
+
 async function run() {
   if (mode === 'montage') return montage(args[0], args.slice(1));
+  if (['test', 'diff'].includes(mode) && /\.html?$/i.test(args[0] || '')) args.unshift(seriesScenario(args[0]));
   if (!['test', 'diff'].includes(mode) || args.length < (mode === 'diff' ? 3 : 2)) { console.log(fs.readFileSync(new URL(import.meta.url)).toString().split('\n').slice(0, 5).join('\n')); process.exit(2); }
   const sc = (await import(pathToFileURL(path.resolve(args[0])).href)).default;
   const pages = args.slice(1).map(url);
