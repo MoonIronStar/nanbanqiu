@@ -46,7 +46,7 @@ const LOST = '登录已失效，请重新登录';
     const ready = async () => { await pg.waitForFunction(() => typeof openAuth === 'function' && typeof nbqApply === 'function'); await pg.settle(800) };
     const toMe = () => pg.evaluate(w => { if (w) { UI.tab = 'me'; render() } else go('me') }, W);
     const login = async () => { await pg.evaluate(() => { try { sessionStorage.setItem('nbq_a2hs_first', '1') } catch (_) { } bdgClose(true); document.getElementById('imgSaveBox')?.remove(); openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.waitForFunction(() => { const o = document.getElementById('otp'); return !!o && typeof o.oninput === 'function' }); await pg.fill('#otp', '123456');
-      await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 10000 }).catch(() => { }); await pg.settle(800); await toMe(); await pg.evaluate(() => nbqSnapSave()); await pg.settle(300) };
+      await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 10000 }).catch(e => { throw new Error('登录后等 ME 就绪超时（R003）：' + e.message) }); await pg.settle(800); await toMe(); await pg.evaluate(() => nbqSnapSave()); await pg.settle(300) };
     const expire = () => pg.evaluate(() => { const k = JSON.parse(localStorage.getItem('nbq_sb')); k.expires_at = Math.floor(Date.now() / 1000) - 7200; localStorage.setItem('nbq_sb', JSON.stringify(k)) });
     const clearToast = () => pg.evaluate(() => { const t = document.getElementById('toast'); t.textContent = ''; t.classList.remove('show') });
     const st = () => pg.evaluate(g => ({ text: document.body.innerText, mine: /我的 Club|samantha/i.test(document.body.innerText), loginBtn: [...document.querySelectorAll('[data-a="login"]')].some(e => e.checkVisibility()), me: !!ME,
@@ -129,7 +129,7 @@ const LOST = '登录已失效，请重新登录';
       { n: '等级动画的定时器', go: run('LVREC[ME.id]={lv:1,seen:false};BDG[ME.id]={};bdgAuto();sbaLost()') },
     ]) {
       S.refresh = 'ok'; await login(); await clearToast(); if (c.setup) await c.setup(); await pg.settle(300); const n0 = errs.length;
-      if (c.hold) { S.hold = c.hold; S.release = null; await c.go(); await pg.until(() => !!S.release, 5000) } else { await expire(); S.refresh = 400 }
+      if (c.hold) { S.hold = c.hold; S.release = null; await c.go(); if (!(await pg.until(() => !!S.release, 5000))) throw new Error('等挂起的请求发出（' + c.n + '）超时（R003）'); } else { await expire(); S.refresh = 400 }
       if (c.hold) { await expire(); S.refresh = 400; await pg.evaluate(() => nbqFresh(true)); await pg.settle(600); if (S.release) S.release() } else await c.go();
       await pg.settle(1200); s = await st();
       T(tag(`${c.n}时登录失效：不报脚本错误，停在未登录，提示是「登录已失效」`), errs.length === n0 && !s.me && s.toast.includes(LOST), [errs.slice(n0), s.toast]);

@@ -42,7 +42,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     const toast = () => pg.evaluate(() => { const t = document.querySelector('#toast'); return t ? t.textContent : '' });
     await pg.goto('https://nanbanqiu.app/'); await pg.settle(600);
     await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400);
-    await pg.fill('#otp', '123456'); await pg.waitForFunction(() => ME && GAMES.length === 1, null, { timeout: 20000 }).catch(() => { }); await pg.settle(200);
+    await pg.fill('#otp', '123456'); await pg.waitForFunction(() => ME && GAMES.length === 1, null, { timeout: 20000 }).catch(e => { throw new Error('登录后等 ME 和球局超时（R003）：' + e.message) }); await pg.settle(200);
     T(tag('登录后是真实模式（有 NBQ_NET）'), await pg.evaluate(() => !!NBQ_NET && !!ME));
 
     // 用页面自己的「添加并选用」流程造一个自填球场（addSave），而不是手写 VEN 条目

@@ -70,7 +70,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
       sbaOtpState('err', '验证码不对'); const b = { txt: document.querySelector('#otpSt').textContent, cls: document.querySelector('#otpSt').className, ro: o.readOnly, resendHidden: document.querySelector('#resend').hidden }; return { a, b } });
     T(tag('验证码页：正在登录状态（锁输入、收键盘）'), otpSt.a.txt === '正在登录…' && otpSt.a.ro && !otpSt.a.focused && otpSt.a.resendHidden, otpSt.a);
     T(tag('验证码页：失败红字、恢复可输入'), otpSt.b.txt === '验证码不对' && /err/.test(otpSt.b.cls) && !otpSt.b.ro && !otpSt.b.resendHidden, otpSt.b);
-    await pg.fill('#otp', '123456'); await pg.waitForFunction(() => ME && GAMES.length === 2, null, { timeout: 20000 }).catch(() => { }); await pg.settle(200);
+    await pg.fill('#otp', '123456'); await pg.waitForFunction(() => ME && GAMES.length === 2, null, { timeout: 20000 }).catch(e => { throw new Error('登录后等 ME 和两场球局超时（R003）：' + e.message) }); await pg.settle(200);
     T(tag('登录后读入：球局 2 局、我的约定已记录'), await pg.evaluate(() => ME && ME.name === 'Sam' && !!ME.pact_at && GAMES.length === 2));
 
     // 申请
@@ -164,7 +164,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     S.me.pact_accepted_at = null; await pg.evaluate(() => nbqRefresh()); S.log.length = 0;
     await pg.evaluate(() => { window.__pactNext = false; pactGate(() => { window.__pactNext = true }) }); await pg.settle(400);
     T(tag('约定：没同意过就不直接继续，等同意'), await pg.evaluate(() => window.__pactNext === false && typeof PACT_NEXT !== 'undefined' && !!PACT_NEXT));
-    await pg.evaluate(() => { const el = document.createElement('button'); el.setAttribute('data-pact', 'ok'); document.body.appendChild(el); el.click(); el.remove() }); await pg.waitForFunction(() => window.__pactNext === true && !!ME.pact_at, null, { timeout: 15000 }).catch(() => { }); await pg.settle(200);   // 约定弹窗里的「同意并继续」；等「同意后读入」成立再断言（原固定等 900ms，CI 慢时抢跑）
+    await pg.evaluate(() => { const el = document.createElement('button'); el.setAttribute('data-pact', 'ok'); document.body.appendChild(el); el.click(); el.remove() }); await pg.waitForFunction(() => window.__pactNext === true && !!ME.pact_at, null, { timeout: 15000 }).catch(e => { throw new Error('同意约定后等读入超时（R003）：' + e.message) }); await pg.settle(200);   // 约定弹窗里的「同意并继续」；等「同意后读入」成立再断言（原固定等 900ms，CI 慢时抢跑）
     T(tag('约定：同意后先记到数据库（POST /api/me/pact），再继续原来的操作'), S.log.join() === 'POST /api/me/pact' && await pg.evaluate(() => window.__pactNext === true && !!ME.pact_at), S.log);
     // 我的 Club（11-03）：最多 3 个、「完成」按钮在长列表里也看得到、保存走 PUT /api/me/clubs、读回后页面状态来自服务器
     await pg.evaluate(ids => { const v = Object.values(VEN)[0]; ids.forEach((id, i) => { VEN[id] = { ...v, id, name: 'Club ' + (i + 2), short: 'C' + (i + 2) } }) }, [U('2'), U('3'), U('4')]);

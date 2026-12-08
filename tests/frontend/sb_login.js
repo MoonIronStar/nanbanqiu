@@ -24,7 +24,7 @@ const SB = 'https://abc.supabase.co';
     // settle 不等网络请求（#884）：发码 / 验码要等页面处理完回复（SBA_BUSY 放开）
     const sbDone = () => pg.until(() => pg.evaluate(() => !SBA_BUSY));
     // 验码框出现后过一会儿才绑 oninput（PWA 旧弹层 350ms），绑上之前填的码没人收、不会发验码请求（#884）
-    const typeCode = async c => { await pg.until(() => pg.evaluate(() => !!document.querySelector('#otp')?.oninput)); await pg.fill('#otp', c); await sbDone(); await pg.settle(500) };
+    const typeCode = async c => { if (!(await pg.until(() => pg.evaluate(() => !!document.querySelector('#otp')?.oninput)))) throw new Error('等验码框绑上输入事件超时（R003）'); await pg.fill('#otp', c); await sbDone(); await pg.settle(500) };
     const meName = () => pg.evaluate(() => ME && ME.name);
     const tag = s => `${f} ${s}`;
 
@@ -87,7 +87,7 @@ const SB = 'https://abc.supabase.co';
     await pg.addInitScript(() => { }); await pg.reload(); await pg.settle(300); await cfg(); await pg.evaluate(() => sbaRestore()); await pg.settle(600);
     T(tag('刷新后自动登录，昵称还在'), await meName() === 'Sam');
     // 退出：本机清掉 + 通知 Supabase；再刷新不再登录
-    reqs.length = 0; await pg.evaluate(() => { document.querySelector('[data-a="logout"]') ? document.querySelector('[data-a="logout"]').click() : (sbaLogout(), ME = null, render()) }); await pg.until(() => reqs.some(r => r.u.endsWith('/auth/v1/logout'))); await pg.settle(500);
+    reqs.length = 0; await pg.evaluate(() => { document.querySelector('[data-a="logout"]') ? document.querySelector('[data-a="logout"]').click() : (sbaLogout(), ME = null, render()) }); if (!(await pg.until(() => reqs.some(r => r.u.endsWith('/auth/v1/logout'))))) throw new Error('退出后等 logout 请求超时（R003）'); await pg.settle(500);
     T(tag('退出后 ME 为空，通知了 supabase /logout，本机登录态清空'), await meName() === null && reqs.some(r => r.u.endsWith('/auth/v1/logout')) && await pg.evaluate(() => localStorage.getItem('nbq_sb')) === null, reqs);
     await pg.reload(); await pg.settle(300); await cfg(); await pg.evaluate(() => sbaRestore()); await pg.settle(500);
     T(tag('退出后刷新：不会自动登录'), await meName() === null);
@@ -98,7 +98,7 @@ const SB = 'https://abc.supabase.co';
     // ④ 登录态被服务器撤销：刷新时续期被拒，清掉
     await pg.evaluate(() => { const s = JSON.parse(localStorage.getItem('nbq_sb')); s.expires_at = 1; localStorage.setItem('nbq_sb', JSON.stringify(s)) });
     R.refresh = { s: 400, d: { error_code: 'refresh_token_not_found' } };
-    await pg.reload(); await pg.settle(300); await cfg(); await pg.evaluate(() => sbaRestore()); await pg.until(() => pg.evaluate(() => localStorage.getItem('nbq_sb') === null)); await pg.settle(600);
+    await pg.reload(); await pg.settle(300); await cfg(); await pg.evaluate(() => sbaRestore()); if (!(await pg.until(() => pg.evaluate(() => localStorage.getItem('nbq_sb') === null)))) throw new Error('等失效登录态被清掉超时（R003）'); await pg.settle(600);
     T(tag('登录态过期且续期被拒：不自动登录，本机清掉'), await meName() === null && await pg.evaluate(() => localStorage.getItem('nbq_sb')) === null);
     T(tag('没有页面报错'), errs.length === 0, errs);
     // ⑤ 多标签刷新锁（#732 2-6）：同一浏览器两个标签、假认证服务端有「令牌轮换 + 重用宽限（这里 1.5 秒，真实是 10 秒）超过就撤销整条会话」；B 的请求晚 2.5 秒到

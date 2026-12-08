@@ -24,7 +24,7 @@ const game = (id, code, now) => ({ id, share_code: code, host_id: HOST, host_nic
         if (u.pathname === '/api/game') return u.searchParams.get('code') === 'Zz9q' ? J(200, { game: game(G2, 'Zz9q', now), anon: true }) : J(404, { error: 'not_found' });
         return J(404, { error: 'not_found' }) });
       await pg.route(u => !/^https:\/\/nanbanqiu\.app\//.test(u.toString()), r => r.abort());
-      await pg.goto(url); await pg.waitForFunction(() => typeof GAMES !== 'undefined' && GAMES.length > 0, null, { timeout: 15000 }).catch(() => { }); await pg.settle(1200);
+      await pg.goto(url); await pg.waitForFunction(() => typeof GAMES !== 'undefined' && GAMES.length > 0, null, { timeout: 15000 }).catch(e => { throw new Error('打开链接后等球局读入超时（R003）：' + e.message) }); await pg.settle(1200);
       // 页面上正在看的球局：手机端是详情页，网页端是分享落地页
       const shown = () => pg.evaluate(() => { const d = document.querySelector('#detail'); if (d) return d.classList.contains('show') ? UI.detail : null; const c = UI.landing && api.byCode && api.byCode(UI.landing); return c ? c.id : null });
       return { pg, ctx, errs, api, shown } };
