@@ -56,7 +56,7 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     S.getFail = on; await login();   // 开着时先让第一次读失败
     if (!on) {
       T(tag('不读 /api/growth'), S.gets === 0, S.log);
-      T(tag('没有入口'), await pg.evaluate(W => W ? document.querySelector('#tabs [data-tab="growth"]').hidden : (go('me'), !document.querySelector('[data-a="szGo"]')), W));
+      T(tag('没有入口'), await pg.evaluate(W => W ? !document.querySelector('#tabs [data-tab="growth"]') : (go('me'), !document.querySelector('[data-a="szGo"]')), W));
       T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close(); continue }
     // —— 第一次读失败：页面说没读到，写一条被挡（不发请求）
     await openPage();
@@ -101,7 +101,7 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     T(tag('DELETE /api/growth/:id → 重读后没了'), S.dels[0] === id(1) && !(await reread()).includes('Royal Park'), await ents());
     // —— 退出登录：清掉
     await pg.evaluate(() => { sbaLogout(); render() }); await pg.waitForTimeout(400);
-    T(tag('退出登录：手帐数据清空、入口不在'), await pg.evaluate(W => GROWTH.logs.length === 0 && !GROWTH.ok && (W ? document.querySelector('#tabs [data-tab="growth"]').hidden : true), W));
+    T(tag('退出登录：手帐数据清空、入口不在'), await pg.evaluate(W => GROWTH.logs.length === 0 && !GROWTH.ok && (W ? !document.querySelector('#tabs [data-tab="growth"]') : true), W));
     T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close();
   }
   await b.close(); console.log(`growth: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

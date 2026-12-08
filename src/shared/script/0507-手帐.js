@@ -58,7 +58,8 @@ function szPageHTML(){const back=typeof renderMe==='function'?'<button class="sz
 const szPaint=()=>{if(typeof renderMe==='function'){if(SZ.open)renderMe()}else{const h=document.getElementById('szScr');if(h&&!h.hidden)h.innerHTML=szPageHTML()}};
 if(typeof document!=='undefined'){
   if(typeof renderMe==='function'){const _m=renderMe;renderMe=function(){if(SZ.open&&NBQ_GROWTH_ON&&ME){$('#meBody').innerHTML=szPageHTML();return}return _m.apply(this,arguments)}}
-  else if(typeof render==='function'){const _r=render;render=function(){const h=$('#szScr'),tb=$('#tabs [data-tab="growth"]');if(tb)tb.hidden=!NBQ_GROWTH_ON||!ME;
+  else if(typeof render==='function'){const _r=render;render=function(){const h=$('#szScr'),nv=$('#tabs'),sh=NBQ_GROWTH_ON&&!!ME;let tb=$('#tabs [data-tab="growth"]');   // 顶栏「手帐」只在开关开 + 登录时才放进去（关着时顶栏和原来一模一样）
+    if(sh&&!tb&&nv){tb=document.createElement('button');tb.dataset.tab='growth';tb.textContent='手帐';nv.appendChild(tb)}else if(!sh&&tb)tb.remove();
     if(UI.tab!=='growth'||UI.landing||!NBQ_GROWTH_ON||!ME||!h){if(h)h.hidden=true;if(UI.tab==='growth')UI.tab='disc';return _r.apply(this,arguments)}
     $('#appRoot').hidden=false;$('#landRoot').hidden=true;nbqIntroSync($('#introHost'),false);['is-mine','is-disc','is-me','is-side'].forEach(c=>document.body.classList.remove(c));
     $('#layout').hidden=true;$('#sbScr').hidden=true;h.hidden=false;h.innerHTML=szPageHTML();renderNav();renderComm()}}}
