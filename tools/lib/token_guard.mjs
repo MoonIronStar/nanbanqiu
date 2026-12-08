@@ -13,6 +13,7 @@ export function ctxNowOf(file) {   // 只读记录尾部 512KB，取最后一次
   return 0;
 }
 const KB = () => +process.env.NBQ_SESSION_KB || 1024, MIN_EDITS = () => +process.env.NBQ_EDIT_MIN || 4, CTX = () => +process.env.NBQ_CTX_K || 120;   // 上下文超 120K token 就该收尾换会话（比看文件大小准；12-08 由 150 降到 120，与效率工程 §七-4 一致）
+const TURN_M = () => +process.env.NBQ_TURN_M || 1;   // 单回合（一条用户消息起）cache 读超 1M token 也提示交接（#1116 第 5 条：工具调用多的回合每步都重读全段）
 const NEWTASK = () => process.env.NBQ_NEWTASK_K !== undefined ? +process.env.NBQ_NEWTASK_K : 150;   // NBQ_NEWTASK_K=0 关掉「大会话里来新请求先判是否新任务」
 // ①c 12-08（影子：只提示不拦）：超 150K 的会话里 45% 仍在接新请求、占 cache 读 84%。用户每发一条新消息，上下文 ≥ NEWTASK K 就注入一句：新任务开新会话，延续照做
 export function promptNote(input) {
@@ -88,9 +89,10 @@ export function repeatedEdits(jsonl, min = 4) {
 }
 
 // ③ Stop 时的提醒（返回理由或 null）：会话太长 → 交接换新会话；同一文件改了 ≥ N 次 → 先停手取证
-export function stopNudges({ bytes, edits, done = new Set(), ctx = 0, report = '', ask = false }) {
+export function stopNudges({ bytes, edits, done = new Set(), ctx = 0, report = '', ask = false, turnRead = 0 }) {
   const out = [];
-  if ((bytes > KB() * 1024 || ctx > CTX() * 1000) && !done.has('long')) out.push(['long', `${report ? '本会话用量（自动统计）：\n' + report + '\n' : ''}本会话上下文已约 ${Math.round(ctx / 1000)}K token、记录 ${Math.round(bytes / 1024)} KB：长会话每一轮都要重读全部历史，越往后越贵。把这件事收尾，然后用 ≤ 5 行写「现状 / 下一步 / 踩过的坑」（有 Issue 先跑 \`bash tools/handoff_check.sh --draft <Issue号>\` 出草稿；贴到对应 Issue 或 PR 评论，不另建文件），建议用户新开会话只读这段，别在这个会话里接着做下一件事。`]);
+  const heavy = turnRead > TURN_M() * 1e6;
+  if ((bytes > KB() * 1024 || ctx > CTX() * 1000 || heavy) && !done.has('long')) out.push(['long', `${report ? '本会话用量（自动统计）：\n' + report + '\n' : ''}${heavy ? `这一回合 cache 读已约 ${(turnRead / 1e6).toFixed(1)}M token（> ${TURN_M()}M）；` : ''}本会话上下文已约 ${Math.round(ctx / 1000)}K token、记录 ${Math.round(bytes / 1024)} KB：长会话每一轮都要重读全部历史，越往后越贵。把这件事收尾，然后用 ≤ 5 行写「现状 / 下一步 / 踩过的坑」（有 Issue 先跑 \`bash tools/handoff_check.sh --draft <Issue号>\` 出草稿；贴到对应 Issue 或 PR 评论，不另建文件），建议用户新开会话只读这段，别在这个会话里接着做下一件事。`]);
   if (edits.length && !done.has('edits')) out.push(['edits', `同一文件已改 ${edits.slice(0, 3).map(([f, n]) => `${path.basename(f)}×${n}`).join('、')} 次。如果是在排查同一个问题而它还没好：先停手，不再改——① 全局 grep 同名 / 同类写法 ② 沿祖先链往上查（根因常在祖先容器上，不在出问题的元素上）③ 列 2–3 个假设并写明怎么证伪 ④ 一次性取证（一条只读 SQL / 一张截图 / 一行日志），再动手。若只是在写新功能，忽略本条。`]);
   if (ask && !done.has('ask')) out.push(['ask', '收尾在问「要我…吗」：每问一次 = 多一个整段历史重读的回合（约 0.4–0.5M）。不是红线 / 单向门（ADR 0012）就直接做完再汇报，别问；真要所有者定的，一次问清并给推荐。']);
   return out;
@@ -100,7 +102,7 @@ export function stopReason(input, { dir = os.tmpdir() } = {}) {
   const mark = k => path.join(dir, `nbq-guard-${sid}-${k}`), done = new Set(['long', 'edits', 'ask'].filter(k => fs.existsSync(mark(k))));
   const st = fs.statSync(f); let tail = ''; if (done.size < 3) { const n = Math.min(st.size, 32 << 20), fd = fs.openSync(f, 'r'); try { const b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); tail = b.toString('utf8') } finally { fs.closeSync(fd) } }
   const r = done.has('long') || !tail ? null : analyze(tail);
-  const hits = stopNudges({ bytes: st.size, edits: done.has('edits') ? [] : repeatedEdits(tail, MIN_EDITS()), done, ctx: r ? r.ctxNow : 0, report: r ? summary(r) : '', ask: !done.has('ask') && ASK.test(String(input.last_assistant_message || '').trim()) }); if (!hits.length) return null;
+  const hits = stopNudges({ bytes: st.size, edits: done.has('edits') ? [] : repeatedEdits(tail, MIN_EDITS()), done, ctx: r ? r.ctxNow : 0, report: r ? summary(r) : '', turnRead: r ? r.lastRead : 0, ask: !done.has('ask') && ASK.test(String(input.last_assistant_message || '').trim()) }); if (!hits.length) return null;
   for (const [k] of hits) try { fs.writeFileSync(mark(k), '1') } catch { }
   return '【省 token 提醒，只出一次】\n' + hits.map(h => `· [nbq:${h[0]}] ` + h[1]).join('\n');
 }
