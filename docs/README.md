@@ -20,7 +20,7 @@
 | 设计：风格令牌、角色、点评记录 | `docs/design/README.md` | 所有者 |
 | 官网二维码、海报落款样式（「邀球角标」等） | `marketing/qr/README.md` | 共同所有者 |
 | 以后再做 / 待人定 | GitHub Issues | 所有人 |
-| 每周复盘做法与改进台账 | `.claude/skills/collaborator-pitfalls/每周复盘.md`、`docs/历史/复盘/` | 共同所有者 |
+| 每周复盘做法与改进台账；12 月问题复盘 | `.claude/skills/collaborator-pitfalls/每周复盘.md`、`docs/历史/复盘/` | 共同所有者 |
 | 省 token、效率工程 | `docs/效率工程.md` | 共同所有者 |
 | 理想测试流水线、小团队工程文化（参考） | `docs/参考_理想测试流水线与小团队工程文化.md` | 共同所有者 |
 | 出过什么问题、怎么拦住的 | `逃逸缺陷.md` | 发现人写；同类二次发生即升级 |
