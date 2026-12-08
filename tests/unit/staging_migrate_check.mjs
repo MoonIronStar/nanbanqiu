@@ -142,6 +142,10 @@ for (const t of ['smallserial', 'serial4', 'serial8']) manual(t, `alter table us
 manual('表达式索引', `create index if not exists i on users ((old_f()));`);
 manual('带 where 的索引', `create index if not exists i on users (id) where old_f() > 0;`);
 
+manual('名字里带空格点：授权', `create table if not exists public(a int); grant select on public . users to nbq_user;`);
+manual('名字里带空格点：策略', `create table if not exists public(a int); create policy p on public . users to nbq_user using (true);`);
+manual('名字里夹注释', `create table if not exists public(a int); grant select on public/**/./**/users to nbq_user;`);
+
 // —— 仓库里的真实迁移：被拦的只能是「角色 / 切换身份 / 权限」类（本来就该所有者手动执行）；断言规则，不写死文件名（#95 复核第 6 条）
 const MIG = path.join(DIR, 'server/migrations'), files = fs.readdirSync(MIG).filter(f => /^2026\d{4}_[a-z0-9_]+\.sql$/.test(f));
 const OWNER_ONLY = ['角色', '切换身份', '权限', '改 schema', '事务控制'];   // 事务控制：20261030 的 commit 后面还有语句，-1 下会留半截，再执行也必须手动

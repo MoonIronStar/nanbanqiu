@@ -136,6 +136,8 @@ export function check(sql) {
 // —— 正式库自动执行的「纯新增」口径（#614，12-08 所有者同意）：在上面全部规则之上再收窄；拿不准一律返回问题 = 仍走手动。
 // prior = 这次推送之前的 schema.sql + 全部迁移原文：名字在里面出现过的表 / 函数不算「新的」（替换旧函数、给旧表改权限都不自动）。
 const NAME = '(?:public\\.)?([a-z_][a-z0-9_]*)';
+// 对象名到此为止：「public . users」不能只匹配到 public
+const END = '(?![a-z0-9_$]| ?\\.)';
 const SAFE_DEFAULT = /^(null|true|false|-?\d+(\.\d+)?|' *'(::[a-z_]+(\[\])?)?|now\(\)|current_date|gen_random_uuid\(\))$/;
 // 整句必须在第一个括号组闭合处结束：create table … (…) as select / inherits 之类一律不算
 const endsAtParen = s => { let d = 0; for (let i = s.indexOf('('); i >= 0 && i < s.length; i++) { if (s[i] === '(') d++; else if (s[i] === ')' && !--d) return i === s.length - 1 } return false };
@@ -164,8 +166,8 @@ export function additiveIssues(sql, prior = '') {
     if ((m = new RegExp(`^alter table (?:if exists )?${NAME} (.+)$`).exec(s))) {
       if (m[2] === 'enable row level security' && tables.has(m[1])) continue;
       if (!splitTop(m[2]).every(safeColumn)) bad('只允许加可空或带常量默认值的列', s); continue }
-    if ((m = new RegExp(`^create policy [a-z0-9_]+ on ${NAME}\\b`).exec(s))) { if (!tables.has(m[1])) bad('给旧表加策略', s); continue }
-    if ((m = new RegExp(`^(grant|revoke) [a-z, ]+ on (table |function )?${NAME}\\b`).exec(s))) {
+    if ((m = new RegExp(`^create policy [a-z0-9_]+ on ${NAME}${END}`).exec(s))) { if (!tables.has(m[1])) bad('给旧表加策略', s); continue }
+    if ((m = new RegExp(`^(grant|revoke) [a-z, ]+ on (table |function )?${NAME}${END}`).exec(s))) {
       const mine = m[2] === 'function ' ? funcs.has(m[3]) : tables.has(m[3]);
       if (!mine || / on (table |function )?[^ ]+ ?,/.test(s.replace(/\([^()]*\)/g, ''))) bad('改旧对象的权限', s);
       else if (m[1] === 'revoke' && /\bfrom\b.*\bpublic\b/.test(s)) revoked.add(m[3]);
