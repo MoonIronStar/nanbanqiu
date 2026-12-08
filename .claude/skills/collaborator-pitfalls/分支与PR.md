@@ -33,3 +33,11 @@
 - **开工前查有没有人刚改同一批文件**：`git fetch && git log --oneline -5 origin/main -- <文件>` + 开着的 PR 标题。并行会话 30 分钟内各做了一份同名原型模板，后合的冲突；处理：`git merge origin/main -X theirs` 以先合的为准，只补对方没有的那一栏，PR 标题改成「接 #号」。
 - **`land_pr.sh` 三个前置**：① 要在 PR 自己的分支上跑（不在就 `git checkout -B <分支> origin/<分支>`）；② 工作区要干净，别人留下的未提交改动只按路径暂存 `git stash push -u -- <路径>`，合完回 main `git stash pop`，不顺手提交；③ 改了技能 / 经验的 PR 描述要 @ 所有者或共同所有者一句话说明并勾风险类别（模板 `.github/pull_request_template.md`），否则转 Ready 被拦。
 - **自助合并被权限分类器拒**：第一次拒了就停下，一行说清要做什么、给可复制命令；所有者在对话里明确说「你来做 / 授权」后再跑同一条，别换写法绕。
+
+## 十六、带迁移的 PR 落地一次走完（12-09，#1123 / #1124 / #1127）
+- **所有者要做的一次问齐**：正式库迁移批准 + 无前台 PR 的真机两项（「刷新后还在 / 换设备还在」AI 不能自己勾，分类器会拦；描述里先写「无前台，以 `tests/pg/*` 读回替代，请所有者认可」，未勾）。两件放同一个问题里，省一个回合。
+- **批准后先实查再 land**：`gh api repos/MoonIronStar/nanbanqiu/actions/runs/<id> --jq .status` 是 `waiting` = 批准没生效；迁移跑完自动 db-parity。之后**分支再改 `schema.sql`（含合 main）就要补跑核对**：`gh workflow run db-parity.yml --ref main -f confirm=production`，不用重跑迁移。
+- **合 main 用 `sync_main.sh`**，别手写替换去冲突标记（误删到别处，CI 白红一轮；`precommit.sh` 0b 已拦，#1127）。
+- **Mac 本机 `--changed` 不可能全绿**（基点有红、缺 Playwright）：纯函数 / 钩子 / 库 PR 直接 `NBQ_UNTESTED="原因" bash tools/land_pr.sh <号>`，别先白跑 10 分钟补测。
+- **新 shared 脚本**要同时进 `src/pwa.list` 和 `src/web.list`（build 报「没写进 list」）；**改钩子 / 技能的 PR** 描述第一行就 @ 人（否则转 Ready 被拦）。
+- **跨会话草稿别放 /tmp**：重启即丢；放 `~/Documents/nbq-drafts/` 或直接推草稿分支。
