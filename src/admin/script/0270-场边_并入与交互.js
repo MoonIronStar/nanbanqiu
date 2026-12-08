@@ -3,7 +3,7 @@ const SB_IC={sb:'<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2
 
 /* ---------- 并入：导航、标题、只读能看的页面 ---------- */
 Object.assign(IC,SB_IC);
-(()=>{const i=PAGES.findIndex(p=>p[0]==='h'&&p[1]==='体验与成长');PAGES.splice(i,0,['h','场边 24h'],['sb','场边数据'],['stopic','话题'],['ssched','今日推荐排期'],['sguide','引导文案']);
+(()=>{const i=PAGES.findIndex(p=>p[0]==='h'&&p[1]==='体验与成长');PAGES.splice(i,0,['h','场边'],['sb','场边数据'],['stopic','话题'],['ssched','今日推荐排期'],['sguide','引导文案']);
   Object.assign(TITLES,{sb:'场边数据',stopic:'话题',ssched:'今日推荐排期',sguide:'引导文案'})})();
 const SB_PAGES=['sb','stopic','ssched','sguide'];
 SB_PAGES.forEach(p=>VIEWER_PAGES.add(p));   // 只读能看（配置和统计里没有球友的私人信息；昵称按只读规则隐藏）
@@ -73,7 +73,7 @@ $('#scrim').onclick=sbCloseEdit;
 
 /* ---------- 卡片数据源登记（数据口径 → 卡片与数据源；key = 卡片标题） ---------- */
 Object.assign(CARDSRC,{
- sb:{'发布':[['sb_posts'],'这段时间发出的条数（含 24 小时后已存进相册的）'],'发布的人':[['sb_posts'],'至少发过一条的人，去重'],'看过场边的人':[['sb_views','events'],'打开过场边这一页的人，去重（含未登录）'],'发布率':[['sb_posts','sb_views'],'发布的人 ÷ 看过场边的人'],'网球 + 回复':[['sb_balls','sb_replies'],'点的网球数 + 回复数'],'带照片的':[['sb_posts','sb_photos'],'带照片的发布 ÷ 全部发布'],
+ sb:{'发布':[['sb_posts'],'这段时间发出的条数（含只剩作者自己可见的）'],'发布的人':[['sb_posts'],'至少发过一条的人，去重'],'看过场边的人':[['sb_views','events'],'打开过场边这一页的人，去重（含未登录）'],'发布率':[['sb_posts','sb_views'],'发布的人 ÷ 看过场边的人'],'网球 + 回复':[['sb_balls','sb_replies'],'点的网球数 + 回复数'],'带照片的':[['sb_posts','sb_photos'],'带照片的发布 ÷ 全部发布'],
   '趋势':[['sb_posts','sb_views','sb_balls','sb_replies'],'今天按小时，其余按天'],'最热闹的话题':[['sb_posts','sb_topics'],'发布 / 参与人（去重）/ 网球 / 和上一周期比的增长'],'发布最多的球场':[['sb_posts','venues'],'只算选了球场的发布'],'浏览最多的发布':[['sb_posts','sb_views'],'浏览 = 打开详情或在信息流里停留超过 1 秒'],
   '引导有没有用':[['events','sb_hints','sb_posts'],'看到底栏问题 → 点进来写 → 发出；点进率低于 3% 标黄'],'哪些开头被用了':[['events','sb_topics'],'点了开头的人里，最后发出的比例；低于 50% 标黄'],'什么时候最热闹':[['sb_posts'],'发布数，按星期和小时（墨尔本时间）'],'发的时候大家怎么选':[['sb_posts','sb_hides','reports'],'带话题 / 球场 / 照片 / 延迟公开 / 关回复；不感兴趣、屏蔽、举报、撤回'] },
  stopic:{'所有话题':[['sb_topics','sb_config_draft'],'admin_sb_config_draft() 读、admin_sb_config_set() 写；提前放出 admin_sb_topic_release()'],'相似的合并':[['sb_topic_alias'],'大家输入的词 → 推荐 / 并入的话题'],'规则':[['sb_settings','sb_generic_words'],'太宽的词、名字长短、几个人用过才被看到、几天没人用就沉下去'] },

@@ -81,6 +81,16 @@ async function pickFlow(b, model, mode, h) {
   await p.E(() => document.getElementById('ngQ').focus()); await p.W(1600);
   await p.E(() => { const rows = [...document.querySelectorAll('.vp-row[data-ng="pickVen"]')]; document.activeElement.blur(); rows[0].click() }); await p.W(1200);
   const nt = await p.E(chip); T('边界：无过渡动画时选中的芯片同样可见、data-reveal 已清', nt && nt.t >= nt.st && nt.b <= nt.sb && nt.rv === 0, nt); await p.ctx.close();
+  // ---- 点选当刻搜索框就失焦（真机 12-02：选中球场后键盘要隔一会儿才突然收）。iOS Safari 点按钮不会让输入框失焦（按钮不是可聚焦元素），所以上面的场景里「先 blur 再 click」其实把真机会出现的状态抹掉了；这里不预先 blur ----
+  for (const mode of ['aria', 'js']) {
+    p = await open(b, { kind: 'tab', barH: 50 }, mode, 699);
+    await p.E(() => { ngInit(); NG.search = true; drawCreate() }); await p.W(700); await p.E(() => document.getElementById('ngQ').focus()); await p.W(1600);
+    const kbUp = await p.E(() => document.activeElement && document.activeElement.id);
+    const nb = await p.E(() => { const calls = [], ob = HTMLElement.prototype.blur;   // 监听 blur() 调用：Chromium 移除聚焦元素时也会补发 focusout，看事件分不出「主动 blur」和「被重画挤掉」；iOS 只有后者不派发事件，所以直接看是谁调了 blur()
+      HTMLElement.prototype.blur = function () { calls.push({ id: this.id, connected: this.isConnected }); return ob.apply(this, arguments) };
+      const r = document.querySelector('.vp-row[data-ng="pickVen"]'); r.click(); HTMLElement.prototype.blur = ob; return { calls } });
+    T(`点选不预先 blur（${mode}）：点选时主动 blur 了搜索框（在重画之前、它还在页面里），键盘当刻开始收`, kbUp === 'ngQ' && nb.calls.some(c => c.id === 'ngQ' && c.connected), { kbUp, nb }); await p.ctx.close();
+  }
   // ---- 默认 js 不加载这段 ----
   p = await open(b, { kind: 'tab' }, 'js', 699);
   const dd = await p.E(() => ({ kba: document.querySelector('.device').classList.contains('kba'), m: NBQ_KBMODE })); T('js：默认模式没有 .kba（滚动锚定只在 aria4）', !dd.kba && dd.m === 'js', dd); await p.ctx.close();

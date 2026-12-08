@@ -61,7 +61,7 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
     const rkEv = () => pg.evaluate(() => (AN.pre || []).concat(window.AN_LOG || []).filter(e => /^racket_/.test(e.ev)).map(e => ({ ev: e.ev, p: e.props })));
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const login = async () => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456');
-      await pg.waitForFunction(() => typeof ME !== 'undefined' && ME && ME.name === 'Sam', null, { timeout: 10000 }).catch(() => { }); await pg.settle(300) };
+      await pg.waitForFunction(() => typeof ME !== 'undefined' && ME && ME.name === 'Sam', null, { timeout: 10000 }).catch(e => { throw new Error('登录后等 ME 就绪超时（不吞超时，R003）：' + e.message) }); await pg.settle(300) };
     const open = async i => { await tap(`.rk [data-a="rkSlot"][data-i="${i}"]`); await until(async () => await pg.evaluate(() => !!document.querySelector('.rk-pk')), 15); await pg.settle(150) };
 
     await pg.goto('https://nanbanqiu.app/'); await pg.settle(600); await login(); await toMe(); await pg.settle(300);
@@ -208,14 +208,14 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
 
     // —— 刷新：先画快照里的（服务器慢也不闪空槽），读完以服务器为准
     await pg.settle(1200); S.slowMe = 2500; S.rk = [{ brand: 'Yonex', series: 'EZONE' }, { brand: 'Head', series: 'Speed' }, { brand: 'Dunlop', series: 'CX' }];
-    await pg.reload(); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 5000 }).catch(() => { }); await toMe(); await pg.settle(150);
+    await pg.reload(); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 5000 }).catch(e => { throw new Error('登录后等 ME 就绪超时（不吞超时，R003）：' + e.message) }); await toMe(); await pg.settle(150);
     T(tag('刷新：还没读回来时先画快照里的球拍（不闪空槽）'), await tiles() === keep, await tiles());
     await until(async () => (await tiles()).includes('Dunlop'), 40);
     T(tag('刷新：读回来后换成服务器上的（换设备改过的也在），满 3 把没有空槽'), await tiles() === '*EZONE/Yonex Speed/Head CX/Dunlop', await tiles()); S.slowMe = 0;
 
     // —— 库读不到 → 内置兜底（7 个品牌，发旧形状）；库数据全是坏行 → 兜底
     for (const [lib, why] of [[null, '500'], [{ raw: { brands: [{ id: 'bad', name: 'Evil', series: [] }, { id: U(1), name: '', series: [] }] } }, '坏行']]) {
-      S.lib = lib; S.rk = [{ brand: 'Head', series: 'Speed' }]; await pg.evaluate(() => { try { closeSheet() } catch (_) { } try { closeModal() } catch (_) { } }); await pg.reload(); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME && Array.isArray(ME.rackets), null, { timeout: 8000 }).catch(() => { }); await toMe(); await pg.settle(300);
+      S.lib = lib; S.rk = [{ brand: 'Head', series: 'Speed' }]; await pg.evaluate(() => { try { closeSheet() } catch (_) { } try { closeModal() } catch (_) { } }); await pg.reload(); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME && Array.isArray(ME.rackets), null, { timeout: 8000 }).catch(e => { throw new Error('登录后等 ME 就绪超时（不吞超时，R003）：' + e.message) }); await toMe(); await pg.settle(300);
       await open(1); await pg.settle(600);
       T(tag(`库${why}：用内置 7 个品牌（+ 其他品牌），不显示坏数据`), await pg.evaluate(() => document.querySelectorAll('#rkBr [data-a="rkBrand"]').length === 7 && !/Evil/.test(document.querySelector('.rk-pk').textContent)), await txt('#rkBr [data-a="rkBrand"]'));
       await tap('[data-a="rkBrand"][data-b="Wilson"]'); await pg.settle(100); await tap('[data-a="rkSeries"][data-s="Blade"]'); await until(async () => (await tiles()).includes('Blade'));
