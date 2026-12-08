@@ -21,7 +21,7 @@ try {
   const bad = (r, code, detail) => !r.ok && r.err === code && (detail === undefined || r.detail === detail);
   const id = n => '00000000-0000-0000-0000-0000000000' + String(n).padStart(2, '0'); const A = id(1), B = id(2);
   for (const [u, nm] of [[A, 'Amy'], [B, 'Ben']]) await q(`insert into users(id,phone_e164,nickname,utr) values ($1,$2,$3,5)`, [u, '+6140000' + u.slice(-4), nm]);
-  const today = (await q(`select nbq_growth_today()::text d`)).rows[0].d;
+  const today = (await q(`select mel_today()::text d`)).rows[0].d;
 
   // —— 写一条打球 + 三类笔记，读回形状
   let r = await save(A, { played_on: today, kind: 'play', fmt: 'double', place: ' Royal  Park ', partners: ['小王'], opponents: ['老李', 'Kev'], score: '6:4 3:6 10:8', dur_h: 1.5,
@@ -56,7 +56,7 @@ try {
 
   // —— 校验
   T('日期：1990 之前不收', bad(await save(A, { played_on: '1989-12-31' }), 'invalid', 'played_on'));
-  T('日期：后天不收', bad(await save(A, { played_on: (await q(`select (nbq_growth_today() + 2)::text d`)).rows[0].d }), 'invalid', 'played_on'));
+  T('日期：后天不收', bad(await save(A, { played_on: (await q(`select (mel_today() + 2)::text d`)).rows[0].d }), 'invalid', 'played_on'));
   T('日期格式错 → invalid format', bad(await save(A, { played_on: '昨天' }), 'invalid', 'format'));
   T('类别只收 good/fix/idea', bad(await save(A, { played_on: today, notes: [{ kind: 'done', body: 'x' }] }), 'invalid', 'note_kind'));
   T('分项只收六项', bad(await save(A, { played_on: today, notes: [{ kind: 'good', skill: 'smash', body: 'x' }] }), 'invalid', 'note_skill'));

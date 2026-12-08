@@ -8804,8 +8804,6 @@ revoke all on growth_logs, growth_notes, growth_insights from public, anon, auth
 grant select on growth_logs, growth_notes, growth_insights to nbq_user;
 grant all on growth_logs, growth_notes, growth_insights to nbq_service;
 
--- 当地今天（墨尔本 / 悉尼同时区）
-create or replace function nbq_growth_today() returns date language sql stable set search_path = public as $$ select (now() at time zone 'Australia/Melbourne')::date $$;
 -- 文字字段：清洗（同球拍）→ 空 = null；超长、链接、@、连续 6 位以上数字 → invalid(字段名)
 create or replace function nbq_growth_tx(p jsonb, p_max int, p_field text) returns text language plpgsql immutable set search_path = public as $$
 declare s text;
@@ -8856,7 +8854,7 @@ begin
   exception when others then perform nbq_err('invalid', 'format'); end;
   k := coalesce(p->>'kind', 'play'); f := p->>'fmt'; lk := p->>'lesson_kind';
   if k not in ('play', 'lesson') then perform nbq_err('invalid', 'kind'); end if;
-  if d is null or d < date '1990-01-01' or d > nbq_growth_today() + 1 then perform nbq_err('invalid', 'played_on'); end if;
+  if d is null or d < date '1990-01-01' or d > mel_today() + 1 then perform nbq_err('invalid', 'played_on'); end if;
   if f is not null and (k <> 'play' or f not in ('single', 'double', 'solo')) then perform nbq_err('invalid', 'fmt'); end if;
   if k = 'play' and (lk is not null or v_fee is not null or nullif(p->>'coach', '') is not null) then perform nbq_err('invalid', 'lesson'); end if;
   if lk is not null and lk not in ('private', 'group') then perform nbq_err('invalid', 'lesson_kind'); end if;
@@ -8924,22 +8922,22 @@ begin
   if b is null then perform nbq_err('invalid', 'body'); end if;
   perform 1 from growth_notes where id = p_note for update;
   if (select count(*) from growth_insights where note_id = p_note) >= 20 then perform nbq_err('limit', 'insights'); end if;
-  insert into growth_insights (note_id, user_id, said_on, body) values (p_note, u, nbq_growth_today(), b);
-  update growth_notes set asked_on = nbq_growth_today() where id = p_note;
+  insert into growth_insights (note_id, user_id, said_on, body) values (p_note, u, mel_today(), b);
+  update growth_notes set asked_on = mel_today() where id = p_note;
   return (select coalesce(jsonb_agg(to_jsonb(i) - 'user_id' - 'note_id' order by i.said_on, i.created_at), '[]') from growth_insights i where i.note_id = p_note);
 end $$;
 -- 回访「下次再说」：只记 asked_on（换设备也不会马上又问）
 create or replace function api_growth_ask_later(p_note uuid) returns date language plpgsql security definer set search_path = public as $$
 declare u uuid := nbq_me();
 begin
-  update growth_notes set asked_on = nbq_growth_today() where id = p_note and user_id = u and kind = 'fix';
+  update growth_notes set asked_on = mel_today() where id = p_note and user_id = u and kind = 'fix';
   if not found then perform nbq_err('not_found', 'note'); end if;
-  return nbq_growth_today();
+  return mel_today();
 end $$;
-revoke execute on function nbq_growth_today(), nbq_growth_tx(jsonb, int, text), nbq_growth_names(jsonb, int, text), nbq_growth_one(uuid), nbq_growth_export(uuid), nbq_growth_wipe(timestamptz),
+revoke execute on function nbq_growth_tx(jsonb, int, text), nbq_growth_names(jsonb, int, text), nbq_growth_one(uuid), nbq_growth_export(uuid), nbq_growth_wipe(timestamptz),
   api_growth_get(), api_growth_save(jsonb), api_growth_del(uuid), api_growth_insight(uuid, text), api_growth_ask_later(uuid) from public, anon, authenticated;
 grant execute on function api_growth_get(), api_growth_save(jsonb), api_growth_del(uuid), api_growth_insight(uuid, text), api_growth_ask_later(uuid) to nbq_user;
-grant execute on function nbq_growth_today(), nbq_growth_tx(jsonb, int, text), nbq_growth_names(jsonb, int, text), nbq_growth_one(uuid), nbq_growth_export(uuid), nbq_growth_wipe(timestamptz),
+grant execute on function nbq_growth_tx(jsonb, int, text), nbq_growth_names(jsonb, int, text), nbq_growth_one(uuid), nbq_growth_export(uuid), nbq_growth_wipe(timestamptz),
   api_growth_get(), api_growth_save(jsonb), api_growth_del(uuid), api_growth_insight(uuid, text), api_growth_ask_later(uuid) to nbq_service;
 
 -- 导出与注销：以下两个函数是 20261121_racket_series 的版本原样，只各加一行（growth）
