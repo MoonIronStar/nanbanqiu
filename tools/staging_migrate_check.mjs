@@ -133,10 +133,50 @@ export function check(sql) {
   return issues.sort((a, b) => a.line - b.line);
 }
 
+// —— 正式库自动执行的「纯新增」口径（#614，12-08 所有者同意）：在上面全部规则之上再收窄；拿不准一律返回问题 = 仍走手动。
+// prior = 这次推送之前的 schema.sql + 全部迁移原文：名字在里面出现过的表 / 函数不算「新的」（替换旧函数、给旧表改权限都不自动）。
+const NAME = '(?:public\\.)?([a-z_][a-z0-9_]*)';
+const SAFE_DEFAULT = /^(null|true|false|-?\d+(\.\d+)?|' *'(::[a-z_]+(\[\])?)?|now\(\)|current_date|gen_random_uuid\(\))$/;
+const splitTop = s => { const out = []; let d = 0, cur = ''; for (const c of s) { if (c === '(') d++; else if (c === ')') d--; if (c === ',' && !d) { out.push(cur); cur = '' } else cur += c } return [...out, cur].map(x => x.trim()) };
+const safeColumn = c => {
+  const m = /^add column if not exists [a-z_][a-z0-9_]* [a-z0-9_ ]+?(\(\d+(, ?\d+)?\))?(\[\])?( not null| null)?( default (.+?))?( not null| null)?$/.exec(c);
+  if (!m || /\b(primary|unique|references|check|constraint|generated|serial|bigserial)\b/.test(c)) return false;
+  return m[6] ? SAFE_DEFAULT.test(m[6]) : !/ not null/.test(c);
+};
+export function additiveIssues(sql, prior = '') {
+  const issues = check(sql); if (issues.length) return issues;
+  const old = lex(prior).toLowerCase(), code = lex(sql, { strings: true, bodies: true }).toLowerCase();
+  const known = (kind, n) => new RegExp(`\\b${kind}\\s+(if\\s+not\\s+exists\\s+)?(public\\.)?${n}\\b`).test(old);
+  const tables = new Set(), funcs = new Set(), definer = new Set(), revoked = new Set();
+  const bad = (why, s) => issues.push({ line: 1, rule: '非纯新增', why: `${why}：${s.slice(0, 60)}` });
+  // 函数头与体分开看：security definer 写在体外，体内容已被抹掉
+  for (const raw of code.split(';')) {
+    const s = raw.trim().replace(/\s+/g, ' '); let m;
+    if (!s || /^(begin|commit|end|start transaction)$/.test(s) || /^comment on /.test(s)) continue;
+    if ((m = new RegExp(`^create table if not exists ${NAME} ?\\(`).exec(s))) { if (known('table', m[1])) bad('表以前就有', s); else tables.add(m[1]); continue }
+    if (/^create index if not exists /.test(s)) continue;
+    if ((m = new RegExp(`^create (or replace )?function ${NAME} ?\\(`).exec(s))) { if (known('function', m[2])) bad('替换或重载已有函数', s); else { funcs.add(m[2]); if (/\bsecurity definer\b/.test(s)) definer.add(m[2]) } continue }
+    if ((m = new RegExp(`^alter table (?:if exists )?${NAME} (.+)$`).exec(s))) {
+      if (m[2] === 'enable row level security' && tables.has(m[1])) continue;
+      if (!splitTop(m[2]).every(safeColumn)) bad('只允许加可空或带常量默认值的列', s); continue }
+    if ((m = new RegExp(`^create policy [a-z0-9_]+ on ${NAME}\\b`).exec(s))) { if (!tables.has(m[1])) bad('给旧表加策略', s); continue }
+    if ((m = new RegExp(`^(grant|revoke) [a-z, ]+ on (table |function )?${NAME}\\b`).exec(s))) {
+      const mine = m[2] === 'function ' ? funcs.has(m[3]) : tables.has(m[3]);
+      if (!mine || / on (table |function )?[^ ]+ ?,/.test(s.replace(/\([^()]*\)/g, ''))) bad('改旧对象的权限', s);
+      else if (m[1] === 'revoke' && /\bfrom\b.*\bpublic\b/.test(s)) revoked.add(m[3]);
+      continue }
+    if (/^insert into (public\.)?schema_migrations ?\( ?version ?\) values ?\( ?' *' ?\)( on conflict( ?\( ?version ?\))? do nothing)?$/.test(s)) continue;
+    bad('不在纯新增清单里', s);
+  }
+  for (const f of definer) if (!revoked.has(f)) bad('security definer 函数没有 revoke … from public', f);
+  return issues;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const files = process.argv.slice(2); let bad = 0;
+  const args = process.argv.slice(2), pf = args.find(a => a.startsWith('--additive=')), files = args.filter(a => a !== pf); let bad = 0;
+  const run = f => { if (!pf) return checkFile(f); const x = checkFile(f); return x.length ? x : additiveIssues(fs.readFileSync(f, 'utf8'), fs.readFileSync(pf.slice(11), 'utf8')) };
   if (!files.length) { console.error('用法：node tools/staging_migrate_check.mjs <迁移文件…>'); process.exit(2) }
-  for (const f of files) for (const x of checkFile(f)) { bad++; console.log(`${path.basename(f)}:${x.line}  ${x.rule} —— ${x.why}`) }
+  for (const f of files) for (const x of run(f)) { bad++; console.log(`${path.basename(f)}:${x.line}  ${x.rule} —— ${x.why}`) }
   console.log(bad ? `staging_migrate_check: ${files.length} 个文件，${bad} 处需要所有者手动执行` : `staging_migrate_check: ${files.length} 个文件，没有问题`);
   process.exit(bad ? 1 : 0);
 }

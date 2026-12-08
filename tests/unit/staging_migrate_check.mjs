@@ -1,7 +1,7 @@
 // 测试库迁移第二道检查（tools/staging_migrate_check.mjs，#95）：每条规则一个「会拦」和一个「不拦」；再用仓库里真实的迁移核对没有误伤
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 import os from 'os';
-import { check, checkFile, stripComments, lex } from '../../tools/staging_migrate_check.mjs';
+import { check, checkFile, stripComments, lex, additiveIssues } from '../../tools/staging_migrate_check.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x) : '')) };
 const DIR = process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const rules = sql => [...new Set(check(sql).map(x => x.rule))];
@@ -100,6 +100,35 @@ passes('触发器的 execute function、grant / revoke execute、search_path = p
 revoke execute on function f() from public, anon; grant select, execute on function f() to nbq_user;
 create or replace function g() returns int language sql set search_path = public, pg_temp as $$ select 1 $$;`);
 passes('字符串里的 JSON 双引号不算标识符', `update users set p = '{"a":true}'::jsonb where p = '{"b":1}'::jsonb;`);
+
+// —— 正式库自动执行的纯新增口径（#614）
+const PRIOR = `create table if not exists users (id uuid); create or replace function old_f() returns int language sql as $$ select 1 $$;`;
+const auto = (n, sql) => T(`自动：${n}`, additiveIssues(sql, PRIOR).length === 0, additiveIssues(sql, PRIOR));
+const manual = (n, sql) => T(`手动：${n}`, additiveIssues(sql, PRIOR).length > 0);
+const REC = `insert into schema_migrations(version) values ('20261209_x') on conflict do nothing;`;
+auto('新表 + RLS + 策略 + 授权 + 索引 + 记录', `create table if not exists t (id uuid primary key, u uuid references users(id));
+alter table t enable row level security; create policy p on t to nbq_user using (true); grant select, insert on t to nbq_service;
+create index if not exists t_u on t (u); ${REC}`);
+auto('旧表加可空列 / 带常量默认值的列', `alter table users add column if not exists a text, add column if not exists b int not null default 0, add column if not exists c timestamptz default now();`);
+auto('新函数（security definer 且收回 public）', `create or replace function new_f() returns int language sql security definer set search_path = public as $$ select 1 $$;
+revoke execute on function new_f() from public; grant execute on function new_f() to nbq_user;`);
+manual('替换旧函数', `create or replace function old_f() returns int language sql as $$ select 2 $$;`);
+manual('security definer 没收回 public', `create function new_f() returns int language sql security definer set search_path = public as $$ select 1 $$;`);
+manual('同名旧表上改权限', `create table if not exists users (id uuid); grant select on users to nbq_user;`);
+manual('给旧表授权', `grant select on users to nbq_user;`);
+manual('一次授权多个对象', `create table if not exists t (id int); grant select on t, users to nbq_user;`);
+manual('给旧表加策略', `create policy p on users to nbq_user using (true);`);
+manual('非空列没有默认值', `alter table users add column if not exists a text not null;`);
+manual('默认值调函数', `alter table users add column if not exists a int default old_f();`);
+manual('加列带约束', `alter table users add column if not exists a uuid references users(id);`);
+manual('加列之外的改动', `alter table users add column if not exists a int, drop column id;`);
+manual('改数据', `update users set id = id;`);
+manual('select 调函数', `select old_f();`);
+manual('do 块', `do $$ begin delete from users; end $$;`);
+manual('触发器', `create trigger tg after insert on users for each row execute function old_f();`);
+manual('唯一索引', `create unique index if not exists u on users (id);`);
+manual('记录语句里夹函数', `insert into schema_migrations(version) values (old_f());`);
+manual('删表', `drop table users;`);
 
 // —— 仓库里的真实迁移：被拦的只能是「角色 / 切换身份 / 权限」类（本来就该所有者手动执行）；断言规则，不写死文件名（#95 复核第 6 条）
 const MIG = path.join(DIR, 'server/migrations'), files = fs.readdirSync(MIG).filter(f => /^2026\d{4}_[a-z0-9_]+\.sql$/.test(f));
