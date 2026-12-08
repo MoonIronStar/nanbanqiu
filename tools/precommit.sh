@@ -16,6 +16,21 @@ if [ ! -f "$(git rev-parse --git-path MERGE_HEAD)" ] && git rev-parse -q --verif
     echo "  重来：git reset --hard HEAD && git merge origin/main，冲突照刚才的解；合并没提交前不要 stash / checkout / switch，看 main 的文件用 git show origin/main:<文件>"; fail=1; }
 fi
 
+# 0b. 解冲突留下标记 / 误伤别处（12-09 逃逸：#1123 用「替换第一个 =======」删冲突，删到了 schema.sql 第 1 行注释横线末尾，
+#     真分隔线留在文件里，CI 数据库测试全红）。①新增行里有冲突标记 → 拦；②合并提交删掉了两个父提交都有的行 → 拦
+#     （正确解冲突只在两边内容里取舍）。确属有意：NBQ_MERGE_OK="原因" git commit …
+cm=$(git -c core.quotePath=false diff --cached -U0 | grep -nE '^\+(<{7}|={7}|>{7})( |$)' | head -3)
+[ -z "$cm" ] || { echo "提交前检查：暂存内容里有冲突标记（<<<<<<< / ======= / >>>>>>>）："; echo "$cm" | sed 's/^/  /'; echo "  解冲突请逐处改（编辑器 / Edit），别用「替换第一个匹配」的脚本"; fail=1; }
+mh=$(git rev-parse -q --verify MERGE_HEAD 2>/dev/null || true)
+if [ -n "$mh" ] && [ -z "${NBQ_MERGE_OK:-}" ]; then
+  both=$(git -c core.quotePath=false diff --cached --name-only HEAD | while IFS= read -r f; do
+    rm1=$(git diff --cached -U0 HEAD -- "$f" | grep -E '^-' | grep -vE '^--- (a/|/dev/null)' | sort -u); [ -n "$rm1" ] || continue
+    rm2=$(git diff --cached -U0 "$mh" -- "$f" | grep -E '^-' | grep -vE '^--- (a/|/dev/null)' | sort -u)
+    hit=$(comm -12 <(printf '%s\n' "$rm1") <(printf '%s\n' "$rm2") | grep -v '^-$' | head -2); [ -z "$hit" ] || printf '%s\n' "$f:" "$hit"; done)
+  [ -z "$both" ] || { echo "提交前检查：合并结果删掉了两边原本都有的行（多半是解冲突时误伤）："; echo "$both" | head -8 | sed 's/^/  /'
+    echo "  核对：git diff --cached HEAD -- <文件> 与 git diff --cached MERGE_HEAD -- <文件>；确属有意：NBQ_MERGE_OK=\"原因\" git commit"; fail=1; }
+fi
+
 # 1. 改了源文件，却有一部分没 add（检查的是工作区，漏 add 会让提交的和检查的不一样）
 un=$(git -c core.quotePath=false diff --name-only -- src tools)
 if [ -n "$un" ]; then
