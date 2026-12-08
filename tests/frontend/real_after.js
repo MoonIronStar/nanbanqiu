@@ -54,7 +54,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     const click = async (attrs) => { await pg.evaluate(a => { const el = document.createElement('button'); Object.entries(a).forEach(([k, v]) => el.setAttribute(k, v)); (typeof DEV !== 'undefined' ? DEV : document.body).appendChild(el); el.click(); el.remove() }, attrs); await pg.settle(700) };
 
     await pg.goto('https://nanbanqiu.app/'); await pg.settle(600);
-    await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.fill('#otp', '123456');
+    await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456');
     await until(() => pg.evaluate(() => !!ME && GAMES.length === 1));
     T(tag('登录后读入少遇到（刷新不丢）'), (await op(OLD)) === 'less' && (await op(HOST)) === 'ok', [await op(OLD), await op(HOST)]);
     T(tag('没有服务器记录的赛后：感受为空'), await pg.evaluate(g => !(AFTER[g + '|' + ME.id] || {}).feel, G1));

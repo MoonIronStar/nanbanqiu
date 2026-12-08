@@ -62,7 +62,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     const toasts = () => pg.evaluate(() => document.querySelector('#toast') && document.querySelector('#toast').textContent);
 
     await pg.goto('https://nanbanqiu.app/'); await pg.settle(600);
-    await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400);
+    await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function');
     // 验证码页状态（登录流程优化）：输入后显示「正在登录…」、输入框锁住且键盘收起；失败显示红字并恢复可输入
     const topSh = await pg.evaluate(() => { const e = document.querySelector('#sheet'); if (!e) return null; const r = e.getBoundingClientRect(); return { top: e.classList.contains('top'), y: Math.round(r.top), h: innerHeight } });
     T(tag('登录弹层贴在屏幕上方（输入框不被键盘顶走，页面不跳）'), topSh === null || (topSh.top && topSh.y >= 0 && topSh.y < topSh.h / 4), topSh);   // 电脑网页端是居中弹窗，没有 #sheet

@@ -33,3 +33,10 @@ description: 做发版、冻结、上线后核对、回滚、改迁移或前台�
 ## 踩过的坑（2026-11-26，证据：#717 / #728 / #732 / #736）
 - 多方对齐只认 Issue 评论（对方 artifact 可能读不到）；PR 描述不写「待所有者」清单，只写 `owner-todo: <id>`（否则 `land_pr` 拦）。
 - 迁移 PR：迁移文件 + `schema.sql` 同段落 + 真库测试，写完故意改坏一处授权确认测试会红；两库先执行再合并。正式库 `apply` 停在 `production-migrate` 审批，审批人现为 SMG562、共同所有者批不了（11-26 实测 `pending_deployments`）：plan 出了就在 Issue @ 所有者，别空等、别轮询（等用 `ci_wait.sh <运行号>`）。方案先写「测不到什么」。
+
+## 复盘 CI 用量与测试流水线（12-06，证据：#870 / #1074 / #1075）
+- **先定目标再量**：仓库公开期间 Actions 标准机器免费，目标是到绿时间 / 误报 / 漏网，分钟只做转私有前的保险（决定：先保持公开、不转 Blacksmith）。
+- **量法**：`node tools/lib/actions_usage.mjs --since=<日> --until=<日>`（7 天约 4 分钟；Mac 没有 `timeout`，别前面加）；按标题拆「草稿空运行」「真跑」，每提交号运行数，红的看失败步骤；别拿整周均值评价当周才生效的改动。
+- **方案与路线**在 `docs/参考_理想测试流水线与小团队工程文化.md`（§六 六步落地）；结论与口径在 `docs/效率工程.md` §九。别重提 P3、按端选测、PR 只跑冒烟、自托管 runner。
+- 读 Issue 走 REST（`gh api repos/<仓库>/issues/<号>`；gh 的 issue 子命令走 GraphQL 会被钩子拦）；主检出脏时用 `git worktree add` 开独立工作区。
+

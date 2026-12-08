@@ -19,7 +19,20 @@ export function drillDays(text, now) {
 }
 export const isMergeMain = msg => /^(合并 origin\/main|Merge (remote-tracking )?branch '?(origin\/)?main(?=['\s]|$)|Merge branch 'main'(?=\s|$))/.test(String(msg).split('\n')[0]); 
 
-export function compute({ runs, pulls, now, days = 7, commits, drillText }) {
+// 影子捕获账（#522 待办 1，12-06）：每个测试 × 红了几次（几个不同运行）× 耗时。只记账不改闸门，攒 4 周数据再定「PR 迭代期选测 / 零捕获慢项降定时」。
+//   数据来自 tests.yml「结果注解」写的注解：failure 注解 title = 测试 id（红）；notice「用时最长」= 每次运行最慢的前 15 项（所以耗时只覆盖「进过前 15」的项）。
+//   annots：[{ run_id, level, title, message }]，由 fetchAnnots 取；离线的 --from 里直接给。
+export function ledger(annots, runsSeen) {
+  const T = {}, get = id => (T[id] ??= { id, red: new Set(), slow: 0, sec: 0, max: 0 });
+  for (const a of annots || []) {
+    if (a.title === '用时最长') for (const m of String(a.message).split('；')[0].split('、')) { const x = /^(.+?) (\d+)s$/.exec(m.trim()); if (x) { const t = get(x[1]); t.slow++; t.sec += +x[2]; t.max = Math.max(t.max, +x[2]) } }
+    else if (a.level === 'failure' && a.title && !['测试没跑起来', '偶发失败（重跑通过）'].includes(a.title)) get(a.title).red.add(a.run_id);
+  }
+  const rows = Object.values(T).map(t => ({ id: t.id, red: t.red.size, slow: t.slow, avg: t.slow ? Math.round(t.sec / t.slow) : 0, max: t.max }));
+  return { runs: runsSeen ?? 0, rows: rows.sort((a, b) => b.red - a.red || b.avg * b.slow - a.avg * a.slow) };
+}
+
+export function compute({ runs, pulls, now, days = 7, commits, drillText, annots, annotRuns }) {
   const t1 = Date.parse(now), t0 = t1 - days * 24 * H, inWin = t => { const x = Date.parse(t); return x >= t0 && x <= t1 };
   runs = runs.filter(r => inWin(r.created_at));
   // 部署频率：推到 main 的不同提交数
@@ -51,7 +64,7 @@ export function compute({ runs, pulls, now, days = 7, commits, drillText }) {
   // 并行 PR：现在开着、非草稿的
   const wipPulls = pulls.filter(p => p.state === 'open' && !p.draft && !/\[bot\]$/.test(p.user?.login ?? '')), wip = wipPulls.map(p => p.number), wipBy = {};
   for (const p of wipPulls) { const a = p.user?.login ?? '?'; wipBy[a] = (wipBy[a] || 0) + 1 }
-  return { days, deploys, merged: merged.length, lead, leadBy, mergeMain, cfr, smokeN: smokePush.length, mttr: median(mttr), total, cancelled, byWf, heavyPr, flaky, wip, wipBy, drill: drillText == null ? null : drillDays(drillText, now) };
+  return { days, deploys, merged: merged.length, lead, leadBy, mergeMain, cfr, smokeN: smokePush.length, mttr: median(mttr), total, cancelled, byWf, heavyPr, flaky, wip, wipBy, drill: drillText == null ? null : drillDays(drillText, now), ledger: annots ? ledger(annots, annotRuns) : null };
 }
 
 const f1 = x => x == null ? '—' : (Math.round(x * 10) / 10).toString();
@@ -90,6 +103,26 @@ ${warn.length ? '### 要处理\n' + warn.map(w => '- ' + w).join('\n') : '### �
 |---|---|---|
 ${rows}
 </details>
+${renderLedger(m.ledger)}`;
+}
+
+// 账本：先列红过的，再列「慢但从没红」的前几项（零捕获慢项 = 候选降到定时跑；现在只记账）
+export function renderLedger(L) {
+  if (!L) return '';
+  const row = r => `| ${r.id} | ${r.red} | ${r.slow || '—'} | ${r.slow ? r.avg + 's' : '—'} | ${r.slow ? r.max + 's' : '—'} |`;
+  const red = L.rows.filter(r => r.red).slice(0, 15), slow = L.rows.filter(r => !r.red && r.slow).sort((a, b) => b.avg * b.slow - a.avg * a.slow).slice(0, 10);
+  const head = '| 测试 | 红的运行数 | 进「最慢前 15」次数 | 平均 | 最长 |\n|---|---|---|---|---|\n';
+  return `
+<details><summary>影子捕获账：测试 × 红次数 × 耗时（统计了 ${L.runs} 次测试运行，只记账不改闸门）</summary>
+
+耗时只覆盖每次运行最慢的 15 项；「红的运行数」= 不同运行里这一项最终失败的次数（重跑通过的偶发不算）。
+
+**红过的**
+${red.length ? head + red.map(row).join('\n') : '- 无'}
+
+**慢但没红过（零捕获慢项候选，攒够 4 周再看）**
+${slow.length ? head + slow.map(row).join('\n') : '- 无'}
+</details>
 `;
 }
 
@@ -105,6 +138,19 @@ async function fetchAll(repo, token, days, now) {
   return { runs, pulls, commits };
 }
 
+// 取测试运行的注解（上限 60 次运行、最新优先，避免 API 调用过多）；取不到的运行跳过，不挡周报
+export async function fetchAnnots(repo, token, runs, now, days, get = gh) {
+  const t0 = Date.parse(now) - days * 24 * H, picks = runs.filter(r => wf(r) === 'tests' && ['success', 'failure'].includes(r.conclusion) && Date.parse(r.created_at) >= t0).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 60), annots = []; let ok = 0;
+  for (const r of picks) {
+    try {
+      const jobs = (await get(`repos/${repo}/actions/runs/${r.id}/jobs?per_page=100`, token)).jobs.filter(j => /^test \(/.test(j.name));
+      for (const j of jobs) for (const a of await get(`repos/${repo}/check-runs/${j.id}/annotations?per_page=100`, token)) annots.push({ run_id: r.id, level: a.annotation_level, title: a.title, message: a.message });
+      ok++;
+    } catch { /* 过期 / 无权限：跳过这次运行 */ }
+  }
+  return { annots, annotRuns: ok };
+}
+
 if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const arg = k => (process.argv.find(a => a.startsWith(`--${k}=`)) || '').split('=').slice(1).join('=');
   const days = Number(arg('days') || 7);
@@ -116,6 +162,7 @@ if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.rea
     if (!token) { console.error('要 GH_TOKEN / GITHUB_TOKEN（或用 --from=<json> 离线跑）'); process.exit(2) }
     const now = new Date().toISOString();
     data = { ...(await fetchAll(REPO, token, days, now)), now };
+    Object.assign(data, await fetchAnnots(REPO, token, data.runs, now, days));
   }
   let drillText = null; try { drillText = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', '演练记录.md'), 'utf8') } catch {}
   if (process.argv.includes('--drill')) {   // 给 handoff_check --brief 用：只在超期时打一行，离线、不要 token

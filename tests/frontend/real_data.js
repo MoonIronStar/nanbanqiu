@@ -58,7 +58,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     // 页面和内存必须一致（11-03 教训）：网页端右上角槽位要和 ME 对得上；手机端没有这个槽位就只看内存
     const uiHdr = () => pg.evaluate(() => { const m = document.querySelector('#meSlot'); return m ? { web: true, me: !!m.querySelector('.me'), login: !!m.querySelector('[data-a="login"]'), ME: !!ME } : { web: false, ME: !!ME } });
     const uiOK = async want => { await pg.settle(300); const h = await uiHdr(); return !h.web || (want ? h.me && !h.login : h.login && !h.me) };
-    const login = async () => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.fill('#otp', '123456'); await pg.until(() => pg.evaluate(() => (typeof ME !== 'undefined' && ME && document.querySelector('#meSlot .av, .av')) || document.querySelector('#npName')), 10000); await pg.settle(300) };   // 等页面真画出头像（或新号资料框）再往下读元素（#304 第5条）
+    const login = async () => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456'); await pg.until(() => pg.evaluate(() => (typeof ME !== 'undefined' && ME && document.querySelector('#meSlot .av, .av')) || document.querySelector('#npName')), 10000); await pg.settle(300) };   // 等页面真画出头像（或新号资料框）再往下读元素（#304 第5条）
 
     // ① 预览站：数据仍是演示
     await pg.goto('https://nanbanqiu-preview.pages.dev/'); await pg.settle(600);

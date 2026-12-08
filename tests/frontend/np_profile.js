@@ -39,7 +39,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     // 登录到「填资料」这一步（新号码）
     const toProfile = async () => { S.registered = false;
       await pg.goto('https://nanbanqiu.app/'); await pg.settle(800); await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.settle(800);
-      await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.fill('#otp', '123456');
+      await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456');
       await pg.waitForSelector('#npName', { timeout: 10000 }); await pg.settle(300) };
     const submit = async (name, last, pick) => {   // pick：点一档水平（null = 不点，用默认）
       await pg.fill('#npName', name); await pg.fill('#npLast', last);

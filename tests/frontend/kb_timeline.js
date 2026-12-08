@@ -51,12 +51,12 @@ async function run(b, opts, tag) {
   T('[noblur] 元素被移除、无 focusout，替身仍能收键盘（vv 回到 844、偏移归零）', gone.h === 844 && gone.top === 0, gone);
   T('[noblur] 替身收键盘本身不派发任何 focusin / focusout', await E(() => window.__fev) === 0);
   await r.ctx.close();
-  {   // 请求 aria 但本构建没有该模式：静默回落 js——浮层必须点明（12-02 13:17 两臂同代码的教训）
-    const q = await openKbPage(b, { kind: 'tab' }, '?dbg&kbmode=aria'); await q.open();
+  {   // 请求本构建没有的模式（aria9；aria/aria1–3 自 K1a-2 #1081 起已存在）：静默回落 js——浮层必须点明（12-02 13:17 两臂同代码的教训）
+    const q = await openKbPage(b, { kind: 'tab' }, '?dbg&kbmode=aria9'); await q.open();
     const l = await q.E(() => [...document.querySelectorAll('pre')].map(x => x.textContent).find(t => t.includes('键盘时间线') || t.includes('请求')).split('\n')[0]);
     const rec = await q.E(() => { document.getElementById('rkQ').focus(); return 1 }); await q.W(2300);
     const rr = await q.E(() => { const x = NBQ_KBTL.log.filter(l => l.ev === 'focusin').pop(); return x && { req: x.req, mode: x.mode } });
-    T('[K2a] ?kbmode=aria 在没有 aria 的构建上：浮层写「请求 aria → 实际 js ⚠回落」，记录头 req=aria / mode=js', /^请求 aria → 实际 js\s+⚠回落/.test(l) && rr && rr.req === 'aria' && rr.mode === 'js', [l, rr]);
+    T('[K2a] ?kbmode=aria9（本构建没有）：浮层写「请求 aria9 → 实际 js ⚠回落」，记录头 req=aria9 / mode=js', /^请求 aria9 → 实际 js\s+⚠回落/.test(l) && rr && rr.req === 'aria9' && rr.mode === 'js', [l, rr]);
     await q.ctx.close();
   }
   // ---- 标签页：先聚焦、再失焦（走 focusout），测收起侧；并记基线 ----
@@ -85,6 +85,17 @@ async function run(b, opts, tag) {
   const st = await E(() => ({ top: visualViewport.offsetTop, h: visualViewport.height, rec: NBQ_KBTL.log.filter(x => x.ev === 'focusout').pop().sum }));
   T('[stick] 收起后 vv.height 回到 844 但 offsetTop 仍 = 18，摘要 endVvTop = 18', st.h === 844 && st.top === 18 && st.rec.endVvTop === 18, st);
   console.log('测量：主屏+stick 失焦', JSON.stringify(st.rec));
+  // ---- [M16] 键盘自己收了：聚焦着、键盘升起过、又收了，没有 focusout（真机第四轮）。浮层要说出来，并带距聚焦毫秒数与此前最近事件；正常失焦收键盘不算 ----
+  let g = await openKbPage(b, { kind: 'tab', barH: 50 }, '?dbg'); await g.open(); await g.E(() => document.getElementById('rkQ').focus()); await g.W(800);
+  await g.E(() => { __iosKb.close() }); await g.W(400);
+  const kg = await g.E(() => { const x = NBQ_KBTL.log.filter(l => l.ev === 'kbgone').pop(), t = [...document.querySelectorAll('pre')].map(e => e.textContent).find(s => s.includes('键盘自己收了')) || ''; return { x: x && { since: x.since, act: x.act, n: x.trail.length, kinds: x.trail.map(y => y.k) }, t } });
+  T('[M16] 键盘自己收了（仍聚焦、无 focusout）：记一条 kbgone，带距聚焦毫秒数、此前最近事件，浮层说出来', kg.x && kg.x.act === 'INPUT#rkQ' && kg.x.since > 0 && kg.x.n >= 2 && kg.x.kinds.includes('focusin') && kg.x.kinds.includes('vvR') && /键盘自己收了：聚焦后\d+ms/.test(kg.t) && /此前：/.test(kg.t), kg);
+  await g.ctx.close();
+  g = await openKbPage(b, { kind: 'tab', barH: 50 }, '?dbg'); await g.open(); await g.E(() => document.getElementById('rkQ').focus()); await g.W(800);
+  await g.E(() => document.activeElement.blur()); await g.W(800);
+  const norm = await g.E(() => NBQ_KBTL.log.filter(l => l.ev === 'kbgone').length);
+  T('[M16] 正常失焦收键盘（有 focusout）不记 kbgone', norm === 0, norm);
+  await g.ctx.close();
   T('页面没有报错', r.errs.length === 0, r.errs);
   await r.ctx.close(); await b.close();
   console.log(`kb_timeline: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

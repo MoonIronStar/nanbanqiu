@@ -218,6 +218,8 @@ add('frontend', 'frontend/paper_consistency', ['node', '-r', PRELOAD, path.join(
 add('frontend', 'frontend/side_scroll', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_scroll.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 场边整页上移 / 卡顿回归
 add('frontend', 'frontend/kb_timeline', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_timeline.js')], { pass: [/kb_timeline: \d+ 通过, 0 失败/], timeout: 180 });   // 键盘逐帧时间线记录器 + iOS 键盘保真替身（Issue #951 P0，只测量）
 add('frontend', 'frontend/kb_native', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_native.js')], { pass: [/kb_native: \d+ 通过, 0 失败/], timeout: 240 });   // ?kbmode=native 实验开关：同替身同流程对照 js（Issue #951 P1）
+add('frontend', 'frontend/kb_aria', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_aria.js')], { pass: [/kb_aria: \d+ 通过, 0 失败/], timeout: 300 });   // ?kbmode=aria1|2|3 借鉴成熟库三步（同步聚焦离屏 / 实测 inset / 滚动锁与再点叫回），H8 替身对照（Issue #951）
+add('frontend', 'frontend/kb_anchor', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_anchor.js')], { pass: [/kb_anchor: \d+ 通过, 0 失败/], timeout: 420 });   // ?kbmode=aria4 键盘收起滚动锚定：三种屏高 × 两种替身 + 通用弹层 + 边界（Issue #951）
 add('frontend', 'frontend/side_notif', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_notif.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 第八批 F2 场边通知 + 埋点
 add('frontend', 'frontend/side_real', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_real.js')], { pass: [/side_real: \d+ 通过, 0 失败/], timeout: 300 });   // #369 PR-B 场边接真后端（真实模式）
 add('frontend', 'frontend/web_side', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/web_side.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 第八批 F3 网页端接入场边
@@ -257,6 +259,7 @@ add('frontend', 'frontend/a2hs_v2', ['node', '-r', PRELOAD, path.join(HERE, 'fro
 add('frontend', 'frontend/a2hs_entries', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs_entries.js')], { pass: [/a2hs_entries: \d+ 通过, 0 失败/], timeout: 300 });   // 添加到桌面引导 v2 第 2 个 PR：所有入口的说法统一
 add('frontend', 'frontend/a2hs_policy', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs_policy.js')], { pass: [/a2hs_policy: \d+ 通过, 0 失败/], timeout: 300 });   // 添加到桌面治理 PR-3：入口统一走决策函数（开关 NBQ_A2HS_POLICY_ON）
 add('frontend', 'frontend/a2hs_ios_ver', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs_ios_ver.js')], { pass: [/a2hs_ios_ver: \d+ 通过, 0 失败/], timeout: 300 });   // 添加到桌面引导 v2：iOS 16.4 以下入口不承诺马上提醒
+add('frontend', 'frontend/sheet_reduced_motion', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/sheet_reduced_motion.js')], { pass: [/sheet_reduced_motion: \d+ 通过, 0 失败/], timeout: 300 });   // 弹层进出动画跟随减少动态效果（#829 第 4 项）
 add('frontend', 'frontend/push_onboarding', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/push_onboarding.js')], { pass: [/push_onboarding: \d+ 通过, 0 失败/], timeout: 300 });
 add('frontend', 'frontend/badge_seen', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/badge_seen.js')], { pass: [/badge_seen: \d+ 通过, 0 失败/], timeout: 300 });
 for (const t of TIMES) for (const P of ['PWA', 'Web']) add('frontend', 'frontend/demos@' + t.slice(5, 16).replace(':', '') + '@' + P, ['node', '-r', PRELOAD, path.join(HERE, 'frontend/smoke.js')],

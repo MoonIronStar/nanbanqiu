@@ -16,6 +16,8 @@
 .device.kbl .sheet{transition:transform .34s cubic-bezier(.2,.85,.25,1),bottom .25s ease,max-height .25s ease}
 .device.kbl .sheet.drag{transition:none}   /* 手指拖动收起时不带过渡（特异性要压过上一条，同原 .sheet.drag） */
 .device.kbn.kbl .sheet.show:not(.top){bottom:var(--kbest);max-height:var(--kbh)}
+/* ?kbmode=aria4：键盘收起时由 0285 手动补偿滚动（Safari 没有 overflow-anchor，Chromium 有；关掉自带的，两边行为一致） */
+.device.kba .sheet{overflow-anchor:none}
 .sheet.dark{background:#0F1512;color:#fff}
 .sheet.dark .grab{background:#3A443E}
 .sheet.dark .pm{color:#9BA79F}
@@ -99,3 +101,9 @@ select.inp{appearance:none;background:#F7F8F7 url("data:image/svg+xml,%3Csvg xml
 .sheet.top .grab{display:none}
 .sheet.top{padding-top:20px;--stop:calc(var(--sb) + var(--wx) + 26px + 5dvh);top:var(--stop);bottom:auto;left:12px;right:12px;border-radius:20px;padding-bottom:18px;max-height:calc(100% - var(--stop) - 14px);transform:translateY(-120%)}
 .sheet.top.show{transform:none}
+/* 「减少动态效果」：弹层不从底部滑上来，改成淡入淡出（Issue 829 第 4 项）；关着时不挡点击 */
+@media (prefers-reduced-motion:reduce){
+.sheet,.sheet.top{transform:none;opacity:0;pointer-events:none;transition:opacity .18s}
+.sheet.show,.sheet.top.show{opacity:1;pointer-events:auto}
+.sbg{transition-duration:.18s}
+}

@@ -1,5 +1,5 @@
 // tools/weekly_metrics.mjs：每周研发指标的计算与告警（11-07）。
-import { compute, render, WIP_LIMIT, isMergeMain, drillDays, DRILL_MAX_DAYS } from '../../tools/weekly_metrics.mjs';
+import { compute, render, ledger, fetchAnnots, WIP_LIMIT, isMergeMain, drillDays, DRILL_MAX_DAYS } from '../../tools/weekly_metrics.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x ? ' ' + JSON.stringify(x) : '')) };
 const now = '2026-11-08T00:00:00Z', at = (h, m = 0) => new Date(Date.parse(now) - h * 3600e3 + m * 60e3).toISOString();
 const run = (o) => ({ path: '.github/workflows/tests.yml', event: 'push', head_branch: 'main', head_sha: 'a', status: 'completed', conclusion: 'success', created_at: at(10), run_started_at: at(10), updated_at: at(10, 10), ...o });
@@ -55,4 +55,20 @@ T('没有问题时写「无」', render(compute({ runs: [], pulls: [], now })).i
   const old = render(compute({ runs: [], pulls: [], now, drillText: '| 01-01 |' })), ok = render(compute({ runs: [], pulls: [], now, drillText: '| 11-01 |' }));
   T('超 60 天 → 周报要处理里点名；60 天内不点', DRILL_MAX_DAYS === 60 && /距上次演练已 311 天/.test(old) && !/距上次演练已/.test(ok) && /距上次演练 \| 7 天/.test(ok), old.slice(-300));
   T('恢复时间中位 > 1 小时 → 告警', /恢复时间中位 2 小时/.test(render(m))); }
+// #522 影子捕获账：红次数按「不同运行」去重、耗时取平均 / 最长、没有注解数据时不渲染
+{ const A = [
+    { run_id: 1, level: 'failure', title: 'e2e/a', message: 'x' }, { run_id: 1, level: 'failure', title: 'e2e/a', message: 'x' }, { run_id: 2, level: 'failure', title: 'e2e/a', message: 'x' },
+    { run_id: 2, level: 'failure', title: '测试没跑起来', message: 'x' }, { run_id: 2, level: 'notice', title: '测试结果', message: '9 项，失败 1 项' },
+    { run_id: 1, level: 'notice', title: '用时最长', message: 'e2e/a 10s、unit/b 4s；合计 100s' }, { run_id: 2, level: 'notice', title: '用时最长', message: 'e2e/a 30s、unit/b 8s；合计 120s' }];
+  const L = ledger(A, 2), a = L.rows.find(r => r.id === 'e2e/a'), b = L.rows.find(r => r.id === 'unit/b');
+  T('同一运行里重复的红只算 1 次；跨运行累加', a.red === 2, a);
+  T('耗时：进前 15 次数、平均、最长', a.slow === 2 && a.avg === 20 && a.max === 30 && b.avg === 6 && b.red === 0, [a, b]);
+  T('「测试没跑起来」不当成测试名；红的排前', !L.rows.some(r => r.id === '测试没跑起来') && L.rows[0].id === 'e2e/a');
+  const md2 = render(compute({ runs: [], pulls: [], now, annots: A, annotRuns: 2 }));
+  T('周报含影子捕获账，红过 / 慢但没红分开列', /影子捕获账/.test(md2) && /统计了 2 次测试运行/.test(md2) && /\*\*慢但没红过/.test(md2) && /\| unit\/b \| 0 \| 2 \| 6s \| 8s \|/.test(md2), md2.slice(-700));
+  T('没传注解 → 不出账（离线 / 取不到不挡周报）', !/影子捕获账/.test(render(compute({ runs: [], pulls: [], now }))));
+  const calls = [], get = async u => { calls.push(u); if (/runs\/9\//.test(u)) throw new Error('403'); if (/\/jobs/.test(u)) return { jobs: [{ id: 5, name: 'test (a)' }, { id: 6, name: 'build' }] }; return [{ annotation_level: 'failure', title: 'k', message: 'm' }] };
+  const rs = [run({ id: 8, created_at: at(2) }), run({ id: 9, created_at: at(1) }), run({ id: 7, conclusion: 'cancelled' })];
+  const got = await fetchAnnots('o/r', 't', rs, now, 7, get);
+  T('取注解：只取 test (…) 任务；失败的运行跳过；取消的不取', got.annots.length === 1 && got.annotRuns === 1 && got.annots[0].run_id === 8 && calls.filter(u => /check-runs/.test(u)).length === 1, [got, calls]); }
 console.log(`\nweekly_metrics: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

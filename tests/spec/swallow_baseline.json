@@ -20,7 +20,7 @@
   "tests/frontend/share_sheet.js": 5,
   "tests/frontend/side.js": 1,
   "tests/frontend/side_notif.js": 1,
-  "tests/frontend/side_real.js": 3,
+  "tests/frontend/side_real.js": 1,
   "tests/frontend/side_scroll.js": 1,
   "tests/frontend/side_transition.js": 1,
   "tests/frontend/side_write.js": 1,
@@ -31,7 +31,6 @@
   "tests/frontend/verify.js": 1,
   "tests/frontend/verify2.js": 1,
   "tests/frontend/web_side.js": 2,
-  "tests/lib/side_net_mock.js": 2,
   "tests/regression/r69.js": 1,
   "tests/visual/shots.js": 1,
   "tests/场边/lib.cjs": 1

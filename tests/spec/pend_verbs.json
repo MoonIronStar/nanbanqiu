@@ -424,7 +424,7 @@
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
-   "ctx": "else{nbqPushShut();NBQ_NET.post(",
+   "ctx": "else{if(!cxOn(tid))nbqPushShut();NBQ_NET.post(",
    "kind": "silent",
    "why": "会话「已读」标记"
   },
