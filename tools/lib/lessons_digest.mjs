@@ -17,12 +17,15 @@ export const dupes = lines => { const k = l => l.replace(/\W+/g, '').slice(0, 24
 export const ruleKeys = line => [...new Set([...(line.match(/#\d{2,4}/g) || []), ...(line.match(/`([\w./-]+\.(?:mjs|sh|js))`/g) || []).map(x => x.replace(/`/g, ''))])];
 export const latestCheck = bodies => [...bodies].reverse().find(b => /^\s*(<!--[\s\S]*?-->\s*)?\**【规则体检】/.test(b || '')) || '';   // 所有者周任务（#216）发的台账体检结论：有效性（命中 + 指标变化）
 export const gateHits = (bodies, min = 2) => { const m = {}; for (const b of bodies) for (const l of String(b || '').split('\n')) { const x = /^NBQ-LEDGER v1 .*\| blocks=(\S+)\s*$/.exec(l); if (x && x[1] !== '-') for (const kv of x[1].split(',')) { const [g, n] = kv.split(':'); if (g && +n) m[g] = (m[g] || 0) + +n } } return Object.entries(m).filter(([, n]) => n >= min).sort((a, b) => b[1] - a[1]) };   // ③b（#410）：台账 #349 里 blocks=闸门:次数，近 N 天同一闸门 ≥2 次 = 升级候选
+// ④（#1116）：交接评论固定一行「成本：本段会话数 N / 留下的编号意见数 M」→ 每个被采纳改动的成本 = ΣN ÷ ΣM（甲 §七）；没填数字的「待填」不计
+export const adoptCost = bodies => { const rows = []; for (const b of bodies) for (const l of String(b || '').split('\n')) { const x = /本段会话数\s*[:：]?\s*(\d+)\s*[\/／]\s*留下的编号意见数\s*[:：]?\s*(\d+)/.exec(l); if (x) rows.push([+x[1], +x[2]]) } const s = rows.reduce((a, [n]) => a + n, 0), m = rows.reduce((a, [, k]) => a + k, 0); return { rows, sessions: s, kept: m, cost: m ? +(s / m).toFixed(2) : null } };
 export const stale = (age, hits, days = 30) => age > days && hits === 0;
 if (process.argv[1] && process.argv[1].endsWith('lessons_digest.mjs')) {
   const bodies = got('Issue / PR 评论', fetchBodies('issues/comments', ['-f', `since=${since}`]));
   const p = pitfalls(bodies); console.log(`## ① 近 ${days} 天评论里的踩坑 / 教训（扫了 ${bodies.length} 条评论，命中 ${p.length} 条，重复 ${dupes(p).length} 组 = 该升级成自动检查）`); p.slice(-40).forEach(l => console.log('- ' + l));
   const led = got('台账 #349', fetchBodies('issues/349/comments', ['-f', `since=${since}`]));
   const gh = gateHits(led); console.log(`## ③b 闸门命中（台账 #349，近 ${days} 天同一闸门 ≥2 次 = 升级候选：在 #216 开一条「一句话问话 + 建议的机器检查」，走 24 小时无异议机制；${gh.length} 个）`); gh.forEach(([g, n]) => console.log(`- ${g}：${n} 次`));
+  const ac = adoptCost(bodies); console.log(`## ④ 每个被采纳改动的成本（交接「成本」行 ${ac.rows.length} 条：会话 ${ac.sessions} ÷ 留下的编号意见 ${ac.kept} = ${ac.cost ?? '—（无采纳）'}；与上周比，降 = 流程在变好）`);
   console.log('## ② 近期改动过的经验文档'); console.log(sh('git', ['log', `--since=${since}`, '--oneline', '--', '逃逸缺陷.md', '.claude/skills', '开发规矩.md']).split('\n').slice(0, 15).join('\n') || '（无）');
   console.log('## ③ 规则体检（老 >30 天且近 30 天没被用到 = 候选删除；净增行数必须 ≤ 0）');
   const chk = latestCheck(got('#216', fetchBodies('issues/216/comments'))); console.log(chk ? '- 台账体检（#216 最近一条，有效性）：\n' + chk.split('\n').slice(0, 8).map(x => '  ' + x.slice(0, 160)).join('\n') + '\n  → 删除候选取并集（本表时效 ∪ 体检无效/过时）；任一侧反对 = 保留一周' : '- 台账体检：#216 上还没有「【规则体检】」，只用时效一侧');
