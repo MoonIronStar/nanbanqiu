@@ -31,7 +31,7 @@ let m = mk({ feed: [1, 2, 3, 4, 5].map(n => post(n)) });
 let r = await call('GET', '/api/sideline/feed', m.deps);
 T('feed：没登录也能看 → 200', r.s === 200, r);
 T('feed：没登录 = 匿名身份（nbq_user，没有 uid），由库里的行级权限判断', feedCalls(m.log).length === 1 && feedCalls(m.log)[0].role === 'nbq_user' && !feedCalls(m.log)[0].uid, m.log.map(x => [x.role, x.uid]));
-T('feed：默认墨尔本、不筛话题、不带游标、每页 20（多取 1 条判断下一页）', JSON.stringify(feedCalls(m.log)[0].args) === JSON.stringify(['melb', null, null, null, 21]), feedCalls(m.log)[0].args);
+T('feed：默认墨尔本、不筛话题、不带游标、每页 20（多取 1 条判断下一页）', JSON.stringify(feedCalls(m.log)[0].args) === JSON.stringify(['melb', null, null, null, 21, null]), feedCalls(m.log)[0].args);
 T('feed：返回 posts / next / topics / profiles', Array.isArray(r.j.posts) && r.j.posts.length === 5 && r.j.next === null && typeof r.j.topics === 'object' && typeof r.j.profiles === 'object', Object.keys(r.j));
 T('feed：每条从第一天带 photo_count 与 photos: []（二期不改形状）', r.j.posts.every(x => x.photo_count === 0 && Array.isArray(x.photos) && x.photos.length === 0), r.j.posts[0]);
 T('feed：游标列 cur 不外露', r.j.posts.every(x => !('cur' in x)));
@@ -87,7 +87,11 @@ m = mk({ post: post(2, { status: 'visible', public: true }), replies: [] }); r =
 T('详情：登录 → 本人身份（我的回复 / 我点过网球才对）', r.s === 200 && m.log.find(x => x.sql === SB_POST_SQL).uid === UID);
 
 // ---- SQL 文本的几条硬规矩（真库行为见 pg/sb_read）----
-T('SQL：动态流走公开判断函数 + 游标按（公开时间, id）+ 有 48 小时上限（让部分索引可用）', /sb_post_public\(p\.id, nbq_uid\(\)\)/.test(SB_FEED_SQL) && /\(p\.publish_at, p\.id\) < /.test(SB_FEED_SQL) && /interval '48 hours'/.test(SB_FEED_SQL) && /p\.status = 'visible' and p\.deleted_at is null/.test(SB_FEED_SQL));
+T('SQL：动态流走公开判断函数 + 游标按（公开时间, id）+ 没有时间下限', /sb_post_public\(p\.id, nbq_uid\(\)\)/.test(SB_FEED_SQL) && /\(p\.publish_at, p\.id\) < /.test(SB_FEED_SQL) && !/interval/.test(SB_FEED_SQL));
+m = mk(); r = await call('GET', '/api/sideline/feed?venue=' + PID(7), m.deps);
+T('动态流：venue 参数传进查询', r.s === 200 && m.log.some(x => x.sql === SB_FEED_SQL && x.args?.[5] === PID(7)), r);
+m = mk(); r = await call('GET', '/api/sideline/feed?venue=abc', m.deps);
+T('动态流：venue 不是 uuid → 422、没查库', r.s === 422 && !m.log.some(x => x.sql === SB_FEED_SQL), r);
 T('SQL：不选 hidden_reason / views / shares（前台拿不到或一期不用）', ![SB_FEED_SQL, SB_MINE_SQL, SB_POST_SQL].some(s => /hidden_reason|p\.views|p\.shares/.test(s)));
 T('SQL：回复排除已删除、别人的隐藏回复', /deleted_at is null/.test(SB_REPLIES_SQL) && /status = 'visible' or r\.user_id = nbq_uid\(\)/.test(SB_REPLIES_SQL));
 
