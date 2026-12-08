@@ -495,6 +495,11 @@ const ROUTES = {
   'POST /api/growth/ask-later': (req, d, p) => act(req, d, p, async (q, b) => {
     if (!UUID.test(str(b.note_id) || '')) throw bad();
     return { asked_on: (await one(q, 'select api_growth_ask_later($1)::text as v', [b.note_id])).v } }),
+  // P1a-2：六项自评（当天一行、重复提交覆盖，靠主键不靠幂等头）；「先不写」重复点不报错。校验都在库里
+  'POST /api/growth/assess': (req, d, p) => act(req, d, p, async (q, b) => ({ assess: (await one(q, 'select api_growth_assess($1::jsonb) as v', [JSON.stringify(b)])).v })),
+  'POST /api/growth/skip': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (!UUID.test(str(b.game_id) || '')) throw bad();
+    await q('select api_growth_skip($1)', [b.game_id]); return { ok: true } }),
   // 我的 UTR（#101）：正式 / 自评；写入只走 api_set_utr（校验、频率、历史都在库里），PATCH /api/me 不再放行 utr
   'GET /api/me/utr': (req, d, p) => act(req, d, p, async q => ({ utr: (await one(q, 'select api_my_utr() as v')).v }), { body: false }),
   'PUT /api/me/utr': (req, d, p) => act(req, d, p, async (q, b) => {

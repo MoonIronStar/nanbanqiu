@@ -30,5 +30,10 @@ node tools/proto/proto.mjs test 场景.mjs docs/prototypes/网球日志_v67_合�
   `align: [['.hi', '#top .yr'], …]` 每组顶部 ±1px ｜ `oneSolid: true|选择器` 看得见的实心按钮最多一个 ｜ `contrast: true|4.5` 文字对比度（大字按 3）｜ `tap: true|选择器`、`tapMin: 44` 点击区 ｜ `noDigit: '.hi small'` ｜ `dupClass: true` 同条件下重复的选择器 ｜ `rawColor: true` `--变量` 以外的颜色字面量。后两条只查一次；同一条问题只报第一次出现。被遮罩 / 关着的弹层盖住的元素不算；有背景图 / 渐变的底色算不准，跳过对比度。
 - `diff` 两页各开一个上下文同步走，`reducedMotion: reduce`；悬停、按下态比不到，要看图。
 
+## 设计令牌（#1116 第 4 条）
+- `p.tokens()`：把 `docs/design/前端风格.md` §1 令牌表（手机版列）注入成 `<style id="nbq-tokens">@layer tokens{:root{…}}</style>`，放在第一段 `<style>` 前。原型自己的同名变量照样生效（画面不变）；新样式直接写 `var(--g)`，进正式代码零换算。会列出原型自定、与令牌不同的同名变量（风格漂移）。重复调用只换内容。
+- `p.save()` 比上一版新增的裸色值（`--变量` 和 `var()` 兜底以外的颜色字面量，正则同 `props.rawColor`）只警告不拦。`python3 tools/proto/derive.py colors 页.html` 看全页存量。
+- 2026-12-09 实测：v68 → v69（`bump + tokens + save`）新增裸色值 0 条，`diff` 375 宽 56 个状态 0 处不同；v68 存量 41 处 / 31 种；故意加 `#123456` 和 `rgba()` 各一处 → 警告 2 条，`var(--x,#fff)` 不误报。漂移：`--dim` 原型 `#8C948F` ≠ 令牌 `#7F8882`。
+
 ## 验证记录
 2026-12-08 在 v66 上实跑：`derive.py` 合并样式 40016 → 33441 字符、删失效选择器 33 个；`diff` 与 `test` 结果见 PR 描述。

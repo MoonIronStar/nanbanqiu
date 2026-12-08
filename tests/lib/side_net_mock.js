@@ -64,7 +64,12 @@ async function install(pg, o) {
       if (p === '/api/profiles') return J(r, 200, { profiles: {} });
       if (p === '/api/sideline/config') { const v = +u.searchParams.get('v') || 0; S.cfgGets = (S.cfgGets || 0) + 1; if (v >= S.cfgV) return J(r, 200, { version: S.cfgV, same: true }); return J(r, 200, { version: S.cfgV, published_at: iso(60), config: S.cfg }) }
       if (p === '/api/sideline/feed') { S.feedGets++; if (S.feedDown) return r.abort(); if (S.onFeed) S.onFeed(S);   // 测试钩子：每次读 feed 时可往 S.posts 塞「别人的新动态」（代替旧的 INCOMING 推送模拟）
-      if (S.pendingNew) { S.posts = [S.pendingNew, ...S.posts]; S.pendingNew = null } return J(r, 200, feedOut()) }
+      if (S.pendingNew) { S.posts = [S.pendingNew, ...S.posts]; S.pendingNew = null }
+      if (!S.pageSize) return J(r, 200, feedOut());
+      // 翻页（只在设了 S.pageSize 时）：游标 = 上一页最后一条的 id；支持 topic / venue 筛选，同真接口
+      const q = u.searchParams, all = S.posts.filter(x => (!q.get('topic') || x.topic_id === q.get('topic')) && (!q.get('venue') || x.venue_id === q.get('venue'))), from = q.get('before') ? all.findIndex(x => x.id === q.get('before')) + 1 : 0, page = all.slice(from, from + S.pageSize);
+      (S.feedQ ||= []).push(u.search); if (S.failMore && q.get('before')) return J(r, 500, { error: 'server' });
+      return J(r, 200, { ...feedOut(), posts: page, next: from + S.pageSize < all.length ? page[page.length - 1].id : null }) }
       if (p === '/api/sideline/mine') { S.log.push('GET /api/sideline/mine'); return J(r, 200, { posts: S.mine || [], next: null, topics: feedOut().topics, profiles: prof }) }
       const mm = p.match(/^\/api\/sideline\/posts\/([0-9a-f-]{36})$/);
       if (mm) { S.detailGets++; const x = S.posts.find(q => q.id === mm[1]) || (S.extra || []).find(q => q.id === mm[1]); if (!x) return J(r, 404, { error: 'not_found' }); const px = S.freshPh ? { ...x, photos: (x.photos || []).map(q => Object.fromEntries(Object.entries(q).map(([k, v]) => [k, typeof v === 'string' ? v.replace('x=old', 'x=new') : v]))) } : x; return J(r, 200, { post: { ...px, status: 'visible', public: !x.old }, replies: S.replies[x.id] || [], topics: feedOut().topics, profiles: prof }) }
