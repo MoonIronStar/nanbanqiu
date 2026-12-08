@@ -28,6 +28,21 @@ export function pollingBlock(cmd) {
   if (/\b(while|until)\b[\s\S]*\b(sleep|gh|curl)\b[\s\S]*\bdone\b/.test(cmd) || /\bsleep\s+\d+[\s\S]*\bgh\s+(api|run)\b/.test(cmd) || /\bgh\s+(api|run)\b[\s\S]*\bsleep\s+\d+/.test(cmd)) return '别手写轮询循环：等 CI 用 `bash tools/ci_wait.sh [提交号|PR号]`；有 PR 订阅就推完结束本轮，事件会唤醒你。';
   return null;
 }
+// ①f gh 直调有现成脚本的高频项 → 只提示不拦（12-09，#1103 第 2 项；本机 7 天 Bash 7024 次里一段命令以 gh 开头的 1821 次，读 PR 详情 312 次、其中不带 --jq 整份 JSON 110 次，读 CI 运行约 170 次）
+//   写操作（-X / -f / -F / --input）、取 PR 文件列表 / 评论 / 正文、看失败日志（--log）放行；同一会话同一种只提示一次（见 preDecision）
+export function ghDirectNote(cmd) {
+  if (typeof cmd !== 'string' || process.env.NBQ_GHDIRECT === '0') return null;
+  for (const seg of cmd.split(/\n|;|&&|\|\|/)) {
+    const m = /^\s*(?:\w+=\S*\s+)*gh\s+(api|run)\s+(.*)$/.exec(seg); if (!m) continue;
+    const a = m[2], q = /(?:--jq|-q)[\s=]+(?:(['"])(.*?)\1|(\S+))/.exec(a), jq = q ? q[2] ?? q[3] : undefined;
+    if (/(^|\s)(-X|--method|-f|-F|--field|--raw-field|--input)(\s|=|$)/.test(a)) continue;
+    if (m[1] === 'run') { if (/^(list|view|watch)\b/.test(a) && !/--log/.test(a)) return { k: 'ci', r: '`gh run list/view/watch` 查 CI → 用 `bash tools/ci_wait.sh [提交号|PR号]`（一次等到出结果，只打印结论和失败项）；看失败日志 `gh run view <id> --log-failed` 不提示。' }; continue }
+    if (/\/actions\/(runs|workflows\/[^/\s'"]+\/runs)\b(?!\/\S*\/(logs|jobs\/\S*\/logs))/.test(a) && !/\/(jobs|timing|artifacts)\b/.test(a)) return { k: 'ci', r: '直接读 `actions/runs` 查 CI 状态 → 用 `bash tools/ci_wait.sh [提交号|PR号]`；核上线用 `bash tools/gate.sh <提交号>`。做 CI 统计 / 复盘（jobs、耗时）不用管这条。' };
+    if (/\/pulls\/(\d+|\$\{?\w+\}?)(['"\s?]|$)/.test(a) && (jq === undefined || /^[\s\[\]().,"|@\w\\=:${}-]*$/.test(jq) && !/\b(body|title|labels|user|requested_reviewers|base)\b/.test(jq) && /\b(state|merged|draft|head|mergeable\w*|merge_commit_sha)\b/.test(jq)))
+      return { k: 'pr', r: jq === undefined ? '`gh api …/pulls/<号>` 不带 --jq 会整份 PR JSON（约 20KB）进上下文，之后每轮重读。查状态用 `bash tools/pr_state.sh <PR号> status`（分支 / 头提交 / 草稿 / 是否合并 / 落后 main）；要别的字段加 `--jq`。' : '查 PR 状态 / 是否合并 / 头提交 → `bash tools/pr_state.sh <PR号> status` 一行全给；合不合得了用 `bash tools/pr_merge.sh --check <PR号>`。' };
+  }
+  return null;
+}
 // ①d 对「没有 --help 的脚本」传 --help / -h = 脚本会被真跑（11-29：actions_usage.mjs --help 真跑了 5 分钟全量报表）→ 先拒绝，叫去读文件头注释；脚本自己处理 --help 的放行
 export function noHelpBlock(cmd, root = process.cwd()) {
   if (typeof cmd !== 'string') return null;
@@ -67,14 +82,21 @@ export function bigReadBlock(tool, inp, size) {
   if (inp.limit || inp.offset || /\.pdf$/i.test(inp.file_path || '') || !(size > BIGREAD())) return null;
   return `${path.basename(inp.file_path)} 有 ${Math.round(size / 1024)}KB：别整读。先 grep 定位，再用 offset / limit 读相关几十行。`;
 }
+const once = (input, kind) => {   // 已提示过 → true；否则记下并返回 false（标记文件，出错当没提示过）
+  const sid = String(input.session_id || path.basename(input.transcript_path || 'x')).replace(/[^\w-]/g, '').slice(0, 64) || 'x', m = path.join(GDIR(), `nbq-guard-${sid}-${kind}`);
+  if (fs.existsSync(m)) return true; try { fs.writeFileSync(m, '1') } catch { } return false;
+};
 export function preDecision(input) {
   const tool = input.tool_name, inp = input.tool_input || {};
-  if (tool === 'Bash') { const r = pollingBlock(inp.command); if (r) return deny('poll', r); const root = process.env.CLAUDE_PROJECT_DIR || process.cwd(), h = noHelpBlock(inp.command, root) || prBodyBlock(inp.command, root); return h ? deny('poll', h) : null }
+  if (tool === 'Bash') {
+    const r = pollingBlock(inp.command); if (r) return deny('poll', r); const root = process.env.CLAUDE_PROJECT_DIR || process.cwd(), h = noHelpBlock(inp.command, root) || prBodyBlock(inp.command, root); if (h) return deny('poll', h);
+    const g = ghDirectNote(inp.command); if (!g || once(input, 'gh-' + g.k)) return null;   // 影子：只提示不拦（additionalContext），同会话同种一次
+    return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `[nbq:ghdirect] ${g.r}（只提示；NBQ_GHDIRECT=0 可关）` } };
+  }
   if (tool === 'Read') { let size = 0; try { size = fs.statSync(inp.file_path).size } catch { } const r = bigReadBlock(tool, inp, size); return r ? deny('bigread', r) : null }
   if (WAKE.test(String(tool))) {   // 只拦第一次（协作者 #346 的设计：用户明确要就再调一次放行，不会死锁）；命中数进台账，由周体检判这样够不够
     const r = wakeBlock(tool, input.transcript_path ? ctxNowOf(input.transcript_path) : 0); if (!r) return null;
-    const sid = String(input.session_id || path.basename(input.transcript_path || 'x')).replace(/[^\w-]/g, '').slice(0, 64) || 'x', m = path.join(GDIR(), `nbq-guard-${sid}-wake`);
-    if (fs.existsSync(m)) return null; try { fs.writeFileSync(m, '1') } catch { }
+    if (once(input, 'wake')) return null;
     return deny('wake', r + '（只拦这一次：用户明确要订阅 / 唤醒，再调一次即放行）');
   }
   return null;
@@ -108,7 +130,7 @@ export function stopReason(input, { dir = os.tmpdir() } = {}) {
 }
 
 // ④ 机器台账（11-17）：每个会话一行纯数字（无对话内容）写进 Issue #349，所有者与协作者两侧同一份代码；每周一定时任务读它，判每条闸门「有没有效 / 过没过时」。NBQ_LEDGER=0 不上报。
-export const LEDGER_ISSUE = 349, HIT_KINDS = ['long', 'edits', 'poll', 'wake', 'bigread', 'ask', 'newtask'];
+export const LEDGER_ISSUE = 349, HIT_KINDS = ['long', 'edits', 'poll', 'wake', 'bigread', 'ask', 'newtask', 'ghdirect'];
 // 11-29（#879）改口径：以前全文匹配标签，读源码 / 文档、记录里的副本也计数（虚高，此日之前的 hits= / blocks= 不可比）。现在只认三处：
 //   钩子拒绝 = is_error 的工具结果以拒绝信息开头；Stop 提醒 = isMeta 的「Stop hook …」消息里「· [nbq:种类]」行；
 //   脚本闸门 = Bash 输出里以脚本实际打印格式出现的行（新增闸门照这个格式写，单测按脚本里的闸门名核对）
@@ -121,7 +143,8 @@ export function gateHitsOf(jsonl) {
     if (!l.includes('"tool_use"') && !l.includes('[nbq:')) continue; let o; try { o = JSON.parse(l) } catch { continue }
     const c = o.message?.content;
     if (o.type === 'assistant' && Array.isArray(c)) for (const x of c) if (x?.type === 'tool_use' && x.name === 'Bash') bash.add(x.id);
-    if (o.type === 'attachment' && o.attachment?.type === 'hook_additional_context' && o.attachment.hookEvent === 'UserPromptSubmit' && /^\[nbq:newtask\]/m.test(textOf(o.attachment.content))) add(hits, 'newtask');   // 12-08 UserPromptSubmit 注入
+    if (o.type === 'attachment' && o.attachment?.type === 'hook_additional_context') { const t = textOf(o.attachment.content), e = o.attachment.hookEvent;   // 钩子注入的提示（12-08 newtask、12-09 ghdirect）
+      if (e === 'UserPromptSubmit' && /^\[nbq:newtask\]/m.test(t)) add(hits, 'newtask'); else if (e === 'PreToolUse' && /^\[nbq:ghdirect\]/m.test(t)) add(hits, 'ghdirect') }
     if (o.type !== 'user') continue;
     if (o.isMeta && /^Stop hook (feedback|blocking error)/.test(textOf(c))) for (const [, k] of textOf(c).matchAll(STOPPED)) add(hits, k);
     if (Array.isArray(c)) for (const x of c) {
