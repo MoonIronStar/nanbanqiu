@@ -87,7 +87,7 @@ m = mk({ post: post(2, { status: 'visible', public: true }), replies: [] }); r =
 T('详情：登录 → 本人身份（我的回复 / 我点过网球才对）', r.s === 200 && m.log.find(x => x.sql === SB_POST_SQL).uid === UID);
 
 // ---- SQL 文本的几条硬规矩（真库行为见 pg/sb_read）----
-T('SQL：动态流走公开判断函数 + 游标按（公开时间, id）+ 没有时间下限', /sb_post_public\(p\.id, nbq_uid\(\)\)/.test(SB_FEED_SQL) && /\(p\.publish_at, p\.id\) < /.test(SB_FEED_SQL) && !/interval/.test(SB_FEED_SQL));
+T('SQL：动态流走公开判断函数 + 游标按（公开时间, id）+ 时间下限只挡非长期帖', /sb_post_public\(p\.id, nbq_uid\(\)\)/.test(SB_FEED_SQL) && /\(p\.publish_at, p\.id\) < /.test(SB_FEED_SQL) && /\(p\.forever or p\.publish_at > now\(\) - interval '48 hours'\)/.test(SB_FEED_SQL));
 m = mk(); r = await call('GET', '/api/sideline/feed?venue=' + PID(7), m.deps);
 T('动态流：venue 参数传进查询', r.s === 200 && m.log.some(x => x.sql === SB_FEED_SQL && x.args?.[5] === PID(7)), r);
 m = mk(); r = await call('GET', '/api/sideline/feed?venue=abc', m.deps);
