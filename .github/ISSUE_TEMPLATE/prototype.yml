@@ -1,0 +1,44 @@
+name: 整页原型（先定问题）
+description: 做 / 重做一整页原型前必用：四句定问题 + 预算 + 要学的原则 + 数据核对，认下之前不出可交互版本
+title: '原型：'
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **为什么**：手帐 v1–v68 里约 45 版是「用图形试错问题」（`docs/前端开发与多版本迭代最佳实践.md` 乙 §二 第 1 条）。下面四栏决策者认下之前，只出静态对比图，不出可交互版本；改定位要回到这里改并重新认。流程见技能 `页面原型迭代.md`。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 四句定问题
+      description: 每句一行，写具体人和时刻，不写形容词
+      value: |
+        给谁：
+        什么时候打开：
+        这页第一动作：
+        唯一主角：
+    validations: { required: true }
+  - type: textarea
+    id: budget
+    attributes:
+      label: 预算
+      description: 超了先停下回到四句，不继续出版
+      value: |
+        最多几版：
+        最多几个会话：
+    validations: { required: true }
+  - type: textarea
+    id: learn
+    attributes:
+      label: 要学的原则或结构
+      description: 「借鉴 / 杂志风 / 一流设计」先拆成可认的原则或结构点，不按字面换皮；默认答案是做减法。也写「已否」里不再提的方向
+    validations: { required: true }
+  - type: textarea
+    id: data
+    attributes:
+      label: 数据核对
+      description: 画面上每个数据 → 表 / 字段在不在（对 ADR 和表结构）；没有字段的写进「不做」，新概念先在本 Issue 问
+      value: |
+        | 画面上的数据 | 表.字段 | 在不在 |
+        |---|---|---|
+        |  |  |  |
+    validations: { required: true }
