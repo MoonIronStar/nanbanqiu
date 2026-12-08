@@ -2,10 +2,6 @@
  "_说明": "吞超时静态守卫基线（#997）：每个测试文件里超时被丢掉的等待处数，只许减。规则见 tests/unit/swallow_guard.mjs；当前数字：node tests/unit/swallow_guard.mjs --list。历史点位不等于有错（不少紧接着就断言了）。",
  "files": {
   "tests/e2e/sb_publish.mjs": 1,
-  "tests/frontend/handoff.js": 7,
-  "tests/frontend/launch_ux.js": 4,
-  "tests/frontend/push_open_late.js": 4,
-  "tests/frontend/share_link_late.js": 11,
   "tests/frontend/share_sheet.js": 5,
   "tests/frontend/side.js": 1,
   "tests/frontend/side_notif.js": 1,
