@@ -12,7 +12,7 @@ const sbBars=(rows,lw=150)=>{const mx=Math.max(...rows.map(r=>r[1]),1);return `<
 /* ---------- 页面：场边数据 ---------- */
 function pageSb(){const k=sbK(),days=S.range===1?24:Math.min(S.range,90),lab=S.range===1?Array.from({length:24},(_,i)=>i+':00'):Array.from({length:days},(_,i)=>{const d=new Date(2026,9,26-days+1+i);return (d.getMonth()+1)+'/'+d.getDate()});
   const pf=S.plat==='pwa'?.71:S.plat==='web'?.29:1;
-  const kp=[['发布',Math.round(1860*k*pf),.12,'这段时间发出的条数（含 24 小时后已存进相册的）'],['发布的人',Math.round(1140*k*pf),.09,'至少发过一条的人，去重'],['看过场边的人',Math.round(15200*k*pf),.05,'打开过场边这一页的人，去重（含未登录）'],['发布率',.075,.06,'发布的人 ÷ 看过场边的人'],['网球 + 回复',Math.round(16800*k*pf),.14,'点的网球数 + 回复数'],['带照片的',.58,.03,'带照片的发布 ÷ 全部发布']];
+  const kp=[['发布',Math.round(1860*k*pf),.12,'这段时间发出的条数（含只剩作者自己可见的）'],['发布的人',Math.round(1140*k*pf),.09,'至少发过一条的人，去重'],['看过场边的人',Math.round(15200*k*pf),.05,'打开过场边这一页的人，去重（含未登录）'],['发布率',.075,.06,'发布的人 ÷ 看过场边的人'],['网球 + 回复',Math.round(16800*k*pf),.14,'点的网球数 + 回复数'],['带照片的',.58,.03,'带照片的发布 ÷ 全部发布']];
   const kpH=kp.map((x,i)=>`<div class="card kpi"><div class="l">${x[0]} <span class="hp" data-tv="口径" data-tl="${esc(x[3])}">?</span></div><div class="v num">${x[1]<1?pct(x[1]):fmt(x[1])}</div><div class="d ${x[2]>=0?'up':'dn'}">${x[2]>=0?'▲':'▼'} ${pct(Math.abs(x[2]))} 较上一周期</div>${spark(sbSeries(14,40+i*7,6,x[2]))}</div>`).join('');
   const tv=sbSeries(lab.length,S.range===1?78:265,S.range===1?40:35,.15).map(v=>v*pf*(SB.tr==='views'?8:SB.tr==='balls'?9:1));
   const ts=[...SB_TS].sort((a,b)=>SB.topicSort==='grow'?b.grow-a.grow:SB.topicSort==='people'?b.people-a.people:SB.topicSort==='balls'?b.balls-a.balls:b.posts-a.posts).slice(0,8);
@@ -51,7 +51,7 @@ function pageSb(){const k=sbK(),days=S.range===1?24:Math.min(S.range,90),lab=S.r
     <div class="sbhm"><span></span>${Array.from({length:24},(_,h)=>`<span>${h%3===0?h:''}</span>`).join('')}${hm.map((r,d)=>`<span>${'一二三四五六日'[d]}</span>${r.map(v=>`<i style="opacity:${(.08+v/hmx*.92).toFixed(2)}" title="周${'一二三四五六日'[d]} · ${fmt(v*40*k)} 条"></i>`).join('')}`).join('')}</div>
     <p class="cap">晚上 6–9 点和周末上午最多；底栏的时段问题就是按这个分的，可以在「引导文案」里调时间。</p></div>
    <div class="card"><div class="ch"><b>发的时候大家怎么选</b></div>
-    ${sbBars([['带话题',.71,'71%'],['选了球场',.63,'63%'],['带照片',.58,'58%'],['2 小时后再公开',.17,'17%'],['关闭回复',.06,'6%'],['24 小时后留给自己',.34,'34%']],150)}
+    ${sbBars([['带话题',.71,'71%'],['选了球场',.63,'63%'],['带照片',.58,'58%'],['2 小时后再公开',.17,'17%'],['关闭回复',.06,'6%']],150)}
     <div class="ch" style="margin-top:18px"><b>不想看到的</b><small>越低越好</small></div>
     ${sbBars([['不感兴趣',212,'212'],['· 少看这一类',96,'96'],['· 少看这个人',41,'41'],['· 离我太远',58,'58'],['屏蔽',19,'19'],['举报',7,'7'],['自己撤回 / 删除',64,'64']].map(r=>[r[0],r[1]*k,r[2]==String(r[1])?fmt(r[1]*k):r[2]]),150)}
     <p class="cap">举报会进入「待审核」。不感兴趣的原因只用来调排序，不会通知对方。</p></div>
