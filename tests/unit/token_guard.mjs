@@ -96,11 +96,16 @@ const LG = n => `NBQ-LEDGER v1 | a | 2026-11-19 | human=3 notif=1 | readPerHuman
 T('③b 闸门命中：跨会话累加，同一闸门 ≥2 次才进升级候选；「-」与单次不进', JSON.stringify(L.gateHits([LG('pr_say_review:1,pre_push:1'), LG('pr_say_review:2'), LG('-'), 'x'])) === '[["pr_say_review",3]]' && L.gateHits([LG('a:1')]).length === 0);
 T('经验收集：只抓踩坑 / 教训行并去标记；重复的识别出来', (p => p.length === 2 && !/\*/.test(p[0]) && L.dupes([...p, p[0]]).length === 1)(L.pitfalls(['**踩过的坑**：A 别重踩\n无关行', '第二次出现 B'])));
 T('规则体检：取 #号 / 脚本名为证据；老且没用到才算候选删除；取 #216 最近一条【规则体检】', JSON.stringify(L.ruleKeys('1. 见 #333 与 `ci_wait.sh`')) === JSON.stringify(['#333', 'ci_wait.sh']) && L.stale(40, 0) && !L.stale(40, 1) && !L.stale(10, 0) && L.latestCheck(['x', '【规则体检】旧', '闲聊', '【规则体检】新']) === '【规则体检】新' && L.latestCheck(['x']) === '' && L.latestCheck(['<!-- k -->\n【规则体检】甲', '说明：周任务会发「【规则体检】」']).endsWith('甲'));
+T('④ 采纳成本：只认带数字的「成本」行，ΣN÷ΣM；待填不计；全 0 采纳 → null（#1116）', (c => c.rows.length === 2 && c.sessions === 5 && c.kept === 4 && c.cost === 1.25)(L.adoptCost(['**成本**：本段会话数 3 / 留下的编号意见数 1\n无关', '成本：本段会话数：2／留下的编号意见数：3', '**成本**：本段会话数 （待填） / 留下的编号意见数 （待填）'])) && L.adoptCost(['本段会话数 2 / 留下的编号意见数 0']).cost === null);
 { let a; const r = L.fetchBodies('issues/comments', [], (c, x) => { a = x; return '"甲\\n乙"\n"丙"\n' });
   T('经验收集：评论翻页取全，多行正文不拆；取数失败是 null 不是空', a.includes('--paginate') && r.length === 2 && r[0] === '甲\n乙' && L.fetchBodies('x', [], () => { throw new Error('403') }) === null, r); }
 T('技能 §十一 点名 lessons_digest.mjs 与「净增 ≤ 0」', /lessons_digest\.mjs/.test(sk) && /净增行数必须 ≤ 0/.test(sk));
 T('每周复盘做法在、入口能找到、台账在', /每周复盘\.md/.test(sk) && /lessons_digest\.mjs/.test(fs.readFileSync(path.join(DIR, '.claude/skills/collaborator-pitfalls/每周复盘.md'), 'utf8')) && fs.existsSync(path.join(DIR, 'docs/历史/复盘/台账.md')));
 // 12-08 ①c 大会话来新请求：≥150K 注入「新任务开新会话」提示（只提示不拦），台账按 UserPromptSubmit 注入计 newtask
+T('单回合 cache 读 > 1M 也出 long（带数字），≤1M 不出；NBQ_TURN_M 可调', (h => h.length === 1 && h[0][0] === 'long' && /1\.3M/.test(h[0][1]))(G.stopNudges({ bytes: 1000, edits: [], ctx: 50000, turnRead: 1.3e6 })) && G.stopNudges({ bytes: 1000, edits: [], ctx: 50000, turnRead: 9e5 }).length === 0 && (() => { process.env.NBQ_TURN_M = '2'; const n = G.stopNudges({ bytes: 1000, edits: [], turnRead: 1.3e6 }).length; delete process.env.NBQ_TURN_M; return n === 0 })());
+{ const f = path.join(tmp, 'turn-heavy.jsonl'); fs.writeFileSync(f, [JSON.stringify({ type: 'user', userType: 'external', message: { content: '做事' } }), ...Array.from({ length: 10 }, (_, i) => u('h' + i, 110000))].join('\n'));
+  const r = G.stopReason({ transcript_path: f, session_id: 'th1' }, { dir: tmp });
+  T('端到端：上下文 110K 但本回合 10 次×110K=1.1M → 提示交接', /\[nbq:long\]/.test(r || '') && /1\.1M/.test(r), r); }
 T('long 提醒阈值 120K：125K 出、110K 不出', G.stopNudges({ bytes: 1000, edits: [], ctx: 125000 }).length === 1 && G.stopNudges({ bytes: 1000, edits: [], ctx: 110000 }).length === 0);
 { const big = path.join(tmp, 'np-big.jsonl'), small = path.join(tmp, 'np-small.jsonl'); fs.writeFileSync(big, u('n1', 160000)); fs.writeFileSync(small, u('n2', 90000));
   const nb = G.promptNote({ transcript_path: big }), hk = run(JSON.stringify({ hook_event_name: 'UserPromptSubmit', transcript_path: big, session_id: 'np1' }));
