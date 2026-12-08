@@ -20,6 +20,7 @@ function renderMe(){
     ${!myClubIds().length&&!often.length?`<button class="club" data-a="editClubs"><span class="ci"><svg><use href="#i-plus"/></svg></span><span class="v"><b>添加我的 Club</b><small>会员 Club 可多选，主 Club 显示在球员卡上</small></span></button>`:''}</div>
   ${utSectionHTML('pwa')}
   ${rkSectionHTML('pwa')}
+  ${typeof NBQ_GROWTH_ON!=='undefined'&&NBQ_GROWTH_ON?`<div class="group sz-in"><button class="li" data-a="szGo"><span class="ico" style="background:var(--g)"><svg><use href="#i-cal"/></svg></span><span class="v">我的网球手帐<small>打过的球、上过的课，写下来</small></span><svg class="ch"><use href="#i-ch"/></svg></button></div>`:''}
   ${partnersHTML()}
   <div class="sec-t">更多</div><div class="group"><button class="li" data-a="sbAlbum"><span class="ico sb"><svg><use href="#i-side"/></svg></span><span class="v">我发布的场边</span><svg class="ch"><use href="#i-ch"/></svg></button>
     <button class="li" data-a="settings"><span class="ico" style="background:#667085"><svg><use href="#i-gear"/></svg></span><span class="v">设置</span><svg class="ch"><use href="#i-ch"/></svg></button></div>
