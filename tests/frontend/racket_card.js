@@ -29,7 +29,7 @@ const card = (id, n, no, o = {}) => ({ id, member_no: no, nickname: n, last_init
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
     const until = async (fn, n = 30) => { const t0 = Date.now(); while (Date.now() - t0 < n * 200) { try { if (await fn()) return true } catch (_) { } await new Promise(r => setTimeout(r, 100)) } return false };
     const login = async () => { await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456');
-      await pg.waitForFunction(() => typeof ME !== 'undefined' && ME && ME.name === 'Sam', null, { timeout: 10000 }).catch(() => { }); await pg.settle(300) };
+      await pg.waitForFunction(() => typeof ME !== 'undefined' && ME && ME.name === 'Sam', null, { timeout: 10000 }).catch(e => { throw new Error('登录后等 ME 就绪超时（不吞超时，R003）：' + e.message) }); await pg.settle(300) };
     // 打开别人的球员卡弹层，读弹层里画出来的球拍行（DOM）；null = 没有这一栏
     const cardRk = async uid => { await pg.evaluate(() => { try { closeSheet() } catch (_) { } try { closeModal() } catch (_) { } }); await pg.evaluate(u => openCard(u), uid); await pg.settle(300);
       return pg.evaluate(() => { const e = document.querySelector('#sheet .rk-pc, #modal .rk-pc'); return e ? [...e.querySelectorAll('.rk-pi')].map(x => x.textContent).join('|') : null }) };

@@ -29,6 +29,7 @@ if [ "${1:-}" = "--draft" ]; then
   echo "**背景**：（一句，待填）"; echo "**范围与疑似位置**（章节名不用行号）："; echo "$fs"
   echo "**动手前先查**：bash tools/handoff_check.sh --brief；开着的 PR："; echo "$prs"
   echo "**验收标准**：（待填）"
+  echo "**成本**：本段会话数 （待填） / 留下的编号意见数 （待填）（#1116：周报 lessons_digest ④ 汇总，填数字）"
   echo "**做法提醒**：$( [ -n "${3:-}" ] && bash "$0" --topic "$3" | head -n 1 || echo "bash tools/handoff_check.sh --topic <主题> 取自检卡")"
   echo "**起手提示**：做 Issue #$n。先读 \`gh api repos/$NBQ/issues/$n --jq .body\`；不用读进度记录全文，不跑 handoff_check。完成标准见 Issue 验收。"
   exit 0

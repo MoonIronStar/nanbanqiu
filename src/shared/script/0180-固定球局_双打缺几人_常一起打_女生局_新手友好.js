@@ -283,7 +283,8 @@ function vpHTML(a,f){if(f.adding){const d=f.adding;
   return `<div class="vp"><div class="vp-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="${a}Q" placeholder="搜索球场名称或区域" value="${esc(f.q||'')}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></div><div class="vp-list" id="${a}Res">${a==='iv'?venueResults():vpList(a,f)}</div></div>`}
 function vpKeep(a,f){if(!f.adding)return;const g=id=>{const e=document.getElementById(a+id);return e?e.value:null};const n=g('AN'),sh=g('AS'),u=g('AU');
   if(n!=null){if(f.adding.short===autoShort(f.adding.name)||!f.adding.short)f.adding.short=sh===f.adding.short?autoShort(n):sh;else f.adding.short=sh;f.adding.name=n}if(u!=null)f.adding.suburb=u}
-function vpAct(f,act,el){const v0=f.venue_id,ok=vpAct1(f,act,el);if(ok&&f.venue_id&&!f.search&&(f.venue_id!==v0||act==='pickVen'))VP_RV=Date.now();return ok}
+const vpBlur=()=>{const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName))a.blur()};   // 选定球场 = 搜索结束：点选当刻就让搜索框失焦、键盘开始收，不等整张表单重画完（重画会把聚焦的搜索框直接移除，iOS 不派发 focusout，键盘收起要等 0285 的静默对账）
+function vpAct(f,act,el){const v0=f.venue_id,ok=vpAct1(f,act,el);if(ok&&f.venue_id&&!f.search&&(f.venue_id!==v0||act==='pickVen'))VP_RV=Date.now();if(ok&&act==='pickVen')vpBlur();return ok}
 function vpAct1(f,act,el){const v=el.dataset.v;
   if(NBQ_NET&&f===NG&&(act==='addVen'||act==='addSave'||act==='pickPlace'))return false;   // 真实模式的发球局没有添加球场（入口不画；这里再挡一道，防以后哪里漏画）
   switch(act){
