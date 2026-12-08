@@ -146,6 +146,8 @@ try {
   T('长期帖：屏蔽仍然生效', !asB.includes('长期-被B屏蔽') && asB.includes('长期-一个月前'), asB);
   T('按球场筛：只回这块场的（含很久以前的）', JSON.stringify(await walk('&venue=' + V1)) === JSON.stringify(['长期-400天前']), await walk('&venue=' + V1));
   r = await call('/api/sideline/posts/' + F1, tB); T('详情：长期帖别人能看、public = true', r.s === 200 && r.j.post.public === true, r);
+  const FH = await keep('a', '长期-隐藏2', '30 days', { status: 'hidden' }), FD = await keep('a', '长期-删除2', '30 days', { deleted: true }), FL = await keep('a', '长期-还没到时间', '-2 hours');
+  for (const [n, id] of [['隐藏', FH], ['删除', FD], ['还没到发布时间', FL]]) { r = await call('/api/sideline/posts/' + id, tB); T('详情：长期帖' + n + ' → 别人看不到', r.s === 404, r) }
 
   // ---------- 状态变了立刻跟着变（不缓存）----------
   await admin.query(`update sb_posts set deleted_at = now() where id = $1`, [P.new]);
@@ -153,6 +155,7 @@ try {
   r = await call('/api/sideline/posts/' + P.new); T('本人删除后：详情 404', r.s === 404, r);
   await admin.query(`update users set status='banned' where id = $1`, [UID.a]);
   r = await call('/api/sideline/feed'); T('作者被封后：他的帖子全部不在动态流里', !ids(r).some(x => ['中间', '快过期', '并列1', '并列2'].includes(x)) && ids(r).includes('B自己的帖'), ids(r));
+  r = await call('/api/sideline/posts/' + F1, tB); T('作者被封后：长期帖详情也看不到', r.s === 404, r);
 } catch (e) { fail++; console.log('FAIL 测试脚本异常', e && (e.stack || e.message || e)) }
 finally { try { await admin?.end() } catch (_) { } c.stop() }
 console.log(`sb_read: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

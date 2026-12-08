@@ -131,7 +131,8 @@ const SB_POST_COLS = `p.id, p.user_id, p.city, p.body, p.topic_id, p.floor, p.ve
     coalesce(p.user_id = nbq_uid(), false) as mine,
     exists (select 1 from sb_balls b where b.post_id = p.id and b.user_id = nbq_uid()) as my_ball`;
 export const SB_FEED_SQL = `select ${SB_POST_COLS}, ${SB_CUR} as cur from sb_posts p
-   where p.city = $1 and p.status = 'visible' and p.deleted_at is null and p.publish_at <= now()   -- 不设时间下限（取消 24 小时时效）；谁还看得到由 sb_post_public 判
+   where p.city = $1 and p.status = 'visible' and p.deleted_at is null and p.publish_at <= now()
+     and (p.forever or p.publish_at > now() - interval '48 hours')   -- 先缩范围，别逐行判权限扫全部历史；能不能看仍由 sb_post_public 判
      and sb_post_public(p.id, nbq_uid()) and ($2::text is null or p.topic_id = $2) and ($6::uuid is null or p.venue_id = $6::uuid)
      and ($3::timestamptz is null or (p.publish_at, p.id) < ($3::timestamptz, $4::uuid))
    order by p.publish_at desc, p.id desc limit $5`;
