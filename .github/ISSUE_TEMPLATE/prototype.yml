@@ -42,3 +42,9 @@ body:
         |---|---|---|
         |  |  |  |
     validations: { required: true }
+  - type: textarea
+    id: actual
+    attributes:
+      label: 收尾实数（结项时填，和「预算」、手帐 #992 对比）
+      description: 方向稳定前几版｜实际几版、几个会话｜加了又删的功能几个
+    validations: { required: false }
