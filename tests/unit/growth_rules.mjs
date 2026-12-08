@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
-const ctx = vm.createContext({ Date, String, Math, Object, Set, Array, JSON }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0505-手帐_规则.js'), 'utf8') + ';this.R={grScoreRes,grAutoSkill,grBestStreak,grCurStreak,grDaysAgo,grGreetHour,grGreetLine,grFixDue,grPickCard,grMoments,grFriends,grTopFriends,grFirstMeet,grYearReview,grYears,grInRange,grHours,grTopOf}', ctx);
+const ctx = vm.createContext({ Date, String, Math, Object, Set, Array, JSON }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0505-手帐_规则.js'), 'utf8') + ';this.R={grScoreRes,grAutoSkill,grBestStreak,grCurStreak,grDaysAgo,grGreetHour,grGreetLine,grFixDue,grPickCard,grPending,grMoments,grFriends,grTopFriends,grFirstMeet,grYearReview,grYears,grInRange,grHours,grTopOf}', ctx);
 const R = ctx.R; let seq = 0;
 const L = (played_on, x = {}) => ({ id: 'L' + String(++seq).padStart(5, '0'), played_on, kind: 'play', fmt: 'single', place: null, partners: [], opponents: [], notes: [], dur_h: null, ...x });
 const N = (kind, body, x = {}) => ({ id: 'N' + (++seq), kind, skill: null, body, asked_on: null, insights: [], ...x });
@@ -36,6 +36,11 @@ T('顶部卡：回访一件 / 几件（最多 3）', R.grPickCard({ logs: [f30],
   && R.grPickCard({ logs: [1, 2, 3, 4].map(i => L('2026-11-0' + i, { notes: [N('fix', 'x' + i)] })), today: TODAY }).notes.length === 3);
 T('顶部卡：一条没记过 → 还没记过；点过以后再说 → 无', R.grPickCard({ logs: [], today: TODAY }).n === 'first' && R.grPickCard({ logs: [], today: TODAY, firstSeen: true }) === null);
 T('顶部卡：有记录又没什么可问 → 无（一次一张、只出成立的）', R.grPickCard({ logs: [f10], today: TODAY }) === null);
+// —— 打完没写：已结束、没取消、7 天内、没记过、没先不写，取最近一场
+const G = (id, on, x = {}) => ({ id, on, ended: true, cancelled: false, ...x });
+T('打完没写：取最近一场', R.grPending([G('a', '2026-12-05'), G('b', '2026-12-08'), G('c', '2026-12-01')], [], [], TODAY).id === 'b');
+T('打完没写：没结束 / 取消 / 超过 7 天 / 记过 / 先不写 都不算', R.grPending([G('a', TODAY, { ended: false }), G('b', '2026-12-08', { cancelled: true }), G('c', '2026-12-01'), G('d', '2026-12-07'), G('e', '2026-12-06')], [L('2026-12-07', { game_id: 'd' })], ['e'], TODAY) === null
+  && R.grPending([G('c', '2026-12-02')], [], [], TODAY).id === 'c' && R.grPending([], null, null, TODAY) === null);
 // —— 一些日子
 const hist = [L('2026-01-03', { partners: [], opponents: ['Ken'], place: 'Royal Park' }), L('2026-02-01', { fmt: 'double', partners: ['Emma'], opponents: ['Ken', 'Leo'], place: 'Albert Park' }),
   L('2026-03-01', { kind: 'lesson', fmt: null, coach: 'Tom', fee: 80, place: 'Kooyong' }), ...Array.from({ length: 8 }, (_, i) => L('2026-04-' + String(i + 1).padStart(2, '0'), { place: 'Royal Park', opponents: ['Ken'], notes: i ? [] : [N('good', '反手斜线'), N('idea', '早点到')] }))];

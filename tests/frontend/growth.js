@@ -5,7 +5,7 @@
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
-const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co', ME = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co', ME = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', KEN = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const VENUES = [{ id: '11111111-1111-4111-8111-111111111111', name: 'Test Tennis Club', short_name: 'Test TC', suburb: 'Malvern', surfaces: ['hard'], courts: 4, lights: true, indoor: false, booking_url: null, lat: -37.86, lng: 145.03 }];
 const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 (async () => {
@@ -16,21 +16,22 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
     await pg.addInitScript(v => { try { localStorage.setItem('nbq_ff_growth', v) } catch (_) { } }, on ? '1' : '0');
     let seq = 100; const S = { me: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date().toISOString(), gender: null, club_ids: [], pact_accepted_at: new Date().toISOString() },
-      logs: null, log: [], posts: [], dels: [], gets: 0, getFail: false, postFail: null };
+      logs: null, games: [], parts: [], skips: [], skipPosts: [], log: [], posts: [], dels: [], gets: 0, getFail: false, postFail: null };
     await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
       const m = r.request().method(), p = u.pathname, pd = r.request().postData(), body = pd ? JSON.parse(pd) : null; const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
       if (p !== '/api/events') S.log.push(m + ' ' + p);
-      if (p === '/api/growth' && m === 'GET') { S.gets++; return S.getFail ? J(500, { error: 'server' }) : J(200, { logs: S.logs, assess: [], skips: [] }) }
+      if (p === '/api/growth' && m === 'GET') { S.gets++; return S.getFail ? J(500, { error: 'server' }) : J(200, { logs: S.logs, assess: [], skips: S.skips }) }
       if (p === '/api/growth' && m === 'POST') { S.posts.push(body); if (S.postFail) return J(422, { error: S.postFail, detail: 'place' });
-        const old = body.id && S.logs.find(l => l.id === body.id), lg = { ...(old || {}), ...body, id: body.id || id(++seq), game_id: null, venue_id: null,
+        const old = body.id && S.logs.find(l => l.id === body.id), lg = { ...(old || {}), ...body, id: body.id || id(++seq), game_id: body.game_id || (old && old.game_id) || null, venue_id: null,
           notes: body.notes.map((n, i) => ({ ...(old && old.notes.find(x => x.id === n.id) || { insights: [], asked_on: null }), ...n, id: n.id || id(++seq), pos: i + 1 })) };
         S.logs = S.logs.filter(l => l.id !== lg.id).concat([lg]); return J(200, { log: lg }) }
+      if (p === '/api/growth/skip' && m === 'POST') { S.skipPosts.push(body); S.skips.push(body.game_id); return J(200, { ok: true }) }
       if (p.startsWith('/api/growth/') && m === 'DELETE') { const x = p.split('/').pop(); S.dels.push(x); S.logs = S.logs.filter(l => l.id !== x); return J(200, { ok: true }) }
       if (m === 'GET') {
         if (p === '/api/venues') return J(200, { venues: VENUES });
         if (p === '/api/me') return J(200, { registered: true, user: S.me });
         if (p === '/api/games') return J(200, { games: [] });
-        if (p === '/api/games/mine') return J(200, { games: [], participants: [], profiles: { [ME]: S.me } });
+        if (p === '/api/games/mine') return J(200, { games: S.games, participants: S.parts, profiles: { [ME]: S.me, [KEN]: { ...S.me, id: KEN, member_no: 1289, nickname: 'Ken' } } });
         if (p === '/api/invites') return J(200, { invites: [], profiles: {} }) }
       return J(404, { error: 'not_found' }) });
     await pg.route(SB + '/**', r => { const v = r.request().url().includes('/verify');
@@ -99,9 +100,34 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     T(tag('删除先变确认，不发请求'), S.dels.length === 0 && await pg.evaluate(() => /再点一次/.test(document.querySelector('.sz-del').textContent)));
     await tap('.sz-del'); await until(() => S.dels.length === 1, 20);
     T(tag('DELETE /api/growth/:id → 重读后没了'), S.dels[0] === id(1) && !(await reread()).includes('Royal Park'), await ents());
+    // —— 复核 b：教练课删掉中间一行要点，留下的按正文认回原 id（不按行号错位）
+    const ls = S.logs.find(l => l.kind === 'lesson'); await openPage(); await tap(`.sz-ent[data-id="${ls.id}"]`); await pg.waitForTimeout(250);
+    await pg.evaluate(() => { document.getElementById('szPts').value = '先转肩' }); await tap('[data-a="szSave"]'); await until(() => S.posts.length === 5, 20);
+    T(tag('教练课改要点：删第一行，留下的「先转肩」带它自己的 id'), JSON.stringify(S.posts[4].notes) === JSON.stringify([{ id: ls.notes[1].id, kind: 'idea', skill: null, body: '先转肩' }]), [S.posts[4].notes, ls.notes]);
+    // —— 顶部卡 · 打完没写（ADR 0025 D7）：我参加、已结束、7 天内、没记、没先不写的最近一场；一次一张
+    await until(() => pg.evaluate(() => !document.querySelector('.sz-sh')), 20);
+    const now = await pg.evaluate(() => Date.now());   // 页面时钟（测试里固定，不用本机时间）
+    const G = (n, daysAgo, x = {}) => ({ id: id(900 + n), share_code: 'G' + n, starts_at: new Date(now - daysAgo * 864e5 - 3 * 36e5).toISOString(), duration_min: 90, venue_id: VENUES[0].id, game_type: 'doubles', capacity: 4, host_id: ME, status: 'open', utr_min: 4, utr_max: 5, ...x });
+    S.games = [G(1, 1), G(2, 2), G(3, 2, { status: 'cancelled' }), G(4, 9)];
+    S.parts = S.games.flatMap(g => [{ game_id: g.id, user_id: ME, role: 'host', status: 'approved' }, { game_id: g.id, user_id: KEN, role: 'player', status: 'approved' }]);
+    await pg.evaluate(() => nbqRefresh()); await pg.waitForTimeout(300); await openPage();
+    const card = () => pg.evaluate(() => { const c = document.querySelector('.sz-cd'); return c ? c.dataset.card + '|' + c.innerText.replace(/\s+/g, ' ') : '' });
+    T(tag('打完没写：出最近一场，一行带形式、球场、球友'), /^pending\|.*双打 · Test Tennis Club · Ken/.test(await card()) && await pg.evaluate(() => document.querySelectorAll('.sz-cd').length === 1), await card());
+    await tap('[data-a="szPenSkip"]'); await until(() => S.skipPosts.length === 1, 20);
+    T(tag('先不写：POST /api/growth/skip，卡里回一句'), S.skipPosts[0].game_id === id(901) && /好，这场先放着/.test(await card()), await card());
+    T(tag('先不写：收起后换下一场（取消的、9 天前的不出）'), await until(async () => (await card()).startsWith('pending|') && await pg.evaluate(() => document.querySelector('.sz-pm').textContent) !== '', 30)
+      && await pg.evaluate(g => SZ.pg && SZ.pg.id === g, id(902)), await card());
+    await pg.evaluate(() => { const ta = document.querySelector('.sz-cd .sz-ci'); ta.focus(); ta.value = '正手稳了'; ta.dispatchEvent(new Event('input', { bubbles: true })) });
+    await tap('[data-a="szPenMeta"]'); await pg.waitForTimeout(250);
+    T(tag('点开补全：写一条带上球局的日期、双打、球场、球友和卡里写的笔记，不出场景切换'), await pg.evaluate(() => !document.querySelector('.sz-sh .sz-sc') && document.querySelector('[data-zg="fmt"] .on').dataset.zc === 'double' && document.getElementById('szPlace').value === 'Test Tennis Club' && document.getElementById('szOpp').value === 'Ken') && JSON.stringify(await lines()) === JSON.stringify(['正手稳了 小进步 · 正手']), await lines());
+    await shut(); await pg.waitForTimeout(200); await tap('[data-a="szPenSave"]'); await until(() => S.posts.length === 6, 20);
+    const p6 = S.posts[5];
+    T(tag('卡里记下：POST 带 game_id、日期、形式、球场、球友、时长与笔记'), p6.game_id === id(902) && p6.kind === 'play' && p6.fmt === 'double' && p6.place === 'Test Tennis Club' && JSON.stringify(p6.opponents) === '["Ken"]' && p6.dur_h === 1.5 && JSON.stringify(p6.notes) === JSON.stringify([{ kind: 'good', skill: 'forehand', body: '正手稳了' }]), p6);
+    T(tag('记下后卡里回一句再收起，记录里有这一场'), /记下了。.*1 条/.test(await card()) && await until(async () => (await card()) === '', 30) && (await ents()).includes('Test Tennis Club'), [await card(), await ents()]);
+    T(tag('清空内存 → 重读：记下的这场在、先不写的那场和记下的都不再出卡'), (await reread()).includes('Test Tennis Club') && (await card()) === '' && S.skips.includes(id(901)), [await ents(), await card()]);
     // —— 退出登录：清掉
     await pg.evaluate(() => { sbaLogout(); render() }); await pg.waitForTimeout(400);
-    T(tag('退出登录：手帐数据清空、入口不在'), await pg.evaluate(W => GROWTH.logs.length === 0 && !GROWTH.ok && (W ? !document.querySelector('#tabs [data-tab="growth"]') : true), W));
+    T(tag('退出登录：手帐数据清空、入口不在'), await pg.evaluate(W => GROWTH.logs.length === 0 && !GROWTH.ok && !SZ.open && SZ.yr === null && !SZ.nb.card && (W ? !document.querySelector('#tabs [data-tab="growth"]') : true), W));
     T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close();
   }
   await b.close(); console.log(`growth: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

@@ -39,3 +39,9 @@
 .sz-nli small{display:block;color:var(--mut);font-size:12px}.sz-nx{color:var(--red);font-size:13px;padding:4px 8px;flex:none}
 .sz-nbt{display:flex;flex-direction:column;gap:6px;padding-top:6px}.sz-sk button{padding:4px 10px;font-size:12px}
 .sz-act{display:flex;flex-direction:column;gap:8px;margin-top:16px}.sz-act .btn{width:100%}.sz-del{padding:10px;color:var(--red);font-size:14px}
+/* 顶部卡（打完没写 / 还没记过）：一次一张；点完卡里回一句再淡出 */
+.sz-cd{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px 16px;transition:opacity .4s}.sz-cd.gone{opacity:0}
+.sz-pm{display:block;max-width:100%;text-align:left;font-size:13px;color:var(--mut);padding:2px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sz-ck{margin:0 0 6px;font-size:12px;color:var(--mut)}.sz-ch{display:block;font-size:16px;line-height:1.5}.sz-cm{margin:4px 0 0;font-size:14px;color:var(--mut)}
+.sz-ca{display:flex;align-items:center;gap:18px;margin-top:14px}.sz-ca .btn{padding:0 24px}.sz-cl{font-size:14px;color:var(--mut);padding:8px 2px}
+.sz-rp b{display:block;font-size:16px}.sz-rp p{margin:4px 0 0;font-size:14px;color:var(--mut)}
