@@ -129,7 +129,8 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     T(tag('DELETE /api/growth/:id → 重读后没了'), S.dels[0] === id(1) && !(await reread()).includes('Royal Park'), await ents());
     // —— 复核 b：教练课删掉中间一行要点，留下的按正文认回原 id（不按行号错位）
     const ls = S.logs.find(l => l.kind === 'lesson'); await openPage(); await tap(`.sz-ent[data-id="${ls.id}"]`); await pg.waitForTimeout(250);
-    await pg.evaluate(() => { document.getElementById('szPts').value = '先转肩' }); await tap('[data-a="szSave"]'); await until(() => S.posts.length === 5, 20);
+    T(tag('P2c 教练课详情：副行摘要 + 每条要点一行（带 ×）+ 场次信息折叠、字段仍在'), await pg.evaluate(() => !!document.querySelector('.sz-sh .sz-sub') && document.querySelectorAll('.sz-sh .sz-nt').length === 2 && !!document.querySelector('.sz-sh details.sz-dt:not([open]) #szCoach')));
+    await tap('.sz-sh [data-zdn="0"]'); T(tag('P2c 点 × 删掉第一条要点'), await pg.evaluate(() => document.querySelectorAll('.sz-sh .sz-nt').length === 1)); await tap('[data-a="szSave"]'); await until(() => S.posts.length === 5, 20);
     T(tag('教练课改要点：删第一行，留下的「先转肩」带它自己的 id'), JSON.stringify(S.posts[4].notes) === JSON.stringify([{ id: ls.notes[1].id, kind: 'idea', skill: null, body: '先转肩' }]), [S.posts[4].notes, ls.notes]);
     // —— 顶部卡 · 打完没写（ADR 0025 D7）：我参加、已结束、7 天内、没记、没先不写的最近一场；一次一张
     await until(() => pg.evaluate(() => !document.querySelector('.sz-sh')), 20);
