@@ -12,14 +12,18 @@ cd "$R"
 B=$(git rev-parse --abbrev-ref HEAD)
 case "$B" in main|staging|HEAD) echo "❌ 不在功能分支上（现在是 ${B}）"; exit 1;; esac
 [ -z "$(git status --porcelain)" ] || { echo "❌ 工作区有没提交的改动，先提交或处理"; exit 1; }
+# 12-09（#1155）：远端分支名优先取上游（@{upstream} 在 origin 上时），没有上游才用本地名——本地名和上游不同时，按本地名推会新建一个远端分支（误建 sw-cache-icon180-wt）
+UP=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || true)
+case "$UP" in origin/?*) RB="${UP#origin/}";; *) RB="$B";; esac
+[ "$RB" = "$B" ] || echo "ℹ️ 本地分支 $B 跟踪远端 ${RB}：推送到 ${RB}"
 git fetch -q origin main
 # 11-19（#410 试点 ③）：浅克隆里 HEAD..origin/main 会把没连上的历史也数进去（谎报「多 N 个提交」）→ 先加深再数
-[ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ] && { git fetch -q --depth=300 origin main "$B" 2>/dev/null || true; }
+[ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ] && { git fetch -q --depth=300 origin main "$RB" 2>/dev/null || true; }
 n=$(git rev-list --count HEAD..origin/main)
 # 本地和远端一致 = 这次只推合并提交，本就要重跑 tests → 替它带原因；带着没推的新提交就照常过 pre-push 的拦截
-[ "$(git ls-remote origin "refs/heads/$B" 2>/dev/null | cut -f1)" != "$(git rev-parse HEAD)" ] || export NBQ_REPUSH="${NBQ_REPUSH:-sync_main 合并 main 以便快进}"
+[ "$(git ls-remote origin "refs/heads/$RB" 2>/dev/null | cut -f1)" != "$(git rev-parse HEAD)" ] || export NBQ_REPUSH="${NBQ_REPUSH:-sync_main 合并 main 以便快进}"
 [ "$n" -gt 0 ] || { echo "✅ $B 已包含最新 main，不用合"; exit 0; }
-base=$(git merge-base HEAD origin/main 2>/dev/null) || { git fetch -q --deepen=200 origin main "$B" 2>/dev/null || true; base=$(git merge-base HEAD origin/main); }
+base=$(git merge-base HEAD origin/main 2>/dev/null) || { git fetch -q --deepen=200 origin main "$RB" 2>/dev/null || true; base=$(git merge-base HEAD origin/main); }
 theirs=$(git -c core.quotepath=off diff --name-only "$base" origin/main | sort); mine=$(git -c core.quotepath=off diff --name-only "$base" HEAD | sort)
 both=$(comm -12 <(echo "$theirs") <(echo "$mine") | grep . || true)
 echo "main 比 $B 多 $n 个提交，改了 $(echo "$theirs" | grep -c .) 个文件；其中和本分支同改的：${both:-无}"
@@ -43,4 +47,4 @@ git merge -q --no-edit -m "合并 origin/main，为快进合并做准备" origin
   else
     echo "❌ [nbq:block:sync_main] 合并冲突：$(echo "$U" | tr '\n' ' ')"; git merge --abort; echo "已 --abort，分支没变。"; exit 3
   fi; }
-git push -q origin "HEAD:refs/heads/$B" && echo "→ 已合并并推送 ${B}。下一步：bash tools/ci_wait.sh"
+git push -q origin "HEAD:refs/heads/$RB" && echo "→ 已合并并推送 ${RB}。下一步：bash tools/ci_wait.sh"

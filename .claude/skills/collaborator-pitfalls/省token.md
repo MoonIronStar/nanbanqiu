@@ -12,6 +12,7 @@
    | `newtask` ≥150K 时每条新消息提示「新任务开新会话」（UserPromptSubmit，只提示，`NBQ_NEWTASK_K`） | 12-08 | 超 150K 会话占比 |
    | `ghdirect` 直接 `gh api …/pulls/<号>`（整份 JSON / 只取状态）、读 `actions/runs`、`gh run list/view` → 提示改用 `pr_state.sh` / `ci_wait.sh`（PreToolUse 注入，只提示、同会话同种一次，`NBQ_GHDIRECT=0`；#1103） | 12-09 | 同类调用次数 |
    | `edits` 同文件反复改 | 11-17 | 每 PR 平均回合 |
+   | `sync_main` 推 `@{upstream}` 的分支名（本地名不同时不再新建远端分支）· `land_pr` 本机补测 `--jobs=2`（`NBQ_LAND_JOBS`，CI 不变；#1155） | 12-09 | 误建远端分支数、补测超时次数 |
    | `poll` 手写轮询 / `gh pr list` 等云会话 403 写法拦截（11-19 补） | 11-17 | 通知占比 |
    | `wake` 大会话拒订阅 / 唤醒（#347） | 11-17 | 通知占比 |
    | `bigread` 整读大文件（#347） | 11-17 | 每人类回合 cache 读 |
