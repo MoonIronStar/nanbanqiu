@@ -160,12 +160,12 @@ const GR_LV=['','刚上手','能打回去','比较稳','有把握','拿手'];
 const szLv=v=>v?`<span class="sz-lv">${[1,2,3,4,5].map(i=>`<i class="${i<=v?'on':''}"></i>`).join('')}</span><span class="sz-lw">${GR_LV[v]}</span>`:'';
 function szRadar(p){const cx=130,cy=120,R=82,pt=(i,v,k=1)=>{const t=-Math.PI/2+i*2*Math.PI/GR_SK.length;return[cx+Math.cos(t)*R*k*v/5,cy+Math.sin(t)*R*k*v/5].map(x=>x.toFixed(1))},
   pg=(c,f)=>`<polygon class="${c}" points="${GR_SK.map((k,i)=>pt(i,f(k)).join(',')).join(' ')}"/>`;
-  return `<div class="sz-rd"><svg viewBox="0 0 260 240" role="img" aria-label="六项自评">${[2,4,5].map(l=>pg('rg',()=>l)).join('')}${GR_SK.map((_,i)=>`<line x1="${cx}" y1="${cy}" x2="${pt(i,5)[0]}" y2="${pt(i,5)[1]}"/>`).join('')}
-    ${p.old?pg('old',k=>p.old[k]||0):''}${pg('cur',k=>p.cur[k]||0)}${GR_SK.map((k,i)=>{const[x,y]=pt(i,5,1.2);return `<text x="${x}" y="${y}">${GR_SKN[k]}</text>`}).join('')}</svg>
+  return `<div class="sz-rd"><svg viewBox="0 0 260 240" role="img" aria-label="六项自评">${[2,4,5].map(l=>pg(l===5?'rg o':'rg',()=>l)).join('')}${GR_SK.map((_,i)=>`<line x1="${cx}" y1="${cy}" x2="${pt(i,5)[0]}" y2="${pt(i,5)[1]}"/>`).join('')}
+    ${p.old?pg('old',k=>p.old[k]||0):''}${pg('cur',k=>p.cur[k]||0)}${GR_SK.map((k,i)=>{const[x,y]=pt(i,p.cur[k]||0);return `<circle class="dot" cx="${x}" cy="${y}" r="2.8"/>`}).join('')}${GR_SK.map((k,i)=>{const[x,y]=pt(i,5,1.2);return `<text x="${x}" y="${y}">${GR_SKN[k]}</text>`}).join('')}</svg>
     <div class="sz-lg"><span><i></i>现在</span>${p.old?`<span><i class="o"></i>${p.months} 个月前</span>`:''}</div></div>`}
 function szGrow(){if(SZ.skv)return szSkill(SZ.skv);const p=grAssessPair(GROWTH.assess,szToday()),N=grAllNotes(GROWTH.logs);
   const row=k=>{const my=N.filter(x=>x.skill===k),l=my[0];return `<button class="sz-skr" data-a="szSkv" data-k="${k}"><span class="sz-skt"><b>${GR_SKN[k]}</b>${szLv(p&&p.cur[k])}<span class="sz-skc">${my.length||''}</span></span>${l?`<p><i class="sz-kd ${l.kind}"></i>${esc(l.body)}</p>`:''}</button>`};
-  return `<div class="sz-gw"><div class="sz-lab"><b>技能</b><button class="sz-ln" data-a="szAssess">自评</button></div>${p?szRadar(p):'<p class="sz-hint">还没自评过。按现在的感觉点一点，过段时间再回来看变化。</p>'}
+  return `<div class="sz-gw"><div class="sz-lab first"><b>技能</b><button class="sz-ln" data-a="szAssess">自评</button></div>${p?szRadar(p):'<p class="sz-hint">还没自评过。按现在的感觉点一点，过段时间再回来看变化。</p>'}
     <div class="sz-lab"><b>笔记</b></div>${N.length?GR_SK.map(row).join(''):'<p class="sz-hint">小进步、想改进、小领悟，按技能放在这里。</p>'}</div>`}
 function szSkill(k){const p=grAssessPair(GROWTH.assess,szToday()),R=grSkillNotes(GROWTH.logs,k),F=[['all','全部',R],...GR_NK.map(x=>[x,GR_KD[x][0],R.filter(n=>n.kind===x)])].filter(x=>x[0]==='all'||x[2].length),cur=F.find(x=>x[0]===SZ.skf)||F[0];
   const it=n=>`<div class="sz-it"><i class="sz-kd ${n.kind}"></i><div><p>${esc(n.body)}</p><small>${GR_KD[n.kind][0]} · ${grMd(n.log.played_on)}${n.log.place?' · '+esc(n.log.place):''}</small>`
