@@ -41,7 +41,18 @@ const all0 = ids(list()); T('完整档没有重名的项（已登记的页面测
     const r = spawnSync('node', [path.join(tmp, 'tests', 'run_all.mjs'), '--list', '--quick'], { encoding: 'utf8', env: { ...process.env, NBQ_DIR: ROOT } });
     const got = ids(r), base = ids(list('--quick'));
     T('新加 tests/frontend/zz_probe.js、不改 run_all → 自动出现在快速档', got.includes('frontend/zz_probe') && got.length === base.length + 1, { status: r.status, 多: got.filter(id => !base.includes(id)), err: r.stderr.slice(0, 300) });
+    // 12-09（#1166 第 2 条）：tests/pg 同样自动收录；夹具名单（PG_HELPERS）里的不跑
+    fs.writeFileSync(path.join(tmp, 'tests', 'pg', 'zz_probe.mjs'), 'console.log("zz_probe: 1 通过, 0 失败")\n');
+    const g2 = ids(spawnSync('node', [path.join(tmp, 'tests', 'run_all.mjs'), '--list'], { encoding: 'utf8', env: { ...process.env, NBQ_DIR: ROOT } }));
+    T('新加 tests/pg/zz_probe.mjs、不改 run_all → 自动出现在完整档', g2.includes('pg/zz_probe') && g2.length === all0.length + 2, g2.filter(id => !all0.includes(id)));
   } finally { fs.rmSync(tmp, { recursive: true, force: true }) } }
+// 孤儿测试（#1166 第 2 条，#1140 写了没跑）：tests/pg、tests/unit 下每个 .mjs 都有一项在跑，或在夹具名单里（名单里的文件必须存在）；tests/unit 只放 .mjs
+{ const src = fs.readFileSync(path.join(ROOT, 'tests', 'run_all.mjs'), 'utf8'), helpers = JSON.parse((src.match(/const PG_HELPERS = (\[[^\]]*\])/) || [, '[]'])[1].replace(/'/g, '"'));
+  const full = new Set(ids(list()).map(id => id.replace(/@.*/, ''))), files = d => fs.readdirSync(path.join(ROOT, 'tests', d));
+  const orphan = ['pg', 'unit'].flatMap(d => files(d).filter(f => f.endsWith('.mjs') && !(d === 'pg' && helpers.includes(f.slice(0, -4)))).filter(f => !full.has(`${d}/${f.slice(0, -4)}`)).map(f => `${d}/${f}`));
+  T('tests/pg、tests/unit 下没有孤儿测试（没登记也没自动收录 → 从没在 CI 跑过）', orphan.length === 0, orphan);
+  T('夹具名单 PG_HELPERS 非空且每个文件都在', helpers.length > 0 && helpers.every(h => fs.existsSync(path.join(ROOT, 'tests', 'pg', h + '.mjs'))), helpers);
+  T('tests/unit 只放 .mjs（别的扩展名不会被收录）', files('unit').every(f => f.endsWith('.mjs')), files('unit').filter(f => !f.endsWith('.mjs'))); }
 
 // ⑦ --list 输出稳定（11-12）：原来打印完立刻 process.exit，输出走管道时偶尔被截断（约 4%/次只列出前 171 / 183 项，退出码 0 无报错）。概率性守卫：连续 25 次必须逐字一致。
 { const first = list().stdout, bad = Array.from({ length: 25 }, () => list().stdout).filter(o => o !== first).length;

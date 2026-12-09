@@ -79,3 +79,7 @@
 .sz-yd{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin:18px 0;align-items:end}.sz-yd div{display:flex;flex-direction:column;align-items:center;gap:6px}
 .sz-yd span{display:flex;flex-direction:column-reverse;gap:3px;min-height:4px}.sz-yd i{width:7px;height:7px;border-radius:50%;background:var(--g)}.sz-yd em{font-style:normal;font-size:11px;color:var(--mut)}
 .sz-yx{position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:14px;z-index:1;width:40px;height:40px;font-size:26px;color:var(--mut)}
+/* 赛后卡片第二步（ADR 0025 D10） */
+.rc2{transition:opacity .4s}.rc2.gone{opacity:0}.rc2-k{margin:0;padding-top:4px;font-size:12.5px;color:var(--mut);display:flex;align-items:center;gap:6px}.rc2-k button{color:var(--g);font-size:12.5px}
+.rc2 .ok,.rc2 .sz-rp .ok{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:var(--gs);color:var(--g);font-size:10px;font-weight:700}.rc2 .sz-rp{padding:26px 0 30px;text-align:center}.rc2 .sz-rp .ok{width:20px;height:20px;font-size:12px;margin-right:8px;transform:translateY(-2px)}
+.rc2-h{display:block;margin-top:16px;font-size:20px;font-weight:700}.rc2-y{margin:4px 0 14px;font-size:14px;color:var(--mut)}
