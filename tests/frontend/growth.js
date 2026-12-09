@@ -2,6 +2,7 @@
 //   入口（PWA「我的」一行 / Web 顶栏「手帐」）· 写一条（打球：书写区回车成条、组字中回车不成条、类别沿用、自动标分项；教练课：要点一行一条）
 //   · 记录详情改笔记（带 id 按 id 合并）· 删除（要再点一次）—— 每次断言请求内容、页面（DOM）和「清空内存 → 重读 → 还在」；
 //   · 成长页签（P1c）：蛛网图 + 自评（POST /api/growth/assess）、六项笔记、单项页筛选与体会、「写一条笔记」预选该项；
+//   · 足迹（P1d）：球友时间线、球场条形、一些日子、年度回顾（全屏一屏一帧）；
 //   · 回访卡（P1c）：21–120 天的想改进轮着问（最多 3 条），记下 = POST /api/growth/insight（带 Idempotency-Key），跳过 / 下次再说 = POST /api/growth/ask-later；
 //   认不出的枚举走兜底；第一次读失败：页面说没读到、不许写；保存失败：表单不关 + 有提示；开关关着：没有入口、不读接口；退出登录：清掉。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
@@ -177,9 +178,32 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     T(tag('回访跳过：POST /api/growth/ask-later，问完卡里回一句再收起'), S.later[0].note_id === id(961) && /好，下次再问/.test(await card()) && await until(async () => (await card()) === '', 30), [S.later, await card()]);
     await pg.evaluate(async () => { GROWTH = { ok: false, logs: [], assess: [], skips: [] }; await nbqRefresh() }); await pg.waitForTimeout(300); await openPage();
     T(tag('清空内存 → 重读：问过的都不再出卡；体会挂在那条想改进下面'), (await card()) === '' && await pg.evaluate(() => GROWTH.logs.flatMap(l => l.notes).find(n => n.body === '上网太慢').insights[0].body === '先小碎步再上'), await card());
+    // —— 足迹（P1d，ADR 0025 D6 / D7）：球友时间线（≤ 8 人、跟年份走）、球场条形、一些日子（默认 6 条 + 再往前看）、年度回顾（全屏一屏一帧，只出有数据的帧，不出小海报）
+    const yr = +today.slice(0, 4); S.logs.push(...Array.from({ length: 10 }, (_, i) => ({ ...FX(970 + i * 2, 1 + i, '', null), place: i % 3 ? 'Royal Park' : 'Albert Park', opponents: ['F' + i], notes: [] })));
+    await pg.evaluate(() => nbqRefresh()); await pg.waitForTimeout(300); await openPage(); await tap('[data-a="szTab"][data-t="foot"]'); await pg.waitForTimeout(200);
+    const foot = () => pg.evaluate(() => { const L = grInRange(GROWTH.logs, SZ.yr), q = s => [...document.querySelectorAll(s)];
+      return { fr: q('.sz-fr').map(e => [e.querySelector('b').textContent, e.querySelectorAll('.sz-fd i').length]), wantFr: grFriends(L).map(([n, d]) => [n, d.length]),
+        pl: q('.sz-pl').map(e => e.querySelector('b').textContent), wantPl: grPlaces(L).map(x => x[0]), mm: q('.sz-mm li').length, more: !!document.querySelector('[data-a="szMm"]'),
+        yv: q('[data-a="szYv"]').map(e => e.dataset.y), txt: (document.querySelector('.sz-ft') || {}).innerText || '', ov: document.documentElement.scrollWidth > innerWidth + 1 } });
+    let F = await foot();
+    T(tag('足迹：球友一人一行、一场一点，≤ 8 人，跟年份走'), F.fr.length > 0 && F.fr.length <= 8 && JSON.stringify(F.fr) === JSON.stringify(F.wantFr), F);
+    T(tag('足迹：球场条形按次数排、一些日子默认 6 条 + 再往前看、回顾按钮 = 这一年、不横向溢出'), F.pl.length > 1 && JSON.stringify(F.pl) === JSON.stringify(F.wantPl) && F.mm === 6 && F.more && F.yv.join() === String(yr) && !F.ov, F);
+    await tap('[data-a="szMm"]'); await pg.waitForTimeout(150); F = await foot();
+    T(tag('足迹：再往前看 → 多出来'), F.mm > 6, F.mm);
+    await tap('[data-a="szYr"][data-y="all"]'); await pg.waitForTimeout(150); F = await foot();
+    T(tag('足迹：全部 → 球友按全部记录、每个有记录的年份一个回顾按钮'), JSON.stringify(F.fr) === JSON.stringify(F.wantFr) && F.yv.join() === (await pg.evaluate(() => grYears(GROWTH.logs).join())), F);
+    await tap(`[data-a="szYv"][data-y="${yr}"]`); await pg.waitForTimeout(200);
+    T(tag('年度回顾：全屏、一屏一帧 = 规则层只出有数据的帧，第一帧是场数，不出「小海报」'), await pg.evaluate(y => { const v = document.querySelector('.sz-yv'), f = [...v.querySelectorAll('.sz-yf')];
+      return getComputedStyle(v).position === 'fixed' && f.length === grYearReview(GROWTH.logs, y).frames.length && f.map(e => e.dataset.k).join() === grYearReview(GROWTH.logs, y).frames.map(x => x.k).join()
+        && /\d+\s*场/.test(f[0].innerText) && !/海报/.test(v.innerText) && f[0].getBoundingClientRect().height >= innerHeight - 1 }, yr));
+    await tap('[data-a="szYvX"]'); await pg.waitForTimeout(150);
+    T(tag('年度回顾：关掉'), await pg.evaluate(() => !document.querySelector('.sz-yv')));
+    await pg.evaluate(() => { SZ.yr = 2019; szPaint(1) });
+    T(tag('足迹：某年空 →「2019 年还没有足迹」、没有回顾按钮'), /2019 年还没有足迹/.test((await foot()).txt) && !(await foot()).yv.length);
+    await pg.evaluate(() => { SZ.yr = null; szPaint(1) });
     // —— 退出登录：清掉
     await pg.evaluate(() => { sbaLogout(); render() }); await pg.waitForTimeout(400);
-    T(tag('退出登录：手帐数据清空、入口不在'), await pg.evaluate(W => GROWTH.logs.length === 0 && !GROWTH.ok && !SZ.open && SZ.yr === null && !SZ.nb.card && SZ.tab === 'log' && !SZ.skv && (W ? !document.querySelector('#tabs [data-tab="growth"]') : true), W));
+    T(tag('退出登录：手帐数据清空、入口不在'), await pg.evaluate(W => GROWTH.logs.length === 0 && !GROWTH.ok && !SZ.open && SZ.yr === null && !SZ.nb.card && SZ.tab === 'log' && !SZ.skv && !document.querySelector('.sz-yv') && (W ? !document.querySelector('#tabs [data-tab="growth"]') : true), W));
     T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close();
   }
   await b.close(); console.log(`growth: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
