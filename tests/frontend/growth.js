@@ -139,7 +139,7 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     await pg.evaluate(() => { const ta = document.querySelector('.sz-cd .sz-ci'); ta.focus(); ta.value = '正手稳了'; ta.dispatchEvent(new Event('input', { bubbles: true })) });
     await tap('[data-a="szPenMeta"]'); await pg.waitForTimeout(250);
     T(tag('点开补全：写一条带上球局的日期、双打、球场、球友和卡里写的笔记，不出场景切换'), await pg.evaluate(() => !document.querySelector('.sz-sh .sz-sc') && document.querySelector('[data-zg="fmt"] .on').dataset.zc === 'double' && document.getElementById('szPlace').value === 'Test Tennis Club' && document.getElementById('szOpp').value === 'Ken') && JSON.stringify(await lines()) === JSON.stringify(['正手稳了 小进步 · 正手']), await lines());
-    await shut(); await pg.waitForTimeout(200); await tap('[data-a="szPenSave"]'); await until(async () => /记下了。/.test(await card()), 20);
+    await shut(); await pg.waitForTimeout(200); await tap('[data-a="szPenSave"]'); await until(async () => /已记入网球手帐/.test(await card()), 20);
     const p6 = S.posts[5];
     T(tag('卡里记下：POST 带 game_id、日期、形式、球场、球友、时长与笔记'), p6.game_id === id(902) && p6.kind === 'play' && p6.fmt === 'double' && p6.place === 'Test Tennis Club' && JSON.stringify(p6.opponents) === '["Ken"]' && p6.dur_h === 1.5 && JSON.stringify(p6.notes) === JSON.stringify([{ kind: 'good', skill: 'forehand', body: '正手稳了' }]), p6);
     T(tag('记下后卡里只回「✓ 已记入网球手帐」再收起，记录里有这一场'), /^\|?.*✓ ?已记入网球手帐$/.test(await card()) && !/条|记录/.test(await card()) && await until(async () => (await card()) === '', 30) && (await ents()).includes('Test Tennis Club'), [await card(), await ents()]);
