@@ -15,12 +15,6 @@
 .sz-w{align-items:flex-start}.sz-w>span{padding-top:4px}
 .sz-sug{display:flex;gap:6px;flex-wrap:wrap;padding:6px 0 4px 46px}.sz-sug:empty{display:none}
 .sz-res{display:block;font-style:normal;color:var(--g);font-size:12px;padding-left:46px}.sz-res:empty{display:none}
-.sz-nb{flex:1;min-width:0}.sz-nb .sz-ci{width:100%;font-size:16px}
-.sz-nls{display:flex;flex-direction:column;gap:2px;margin-bottom:4px}.sz-nls:empty{display:none}
-.sz-nl{display:flex;align-items:center;gap:6px;border-radius:8px}.sz-nl.on{background:var(--bg)}
-.sz-nli{flex:1;min-width:0;display:flex;gap:7px;align-items:baseline;text-align:left;padding:5px 4px;font-size:15px}
-.sz-nli small{display:block;color:var(--mut);font-size:12px}.sz-nx{color:var(--red);font-size:13px;padding:4px 8px;flex:none}
-.sz-nbt{display:flex;flex-direction:column;gap:6px;padding-top:6px}.sz-sk button{padding:4px 10px;font-size:12px}
 .sz-act{display:flex;flex-direction:column;gap:8px;margin-top:16px}.sz-act .btn{width:100%}.sz-del{padding:10px;color:var(--red);font-size:14px}
 /* 顶部卡（打完没写 / 还没记过）：一次一张；点完卡里回一句再淡出 */
 .sz-cd{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px 16px;transition:opacity .4s}.sz-cd.gone{opacity:0}

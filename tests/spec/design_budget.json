@@ -13,7 +13,7 @@
  "web": {
   "colors": 235,
   "fontSizes": 35,
-  "radii": 21,
+  "radii": 22,
   "shadows": 65,
   "zIndex": 22,
   "reducedMotion": 4,

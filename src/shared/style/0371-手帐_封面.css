@@ -169,3 +169,27 @@
 }
 /* 网页版本期单栏：卡跟封面同宽（380px），不再压住封面 */
 .szscr .sz-cd{width:380px;max-width:100%}
+/* ---- 书写区（P2b，对齐 V68 的 .nb / .nls / .nbl / .nli / .nx / textarea.ci / .nbt .tg；类名加 sz- 前缀，值照抄；
+ * V68 的 .nbl → .sz-nl，.ck3.tg → 第一行 .sz-tg，.csk.tg → .sz-sk；取代 0370 里旧的书写区规则）---- */
+.sz-nb{flex:1;min-width:0}
+.sz-nls:empty{display:none}
+.sz-nls{margin:2px 0 0}
+.sz-nl{display:flex;align-items:flex-start;margin:0 -8px;border-radius:10px;transition:background .2s}
+.sz-nl.on{background:var(--panel)}
+.sz-nli{flex:1;min-width:0;display:grid;grid-template-columns:7px 1fr;gap:0 10px;align-items:baseline;text-align:left;padding:7px 8px;font-size:15px;line-height:1.6;color:var(--ink);letter-spacing:.02em}
+.sz-nli .sz-kd{transform:translateY(-2px)}
+.sz-nli span{min-width:0;overflow-wrap:anywhere}
+.sz-nli small{display:block;margin-top:1px;font-size:12px;color:var(--mut)}
+.sz-nx{flex:none;padding:8px 10px 8px 4px;font-size:12.5px;color:var(--mut);line-height:1.6}
+.sz-nb textarea.sz-ci{display:block;width:100%;font-size:16px;resize:none;background:none;letter-spacing:.02em;color:var(--ink);caret-color:var(--acc);line-height:1.85;padding:8px 0 12px;overflow-y:auto;max-height:260px;border:0}
+.sz-nb textarea.sz-ci::placeholder{color:var(--dim);letter-spacing:.04em}
+.sz-cd .sz-nb textarea.sz-ci{min-height:96px;border-bottom:1px solid var(--line)}
+.sz-w .sz-nb textarea.sz-ci{min-height:96px}
+.sz-nls:not(:empty)+textarea.sz-ci{min-height:64px!important}
+.sz-nbt .sz-tg{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.sz-nbt .sz-tg:not(.sz-sk){padding-top:8px}
+.sz-cd .sz-nbt .sz-tg:not(.sz-sk){padding-top:10px}
+.sz-nbt .sz-sk{padding:10px 0 4px;display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.sz-nbt .sz-tg button{height:30px;padding:0 12px;border-radius:15px;font-size:13px;font-weight:400;color:var(--mut);letter-spacing:.02em;background:none;gap:6px;display:inline-flex;align-items:center;transition:color .2s,background .2s}
+.sz-nbt .sz-sk button{padding:0;text-align:center;justify-content:center}
+.sz-nbt .sz-tg button.on,.sz-nbt .sz-sk button.on{background:var(--panel);color:var(--ink);font-weight:600}
