@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
-const ctx = vm.createContext({ Date, String, Math, Object, Set, Array, JSON }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0505-手帐_规则.js'), 'utf8') + ';this.R={grScoreRes,grAutoSkill,grBestStreak,grCurStreak,grDaysAgo,grGreetHour,grGreetLine,grFixDue,grPickCard,grPending,grMoments,grFriends,grTopFriends,grFirstMeet,grYearReview,grYears,grInRange,grHours,grTopOf,grAssessPair,grSkillNotes}', ctx);
+const ctx = vm.createContext({ Date, String, Math, Object, Set, Array, JSON }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0505-手帐_规则.js'), 'utf8') + ';this.R={grScoreRes,grAutoSkill,grBestStreak,grCurStreak,grDaysAgo,grGreetHour,grGreetLine,grFixDue,grPickCard,grPending,grMoments,grFriends,grTopFriends,grFirstMeet,grYearReview,grYears,grInRange,grHours,grTopOf,grAssessPair,grSkillNotes,grPlaces}', ctx);
 const R = ctx.R; let seq = 0;
 const L = (played_on, x = {}) => ({ id: 'L' + String(++seq).padStart(5, '0'), played_on, kind: 'play', fmt: 'single', place: null, partners: [], opponents: [], notes: [], dur_h: null, ...x });
 const N = (kind, body, x = {}) => ({ id: 'N' + (++seq), kind, skill: null, body, asked_on: null, insights: [], ...x });
@@ -50,6 +50,7 @@ T('一些日子：第一次和 X（第一场里的人不算）、新的在前', 
 T('一些日子：空 → 空', R.grMoments([]).length === 0);
 // —— 球友
 T('球友时间线：按场数排序、一场一点', R.grFriends(hist)[0][0] === 'Ken' && R.grFriends(hist)[0][1].length === 10 && R.grFriends([]).length === 0);
+T('球场条形：按次数多到少、没写地点的不算', JSON.stringify(R.grPlaces(hist)) === '[["Royal Park",9],["Albert Park",1],["Kooyong",1]]' && R.grPlaces([L(TODAY)]).length === 0, R.grPlaces(hist));
 T('常一起的球友最多 5 人', R.grTopFriends(Array.from({ length: 7 }, (_, i) => L(TODAY, { opponents: ['p' + i] }))).length === 5);
 // —— 年度回顾：只出有数据的帧
 const Y = R.grYearReview(hist, 2026), ks = Y.frames.map(f => f.k);
@@ -72,6 +73,6 @@ const sn = R.grSkillNotes([L('2026-11-01', { notes: [N('good', '正手稳', { sk
 T('某一项的笔记：只这一项、新的在前', sn.map(n => n.body).join() === '正手晚,正手稳', sn.map(n => n.body));
 // —— 5000 条性能
 const big = Array.from({ length: 5000 }, (_, i) => L(`20${16 + (i % 10)}-${String(1 + (i % 12)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`, { opponents: ['p' + (i % 40)], place: 'c' + (i % 9), notes: [N(i % 3 ? 'good' : 'fix', 'x')] }));
-const t0 = Date.now(); R.grMoments(big); R.grFriends(big); R.grYearReview(big, 2020); R.grPickCard({ logs: big, today: TODAY }); R.grBestStreak(big); R.grCurStreak(big, TODAY);
+const t0 = Date.now(); R.grMoments(big); R.grFriends(big); R.grPlaces(big); R.grYearReview(big, 2020); R.grPickCard({ logs: big, today: TODAY }); R.grBestStreak(big); R.grCurStreak(big, TODAY);
 const ms = Date.now() - t0; T('5000 条：全套规则 < 800ms', ms < 800, ms);
 console.log(`growth_rules: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

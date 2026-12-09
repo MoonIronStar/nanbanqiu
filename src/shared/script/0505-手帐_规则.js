@@ -59,6 +59,8 @@ function grMoments(ls){const all=ls.slice().sort(grAsc),nth=k=>all[k-1]&&all[k-1
   return L.sort((a,b)=>b.d.localeCompare(a.d))}
 /* 球友时间线：一人一行、一场一点，按场数多到少，最多 8 人 → [[名字, [日期…]]] */
 function grFriends(ls){const m={};ls.forEach(l=>grWho(l).forEach(w=>(m[w]=m[w]||[]).push(l.played_on)));return Object.entries(m).sort((a,b)=>b[1].length-a[1].length).slice(0,8)}
+/* 球场条形：按次数多到少 → [[地点, 次数]…]（没写地点的不算） */
+const grPlaces=ls=>{const m={};ls.forEach(l=>{if(l.place)m[l.place]=(m[l.place]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1])};
 /* 常一起的球友（表单一点带入）：最多 5 人 */
 const grTopFriends=ls=>{const m={};ls.forEach(l=>grWho(l).forEach(w=>m[w]=(m[w]||0)+1));return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>x[0])};
 /* 每月场次：月份键 'YYYY-MM' 列表 → 次数列表 */
