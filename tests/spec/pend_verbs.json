@@ -18,7 +18,7 @@
   "optimistic"
  ],
  "max": {
-  "writes": 28,
+  "writes": 31,
   "direct": 28,
   "texts": 10
  },
@@ -317,7 +317,7 @@
    "verb": "保存中…",
    "mode": "pending",
    "silent": false,
-   "why": "手帐写一条 / 改记录（#992 P1b-2）：等服务器，成功 ✓ 记下了，读回为准",
+   "why": "手帐写一条 / 改记录（#992 P1b-2，szPost）：等服务器；表单里记下 ✓ 记下了，顶部卡记下不打勾（卡里回一句），读回为准",
    "wave": "done"
   },
   {
@@ -329,6 +329,39 @@
    "mode": "pending",
    "silent": false,
    "why": "手帐删一条记录（#992 P1b-2），删前要再点一次确认",
+   "wave": "done"
+  },
+  {
+   "file": "src/shared/script/0507-手帐.js",
+   "ctx": ";if(!g)return; if(nbqOn()&&!await nbqWrite(",
+   "name": "szPenSkip",
+   "key": "'growthSkip'",
+   "verb": "保存中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "手帐顶部卡「先不写」（#992 P1b-2b）：等服务器，不打勾（done:null），成功后卡里回一句「好，这场先放着」再收起",
+   "wave": "done"
+  },
+  {
+   "file": "src/shared/script/0507-手帐.js",
+   "ctx": "ssed_on:t,...v}])} else if(!await nbqWrite(",
+   "name": "szAsSave",
+   "key": "'growthAssess'",
+   "verb": "保存中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "手帐自评记下（#992 P1c）：等服务器，记下 ✓ 记下了，关弹层后蛛网图以读回为准",
+   "wave": "done"
+  },
+  {
+   "file": "src/shared/script/0507-手帐.js",
+   "ctx": "M.key('growthIns',b); if(!await nbqWrite(",
+   "name": "szRv",
+   "key": "'growthRv'",
+   "verb": "保存中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "手帐回访卡（#992 P1c）：记下 = POST /api/growth/insight（幂等键），跳过 / 下次再说 = POST /api/growth/ask-later；不打勾（done:null），问完卡里回一句再收起",
    "wave": "done"
   }
  ],

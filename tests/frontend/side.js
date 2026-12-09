@@ -108,7 +108,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
     setInterval(() => { const now = performance.now(); L.born.forEach((t, e) => { if (!e.isConnected) { L.max = Math.max(L.max, now - t); L.born.delete(e) } }) }, 50) });
   await sr('[data-open]').click(); await W(900); await sr('[data-ctext]').fill('场边测试：自己发一条文字'); await sr('[data-cgo]').click(); await W(1500);
   await sr('[data-open]').click(); await W(900); await pg.setInputFiles('#sbHost >> [data-cfile]', [{ name: 'p.jpg', mimeType: 'image/jpeg', buffer: jpg }]); await W(2500); await sr('[data-cgo]').click();
-  await pg.waitForFunction(() => window.__lk.n >= 2 && window.__lk.pcN >= 1 && window.__lk.born.size === 0, null, { timeout: 16000, polling: 100 }).catch(() => { });   // 看到 2 个以上（含带照片的）且都已移除就结束，最多 16 秒
+  await pg.waitForFunction(() => window.__lk.n >= 2 && window.__lk.pcN >= 1 && window.__lk.born.size === 0, null, { timeout: 16000, polling: 100 }).catch(() => { });   // 看到 2 个以上（含带照片的）且都已移除就结束，最多 16 秒 ；有意吞超时：这是观察窗口上限，结果由下面对 lk 的断言判
   const lk = await E(() => { const root = document.querySelector('#sbHost').shadowRoot, L = window.__lk, idle = root.getAnimations().filter(a => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition) && a.playState === 'finished');
     return { n: L.n, pcN: L.pcN, max: Math.round(L.max), live: L.born.size, idle: idle.length, bub: [...root.querySelectorAll('.tx.bub')].filter(t => !t.querySelector(':scope>.bb')).length,
       blurOnText: [...root.querySelectorAll('.tx')].filter(t => getComputedStyle(t).backdropFilter !== 'none').length } });

@@ -176,7 +176,7 @@ async function run(b,plat){const W=plat==='Web',ctx=await ctxFor(b,plat),pg=awai
   if(!W){await close();await wait(300)}
   await S('card_share_open',[['card_share_open',{target_uid:'jason',theme:'clay'}]],()=>click(W?`${SH} [data-a="saveCard"]`:'#meBody [data-a="saveCard"]'));
   await S('card_share_link',[['card_share',{channel:'xhs',action:'link',ok:true}]],async()=>{await click('[data-nbqs="to"][data-v="xhs"]');await click('[data-nbqs="sub"][data-k="link"]')});
-  await pg.waitForFunction(()=>{const c=NbqShare.current();return c&&['ok','fail','slow'].includes(c.a[c.ch].st)},null,{timeout:12000}).catch(()=>{});
+  await pg.waitForFunction(()=>{const c=NbqShare.current();return c&&['ok','fail','slow'].includes(c.a[c.ch].st)},null,{timeout:12000}).catch(e => { throw new Error('等分享图出结果超时（R003）' + '：' + e.message) });
   await S('card_share_save',[['card_share',{channel:'xhs',action:'save',ok:x=>typeof x==='boolean'}]],()=>click('[data-nbqs="sub"][data-k="save"]'),{wait:1500});
   {const q=await js(()=>{const o=qrSVG,a=[];qrSVG=t=>{a.push(t);return o(t)};shareShot('jason','xhs');shareShot('jason','moments');qrSVG=o;return a});
    T(plat+' card share QR by channel',/\/p\/0062\?s=xhs&f=0062$/.test(q[0])&&/\/p\/0062\?s=moments&f=0062$/.test(q[q.length-1]),q)}

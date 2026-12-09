@@ -39,6 +39,10 @@ function grGreetLine(ls,today){if(!ls.length)return{k:'empty',t:'这是你自己
 /* 回访：写过 21–120 天、asked_on 空或 ≥ 21 天前的「想改进」，旧的在前 */
 function grFixDue(ls,today){return grAllNotes(ls).filter(n=>{if(n.kind!=='fix')return false;const d=grDaysAgo(n.log.played_on,today);
   return d>=21&&d<=120&&(!n.asked_on||grDaysAgo(n.asked_on,today)>=21)}).reverse()}
+/* 打完没写：我（发起 / 已通过）的球局里，已结束、没取消、7 天内、没记过（logs.game_id）、没点「先不写」的，最近的一场；没有 → null。
+ *   gs = [{id, on:'YYYY-MM-DD'(当地日), ended, cancelled, …}]（调用方从内存球局转好，只放我参加的） */
+function grPending(gs,logs,skips,today){const done=new Set([...(logs||[]).map(l=>l.game_id).filter(Boolean),...(skips||[])]);
+  return(gs||[]).filter(g=>g.ended&&!g.cancelled&&!done.has(g.id)&&grDaysAgo(g.on,today)>=0&&grDaysAgo(g.on,today)<=7).sort((a,b)=>b.on.localeCompare(a.on)||String(b.id).localeCompare(String(a.id)))[0]||null}
 /* 顶部卡：打完没写 → 回访（一件 / 几件，最多 3）→ 还没记过；一次一张。
  *   c = {logs, today, pending(打完没写的球局，调用方算), firstSeen(本机点过「以后再说」)} → {n:'pending'|'check1'|'checkN'|'first', ...} 或 null */
 function grPickCard(c){const ls=c.logs||[];
@@ -71,5 +75,11 @@ function grYearReview(ls,yr){const rs=ls.filter(l=>l.played_on.startsWith(String
   if(R.length)F.push({k:'notes',n:R.length,ideas:R.filter(x=>x.kind==='idea').slice(0,3).map(x=>x.body)});
   const g=R.find(x=>x.kind==='good');if(g)F.push({k:'good',body:g.body,on:g.log.played_on,place:g.log.place||''});
   F.push({k:'bye'});return{yr,frames:F}}
+/* 成长（P1c）：自评现在 = 最新一次；对比 = 更早的里 ≥ 150 天前最近的那次，没有就取最早那次；months = 那次是几个月前。没自评过 → null */
+function grAssessPair(as,today){const a=(as||[]).filter(x=>x&&x.assessed_on).sort((x,y)=>x.assessed_on.localeCompare(y.assessed_on));if(!a.length)return null;
+  const cur=a[a.length-1],o=a.slice(0,-1),old=o.filter(x=>grDaysAgo(x.assessed_on,today)>=150).pop()||o[0]||null;
+  return{cur,old,months:old?Math.max(1,Math.round(grDaysAgo(old.assessed_on,today)/30)):0}}
+/* 某一项的全部笔记（带所属记录），新的在前 */
+const grSkillNotes=(ls,k)=>grAllNotes(ls).filter(n=>n.skill===k);
 /* 有记录的年份（新的在前） */
 const grYears=ls=>[...new Set(ls.map(l=>+l.played_on.slice(0,4)))].sort((a,b)=>b-a);

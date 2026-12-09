@@ -52,7 +52,7 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
       const clickChip = () => pg.click('#lateChip');
       const noFx = () => pg.evaluate(() => { const x = document.getElementById('bdgFx'); if (x) x.remove() });
       const login = async () => { await until(async () => !!(await pg.$('#ph'))); await pg.fill('#ph', '0412 345 678'); await noFx(); await pg.click('[data-a="sendCode"]'); await pg.settle(400);
-        await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456'); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 10000 }).catch(() => { }) };
+        await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456'); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 10000 }).catch(e => { throw new Error('登录后等 ME 就绪超时（R003）' + '：' + e.message) }) };
       return { pg, ctx, errs, S, until, shown, tab, goTab, chip, clickChip, login };
     };
     const idle = () => new Promise(r => setTimeout(r, 1500));
@@ -61,9 +61,9 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
     // ① / ②：公开列表还没回来 / 按分享码单独取的途中，用户换到「我的」
     for (const [name, code, id, path_] of [['① 公开列表读取中换页', 'Ab3k', G1, '/api/games'], ['② 按分享码单独取的途中换页', 'Zz9q', G2, '/api/game']]) {
       const S = {}, release = hold(S, path_), s = await open(code, S);
-      if (path_ === '/api/game') await s.until(async () => S.api.some(a => a.startsWith('/api/game?')));
+      if (path_ === '/api/game') if (!(await s.until(async () => S.api.some(a => a.startsWith('/api/game?'))))) throw new Error('等 /api/game 请求发出超时（R003）');
       await s.goTab('mine'); await s.pg.settle(200); release();
-      await s.until(async () => !!(await s.chip()) || (await s.shown()) === id); await idle();
+      if (!(await s.until(async () => !!(await s.chip()) || (await s.shown()) === id))) throw new Error(tag(name + '：等入口出现或直接打开超时（R003）')); await idle();
       T(tag(name + '：不自动打开，人还在「我的」'), await s.shown() == null && await s.tab() === 'mine', { shown: await s.shown(), tab: await s.tab() });
       T(tag(name + '：给可点的入口'), /球局/.test(await s.chip()), await s.chip());
       if (await s.chip()) { await s.clickChip();
@@ -72,8 +72,8 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
     }
     // ③：看不到的局 + 换了页：不弹登录框打断；点入口 → 登录 → 回到球局
     { const S = {}, release = hold(S, '/api/game'), s = await open('Priv1', S);
-      await s.until(async () => S.api.some(a => a.startsWith('/api/game?'))); await s.goTab('mine'); await s.pg.settle(200); release();
-      await s.until(async () => !!(await s.chip()) || !!(await s.pg.$('#ph'))); await idle();
+      if (!(await s.until(async () => S.api.some(a => a.startsWith('/api/game?'))))) throw new Error('等 /api/game 请求发出超时（R003）'); await s.goTab('mine'); await s.pg.settle(200); release();
+      if (!(await s.until(async () => !!(await s.chip()) || !!(await s.pg.$('#ph'))))) throw new Error('等入口或登录框出现超时（R003）'); await idle();
       T(tag('③ 换页后：不自动弹登录框'), !(await s.pg.$('#ph')), await s.chip());
       T(tag('③ 换页后：给「登录后查看」入口'), /登录后查看/.test(await s.chip()), await s.chip());
       if (await s.chip()) { await s.clickChip(); await s.login();
@@ -85,28 +85,28 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
       T(tag('④ 没离开首页：照旧自动打开，不出入口'), await s.until(async () => await s.shown() === G1) && !(await s.chip()), { shown: await s.shown(), chip: await s.chip() }); await s.ctx.close() }
     // ⑥：没换页：链接弹的登录面板登录 → 回到球局
     { const s = await open('Priv1', {});
-      await s.until(async () => !!(await s.pg.$('#ph'))); await s.login();
+      if (!(await s.until(async () => !!(await s.pg.$('#ph'))))) throw new Error('等链接的登录框出现超时（R003）'); await s.login();
       T(tag('⑥ 链接的登录面板登录后：打开这一局'), await s.until(async () => await s.shown() === G3), { shown: await s.shown(), chip: await s.chip(), api: s.S.api });
       T(tag('⑥ 没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
     // ⑧：别的弹层开着时点入口：收起后打开，不能画在弹层底下
     { const S = {}, release = hold(S, '/api/games'), s = await open('Ab3k', S);
       await s.pg.evaluate(W => { if (W) { openModal('<div class="m-b">别的弹窗</div>'); document.querySelector('#pop').classList.add('show') } else { openSheet('<div>别的弹层</div>'); UI.sheetBack = () => openSheet('<div>上一层</div>') } }, W); release();
-      await s.until(async () => !!(await s.chip())); await s.clickChip(); await s.pg.settle(600);
+      if (!(await s.until(async () => !!(await s.chip())))) throw new Error('等入口出现超时（R003）'); await s.clickChip(); await s.pg.settle(600);
       const left = await s.pg.evaluate(() => [...document.querySelectorAll('#sbg.show,#sheet.show,#mbg.show,#pop.show')].map(e => e.id));
       T(tag('⑧ 弹层开着时点入口：弹层全部收起，看得到这一局'), !left.length && await s.shown() === G1, { left, shown: await s.shown() }); await s.ctx.close() }
     // ⑦：iPhone Safari 登录前多一层引导（引导也是登录的一步）
     if (!W) for (const move of [false, true]) { const name = '⑦ Safari 引导' + (move ? '（换页后点入口）' : '（没换页）');
       const S = { ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1' }, release = hold(S, '/api/game'), s = await open('Priv1', S);
-      await s.until(async () => S.api.some(a => a.startsWith('/api/game?'))); if (move) await s.goTab('mine'); release();
-      if (move) { await s.until(async () => !!(await s.chip())); await s.clickChip() }
+      if (!(await s.until(async () => S.api.some(a => a.startsWith('/api/game?'))))) throw new Error('等 /api/game 请求发出超时（R003）'); if (move) await s.goTab('mine'); release();
+      if (move) { if (!(await s.until(async () => !!(await s.chip())))) throw new Error('等入口出现超时（R003）'); await s.clickChip() }
       await s.pg.click('[data-a="authAnyway"]'); await s.login();
       T(tag(name + '：登录后打开这一局'), await s.until(async () => await s.shown() === G3), { shown: await s.shown(), chip: await s.chip() }); await s.ctx.close() }
     // ⑤：已登录且有快照：先画出快照里的这一局，用户关掉后最新数据才回来 → 不重新打开
     { const S = {}, s = await open('Ab3k', S);
       await s.login().catch(() => { }); if (!(await s.pg.evaluate(() => !!ME))) { await s.pg.evaluate(() => openAuth(null)); await s.login() }
-      await s.until(async () => await s.pg.evaluate(() => !!localStorage.getItem('nbq_snap')));
+      if (!(await s.until(async () => await s.pg.evaluate(() => !!localStorage.getItem('nbq_snap'))))) throw new Error('等快照写入超时（R003）');
       const release = hold(S, '/api/games/mine'); await s.pg.reload(); await s.pg.settle(600);
-      await s.until(async () => await s.shown() === G1);
+      if (!(await s.until(async () => await s.shown() === G1))) throw new Error('等链接的球局打开超时（R003）');
       T(tag('⑤ 快照先画出这一局'), await s.shown() === G1, { shown: await s.shown() });
       await s.pg.click(W ? '#landRoot [data-a="home"]' : '#detail [data-a="explore"], #detail [data-a="back"]'); await s.goTab('mine'); await s.pg.settle(200); release();
       T(tag('⑤ 最新数据读回来了'), await s.until(async () => await s.pg.evaluate(() => !NBQ_STALE))); await idle();

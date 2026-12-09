@@ -3,6 +3,7 @@
 //   node tools/proto/proto.mjs test [场景.mjs] 页.html [--shots=目录] [--only=375#] 每个状态查报错、横向溢出、undefined/NaN、禁用词、自定义断言
 //     不给清单：用同系列默认 docs/prototypes/{系列}/场景.mjs（页名 {系列}_v{号}_{版本名}.html；diff 同理）
 //   node tools/proto/proto.mjs diff 场景.mjs 旧.html 新.html [--only=…]           两页同步走同一串状态，逐元素比计算样式与位置；0 处不同为过
+//   node tools/proto/proto.mjs diff 场景.mjs 原型.html https://预览站/… [--only=…] 原型 vs 正式页：只比清单 compare 点名的元素，known 里的算已知项（#1116 第 8 条）
 //   node tools/proto/proto.mjs montage 出图.jpg a.jpg b.jpg …                       一排最多 5 张拼一张（读图前 sips -Z 1100 缩）
 // 浏览器：~/.cache/nbq-tests 里的 playwright + 系统 Chrome（PROTO_CHANNEL= 留空改用自带 Chromium）。退出码：有问题 1。
 import { createRequire } from 'node:module';
@@ -17,7 +18,8 @@ const [mode, ...rest] = process.argv.slice(2);
 const opt = Object.fromEntries(rest.filter(a => a.startsWith('--')).map(a => a.slice(2).split('=')));
 const args = rest.filter(a => !a.startsWith('--'));
 const W = ms => new Promise(r => setTimeout(r, ms));
-const url = f => pathToFileURL(path.resolve(f)).href;
+const isUrl = f => /^https?:\/\//i.test(f);
+const url = f => isUrl(f) ? f : pathToFileURL(path.resolve(f)).href;
 const channel = process.env.PROTO_CHANNEL ?? 'chrome';
 const launch = () => chromium.launch(channel ? { channel } : {});
 
@@ -37,6 +39,26 @@ const dump = () => {
   }
   return out;
 };
+
+// 点名对照（#1116 第 8 条）：两页 DOM 不同（原型 vs 正式页）时只比 compare 点名的元素：第一个有尺寸的那个的位置 + 几项关键样式
+const CMP_KEYS = ['color', 'background-color', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'border-radius', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'border-top-width', 'border-top-color', 'box-shadow', 'opacity'];
+const pickDump = ({ sel, keys }) => sel.map(s => {
+  const e = s && [...document.querySelectorAll(s)].find(x => { const r = x.getBoundingClientRect(); return r.width >= 1 && r.height >= 1 });
+  if (!e) return null;
+  const c = getComputedStyle(e), r = e.getBoundingClientRect();
+  return [Object.fromEntries(keys.map(k => [k, c.getPropertyValue(k)])), [r.x, r.y, r.width, r.height].map(Math.round)];
+});
+// 比一对 pickDump：位置 / 尺寸差 > tol 像素、样式不同、一边找不到，各成一条
+function cmpPicked(names, a, b, tol) {
+  const out = [];
+  names.forEach((n, i) => {
+    if (!a[i] || !b[i]) { if (a[i] || b[i]) out.push(`${n} ${a[i] ? '对面找不到' : '原型找不到'}`); return }
+    const [s, r] = a[i], [s2, r2] = b[i], d = Object.keys(s).filter(k => s[k] !== s2[k]);
+    if (r.some((v, j) => Math.abs(v - r2[j]) > tol)) d.unshift('位置');
+    if (d.length) out.push(`${n} ${d.map(k => k === '位置' ? `位置 ${r.join()} → ${r2.join()}` : `${k}: ${s[k]} → ${s2[k]}`).join(' | ')}`);
+  });
+  return out;
+}
 
 // 性质断言（#1116 第 3 条）：清单里 props 点名才查，写法见 README。在页里跑；stat=true 时另查样式表（只查一次）
 const props = ({ cfg, stat }) => {
@@ -122,6 +144,10 @@ async function run() {
   if (!['test', 'diff'].includes(mode) || args.length < (mode === 'diff' ? 3 : 2)) { console.log(fs.readFileSync(new URL(import.meta.url)).toString().split('\n').slice(0, 6).join('\n')); process.exit(2); }
   const sc = (await import(pathToFileURL(path.resolve(args[0])).href)).default;
   const pages = args.slice(1).map(url);
+  // compare: { 名: '选择器' | ['原型选择器', '对面选择器'] }；给了就点名比，没给且对面是 URL 只能整页逐元素比（DOM 不同会满屏不同）
+  const cmp = mode === 'diff' && sc.compare ? Object.entries(typeof sc.compare === 'function' ? sc.compare() : sc.compare) : null;
+  if (mode === 'diff' && !cmp && args.slice(1).some(isUrl)) console.log('提示：对面是 URL 但清单没写 compare，按整页逐元素比（原型和正式页 DOM 不同时会满屏不同），写法见 README');
+  const known = sc.known || [], kn = [];
   const widths = sc.widths || [320, 375, 1280], hashes = sc.hashes || [''];
   const vp = sc.viewport || (w => ({ width: w, height: w > 900 ? 820 : 740 }));
   const b = await launch(), bad = [], shots = [];
@@ -132,14 +158,23 @@ async function run() {
     if (opt.only && !tag.startsWith(opt.only)) continue;
     const errs = [];
     const ps = await Promise.all(pages.map(async () => { const c = await b.newContext({ viewport: vp(w), reducedMotion: mode === 'diff' ? 'reduce' : 'no-preference' }); const p = await c.newPage(); p.setDefaultTimeout(sc.timeout ?? 5000); p.on('pageerror', e => errs.push(e.message)); return p }));
-    const gens = ps.map((p, i) => { const fail = m => bad.push(`${tag} ${m}`); return sc.states(p, { w, h, W, fail: i ? () => {} : fail }) });
-    await Promise.all(ps.map((p, i) => p.goto(pages[i] + h))); await W(sc.settle ?? 1100);
+    const gens = ps.map((p, i) => { const fail = m => bad.push(`${tag} ${m}`); return sc.states(p, { w, h, W, side: i, remote: isUrl(pages[i]), fail: i ? () => {} : fail }) });
+    await Promise.all(ps.map((p, i) => p.goto(pages[i] + h, isUrl(pages[i]) ? { timeout: 30000 } : {})));   // 预览站首屏慢，给 30 秒 await W(sc.settle ?? 1100);
     for (;;) {
       let r;
       try { r = await Promise.all(gens.map(g => g.next())) } catch (e) { bad.push(`${tag} 步骤出错：${e.message.split('\n')[0]}`); break }
       if (r.some(x => x.done)) { if (!r.every(x => x.done)) bad.push(`${tag} 两页状态数不同`); break }
       const label = r[0].value, key = `${tag} ${label}`; n++;
       await W(sc.wait ?? 450);
+      if (mode === 'diff' && cmp) {
+        const sides = [0, 1].map(i => cmp.map(([, s]) => Array.isArray(s) ? s[i] : s));
+        const [d, e] = await Promise.all(ps.map((p, i) => p.evaluate(pickDump, { sel: sides[i], keys: sc.compareKeys || CMP_KEYS })));
+        for (const m of cmpPicked(cmp.map(([n]) => n), d, e, sc.tol ?? 2)) {
+          const line = `${key} ${m}`; if (seen.has(m)) continue; seen.add(m);   // 同一处差异只报第一次出现的状态
+          (known.some(re => re.test(line)) ? kn : bad).push(line);
+        }
+        continue;
+      }
       if (mode === 'diff') {
         const [d, e] = await Promise.all(ps.map(p => p.evaluate(dump)));
         if (d.length !== e.length) { bad.push(`${key} 元素数 ${d.length} → ${e.length}`); continue }
@@ -169,8 +204,9 @@ async function run() {
     for (const p of ps) await p.context().close();
   }
   await b.close();
+  kn.forEach(x => console.log('·', x));
   bad.forEach(x => console.log('✗', x));
-  console.log(mode === 'diff' ? `状态 ${n}，不同 ${bad.length}` : `检查点 ${n}，问题 ${bad.length}`);
+  console.log(mode === 'diff' ? `状态 ${n}，不同 ${bad.length}${cmp ? `（点名 ${cmp.length} 个元素，已知 ${kn.length} 条不算）` : ''}` : `检查点 ${n}，问题 ${bad.length}`);
   if (shots.length) await montage(path.join(opt.shots, '拼图.jpg'), shots);
   process.exit(bad.length ? 1 : 0);
 }

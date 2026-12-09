@@ -146,7 +146,7 @@ const { U, NOW } = M;
   S.feedDown = true; const gc = S.cfgGets || 0;
   await pg.reload(); await pg.settle(900);
   await until(() => E(() => !!document.querySelector('#tabbar [data-tab="side"]')));
-  await pg.waitForFunction(() => ME && ME.name === 'Sam', null, { timeout: 20000 }).catch(() => { });
+  await pg.waitForFunction(() => ME && ME.name === 'Sam', null, { timeout: 20000 }).catch(e => { throw new Error('登录后等 ME 就绪超时（R003）：' + e.message) });
   await E(() => { LOC.asked = true; closeSheet() }).catch(() => { }); await pg.settle(300);
   await pg.click('#tabbar [data-tab="side"]'); await pg.settle(800);
   const cached = await rows();

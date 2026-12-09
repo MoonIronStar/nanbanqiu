@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
-const ctx = vm.createContext({ Date, String, Math, Object, Set, Array, JSON }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0505-手帐_规则.js'), 'utf8') + ';this.R={grScoreRes,grAutoSkill,grBestStreak,grCurStreak,grDaysAgo,grGreetHour,grGreetLine,grFixDue,grPickCard,grMoments,grFriends,grTopFriends,grFirstMeet,grYearReview,grYears,grInRange,grHours,grTopOf}', ctx);
+const ctx = vm.createContext({ Date, String, Math, Object, Set, Array, JSON }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0505-手帐_规则.js'), 'utf8') + ';this.R={grScoreRes,grAutoSkill,grBestStreak,grCurStreak,grDaysAgo,grGreetHour,grGreetLine,grFixDue,grPickCard,grPending,grMoments,grFriends,grTopFriends,grFirstMeet,grYearReview,grYears,grInRange,grHours,grTopOf,grAssessPair,grSkillNotes}', ctx);
 const R = ctx.R; let seq = 0;
 const L = (played_on, x = {}) => ({ id: 'L' + String(++seq).padStart(5, '0'), played_on, kind: 'play', fmt: 'single', place: null, partners: [], opponents: [], notes: [], dur_h: null, ...x });
 const N = (kind, body, x = {}) => ({ id: 'N' + (++seq), kind, skill: null, body, asked_on: null, insights: [], ...x });
@@ -36,6 +36,11 @@ T('顶部卡：回访一件 / 几件（最多 3）', R.grPickCard({ logs: [f30],
   && R.grPickCard({ logs: [1, 2, 3, 4].map(i => L('2026-11-0' + i, { notes: [N('fix', 'x' + i)] })), today: TODAY }).notes.length === 3);
 T('顶部卡：一条没记过 → 还没记过；点过以后再说 → 无', R.grPickCard({ logs: [], today: TODAY }).n === 'first' && R.grPickCard({ logs: [], today: TODAY, firstSeen: true }) === null);
 T('顶部卡：有记录又没什么可问 → 无（一次一张、只出成立的）', R.grPickCard({ logs: [f10], today: TODAY }) === null);
+// —— 打完没写：已结束、没取消、7 天内、没记过、没先不写，取最近一场
+const G = (id, on, x = {}) => ({ id, on, ended: true, cancelled: false, ...x });
+T('打完没写：取最近一场', R.grPending([G('a', '2026-12-05'), G('b', '2026-12-08'), G('c', '2026-12-01')], [], [], TODAY).id === 'b');
+T('打完没写：没结束 / 取消 / 超过 7 天 / 记过 / 先不写 都不算', R.grPending([G('a', TODAY, { ended: false }), G('b', '2026-12-08', { cancelled: true }), G('c', '2026-12-01'), G('d', '2026-12-07'), G('e', '2026-12-06')], [L('2026-12-07', { game_id: 'd' })], ['e'], TODAY) === null
+  && R.grPending([G('c', '2026-12-02')], [], [], TODAY).id === 'c' && R.grPending([], null, null, TODAY) === null);
 // —— 一些日子
 const hist = [L('2026-01-03', { partners: [], opponents: ['Ken'], place: 'Royal Park' }), L('2026-02-01', { fmt: 'double', partners: ['Emma'], opponents: ['Ken', 'Leo'], place: 'Albert Park' }),
   L('2026-03-01', { kind: 'lesson', fmt: null, coach: 'Tom', fee: 80, place: 'Kooyong' }), ...Array.from({ length: 8 }, (_, i) => L('2026-04-' + String(i + 1).padStart(2, '0'), { place: 'Royal Park', opponents: ['Ken'], notes: i ? [] : [N('good', '反手斜线'), N('idea', '早点到')] }))];
@@ -56,6 +61,15 @@ T('年度回顾：没球友 / 没地点 / 没课 / 没笔记的帧不出', Y2.fr
 T('年度回顾：这年没记录 → null', R.grYearReview(hist, 2024) === null);
 // —— 年份
 T('年份筛选与有记录的年份（跨年）', R.grInRange([...hist, L('2025-12-31')], 2025).length === 1 && R.grInRange(hist, 'all').length === hist.length && R.grYears([...hist, L('2025-12-31')]).join() === '2026,2025');
+// —— 成长（P1c）：自评现在 vs 约半年前那次；某一项的笔记
+const A = (d, v) => ({ assessed_on: d, serve: v, forehand: v, backhand: null, volley: v, footwork: v, mental: v });
+const ap = R.grAssessPair([A('2026-01-10', 2), A('2026-05-01', 3), A('2026-07-01', 3), A('2026-12-01', 4)], TODAY);
+T('自评：现在 = 最新一次；对比 = ≥ 150 天前里最近的那次，几个月前', ap.cur.assessed_on === '2026-12-01' && ap.old.assessed_on === '2026-07-01' && ap.months === 5, ap);
+T('自评：都不到 150 天 → 取最早那次；只有一次 → 不对比；没有 → null', R.grAssessPair([A('2026-11-01', 2), A('2026-12-01', 3)], TODAY).old.assessed_on === '2026-11-01'
+  && R.grAssessPair([A('2026-12-01', 3)], TODAY).old === null && R.grAssessPair([], TODAY) === null && R.grAssessPair(null, TODAY) === null);
+T('自评：乱序也按日期', R.grAssessPair([A('2026-12-01', 4), A('2026-01-10', 2)], TODAY).cur.assessed_on === '2026-12-01');
+const sn = R.grSkillNotes([L('2026-11-01', { notes: [N('good', '正手稳', { skill: 'forehand' }), N('fix', '发球', { skill: 'serve' })] }), L('2026-12-01', { notes: [N('fix', '正手晚', { skill: 'forehand' })] })], 'forehand');
+T('某一项的笔记：只这一项、新的在前', sn.map(n => n.body).join() === '正手晚,正手稳', sn.map(n => n.body));
 // —— 5000 条性能
 const big = Array.from({ length: 5000 }, (_, i) => L(`20${16 + (i % 10)}-${String(1 + (i % 12)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`, { opponents: ['p' + (i % 40)], place: 'c' + (i % 9), notes: [N(i % 3 ? 'good' : 'fix', 'x')] }));
 const t0 = Date.now(); R.grMoments(big); R.grFriends(big); R.grYearReview(big, 2020); R.grPickCard({ logs: big, today: TODAY }); R.grBestStreak(big); R.grCurStreak(big, TODAY);

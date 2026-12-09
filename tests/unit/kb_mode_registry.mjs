@@ -142,4 +142,9 @@ if (aria && Array.isArray(aria.levels)) {
 const problems = check(parse(texts), reg, today);
 T('键盘模式与登记表一致、数量与期限在预算内', problems.length === 0, problems);
 for (const x of reg.modes) { const d = Math.round((Date.parse(x.deleteBy) - Date.parse(today)) / 864e5); if (d >= 0 && d <= 21) console.log(`提醒：键盘模式 ${x.name} 还有 ${d} 天到删除期限 ${x.deleteBy}（到期这条守卫会红）`) }
+// R002：记住实验模式必须同时记写入时刻（否则过期无从判断，12-03 那样的残留又回来了）。每处 setItem('nbq_kbmode', …) 紧跟着写 nbq_kbmode_at。
+const bare = srcs => srcs.reduce((n, s) => n + (s.match(/setItem\(\s*['"]nbq_kbmode['"]/g) || []).length - (s.match(/setItem\(\s*['"]nbq_kbmode['"]\s*,[^()]*\)\s*,\s*localStorage\.setItem\(\s*['"]nbq_kbmode_at['"]/g) || []).length, 0);
+const AT = "localStorage.setItem('nbq_kbmode_at',Date.now())";
+T('自测 红：写 nbq_kbmode 不带写入时刻', bare([s0.replace(',' + AT, '')]) === 1, bare([s0.replace(',' + AT, '')]));
+T('写 nbq_kbmode 必须带 nbq_kbmode_at（过期时间）', bare(texts) === 0, bare(texts));
 console.log(`\nkb_mode_registry: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

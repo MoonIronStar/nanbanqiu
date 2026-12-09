@@ -33,6 +33,13 @@ async function flow(b, model, query, tag) {
   let ag = await age(8 * 864e5); T('记住超过 7 天 → 回到 js 并清掉两个键', ag.m === 'js' && ag.ls === null && ag.at === null, ag);
   ag = await age(864e5); T('记住 1 天 → 仍是 native', ag.m === 'native' && ag.ls === 'native', ag);
   ag = await age(null); T('旧记录没有时刻 → 本次仍 native，并补上写入时刻（7 天后过期）', ag.m === 'native' && ag.at !== null && ag.d >= 0 && ag.d < 6e4, ag);
+  // ---- 实验模式常驻「换回」按钮（R002）：不带 ?dbg 也看得见（残留在正式站时用户靠它退出），点一下回到 js 并清记忆；默认 js 没有 ----
+  { const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await c.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', 1); localStorage.setItem('nbq_kbmode', 'native'); localStorage.setItem('nbq_kbmode_at', String(Date.now())) } });
+    const p = await openKbPage(b, {}, '?x=1', c); const has = await p.pg.isVisible('#nbqKbExit'); T('记住的实验模式、不带 ?dbg → 有「实验模式中 · 换回」按钮', has);
+    if (has) { await Promise.all([p.pg.waitForNavigation(), p.pg.click('#nbqKbExit')]); await p.W(700);
+      const r = await p.E(() => ({ m: NBQ_KBMODE, ls: localStorage.getItem('nbq_kbmode'), at: localStorage.getItem('nbq_kbmode_at'), btn: !!document.getElementById('nbqKbExit'), q: location.search })); T('点换回 → js、两个键清掉、按钮消失、其余参数保留', r.m === 'js' && r.ls === null && r.at === null && !r.btn && /x=1/.test(r.q), r) }
+    await c.close();
+    const d = await openKbPage(b, {}, '?dbg'); T('默认 js 没有换回按钮', !(await d.pg.$('#nbqKbExit'))); await d.ctx.close() }
   // ---- 同一替身、同一流程：js 对照 vs native ----
   for (const [kind, model] of [['标签页', { kind: 'tab', barH: 50 }], ['主屏+iOS26', { kind: 'standalone', stick: true }]]) {
     const js = await flow(b, model, '?dbg', 'js'), nat = await flow(b, model, '?dbg&kbmode=native', 'native'), lift = await flow(b, model, '?dbg&kbmode=lift', 'lift'); const kbH = 336;

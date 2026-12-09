@@ -189,33 +189,33 @@ const USER = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr:
   //   刚打开就核对出作废 → 换新码后静默刷新一次，让页面加载那一刻读到的就是新码（用 Safari 自带分享添加也对）；之后不再刷新
   const preset2 = ([code]) => { try { localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT', refresh_token: 'SBRT', expires_at: Math.floor(Date.now() / 1000) + 3000, uid: 'sb-1', phone: '61412345678' })); if (!localStorage.getItem('nbq_ho')) localStorage.setItem('nbq_ho', JSON.stringify({ code, exp: Date.now() + 20 * 3600e3, uid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' })) } catch (_) { } try { sessionStorage.setItem('__ld', String((+sessionStorage.getItem('__ld') || 0) + 1)) } catch (_) { } };
   s = await open(IOS, 'https://nanbanqiu.app/', { init: preset2, initArg: [CODE], check: false, code: NEW });
-  await s.pg.until(() => s.pg.evaluate(n => sessionStorage.getItem('__ld') === '2' && typeof ME !== 'undefined' && !!ME && (JSON.parse(localStorage.getItem('nbq_ho') || '{}').code === n), NEW), 20000); await s.pg.settle(1000);   // 等「刷新完 + 已登录 + 新码已存」这个真正的完成信号，不靠固定时间（#304 第4条）
+  if (!(await s.pg.until(() => s.pg.evaluate(n => sessionStorage.getItem('__ld') === '2' && typeof ME !== 'undefined' && !!ME && (JSON.parse(localStorage.getItem('nbq_ho') || '{}').code === n), NEW), 20000))) throw new Error('等刷新完、已登录且新交接码存好超时（R003）'); await s.pg.settle(1000);   // 等「刷新完 + 已登录 + 新码已存」这个真正的完成信号，不靠固定时间（#304 第4条）
   T('⑧ 缓存的码已作废：换成新码，并静默刷新一次', await s.pg.evaluate(() => sessionStorage.getItem('__ld')) === '2' && s.S.n === 1 && await s.pg.evaluate(n => JSON.parse(localStorage.getItem('nbq_ho')).code === n, NEW), [s.S.n]);
   T('⑧ 刷新后页面加载那一刻就是新码（HO_AT_LOAD），不再刷新第二次', await s.pg.evaluate(n => HO_AT_LOAD === '/api/manifest?h=' + n && sessionStorage.getItem('__ld') === '2', NEW) && await s.man() === '/api/manifest?h=' + NEW, await s.man());
   await s.pg.evaluate(() => { window.__before = true; openA2HS() }); await s.pg.settle(1500);
   T('⑧ 这时开步骤页：安装配置已经是对的，不再刷新', await s.pg.evaluate(() => window.__before === true && !!document.querySelector('#sheet.show [data-a="a2hsDone"]')));
   T('⑧ 没有页面报错', !s.errs.length, s.errs); await s.ctx.close();
-  s = await open(IOS, 'https://nanbanqiu.app/', { init: preset, initArg: [CODE] }); await s.pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 10000 }).catch(() => { }); await s.pg.settle(600);
+  s = await open(IOS, 'https://nanbanqiu.app/', { init: preset, initArg: [CODE] }); await s.pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 10000 }).catch(e => { throw new Error('开页后等 ME 恢复超时（R003）' + '：' + e.message) }); await s.pg.settle(600);
   T('⑧ 缓存的码还有效：只核对、不要新码，安装配置不变', s.S.checks === 1 && s.S.n === 0 && await s.man() === '/api/manifest?h=' + CODE, [s.S.checks, s.S.n]);
   await s.pg.evaluate(() => { window.__before = true; openA2HS() }); await s.pg.settle(1500);
   T('⑧ 缓存的码还有效：开步骤页不刷新', await s.pg.evaluate(() => window.__before === true && !!document.querySelector('#sheet.show [data-a="a2hsDone"]'))); await s.ctx.close();
 
   // ⑧b 本机有登录、页面打开时没带码（比如码过期了）：不静默刷新；打开「添加到主屏幕」步骤页才刷新一次，并自动回到步骤页（hoGuide，兜底）
   const bare = () => { try { localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT', refresh_token: 'SBRT', expires_at: Math.floor(Date.now() / 1000) + 3000, uid: 'sb-1', phone: '61412345678' })) } catch (_) { } };
-  s = await open(IOS, 'https://nanbanqiu.app/', { init: bare }); await s.pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME && /\/api\/manifest\?h=/.test(document.querySelector('link[rel="manifest"]').getAttribute('href')), null, { timeout: 10000 }).catch(() => { }); await s.pg.settle(1200);
+  s = await open(IOS, 'https://nanbanqiu.app/', { init: bare }); await s.pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME && /\/api\/manifest\?h=/.test(document.querySelector('link[rel="manifest"]').getAttribute('href')), null, { timeout: 10000 }).catch(e => { throw new Error('开页后等 ME 和带码的 manifest超时（R003）' + '：' + e.message) }); await s.pg.settle(1200);
   T('⑧b 打开时没带码：换好了新码，但页面没有自己刷新', await s.pg.evaluate(() => HO_AT_LOAD === '/manifest.webmanifest') && await s.man() === '/api/manifest?h=' + CODE, [await s.man()]);
   await s.pg.evaluate(() => { window.__before = true; openA2HS() });
-  await s.pg.waitForFunction(() => !window.__before && typeof ME !== 'undefined' && !!ME && !!document.querySelector('#sheet.show [data-a="a2hsDone"]'), null, { timeout: 15000 }).catch(() => { }); await s.pg.settle(300);
+  await s.pg.waitForFunction(() => !window.__before && typeof ME !== 'undefined' && !!ME && !!document.querySelector('#sheet.show [data-a="a2hsDone"]'), null, { timeout: 15000 }).catch(e => { throw new Error('刷新后等添加到桌面面板超时（R003）' + '：' + e.message) }); await s.pg.settle(300);
   T('⑧b 打开步骤页：刷新一次、自动回到步骤页，刷新后加载那一刻就带码', await s.pg.evaluate(() => !window.__before && !!document.querySelector('#sheet.show [data-a="a2hsDone"]') && /\/api\/manifest\?h=/.test(HO_AT_LOAD)));
   await s.pg.evaluate(() => { closeSheet(); window.__before = true; openA2HS() }); await s.pg.settle(1500);
   T('⑧b 安装配置已经是对的：再开步骤页不刷新', await s.pg.evaluate(() => window.__before === true)); await s.ctx.close();
 
   // ⑧c 同一标签页：带码打开 → 退出 → 再登录（登录后还有事要做）：不能静默刷新（刷新会吃掉要做的事）
   { const init = ([code]) => { try { sessionStorage.setItem('__ld', String((+sessionStorage.getItem('__ld') || 0) + 1)) } catch (_) { } try { localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT', refresh_token: 'SBRT', expires_at: Math.floor(Date.now() / 1000) + 3000, uid: 'sb-1', phone: '61412345678' })); if (!localStorage.getItem('nbq_ho')) localStorage.setItem('nbq_ho', JSON.stringify({ code, exp: Date.now() + 20 * 3600e3, uid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' })) } catch (_) { } };
-    s = await open(IOS, 'https://nanbanqiu.app/', { init, initArg: [CODE] }); await s.pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME && /\/api\/manifest\?h=/.test(HO_AT_LOAD), null, { timeout: 10000 }).catch(() => { }); await s.pg.settle(800);
+    s = await open(IOS, 'https://nanbanqiu.app/', { init, initArg: [CODE] }); await s.pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME && /\/api\/manifest\?h=/.test(HO_AT_LOAD), null, { timeout: 10000 }).catch(e => { throw new Error('开页后等 ME 且载入时 manifest 带码超时（R003）' + '：' + e.message) }); await s.pg.settle(800);
     await s.pg.evaluate(() => { closeSheet(); sbaLogout(); render() }); await s.pg.settle(600); s.S.code = 'M'.repeat(43);   // 再登录要到的是另一个码（和页面打开时带的不同）
     await s.pg.evaluate(() => { try { sessionStorage.setItem('nbq_a2hs_first', '1') } catch (_) { } openAuth(() => { window.__nx = 1 }) }); await s.pg.fill('#ph', '0412 345 678'); await s.pg.click('[data-a="sendCode"]'); await s.pg.waitForFunction(() => { const o = document.getElementById('otp'); return !!o && typeof o.oninput === 'function' }); await s.pg.fill('#otp', '123456');
-    await s.pg.waitForFunction(() => window.__nx === 1, null, { timeout: 10000 }).catch(() => { }); await s.pg.settle(2000);
+    await s.pg.waitForFunction(() => window.__nx === 1, null, { timeout: 10000 }).catch(e => { throw new Error('等页面置位 __nx超时（R003）' + '：' + e.message) }); await s.pg.settle(2000);
     T('⑧c 退出再登录（有接着要做的事）：不刷新，接着做', await s.pg.evaluate(() => window.__nx === 1 && sessionStorage.getItem('__ld') === '1'), await s.pg.evaluate(() => sessionStorage.getItem('__ld')));
     T('⑧c 没有页面报错', !s.errs.length, s.errs); await s.ctx.close() }
 
@@ -256,7 +256,7 @@ const USER = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr:
     s = await open(IOS, 'https://nanbanqiu.app/', { init: seq });
     await s.pg.evaluate(() => go('me')); s.S.meDelay = 3000;
     const doing = s.login();
-    await s.pg.until(() => s.pg.evaluate(() => sessionStorage.getItem('__ld') === '2' && typeof UI !== 'undefined' && typeof nbqApply === 'function').catch(() => false), 20000);
+    if (!(await s.pg.until(() => s.pg.evaluate(() => sessionStorage.getItem('__ld') === '2' && typeof UI !== 'undefined' && typeof nbqApply === 'function').catch(() => false), 20000))) throw new Error('等刷新后页面脚本就绪超时（R003）');
     await s.pg.evaluate(() => document.querySelector('#tabbar [data-tab="mine"]').click()); await doing; await fresh(); await s.pg.settle(800);
     T('⑪ 刷新后数据回来前换到「我的球局」：不被拉回', await s.pg.evaluate(() => UI.tab) === 'mine', await seqOf(2)); await s.ctx.close();
 

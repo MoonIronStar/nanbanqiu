@@ -6,7 +6,7 @@
 | 文件 | 干什么 |
 |---|---|
 | `derive.py` | 从上一版派生新版：断言式替换、区间替换、换版本号与存储键、合并覆盖层、`node --check` 每段脚本、体积护栏 |
-| `proto.mjs` | `test` 自测 / `diff` 两页逐元素比计算样式 / `--shots` 截图 + 自动拼图 / `montage` 拼任意图 |
+| `proto.mjs` | `test` 自测 / `diff` 两页逐元素比计算样式（或原型 vs 预览站点名对照）/ `--shots` 截图 + 自动拼图 / `montage` 拼任意图 |
 | `example_scenario.mjs` | 场景清单样例（手帐 v66）：复制一份改选择器 |
 
 ## 一版的完整流程（命令）
@@ -29,6 +29,14 @@ node tools/proto/proto.mjs test 场景.mjs docs/prototypes/网球日志_v67_合�
 - `props`（性质断言，点名才查；写成 `({w,h,label}) => ({…})` 可按宽度 / 状态开关）：
   `align: [['.hi', '#top .yr'], …]` 每组顶部 ±1px ｜ `oneSolid: true|选择器` 看得见的实心按钮最多一个 ｜ `contrast: true|4.5` 文字对比度（大字按 3）｜ `tap: true|选择器`、`tapMin: 44` 点击区 ｜ `noDigit: '.hi small'` ｜ `dupClass: true` 同条件下重复的选择器 ｜ `rawColor: true` `--变量` 以外的颜色字面量。后两条只查一次；同一条问题只报第一次出现。被遮罩 / 关着的弹层盖住的元素不算；有背景图 / 渐变的底色算不准，跳过对比度。
 - `diff` 两页各开一个上下文同步走，`reducedMotion: reduce`；悬停、按下态比不到，要看图。
+
+## 原型 vs 正式页（#1116 第 8 条，进正式代码时用）
+`node tools/proto/proto.mjs diff 场景.mjs 原型.html https://<预览站>/…`：第二页可以是 URL（本地文件、`http://localhost`、预览站都行），两边走同一份场景清单。两页 DOM 不同，所以清单加：
+- `compare: { 名: '选择器' | ['原型选择器', '正式页选择器'] }`：只比点名元素（第一个有尺寸的）的位置尺寸（差 > `tol` 像素，默认 2）和 `compareKeys`（默认颜色、底色、字号字重行高字距、圆角、内边距、上边框、阴影、透明度）。一边找不到也报。
+- `known: [/正则/]`：命中的算已知项，打 `·` 不计数；0 处不同为过。
+- `states(p, { side, remote })`：`side` 0 原型 / 1 正式页，入口不同（登录、hash、按钮）在这里分叉；正式页要登录就先在预览站登好测试号再跑。
+- 没写 `compare` 而对面是 URL：照旧整页逐元素比，会提示。
+- 2026-12-09 实测：v68 本地文件 vs 同一份经 `http://127.0.0.1` → 0 处不同；对面加 `.hi{letter-spacing:3px}` → 报 1 条；点名一个原型里没有的元素写进 `known` → 只记已知。
 
 ## 设计令牌（#1116 第 4 条）
 - `p.tokens()`：把 `docs/design/前端风格.md` §1 令牌表（手机版列）注入成 `<style id="nbq-tokens">@layer tokens{:root{…}}</style>`，放在第一段 `<style>` 前。原型自己的同名变量照样生效（画面不变）；新样式直接写 `var(--g)`，进正式代码零换算。会列出原型自定、与令牌不同的同名变量（风格漂移）。重复调用只换内容。

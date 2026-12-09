@@ -6,7 +6,7 @@
 const GR_NK=['good','fix','idea'];
 const GR_KD={good:['小进步','今天有什么进步或收获？'],fix:['想改进','有哪些地方需要多练习？'],idea:['小领悟','有什么小领悟？']};
 const GR_SKN={serve:'发球',forehand:'正手',backhand:'反手',volley:'截击',footwork:'步伐',mental:'心态'};
-const SZ={open:false,yr:null,months:3,hl:null,S:null,last:'play',nb:{}};
+const SZ={open:false,yr:null,months:3,hl:null,S:null,last:'play',nb:{},bye:null,pg:null,force:false,tab:'log',skv:null,skf:'all',av:null,rv:null,rvOff:0};
 const szNbNew=(L,k)=>({L:L||[],k:k||'good',s:'',man:0,e:-1});
 const szNbOf=key=>SZ.nb[key]||(SZ.nb[key]=szNbNew());
 const szNbLine=(x,i,on)=>`<div class="sz-nl${on?' on':''}"><button type="button" class="sz-nli" data-zn="${i}"><i class="sz-kd ${x.kind}"></i><span>${esc(x.body)}<small>${GR_KD[x.kind][0]}${x.skill?' · '+GR_SKN[x.skill]:''}</small></span></button>${on?`<button type="button" class="sz-nx" data-zx="${i}">删除</button>`:''}</div>`;

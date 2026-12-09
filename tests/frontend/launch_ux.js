@@ -22,7 +22,7 @@ const game = (n, now) => ({ id: `cccccccc-cccc-4ccc-8ccc-00000000000${n}`, share
       if (u.pathname === '/api/games') { S.hits++; return J(200, { games: Array.from({ length: S.n }, (_, i) => game(i + 1, now)), anon: true }) }
       return J(404, { error: 'not_found' }) });
     await pg.route(u => !/^https:\/\/nanbanqiu\.app\//.test(u.toString()), r => r.abort());
-    await pg.goto('https://nanbanqiu.app/g/Ab31'); await pg.waitForFunction(() => typeof UI !== 'undefined' && !!UI.detail, null, { timeout: 15000 }).catch(() => { }); await pg.settle(600);
+    await pg.goto('https://nanbanqiu.app/g/Ab31'); await pg.waitForFunction(() => typeof UI !== 'undefined' && !!UI.detail, null, { timeout: 15000 }).catch(e => { throw new Error('打开球局链接后等详情超时（R003）' + '：' + e.message) }); await pg.settle(600);
     T('② 落地页左上角的标志是可点的按钮', await pg.evaluate(() => !!document.querySelector('#dNav button.nb-brand[data-a="explore"]')));
     T('② 落地页有「看看更多球局」按钮', await pg.evaluate(() => [...document.querySelectorAll('#detail button[data-a="explore"]')].some(x => x.textContent.includes('看看更多球局'))));
     await pg.click('#dNav button.nb-brand'); await pg.settle(600);
@@ -31,7 +31,7 @@ const game = (n, now) => ({ id: `cccccccc-cccc-4ccc-8ccc-00000000000${n}`, share
     await pg.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')) }); await pg.settle(500);
     T('① 刚读过（不到 1 分钟）回到前台：不重复读', S.hits === h0, [S.hits, h0]);
     await pg.evaluate(() => { NBQ_FRESH_AT = Date.now() - 61000; document.dispatchEvent(new Event('visibilitychange')) });
-    await pg.waitForFunction(() => GAMES.length === 2, null, { timeout: 8000 }).catch(() => { }); await pg.settle(400);
+    await pg.waitForFunction(() => GAMES.length === 2, null, { timeout: 8000 }).catch(e => { throw new Error('等两场球局读入超时（R003）' + '：' + e.message) }); await pg.settle(400);
     T('① 过了 1 分钟回到前台：重读，新发布的球局进来了', await pg.evaluate(() => GAMES.length) === 2 && S.hits === h0 + 1, [await pg.evaluate(() => GAMES.length), S.hits]);
     T('①② 没有页面报错', !errs.length, errs); await ctx.close(); }
   // ---- ③④ 演示模式（已登录的演示账号）；无头浏览器 = 浏览器标签（ENV = safari）----
@@ -49,7 +49,7 @@ const game = (n, now) => ({ id: `cccccccc-cccc-4ccc-8ccc-00000000000${n}`, share
     T('③ 点「我已添加」：状态 installed，小卡片没有', await pg.evaluate(() => pushState() === 'installed' && pushNudgeHTML('game') === '' && pushNudgeHTML('invite') === ''));
     T('③ 已添加：申请成功页不再给按钮，只说从桌面图标打开', await pg.evaluate(() => { openApplied(GAMES[0].id); const s = document.querySelector('#sheet'); return !s.querySelector('[data-a="a2hs"]') && s.innerText.includes('桌面的南伴球图标') }));
     T('③ 「我已添加」记的是时间：46 天后失效，又会提醒', await pg.evaluate(() => { const k = 'nbq_a2hs_ok', v = localStorage.getItem(k); localStorage.setItem(k, String(Date.now() - 46 * 864e5)); localStorage.removeItem('nbq_a2hs_at'); const back = pushState() === 'need_install' && /data-a="a2hs"/.test(pushNudgeHTML('game')); localStorage.setItem(k, v); return +v > 0 && back }));
-    const shut = async () => { await pg.evaluate(() => closeSheet()); await pg.waitForFunction(() => !document.querySelector('#sheet.show'), null, { timeout: 5000 }).catch(() => { }) };   // 等面板真的关上（并发跑时动画慢，固定等会偶发）
+    const shut = async () => { await pg.evaluate(() => closeSheet()); await pg.waitForFunction(() => !document.querySelector('#sheet.show'), null, { timeout: 5000 }).catch(e => { throw new Error('等面板关上超时（R003）' + '：' + e.message) }) };   // 等面板真的关上（并发跑时动画慢，固定等会偶发）
     await shut();
     // ④
     await pg.evaluate(() => { try { localStorage.removeItem('nbq_push_asked') } catch (_) { } pnAfterLogin() }); await pg.settle(300);
@@ -58,7 +58,7 @@ const game = (n, now) => ({ id: `cccccccc-cccc-4ccc-8ccc-00000000000${n}`, share
     const canAsk = await pg.evaluate(() => pushState());
     if (canAsk === 'ask') {
       await shut(); await pg.evaluate(() => { document.querySelector('#sheet').classList.remove('show'); pnAfterLogin() });   // 演示账号会自己弹别的面板（徽章庆祝等，时间不定）；有别的面板时 pnAfterLogin 按设计不打断，所以先确保没有再调
-      await pg.waitForFunction(() => !!document.querySelector('#sheet.show [data-a="enablePush"]'), null, { timeout: 8000 }).catch(() => { });   // 等它真的出现（CI 上面板出现得慢，固定等 400ms 不够：11-14 CI 红过）
+      await pg.waitForFunction(() => !!document.querySelector('#sheet.show [data-a="enablePush"]'), null, { timeout: 8000 }).catch(e => { throw new Error('等开启通知按钮出现超时（R003）' + '：' + e.message) });   // 等它真的出现（CI 上面板出现得慢，固定等 400ms 不够：11-14 CI 红过）
       T('④ 主屏幕 App 里登录完：出现一步开通知', await pg.evaluate(() => !!document.querySelector('#sheet.show [data-a="enablePush"]')));
       await shut(); await pg.evaluate(() => pnAfterLogin()); await pg.settle(300);
       T('④ 只问一次', await pg.evaluate(() => !document.querySelector('#sheet.show [data-a="enablePush"]')));

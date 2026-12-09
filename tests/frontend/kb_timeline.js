@@ -96,6 +96,18 @@ async function run(b, opts, tag) {
   const norm = await g.E(() => NBQ_KBTL.log.filter(l => l.ev === 'kbgone').length);
   T('[M16] 正常失焦收键盘（有 focusout）不记 kbgone', norm === 0, norm);
   await g.ctx.close();
+  // ---- [pick] 点选后键盘收得多快（X1 的数字口径，#951）：tap 记录的摘要有 点下→失焦 / 摘 .kb / 键盘下去；读数不能被随后的 focusout 记录盖掉 ----
+  g = await openKbPage(b, { kind: 'tab', barH: 50 }, '?dbg'); await g.open();
+  const sy = await g.E(() => { const f = (t, typing, vvH, kb) => ({ t, vvH, vvTop: 0, innerH: 800, dT: 0, dB: 800, sT: 0, sB: 800, typing, y: 0, kb }); const a = NBQ_KBTL.analyze([f(0, true, 450, true), f(100, false, 450, true), f(250, false, 450, false), f(300, false, 800, false)]), n = NBQ_KBTL.analyze([f(0, true, 450, true), f(100, true, 450, true)]); return [a.blurMs, a.kbOffMs, a.vvBackMs, n.blurMs, n.kbOffMs, n.vvBackMs] });
+  T('[pick] 摘要口径：失焦 100 / 摘 .kb 250 / 键盘下去 300；没发生记 -1', JSON.stringify(sy) === '[100,250,300,-1,-1,-1]', sy);
+  await g.E(() => { const x = document.createElement('button'); x.id = 'pickx'; x.textContent = 'x'; document.body.appendChild(x); document.getElementById('rkQ').focus() }); await g.W(800);
+  await g.E(() => { const x = document.getElementById('pickx'); x.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); setTimeout(() => document.activeElement.blur(), 80) }); await g.W(2600);
+  const pk = await g.E(() => { const t = [...document.querySelectorAll('pre')].map(e => e.textContent).find(s => s.includes('最大单帧')) || '', r = NBQ_KBTL.log.filter(l => l.ev === 'tap').pop(); return { head: t.split('\n')[1], line: t.split('\n').find(l => l.startsWith('点选')), s: r && r.sum && [r.sum.blurMs, r.sum.kbOffMs, r.sum.vvBackMs] } });
+  T('[pick] 点选后失焦：tap 摘要三个时刻都量到（≥0），键盘下去不早于失焦', pk.s && pk.s.every(v => v >= 0) && pk.s[2] >= pk.s[0], pk);
+  T('[pick] 浮层主体已换成 focusout 记录时，「点选」那行仍在、带三个毫秒数', /^focusout/.test(pk.head || '') && /^点选 BUTTON#pickx：.*失焦\d+ms 摘kb\d+ms 键盘下去\d+ms$/.test(pk.line || ''), pk);
+  const cp = await g.E(() => { let got = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: v => { got = v; return Promise.resolve() } } }); document.getElementById('rkQ').focus(); const n0 = NBQ_KBTL.log.filter(l => l.ev === 'tap').length, c = [...document.querySelectorAll('pre button')].pop(); c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); const n1 = NBQ_KBTL.log.filter(l => l.ev === 'tap').length; c.click(); const j = JSON.parse(got || '{}'); return { added: n1 - n0, tgt: j.pick && j.pick.tgt, sum: !!(j.pick && j.pick.sum) } });
+  T('[pick] 「复制」带上最近一次点选（pick.tgt / pick.sum）；点浮层自己的按钮不算点选', cp.added === 0 && cp.tgt === 'BUTTON#pickx' && cp.sum, cp);
+  await g.ctx.close();
   T('页面没有报错', r.errs.length === 0, r.errs);
   await r.ctx.close(); await b.close();
   console.log(`kb_timeline: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
