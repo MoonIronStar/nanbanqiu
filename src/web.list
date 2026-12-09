@@ -75,6 +75,7 @@ shared/style/0345-保存反馈.css
 shared/style/0350-微信群入口开关.css
 shared/style/0360-迟到入口.css
 shared/style/0370-手帐.css
+shared/style/0371-手帐_封面.css
 web/page/0020-页面.html
 shared/page/0010-页面.html
 shared/script/0010-开头.js

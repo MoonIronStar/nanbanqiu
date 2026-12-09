@@ -38,26 +38,42 @@ function grMeta(l){const a=[];
   else{if(l.place)a.push(l.place);a.push(GR_LKN[l.lesson_kind]||'私教')}
   if(l.dur_h)a.push(l.dur_h+' 小时');return a.join(' · ')}
 
-/* ---- 页面 ---- */
-function szCover(ls,all){const t=szToday(),y=+t.slice(0,4),n=ls.length,ps=new Set(ls.flatMap(grWho)).size,cs=new Set(ls.filter(l=>l.place).map(l=>l.place)).size,st=grCurStreak(all,t);
+/* ---- 页面（第一屏对齐定稿原型 V68，P2a；样式在 0371）---- */
+const SZ_CVK='nbq_sz_cover',szCvMin=()=>{try{return localStorage.getItem(SZ_CVK)==='min'}catch(_){return false}};   // 封面收起：只记本机
+const SZ_CHEV='<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',SZ_PEN='<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>';
+// 每月一列圆点，一点一场；当前月荧光黄（全部 = 从最早一场到现在，最多 36 个月）
+function szDots(ls){const t=szToday(),Y=+t.slice(0,4),al=SZ.yr==='all',p2=n=>String(n).padStart(2,'0');let ms=[];
+  if(!al)for(let m=1;m<=12;m++)ms.push(`${SZ.yr}-${p2(m)}`);
+  else{if(!ls.length)return'';let[y]=ls[ls.length-1].played_on.split('-').map(Number),m=1;while(y<Y||(y===Y&&m<=+t.slice(5,7))){ms.push(`${y}-${p2(m)}`);m++;if(m>12){m=1;y++}}ms=ms.slice(-36)}
+  const cnt=ms.map(k=>ls.filter(l=>l.played_on.startsWith(k)).length),mx=Math.max(1,...cnt),W=326,cw=W/ms.length,rad=Math.min(4.6,cw*.3,58/mx/2.5),cur=t.slice(0,7);
+  const dots=ms.map((k,i)=>{const x=(cw*(i+.5)).toFixed(1),mo=+k.slice(5);let r='',lab='';for(let j=0;j<cnt[i];j++)r+=`<circle cx="${x}" cy="${(72-j*rad*2.5-rad).toFixed(1)}" r="${rad.toFixed(1)}" fill="${k===cur?'var(--lime)':'rgba(242,248,240,.8)'}"/>`;
+    if(al){if(mo===1)lab=`<text class="y" x="${(cw*i).toFixed(1)}" y="92">${k.slice(0,4)}</text>`;else if(mo%3===1&&ms.length<=24)lab=`<text x="${x}" y="92" text-anchor="middle">${mo}月</text>`;else if(mo===7)lab=`<text x="${x}" y="92" text-anchor="middle">7月</text>`}
+    else if(mo%3===1)lab=`<text x="${x}" y="92" text-anchor="middle">${mo}月</text>`;
+    if(al&&mo===1&&i)r+=`<line x1="${(cw*i).toFixed(1)}" x2="${(cw*i).toFixed(1)}" y1="4" y2="80" stroke="rgba(242,248,240,.16)"/>`;return r+lab}).join('');
+  return `<div class="sz-dots"><svg viewBox="0 0 ${W} 98" role="img" aria-label="每月场次">${dots}</svg></div>`}
+// 收起后的一行：N 场 · N 小时 + 近 12 个月小柱
+function szMini(ls,all){const t=szToday(),ks=[];for(let i=11;i>=0;i--)ks.push(new Date(Date.UTC(+t.slice(0,4),+t.slice(5,7)-1-i,1)).toISOString().slice(0,7));
+  const c=ks.map(k=>all.filter(l=>l.played_on.startsWith(k)).length),mx=Math.max(1,...c);
+  return `<div class="sz-mini"><b>${ls.length}</b>场 · ${Math.round(grHours(ls))} 小时<span class="sz-sp" aria-hidden="true">${c.map((v,i)=>`<i class="${i===11?'c':''}" style="height:${Math.round(v/mx*20)}px"></i>`).join('')}</span></div>`}
+function szCover(ls,all,back){const t=szToday(),y=+t.slice(0,4),n=ls.length,ps=new Set(ls.flatMap(grWho)).size,cs=new Set(ls.filter(l=>l.place).map(l=>l.place)).size,st=grCurStreak(all,t);
   const last=all.length?all.slice().sort(grByDate)[0].played_on:null,g=grGreetLine(all,t),f=(v,u,s)=>`<div><b>${v}<i>${u}</i></b><span>${s}</span></div>`;
-  const yrs=[y,...(all.some(l=>l.played_on.startsWith(String(y-1)))?[y-1]:[]),'all'];
-  return `<section class="sz-hero"><div class="sz-bar"><b>我的网球手帐</b><span class="sz-yr">${yrs.map(k=>`<button data-a="szYr" data-y="${k}" class="${String(SZ.yr)===String(k)?'on':''}">${k==='all'?'全部':k}</button>`).join('')}</span></div>
-    <p class="sz-hi">${grGreetHour(cwOf(new Date()).getHours())}，${esc(g.t)}</p>
-    ${n?`<div class="sz-big"><div class="sz-n"><b>${n}</b><span>场球</span></div><div class="sz-fx">${f(Math.round(grHours(ls)),'小时','在球场上')}${f(ps,'位','球友')}${f(cs,'处','球场')}${st?f(st,'周','连续在打'):last?f(grDaysAgo(last,t),'天','距上次'):''}</div></div>`:''}</section>`}
+  const yrs=[y,...(all.some(l=>l.played_on.startsWith(String(y-1)))?[y-1]:[]),'all'],nm=typeof ME!=='undefined'&&ME&&ME.name?'，'+esc(ME.name):'';
+  return `<section class="sz-hero">${back}<div class="sz-bar"><span class="sz-nm">我的网球手帐</span><div class="sz-yr">${yrs.map(k=>`<button data-a="szYr" data-y="${k}" class="${String(SZ.yr)===String(k)?'on':''}">${k==='all'?'全部':k}</button>`).join('')}</div></div>
+    <div class="sz-hi">${grGreetHour(cwOf(new Date()).getHours())}${nm}<small>${esc(g.t)}</small></div>
+    <div class="sz-cvb"><div>${n?`<div class="sz-big"><b>${n}</b><span>场球</span></div><div class="sz-facts">${f(Math.round(grHours(ls)),'小时','在球场上')}${f(ps,'位','球友')}${f(cs,'处','球场')}${st?f(st,'周','连续在打'):last?f(grDaysAgo(last,t),'天','距上次'):''}</div>`:''}${szDots(ls)}</div></div>${all.length?`<div class="sz-cvm"><div>${szMini(ls,all)}</div></div><button class="sz-cvt" data-a="szCv" aria-label="收起或展开封面" aria-expanded="${!szCvMin()}">${SZ_CHEV}</button>`:''}</section>`}
 function szList(ls){if(!ls.length)return `<div class="sz-empty"><b>${SZ.yr==='all'?'':SZ.yr+' 年'}还没有记录</b><p>打过的球、上过的课，写下的都在这里。</p></div>`;
   const fm=grFirstMeet(GROWTH.logs),ms=[...new Set(ls.map(l=>l.played_on.slice(0,7)))],sh=ms.slice(0,SZ.months),rest=ls.filter(l=>!sh.includes(l.played_on.slice(0,7))).length,y=szToday().slice(0,4);
   const ent=l=>{const n0=l.notes.find(x=>x.kind!=='fix'),fx=l.notes.find(x=>x.kind==='fix'),more=l.notes.length-(n0?1:0)-(fx?1:0),meet=Object.entries(fm).filter(([,o])=>o.i>0&&o.log.id===l.id).map(([w])=>w);
-    return `<button class="sz-ent${l.id===SZ.hl?' new':''}" data-a="szOpen" data-id="${esc(l.id)}"><span class="sz-d">${+l.played_on.slice(8,10)}<small>${grWd(l.played_on)}</small></span><span class="sz-eb">`
-      +`<b class="${grIsLesson(l)||l.place?'':'no'}">${esc(grTitle(l))}</b><small class="sz-m">${esc(grMeta(l))}</small>${meet.length?`<em class="sz-meet">第一次和 ${esc(meet.join('、'))} 打</em>`:''}`
-      +`${n0?`<span class="sz-nq"><i class="sz-kd ${n0.kind}"></i>${esc(n0.body)}</span>`:''}${fx?`<q>想改进：${esc(fx.body)}</q>`:''}${more>0?`<small class="sz-more">还有 ${more} 条</small>`:''}</span></button>`};
-  return sh.map(m=>{const g=ls.filter(l=>l.played_on.startsWith(m));return `<div class="sz-mo"><b>${m.slice(0,4)!==y?m.slice(0,4)+' 年 ':''}${+m.slice(5)} 月</b><span>${g.length} 场</span></div>`+g.map(ent).join('')}).join('')
-    +(rest?`<button class="sz-older" data-a="szMore">更早的 ${rest} 场</button>`:'')}
-function szPageHTML(){const back=typeof renderMe==='function'?'<button class="sz-back" data-a="szBack">‹ 我的</button>':'';
+    return `<button class="sz-ent${l.id===SZ.hl?' new':''}" data-a="szOpen" data-id="${esc(l.id)}"><div class="sz-d">${+l.played_on.slice(8,10)}<span>${grWd(l.played_on)}</span></div><div class="sz-eb"><div class="sz-el">`
+      +`<strong class="${grIsLesson(l)||l.place?'':'no'}">${esc(grTitle(l))}</strong><div class="sz-m">${esc(grMeta(l))}${meet.length?`<i class="sz-src sz-meet">第一次和 ${esc(meet.join('、'))} 打</i>`:''}</div></div>`
+      +`<div class="sz-er">${n0?`<div class="sz-nq"><i class="sz-kd ${n0.kind}"></i><span>${esc(n0.body)}</span></div>`:''}${fx?`<q class="sz-ex">想改进：${esc(fx.body)}</q>`:''}${more>0?`<div class="sz-nm">还有 ${more} 条</div>`:''}</div></div></button>`};
+  return `<section class="sz-sec">`+sh.map(m=>{const g=ls.filter(l=>l.played_on.startsWith(m));return `<div class="sz-mo"><b>${m.slice(0,4)!==y?m.slice(0,4)+' 年 ':''}${+m.slice(5)} 月</b><span>${g.length} 场</span></div>`+g.map(ent).join('')}).join('')
+    +(rest?`<button class="sz-older" data-a="szMore">更早的 ${rest} 场</button>`:'')+'</section>'}
+function szPageHTML(){const back=typeof renderMe==='function'?'<button class="sz-back" data-a="szBack" aria-label="返回我的"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>':'';
   if(!szReady())return `<div class="sz">${back}<div class="sz-empty"><b>手帐还没读到</b><p>网络好了会自动出来。</p></div></div>`;
-  if(SZ.yr==null)SZ.yr=+szToday().slice(0,4);const all=GROWTH.logs,ls=grInRange(all,SZ.yr).sort(grByDate);
+  if(SZ.yr==null)SZ.yr=+szToday().slice(0,4);const all=GROWTH.logs,ls=grInRange(all,SZ.yr).sort(grByDate),T3=['log','grow','foot'];
   const tb=[['log','记录'],['grow','成长'],['foot','足迹']].map(([k,n])=>`<button data-a="szTab" data-t="${k}" class="${SZ.tab===k?'on':''}">${n}</button>`).join('');
-  return `<div class="sz">${back}${szCover(ls,all)}${szCardHTML()}<div class="sz-seg"><span class="sz-tb">${tb}</span><button class="sz-wr" data-a="szNew">写一条</button></div>${SZ.tab==='grow'?szGrow():SZ.tab==='foot'?szFoot(ls):szList(ls)}</div>`}
+  return `<div class="sz${szCvMin()&&all.length?' sz-min':''}">${szCover(ls,all,back)}${szCardHTML()}<nav class="sz-tabs" aria-label="三个栏目"><div class="sz-tr"><div class="sz-sg" style="--i:${Math.max(0,T3.indexOf(SZ.tab))}"><i class="sz-ind"></i>${tb}</div></div><button class="sz-fab" data-a="szNew">${SZ_PEN}写一条</button></nav>${SZ.tab==='grow'?szGrow():SZ.tab==='foot'?szFoot(ls):szList(ls)}</div>`}
 // 顶部卡书写区正在输入时，后台重读引起的重画先不动页面（组字中改 DOM 会丢字，ADR 0023 G3）；自己的动作用 szPaint(1) 强制重画
 const szTyping=()=>{const a=typeof document!=='undefined'&&document.activeElement;return!SZ.force&&!!(a&&a.matches&&a.matches('.sz-cd .sz-ci,.sz-cd .sz-rvt'))};
 const szPaint=f=>{SZ.force=!!f;try{if(typeof renderMe==='function'){if(SZ.open)renderMe()}else{const h=document.getElementById('szScr');if(h&&!h.hidden&&!szTyping())h.innerHTML=szPageHTML()}}finally{SZ.force=false}};
@@ -216,6 +232,7 @@ function szAct(a){const d=a.dataset;
     case'szPenSave':szPenSave();return;
     case'szPenSkip':szPenSkip();return;
     case'szPenMeta':if(!SZ.pg)return;if(!szReady()){toast('手帐还没读到，稍等一下再试');return}szOpenSheet(null,SZ.pg);return;
+    case'szCv':{const m=!szCvMin();try{localStorage.setItem(SZ_CVK,m?'min':'')}catch(_){}const r=a.closest('.sz');if(r)r.classList.toggle('sz-min',m);a.setAttribute('aria-expanded',String(!m));return}
     case'szTab':SZ.tab=['grow','foot'].includes(d.t)?d.t:'log';SZ.skv=null;szPaint();return;
     case'szSkv':SZ.skv=d.k||null;SZ.skf='all';szPaint();return;
     case'szSkf':SZ.skf=d.f;szPaint();return;
