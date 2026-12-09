@@ -46,3 +46,11 @@
 - **开关关着 = 页面零差异**：新入口（顶栏标签、列表行）开关开 + 登录时才**插进 DOM**，不要写死在页面里再 `hidden`——老测试数「顶栏正好 3 个」（`web_me` / `web_side` / `site`）会红，白等一轮 CI（约 35 分钟）。
 - **本机没装 Playwright 也能跑浏览器测试**：`NBQ_CHROMIUM="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" node tests/run_all.mjs --changed=origin/main --skip=visual`；改了顶栏 / 页签 / 公共层先跑再推，别直接 `NBQ_UNTESTED` 交给 CI。
 - **新前台功能的登记一次补齐**（静态检查会逐个拦）：`pend_verbs.json`（新 nbqWrite，max 跟着调）· `actions.json`（新 data-a）· `inputs.json`（新输入框；模板 id 进「无id输入」）· `release_contract.json`（开关 + `nbq_ff_*` 存储键）· 后台 `RSW_FF` 加 `off_*` · `run_all.mjs` 加测试 · CSS 注释别写 `#数字`（被当颜色）· 日期用 `cwDayStart` 不直接 `getFullYear`。
+
+## 十八、转 Ready / 合并一次过的清单（12-10，#992 P1 / #1194 走了三轮）
+- **先写描述再 `land_pr`**：模板的「入口清单」「风险类别」两项不全会直接拦；只读 / 开关关的 PR 写 `入口清单：无（理由）`，勾「小修小补」。描述改用 `gh pr edit <号> --body-file`（文件放 scratchpad）。
+- **先 `bash tools/sync_main.sh` 再 `land_pr`**：落后 main 会让补测白跑；同步后补测要重来。
+- **本机补测红先分类**：`club_search` / `wx_share` 类 300s 超时 = 环境；其余红（如 `kb_native`）先**单跑**（`run_all --only=frontend --grep=名`），单跑绿就带 `NBQ_UNTESTED="原因"` 交 CI。
+- **`land_pr` 一律后台跑**（常 >10 分钟）；Mac 没有 `timeout` 命令。查 PR 状态只用 `pr_state.sh <号> status`（钩子会拦 gh 的 GraphQL 子命令，命令文本里带这几个词也会被拦）。
+- **CSS / JS 注释里别写 `#992`**：`design_tokens` 把 3 位十六进制当新颜色，种类超预算。只给 PWA 用的样式放 `src/pwa/style/`，放 `shared/` 会被「两端都用到」静态检查拦。
+- **提交被拦会留下已暂存内容**：修好后重新 `git add` 再提交。
