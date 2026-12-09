@@ -9,13 +9,13 @@
  "main_draw_start": "2027-01-17",
  "sources": {
   "confirmed": [
-   "https://ausopen.com/schedule",
-   "https://ausopen.com/tickets"
+   "https://ausopen.com/whats-on",
+   "https://ausopen.com/sites/default/files/2026-08/ao27-provisional-schedule_final.pdf"
   ],
   "fetched": "2026-12-10"
  },
  "notes": [
-  "start 以官网首页 10 日为准；官网票务页另一版本写 11 日，待确认",
+  "01-10 是热身周首日（Kids Tennis Day 儿童日，无比赛）；01-11 资格赛首日。依据：官网 whats-on「Opening Week Sunday 10 – Saturday 16 January」+ Kids Tennis Day Sunday 10 January；官方临时赛程 PDF 日期列从 11/01 起、资格赛 11/01–16/01、正赛 17–24、25–31。PDF 注明 version current as of August 2026，日期与赛程可能调整",
   "round_status=inferred 为往年惯例推算，非官方；决赛日 30/31 同",
   "sessions 为空：官方 Match Schedule 未发布，签表约 01-14 前后、出场顺序前一天公布，届时用官方来源补"
  ],
@@ -24,7 +24,7 @@
    "date": "2027-01-10",
    "weekday": "日",
    "phase": "opening_week",
-   "phase_cn": "热身周/资格赛",
+   "phase_cn": "热身周首日（儿童网球日，无比赛）",
    "phase_status": "confirmed",
    "round_cn": null,
    "round_status": null,
@@ -37,7 +37,7 @@
    "date": "2027-01-11",
    "weekday": "一",
    "phase": "opening_week",
-   "phase_cn": "热身周/资格赛",
+   "phase_cn": "热身周/资格赛首日",
    "phase_status": "confirmed",
    "round_cn": null,
    "round_status": null,
@@ -326,6 +326,11 @@
    "version": "0.3.0",
    "date": "2026-12-10",
    "change": "加 schema_version；matches.json 新增 scheduling_rule/not_before/follows_match_id/venue_id/session_start_iso/cn_team 与 players[].ioc（官方字段推出）"
+  },
+  {
+   "version": "0.4.0",
+   "date": "2026-12-10",
+   "change": "01-10/01-11 口径按官网 whats-on 与官方临时赛程 PDF 定稿；sources.confirmed 换成有效页面"
   }
  ],
  "schema_version": "2.0.0"
