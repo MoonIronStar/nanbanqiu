@@ -79,6 +79,22 @@ fs.mkdirSync(BASE, { recursive: true });
     await pg.click('#tabs [data-tab="side"]'); await SBREADY(pg); await pg.evaluate(() => { SBV.every = 1e9 }); await check('web_场边', pg);
     await pg.close();
   }
+    // #992 P2g：手帐五个关键状态（Web 1440；灌 tests/fixtures/growth_demo_v68.json；清单见 tests/visual/场景.md）
+    if (want('growth')) {
+      const demo = JSON.parse(fs.readFileSync(path.join(DIR, 'tests/fixtures/growth_demo_v68.json'), 'utf8'));
+      const gp = async data => {
+        const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' }); await ctx.addInitScript(SB_FIXTURE_JS); await ctx.addInitScript(() => localStorage.setItem('nbq_ff_growth', '1'));
+        const g = await ctx.newPage(); g.on('pageerror', e => errs.push('手帐: ' + e.message)); await g.goto('file://' + path.join(DIR, '南伴球_Web.html')); await g.settle(800);
+        await g.evaluate(d => { ME = USERS.han; GROWTH = { ok: true, ...(d.logs.length ? nbqFromGrowth(d) : d) }; render() }, data); await g.click('text=手帐'); await g.settle(500); return g;
+      };
+      let g = await gp(demo);
+      await check('web_手帐_记录', g);
+      await g.click('[data-a=szTab][data-t=grow]'); await check('web_手帐_成长', g);
+      await g.click('[data-a=szTab][data-t=foot]'); await check('web_手帐_足迹', g);
+      await g.click('[data-a=szTab][data-t=log]'); await g.evaluate(() => document.querySelector('[data-a=szOpen]').click()); await check('web_手帐_详情', g);
+      await g.context().close();
+      g = await gp({ logs: [], assess: [], skips: [] }); await check('web_手帐_空状态', g); await g.context().close();
+    }
   if (want('admin')) {
     const pg = await open('南伴球_后台.html', { width: 1360, height: 900 }, async pg => { await pg.waitForTimeout(500) });
     await check('admin_登录', pg);
