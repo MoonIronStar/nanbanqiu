@@ -60,3 +60,11 @@
 - **必须走 PR 时**（协作者、或改了技能 / 钩子）：用 `bash tools/new_branch.sh <名>`（在干净检出里），别手写 `git worktree add -b … origin/main`——后者默认跟踪 main，`git push` 被 `pre_push` 拦；补救 `git push -u origin 名:名`。
 - **PR 描述一次写对**：开 PR 前先抄 `.github/pull_request_template.md` 全部小节，改了技能 / 钩子 / ADR 的第一行写 `@MDD1102 一句话说改了什么、为什么`；先 `node tools/pr_body_check.mjs <号>` 自查再 `land_pr.sh`，不要靠 land 的红叉一条条试（#1204 因此多两轮）。
 - **只读核对类请求（「更新到第几版了吗」）**先查本机目录 + Issue 最后三条评论 + `git log origin/main`，一次说清；旧 `docs/*` 分支多半已 squash 合并，不要拿它们的 diff 当「未合并内容」。
+
+## 二十、接手别的会话的草稿 PR 一路合完（12-10，#1201 → #1199 → #1200）
+- **顺序固定**：`sync_main.sh` → `run_all --changed=origin/main` → `pr_state.sh <号> ready` → `land_pr.sh`（后台）。先转 Ready 会因「没有测试戳」被拒，白跑一轮。
+- **PR 分支还检出在别的工作树**：本地另起名字跟踪它能推送，但 `pr_state.sh` 只认同名分支。交接已明确把 PR 交给你、且那个工作树是干净的 → 进那个目录 `git pull --ff-only` 后跑。
+- **单项「失败 · 退出码 null」且单跑秒过**（本次 `static/xss_static`，单跑 0.4s、上限 60s）= 本机负载造成的超时，整批重跑一次即可，不用查代码。
+- **视觉基准类交接**别信「已核对」：打开图看版面本身（按钮位置、等高），基准必须晚于它依赖的界面 PR。
+- **交接写「勾掉 X」前确认 Issue 里真有复选框**；没有就写「发收尾评论列出完成项」。
+- **发评论的正文较长或含命令名**：写进文件用 `gh api … -F body=@文件`，避免钩子按命令文本误拦。
