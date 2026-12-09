@@ -46,3 +46,25 @@
 - **开关关着 = 页面零差异**：新入口（顶栏标签、列表行）开关开 + 登录时才**插进 DOM**，不要写死在页面里再 `hidden`——老测试数「顶栏正好 3 个」（`web_me` / `web_side` / `site`）会红，白等一轮 CI（约 35 分钟）。
 - **本机没装 Playwright 也能跑浏览器测试**：`NBQ_CHROMIUM="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" node tests/run_all.mjs --changed=origin/main --skip=visual`；改了顶栏 / 页签 / 公共层先跑再推，别直接 `NBQ_UNTESTED` 交给 CI。
 - **新前台功能的登记一次补齐**（静态检查会逐个拦）：`pend_verbs.json`（新 nbqWrite，max 跟着调）· `actions.json`（新 data-a）· `inputs.json`（新输入框；模板 id 进「无id输入」）· `release_contract.json`（开关 + `nbq_ff_*` 存储键）· 后台 `RSW_FF` 加 `off_*` · `run_all.mjs` 加测试 · CSS 注释别写 `#数字`（被当颜色）· 日期用 `cwDayStart` 不直接 `getFullYear`。
+
+## 十八、转 Ready / 合并一次过的清单（12-10，#992 P1 / #1194 走了三轮）
+- **先写描述再 `land_pr`**：模板的「入口清单」「风险类别」两项不全会直接拦；只读 / 开关关的 PR 写 `入口清单：无（理由）`，勾「小修小补」。描述改用 `gh pr edit <号> --body-file`（文件放 scratchpad）。
+- **先 `bash tools/sync_main.sh` 再 `land_pr`**：落后 main 会让补测白跑；同步后补测要重来。
+- **本机补测红先分类**：`club_search` / `wx_share` 类 300s 超时 = 环境；其余红（如 `kb_native`）先**单跑**（`run_all --only=frontend --grep=名`），单跑绿就带 `NBQ_UNTESTED="原因"` 交 CI。
+- **`land_pr` 一律后台跑**（常 >10 分钟）；Mac 没有 `timeout` 命令。查 PR 状态只用 `pr_state.sh <号> status`（钩子会拦 gh 的 GraphQL 子命令，命令文本里带这几个词也会被拦）。
+- **CSS / JS 注释里别写 `#992`**：`design_tokens` 把 3 位十六进制当新颜色，种类超预算。只给 PWA 用的样式放 `src/pwa/style/`，放 `shared/` 会被「两端都用到」静态检查拦。
+- **提交被拦会留下已暂存内容**：修好后重新 `git add` 再提交。
+
+## 十九、纯文档 / 记忆类小改的最短路径（12-10，#1204 走了 4 轮才合）
+- **共同所有者 + 只改 `.md`（无钩子 / 技能规则变更）= 小修，直接推 main**，不开分支不开 PR：`git worktree add --detach ../wt-doc origin/main` → 改 → `node tools/lint.mjs` → 提交 → `git push origin HEAD:main`（pre-push 对只改文档的 diff 不跑浏览器测试）→ `git worktree remove ../wt-doc`。主检出目录常有别的会话未提交的改动，别在那里切分支。
+- **必须走 PR 时**（协作者、或改了技能 / 钩子）：用 `bash tools/new_branch.sh <名>`（在干净检出里），别手写 `git worktree add -b … origin/main`——后者默认跟踪 main，`git push` 被 `pre_push` 拦；补救 `git push -u origin 名:名`。
+- **PR 描述一次写对**：开 PR 前先抄 `.github/pull_request_template.md` 全部小节，改了技能 / 钩子 / ADR 的第一行写 `@MDD1102 一句话说改了什么、为什么`；先 `node tools/pr_body_check.mjs <号>` 自查再 `land_pr.sh`，不要靠 land 的红叉一条条试（#1204 因此多两轮）。
+- **只读核对类请求（「更新到第几版了吗」）**先查本机目录 + Issue 最后三条评论 + `git log origin/main`，一次说清；旧 `docs/*` 分支多半已 squash 合并，不要拿它们的 diff 当「未合并内容」。
+
+## 二十、接手别的会话的草稿 PR 一路合完（12-10，#1201 → #1199 → #1200）
+- **顺序固定**：`sync_main.sh` → `run_all --changed=origin/main` → `pr_state.sh <号> ready` → `land_pr.sh`（后台）。先转 Ready 会因「没有测试戳」被拒，白跑一轮。
+- **PR 分支还检出在别的工作树**：本地另起名字跟踪它能推送，但 `pr_state.sh` 只认同名分支。交接已明确把 PR 交给你、且那个工作树是干净的 → 进那个目录 `git pull --ff-only` 后跑。
+- **单项「失败 · 退出码 null」且单跑秒过**（本次 `static/xss_static`，单跑 0.4s、上限 60s）= 本机负载造成的超时，整批重跑一次即可，不用查代码。
+- **视觉基准类交接**别信「已核对」：打开图看版面本身（按钮位置、等高），基准必须晚于它依赖的界面 PR。
+- **交接写「勾掉 X」前确认 Issue 里真有复选框**；没有就写「发收尾评论列出完成项」。
+- **发评论的正文较长或含命令名**：写进文件用 `gh api … -F body=@文件`，避免钩子按命令文本误拦。

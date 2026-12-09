@@ -14,10 +14,12 @@ export function ctxNowOf(file) {   // 只读记录尾部 512KB，取最后一次
 }
 const KB = () => +process.env.NBQ_SESSION_KB || 1024, MIN_EDITS = () => +process.env.NBQ_EDIT_MIN || 4, CTX = () => +process.env.NBQ_CTX_K || 120;   // 上下文超 120K token 就该收尾换会话（比看文件大小准；12-08 由 150 降到 120，与效率工程 §七-4 一致）
 const TURN_M = () => +process.env.NBQ_TURN_M || 1;   // 单回合（一条用户消息起）cache 读超 1M token 也提示交接（#1116 第 5 条：工具调用多的回合每步都重读全段）
+const HARD = () => process.env.NBQ_HARD_K !== undefined ? +process.env.NBQ_HARD_K : 160, HANDOFF = /【新会话起手】|已开(了|好)?新会话/;   // 12-10 硬线：≥160K 的回合，收尾回复没有「【新会话起手】」就每回合退回（不再只出一次）；NBQ_HARD_K=0 关
 const NEWTASK = () => process.env.NBQ_NEWTASK_K !== undefined ? +process.env.NBQ_NEWTASK_K : 150;   // NBQ_NEWTASK_K=0 关掉「大会话里来新请求先判是否新任务」
 // ①c 12-08（影子：只提示不拦）：超 150K 的会话里 45% 仍在接新请求、占 cache 读 84%。用户每发一条新消息，上下文 ≥ NEWTASK K 就注入一句：新任务开新会话，延续照做
 export function promptNote(input) {
   const k = NEWTASK(); if (!k || !input.transcript_path) return null; const ctx = ctxNowOf(input.transcript_path); if (ctx < k * 1000) return null;
+  if (ctx >= HARD() * 1000 && HARD()) return `[nbq:newtask] 本会话上下文已约 ${Math.round(ctx / 1000)}K，超过硬线 ${HARD()}K：每一轮约重读 ${Math.round(ctx / 1000)}K。默认把这条消息当新任务：先 start_session（initiation "offer"）开新会话，brief ≤ 5 行（现状 / 下一步 / 坑；有 Issue 用 \`bash tools/handoff_check.sh --draft <Issue号>\` 出草稿），不在这里做。只有「同一 PR / Issue 的小修或追问」才照做。无论哪种，本轮最终回复末尾必须有一段「【新会话起手】」（≤5 行，可整段复制到新会话），否则 Stop 钩子会退回。（NBQ_HARD_K=0 可关）`;
   return `[nbq:newtask] 本会话上下文已约 ${Math.round(ctx / 1000)}K，每一轮都要整段重读。先判断这条用户消息：①是新任务（不依赖本会话已做 / 已查 / 已定的东西）→ 不在这里做，用 start_session（initiation "offer"）开新会话，brief ≤ 5 行（现状 / 下一步 / 坑；有 Issue 用 \`bash tools/handoff_check.sh --draft <Issue号>\` 出草稿）；②是本会话的延续、小修或追问 → 照常做，不用提这条。（NBQ_NEWTASK_K=0 可关）`;
 }
 
@@ -118,10 +120,13 @@ export function repeatedEdits(jsonl, min = 4) {
 }
 
 // ③ Stop 时的提醒（返回理由或 null）：会话太长 → 交接换新会话；同一文件改了 ≥ N 次 → 先停手取证
-export function stopNudges({ bytes, edits, done = new Set(), ctx = 0, report = '', ask = false, turnRead = 0 }) {
+export function stopNudges({ bytes, edits, done = new Set(), ctx = 0, report = '', ask = false, turnRead = 0, lastMsg = '', stopActive = false }) {
   const out = [];
+  // 硬线（12-10）：108K→181K 的澳网会话里 [nbq:long] 只出一次、之后再无约束。超线后每个回合收尾都要有「【新会话起手】」；stop_hook_active 时放行（一次退回后不再循环）
+  if (HARD() && ctx >= HARD() * 1000 && !HANDOFF.test(lastMsg) && !stopActive) out.push(['long', `本会话上下文已约 ${Math.round(ctx / 1000)}K（硬线 ${HARD()}K）：每轮要整段重读，越往后越贵。本回合收尾必须：① 在最终回复末尾写一段「【新会话起手】」——≤5 行（现状 / 下一步 / 坑；有 Issue 号 + \`bash tools/handoff_check.sh --draft <号>\`），可整段复制；② 有未做的事就用 start_session 开好新会话。之后别在本会话接新任务。（这条每回合都出，直到回复里有「【新会话起手】」或已开新会话；NBQ_HARD_K=0 可关）`, true]);
+  if (out.length) return out;
   const heavy = turnRead > TURN_M() * 1e6;
-  if ((bytes > KB() * 1024 || ctx > CTX() * 1000 || heavy) && !done.has('long')) out.push(['long', `${report ? '本会话用量（自动统计）：\n' + report + '\n' : ''}${heavy ? `这一回合 cache 读已约 ${(turnRead / 1e6).toFixed(1)}M token（> ${TURN_M()}M）；` : ''}本会话上下文已约 ${Math.round(ctx / 1000)}K token、记录 ${Math.round(bytes / 1024)} KB：长会话每一轮都要重读全部历史，越往后越贵。把这件事收尾，然后用 ≤ 5 行写「现状 / 下一步 / 踩过的坑」（有 Issue 先跑 \`bash tools/handoff_check.sh --draft <Issue号>\` 出草稿；贴到对应 Issue 或 PR 评论，不另建文件），建议用户新开会话只读这段，别在这个会话里接着做下一件事。`]);
+  if ((bytes > KB() * 1024 || ctx > CTX() * 1000 || heavy) && !done.has('long') && !(HARD() && ctx >= HARD() * 1000)) out.push(['long', `${report ? '本会话用量（自动统计）：\n' + report + '\n' : ''}${heavy ? `这一回合 cache 读已约 ${(turnRead / 1e6).toFixed(1)}M token（> ${TURN_M()}M）；` : ''}本会话上下文已约 ${Math.round(ctx / 1000)}K token、记录 ${Math.round(bytes / 1024)} KB：长会话每一轮都要重读全部历史，越往后越贵。把这件事收尾，然后用 ≤ 5 行写「现状 / 下一步 / 踩过的坑」（有 Issue 先跑 \`bash tools/handoff_check.sh --draft <Issue号>\` 出草稿；贴到对应 Issue 或 PR 评论，不另建文件），建议用户新开会话只读这段，别在这个会话里接着做下一件事。`]);
   if (edits.length && !done.has('edits')) out.push(['edits', `同一文件已改 ${edits.slice(0, 3).map(([f, n]) => `${path.basename(f)}×${n}`).join('、')} 次。如果是在排查同一个问题而它还没好：先停手，不再改——① 全局 grep 同名 / 同类写法 ② 沿祖先链往上查（根因常在祖先容器上，不在出问题的元素上）③ 列 2–3 个假设并写明怎么证伪 ④ 一次性取证（一条只读 SQL / 一张截图 / 一行日志），再动手。若只是在写新功能，忽略本条。`]);
   if (ask && !done.has('ask')) out.push(['ask', '收尾在问「要我…吗」：每问一次 = 多一个整段历史重读的回合（约 0.4–0.5M）。不是红线 / 单向门（ADR 0012）就直接做完再汇报，别问；真要所有者定的，一次问清并给推荐。']);
   return out;
@@ -130,10 +135,10 @@ export function stopReason(input, { dir = os.tmpdir() } = {}) {
   const f = input.transcript_path; if (!f) return null; const sid = String(input.session_id || path.basename(f)).replace(/[^\w-]/g, '').slice(0, 64) || 'x';
   const mark = k => path.join(dir, `nbq-guard-${sid}-${k}`), done = new Set(['long', 'edits', 'ask'].filter(k => fs.existsSync(mark(k))));
   const st = fs.statSync(f); let tail = ''; if (done.size < 3) { const n = Math.min(st.size, 32 << 20), fd = fs.openSync(f, 'r'); try { const b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); tail = b.toString('utf8') } finally { fs.closeSync(fd) } }
-  const r = done.has('long') || !tail ? null : analyze(tail);
-  const hits = stopNudges({ bytes: st.size, edits: done.has('edits') ? [] : repeatedEdits(tail, MIN_EDITS()), done, ctx: r ? r.ctxNow : 0, report: r ? summary(r) : '', turnRead: r ? r.lastRead : 0, ask: !done.has('ask') && ASK.test(String(input.last_assistant_message || '').trim()) }); if (!hits.length) return null;
-  for (const [k] of hits) try { fs.writeFileSync(mark(k), '1') } catch { }
-  return '【省 token 提醒，只出一次】\n' + hits.map(h => `· [nbq:${h[0]}] ` + h[1]).join('\n');
+  const r = done.has('long') || !tail ? null : analyze(tail), ctxHard = ctxNowOf(f);
+  const hits = stopNudges({ lastMsg: String(input.last_assistant_message || ''), stopActive: !!input.stop_hook_active, bytes: st.size, edits: done.has('edits') ? [] : repeatedEdits(tail, MIN_EDITS()), done, ctx: r ? r.ctxNow : ctxHard, report: r ? summary(r) : '', turnRead: r ? r.lastRead : 0, ask: !done.has('ask') && ASK.test(String(input.last_assistant_message || '').trim()) }); if (!hits.length) return null;
+  for (const [k, , again] of hits) if (!again) try { fs.writeFileSync(mark(k), '1') } catch { }
+  return (hits.some(h => h[2]) ? '【省 token 硬线提醒，超线每回合都出】\n' : '【省 token 提醒，只出一次】\n') + hits.map(h => `· [nbq:${h[0]}] ` + h[1]).join('\n');
 }
 
 // ④ 机器台账（11-17）：每个会话一行纯数字（无对话内容）写进 Issue #349，所有者与协作者两侧同一份代码；每周一定时任务读它，判每条闸门「有没有效 / 过没过时」。NBQ_LEDGER=0 不上报。
