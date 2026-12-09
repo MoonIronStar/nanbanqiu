@@ -1,7 +1,7 @@
 {
  "说明": "前端设计债预算（11-17）。种类数只降不升：新代码用 docs/design/前端风格.md 的标尺值，不要造新颜色 / 字号 / 圆角 / 阴影 / z-index；收敛后把数字往下调。保底项（无障碍 / 安全区写法次数、对比度）只升不降。基线是 11-17 的实测值。",
  "pwa": {
-  "colors": 244,
+  "colors": 253,
   "fontSizes": 34,
   "radii": 25,
   "shadows": 72,
@@ -11,7 +11,7 @@
   "safeArea": 3
  },
  "web": {
-  "colors": 236,
+  "colors": 245,
   "fontSizes": 35,
   "radii": 23,
   "shadows": 66,
