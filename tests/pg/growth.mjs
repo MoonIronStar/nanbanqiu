@@ -39,6 +39,8 @@ try {
   T('给想改进加体会：返回该条全部体会，并记 asked_on', r.ok && r.v.length === 1 && r.v[0].body === '这周抛球稳多了' && (await q('select asked_on::text d from growth_notes where id=$1', [n2])).rows[0].d === today, r);
   T('只有「想改进」能加体会', bad(await as(A, 'select api_growth_insight($1, $2) v', [n1, '体会']), 'not_found', 'note'));
   T('别人的笔记加不了体会', bad(await as(B, 'select api_growth_insight($1, $2) v', [n2, '体会']), 'not_found', 'note'));
+  T('RLS：B 直接 select 看不到 A 的体会', (await as(B, 'select count(*)::int v from growth_insights')).v === 0 && (await as(A, 'select count(*)::int v from growth_insights')).v === 1);
+  T('别人的笔记点不了「下次再说」', bad(await as(B, 'select api_growth_ask_later($1) v', [n2]), 'not_found', 'note'));
   r = await save(A, { id: L1, played_on: today, kind: 'play', fmt: 'double', notes: [{ id: n2, kind: 'fix', skill: 'serve', body: '抛球太靠前（改）' }, { kind: 'good', body: '新的一条' }] });
   T('按 id 合并：改的保留 id、新的新建、没出现的删掉', r.ok && r.v.notes.length === 2 && r.v.notes[0].id === n2 && r.v.notes[0].body === '抛球太靠前（改）' && r.v.notes[1].id !== n1 && r.v.notes[1].id !== n3, r);
   T('按 id 合并：挂在想改进下的体会还在', r.ok && r.v.notes[0].insights.length === 1, r && r.v);
@@ -70,14 +72,16 @@ try {
 
   // —— 球局归属：发起人 / 已通过参与者、已结束、未取消；同一局只能记一次
   const V = (await q(`select id from venues limit 1`)).rows[0]?.id || (await q(`insert into venues(name,short_name,location) values ('Test Park','Test Park','POINT(144.9 -37.8)') returning id`)).rows[0].id;
-  // 先建 open 再改状态：直接插已结束 / 已取消的局会报 game_closed
+  // 先建 open 再改状态：直接插已取消的局会报 game_closed（已结束的可以直接插）
   const mk = async (host, ago, st = 'completed') => { const g = (await q(`insert into games(share_code,game_type,capacity,utr_min,utr_max,host_id,venue_id,starts_at,duration_min) values (substr(md5(random()::text),1,8),'singles',2,1,16,$1,$2,now() - $3::interval,60) returning id`, [host, V, ago])).rows[0].id;
     if (st !== 'open') await q(`update games set status=$2::game_status, cancelled_at = case when $3 then now() end where id=$1`, [g, st, st === 'cancelled']); return g };
   let gEnd, gFuture, gCancel; let mkErr = null;
   try { gEnd = await mk(B, '3 hours'); gFuture = await mk(B, '-3 hours', 'open'); gCancel = await mk(B, '3 hours', 'cancelled') } catch (e) { mkErr = e.message }
   if (mkErr) T('建测试球局', false, mkErr); else {
     T('没参加的球局不能记', bad(await save(A, { played_on: today, game_id: gEnd }), 'invalid', 'game_id'));
-    await q(`insert into game_participants(game_id, user_id, status) values ($1, $2, 'approved')`, [gEnd, A]);
+    await q(`insert into game_participants(game_id, user_id, status) values ($1, $2, 'pending')`, [gEnd, A]);
+    T('还在 pending 的参与者不能记', bad(await save(A, { played_on: today, game_id: gEnd }), 'invalid', 'game_id'));
+    await q(`update game_participants set status = 'approved' where game_id = $1 and user_id = $2`, [gEnd, A]);
     r = await save(A, { played_on: today, game_id: gEnd, venue_id: V, fmt: 'double' }); T('已通过参与者、已结束 → 能记', r.ok && r.v.game_id === gEnd, r);
     T('同一局不能记两次', bad(await save(A, { played_on: today, game_id: gEnd }), 'invalid', 'game_dup'));
     T('发起人也能记', (await save(B, { played_on: today, game_id: gEnd })).ok);

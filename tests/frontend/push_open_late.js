@@ -101,22 +101,24 @@ async function swSends(n) {
       if (await s.chip()) { await s.pg.click('#lateChip');
         T(tag(name + '：点入口打开并标已读'), await s.until(async () => (await s.at()).chat && reads(s) === 1), s.S.api) }
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
-    // ⑪：通知消息同 ⑨（只有手机端会切通知页）。回首页 → 停住给入口；等待中自己走到通知页 → 照旧打开、不出入口
-    for (const [to, label] of W ? [] : [['disc', '回首页'], ['notif', '自己去通知页']]) {
-      const name = `⑪ 别的页签收到通知消息、读通知途中${label}`, s = await open('', {}); if (!await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1))) throw new Error(tag(name) + '：没等到登录和会话读入'); await idle();
+    // ⑪：通知消息同 ⑨（只有手机端会切通知页）。回首页（从别的页签 / 通知页）→ 停住给入口；自己走到通知页、或一直停在首页没动 → 照旧打开、不出入口
+    for (const [from, to, label] of W ? [] : [['mine', 'disc', '回首页'], ['mine', 'notif', '自己去通知页'], ['disc', null, '没动'], ['notif', 'disc', '回首页']]) {
+      const name = `⑪ 在 ${from} 页收到通知消息、读通知途中${label}`, s = await open('', {}); if (!await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1))) throw new Error(tag(name) + '：没等到登录和会话读入'); await idle();
       const drop = async () => { await s.pg.evaluate(() => sbaDropLayers()); await s.pg.settle(500) };
       // 通知页没有底栏按钮，从页头铃铛进
       const bell = () => s.pg.click('[data-tab="notif"]:visible');
       await s.goTab('mine'); await drop(); await bell(); await drop(); await s.goTab('disc'); await drop(); await s.goTab('mine'); await drop();
+      if (from !== 'mine') { await (from === 'notif' ? bell() : s.goTab(from)); await drop() }
+      T(tag(name + '：前置，起点页签对'), (await s.at()).tab === from, await s.at());
       const release = hold(s.S, '/api/notifications'); s.S.api.length = 0; await s.swMsg(N_OK);
       if (!await s.asked('/api/notifications')) throw new Error(tag(name) + '：没等到请求 /api/notifications');
-      await (to === 'notif' ? bell() : s.goTab(to)); await s.pg.settle(200); release();
+      if (to) await (to === 'notif' ? bell() : s.goTab(to)); await s.pg.settle(200); release();
       await idle(); await idle(); const a = await s.at();
       if (to === 'disc') {
         T(tag(name + '：停在首页，不切页'), a.tab === 'disc', a);
         T(tag(name + '：给可点的入口'), /新通知/.test(await s.chip()), await s.chip());
         if (await s.chip()) { await s.pg.click('#lateChip'); T(tag(name + '：点入口打开通知页'), await s.until(async () => onNtf(await s.at())), await s.at()) } }
-      else T(tag(name + '：停在通知页，不出入口'), onNtf(a) && !(await s.chip()), { at: a, chip: await s.chip() });
+      else T(tag(name + '：进 / 停在通知页，不出入口'), onNtf(a) && !(await s.chip()), { at: a, chip: await s.chip() });
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
     // ④：没换页：照旧打开，不出入口
     for (const [name, url, opened] of [...(W ? [] : [['④ ?n= 没换页', '?n=9', onNtf]]), ['④ ?t= 没换页', CHAT(9), a => a.chat]]) {

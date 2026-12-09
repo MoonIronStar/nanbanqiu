@@ -39,14 +39,16 @@ try {
 
   // —— 先不写：球局归属同 api_growth_save
   const V = (await q(`select id from venues limit 1`)).rows[0]?.id || (await q(`insert into venues(name,short_name,location) values ('Test Park','Test Park','POINT(144.9 -37.8)') returning id`)).rows[0].id;
-  // 先建 open 再改状态：直接插已结束 / 已取消的局会报 game_closed
+  // 先建 open 再改状态：直接插已取消的局会报 game_closed（已结束的可以直接插）
   const mk = async (host, ago, st = 'completed') => { const g = (await q(`insert into games(share_code,game_type,capacity,utr_min,utr_max,host_id,venue_id,starts_at,duration_min) values (substr(md5(random()::text),1,8),'singles',2,1,16,$1,$2,now() - $3::interval,60) returning id`, [host, V, ago])).rows[0].id;
     if (st !== 'open') await q(`update games set status=$2::game_status, cancelled_at = case when $3 then now() end where id=$1`, [g, st, st === 'cancelled']); return g };
   let gEnd, gFuture, gCancel, mkErr = null;
   try { gEnd = await mk(B, '3 hours'); gFuture = await mk(B, '-3 hours', 'open'); gCancel = await mk(B, '3 hours', 'cancelled') } catch (e) { mkErr = e.message }
   if (mkErr) T('建测试球局', false, mkErr); else {
     T('没参加的球局不能 skip', bad(await skip(A, gEnd), 'invalid', 'game_id'));
-    await q(`insert into game_participants(game_id, user_id, status) values ($1, $2, 'approved')`, [gEnd, A]);
+    await q(`insert into game_participants(game_id, user_id, status) values ($1, $2, 'pending')`, [gEnd, A]);
+    T('还在 pending 的参与者不能 skip', bad(await skip(A, gEnd), 'invalid', 'game_id'));
+    await q(`update game_participants set status = 'approved' where game_id = $1 and user_id = $2`, [gEnd, A]);
     T('已通过参与者 skip 成功，重复点不报错', (await skip(A, gEnd)).ok && (await skip(A, gEnd)).ok && +(await q('select count(*) from growth_skips where user_id=$1', [A])).rows[0].count === 1);
     T('发起人也能 skip', (await skip(B, gEnd)).ok);
     T('没结束 / 取消的不能 skip', bad(await skip(B, gFuture), 'invalid', 'game_id') && bad(await skip(B, gCancel), 'invalid', 'game_id'));
