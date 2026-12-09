@@ -76,6 +76,49 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T('竞态：两条都发出去了，第二条带的是服务器话题编号', posts.length === 2 && posts[1].topic_id === 'u_0a1b2c3e' && !posts[1].topic_title, posts);
     T('竞态：第二条帖子也上了首页', await q(`r=>[...r.querySelectorAll('[data-s="home"] [data-ln]')].some(n=>n.textContent.includes('第二条'))`));
   }
+  // 5 第一条响应落在另外两个时刻（复核 653cc3a 实测丢帖）：话题面板开着时；点第二条「发布」后的提交延迟里。每种用干净页面
+  for (const when of ['panel', 'delay']) {
+    const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), p2 = await c2.newPage(), er2 = [], posts = [];
+    p2.on('pageerror', e => er2.push(e.message));
+    const { S: S2 } = await M.install(p2, { DIR }); S2.posts = [];
+    const W2 = ms => p2.waitForTimeout(ms), s2 = s => p2.locator('#sbHost').locator(s), tap = s => s2(s).first().click({ timeout: 4000 });
+    const q2 = f => p2.evaluate(new Function(`const r=document.querySelector('#sbHost').shadowRoot;return (${f})(r)`));
+    const sid = 'u_0a1b2c3f', first = M.U('91'); let release;
+    await M.signIn(p2); await p2.click('#tabbar [data-tab="side"]'); await W2(2500);
+    await p2.route('**/api/sideline/posts', async r => { if (r.request().method() !== 'POST') return r.fallback(); posts.push(JSON.parse(r.request().postData())); const n = posts.length; if (n === 1) await new Promise(z => { release = z });
+      await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: M.U('9' + n), topic_id: sid, floor: n, new_topic: n === 1, publish_at: new Date(M.NOW).toISOString() }) }) });
+    const landed = async () => { S2.feedDown = true; release(); await p2.waitForFunction(id => !!document.querySelector('#sbHost').shadowRoot.querySelector(`[data-s="home"] [data-ln="${id}"]`), first, { timeout: 5000 }) };
+    await tap('[data-esay]'); await W2(900); await tap('.compose [data-ctp]'); await W2(900);
+    await s2('[data-tq]').fill('雾天约球'); await W2(300); await tap('.csh [data-tnew]'); await W2(900);
+    await s2('[data-ctext]').fill('第一条'); await tap('[data-cgo]'); await W2(600);
+    await tap('.bar .box'); await W2(900); await tap('.compose [data-ctp]'); await W2(900);
+    if (when === 'panel') {
+      await landed();
+      T('面板时序：响应到达时话题面板开着、第二条还没选话题', await q2(`r=>!!r.querySelector('.csh [data-tp]')&&r.querySelector('.compose .ctop b').textContent==='加个话题'`));
+      await tap('.csh [data-tp]:has-text("雾天约球")'); await W2(700);
+      T('面板时序：点旧行后话题名在发布页上', await q2(`r=>r.querySelector('.compose .ctop b').textContent==='雾天约球'`), er2);
+      await s2('[data-ctext]').fill('第二条'); await tap('[data-cgo]'); await W2(1500);
+    } else {
+      await tap('.csh [data-tp]:has-text("雾天约球")'); await W2(700);
+      await s2('[data-ctext]').fill('第二条');
+      await p2.evaluate(() => { const st = window.setTimeout; window.__held = []; window.setTimeout = function (f, ms, ...a) { if (window.__hold && (ms === 420 || ms === 480)) { window.__held.push(() => f(...a)); return 0 } return st.call(window, f, ms, ...a) }; window.__hold = true });
+      await tap('[data-cgo]'); await p2.evaluate(() => { window.__hold = false });
+      await landed();
+      T('延迟时序：响应到达时第二条的两个延迟回调都还没跑', await p2.evaluate(() => window.__held.length === 2) && posts.length === 1 && await q2(`r=>!r.querySelector('[data-s="home"]').textContent.includes('第二条')`));
+      await p2.evaluate(() => window.__held.forEach(f => { try { f() } catch (e) { setTimeout(() => { throw e }) } })); await W2(1500);
+    }
+    const n = when === 'panel' ? '面板时序' : '延迟时序';
+    T(n + '：第二条发出去了，带服务器话题编号', posts.length === 2 && posts[1].topic_id === sid && !posts[1].topic_title, posts);
+    T(n + '：第二条在首页且带话题名', await q2(`r=>[...r.querySelectorAll('[data-s="home"] [data-ln]')].some(x=>x.textContent.includes('第二条')&&x.textContent.includes('#雾天约球'))`));
+    // 换号之后新开一份草稿：列表和搜索里同名话题都只有服务器那一个
+    await tap('.bar .box'); await W2(900); await tap('.compose [data-ctp]'); await W2(900);
+    const rows = () => q2(`r=>[...r.querySelectorAll('.csh [data-tp] b')].filter(b=>b.textContent==='雾天约球').length`);
+    T(n + '：话题面板同名只有一行', await rows() === 1, await rows());
+    await s2('[data-tq]').fill('雾天约球'); await W2(300);
+    T(n + '：搜同名只有一行、不再给「新建」', await rows() === 1 && await q2(`r=>!r.querySelector('.csh [data-tnew]')`), await rows());
+    T(n + '：没有页面错误', er2.length === 0, er2);
+    await c2.close();
+  }
   T('没有页面错误', errs.length === 0, errs);
   await b.close();
   console.log(`side_compose_fix: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
