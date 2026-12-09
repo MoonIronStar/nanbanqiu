@@ -32,6 +32,12 @@ while read -r lref lsha rref rsha; do
     fi ;;
   esac
   [ "$rref" = "refs/heads/main" ] || continue
+  # 12-09（#1166 第 1 条，同日第二次）：本地分支跟踪了 origin/main（push.default=upstream）→ 一个 git push 就把分支推进了 main。
+  #   本地是别的分支、目标却是 main = 几乎一定是上游设错了：拦下。合并走 land_pr.sh / pr_merge.sh（推的是提交号，不受影响）；确实要：NBQ_BRANCH_TO_MAIN="原因"
+  case "$lref" in refs/heads/main) ;; refs/heads/*)
+    if [ -n "$NBQ_BRANCH_TO_MAIN" ]; then echo "分支 ${lref#refs/heads/} 推到 main，原因：${NBQ_BRANCH_TO_MAIN}"
+    else b=${lref#refs/heads/}; echo "推送被拦下[nbq:block:pre_push]：本地分支 ${b} 要推到 main（多半是它跟踪了 origin/main）。修正上游：git push -u origin ${b}:${b}（push.default=upstream 时只写 ${b} 仍会推进 main），或远端已有同名分支时 git branch --set-upstream-to=origin/${b}，再 git push；合并请走 bash tools/land_pr.sh <PR号>。确实要推 main：NBQ_BRANCH_TO_MAIN=\"原因\" git push …"; exit 1; fi ;;
+  esac
   [ "$lsha" = "0000000000000000000000000000000000000000" ] && continue
   # 发布暂停标记（ADR 0016 修订 2 第 7 条，流程闸门）：回滚 / 事故期间后台开着 off_release_hold → 不推 main。脚本缺（旧检出）/ 读不到 = 不拦；只有退出码 3 才拦；热修 NBQ_HOLD_OVERRIDE="原因"
   if [ -f tools/lib/release_hold.mjs ] && command -v node >/dev/null 2>&1; then
