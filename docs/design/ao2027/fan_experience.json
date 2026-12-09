@@ -1,0 +1,26 @@
+{
+ "year": "2027",
+ "status": "pending_official",
+ "note": "球迷体验（签名会、AO Live 舞台、美食、儿童活动等）：官网未发布 2027 内容",
+ "items": [],
+ "item_fields": [
+  "id",
+  "date",
+  "start_time",
+  "end_time",
+  "title",
+  "location",
+  "court_id",
+  "source_url",
+  "confidence(confirmed/inferred)",
+  "fetched_at"
+ ],
+ "version": "0.1.0",
+ "changelog": [
+  {
+   "version": "0.1.0",
+   "date": "2026-12-10",
+   "change": "初版"
+  }
+ ]
+}
