@@ -172,6 +172,13 @@ add('pg', 'pg/cities_admin', ['node', path.join(HERE, 'pg/cities_admin.mjs')], {
 // 一年数据量下的速度（4d）：小数据量核对改写前后结果相同；一年量测每条查询的用时
 add('pg', 'pg/perf@对照', ['node', path.join(HERE, 'pg/perf.mjs')], { env: { NBQ_PERF_SCALE: '0.05' }, pass: [/\d+ passed, 0 failed/], timeout: 900, solo: true });
 if (!QUICK) add('pg', 'pg/perf@一年', ['node', path.join(HERE, 'pg/perf.mjs')], { env: { NBQ_PERF_SCALE: '1' }, pass: [/\d+ passed, 0 failed/], timeout: 2400, solo: true, slow: true });
+// 12-09（#1166 第 2 条）：tests/pg/*.mjs 上面没登记的自动加入——#1140 两份库测试写好了却从没在 CI 跑过。默认：输出有「<名>: N 通过/passed, 0 失败/failed」、超时 300 秒；要别的判定照旧写 add()。
+//   夹具 / 查询清单等不是测试的文件列进 PG_HELPERS（tests/unit/shard ⑥ 守着：名单里的文件都在、其余每个文件都有一项在跑；tests/unit 下只放 .mjs，全部自动收录）
+const PG_HELPERS = ['admin_kit', 'cluster', 'queries'];
+{ const used = new Set(T.flatMap(t => t.cmd).filter(c => typeof c === 'string' && path.dirname(c) === path.join(HERE, 'pg')));
+  for (const f of fs.readdirSync(path.join(HERE, 'pg')).filter(f => f.endsWith('.mjs')).sort()) if (!used.has(path.join(HERE, 'pg', f)) && !PG_HELPERS.includes(f.slice(0, -4))) {
+    const n = f.slice(0, -4), e = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    add('pg', 'pg/' + n, ['node', path.join(HERE, 'pg', f)], { pass: [new RegExp(`(^|\\n)${e}: \\d+ (passed, 0 failed|通过, 0 失败)(?!\\w)`)], timeout: 300 }) } }
 add('frontend', 'frontend/verify', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/verify.js')], { pass: [/\d+ passed, 0 failed/], timeout: 1200 });
 add('frontend', 'frontend/verify2', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/verify2.js')], { pass: [/\d+ passed, 0 failed/], timeout: 900 });
 add('frontend', 'frontend/web_me', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/web_me.js')], { pass: [/PASS web_me/], timeout: 300 });   // 网页端「我的」标签 #134 P1
