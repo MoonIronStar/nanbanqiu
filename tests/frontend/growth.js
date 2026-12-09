@@ -245,6 +245,10 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     T(tag('年度回顾：关掉'), await pg.evaluate(() => !document.querySelector('.sz-yv')));
     await pg.evaluate(() => { SZ.yr = 2019; szPaint(1) });
     T(tag('足迹：某年空 →「2019 年还没有足迹」、没有回顾按钮'), /2019 年还没有足迹/.test((await foot()).txt) && !(await foot()).yv.length);
+    T(tag('足迹：某年空 → 套 V68 的 .sz-emp 版式，副句「看看全部。」'), await pg.evaluate(() => { const e = document.querySelector('.sz-ft .sz-emp'); return !!e && /看看全部/.test(e.innerText) }));
+    T(tag('成长 / 足迹：一条记录都没有 → 各是一块 .sz-emp（还没有笔记 / 还没有足迹）'), await pg.evaluate(() => { const L = GROWTH.logs, A = GROWTH.assess, t = SZ.tab, e = () => (document.querySelector('.sz-emp') || {}).innerText || '';
+      GROWTH.logs = []; GROWTH.assess = []; SZ.yr = null; SZ.tab = 'grow'; szPaint(1); const g = e(); SZ.tab = 'foot'; szPaint(1); const f = e();
+      GROWTH.logs = L; GROWTH.assess = A; SZ.tab = t; szPaint(1); return /还没有笔记/.test(g) && /还没有足迹/.test(f) }));
     await pg.evaluate(() => { SZ.yr = null; szPaint(1) });
     // —— 退出登录：清掉
     await pg.evaluate(() => { szBye('好。', '', 200); sbaLogout(); render() }); await pg.waitForTimeout(400);   // 卡里那句还没收起就退出：定时器不能报错（#1168）
