@@ -310,7 +310,7 @@
  "files": "同目录: matches/courts/venues/events/practice/fan_experience.json；社区 UGC 在南伴球数据库，不放这里",
  "other_events_basis": "按 2026 官方接口各赛事首末日平移（2026 Day N → 2027 Day N）：双打 D3–14、混双 D5–13、青少年 D7–15、轮椅资格赛 D9、轮椅正赛 D11–14；青少年资格赛日期无官方数据",
  "qualifying_basis": "2026 官方：Q1 周一二、Q2 周三、Q3 周四（共4天，各128签）；2027 资格赛 11 日起，故 Q3 推算在 14 日；15 日无资格赛（待官方确认）",
- "version": "0.2.0",
+ "version": "0.3.0",
  "changelog": [
   {
    "version": "0.1.0",
@@ -321,6 +321,12 @@
    "version": "0.2.0",
    "date": "2026-12-10",
    "change": "补资格赛轮次与其他赛事窗口（均为 inferred，依据 2026 官方接口）"
+  },
+  {
+   "version": "0.3.0",
+   "date": "2026-12-10",
+   "change": "加 schema_version；matches.json 新增 scheduling_rule/not_before/follows_match_id/venue_id/session_start_iso/cn_team 与 players[].ioc（官方字段推出）"
   }
- ]
+ ],
+ "schema_version": "2.0.0"
 }

@@ -5,101 +5,152 @@
  "courts": [
   {
    "court_id": "12",
+   "venue_id": "RLA",
    "name": "Rod Laver Arena",
    "ticketek_code": "RLA",
-   "geolocation": "-37.821522, 144.978859"
+   "geolocation": "-37.821522, 144.978859",
+   "has_roof": true,
+   "access_type": null
   },
   {
    "court_id": "2266",
+   "venue_id": "MCA",
    "name": "Margaret Court Arena",
    "ticketek_code": "MCO",
-   "geolocation": "-37.821109, 144.977826"
+   "geolocation": "-37.821109, 144.977826",
+   "has_roof": true,
+   "access_type": null
   },
   {
    "court_id": "8081",
+   "venue_id": "JCA",
    "name": "John Cain Arena",
    "ticketek_code": "MELBARENA",
-   "geolocation": "-37.8228698,144.9796846"
+   "geolocation": "-37.8228698,144.9796846",
+   "has_roof": true,
+   "access_type": null
   },
   {
    "court_id": "27281",
+   "venue_id": "KIA",
    "name": "Kia Arena",
-   "ticketek_code": ""
+   "ticketek_code": "",
+   "has_roof": false,
+   "access_type": null
   },
   {
    "court_id": "27",
+   "venue_id": "1573",
    "name": "1573 Arena",
    "ticketek_code": "",
-   "geolocation": "-37.820725, 144.976980"
+   "geolocation": "-37.820725, 144.976980",
+   "has_roof": false,
+   "access_type": null
   },
   {
    "court_id": "43287",
+   "venue_id": "OUTER",
    "name": "ANZ Arena",
-   "ticketek_code": ""
+   "ticketek_code": "",
+   "has_roof": false,
+   "access_type": null
   },
   {
    "court_id": "23781",
+   "venue_id": "OUTER",
    "name": "Court 6",
-   "ticketek_code": ""
+   "ticketek_code": "",
+   "has_roof": false,
+   "access_type": null
   },
   {
    "court_id": "2286",
+   "venue_id": "OUTER",
    "name": "Court 7",
    "ticketek_code": "",
-   "geolocation": "-37.819716, 144.977350"
+   "geolocation": "-37.819716, 144.977350",
+   "has_roof": false,
+   "access_type": null
   },
   {
    "court_id": "2291",
+   "venue_id": "OUTER",
    "name": "Court 8",
    "ticketek_code": "",
-   "geolocation": "-37.819309, 144.977424"
+   "geolocation": "-37.819309, 144.977424",
+   "has_roof": false,
+   "access_type": null
   },
   {
    "court_id": "2316",
+   "venue_id": "OUTER",
    "name": "Court 13",
    "ticketek_code": "",
-   "geolocation": "-37.819196, 144.976734"
+   "geolocation": "-37.819196, 144.976734",
+   "has_roof": false,
+   "access_type": null
   },
   {
    "court_id": "2281",
+   "venue_id": "OUTER",
    "name": "Court 5",
    "ticketek_code": "",
-   "geolocation": "-37.819851, 144.977665"
+   "geolocation": "-37.819851, 144.977665",
+   "has_roof": false,
+   "access_type": null
   },
   {
    "court_id": "2311",
+   "venue_id": "OUTER",
    "name": "Court 12",
    "ticketek_code": "",
-   "geolocation": "-37.819589, 144.976665"
+   "geolocation": "-37.819589, 144.976665",
+   "has_roof": false,
+   "access_type": null
   },
   {
    "court_id": "2321",
+   "venue_id": "OUTER",
    "name": "Court 14",
    "ticketek_code": "",
-   "geolocation": "-37.818824, 144.976797"
+   "geolocation": "-37.818824, 144.976797",
+   "has_roof": false,
+   "access_type": null
   },
   {
    "court_id": "2326",
+   "venue_id": "OUTER",
    "name": "Court 15",
    "ticketek_code": "",
-   "geolocation": "-37.818778, 144.976460"
+   "geolocation": "-37.818778, 144.976460",
+   "has_roof": false,
+   "access_type": null
   },
   {
    "court_id": "2306",
+   "venue_id": "OUTER",
    "name": "Court 11",
    "ticketek_code": "",
-   "geolocation": "-37.819224, 144.977082"
+   "geolocation": "-37.819224, 144.977082",
+   "has_roof": false,
+   "access_type": null
   },
   {
    "court_id": "2301",
+   "venue_id": "OUTER",
    "name": "Court 10",
    "ticketek_code": "",
-   "geolocation": "-37.819611, 144.977007"
+   "geolocation": "-37.819611, 144.977007",
+   "has_roof": false,
+   "access_type": null
   },
   {
    "court_id": "2716",
+   "venue_id": "OUTER",
    "name": "TBA",
-   "ticketek_code": ""
+   "ticketek_code": "",
+   "has_roof": false,
+   "access_type": null
   }
  ],
  "capacity_unverified": {
@@ -111,12 +162,17 @@
   "Court 3": 3000,
   "_note": "座位数来自第三方（Wikipedia 等），各源略有出入，未经官方核实"
  },
- "version": "0.1.0",
+ "version": "0.2.0",
  "changelog": [
   {
    "version": "0.1.0",
    "date": "2026-12-10",
    "change": "初版"
+  },
+  {
+   "version": "0.2.0",
+   "date": "2026-12-10",
+   "change": "加 venue_id、has_roof（仅 RLA/MCA/JCA 为 true）、access_type（待官方票务页，暂 null）"
   }
  ]
 }
