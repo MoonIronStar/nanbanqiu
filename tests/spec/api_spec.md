@@ -693,7 +693,7 @@
 
 ### 14.2 POST /api/sideline/posts · `api_sb_post(p)` → `{id, topic_id, floor, new_topic, publish_at}`
 - p：`{body ≤ 60, topic_id | topic_title, venue_id, city, photos: [{key, w, h}] ≤ 3, tone: ''|warm|film|dawn, later, replies_open}`
-- 检查顺序：没登录 401 `login_required` → 停用 / 封禁 / 注销 403 `account_<状态>`（待核实、受限可以发；场边不需要先同意球友约定）→ 超过 60 字、没字也没照片 422 `invalid`（detail = body）→ 含链接 422 `message_link`（和私信同一条规则，被拒记风险信号）→ 照片超过 3 张、不是本人上传的键（`sb/<本人 id>/<8–64 位>.jpg|webp`）、同一张两次 422 `invalid`（photos）→ 色调不对 422 `invalid`（tone）→ 球场不存在或未审核 422 `invalid`（venue）→ 城市没开放 409 `city_closed`
+- 检查顺序：没登录 401 `login_required` → 停用 / 封禁 / 注销 403 `account_<状态>`（待核实、受限可以发；场边不需要先同意球友约定）→ 超过 300 字（后台可调，10–500）、没字也没照片 422 `invalid`（detail = body）→ 含链接 422 `message_link`（和私信同一条规则，被拒记风险信号）→ 照片超过 3 张、不是本人上传的键（`sb/<本人 id>/<8–64 位>.jpg|webp`）、同一张两次 422 `invalid`（photos）→ 色调不对 422 `invalid`（tone）→ 球场不存在或未审核 422 `invalid`（venue）→ 城市没开放 409 `city_closed`
 - 城市：带球场用球场的城市，否则 p.city，否则本人常用城市。
 - 话题：`topic_id` = 选已有的；`topic_title` = 输入的名字（可以带 #），依次：名字不在 2–12 字 422 `invalid`（topic_title）→ 太宽的词 422 `topic_too_generic` → 相似词、同名（不分大小写）并入已有话题 → 名字里有链接、联系方式、冒充官方 422 `topic_name_not_allowed`（detail = 原因）→ 新建（大家发起；到门槛前不出现在「大家在聊」和搜索里，拿到链接的人能发），每天 3 个 429 `sb_topic_daily_limit`。两个人同时新建同名话题，后到的自动并入。
 - 选的话题不存在 404 `not_found`（topic）；已下线、限时话题不在时间内 409 `topic_ended`；合并掉的话题发到合并进的那个；别的城市的话题 422 `invalid`（topic_city）；沉下去的话题有人发就浮上来。

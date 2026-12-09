@@ -47,8 +47,8 @@ try {
   T('发布：返回 id、无话题无编号', r.ok && r.v.id && r.v.topic_id === null && r.v.floor === null && r.v.new_topic === false, r);
   let row = await one(`select * from sb_posts where id=$1`, [r.v?.id]);
   T('发布：去掉首尾空格、城市取球场的、色调和关回复照存、立刻公开', row && row.body === 'Kooyong 现在有空场' && row.city === 'melb' && row.venue_id === V && row.tone === 'film' && row.replies_open === false && Math.abs(row.publish_at - row.created_at) < 1000, row);
-  T('超过 60 字：invalid:body', code(await post(A, { body: '字'.repeat(61) })) === 'invalid:body');
-  T('60 字可以', (await post(A, { body: '字'.repeat(60) })).ok);
+  T('超过 300 字：invalid:body', code(await post(A, { body: '字'.repeat(301) })) === 'invalid:body');
+  T('300 字可以', (await post(A, { body: '字'.repeat(300) })).ok);
   T('没字也没照片：invalid:body', code(await post(A, { body: '   ' })) === 'invalid:body');
   for (const l of ['看这个 https://x.cn', 'www.abc.com', '加我 abc.com.au', 'tennis.net/a'])
     T(`不能发链接：${l}`, code(await post(B, { body: l })) === 'message_link');
@@ -78,7 +78,7 @@ try {
   T('名字 2–12 个字：invalid:topic_title', await fl(A, { topic_title: '#好' }) === 'invalid:topic_title' && await fl(A, { topic_title: '一二三四五六七八九十一二三' }) === 'invalid:topic_title');
   T('名字里有链接 / 冒充官方：topic_name_not_allowed', await fl(A, { topic_title: 'abc.com' }) === 'topic_name_not_allowed:link' && await fl(A, { topic_title: '南伴球官方活动' }) === 'topic_name_not_allowed:impersonate');
   const before = await n(`select post_count from sb_topics where id='ootd'`);
-  T('发布失败不占编号', code(await post(A, { body: '字'.repeat(61), topic_id: 'ootd' })) === 'invalid:body' && await n(`select post_count from sb_topics where id='ootd'`) === before);
+  T('发布失败不占编号', code(await post(A, { body: '字'.repeat(301), topic_id: 'ootd' })) === 'invalid:body' && await n(`select post_count from sb_topics where id='ootd'`) === before);
   let x = await post(A, { body: '新话题', topic_title: '#反手练习日记' });
   const NT = x.v?.topic_id;
   T('新建话题：大家发起、上线、还没放出、不进推荐、记下发起人和城市', x.ok && x.v.new_topic === true && x.v.floor === 1 && /^u_[0-9a-f]{8}$/.test(NT) &&
