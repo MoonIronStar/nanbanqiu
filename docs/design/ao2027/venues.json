@@ -1,0 +1,28 @@
+{
+ "status": "basic",
+ "venues": [
+  {
+   "venue_id": "melbourne-park",
+   "name": "Melbourne Park",
+   "name_cn": "墨尔本公园",
+   "city": "Melbourne",
+   "state": "VIC",
+   "country": "AU",
+   "tz": "Australia/Melbourne",
+   "geolocation": "-37.821522, 144.978859",
+   "geolocation_source": "官方接口 Rod Laver Arena 坐标（场馆中心近似）",
+   "todo": [
+    "地址、进园口、交通、寄存、无障碍：从 ausopen.com Visit 页逐项录入并注明来源",
+    "地图/园区平面图：官方 AO Reserve 页，需确认可否引用"
+   ]
+  }
+ ],
+ "version": "0.1.0",
+ "changelog": [
+  {
+   "version": "0.1.0",
+   "date": "2026-12-10",
+   "change": "初版"
+  }
+ ]
+}

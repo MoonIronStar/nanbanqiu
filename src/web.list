@@ -176,6 +176,7 @@ shared/script/0506-手帐_书写区.js
 shared/script/0507-手帐.js
 shared/script/0508-手帐_足迹.js
 shared/script/0509-我的页重排_开关.js
+shared/script/0510-我的页行清单.js
 web/script/0260-分享球员卡.js
 web/script/0270-事件.js
 web/script/0280-演示.js
