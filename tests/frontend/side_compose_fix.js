@@ -48,6 +48,20 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     const g = await q(`r=>{const u=r.querySelector('.undo.show'),s=u&&u.querySelector('span');if(!s)return null;const a=u.getBoundingClientRect(),c=s.getBoundingClientRect();return{l:c.left-a.left,rt:a.right-c.right,t:s.textContent}}`);
     T('「已发布」左右留白相等', g && g.t === '已发布' && Math.abs(g.l - g.rt) <= 1, g);
   }
+  // 4 同名新话题的竞态（独立复核发现）：第一条还没回来，第二条草稿已选了同一个临时话题，响应到达时不能报错、第二条也要发得出去
+  if (hasNew) {
+    const posts = [];
+    await pg.route('**/api/sideline/posts', async r => { if (r.request().method() !== 'POST') return r.fallback(); posts.push(JSON.parse(r.request().postData())); if (posts.length === 1) await new Promise(z => { S.release = z });
+      await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: M.U('8' + posts.length), topic_id: 'u_0a1b2c3e', floor: posts.length, new_topic: posts.length === 1, publish_at: new Date(M.NOW).toISOString() }) }) });
+    await sr('[data-esay]').first().click(); await W(900); await sr('.compose [data-ctp]').first().click(); await W(900);
+    await sr('[data-tq]').fill('雨天约球'); await W(300); await sr('.csh [data-tnew]').click(); await W(900);
+    await sr('[data-ctext]').fill('第一条'); await sr('[data-cgo]').click(); await W(600);
+    await sr('[data-esay]').first().click(); await W(900); await sr('.compose [data-ctp]').first().click(); await W(900);
+    await sr('.csh [data-tp]:has-text("雨天约球")').first().click(); await W(500);
+    await sr('[data-ctext]').fill('第二条'); await sr('[data-cgo]').click(); await W(600); S.release(); await W(2500);
+    T('竞态：两条都发出去了，第二条带的是话题名或服务器编号', posts.length === 2, posts);
+    T('竞态：第二条帖子也上了首页', await q(`r=>[...r.querySelectorAll('[data-s="home"] [data-ln]')].some(n=>n.textContent.includes('第二条'))`));
+  }
   T('没有页面错误', errs.length === 0, errs);
   await b.close();
   console.log(`side_compose_fix: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

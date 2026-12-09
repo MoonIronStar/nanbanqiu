@@ -728,8 +728,8 @@ function App(el,init){
     if(!r.ok){if(x){const old=x.id;S.L=S.L.filter(y=>y!==x);S.pend=(S.pend||[]).filter(y=>y!==x);el.querySelectorAll(`[data-s] [data-ln="${old}"],.wall [data-ln="${old}"]`).forEach(collapse);S.lastMine=null;$('.undo').classList.remove('show');setCnt();pillSync();homeSync(480)}
       if(r.code!=='login_required')say(r.code);if(restore)restore();return}
     if(after)after();if(!x)return;const old=x.id;x.id=r.data.id;x.floor=+r.data.floor||x.floor;x.t=sbTs(r.data.publish_at);delete x.tmp;
-    if(r.data.topic_id&&r.data.topic_id!==x.topic){const tmp=S.T[x.topic],info=tmp&&tmp.nw?{title:tmp.t,kind:'user'}:null;if(info){delete S.T[x.topic];delete TOPICS[x.topic]}   // 新发起的话题：临时编号换成服务器的，名字带过去
-      x.topic=r.data.topic_id;sbTopicEnsure(S.T,x.topic,info);sbTopicEnsure(TOPICS,x.topic,info)}
+    if(r.data.topic_id&&r.data.topic_id!==x.topic){const tmp=S.T[x.topic],info=tmp&&tmp.nw?{title:tmp.t,kind:'user'}:null;const tid=x.topic;x.topic=r.data.topic_id;sbTopicEnsure(S.T,x.topic,info);sbTopicEnsure(TOPICS,x.topic,info);   // 新发起的话题：临时编号换成服务器的，名字带过去
+      if(info){S.L.concat(S.pend||[]).forEach(y=>{if(y.topic===tid)y.topic=x.topic});if(S.cmp&&S.cmp.topic===tid)S.cmp.topic=x.topic;if(S.f&&S.f.v===tid)S.f.v=x.topic;delete S.T[tid];delete TOPICS[tid]}}   // 同名话题的第二条草稿 / 乐观帖也改指向服务器编号，再删临时项（复核发现的竞态）
     refreshRow(x,old);recount();if(x.cancel){x.cancel=0;sendDelete(x)}};
   const sendReply=async(x,r0,v,toId,restore)=>{const net=rlNet();if(!net)return;r0.sent=1;const b={body:v};if(toId)b.to=toId;const slot='sbr'+x.id,k=NBQ_IDEM.key(slot,b),r=await net.post('/api/sideline/posts/'+x.id+'/replies',b,{idem:k});NBQ_IDEM.done(slot,r);
     if(!r.ok){x.r=x.r.filter(q=>q!==r0);x.rn=Math.max(0,(x.rn||1)-1);if(String(S.open)===String(x.id))drawSheet();refreshRow(x);if(r.code!=='login_required')say(r.code);if(restore)restore();return}
