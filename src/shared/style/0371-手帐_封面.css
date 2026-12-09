@@ -1,7 +1,7 @@
 /* 我的网球手帐 · 第一屏（封面 / 页签 / 记录列表）：Issue 992 P2a，对齐定稿原型 V68（docs/prototypes/网球日志_v68_小进步.html）。
  * 下面「从 V68 抄」一段由脚本从 V68 的 <style> 里按选择器抄出、类名加 sz- 前缀（原型 .hero → .sz-hero），值一字不改；
  * 手写的只有令牌、PWA 的悬浮「写一条」、网页版的页签行。其余手帐样式仍在 0370。一期只做浅色（ADR 0025 D7）。 */
-.sz{--sheet:#FFFFFF;--panel:#E9EDE9;--on:#F2F8F0;--deep:var(--g2);--deep2:#0B4530;--acc:var(--g);--clay:#C8612D;--good:#6E9A12;--dim:#8C948F;
+.sz,.sz-sh{--sheet:#FFFFFF;--panel:#E9EDE9;--on:#F2F8F0;--deep:var(--g2);--deep2:#0B4530;--acc:var(--g);--clay:#C8612D;--good:#6E9A12;--dim:#8C948F;
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Noto Sans SC",sans-serif;font:400 15px/1.7 var(--sans);font-variant-numeric:tabular-nums}
 .sz button{text-align:inherit}
 .sz-back{position:absolute;left:0;top:0;z-index:2;width:36px;height:56px;display:grid;place-items:center start;padding-left:3px;color:var(--on)}.sz-back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -222,3 +222,7 @@
 .sz-sh .sz-ch button.on{background:var(--panel);color:var(--ink)}
 .sz-info .sz-f.sz-w>span{padding-top:13px}
 .sz-lite input{font-size:15px}
+.sz-sh :where(input,textarea){font:inherit;color:inherit;border:0;background:none;text-align:inherit;cursor:text;outline:0;width:100%}
+.sz-sh .sz-sc{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;margin:16px 0 0;padding:4px;background:var(--bg);border-radius:14px}
+.sz-sh .sz-sc button{height:38px;padding:0;border-radius:11px;font-size:14.5px;color:var(--mut);text-align:center;letter-spacing:.06em;background:none;display:block}
+.sz-sh .sz-sc button.on{background:var(--sheet);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(20,40,30,.1)}
