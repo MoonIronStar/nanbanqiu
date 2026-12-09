@@ -5,16 +5,12 @@
 .sz-wr{flex:none;font-size:14px;font-weight:600;padding:7px 16px;border-radius:999px;background:var(--g);color:var(--card)}
 .sz-empty{text-align:center;padding:36px 12px;color:var(--mut)}.sz-empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:6px}.sz-empty p{margin:0;font-size:13px}
 /* 写一条 / 记录详情 */
-.sz-sh{padding:4px 2px 8px}.sz-st{font-size:18px;margin:0 0 12px}
+.sz-sh{padding:4px 2px 8px}
 .sz-sc,.sz-ch,.sz-tg{display:flex;gap:6px;flex-wrap:wrap}.sz-sc{margin-bottom:10px}
-.sz-sc button,.sz-ch button,.sz-tg button,.sz-sug button{font-size:13px;padding:6px 12px;border-radius:999px;background:var(--bg);color:var(--ink2);display:inline-flex;align-items:center;gap:5px}
+.sz-sc button,.sz-ch button,.sz-tg button{font-size:13px;padding:6px 12px;border-radius:999px;background:var(--bg);color:var(--ink2);display:inline-flex;align-items:center;gap:5px}
 .sz-sc button.on,.sz-ch button.on,.sz-tg button.on{background:var(--gs);color:var(--g);font-weight:600}
-.sz-f{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.sz-f>span{flex:none;width:36px;color:var(--mut);font-size:13px}
-.sz-f input,.sz-f textarea{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:16px;color:var(--ink);padding:2px 0;outline:none}
-.sz-f textarea{resize:none;line-height:1.5}
-.sz-w{align-items:flex-start}.sz-w>span{padding-top:4px}
-.sz-sug{display:flex;gap:6px;flex-wrap:wrap;padding:6px 0 4px 46px}.sz-sug:empty{display:none}
-.sz-res{display:block;font-style:normal;color:var(--g);font-size:12px;padding-left:46px}.sz-res:empty{display:none}
+.sz-sug:empty{display:none}
+.sz-res{display:block;font-style:normal;color:var(--g);font-size:12px;padding-left:60px}.sz-res:empty{display:none}
 .sz-act{display:flex;flex-direction:column;gap:8px;margin-top:16px}.sz-act .btn{width:100%}.sz-del{padding:10px;color:var(--red);font-size:14px}
 /* 顶部卡（打完没写 / 还没记过）：一次一张；点完卡里回一句再淡出 */
 .sz-cd{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px 16px;transition:opacity .4s}.sz-cd.gone{opacity:0}

@@ -193,3 +193,32 @@
 .sz-nbt .sz-tg button{height:30px;padding:0 12px;border-radius:15px;font-size:13px;font-weight:400;color:var(--mut);letter-spacing:.02em;background:none;gap:6px;display:inline-flex;align-items:center;transition:color .2s,background .2s}
 .sz-nbt .sz-sk button{padding:0;text-align:center;justify-content:center}
 .sz-nbt .sz-tg button.on,.sz-nbt .sz-sk button.on{background:var(--panel);color:var(--ink);font-weight:600}
+/* ---- 弹层 / 详情（P2c，对齐 V68 的 #sheet h3.st / .info(.lite) / .row / label / .ch / .sug / .save；类名加 sz-，.info→.sz-info，.row→div.sz-f，label→label.sz-f，.save→.sz-act .btn-p，.wrow→.sz-f.sz-w，值照抄；弹层外壳沿用 App 的 openSheet，V68 抽屉/双栏的 @media 不在本期）---- */
+.sz-sh h3.sz-st{font-weight:700;margin-top:18px;letter-spacing:.02em;font-size:18px}
+.sz-sh .sz-sub{font-size:13px;color:var(--mut);margin-top:2px}
+.sz-sh .sz-info{margin-top:16px;border-top:1px solid var(--line)}
+.sz-info label.sz-f{display:grid;grid-template-columns:52px 1fr auto;align-items:center;gap:8px;min-height:48px;border-bottom:1px solid var(--line);font-size:15px}
+.sz-info label.sz-f>span{color:var(--mut);font-size:14px}
+.sz-info input{padding:12px 0;font-size:16px;background:none}
+.sz-info input::placeholder{color:var(--dim)}
+.sz-sh .sz-sug{display:flex;flex-wrap:wrap;gap:4px;padding:8px 0 4px 60px;font-size:12.5px}
+.sz-sh .sz-sug button{height:26px;padding:0 10px;border-radius:13px;background:var(--bg);color:var(--ink2)}
+.sz-sh .sz-act .btn-p{display:block;width:100%;height:50px;margin-top:26px;background:var(--acc);color:#fff;font-size:15px;font-weight:700;letter-spacing:.2em;text-align:center;border-radius:25px}
+.sz-info div.sz-f{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:8px;min-height:48px;border-bottom:1px solid var(--line)}
+.sz-info div.sz-f>span{color:var(--mut);font-size:14px}
+.sz-info .sz-f.sz-w{align-items:start}
+.sz-info textarea{padding:12px 0;font-size:16px;line-height:1.6;resize:none;background:none}
+.sz-info textarea::placeholder{color:var(--dim)}
+.sz-sh .sz-ch{display:flex;flex-wrap:wrap;gap:4px;padding:8px 0}
+.sz-sh .sz-ch button{height:32px;padding:0 13px;border-radius:16px;font-size:13.5px;color:var(--mut);white-space:nowrap}
+.sz-sh .sz-ch button.on{font-weight:600}
+.sz-sh .sz-info.sz-lite{margin-top:20px}
+.sz-lite label.sz-f>span,.sz-lite div.sz-f>span{color:var(--dim);font-size:13px}
+.sz-lite input{color:var(--ink2);padding:11px 0}
+.sz-lite .sz-ch button{height:30px;font-size:13px}
+.sz-lite input,.sz-lite textarea{font-size:16px}
+.sz-info .sz-f.sz-w{align-items:start;border-bottom:1px solid var(--line);padding-bottom:10px}
+.sz-sh .sz-ch button{background:none}
+.sz-sh .sz-ch button.on{background:var(--panel);color:var(--ink)}
+.sz-info .sz-f.sz-w>span{padding-top:13px}
+.sz-lite input{font-size:15px}

@@ -200,7 +200,7 @@ function szOpenSheet(log,g){const t=log?log.kind:g?'play':SZ.last;SZ.S={id:log?l
   SZ.nb.sheet=g?szNbNew(szNbAll(document.querySelector('.sz-cd .sz-nb')),szNbOf('card').k):szNbNew(log&&t==='play'?log.notes.map(n=>({id:n.id,kind:n.kind,skill:n.skill,body:n.body})):[]);
   const v=g?{...szVals('play',null),fmt:g.fmt,place:g.place,partner:'',opp:g.who.join(' '),dur:g.dur}:szVals(t,log);
   szShow(`<h3 class="sz-st">${log?esc(grMd(log.played_on)+' '+grWd(log.played_on)):'写一条'}</h3>${log||g?'':`<div class="sz-sc">${[['play','打球'],['lesson','教练课']].map(([k,n])=>`<button type="button" data-zt="${k}" class="${k===t?'on':''}">${n}</button>`).join('')}</div>`}
-    <div id="szF">${szForm(t,v)}</div><div class="sz-act"><button class="btn btn-p" data-a="szSave">记下</button>${log?'<button class="sz-del" data-a="szDel">删除这条</button>':''}</div>`)}
+    <div id="szF" class="sz-info sz-lite">${szForm(t,v)}</div><div class="sz-act"><button class="btn btn-p" data-a="szSave">记下</button>${log?'<button class="sz-del" data-a="szDel">删除这条</button>':''}</div>`)}
 // 表单 → 接口参数（ADR 0025 D1 的字段；空串一律 null，skill 空是 null）
 function szBody(){const S=SZ.S,q=id=>{const e=document.getElementById(id);return e?e.value.trim():''},cv=g=>{const b=document.querySelector(`.sz-sh [data-zg="${g}"] .on`);return b?b.dataset.zc:null},
   sp=(x,n)=>x.split(/[\s,，、]+/).filter(Boolean).slice(0,n).map(w=>w.slice(0,12)),dur=parseFloat(q('szDur'));
