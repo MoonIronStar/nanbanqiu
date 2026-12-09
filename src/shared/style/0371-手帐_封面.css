@@ -371,3 +371,13 @@
 .sz-yf.f1 .sz-yn span,.sz-yf.f6 .sz-yn span{color:var(--lime)}
 @media(prefers-color-scheme:dark){.sz-yv{--claybg:#2C2018}.sz-yf.f4{color:#F2D9C6}.sz-yf.f5{background:#161F1A;color:#E8EFEA}}
 @media(prefers-reduced-motion:reduce){.sz-yi>*{transition:none}}
+
+/* ---- 记录详情（P2c，V68 .dnl / .nt → .sz-dnl / .sz-nt，值照抄；「改场次信息」是正式页多出的折叠，V68 无） ---- */
+.sz-sh .sz-dnl{margin-top:16px}
+.sz-nt{display:grid;grid-template-columns:14px 1fr auto;gap:0 8px;align-items:baseline;padding:9px 0;font-size:14.5px;line-height:1.6;border-top:1px solid var(--line)}
+.sz-nt:first-child{border-top:0}
+.sz-nt .sz-kd{transform:translateY(-1px)}
+.sz-nt small{display:block;color:var(--mut);font-size:12px}
+.sz-nt button{color:var(--dim);font-size:18px;line-height:1;padding:0 4px}
+.sz-dt{border-bottom:1px solid var(--line)}.sz-dt>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:13px;color:var(--dim)}.sz-dt>summary::-webkit-details-marker{display:none}
+.sz-dt[open]>summary{color:var(--mut)}.sz-dt .sz-f:last-child{border-bottom:0}

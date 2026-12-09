@@ -189,28 +189,34 @@ const szHide=()=>typeof openSheet==='function'?closeSheet():closeModal();
 const szIn=(id,lab,v,o,u)=>`<label class="sz-f"><span>${lab}</span><input id="${id}" value="${esc(v==null?'':v)}" ${o}>${u?`<em>${u}</em>`:''}</label>`;
 const szChips=(g,opts,cur)=>`<div class="sz-f"><span>形式</span><div class="sz-ch" data-zg="${g}">${Object.entries(opts).map(([k,n])=>`<button type="button" data-zc="${k}" class="${cur===k?'on':''}">${n}</button>`).join('')}</div></div>`;
 // 每种场景带上次同类的值；改记录时用它自己的
-function szVals(t,log){if(log&&log.kind===t)return{fmt:log.fmt||'single',place:log.place,partner:log.partners.join(' '),opp:log.opponents.join(' '),score:log.score,dur:log.dur_h,coach:log.coach,lk:log.lesson_kind||'private',fee:log.fee,pts:log.notes.map(n=>n.body).join('\n')};
+function szVals(t,log){if(log&&log.kind===t)return{fmt:log.fmt||'single',place:log.place,partner:log.partners.join(' '),opp:log.opponents.join(' '),score:log.score,dur:log.dur_h,coach:log.coach,lk:log.lesson_kind||'private',fee:log.fee,pts:''};
   const l=GROWTH.logs.slice().sort(grByDate).find(x=>x.kind===t)||{partners:[]};return{fmt:l.fmt||'single',place:l.place||'',partner:l.partners.join(' '),opp:'',score:'',dur:l.dur_h,coach:l.coach||'',lk:l.lesson_kind||'private',fee:l.fee,pts:''}}
-function szForm(t,v){const d=szIn('szDate','日期',SZ.S.date,`type="date" max="${szToday()}"`),pl=szIn('szPlace','场地',v.place,'maxlength="30" placeholder="在哪儿打的"'),du=szIn('szDur','时长',v.dur,'inputmode="decimal" maxlength="4"','小时');
+const szMetaRows=(t,v)=>{const d=szIn('szDate','日期',SZ.S.date,`type="date" max="${szToday()}"`),pl=szIn('szPlace','场地',v.place,'maxlength="30" placeholder="在哪儿打的"'),du=szIn('szDur','时长',v.dur,'inputmode="decimal" maxlength="4"','小时');
   if(t==='play'){const so=v.fmt==='solo';return `${szChips('fmt',GR_FMTN,v.fmt)}${d}${pl}<div class="sz-pt"${v.fmt==='double'?'':' hidden'}>${szIn('szPartner','搭档',v.partner,'maxlength="40" placeholder="名字，空格隔开"')}</div>
     <div class="sz-vs"${so?' hidden':''}>${szIn('szOpp','对手',v.opp,'maxlength="80" placeholder="名字，空格隔开"')}<div class="sz-sug">${grTopFriends(GROWTH.logs).map(n=>`<button type="button" data-zf="${esc(n)}">${esc(n)}</button>`).join('')}</div>
-    ${szIn('szScore','比分',v.score,'maxlength="30" placeholder="6:4 3:6 10:8"')}<em class="sz-res" id="szRes">${szRes(v.score)}</em></div>${du}<div class="sz-f sz-w"><span>笔记</span>${szNbox('sheet')}</div>`}
-  return `${szIn('szCoach','教练',v.coach,'maxlength="20" placeholder="教练的名字"')}${szChips('lk',GR_LKN,v.lk)}${szIn('szFee','费用',v.fee,'inputmode="decimal" maxlength="8" placeholder="澳元，选填"')}${d}${pl}${du}
-    <label class="sz-f sz-w"><span>要点</span><textarea id="szPts" rows="4" maxlength="800" placeholder="今天收获了哪些知识点？一行一条">${esc(v.pts||'')}</textarea></label>`}
+    ${szIn('szScore','比分',v.score,'maxlength="30" placeholder="6:4 3:6 10:8"')}<em class="sz-res" id="szRes">${szRes(v.score)}</em></div>${du}`}
+  return `${szIn('szCoach','教练',v.coach,'maxlength="20" placeholder="教练的名字"')}${szChips('lk',GR_LKN,v.lk)}${szIn('szFee','费用',v.fee,'inputmode="decimal" maxlength="8" placeholder="澳元，选填"')}${d}${pl}${du}`};
+// 教练课已写的要点：一条一行（彩点 + 文字 + 灰字「类 · 分项」），右边 × 删
+const szKeepLine=(x,i)=>`<div class="sz-nt"><i class="sz-kd ${x.kind}"></i><div>${esc(x.body)}<small>${GR_KD[x.kind][0]}${x.skill?' · '+GR_SKN[x.skill]:''}</small></div><button type="button" data-zdn="${i}" aria-label="删除">×</button></div>`;
+const szKeepHtml=()=>(SZ.S.keep||[]).map(szKeepLine).join('');
+const szNotesRows=(t,v)=>t==='play'?`<div class="sz-f sz-w"><span>笔记</span>${szNbox('sheet')}</div>`
+  :`${SZ.S.keep&&SZ.S.keep.length?`<div class="sz-dnl" id="szKeep">${szKeepHtml()}</div>`:''}<label class="sz-f sz-w"><span>要点</span><textarea id="szPts" rows="4" maxlength="800" placeholder="${SZ.S.keep&&SZ.S.keep.length?'再加一条':'今天收获了哪些知识点？一行一条'}">${esc(v.pts||'')}</textarea></label>`;
+// 新记 / 补记：整张表（场次信息在前）；改已有一条：笔记在前，场次信息折进「改场次信息」（字段仍在 DOM，保存照旧读）
+function szForm(t,v,edit){return edit?`${szNotesRows(t,v)}<details class="sz-dt"><summary>改场次信息</summary>${szMetaRows(t,v)}</details>`:`${szMetaRows(t,v)}${szNotesRows(t,v)}`}
 const szLead=t=>t==='play'?'记下这一场。':'记下这节课。';
-function szOpenSheet(log,g){const t=log?log.kind:g?'play':SZ.last;SZ.S={id:log?log.id:null,game_id:log?log.game_id:g?g.id:null,type:t,date:log?log.played_on:g?g.on:szToday(),old:log?log.notes:[],dr:{}};
+function szOpenSheet(log,g){const t=log?log.kind:g?'play':SZ.last;SZ.S={id:log?log.id:null,game_id:log?log.game_id:g?g.id:null,type:t,date:log?log.played_on:g?g.on:szToday(),old:log?log.notes:[],keep:log&&t==='lesson'?log.notes.map(n=>({id:n.id,kind:n.kind,skill:n.skill,body:n.body})):[],dr:{}};
   SZ.nb.sheet=g?szNbNew(szNbAll(document.querySelector('.sz-cd .sz-nb')),szNbOf('card').k):szNbNew(log&&t==='play'?log.notes.map(n=>({id:n.id,kind:n.kind,skill:n.skill,body:n.body})):[]);
   const v=g?{...szVals('play',null),fmt:g.fmt,place:g.place,partner:'',opp:g.who.join(' '),dur:g.dur}:szVals(t,log);
-  szShow(`<h3 class="sz-st">${esc(grMd(SZ.S.date)+' '+grWd(SZ.S.date))}</h3>${log?'':`<p class="sz-sub sz-lead" id="szLead">${szLead(t)}</p>`}${log||g?'':`<div class="sz-sc">${[['play','打球'],['lesson','教练课']].map(([k,n])=>`<button type="button" data-zt="${k}" class="${k===t?'on':''}">${n}</button>`).join('')}</div>`}
-    <div id="szF" class="sz-info sz-lite">${szForm(t,v)}</div><div class="sz-act"><button class="btn btn-p" data-a="szSave">记下</button>${log?'<button class="sz-del" data-a="szDel">删除这条</button>':''}</div>`)}
+  szShow(`<h3 class="sz-st">${esc(grMd(SZ.S.date)+' '+grWd(SZ.S.date))}</h3>${log?`<p class="sz-sub">${esc(grTitle(log))}${grMeta(log)?' · '+esc(grMeta(log)):''}</p>`:`<p class="sz-sub sz-lead" id="szLead">${szLead(t)}</p>`}${log||g?'':`<div class="sz-sc">${[['play','打球'],['lesson','教练课']].map(([k,n])=>`<button type="button" data-zt="${k}" class="${k===t?'on':''}">${n}</button>`).join('')}</div>`}
+    <div id="szF" class="sz-info sz-lite">${szForm(t,v,!!log)}</div><div class="sz-act"><button class="btn btn-p" data-a="szSave">记下</button>${log?'<button class="sz-del" data-a="szDel">删除这条</button>':''}</div>`)}
 // 表单 → 接口参数（ADR 0025 D1 的字段；空串一律 null，skill 空是 null）
 function szBody(){const S=SZ.S,q=id=>{const e=document.getElementById(id);return e?e.value.trim():''},cv=g=>{const b=document.querySelector(`.sz-sh [data-zg="${g}"] .on`);return b?b.dataset.zc:null},
   sp=(x,n)=>x.split(/[\s,，、]+/).filter(Boolean).slice(0,n).map(w=>w.slice(0,12)),dur=parseFloat(q('szDur'));
   const b={...(S.id?{id:S.id}:{}),...(S.game_id?{game_id:S.game_id}:{}),played_on:q('szDate')||S.date,kind:S.type,place:q('szPlace')||null,dur_h:dur>0&&dur<12?Math.round(dur*10)/10:null};
   if(S.type==='play'){const f=cv('fmt')||'single';return{...b,fmt:f,partners:f==='double'?sp(q('szPartner'),3):[],opponents:f==='solo'?[]:sp(q('szOpp'),6),score:f==='solo'?null:q('szScore')||null,
     notes:szNbAll(document.querySelector('.sz-sh .sz-nb')).map(x=>({...(x.id?{id:x.id}:{}),kind:x.kind,skill:x.skill||null,body:x.body}))}}
-  const fee=parseFloat(q('szFee')),used=new Set(),old=body=>{const o=S.old.find(n=>!used.has(n.id)&&n.body===body);if(o)used.add(o.id);return o};return{...b,coach:q('szCoach')||null,lesson_kind:cv('lk')||'private',fee:fee>=0&&fee<1e5?fee:null,partners:[],opponents:[],
-    notes:q('szPts').split('\n').map(x=>x.trim()).filter(Boolean).slice(0,5).map(x=>x.slice(0,300)).map(body=>{const o=old(body);return{...(o?{id:o.id}:{}),kind:'idea',skill:null,body}})}}
+  const fee=parseFloat(q('szFee')),keep=S.keep||[];return{...b,coach:q('szCoach')||null,lesson_kind:cv('lk')||'private',fee:fee>=0&&fee<1e5?fee:null,partners:[],opponents:[],
+    notes:keep.map(n=>({...(n.id?{id:n.id}:{}),kind:n.kind,skill:n.skill||null,body:n.body})).concat(q('szPts').split('\n').map(x=>x.trim()).filter(Boolean).slice(0,Math.max(0,5-keep.length)).map(x=>({kind:'idea',skill:null,body:x.slice(0,300)})))}}
 // 写一条记录：成功返回读回的那条，失败 null（已提示）。演示模式只改内存
 async function szPost(b,done){if(!nbqOn()){const l={id:b.id||'d'+Date.now(),game_id:null,fmt:null,coach:'',lesson_kind:null,fee:null,score:'',...b,place:b.place||'',notes:b.notes.map((n,i)=>({id:n.id||'n'+Date.now()+i,asked_on:null,insights:[],...n}))};
     GROWTH.logs=GROWTH.logs.filter(x=>x.id!==l.id).concat([l]);return l}
@@ -254,6 +260,7 @@ if(typeof document!=='undefined'){
       if(g.dataset.zg==='fmt'){const p=$('.sz-sh .sz-pt'),v=$('.sz-sh .sz-vs');if(p)p.hidden=d.zc!=='double';if(v)v.hidden=d.zc==='solo'}return}
     if(d.zt&&SZ.S&&d.zt!==SZ.S.type){const f=$('#szF'),S=SZ.S,dt=document.getElementById('szDate');if(dt&&dt.value)S.date=dt.value;S.dr[S.type]=[...f.childNodes];S.type=d.zt;   // 切场景：已填的整块留着（节点连同输入的值），切回来原样放回
       t.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===t));if(S.dr[d.zt]){f.replaceChildren(...S.dr[d.zt]);const n=document.getElementById('szDate');if(n)n.value=S.date}else f.innerHTML=szForm(d.zt,szVals(d.zt,null));const ld=document.getElementById('szLead');if(ld)ld.textContent=szLead(d.zt);return}
+    if(d.zdn!=null&&SZ.S&&SZ.S.keep){SZ.S.keep.splice(+d.zdn,1);const k=document.getElementById('szKeep');if(k)k.innerHTML=szKeepHtml();const ta=document.getElementById('szPts');if(ta&&!SZ.S.keep.length)ta.placeholder='今天收获了哪些知识点？一行一条';return}
     if(d.zl){SZ.av[t.parentNode.dataset.zak]=+d.zl;t.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===t));return}
     if(d.zf){const i=document.getElementById('szOpp');if(!i)return;const w=i.value.split(/\s+/).filter(Boolean);if(!w.includes(d.zf))w.push(d.zf);i.value=w.join(' ')}});
   document.addEventListener('input',e=>{if(e.target.id==='szScore'){const r=document.getElementById('szRes');if(r)r.textContent=szRes(e.target.value)}})}
