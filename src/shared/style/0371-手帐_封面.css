@@ -59,6 +59,9 @@
 .sz-src{font-style:normal;margin-left:8px;font-size:11px;color:var(--mut);border:1px solid var(--line);padding:0 6px;border-radius:4px;vertical-align:1px}
 .sz-ent.new{background:color-mix(in srgb,var(--lime) 14%,transparent);border-radius:10px}
 .sz-older{display:block;width:100%;font-size:13px;color:var(--acc);font-weight:600;letter-spacing:.06em}
+.sz-emp{padding:70px 0 24px}
+.sz-emp b{display:block;font-weight:700}
+.sz-emp p{margin-top:8px;font-size:14px;color:var(--mut)}
 .sz-ent .sz-ex{display:block;margin-top:6px;line-height:1.6;color:var(--clay);quotes:none}
 .sz-src.sz-meet{color:var(--clay);border-color:color-mix(in srgb,var(--clay) 35%,transparent)}
 .sz-mini{align-items:center;gap:6px;font-size:14px;color:rgba(242,248,240,.78);width:100%;text-align:left;white-space:nowrap}
@@ -96,6 +99,7 @@
 .sz-ent strong,.sz-mo b{font-size:15px}
 .sz-ent .sz-d{font-size:22px}
 .sz-sg button{font-size:14px}
+.sz-emp b{font-size:17px}
 @media(min-width:960px){
 .sz-ent .sz-d{font-size:24px}
 }
