@@ -13,22 +13,30 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   const sr = s => pg.locator('#sbHost').locator(s);
   await M.signIn(pg); await pg.click('#tabbar [data-tab="side"]'); await W(2500);
 
-  // 1 空首页「发照片」：选图框开着的时候发布页会重画一次（读到停传开关后），选图框不能被换掉
-  // 开关读得慢一点，并且返回「停传」又恢复，保证选图期间一定重画过
+  // 1 空首页「发照片」：选图框开着时读到停传开关。开关值没变就不重画；值变了会重画，但选图框不能被换掉
+  // 开关读得慢一点，保证回来时选图框已经开着
   await pg.route('**/api/switches', async r => { await new Promise(z => setTimeout(z, 700)); await r.fallback() });
   const fc = pg.waitForEvent('filechooser', { timeout: 8000 });
-  await q(`r=>{r.querySelector('[data-esay="pic"]').addEventListener('click',()=>setTimeout(()=>{window.__cf=r.querySelector('[data-cfile]')},0));return 1}`);
+  await q(`r=>{r.querySelector('[data-esay="pic"]').addEventListener('click',()=>setTimeout(()=>{window.__cf=r.querySelector('[data-cfile]');window.__top=r.querySelector('.compose .cmp-top')},0));return 1}`);
   await sr('[data-esay="pic"]').click();
   const chooser = await fc;
   await W(1800);
   T('点下去那一刻就拿到了文件框', await E(() => !!window.__cf));
   T('选图期间文件框还是同一个、还在页面上', await q(`r=>window.__cf.isConnected&&r.querySelector('[data-cfile]')===window.__cf`));
+  T('开关值没变：选图期间发布页不重画', await q(`r=>!!window.__top&&window.__top.isConnected`));
   T('发照片：不同时弹键盘（正文框没有焦点）', await q(`r=>!(r.activeElement&&r.activeElement.matches('[data-ctext]'))`));
   const jpg = Buffer.from(await E(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 400; c.getContext('2d').fillRect(0, 0, 600, 400); return c.toDataURL('image/jpeg', .9).split(',')[1] }), 'base64');
   await chooser.setFiles([{ name: 'a.jpg', mimeType: 'image/jpeg', buffer: jpg }]).catch(e => errs.push('setFiles ' + e.message.split('\n')[0]));
   await W(3000);
   T('选完图：发布页出现一张缩略图', await q(`r=>r.querySelectorAll('.compose .ph1 img').length===1`));
   await sr('[data-cx]').click(); await W(900);
+  // 1b 这次开关读回「停传」：选图期间一定重画一次
+  S.paused = true; const fc2 = pg.waitForEvent('filechooser', { timeout: 8000 });
+  await sr('[data-esay="pic"]').click(); await fc2; await W(1800);
+  T('开关值变了：发布页确实重画过', await q(`r=>!!window.__top&&!window.__top.isConnected`));
+  T('重画后文件框还是同一个、还在页面上', await q(`r=>window.__cf.isConnected&&r.querySelector('[data-cfile]')===window.__cf`));
+  await sr('[data-cx]').click(); await W(900);
+  S.paused = false; await sr('[data-esay]').first().click(); await W(1800); await sr('[data-cx]').click(); await W(900);   // 开关恢复，不影响后面几段
 
   // 2 发起新话题
   await sr('[data-esay]').first().click(); await W(900);
@@ -55,11 +63,17 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: M.U('8' + posts.length), topic_id: 'u_0a1b2c3e', floor: posts.length, new_topic: posts.length === 1, publish_at: new Date(M.NOW).toISOString() }) }) });
     await sr('[data-esay]').first().click(); await W(900); await sr('.compose [data-ctp]').first().click(); await W(900);
     await sr('[data-tq]').fill('雨天约球'); await W(300); await sr('.csh [data-tnew]').click(); await W(900);
+    let lost = 0, got = 0; pg.on('requestfailed', r => { if (r.url().includes('/api/sideline/posts')) lost++ }); pg.on('response', r => { if (r.url().includes('/api/sideline/posts') && r.request().method() === 'POST') got++ });
     await sr('[data-ctext]').fill('第一条'); await sr('[data-cgo]').click(); await W(600);
-    await sr('[data-esay]').first().click(); await W(900); await sr('.compose [data-ctp]').first().click(); await W(900);
-    await sr('.csh [data-tp]:has-text("雨天约球")').first().click(); await W(500);
-    await sr('[data-ctext]').fill('第二条'); await sr('[data-cgo]').click(); await W(600); S.release(); await W(2500);
-    T('竞态：两条都发出去了，第二条带的是话题名或服务器编号', posts.length === 2, posts);
+    // 第二条从底部输入框进：首页这时已有第一条，空首页按钮不在了（以前点它会一直等到第一条超时被中止，根本没造出竞态）
+    await sr('.bar .box').click({ timeout: 4000 }); await W(900); await sr('.compose [data-ctp]').first().click({ timeout: 4000 }); await W(900);
+    await sr('.csh [data-tp]:has-text("雨天约球")').first().click({ timeout: 4000 }); await W(500);
+    await sr('[data-ctext]').fill('第二条');
+    // 第二条草稿还开着时放行第一条的响应。假动态流里没有这两条，刷新会把乐观帖冲掉（早晚看机器），所以从这里起让刷新直接失败
+    S.feedDown = true; S.release(); await W(1500);
+    T('竞态：第一条的响应是在第二条草稿开着时送达的', got === 1 && lost === 0 && posts.length === 1, { got, lost, n: posts.length });
+    await sr('[data-cgo]').click(); await W(2500);
+    T('竞态：两条都发出去了，第二条带的是服务器话题编号', posts.length === 2 && posts[1].topic_id === 'u_0a1b2c3e' && !posts[1].topic_title, posts);
     T('竞态：第二条帖子也上了首页', await q(`r=>[...r.querySelectorAll('[data-s="home"] [data-ln]')].some(n=>n.textContent.includes('第二条'))`));
   }
   T('没有页面错误', errs.length === 0, errs);
