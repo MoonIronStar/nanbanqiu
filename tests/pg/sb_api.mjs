@@ -47,8 +47,8 @@ try {
   T('发布：返回 id、无话题无编号', r.ok && r.v.id && r.v.topic_id === null && r.v.floor === null && r.v.new_topic === false, r);
   let row = await one(`select * from sb_posts where id=$1`, [r.v?.id]);
   T('发布：去掉首尾空格、城市取球场的、色调和关回复照存、立刻公开', row && row.body === 'Kooyong 现在有空场' && row.city === 'melb' && row.venue_id === V && row.tone === 'film' && row.replies_open === false && Math.abs(row.publish_at - row.created_at) < 1000, row);
-  T('超过 60 字：invalid:body', code(await post(A, { body: '字'.repeat(61) })) === 'invalid:body');
-  T('60 字可以', (await post(A, { body: '字'.repeat(60) })).ok);
+  T('超过 300 字：invalid:body', code(await post(A, { body: '字'.repeat(301) })) === 'invalid:body');
+  T('300 字可以', (await post(A, { body: '字'.repeat(300) })).ok);
   T('没字也没照片：invalid:body', code(await post(A, { body: '   ' })) === 'invalid:body');
   for (const l of ['看这个 https://x.cn', 'www.abc.com', '加我 abc.com.au', 'tennis.net/a'])
     T(`不能发链接：${l}`, code(await post(B, { body: l })) === 'message_link');

@@ -1,0 +1,33 @@
+// 场边帖子字数放宽到 300（12-09）：发布页正文框 300 字上限、随字数长高、有上限；列表长帖截行不撑破卡片；详情给全文；回复框仍是 60 字。
+const { chromium } = require('playwright'); const M = require('../lib/side_net_mock.js'); const path = require('path');
+const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
+const long = ('今天下午在 Kooyong 打了三盘，第三盘抢七一路追分，最后一拍反手直线。\n') + '字'.repeat(220);
+(async () => {
+  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+  const { S } = await M.install(pg, { DIR });
+  S.posts = [{ id: M.U('5'), user_id: M.U('b'), city: 'melb', body: long, topic_id: null, floor: 0, venue_id: null, photo_count: 0, photos: [], tone: '', replies_open: true, publish_at: new Date(M.NOW - 120e3).toISOString(), balls: 0, replies: 0, mine: false, my_ball: false }];
+  const W = ms => pg.waitForTimeout(ms), E = (f, a) => pg.evaluate(f, a);
+  const q = f => E(new Function(`const r=document.querySelector('#sbHost').shadowRoot;return (${f})(r)`));
+  const sr = s => pg.locator('#sbHost').locator(s);
+  await M.signIn(pg); await pg.click('#tabbar [data-tab="side"]'); await W(2500);
+  T('配置：帖子 300 字、回复 60 字', await E(() => SB.CFG.settings.post_max_len === 300 && SB.CFG.settings.reply_max_len === 60));
+  const row = await q(`r=>{const l=r.querySelector('[data-s="home"] .ln'),t=l.querySelector('.tx'),a=l.getBoundingClientRect(),c=t.getBoundingClientRect();return{lg:t.classList.contains('lg'),h:Math.round(c.height),lh:parseFloat(getComputedStyle(t).lineHeight),w:Math.round(c.width),cw:Math.round(a.width),sw:t.scrollWidth,cw2:t.clientWidth}}`);
+  T('列表：长帖最多 6 行，不撑破卡片', row.lg && row.h <= Math.ceil(row.lh * 6) + 2 && row.sw <= row.cw2 + 1 && row.w <= row.cw, row);
+  await sr('[data-s="home"] .ln').first().click(); await W(1200);
+  const sh = await q(`r=>{const t=r.querySelector('.sheet .sh-t');return t?{full:t.textContent.length,vis:t.scrollHeight<=t.clientHeight+1,nl:getComputedStyle(t).whiteSpace}:null}`);
+  T('详情：给全文，换行保留', sh && sh.full >= 240 && sh.vis && sh.nl === 'pre-line', sh);
+  T('详情：回复框 60 字', await q(`r=>{const i=r.querySelector('[data-rin]');return i&&i.maxLength===60}`));
+  await sr('[data-close],[data-shut]').first().click().catch(() => { }); await W(600);
+  await E(() => { const r = document.querySelector('#sbHost').shadowRoot; r.querySelector('[data-open]')?.click() }); await W(900);
+  const cmp = await q(`r=>{const t=r.querySelector('.compose [data-ctext]');return t?{ml:t.maxLength,h:t.getBoundingClientRect().height}:null}`);
+  T('发布页：正文框上限 300', cmp && cmp.ml === 300, cmp);
+  await sr('.compose [data-ctext]').fill('字'.repeat(310)); await W(300);
+  const g = await q(`r=>{const t=r.querySelector('.compose [data-ctext]'),m=parseFloat(getComputedStyle(t).maxHeight);return{len:t.value.length,h:Math.round(t.getBoundingClientRect().height),max:Math.round(m)}}`);
+  T('300 字都收得下（多的截掉）', g.len === 300, g);
+  T('正文框随字数长高，但不超过上限', g.h > 100 && g.h <= g.max + 1, g);
+  T('没有页面错误', errs.length === 0, errs);
+  await b.close(); console.log(`side_long_text: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+})().catch(e => { console.log('FAIL ' + e.message); process.exit(1) });

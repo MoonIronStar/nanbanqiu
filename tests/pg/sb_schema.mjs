@@ -44,7 +44,7 @@ try {
      [o.u, o.body ?? 'x', o.topic || null, o.floor || null, o.venue || null, o.photos || 0, o.status || 'visible', o.open ?? true])).id;
 
   // ---------- 约束 ----------
-  T('正文超过 60 字不行', /check/.test(await fails(`insert into sb_posts(user_id,city,body) values ($1,'melb',$2)`, [U.A, '字'.repeat(61)])));
+  T('正文超过 500 字（库的硬上限）不行；300 字可以', /check/.test(await fails(`insert into sb_posts(user_id,city,body) values ($1,'melb',$2)`, [U.A, '字'.repeat(501)])) && !(await fails(`insert into sb_posts(user_id,city,body) values ($1,'melb',$2)`, [U.A, '字'.repeat(300)])));
   T('没有字也没有照片不行', /check/.test(await fails(`insert into sb_posts(user_id,city,body) values ($1,'melb','  ')`, [U.A])));
   T('带话题必须有编号、不带话题不能有编号', /check/.test(await fails(`insert into sb_posts(user_id,city,body,topic_id) values ($1,'melb','a','ootd')`, [U.A]))
     && /check/.test(await fails(`insert into sb_posts(user_id,city,body,floor) values ($1,'melb','a',3)`, [U.A])));
