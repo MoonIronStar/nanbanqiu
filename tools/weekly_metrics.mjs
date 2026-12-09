@@ -17,6 +17,13 @@ export function drillDays(text, now) {
   const n = new Date(now), ds = [...String(text || '').matchAll(/^\| (\d{2})-(\d{2}) \|/gm)].map(m => { let t = Date.UTC(n.getUTCFullYear(), +m[1] - 1, +m[2]); if (t > n.getTime()) t = Date.UTC(n.getUTCFullYear() - 1, +m[1] - 1, +m[2]); return t });
   return ds.length ? Math.floor((n.getTime() - Math.max(...ds)) / 864e5) : null;
 }
+// 开关到期（#1166 第 6 条）：tests/spec/release_contract.json 的 flag_meta（负责人 / 复查日 / 删除条件）里复查日已过或 7 天内到的 → 列出来，到期的排前
+export const FLAG_DUE_DAYS = 7;
+export function flagDue(meta, now) {
+  const t = Date.parse(String(now).slice(0, 10));
+  return Object.entries(meta || {}).map(([k, m]) => ({ k, ...m, left: Math.round((Date.parse(m.review_by) - t) / 864e5) })).filter(x => !isNaN(x.left) && x.left <= FLAG_DUE_DAYS).sort((a, b) => a.left - b.left || a.k.localeCompare(b.k));
+}
+const flagLine = x => `${x.k}（@${x.owner}，${x.left < 0 ? `已过 ${-x.left} 天` : x.left === 0 ? '今天到期' : `${x.left} 天后到期`}；删除条件：${x.remove_when}）`;
 export const isMergeMain = msg => /^(合并 origin\/main|Merge (remote-tracking )?branch '?(origin\/)?main(?=['\s]|$)|Merge branch 'main'(?=\s|$))/.test(String(msg).split('\n')[0]); 
 
 // 影子捕获账（#522 待办 1，12-06）：每个测试 × 红了几次（几个不同运行）× 耗时。只记账不改闸门，攒 4 周数据再定「PR 迭代期选测 / 零捕获慢项降定时」。
@@ -32,7 +39,7 @@ export function ledger(annots, runsSeen) {
   return { runs: runsSeen ?? 0, rows: rows.sort((a, b) => b.red - a.red || b.avg * b.slow - a.avg * a.slow) };
 }
 
-export function compute({ runs, pulls, now, days = 7, commits, drillText, annots, annotRuns }) {
+export function compute({ runs, pulls, now, days = 7, commits, drillText, annots, annotRuns, flagMeta }) {
   const t1 = Date.parse(now), t0 = t1 - days * 24 * H, inWin = t => { const x = Date.parse(t); return x >= t0 && x <= t1 };
   runs = runs.filter(r => inWin(r.created_at));
   // 部署频率：推到 main 的不同提交数
@@ -64,7 +71,7 @@ export function compute({ runs, pulls, now, days = 7, commits, drillText, annots
   // 并行 PR：现在开着、非草稿的
   const wipPulls = pulls.filter(p => p.state === 'open' && !p.draft && !/\[bot\]$/.test(p.user?.login ?? '')), wip = wipPulls.map(p => p.number), wipBy = {};
   for (const p of wipPulls) { const a = p.user?.login ?? '?'; wipBy[a] = (wipBy[a] || 0) + 1 }
-  return { days, deploys, merged: merged.length, lead, leadBy, mergeMain, cfr, smokeN: smokePush.length, mttr: median(mttr), total, cancelled, byWf, heavyPr, flaky, wip, wipBy, drill: drillText == null ? null : drillDays(drillText, now), ledger: annots ? ledger(annots, annotRuns) : null };
+  return { days, deploys, merged: merged.length, lead, leadBy, mergeMain, cfr, smokeN: smokePush.length, mttr: median(mttr), total, cancelled, byWf, heavyPr, flaky, wip, wipBy, drill: drillText == null ? null : drillDays(drillText, now), ledger: annots ? ledger(annots, annotRuns) : null, flags: flagMeta ? flagDue(flagMeta, now) : [] };
 }
 
 const f1 = x => x == null ? '—' : (Math.round(x * 10) / 10).toString();
@@ -79,6 +86,7 @@ export function render(m) {
   if (m.flaky.length) warn.push(`同一提交时过时不过（不稳定，要修不要跳过）：${m.flaky.slice(0, 8).join('、')}`);
   if (m.cfr != null && m.cfr > 0.15) warn.push(`上线后 smoke 失败率 ${Math.round(m.cfr * 100)}%（目标 ≤ 15%）`);
   if (m.drill != null && m.drill > DRILL_MAX_DAYS) warn.push(`距上次演练已 ${m.drill} 天（上限 ${DRILL_MAX_DAYS}）：下周先做一次回滚 / 恢复演练，结果写进 docs/演练记录.md`);
+  for (const x of m.flags ?? []) warn.push(`开关复查：${flagLine(x)}——复查后删开关，或改 release_contract.json 的 review_by`);
   if (m.mttr != null && m.mttr > 1) warn.push(`恢复时间中位 ${f1(m.mttr)} 小时（目标 ≤ 1）：看手册 §6 哪步慢`);
   const rows = Object.entries(m.byWf).sort((a, b) => b[1].m - a[1].m).map(([k, v]) => `| ${k} | ${v.n} | ${Math.round(v.m)} |`).join('\n');
   return `## 研发周报（近 ${m.days} 天）
@@ -165,12 +173,14 @@ if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.rea
     Object.assign(data, await fetchAnnots(REPO, token, data.runs, now, days));
   }
   let drillText = null; try { drillText = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', '演练记录.md'), 'utf8') } catch {}
+  let flagMeta = null; try { flagMeta = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'tests', 'spec', 'release_contract.json'), 'utf8')).flag_meta } catch {}
   if (process.argv.includes('--drill')) {   // 给 handoff_check --brief 用：只在超期时打一行，离线、不要 token
     const d = drillText == null ? null : drillDays(drillText, new Date().toISOString());
     if (d != null && d > DRILL_MAX_DAYS) console.log(`⚠ 距上次回滚 / 恢复演练已 ${d} 天（上限 ${DRILL_MAX_DAYS}）：下周先还债，见 docs/演练记录.md`);
+    for (const x of flagDue(flagMeta, new Date().toISOString()).filter(x => x.left < 0)) console.log(`⚠ 开关过了复查日：${flagLine(x)}`);   // brief 只报已过期的，7 天内到期的看周报
     process.exit(0);
   }
-  const md = render(compute({ ...data, days, drillText }));
+  const md = render(compute({ ...data, days, drillText, flagMeta }));
   console.log(md);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
 }
