@@ -140,3 +140,32 @@
 .szscr .sz-hero{width:380px;max-width:100%;margin-bottom:12px}
 .szscr .sz-tabs{margin-top:24px}
 .sz-el,.sz-er{display:block}
+/* ---- 顶部卡（P2b，对齐 V68 的 .cd / .cd-k / .cd-h / .cd-m / .cd-a / .fb1 / .fb2；类名加 sz- 前缀，值照抄）----
+ * 白底圆角上浮压住封面底边；有卡时封面底边留到 30px（V68 .has-fc .hero，用 :has 代替 body 类）。书写区（szNbox）留给下一个 PR。 */
+.sz:has(.sz-hero) .sz-cd{position:relative;z-index:1;margin:-22px -24px 0;padding:26px 24px 24px;background:var(--sheet);border:0;border-radius:24px 24px 0 0}
+.sz:has(.sz-hero) .sz-cd[data-card=pending]{padding-bottom:22px}
+.sz:has(.sz-hero .sz-cvb):has(.sz-cd) .sz-hero{padding-bottom:30px}
+.sz:has(.sz-hero) .sz-cd .sz-ck{margin:0;font-size:12px;line-height:1.7;color:var(--mut);letter-spacing:.03em}
+.sz:has(.sz-hero) .sz-cd .sz-ch{margin-top:8px;font-size:17px;line-height:1.55;font-weight:700;letter-spacing:.01em;text-wrap:pretty}
+.sz:has(.sz-hero) .sz-cd>.sz-ch:first-child{margin-top:0}
+.sz:has(.sz-hero) .sz-cd .sz-cm{margin-top:6px;font-size:14px;line-height:1.7;color:var(--mut)}
+.sz:has(.sz-hero) .sz-cd .sz-pm{display:flex;align-items:center;max-width:100%;padding:2px 0;font-size:13px;letter-spacing:.02em;color:var(--mut)}
+.sz:has(.sz-hero) .sz-cd .sz-pm:hover{color:var(--ink)}
+.sz:has(.sz-hero) .sz-cd .sz-ca{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;margin-top:20px}
+.sz:has(.sz-hero) .sz-cd .sz-ca .btn-p{height:42px;padding:0 26px;border-radius:22px;background:var(--acc);color:#fff;font-size:14.5px;font-weight:600;letter-spacing:.08em}
+.sz:has(.sz-hero) .sz-cd .sz-ca .btn-p:hover{background:var(--deep)}
+.sz:has(.sz-hero) .sz-cd .sz-cl{height:44px;padding:0 2px;font-size:14px;color:var(--mut);letter-spacing:.04em}
+.sz:has(.sz-hero) .sz-cd .sz-cl:hover{color:var(--ink)}
+.sz:has(.sz-hero) .sz-cd .sz-rp b{font-size:17px;line-height:1.55;font-weight:700;letter-spacing:.01em}
+.sz:has(.sz-hero) .sz-cd .sz-rp p{margin-top:4px;font-size:14px;line-height:1.7;color:var(--mut)}
+.sz:has(.sz-hero) .sz-cd .sz-rvt{margin-top:16px;padding:8px 0 14px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;font-size:16px;line-height:1.85;letter-spacing:.02em;caret-color:var(--acc);min-height:132px}
+.sz:has(.sz-hero) .sz-cd .sz-rvt::placeholder{color:var(--dim);letter-spacing:.04em}
+.sz:has(.sz-hero) .sz-cd .sz-rvt:focus{border-bottom-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
+.sz:has(.sz-hero) .sz-cd.gone{opacity:0}
+@media(min-width:960px){
+.sz:has(.sz-hero) .sz-cd{max-width:860px;margin:6px 0 0;padding:28px 32px;border-radius:20px}
+.sz:has(.sz-hero) .sz-cd[data-card=pending]{padding:24px 32px}
+.sz:has(.sz-hero) .sz-cd .sz-ch,.sz:has(.sz-hero) .sz-cd .sz-rp b{font-size:19px}
+}
+/* 网页版本期单栏：卡跟封面同宽（380px），不再压住封面 */
+.szscr .sz-cd{width:380px;max-width:100%}
