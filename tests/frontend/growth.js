@@ -49,7 +49,7 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const until = async (fn, n = 30) => { const t0 = Date.now(); while (Date.now() - t0 < n * 200) { try { if (await fn()) return true } catch (_) { } await new Promise(r => setTimeout(r, 100)) } return false };
     const tap = sel => pg.evaluate(s => { const e = document.querySelector(s); if (!e) return false; e.click(); return true }, sel);
     const setIn = (i, v) => pg.evaluate(([i, v]) => { const e = document.getElementById(i); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })) }, [i, v]);
-    const ents = () => pg.evaluate(() => [...document.querySelectorAll('.sz-ent')].map(e => e.querySelector('.sz-eb>b').textContent));
+    const ents = () => pg.evaluate(() => [...document.querySelectorAll('.sz-ent')].map(e => e.querySelector('.sz-eb strong').textContent));
     const enter = (txt, ime) => pg.evaluate(([t, ime]) => { const ta = document.querySelector('.sz-sh .sz-ci'); ta.focus(); ta.value = t; ta.dispatchEvent(new Event('input', { bubbles: true }));
       ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: !!ime, keyCode: ime ? 229 : 13 })) }, [txt, ime]);
     const lines = () => pg.evaluate(() => [...document.querySelectorAll('.sz-sh .sz-nl')].map(e => e.innerText.replace(/\s+/g, ' ')));
@@ -84,7 +84,14 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     S.getFail = false; await pg.evaluate(() => nbqRefresh()); await pg.waitForTimeout(300); await openPage();
     T(tag('读到后：记录列表画出那一场（Royal Park），副行带比分输赢与搭档'), await until(async () => (await ents()).join('|') === 'Royal Park') && await pg.evaluate(() => /双打 · 6:4 3:6 10:8 赢 · 和 Ken 搭档 · 1.5 小时/.test(document.querySelector('.sz-m').textContent)), await ents());
     T(tag('列表：第一条非想改进笔记 +「想改进：…」+「还有 1 条」'), await pg.evaluate(() => { const e = document.querySelector('.sz-ent'); return /反手斜线/.test(e.querySelector('.sz-nq').textContent) && /想改进：抛球总是偏后/.test(e.querySelector('q').textContent) && /还有 1 条/.test(e.textContent) }));
-    T(tag('封面：1 场 · 3 位球友 · 1 处球场；问候不带数字'), await pg.evaluate(() => document.querySelector('.sz-n b').textContent === '1' && /3位/.test(document.querySelector('.sz-fx').textContent.replace(/\s/g, '')) && !/\d/.test(document.querySelector('.sz-hi').textContent)));
+    T(tag('封面：1 场 · 3 位球友 · 1 处球场；问候不带数字'), await pg.evaluate(() => document.querySelector('.sz-big b').textContent === '1' && /3位/.test(document.querySelector('.sz-facts').textContent.replace(/\s/g, '')) && !/\d/.test(document.querySelector('.sz-hi').textContent)));
+    // 封面收起 / 展开（P2a）：点一下 → 页面带 sz-min、一行摘要「N 场 · N 小时」、状态记本机；再点还原；重画后保持
+    await tap('[data-a="szCv"]');
+    T(tag('封面收起：sz-min + 摘要一行 + 记在本机'), await pg.evaluate(() => !!document.querySelector('.sz.sz-min') && /1\s*场 · \d+ 小时/.test(document.querySelector('.sz-mini').textContent) && localStorage.getItem('nbq_sz_cover') === 'min' && document.querySelector('.sz-cvt').getAttribute('aria-expanded') === 'false'));
+    await pg.evaluate(() => szPaint(1));
+    T(tag('封面收起：重画后仍是收起'), await pg.evaluate(() => !!document.querySelector('.sz.sz-min')));
+    await tap('[data-a="szCv"]');
+    T(tag('封面展开：还原、清掉本机记录'), await pg.evaluate(() => !document.querySelector('.sz.sz-min') && localStorage.getItem('nbq_sz_cover') !== 'min'));
     // —— 写一条（打球）：回车成条、组字中回车不成条、类别沿用、自动标分项
     await tap('[data-a="szNew"]'); await pg.waitForTimeout(250);
     T(tag('写一条：默认打球；形式带上次的双打；场地带上次的'), await pg.evaluate(() => document.querySelector('[data-zt="play"]').classList.contains('on') && document.querySelector('[data-zg="fmt"] .on').dataset.zc === 'double' && document.getElementById('szPlace').value === 'Royal Park'));
