@@ -54,3 +54,9 @@
 - **`land_pr` 一律后台跑**（常 >10 分钟）；Mac 没有 `timeout` 命令。查 PR 状态只用 `pr_state.sh <号> status`（钩子会拦 gh 的 GraphQL 子命令，命令文本里带这几个词也会被拦）。
 - **CSS / JS 注释里别写 `#992`**：`design_tokens` 把 3 位十六进制当新颜色，种类超预算。只给 PWA 用的样式放 `src/pwa/style/`，放 `shared/` 会被「两端都用到」静态检查拦。
 - **提交被拦会留下已暂存内容**：修好后重新 `git add` 再提交。
+
+## 十九、纯文档 / 记忆类小改的最短路径（12-10，#1204 走了 4 轮才合）
+- **共同所有者 + 只改 `.md`（无钩子 / 技能规则变更）= 小修，直接推 main**，不开分支不开 PR：`git worktree add --detach ../wt-doc origin/main` → 改 → `node tools/lint.mjs` → 提交 → `git push origin HEAD:main`（pre-push 对只改文档的 diff 不跑浏览器测试）→ `git worktree remove ../wt-doc`。主检出目录常有别的会话未提交的改动，别在那里切分支。
+- **必须走 PR 时**（协作者、或改了技能 / 钩子）：用 `bash tools/new_branch.sh <名>`（在干净检出里），别手写 `git worktree add -b … origin/main`——后者默认跟踪 main，`git push` 被 `pre_push` 拦；补救 `git push -u origin 名:名`。
+- **PR 描述一次写对**：开 PR 前先抄 `.github/pull_request_template.md` 全部小节，改了技能 / 钩子 / ADR 的第一行写 `@MDD1102 一句话说改了什么、为什么`；先 `node tools/pr_body_check.mjs <号>` 自查再 `land_pr.sh`，不要靠 land 的红叉一条条试（#1204 因此多两轮）。
+- **只读核对类请求（「更新到第几版了吗」）**先查本机目录 + Issue 最后三条评论 + `git log origin/main`，一次说清；旧 `docs/*` 分支多半已 squash 合并，不要拿它们的 diff 当「未合并内容」。
