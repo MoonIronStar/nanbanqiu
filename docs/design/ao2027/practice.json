@@ -14,5 +14,13 @@
   "source_url",
   "confidence(confirmed/inferred)",
   "fetched_at"
+ ],
+ "version": "0.1.0",
+ "changelog": [
+  {
+   "version": "0.1.0",
+   "date": "2026-12-10",
+   "change": "初版"
+  }
  ]
 }

@@ -1,8 +1,189 @@
 {
  "year": "2027",
- "status": "pending_official",
- "note": "官方 What is On / AO LIVE 活动：官网未发布 2027 内容，每天同步",
- "items": [],
+ "status": "partial_reported",
+ "note": "热身周节目与 AO Live：来自媒体转述官方公布，非 ausopen.com 原文；球星对阵以后可能调整（来源注明 subject to change）",
+ "items": [
+  {
+   "id": "ow-0110",
+   "date": "2027-01-10",
+   "title": "AO Kids Tennis Day 儿童网球日（RLA Spectacular 9:00/11:00，开放训练）",
+   "location": "Rod Laver Arena",
+   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
+   "confidence": "reported",
+   "time": null,
+   "note": "时间 9:00/11:00 来自 tennis.com.au 稿摘要；儿童票 A$10/成人 A$20 待 Ticketmaster 核"
+  },
+  {
+   "id": "ow-0111",
+   "date": "2027-01-11",
+   "title": "资格赛开打 + 公开训练",
+   "location": "Melbourne Park",
+   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
+   "confidence": "reported",
+   "time": null,
+   "note": null
+  },
+  {
+   "id": "ow-0112a",
+   "date": "2027-01-12",
+   "title": "慈善赛：阿尔卡拉斯 vs 鲁德",
+   "location": "Rod Laver Arena",
+   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
+   "confidence": "reported",
+   "time": null,
+   "note": null
+  },
+  {
+   "id": "ow-0112b",
+   "date": "2027-01-12",
+   "title": "慈善赛：兹维列夫 vs 谢尔顿",
+   "location": "Rod Laver Arena",
+   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
+   "confidence": "reported",
+   "time": null,
+   "note": null
+  },
+  {
+   "id": "ow-0112c",
+   "date": "2027-01-12",
+   "title": "斯维托丽娜亮相",
+   "location": "Rod Laver Arena",
+   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
+   "confidence": "reported",
+   "time": null,
+   "note": null
+  },
+  {
+   "id": "ow-0113a",
+   "date": "2027-01-13",
+   "title": "慈善赛：莱巴金娜 vs 埃拉",
+   "location": "Rod Laver Arena",
+   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
+   "confidence": "reported",
+   "time": null,
+   "note": null
+  },
+  {
+   "id": "ow-0113b",
+   "date": "2027-01-13",
+   "title": "AO 1 Point Slam 百万奖金一分制",
+   "location": "Rod Laver Arena",
+   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
+   "confidence": "reported",
+   "time": null,
+   "note": "阿尔卡拉斯参加有出处；高芙/大坂直美参加此项未证实（只说本周有出场）；奖金币种待核"
+  },
+  {
+   "id": "ow-0114a",
+   "date": "2027-01-14",
+   "title": "2027 澳网官方抽签仪式",
+   "location": "Melbourne Park",
+   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
+   "confidence": "reported",
+   "time": null,
+   "note": null
+  },
+  {
+   "id": "ow-0114b",
+   "date": "2027-01-14",
+   "title": "慈善赛：阿尔卡拉斯 vs 德米纳尔",
+   "location": "Rod Laver Arena",
+   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
+   "confidence": "reported",
+   "time": null,
+   "note": null
+  },
+  {
+   "id": "ow-0114c",
+   "date": "2027-01-14",
+   "title": "慈善赛：西西帕斯 vs 科博利",
+   "location": "Rod Laver Arena",
+   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
+   "confidence": "reported",
+   "time": null,
+   "note": null
+  },
+  {
+   "id": "ow-0115a",
+   "date": "2027-01-15",
+   "title": "蒂亚福 vs 菲尔斯",
+   "location": "Rod Laver Arena",
+   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
+   "confidence": "reported",
+   "time": null,
+   "note": null
+  },
+  {
+   "id": "ow-0115b",
+   "date": "2027-01-15",
+   "title": "Future Stars Showdown（若达尔、埃拉）",
+   "location": "Rod Laver Arena",
+   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
+   "confidence": "reported",
+   "time": null,
+   "note": null
+  },
+  {
+   "id": "ow-0116a",
+   "date": "2027-01-16",
+   "title": "Mixed Doubles Showdown",
+   "location": "Rod Laver Arena",
+   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
+   "confidence": "reported",
+   "time": null,
+   "note": null
+  },
+  {
+   "id": "ow-0116b",
+   "date": "2027-01-16",
+   "title": "澳大利亚 vs 美国传奇赛（官方名称待核）",
+   "location": "Rod Laver Arena",
+   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
+   "confidence": "reported",
+   "time": null,
+   "note": null
+  },
+  {
+   "id": "ow-0116c",
+   "date": "2027-01-16",
+   "title": "Future Rules Doubles Challenge",
+   "location": "Rod Laver Arena",
+   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
+   "confidence": "reported",
+   "time": null,
+   "note": null
+  },
+  {
+   "id": "live-0115",
+   "date": "2027-01-15",
+   "title": "AO Live TOPCOURT：Girls Don't Sync、Lady Shaka 等",
+   "location": "TOPCOURT",
+   "time": "17:30–23:00",
+   "source_url": "https://themusic.com.au/news/benny-benassi-fedde-le-grand-rupaul-lead-ao-live-2027-line-up/SIH2Wl1cX14/17-11-26",
+   "confidence": "reported",
+   "note": null
+  },
+  {
+   "id": "live-0129",
+   "date": "2027-01-29",
+   "title": "AO Live TOPCOURT：RuPaul DJ set（Pride Day）",
+   "location": "TOPCOURT",
+   "time": null,
+   "source_url": "https://themusic.com.au/news/benny-benassi-fedde-le-grand-rupaul-lead-ao-live-2027-line-up/SIH2Wl1cX14/17-11-26",
+   "confidence": "reported",
+   "note": null
+  },
+  {
+   "id": "live-0131",
+   "date": "2027-01-31",
+   "title": "AO Live John Cain Arena：Benny Benassi、Fedde Le Grand 等",
+   "location": "John Cain Arena",
+   "time": "14:00–19:00",
+   "source_url": "https://themusic.com.au/news/benny-benassi-fedde-le-grand-rupaul-lead-ao-live-2027-line-up/SIH2Wl1cX14/17-11-26",
+   "confidence": "reported",
+   "note": null
+  }
+ ],
  "item_fields": [
   "id",
   "date",
@@ -14,5 +195,18 @@
   "source_url",
   "confidence(confirmed/inferred)",
   "fetched_at"
+ ],
+ "version": "0.2.0",
+ "changelog": [
+  {
+   "version": "0.1.0",
+   "date": "2026-12-10",
+   "change": "空壳"
+  },
+  {
+   "version": "0.2.0",
+   "date": "2026-12-10",
+   "change": "录入热身周节目与 AO Live（reported），时间字段多数为空"
+  }
  ]
 }

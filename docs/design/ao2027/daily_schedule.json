@@ -29,7 +29,9 @@
    "round_cn": null,
    "round_status": null,
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": null
   },
   {
    "date": "2027-01-11",
@@ -40,7 +42,9 @@
    "round_cn": null,
    "round_status": null,
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": "Q1",
+   "other_events_inferred": null
   },
   {
    "date": "2027-01-12",
@@ -51,7 +55,9 @@
    "round_cn": null,
    "round_status": null,
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": "Q1",
+   "other_events_inferred": null
   },
   {
    "date": "2027-01-13",
@@ -62,7 +68,9 @@
    "round_cn": null,
    "round_status": null,
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": "Q2",
+   "other_events_inferred": null
   },
   {
    "date": "2027-01-14",
@@ -73,7 +81,9 @@
    "round_cn": null,
    "round_status": null,
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": "Q3(决胜轮)",
+   "other_events_inferred": null
   },
   {
    "date": "2027-01-15",
@@ -84,7 +94,9 @@
    "round_cn": null,
    "round_status": null,
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": null
   },
   {
    "date": "2027-01-16",
@@ -95,7 +107,9 @@
    "round_cn": null,
    "round_status": null,
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": null
   },
   {
    "date": "2027-01-17",
@@ -106,7 +120,9 @@
    "round_cn": "R1 第一轮",
    "round_status": "inferred",
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": null
   },
   {
    "date": "2027-01-18",
@@ -117,7 +133,9 @@
    "round_cn": "R1 第一轮",
    "round_status": "inferred",
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": null
   },
   {
    "date": "2027-01-19",
@@ -128,7 +146,9 @@
    "round_cn": "R1 第一轮",
    "round_status": "inferred",
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": "双打开始"
   },
   {
    "date": "2027-01-20",
@@ -139,7 +159,9 @@
    "round_cn": "R2 第二轮",
    "round_status": "inferred",
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": null
   },
   {
    "date": "2027-01-21",
@@ -150,7 +172,9 @@
    "round_cn": "R2 第二轮",
    "round_status": "inferred",
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": "混双开始"
   },
   {
    "date": "2027-01-22",
@@ -161,7 +185,9 @@
    "round_cn": "R3 第三轮",
    "round_status": "inferred",
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": null
   },
   {
    "date": "2027-01-23",
@@ -172,7 +198,9 @@
    "round_cn": "R3 第三轮",
    "round_status": "inferred",
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": "青少年单打开始"
   },
   {
    "date": "2027-01-24",
@@ -183,7 +211,9 @@
    "round_cn": "R4 第四轮",
    "round_status": "inferred",
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": "青少年双打开始"
   },
   {
    "date": "2027-01-25",
@@ -194,7 +224,9 @@
    "round_cn": "R4 第四轮",
    "round_status": "inferred",
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": "轮椅资格赛"
   },
   {
    "date": "2027-01-26",
@@ -205,7 +237,9 @@
    "round_cn": "QF 八强",
    "round_status": "inferred",
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": null
   },
   {
    "date": "2027-01-27",
@@ -216,7 +250,9 @@
    "round_cn": "QF 八强",
    "round_status": "inferred",
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": "轮椅正赛开始"
   },
   {
    "date": "2027-01-28",
@@ -227,7 +263,9 @@
    "round_cn": "SF 女单半决赛",
    "round_status": "inferred",
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": null
   },
   {
    "date": "2027-01-29",
@@ -238,7 +276,9 @@
    "round_cn": "SF 男单半决赛",
    "round_status": "inferred",
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": "混双决赛(推算)"
   },
   {
    "date": "2027-01-30",
@@ -249,7 +289,9 @@
    "round_cn": "F 女单决赛",
    "round_status": "inferred",
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": "男/女双打决赛(推算)"
   },
   {
    "date": "2027-01-31",
@@ -260,8 +302,25 @@
    "round_cn": "F 男单决赛",
    "round_status": "inferred",
    "sessions": [],
-   "sessions_status": "pending_official"
+   "sessions_status": "pending_official",
+   "qualifying_round": null,
+   "other_events_inferred": null
   }
  ],
- "files": "同目录: matches/courts/venues/events/practice/fan_experience.json；社区 UGC 在南伴球数据库，不放这里"
+ "files": "同目录: matches/courts/venues/events/practice/fan_experience.json；社区 UGC 在南伴球数据库，不放这里",
+ "other_events_basis": "按 2026 官方接口各赛事首末日平移（2026 Day N → 2027 Day N）：双打 D3–14、混双 D5–13、青少年 D7–15、轮椅资格赛 D9、轮椅正赛 D11–14；青少年资格赛日期无官方数据",
+ "qualifying_basis": "2026 官方：Q1 周一二、Q2 周三、Q3 周四（共4天，各128签）；2027 资格赛 11 日起，故 Q3 推算在 14 日；15 日无资格赛（待官方确认）",
+ "version": "0.2.0",
+ "changelog": [
+  {
+   "version": "0.1.0",
+   "date": "2026-12-10",
+   "change": "骨架：22天日期/阶段/推算轮次"
+  },
+  {
+   "version": "0.2.0",
+   "date": "2026-12-10",
+   "change": "补资格赛轮次与其他赛事窗口（均为 inferred，依据 2026 官方接口）"
+  }
+ ]
 }

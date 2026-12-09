@@ -4,5 +4,13 @@
  "note": "官方 Match Schedule 未发布（接口返回 No Schedules）。签表约 01-14 前后、出场顺序前一天出；发布后运行 node sync_matches.mjs 2027 . 覆盖本文件",
  "count": 0,
  "matches": [],
- "match_shape": "见 sync_matches.mjs：match_id,date,court_id,session,session_start,order,event,round,status,duration,teams[{players,seed,entry,score,winner}],link"
+ "match_shape": "见 sync_matches.mjs：match_id,date,court_id,session,session_start,order,event,round,status,duration,teams[{players,seed,entry,score,winner}],link",
+ "version": "0.1.0",
+ "changelog": [
+  {
+   "version": "0.1.0",
+   "date": "2026-12-10",
+   "change": "初版"
+  }
+ ]
 }
