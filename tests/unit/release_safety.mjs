@@ -50,6 +50,10 @@ T('③ sbFlag（场边开关）走 nbqFF', /const sbFlag=[^\n]*nbqFF\(k,/.test(A
   T('③b 流程闸门读取脚本存在，pr_merge / pre-push / handoff_check 三处都接了', ['tools/pr_merge.sh', '.githooks/pre-push', 'tools/handoff_check.sh'].every(f => rd(f).includes('tools/lib/release_hold.mjs')) && /^GATE="[^"]*\btools\/lib\/release_hold\.mjs/m.test(rd('tools/pr_merge.sh'))); }
 for (const k of new Set([...declared, ...Object.keys(flags)])) T(`① 开关 ${k} 已登记`, k in C.flags, k);
 for (const [k, v] of Object.entries(C.flags)) T(`① 开关 ${k} 正式站默认 ${v ? '开' : '关'}（改默认值要同时改登记表并写明所有者决定；求值不出来也算红）`, flags[k] === v, flags[k]);
+// ①b 开关是债（#1166 第 6 条）：每个开关写明负责人、复查日、删除条件；删开关时一并删登记（到期提醒见 tools/weekly_metrics.mjs flagDue）
+const FM = C.flag_meta || {};
+for (const k of Object.keys(C.flags)) { const m = FM[k] || {}; T(`①b 开关 ${k} 写了负责人（GitHub 账号）、复查日（YYYY-MM-DD）、删除条件`, /^[A-Za-z0-9-]+$/.test(m.owner || '') && /^\d{4}-\d{2}-\d{2}$/.test(m.review_by || '') && !isNaN(Date.parse(m.review_by)) && String(m.remove_when || '').trim().length >= 4, m) }
+for (const k of Object.keys(FM)) T(`①b flag_meta 的 ${k} 是登记过的开关（删开关要连登记一起删）`, k in C.flags, k);
 const adminKeys = (rd('server/admin/api.mjs').match(/\[('register_paused'[^\]]*)\]\.includes\(b\.key\)/) || [, ''])[1].match(/\w+/g) || [];
 T('① 后台允许的止血开关 = 登记 = 手册 §6 所列', same(adminKeys, C.switches) && C.switches.every(k => MANUAL.includes(k)), adminKeys);
 for (const k of C.switches) T(`① 止血开关 ${k} 在前台或接口里有真实拦截`, HANDLER.includes(k) || ALL.includes(k) || rd('src/shared/script/0490-Supabase登录.js').includes(k));
