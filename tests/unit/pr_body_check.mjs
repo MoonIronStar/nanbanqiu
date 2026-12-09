@@ -66,4 +66,10 @@ T('非 .md（.json / .mjs）不查', !mdBad({ 'docs/owner_todos.json': ['待所�
 T('在途 PR（11-23 开的）.md 不卡', !mdBad({ 'docs/x.md': ['待所有者：建桶'] }, OLD23));
 T('不传 md = 不查', !checkBody(SM, ['docs/x.md'], { created: NEW24 }).some(x => /文档里新增/.test(x)));
 T('addedLines 只取新增行、去掉 +++ 头', JSON.stringify(addedLines('--- a\n+++ b\n@@\n-旧\n+新\n 上下文')) === '["新"]');
+const GZ = ['src/shared/style/0370-手帐.css'], IMG = '![原型](a.png) ![正式](b.png)';
+T('改手帐样式、没写已对照 → 不过', checkBody(TBL + RISK, GZ).some(x => /已对照/.test(x)));
+T('已对照但没 diff 结果 → 不过', checkBody('已对照 ' + IMG + TBL + RISK, GZ).some(x => /proto diff/.test(x)));
+T('已对照但图不足 2 张 → 不过', checkBody('已对照 proto diff 0 处不同 ![a](a.png)' + TBL + RISK, GZ).some(x => /截图/.test(x)));
+T('已对照 + diff + 2 图 → 过', !checkBody('已对照 proto diff 0 处不同 ' + IMG + TBL + RISK, GZ).some(x => /已对照|截图|proto diff/.test(x)));
+T('不碰手帐文件不要求已对照', !checkBody(TBL + RISK, SRC).some(x => /已对照/.test(x)));
 console.log(`\npr_body_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
