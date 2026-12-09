@@ -31,6 +31,29 @@ try {
   T('远端有我没抓的提交：拦下并提示先 git fetch', r.status !== 0 && /git fetch/.test(r.stdout + r.stderr), r.stdout + r.stderr);
   git(a, {}, 'fetch', '-q', 'origin'); git(a, {}, 'merge', '-q', '--no-edit', 'origin/feat'); r = push(a, {}, '-q', 'origin', 'feat');
   T('抓取并合并之后（快进）：放行', r.status === 0, r.stderr);
+  // 12-09（#1166 第 1 条）：分支跟踪了 origin/main + push.default=upstream → 一个 git push 就进了 main。本地分支 ≠ main 而目标是 main 一律拦
+  const m = path.join(tmp, 'm'); git(tmp, {}, 'clone', '-q', remote, m); git(m, {}, 'checkout', '-q', '-b', 'main'); commit(m, 'a.md', 'base'); push(m, {}, '-q', 'origin', 'main');
+  git(m, {}, 'config', 'push.default', 'upstream'); git(m, {}, 'checkout', '-q', '-b', 'oops', '--track', 'origin/main'); commit(m, 'b.md', 'oops');
+  r = push(m, {}, '-q'); const mainAt = () => git(m, {}, 'ls-remote', 'origin', 'refs/heads/main').stdout.slice(0, 40);
+  T('分支跟踪 origin/main 再 git push：拦下并提示修上游', r.status !== 0 && /本地分支 oops 要推到 main/.test(r.stdout + r.stderr) && /set-upstream-to=origin\/oops/.test(r.stdout + r.stderr), r.stdout + r.stderr);
+  T('被拦后远端 main 没动', mainAt() !== git(m, {}, 'rev-parse', 'oops').stdout.trim());
+  r = push(m, {}, '-q', 'origin', 'oops:main');
+  T('显式 分支:main 同样拦下', r.status !== 0 && /本地分支 oops 要推到 main/.test(r.stdout + r.stderr), r.stdout + r.stderr);
+  r = push(m, {}, '-q', '-u', 'origin', 'oops:oops'); git(m, {}, 'commit', '-q', '--allow-empty', '-m', 'x'); const r2 = push(m, {}, '-q');
+  T('上游改成同名分支后照常推（推到 oops 而不是 main）', r.status === 0 && r2.status === 0 && git(m, {}, 'ls-remote', 'origin', 'refs/heads/oops').stdout.slice(0, 40) === git(m, {}, 'rev-parse', 'oops').stdout.trim(), r.stdout + r.stderr + r2.stdout + r2.stderr);
+  r = push(m, { NBQ_BRANCH_TO_MAIN: '测试：确认' }, '-q', 'origin', 'oops:main');
+  T('带 NBQ_BRANCH_TO_MAIN 原因：放行并打印原因', r.status === 0 && /测试：确认/.test(r.stdout + r.stderr), r.stdout + r.stderr);
+  git(m, {}, 'checkout', '-q', 'main'); git(m, {}, 'merge', '-q', '--ff-only', 'oops'); commit(m, 'c.md', 'on main'); r = push(m, {}, '-q', 'origin', 'main');
+  T('在 main 上推 main：不受影响', r.status === 0, r.stdout + r.stderr);
+  r = push(m, {}, '-q', 'origin', git(m, {}, 'rev-parse', 'HEAD').stdout.trim() + ':refs/heads/main');
+  T('推提交号到 main（pr_merge.sh 的做法）：不受影响', r.status === 0, r.stdout + r.stderr);
+  // tools/new_branch.sh：在 worktree 里开分支，即使默认会自动跟踪（autoSetupMerge=always），上游也必须是同名远端分支
+  fs.mkdirSync(path.join(m, 'tools')); fs.copyFileSync(path.join(DIR, 'tools', 'new_branch.sh'), path.join(m, 'tools', 'new_branch.sh'));
+  git(m, {}, 'add', '-A'); git(m, {}, 'commit', '-qm', 'tool'); push(m, {}, '-q', 'origin', 'main'); git(m, {}, 'config', 'branch.autoSetupMerge', 'always');
+  const wt = path.join(tmp, 'wt'); git(m, {}, 'worktree', 'add', '-q', '--detach', wt, 'main');
+  const nb = spawnSync('bash', [path.join(wt, 'tools', 'new_branch.sh'), 'feat-wt'], { cwd: wt, encoding: 'utf8', env: { ...env, PATH: '/usr/bin:/bin:' + path.dirname(process.execPath), GIT_CONFIG_PARAMETERS: "'core.hookspath=" + path.join(DIR, '.githooks') + "'" } });
+  const cfg = k => git(wt, {}, 'config', k).stdout.trim();
+  T('new_branch.sh（worktree 里）：上游 = origin/同名分支', nb.status === 0 && cfg('branch.feat-wt.remote') === 'origin' && cfg('branch.feat-wt.merge') === 'refs/heads/feat-wt', { st: nb.status, out: nb.stdout + nb.stderr, merge: cfg('branch.feat-wt.merge') });
   // 非草稿 PR 的 tests 正在跑时再推 = 从头重算约 35 分钟 → 拦下（11-19 起只提醒，12-05 起拦；#522）。NBQ_REPUSH="原因" 放行。origin 路径含仓库名才启用；gh 用桩（第一个参数必须是 api）
   const rr = path.join(tmp, 'acme', 'widgets.git'), c = path.join(tmp, 'c'), bin = path.join(tmp, 'bin'); fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\n[ "$1" = api ] || exit 1\ncase "$2" in *"pulls?"*) echo abc1234;; *"actions/runs"*) [ "$GHRUNS" = fail ] && exit 1; echo ${GHRUNS:-1};; esac\n', { mode: 0o755 });
