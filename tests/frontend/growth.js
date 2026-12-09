@@ -112,6 +112,21 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     T(tag('POST /api/growth：打球的字段与笔记（kind / skill / body，空分项是 null）'), p1.played_on === today && p1.kind === 'play' && p1.fmt === 'double' && p1.place === 'Kooyong' && JSON.stringify(p1.opponents) === '["Emma"]' && JSON.stringify(p1.partners) === '["Ken"]' && p1.dur_h === 2 && p1.score === '3:6 4:6'
       && JSON.stringify(p1.notes) === JSON.stringify([{ kind: 'fix', skill: 'forehand', body: '正手引拍早一点' }, { kind: 'idea', skill: null, body: '击球点在身前' }]) && !('coach' in p1), p1);
     T(tag('清空内存 → 重读 → 还在（新的在上）'), (await reread()).join('|') === 'Kooyong|Royal Park', await ents());
+    // —— 名字用「/」分隔（12-10 所有者定）：带空格的名字不拆；全角／、顿号、逗号同样认；回填用「 / 」；常用球友一点带入
+    { const n0 = S.posts.length, keep = S.logs.slice(), val = i => pg.evaluate(i => document.getElementById(i).value, i), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      const save = async () => { const n = S.posts.length; await tap('[data-a="szSave"]'); await until(() => S.posts.length === n + 1, 20); await until(() => pg.evaluate(() => !document.querySelector('.sz-sh') && !NBQ_BUSY.has('growth')), 20); return S.posts[n] };
+      await openPage(); await tap('[data-a="szNew"]'); await pg.waitForTimeout(250); await tap('.sz-sh [data-zc="double"]');
+      await setIn('szPartner', 'Mary Jane'); await setIn('szOpp', 'John Smith／Amy Lee、小王，小李,Bo/ Al ');
+      const a = await save(), opp = ['John Smith', 'Amy Lee', '小王', '小李', 'Bo', 'Al'];
+      T(tag('名字按 / ／ 、 逗号分隔，空格留在名字里'), same(a.partners, ['Mary Jane']) && same(a.opponents, opp), [a.partners, a.opponents]);
+      const aid = S.logs[S.logs.length - 1].id; await openPage(); await tap(`.sz-ent[data-id="${aid}"]`); await pg.waitForTimeout(250);
+      T(tag('编辑时用「 / 」回填'), await val('szOpp') === opp.join(' / ') && await val('szPartner') === 'Mary Jane', await val('szOpp'));
+      const c = await save(); T(tag('编辑后再保存：个数和内容不变'), same(c.partners, ['Mary Jane']) && same(c.opponents, opp), [c.partners, c.opponents]);
+      await openPage(); await tap('[data-a="szNew"]'); await pg.waitForTimeout(250); await setIn('szOpp', '');
+      const chips = await pg.evaluate(() => [...document.querySelectorAll('.sz-sh [data-zf]')].map(e => e.dataset.zf)), two = [chips.find(x => x.includes(' ')), chips.find(x => !x.includes(' '))];
+      for (const x of [two[0], two[1], two[0]]) await tap(`.sz-sh [data-zf="${x}"]`);
+      T(tag('点两位常用球友（含带空格的）：两个人，重复点不加'), !!two[0] && !!two[1] && await val('szOpp') === two.join(' / '), [chips, await val('szOpp')]);
+      await shut(); S.posts.length = n0; S.logs = keep; await reread(); }
     // —— 记录详情：改笔记（带 id，按 id 合并）
     await tap(`.sz-ent[data-id="${id(1)}"]`); await pg.waitForTimeout(250);
     T(tag('详情：同一张表，笔记三条带出来（认不出的类别按小领悟、分项空）'), JSON.stringify(await lines()) === JSON.stringify(['反手斜线连着打穿两次 小进步 · 反手', '抛球总是偏后 想改进 · 发球', '认不出的类别 小领悟']), await lines());
