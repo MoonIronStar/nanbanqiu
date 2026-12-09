@@ -177,6 +177,10 @@ try {
   T('发的时候怎么选：带话题 75%、选球场 75%、2 小时后公开 25%、关闭回复 25%', +ch.with_topic === 0.75 && +ch.with_venue === 0.75 && +ch.later === 0.25 && +ch.replies_closed === 0.25, ch);
   const ng = await one(`select * from sb_stat_negative($1,$2,$3)`, F);
   T('不想看到的：不感兴趣 1（少看这个人 1）', +ng.hides === 1 && +ng.hide_user === 1, ng);
+  // 长期帖过了 24 小时仍算公开；不带 forever 的照旧到期
+  for (const [body, forever] of [['长期', true], ['到期', false]]) await q(`insert into sb_posts(user_id,city,body,forever,created_at,publish_at) values ($1,'melb',$2,$3,now()-interval '3 days',now()-interval '3 days')`, [U.A, body, forever]);
+  const sp = (await q(`select body, still_public from sb_stat_top_posts('melb',now()-interval '4 days',now()-interval '2 days',5) where body in ('长期','到期') order by body`)).rows;
+  T('后台热门：3 天前的长期帖仍公开，普通帖已不公开', sp.length === 2 && sp.every(r => r.still_public === (r.body === '长期')), sp);
   T('别的城市没有数据', +(await one(`select posts from sb_stat_kpis('syd',$1,$2)`, F.slice(1))).posts === 0);
   T('统计函数：后台只读能用，前台不能用', (await as('nbq_viewer', null, `select * from sb_stat_kpis('melb',now()-interval '7 days',now())`)).ok && denied(await as('nbq_user', U.A, `select * from sb_stat_kpis('melb',now()-interval '7 days',now())`)));
 } catch (e) { T('运行出错', false, e.stack) }
