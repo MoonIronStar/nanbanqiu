@@ -1,0 +1,9 @@
+/* 「我的」页一列渲染（ADR 0027 §4，P1，类名 me2-）：只在 NBQ_ME2_ON 开时用到 */
+.me2{margin-top:16px}.me2-g{background:#fff;border-radius:16px;overflow:hidden;margin-bottom:16px}
+.me2-row{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 16px;border-top:1px solid var(--line);text-align:left}
+.me2-row:first-child{border-top:0}.me2-row.hi{min-height:64px}
+.me2-ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none;background:var(--gs);color:var(--g)}
+.me2-ico svg{width:17px;height:17px}.me2-row.hi .me2-ico{background:var(--lime);color:var(--ink)}
+.me2-v{flex:1;min-width:0}.me2-v b{display:block;font-size:15px;font-weight:600}.me2-v small{display:block;font-size:12.5px;color:var(--mut)}
+.me2-val{font-size:14px;color:var(--mut)}.me2-row .ch{width:16px;height:16px;color:var(--dim);flex:none}
+.me2-dot{width:8px;height:8px;border-radius:50%;background:var(--red);flex:none}
