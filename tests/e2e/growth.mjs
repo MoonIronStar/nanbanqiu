@@ -59,7 +59,7 @@ try {
     const tap = sel => page.evaluate(s => { const e = document.querySelector(s); if (!e) return false; e.click(); return true }, sel);
     const shut = () => page.evaluate(() => { try { closeSheet() } catch (_) { } try { closeModal() } catch (_) { } });
     const layer = () => page.evaluate(() => { const l = document.querySelector('#sheet.show,#mbg.show'); return l ? (l.querySelector('.rc2') ? 'rc2|' : l.querySelector('.rc') ? 'rc|' : '?|') + (l.querySelector('.rc2,.rc') || l).innerText.replace(/\s+/g, ' ').trim() : '' });
-    const row = () => page.evaluate(g => { const d = document.createElement('div'); d.innerHTML = rcEntryHTML(V(GAMES.find(x => x.id === g))); return d.innerText.replace(/\s+/g, ' ').trim() }, GF);   // 球局详情的那一行（与 frontend/growth.js 同一取法）
+    const row = () => page.evaluate(g => { const o = document.getElementById('rowT'); if (o) o.remove(); const d = document.createElement('div'); d.id = 'rowT'; d.innerHTML = rcEntryHTML(V(GAMES.find(x => x.id === g))); document.body.appendChild(d); return d.innerText.replace(/\s+/g, ' ').trim() }, GF);   // 挂进页面再取 innerText（不挂时没有排版，行内两段会粘在一起）   // 球局详情的那一行（与 frontend/growth.js 同一取法）
     const topCard = async () => { await shut(); if (W) await tap('#tabs [data-tab="growth"]'); else { await page.evaluate(() => go('me')); await sleep(200); await tap('[data-a="szGo"]') } await sleep(300); return page.evaluate(() => SZ.pg ? SZ.pg.id : null) };   // 打开手帐页，顶部「打完没写」卡是哪场
 
     // 登录（同 fullstack.mjs：登录框重画会把元素换掉，整段重来，最多 10 次）
