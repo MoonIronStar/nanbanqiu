@@ -73,7 +73,7 @@ function szPageHTML(){const back=typeof renderMe==='function'?'<button class="sz
   if(!szReady())return `<div class="sz">${back}<div class="sz-empty"><b>手帐还没读到</b><p>网络好了会自动出来。</p></div></div>`;
   if(SZ.yr==null)SZ.yr=+szToday().slice(0,4);const all=GROWTH.logs,ls=grInRange(all,SZ.yr).sort(grByDate),T3=['log','grow','foot'];
   const tb=[['log','记录'],['grow','成长'],['foot','足迹']].map(([k,n])=>`<button data-a="szTab" data-t="${k}" class="${SZ.tab===k?'on':''}">${n}</button>`).join('');
-  return `<div class="sz${szCvMin()&&all.length?' sz-min':''}">${szCover(ls,all,back)}${szCardHTML()}<nav class="sz-tabs" aria-label="三个栏目"><div class="sz-tr"><div class="sz-sg" style="--i:${Math.max(0,T3.indexOf(SZ.tab))}"><i class="sz-ind"></i>${tb}</div></div><button class="sz-fab" data-a="szNew">${SZ_PEN}写一条</button></nav>${SZ.tab==='grow'?szGrow():SZ.tab==='foot'?szFoot(ls):szList(ls)}</div>`}
+  return `<div class="sz${szCvMin()&&all.length?' sz-min':''}"><h1 class="sz-ttl">我的网球手帐</h1>${szCover(ls,all,back)}${szCardHTML()}<nav class="sz-tabs" aria-label="三个栏目"><div class="sz-tr"><div class="sz-sg" style="--i:${Math.max(0,T3.indexOf(SZ.tab))}"><i class="sz-ind"></i>${tb}</div></div><button class="sz-fab" data-a="szNew">${SZ_PEN}写一条</button></nav>${SZ.tab==='grow'?szGrow():SZ.tab==='foot'?szFoot(ls):szList(ls)}</div>`}
 // 顶部卡书写区正在输入时，后台重读引起的重画先不动页面（组字中改 DOM 会丢字，ADR 0023 G3）；自己的动作用 szPaint(1) 强制重画
 const szTyping=()=>{const a=typeof document!=='undefined'&&document.activeElement;return!SZ.force&&!!(a&&a.matches&&a.matches('.sz-cd .sz-ci,.sz-cd .sz-rvt'))};
 const szPaint=f=>{SZ.force=!!f;try{if(typeof renderMe==='function'){if(SZ.open)renderMe()}else{const h=document.getElementById('szScr');if(h&&!h.hidden&&!szTyping())h.innerHTML=szPageHTML()}}finally{SZ.force=false}};
@@ -165,13 +165,14 @@ function szRadar(p){const cx=130,cy=120,R=82,pt=(i,v,k=1)=>{const t=-Math.PI/2+i
     <div class="sz-lg"><span><i></i>现在</span>${p.old?`<span><i class="o"></i>${p.months} 个月前</span>`:''}</div></div>`}
 function szGrow(){if(SZ.skv)return szSkill(SZ.skv);const p=grAssessPair(GROWTH.assess,szToday()),N=grAllNotes(GROWTH.logs);
   const row=k=>{const my=N.filter(x=>x.skill===k),l=my[0];return `<button class="sz-skr" data-a="szSkv" data-k="${k}"><span class="sz-skt"><b>${GR_SKN[k]}</b>${szLv(p&&p.cur[k])}<span class="sz-skc">${my.length||''}</span></span>${l?`<p><i class="sz-kd ${l.kind}"></i>${esc(l.body)}</p>`:''}</button>`};
+  if(!N.length&&!p)return '<div class="sz-emp"><b>还没有笔记</b><p>小进步、想改进、小领悟，按技能放在这里。</p></div>';
   return `<div class="sz-gw"><div class="sz-lab first"><b>技能</b><button class="sz-ln" data-a="szAssess">自评</button></div>${p?szRadar(p):'<p class="sz-hint">还没自评过。按现在的感觉点一点，过段时间再回来看变化。</p>'}
     <div class="sz-lab"><b>笔记</b></div>${N.length?GR_SK.map(row).join(''):'<p class="sz-hint">小进步、想改进、小领悟，按技能放在这里。</p>'}</div>`}
 function szSkill(k){const p=grAssessPair(GROWTH.assess,szToday()),R=grSkillNotes(GROWTH.logs,k),F=[['all','全部',R],...GR_NK.map(x=>[x,GR_KD[x][0],R.filter(n=>n.kind===x)])].filter(x=>x[0]==='all'||x[2].length),cur=F.find(x=>x[0]===SZ.skf)||F[0];
   const it=n=>`<div class="sz-it"><i class="sz-kd ${n.kind}"></i><div><p>${esc(n.body)}</p><small>${GR_KD[n.kind][0]} · ${grMd(n.log.played_on)}${n.log.place?' · '+esc(n.log.place):''}</small>`
     +`${n.kind==='fix'&&n.insights&&n.insights.length?`<ol class="sz-ins">${n.insights.map(i=>`<li><time>${i.said_on?grMd(i.said_on):''}</time><span>${esc(i.body)}</span></li>`).join('')}</ol>`:''}</div></div>`;
   return `<div class="sz-gw"><button class="sz-sb" data-a="szSkv" data-k="">‹ 成长</button><div class="sz-svh"><b>${GR_SKN[k]}</b>${szLv(p&&p.cur[k])}</div>
-    ${R.length?`<div class="sz-flt">${F.map(([f,t,a])=>`<button data-a="szSkf" data-f="${f}" class="${f===cur[0]?'on':''}">${t}<em>${a.length}</em></button>`).join('')}</div>${cur[2].map(it).join('')}`:`<p class="sz-hint">还没有关于${GR_SKN[k]}的笔记。</p>`}
+    ${R.length?`<div class="sz-flt">${F.map(([f,t,a])=>`<button data-a="szSkf" data-f="${f}" class="${f===cur[0]?'on':''}">${t}<em>${a.length}</em></button>`).join('')}</div>${cur[2].map(it).join('')}`:`<p class="sz-emn">还没有关于${GR_SKN[k]}的笔记。</p>`}
     <button class="sz-wr" data-a="szNewFor" data-k="${k}">写一条笔记</button></div>`}
 // 自评弹层：带上次的档位；记下 = POST /api/growth/assess（当天再交 = 覆盖当天那行）
 function szAssessSheet(){const p=grAssessPair(GROWTH.assess,szToday());SZ.av=Object.fromEntries(GR_SK.map(k=>[k,p&&p.cur[k]||null]));

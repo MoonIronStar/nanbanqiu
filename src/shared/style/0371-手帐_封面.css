@@ -100,6 +100,7 @@
 .sz-ent .sz-d{font-size:22px}
 .sz-sg button{font-size:14px}
 .sz-emp b{font-size:17px}
+.sz-emn{margin-top:30px;font-size:14px;color:var(--mut)} /* V68 .empty-n */
 @media(min-width:960px){
 .sz-ent .sz-d{font-size:24px}
 }
@@ -169,15 +170,17 @@
 }
 /* 网页版本期单栏：卡跟封面同宽（380px），不再压住封面 */
 .szscr .sz-cd{width:380px;max-width:100%}
+.sz-ttl{display:none}
 /* ---- 网页双栏（P2d，对齐 V68 的 .app/.rail/#fc/#seg/#page：≥960px 左 380px 封面粘在顶部，右栏 顶部卡 → 页签 → 内容；类名加 sz- 前缀，值照抄）---- */
 @media(min-width:960px){
 .szscr .sz{max-width:1180px;padding:36px 40px 140px;display:grid;grid-template-columns:380px minmax(0,1fr);column-gap:32px;align-items:start}
-.szscr .sz>.sz-hero{grid-column:1;grid-row:1/span 3;width:auto;margin:0;position:sticky;top:88px;max-height:calc(100vh - 104px);overflow-y:auto;scrollbar-width:none}
-.szscr .sz>.sz-hero::-webkit-scrollbar{display:none}
-.szscr .sz>.sz-cd{grid-column:2;grid-row:1;width:auto;max-width:none;margin:0}
-.szscr .sz>.sz-tabs{grid-column:2;grid-row:2;margin:32px 0 0}
-.szscr .sz>.sz-tabs .sz-tr{flex:1;width:auto}
-.szscr .sz>:not(.sz-hero):not(.sz-cd):not(.sz-tabs){grid-column:2;grid-row:3;min-width:0}
+.szscr .sz>.sz-ttl{display:block;grid-column:1/-1;grid-row:1;margin:0 0 24px;font-size:26px;line-height:1.3;font-weight:700;letter-spacing:.04em;color:var(--ink)}
+.szscr .sz>.sz-hero{grid-column:1;grid-row:2;align-self:stretch;width:auto;margin:0}
+.szscr .sz>.sz-cd{grid-column:2;grid-row:2;align-self:stretch;width:auto;max-width:none;margin:0}
+.szscr .sz>.sz-tabs{display:contents}
+.szscr .sz>.sz-tabs .sz-tr{grid-column:2;grid-row:3;margin:32px 0 0;width:auto}
+.szscr .sz>.sz-tabs .sz-fab{grid-column:2;grid-row:1;justify-self:end;align-self:start;margin:0 0 24px}
+.szscr .sz>:not(.sz-ttl):not(.sz-hero):not(.sz-cd):not(.sz-tabs){grid-column:2;grid-row:4;min-width:0}
 }
 /* ---- 书写区（P2b，对齐 V68 的 .nb / .nls / .nbl / .nli / .nx / textarea.ci / .nbt .tg；类名加 sz- 前缀，值照抄；
  * V68 的 .nbl → .sz-nl，.ck3.tg → 第一行 .sz-tg，.csk.tg → .sz-sk；取代 0370 里旧的书写区规则）---- */
@@ -338,6 +341,39 @@
 .sz-fr,.sz-frax{grid-template-columns:80px 1fr 30px}
 .sz-mm li{grid-template-columns:120px 1fr}
 }
+/* ---- 年度回顾（P2f，对齐 V68 的 #rv / .rvbar / .fm / .k .n .h .p .ul .no .tg / .fm.f1–f7；类名加 sz-y 前缀，值照抄；取代 0370 里旧的 .sz-yv 系列）----
+ * 对应关系：#rv→.sz-yv，.rvbar→.sz-ybar，.fm→.sz-yf，.in2→.sz-yi，.k→small，.n→.sz-yn b，.h→.sz-yn，.h.xl / .h.q→.sz-yt，.p→.sz-ym，.ul li→.sz-yq，.no→.sz-yno，.tg→.sz-ytg
+ * .sz-yv 挂在 body、在 .sz 之外，令牌要自己带（P2e-2 教训：弹层拿不到 .sz 的变量） */
+.sz-yv{--on:#F2F8F0;--deep:var(--g2);--deep2:#0B4530;--claybg:#FBEDE3;background:#0B1410;color:var(--on)}
+.sz-ybar{position:fixed;top:0;left:0;right:0;z-index:3;display:flex;justify-content:space-between;align-items:center;height:60px;padding:0 18px;pointer-events:none}
+.sz-ybar>*{pointer-events:auto;height:32px;padding:0 14px;border-radius:16px;background:rgba(0,0,0,.26);color:#fff;font-size:12.5px;letter-spacing:.08em;display:flex;align-items:center;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.sz-yf{position:relative;min-height:100dvh;height:auto;max-width:none;margin:0;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:row;align-items:center;justify-content:center;padding:84px 28px 72px;overflow:hidden}
+.sz-yi{width:100%;max-width:680px}
+.sz-yf small{display:block;font-size:13px;letter-spacing:.16em;opacity:.72;color:inherit}
+.sz-yn{margin:14px 0 0;font-size:clamp(30px,8.4vw,60px);line-height:1.25;font-weight:700;letter-spacing:.01em;text-wrap:balance}
+.sz-yn b{display:block;font-size:clamp(120px,38vw,260px);line-height:.9;font-weight:200;letter-spacing:-.06em;margin:22px 0 6px -.05em;color:inherit}
+.sz-yt{margin:22px 0 0;font-size:clamp(44px,13vw,104px);line-height:1.1;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+.sz-yf[data-k=good] .sz-yt{font-size:clamp(28px,7.6vw,52px);line-height:1.4;letter-spacing:.01em}
+.sz-ym{margin-top:20px;font-size:clamp(15px,2vw,18px);line-height:1.9;opacity:.86;color:inherit}
+.sz-yf[data-k=place] .sz-yn b,.sz-yf[data-k=buddy] .sz-yn b{font-size:clamp(64px,16vw,128px)}
+.sz-yq{margin:0;padding:8px 0;border-left:0;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent);font-size:clamp(15px,2vw,18px);line-height:1.8;color:inherit}
+.sz-yq:first-of-type{margin-top:22px}
+.sz-yno,.sz-ytg{position:absolute;bottom:24px;font-size:11px;letter-spacing:.2em;opacity:.5}
+.sz-yno{left:28px}.sz-ytg{right:28px}
+.sz-yd{margin:30px 0 0;gap:6px}.sz-yd span{gap:5px}.sz-yd i{width:clamp(12px,2.4vw,22px);height:clamp(12px,2.4vw,22px);background:var(--lime)}.sz-yd em{color:rgba(242,248,240,.5);font-size:13px}
+.sz-yi>*{opacity:0;transform:translateY(18px);transition:opacity .9s,transform .9s cubic-bezier(.2,.8,.2,1)}
+.sz-yf.seen .sz-yi>*{opacity:1;transform:none}
+.sz-yf.seen .sz-yi>:nth-child(2){transition-delay:.18s}.sz-yf.seen .sz-yi>:nth-child(3){transition-delay:.36s}.sz-yf.seen .sz-yi>:nth-child(4){transition-delay:.54s}
+.sz-yf.f1{background:var(--deep);color:var(--on)}
+.sz-yf.f2,.sz-yf.f7{background:#0B1410;color:var(--on)}
+.sz-yf.f3{background:var(--lime);color:#17260A}.sz-yf.f3 .sz-yd i{background:var(--deep)}
+.sz-yf.f4{background:var(--claybg);color:#4A2208}
+.sz-yf.f5{background:#F7F8F5;color:#1B2620}
+.sz-yf.f6{background:var(--deep2);color:var(--on)}
+.sz-yf.f1 .sz-yn span,.sz-yf.f6 .sz-yn span{color:var(--lime)}
+@media(prefers-color-scheme:dark){.sz-yv{--claybg:#2C2018}.sz-yf.f4{color:#F2D9C6}.sz-yf.f5{background:#161F1A;color:#E8EFEA}}
+@media(prefers-reduced-motion:reduce){.sz-yi>*{transition:none}}
+
 /* ---- 记录详情（P2c，V68 .dnl / .nt → .sz-dnl / .sz-nt，值照抄；「改场次信息」是正式页多出的折叠，V68 无） ---- */
 .sz-sh .sz-dnl{margin-top:16px}
 .sz-nt{display:grid;grid-template-columns:14px 1fr auto;gap:0 8px;align-items:baseline;padding:9px 0;font-size:14.5px;line-height:1.6;border-top:1px solid var(--line)}
