@@ -24,8 +24,8 @@ cm=$(git -c core.quotePath=false diff --cached -U0 | grep -nE '^\+(<{7}|={7}|>{7
 mh=$(git rev-parse -q --verify MERGE_HEAD 2>/dev/null || true)
 if [ -n "$mh" ] && [ -z "${NBQ_MERGE_OK:-}" ]; then
   both=$(git -c core.quotePath=false diff --cached --name-only HEAD | while IFS= read -r f; do
-    rm1=$(git diff --cached -U0 HEAD -- "$f" | grep -E '^-' | grep -vE '^--- (a/|/dev/null)' | sort -u); [ -n "$rm1" ] || continue
-    rm2=$(git diff --cached -U0 "$mh" -- "$f" | grep -E '^-' | grep -vE '^--- (a/|/dev/null)' | sort -u)
+    rm1=$(git -c core.quotePath=false diff --cached -U0 HEAD -- "$f" | grep -E '^-' | grep -vE '^--- (a/|/dev/null)' | sort -u); [ -n "$rm1" ] || continue
+    rm2=$(git -c core.quotePath=false diff --cached -U0 "$mh" -- "$f" | grep -E '^-' | grep -vE '^--- (a/|/dev/null)' | sort -u)
     hit=$(comm -12 <(printf '%s\n' "$rm1") <(printf '%s\n' "$rm2") | grep -v '^-$' | head -2); [ -z "$hit" ] || printf '%s\n' "$f:" "$hit"; done)
   [ -z "$both" ] || { echo "提交前检查：合并结果删掉了两边原本都有的行（多半是解冲突时误伤）："; echo "$both" | head -8 | sed 's/^/  /'
     echo "  核对：git diff --cached HEAD -- <文件> 与 git diff --cached MERGE_HEAD -- <文件>；确属有意：NBQ_MERGE_OK=\"原因\" git commit"; fail=1; }
