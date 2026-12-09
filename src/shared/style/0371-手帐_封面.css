@@ -291,3 +291,35 @@
 .sz-it p,.sz-lab b,.sz-skt b{font-size:15px}
 .sz-gw .sz-wr{max-width:420px}
 }
+/* ---- 足迹页签（P2e-2，对齐 V68 的 .frs / .fr / .trk / .frax / .cl / .bar2 / .tl / .wr[data-rv]；类名加 sz- 前缀，值照抄；
+ * 对应关系：.frs→.sz-frs，.trk→.sz-fd，.frax→.sz-frax，.cl→.sz-pl，.cl .t→.sz-pt，.bar2→.sz-pbar，.tl>div→.sz-mm li，.wr[data-rv]→.sz-yb；取代 0370 里旧的足迹规则）---- */
+.sz-frs{margin-top:10px}
+.sz-fr{display:grid;grid-template-columns:62px 1fr 26px;gap:12px;align-items:center;height:36px;padding:0}
+.sz-fr b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sz-fr em{font-style:normal;font-size:12.5px;color:var(--mut);text-align:right}
+.sz-fd{position:relative;height:14px;border-bottom:0}
+.sz-fd::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--line)}
+.sz-fd u{position:absolute;top:0;bottom:0;border-left:1px dashed var(--panel2)}
+.sz-fd i{position:absolute;top:50%;width:7px;height:7px;margin:0;border-radius:50%;background:var(--acc);opacity:.55;transform:translate(-50%,-50%)}
+.sz-fr:first-child .sz-fd i{opacity:.7}
+.sz-frax{display:grid;grid-template-columns:62px 1fr 26px;gap:12px;margin-top:6px;font-size:11px;color:var(--dim)}
+.sz-frax div{position:relative;height:16px}
+.sz-frax em{position:absolute;font-style:normal;transform:translateX(-50%);white-space:nowrap}
+.sz-frax em.r{transform:translateX(-100%)}
+.sz-frax em.l{transform:none}
+.sz-pl{display:block;padding:14px 0 13px;border-bottom:1px solid var(--line)}
+.sz-pt{display:flex;justify-content:space-between;align-items:baseline}
+.sz-pt b{font-size:15px;font-weight:600}
+.sz-pt span{font-size:18px;font-weight:300;color:var(--acc)}
+.sz-pbar{height:3px;border-radius:2px;background:var(--panel);margin-top:9px;position:relative;overflow:hidden}
+.sz-pbar i{position:absolute;left:0;top:0;height:3px;background:var(--acc);border-radius:2px}
+.sz-mm li{display:grid;grid-template-columns:84px 1fr;gap:8px;padding:14px 0;border-bottom:1px solid var(--line);font-size:inherit}
+.sz-mm small{font-size:12px;color:var(--mut);padding-top:3px}
+.sz-mm b{display:block;font-size:15px;font-weight:600;line-height:1.7}
+.sz-yb{display:flex;justify-content:space-between;align-items:center;width:100%;padding:18px 20px;background:var(--sheet);border:0;border-radius:14px;font-size:15px;font-weight:600;color:var(--acc)}
+.sz-yb svg{width:18px;height:18px;fill:none;stroke:var(--acc);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+@media(min-width:960px){
+.sz-ft{max-width:860px}
+.sz-fr,.sz-frax{grid-template-columns:80px 1fr 30px}
+.sz-mm li{grid-template-columns:120px 1fr}
+}
