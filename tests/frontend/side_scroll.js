@@ -42,7 +42,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   const sc = () => E(() => document.querySelector('#sbHost').shadowRoot.querySelector('[data-sc="home"]').scrollTop);
   await E(() => { document.querySelector('#sbHost').shadowRoot.querySelector('[data-sc="home"]').scrollTop = 600 }); await W(300);
   const q0 = await E(() => SBV.qi), n0 = await E(() => SBV.L.length);
-  await pg.waitForFunction(q => SBV.qi >= q + 2 && (SBV.pend || []).length >= 1, q0, { timeout: 15000, polling: 100 }).catch(() => { });
+  await pg.waitForFunction(q => SBV.qi >= q + 2 && (SBV.pend || []).length >= 1, q0, { timeout: 15000, polling: 100 }).catch(e => { throw new Error('等新动态攒到待显示队列超时（R003）' + '：' + e.message) });
   const mid = await E(() => { const r = document.querySelector('#sbHost').shadowRoot; return { st: r.querySelector('[data-sc="home"]').scrollTop, pend: (SBV.pend || []).length, pill: r.querySelector('[data-more]').classList.contains('show'), txt: r.querySelector('[data-more]').textContent } });
   T('读到一半：滚动位置一动不动（没有硬跳）', mid.st === 600, mid);
   T('读到一半：新动态先攒着，亮「↑ N 条新动态」', mid.pend >= 1 && mid.pill && /条新动态/.test(mid.txt), mid);

@@ -55,7 +55,7 @@ try {
   for (const [file, w, h] of [['南伴球_PWA.html', 390, 844], ['南伴球_Web.html', 1440, 900]]) {
     const tag = file.replace(/南伴球_|\.html/g, '');
     const open = async p => { const x = await pageWith(file, p, w, h), pg = x.page;
-      if (w < 800) { await pg.waitForFunction(() => document.querySelector('#sheet.show'), null, { timeout: 15000, polling: 50 }).catch(() => { });   // 启动后弹出位置询问，等它出来再关
+      if (w < 800) { await pg.waitForFunction(() => document.querySelector('#sheet.show'), null, { timeout: 15000, polling: 50 }).catch(() => { });   // 启动后弹出位置询问，等它出来再关 ；有意吞超时：位置询问没弹出也照常往下关
         await pg.evaluate(() => { LOC.asked = true; closeSheet(); setWho('jason', true) }); await pg.waitForFunction(() => !document.querySelector('#sheet.show'), null, { timeout: 15000, polling: 50 }) }
       await pg.evaluate(() => (document.querySelector('#tabbar [data-tab="side"]') || document.querySelector('#tabs [data-tab="side"]')).click());
       await pg.waitForFunction(() => { const r = document.querySelector('#sbHost').shadowRoot; return r && r.querySelector('.itc, .rail .rs1 .tpc') }, null, { timeout: 15000, polling: 50 }); return x };

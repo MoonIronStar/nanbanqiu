@@ -19,7 +19,7 @@ const SPEC = {}; for (const l of fs.readFileSync(path.join(__dirname, '..', 'spe
   await E(() => { LOC.asked = true; closeSheet(); setWho('jason', true);
     window._bn = []; const o = pushBanner; pushBanner = function (t) { _bn.push(t); return o.apply(this, arguments) };
     window._tt = []; const ot = toast; toast = function (m) { _tt.push(m); return ot.apply(this, arguments) } });
-  await pg.click('#tabbar [data-tab="side"]'); await W(300); await E(() => { SBV.every = 1e9 }); await pg.waitForFunction(() => SBV.qi >= 1, null, { timeout: 4000, polling: 50 }).catch(() => {}); await W(300);   // 等第一条自动新动态冒出来（原来固定等 2.5 秒）
+  await pg.click('#tabbar [data-tab="side"]'); await W(300); await E(() => { SBV.every = 1e9 }); await pg.waitForFunction(() => SBV.qi >= 1, null, { timeout: 4000, polling: 50 }).catch(e => { throw new Error('等第一条自动新动态超时（R003）' + '：' + e.message) }); await W(300);   // 等第一条自动新动态冒出来（原来固定等 2.5 秒）
   const SB = () => E(() => NOTIFS.filter(n => n.kind.startsWith('sb_')).map(n => ({ id: n.id, kind: n.kind, post: n.sb_post_id, count: n.sb_count, an: n.an, read: n.read, rid: n.sb_reply_id, t: ntfText(n) })));
   const clear = () => E(() => { for (let i = NOTIFS.length - 1; i >= 0; i--) if (NOTIFS[i].kind.startsWith('sb_')) NOTIFS.splice(i, 1); _bn.length = 0; _tt.length = 0 });
   const others = (k, ...a) => E(([k, a]) => SBV.api.others[k](...a), [k, a]);
