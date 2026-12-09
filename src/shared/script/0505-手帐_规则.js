@@ -75,5 +75,11 @@ function grYearReview(ls,yr){const rs=ls.filter(l=>l.played_on.startsWith(String
   if(R.length)F.push({k:'notes',n:R.length,ideas:R.filter(x=>x.kind==='idea').slice(0,3).map(x=>x.body)});
   const g=R.find(x=>x.kind==='good');if(g)F.push({k:'good',body:g.body,on:g.log.played_on,place:g.log.place||''});
   F.push({k:'bye'});return{yr,frames:F}}
+/* 成长（P1c）：自评现在 = 最新一次；对比 = 更早的里 ≥ 150 天前最近的那次，没有就取最早那次；months = 那次是几个月前。没自评过 → null */
+function grAssessPair(as,today){const a=(as||[]).filter(x=>x&&x.assessed_on).sort((x,y)=>x.assessed_on.localeCompare(y.assessed_on));if(!a.length)return null;
+  const cur=a[a.length-1],o=a.slice(0,-1),old=o.filter(x=>grDaysAgo(x.assessed_on,today)>=150).pop()||o[0]||null;
+  return{cur,old,months:old?Math.max(1,Math.round(grDaysAgo(old.assessed_on,today)/30)):0}}
+/* 某一项的全部笔记（带所属记录），新的在前 */
+const grSkillNotes=(ls,k)=>grAllNotes(ls).filter(n=>n.skill===k);
 /* 有记录的年份（新的在前） */
 const grYears=ls=>[...new Set(ls.map(l=>+l.played_on.slice(0,4)))].sort((a,b)=>b-a);
