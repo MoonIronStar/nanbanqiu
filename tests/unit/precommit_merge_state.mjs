@@ -27,5 +27,13 @@ W('b.txt', 'b-pr\n'); g('add', 'b.txt'); r = pc(); T('main 已是祖先后自己
 fs.mkdirSync(path.join(repo, 'tests/pg'), { recursive: true }); W('tests/pg/x.mjs', "T('a',1);\nT('b',2);\n"); g('add', '-A'); g('commit', '-qm', 'add test');
 W('tests/pg/x.mjs', "T('a',1);\n"); g('add', '-A'); r = pc(); T('暂存区净删 1 条断言 → 提醒但放行', r.code === 0 && /断言.*多 1 条/.test(r.out), r.out);
 W('tests/pg/x.mjs', "T('a',1);\nT('b',2);\nT('c',3);\n"); g('add', '-A'); r = pc(); T('净增断言 → 不提醒', r.code === 0 && !/断言/.test(r.out), r.out);
+// ⑥ 中文文件名：两边在同一行各加内容、解冲突两边都保留 → 放行（12-10 误报：带引号的 diff 文件头被当成「两边都有却丢了的行」）
+g('reset', '-q', '--hard', 'HEAD'); g('checkout', '-q', 'main'); W('样式.js', 'x\n'); g('add', '-A'); g('commit', '-qm', 'base'); g('checkout', '-q', '-b', 'zh');
+W('样式.js', 'x ours\n'); g('add', '-A'); g('commit', '-qm', 'ours'); g('checkout', '-q', 'main'); W('样式.js', 'x theirs\n'); g('add', '-A'); g('commit', '-qm', 'theirs'); g('push', '-q', 'origin', 'main'); g('fetch', '-q', 'origin'); g('checkout', '-q', 'zh');
+try { g('merge', '--no-commit', '-q', 'origin/main') } catch (e) {} W('样式.js', 'x ours theirs\n'); g('add', '-A'); r = pc(); T('中文文件名解冲突两边都保留 → 放行', r.code === 0, r.out);
+// ⑦ 同一场景下真删掉了两边都有的行 → 仍要拦
+g('merge', '--abort'); g('checkout', '-q', 'main'); W('说明.txt', 'keep\nm\n'); g('add', '-A'); g('commit', '-qm', 'b2'); g('checkout', '-q', '-b', 'zh2');
+W('说明.txt', 'keep\nm ours\n'); g('add', '-A'); g('commit', '-qm', 'o2'); g('checkout', '-q', 'main'); W('说明.txt', 'keep\nm theirs\n'); g('add', '-A'); g('commit', '-qm', 't2'); g('push', '-q', 'origin', 'main'); g('fetch', '-q', 'origin'); g('checkout', '-q', 'zh2');
+try { g('merge', '--no-commit', '-q', 'origin/main') } catch (e) {} W('说明.txt', 'm ours theirs\n'); g('add', '-A'); r = pc(); T('中文文件名里真丢了一行 → 仍拦', r.code === 1 && /说明\.txt/.test(r.out) && /-keep/.test(r.out), r.out);
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`precommit_merge_state: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
