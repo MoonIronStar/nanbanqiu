@@ -59,10 +59,10 @@ const x = behind('src/b.txt', true);
 T('两个 worktree 交错跑 --dry：两边都在游离 HEAD 上检查并通过', x.status === 0 && /inner rc=0/.test(x.calls) && (x.calls.match(/^pr_merge 9 --check @游离$/gm) || []).length === 2, x);
 T('交错跑完：两边回到各自分支、工作区干净、没有多出本地分支', x.here.join() === 'feat,' && x.there.join() === 'other,' && x.branches === 'feat\nmain\nother', x);
 // 12-06：草稿 PR 缺测试戳（pr_state ready 退出 5）→ 自动补跑一次；任何一步不成立都停在草稿
-function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extra = false, readyExit = 5 } = {}) {
+function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extra = false, readyExit = 5, ci = '' } = {}) {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'land_draft_')), w = path.join(d, 'w'), log = path.join(d, 'log'), fake = path.join(d, 'bin');
   const env = { ...env0, PATH: fake + ':' + env0.PATH, LOG: log, NBQ_REPO: 'o/r', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
-  delete env.NBQ_UNTESTED;
+  delete env.NBQ_UNTESTED; delete env.NBQ_LAND_JOBS; if (ci) env.CI = ci; else delete env.CI;
   const git = (...a) => { const r = spawnSync('git', a, { cwd: w, env, encoding: 'utf8' }); if (r.status !== 0) throw new Error('git ' + a.join(' ') + ': ' + r.stderr); return r.stdout.trim() };
   const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(w, f)), { recursive: true }); fs.writeFileSync(path.join(w, f), t) };
   fs.mkdirSync(fake); fs.mkdirSync(w); spawnSync('git', ['init', '-q', '--bare', '-b', 'main', path.join(d, 'o.git')], { env });
@@ -81,10 +81,13 @@ function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extr
   fs.writeFileSync(path.join(fake, 'gh'), `#!/bin/sh\ncase "$*" in *files*) echo src/a.txt;; *) echo "open false true feat ${sha}";; esac\n`, { mode: 0o755 });
   const r = spawnSync('bash', ['tools/land_pr.sh', '9'], { cwd: w, env, encoding: 'utf8' });
   const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
-  const o = { status: r.status, runs: (calls.match(/^run_all --changed=origin\/main$/mg) || []).length, readies: (calls.match(/^ready /mg) || []).length, untested: /untested=./.test(calls), merged: /^pr_merge 9$/m.test(calls), out: r.stdout + r.stderr };
+  const o = { status: r.status, runs: (calls.match(/^run_all --changed=origin\/main( --jobs=\d+)?$/mg) || []).length, args: (calls.match(/^run_all (.*)$/m) || [])[1], readies: (calls.match(/^ready /mg) || []).length, untested: /untested=./.test(calls), merged: /^pr_merge 9$/m.test(calls), out: r.stdout + r.stderr };
   fs.rmSync(d, { recursive: true, force: true }); return o;
 }
 { const r = draft(); T('缺戳 → 补跑一次、重试转 Ready、合并', r.status === 0 && r.runs === 1 && r.readies === 2 && r.merged && !r.untested, r) }
+// 12-09（#1155）：本机补测限 2 路并发（Mac 上默认 4 路超时）；CI 上不带 --jobs，行为不变
+{ const r = draft(); T('本机（无 CI 变量）补测带 --jobs=2', r.args === '--changed=origin/main --jobs=2', r) }
+{ const r = draft({ ci: 'true' }); T('CI 上补测不带 --jobs（行为不变）', r.status === 0 && r.args === '--changed=origin/main', r) }
 { const r = draft({ stamped: true }); T('已有戳 → 不重跑', r.status === 0 && r.runs === 0 && r.merged, r) }
 for (const code of [1, 2]) { const r = draft({ testExit: code }); T(`补测退出 ${code}（即使留了戳）→ 不转 Ready、不合并、不设 NBQ_UNTESTED`, r.status === 1 && r.readies === 1 && !r.merged && !r.untested && /补测没过/.test(r.out), r) }
 { const r = draft({ writes: false }); T('跑绿但没盖上戳（工作区脏等）→ 停', r.status === 1 && r.runs === 1 && !r.merged, r) }
