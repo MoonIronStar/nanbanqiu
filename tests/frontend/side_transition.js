@@ -20,7 +20,7 @@ const isEmpty = s => s.emp && s.sbe === 1 && s.rows === 0, isFull = s => !s.emp 
     const { S, ids } = await M.install(pg, { DIR, data: d }); await M.signIn(pg);
     await pg.evaluate(() => { ME.home_club_ids = [Object.keys(VEN)[0]] });
     await pg.click('#tabbar [data-tab="side"]'); await pg.evaluate(() => { Object.defineProperty(SBV, 'hintAt', { get: () => Date.now() + 1e9, set() { } }) }); await pg.settle(1200);
-    const poll = async () => { const g = S.feedGets; await pg.evaluate(() => { SBV.lastPoll = 0; SBV.wasVis = true }); await pg.until(() => S.feedGets > g, 9000); await pg.settle(600) };
+    const poll = async () => { const g = S.feedGets; await pg.evaluate(() => { SBV.lastPoll = 0; SBV.wasVis = true }); if (!(await pg.until(() => S.feedGets > g, 9000))) throw new Error('等场边列表再读一次超时（R003）'); await pg.settle(600) };
     return { ctx, pg, S, ids, errs, poll };
   };
   const other = (ids, body) => ({ id: '00000000-0000-4000-8000-000000009991', user_id: ids ? ids.JAY : undefined, city: 'melb', body, topic_id: null, floor: 0, venue_id: null, photo_count: 0, photos: [], tone: '', replies_open: true, publish_at: new Date(+new Date('2026-10-14T15:10:00+11:00')).toISOString(), balls: 0, replies: 0, mine: false, my_ball: false });

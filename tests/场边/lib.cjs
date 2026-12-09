@@ -30,7 +30,7 @@ async function open(kind = 'pwa', opt = {}) {
   const pg = await ctx.newPage(), errs = [];
   pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && !/TUNNEL|ERR_TUNNEL|net::|Failed to load resource/.test(m.text())) errs.push(m.text()) });
   await pg.goto('file://' + FILES[kind]);
-  await pg.waitForFunction(() => document.querySelector('#sheet.show,#mbg.show'), null, { timeout: 8000, polling: 50 }).catch(() => { });
+  await pg.waitForFunction(() => document.querySelector('#sheet.show,#mbg.show'), null, { timeout: 8000, polling: 50 }).catch(() => { });   // 有意吞超时：位置询问没弹出也照常往下关
   await pg.evaluate(() => { LOC.asked = true; if (typeof closeSheet === 'function' && document.querySelector('#sheet.show')) closeSheet(); if (typeof closeModal === 'function') closeModal(); setWho('jason', true) });
   if (web) await pg.evaluate(() => sbGo()); else await pg.click('#tabbar [data-tab="side"]');
   await pg.waitForFunction(() => { const r = document.querySelector('#sbHost')?.shadowRoot; return r && r.querySelectorAll('[data-s="home"] .ln').length > 5 }, null, { timeout: 15000, polling: 50 });

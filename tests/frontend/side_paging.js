@@ -15,7 +15,7 @@ const base = M.fixtureToApi(SB_FIXTURE_JS), venues = [{ id: V1, name: 'Kooyong L
     const { S } = await M.install(pg, { DIR, data: { posts: Array.from({ length: n }, (_, i) => mk(i + 1)), replies: {}, venues, profiles: base.profiles } }); S.pageSize = size;
     await M.signIn(pg); await pg.click('#tabbar [data-tab="side"]'); await pg.waitForTimeout(2500);
     const q = f => pg.evaluate(new Function(`const r=document.querySelector('#sbHost').shadowRoot;return (${f})(r)`));
-    const ids = () => q(`r=>[...r.querySelectorAll('.home [data-s] [data-ln], .home .scroll > div [data-ln]')].map(e=>e.dataset.ln).filter((x,i,a)=>a.indexOf(x)===i)`);
+    const ids = () => q(`r=>[...r.querySelectorAll('.home [data-s] [data-ln], .home .scroll > div [data-ln]')].map(e=>e.dataset.ln)`);
     const bottom = async () => { await q(`r=>{const s=r.querySelector('.home .scroll');s.scrollTop=s.scrollHeight}`); await pg.waitForTimeout(900) };
     const foot = () => q(`r=>{const e=r.querySelector('.home .sbpg');return e?e.textContent:null}`);
     return { ctx, pg, S, q, ids, bottom, foot };

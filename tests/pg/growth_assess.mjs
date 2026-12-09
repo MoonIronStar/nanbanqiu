@@ -38,8 +38,10 @@ try {
   T('没登录 → login_required', bad(await assess(null, { serve: 3 }), 'login_required'));
 
   // —— 先不写：球局归属同 api_growth_save
-  const V = (await q(`select id from venues limit 1`)).rows[0]?.id || (await q(`insert into venues(name, geom) values ('Test Park', st_setsrid(st_makepoint(144.9, -37.8), 4326)) returning id`)).rows[0].id;
-  const mk = async (host, ago, st = 'completed') => (await q(`insert into games(host_id, venue_id, starts_at, duration_min, status, cancelled_at) values ($1, $2, now() - $3::interval, 60, $4, case when $4 = 'cancelled' then now() end) returning id`, [host, V, ago, st])).rows[0].id;
+  const V = (await q(`select id from venues limit 1`)).rows[0]?.id || (await q(`insert into venues(name,short_name,location) values ('Test Park','Test Park','POINT(144.9 -37.8)') returning id`)).rows[0].id;
+  // 先建 open 再改状态：直接插已结束 / 已取消的局会报 game_closed
+  const mk = async (host, ago, st = 'completed') => { const g = (await q(`insert into games(share_code,game_type,capacity,utr_min,utr_max,host_id,venue_id,starts_at,duration_min) values (substr(md5(random()::text),1,8),'singles',2,1,16,$1,$2,now() - $3::interval,60) returning id`, [host, V, ago])).rows[0].id;
+    if (st !== 'open') await q(`update games set status=$2::game_status, cancelled_at = case when $3 then now() end where id=$1`, [g, st, st === 'cancelled']); return g };
   let gEnd, gFuture, gCancel, mkErr = null;
   try { gEnd = await mk(B, '3 hours'); gFuture = await mk(B, '-3 hours', 'open'); gCancel = await mk(B, '3 hours', 'cancelled') } catch (e) { mkErr = e.message }
   if (mkErr) T('建测试球局', false, mkErr); else {

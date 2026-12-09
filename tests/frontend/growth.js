@@ -1,6 +1,8 @@
 // 我的网球手帐（#992 P1b-2，ADR 0025 D2 / D7 / D9）：真实模式（nanbanqiu.app + 假 Supabase + 有状态的假 /api/growth），两端点真实按钮走入口清单：
 //   入口（PWA「我的」一行 / Web 顶栏「手帐」）· 写一条（打球：书写区回车成条、组字中回车不成条、类别沿用、自动标分项；教练课：要点一行一条）
 //   · 记录详情改笔记（带 id 按 id 合并）· 删除（要再点一次）—— 每次断言请求内容、页面（DOM）和「清空内存 → 重读 → 还在」；
+//   · 成长页签（P1c）：蛛网图 + 自评（POST /api/growth/assess）、六项笔记、单项页筛选与体会、「写一条笔记」预选该项；
+//   · 回访卡（P1c）：21–120 天的想改进轮着问（最多 3 条），记下 = POST /api/growth/insight（带 Idempotency-Key），跳过 / 下次再说 = POST /api/growth/ask-later；
 //   认不出的枚举走兜底；第一次读失败：页面说没读到、不许写；保存失败：表单不关 + 有提示；开关关着：没有入口、不读接口；退出登录：清掉。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -16,15 +18,19 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
     await pg.addInitScript(v => { try { localStorage.setItem('nbq_ff_growth', v) } catch (_) { } }, on ? '1' : '0');
     let seq = 100; const S = { me: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date().toISOString(), gender: null, club_ids: [], pact_accepted_at: new Date().toISOString() },
-      logs: null, games: [], parts: [], skips: [], skipPosts: [], log: [], posts: [], dels: [], gets: 0, getFail: false, postFail: null };
+      logs: null, games: [], parts: [], skips: [], skipPosts: [], assess: [], assessPosts: [], today: null, ins: [], later: [], log: [], posts: [], dels: [], gets: 0, getFail: false, postFail: null };
     await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
       const m = r.request().method(), p = u.pathname, pd = r.request().postData(), body = pd ? JSON.parse(pd) : null; const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
       if (p !== '/api/events') S.log.push(m + ' ' + p);
-      if (p === '/api/growth' && m === 'GET') { S.gets++; return S.getFail ? J(500, { error: 'server' }) : J(200, { logs: S.logs, assess: [], skips: S.skips }) }
+      if (p === '/api/growth' && m === 'GET') { S.gets++; return S.getFail ? J(500, { error: 'server' }) : J(200, { logs: S.logs, assess: S.assess, skips: S.skips }) }
       if (p === '/api/growth' && m === 'POST') { S.posts.push(body); if (S.postFail) return J(422, { error: S.postFail, detail: 'place' });
         const old = body.id && S.logs.find(l => l.id === body.id), lg = { ...(old || {}), ...body, id: body.id || id(++seq), game_id: body.game_id || (old && old.game_id) || null, venue_id: null,
           notes: body.notes.map((n, i) => ({ ...(old && old.notes.find(x => x.id === n.id) || { insights: [], asked_on: null }), ...n, id: n.id || id(++seq), pos: i + 1 })) };
         S.logs = S.logs.filter(l => l.id !== lg.id).concat([lg]); return J(200, { log: lg }) }
+      if (p === '/api/growth/assess' && m === 'POST') { S.assessPosts.push(body); const row = { assessed_on: S.today, ...body }; S.assess = S.assess.filter(a => a.assessed_on !== S.today).concat([row]); return J(200, { assess: row }) }
+      const fixNote = nid => S.logs.flatMap(l => l.notes).find(n => n.id === nid);
+      if (p === '/api/growth/insight' && m === 'POST') { S.ins.push({ ...body, idem: r.request().headers()['idempotency-key'] }); const n = fixNote(body.note_id); n.asked_on = S.today; n.insights = (n.insights || []).concat([{ id: id(++seq), said_on: S.today, body: body.body }]); return J(200, { insights: n.insights }) }
+      if (p === '/api/growth/ask-later' && m === 'POST') { S.later.push(body); fixNote(body.note_id).asked_on = S.today; return J(200, { asked_on: S.today }) }
       if (p === '/api/growth/skip' && m === 'POST') { S.skipPosts.push(body); S.skips.push(body.game_id); return J(200, { ok: true }) }
       if (p.startsWith('/api/growth/') && m === 'DELETE') { const x = p.split('/').pop(); S.dels.push(x); S.logs = S.logs.filter(l => l.id !== x); return J(200, { ok: true }) }
       if (m === 'GET') {
@@ -51,7 +57,8 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       T(tag('登录成功'), await until(() => pg.evaluate(() => typeof ME !== 'undefined' && !!ME && ME.name === 'Sam'), 50)); await pg.waitForTimeout(300) };
 
     await pg.goto('https://nanbanqiu.app/'); await pg.waitForTimeout(600);
-    const today = await pg.evaluate(() => szToday()), d3 = new Date(Date.parse(today) - 3 * 864e5).toISOString().slice(0, 10);
+    const today = await pg.evaluate(() => szToday()), d3 = new Date(Date.parse(today) - 3 * 864e5).toISOString().slice(0, 10); S.today = today;
+    const lv2 = { serve: 2, forehand: 2, backhand: 2, volley: 2, footwork: 2, mental: 2 }; S.assess = [{ assessed_on: new Date(Date.parse(today) - 200 * 864e5).toISOString().slice(0, 10), ...lv2, mental: null }];
     S.logs = [{ id: id(1), game_id: null, played_on: d3, kind: 'play', fmt: 'double', venue_id: null, place: 'Royal Park', partners: ['Ken'], opponents: ['Emma', 'Leo'], score: '6:4 3:6 10:8', coach: null, lesson_kind: null, fee: null, dur_h: 1.5,
       notes: [{ id: id(2), pos: 1, kind: 'good', skill: 'backhand', body: '反手斜线连着打穿两次', asked_on: null, insights: [] }, { id: id(3), pos: 2, kind: 'fix', skill: 'serve', body: '抛球总是偏后', asked_on: null, insights: [] }, { id: id(4), pos: 3, kind: 'weird', skill: 'nope', body: '认不出的类别', asked_on: null, insights: [] }] }];
     S.getFail = on; await login();   // 开着时先让第一次读失败
@@ -125,9 +132,54 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     T(tag('卡里记下：POST 带 game_id、日期、形式、球场、球友、时长与笔记'), p6.game_id === id(902) && p6.kind === 'play' && p6.fmt === 'double' && p6.place === 'Test Tennis Club' && JSON.stringify(p6.opponents) === '["Ken"]' && p6.dur_h === 1.5 && JSON.stringify(p6.notes) === JSON.stringify([{ kind: 'good', skill: 'forehand', body: '正手稳了' }]), p6);
     T(tag('记下后卡里回一句再收起，记录里有这一场'), /记下了。.*1 条/.test(await card()) && await until(async () => (await card()) === '', 30) && (await ents()).includes('Test Tennis Club'), [await card(), await ents()]);
     T(tag('清空内存 → 重读：记下的这场在、先不写的那场和记下的都不再出卡'), (await reread()).includes('Test Tennis Club') && (await card()) === '' && S.skips.includes(id(901)), [await ents(), await card()]);
+    // —— 成长页签（P1c，ADR 0025 D7）：蛛网图 + 自评 → 六项笔记 → 单项页
+    const grow = () => pg.evaluate(() => (document.querySelector('.sz-gw') || {}).innerText || '');
+    await tap('[data-a="szTab"][data-t="grow"]'); await pg.waitForTimeout(200);
+    T(tag('成长：蛛网图（只有一次自评 → 不画对比）、六项各一行'), await pg.evaluate(() => !!document.querySelector('.sz-rd svg polygon.cur') && !document.querySelector('.sz-rd polygon.old') && document.querySelectorAll('.sz-skr').length === 6), await grow());
+    T(tag('成长：正手一行 = 档位条 + 话 + 条数 + 最新一条；没评的项不出档位'), await pg.evaluate(() => { const r = document.querySelector('.sz-skr[data-k="forehand"]'), m = document.querySelector('.sz-skr[data-k="mental"]');
+      return r.querySelectorAll('.sz-lv i.on').length === 2 && /能打回去/.test(r.textContent) && r.querySelector('.sz-skc').textContent === '2' && /正手引拍早一点/.test(r.querySelector('p').textContent) && !m.querySelector('.sz-lv') }), await grow());
+    T(tag('成长页用词：没有「打得好 / 手记」'), !/打得好|手记/.test(await grow()));
+    await tap('[data-a="szAssess"]'); await pg.waitForTimeout(250);
+    T(tag('自评弹层：六项 1–5，带上次的档位'), await pg.evaluate(() => document.querySelectorAll('.sz-sh .sz-as').length === 6 && document.querySelector('.sz-sh [data-zak="serve"] .on').dataset.zl === '2' && !document.querySelector('.sz-sh [data-zak="mental"] .on')));
+    await tap('.sz-sh [data-zak="serve"] [data-zl="4"]'); await tap('.sz-sh [data-zak="mental"] [data-zl="3"]'); await tap('[data-a="szAsSave"]'); await until(() => S.assessPosts.length === 1, 20);
+    T(tag('POST /api/growth/assess：六项 1–5'), JSON.stringify(S.assessPosts[0]) === JSON.stringify({ ...lv2, serve: 4, mental: 3 }), S.assessPosts[0]);
+    await until(() => pg.evaluate(() => !document.querySelector('.sz-sh')), 20);
+    S.logs.find(l => l.place === 'Kooyong').notes[0].insights = [{ id: id(990), said_on: today, body: '引拍提前了，不赶' }];
+    await pg.evaluate(async () => { GROWTH = { ok: false, logs: [], assess: [], skips: [] }; await nbqRefresh() }); await pg.waitForTimeout(300); await openPage();
+    T(tag('清空内存 → 重读：蛛网图现在 vs 约半年前（虚线），图例「7 个月前」，发球档位 4'), await pg.evaluate(() => !!document.querySelector('.sz-rd polygon.old') && /现在\s*7 个月前/.test(document.querySelector('.sz-lg').textContent)
+      && document.querySelectorAll('.sz-skr[data-k="serve"] .sz-lv i.on').length === 4), await grow());
+    await tap('.sz-skr[data-k="forehand"]'); await pg.waitForTimeout(200);
+    const its = () => pg.evaluate(() => [...document.querySelectorAll('.sz-it p')].map(e => e.textContent));
+    T(tag('单项页：正手；筛选只出有的类、默认全部、新的在前'), await pg.evaluate(() => [...document.querySelectorAll('.sz-flt button')].map(b => b.dataset.f).join() === 'all,good,fix') && JSON.stringify(await its()) === JSON.stringify(['正手引拍早一点', '正手稳了']), await grow());
+    await tap('.sz-flt [data-f="fix"]');
+    T(tag('单项页：筛「想改进」，下面列体会'), JSON.stringify(await its()) === '["正手引拍早一点"]' && /引拍提前了，不赶/.test(await pg.evaluate(() => document.querySelector('.sz-ins').textContent)), await grow());
+    await tap('[data-a="szNewFor"]'); await pg.waitForTimeout(250);
+    T(tag('单项页「写一条笔记」：打开写一条，分项预选正手'), await pg.evaluate(() => (document.querySelector('.sz-sh .sz-sk .on') || {}).dataset?.zs === 'forehand'));
+    await enter('发球抛球稳了');
+    T(tag('预选的分项算手点过：提到发球也不改'), (await lines())[0] === '发球抛球稳了 小进步 · 正手', await lines());
+    await shut(); await pg.waitForTimeout(200); await tap('[data-a="szSkv"][data-k=""]');
+    T(tag('单项页返回成长：六项各一行'), await pg.evaluate(() => document.querySelectorAll('.sz-skr').length === 6));
+    // —— 回访卡（P1c，ADR 0025 D7）：写过 21–120 天的想改进，几件 → 轮着问（旧的在前），记下挂体会、跳过写 asked_on，问完卡里回一句再收起
+    const ago = n => new Date(Date.parse(today) - n * 864e5).toISOString().slice(0, 10), FX = (n, d, body, skill) => ({ id: id(n), game_id: null, played_on: ago(d), kind: 'play', fmt: 'single', venue_id: null, place: 'Albert Park', partners: [], opponents: [], score: null, coach: null, lesson_kind: null, fee: null, dur_h: null,
+      notes: [{ id: id(n + 1), pos: 1, kind: 'fix', skill, body, asked_on: null, insights: [] }] });
+    S.logs.push(FX(960, 30, '抛球偏后', 'serve'), FX(962, 60, '上网太慢', null), FX(964, 10, '太近的不问', null));
+    await pg.evaluate(() => nbqRefresh()); await pg.waitForTimeout(300); await openPage();
+    T(tag('回访：几件 → 先问旧的那条，「1 / 2」，占位按分项给例子'), await until(async () => /^checkN\|.*写下的想改进\s*1 \/ 2\s*上网太慢 这阵子有什么新体会/.test(await card()), 20) && await pg.evaluate(() => document.querySelectorAll('.sz-cd').length === 1), await card());
+    await tap('[data-a="szRvSave"]'); await pg.waitForTimeout(150);
+    T(tag('回访：没写字点记下 → 不发请求'), S.ins.length === 0);
+    await pg.evaluate(() => { const t = document.querySelector('.sz-cd .sz-rvt'); t.focus(); t.value = '先小碎步再上'; t.dispatchEvent(new Event('input', { bubbles: true })) });
+    await pg.evaluate(() => nbqRefresh()); await pg.waitForTimeout(300);
+    T(tag('回访：输入中后台重读不重画（字还在）'), await pg.evaluate(() => document.querySelector('.sz-cd .sz-rvt').value === '先小碎步再上'));
+    await tap('[data-a="szRvSave"]'); await until(() => S.ins.length === 1, 20);
+    T(tag('回访记下：POST /api/growth/insight {note_id, body} 带幂等键'), S.ins[0].note_id === id(963) && S.ins[0].body === '先小碎步再上' && /^[\w-]{16,64}$/.test(S.ins[0].idem || ''), S.ins[0]);
+    T(tag('回访：接着问第二条「2 / 2 抛球偏后」，占位是发球的例子'), await until(async () => /2 \/ 2\s*抛球偏后/.test(await card()), 20) && await pg.evaluate(() => /抛/.test(document.querySelector('.sz-cd .sz-rvt').placeholder)), await card());
+    await tap('[data-a="szRvLater"]'); await until(() => S.later.length === 1, 20);
+    T(tag('回访跳过：POST /api/growth/ask-later，问完卡里回一句再收起'), S.later[0].note_id === id(961) && /好，下次再问/.test(await card()) && await until(async () => (await card()) === '', 30), [S.later, await card()]);
+    await pg.evaluate(async () => { GROWTH = { ok: false, logs: [], assess: [], skips: [] }; await nbqRefresh() }); await pg.waitForTimeout(300); await openPage();
+    T(tag('清空内存 → 重读：问过的都不再出卡；体会挂在那条想改进下面'), (await card()) === '' && await pg.evaluate(() => GROWTH.logs.flatMap(l => l.notes).find(n => n.body === '上网太慢').insights[0].body === '先小碎步再上'), await card());
     // —— 退出登录：清掉
     await pg.evaluate(() => { sbaLogout(); render() }); await pg.waitForTimeout(400);
-    T(tag('退出登录：手帐数据清空、入口不在'), await pg.evaluate(W => GROWTH.logs.length === 0 && !GROWTH.ok && !SZ.open && SZ.yr === null && !SZ.nb.card && (W ? !document.querySelector('#tabs [data-tab="growth"]') : true), W));
+    T(tag('退出登录：手帐数据清空、入口不在'), await pg.evaluate(W => GROWTH.logs.length === 0 && !GROWTH.ok && !SZ.open && SZ.yr === null && !SZ.nb.card && SZ.tab === 'log' && !SZ.skv && (W ? !document.querySelector('#tabs [data-tab="growth"]') : true), W));
     T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close();
   }
   await b.close(); console.log(`growth: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

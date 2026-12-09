@@ -17,7 +17,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   const login = async (ph, name) => { await pg.fill('#ph', ph); await pg.locator('[data-a="sendCode"]').first().click(); await W(500); await pg.fill('#otp', '123456'); await W(400);
     await fillProfile(pg, name); await W(1000) };
   await pg.click('#tabbar [data-tab="side"]'); await W(300);
-  await E(() => { SBV.every = 1e9 }); await pg.waitForFunction(() => SBV.qi >= 1, null, { timeout: 4000, polling: 50 }).catch(() => {}); await W(300);   // 等第一条自动新动态冒出来（原来固定等 2.5 秒）   // 演示的自动新动态只冒第一条，之后不再冒，免得干扰数数
+  await E(() => { SBV.every = 1e9 }); await pg.waitForFunction(() => SBV.qi >= 1, null, { timeout: 4000, polling: 50 }).catch(e => { throw new Error('等第一条自动新动态超时（R003）' + '：' + e.message) }); await W(300);   // 等第一条自动新动态冒出来（原来固定等 2.5 秒）   // 演示的自动新动态只冒第一条，之后不再冒，免得干扰数数
 
   // ---- 没登录：第一次互动时登录，登录后接着做 ----
   // 信息流里的照片卡片双击点网球，同样要先登录（原来这条路径漏了登录检查）
