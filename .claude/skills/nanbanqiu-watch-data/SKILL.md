@@ -12,7 +12,7 @@ description: 做「一起看澳网 / 大满贯看球」的赛程、球场、球�
 
 ## 二、先找官方接口，再搜网页
 - 官网自己用的只读接口：`https://prod-scores-api.ausopen.com/year/{年}/period/{MD|Q}/day/{1..15}/schedule`。`MD`=正赛，`Q`=资格赛；返回 courts / events / players（含国籍、排名、照片）/ rounds / teams。发布前返回 `No Schedules`。
-- 同步脚本：`docs/design/ao2027/sync_matches.mjs <年> <输出目录>`（无数据时不覆盖已有文件）。**用上一年的官方数据当"结构对照"**：2026 Day N → 2027 Day N（轮次、双打/混双/青少年/轮椅首末日、各馆场次开始时间）。
+- 同步脚本：`docs/design/ao2027/sync_matches.mjs <年> <输出目录>`（抓 Q + MD；无数据或缺已入库日期时不覆盖；同一 `match_id` 改期会在两天出现，按场次去重——2026 为 949 条记录 / 921 场）。**用上一年的官方数据当"结构对照"**：2026 Day N → 2027 Day N（轮次、双打/混双/青少年/轮椅首末日、各馆场次开始时间）。
 - 官网页面静态 HTML 常读不到内容（JS 渲染）；先在页面源码里搜接口 URL。tennis.com.au 对本机爬取返回 403 → 只能用搜索摘要，降为 B。
 
 ## 三、本次已核实的事实（2027）
