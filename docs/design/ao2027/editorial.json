@@ -1,0 +1,25 @@
+{
+ "schema_version": "1.0.0",
+ "version": "0.1.0",
+ "changelog": [
+  {
+   "version": "0.1.0",
+   "date": "2026-12-10",
+   "change": "结构占位"
+  }
+ ],
+ "note": "南伴球编辑看点。不由同步脚本生成或覆盖；按官方 match_id 挂靠。每天只给 5–8 场焦点战写，≤20 字；其余留空，前端降级显示轮次与交手记录。",
+ "rules": {
+  "cn_team": "只认 ioc==CHN（所有者 2026-12-10 拍板，港台不算）；由 matches.json 的 cn_team 自动给出，不在此手填"
+ },
+ "notes": [
+  {
+   "match_id": "示例：MS121",
+   "date": "2027-01-17",
+   "text": "≤20字看点",
+   "author": "",
+   "created_at": ""
+  }
+ ],
+ "_example_only": true
+}

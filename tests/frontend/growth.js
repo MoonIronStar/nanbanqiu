@@ -129,7 +129,8 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     T(tag('DELETE /api/growth/:id → 重读后没了'), S.dels[0] === id(1) && !(await reread()).includes('Royal Park'), await ents());
     // —— 复核 b：教练课删掉中间一行要点，留下的按正文认回原 id（不按行号错位）
     const ls = S.logs.find(l => l.kind === 'lesson'); await openPage(); await tap(`.sz-ent[data-id="${ls.id}"]`); await pg.waitForTimeout(250);
-    await pg.evaluate(() => { document.getElementById('szPts').value = '先转肩' }); await tap('[data-a="szSave"]'); await until(() => S.posts.length === 5, 20);
+    T(tag('P2c 教练课详情：副行摘要 + 每条要点一行（带 ×）+ 场次信息折叠、字段仍在'), await pg.evaluate(() => !!document.querySelector('.sz-sh .sz-sub') && document.querySelectorAll('.sz-sh .sz-nt').length === 2 && !!document.querySelector('.sz-sh details.sz-dt:not([open]) #szCoach')));
+    await tap('.sz-sh [data-zdn="0"]'); T(tag('P2c 点 × 删掉第一条要点'), await pg.evaluate(() => document.querySelectorAll('.sz-sh .sz-nt').length === 1)); await tap('[data-a="szSave"]'); await until(() => S.posts.length === 5, 20);
     T(tag('教练课改要点：删第一行，留下的「先转肩」带它自己的 id'), JSON.stringify(S.posts[4].notes) === JSON.stringify([{ id: ls.notes[1].id, kind: 'idea', skill: null, body: '先转肩' }]), [S.posts[4].notes, ls.notes]);
     // —— 顶部卡 · 打完没写（ADR 0025 D7）：我参加、已结束、7 天内、没记、没先不写的最近一场；一次一张
     await until(() => pg.evaluate(() => !document.querySelector('.sz-sh')), 20);
@@ -244,6 +245,10 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     T(tag('年度回顾：关掉'), await pg.evaluate(() => !document.querySelector('.sz-yv')));
     await pg.evaluate(() => { SZ.yr = 2019; szPaint(1) });
     T(tag('足迹：某年空 →「2019 年还没有足迹」、没有回顾按钮'), /2019 年还没有足迹/.test((await foot()).txt) && !(await foot()).yv.length);
+    T(tag('足迹：某年空 → 套 V68 的 .sz-emp 版式，副句「看看全部。」'), await pg.evaluate(() => { const e = document.querySelector('.sz-ft .sz-emp'); return !!e && /看看全部/.test(e.innerText) }));
+    T(tag('成长 / 足迹：一条记录都没有 → 各是一块 .sz-emp（还没有笔记 / 还没有足迹）'), await pg.evaluate(() => { const L = GROWTH.logs, A = GROWTH.assess, t = SZ.tab, e = () => (document.querySelector('.sz-emp') || {}).innerText || '';
+      GROWTH.logs = []; GROWTH.assess = []; SZ.yr = null; SZ.tab = 'grow'; szPaint(1); const g = e(); SZ.tab = 'foot'; szPaint(1); const f = e();
+      GROWTH.logs = L; GROWTH.assess = A; SZ.tab = t; szPaint(1); return /还没有笔记/.test(g) && /还没有足迹/.test(f) }));
     await pg.evaluate(() => { SZ.yr = null; szPaint(1) });
     // —— 退出登录：清掉
     await pg.evaluate(() => { szBye('好。', '', 200); sbaLogout(); render() }); await pg.waitForTimeout(400);   // 卡里那句还没收起就退出：定时器不能报错（#1168）

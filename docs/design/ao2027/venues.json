@@ -1,0 +1,125 @@
+{
+ "status": "official_partial",
+ "venues": [
+  {
+   "venue_id": "melbourne-park",
+   "name": "Melbourne Park",
+   "name_cn": "墨尔本公园",
+   "city": "Melbourne",
+   "state": "VIC",
+   "country": "AU",
+   "tz": "Australia/Melbourne",
+   "geolocation": "-37.821522, 144.978859",
+   "geolocation_source": "官方接口 Rod Laver Arena 坐标（场馆中心近似）",
+   "todo": [
+    "街道地址、寄存、各站步行时间：官网 plan-your-arrival / accessibility 页无原文，留 null，待官网 FAQ 或 Visit 页补",
+    "地图/园区平面图：官方 AO Reserve 页，需确认可否引用"
+   ],
+   "address": null,
+   "address_source": "官网 plan-your-arrival / accessibility 页未列街道地址，留 null",
+   "entrances": [
+    {
+     "id": "birrarung-marr",
+     "name": "Birrarung Marr",
+     "name_cn": "Birrarung Marr 入口",
+     "best_for": [
+      "火车：Flinders Street Station、Town Hall Station"
+     ],
+     "open_dates": null,
+     "access": [
+      "General Admission",
+      "Accessible Entry Lane"
+     ],
+     "source_url": "https://ausopen.com/plan-your-arrival"
+    },
+    {
+     "id": "garden-square",
+     "name": "Garden Square",
+     "name_cn": "Garden Square 入口",
+     "best_for": [
+      "电车 70、70a",
+      "火车：Jolimont Station"
+     ],
+     "open_dates": null,
+     "access": [
+      "General Admission",
+      "AO Reserve",
+      "Accessible Entry Lane"
+     ],
+     "source_url": "https://ausopen.com/plan-your-arrival"
+    },
+    {
+     "id": "grand-slam-oval",
+     "name": "Grand Slam Oval",
+     "name_cn": "Grand Slam Oval 入口",
+     "best_for": [
+      "网约车/出租车/无障碍落客",
+      "渡轮/水上出租车",
+      "火车：Richmond Station（仅 10–16 日、25–31 日）"
+     ],
+     "open_dates": null,
+     "access": [
+      "General Admission",
+      "AO Reserve",
+      "Accessible Entry Lane"
+     ],
+     "source_url": "https://ausopen.com/plan-your-arrival"
+    },
+    {
+     "id": "richmond",
+     "name": "Richmond",
+     "name_cn": "Richmond 入口",
+     "best_for": [
+      "火车：Richmond Station"
+     ],
+     "open_dates": "2027-01-17 至 01-24，每天开放到下午 1 点",
+     "access": [
+      "General Admission"
+     ],
+     "note": "无专用无障碍入口通道，但可轮椅通行",
+     "source_url": "https://ausopen.com/plan-your-arrival"
+    }
+   ],
+   "entry_notes": [
+    {
+     "text": "John Cain Arena 夜场票持有人下午 4 点起可入园",
+     "source_url": "https://ausopen.com/plan-your-arrival"
+    },
+    {
+     "text": "除 Richmond 外所有入口都有专用无障碍入口，现场有工作人员协助",
+     "source_url": "https://ausopen.com/plan-your-arrival"
+    },
+    {
+     "text": "行前：把票存进手机钱包；留足路程与安检时间",
+     "source_url": "https://ausopen.com/plan-your-arrival"
+    }
+   ],
+   "security": {
+    "notice_pdf": "https://ausopen.com/sites/default/files/2026-01/ao-security-screening-notice.pdf",
+    "note": "此为 2026 年 1 月文件（2026 届）；2027 届清单以 plan-your-arrival 页「Full list of permitted items」为准，未核",
+    "source_url": "https://ausopen.com/plan-your-arrival"
+   },
+   "accessibility": {
+    "page": "https://ausopen.com/accessibility",
+    "ticketing_phone": "1300 446 925（Ticketmaster，周一至周五 9:00–17:00 AEST）",
+    "how": "Ticketmaster 网站选座页用「View only Accessible Tickets」开关或 Ticket type 筛选；也可提交 Accessibility Form",
+    "source_url": "https://ausopen.com/accessibility"
+   },
+   "storage": null,
+   "transport_detail": null
+  }
+ ],
+ "version": "0.2.0",
+ "changelog": [
+  {
+   "version": "0.1.0",
+   "date": "2026-12-10",
+   "change": "初版"
+  },
+  {
+   "version": "0.2.0",
+   "date": "2026-12-10",
+   "change": "进园口、夜场入园时间、安检须知、无障碍购票（来源 ausopen.com plan-your-arrival / accessibility）"
+  }
+ ]
+}
