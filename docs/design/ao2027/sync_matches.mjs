@@ -3,9 +3,13 @@
 import fs from 'node:fs';
 const [year = '2027', out = '.'] = process.argv.slice(2);
 const API = 'https://prod-scores-api.ausopen.com';
-const get = async (url) => { const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0' } }); return r.json(); };
-const DAYS = [...[1, 2, 3, 4].map((d) => ['Q', d]), ...Array.from({ length: 15 }, (_, i) => ['MD', i + 1])];
+const get = async (url) => { const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(30000) }); return r.json(); };
+// 资格赛 2026 是 4 天，2027 临时赛程是 01-11 至 01-16，多抓几天，没有的会返回 No Schedules
+const upTo = (period, n) => Array.from({ length: n }, (_, i) => [period, i + 1]);
+const DAYS = [...upTo('Q', 7), ...upTo('MD', 15)];
 const read = (f) => (fs.existsSync(`${out}/${f}`) ? JSON.parse(fs.readFileSync(`${out}/${f}`, 'utf8')) : {});
+const old = read('matches.json'), oldCourts = read('courts.json');
+if (old.year && String(old.year) !== year) { console.error(`${out}/matches.json 是 ${old.year} 年的，不用 ${year} 覆盖（对照往年请输出到空目录）`); process.exit(1); }
 // 静态事实（官方球场：仅这三座有可开合屋顶）；venue_id 用于前端关联球场字典
 const VENUE = { 'Rod Laver Arena': 'RLA', 'Margaret Court Arena': 'MCA', 'John Cain Arena': 'JCA', 'Kia Arena': 'KIA', '1573 Arena': '1573' };
 const ROOF = new Set(['RLA', 'MCA', 'JCA']);
@@ -40,19 +44,21 @@ for (const [period, d] of DAYS) {
 }
 const matches = [...byId.values()]; // 同一场改期时以靠后一天为准
 if (!matches.length) { console.log('没有比赛数据，不写文件'); process.exit(0); }
-const old = read('matches.json'), oldCourts = read('courts.json');
-// 接口偶尔缺一天：已入库的日期这次没抓到，就不覆盖
-const got = new Set(matches.map((m) => m.date));
-const lost = String(old.year) === year ? [...new Set((old.matches || []).map((m) => m.date))].filter((x) => !got.has(x)) : [];
+// 接口偶尔缺一天：某个已入库日期的场次这次一场都没抓到，就不覆盖（整天改期的场次仍在，不算缺）
+const lost = [...new Set((old.matches || []).map((m) => m.date))].filter((x) => !old.matches.some((m) => m.date === x && byId.has(m.match_id)));
 if (lost.length) { console.error(`缺少已入库日期 ${lost.join('、')}，不写文件`); process.exit(1); }
 // 沿用文件自带的 version / changelog，每次写入记一条
 const bump = (prev, change) => { const [a, b, c] = (prev.version || '0.0.0').split('.').map(Number); const version = `${a}.${b}.${c + 1}`;
   return { version, changelog: [...(prev.changelog || []), { version, date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Australia/Melbourne' }), change }] }; };
 const write = (f, data) => fs.writeFileSync(`${out}/${f}`, JSON.stringify(data, null, 1) + '\n');
-write('matches.json', { year, status: 'synced', source: `${API} (官方)`, fetched: new Date().toISOString(), count: matches.length, matches, ...bump(old, `同步 ${year} 官方场次 ${matches.length} 场`) });
-// 球场按 court_id 合并：手工维护的 access_type、坐标、capacity_unverified 保留
-const merged = new Map((oldCourts.courts || []).map((c) => [c.court_id, c]));
+const same = (x, y) => JSON.stringify(x) === JSON.stringify(y); // 没变化就不写，每天跑不堆版本号
+if (same(old.matches, matches)) console.log(`场次无变化（${matches.length} 场）`);
+else { write('matches.json', { year, status: 'synced', source: `${API} (官方)`, fetched: new Date().toISOString(), count: matches.length, matches, ...bump(old, `同步 ${year} 官方场次 ${matches.length} 场`) }); console.log(`写入 ${matches.length} 场`); }
+// 球场按 court_id 合并：手工维护的 access_type、坐标、capacity_unverified 保留；本年接口没返回的旧球场标 inferred
+const merged = new Map((oldCourts.courts || []).map((c) => [c.court_id, c.source ? c : { ...c, source: `${oldCourts.source}（${oldCourts.year_of_source} 年数据）`, confidence: 'inferred' }]));
 for (const [id, c] of courts) { const o = merged.get(id) || {}; merged.set(id, { ...o, ...c, geolocation: c.geolocation || o.geolocation, access_type: o.access_type ?? null }); }
+// 同一球场在多天出现，source 取本次最后一天；只比内容，避免出场安排变动引起无意义改写
+const bare = (list) => (list || []).map(({ source, ...c }) => c);
 const { year_of_source, status, version, changelog, courts: _, ...keep } = oldCourts;
-write('courts.json', { ...keep, year_of_source: year, source: `${API} (官方)`, courts: [...merged.values()], ...bump(oldCourts, `同步 ${year} 官方球场 ${courts.size} 个`) });
-console.log(`写入 ${matches.length} 场、${merged.size} 个球场（本次接口返回 ${courts.size} 个）`);
+if (year_of_source === year && same(bare(oldCourts.courts), bare([...merged.values()]))) console.log(`球场无变化（${merged.size} 个）`);
+else { write('courts.json', { ...keep, year_of_source: year, source: `${API} (官方)`, courts: [...merged.values()], ...bump(oldCourts, `同步 ${year} 官方球场 ${courts.size} 个`) }); console.log(`写入 ${merged.size} 个球场（本次接口返回 ${courts.size} 个）`); }
