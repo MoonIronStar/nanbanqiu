@@ -52,7 +52,7 @@ fs.mkdirSync(BASE, { recursive: true });
     await pg.goto('file://' + path.join(DIR, file)); await init(pg); return pg;
   };
   const SHELL = async pg => {   // 启动 300 毫秒后弹出位置询问：等它出来再关；换成固定账号
-    await pg.waitForFunction(() => document.querySelector('#sheet.show'), null, { polling: 50, timeout: 8000 }).catch(() => { });
+    await pg.waitForFunction(() => document.querySelector('#sheet.show'), null, { polling: 50, timeout: 8000 }).catch(() => { });   // 有意吞超时：位置询问没弹出也照常往下关
     await pg.evaluate(() => { LOC.asked = true; closeSheet(); setWho('jason', true) }); await pg.waitForFunction(() => !document.querySelector('#sheet.show'), null, { polling: 50 });
   };
   const SBREADY = pg => pg.waitForFunction(() => { const r = document.querySelector('#sbHost')?.shadowRoot; return r && r.querySelectorAll('[data-s="home"] .ln').length > 5 }, null, { polling: 50, timeout: 15000 });

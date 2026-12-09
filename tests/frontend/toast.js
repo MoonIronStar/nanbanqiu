@@ -15,6 +15,6 @@ for(const p of ['PWA','Web']){const W=p==='Web',ctx=await b.newContext({viewport
  T(p+' 重复触发只留一条（替换旧的）',R.two[1]&&R.two[2]==='第二条'&&R.two[0]==='status',R.two);
  T(p+' 错误用 role=alert，之后的普通消息回到 status',R.err[0]==='alert'&&R.back[0]==='status',[R.err,R.back]);
  T(p+' 页面里只有一份 toast 定义',R.defs===1,R.defs);
- await pg.until(()=>!document.querySelector('#toast').classList.contains('show'),4000).catch(()=>{});T(p+' 到时自己收起',!(await pg.evaluate(()=>document.querySelector('#toast').classList.contains('show'))));
+ const hid=await pg.until(()=>pg.evaluate(()=>!document.querySelector('#toast').classList.contains('show')),4000);T(p+' 到时自己收起',hid&&!(await pg.evaluate(()=>document.querySelector('#toast').classList.contains('show'))));
  T(p+' 没有页面报错',!errs.length,errs);await ctx.close()}
 console.log(bad?'FAIL toast':'PASS toast');await b.close();process.exit(bad?1:0)})();
