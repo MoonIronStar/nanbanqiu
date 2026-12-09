@@ -1,47 +1,51 @@
 {
  "year": "2027",
- "status": "partial_reported",
- "note": "热身周节目与 AO Live：来自媒体转述官方公布，非 ausopen.com 原文；球星对阵以后可能调整（来源注明 subject to change）",
+ "status": "partial_confirmed",
+ "note": "confidence=confirmed：官网 ausopen.com/whats-on 原文（2026-12-10 读取）；reported：仅媒体转述、官网页无原文，未升级。球星对阵 subject to change",
  "items": [
   {
    "id": "ow-0110",
    "date": "2027-01-10",
-   "title": "AO Kids Tennis Day 儿童网球日（RLA Spectacular 9:00/11:00，开放训练）",
-   "location": "Rod Laver Arena",
-   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
-   "confidence": "reported",
+   "title": "AO Kids Tennis Day 儿童网球日",
+   "location": "Melbourne Park",
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
    "time": null,
-   "note": "时间 9:00/11:00 来自 tennis.com.au 稿摘要；儿童票 A$10/成人 A$20 待 Ticketmaster 核"
+   "note": "官网原文 Sunday 10 January，全园活动；原稿的 RLA Spectacular 9:00/11:00 与票价官网页无原文，已删，待 Ticketmaster 核",
+   "fetched_at": "2026-12-10"
   },
   {
    "id": "ow-0111",
    "date": "2027-01-11",
-   "title": "资格赛开打 + 公开训练",
+   "title": "资格赛开打 + 球员公开训练（Rod Laver Arena）",
    "location": "Melbourne Park",
-   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
-   "confidence": "reported",
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
    "time": null,
-   "note": null
+   "note": "官网 Qualifying and Player Practice 卡片；官方临时赛程 PDF 资格赛 11–16 日",
+   "fetched_at": "2026-12-10"
   },
   {
    "id": "ow-0112a",
    "date": "2027-01-12",
-   "title": "慈善赛：阿尔卡拉斯 vs 鲁德",
+   "title": "慈善赛：阿尔卡拉斯 vs 鲁德（Charity Showdown）",
    "location": "Rod Laver Arena",
-   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
-   "confidence": "reported",
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
    "time": null,
-   "note": null
+   "note": "日期取自官网配图文件名（tue-12/wed-13/thur-14/fri_15），页面卡片本身未写日期",
+   "fetched_at": "2026-12-10"
   },
   {
    "id": "ow-0112b",
    "date": "2027-01-12",
-   "title": "慈善赛：兹维列夫 vs 谢尔顿",
+   "title": "慈善赛：兹维列夫 vs 谢尔顿（重温 2026 美网决赛）",
    "location": "Rod Laver Arena",
-   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
-   "confidence": "reported",
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
    "time": null,
-   "note": null
+   "note": "日期取自官网配图文件名（tue-12/wed-13/thur-14/fri_15），页面卡片本身未写日期",
+   "fetched_at": "2026-12-10"
   },
   {
    "id": "ow-0112c",
@@ -56,22 +60,24 @@
   {
    "id": "ow-0113a",
    "date": "2027-01-13",
-   "title": "慈善赛：莱巴金娜 vs 埃拉",
+   "title": "Showdown：莱巴金娜（世界第1）vs Alexandra Elala",
    "location": "Rod Laver Arena",
-   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
-   "confidence": "reported",
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
    "time": null,
-   "note": null
+   "note": "日期取自官网配图文件名（tue-12/wed-13/thur-14/fri_15），页面卡片本身未写日期",
+   "fetched_at": "2026-12-10"
   },
   {
    "id": "ow-0113b",
    "date": "2027-01-13",
-   "title": "AO 1 Point Slam 百万奖金一分制",
+   "title": "AO 1 Point Slam（Haier 冠名，业余选手对职业选手）",
    "location": "Rod Laver Arena",
-   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
-   "confidence": "reported",
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
    "time": null,
-   "note": "阿尔卡拉斯参加有出处；高芙/大坂直美参加此项未证实（只说本周有出场）；奖金币种待核"
+   "note": "日期取自官网配图文件名（tue-12/wed-13/thur-14/fri_15），页面卡片本身未写日期；奖金、明星参加名单官网未写，已从标题/备注删除",
+   "fetched_at": "2026-12-10"
   },
   {
    "id": "ow-0114a",
@@ -86,32 +92,35 @@
   {
    "id": "ow-0114b",
    "date": "2027-01-14",
-   "title": "慈善赛：阿尔卡拉斯 vs 德米纳尔",
+   "title": "慈善赛：德米纳尔 vs 阿尔卡拉斯",
    "location": "Rod Laver Arena",
-   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
-   "confidence": "reported",
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
    "time": null,
-   "note": null
+   "note": "日期取自官网配图文件名（tue-12/wed-13/thur-14/fri_15），页面卡片本身未写日期",
+   "fetched_at": "2026-12-10"
   },
   {
    "id": "ow-0114c",
    "date": "2027-01-14",
-   "title": "慈善赛：西西帕斯 vs 科博利",
+   "title": "慈善赛：西西帕斯 vs 科博利（世界第7）",
    "location": "Rod Laver Arena",
-   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
-   "confidence": "reported",
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
    "time": null,
-   "note": null
+   "note": "日期取自官网配图文件名（tue-12/wed-13/thur-14/fri_15），页面卡片本身未写日期；官网写在德米纳尔 vs 阿尔卡拉斯之前",
+   "fetched_at": "2026-12-10"
   },
   {
    "id": "ow-0115a",
    "date": "2027-01-15",
-   "title": "蒂亚福 vs 菲尔斯",
+   "title": "慈善赛 & Future Stars Showdown：菲尔斯（世界第6）vs 蒂亚福（世界第8）",
    "location": "Rod Laver Arena",
-   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
-   "confidence": "reported",
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
    "time": null,
-   "note": null
+   "note": "日期取自官网配图文件名（tue-12/wed-13/thur-14/fri_15），页面卡片本身未写日期",
+   "fetched_at": "2026-12-10"
   },
   {
    "id": "ow-0115b",
@@ -156,12 +165,13 @@
   {
    "id": "live-0115",
    "date": "2027-01-15",
-   "title": "AO Live TOPCOURT：Girls Don't Sync、Lady Shaka 等",
+   "title": "AO LIVE TOPCOURT：Girls Don't Sync、Lady Shaka、Soul Wun、2LUBLY",
    "location": "TOPCOURT",
-   "time": "17:30–23:00",
-   "source_url": "https://themusic.com.au/news/benny-benassi-fedde-le-grand-rupaul-lead-ao-live-2027-line-up/SIH2Wl1cX14/17-11-26",
-   "confidence": "reported",
-   "note": null
+   "time": null,
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
+   "note": "官网原文 Friday 15 January；原稿 17:30–23:00 官网页无原文，待 AO LIVE 页核",
+   "fetched_at": "2026-12-10"
   },
   {
    "id": "live-0129",
@@ -171,17 +181,84 @@
    "time": null,
    "source_url": "https://themusic.com.au/news/benny-benassi-fedde-le-grand-rupaul-lead-ao-live-2027-line-up/SIH2Wl1cX14/17-11-26",
    "confidence": "reported",
-   "note": null
+   "note": "媒体称 29 日 Pride Day；官网合并卡片票链接为 jan31，日期待核"
   },
   {
    "id": "live-0131",
    "date": "2027-01-31",
-   "title": "AO Live John Cain Arena：Benny Benassi、Fedde Le Grand 等",
-   "location": "John Cain Arena",
-   "time": "14:00–19:00",
-   "source_url": "https://themusic.com.au/news/benny-benassi-fedde-le-grand-rupaul-lead-ao-live-2027-line-up/SIH2Wl1cX14/17-11-26",
-   "confidence": "reported",
-   "note": null
+   "title": "AO LIVE：John Cain Arena Benny Benassi 等；TOPCOURT RuPaul（官网合并卡）",
+   "location": "John Cain Arena / TOPCOURT",
+   "time": null,
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
+   "note": "官网合并卡片 Find Tickets 链接 dateInc=jan31，未写具体日期；原稿 14:00–19:00 与 RuPaul 在 29 日（Pride Day）为媒体转述，二者日期有出入，待核",
+   "fetched_at": "2026-12-10"
+  },
+  {
+   "id": "ow-0111k",
+   "date": "2027-01-11",
+   "title": "Kids Go Free Day 儿童免费日（AO Ballpark：live shows、游戏、滑水道）",
+   "location": "Melbourne Park",
+   "time": null,
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
+   "note": "官网原文 Monday 11 January",
+   "fetched_at": "2026-12-10"
+  },
+  {
+   "id": "ev-0120",
+   "date": "2027-01-20",
+   "title": "Evonne Goolagong Cawley Day（原住民艺术、音乐、美食、语言与故事）",
+   "location": "Melbourne Park",
+   "time": null,
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
+   "note": "官网原文 Wednesday 20 January",
+   "fetched_at": "2026-12-10"
+  },
+  {
+   "id": "ev-0121",
+   "date": "2027-01-21",
+   "title": "Swisse Hot Shots Day（AO Ballpark 迷你场地、儿童活动）",
+   "location": "Melbourne Park",
+   "time": null,
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
+   "note": "官网原文 Thursday 21 January",
+   "fetched_at": "2026-12-10"
+  },
+  {
+   "id": "ev-0125",
+   "date": "2027-01-25",
+   "title": "All Abilities Day（与 Bupa 合作，展示残障人士的网球）",
+   "location": "Melbourne Park",
+   "time": null,
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
+   "note": "官网原文 Monday 25 January",
+   "fetched_at": "2026-12-10"
+  },
+  {
+   "id": "ev-0129",
+   "date": "2027-01-29",
+   "title": "Pride Day",
+   "location": "Melbourne Park",
+   "time": null,
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
+   "note": "官网原文 Friday 29 January",
+   "fetched_at": "2026-12-10"
+  },
+  {
+   "id": "live-0117",
+   "date": "2027-01-17",
+   "title": "AO LIVE（Ground Pass 含）：TOPCOURT、Grand Slam Oval、Garden Square 音乐",
+   "location": "Melbourne Park",
+   "time": null,
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
+   "note": "官网票链接日期 17–24 日；具体节目未公布",
+   "fetched_at": "2026-12-10"
   }
  ],
  "item_fields": [
@@ -196,7 +273,7 @@
   "confidence(confirmed/inferred)",
   "fetched_at"
  ],
- "version": "0.2.0",
+ "version": "0.3.0",
  "changelog": [
   {
    "version": "0.1.0",
@@ -207,6 +284,11 @@
    "version": "0.2.0",
    "date": "2026-12-10",
    "change": "录入热身周节目与 AO Live（reported），时间字段多数为空"
+  },
+  {
+   "version": "0.3.0",
+   "date": "2026-12-10",
+   "change": "逐条核 ausopen.com/whats-on：对阵/活动升级 confirmed 并纠正标题，新增 6 条官方活动日；官网无原文的保持 reported"
   }
  ]
 }
