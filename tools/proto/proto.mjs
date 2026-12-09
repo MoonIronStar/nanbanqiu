@@ -4,7 +4,7 @@
 //     不给清单：用同系列默认 docs/prototypes/{系列}/场景.mjs（页名 {系列}_v{号}_{版本名}.html；diff 同理）
 //   node tools/proto/proto.mjs diff 场景.mjs 旧.html 新.html [--only=…]           两页同步走同一串状态，逐元素比计算样式与位置；0 处不同为过
 //   node tools/proto/proto.mjs diff 场景.mjs 原型.html https://预览站/… [--only=…] 原型 vs 正式页：只比清单 compare 点名的元素，known 里的算已知项（#1116 第 8 条）
-//   node tools/proto/proto.mjs shoot 出图目录 --proto=原型.html [--w=1280] [--tabs=log,grow,foot] [--empty] [--review]   手帐：正式页（本地拼好的 南伴球_Web.html，灌 tests/fixtures/growth_demo_v68.json 的假数据）与原型同状态各截 F_* / P_*.jpg 并拼图；--empty 空数据，--review 年度回顾逐帧（#992 P2e-3 沉淀）
+//   node tools/proto/proto.mjs shoot 出图目录 --proto=原型.html [--w=1280] [--tabs=log,grow,foot] [--empty] [--review] [--detail]   手帐：正式页（本地拼好的 南伴球_Web.html，灌 tests/fixtures/growth_demo_v68.json 的假数据）与原型同状态各截 F_* / P_*.jpg 并拼图；--empty 空数据，--review 年度回顾逐帧（#992 P2e-3 沉淀）
 //   node tools/proto/proto.mjs montage 出图.jpg a.jpg b.jpg …                       一排最多 5 张拼一张（读图前 sips -Z 1100 缩）
 // 浏览器：~/.cache/nbq-tests 里的 playwright + 系统 Chrome（PROTO_CHANNEL= 留空改用自带 Chromium）。退出码：有问题 1。
 import { createRequire } from 'node:module';
@@ -157,6 +157,13 @@ async function shoot() {
   for (const t of tabs) {
     await f.click(`[data-a=szTab][data-t=${t}]`); await g.click(`#seg [data-tab=${t === 'foot' ? 'trail' : t}]`); await W(450);
     await snap(g, `P_${t}`); await snap(f, `F_${t}`);
+  }
+  if ('detail' in opt) {   // 详情弹层：第 1 / 第 2 条记录（对应教练课 / 约球）各截一张；正式页是 .sz-sh，原型是 #sheet
+    for (let i = 0; i < 2; i++) {
+      await f.evaluate(i => document.querySelectorAll('[data-a=szOpen]')[i].click(), i); await g.evaluate(i => document.querySelectorAll('.ent')[i].click(), i); await W(700);
+      await snap(g, `P_detail${i + 1}`); await snap(f, `F_detail${i + 1}`);
+      await f.keyboard.press('Escape'); await g.keyboard.press('Escape'); await f.evaluate(() => { const e = document.querySelector('.sz-sh,.sz-ov'); e && e.remove() }); await g.evaluate(() => { const e = document.querySelector('#sheet .x,#sheet [data-close]'); e && e.click() }); await W(500);
+    }
   }
   if ('review' in opt) {
     await f.click('[data-a=szYv]'); await g.click('[data-rv]'); await W(700);

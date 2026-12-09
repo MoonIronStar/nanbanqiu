@@ -1,21 +1,24 @@
-// 同步澳网官方比分接口 → matches.json / courts.json。用法：node sync_matches.mjs <年份> <输出目录>
+// 同步澳网官方比分接口（资格赛 Q + 正赛 MD）→ matches.json / courts.json。用法：node sync_matches.mjs <年份> <输出目录>
 // 来源：ausopen.com 官网自己用的 prod-scores-api（只读、公开）；2027 未发布时返回 No Schedules，脚本不覆盖已有文件。
 import fs from 'node:fs';
 const [year = '2027', out = '.'] = process.argv.slice(2);
 const API = 'https://prod-scores-api.ausopen.com';
-const get = async (d) => { const r = await fetch(`${API}/year/${year}/period/MD/day/${d}/schedule`, { headers: { 'user-agent': 'Mozilla/5.0' } }); return r.json(); };
+const get = async (url) => { const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0' } }); return r.json(); };
+const DAYS = [...[1, 2, 3, 4].map((d) => ['Q', d]), ...Array.from({ length: 15 }, (_, i) => ['MD', i + 1])];
+const read = (f) => (fs.existsSync(`${out}/${f}`) ? JSON.parse(fs.readFileSync(`${out}/${f}`, 'utf8')) : {});
 // 静态事实（官方球场：仅这三座有可开合屋顶）；venue_id 用于前端关联球场字典
 const VENUE = { 'Rod Laver Arena': 'RLA', 'Margaret Court Arena': 'MCA', 'John Cain Arena': 'JCA', 'Kia Arena': 'KIA', '1573 Arena': '1573' };
 const ROOF = new Set(['RLA', 'MCA', 'JCA']);
 const venueId = (name) => VENUE[name] || 'OUTER';
 // 「中国军团」只认 CHN（所有者 2026-12-10 拍板，港台不算）
 const CN_TEAM = new Set(['CHN']);
-const courts = new Map(), matches = [];
+const courts = new Map(), byId = new Map();
 let events = new Map(), rounds = new Map(), teams = new Map(), players = new Map();
-for (let d = 1; d <= 15; d++) {
-  const j = await get(d);
-  if (!j.schedule) { console.log(`day ${d}: 无日程（${j.heading || '空'}）`); continue; }
-  for (const c of j.courts || []) courts.set(c.uuid, { court_id: c.uuid, venue_id: venueId(c.name), name: c.name, ticketek_code: c.ticketek_code, geolocation: c.geolocation, has_roof: ROOF.has(venueId(c.name)), access_type: null });
+for (const [period, d] of DAYS) {
+  const source = `${API}/year/${year}/period/${period}/day/${d}/schedule`;
+  const j = await get(source);
+  if (!j.schedule) { console.log(`${period} day ${d}: 无日程（${j.heading || '空'}）`); continue; }
+  for (const c of j.courts || []) courts.set(c.uuid, { court_id: c.uuid, venue_id: venueId(c.name), name: c.name, ticketek_code: c.ticketek_code, geolocation: c.geolocation, has_roof: ROOF.has(venueId(c.name)), access_type: null, source, confidence: 'confirmed' });
   for (const e of j.events || []) events.set(e.uuid, e.name);
   for (const r of j.rounds || []) rounds.set(r.uuid, r.name);
   for (const t of j.teams || []) teams.set(t.uuid, t);
@@ -26,7 +29,7 @@ for (let d = 1; d <= 15; d++) {
       players: (tm.players || []).map((u) => { const p = players.get(u); return { name: p?.full_name || u, ioc: p?.nationality?.iso_code || null }; }), score: (t.score || []).map((x) => x.game), winner: t.status === 'Winner' }; };
     const rule = a.restricted_start_time ? 'not_before' : prev ? 'followed_by' : 'fixed_start';
     const sides = (a.teams || []).map(side);
-    matches.push({ match_id: a.match_id, date: `${yy}-${mm}-${dd}`, court_id: c.court_id, venue_id: venueId(courts.get(c.court_id)?.name), session: s.name, session_start: s.session_start_time,
+    byId.set(a.match_id, { match_id: a.match_id, source, confidence: 'confirmed', period, date: `${yy}-${mm}-${dd}`, court_id: c.court_id, venue_id: venueId(courts.get(c.court_id)?.name), session: s.name, session_start: s.session_start_time,
       session_start_iso: s.session_start_time_timestamp ? new Date(s.session_start_time_timestamp * 1000).toLocaleString('sv-SE', { timeZone: 'Australia/Melbourne' }).replace(' ', 'T') + '+11:00' : null,
       scheduling_rule: rule, not_before: a.restricted_start_time || null, follows_match_id: rule === 'followed_by' ? prev : null,
       cn_team: sides.some((x) => x.players.some((p) => CN_TEAM.has(p.ioc))),
@@ -35,7 +38,21 @@ for (let d = 1; d <= 15; d++) {
     prev = a.match_id;
   } }
 }
+const matches = [...byId.values()]; // 同一场改期时以靠后一天为准
 if (!matches.length) { console.log('没有比赛数据，不写文件'); process.exit(0); }
-fs.writeFileSync(`${out}/matches.json`, JSON.stringify({ year, source: `${API} (官方)`, fetched: new Date().toISOString(), count: matches.length, matches }, null, 1));
-fs.writeFileSync(`${out}/courts.json`, JSON.stringify({ year, source: `${API} (官方)`, courts: [...courts.values()] }, null, 1));
-console.log(`写入 ${matches.length} 场、${courts.size} 个球场`);
+const old = read('matches.json'), oldCourts = read('courts.json');
+// 接口偶尔缺一天：已入库的日期这次没抓到，就不覆盖
+const got = new Set(matches.map((m) => m.date));
+const lost = String(old.year) === year ? [...new Set((old.matches || []).map((m) => m.date))].filter((x) => !got.has(x)) : [];
+if (lost.length) { console.error(`缺少已入库日期 ${lost.join('、')}，不写文件`); process.exit(1); }
+// 沿用文件自带的 version / changelog，每次写入记一条
+const bump = (prev, change) => { const [a, b, c] = (prev.version || '0.0.0').split('.').map(Number); const version = `${a}.${b}.${c + 1}`;
+  return { version, changelog: [...(prev.changelog || []), { version, date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Australia/Melbourne' }), change }] }; };
+const write = (f, data) => fs.writeFileSync(`${out}/${f}`, JSON.stringify(data, null, 1) + '\n');
+write('matches.json', { year, status: 'synced', source: `${API} (官方)`, fetched: new Date().toISOString(), count: matches.length, matches, ...bump(old, `同步 ${year} 官方场次 ${matches.length} 场`) });
+// 球场按 court_id 合并：手工维护的 access_type、坐标、capacity_unverified 保留
+const merged = new Map((oldCourts.courts || []).map((c) => [c.court_id, c]));
+for (const [id, c] of courts) { const o = merged.get(id) || {}; merged.set(id, { ...o, ...c, geolocation: c.geolocation || o.geolocation, access_type: o.access_type ?? null }); }
+const { year_of_source, status, version, changelog, courts: _, ...keep } = oldCourts;
+write('courts.json', { ...keep, year_of_source: year, source: `${API} (官方)`, courts: [...merged.values()], ...bump(oldCourts, `同步 ${year} 官方球场 ${courts.size} 个`) });
+console.log(`写入 ${matches.length} 场、${merged.size} 个球场（本次接口返回 ${courts.size} 个）`);
