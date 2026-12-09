@@ -66,7 +66,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-rc]');if(!
   const key=gid+'|'+me,a=AFTER[key]=AFTER[key]||{};
   if(k==='more'||k==='ok'||k==='less'){if(nbqOn()){nbqRecapPref(gid,uid,k).then(()=>rcRedraw(gid));return}setOpin(me,uid,k,gid);rcRedraw(gid);return}
   if(k==='feel'){if(nbqOn()){if(a.feel!==b.dataset.v)nbqRecapFeel(gid,b.dataset.v).then(()=>rcRedraw(gid));return}a.feel=a.feel===b.dataset.v?null:b.dataset.v;rcRedraw(gid);return}
-  if(k==='done'){if(nbqOn()){nbqRecapDone(gid).then(ok=>{if(!ok)return;UF_CLOSE();toast('已保存，只有你知道');UF_RENDER()});return}a.closed=true;a.at=Date.now();UF_CLOSE();toast('已保存，只有你知道');UF_RENDER();return}},true);
+  // 「好了」之后：手帐开关开、这场还没记时同卡翻到第二步（rcStep2 在 0507，ADR 0025 D10）；否则照旧关卡
+  if(k==='done'){const fin=()=>{if(typeof rcStep2==='function'&&rcStep2(gid))return;UF_CLOSE();toast('已保存，只有你知道');UF_RENDER()};
+    if(nbqOn()){nbqRecapDone(gid).then(ok=>{if(ok)fin()});return}a.closed=true;a.at=Date.now();fin();return}},true);
 
 // ---------- 球局详情里的入口（结束后 7 天内） ----------
 function rcEntryHTML(c){if(!ME)return'';const g=GAMES.find(x=>x.id===c.id);if(!rcEligible(g,ME.id))return'';const a=AFTER[c.id+'|'+ME.id]||{};
