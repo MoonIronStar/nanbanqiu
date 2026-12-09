@@ -64,6 +64,7 @@
 .sz-as button{height:34px;border:1px solid var(--line);border-radius:8px;font-size:13px;color:var(--mut)}.sz-as button.on{background:var(--g);color:var(--card);border-color:var(--g)}.sz-asl{margin:12px 0 0;font-size:13px;color:var(--mut)}
 .sz-ckn{display:flex;justify-content:space-between}.sz-rvt{display:block;width:100%;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);resize:none;outline:none}
 /* 足迹（P1d）：球友时间线、球场条形、一些日子、年度回顾按钮 */
+.sz-ft{padding-bottom:12px}
 .sz-fr,.sz-pl{display:grid;grid-template-columns:64px 1fr 28px;align-items:center;gap:10px;padding:7px 0}.sz-fr b,.sz-pl b{font-weight:500;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sz-fr em,.sz-pl em{font-style:normal;font-size:12px;color:var(--mut);text-align:right}
 .sz-fd{position:relative;height:10px;border-bottom:1px solid var(--line)}.sz-fd i{position:absolute;top:2px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:var(--g);opacity:.75}
