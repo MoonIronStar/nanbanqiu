@@ -617,6 +617,7 @@ function nbqOpenFromPush(force,w){if(!ME||(!force&&(NBQ_PUSH_DONE||!NBQ_PUSH_N))
   if(!force)w=NBQ_PUSH_W;
   if(NBQ_PUSH_T&&!NBQ_PUSH_T_DONE){NBQ_PUSH_T_DONE=true;NBQ_PUSH_DONE=true;nbqOpenThreadFromPush(NBQ_PUSH_T,w);return}   // 新消息的推送：去会话，不去通知页
   NBQ_PUSH_DONE=true;
-  if(typeof go==='function'&&typeof UI!=='undefined'&&typeof NR_PLAT!=='undefined'&&NR_PLAT==='mobile'){const open=()=>{nbqPushShut();UI.msgTab='ntf';go('notif')};if(w&&lateBusy(w))lateChip('新通知在这儿',()=>{sbaDropLayers();open()});else open()}}
+  if(typeof go==='function'&&typeof UI!=='undefined'&&typeof NR_PLAT!=='undefined'&&NR_PLAT==='mobile'){const open=()=>{nbqPushShut();UI.msgTab='ntf';go('notif')};if(w&&(lateBusy(w)||(w.tab&&UI.tab!==w.tab&&UI.tab!=='notif')))lateChip('新通知在这儿',()=>{sbaDropLayers();open()});else open()}}
 // 页面已经开着时点推送：Service Worker 不再让页面整个重新加载（会闪过入口页、发现页），而是发一条消息过来，这里读新通知再切到通知页
-if(NBQ_NET&&'serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(!e.data||e.data.type!=='nbq_open_notif')return;if(e.data.kind==='chat'&&e.data.thread_id){nbqOpenThreadFromPush(e.data.thread_id);return}const w=nbqPushLate();nbqPullNotifs().then(()=>nbqOpenFromPush(true,w))});
+//   w.tab：lateBusy 不把回首页算离开，页签单独比；冷启动那条不记（anBoot 会自己切页）
+if(NBQ_NET&&'serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(!e.data||e.data.type!=='nbq_open_notif')return;if(e.data.kind==='chat'&&e.data.thread_id){nbqOpenThreadFromPush(e.data.thread_id);return}const w=nbqPushLate();w.tab=UI.tab;nbqPullNotifs().then(()=>nbqOpenFromPush(true,w))});

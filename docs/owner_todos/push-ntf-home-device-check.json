@@ -1,0 +1,1 @@
+{"seq": 77, "id": "push-ntf-home-device-check", "title": "真机看通知类推送修复（预览站 https://fix-1021-push-ntf-home.nanbanqiu-preview.pages.dev ，手机装到主屏并开通知）：停在「我的」，让另一账号申请加入你的球局，点系统通知后马上切回首页 → 应停在首页、出现「新通知在这儿」；不操作则照旧进通知页；做完在对话里说一声，AI 记回执", "blocks": "通知推送切回首页修复 PR 合并"}
