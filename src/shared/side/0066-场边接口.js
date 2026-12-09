@@ -2,13 +2,13 @@
  * 真实模式 = 宿主页面有 NBQ_NET（正式 / 测试库）；演示（本地文件、测试）仍走 seed，PR-D 删。
  * 接口字段进前台只经这里（skill §六）：页面代码不直接读接口字段。读接口规格 tests/spec/api_spec.md §14.1。 */
 const sbReal=()=>typeof nbqOn==='function'&&nbqOn();
-// 一期开关（#369 PR-D / #393）：照片默认开（留作紧急关：页面先设 window.NBQ_SB_PHOTOS_ON=false）；二期入口（稍后公开、发起新话题）默认关，设 true 才显示
+// 一期开关（#369 PR-D / #393）：照片默认开（留作紧急关：页面先设 window.NBQ_SB_PHOTOS_ON=false）；发起新话题 12-09 起默认开（后台 off_sb_newtopic 可远程关）；稍后公开仍默认关，设 true 才显示
 const sbFlag=(k,d)=>{try{const v=typeof window!=='undefined'?window[k]:undefined;const l=v===undefined?d:!!v;return typeof nbqFF==='function'?nbqFF(k,l):l}catch(e){return d}};
 // 照片发布开关（#393 P4）：11-22 所有者确认真机复测通过、NBQ_PHOTO_KEY 已配，默认开；紧急关：页面先设 window.NBQ_SB_PHOTO_POST=false（停传另有后台 photos_paused）
 const SB_PHOTO_POST=()=>sbFlag('NBQ_SB_PHOTO_POST',true);
 // 停传照片（#492 第5项）：读 /api/switches 的 photos_paused===true 才算停；读不到一律当没停（不误藏入口）
 const sbPhotosPaused=async f=>{try{const r=await f('/api/switches',{method:'GET',cache:'no-store'});if(!r||!r.ok)return false;const d=await r.json();return !!(d&&d.switches&&d.switches.photos_paused===true)}catch(_){return false}};
-const SB_PHOTOS_ON=()=>sbFlag('NBQ_SB_PHOTOS_ON',true),SB_LATER_ON=()=>sbFlag('NBQ_SB_LATER_ON',false),SB_NEWTOPIC_ON=()=>sbFlag('NBQ_SB_NEWTOPIC_ON',false);
+const SB_PHOTOS_ON=()=>sbFlag('NBQ_SB_PHOTOS_ON',true),SB_LATER_ON=()=>sbFlag('NBQ_SB_LATER_ON',false),SB_NEWTOPIC_ON=()=>sbFlag('NBQ_SB_NEWTOPIC_ON',true);
 // 11-19 发布页减负（所有者定）：话题的「开头」三行、照片色调（原片 / 暖阳 / 胶片 / 清晨）先关，往后再决定开不开；设 true 才显示
 const SB_FILLS_ON=()=>sbFlag('NBQ_SB_FILLS_ON',false),SB_TONES_ON=()=>sbFlag('NBQ_SB_TONES_ON',false);
 const SB_CFG_KEY='nbq_sb_cfg',SB_FEED_KEY='nbq_sb_feed',SB_POLL_MS=30000;
