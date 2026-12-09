@@ -1,0 +1,266 @@
+{
+ "event": "Australian Open 2027",
+ "event_cn": "2027 澳大利亚网球公开赛",
+ "venue": "Melbourne Park",
+ "tz": "Australia/Melbourne",
+ "utc_offset": "+11:00",
+ "start": "2027-01-10",
+ "end": "2027-01-31",
+ "main_draw_start": "2027-01-17",
+ "sources": {
+  "confirmed": [
+   "https://ausopen.com/schedule",
+   "https://ausopen.com/tickets"
+  ],
+  "fetched": "2026-12-10"
+ },
+ "notes": [
+  "start 以官网首页 10 日为准；官网票务页另一版本写 11 日，待确认",
+  "round_status=inferred 为往年惯例推算，非官方；决赛日 30/31 同",
+  "sessions 为空：官方 Match Schedule 未发布，签表约 01-14 前后、出场顺序前一天公布，届时用官方来源补"
+ ],
+ "days": [
+  {
+   "date": "2027-01-10",
+   "weekday": "日",
+   "phase": "opening_week",
+   "phase_cn": "热身周/资格赛",
+   "phase_status": "confirmed",
+   "round_cn": null,
+   "round_status": null,
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-11",
+   "weekday": "一",
+   "phase": "opening_week",
+   "phase_cn": "热身周/资格赛",
+   "phase_status": "confirmed",
+   "round_cn": null,
+   "round_status": null,
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-12",
+   "weekday": "二",
+   "phase": "opening_week",
+   "phase_cn": "热身周/资格赛",
+   "phase_status": "confirmed",
+   "round_cn": null,
+   "round_status": null,
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-13",
+   "weekday": "三",
+   "phase": "opening_week",
+   "phase_cn": "热身周/资格赛",
+   "phase_status": "confirmed",
+   "round_cn": null,
+   "round_status": null,
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-14",
+   "weekday": "四",
+   "phase": "opening_week",
+   "phase_cn": "热身周/资格赛",
+   "phase_status": "confirmed",
+   "round_cn": null,
+   "round_status": null,
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-15",
+   "weekday": "五",
+   "phase": "opening_week",
+   "phase_cn": "热身周/资格赛",
+   "phase_status": "confirmed",
+   "round_cn": null,
+   "round_status": null,
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-16",
+   "weekday": "六",
+   "phase": "opening_week",
+   "phase_cn": "热身周/资格赛",
+   "phase_status": "confirmed",
+   "round_cn": null,
+   "round_status": null,
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-17",
+   "weekday": "日",
+   "phase": "main",
+   "phase_cn": "正赛",
+   "phase_status": "confirmed",
+   "round_cn": "R1 第一轮",
+   "round_status": "inferred",
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-18",
+   "weekday": "一",
+   "phase": "main",
+   "phase_cn": "正赛",
+   "phase_status": "confirmed",
+   "round_cn": "R1 第一轮",
+   "round_status": "inferred",
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-19",
+   "weekday": "二",
+   "phase": "main",
+   "phase_cn": "正赛",
+   "phase_status": "confirmed",
+   "round_cn": "R1 第一轮",
+   "round_status": "inferred",
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-20",
+   "weekday": "三",
+   "phase": "main",
+   "phase_cn": "正赛",
+   "phase_status": "confirmed",
+   "round_cn": "R2 第二轮",
+   "round_status": "inferred",
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-21",
+   "weekday": "四",
+   "phase": "main",
+   "phase_cn": "正赛",
+   "phase_status": "confirmed",
+   "round_cn": "R2 第二轮",
+   "round_status": "inferred",
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-22",
+   "weekday": "五",
+   "phase": "main",
+   "phase_cn": "正赛",
+   "phase_status": "confirmed",
+   "round_cn": "R3 第三轮",
+   "round_status": "inferred",
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-23",
+   "weekday": "六",
+   "phase": "main",
+   "phase_cn": "正赛",
+   "phase_status": "confirmed",
+   "round_cn": "R3 第三轮",
+   "round_status": "inferred",
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-24",
+   "weekday": "日",
+   "phase": "main",
+   "phase_cn": "正赛",
+   "phase_status": "confirmed",
+   "round_cn": "R4 第四轮",
+   "round_status": "inferred",
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-25",
+   "weekday": "一",
+   "phase": "main",
+   "phase_cn": "正赛",
+   "phase_status": "confirmed",
+   "round_cn": "R4 第四轮",
+   "round_status": "inferred",
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-26",
+   "weekday": "二",
+   "phase": "main",
+   "phase_cn": "正赛",
+   "phase_status": "confirmed",
+   "round_cn": "QF 八强",
+   "round_status": "inferred",
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-27",
+   "weekday": "三",
+   "phase": "main",
+   "phase_cn": "正赛",
+   "phase_status": "confirmed",
+   "round_cn": "QF 八强",
+   "round_status": "inferred",
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-28",
+   "weekday": "四",
+   "phase": "main",
+   "phase_cn": "正赛",
+   "phase_status": "confirmed",
+   "round_cn": "SF 女单半决赛",
+   "round_status": "inferred",
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-29",
+   "weekday": "五",
+   "phase": "main",
+   "phase_cn": "正赛",
+   "phase_status": "confirmed",
+   "round_cn": "SF 男单半决赛",
+   "round_status": "inferred",
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-30",
+   "weekday": "六",
+   "phase": "main",
+   "phase_cn": "正赛",
+   "phase_status": "confirmed",
+   "round_cn": "F 女单决赛",
+   "round_status": "inferred",
+   "sessions": [],
+   "sessions_status": "pending_official"
+  },
+  {
+   "date": "2027-01-31",
+   "weekday": "日",
+   "phase": "main",
+   "phase_cn": "正赛",
+   "phase_status": "confirmed",
+   "round_cn": "F 男单决赛",
+   "round_status": "inferred",
+   "sessions": [],
+   "sessions_status": "pending_official"
+  }
+ ]
+}
