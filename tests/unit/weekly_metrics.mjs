@@ -1,5 +1,5 @@
 // tools/weekly_metrics.mjs：每周研发指标的计算与告警（11-07）。
-import { compute, render, ledger, fetchAnnots, WIP_LIMIT, isMergeMain, drillDays, DRILL_MAX_DAYS } from '../../tools/weekly_metrics.mjs';
+import { compute, render, ledger, fetchAnnots, WIP_LIMIT, isMergeMain, drillDays, DRILL_MAX_DAYS, flagDue } from '../../tools/weekly_metrics.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x ? ' ' + JSON.stringify(x) : '')) };
 const now = '2026-11-08T00:00:00Z', at = (h, m = 0) => new Date(Date.parse(now) - h * 3600e3 + m * 60e3).toISOString();
 const run = (o) => ({ path: '.github/workflows/tests.yml', event: 'push', head_branch: 'main', head_sha: 'a', status: 'completed', conclusion: 'success', created_at: at(10), run_started_at: at(10), updated_at: at(10, 10), ...o });
@@ -71,4 +71,11 @@ T('没有问题时写「无」', render(compute({ runs: [], pulls: [], now })).i
   const rs = [run({ id: 8, created_at: at(2) }), run({ id: 9, created_at: at(1) }), run({ id: 7, conclusion: 'cancelled' })];
   const got = await fetchAnnots('o/r', 't', rs, now, 7, get);
   T('取注解：只取 test (…) 任务；失败的运行跳过；取消的不取', got.annots.length === 1 && got.annotRuns === 1 && got.annots[0].run_id === 8 && calls.filter(u => /check-runs/.test(u)).length === 1, [got, calls]); }
+{ // 开关到期（#1166 第 6 条）
+  const FM = { NBQ_A_ON: { owner: 'u1', review_by: '2026-12-01', remove_when: '开满 4 周' }, NBQ_B_ON: { owner: 'u2', review_by: '2026-12-15', remove_when: '拍板' }, NBQ_C_ON: { owner: 'u3', review_by: '2026-12-17', remove_when: 'x' }, NBQ_D_ON: { owner: 'u4', review_by: 'bad', remove_when: 'x' } };
+  const d = flagDue(FM, '2026-12-09T22:00:00Z');
+  T('开关到期：过期 + 7 天内列出、过期排前、8 天后和坏日期不列', d.map(x => x.k + ':' + x.left).join() === 'NBQ_A_ON:-8,NBQ_B_ON:6', d);
+  const md3 = render(compute({ runs: [], pulls: [], now: '2026-12-09T22:00:00Z', flagMeta: FM }));
+  T('周报提醒写负责人、天数、删除条件', /开关复查：NBQ_A_ON（@u1，已过 8 天；删除条件：开满 4 周）/.test(md3) && /NBQ_B_ON（@u2，6 天后到期/.test(md3) && !/NBQ_C_ON/.test(md3), md3.slice(0, 900));
+  T('没传 flagMeta → 不提醒', !/开关复查/.test(render(compute({ runs: [], pulls: [], now: '2026-12-09T22:00:00Z' })))); }
 console.log(`\nweekly_metrics: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

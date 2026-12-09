@@ -39,6 +39,7 @@ jobs:
             tools/weekly_metrics.mjs
             tools/lib/repo.mjs
             docs/演练记录.md
+            tests/spec/release_contract.json
           sparse-checkout-cone-mode: false
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: node tools/weekly_metrics.mjs --days=${{ inputs.days || 7 }}

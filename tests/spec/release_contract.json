@@ -1,5 +1,5 @@
 {
- "说明": "发布安全网登记表（棘轮，tests/unit/release_safety.mjs 读）。flags=正式站默认值（true 开 / false 关；改它必须有所有者决定并写进 PR）；switches=后台止血开关；process_switches=流程闸门开关（只给 pr_merge / pre-push / handoff_check 读，前台不读、不是功能开关，ADR 0016 修订 2）；storage_protected=登录 / 交接相关，改名或格式不兼容会让全员掉登录；storage_known=其余已登记存储键；api_routes=前台接口清单，只增不减（ADR 0013）。重新生成：NBQ_SNAPSHOT=1 node tests/unit/release_safety.mjs",
+ "说明": "发布安全网登记表（棘轮，tests/unit/release_safety.mjs 读）。flags=正式站默认值（true 开 / false 关；改它必须有所有者决定并写进 PR）；flag_meta=每个开关的负责人（GitHub 账号）、复查日 review_by、删除条件 remove_when（#1166 第 6 条：开关是债，新开关同时登记；到期 / 过期由周报和 handoff_check --brief 提醒，复查后改日期或删开关）；switches=后台止血开关；process_switches=流程闸门开关（只给 pr_merge / pre-push / handoff_check 读，前台不读、不是功能开关，ADR 0016 修订 2）；storage_protected=登录 / 交接相关，改名或格式不兼容会让全员掉登录；storage_known=其余已登记存储键；api_routes=前台接口清单，只增不减（ADR 0013）。重新生成：NBQ_SNAPSHOT=1 node tests/unit/release_safety.mjs",
  "flags": {
   "NBQ_A2HS2_ON": true, "NBQ_A2HS_POLICY_ON": true, "NBQ_INTRO_ON": true,
   "NBQ_FLOW_LOGIN_ON": false,
@@ -19,6 +19,29 @@
   "NBQ_PRIVWX_ON": false,
   "NBQ_GROWTH_ON": false,
   "NBQ_LOGINSAFE_ON": true
+ },
+ "flag_meta": {
+  "NBQ_A2HS2_ON": { "owner": "MDD1102", "review_by": "2026-12-27", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
+  "NBQ_A2HS_POLICY_ON": { "owner": "SMG562", "review_by": "2027-01-08", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
+  "NBQ_INTRO_ON": { "owner": "MDD1102", "review_by": "2026-12-23", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
+  "NBQ_FLOW_LOGIN_ON": { "owner": "SMG562", "review_by": "2027-01-08", "remove_when": "所有者拍板：上线（改默认开，转上一条）或砍掉功能连同开关" },
+  "NBQ_FLOW_PROFILE_ON": { "owner": "SMG562", "review_by": "2027-01-08", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
+  "NBQ_RACKETS_ON": { "owner": "SMG562", "review_by": "2026-12-19", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
+  "NBQ_RK_TOP_ON": { "owner": "SMG562", "review_by": "2027-01-08", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
+  "NBQ_PEND_ON": { "owner": "SMG562", "review_by": "2027-01-13", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）（ADR 0024）" },
+  "NBQ_UTR_ON": { "owner": "SMG562", "review_by": "2026-12-31", "remove_when": "所有者拍板：上线（改默认开，转上一条）或砍掉功能连同开关" },
+  "NBQ_COMMUNITY_ON": { "owner": "MDD1102", "review_by": "2026-12-31", "remove_when": "所有者拍板：上线（改默认开，转上一条）或砍掉功能连同开关" },
+  "NBQ_BUDDIES_ON": { "owner": "SMG562", "review_by": "2026-12-31", "remove_when": "所有者拍板：上线（改默认开，转上一条）或砍掉功能连同开关" },
+  "NBQ_CITYTZ_ON": { "owner": "MDD1102", "review_by": "2027-01-15", "remove_when": "所有者拍板：上线（改默认开，转上一条）或砍掉功能连同开关（悉尼开城前定）" },
+  "NBQ_SB_PHOTOS_ON": { "owner": "MDD1102", "review_by": "2026-12-31", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
+  "NBQ_SB_PHOTO_POST": { "owner": "MDD1102", "review_by": "2026-12-31", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
+  "NBQ_SB_LATER_ON": { "owner": "MDD1102", "review_by": "2026-12-31", "remove_when": "所有者拍板：上线（改默认开，转上一条）或砍掉功能连同开关" },
+  "NBQ_SB_NEWTOPIC_ON": { "owner": "MDD1102", "review_by": "2026-12-31", "remove_when": "所有者拍板：上线（改默认开，转上一条）或砍掉功能连同开关" },
+  "NBQ_SB_FILLS_ON": { "owner": "MDD1102", "review_by": "2026-12-31", "remove_when": "所有者拍板：上线（改默认开，转上一条）或砍掉功能连同开关" },
+  "NBQ_SB_TONES_ON": { "owner": "MDD1102", "review_by": "2026-12-31", "remove_when": "所有者拍板：上线（改默认开，转上一条）或砍掉功能连同开关" },
+  "NBQ_PRIVWX_ON": { "owner": "SMG562", "review_by": "2026-12-31", "remove_when": "所有者拍板：上线（改默认开，转上一条）或砍掉功能连同开关" },
+  "NBQ_GROWTH_ON": { "owner": "MDD1102", "review_by": "2027-01-31", "remove_when": "手帐 P1 各步上线（#992）后，正式站开满 4 周 → 删开关" },
+  "NBQ_LOGINSAFE_ON": { "owner": "SMG562", "review_by": "2027-01-08", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" }
  },
  "switches": [
   "register_paused",
