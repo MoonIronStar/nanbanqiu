@@ -2,16 +2,22 @@
  * 足迹 = 球友时间线（grFriends：一人一行、一场一点，最多 8 人，跟年份走）· 球场条形（grPlaces）· 一些日子（grMoments：默认 6 条 + 再往前看）
  *   · 年度回顾按钮（这一年 / 「全部」时每个有记录的年份一个）。全部前台派生，不写接口。
  * 年度回顾：全屏、一屏一帧、上下滑；帧由规则层 grYearReview 给（没数据的帧不出）；一期不出「做成小海报」。 */
-const szYmd=(s,y)=>(s.slice(0,4)!==String(y)?s.slice(0,4)+' 年 ':'')+grMd(s);
-function szFoot(ls){const y=szToday().slice(0,4);
+const SZ_ARW='<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+function szFoot(ls){
   if(!ls.length)return `<div class="sz-ft"><div class="sz-empty"><b>${SZ.yr==='all'?'':SZ.yr+' 年'}还没有足迹</b><p>和谁打过、去过哪儿、哪些日子，记下后都在这里。</p></div></div>`;
-  const ds=ls.map(l=>grDayN(l.played_on)),yr=SZ.yr!=='all',a=yr?grDayN(SZ.yr+'-01-01'):Math.min(...ds),z=yr?grDayN(SZ.yr+'-12-31'):Math.max(...ds),x=s=>z>a?((grDayN(s)-a)/(z-a)*100).toFixed(1):50;
-  const fr=grFriends(ls).map(([n,d])=>`<div class="sz-fr"><b>${esc(n)}</b><span class="sz-fd">${d.map(s=>`<i style="left:${x(s)}%"></i>`).join('')}</span><em>${d.length}</em></div>`).join('');
-  const P=grPlaces(ls),pm=P.length?P[0][1]:1,pl=P.slice(0,6).map(([n,c])=>`<div class="sz-pl"><b>${esc(n)}</b><span><i style="width:${Math.max(4,c/pm*100).toFixed(0)}%"></i></span><em>${c}</em></div>`).join('');
+  const ds=ls.map(l=>grDayN(l.played_on)),yr=SZ.yr!=='all',td=szToday(),Y=+td.slice(0,4),a=yr?grDayN(SZ.yr+'-01-01'):Math.min(...ds),z=yr?grDayN(SZ.yr+'-12-31'):grDayN(td),x=s=>z>a?((grDayN(s)-a)/(z-a)*100).toFixed(1):50;
+  // 月轴（V68 friends()）：一年 → 1月 / 4月 / 7月 / 10月 / 12月，格线在 4·7·10 月初；全部 → 起始年月 / 各年 1 月 / 今天，格线在各年 1 月 1 日
+  let gl=[],ax=[];
+  if(yr){gl=['04','07','10'].map(m=>`${SZ.yr}-${m}-01`);ax=['<em class="l" style="left:0">1月</em>',...gl.map(d=>`<em style="left:${x(d)}%">${+d.slice(5,7)}月</em>`),'<em class="r" style="left:100%">12月</em>']}
+  else{const first=ls.map(l=>l.played_on.slice(0,10)).sort()[0],ys=[];for(let v=+first.slice(0,4)+1;v<=Y;v++)ys.push(v);
+    gl=ys.map(v=>v+'-01-01');ax=[`<em class="l" style="left:0">${first.slice(0,4)}.${+first.slice(5,7)}</em>`,...ys.filter(v=>x(v+'-01-01')>12&&x(v+'-01-01')<88).map(v=>`<em style="left:${x(v+'-01-01')}%">${v}</em>`),'<em class="r" style="left:100%">今天</em>']}
+  const g=gl.map(d=>`<u style="left:${x(d)}%"></u>`).join('');
+  const F=grFriends(ls),fr=F.length?`<div class="sz-frs">${F.map(([n,d])=>`<div class="sz-fr"><b>${esc(n)}</b><span class="sz-fd">${g}${d.map(s=>`<i style="left:${x(s)}%"></i>`).join('')}</span><em>${d.length}</em></div>`).join('')}</div><div class="sz-frax"><span></span><div>${ax.join('')}</div><span></span></div>`:'<p class="sz-hint">都是一个人练。</p>';
+  const P=grPlaces(ls),pm=P.length?P[0][1]:1,pl=P.map(([n,c])=>`<div class="sz-pl"><div class="sz-pt"><b>${esc(n)}</b><span>${c}</span></div><div class="sz-pbar"><i style="width:${(c/pm*100).toFixed(1)}%"></i></div></div>`).join('');
   const M=grMoments(GROWTH.logs).filter(m=>!yr||m.d.startsWith(String(SZ.yr))),k=SZ.mn||6;
-  const ys=(yr?[SZ.yr]:grYears(GROWTH.logs)).map(v=>`<button class="sz-yb" data-a="szYv" data-y="${v}">${v} 年度回顾 <span>›</span></button>`).join('');
-  return `<div class="sz-ft">${fr?`<div class="sz-lab"><b>球友</b></div>${fr}`:''}${pl?`<div class="sz-lab"><b>球场</b></div>${pl}`:''}
-    ${M.length?`<div class="sz-lab"><b>一些日子</b></div><ul class="sz-mm">${M.slice(0,k).map(m=>`<li><time>${szYmd(m.d,y)}</time><span>${esc(m.t)}</span></li>`).join('')}</ul>${M.length>k?'<button class="sz-older" data-a="szMm">再往前看</button>':''}`:''}${ys}</div>`}
+  const ys=(yr?[SZ.yr]:grYears(GROWTH.logs)).map((v,i)=>`<button class="sz-yb" data-a="szYv" data-y="${v}" style="margin-top:${i?12:56}px">${v} 年度回顾${SZ_ARW}</button>`).join('');
+  return `<div class="sz-ft"><div class="sz-lab first"><b>球友</b></div>${fr}${pl?`<div class="sz-lab"><b>球场</b></div>${pl}`:''}
+    <div class="sz-lab"><b>一些日子</b></div>${M.length?`<ul class="sz-mm">${M.slice(0,k).map(m=>`<li><small>${m.d.slice(0,10).replace(/-/g,'.')}</small><div><b>${esc(m.t)}</b></div></li>`).join('')}</ul>${M.length>k?'<button class="sz-older" data-a="szMm">再往前看</button>':''}`:'<p class="sz-hint">还没有。</p>'}${ys}</div>`}
 // 一帧的内容（规则层的 k → 画面）；数字都来自 grYearReview
 const GR_WK='日一二三四五六';
 function szYvFrame(f,yr){const P=(h,b)=>`<section class="sz-yf" data-k="${f.k}">${h}${b||''}</section>`,big=(v,u)=>`<p class="sz-yn"><b>${v}</b>${u}</p>`;
