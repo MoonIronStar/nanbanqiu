@@ -46,6 +46,10 @@ await p2.click('#meBody .me2-row:has-text("球拍")');await p2.settle(400);
 T('开关开：已有球拍时点「球拍」行 → 列出球拍，还能添加下一把',await p2.evaluate(()=>{const s=document.querySelector('#sheet.show');return !!s&&/Blade/.test(s.innerText)&&!!s.querySelector('.rk-add')}));
 await p2.click('#sheet .rk-add');await p2.settle(400);
 T('开关开：点「添加球拍」进选品牌',await p2.evaluate(()=>!!document.querySelector('#sheet.show .rk-pk')));
+await p2.evaluate(()=>{try{closeSheet()}catch(_){}go('me');BUDDY={ok:true,list:[],incoming:[],outgoing:[]};window.__bd=bdAll;bdAll=()=>[];bdListOpen()});await p2.settle(400);
+const be=await p2.evaluate(()=>document.querySelector('#sheet .bd-h small')?.textContent);
+T('开关开：还没球友时名单说明这里会放什么，不只写「0 位」',be==='一起打过球、当面扫过码的人，会出现在这里',be);
+await p2.evaluate(()=>{bdAll=window.__bd;closeSheet()});await p2.settle(300);
 T('开关开：没有页面报错',e2.length===0,e2);await c2.close()}
 T('没有页面报错',errs.length===0,errs);
 await ctx.close();console.log(bad?'FAIL':'PASS pwa_me');await b.close()})();
