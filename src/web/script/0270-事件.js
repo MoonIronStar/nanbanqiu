@@ -47,6 +47,8 @@ document.addEventListener('click',e=>{
     case'commOpen':openCommunity();break;
     case'community':openCommunity();break;
     case'settings':openSettings();break;
+    case'me2Rk':openModal(`<div class="m-b">${rkSectionHTML('web')}</div>`,'sm');break;   // 「我的」页球拍行：已有球拍时先看全部（最多 3 把）
+    case'mePartners':openModal(`<div class="m-b">${partnersHTML()||'<div class="rk-off">还没有常一起打的人，多约几场就有了。</div>'}</div>`,'sm');break;
     case'safety':openSafety();break;
     case'contact':openContact();break;
     case'myCard':$('#umenu').classList.remove('show');need(()=>openCard(ME.id),'登录后查看你的球员卡');break;
