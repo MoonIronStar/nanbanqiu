@@ -1,5 +1,5 @@
 // PR 描述核对（11-04）：改了前台 / 接口 / 库的 PR，描述里必须有「入口清单」（这份用户可改数据的全部修改入口 × 是否写服务器 × 读回在哪 × 测试），
-//   否则 CI 变红；合并时（--merge）还要求真机两项「刷新后还在」「换设备登录还在」已勾（较大风险的 PR）。
+//   否则 CI 变红；较大风险的 PR 还要有真机两项「刷新后还在」「换设备登录还在」这两行，合并时（--merge）要求已勾。
 // 用法：node tools/pr_body_check.mjs <PR号> [--merge]　　或被测试 import：checkBody(body, files, {merge})
 import { execFileSync } from 'child_process'; import { fileURLToPath } from 'url'; import { realpathSync } from 'fs';
 import { REPO } from './lib/repo.mjs';
@@ -53,10 +53,11 @@ export function checkBody(body, files, { merge = false, created = '', md = null 
   // 11-26（#799 复盘）：只改素材 / 文档（marketing/、docs/、.md、图片）的 PR 没有可勾的运行风险，不要求勾风险类别；代码 / 工具 / 工作流 / 库照旧
   const assetOnly = (files || []).length > 0 && (files || []).every(f => /^(marketing\/|docs\/|\.claude\/skills\/)|\.(md|svg|webp|png|jpe?g)$/.test(f));
   if (!assetOnly && !ticked(b, '(较大风险|小修小补)')) bad.push('风险类别没勾（较大风险 / 小修小补）');
+  // 12-11（#1251 删掉模板「合并前」段，到合并当口才拦下）：两行在开 PR / 转 Ready 时就要在（不要求已勾）；勾没勾仍只在合并时查
+  if (ticked(b, '较大风险') && !(has(b, '刷新后还在') && has(b, '换设备'))) bad.push('较大风险的 PR 描述里缺真机项两行，照抄补上（现在可以不勾，合并前再勾）：`- [ ] 真机：刷新后还在`、`- [ ] 真机：换设备 / 换浏览器登录同一账号还在`');
   if (merge) {
     if (ticked(b, '较大风险') && has(b, '刷新后还在') && !ticked(b, '刷新后还在')) bad.push('真机项「刷新后还在」没勾');
     if (ticked(b, '较大风险') && has(b, '换设备') && !ticked(b, '换设备')) bad.push('真机项「换设备 / 换浏览器登录同一账号还在」没勾');
-    if (ticked(b, '较大风险') && !has(b, '刷新后还在')) bad.push('较大风险的 PR 描述里缺真机项「刷新后还在」「换设备登录还在」（见 PR 模板）');
     if (front && has(b, '前台改动：真机') && !ticked(b, '前台改动：真机')) bad.push('「前台改动：真机在预览站看过画面」没勾');
   }
   return bad;
