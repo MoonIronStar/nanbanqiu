@@ -340,7 +340,7 @@ function App(el,init){
   // 留给自己
   const drawAlbum=()=>{const mineA=S.A.filter(x=>!S.gone.has(String(x.id))),y0=nbqYMD(Date.now()).y,md=t=>{const d=nbqYMD(t);return `${d.m}.${d.d}`};
     $('.album').innerHTML=`<div class="cnav"><button class="ib" data-aback>${ic('back')}</button><button class="bkh" data-gohome>场边</button></div>
-      <div class="scroll" style="padding-top:0"><div class="ah"><h3>我发布的场边</h3><p>你发的每一条都在这里。</p></div>
+      <div class="scroll" style="padding-top:0"><div class="ah"><h3>我发布的场边</h3><p>${!mineA.length&&(!S.real||S.mineRead)&&typeof NBQ_ME2_ON!=='undefined'&&NBQ_ME2_ON?'你发过的场边，会收在这里':'你发的每一条都在这里。'}</p></div>
       ${nbqByMonth(mineA).map(({y,m,items})=>`<div class="mon">${y===y0?['','一','二','三','四','五','六','七','八','九','十','十一','十二'][m]+'月':y+'年'+m+'月'}</div><div class="ag">${items.map(x=>x.pic?`<div class="at" data-pic="${x.id}">${PIC(x.pic,'hero',x.tone,{sz:ALSZ,lazy:true})}<em>${md(x.t)}${x.priv?' · 仅自己':''}</em></div>`:`<div class="at tx3"><p>${esc(x.x)}</p><em>${md(x.t)}${x.priv?' · 仅自己':''}</em></div>`).join('')}</div>`).join('')}${pgHTML('mine')}</div>`;pgWatch()};
   let undoT;
   // 真实模式没有「撤回」按钮：加 .solo，左右留白对称。这里别用块注释：上面的 accept="image/*" 会让静态守卫把中间整段当注释
@@ -747,7 +747,7 @@ function App(el,init){
   // 我发过的（#369 PR-C）：相册读 /api/sideline/mine，含已过 24 小时、被隐藏、还没公开的；进相册时读一次
   const loadMine=async()=>{const net=rlNet();if(!net||!rlMe())return;const all=[],prof={};let before=null;
     for(let i=0;i<4;i++){const r=await net.get('/api/sideline/mine',before?{before}:{});if(!r.ok||!rlNet())return;all.push(...(r.data.posts||[]));Object.assign(prof,r.data.profiles||{});rlTopics(r.data,r.data.posts);before=r.data.next;if(!before)break}
-    S.cur.mine=before||null;
+    S.cur.mine=before||null;S.mineRead=true;
     const c=rlCtx(prof);
     S.A=all.filter(p=>!S.gone.has(String(p.id))).map(p=>{const x=sbFromPost(p,c);x.mine=true;x.album=1;x.priv=p.public===false;if(p.status==='hidden')x.hid=1;return x});
     if(S.album)drawAlbum()};
