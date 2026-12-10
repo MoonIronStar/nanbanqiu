@@ -1,0 +1,1 @@
+{"id":"growth-open-migration","title":"批准正式库执行 20261211_growth_open.sql（手帐首次打开带入，#1254；先独立复核通过、测试库已跑；同意后会话代跑 staging-migrate target=production ref=feat/growth-open-backfill，之后 db-parity ✅ 再合 PR；不是纯新增迁移，合并不会自动执行到正式库）","blocks":"手帐一期第 2 批 PR 合并","verify":{"kind":"migration","file":"20261211_growth_open.sql"},"who":"owner"}
