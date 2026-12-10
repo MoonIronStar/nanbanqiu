@@ -1,0 +1,1 @@
+{"id":"me2-default-on","title":"决定「我的」页新版开关 NBQ_ME2_ON 是否默认打开","blocks":"新版「我的」页上线与 P4 清理（ADR 0027 §6）","who":"owner","needs":["me2-del-settings-device-check"]}

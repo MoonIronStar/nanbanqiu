@@ -96,6 +96,10 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     await tap('[data-a="szNew"]'); await pg.waitForTimeout(250);
     T(tag('写一条：默认打球；形式带上次的双打；场地带上次的'), await pg.evaluate(() => document.querySelector('[data-zt="play"]').classList.contains('on') && document.querySelector('[data-zg="fmt"] .on').dataset.zc === 'double' && document.getElementById('szPlace').value === 'Royal Park'));
     T(tag('书写区输入框 16px（iOS 不放大）'), W || await pg.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.sz-sh .sz-ci')).fontSize) >= 16));
+    // #1223 第 1 步：笔记框回车是另起一条，键帽不能写「完成」；占位文字不带「名字」
+    T(tag('#1223 笔记框键帽是回车（enterkeyhint=enter），不是「完成」'), await pg.evaluate(() => document.querySelector('.sz-sh .sz-ci').getAttribute('enterkeyhint') === 'enter'));
+    const ph = await pg.evaluate(() => { const d = document.createElement('div'); d.innerHTML = szMetaRows('play', {}) + szMetaRows('lesson', {}); return ['szPartner', 'szOpp', 'szCoach'].map(i => d.querySelector('#' + i).placeholder) });
+    T(tag('#1223 搭档 / 对手 / 教练的占位不带「名字」，仍说明怎么填'), ph.every(x => x && !x.includes('名字')) && /\//.test(ph[0]) && /\//.test(ph[1]), ph);
     await enter('正手引拍早一点', true);
     T(tag('组字中回车：不成条，字还在'), (await lines()).length === 0 && await pg.evaluate(() => document.querySelector('.sz-sh .sz-ci').value === '正手引拍早一点'));
     await pg.waitForTimeout(450); await enter('正手引拍早一点'); await tap('.sz-sh [data-zk="idea"]'); await enter('击球点在身前');
@@ -195,6 +199,8 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     T(tag('先不写：POST /api/growth/skip，卡里回一句'), S.skipPosts[0].game_id === id(901) && /好，这场先放着/.test(await card()), await card());
     T(tag('先不写：收起后换下一场（取消的、9 天前的不出）'), await until(async () => (await card()).startsWith('pending|') && await pg.evaluate(g => SZ.pg && SZ.pg.id === g, id(902)), 30), await card());
     T(tag('卡里「记下」没写字是灰的（idle），写了字变绿（V68 .fb1.idle）'), await pg.evaluate(() => { const b = document.querySelector('.sz-cd [data-a="szPenSave"]'), ta = document.querySelector('.sz-cd .sz-ci'), a = b.classList.contains('idle'); ta.value = '先写一点'; ta.dispatchEvent(new Event('input', { bubbles: true })); const c = b.classList.contains('idle'); ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); return a && !c && b.classList.contains('idle') }));
+    const fc = await pg.evaluate(() => { const ta = document.querySelector('.sz-cd .sz-ci'); ta.blur(); const a = getComputedStyle(ta).borderBottomColor; ta.focus(); const s = getComputedStyle(ta), r = { o: s.outlineStyle, a, b: s.borderBottomColor }; ta.blur(); return r });
+    T(tag('#1223 卡里笔记框聚焦：没有浏览器默认描边，下划线变色'), fc.o === 'none' && fc.a !== fc.b, fc);
     await pg.evaluate(() => { const ta = document.querySelector('.sz-cd .sz-ci'); ta.focus(); ta.value = '正手稳了'; ta.dispatchEvent(new Event('input', { bubbles: true })) });
     await pg.evaluate(() => document.activeElement.blur()); await tap('[data-a="szTab"][data-t="grow"]'); await tap('[data-a="szTab"][data-t="log"]'); await pg.waitForTimeout(200);
     T(tag('PR-3 顶部卡没回车的字：切页签再切回、后台重读后还在，「记下」仍是绿的'), await pg.evaluate(async () => { await nbqRefresh(); render(); const t = document.querySelector('.sz-cd .sz-ci'); return !!t && t.value === '正手稳了' && !document.querySelector('.sz-cd [data-a="szPenSave"]').classList.contains('idle') }));
@@ -217,6 +223,8 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const ent2 = (t, ime) => pg.evaluate(([t, ime]) => { const ta = document.querySelector('.rc2 .sz-ci'); ta.focus(); ta.value = t; ta.dispatchEvent(new Event('input', { bubbles: true })); ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: !!ime, keyCode: ime ? 229 : 13 })) }, [t, ime]);
     await ent2('网前', true); const ime2 = await pg.evaluate(() => document.querySelectorAll('.rc2 .sz-nl').length); await ent2('网前站远一点');
     T(tag('D10 第二步书写区：组字中回车不成条，回车成一条（沿用 D9）'), ime2 === 0 && await pg.evaluate(() => document.querySelectorAll('.rc2 .sz-nl').length === 1), ime2);
+    const o2 = await pg.evaluate(() => { const ta = document.querySelector('.rc2 .sz-ci'); ta.focus(); return getComputedStyle(ta).outlineStyle });
+    T(tag('#1223 赛后第二步笔记框聚焦：没有浏览器默认描边'), o2 === 'none', o2);
     const np = S.posts.length; await tap('.rc2 [data-z2="save"]'); await until(() => S.posts.length > np, 20); const p7 = S.posts[np];
     T(tag('D10 第二步记下：POST 自动带入 game_id、日期、双打、球场、球友；卡里只回「✓ 已记入网球手帐」再收起'), p7.game_id === id(906) && p7.fmt === 'double' && p7.place === 'Test Tennis Club' && JSON.stringify(p7.opponents) === '["Ken"]' && /^\d{4}-\d\d-\d\d$/.test(p7.played_on) && p7.notes.length === 1 && p7.notes[0].body === '网前站远一点'
       && await until(async () => /^rc2\|✓ ?已记入网球手帐$/.test(await layer()), 10) && await until(async () => (await layer()) === '', 20), [p7, await layer()]);

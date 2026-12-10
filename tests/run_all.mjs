@@ -13,6 +13,7 @@
  *   --changed[=<ref>]     按改动的文件挑相关测试（规则在 tests/lib/select.mjs）：不带 ref = 没提交的改动 + 新文件；带 ref = 和它的差别（如 origin/main）。隐含 --quick（不含回归和全部时间点）；没有对应规则的文件会列出来
  *   --shard=i/n           把这一档平均分成 n 份、只跑第 i 份（CI 用：n 台机器并行；11-11）。按 tests/spec/test_weights.json 的用时做确定性的均衡分配（没登记的按默认用时），
  *                         同样的参数、同样的测试清单 → 每台机器算出同样的分法；所有份合起来 = 不分片的全部，互不重复（tests/unit/shard 守着）
+ *                         本机还会把改过的浏览器测试再跑 2 次，并对改动前的 src 跑 1 次（tests/lib/rerun.mjs；NBQ_RERUN=0 可关）
  *   --failed              只重跑「失败过、之后还没通过」的项（名单 tests/reports/failed.json，每次跑完自动更新）；和 --changed 一起用 = 两者的并集
  * 环境变量：
  *   NBQ_FAILED_FILE  失败名单的位置（默认 tests/reports/failed.json；单元测试用）
@@ -31,6 +32,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { selectByChanged, matches, updateFailed, missingFrom, touchedNames, regressionHits } from './lib/select.mjs';
 import { writeStamp, stampable } from './lib/stamp.mjs';
+import { rerunChanged } from './lib/rerun.mjs';
 import { pgReady, splitNoDb } from './lib/nodb.mjs';
 // 11-10（环境假设第二次）：CI 两个工作流都设了 TZ=Australia/Melbourne，本地 / 云端会话却用机器时区（常是 UTC），
 //   同一个测试本地红、CI 绿（real_invite 在 Node 里造的 09:00 变 20:00，被误判成「本来就坏」）。本地也固定成和 CI 一样；NBQ_TZ 可改。
@@ -57,7 +59,7 @@ const TIMES_FULL = ['2026-10-14T07:50:00+11:00', '2026-10-14T15:10:00+11:00', '2
 const TIMES = QUICK ? ['2026-10-14T15:10:00+11:00'] : TIMES_FULL;
 
 // ---------- 判定规则 ----------
-const NOISE = /agent-proxy|connect_rejected|For details: curl|^\s*-\s+[a-z0-9.-]+:443|oldest \d+ not shown|^\s*$/;
+const NOISE = /agent-proxy|connect_rejected|For details: curl|^\s*-\s+[a-z0-9.-]+:443|oldest \d+ not shown|^\[slow-action\]|^\s*$/;
 const COMMON_FORBID = [/^FAIL\b/m, /\b(TypeError|ReferenceError|SyntaxError|RangeError)\b/, /Cannot read propert/, /^\[ ['"`]/m, /errors \[ ['"]/, /Error: page\.|Timeout \d+ms exceeded/];
 const T = [];
 const add = (suite, id, cmd, o = {}) => { if (T.some(t => t.id === id)) throw new Error(`测试名重复：${id}（合并 main 后同一项被注册了两次？删掉多的那行）`); return T.push({ suite, id, cmd, timeout: o.timeout || 300, pass: o.pass || [], forbid: o.forbid ?? COMMON_FORBID, snapshot: !!o.snapshot, env: o.env || {}, needsExit0: o.needsExit0 ?? true, cwd: o.cwd, db: !!o.db, solo: !!o.solo, slow: !!o.slow }) };
@@ -136,6 +138,8 @@ add('pg', 'pg/api_idem', ['node', path.join(HERE, 'pg/api_idem.mjs')], { pass: [
 add('pg', 'pg/api_handoff', ['node', path.join(HERE, 'pg/api_handoff.mjs')], { pass: [/api_handoff: \d+ 通过, 0 失败/], timeout: 300 });   // 登录交接：Safari → 桌面图标不用再登录（11-14）
 add('pg', 'pg/admin_stats', ['node', path.join(HERE, 'pg/admin_stats.mjs')], { pass: [/admin_stats: \d+ 通过, 0 失败/], timeout: 300 });   // 统计白名单接口 #27 第 4 步
 add('pg', 'pg/admin_sb_config', ['node', path.join(HERE, 'pg/admin_sb_config.mjs')], { pass: [/admin_sb_config: \d+ 通过, 0 失败/], timeout: 300 });   // 场边配置接口 #27 第 4 步
+add('pg', 'pg/watch_content', ['node', path.join(HERE, 'pg/watch_content.mjs')], { pass: [/watch_content: \d+ 通过, 0 失败/], timeout: 300 });   // 看球配置 M1 #1006
+add('pg', 'pg/admin_watch_content', ['node', path.join(HERE, 'pg/admin_watch_content.mjs')], { pass: [/admin_watch_content: \d+ 通过, 0 失败/], timeout: 300 });   // 看球内容接口 #1006
 add('pg', 'pg/api_layer', ['node', path.join(HERE, 'pg/api_layer.mjs')], { pass: [/api_layer: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/api_write', ['node', path.join(HERE, 'pg/api_write.mjs')], { pass: [/api_write: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/rackets', ['node', path.join(HERE, 'pg/rackets.mjs')], { pass: [/rackets: \d+ 通过, 0 失败/], timeout: 300 });
@@ -195,6 +199,8 @@ add('frontend', 'frontend/np_profile_web', ['node', '-r', PRELOAD, path.join(HER
 add('frontend', 'frontend/toast', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/toast.js')], { pass: [/PASS toast/], timeout: 300 });   // 公共提示条：角色 / 时长 / 只有一份（体验优化 A1，#619）
 add('frontend', 'frontend/rackets', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/rackets.js')], { pass: [/rackets: \d+ 通过, 0 失败/], timeout: 300 });   // 我的球拍 #60 PR-B
 add('frontend', 'frontend/growth', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/growth.js')], { pass: [/growth: \d+ 通过, 0 失败/], timeout: 300 });   // 我的网球手帐 #992 P1b-2
+add('frontend', 'frontend/growth_kb', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/growth_kb.js')], { pass: [/growth_kb: \d+ 通过, 0 失败/], timeout: 300 });   // 手帐弹层键盘开着时输入框看得见 #1223
+add('frontend', 'frontend/growth_write', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/growth_write.js')], { pass: [/growth_write: \d+ 通过, 0 失败/], timeout: 300 });   // 手帐整屏书写页 #1223
 add('frontend', 'frontend/racket_card', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/racket_card.js')], { pass: [/racket_card: \d+ 通过, 0 失败/], timeout: 300 });   // 球员卡显示球拍 #60 PR-C2
 add('frontend', 'frontend/ime_layer', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/ime_layer.js')], { pass: [/ime_layer: \d+ 通过, 0 失败/], timeout: 120 });   // 输入法统一层 0156（ADR 0023）：CDP 真输入法 + 两种模拟序
 add('frontend', 'frontend/ime_sites', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/ime_sites.js')], { pass: [/ime_sites: \d+ 通过, 0 失败/], timeout: 180 });   // 各搜索框接统一层的接线契约（ADR 0023 PR-2）
@@ -316,7 +322,7 @@ if (args.changed) {
   catch (e) { console.error('--changed 读不到 git 改动：' + String(e.message).split('\n')[0]); process.exit(2) }
   if (!files.length) { console.log('--changed：没有改动。' + (args.failed ? '' : '没有要跑的测试。')); if (!args.failed) process.exit(0) }
   else {
-    CHG = selectByChanged(files); CHG.n = files.length;
+    CHG = selectByChanged(files); CHG.n = files.length; CHG.files = files;
     // 回归测试也按改动挑（11-04，规则见 select.mjs 末尾）：改到的函数 / id 被哪个回归测试用到，就在快速档里也跑它
     try {
       const diff = execSync('git -c core.quotePath=false diff -U3 ' + (ref || 'HEAD') + ' -- src server', { cwd: DIR, encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -463,13 +469,21 @@ async function check(t) {
   const fl = ok ? [] : (body.match(/^.*(FAIL|Error|[1-9]\d* failed).*$/gm) || []).map(l => l.trim().slice(0, 400));
   const fails = ok ? [] : fl.length ? fl.slice(0, 8) : body.split('\n').filter(l => l.trim()).slice(-6).map(l => l.trim().slice(0, 300));
   results.push({ suite: t.suite, id: t.id, ok, ms: r.ms, exit: r.code, why, fails, note: snap, summary: (body.match(/^.*(passed|PASS|issues=|RESULT|runs \d+).*$/gm) || []).slice(-3) });
-  console.log(`${t.id.padEnd(40)} ${ok ? '通过' : '失败'}  ${(r.ms / 1000).toFixed(0)}s${snap ? '  · ' + snap : ''}${ok ? '' : '\n    ' + why.join('\n    ')}`);
+  console.log(`${t.id.padEnd(40)} ${ok ? '通过' : '失败'}  ${(r.ms / 1000).toFixed(0)}s${snap ? '  · ' + snap : ''}${ok ? '' : '\n    ' + why.join('\n    ')}${(r.out.match(/^\[slow-action\].*$/gm) || []).map(l => '\n    ' + l).join('')}`);
 }
 {
   const queue = LIST.filter(t => !t.solo);
   await Promise.all(Array.from({ length: Math.min(JOBS, queue.length) }, async () => { while (queue.length) await check(queue.shift()) }));
   for (const t of LIST.filter(t => t.solo)) await check(t);
   const order = new Map(LIST.map((t, i) => [t.id, i])); results.sort((a, b) => order.get(a.id) - order.get(b.id));
+}
+// #1212 B3：改过的浏览器测试再跑 2 次 + 对改动前的 src 跑 1 次（只在本机、跑的就是本仓库时；NBQ_RERUN=0 可关）
+let RERUN = [];
+if (CHG && !process.env.CI && process.env.NBQ_RERUN !== '0' && DIR === path.dirname(HERE)) {
+  const ref = args.changed === true ? 'HEAD' : String(args.changed);
+  let base = ref; try { base = execFileSync('git', ['merge-base', ref, 'HEAD'], { cwd: DIR, encoding: 'utf8', env: cleanGitEnv() }).trim() } catch { /* 浅克隆没有共同祖先：直接用 ref */ }
+  RERUN = await rerunChanged({ list: LIST.filter(t => results.some(r => r.id === t.id && r.ok)), files: CHG.files, repo: DIR, base, check, run });
+  for (const n of RERUN) console.log('  ' + n);
 }
 
 // ---------- 报告 ----------
@@ -480,10 +494,11 @@ const md = [`# 南伴球测试报告 · ${STAMP}`, '', `模式：${QUICK ? '快�
   '## 被测文件', '', '| 文件 | sha256（前 16 位） |', '|---|---|', ...files.map(f => `| ${f} | \`${sha(f)}\` |`), '',
   '## 结果', '', '| 套件 | 测试 | 结果 | 用时 | 说明 |', '|---|---|---|---|---|',
   ...results.map(r => `| ${r.suite} | ${r.id} | ${r.ok ? '通过' : '**失败**'} | ${(r.ms / 1000).toFixed(0)}s | ${r.ok ? (r.note || r.summary.join(' · ').replace(/\|/g, '/')) : r.why.concat(r.fails.slice(0, 3)).join('；').replace(/\|/g, '/')} |`),
+  ...(RERUN.length ? ['', '## 改过的浏览器测试对旧 src', '', ...RERUN.map(n => '- ' + n)] : []),
   '', `日志：logs/ 目录；快照差异：logs/*.diff.txt`].join('\n');
 fs.writeFileSync(path.join(OUT, 'summary.md'), md + '\n');
 fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ stamp: STAMP, quick: QUICK, dir: DIR, files: Object.fromEntries(files.map(f => [f, sha(f)])), results }, null, 2));
-try { fs.writeFileSync(FAILED_FILE, JSON.stringify({ stamp: STAMP, ids: updateFailed(readFailed(), results) }, null, 2) + '\n') } catch { /* 名单写不了不影响测试结果 */ }
+try { fs.writeFileSync(FAILED_FILE, JSON.stringify({ stamp: STAMP, ids: updateFailed(readFailed(), results.map(r => { const id = r.id.split('#')[0]; return { id, ok: !results.some(q => !q.ok && q.id.split('#')[0] === id) } })) }, null, 2) + '\n') } catch { /* 名单写不了不影响测试结果 */ }
 if (!args.keep) fs.rmSync(WORK, { recursive: true, force: true });
 // 11-05：「相关测试全绿」的戳——pre-push 和 pr_state.sh ready 看它（tests/lib/stamp.mjs）。只有 stampable 的跑法、全部通过、工作区干净才盖戳，内容 = 当时 HEAD 的树。
 try {

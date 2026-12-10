@@ -197,10 +197,10 @@ const szNames=x=>String(x).split(/[\/／、,，]+/).map(w=>w.trim()).filter(Bool
 function szVals(t,log){if(log&&log.kind===t)return{fmt:log.fmt||'single',place:log.place,partner:szNamesIn(log.partners),opp:szNamesIn(log.opponents),score:log.score,dur:log.dur_h,coach:log.coach,lk:log.lesson_kind||'private',fee:log.fee,pts:''};
   const l=GROWTH.logs.slice().sort(grByDate).find(x=>x.kind===t)||{partners:[]};return{fmt:l.fmt||'single',place:l.place||'',partner:szNamesIn(l.partners),opp:'',score:'',dur:l.dur_h,coach:l.coach||'',lk:l.lesson_kind||'private',fee:l.fee,pts:''}}
 const szMetaRows=(t,v)=>{const d=szIn('szDate','日期',SZ.S.date,`type="date" max="${szToday()}"`),pl=szIn('szPlace','场地',v.place,'maxlength="30" placeholder="在哪儿打的"'),du=szIn('szDur','时长',v.dur,'inputmode="decimal" maxlength="4"','小时');
-  if(t==='play'){const so=v.fmt==='solo';return `${szChips('fmt',GR_FMTN,v.fmt)}${d}${pl}<div class="sz-pt"${v.fmt==='double'?'':' hidden'}>${szIn('szPartner','搭档',v.partner,'maxlength="42" placeholder="名字，用 / 隔开"')}</div>
-    <div class="sz-vs"${so?' hidden':''}>${szIn('szOpp','对手',v.opp,'maxlength="90" placeholder="名字，用 / 隔开"')}<div class="sz-sug">${grTopFriends(GROWTH.logs).map(n=>`<button type="button" data-zf="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+  if(t==='play'){const so=v.fmt==='solo';return `${szChips('fmt',GR_FMTN,v.fmt)}${d}${pl}<div class="sz-pt"${v.fmt==='double'?'':' hidden'}>${szIn('szPartner','搭档',v.partner,'maxlength="42" placeholder="多人用 / 隔开"')}</div>
+    <div class="sz-vs"${so?' hidden':''}>${szIn('szOpp','对手',v.opp,'maxlength="90" placeholder="多人用 / 隔开"')}<div class="sz-sug">${grTopFriends(GROWTH.logs).map(n=>`<button type="button" data-zf="${esc(n)}">${esc(n)}</button>`).join('')}</div>
     ${szIn('szScore','比分',v.score,'maxlength="30" placeholder="6:4 3:6 10:8"')}<em class="sz-res" id="szRes">${szRes(v.score)}</em></div>${du}`}
-  return `${szIn('szCoach','教练',v.coach,'maxlength="20" placeholder="教练的名字"')}${szChips('lk',GR_LKN,v.lk)}${szIn('szFee','费用',v.fee,'inputmode="decimal" maxlength="8" placeholder="澳元，选填"')}${d}${pl}${du}`};
+  return `${szIn('szCoach','教练',v.coach,'maxlength="20" placeholder="怎么称呼"')}${szChips('lk',GR_LKN,v.lk)}${szIn('szFee','费用',v.fee,'inputmode="decimal" maxlength="8" placeholder="澳元，选填"')}${d}${pl}${du}`};
 // 教练课已写的要点：一条一行（彩点 + 文字 + 灰字「类 · 分项」），右边 × 删
 const szKeepLine=(x,i)=>`<div class="sz-nt"><i class="sz-kd ${x.kind}"></i><div>${esc(x.body)}<small>${GR_KD[x.kind][0]}${x.skill?' · '+GR_SKN[x.skill]:''}</small></div><button type="button" data-zdn="${i}" aria-label="删除">×</button></div>`;
 const szKeepHtml=()=>(SZ.S.keep||[]).map(szKeepLine).join('');
@@ -285,3 +285,13 @@ if(typeof document!=='undefined'){
     if(d.zf){const i=document.getElementById('szOpp');if(!i)return;const w=szNames(i.value);if(!w.includes(d.zf))w.push(d.zf);i.value=szNamesIn(w)}});
   document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('.sz-sh'))szKeepDraft();const rv=e.target.matches&&e.target.matches('.sz-rvt')&&szRvNote();if(rv)szNbOf('rv:'+rv.id).t=e.target.value;
     if(e.target.id==='szScore'){const r=document.getElementById('szRes');if(r)r.textContent=szRes(e.target.value)}})}
+/* #1223：键盘开着时把正在填的框露出来。只在手帐弹层里：聚焦时盯着弹层的高度（键盘弹出 / 换高都会改它）和笔记区的高度（回车成条、输入框长高只改它），变一次挪一次弹层自己的滚动，不滚页面。
+   用 ResizeObserver，不另读可视视口（视口只归 0285）。笔记框尽量连下面的标签一起露出，放不下就只保输入框。 */
+if(typeof document!=='undefined'&&typeof ResizeObserver!=='undefined'){
+  let ro=null;const stop=()=>{if(ro)ro.disconnect();ro=null};
+  const show=el=>{const sh=el.closest('.sheet');if(!sh||document.activeElement!==el||!el.closest('.device.kb'))return;
+    const v=sh.getBoundingClientRect(),h=v.height-16,nb=el.closest('.sz-nb'),a=el.getBoundingClientRect();let top=a.top,bot=a.bottom;
+    if(nb){const b=nb.querySelector('.sz-nbt').getBoundingClientRect().bottom;if(b-top<=h)bot=b}
+    if(top<v.top+8)sh.scrollTop+=top-v.top-8;else if(bot>v.bottom-8)sh.scrollTop+=Math.min(bot-v.bottom+8,top-v.top-8)};
+  document.addEventListener('focusin',e=>{const el=e.target;stop();if(!el.matches||!el.matches('.sz-sh input,.sz-sh textarea'))return;ro=new ResizeObserver(()=>show(el));ro.observe(el.closest('.sheet')||el);const nb=el.closest('.sz-nb');if(nb)ro.observe(nb)});
+  document.addEventListener('focusout',stop)}

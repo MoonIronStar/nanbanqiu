@@ -1,7 +1,7 @@
 /* 我的网球手帐 · 第一屏（封面 / 页签 / 记录列表）：Issue 992 P2a，对齐定稿原型 V68（docs/prototypes/网球日志_v68_小进步.html）。
  * 下面「从 V68 抄」一段由脚本从 V68 的 <style> 里按选择器抄出、类名加 sz- 前缀（原型 .hero → .sz-hero），值一字不改；
  * 手写的只有令牌、PWA 的悬浮「写一条」、网页版的页签行。其余手帐样式仍在 0370。一期只做浅色（ADR 0025 D7）。 */
-.sz,.sz-sh{--sheet:#FFFFFF;--panel:#E9EDE9;--panel2:#DFE4DF;--on:#F2F8F0;--deep:var(--g2);--deep2:#0B4530;--acc:var(--g);--clay:#C8612D;--good:#6E9A12;--dim:#8C948F;
+.sz,.sz-sh,.sz-wp{--sheet:#FFFFFF;--panel:#E9EDE9;--panel2:#DFE4DF;--on:#F2F8F0;--deep:var(--g2);--deep2:#0B4530;--acc:var(--g);--clay:#C8612D;--good:#6E9A12;--dim:#8C948F;
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Noto Sans SC",sans-serif;font:400 15px/1.7 var(--sans);font-variant-numeric:tabular-nums}
 .sz button{text-align:inherit}
 .sz-back{position:absolute;left:0;top:0;z-index:2;width:36px;height:56px;display:grid;place-items:center start;padding-left:3px;color:var(--on)}.sz-back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -194,9 +194,10 @@
 .sz-nli span{min-width:0;overflow-wrap:anywhere}
 .sz-nli small{display:block;margin-top:1px;font-size:12px;color:var(--mut)}
 .sz-nx{flex:none;padding:8px 10px 8px 4px;font-size:12.5px;color:var(--mut);line-height:1.6}
-.sz-nb textarea.sz-ci{display:block;width:100%;font-size:16px;resize:none;background:none;letter-spacing:.02em;color:var(--ink);caret-color:var(--acc);line-height:1.85;padding:8px 0 12px;overflow-y:auto;max-height:260px;border:0}
+.sz-nb textarea.sz-ci{display:block;width:100%;font-size:16px;resize:none;background:none;letter-spacing:.02em;color:var(--ink);caret-color:var(--acc);line-height:1.85;padding:8px 0 12px;overflow-y:auto;max-height:260px;border:0;outline:0}
 .sz-nb textarea.sz-ci::placeholder{color:var(--dim);letter-spacing:.04em}
 .sz-cd .sz-nb textarea.sz-ci{min-height:96px;border-bottom:1px solid var(--line)}
+.sz-cd .sz-nb textarea.sz-ci:focus{border-bottom-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
 .sz-w .sz-nb textarea.sz-ci{min-height:96px}
 .sz-nls:not(:empty)+textarea.sz-ci{min-height:64px!important}
 .sz-nbt .sz-tg{display:flex;flex-wrap:wrap;gap:6px;margin:0}
@@ -253,6 +254,7 @@
 .sheet.tall .sz-sh .sz-act{position:sticky;bottom:0;z-index:2;margin:22px -24px 0;padding:12px 24px calc(18px + var(--hb,0px));background:var(--sheet)}
 .sheet.tall:has(.sz-sh){padding:8px 24px 0}
 .sz-sh .sz-act .btn-p{margin-top:0}
+.device.kb .sheet.tall .sz-sh .sz-act{position:static}   /* 键盘开着时可见区只有三百来像素，吸底的「记下」会盖住正在填的框（#1223） */
 }
 /* ---- 成长页签（P2e，对齐 V68 的 .lab / .radar / .lg / .ln / .skc / .lvb / .sv-* / .flt / .it / .ins / .wr / .hint；类名加 sz- 前缀，值照抄；
  * 对应关系：.radar→.sz-rd，.skc→.sz-skr，.skc .t→.sz-skt，.lw→.sz-lw，.c→.sz-skc，.lvb→.sz-lv，.sv-back→.sz-sb，.sv-h→.sz-svh；取代 0370 里旧的成长页规则）---- */
