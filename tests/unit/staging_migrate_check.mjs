@@ -189,6 +189,9 @@ T('prod-check 对库只有一条 select', chk.split('\n').filter(l => /\bpsql "/
 T('auto-prod 只在 action=run 时跑', /if: github\.event_name == 'push' && needs\.prod-check\.outputs\.action == 'run'/.test(auto2) && /environment: production-migrate/.test(auto2));
 T('auto-prod 执行前 --final 再判一次', /--auto-prod --final/.test(auto2) && auto2.indexOf('--auto-prod') < auto2.indexOf('-- auto-prod: $f'));
 T('手动只读核对（target=check）：不跑测试库作业、不进要审批的环境', /options: \[staging, production, check\]/.test(YML) && /inputs\.target == 'staging'/.test(job('migrate')) && /inputs\.target == 'check'/.test(chk));
+// #1264 独立复核补的两处（变异存活）：去掉任一保护，上面的断言原来都还是绿的
+T('auto-prod 执行每个文件前要求测试库已记录', /grep -qxF "\$\{f%\.sql\}" \/tmp\/stg\.txt \|\| \{[^}]*exit 1/.test(auto2));
+T('测试库迁移失败时 prod-check 仍要跑（好 @ 人）', /if: \$\{\{ !cancelled\(\) && /.test(chk));
 T('工作流里迁移文件名不写死年份', !/2026\[0-9\]|2026\*/.test(YML));
 
 // —— 仓库里的真实迁移：被拦的只能是「角色 / 切换身份 / 权限」类（本来就该所有者手动执行）；断言规则，不写死文件名（#95 复核第 6 条）

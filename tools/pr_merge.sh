@@ -79,7 +79,8 @@ if [ -n "$(git diff --name-only origin/main "$SHA" -- schema.sql server/migratio
   read -r DS DID DT <<<"$(bash tools/merge_drift.sh --db-parity "$SHA")"
   # 11-19（#410 试点 ④）：提示给完整可复制命令（含确认词），不让人去翻文档找参数；staging-migrate 的 production 路径会在结束时自动触发 db-parity
   MIGCMD="gh workflow run staging-migrate.yml --repo $R --ref main -f target=production -f ref=$HEAD -f sha=${SHA:0:7}"; DBPCMD="gh workflow run db-parity.yml --repo $R --ref main -f confirm=production"
-  if [ "${DS:-}" = ok ]; then yes "改了数据库：db-parity 在库结构最后一次改动（${DT:-}）之后通过（运行 ${DID:-}）"; else no "改了数据库：需要在库结构最后一次改动（${DT:-?}）之后跑 db-parity 并通过（先在正式库跑迁移）。现在：${DID:-没有}"
+  if [ "${DS:-}" = changed ]; then no "迁移在正式库执行过以后又改了内容：${DID:-}。记过的版本不会再执行——改回执行时的内容，把新改动放进新的迁移文件"
+  elif [ "${DS:-}" = ok ]; then yes "改了数据库：db-parity 在库结构最后一次改动（${DT:-}）之后通过（运行 ${DID:-}）"; else no "改了数据库：需要在库结构最后一次改动（${DT:-?}）之后跑 db-parity 并通过（先在正式库跑迁移）。现在：${DID:-没有}"
     echo "    ① 正式库迁移（所有者在 production-migrate 批准，结束自动跑 db-parity）：$MIGCMD"; echo "    ② 迁移已执行过、只补跑核对：$DBPCMD"
   # 11-18：卡在所有者才能做的一步时，自动 @ 所有者留言（pr_say 按提交号去重，不会刷屏），不靠会话记得说
   bash tools/pr_say.sh "$N" 需要你操作 "${SHA:0:7}" "@SMG562 本 PR 改了数据库，卡在你才能做的一步：先在正式库跑迁移（先只读查有无受影响的行）：「$MIGCMD」（看完计划页的 SQL 在 production-migrate 批准，结束自动跑 db-parity）；已执行过的只补跑：「$DBPCMD」。有「较大风险」的还要预览站真机两项（刷新后还在、换设备登录还在）。做完回一句「好了」，我接着合并。" >/dev/null 2>&1 || true; fi
