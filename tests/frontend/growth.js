@@ -151,6 +151,16 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       await setIn('szPts', 'a\nb\nc\nd\ne\nf'); await setIn('szFee', '８０'); await tap('[data-a="szSave"]'); await until(() => S.posts.length === n0 + 1, 20);
       const p = S.posts[n0] || {}; T(tag('6 行要点全部存下；全角数字认得'), !!p.notes && p.notes.length === 6 && p.fee === 80, p);
       await shut(); S.posts.length = n0; S.logs = keep; await reread(); }
+    // —— 服务器会拒的内容先在手机上拦（#992 PR-4）：说是哪一项和原因，不发请求，内容还在
+    { const n0 = S.posts.length, toast = () => pg.evaluate(() => document.getElementById('toast').textContent), val = i => pg.evaluate(i => document.getElementById(i).value, i);
+      const clear = () => pg.evaluate(() => { document.getElementById('toast').textContent = '' });
+      for (const [name, fid, v, who] of [['手机号', 'szPlace', '打给 0412345678', '场地'], ['@', 'szOpp', 'a@b', '对手'], ['网址', 'szScore', 'www.x.com', '比分']]) {
+        await openPage(); await pg.evaluate(() => { SZ.last = 'play' }); await tap('[data-a="szNew"]'); await pg.waitForTimeout(250);
+        await setIn(fid, v); await clear(); await tap('[data-a="szSave"]'); await pg.waitForTimeout(250);
+        T(tag(`${name}：提示「${who}」和原因，不发请求，内容还在`), S.posts.length === n0 && (await toast()).startsWith(who) && /网址、@/.test(await toast()) && await val(fid) === v, [await toast(), S.posts.length - n0]); await shut() }
+      await openPage(); await tap('[data-a="szNew"]'); await pg.waitForTimeout(250); await clear();
+      await pg.evaluate(() => { SZ.nb.sheet.L = [{ kind: 'good', skill: null, body: '加我 wx@abc' }] }); await tap('[data-a="szSave"]'); await pg.waitForTimeout(250);
+      T(tag('笔记里带 @：提示「笔记」，不发请求'), S.posts.length === n0 && (await toast()).startsWith('笔记'), [await toast(), S.posts.length - n0]); await shut(); await pg.evaluate(() => { SZ.nb.sheet = szNbNew() }) }
     // —— 记录详情：改笔记（带 id，按 id 合并）
     await tap(`.sz-ent[data-id="${id(1)}"]`); await pg.waitForTimeout(250);
     T(tag('详情：同一张表，笔记三条带出来（认不出的类别按小领悟、分项空）'), JSON.stringify(await lines()) === JSON.stringify(['反手斜线连着打穿两次 小进步 · 反手', '抛球总是偏后 想改进 · 发球', '认不出的类别 小领悟']), await lines());
