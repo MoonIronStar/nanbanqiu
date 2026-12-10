@@ -202,6 +202,7 @@ add('frontend', 'frontend/rackets', ['node', '-r', PRELOAD, path.join(HERE, 'fro
 add('frontend', 'frontend/growth', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/growth.js')], { pass: [/growth: \d+ 通过, 0 失败/], timeout: 300 });   // 我的网球手帐 #992 P1b-2
 add('frontend', 'frontend/growth_kb', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/growth_kb.js')], { pass: [/growth_kb: \d+ 通过, 0 失败/], timeout: 300 });   // 手帐弹层键盘开着时输入框看得见 #1223
 add('frontend', 'frontend/growth_write', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/growth_write.js')], { pass: [/growth_write: \d+ 通过, 0 失败/], timeout: 300 });   // 手帐整屏书写页 #1223
+add('frontend', 'frontend/growth_ime', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/growth_ime.js')], { pass: [/growth_ime: \d+ 通过, 0 失败/], timeout: 300 });   // 手帐书写区中文输入法回车 #992
 add('frontend', 'frontend/racket_card', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/racket_card.js')], { pass: [/racket_card: \d+ 通过, 0 失败/], timeout: 300 });   // 球员卡显示球拍 #60 PR-C2
 add('frontend', 'frontend/ime_layer', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/ime_layer.js')], { pass: [/ime_layer: \d+ 通过, 0 失败/], timeout: 120 });   // 输入法统一层 0156（ADR 0023）：CDP 真输入法 + 两种模拟序
 add('frontend', 'frontend/ime_sites', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/ime_sites.js')], { pass: [/ime_sites: \d+ 通过, 0 失败/], timeout: 180 });   // 各搜索框接统一层的接线契约（ADR 0023 PR-2）
@@ -312,7 +313,8 @@ if (!QUICK || args.changed) for (const f of fs.readdirSync(path.join(HERE, 'regr
 
 // ---------- --changed / --failed：按改动或上次失败选测试（规则和说明见 tests/lib/select.mjs） ----------
 const FAILED_FILE = process.env.NBQ_FAILED_FILE || path.join(HERE, 'reports', 'failed.json');
-const readFailed = () => { try { return JSON.parse(fs.readFileSync(FAILED_FILE, 'utf8')).ids || [] } catch { return [] } };
+const loadFailed = () => { try { const { ids } = JSON.parse(fs.readFileSync(FAILED_FILE, 'utf8')); return Array.isArray(ids) ? ids : null } catch { return null } };
+const readFailed = () => loadFailed() || [];
 let CHG = null, FAILED = null;
 if (args.changed) {
   const ref = args.changed === true ? '' : String(args.changed);
@@ -332,6 +334,8 @@ if (args.changed) {
     } catch { CHG.reg = [] }
   }
 }
+// 12-11：只给 --failed 时名单必须读得到。环境检查（need）/ 生成文件失败时还没写名单就退出了，当成空名单 = 退出 0，tests.yml 的「重跑失败项」会把红变绿
+if (args.failed && !args.changed && !loadFailed()) { console.error(`--failed：读不到失败名单 ${FAILED_FILE}——上次可能没跑起来（看上面的环境报错）。先不带 --failed 跑一遍`); process.exit(2) }
 if (args.failed) FAILED = readFailed();
 const SEL = !!(CHG || FAILED);
 const picked = t => (CHG && (t.suite === 'regression' ? CHG.reg.includes(t.id) : (CHG.all || matches(t.id, CHG.tokens)))) || (FAILED && FAILED.includes(t.id));
