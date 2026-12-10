@@ -147,6 +147,21 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       await setIn('szPts', 'a\nb\nc\nd\ne\nf'); await setIn('szFee', '８０'); await tap('[data-a="szSave"]'); await until(() => S.posts.length === n0 + 1, 20);
       const p = S.posts[n0] || {}; T(tag('6 行要点全部存下；全角数字认得'), !!p.notes && p.notes.length === 6 && p.fee === 80, p);
       await shut(); S.posts.length = n0; S.logs = keep; await reread(); }
+    // —— 没写完的字不消失（#992 PR-3）：新记弹层关掉再开还在；记下成功后清掉
+    { const n0 = S.posts.length, keep = S.logs.slice(), val = q => pg.evaluate(q => { const e = document.querySelector(q); return e ? e.value : null }, q);
+      const fresh = async () => { await openPage(); await pg.evaluate(() => { SZ.last = 'play' }); await tap('[data-a="szNew"]'); await pg.waitForTimeout(250) };
+      await fresh(); await setIn('szPlace', '半路场地'); await setIn('szScore', '6:1'); await tap('.sz-sh [data-zc="double"]');
+      await pg.evaluate(() => { const t = document.querySelector('.sz-sh .sz-ci'); t.value = '还没回车的一句'; t.dispatchEvent(new Event('input', { bubbles: true })) });
+      await tap('.sz-sh [data-zt="lesson"]'); await setIn('szCoach', '半个教练'); await fresh();
+      T(tag('关掉再开：停在上次的场景，字还在'), await val('.sz-sh #szCoach') === '半个教练', await val('.sz-sh #szCoach'));
+      await tap('.sz-sh [data-zt="play"]');
+      T(tag('切回打球：场地、比分、没回车的那句、双打都在'), await val('.sz-sh #szPlace') === '半路场地' && await val('.sz-sh #szScore') === '6:1' && await val('.sz-sh .sz-ci') === '还没回车的一句' && await pg.evaluate(() => document.querySelector('.sz-sh [data-zg="fmt"] .on').dataset.zc === 'double'), [await val('.sz-sh #szPlace'), await val('.sz-sh .sz-ci')]);
+      await tap('[data-a="szSave"]'); await until(() => S.posts.length === n0 + 1, 20); await until(() => pg.evaluate(() => !NBQ_BUSY.has('growth')), 20);
+      const p = S.posts[n0] || {}; T(tag('恢复的草稿记下：内容进请求'), p.place === '半路场地' && p.score === '6:1' && (p.notes || []).some(n => n.body === '还没回车的一句'), p);
+      await fresh(); T(tag('记下成功后再开是空表'), await val('.sz-sh #szScore') === '' && await val('.sz-sh .sz-ci') === '');
+      await setIn('szScore', '2:6'); await pg.evaluate(() => nbqGrowthIn(null, false)); await reread(); await fresh();
+      T(tag('换账号 / 退出后草稿清掉'), await val('.sz-sh #szScore') === '', await val('.sz-sh #szScore'));
+      await shut(); S.posts.length = n0; S.logs = keep; await reread(); }
     // —— 记录详情：改笔记（带 id，按 id 合并）
     await tap(`.sz-ent[data-id="${id(1)}"]`); await pg.waitForTimeout(250);
     T(tag('详情：同一张表，笔记三条带出来（认不出的类别按小领悟、分项空）'), JSON.stringify(await lines()) === JSON.stringify(['反手斜线连着打穿两次 小进步 · 反手', '抛球总是偏后 想改进 · 发球', '认不出的类别 小领悟']), await lines());
@@ -181,6 +196,8 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     T(tag('先不写：收起后换下一场（取消的、9 天前的不出）'), await until(async () => (await card()).startsWith('pending|') && await pg.evaluate(g => SZ.pg && SZ.pg.id === g, id(902)), 30), await card());
     T(tag('卡里「记下」没写字是灰的（idle），写了字变绿（V68 .fb1.idle）'), await pg.evaluate(() => { const b = document.querySelector('.sz-cd [data-a="szPenSave"]'), ta = document.querySelector('.sz-cd .sz-ci'), a = b.classList.contains('idle'); ta.value = '先写一点'; ta.dispatchEvent(new Event('input', { bubbles: true })); const c = b.classList.contains('idle'); ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); return a && !c && b.classList.contains('idle') }));
     await pg.evaluate(() => { const ta = document.querySelector('.sz-cd .sz-ci'); ta.focus(); ta.value = '正手稳了'; ta.dispatchEvent(new Event('input', { bubbles: true })) });
+    await pg.evaluate(() => document.activeElement.blur()); await tap('[data-a="szTab"][data-t="grow"]'); await tap('[data-a="szTab"][data-t="log"]'); await pg.waitForTimeout(200);
+    T(tag('PR-3 顶部卡没回车的字：切页签再切回、后台重读后还在，「记下」仍是绿的'), await pg.evaluate(async () => { await nbqRefresh(); render(); const t = document.querySelector('.sz-cd .sz-ci'); return !!t && t.value === '正手稳了' && !document.querySelector('.sz-cd [data-a="szPenSave"]').classList.contains('idle') }));
     await tap('[data-a="szPenMeta"]'); await pg.waitForTimeout(250);
     T(tag('点开补全：写一条带上球局的日期、双打、球场、球友和卡里写的笔记，不出场景切换'), await pg.evaluate(() => !document.querySelector('.sz-sh .sz-sc') && document.querySelector('[data-zg="fmt"] .on').dataset.zc === 'double' && document.getElementById('szPlace').value === 'Test Tennis Club' && document.getElementById('szOpp').value === 'Ken') && JSON.stringify(await lines()) === JSON.stringify(['正手稳了 小进步 · 正手']), await lines());
     await shut(); await pg.waitForTimeout(200); await tap('[data-a="szPenSave"]'); await until(async () => /已记入网球手帐/.test(await card()), 20);
@@ -249,6 +266,8 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     await tap('[data-a="szRvSave"]'); await pg.waitForTimeout(150);
     T(tag('回访：没写字点记下 → 不发请求'), S.ins.length === 0);
     await pg.evaluate(() => { const t = document.querySelector('.sz-cd .sz-rvt'); t.focus(); t.value = '先小碎步再上'; t.dispatchEvent(new Event('input', { bubbles: true })) });
+    await pg.evaluate(() => document.activeElement.blur()); await tap('[data-a="szTab"][data-t="grow"]'); await tap('[data-a="szTab"][data-t="log"]'); await pg.waitForTimeout(200);
+    T(tag('PR-3 回访框的字：切页签再切回还在'), await pg.evaluate(() => (document.querySelector('.sz-cd .sz-rvt') || {}).value === '先小碎步再上'));
     await pg.evaluate(() => nbqRefresh()); await pg.waitForTimeout(300);
     T(tag('回访：输入中后台重读不重画（字还在）'), await pg.evaluate(() => document.querySelector('.sz-cd .sz-rvt').value === '先小碎步再上'));
     await tap('[data-a="szRvSave"]'); await until(() => S.ins.length === 1, 20);
