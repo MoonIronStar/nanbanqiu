@@ -312,6 +312,8 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       S.games = [[971, VENUES[1].id], [972, VENUES[2].id]].map(([n, v]) => ({ id: id(n), share_code: 'L' + n, starts_at: new Date(n0 - 3 * 36e5).toISOString(), duration_min: 90, venue_id: v, game_type: 'singles', capacity: 2, host_id: ME, status: 'open', utr_min: 4, utr_max: 5 }));
       S.parts = S.games.flatMap(g => [{ game_id: g.id, user_id: ME, role: 'host', status: 'approved' }, { game_id: g.id, user_id: KEN, role: 'player', status: 'approved' }]);
       await shut(); await pg.evaluate(() => nbqRefresh()); await pg.waitForTimeout(300);
+      const cardName = await pg.evaluate(g => rcGame(g).place, id(971));
+      T(tag('长球场名：页面显示仍用全名'), cardName === VENUES[1].name, cardName);
       const np = S.posts.length; await done(id(971)); await until(async () => /^rc2\|/.test(await layer()), 15);
       await pg.evaluate(() => { const ta = document.querySelector('.rc2 .sz-ci'); ta.value = '长名字球场'; ta.dispatchEvent(new Event('input', { bubbles: true })) });
       await tap('.rc2 [data-z2="save"]'); await until(() => S.posts.length > np, 20);
