@@ -4,7 +4,7 @@ import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { file
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 const SRC = fs.readFileSync(path.join(DIR, 'src/shared/script/0600-看球_规则.js'), 'utf8');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
-const load = () => { const c = vm.createContext({}); vm.runInContext(SRC + ';this.R={aoClock,aoDaysTo,aoSessionKey,aoSessionParts,aoPhase,aoDots,aoDotText,aoCountText,aoCards}', c); return c.R; };
+const load = () => { const c = vm.createContext({ CITIES: [{ zh: '墨尔本', tz: 'Australia/Melbourne' }] }); vm.runInContext(SRC + ';this.R={aoClock,aoDaysTo,aoSessionKey,aoSessionParts,aoPhase,aoDots,aoDotText,aoCountText,aoCards}', c); return c.R; };
 
 const doc = (x = {}) => ({ event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17', end: '2027-01-31' },
   players: [{ key: 'zhe', name: '郑钦文' }, { key: 'sin', name: '扬尼克·辛纳', short: '辛纳' }, { key: 'alc', name: '阿卡' }], slots: [], matches: [], cards: [], ...x });
