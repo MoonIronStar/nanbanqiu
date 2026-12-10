@@ -113,6 +113,7 @@ function szBye(h,m,ms){SZ.bye={h,m};szPaint(1);clearTimeout(szBye.t);szBye.t=set
 // 卡里记下：先把输入框里那句并进草稿（失败了也不丢），再写一条带 game_id 的记录
 async function szPenSave(){const g=SZ.pg,box=document.querySelector('.sz-cd .sz-nb');if(!g||!box)return;const n=szNbOf('card');n.L=szNbAll(box);n.e=-1;box.querySelector('.sz-ci').value='';szNbDraw(box);
   if(!n.L.length){box.querySelector('.sz-ci').focus({preventScroll:true});return}
+  const o=szOver('笔记',n.L);if(o){toast(o);return}
   const l=await szPost(szGBody(g,n.L),null);
   if(!l)return;SZ.nb.card=szNbNew();SZ.hl=l.id;if(SZ.yr!=='all'&&!String(l.played_on).startsWith(String(SZ.yr)))SZ.yr='all';szBye('✓ 已记入网球手帐','',1200)}
 // 球局 → 一条带 game_id 的记录（顶部卡与赛后卡片第二步同一写法：日期、形式、球场、球友、时长自动带入）
@@ -133,6 +134,7 @@ function rcStep2(gid){const el=document.querySelector('.rc');if(rcGr(gid)!==''||
 async function rc2Save(){const el=document.querySelector('.rc2'),box=el&&el.querySelector('.sz-nb'),g=el&&rcGame(el.dataset.g);if(!box||!g)return;
   const n=szNbOf('rc');n.L=szNbAll(box);n.e=-1;box.querySelector('.sz-ci').value='';szNbDraw(box);
   if(!n.L.length){box.querySelector('.sz-ci').focus({preventScroll:true});return}
+  const o=szOver('笔记',n.L);if(o){toast(o);return}
   const l=await szPost(szGBody(g,n.L),null);if(!l)return;SZ.nb.rc=szNbNew();SZ.hl=l.id;
   const e=document.querySelector('.rc2');if(e)e.innerHTML='<div class="sz-rp"><b><span class="ok">✓</span>已记入网球手帐</b></div>';UF_RENDER();szPaint();
   setTimeout(()=>{const e=document.querySelector('.rc2');if(!e)return;e.classList.add('gone');setTimeout(()=>{if(document.querySelector('.rc2.gone'))UF_CLOSE()},400)},1200)}
@@ -202,7 +204,7 @@ const szMetaRows=(t,v)=>{const d=szIn('szDate','日期',SZ.S.date,`type="date" m
 const szKeepLine=(x,i)=>`<div class="sz-nt"><i class="sz-kd ${x.kind}"></i><div>${esc(x.body)}<small>${GR_KD[x.kind][0]}${x.skill?' · '+GR_SKN[x.skill]:''}</small></div><button type="button" data-zdn="${i}" aria-label="删除">×</button></div>`;
 const szKeepHtml=()=>(SZ.S.keep||[]).map(szKeepLine).join('');
 const szNotesRows=(t,v)=>t==='play'?`<div class="sz-f sz-w"><span>笔记</span>${szNbox('sheet')}</div>`
-  :`${SZ.S.keep&&SZ.S.keep.length?`<div class="sz-dnl" id="szKeep">${szKeepHtml()}</div>`:''}<label class="sz-f sz-w"><span>要点</span><textarea id="szPts" rows="4" maxlength="800" placeholder="${SZ.S.keep&&SZ.S.keep.length?'再加一条':'今天收获了哪些知识点？一行一条'}">${esc(v.pts||'')}</textarea></label>`;
+  :`${SZ.S.keep&&SZ.S.keep.length?`<div class="sz-dnl" id="szKeep">${szKeepHtml()}</div>`:''}<label class="sz-f sz-w"><span>要点</span><textarea id="szPts" rows="4" maxlength="6000" placeholder="${SZ.S.keep&&SZ.S.keep.length?'再加一条':'今天收获了哪些知识点？一行一条'}">${esc(v.pts||'')}</textarea></label>`;
 // 新记 / 补记：整张表（场次信息在前）；改已有一条：笔记在前，场次信息折进「改场次信息」（字段仍在 DOM，保存照旧读）
 function szForm(t,v,edit){return edit?`${szNotesRows(t,v)}<details class="sz-dt"><summary>改场次信息</summary>${szMetaRows(t,v)}</details>`:`${szMetaRows(t,v)}${szNotesRows(t,v)}`}
 const szLead=t=>t==='play'?'记下这一场。':'记下这节课。';
@@ -211,19 +213,28 @@ function szOpenSheet(log,g){const t=log?log.kind:g?'play':SZ.last;SZ.S={id:log?l
   const v=g?{...szVals('play',null),fmt:g.fmt,place:g.place,partner:'',opp:szNamesIn(g.who),dur:g.dur}:szVals(t,log);
   szShow(`<h3 class="sz-st">${esc(grMd(SZ.S.date)+' '+grWd(SZ.S.date))}</h3>${log?`<p class="sz-sub">${esc(grTitle(log))}${grMeta(log)?' · '+esc(grMeta(log)):''}</p>`:`<p class="sz-sub sz-lead" id="szLead">${szLead(t)}</p>`}${log||g?'':`<div class="sz-sc">${[['play','打球'],['lesson','教练课']].map(([k,n])=>`<button type="button" data-zt="${k}" class="${k===t?'on':''}">${n}</button>`).join('')}</div>`}
     <div id="szF" class="sz-info sz-lite">${szForm(t,v,!!log)}</div><div class="sz-act"><button class="btn btn-p" data-a="szSave">记下</button>${log?'<button class="sz-del" data-a="szDel">删除这条</button>':''}</div>`)}
-// 表单 → 接口参数（ADR 0025 D1 的字段；空串一律 null，skill 空是 null）
-function szBody(){const S=SZ.S,q=id=>{const e=document.getElementById(id);return e?e.value.trim():''},cv=g=>{const b=document.querySelector(`.sz-sh [data-zg="${g}"] .on`);return b?b.dataset.zc:null},
-  sp=(x,n)=>szNames(x).slice(0,n).map(w=>w.slice(0,12)),dur=parseFloat(q('szDur'));
-  const b={...(S.id?{id:S.id}:{}),...(S.game_id?{game_id:S.game_id}:{}),played_on:q('szDate')||S.date,kind:S.type,place:q('szPlace')||null,dur_h:dur>0&&dur<12?Math.round(dur*10)/10:null};
-  if(S.type==='play'){const f=cv('fmt')||'single';return{...b,fmt:f,partners:f==='double'?sp(q('szPartner'),3):[],opponents:f==='solo'?[]:sp(q('szOpp'),6),score:f==='solo'?null:q('szScore')||null,
-    notes:szNbAll(document.querySelector('.sz-sh .sz-nb')).map(x=>({...(x.id?{id:x.id}:{}),kind:x.kind,skill:x.skill||null,body:x.body}))}}
-  const fee=parseFloat(q('szFee')),keep=S.keep||[];return{...b,coach:q('szCoach')||null,lesson_kind:cv('lk')||'private',fee:fee>=0&&fee<1e5?fee:null,partners:[],opponents:[],
-    notes:keep.map(n=>({...(n.id?{id:n.id}:{}),kind:n.kind,skill:n.skill||null,body:n.body})).concat(q('szPts').split('\n').map(x=>x.trim()).filter(Boolean).slice(0,Math.max(0,5-keep.length)).map(x=>({kind:'idea',skill:null,body:x.slice(0,300)})))}}
+// 上限与服务器一致（20261208_growth_logs）。超了或认不出：说是哪一项，不截断、不丢、不发请求
+const SZ_MAXN=20,szLong=(s,n)=>[...s].length>n,szOver=(what,L)=>L.length>SZ_MAXN?`${what}最多 ${SZ_MAXN} 条，现在 ${L.length} 条`:'';
+const szNum=s=>{s=s.normalize('NFKC');return /^(\d+(\.\d*)?|\.\d+)$/.test(s)?+s:NaN};
+// 表单 → 接口参数（ADR 0025 D1 的字段；空串一律 null，skill 空是 null）。有问题时返回 {err:提示}
+function szBody(){const S=SZ.S,q=id=>{const e=document.getElementById(id);return e?e.value.trim():''},cv=g=>{const b=document.querySelector(`.sz-sh [data-zg="${g}"] .on`);return b?b.dataset.zc:null};
+  let err='';const bad=m=>{err=err||m},done=b=>err?{err}:b,
+    sp=(id,n,who)=>{const a=szNames(q(id)),w=a.find(x=>szLong(x,12));if(a.length>n)bad(`${who}最多 ${n} 位`);else if(w)bad(`名字「${w}」超过 12 个字`);return a},
+    dur=q('szDur')?Math.round(szNum(q('szDur'))*10)/10:null;
+  if(dur!==null&&!(dur>0&&dur<12))bad('时长填小时数，比如 1.5（要小于 12）');
+  const b={...(S.id?{id:S.id}:{}),...(S.game_id?{game_id:S.game_id}:{}),played_on:q('szDate')||S.date,kind:S.type,place:q('szPlace')||null,dur_h:dur};
+  if(S.type==='play'){const f=cv('fmt')||'single',L=szNbAll(document.querySelector('.sz-sh .sz-nb'));const partners=f==='double'?sp('szPartner',3,'搭档'):[],opponents=f==='solo'?[]:sp('szOpp',6,'对手');bad(szOver('笔记',L));
+    return done({...b,fmt:f,partners,opponents,score:f==='solo'?null:q('szScore')||null,notes:L.map(x=>({...(x.id?{id:x.id}:{}),kind:x.kind,skill:x.skill||null,body:x.body}))})}
+  const fee=q('szFee')?szNum(q('szFee')):null,keep=S.keep||[],pts=q('szPts').split('\n').map(x=>x.trim()).filter(Boolean);
+  if(fee!==null&&!(fee>=0&&fee<1e5))bad('费用只填数字，比如 80');
+  if(pts.some(x=>szLong(x,300)))bad('要点每条最多 300 字');bad(szOver('要点',keep.concat(pts)));
+  return done({...b,coach:q('szCoach')||null,lesson_kind:cv('lk')||'private',fee,partners:[],opponents:[],
+    notes:keep.map(n=>({...(n.id?{id:n.id}:{}),kind:n.kind,skill:n.skill||null,body:n.body})).concat(pts.map(x=>({kind:'idea',skill:null,body:x})))})}
 // 写一条记录：成功返回读回的那条，失败 null（已提示）。演示模式只改内存
 async function szPost(b,done){if(!nbqOn()){const l={id:b.id||'d'+Date.now(),game_id:null,fmt:null,coach:'',lesson_kind:null,fee:null,score:'',...b,place:b.place||'',notes:b.notes.map((n,i)=>({id:n.id||'n'+Date.now()+i,asked_on:null,insights:[],...n}))};
     GROWTH.logs=GROWTH.logs.filter(x=>x.id!==l.id).concat([l]);return l}
   const k=NBQ_IDEM.key('growth',b),d=await nbqWrite('growth',async n=>{const r=await n.post('/api/growth',b,{idem:k});NBQ_IDEM.done('growth',r);return r},{verb:NBQ_PEND_V.save,done});return d&&d.log||null}
-async function szSave(){const b=szBody();if(b.played_on>szToday()){toast('日期不能晚于今天');return}
+async function szSave(){const b=szBody();if(b.err){toast(b.err);return}if(b.played_on>szToday()){toast('日期不能晚于今天');return}
   const l=await szPost(b,'记下了');if(!l)return;if(b.game_id&&!b.id)SZ.nb.card=szNbNew();szDone(l)}
 function szDone(l){SZ.last=l.kind||SZ.last;SZ.hl=l.id;if(SZ.yr!=='all'&&!String(l.played_on).startsWith(String(SZ.yr)))SZ.yr='all';szHide();szPaint()}
 async function szDelete(id){if(!nbqOn()){GROWTH.logs=GROWTH.logs.filter(x=>x.id!==id);szHide();szPaint();return}
