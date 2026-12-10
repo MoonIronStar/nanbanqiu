@@ -13,9 +13,18 @@ function me2Input(){const t=typeof szToday==='function'&&typeof GROWTH!=='undefi
   return{f:{growth:typeof NBQ_GROWTH_ON!=='undefined'&&NBQ_GROWTH_ON,rackets:typeof NBQ_RACKETS_ON!=='undefined'&&NBQ_RACKETS_ON,utr:typeof NBQ_UTR_ON!=='undefined'&&NBQ_UTR_ON,buddies:!!BUDDY.ok},
     g:{loaded:ready,pending:pend,year:ls.filter(l=>String(l.played_on||'').slice(0,4)===t.slice(0,4)).length,any:ls.length>0},
     venues:myClubIds().length,rackets:typeof rkList==='function'?(rkList()||{length:null}).length:null,buddies:{n:BUDDY.list.length,pending:bdIn().length}}}
+// 名片压缩（ADR 0027 §3，P2）：头像 · 名字 · Lv · NO. · UTR 大字 · 场次/好评/连续周；点名片 = 完整球员卡，点 UTR = utOpen（UTR 开关关则不可点）
+function me2Card(){const u=ME,s=stats(u.id),utr=typeof NBQ_UTR_ON!=='undefined'&&NBQ_UTR_ON;if(utr&&typeof utLoad==='function')utLoad();
+  const av=stampSVG(x=>avContent(u,x),u.color,56,String(u.id)+(u.animal||'')+u.color+(u.seal_roll||0),u.avatar_kind==='animal'?sealOf(u):'bw-rd',String(u.id)+(u.animal||''));
+  const k=u.utr_estimated?'自评':'正式',n=typeof utShown==='function'?utShown():f1(u.ntrp);
+  return `<div class="me2-card" data-a="myCard" role="button" tabindex="0" aria-label="查看我的球员卡"><span class="me2-av">${av}</span><span class="me2-id"><b class="me2-nm">${esc(cardName(u))}</b><small>Lv${s.lv+1} ${LV[s.lv][1]} · NO. ${fmtNo(u.no)}</small><span class="me2-st"><span><b class="num">${s.played}</b>场次</span><span><b class="num">${s.kudos}</b>好评</span><span><b class="num">${s.streak}</b>连续周</span></span></span>${utr?`<button class="me2-utr" data-a="utOpen" aria-label="我的 UTR：${k} ${n}，点开更新"><small>UTR</small><b>${n}</b></button>`:''}</div>`}
+// 通知引导 → 名片上方可关闭细条（关后 7 天不再出）；设置里「提醒方式」常驻
+const ME2_NR_KEY='nbq_me2_nr_x',ME2_NR_DAYS=7;
+function me2NrHidden(){try{const t=+localStorage.getItem(ME2_NR_KEY);return !!t&&Date.now()-t<ME2_NR_DAYS*864e5}catch(_){return false}}
+function me2Strip(){return PUSH.enabled||ENV==='wechat'||me2NrHidden()?'':`<div class="me2-strip"><button class="me2-sb" data-a="nrSet"><svg><use href="#i-bell"/></svg><span>打开通知，不错过球友消息</span></button><button class="me2-x" data-a="me2NrX" aria-label="关闭，7 天后再提醒"><svg><use href="#i-plus"/></svg></button></div>`}
 function me2HTML(){const m=meRowsModel('pwa',me2Input()),row=r=>{const at=r.act?`data-act="${r.act}"`:`data-a="${r.a==='partners'?'mePartners':r.a}"`,ico=r.id==='rackets'?RK_ICO:`<svg><use href="#${ME2_IC[r.id]||'i-gear'}"/></svg>`;
     return `<button class="me2-row${r.hi?' hi':''}" ${at}><span class="me2-ico">${ico}</span><span class="me2-v"><b>${r.t}</b>${r.sub?`<small>${esc(r.sub)}</small>`:''}</span>${r.dot?'<i class="me2-dot" aria-label="有待确认"></i>':''}${r.val?`<span class="me2-val">${esc(r.val)}</span>`:''}<svg class="ch"><use href="#i-ch"/></svg></button>`};
-  return `<div data-a="myCard" style="cursor:pointer">${playerCard(ME.id)}</div><div class="me2">${m.groups.map(g=>`<div class="me2-g">${g.map(row).join('')}</div>`).join('')}</div>`}
+  return `${me2Strip()}${me2Card()}<div class="me2">${m.groups.map(g=>`<div class="me2-g">${g.map(row).join('')}</div>`).join('')}</div>`}
 function renderMe(){
   if(!ME){$('#meBody').innerHTML=authView({out:()=>loginCTA('登录南伴球','i-user')+commHTML()});return}
   if(typeof NBQ_ME2_ON!=='undefined'&&NBQ_ME2_ON){$('#meBody').innerHTML=me2HTML();return}

@@ -14,11 +14,13 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
   mk(3, 'Babolat', [[7, 'Pure Drive', ['pd']], [8, '其他系列']]), mk(4, XSS, [[9, 'Bad'], [10, '其他系列']])];
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
-  for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) for (const on of [true, false]) {
-    const W = f.includes('Web'), tag = s => `${W ? 'Web' : 'PWA'}${on ? '' : '（开关关）'} ${s}`;
+  for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) for (const [on, me2] of [[true, false], [false, false], [true, true]]) {
+    if (me2 && f.includes('Web')) continue;   // 「我的」页重排（ADR 0027）Web 主从还没做
+    const W = f.includes('Web'), tag = s => `${W ? 'Web' : 'PWA'}${me2 ? '（我的页重排）' : on ? '' : '（开关关）'} ${s}`;
     const ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
     await pg.addInitScript(v => { try { localStorage.setItem('nbq_ff_rackets', v) } catch (_) { } }, on ? '1' : '0');
+    if (me2) await pg.addInitScript(() => { try { localStorage.setItem('nbq_ff_me2', '1') } catch (_) { } });
     await pg.addInitScript(() => { window.AN_LOG = [] });
     const S = { me: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date().toISOString(), gender: null, club_ids: [], pact_accepted_at: new Date().toISOString() },
       rk: [{ brand: 'Head', series: 'Speed' }], log: [], puts: [], getFail: false, putFail: null, rkGets: 0, slowMe: 0, lib: LIB, libGets: 0 };   // lib：null = 接口 500（兜底）；数组 = 正常；{raw} = 原样返回（坏数据）
@@ -65,6 +67,9 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
     const open = async i => { await tap(`.rk [data-a="rkSlot"][data-i="${i}"]`); await until(async () => await pg.evaluate(() => !!document.querySelector('.rk-pk')), 15); await pg.settle(150) };
 
     await pg.goto('https://nanbanqiu.app/'); await pg.settle(600); await login(); await toMe(); await pg.settle(300);
+    if (me2) {   // ADR 0027 P2：球拍进「我的」页一行（右值 n/3），旧「我的球拍」大卡整块不再出
+      T(tag('球拍行：右值 1/3（主力一把），旧球拍大卡不出'), await until(async () => await pg.evaluate(() => { const r = document.querySelector('#meBody .me2-row[data-a="rkSlot"]'); return !!r && /1\/3/.test(r.textContent) && !document.querySelector('.rk') })), await pg.evaluate(() => document.querySelector('#meBody .me2-row[data-a="rkSlot"]')?.outerHTML));
+      T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close(); continue }
     if (!on) {
       T(tag('不读 /api/me/rackets'), S.rkGets === 0, S.log);
       T(tag('个人页没有「我的球拍」'), await pg.evaluate(() => !document.querySelector('.rk') && !!document.querySelector(typeof DEV !== 'undefined' ? '#meBody .group' : '.card')));
