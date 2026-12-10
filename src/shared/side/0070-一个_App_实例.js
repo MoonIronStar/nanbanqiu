@@ -32,6 +32,7 @@ function App(el,init){
   const mycHTML=()=>S.homes.length?`<div class="myc"><span class="lb">我的球场</span><button data-myc="" class="${!S.filt?'on':''}">全部</button>${S.homes.map(h=>{const n=S.L.filter(x=>x.w===h&&!x.area&&Date.now()-x.t<3*H).length;return `<button data-myc="${h}" class="${S.filt===h?'on':''}">${esc(COURTS[h].n)}${n?`<b>${n}</b>`:''}</button>`}).join('')}</div>`:'';
   const rank=x=>score(x)+Math.log((S.homes.includes(x.w)&&!x.area?1.6:1)*(S.lc[catOf(x)]?.3:1)*(S.lu[U(x).n]?.3:1)*(S.lf&&(x.km||0)>2.5?.35:1));
   // 一条流，最多一个筛选：只看我的球场 / 某个球场 / 某个话题
+  const tpId=id=>id&&S.T[id]&&S.T[id].moved||id;   // 新话题换号后临时项留着：面板旧行、草稿、延迟回调手里还是临时编号，读的时候换算
   const fOk=x=>S.mineOnly&&S.homes.length?(S.homes.includes(x.w)&&!x.area):!S.f?true:S.f.k==='court'?(x.w===S.f.v&&!x.area):x.topic===S.f.v;
   const fbarHTML=n=>{if(!S.f)return '';const tp=S.f.k==='topic',lab=tp?'#'+esc(S.T[S.f.v].t):esc(COURTS[S.f.v].n);
     return `<div class="fbar"><button class="fchip" data-fx>${lab}${ic('x')}</button><span data-fn>${cntTxt(n,homeKey())}</span>${tp?`<button class="fsh" data-tshare title="分享这个话题">${ic('share')}</button><span class="vw"><button data-vw="list" class="${S.vw!=='grid'?'on':''}" title="列表">${ic('i-list')}</button><button data-vw="grid" class="${S.vw==='grid'?'on':''}" title="照片墙">${ic('i-grid')}</button></span>`:''}</div>${tp?`<p class="fq">${esc(S.T[S.f.v].q)}</p>`:''}`};
@@ -204,7 +205,7 @@ function App(el,init){
     return `<p class="csh-t">发布设置</p>${S.real&&!SB_LATER_ON()?'':`<div class="op" data-tg="later"><div><b>2 小时后再公开</b><p>打完球再让大家看到</p></div><span class="tg${C.later?' on':''}"></span></div>`}<div class="op" data-tg="replyOn"><div><b>允许回复</b></div><span class="tg${C.replyOn?' on':''}"></span></div>`};
   const GEN=CFG.generic;   // 太宽的词：后台配置
   const SIM=SB_ALIAS();   // 相似词：后台配置
-  const tRows=q=>{const C=S.cmp,pic=C.pics[0],ids=Object.keys(S.T),lq=q.toLowerCase(),sim=Object.keys(SIM).filter(w=>lq.includes(w)).map(w=>SIM[w]),m=id=>!q||S.T[id].t.toLowerCase().includes(lq)||sim.includes(id),used=new Set(),G=[];
+  const tRows=q=>{const C=S.cmp,pic=C.pics[0],ids=Object.keys(S.T).filter(id=>!S.T[id].moved),lq=q.toLowerCase(),sim=Object.keys(SIM).filter(w=>lq.includes(w)).map(w=>SIM[w]),m=id=>!q||S.T[id].t.toLowerCase().includes(lq)||sim.includes(id),used=new Set(),G=[];
     const add=(l,a)=>{a=a.filter(id=>m(id)&&!used.has(id));a.forEach(id=>used.add(id));if(a.length)G.push([l,a])};
     add('今日推荐',[TODAY]);if(PSUG[pic])add('和你的照片很配',[PSUG[pic]]);add('常驻',ids.filter(id=>!S.T[id].user));add('大家发起的',ids.filter(id=>S.T[id].user).sort((a,b)=>S.T[b].n-S.T[a].n));
     const sub=id=>{const T=S.T[id];return id===TODAY?'今日推荐 · 已有 '+T.n+' 张':T.mine?'你刚发起的':T.user?`由 ${esc(T.by)} 发起 · ${T.n} 人发过`:T.n+' 条'};
@@ -281,6 +282,7 @@ function App(el,init){
   // 正文框随字数长高（上限在 CSS：.cmp-sc textarea 的 max-height，再长框内滚动）；字数放宽到 300 后不能再固定两三行
   const grow=t=>{t.style.height='auto';t.style.height=Math.max(t.scrollHeight,64)+'px'};
   const drawCompose=()=>{const C=S.cmp,pic=C.pics[0],plab=C.loc&&COURTS[C.loc]?COURTS[C.loc].n:'',ph=C.topic?(S.T[C.topic].ask||`说说 #${S.T[C.topic].t}`):(C.ph&&C.sc?C.ph:C.sc==='lost'?'捡到东西了？':'今天打得怎么样？'),old=$('.cmp-sc'),top=old?old.scrollTop:0,ae=$('[data-ctext]'),had=!!ae&&el.getRootNode().activeElement===ae,ss=had?ae.selectionStart:0,se=had?ae.selectionEnd:0;
+    const keepF=$('.compose [data-cfile]');   // 文件框跨重画保留同一个：系统选图开着时换掉它，选完的图会丢（iOS）
     $('.compose').innerHTML=`<div class="cmp-top"><button data-cx>取消</button><button class="bkh" data-gohome>场边</button><button class="go" data-cgo>${C.later?'稍后公开':'发布'}</button></div>
       <div class="cmp-sc">
         <button class="ctop${C.topic?' on':''}" data-ctp><em>#</em><b>${C.topic?esc(S.T[C.topic].t):'加个话题'}</b>${ic('chev','cv')}</button>
@@ -297,7 +299,7 @@ function App(el,init){
       <div class="pick${C.pick?' on':''}">${pickHTML(C)}</div>
       <div class="csh${C.sh?' on':''}"><div class="csh-b" data-cshx></div><div class="csh-p">${C.sh?shHTML(C.sh):''}</div></div>`;
     $('.cmp-sc').scrollTop=top;
-    const cf=$('[data-cfile]');if(cf)cf.onchange=()=>{const fs=[...cf.files];cf.value='';phAdd(fs)};phGo(C);
+    let cf=$('[data-cfile]');if(cf&&keepF){cf.replaceWith(keepF);cf=keepF}if(cf)cf.onchange=()=>{const fs=[...cf.files];cf.value='';phAdd(fs)};phGo(C);
     const cp=$('.compose');cp.classList.remove('cmp-ty');
     const ct=$('[data-ctext]'),fl=$('.compose .sts'),cn=$('.compose .cnote');ct.onfocus=()=>cp.classList.add('cmp-ty');ct.onblur=()=>cp.classList.remove('cmp-ty');ct.oninput=()=>{grow(ct);C.text=ct.value;clearTimeout(C.dt);C.dt=setTimeout(()=>phDraftSave(C),300);if(fl)fl.style.display=C.text?'none':'';if(cn)cn.style.display=C.text?'none':''};
     grow(ct);
@@ -307,14 +309,14 @@ function App(el,init){
   // 草稿立刻清、照片地址等下滑结束再释放（否则下滑途中照片会先变空白）。
   const closeCmp=()=>{const C=S.cmp;if(!C||C.closing)return;C.closing=true;el.classList.add('cmpclosing');
     kbDown(()=>{el.classList.remove('cmpclosing');if(S.cmp!==C)return;sbPhDraftClear();S.cmp=null;state();setTimeout(()=>phRelease(C),520)})};
-  const phChk=()=>{if(!phReal())return;const C=S.cmp;sbPhotosPaused((u,o)=>fetch(u,o)).then(v=>{if(S.phOff!==v){S.phOff=v;if(S.cmp&&S.cmp===C)drawCompose()}})};
+  const phChk=()=>{if(!phReal())return;const C=S.cmp;sbPhotosPaused((u,o)=>fetch(u,o)).then(v=>{const was=S.phOff===true;S.phOff=v;if(was!==v&&S.cmp===C&&C)drawCompose()})};
   const openCompose=o=>{clearTimeout(S.libT);S.cmp=Object.assign({pics:[],tone:'',text:'',loc:S.loc,ph:'',sc:null,sig:false,later:false,reply:'all',topic:null,keep:false,anon:false,replyOn:true,pick:false,lib:false,libReady:false,sh:null,ups:[]},o);
     if(phReal()&&!o.redo&&!(o.text||'').trim()&&!(o.ups&&o.ups.length)){const d=sbPhDraftGet(meUser().id);if(d){const C=S.cmp;C.text=d.text||'';C.tone=d.tone||'';if(!C.topic&&d.topic&&S.T[d.topic])C.topic=d.topic;if(d.loc&&COURTS[d.loc])C.loc=d.loc;
       C.ups=(d.ups||[]).slice(0,3).map(x=>({id:'u'+(++UID),st:'ok',p:1,url:x.th,name:x.name,w:x.w,h:x.h,th:x.th}));if(C.ups.length||C.text.trim())setTimeout(()=>toast('已恢复上次没发完的内容'),600)}}
     // 先把整页排好（在屏幕外），下一帧再滑上来：滑动时只动一整张卡片，没有任何东西在里面陆续出现
-    phChk();drawCompose();void $('.compose').offsetHeight;requestAnimationFrame(()=>requestAnimationFrame(state));
+    S.cmp.topic=tpId(S.cmp.topic);phChk();drawCompose();void $('.compose').offsetHeight;requestAnimationFrame(()=>requestAnimationFrame(state));
     // 打开即聚焦（要在点击这一下的调用栈里，iOS 才肯弹键盘）；选照片进来时不聚焦，免得键盘盖住照片格
-    if(!S.cmp.lib&&!S.cmp.sh){const t=$('[data-ctext]');if(t)try{t.focus({preventScroll:true})}catch(e){}}
+    if(!S.cmp.lib&&!S.cmp.sh&&!S.cmp.pickPh){const t=$('[data-ctext]');if(t)try{t.focus({preventScroll:true})}catch(e){}}
     // 照片最重，等卡片到位后再放进已经留好的格子里
     if(S.cmp.lib)S.libT=setTimeout(libFill,440)};
   const libFill=()=>{const C=S.cmp;if(!C||C.libReady)return;C.libReady=true;el.querySelectorAll('.compose .pkb').forEach(b=>{const q=b.dataset.pk;b.insertAdjacentHTML('afterbegin',PIC(q,'band'));const v=b.firstElementChild;if(v)v.animate([{opacity:0},{opacity:1}],{duration:180,easing:'ease-out'})})};
@@ -341,7 +343,8 @@ function App(el,init){
       <div class="scroll" style="padding-top:0"><div class="ah"><h3>我发布的场边</h3><p>你发的每一条都在这里。</p></div>
       ${nbqByMonth(mineA).map(({y,m,items})=>`<div class="mon">${y===y0?['','一','二','三','四','五','六','七','八','九','十','十一','十二'][m]+'月':y+'年'+m+'月'}</div><div class="ag">${items.map(x=>x.pic?`<div class="at" data-pic="${x.id}">${PIC(x.pic,'hero',x.tone,{sz:ALSZ,lazy:true})}<em>${md(x.t)}${x.priv?' · 仅自己':''}</em></div>`:`<div class="at tx3"><p>${esc(x.x)}</p><em>${md(x.t)}${x.priv?' · 仅自己':''}</em></div>`).join('')}</div>`).join('')}${pgHTML('mine')}</div>`;pgWatch()};
   let undoT;
-  const showUndo=msg=>{const u=$('.undo'),D=S.undoHold?6e5:8000;u.innerHTML=S.real?`<span>已发布</span><i></i>`:`<span>${msg}</span><button data-undo>撤回</button><i></i>`;u.classList.add('show');
+  // 真实模式没有「撤回」按钮：加 .solo，左右留白对称。这里别用块注释：上面的 accept="image/*" 会让静态守卫把中间整段当注释
+  const showUndo=msg=>{const u=$('.undo'),D=S.undoHold?6e5:8000;u.classList.toggle('solo',!!S.real);u.innerHTML=S.real?`<span>已发布</span><i></i>`:`<span>${msg}</span><button data-undo>撤回</button><i></i>`;u.classList.add('show');
     u.querySelector('i').animate([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],{duration:D,easing:'linear',fill:'forwards'});clearTimeout(undoT);undoT=setTimeout(()=>u.classList.remove('show'),D)};
   const collapse=row=>{const n=row.closest('.slot')||row.closest('.it')||row,h=n.offsetHeight;n.style.overflow='hidden';
     n.animate([{height:h+'px',opacity:1},{height:'0px',opacity:0,marginTop:'0px',marginBottom:'0px'}],{duration:440,easing:'cubic-bezier(.4,0,.2,1)'}).onfinish=()=>n.remove()};
@@ -558,7 +561,7 @@ function App(el,init){
       if(A==='mute'){const x=find(S.open);x.closed=!x.closed;track('sb_replies_toggle',{post_id:x.id,open:!x.closed});drawSheet();toast(x.closed?'已关闭回复':'已允许回复')}
       if(A==='share'){S.share='photo';drawShare();state()}
       return}
-    if('efill' in d||'esay' in d){const pic=d.esay==='pic';openCompose({topic:TODAY,text:d.efill||'',ph:S.T[TODAY]&&S.T[TODAY].ask,lib:pic&&!phReal()});if(pic&&phReal()&&!phOff()){const cf=$('[data-cfile]');if(cf)cf.click()}return}   // 发照片：真实模式直接弹系统选图（同相机按钮）；不展开旧示意图相册（它不再内置图片，只剩 5 个空格 · 11-30）
+    if('efill' in d||'esay' in d){const pic=d.esay==='pic';openCompose({topic:TODAY,text:d.efill||'',ph:S.T[TODAY]&&S.T[TODAY].ask,lib:pic&&!phReal(),pickPh:pic&&phReal()&&!phOff()});if(pic&&phReal()&&!phOff()){const cf=$('[data-cfile]');if(cf)cf.click()}return}   // 发照片：真实模式直接弹系统选图（同相机按钮）；不展开旧示意图相册（它不再内置图片，只剩 5 个空格 · 11-30）
     if('qtx' in d){S.qtp=null;drawQ();return}
     if('qx' in d){const q=S.qhq||{};const v=inp.value.trim();inp.value='';drawComposer();qClose();inp.blur();openCompose({text:v,ph:q.t,topic:S.qtp,sc:q.sc});return}
     if('place' in d){S.lpOn?closeLp():openLp();return}
@@ -569,7 +572,7 @@ function App(el,init){
     if('more' in d){flushNew();return}
     if('cmore' in d){flushCourt();return}
     if('wmore' in d){flushWall();return}
-    if('send' in d){if(!S.gok){need('post',()=>again(t));return}const v=inp.value.trim(),lk=S.loc,tp=el.classList.contains('qing')?S.qtp:null;if(S.real&&!v){toast('写一句再发吧');return}
+    if('send' in d){if(!S.gok){need('post',()=>again(t));return}const v=inp.value.trim(),lk=S.loc,tp=el.classList.contains('qing')?tpId(S.qtp):null;if(S.real&&!v){toast('写一句再发吧');return}
       {const c=SB_LINK.test(v)?'message_link':sbRate(S,'sb_post');if(c){say(c);return}}flyArrow(t);sc.scrollTop=0;const tk=tkind(tp);
       const nx={id:S.real?'t'+(++UID):++UID,t:Date.now(),x:v||'（一张照片）',w:lk,km:lk?(KM[lk]??null):null,b:0,r:[],pic:S.real?undefined:S.photo?'sunset':null,topic:tp||undefined,mine:true,views:0,...(S.real?{u:meUser(),real:1,tmp:1}:{})};insertPost(nx,true);subEv(S.lastMine.id,S.photo?1:0,tk,lk,false,'bar');if(S.real)realSend(nx,realBody(v,tp,lk),()=>{inp.value=v;drawComposer()});
       S.photo=false;inp.value='';drawComposer();qClose();inp.blur();S.qtp=null;showUndo(tp?`已发布 · No.${S.T[tp].n}`:'已发布');return}
@@ -601,8 +604,8 @@ function App(el,init){
       {const nt=C.topic&&S.T[C.topic]&&S.T[C.topic].fresh,c=SB_LINK.test(C.text)?'message_link':(nt&&sbRate(S,'sb_topic',true))||sbRate(S,'sb_post',true);if(c){say(c);return}sbRate(S,'sb_post');if(nt){sbRate(S,'sb_topic');S.T[C.topic].fresh=0}}
       const lk=C.loc,redo=C.redo,after=()=>{if(redo)redoDel(redo)};if(redo&&!S.real)redoDel(redo);S.cmp=null;sbPhDraftClear();state();const pid=S.real?'t'+(++UID):++UID,txt=C.text.trim();subEv(pid,C.pics.length+np,tk,lk,C.later,'compose');
       if(C.later){if(S.real)realSend(null,realBody(txt,C.topic,lk,{later:true,closed:!C.replyOn,tone:C.tone,ups:C.ups}),()=>{},after);toast('好的，2 小时后公开');return}
-      sc.scrollTop=0;const co={tone:C.tone,closed:!C.replyOn,ups:C.ups};setTimeout(()=>{const nx=norm([{id:pid,t:Date.now(),x:C.text.trim()||'（一张照片）',w:lk,km:lk?(KM[lk]??null):null,b:0,r:[],pics:C.pics.length?C.pics.slice():undefined,tone:C.tone,area:false,anon:C.anon,mine:true,views:0,closed:!C.replyOn,topic:C.topic||undefined,keep:C.keep,...(S.real?{u:meUser(),real:1,tmp:1,pics:co.ups.length?co.ups.map(u=>({ph:1,t:u.url,u:u.fu||u.url,w:u.w,h:u.h})):undefined,pic:undefined}:{})}])[0];insertPost(nx,true);if(S.real)realSend(nx,realBody(txt,C.topic,lk,co),()=>{inp.value=txt;drawComposer()},after)},420);
-      inp.value='';drawComposer();setTimeout(()=>showUndo(C.topic?`已发布 · No.${S.T[C.topic].n}`:'已发布'),480);return}
+      sc.scrollTop=0;const co={tone:C.tone,closed:!C.replyOn,ups:C.ups};setTimeout(()=>{const tp=tpId(C.topic),nx=norm([{id:pid,t:Date.now(),x:C.text.trim()||'（一张照片）',w:lk,km:lk?(KM[lk]??null):null,b:0,r:[],pics:C.pics.length?C.pics.slice():undefined,tone:C.tone,area:false,anon:C.anon,mine:true,views:0,closed:!C.replyOn,topic:tp||undefined,keep:C.keep,...(S.real?{u:meUser(),real:1,tmp:1,pics:co.ups.length?co.ups.map(u=>({ph:1,t:u.url,u:u.fu||u.url,w:u.w,h:u.h})):undefined,pic:undefined}:{})}])[0];insertPost(nx,true);if(S.real)realSend(nx,realBody(txt,tp,lk,co),()=>{inp.value=txt;drawComposer()},after)},420);
+      inp.value='';drawComposer();const tn=C.topic&&S.T[C.topic];setTimeout(()=>showUndo(tn?`已发布 · No.${tn.n}`:'已发布'),480);return}
     if(d.user){const u=UREG[d.user];if(!u)return;$('.acts .g').innerHTML=`<div class="uc">${av(u,56)}<b>${esc(u.n)}</b><p>${u.me?'这是你':u.real?'':`水平 ${u.lv} · 常在 ${esc(u.area)} 一带 · 打过 ${u.g} 场球局`}</p><small>场边没有私信。想一起打，可以在「球局」里约。</small></div>${u.me?'':`<button data-act="block" data-un="${esc(u.n)}">屏蔽 ${esc(u.n)}<small>互相看不到对方发的内容</small></button><button class="warn" data-act="report">举报</button>`}`;el.classList.add('acting');return}
     if(d.rto!==undefined&&t.matches('.rr')){if(!d.rto)return;if(S.rto===d.rto){clearRto();return}setRto(d.rto,t);return}
     if('rtox' in d){S.rto=null;const c=$('.sheet .rtc');if(c)c.innerHTML='';return}
@@ -616,7 +619,7 @@ function App(el,init){
     if('aback' in d){S.album=false;state();return}
     if('undo' in d){const x=S.lastMine;if(!x)return;if(S.real)sendDelete(x);$('.undo').classList.remove('show');el.querySelectorAll(`[data-s] [data-ln="${x.id}"],.wall [data-ln="${x.id}"]`).forEach(collapse);
       S.L=S.L.filter(y=>y!==x);if(x.topic&&S.T[x.topic].n===x.floor){S.T[x.topic].n--;const c=list.querySelector('.tpc');if(c)c.outerHTML=topicCard()}setCnt();S.lastMine=null;homeSync(480);toast('已撤回');return}
-    if(d.topic){if(t.closest('.sheet,.tpc,.wg')){setF({k:'topic',v:d.topic});return}setF(S.f&&S.f.k==='topic'&&S.f.v===d.topic?null:{k:'topic',v:d.topic});return}
+    if(d.topic){const v=tpId(d.topic);if(t.closest('.sheet,.tpc,.wg')){setF({k:'topic',v});return}setF(S.f&&S.f.k==='topic'&&S.f.v===v?null:{k:'topic',v});return}
     if('fx' in d){setF(null);return}
     if(d.vw){if(S.vw===d.vw)return;S.vw=d.vw;el.querySelectorAll('[data-vw]').forEach(b=>b.classList.toggle('on',b===t));swap(null,true);return}
     if('wback' in d){S.wall=null;S.wpend=null;state();return}
@@ -624,8 +627,8 @@ function App(el,init){
     if('wgo' in d){openCompose({topic:S.wall});return}
     if(d.jie){openCompose({topic:d.jie});return}
     if(d.tnew){const r=sbTopicResolve(d.tnew,S.T);if(r.err){say(r.err);return}if(r.id){S.cmp.topic=r.id;S.cmp.sc=null;setTimeout(closeSh,120);return}
-      const id='c'+(++UID);S.T[id]={fresh:1,t:r.title,k:'由 你 发起',q:'',ask:'',fills:[],n:0,user:1,by:'你',mine:1};S.cmp.topic=id;S.cmp.sc=null;setTimeout(closeSh,120);return}
-    if(d.tp!==undefined){const C=S.cmp;C.topic=d.tp||null;C.sc=null;if(C.sh){el.querySelectorAll('[data-tp]').forEach(b=>b.classList.toggle('on',b===t));setTimeout(closeSh,160)}else{drawCompose();topicIn()}return}
+      const id='c'+(++UID);S.T[id]={fresh:1,nw:1,t:r.title,k:'由 你 发起',q:'',ask:'',fills:[],n:0,user:1,by:'你',mine:1};TOPICS[id]=S.T[id];S.cmp.topic=id;S.cmp.sc=null;setTimeout(closeSh,120);return}
+    if(d.tp!==undefined){const C=S.cmp;C.topic=tpId(d.tp)||null;C.sc=null;if(C.sh){el.querySelectorAll('[data-tp]').forEach(b=>b.classList.toggle('on',b===t));setTimeout(closeSh,160)}else{drawCompose();topicIn()}return}
     if('ctp' in d){openSh('topic');return}
     if('cset' in d){openSh('set');return}
     if('cshx' in d){closeSh();return}
@@ -716,9 +719,9 @@ function App(el,init){
     if(!x._bn){x.b=Math.max(0,(+d.post.balls||0)-(d.post.my_ball?1:0));x.my=!!d.post.my_ball}
     x.closed=d.post.replies_open===false;refreshRow(x);paintBall(x);
     if(String(S.open)===String(x.id)){const ri=$('[data-rin]'),v=ri&&ri.value;drawSheet();if(v){const n=$('[data-rin]');if(n){n.value=v;if(n.oninput)n.oninput()}}}};
-  // 发布：body 里不带照片（一期纯文字）；topic_title = 大家发起的新话题（二期入口关着）
+  // 发布：topic_title = 大家发起的新话题（临时编号只在本机，不发给服务器）
   const realBody=(v,tp,lk,o={})=>{const b={body:v,forever:true};   // 界面已说明长期保留的版本才带（旧版页面发的仍 24 小时）
-    if(tp){const T=S.T[tp];if(T&&T.fresh)b.topic_title=T.t;else b.topic_id=tp}const c=lk&&COURTS[lk];if(c&&c.vid&&!(VEN[c.vid]&&VEN[c.vid].custom))b.venue_id=c.vid;   // 本机球场不发给服务器（同 nbqNoCustom）
+    tp=tpId(tp);if(tp){const T=S.T[tp];if(T&&T.nw)b.topic_title=T.t;else b.topic_id=tp}const c=lk&&COURTS[lk];if(c&&c.vid&&!(VEN[c.vid]&&VEN[c.vid].custom))b.venue_id=c.vid;   // 本机球场不发给服务器（同 nbqNoCustom）
   if(o.later)b.later=true;if(o.closed)b.replies_open=false;if(o.tone)b.tone=o.tone;if(o.ups&&o.ups.length)b.photos=o.ups.map(u=>({key:'sb/'+rlMe()+'/'+u.name+'.jpg',w:u.w,h:u.h}));return b};
   // 举报 / 不感兴趣 / 屏蔽：画面先动，接口失败再回滚并说人话（#369 PR-C）
   const rlSafe=async(path,b,undo)=>{const net=rlNet();if(!net)return;const r=await net.post(path,b);if(!r.ok){if(undo)undo();if(r.code!=='login_required')say(r.code)}};
@@ -729,7 +732,8 @@ function App(el,init){
     if(!r.ok){if(x){const old=x.id;S.L=S.L.filter(y=>y!==x);S.pend=(S.pend||[]).filter(y=>y!==x);el.querySelectorAll(`[data-s] [data-ln="${old}"],.wall [data-ln="${old}"]`).forEach(collapse);S.lastMine=null;$('.undo').classList.remove('show');setCnt();pillSync();homeSync(480)}
       if(r.code!=='login_required')say(r.code);if(restore)restore();return}
     if(after)after();if(!x)return;const old=x.id;x.id=r.data.id;x.floor=+r.data.floor||x.floor;x.t=sbTs(r.data.publish_at);delete x.tmp;
-    if(r.data.topic_id&&r.data.topic_id!==x.topic){x.topic=r.data.topic_id;sbTopicEnsure(S.T,x.topic);sbTopicEnsure(TOPICS,x.topic)}
+    if(r.data.topic_id&&r.data.topic_id!==x.topic){const tmp=S.T[x.topic],info=tmp&&tmp.nw?{title:tmp.t,kind:'user'}:null;const tid=x.topic;x.topic=r.data.topic_id;sbTopicEnsure(S.T,x.topic,info);sbTopicEnsure(TOPICS,x.topic,info);   // 新发起的话题：临时编号换成服务器的，名字带过去
+      if(info){S.L.concat(S.pend||[]).forEach(y=>{if(y.topic===tid)y.topic=x.topic});if(S.cmp&&S.cmp.topic===tid)S.cmp.topic=x.topic;if(S.f&&S.f.v===tid)S.f.v=x.topic;if(S.wall===tid)S.wall=x.topic;[S.T,TOPICS].forEach(m=>{if(m[tid])m[tid].moved=x.topic})}}   // 同名话题的第二条草稿 / 乐观帖也改指向服务器编号，临时项只记别名、不删（复核发现的竞态）
     refreshRow(x,old);recount();if(x.cancel){x.cancel=0;sendDelete(x)}};
   const sendReply=async(x,r0,v,toId,restore)=>{const net=rlNet();if(!net)return;r0.sent=1;const b={body:v};if(toId)b.to=toId;const slot='sbr'+x.id,k=NBQ_IDEM.key(slot,b),r=await net.post('/api/sideline/posts/'+x.id+'/replies',b,{idem:k});NBQ_IDEM.done(slot,r);
     if(!r.ok){x.r=x.r.filter(q=>q!==r0);x.rn=Math.max(0,(x.rn||1)-1);if(String(S.open)===String(x.id))drawSheet();refreshRow(x);if(r.code!=='login_required')say(r.code);if(restore)restore();return}

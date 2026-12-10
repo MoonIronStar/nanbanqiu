@@ -179,11 +179,11 @@ const { U, NOW } = M;
   T('通知点开：读不到的（已删 / 看不到）→ 不打开、说已经不在了', (await E(id => SBV.api.ensure(id), U('5'))) === false);
   T('通知过时检查：真实模式没读进来的不当成已不在', await E(id => sbGone({ kind: 'sb_ball', sb_post_id: id }), U('4')) === null);
 
-  // ---- 一期开关（PR-D）：真实模式不出「稍后公开」「新建话题」；照片开关默认开 ----
+  // ---- 一期开关（PR-D）：真实模式不出「稍后公开」；照片、新建话题开关默认开 ----
   await dc('[data-cam]'); await pg.settle(600);
   await dc('[data-cset]'); await pg.settle(500);
   T('一期：发布设置里没有「2 小时后再公开」，有「允许回复」', await SRQ('.csh', "r.textContent.includes('允许回复') && !r.textContent.includes('2 小时后再公开')"), await SRQ('.csh', 'r.textContent'));
-  T('一期：照片开关默认开，稍后公开 / 新话题默认关', await E(() => SB.flags.photos() === true && SB.flags.later() === false && SB.flags.newTopic() === false));
+  T('照片 / 新话题开关默认开，稍后公开默认关', await E(() => SB.flags.photos() === true && SB.flags.later() === false && SB.flags.newTopic() === true));
   T('一期：照片开关能紧急关', await E(() => { window.NBQ_SB_PHOTOS_ON = false; const o = SB.flags.photos(); delete window.NBQ_SB_PHOTOS_ON; return o === false }));
   // ---- #393 P4b：发布页真选图 → 压缩 → 上传 → 发布带 photos（开关 NBQ_SB_PHOTO_POST）----
     await E(() => { window.NBQ_SB_PHOTO_POST = true }); await dc('[data-cx]'); await pg.settle(600); await dc('[data-cam]'); await pg.settle(800);
