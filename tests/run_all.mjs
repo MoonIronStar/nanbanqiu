@@ -386,7 +386,8 @@ NODE_PATH = NODE_PATH.filter(Boolean).join(path.delimiter);
 const pwOk = (() => { try { execSync(`node -e "require('playwright')"`, { env: { ...process.env, NODE_PATH }, stdio: 'pipe' }); return true } catch (_) { return false } })();
 if (LIST.some(t => !['static', 'schema', 'unit', 'pg'].includes(t.suite))) need(pwOk, '找不到 playwright。安装：npm i -g playwright && npx playwright install chromium');
 // 浏览器起不来 = 环境问题：开跑前真启动一次，别让整批浏览器测试 0 秒假红。挑到的路径传给子进程（不走 preload 的 e2e 也用得上）
-if (LIST.some(t => !['static', 'schema', 'unit', 'pg'].includes(t.suite))) {
+// 只在本机做：CI 里这时退出 2 还没写失败名单，tests.yml 接着跑 --failed 会选出 0 项、退出 0（假绿）。CI 保持原样：浏览器测试逐项红
+if (!process.env.CI && LIST.some(t => !['static', 'schema', 'unit', 'pg'].includes(t.suite))) {
   const exe = browser.chromiumPath(), found = fs.existsSync(exe);
   if (found) process.env.NBQ_CHROMIUM = exe;
   const probe = `require('playwright').chromium.launch(${JSON.stringify(found ? { executablePath: exe } : {})}).then(b => b.close()).catch(e => { console.error(e.message.split('\\n')[0]); process.exit(1) })`;
