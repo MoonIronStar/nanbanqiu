@@ -40,9 +40,21 @@ try {
   const gDouble = await mk({ type: 'doubles', host: B, others: [A, C, D], at: `timestamptz '2026-01-10 14:00:00+00'` });   // 墨尔本 1 月 11 日
   const gRally = await mk({ type: 'rally', host: A, others: [B], at: `now() - interval '3 days'`, min: 60 });
   const Z = id(7); await q(`insert into users(id,phone_e164,nickname,utr) values ($1,'+61400000007','已注销',5)`, [Z]);
-  const gLong = await mk({ venue: VL, type: 'doubles', others: [A, Z], at: `now() - interval '4 days'` });
+  const gLong = await mk({ venue: VL, type: 'doubles', others: [A, Z], pending: [E], at: `now() - interval '4 days'` });   // E 只是申请中
   await q('update users set anonymized_at = now() where id = $1', [Z]);
   const gFill = await mk({ host: A, others: [], filled: 1, at: `now() - interval '5 days'` });
+  const H = id(8), I = id(9);
+  for (const [u, nm] of [[H, 'Hal'], [I, 'Ivy']]) await q(`insert into users(id,phone_e164,nickname,utr) values ($1,$2,$3,5)`, [u, '+6140000' + u.slice(-4), nm]);
+  const gGone = await mk({ type: 'doubles', others: [A, H, I], at: `now() - interval '6 days'` });
+  T('H 本人注销（未满 30 天，还没匿名化）', (await as(H, 'select api_account_delete() v')).ok);
+  await q(`update users set status = 'banned' where id = $1`, [I]);
+  // 约球的自填场地（venue_id 为空、只有 venue_name）；另有一个被婉拒的人
+  const mkOwn = async (name, at) => { const g = await one(`insert into games(share_code,game_type,capacity,utr_min,utr_max,host_id,venue_id,venue_name,visibility,starts_at,duration_min) values (substr(md5(random()::text),1,8),'singles',2,1,16,$1,null,$2,'private',${at},60) returning id`, [B, name]);
+    for (const [u, st, why] of [[B, 'approved'], [A, 'approved'], [E, 'rejected', 'pass']]) await q(`insert into game_participants(game_id,user_id,status,decline_reason) values ($1,$2,$3,$4) on conflict (game_id,user_id) do update set status = excluded.status`, [g, u, st, why || null]);
+    await q(`update games set status='completed' where id=$1`, [g]); return g };
+  const gOwn = await mkOwn('朋友小区球场', `now() - interval '7 days'`);
+  const gOwnLong = await mkOwn('Somewhere Behind The Old Library Courts', `now() - interval '8 days'`);   // 39 字
+  const gBoth = await mk({ venue: await mkV('Northern Suburbs Community Tennis Centre', 'Northern Suburbs Community Tennis'), at: `now() - interval '9 days'` });   // 全名、简称都超 30
   // —— 不该带的
   await mk({ status: 'cancelled' });
   await mk({ host: A, others: [] });                       // 没人参加
@@ -57,22 +69,27 @@ try {
   const mine = await save(A, { game_id: gMine, played_on: '2026-02-01', notes: [{ kind: 'good', body: '自己写的' }] });
 
   let G = await get(A); T('打开前：opened=false，读接口不带入', G.opened === false && G.logs.length === 1 && G.logs[0].auto === false, G);
-  let r = await open(A); T('第一次打开：带入 4 场', r.ok && r.v.first === true && r.v.added === 4, r);
+  let r = await open(A); T('第一次打开：带入 8 场', r.ok && r.v.first === true && r.v.added === 8, r);
   G = await get(A);
   const by = g => G.logs.find(l => l.game_id === g);
-  T('读回：opened=true，只有该带的 + 原来那条', G.opened === true && G.logs.length === 5 && [gDouble, gRally, gLong, gFill, gMine].every(by), G.logs.map(l => l.game_id));
+  T('读回：opened=true，只有该带的 + 原来那条', G.opened === true && G.logs.length === 9 && [gDouble, gRally, gLong, gFill, gGone, gOwn, gOwnLong, gBoth, gMine].every(by), G.logs.map(l => l.game_id));
   T('带入的打 auto 标记，自己记的不动', [gDouble, gRally, gLong, gFill].every(g => by(g)?.auto === true) && by(gMine)?.auto === false && by(gMine).id === mine.v.id);
   const d = by(gDouble) || {};
   T('日期按墨尔本、双打、时长、球场', d.played_on === '2026-01-11' && d.fmt === 'double' && +d.dur_h === 1.5 && d.venue_id === V && d.place === 'Royal Park Tennis', d);
   T('球友进 opponents：长昵称截 12、通不过校验的略过；搭档 / 比分 / 笔记为空', JSON.stringify([...(d.opponents || [])].sort()) === JSON.stringify(['Ben', 'abcdefghijkl']) && !d.partners.length && d.score === null && !d.notes.length, d);
   T('对拉按单打', by(gRally)?.fmt === 'single' && +by(gRally).dur_h === 1);
   T('球场全名超 30 字 → 用简称', by(gLong)?.place === 'Long Club', by(gLong));
-  T('已注销的球友不带名字', by(gLong)?.opponents.join() === 'Ben', by(gLong)?.opponents);
+  T('已匿名化的球友、只在申请中的人都不带名字', by(gLong)?.opponents.join() === 'Ben', by(gLong)?.opponents);
+  T('注销中、封禁的球友不带名字（口径同 public_profiles.gone）', by(gGone)?.opponents.join() === 'Ben', by(gGone)?.opponents);
   T('只有线下补位也算打过，球友为空', by(gFill)?.opponents.length === 0, by(gFill));
+
+  T('自填场地的球局也带：地点用自填名、场地号为空、被婉拒的人不带', by(gOwn)?.place === '朋友小区球场' && by(gOwn).venue_id === null && by(gOwn).opponents.join() === 'Ben', by(gOwn));
+  T('自填场地名超 30 字 → 截到 30', by(gOwnLong)?.place === 'Somewhere Behind The Old Libra', by(gOwnLong));
+  T('球场全名、简称都超 30 字 → 全名截到 30', by(gBoth)?.place === 'Northern Suburbs Community Ten' && by(gBoth).venue_id !== null, by(gBoth));
 
   // —— 只一次
   await mk({ at: `now() - interval '1 days'` });
-  r = await open(A); T('第二次打开：first=false，不再带（之后打完的走「打完没写」）', r.ok && r.v.first === false && r.v.added === 0 && (await get(A)).logs.length === 5, r);
+  r = await open(A); T('第二次打开：first=false，不再带（之后打完的走「打完没写」）', r.ok && r.v.first === false && r.v.added === 0 && (await get(A)).logs.length === 9, r);
 
   // —— 再写并到带入的那条
   const body = { game_id: gRally, played_on: by(gRally)?.played_on, kind: 'play', fmt: 'single', place: null, partners: [], opponents: [], score: null, dur_h: null, notes: [{ kind: 'fix', body: '抛球靠前' }] };
@@ -90,6 +107,8 @@ try {
   await q('delete from growth_opens where user_id=$1', [A]);   // 强行再带一次：删过的和 skip 过的也不回来
   r = await open(A); G = await get(A);
   T('即使重新带入，删掉 / 先不写的也不回来', r.ok && !G.logs.some(l => l.game_id === gLong || l.game_id === gSkip), r);
+  const again = await save(A, { game_id: gLong, played_on: '2026-02-03' });   // 删过（已记「先不写」）又手动记回来
+  T('先不写过的场次手动记回来，再删掉不报错', again.ok && (await del(A, again.v.id)).ok && (await get(A)).skips.filter(x => x === gLong).length === 1, again);
   const free = await save(A, { played_on: '2026-02-02' }); const n0 = (await get(A)).skips.length;
   await del(A, free.v.id); T('删没有球局的记录不写 skip', (await get(A)).skips.length === n0);
 
@@ -99,6 +118,55 @@ try {
   T('并发打开：只带一次', two.every(x => x.ok) && two.filter(x => x.v.first).length === 1, two);
   T('最多最近 200 场', await one('select count(*)::int from growth_logs where user_id=$1', [F]) === 200
     && await one(`select (min(played_on) >= mel_today() - 210) from growth_logs where user_id=$1`, [F]) === true);
+
+  // —— 并入与改写的细节
+  const J = id(10), K = id(11), L = id(12);
+  for (const [u, nm] of [[J, 'Jo'], [K, 'Kim'], [L, 'Lee']]) await q(`insert into users(id,phone_e164,nickname,utr) values ($1,$2,$3,5)`, [u, '+6140000' + u.slice(-4), nm]);
+  const jg = [];
+  for (let i = 0; i < 8; i++) jg.push(await mk({ host: J, type: 'doubles', others: [K, L], at: `now() - interval '${i + 1} days'` }));
+  await open(J);
+  const jb = async g => (await get(J)).logs.find(l => l.game_id === g);
+  const put = async (g, x) => { const l = await jb(g); return save(J, { game_id: g, played_on: l.played_on, kind: 'play', ...x }) };
+  const NAMES = 'Kim,Lee', P0 = 'Royal Park Tennis';
+  let w = await put(jg[0], { fmt: 'solo', partners: [], opponents: [], place: P0 });
+  T('并入时改成「练习」：不留带入的对手', w.ok && w.v.fmt === 'solo' && !w.v.opponents.length, w);
+  w = await put(jg[1], { opponents: null });
+  T('并入时没给单双打、对手传 null：保留带入值', w.ok && w.v.fmt === 'double' && w.v.opponents.join() === NAMES && w.v.venue_id === V && w.v.place === P0, w);
+  w = await put(jg[2], { fmt: 'double', partners: ['Kim', 'Lee'], opponents: [], place: P0 });
+  T('并入时带入的名字改填成搭档：不在对手里重复', w.ok && w.v.partners.join() === NAMES && !w.v.opponents.length, w);
+  w = await put(jg[3], { fmt: 'double', opponents: [], place: '别的球场' });
+  T('并入时换了地点名：不再挂原球场 venue_id', w.ok && w.v.place === '别的球场' && w.v.venue_id === null, w);
+  let l4 = await jb(jg[4]);
+  w = await save(J, { id: l4.id, game_id: jg[4], played_on: l4.played_on, fmt: 'double', place: P0 });
+  T('按 id 改、没传 venue_id 且地点名没变：venue_id 保留', w.ok && w.v.venue_id === V, w);
+  w = await save(J, { id: l4.id, game_id: jg[4], played_on: l4.played_on, fmt: 'double', place: '别的球场' });
+  T('按 id 改了地点名：venue_id 清掉', w.ok && w.v.venue_id === null, w);
+  const l5 = await jb(jg[5]);
+  w = await save(J, { id: l5.id, game_id: jg[5], played_on: l5.played_on, fmt: 'double', place: P0, venue_id: null });
+  T('按 id 改、明确传 venue_id: null：清掉', w.ok && w.v.venue_id === null, w);
+  const l6 = await jb(jg[6]);
+  w = await save(J, { id: l6.id, game_id: jg[6], played_on: l6.played_on, fmt: 'double' });
+  T('按 id 改、清掉地点名：venue_id 一起清', w.ok && w.v.place === null && w.v.venue_id === null, w);
+
+  // —— 打开与「记下」同时发生：先记的那条保留，带入跳过这场，不报错
+  const M = id(13); await q(`insert into users(id,phone_e164,nickname,utr) values ($1,'+61400000013','Moe',5)`, [M]);
+  const gM = await mk({ host: M, others: [K] });
+  const hold = await pool.connect(); let opening;
+  try {
+    await hold.query('begin'); await hold.query('set local role nbq_user'); await hold.query(`select set_config('nbq.uid', $1, true)`, [M]);
+    await hold.query('select api_growth_save($1::jsonb)', [JSON.stringify({ game_id: gM, played_on: '2026-03-01', notes: [{ kind: 'good', body: '同时记的' }] })]);
+    opening = open(M); await new Promise(f => setTimeout(f, 500));
+    await hold.query('commit');
+  } finally { hold.release() }
+  const om = await opening, gm = await get(M);
+  T('打开排在保存后面：不报错、不重复带', om.ok && om.v.first === true && om.v.added === 0 && gm.logs.length === 1 && gm.logs[0].notes.length === 1, om);
+
+  // —— 每人 5000 条总上限
+  const N = id(14); await q(`insert into users(id,phone_e164,nickname,utr) values ($1,'+61400000014','Ned',5)`, [N]);
+  for (let i = 0; i < 3; i++) await mk({ host: N, others: [K], at: `now() - interval '${i + 1} days'` });
+  await q(`insert into growth_logs(user_id, played_on) select $1, date '2025-01-01' from generate_series(1, 4999)`, [N]);
+  const on = await open(N);
+  T('总数到 5000 就不再带', on.ok && on.v.added === 1 && await one('select count(*)::int from growth_logs where user_id=$1', [N]) === 5000, on);
 
   // —— 权限
   T('没登录 → login_required', bad(await open(null), 'login_required'));
@@ -117,8 +185,9 @@ try {
   const src = async n => one(`select prosrc from pg_proc where proname = $1`, [n]);
   const names = ['api_growth_open', 'api_growth_save', 'api_growth_del', 'api_growth_get', 'nbq_growth_try', 'nbq_growth_export', 'nbq_growth_wipe'];
   const before = await Promise.all(names.map(src));
-  const mig = fs.readFileSync(path.join(DIR, 'server/migrations/20261211_growth_open.sql'), 'utf8');
-  let e1 = null; try { await q(mig); await q(mig) } catch (e) { e1 = e.message } T('迁移连跑两次不报错', e1 === null, e1);
+  const migs = ['20261211_growth_open', '20261211_growth_open_v2'].map(m => fs.readFileSync(path.join(DIR, 'server/migrations', m + '.sql'), 'utf8'));
+  let e1 = null; try { for (const m of [...migs, ...migs]) await q(m) } catch (e) { e1 = e.message } T('两个迁移按顺序连跑两次不报错', e1 === null, e1);
+  T('两个版本都登记了（两库比对看这个清单）', await one(`select count(*)::int from schema_migrations where version in ('20261211_growth_open', '20261211_growth_open_v2')`) === 2);
   T('迁移里的函数与 schema.sql 一致', (await Promise.all(names.map(src))).every((s, i) => s === before[i]));
 } catch (e) { fail++; console.log('FAIL 异常 ' + e.stack) } finally { await pool?.end(); c.stop() }
 console.log(`growth_open: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

@@ -114,7 +114,7 @@ try {
   const src = async n => (await q(`select prosrc from pg_proc where proname = $1`, [n])).rows[0].prosrc;
   const before = { s: await src('api_growth_save'), e: await src('api_export_me'), j: await src('job_anonymize_deleted') };
   const mig = fs.readFileSync(path.join(DIR, 'server/migrations/20261208_growth_logs.sql'), 'utf8');
-  let e1 = null; try { await q(mig); await q(mig); for (const m of ['20261209_growth_assess', '20261211_growth_open']) await q(fs.readFileSync(path.join(DIR, 'server/migrations', m + '.sql'), 'utf8')) /* 后面的迁移重新定义过这些函数，按顺序再跑 */ } catch (e) { e1 = e.message } T('迁移连跑两次不报错', e1 === null, e1);
+  let e1 = null; try { await q(mig); await q(mig); for (const m of ['20261209_growth_assess', '20261211_growth_open', '20261211_growth_open_v2']) await q(fs.readFileSync(path.join(DIR, 'server/migrations', m + '.sql'), 'utf8')) /* 后面的迁移重新定义过这些函数，按顺序再跑 */ } catch (e) { e1 = e.message } T('迁移连跑两次不报错', e1 === null, e1);
   T('迁移里的函数与 schema.sql 一致', (await src('api_growth_save')) === before.s && (await src('api_export_me')) === before.e && (await src('job_anonymize_deleted')) === before.j);
 } catch (e) { fail++; console.log('FAIL 异常 ' + e.stack) } finally { await pool?.end(); c.stop() }
 console.log(`growth: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

@@ -292,7 +292,7 @@
 
 ### 我的网球手帐（#992，ADR 0025 D2）· `GET /api/growth` · `POST /api/growth` · `DELETE /api/growth/:id` · `POST /api/growth/insight` · `POST /api/growth/ask-later` · `POST /api/growth/assess` · `POST /api/growth/skip` · `POST /api/growth/open`
 - 读 `api_growth_get()`：`{logs:[{id, game_id, played_on, kind, fmt, venue_id, place, partners[], opponents[], score, coach, lesson_kind, fee, dur_h, created_at, updated_at, notes:[{id, pos, kind, skill, body, asked_on, created_at, updated_at, insights:[{id, said_on, body, created_at}]}]}]}`，按 played_on、created_at 倒序；只有自己的（三张表 RLS，前台不能直接写表）
-- 写 `api_growth_save(p jsonb)` → `{log}`（同上一条的形状）：带 `id` = 更新（记录字段整条覆盖，`game_id` 不能改）；笔记**按 id 合并**：带 id 的改、不带的新建、没出现的删（体会跟着笔记走，不会因为重存而丢）；带 `Idempotency-Key` 幂等
+- 写 `api_growth_save(p jsonb)` → `{log}`（同上一条的形状）：带 `id` = 更新（记录字段整条覆盖，`game_id` 不能改；例外：没传 `venue_id` 键且地点名没变时保留原 `venue_id`）；笔记**按 id 合并**：带 id 的改、不带的新建、没出现的删（体会跟着笔记走，不会因为重存而丢）；带 `Idempotency-Key` 幂等
 - 校验 → 422 invalid，detail：`format`（日期 / 数字 / uuid 解析失败）· `played_on`（1990-01-01 到当地明天）· `kind` · `fmt`（只对打球）· `lesson`（打球带了教练 / 课费 / 课型）· `lesson_kind` · `fee`（0–99999.99）· `dur_h`（0–12 不含两端）· `venue_id` · `place`（≤ 30）· `score`（≤ 30）· `coach`（≤ 20）· `partners`（≤ 3）· `opponents`（≤ 6，每个 ≤ 12）· `notes`（≤ 20）· `note_id`（不是这条记录下的）· `note_kind`（good / fix / idea）· `note_skill`（六项或空）· `note_body`（1–300）· `game_id`（不是自己发起 / 已通过参与的、未结束、已取消，或更新时想换）· `game_dup`（同一局已经记过）；文字都清洗并拒绝链接、@、连续 6 位以上数字
 - 不是自己的记录 / 笔记 → 404 not_found（detail `log` / `note`）；每人 5000 条记录、每条想改进 20 条体会 → 409 limit（detail `logs` / `insights`）
 - `POST /api/growth/insight {note_id, body}` → `{insights[]}`（该条全部体会），只对 `fix`，同时写 `asked_on` = 当地今天；`POST /api/growth/ask-later {note_id}` → `{asked_on}`；`DELETE /api/growth/:id` → `{ok}`，笔记、体会级联
@@ -300,8 +300,8 @@
 - `POST /api/growth/assess {serve?, forehand?, backhand?, volley?, footwork?, mental?}` → `{assess}`（当天那行）：各项 1–5 整数或 null，至少一项；一人一天（墨尔本）一行，当天再交 = 整行覆盖（没给的项变空）；不认幂等头（主键挡重复）。422 invalid detail：`body`（不是对象）· 项名（不是 1–5 整数）· `empty`（全空）
 - `POST /api/growth/skip {game_id}` → `{ok}`：球局「先不写」，存库（换设备不再冒出来）；只收自己发起 / 已通过参与、未取消且已结束的，否则 422 invalid detail `game_id`；重复点不报错
 - 导出 `api_export_me` 多一项 `growth:{logs, assessments, skips}`；注销满 30 天匿名化时删（`nbq_growth_wipe`，自评、先不写同删）
-- 一期（#1254，ADR 0025 D11）：`POST /api/growth/open`（无请求体）→ `{first, added}`：每人只有第一次 `first:true`，同一事务里把打过的球局（`v_counted_games`，最多最近 200 场，记过 / 「先不写」过的除外）写成记录；之后一律 `{first:false, added:0}`。`GET /api/growth` 多 `opened`（是否打开过），每条记录多 `auto`（服务器带入、本人还没保存过）
-  - `auto` 的记录：不带 `id`、带同一个 `game_id` 的打球写入会**并到这条上**（返回它的 `id`；没给的场地 / 球场 / 球友 / 时长 / 单双打保留带入值），不回 `game_dup`；任何一次保存都把 `auto` 清掉
+- 一期（#1254，ADR 0025 D11）：`POST /api/growth/open`（无请求体）→ `{first, added}`：每人只有第一次 `first:true`，同一事务里把打过的球局（`v_counted_games`，最多最近 200 场，记过 / 「先不写」过的除外）写成记录（球友名字不含注销中 / 已匿名化 / 封禁的账号）；之后一律 `{first:false, added:0}`。`GET /api/growth` 多 `opened`（是否打开过），每条记录多 `auto`（服务器带入、本人还没保存过）
+  - `auto` 的记录：不带 `id`、带同一个 `game_id` 的打球写入会**并到这条上**（返回它的 `id`；没给的场地号 / 地点名 / 对手 / 时长 / 单双打保留带入值，空值当没给、不能用来清空；`fmt=solo` 不留带入的对手；填进搭档的名字从对手里去掉；换了地点名且没传 `venue_id` 就清掉场地号），不回 `game_dup`；任何一次保存都把 `auto` 清掉
   - `DELETE /api/growth/:id`：记录带 `game_id` 时同时记一条「先不写」（不再带回、不再提示补记）
   - 导出 `growth` 再多 `opened_at`；注销匿名化同删 `growth_opens`
 
