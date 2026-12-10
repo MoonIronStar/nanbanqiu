@@ -82,8 +82,10 @@ for (const [fg, bg, min, why] of B.contrast) for (const [end, V] of [['手机', 
 // ---- ⑥ 场边页（独立 Shadow DOM，样式在 src/shared/side/0010-开头.js 的 SB_CSS 里）：同一套文字角色，不另立一套灰 ----
 {
   const raw = read('src/shared/side/0010-开头.js');
-  const css = (raw.match(/const SB_CSS="([\s\S]*?)";\nconst SB_SVG/) || [])[1] || '';
+  const css = (raw.match(/const SB_CSS=["`]([\s\S]*?)["`];\nconst SB_SVG/) || [])[1] || '';
   const host = {}; for (const m of css.matchAll(/--(bg|sf|ink|ink2|mut|dim):(#[0-9A-Fa-f]{6})/g)) host['--' + m[1]] = m[2].toUpperCase();
+  // 样式按行写：整段写成一行时，一次搜索 / diff 就能吐出几百 KB（#1212 B4）
+  T('场边：SB_CSS 按行写（读得到、单行不超过 2000 字符）', css && Math.max(...css.split('\n').map(l => l.length)) <= 2000, css ? Math.max(...css.split('\n').map(l => l.length)) : '读不到');
   T('场边：:host 里读到 --bg --sf --ink --ink2 --mut --dim', ['--bg', '--sf', '--ink', '--ink2', '--mut', '--dim'].every(k => host[k]), host);
   for (const k of ['--bg', '--ink', '--ink2', '--mut', '--dim']) T(`场边 ${k} 与主站一致`, host[k] === P[k] && host[k] === W[k], [host[k], P[k], W[k]]);
   { const a = (css.match(/--acc:(#[0-9A-Fa-f]{6})/) || [])[1]; T('场边 --acc（场边绿）与主站品牌绿 --g 一致', a && a.toUpperCase() === P['--g'].toUpperCase(), [a, P['--g']]); }
@@ -108,7 +110,7 @@ for (const [fg, bg, min, why] of B.contrast) for (const [end, V] of [['手机', 
 // 白字相对亮度 1，要 4.5:1 → 背景相对亮度 ≤ (1.05/4.5) - 0.05 ≈ 0.183。照片按「很亮」取 L=0.8（浅色墙 / 天空 / 亮黄底）；
 // 黑色遮罩 alpha=a 近似让亮度乘 (1-a)^2.2。文字落在卡片下部，取 60% 高度处的遮罩强度（取第一段竖向渐变：180deg 的那条）。
 {
-  const raw = read('src/shared/side/0010-开头.js'), css = (raw.match(/const SB_CSS="([\s\S]*?)";\nconst SB_SVG/) || [])[1] || '';
+  const raw = read('src/shared/side/0010-开头.js'), css = (raw.match(/const SB_CSS=["`]([\s\S]*?)["`];\nconst SB_SVG/) || [])[1] || '';
   const alphaAt = (decl, pct) => {   // decl = 'linear-gradient(180deg,rgba(r,g,b,a) 20%,rgba(...) 60%,rgba(...))' 的括号内容
     const stops = [...decl.matchAll(/rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*([\d.]+)\s*\)(?:\s+([\d.]+)%)?/g)].map(m => ({ a: +m[1], p: m[2] === undefined ? null : +m[2] }));
     if (!stops.length) return null; if (stops[0].p === null) stops[0].p = 0; if (stops[stops.length - 1].p === null) stops[stops.length - 1].p = 100;
