@@ -1,7 +1,9 @@
 // 测试库迁移第二道检查（tools/staging_migrate_check.mjs，#95）：每条规则一个「会拦」和一个「不拦」；再用仓库里真实的迁移核对没有误伤
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 import os from 'os';
-import { check, checkFile, stripComments, lex, additiveIssues } from '../../tools/staging_migrate_check.mjs';
+import { execFileSync, spawnSync } from 'child_process';
+import { check, checkFile, stripComments, lex, additiveIssues, autoProdDecision, MIG_NAME } from '../../tools/staging_migrate_check.mjs';
+import { cleanGitEnv } from '../lib/git_env.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x) : '')) };
 const DIR = process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const rules = sql => [...new Set(check(sql).map(x => x.rule))];
@@ -146,8 +148,51 @@ manual('名字里带空格点：授权', `create table if not exists public(a in
 manual('名字里带空格点：策略', `create table if not exists public(a int); create policy p on public . users to nbq_user using (true);`);
 manual('名字里夹注释', `create table if not exists public(a int); grant select on public/**/./**/users to nbq_user;`);
 
+// —— 合并后正式库要不要动（12-11）
+const dec = (added, prod, o = {}) => autoProdDecision({ changes: added.map(f => typeof f === 'string' ? { status: 'A', file: f } : f), all: o.all || [], prod: new Set(prod), issuesOf: o.issuesOf || (() => []), final: o.final });
+const NOT_ADD = () => [{ rule: '非纯新增', why: 'x' }], A = '20261210_a.sql', OLD = '20261209_old.sql';
+const is = (n, r, action, re) => T(`合并后：${n}`, r.action === action && (!re || re.test(r.reasons.join())), r);
+is('记过了就跳过，哪怕不是纯新增（12-11 #106）', dec([A], ['20261210_a'], { issuesOf: NOT_ADD }), 'skip');
+is('没记且纯新增 → 执行', dec([A], ['x']), 'run');
+is('没记且不是纯新增 → 人处理', dec([A], ['x'], { issuesOf: NOT_ADD }), 'manual', /非纯新增/);
+const mix = dec([A, '20261211_b.sql'], ['20261210_a'], { issuesOf: f => f === A ? NOT_ADD() : [] });
+T('合并后：一个记过（不纯新增）+ 一个没记（纯新增）→ 只执行没记的', mix.action === 'run' && mix.pending.join() === '20261211_b.sql', mix);
+is('改已有迁移', dec([{ status: 'M', file: A }], ['20261210_a']), 'manual', /改动或删除/);
+is('文件名不合规', dec(['bad.sql'], ['x']), 'manual', /文件名/);
+is('没有迁移改动', dec([], ['x'], { all: [OLD] }), 'skip');
+is('这次的记过了，但更早的漏了', dec([A], ['20261210_a'], { all: [OLD, A] }), 'manual', /更早的 20261209_old/);
+is('还要执行时，更早的漏了先不拦（前一个运行可能在等审批）', dec([A], ['x'], { all: [OLD, A] }), 'run');
+is('拿到锁以后更早的漏了要拦', dec([A], ['x'], { all: [OLD, A], final: true }), 'manual', /更早的/);
+is('本次要执行的不算「更早漏的」（否则自己拦自己）', dec([A], ['x'], { all: [A], final: true }), 'run');
+is('2027 年的迁移照常认', dec(['20270105_c.sql'], ['x']), 'run');
+is('2027 年漏掉的也查得出', dec([A], ['20261210_a'], { all: ['20270101_d.sql'] }), 'manual', /20270101_d/);
+
+// 命令行 + 真 git 仓库：用 12-11 那次的情形走一遍
+const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'autoprod-'));
+const git = (...a) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { cwd: repo, encoding: 'utf8', env: cleanGitEnv() }).trim();
+const put = (f, s) => { fs.mkdirSync(path.dirname(path.join(repo, f)), { recursive: true }); fs.writeFileSync(path.join(repo, f), s) };
+git('init', '-q'); put('schema.sql', PRIOR); put('server/migrations/20261001_base.sql', 'select 1;\n'); git('add', '-A'); git('commit', '-qm', 'a'); const before = git('rev-parse', 'HEAD');
+put('server/migrations/20261210_w.sql', 'create table if not exists w (a int);\ndrop policy if exists p on w;\n'); git('add', '-A'); git('commit', '-qm', 'b');
+const cli = (prod, b = before) => { put('.prod', prod); put('.out', ''); put('.gh', ''); const r = spawnSync('node', [path.join(DIR, 'tools/staging_migrate_check.mjs'), '--auto-prod', `--before=${b}`, '--prod=.prod', '--out=.files'], { cwd: repo, encoding: 'utf8', env: { ...cleanGitEnv(), GITHUB_OUTPUT: path.join(repo, '.gh'), GITHUB_STEP_SUMMARY: path.join(repo, '.out') } }); return { code: r.status, log: r.stdout, out: fs.readFileSync(path.join(repo, '.gh'), 'utf8').trim() } };
+let r = cli('20261001_base\n20261210_w\n'); T('命令行：已记过 → 退出 0、action=skip', r.code === 0 && r.out === 'action=skip', r);
+r = cli('20261001_base\n'); T('命令行：没记且不是纯新增 → 退出 1、写出具体语句和补救办法', r.code === 1 && r.out === 'action=manual' && /drop policy if exists p on w/.test(r.log) && /SQL Editor/.test(r.log), r);
+r = cli(''); T('命令行：读到 0 条记录 → 退出 2，不当成都没执行过', r.code === 2 && !r.out, r);
+r = cli('20261001_base\n', '0'.repeat(40)); T('命令行：找不到推送前的提交 → 退出 2', r.code === 2 && !r.out, r);
+fs.rmSync(repo, { recursive: true, force: true });
+
+// 工作流接线：判断作业不进要审批的环境、只读；只有 run 才进 production-migrate；文件名不写死年份
+const YML = fs.readFileSync(path.join(DIR, '.github/workflows/staging-migrate.yml'), 'utf8');
+const job = n => (YML.split(new RegExp(`^  ${n}:\\n`, 'm'))[1] || '').split(/^  (?:[a-z-]+:|# -)/m)[0];
+const chk = job('prod-check'), auto2 = job('auto-prod');
+T('prod-check 在不要审批的 production 环境', /^    environment: production(\s|$)/m.test(chk));
+T('prod-check 对库只有一条 select', chk.split('\n').filter(l => /\bpsql "/.test(l)).length === 1 && /-c "select version from schema_migrations"/.test(chk));
+T('auto-prod 只在 action=run 时跑', /if: github\.event_name == 'push' && needs\.prod-check\.outputs\.action == 'run'/.test(auto2) && /environment: production-migrate/.test(auto2));
+T('auto-prod 执行前 --final 再判一次', /--auto-prod --final/.test(auto2) && auto2.indexOf('--auto-prod') < auto2.indexOf('-- auto-prod: $f'));
+T('手动只读核对（target=check）：不跑测试库作业、不进要审批的环境', /options: \[staging, production, check\]/.test(YML) && /inputs\.target == 'staging'/.test(job('migrate')) && /inputs\.target == 'check'/.test(chk));
+T('工作流里迁移文件名不写死年份', !/2026\[0-9\]|2026\*/.test(YML));
+
 // —— 仓库里的真实迁移：被拦的只能是「角色 / 切换身份 / 权限」类（本来就该所有者手动执行）；断言规则，不写死文件名（#95 复核第 6 条）
-const MIG = path.join(DIR, 'server/migrations'), files = fs.readdirSync(MIG).filter(f => /^2026\d{4}_[a-z0-9_]+\.sql$/.test(f));
+const MIG = path.join(DIR, 'server/migrations'), files = fs.readdirSync(MIG).filter(f => MIG_NAME.test(f));
 const OWNER_ONLY = ['角色', '切换身份', '权限', '改 schema', '事务控制'];   // 事务控制：20261030 的 commit 后面还有语句，-1 下会留半截，再执行也必须手动
 const odd = files.map(f => [f, rules(fs.readFileSync(path.join(MIG, f), 'utf8')).filter(r => !OWNER_ONLY.includes(r))]).filter(([, r]) => r.length);
 T(`真实迁移（${files.length} 个）：没有被角色 / 权限以外的规则拦（被拦说明规则误伤，先改规则）`, odd.length === 0, odd);
