@@ -37,5 +37,7 @@ try {
   r = await P('topics/release', { topic: 't_user_1' }); T('再放一次 → 404', r.s === 404, r);
   for (const [path, b] of [['config/set', { part: 'hints', value: [], base: '1' }], ['config/publish', { note: 'x'.repeat(61), base: v3 }], ['config/rollback', { version: 'v1', base: v3 }], ['topics/release', { topic: '' }]])
     { r = await P(path, b); T('参数不合法 → 422 ' + path, r.s === 422, r) }
+  for (const [path, b] of [['config/set', { part: 'hints', value: [] }], ['config/discard', {}], ['config/publish', { note: '超界' }], ['config/rollback', { version: v1 }], ['config/rollback', { version: 2 ** 31, base: v3 }]])
+    { r = await P(path, { base: 2 ** 31, ...b }); T('版本号超出数据库整数范围 → 422 ' + path, r.s === 422, r) }
   await K.done();
 } catch (e) { await K.done(e) }

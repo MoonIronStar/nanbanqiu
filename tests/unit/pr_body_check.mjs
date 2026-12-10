@@ -2,7 +2,8 @@
 import { checkBody, addedLines } from '../../tools/pr_body_check.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x ? ' ' + JSON.stringify(x) : '')) };
 const TBL = '## 入口清单\n| 入口 | 写服务器 | 读回 | 测试 |\n|---|---|---|---|\n| 球员卡点印象 | 是 PUT recap | /api/me/after | real_after |\n';
-const RISK = '- [x] 较大风险　- [ ] 小修小补\n', HW = '- [ ] 真机：刷新后还在\n- [ ] 真机：换设备 / 换浏览器登录同一账号还在\n- [ ] 前台改动：真机在预览站看过画面\n', HW_OK = HW.replace(/\[ \]/g, '[x]');
+const BIG = '- [x] 较大风险　- [ ] 小修小补\n', R1 = '- [ ] 真机：刷新后还在\n', R2 = '- [ ] 真机：换设备 / 换浏览器登录同一账号还在\n';
+const RISK = BIG + R1 + R2, HW = R1 + R2 + '- [ ] 前台改动：真机在预览站看过画面\n', HW_OK = HW.replace(/\[ \]/g, '[x]');
 const SRC = ['src/shared/script/0180.js'], DOC = ['进度记录.md'];
 T('改了前台、没有入口清单 → 不过', checkBody(RISK, SRC).some(x => /入口清单/.test(x)));
 T('只有空表头 → 不过', checkBody('## 入口清单\n| 入口 | 写服务器 | 读回 | 测试 |\n|---|---|---|---|\n' + RISK, SRC).some(x => /入口清单/.test(x)));
@@ -14,11 +15,16 @@ T('只改文档：不要求入口清单', checkBody(RISK, DOC).length === 0);
 T('只改素材 / 文档：不勾风险类别也过', !checkBody('改了海报', ['marketing/brand/logo.py', 'marketing/avatar/a.svg', '元素库.md']).some(x => /风险类别/.test(x)));
 T('素材 + 代码混改：仍要勾', checkBody('x', ['marketing/a.svg', 'tools/x.sh']).some(x => /风险类别/.test(x)));
 T('风险类别没勾 → 不过', checkBody(TBL + '- [ ] 较大风险　- [ ] 小修小补\n', SRC).some(x => /风险类别/.test(x)));
-T('合并：较大风险、真机项没勾 → 不过', checkBody(TBL + RISK + HW, SRC, { merge: true }).length >= 2);
-T('合并：真机项都勾了 → 过', checkBody(TBL + RISK + HW_OK, SRC, { merge: true }).length === 0, checkBody(TBL + RISK + HW_OK, SRC, { merge: true }));
-T('合并：较大风险但描述里没有真机项 → 不过', checkBody(TBL + RISK, SRC, { merge: true }).length > 0);
+T('合并：较大风险、真机项没勾 → 不过', checkBody(TBL + BIG + HW, SRC, { merge: true }).length >= 2);
+T('合并：真机项都勾了 → 过', checkBody(TBL + BIG + HW_OK, SRC, { merge: true }).length === 0, checkBody(TBL + BIG + HW_OK, SRC, { merge: true }));
+T('合并：较大风险但描述里没有真机项 → 不过', checkBody(TBL + BIG, SRC, { merge: true }).some(x => /缺真机项/.test(x)));
 T('合并：小修小补不要求真机两项', checkBody(TBL + '- [ ] 较大风险　- [x] 小修小补\n', SRC, { merge: true }).length === 0);
-T('不带 merge：真机项没勾也不挡 CI', checkBody(TBL + RISK + HW, SRC).length === 0);
+T('不带 merge：真机项没勾也不挡 CI', checkBody(TBL + BIG + HW, SRC).length === 0);
+// 12-11（#1251）：开 PR / 转 Ready 阶段（不带 merge）就要求两行存在
+const noRows = b => checkBody(b, SRC).some(x => /缺真机项/.test(x));
+T('较大风险、两行全删或只剩一行 → 开 PR / 转 Ready 就不过', [BIG, BIG + R1, BIG + R2].every(b => noRows(TBL + b)));
+T('较大风险、两行在但没勾 → 过', checkBody(TBL + RISK, SRC).length === 0, checkBody(TBL + RISK, SRC));
+T('小修小补没有两行 → 不受影响', !noRows(TBL + '- [ ] 较大风险　- [x] 小修小补\n'));
 // 11-05：「你来做」里用到本 PR 才有的文件 → 必须写「已同步到电脑」
 const FILES2 = [...SRC, 'server/migrations/x.sql', 'tools/admin_create.mjs'];
 const TODO = '## 你来做\n1. 运行 `server/migrations/x.sql`\n2. 本机 `node tools/admin_create.mjs` 和 `tools/site.mjs`\n';
