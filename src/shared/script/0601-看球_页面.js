@@ -1,0 +1,18 @@
+/* ===== 一月看球：开关、地址、页面（#1006 §9 #5，现在是空页）=====
+ * 开关默认关：关着时不插任何节点、不认 #/ao。单机试看 localStorage nbq_ff_ao=1；后台远程熄灭 off_ao。
+ * 地址 #/ao（下层 #/ao/… 以后加）：进页压一层历史记录，手机返回键 / 右滑一层层退。两端只有外壳（放哪、入口长什么样）不同。 */
+const NBQ_AO_ON=nbqFF('NBQ_AO_ON',(()=>{try{return localStorage.getItem('nbq_ff_ao')==='1'}catch(_){return false}})());
+const aoAt=()=>/^#\/ao(\/|$)/.test(location.hash||'');
+let AO_PUSHED=false;   // 这一层是不是从站内入口进来的：是 → 返回 = 浏览器后退；直接打开链接进来的 → 换成首页地址，不退出站
+const aoPageHTML=icon=>`<div class="ao-top"><button class="ao-back" data-ao="back" aria-label="返回"><svg><use href="#${icon}"/></svg></button><b>一月看球</b></div>
+<div class="ao-body"><p class="ao-note">南伴球整理，非赛事官方</p><p class="ao-soon">赛程、球员和现场指南正在准备。</p></div>`;
+function aoSync(){const p=document.getElementById('aoPage');if(!p)return;p.hidden=!aoAt();if(p.hidden)AO_PUSHED=false;
+  const b=document.querySelector('[data-ao="open"]');if(b)b.classList.toggle('on',!p.hidden)}
+function aoDrop(){try{history.replaceState(null,'',location.pathname+location.search+'#/')}catch(_){}aoSync()}
+function aoLeave(){if(AO_PUSHED)history.back();else aoDrop()}
+/* 外壳调用：host = 页面挂在哪，icon = 返回箭头的图标名，addEntry = 把入口放进导航。出任何错都不能挡住首页。 */
+function aoStart(host,icon,addEntry){if(!NBQ_AO_ON)return;
+  try{const p=document.createElement('div');p.id='aoPage';p.className='ao-page';p.hidden=true;p.innerHTML=aoPageHTML(icon);host.appendChild(p);addEntry();
+    document.addEventListener('click',e=>{const b=e.target.closest('[data-ao]');if(!b)return;
+      if(b.dataset.ao==='open'&&!aoAt()){location.hash='#/ao';AO_PUSHED=true;aoSync()}else if(b.dataset.ao==='back')aoLeave()});
+    addEventListener('hashchange',aoSync);aoSync()}catch(e){console.error(e)}}
