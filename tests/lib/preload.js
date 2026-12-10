@@ -65,7 +65,7 @@ function initScript({ ts, seed }) {
 const SETTLE = { n: 0, cap: 0, used: 0 };
 process.on('exit', () => { if (SETTLE.n) console.log(`[settle] ${SETTLE.n} 次，等了 ${(SETTLE.used / 1000).toFixed(1)}s（原来固定等 ${(SETTLE.cap / 1000).toFixed(1)}s）`) });
 const { watchSlow } = require('./slow_action.js');   // #1212 B2：记超过 5 秒的动作
-const ACTS = ['click', 'dblclick', 'tap', 'fill', 'type', 'press', 'check', 'uncheck', 'hover', 'focus', 'selectOption', 'setInputFiles', 'waitFor', 'waitForSelector', 'waitForFunction', 'textContent', 'innerText', 'getAttribute', 'inputValue'];
+const ACTS = ['click', 'dblclick', 'tap', 'fill', 'type', 'press', 'check', 'uncheck', 'hover', 'focus', 'selectOption', 'setInputFiles', 'waitFor', 'waitForSelector', 'waitForFunction', 'textContent', 'innerText', 'getAttribute', 'inputValue', 'clear', 'dispatchEvent', 'scrollIntoViewIfNeeded', 'boundingBox'];
 const origLoad = Module._load;
 let patched = null;
 Module._load = function (request, parent, isMain) {
