@@ -28,6 +28,16 @@ await p2.evaluate(()=>{closeSheet();setWho('jason',true);closeSheet();go('me')})
 const rows=await p2.evaluate(()=>[...document.querySelectorAll('#meBody .me2-row')].map(r=>r.dataset.a||r.dataset.act));
 T('开关开：名片在，旧分区（lvbox / me-acts / 更多）不出',await p2.evaluate(()=>!!document.querySelector('#meBody [data-a="myCard"]')&&!document.querySelector('#meBody .lvbox,#meBody .me-acts,#meBody .sec-t')),rows);
 T('开关开：行顺序 = 球场 → … → 场边 → 设置（手帐 / 球拍随各自开关）',rows[rows.length-2]==='sbAlbum'&&rows[rows.length-1]==='settings'&&rows.includes('editClubs'),rows);
+const card=await p2.evaluate(()=>{const c=document.querySelector('#meBody .me2-card');if(!c)return null;const r=c.getBoundingClientRect();return{h:Math.round(r.height),pc:!!document.querySelector('#meBody .pc'),t:c.innerText.replace(/\s+/g,' ')}});
+T('开关开：名片压缩到约 104px（≤ 120），不再是整张球员卡，带场次 / 好评 / 连续周',!!card&&card.h<=120&&!card.pc&&/场次/.test(card.t)&&/好评/.test(card.t)&&/连续周/.test(card.t),card);
+T('开关开：点名片 = 完整球员卡',await p2.evaluate(()=>{document.querySelector('#meBody .me2-card').click();return new Promise(r=>setTimeout(()=>{const ok=!!document.querySelector('#sheet.show .pc,#mbg.show .pc');try{closeSheet()}catch(_){}r(ok)},400))}));
+await p2.evaluate(()=>{localStorage.removeItem('nbq_me2_nr_x');PUSH.enabled=false;renderMe()});
+T('开关开：通知没开 → 名片上方一条细条',await p2.evaluate(()=>{const s=document.querySelector('#meBody .me2-strip');const c=document.querySelector('#meBody .me2-card');return !!s&&!!c&&!!(s.compareDocumentPosition(c)&Node.DOCUMENT_POSITION_FOLLOWING)&&s.getBoundingClientRect().height<=56}));
+await p2.click('#meBody .me2-x');await p2.settle(200);
+T('开关开：点 × 关掉细条，7 天内重画也不出，设置里「提醒方式」仍在',await p2.evaluate(()=>{renderMe();const gone=!document.querySelector('#meBody .me2-strip');return gone&&/提醒方式/.test(settingsHTML())}));
+T('开关开：满 7 天再出',await p2.evaluate(()=>{localStorage.setItem('nbq_me2_nr_x',String(Date.now()-8*864e5));renderMe();return !!document.querySelector('#meBody .me2-strip')}));
+await p2.evaluate(()=>{PUSH.enabled=true;renderMe()});
+T('开关开：通知已开 → 没有细条',await p2.evaluate(()=>!document.querySelector('#meBody .me2-strip')));
 p2.on('request',()=>nreq++);const n0=nreq;await p2.evaluate(()=>renderMe());T('开关开：渲染「我的」不新增网络请求',nreq===n0);
 await p2.click('#meBody [data-a="settings"]');await p2.settle(300);
 T('开关开：点「设置」行弹出设置',await p2.evaluate(()=>document.querySelector('#sheet').classList.contains('show')&&/退出登录/.test(document.querySelector('#sheet').innerText)));
