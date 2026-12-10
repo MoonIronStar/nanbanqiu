@@ -30,6 +30,8 @@ T('开关开：名片在，旧分区（lvbox / me-acts / 更多）不出',await 
 T('开关开：行顺序 = 球场 → … → 场边 → 设置（手帐 / 球拍随各自开关）',rows[rows.length-2]==='sbAlbum'&&rows[rows.length-1]==='settings'&&rows.includes('editClubs'),rows);
 const card=await p2.evaluate(()=>{const c=document.querySelector('#meBody .me2-card');if(!c)return null;const r=c.getBoundingClientRect();return{h:Math.round(r.height),pc:!!document.querySelector('#meBody .pc'),t:c.innerText.replace(/\s+/g,' ')}});
 T('开关开：名片压缩到约 104px（≤ 120），不再是整张球员卡，带场次 / 好评 / 连续周',!!card&&card.h<=120&&!card.pc&&/场次/.test(card.t)&&/好评/.test(card.t)&&/连续周/.test(card.t),card);
+const avs=await p2.evaluate(()=>{const a=document.querySelector('#meBody .me2-av');return{paper:ME.color===PAPER,w:Math.round(a.getBoundingClientRect().width),bg:getComputedStyle(a).backgroundImage}});
+T('开关开：米白印的名片头像垫深色卡面（白卡上看得清，同全站小头像）',avs.paper&&avs.w===56&&/radial-gradient/.test(avs.bg),avs);
 T('开关开：点名片 = 完整球员卡',await p2.evaluate(()=>{document.querySelector('#meBody .me2-card').click();return new Promise(r=>setTimeout(()=>{const ok=!!document.querySelector('#sheet.show .pc,#mbg.show .pc');try{closeSheet()}catch(_){}r(ok)},400))}));
 await p2.evaluate(()=>{localStorage.removeItem('nbq_me2_nr_x');PUSH.enabled=false;renderMe()});
 T('开关开：通知没开 → 名片上方一条细条',await p2.evaluate(()=>{const s=document.querySelector('#meBody .me2-strip');const c=document.querySelector('#meBody .me2-card');return !!s&&!!c&&!!(s.compareDocumentPosition(c)&Node.DOCUMENT_POSITION_FOLLOWING)&&s.getBoundingClientRect().height<=56}));
