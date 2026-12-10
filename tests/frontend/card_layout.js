@@ -14,6 +14,7 @@ const measure = () => [...document.querySelectorAll('.pc')].filter(c => c.getBou
   for (const [f, vp] of [['南伴球_PWA.html', { width: 390, height: 844 }], ['南伴球_Web.html', { width: 1440, height: 900 }]]) {
     const W = f.includes('Web'), tag = s => (W ? 'Web ' : 'PWA ') + s;
     const ctx = await b.newContext({ viewport: vp, hasTouch: !W, isMobile: !W }); const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await ctx.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','0')}catch(_){}});   // 本测试查的是旧版「我的」页（新版默认开，见 pwa_me / web_me 的开关开段）
     await pg.goto('file:///mnt/user-data/outputs/' + f); await pg.settle(800);
     await pg.evaluate(() => { typeof closeSheet === 'function' && closeSheet(); setWho('jason', true); typeof closeSheet === 'function' && closeSheet() }); await pg.settle(300);
     const views = [];

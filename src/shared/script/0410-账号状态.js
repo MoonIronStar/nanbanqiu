@@ -93,8 +93,8 @@ function acctBlockBanned(u){const why=u.status_reason?`<p class="ac-why">原因�
 function acctNoteHTML(){if(!ME)return'';const s=acctSt(ME);if(s==='active')return'';const[t]=acctText(s);
   return `<button class="acnote" data-ac="info"><b>${t}</b><span>${s==='suspended'&&ME.status_until?acctDate(ME.status_until)+' 恢复':s==='limited'?'部分功能受限':s==='review'?'通常 24 小时内完成':''} ›</span></button>`}
 const acctDelLink=()=>ME?'<button class="acdel" data-ac="del">注销账号</button>':'';
-if(NR_PLAT==='mobile'){const _rm=renderMe;renderMe=function(){_rm.apply(this,arguments);const b=$('#meBody');if(!b||!ME)return;b.insertAdjacentHTML('afterbegin',acctNoteHTML());b.insertAdjacentHTML('beforeend',acctDelLink())}}
-else{const _ph=profileHTML;profileHTML=function(){return acctNoteHTML()+_ph.apply(this,arguments)+(typeof me2On==='function'&&me2On()?'':acctDelLink())}}   // 重排开着时「注销账号」收在设置里
+if(NR_PLAT==='mobile'){const _rm=renderMe;renderMe=function(){_rm.apply(this,arguments);const b=$('#meBody');if(!b||!ME)return;b.insertAdjacentHTML('afterbegin',acctNoteHTML());if(!(typeof NBQ_ME2_ON!=='undefined'&&NBQ_ME2_ON))b.insertAdjacentHTML('beforeend',acctDelLink())}}
+else{const _ph=profileHTML;profileHTML=function(){return acctNoteHTML()+_ph.apply(this,arguments)+(typeof me2On==='function'&&me2On()?'':acctDelLink())}}   // 重排开着时两端的「注销账号」都收在设置弹层底部
 
 // ---------- 女生局：待核实 / 封禁不能看 ----------
 // （womenOK 已包含 status 判断，见上方定义的文本修改）

@@ -7,6 +7,7 @@ const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 (async()=>{const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});const OUT={};
 for(const plat of ['PWA','Web']){const W=plat==='Web';
   const ctx=await b.newContext({viewport:W?{width:1360,height:860}:{width:390,height:844}});
+  await ctx.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','0')}catch(_){}});   // 本测试查的是旧版「我的」页（新版默认开，见 pwa_me / web_me 的开关开段）
   await ctx.addInitScript(ts=>{const off=ts-Date.now(),D=Date;class FD extends D{constructor(...a){a.length?super(...a):super(D.now()+off)}static now(){return D.now()+off}};window.Date=FD;window.AN_LOG=[]},FAKE);
   const pg=await ctx.newPage(),errs=[];pg.on('pageerror',x=>errs.push(x.message));await pg.goto('file:///mnt/user-data/outputs/南伴球_'+plat+'.html');await pg.settle(900);
   const js=(f,a)=>pg.evaluate(f,a),wait=ms=>pg.settle(ms),ev=()=>js(()=>AN_LOG.splice(0));
