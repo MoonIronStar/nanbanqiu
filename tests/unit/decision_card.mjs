@@ -1,5 +1,6 @@
 // 决定卡级别判定（ADR 0010）：红线跟着 CODEOWNERS 走，不另存一份；需复核的路径、自助合并的路径各有断言。
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+import { spawnSync } from 'child_process';
 import { levelOf } from '../../tools/decision_card.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CO = fs.readFileSync(path.join(ROOT, '.github/CODEOWNERS'), 'utf8');
@@ -19,4 +20,11 @@ for (const f of ['server/migrations/20261201_x.sql', 'schema.sql', 'wrangler.jso
 T('红线和普通文件混在一起 → 按红线算', lv(['tests/x.js', 'tools/gate.sh']) === 'owner');
 T('.github/workflows/tests.yml 不是红线（要改 paths），自助（ADR 0012）', lv(['.github/workflows/tests.yml']) === 'self');
 T('共同所有者名单是红线（只有 SMG562 能改谁和所有者同权）', lv(['.github/CO_OWNERS']) === 'owner');
+// #1274：文件名当参数传会被忽略、空输入打印 self，看起来像「可以自助合并」→ 直接报错
+const CLI = fileURLToPath(new URL('../../tools/decision_card.mjs', import.meta.url));
+const run = (args, input) => spawnSync('node', [CLI, '--level', ...args], { input, encoding: 'utf8' });
+let c = run(['tools/gate.sh'], '');
+T('--level 后面带文件名 → 退出 2、不打印级别、说明怎么写', c.status === 2 && c.stdout === '' && /标准输入/.test(c.stderr), c);
+c = run([], 'tools/gate.sh\n');
+T('--level 从标准输入读照常', c.status === 0 && c.stdout.trim() === 'owner', c);
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
