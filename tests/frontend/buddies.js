@@ -13,11 +13,13 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
 const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initial: 'K', utr: 5, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', seal_roll: 0, card_theme: 'court', card_venue_id: null, played: 3, hosted: 1, kudos: 0, level: 1, gone: false });
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
-  for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) for (const on of [true, false]) {
-    const W = f.includes('Web'), tag = s => `${W ? 'Web' : 'PWA'}${on ? '' : '（开关关）'} ${s}`;
+  for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) for (const [on, me2] of [[true, false], [false, false], [true, true]]) {
+    if (me2 && f.includes('Web')) continue;   // 「我的」页重排（ADR 0027）Web 主从还没做
+    const W = f.includes('Web'), tag = s => `${W ? 'Web' : 'PWA'}${me2 ? '（我的页重排）' : on ? '' : '（开关关）'} ${s}`;
     const ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
     if (on) await pg.addInitScript(() => { try { localStorage.setItem('nbq_ff_buddies', '1') } catch (_) { } });
+    if (me2) await pg.addInitScript(() => { try { localStorage.setItem('nbq_ff_me2', '1') } catch (_) { } });
     const S = { now: 0, log: [], posts: [], bdGets: 0, failNext: null, slowMe: 0, notifs: [],
       me: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: '2026-01-01T00:00:00Z', gender: null, club_ids: [], pact_accepted_at: '2026-01-01T00:00:00Z' },
       buddies: [{ user_id: Z, since: null }], incoming: [], cards: { [X]: card(X, '<img src=x onerror=window.__xss=1>Xin', 2001), [Y]: card(Y, 'Yan', 2002), [Z]: card(Z, 'Zoe', 2003), [P]: card(P, 'Pat', 2004), [L]: card(L, 'Lou', 2005) } };
@@ -68,6 +70,13 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
     S.incoming = [{ id: RX, from: X, at: iso(-0.01), exp: iso(23.9) }, { id: RY, from: Y, at: iso(-3), exp: iso(21) }];
     S.notifs = [{ id: 7, kind: 'buddy_request', game_id: null, invite_id: null, actor_id: X, read_at: null, created_at: iso(-0.01) }, { id: 8, kind: 'buddy_accepted', game_id: null, invite_id: null, actor_id: Z, read_at: null, created_at: iso(-40) }];
     await login(); await pg.evaluate(() => nbqPullNotifs()); await pg.settle(300); await toMe(); await pg.settle(300);
+    if (me2) {   // ADR 0027 P2：球友进「我的」页一行，待确认 = 红点；旧「常一起打」/「我的球友」整块不再出
+      const row = '#meBody .me2-row[data-act="bdList"]';
+      T(tag('球友行：有两条待确认 → 红点、没有数字，副标题「2 个待确认」'), await until(async () => await pg.evaluate(q => { const r = document.querySelector(q); return !!r && !!r.querySelector('.me2-dot') && !r.querySelector('.me2-val') && /2 个待确认/.test(r.textContent) }, row)), await pg.evaluate(q => document.querySelector(q)?.outerHTML, row));
+      T(tag('「我的球友」整块和「常一起打」不再出（球友行是唯一入口）'), await pg.evaluate(() => !document.querySelector('#meBody .bd') && !/常一起打/.test(document.getElementById('meBody').innerText)));
+      await noFx(); await pg.click(row); await pg.settle(300);
+      T(tag('点球友行打开球友名单'), (await layer()) !== null, await layer());
+      T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close(); continue }
     if (!on) {
       T(tag('不读 /api/buddies'), S.bdGets === 0, S.log);
       T(tag('个人页没有「我的球友」，还是原来的「常一起打」（只打过 1 场的不显示）'), (await sec()) === null && await pg.evaluate(() => !/我的球友/.test(document.body.innerText)));
