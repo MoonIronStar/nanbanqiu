@@ -114,6 +114,9 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await tap('.bar .box'); await W2(900); await tap('.compose [data-ctp]'); await W2(900);
     const rows = () => q2(`r=>[...r.querySelectorAll('.csh [data-tp] b')].filter(b=>b.textContent==='雾天约球').length`);
     T(n + '：话题面板同名只有一行', await rows() === 1, await rows());
+    // 服务器话题不带发起人名字：那一行不能写成「由  发起」（#1212 另议项）
+    const by = await q2(`r=>[...r.querySelectorAll('.csh [data-tp]')].find(x=>x.querySelector('b').textContent==='雾天约球').querySelector('small').textContent`);
+    T(n + '：话题行没有发起人名字时写「大家发起」', /大家发起 · \d+ 人发过/.test(by) && !/由\s+发起/.test(by), by);
     await s2('[data-tq]').fill('雾天约球'); await W2(300);
     T(n + '：搜同名只有一行、不再给「新建」', await rows() === 1 && await q2(`r=>!r.querySelector('.csh [data-tnew]')`), await rows());
     T(n + '：没有页面错误', er2.length === 0, er2);
