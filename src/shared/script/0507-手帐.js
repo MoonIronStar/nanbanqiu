@@ -104,9 +104,10 @@ const szRvHTML=n=>{const N=SZ.rv.L.length;return `<section class="sz-cd" data-ca
   <p class="sz-cm">这阵子有什么新体会？</p><textarea data-zrv class="sz-rvt" rows="3" maxlength="300" placeholder="比如：${GR_APH[n.skill]||'打的时候有什么不一样'}"></textarea><div class="sz-ca"><button class="btn btn-p" data-a="szRvSave">记下</button><button class="sz-cl" data-a="szRvLater">${N>1?'跳过':'下次再说'}</button></div></section>`};
 // 记下 = POST /api/growth/insight（挂体会、同时写 asked_on）；跳过 / 下次再说 = POST /api/growth/ask-later（只写 asked_on）
 async function szRv(save){const n=szRvNote(),ta=document.querySelector('.sz-cd .sz-rvt'),t=ta?ta.value.trim():'';if(!n)return;if(save&&!t){if(ta)ta.focus({preventScroll:true});return}
+  const bad=save?szBadText([['体会',t]]):'';if(bad){toast(bad);return}
   if(!nbqOn()){const m=GROWTH.logs.flatMap(l=>l.notes).find(x=>x.id===n.id);m.asked_on=szToday();if(save)m.insights=m.insights.concat([{id:'i'+Date.now(),said_on:szToday(),body:t}])}
   else{const b=save?{note_id:n.id,body:t}:{note_id:n.id},k=save&&NBQ_IDEM.key('growthIns',b);
-    if(!await nbqWrite('growthRv',async x=>{if(!save)return x.post('/api/growth/ask-later',b);const r=await x.post('/api/growth/insight',b,{idem:k});NBQ_IDEM.done('growthIns',r);return r},{verb:NBQ_PEND_V.save,done:null}))return}
+    if(!await nbqWrite('growthRv',async x=>{if(!save)return szGone(await x.post('/api/growth/ask-later',b));const r=await x.post('/api/growth/insight',b,{idem:k});NBQ_IDEM.done('growthIns',r);return szGone(r)},{verb:NBQ_PEND_V.save,done:null}))return}
   SZ.rv.i++;if(szRvNote()){szPaint(1);return}SZ.rv=null;SZ.rvOff=1;save?szBye('记下了。','挂在这条想改进下面，「成长」里能看到。'):szBye('好，下次再问。','',1100)}
 // 点完：卡里先回一句，过一会儿淡出、收起（不弹「好」）
 function szBye(h,m,ms){SZ.bye={h,m};szPaint(1);clearTimeout(szBye.t);szBye.t=setTimeout(()=>{if(!SZ.bye)return;SZ.bye.out=1;const e=document.querySelector('.sz-cd');if(e)e.classList.add('gone');szBye.t=setTimeout(()=>{SZ.bye=null;szPaint(1)},400)},ms||1800)}
@@ -230,15 +231,21 @@ function szBody(){const S=SZ.S,q=id=>{const e=document.getElementById(id);return
   if(pts.some(x=>szLong(x,300)))bad('要点每条最多 300 字');bad(szOver('要点',keep.concat(pts)));
   return done({...b,coach:q('szCoach')||null,lesson_kind:cv('lk')||'private',fee,partners:[],opponents:[],
     notes:keep.map(n=>({...(n.id?{id:n.id}:{}),kind:n.kind,skill:n.skill||null,body:n.body})).concat(pts.map(x=>({kind:'idea',skill:null,body:x})))})}
+// 服务器（nbq_racket_bad）会拒的文字：网址、@、连续 6 位以上数字。发请求前拦下，说是哪一项（#992 PR-4）
+const SZ_BADRE=/http|www|[@＠]|[0-9０-９]{6,}/i,szBadText=P=>{const w=P.find(([,v])=>SZ_BADRE.test([].concat(v||[]).join(' ')));return w?w[0]+'里不能写网址、@ 或 6 位以上的连续数字':''};
+const szBadLog=b=>szBadText([['场地',b.place],['搭档',b.partners],['对手',b.opponents],['比分',b.score],['教练',b.coach],['笔记',(b.notes||[]).map(n=>n.body)]]);
+// 手帐里的 not_found 指记录 / 笔记没了，不是全站那句「这场球局已不存在」（排在 nbqWrite 的提示之后盖掉它）
+const szGone=r=>{if(r&&!r.ok&&r.code==='not_found')setTimeout(()=>toast('这条记录已经不在了'));return r};
 // 写一条记录：成功返回读回的那条，失败 null（已提示）。演示模式只改内存
-async function szPost(b,done){if(!nbqOn()){const l={id:b.id||'d'+Date.now(),game_id:null,fmt:null,coach:'',lesson_kind:null,fee:null,score:'',...b,place:b.place||'',notes:b.notes.map((n,i)=>({id:n.id||'n'+Date.now()+i,asked_on:null,insights:[],...n}))};
+async function szPost(b,done){const bad=szBadLog(b);if(bad){toast(bad);return null}
+  if(!nbqOn()){const l={id:b.id||'d'+Date.now(),game_id:null,fmt:null,coach:'',lesson_kind:null,fee:null,score:'',...b,place:b.place||'',notes:b.notes.map((n,i)=>({id:n.id||'n'+Date.now()+i,asked_on:null,insights:[],...n}))};
     GROWTH.logs=GROWTH.logs.filter(x=>x.id!==l.id).concat([l]);return l}
-  const k=NBQ_IDEM.key('growth',b),d=await nbqWrite('growth',async n=>{const r=await n.post('/api/growth',b,{idem:k});NBQ_IDEM.done('growth',r);return r},{verb:NBQ_PEND_V.save,done});return d&&d.log||null}
+  const k=NBQ_IDEM.key('growth',b),d=await nbqWrite('growth',async n=>{const r=await n.post('/api/growth',b,{idem:k});NBQ_IDEM.done('growth',r);return szGone(r)},{verb:NBQ_PEND_V.save,done});return d&&d.log||null}
 async function szSave(){const b=szBody();if(b.err){toast(b.err);return}if(b.played_on>szToday()){toast('日期不能晚于今天');return}
   const l=await szPost(b,'记下了');if(!l)return;if(b.game_id&&!b.id)SZ.nb.card=szNbNew();szDone(l)}
 function szDone(l){SZ.last=l.kind||SZ.last;SZ.hl=l.id;if(SZ.yr!=='all'&&!String(l.played_on).startsWith(String(SZ.yr)))SZ.yr='all';szHide();szPaint()}
 async function szDelete(id){if(!nbqOn()){GROWTH.logs=GROWTH.logs.filter(x=>x.id!==id);szHide();szPaint();return}
-  const d=await nbqWrite('growthDel'+id,n=>n.del('/api/growth/'+encodeURIComponent(id)),{verb:NBQ_PEND_V.del,done:'已删除'});if(d){szHide();szPaint()}}
+  const d=await nbqWrite('growthDel'+id,async n=>szGone(await n.del('/api/growth/'+encodeURIComponent(id))),{verb:NBQ_PEND_V.del,done:'已删除'});if(d){szHide();szPaint()}}
 // 事件（两端 0270 的 switch 转过来）
 function szAct(a){const d=a.dataset;
   switch(d.a){
@@ -277,7 +284,7 @@ if(typeof document!=='undefined'){
     if(d.zl){SZ.av[t.parentNode.dataset.zak]=+d.zl;t.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===t));return}
     if(d.zf){const i=document.getElementById('szOpp');if(!i)return;const w=szNames(i.value);if(!w.includes(d.zf))w.push(d.zf);i.value=szNamesIn(w)}});
   document.addEventListener('input',e=>{if(e.target.id==='szScore'){const r=document.getElementById('szRes');if(r)r.textContent=szRes(e.target.value)}})}
-/* #1223：键盘开着时把正在填的框露出来。只在手帐弹层里：聚焦时盯着弹层的高度（键盘弹出 / 换高都会改它），变一次挪一次弹层自己的滚动，不滚页面。
+/* #1223：键盘开着时把正在填的框露出来。只在手帐弹层里：聚焦时盯着弹层的高度（键盘弹出 / 换高都会改它）和笔记区的高度（回车成条、输入框长高只改它），变一次挪一次弹层自己的滚动，不滚页面。
    用 ResizeObserver，不另读可视视口（视口只归 0285）。笔记框尽量连下面的标签一起露出，放不下就只保输入框。 */
 if(typeof document!=='undefined'&&typeof ResizeObserver!=='undefined'){
   let ro=null;const stop=()=>{if(ro)ro.disconnect();ro=null};
@@ -285,5 +292,5 @@ if(typeof document!=='undefined'&&typeof ResizeObserver!=='undefined'){
     const v=sh.getBoundingClientRect(),h=v.height-16,nb=el.closest('.sz-nb'),a=el.getBoundingClientRect();let top=a.top,bot=a.bottom;
     if(nb){const b=nb.querySelector('.sz-nbt').getBoundingClientRect().bottom;if(b-top<=h)bot=b}
     if(top<v.top+8)sh.scrollTop+=top-v.top-8;else if(bot>v.bottom-8)sh.scrollTop+=Math.min(bot-v.bottom+8,top-v.top-8)};
-  document.addEventListener('focusin',e=>{const el=e.target;stop();if(!el.matches||!el.matches('.sz-sh input,.sz-sh textarea'))return;ro=new ResizeObserver(()=>show(el));ro.observe(el.closest('.sheet')||el)});
+  document.addEventListener('focusin',e=>{const el=e.target;stop();if(!el.matches||!el.matches('.sz-sh input,.sz-sh textarea'))return;ro=new ResizeObserver(()=>show(el));ro.observe(el.closest('.sheet')||el);const nb=el.closest('.sz-nb');if(nb)ro.observe(nb)});
   document.addEventListener('focusout',stop)}

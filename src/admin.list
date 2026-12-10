@@ -57,4 +57,6 @@ admin/script/0365-真数据_开关.js
 admin/script/0366-真数据_内部账号.js
 admin/script/0370-真数据_每日海报.js
 admin/script/0375-真数据_球友统计.js
+admin/script/0380-真数据_看球内容.js
+admin/script/0381-真数据_看球大卡.js
 admin/page/0030-结尾.html

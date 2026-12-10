@@ -2,6 +2,7 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});let bad=0;const T=(n,ok,x)=>{if(!ok){bad++;console.log('FAIL '+n+(x!==undefined?' '+JSON.stringify(x):''))}};
 const ctx=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});const pg=await ctx.newPage();const errs=[];pg.on('pageerror',x=>errs.push(x.message));
+await ctx.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','0')}catch(_){}});   // 本测试查的是旧版「我的」页（新版默认开，见 pwa_me / web_me 的开关开段）
 await pg.goto('file:///mnt/user-data/outputs/南伴球_PWA.html');await pg.settle(800);
 await pg.evaluate(()=>{closeSheet();setWho('jason',true);closeSheet();go('me')});await pg.settle(300);
 const has=async s=>(await pg.locator(s).count())>0,vis=async s=>await pg.locator(s).first().isVisible().catch(()=>false);
@@ -46,6 +47,9 @@ T('开关开：「球场」行点开的标题也叫球场',await p2.evaluate(()=
 await p2.evaluate(()=>closeSheet());await p2.settle(300);
 await p2.click('#meBody [data-a="settings"]');await p2.settle(300);
 T('开关开：点「设置」行弹出设置',await p2.evaluate(()=>document.querySelector('#sheet').classList.contains('show')&&/退出登录/.test(document.querySelector('#sheet').innerText)));
+T('开关开：「注销账号」在设置里，「我的」页底部没有',await p2.evaluate(()=>!!document.querySelector('#sheet .acdel')&&!document.querySelector('#meBody .acdel')));
+await p2.click('#sheet .acdel');await p2.settle(400);
+T('开关开：设置里点「注销账号」打开注销说明',await p2.evaluate(()=>!!document.querySelector('#sheet.show .acsh, .acsh .ac-l')));
 await p2.evaluate(()=>{closeSheet();ME.rackets=[{brand:'Wilson',series:'Blade'}];renderMe()});await p2.settle(300);
 await p2.click('#meBody .me2-row:has-text("球拍")');await p2.settle(400);
 T('开关开：已有球拍时点「球拍」行 → 列出球拍，还能添加下一把',await p2.evaluate(()=>{const s=document.querySelector('#sheet.show');return !!s&&/Blade/.test(s.innerText)&&!!s.querySelector('.rk-add')}));

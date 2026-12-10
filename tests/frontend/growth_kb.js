@@ -39,6 +39,17 @@ const PLAY = ['#szPlace', '#szDur', '#szPartner', '#szOpp', '#szScore', '.sz-sh 
   await kbd(369); await pg.waitForTimeout(260);
   const sw = await pg.evaluate(async () => { const el = document.querySelector('#szDur'); el.focus({ preventScroll: true }); await new Promise(r => setTimeout(r, 120)); const c = el.getBoundingClientRect(); return { b: Math.round(c.bottom), seen: document.elementFromPoint(c.left + 4, c.bottom - 4) === el } });
   T('键盘开着时换框：新框看得见', sw.seen, sw);
+  // 键盘开着连续回车记几条：每成一条，输入框和下面的标签都还在（回车加一行不改弹层高度，只盯弹层会漏）
+  const nbSeen = () => pg.evaluate(() => { const el = document.querySelector('.sz-sh .sz-ci'), c = el.getBoundingClientRect(), s = document.querySelector('#sheet').getBoundingClientRect(), t = document.querySelector('.sz-sh .sz-nbt').getBoundingClientRect();
+    return { box: [Math.round(c.top), Math.round(c.bottom)], tags: Math.round(t.bottom), sheet: Math.round(s.bottom), seen: c.top >= s.top - 1 && c.bottom <= s.bottom + 1 && document.elementFromPoint(c.left + 4, c.bottom - 4) === el, tagsIn: t.bottom <= s.bottom + 1 } });
+  const openNote = async () => { await kbd(0); await pg.evaluate(async () => { try { document.activeElement.blur() } catch (_) { } closeSheet(); await new Promise(r => setTimeout(r, 120)); SZ.nd = {}; SZ.nb = {}; SZ.last = 'play'; szOpenSheet(null); await new Promise(r => setTimeout(r, 320)) }) };
+  await openNote(); await pg.evaluate(() => document.querySelector('.sz-sh .sz-ci').focus({ preventScroll: true })); await kbd(369); await pg.waitForTimeout(260);
+  let n = await nbSeen(); T('笔记框聚焦：下面的标签一起露出', n.seen && n.tagsIn, n);
+  for (let i = 1; i <= 5; i++) { await pg.keyboard.type('line ' + i); await pg.keyboard.press('Enter'); await pg.waitForTimeout(160); n = await nbSeen(); T(`回车记到第 ${i} 条：输入框和标签还看得见`, n.seen && n.tagsIn, n) }
+  T('回车确实成了 5 条', await pg.evaluate(() => document.querySelectorAll('.sz-sh .sz-nl').length) === 5);
+  // 键盘没开（外接键盘 / 刚聚焦）时不替用户滚弹层
+  await openNote(); const st = await pg.evaluate(async () => { const sh = document.querySelector('#sheet'), el = document.querySelector('.sz-sh .sz-ci'); sh.scrollTop = 0; el.focus({ preventScroll: true }); await new Promise(r => setTimeout(r, 200)); return sh.scrollTop });
+  T('键盘没开时聚焦不滚弹层', st === 0, st);
   // 收起键盘后「记下」回到吸底
   await pg.evaluate(() => document.activeElement.blur()); await kbd(0); await pg.waitForTimeout(300);
   T('键盘收起后「记下」重新吸底', await pg.evaluate(() => getComputedStyle(document.querySelector('.sz-sh .sz-act')).position === 'sticky'));

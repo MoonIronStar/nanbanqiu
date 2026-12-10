@@ -235,6 +235,40 @@ try {
     T('9.5 点 × 删除 → 库里没了，页面上也没了', await until(async () => !(await one(`select 1 from venue_aliases where venue_id=$1`, [Va])) && !/别名测试场/.test(await txt(p, '#page'))));
     T('9.6 没有页面错误', !pe.length, pe); await ctx.close();
   }
+  // ================= 10. 看球内容（赛程与球员表单：改 → 存草稿 → 发布 → 退回） =================
+  {
+    const { p, pe, ctx } = await session('ops@x.com'); await goPage(p, 'watch');
+    T('10.1 还没发布过：给空表单', await until(async () => /还没发布过/.test(await txt(p, '#page')) && await vis(p, '[data-wtc="add"][data-s="players"]')));
+    for (const [f, v] of [['start', '2027-01-11'], ['mainStart', '2027-01-17'], ['end', '2027-01-31']]) await p.fill(`[data-wtcf="event.0.${f}.date"]`, v);
+    await p.click('[data-wtc="add"][data-s="players"]'); await p.fill('[data-wtcf="players.0.key."]', '郑'); await p.fill('[data-wtcf="players.0.name."]', '郑钦文');
+    await p.click('[data-wtc="save"]');
+    T('10.2 有错也能存草稿，页面说哪里不对', await until(async () => /players\[0\]\.key/.test(await txt(p, '#page'))));
+    await p.fill('#wtcNote', '首版'); await p.click('[data-wtc="publish"]');
+    T('10.3 有错发布不了', await until(async () => /还有错/.test(await p.evaluate(() => document.body.innerText))) && !(await one('select 1 from watch_content')));
+    await p.fill('[data-wtcf="players.0.key."]', 'zheng');
+    await p.click('[data-wtc="add"][data-s="sessions"]'); await p.fill('[data-wtcf="sessions.0.key."]', '2027-01-18:d');
+    await p.click('[data-wtc="add"][data-s="matches"]'); await p.fill('[data-wtcf="matches.0.id."]', 'm1'); await p.selectOption('[data-wtcf="matches.0.session.session"]', '2027-01-18:d');
+    await p.fill('[data-wtcf="matches.0.source."]', 'https://ausopen.com/schedule');
+    await p.click('[data-wtc="save"]'); await until(async () => !/处要改/.test(await txt(p, '#page')) && await vis(p, '#wtcNote'));
+    await reload(p); await goPage(p, 'watch');
+    T('10.4 刷新后草稿还在', await until(async () => await p.inputValue('[data-wtcf="players.0.key."]') === 'zheng'));
+    await p.fill('#wtcNote', '首版'); await p.click('[data-wtc="publish"]');
+    T('10.5 发布 → 版本 1', await until(async () => /看球内容 v1/.test(await txt(p, '#page'))));
+    await p.fill('[data-wtcf="players.0.name."]', '改过的名字'); await p.click('[data-wtc="save"]'); await until(() => vis(p, '#wtcNote'));
+    await p.fill('#wtcNote', '二版'); await p.click('[data-wtc="publish"]'); await until(async () => /看球内容 v2/.test(await txt(p, '#page')));
+    await p.click('#page details summary'); await p.click('[data-wtc="rollback"][data-v="1"]'); await p.fill('#admRin', '名字改错了'); await p.click('[data-admrok]');
+    T('10.6 退回 v1 → 版本 3，名字回来了', await until(async () => /看球内容 v3/.test(await txt(p, '#page')) && await p.inputValue('[data-wtcf="players.0.name."]') === '郑钦文'));
+    await p.click('[data-wtck="add"]'); await p.fill('[data-wtcf="cards.0.title."]', '正赛开打');
+    T('10.7 加一张大卡：边打字边出现在预览里', await until(async () => /正赛开打/.test(await txt(p, '[data-wtcpv="0"]'))));
+    await p.selectOption('[data-wtcf="cards.0.big/kind.big"]', 'countdown'); await p.fill('[data-wtcf="cards.0.big/value.date"]', '2027-01-17');
+    await p.fill('[data-wtcf="cards.0.body/text."]', '墨尔本公园'); await p.click('[data-wtck="addbtn"]'); await p.fill('[data-wtcf="cards.0.buttons/0/label."]', '看赛程');
+    await p.fill('[data-wtcf="cards.0.buttons/0/to/value.date"]', '2027-01-18'); await p.click('[data-wtc="save"]'); await until(() => vis(p, '#wtcNote'));
+    await p.fill('#wtcNote', '加大卡'); await p.click('[data-wtc="publish"]'); await until(async () => /看球内容 v4/.test(await txt(p, '#page')));
+    const card = (await one('select doc from watch_content order by version desc limit 1'))?.doc?.cards?.[0];
+    T('10.8 发布后库里的大卡字段齐全', card?.tone === 1 && card.order === 1 && card.big.value === '2027-01-17' && card.body.text === '墨尔本公园' && card.buttons[0].to.kind === 'day' && card.buttons[0].to.value === '2027-01-18', card);
+    T('10.9 没有页面错误', !pe.length, pe); await ctx.close();
+  }
+
   // ================= 4. 管理员与操作日志（放最后：会改管理员角色） =================
   {
     const op = await session('ops@x.com'); await goPage(op.p, 'admin');

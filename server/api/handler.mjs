@@ -495,6 +495,8 @@ const ROUTES = {
   'POST /api/growth/ask-later': (req, d, p) => act(req, d, p, async (q, b) => {
     if (!UUID.test(str(b.note_id) || '')) throw bad();
     return { asked_on: (await one(q, 'select api_growth_ask_later($1)::text as v', [b.note_id])).v } }),
+  // 一期（#1254）：第一次打开登记并带入打过的球局（只一次，重复调用回 first:false，靠主键不靠幂等头）
+  'POST /api/growth/open': (req, d, p) => act(req, d, p, async q => (await one(q, 'select api_growth_open() as v')).v, { body: false }),
   // P1a-2：六项自评（当天一行、重复提交覆盖，靠主键不靠幂等头）；「先不写」重复点不报错。校验都在库里
   'POST /api/growth/assess': (req, d, p) => act(req, d, p, async (q, b) => ({ assess: (await one(q, 'select api_growth_assess($1::jsonb) as v', [JSON.stringify(b)])).v })),
   'POST /api/growth/skip': (req, d, p) => act(req, d, p, async (q, b) => {
@@ -576,6 +578,10 @@ const ROUTES = {
   'GET /api/sideline/config': (req, d, p) => act(req, d, p, async q => {
     const v = new URL(req.url).searchParams.get('v'); if (v !== null && !/^\d{1,9}$/.test(v)) throw bad();
     return (await one(q, 'select sb_config($1::int) as c', [v === null ? null : +v])).c }, { body: false, anon: true }),
+  // 一月看球配置（赛程、球员、大卡，ADR 0028）：没登录也能读；?v= 手上的版本没变只回 {version, same}；还没发布过回 {version: 0}
+  'GET /api/watch/content': (req, d, p) => act(req, d, p, async q => {
+    const v = new URL(req.url).searchParams.get('v'); if (v !== null && !/^\d{1,9}$/.test(v)) throw bad();
+    return (await one(q, `select watch_content_public('ao27', $1::int) as c`, [v === null ? null : +v])).c ?? { version: 0 } }, { body: false, anon: true }),
   // 场边照片上传（#393 P1，ADR 0015）：路径 <名>-f|t|b（原图 / 缩略 / 极小图），带不带 <用户 id> 段都行，带了必须是本人。存储访问只经 d.photos（photo_store.mjs），没配桶 = 503
   // 读图（#393 P2）：不用登录、不查库，靠签名地址（photo_sign.mjs）；图在 R2，不暴露公共域名
   'GET /api/sideline/photo/:uid/:name': photoGet,

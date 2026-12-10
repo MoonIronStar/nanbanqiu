@@ -9379,3 +9379,390 @@ begin
 end $$;
 
 insert into schema_migrations(version) values ('20261209_sb_post_len') on conflict do nothing;
+
+-- 一月看球 M1（#1006，ADR 0028，2026-12-10）：看球配置（赛程、球员、大卡是一份 JSON）。可重复运行，纯新增。
+--   · 照场边配置：一份共用草稿 → 发布成版本（前台只读最新版）→ 退回 = 把旧版再发一次；没发布过时版本号是 0
+--   · 内容校验在服务端 server/watch/content.mjs；发布时把校验过的那份一起传进来，和草稿对不上（期间被改过）就拒绝
+insert into admin_perms(action, label, roles, need_reason) values
+ ('watch.publish', '看球：改赛程、球员、大卡，发布 / 退回版本', '{owner,operator}', false)
+on conflict (action) do update set label = excluded.label, roles = excluded.roles, need_reason = excluded.need_reason;
+
+create table if not exists watch_content (
+  event_id     text not null check (event_id ~ '^[a-z][a-z0-9_-]{0,31}$'),
+  version      int not null check (version > 0),
+  doc          jsonb not null,
+  note         text not null,
+  from_version int,
+  published_by uuid references admin_users(id),
+  published_at timestamptz not null default now(),
+  primary key (event_id, version)
+);
+create table if not exists watch_content_draft (
+  event_id     text primary key check (event_id ~ '^[a-z][a-z0-9_-]{0,31}$'),
+  doc          jsonb not null,
+  base_version int not null,
+  updated_by   uuid references admin_users(id),
+  updated_at   timestamptz not null default now()
+);
+alter table watch_content enable row level security; alter table watch_content_draft enable row level security;
+drop policy if exists svc_all on watch_content; create policy svc_all on watch_content to nbq_service using (true) with check (true);
+drop policy if exists adm_read on watch_content; create policy adm_read on watch_content for select to nbq_admin, nbq_viewer using (true);
+drop policy if exists svc_all on watch_content_draft; create policy svc_all on watch_content_draft to nbq_service using (true) with check (true);
+drop policy if exists adm_read on watch_content_draft; create policy adm_read on watch_content_draft for select to nbq_admin using (true);
+revoke all on watch_content, watch_content_draft from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant all on watch_content, watch_content_draft to nbq_service;
+grant select on watch_content to nbq_admin, nbq_viewer;
+grant select on watch_content_draft to nbq_admin;
+
+create or replace function watch_content_version(p_event text) returns int language sql stable security definer set search_path = public as $$
+  select coalesce(max(version), 0) from watch_content where event_id = p_event $$;
+
+-- 前台读最新版（没登录也能读）：版本没变只回 {version, same}；没发布过回 null
+create or replace function watch_content_public(p_event text, p_have int default null) returns jsonb language sql stable security definer set search_path = public as $$
+  select case when p_have = c.version then jsonb_build_object('version', c.version, 'same', true)
+              else jsonb_build_object('version', c.version, 'published_at', c.published_at, 'doc', c.doc) end
+    from watch_content c where c.event_id = p_event order by c.version desc limit 1 $$;
+
+-- 后台改之前：查权限、留痕、同一赛事排队；p_base = 改的时候看到的版本号
+create or replace function watch_content_gate(p_what text, p_event text, p_base int, p_detail jsonb default '{}') returns uuid language plpgsql security definer set search_path = public as $$
+declare a uuid;
+begin
+  a := nbq_admin_act('watch.publish', p_what, null, p_detail || jsonb_build_object('event', p_event));
+  if (select cities from admin_users where id = a) is not null then perform nbq_err('admin_forbidden', 'city'); end if;
+  perform pg_advisory_xact_lock(hashtext('nbq:watch_content:' || p_event));
+  if p_base is distinct from watch_content_version(p_event) then perform nbq_err('admin_config_stale', watch_content_version(p_event)::text); end if;
+  return a;
+end $$;
+
+-- 后台读：草稿（没有草稿 = 最新版）
+create or replace function admin_watch_content_draft(p_event text) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v watch_content; d watch_content_draft;
+begin
+  if nbq_admin_id() is null or not exists (select 1 from admin_users where id = nbq_admin_id() and not disabled) then perform nbq_err('admin_session_expired'); end if;
+  select * into v from watch_content where event_id = p_event order by version desc limit 1;
+  select * into d from watch_content_draft where event_id = p_event;
+  return jsonb_build_object('version', coalesce(v.version, 0), 'published_at', v.published_at, 'doc', coalesce(d.doc, v.doc),
+    'has_draft', d.event_id is not null, 'updated_at', d.updated_at, 'updated_by', (select name from admin_users where id = d.updated_by));
+end $$;
+
+-- 存整份草稿；和线上一样就删掉草稿
+create or replace function admin_watch_content_save(p_event text, p_doc jsonb, p_base int) returns jsonb language plpgsql security definer set search_path = public as $$
+declare a uuid;
+begin
+  a := watch_content_gate('draft', p_event, p_base);
+  if jsonb_typeof(p_doc) is distinct from 'object' or p_doc #>> '{event,id}' is distinct from p_event then perform nbq_err('invalid', 'doc'); end if;
+  if octet_length(p_doc::text) > 262144 then perform nbq_err('invalid', 'size'); end if;
+  if exists (select 1 from watch_content where event_id = p_event and version = p_base and doc = p_doc) then
+    delete from watch_content_draft where event_id = p_event;
+  else
+    insert into watch_content_draft(event_id, doc, base_version, updated_by) values (p_event, p_doc, p_base, a)
+    on conflict (event_id) do update set doc = excluded.doc, base_version = excluded.base_version, updated_by = excluded.updated_by, updated_at = now();
+  end if;
+  return admin_watch_content_draft(p_event);
+end $$;
+
+-- 发布草稿：p_doc = 服务端刚校验过的那份；说明 1–60 字；返回新版本号
+create or replace function admin_watch_content_publish(p_event text, p_doc jsonb, p_note text, p_base int) returns int language plpgsql security definer set search_path = public as $$
+declare a uuid; d watch_content_draft;
+begin
+  a := watch_content_gate('publish', p_event, p_base, jsonb_build_object('note', btrim(coalesce(p_note, ''))));
+  if char_length(btrim(coalesce(p_note, ''))) not between 1 and 60 then perform nbq_err('invalid', 'note'); end if;
+  select * into d from watch_content_draft where event_id = p_event;
+  if not found then perform nbq_err('invalid', 'unchanged'); end if;
+  if d.doc is distinct from p_doc then perform nbq_err('admin_config_stale', p_base::text); end if;
+  insert into watch_content(event_id, version, doc, note, published_by) values (p_event, p_base + 1, d.doc, btrim(p_note), a);
+  delete from watch_content_draft where event_id = p_event;
+  return p_base + 1;
+end $$;
+
+-- 退回到某个旧版本（新版本号，记 from_version）；没发布的草稿一起清掉
+create or replace function admin_watch_content_rollback(p_event text, p_version int, p_base int, p_note text default null) returns int language plpgsql security definer set search_path = public as $$
+declare a uuid; o watch_content;
+begin
+  a := watch_content_gate('rollback', p_event, p_base, jsonb_build_object('to', p_version));
+  select * into o from watch_content where event_id = p_event and version = p_version;
+  if not found then perform nbq_err('not_found', 'version'); end if;
+  if p_version = p_base then perform nbq_err('invalid', 'unchanged'); end if;
+  if char_length(btrim(coalesce(p_note, ''))) > 60 then perform nbq_err('invalid', 'note'); end if;
+  insert into watch_content(event_id, version, doc, note, from_version, published_by)
+  values (p_event, p_base + 1, o.doc, coalesce(nullif(btrim(p_note), ''), '退回到 v' || p_version), p_version, a);
+  delete from watch_content_draft where event_id = p_event;
+  return p_base + 1;
+end $$;
+
+create or replace function admin_watch_content_versions(p_event text, p_limit int default 20) returns table(version int, note text, published_by text, published_at timestamptz, from_version int)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if nbq_admin_id() is null or not exists (select 1 from admin_users where id = nbq_admin_id() and not disabled) then perform nbq_err('admin_session_expired'); end if;
+  return query
+  select v.version, v.note, (select name from admin_users u where u.id = v.published_by), v.published_at, v.from_version
+    from watch_content v where v.event_id = p_event order by v.version desc limit least(greatest(coalesce(p_limit, 20), 1), 200);
+end $$;
+
+revoke execute on function watch_content_version(text), watch_content_public(text, int), watch_content_gate(text, text, int, jsonb), admin_watch_content_draft(text),
+  admin_watch_content_save(text, jsonb, int), admin_watch_content_publish(text, jsonb, text, int), admin_watch_content_rollback(text, int, int, text), admin_watch_content_versions(text, int) from public;
+grant execute on function watch_content_public(text, int) to nbq_user, nbq_service, nbq_admin, nbq_viewer;
+grant execute on function admin_watch_content_draft(text), admin_watch_content_versions(text, int) to nbq_admin, nbq_viewer;
+grant execute on function admin_watch_content_save(text, jsonb, int), admin_watch_content_publish(text, jsonb, text, int), admin_watch_content_rollback(text, int, int, text) to nbq_admin;
+
+insert into schema_migrations(version) values ('20261210_watch_content') on conflict do nothing;
+
+-- ================= 我的网球手帐一期：首次打开带入（迁移 20261211_growth_open，#1254）=================
+-- 我的网球手帐一期（#1254，ADR 0025 D11，12-10）：第一次打开时把打过的球局带进手帐。可重复运行；纯新增（一张表、一列），回退前台不受影响。
+--   · growth_opens 记首次打开时间；api_growth_open 登记 + 带入在同一事务，每人只带一次，最多最近 200 场
+--   · 「打过」沿用视图 v_counted_games；已经记过、点过「先不写」的不带
+--   · growth_logs.auto = 服务器带入、本人还没保存过；任何一次保存都清掉。带 game_id 再写会并到这条上
+--   · 删掉带 game_id 的记录 = 同时记「先不写」
+--   · 不动 api_export_me、job_anonymize_deleted（只改它们调用的 nbq_growth_export / nbq_growth_wipe）
+alter table growth_logs add column if not exists auto boolean not null default false;
+create table if not exists growth_opens (
+  user_id   uuid primary key references users(id) on delete cascade,
+  opened_at timestamptz not null default now()
+);
+alter table growth_opens enable row level security;
+drop policy if exists svc_all on growth_opens; create policy svc_all on growth_opens to nbq_service using (true) with check (true);
+drop policy if exists own_read on growth_opens; create policy own_read on growth_opens for select to nbq_user using (user_id = nbq_uid());
+revoke all on growth_opens from public, anon, authenticated, nbq_user, nbq_viewer;
+grant select on growth_opens to nbq_user;
+grant all on growth_opens to nbq_service;
+
+-- 带入用：通得过手帐文字校验就返回清洗后的值，通不过返回 null（略过那一项，不让整次带入失败）
+create or replace function nbq_growth_try(p text, p_max int) returns text language plpgsql immutable set search_path = public as $$
+begin
+  return nbq_growth_tx(to_jsonb(p), p_max, 'auto');
+exception when raise_exception then return null;
+end $$;
+
+-- 第一次打开：登记 + 带入。{first: 这次是不是第一次, added: 这次带入几条}
+create or replace function api_growth_open() returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); n int := 0;
+begin
+  perform 1 from users where id = u for update;   -- 和 api_growth_save 排同一个队
+  insert into growth_opens (user_id) values (u) on conflict do nothing;
+  if not found then return jsonb_build_object('first', false, 'added', 0); end if;
+  insert into growth_logs (user_id, game_id, played_on, fmt, venue_id, place, opponents, dur_h, auto)
+  select u, g.id, (g.starts_at at time zone 'Australia/Melbourne')::date, case when g.game_type = 'doubles' then 'double' else 'single' end,
+         g.venue_id, coalesce(nbq_growth_try(v.name, 30), nbq_growth_try(v.short_name, 30)),
+         -- 昵称最长 20 字，手帐里 ≤ 12：整个昵称先过校验再截（和前台 szMyGames 一样截 12）
+         array(select w.nm from (select btrim(left(nbq_growth_try(o.nickname, 20), 12)) as nm, x.created_at, x.user_id
+                 from game_participants x join users o on o.id = x.user_id
+                where x.game_id = g.id and x.user_id <> u and x.status = 'approved' and o.anonymized_at is null) w
+               where w.nm is not null order by w.created_at, w.user_id limit 6),
+         round(g.duration_min / 60.0, 1), true
+    from v_counted_games c join games g on g.id = c.game_id join venues v on v.id = g.venue_id
+   where c.user_id = u
+     and not exists (select 1 from growth_logs l where l.user_id = u and l.game_id = g.id)
+     and not exists (select 1 from growth_skips s where s.user_id = u and s.game_id = g.id)
+   order by g.starts_at desc
+   limit greatest(0, least(200, 5000 - (select count(*)::int from growth_logs where user_id = u)));
+  get diagnostics n = row_count;
+  return jsonb_build_object('first', true, 'added', n);
+end $$;
+
+create or replace function api_growth_save(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); lid uuid; gid uuid; vid uuid; d date; k text; f text; lk text; v_fee numeric; dh numeric; e jsonb; nid uuid; i int := 0; keep uuid[] := '{}'; mg boolean := false;
+begin
+  if p is null or jsonb_typeof(p) <> 'object' then perform nbq_err('invalid', 'body'); end if;
+  if coalesce(jsonb_typeof(p->'notes'), 'null') not in ('array', 'null') or jsonb_array_length(coalesce(p->'notes', '[]')) > 20 then perform nbq_err('invalid', 'notes'); end if;
+  begin
+    lid := nullif(p->>'id', '')::uuid; gid := nullif(p->>'game_id', '')::uuid; vid := nullif(p->>'venue_id', '')::uuid; d := (p->>'played_on')::date;
+    v_fee := (p->>'fee')::numeric; dh := (p->>'dur_h')::numeric;
+  exception when others then perform nbq_err('invalid', 'format'); end;
+  k := coalesce(p->>'kind', 'play'); f := p->>'fmt'; lk := p->>'lesson_kind';
+  if k not in ('play', 'lesson') then perform nbq_err('invalid', 'kind'); end if;
+  if d is null or d < date '1990-01-01' or d > mel_today() + 1 then perform nbq_err('invalid', 'played_on'); end if;
+  if f is not null and (k <> 'play' or f not in ('single', 'double', 'solo')) then perform nbq_err('invalid', 'fmt'); end if;
+  if k = 'play' and (lk is not null or v_fee is not null or nullif(p->>'coach', '') is not null) then perform nbq_err('invalid', 'lesson'); end if;
+  if lk is not null and lk not in ('private', 'group') then perform nbq_err('invalid', 'lesson_kind'); end if;
+  if v_fee is not null and (v_fee < 0 or v_fee >= 100000) then perform nbq_err('invalid', 'fee'); end if;
+  if dh is not null and (dh <= 0 or dh >= 12) then perform nbq_err('invalid', 'dur_h'); end if;
+  if vid is not null and not exists (select 1 from venues where id = vid) then perform nbq_err('invalid', 'venue_id'); end if;
+  perform 1 from users where id = u for update;   -- 同一人并发保存排队（限额、按 id 合并）
+  -- 自动带入、本人还没动过的记录：不带 id 再按这场球写 = 并到那条上（不另建；没给的字段保留带入值），不回 game_dup（#1254）
+  if lid is null and gid is not null and k = 'play' then
+    select id into lid from growth_logs where user_id = u and game_id = gid and auto;
+    mg := lid is not null;
+  end if;
+  if lid is not null then
+    if not exists (select 1 from growth_logs where id = lid and user_id = u) then perform nbq_err('not_found', 'log'); end if;
+    if gid is distinct from (select game_id from growth_logs where id = lid) then perform nbq_err('invalid', 'game_id'); end if;   -- 球局一经关联不改
+  else
+    if (select count(*) from growth_logs where user_id = u) >= 5000 then perform nbq_err('limit', 'logs'); end if;
+    if gid is not null then
+      if exists (select 1 from growth_logs where user_id = u and game_id = gid) then perform nbq_err('invalid', 'game_dup'); end if;
+      if not exists (select 1 from games g where g.id = gid and g.status <> 'cancelled' and g.starts_at + make_interval(mins => g.duration_min) <= now()
+          and (g.host_id = u or exists (select 1 from game_participants x where x.game_id = g.id and x.user_id = u and x.status = 'approved'))) then perform nbq_err('invalid', 'game_id'); end if;
+    end if;
+  end if;
+  if lid is null then
+    insert into growth_logs (user_id, game_id, played_on, kind, fmt, venue_id, place, partners, opponents, score, coach, lesson_kind, fee, dur_h)
+      values (u, gid, d, k, f, vid, nbq_growth_tx(p->'place', 30, 'place'), nbq_growth_names(p->'partners', 3, 'partners'), nbq_growth_names(p->'opponents', 6, 'opponents'),
+              nbq_growth_tx(p->'score', 30, 'score'), nbq_growth_tx(p->'coach', 20, 'coach'), lk, v_fee, dh) returning id into lid;
+  else
+    update growth_logs set played_on = d, kind = k, fmt = case when mg then coalesce(f, fmt) else f end, venue_id = case when mg then coalesce(vid, venue_id) else vid end,
+      place = coalesce(nbq_growth_tx(p->'place', 30, 'place'), case when mg then place end), partners = nbq_growth_names(p->'partners', 3, 'partners'),
+      opponents = case when mg and coalesce(p->'opponents', '[]') in ('[]'::jsonb, 'null'::jsonb) then opponents else nbq_growth_names(p->'opponents', 6, 'opponents') end,
+      score = nbq_growth_tx(p->'score', 30, 'score'), coach = nbq_growth_tx(p->'coach', 20, 'coach'),
+      lesson_kind = lk, fee = v_fee, dur_h = case when mg then coalesce(dh, dur_h) else dh end, auto = false, updated_at = now() where id = lid;
+  end if;
+  -- 笔记按 id 合并：先挑出要保留的 id（必须是这条记录下的），删掉没出现的，再逐条改 / 建
+  for e in select x from jsonb_array_elements(coalesce(p->'notes', '[]')) x loop
+    if jsonb_typeof(e) <> 'object' then perform nbq_err('invalid', 'notes'); end if;
+    begin nid := nullif(e->>'id', '')::uuid; exception when others then perform nbq_err('invalid', 'note_id'); end;
+    if nid is not null then
+      if not exists (select 1 from growth_notes where id = nid and log_id = lid) then perform nbq_err('invalid', 'note_id'); end if;
+      keep := keep || nid;
+    end if;
+  end loop;
+  delete from growth_notes where log_id = lid and not (id = any (keep));
+  for e in select x from jsonb_array_elements(coalesce(p->'notes', '[]')) x loop
+    i := i + 1; nid := nullif(e->>'id', '')::uuid;
+    if coalesce(e->>'kind', '') not in ('good', 'fix', 'idea') then perform nbq_err('invalid', 'note_kind'); end if;
+    if e->>'skill' is not null and e->>'skill' not in ('serve', 'forehand', 'backhand', 'volley', 'footwork', 'mental') then perform nbq_err('invalid', 'note_skill'); end if;
+    if nbq_growth_tx(e->'body', 300, 'note_body') is null then perform nbq_err('invalid', 'note_body'); end if;
+    if nid is null then
+      insert into growth_notes (log_id, user_id, pos, kind, skill, body) values (lid, u, i, e->>'kind', e->>'skill', nbq_growth_tx(e->'body', 300, 'note_body'));
+    else
+      update growth_notes set pos = i, kind = e->>'kind', skill = e->>'skill', body = nbq_growth_tx(e->'body', 300, 'note_body'), updated_at = now() where id = nid;
+    end if;
+  end loop;
+  return nbq_growth_one(lid);
+end $$;
+
+create or replace function api_growth_del(p_id uuid) returns boolean language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); gid uuid;
+begin
+  delete from growth_logs where id = p_id and user_id = u returning game_id into gid;   -- 笔记、体会级联
+  if not found then perform nbq_err('not_found', 'log'); end if;
+  if gid is not null then insert into growth_skips (user_id, game_id) values (u, gid) on conflict do nothing; end if;   -- 删掉的这场不再带回、不再提示补记
+  return true;
+end $$;
+
+create or replace function api_growth_get() returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare u uuid := nbq_me();
+begin
+  return jsonb_build_object('logs', (select coalesce(jsonb_agg(nbq_growth_one(l.id) order by l.played_on desc, l.created_at desc), '[]') from growth_logs l where l.user_id = u),
+    'assess', nbq_growth_assess_of(u), 'skips', nbq_growth_skips_of(u), 'opened', exists (select 1 from growth_opens o where o.user_id = u));
+end $$;
+create or replace function nbq_growth_export(p_user uuid) returns jsonb language sql stable set search_path = public as $$
+  select jsonb_build_object('logs', (select coalesce(jsonb_agg(nbq_growth_one(l.id) order by l.played_on, l.created_at), '[]') from growth_logs l where l.user_id = p_user),
+    'assessments', nbq_growth_assess_of(p_user), 'skips', nbq_growth_skips_of(p_user), 'opened_at', (select o.opened_at from growth_opens o where o.user_id = p_user)) $$;
+create or replace function nbq_growth_wipe(p_now timestamptz) returns void language sql set search_path = public as $$
+  delete from growth_logs l using users u where u.id = l.user_id and u.anonymized_at = p_now;   -- 笔记、体会级联
+  delete from growth_assessments a using users u where u.id = a.user_id and u.anonymized_at = p_now;
+  delete from growth_skips s using users u where u.id = s.user_id and u.anonymized_at = p_now;
+  delete from growth_opens o using users u where u.id = o.user_id and u.anonymized_at = p_now $$;
+revoke execute on function nbq_growth_try(text, int), api_growth_open() from public, anon, authenticated, nbq_viewer;
+grant execute on function api_growth_open() to nbq_user;
+grant execute on function nbq_growth_try(text, int), api_growth_open() to nbq_service;
+insert into schema_migrations(version) values ('20261211_growth_open') on conflict do nothing;
+
+-- ================= 手帐带入修正（迁移 20261211_growth_open_v2，#1254）=================
+-- 手帐首次打开带入的修正（#1254，PR #1258 两次独立复核后，12-11）。在 20261211_growth_open 之后执行；只重定义两个函数，可重复运行。
+--   · api_growth_open：自填场地的球局也带（原来内连接场地表会整场漏掉）；注销中 / 封禁球友的名字不带
+--   · api_growth_save：快速记并入时，改成「练习」不留对手、改填成搭档的不重复；venue_id 跟着地点名走
+-- 为什么另起一个文件：初版已在测试库登记，改名或改内容会让两库的迁移记录对不上（db-parity）。
+create or replace function api_growth_open() returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); n int := 0;
+begin
+  perform 1 from users where id = u for update;   -- 和 api_growth_save 排同一个队
+  insert into growth_opens (user_id) values (u) on conflict do nothing;
+  if not found then return jsonb_build_object('first', false, 'added', 0); end if;
+  insert into growth_logs (user_id, game_id, played_on, fmt, venue_id, place, opponents, dur_h, auto)
+  select u, g.id, (g.starts_at at time zone 'Australia/Melbourne')::date, case when g.game_type = 'doubles' then 'double' else 'single' end,
+         g.venue_id,
+         -- 球场名：全名 → 简称 → 截到 30 字；约球的自填场地（venue_id 为空）用自填名，同样截到 30（和 #1260 前台口径一致）
+         coalesce(nbq_growth_try(v.name, 30), nbq_growth_try(v.short_name, 30), btrim(left(nbq_growth_try(coalesce(v.name, g.venue_name), 200), 30))),
+         -- 昵称最长 20 字，手帐里 ≤ 12：整个昵称先过校验再截（和前台 szMyGames 一样截 12）
+         array(select w.nm from (select btrim(left(nbq_growth_try(o.nickname, 20), 12)) as nm, x.created_at, x.user_id
+                 from game_participants x join users o on o.id = x.user_id
+                where x.game_id = g.id and x.user_id <> u and x.status = 'approved'
+                  and o.status not in ('deleted', 'banned') and o.anonymized_at is null) w   -- 注销中 / 封禁 / 已匿名化都不带（同 public_profiles.gone）
+               where w.nm is not null order by w.created_at, w.user_id limit 6),
+         round(g.duration_min / 60.0, 1), true
+    from v_counted_games c join games g on g.id = c.game_id left join venues v on v.id = g.venue_id   -- 左连接：自填场地的局也算打过
+   where c.user_id = u
+     and not exists (select 1 from growth_logs l where l.user_id = u and l.game_id = g.id)
+     and not exists (select 1 from growth_skips s where s.user_id = u and s.game_id = g.id)
+   order by g.starts_at desc
+   limit greatest(0, least(200, 5000 - (select count(*)::int from growth_logs where user_id = u)));
+  get diagnostics n = row_count;
+  return jsonb_build_object('first', true, 'added', n);
+end $$;
+
+create or replace function api_growth_save(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); lid uuid; gid uuid; vid uuid; d date; k text; f text; lk text; v_fee numeric; dh numeric; e jsonb; nid uuid; i int := 0; keep uuid[] := '{}'; mg boolean := false;
+begin
+  if p is null or jsonb_typeof(p) <> 'object' then perform nbq_err('invalid', 'body'); end if;
+  if coalesce(jsonb_typeof(p->'notes'), 'null') not in ('array', 'null') or jsonb_array_length(coalesce(p->'notes', '[]')) > 20 then perform nbq_err('invalid', 'notes'); end if;
+  begin
+    lid := nullif(p->>'id', '')::uuid; gid := nullif(p->>'game_id', '')::uuid; vid := nullif(p->>'venue_id', '')::uuid; d := (p->>'played_on')::date;
+    v_fee := (p->>'fee')::numeric; dh := (p->>'dur_h')::numeric;
+  exception when others then perform nbq_err('invalid', 'format'); end;
+  k := coalesce(p->>'kind', 'play'); f := p->>'fmt'; lk := p->>'lesson_kind';
+  if k not in ('play', 'lesson') then perform nbq_err('invalid', 'kind'); end if;
+  if d is null or d < date '1990-01-01' or d > mel_today() + 1 then perform nbq_err('invalid', 'played_on'); end if;
+  if f is not null and (k <> 'play' or f not in ('single', 'double', 'solo')) then perform nbq_err('invalid', 'fmt'); end if;
+  if k = 'play' and (lk is not null or v_fee is not null or nullif(p->>'coach', '') is not null) then perform nbq_err('invalid', 'lesson'); end if;
+  if lk is not null and lk not in ('private', 'group') then perform nbq_err('invalid', 'lesson_kind'); end if;
+  if v_fee is not null and (v_fee < 0 or v_fee >= 100000) then perform nbq_err('invalid', 'fee'); end if;
+  if dh is not null and (dh <= 0 or dh >= 12) then perform nbq_err('invalid', 'dur_h'); end if;
+  if vid is not null and not exists (select 1 from venues where id = vid) then perform nbq_err('invalid', 'venue_id'); end if;
+  perform 1 from users where id = u for update;   -- 同一人并发保存排队（限额、按 id 合并）
+  -- 自动带入、本人还没动过的记录：不带 id 再按这场球写 = 并到那条上（不另建；没给的字段保留带入值），不回 game_dup（#1254）
+  if lid is null and gid is not null and k = 'play' then
+    select id into lid from growth_logs where user_id = u and game_id = gid and auto;
+    mg := lid is not null;
+  end if;
+  if lid is not null then
+    if not exists (select 1 from growth_logs where id = lid and user_id = u) then perform nbq_err('not_found', 'log'); end if;
+    if gid is distinct from (select game_id from growth_logs where id = lid) then perform nbq_err('invalid', 'game_id'); end if;   -- 球局一经关联不改
+  else
+    if (select count(*) from growth_logs where user_id = u) >= 5000 then perform nbq_err('limit', 'logs'); end if;
+    if gid is not null then
+      if exists (select 1 from growth_logs where user_id = u and game_id = gid) then perform nbq_err('invalid', 'game_dup'); end if;
+      if not exists (select 1 from games g where g.id = gid and g.status <> 'cancelled' and g.starts_at + make_interval(mins => g.duration_min) <= now()
+          and (g.host_id = u or exists (select 1 from game_participants x where x.game_id = g.id and x.user_id = u and x.status = 'approved'))) then perform nbq_err('invalid', 'game_id'); end if;
+    end if;
+  end if;
+  if lid is null then
+    insert into growth_logs (user_id, game_id, played_on, kind, fmt, venue_id, place, partners, opponents, score, coach, lesson_kind, fee, dur_h)
+      values (u, gid, d, k, f, vid, nbq_growth_tx(p->'place', 30, 'place'), nbq_growth_names(p->'partners', 3, 'partners'), nbq_growth_names(p->'opponents', 6, 'opponents'),
+              nbq_growth_tx(p->'score', 30, 'score'), nbq_growth_tx(p->'coach', 20, 'coach'), lk, v_fee, dh) returning id into lid;
+  else
+    update growth_logs set played_on = d, kind = k, fmt = case when mg then coalesce(f, fmt) else f end, -- 场地号跟着地点名走：明确给了就用给的；没给时地点名没变（或并入时没给地点名）才保留原来的
+      venue_id = case when vid is not null or (p ? 'venue_id' and not mg) then vid
+                      when mg and nbq_growth_tx(p->'place', 30, 'place') is null then venue_id
+                      when nbq_growth_tx(p->'place', 30, 'place') is not distinct from place then venue_id end,
+      place = coalesce(nbq_growth_tx(p->'place', 30, 'place'), case when mg then place end), partners = nbq_growth_names(p->'partners', 3, 'partners'),
+      -- 并入且没给对手：留带入的名字，但改成「练习」就不留、改填成搭档的不重复
+      opponents = case when mg and f is distinct from 'solo' and coalesce(p->'opponents', '[]') in ('[]'::jsonb, 'null'::jsonb)
+                       then array(select t.nm from unnest(opponents) with ordinality t(nm, n) where t.nm <> all (nbq_growth_names(p->'partners', 3, 'partners')) order by t.n)
+                       else nbq_growth_names(p->'opponents', 6, 'opponents') end,
+      score = nbq_growth_tx(p->'score', 30, 'score'), coach = nbq_growth_tx(p->'coach', 20, 'coach'),
+      lesson_kind = lk, fee = v_fee, dur_h = case when mg then coalesce(dh, dur_h) else dh end, auto = false, updated_at = now() where id = lid;
+  end if;
+  -- 笔记按 id 合并：先挑出要保留的 id（必须是这条记录下的），删掉没出现的，再逐条改 / 建
+  for e in select x from jsonb_array_elements(coalesce(p->'notes', '[]')) x loop
+    if jsonb_typeof(e) <> 'object' then perform nbq_err('invalid', 'notes'); end if;
+    begin nid := nullif(e->>'id', '')::uuid; exception when others then perform nbq_err('invalid', 'note_id'); end;
+    if nid is not null then
+      if not exists (select 1 from growth_notes where id = nid and log_id = lid) then perform nbq_err('invalid', 'note_id'); end if;
+      keep := keep || nid;
+    end if;
+  end loop;
+  delete from growth_notes where log_id = lid and not (id = any (keep));
+  for e in select x from jsonb_array_elements(coalesce(p->'notes', '[]')) x loop
+    i := i + 1; nid := nullif(e->>'id', '')::uuid;
+    if coalesce(e->>'kind', '') not in ('good', 'fix', 'idea') then perform nbq_err('invalid', 'note_kind'); end if;
+    if e->>'skill' is not null and e->>'skill' not in ('serve', 'forehand', 'backhand', 'volley', 'footwork', 'mental') then perform nbq_err('invalid', 'note_skill'); end if;
+    if nbq_growth_tx(e->'body', 300, 'note_body') is null then perform nbq_err('invalid', 'note_body'); end if;
+    if nid is null then
+      insert into growth_notes (log_id, user_id, pos, kind, skill, body) values (lid, u, i, e->>'kind', e->>'skill', nbq_growth_tx(e->'body', 300, 'note_body'));
+    else
+      update growth_notes set pos = i, kind = e->>'kind', skill = e->>'skill', body = nbq_growth_tx(e->'body', 300, 'note_body'), updated_at = now() where id = nid;
+    end if;
+  end loop;
+  return nbq_growth_one(lid);
+end $$;
+insert into schema_migrations(version) values ('20261211_growth_open_v2') on conflict do nothing;
