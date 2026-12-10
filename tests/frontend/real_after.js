@@ -22,7 +22,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
       const m = r.request().method(), p = u.pathname, pd = r.request().postData(), body = pd ? JSON.parse(pd) : null; const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
       const nm = p.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, x => ({ [HOST]: 'HOST', [OLD]: 'OLD', [G1]: 'G1' })[x] || x);
-      if (m !== 'GET') { S.log.push(m + ' ' + nm); S.bodies[m + ' ' + nm] = body }
+      if (m !== 'GET' && p !== '/api/events') { S.log.push(m + ' ' + nm); S.bodies[m + ' ' + nm] = body }   // 埋点由定时器批量发，不是写操作，不进日志（unit/reqlog_events_guard 守着）
       if (m === 'GET') {
         if (p === '/api/venues') return J(200, { venues: VENUES });
         if (p === '/api/me') return J(200, { registered: true, user: S.me });
