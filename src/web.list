@@ -78,6 +78,8 @@ shared/style/0350-微信群入口开关.css
 shared/style/0360-迟到入口.css
 shared/style/0370-手帐.css
 shared/style/0371-手帐_封面.css
+shared/style/0380-看球.css
+web/style/0381-看球_外壳.css
 web/page/0020-页面.html
 shared/page/0010-页面.html
 shared/script/0010-开头.js
@@ -182,6 +184,8 @@ shared/script/0509-我的页重排_开关.js
 shared/script/0510-我的页行清单.js
 shared/script/0511-我的页行画法.js
 shared/script/0600-看球_规则.js
+shared/script/0601-看球_页面.js
+web/script/0602-看球_外壳.js
 web/script/0221-我的页左卡右铺.js
 web/script/0260-分享球员卡.js
 web/script/0270-事件.js

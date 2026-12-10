@@ -1,0 +1,4 @@
+.ao-page{position:fixed;left:0;right:0;bottom:0;top:var(--nav);z-index:45}
+.tabs:has([data-ao].on) [data-tab].on{color:var(--mut)}
+.tabs:has([data-ao].on) [data-tab].on::after{display:none}
+@media (max-width:480px){.tabs:has([data-ao]) button{padding:0 5px;font-size:13px}}   /* 多了一项，窄屏收紧，不让页面变更宽 */
