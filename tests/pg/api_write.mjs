@@ -90,6 +90,14 @@ try {
   r = await call('GET', '/api/players/no/99999999', tQ); T('按编号取卡片：不存在 → 404', r.s === 404 && r.j.error === 'not_found', r);
   r = await call('GET', '/api/players/no/abc', tQ); T('按编号取卡片：编号不是数字 → 404', r.s === 404, r);
   r = await call('GET', '/api/buddies', tP); T('球友：删除后 P 那边也没有了', r.s === 200 && r.j.buddies.length === 0, r);
+  // 手帐一期（#1254）：POST /api/growth/open 接线；带入规则本身由 pg/growth_open 测
+  let o = await call('POST', '/api/growth/open', null); T('手帐打开：没登录 → 401', o.s === 401 && o.j.error === 'login_required', o);
+  o = await call('GET', '/api/growth', tQ); T('手帐读：打开前 opened=false', o.s === 200 && o.j.opened === false, o);
+  o = await call('POST', '/api/growth/open', tQ); T('手帐打开：第一次 first=true', o.s === 200 && o.j.first === true && Number.isInteger(o.j.added), o);
+  o = await call('POST', '/api/growth/open', tQ); T('手帐打开：再来一次 first=false、不重复带', o.s === 200 && o.j.first === false && o.j.added === 0, o);
+  o = await call('GET', '/api/growth', tQ); T('手帐读：打开后 opened=true', o.s === 200 && o.j.opened === true, o);
+  o = await call('GET', '/api/growth', tP); T('手帐打开：别人不受影响', o.s === 200 && o.j.opened === false, o);
+
   // 我的球拍（#60 A3）：GET / PUT /api/me/rackets 接线；规则本身由 pg/rackets 测
   const rk = x => (x || []).map(o => `${o.slot}:${o.brand ?? '-'}/${o.series}`).join(' ');
   r = await call('GET', '/api/me/rackets', null); T('球拍：没登录 → 401', r.s === 401 && r.j.error === 'login_required', r);

@@ -495,6 +495,8 @@ const ROUTES = {
   'POST /api/growth/ask-later': (req, d, p) => act(req, d, p, async (q, b) => {
     if (!UUID.test(str(b.note_id) || '')) throw bad();
     return { asked_on: (await one(q, 'select api_growth_ask_later($1)::text as v', [b.note_id])).v } }),
+  // 一期（#1254）：第一次打开登记并带入打过的球局（只一次，重复调用回 first:false，靠主键不靠幂等头）
+  'POST /api/growth/open': (req, d, p) => act(req, d, p, async q => (await one(q, 'select api_growth_open() as v')).v, { body: false }),
   // P1a-2：六项自评（当天一行、重复提交覆盖，靠主键不靠幂等头）；「先不写」重复点不报错。校验都在库里
   'POST /api/growth/assess': (req, d, p) => act(req, d, p, async (q, b) => ({ assess: (await one(q, 'select api_growth_assess($1::jsonb) as v', [JSON.stringify(b)])).v })),
   'POST /api/growth/skip': (req, d, p) => act(req, d, p, async (q, b) => {
