@@ -1,4 +1,4 @@
-// 手帐指标查询 tools/growth_metrics.sql（#992 移交 PR-8）：口径逐条对数、只读事务里能跑、有没有 growth_logs.auto 两种结构都对。
+// 手帐指标查询 tools/growth_metrics.sql（#992 移交 PR-8）：口径逐条对数、只读事务里能跑。
 import { createRequire } from 'module'; import path from 'path'; import fs from 'fs'; import { fileURLToPath } from 'url';
 import { startCluster, loadSchema } from './cluster.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
@@ -13,7 +13,7 @@ try {
   const SQL = fs.readFileSync(path.join(DIR, 'tools/growth_metrics.sql'), 'utf8');
   const run = async () => { const cl = await pool.connect(); try { await cl.query('begin read only'); const r = await cl.query(SQL); await cl.query('commit'); return r.rows } finally { cl.release() } };
   const nums = async () => (await run()).map(r => `${r.分子}/${r.分母}`).join(' ');
-  T('空库：五行都是 0/0，百分比为空', await nums() === '0/0 0/0 0/0 0/0 0/0' && (await run()).every(r => r.百分比 === null), await run());
+  T('空库：六行都是 0/0，百分比为空', await nums() === '0/0 0/0 0/0 0/0 0/0 0/0' && (await run()).every(r => r.百分比 === null), await run());
 
   const id = n => '00000000-0000-0000-0000-' + String(n).padStart(12, '0'), [A, B, C, X] = [1, 2, 3, 4].map(id);
   for (const u of [A, B, C, X]) await q(`insert into users(id,phone_e164,nickname,utr) values ($1,$2,'u',5)`, [u, '+6140000' + u.slice(-4)]);
@@ -29,17 +29,18 @@ try {
   await log(A, null, 11);                                                  // A 第 10 天又记一条 → 第 2 周还在写
   const lB = await log(B, g1, 9);                                          // B：记了没写笔记；动笔不满 14 天，不进第 5 项分母
   const lX = await log(X, g1, 30); await note(X, lX, 30);                  // 内部账号
+  await q('insert into growth_opens(user_id) values ($1),($2),($3)', [A, C, X]);   // A 写过、C 打开了没写、X 内部
   await q(`insert into game_feel(game_id,user_id,closed_at) values ($1,$2,now()),($1,$3,null),($1,$4,now())`, [g1, A, B, X]);
-  T('逐项对数：记了 2/3、笔记 1/3、反馈 1/3、记过的人 2/3、第 2 周 1/1', await nums() === '2/3 1/3 1/3 2/3 1/1', await nums());
+  T('逐项对数：记了 2/3、笔记 1/3、反馈 1/3、记过的人 2/3、第 2 周 1/1、打开后写过 1/2', await nums() === '2/3 1/3 1/3 2/3 1/1 1/2', await nums());
   T('百分比', String((await run())[0].百分比) === '66.7');
 
   const lC = await log(C, null, 30), lC2 = await log(C, null, 28);          // C 只在第 1 周又写过（第 3 天），第 2 周没写
-  T('第 2 周：只在第 1 周又写过的进分母不进分子', (await nums()).endsWith(' 3/3 1/2'), await nums());
+  T('第 2 周：只在第 1 周又写过的进分母不进分子', (await nums()).endsWith(' 3/3 1/2 2/2'), await nums());
   await q('delete from growth_logs where id = any($1)', [[lC, lC2]]);
 
-  // #1254 合并后多一列 auto：带入、没动过的不算「记了」
-  await q('alter table growth_logs add column if not exists auto boolean not null default false');
+  // 系统带入、没动过的（auto）不算「记了」，也不算「自己写过」
   await q('update growth_logs set auto = true where id = $1', [lB]);
-  T('有 auto 列：带入没动过的不算记了、不算记过的人', await nums() === '1/3 1/3 1/3 1/3 1/1', await nums());
+  await q('insert into growth_opens(user_id) values ($1)', [B]);
+  T('带入没动过的不算记了、不算记过的人、打开了也算没写过', await nums() === '1/3 1/3 1/3 1/3 1/1 1/3', await nums());
 } catch (e) { fail++; console.log('FAIL 异常 ' + e.stack) } finally { await pool?.end(); c.stop() }
 console.log(`growth_metrics: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
