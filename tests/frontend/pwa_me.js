@@ -2,6 +2,7 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});let bad=0;const T=(n,ok,x)=>{if(!ok){bad++;console.log('FAIL '+n+(x!==undefined?' '+JSON.stringify(x):''))}};
 const ctx=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});const pg=await ctx.newPage();const errs=[];pg.on('pageerror',x=>errs.push(x.message));
+await ctx.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','0')}catch(_){}});   // 本测试查的是旧版「我的」页（新版默认开，见 pwa_me / web_me 的开关开段）
 await pg.goto('file:///mnt/user-data/outputs/南伴球_PWA.html');await pg.settle(800);
 await pg.evaluate(()=>{closeSheet();setWho('jason',true);closeSheet();go('me')});await pg.settle(300);
 const has=async s=>(await pg.locator(s).count())>0,vis=async s=>await pg.locator(s).first().isVisible().catch(()=>false);
