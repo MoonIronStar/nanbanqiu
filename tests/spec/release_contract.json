@@ -136,6 +136,7 @@
   "GET /api/sideline/mine",
   "GET /api/sideline/photo/:uid/:name",
   "GET /api/sideline/posts/:id",
+  "GET /api/watch/content",
   "GET /api/switches",
   "GET /api/threads",
   "GET /api/threads/:id/messages",
