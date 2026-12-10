@@ -19,7 +19,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
       blocks: [OLD], reports: [], fail: null, log: [], bodies: {}, blockGets: 0 };
     await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
       const m = r.request().method(), p = u.pathname, pd = r.request().postData(), body = pd ? JSON.parse(pd) : null; const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
-      if (m !== 'GET') { S.log.push(m + ' ' + p.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, x => ({ [HOST]: 'HOST', [OLD]: 'OLD' })[x] || x)); S.bodies[m + ' ' + p] = body }
+      if (m !== 'GET' && p !== '/api/events') { S.log.push(m + ' ' + p.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, x => ({ [HOST]: 'HOST', [OLD]: 'OLD' })[x] || x)); S.bodies[m + ' ' + p] = body }   // 埋点由定时器批量发，不是写操作，不进日志（unit/reqlog_events_guard 守着）
       if (m === 'GET') {
         if (p === '/api/venues') return J(200, { venues: VENUES });
         if (p === '/api/me') return J(200, { registered: true, user: S.me });
@@ -82,7 +82,8 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     await pg.evaluate(async () => { UF_CLOSE(); REPORTS.length = 0; const r = await nbqLoadAll(NBQ_NET); nbqApply(r) }); await pg.settle(500);   // 先关掉上一步（重复举报）故意留着的面板
     T(tag('刷新后：举报过的对象仍是「已举报」'), await pg.evaluate(h => !!repOpenOf('user', h), HOST), S.reports);
     T(tag('刷新后：没举报过的人不显示已举报'), await pg.evaluate(o => !repOpenOf('user', o), OLD));
-    await pg.evaluate(h => { repOpen('user', h, 'card') }, HOST); await until(async () => /已经举报过/.test((await toasts()) || ''));
+    // 先清掉上一步「重复举报」留下的同一句提示，否则下面的等待立刻成立、没等到服务器回应就往下走，迟到的回应会盖到下一步（#1223，12-11）
+    await pg.evaluate(h => { document.querySelector('#toast').textContent = ''; repOpen('user', h, 'card') }, HOST); await until(async () => /已经举报过/.test((await toasts()) || ''));
     T(tag('刷新后再点举报：提示已举报过，不再弹原因面板'), /已经举报过/.test(await toasts()) && !(await shown()), [await toasts(), await shown()]);
     // 后台已处理完（驳回 / 采取措施），这个页面一直开着没刷新：服务器上已没有「处理中」，再点举报应先问服务器、允许重新举报，不能还提示「正在处理」
     S.reports.length = 0; await pg.evaluate(() => { UF_CLOSE(); document.querySelector('#toast').textContent = '' }); await pg.settle(300);
