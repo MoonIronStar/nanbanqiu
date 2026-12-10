@@ -80,6 +80,7 @@ async function readJson(req, max = MAX_BODY) {
   throw Object.assign(new Error('bad_json'), { http: send(400, { error: 'bad_json' }) });
 }
 const strIn = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
+const baseOk = v => Number.isInteger(v) && v >= 0 && v < 2 ** 31;                           // 版本号：超出数据库 int 会回 500，在这里挡成 422
 const watchDraft = async db => (await db.query(`select admin_watch_content_draft('ao27') as d`)).rows[0].d;
 // M2 起要把已被帖子 / 关注引用的球员键、场次键传给 checkContent（现在还没有用户数据）
 const watchCheck = doc => { const problems = checkContent(doc); if (problems.length) throw Object.assign(bad(), { problems }) };
@@ -455,14 +456,14 @@ export const ROUTES = {
     return { draft, problems: draft.doc ? checkContent(draft.doc) : [], versions: (await db.query(`select * from admin_watch_content_versions('ao27')`)).rows };
   }) },
   'POST /admin/api/watch/content/save': { name: 'watch_content_save', perm: 'watch.publish', body: true, maxBody: 400_000, run: (req, d, b, route) => {
-    if (!b.doc || typeof b.doc !== 'object' || Array.isArray(b.doc) || !Number.isInteger(b.base)) return fail(bad(), 'watch_content_save');
+    if (!b.doc || typeof b.doc !== 'object' || Array.isArray(b.doc) || !baseOk(b.base)) return fail(bad(), 'watch_content_save');
     return authed(req, d, route, async db => {
       const draft = (await db.query(`select admin_watch_content_save('ao27', $1::jsonb, $2) as d`, [JSON.stringify(b.doc), b.base])).rows[0].d;
       return { draft, problems: checkContent(draft.doc) };
     }, b);
   } },
   'POST /admin/api/watch/content/publish': { name: 'watch_content_publish', perm: 'watch.publish', body: true, run: (req, d, b, route) => {
-    if (!Number.isInteger(b.base) || !strIn(b.note, 60)) return fail(bad(), 'watch_content_publish');
+    if (!baseOk(b.base) || !strIn(b.note, 60)) return fail(bad(), 'watch_content_publish');
     return authed(req, d, route, async db => {
       const { doc, has_draft } = await watchDraft(db);
       if (has_draft) watchCheck(doc);
@@ -470,7 +471,7 @@ export const ROUTES = {
     }, b);
   } },
   'POST /admin/api/watch/content/rollback': { name: 'watch_content_rollback', perm: 'watch.publish', body: true, run: (req, d, b, route) => {
-    if (!Number.isInteger(b.base) || !noOk(b.version) || (b.note != null && typeof b.note !== 'string')) return fail(bad(), 'watch_content_rollback');
+    if (!baseOk(b.base) || !noOk(b.version) || (b.note != null && typeof b.note !== 'string')) return fail(bad(), 'watch_content_rollback');
     return authed(req, d, route, async db => {
       const old = (await db.query(`select doc from watch_content where event_id = 'ao27' and version = $1`, [b.version])).rows[0];
       if (old) watchCheck(old.doc);
@@ -486,19 +487,19 @@ export const ROUTES = {
     pending: (await db.query(`select id, title, city, created_at from sb_topics where kind = 'user' and released_at is null and merged_into is null order by created_at desc limit 50`)).rows,
   })) },
   'POST /admin/api/sideline/config/set': { name: 'sb_config_set', perm: 'sideline.config', body: true, run: (req, d, b, route) => {
-    if (!SB_PARTS.includes(b.part) || b.value === undefined || !Number.isInteger(b.base)) return fail(bad(), 'sb_config_set');
+    if (!SB_PARTS.includes(b.part) || b.value === undefined || !baseOk(b.base)) return fail(bad(), 'sb_config_set');
     return authed(req, d, route, async db => ({ draft: await sbCfg(db, 'select admin_sb_config_set($1, $2::jsonb, $3) as d', [b.part, JSON.stringify(b.value), b.base]) }), b);
   } },
   'POST /admin/api/sideline/config/discard': { name: 'sb_config_discard', perm: 'sideline.config', body: true, run: (req, d, b, route) => {
-    if (!Number.isInteger(b.base)) return fail(bad(), 'sb_config_discard');
+    if (!baseOk(b.base)) return fail(bad(), 'sb_config_discard');
     return authed(req, d, route, async db => { await db.query('select admin_sb_config_discard($1)', [b.base]); return { ok: true } }, b);
   } },
   'POST /admin/api/sideline/config/publish': { name: 'sb_config_publish', perm: 'sideline.config', body: true, run: (req, d, b, route) => {
-    if (!Number.isInteger(b.base) || !strIn(b.note, 60)) return fail(bad(), 'sb_config_publish');
+    if (!baseOk(b.base) || !strIn(b.note, 60)) return fail(bad(), 'sb_config_publish');
     return authed(req, d, route, async db => ({ version: await sbCfg(db, 'select admin_sb_config_publish($1, $2) as d', [b.note, b.base]) }), b);
   } },
   'POST /admin/api/sideline/config/rollback': { name: 'sb_config_rollback', perm: 'sideline.config', body: true, run: (req, d, b, route) => {
-    if (!Number.isInteger(b.base) || !Number.isInteger(b.version) || (b.note != null && typeof b.note !== 'string')) return fail(bad(), 'sb_config_rollback');
+    if (!baseOk(b.base) || !noOk(b.version) || (b.note != null && typeof b.note !== 'string')) return fail(bad(), 'sb_config_rollback');
     return authed(req, d, route, async db => ({ version: (await db.query('select admin_sb_config_rollback($1, $2, $3) as v', [b.version, b.base, b.note ?? null])).rows[0].v }), b);
   } },
   'POST /admin/api/sideline/topics/release': { name: 'sb_topic_release', perm: 'sideline.config', body: true, run: (req, d, b, route) => {

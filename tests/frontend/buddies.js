@@ -16,6 +16,7 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) for (const [on, me2] of [[true, false], [false, false], [true, true]]) {
     const W = f.includes('Web'), tag = s => `${W ? 'Web' : 'PWA'}${me2 ? '（我的页重排）' : on ? '' : '（开关关）'} ${s}`;
     const ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
+    await ctx.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','0')}catch(_){}});   // 本测试查的是旧版「我的」页（新版默认开，见 pwa_me / web_me 的开关开段）
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
     if (on) await pg.addInitScript(() => { try { localStorage.setItem('nbq_ff_buddies', '1') } catch (_) { } });
     if (me2) await pg.addInitScript(() => { try { localStorage.setItem('nbq_ff_me2', '1') } catch (_) { } });

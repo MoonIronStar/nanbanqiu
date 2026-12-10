@@ -1,6 +1,6 @@
 /* =====================================================================
  * 真数据 · 看球内容（#1006，ADR 0028）：赛程与球员表单。整份配置是一个 JSON：改页面上的副本 → 保存到草稿 → 发布；可退回旧版本。
- *   这一页只改 赛期 / 球员 / 场次 / 出场预测 / 比赛；大卡、投票、碰头点、指南原样带着走（表单见方案 §9 #10）。
+ *   这一页改 赛期 / 球员 / 场次 / 出场预测 / 比赛 / 首页大卡（0381）；投票、碰头点、指南原样带着走。
  *   草稿可以先存不完整的，哪里不对由服务端（server/watch/content.mjs）说，有错不能发布。选填项留空 = 不存这个字段。
  * ===================================================================== */
 const WTC={d:null,work:null,problems:[],dirty:false,err:null,loading:false,busy:false};
@@ -28,8 +28,11 @@ async function wtcSend(send,done){if(WTC.busy)return;WTC.busy=true;render();cons
   if(r.body&&Array.isArray(r.body.problems))WTC.problems=r.body.problems;
   admToast(r.error==='admin_config_stale'?'别人刚发布了新版本。点「刷新」后在新版本上再改':r.body&&r.body.problems?'内容还有错，见页面上的清单':realErr(r));render()}
 const wtcAgain=msg=>()=>{admToast(msg);WTC.d=null;render();wtcLoad()};
-function wtcSet(el){const [sec,i,f,t]=el.dataset.wtcf.split('.'),o=sec==='event'?WTC.work.event:WTC.work[sec][+i],s=el.value.trim();
-  const v=t==='bool'?el.checked:t==='num'?(s===''?'':+s):t==='list'?s.split(/[、,，\s]+/).filter(Boolean)
+function wtcSet(el){const [sec,i,path,t]=el.dataset.wtcf.split('.'),keys=path.split('/'),f=keys.pop(),s=el.value.trim();
+  const o=keys.reduce((x,k)=>x[k]||(x[k]={}),sec==='event'?WTC.work.event:WTC.work[sec][+i]);
+  // 换了类型，原来填的值就对不上了
+  if(f==='kind'&&o.kind!==s)for(const k of ['value','text','post','poll'])delete o[k];
+  const v=t==='bool'?el.checked:t==='num'||t==='tone'?(s===''?'':+s):t==='list'?s.split(/[、,，\s]+/).filter(Boolean)
     :t==='extra'?s.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const [kind,...rest]=x.split(/[|｜]/);return {kind:kind.trim(),title:rest.join('｜').trim()}}):s;
   if(v==='')delete o[f];else o[f]=v;WTC.dirty=true}
 function wtcInput(sec,i,[f,,t=''],o){const a=`data-wtcf="${sec}.${i}.${f}.${t}"${wtcCan()?'':' disabled'}`,v=o[f]??'';
@@ -49,11 +52,13 @@ function wtcHead(){const d=WTC.d.draft,v=WTC.d.versions||[],can=wtcCan(),b=WTC.b
 function realWatchPage(){if(!realCan('watch.publish'))return '<div class="card nodata"><h2>看球内容</h2><p>你的角色不能看这一页（超级管理员和运营可以）。</p></div>';
   if(!WTC.d&&!WTC.err&&!WTC.loading)wtcLoad();
   if(!WTC.d)return `<div class="card nodata"><h2>看球内容</h2><p>${WTC.err?esc(WTC.err)+' <button class="btn sm" data-wtc="reload">重试</button>':'读取中…'}</p></div>`;
-  return wtcHead()+`<div class="card"><div class="ch"><b>赛期</b></div><div class="rowacts">${WTC_EVENT.map(c=>`<label class="cap">${c[1]} ${wtcInput('event',0,c,WTC.work.event)}</label>`).join('')}</div></div>`+WTC_SEC.map(wtcSection).join('')}
+  return wtcHead()+`<div class="card"><div class="ch"><b>赛期</b></div><div class="rowacts">${WTC_EVENT.map(c=>`<label class="cap">${c[1]} ${wtcInput('event',0,c,WTC.work.event)}</label>`).join('')}</div></div>`+WTC_SEC.map(wtcSection).join('')+wtcCards()}
 if(NBQ_MODE==='real'){REAL_PAGES.watch=()=>realWatchPage();
   PAGES.splice(PAGES.findIndex(p=>p[0]==='digests'),0,['watch','看球内容']);TITLES.watch='看球内容';IC.watch='<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>';
   REAL_RESET.push(()=>Object.assign(WTC,{d:null,work:null,problems:[],dirty:false,err:null,loading:false,busy:false}));
-  for(const ev of ['input','change','compositionend'])document.addEventListener(ev,e=>{const el=e.target.closest&&e.target.closest('[data-wtcf]');if(el&&!e.isComposing||el&&ev==='compositionend')wtcSet(el)});
+  for(const ev of ['input','change','compositionend'])document.addEventListener(ev,e=>{const el=e.target.closest&&e.target.closest('[data-wtcf]');if(!el||e.isComposing&&ev!=='compositionend')return;wtcSet(el);
+    if(ev==='change'&&el.hasAttribute('data-wtcre'))return render();
+    const [sec,i]=el.dataset.wtcf.split('.'),pv=sec==='cards'&&document.querySelector(`[data-wtcpv="${i}"]`);if(pv)pv.innerHTML=wtcPreview(WTC.work.cards[+i])});
   document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-wtc]');if(!t||t.disabled)return;const k=t.dataset.wtc;
     if(k==='reload'){if(WTC.dirty&&!confirm('页面上有没保存的改动，刷新会丢掉。继续？'))return;WTC.d=null;WTC.err=null;render();return wtcLoad()}
     if(k==='add'){WTC.work[t.dataset.s].push(JSON.parse(JSON.stringify(WTC_NEW[t.dataset.s])));WTC.dirty=true;return render()}

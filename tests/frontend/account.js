@@ -8,6 +8,7 @@ const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n
   const out = {};
   for (const f of ['PWA', 'Web']) {
     const ctx = await b.newContext({ viewport: f === 'PWA' ? { width: 390, height: 844 } : { width: 1360, height: 860 } });
+    await ctx.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','0')}catch(_){}});   // 本测试查的是旧版「我的」页（新版默认开，见 pwa_me / web_me 的开关开段）
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', x => errs.push(x.message));
     await p.goto('file:///mnt/user-data/outputs/南伴球_' + f + '.html'); await p.settle(900);
     const r = await p.evaluate(async () => {

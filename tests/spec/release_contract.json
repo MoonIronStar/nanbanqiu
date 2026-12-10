@@ -19,7 +19,7 @@
   "NBQ_PRIVWX_ON": false,
   "NBQ_GROWTH_ON": false,
   "NBQ_GRWRITE_ON": false,
-  "NBQ_ME2_ON": false,
+  "NBQ_ME2_ON": true,
   "NBQ_LOGINSAFE_ON": true
  },
  "flag_meta": {

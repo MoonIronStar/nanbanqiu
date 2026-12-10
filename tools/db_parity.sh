@@ -41,6 +41,13 @@ if [[ "${1:-}" == "--diff" ]]; then
     echo "✓ $nm 连接正常（$who）"
   done
   snap "$NBQ_DB_URL" >/tmp/nbq_parity_A.txt; snap "$NBQ_DB_URL_B" >/tmp/nbq_parity_B.txt
+  # 只记在一边的版本单列在最前面（#1274）：多半是没合并的分支先跑了测试库。仍然判红——合并闸门靠这个差别拦「正式库还没跑」
+  vers() { sed -n '/^## 已执行的迁移/,/^## 仓库里的迁移文件/p' "$1" | grep -v '^##' | LC_ALL=C sort || true; }
+  for side in "测试库:-23:没合并分支的迁移先进了测试库，或正式库还没执行" "正式库:-13:测试库漏跑了"; do
+    IFS=: read -r nm col why <<<"$side"
+    only=$(LC_ALL=C comm "$col" <(vers /tmp/nbq_parity_A.txt) <(vers /tmp/nbq_parity_B.txt) | tr '\n' ' ')
+    [[ -z "$only" ]] || echo "仅${nm}记过：${only}（${why}）"
+  done
   # 数据行（枚举分布）本来就会不同，只比结构；结构部分在「## 数据里的枚举值分布」之前
   sed '/^## 数据里的枚举值分布/,$d' /tmp/nbq_parity_A.txt >/tmp/nbq_parity_A.s; sed '/^## 数据里的枚举值分布/,$d' /tmp/nbq_parity_B.txt >/tmp/nbq_parity_B.s
   if diff -u /tmp/nbq_parity_A.s /tmp/nbq_parity_B.s; then echo "✅ 测试库和正式库结构一致（表 / 列 / 默认值 / 约束 / 函数 / 权限策略 / 迁移记录 / 定时任务）"; else echo "❌ 上面是两个库的差别（- 是测试库，+ 是正式库）：测试库上验过的结论不能直接当作正式库也成立"; exit 1; fi

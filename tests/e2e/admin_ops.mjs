@@ -258,7 +258,15 @@ try {
     await p.fill('#wtcNote', '二版'); await p.click('[data-wtc="publish"]'); await until(async () => /看球内容 v2/.test(await txt(p, '#page')));
     await p.click('#page details summary'); await p.click('[data-wtc="rollback"][data-v="1"]'); await p.fill('#admRin', '名字改错了'); await p.click('[data-admrok]');
     T('10.6 退回 v1 → 版本 3，名字回来了', await until(async () => /看球内容 v3/.test(await txt(p, '#page')) && await p.inputValue('[data-wtcf="players.0.name."]') === '郑钦文'));
-    T('10.7 没有页面错误', !pe.length, pe); await ctx.close();
+    await p.click('[data-wtck="add"]'); await p.fill('[data-wtcf="cards.0.title."]', '正赛开打');
+    T('10.7 加一张大卡：边打字边出现在预览里', await until(async () => /正赛开打/.test(await txt(p, '[data-wtcpv="0"]'))));
+    await p.selectOption('[data-wtcf="cards.0.big/kind.big"]', 'countdown'); await p.fill('[data-wtcf="cards.0.big/value.date"]', '2027-01-17');
+    await p.fill('[data-wtcf="cards.0.body/text."]', '墨尔本公园'); await p.click('[data-wtck="addbtn"]'); await p.fill('[data-wtcf="cards.0.buttons/0/label."]', '看赛程');
+    await p.fill('[data-wtcf="cards.0.buttons/0/to/value.date"]', '2027-01-18'); await p.click('[data-wtc="save"]'); await until(() => vis(p, '#wtcNote'));
+    await p.fill('#wtcNote', '加大卡'); await p.click('[data-wtc="publish"]'); await until(async () => /看球内容 v4/.test(await txt(p, '#page')));
+    const card = (await one('select doc from watch_content order by version desc limit 1'))?.doc?.cards?.[0];
+    T('10.8 发布后库里的大卡字段齐全', card?.tone === 1 && card.order === 1 && card.big.value === '2027-01-17' && card.body.text === '墨尔本公园' && card.buttons[0].to.kind === 'day' && card.buttons[0].to.value === '2027-01-18', card);
+    T('10.9 没有页面错误', !pe.length, pe); await ctx.close();
   }
 
   // ================= 4. 管理员与操作日志（放最后：会改管理员角色） =================

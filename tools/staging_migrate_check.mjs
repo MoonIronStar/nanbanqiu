@@ -7,7 +7,7 @@
 // 三层：① psql 元命令（反斜杠）② 顶层语句白名单 ③ 黑名单扫去掉注释后的全文（保留字符串和 $$ 体，危险调用常藏在 do / 函数体里）；audit-allow 只在注释里，单独查原文。
 // #95 独立复核（11-09）后补：元命令、白名单、带引号 / 空格的内部 schema、系统表、set_config、库级对象、非 sql/plpgsql 语言、事务外语句。
 // 用法：node tools/staging_migrate_check.mjs <迁移文件…>   有命中 → 打印「文件:行 规则 —— 说明」，退出码 1
-import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import { execFileSync } from 'child_process';
 
 // 词法：把注释（-- 与 /* */，含嵌套）换成空格；opts.strings / opts.bodies 为 true 时把字符串 / $tag$ 体的内容也换成空格（引号保留）。
 // 保留换行，行号不变。E'..' 里的 \' 按转义处理（和 psql / 服务器一致，避免词法对不上而漏看）。
@@ -179,10 +179,75 @@ export function additiveIssues(sql, prior = '') {
   return issues;
 }
 
+// —— 合并进 main 后正式库要不要动（12-11）：prod-check（不要审批）和 auto-prod（执行前再核一次）共用这一份。
+//   skip = 这次的迁移正式库都记过了（正常流程：合并前已跑），什么都不做；run = 还没记且全是纯新增；manual = 要人处理。
+//   以前先判「纯新增」后查记录，已经执行过的也报红、还要先批一次（12-08 起带迁移的合并 5 次没有一次绿）。
+export const MIG_NAME = /^20\d{6}_[a-z0-9_]+\.sql$/;
+const AUDIT_FROM = '20261204';   // 这天以前的存量不逐个核对
+export function autoProdDecision({ changes, all, prod, issuesOf, final = false }) {
+  const done = f => prod.has(f.replace(/\.sql$/, '')), out = (action, reasons = [], pending = []) => ({ action, reasons, pending });
+  if (!changes.length) return out('skip');
+  const touched = changes.filter(c => c.status !== 'A');
+  if (touched.length) return out('manual', touched.map(c => `改动或删除了已有迁移 ${c.file}：记过的版本不会再执行，要改结构请新增迁移文件`));
+  const added = changes.map(c => c.file).sort(), odd = added.filter(f => !MIG_NAME.test(f));
+  if (odd.length) return out('manual', odd.map(f => `文件名不合规：${f}`));
+  const pending = added.filter(f => !done(f));
+  const older = all.filter(f => MIG_NAME.test(f) && f >= AUDIT_FROM && !added.includes(f) && !done(f)).map(f => `更早的 ${f} 还没进正式库`);
+  const blocked = pending.flatMap(f => issuesOf(f).map(x => `${f} ${x.rule}：${x.why}`));
+  if (blocked.length) return out('manual', [...blocked, ...older], pending);
+  // 还要执行时，「更早的没进」只在拿到正式库锁以后算（final）：前一个运行可能正在等审批
+  if (older.length && (final || !pending.length)) return out('manual', older, pending);
+  return out(pending.length ? 'run' : 'skip', [], pending);
+}
+const MANUAL_HOW = '合并后 target=production 跑不了（分支和 main 没有差异）：请所有者在正式库 SQL Editor 执行还没记录的文件全文，再跑 db-parity';
+function autoProdCli(opt) {
+  const git = (...a) => execFileSync('git', ['-c', 'core.quotepath=off', ...a], { encoding: 'utf8', maxBuffer: 64 << 20 });
+  const D = 'server/migrations', base = n => n.slice(D.length + 1), ls = rev => git('ls-tree', '-r', '--name-only', rev, D).split('\n').filter(p => p.endsWith('.sql') && base(p) !== '_bundle.sql');
+  const prod = new Set(fs.readFileSync(opt.prod, 'utf8').split('\n').map(x => x.trim()).filter(Boolean));
+  if (!prod.size) throw new Error('正式库迁移记录读到 0 条，不当成「都没执行过」');
+  git('cat-file', '-e', `${opt.before}^{commit}`);
+  const changes = git('diff', '--no-renames', '--name-status', opt.before, 'HEAD', '--', D, `:!${D}/_bundle.sql`).split('\n').filter(Boolean).map(l => { const [status, p] = l.split('\t'); return { status, file: base(p) } });
+  let prior; const priorSql = () => prior ??= [git('show', `${opt.before}:schema.sql`), ...ls(opt.before).map(p => git('show', `${opt.before}:${p}`))].join('\n');
+  const issuesOf = f => { const p = path.join(D, f), x = checkFile(p); return x.length ? x : additiveIssues(fs.readFileSync(p, 'utf8'), priorSql()) };
+  const r = autoProdDecision({ changes, all: ls('HEAD').map(base), prod, issuesOf, final: opt.final });
+  const head = { skip: '正式库已经记过这次的迁移（或没有迁移改动），不用执行', run: `要自动执行 ${r.pending.length} 个纯新增迁移`, manual: '要人处理，没有执行任何 SQL' }[r.action];
+  console.log(head); for (const f of r.pending) console.log('  待执行 ' + f);
+  for (const w of r.reasons) console.log('::error::' + w.replace(/[\r\n]+/g, ' '));
+  if (r.action === 'manual') console.log('::error::' + MANUAL_HOW);
+  if (opt.out) fs.writeFileSync(opt.out, r.action === 'run' ? r.pending.map(f => f + '\n').join('') : '');
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `action=${r.action}\n`);
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, [`## 正式库：${head}`, ...r.reasons.map(w => '- ' + w), ...(r.action === 'manual' ? ['', MANUAL_HOW] : [])].join('\n') + '\n');
+  return r.action === 'manual' ? 1 : 0;
+}
+
+// —— 执行过的迁移又改了内容（#1274）。runs = staging-migrate 手动成功运行；最早一次带这个文件的正式库运行 = 真正执行的那版
+//   （之后再跑会因为版本已记录而跳过）。只比语句：注释和空白不算。旧运行名、取不到的提交不拦。
+export function ranChanged({ runs, files, show, head }) {
+  const prod = runs.map(r => ({ at: r.created_at, sha: /^staging-migrate production \S+@([0-9a-f]{7,40})$/.exec(r.display_title || '')?.[1] })).filter(r => r.sha).sort((a, b) => a.at < b.at ? -1 : 1);
+  const norm = s => stripComments(s).replace(/\s+/g, ' ').trim();
+  return files.filter(f => { for (const r of prod) { const ran = show(r.sha, f); if (ran !== null) return norm(ran) !== norm(show(head, f) ?? '') } return false });
+}
+function ranSameCli({ base, head }) {
+  const git = (...a) => execFileSync('git', ['-c', 'core.quotepath=off', ...a], { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
+  const runs = JSON.parse(fs.readFileSync(0, 'utf8')).workflow_runs; if (!Array.isArray(runs)) throw new Error('没有 workflow_runs');
+  const files = git('diff', '--name-only', '--diff-filter=A', base, head, '--', 'server/migrations').split('\n').filter(p => MIG_NAME.test(path.basename(p)));
+  const show = (rev, f) => { try { return git('show', `${rev}:${f}`) } catch { return null } };
+  const bad = ranChanged({ runs, files, show, head });
+  if (bad.length) console.log(bad.map(f => path.basename(f)).join(','));
+  return bad.length ? 1 : 0;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2), pf = args.find(a => a.startsWith('--additive=')), files = args.filter(a => a !== pf); let bad = 0;
-  const run = f => { if (!pf) return checkFile(f); const x = checkFile(f); return x.length ? x : additiveIssues(fs.readFileSync(f, 'utf8'), fs.readFileSync(pf.slice(11), 'utf8')) };
+  const args = process.argv.slice(2), val = k => args.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3), files = args.filter(a => !a.startsWith('--')); let bad = 0;
+  if (args.includes('--ran-same')) {
+    try { process.exit(ranSameCli({ base: val('base'), head: val('head') })) } catch { process.exit(2) }
+  }
+  if (args.includes('--auto-prod')) {
+    try { process.exit(autoProdCli({ before: val('before'), prod: val('prod'), out: val('out'), final: args.includes('--final') })) }
+    catch (e) { console.log('::error::判断不了正式库要不要动：' + String(e.message).split('\n')[0]); process.exit(2) }
+  }
   if (!files.length) { console.error('用法：node tools/staging_migrate_check.mjs <迁移文件…>'); process.exit(2) }
+  const pf = val('additive'), run = f => { const x = checkFile(f); return x.length || !pf ? x : additiveIssues(fs.readFileSync(f, 'utf8'), fs.readFileSync(pf, 'utf8')) };
   for (const f of files) for (const x of run(f)) { bad++; console.log(`${path.basename(f)}:${x.line}  ${x.rule} —— ${x.why}`) }
   console.log(bad ? `staging_migrate_check: ${files.length} 个文件，${bad} 处需要所有者手动执行` : `staging_migrate_check: ${files.length} 个文件，没有问题`);
   process.exit(bad ? 1 : 0);

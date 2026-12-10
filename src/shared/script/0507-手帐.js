@@ -82,8 +82,10 @@ const szPaint=f=>{SZ.force=!!f;try{if(typeof renderMe==='function'){if(SZ.open)r
 const SZ_FMT={singles:'single',doubles:'double',rally:'single'};
 const szDayOf=d=>new Date(+cwDayStart(d)+12*36e5).toISOString().slice(0,10);
 // 内存里我（发起 / 已通过）的球局 → 规则层的形状
+// 记进手帐的场地最多 30 字（服务器上限）：全名放不下用简称，简称也放不下就截（#1260）。只管写入和表单预填（rec），页面显示仍用全名
+const szPlaceName=v=>[v.name,v.short].find(x=>x&&[...x].length<=30)||[...(v.name||'')].slice(0,30).join('').trim();
 function szMyGames(){if(!ME||typeof GAMES==='undefined')return[];return GAMES.map(V).filter(c=>c.isHost||c.mine==='approved').map(c=>({id:c.id,on:szDayOf(c.start),start:c.start,ended:c.past||c.status==='completed',cancelled:c.status==='cancelled',
-  fmt:SZ_FMT[c.game_type]||'single',place:c.v?c.v.name:'',dur:c.duration_min>0?Math.round(c.duration_min/6)/10:null,who:c.appr.filter(p=>p.user_id!==ME.id).map(p=>(U(p.user_id)||{}).name).filter(Boolean).map(w=>w.slice(0,12)).slice(0,6)}))}
+  fmt:SZ_FMT[c.game_type]||'single',place:c.v?c.v.name:'',rec:c.v?szPlaceName(c.v):'',dur:c.duration_min>0?Math.round(c.duration_min/6)/10:null,who:c.appr.filter(p=>p.user_id!==ME.id).map(p=>(U(p.user_id)||{}).name).filter(Boolean).map(w=>w.slice(0,12)).slice(0,6)}))}
 const szFirstK=()=>'nbq_sz_first_'+(ME?ME.id:'');
 const szFirstSeen=()=>{try{return!!localStorage.getItem(szFirstK())}catch(_){return false}};
 const szDw=(s,t)=>{const d=-grDaysAgo(s,t);return d===0?'今天':d===1?'明天':d===2?'后天':grMd(s)+' '+grWd(s)};
@@ -105,9 +107,10 @@ const szRvHTML=n=>{const N=SZ.rv.L.length;return `<section class="sz-cd" data-ca
   <p class="sz-cm">这阵子有什么新体会？</p><textarea data-zrv class="sz-rvt" rows="3" maxlength="300" placeholder="比如：${GR_APH[n.skill]||'打的时候有什么不一样'}">${esc(szNbOf('rv:'+n.id).t)}</textarea><div class="sz-ca"><button class="btn btn-p" data-a="szRvSave">记下</button><button class="sz-cl" data-a="szRvLater">${N>1?'跳过':'下次再说'}</button></div></section>`};
 // 记下 = POST /api/growth/insight（挂体会、同时写 asked_on）；跳过 / 下次再说 = POST /api/growth/ask-later（只写 asked_on）
 async function szRv(save){const n=szRvNote(),ta=document.querySelector('.sz-cd .sz-rvt'),t=ta?ta.value.trim():'';if(!n)return;if(save&&!t){if(ta)ta.focus({preventScroll:true});return}
+  const bad=save?szBadText([['体会',t]]):'';if(bad){toast(bad);return}
   if(!nbqOn()){const m=GROWTH.logs.flatMap(l=>l.notes).find(x=>x.id===n.id);m.asked_on=szToday();if(save)m.insights=m.insights.concat([{id:'i'+Date.now(),said_on:szToday(),body:t}])}
   else{const b=save?{note_id:n.id,body:t}:{note_id:n.id},k=save&&NBQ_IDEM.key('growthIns',b);
-    if(!await nbqWrite('growthRv',async x=>{if(!save)return x.post('/api/growth/ask-later',b);const r=await x.post('/api/growth/insight',b,{idem:k});NBQ_IDEM.done('growthIns',r);return r},{verb:NBQ_PEND_V.save,done:null}))return}
+    if(!await nbqWrite('growthRv',async x=>{if(!save)return szGone(await x.post('/api/growth/ask-later',b));const r=await x.post('/api/growth/insight',b,{idem:k});NBQ_IDEM.done('growthIns',r);return szGone(r)},{verb:NBQ_PEND_V.save,done:null}))return}
   delete SZ.nb['rv:'+n.id];SZ.rv.i++;if(szRvNote()){szPaint(1);return}SZ.rv=null;SZ.rvOff=1;save?szBye('记下了。','挂在这条想改进下面，「成长」里能看到。'):szBye('好，下次再问。','',1100)}
 // 点完：卡里先回一句，过一会儿淡出、收起（不弹「好」）
 function szBye(h,m,ms){SZ.bye={h,m};szPaint(1);clearTimeout(szBye.t);szBye.t=setTimeout(()=>{if(!SZ.bye)return;SZ.bye.out=1;const e=document.querySelector('.sz-cd');if(e)e.classList.add('gone');szBye.t=setTimeout(()=>{SZ.bye=null;szPaint(1)},400)},ms||1800)}
@@ -118,7 +121,7 @@ async function szPenSave(){const g=SZ.pg,box=document.querySelector('.sz-cd .sz-
   const l=await szPost(szGBody(g,n.L),null);
   if(!l)return;SZ.nb.card=szNbNew();SZ.hl=l.id;if(SZ.yr!=='all'&&!String(l.played_on).startsWith(String(SZ.yr)))SZ.yr='all';szBye('✓ 已记入网球手帐','',1200)}
 // 球局 → 一条带 game_id 的记录（顶部卡与赛后卡片第二步同一写法：日期、形式、球场、球友、时长自动带入）
-const szGBody=(g,L)=>({game_id:g.id,played_on:g.on,kind:'play',fmt:g.fmt,place:g.place||null,partners:[],opponents:g.who,score:null,dur_h:g.dur,notes:L.map(x=>({kind:x.kind,skill:x.skill||null,body:x.body}))});
+const szGBody=(g,L)=>({game_id:g.id,played_on:g.on,kind:'play',fmt:g.fmt,place:g.rec||null,partners:[],opponents:g.who,score:null,dur_h:g.dur,notes:L.map(x=>({kind:x.kind,skill:x.skill||null,body:x.body}))});
 async function szPenSkip(){const g=SZ.pg;if(!g)return;
   if(nbqOn()&&!await nbqWrite('growthSkip',n=>n.post('/api/growth/skip',{game_id:g.id}),{verb:NBQ_PEND_V.save,done:null}))return;
   if(!GROWTH.skips.includes(g.id))GROWTH.skips=GROWTH.skips.concat([g.id]);SZ.nb.card=szNbNew();szBye('好，这场先放着。','',1100)}
@@ -216,7 +219,7 @@ function szKeepDraft(){const S=SZ.S,el=document.getElementById('szF');if(S&&!S.i
 function szOpenSheet(log,g){const dk=g?g.id:'',card=szCardNow(g),d=!log&&SZ.nd[dk]&&SZ.nd[dk].S.card===card?SZ.nd[dk]:null;
   const t=log?log.kind:d?d.S.type:g?'play':SZ.last;SZ.S=d?d.S:{id:log?log.id:null,game_id:log?log.game_id:g?g.id:null,type:t,date:log?log.played_on:g?g.on:szToday(),old:log?log.notes:[],keep:log&&t==='lesson'?log.notes.map(n=>({id:n.id,kind:n.kind,skill:n.skill,body:n.body})):[],dr:{},dk,card};
   SZ.nb.sheet=d?d.nb:g?szNbNew(szNbAll(document.querySelector('.sz-cd .sz-nb')),szNbOf('card').k):szNbNew(log&&t==='play'?log.notes.map(n=>({id:n.id,kind:n.kind,skill:n.skill,body:n.body})):[]);
-  const v=g?{...szVals('play',null),fmt:g.fmt,place:g.place,partner:'',opp:szNamesIn(g.who),dur:g.dur}:szVals(t,log);
+  const v=g?{...szVals('play',null),fmt:g.fmt,place:g.rec,partner:'',opp:szNamesIn(g.who),dur:g.dur}:szVals(t,log);
   szShow(`<h3 class="sz-st">${esc(grMd(SZ.S.date)+' '+grWd(SZ.S.date))}</h3>${log?`<p class="sz-sub">${esc(grTitle(log))}${grMeta(log)?' · '+esc(grMeta(log)):''}</p>`:`<p class="sz-sub sz-lead" id="szLead">${szLead(t)}</p>`}${log||g?'':`<div class="sz-sc">${[['play','打球'],['lesson','教练课']].map(([k,n])=>`<button type="button" data-zt="${k}" class="${k===t?'on':''}">${n}</button>`).join('')}</div>`}
     <div id="szF" class="sz-info sz-lite">${szForm(t,v,!!log)}</div><div class="sz-act"><button class="btn btn-p" data-a="szSave">记下</button>${log?'<button class="sz-del" data-a="szDel">删除这条</button>':''}</div>`);
   if(d){const el=document.querySelector('.sz-sh #szF');if(el)el.replaceWith(d.el)}}
@@ -237,15 +240,21 @@ function szBody(){const S=SZ.S,q=id=>{const e=document.getElementById(id);return
   if(pts.some(x=>szLong(x,300)))bad('要点每条最多 300 字');bad(szOver('要点',keep.concat(pts)));
   return done({...b,coach:q('szCoach')||null,lesson_kind:cv('lk')||'private',fee,partners:[],opponents:[],
     notes:keep.map(n=>({...(n.id?{id:n.id}:{}),kind:n.kind,skill:n.skill||null,body:n.body})).concat(pts.map(x=>({kind:'idea',skill:null,body:x})))})}
+// 服务器（nbq_racket_bad）会拒的文字：网址、@、连续 6 位以上数字。发请求前拦下，说是哪一项（#992 PR-4）
+const SZ_BADRE=/http|www|[@＠]|[0-9０-９]{6,}/i,szBadText=P=>{const w=P.find(([,v])=>SZ_BADRE.test([].concat(v||[]).join(' ')));return w?w[0]+'里不能写网址、@ 或 6 位以上的连续数字':''};
+const szBadLog=b=>szBadText([['场地',b.place],['搭档',b.partners],['对手',b.opponents],['比分',b.score],['教练',b.coach],['笔记',(b.notes||[]).map(n=>n.body)]]);
+// 手帐里的 not_found 指记录 / 笔记没了，不是全站那句「这场球局已不存在」（排在 nbqWrite 的提示之后盖掉它）
+const szGone=r=>{if(r&&!r.ok&&r.code==='not_found')setTimeout(()=>toast('这条记录已经不在了'));return r};
 // 写一条记录：成功返回读回的那条，失败 null（已提示）。演示模式只改内存
-async function szPost(b,done){if(!nbqOn()){const l={id:b.id||'d'+Date.now(),game_id:null,fmt:null,coach:'',lesson_kind:null,fee:null,score:'',...b,place:b.place||'',notes:b.notes.map((n,i)=>({id:n.id||'n'+Date.now()+i,asked_on:null,insights:[],...n}))};
+async function szPost(b,done){const bad=szBadLog(b);if(bad){toast(bad);return null}
+  if(!nbqOn()){const l={id:b.id||'d'+Date.now(),game_id:null,fmt:null,coach:'',lesson_kind:null,fee:null,score:'',...b,place:b.place||'',notes:b.notes.map((n,i)=>({id:n.id||'n'+Date.now()+i,asked_on:null,insights:[],...n}))};
     GROWTH.logs=GROWTH.logs.filter(x=>x.id!==l.id).concat([l]);return l}
-  const k=NBQ_IDEM.key('growth',b),d=await nbqWrite('growth',async n=>{const r=await n.post('/api/growth',b,{idem:k});NBQ_IDEM.done('growth',r);return r},{verb:NBQ_PEND_V.save,done});return d&&d.log||null}
+  const k=NBQ_IDEM.key('growth',b),d=await nbqWrite('growth',async n=>{const r=await n.post('/api/growth',b,{idem:k});NBQ_IDEM.done('growth',r);return szGone(r)},{verb:NBQ_PEND_V.save,done});return d&&d.log||null}
 async function szSave(){const S=SZ.S,b=szBody();if(b.err){toast(b.err);return}if(b.played_on>szToday()){toast('日期不能晚于今天');return}
   const l=await szPost(b,'记下了');if(!l)return;if(!b.id){delete SZ.nd[S.dk];if(b.game_id)SZ.nb.card=szNbNew()}szDone(l)}
 function szDone(l){SZ.last=l.kind||SZ.last;SZ.hl=l.id;if(SZ.yr!=='all'&&!String(l.played_on).startsWith(String(SZ.yr)))SZ.yr='all';szHide();szPaint()}
 async function szDelete(id){if(!nbqOn()){GROWTH.logs=GROWTH.logs.filter(x=>x.id!==id);szHide();szPaint();return}
-  const d=await nbqWrite('growthDel'+id,n=>n.del('/api/growth/'+encodeURIComponent(id)),{verb:NBQ_PEND_V.del,done:'已删除'});if(d){szHide();szPaint()}}
+  const d=await nbqWrite('growthDel'+id,async n=>szGone(await n.del('/api/growth/'+encodeURIComponent(id))),{verb:NBQ_PEND_V.del,done:'已删除'});if(d){szHide();szPaint()}}
 // 事件（两端 0270 的 switch 转过来）
 function szAct(a){const d=a.dataset;
   switch(d.a){
