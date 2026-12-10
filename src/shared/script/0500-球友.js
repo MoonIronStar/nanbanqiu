@@ -50,7 +50,7 @@ function bdOpen(id,via){const r=bdIn().find(x=>x.id===id);if(!r){toast('这条�
   track('buddy_request_open',{request_id:id,via});bdShow(bdConfirmHTML(r))}
 // 「我的」页重排只有球友一行：待确认申请要在这个名单最上面（旧布局的申请在页面上，名单里不重复放）
 function bdListOpen(){const L=bdAll(),inc=typeof NBQ_ME2_ON!=='undefined'&&NBQ_ME2_ON?bdIn():[];track('buddy_list_open',{n_buddies:L.filter(x=>x.scan).length,n_played:L.filter(x=>x.n).length});
-  bdShow(`<div class="bd-ls"><div class="bd-h"><b>我的球友</b><small>${L.length} 位</small></div>${inc.map(bdReqHTML).join('')}${L.map(x=>{const u=U(x.uid);return `<button class="bd-row" data-user="${x.uid}">${av(u)}<span class="bd-t"><b>${esc(u.name)}</b><small>${esc(bdLine(x))}</small></span></button>`}).join('')}</div>`)}
+  bdShow(`<div class="bd-ls"><div class="bd-h"><b>我的球友</b><small>${!L.length&&!inc.length&&typeof NBQ_ME2_ON!=='undefined'&&NBQ_ME2_ON?'一起打过球、当面扫过码的人，会出现在这里':L.length+' 位'}</small></div>${inc.map(bdReqHTML).join('')}${L.map(x=>{const u=U(x.uid);return `<button class="bd-row" data-user="${x.uid}">${av(u)}<span class="bd-t"><b>${esc(u.name)}</b><small>${esc(bdLine(x))}</small></span></button>`}).join('')}</div>`)}
 
 /* ---- 确认 / 忽略：写服务器，成功后整体重读 ---- */
 async function bdRespond(id,act){const r=BUDDY.incoming.find(x=>x.id===id);if(!r||!ME)return;

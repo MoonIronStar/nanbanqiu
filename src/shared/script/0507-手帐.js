@@ -196,10 +196,10 @@ const szNames=x=>String(x).split(/[\/／、,，]+/).map(w=>w.trim()).filter(Bool
 function szVals(t,log){if(log&&log.kind===t)return{fmt:log.fmt||'single',place:log.place,partner:szNamesIn(log.partners),opp:szNamesIn(log.opponents),score:log.score,dur:log.dur_h,coach:log.coach,lk:log.lesson_kind||'private',fee:log.fee,pts:''};
   const l=GROWTH.logs.slice().sort(grByDate).find(x=>x.kind===t)||{partners:[]};return{fmt:l.fmt||'single',place:l.place||'',partner:szNamesIn(l.partners),opp:'',score:'',dur:l.dur_h,coach:l.coach||'',lk:l.lesson_kind||'private',fee:l.fee,pts:''}}
 const szMetaRows=(t,v)=>{const d=szIn('szDate','日期',SZ.S.date,`type="date" max="${szToday()}"`),pl=szIn('szPlace','场地',v.place,'maxlength="30" placeholder="在哪儿打的"'),du=szIn('szDur','时长',v.dur,'inputmode="decimal" maxlength="4"','小时');
-  if(t==='play'){const so=v.fmt==='solo';return `${szChips('fmt',GR_FMTN,v.fmt)}${d}${pl}<div class="sz-pt"${v.fmt==='double'?'':' hidden'}>${szIn('szPartner','搭档',v.partner,'maxlength="42" placeholder="名字，用 / 隔开"')}</div>
-    <div class="sz-vs"${so?' hidden':''}>${szIn('szOpp','对手',v.opp,'maxlength="90" placeholder="名字，用 / 隔开"')}<div class="sz-sug">${grTopFriends(GROWTH.logs).map(n=>`<button type="button" data-zf="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+  if(t==='play'){const so=v.fmt==='solo';return `${szChips('fmt',GR_FMTN,v.fmt)}${d}${pl}<div class="sz-pt"${v.fmt==='double'?'':' hidden'}>${szIn('szPartner','搭档',v.partner,'maxlength="42" placeholder="多人用 / 隔开"')}</div>
+    <div class="sz-vs"${so?' hidden':''}>${szIn('szOpp','对手',v.opp,'maxlength="90" placeholder="多人用 / 隔开"')}<div class="sz-sug">${grTopFriends(GROWTH.logs).map(n=>`<button type="button" data-zf="${esc(n)}">${esc(n)}</button>`).join('')}</div>
     ${szIn('szScore','比分',v.score,'maxlength="30" placeholder="6:4 3:6 10:8"')}<em class="sz-res" id="szRes">${szRes(v.score)}</em></div>${du}`}
-  return `${szIn('szCoach','教练',v.coach,'maxlength="20" placeholder="教练的名字"')}${szChips('lk',GR_LKN,v.lk)}${szIn('szFee','费用',v.fee,'inputmode="decimal" maxlength="8" placeholder="澳元，选填"')}${d}${pl}${du}`};
+  return `${szIn('szCoach','教练',v.coach,'maxlength="20" placeholder="怎么称呼"')}${szChips('lk',GR_LKN,v.lk)}${szIn('szFee','费用',v.fee,'inputmode="decimal" maxlength="8" placeholder="澳元，选填"')}${d}${pl}${du}`};
 // 教练课已写的要点：一条一行（彩点 + 文字 + 灰字「类 · 分项」），右边 × 删
 const szKeepLine=(x,i)=>`<div class="sz-nt"><i class="sz-kd ${x.kind}"></i><div>${esc(x.body)}<small>${GR_KD[x.kind][0]}${x.skill?' · '+GR_SKN[x.skill]:''}</small></div><button type="button" data-zdn="${i}" aria-label="删除">×</button></div>`;
 const szKeepHtml=()=>(SZ.S.keep||[]).map(szKeepLine).join('');
