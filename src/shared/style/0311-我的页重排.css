@@ -9,11 +9,11 @@
 .me2-dot{width:8px;height:8px;border-radius:50%;background:var(--red);flex:none}
 /* P2：名片压缩（≈104px）+ 通知细条 */
 .me2-card{display:flex;align-items:center;gap:12px;min-height:104px;padding:12px 16px;background:#fff;border-radius:16px;cursor:pointer}
-.me2-av{width:56px;height:56px;flex:none;display:grid;place-items:center}.me2-av svg{width:56px;height:56px}
+.av.me2-av{width:56px;height:56px}
 .me2-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.me2-nm{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .me2-id>small{font-size:12.5px;color:var(--mut)}.me2-st{display:flex;gap:12px;margin-top:4px;font-size:12px;color:var(--mut)}.me2-st b{font-size:15px;color:var(--ink);margin-right:3px}
 .me2-utr{flex:none;display:flex;flex-direction:column;align-items:center;min-width:56px;min-height:44px;padding:4px 8px}.me2-utr small{font-size:11px;color:var(--mut);letter-spacing:.06em}.me2-utr b{font-size:28px;line-height:1.1;font-weight:700;color:var(--ink)}
 .me2-strip{display:flex;align-items:center;margin-bottom:10px;background:#fff;border-radius:12px}.me2-sb{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 6px 8px 14px;text-align:left;font-size:13px;color:var(--ink)}
 .me2-sb svg{width:16px;height:16px;color:var(--red);flex:none}.me2-x{width:44px;height:44px;display:grid;place-items:center;flex:none;color:var(--dim)}.me2-x svg{width:16px;height:16px;transform:rotate(45deg)}
 .me2-st>span{white-space:nowrap}
-@media(max-width:360px){.me2-card{gap:10px;padding:12px}.me2-av,.me2-av svg{width:44px;height:44px}.me2-st{gap:8px}.me2-st b{margin-right:2px}.me2-utr{min-width:48px;padding:4px 2px}.me2-utr b{font-size:24px}}
+@media(max-width:360px){.me2-card{gap:10px;padding:12px}.av.me2-av{width:44px;height:44px}.me2-st{gap:8px}.me2-st b{margin-right:2px}.me2-utr{min-width:48px;padding:4px 2px}.me2-utr b{font-size:24px}}
