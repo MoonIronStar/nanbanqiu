@@ -9,10 +9,20 @@ export const pickChanged = (list, files, repo) => list.flatMap(t => {
   const file = files.find(f => BROWSER.test(f) && t.cmd.some(a => String(a) === path.join(repo, f)));
   return file ? [{ t, file }] : [];
 });
-// diff 里新增行的断言名：T('名') / T(n + '名') / T(`名 ${x}`)；取字面部分
-export const addedAsserts = diff => String(diff).split('\n').filter(l => /^\+(?!\+\+)/.test(l)).flatMap(l =>
-  [...l.matchAll(/(?<![\w$.])T\(\s*(?:[\w$.]+\s*\+\s*)?(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)].map(m => m[1] === '`' ? m[2].split(/\$\{[^}]*\}/).sort((a, b) => b.length - a.length)[0] : m[2]));
-const count = out => { const m = [...String(out).matchAll(/(\d+) passed, (\d+) failed/g)].pop(); return m ? +m[1] + +m[2] : null };
+// diff 里新增行的断言名：T('名') / T(n + '名') / T(`名 ${x}`)；取字面部分。取不出（变量名、套了函数、换行写）记进 unknown
+export function addedAsserts(diff) {
+  const names = []; let unknown = 0;
+  for (const l of String(diff).split('\n')) {
+    if (!/^\+(?!\+\+)/.test(l)) continue;
+    for (const m of l.matchAll(/(?<![\w$.])T\(\s*/g)) {
+      const q = /^(?:[\w$.]+\s*\+\s*)?(['"`])((?:\\.|(?!\1)[^\\])*)\1/.exec(l.slice(m.index + m[0].length));
+      const n = q ? (q[1] === '`' ? q[2].split(/\$\{[^}]*\}/).sort((a, b) => b.length - a.length)[0] : q[2]).trim() : '';
+      if (n.length >= 2) names.push(q[1] === '`' ? n : q[2]); else unknown++;
+    }
+  }
+  return { names, unknown };
+}
+const count = out => { const m = [...String(out).matchAll(/(\d+) (?:passed|通过)[,，] *(\d+) (?:failed|失败)/g)].pop(); return m ? +m[1] + +m[2] : null };
 export function judgeOld(names, oldOut, newOut) {
   const red = String(oldOut).split('\n').filter(l => l.startsWith('FAIL '));
   const a = count(oldOut), b = count(newOut);
@@ -21,22 +31,27 @@ export function judgeOld(names, oldOut, newOut) {
 
 // check(t) = run_all 的单项检查（记结果）；run(t) = 只跑不判；base = 比较基准提交
 export async function rerunChanged({ list, files, repo, base, check, run, log = console.log }) {
-  const picks = pickChanged(list, files, repo);
+  const git = (...a) => execFileSync('git', ['-c', 'core.quotePath=false', ...a], { cwd: repo, encoding: 'utf8', env: cleanGitEnv(), maxBuffer: 1 << 28, stdio: 'pipe' });
+  // 相对基准真有改动的才算（分支落后时 main 改过的测试也在 files 里）；还没提交的新文件整份算新增
+  const added = file => git('ls-files', '--', file).trim() ? git('diff', '-U0', base, '--', file) : fs.readFileSync(path.join(repo, file), 'utf8').replace(/^/gm, '+');
+  const picks = pickChanged(list, files, repo).map(p => ({ ...p, diff: added(p.file) })).filter(p => p.diff);
   if (!picks.length) return [];
   log(`\n改过的浏览器测试再跑 2 次（#1212 B3）：${picks.map(p => p.t.id).join(' ')}`);
   for (const { t } of picks) for (const n of [2, 3]) await check({ ...t, id: `${t.id}#${n}` });
-  const notes = [], git = (...a) => execFileSync('git', ['-c', 'core.quotePath=false', ...a], { cwd: repo, encoding: 'utf8', env: cleanGitEnv(), maxBuffer: 1 << 28, stdio: 'pipe' });
+  const notes = [];
   if (!files.some(f => f.startsWith('src/'))) return ['src 没改：不做「对旧 src 跑」'];
   const old = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-oldsrc-'));
   try {
     git('worktree', 'add', '--detach', '--force', old, base);
     for (const s of ['build.mjs', 'migrate_bundle.mjs']) execFileSync(process.execPath, [path.join(old, 'tools', s)], { stdio: 'pipe', env: cleanGitEnv() });
-    for (const { t, file } of picks) {
-      if (!/NBQ_DIR|process\.argv/.test(fs.readFileSync(path.join(repo, file), 'utf8'))) { notes.push(`${t.id}：没读 NBQ_DIR，没法对旧 src 跑`); continue }
+    for (const { t, diff } of picks) {
       const now = await run({ ...t, id: `${t.id}#new` }), was = await run({ ...t, id: `${t.id}#old`, cmd: t.cmd.map(a => a === repo ? old : a), env: { ...t.env, NBQ_DIR: old } });
-      const j = judgeOld(addedAsserts(git('diff', '-U0', base, '--', file)), was.out, now.out);
-      const part = [j.notRed.length ? `新增断言在旧 src 上没变红（通过或没执行）：${j.notRed.map(n => `「${n}」`).join('')}` : '新增断言在旧 src 上都红了'];
-      if (j.skipped === null) part.push('旧 src 上没跑到汇总行（中途报错）'); else if (j.skipped) part.push(`旧 src 上少执行 ${j.skipped} 条`);
+      const { names, unknown } = addedAsserts(diff), j = judgeOld(names, was.out, now.out), part = [];
+      if (j.notRed.length) part.push(`新增断言在旧 src 上没变红（通过或没执行）：${j.notRed.map(n => `「${n}」`).join('')}`);
+      else if (names.length && !unknown) part.push('新增断言在旧 src 上都红了');
+      if (unknown) part.push(`${unknown} 条新增断言取不出名字，红没红要自己看`);
+      if (!names.length && !unknown) part.push('没有认出新增的 T( 断言，无法判断');
+      if (j.skipped === null) part.push('读不到汇总条数，少没少执行不知道'); else if (j.skipped) part.push(`旧 src 上少执行 ${j.skipped} 条`);
       notes.push(`${t.id}：${part.join('；')}`);
     }
   } catch (e) { notes.push('对旧 src 跑没做成：' + String(e.message).split('\n')[0]) }
