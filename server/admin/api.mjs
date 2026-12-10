@@ -487,19 +487,19 @@ export const ROUTES = {
     pending: (await db.query(`select id, title, city, created_at from sb_topics where kind = 'user' and released_at is null and merged_into is null order by created_at desc limit 50`)).rows,
   })) },
   'POST /admin/api/sideline/config/set': { name: 'sb_config_set', perm: 'sideline.config', body: true, run: (req, d, b, route) => {
-    if (!SB_PARTS.includes(b.part) || b.value === undefined || !Number.isInteger(b.base)) return fail(bad(), 'sb_config_set');
+    if (!SB_PARTS.includes(b.part) || b.value === undefined || !baseOk(b.base)) return fail(bad(), 'sb_config_set');
     return authed(req, d, route, async db => ({ draft: await sbCfg(db, 'select admin_sb_config_set($1, $2::jsonb, $3) as d', [b.part, JSON.stringify(b.value), b.base]) }), b);
   } },
   'POST /admin/api/sideline/config/discard': { name: 'sb_config_discard', perm: 'sideline.config', body: true, run: (req, d, b, route) => {
-    if (!Number.isInteger(b.base)) return fail(bad(), 'sb_config_discard');
+    if (!baseOk(b.base)) return fail(bad(), 'sb_config_discard');
     return authed(req, d, route, async db => { await db.query('select admin_sb_config_discard($1)', [b.base]); return { ok: true } }, b);
   } },
   'POST /admin/api/sideline/config/publish': { name: 'sb_config_publish', perm: 'sideline.config', body: true, run: (req, d, b, route) => {
-    if (!Number.isInteger(b.base) || !strIn(b.note, 60)) return fail(bad(), 'sb_config_publish');
+    if (!baseOk(b.base) || !strIn(b.note, 60)) return fail(bad(), 'sb_config_publish');
     return authed(req, d, route, async db => ({ version: await sbCfg(db, 'select admin_sb_config_publish($1, $2) as d', [b.note, b.base]) }), b);
   } },
   'POST /admin/api/sideline/config/rollback': { name: 'sb_config_rollback', perm: 'sideline.config', body: true, run: (req, d, b, route) => {
-    if (!Number.isInteger(b.base) || !Number.isInteger(b.version) || (b.note != null && typeof b.note !== 'string')) return fail(bad(), 'sb_config_rollback');
+    if (!baseOk(b.base) || !noOk(b.version) || (b.note != null && typeof b.note !== 'string')) return fail(bad(), 'sb_config_rollback');
     return authed(req, d, route, async db => ({ version: (await db.query('select admin_sb_config_rollback($1, $2, $3) as v', [b.version, b.base, b.note ?? null])).rows[0].v }), b);
   } },
   'POST /admin/api/sideline/topics/release': { name: 'sb_topic_release', perm: 'sideline.config', body: true, run: (req, d, b, route) => {
