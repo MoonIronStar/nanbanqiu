@@ -253,6 +253,7 @@
 .sheet.tall .sz-sh .sz-act{position:sticky;bottom:0;z-index:2;margin:22px -24px 0;padding:12px 24px calc(18px + var(--hb,0px));background:var(--sheet)}
 .sheet.tall:has(.sz-sh){padding:8px 24px 0}
 .sz-sh .sz-act .btn-p{margin-top:0}
+.device.kb .sheet.tall .sz-sh .sz-act{position:static}   /* 键盘开着时可见区只有三百来像素，吸底的「记下」会盖住正在填的框（#1223） */
 }
 /* ---- 成长页签（P2e，对齐 V68 的 .lab / .radar / .lg / .ln / .skc / .lvb / .sv-* / .flt / .it / .ins / .wr / .hint；类名加 sz- 前缀，值照抄；
  * 对应关系：.radar→.sz-rd，.skc→.sz-skr，.skc .t→.sz-skt，.lw→.sz-lw，.c→.sz-skc，.lvb→.sz-lv，.sv-back→.sz-sb，.sv-h→.sz-svh；取代 0370 里旧的成长页规则）---- */
