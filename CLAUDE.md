@@ -2,7 +2,7 @@
 
 墨尔本（之后悉尼）华人网球约局：手机端 PWA、电脑网页端、管理后台、PostgreSQL 数据库。
 
-用户说「继续上次的」：读 `进度记录.md` 按「§0 中断后怎么接着做」执行（第 2b 步 `bash tools/handoff_check.sh`）。进度只认那份文件；做过什么看 `git log`，下一步看 Issue #65 顶部「本周」块（`handoff_check.sh --brief` 已带，别用 `gh issue list`），其余 Issues 以后做，业务规则看 `业务规则.md`，旧决定看 `进度记录_历史.md`。clone 后先 `git config core.hooksPath .githooks`。
+用户说「继续上次的」：读 `进度记录.md` 按「§0 中断后怎么接着做」执行（第 2b 步 `bash tools/handoff_check.sh`）。进度只认那份文件；做过什么看 `git log`，下一步看 Issue #65 顶部「本周」块（`handoff_check.sh --brief` 已带，别用 `gh issue list`），其余 Issues 以后做，业务规则看 `业务规则.md`，旧决定看 `进度记录_历史.md`。clone 后、跑测试前先 `bash tools/setup_env.sh`（顺带开 git hooks）。
 
 ## 身份与边界
 - **多人协作（11-06 起）**：所有者是 SMG562，协作者先读 `CONTRIBUTING.md`。标「**仅所有者**」的条款，非 SMG562 账号不适用（对话的人即 `gh api user --jq .login` 的账号，不问身份）；协作者只走「分支 → PR」，不推 main、不往别人电脑写文件；`.github/CO_OWNERS` 名单里的**共同所有者**只在 CODEOWNERS 那一行也写了他的路径上可合并红线 PR，其余红线路径由所有者会话当场合；「仅所有者」条款仍只限 SMG562。

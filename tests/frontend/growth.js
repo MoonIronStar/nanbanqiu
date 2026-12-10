@@ -127,12 +127,32 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       for (const x of [two[0], two[1], two[0]]) await tap(`.sz-sh [data-zf="${x}"]`);
       T(tag('点两位常用球友（含带空格的）：两个人，重复点不加'), !!two[0] && !!two[1] && await val('szOpp') === two.join(' / '), [chips, await val('szOpp')]);
       await shut(); S.posts.length = n0; S.logs = keep; await reread(); }
+    // —— 超限 / 认不出的内容不静默丢（#992 PR-2）：说是哪一项、表单不关、不发请求；改对后全部存下
+    { const n0 = S.posts.length, keep = S.logs.slice(), toast = () => pg.evaluate(() => document.getElementById('toast').textContent), val = i => pg.evaluate(i => document.getElementById(i).value, i);
+      const fresh = async t => { await openPage(); await pg.evaluate(() => { SZ.last = 'play' }); await tap('[data-a="szNew"]'); await pg.waitForTimeout(250); if (t) await tap(`[data-zt="${t}"]`) };
+      const stopped = async (name, fid, v, re) => { await setIn(fid, v); await pg.evaluate(() => { document.getElementById('toast').textContent = '' }); await tap('[data-a="szSave"]'); await pg.waitForTimeout(250);
+        T(tag(name), S.posts.length === n0 && re.test(await toast()) && await val(fid) === v, [await toast(), S.posts.length - n0]); await setIn(fid, '') };
+      await fresh(); await tap('.sz-sh [data-zc="double"]');
+      await stopped('7 个对手：提示上限，不发请求', 'szOpp', 'a/b/c/d/e/f/g', /对手最多 6 位/);
+      await stopped('4 个搭档：提示上限', 'szPartner', 'a/b/c/d', /搭档最多 3 位/);
+      await stopped('名字超 12 字：指出是哪个名字', 'szOpp', 'Christopher Lee', /Christopher Lee.*12/);
+      await stopped('时长 90：提示填小时', 'szDur', '90', /时长/);
+      await stopped('时长 1:30：认不出', 'szDur', '1:30', /时长/);
+      await pg.evaluate(() => { SZ.nb.sheet.L = Array.from({ length: 21 }, (_, i) => ({ kind: 'good', skill: null, body: '第' + i })) }); await tap('[data-a="szSave"]'); await pg.waitForTimeout(250);
+      T(tag('第 21 条笔记：提示上限，不发请求'), S.posts.length === n0 && /笔记最多 20 条/.test(await toast()), await toast()); await shut();
+      await fresh('lesson');
+      await stopped('费用 $80：提示只填数字', 'szFee', '$80', /费用/);
+      await stopped('一条要点超 300 字：提示', 'szPts', 'x'.repeat(301), /300/);
+      await stopped('21 行要点：提示上限', 'szPts', Array.from({ length: 21 }, (_, i) => 'p' + i).join('\n'), /要点最多 20 条/);
+      await setIn('szPts', 'a\nb\nc\nd\ne\nf'); await setIn('szFee', '８０'); await tap('[data-a="szSave"]'); await until(() => S.posts.length === n0 + 1, 20);
+      const p = S.posts[n0] || {}; T(tag('6 行要点全部存下；全角数字认得'), !!p.notes && p.notes.length === 6 && p.fee === 80, p);
+      await shut(); S.posts.length = n0; S.logs = keep; await reread(); }
     // —— 记录详情：改笔记（带 id，按 id 合并）
     await tap(`.sz-ent[data-id="${id(1)}"]`); await pg.waitForTimeout(250);
     T(tag('详情：同一张表，笔记三条带出来（认不出的类别按小领悟、分项空）'), JSON.stringify(await lines()) === JSON.stringify(['反手斜线连着打穿两次 小进步 · 反手', '抛球总是偏后 想改进 · 发球', '认不出的类别 小领悟']), await lines());
     await tap('.sz-sh [data-zn="2"]'); await tap('.sz-sh [data-zx="2"]'); await tap('[data-a="szSave"]'); await until(() => S.posts.length === 3, 20);
     T(tag('详情改完：POST 带记录 id，留下的笔记带原 id'), S.posts[2].id === id(1) && JSON.stringify(S.posts[2].notes.map(n => n.id)) === JSON.stringify([id(2), id(3)]), S.posts[2]);
-    // —— 教练课：要点一行一条（最多 5 条，都是小领悟）
+    // —— 教练课：要点一行一条（和笔记一样最多 20 条，都是小领悟）
     await until(() => pg.evaluate(() => !document.querySelector('.sz-sh')), 20); await tap('[data-a="szNew"]'); await pg.waitForTimeout(250); await tap('[data-zt="lesson"]');
     await setIn('szCoach', 'Tim'); await setIn('szFee', '90'); await pg.evaluate(() => { document.getElementById('szPts').value = '拍面要稳\n\n先转肩' }); await tap('[data-a="szSave"]'); await until(() => S.posts.length === 4, 20);
     const p3 = S.posts[3];
