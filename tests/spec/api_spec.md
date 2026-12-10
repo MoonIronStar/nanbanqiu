@@ -300,7 +300,7 @@
 - `POST /api/growth/assess {serve?, forehand?, backhand?, volley?, footwork?, mental?}` → `{assess}`（当天那行）：各项 1–5 整数或 null，至少一项；一人一天（墨尔本）一行，当天再交 = 整行覆盖（没给的项变空）；不认幂等头（主键挡重复）。422 invalid detail：`body`（不是对象）· 项名（不是 1–5 整数）· `empty`（全空）
 - `POST /api/growth/skip {game_id}` → `{ok}`：球局「先不写」，存库（换设备不再冒出来）；只收自己发起 / 已通过参与、未取消且已结束的，否则 422 invalid detail `game_id`；重复点不报错
 - 导出 `api_export_me` 多一项 `growth:{logs, assessments, skips}`；注销满 30 天匿名化时删（`nbq_growth_wipe`，自评、先不写同删）
-- 一期（#1254，ADR 0025 D11）：`POST /api/growth/open`（无请求体）→ `{first, added}`：每人只有第一次 `first:true`，同一事务里把打过的球局（`v_counted_games`，最多最近 200 场，记过 / 「先不写」过的除外）写成记录（球友名字不含注销中 / 已匿名化 / 封禁的账号）；之后一律 `{first:false, added:0}`。`GET /api/growth` 多 `opened`（是否打开过），每条记录多 `auto`（服务器带入、本人还没保存过）
+- 一期（#1254，ADR 0025 D11）：`POST /api/growth/open`（无请求体）→ `{first, added}`：每人只有第一次 `first:true`，同一事务里把打过的球局（`v_counted_games`，最多最近 200 场，记过 / 「先不写」过的除外）写成记录（球友名字不含注销中 / 已匿名化 / 封禁的账号、这场被记爽约的球友；昵称里的 `/ ／ 、 , ，` 换成空格）；之后一律 `{first:false, added:0}`。`GET /api/growth` 多 `opened`（是否打开过），每条记录多 `auto`（服务器带入、本人还没保存过）
   - `auto` 的记录：不带 `id`、带同一个 `game_id` 的打球写入会**并到这条上**（返回它的 `id`；没给的场地号 / 地点名 / 对手 / 时长 / 单双打保留带入值，空值当没给、不能用来清空；`fmt=solo` 不留带入的对手；填进搭档的名字从对手里去掉；换了地点名且没传 `venue_id` 就清掉场地号），不回 `game_dup`；任何一次保存都把 `auto` 清掉
   - `DELETE /api/growth/:id`：记录带 `game_id` 时同时记一条「先不写」（不再带回、不再提示补记）
   - 导出 `growth` 再多 `opened_at`；注销匿名化同删 `growth_opens`

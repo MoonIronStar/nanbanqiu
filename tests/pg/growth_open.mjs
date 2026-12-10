@@ -168,6 +168,31 @@ try {
   const on = await open(N);
   T('总数到 5000 就不再带', on.ok && on.v.added === 1 && await one('select count(*)::int from growth_logs where user_id=$1', [N]) === 5000, on);
 
+  // —— 球友被记爽约：这场对 TA 不算打过（v_counted_games），名字不带（#1271）
+  const mkU = async (n, nm) => { await q(`insert into users(id,phone_e164,nickname,utr) values ($1,$2,$3,5)`, [id(n), '+6140000' + id(n).slice(-4), nm]); return id(n) };
+  const P = await mkU(15, 'Pat'), Q = await mkU(16, 'Quinn'), R = await mkU(17, 'Ray');
+  const gAbsent = await mk({ host: P, type: 'doubles', others: [Q, R], at: `now() - interval '1 days'` });
+  const gAppeal = await mk({ host: P, type: 'doubles', others: [Q, R], at: `now() - interval '2 days'` });
+  for (const g of [gAbsent, gAppeal]) await q(`update game_participants set attendance='no_show' where game_id=$1 and user_id=$2`, [g, Q]);
+  await q(`insert into noshow_appeals(game_id,user_id,reason) values ($1,$2,'came')`, [gAppeal, Q]);   // 申诉中：不计爽约
+  await open(P);
+  const pl = async g => (await get(P)).logs.find(l => l.game_id === g);
+  T('被记爽约的球友不进对手', (await pl(gAbsent))?.opponents.join() === 'Ray', (await pl(gAbsent))?.opponents);
+  T('爽约申诉中的球友照带（口径同 v_counted_games）', [...((await pl(gAppeal))?.opponents || [])].sort().join() === 'Quinn,Ray', (await pl(gAppeal))?.opponents);
+
+  // —— 昵称里的分隔符换成空格：前台 szNames 按 / ／ 、 , ， 拆名字，原样带入的话一保存就变成两个人（#1271）
+  const S = await mkU(18, 'Sam');
+  const cases = [['Li,Ming', 'Li Ming'], ['a/b', 'a b'], ['王、李', '王 李'], ['x ／， y', 'x y'], ['/Zed/', 'Zed'], ['abcdefghij,klm', 'abcdefghij k'],
+    ['abcdefghijk,lm', 'abcdefghijk'], ['///', null], ['http://x.cn', null]];   // 只剩分隔符的、原本就通不过校验的（拿掉斜杠也不放行）都略过
+  const sg = [];
+  for (let i = 0; i < cases.length; i++) sg.push(await mk({ host: S, others: [await mkU(20 + i, cases[i][0])], at: `now() - interval '${i + 1} days'` }));
+  await open(S);
+  const sl = (await get(S)).logs;
+  for (let i = 0; i < cases.length; i++) {
+    const got = sl.find(l => l.game_id === sg[i])?.opponents, want = cases[i][1] === null ? [] : [cases[i][1]];
+    T(`昵称「${cases[i][0]}」带入为 ${JSON.stringify(want)}`, JSON.stringify(got) === JSON.stringify(want), got);
+  }
+
   // —— 权限
   T('没登录 → login_required', bad(await open(null), 'login_required'));
   T('别人看不到我的打开记录，也不能直接写', (await as(B, 'select count(*)::int v from growth_opens')).v === 0 && !(await as(B, `insert into growth_opens(user_id) values ('${B}')`)).ok);
@@ -185,9 +210,10 @@ try {
   const src = async n => one(`select prosrc from pg_proc where proname = $1`, [n]);
   const names = ['api_growth_open', 'api_growth_save', 'api_growth_del', 'api_growth_get', 'nbq_growth_try', 'nbq_growth_export', 'nbq_growth_wipe'];
   const before = await Promise.all(names.map(src));
-  const migs = ['20261211_growth_open', '20261211_growth_open_v2'].map(m => fs.readFileSync(path.join(DIR, 'server/migrations', m + '.sql'), 'utf8'));
-  let e1 = null; try { for (const m of [...migs, ...migs]) await q(m) } catch (e) { e1 = e.message } T('两个迁移按顺序连跑两次不报错', e1 === null, e1);
-  T('两个版本都登记了（两库比对看这个清单）', await one(`select count(*)::int from schema_migrations where version in ('20261211_growth_open', '20261211_growth_open_v2')`) === 2);
+  const versions = ['20261211_growth_open', '20261211_growth_open_v2', '20261211_growth_open_v3'];
+  const migs = versions.map(m => fs.readFileSync(path.join(DIR, 'server/migrations', m + '.sql'), 'utf8'));
+  let e1 = null; try { for (const m of [...migs, ...migs]) await q(m) } catch (e) { e1 = e.message } T('三个迁移按顺序连跑两次不报错', e1 === null, e1);
+  T('三个版本都登记了（两库比对看这个清单）', await one(`select count(*)::int from schema_migrations where version = any ($1)`, [versions]) === versions.length);
   T('迁移里的函数与 schema.sql 一致', (await Promise.all(names.map(src))).every((s, i) => s === before[i]));
 } catch (e) { fail++; console.log('FAIL 异常 ' + e.stack) } finally { await pool?.end(); c.stop() }
 console.log(`growth_open: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
