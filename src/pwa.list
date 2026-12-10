@@ -74,6 +74,7 @@ shared/style/0350-微信群入口开关.css
 shared/style/0360-迟到入口.css
 shared/style/0370-手帐.css
 shared/style/0371-手帐_封面.css
+pwa/style/0372-手帐_书写页.css
 pwa/page/0020-页面.html
 shared/page/0010-页面.html
 shared/script/0010-开头.js
@@ -171,6 +172,7 @@ shared/script/0503-私人局微信号.js
 shared/script/0504-手帐_演示.js
 shared/script/0505-手帐_规则.js
 shared/script/0506-手帐_书写区.js
+shared/script/0506-手帐_书写页.js
 shared/script/0507-手帐.js
 shared/script/0508-手帐_足迹.js
 shared/script/0509-我的页重排_开关.js

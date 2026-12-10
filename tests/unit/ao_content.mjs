@@ -36,6 +36,9 @@ has('三个按钮', d => { const b = d.cards[0].buttons[0]; d.cards[0].buttons =
 has('配色超范围', d => { d.cards[0].tone = 5; }, 'tone');
 has('中间内容类型', d => { d.cards[0].body = { kind: 'html' }; }, 'body.kind');
 has('按钮指向不存在的球员', d => { d.cards[0].buttons[0].to = { kind: 'player', value: 'nobody' }; }, 'buttons[0]');
+for (const v of [5, {}, 'ab']) has('按钮不是列表 ' + JSON.stringify(v), d => { d.cards[0].buttons = v; }, 'buttons：应该是列表');
+for (const kind of ['toString', 'constructor', '__proto__'])
+  has('按钮去向类型是对象自带的名字 ' + kind, d => { d.cards[0].buttons[0].to = { kind, value: 'javascript:alert(1)' }; }, 'buttons[0]');
 has('投票卡指向不存在的投票', d => { d.cards[0].body = { kind: 'poll', poll: 'zz' }; }, 'body.poll');
 has('删掉有人关注的球员', d => { d.players = []; d.slots = []; d.matches = []; }, '还有用户数据', { players: ['zhe'] });
 has('删掉有人要去的场次', d => { d.sessions = []; d.matches = []; }, '还有用户数据', { sessions: ['2027-01-18:d'] });
