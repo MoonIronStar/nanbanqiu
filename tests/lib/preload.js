@@ -64,6 +64,8 @@ function initScript({ ts, seed }) {
 // settle 的统计：退出时打印一行（等了多少 / 原来要等多少），用来量 E2 省了多少
 const SETTLE = { n: 0, cap: 0, used: 0 };
 process.on('exit', () => { if (SETTLE.n) console.log(`[settle] ${SETTLE.n} 次，等了 ${(SETTLE.used / 1000).toFixed(1)}s（原来固定等 ${(SETTLE.cap / 1000).toFixed(1)}s）`) });
+const { watchSlow } = require('./slow_action.js');   // #1212 B2：记超过 5 秒的动作
+const ACTS = ['click', 'dblclick', 'tap', 'fill', 'type', 'press', 'check', 'uncheck', 'hover', 'focus', 'selectOption', 'setInputFiles', 'waitFor', 'waitForSelector', 'waitForFunction', 'textContent', 'innerText', 'getAttribute', 'inputValue', 'clear', 'dispatchEvent', 'scrollIntoViewIfNeeded', 'boundingBox'];
 const origLoad = Module._load;
 let patched = null;
 Module._load = function (request, parent, isMain) {
@@ -90,6 +92,8 @@ Module._load = function (request, parent, isMain) {
     // 9. 等条件成立（11-10）：page.until(条件, 最多毫秒) 按真实时间等，每 100 毫秒查一次，成立返回 true、到时返回 false。
     //    不要用 settle 当轮询间隔：页面空闲时 settle 会立刻返回，「最多 20 轮」可能 1 秒不到就判「没到」（#141 根因；7 个测试都有过这个写法，tests/unit/until_guard 拦）
     page.until = async (fn, ms = 6000) => { const t0 = Date.now(); for (;;) { try { if (await fn()) return true } catch (_) { } if (Date.now() - t0 >= ms) return false; await new Promise(r => setTimeout(r, 100)) } };
+    watchSlow(page, ACTS);
+    if (page.locator) watchSlow(Object.getPrototypeOf(page.locator('html')), ACTS);
     return page;
   };
   const wrapCtx = ctx => {
