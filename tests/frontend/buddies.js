@@ -14,7 +14,6 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) for (const [on, me2] of [[true, false], [false, false], [true, true]]) {
-    if (me2 && f.includes('Web')) continue;   // 「我的」页重排（ADR 0027）Web 主从还没做
     const W = f.includes('Web'), tag = s => `${W ? 'Web' : 'PWA'}${me2 ? '（我的页重排）' : on ? '' : '（开关关）'} ${s}`;
     const ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
@@ -71,11 +70,20 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
     S.notifs = [{ id: 7, kind: 'buddy_request', game_id: null, invite_id: null, actor_id: X, read_at: null, created_at: iso(-0.01) }, { id: 8, kind: 'buddy_accepted', game_id: null, invite_id: null, actor_id: Z, read_at: null, created_at: iso(-40) }];
     await login(); await pg.evaluate(() => nbqPullNotifs()); await pg.settle(300); await toMe(); await pg.settle(300);
     if (me2) {   // ADR 0027 P2：球友进「我的」页一行，待确认 = 红点；旧「常一起打」/「我的球友」整块不再出
-      const row = '#meBody .me2-row[data-act="bdList"]';
+      const row = '.me2-row[data-act="bdList"]', box = W ? '#modal' : '#sheet';
+      await pg.addStyleTag({ content: '#bdgFx{display:none!important}' });   // 确认后可能弹徽章庆祝，晚到时 noFx 赶不上
       T(tag('球友行：有两条待确认 → 红点、没有数字，副标题「2 个待确认」'), await until(async () => await pg.evaluate(q => { const r = document.querySelector(q); return !!r && !!r.querySelector('.me2-dot') && !r.querySelector('.me2-val') && /2 个待确认/.test(r.textContent) }, row)), await pg.evaluate(q => document.querySelector(q)?.outerHTML, row));
-      T(tag('「我的球友」整块和「常一起打」不再出（球友行是唯一入口）'), await pg.evaluate(() => !document.querySelector('#meBody .bd') && !/常一起打/.test(document.getElementById('meBody').innerText)));
+      T(tag('「我的球友」整块和「常一起打」不再出（球友行是唯一入口）'), await pg.evaluate(() => !document.querySelector('.bd') && !/常一起打/.test(document.querySelector('.me2').innerText)));
       await noFx(); await pg.click(row); await pg.settle(300);
       T(tag('点球友行打开球友名单'), (await layer()) !== null, await layer());
+      // 12-10：红点说有待确认，点开却只有名单 —— 申请要列在最上面，能确认 / 忽略
+      const reqs = () => pg.evaluate(q => [...document.querySelectorAll(q + ' .bd-req b')].map(x => x.textContent), box);
+      const act = async (id, k) => { if (!(await reqs()).length) return; await noFx(); await pg.click(`${box} .bd-req[data-id="${id}"]`); await until(async () => !!(await pg.$(`${box} [data-act="${k}"]`))); await noFx(); await pg.click(`${box} [data-act="${k}"]`); await pg.settle(500); await toMe(); await pg.settle(200) };
+      T(tag('名单最上面列出两条待确认申请'), (await reqs()).length === 2 && (await reqs())[1] === 'Yan', await reqs());
+      await act(RX, 'bdAccept');
+      T(tag('从「我的」页确认：发 POST accept，副标题变「1 个待确认」'), S.posts.join() === 'accept:' + RX && await until(async () => /1 个待确认/.test(await pg.textContent(row))), [S.posts, await pg.textContent(row)]);
+      await noFx(); await pg.click(row); await pg.settle(300); await act(RY, 'bdIgnore');
+      T(tag('从「我的」页忽略：发 POST ignore，红点没了'), S.posts[1] === 'ignore:' + RY && await until(async () => !(await pg.$(row + ' .me2-dot'))), S.posts);
       T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close(); continue }
     if (!on) {
       T(tag('不读 /api/buddies'), S.bdGets === 0, S.log);
