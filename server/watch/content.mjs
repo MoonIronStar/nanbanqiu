@@ -53,10 +53,11 @@ export function checkContent(doc, used = {}) {
     if (!officialUrl(m?.source)) bad(`matches[${i}].source`, '要填官方来源链接（https）');
   });
 
-  const target = to => ({
+  const TARGETS = {
     day: v => dayOk(v), session: v => sessions.has(v), player: v => players.has(v),
     post: v => typeof v === 'string' && /^[0-9a-f-]{36}$/.test(v), url: officialUrl,
-  })[to?.kind]?.(to.value);
+  };
+  const target = to => Object.hasOwn(TARGETS, to?.kind) && TARGETS[to.kind](to.value);   // 只认上面列的类型，toString 之类对象自带的名字不算
   list('cards').forEach((c, i) => {
     const at = `cards[${i}]`;
     if (!c?.title) bad(`${at}.title`, '不能空');
@@ -64,7 +65,8 @@ export function checkContent(doc, used = {}) {
     if (!BIG.includes(c?.big?.kind)) bad(`${at}.big.kind`, '只能是 ' + BIG.join(' / '));
     if (!BODY.includes(c?.body?.kind)) bad(`${at}.body.kind`, '只能是 ' + BODY.join(' / '));
     if (c?.body?.kind === 'poll' && !polls.has(c.body.poll)) bad(`${at}.body.poll`, '没有这个投票');
-    const buttons = c?.buttons || [];
+    let buttons = c?.buttons || [];
+    if (!Array.isArray(buttons)) { bad(`${at}.buttons`, '应该是列表'); buttons = []; }
     if (buttons.length > 2) bad(`${at}.buttons`, '最多 2 个');
     buttons.forEach((b, j) => { if (!b?.label || !target(b.to)) bad(`${at}.buttons[${j}]`, '缺文字，或去向不存在'); });
   });
