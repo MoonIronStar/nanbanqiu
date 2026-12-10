@@ -52,20 +52,19 @@ T('账号状态通知落到「我的」',await E(()=>UI.tab==='me'));
 // 没登录：我的也能看到登录入口
 await E(()=>{closeModal();setWho(null);UI.tab='me';render()});await pg.settle(300);
 T('没登录：「我的」里是登录入口',await has('#colL [data-a="login"]'));
-// 重排开关开（ADR 0027 P3）：左名片、中清单（不含手帐）、右侧就地展开；开关关 = 上面那些旧断言
+// 重排开关开（ADR 0027 P3）：左边完整球员卡，右边内容直接铺开；开关关 = 上面那些旧断言
 const c2=await b.newContext({viewport:{width:1360,height:860}});await c2.addInitScript(()=>localStorage.setItem('nbq_ff_me2','1'));
 const p2=await c2.newPage();p2.on('pageerror',x=>errs.push(x.message));await p2.goto('file:///mnt/user-data/outputs/南伴球_Web.html');await p2.settle(800);
 await p2.evaluate(()=>{closeModal();setWho('jason',true);UI.tab='me';render()});await p2.settle(300);
-const st=()=>p2.evaluate(()=>({rows:[...document.querySelectorAll('.me2w-nav [data-me2]')].map(x=>x.dataset.me2),pane:(document.querySelector('.me2w-pane')||{dataset:{}}).dataset.pane,on:[...document.querySelectorAll('.me2w-nav .on')].map(x=>x.dataset.me2).join(),tab:UI.tab,modal:!!document.querySelector('#mbg.show'),x:[...document.querySelectorAll('.me2w>*')].map(e=>Math.round(e.getBoundingClientRect().left))}));
-let v=await st();
-T('开：清单顺序，没有手帐行',v.rows[0]==='venues'&&!v.rows.includes('growth')&&v.rows.includes('buddies')&&v.rows.slice(-2).join()==='album,settings',v.rows);
-T('开：三栏从左到右（名片 / 清单 / 详情），默认展开球场',v.x.length===3&&v.x[0]<v.x[1]&&v.x[1]<v.x[2]&&v.pane==='venues'&&v.on==='venues'&&(await p2.locator('.me2w-pane [data-a="editClubs"]').count())>0,v);
-T('开：旧资料栏不再出现',(await p2.locator('#colL .mycard').count())===0);
-for(const k of v.rows.filter(k=>k!=='album')){await p2.click(`.me2w-nav [data-me2="${k}"]`);await p2.settle(200);const n=await st();
-  T('开：点「'+k+'」右侧就地展开，不跳页不弹窗',n.pane===k&&n.on===k&&n.tab==='me'&&!n.modal&&(await p2.locator('.me2w-pane').innerText()).trim().length>0,n)}
-T('开：设置项在右侧',(await p2.locator('.me2w-pane [data-sx="gender"]').count())===1&&(await p2.locator('.me2w-pane [data-a="logout"]').count())===1);
-await p2.click('.me2w-l .me2-nm');await p2.settle(300);
-T('开：点名片 = 打开完整球员卡',await p2.evaluate(()=>!!document.querySelector('#mbg.show .pc')));
+const n2=s=>p2.locator(s).count();
+T('开：左边是完整球员卡，右边在它右侧',(await n2('.me2w-l .flip .ff .pc'))===1&&await p2.evaluate(()=>document.querySelector('.me2w-r').getBoundingClientRect().left>document.querySelector('.me2w-l').getBoundingClientRect().right-1));
+T('开：球场、球拍、常一起打不用点就都在右边',await p2.evaluate(()=>{const r=document.querySelector('.me2w-r');return !!r.querySelector('[data-a="editClubs"]')&&!!r.querySelector('[data-a="rkSlot"]')&&/球友|常一起打/.test(r.innerText)}));
+T('开：没放球拍时是邀请，不写「未添加」',await p2.evaluate(()=>{const t=document.querySelector('.me2w-r').innerText;return /放上你的球拍/.test(t)&&!/未添加/.test(t)}));
+T('开：卡下有分享、设置、场边；页面上没有「注销账号」',(await n2('.me2w-l [data-a="saveCard"]'))===1&&(await n2('.me2w-l [data-a="settings"]'))===1&&(await n2('.me2w-l [data-a="sbAlbum"]'))===1&&(await n2('#colL [data-ac="del"]'))===0&&(await n2('#colL .mycard'))===0);
+await p2.click('.me2w-l [data-a="settings"]');await p2.settle(300);
+T('开：设置弹层里有原入口和「注销账号」',(await n2('#modal [data-sx="gender"]'))===1&&(await n2('#modal [data-a="logout"]'))===1&&(await n2('#modal [data-ac="del"]'))===1);
+await p2.click('#modal [data-ac="del"]');await p2.settle(300);
+T('开：点「注销账号」进确认步骤',await p2.evaluate(()=>/注销/.test(document.querySelector('#mbg.show #modal').innerText)&&!document.querySelector('#modal [data-sx="gender"]')));
 await c2.close();
 T('没有页面报错',errs.length===0,errs);
 await ctx.close();console.log(bad?'FAIL':'PASS web_me');await b.close()})();
