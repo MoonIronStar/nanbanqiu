@@ -19,7 +19,7 @@ T('pr_say 那句双引号里没有反引号（bash 会当命令替换，等于�
 
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-dbp-')), bin = path.join(tmp, 'bin'), fx = path.join(tmp, 'runs.json');
-fs.mkdirSync(path.join(tmp, 'tools'), { recursive: true }); fs.mkdirSync(bin); fs.copyFileSync(path.join(ROOT, 'tools/merge_drift.sh'), path.join(tmp, 'tools/merge_drift.sh'));
+fs.mkdirSync(path.join(tmp, 'tools'), { recursive: true }); fs.mkdirSync(bin); for (const f of ['merge_drift.sh', 'staging_migrate_check.mjs']) fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(tmp, 'tools', f));
 fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\ncat "${fx}"\n`, { mode: 0o755 });
 const G = (d, ...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...a], { cwd: tmp, env: { ...env, GIT_COMMITTER_DATE: d, GIT_AUTHOR_DATE: d }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const cm = (f, d) => { fs.mkdirSync(path.dirname(path.join(tmp, f)), { recursive: true }); fs.writeFileSync(path.join(tmp, f), d + Math.random() + '\n'); G(d, 'add', '-A'); G(d, 'commit', '-qm', f); return G(d, 'rev-parse', 'HEAD').trim() };

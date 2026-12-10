@@ -1,4 +1,6 @@
 name: staging-migrate
+# 手动运行的名字带 target / ref / sha：合并闸门靠它找「正式库执行过哪个提交」（#1274，merge_drift --db-parity）。push 时给空串 = 默认名
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('staging-migrate {0} {1}@{2}', inputs.target, inputs.ref, inputs.sha) || '' }}
 # 把迁移执行到「测试库」（#60 方案 A；#98 方案 B，所有者 11-07 批准）。两种触发：
 #   · 自动（主要）：迁移文件合并进 main 后，按这次 push 的提交执行 → 测试库始终跟着 main。
 #   · 手动（少数情况）：没合并的分支必须用真机看库结构变化时，输入 ref = 分支名。

@@ -19,7 +19,7 @@
  *   NBQ_FAILED_FILE  失败名单的位置（默认 tests/reports/failed.json；单元测试用）
  *   NBQ_DIR        被测文件所在目录（默认 tests 的上一级）
  *   NBQ_CACHE      依赖缓存目录（默认 ~/.cache/nbq-tests），数据库测试的 PGlite 装在这里
- *   NBQ_CHROMIUM   Chromium 路径（默认 /opt/pw-browsers/chromium，不存在就用 Playwright 自带的）
+ *   NBQ_CHROMIUM   Chromium 路径（默认 /opt/pw-browsers/chromium，Mac 上没有它就用系统 Chrome，都没有用 Playwright 自带的）
  * 退出码：0 = 全部通过；1 = 有失败；2 = 环境不满足（会说明缺什么、怎么装）
  * 报告：tests/reports/<时间>/summary.md、results.json、logs/<测试>.log
  * ===================================================================== */
@@ -34,6 +34,7 @@ import { selectByChanged, matches, updateFailed, missingFrom, touchedNames, regr
 import { writeStamp, stampable } from './lib/stamp.mjs';
 import { rerunChanged } from './lib/rerun.mjs';
 import { pgReady, splitNoDb } from './lib/nodb.mjs';
+import browser from './lib/browser.js';
 // 11-10（环境假设第二次）：CI 两个工作流都设了 TZ=Australia/Melbourne，本地 / 云端会话却用机器时区（常是 UTC），
 //   同一个测试本地红、CI 绿（real_invite 在 Node 里造的 09:00 变 20:00，被误判成「本来就坏」）。本地也固定成和 CI 一样；NBQ_TZ 可改。
 process.env.TZ = process.env.NBQ_TZ || 'Australia/Melbourne';
@@ -202,6 +203,7 @@ add('frontend', 'frontend/rackets', ['node', '-r', PRELOAD, path.join(HERE, 'fro
 add('frontend', 'frontend/growth', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/growth.js')], { pass: [/growth: \d+ 通过, 0 失败/], timeout: 300 });   // 我的网球手帐 #992 P1b-2
 add('frontend', 'frontend/growth_kb', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/growth_kb.js')], { pass: [/growth_kb: \d+ 通过, 0 失败/], timeout: 300 });   // 手帐弹层键盘开着时输入框看得见 #1223
 add('frontend', 'frontend/growth_write', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/growth_write.js')], { pass: [/growth_write: \d+ 通过, 0 失败/], timeout: 300 });   // 手帐整屏书写页 #1223
+add('frontend', 'frontend/growth_ime', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/growth_ime.js')], { pass: [/growth_ime: \d+ 通过, 0 失败/], timeout: 300 });   // 手帐书写区中文输入法回车 #992
 add('frontend', 'frontend/racket_card', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/racket_card.js')], { pass: [/racket_card: \d+ 通过, 0 失败/], timeout: 300 });   // 球员卡显示球拍 #60 PR-C2
 add('frontend', 'frontend/ime_layer', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/ime_layer.js')], { pass: [/ime_layer: \d+ 通过, 0 失败/], timeout: 120 });   // 输入法统一层 0156（ADR 0023）：CDP 真输入法 + 两种模拟序
 add('frontend', 'frontend/ime_sites', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/ime_sites.js')], { pass: [/ime_sites: \d+ 通过, 0 失败/], timeout: 180 });   // 各搜索框接统一层的接线契约（ADR 0023 PR-2）
@@ -312,7 +314,8 @@ if (!QUICK || args.changed) for (const f of fs.readdirSync(path.join(HERE, 'regr
 
 // ---------- --changed / --failed：按改动或上次失败选测试（规则和说明见 tests/lib/select.mjs） ----------
 const FAILED_FILE = process.env.NBQ_FAILED_FILE || path.join(HERE, 'reports', 'failed.json');
-const readFailed = () => { try { return JSON.parse(fs.readFileSync(FAILED_FILE, 'utf8')).ids || [] } catch { return [] } };
+const loadFailed = () => { try { const { ids } = JSON.parse(fs.readFileSync(FAILED_FILE, 'utf8')); return Array.isArray(ids) ? ids : null } catch { return null } };
+const readFailed = () => loadFailed() || [];
 let CHG = null, FAILED = null;
 if (args.changed) {
   const ref = args.changed === true ? '' : String(args.changed);
@@ -332,6 +335,8 @@ if (args.changed) {
     } catch { CHG.reg = [] }
   }
 }
+// 12-11：只给 --failed 时名单必须读得到。环境检查（need）/ 生成文件失败时还没写名单就退出了，当成空名单 = 退出 0，tests.yml 的「重跑失败项」会把红变绿
+if (args.failed && !args.changed && !loadFailed()) { console.error(`--failed：读不到失败名单 ${FAILED_FILE}——上次可能没跑起来（看上面的环境报错）。先不带 --failed 跑一遍`); process.exit(2) }
 if (args.failed) FAILED = readFailed();
 const SEL = !!(CHG || FAILED);
 const picked = t => (CHG && (t.suite === 'regression' ? CHG.reg.includes(t.id) : (CHG.all || matches(t.id, CHG.tokens)))) || (FAILED && FAILED.includes(t.id));
@@ -385,6 +390,15 @@ try { NODE_PATH.push(execSync('npm root -g').toString().trim()) } catch (_) { }
 NODE_PATH = NODE_PATH.filter(Boolean).join(path.delimiter);
 const pwOk = (() => { try { execSync(`node -e "require('playwright')"`, { env: { ...process.env, NODE_PATH }, stdio: 'pipe' }); return true } catch (_) { return false } })();
 if (LIST.some(t => !['static', 'schema', 'unit', 'pg'].includes(t.suite))) need(pwOk, '找不到 playwright。安装：npm i -g playwright && npx playwright install chromium');
+// 浏览器起不来 = 环境问题：开跑前真启动一次，别让整批浏览器测试 0 秒假红。挑到的路径传给子进程（不走 preload 的 e2e 也用得上）
+// 只在本机做：CI 里这时退出 2 还没写失败名单，tests.yml 接着跑 --failed 会选出 0 项、退出 0（假绿）。CI 保持原样：浏览器测试逐项红
+if (!process.env.CI && LIST.some(t => !['static', 'schema', 'unit', 'pg'].includes(t.suite))) {
+  const exe = browser.chromiumPath(), found = fs.existsSync(exe);
+  if (found) process.env.NBQ_CHROMIUM = exe;
+  const probe = `require('playwright').chromium.launch(${JSON.stringify(found ? { executablePath: exe } : {})}).then(b => b.close()).catch(e => { console.error(e.message.split('\\n')[0]); process.exit(1) })`;
+  try { execFileSync(process.execPath, ['-e', probe], { env: { ...process.env, NODE_PATH }, stdio: 'pipe', timeout: 60000 }) }
+  catch (e) { need(false, `浏览器启动不了（${String(e.stderr || e.message).trim().split('\n')[0]}）。修法：装 Google Chrome，或 NBQ_CHROMIUM=<浏览器路径>，或 npx playwright install chromium`) }
+}
 if (LIST.some(t => t.suite === 'schema')) {
   try { execSync('python3 -c "import pglast"', { stdio: 'pipe' }) } catch (_) { need(false, '数据库测试需要 python3 和 pglast。安装：pip install pglast') }
   const sd = path.join(CACHE, 'schema');

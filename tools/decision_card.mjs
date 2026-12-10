@@ -21,6 +21,7 @@ const CO = () => fs.readFileSync(path.join(ROOT, '.github/CODEOWNERS'), 'utf8');
 const gh = (...a) => execFileSync('gh', ['api', ...a], { encoding: 'utf8' });
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const a = process.argv[2];
+  if (a === '--level' && process.argv.length > 3) { console.error('--level 从标准输入读文件名，不接参数：git -c core.quotepath=off diff --name-only origin/main HEAD | node tools/decision_card.mjs --level'); process.exit(2) }
   if (a === '--level') { const files = fs.readFileSync(0, 'utf8').split('\n').map(s => s.trim()).filter(Boolean); console.log(levelOf(files, CO()).level); process.exit(0) }
   if (a === '--co-ok') { // 标准输入读文件名；退出 0 = 该账号作为共同所有者可合。CODEOWNERS 只认 origin/main
     const files = fs.readFileSync(0, 'utf8').split('\n').map(s => s.trim()).filter(Boolean), text = execFileSync('git', ['show', 'origin/main:.github/CODEOWNERS'], { cwd: ROOT, encoding: 'utf8' });

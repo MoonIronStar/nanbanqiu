@@ -220,8 +220,28 @@ function autoProdCli(opt) {
   return r.action === 'manual' ? 1 : 0;
 }
 
+// —— 执行过的迁移又改了内容（#1274）。runs = staging-migrate 手动成功运行；最早一次带这个文件的正式库运行 = 真正执行的那版
+//   （之后再跑会因为版本已记录而跳过）。只比语句：注释和空白不算。旧运行名、取不到的提交不拦。
+export function ranChanged({ runs, files, show, head }) {
+  const prod = runs.map(r => ({ at: r.created_at, sha: /^staging-migrate production \S+@([0-9a-f]{7,40})$/.exec(r.display_title || '')?.[1] })).filter(r => r.sha).sort((a, b) => a.at < b.at ? -1 : 1);
+  const norm = s => stripComments(s).replace(/\s+/g, ' ').trim();
+  return files.filter(f => { for (const r of prod) { const ran = show(r.sha, f); if (ran !== null) return norm(ran) !== norm(show(head, f) ?? '') } return false });
+}
+function ranSameCli({ base, head }) {
+  const git = (...a) => execFileSync('git', ['-c', 'core.quotepath=off', ...a], { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
+  const runs = JSON.parse(fs.readFileSync(0, 'utf8')).workflow_runs; if (!Array.isArray(runs)) throw new Error('没有 workflow_runs');
+  const files = git('diff', '--name-only', '--diff-filter=A', base, head, '--', 'server/migrations').split('\n').filter(p => MIG_NAME.test(path.basename(p)));
+  const show = (rev, f) => { try { return git('show', `${rev}:${f}`) } catch { return null } };
+  const bad = ranChanged({ runs, files, show, head });
+  if (bad.length) console.log(bad.map(f => path.basename(f)).join(','));
+  return bad.length ? 1 : 0;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), val = k => args.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3), files = args.filter(a => !a.startsWith('--')); let bad = 0;
+  if (args.includes('--ran-same')) {
+    try { process.exit(ranSameCli({ base: val('base'), head: val('head') })) } catch { process.exit(2) }
+  }
   if (args.includes('--auto-prod')) {
     try { process.exit(autoProdCli({ before: val('before'), prod: val('prod'), out: val('out'), final: args.includes('--final') })) }
     catch (e) { console.log('::error::判断不了正式库要不要动：' + String(e.message).split('\n')[0]); process.exit(2) }
