@@ -18,6 +18,7 @@
   "NBQ_SB_TONES_ON": false,
   "NBQ_PRIVWX_ON": false,
   "NBQ_GROWTH_ON": false,
+  "NBQ_GRWRITE_ON": false,
   "NBQ_ME2_ON": false,
   "NBQ_LOGINSAFE_ON": true
  },
@@ -42,6 +43,7 @@
   "NBQ_SB_TONES_ON": { "owner": "MDD1102", "review_by": "2026-12-31", "remove_when": "所有者拍板：上线（改默认开，转上一条）或砍掉功能连同开关" },
   "NBQ_PRIVWX_ON": { "owner": "SMG562", "review_by": "2026-12-31", "remove_when": "所有者拍板：上线（改默认开，转上一条）或砍掉功能连同开关" },
   "NBQ_GROWTH_ON": { "owner": "SMG562", "review_by": "2027-01-31", "remove_when": "手帐 P1 各步上线（#992）后，正式站开满 4 周 → 删开关" },
+  "NBQ_GRWRITE_ON": { "owner": "SMG562", "review_by": "2027-01-31", "remove_when": "所有者真机通过后默认开，正式站开满 4 周 → 删开关和卡片内直接写的旧路径（#1223 第 5 步）" },
   "NBQ_ME2_ON": { "owner": "SMG562", "review_by": "2027-01-31", "remove_when": "ADR 0027 P4 清理时：「我的」页重排在正式站开满 4 周 → 删开关和旧布局（含 nbq_ff_me2、后台清单）" },
   "NBQ_LOGINSAFE_ON": { "owner": "SMG562", "review_by": "2027-01-08", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" }
  },
@@ -81,6 +83,7 @@
   "nbq_ff_pend",
   "nbq_ff_utr",
   "nbq_ff_growth",
+  "nbq_ff_grwrite",
   "nbq_ff_me2",
   "nbq_me2_nr_x",
   "nbq_ff_community",

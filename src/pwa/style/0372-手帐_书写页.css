@@ -1,0 +1,15 @@
+/* ---- 整屏书写页（#1223 方向 A）：标题行 + 已写的几条（自己滚）+ 输入框 + 下一条 + 标签；高度跟外壳走，键盘开着时都在上面 ---- */
+.sz-went .sz-nbt{display:none}
+.sz-wp{position:absolute;inset:0;z-index:800;display:flex;flex-direction:column;background:var(--sheet);color:var(--ink)}
+.sz-wh{display:grid;grid-template-columns:64px 1fr 72px;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;border-bottom:1px solid var(--line)}
+.sz-wh button{height:36px;padding:0;border:0;border-radius:18px;background:none;font:inherit;font-size:15px;color:var(--mut)}
+.sz-wh .sz-wok{background:var(--acc);color:#fff;font-weight:700}
+.sz-wh b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center;font-size:13px;font-weight:400;color:var(--mut)}
+.sz-wb{flex:1;min-height:0;overflow-y:auto;padding:4px 20px 8px}
+.sz-wp .sz-nb{display:flex;flex-direction:column;max-height:100%}
+.sz-wp .sz-nls{flex:0 1 auto;min-height:0;overflow-y:auto}
+.sz-wp .sz-nb textarea.sz-ci{flex:none;min-height:64px!important;max-height:96px;border-bottom:1px solid var(--line)}
+.sz-wx{display:flex;flex:none;justify-content:space-between;align-items:center;gap:8px;min-height:40px}
+.sz-wc{font-size:12.5px;color:var(--acc)}
+.sz-wx button{height:32px;padding:0 16px;border:1px solid var(--acc);border-radius:16px;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--acc)}
+.sz-wp .sz-nbt{flex:none}
