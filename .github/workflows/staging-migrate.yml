@@ -3,16 +3,17 @@ name: staging-migrate
 #   · 自动（主要）：迁移文件合并进 main 后，按这次 push 的提交执行 → 测试库始终跟着 main。
 #   · 手动（少数情况）：没合并的分支必须用真机看库结构变化时，输入 ref = 分支名。
 #   两种都不再要人工批准（ADR 0012 补充 7，11-24 所有者定；staging 环境的 Required reviewers 由所有者在 GitHub 设置里取消（owner_todo staging-env-no-approval），只留「只允许 main」），闸门是下面的机器检查。
-#   · 正式库自动（#614，12-08）：合并进 main 的纯新增迁移，测试库成功后由 auto-prod 作业执行；其余仍手动。
+#   · 正式库自动（#614，12-08；12-11 改顺序）：合并进 main 后，prod-check（production 环境，不要审批，只读）先查正式库记录：
+#     记过了 → 绿，什么都不做；没记且纯新增 → auto-prod 执行（production-migrate，设了审批人就等批准）；其余 → 红，写明原因并在 #65 @ 所有者。
 #   · 正式库（11-17，所有者批准）：手动运行，target = production + ref + sha。先由 plan 作业（无密钥、无审批）算出「分支里新增的迁移」，
-#     过 migration_audit / staging_migrate_check，把 SQL 全文和 sha256 写进运行页；11-22 起无人工批准（ADR 0012 补充 6）：plan 通过即自动执行，可在 production-migrate 环境重新加审批人恢复；
+#     过 migration_audit / staging_migrate_check，把 SQL 全文和 sha256 写进运行页；production-migrate 环境要不要人工批准以 GitHub 设置为准（12-11 实际设着审批人 SMG562）；
 #     apply 作业只执行 plan 看过的那几个文件（重算指纹，不一致就停），要求这些迁移已在测试库记录过，最后自动触发 db-parity（只读）。
 #     被检查拦下的迁移（角色 / 权限 / 动态 SQL 等）仍只能所有者手动执行。
 # 安全边界（所有者定的要求）：
 #   · 只在 main 上运行。真正的边界是 staging 环境的「只允许 main」+ 审批人（不能自己批自己）；下面的 GITHUB_REF 检查写在
 #     工作流文件里，从别的分支触发时会用那个分支的文件、可以被删掉，只算提示（#95 复核第 3 条）。工作流文件和检查脚本都来自 main。
 #   · 输入 ref = 要执行迁移的分支：只从它检出 server/migrations/*.sql，不执行它的任何其他文件。
-#   · 只执行文件名匹配 ^2026[0-9]{4}_[a-z0-9_]+\.sql$ 且 tools/migration_audit.mjs（main 的版本）通过的文件，按文件名顺序；
+#   · 只执行文件名匹配 ^20[0-9]{6}_[a-z0-9_]+\.sql$ 且 tools/migration_audit.mjs（main 的版本）通过的文件，按文件名顺序；
 #     schema_migrations 里已经记过的跳过（迁移本身可重复运行，重复触发也无害）。
 #   · 要执行的文件再过一道 tools/staging_migrate_check.mjs（main 的版本）：角色 / 权限 / 外联 / 内部 schema / 动态 SQL 等一律不执行，留给所有者手动执行。
 #   · 只连 staging 环境的 Secret NBQ_DB_URL_STAGING（所有者自己填，连接串不经过任何人）；运行不再要人工批准（ADR 0012 补充 7）。
@@ -30,12 +31,12 @@ on:
         required: false
         default: main
       target:
-        description: 'staging = 测试库（默认）；production = 正式库（先出「计划」页让所有者看 SQL，批准后才执行，执行完自动跑 db-parity）'
+        description: 'staging = 测试库（默认）；production = 正式库（先出「计划」页让所有者看 SQL，批准后才执行，执行完自动跑 db-parity）；check = 只读核对正式库记没记过 sha 之后 main 上新增的迁移，不执行任何 SQL'
         type: choice
-        options: [staging, production]
+        options: [staging, production, check]
         default: staging
       sha:
-        description: 'target = production 时必填：分支头提交号（至少 7 位），和分支现在的头不一致就停'
+        description: 'production 必填：分支头提交号（至少 7 位，和现在的头不一致就停）；check 必填：从 main 上哪个提交之后开始看'
         required: false
 permissions:
   contents: read
@@ -43,7 +44,7 @@ permissions:
 #   原来整个工作流一把锁：#399 的 staging 迁移在等审批，#402 的正式库计划（plan，无密钥）就一直排在后面不开始，没人知道。
 jobs:
   migrate:
-    if: github.event_name == 'push' || inputs.target != 'production'   # 正式库走下面的 plan → apply
+    if: github.event_name == 'push' || inputs.target == 'staging'   # 正式库走下面的 plan → apply，只读核对走 prod-check
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency: { group: migrate-staging-db, cancel-in-progress: false }   # 同一时间只有一个在改测试库
@@ -64,7 +65,7 @@ jobs:
           else git fetch -q origin "+refs/heads/$REF:refs/remotes/origin/nbq-target" || { echo "::error::找不到分支 $REF"; exit 1; }; fi
           git checkout origin/nbq-target -- server/migrations
           if git -c core.quotepath=off status --porcelain | grep -v '^.. server/migrations/'; then echo "::error::检出了迁移目录以外的文件，停止"; exit 1; fi
-          ls server/migrations | grep -E '^2026[0-9]{4}_[a-z0-9_]+\.sql$' | sort > /tmp/files.txt
+          ls server/migrations | grep -E '^20[0-9]{6}_[a-z0-9_]+\.sql$' | sort > /tmp/files.txt
           echo "候选 $(wc -l < /tmp/files.txt) 个迁移；来源 $REF @ $(git rev-parse --short origin/nbq-target)"
       - name: 迁移检查（main 上的 migration_audit）
         run: node tools/migration_audit.mjs
@@ -120,11 +121,43 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "执行 ${#ran[@]} 个"
 
-  # ---------- 合并进 main 的纯新增迁移：测试库成功后自动执行到正式库（#614，12-08 所有者同意）----------
-  # 正常流程是合并前就跑过正式库（pr_merge 闸门），这里补漏；已记录过的自动跳过。不够「纯新增」或任一步失败 → 不执行并在 #65 @ 所有者。
-  auto-prod:
+  # ---------- 合并进 main 以后：正式库要不要动（#614；12-11 改成先查记录、后要审批）----------
+  # 正常流程是合并前就跑过正式库（pr_merge 闸门），这时这里应该是绿的、什么都不做。判断逻辑只有一份：staging_migrate_check --auto-prod。
+  prod-check:
     needs: migrate
-    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}   # 测试库失败也要进来，好 @ 人
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'check') }}   # 测试库失败也要进来，好 @ 人
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production   # 和 db-parity 同一个环境：只允许 main、不要审批；这里只跑一条 select
+    permissions:
+      contents: read
+      issues: write    # 需要人处理时在 #65 留言
+    outputs:
+      action: ${{ steps.d.outputs.action }}
+    steps:
+      - name: 测试库这一步必须成功
+        if: github.event_name == 'push'
+        env: { M: "${{ needs.migrate.result }}" }
+        run: '[ "$M" = success ] || { echo "::error::测试库迁移没成功（$M）"; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: 只读查正式库记录，决定要不要执行
+        id: d
+        env: { BEFORE: "${{ github.event.before || inputs.sha }}", PROD: "${{ secrets.NBQ_DB_URL_PROD }}" }
+        run: |
+          printf '%s' "$BEFORE" | grep -Eq '^[0-9a-f]{7,40}$' || { echo "::error::要填 sha（7–40 位小写十六进制）"; exit 1; }
+          [ -n "$PROD" ] || { echo "::error::production 环境里没有 NBQ_DB_URL_PROD"; exit 1; }
+          psql "$PROD" -X -v ON_ERROR_STOP=1 -qAt -c "select version from schema_migrations" > /tmp/prod.txt || { echo "::error::读正式库 schema_migrations 失败"; exit 1; }
+          node tools/staging_migrate_check.mjs --auto-prod --before="$BEFORE" --prod=/tmp/prod.txt
+      - name: 没成功就 @ 所有者
+        if: failure() && github.event_name == 'push'
+        env: { GH_TOKEN: "${{ github.token }}", RUN: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" }
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/issues/65/comments" -f body="@SMG562 合并后的正式库迁移要人处理（原因见运行页 Summary）：$RUN"
+
+  auto-prod:
+    needs: [migrate, prod-check]
+    if: github.event_name == 'push' && needs.prod-check.outputs.action == 'run'   # 只有真要执行时才进 production-migrate（设了审批人就等批准）
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency: { group: migrate-production-db, cancel-in-progress: false }
@@ -132,44 +165,24 @@ jobs:
     permissions:
       contents: read
       actions: write   # 触发 db-parity
-      issues: write    # 失败或需要手动时在 #65 留言
+      issues: write    # 失败时在 #65 留言
     steps:
-      - name: 测试库这一步必须成功
-        env: { M: "${{ needs.migrate.result }}" }
-        run: '[ "$M" = success ] || { echo "::error::测试库迁移没成功（$M）"; exit 1; }'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
-      - name: 取这次推送新增的迁移，过纯新增检查
-        env: { BEFORE: "${{ github.event.before }}" }
-        run: |
-          git cat-file -e "$BEFORE^{commit}" || { echo "::error::找不到推送前的提交"; exit 1; }
-          git -c core.quotepath=off diff --no-renames --name-status "$BEFORE" HEAD -- server/migrations ':!server/migrations/_bundle.sql' > /tmp/diff.txt
-          if grep -v '^A' /tmp/diff.txt; then echo "::error::改动或删除了已有迁移，不自动执行"; exit 1; fi
-          cut -f2 /tmp/diff.txt | sed 's|^server/migrations/||' | sort > /tmp/files.txt
-          if grep -vE '^2026[0-9]{4}_[a-z0-9_]+\.sql$' /tmp/files.txt; then echo "::error::文件名不合规"; exit 1; fi
-          [ -s /tmp/files.txt ] || exit 0
-          { git show "$BEFORE:schema.sql"; git -c core.quotepath=off ls-tree -r --name-only "$BEFORE" server/migrations | while read -r p; do git show "$BEFORE:$p"; done; } > /tmp/prior.sql
-          node tools/migration_audit.mjs
-          sed 's|^|server/migrations/|' /tmp/files.txt | xargs node tools/staging_migrate_check.mjs --additive=/tmp/prior.sql \
-            || { echo "::error::不是纯新增迁移，请手动执行（target=production）"; exit 1; }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
       - name: 执行到正式库（要求测试库已记录）
         id: run
-        env: { PROD: "${{ secrets.NBQ_DB_URL_PROD }}", STG: "${{ secrets.NBQ_DB_URL_STAGING }}" }
+        env: { BEFORE: "${{ github.event.before }}", PROD: "${{ secrets.NBQ_DB_URL_PROD }}", STG: "${{ secrets.NBQ_DB_URL_STAGING }}" }
         run: |
-          [ -s /tmp/files.txt ] || { echo "没有新增迁移"; exit 0; }
           [ -n "$PROD" ] && [ -n "$STG" ] || { echo "::error::缺连接串"; exit 1; }
           q() { psql "$1" -X -v ON_ERROR_STOP=1 -qAt "${@:2}"; }
           q "$STG" -c "select version from schema_migrations" > /tmp/stg.txt
           q "$PROD" -c "select version from schema_migrations" > /tmp/prod.txt
-          # 排队中的运行可能被顶掉：基线之后还有「不是这次推送、正式库没记录」的迁移 → 停下叫人，不静默漏掉
-          for p in server/migrations/2026*.sql; do
-            f=${p##*/}; [ "${f%%_*}" -ge 20261204 ] || continue
-            grep -qxF "$f" /tmp/files.txt || grep -qxF "${f%.sql}" /tmp/prod.txt || { echo "::error::更早的 $f 还没进正式库，请先手动处理"; exit 1; }
-          done
+          # 等审批期间库可能变了：拿着正式库的锁再判一次（--final 连「更早的没进正式库」一起拦）
+          node tools/migration_audit.mjs
+          node tools/staging_migrate_check.mjs --auto-prod --final --before="$BEFORE" --prod=/tmp/prod.txt --out=/tmp/files.txt
           n=0
           while read -r f; do
-            grep -qxF "${f%.sql}" /tmp/prod.txt && { echo "已执行过：$f"; continue; }
             grep -qxF "${f%.sql}" /tmp/stg.txt || { echo "::error::$f 测试库没有记录"; exit 1; }
             echo "▶ $f"; sha256sum "server/migrations/$f"
             q "$PROD" -1 -c "-- auto-prod: $f"$'\n'"$(cat "server/migrations/$f")" > /tmp/psql.log 2>&1 || { tail -n 20 /tmp/psql.log; exit 1; }
@@ -188,7 +201,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}", RUN: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" }
         run: gh api -X POST "repos/$GITHUB_REPOSITORY/issues/65/comments" -f body="@SMG562 正式库自动迁移没有完成（可能需要手动执行，或两库不一致）：$RUN"
 
-  # ---------- 正式库：plan（无密钥、无审批，只读代码）→ apply（production-migrate 环境，所有者批准） ----------
+  # ---------- 正式库：plan（无密钥、无审批，只读代码）→ apply（production-migrate 环境，设了审批人就等批准） ----------
   plan:
     if: github.event_name == 'workflow_dispatch' && inputs.target == 'production'
     runs-on: ubuntu-latest
@@ -216,7 +229,7 @@ jobs:
           if git -c core.quotepath=off status --porcelain | grep -v '^.. server/migrations/'; then echo "::error::检出了迁移目录以外的文件，停止"; exit 1; fi
           # 只认「分支里新增」的迁移文件；改了 main 上已有的迁移 = 不许（迁移只往前）
           git -c core.quotepath=off diff --name-status origin/main...origin/nbq-target -- server/migrations | grep -v '^A' | grep -v '_bundle.sql' && { echo "::error::分支改动或删除了 main 上已有的迁移文件，正式库不自动执行"; exit 1; } || true
-          git -c core.quotepath=off diff --name-only --diff-filter=A origin/main...origin/nbq-target -- server/migrations | sed 's|^server/migrations/||' | grep -E '^2026[0-9]{4}_[a-z0-9_]+\.sql$' | sort > /tmp/files.txt || true
+          git -c core.quotepath=off diff --name-only --diff-filter=A origin/main...origin/nbq-target -- server/migrations | sed 's|^server/migrations/||' | grep -E '^20[0-9]{6}_[a-z0-9_]+\.sql$' | sort > /tmp/files.txt || true
           [ -s /tmp/files.txt ] || { echo "::error::分支里没有新增的迁移文件，没什么可执行的"; exit 1; }
           while read -r f; do [ -f "server/migrations/$f" ] && [ ! -L "server/migrations/$f" ] && [ "$(wc -c < "server/migrations/$f")" -lt 100000 ] || { echo "::error::$f 不是普通文件或超过 100KB，请所有者手动执行"; exit 1; }; done < /tmp/files.txt
           digest=$(while read -r f; do sha256sum "server/migrations/$f"; done < /tmp/files.txt | sha256sum | cut -d' ' -f1)
@@ -246,7 +259,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency: { group: migrate-production-db, cancel-in-progress: false }   # 同一时间只有一个在改正式库
-    environment: production-migrate   # 11-22 起不设审批人（可重新加回）、只允许 main；NBQ_DB_URL_PROD（可写）和 NBQ_DB_URL_STAGING（核对用）放在这个环境里
+    environment: production-migrate   # 只允许 main，审批人以 GitHub 设置为准；NBQ_DB_URL_PROD（可写）和 NBQ_DB_URL_STAGING（核对用）放在这个环境里
     permissions:
       contents: read
       actions: write   # 只用来在最后触发 db-parity（只读核对）
@@ -262,7 +275,7 @@ jobs:
           git fetch -q origin "+refs/heads/$REF:refs/remotes/origin/nbq-target" || { echo "::error::找不到分支 $REF"; exit 1; }
           [ "$(git rev-parse origin/nbq-target)" = "$FULL" ] || { echo "::error::批准期间分支头变了（不是 ${FULL:0:7}），已停止；请重新运行并重看计划"; exit 1; }
           git checkout origin/nbq-target -- server/migrations
-          git -c core.quotepath=off diff --name-only --diff-filter=A origin/main...origin/nbq-target -- server/migrations | sed 's|^server/migrations/||' | grep -E '^2026[0-9]{4}_[a-z0-9_]+\.sql$' | sort > /tmp/files.txt
+          git -c core.quotepath=off diff --name-only --diff-filter=A origin/main...origin/nbq-target -- server/migrations | sed 's|^server/migrations/||' | grep -E '^20[0-9]{6}_[a-z0-9_]+\.sql$' | sort > /tmp/files.txt
           now=$(while read -r f; do sha256sum "server/migrations/$f"; done < /tmp/files.txt | sha256sum | cut -d' ' -f1)
           [ "$now" = "$DIGEST" ] || { echo "::error::文件指纹和 plan 看过的不一致，已停止"; exit 1; }
           node tools/migration_audit.mjs
