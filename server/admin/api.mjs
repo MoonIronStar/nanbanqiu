@@ -80,6 +80,7 @@ async function readJson(req, max = MAX_BODY) {
   throw Object.assign(new Error('bad_json'), { http: send(400, { error: 'bad_json' }) });
 }
 const strIn = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
+const baseOk = v => Number.isInteger(v) && v >= 0 && v < 2 ** 31;                           // 版本号：超出数据库 int 会回 500，在这里挡成 422
 const watchDraft = async db => (await db.query(`select admin_watch_content_draft('ao27') as d`)).rows[0].d;
 // M2 起要把已被帖子 / 关注引用的球员键、场次键传给 checkContent（现在还没有用户数据）
 const watchCheck = doc => { const problems = checkContent(doc); if (problems.length) throw Object.assign(bad(), { problems }) };
@@ -455,14 +456,14 @@ export const ROUTES = {
     return { draft, problems: draft.doc ? checkContent(draft.doc) : [], versions: (await db.query(`select * from admin_watch_content_versions('ao27')`)).rows };
   }) },
   'POST /admin/api/watch/content/save': { name: 'watch_content_save', perm: 'watch.publish', body: true, maxBody: 400_000, run: (req, d, b, route) => {
-    if (!b.doc || typeof b.doc !== 'object' || Array.isArray(b.doc) || !Number.isInteger(b.base)) return fail(bad(), 'watch_content_save');
+    if (!b.doc || typeof b.doc !== 'object' || Array.isArray(b.doc) || !baseOk(b.base)) return fail(bad(), 'watch_content_save');
     return authed(req, d, route, async db => {
       const draft = (await db.query(`select admin_watch_content_save('ao27', $1::jsonb, $2) as d`, [JSON.stringify(b.doc), b.base])).rows[0].d;
       return { draft, problems: checkContent(draft.doc) };
     }, b);
   } },
   'POST /admin/api/watch/content/publish': { name: 'watch_content_publish', perm: 'watch.publish', body: true, run: (req, d, b, route) => {
-    if (!Number.isInteger(b.base) || !strIn(b.note, 60)) return fail(bad(), 'watch_content_publish');
+    if (!baseOk(b.base) || !strIn(b.note, 60)) return fail(bad(), 'watch_content_publish');
     return authed(req, d, route, async db => {
       const { doc, has_draft } = await watchDraft(db);
       if (has_draft) watchCheck(doc);
@@ -470,7 +471,7 @@ export const ROUTES = {
     }, b);
   } },
   'POST /admin/api/watch/content/rollback': { name: 'watch_content_rollback', perm: 'watch.publish', body: true, run: (req, d, b, route) => {
-    if (!Number.isInteger(b.base) || !noOk(b.version) || (b.note != null && typeof b.note !== 'string')) return fail(bad(), 'watch_content_rollback');
+    if (!baseOk(b.base) || !noOk(b.version) || (b.note != null && typeof b.note !== 'string')) return fail(bad(), 'watch_content_rollback');
     return authed(req, d, route, async db => {
       const old = (await db.query(`select doc from watch_content where event_id = 'ao27' and version = $1`, [b.version])).rows[0];
       if (old) watchCheck(old.doc);

@@ -40,5 +40,8 @@ try {
   r = await P('rollback', { version: 2, base: 3 }); T('旧版过不了现在的校验 → 不让退', r.s === 422 && r.j.problems.length > 0, r);
   for (const [op, b] of [['save', { doc: 'x', base: 0 }], ['save', { doc, base: '3' }], ['publish', { note: '', base: 3 }], ['rollback', { version: 'v1', base: 3 }]])
     T('参数不合法 → 422 ' + op, (await P(op, b)).s === 422);
+  for (const [op, b] of [['save', { doc }], ['publish', { note: '超界' }], ['rollback', { version: 1 }]]) {
+    r = await P(op, { ...b, base: 2 ** 31 }); T('版本号超出数据库整数范围 → 422 ' + op, r.s === 422, r);
+  }
   await K.done();
 } catch (e) { await K.done(e) }
