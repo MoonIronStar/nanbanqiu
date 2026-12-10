@@ -41,6 +41,9 @@ T('开关开：满 7 天再出',await p2.evaluate(()=>{localStorage.setItem('nbq
 await p2.evaluate(()=>{PUSH.enabled=true;renderMe()});
 T('开关开：通知已开 → 没有细条',await p2.evaluate(()=>!document.querySelector('#meBody .me2-strip')));
 p2.on('request',()=>nreq++);const n0=nreq;await p2.evaluate(()=>renderMe());T('开关开：渲染「我的」不新增网络请求',nreq===n0);
+await p2.click('#meBody [data-a="editClubs"]');await p2.settle(300);
+T('开关开：「球场」行点开的标题也叫球场',await p2.evaluate(()=>document.querySelector('#sheet.show .sh-t')?.textContent==='我的球场'));
+await p2.evaluate(()=>closeSheet());await p2.settle(300);
 await p2.click('#meBody [data-a="settings"]');await p2.settle(300);
 T('开关开：点「设置」行弹出设置',await p2.evaluate(()=>document.querySelector('#sheet').classList.contains('show')&&/退出登录/.test(document.querySelector('#sheet').innerText)));
 await p2.evaluate(()=>{closeSheet();ME.rackets=[{brand:'Wilson',series:'Blade'}];renderMe()});await p2.settle(300);

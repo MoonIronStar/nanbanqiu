@@ -61,7 +61,7 @@ T('开：左边只有球员卡，没有按钮和链接',(await n2('.me2w-l .pc')
 T('开：右边在球员卡右侧',await p2.evaluate(()=>document.querySelector('.me2w .me2').getBoundingClientRect().left>document.querySelector('.me2w-l').getBoundingClientRect().right-1));
 const rows=await p2.evaluate(()=>[...document.querySelectorAll('.me2w .me2-row b')].map(x=>x.textContent));
 T('开：行和手机一致（没有手帐行）',rows.join()==='球场,球拍,常一起打,我发布的场边,设置',rows);
-for(const [a,re] of [['editClubs',/Club/],['rkSlot',/拍/],['mePartners',/常一起打/],['settings',/设置/]]){await p2.click(`.me2w [data-a="${a}"]`);await p2.settle(300);
+for(const [a,re] of [['editClubs',/我的球场/],['rkSlot',/拍/],['mePartners',/常一起打/],['settings',/设置/]]){await p2.click(`.me2w [data-a="${a}"]`);await p2.settle(300);
   T('开：点行弹窗打开 '+a,re.test(await open()));await back()}
 await p2.click('.me2w [data-a="settings"]');await p2.settle(300);
 T('开：设置弹层里有原入口和「注销账号」，页面上没有',(await n2('#modal [data-sx="gender"]'))===1&&(await n2('#modal [data-ac="del"]'))===1&&(await n2('#colL [data-ac="del"]'))===0);await back();
