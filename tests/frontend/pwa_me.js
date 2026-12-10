@@ -46,6 +46,11 @@ await p2.click('#meBody .me2-row:has-text("球拍")');await p2.settle(400);
 T('开关开：已有球拍时点「球拍」行 → 列出球拍，还能添加下一把',await p2.evaluate(()=>{const s=document.querySelector('#sheet.show');return !!s&&/Blade/.test(s.innerText)&&!!s.querySelector('.rk-add')}));
 await p2.click('#sheet .rk-add');await p2.settle(400);
 T('开关开：点「添加球拍」进选品牌',await p2.evaluate(()=>!!document.querySelector('#sheet.show .rk-pk')));
+await p2.evaluate(()=>{try{closeSheet()}catch(_){}go('me');renderMe()});await p2.settle(300);
+await p2.click('#meBody [data-a="sbAlbum"]');await p2.settle(600);
+const al=()=>p2.evaluate(()=>{const r=document.querySelector('#sbHost').shadowRoot;return{n:r.querySelectorAll('.album .at').length,t:(r.querySelector('.album .ah p')||{}).textContent||''}});
+const a1=await al();
+T('开关开：「我发布的场边」没内容时说明这里会放什么（有内容时不说）',a1.n?a1.t==='你发的每一条都在这里。':a1.t==='你发过的场边，会收在这里',a1);
 T('开关开：没有页面报错',e2.length===0,e2);await c2.close()}
 T('没有页面报错',errs.length===0,errs);
 await ctx.close();console.log(bad?'FAIL':'PASS pwa_me');await b.close()})();
