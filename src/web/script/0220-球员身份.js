@@ -6,16 +6,22 @@ function playerCard(uid,cls=''){const u=U(uid),s=stats(uid),home=(u.home_club_id
     <div class="pc-stats"><div><b class="num">${s.played}</b><span>场次</span></div><div><b class="num">${s.hosted}</b><span>组织</span></div><div><b class="num">${s.kudos}</b><span>好评</span></div>
       <div><b class="num">${s.streak}</b><span>连续周</span></div><div><b class="num">${s.clubs}</b><span>CLUB</span></div><div><b class="num">${s.played?Math.round(s.att*100)+'%':'—'}</b><span>赴约率</span></div></div>
     <div class="pc-foot"><span class="pc-no">NO. ${fmtNo(u.no)}</span><span class="bdg">${top.map(b=>`<i title="${b.name}">${b.mini}</i>`).join('')}</span></div><div class="pc-qrw"><div class="t"><b>扫码约我打球</b></div><div class="pc-qr"></div></div></div>`}
-function profileHTML(){
-  if(!ME)return authView({out:()=>`<div class="card" style="padding:20px"><b style="font-size:16px">还没有登录</b><p class="pm" style="margin:4px 0 12px">登录后查看你的球局和球员卡</p><button class="btn btn-p w100" data-a="login">登录 / 注册</button></div>`});   // 一期隐藏「使用数据」入口（anPrivHTML 保留，二期再放出）
-  const s=stats(ME.id),freq={};api.mine().filter(c=>c.past&&(c.mine==='approved'||c.isHost)).forEach(c=>freq[c.venue_id]=(freq[c.venue_id]||0)+1);
+// 「我的 Club」卡片（含常去球场计算）：旧资料栏和主从布局的「球场」共用这一份
+function meClubsCardHTML(){
+  const freq={};api.mine().filter(c=>c.past&&(c.mine==='approved'||c.isHost)).forEach(c=>freq[c.venue_id]=(freq[c.venue_id]||0)+1);
   const often=Object.entries(freq).filter(([id])=>!myClubIds().includes(id)).sort((a,b)=>b[1]-a[1]).slice(0,2);
-  const pct=s.next?Math.round((s.points-LV[s.lv][0])/(s.next[0]-LV[s.lv][0])*100):100;
-  return `<div class="mehd"><b>资料与装备</b></div><div class="card mycard"><div class="lvline"><div style="display:flex;justify-content:space-between;align-items:center"><b>${JOURNEY[s.lv].e} Lv${s.lv+1} ${LV[s.lv][1]}</b><button class="lvc-info" data-sx="lvinfo">等级说明 ›</button></div>${journeyPath(s)}<p class="jhint">${s.hint}</p></div></div>
-  <div class="card"><div class="ch-h"><span>我的 Club</span><button data-a="editClubs">编辑</button></div>
+  return `<div class="card"><div class="ch-h"><span>我的 Club</span><button data-a="editClubs">编辑</button></div>
     ${myClubIds().map(id=>{const v=VEN[id];return `<div class="club"><span class="ci"><svg><use href="#i-court"/></svg></span><span class="v"><b>${esc(v.name)}</b><small>${esc(v.suburb)} · ${surfTxt(v)} · ${km(LOC,v).toFixed(1)} km</small></span><span class="pill p-green">Home</span></div>`}).join('')}
     ${often.map(([id,n])=>{const v=VEN[id];return `<div class="club"><span class="ci" style="background:#F0F2F0;color:var(--mut)"><svg><use href="#i-court"/></svg></span><span class="v"><b>${esc(v.name)}</b><small>最近打过 ${n} 次</small></span><button class="pill p-gray" data-a="addClub" data-v="${id}">+ Home</button></div>`}).join('')}
-    ${!myClubIds().length&&!often.length?`<button class="club" data-a="editClubs" style="width:100%;border:0;background:none;font:inherit;text-align:left;cursor:pointer"><span class="ci"><svg><use href="#i-plus"/></svg></span><span class="v"><b>添加我的 Club</b><small>会员 Club 可多选，主 Club 显示在球员卡上</small></span></button>`:''}<div style="height:6px"></div></div>
+    ${!myClubIds().length&&!often.length?`<button class="club" data-a="editClubs" style="width:100%;border:0;background:none;font:inherit;text-align:left;cursor:pointer"><span class="ci"><svg><use href="#i-plus"/></svg></span><span class="v"><b>添加我的 Club</b><small>会员 Club 可多选，主 Club 显示在球员卡上</small></span></button>`:''}<div style="height:6px"></div></div>`;
+}
+function profileHTML(){
+  if(!ME)return authView({out:()=>`<div class="card" style="padding:20px"><b style="font-size:16px">还没有登录</b><p class="pm" style="margin:4px 0 12px">登录后查看你的球局和球员卡</p><button class="btn btn-p w100" data-a="login">登录 / 注册</button></div>`});   // 一期隐藏「使用数据」入口（anPrivHTML 保留，二期再放出）
+  if(typeof NBQ_ME2_ON!=='undefined'&&NBQ_ME2_ON)return me2WebHTML();
+  const s=stats(ME.id);
+  const pct=s.next?Math.round((s.points-LV[s.lv][0])/(s.next[0]-LV[s.lv][0])*100):100;
+  return `<div class="mehd"><b>资料与装备</b></div><div class="card mycard"><div class="lvline"><div style="display:flex;justify-content:space-between;align-items:center"><b>${JOURNEY[s.lv].e} Lv${s.lv+1} ${LV[s.lv][1]}</b><button class="lvc-info" data-sx="lvinfo">等级说明 ›</button></div>${journeyPath(s)}<p class="jhint">${s.hint}</p></div></div>
+  ${meClubsCardHTML()}
   ${utSectionHTML('web')}
   ${rkSectionHTML('web')}
   ${partnersHTML()}

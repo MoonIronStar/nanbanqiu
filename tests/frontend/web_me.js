@@ -52,5 +52,20 @@ T('账号状态通知落到「我的」',await E(()=>UI.tab==='me'));
 // 没登录：我的也能看到登录入口
 await E(()=>{closeModal();setWho(null);UI.tab='me';render()});await pg.settle(300);
 T('没登录：「我的」里是登录入口',await has('#colL [data-a="login"]'));
+// 重排开关开（ADR 0027 P3）：左名片、中清单（不含手帐）、右侧就地展开；开关关 = 上面那些旧断言
+const c2=await b.newContext({viewport:{width:1360,height:860}});await c2.addInitScript(()=>localStorage.setItem('nbq_ff_me2','1'));
+const p2=await c2.newPage();p2.on('pageerror',x=>errs.push(x.message));await p2.goto('file:///mnt/user-data/outputs/南伴球_Web.html');await p2.settle(800);
+await p2.evaluate(()=>{closeModal();setWho('jason',true);UI.tab='me';render()});await p2.settle(300);
+const st=()=>p2.evaluate(()=>({rows:[...document.querySelectorAll('.me2w-nav [data-me2]')].map(x=>x.dataset.me2),pane:(document.querySelector('.me2w-pane')||{dataset:{}}).dataset.pane,on:[...document.querySelectorAll('.me2w-nav .on')].map(x=>x.dataset.me2).join(),tab:UI.tab,modal:!!document.querySelector('#mbg.show'),x:[...document.querySelectorAll('.me2w>*')].map(e=>Math.round(e.getBoundingClientRect().left))}));
+let v=await st();
+T('开：清单顺序，没有手帐行',v.rows[0]==='venues'&&!v.rows.includes('growth')&&v.rows.includes('buddies')&&v.rows.slice(-2).join()==='album,settings',v.rows);
+T('开：三栏从左到右（名片 / 清单 / 详情），默认展开球场',v.x.length===3&&v.x[0]<v.x[1]&&v.x[1]<v.x[2]&&v.pane==='venues'&&v.on==='venues'&&(await p2.locator('.me2w-pane [data-a="editClubs"]').count())>0,v);
+T('开：旧资料栏不再出现',(await p2.locator('#colL .mycard').count())===0);
+for(const k of v.rows.filter(k=>k!=='album')){await p2.click(`.me2w-nav [data-me2="${k}"]`);await p2.settle(200);const n=await st();
+  T('开：点「'+k+'」右侧就地展开，不跳页不弹窗',n.pane===k&&n.on===k&&n.tab==='me'&&!n.modal&&(await p2.locator('.me2w-pane').innerText()).trim().length>0,n)}
+T('开：设置项在右侧',(await p2.locator('.me2w-pane [data-sx="gender"]').count())===1&&(await p2.locator('.me2w-pane [data-a="logout"]').count())===1);
+await p2.click('.me2w-l .me2-nm');await p2.settle(300);
+T('开：点名片 = 打开完整球员卡',await p2.evaluate(()=>!!document.querySelector('#mbg.show .pc')));
+await c2.close();
 T('没有页面报错',errs.length===0,errs);
 await ctx.close();console.log(bad?'FAIL':'PASS web_me');await b.close()})();

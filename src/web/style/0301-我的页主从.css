@@ -1,0 +1,10 @@
+/* 网页端「我的」页主从（ADR 0027 P3）：只在 NBQ_ME2_ON 开时有 .me2w */
+.is-me .layout:has(.me2w){grid-template-columns:minmax(0,1100px)}
+.is-me .col-l:has(.me2w){position:static;max-height:none;overflow:visible}
+.me2w{display:grid;grid-template-columns:280px 240px minmax(0,1fr);gap:16px;align-items:start}
+.me2w .me2-card{border:1px solid var(--line);box-shadow:var(--sh)}.me2w .me2-g{border:1px solid var(--line);box-shadow:var(--sh)}.me2w .me2-g:last-child{margin-bottom:0}
+.me2w .me2-row{border-width:1px 0 0;border-style:solid;border-color:var(--line);cursor:pointer}.me2w .me2-row:first-child{border-top:0}
+.me2w .me2-row:hover{background:#F6F8F6}.me2w .me2-row.on{background:var(--gs)}.me2w .me2-row.on .me2-ico{background:#fff}.me2w .me2-row.on .ch{color:var(--g)}
+.me2w-pane{min-width:0;max-width:640px;display:flex;flex-direction:column;gap:14px}
+.me2w-pane .m-b{padding:16px}.me2w-empty{padding:20px;font-size:13.5px;color:var(--mut)}
+@media(max-width:980px){.me2w{grid-template-columns:minmax(0,1fr)}}
