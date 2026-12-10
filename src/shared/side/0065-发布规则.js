@@ -18,7 +18,7 @@ const sbTopicPick=(raw,T,cfg,bad)=>{const t=String(raw||'').replace(/^\s*[#＃]+
   if(n<st.name_min||n>st.name_max)return{err:'invalid'};
   if(cfg.generic.some(w=>w.toLowerCase()===lt))return{err:'topic_too_generic'};
   const al=(cfg.alias.find(([w])=>w.toLowerCase()===lt)||[])[1];if(al&&T[al])return{id:al};
-  const same=Object.keys(T).find(id=>T[id].t.trim().toLowerCase()===lt);if(same)return{id:same};
+  const same=Object.keys(T).find(id=>!T[id].moved&&T[id].t.trim().toLowerCase()===lt);if(same)return{id:same};
   if(bad&&bad(t))return{err:'topic_name_not_allowed'};
   return{title:t}};
 const sbTopicResolve=(raw,T)=>sbTopicPick(raw,T,CFG,typeof NICK_BAD==='function'?NICK_BAD:null);

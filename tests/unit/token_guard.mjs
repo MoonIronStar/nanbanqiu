@@ -39,7 +39,7 @@ const hu = k => JSON.stringify({ type: 'user', origin: k ? { kind: k } : undefin
 const rep = R.analyze([hu('human'), u('a1', 100000), u('a1', 100000), hu('task-notification'), u('a2', 200000), hu('human'), u('a3', 160000)].join('\n'));
 T('统计：流式重复按 id 去重；人 / 通知回合分开；收尾提问计数', rep.calls === 3 && rep.human === 2 && rep.notif === 1 && rep.asks === 1 && rep.read === 460000 && rep.notifRead === 200000 && rep.ctxNow === 160001, rep);
 T('摘要 ≤5 行、不含对话内容', R.summary(rep).split('\n').length <= 5 && !/要我现在/.test(R.summary(rep)));
-T('上下文 > 150K 就提醒（哪怕文件不大），并带自动统计', (h => h.length === 1 && /自动统计/.test(h[0][1]))(G.stopNudges({ bytes: 1000, edits: [], ctx: 160000, report: 'r' })) && G.stopNudges({ bytes: 1000, edits: [], ctx: 100000 }).length === 0);
+T('上下文 > 150K 就提醒（哪怕文件不大），并带自动统计', (h => h.length === 1 && /自动统计/.test(h[0][1]))(G.stopNudges({ bytes: 1000, edits: [], ctx: 130000, report: 'r' })) && G.stopNudges({ bytes: 1000, edits: [], ctx: 100000 }).length === 0);
 // 11-17 第二批：大会话拒绝订阅 / 唤醒、整读大文件、收尾提问（协作者用量记录：通知回合空转 0.23–0.42M、「要我…吗」每次一个整段重读回合）
 T('大会话（≥60K）拒绝订阅 PR / send_later / 唤醒；小会话放行；NBQ_NOSUB_K=0 关闭', !!G.wakeBlock('mcp__github__subscribe_pr_activity', 80000) && !!G.wakeBlock('mcp__claude-code-remote__send_later', 60000) && !G.wakeBlock('mcp__github__subscribe_pr_activity', 30000) && !G.wakeBlock('Bash', 200000) && (() => { process.env.NBQ_NOSUB_K = '0'; const r = G.wakeBlock('ScheduleWakeup', 200000); delete process.env.NBQ_NOSUB_K; return r === null })());
 T('大图（>250KB 的 png / jpg / webp）拒绝并指向预览图；小图、pdf 放行（11-22 每日球局海报会话教训）', !!G.bigReadBlock('Read', { file_path: '/a/D01@2x.png' }, 600000) && /-看\.jpg/.test(G.bigReadBlock('Read', { file_path: '/a/x.jpg' }, 300000)) && !G.bigReadBlock('Read', { file_path: '/a/x-看.jpg' }, 60000) && !G.bigReadBlock('Read', { file_path: '/a/x.pdf' }, 900000));
@@ -112,15 +112,27 @@ T('④ 采纳成本：只认带数字的「成本」行，ΣN÷ΣM；待填不�
   T('经验收集：评论翻页取全，多行正文不拆；取数失败是 null 不是空', a.includes('--paginate') && r.length === 2 && r[0] === '甲\n乙' && L.fetchBodies('x', [], () => { throw new Error('403') }) === null, r); }
 T('技能 §十一 点名 lessons_digest.mjs 与「净增 ≤ 0」', /lessons_digest\.mjs/.test(sk) && /净增行数必须 ≤ 0/.test(sk));
 T('每周复盘做法在、入口能找到、台账在', /每周复盘\.md/.test(sk) && /lessons_digest\.mjs/.test(fs.readFileSync(path.join(DIR, '.claude/skills/collaborator-pitfalls/每周复盘.md'), 'utf8')) && fs.existsSync(path.join(DIR, 'docs/历史/复盘/台账.md')));
+// 12-10 硬线（澳网数据会话 108K→181K 仍接新任务，long 只出一次）：≥160K 收尾没有「【新会话起手】」每回合都退回；有了 / 已开新会话 / 已退回过一次（stop_hook_active）/ NBQ_HARD_K=0 / <160K 放行
+{ const hf = path.join(tmp, 'hard.jsonl'); fs.writeFileSync(hf, u('hd1', 170000));
+  const sr = (m, x = {}) => G.stopReason({ transcript_path: hf, session_id: 'hd', last_assistant_message: m, ...x }, { dir: tmp });
+  const a = sr('做完了'), b = sr('做完了');
+  T('硬线：≥160K 收尾没起手段 → 退回，且每回合都出（不是只一次）、带 [nbq:long] 与起手要求', /\[nbq:long\].*170K.*【新会话起手】/s.test(a || '') && /硬线/.test(a) && /\[nbq:long\]/.test(b || ''), a);
+  T('硬线放行：回复含「【新会话起手】」/ 已开新会话 / stop_hook_active', sr('完成。\n【新会话起手】\n现状…') === null && sr('已开新会话，见侧栏') === null && sr('做完了', { stop_hook_active: true }) === null);
+  T('硬线放行：<160K（125K 只走一次性 long）、NBQ_HARD_K=0', G.stopNudges({ bytes: 1, edits: [], ctx: 125000, lastMsg: 'x' }).every(h => !h[2]) && (() => { process.env.NBQ_HARD_K = '0'; const n = G.stopNudges({ bytes: 1, edits: [], ctx: 170000, lastMsg: 'x' }).filter(h => h[2]).length; delete process.env.NBQ_HARD_K; return n === 0 })());
+  const hb = path.join(tmp, 'hard2.jsonl'); fs.writeFileSync(hb, u('hd2', 170000));
+  const pn = G.promptNote({ transcript_path: hb });
+  T('promptNote ≥160K 升级：默认当新任务、先 start_session、本轮必须附【新会话起手】；150–160K 仍是旧提示', /默认.*新任务/.test(pn) && /start_session/.test(pn) && /【新会话起手】/.test(pn) && /^\[nbq:newtask\]/.test(pn) && !/硬线/.test(G.promptNote({ transcript_path: (f => (fs.writeFileSync(f, u('hd3', 155000)), f))(path.join(tmp, 'hard3.jsonl')) })));
+  const hk = run(JSON.stringify({ hook_event_name: 'Stop', transcript_path: hf, session_id: 'hdk', last_assistant_message: '好了' }));
+  T('钩子：Stop 超硬线 → decision block', /"block"/.test(hk.stdout) && /【新会话起手】/.test(hk.stdout), hk.stdout); }
 // 12-08 ①c 大会话来新请求：≥150K 注入「新任务开新会话」提示（只提示不拦），台账按 UserPromptSubmit 注入计 newtask
 T('单回合 cache 读 > 1M 也出 long（带数字），≤1M 不出；NBQ_TURN_M 可调', (h => h.length === 1 && h[0][0] === 'long' && /1\.3M/.test(h[0][1]))(G.stopNudges({ bytes: 1000, edits: [], ctx: 50000, turnRead: 1.3e6 })) && G.stopNudges({ bytes: 1000, edits: [], ctx: 50000, turnRead: 9e5 }).length === 0 && (() => { process.env.NBQ_TURN_M = '2'; const n = G.stopNudges({ bytes: 1000, edits: [], turnRead: 1.3e6 }).length; delete process.env.NBQ_TURN_M; return n === 0 })());
 { const f = path.join(tmp, 'turn-heavy.jsonl'); fs.writeFileSync(f, [JSON.stringify({ type: 'user', userType: 'external', message: { content: '做事' } }), ...Array.from({ length: 10 }, (_, i) => u('h' + i, 110000))].join('\n'));
   const r = G.stopReason({ transcript_path: f, session_id: 'th1' }, { dir: tmp });
   T('端到端：上下文 110K 但本回合 10 次×110K=1.1M → 提示交接', /\[nbq:long\]/.test(r || '') && /1\.1M/.test(r), r); }
 T('long 提醒阈值 120K：125K 出、110K 不出', G.stopNudges({ bytes: 1000, edits: [], ctx: 125000 }).length === 1 && G.stopNudges({ bytes: 1000, edits: [], ctx: 110000 }).length === 0);
-{ const big = path.join(tmp, 'np-big.jsonl'), small = path.join(tmp, 'np-small.jsonl'); fs.writeFileSync(big, u('n1', 160000)); fs.writeFileSync(small, u('n2', 90000));
+{ const big = path.join(tmp, 'np-big.jsonl'), small = path.join(tmp, 'np-small.jsonl'); fs.writeFileSync(big, u('n1', 155000)); fs.writeFileSync(small, u('n2', 90000));
   const nb = G.promptNote({ transcript_path: big }), hk = run(JSON.stringify({ hook_event_name: 'UserPromptSubmit', transcript_path: big, session_id: 'np1' }));
-  T('promptNote：≥150K 出 [nbq:newtask] 且给 start_session 与延续照做；<150K / 无记录 / NBQ_NEWTASK_K=0 不出', /^\[nbq:newtask\] .*160K/.test(nb || '') && /start_session/.test(nb) && /延续/.test(nb) && G.promptNote({ transcript_path: small }) === null && G.promptNote({}) === null && (() => { process.env.NBQ_NEWTASK_K = '0'; const r = G.promptNote({ transcript_path: big }); delete process.env.NBQ_NEWTASK_K; return r === null })(), nb);
+  T('promptNote：≥150K 出 [nbq:newtask] 且给 start_session 与延续照做；<150K / 无记录 / NBQ_NEWTASK_K=0 不出', /^\[nbq:newtask\] .*155K/.test(nb || '') && /start_session/.test(nb) && /延续/.test(nb) && G.promptNote({ transcript_path: small }) === null && G.promptNote({}) === null && (() => { process.env.NBQ_NEWTASK_K = '0'; const r = G.promptNote({ transcript_path: big }); delete process.env.NBQ_NEWTASK_K; return r === null })(), nb);
   T('钩子：UserPromptSubmit 打印提示、退出 0、不出 block', hk.status === 0 && /\[nbq:newtask\]/.test(hk.stdout) && !/"block"/.test(hk.stdout), hk.stdout);
   const att = (ev, t) => J({ type: 'attachment', attachment: { type: 'hook_additional_context', hookEvent: ev, content: [t] } });
   T('台账 newtask：只认 UserPromptSubmit 注入；别的钩子、读到的副本不计', / hits=long:0,edits:0,poll:0,wake:0,bigread:0,ask:0,newtask:1,ghdirect:0 \| /.test(G.ledgerLine([att('UserPromptSubmit', nb), att('SessionStart', nb), tool('Read', nb), tool('Bash', nb)].join('\n'), 'x')), G.ledgerLine([att('UserPromptSubmit', nb)].join('\n'), 'x')); }

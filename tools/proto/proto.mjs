@@ -4,6 +4,7 @@
 //     不给清单：用同系列默认 docs/prototypes/{系列}/场景.mjs（页名 {系列}_v{号}_{版本名}.html；diff 同理）
 //   node tools/proto/proto.mjs diff 场景.mjs 旧.html 新.html [--only=…]           两页同步走同一串状态，逐元素比计算样式与位置；0 处不同为过
 //   node tools/proto/proto.mjs diff 场景.mjs 原型.html https://预览站/… [--only=…] 原型 vs 正式页：只比清单 compare 点名的元素，known 里的算已知项（#1116 第 8 条）
+//   node tools/proto/proto.mjs shoot 出图目录 --proto=原型.html [--w=1280] [--tabs=log,grow,foot] [--empty] [--review] [--detail]   手帐：正式页（本地拼好的 南伴球_Web.html，灌 tests/fixtures/growth_demo_v68.json 的假数据）与原型同状态各截 F_* / P_*.jpg 并拼图；--empty 空数据，--review 年度回顾逐帧（#992 P2e-3 沉淀）
 //   node tools/proto/proto.mjs montage 出图.jpg a.jpg b.jpg …                       一排最多 5 张拼一张（读图前 sips -Z 1100 缩）
 // 浏览器：~/.cache/nbq-tests 里的 playwright + 系统 Chrome（PROTO_CHANNEL= 留空改用自带 Chromium）。退出码：有问题 1。
 import { createRequire } from 'node:module';
@@ -138,8 +139,47 @@ function seriesScenario(page) {
   return f;
 }
 
+// 手帐正式页 vs 原型同状态截图（正式页 file:// 不走接口：开关置 1、灌演示数据、点「手帐」再点页签；PWA 要先关位置弹层、经「我的」→[data-a=szGo]，所以固定用 Web 版）
+async function shoot() {
+  const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..'), out = path.resolve(args[0] || 'shots'), proto = opt.proto;
+  if (!proto) { console.error('要 --proto=原型.html'); process.exit(2) }
+  fs.mkdirSync(out, { recursive: true });
+  const data = ('empty' in opt) ? { logs: [], assess: [], skips: [] } : JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/growth_demo_v68.json'), 'utf8'));
+  const w = +(opt.w || 1280), tabs = (opt.tabs || 'log,grow,foot').split(','), files = [], vp = { width: w, height: w > 900 ? 760 : 844 };
+  const b = await launch(), snap = async (p, n) => { const f = path.join(out, n + '.jpg'); await p.screenshot({ path: f, type: 'jpeg', quality: 72 }); files.push(f) };
+  const f = await (await b.newContext({ viewport: vp })).newPage();
+  await f.addInitScript(() => localStorage.setItem('nbq_ff_growth', '1'));
+  await f.goto(pathToFileURL(path.join(root, '南伴球_Web.html')).href); await W(800);
+  await f.evaluate(d => { ME = USERS.han; GROWTH = { ok: true, ...(d.logs.length ? nbqFromGrowth(d) : d) }; render() }, data);
+  await f.click('text=手帐'); await W(400);
+  const g = await (await b.newContext({ viewport: vp })).newPage();
+  await g.goto(pathToFileURL(path.resolve(proto)).href + (('empty' in opt) ? '#empty' : '')); await W(800);
+  for (const t of tabs) {
+    await f.click(`[data-a=szTab][data-t=${t}]`); await g.click(`#seg [data-tab=${t === 'foot' ? 'trail' : t}]`); await W(450);
+    await snap(g, `P_${t}`); await snap(f, `F_${t}`);
+  }
+  if ('detail' in opt) {   // 详情弹层：第 1 / 第 2 条记录（对应教练课 / 约球）各截一张；正式页是 .sz-sh，原型是 #sheet
+    for (let i = 0; i < 2; i++) {
+      await f.evaluate(i => document.querySelectorAll('[data-a=szOpen]')[i].click(), i); await g.evaluate(i => document.querySelectorAll('.ent')[i].click(), i); await W(700);
+      await snap(g, `P_detail${i + 1}`); await snap(f, `F_detail${i + 1}`);
+      await f.keyboard.press('Escape'); await g.keyboard.press('Escape'); await f.evaluate(() => { const e = document.querySelector('.sz-sh,.sz-ov'); e && e.remove() }); await g.evaluate(() => { const e = document.querySelector('#sheet .x,#sheet [data-close]'); e && e.click() }); await W(500);
+    }
+  }
+  if ('review' in opt) {
+    await f.click('[data-a=szYv]'); await g.click('[data-rv]'); await W(700);
+    const n = await f.$$eval('.sz-yf', e => e.length);
+    for (let i = 0; i < n; i++) {
+      await f.evaluate(i => document.querySelectorAll('.sz-yf')[i].scrollIntoView(), i); await g.evaluate(i => { const e = document.querySelectorAll('#rv .fm')[i]; e && e.scrollIntoView() }, i);
+      await W(1300); await snap(g, `P_rv${i + 1}`); await snap(f, `F_rv${i + 1}`);
+    }
+  }
+  await b.close();
+  await montage(path.join(out, '拼图.jpg'), files);
+}
+
 async function run() {
   if (mode === 'montage') return montage(args[0], args.slice(1));
+  if (mode === 'shoot') return shoot();
   if (['test', 'diff'].includes(mode) && /\.html?$/i.test(args[0] || '')) args.unshift(seriesScenario(args[0]));
   if (!['test', 'diff'].includes(mode) || args.length < (mode === 'diff' ? 3 : 2)) { console.log(fs.readFileSync(new URL(import.meta.url)).toString().split('\n').slice(0, 6).join('\n')); process.exit(2); }
   const sc = (await import(pathToFileURL(path.resolve(args[0])).href)).default;

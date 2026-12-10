@@ -73,8 +73,9 @@ DEV.addEventListener('click',e=>{
     case'sysShare':{const c=api.get(g);if(navigator.share)navigator.share({title:ogTitle(c),text:shareText(c),url:shareURL('https://nanbanqiu.app/g/'+c.share_code,'sys')}).catch(()=>{});else copy(shareText(c),'已复制分享文案');break}
     case'wxShare':wxShare(g);break;
     case'editClubs':openClubs();break;
+    case'mePartners':{const h=ME?partnersHTML():'';openSheet(h||'<div class="rk-off">还没有常一起打的人，多约几场就有了。</div>',true);break}   // 「我的」页重排：球友行（好友开关关时）
     case'rkSlot':case'rkEdit':case'rkBrand':case'rkOther':case'rkSeries':case'rkBack':case'rkSave':case'rkMain':case'rkDel':case'rkDelOk':case'rkNo':rkAct(a);break;   // 我的球拍（0498）
-    case'szGo':case'szBack':case'szYr':case'szMore':case'szNew':case'szOpen':case'szSave':case'szDel':case'szDelOk':case'szPenSave':case'szPenSkip':case'szPenMeta':case'szFirstBye':case'szTab':case'szSkv':case'szSkf':case'szAssess':case'szAsSave':case'szNewFor':case'szRvSave':case'szRvLater':case'szMm':case'szYv':case'szYvX':szAct(a);break;   // 我的网球手帐（0507）
+    case'szGo':case'szBack':case'szYr':case'szMore':case'szNew':case'szOpen':case'szSave':case'szDel':case'szDelOk':case'szPenSave':case'szPenSkip':case'szPenMeta':case'szFirstBye':case'szTab':case'szCv':case'szSkv':case'szSkf':case'szAssess':case'szAsSave':case'szNewFor':case'szRvSave':case'szRvLater':case'szMm':case'szYv':case'szYvX':szAct(a);break;   // 我的网球手帐（0507）
     case'utOpen':case'utMode':case'utEst':case'utSave':utAct(a);break;   // 我的 UTR（0499）
     case'saveClubs':(async()=>{if(NBQ_NET){if(await nbqSetClubs(CL)===null)return}else api.setClubs(CL);closeSheet();toast('已更新我的 Club');render()})();break;
     case'addClub':(async()=>{const ids=[...myClubIds(),a.dataset.v];if(ids.length>CLUB_MAX){toast('最多选 '+CLUB_MAX+' 个 Club，请先在「编辑」里去掉一个');return}if(NBQ_NET){if(await nbqSetClubs(ids)===null)return}else api.setClubs(ids);toast('已加入我的 Club');render()})();break;

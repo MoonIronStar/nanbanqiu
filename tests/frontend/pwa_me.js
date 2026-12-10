@@ -20,5 +20,17 @@ T('设置里点性别能打开原来的弹层',await pg.evaluate(()=>/性别/.te
 await pg.evaluate(()=>{closeSheet();setWho(null);go('me')});await pg.settle(300);
 await pg.evaluate(()=>openSettings());await pg.settle(200);
 T('没登录：打开设置不弹',!(await pg.evaluate(()=>document.querySelector('#sheet').classList.contains('show')&&/退出登录/.test(document.querySelector('#sheet').innerText))));
+// ---- ADR 0027 P1：NBQ_ME2_ON 开 = 一列行清单（旧布局由上面的断言守，开关关逐字不变）----
+{const c2=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});await c2.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','1')}catch(_){}});
+const p2=await c2.newPage();const e2=[];p2.on('pageerror',x=>e2.push(x.message));let nreq=0;
+await p2.goto('file:///mnt/user-data/outputs/南伴球_PWA.html');await p2.settle(800);
+await p2.evaluate(()=>{closeSheet();setWho('jason',true);closeSheet();go('me')});await p2.settle(300);
+const rows=await p2.evaluate(()=>[...document.querySelectorAll('#meBody .me2-row')].map(r=>r.dataset.a||r.dataset.act));
+T('开关开：名片在，旧分区（lvbox / me-acts / 更多）不出',await p2.evaluate(()=>!!document.querySelector('#meBody [data-a="myCard"]')&&!document.querySelector('#meBody .lvbox,#meBody .me-acts,#meBody .sec-t')),rows);
+T('开关开：行顺序 = 球场 → … → 场边 → 设置（手帐 / 球拍随各自开关）',rows[rows.length-2]==='sbAlbum'&&rows[rows.length-1]==='settings'&&rows.includes('editClubs'),rows);
+p2.on('request',()=>nreq++);const n0=nreq;await p2.evaluate(()=>renderMe());T('开关开：渲染「我的」不新增网络请求',nreq===n0);
+await p2.click('#meBody [data-a="settings"]');await p2.settle(300);
+T('开关开：点「设置」行弹出设置',await p2.evaluate(()=>document.querySelector('#sheet').classList.contains('show')&&/退出登录/.test(document.querySelector('#sheet').innerText)));
+T('开关开：没有页面报错',e2.length===0,e2);await c2.close()}
 T('没有页面报错',errs.length===0,errs);
 await ctx.close();console.log(bad?'FAIL':'PASS pwa_me');await b.close()})();
