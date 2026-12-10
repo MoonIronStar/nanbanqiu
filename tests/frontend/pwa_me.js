@@ -41,6 +41,9 @@ T('开关开：通知已开 → 没有细条',await p2.evaluate(()=>!document.qu
 p2.on('request',()=>nreq++);const n0=nreq;await p2.evaluate(()=>renderMe());T('开关开：渲染「我的」不新增网络请求',nreq===n0);
 await p2.click('#meBody [data-a="settings"]');await p2.settle(300);
 T('开关开：点「设置」行弹出设置',await p2.evaluate(()=>document.querySelector('#sheet').classList.contains('show')&&/退出登录/.test(document.querySelector('#sheet').innerText)));
+T('开关开：「注销账号」在设置里，「我的」页底部没有',await p2.evaluate(()=>!!document.querySelector('#sheet .acdel')&&!document.querySelector('#meBody .acdel')));
+await p2.click('#sheet .acdel');await p2.settle(400);
+T('开关开：设置里点「注销账号」打开注销说明',await p2.evaluate(()=>!!document.querySelector('#sheet.show .acsh, .acsh .ac-l')));
 await p2.evaluate(()=>{closeSheet();ME.rackets=[{brand:'Wilson',series:'Blade'}];renderMe()});await p2.settle(300);
 await p2.click('#meBody .me2-row:has-text("球拍")');await p2.settle(400);
 T('开关开：已有球拍时点「球拍」行 → 列出球拍，还能添加下一把',await p2.evaluate(()=>{const s=document.querySelector('#sheet.show');return !!s&&/Blade/.test(s.innerText)&&!!s.querySelector('.rk-add')}));
