@@ -825,3 +825,11 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - 期限与限次：交接出来的登录从交接那一刻起最多 90 天（到期 401 `session_revoked`，重新登录一次）；换码同一 IP 每小时 30 次（429 `rate_limited`）。
 - `GET /api/manifest?h=<码>` → 站点的 manifest，只是 `start_url` 多一个 `h`；不查库，码格式不对 404。
 - 测试：`pg/api_handoff`（安全性质）· `unit/sb_auth`（前台登录模块）· `frontend/handoff`（什么时候要码 / 换码）。真机才能确认的：iPhone 是否把带码的启动网址记进桌面图标。
+
+## 一月看球内容（#1006，ADR 0028，`pg/watch_content` · `pg/admin_watch_content`）
+- `GET /api/watch/content?v=<手上的版本>`（不用登录）→ `{version, published_at, doc}`；版本没变 `{version, same: true}`；还没发布过 `{version: 0}`。
+- 后台（`watch.publish`：超级管理员、运营；只负责部分城市的不能改）。写操作带 `base` = 页面上看到的版本号，别人刚发布过 → 409 `admin_config_stale`。
+  - `GET /admin/api/watch/content` → `{draft:{version, published_at, doc, has_draft, updated_at, updated_by}, problems[], versions[]}`
+  - `POST /admin/api/watch/content/save {doc, base}` → `{draft, problems[]}`：整份存草稿，不完整也能存。
+  - `POST /admin/api/watch/content/publish {note 1–60, base}` → `{version}`；内容校验不过 422 `invalid` + `problems[]`。
+  - `POST /admin/api/watch/content/rollback {version, base, note?}` → `{version}`；旧版过不了现在的校验同样 422。
