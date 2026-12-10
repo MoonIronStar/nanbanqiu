@@ -84,6 +84,17 @@ T('端到端：--failed 只列名单里的（在这一档里的）', got.join() 
 T('端到端：名单里有这一档没有的项时说明', /这一档里没有.*regression\/r4/.test(o.stdout), o.stdout);
 o = run(['--failed', '--changed=HEAD~1', '--list'], env, tmp); got = idsOf(o);
 T('端到端：--failed 和 --changed 一起用 = 并集', got.includes('pg/rls') && got.includes('frontend/side'), got.length);
+// 12-11：CI 假绿——环境检查失败时 run_all 在写名单前就退出，tests.yml 接着跑 --failed 读到空名单、退出 0
+fs.mkdirSync(path.join(tmp, 'tools'), { recursive: true }); for (const f of ['build.mjs', 'migrate_bundle.mjs']) fs.writeFileSync(path.join(tmp, 'tools', f), '');   // 不带 --list 时 run_all 先跑生成脚本
+fs.rmSync(env.NBQ_FAILED_FILE);
+o = run(['--failed'], env, tmp);
+T('端到端：--failed 但名单文件不存在（上次没跑到写名单那一步）→ 退出码 2，不能当通过', o.status === 2, [o.status, o.stdout, o.stderr]);
+for (const bad of ['', '{"ids":', '{}']) {
+  fs.writeFileSync(env.NBQ_FAILED_FILE, bad); o = run(['--failed'], env, tmp);
+  T(`端到端：名单文件内容坏了（${JSON.stringify(bad)}）→ 退出码 2`, o.status === 2, [o.status, o.stdout]);
+}
+fs.writeFileSync(env.NBQ_FAILED_FILE, JSON.stringify({ ids: [] })); o = run(['--failed'], env, tmp);
+T('端到端：名单在、是空的（上次全过）→ 退出码 0', o.status === 0, [o.status, o.stdout, o.stderr]);
 fs.rmSync(tmp, { recursive: true, force: true });
 
 // 回归测试按改动挑（11-04）：11-03 改了邮件规则，r40 / r57 按旧规则断言，只在完整档跑才发现
