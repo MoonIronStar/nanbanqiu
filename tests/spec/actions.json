@@ -127,7 +127,7 @@
   "a:utEst": "local：自评选一档",
   "a:utSave": "write:utr（PUT /api/me/utr）",
   "a:me2NrX": "local：「我的」页通知细条关闭，只写本机 localStorage，7 天内不再出",
-  "a:me2Rk": "nav：网页版「我的」页（重排）球拍行，弹出球拍列表，改球拍走原有 rkSlot",
+  "a:me2Rk": "nav：「我的」页（重排）球拍行，弹出球拍列表，改球拍走原有 rkSlot",
   "a:mePartners": "nav：「我的」页（重排）常一起打行，弹出常一起打名单",
   "a:szGo": "nav：「我的」页进入我的网球手帐",
   "a:szBack": "nav：手帐回到「我的」",
