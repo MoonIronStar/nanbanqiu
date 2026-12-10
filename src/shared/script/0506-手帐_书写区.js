@@ -14,7 +14,7 @@ function szNbTags(n){const c=n.e>=0?n.L[n.e]:{kind:n.k,skill:n.s};
   return `<div class="sz-tg">${GR_NK.map(x=>`<button type="button" data-zk="${x}" class="${c.kind===x?'on':''}"><i class="sz-kd ${x}"></i>${GR_KD[x][0]}</button>`).join('')}</div>`
     +`<div class="sz-tg sz-sk">${GR_SK.map(x=>`<button type="button" data-zs="${x}" class="${(c.skill||'')===x?'on':''}">${GR_SKN[x]}</button>`).join('')}</div>`}
 const szNbLs=n=>n.L.map((x,i)=>szNbLine(x,i,i===n.e)).join('');
-const szNbox=key=>{const n=szNbOf(key);return `<div class="sz-nb" data-nb="${key}"><div class="sz-nls">${szNbLs(n)}</div><textarea data-zci class="sz-ci" rows="2" maxlength="300" enterkeyhint="done" placeholder="${GR_KD[n.k][1]}"></textarea><div class="sz-nbt">${szNbTags(n)}</div></div>`};
+const szNbox=key=>{const n=szNbOf(key);return `<div class="sz-nb" data-nb="${key}"><div class="sz-nls">${szNbLs(n)}</div><textarea data-zci class="sz-ci" rows="2" maxlength="300" enterkeyhint="enter" placeholder="${GR_KD[n.k][1]}"></textarea><div class="sz-nbt">${szNbTags(n)}</div></div>`};
 function szNbDraw(box){const n=szNbOf(box.dataset.nb);box.querySelector('.sz-nls').innerHTML=szNbLs(n);box.querySelector('.sz-nbt').innerHTML=szNbTags(n);box.querySelector('.sz-ci').placeholder=GR_KD[n.k][1];const g=box.closest('.sz-cd,.rc2');g&&g.querySelectorAll('[data-a=szPenSave],[data-z2=save]').forEach(b=>b.classList.toggle('idle',!szNbAll(box).length))}   // 没写字时「记下」是灰的（V68 .fb1.idle），仍可点（点了聚焦输入框）
 // 记下时：已成条的 + 输入框里还没回车的那句
 function szNbAll(box){if(!box)return[];const n=szNbOf(box.dataset.nb),t=box.querySelector('.sz-ci').value.trim();
