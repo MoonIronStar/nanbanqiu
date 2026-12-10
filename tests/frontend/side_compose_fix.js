@@ -14,6 +14,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   const sr = s => pg.locator('#sbHost').locator(s);
   await M.signIn(pg); await pg.click('#tabbar [data-tab="side"]'); await sr('[data-esay]').first().waitFor();
 
+  // 等条件成立；等不到记一条红（不吞超时）
+  const must = async (page, what, fn, ms) => { const ok = await page.until(fn, ms); if (!ok) T('等到：' + what, false) };
   // 1 空首页「发照片」：选图框开着时读到停传开关。开关值没变就不重画；值变了会重画，但选图框不能被换掉
   // 开关读得慢一点，保证回来时选图框已经开着
   await pg.route('**/api/switches', async r => { await new Promise(z => setTimeout(z, 700)); await r.fallback() });
@@ -29,7 +31,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   T('发照片：不同时弹键盘（正文框没有焦点）', await q(`r=>!(r.activeElement&&r.activeElement.matches('[data-ctext]'))`));
   const jpg = Buffer.from(await E(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 400; c.getContext('2d').fillRect(0, 0, 600, 400); return c.toDataURL('image/jpeg', .9).split(',')[1] }), 'base64');
   await chooser.setFiles([{ name: 'a.jpg', mimeType: 'image/jpeg', buffer: jpg }]).catch(e => errs.push('setFiles ' + e.message.split('\n')[0]));
-  await pg.until(() => q(`r=>r.querySelectorAll('.compose .ph1 img').length===1`), 8000); await W(1500);
+  await must(pg, '缩略图', () => q(`r=>r.querySelectorAll('.compose .ph1 img').length===1`), 8000); await W(1500);
   T('选完图：发布页出现一张缩略图', await q(`r=>r.querySelectorAll('.compose .ph1 img').length===1`));
   await sr('[data-cx]').click(); await W(900);
   // 1b 这次开关读回「停传」：选图期间一定重画一次
@@ -51,7 +53,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T('点新建：话题带到发布页', await q(`r=>r.querySelector('.compose .ctop b').textContent==='周末夜场'`));
     await pg.route('**/api/sideline/posts', async r => { if (r.request().method() !== 'POST') return r.fallback(); S.newBody = JSON.parse(r.request().postData());
       await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: M.U('7'), topic_id: 'u_0a1b2c3d', floor: 1, new_topic: true, publish_at: new Date(M.NOW).toISOString() }) }) });
-    await sr('[data-ctext]').fill('今晚灯很亮'); await sr('[data-cgo]').click(); await pg.until(() => S.newBody && q(`r=>!!r.querySelector('.undo.show span')`)); await W(900);
+    await sr('[data-ctext]').fill('今晚灯很亮'); await sr('[data-cgo]').click(); await must(pg, '发布请求和提示条', () => S.newBody && q(`r=>!!r.querySelector('.undo.show span')`)); await W(900);
     T('发布带 topic_title，不带本机临时编号', S.newBody && S.newBody.topic_title === '周末夜场' && !S.newBody.topic_id, S.newBody);
     T('发出后卡片上还是这个话题名（不变成「话题」）', await q(`r=>[...r.querySelectorAll('[data-s="home"] [data-ln]')].some(n=>n.textContent.includes('#周末夜场'))`), await q(`r=>r.querySelector('[data-s="home"]').textContent.slice(0,300)`));
     // 3 「已发布」居中
@@ -66,15 +68,15 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await sr('[data-esay]').first().click(); await W(900); await sr('.compose [data-ctp]').first().click(); await W(900);
     await sr('[data-tq]').fill('雨天约球'); await W(300); await sr('.csh [data-tnew]').click(); await W(900);
     let lost = 0, got = 0; pg.on('requestfailed', r => { if (r.url().includes('/api/sideline/posts')) lost++ }); pg.on('response', r => { if (r.url().includes('/api/sideline/posts') && r.request().method() === 'POST') got++ });
-    await sr('[data-ctext]').fill('第一条'); await sr('[data-cgo]').click(); await pg.until(() => posts.length === 1); await W(600);
+    await sr('[data-ctext]').fill('第一条'); await sr('[data-cgo]').click(); await must(pg, '第一条请求发出', () => posts.length === 1); await W(600);
     // 第二条从底部输入框进：首页这时已有第一条，空首页按钮不在了（以前点它会一直等到第一条超时被中止，根本没造出竞态）
     await sr('.bar .box').click({ timeout: 4000 }); await W(900); await sr('.compose [data-ctp]').first().click({ timeout: 4000 }); await W(900);
     await sr('.csh [data-tp]:has-text("雨天约球")').first().click({ timeout: 4000 }); await W(500);
     await sr('[data-ctext]').fill('第二条');
     // 第二条草稿还开着时放行第一条的响应。假动态流里没有这两条，刷新会把乐观帖冲掉（早晚看机器），所以从这里起让刷新直接失败
-    S.feedDown = true; S.release(); await pg.until(() => got === 1); await W(1500);
+    S.feedDown = true; S.release(); await must(pg, '第一条响应送达', () => got === 1); await W(1500);
     T('竞态：第一条的响应是在第二条草稿开着时送达的', got === 1 && lost === 0 && posts.length === 1, { got, lost, n: posts.length });
-    await sr('[data-cgo]').click(); await pg.until(() => posts.length === 2 && q(`r=>r.querySelector('[data-s="home"]').textContent.includes('第二条')`)); await W(2500);
+    await sr('[data-cgo]').click(); await must(pg, '第二条上首页', () => posts.length === 2 && q(`r=>r.querySelector('[data-s="home"]').textContent.includes('第二条')`)); await W(2500);
     T('竞态：两条都发出去了，第二条带的是服务器话题编号', posts.length === 2 && posts[1].topic_id === 'u_0a1b2c3e' && !posts[1].topic_title, posts);
     T('竞态：第二条帖子也上了首页', await q(`r=>[...r.querySelectorAll('[data-s="home"] [data-ln]')].some(n=>n.textContent.includes('第二条'))`));
   }
@@ -92,7 +94,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     const landed = async () => { S2.feedDown = true; release(); await p2.waitForFunction(id => !!document.querySelector('#sbHost').shadowRoot.querySelector(`[data-s="home"] [data-ln="${id}"]`), first, { timeout: 5000 }) };
     await tap('[data-esay]'); await W2(900); await tap('.compose [data-ctp]'); await W2(900);
     await s2('[data-tq]').fill('雾天约球'); await W2(300); await tap('.csh [data-tnew]'); await W2(900);
-    await s2('[data-ctext]').fill('第一条'); await tap('[data-cgo]'); await p2.until(() => posts.length === 1); await W2(600);
+    await s2('[data-ctext]').fill('第一条'); await tap('[data-cgo]'); await must(p2, '第一条请求发出', () => posts.length === 1); await W2(600);
     await tap('.bar .box'); await W2(900); await tap('.compose [data-ctp]'); await W2(900);
     if (when === 'panel') {
       await landed();
@@ -100,7 +102,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       T('面板时序：响应到达时话题面板开着、第二条还没选话题', await q2(`r=>!!r.querySelector('.csh [data-tp]')&&r.querySelector('.compose .ctop b').textContent!=='雾天约球'`));
       await tap('.csh [data-tp]:has-text("雾天约球")'); await W2(700);
       T('面板时序：点旧行后话题名在发布页上', await q2(`r=>r.querySelector('.compose .ctop b').textContent==='雾天约球'`), er2);
-      await s2('[data-ctext]').fill('第二条'); await tap('[data-cgo]'); await p2.until(() => posts.length === 2); await W2(1500);
+      await s2('[data-ctext]').fill('第二条'); await tap('[data-cgo]'); await must(p2, '第二条请求发出', () => posts.length === 2); await W2(1500);
     } else {
       await tap('.csh [data-tp]:has-text("雾天约球")'); await W2(700);
       await s2('[data-ctext]').fill('第二条');
@@ -108,7 +110,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       await tap('[data-cgo]'); await p2.evaluate(() => { window.__hold = false });
       await landed();
       T('延迟时序：响应到达时第二条的两个延迟回调都还没跑', await p2.evaluate(() => window.__held.length === 2) && posts.length === 1 && await q2(`r=>!r.querySelector('[data-s="home"]').textContent.includes('第二条')`));
-      await p2.evaluate(() => window.__held.forEach(f => { try { f() } catch (e) { setTimeout(() => { throw e }) } })); await p2.until(() => posts.length === 2); await W2(1500);
+      await p2.evaluate(() => window.__held.forEach(f => { try { f() } catch (e) { setTimeout(() => { throw e }) } })); await must(p2, '第二条请求发出', () => posts.length === 2); await W2(1500);
     }
     const n = when === 'panel' ? '面板时序' : '延迟时序';
     T(n + '：第二条发出去了，带服务器话题编号', posts.length === 2 && posts[1].topic_id === sid && !posts[1].topic_title, posts);
