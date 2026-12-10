@@ -1,0 +1,1 @@
+{"seq":77,"id":"watch-content-migration","title":"正式库执行 20261210_watch_content.sql（测试库 12-10 已跑；同意后会话代跑：staging-migrate target=production ref=feature/ao-m1-content，之后 db-parity）","blocks":"看球 #1237 #1238","verify":{"kind":"migration","file":"20261210_watch_content.sql"}}
