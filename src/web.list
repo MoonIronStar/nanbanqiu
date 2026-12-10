@@ -47,6 +47,8 @@ web/style/0280-计数小红点.css
 shared/style/0160-计数小红点.css
 web/style/0290-计数小红点.css
 web/style/0300-我的页.css
+shared/style/0311-我的页重排.css
+web/style/0301-我的页左卡右铺.css
 shared/style/0170-计数小红点.css
 shared/style/0180-球局卡片_v3.css
 web/style/0300-球局卡片_v3.css
@@ -177,6 +179,8 @@ shared/script/0507-手帐.js
 shared/script/0508-手帐_足迹.js
 shared/script/0509-我的页重排_开关.js
 shared/script/0510-我的页行清单.js
+shared/script/0511-我的页行画法.js
+web/script/0221-我的页左卡右铺.js
 web/script/0260-分享球员卡.js
 web/script/0270-事件.js
 web/script/0280-演示.js
