@@ -19,7 +19,7 @@
  *   NBQ_FAILED_FILE  失败名单的位置（默认 tests/reports/failed.json；单元测试用）
  *   NBQ_DIR        被测文件所在目录（默认 tests 的上一级）
  *   NBQ_CACHE      依赖缓存目录（默认 ~/.cache/nbq-tests），数据库测试的 PGlite 装在这里
- *   NBQ_CHROMIUM   Chromium 路径（默认 /opt/pw-browsers/chromium，不存在就用 Playwright 自带的）
+ *   NBQ_CHROMIUM   Chromium 路径（默认 /opt/pw-browsers/chromium，Mac 上没有它就用系统 Chrome，都没有用 Playwright 自带的）
  * 退出码：0 = 全部通过；1 = 有失败；2 = 环境不满足（会说明缺什么、怎么装）
  * 报告：tests/reports/<时间>/summary.md、results.json、logs/<测试>.log
  * ===================================================================== */
@@ -34,6 +34,7 @@ import { selectByChanged, matches, updateFailed, missingFrom, touchedNames, regr
 import { writeStamp, stampable } from './lib/stamp.mjs';
 import { rerunChanged } from './lib/rerun.mjs';
 import { pgReady, splitNoDb } from './lib/nodb.mjs';
+import browser from './lib/browser.js';
 // 11-10（环境假设第二次）：CI 两个工作流都设了 TZ=Australia/Melbourne，本地 / 云端会话却用机器时区（常是 UTC），
 //   同一个测试本地红、CI 绿（real_invite 在 Node 里造的 09:00 变 20:00，被误判成「本来就坏」）。本地也固定成和 CI 一样；NBQ_TZ 可改。
 process.env.TZ = process.env.NBQ_TZ || 'Australia/Melbourne';
@@ -384,6 +385,15 @@ try { NODE_PATH.push(execSync('npm root -g').toString().trim()) } catch (_) { }
 NODE_PATH = NODE_PATH.filter(Boolean).join(path.delimiter);
 const pwOk = (() => { try { execSync(`node -e "require('playwright')"`, { env: { ...process.env, NODE_PATH }, stdio: 'pipe' }); return true } catch (_) { return false } })();
 if (LIST.some(t => !['static', 'schema', 'unit', 'pg'].includes(t.suite))) need(pwOk, '找不到 playwright。安装：npm i -g playwright && npx playwright install chromium');
+// 浏览器起不来 = 环境问题：开跑前真启动一次，别让整批浏览器测试 0 秒假红。挑到的路径传给子进程（不走 preload 的 e2e 也用得上）
+// 只在本机做：CI 里这时退出 2 还没写失败名单，tests.yml 接着跑 --failed 会选出 0 项、退出 0（假绿）。CI 保持原样：浏览器测试逐项红
+if (!process.env.CI && LIST.some(t => !['static', 'schema', 'unit', 'pg'].includes(t.suite))) {
+  const exe = browser.chromiumPath(), found = fs.existsSync(exe);
+  if (found) process.env.NBQ_CHROMIUM = exe;
+  const probe = `require('playwright').chromium.launch(${JSON.stringify(found ? { executablePath: exe } : {})}).then(b => b.close()).catch(e => { console.error(e.message.split('\\n')[0]); process.exit(1) })`;
+  try { execFileSync(process.execPath, ['-e', probe], { env: { ...process.env, NODE_PATH }, stdio: 'pipe', timeout: 60000 }) }
+  catch (e) { need(false, `浏览器启动不了（${String(e.stderr || e.message).trim().split('\n')[0]}）。修法：装 Google Chrome，或 NBQ_CHROMIUM=<浏览器路径>，或 npx playwright install chromium`) }
+}
 if (LIST.some(t => t.suite === 'schema')) {
   try { execSync('python3 -c "import pglast"', { stdio: 'pipe' }) } catch (_) { need(false, '数据库测试需要 python3 和 pglast。安装：pip install pglast') }
   const sd = path.join(CACHE, 'schema');

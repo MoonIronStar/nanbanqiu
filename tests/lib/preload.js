@@ -4,7 +4,7 @@
  *      脚本自己再加的时间偏移会叠加在上面，结果仍然是脚本指定的绝对时间。
  *   2. 固定随机数：页面里的 Math.random 换成带种子的伪随机（NBQ_SEED），每次运行结果一致，快照可比对。
  *   3. 文件位置：脚本里写死的 file:///mnt/user-data/outputs/ 自动改到 NBQ_DIR（被测文件所在目录）。
- *   4. 浏览器：统一用 NBQ_CHROMIUM（默认 /opt/pw-browsers/chromium），没有就用 Playwright 自带的。
+ *   4. 浏览器：统一用 NBQ_CHROMIUM（默认 /opt/pw-browsers/chromium，Mac 上没有它就用系统 Chrome），都没有就用 Playwright 自带的。
  *   5. 时区固定为墨尔本（NBQ_TZ 可改），页面和测试脚本（Node）两侧都是，与跑测试的机器无关、与 CI 一致。
  *   6. 外网请求一律拦掉（CDN、Google 等），避免网络状况影响结果；页面已经为离线做了兜底。
  *   8. 本站 /vendor/ 请求在「返回页面 HTML」的路由里统一拦掉（见 noVendor）。
@@ -23,7 +23,7 @@ process.env.TZ = process.env.NBQ_TZ || 'Australia/Melbourne';
 const NBQ_DIR = path.resolve(process.env.NBQ_DIR || path.join(__dirname, '..', '..'));
 const NBQ_TS = +new Date(process.env.NBQ_TS || '2026-10-14T15:10:00+11:00');
 const NBQ_SEED = (+process.env.NBQ_SEED || 20261014) >>> 0;
-const CHROMIUM = process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium';
+const CHROMIUM = require('./browser.js').chromiumPath();
 if (isNaN(NBQ_TS)) { console.error('NBQ_TS 不是合法时间：' + process.env.NBQ_TS); process.exit(2); }
 
 const ORIG = 'file:///mnt/user-data/outputs/';
