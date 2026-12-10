@@ -84,8 +84,10 @@ const szDayOf=d=>new Date(+cwDayStart(d)+12*36e5).toISOString().slice(0,10);
 // 昵称带进名字框前，分隔符换成空格（不然保存时 szNames 把一个人拆成两个），换完再截 12 字；口径同服务器 api_growth_open（#1271）
 const szOneName=w=>szNames(w).join(' ').replace(/\s+/g,' ').slice(0,12).trim();
 // 内存里我（发起 / 已通过）的球局 → 规则层的形状
+// 记进手帐的场地最多 30 字（服务器上限）：全名放不下用简称，简称也放不下就截（#1260）。只管写入和表单预填（rec），页面显示仍用全名
+const szPlaceName=v=>[v.name,v.short].find(x=>x&&[...x].length<=30)||[...(v.name||'')].slice(0,30).join('').trim();
 function szMyGames(){if(!ME||typeof GAMES==='undefined')return[];return GAMES.map(V).filter(c=>c.isHost||c.mine==='approved').map(c=>({id:c.id,on:szDayOf(c.start),start:c.start,ended:c.past||c.status==='completed',cancelled:c.status==='cancelled',
-  fmt:SZ_FMT[c.game_type]||'single',place:c.v?c.v.name:'',dur:c.duration_min>0?Math.round(c.duration_min/6)/10:null,who:c.appr.filter(p=>p.user_id!==ME.id).map(p=>szOneName((U(p.user_id)||{}).name||'')).filter(Boolean).slice(0,6)}))}
+  fmt:SZ_FMT[c.game_type]||'single',place:c.v?c.v.name:'',rec:c.v?szPlaceName(c.v):'',dur:c.duration_min>0?Math.round(c.duration_min/6)/10:null,who:c.appr.filter(p=>p.user_id!==ME.id).map(p=>szOneName((U(p.user_id)||{}).name||'')).filter(Boolean).slice(0,6)}))}
 const szFirstK=()=>'nbq_sz_first_'+(ME?ME.id:'');
 const szFirstSeen=()=>{try{return!!localStorage.getItem(szFirstK())}catch(_){return false}};
 const szDw=(s,t)=>{const d=-grDaysAgo(s,t);return d===0?'今天':d===1?'明天':d===2?'后天':grMd(s)+' '+grWd(s)};
@@ -120,7 +122,7 @@ async function szPenSave(){const g=SZ.pg,box=document.querySelector('.sz-cd .sz-
   const l=await szPost(szGBody(g,n.L),null);
   if(!l)return;SZ.nb.card=szNbNew();SZ.hl=l.id;if(SZ.yr!=='all'&&!String(l.played_on).startsWith(String(SZ.yr)))SZ.yr='all';szBye('✓ 已记入网球手帐','',1200)}
 // 球局 → 一条带 game_id 的记录（顶部卡与赛后卡片第二步同一写法：日期、形式、球场、球友、时长自动带入）
-const szGBody=(g,L)=>({game_id:g.id,played_on:g.on,kind:'play',fmt:g.fmt,place:g.place||null,partners:[],opponents:g.who,score:null,dur_h:g.dur,notes:L.map(x=>({kind:x.kind,skill:x.skill||null,body:x.body}))});
+const szGBody=(g,L)=>({game_id:g.id,played_on:g.on,kind:'play',fmt:g.fmt,place:g.rec||null,partners:[],opponents:g.who,score:null,dur_h:g.dur,notes:L.map(x=>({kind:x.kind,skill:x.skill||null,body:x.body}))});
 async function szPenSkip(){const g=SZ.pg;if(!g)return;
   if(nbqOn()&&!await nbqWrite('growthSkip',n=>n.post('/api/growth/skip',{game_id:g.id}),{verb:NBQ_PEND_V.save,done:null}))return;
   if(!GROWTH.skips.includes(g.id))GROWTH.skips=GROWTH.skips.concat([g.id]);SZ.nb.card=szNbNew();szBye('好，这场先放着。','',1100)}
@@ -213,7 +215,7 @@ function szForm(t,v,edit){return edit?`${szNotesRows(t,v)}<details class="sz-dt"
 const szLead=t=>t==='play'?'记下这一场。':'记下这节课。';
 function szOpenSheet(log,g){const t=log?log.kind:g?'play':SZ.last;SZ.S={id:log?log.id:null,game_id:log?log.game_id:g?g.id:null,type:t,date:log?log.played_on:g?g.on:szToday(),old:log?log.notes:[],keep:log&&t==='lesson'?log.notes.map(n=>({id:n.id,kind:n.kind,skill:n.skill,body:n.body})):[],dr:{}};
   SZ.nb.sheet=g?szNbNew(szNbAll(document.querySelector('.sz-cd .sz-nb')),szNbOf('card').k):szNbNew(log&&t==='play'?log.notes.map(n=>({id:n.id,kind:n.kind,skill:n.skill,body:n.body})):[]);
-  const v=g?{...szVals('play',null),fmt:g.fmt,place:g.place,partner:'',opp:szNamesIn(g.who),dur:g.dur}:szVals(t,log);
+  const v=g?{...szVals('play',null),fmt:g.fmt,place:g.rec,partner:'',opp:szNamesIn(g.who),dur:g.dur}:szVals(t,log);
   szShow(`<h3 class="sz-st">${esc(grMd(SZ.S.date)+' '+grWd(SZ.S.date))}</h3>${log?`<p class="sz-sub">${esc(grTitle(log))}${grMeta(log)?' · '+esc(grMeta(log)):''}</p>`:`<p class="sz-sub sz-lead" id="szLead">${szLead(t)}</p>`}${log||g?'':`<div class="sz-sc">${[['play','打球'],['lesson','教练课']].map(([k,n])=>`<button type="button" data-zt="${k}" class="${k===t?'on':''}">${n}</button>`).join('')}</div>`}
     <div id="szF" class="sz-info sz-lite">${szForm(t,v,!!log)}</div><div class="sz-act"><button class="btn btn-p" data-a="szSave">记下</button>${log?'<button class="sz-del" data-a="szDel">删除这条</button>':''}</div>`)}
 // 上限与服务器一致（20261208_growth_logs）。超了或认不出：说是哪一项，不截断、不丢、不发请求
