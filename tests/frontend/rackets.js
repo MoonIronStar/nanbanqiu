@@ -68,7 +68,7 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
 
     await pg.goto('https://nanbanqiu.app/'); await pg.settle(600); await login(); await toMe(); await pg.settle(300);
     if (me2) {   // ADR 0027 P2：球拍进「我的」页一行（右值 n/3），旧「我的球拍」大卡整块不再出
-      T(tag('球拍行：右值 1/3（主力一把），旧球拍大卡不出'), await until(async () => await pg.evaluate(() => { const r = document.querySelector('#meBody .me2-row[data-a="rkSlot"]'); return !!r && /1\/3/.test(r.textContent) && !document.querySelector('.rk') })), await pg.evaluate(() => document.querySelector('#meBody .me2-row[data-a="rkSlot"]')?.outerHTML));
+      T(tag('球拍行：右值 1/3（主力一把），旧球拍大卡不出'), await until(async () => await pg.evaluate(() => { const r = document.querySelector('#meBody .me2-row[data-a="me2Rk"]'); return !!r && /1\/3/.test(r.textContent) && !document.querySelector('.rk') })), await pg.evaluate(() => document.querySelector('#meBody .me2-row[data-a="me2Rk"]')?.outerHTML));
       T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close(); continue }
     if (!on) {
       T(tag('不读 /api/me/rackets'), S.rkGets === 0, S.log);

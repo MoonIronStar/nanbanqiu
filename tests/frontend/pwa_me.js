@@ -41,6 +41,11 @@ T('开关开：通知已开 → 没有细条',await p2.evaluate(()=>!document.qu
 p2.on('request',()=>nreq++);const n0=nreq;await p2.evaluate(()=>renderMe());T('开关开：渲染「我的」不新增网络请求',nreq===n0);
 await p2.click('#meBody [data-a="settings"]');await p2.settle(300);
 T('开关开：点「设置」行弹出设置',await p2.evaluate(()=>document.querySelector('#sheet').classList.contains('show')&&/退出登录/.test(document.querySelector('#sheet').innerText)));
+await p2.evaluate(()=>{closeSheet();ME.rackets=[{brand:'Wilson',series:'Blade'}];renderMe()});await p2.settle(300);
+await p2.click('#meBody .me2-row:has-text("球拍")');await p2.settle(400);
+T('开关开：已有球拍时点「球拍」行 → 列出球拍，还能添加下一把',await p2.evaluate(()=>{const s=document.querySelector('#sheet.show');return !!s&&/Blade/.test(s.innerText)&&!!s.querySelector('.rk-add')}));
+await p2.click('#sheet .rk-add');await p2.settle(400);
+T('开关开：点「添加球拍」进选品牌',await p2.evaluate(()=>!!document.querySelector('#sheet.show .rk-pk')));
 T('开关开：没有页面报错',e2.length===0,e2);await c2.close()}
 T('没有页面报错',errs.length===0,errs);
 await ctx.close();console.log(bad?'FAIL':'PASS pwa_me');await b.close()})();
