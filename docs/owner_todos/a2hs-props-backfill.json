@@ -1,0 +1,1 @@
+{"id":"a2hs-props-backfill","title":"（可选、不急）正式库事件字典补三条 props 说明：server/migrations/20261203_a2hs_events.sql 里 3 条 update 是执行后才加的（#1274）；在正式库 SQL Editor 执行那 3 条即可，只影响后台接口 event_defs 的说明文字","blocks":"无"}
