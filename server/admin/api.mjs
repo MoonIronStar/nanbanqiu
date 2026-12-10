@@ -6,6 +6,7 @@
 //     · 每条路由在 ROUTES 里声明所需权限（admin_perms 的动作）：接口层先查，数据库函数再查一次（数据页接入时沿用）
 //     · 只在登记过的域名上提供（ADMIN_HOSTS）：预览站根域名和正式站是同一个生产部署，但只有正式站前面有 Cloudflare Access → 没登记的域名一律 404；没配 = 全部 404
 //     · 登录失败按 IP 限流（含不存在的邮箱）；所有响应 no-store；错误体只有错误码，不带数据库原文；日志只记错误码，不记请求内容
+import { checkContent } from '../watch/content.mjs';
 import { acquire, adminLogin, adminLogout, adminRequest, adminAttemptCheck, adminAttemptNote, COOKIE } from './auth.mjs';
 
 export const ADMIN_BASE = '/admin/api';
@@ -61,6 +62,7 @@ function fail(e, route) {
     const st = ADMIN_STATUS[code], body = { error: code }, extra = {}, det = String(e.detail || '');
     if (st === 429 && /^\d{1,6}$/.test(det)) { body.retry_after = +det; extra['Retry-After'] = det }
     if (code === 'admin_session_expired') extra['Set-Cookie'] = CLEAR_COOKIE;
+    if (e.problems) body.problems = e.problems.slice(0, 50);                                   // 内容校验不过：告诉页面哪里不对
     return send(st, body, extra);
   }
   console.error('admin_api', route, 'unexpected', code || e?.message?.slice(0, 40));
@@ -68,16 +70,19 @@ function fail(e, route) {
 }
 const bad = () => Object.assign(new Error('invalid'), { code: 'invalid' });
 
-async function readJson(req) {
+async function readJson(req, max = MAX_BODY) {
   if (!/^application\/json\b/i.test(req.headers.get('Content-Type') || '')) throw Object.assign(new Error('unsupported'), { http: send(415, { error: 'unsupported_media_type' }) });
   const tooBig = () => Object.assign(new Error('too_large'), { http: send(413, { error: 'too_large' }) });
-  if (+(req.headers.get('Content-Length') || 0) > MAX_BODY) throw tooBig();            // 先看声明的长度，超了不读
+  if (+(req.headers.get('Content-Length') || 0) > max) throw tooBig();            // 先看声明的长度，超了不读
   const t = await req.text();
-  if (new TextEncoder().encode(t).length > MAX_BODY) throw tooBig();                    // 按字节算（中文一个字 3 字节）
+  if (new TextEncoder().encode(t).length > max) throw tooBig();                    // 按字节算（中文一个字 3 字节）
   try { const b = JSON.parse(t || '{}'); if (b && typeof b === 'object' && !Array.isArray(b)) return b } catch (_) { }
   throw Object.assign(new Error('bad_json'), { http: send(400, { error: 'bad_json' }) });
 }
 const strIn = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
+const watchDraft = async db => (await db.query(`select admin_watch_content_draft('ao27') as d`)).rows[0].d;
+// M2 起要把已被帖子 / 关注引用的球员键、场次键传给 checkContent（现在还没有用户数据）
+const watchCheck = doc => { const problems = checkContent(doc); if (problems.length) throw Object.assign(bad(), { problems }) };
 const noOk = v => Number.isInteger(v) && v > 0 && v < 1e9;                                   // 会员编号
 const codeOk = v => typeof v === 'string' && /^[A-Za-z0-9]{3,20}$/.test(v);
 const reasonOk = v => typeof v === 'string' && v.length <= 200;                               // 理由：长度上限在这里，「至少 4 个字」由数据库按权限判断（不需要理由的动作可以空）
@@ -444,6 +449,34 @@ export const ROUTES = {
       return { rows: rows.slice(0, 100), more: rows.length > 100 };
     });
   } },
+  // ---------- 一月看球内容（#1006，ADR 0028）：赛程、球员、大卡是一份 JSON。草稿可以先存不完整的；发布和退回前必须过内容校验 ----------
+  'GET /admin/api/watch/content': { name: 'watch_content', perm: 'watch.publish', run: (req, d, b, route) => authed(req, d, route, async db => {
+    const draft = await watchDraft(db);
+    return { draft, problems: draft.doc ? checkContent(draft.doc) : [], versions: (await db.query(`select * from admin_watch_content_versions('ao27')`)).rows };
+  }) },
+  'POST /admin/api/watch/content/save': { name: 'watch_content_save', perm: 'watch.publish', body: true, maxBody: 400_000, run: (req, d, b, route) => {
+    if (!b.doc || typeof b.doc !== 'object' || Array.isArray(b.doc) || !Number.isInteger(b.base)) return fail(bad(), 'watch_content_save');
+    return authed(req, d, route, async db => {
+      const draft = (await db.query(`select admin_watch_content_save('ao27', $1::jsonb, $2) as d`, [JSON.stringify(b.doc), b.base])).rows[0].d;
+      return { draft, problems: checkContent(draft.doc) };
+    }, b);
+  } },
+  'POST /admin/api/watch/content/publish': { name: 'watch_content_publish', perm: 'watch.publish', body: true, run: (req, d, b, route) => {
+    if (!Number.isInteger(b.base) || !strIn(b.note, 60)) return fail(bad(), 'watch_content_publish');
+    return authed(req, d, route, async db => {
+      const { doc, has_draft } = await watchDraft(db);
+      if (has_draft) watchCheck(doc);
+      return { version: (await db.query(`select admin_watch_content_publish('ao27', $1::jsonb, $2, $3) as v`, [JSON.stringify(doc), b.note, b.base])).rows[0].v };
+    }, b);
+  } },
+  'POST /admin/api/watch/content/rollback': { name: 'watch_content_rollback', perm: 'watch.publish', body: true, run: (req, d, b, route) => {
+    if (!Number.isInteger(b.base) || !noOk(b.version) || (b.note != null && typeof b.note !== 'string')) return fail(bad(), 'watch_content_rollback');
+    return authed(req, d, route, async db => {
+      const old = (await db.query(`select doc from watch_content where event_id = 'ao27' and version = $1`, [b.version])).rows[0];
+      if (old) watchCheck(old.doc);
+      return { version: (await db.query(`select admin_watch_content_rollback('ao27', $1, $2, $3) as v`, [b.version, b.base, b.note ?? null])).rows[0].v };
+    }, b);
+  } },
   // ---------- 场边配置（#27 第 4 步）：草稿 → 发布 / 丢弃 / 退回旧版本 ----------
   // 读：草稿（没有草稿 = 最新版本）+ 最近 20 个版本 + 还没到门槛的「大家发起」话题（可提前放出）。
   // 写：sideline.config（owner、运营；限城市的管理员不能改全站配置——库函数挡）。每个写操作带页面上看到的版本号 base，别人刚发布过 → 409 admin_config_stale
@@ -715,7 +748,7 @@ export async function handleAdmin(request, d) {
       if (request.headers.get('X-NBQ-Admin') !== '1') return send(403, { error: 'csrf' });
       if (request.method !== 'GET' && request.headers.get('Origin') !== url.origin) return send(403, { error: 'csrf' });
     }
-    const body = route.body ? await readJson(request) : {};
+    const body = route.body ? await readJson(request, route.maxBody) : {};
     return await route.run(request, d, body, route);
   } catch (e) {
     if (e.http) return e.http;
