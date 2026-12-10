@@ -47,7 +47,6 @@ document.addEventListener('click',e=>{
     case'commOpen':openCommunity();break;
     case'community':openCommunity();break;
     case'settings':openSettings();break;
-    case'me2Pick':UI.meSel=a.dataset.v;renderLeft();break;   // 「我的」页主从：点中间一行，右侧就地换内容
     case'safety':openSafety();break;
     case'contact':openContact();break;
     case'myCard':$('#umenu').classList.remove('show');need(()=>openCard(ME.id),'登录后查看你的球员卡');break;

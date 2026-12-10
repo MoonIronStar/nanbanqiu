@@ -1,0 +1,12 @@
+/* 网页端「我的」页左卡右铺（ADR 0027 P3）：只在 NBQ_ME2_ON 开时有 .me2w / .me2-set */
+.is-me .layout:has(.me2w){grid-template-columns:minmax(0,968px)}
+.is-me .col-l:has(.me2w){position:static;max-height:none;overflow:visible}
+.me2w{display:grid;grid-template-columns:300px minmax(0,640px);gap:28px;align-items:start}
+.me2w-l{display:flex;flex-direction:column;align-items:center;gap:12px;position:sticky;top:calc(var(--nav) + 18px)}
+.me2w-streak{font-size:14px;color:var(--mut)}.me2w-streak b{font-size:28px;color:var(--g);margin:0 2px}
+.me2w-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.me2w-links{display:flex;gap:20px}.me2w-links button{min-height:44px;border:0;background:none;font:inherit;font-size:13.5px;color:var(--mut);cursor:pointer}.me2w-links button:hover{color:var(--g)}
+.me2w-r{min-width:0;display:flex;flex-direction:column;gap:14px}
+.me2w-inv{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px}.me2w-inv b{font-size:15px}.me2w-inv p{margin:2px 0 0;font-size:13px;color:var(--mut)}.me2w-inv .btn{flex:none}
+.me2-set .set .ico{background:var(--gs)!important;color:var(--g)}
+@media(max-width:980px){.me2w{grid-template-columns:minmax(0,1fr)}.me2w-l{position:static}}
