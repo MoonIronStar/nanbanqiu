@@ -73,8 +73,8 @@ for (const m of side.matchAll(/\bscPost\(\s*'([^']+)'/g)) called.add('POST /admi
 T('后台页面调用的每个接口，ROUTES 里都有', [...called].every(k => AR.includes(k)), [...called].filter(k => !AR.includes(k)));
 const used = k => { const p = k.split(' ')[1], tail = p.replace('/admin/api', ''); return called.has(k) || side.includes(p) || side.includes("'" + tail) || side.includes('`' + tail) };
 const unused = AR.filter(k => !/\/(health|login|logout)$/.test(k) && !used(k));
-// 后端已有、页面还没接（只许删不许加）。例外 #1006：看球内容页是方案 §9 的 PR #9，接口按计划先合；#9 合并时这 4 条必须删（下一条检查会拦）
-const UNUSED_OK = new Set(['GET /admin/api/watch/content', 'POST /admin/api/watch/content/save', 'POST /admin/api/watch/content/publish', 'POST /admin/api/watch/content/rollback']);
+// 后端已有、页面还没接（只许删不许加）
+const UNUSED_OK = new Set([]);
 T('ROUTES 里每条路由都有页面在用（登记过的除外）', unused.every(k => UNUSED_OK.has(k)), unused.filter(k => !UNUSED_OK.has(k)));
 T('UNUSED_OK 里的项目没过期（页面接上后要从名单删掉）', [...UNUSED_OK].every(k => unused.includes(k)), [...UNUSED_OK].filter(k => !unused.includes(k)));
 
