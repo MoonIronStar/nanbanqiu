@@ -194,9 +194,10 @@
 .sz-nli span{min-width:0;overflow-wrap:anywhere}
 .sz-nli small{display:block;margin-top:1px;font-size:12px;color:var(--mut)}
 .sz-nx{flex:none;padding:8px 10px 8px 4px;font-size:12.5px;color:var(--mut);line-height:1.6}
-.sz-nb textarea.sz-ci{display:block;width:100%;font-size:16px;resize:none;background:none;letter-spacing:.02em;color:var(--ink);caret-color:var(--acc);line-height:1.85;padding:8px 0 12px;overflow-y:auto;max-height:260px;border:0}
+.sz-nb textarea.sz-ci{display:block;width:100%;font-size:16px;resize:none;background:none;letter-spacing:.02em;color:var(--ink);caret-color:var(--acc);line-height:1.85;padding:8px 0 12px;overflow-y:auto;max-height:260px;border:0;outline:0}
 .sz-nb textarea.sz-ci::placeholder{color:var(--dim);letter-spacing:.04em}
 .sz-cd .sz-nb textarea.sz-ci{min-height:96px;border-bottom:1px solid var(--line)}
+.sz-cd .sz-nb textarea.sz-ci:focus{border-bottom-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
 .sz-w .sz-nb textarea.sz-ci{min-height:96px}
 .sz-nls:not(:empty)+textarea.sz-ci{min-height:64px!important}
 .sz-nbt .sz-tg{display:flex;flex-wrap:wrap;gap:6px;margin:0}
@@ -253,6 +254,7 @@
 .sheet.tall .sz-sh .sz-act{position:sticky;bottom:0;z-index:2;margin:22px -24px 0;padding:12px 24px calc(18px + var(--hb,0px));background:var(--sheet)}
 .sheet.tall:has(.sz-sh){padding:8px 24px 0}
 .sz-sh .sz-act .btn-p{margin-top:0}
+.device.kb .sheet.tall .sz-sh .sz-act{position:static}   /* 键盘开着时可见区只有三百来像素，吸底的「记下」会盖住正在填的框（#1223） */
 }
 /* ---- 成长页签（P2e，对齐 V68 的 .lab / .radar / .lg / .ln / .skc / .lvb / .sv-* / .flt / .it / .ins / .wr / .hint；类名加 sz- 前缀，值照抄；
  * 对应关系：.radar→.sz-rd，.skc→.sz-skr，.skc .t→.sz-skt，.lw→.sz-lw，.c→.sz-skc，.lvb→.sz-lv，.sv-back→.sz-sb，.sv-h→.sz-svh；取代 0370 里旧的成长页规则）---- */
