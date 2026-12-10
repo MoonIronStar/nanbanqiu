@@ -138,6 +138,7 @@ add('pg', 'pg/api_idem', ['node', path.join(HERE, 'pg/api_idem.mjs')], { pass: [
 add('pg', 'pg/api_handoff', ['node', path.join(HERE, 'pg/api_handoff.mjs')], { pass: [/api_handoff: \d+ 通过, 0 失败/], timeout: 300 });   // 登录交接：Safari → 桌面图标不用再登录（11-14）
 add('pg', 'pg/admin_stats', ['node', path.join(HERE, 'pg/admin_stats.mjs')], { pass: [/admin_stats: \d+ 通过, 0 失败/], timeout: 300 });   // 统计白名单接口 #27 第 4 步
 add('pg', 'pg/admin_sb_config', ['node', path.join(HERE, 'pg/admin_sb_config.mjs')], { pass: [/admin_sb_config: \d+ 通过, 0 失败/], timeout: 300 });   // 场边配置接口 #27 第 4 步
+add('pg', 'pg/watch_content', ['node', path.join(HERE, 'pg/watch_content.mjs')], { pass: [/watch_content: \d+ 通过, 0 失败/], timeout: 300 });   // 看球配置 M1 #1006
 add('pg', 'pg/api_layer', ['node', path.join(HERE, 'pg/api_layer.mjs')], { pass: [/api_layer: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/api_write', ['node', path.join(HERE, 'pg/api_write.mjs')], { pass: [/api_write: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/rackets', ['node', path.join(HERE, 'pg/rackets.mjs')], { pass: [/rackets: \d+ 通过, 0 失败/], timeout: 300 });
