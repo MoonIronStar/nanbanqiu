@@ -313,7 +313,8 @@ if (!QUICK || args.changed) for (const f of fs.readdirSync(path.join(HERE, 'regr
 
 // ---------- --changed / --failed：按改动或上次失败选测试（规则和说明见 tests/lib/select.mjs） ----------
 const FAILED_FILE = process.env.NBQ_FAILED_FILE || path.join(HERE, 'reports', 'failed.json');
-const readFailed = () => { try { return JSON.parse(fs.readFileSync(FAILED_FILE, 'utf8')).ids || [] } catch { return [] } };
+const loadFailed = () => { try { const { ids } = JSON.parse(fs.readFileSync(FAILED_FILE, 'utf8')); return Array.isArray(ids) ? ids : null } catch { return null } };
+const readFailed = () => loadFailed() || [];
 let CHG = null, FAILED = null;
 if (args.changed) {
   const ref = args.changed === true ? '' : String(args.changed);
@@ -333,6 +334,8 @@ if (args.changed) {
     } catch { CHG.reg = [] }
   }
 }
+// 12-11：只给 --failed 时名单必须读得到。环境检查（need）/ 生成文件失败时还没写名单就退出了，当成空名单 = 退出 0，tests.yml 的「重跑失败项」会把红变绿
+if (args.failed && !args.changed && !loadFailed()) { console.error(`--failed：读不到失败名单 ${FAILED_FILE}——上次可能没跑起来（看上面的环境报错）。先不带 --failed 跑一遍`); process.exit(2) }
 if (args.failed) FAILED = readFailed();
 const SEL = !!(CHG || FAILED);
 const picked = t => (CHG && (t.suite === 'regression' ? CHG.reg.includes(t.id) : (CHG.all || matches(t.id, CHG.tokens)))) || (FAILED && FAILED.includes(t.id));
