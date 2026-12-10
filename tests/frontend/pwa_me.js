@@ -30,6 +30,8 @@ T('开关开：名片在，旧分区（lvbox / me-acts / 更多）不出',await 
 T('开关开：行顺序 = 球场 → … → 场边 → 设置（手帐 / 球拍随各自开关）',rows[rows.length-2]==='sbAlbum'&&rows[rows.length-1]==='settings'&&rows.includes('editClubs'),rows);
 const card=await p2.evaluate(()=>{const c=document.querySelector('#meBody .me2-card');if(!c)return null;const r=c.getBoundingClientRect();return{h:Math.round(r.height),pc:!!document.querySelector('#meBody .pc'),t:c.innerText.replace(/\s+/g,' ')}});
 T('开关开：名片压缩到约 104px（≤ 120），不再是整张球员卡，带场次 / 好评 / 连续周',!!card&&card.h<=120&&!card.pc&&/场次/.test(card.t)&&/好评/.test(card.t)&&/连续周/.test(card.t),card);
+const avs=await p2.evaluate(()=>{const a=document.querySelector('#meBody .me2-av');return{paper:ME.color===PAPER,w:Math.round(a.getBoundingClientRect().width),bg:getComputedStyle(a).backgroundImage}});
+T('开关开：米白印的名片头像垫深色卡面（白卡上看得清，同全站小头像）',avs.paper&&avs.w===56&&/radial-gradient/.test(avs.bg),avs);
 T('开关开：点名片 = 完整球员卡',await p2.evaluate(()=>{document.querySelector('#meBody .me2-card').click();return new Promise(r=>setTimeout(()=>{const ok=!!document.querySelector('#sheet.show .pc,#mbg.show .pc');try{closeSheet()}catch(_){}r(ok)},400))}));
 await p2.evaluate(()=>{localStorage.removeItem('nbq_me2_nr_x');PUSH.enabled=false;renderMe()});
 T('开关开：通知没开 → 名片上方一条细条',await p2.evaluate(()=>{const s=document.querySelector('#meBody .me2-strip');const c=document.querySelector('#meBody .me2-card');return !!s&&!!c&&!!(s.compareDocumentPosition(c)&Node.DOCUMENT_POSITION_FOLLOWING)&&s.getBoundingClientRect().height<=56}));
@@ -51,6 +53,10 @@ const bdN=await p2.evaluate(()=>document.querySelector('#meBody .me2-row[data-ac
 await p2.click('#meBody .me2-row[data-act="bdList"]');await p2.settle(400);
 const bdL=await p2.evaluate(()=>({h:document.querySelector('#sheet .bd-h small')?.textContent,rows:document.querySelectorAll('#sheet .bd-row').length}));
 T('开关开：球友行的数字 = 名单人数（含一起打过的人，不只扫码球友）',bdL.rows>0&&bdN===String(bdL.rows)&&bdL.h===bdL.rows+' 位',{bdN,bdL});
+await p2.evaluate(()=>{try{closeSheet()}catch(_){}go('me');BUDDY={ok:true,list:[],incoming:[],outgoing:[]};window.__bd=bdAll;bdAll=()=>[];bdListOpen()});await p2.settle(400);
+const be=await p2.evaluate(()=>document.querySelector('#sheet .bd-h small')?.textContent);
+T('开关开：还没球友时名单说明这里会放什么，不只写「0 位」',be==='一起打过球、当面扫过码的人，会出现在这里',be);
+await p2.evaluate(()=>{bdAll=window.__bd;closeSheet()});await p2.settle(300);
 T('开关开：没有页面报错',e2.length===0,e2);await c2.close()}
 T('没有页面报错',errs.length===0,errs);
 await ctx.close();console.log(bad?'FAIL':'PASS pwa_me');await b.close()})();
