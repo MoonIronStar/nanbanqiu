@@ -7,12 +7,6 @@ function playerCard(uid){const u=U(uid),s=stats(uid),home=(u.home_club_ids||[])[
       <div><b class="num">${s.streak}</b><span>连续周</span></div><div><b class="num">${s.clubs}</b><span>CLUB</span></div><div><b class="num">${s.played?Math.round(s.att*100)+'%':'—'}</b><span>赴约率</span></div></div>
     <div class="pc-foot"><span class="pc-no">NO. ${fmtNo(u.no)}</span><span class="bdg">${top.map(b=>`<i title="${b.name}">${b.mini}</i>`).join('')}</span></div><div class="pc-qrw"><div class="t"><b>扫码约我打球</b></div><div class="pc-qr"></div></div></div>`}
 // 「我的」页一列渲染（ADR 0027 P1，NBQ_ME2_ON 开）：行清单全来自 meRowsModel，这里只画；名片压缩留给 P2
-const ME2_IC={growth:'i-cal',venues:'i-court',buddies:'i-user',partners:'i-user',album:'i-side',settings:'i-gear'};
-function me2Input(){const t=typeof szToday==='function'&&typeof GROWTH!=='undefined'?szToday():'',ready=typeof szReady==='function'&&szReady(),ls=ready?GROWTH.logs||[]:[];
-  const pend=ready&&typeof grPending==='function'&&grPending(szMyGames(),ls,GROWTH.skips,t)?1:0;
-  return{f:{growth:typeof NBQ_GROWTH_ON!=='undefined'&&NBQ_GROWTH_ON,rackets:typeof NBQ_RACKETS_ON!=='undefined'&&NBQ_RACKETS_ON,utr:typeof NBQ_UTR_ON!=='undefined'&&NBQ_UTR_ON,buddies:!!BUDDY.ok},
-    g:{loaded:ready,pending:pend,year:ls.filter(l=>String(l.played_on||'').slice(0,4)===t.slice(0,4)).length,any:ls.length>0},
-    venues:myClubIds().length,rackets:typeof rkList==='function'?(rkList()||{length:null}).length:null,buddies:{n:BUDDY.list.length,pending:bdIn().length}}}
 // 名片压缩（ADR 0027 §3，P2）：头像 · 名字 · Lv · NO. · UTR 大字 · 场次/好评/连续周；点名片 = 完整球员卡，点 UTR = utOpen（UTR 开关关则不可点）
 function me2Card(){const u=ME,s=stats(u.id),utr=typeof NBQ_UTR_ON!=='undefined'&&NBQ_UTR_ON;if(utr&&typeof utLoad==='function')utLoad();
   const av=stampSVG(x=>avContent(u,x),u.color,56,String(u.id)+(u.animal||'')+u.color+(u.seal_roll||0),u.avatar_kind==='animal'?sealOf(u):'bw-rd',String(u.id)+(u.animal||''));
@@ -22,9 +16,8 @@ function me2Card(){const u=ME,s=stats(u.id),utr=typeof NBQ_UTR_ON!=='undefined'&
 const ME2_NR_KEY='nbq_me2_nr_x',ME2_NR_DAYS=7;
 function me2NrHidden(){try{const t=+localStorage.getItem(ME2_NR_KEY);return !!t&&Date.now()-t<ME2_NR_DAYS*864e5}catch(_){return false}}
 function me2Strip(){return PUSH.enabled||ENV==='wechat'||me2NrHidden()?'':`<div class="me2-strip"><button class="me2-sb" data-a="nrSet"><svg><use href="#i-bell"/></svg><span>打开通知，不错过球友消息</span></button><button class="me2-x" data-a="me2NrX" aria-label="关闭，7 天后再提醒"><svg><use href="#i-plus"/></svg></button></div>`}
-function me2HTML(){const m=meRowsModel('pwa',me2Input()),row=r=>{const at=r.act?`data-act="${r.act}"`:`data-a="${r.a==='partners'?'mePartners':r.a}"`,ico=r.id==='rackets'?RK_ICO:`<svg><use href="#${ME2_IC[r.id]||'i-gear'}"/></svg>`;
-    return `<button class="me2-row${r.hi?' hi':''}" ${at}><span class="me2-ico">${ico}</span><span class="me2-v"><b>${r.t}</b>${r.sub?`<small>${esc(r.sub)}</small>`:''}</span>${r.dot?'<i class="me2-dot" aria-label="有待确认"></i>':''}${r.val?`<span class="me2-val">${esc(r.val)}</span>`:''}<svg class="ch"><use href="#i-ch"/></svg></button>`};
-  return `${me2Strip()}${me2Card()}<div class="me2">${m.groups.map(g=>`<div class="me2-g">${g.map(row).join('')}</div>`).join('')}</div>`}
+function me2HTML(){const m=meRowsModel('pwa',me2Input());
+  return `${me2Strip()}${me2Card()}<div class="me2">${m.groups.map(g=>`<div class="me2-g">${g.map(me2RowHTML).join('')}</div>`).join('')}</div>`}
 function renderMe(){
   if(!ME){$('#meBody').innerHTML=authView({out:()=>loginCTA('登录南伴球','i-user')+commHTML()});return}
   if(typeof NBQ_ME2_ON!=='undefined'&&NBQ_ME2_ON){$('#meBody').innerHTML=me2HTML();return}
