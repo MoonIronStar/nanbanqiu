@@ -92,6 +92,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
     await pg.goto('https://nanbanqiu.test/'); await pg.settle(500); await pg.evaluate(() => { try { LOC.asked = true; openLocSheet = function () { } } catch (_) { } });
+    await pg.evaluate(() => { setWho(Object.keys(USERS)[0], true); setEnv('pwa'); PUSH.enabled = false; Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'default' }) }); await pg.settle(400);   // 要真的走到「被挡住」那一支，不能因为没登录就提前返回
     await pg.evaluate(() => { localStorage.removeItem('nbq_push_ask'); localStorage.removeItem('nbq_push_asked'); openSheet('<div id="other">别的弹层</div>') }); await pg.settle(400);
     const nr = await pg.evaluate(() => { const caps = []; const st = window.setTimeout; window.setTimeout = function (f, ms) { caps.push(ms); return st.apply(this, arguments) }; PN_RT = 0; PN_RT_T = null; pnAfterLogin(); pnRetry(); window.setTimeout = st; return { asked: localStorage.getItem('nbq_push_asked'), timer: caps.includes(15000), rt: PN_RT, t: !!PN_RT_T, on: NBQ_PN_NORETRY_ON } });
     T('N3 开：被别的弹层挡住 = 放弃当次（不挂重试、不算问过）', nr.on === true && nr.asked === null && !nr.timer && !nr.t && nr.rt === 0, nr);
