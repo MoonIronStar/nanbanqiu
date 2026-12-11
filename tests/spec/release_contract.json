@@ -17,8 +17,8 @@
   "NBQ_SB_FILLS_ON": false,
   "NBQ_SB_TONES_ON": false,
   "NBQ_PRIVWX_ON": false,
-  "NBQ_GROWTH_ON": false,
-  "NBQ_GRWRITE_ON": false,
+  "NBQ_GROWTH_ON": true,
+  "NBQ_GRWRITE_ON": true,
   "NBQ_ME2_ON": true,
   "NBQ_LOGINSAFE_ON": true
  },

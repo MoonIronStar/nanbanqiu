@@ -1,12 +1,12 @@
 /* ===== 我的网球手帐：页面（#992 P1b-2，ADR 0025 D2 / D5 / D7）=====
- * 开关 NBQ_GROWTH_ON：正式站默认关；测试环境（分支预览，连测试库）开；任何设备可用 localStorage nbq_ff_growth=1 单独打开；后台可远程熄灭 off_growth。
+ * 开关 NBQ_GROWTH_ON：默认开（对外开放）；任何设备可用 localStorage nbq_ff_growth=0 单独关掉；后台可远程熄灭 off_growth。
  *   关着：不显示入口、不读接口。
  * 数据 GROWTH 只认服务器：读 nbqLoadAll → nbqApply → nbqGrowthIn（读不到保留之前的同一个人的；ok=false 期间不许写）；
  *   写 nbqWrite(POST /api/growth、DELETE /api/growth/:id) 成功后整体重读（nbqRefresh），页面以读回为准。演示模式（NBQ_NET 空）只改内存。
  * 入口：PWA「我的」页一行 → 页面画在 #meBody（「‹ 我的」返回）；网页 = 顶栏「手帐」标签，画在 #szScr。
  * 本批：封面（问候 + 年份 + 大数字）、记录列表（按月，默认 3 个月 + 更早的 N 场）、写一条（打球 / 教练课 + 书写区）、记录详情（改 / 删）。
  *   P1b-2b：顶部卡（打完没写 / 还没记过，一次一张，点完卡里回一句再收起）。P1c：页签「记录 / 成长」，成长 = 蛛网图 + 自评、六项笔记、单项页；回访卡。P1d：足迹页签与年度回顾（0508）。 */
-const NBQ_GROWTH_ON=nbqFF('NBQ_GROWTH_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_growth')==='1'}catch(_){return false}})());
+const NBQ_GROWTH_ON=nbqFF('NBQ_GROWTH_ON',(()=>{try{return localStorage.getItem('nbq_ff_growth')!=='0'}catch(_){return true}})());
 let GROWTH={ok:false,logs:[],assess:[],skips:[]};
 const GR_FMTN={single:'单打',double:'双打',solo:'自己练'},GR_LKN={private:'私教',group:'小组'};
 const grStr=(v,n)=>typeof v==='string'?v.slice(0,n):'';

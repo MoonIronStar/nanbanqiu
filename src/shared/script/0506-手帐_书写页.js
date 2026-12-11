@@ -1,8 +1,8 @@
 /* ===== 手帐：整屏书写页（#1223 方向 A，ADR 0025 D7 修订）=====
- * 开关 NBQ_GRWRITE_ON：正式站默认关，分支预览开；localStorage nbq_ff_grwrite=1/0 单机开关；后台 off_grwrite 远程熄灭。只在手机窄屏外壳上生效。
+ * 开关 NBQ_GRWRITE_ON：默认开；localStorage nbq_ff_grwrite=1/0 单机开关；后台 off_grwrite 远程熄灭。只在手机窄屏外壳上生效。
  * 开着时：卡片 / 弹层 / 赛后第二步里的笔记框只读，点一下进整屏页（记下、输入框、标签都在键盘上面）。
  * 不另起一套状态：页里画的就是同一个 szNbox(key)，成条 / 打标签 / 组字回车沿用书写区；没写完的字放 SZ.nb[key].t，关页时放回原框。 */
-const NBQ_GRWRITE_ON=nbqFF('NBQ_GRWRITE_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_grwrite');if(v)return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'})());
+const NBQ_GRWRITE_ON=nbqFF('NBQ_GRWRITE_ON',(()=>{try{return localStorage.getItem('nbq_ff_grwrite')!=='0'}catch(_){return true}})());
 const szWrOn=()=>NBQ_GRWRITE_ON&&typeof document!=='undefined'&&!!document.querySelector('.device')&&matchMedia('(max-width:560px)').matches;
 let SZW=null;
 const szWrSrc=key=>[...document.querySelectorAll(`.sz-nb[data-nb="${key}"]`)].find(b=>!b.closest('.sz-wp'));
