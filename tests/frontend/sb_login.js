@@ -107,12 +107,16 @@ const SB = 'https://abc.supabase.co';
       const c2 = await b.newContext({ viewport: { width: 390, height: 844 } }), S2 = 'https://lock.supabase.co', srv = { cur: 'RT0', prev: null, at: 0, n: 0, revoked: false, calls: 0 };
       await c2.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) }));
       await c2.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await c2.route('https://basemaps.cartocdn.com/**', r => r.abort());
-      await c2.route(S2 + '/**', async r => { const page = r.request().frame().page(); if (page.__slow) await new Promise(k => setTimeout(k, 2500));
+      // 开关关这条要的时序是「两个标签都拿旧令牌发出请求，B 的比 A 晚处理超过宽限」。只靠 B 慢 2.5 秒不够：机器忙时某个标签晚开始（#1287）——
+      //   B 晚了会读到 A 已换好的令牌、A 晚了两次请求挨进宽限，都不撤销。所以 A 等 B 发出来才处理，B 从 A 处理完起再晚 2.5 秒
+      let bSent, aDone; const gotB = new Promise(k => { bSent = k }), didA = new Promise(k => { aDone = k });
+      await c2.route(S2 + '/**', async r => { const page = r.request().frame().page(); if (page.__slow) { bSent(); if (!on) await didA; await new Promise(k => setTimeout(k, 2500)) } else if (!on) await gotB;
         srv.calls++; const rt = JSON.parse(r.request().postData()).refresh_token; let x;
         if (srv.revoked) x = { s: 400, d: { error_code: 'refresh_token_not_found' } };
         else if (rt === srv.cur) { srv.prev = rt; srv.at = Date.now(); srv.cur = 'RT' + (++srv.n); x = { s: 200, d: { access_token: 'AT' + srv.n, refresh_token: srv.cur, expires_in: 3600, user: { id: 'u-lock' } } } }
         else if (rt === srv.prev && Date.now() - srv.at <= 1500) x = { s: 200, d: { access_token: 'AT' + srv.n, refresh_token: srv.cur, expires_in: 3600, user: { id: 'u-lock' } } };
         else { srv.revoked = true; x = { s: 400, d: { error_code: 'refresh_token_already_used' } } }
+        if (!page.__slow) aDone();
         r.fulfill({ status: x.s, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(x.d) }) });
       const pa = await c2.newPage(), pb = await c2.newPage(), e2 = []; pa.on('pageerror', e => e2.push(e.message)); pb.on('pageerror', e => e2.push(e.message));
       await pa.goto('https://nanbanqiu.test/'); await pa.evaluate(flag => { localStorage.setItem('nbq_ff_loginsafe', flag ? '1' : '0'); localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT0', refresh_token: 'RT0', expires_at: Math.floor(Date.now() / 1000) + 20, uid: 'u-lock', phone: '61412345678' })) }, on);   // 过期时间用页面自己的时钟（测试预加载把页面时间固定了）
