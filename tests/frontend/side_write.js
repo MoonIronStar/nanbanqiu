@@ -1,23 +1,34 @@
 // 第八批 F1b：手机端场边的发布与互动。没登录在第一次互动时登录（登录后接着做、草稿还在）；
 // 发布 / 回复 / 网球看账号状态（暂停、封禁不行，待核实、受限可以）；不感兴趣、屏蔽、举报只要登录；
 // 按接口文档 §14 的错误码给提示（链接、频率、回复已关闭、重复举报）；话题名：太宽的词、相似词（配置）、同名并入、不允许的名字。
-const { chromium } = require('playwright'); const { fillProfile } = require('../lib/np_profile.js'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js');
+// #369 D2c-2e：真实模式（nanbanqiu.app + 假接口 side_net_mock，夹具转成 feed 形状）；登录走真实登录流程（假 Supabase），退出 = sbaLogout，账号状态改 ME.status。
+const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js'); const M = require('../lib/side_net_mock.js'); const path = require('path');
+const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 400))) };
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); await ctx.addInitScript(() => { window.AN_LOG = [] });
-  await ctx.addInitScript(SB_FIXTURE_JS); const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-  await pg.goto('file:///mnt/user-data/outputs/南伴球_PWA.html'); await pg.settle(800);
-  await pg.evaluate(() => { LOC.asked = true; closeSheet(); setWho(null, true) }); await pg.settle(300);
+  const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+  const data = M.fixtureToApi(SB_FIXTURE_JS);
+  // 真实模式下夹具照片不画成照片卡片（没有图地址）：放一条别人发的真照片帖在最前面，给「双击照片卡片」用
+  data.posts.unshift({ id: M.U('6'), user_id: M.U('b'), city: 'melb', body: '', topic_id: null, floor: 0, venue_id: null, photo_count: 1, tone: '', replies_open: true, replies: 0, balls: 0, my_ball: false, mine: false, publish_at: new Date(M.NOW - 60e3).toISOString(), photos: [{ idx: 0, w: 1200, h: 1600, state: 'ok', t: '/api/sideline/photo/u9/a-t?x=1', url: '/api/sideline/photo/u9/a-f?x=1', b: '' }] });
+  const { S: MS } = await M.install(pg, { DIR, data });
+  await pg.goto('https://nanbanqiu.app/'); await pg.settle(800);
+  await pg.evaluate(() => { LOC.asked = true; closeSheet() }); await pg.settle(300);
   const W = ms => pg.settle(ms), E = (f, a) => pg.evaluate(f, a);   // E2：W = 页面安静了就继续，最多等原来那么久
   const sr = s => pg.locator('#sbHost').locator(s);   // playwright 的 locator 能穿过 Shadow DOM
   const sheet = () => E(() => { const s = document.querySelector('#sheet'); return s && s.classList.contains('show') ? s.textContent : '' });
   const toast = () => E(() => { const t = document.querySelector('#sbHost').shadowRoot.querySelector('.toast'); return t.classList.contains('show') ? t.textContent : '' });
   const ev = n => E(n => AN_LOG.filter(e => e.ev === n).map(e => e.props), n);
-  const login = async (ph, name) => { await pg.fill('#ph', ph); await pg.locator('[data-a="sendCode"]').first().click(); await W(500); await pg.fill('#otp', '123456'); await W(400);
-    await fillProfile(pg, name); await W(1000) };
-  await pg.click('#tabbar [data-tab="side"]'); await W(300);
-  await E(() => { SBV.every = 1e9 }); await pg.waitForFunction(() => SBV.qi >= 1, null, { timeout: 4000, polling: 50 }).catch(e => { throw new Error('等第一条自动新动态超时（R003）' + '：' + e.message) }); await W(300);   // 等第一条自动新动态冒出来（原来固定等 2.5 秒）   // 演示的自动新动态只冒第一条，之后不再冒，免得干扰数数
+  // 登录：登录弹层已经开着（场边的写操作拉起来的），走真实登录流程（假 Supabase 放行，/api/me 已注册 → 直接是 Sam）
+  const login = async () => { await pg.fill('#ph', '0412 345 678'); await pg.locator('[data-a="sendCode"]').first().click();
+    if (!await pg.until(() => E(() => !!document.querySelector('#otp')?.oninput), 20000)) throw new Error('登录失败：验码框没出现或没绑上输入事件');
+    await pg.fill('#otp', '123456'); await pg.waitForFunction(() => ME && ME.name === 'Sam', null, { timeout: 20000 }); await W(600); await E(() => { LOC.asked = true }) };
+  const logout = async () => { await E(() => { sbaLogout(); ME = null; render() }); await W(300) };
+  const relogin = async () => { await E(() => openAuth(null)); await W(300); await login(); await E(() => closeSheet()); await W(300) };
+  await pg.click('#tabbar [data-tab="side"]');
+  await pg.waitForFunction(() => { const r = document.querySelector('#sbHost')?.shadowRoot; return r && r.querySelectorAll('[data-s="home"] .ln').length > 5 && r.querySelector('[data-s="home"] .ln.pc') }, null, { timeout: 15000, polling: 50 });
+  await W(300);
 
   // ---- 没登录：第一次互动时登录，登录后接着做 ----
   // 信息流里的照片卡片双击点网球，同样要先登录（原来这条路径漏了登录检查）
@@ -32,27 +43,27 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   T('没登录点网球 → 先登录（说明「点网球前…」）', /点网球前/.test(await sheet()), await sheet());
   T('没登录点网球：网球还没点上', await E(id => !!SBV.L.find(x => String(x.id) === id).my, bid) === on0);
   T('登录入口记 login_open trigger = sideline', (await ev('login_open')).slice(-1)[0]?.trigger === 'sideline', await ev('login_open'));
-  await login('0412 345 678', 'Tess');
+  await login();
   T('登录后接着把网球点上', await E(id => !!SBV.L.find(x => String(x.id) === id).my, bid) === !on0);
-  T('login_success trigger = sideline', (await ev('login_success')).slice(-1)[0]?.trigger === 'sideline', await ev('login_success'));
+  T('真实登录验证成功：记 login_verify ok', (await ev('login_verify')).slice(-1)[0]?.ok === true, await ev('login_verify'));   // 真实模式老用户登录不走 api.login，没有 login_success（演示模式才有）
 
-  await E(() => { setWho(null, true) }); await W(200);
+  await logout();
   const n0 = await E(() => SBV.L.filter(x => x.mine).length);
   await sr('[data-in]').fill('今天风好大'); await W(100); await sr('[data-send]').click(); await W(450);
   T('没登录发布 → 先登录（说明「发布前…」），草稿还在', /发布前/.test(await sheet()) && await sr('[data-in]').inputValue() === '今天风好大', await sheet());
-  await login('0413 111 222', 'Ivy');
+  await login();
   T('登录后接着发出去（刚写的那条）', await E(() => SBV.L.filter(x => x.mine).length) === n0 + 1 && await E(() => SBV.L.some(x => x.mine && x.x === '今天风好大')) && await sr('[data-in]').inputValue() === '');
 
-  await E(() => { setWho(null, true) }); await W(200);
+  await logout();
   const other = await E(() => String(SBV.L.find(x => !x.mine && !x.closed && !(SBV.pend || []).includes(x)).id));
   await E(id => { const r = document.querySelector('#sbHost').shadowRoot.querySelector(`[data-ln="${id}"]`); r ? r.click() : 0 }, other); await W(500);
   if (!(await E(() => SBV.open))) await E(id => { SBV.open = id }, other);
   await sr('.sheet [data-menu]').click(); await W(300); await sr('[data-act="report"]').click(); await W(400);
   T('没登录举报 → 先登录（说明「举报前…」）', /举报前/.test(await sheet()), await sheet());
-  await E(() => closeSheet()); await W(300); await E(() => { setWho('jason', true) }); await W(200);
+  await E(() => closeSheet()); await W(300); await relogin();
 
   // ---- 账号状态 ----
-  const st = async (s, open) => E(([s, open]) => { const u = USERS.jason; u.status = s; u.status_until = s === 'suspended' ? Date.now() + 7 * 864e5 : null; u.status_reason = s === 'suspended' ? '多次爽约' : null; AN_LOG.length = 0; if (open) SBV.open = open }, [s, open]);
+  const st = async (s, open) => E(([s, open]) => { const u = ME; u.status = s; u.status_until = s === 'suspended' ? Date.now() + 7 * 864e5 : null; u.status_reason = s === 'suspended' ? '多次爽约' : null; AN_LOG.length = 0; if (open) SBV.open = open }, [s, open]);
   await E(() => { document.querySelector('#sbHost').shadowRoot.querySelector('[data-shut]')?.click() }); await W(200);
   await st('suspended');
   const b2 = sr('[data-s="home"] [data-ball]').nth(1), b2id = await b2.getAttribute('data-ball'), m2 = await E(id => !!SBV.L.find(x => String(x.id) === id).my, b2id);
