@@ -17,14 +17,14 @@ const grNames=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'&&x):[];
 function nbqFromGrowth(d){if(!d||!Array.isArray(d.logs))return null;
   const note=n=>({id:n.id,kind:nbqEnum('growth.note_kind',n.kind,GR_NK,'idea'),skill:nbqEnum('growth.skill',n.skill,GR_SK,null),body:n.body,asked_on:grDay(n.asked_on),
     insights:(Array.isArray(n.insights)?n.insights:[]).filter(i=>i&&typeof i.body==='string').map(i=>({id:i.id,said_on:grDay(i.said_on),body:i.body}))});
-  const logs=d.logs.filter(l=>l&&typeof l.id==='string'&&grDay(l.played_on)).map(l=>({id:l.id,game_id:typeof l.game_id==='string'?l.game_id:null,played_on:grDay(l.played_on),
+  const logs=d.logs.filter(l=>l&&typeof l.id==='string'&&grDay(l.played_on)).map(l=>({id:l.id,game_id:typeof l.game_id==='string'?l.game_id:null,auto:l.auto===true,played_on:grDay(l.played_on),
     kind:nbqEnum('growth.kind',l.kind,['play','lesson'],'play'),fmt:nbqEnum('growth.fmt',l.fmt,['single','double','solo'],null),place:grStr(l.place,30),partners:grNames(l.partners),opponents:grNames(l.opponents),
     score:grStr(l.score,30),dur_h:grNum(l.dur_h),coach:grStr(l.coach,20),lesson_kind:nbqEnum('growth.lesson_kind',l.lesson_kind,['private','group'],null),fee:grNum(l.fee),
     notes:(Array.isArray(l.notes)?l.notes:[]).filter(n=>n&&typeof n.id==='string'&&typeof n.body==='string').sort((a,b)=>(+a.pos||0)-(+b.pos||0)).map(note)}));
   const as=(Array.isArray(d.assess)?d.assess:[]).filter(a=>a&&grDay(a.assessed_on)).map(a=>({assessed_on:grDay(a.assessed_on),...Object.fromEntries(GR_SK.map(k=>[k,Number.isInteger(a[k])&&a[k]>=1&&a[k]<=5?a[k]:null]))}));
-  return{logs,assess:as,skips:Array.isArray(d.skips)?d.skips.filter(x=>typeof x==='string'):[]}}
+  return{logs,opened:d.opened!==false,assess:as,skips:Array.isArray(d.skips)?d.skips.filter(x=>typeof x==='string'):[]}}
 // 读入（nbqApply 调用）：读到了 → 以服务器为准；没读到 → 同一个人保留之前的，换了人清空
-function nbqGrowthIn(g,same){if(!same){SZ.open=false;SZ.yr=null;SZ.months=3;SZ.hl=null;SZ.S=null;SZ.nb={};SZ.bye=null;SZ.pg=null;SZ.tab='log';SZ.skv=null;SZ.rv=null;SZ.rvOff=0;SZ.mn=6;szYvX()}   // 退出 / 换人：页面状态也清（#992 复核 a）
+function nbqGrowthIn(g,same){if(!same){SZ.open=false;SZ.yr=null;SZ.months=3;SZ.hl=null;SZ.S=null;SZ.nb={};SZ.bye=null;SZ.pg=null;SZ.tab='log';SZ.skv=null;SZ.rv=null;SZ.rvOff=0;SZ.mn=6;SZ.qk=null;SZ.imp=null;szYvX()}   // 退出 / 换人：页面状态也清（#992 复核 a）
   if(g){GROWTH={ok:true,...g};return}if(!same)GROWTH={ok:false,logs:[],assess:[],skips:[]}}
 const szReady=()=>GROWTH.ok||!nbqOn();
 const szToday=()=>new Date(+cwDayStart(new Date())+12*36e5).toISOString().slice(0,10);   // 当地今天（城市日 0 点 + 12 小时取 UTC 日期，不读手机时区）
@@ -59,7 +59,7 @@ function szCover(ls,all,back){const t=szToday(),y=+t.slice(0,4),n=ls.length,ps=n
   const last=all.length?all.slice().sort(grByDate)[0].played_on:null,g=grGreetLine(all,t),f=(v,u,s)=>`<div><b>${v}<i>${u}</i></b><span>${s}</span></div>`;
   const yrs=[y,...(all.some(l=>l.played_on.startsWith(String(y-1)))?[y-1]:[]),'all'],nm=typeof ME!=='undefined'&&ME&&ME.name?'，'+esc(ME.name):'';
   return `<section class="sz-hero">${back}<div class="sz-bar"><span class="sz-nm">我的网球手帐</span><div class="sz-yr">${yrs.map(k=>`<button data-a="szYr" data-y="${k}" class="${String(SZ.yr)===String(k)?'on':''}">${k==='all'?'全部':k}</button>`).join('')}</div></div>
-    <div class="sz-hi">${grGreetHour(cwOf(new Date()).getHours())}${nm}<small>${esc(g.t)}</small></div>
+    <div class="sz-hi">${grGreetHour(cwOf(new Date()).getHours())}${nm}<small>${esc(szImpNote()||g.t)}</small></div>
     <div class="sz-cvb"><div>${n?`<div class="sz-big"><b>${n}</b><span>场球</span></div><div class="sz-facts">${f(Math.round(grHours(ls)),'小时','在球场上')}${f(ps,'位','球友')}${f(cs,'处','球场')}${st?f(st,'周','连续在打'):last?f(grDaysAgo(last,t),'天','距上次'):''}</div>`:''}${szDots(ls)}</div></div>${all.length?`<div class="sz-cvm"><div>${szMini(ls,all)}</div></div><button class="sz-cvt" data-a="szCv" aria-label="收起或展开封面" aria-expanded="${!szCvMin()}">${SZ_CHEV}</button>`:''}</section>`}
 function szList(ls){if(!ls.length)return `<div class="sz-emp"><b>${SZ.yr==='all'?'':SZ.yr+' 年'}还没有记录</b><p>打过的球、上过的课，写下的都在这里。</p></div>`;
   const fm=grFirstMeet(GROWTH.logs),ms=[...new Set(ls.map(l=>l.played_on.slice(0,7)))],sh=ms.slice(0,SZ.months),rest=ls.filter(l=>!sh.includes(l.played_on.slice(0,7))).length,y=szToday().slice(0,4);
@@ -71,31 +71,33 @@ function szList(ls){if(!ls.length)return `<div class="sz-emp"><b>${SZ.yr==='all'
     +(rest?`<button class="sz-older" data-a="szMore">更早的 ${rest} 场</button>`:'')+'</section>'}
 function szPageHTML(){const back=typeof renderMe==='function'?'<button class="sz-back" data-a="szBack" aria-label="返回我的"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>':'';
   if(!szReady())return `<div class="sz">${back}<div class="sz-empty"><b>手帐还没读到</b><p>网络好了会自动出来。</p></div></div>`;
-  if(SZ.yr==null)SZ.yr=+szToday().slice(0,4);const all=GROWTH.logs,ls=grInRange(all,SZ.yr).sort(grByDate),T3=['log','grow','foot'];
+  szImport();if(SZ.imp==='run')return `<div class="sz">${back}<div class="sz-empty"><b>正在整理你打过的球…</b></div></div>`;
+  if(SZ.yr==null)SZ.yr=grDefYear(GROWTH.logs,szToday());const all=GROWTH.logs,nw=!all.length,tabs=!nw||GROWTH.assess.length>0;if(!tabs)SZ.tab='log';const ls=grInRange(all,SZ.yr).sort(grByDate),T3=['log','grow','foot'];
   const tb=[['log','记录'],['grow','成长'],['foot','足迹']].map(([k,n])=>`<button data-a="szTab" data-t="${k}" class="${SZ.tab===k?'on':''}">${n}</button>`).join('');
-  return `<div class="sz${szCvMin()&&all.length?' sz-min':''}"><h1 class="sz-ttl">我的网球手帐</h1>${szCover(ls,all,back)}${szCardHTML()}<nav class="sz-tabs" aria-label="三个栏目"><div class="sz-tr"><div class="sz-sg" style="--i:${Math.max(0,T3.indexOf(SZ.tab))}"><i class="sz-ind"></i>${tb}</div></div><button class="sz-fab" data-a="szNew">${SZ_PEN}写一条</button></nav>${SZ.tab==='grow'?szGrow():SZ.tab==='foot'?szFoot(ls):szList(ls)}</div>`}
+  return `<div class="sz${nw?' sz-start':szCvMin()?' sz-min':''}"><h1 class="sz-ttl">我的网球手帐</h1>${nw?szStartCover(back):szCover(ls,all,back)}${szCardHTML()}${nw?szStartCard():''}${tabs?`<nav class="sz-tabs" aria-label="三个栏目"><div class="sz-tr"><div class="sz-sg" style="--i:${Math.max(0,T3.indexOf(SZ.tab))}"><i class="sz-ind"></i>${tb}</div></div>${nw?'':`<button class="sz-fab" data-a="szNew">${SZ_PEN}写一条</button>`}</nav>`:''}${SZ.tab==='grow'?szGrow():SZ.tab==='foot'?szFoot(ls):nw?szStart():szList(ls)}</div>`}
 // 顶部卡书写区正在输入时，后台重读引起的重画先不动页面（组字中改 DOM 会丢字，ADR 0023 G3）；自己的动作用 szPaint(1) 强制重画
-const szTyping=()=>{const a=typeof document!=='undefined'&&document.activeElement;return!SZ.force&&!!(a&&a.matches&&a.matches('.sz-cd .sz-ci,.sz-cd .sz-rvt'))};
+const szTyping=()=>{const a=typeof document!=='undefined'&&document.activeElement;return!SZ.force&&!!(a&&a.matches&&a.matches('.sz-cd .sz-ci,.sz-cd .sz-rvt,.sz-cd .sz-qkin input'))};
 const szPaint=f=>{SZ.force=!!f;try{if(typeof renderMe==='function'){if(SZ.open)renderMe()}else{const h=document.getElementById('szScr');if(h&&!h.hidden&&!szTyping())h.innerHTML=szPageHTML()}}finally{SZ.force=false}};
 
 /* ---- 顶部卡（ADR 0025 D7）：打完没写 → 回访 → 还没记过。规则层 grPickCard 挑一张 ---- */
 const SZ_FMT={singles:'single',doubles:'double',rally:'single'};
 const szDayOf=d=>new Date(+cwDayStart(d)+12*36e5).toISOString().slice(0,10);
+// 昵称带进名字框前，分隔符换成空格（不然保存时 szNames 把一个人拆成两个），换完再截 12 字；口径同服务器 api_growth_open（#1271）
+const szOneName=w=>szNames(w).join(' ').replace(/\s+/g,' ').slice(0,12).trim();
 // 内存里我（发起 / 已通过）的球局 → 规则层的形状
+// 记进手帐的场地最多 30 字（服务器上限）：全名放不下用简称，简称也放不下就截（#1260）。只管写入和表单预填（rec），页面显示仍用全名
+const szPlaceName=v=>[v.name,v.short].find(x=>x&&[...x].length<=30)||[...(v.name||'')].slice(0,30).join('').trim();
 function szMyGames(){if(!ME||typeof GAMES==='undefined')return[];return GAMES.map(V).filter(c=>c.isHost||c.mine==='approved').map(c=>({id:c.id,on:szDayOf(c.start),start:c.start,ended:c.past||c.status==='completed',cancelled:c.status==='cancelled',
-  fmt:SZ_FMT[c.game_type]||'single',place:c.v?c.v.name:'',dur:c.duration_min>0?Math.round(c.duration_min/6)/10:null,who:c.appr.filter(p=>p.user_id!==ME.id).map(p=>(U(p.user_id)||{}).name).filter(Boolean).map(w=>w.slice(0,12)).slice(0,6)}))}
+  fmt:SZ_FMT[c.game_type]||'single',place:c.v?c.v.name:'',rec:c.v?szPlaceName(c.v):'',dur:c.duration_min>0?Math.round(c.duration_min/6)/10:null,who:c.appr.filter(p=>p.user_id!==ME.id).map(p=>szOneName((U(p.user_id)||{}).name||'')).filter(Boolean).slice(0,6)}))}
 const szFirstK=()=>'nbq_sz_first_'+(ME?ME.id:'');
 const szFirstSeen=()=>{try{return!!localStorage.getItem(szFirstK())}catch(_){return false}};
 const szDw=(s,t)=>{const d=-grDaysAgo(s,t);return d===0?'今天':d===1?'明天':d===2?'后天':grMd(s)+' '+grWd(s)};
 function szCardHTML(){if(SZ.bye)return `<section class="sz-cd${SZ.bye.out?' gone':''}"><div class="sz-rp"><b>${esc(SZ.bye.h)}</b>${SZ.bye.m?`<p>${esc(SZ.bye.m)}</p>`:''}</div></section>`;
   if(SZ.rv){const n=szRvNote();if(n)return szRvHTML(n)}
-  const t=szToday(),gs=szMyGames(),c=grPickCard({logs:GROWTH.logs,today:t,pending:grPending(gs,GROWTH.logs,GROWTH.skips,t),firstSeen:szFirstSeen()});SZ.pg=c&&c.n==='pending'?c.game:null;
+  const t=szToday(),gs=szMyGames(),c=grPickCard({logs:GROWTH.logs,today:t,pending:grPending(gs,GROWTH.logs,GROWTH.skips,t),firstSeen:szFirstSeen()});SZ.pg=c&&c.n==='pending'?szAsLog(c.game):null;
   if(c&&c.notes&&!SZ.rvOff){SZ.rv={L:c.notes.map(n=>n.id),i:0};return szRvHTML(szRvNote())}
   if(SZ.pg){const g=SZ.pg,meta=`${grMd(g.on)} ${grWd(g.on)} · ${GR_FMTN[g.fmt]}${g.place?' · '+g.place:''}${g.who.length?' · '+g.who.join('、'):''}`;
     return `<section class="sz-cd" data-card="pending"><button class="sz-pm" data-a="szPenMeta" aria-label="补日期、地点、球友"><span>${esc(meta)}</span>${SZ_RT}</button><div class="sz-cmp">${szNbox('card')}</div><div class="sz-ca"><button class="btn btn-p idle" data-a="szPenSave">记下</button><button class="sz-cl" data-a="szPenSkip">先不写</button></div></section>`}
-  if(c&&c.n==='first'){const n=gs.filter(g=>!g.ended&&!g.cancelled).sort((a,b)=>a.start-b.start)[0];
-    return `<section class="sz-cd" data-card="first">${n?`<p class="sz-ck">${esc(szDw(n.on,t)+' '+hm(n.start)+(n.place?' · '+n.place:''))}</p>`:''}<b class="sz-ch">打过的球、上过的课，都能记下。</b><p class="sz-cm">${n?'打完这场就能写，以前的也能补。':'以前打过的，也能补上。'}</p>
-      <div class="sz-ca"><button class="btn btn-p" data-a="szNew">写一条</button><button class="sz-cl" data-a="szFirstBye" data-n="${n?1:0}">${n?'打完再说':'以后再说'}</button></div></section>`}
   return''}
 // 回访（一件 / 几件，最多 3 条）：这一轮按开始时的名单轮着问（读回后名单不变）；问完这一轮，本次打开不再起新一轮
 const GR_APH={serve:'先停一下再抛，稳多了',forehand:'引拍早一点，就不赶了',backhand:'先转肩，手臂跟着走',volley:'迎上去推，别挥',footwork:'小碎步调整，比大步稳',mental:'丢了分，先回站位'};
@@ -118,15 +120,15 @@ async function szPenSave(){const g=SZ.pg,box=document.querySelector('.sz-cd .sz-
   const l=await szPost(szGBody(g,n.L),null);
   if(!l)return;SZ.nb.card=szNbNew();SZ.hl=l.id;if(SZ.yr!=='all'&&!String(l.played_on).startsWith(String(SZ.yr)))SZ.yr='all';szBye('✓ 已记入网球手帐','',1200)}
 // 球局 → 一条带 game_id 的记录（顶部卡与赛后卡片第二步同一写法：日期、形式、球场、球友、时长自动带入）
-const szGBody=(g,L)=>({game_id:g.id,played_on:g.on,kind:'play',fmt:g.fmt,place:g.place||null,partners:[],opponents:g.who,score:null,dur_h:g.dur,notes:L.map(x=>({kind:x.kind,skill:x.skill||null,body:x.body}))});
+const szGBody=(g,L)=>({...(g.logId?{id:g.logId}:{}),game_id:g.id,played_on:g.on,kind:'play',fmt:g.fmt,place:g.rec||null,partners:g.partners||[],opponents:g.who,score:g.score||null,dur_h:g.dur,notes:L.map(x=>({kind:x.kind,skill:x.skill||null,body:x.body}))});
 async function szPenSkip(){const g=SZ.pg;if(!g)return;
   if(nbqOn()&&!await nbqWrite('growthSkip',n=>n.post('/api/growth/skip',{game_id:g.id}),{verb:NBQ_PEND_V.save,done:null}))return;
   if(!GROWTH.skips.includes(g.id))GROWTH.skips=GROWTH.skips.concat([g.id]);SZ.nb.card=szNbNew();szBye('好，这场先放着。','',1100)}
 
 /* ---- P1e 赛后卡片第二步 + 详情行三态（ADR 0025 D10）：开关关 / 手帐没读到 = 一切照旧 ----
  * 「这场记没记」只认 GROWTH（有带 game_id 的记录 'log' / 已先不写 'skip' / 都没有 ''），顶部卡、第二步、详情行共用，不另存状态。 */
-const rcGr=gid=>!NBQ_GROWTH_ON||!ME||!szReady()?null:GROWTH.logs.some(l=>l.game_id===gid)?'log':GROWTH.skips.includes(gid)?'skip':'';
-const rcGame=gid=>szMyGames().find(g=>g.id===gid);
+const rcGr=gid=>!NBQ_GROWTH_ON||!ME||!szReady()?null:GROWTH.logs.some(l=>l.game_id===gid&&!l.auto)?'log':GROWTH.skips.includes(gid)?'skip':'';
+const rcGame=gid=>szAsLog(szMyGames().find(g=>g.id===gid));
 // 第二步极简：不重复时间和人物（上一步刚看过；记下时照样自动带入），一处一句；输入框不自动聚焦
 function rc2HTML(gid,from){if(SZ.rcg!==gid){SZ.rcg=gid;SZ.nb.rc=szNbNew()}
   return `<div class="uf rc2" data-g="${gid}"><p class="rc2-k">${from==='row'?'反馈已保存 · <button data-z2="back">修改</button>':'<span class="ok">✓</span>反馈已保存'}</p><b class="rc2-h">趁热复盘一下？</b><p class="rc2-y">今天悟到的，下次上场就用得上。</p>${szNbox('rc')}<div class="sz-ca"><button class="btn btn-p idle" data-z2="save">记下</button><button class="sz-cl" data-z2="later">以后再说</button></div></div>`}
@@ -154,7 +156,7 @@ if(typeof document!=='undefined'){
   if(typeof renderMe==='function'){const _m=renderMe;renderMe=function(){if(SZ.open&&NBQ_GROWTH_ON&&ME){if(!szTyping())$('#meBody').innerHTML=szPageHTML();return}return _m.apply(this,arguments)}}
   else if(typeof render==='function'){const _r=render;render=function(){const h=$('#szScr'),nv=$('#tabs'),sh=NBQ_GROWTH_ON&&!!ME;let tb=$('#tabs [data-tab="growth"]');   // 顶栏「手帐」只在开关开 + 登录时才放进去（关着时顶栏和原来一模一样）
     if(sh&&!tb&&nv){tb=document.createElement('button');tb.dataset.tab='growth';tb.textContent='手帐';nv.appendChild(tb)}else if(!sh&&tb)tb.remove();
-    if(UI.tab!=='growth'||UI.landing||!NBQ_GROWTH_ON||!ME||!h){if(h)h.hidden=true;if(UI.tab==='growth')UI.tab='disc';return _r.apply(this,arguments)}
+    if(UI.tab!=='growth'||UI.landing||!NBQ_GROWTH_ON||!ME||!h){if(h)h.hidden=true;if(UI.tab!=='growth'&&SZ.imp!=='run')SZ.imp=null;if(UI.tab==='growth')UI.tab='disc';return _r.apply(this,arguments)}
     $('#appRoot').hidden=false;$('#landRoot').hidden=true;nbqIntroSync($('#introHost'),false);['is-mine','is-disc','is-me','is-side'].forEach(c=>document.body.classList.remove(c));
     $('#layout').hidden=true;$('#sbScr').hidden=true;h.hidden=false;if(!szTyping())h.innerHTML=szPageHTML();renderNav();renderComm()}}}
 
@@ -168,7 +170,7 @@ function szRadar(p){const cx=130,cy=120,R=82,pt=(i,v,k=1)=>{const t=-Math.PI/2+i
     <div class="sz-lg"><span><i></i>现在</span>${p.old?`<span><i class="o"></i>${p.months} 个月前</span>`:''}</div></div>`}
 function szGrow(){if(SZ.skv)return szSkill(SZ.skv);const p=grAssessPair(GROWTH.assess,szToday()),N=grAllNotes(GROWTH.logs);
   const row=k=>{const my=N.filter(x=>x.skill===k),l=my[0];return `<button class="sz-skr" data-a="szSkv" data-k="${k}"><span class="sz-skt"><b>${GR_SKN[k]}</b>${szLv(p&&p.cur[k])}<span class="sz-skc">${my.length||''}</span></span>${l?`<p><i class="sz-kd ${l.kind}"></i>${esc(l.body)}</p>`:''}</button>`};
-  if(!N.length&&!p)return '<div class="sz-emp"><b>还没有笔记</b><p>小进步、想改进、小领悟，按技能放在这里。</p></div>';
+  if(!N.length&&!p)return '<div class="sz-emp"><b>还没有笔记</b><p>小进步、想改进、小领悟，按技能放在这里。</p><button class="sz-wr" data-a="szAssess">自评</button></div>';
   return `<div class="sz-gw"><div class="sz-lab first"><b>技能</b><button class="sz-ln" data-a="szAssess">自评</button></div>${p?szRadar(p):'<p class="sz-hint">还没自评过。按现在的感觉点一点，过段时间再回来看变化。</p>'}
     <div class="sz-lab"><b>笔记</b></div>${N.length?GR_SK.map(row).join(''):'<p class="sz-hint">小进步、想改进、小领悟，按技能放在这里。</p>'}</div>`}
 function szSkill(k){const p=grAssessPair(GROWTH.assess,szToday()),R=grSkillNotes(GROWTH.logs,k),F=[['all','全部',R],...GR_NK.map(x=>[x,GR_KD[x][0],R.filter(n=>n.kind===x)])].filter(x=>x[0]==='all'||x[2].length),cur=F.find(x=>x[0]===SZ.skf)||F[0];
@@ -194,7 +196,7 @@ const szChips=(g,opts,cur)=>`<div class="sz-f"><span>形式</span><div class="sz
 // 名字分隔（12-10 所有者定）：用「/」。空格是名字的一部分；全角／、顿号（中文键盘按 / 常出它）、逗号也认
 const szNames=x=>String(x).split(/[\/／、,，]+/).map(w=>w.trim()).filter(Boolean),szNamesIn=a=>a.join(' / ');
 // 每种场景带上次同类的值；改记录时用它自己的
-function szVals(t,log){if(log&&log.kind===t)return{fmt:log.fmt||'single',place:log.place,partner:szNamesIn(log.partners),opp:szNamesIn(log.opponents),score:log.score,dur:log.dur_h,coach:log.coach,lk:log.lesson_kind||'private',fee:log.fee,pts:''};
+function szVals(t,log){if(log&&log.kind===t)return{fmt:log.fmt,place:log.place,partner:szNamesIn(log.partners),opp:szNamesIn(log.opponents),score:log.score,dur:log.dur_h,coach:log.coach,lk:log.lesson_kind||'private',fee:log.fee,pts:''};
   const l=GROWTH.logs.slice().sort(grByDate).find(x=>x.kind===t)||{partners:[]};return{fmt:l.fmt||'single',place:l.place||'',partner:szNamesIn(l.partners),opp:'',score:'',dur:l.dur_h,coach:l.coach||'',lk:l.lesson_kind||'private',fee:l.fee,pts:''}}
 const szMetaRows=(t,v)=>{const d=szIn('szDate','日期',SZ.S.date,`type="date" max="${szToday()}"`),pl=szIn('szPlace','场地',v.place,'maxlength="30" placeholder="在哪儿打的"'),du=szIn('szDur','时长',v.dur,'inputmode="decimal" maxlength="4"','小时');
   if(t==='play'){const so=v.fmt==='solo';return `${szChips('fmt',GR_FMTN,v.fmt)}${d}${pl}<div class="sz-pt"${v.fmt==='double'?'':' hidden'}>${szIn('szPartner','搭档',v.partner,'maxlength="42" placeholder="多人用 / 隔开"')}</div>
@@ -209,9 +211,9 @@ const szNotesRows=(t,v)=>t==='play'?`<div class="sz-f sz-w"><span>笔记</span>$
 // 新记 / 补记：整张表（场次信息在前）；改已有一条：笔记在前，场次信息折进「改场次信息」（字段仍在 DOM，保存照旧读）
 function szForm(t,v,edit){return edit?`${szNotesRows(t,v)}<details class="sz-dt"><summary>改场次信息</summary>${szMetaRows(t,v)}</details>`:`${szMetaRows(t,v)}${szNotesRows(t,v)}`}
 const szLead=t=>t==='play'?'记下这一场。':'记下这节课。';
-function szOpenSheet(log,g){const t=log?log.kind:g?'play':SZ.last;SZ.S={id:log?log.id:null,game_id:log?log.game_id:g?g.id:null,type:t,date:log?log.played_on:g?g.on:szToday(),old:log?log.notes:[],keep:log&&t==='lesson'?log.notes.map(n=>({id:n.id,kind:n.kind,skill:n.skill,body:n.body})):[],dr:{}};
+function szOpenSheet(log,g){const t=log?log.kind:g?'play':SZ.last;SZ.S={id:log?log.id:g&&g.logId||null,card:!!g,game_id:log?log.game_id:g?g.id:null,type:t,date:log?log.played_on:g?g.on:szToday(),old:log?log.notes:[],keep:log&&t==='lesson'?log.notes.map(n=>({id:n.id,kind:n.kind,skill:n.skill,body:n.body})):[],dr:{}};
   SZ.nb.sheet=g?szNbNew(szNbAll(document.querySelector('.sz-cd .sz-nb')),szNbOf('card').k):szNbNew(log&&t==='play'?log.notes.map(n=>({id:n.id,kind:n.kind,skill:n.skill,body:n.body})):[]);
-  const v=g?{...szVals('play',null),fmt:g.fmt,place:g.place,partner:'',opp:szNamesIn(g.who),dur:g.dur}:szVals(t,log);
+  const v=g?{...szVals('play',null),fmt:g.fmt,place:g.rec,partner:szNamesIn(g.partners||[]),opp:szNamesIn(g.who),score:g.score||'',dur:g.dur}:szVals(t,log);
   szShow(`<h3 class="sz-st">${esc(grMd(SZ.S.date)+' '+grWd(SZ.S.date))}</h3>${log?`<p class="sz-sub">${esc(grTitle(log))}${grMeta(log)?' · '+esc(grMeta(log)):''}</p>`:`<p class="sz-sub sz-lead" id="szLead">${szLead(t)}</p>`}${log||g?'':`<div class="sz-sc">${[['play','打球'],['lesson','教练课']].map(([k,n])=>`<button type="button" data-zt="${k}" class="${k===t?'on':''}">${n}</button>`).join('')}</div>`}
     <div id="szF" class="sz-info sz-lite">${szForm(t,v,!!log)}</div><div class="sz-act"><button class="btn btn-p" data-a="szSave">记下</button>${log?'<button class="sz-del" data-a="szDel">删除这条</button>':''}</div>`)}
 // 上限与服务器一致（20261208_growth_logs）。超了或认不出：说是哪一项，不截断、不丢、不发请求
@@ -224,7 +226,7 @@ function szBody(){const S=SZ.S,q=id=>{const e=document.getElementById(id);return
     dur=q('szDur')?Math.round(szNum(q('szDur'))*10)/10:null;
   if(dur!==null&&!(dur>0&&dur<12))bad('时长填小时数，比如 1.5（要小于 12）');
   const b={...(S.id?{id:S.id}:{}),...(S.game_id?{game_id:S.game_id}:{}),played_on:q('szDate')||S.date,kind:S.type,place:q('szPlace')||null,dur_h:dur};
-  if(S.type==='play'){const f=cv('fmt')||'single',L=szNbAll(document.querySelector('.sz-sh .sz-nb'));const partners=f==='double'?sp('szPartner',3,'搭档'):[],opponents=f==='solo'?[]:sp('szOpp',6,'对手');bad(szOver('笔记',L));
+  if(S.type==='play'){const f=cv('fmt'),L=szNbAll(document.querySelector('.sz-sh .sz-nb'));const partners=f==='double'?sp('szPartner',3,'搭档'):[],opponents=f==='solo'?[]:sp('szOpp',6,'对手');bad(szOver('笔记',L));
     return done({...b,fmt:f,partners,opponents,score:f==='solo'?null:q('szScore')||null,notes:L.map(x=>({...(x.id?{id:x.id}:{}),kind:x.kind,skill:x.skill||null,body:x.body}))})}
   const fee=q('szFee')?szNum(q('szFee')):null,keep=S.keep||[],pts=q('szPts').split('\n').map(x=>x.trim()).filter(Boolean);
   if(fee!==null&&!(fee>=0&&fee<1e5))bad('费用只填数字，比如 80');
@@ -242,15 +244,15 @@ async function szPost(b,done){const bad=szBadLog(b);if(bad){toast(bad);return nu
     GROWTH.logs=GROWTH.logs.filter(x=>x.id!==l.id).concat([l]);return l}
   const k=NBQ_IDEM.key('growth',b),d=await nbqWrite('growth',async n=>{const r=await n.post('/api/growth',b,{idem:k});NBQ_IDEM.done('growth',r);return szGone(r)},{verb:NBQ_PEND_V.save,done});return d&&d.log||null}
 async function szSave(){const b=szBody();if(b.err){toast(b.err);return}if(b.played_on>szToday()){toast('日期不能晚于今天');return}
-  const l=await szPost(b,'记下了');if(!l)return;if(b.game_id&&!b.id)SZ.nb.card=szNbNew();szDone(l)}
+  const l=await szPost(b,'记下了');if(!l)return;if(SZ.S.card)SZ.nb.card=szNbNew();szDone(l)}
 function szDone(l){SZ.last=l.kind||SZ.last;SZ.hl=l.id;if(SZ.yr!=='all'&&!String(l.played_on).startsWith(String(SZ.yr)))SZ.yr='all';szHide();szPaint()}
 async function szDelete(id){if(!nbqOn()){GROWTH.logs=GROWTH.logs.filter(x=>x.id!==id);szHide();szPaint();return}
   const d=await nbqWrite('growthDel'+id,async n=>szGone(await n.del('/api/growth/'+encodeURIComponent(id))),{verb:NBQ_PEND_V.del,done:'已删除'});if(d){szHide();szPaint()}}
 // 事件（两端 0270 的 switch 转过来）
 function szAct(a){const d=a.dataset;
   switch(d.a){
-    case'szGo':SZ.open=true;SZ.yr=null;SZ.months=3;renderMe();{const s=$('#meBody');if(s&&s.parentElement)s.parentElement.scrollTop=0}return;
-    case'szBack':SZ.open=false;renderMe();return;
+    case'szGo':if(SZ.imp==='fail')SZ.imp=null;SZ.open=true;SZ.yr=null;SZ.months=3;renderMe();{const s=$('#meBody');if(s&&s.parentElement)s.parentElement.scrollTop=0}return;
+    case'szBack':if(SZ.imp!=='run')SZ.imp=null;SZ.open=false;renderMe();return;
     case'szYr':SZ.yr=d.y==='all'?'all':+d.y;SZ.months=3;SZ.mn=6;szPaint();return;
     case'szMore':SZ.months+=3;szPaint();return;
     case'szNew':case'szOpen':{if(!szReady()){toast('手帐还没读到，稍等一下再试');return}const l=d.id&&GROWTH.logs.find(x=>x.id===d.id);if(d.id&&!l)return;szOpenSheet(l||null);return}
@@ -272,7 +274,7 @@ function szAct(a){const d=a.dataset;
     case'szMm':SZ.mn=(SZ.mn||6)+6;szPaint();return;
     case'szYv':szYvOpen(+d.y);return;
     case'szYvX':szYvX();return;
-    case'szFirstBye':try{localStorage.setItem(szFirstK(),szToday())}catch(_){}szBye(d.n==='1'?'好，打完见。':'好。','',1100);return}}
+    case'szQkDay':case'szQkVen':case'szQkSave':case'szQkMore':szQkAct(a);return}}
 // 表单里的小按钮：形式 / 场景切换 / 常一起的球友一点带入；比分当场显示输赢
 if(typeof document!=='undefined'){
   document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('button');if(!t||!t.closest('.sz-sh'))return;const d=t.dataset;

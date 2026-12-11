@@ -1,0 +1,1 @@
+{"id":"growth-metrics-baseline","title":"手帐开放前在正式库跑一次 tools/growth_metrics.sql 存基线（只读，一条语句；Supabase SQL 编辑器整段运行，结果贴到 #992。开放后就取不到「开放前」的赛后反馈完成率。也可以在对话里说「帮我跑」，会话用浏览器代跑）","blocks":"手帐对外开放（护栏指标的对照基线）","who":"owner"}

@@ -21,6 +21,8 @@
 "snNote":{"enter":"none","覆盖":"input_visible","键盘":"A"},
 "wxId":{"enter":"done","覆盖":"input_visible","键盘":"E"},
 "szPts":{"enter":"none","覆盖":"growth","键盘":"B"},
+ "szQkDate":{"enter":"none","覆盖":"growth","键盘":"B","备注":"手帐起步页快速记录「选日期」"},
+ "szQkPlace":{"enter":"none","覆盖":"growth","键盘":"B","备注":"手帐起步页快速记录「别处」球场"},
 "无id输入":{
  "data-zrv":{"键盘":"B","备注":"手帐回访卡体会（0507 szRvHTML）：多行，回车换行，点「记下」才写；输入中后台重读不重画"},
  "data-zci":{"键盘":"B","备注":"手帐笔记书写区（0506）：回车成一条，⌘/Ctrl+回车记下；组字中回车不算"},

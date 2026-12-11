@@ -1,0 +1,1 @@
+{"id":"growth-open-v3-migration","title":"批准正式库执行 20261211_growth_open_v3.sql（手帐带入：爽约球友不带名字、昵称分隔符换空格，#1271；只重定义一个函数；先独立复核、测试库跑过；同意后会话代跑 staging-migrate target=production ref=fix-growth-open-names，db-parity ✅ 再合 PR）","blocks":"#1271 两条修正的 PR 合并","verify":{"kind":"migration","file":"20261211_growth_open_v3.sql"},"who":"owner"}

@@ -24,8 +24,8 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     const tag = s => `${f} ${s}`, GM = () => ({ ...GAME, starts_at: new Date(S.now + 30 * 3600e3).toISOString() });   // 页面里的时钟被测试框架固定在 10-14，球局时间跟着页面走
     const html = r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: S.build ? fs.readFileSync(path.join(DIR, f), 'utf8').replace(/<head>/i, `<head><meta name="nbq-build" content="${S.build}">`) : fs.readFileSync(path.join(DIR, f)) });   // S.build：像部署时 tools/site.mjs 那样写进构建号
     await pg.route('https://nanbanqiu.app/**', r => { const u = new URL(r.request().url()); if (u.pathname === '/build.json') { S.bj++; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ build: S.remote }) }) } if (!u.pathname.startsWith('/api/')) return html(r);
-      S.hdrs.push(r.request().headers()['x-nbq-build'] || ''); if (S.force426 && u.pathname === '/api/games/mine') return r.fulfill({ status: 426, contentType: 'application/json', body: '{"error":"client_outdated"}' });
-      const m = r.request().method(), p = u.pathname, body = r.request().postData(); api.push(m + ' ' + p); if (p === '/api/games') S.gamesAuth = r.request().headers()['authorization'] || null; const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
+      if (new URL(r.request().url()).pathname !== '/api/events') S.hdrs.push(r.request().headers()['x-nbq-build'] || '');   /* 匿名埋点走 sendBeacon，带不了请求头 */ if (S.force426 && u.pathname === '/api/games/mine') return r.fulfill({ status: 426, contentType: 'application/json', body: '{"error":"client_outdated"}' });
+      const m = r.request().method(), p = u.pathname, body = r.request().postData(); if (p !== '/api/events') api.push(m + ' ' + p); if (p === '/api/games') S.gamesAuth = r.request().headers()['authorization'] || null; const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
       if (p === '/api/venues') return J(200, { venues: VENUES });
       if (p === '/api/me' && m === 'GET') return J(200, S.registered ? { registered: true, user: S.meUser } : { registered: false });
       if (p === '/api/me' && m === 'PATCH') { S.genderBody = JSON.parse(body); return J(200, { ok: true }) }
@@ -41,11 +41,11 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
         { id: 6, kind: 'recap', game_id: G1, actor_id: null, read_at: null, created_at: new Date(S.now - 9000e3).toISOString() }] });
       if (p === '/api/me/push-diag' && m === 'POST') { S.diagBody = JSON.parse(body); return J(200, { now: new Date().toISOString(), devices: [{ platform: 'mobile', push: true, this: false, push_ok_at: new Date(Date.now() - 300000).toISOString(), last_active_at: new Date(Date.now() - 7200000).toISOString() }], recent: [{ id: '5', kind: 'request', created_at: new Date(Date.now() - 180000).toISOString(), read_at: null, deliveries: [{ channel: 'in_app', reason: 'active_device' }, { channel: 'push_mobile', reason: 'mobile_first' }] }] }) }
       if (p === '/api/notifications/read') { S.readBody = JSON.parse(body); return J(200, { read: S.readBody.ids ? S.readBody.ids.length : 0 }) }
-      if (p === '/api/events') { S.evAuth = r.request().headers()['authorization'] || null; S.evBody = JSON.parse(body); return J(200, { ok: true, n: S.evBody.events.length }) }
+      if (p === '/api/events') { S.evAuth = r.request().headers()['authorization'] || null; S.evBody = JSON.parse(body); (S.evSeen = S.evSeen || []).push(...S.evBody.events); return J(200, { ok: true, n: S.evBody.events.length }) }
       if (p === '/api/push/key') return J(404, { error: 'push_unavailable' });
       if (p === '/api/invites') return J(200, { invites: [], profiles: {} });
       return J(404, { error: 'not_found' }) });
-    await pg.route('https://nanbanqiu-preview.pages.dev/**', r => { const u = new URL(r.request().url()); if (u.pathname.startsWith('/api/')) { api.push('PAGES ' + u.pathname); return r.fulfill({ status: 404, body: '{}' }) } html(r) });
+    await pg.route('https://nanbanqiu-preview.pages.dev/**', r => { const u = new URL(r.request().url()); if (u.pathname.startsWith('/api/')) { if (u.pathname !== '/api/events') api.push('PAGES ' + u.pathname); return r.fulfill({ status: 404, body: '{}' }) } html(r) });
     await pg.route(SB + '/**', r => { const u = r.request().url(); if (u.includes('grant_type=refresh_token')) { REF.n++; const H = { 'access-control-allow-origin': '*' };
         if (REF.mode === 'revoked') return r.fulfill({ status: 400, contentType: 'application/json', headers: H, body: '{"error":"invalid_grant"}' });
         if (REF.mode === 'busy_once' && REF.n === 1) return r.fulfill({ status: 503, contentType: 'application/json', headers: H, body: '{}' });
@@ -99,12 +99,12 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     T(tag('通知：红点按未读数算（1 条）'), nt.badge === 1, nt);
     const loc = await pg.evaluate(h => { const n0 = NOTIFS.length; notify(ME.id, 'soon', GAMES[0].id, null); notifyInv(ME.id, 'invite', { id: 'i1' }, h); return [n0, NOTIFS.length] }, HOST);
     api.length = 0; S.extraNotif = true; await pg.evaluate(() => nbqNtfTick()); await pg.settle(600);
-    T(tag('通知：轮询到新通知 → 同时重新读入球局（对方同意 / 婉拒后状态跟着变）'), api.includes('GET /api/notifications') && api.includes('GET /api/games/mine') && await pg.evaluate(() => NOTIFS.some(x => x.id === 10)), api);
+    T(tag('通知：轮询到新通知 → 同时重新读入球局（对方同意 / 婉拒后状态跟着变）'), await pg.until(() => api.includes('GET /api/games/mine')) && api.includes('GET /api/notifications') && await pg.evaluate(() => NOTIFS.some(x => x.id === 10)), api);
     api.length = 0; await pg.evaluate(() => nbqNtfTick()); await pg.settle(400);
     T(tag('通知：没有新的就不重读球局'), !api.includes('GET /api/games/mine'), api);
     S.extraNotif = false; await pg.evaluate(() => nbqNtfTick()); await pg.settle(300);
     api.length = 0; await pg.evaluate(() => { const n = NOTIFS.find(x => x.kind === 'request'); PARTS.splice(0, PARTS.length, ...PARTS.filter(p => !(p.game_id === n.game_id && p.user_id === n.from))); ntfOpen(n) }); await pg.settle(600);
-    T(tag('通知：点「申请加入」时内存里没有这条申请 → 先重读球局再打开'), api.includes('GET /api/games/mine'), api);
+    T(tag('通知：点「申请加入」时内存里没有这条申请 → 先重读球局再打开'), await pg.until(() => api.includes('GET /api/games/mine')), api);   // settle 不等网络：重读是一串请求，机器慢时还没发到 games
     T(tag('通知：真实模式下前台不再自己造通知'), loc[0] === loc[1], loc);
     const both = await pg.evaluate(async () => { NOTIFS.length = 0; const a = nbqPullNotifs(), b = nbqPullNotifs(); await Promise.all([a, b]); return NOTIFS.length });
     T(tag('通知：两处同时读，后到的等先到的读完（不会拿到空列表）'), both > 0, both);
@@ -117,7 +117,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     S.readBody = null; await pg.evaluate(() => nbqFlushReads()); await pg.settle(200);
     T(tag('通知：已同步过的不再重复回写'), S.readBody === null);
     await pg.evaluate(() => { track('filter_open'); anFlush() }); await pg.settle(400);
-    T(tag('埋点：已登录时带令牌发到 /api/events（服务端才认 user_id）'), S.evAuth && /^Bearer /.test(S.evAuth) && S.evBody.v === 2 && S.evBody.events.some(e => e.ev === 'filter_open' && e.uid), [S.evAuth, S.evBody && S.evBody.events.map(e => e.ev)]);
+    T(tag('埋点：已登录时带令牌发到 /api/events（服务端才认 user_id）'), S.evAuth && /^Bearer /.test(S.evAuth) && S.evBody.v === 2 && S.evSeen.some(e => e.ev === 'filter_open' && e.uid), [S.evAuth, S.evBody && S.evBody.events.map(e => e.ev)]);
     T(tag('推送：服务器没配公钥（404）→ 安静跳过，不报错'), await pg.evaluate(() => nbqPushSub()) === false);
     // ⑤ 刷新自动恢复
     // 刷新过程中右上角不能闪出「登录」（11-03）：从页面一开始就记录槽位每次变化

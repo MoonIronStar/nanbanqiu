@@ -58,6 +58,7 @@ export const RULES = [
   [/^server\/site_route\.mjs$|^functions\/_middleware\.js$/, ['unit/site_route', 'frontend/site']],
   [/^sw\.js$|^manifest\.webmanifest$/, ['frontend/a2hs', 'frontend/push_open_late', 'frontend/site', 'unit/site_route', 'unit/sw_offline']],
   [/^tools\/(site|build|lint)\./, ['static/build', 'static/lint', 'frontend/site', 'unit/site_route']],
+  [/^tools\/growth_metrics\.sql$/, ['pg/growth_metrics']],                                                 // #992：手帐指标查询
   [/^tools\/weekly_metrics\.mjs$/, ['unit/weekly_metrics']],                                              // 11-07：研发周报
   [/^tests\/spec\//, ['static/check', 'schema/', 'admin/consist']],
   [/^tests\/visual\//, ['visual/']],
