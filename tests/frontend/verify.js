@@ -10,7 +10,7 @@ const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const match=(p,want)=>Object.entries(want).every(([k,v])=>typeof v==='function'?v(p[k],p):eq(p[k],v));
 async function ctxFor(b,plat,{fresh=true}={}){const vp=plat==='PWA'?{width:390,height:844}:{width:1360,height:860};
   const ctx=await b.newContext({viewport:vp});
-  await ctx.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','0')}catch(_){}});   // 本测试查的是旧版「我的」页（新版默认开，见 pwa_me / web_me 的开关开段）
+  await ctx.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','0');localStorage.setItem('nbq_ff_growth','0')}catch(_){}});   // 手帐开着时赛后详情行改走第二步（ADR 0025 D10，见 growth）   // 本测试查的是旧版「我的」页（新版默认开，见 pwa_me / web_me 的开关开段）
   await ctx.addInitScript(ts=>{const off=ts-Date.now(),D=Date;class FD extends D{constructor(...a){a.length?super(...a):super(D.now()+off)}static now(){return D.now()+off}};window.Date=FD;window.AN_LOG=[]},FAKE);
   return ctx}
 const URL0=p=>'file:///mnt/user-data/outputs/南伴球_'+p+'.html';

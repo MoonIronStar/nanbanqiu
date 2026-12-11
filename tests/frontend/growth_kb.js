@@ -8,7 +8,7 @@ const PLAY = ['#szPlace', '#szDur', '#szPartner', '#szOpp', '#szScore', '.sz-sh 
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 390, height: 699 }, hasTouch: true, isMobile: true });
-  await ctx.addInitScript(() => { localStorage.setItem('nbq_ff_growth', '1'); Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => window.__kbh || innerHeight }) });
+  await ctx.addInitScript(() => { localStorage.setItem('nbq_ff_growth', '1'); localStorage.setItem('nbq_ff_grwrite', '0');   /* 本测试查框内直接写的路径（书写页见 growth_write） */ Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => window.__kbh || innerHeight }) });
   const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.route('https://nanbanqiu.test/**', r => new URL(r.request().url()).pathname === '/' ? r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }) : r.fulfill({ status: 404, body: '' }));
   await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());

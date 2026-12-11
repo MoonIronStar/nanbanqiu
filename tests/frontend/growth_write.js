@@ -6,7 +6,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const open = async flag => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 699 }, hasTouch: true, isMobile: true });
-    await ctx.addInitScript(f => { localStorage.setItem('nbq_ff_growth', '1'); if (f) localStorage.setItem('nbq_ff_grwrite', '1'); Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => window.__kbh || innerHeight }) }, flag);
+    await ctx.addInitScript(f => { localStorage.setItem('nbq_ff_growth', '1'); localStorage.setItem('nbq_ff_grwrite', f ? '1' : '0'); Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => window.__kbh || innerHeight }) }, flag);
     const pg = await ctx.newPage(); pg.errs = []; pg.on('pageerror', e => pg.errs.push(e.message));
     await pg.route('https://nanbanqiu.test/**', r => new URL(r.request().url()).pathname === '/' ? r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }) : r.fulfill({ status: 404, body: '' }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
@@ -58,6 +58,12 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   await pg.click('.rc2 [data-z2="save"]'); s = await st(); T('第二步一个字没写点「记下」：进书写页', s && s.focus, s);
   await pg.keyboard.type('网前站远一点'); await pg.click('.sz-wp [data-zw=ok]'); await pg.waitForTimeout(300);
   T('第二步记下：存一条带 game_id 的记录', await pg.evaluate(() => GROWTH.logs.length === 1 && GROWTH.logs[0].game_id === 'g1' && GROWTH.logs[0].notes[0].body === '网前站远一点'));
+  // —— 弹层里只在书写页写了字、别的格子没动：关掉弹层再开，字还在（#1222 × 书写页）
+  { await pg.evaluate(() => { try { closeSheet() } catch (_) { } SZ.nd = {}; SZ.last = 'play'; document.querySelector('[data-a="szNew"]').click() }); await pg.waitForTimeout(400);
+    await pg.click('.sz-sh .sz-ci'); await pg.keyboard.type('只写了笔记'); await pg.click('.sz-wp [data-zw=ok]'); await pg.waitForTimeout(200);
+    await pg.evaluate(() => closeSheet()); await pg.waitForTimeout(400); await pg.evaluate(() => document.querySelector('[data-a="szNew"]').click()); await pg.waitForTimeout(400);
+    const v = await pg.evaluate(() => (document.querySelector('.sz-sh .sz-ci') || {}).value);
+    T('弹层：只在书写页写的字，关掉再开还在', v === '只写了笔记', v); await pg.evaluate(() => closeSheet()) }
   T('页面没有报错', !pg.errs.length && !off.errs.length, [pg.errs, off.errs]);
   console.log(`growth_write: ${pass} 通过, ${fail} 失败`); await b.close(); process.exit(fail ? 1 : 0);
 })();
