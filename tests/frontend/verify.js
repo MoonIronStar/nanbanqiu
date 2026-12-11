@@ -219,6 +219,9 @@ async function run(b,plat){const W=plat==='Web',ctx=await ctxFor(b,plat),pg=awai
   {const L=R[plat].analytics_off.all;T(plat+' analytics_off is last',L.length&&L[L.length-1].ev==='analytics_off',L.map(e=>e.ev))}
   await S('off_silent',[],async()=>{await goTab('disc');await wait(200);await click(W?'#colL [data-flv="1"]':'#chips [data-a="filter"]');await close();await click('[data-mode="map"]')});
   T(plat+' nothing sent while off',R[plat].off_silent.all.length===0,R[plat].off_silent.all.map(e=>e.ev));
+  // 无头 Chrome 刷新 file:// 页面时偶尔把整个 localStorage 丢掉（#1287：43 次红 7 次）。先查页面确实写了开关，丢了就补回刷新前的内容，这里要查的是「读回后不发事件」
+  const kept=await js(()=>({...localStorage}));T(plat+' off is saved',kept.nbq_analytics_off==='1',kept.nbq_analytics_off);
+  await ctx.addInitScript(k=>{if(localStorage.getItem('nbq_analytics_off')===null&&!localStorage.getItem('nbq_anon'))for(const n in k)localStorage.setItem(n,k[n])},kept);
   await pg.reload();await wait(900);T(plat+' reload while off: nothing',(await ev()).length===0);
   await close();await goTab('me');await wait(300);
   await S('analytics_on',[['analytics_on',{}]],()=>js(()=>anSetOff(false)));
