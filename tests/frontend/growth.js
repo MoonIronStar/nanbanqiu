@@ -193,6 +193,10 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     await pg.evaluate(() => nbqRefresh()); await pg.waitForTimeout(300); await openPage();
     const card = () => pg.evaluate(() => { const c = document.querySelector('.sz-cd'); return c ? c.dataset.card + '|' + c.innerText.replace(/\s+/g, ' ') : '' });
     T(tag('打完没写：出最近一场，一行带形式、球场、球友'), /^pending\|.*双打 · Test Tennis Club · Ken/.test(await card()) && await pg.evaluate(() => document.querySelectorAll('.sz-cd').length === 1), await card());
+    // 昵称里的分隔符换成空格：原样带进「对手」框的话，保存时 szNames 会把一个人拆成两个（#1271，口径同 20261211_growth_open_v3）
+    const nm = [['Li,Ming', 'Li Ming'], ['a/b', 'a b'], ['王、李', '王 李'], ['x ／， y', 'x y'], ['/Zed/', 'Zed'], ['abcdefghij,klm', 'abcdefghij k'], ['abcdefghijk,lm', 'abcdefghijk'], ['///', null]];
+    const got = await pg.evaluate(([k, g, ns]) => { const u = U(k), old = u.name, r = ns.map(n => { u.name = n; const w = szMyGames().find(x => x.id === g).who; return [w, szNames(szNamesIn(w))] }); u.name = old; return r }, [KEN, id(901), nm.map(c => c[0])]);
+    nm.forEach(([n, w], i) => T(tag(`昵称「${n}」带进对手是一个人（存一遍不拆开）`), JSON.stringify(got[i]) === JSON.stringify([w ? [w] : [], w ? [w] : []]), got[i]));
     await tap('[data-a="szPenSkip"]'); await until(async () => /好，这场先放着/.test(await card()), 20);
     T(tag('先不写：POST /api/growth/skip，卡里回一句'), S.skipPosts[0].game_id === id(901) && /好，这场先放着/.test(await card()), await card());
     T(tag('先不写：收起后换下一场（取消的、9 天前的不出）'), await until(async () => (await card()).startsWith('pending|') && await pg.evaluate(g => SZ.pg && SZ.pg.id === g, id(902)), 30), await card());

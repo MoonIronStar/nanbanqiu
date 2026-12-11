@@ -81,11 +81,13 @@ const szPaint=f=>{SZ.force=!!f;try{if(typeof renderMe==='function'){if(SZ.open)r
 /* ---- 顶部卡（ADR 0025 D7）：打完没写 → 回访 → 还没记过。规则层 grPickCard 挑一张 ---- */
 const SZ_FMT={singles:'single',doubles:'double',rally:'single'};
 const szDayOf=d=>new Date(+cwDayStart(d)+12*36e5).toISOString().slice(0,10);
+// 昵称带进名字框前，分隔符换成空格（不然保存时 szNames 把一个人拆成两个），换完再截 12 字；口径同服务器 api_growth_open（#1271）
+const szOneName=w=>szNames(w).join(' ').replace(/\s+/g,' ').slice(0,12).trim();
 // 内存里我（发起 / 已通过）的球局 → 规则层的形状
 // 记进手帐的场地最多 30 字（服务器上限）：全名放不下用简称，简称也放不下就截（#1260）。只管写入和表单预填（rec），页面显示仍用全名
 const szPlaceName=v=>[v.name,v.short].find(x=>x&&[...x].length<=30)||[...(v.name||'')].slice(0,30).join('').trim();
 function szMyGames(){if(!ME||typeof GAMES==='undefined')return[];return GAMES.map(V).filter(c=>c.isHost||c.mine==='approved').map(c=>({id:c.id,on:szDayOf(c.start),start:c.start,ended:c.past||c.status==='completed',cancelled:c.status==='cancelled',
-  fmt:SZ_FMT[c.game_type]||'single',place:c.v?c.v.name:'',rec:c.v?szPlaceName(c.v):'',dur:c.duration_min>0?Math.round(c.duration_min/6)/10:null,who:c.appr.filter(p=>p.user_id!==ME.id).map(p=>(U(p.user_id)||{}).name).filter(Boolean).map(w=>w.slice(0,12)).slice(0,6)}))}
+  fmt:SZ_FMT[c.game_type]||'single',place:c.v?c.v.name:'',rec:c.v?szPlaceName(c.v):'',dur:c.duration_min>0?Math.round(c.duration_min/6)/10:null,who:c.appr.filter(p=>p.user_id!==ME.id).map(p=>szOneName((U(p.user_id)||{}).name||'')).filter(Boolean).slice(0,6)}))}
 const szFirstK=()=>'nbq_sz_first_'+(ME?ME.id:'');
 const szFirstSeen=()=>{try{return!!localStorage.getItem(szFirstK())}catch(_){return false}};
 const szDw=(s,t)=>{const d=-grDaysAgo(s,t);return d===0?'今天':d===1?'明天':d===2?'后天':grMd(s)+' '+grWd(s)};
