@@ -69,7 +69,7 @@ try {
   const names = ['api_growth_get', 'api_growth_assess', 'api_growth_skip', 'nbq_growth_export', 'nbq_growth_wipe'];
   const before = await Promise.all(names.map(src));
   const mig = fs.readFileSync(path.join(DIR, 'server/migrations/20261209_growth_assess.sql'), 'utf8');
-  let e1 = null; try { await q(mig); await q(mig); for (const m of ['20261211_growth_open', '20261211_growth_open_v2']) await q(fs.readFileSync(path.join(DIR, 'server/migrations', m + '.sql'), 'utf8')) /* #1254 重新定义过 get / export / wipe，按顺序再跑 */ } catch (e) { e1 = e.message } T('迁移连跑两次不报错', e1 === null, e1);
+  let e1 = null; try { await q(mig); await q(mig); for (const m of ['20261211_growth_open', '20261211_growth_open_v2', '20261211_growth_open_v3']) await q(fs.readFileSync(path.join(DIR, 'server/migrations', m + '.sql'), 'utf8')) /* #1254 重新定义过 get / export / wipe，按顺序再跑 */ } catch (e) { e1 = e.message } T('迁移连跑两次不报错', e1 === null, e1);
   T('迁移里的函数与 schema.sql 一致', (await Promise.all(names.map(src))).every((s, i) => s === before[i]));
 } catch (e) { fail++; console.log('FAIL 异常 ' + e.stack) } finally { await pool?.end(); c.stop() }
 console.log(`growth_assess: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
