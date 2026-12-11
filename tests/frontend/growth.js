@@ -20,7 +20,7 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const W = f.includes('Web'), tag = s => `${W ? 'Web' : 'PWA'}${on ? '' : '（开关关）'} ${s}`;
     const ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
-    await pg.addInitScript(v => { try { localStorage.setItem('nbq_ff_growth', v) } catch (_) { } }, on ? '1' : '0');
+    await pg.addInitScript(v => { try { localStorage.setItem('nbq_ff_growth', v); localStorage.setItem('nbq_ff_grwrite', '0') } catch (_) { } }, on ? '1' : '0');
     let seq = 100; const S = { me: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date().toISOString(), gender: null, club_ids: [], pact_accepted_at: new Date().toISOString() },
       logs: null, opened: true, opens: 0, imp: [], games: [], parts: [], skips: [], skipPosts: [], assess: [], assessPosts: [], today: null, ins: [], later: [], log: [], posts: [], dels: [], gets: 0, getFail: false, postFail: null, closed: {}, recaps: [] };
     await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });

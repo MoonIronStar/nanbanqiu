@@ -6,7 +6,7 @@ await ctx.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','0')}catch(_)
 await pg.goto('file:///mnt/user-data/outputs/南伴球_Web.html');await pg.settle(800);
 await pg.evaluate(()=>{closeModal();setWho('jason',true)});await pg.settle(200);
 const E=f=>pg.evaluate(f),has=async s=>(await pg.locator(s).count())>0,vis=async s=>await pg.locator(s).first().isVisible().catch(()=>false);
-T('页签只剩：发现球局 / 我的球局 / 场边',JSON.stringify(await E(()=>[...document.querySelectorAll('#tabs [data-tab]')].map(x=>x.dataset.tab)))===JSON.stringify(['disc','mine','side']));
+T('页签只剩：发现球局 / 我的球局 / 场边 / 手帐',JSON.stringify(await E(()=>[...document.querySelectorAll('#tabs [data-tab]')].map(x=>x.dataset.tab)))===JSON.stringify(['disc','mine','side','growth']));
 // 右上角：只有一个铃铛（消息 + 通知合一），头像菜单是账号中心（11-24 导航整理）
 T('右上角没有单独的「消息」图标，只有一个铃铛',!(await has('.nav [data-cx="inbox"]'))&&(await pg.locator('.nav [data-a="notif"]').count())===1);
 await pg.click('.nav [data-a="notif"]');await pg.settle(300);
