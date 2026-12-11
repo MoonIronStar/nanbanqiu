@@ -193,6 +193,12 @@ try {
     T(`昵称「${cases[i][0]}」带入为 ${JSON.stringify(want)}`, JSON.stringify(got) === JSON.stringify(want), got);
   }
 
+  // —— 重复记录口径（#1271，ADR 0025 D11）：手记过、没关联球局的同一场照常带入，不按「同一天 + 同球场」猜
+  const W = await mkU(30, 'Wen'), gDup = await mk({ host: W, others: [R], at: `timestamptz '2026-03-05 02:00:00+00'` });
+  T('先手记一条同一天、同球场（不关联球局）', (await save(W, { played_on: '2026-03-05', place: 'Royal Park Tennis', notes: [{ kind: 'good', body: '手记的' }] })).ok);
+  const od = await open(W), wl = (await get(W)).logs;
+  T('照常带入：手记那条原样，另有一条带入的', od.ok && od.v.added === 1 && wl.length === 2 && wl.some(l => !l.game_id && !l.auto && l.notes.length === 1) && wl.some(l => l.game_id === gDup && l.auto), [od, wl]);
+
   // —— 权限
   T('没登录 → login_required', bad(await open(null), 'login_required'));
   T('别人看不到我的打开记录，也不能直接写', (await as(B, 'select count(*)::int v from growth_opens')).v === 0 && !(await as(B, `insert into growth_opens(user_id) values ('${B}')`)).ok);
