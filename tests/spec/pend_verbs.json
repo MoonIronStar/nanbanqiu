@@ -19,7 +19,7 @@
  ],
  "max": {
   "writes": 31,
-  "direct": 28,
+  "direct": 29,
   "texts": 10
  },
  "writes": [
@@ -366,6 +366,12 @@
   }
  ],
  "direct": [
+  {
+   "file": "src/shared/script/0507-手帐_起步.js",
+   "ctx": "(async()=>{let r=null;try{r=await NBQ_NET.post(",
+   "kind": "own-state",
+   "why": "手帐第一次打开带入打过的球：页面自己显示「正在整理你打过的球…」，失败不弹提示、下次进页再试"
+  },
   {
    "file": "src/pwa/script/0263-添加到桌面_入口接线.js",
    "ctx": "peof NBQ_NET!=='undefined'&&NBQ_NET)NBQ_NET.post(",

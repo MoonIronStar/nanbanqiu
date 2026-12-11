@@ -31,6 +31,7 @@ const f30 = L('2026-11-09', { notes: [N('fix', '抛球偏后'), N('good', '正�
 T('回访：只问 21–120 天的想改进，旧的在前', JSON.stringify(R.grFixDue([f30, f60, f10, f200], TODAY).map(n => n.body)) === '["上网慢","抛球偏后"]');
 const asked = L('2026-11-09', { notes: [N('fix', '刚问过', { asked_on: '2026-12-01' })] }), askedOld = L('2026-11-09', { notes: [N('fix', '问过很久', { asked_on: '2026-11-10' })] });
 T('回访：asked_on 不到 21 天不再问，≥ 21 天又问', R.grFixDue([asked, askedOld], TODAY).map(n => n.body).join() === '问过很久');
+T('打完没写：自动带入、本人没动过的记录不算记过', (g => R.grPending([g], [{ game_id: 'a', auto: true }], [], TODAY) === g && R.grPending([g], [{ game_id: 'a', auto: false }], [], TODAY) === null && R.grPending([g], [{ game_id: 'a', auto: true }], ['a'], TODAY) === null)({ id: 'a', on: TODAY, ended: true }));
 T('顶部卡：打完没写优先', R.grPickCard({ logs: [f30, f60], today: TODAY, pending: { id: 'g1' } }).n === 'pending');
 T('顶部卡：回访一件 / 几件（最多 3）', R.grPickCard({ logs: [f30], today: TODAY }).n === 'check1' && R.grPickCard({ logs: [f30, f60], today: TODAY }).n === 'checkN'
   && R.grPickCard({ logs: [1, 2, 3, 4].map(i => L('2026-11-0' + i, { notes: [N('fix', 'x' + i)] })), today: TODAY }).notes.length === 3);

@@ -22,13 +22,14 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
     await pg.addInitScript(v => { try { localStorage.setItem('nbq_ff_growth', v) } catch (_) { } }, on ? '1' : '0');
     let seq = 100; const S = { me: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date().toISOString(), gender: null, club_ids: [], pact_accepted_at: new Date().toISOString() },
-      logs: null, games: [], parts: [], skips: [], skipPosts: [], assess: [], assessPosts: [], today: null, ins: [], later: [], log: [], posts: [], dels: [], gets: 0, getFail: false, postFail: null, closed: {}, recaps: [] };
+      logs: null, opened: true, opens: 0, imp: [], games: [], parts: [], skips: [], skipPosts: [], assess: [], assessPosts: [], today: null, ins: [], later: [], log: [], posts: [], dels: [], gets: 0, getFail: false, postFail: null, closed: {}, recaps: [] };
     await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
       const m = r.request().method(), p = u.pathname, pd = r.request().postData(), body = pd ? JSON.parse(pd) : null; const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
       if (p !== '/api/events') S.log.push(m + ' ' + p);
-      if (p === '/api/growth' && m === 'GET') { S.gets++; return S.getFail ? J(500, { error: 'server' }) : J(200, { logs: S.logs, assess: S.assess, skips: S.skips }) }
+      if (p === '/api/growth' && m === 'GET') { S.gets++; return S.getFail ? J(500, { error: 'server' }) : J(200, { logs: S.logs, assess: S.assess, skips: S.skips, opened: S.opened }) }
+      if (p === '/api/growth/open' && m === 'POST') { S.opens++; if (S.openHold) await S.openHold; if (S.openFail) return J(500, { error: 'server' }); S.opened = true; S.logs = S.logs.concat(S.imp); return J(200, { first: true, added: S.imp.length }) }
       if (p === '/api/growth' && m === 'POST') { S.posts.push(body); if (S.postFail) return J(422, { error: S.postFail, detail: 'place' });
-        const old = body.id && S.logs.find(l => l.id === body.id), lg = { ...(old || {}), ...body, id: body.id || id(++seq), game_id: body.game_id || (old && old.game_id) || null, venue_id: null,
+        const old = body.id && S.logs.find(l => l.id === body.id), lg = { ...(old || {}), ...body, id: body.id || id(++seq), auto: false, game_id: body.game_id || (old && old.game_id) || null, venue_id: null,
           notes: body.notes.map((n, i) => ({ ...(old && old.notes.find(x => x.id === n.id) || { insights: [], asked_on: null }), ...n, id: n.id || id(++seq), pos: i + 1 })) };
         S.logs = S.logs.filter(l => l.id !== lg.id).concat([lg]); return J(200, { log: lg }) }
       if (p === '/api/growth/assess' && m === 'POST') { S.assessPosts.push(body); const row = { assessed_on: S.today, ...body }; S.assess = S.assess.filter(a => a.assessed_on !== S.today).concat([row]); return J(200, { assess: row }) }
@@ -376,6 +377,36 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       S.assess = []; S.logs = keep.logs.slice(0, 1).map(l => ({ ...l, notes: [] })); await load(); await tap('[data-a="szTab"][data-t="grow"]');
       T(tag('成长页空状态带自评按钮'), await pg.evaluate(() => !!document.querySelector('.sz-emp [data-a="szAssess"]')));
       await shut(); Object.assign(S, keep); S.me.club_ids = []; await pg.evaluate(() => { SZ.tab = 'log'; SZ.qk = null; return nbqRefresh() }); await pg.waitForTimeout(300); }
+    // —— 首次打开带入（#1288 第 2 项，ADR 0025 D11 / #1271）
+    { const keep = { logs: S.logs, assess: S.assess, games: S.games, parts: S.parts, skips: S.skips }, n0 = await pg.evaluate(() => Date.now()), d1 = new Date(Date.parse(today) - 864e5).toISOString().slice(0, 10);
+      const g = (n, h) => ({ id: id(n), share_code: 'I' + n, starts_at: new Date(n0 - h * 36e5).toISOString(), duration_min: 90, venue_id: VENUES[0].id, game_type: 'doubles', capacity: 4, host_id: ME, status: 'open', utr_min: 4, utr_max: 5 });
+      const auto = (n, gid, on) => ({ id: id(n), game_id: id(gid), played_on: on, kind: 'play', fmt: 'double', venue_id: null, place: '带入球场', partners: [], opponents: ['Emma'], score: null, coach: null, lesson_kind: null, fee: null, dur_h: 2, auto: true, notes: [] });
+      S.logs = []; S.assess = []; S.skips = []; S.games = [g(991, 3), g(992, 5)]; S.parts = [991, 992].flatMap(n => [{ game_id: id(n), user_id: ME, role: 'host', status: 'approved' }, { game_id: id(n), user_id: KEN, role: 'player', status: 'approved' }]);
+      S.opened = false; S.imp = [auto(801, 991, today), auto(802, 992, d1)]; S.openFail = true; const o0 = S.opens;
+      const load = async () => { await shut(); await pg.evaluate(async () => { SZ.imp = null; SZ.tab = 'log'; SZ.yr = null; GROWTH = { ok: false, logs: [], assess: [], skips: [] }; await nbqRefresh() }); await pg.waitForTimeout(300) };
+      const text = () => pg.evaluate(() => (document.querySelector('.sz') || {}).innerText || ''), hi = () => pg.evaluate(() => (document.querySelector('.sz-hi small') || {}).textContent);
+      await load(); await openPage(); await until(() => S.opens > o0, 20); await pg.waitForTimeout(400);
+      T(tag('带入失败：页面照常（起步页），只调一次'), S.opens === o0 + 1 && await pg.evaluate(() => !!document.querySelector('[data-card="quick"],[data-card="pending"]')), [S.opens - o0, await text()]);
+      S.openFail = false; let release; S.openHold = new Promise(r => release = r);
+      if (W) { await tap('#tabs [data-tab="disc"]'); await pg.waitForTimeout(200) } else await tap('[data-a="szBack"]');
+      await openPage(); await until(() => S.opens > o0 + 1, 20);
+      T(tag('下次打开重试；带入中只有一句「正在整理你打过的球…」'), S.opens === o0 + 2 && /正在整理你打过的球…/.test(await text()) && await pg.evaluate(() => !document.querySelector('.sz-cd,.sz-hero,.sz-tabs')), await text());
+      release(); S.openHold = null; await until(async () => (await ents()).length === 2, 30);
+      T(tag('带入后：列表里是带入的两场，顶部一句来源提示'), (await ents()).join() === '带入球场,带入球场' && (await hi()) === '已放入你在南伴球打过的 2 场。不想要的可以删。', [await ents(), await hi()]);
+      await openPage(); await pg.waitForTimeout(300); T(tag('带过一次：再打开不调'), S.opens === o0 + 2);
+      const meta = await pg.evaluate(() => (document.querySelector('[data-card="pending"] .sz-pm') || {}).textContent || '');
+      T(tag('带入的记录不算记过：最近一场照常问，一行按带入记录写'), /双打 · 带入球场 · Emma/.test(meta), meta);
+      T(tag('带入的记录不算记过：赛后详情行与第二步照常'), await pg.evaluate(gid => rcGr(gid) === '', id(991)), await row(id(991)));
+      await tap('[data-a="szPenMeta"]'); await pg.waitForTimeout(250);
+      T(tag('带入场次点开补全：按带入记录预填'), await pg.evaluate(() => document.getElementById('szPlace').value === '带入球场' && document.getElementById('szOpp').value === 'Emma' && document.getElementById('szDur').value === '2'));
+      const n1 = S.posts.length; await tap('[data-a="szSave"]'); await until(() => S.posts.length > n1, 20); await pg.waitForTimeout(300);
+      const p1 = S.posts[n1] || {}; T(tag('带入场次弹层保存：带记录 id，不另建'), p1.id === id(802) && p1.game_id === id(992) && S.logs.length === 2, p1);
+      await openPage(); await pg.evaluate(() => { const ta = document.querySelector('.sz-cd .sz-ci'); ta.value = '补一句'; ta.dispatchEvent(new Event('input', { bubbles: true })) });
+      const n2 = S.posts.length; await tap('[data-a="szPenSave"]'); await until(() => S.posts.length > n2, 20); await pg.waitForTimeout(300);
+      const p2 = S.posts[n2] || {}; T(tag('带入场次卡里记下：带记录 id，对手用带入记录里的（不用球局名单）'), p2.id === id(801) && JSON.stringify(p2.opponents) === '["Emma"]' && p2.place === '带入球场' && p2.dur_h === 2 && p2.notes.length === 1, p2);
+      T(tag('记过之后：不再问，赛后详情行是已记'), await pg.evaluate(gid => rcGr(gid) === 'log', id(991)));
+      S.opened = true; await load(); await openPage(); T(tag('以后打开：没有来源提示'), !/已放入/.test(await text()));
+      await shut(); Object.assign(S, keep); S.imp = []; await pg.evaluate(() => { SZ.imp = null; return nbqRefresh() }); await pg.waitForTimeout(300); }
     // —— 退出登录：清掉
     await pg.evaluate(() => { szBye('好。', '', 200); sbaLogout(); render() }); await pg.waitForTimeout(400);   // 卡里那句还没收起就退出：定时器不能报错（#1168）
     T(tag('退出登录：手帐数据清空、入口不在'), await pg.evaluate(W => GROWTH.logs.length === 0 && !GROWTH.ok && !SZ.open && SZ.yr === null && !SZ.nb.card && SZ.tab === 'log' && !SZ.skv && !document.querySelector('.sz-yv') && (W ? !document.querySelector('#tabs [data-tab="growth"]') : true), W));

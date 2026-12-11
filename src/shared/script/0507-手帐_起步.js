@@ -1,7 +1,7 @@
 /* ===== 手帐起步页（#1288 第 1 项，ADR 0025 D11）：0 条记录时 = 快速记录、第一笔手记、自评卡 =====
  * 条数按全部记录算，和所选年份无关。快速记录只问日期（不预选）和球场（可不选）；单双打留空，不替用户编。
  * 选择放 SZ.qk（只在内存，重画 / 写失败后还在；换账号清掉）；点选只改 DOM，不重画（系统日期滚轮开着时重画会把它关掉）。 */
-const szStartCover=(back)=>`<section class="sz-hero">${back}<div class="sz-bar"><span class="sz-nm">我的网球手帐</span></div><div class="sz-hi">${grGreetHour(cwOf(new Date()).getHours())}${ME&&ME.name?'，'+esc(ME.name):''}<small>从第一笔手记开始。</small></div></section>`;
+const szStartCover=(back)=>`<section class="sz-hero">${back}<div class="sz-bar"><span class="sz-nm">我的网球手帐</span></div><div class="sz-hi">${grGreetHour(cwOf(new Date()).getHours())}${ME&&ME.name?'，'+esc(ME.name):''}<small>${szImpNote()||'从第一笔手记开始。'}</small></div></section>`;
 const szQk=()=>SZ.qk||(SZ.qk={k:'',d:'',v:'',other:''});
 const szUsual=()=>(ME?venChips():[]).slice(0,3).map(v=>szPlaceName(VEN[v]));
 const szShift=(s,n)=>new Date(Date.parse(s)-n*864e5).toISOString().slice(0,10);
@@ -41,3 +41,13 @@ function szQkAct(a){const d=a.dataset,q=szQk();
     const p=document.getElementById('szPlace');if(p&&pl)p.value=pl;return}
   if(d.a==='szQkDay')q.k=d.k;else q.v=q.v===d.k?'':d.k;szQkSync()}
 if(typeof document!=='undefined')document.addEventListener('input',e=>{const id=e.target.id;if(id!=='szQkDate'&&id!=='szQkPlace')return;szQk()[id==='szQkDate'?'d':'other']=e.target.value;szQkSync()});
+
+/* ---- 首次打开带入（#1288 第 2 项，ADR 0025 D11）----
+ * 服务器说没打开过（opened=false）才调 POST /api/growth/open，每人一次由服务器保证。SZ.imp：null 没调 / 'run' 整理中 / 'fail' 这次没成（下次打开重试）/ 数字 = 刚带入几场（离开页面就不再提示）。
+ * 不走 nbqWrite：这不是用户点的动作，失败不弹提示，页面照常用。 */
+function szImport(){if(!nbqOn()||NBQ_STALE||!ME||!GROWTH.ok||GROWTH.opened!==false||SZ.imp!=null)return;SZ.imp='run';const who=ME.id,mine=()=>ME&&ME.id===who;
+  (async()=>{let r=null;try{r=await NBQ_NET.post('/api/growth/open',{})}catch(_){}if(!mine())return;
+    if(r&&r.ok){try{await nbqRefresh()}catch(_){}if(!mine())return;GROWTH.opened=true;SZ.imp=+(r.data&&r.data.added)||0}else SZ.imp='fail';szPaint(1)})()}
+const szImpNote=()=>SZ.imp>0&&GROWTH.logs.length?`已放入你在南伴球打过的 ${SZ.imp} 场。不想要的可以删。`:'';
+// 这场球已经有带入的记录（本人还没保存过）：卡片和表单按那条记录走并带上它的 id，不用球局名单盖掉服务器筛过的内容
+function szAsLog(g){const a=g&&GROWTH.logs.find(l=>l.auto&&l.game_id===g.id);return a?{...g,logId:a.id,on:a.played_on,fmt:a.fmt||g.fmt,place:a.place,rec:a.place,who:a.opponents,partners:a.partners,score:a.score,dur:a.dur_h}:g}
