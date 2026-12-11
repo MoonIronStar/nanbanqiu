@@ -15,6 +15,8 @@ const grAsc=(a,b)=>a.played_on.localeCompare(b.played_on)||String(a.id).localeCo
 const grHours=ls=>ls.reduce((a,l)=>a+(+l.dur_h||0),0);
 /* 年份筛选：range = 年份数字或 'all' */
 const grInRange=(ls,range)=>range==='all'?ls.slice():ls.filter(l=>l.played_on.startsWith(String(range)));
+// 默认看哪一年（ADR 0025 D11）：今年少于 5 条看「全部」，跨年那天旧记录不会消失
+const grDefYear=(ls,today)=>{const y=+today.slice(0,4);return grInRange(ls,y).length<5?'all':y};
 /* 比分 → 输赢：数各盘（a:b / a-b / a：b），盘多者赢；平或看不出 → null */
 function grScoreRes(s){const m=String(s||'').match(/\d+\s*[:：\-]\s*\d+/g);if(!m)return null;let w=0,l=0;
   m.forEach(x=>{const[a,b]=x.split(/[:：\-]/).map(n=>+n);if(a>b)w++;else if(b>a)l++});return w>l?'win':l>w?'lose':null}
@@ -41,7 +43,7 @@ function grFixDue(ls,today){return grAllNotes(ls).filter(n=>{if(n.kind!=='fix')r
   return d>=21&&d<=120&&(!n.asked_on||grDaysAgo(n.asked_on,today)>=21)}).reverse()}
 /* 打完没写：我（发起 / 已通过）的球局里，已结束、没取消、7 天内、没记过（logs.game_id）、没点「先不写」的，最近的一场；没有 → null。
  *   gs = [{id, on:'YYYY-MM-DD'(当地日), ended, cancelled, …}]（调用方从内存球局转好，只放我参加的） */
-function grPending(gs,logs,skips,today){const done=new Set([...(logs||[]).map(l=>l.game_id).filter(Boolean),...(skips||[])]);
+function grPending(gs,logs,skips,today){const done=new Set([...(logs||[]).filter(l=>!l.auto).map(l=>l.game_id).filter(Boolean),...(skips||[])]);
   return(gs||[]).filter(g=>g.ended&&!g.cancelled&&!done.has(g.id)&&grDaysAgo(g.on,today)>=0&&grDaysAgo(g.on,today)<=7).sort((a,b)=>b.on.localeCompare(a.on)||String(b.id).localeCompare(String(a.id)))[0]||null}
 /* 顶部卡：打完没写 → 回访（一件 / 几件，最多 3）→ 还没记过；一次一张。
  *   c = {logs, today, pending(打完没写的球局，调用方算), firstSeen(本机点过「以后再说」)} → {n:'pending'|'check1'|'checkN'|'first', ...} 或 null */
