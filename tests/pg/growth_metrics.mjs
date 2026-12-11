@@ -43,7 +43,7 @@ try {
   await q('insert into growth_opens(user_id) values ($1)', [B]);
   T('带入没动过的不算记了、不算记过的人、打开了也算没写过', await nums() === '1/3 1/3 1/3 1/3 1/1 1/3', await nums());
 
-  await mk(12, [A]);   // A 在窗口里打了两场：人次 +1，人数不变
+  await mk(12, [A, X]);   // A 在窗口里打了两场：人次 +1，人数不变（一个人的局不算打过，搭一个内部账号）
   T('第 4 项按人去重：人次变 4，打过球的人还是 3', await nums() === '1/4 1/4 1/4 1/3 1/1 1/3', await nums());
   await log(C, null, 40); await log(C, null, 25);   // C 下一次动笔在第 15 天
   T('第 2 周上界：第 15 天才又写的进分母不进分子', await nums() === '1/4 1/4 1/4 2/3 1/2 2/3', await nums());
