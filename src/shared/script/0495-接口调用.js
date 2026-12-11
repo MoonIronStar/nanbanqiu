@@ -144,11 +144,18 @@ const NBQ_INV_KINDS=new Set(['invite','invite_counter','invite_accepted','invite
 // 球友（#110）：不带球局；开关开着才收（关着时这两种通知不显示）
 const NBQ_BUDDY_KINDS=new Set(['buddy_request','buddy_accepted']);
 const NBQ_NTF_KINDS=new Set(['request','approved','rejected','full','player_left','game_cancelled','joined','expired','unfilled','unfilled_end','postponed','changed','soon','reopen']);
-function nbqFromNotif(r,me){return{id:Number(r.id),user_id:me,kind:r.kind,game_id:r.game_id||null,from:r.actor_id||null,at:nbqMs(r.created_at),invite_id:r.invite_id||null,read:!!r.read_at,srv:true,synced:!!r.read_at}}
+// 场边三种（12-12 起服务器列表也给）：合并在数据库里做好了（人数、最近的人），前台只换成 0090-场边通知 用的字段；
+//   an / ac = 触发的人的场边名字和头像色（注销了 / 没给名片 = 一位球友），pb / ph / rb = 发布正文 / 照片数 / 回复正文（看不到的为空），sb_gone = 服务器判的已不在
+const NBQ_SB_KINDS=new Set(['sb_ball','sb_reply','sb_reply_to']);
+function nbqFromSbNotif(r,prof){const p=prof&&r.actor_id?prof[r.actor_id]:null,ok=p&&!p.gone;
+  return{sb_post_id:r.sb_post_id,sb_reply_id:r.sb_reply_id==null?null:Number(r.sb_reply_id),sb_count:Math.max(1,Number(r.sb_count)||1),
+    an:ok?(p.nickname||'球友'):'一位球友',ac:ok?nbqColor(p.avatar_color):'#E6E3DC',pb:r.sb_post_body||'',ph:Number(r.sb_photos)||0,rb:r.sb_reply_body||'',sb_gone:!!r.sb_gone}}
+function nbqFromNotif(r,me,prof){const n={id:Number(r.id),user_id:me,kind:r.kind,game_id:r.game_id||null,from:r.actor_id||null,at:nbqMs(r.created_at),invite_id:r.invite_id||null,read:!!r.read_at,srv:true,synced:!!r.read_at};
+  return NBQ_SB_KINDS.has(r.kind)?Object.assign(n,nbqFromSbNotif(r,prof)):n}
 // 过滤 + 转换（球局不在内存里的先不显示：文案要用球局的时间地点）。返回新到的在前，与前台 unshift 的顺序一致
 // 邀约类通知要带 invite_id，且邀约已读入内存（invIds）；不传 invIds 就不显示邀约类
-const nbqNtfOk=(r,gameIds,invIds)=>NBQ_BUDDY_KINDS.has(r.kind)?!!(typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON&&r.actor_id):NBQ_INV_KINDS.has(r.kind)?!!(r.invite_id&&invIds&&invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&gameIds.has(r.game_id));
-function nbqNtfList(rows,me,gameIds,invIds){return(rows||[]).filter(r=>nbqNtfOk(r,gameIds,invIds)).map(r=>nbqFromNotif(r,me))}
+const nbqNtfOk=(r,gameIds,invIds)=>NBQ_SB_KINDS.has(r.kind)?!!r.sb_post_id:NBQ_BUDDY_KINDS.has(r.kind)?!!(typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON&&r.actor_id):NBQ_INV_KINDS.has(r.kind)?!!(r.invite_id&&invIds&&invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&gameIds.has(r.game_id));
+function nbqNtfList(rows,me,gameIds,invIds,prof){return(rows||[]).filter(r=>nbqNtfOk(r,gameIds,invIds)).map(r=>nbqFromNotif(r,me,prof))}
 // 需要先补读球局的通知（球局不在内存里）
 const nbqNtfNeedGames=(rows,gameIds,invIds)=>(rows||[]).some(r=>NBQ_INV_KINDS.has(r.kind)?!!(invIds&&r.invite_id&&!invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&!gameIds.has(r.game_id)));
 // 还没告诉服务器的已读（本地点开 / 全部已读后 read=true，synced 还不是 true）
@@ -529,7 +536,7 @@ async function nbqPullNotifs(){if(!NBQ_NET||!ME)return false;
   NBQ_PULL_P=(async()=>{await nbqFlushReads();if(gone())return false;
     const r=await NBQ_NET.get('/api/notifications');if(!r.ok||gone())return false;
     let rows=r.data.notifications||[];const invIds=()=>new Set(INVITES.map(i=>i.id));if(nbqNtfNeedGames(rows,new Set(GAMES.map(g=>g.id)),invIds())){await nbqRefresh();if(gone())return false}
-    const before=new Set(NOTIFS.filter(n=>!n.read).map(n=>n.id)),list=nbqNtfList(rows,ME.id,new Set(GAMES.map(g=>g.id)),invIds());
+    const before=new Set(NOTIFS.filter(n=>!n.read).map(n=>n.id)),list=nbqNtfList(rows,ME.id,new Set(GAMES.map(g=>g.id)),invIds(),r.data.profiles||{});
     NOTIFS.splice(0,NOTIFS.length,...list);
     const fresh=list.some(n=>!n.read&&!before.has(n.id));
     if(fresh){await nbqRefresh();if(gone())return false}   // 有新通知就同时重读球局（申请人、同意状态都在那里），不管是谁调用的
