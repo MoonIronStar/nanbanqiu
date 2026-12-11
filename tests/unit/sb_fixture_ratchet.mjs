@@ -7,7 +7,6 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
 const ALLOW = [   // 剩下的（12-12）：迁一个删一行
   'tests/e2e/sb_publish.mjs',
   'tests/frontend/side_notif.js',
-  'tests/frontend/side_write.js',
   'tests/frontend/web_side.js',
   'tests/visual/shots.js',
   'tests/场边/lib.cjs',

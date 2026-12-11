@@ -59,7 +59,7 @@ function trig(next,why){if(AN.trig)return AN.trig;const el=Date.now()-(AN.clickT
   return AN_WHY_TRIG(why)}   // 没点击 / 点的不在白名单：用弹层给用户看的「为什么」文案归类（#365 步骤 4①：98% 是 other）
 function AN_WHY_TRIG(w){w=String(w||'');return/聊天/.test(w)?'chat':/性别/.test(w)?'create':/设置/.test(w)?'settings':/举报/.test(w)?'report':/约 TA/.test(w)?'invite':/球局/.test(w)&&/查看/.test(w)?'link':/球员卡/.test(w)?'card':'other'}
 wrap('openAuth',o=>function(next,why){
-  if(document.getElementById('otp')&&AUTH&&AN.login)return o.call(this,AUTH.next,AN.login.why);   // 验证码页「修改手机号」：还是同一次登录
+  {const otp=document.getElementById('otp');if(otp&&otp.closest('.show')&&AUTH&&AN.login)return o.call(this,AUTH.next,AN.login.why)}   // 验证码页「修改手机号」：还是同一次登录（弹层得还开着：真实登录成功后验证码框留在收起的弹层里，退出再登录不能沿用上一次的说明 #369）
   AN.login={trigger:trig(next,why),why};AN.clickEl=null;AN.lg={n:0};const r=o.apply(this,arguments);const gs=typeof A2P_GATE_SKIP!=='undefined'&&A2P_GATE_SKIP;if(gs)A2P_GATE_SKIP=false;   // 登录前「添加到桌面」拦截点了「先在浏览器里用」：登录漏斗里能分出这批人
   track('login_open',gs?{trigger:AN.login.trigger,gate:'skip'}:{trigger:AN.login.trigger});anOverlay('login');return r});
 // 登录漏斗（#297）：发送结果 / 验证结果 / 重发 / 放弃。不记手机号；原因用固定枚举（不用自由文本）。
