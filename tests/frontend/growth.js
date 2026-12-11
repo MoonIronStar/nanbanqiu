@@ -10,6 +10,9 @@ const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co', ME = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', KEN = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const VENUES = [{ id: '11111111-1111-4111-8111-111111111111', name: 'Test Tennis Club', short_name: 'Test TC', suburb: 'Malvern', surfaces: ['hard'], courts: 4, lights: true, indoor: false, booking_url: null, lat: -37.86, lng: 145.03 }];
+// 全名超过 30 字的两个球场（#1260）：一个有短简称，一个简称一样长
+VENUES.push({ ...VENUES[0], id: '22222222-2222-4222-8222-222222222222', name: 'Glendearg All Saints Malvern Tennis Club', short_name: 'Glendearg ASM TC' },
+  { ...VENUES[0], id: '33333333-3333-4333-8333-333333333333', name: 'Somewhere Behind The Old Library Courts', short_name: null });
 const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
@@ -303,6 +306,22 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       GROWTH.logs = []; GROWTH.assess = []; SZ.yr = null; SZ.tab = 'grow'; szPaint(1); const g = e(); SZ.tab = 'foot'; szPaint(1); const f = e();
       GROWTH.logs = L; GROWTH.assess = A; SZ.tab = t; szPaint(1); return /还没有笔记/.test(g) && /还没有足迹/.test(f) }));
     await pg.evaluate(() => { SZ.yr = null; szPaint(1) });
+    // —— 球场全名超过 30 字（服务器 place 上限）：带入时退到简称，简称也超就截断（#1260）
+    { const OWN = VENUES[2].name, n0 = await pg.evaluate(() => Date.now());
+      const keep = { games: S.games, parts: S.parts, logs: S.logs.slice() };
+      S.games = [[971, VENUES[1].id], [972, VENUES[2].id]].map(([n, v]) => ({ id: id(n), share_code: 'L' + n, starts_at: new Date(n0 - 3 * 36e5).toISOString(), duration_min: 90, venue_id: v, game_type: 'singles', capacity: 2, host_id: ME, status: 'open', utr_min: 4, utr_max: 5 }));
+      S.parts = S.games.flatMap(g => [{ game_id: g.id, user_id: ME, role: 'host', status: 'approved' }, { game_id: g.id, user_id: KEN, role: 'player', status: 'approved' }]);
+      await shut(); await pg.evaluate(() => nbqRefresh()); await pg.waitForTimeout(300);
+      const cardName = await pg.evaluate(g => rcGame(g).place, id(971));
+      T(tag('长球场名：页面显示仍用全名'), cardName === VENUES[1].name, cardName);
+      const np = S.posts.length; await done(id(971)); await until(async () => /^rc2\|/.test(await layer()), 15);
+      await pg.evaluate(() => { const ta = document.querySelector('.rc2 .sz-ci'); ta.value = '长名字球场'; ta.dispatchEvent(new Event('input', { bubbles: true })) });
+      await tap('.rc2 [data-z2="save"]'); await until(() => S.posts.length > np, 20);
+      T(tag('长球场名：赛后第二步记下时 place 用简称'), (S.posts[np] || {}).place === 'Glendearg ASM TC', S.posts[np]);
+      await until(async () => (await layer()) === '', 30); await openPage();
+      const v = await pg.evaluate(g => { szOpenSheet(null, rcGame(g)); return document.getElementById('szPlace').value }, id(972));
+      T(tag('长球场名：没有可用简称时「写一条」预填截到 30 字'), v === OWN.slice(0, 30).trim(), v);
+      await shut(); S.games = keep.games; S.parts = keep.parts; S.logs = keep.logs; await pg.evaluate(() => nbqRefresh()); await pg.waitForTimeout(300); }
     // —— 退出登录：清掉
     await pg.evaluate(() => { szBye('好。', '', 200); sbaLogout(); render() }); await pg.waitForTimeout(400);   // 卡里那句还没收起就退出：定时器不能报错（#1168）
     T(tag('退出登录：手帐数据清空、入口不在'), await pg.evaluate(W => GROWTH.logs.length === 0 && !GROWTH.ok && !SZ.open && SZ.yr === null && !SZ.nb.card && SZ.tab === 'log' && !SZ.skv && !document.querySelector('.sz-yv') && (W ? !document.querySelector('#tabs [data-tab="growth"]') : true), W));
