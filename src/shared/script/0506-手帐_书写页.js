@@ -18,7 +18,7 @@ function szWrOpen(src){if(SZW)return;const key=src.dataset.nb,from=src.closest('
   document.querySelector('.device').appendChild(el);SZW={el,key,from,n,me:ME&&ME.id};szNbDraw(box);ta.focus({preventScroll:true})}   // 聚焦要在点击里同步做，iOS 才弹键盘
 function szWrClose(){const w=SZW;if(!w)return null;SZW=null;const ta=w.el.querySelector('.sz-ci');ta.blur();w.el.remove();
   if((ME&&ME.id)!==w.me)return null;   // 开着页时换了账号：不把字带给别人
-  w.n.t=ta.value;w.n.e=-1;const src=szWrSrc(w.key);if(src){src.querySelector('.sz-ci').value=w.n.t;szNbDraw(src)}return src}
+  w.n.t=ta.value;w.n.e=-1;const src=szWrSrc(w.key);if(src){src.querySelector('.sz-ci').value=w.n.t;szNbDraw(src);if(src.closest('.sz-sh'))szKeepDraft()}return src}   // 弹层里的字在页外打的：关页时补存草稿
 if(typeof document!=='undefined'){document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   const act=t.closest('[data-zw]');if(act&&SZW){const a=act.dataset.zw,box=SZW.el.querySelector('.sz-nb'),ta=box.querySelector('.sz-ci');
     if(a==='next'){szNbEnter(box);SZW.n.t=ta.value;box.querySelector('.sz-nls').scrollTop=1e5;ta.focus({preventScroll:true});return}
