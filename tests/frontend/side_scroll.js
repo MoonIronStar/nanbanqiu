@@ -1,15 +1,19 @@
 // 场边页「整页被带起来 / 卡顿」的回归：手机端外壳钉在视口上（页面本身不能滚）、键盘弹出时外壳缩到可视区并收走底栏、
 // 输入框 ≥16px（iOS 不自动放大）、读到一半时别人的新动态不能硬跳滚动位置（先攒着亮「↑ N 条新动态」，回到顶部停稳后再放进来）、呼吸点不再动 box-shadow。
-const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js');
+// #369 D2c-2d：真实模式（nanbanqiu.app + 假接口 side_net_mock，夹具转成 feed 形状）；别人的新动态 = feed 轮询读到（MS.pendingNew），不再靠演示夹具的 INCOMING。
+const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js'); const M = require('../lib/side_net_mock.js'); const path = require('path');
+const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 400))) };
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  await ctx.addInitScript(SB_FIXTURE_JS); const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-  await pg.goto('file:///mnt/user-data/outputs/南伴球_PWA.html'); await pg.settle(800);
-  await pg.evaluate(() => { LOC.asked = true; closeSheet(); setWho('jason', true) }); await pg.settle(300);
+  const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+  const { S: MS, ids } = await M.install(pg, { DIR, data: M.fixtureToApi(SB_FIXTURE_JS) });
+  await M.signIn(pg);
   const E = (f, a) => pg.evaluate(f, a), W = ms => pg.settle(ms);
-  await pg.click('#tabbar [data-tab="side"]'); await W(500);
+  await pg.click('#tabbar [data-tab="side"]');
+  await pg.waitForFunction(() => { const r = document.querySelector('#sbHost')?.shadowRoot; return r && r.querySelectorAll('[data-s="home"] .ln').length > 5 }, null, { timeout: 15000, polling: 50 });
+  await W(300);
 
   // ---- 外壳钉在视口上，页面本身不能滚 ----
   const sh = await E(() => { const d = document.querySelector('.device'), r = d.getBoundingClientRect(); return { pos: getComputedStyle(d).position, top: r.top, h: r.height, ih: innerHeight, docH: document.documentElement.scrollHeight, ov: getComputedStyle(document.documentElement).overflow } });
@@ -38,15 +42,14 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   T('呼吸点：动画在 ::after 上（合成层），本体不再动 box-shadow', dot.after === 'pu' && dot.self === 'none', dot);
 
   // ---- 读到一半时来了新动态：不跳、不插，只亮提示；回到顶部停稳后再放进来 ----
-  await E(() => { SBV.every = 400 });
-  const sc = () => E(() => document.querySelector('#sbHost').shadowRoot.querySelector('[data-sc="home"]').scrollTop);
+  const mk = k => ({ id: M.U(String(k)), user_id: ids.MIA, city: 'melb', body: '新来的第 ' + k + ' 条', topic_id: null, floor: 0, venue_id: null, photo_count: 0, photos: [], tone: '', replies_open: true, publish_at: new Date().toISOString(), balls: 0, replies: 0, mine: false, my_ball: false });   // 别人的新动态（feed 形状）
   await E(() => { document.querySelector('#sbHost').shadowRoot.querySelector('[data-sc="home"]').scrollTop = 600 }); await W(300);
-  const q0 = await E(() => SBV.qi), n0 = await E(() => SBV.L.length);
-  await pg.waitForFunction(q => SBV.qi >= q + 2 && (SBV.pend || []).length >= 1, q0, { timeout: 15000, polling: 100 }).catch(e => { throw new Error('等新动态攒到待显示队列超时（R003）' + '：' + e.message) });
+  const g0 = MS.feedGets; MS.pendingNew = mk(1); await E(() => { SBV.lastPoll = 0 });   // 触发一次 feed 轮询（每 3 秒一拍，到点才读）
+  await pg.waitForFunction(() => (SBV.pend || []).length >= 1, null, { timeout: 15000, polling: 100 }).catch(e => { throw new Error('等新动态攒到待显示队列超时（R003）' + '：' + e.message) });
+  T('读到一半时确实读了一次 feed、新动态被读进来', MS.feedGets > g0 && !MS.pendingNew, [g0, MS.feedGets]);
   const mid = await E(() => { const r = document.querySelector('#sbHost').shadowRoot; return { st: r.querySelector('[data-sc="home"]').scrollTop, pend: (SBV.pend || []).length, pill: r.querySelector('[data-more]').classList.contains('show'), txt: r.querySelector('[data-more]').textContent } });
   T('读到一半：滚动位置一动不动（没有硬跳）', mid.st === 600, mid);
   T('读到一半：新动态先攒着，亮「↑ N 条新动态」', mid.pend >= 1 && mid.pill && /条新动态/.test(mid.txt), mid);
-  await E(() => { SBV.every = 1e9 });
   await E(() => { document.querySelector('#sbHost').shadowRoot.querySelector('[data-sc="home"]').scrollTop = 0 }); await W(900);
   const held = await E(() => (SBV.pend || []).length);
   T('回到顶部停稳后：攒着的新动态仍攒着，不自己放进来（#344）', held >= 1, held);
@@ -55,11 +58,12 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   T('点提示条后：攒着的新动态放进列表，提示条收起', top.pend === 0 && !top.pill, top);
 
   // ---- 帖子卡片：手机上有关闭按钮，能下滑关闭（顶部条拖 / 内容在最上面时下拉），短拖弹回，内容滚下去后下拉不关 ----
-  await E(() => { SBV.every = 1e9 });
   const cdp = await ctx.newCDPSession(pg);
   const drag = async (x, y0, dy, steps = 10) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] }); for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 + dy * i / steps }] }); await pg.waitForTimeout(16) } };
   const rel = () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  const open = async () => { await E(() => { document.querySelectorAll('.banner.show').forEach(b => b.classList.remove('show'));  const r = document.querySelector('#sbHost').shadowRoot; SBV.api.open(+r.querySelector('[data-s="home"] .ln.pc').dataset.ln) }); await W(900) };
+  const pid = await E(() => { const r = document.querySelector('#sbHost').shadowRoot; return (r.querySelector('[data-s="home"] .ln.pc') || r.querySelector('[data-s="home"] .ln')).dataset.ln });
+  MS.replies[pid] = Array.from({ length: 30 }, (_, k) => ({ id: 7000 + k, user_id: ids.JAY, to_user: null, body: '回复第 ' + (k + 1) + ' 条，内容够长才能把卡片撑到可以往下滚', created_at: new Date(M.NOW - (30 - k) * 6e4).toISOString(), mine: false, hidden: false }));   // 详情要能滚下去 200px（下面「内容已滚下去后下拉不关」）
+  const open = async () => { await E(pid => { document.querySelectorAll('.banner.show').forEach(b => b.classList.remove('show'));  const r = document.querySelector('#sbHost').shadowRoot; SBV.api.open(pid) }, pid); await W(900) };
   const sst = () => E(() => { const r = document.querySelector('#sbHost').shadowRoot, sh = r.querySelector('.sheet'); return { open: SBV.open, top: Math.round(sh.getBoundingClientRect().top), tf: sh.style.transform, x: r.querySelector('.shx') ? r.querySelector('.shx').getBoundingClientRect().width : 0 } });
   await open(); let ss = await sst();
   T('帖子卡片：手机上有可见的关闭按钮（X）', ss.x >= 28, ss);
