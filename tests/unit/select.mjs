@@ -18,6 +18,12 @@ r = selectByChanged(['src/admin/script/0230-x.js']);
 T('改后台源文件：选 admin/', has(r, 'admin/') && !has(r, 'frontend/'), r);
 r = selectByChanged(['schema.sql']);
 T('改 schema.sql：选 schema/ 和 pg/', has(r, 'schema/') && has(r, 'pg/'), r);
+for (const f of ['schema.sql', 'server/migrations/20261211_growth_open_v3.sql', 'tests/e2e/growth.mjs']) {
+  r = selectByChanged([f]);
+  T('改手帐库函数 / 它的端到端（' + f + '）：选 frontend/e2e_growth', matches('frontend/e2e_growth', r.tokens) && matches('pg/growth_open', r.tokens), r);
+}
+r = selectByChanged(['server/migrations/20261203_admin_venue_alias.sql']);
+T('别的迁移不带手帐端到端', !matches('frontend/e2e_growth', r.tokens), r);
 r = selectByChanged(['server/api/handler.mjs']);
 T('改接口层：选 unit/api、pg/api、frontend/site', has(r, 'unit/api') && has(r, 'pg/api') && has(r, 'frontend/site'), r);
 r = selectByChanged(['tests/frontend/side_bar.js']);
