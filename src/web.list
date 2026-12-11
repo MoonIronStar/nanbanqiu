@@ -177,6 +177,7 @@ shared/script/0505-手帐_规则.js
 shared/script/0506-手帐_书写区.js
 shared/script/0506-手帐_书写页.js
 shared/script/0507-手帐.js
+shared/script/0507-手帐_起步.js
 shared/script/0508-手帐_足迹.js
 shared/script/0509-我的页重排_开关.js
 shared/script/0510-我的页行清单.js
