@@ -36,6 +36,6 @@
 .sz-qc button.on{background:var(--gs);border-color:var(--g);color:var(--g);font-weight:700}
 .sz.sz-start:has(.sz-cd) .sz-hero{padding-bottom:42px}.sz:has(.sz-hero) .sz-cd.sz-qk .sz-ck{margin-top:14px}.sz-qkin{display:block;margin-top:8px}.sz-qkin[hidden]{display:none}.sz-qkin input{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:16px;color:var(--ink);background:var(--bg)}
 .sz-qk .sz-qs{width:100%;margin-top:14px;border-radius:999px}.sz:has(.sz-hero) .sz-cd.sz-qk .sz-qm{color:var(--g)}.sz-qk .sz-qs:disabled{opacity:.4}.sz .sz-qm{display:block;width:100%;min-height:44px;text-align:center;margin-bottom:-10px;color:var(--g)}
-.sz-first{margin-top:20px}.sz-first>div{display:flex;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}.sz-first>div:last-child{border:0}
+.sz-sw{min-width:0}.sz-first{margin-top:20px}.sz-first>div{display:flex;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}.sz-first>div:last-child{border:0}
 .sz-first span{width:76px;flex:none;color:var(--mut);font-size:12px;line-height:22px}.sz-first p{margin:0;min-width:0;line-height:22px;overflow-wrap:anywhere}.sz-first small{display:block;color:var(--mut);font-size:12px}
 .sz .sz-self{display:block;width:100%;min-height:56px;margin-top:12px;padding:8px 16px;text-align:left;border:1px solid var(--line);border-radius:16px;background:var(--card)}.sz-self span{display:block;font-size:12px;color:var(--mut)}
