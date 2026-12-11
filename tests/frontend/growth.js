@@ -407,6 +407,21 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       T(tag('记过之后：不再问，赛后详情行是已记'), await pg.evaluate(gid => rcGr(gid) === 'log', id(991)));
       S.opened = true; await load(); await openPage(); T(tag('以后打开：没有来源提示'), !/已放入/.test(await text()));
       await shut(); Object.assign(S, keep); S.imp = []; await pg.evaluate(() => { SZ.imp = null; return nbqRefresh() }); await pg.waitForTimeout(300); }
+    // —— 跨年默认年份（#1288 第 3 项，ADR 0025 D11）：当年少于 5 条默认看「全部」，手选的优先
+    { const keep = S.logs.slice(), yr = +today.slice(0, 4);
+      const mk = (n, on) => ({ id: id(n), game_id: null, played_on: on, kind: 'play', fmt: 'single', venue_id: null, place: '旧球场', partners: [], opponents: [], score: null, coach: null, lesson_kind: null, fee: null, dur_h: 1, drills: [], notes: [], auto: false, created_at: new Date().toISOString() });
+      const old = k => Array.from({ length: k }, (_, i) => mk(700 + i, `${yr - 1}-11-${String(10 + i).padStart(2, '0')}`)), cur = k => Array.from({ length: k }, (_, i) => mk(720 + i, today));
+      const open = async ls => { S.logs = ls; await shut(); await pg.evaluate(async () => { SZ.tab = 'log'; SZ.yr = null; GROWTH = { ok: false, logs: [], assess: [], skips: [] }; await nbqRefresh() }); await pg.waitForTimeout(300); await openPage(); await pg.waitForTimeout(200);
+        return pg.evaluate(() => ({ on: (document.querySelector('.sz-yr button.on') || {}).textContent, n: document.querySelectorAll('.sz-ent').length, empty: /还没有记录/.test(document.querySelector('.sz').innerText) })) };
+      let r = await open(old(6));
+      T(tag('跨年：今年一条没有 → 默认「全部」，旧记录看得到'), r.on === '全部' && r.n > 0 && !r.empty, r);
+      r = await open([...old(3), ...cur(4)]);
+      T(tag('跨年：今年 4 条 → 默认「全部」'), r.on === '全部' && r.n === 7, r);
+      r = await open([...old(3), ...cur(5)]);
+      T(tag('跨年：今年满 5 条 → 默认今年'), r.on === String(yr) && r.n === 5, r);
+      await tap('[data-a="szYr"][data-y="all"]'); await pg.evaluate(() => nbqRefresh()); await pg.waitForTimeout(300);
+      T(tag('跨年：手选的优先，后台重读不改回去'), await pg.evaluate(() => SZ.yr === 'all'));
+      S.logs = keep; await shut(); await pg.evaluate(() => { SZ.yr = null; return nbqRefresh() }); await pg.waitForTimeout(300); }
     // —— 退出登录：清掉
     await pg.evaluate(() => { szBye('好。', '', 200); sbaLogout(); render() }); await pg.waitForTimeout(400);   // 卡里那句还没收起就退出：定时器不能报错（#1168）
     T(tag('退出登录：手帐数据清空、入口不在'), await pg.evaluate(W => GROWTH.logs.length === 0 && !GROWTH.ok && !SZ.open && SZ.yr === null && !SZ.nb.card && SZ.tab === 'log' && !SZ.skv && !document.querySelector('.sz-yv') && (W ? !document.querySelector('#tabs [data-tab="growth"]') : true), W));

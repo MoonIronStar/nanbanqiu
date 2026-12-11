@@ -15,6 +15,8 @@ const grAsc=(a,b)=>a.played_on.localeCompare(b.played_on)||String(a.id).localeCo
 const grHours=ls=>ls.reduce((a,l)=>a+(+l.dur_h||0),0);
 /* 年份筛选：range = 年份数字或 'all' */
 const grInRange=(ls,range)=>range==='all'?ls.slice():ls.filter(l=>l.played_on.startsWith(String(range)));
+// 默认看哪一年（ADR 0025 D11）：今年少于 5 条看「全部」，跨年那天旧记录不会消失
+const grDefYear=(ls,today)=>{const y=+today.slice(0,4);return grInRange(ls,y).length<5?'all':y};
 /* 比分 → 输赢：数各盘（a:b / a-b / a：b），盘多者赢；平或看不出 → null */
 function grScoreRes(s){const m=String(s||'').match(/\d+\s*[:：\-]\s*\d+/g);if(!m)return null;let w=0,l=0;
   m.forEach(x=>{const[a,b]=x.split(/[:：\-]/).map(n=>+n);if(a>b)w++;else if(b>a)l++});return w>l?'win':l>w?'lose':null}
