@@ -72,7 +72,7 @@ function szList(ls){if(!ls.length)return `<div class="sz-emp"><b>${SZ.yr==='all'
 function szPageHTML(){const back=typeof renderMe==='function'?'<button class="sz-back" data-a="szBack" aria-label="返回我的"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>':'';
   if(!szReady())return `<div class="sz">${back}<div class="sz-empty"><b>手帐还没读到</b><p>网络好了会自动出来。</p></div></div>`;
   szImport();if(SZ.imp==='run')return `<div class="sz">${back}<div class="sz-empty"><b>正在整理你打过的球…</b></div></div>`;
-  if(SZ.yr==null)SZ.yr=+szToday().slice(0,4);const all=GROWTH.logs,nw=!all.length,tabs=!nw||GROWTH.assess.length>0;if(!tabs)SZ.tab='log';const ls=grInRange(all,SZ.yr).sort(grByDate),T3=['log','grow','foot'];
+  if(SZ.yr==null)SZ.yr=grDefYear(GROWTH.logs,szToday());const all=GROWTH.logs,nw=!all.length,tabs=!nw||GROWTH.assess.length>0;if(!tabs)SZ.tab='log';const ls=grInRange(all,SZ.yr).sort(grByDate),T3=['log','grow','foot'];
   const tb=[['log','记录'],['grow','成长'],['foot','足迹']].map(([k,n])=>`<button data-a="szTab" data-t="${k}" class="${SZ.tab===k?'on':''}">${n}</button>`).join('');
   return `<div class="sz${nw?' sz-start':szCvMin()?' sz-min':''}"><h1 class="sz-ttl">我的网球手帐</h1>${nw?szStartCover(back):szCover(ls,all,back)}${szCardHTML()}${nw?szStartCard():''}${tabs?`<nav class="sz-tabs" aria-label="三个栏目"><div class="sz-tr"><div class="sz-sg" style="--i:${Math.max(0,T3.indexOf(SZ.tab))}"><i class="sz-ind"></i>${tb}</div></div>${nw?'':`<button class="sz-fab" data-a="szNew">${SZ_PEN}写一条</button>`}</nav>`:''}${SZ.tab==='grow'?szGrow():SZ.tab==='foot'?szFoot(ls):nw?szStart():szList(ls)}</div>`}
 // 顶部卡书写区正在输入时，后台重读引起的重画先不动页面（组字中改 DOM 会丢字，ADR 0023 G3）；自己的动作用 szPaint(1) 强制重画

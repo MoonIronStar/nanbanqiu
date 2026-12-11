@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
-const ctx = vm.createContext({ Date, String, Math, Object, Set, Array, JSON }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0505-手帐_规则.js'), 'utf8') + ';this.R={grScoreRes,grAutoSkill,grBestStreak,grCurStreak,grDaysAgo,grGreetHour,grGreetLine,grFixDue,grPickCard,grPending,grMoments,grFriends,grTopFriends,grFirstMeet,grYearReview,grYears,grInRange,grHours,grTopOf,grAssessPair,grSkillNotes,grPlaces}', ctx);
+const ctx = vm.createContext({ Date, String, Math, Object, Set, Array, JSON }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0505-手帐_规则.js'), 'utf8') + ';this.R={grScoreRes,grAutoSkill,grBestStreak,grCurStreak,grDaysAgo,grGreetHour,grGreetLine,grFixDue,grPickCard,grPending,grMoments,grFriends,grTopFriends,grFirstMeet,grYearReview,grYears,grInRange,grHours,grTopOf,grAssessPair,grSkillNotes,grPlaces,grDefYear}', ctx);
 const R = ctx.R; let seq = 0;
 const L = (played_on, x = {}) => ({ id: 'L' + String(++seq).padStart(5, '0'), played_on, kind: 'play', fmt: 'single', place: null, partners: [], opponents: [], notes: [], dur_h: null, ...x });
 const N = (kind, body, x = {}) => ({ id: 'N' + (++seq), kind, skill: null, body, asked_on: null, insights: [], ...x });
@@ -72,6 +72,10 @@ T('自评：都不到 150 天 → 取最早那次；只有一次 → 不对比�
 T('自评：乱序也按日期', R.grAssessPair([A('2026-12-01', 4), A('2026-01-10', 2)], TODAY).cur.assessed_on === '2026-12-01');
 const sn = R.grSkillNotes([L('2026-11-01', { notes: [N('good', '正手稳', { skill: 'forehand' }), N('fix', '发球', { skill: 'serve' })] }), L('2026-12-01', { notes: [N('fix', '正手晚', { skill: 'forehand' })] })], 'forehand');
 T('某一项的笔记：只这一项、新的在前', sn.map(n => n.body).join() === '正手晚,正手稳', sn.map(n => n.body));
+// —— 默认年份（#1288 第 3 项，ADR 0025 D11）
+const yl = (d, k) => Array.from({ length: k }, () => L(d));
+T('默认年份：今年满 5 条看今年', R.grDefYear(yl('2026-03-01', 5), '2026-12-11') === 2026);
+T('默认年份：今年少于 5 条看「全部」（跨年那天旧记录不消失）', R.grDefYear(yl('2026-12-30', 20), '2027-01-01') === 'all' && R.grDefYear([...yl('2027-01-02', 4), ...yl('2026-05-01', 9)], '2027-01-03') === 'all');
 // —— 5000 条性能
 const big = Array.from({ length: 5000 }, (_, i) => L(`20${16 + (i % 10)}-${String(1 + (i % 12)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`, { opponents: ['p' + (i % 40)], place: 'c' + (i % 9), notes: [N(i % 3 ? 'good' : 'fix', 'x')] }));
 const t0 = Date.now(); R.grMoments(big); R.grFriends(big); R.grPlaces(big); R.grYearReview(big, 2020); R.grPickCard({ logs: big, today: TODAY }); R.grBestStreak(big); R.grCurStreak(big, TODAY);
