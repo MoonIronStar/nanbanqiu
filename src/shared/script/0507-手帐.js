@@ -24,7 +24,7 @@ function nbqFromGrowth(d){if(!d||!Array.isArray(d.logs))return null;
   const as=(Array.isArray(d.assess)?d.assess:[]).filter(a=>a&&grDay(a.assessed_on)).map(a=>({assessed_on:grDay(a.assessed_on),...Object.fromEntries(GR_SK.map(k=>[k,Number.isInteger(a[k])&&a[k]>=1&&a[k]<=5?a[k]:null]))}));
   return{logs,opened:d.opened!==false,assess:as,skips:Array.isArray(d.skips)?d.skips.filter(x=>typeof x==='string'):[]}}
 // 读入（nbqApply 调用）：读到了 → 以服务器为准；没读到 → 同一个人保留之前的，换了人清空
-function nbqGrowthIn(g,same){if(!same){SZ.open=false;SZ.yr=null;SZ.months=3;SZ.hl=null;SZ.S=null;SZ.nb={};SZ.bye=null;SZ.pg=null;SZ.tab='log';SZ.skv=null;SZ.rv=null;SZ.rvOff=0;SZ.mn=6;SZ.qk=null;SZ.imp=null;szYvX()}   // 退出 / 换人：页面状态也清（#992 复核 a）
+function nbqGrowthIn(g,same){if(!same){SZ.open=false;SZ.yr=null;SZ.months=3;SZ.hl=null;SZ.S=null;SZ.nb={};SZ.bye=null;SZ.pg=null;SZ.tab='log';SZ.skv=null;SZ.rv=null;SZ.rvOff=0;SZ.mn=6;SZ.qk=null;SZ.imp=null;SZ.nd={};szYvX()}   // 退出 / 换人：页面状态也清（#992 复核 a）
   if(g){GROWTH={ok:true,...g};return}if(!same)GROWTH={ok:false,logs:[],assess:[],skips:[]}}
 const szReady=()=>GROWTH.ok||!nbqOn();
 const szToday=()=>new Date(+cwDayStart(new Date())+12*36e5).toISOString().slice(0,10);   // 当地今天（城市日 0 点 + 12 小时取 UTC 日期，不读手机时区）
@@ -92,29 +92,30 @@ function szMyGames(){if(!ME||typeof GAMES==='undefined')return[];return GAMES.ma
 const szFirstK=()=>'nbq_sz_first_'+(ME?ME.id:'');
 const szFirstSeen=()=>{try{return!!localStorage.getItem(szFirstK())}catch(_){return false}};
 const szDw=(s,t)=>{const d=-grDaysAgo(s,t);return d===0?'今天':d===1?'明天':d===2?'后天':grMd(s)+' '+grWd(s)};
+const szIdle=k=>{const n=szNbOf(k);return n.L.length||n.t.trim()?'':' idle'};
 function szCardHTML(){if(SZ.bye)return `<section class="sz-cd${SZ.bye.out?' gone':''}"><div class="sz-rp"><b>${esc(SZ.bye.h)}</b>${SZ.bye.m?`<p>${esc(SZ.bye.m)}</p>`:''}</div></section>`;
   if(SZ.rv){const n=szRvNote();if(n)return szRvHTML(n)}
   const t=szToday(),gs=szMyGames(),c=grPickCard({logs:GROWTH.logs,today:t,pending:grPending(gs,GROWTH.logs,GROWTH.skips,t),firstSeen:szFirstSeen()});SZ.pg=c&&c.n==='pending'?szAsLog(c.game):null;
   if(c&&c.notes&&!SZ.rvOff){SZ.rv={L:c.notes.map(n=>n.id),i:0};return szRvHTML(szRvNote())}
   if(SZ.pg){const g=SZ.pg,meta=`${grMd(g.on)} ${grWd(g.on)} · ${GR_FMTN[g.fmt]}${g.place?' · '+g.place:''}${g.who.length?' · '+g.who.join('、'):''}`;
-    return `<section class="sz-cd" data-card="pending"><button class="sz-pm" data-a="szPenMeta" aria-label="补日期、地点、球友"><span>${esc(meta)}</span>${SZ_RT}</button><div class="sz-cmp">${szNbox('card')}</div><div class="sz-ca"><button class="btn btn-p idle" data-a="szPenSave">记下</button><button class="sz-cl" data-a="szPenSkip">先不写</button></div></section>`}
+    return `<section class="sz-cd" data-card="pending"><button class="sz-pm" data-a="szPenMeta" aria-label="补日期、地点、球友"><span>${esc(meta)}</span>${SZ_RT}</button><div class="sz-cmp">${szNbox('card')}</div><div class="sz-ca"><button class="btn btn-p${szIdle('card')}" data-a="szPenSave">记下</button><button class="sz-cl" data-a="szPenSkip">先不写</button></div></section>`}
   return''}
 // 回访（一件 / 几件，最多 3 条）：这一轮按开始时的名单轮着问（读回后名单不变）；问完这一轮，本次打开不再起新一轮
 const GR_APH={serve:'先停一下再抛，稳多了',forehand:'引拍早一点，就不赶了',backhand:'先转肩，手臂跟着走',volley:'迎上去推，别挥',footwork:'小碎步调整，比大步稳',mental:'丢了分，先回站位'};
 const szRvNote=()=>{const R=SZ.rv;while(R&&R.i<R.L.length){const n=grAllNotes(GROWTH.logs).find(x=>x.id===R.L[R.i]);if(n)return n;R.i++}return null};
 const szRvHTML=n=>{const N=SZ.rv.L.length;return `<section class="sz-cd" data-card="${N>1?'checkN':'check1'}"><p class="sz-ck sz-ckn"><span>${grMd(n.log.played_on)} 写下的想改进</span> ${N>1?`<span>${SZ.rv.i+1} / ${N}</span>`:''}</p><b class="sz-ch">${esc(n.body)}</b>
-  <p class="sz-cm">这阵子有什么新体会？</p><textarea data-zrv class="sz-rvt" rows="3" maxlength="300" placeholder="比如：${GR_APH[n.skill]||'打的时候有什么不一样'}"></textarea><div class="sz-ca"><button class="btn btn-p" data-a="szRvSave">记下</button><button class="sz-cl" data-a="szRvLater">${N>1?'跳过':'下次再说'}</button></div></section>`};
+  <p class="sz-cm">这阵子有什么新体会？</p><textarea data-zrv class="sz-rvt" rows="3" maxlength="300" placeholder="比如：${GR_APH[n.skill]||'打的时候有什么不一样'}">${esc(szNbOf('rv:'+n.id).t)}</textarea><div class="sz-ca"><button class="btn btn-p" data-a="szRvSave">记下</button><button class="sz-cl" data-a="szRvLater">${N>1?'跳过':'下次再说'}</button></div></section>`};
 // 记下 = POST /api/growth/insight（挂体会、同时写 asked_on）；跳过 / 下次再说 = POST /api/growth/ask-later（只写 asked_on）
 async function szRv(save){const n=szRvNote(),ta=document.querySelector('.sz-cd .sz-rvt'),t=ta?ta.value.trim():'';if(!n)return;if(save&&!t){if(ta)ta.focus({preventScroll:true});return}
   const bad=save?szBadText([['体会',t]]):'';if(bad){toast(bad);return}
   if(!nbqOn()){const m=GROWTH.logs.flatMap(l=>l.notes).find(x=>x.id===n.id);m.asked_on=szToday();if(save)m.insights=m.insights.concat([{id:'i'+Date.now(),said_on:szToday(),body:t}])}
   else{const b=save?{note_id:n.id,body:t}:{note_id:n.id},k=save&&NBQ_IDEM.key('growthIns',b);
     if(!await nbqWrite('growthRv',async x=>{if(!save)return szGone(await x.post('/api/growth/ask-later',b));const r=await x.post('/api/growth/insight',b,{idem:k});NBQ_IDEM.done('growthIns',r);return szGone(r)},{verb:NBQ_PEND_V.save,done:null}))return}
-  SZ.rv.i++;if(szRvNote()){szPaint(1);return}SZ.rv=null;SZ.rvOff=1;save?szBye('记下了。','挂在这条想改进下面，「成长」里能看到。'):szBye('好，下次再问。','',1100)}
+  delete SZ.nb['rv:'+n.id];SZ.rv.i++;if(szRvNote()){szPaint(1);return}SZ.rv=null;SZ.rvOff=1;save?szBye('记下了。','挂在这条想改进下面，「成长」里能看到。'):szBye('好，下次再问。','',1100)}
 // 点完：卡里先回一句，过一会儿淡出、收起（不弹「好」）
 function szBye(h,m,ms){SZ.bye={h,m};szPaint(1);clearTimeout(szBye.t);szBye.t=setTimeout(()=>{if(!SZ.bye)return;SZ.bye.out=1;const e=document.querySelector('.sz-cd');if(e)e.classList.add('gone');szBye.t=setTimeout(()=>{SZ.bye=null;szPaint(1)},400)},ms||1800)}
 // 卡里记下：先把输入框里那句并进草稿（失败了也不丢），再写一条带 game_id 的记录
-async function szPenSave(){const g=SZ.pg,box=document.querySelector('.sz-cd .sz-nb');if(!g||!box)return;const n=szNbOf('card');n.L=szNbAll(box);n.e=-1;box.querySelector('.sz-ci').value='';szNbDraw(box);
+async function szPenSave(){const g=SZ.pg,box=document.querySelector('.sz-cd .sz-nb');if(!g||!box)return;const n=szNbOf('card');n.L=szNbAll(box);n.e=-1;n.t='';box.querySelector('.sz-ci').value='';szNbDraw(box);
   if(!n.L.length){box.querySelector('.sz-ci').focus({preventScroll:true});return}
   const o=szOver('笔记',n.L);if(o){toast(o);return}
   const l=await szPost(szGBody(g,n.L),null);
@@ -131,11 +132,11 @@ const rcGr=gid=>!NBQ_GROWTH_ON||!ME||!szReady()?null:GROWTH.logs.some(l=>l.game_
 const rcGame=gid=>szAsLog(szMyGames().find(g=>g.id===gid));
 // 第二步极简：不重复时间和人物（上一步刚看过；记下时照样自动带入），一处一句；输入框不自动聚焦
 function rc2HTML(gid,from){if(SZ.rcg!==gid){SZ.rcg=gid;SZ.nb.rc=szNbNew()}
-  return `<div class="uf rc2" data-g="${gid}"><p class="rc2-k">${from==='row'?'反馈已保存 · <button data-z2="back">修改</button>':'<span class="ok">✓</span>反馈已保存'}</p><b class="rc2-h">趁热复盘一下？</b><p class="rc2-y">今天悟到的，下次上场就用得上。</p>${szNbox('rc')}<div class="sz-ca"><button class="btn btn-p idle" data-z2="save">记下</button><button class="sz-cl" data-z2="later">以后再说</button></div></div>`}
+  return `<div class="uf rc2" data-g="${gid}"><p class="rc2-k">${from==='row'?'反馈已保存 · <button data-z2="back">修改</button>':'<span class="ok">✓</span>反馈已保存'}</p><b class="rc2-h">趁热复盘一下？</b><p class="rc2-y">今天悟到的，下次上场就用得上。</p>${szNbox('rc')}<div class="sz-ca"><button class="btn btn-p${szIdle('rc')}" data-z2="save">记下</button><button class="sz-cl" data-z2="later">以后再说</button></div></div>`}
 // 0290「好了」保存成功后调：能出第二步就同卡翻过去并返回 true
 function rcStep2(gid){const el=document.querySelector('.rc');if(rcGr(gid)!==''||!rcGame(gid)||!el)return false;el.outerHTML=rc2HTML(gid,'push');UF_RENDER();return true}
 async function rc2Save(){const el=document.querySelector('.rc2'),box=el&&el.querySelector('.sz-nb'),g=el&&rcGame(el.dataset.g);if(!box||!g)return;
-  const n=szNbOf('rc');n.L=szNbAll(box);n.e=-1;box.querySelector('.sz-ci').value='';szNbDraw(box);
+  const n=szNbOf('rc');n.L=szNbAll(box);n.e=-1;n.t='';box.querySelector('.sz-ci').value='';szNbDraw(box);
   if(!n.L.length){box.querySelector('.sz-ci').focus({preventScroll:true});return}
   const o=szOver('笔记',n.L);if(o){toast(o);return}
   const l=await szPost(szGBody(g,n.L),null);if(!l)return;SZ.nb.rc=szNbNew();SZ.hl=l.id;
@@ -211,11 +212,17 @@ const szNotesRows=(t,v)=>t==='play'?`<div class="sz-f sz-w"><span>笔记</span>$
 // 新记 / 补记：整张表（场次信息在前）；改已有一条：笔记在前，场次信息折进「改场次信息」（字段仍在 DOM，保存照旧读）
 function szForm(t,v,edit){return edit?`${szNotesRows(t,v)}<details class="sz-dt"><summary>改场次信息</summary>${szMetaRows(t,v)}</details>`:`${szMetaRows(t,v)}${szNotesRows(t,v)}`}
 const szLead=t=>t==='play'?'记下这一场。':'记下这节课。';
-function szOpenSheet(log,g){const t=log?log.kind:g?'play':SZ.last;SZ.S={id:log?log.id:g&&g.logId||null,card:!!g,game_id:log?log.game_id:g?g.id:null,type:t,date:log?log.played_on:g?g.on:szToday(),old:log?log.notes:[],keep:log&&t==='lesson'?log.notes.map(n=>({id:n.id,kind:n.kind,skill:n.skill,body:n.body})):[],dr:{}};
-  SZ.nb.sheet=g?szNbNew(szNbAll(document.querySelector('.sz-cd .sz-nb')),szNbOf('card').k):szNbNew(log&&t==='play'?log.notes.map(n=>({id:n.id,kind:n.kind,skill:n.skill,body:n.body})):[]);
+// 新记弹层没记下就关了（点遮罩 / 下滑）：改过的表单整块留着（只在内存），再开原样放回；记下成功、换账号时清掉。
+// 球局补全的那张另认一下顶部卡：卡里后来又写了字，就按卡重新带入，不拿旧草稿盖掉
+const szCardNow=g=>g?JSON.stringify(szNbAll(document.querySelector('.sz-cd .sz-nb'))):'';
+function szKeepDraft(){const S=SZ.S,el=document.getElementById('szF');if(S&&(!S.id||S.card)&&el)SZ.nd[S.dk]={S,el,nb:SZ.nb.sheet}}
+function szOpenSheet(log,g){const dk=g?g.id:'',card=szCardNow(g),d=!log&&SZ.nd[dk]&&SZ.nd[dk].S.card===card?SZ.nd[dk]:null;
+  const t=log?log.kind:d?d.S.type:g?'play':SZ.last;SZ.S=d?d.S:{id:log?log.id:g&&g.logId||null,game_id:log?log.game_id:g?g.id:null,type:t,date:log?log.played_on:g?g.on:szToday(),old:log?log.notes:[],keep:log&&t==='lesson'?log.notes.map(n=>({id:n.id,kind:n.kind,skill:n.skill,body:n.body})):[],dr:{},dk,card};
+  SZ.nb.sheet=d?d.nb:g?szNbNew(szNbAll(document.querySelector('.sz-cd .sz-nb')),szNbOf('card').k):szNbNew(log&&t==='play'?log.notes.map(n=>({id:n.id,kind:n.kind,skill:n.skill,body:n.body})):[]);
   const v=g?{...szVals('play',null),fmt:g.fmt,place:g.rec,partner:szNamesIn(g.partners||[]),opp:szNamesIn(g.who),score:g.score||'',dur:g.dur}:szVals(t,log);
   szShow(`<h3 class="sz-st">${esc(grMd(SZ.S.date)+' '+grWd(SZ.S.date))}</h3>${log?`<p class="sz-sub">${esc(grTitle(log))}${grMeta(log)?' · '+esc(grMeta(log)):''}</p>`:`<p class="sz-sub sz-lead" id="szLead">${szLead(t)}</p>`}${log||g?'':`<div class="sz-sc">${[['play','打球'],['lesson','教练课']].map(([k,n])=>`<button type="button" data-zt="${k}" class="${k===t?'on':''}">${n}</button>`).join('')}</div>`}
-    <div id="szF" class="sz-info sz-lite">${szForm(t,v,!!log)}</div><div class="sz-act"><button class="btn btn-p" data-a="szSave">记下</button>${log?'<button class="sz-del" data-a="szDel">删除这条</button>':''}</div>`)}
+    <div id="szF" class="sz-info sz-lite">${szForm(t,v,!!log)}</div><div class="sz-act"><button class="btn btn-p" data-a="szSave">记下</button>${log?'<button class="sz-del" data-a="szDel">删除这条</button>':''}</div>`);
+  if(d){const el=document.querySelector('.sz-sh #szF');if(el)el.replaceWith(d.el)}}
 // 上限与服务器一致（20261208_growth_logs）。超了或认不出：说是哪一项，不截断、不丢、不发请求
 const SZ_MAXN=20,szLong=(s,n)=>[...s].length>n,szOver=(what,L)=>L.length>SZ_MAXN?`${what}最多 ${SZ_MAXN} 条，现在 ${L.length} 条`:'';
 const szNum=s=>{s=s.normalize('NFKC');return /^(\d+(\.\d*)?|\.\d+)$/.test(s)?+s:NaN};
@@ -243,8 +250,8 @@ async function szPost(b,done){const bad=szBadLog(b);if(bad){toast(bad);return nu
   if(!nbqOn()){const l={id:b.id||'d'+Date.now(),game_id:null,fmt:null,coach:'',lesson_kind:null,fee:null,score:'',...b,place:b.place||'',notes:b.notes.map((n,i)=>({id:n.id||'n'+Date.now()+i,asked_on:null,insights:[],...n}))};
     GROWTH.logs=GROWTH.logs.filter(x=>x.id!==l.id).concat([l]);return l}
   const k=NBQ_IDEM.key('growth',b),d=await nbqWrite('growth',async n=>{const r=await n.post('/api/growth',b,{idem:k});NBQ_IDEM.done('growth',r);return szGone(r)},{verb:NBQ_PEND_V.save,done});return d&&d.log||null}
-async function szSave(){const b=szBody();if(b.err){toast(b.err);return}if(b.played_on>szToday()){toast('日期不能晚于今天');return}
-  const l=await szPost(b,'记下了');if(!l)return;if(SZ.S.card)SZ.nb.card=szNbNew();szDone(l)}
+async function szSave(){const S=SZ.S,b=szBody();if(b.err){toast(b.err);return}if(b.played_on>szToday()){toast('日期不能晚于今天');return}
+  const l=await szPost(b,'记下了');if(!l)return;if(!b.id||S.card)delete SZ.nd[S.dk];if(S.card)SZ.nb.card=szNbNew();szDone(l)}
 function szDone(l){SZ.last=l.kind||SZ.last;SZ.hl=l.id;if(SZ.yr!=='all'&&!String(l.played_on).startsWith(String(SZ.yr)))SZ.yr='all';szHide();szPaint()}
 async function szDelete(id){if(!nbqOn()){GROWTH.logs=GROWTH.logs.filter(x=>x.id!==id);szHide();szPaint();return}
   const d=await nbqWrite('growthDel'+id,async n=>szGone(await n.del('/api/growth/'+encodeURIComponent(id))),{verb:NBQ_PEND_V.del,done:'已删除'});if(d){szHide();szPaint()}}
@@ -268,7 +275,7 @@ function szAct(a){const d=a.dataset;
     case'szSkf':SZ.skf=d.f;szPaint();return;
     case'szAssess':if(!szReady()){toast('手帐还没读到，稍等一下再试');return}szAssessSheet();return;
     case'szAsSave':szAsSave();return;
-    case'szNewFor':{if(!szReady()){toast('手帐还没读到，稍等一下再试');return}SZ.last='play';szOpenSheet(null);const n=szNbOf('sheet'),b=document.querySelector('.sz-sh .sz-nb');n.s=d.k;n.man=1;if(b)szNbDraw(b);return}   // 预选该项 = 算手点过，不再自动改
+    case'szNewFor':{if(!szReady()){toast('手帐还没读到，稍等一下再试');return}SZ.last='play';szOpenSheet(null);if(SZ.S.type!=='play'){const p=document.querySelector('.sz-sh [data-zt="play"]');if(p)p.click()}const n=szNbOf('sheet'),b=document.querySelector('.sz-sh .sz-nb');n.s=d.k;n.man=1;if(b)szNbDraw(b);return}   // 预选该项 = 算手点过，不再自动改
     case'szRvSave':szRv(true);return;
     case'szRvLater':szRv(false);return;
     case'szMm':SZ.mn=(SZ.mn||6)+6;szPaint();return;
@@ -277,7 +284,7 @@ function szAct(a){const d=a.dataset;
     case'szQkDay':case'szQkVen':case'szQkSave':case'szQkMore':szQkAct(a);return}}
 // 表单里的小按钮：形式 / 场景切换 / 常一起的球友一点带入；比分当场显示输赢
 if(typeof document!=='undefined'){
-  document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('button');if(!t||!t.closest('.sz-sh'))return;const d=t.dataset;
+  document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('button');if(!t||!t.closest('.sz-sh'))return;const d=t.dataset;if(!d.a)szKeepDraft();
     if(d.zc!=null){const g=t.parentNode;g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===t));
       if(g.dataset.zg==='fmt'){const p=$('.sz-sh .sz-pt'),v=$('.sz-sh .sz-vs');if(p)p.hidden=d.zc!=='double';if(v)v.hidden=d.zc==='solo'}return}
     if(d.zt&&SZ.S&&d.zt!==SZ.S.type){const f=$('#szF'),S=SZ.S,dt=document.getElementById('szDate');if(dt&&dt.value)S.date=dt.value;S.dr[S.type]=[...f.childNodes];S.type=d.zt;   // 切场景：已填的整块留着（节点连同输入的值），切回来原样放回
@@ -285,7 +292,8 @@ if(typeof document!=='undefined'){
     if(d.zdn!=null&&SZ.S&&SZ.S.keep){SZ.S.keep.splice(+d.zdn,1);const k=document.getElementById('szKeep');if(k)k.innerHTML=szKeepHtml();const ta=document.getElementById('szPts');if(ta&&!SZ.S.keep.length)ta.placeholder='今天收获了哪些知识点？一行一条';return}
     if(d.zl){SZ.av[t.parentNode.dataset.zak]=+d.zl;t.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===t));return}
     if(d.zf){const i=document.getElementById('szOpp');if(!i)return;const w=szNames(i.value);if(!w.includes(d.zf))w.push(d.zf);i.value=szNamesIn(w)}});
-  document.addEventListener('input',e=>{if(e.target.id==='szScore'){const r=document.getElementById('szRes');if(r)r.textContent=szRes(e.target.value)}})}
+  document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('.sz-sh'))szKeepDraft();const rv=e.target.matches&&e.target.matches('.sz-rvt')&&szRvNote();if(rv)szNbOf('rv:'+rv.id).t=e.target.value;
+    if(e.target.id==='szScore'){const r=document.getElementById('szRes');if(r)r.textContent=szRes(e.target.value)}})}
 /* #1223：键盘开着时把正在填的框露出来。只在手帐弹层里：聚焦时盯着弹层的高度（键盘弹出 / 换高都会改它）和笔记区的高度（回车成条、输入框长高只改它），变一次挪一次弹层自己的滚动，不滚页面。
    用 ResizeObserver，不另读可视视口（视口只归 0285）。笔记框尽量连下面的标签一起露出，放不下就只保输入框。 */
 if(typeof document!=='undefined'&&typeof ResizeObserver!=='undefined'){
