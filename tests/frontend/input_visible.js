@@ -95,7 +95,7 @@ const FLOWS = [
     .map(([k, v]) => ({ k, js: v.open, sel: v.sel || (/^data-/.test(k) ? `[${k}]` : '#' + k), cat: v.键盘 }));
   const CAT_BASELINE = ['szPts', 'data-zci', '${id}'];   // #1320：A 登记不在 .sheet.top 的 8 条改 D，otp / ph 改 A，已删；剩手帐三条保留 B，弹层 / 书写页加 data-kb-scroller 改手帐文件要「已对照」，拆到后续 PR
   // 可见性存量缺陷（只许减）：键在这里 = 已知看不见，另有 Issue；这几条失败只记数、不算红，一条都不再失败了就要从这里删
-  const VIS_BASELINE = ['${a}AN', '${a}AS', '${a}AU', '${a}Q'];   // 发起球局「添加新球场」：框贴弹层底边聚焦，键盘弹出后弹层不露出（默认 js 无露出，同 R005；#1319）
+  const VIS_BASELINE = [];   // #1319（发起球局「添加新球场」${a}AN / AS / AU / Q）已修：0180 聚焦期间盯弹层高度露出，从基线删掉
   const c4 = await b.newContext({ viewport: { width: 390, height: 699 }, hasTouch: true, isMobile: true });
   await c4.addInitScript(() => { localStorage.setItem('nbq_ff_growth', '1'); Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => window.__kbh || innerHeight }) });
   const p4 = await c4.newPage(); p4.on('pageerror', e => errs.push(e.message));
@@ -133,6 +133,16 @@ const FLOWS = [
     }
     if (VIS_BASELINE.includes(c.k)) { console.log(`  基线 ${c.k}：${visBad} 个组合看不见`); T(`登记 ${c.k}：仍在可见性基线里就该还有看不见的组合（全好了就从 VIS_BASELINE 删）`, visBad > 0, visBad) }
     if (catOk !== null) T(`登记 ${c.k}：类别 ${c.cat} 属实${CAT_BASELINE.includes(c.k) ? '（基线：仍不属实，属实了就从 CAT_BASELINE 删）' : ''}`, CAT_BASELINE.includes(c.k) ? !catOk : catOk, c);
+  }
+  // #1319 真机二轮（12-12）：添加新球场填完点键盘上的 ✓，框失焦、键盘收起后弹层跳回顶部，看不到刚填的框。Safari 没有 overflow-anchor，关掉 Chromium 自带的补偿，像 iOS 一样
+  await p4.addStyleTag({ content: '.sheet{overflow-anchor:none!important}' });
+  for (const c of CASES.filter(c => /^\$\{a\}A[NSU]$/.test(c.k))) for (const [full, vis] of [[699, 369], [844, 460]]) {
+    await kbd(0); if (full !== lastH) { await p4.setViewportSize({ width: 390, height: full }); await p4.evaluate(() => dispatchEvent(new Event('orientationchange'))); await p4.waitForTimeout(450); lastH = full }
+    const o = await open(c, 0, '框贴底'); if (!o.tappable) { T(`#1319 收起键盘：${c.k} ${full} 框贴底点得到`, false, o); continue }
+    await kbd(vis); await p4.waitForTimeout(280); await p4.evaluate(() => document.activeElement.blur()); await p4.waitForTimeout(150); await kbd(0); await p4.waitForTimeout(500);
+    const r = await p4.evaluate(sel => { const el = document.querySelector(sel), sh = el && el.closest('.sheet'); if (!sh) return { gone: true }; const c = el.getBoundingClientRect(), s = sh.getBoundingClientRect(), kb = document.querySelector('.device').classList.contains('kb');
+      return { t: Math.round(c.top), b: Math.round(c.bottom), s: [Math.round(s.top), Math.round(s.bottom)], kb, ok: !kb && c.top >= s.top - 1 && c.bottom <= s.bottom + 1 } }, c.sel);
+    T(`#1319 收起键盘：${c.k} ${full}→${vis} 框贴底填完失焦、键盘收起后，刚填的框还在弹层可见处`, r.ok, r);
   }
   T('登记生成的可见性检查数量合理（防止检查失效）', gen >= 150, gen);
   await b.close();

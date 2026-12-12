@@ -2,8 +2,8 @@
 // 真机现象（12-02，aria3 与 js 都复现）：发起球局搜索球场，点空白 / 选中球场后，输入框 / 选中的球场掉到屏幕外。
 // 原因：键盘开着时表单把上方的块折起来（.kbhide），键盘收起后它们重新出现、把下面的内容推下去，Safari 没有 overflow-anchor，没人补偿 scrollTop。
 // 这里在三种屏高（SE 560 / 常见 699 / 大屏 844）× 两种替身（标签页 / 主屏）下量：失焦后焦点输入框的屏幕位置不变；选中球场后选中芯片在可视区内；
-// 通用性：不是发起球局专用——自造一个「折起块 + 输入框」的弹层照样锚住。对照：js / aria3 在同一场景下会掉出屏幕（证明这组测试会红）。
-const { chromium } = require('playwright'); const { openKbPage } = require('../lib/kb_page.js');
+// 通用性：不是发起球局专用——自造一个「折起块 + 输入框」的弹层照样锚住。对照：自造弹层里 js 会掉出屏幕（证明这组测试会红；发起球局的搜索框自 #1319 起 js 也不再掉）。
+const { chromium } = require('playwright'); const { openKbPage } = require('../lib/kb_page.js'); const { iosKbInit } = require('../lib/ios_kb_model.js');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 600))) };
 const VIEW = [['SE 560', 560], ['699', 699], ['大屏 844', 844]], MODELS = [['标签页', { kind: 'tab', barH: 50 }], ['主屏', { kind: 'standalone' }]];
 const sheetRect = () => { const r = document.getElementById('sheet').getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom) } };
@@ -21,8 +21,15 @@ async function blurFlow(b, model, mode, h) {
   return { p, upT: up, downT: down, upv, dv, ih: h };
 }
 // 场景 2：搜索 → 点结果列表里的某球场（iOS 点按钮会先让输入框失焦）→ 看选中的芯片
-async function pickFlow(b, model, mode, h) {
-  const p = await open(b, model, mode, h); await p.E(() => { ngInit(); NG.search = true; drawCreate() }); await p.W(700);
+// ios（#1319 三轮）：① 页面一开始就是这个屏高（open() 先按 844 加载再缩高，js 模式记下的「正常高度」还是 844，560 时差 284 > 200 会一直当键盘开着、.kb 摘不掉，量到的是假象）；
+// ② 关掉 Chromium 自带的滚动锚定，像 Safari 一样没人补偿；③ deep：先把弹层滚到底（真机上「在哪打」在表单最下面，要滚下去才搜得到）
+async function pickFlow(b, model, mode, h, ios, deep) {
+  let p;
+  if (ios) { const ctx = await b.newContext({ viewport: { width: 390, height: h }, isMobile: true, hasTouch: true }); await ctx.addInitScript(iosKbInit(model));
+    p = await openKbPage(b, model, '?kbmode=' + mode, ctx); await p.E(() => { setWho('jason', true) }); await p.W(500); await p.pg.addStyleTag({ content: '.sheet{overflow-anchor:none!important}' }) }
+  else p = await open(b, model, mode, h);
+  await p.E(() => { ngInit(); NG.search = true; drawCreate() }); await p.W(700);
+  if (deep) { await p.E(() => { const s = document.getElementById('sheet'); s.scrollTop = s.scrollHeight }); await p.W(200) }
   await p.E(() => document.getElementById('ngQ').focus()); await p.W(1600);
   await p.E(() => { const rows = [...document.querySelectorAll('.vp-row[data-ng="pickVen"]')], mine = ngVenues(), r = rows.find(x => !mine.includes(x.dataset.v)) || rows[0]; window.__picked = r && r.dataset.v; document.activeElement.blur(); r.click() }); await p.W(1800);
   return { p, c: await p.E(chip), picked: await p.E(() => window.__picked) };
@@ -35,19 +42,24 @@ async function pickFlow(b, model, mode, h) {
     const js = await blurFlow(b, model, 'js', h), a3 = await blurFlow(b, model, 'aria3', h), a4 = await blurFlow(b, model, 'aria', h);
     const moved = r => Math.abs(r.downT.t - r.upT.t), movedRel = r => Math.abs((r.downT.t - r.dv.t) - (r.upT.t - r.upv.t));   // 相对弹层顶：弹层自己收起时会下移（缝收掉），不算输入框被推走
     console.log(`测量：${tag} 失焦后搜索框位移 js=${moved(js)} aria3=${moved(a3)} aria4=${moved(a4)} 相对弹层=${movedRel(a4)}（键盘开时 y=${a4.upT.t}，收起后 js y=${js.downT.t}）`);
-    T(`${tag} 对照：aria3（屏高 > 560 时 js 也）失焦后搜索框被推走（位移 > 50px，测试会红）`, (h <= 560 || moved(js) > 50) && moved(a3) > 50, { js: moved(js), a3: moved(a3) });
+    // #1319（12-12）起选球场那块在失焦到摘 .kb 之间不折、失焦时锚住输入框（0270 / 0180），js / aria3 下搜索框也不再被推走（实测 js 18–32、aria3 约 50），原来「会被推走」的对照不再成立；
+    // 「这组测试会红」改由下面「通用 对照 js」（自造折起块，没有选球场）证明。这里改成守住 js 的改善：位移 ≤ 50px（键盘收起时弹层自己也会挪，所以不要求 0）。
+    T(`${tag} js：失焦后搜索框不再被推走（位移 ≤ 50px，#1319）`, moved(js) <= 50, { js: moved(js), a3: moved(a3) });
     T(`${tag} aria4：失焦后搜索框在弹层里的位置不变（相对弹层顶位移 ≤ 8px，不到半行）`, movedRel(a4) <= 8, { up: a4.upT, down: a4.downT });
     T(`${tag} aria4：失焦后搜索框仍在弹层可视区内`, a4.downT.t >= a4.dv.t && a4.downT.b <= a4.dv.b, { down: a4.downT, sheet: a4.dv });
     T(`${tag} aria4：没有页面报错`, a4.p.errs.length === 0, a4.p.errs);
     for (const x of [js, a3, a4]) await x.p.ctx.close();
     // ---- 场景 2 ----
-    const pj = await pickFlow(b, model, 'js', h), pa = await pickFlow(b, model, 'aria', h);
+    const pj = await pickFlow(b, model, 'js', h, true), pa = await pickFlow(b, model, 'aria', h);
     const vis = c => c && c.t >= c.st && c.b <= c.sb && c.b <= c.ih;
     console.log(`测量：${tag} 选中球场后芯片 js=${JSON.stringify(pj.c)} aria4=${JSON.stringify(pa.c)}`);
     T(`${tag} 选中球场：选中的芯片存在（${pa.picked}）`, !!pa.c && !!pj.c, { pa: pa.c, pj: pj.c });
     T(`${tag} aria4：选中球场后，选中的芯片完整落在弹层可视区和屏幕内`, vis(pa.c), pa.c);
     T(`${tag} aria4：data-reveal 用完即清（不遗留，下次键盘收起不会再乱滚）`, pa.c && pa.c.rv === 0, pa.c);
-    if (h <= 560) T(`${tag} 对照：js 在小屏上选中的芯片掉出可视区（测试会红）`, !vis(pj.c), pj.c);
+    // #1319 三轮（12-12 真机：搜索并选中球场后看不到它）：原来这里是「对照：js 在小屏上选中的芯片掉出可视区」；0180 失焦后把 [data-reveal] 芯片滚进弹层，js 也该看得见了，改成每种屏高都断言
+    T(`${tag} js：选中球场后，选中的芯片完整落在弹层可视区和屏幕内（#1319，关掉 overflow-anchor 像 Safari）`, vis(pj.c), pj.c);
+    const pd = await pickFlow(b, model, 'js', h, true, true);
+    T(`${tag} js：先把弹层滚到底再搜、选中球场后，选中的芯片完整落在弹层可视区和屏幕内（#1319 真机三轮）`, vis(pd.c), pd.c); await pd.p.ctx.close();
     await pj.p.ctx.close(); await pa.p.ctx.close();
   }
   // ---- 通用性：不是发起球局专用。自造「折起块 + 输入框」弹层 ----
