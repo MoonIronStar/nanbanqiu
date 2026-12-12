@@ -85,9 +85,9 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T('减少动态效果：通知预览不动、被拒指引的开关直接画成「已打开」；三步都有图标；预览用真图标', rm.ban === 'none' && rm.hasIcon && /Sam 同意了一起打球，周六 9:00 见/.test(rm.txt) && rm2.tg === 'none' && rm2.on === '1' && rm2.knob !== 'none' && rm2.steps === 3, { rm, rm2 });
     T('通知引导（减少动态效果）没有脚本错误', !errs.length, errs); await ctx.close();
   }
-  {   // N3：开关 NBQ_PN_NORETRY_ON（默认开）：被别的弹层挡住 = 放弃当次，不挂 15 秒重试，也不算问过；关 = 上面循环已查旧行为
+  {   // N3：开关 NBQ_PN_NORETRY_ON（预览站默认开、正式站默认关；这里本机强制开）：被别的弹层挡住 = 放弃当次，不挂 15 秒重试，也不算问过；关 = 上面循环已查旧行为
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_me2', '0'); localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_me2', '0'); localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_a2hs_policy', '0'); localStorage.setItem('nbq_ff_pn_noretry', '1') } catch (_) { } });
     const pg = await ctx.newPage();
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());

@@ -188,7 +188,8 @@ function pnAskDue(){if(!pnV2()){try{return localStorage.getItem('nbq_push_asked'
 function pnAskMark(){const n=pnAskState().n+1;try{localStorage.setItem('nbq_push_asked','1');localStorage.setItem(PN_ASK_KEY,JSON.stringify({n,at:Date.now()}))}catch(_){return false}return true}   // 先算好 n 再写：旧键一写，pnAskState 就会把它当成「已问过 1 次」，第一次问就记成 2
 let PN_RT=0,PN_RT_T=null;   // 被挡住后的重试：最多 6 次、每次隔 15 秒，同一时刻只挂一个定时器
 // N3（提示系统梳理 §12）：被挡住就放弃当次、下次启动再判，不在挡住它的弹层（如定位）一关就补位——否则「定位 → 推送」两个系统权限会连发。开关 NBQ_PN_NORETRY_ON，关 = 与原来一字不差（15 秒重试）
-const NBQ_PN_NORETRY_ON=nbqFF('NBQ_PN_NORETRY_ON',(()=>{try{return localStorage.getItem('nbq_ff_pn_noretry')!=='0'}catch(_){return true}})());
+//   测试库预览站默认开、正式站默认关（真机核对 owner-todo prompt-n3n4-device-check 通过后再改默认）；本机 nbq_ff_pn_noretry=1 / 0 强制开 / 关
+const NBQ_PN_NORETRY_ON=nbqFF('NBQ_PN_NORETRY_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_pn_noretry');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
 function pnRetry(){if(NBQ_PN_NORETRY_ON||PN_RT_T||PN_RT>=6)return;PN_RT++;PN_RT_T=setTimeout(()=>{PN_RT_T=null;pnAfterLogin()},15000)}
 function pnAfterLogin(){if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME||typeof ENV==='undefined'||ENV!=='pwa'||pushState()!=='ask')return;
   if(!pnAskDue())return;
