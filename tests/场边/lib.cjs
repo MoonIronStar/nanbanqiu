@@ -44,21 +44,29 @@ async function open(kind = 'pwa', opt = {}) {
 //   夹具照片转成接口的「ok」照片（假图片地址，phMock 回一张小 JPEG），这样首页照片卡（.ln.pc）、详情大图、看大图都有。
 //   返回多一个 MS = 假服务器状态（MS.log 写请求、MS.posts …）。真实模式首页没有相机（.real [data-cam]{display:none}），写页从输入框 / 发送箭头进。
 async function openReal(kind, opt) {
-  const web = kind === 'web', M = require('../lib/side_net_mock.js');
+  const web = kind === 'web', M = require('../lib/side_net_mock.js'), T0 = Date.now();   // 页面时钟从 M.NOW 起走（preload），新动态的发布时间按同一个钟算
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const ctx = await b.newContext(web ? { viewport: { width: 1440, height: 1000 } } : { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });   // 手机端要 isMobile + hasTouch，否则登不上（side_net_mock 头部 ①）
   await ctx.addInitScript(SHIM); await ctx.addInitScript(() => { window.AN_LOG = [] });
   const tmp = await ctx.newPage(), jpg = Buffer.from(await tmp.evaluate(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 400; const g = c.getContext('2d'); g.fillStyle = '#c60'; g.fillRect(0, 0, 600, 400); return c.toDataURL('image/jpeg', .9).split(',')[1] }), 'base64'); await tmp.close();
   const data = M.fixtureToApi(SB_FIXTURE_JS);
   data.posts.forEach(x => { x.photos = x.photos.map((q, k) => ({ idx: k, w: q.w, h: q.h, state: 'ok', t: `/api/sideline/photo/fx/${q.key}-t?x=1`, url: `/api/sideline/photo/fx/${q.key}-f?x=1`, b: '' })) });
+  // 别人的新动态（opt.live）：演示是 INCOMING 定时插一条；真实模式 = 每读一次 feed 多一条（按 INCOMING 的顺序，只取帖子，网球 / 回复事件真实模式走数字），
+  //   页面里按 SBV.every 把 SBV.lastPoll 清零，App 自己 3 秒一拍的轮询就去读（SBV.every 的用法和演示一样：300 快、5600 慢、1e9 停）
+  const vid = n => { let v = data.venues.find(q => q.name === n); if (!v) data.venues.push(v = { ...data.venues[0], id: M.U('5').slice(0, 24) + String(data.venues.length + 1).padStart(12, '0'), name: n, short_name: n, suburb: n }); return v.id };
+  const INC = new Function('window', SB_FIXTURE_JS + ';return window.NBQ_SB_FIXTURE.incoming')({}).filter(e => !e.ball && !e.reply);
+  INC.forEach(e => { if (e.w) e.vid = vid(e.w) });
   const pg = await ctx.newPage(), errs = [];
   pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && !/TUNNEL|ERR_TUNNEL|net::|Failed to load resource/.test(m.text())) errs.push(m.text()) });
-  const { S: MS } = await M.install(pg, { DIR: ROOT, html: web ? '南伴球_Web.html' : undefined, data }); MS.phMock = true; MS.jpg = jpg;
+  const { S: MS } = await M.install(pg, { DIR: ROOT, html: web ? '南伴球_Web.html' : undefined, data }); MS.phMock = true; MS.jpg = jpg; MS.qi = 0; MS.inc = INC;
+  MS.onFeed = S => { if (!S.live) return; const e = INC[S.qi++ % INC.length], n = 900 + S.qi, ph = e.pic ? [{ idx: 0, w: e.pic.w, h: e.pic.h, state: 'ok', t: `/api/sideline/photo/fx/in${n}-t?x=1`, url: `/api/sideline/photo/fx/in${n}-f?x=1`, b: '' }] : [];
+    S.posts = [{ id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, user_id: M.U('b'), city: 'melb', body: e.x, topic_id: e.topic || null, floor: e.topic ? 40 + S.qi : 0, venue_id: e.vid || null, photo_count: ph.length, photos: ph, tone: e.tone || '', replies_open: true, publish_at: new Date(M.NOW + Date.now() - T0).toISOString(), balls: 0, replies: 0, mine: false, my_ball: false }, ...S.posts] };
   await M.signIn(pg);
   await pg.evaluate(ids => { ME.home_club_ids = ids }, MS.venues.filter(v => ['Kooyong', 'Glen Iris'].includes(v.name)).map(v => v.id));   // 设计稿默认的「我的球场」：真实模式来自账号的常驻球场
   if (web) await pg.evaluate(() => sbGo()); else await pg.click('#tabbar [data-tab="side"]');
   await pg.waitForFunction(() => { const r = document.querySelector('#sbHost')?.shadowRoot; return r && SBA.on() && SBV.api.real() && r.querySelectorAll('[data-s="home"] .ln').length > 5 }, null, { timeout: 15000, polling: 50 });
   if (!web) await pg.evaluate(() => SBV.api.setHome('Kooyong,Glen Iris'));
+  await pg.evaluate(o => { SBV.every = o.live ? 2000 : 1e9; setInterval(() => { if (SBV && SBV.every < 1e8 && Date.now() - (SBV.lastPoll || 0) >= SBV.every) SBV.lastPoll = 0 }, 100) }, opt); MS.live = !!opt.live;
   return { b, pg, errs, MS, PS: web ? '#sbHost .wb>div' : '#sbHost .dev' };
 }
 // 设计稿里把某台手机变成干净的首页（关掉发布页、详情等）；正式页面只有一个实例：关发布页，等动画结束

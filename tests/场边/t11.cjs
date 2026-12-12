@@ -1,7 +1,7 @@
 // T11 新动态一律先攒着（#344 PR2，11-17）：不论用户在顶部空闲 / 滚在中间 / 滚回顶部，别人的新动态到来时
 // 已显示内容的 y 坐标不变（断言 getBoundingClientRect，不只看 scrollTop）；只亮「↑ N 条新动态」；点胶囊才放进来、回顶、收起、无重复。
 const {open,ok,W,done}=require('./lib.cjs');
-(async()=>{const {b,pg,errs}=await open('pwa',{live:true});console.log('T11 新动态先攒着');
+(async()=>{const {b,pg,errs,MS}=await open('pwa',{live:true,real:true});console.log('T11 新动态先攒着（真实模式：新动态 = feed 轮询读到的）');
 const snap=()=>{const d=document.querySelector('#d0'),sc=d.querySelector('[data-sc="home"]'),sr=sc.getBoundingClientRect();
   const rows=[...d.querySelectorAll('[data-s="home"] [data-ln]')].filter(e=>{const r=e.getBoundingClientRect();return r.bottom>sr.top&&r.top<sr.bottom}).slice(0,4).map(e=>[e.dataset.ln,Math.round(e.getBoundingClientRect().top*10)/10]);
   const p=d.querySelector('[data-more]');return {st:sc.scrollTop,rows,n:d.querySelectorAll('[data-s="home"] [data-ln]').length,pend:(SBV.pend||[]).length,pill:p.classList.contains('show')?p.textContent:''}};
@@ -47,19 +47,18 @@ const g=await pg.evaluate(async()=>{const d=document.querySelector('#d0'),t=d.qu
 ok(!g.err&&!g.held&&g.after&&g.dup.length===0&&g.pend===0,'网格：攒着的不提前画出；点胶囊后放进来、无重复、攒着清空',g);
 // 球场页（#344 PR3）：同规则。页面现在没有 UI 入口（t7 标过死代码），用合成的 data-home2 点击打开；
 // 别人的新帖攒进 SBV.cpend、只亮球场页自己的胶囊，已显示的行 y 坐标不变；点胶囊才放进来、回顶、收起、无重复。（话题墙 S.wall 没有任何入口，没法打开，不测）
-// 实时流是固定顺序（INCOMING）：从测试夹具里读出来，挑「接下来 12 条里到得最多」的那个球场打开，不靠运气等
-const INC=new Function('window',require('../lib/side_fixture.js').SB_FIXTURE_JS+';return window.NBQ_SB_FIXTURE.incoming')({});
-const cr=await pg.evaluate(async INC=>{const d=document.querySelector('#d0');
+// 新动态是固定顺序（假接口每读一次 feed 按 INCOMING 顺序多一条，MS.inc / MS.qi）：挑「接下来 12 条里到得最多」的那个球场打开，不靠运气等
+const cr=await pg.evaluate(async ([INC,qi])=>{const d=document.querySelector('#d0');
   // 球场页滑进来后盖住了鼠标位置，实时流的「鼠标在上面就不冒新动态」会一直拦着；这里只在测试页里让 :hover 判断恒为否
   const mm=Element.prototype.matches;Element.prototype.matches=function(q){return q===':hover'?false:mm.call(this,q)};
-  const cnt={};for(let i=0;i<12;i++){const e=INC[(SBV.qi+i)%INC.length];if(e.w&&!e.ball&&!e.reply&&!e.area)cnt[e.w]=(cnt[e.w]||0)+1}const name=Object.entries(cnt).sort((x,y)=>y[1]-x[1])[0][0];
+  const cnt={};for(let i=0;i<12;i++){const e=INC[(qi+i)%INC.length];if(e.w&&!e.ball&&!e.reply&&!e.area)cnt[e.w]=(cnt[e.w]||0)+1}const name=Object.entries(cnt).sort((x,y)=>y[1]-x[1])[0][0];
   const bt=document.createElement('button');bt.dataset.home2=name;d.append(bt);bt.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,composed:true,view:window}));d.classList.add('incourt');await new Promise(r=>setTimeout(r,900));
   const snap=()=>{const sc=d.querySelector('.court .scroll'),sr=sc.getBoundingClientRect(),all=[...d.querySelectorAll('[data-s="court"] [data-ln]')];
     const rows=all.filter(e=>{const r=e.getBoundingClientRect();return r.bottom>sr.top&&r.top<sr.bottom}).slice(0,4).map(e=>[e.dataset.ln,Math.round(e.getBoundingClientRect().top*10)/10]);
     const p=d.querySelector('[data-cmore]');return {rows,ids:all.map(e=>e.dataset.ln),pend:(SBV.cpend||[]).length,pill:p&&p.classList.contains('show')?p.textContent:''}};
   const a=snap();SBV.every=300;for(let i=0;i<300&&(SBV.cpend||[]).length<=a.pend;i++)await new Promise(r=>setTimeout(r,100));const c=snap();SBV.every=5600;
   const k=c.pend;d.querySelector('[data-cmore]').dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,composed:true,view:window}));await new Promise(r=>setTimeout(r,400));
-  const z=snap(),sc=d.querySelector('.court .scroll');return {name,a,c,z,st:sc.scrollTop,home:(SBV.pend||[]).length}},INC);
+  const z=snap(),sc=d.querySelector('.court .scroll');return {name,a,c,z,st:sc.scrollTop,home:(SBV.pend||[]).length}},[MS.inc,MS.qi]);
 ok(cr.c.pend>cr.a.pend&&/新动态/.test(cr.c.pill),'球场页：来了新动态，只亮球场页自己的胶囊',cr.c.pill);
 ok(cr.a.rows.length>0&&JSON.stringify(cr.a.rows)===JSON.stringify(cr.c.rows)&&cr.c.ids.length===cr.a.ids.length,'球场页：已显示的行 y 坐标不变、行数不变',{前:cr.a.rows,后:cr.c.rows});
 ok(cr.c.pill.includes(String(cr.c.pend)),'球场页：胶囊数 = 攒着的条数',`${cr.c.pill} / ${cr.c.pend}`);

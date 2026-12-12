@@ -1,5 +1,5 @@
 const {open,ok,lab,W,done}=require('./lib.cjs');
-(async()=>{const {b,pg,errs}=await open();console.log('T3 筛选');await lab(pg,3);
+(async()=>{const {b,pg,errs}=await open('pwa',{real:true});console.log('T3 筛选（真实模式）');await lab(pg,3);
 const st=i=>pg.evaluate(i=>{const el=document.querySelector('#d'+i);return {chip:(el.querySelector('.fbar .fchip')||{}).textContent||'',pill:el.querySelector('[data-place]').textContent.trim(),hint:el.querySelector('[data-hint]').textContent,rows:[...el.querySelectorAll('[data-s="home"]>.it .ln')].length,grid:!!el.querySelector('[data-s="home"] [data-vw="grid"].on'),xf:el.querySelectorAll('.xfade').length}},i);
 // 点某条的球场名 → 只看这块场
 const court=await pg.evaluate(()=>{const p=document.querySelector('#d3 [data-s="home"] .pl[data-court]');const c=p.dataset.court;p.click();return c});await W(700);
@@ -21,7 +21,7 @@ await pg.evaluate(()=>document.querySelector('#d3 [data-fx]').click());await W(6
 const mine=await pg.evaluate(async()=>{const el=document.querySelector('#d3');const m=el.querySelector('[data-mine]');m.click();await new Promise(r=>setTimeout(r,600));const on=m.classList.contains('on');const rows=[...el.querySelectorAll('[data-s="home"]>.it .ln')].length;m.click();await new Promise(r=>setTimeout(r,600));return {on,rows,off:!m.classList.contains('on')}});
 ok(mine.on&&mine.rows>0&&mine.off,'只看我的球场：打开有内容，再点关闭',mine.rows);
 // 电脑版右栏（网页端）
-const web=await open('web');const pgw=web.pg;errs.push(...web.errs);
+const web=await open('web',{real:true});const pgw=web.pg;errs.push(...web.errs);
 const dk=await pgw.evaluate(async()=>{const el=document.querySelector('#desk');const cs=()=>el.querySelectorAll('.rail [data-court]');const c0=cs()[0].textContent;cs()[0].click();await new Promise(r=>setTimeout(r,600));const a={chip:(el.querySelector('.fbar .fchip')||{}).textContent,on:el.querySelector('.rail [data-court].on')!==null,hint:el.querySelector('[data-hint]').textContent,pill:el.querySelector('[data-place]').textContent};
  const k2=cs()[1].dataset.court;cs()[1].click();await new Promise(r=>setTimeout(r,600));a.chip2=(el.querySelector('.fbar .fchip')||{}).textContent;await new Promise(r=>setTimeout(r,2600));a.hint2=el.querySelector('[data-hint]').textContent;a.pill2=el.querySelector('[data-place]').textContent;
  el.querySelector(`.rail [data-court="${k2}"]`).click();await new Promise(r=>setTimeout(r,600));a.cleared=!el.querySelector('.fbar .fchip');

@@ -1,7 +1,7 @@
 // T9 攒着的新动态（#335 后续，11-17）：读到下面时别人冒的新动态先攒着，不碰页面；
 // 攒着期间任何重画首页（改筛选 / 改「我的球场」…）都不许把攒着的提前画出来，回顶后也不许重复放一次；胶囊数跟着当前筛选走。
 const {open,ok,W,done}=require('./lib.cjs');
-(async()=>{const {b,pg,errs}=await open('pwa',{live:true});console.log('T9 攒着的新动态');
+(async()=>{const {b,pg,errs}=await open('pwa',{live:true,real:true});console.log('T9 攒着的新动态（真实模式：新动态 = feed 轮询读到的）');
 const hold=async()=>{await pg.evaluate(()=>{document.querySelector('#d0 [data-sc="home"]').scrollTop=900});await W(400);
   for(let i=0;i<30;i++){if(await pg.evaluate(()=>(SBV.pend||[]).length>0))return true;await W(500)}return false};
 const snap=()=>pg.evaluate(()=>{const d=document.querySelector('#d0'),ids=[...d.querySelectorAll('[data-s="home"] [data-ln]')].map(e=>e.dataset.ln),p=d.querySelector('[data-more]');
