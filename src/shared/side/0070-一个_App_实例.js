@@ -344,7 +344,7 @@ function App(el,init){
       ${nbqByMonth(mineA).map(({y,m,items})=>`<div class="mon">${y===y0?['','一','二','三','四','五','六','七','八','九','十','十一','十二'][m]+'月':y+'年'+m+'月'}</div><div class="ag">${items.map(x=>x.pic?`<div class="at" data-pic="${x.id}">${PIC(x.pic,'hero',x.tone,{sz:ALSZ,lazy:true})}<em>${md(x.t)}${x.priv?' · 仅自己':''}</em></div>`:`<div class="at tx3"><p>${esc(x.x)}</p><em>${md(x.t)}${x.priv?' · 仅自己':''}</em></div>`).join('')}</div>`).join('')}${pgHTML('mine')}</div>`;pgWatch()};
   let undoT;
   // 真实模式没有「撤回」按钮：加 .solo，左右留白对称。这里别用块注释：上面的 accept="image/*" 会让静态守卫把中间整段当注释
-  const showUndo=msg=>{const u=$('.undo'),D=S.undoHold?6e5:8000;u.classList.toggle('solo',!!S.real);u.innerHTML=false?`<span>已发布</span><i></i>`:`<span>${msg}</span><button data-undo>撤回</button><i></i>`;u.classList.add('show');
+  const showUndo=msg=>{const u=$('.undo'),D=S.undoHold?6e5:8000;u.classList.toggle('solo',!!S.real);u.innerHTML=S.real?`<span>已发布</span><i></i>`:`<span>${msg}</span><button data-undo>撤回</button><i></i>`;u.classList.add('show');
     u.querySelector('i').animate([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],{duration:D,easing:'linear',fill:'forwards'});clearTimeout(undoT);undoT=setTimeout(()=>u.classList.remove('show'),D)};
   const collapse=row=>{const n=row.closest('.slot')||row.closest('.it')||row,h=n.offsetHeight;n.style.overflow='hidden';
     n.animate([{height:h+'px',opacity:1},{height:'0px',opacity:0,marginTop:'0px',marginBottom:'0px'}],{duration:440,easing:'cubic-bezier(.4,0,.2,1)'}).onfinish=()=>n.remove()};
@@ -419,7 +419,7 @@ function App(el,init){
     if(String(S.open)===String(x.id)){const rs=$('.sheet .rs');rs.insertAdjacentHTML('beforeend',replyHTML(r,x));$('[data-rh]').textContent=x.r.length+' 条回复';
       const s=$('.sh-sc');s.scrollTo({top:s.scrollHeight,behavior:'smooth'});bubbleIn(rs.lastElementChild.querySelector('.tx'),{k:S.k,typing:!f.me,perm:true,right:false,delay:120})}};
   // 点网球
-  const tapBall=(id,opt={})=>{const x=find(id),a=x.b+(x.my?1:0);x.my=!!x.my;if(S.real&&!opt.noNet)ballNet(x);const b=x.b+(x.my?1:0),up=b>a;
+  const tapBall=(id,opt={})=>{const x=find(id),a=x.b+(x.my?1:0);x.my=!x.my;if(S.real&&!opt.noNet)ballNet(x);const b=x.b+(x.my?1:0),up=b>a;
     el.querySelectorAll(`[data-ball="${x.id}"]`).forEach(btn=>{btn.classList.toggle('on',x.my);btn.querySelector('use').setAttribute('href',x.my?'#ball':'#ball0');
       const o=btn.querySelector('.odo');o.innerHTML=`<span class="roll"><b>${F99(up?a:b)||'&nbsp;'}</b><b>${F99(up?b:a)||'&nbsp;'}</b></span>`;
       o.firstChild.animate(up?[{transform:'translateY(0)'},{transform:'translateY(-50%)'}]:[{transform:'translateY(-50%)'},{transform:'translateY(0)'}],{duration:420,delay:x.my?ANI.L1-20:0,easing:'cubic-bezier(.3,1.3,.5,1)',fill:'both'}).onfinish=()=>{const v=x.b+(x.my?1:0);o.innerHTML=v?`<b>${F99(v)}</b>`:''};
