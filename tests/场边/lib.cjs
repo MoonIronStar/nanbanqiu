@@ -61,13 +61,18 @@ async function openReal(kind, opt) {
   const { S: MS } = await M.install(pg, { DIR: ROOT, html: web ? '南伴球_Web.html' : undefined, data }); MS.phMock = true; MS.jpg = jpg; MS.qi = 0; MS.inc = INC;
   MS.onFeed = S => { if (!S.live) return; const e = INC[S.qi++ % INC.length], n = 900 + S.qi, ph = e.pic ? [{ idx: 0, w: e.pic.w, h: e.pic.h, state: 'ok', t: `/api/sideline/photo/fx/in${n}-t?x=1`, url: `/api/sideline/photo/fx/in${n}-f?x=1`, b: '' }] : [];
     S.posts = [{ id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, user_id: M.U('b'), city: 'melb', body: e.x, topic_id: e.topic || null, floor: e.topic ? 40 + S.qi : 0, venue_id: e.vid || null, photo_count: ph.length, photos: ph, tone: e.tone || '', replies_open: true, publish_at: new Date(M.NOW + Date.now() - T0).toISOString(), balls: 0, replies: 0, mine: false, my_ball: false }, ...S.posts] };
-  await M.signIn(pg);
+  if (web) await signInWeb(pg, M); else await M.signIn(pg);
   await pg.evaluate(ids => { ME.home_club_ids = ids }, MS.venues.filter(v => ['Kooyong', 'Glen Iris'].includes(v.name)).map(v => v.id));   // 设计稿默认的「我的球场」：真实模式来自账号的常驻球场
   if (web) await pg.evaluate(() => sbGo()); else await pg.click('#tabbar [data-tab="side"]');
   await pg.waitForFunction(() => { const r = document.querySelector('#sbHost')?.shadowRoot; return r && SBA.on() && SBV.api.real() && r.querySelectorAll('[data-s="home"] .ln').length > 5 }, null, { timeout: 15000, polling: 50 });
   if (!web) await pg.evaluate(() => SBV.api.setHome('Kooyong,Glen Iris'));
   await pg.evaluate(o => { SBV.every = o.live ? 2000 : 1e9; setInterval(() => { if (SBV && SBV.every < 1e8 && Date.now() - (SBV.lastPoll || 0) >= SBV.every) SBV.lastPoll = 0 }, 100) }, opt); MS.live = !!opt.live;
   return { b, pg, errs, MS, PS: web ? '#sbHost .wb>div' : '#sbHost .dev' };
+}
+// 网页端登录：同 M.signIn（假手机号 + 假验证码），只是它最后一步关手机端的定位底单（closeSheet），网页端没有这个函数——登上之后才会撞到，接住这一处，换成关网页端的弹层
+async function signInWeb(pg, M) {
+  try { await M.signIn(pg) } catch (e) { if (!/closeSheet is not defined/.test(e.message)) throw e }
+  await pg.waitForFunction(() => ME && ME.name === 'Sam', null, { timeout: 5000 }); await pg.evaluate(() => { LOC.asked = true; if (typeof closeModal === 'function') closeModal() }); await pg.settle(300);
 }
 // 设计稿里把某台手机变成干净的首页（关掉发布页、详情等）；正式页面只有一个实例：关发布页，等动画结束
 const lab = async (pg, i) => pg.evaluate(async () => { const el = document.querySelector('#d0'); const cx = el.querySelector('[data-cx]'); if (el.classList.contains('composing') && cx) cx.click(); await new Promise(r => setTimeout(r, 700)); return el.className });

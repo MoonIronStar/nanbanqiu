@@ -60,8 +60,8 @@ const cr=await pg.evaluate(async ([INC,qi])=>{const d=document.querySelector('#d
   const k=c.pend;d.querySelector('[data-cmore]').dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,composed:true,view:window}));await new Promise(r=>setTimeout(r,400));
   const z=snap(),sc=d.querySelector('.court .scroll');return {name,a,c,z,st:sc.scrollTop,home:(SBV.pend||[]).length}},[MS.inc,MS.qi]);
 ok(cr.c.pend>cr.a.pend&&/新动态/.test(cr.c.pill),'球场页：来了新动态，只亮球场页自己的胶囊',cr.c.pill);
-ok(cr.a.rows.length>0&&JSON.stringify(cr.a.rows)===JSON.stringify(cr.c.rows)&&cr.c.ids.length===cr.a.ids.length,'球场页：已显示的行 y 坐标不变、行数不变',{前:cr.a.rows,后:cr.c.rows});
+ok(cr.a.rows.length>0&&JSON.stringify(cr.a.rows)===JSON.stringify(cr.c.rows)&&cr.c.ids.length===cr.a.ids.length,'球场页：已显示的行 y 坐标不变、行数不变',JSON.stringify({前:cr.a.rows,后:cr.c.rows,行数:[cr.a.ids.length,cr.c.ids.length]}));
 ok(cr.c.pill.includes(String(cr.c.pend)),'球场页：胶囊数 = 攒着的条数',`${cr.c.pill} / ${cr.c.pend}`);
-ok(cr.z.ids.length===cr.a.ids.length+cr.c.pend&&cr.z.pend===0&&!cr.z.pill&&cr.st===0,'球场页：点胶囊放进来、攒着清空、胶囊收起、回顶',{前:cr.a.ids.length,攒:cr.c.pend,后:cr.z.ids.length,pill:cr.z.pill,st:cr.st});
+ok(cr.z.ids.length===cr.a.ids.length+cr.c.pend&&cr.z.pend===0&&!cr.z.pill&&cr.st===0,'球场页：点胶囊放进来、攒着清空、胶囊收起、回顶',JSON.stringify({前:cr.a.ids.length,攒:cr.c.pend,后:cr.z.ids.length,pill:cr.z.pill,st:cr.st,zpend:cr.z.pend}));
 ok(cr.z.ids.filter((v,i)=>cr.z.ids.indexOf(v)!==i).length===0,'球场页：点胶囊后没有重复');
 await done(b,errs,'T11')})();
