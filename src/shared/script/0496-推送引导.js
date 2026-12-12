@@ -157,14 +157,16 @@ function hoStaleReload(){
   hoReload('');return true}
 // 自己发起的整页刷新要让人几乎看不出来（11-29 用户反馈「登录后乱跳」）：刷新前存好登录快照、记下停在哪个标签页和要补的话；
 //   启动第一步就打开那一页（pwa 0290 调 hoReturnTab，只用一次）；读完数据后 hoBack 只补提示，**绝不换页**——这期间用户可能已经点到别处
-function hoReload(msg){try{sessionStorage.setItem('nbq_ho_back',JSON.stringify({at:Date.now(),tab:typeof UI!=='undefined'&&UI.tab||'',msg}))}catch(_){}
+//   location.reload() 到页面真正卸载还有一小段，启动时的第二次读取可能正好这时回来：它调的 hoBack / hoResume 不能把留给下一页的标记用掉（#1287，以前回到首页）
+let HO_LEAVING=false;
+function hoReload(msg){HO_LEAVING=true;try{sessionStorage.setItem('nbq_ho_back',JSON.stringify({at:Date.now(),tab:typeof UI!=='undefined'&&UI.tab||'',msg}))}catch(_){}
   if(typeof nbqSnapSave==='function')nbqSnapSave();location.reload()}
 function hoMark(){let b=null;try{b=JSON.parse(sessionStorage.getItem('nbq_ho_back')||'null')}catch(_){}
   return b&&Date.now()-b.at<6e4?b:null}   // 刷新后没能进到已登录（新号码 / 出错）残留的标记：过一分钟就作废（#304）
 function hoReturnTab(){const b=hoMark(),t=b&&['disc','mine','side','notif','me'].includes(b.tab)?b.tab:'';
   if(t)try{sessionStorage.setItem('nbq_ho_back',JSON.stringify(Object.assign({},b,{tab:''})))}catch(_){}return t}
-function hoBack(){const b=hoMark();try{sessionStorage.removeItem('nbq_ho_back')}catch(_){}if(b&&b.msg)toast(b.msg)}
-function hoResume(){try{if(sessionStorage.getItem('nbq_a2hs_go')!=='1')return;sessionStorage.removeItem('nbq_a2hs_go')}catch(_){return}if(typeof openA2HS==='function')openA2HS()}
+function hoBack(){if(HO_LEAVING)return;const b=hoMark();try{sessionStorage.removeItem('nbq_ho_back')}catch(_){}if(b&&b.msg)toast(b.msg)}
+function hoResume(){if(HO_LEAVING)return;try{if(sessionStorage.getItem('nbq_a2hs_go')!=='1')return;sessionStorage.removeItem('nbq_a2hs_go')}catch(_){return}if(typeof openA2HS==='function')openA2HS()}
 let PN_AUTH=null;
 {if(typeof AN_BUILD!=='undefined'&&AN_BUILD==='pwa'&&typeof openAuth==='function'){const _oa=openAuth;
   openAuth=function(next,why){
