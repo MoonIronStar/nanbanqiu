@@ -97,5 +97,36 @@ async function pickFlow(b, model, mode, h) {
   p = await open(b, { kind: 'tab' }, 'js', 699);
   const dd = await p.E(() => ({ kba: document.querySelector('.device').classList.contains('kba'), m: NBQ_KBMODE })); T('js：默认模式没有 .kba（滚动锚定只在 aria4）', !dd.kba && dd.m === 'js', dd); await p.ctx.close();
   for (const v of ['aria3', 'aria4', 'aria']) { p = await open(b, { kind: 'tab' }, v, 699); const k = await p.E(() => document.querySelector('.device').classList.contains('kba')); T(`${v}：.kba ${v === 'aria3' ? '没有' : '有'}（A4 只在 aria4 / aria）`, v === 'aria3' ? !k : k, k); await p.ctx.close() }
+  // ---- #1351 收键盘时折起的块淡入（开关 NBQ_KBFADE_ON；只改透明度，滚动仍归上面的锚定）----
+  // 真机 12-12（MDD1102，js）：填完点键盘 ✓，折起的块一下子全出来，弹层像跳了一下。断言：外壳摘 .kb 那一帧，重新出现的块在淡入；选球场开着时那块（键盘期间一直显示）不淡入；淡入结束不留动画 / .kbback；之后重画不淡入；减少动态效果、开关关时都不淡入。
+  const { iosKbInit } = require('../lib/ios_kb_model.js'), FADE = () => document.getAnimations().filter(a => a.animationName === 'ivKbIn');
+  async function fadeOpen(mode, { ff = '1', rm = false, who = true } = {}) {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 699 }, isMobile: true, hasTouch: true, reducedMotion: rm ? 'reduce' : 'no-preference' });
+    await ctx.addInitScript(iosKbInit({ kind: 'tab', barH: 50 })); if (ff !== null) await ctx.addInitScript(v => { try { localStorage.setItem('nbq_ff_kbfade', v) } catch (e) { } }, ff);
+    const q = await openKbPage(b, null, '?kbmode=' + mode, ctx); await q.pg.setViewportSize({ width: 390, height: 699 }); await q.W(300);
+    if (who) { await q.E(() => { setWho('jason', true) }); await q.W(500) }
+    await q.pg.evaluate(src => { const d = document.querySelector('.device'), F = (0, eval)(src); let kb = d.classList.contains('kb'); window.__fade = null;   // 摘 .kb 后的下一帧记下：在淡入的元素、其中有没有选球场那块、外壳有没有 .kbback
+      new MutationObserver(() => { const k = d.classList.contains('kb'); if (kb && !k && !window.__fade) requestAnimationFrame(() => { const an = F(); window.__fade = { n: an.length, who: an.map(a => String(a.effect.target.className).split(' ')[0]), vp: an.some(a => !!a.effect.target.querySelector(':scope > .vp')), back: d.classList.contains('kbback') } }); kb = k }).observe(d, { attributes: true, attributeFilter: ['class'] }) }, FADE.toString());
+    return q;
+  }
+  const fadeFlow = async (q, id) => { await q.E(i => document.getElementById(i).focus(), id); await q.W(1600); const on = await q.E(() => document.querySelector('.device').classList.contains('kb')); await q.E(() => document.activeElement.blur()); await q.W(1600); return { on, f: await q.E(() => window.__fade) } };
+  for (const mode of ['js', 'aria']) {
+    p = await fadeOpen(mode); await p.E(() => { ngInit(); NG.search = true; drawCreate() }); await p.W(700);
+    const { on, f } = await fadeFlow(p, 'ngQ');
+    const af = await p.pg.evaluate(src => { const F = (0, eval)(src), ops = [...document.querySelectorAll('.iv .kbhide')].filter(e => e.getClientRects().length).map(e => +getComputedStyle(e).opacity); return { left: F().length, back: document.querySelector('.device').classList.contains('kbback'), op: Math.min(...ops) } }, FADE.toString());
+    T(`#1351 ${mode}：发起球局搜球场后收键盘，重新出现的块在淡入（开关开）`, on && !!f && f.n > 0 && f.back, { on, f });
+    T(`#1351 ${mode}：选球场开着时那块不淡入（刚填的框不闪）`, !!f && !f.vp, f);
+    T(`#1351 ${mode}：淡入结束不留痕（没有残留动画、.kbback 已摘、块完全不透明）`, af.left === 0 && !af.back && af.op === 1, af);
+    await p.E(() => { const x = document.querySelector('.iv-days button:not(.on)'); x && x.click() }); await p.W(60);
+    const re = await p.pg.evaluate(src => (0, eval)(src)().length, FADE.toString()); T(`#1351 ${mode}：之后点选项重画不再淡入`, re === 0, re);
+    T(`#1351 ${mode}：没有页面报错`, p.errs.length === 0, p.errs); await p.ctx.close();
+  }
+  p = await fadeOpen('js', { who: false }); await p.E(() => document.querySelector('[data-demo="invsend"]').click()); await p.W(900);
+  { const { on, f } = await fadeFlow(p, 'ivNote');
+    T('#1351 约 TA 说一句（精简视图）：收键盘时表头 / 快捷短语 / 脚注淡入，折起的选项区不出来也不淡入', on && !!f && f.who.includes('iv-h') && !f.who.includes('kbhide'), { on, f }); await p.ctx.close() }
+  p = await fadeOpen('js', { rm: true }); await p.E(() => { ngInit(); NG.search = true; drawCreate() }); await p.W(700);
+  { const { on, f } = await fadeFlow(p, 'ngQ'); T('#1351 系统开了「减少动态效果」：不淡入', on && !!f && f.n === 0, { on, f }); await p.ctx.close() }
+  p = await fadeOpen('js', { ff: null }); await p.E(() => { ngInit(); NG.search = true; drawCreate() }); await p.W(700);
+  { const { on, f } = await fadeFlow(p, 'ngQ'); T('#1351 开关关（正式站默认）：不淡入、外壳不加 .kbback', on && !!f && f.n === 0 && !f.back, { on, f }); await p.ctx.close() }
   await b.close(); console.log(`kb_anchor: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })();
