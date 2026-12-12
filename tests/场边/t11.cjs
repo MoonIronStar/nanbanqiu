@@ -43,7 +43,8 @@ const g=await pg.evaluate(async()=>{const d=document.querySelector('#d0'),t=d.qu
   const n0=ids().length,x={...base,id:990101,topic:tp,t:Date.now(),b:0,r:[],mine:false};SBV.L.unshift(x);SBV.pend=[x];
   const held=ids().includes('990101');
   d.querySelector('[data-more]').dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,composed:true,view:window}));await new Promise(r=>setTimeout(r,400));
-  const a=ids();return {grid,n0,held,after:a.includes('990101'),dup:a.filter((v,i)=>a.indexOf(v)!==i),pend:(SBV.pend||[]).length}});
+  const a=ids(),j=SBV.L.indexOf(x);if(j>=0)SBV.L.splice(j,1);   // 用完撤掉：真实模式下轮询会把 feed 里没有的帖子当「已删」拿走，留着会让下面球场页的行数对不上
+  return {grid,n0,held,after:a.includes('990101'),dup:a.filter((v,i)=>a.indexOf(v)!==i),pend:(SBV.pend||[]).length}});
 ok(!g.err&&!g.held&&g.after&&g.dup.length===0&&g.pend===0,'网格：攒着的不提前画出；点胶囊后放进来、无重复、攒着清空',g);
 // 球场页（#344 PR3）：同规则。页面现在没有 UI 入口（t7 标过死代码），用合成的 data-home2 点击打开；
 // 别人的新帖攒进 SBV.cpend、只亮球场页自己的胶囊，已显示的行 y 坐标不变；点胶囊才放进来、回顶、收起、无重复。（话题墙 S.wall 没有任何入口，没法打开，不测）
