@@ -3,7 +3,7 @@
 #   bash tools/land_pr.sh <PR 号>           真落地：全绿就合并（输出首行「将合并」，11-24 起）
 #   bash tools/land_pr.sh <PR 号> --dry     只看检查、不动任何东西（不转 Ready、不合 main、不合并）；--check 是同义词
 #   （11-24 逃逸：以为 --check 只检查，实际被忽略、真合并了 → 现在认这两个旗标，别的旗标一律拒绝）
-# 流程：已合并→直接说 · 草稿→转 Ready（pr_state 核对描述；缺测试戳就先补跑 run_all --changed，需停在 PR 分支且等于 PR 头）· 分支落后 main→先问 merge_drift.sh，可放宽就不动分支，否则合并 main 并推（纯文档 PR 或你正在这个分支上才做）·
+# 流程：已合并→直接说 · 草稿→转 Ready（pr_state 核对描述；缺测试戳就先补跑 run_all --changed，需停在 PR 分支且等于 PR 头；本机起不了浏览器就云端代跑 ci_wait --local）· 分支落后 main→先问 merge_drift.sh，可放宽就不动分支，否则合并 main 并推（纯文档 PR 或你正在这个分支上才做）·
 #   等 CI（ci_wait）→ 复查 pr_merge --check，只在「还没跑完」时再等 → 全 ✅ 就用最新 main 上的 pr_merge.sh 合并 → 回帖「已合并」。
 # 只有红线 / 要独立复核 / 4 类单向门（ADR 0012）才停下：自动发「交接」@ 所有者（写明卡在哪），不用另发；CI 红 / 描述没过 → 打印原因，退出 1，自己修了再跑。
 # 为什么在最新 main 上跑 pr_merge.sh：旧分支上的旧脚本会把文档 PR 判成要跑测试，白烧 Actions（逃逸缺陷 11-09）。
@@ -14,7 +14,13 @@ for a in "$@"; do case "$a" in --dry|--check) DRY=1;; -*) echo "❌ 不认识的
 [ -n "$N" ] || { echo "用法：bash tools/land_pr.sh <PR 号> [--dry]"; exit 2; }
 R=$(node "$(dirname "$0")/lib/repo.mjs"); cd "$(dirname "$0")/.."
 # 整个脚本包进函数：中途 checkout 到别的分支会换掉本文件，bash 是边读边执行的，不包起来会读到新文件的内容
-supplement() {   # 只在「本地 = PR 头」时补跑（工作区干净前面已查）；任何一步不成立都停，PR 留在草稿
+cloud() {   # 12-12：本机起不了浏览器（云会话）→ 在 GitHub 上代跑同一条命令（.github/workflows/local-tests.yml），绿了 pr_state 认
+  echo "▶ 改在 GitHub 上代跑本机测试（测 PR 头 ${SHA:0:7}；不占本机）"
+  local i=0 crc=3; while [ "$crc" = 3 ] && [ "$i" -lt 12 ]; do bash tools/ci_wait.sh --local "$N" | tail -8; crc=${PIPESTATUS[0]}; i=$((i + 1)); done
+  [ "$crc" = 0 ] || { echo "❌ 云端代跑没过（ci_wait 退出 ${crc}），不转 Ready"; exit 1; }
+}
+supplement() {   # 只在「本地 = PR 头」时补跑（工作区干净前面已查）；任何一步不成立都停，PR 留在草稿。NBQ_LOCAL_VIA_CI=1 = 直接云端代跑
+  [ "${NBQ_LOCAL_VIA_CI:-}" != 1 ] || { cloud; return 0; }
   [ "$START" = "$REF" ] || { echo "❌ 不能自动补测：当前分支 ${START} 不是 PR 分支 ${REF}"; exit 1; }
   [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "❌ 不能自动补测：本地 HEAD $(git rev-parse --short HEAD) 不是 PR 头 ${SHA:0:7}（先推送或拉取）"; exit 1; }
   git fetch -q origin main || { echo "❌ 不能自动补测：拉不到 origin/main"; exit 1; }
@@ -24,6 +30,7 @@ supplement() {   # 只在「本地 = PR 头」时补跑（工作区干净前面�
   local J=(); [ -n "${CI:-}" ] || J=("--jobs=${NBQ_LAND_JOBS:-2}")
   node tests/run_all.mjs --changed=origin/main ${J[@]+"${J[@]}"} >"$log" 2>&1; trc=$?
   tail -15 "$log"
+  if [ "$trc" = 2 ] && grep -qE '浏览器启动不了|找不到 playwright' "$log"; then echo "ℹ️ 本机起不了浏览器"; cloud; return 0; fi
   [ "$trc" = 0 ] || { echo "❌ 补测没过（run_all 退出 ${trc}，2 = 环境不满足），不转 Ready；日志：$log"; exit 1; }
 }
 main() {

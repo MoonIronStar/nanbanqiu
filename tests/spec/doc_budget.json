@@ -33,7 +33,7 @@
   "工作流数": {
    "dir": ".github/workflows",
    "ext": "\\.ya?ml$",
-   "max": 13
+   "max": 14
   }
  }
 }
