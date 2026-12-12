@@ -12,6 +12,11 @@ function pushState(){
   if(!('Notification'in window)||!('PushManager'in window))return'unsupported';
   if(Notification.permission==='denied')return'denied';
   return'ask'}
+// 开关 NBQ_NR_ENV_ON（12-12 真机反馈：Safari 标签里「我的」页顶部写「打开通知」、提醒方式写「开启」，点了却是「放到桌面」）：
+//   这两个入口改问 pushState，浏览器标签里如实说「放到桌面」/「从桌面图标打开」。只在手机端 PWA 包、ENV==='safari' 时返回 installed / need_install，其余返回 ''（照旧）
+//   测试库预览站默认开、正式站默认关（改正式站默认要所有者定）；本机 nbq_ff_nr_env=1 / 0 强制开 / 关；关 = 与原来一字不差
+const NBQ_NR_ENV_ON=nbqFF('NBQ_NR_ENV_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_nr_env');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
+function nrEnvSt(){if(!NBQ_NR_ENV_ON||typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||typeof ENV==='undefined'||ENV!=='safari')return'';const st=pushState();return st==='installed'||st==='need_install'?st:''}
 // 新引导（开关 NBQ_A2HS2_ON）的统一说法：按钮和标题用「放到桌面」，只有引用 iOS 菜单原文时才写「添加到主屏幕」；开关关时一个字都不变
 const a2n=(o,n)=>(typeof NBQ_A2HS2_ON!=='undefined'&&NBQ_A2HS2_ON)?n:o;
 // iOS 16.4 以下的 iPhone 收不到网页推送：新引导（开关 NBQ_A2HS2_ON）的入口不承诺「马上提醒」。版本从 UA 读，读不到按支持处理

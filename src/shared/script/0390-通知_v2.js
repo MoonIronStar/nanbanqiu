@@ -110,7 +110,7 @@ function nrWhere(){const d=nrDev(ME);if(d.mobile.push)return '会推送到你的
 function nrSetHTML(){const d=nrDev(ME),mob=NR_PLAT==='mobile';
   const row=(ic,t,s,btn)=>`<div class="nrs-r"><span class="nrs-i">${ic}</span><div><b>${t}</b><small>${s}</small></div>${btn||''}</div>`;
   return `<div class="nrs"><div class="nrs-h">提醒方式</div>
-  ${row('📱','手机',d.mobile.push?'已开启':mob?'未开启':'放到桌面后可开启',mob&&!d.mobile.push?'<button class="nrs-b p" data-a="enablePush">开启</button>':'')}
+  ${(st=>st==='installed'?row('📱','手机','浏览器里收不到，从桌面图标打开南伴球再开启',''):st==='need_install'?row('📱','手机','浏览器里收不到，放到桌面后可开启','<button class="nrs-b p" data-a="enablePush">放到桌面</button>'):row('📱','手机',d.mobile.push?'已开启':mob?'未开启':'放到桌面后可开启',mob&&!d.mobile.push?'<button class="nrs-b p" data-a="enablePush">开启</button>':''))(d.mobile.push?'':nrEnvSt())}
   ${row('✉️','邮件',ME.email?esc(ME.email):'默认不发',`<button class="nrs-b" data-em="settings">${ME.email?'修改':'设置'}</button>`)}
 </div>`}
 function nrSettings(){if(!ME){openAuth(nrSettings,'登录后才能设置通知');return}UF_OPEN(nrSetHTML())}

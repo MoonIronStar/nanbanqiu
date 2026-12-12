@@ -14,7 +14,9 @@ function me2Card(){const u=ME,s=stats(u.id),utr=typeof NBQ_UTR_ON!=='undefined'&
 // 通知引导 → 名片上方可关闭细条（关后 7 天不再出）；设置里「提醒方式」常驻
 const ME2_NR_KEY='nbq_me2_nr_x',ME2_NR_DAYS=7;
 function me2NrHidden(){try{const t=+localStorage.getItem(ME2_NR_KEY);return !!t&&Date.now()-t<ME2_NR_DAYS*864e5}catch(_){return false}}
-function me2Strip(){return PUSH.enabled||ENV==='wechat'||me2NrHidden()?'':`<div class="me2-strip"><button class="me2-sb" data-a="nrSet"><svg><use href="#i-bell"/></svg><span>打开通知，不错过球友消息</span></button><button class="me2-x" data-a="me2NrX" aria-label="关闭，7 天后再提醒"><svg><use href="#i-plus"/></svg></button></div>`}
+// 开关 NBQ_NR_ENV_ON（0496）：在浏览器标签里按 pushState 说实话——已放到桌面（installed）不出细条；还没放（need_install）写「放到桌面」、点了直接进放到桌面引导。关 = 与原来一字不差
+function me2Strip(){const st=nrEnvSt();if(st==='installed')return'';const nd=st==='need_install';
+  return PUSH.enabled||ENV==='wechat'||me2NrHidden()?'':`<div class="me2-strip"><button class="me2-sb" data-a="${nd?'a2hs':'nrSet'}"><svg><use href="#i-bell"/></svg><span>${nd?'放到桌面，才收得到球友消息':'打开通知，不错过球友消息'}</span></button><button class="me2-x" data-a="me2NrX" aria-label="关闭，7 天后再提醒"><svg><use href="#i-plus"/></svg></button></div>`}
 function me2HTML(){const m=meRowsModel('pwa',me2Input());
   return `${me2Strip()}${me2Card()}<div class="me2">${m.groups.map(g=>`<div class="me2-g">${g.map(me2RowHTML).join('')}</div>`).join('')}</div>`}
 function renderMe(){
