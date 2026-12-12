@@ -2,8 +2,8 @@
 -- 口径：近 14 天；内部账号不算；只数人 / 会话，不取手机号等个人信息。
 -- 读法：
 --   Q1 的「source=pwa 但 standalone=0」占比高 → H1（detectEnv 太窄，N2 直接修）
---   Q2 的「当天已有 standalone 会话、之后又出现浏览器会话且被挡 / 没被挡」→ H3（跨容器没同步，N2 的服务器信号修）
---   Q3 看 a2hs_suppressed 的原因分布：confirmed / self_reported 占多 = 策略在起作用；几乎没有 = 老开关没开
+--   Q2 的「同一人既有图标会话、又有浏览器会话」人数多 → H3（跨容器没同步；N2 #1324 只在服务器已确认时有用，根治要「问过了 / 已装」账号级，待所有者定）
+--   Q3 看 a2hs_suppressed 的原因分布：confirmed / claimed 占多 = 策略在起作用；几乎没有 = 老开关没开
 -- Q1 会话里 source=pwa 与 standalone 的组合
 select coalesce(props->>'source','(空)') as source,
        coalesce(props->>'standalone','(空)') as standalone,
