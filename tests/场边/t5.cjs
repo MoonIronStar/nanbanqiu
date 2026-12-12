@@ -1,5 +1,5 @@
 const {open,ok,lab,W,done}=require('./lib.cjs');
-(async()=>{const {b,pg,errs,PS}=await open();console.log('T5 底栏');await lab(pg,3);
+(async()=>{const {b,pg,errs,PS}=await open('pwa',{real:true});console.log('T5 底栏（真实模式）');await lab(pg,3);
 const E='#d3';
 // 等到一句带话题的问题（底栏问题每 4 秒换一句，正式页面的问题池来自配置）
 const topicHint=async()=>{await pg.waitForFunction(()=>{const h=SBV.hq,e=document.querySelector('#d3 [data-hint]');return h&&h.tp&&e&&!e.classList.contains('out')},null,{timeout:40000,polling:100});return pg.$eval(PS+' [data-hint]',e=>e.textContent)};const d=await pg.$(PS);await d.scrollIntoViewIfNeeded();
@@ -17,22 +17,19 @@ const chip=r.top.replace(/[#\s]/g,'');
 const hy=await pg.$eval(PS+' [data-hint]',e=>e.textContent);await W(4500);const hz=await pg.$eval(PS+' [data-hint]',e=>e.textContent);ok(hz===hy,'正在写时，首页问题停住不换（进写页后量，不受点击前那一下轮换影响）',`${hy} → ${hz}`);
 // 带话题发（在写页里写、发布）
 await setText('测试：带话题');await pg.evaluate(E=>document.querySelector(E+' [data-cgo]').click(),E);await W(1200);
-r=await pg.evaluate(E=>{const el=document.querySelector(E),ln=el.querySelector('[data-s="home"] .ln');return {txt:ln.querySelector('.tx').textContent,tp:(ln.querySelector('.tpl,.flr')||{}).textContent||'',me:ln.querySelector('.un').textContent.trim(),cmp:el.classList.contains('composing'),qing:el.classList.contains('qing'),val:el.querySelector('[data-in]').value,undo:el.querySelector('.undo').classList.contains('show')}},E);
-ok(r.txt==='测试：带话题'&&r.tp.includes(chip),'带着话题发出，并有编号',`${chip} → ${r.tp}`);ok(r.me===await pg.evaluate(()=>SBV.api.me),'署名是自己',r.me);ok(!r.cmp&&!r.qing&&r.val==='','发出后写页收起、首页输入框干净');ok(r.undo,'出现可以撤回的提示');
-// 撤回
-r=await pg.evaluate(async E=>{const el=document.querySelector(E);el.querySelector('[data-undo]').click();await new Promise(r=>setTimeout(r,1200));return el.querySelector('[data-s="home"] .ln .tx').textContent},E);ok(r!=='测试：带话题','撤回：这一条消失',r);
+r=await pg.evaluate(E=>{const el=document.querySelector(E),ln=el.querySelector('[data-s="home"] .ln');return {txt:ln.querySelector('.tx').textContent,tp:(ln.querySelector('.tpl,.flr')||{}).textContent||'',me:ln.querySelector('.un').textContent.trim(),cmp:el.classList.contains('composing'),qing:el.classList.contains('qing'),val:el.querySelector('[data-in]').value,undo:el.querySelector('.undo').classList.contains('show'),undoTx:el.querySelector('.undo').textContent,undoBtn:!!el.querySelector('.undo [data-undo]')}},E);
+ok(r.txt==='测试：带话题'&&r.tp.includes(chip),'带着话题发出，并有编号',`${chip} → ${r.tp}`);ok(r.me===await pg.evaluate(()=>ME.name),'署名是自己（真实模式是账号名）',r.me);ok(!r.cmp&&!r.qing&&r.val==='','发出后写页收起、首页输入框干净');
+// 真实模式发出去就在服务器上了：提示只说「已发布」，没有撤回按钮（删除走 ⋯ 菜单，t4 测）；演示模式这里是「撤回」
+ok(r.undo&&r.undoTx.includes('已发布')&&!r.undoBtn,'发出后提示「已发布」，没有撤回按钮',r.undoTx);
 // 点灰色发送箭头也进写页；取消后首页原样
 await tap('[data-send]');await W(700);r=await pg.evaluate(E=>document.querySelector(E).classList.contains('composing'),E);ok(r,'点右边的发送箭头：也进写动态页');
 await pg.evaluate(E=>document.querySelector(E+' [data-cx]').click(),E);await W(600);
-// 点相机：进写页并打开照片
-await tap('[data-cam]');await W(800);
-r=await pg.evaluate(E=>{const el=document.querySelector(E);return {cmp:el.classList.contains('composing'),lib:!!el.querySelector('.compose .lib'),qing:el.classList.contains('qing')}},E);
-ok(r.cmp&&r.lib,'点相机：打开发布页和照片');ok(!r.qing,'首页没有话题条');
-await pg.evaluate(E=>document.querySelector(E+' [data-cx]').click(),E);await W(600);
+// 真实模式首页没有相机（照片在写页里加）；演示模式这里点相机打开演示照片库
+r=await pg.evaluate(E=>getComputedStyle(document.querySelector(E+' [data-cam]')).display,E);ok(r==='none','首页不显示相机按钮',r);
 // 球场小单子
-r=await pg.evaluate(async E=>{const el=document.querySelector(E);LOC={...LOC,lat:-37.845,lng:145.01,label:'Malvern',source:'manual'};const pl=el.querySelector('[data-place]');const cam=el.querySelector('[data-cam]').getBoundingClientRect().x;pl.click();await new Promise(r=>setTimeout(r,300));const a={open:el.querySelector('.lp').classList.contains('on'),n:el.querySelectorAll('.lp [data-lq]').length};
- const bt=el.querySelector('.lp [data-lq]:not([data-lq="none"]):not([data-clocate])');a.nm=bt.querySelector('b').textContent;bt.click();await new Promise(r=>setTimeout(r,700));a.pill=pl.textContent.trim();a.closed=!el.querySelector('.lp').classList.contains('on');a.hint=el.querySelector('[data-hint]').textContent;a.camDx=el.querySelector('[data-cam]').getBoundingClientRect().x-cam;
+r=await pg.evaluate(async E=>{const el=document.querySelector(E);LOC={...LOC,lat:-37.845,lng:145.01,label:'Malvern',source:'manual'};const pl=el.querySelector('[data-place]');const cam=el.querySelector('[data-send]').getBoundingClientRect().x;pl.click();await new Promise(r=>setTimeout(r,300));const a={open:el.querySelector('.lp').classList.contains('on'),n:el.querySelectorAll('.lp [data-lq]').length};
+ const bt=el.querySelector('.lp [data-lq]:not([data-lq="none"]):not([data-clocate])');a.nm=bt.querySelector('b').textContent;bt.click();await new Promise(r=>setTimeout(r,700));a.pill=pl.textContent.trim();a.closed=!el.querySelector('.lp').classList.contains('on');a.hint=el.querySelector('[data-hint]').textContent;a.camDx=el.querySelector('[data-send]').getBoundingClientRect().x-cam;
  pl.click();await new Promise(r=>setTimeout(r,300));el.querySelector('[data-sc="home"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));await new Promise(r=>setTimeout(r,300));a.outside=!el.querySelector('.lp').classList.contains('on');
  pl.click();await new Promise(r=>setTimeout(r,300));el.querySelector('.lp [data-lq="none"]').click();await new Promise(r=>setTimeout(r,700));a.none=pl.textContent.trim();a.spans=pl.querySelectorAll('span').length;return a},E);
-ok(r.open&&r.n>=4,'点球场：弹出小单子',r.n);ok(r.pill===r.nm.toUpperCase()&&r.closed,'选第一个球场：按钮变成它，单子收起',r.pill);ok(r.hint.startsWith(r.nm),'底栏问题跟着变',r.hint);ok(Math.abs(r.camDx)<.5,'相机位置不动',r.camDx);ok(r.outside,'点别处，单子收起');ok(r.none==='球场'&&r.spans===1,'选「不选」回到「球场」，按钮里没有残留的文字',r.spans);
+ok(r.open&&r.n>=4,'点球场：弹出小单子',r.n);ok(r.pill===r.nm.toUpperCase()&&r.closed,'选第一个球场：按钮变成它，单子收起',r.pill);ok(r.hint.startsWith(r.nm),'底栏问题跟着变',r.hint);ok(Math.abs(r.camDx)<.5,'发送箭头位置不动',r.camDx);ok(r.outside,'点别处，单子收起');ok(r.none==='球场'&&r.spans===1,'选「不选」回到「球场」，按钮里没有残留的文字',r.spans);
 await done(b,errs,'T5')})();

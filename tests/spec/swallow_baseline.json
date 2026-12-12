@@ -4,7 +4,6 @@
   "tests/e2e/sb_publish.mjs": 1,
   "tests/frontend/side.js": 1,
   "tests/regression/r69.js": 1,
-  "tests/visual/shots.js": 1,
-  "tests/场边/lib.cjs": 1
+  "tests/visual/shots.js": 1
  }
 }

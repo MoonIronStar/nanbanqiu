@@ -1,6 +1,6 @@
 // T10 选球场行与底栏芯片（#335 后续，11-17）：选球场列表行不带「区」（挡住球场名）；选中长球场名后，底栏提示不压在芯片下面，芯片不超过输入框一半。
 const {open,ok,W,done}=require('./lib.cjs');
-(async()=>{const {b,pg,errs}=await open('pwa');console.log('T10 选球场行与底栏芯片');
+(async()=>{const {b,pg,errs}=await open('pwa',{real:true});console.log('T10 选球场行与底栏芯片（真实模式）');
 const q=(f,a)=>pg.evaluate(new Function('a',`const r=document.querySelector('#sbHost').shadowRoot;return (${f})(r,a)`),a);
 await q(`r=>{r.querySelector('[data-place]').click()}`);await W(800);
 const rows=await q(`r=>[...r.querySelectorAll('.lp [data-lq]')].filter(e=>e.dataset.lq!=='none'&&!e.hasAttribute('data-clocate')).map(e=>({n:e.querySelector('b').textContent,s:(e.querySelector('small')||{}).textContent||''}))`);
