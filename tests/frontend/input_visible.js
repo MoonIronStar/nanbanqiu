@@ -93,7 +93,7 @@ const FLOWS = [
   const SPEC = JSON.parse(fs.readFileSync(process.env.NBQ_INPUTS || path.join(DIR, 'tests/spec/inputs.json'), 'utf8'));
   const CASES = [...Object.entries(SPEC), ...Object.entries(SPEC['无id输入'] || {})].filter(([, v]) => v && typeof v.open === 'string' && !/^免[:：]/.test(v.open))
     .map(([k, v]) => ({ k, js: v.open, sel: v.sel || (/^data-/.test(k) ? `[${k}]` : '#' + k), cat: v.键盘 }));
-  const CAT_BASELINE = ['applyMsg', 'repNote', 'sbQ', 'clQ', 'snNote', 'emSet', 'utrNum', 'utrLink', 'otp', 'ph', 'szPts', 'data-zci', '${id}'];   // otp / ph 实为 .sheet.top 登录弹层；szPts / data-zci / ${id}（手帐写一条）的弹层没 .kbhide / data-kb-scroller
+  const CAT_BASELINE = ['szPts', 'data-zci', '${id}'];   // #1320：A 登记不在 .sheet.top 的 8 条改 D，otp / ph 改 A，已删；剩手帐三条保留 B，弹层 / 书写页加 data-kb-scroller 改手帐文件要「已对照」，拆到后续 PR
   // 可见性存量缺陷（只许减）：键在这里 = 已知看不见，另有 Issue；这几条失败只记数、不算红，一条都不再失败了就要从这里删
   const VIS_BASELINE = ['${a}AN', '${a}AS', '${a}AU', '${a}Q'];   // 发起球局「添加新球场」：框贴弹层底边聚焦，键盘弹出后弹层不露出（默认 js 无露出，同 R005；#1319）
   const c4 = await b.newContext({ viewport: { width: 390, height: 699 }, hasTouch: true, isMobile: true });
