@@ -1,0 +1,124 @@
+# 南伴球 · 本机测试云端代跑（12-12）
+#   用途：云会话（Claude Duet 云任务等）装不了 Playwright 浏览器（下载被拦、apt 没有 chromium），跑不了「转 Ready 前的本机测试」。
+#     这里在 runner 上替它跑同一条命令：node tests/run_all.mjs --changed=origin/main（不带 CI 变量 = 本机口径：选测、截图交给 tests、改过的浏览器测试复跑）。
+#   只手动触发，不挂 push / PR（省 Actions 分钟；PR 转 Ready 后的完整浏览器测试仍是 tests.yml）。
+#   触发：bash tools/ci_wait.sh --local <PR号>（自动取 PR 头、触发、等完、报结果）；land_pr.sh 本机起不了浏览器时会自己调它。
+#     手写：gh api -X POST repos/<仓库>/actions/workflows/local-tests.yml/dispatches -f ref=main -f 'inputs[sha]=<完整提交号>' -f 'inputs[pr]=<PR号>'
+#   认结果：tools/pr_state.sh ready 找「本工作流、成功、运行标题含 PR 头完整提交号、从 main 或 PR 自己的分支触发」的运行，找到就当本机测过（并把运行链接留在 PR 上）。
+#   读结果：运行页摘要第一行 + 注解「本机测试代跑」（会话里用 gh api 读注解；日志 / 附件下载在会话里被拦）；报告在 Artifacts。
+name: local-tests
+run-name: "本机测试代跑 PR #${{ inputs.pr || '-' }} @${{ inputs.sha }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: '要测的完整提交号（40 位；一般是 PR 头）'
+        required: true
+        type: string
+      pr:
+        description: 'PR 号（可空：只用于标题和核对 PR 头）'
+        required: false
+        type: string
+
+permissions:
+  contents: read         # 跑的是 PR 的代码：不给写权限
+  pull-requests: read    # 核对 PR 头
+
+concurrency:             # 同一个提交重复触发：只留最新一次
+  group: local-tests-${{ inputs.sha }}
+  cancel-in-progress: true
+
+jobs:
+  local:
+    name: 本机测试（run_all --changed=origin/main）
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90    # 改了测试入口 / 公共库时 --changed 会选整个快速档，单机 2 路并发约 40 分钟
+    env:
+      NBQ_CACHE: ${{ github.workspace }}/.nbq-cache
+      TZ: Australia/Melbourne
+      SHA: ${{ inputs.sha }}
+      PR: ${{ inputs.pr }}
+    steps:
+      - name: 核对输入
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          echo "$SHA" | grep -qE '^[0-9a-f]{40}$' || { echo "::error title=输入不对::sha 要写完整 40 位提交号：$SHA"; exit 1; }
+          if [ -n "$PR" ]; then
+            echo "$PR" | grep -qE '^[0-9]+$' || { echo "::error title=输入不对::pr 要写数字：$PR"; exit 1; }
+            head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha 2>/dev/null || true)
+            [ "$head" = "$SHA" ] || echo "::warning title=PR 头已变::PR #$PR 现在的头是 ${head:-（读不到）}，本次仍测 $SHA；转 Ready 只认和 PR 头相同的提交"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0   # --changed=origin/main 要 origin/main；改过的浏览器测试对旧 src 复跑要共同祖先
+      - name: 核对检出的就是这个提交
+        run: |
+          [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "::error title=检出不对::HEAD $(git rev-parse HEAD) ≠ $SHA"; exit 1; }
+          git rev-parse -q --verify origin/main >/dev/null || git fetch --no-tags origin main:refs/remotes/origin/main
+
+      # 下面三步和 tests.yml 的 shard 任务同一套（同名缓存，main 上存过的 PR 都能用）
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: 系统依赖（PostgreSQL 16 + PostGIS、中文字体、Playwright 系统库；pglast）
+        uses: ./.github/actions/ci-apt
+        with:
+          name: full
+          packages: postgresql-16 postgresql-16-postgis-3 fonts-noto-cjk fonts-noto-color-emoji
+          playwright: '1.63.0'
+          pip: pglast
+      - name: 依赖缓存（PGlite、pg、Playwright 浏览器）
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .nbq-cache
+            ~/.cache/ms-playwright
+          key: nbq-${{ runner.os }}-pw1.63.0-${{ hashFiles('tests/pg/package.json', 'tests/schema/package.json', 'tests/lint/package.json') }}
+      - name: Playwright
+        run: |
+          npm i -g playwright@1.63.0
+          npx -y playwright@1.63.0 install chromium
+          miss=$(find "$HOME/.cache/ms-playwright" -type f \( -name chrome -o -name chrome-headless-shell -o -name headless_shell \) -exec ldd {} \; 2>/dev/null | grep -c 'not found' || true)
+          if [ "${miss:-0}" != 0 ]; then echo "::warning title=Playwright 系统库::浏览器缺 $miss 个库，补装"; npx -y playwright@1.63.0 install-deps chromium; fi
+
+      - name: 跑本机测试
+        # 去掉 CI 变量 = 和本机同一口径（run_all 看 CI 决定：截图要不要跑、浏览器先试启动、改过的浏览器测试复跑）。不重跑失败项：本机戳也只认一次全绿
+        run: env -u CI node tests/run_all.mjs --changed=origin/main --jobs=2
+
+      - name: 摘要与注解
+        if: always()
+        env:
+          URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          OUTCOME: ${{ job.status }}
+        run: |
+          R=$(ls -td tests/reports/*/ 2>/dev/null | head -1)
+          if [ -n "$R" ] && [ -f "$R/results.json" ]; then
+            read -r n bad ids < <(python3 -c 'import json,sys; rs=json.load(open(sys.argv[1]))["results"]; b=[r["id"] for r in rs if not r["ok"]]; print(len(rs), len(b), "、".join(b[:10]) or "-")' "$R/results.json")
+          else n=0; bad=0; ids="-"; fi
+          if [ "$OUTCOME" = success ]; then verdict="✅ 通过"; else verdict="❌ 没过"; fi
+          line="本机测试代跑 ${verdict}：提交 ${SHA}，${n} 项，失败 ${bad} 项"
+          [ "$n" = 0 ] && [ "$OUTCOME" = success ] && line="本机测试代跑 ${verdict}：提交 ${SHA}，--changed 没选出要跑的测试"
+          echo "::notice title=本机测试代跑::${line}$([ "$bad" = 0 ] || echo "（${ids}）")"
+          {
+            echo "## ${line}"; echo
+            echo "PR 描述里这样写（pr_state.sh ready 也会自动认这次运行、把链接留在 PR 上）：\`本机测试：云端代跑 ${URL}（@${SHA:0:7}）\`"; echo
+            if [ -n "$R" ] && [ -f "$R/summary.md" ]; then cat "$R/summary.md"; else echo "没有生成报告（环境准备阶段失败，看上面的日志）"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ -n "$R" ] && [ -f "$R/results.json" ] && python3 - "$R/results.json" <<'PY'
+          import json, sys
+          for r in [r for r in json.load(open(sys.argv[1]))['results'] if not r['ok']][:10]:
+              print(f"::error title={r['id']}::" + '；'.join(r.get('why', []) + r.get('fails', [])).replace('\n', ' ')[:3000])
+          PY
+          true
+
+      - name: 上传报告
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: local-tests-${{ github.run_number }}
+          path: tests/reports/
+          retention-days: 7
