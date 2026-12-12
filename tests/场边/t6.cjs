@@ -41,7 +41,7 @@ ok(r.still&&r.toast.includes('写点什么'),'什么都没写不能发',r.toast)
 await pick(1);
 r=await ev(async E=>{const el=document.querySelector(E);const ct=el.querySelector('[data-ctext]');ct.value='测试发布';ct.dispatchEvent(new Event('input'));const tp=el.querySelector('.ctop').textContent;el.querySelector('[data-cgo]').click();await new Promise(r=>setTimeout(r,1400));
  const ln=el.querySelector('[data-s="home"] .ln');return {closed:!el.classList.contains('composing'),txt:ln.querySelector('.tx').textContent,pc:ln.classList.contains('pc'),court:(ln.querySelector('.pl')||{}).textContent,undo:(el.querySelector('.undo')||{}).textContent,tp}},E);
-ok(r.closed&&r.txt==='测试发布'&&r.pc,'发布：关闭发布页，带照片出现在最上面',JSON.stringify(r));ok((r.court||'').includes(global.__chosen),'带上了选的球场',r.court);ok(r.undo.includes('已发布'),'提示「已发布」（真实模式没有撤回按钮，演示模式这里是「No.… 撤回」）',r.undo);
+ok(r.closed&&r.txt==='测试发布'&&r.pc,'发布：关闭发布页，带照片出现在最上面',JSON.stringify(r));ok((r.court||'').includes(global.__chosen),'带上了选的球场',r.court);ok(r.undo.includes('已发布')&&!r.undo.includes('撤回'),'提示「已发布」（真实模式没有撤回按钮，演示模式这里是「No.… 撤回」）',r.undo);
 // 取消：再打开是干净的
 r=await ev(async E=>{const el=document.querySelector(E);el.querySelector('[data-open]').click();await new Promise(r=>setTimeout(r,700));const ct=el.querySelector('[data-ctext]');ct.value='写一半';ct.dispatchEvent(new Event('input'));el.querySelector('[data-cx]').click();await new Promise(r=>setTimeout(r,600));el.querySelector('[data-open]').click();await new Promise(r=>setTimeout(r,700));const v=el.querySelector('[data-ctext]').value;el.querySelector('[data-cx]').click();await new Promise(r=>setTimeout(r,600));return {v,closed:!el.classList.contains('composing')}},E);
 ok(r.v===''&&r.closed,'取消后再打开是空的',r.v);
