@@ -111,7 +111,7 @@ async function pickFlow(b, model, mode, h, ios) {
       new MutationObserver(() => { const k = d.classList.contains('kb'); if (kb && !k && !window.__fade) requestAnimationFrame(() => { const an = F(); window.__fade = { n: an.length, who: an.map(a => String(a.effect.target.className).split(' ')[0]), vp: an.some(a => !!a.effect.target.querySelector(':scope > .vp')), back: d.classList.contains('kbback') } }); kb = k }).observe(d, { attributes: true, attributeFilter: ['class'] }) }, FADE.toString());
     return q;
   }
-  const fadeFlow = async (q, id) => { await q.E(i => document.getElementById(i).focus(), id); await q.W(1600); const on = await q.E(() => document.querySelector('.device').classList.contains('kb')); await q.E(() => document.activeElement.blur()); await q.W(1600); return { on, f: await q.E(() => window.__fade) } };
+  const fadeFlow = async (q, id) => { await q.pg.evaluate(i => document.getElementById(i).focus(), id); await q.W(1600); const on = await q.E(() => document.querySelector('.device').classList.contains('kb')); await q.E(() => document.activeElement.blur()); await q.W(1600); return { on, f: await q.E(() => window.__fade) } };
   for (const mode of ['js', 'aria']) {
     p = await fadeOpen(mode); await p.E(() => { ngInit(); NG.search = true; drawCreate() }); await p.W(700);
     const { on, f } = await fadeFlow(p, 'ngQ');
