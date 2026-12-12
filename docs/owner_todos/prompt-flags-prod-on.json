@@ -1,0 +1,1 @@
+{"id":"prompt-flags-prod-on","title":"拍板：提示系统 N3 / N4 / N2 三个开关（NBQ_PN_NORETRY_ON、NBQ_SYS_BUDGET_ON、NBQ_INSTALLED_ON）正式站要不要改默认开。协作者 12-12 已在测试库预览站真机看过三项都通过（#1313 #1315 #1324 已合并，正式站现在默认关、预览站默认开）。N2 建议先看 prompt-n1-sql 的取数结果再定。在对话里说「三个都开」「只开 N3 N4」或「先不开」，AI 按说法改 tests/spec/release_contract.json 并开 PR","blocks":"提示系统 N2–N4 正式站生效","who":"owner"}
