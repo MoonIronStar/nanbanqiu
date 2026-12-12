@@ -25,7 +25,7 @@
  "szQkPlace":{"enter":"none","覆盖":"growth","键盘":"B","备注":"手帐起步页快速记录「别处」球场","open":"免：见 tests/frontend/growth.js（手帐起步页，页内输入）"},
 "无id输入":{
  "data-zrv":{"键盘":"B","备注":"手帐回访卡体会（0507 szRvHTML）：多行，回车换行，点「记下」才写；输入中后台重读不重画","sel":".sz-rvt","open":"免：见 tests/frontend/growth.js（手帐页回访卡，页内输入）"},
- "data-zci":{"键盘":"B","备注":"手帐笔记书写区（0506）：回车成一条，⌘/Ctrl+回车记下；组字中回车不算","sel":".sz-sh [data-zci]","open":"SZ.nd={};SZ.last='play';szOpenSheet(null);await new Promise(r=>setTimeout(r,320));document.querySelector('.sz-sh [data-zc=\\\"double\\\"]').click()"},
+ "data-zci":{"键盘":"B","备注":"手帐笔记书写区（0506）：回车成一条，⌘/Ctrl+回车记下；组字中回车不算。整屏书写页默认开（#1288）：弹层里的框只读，点一下进 .sz-wp 再输入；开关关时的弹层内路径由 growth_kb 测","sel":".sz-wp [data-zci]","open":"SZ.nd={};SZ.last='play';szOpenSheet(null);await new Promise(r=>setTimeout(r,320));document.querySelector('.sz-sh [data-zc=\\\"double\\\"]').click();await new Promise(r=>setTimeout(r,80));document.querySelector('.sz-sh .sz-nb').click()"},
  "${id}":{"键盘":"B","备注":"手帐写一条表单（0507 szIn，id 是模板：szDate / szPlace / szDur / szPartner / szOpp / szScore / szCoach / szFee）","sel":".sz-sh input[id^=sz]","open":"SZ.nd={};SZ.last='play';szOpenSheet(null);await new Promise(r=>setTimeout(r,320));document.querySelector('.sz-sh [data-zc=\\\"double\\\"]').click()"},
  "data-in":{"键盘":"E","备注":"场边 shadow bundle（shared/side/0070）","open":"免：场边 shadow bundle（E 类，shared/side/0070）"},
  "data-cin":{"键盘":"E","备注":"场边 shadow bundle（shared/side/0070）","open":"免：场边 shadow bundle（E 类，shared/side/0070）"},
@@ -33,8 +33,8 @@
  "data-cq":{"键盘":"E","备注":"场边 shadow bundle（shared/side/0070）","open":"免：场边 shadow bundle（E 类，shared/side/0070）"},
  "data-tq":{"键盘":"E","备注":"场边 shadow bundle（shared/side/0070）","open":"免：场边 shadow bundle（E 类，shared/side/0070）"},
  "data-ctext":{"键盘":"E","备注":"场边 shadow bundle（shared/side/0070）","open":"免：场边 shadow bundle（E 类，shared/side/0070）"},
- "${a}AN":{"键盘":"B","备注":"发起球局：新增球场三栏 / 球场搜索（0180，id 是模板）","sel":"[id$=AN]","open":"newInvite('han');document.querySelector('[data-iv=\\\"more\\\"]').click()"},
- "${a}AS":{"键盘":"B","备注":"发起球局：新增球场三栏 / 球场搜索（0180，id 是模板）","sel":"[id$=AS]","open":"newInvite('han');document.querySelector('[data-iv=\\\"more\\\"]').click()"},
- "${a}AU":{"键盘":"B","备注":"发起球局：新增球场三栏 / 球场搜索（0180，id 是模板）","sel":"[id$=AU]","open":"newInvite('han');document.querySelector('[data-iv=\\\"more\\\"]').click()"},
- "${a}Q":{"键盘":"B","备注":"发起球局：新增球场三栏 / 球场搜索（0180，id 是模板）","sel":"#ivQ","open":"newInvite('han');document.querySelector('[data-iv=\\\"more\\\"]').click()"}
+ "${a}AN":{"键盘":"B","备注":"发起球局：新增球场三栏 / 球场搜索（0180，id 是模板）","sel":"[id$=AN]","open":"newInvite('han');const w=()=>new Promise(r=>setTimeout(r,150)),q=s=>document.querySelector(s);await w();if(!q('#ivQ'))q('[data-iv=\"more\"]').click();await w();q('[data-iv=\"addVen\"]').click()"},
+ "${a}AS":{"键盘":"B","备注":"发起球局：新增球场三栏 / 球场搜索（0180，id 是模板）","sel":"[id$=AS]","open":"newInvite('han');const w=()=>new Promise(r=>setTimeout(r,150)),q=s=>document.querySelector(s);await w();if(!q('#ivQ'))q('[data-iv=\"more\"]').click();await w();q('[data-iv=\"addVen\"]').click()"},
+ "${a}AU":{"键盘":"B","备注":"发起球局：新增球场三栏 / 球场搜索（0180，id 是模板）","sel":"[id$=AU]","open":"newInvite('han');const w=()=>new Promise(r=>setTimeout(r,150)),q=s=>document.querySelector(s);await w();if(!q('#ivQ'))q('[data-iv=\"more\"]').click();await w();q('[data-iv=\"addVen\"]').click()"},
+ "${a}Q":{"键盘":"B","备注":"发起球局：新增球场三栏 / 球场搜索（0180，id 是模板）","sel":"#ivQ","open":"newInvite('han');const w=()=>new Promise(r=>setTimeout(r,150)),q=s=>document.querySelector(s);await w();if(!q('#ivQ'))q('[data-iv=\"more\"]').click();"}
 }}
