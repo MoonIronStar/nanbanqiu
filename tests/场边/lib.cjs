@@ -1,12 +1,11 @@
 // T2：设计稿 v35 的 146 项场边测试，改测正式页面。
 // 设计稿里每台手机是 #d0…#d5、电脑版是 #desk；正式页面里场边 App 放在 #sbHost 的 Shadow DOM 里（一个实例）。
 // 做法：页面里加一层转接，document.querySelector('#d3 …') / ('#desk …') 指到那个实例，document.activeElement 穿过 Shadow DOM；
-// 这样测试的断言原样保留（= 同样的行为要求），只换「测哪个页面」。Playwright 自己的选择器穿 Shadow DOM，用 PS。
+// 这样测试的断言尽量原样保留（= 同样的行为要求）；演示独有的（相机、5 张照片库、撤回、稍后公开、我也发一张）换成真实模式的对应断言。Playwright 自己的选择器穿 Shadow DOM，用 PS。
 const { chromium } = require('playwright');
 const path = require('path');
 const { SB_FIXTURE_JS } = require('../lib/side_fixture.js');
 const ROOT = path.resolve(__dirname, '..', '..');
-const FILES = { pwa: ROOT + '/南伴球_PWA.html', web: ROOT + '/南伴球_Web.html' };
 let pass = 0, fail = 0; const fails = [];
 const ok = (c, m, extra = '') => { if (c) { pass++; console.log('  ✓', m, extra) } else { fail++; fails.push(m + ' ' + extra); console.log('  ✗', m, extra) } };
 const SHIM = () => {
@@ -20,26 +19,9 @@ const SHIM = () => {
   const ae = Object.getOwnPropertyDescriptor(Document.prototype, 'activeElement');
   Object.defineProperty(Document.prototype, 'activeElement', { get() { let a = ae.get.call(this); while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a } });
 };
-// opt.live：要看新动态冒出来（t1）。opt.real：真实模式（#369 D2c-2h，迁完的测试用；没迁的还走下面的演示夹具）。
-// kind：'pwa'（手机端，390×844）或 'web'（网页端，1440×1000）。打开后已登录（Jason）并进入场边，新动态节奏调快。
-async function open(kind = 'pwa', opt = {}) {
-  if (opt.real) return openReal(kind, opt);
-  const web = kind === 'web';
-  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
-  const ctx = await b.newContext({ viewport: web ? { width: 1440, height: 1000 } : { width: 390, height: 844 } });
-  await ctx.addInitScript(SB_FIXTURE_JS); await ctx.addInitScript(SHIM); await ctx.addInitScript(() => { window.AN_LOG = [] });
-  const pg = await ctx.newPage(), errs = [];
-  pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && !/TUNNEL|ERR_TUNNEL|net::|Failed to load resource/.test(m.text())) errs.push(m.text()) });
-  await pg.goto('file://' + FILES[kind]);
-  await pg.waitForFunction(() => document.querySelector('#sheet.show,#mbg.show'), null, { timeout: 8000, polling: 50 }).catch(() => { });   // 有意吞超时：位置询问没弹出也照常往下关
-  await pg.evaluate(() => { LOC.asked = true; if (typeof closeSheet === 'function' && document.querySelector('#sheet.show')) closeSheet(); if (typeof closeModal === 'function') closeModal(); setWho('jason', true) });
-  if (web) await pg.evaluate(() => sbGo()); else await pg.click('#tabbar [data-tab="side"]');
-  await pg.waitForFunction(() => { const r = document.querySelector('#sbHost')?.shadowRoot; return r && r.querySelectorAll('[data-s="home"] .ln').length > 5 }, null, { timeout: 15000, polling: 50 });
-  await pg.evaluate(o => { SBV.every = o.live ? 2000 : 1e9 }, opt);   // 默认不再冒新动态（设计稿里这几台手机也是静止的，位置和数字才测得准）；live = 测新动态，节奏调快（原来 5.2 秒一条）
-  if (!opt.live) await W(2500);   // 等已经排好的那一次过去
-  if (!web) await pg.evaluate(() => SBV.api.setHome('Kooyong,Glen Iris'));   // 设计稿默认的「我的球场」；正式页面按账号来，这里直接给
-  return { b, pg, errs, PS: web ? '#sbHost .wb>div' : '#sbHost .dev' };
-}
+// 全部走真实模式（#369 D2c-2h，12-12 起：nanbanqiu.app + 假接口；演示夹具只当数据来源，不再注入页面）。opt.real 留着不起作用，旧调用不用改。
+// opt.live：要看新动态冒出来（t1 t9 t11）。kind：'pwa'（手机端，390×844）或 'web'（网页端，1440×1000）。打开后已登录（Sam）并进入场边。
+async function open(kind = 'pwa', opt = {}) { return openReal(kind, opt) }
 // 真实模式（nanbanqiu.app + 假接口 tests/lib/side_net_mock.js）：同一份夹具转成 feed 形状，走真实登录流程（Sam），数据从接口读。
 //   夹具照片转成接口的「ok」照片（假图片地址，phMock 回一张小 JPEG），这样首页照片卡（.ln.pc）、详情大图、看大图都有。
 //   返回多一个 MS = 假服务器状态（MS.log 写请求、MS.posts …）。真实模式首页没有相机（.real [data-cam]{display:none}），写页从输入框 / 发送箭头进。
