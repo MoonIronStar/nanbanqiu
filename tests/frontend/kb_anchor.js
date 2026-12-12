@@ -21,8 +21,9 @@ async function blurFlow(b, model, mode, h) {
   return { p, upT: up, downT: down, upv, dv, ih: h };
 }
 // 场景 2：搜索 → 点结果列表里的某球场（iOS 点按钮会先让输入框失焦）→ 看选中的芯片
-async function pickFlow(b, model, mode, h) {
-  const p = await open(b, model, mode, h); await p.E(() => { ngInit(); NG.search = true; drawCreate() }); await p.W(700);
+async function pickFlow(b, model, mode, h, ios) {
+  const p = await open(b, model, mode, h); if (ios) await p.pg.addStyleTag({ content: '.sheet{overflow-anchor:none!important}' });   // ios：关掉 Chromium 自带的滚动锚定，像 Safari 一样没人补偿（#1319 三轮）
+  await p.E(() => { ngInit(); NG.search = true; drawCreate() }); await p.W(700);
   await p.E(() => document.getElementById('ngQ').focus()); await p.W(1600);
   await p.E(() => { const rows = [...document.querySelectorAll('.vp-row[data-ng="pickVen"]')], mine = ngVenues(), r = rows.find(x => !mine.includes(x.dataset.v)) || rows[0]; window.__picked = r && r.dataset.v; document.activeElement.blur(); r.click() }); await p.W(1800);
   return { p, c: await p.E(chip), picked: await p.E(() => window.__picked) };
@@ -43,13 +44,14 @@ async function pickFlow(b, model, mode, h) {
     T(`${tag} aria4：没有页面报错`, a4.p.errs.length === 0, a4.p.errs);
     for (const x of [js, a3, a4]) await x.p.ctx.close();
     // ---- 场景 2 ----
-    const pj = await pickFlow(b, model, 'js', h), pa = await pickFlow(b, model, 'aria', h);
+    const pj = await pickFlow(b, model, 'js', h, true), pa = await pickFlow(b, model, 'aria', h);
     const vis = c => c && c.t >= c.st && c.b <= c.sb && c.b <= c.ih;
     console.log(`测量：${tag} 选中球场后芯片 js=${JSON.stringify(pj.c)} aria4=${JSON.stringify(pa.c)}`);
     T(`${tag} 选中球场：选中的芯片存在（${pa.picked}）`, !!pa.c && !!pj.c, { pa: pa.c, pj: pj.c });
     T(`${tag} aria4：选中球场后，选中的芯片完整落在弹层可视区和屏幕内`, vis(pa.c), pa.c);
     T(`${tag} aria4：data-reveal 用完即清（不遗留，下次键盘收起不会再乱滚）`, pa.c && pa.c.rv === 0, pa.c);
-    if (h <= 560) T(`${tag} 对照：js 在小屏上选中的芯片掉出可视区（测试会红）`, !vis(pj.c), pj.c);
+    // #1319 三轮（12-12 真机：搜索并选中球场后看不到它）：原来这里是「对照：js 在小屏上选中的芯片掉出可视区」；0180 失焦后把 [data-reveal] 芯片滚进弹层，js 也该看得见了，改成每种屏高都断言
+    T(`${tag} js：选中球场后，选中的芯片完整落在弹层可视区和屏幕内（#1319，关掉 overflow-anchor 像 Safari）`, vis(pj.c), pj.c);
     await pj.p.ctx.close(); await pa.p.ctx.close();
   }
   // ---- 通用性：不是发起球局专用。自造「折起块 + 输入框」弹层 ----

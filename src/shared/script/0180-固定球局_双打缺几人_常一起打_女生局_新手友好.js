@@ -187,8 +187,11 @@ document.addEventListener('focusin',e=>{const t=e.target;vpStop();if(t.id==='ngQ
   if(typeof ResizeObserver==='undefined'||t.tagName!=='INPUT'||!t.closest('.vp'))return;vpFn=()=>vpShow(t);vpRO=new ResizeObserver(()=>vpFn&&vpFn());vpRO.observe(t.closest('.sheet')||t);const f=t.closest('.iv');if(f)vpRO.observe(f)});
 document.addEventListener('focusout',e=>{const t=e.target,sh=vpRO&&t.closest&&t.closest('.sheet');if(!sh||!t.getClientRects().length){vpStop();return}
   const off=t.getBoundingClientRect().top-sh.getBoundingClientRect().top;
-  vpFn=()=>{const a=document.activeElement;if(a&&a!==document.body&&a!==t||!t.isConnected||!t.getClientRects().length)return;const dy=t.getBoundingClientRect().top-sh.getBoundingClientRect().top-off;if(Math.abs(dy)>=1)sh.scrollTop+=dy};
-  clearTimeout(vpT);vpT=setTimeout(vpStop,1500)});
+  // 点选搜索结果（真机三轮 12-12：选中后看不到选中的球场）：失焦后表单重画、框没了，改把刚选中的芯片（[data-reveal]，0180 渲染、4 秒内有效）滚进弹层可见处；js 模式 0285 的 A4 不加载，没人做这件事
+  const rv=()=>{const r=sh.querySelector('[data-reveal]');if(!r||Date.now()-(+r.dataset.reveal||0)>4000||!r.getClientRects().length)return false;const v=sh.getBoundingClientRect(),b=r.getBoundingClientRect();
+    if(b.top<v.top+12)sh.scrollTop+=b.top-v.top-12;else if(b.bottom>v.bottom-12)sh.scrollTop+=b.bottom-v.bottom+12;return true};
+  vpFn=()=>{if(rv())return;const a=document.activeElement;if(a&&a!==document.body&&a!==t||!t.isConnected||!t.getClientRects().length)return;const dy=t.getBoundingClientRect().top-sh.getBoundingClientRect().top-off;if(Math.abs(dy)>=1)sh.scrollTop+=dy};
+  clearTimeout(vpT);vpT=setTimeout(()=>{if(vpFn)vpFn();vpStop()},1500)});
 document.addEventListener('focusin',e=>{if(e.target.id==='ngNote'&&NG&&NG.o!=null&&!NG.compact){NG.compact=true;const r=e.target.closest('.iv');if(r)r.classList.add('compact')}});   // 同约 TA 表单：点了输入框就一直精简
 nbqText.onDoc('#ngQ',v=>{if(!NG)return;NG.q=v;const r=document.getElementById('ngRes');if(r)r.innerHTML=ngVenueList()},{clean:v=>v,dedupe:false});   // 输入法统一层（0156）：拼音没确认不搜，确认后搜一次
 
