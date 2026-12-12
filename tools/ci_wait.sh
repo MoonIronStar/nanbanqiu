@@ -6,6 +6,8 @@
 #       看过每张图再提交推送，不用再手动重拍、推空提交）。只认现有基准的同名图；同一轮还有别的失败项就不动。--from 用已下载的报告目录。
 #   --timeout=秒      最多等多久（默认 540，留在单次命令 10 分钟上限内；超时退出 3，再调一次接着等）
 #   --no-wait         不等，只看现在的状态
+#   --local <PR号|提交号>   【12-12】本机测试云端代跑：云会话装不了浏览器时，在 GitHub 上跑 run_all --changed=origin/main（.github/workflows/local-tests.yml）。
+#       同一提交已有在跑 / 已通过的就沿用，否则触发一次；然后照常等这一次运行。绿了 pr_state.sh ready 会认（见 开发规矩.md「本机测试云端代跑」）。
 #   --stuck [--min=分钟] [--max=分钟] [--say]   【11-19】排队 / 等审批看门狗：列出停在「等审批（waiting）」或「排队（pending / queued）」的运行，
 #       排队的写明排在哪个运行后面；--say 发留言 @ 审批人（有 PR 发 PR，否则 #65；同一结论只发一次）。--min 默认 3，--max 默认 1440（更久的算僵尸只数个数）。
 #       来历：#402 的正式库迁移排在 #399 的 staging 审批后面一直 Pending，没人知道。定时跑见 .github/workflows/queue-watch.yml；退出码 0 没卡住 / 4 有卡住。
@@ -15,8 +17,8 @@
 #       等 CI 时本脚本自动批准这类运行并继续等；其他任何提交的待批准运行一律不碰，只提示要所有者批准。
 # 只用 REST（会话里 GraphQL 被拦）；注解是读取结果的唯一办法（日志 / 附件下载被拦）。
 set -u
-R=$(node "$(dirname "$0")/lib/repo.mjs"); TMO=540; WAIT=1; ARG=""; RUN=""; STUCK=0; MIN=3; MAX=1440; SAY=0; SHOTS=0; FROM=""
-for a in "$@"; do case "$a" in --timeout=*) TMO="${a#--timeout=}";; --no-wait) WAIT=0;; --stuck) STUCK=1;; --min=*) MIN="${a#--min=}";; --max=*) MAX="${a#--max=}";; --say) SAY=1;; --shots) SHOTS=1;; --from=*) FROM="${a#--from=}";; *) ARG="$a";; esac; done
+R=$(node "$(dirname "$0")/lib/repo.mjs"); TMO=540; WAIT=1; ARG=""; RUN=""; STUCK=0; MIN=3; MAX=1440; SAY=0; SHOTS=0; FROM=""; LOCAL=0
+for a in "$@"; do case "$a" in --timeout=*) TMO="${a#--timeout=}";; --no-wait) WAIT=0;; --local) LOCAL=1;; --stuck) STUCK=1;; --min=*) MIN="${a#--min=}";; --max=*) MAX="${a#--max=}";; --say) SAY=1;; --shots) SHOTS=1;; --from=*) FROM="${a#--from=}";; *) ARG="$a";; esac; done
 cd "$(dirname "$0")/.."
 
 if [ "$SHOTS" = 1 ]; then
@@ -83,6 +85,30 @@ done <<< "$ALL"
 [ "$FOUND" = 0 ] && { echo "没有卡住的运行（排队 / 等审批都不到 ${MIN} 分钟）。"; exit 0; }
 exit 4
 fi
+if [ "$LOCAL" = 1 ]; then
+  [ -n "$ARG" ] || { echo "用法：bash tools/ci_wait.sh --local <PR号|提交号>"; exit 2; }
+  PRN=""; BR=""
+  case "$ARG" in
+    *[!0-9]*) LSHA=$(git rev-parse "$ARG^{commit}" 2>/dev/null) || { echo "找不到 $ARG"; exit 2; };;
+    *) PRN="$ARG"; read -r LSHA BR < <(gh api "repos/$R/pulls/$ARG" --jq '[.head.sha,.head.ref]|join(" ")' 2>/dev/null) && [ -n "$LSHA" ] || { echo "找不到 PR #$ARG"; exit 2; };;
+  esac
+  printf '%s' "$BR" | grep -qE '^[A-Za-z0-9._/-]*$' || BR=""   # 分支名进 jq 字符串：怪字符就只认 main
+  W="repos/$R/actions/workflows/local-tests.yml"
+  # 只认从 main（工作流定义不受 PR 改动影响）或 PR 自己的分支触发的运行——和 pr_state.sh ready 同一口径
+  pick() { gh api "$W/runs?event=workflow_dispatch&per_page=50" --jq "[.workflow_runs[]|select((.display_title|endswith(\"@$LSHA\")) and (.head_branch==\"main\" or .head_branch==\"${BR:-main}\") and (.conclusion==null or .conclusion==\"success\") $1)][0].id // empty" 2>/dev/null; }
+  ID=$(pick "")
+  if [ -n "$ID" ]; then echo "↺ 沿用提交 ${LSHA:0:7} 已有的代跑：https://github.com/$R/actions/runs/$ID"
+  else
+    REF=main; gh api "repos/$R/contents/.github/workflows/local-tests.yml?ref=main" --silent 2>/dev/null || REF="$BR"   # main 上还没有这个工作流（它自己的 PR）→ 从 PR 分支触发
+    [ -n "$REF" ] || { echo "❌ main 上没有 local-tests.yml，也不知道从哪个分支触发（给 PR 号）"; exit 2; }
+    T=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    gh api -X POST "$W/dispatches" -f ref="$REF" -f "inputs[sha]=$LSHA" ${PRN:+-f "inputs[pr]=$PRN"} >/dev/null || { echo "❌ 触发失败（从 $REF 触发 local-tests.yml）"; exit 2; }
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 5; ID=$(pick "and .created_at >= \"$T\""); [ -n "$ID" ] && break; done
+    [ -n "$ID" ] || { echo "❌ 已触发，但 60 秒内没找到这次运行：到 Actions 页看 local-tests"; exit 2; }
+    echo "▶ 已触发本机测试代跑（从 $REF，测 ${LSHA:0:7}）：https://github.com/$R/actions/runs/$ID"
+  fi
+  ARG="$ID"
+fi
 case "$ARG" in
   "") SHA=$(git rev-parse HEAD);;
   *[!0-9]*) SHA=$(git rev-parse "$ARG^{commit}" 2>/dev/null || git rev-parse "origin/$ARG^{commit}" 2>/dev/null) || { echo "找不到 $ARG"; exit 2; };;
@@ -142,7 +168,7 @@ for name, r in sorted(by.items()):
     dur = int(max(ts(j['completed_at']) for j in js) - min(ts(j['started_at']) for j in js)) if js else 0
     concl = r['conclusion'] or r['status']
     ok = concl in ('success', 'skipped'); bad += 0 if ok else 1
-    shards = []; flaky = []
+    shards = []; flaky = []; info = []
     for j in jobs:
         if not j.get('id') or j['conclusion'] in (None, 'skipped') or j['name'] in ('reuse',): continue
         for a in json.loads(gh(f"repos/{R}/check-runs/{j['id']}/annotations?per_page=60") or '[]'):
@@ -150,6 +176,7 @@ for name, r in sorted(by.items()):
             if t == '测试结果' and j['name'].startswith('test ('):
                 n = re.match(r'(\d+) 项，失败 (\d+)', m); shards.append((j['name'], int(n.group(1)) if n else 0, int(n.group(2)) if n else 0))
             elif t.startswith('偶发失败'): flaky.append(f"{j['name']}: {m[:160]}")
+            elif t == '本机测试代跑': info.append(m[:200])
             elif t == '用时最长': slow += [(int(x.group(2)), x.group(1)) for x in re.finditer(r'([^\s、；]+) (\d+)s', m.split('；')[0])]
             elif a['annotation_level'] == 'failure' and not ok: notes.append(f"  ✗ {j['name']} · {t}: {m[:240]}")
     extra = ''
@@ -158,6 +185,7 @@ for name, r in sorted(by.items()):
     reused = r['_reused']
     lines.append(f"{'✅' if ok else '❌'} {name:<13} {concl:<9} {dur:>4}s{extra}{'  （复用同一提交已通过的结果，没重跑）' if reused else ''}")
     for f in flaky: lines.append(f"   ⚠ 偶发失败（重跑才过）{f}")
+    for m in info: lines.append(f"   {m}")
 print(f"CI {SHA[:7]}（{'只看运行 #' + RUN if RUN else f'{len(by)} 个工作流'}）")
 print('\n'.join(lines))
 if notes: print('\n'.join(notes[:12]))
