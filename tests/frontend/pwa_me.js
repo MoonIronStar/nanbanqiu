@@ -81,8 +81,10 @@ T('NR_ENV 开：浏览器标签、还没放到桌面 → 提醒方式按钮写�
 T('NR_ENV 开：浏览器标签、还没放到桌面 → 设置「提醒方式」不写「未开启」，通知页卡片写「放到桌面」（同一张表 0494）',/提醒方式<small>浏览器里收不到/.test(nd.row)&&/放到桌面<\/button>/.test(nd.card)&&!/开启提醒/.test(nd.card),{row:nd.row.slice(0,400),card:nd.card});
 const ins=await p3.evaluate(()=>{ME.installed=true;renderMe();return{strip:!!document.querySelector('#meBody .me2-strip'),set:nrSetHTML(),card:pushCardHTML()}});
 T('NR_ENV 开：浏览器标签、已放到桌面 → 不出细条，提醒方式说「从桌面图标打开」、没有按钮',!ins.strip&&/从桌面图标打开/.test(ins.set)&&!/data-a="enablePush"/.test(ins.set)&&ins.card==='',ins);
-const pwa=await p3.evaluate(()=>{ME.installed=false;setEnv('pwa');renderMe();const s=document.querySelector('#meBody .me2-strip .me2-sb');return{a:s&&s.dataset.a,t:s&&s.innerText,set:nrSetHTML()}});
+const pwa=await p3.evaluate(()=>{ME.installed=false;Object.defineProperty(Notification,'permission',{get:()=>'default',configurable:true});setEnv('pwa');renderMe();const s=document.querySelector('#meBody .me2-strip .me2-sb');return{a:s&&s.dataset.a,t:s&&s.innerText,set:nrSetHTML()}});
 T('NR_ENV 开：桌面 App 里照旧（打开通知 / 开启）',pwa.a==='nrSet'&&/打开通知/.test(pwa.t)&&/>开启</.test(pwa.set),pwa);
+const dn=await p3.evaluate(()=>{Object.defineProperty(Notification,'permission',{get:()=>'denied',configurable:true});renderMe();const s=document.querySelector('#meBody .me2-strip .me2-sb');return{a:s&&s.dataset.a,t:s&&s.innerText,set:nrSetHTML()}});
+T('NR_ENV 开：桌面 App、系统里关了通知 → 细条和提醒方式都说「去系统设置打开」，不再写「开启」',dn.a==='pushDenied'&&/系统设置/.test(dn.t)&&/data-a="pushDenied"/.test(dn.set)&&!/>开启</.test(dn.set),dn);
 T('NR_ENV 开：没有页面报错',e3.length===0,e3);await c3.close()}
 T('没有页面报错',errs.length===0,errs);
 await ctx.close();console.log(bad?'FAIL':'PASS pwa_me');await b.close()})();
