@@ -101,8 +101,12 @@
 - **合并 ≠ 全上线**：改了 `server/notify/**` 看 `deploy-notify` 的步骤是否 skipped（没配 Cloudflare 密钥时只跑「检查密钥」）；跳过了就在 PR 留【待所有者】`node tools/deploy_notify.mjs --expect=<main 上 node tools/worker_version.mjs 的输出>`。
 - **真机记录只写原话**：用户一句「验收通过」可能是对另一线程说的，不扩写成「覆盖了哪几项」。
 - **浅克隆单分支**（`clone --branch X --depth 1`）没有 `origin/main`，land_pr 报「切不到 origin/main」：`git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'` 再 fetch。
+## 二十五、一组开关 PR 串着合（12-12，N3 #1313 → N4 #1315 → N2 #1324，复盘 `docs/历史/复盘/2026-12-12_提示与弹层N1-N4推进_复盘.md`）
+- **上游压缩合并后下游并 main**：先 `git diff --stat <上游 PR 头> origin/main -- <冲突文件>` 为空（main 上就是上游头），再对冲突文件 `git checkout --ours`；中央名单（熄灭清单、flags、flag_meta、storage_known）两边各加一项的逐项保留两边，再 build + lint + `release_safety`。改基线：`gh api -X PATCH repos/…/pulls/<号> -f base=main`。
+- **同轮真机、同改中央名单的小开关合成一个 PR**：分开就每层重跑一轮云端代跑（约 37 分钟）；真机过一个合一个，别攒。
+- **真机通过不改正式站默认**：协作者真机待办只写看什么；正式站开不开另登记 who=owner 一条。
 
-## 二十五、替所有者的 PR 做独立复核（12-12，#1317 → #1350，复盘 `docs/历史/复盘/2026-12-12_所有者PR独立复核_复盘.md`）
+## 二十六、替所有者的 PR 做独立复核（12-12，#1317 → #1350，复盘 `docs/历史/复盘/2026-12-12_所有者PR独立复核_复盘.md`）
 - **先读 PR 上所有者会话写的复核要求原话**，再 `bash tools/land_pr.sh <号> --dry` 看缺哪几项；复核结论里写清「合并前还差什么、谁做」（同步 main、合并归分支所属会话，复核会话不推对方分支、不代合）。
 - **实测优先**：在 `git worktree add /tmp/r<号> origin/<分支>` 里改坏输入做变异（该红的红没红、该拦的拦没拦）；读 CI 原始日志找「第一次失败的项（只重跑这些一次）」，偶发也写进结论；`merge --no-commit --no-ff origin/main` 试合后 `--abort`，确认同步无冲突。
 - **发法**：`pr_say.sh <号> "独立复核：通过" <头7位> "看了什么 / 结论 / 风险与建议 / 合并前 / 回退"`，发完 `--dry` 应显示「已有通过 <7位>」。不挡合并的建议当场拆 Issue，别只留在评论里。
