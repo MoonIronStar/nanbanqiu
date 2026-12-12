@@ -11,6 +11,7 @@
 //      页面里 await nbqPullNotifs() 读进来；名片用 prof（Mia / 阿杰 / Lily / Sam）。已读同步记在 S.reads。
 //   ⑦ 迁完必做反向验证（临时改 src 让功能坏掉，测试必须红，再改回）：曾经因为「观察到 0 个也算通过」（max<4000 在 0 个时恒真）和「窗口短于一拍」两处空转，靠反向验证才抓到；断言要同时要求「看到了」。
 // 用法：const m = require('../lib/side_net_mock.js'); const { S, ids } = m.install(pg, { DIR });   // S = 可改的服务端状态；pg 要先 goto('https://nanbanqiu.app/')
+//   网页端：install(pg, { DIR, html: '南伴球_Web.html' })（上下文用桌面宽度，不要 isMobile）。
 //   夹具转接口：m.fixtureToApi(SB_FIXTURE_JS 里的 seed) → { posts, profiles, venues }，可作 install 的 opts.data。
 const path = require('path'); const fs = require('fs');
 const SBU = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
@@ -52,7 +53,8 @@ async function install(pg, o) {
   if (o.data) { S.posts = o.data.posts; S.replies = o.data.replies; S.venues = o.data.venues; Object.assign(prof, o.data.profiles); Object.assign(S.topics = {}, o.data.topics || {}) }
   await pg.route('https://nanbanqiu.app/**', async r => {
     const u = new URL(r.request().url()), m = r.request().method(), p = u.pathname, pd = r.request().postData(), body = pd && !p.startsWith('/api/sideline/photos/') ? JSON.parse(pd) : null;
-    if (!p.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) });
+    if (p.startsWith('/vendor/')) return r.fulfill({ status: 200, contentType: p.endsWith('.css') ? 'text/css' : 'application/javascript', body: '' });   // 网页端会取 /vendor 下的第三方脚本：给空文件，别回 HTML
+    if (!p.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, o.html || '南伴球_PWA.html')) });
     if (p === '/api/events') return J(r, 200, { ok: true });
     if (p.startsWith('/api/sideline/') && m !== 'GET') { const k = m + ' ' + p.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, x => ({ [P1]: 'P1', [P2]: 'P2', [P3]: 'P3', [P4]: 'P4', [P5]: 'P5' })[x] || x); S.log.push(k); S.bodies[k] = body; (S.idk[k] ||= []).push(r.request().headers()['idempotency-key'] || null) }
     if (m === 'GET') {

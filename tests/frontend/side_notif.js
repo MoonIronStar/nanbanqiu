@@ -2,6 +2,7 @@
 // #369 D2c-2f（12-12）：迁到真实模式（nanbanqiu.app + 假接口 side_net_mock，夹具转成 feed 形状）。真实模式下合并在数据库里（sb_notify_ball / sb_notify_reply，
 //   规则由 tests/pg/sb_api.mjs、tests/unit/side_rules.mjs 测），前台只读 GET /api/notifications：这里往假接口放「服务器合并好的行」，验
 //   进消息列表、文字 = server/notify/rules.mjs、头像、不紧急、已不在 / 屏蔽、点开去处（回复滚到那条）、已读同步、前台不再自造、退出后清空。
+// 网页端（文件末尾一段，12-12 从 web_side.js 搬来，同批迁真实模式）：通知弹层、导航红点、桌面横幅点开、点开去处、已不在。
 // 埋点：12 个场边事件 + 举报 / 屏蔽 都按字典的 props 发出（键名逐个一致）。
 const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js'); const M = require('../lib/side_net_mock.js'); const path = require('path'), fs = require('fs'), url = require('url');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -169,5 +170,54 @@ const PID = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;   // 
   T('退出登录：不读通知、本机不留场边通知', await E(() => nbqPullNotifs()) === false && (await E(() => NOTIFS.filter(n => n.kind.startsWith('sb_')).length)) === 0, await SB());
 
   T('没有脚本错误', errs.length === 0, errs);
+
+  // ---- 网页端（真实模式，网页端 html）：场边通知进通知弹层、导航红点；横幅 / 弹层点开都走 nrOpen；已不在 ----
+  // 真实模式下读到新通知只更新红点、不弹页面横幅（球局通知同样如此）：横幅这里用 nrShow（nrDeliver 判定要提醒时调的就是它）验文字和点开去处。
+  { const wctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+    await wctx.addInitScript(ts => { const off = ts - Date.now(), D = Date; class FD extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + off) } static now() { return D.now() + off } } window.Date = FD; window.AN_LOG = [] }, FAKE);
+    const wp = await wctx.newPage(), werrs = []; wp.on('pageerror', e => werrs.push(e.message));
+    const { S: WS } = await M.install(wp, { DIR, html: '南伴球_Web.html', data: M.fixtureToApi(SB_FIXTURE_JS) });
+    await wp.goto('https://nanbanqiu.app/'); await wp.settle(800);
+    const W = ms => wp.settle(ms), E = (f, a) => wp.evaluate(f, a);
+    const sh = s => E(s => document.querySelector('#sbHost').shadowRoot.querySelector(s)?.click(), s);
+    const ev = n => E(n => AN_LOG.filter(e => e.ev === n).map(e => e.props), n);
+    await E(() => { LOC.asked = true; closeModal(); openAuth(null) }); await W(300);   // 真实登录流程（假 Supabase 放行，/api/me 已注册 → 直接是 Sam）
+    await wp.fill('#ph', '0412 345 678'); await wp.locator('[data-a="sendCode"]').first().click();
+    if (!await wp.until(() => E(() => !!document.querySelector('#otp')?.oninput), 20000)) throw new Error('网页端登录失败：验码框没出现或没绑上输入事件');
+    await wp.fill('#otp', '123456'); await wp.waitForFunction(() => ME && ME.name === 'Sam', null, { timeout: 20000 }); await W(800);
+    await E(() => { LOC.asked = true; closeModal(); window._tt = []; const ot = toast; toast = function (m) { _tt.push(m); return ot.apply(this, arguments) } });
+    await wp.click('#tabs [data-tab="side"]'); await wp.waitForFunction(() => { const r = document.querySelector('#sbHost')?.shadowRoot; return r && r.querySelectorAll('[data-s="home"] .ln').length > 5 }, null, { timeout: 15000, polling: 50 }); await W(300);
+    await wp.click('#tabs [data-tab="mine"]'); await W(300);
+    let WID = 5000; const wrow = (kind, post, o = {}) => ({ ...row(kind, post, o), id: ++WID });
+    const wpull = async rows => { WS.notifs = rows; return E(() => nbqPullNotifs()) };
+    T('网页端：服务器的场边回复通知读进来，有新的未读', await wpull([wrow('sb_reply', 21, { rid: 2102, rb: '这张光影绝了' })]) === true);
+    const nid = await E(() => NOTIFS.find(n => n.kind === 'sb_reply').id);
+    T('网页端：导航铃铛红点算上场边通知', await E(() => !document.querySelector('#nBadge').hidden && +document.querySelector('#nBadge').textContent >= 1));
+    await E(() => togglePop(true)); await W(200);
+    const prow = async id => E(id => { const x = document.querySelector(`#pop [data-wn="${id}"]`); return x ? { txt: x.textContent, av: !!x.querySelector('.av.sbav') } : null }, id);
+    let pr = await prow(nid);
+    T('网页端：通知弹层里有这条：文字同手机端、场边的字母头像', pr && /Mia 回复了你/.test(pr.txt) && /这张光影绝了/.test(pr.txt) && pr.av, pr);
+    await E(() => togglePop(false)); WS.notifs[0] = { ...WS.notifs[0], actor_id: M.ids.JAY, sb_count: 2, sb_reply_body: '我也想去拍' }; await E(() => nbqPullNotifs());
+    await E(() => togglePop(true)); await W(200); pr = await prow(nid);
+    T('网页端：服务器合并后再打开弹层 → 同一条、文字换成「阿杰 等 2 人回复了你」+ 最近一条的内容', pr && /阿杰 等 2 人回复了你/.test(pr.txt) && /我也想去拍/.test(pr.txt), pr);
+    await E(() => { AN_LOG.length = 0 });
+    await wp.locator(`#pop [data-wn="${nid}"]`).click(); await W(900);
+    const op = await E(() => ({ shown: !document.querySelector('#sbScr').hidden && document.querySelector('#layout').hidden, tab: UI.tab, open: String(SBV.open), cls: document.querySelector('#sbHost').shadowRoot.querySelector('.wb>div').className, pop: document.querySelector('#pop').classList.contains('show') }));
+    T('网页端：点开 → 弹层收起，切到场边，打开那条发布', op.shown && op.tab === 'side' && op.open === PID(21) && /sheeting/.test(op.cls) && !op.pop, op);
+    T('网页端：点开记 sb_post_view（via notif）', (await ev('sb_post_view')).some(p => p.via === 'notif' && String(p.post_id) === PID(21)), await ev('sb_post_view'));
+    await sh('[data-shut]'); await W(600);
+    await wp.click('#tabs [data-tab="disc"]'); await W(300);
+    await wpull([wrow('sb_ball', 22, { actor: JAY, ph: 1 })]);
+    await E(() => nrShow(NOTIFS.find(n => n.kind === 'sb_ball'))); await W(300);
+    const dn = await E(() => { const d = document.querySelector('#dn'); return d.classList.contains('show') ? d.textContent : '' });
+    T('网页端：桌面横幅文字同手机端（阿杰 给你点了网球 🎾 / 你的照片）', /阿杰 给你点了网球/.test(dn) && /你的照片/.test(dn), dn);
+    await E(() => document.querySelector('#dn').click()); await W(900);
+    T('网页端：点桌面横幅 → 场边那条', await E(() => UI.tab) === 'side' && await E(() => String(SBV.open)) === PID(22), { tab: await E(() => UI.tab), open: await E(() => SBV.open) });
+    await sh('[data-shut]'); await W(600);
+    await wpull([wrow('sb_ball', 'aaaaaaaa-0000-4000-8000-000000000001', { actor: JAY, gone: true })]);
+    const gone = await E(() => NOTIFS.find(n => n.sb_gone).id);
+    await E(() => togglePop(true)); await W(200); await wp.locator(`#pop [data-wn="${gone}"]`).click(); await W(900);
+    T('网页端：点开已不在的 → 「这条已经不在了」', (await E(() => _tt)).includes('这条已经不在了'), await E(() => _tt));
+    T('网页端：没有脚本错误', werrs.length === 0, werrs); await wctx.close() }
   console.log(`\n${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1) });
