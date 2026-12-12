@@ -42,10 +42,10 @@ const PID = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;   // 
   T('服务器的场边通知读进来：有新的未读', await pull([row('sb_ball', 21, { pb: '下午四点的影子，比我打得好看' })]) === true);
   let L = await SB();
   T('别人点我的发布 → 一条 sb_ball，给我', L.length === 1 && L[0].kind === 'sb_ball' && L[0].post === PID(21) && await E(() => NOTIFS.find(n => n.kind === 'sb_ball').user_id === ME.id), L);
-  T('文字：「Mia 给你点了网球 🎾」+ 引用发布（名字 = 场边名片）', L[0].t[0] === 'Mia 给你点了网球 🎾' && L[0].t[1] === '「下午四点的影子，比我打得好看」', L[0].t);
+  T('文字：「Mia 给你点了赞」+ 引用发布（名字 = 场边名片）', L[0].t[0] === 'Mia 给你点了赞' && L[0].t[1] === '「下午四点的影子，比我打得好看」', L[0].t);
   T('消息红点算上场边的未读', await E(() => NOTIFS.filter(n => !n.read).length) === 1 && await E(() => typeof nrUnread === 'function' ? nrUnread() : 1) >= 1);
   await pull([row('sb_ball', 21, { actor: JAY, count: 3, pb: '下午四点的影子，比我打得好看' })]); L = await SB();
-  T('数据库合并好的（人数 3、名字 = 最近的人）→「阿杰 和另外 2 人给你点了网球 🎾」', L.length === 1 && L[0].count === 3 && L[0].an === '阿杰' && L[0].t[0] === '阿杰 和另外 2 人给你点了网球 🎾', L);
+  T('数据库合并好的（人数 3、名字 = 最近的人）→「阿杰 和另外 2 人给你点了赞」', L.length === 1 && L[0].count === 3 && L[0].an === '阿杰' && L[0].t[0] === '阿杰 和另外 2 人给你点了赞', L);
 
   // ---- 回复 ----
   await pull([row('sb_reply', 21, { rid: 2102, rb: '这张构图我喜欢' })]); L = await SB();
@@ -79,7 +79,7 @@ const PID = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;   // 
   await E(() => SBV.bl.clear());
   const gone = await E(() => NOTIFS.find(n => n.sb_gone).id);
   await E(() => { go('notif'); UI.msgTab = 'ntf'; renderNotif() }); await W(300);
-  T('消息页列表里有场边通知（文字 + 场边头像）', await pg.locator(`[data-ntfo="${gone}"]`).count() === 1 && /给你点了网球/.test(await pg.locator(`[data-ntfo="${gone}"]`).innerText()) && await pg.locator(`[data-ntfo="${gone}"] .sbav`).count() === 1);
+  T('消息页列表里有场边通知（文字 + 场边头像）', await pg.locator(`[data-ntfo="${gone}"]`).count() === 1 && /给你点了赞/.test(await pg.locator(`[data-ntfo="${gone}"]`).innerText()) && await pg.locator(`[data-ntfo="${gone}"] .sbav`).count() === 1);
   // 超过一天的通知按天显示（12-03 逃逸「70 小时前」）：看页面上的字
   await E(id => { NOTIFS.find(n => n.id === id).at = Date.now() - 70 * 36e5; renderNotif() }, gone);
   const tm = await pg.locator(`[data-ntfo="${gone}"] .tm`).innerText();
@@ -210,7 +210,7 @@ const PID = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;   // 
     await wpull([wrow('sb_ball', 22, { actor: JAY, ph: 1 })]);
     await E(() => nrShow(NOTIFS.find(n => n.kind === 'sb_ball'))); await W(300);
     const dn = await E(() => { const d = document.querySelector('#dn'); return d.classList.contains('show') ? d.textContent : '' });
-    T('网页端：桌面横幅文字同手机端（阿杰 给你点了网球 🎾 / 你的照片）', /阿杰 给你点了网球/.test(dn) && /你的照片/.test(dn), dn);
+    T('网页端：桌面横幅文字同手机端（阿杰 给你点了赞 / 你的照片）', /阿杰 给你点了赞/.test(dn) && /你的照片/.test(dn), dn);
     await E(() => document.querySelector('#dn').click()); await W(900);
     T('网页端：点桌面横幅 → 场边那条', await E(() => UI.tab) === 'side' && await E(() => String(SBV.open)) === PID(22), { tab: await E(() => UI.tab), open: await E(() => SBV.open) });
     await sh('[data-shut]'); await W(600);
