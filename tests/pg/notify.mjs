@@ -228,12 +228,12 @@ try {
   await asU(sB, `select api_sb_ball($1)`, [sbPost]);
   await run(Z);
   let pa = callsTo('sbA');
-  T('场边：第一个网球立刻推，标题带名字、正文引用发布', pa.length === 1 && pa[0].p.title === 'Leo 给你点了网球 🎾' && pa[0].p.body === '「今天的场，风刚好」' && pa[0].p.data.kind === 'sb_ball', pa.map(x => x.p));
+  T('场边：第一个网球立刻推，标题带名字、正文引用发布', pa.length === 1 && pa[0].p.title === 'Leo 给你点了赞' && pa[0].p.body === '「今天的场，风刚好」' && pa[0].p.data.kind === 'sb_ball', pa.map(x => x.p));
   await asU(sC, `select api_sb_ball($1)`, [sbPost]); await asU(sD, `select api_sb_ball($1)`, [sbPost]);
   await run(Z + M);
   const nb = await SBN(sA, 'sb_ball');
   T('场边：没看之前后面的网球合并进同一条、不再响', callsTo('sbA').length === 1 && nb.length === 1 && nb[0].sb_count === 3 && nb[0].actor_id === sD, nb.map(x => [x.sb_count, x.actor_id === sD]));
-  T('场边：合并后的文字「Nia 和另外 2 人」', R.pushText(nb[0], { actorName: 'Nia', sb: { post_body: '今天的场，风刚好' } }).title === 'Nia 和另外 2 人给你点了网球 🎾');
+  T('场边：合并后的文字「Nia 和另外 2 人」', R.pushText(nb[0], { actorName: 'Nia', sb: { post_body: '今天的场，风刚好' } }).title === 'Nia 和另外 2 人给你点了赞');
   await q(`update notifications set read_at=now() where id=$1`, [nb[0].id]);
   await asU(sB, `select api_sb_unball($1)`, [sbPost]); await asU(sB, `select api_sb_ball($1)`, [sbPost]);
   await run(Z + 2 * M);

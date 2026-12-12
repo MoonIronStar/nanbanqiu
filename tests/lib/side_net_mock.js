@@ -7,6 +7,8 @@
 //   ④ 消息红点来自通知表：页面里 NOTIFS.unshift({id:++NID,user_id:ME.id,kind:'approved',game_id:null,from:null,at:Date.now()-1000,read:false}) 后 renderBadge()。
 //   ⑤ 别人的新动态 = 轮询 feed（每 3 秒一拍、30 秒一读）：设 MS.pendingNew 再 SBV.lastPoll=0 触发，攒着 + 亮胶囊；「看不见就不轮询」要先 SBV.wasVis=false 把「到点该读」的条件造出来，否则漏测。
 //   ⑥ 气泡 .bb（birth）只给自己刚发的帖；别人的新动态点胶囊走 entNew（不带 .bb）。整行被换掉时 .bb 不会单独通知移除，看 isConnected。
+//   ⑧ 场边通知（#369 D2c-2f）：合并在数据库里，前台只读 GET /api/notifications。测试往 S.notifs 放「服务器合并好的行」（id 数字、sb_post_id、sb_count…），
+//      页面里 await nbqPullNotifs() 读进来；名片用 prof（Mia / 阿杰 / Lily / Sam）。已读同步记在 S.reads。
 //   ⑦ 迁完必做反向验证（临时改 src 让功能坏掉，测试必须红，再改回）：曾经因为「观察到 0 个也算通过」（max<4000 在 0 个时恒真）和「窗口短于一拍」两处空转，靠反向验证才抓到；断言要同时要求「看到了」。
 // 用法：const m = require('../lib/side_net_mock.js'); const { S, ids } = m.install(pg, { DIR });   // S = 可改的服务端状态；pg 要先 goto('https://nanbanqiu.app/')
 //   网页端：install(pg, { DIR, html: '南伴球_Web.html' })（上下文用桌面宽度，不要 isMobile）。
@@ -60,6 +62,7 @@ async function install(pg, o) {
       if (p === '/api/switches') return J(r, 200, { switches: { photos_paused: !!S.paused } });
       if (S.phMock && p.startsWith('/api/sideline/photo/')) { const dly = S.phDelayBy ? (S.phDelayBy[p.split('/').pop().replace(/-[tfb]$/, '')] || 0) : S.phDelay; if (dly) await new Promise(q => setTimeout(q, dly)); const old = u.searchParams.get('x') === 'old'; (S.phGets ||= []).push(p.split('/').pop() + '?x=' + u.searchParams.get('x') + ' ' + (old ? 410 : 200)); return old ? J(r, 410, { error: 'photo_expired' }) : r.fulfill({ status: 200, contentType: 'image/jpeg', body: S.jpg }) }
       if (p === '/api/me') return J(r, 200, { registered: true, user: S.me });
+      if (p === '/api/notifications') { S.ntfGets = (S.ntfGets || 0) + 1; return J(r, 200, { notifications: S.notifs || [], profiles: prof }) }   // 通知列表（场边三种由测试往 S.notifs 放服务器合并好的行，名片同 feed 的 profiles）
       if (p === '/api/games') return J(r, 200, { games: [] });
       if (p === '/api/games/mine') return J(r, 200, { games: [], participants: [], profiles: { [ME]: S.me } });
       if (p === '/api/invites') return J(r, 200, { invites: [], profiles: {} });
@@ -74,10 +77,11 @@ async function install(pg, o) {
       return J(r, 200, { ...feedOut(), posts: page, next: from + S.pageSize < all.length ? page[page.length - 1].id : null }) }
       if (p === '/api/sideline/mine') { S.log.push('GET /api/sideline/mine'); return J(r, 200, { posts: S.mine || [], next: null, topics: feedOut().topics, profiles: prof }) }
       const mm = p.match(/^\/api\/sideline\/posts\/([0-9a-f-]{36})$/);
-      if (mm) { S.detailGets++; const x = S.posts.find(q => q.id === mm[1]) || (S.extra || []).find(q => q.id === mm[1]); if (!x) return J(r, 404, { error: 'not_found' }); const px = S.freshPh ? { ...x, photos: (x.photos || []).map(q => Object.fromEntries(Object.entries(q).map(([k, v]) => [k, typeof v === 'string' ? v.replace('x=old', 'x=new') : v]))) } : x; return J(r, 200, { post: { ...px, status: 'visible', public: !x.old }, replies: S.replies[x.id] || [], topics: feedOut().topics, profiles: prof }) }
+      if (mm) { S.detailGets++; if (S.detailDelay) await new Promise(q => setTimeout(q, S.detailDelay));   /* 详情晚回（点开通知时回复还没读进来） */ const x = S.posts.find(q => q.id === mm[1]) || (S.extra || []).find(q => q.id === mm[1]); if (!x) return J(r, 404, { error: 'not_found' }); const px = S.freshPh ? { ...x, photos: (x.photos || []).map(q => Object.fromEntries(Object.entries(q).map(([k, v]) => [k, typeof v === 'string' ? v.replace('x=old', 'x=new') : v]))) } : x; return J(r, 200, { post: { ...px, status: 'visible', public: !x.old }, replies: S.replies[x.id] || [], topics: feedOut().topics, profiles: prof }) }
       return J(r, 404, { error: 'not_found' }) }
     if (p.startsWith('/api/sideline/photos/') && m === 'PUT') { S.putN = (S.putN || 0) + 1; if (S.putDelay) await new Promise(q => setTimeout(q, S.putDelay)); if (S.putFail) return J(r, 400, { error: 'photo_bad' }); return J(r, 200, { key: p.split('/').pop(), size: 1 }) }
     if (p === '/api/me/pact') return J(r, 200, { ok: true });
+    if (p === '/api/notifications/read' && m === 'POST') { (S.reads ||= []).push(...(body.ids || [])); for (const x of S.notifs || []) if (body.all || (body.ids || []).includes(x.id)) x.read_at ||= new Date().toISOString(); return J(r, 200, { read: (body.ids || []).length }) }
     if (p === '/api/sideline/posts' && m === 'POST') { if (S.drop === 'POST ' + p) { S.drop = null; return r.abort() } if (S.postDelay) await new Promise(q => setTimeout(q, S.postDelay)); if (S.failPost) return J(r, 429, { error: S.failPost, detail: 600 }); const x = { id: P5, user_id: ME, city: 'melb', body: body.body, topic_id: body.topic_id || null, floor: body.topic_id ? 32 : 0, venue_id: body.venue_id || null, photo_count: 0, photos: [], tone: '', replies_open: true, publish_at: new Date(NOW).toISOString(), balls: 0, replies: 0, mine: true, my_ball: false }; S.posts = [x, ...S.posts]; return J(r, 200, { id: P5, topic_id: x.topic_id, floor: x.floor, new_topic: false, publish_at: x.publish_at }) }
     if ((p === '/api/reports' || p === '/api/blocks') && m === 'POST') { S.log.push(m + ' ' + p); S.bodies[m + ' ' + p] = body; if (S.failSafe) return J(r, 429, { error: 'rate_limited' }); return J(r, 200, { ok: true }) }
     if (/\/hide$/.test(p) && m === 'POST') { if (S.failSafe) return J(r, 429, { error: 'rate_limited' }); return J(r, 200, { ok: true }) }
@@ -106,4 +110,4 @@ async function signIn(pg, url) {
   await pg.settle(300);
   await pg.evaluate(() => { LOC.asked = true; closeSheet() }); await pg.settle(300);
 }
-module.exports = { signIn, install, fixtureToApi, SBU, U, NOW };
+module.exports = { signIn, install, fixtureToApi, SBU, U, NOW, ids: { ME, MIA, JAY, LILY: U('7') } };
