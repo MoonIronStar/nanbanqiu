@@ -1,5 +1,5 @@
 const {open,ok,lab,W,done}=require('./lib.cjs');
-(async()=>{const {b,pg,errs}=await open();console.log('T2 网球点赞');await lab(pg,3);
+(async()=>{const {b,pg,errs}=await open('pwa',{real:true});console.log('T2 网球点赞（真实模式）');await lab(pg,3);
 // 单击：点赞 / 取消
 const r=await pg.evaluate(async()=>{const el=document.querySelector('#d3');const btn=el.querySelector('.ln:not(.pc) [data-ball]');const id=btn.dataset.ball;const cnt=()=>btn.querySelector('.odo').textContent.trim();const x0=btn.querySelector('.bw').getBoundingClientRect().x;
  const c0=cnt();btn.click();await new Promise(r=>setTimeout(r,2400));const c1=cnt(),on1=btn.classList.contains('on'),x1=btn.querySelector('.bw').getBoundingClientRect().x;btn.click();await new Promise(r=>setTimeout(r,800));const c2=cnt(),on2=btn.classList.contains('on'),x2=btn.querySelector('.bw').getBoundingClientRect().x;return {id,c0,c1,c2,on1,on2,dx:[x1-x0,x2-x0]}});

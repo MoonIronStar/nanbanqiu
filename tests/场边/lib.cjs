@@ -20,9 +20,10 @@ const SHIM = () => {
   const ae = Object.getOwnPropertyDescriptor(Document.prototype, 'activeElement');
   Object.defineProperty(Document.prototype, 'activeElement', { get() { let a = ae.get.call(this); while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a } });
 };
-// opt.live：要看新动态冒出来（t1）。
+// opt.live：要看新动态冒出来（t1）。opt.real：真实模式（#369 D2c-2h，迁完的测试用；没迁的还走下面的演示夹具）。
 // kind：'pwa'（手机端，390×844）或 'web'（网页端，1440×1000）。打开后已登录（Jason）并进入场边，新动态节奏调快。
 async function open(kind = 'pwa', opt = {}) {
+  if (opt.real) return openReal(kind, opt);
   const web = kind === 'web';
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: web ? { width: 1440, height: 1000 } : { width: 390, height: 844 } });
@@ -38,6 +39,27 @@ async function open(kind = 'pwa', opt = {}) {
   if (!opt.live) await W(2500);   // 等已经排好的那一次过去
   if (!web) await pg.evaluate(() => SBV.api.setHome('Kooyong,Glen Iris'));   // 设计稿默认的「我的球场」；正式页面按账号来，这里直接给
   return { b, pg, errs, PS: web ? '#sbHost .wb>div' : '#sbHost .dev' };
+}
+// 真实模式（nanbanqiu.app + 假接口 tests/lib/side_net_mock.js）：同一份夹具转成 feed 形状，走真实登录流程（Sam），数据从接口读。
+//   夹具照片转成接口的「ok」照片（假图片地址，phMock 回一张小 JPEG），这样首页照片卡（.ln.pc）、详情大图、看大图都有。
+//   返回多一个 MS = 假服务器状态（MS.log 写请求、MS.posts …）。真实模式首页没有相机（.real [data-cam]{display:none}），写页从输入框 / 发送箭头进。
+async function openReal(kind, opt) {
+  const web = kind === 'web', M = require('../lib/side_net_mock.js');
+  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+  const ctx = await b.newContext(web ? { viewport: { width: 1440, height: 1000 } } : { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });   // 手机端要 isMobile + hasTouch，否则登不上（side_net_mock 头部 ①）
+  await ctx.addInitScript(SHIM); await ctx.addInitScript(() => { window.AN_LOG = [] });
+  const tmp = await ctx.newPage(), jpg = Buffer.from(await tmp.evaluate(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 400; const g = c.getContext('2d'); g.fillStyle = '#c60'; g.fillRect(0, 0, 600, 400); return c.toDataURL('image/jpeg', .9).split(',')[1] }), 'base64'); await tmp.close();
+  const data = M.fixtureToApi(SB_FIXTURE_JS);
+  data.posts.forEach(x => { x.photos = x.photos.map((q, k) => ({ idx: k, w: q.w, h: q.h, state: 'ok', t: `/api/sideline/photo/fx/${q.key}-t?x=1`, url: `/api/sideline/photo/fx/${q.key}-f?x=1`, b: '' })) });
+  const pg = await ctx.newPage(), errs = [];
+  pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && !/TUNNEL|ERR_TUNNEL|net::|Failed to load resource/.test(m.text())) errs.push(m.text()) });
+  const { S: MS } = await M.install(pg, { DIR: ROOT, html: web ? '南伴球_Web.html' : undefined, data }); MS.phMock = true; MS.jpg = jpg;
+  await M.signIn(pg);
+  await pg.evaluate(ids => { ME.home_club_ids = ids }, MS.venues.filter(v => ['Kooyong', 'Glen Iris'].includes(v.name)).map(v => v.id));   // 设计稿默认的「我的球场」：真实模式来自账号的常驻球场
+  if (web) await pg.evaluate(() => sbGo()); else await pg.click('#tabbar [data-tab="side"]');
+  await pg.waitForFunction(() => { const r = document.querySelector('#sbHost')?.shadowRoot; return r && SBA.on() && SBV.api.real() && r.querySelectorAll('[data-s="home"] .ln').length > 5 }, null, { timeout: 15000, polling: 50 });
+  if (!web) await pg.evaluate(() => SBV.api.setHome('Kooyong,Glen Iris'));
+  return { b, pg, errs, MS, PS: web ? '#sbHost .wb>div' : '#sbHost .dev' };
 }
 // 设计稿里把某台手机变成干净的首页（关掉发布页、详情等）；正式页面只有一个实例：关发布页，等动画结束
 const lab = async (pg, i) => pg.evaluate(async () => { const el = document.querySelector('#d0'); const cx = el.querySelector('[data-cx]'); if (el.classList.contains('composing') && cx) cx.click(); await new Promise(r => setTimeout(r, 700)); return el.className });
