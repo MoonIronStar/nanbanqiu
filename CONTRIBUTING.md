@@ -41,7 +41,7 @@
 
 ## 协作者的权限边界
 - 可以：开分支、推自己的分支、开 PR、用分支预览站（连测试库 staging）看效果。
-- PR 先开草稿（Draft，只跑快速检查）；改完、本地测过再点「Ready for review」，这时才跑浏览器测试（省 Actions 额度）。
+- PR 先开草稿（Draft，只跑快速检查）；改完、本地测过再点「Ready for review」，这时才跑浏览器测试（省 Actions 额度）。本机没有浏览器（云会话）：`bash tools/ci_wait.sh --local <PR号>` 在 GitHub 上代跑，PR 头那次绿了就算本地测过（开发规矩.md §2）。
 - 不可以：推 main、把密钥写进仓库 / PR / Issue。
 - **共同所有者**（`.github/CO_OWNERS`，11-13 起）还可：合并红线 PR（限 CODEOWNERS 对应行也写了他的路径）、执行正式库迁移（先正式库再合前端）、部署、用独立 owner 后台账号；收回 = 删名单一行。
 - 仓库里的 `.claude/settings.json` 放行清单是所有者的（含 push）；协作者用自己的助手配置，防线是 `main` 分支保护。助手令牌用 fine-grained、只授权本仓库。

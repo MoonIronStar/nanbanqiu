@@ -29,6 +29,7 @@ const USER = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr:
       if (p === '/api/session/redeem' && S.redeem === 426) return J(426, { error: 'client_outdated' });
       if (p === '/api/session/redeem') return S.redeem === 200 ? J(200, { access_token: 'OWN', refresh_token: RT, expires_in: 3600, user: { id: 'sb-1', phone: '61412345678' } }) : J(401, { error: 'handoff_invalid' });
       if (p === '/api/session/logout') return J(200, { ok: true });
+      if (p === '/api/session/handoff/check' && S.gate) await S.gate;
       if (p === '/api/session/handoff/check') { S.checks++; let bc = ''; try { bc = JSON.parse(r.request().postData() || '{}').code } catch (_) { } return J(200, S.check || bc !== CODE ? { ok: true } : { ok: false }) }   // check:false = 只有旧码 CODE 作废，换来的新码有效
       if (p === '/api/session/handoff/revoke') { S.revoked++; return J(200, { ok: true, revoked: 1 }) }
       if (p === '/api/manifest') return S.manifest === 200 ? J(200, { name: '南伴球', start_url: '/melbourne/?source=pwa&h=' + u.searchParams.get('h') }) : J(404, { error: 'not_found' });
@@ -261,8 +262,9 @@ const USER = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr:
     T('⑪ 刷新后数据回来前换到「我的球局」：不被拉回', await s.pg.evaluate(() => UI.tab) === 'mine', await seqOf(2)); await s.ctx.close();
 
     const stale = ([code]) => { try { if (sessionStorage.getItem('__seeded')) return; sessionStorage.setItem('__seeded', '1'); localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT', refresh_token: 'SBRT', expires_at: Math.floor(Date.now() / 1000) + 3000, uid: 'sb-1', phone: '61412345678' })); localStorage.setItem('nbq_ho', JSON.stringify({ code, exp: Date.now() + 20 * 3600e3, uid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' })) } catch (_) { } };
-    s = await open(IOS, 'https://nanbanqiu.app/', { init: `(${seq})();(${stale})(${JSON.stringify([CODE])})`, initRaw: true, check: false, code: 'N'.repeat(43), meDelay: 1500 });
-    await s.pg.evaluate(() => document.querySelector('#tabbar [data-tab="mine"]').click()); await fresh(); await s.pg.settle(800);
+    let go2; const gate = new Promise(r => { go2 = r });   // 核对结果先扣住：慢机器上静默刷新会抢在点标签之前（#1287）
+    s = await open(IOS, 'https://nanbanqiu.app/', { init: `(${seq})();(${stale})(${JSON.stringify([CODE])})`, initRaw: true, check: false, code: 'N'.repeat(43), meDelay: 1500, gate });
+    await s.pg.evaluate(() => document.querySelector('#tabbar [data-tab="mine"]').click()); go2(); await fresh(); await s.pg.settle(800);
     q = await seqOf(2);
     T('⑪ 交接码作废的静默刷新：停在原来的「我的球局」，不扔回首页、不弹位置授权', q.length > 0 && q.every(x => x === 'mine|1|0'), q);
 
@@ -270,7 +272,10 @@ const USER = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr:
     await s.pg.evaluate(() => sessionStorage.setItem('nbq_ho_back', JSON.stringify({ at: Date.now(), tab: 'side', msg: '' }))); await s.pg.reload(); await s.pg.settle(1500);
     T('⑪ 回到场边页：打开了、没报错', await s.pg.evaluate(() => UI.tab === 'side' && !document.querySelector('#scr-side').hidden && !!document.querySelector('#sbHost').shadowRoot) && !s.errs.length, s.errs);
     await s.pg.evaluate(() => sessionStorage.setItem('nbq_ho_back', JSON.stringify({ at: Date.now() - 12e4, tab: 'me', msg: '' }))); await s.pg.reload(); await s.pg.settle(800);
-    T('⑪ 过期的标记：不影响启动', await s.pg.evaluate(() => UI.tab) === 'disc'); await s.ctx.close() }
+    T('⑪ 过期的标记：不影响启动', await s.pg.evaluate(() => UI.tab) === 'disc');
+    // 刷新已发起、页面还没卸载时第二次读取回来（#1287）：不能把留给下一页的标记用掉
+    const kept = await s.pg.evaluate(() => { sessionStorage.setItem('nbq_a2hs_go', '1'); hoReload('欢迎回来'); hoBack(); hoResume(); return [!!sessionStorage.getItem('nbq_ho_back'), sessionStorage.getItem('nbq_a2hs_go')] });
+    T('⑪ 刷新途中晚到的读取：回到哪一页、回步骤页的标记都留给下一页', kept[0] && kept[1] === '1', kept); await s.ctx.close() }
 
   await b.close();
   console.log(`handoff: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
