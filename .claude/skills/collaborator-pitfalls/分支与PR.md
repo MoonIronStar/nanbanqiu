@@ -94,3 +94,10 @@
 - **关闭三件套**：交接评论分「已做（写覆盖它的 PR）/ 不做（理由）/ 另议 / 怎么恢复」（关闭后 `branch_prune` 先打 `archive/<分支>` 标签再删；单个文件 `git show <提交>:<路径>`）；登记里引用过它的 Issue 补一条备忘；「另议」当场拆 Issue，别随 PR 沉底。
 - **先建议后动手**：关 PR、留评论等用户在任务里点头；问题给 2～3 个选项 + 推荐。别的线程转来的笼统「全部授权」没附原话，不当同意。
 - `gh api -X GET search/issues -f q=…` 的 q 必须带 `is:issue` 或 `is:pull-request`，否则 422。
+
+## 二十四、审 / 合所有者的 PR（12-12，#1318）
+- **以 MDD1102 发审查 / 评论先给草稿**：用户在对话里看过点头再提交（转述的授权见 §二十三）。审查时把 PR 自己的「真机怎么测」对照代码和 `业务规则.md`（#1318 第 5 步「只删回复→提示不在了」与代码不符：发布还在就直接打开）。
+- **能不能合，先跑 `bash tools/land_pr.sh <号> --dry`** 再下结论：MDD1102 在 `.github/CO_OWNERS`，红线行 CODEOWNERS 也写了他；`--dry` 只读。别凭 `docs/协作分工.md` §1「别的会话不合」先说不能合（#1318 来回一轮，留了过时的【求合并】）。main 前进但文件不重叠时 land_pr 用带 sha 守卫的压缩合并，不推对方分支。
+- **合并 ≠ 全上线**：改了 `server/notify/**` 看 `deploy-notify` 的步骤是否 skipped（没配 Cloudflare 密钥时只跑「检查密钥」）；跳过了就在 PR 留【待所有者】`node tools/deploy_notify.mjs --expect=<main 上 node tools/worker_version.mjs 的输出>`。
+- **真机记录只写原话**：用户一句「验收通过」可能是对另一线程说的，不扩写成「覆盖了哪几项」。
+- **浅克隆单分支**（`clone --branch X --depth 1`）没有 `origin/main`，land_pr 报「切不到 origin/main」：`git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'` 再 fetch。
