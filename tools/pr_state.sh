@@ -37,7 +37,9 @@ if [ "$ACT" = ready ] && [ "$DRAFT" = true ] && [ -z "${NBQ_PR_OVERRIDE:-}" ]; t
   node tools/pr_body_check.mjs "$PR" || { echo "⛔ PR 描述没过核对（见上），先改描述再转 Ready；PR 模板：.github/pull_request_template.md"; exit 4; }
 fi
 # 12-05（#522）：本地测过再转 Ready——改了代码（口径同 pre-push：不含 marketing / 文档 / 图片）→ PR 头提交要有「相关测试全绿」戳。
-# 跑不了本地测试（云会话等）：NBQ_UNTESTED="原因"，原因会留在 PR 上。
+# 跑不了本地测试（云会话装不了浏览器等）：先 bash tools/ci_wait.sh --local <PR号> 在 GitHub 上代跑同一条命令（.github/workflows/local-tests.yml），
+#   这里认「成功、标题含 PR 头完整提交号、从 main 或 PR 自己的分支触发」的那次运行 = 本机测过，并把链接留在 PR 上（12-12，#1300 卡在云端没浏览器）。
+#   代跑也不行才用 NBQ_UNTESTED="原因"，原因会留在 PR 上。
 if [ "$ACT" = ready ] && [ "$DRAFT" = true ]; then
   why=""
   if FILES=$(gh api "repos/$R/pulls/$PR/files" --paginate --jq '.[].filename'); then
@@ -47,10 +49,17 @@ if [ "$ACT" = ready ] && [ "$DRAFT" = true ]; then
       [ -n "$want" ] && [ "$(cat "$(git rev-parse --git-dir)/nbq_changed_ok" 2>/dev/null)" = "$want" ] || why="PR 改了代码，头提交 $SHA 没有「相关测试全绿」记录"
     fi
   else why="读不到 PR 改了哪些文件，没法核对"; fi
+  if [ -n "$why" ]; then   # 本机测试云端代跑（同一提交、绿）也算
+    CLOUD=$(gh api "repos/$R/actions/workflows/local-tests.yml/runs?event=workflow_dispatch&status=success&per_page=100" --jq ".workflow_runs[]|select(.display_title|endswith(\"@$FULL\"))|[.head_branch,.html_url]|@tsv" 2>/dev/null | while IFS=$'\t' read -r b u; do if [ "$b" = main ] || [ "$b" = "$HEAD" ]; then echo "$u"; break; fi; done)
+    if [ -n "$CLOUD" ]; then
+      echo "✅ 本机测试：云端代跑 ${CLOUD}（@${SHA}）"; why=""
+      gh api -X POST "repos/$R/issues/$PR/comments" -f body="【本机测试代跑】${SHA}：${CLOUD}" >/dev/null || echo "⚠️ 运行链接没能留到 PR 上，请在 PR 描述写：本机测试：云端代跑 ${CLOUD}（@${SHA}）"
+    fi
+  fi
   if [ -n "$why" ]; then
     if [ -z "${NBQ_UNTESTED:-}" ]; then
       echo "❌ [nbq:block:ready_untested] 不转 Ready：${why}。"
-      echo "   在本分支提交并推完，跑 node tests/run_all.mjs --changed=origin/main（全绿且工作区干净时自动盖戳），再转 Ready；确实跑不了：NBQ_UNTESTED=\"原因\"。"
+      echo "   在本分支提交并推完，跑 node tests/run_all.mjs --changed=origin/main（全绿且工作区干净时自动盖戳），再转 Ready；本机起不了浏览器（云会话）：bash tools/ci_wait.sh --local ${PR} 云端代跑，绿了再转；都不行：NBQ_UNTESTED=\"原因\"。"
       exit 5
     fi
     echo "未跑相关测试就转 Ready，原因：${NBQ_UNTESTED}（${why}）"

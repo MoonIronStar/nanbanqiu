@@ -1,23 +1,26 @@
 // 第八批 F3：网页端接入场边。顶部导航 发现球局 / 我的球局 / 场边；场边页 = 设计稿 v35 的电脑版（左信息流、右边一列「此刻」），
 // 放在 Shadow DOM 里，宽 1240 居中、占满导航以下；窄于 900 时右边一列收起、信息流居中；切走再回来滚动和草稿还在；
-// 写操作没登录先登录（登录后接着做）、账号状态拦截同手机端；场边通知进通知弹层和桌面横幅，点开 → 场边那条；右上角菜单「我发布的场边」；
+// 写操作没登录先登录（登录后接着做）、账号状态拦截同手机端；右上角菜单「我发布的场边」；
 // 看不见场边时不自动冒新消息；场边事件网页端也发；动画结束不留；没有脚本错误。
-const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js');
+// #369 D2c-2g：真实模式（nanbanqiu.app + 假接口 side_net_mock，网页端 html；夹具转成 feed 形状）；登录走真实登录流程，账号状态改 ME.status；
+//   别人的新动态 = feed 轮询（MS.pendingNew）。场边通知（弹层 / 桌面横幅 / 点开）真实模式消息页还没接（#369 提案），那段搬到 side_notif.js 末尾。
+const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js'); const M = require('../lib/side_net_mock.js'); const path = require('path');
+const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 400))) };
-const FAKE = +new Date('2026-10-27T14:00:00+11:00');   // 白天（通知不在夜间顺延）
+const FAKE = M.NOW;   // 和假接口里的帖子同一个「现在」（24 小时内的帖子才算新鲜）
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.addInitScript(ts => { const off = ts - Date.now(), D = Date; class FD extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + off) } static now() { return D.now() + off } } window.Date = FD; window.AN_LOG = [] }, FAKE);
-  await ctx.addInitScript(SB_FIXTURE_JS); const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-  await pg.goto('file:///mnt/user-data/outputs/南伴球_Web.html'); await pg.settle(800);
+  const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+  const { S: MS } = await M.install(pg, { DIR, html: '南伴球_Web.html', data: M.fixtureToApi(SB_FIXTURE_JS) });
+  await pg.goto('https://nanbanqiu.app/'); await pg.settle(800);
   const W = ms => pg.settle(ms), E = (f, a) => pg.evaluate(f, a);   // E2：W = 页面安静了就继续，最多等原来那么久
   const sr = s => pg.locator('#sbHost').locator(s), sh = s => E(s => document.querySelector('#sbHost').shadowRoot.querySelector(s)?.click(), s);
   const ev = n => E(n => AN_LOG.filter(e => e.ev === n).map(e => e.props), n);
   const modal = () => E(() => document.querySelector('#mbg').classList.contains('show') ? document.querySelector('#modal').textContent : '');
-  const others = (k, ...a) => E(([k, a]) => SBV.api.others[k](...a), [k, a]);
   const box = s => E(s => { const e = document.querySelector('#sbHost').shadowRoot.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? [r.left, r.top, r.width, r.height].map(Math.round) : null }, s);
-  await E(() => { LOC.asked = true; closeModal(); setWho(null); window._tt = []; const ot = toast; toast = function (m) { _tt.push(m); return ot.apply(this, arguments) } });
+  await E(() => { LOC.asked = true; closeModal() });
 
   // ---- 导航 ----
   const tabs = await E(() => [...document.querySelectorAll('#tabs [data-tab]')].map(x => x.dataset.tab));
@@ -25,7 +28,10 @@ const FAKE = +new Date('2026-10-27T14:00:00+11:00');   // 白天（通知不在�
   T('「场边」标签不再带 24h 角标', await E(() => { const b = document.querySelector('#tabs [data-tab="side"]'); return !!b && !b.querySelector('sup') && b.textContent.trim().startsWith('场边') && !b.textContent.includes('24h') }));
   T('三个导航按钮高度、上边一样', await E(() => new Set([...document.querySelectorAll('#tabs [data-tab]')].map(b => { const r = b.getBoundingClientRect(); return r.top + ',' + r.height })).size === 1));
   T('没打开过场边时不建 Shadow DOM', await E(() => !document.querySelector('#sbHost').shadowRoot && typeof SBV !== 'undefined' && SBV === null));
-  await pg.click('#tabs [data-tab="side"]'); await W(300); await E(() => { SBV.every = 1e9 }); await pg.waitForFunction(() => SBV.qi >= 1, null, { timeout: 4000, polling: 50 }).catch(e => { throw new Error('等第一条自动新动态超时（R003）' + '：' + e.message) }); await W(300);   // 等第一条自动新动态冒出来（原来固定等 2.5 秒）
+  T('真实模式（SBA.on）、没登录', await E(() => SBA.on() && !ME));
+  await pg.click('#tabs [data-tab="side"]'); await pg.waitForFunction(() => { const r = document.querySelector('#sbHost')?.shadowRoot; return r && r.querySelectorAll('[data-s="home"] .ln').length > 5 }, null, { timeout: 15000, polling: 50 });
+  // 真实模式没登录时首页有引导条（#introHost）；离开发现球局它收起来（nbqIntroDone away，有动画）——收完再量位置，否则场边区被往下推
+  T('离开发现球局：首页引导条收起（高 0）', await pg.until(() => E(() => document.querySelector('#introHost').getBoundingClientRect().height === 0), 3000), await E(() => document.querySelector('#introHost').getBoundingClientRect().height)); await W(300);
   const s1 = await E(() => { const r = document.querySelector('#sbHost').shadowRoot, el = r.querySelector('.wb>div');
     return { tab: UI.tab, on: document.querySelector('#tabs [data-tab="side"]').classList.contains('on'), layout: document.querySelector('#layout').hidden, scr: document.querySelector('#sbScr').hidden,
       foot: getComputedStyle(document.querySelector('.foot')).display, pill: getComputedStyle(document.querySelector('#commPill')).display, desk: el.classList.contains('desk'),
@@ -64,10 +70,11 @@ const FAKE = +new Date('2026-10-27T14:00:00+11:00');   // 白天（通知不在�
   const inst = await E(() => { window._sbv = SBV; return true });
   await pg.click('#tabs [data-tab="disc"]'); await W(400);
   T('切到发现球局：三栏回来，场边藏起来', await E(() => !document.querySelector('#layout').hidden && document.querySelector('#sbScr').hidden && UI.tab === 'disc' && getComputedStyle(document.querySelector('.foot')).display !== 'none'));
-  const n0 = await E(() => SBV.L.length); await E(() => { SBV.every = 300 }); await W(1800);
-  T('看不见场边时不自动冒新消息', await E(() => SBV.L.length) === n0, { n0, n: await E(() => SBV.L.length) });
-  await E(() => { SBV.every = 1e9 });
+  const nw = { id: M.U('5'), user_id: M.U('b'), city: 'melb', body: '看不见时来的新动态', topic_id: null, floor: 0, venue_id: null, photo_count: 0, photos: [], tone: '', replies_open: true, publish_at: new Date(M.NOW).toISOString(), balls: 0, replies: 0, mine: false, my_ball: false };
+  const g0 = MS.feedGets; MS.pendingNew = nw; await E(() => { SBV.lastPoll = 0; SBV.wasVis = false }); const polled = await pg.until(() => MS.feedGets > g0, 4000);   // 到点该读（lastPoll=0、wasVis=false），按真实时间等过一拍（3 秒）以上
+  T('看不见场边时不读 feed、不冒新消息', !polled && MS.feedGets === g0 && MS.pendingNew === nw, { g0, n: MS.feedGets, pending: !!MS.pendingNew });
   await pg.click('#tabs [data-tab="side"]'); await W(400);
+  T('对照：回到场边后一拍内就读 feed、读到那条新动态', await pg.until(() => MS.feedGets > g0 && !MS.pendingNew, 5000), { g0, n: MS.feedGets });
   T('再回场边：同一个实例，草稿、滚动位置都在', inst && await E(() => SBV === _sbv) && await sr('[data-in]').inputValue() === '草稿还在吗' && await E(() => document.querySelector('#sbHost').shadowRoot.querySelector('[data-sc="home"]').scrollTop) >= 590);
   await sr('[data-in]').fill('');
   // 11-17 所有者要求：网页端输入框和手机一样——点一下弹出写动态界面，不在原地输入
@@ -80,54 +87,25 @@ const FAKE = +new Date('2026-10-27T14:00:00+11:00');   // 白天（通知不在�
 
 
   // ---- 没登录：第一次互动时登录，登录后接着做 ----
-  const login = async (ph, name) => { await pg.fill('#ph', ph); await pg.locator('[data-a="sendCode"]').first().click(); await W(500); await pg.fill('#otp', '123456'); await W(400);
-    await pg.fill('#npName', name); if (await pg.$('[data-v3]')) await pg.fill('#npLast', 'Tester'); if (await pg.$('#npAdult')) await pg.check('#npAdult'); await pg.locator('[data-a="npDone"]').first().click(); await W(1000) };   // 网页端 v3 弹窗没有复选框
+  const login = async () => { await pg.fill('#ph', '0412 345 678'); await pg.locator('[data-a="sendCode"]').first().click();   // 真实登录流程（假 Supabase 放行，/api/me 已注册 → 直接是 Sam）
+    if (!await pg.until(() => E(() => !!document.querySelector('#otp')?.oninput), 20000)) throw new Error('登录失败：验码框没出现或没绑上输入事件');
+    await pg.fill('#otp', '123456'); await pg.waitForFunction(() => ME && ME.name === 'Sam', null, { timeout: 20000 }); await W(1000); await E(() => { LOC.asked = true }) };
   await E(() => { AN_LOG.length = 0 });
   const ball = sr('[data-s="home"] [data-ball]').first(), bid = await ball.getAttribute('data-ball');
   const on0 = await E(id => !!SBV.L.find(x => String(x.id) === id).my, bid);
   await ball.click(); await W(450);
   T('没登录点网球 → 网页端登录弹窗（说明「点网球前…」）', /点网球前/.test(await modal()), await modal());
   T('登录入口记 login_open trigger = sideline', (await ev('login_open')).slice(-1)[0]?.trigger === 'sideline', await ev('login_open'));
-  await login('0412 345 678', 'Tess');
+  await login();
   T('登录后接着把网球点上，还在场边页', await E(id => !!SBV.L.find(x => String(x.id) === id).my, bid) === !on0 && await E(() => UI.tab) === 'side');
   T('sb_ball 网页端也发', (await ev('sb_ball')).length >= 1, await ev('sb_ball'));
 
   // ---- 账号状态 ----
-  await E(() => { setWho('jason'); acctDemo('suspended'); closeModal() }); await W(300);
+  await E(() => { ME.status = 'suspended'; closeModal() }); await W(300);
   const m0 = await E(() => SBV.L.filter(x => x.mine).length);
   await sr('[data-in]').fill('暂停了还能发吗'); await sr('[data-send]').click(); await W(500);
   T('暂停的账号发布 → 拦下（account_blocked action = sb_post），没发出去', (await ev('account_blocked')).some(p => p.action === 'sb_post') && await E(() => SBV.L.filter(x => x.mine).length) === m0, await ev('account_blocked'));
-  await E(() => { closeModal(); acctDemo('active'); USERS.jason.status = 'active'; setWho('jason') }); await sr('[data-in]').fill(''); await W(200);
-
-  // ---- 场边通知：通知弹层、桌面横幅、点开去处 ----
-  await E(() => { for (let i = NOTIFS.length - 1; i >= 0; i--) if (NOTIFS[i].kind.startsWith('sb_')) NOTIFS.splice(i, 1) });
-  await pg.click('#tabs [data-tab="mine"]'); await W(300);
-  await others('reply', 21, '这张光影绝了'); await W(300);
-  const dn = await E(() => { const d = document.querySelector('#dn'); return d.classList.contains('show') ? d.textContent : '' });
-  T('不在场边页收到回复 → 桌面横幅', /回复了你/.test(dn) && /这张光影绝了/.test(dn), dn);
-  T('导航铃铛红点算上场边通知', await E(() => !document.querySelector('#nBadge').hidden && +document.querySelector('#nBadge').textContent >= 1));
-  await E(() => togglePop(true)); await W(200);
-  const nid = await E(() => NOTIFS.find(n => n.kind === 'sb_reply').id);
-  const row = await E(id => { const x = document.querySelector(`#pop [data-wn="${id}"]`); return x ? { txt: x.textContent, av: !!x.querySelector('.av.sbav') } : null }, nid);
-  T('通知弹层里有这条：文字同手机端、场边的字母头像', row && /回复了你/.test(row.txt) && /这张光影绝了/.test(row.txt) && row.av, row);
-  await others('reply', 21, '我也想去拍'); await W(200);
-  T('弹层开着时合并 → 弹层跟着更新（最近一条的内容）', await E(id => (document.querySelector(`#pop [data-wn="${id}"]`) || {}).textContent || '', nid).then(t => /我也想去拍/.test(t)));
-  await E(() => { AN_LOG.length = 0 });
-  await pg.locator(`#pop [data-wn="${nid}"]`).click(); await W(900);
-  const op = await E(() => ({ shown: !document.querySelector('#sbScr').hidden && document.querySelector('#layout').hidden, tab: UI.tab, open: String(SBV.open), cls: document.querySelector('#sbHost').shadowRoot.querySelector('.wb>div').className, pop: document.querySelector('#pop').classList.contains('show') }));
-  T('点开 → 弹层收起，切到场边，打开那条发布', op.shown && op.tab === 'side' && op.open === '21' && /sheeting/.test(op.cls) && !op.pop, op);
-  T('点开记 sb_post_view（via notif）', (await ev('sb_post_view')).some(p => p.via === 'notif' && p.post_id === 21), await ev('sb_post_view'));
-  await sh('[data-shut]'); await W(600);
-  await pg.click('#tabs [data-tab="disc"]'); await W(300);
-  await others('ball', 22, 'Coco'); await W(300);
-  await E(() => document.querySelector('#dn').click()); await W(900);
-  T('点桌面横幅 → 场边那条', await E(() => UI.tab) === 'side' && await E(() => String(SBV.open)) === '22');
-  await sh('[data-shut]'); await W(600);
-  await others('ball', 22, 'Ray'); await W(100);
-  const gone = await E(() => { const n = NOTIFS.find(n => n.kind === 'sb_ball' && n.sb_post_id === 22 && !n.read); const x = SBV.L.find(x => x.id === 22); SBV.L.splice(SBV.L.indexOf(x), 1); return n.id });
-  await E(() => togglePop(true)); await W(200); await pg.locator(`#pop [data-wn="${gone}"]`).click(); await W(300);
-  T('点开已不在的 → 「这条已经不在了」', (await E(() => _tt)).includes('这条已经不在了'), await E(() => _tt));
-  await E(() => togglePop(false));
+  await E(() => { closeModal(); ME.status = 'active' }); await sr('[data-in]').fill(''); await W(200);
 
   // ---- 我发布的场边 ----
   await pg.click('#tabs [data-tab="mine"]'); await W(200);
