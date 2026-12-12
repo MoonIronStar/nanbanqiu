@@ -101,3 +101,10 @@
 - **合并 ≠ 全上线**：改了 `server/notify/**` 看 `deploy-notify` 的步骤是否 skipped（没配 Cloudflare 密钥时只跑「检查密钥」）；跳过了就在 PR 留【待所有者】`node tools/deploy_notify.mjs --expect=<main 上 node tools/worker_version.mjs 的输出>`。
 - **真机记录只写原话**：用户一句「验收通过」可能是对另一线程说的，不扩写成「覆盖了哪几项」。
 - **浅克隆单分支**（`clone --branch X --depth 1`）没有 `origin/main`，land_pr 报「切不到 origin/main」：`git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'` 再 fetch。
+
+## 二十五、替所有者的 PR 做独立复核（12-12，#1317 → #1350，复盘 `docs/历史/复盘/2026-12-12_所有者PR独立复核_复盘.md`）
+- **先读 PR 上所有者会话写的复核要求原话**，再 `bash tools/land_pr.sh <号> --dry` 看缺哪几项；复核结论里写清「合并前还差什么、谁做」（同步 main、合并归分支所属会话，复核会话不推对方分支、不代合）。
+- **实测优先**：在 `git worktree add /tmp/r<号> origin/<分支>` 里改坏输入做变异（该红的红没红、该拦的拦没拦）；读 CI 原始日志找「第一次失败的项（只重跑这些一次）」，偶发也写进结论；`merge --no-commit --no-ff origin/main` 试合后 `--abort`，确认同步无冲突。
+- **发法**：`pr_say.sh <号> "独立复核：通过" <头7位> "看了什么 / 结论 / 风险与建议 / 合并前 / 回退"`，发完 `--dry` 应显示「已有通过 <7位>」。不挡合并的建议当场拆 Issue，别只留在评论里。
+- **沿用会断**：复核后 main 也改了 PR 的文件（常见是 `台账.md`），同步后 `review_carry` 不沿用，要在新头补「独立复核：通过 <新7位>，相对 <旧7位> 只多合并 main」（先核 PR 的代码文件逐字节不变）。代码 PR 别顺手改台账类热文件。
+- **复核线程收不到 PR 事件**（动态只发给一个会话，订阅会失败）：由派活的频道在新头出现时叫醒它补那句。
