@@ -96,14 +96,13 @@ if [ "$LOCAL" = 1 ]; then
   W="repos/$R/actions/workflows/local-tests.yml"
   # 只认从 main（工作流定义不受 PR 改动影响）或 PR 自己的分支触发的运行——和 pr_state.sh ready 同一口径
   pick() { gh api "$W/runs?event=workflow_dispatch&per_page=50" --jq "[.workflow_runs[]|select((.display_title|endswith(\"@$LSHA\")) and (.head_branch==\"main\" or .head_branch==\"${BR:-main}\") and (.conclusion==null or .conclusion==\"success\") $1)][0].id // empty" 2>/dev/null; }
-  ID=$(pick "")
+  ID=$(pick "" | grep -xE '[0-9]+' || true)   # 工作流还没登记时 gh 把 404 正文打到标准输出，只认纯数字
   if [ -n "$ID" ]; then echo "↺ 沿用提交 ${LSHA:0:7} 已有的代跑：https://github.com/$R/actions/runs/$ID"
   else
-    REF=main; gh api "repos/$R/contents/.github/workflows/local-tests.yml?ref=main" --silent 2>/dev/null || REF="$BR"   # main 上还没有这个工作流（它自己的 PR）→ 从 PR 分支触发
-    [ -n "$REF" ] || { echo "❌ main 上没有 local-tests.yml，也不知道从哪个分支触发（给 PR 号）"; exit 2; }
+    REF=main   # 用 main 上的工作流定义（PR 改不了它）；手动工作流没进过 main 时 GitHub 不让触发
     T=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-    gh api -X POST "$W/dispatches" -f ref="$REF" -f "inputs[sha]=$LSHA" ${PRN:+-f "inputs[pr]=$PRN"} >/dev/null || { echo "❌ 触发失败（从 $REF 触发 local-tests.yml）"; exit 2; }
-    for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 5; ID=$(pick "and .created_at >= \"$T\""); [ -n "$ID" ] && break; done
+    gh api -X POST "$W/dispatches" -f ref="$REF" -f "inputs[sha]=$LSHA" ${PRN:+-f "inputs[pr]=$PRN"} >/dev/null || { echo "❌ 触发失败（从 $REF 触发 local-tests.yml；GitHub 只认已进过 main 的手动工作流）"; exit 2; }
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 5; ID=$(pick "and .created_at >= \"$T\"" | grep -xE '[0-9]+' || true); [ -n "$ID" ] && break; done
     [ -n "$ID" ] || { echo "❌ 已触发，但 60 秒内没找到这次运行：到 Actions 页看 local-tests"; exit 2; }
     echo "▶ 已触发本机测试代跑（从 $REF，测 ${LSHA:0:7}）：https://github.com/$R/actions/runs/$ID"
   fi
