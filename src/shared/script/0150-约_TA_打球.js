@@ -236,4 +236,7 @@ const INV_DEMO=()=>{let o=1;while(o<6&&cwOf(dayAt(o)).getDay()!==6)o++;const inv
 // 默认 js 键盘路径收起时，折起的块（0270 的 .kbhide / 表头 / 快捷短语 / 脚注）一帧内全部出现，看着像弹层跳了一下。这里只让它们淡入：只改透明度，不动布局和滚动、不读视口、不加定时器；滚动锚定归键盘层（aria4 的 A4，切默认见 ADR 0026 K6）。
 // 外壳摘 .kb 那一刻、且开着约 TA / 发起球局表单时，给外壳加 .kbback（0270 的淡入只挂在它下面）；淡入结束、用户再点 / 再聚焦、键盘又起来就摘掉，之后重画不会再淡入。
 const NBQ_KBFADE_ON=nbqFF('NBQ_KBFADE_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_kbfade');if(v)return v==='1'}catch(_){}return typeof nbqEnvOf==='function'&&typeof location!=='undefined'&&nbqEnvOf(location.hostname)==='staging'})());
-// （临时去掉实现，跑红用；下一提交恢复）
+(()=>{const d=typeof document!=='undefined'&&document.querySelector('.device');if(!NBQ_KBFADE_ON||!d||typeof MutationObserver==='undefined')return;
+  let kb=d.classList.contains('kb');const off=()=>d.classList.remove('kbback');
+  new MutationObserver(()=>{const k=d.classList.contains('kb');if(k===kb)return;kb=k;if(k)off();else if(d.querySelector('.sheet.show .iv'))d.classList.add('kbback')}).observe(d,{attributes:true,attributeFilter:['class']});
+  for(const t of['animationend','animationcancel','pointerdown','focusin'])document.addEventListener(t,e=>{if(t[0]!=='a'||e.animationName==='ivKbIn')off()},true)})();
