@@ -28,6 +28,8 @@ export function classify({ branches, prs, now }) {
     const r = (kind, why, extra = {}) => ({ ...b, kind, why, pr: (open || last)?.number ?? null, ...extra });
     if (PROTECTED.includes(b.name)) return r('keep', '保护分支');
     if (baseOfOpen.has(b.name)) return r('keep', '是开着的 PR 的目标分支（叠加 PR），删了会关掉上面的 PR');
+    // 12-12（#1240）：叠加 PR 的上层合并时把下层内容一起带进了 main，下层却一直开着、被当成「待真机」挂了两天 → 单列出来，确认后关掉（只提醒，不删）
+    if (open && b.contained) return r('absorbed', `PR #${open.number}${open.draft ? '（草稿）' : ''} 还开着，但内容已全在 main（多半被别的 PR 带进去了）：核对后关掉`);
     if (open) return age(open.updated_at) > STALE_DAYS ? r('stale', `PR #${open.number}${open.draft ? '（草稿）' : ''} ${Math.floor(age(open.updated_at))} 天没动`) : r('keep', `PR #${open.number} 进行中`);
     if (last && last.merged_at && last.head.sha === b.tip) return r('delete', `PR #${last.number} 已合并，分支之后没再动`);
     if (b.contained && (last || age(b.date) > GRACE_DAYS)) return r('delete', last ? `PR #${last.number} 已${last.merged_at ? '合并' : '关闭'}，内容都在 main` : '没有 PR，内容都在 main');
@@ -68,8 +70,8 @@ function main() {
   const archive = opt('--archive').split(',').filter(Boolean);
   if (has('--json')) { console.log(JSON.stringify(rows, null, 1)); return }
   const n = k => rows.filter(r => r.kind === k).length;
-  if (SUM) { console.log(`── 分支：可删 ${n('delete')} · 需决定 ${n('decide')} · 久没动的 PR ${n('stale')}${n('delete') + n('decide') + n('stale') ? '（明细 node tools/branch_prune.mjs；删除归所有者，见 #158）' : ''}`); return }
-  const L = { delete: '可删', decide: '需决定（没进 main 的内容，删前先打标签）', stale: '开着但久没动的 PR', keep: '保留' };
+  if (SUM) { console.log(`── 分支：可删 ${n('delete')} · 需决定 ${n('decide')} · 久没动的 PR ${n('stale')} · 内容已在 main 却开着的 PR ${n('absorbed')}${n('delete') + n('decide') + n('stale') + n('absorbed') ? '（明细 node tools/branch_prune.mjs；删除归所有者，见 #158）' : ''}`); return }
+  const L = { delete: '可删', decide: '需决定（没进 main 的内容，删前先打标签）', stale: '开着但久没动的 PR', absorbed: '开着但内容已全在 main 的 PR（核对后关掉，别再列进待真机 / 待合并）', keep: '保留' };
   for (const k of Object.keys(L)) { const g = rows.filter(r => r.kind === k); if (!g.length) continue;
     console.log(`\n## ${L[k]}：${g.length}`); for (const r of g) console.log(`- ${r.name} · ${r.date.slice(0, 10)} · ${r.why}`) }
   if (!has('--apply') && !archive.length) { console.log('\n（只列清单，没有改动。所有者确认后：--apply 删「可删」；--archive=分支1,分支2 处理「需决定」里点名的）'); return }

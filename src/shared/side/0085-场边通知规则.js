@@ -3,7 +3,7 @@
 const SB_MERGE_MS=10*60e3;
 const sbCut=(t,k=24)=>{const a=[...String(t||'').trim()];return a.length>k?a.slice(0,k).join('')+'…':a.join('')};
 function sbNtfText(n){const a=n.an||'球友',k=n.sb_count||1;
-  if(n.kind==='sb_ball')return [k>1?`${a} 和另外 ${k-1} 人给你点了网球 🎾`:`${a} 给你点了网球 🎾`,n.pb?`「${sbCut(n.pb)}」`:n.ph?'你的照片':''];
+  if(n.kind==='sb_ball')return [k>1?`${a} 和另外 ${k-1} 人给你点了赞`:`${a} 给你点了赞`,n.pb?`「${sbCut(n.pb)}」`:n.ph?'你的照片':''];
   if(n.kind==='sb_reply')return [k>1?`${a} 等 ${k} 人回复了你`:`${a} 回复了你`,sbCut(n.rb,40)];
   return [`${a} 回复了你`,sbCut(n.rb,40)]}
 // 网球：balls = 这条发布现在还点着的 [{n 名字, c 头像色, t 时间}]（不含作者自己），since = 这条没看的提醒从哪一下算起

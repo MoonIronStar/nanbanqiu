@@ -70,5 +70,18 @@ const al=()=>p2.evaluate(()=>{const r=document.querySelector('#sbHost').shadowRo
 const a1=await al();
 T('开关开：「我发布的场边」没内容时说明这里会放什么（有内容时不说）',a1.n?a1.t==='你发的每一条都在这里。':a1.t==='你发过的场边，会收在这里',a1);
 T('开关开：没有页面报错',e2.length===0,e2);await c2.close()}
+// ---- 开关 NBQ_NR_ENV_ON（12-12 真机反馈：Safari 标签里写「打开通知」「开启」，点了却是放到桌面）：浏览器标签里如实说；开关关由上面的断言守（逐字不变）----
+{const c3=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});await c3.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','1');localStorage.setItem('nbq_ff_nr_env','1');localStorage.setItem('nbq_ff_a2hs_policy','0');localStorage.removeItem('nbq_a2hs_ok')}catch(_){}});
+const p3=await c3.newPage();const e3=[];p3.on('pageerror',x=>e3.push(x.message));
+await p3.goto('file:///mnt/user-data/outputs/南伴球_PWA.html');await p3.settle(800);
+await p3.evaluate(()=>{closeSheet();setWho('jason',true);closeSheet();localStorage.removeItem('nbq_me2_nr_x');PUSH.enabled=false;ME.installed=false;setEnv('safari');go('me');renderMe()});await p3.settle(300);
+const nd=await p3.evaluate(()=>{const s=document.querySelector('#meBody .me2-strip .me2-sb');return{on:NBQ_NR_ENV_ON,a:s&&s.dataset.a,t:s&&s.innerText,set:nrSetHTML()}});
+T('NR_ENV 开：浏览器标签、还没放到桌面 → 细条写「放到桌面」，点了直接进放到桌面引导',nd.on===true&&nd.a==='a2hs'&&/放到桌面/.test(nd.t)&&!/打开通知/.test(nd.t),nd);
+T('NR_ENV 开：浏览器标签、还没放到桌面 → 提醒方式按钮写「放到桌面」，不写「开启」',/浏览器里收不到/.test(nd.set)&&/>放到桌面</.test(nd.set)&&!/>开启</.test(nd.set),nd.set);
+const ins=await p3.evaluate(()=>{ME.installed=true;renderMe();return{strip:!!document.querySelector('#meBody .me2-strip'),set:nrSetHTML()}});
+T('NR_ENV 开：浏览器标签、已放到桌面 → 不出细条，提醒方式说「从桌面图标打开」、没有按钮',!ins.strip&&/从桌面图标打开/.test(ins.set)&&!/data-a="enablePush"/.test(ins.set),ins);
+const pwa=await p3.evaluate(()=>{ME.installed=false;setEnv('pwa');renderMe();const s=document.querySelector('#meBody .me2-strip .me2-sb');return{a:s&&s.dataset.a,t:s&&s.innerText,set:nrSetHTML()}});
+T('NR_ENV 开：桌面 App 里照旧（打开通知 / 开启）',pwa.a==='nrSet'&&/打开通知/.test(pwa.t)&&/>开启</.test(pwa.set),pwa);
+T('NR_ENV 开：没有页面报错',e3.length===0,e3);await c3.close()}
 T('没有页面报错',errs.length===0,errs);
 await ctx.close();console.log(bad?'FAIL':'PASS pwa_me');await b.close()})();

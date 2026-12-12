@@ -292,14 +292,29 @@ try {
   await rep(A2, PN3, '作者回 D', D2);
   T('作者自己回复：作者不收，被回复的人收', (await NT2(D2, 'sb_reply_to', PN3)).length === 1 && (await NT2(A2, 'sb_reply', PN3)).every(x => x.actor_id !== A2));
   T('自己看得到自己的通知（带发布 id、人数）', (await call(A2, `select count(*) from notifications where sb_post_id is not null`)).v > 0 && (await call(B2, `select count(*) from notifications where user_id<>$1`, [B2])).v === '0');
+  // 通知列表接口（GET /api/notifications 的 NOTIF_LIST_SQL，12-12 起带场边字段；前台用身份 + 行级权限查）
+  const { NOTIF_LIST_SQL, SB_PROFILES_SQL } = await import(new URL('file://' + path.join(DIR, 'server/api/handler.mjs')).href);
+  const NL = async (u, k, p) => (await call(u, NOTIF_LIST_SQL)).rows.filter(x => x.kind === k && x.sb_post_id === p);
+  let lb = await NL(A2, 'sb_ball', PN);
+  T('通知列表：网球带发布 id、人数、发布正文，没删 = sb_gone false', lb.length === 2 && lb.every(x => x.sb_post_body === '通知用' && x.sb_photos === 0 && x.sb_gone === false && x.sb_reply_id === null && x.sb_count >= 1 && x.actor_id), lb);
+  let lr = await NL(A2, 'sb_reply', PN3);
+  T('通知列表：回复带回复 id（数字）和最近那条回复的正文', lr.length === 2 && lr.every(x => typeof x.sb_reply_id === 'number' && x.sb_gone === false) && lr.some(x => x.sb_reply_body === '回 B'), lr.map(x => [x.sb_reply_id, x.sb_reply_body]));
+  T('通知列表：回复某人 → 被回复的人看到 sb_reply_to 和内容', (await NL(B2, 'sb_reply_to', PN3)).map(x => x.sb_reply_body).join() === '回 B');
+  const mineIds = new Set((await q(`select id::float8 id from notifications where user_id=$1`, [B2])).rows.map(x => x.id));
+  T('通知列表：只有自己的', (await call(B2, NOTIF_LIST_SQL)).rows.every(x => mineIds.has(x.id)) && !('user_id' in (await call(B2, NOTIF_LIST_SQL)).rows[0]));
+  T('通知列表：场边触发的人能取到名片（名字 + 头像色，没有手机号）', (await call(A2, SB_PROFILES_SQL, [[X1]])).rows.length === 1 && !/phone/.test(JSON.stringify((await call(A2, SB_PROFILES_SQL, [[X1]])).rows)));
   // 推送前判断过时
   const nid = (await NT2(D2, 'sb_reply_to', PN3))[0].id;
   T('过时判断：正常 = 空', (await as('nbq_service', null, `select sb_notif_stale($1)`, [nid])).v === null);
   await q(`update sb_replies set deleted_at=now() where id=(select sb_reply_id from notifications where id=$1)`, [nid]);
   T('过时判断：回复删了 = removed', (await as('nbq_service', null, `select sb_notif_stale($1)`, [nid])).v === 'removed');
+  lr = (await call(D2, NOTIF_LIST_SQL)).rows.filter(x => x.id === +nid);
+  T('通知列表：回复删了 → sb_gone、不再带回复正文', lr.length === 1 && lr[0].sb_gone === true && lr[0].sb_reply_body === null, lr);
   const nid2 = (await NT2(A2, 'sb_ball', PN2))[0].id;
   await q(`update sb_posts set status='hidden' where id=$1`, [PN2]);
   T('过时判断：发布被隐藏 = removed', (await as('nbq_service', null, `select sb_notif_stale($1)`, [nid2])).v === 'removed');
+  lb = (await call(A2, NOTIF_LIST_SQL)).rows.filter(x => x.id === +nid2);
+  T('通知列表：发布被隐藏 → sb_gone、不再引用发布正文', lb.length === 1 && lb[0].sb_gone === true && lb[0].sb_post_body === null, lb);
   T('前台调不了过时判断、也不能自己造通知', !(await call(A2, `select sb_notif_stale($1)`, [nid2])).ok && !(await call(A2, `select sb_notify_ball($1,$2,true)`, [PN, B2])).ok);
   await q(`delete from sb_posts where id=$1`, [PN2]);
   T('发布真删了（注销匿名化时）：通知一起删', await n(`select count(*) from notifications where id=$1`, [nid2]) === 0);

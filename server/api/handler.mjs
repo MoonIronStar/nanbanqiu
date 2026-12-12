@@ -143,6 +143,15 @@ export const SB_MINE_SQL = `select ${SB_POST_COLS}, p.status, sb_post_public(p.i
 export const SB_POST_SQL = `select ${SB_POST_COLS}, p.status, sb_post_public(p.id, nbq_uid()) as public from sb_posts p where p.id = $1`;   // 行级权限：看不到 = 没有这一行 = 404
 export const SB_REPLIES_SQL = `select r.id::float8 as id, r.user_id, r.to_user, r.body, r.created_at, coalesce(r.user_id = nbq_uid(), false) as mine, (r.status = 'hidden') as hidden
    from sb_replies r where r.post_id = $1 and r.deleted_at is null and (r.status = 'visible' or r.user_id = nbq_uid()) order by r.created_at, r.id limit 200`;
+// 通知列表（12-12 起带场边三种：sb_ball / sb_reply / sb_reply_to）。场边的正文按「我现在看得到的」取（行级权限 + 没删没隐藏）：
+//   看不到 = 正文为空、sb_gone = true（前台点开时显示「这条已经不在了」，不引用已删 / 被隐藏的内容）；profiles 只给场边通知里触发的人（名字 + 头像色）
+export const NOTIF_LIST_SQL = `select n.id::float8 as id, n.kind, n.game_id, n.invite_id, n.actor_id, n.read_at, n.created_at,
+   n.sb_post_id, n.sb_reply_id::float8 as sb_reply_id, n.sb_count, p.body as sb_post_body, p.photo_count as sb_photos, r.body as sb_reply_body,
+   (n.sb_post_id is not null and (p.id is null or (n.kind <> 'sb_ball' and r.id is null))) as sb_gone
+   from notifications n
+   left join sb_posts p on p.id = n.sb_post_id and p.deleted_at is null and p.status = 'visible'
+   left join sb_replies r on r.id = n.sb_reply_id and r.deleted_at is null and r.status = 'visible'
+   where n.user_id = nbq_uid() order by n.created_at desc limit 100`;
 export const SB_TOPICS_SQL = `select id, title, kind from sb_topics where id = any($1::text[])`;
 export const SB_PROFILES_SQL = `select id, member_no, nickname, last_initial, avatar_kind, avatar_animal, avatar_color, seal_roll, card_theme, level, gone from public_profiles where id = any($1::uuid[])`;
 const SB_CURSOR = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
@@ -385,8 +394,9 @@ const ROUTES = {
     return { prefs, feels, impressions, noshows, appeals } }, { body: false }),
   'GET /api/notifications': async (req, d) => {
     const w = await whoIs(req, d); if (w.err) return send(401, { error: 'login_required' }); if (!w.uid) return send(401, { error: 'login_required' });
-    const rows = await d.db.asUser(w.uid, async q => (await q(`select id::float8 as id, kind, game_id, invite_id, actor_id, read_at, created_at from notifications where user_id = nbq_uid() order by created_at desc limit 100`)).rows);
-    return send(200, { notifications: rows }) },
+    const out = await d.db.asUser(w.uid, async q => { const rows = (await q(NOTIF_LIST_SQL)).rows, sb = [...new Set(rows.filter(r => r.sb_post_id && r.actor_id).map(r => r.actor_id))];
+      return { notifications: rows, profiles: Object.fromEntries((sb.length ? (await q(SB_PROFILES_SQL, [sb])).rows : []).map(x => [x.id, x])) } });
+    return send(200, out) },
   // 推送自检：本人设备订阅状态 + 最近提醒的去向（11-03）。用 POST 是为了把本机的推送地址放进请求体、不进网址；只读
   'POST /api/me/push-diag': (req, d, p) => act(req, d, p, async (q, b) => {
     const ep = typeof b.endpoint === 'string' && b.endpoint.length <= 1000 ? b.endpoint : null;

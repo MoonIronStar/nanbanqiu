@@ -174,7 +174,24 @@ let vpTap=null;
 document.addEventListener('touchstart',e=>{const b=e.touches.length===1&&e.target.closest&&e.target.closest('.vp-row[data-ng],.vp-row[data-iv]');vpTap=b?{b,x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}:null},{passive:true});
 document.addEventListener('touchend',e=>{const k=vpTap;vpTap=null;const c=e.changedTouches[0];if(!k||!c||Math.abs(c.clientX-k.x)>10||Math.abs(c.clientY-k.y)>10||Date.now()-k.t>600||!k.b.isConnected)return;e.preventDefault();k.b.click()},{passive:false});
 // 选球场搜索框（发球局 ngQ / 约 TA ivQ）：键盘弹出后把它顶到可见处。0285-视口 在聚焦后 60ms / 350ms 才把外壳缩到可视区，所以等 450ms 再滚（滚早了会被缩高冲掉）
-document.addEventListener('focusin',e=>{const t=e.target;if(t.id==='ngQ'||t.id==='ivQ')setTimeout(()=>{if(document.activeElement===t)t.scrollIntoView({block:'center'})},450)});
+// #1319：选球场里的所有输入框（搜索框 + 添加新球场三栏 AN / AS / AU）贴着弹层底边时点它，键盘起来、外壳缩高后弹层不滚，框留在键盘下面。
+// 做法同手帐（0507，#1223）：聚焦期间盯弹层和表单的高度（外壳缩高 / .kbhide 折起都会触发），变一次核一次，框出了弹层可见区才挪弹层自己的滚动；只在键盘开着（.device.kb）时动，不读可视视口（视口只归 0285）。
+// 露出的公共能力见台账 R005（NbqKb.reveal），届时这段和 0507 那段一起改成声明。
+// 收起键盘（真机二轮 12-12：点键盘上的 ✓ 后弹层跳回顶部，看不到刚填的框）：失焦那刻记下框离弹层顶多远，之后 1.5 秒里弹层 / 表单每变一次高（摘 .kb、表头和底部重新出现）就把框放回原处。
+// Safari 没有 overflow-anchor，没人补偿；配套 0270 让含选球场的 .kbhide 在失焦到摘 .kb 之间不折起（否则那一刻内容变短，滚动位置先被夹回顶部）。
+let vpRO=null,vpFn=null,vpT=0;const vpStop=()=>{clearTimeout(vpT);if(vpRO)vpRO.disconnect();vpRO=vpFn=null};
+const vpShow=el=>{const sh=el.closest('.sheet');if(!sh||document.activeElement!==el||!el.closest('.device.kb'))return;
+  const v=sh.getBoundingClientRect(),a=el.getBoundingClientRect();
+  if(a.top<v.top+8)sh.scrollTop+=a.top-v.top-8;else if(a.bottom>v.bottom-8)sh.scrollTop+=Math.min(a.bottom-v.bottom+8,a.top-v.top-8)};
+document.addEventListener('focusin',e=>{const t=e.target;vpStop();if(t.id==='ngQ'||t.id==='ivQ')setTimeout(()=>{if(document.activeElement===t)t.scrollIntoView({block:'center'})},450);
+  if(typeof ResizeObserver==='undefined'||t.tagName!=='INPUT'||!t.closest('.vp'))return;vpFn=()=>vpShow(t);vpRO=new ResizeObserver(()=>vpFn&&vpFn());vpRO.observe(t.closest('.sheet')||t);const f=t.closest('.iv');if(f)vpRO.observe(f)});
+document.addEventListener('focusout',e=>{const t=e.target,sh=vpRO&&t.closest&&t.closest('.sheet');if(!sh||!t.getClientRects().length){vpStop();return}
+  const off=t.getBoundingClientRect().top-sh.getBoundingClientRect().top;
+  // 点选搜索结果（真机三轮 12-12：选中后看不到选中的球场）：失焦后表单重画、框没了，改把刚选中的芯片（[data-reveal]，0180 渲染、4 秒内有效）滚进弹层可见处；js 模式 0285 的 A4 不加载，没人做这件事
+  const rv=()=>{const r=sh.querySelector('[data-reveal]');if(!r||Date.now()-(+r.dataset.reveal||0)>4000||!r.getClientRects().length)return false;const v=sh.getBoundingClientRect(),b=r.getBoundingClientRect();
+    if(b.top<v.top+12)sh.scrollTop+=b.top-v.top-12;else if(b.bottom>v.bottom-12)sh.scrollTop+=b.bottom-v.bottom+12;return true};
+  vpFn=()=>{if(rv())return;const a=document.activeElement;if(a&&a!==document.body&&a!==t||!t.isConnected||!t.getClientRects().length)return;const dy=t.getBoundingClientRect().top-sh.getBoundingClientRect().top-off;if(Math.abs(dy)>=1)sh.scrollTop+=dy};
+  clearTimeout(vpT);vpT=setTimeout(()=>{if(vpFn)vpFn();vpStop()},1500)});
 document.addEventListener('focusin',e=>{if(e.target.id==='ngNote'&&NG&&NG.o!=null&&!NG.compact){NG.compact=true;const r=e.target.closest('.iv');if(r)r.classList.add('compact')}});   // 同约 TA 表单：点了输入框就一直精简
 nbqText.onDoc('#ngQ',v=>{if(!NG)return;NG.q=v;const r=document.getElementById('ngRes');if(r)r.innerHTML=ngVenueList()},{clean:v=>v,dedupe:false});   // 输入法统一层（0156）：拼音没确认不搜，确认后搜一次
 

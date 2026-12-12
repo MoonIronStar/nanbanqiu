@@ -25,6 +25,7 @@
 .iv-kbsum{display:none;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;font-weight:600;color:#4A544C;background:#F1F5F1;border-radius:10px;padding:8px 12px;margin-top:4px}
 .iv-kbsum button{border:0;background:none;color:#176B4D;font:inherit;font-size:12.5px;font-weight:700;padding:2px 0 2px 8px;cursor:pointer;flex:none}
 .device.kb .iv .kbhide:not(:focus-within),.device.kb .iv .iv-h,.device.kb .iv .iv-qp,.device.kb .iv .iv-foot{display:none}
+.device.kb .iv:not(.compact) .kbhide:has(> .vp){display:block}   /* #1319：选球场开着时这块不折。框失焦到键盘收起（摘 .kb）之间约 0.5 秒，折起会让内容变短、滚动位置被夹回顶部，展开后停在表头（真机 12-12）。单独一条：不支持 :has 的老系统只丢这一条 */
 .device.kb{--shgap:10px}   /* 打字时顶部不用留「点一下收起」的空，把高度让给表单 */
 .device.kb .iv .iv-kbsum,.device .iv.compact .iv-kbsum{display:flex}
 .device .iv.compact .kbhide{display:none}   /* 精简视图：点过「说一句」之后一直是这个样子，键盘收起也不展开 */

@@ -486,8 +486,8 @@ function App(el,init){
     if(x&&!was){tapBall(id);track('sb_ball',{post_id:x.id,on:true,via:'double'})}else setTimeout(()=>bump(id),A.L1)};
   const dbl=(host,id,e)=>bigBall(host,e,id);
   const flyArrow=b=>b.querySelector('svg').animate([{transform:'none'},{transform:'translateY(-22px)',opacity:0,offset:.45},{transform:'translateY(20px)',opacity:0,offset:.46},{transform:'none',opacity:1}],{duration:560,easing:'ease-in-out'});
-  const openSheet=(id,via)=>{S.open=id;drawSheet();requestAnimationFrame(state);const x=find(id);if(x&&S.real)loadPost(x);
-    if(x)track('sb_post_view',{post_id:x.id,own:!!x.mine,via:via||(S.album?'album':S.court?'court':S.wall||(S.f&&S.f.k==='topic')?'topic':'feed')})};
+  const openSheet=(id,via)=>{S.open=id;drawSheet();requestAnimationFrame(state);const x=find(id),ld=x&&S.real?loadPost(x):null;
+    if(x)track('sb_post_view',{post_id:x.id,own:!!x.mine,via:via||(S.album?'album':S.court?'court':S.wall||(S.f&&S.f.k==='topic')?'topic':'feed')});return ld};   // 返回真实模式读详情的那一下（点开通知要等回复读进来再定位）
   const shut=()=>{S.open=null;el.classList.remove('acting');state()};
   // 左上「场边」：任何一层一点就回主页（收掉所有盖着的层、清筛选）；发布页有没发出的内容先确认（#460 第 1 步）
   const goHome=()=>{const C=S.cmp;if(C&&((C.text||'').trim()||C.pics.length||(C.ups&&C.ups.length))&&!window.confirm('发布页还有没发出的内容，回主页会丢掉。要回去吗？'))return false;
@@ -809,9 +809,11 @@ function App(el,init){
         replies:x.r.map(r=>{const u=RU(r,x);return {id:r.id,t:r.t,me:!!r.me,to:r.to||null,n:u.n,c:u.c}})}},
     home:goHome,me:ME_U.n,real:()=>!!S.real,ensure:id=>ensurePost(id),
     // 从通知打开：盖在上面的先收起，打开那条；回复类滚到那条回复并闪一下
-    open:(id,rid)=>{const x=find(id);if(gone(x))return false;S.view=null;S.court=null;S.wall=null;S.album=false;S.share=null;el.classList.remove('acting');openSheet(x.id,'notif');
-      const i=rid==null?-1:x.r.findIndex(r=>r.id===rid);setTimeout(()=>{const c=$('.sh-sc'),row=i>=0?$('.sheet .rs').children[i]:null;if(!c)return;
-        if(row){c.scrollTo({top:Math.max(0,row.offsetTop-c.clientHeight/3),behavior:'smooth'});row.animate([{background:'rgba(198,234,61,.35)'},{background:'transparent'}],{duration:1600,easing:'ease-out'})}},380);return true},
+    open:(id,rid)=>{const x=find(id);if(gone(x))return false;S.view=null;S.court=null;S.wall=null;S.album=false;S.share=null;el.classList.remove('acting');const ld=openSheet(x.id,'notif');
+      // 定位那条回复：等弹层出来（380ms）且真实模式的详情读完（回复才在 x.r 里）再按 id 找；期间换了别的帖子 / 关了就不动（12-12：原来先算下标，真实模式下回复还没读进来，永远找不到）
+      Promise.all([ld,new Promise(r=>setTimeout(r,380))]).then(()=>{const y=find(id),c=$('.sh-sc');if(!y||!c||String(S.open)!==String(y.id))return;
+        const i=rid==null?-1:y.r.findIndex(r=>r.id===rid),row=i>=0?$('.sheet .rs').children[i]:null;
+        if(row){c.scrollTo({top:Math.max(0,row.offsetTop-c.clientHeight/3),behavior:'smooth'});row.animate([{background:'rgba(198,234,61,.35)'},{background:'transparent'}],{duration:1600,easing:'ease-out'})}});return true},
     others:{ball:(id,n,on)=>otherBall(id,n,on),reply:(id,text,f)=>addReply(id,text,f||{})},
     album:()=>{S.open=null;S.court=null;S.wall=null;S.album=true;drawAlbum();state();if(S.real)loadMine();track('sb_album_open',{})},badge:n=>{const b=$('[data-bn]');if(b){b.hidden=!n;b.textContent=n||''}},setHome:h=>{S.homes=h?h.split(','):[];S.home=S.homes[0]||null;S.filt=null;drawHome();S.open=null;if(S.court)drawCourt();state()}};
   el.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;const h=e.target.closest&&e.target.closest('h3[data-gohome]');if(h&&(e.key==='Enter'||e.key===' ')){e.preventDefault();goHome()}});

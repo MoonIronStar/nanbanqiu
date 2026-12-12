@@ -12,7 +12,16 @@ function a2pLocal(){let r=null;try{r=JSON.parse(localStorage.getItem('nbq_a2hs_v
   r={};const ok=+a2hsGet('nbq_a2hs_ok')||0,at=+a2hsGet('nbq_a2hs_at')||0;
   if(ok>0){r.claimed_at=ok;r.claim_ttl_days=NBQ_A2HS_CLAIM_DAYS}if(at>0)r.last_passive_at=at;return r}
 const a2pState=()=>nbqA2hsMerge(a2pLocal(),typeof ME!=='undefined'&&ME?ME.a2hs:null,Date.now());
-function a2pDecide(entry){return nbqA2hsDecide({entry,env:ENV,kind:a2hsKind(),standalone:ENV==='pwa',hasInstallEvent:!!A2HS_EV,st:a2pState(),now:Date.now(),sessionShown:A2P.session})}
+// N2（提示系统梳理 §12，症状 A「图标里还提示放到桌面」的 H1 / H2）：「已装」多路信号合一，A2HS 的判断只问 nbqIsInstalled。
+//   ENV（detectEnv）只认 display-mode: standalone / navigator.standalone；这里另认 fullscreen / minimal-ui / window-controls-overlay、
+//   清单 start_url 带的 ?source=pwa、本机「这个容器里见过图标窗口」标记 nbq_seen_app、服务器 ME.installed。只用来不再提示「放到桌面」，不改 ENV（推送能力仍按 ENV）。
+//   开关 NBQ_INSTALLED_ON：测试库预览站默认开、正式站默认关；本机 nbq_ff_installed=1 / 0 强制开 / 关；关 = 与原来一字不差（只认 ENV==='pwa'）
+const NBQ_INSTALLED_ON=nbqFF('NBQ_INSTALLED_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_installed');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
+function nbqIsInstalled(){const pwa=typeof ENV!=='undefined'&&ENV==='pwa';if(!NBQ_INSTALLED_ON)return pwa;
+  let app=pwa;try{app=app||['standalone','fullscreen','minimal-ui','window-controls-overlay'].some(m=>matchMedia('(display-mode: '+m+')').matches)||navigator.standalone===true||/[?&]source=pwa(&|$)/.test(location.search)}catch(_){}
+  try{if(app)localStorage.setItem('nbq_seen_app','1');else if(localStorage.getItem('nbq_seen_app')==='1')app=true}catch(_){}
+  return app||(typeof ME!=='undefined'&&!!ME&&ME.installed===true)}
+function a2pDecide(entry){return nbqA2hsDecide({entry,env:ENV,kind:a2hsKind(),standalone:ENV==='pwa'||nbqIsInstalled(),hasInstallEvent:!!A2HS_EV,st:a2pState(),now:Date.now(),sessionShown:A2P.session})}
 function a2pEvent(ev){const now=Date.now(),st=nbqA2hsApply(a2pState(),ev,now);
   try{localStorage.setItem('nbq_a2hs_v2',JSON.stringify(st))}catch(_){}
   if(ev!=='shown')A2P.grant={};
@@ -27,7 +36,7 @@ function a2pAllow(entry){if(A2P.grant[entry])return A2P.grant[entry];
   const d=a2pDecide(entry);if(d.show){A2P.grant[entry]=d;A2P.session=true;a2pEvent('shown');if(d.screen==='ask')try{track('a2hs_ask',{entry})}catch(_){}}else a2pSuppressed(entry,d.reason);return d}
 // 入口统一问法：开关关 = 照旧显示；开 = 问决策函数（被动入口各调一次，显式入口 settings 用 a2pDecide）
 const a2pGate=entry=>!a2pOn()||a2pAllow(entry).show;
-const a2pAdded=()=>{const r=a2pDecide('card').reason;return r==='confirmed'||r==='claimed'};
+const a2pAdded=()=>{if(ENV!=='pwa'&&nbqIsInstalled())return true;const r=a2pDecide('card').reason;return r==='confirmed'||r==='claimed'};   // N2：浏览器标签里但另有已装信号 = 已添加（文案改成「从桌面图标打开」）
 // 用户点了「以后再说」「先在浏览器里用」：记一次 dismiss（开关关时什么都不记）
 const a2pLater=()=>{if(a2pOn())a2pEvent('dismiss')};
 // 微信里页面顶部的横条是静态 HTML（样式 .env-wechat .wxtip）：它是常驻入口 wxbar，只看「已确认 / 已自述」，不记 shown、不占预算（否则启动就把「申请已发送」的名额用掉）。

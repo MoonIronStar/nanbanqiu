@@ -9,13 +9,13 @@ const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
-  const mk = async (flag, build) => {   // 构建号由部署时写进页面（<meta name="nbq-build">），这里手工写一个
+  const mk = async (flag, build, ls, url) => {   // 构建号由部署时写进页面（<meta name="nbq-build">），这里手工写一个；ls = 额外本机键（N2 开关等），url = 打开的地址
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });   // 演示数据只在非 iPhone UA 下加载（和 a2hs_entries 一样）
-    await ctx.addInitScript(f => { window.AN_LOG = []; try { localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_a2hs_policy', f ? '1' : '0') } catch (_) { } }, flag);
+    await ctx.addInitScript(([f, ls]) => { window.AN_LOG = []; try { localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_a2hs_policy', f ? '1' : '0'); for (const k in ls) localStorage.setItem(k, ls[k]) } catch (_) { } }, [flag, ls || {}]);
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html'), 'utf8').replace('</head>', `<meta name="nbq-build" content="${build || 'b1'}"></head>`) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
-    await pg.goto('https://nanbanqiu.test/'); await pg.settle(600);
+    await pg.goto(url || 'https://nanbanqiu.test/'); await pg.settle(600);
     return { ctx, pg, errs } };
   const prep = () => { setWho(Object.keys(USERS)[0], true); setEnv('safari'); a2hsKind = () => 'ios_safari'; PUSH.enabled = false };   // 演示数据要非 iPhone UA，所以把「是什么浏览器」直接定成 iPhone Safari
   const v2 = () => { try { return JSON.parse(localStorage.getItem('nbq_a2hs_v2') || 'null') } catch (_) { return 'bad' } };
@@ -161,6 +161,26 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   await s.ctx.close(); s = await mk(false);
   o = await s.pg.evaluate(async ([prep]) => { eval('(' + prep + ')')(); pushNudgeHTML('game'); pushCardHTML(); a2pLater(); return AN.pre.concat(window.AN_LOG).filter(e => /^a2hs_(suppressed|ask)$/.test(e.ev)).length }, [prep.toString()]);
   T('⑪ 开关关：不记 a2hs_suppressed / a2hs_ask', o === 0, o);
+  await s.ctx.close();
+
+  // ⑫ N2（提示系统梳理 §12）：「已装」多路信号合一（开关 NBQ_INSTALLED_ON）。ENV 还是 safari（如 minimal-ui / 从图标被放进浏览器容器），但另有已装信号 → 不再提示「放到桌面」
+  const n2 = () => { const r = {}; r.on = NBQ_INSTALLED_ON; r.inst = nbqIsInstalled(); r.added = a2hsAdded(); r.card = pushCardHTML().replace(/<[^>]+>/g, ' '); r.reason = a2pDecide('card').reason; r.env = ENV; return r };
+  for (const [name, ls, url, want] of [
+    ['start_url 带 ?source=pwa', { nbq_ff_installed: '1' }, 'https://nanbanqiu.test/?source=pwa', true],
+    ['本机见过图标窗口（nbq_seen_app）', { nbq_ff_installed: '1', nbq_seen_app: '1' }, null, true],
+    ['没有任何已装信号', { nbq_ff_installed: '1' }, null, false],
+    ['开关关：有 ?source=pwa 也和原来一样', { nbq_ff_installed: '0' }, 'https://nanbanqiu.test/?source=pwa', false]]) {
+    s = await mk(true, null, ls, url);
+    o = await s.pg.evaluate(([prep, n2]) => { eval('(' + prep + ')')(); localStorage.removeItem('nbq_a2hs_v2'); ME.a2hs = null; ME.installed = false; A2P.grant = {}; A2P.session = false; return eval('(' + n2 + ')')() }, [prep.toString(), n2.toString()]);
+    if (want) T(`⑫ N2 开 · ${name}：算已装，通知页不出「放到桌面」卡片，ENV 不变`, o.on && o.inst && o.added && !/放到桌面|主屏幕/.test(o.card) && o.reason === 'in_app' && o.env === 'safari', o);
+    else T(`⑫ N2 · ${name}：不算已装，通知页照常出「放到桌面」卡片`, !o.inst && !o.added && /放到桌面|主屏幕/.test(o.card), o);
+    T(`⑫ N2 · ${name}：没有脚本错误`, !s.errs.length, s.errs);
+    await s.ctx.close() }
+  s = await mk(true, null, { nbq_ff_installed: '1' });
+  o = await s.pg.evaluate(([prep]) => { eval('(' + prep + ')')(); localStorage.removeItem('nbq_a2hs_v2'); localStorage.removeItem('nbq_seen_app'); ME.a2hs = null; ME.installed = true; return { inst: nbqIsInstalled(), added: a2hsAdded() } }, [prep.toString()]);
+  T('⑫ N2 开 · 服务器说从图标打开过（ME.installed）：算已装', o.inst && o.added, o);
+  o = await s.pg.evaluate(([prep]) => { eval('(' + prep + ')')(); setEnv('pwa'); localStorage.removeItem('nbq_seen_app'); return { inst: nbqIsInstalled(), seen: localStorage.getItem('nbq_seen_app') } }, [prep.toString()]);
+  T('⑫ N2 开 · 图标里（ENV=pwa）恒为已装，并记下「这个容器见过图标窗口」（之后 ENV 被判成 safari 也认，H2）', o.inst === true && o.seen === '1', o);
   await s.ctx.close();
 
   console.log(`a2hs_policy: ${pass} 通过, ${fail} 失败`); await b.close(); process.exit(fail ? 1 : 0)

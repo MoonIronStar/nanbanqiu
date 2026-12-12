@@ -103,6 +103,7 @@ for (const kind of ['sb_ball', 'sb_reply', 'sb_reply_to']) for (const k of [unde
   if (f[0] !== s.title || f[1] !== s.body) tbad.push({ kind, k, an, b, ph, 前台: f,推送: [s.title, s.body] });
 }
 T(`通知文字和推送（rules.mjs）逐字一致：${n} 种组合（3 种 × 人数 × 名字 × 内容长短 / 表情 / 空 × 有没有照片）`, tbad.length === 0, tbad.slice(0, 3));
+T('网球通知文案叫「点了赞」（12-12 所有者定，不写「点了网球」）：前台和推送都是', [N.sbNtfText({ kind: 'sb_ball', sb_count: 1, an: 'Coco' })[0], pushText({ kind: 'sb_ball', sb_count: 1 }, { actorName: 'Coco', sb: {} }).title].every(t => t === 'Coco 给你点了赞') && [N.sbNtfText({ kind: 'sb_ball', sb_count: 5, an: 'Coco' })[0], pushText({ kind: 'sb_ball', sb_count: 5 }, { actorName: 'Coco', sb: {} }).title].every(t => t === 'Coco 和另外 4 人给你点了赞'), [N.sbNtfText({ kind: 'sb_ball', sb_count: 5, an: 'Coco' })[0], pushText({ kind: 'sb_ball', sb_count: 1 }, { actorName: 'Coco', sb: {} }).title]);
 T('截断：24 / 40 个字符加 …，表情算 1 个', N.sbCut('🎾'.repeat(30)) === '🎾'.repeat(24) + '…' && N.sbCut('一'.repeat(41), 40).length === 41 && N.sbCut('一'.repeat(40), 40) === '一'.repeat(40));
 
 console.log(`\nside_rules: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -12,11 +12,14 @@ SB_NK.forEach(k=>NR_LOW.add(k));
 // 回复提醒的时间 = 那条回复的时间（数据库里两者同一个事务）：不然差一毫秒，合并时第一个回复的人就不算了
 function sbPost(id){return SBV&&SBV.api.get(id)}
 // 过时：发布不在了（真实模式：没读进来的不一定没了，点开时再读那一条）（删除 / 隐藏）、回复不在了、屏蔽了对方
-function sbGone(n){const p=sbPost(n.sb_post_id);if(!p)return SBV&&SBV.api.real()?null:'发布已不在';if(n.kind!=='sb_ball'&&!p.reply(n.sb_reply_id))return '回复已不在';
+// 真实模式（12-12）：通知来自服务器列表，「不在了」以服务器判的 sb_gone 为准（本机没读进来的发布 / 回复不等于不在了）
+function sbGone(n){if(SBV&&SBV.api.real()){if(n.sb_gone)return '发布已不在';if(SBV.bl&&SBV.bl.has(n.an))return '有屏蔽关系';return null}
+  const p=sbPost(n.sb_post_id);if(!p)return '发布已不在';if(n.kind!=='sb_ball'&&!p.reply(n.sb_reply_id))return '回复已不在';
   if(SBV.bl&&SBV.bl.has(n.an))return '有屏蔽关系';return null}
 // 列表、横幅都要重画：合并只改数字和名字，不再提醒
 function sbRefresh(){nrBadge();sbNtfRedraw()}
-function sbNtf(o){if(!ME||!o||!o.post)return;const uid=ME.id,x=o.post,now=Date.now(),p=sbPost(x.id);if(!p)return;
+// 本机合并只在演示模式：真实模式下通知由服务器生成（同 0495 里 notify 不动作），这里不再自造，免得和服务器那条重复
+function sbNtf(o){if(!ME||!o||!o.post||(SBV&&SBV.api.real()))return;const uid=ME.id,x=o.post,now=Date.now(),p=sbPost(x.id);if(!p)return;
   const base=()=>({id:++NID,user_id:uid,kind:o.kind,game_id:null,from:null,at:now,read:false,sb_post_id:x.id,sb_count:1,an:o.actor.n,ac:o.actor.c,pb:p.body,ph:p.photos});
   if(o.kind==='sb_ball'){
     const cur=NOTIFS.find(n=>n.user_id===uid&&n.kind==='sb_ball'&&n.sb_post_id===x.id&&!n.read);

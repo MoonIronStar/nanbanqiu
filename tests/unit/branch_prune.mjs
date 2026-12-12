@@ -19,9 +19,10 @@ T('PR 关闭未合并、超过 3 天 → 可删且先打标签', closed.kind ===
 // ② 绝不删
 for (const n of PROTECTED) T(`保护分支 ${n} 即使内容在 main 也保留`, kind(br(n, { contained: true })).kind === 'keep');
 T('staging 在保护名单里（测试推送固定地址）', PROTECTED.includes('staging'));
-T('有开着的 PR → 保留', kind(br('a', { contained: true }), [pr(2, 'a', 's-a', { state: 'open', updated_at: ago(1) })]).kind === 'keep');
+T('有开着的 PR → 保留', kind(br('a'), [pr(2, 'a', 's-a', { state: 'open', updated_at: ago(1) })]).kind === 'keep');
+T('开着的 PR 内容已全在 main（被别的 PR 吸收，#1240）→ 单列提醒，不删', kind(br('a', { contained: true }), [pr(2, 'a', 's-a', { state: 'open', draft: true, updated_at: ago(1) })]).kind === 'absorbed');
 T('开着的 PR 超过 7 天没动 → 只提醒，不删', kind(br('a'), [pr(2, 'a', 's-a', { state: 'open', draft: true, updated_at: ago(9) })]).kind === 'stale');
-T('同名分支以前合并过、现在又开了新 PR → 保留', kind(br('a', { contained: true }), [pr(1, 'a', 's-a', { merged_at: ago(9) }), pr(5, 'a', 's-a', { state: 'open', updated_at: ago(1) })]).kind === 'keep');
+T('同名分支以前合并过、现在又开了新 PR → 保留', kind(br('a'), [pr(1, 'a', 's-a', { merged_at: ago(9) }), pr(5, 'a', 's-a', { state: 'open', updated_at: ago(1) })]).kind === 'keep');
 T('是开着的叠加 PR 的目标分支 → 保留', classify({ branches: [br('base', { contained: true })], prs: [pr(3, 'top', 's', { state: 'open', updated_at: ago(1), base: { ref: 'base', repo } })], now })[0].kind === 'keep');
 T('没 PR、3 天内的新分支（可能正在做，哪怕还没提交）→ 保留', kind(br('a', { date: ago(1), contained: true })).kind === 'keep');
 T('PR 合并后又推了没进 main 的提交 → 需决定，不自动删', kind(br('a', { tip: 'new' }), [pr(1, 'a', 's-a', { merged_at: ago(9) })]).kind === 'decide');
