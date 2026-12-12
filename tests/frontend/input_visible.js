@@ -134,6 +134,16 @@ const FLOWS = [
     if (VIS_BASELINE.includes(c.k)) { console.log(`  基线 ${c.k}：${visBad} 个组合看不见`); T(`登记 ${c.k}：仍在可见性基线里就该还有看不见的组合（全好了就从 VIS_BASELINE 删）`, visBad > 0, visBad) }
     if (catOk !== null) T(`登记 ${c.k}：类别 ${c.cat} 属实${CAT_BASELINE.includes(c.k) ? '（基线：仍不属实，属实了就从 CAT_BASELINE 删）' : ''}`, CAT_BASELINE.includes(c.k) ? !catOk : catOk, c);
   }
+  // #1319 真机二轮（12-12）：添加新球场填完点键盘上的 ✓，框失焦、键盘收起后弹层跳回顶部，看不到刚填的框。Safari 没有 overflow-anchor，关掉 Chromium 自带的补偿，像 iOS 一样
+  await p4.addStyleTag({ content: '.sheet{overflow-anchor:none!important}' });
+  for (const c of CASES.filter(c => /^\$\{a\}A[NSU]$/.test(c.k))) for (const [full, vis] of [[699, 369], [844, 460]]) {
+    await kbd(0); if (full !== lastH) { await p4.setViewportSize({ width: 390, height: full }); await p4.evaluate(() => dispatchEvent(new Event('orientationchange'))); await p4.waitForTimeout(450); lastH = full }
+    const o = await open(c, 0, '框贴底'); if (!o.tappable) { T(`#1319 收起键盘：${c.k} ${full} 框贴底点得到`, false, o); continue }
+    await kbd(vis); await p4.waitForTimeout(280); await p4.evaluate(() => document.activeElement.blur()); await p4.waitForTimeout(150); await kbd(0); await p4.waitForTimeout(500);
+    const r = await p4.evaluate(sel => { const el = document.querySelector(sel), sh = el && el.closest('.sheet'); if (!sh) return { gone: true }; const c = el.getBoundingClientRect(), s = sh.getBoundingClientRect(), kb = document.querySelector('.device').classList.contains('kb');
+      return { t: Math.round(c.top), b: Math.round(c.bottom), s: [Math.round(s.top), Math.round(s.bottom)], kb, ok: !kb && c.top >= s.top - 1 && c.bottom <= s.bottom + 1 } }, c.sel);
+    T(`#1319 收起键盘：${c.k} ${full}→${vis} 框贴底填完失焦、键盘收起后，刚填的框还在弹层可见处`, r.ok, r);
+  }
   T('登记生成的可见性检查数量合理（防止检查失效）', gen >= 150, gen);
   await b.close();
   console.log(`input_visible: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
