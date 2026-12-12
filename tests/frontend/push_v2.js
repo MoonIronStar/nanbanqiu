@@ -8,7 +8,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   for (const flag of [true, false]) {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await ctx.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','0')}catch(_){}});   // 本测试查的是旧版「我的」页（新版默认开，见 pwa_me / web_me 的开关开段）
-    await ctx.addInitScript(v => { try { localStorage.setItem('nbq_ff_a2hs2', v); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }, flag ? '1' : '0');   // 2026-11-27 起正式站默认开：「开关关」要显式写 0
+    await ctx.addInitScript(v => { try { localStorage.setItem('nbq_ff_a2hs2', v); localStorage.setItem('nbq_ff_a2hs_policy', '0'); localStorage.setItem('nbq_ff_pn_noretry', '0') } catch (_) { } }, flag ? '1' : '0');   // 2026-11-27 起正式站默认开：「开关关」要显式写 0
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
@@ -84,6 +84,21 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     const rm2 = await pg.evaluate(() => ({ tg: getComputedStyle(document.querySelector('.pd-tg'), '::before').animationName, on: getComputedStyle(document.querySelector('.pd-tg'), '::before').opacity, knob: getComputedStyle(document.querySelector('.pd-tg i')).transform, steps: document.querySelectorAll('.pd2 li .g svg').length }));
     T('减少动态效果：通知预览不动、被拒指引的开关直接画成「已打开」；三步都有图标；预览用真图标', rm.ban === 'none' && rm.hasIcon && /Sam 同意了一起打球，周六 9:00 见/.test(rm.txt) && rm2.tg === 'none' && rm2.on === '1' && rm2.knob !== 'none' && rm2.steps === 3, { rm, rm2 });
     T('通知引导（减少动态效果）没有脚本错误', !errs.length, errs); await ctx.close();
+  }
+  {   // N3：开关 NBQ_PN_NORETRY_ON（预览站默认开、正式站默认关；这里本机强制开）：被别的弹层挡住 = 放弃当次，不挂 15 秒重试，也不算问过；关 = 上面循环已查旧行为
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_me2', '0'); localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_a2hs_policy', '0'); localStorage.setItem('nbq_ff_pn_noretry', '1') } catch (_) { } });
+    const pg = await ctx.newPage();
+    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.test/'); await pg.settle(500); await pg.evaluate(() => { try { LOC.asked = true; openLocSheet = function () { } } catch (_) { } });
+    await pg.evaluate(() => { setWho(Object.keys(USERS)[0], true); setEnv('pwa'); PUSH.enabled = false; Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'default' }) }); await pg.settle(400);   // 要真的走到「被挡住」那一支，不能因为没登录就提前返回
+    await pg.evaluate(() => { localStorage.removeItem('nbq_push_ask'); localStorage.removeItem('nbq_push_asked'); openSheet('<div id="other">别的弹层</div>') }); await pg.settle(400);
+    const nr = await pg.evaluate(() => { const caps = []; const st = window.setTimeout; window.setTimeout = function (f, ms) { caps.push(ms); return st.apply(this, arguments) }; PN_RT = 0; PN_RT_T = null; pnAfterLogin(); pnRetry(); window.setTimeout = st; return { asked: localStorage.getItem('nbq_push_asked'), timer: caps.includes(15000), rt: PN_RT, t: !!PN_RT_T, on: NBQ_PN_NORETRY_ON } });
+    T('N3 开：被别的弹层挡住 = 放弃当次（不挂重试、不算问过）', nr.on === true && nr.asked === null && !nr.timer && !nr.t && nr.rt === 0, nr);
+    await pg.evaluate(() => closeSheet()); await pg.settle(300);
+    T('N3 开：挡住它的弹层关掉后，不会补位弹出推送引导', await pg.evaluate(() => !document.querySelector('#sheet.show [data-a="enablePush"]')));
+    await ctx.close();
   }
   await b.close(); console.log(`push_v2: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1) });
