@@ -19,6 +19,7 @@ try {
   // 假 gh：PR 头 = $SHA，改的文件 = $FILES；状态改动和留言记到日志
   fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
 case "$*" in
+  *"/local-tests.yml/runs"*) printf '%b' "$RUNS";;
   *"/files"*) [ "$FILES" = fail ] && exit 1; printf '%s\\n' $FILES;;
   *"/comments"*) echo "comment $*" >> "$LOG";;
   *"/ccr/"*) echo ready >> "$LOG";;
@@ -30,6 +31,11 @@ esac
   const blocked = r => r.st !== 0 && /nbq:block:ready_untested/.test(r.out) && !/ready/.test(r.log);
   const passed = r => r.st === 0 && /^ready$/m.test(r.log);
   let r = ready(); T('改了代码、没有戳：拦下，给出要跑的命令和跳过办法', blocked(r) && /run_all\.mjs --changed=origin\/main/.test(r.out) && /NBQ_UNTESTED/.test(r.out), r);
+  // 12-12（#1300）：云会话没有浏览器 → PR 头提交上一次绿色的「本机测试云端代跑」也算（假 gh 只回 --jq 过滤后的「触发分支 \t 链接」）；只认 main / PR 自己的分支触发的
+  r = ready({ RUNS: 'other\\thttps://x/runs/2\\n' }); T('代跑从别的分支触发：不认，拦下', blocked(r), r);
+  r = ready({ RUNS: 'feat\\thttps://x/runs/3\\n' }); T('代跑从 PR 自己的分支触发：认，放行并留运行链接', passed(r) && /comment .*【本机测试代跑】.*runs\/3/s.test(r.log), r);
+  r = ready({ RUNS: 'main\\thttps://x/runs/4\\n' }); T('代跑从 main 触发：认', passed(r) && /runs\/4/.test(r.log), r);
+  T('没有代跑记录时的提示里有 ci_wait.sh --local', /ci_wait\.sh --local 9/.test(ready().out));
   fs.writeFileSync(stamp, git(w, 'rev-parse', 'HEAD^{tree}') + '\n');
   r = ready(); T('戳对的是别的内容（改完没重跑）：拦下', blocked(r), r);
   r = ready({ NBQ_UNTESTED: '云会话跑不了浏览器测试' }); T('带原因：放行，并在 PR 上留言记原因', passed(r) && /comment .*云会话跑不了浏览器测试/s.test(r.log), r);

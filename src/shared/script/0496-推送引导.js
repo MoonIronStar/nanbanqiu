@@ -157,14 +157,16 @@ function hoStaleReload(){
   hoReload('');return true}
 // 自己发起的整页刷新要让人几乎看不出来（11-29 用户反馈「登录后乱跳」）：刷新前存好登录快照、记下停在哪个标签页和要补的话；
 //   启动第一步就打开那一页（pwa 0290 调 hoReturnTab，只用一次）；读完数据后 hoBack 只补提示，**绝不换页**——这期间用户可能已经点到别处
-function hoReload(msg){try{sessionStorage.setItem('nbq_ho_back',JSON.stringify({at:Date.now(),tab:typeof UI!=='undefined'&&UI.tab||'',msg}))}catch(_){}
+//   location.reload() 到页面真正卸载还有一小段，启动时的第二次读取可能正好这时回来：它调的 hoBack / hoResume 不能把留给下一页的标记用掉（#1287，以前回到首页）
+let HO_LEAVING=false;
+function hoReload(msg){HO_LEAVING=true;try{sessionStorage.setItem('nbq_ho_back',JSON.stringify({at:Date.now(),tab:typeof UI!=='undefined'&&UI.tab||'',msg}))}catch(_){}
   if(typeof nbqSnapSave==='function')nbqSnapSave();location.reload()}
 function hoMark(){let b=null;try{b=JSON.parse(sessionStorage.getItem('nbq_ho_back')||'null')}catch(_){}
   return b&&Date.now()-b.at<6e4?b:null}   // 刷新后没能进到已登录（新号码 / 出错）残留的标记：过一分钟就作废（#304）
 function hoReturnTab(){const b=hoMark(),t=b&&['disc','mine','side','notif','me'].includes(b.tab)?b.tab:'';
   if(t)try{sessionStorage.setItem('nbq_ho_back',JSON.stringify(Object.assign({},b,{tab:''})))}catch(_){}return t}
-function hoBack(){const b=hoMark();try{sessionStorage.removeItem('nbq_ho_back')}catch(_){}if(b&&b.msg)toast(b.msg)}
-function hoResume(){try{if(sessionStorage.getItem('nbq_a2hs_go')!=='1')return;sessionStorage.removeItem('nbq_a2hs_go')}catch(_){return}if(typeof openA2HS==='function')openA2HS()}
+function hoBack(){if(HO_LEAVING)return;const b=hoMark();try{sessionStorage.removeItem('nbq_ho_back')}catch(_){}if(b&&b.msg)toast(b.msg)}
+function hoResume(){if(HO_LEAVING)return;try{if(sessionStorage.getItem('nbq_a2hs_go')!=='1')return;sessionStorage.removeItem('nbq_a2hs_go')}catch(_){return}if(typeof openA2HS==='function')openA2HS()}
 let PN_AUTH=null;
 {if(typeof AN_BUILD!=='undefined'&&AN_BUILD==='pwa'&&typeof openAuth==='function'){const _oa=openAuth;
   openAuth=function(next,why){
@@ -185,12 +187,14 @@ function pnAskDue(){if(!pnV2()){try{return localStorage.getItem('nbq_push_asked'
   const s=pnAskState();return s.n===0||(s.n<3&&Date.now()-s.at>=3*864e5)}
 function pnAskMark(){const n=pnAskState().n+1;try{localStorage.setItem('nbq_push_asked','1');localStorage.setItem(PN_ASK_KEY,JSON.stringify({n,at:Date.now()}))}catch(_){return false}return true}   // 先算好 n 再写：旧键一写，pnAskState 就会把它当成「已问过 1 次」，第一次问就记成 2
 // N4（提示系统梳理 §12）：一次打开（冷启动）里，自动弹出的系统权限引导（定位 / 推送）最多 1 个；后到的当次放弃，下次启动再判。用户自己点的入口不受限。开关 NBQ_SYS_BUDGET_ON，关 = 与原来一字不差
-const NBQ_SYS_BUDGET_ON=nbqFF('NBQ_SYS_BUDGET_ON',(()=>{try{return localStorage.getItem('nbq_ff_sys_budget')!=='0'}catch(_){return true}})());
+//   测试库预览站默认开、正式站默认关（真机核对 owner-todo prompt-n3n4-device-check 通过后再改默认）；本机 nbq_ff_sys_budget=1 / 0 强制开 / 关
+const NBQ_SYS_BUDGET_ON=nbqFF('NBQ_SYS_BUDGET_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_sys_budget');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
 let NBQ_SYS_ASKED=false;
 function nbqSysTake(){if(!NBQ_SYS_BUDGET_ON)return true;if(NBQ_SYS_ASKED)return false;NBQ_SYS_ASKED=true;return true}
 let PN_RT=0,PN_RT_T=null;   // 被挡住后的重试：最多 6 次、每次隔 15 秒，同一时刻只挂一个定时器
 // N3（提示系统梳理 §12）：被挡住就放弃当次、下次启动再判，不在挡住它的弹层（如定位）一关就补位——否则「定位 → 推送」两个系统权限会连发。开关 NBQ_PN_NORETRY_ON，关 = 与原来一字不差（15 秒重试）
-const NBQ_PN_NORETRY_ON=nbqFF('NBQ_PN_NORETRY_ON',(()=>{try{return localStorage.getItem('nbq_ff_pn_noretry')!=='0'}catch(_){return true}})());
+//   测试库预览站默认开、正式站默认关（真机核对 owner-todo prompt-n3n4-device-check 通过后再改默认）；本机 nbq_ff_pn_noretry=1 / 0 强制开 / 关
+const NBQ_PN_NORETRY_ON=nbqFF('NBQ_PN_NORETRY_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_pn_noretry');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
 function pnRetry(){if(NBQ_PN_NORETRY_ON||PN_RT_T||PN_RT>=6)return;PN_RT++;PN_RT_T=setTimeout(()=>{PN_RT_T=null;pnAfterLogin()},15000)}
 function pnAfterLogin(){if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME||typeof ENV==='undefined'||ENV!=='pwa'||pushState()!=='ask')return;
   if(!pnAskDue())return;
