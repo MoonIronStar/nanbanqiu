@@ -1,5 +1,5 @@
 const {open,ok,lab,W,done}=require('./lib.cjs');
-(async()=>{const {b,pg,errs}=await open('pwa',{real:true});console.log('T4 详情、回复与菜单（真实模式）');const MEN=await pg.evaluate(()=>ME.name);   // 真实模式自己发的署名是账号名（Sam），不是演示的 Nanaawait lab(pg,3);
+(async()=>{const {b,pg,errs}=await open('pwa',{real:true});console.log('T4 详情、回复与菜单（真实模式）');await lab(pg,3);const MEN=await pg.evaluate(()=>ME.name);   // 真实模式自己发的署名是账号名（Sam），不是演示的 Nana
 const E='#d3';
 const ev=(fn,arg)=>pg.evaluate(fn,arg);
 // 打开 / 关闭
