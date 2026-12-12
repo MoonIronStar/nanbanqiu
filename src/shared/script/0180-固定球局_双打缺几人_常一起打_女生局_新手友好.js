@@ -174,7 +174,16 @@ let vpTap=null;
 document.addEventListener('touchstart',e=>{const b=e.touches.length===1&&e.target.closest&&e.target.closest('.vp-row[data-ng],.vp-row[data-iv]');vpTap=b?{b,x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}:null},{passive:true});
 document.addEventListener('touchend',e=>{const k=vpTap;vpTap=null;const c=e.changedTouches[0];if(!k||!c||Math.abs(c.clientX-k.x)>10||Math.abs(c.clientY-k.y)>10||Date.now()-k.t>600||!k.b.isConnected)return;e.preventDefault();k.b.click()},{passive:false});
 // 选球场搜索框（发球局 ngQ / 约 TA ivQ）：键盘弹出后把它顶到可见处。0285-视口 在聚焦后 60ms / 350ms 才把外壳缩到可视区，所以等 450ms 再滚（滚早了会被缩高冲掉）
-document.addEventListener('focusin',e=>{const t=e.target;if(t.id==='ngQ'||t.id==='ivQ')setTimeout(()=>{if(document.activeElement===t)t.scrollIntoView({block:'center'})},450)});
+// #1319：选球场里的所有输入框（搜索框 + 添加新球场三栏 AN / AS / AU）贴着弹层底边时点它，键盘起来、外壳缩高后弹层不滚，框留在键盘下面。
+// 做法同手帐（0507，#1223）：聚焦期间盯弹层和表单的高度（外壳缩高 / .kbhide 折起都会触发），变一次核一次，框出了弹层可见区才挪弹层自己的滚动；只在键盘开着（.device.kb）时动，不读可视视口（视口只归 0285）。
+// 露出的公共能力见台账 R005（NbqKb.reveal），届时这段和 0507 那段一起改成声明。
+let vpRO=null;const vpStop=()=>{if(vpRO)vpRO.disconnect();vpRO=null};
+const vpShow=el=>{const sh=el.closest('.sheet');if(!sh||document.activeElement!==el||!el.closest('.device.kb'))return;
+  const v=sh.getBoundingClientRect(),a=el.getBoundingClientRect();
+  if(a.top<v.top+8)sh.scrollTop+=a.top-v.top-8;else if(a.bottom>v.bottom-8)sh.scrollTop+=Math.min(a.bottom-v.bottom+8,a.top-v.top-8)};
+document.addEventListener('focusin',e=>{const t=e.target;vpStop();if(t.id==='ngQ'||t.id==='ivQ')setTimeout(()=>{if(document.activeElement===t)t.scrollIntoView({block:'center'})},450);
+  if(typeof ResizeObserver==='undefined'||t.tagName!=='INPUT'||!t.closest('.vp'))return;vpRO=new ResizeObserver(()=>vpShow(t));vpRO.observe(t.closest('.sheet')||t);const f=t.closest('.iv');if(f)vpRO.observe(f)});
+document.addEventListener('focusout',vpStop);
 document.addEventListener('focusin',e=>{if(e.target.id==='ngNote'&&NG&&NG.o!=null&&!NG.compact){NG.compact=true;const r=e.target.closest('.iv');if(r)r.classList.add('compact')}});   // 同约 TA 表单：点了输入框就一直精简
 nbqText.onDoc('#ngQ',v=>{if(!NG)return;NG.q=v;const r=document.getElementById('ngRes');if(r)r.innerHTML=ngVenueList()},{clean:v=>v,dedupe:false});   // 输入法统一层（0156）：拼音没确认不搜，确认后搜一次
 

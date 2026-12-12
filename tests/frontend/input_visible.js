@@ -95,7 +95,7 @@ const FLOWS = [
     .map(([k, v]) => ({ k, js: v.open, sel: v.sel || (/^data-/.test(k) ? `[${k}]` : '#' + k), cat: v.键盘 }));
   const CAT_BASELINE = ['applyMsg', 'repNote', 'sbQ', 'clQ', 'snNote', 'emSet', 'utrNum', 'utrLink', 'otp', 'ph', 'szPts', 'data-zci', '${id}'];   // otp / ph 实为 .sheet.top 登录弹层；szPts / data-zci / ${id}（手帐写一条）的弹层没 .kbhide / data-kb-scroller
   // 可见性存量缺陷（只许减）：键在这里 = 已知看不见，另有 Issue；这几条失败只记数、不算红，一条都不再失败了就要从这里删
-  const VIS_BASELINE = ['${a}AN', '${a}AS', '${a}AU', '${a}Q'];   // 发起球局「添加新球场」：框贴弹层底边聚焦，键盘弹出后弹层不露出（默认 js 无露出，同 R005；#1319）
+  const VIS_BASELINE = [];   // #1319（发起球局「添加新球场」${a}AN / AS / AU / Q）已修：0180 聚焦期间盯弹层高度露出，从基线删掉
   const c4 = await b.newContext({ viewport: { width: 390, height: 699 }, hasTouch: true, isMobile: true });
   await c4.addInitScript(() => { localStorage.setItem('nbq_ff_growth', '1'); Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => window.__kbh || innerHeight }) });
   const p4 = await c4.newPage(); p4.on('pageerror', e => errs.push(e.message));
