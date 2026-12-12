@@ -93,7 +93,7 @@ const FLOWS = [
   const SPEC = JSON.parse(fs.readFileSync(process.env.NBQ_INPUTS || path.join(DIR, 'tests/spec/inputs.json'), 'utf8'));
   const CASES = [...Object.entries(SPEC), ...Object.entries(SPEC['无id输入'] || {})].filter(([, v]) => v && typeof v.open === 'string' && !/^免[:：]/.test(v.open))
     .map(([k, v]) => ({ k, js: v.open, sel: v.sel || (/^data-/.test(k) ? `[${k}]` : '#' + k), cat: v.键盘 }));
-  const CAT_BASELINE = ['zzMut', 'szPts', 'data-zci', '${id}'];   // #1320：A 登记不在 .sheet.top 的 8 条改 D，otp / ph 改 A，已删；剩手帐三条保留 B，弹层 / 书写页加 data-kb-scroller 改手帐文件要「已对照」，拆到后续 PR
+  const CAT_BASELINE = ['szPts', 'data-zci', '${id}'];   // #1320：A 登记不在 .sheet.top 的 8 条改 D，otp / ph 改 A，已删；剩手帐三条保留 B，弹层 / 书写页加 data-kb-scroller 改手帐文件要「已对照」，拆到后续 PR
   // 可见性存量缺陷（只许减）：键在这里 = 已知看不见，另有 Issue；这几条失败只记数、不算红，一条都不再失败了就要从这里删
   const VIS_BASELINE = [];   // #1319（发起球局「添加新球场」${a}AN / AS / AU / Q）已修：0180 聚焦期间盯弹层高度露出，从基线删掉
   const c4 = await b.newContext({ viewport: { width: 390, height: 699 }, hasTouch: true, isMobile: true });
@@ -129,7 +129,7 @@ const FLOWS = [
       const o = await open(c, i, from); n = o.n || 0;
       if (!o.cat) { T(`登记 ${c.k}（${full} 从${from}）：open 打开后找得到「${c.sel}」（找不到就是打开方式失效）`, false, o); openBad = true; i = n = 0; break }
       if (catOk === null) catOk = c.cat in o.cat ? o.cat[c.cat] : true;
-      if (!o.tappable || c.k === 'ngNote') continue;
+      if (!o.tappable) continue;
       await kbd(vis); await p4.waitForTimeout(280);
       const r = await seen(c.sel, vis); await p4.evaluate(() => document.execCommand('insertText', false, '第一行\n第二行')); await p4.waitForTimeout(150); const r2 = await seen(c.sel, vis);
       gen++; tested++; const vok = r.ok && r2.ok; if (!vok) visBad++;
