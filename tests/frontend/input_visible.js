@@ -86,6 +86,55 @@ const FLOWS = [
     const r = await p3.evaluate(() => { const q = e => document.querySelector(e).getBoundingClientRect(), sh = document.querySelector('.sheet'); return { dev: Math.round(q('.device').bottom), inp: Math.round(q('.cx-in').bottom), top: Math.round(q('.cx-in').top), hd: Math.round(q('.cx-hd').top), over: sh.scrollHeight - sh.clientHeight, sc: sh.scrollTop } });
     T(`聊天弹层 + 键盘（可视区 ${h}）：不需要滚动（标题和输入栏同时可见），输入栏在外壳内`, r.over <= 1 && r.sc === 0 && r.inp <= r.dev && r.hd > 0, r); await c3.close();
   }
+  // ---- R004（12-11 复盘 §6 第 1、2 项）：用例从 tests/spec/inputs.json 生成，登记即覆盖（open 是打开脚本；「免：理由」只许 D / E 类，input_audit 核）----
+  // {未滚动, 滚到底, 框贴底} × {560, 699, 844}：先滚好，像真人一样点（focus 带 preventScroll，不替 iOS 滚）→ 只缩可视视口，让 0285 自己加 .kb
+  // → INV-1：聚焦框完整在弹层与可视区内、两角最上层都是它；再输入两行仍看得见。点之前就不在屏上的组合跳过（真人点不到）；只读框不弹键盘，不算。
+  // 类别属实：A 在 .sheet.top；B 的弹层有 .kbhide 或 data-kb-scroller；C 在 .nbqflow。CAT_BASELINE 是存量不属实（只许减，属实了就从这里删）。
+  const SPEC = JSON.parse(fs.readFileSync(process.env.NBQ_INPUTS || path.join(DIR, 'tests/spec/inputs.json'), 'utf8'));
+  const CASES = [...Object.entries(SPEC), ...Object.entries(SPEC['无id输入'] || {})].filter(([, v]) => v && typeof v.open === 'string' && !/^免[:：]/.test(v.open))
+    .map(([k, v]) => ({ k, js: v.open, sel: v.sel || (/^data-/.test(k) ? `[${k}]` : '#' + k), cat: v.键盘 }));
+  const CAT_BASELINE = ['applyMsg', 'repNote', 'sbQ', 'clQ', 'snNote', 'emSet', 'utrNum', 'utrLink', 'otp', 'ph', 'szPts', 'data-zci', '${id}'];   // otp / ph 实为 .sheet.top 登录弹层；szPts / data-zci / ${id}（手帐写一条）的弹层没 .kbhide / data-kb-scroller
+  // 可见性存量缺陷（只许减）：键在这里 = 已知看不见，另有 Issue；这几条失败只记数、不算红，一条都不再失败了就要从这里删
+  const VIS_BASELINE = ['${a}AN', '${a}AS', '${a}AU', '${a}Q'];   // 发起球局「添加新球场」：框贴弹层底边聚焦，键盘弹出后弹层不露出（默认 js 无露出，同 R005；#1319）
+  const c4 = await b.newContext({ viewport: { width: 390, height: 699 }, hasTouch: true, isMobile: true });
+  await c4.addInitScript(() => { localStorage.setItem('nbq_ff_growth', '1'); Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => window.__kbh || innerHeight }) });
+  const p4 = await c4.newPage(); p4.on('pageerror', e => errs.push(e.message));
+  await p4.route('https://nanbanqiu.test/**', r => new URL(r.request().url()).pathname === '/' ? r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }) : r.fulfill({ status: 404, body: '' }));
+  await p4.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await p4.route('https://basemaps.cartocdn.com/**', r => r.abort());
+  await p4.goto('https://nanbanqiu.test/'); await p4.waitForTimeout(700);
+  const kbd = h => p4.evaluate(h => { window.__kbh = h; visualViewport.dispatchEvent(new Event('resize')) }, h);   // 0 = 键盘收起
+  const open = (c, i, from) => p4.evaluate(async ([js, sel, i, from]) => {
+    try { document.activeElement.blur() } catch (_) { } try { closeSheet() } catch (_) { } try { NbqFlow.close(true) } catch (_) { } try { szWrClose() } catch (_) { } setWho('jason', true); await new Promise(r => setTimeout(r, 150));
+    try { await (0, eval)('(async()=>{' + js + '\n})()') } catch (e) { return { err: String(e) } } await new Promise(r => setTimeout(r, 450));
+    const L = [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length && !/^(hidden|checkbox|radio|range|file)$/.test(e.type) && !e.readOnly), el = L[i]; if (!el) return { n: L.length, sheet: (document.querySelector("#sheet") || {}).className, h: ((document.querySelector("#sheet h3,#sheet b") || {}).textContent || "").slice(0, 20), all: document.querySelectorAll(sel).length, kb: document.querySelector(".device").className, hid: !!document.querySelector(sel).closest(".kbhide") };
+    let sc = el.parentElement; while (sc && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement; sc = sc || document.scrollingElement;
+    const bot = () => Math.min(sc === document.scrollingElement ? innerHeight : sc.getBoundingClientRect().bottom, innerHeight);
+    if (from === '滚到底') sc.scrollTop = 1e5; else if (from === '框贴底') sc.scrollTop += el.getBoundingClientRect().bottom - bot(); else sc.scrollTop = 0;
+    const c = el.getBoundingClientRect(), tappable = c.top >= 0 && c.bottom <= bot() + 1, sh = el.closest('#sheet');
+    const cat = { A: !!el.closest('.sheet.top'), B: !!(sh && sh.querySelector('.kbhide,[data-kb-scroller]')) || !!el.closest('[data-kb-scroller]'), C: !!el.closest('.nbqflow,#nbqflow') };
+    if (tappable) el.focus({ preventScroll: true }); return { n: L.length, tappable, cat } }, [c.js, c.sel, i, from]);
+  const seen = (sel, vis) => p4.evaluate(([sel, vis]) => { const el = document.activeElement; if (!el || !el.matches(sel)) return { lost: true };
+    const c = el.getBoundingClientRect(), s = (el.closest('.sheet') || document.documentElement).getBoundingClientRect(), on = (x, y) => { const h = document.elementFromPoint(x, y); return !!h && (h === el || el.contains(h) || h.tagName === 'LABEL' && h.contains(el)) };
+    return { t: Math.round(c.top), b: Math.round(c.bottom), s: [Math.round(s.top), Math.round(s.bottom)], vis, kb: document.querySelector('.device').classList.contains('kb'),
+      ok: document.querySelector('.device').classList.contains('kb') && c.top >= Math.max(0, s.top) - 1 && c.bottom <= Math.min(s.bottom, vis) + 1 && on(c.left + 4, c.top + 3) && on(c.left + 4, c.bottom - 3) } }, [sel, vis]);
+  let gen = 0, lastH = 0;
+  for (const c of CASES) {
+    let n = 1, catOk = null, visBad = 0;
+    for (let i = 0; i < n; i++) for (const [full, vis] of [[560, 300], [699, 369], [844, 460]]) for (const from of ['未滚动', '滚到底', '框贴底']) {
+      await kbd(0); if (full !== lastH) { await p4.setViewportSize({ width: 390, height: full }); await p4.evaluate(() => dispatchEvent(new Event('orientationchange'))); await p4.waitForTimeout(450); lastH = full }   // 换机型：844→560 布局矮了 284，0285 会当成键盘（真机不会这样缩）→ 让它像转屏一样重记基准
+      const o = await open(c, i, from); n = o.n || 0;
+      if (!o.cat) { T(`登记 ${c.k}（${full} 从${from}）：open 打开后找得到「${c.sel}」（找不到就是打开方式失效）`, false, o); i = n = 0; break }
+      if (catOk === null) catOk = c.cat in o.cat ? o.cat[c.cat] : true;
+      if (!o.tappable) continue;
+      await kbd(vis); await p4.waitForTimeout(280);
+      const r = await seen(c.sel, vis); await p4.evaluate(() => document.execCommand('insertText', false, '第一行\n第二行')); await p4.waitForTimeout(150); const r2 = await seen(c.sel, vis);
+      gen++; const vok = r.ok && r2.ok; if (!vok) visBad++;
+      if (!VIS_BASELINE.includes(c.k)) T(`登记 ${c.k}#${i} ${full}→${vis} 从${from}：键盘弹出后看得见、输入两行后仍看得见`, vok, [r, r2]);
+    }
+    if (VIS_BASELINE.includes(c.k)) { console.log(`  基线 ${c.k}：${visBad} 个组合看不见`); T(`登记 ${c.k}：仍在可见性基线里就该还有看不见的组合（全好了就从 VIS_BASELINE 删）`, visBad > 0, visBad) }
+    if (catOk !== null) T(`登记 ${c.k}：类别 ${c.cat} 属实${CAT_BASELINE.includes(c.k) ? '（基线：仍不属实，属实了就从 CAT_BASELINE 删）' : ''}`, CAT_BASELINE.includes(c.k) ? !catOk : catOk, c);
+  }
+  T('登记生成的可见性检查数量合理（防止检查失效）', gen >= 150, gen);
   await b.close();
   console.log(`input_visible: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

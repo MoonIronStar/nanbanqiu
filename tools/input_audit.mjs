@@ -13,4 +13,10 @@ const KB=['A','B','C','D','E'];   // NbqKb 接入类别（方案 §5）：新输
 for(const [k,v] of Object.entries(spec))if(!KB.includes(v.键盘)){console.log('缺「键盘」类别(A-E)：#'+k);bad++}
 for(const k of nid)if(!noid[k]){console.log('没有固定 id 的输入未登记（无 id，或 id 是 ${…} 模板）：'+k+'（给它加 id 登记，或写进 inputs.json 的「无id输入」，带 键盘 类别）');bad++}
 for(const [k,v] of Object.entries(noid)){if(!nid.has(k)){console.log('「无id输入」登记了但源码里没有：'+k);bad++}if(!KB.includes(v.键盘)){console.log('「无id输入」缺键盘类别：'+k);bad++}}
+// R004：登记即覆盖——每条要有打开方式 open（input_visible 照它打开并测键盘可见性）。「免：理由」只许 D / E 类；A / B / C 只许「免：不可达…」或「免：见 tests/frontend/某.js」（该文件真提到这个输入）
+// 「真提到」= 整词出现（前后不是字母数字 _ $ -），防 ph / otp 这种短键在别的词里撞上；不能指 input_visible.js 自己（它的基线名单里本来就写着这些键，#1317 复核）
+const mentions=(f,t)=>new RegExp('(^|[^\\w$-])'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\w$-])').test(f);
+for(const [k,v] of [...Object.entries(spec),...Object.entries(noid)]){const o=v.open,ex=typeof o==='string'&&/^免[:：]/.test(o),see0=ex&&(o.match(/见 (tests\/frontend\/[\w.-]+\.js)/)||[])[1],see=see0!=='tests/frontend/input_visible.js'&&see0;
+ if(typeof o!=='string'||!o.trim()){console.log('缺打开方式 open（打开脚本，或「免：理由」）：'+k);bad++}
+ else if(ex&&!['D','E'].includes(v.键盘)&&!/^免[:：]\s*不可达/.test(o)&&!(see&&fs.existsSync(path.join(R,see))&&mentions(fs.readFileSync(path.join(R,see),'utf8'),v.sel||k))){console.log('A / B / C 类不能免测（除非「免：不可达…」或「免：见 tests/frontend/某.js」且该文件提到它）：'+k);bad++}}
 console.log(`input_audit: ${ids.size+nid.size} 个输入框, ${bad} 个问题`);process.exit(bad?1:0);
