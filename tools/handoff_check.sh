@@ -4,7 +4,7 @@
 # 用法：bash tools/handoff_check.sh --draft <Issue号> [主题]  交接五块草稿（只打印，#563）
 #       bash tools/handoff_check.sh --topic <前台|数据库|推送|合并|文档>  主题自检卡（≤12 行，不连 gh，#560）
 #       bash tools/handoff_check.sh（需要 origin/main 有足够历史：git fetch --depth=200 origin main）
-#       bash tools/handoff_check.sh --brief   精简版（约 15 行以内，只留：身份、落后提示、没合并的 PR、在制品、失败 CI、Issue「本周」块）；开场接手默认用它，要全貌再不带参数跑
+#       bash tools/handoff_check.sh --brief   精简版（约 15 行以内，只留：身份、落后提示、没合并的 PR、在制品（含草稿；草稿超 7 天列最老三个）、失败 CI、Issue「本周」块（标题「MM-DD 起」超 7 天提示））；开场接手默认用它，要全貌再不带参数跑
 cd "$(dirname "$0")/.."
 NBQ=$(node tools/lib/repo.mjs)   # 仓库名唯一来源（tools/lib/repo.mjs）
 # #560 E3：--topic <主题> 自检卡（≤12 行，只指路不抄规则；不连 gh，几毫秒）。引用的文件由 tests/unit/quiet_tools.mjs 校验存在
@@ -47,7 +47,7 @@ bh=$(git rev-list --count HEAD..origin/main -- tools .githooks CLAUDE.md docs 2>
 if [ "$BRIEF" = 1 ]; then
   [ "$me" = "?" ] && echo "⚠ gh 读不到（没登录 / 被拦）：下面的「无」都不可信，先修好 gh 再看（不带 --brief 的全量版同样依赖 gh）"
   echo "── 没合并的 PR："; $R api "repos/$REPO/pulls?state=open" --jq '.[]|"  #\(.number)\(if .draft then " [草稿]" else "" end) \(.head.ref)：\(.title)"' 2>/dev/null | head -n 5 | grep . || echo "  无"
-  nd=$($R api "repos/$REPO/pulls?state=open&per_page=100" --jq '[.[]|select(.draft==false and (.user.login|test("dependabot")|not))]|group_by(.user.login)|map("\(.[0].user.login) \(length)")|join("、")' 2>/dev/null); echo "── 在制品（非草稿，每人上限 2）：${nd:-无}"
+  nd=$($R api "repos/$REPO/pulls?state=open&per_page=100" 2>/dev/null | node tools/lib/wip_stale.mjs --wip 2>/dev/null); echo "── 在制品（非草稿每人上限 2；括号里是草稿，也占在制品，W2）：${nd:-无}"
 # 11-19：交接文档可能只在没合并的 PR / 分支里（本地常只克隆了 main），只看 main 会漏；走 REST 列开着的 PR 里新增的 docs/交接_*
 echo "── 没合并的 PR 里的交接文档（只看 main 会漏）："
 for n in $($R api "repos/$REPO/pulls?state=open&per_page=30" --jq '.[].number' 2>/dev/null); do
@@ -56,7 +56,7 @@ done | grep . || echo "  无"
   echo "── 失败 / 被取消的 CI（最近 10 次）："; $R api "repos/$REPO/actions/runs?per_page=10" --jq '.workflow_runs[]|select(.status=="completed" and .conclusion!="success" and .conclusion!="skipped")|"  \(.path|split("/")|last) \(.head_sha[0:7]) \(.conclusion)"' 2>/dev/null | head -n 3 | grep . || echo "  无"
   b65=$($R api "repos/$REPO/issues/65" --jq .body 2>/dev/null)
   d65=$(printf '%s\n' "$b65" | grep -oE '目标上线日 *[:：]? *20[0-9]{2}-[0-9]{2}-[0-9]{2}' | grep -oE '20[0-9]{2}-[0-9]{2}-[0-9]{2}' | head -1); [ -n "$d65" ] && echo "── 上线倒计时：目标 $d65，还有 $(node -e 'const [a, b] = process.argv.slice(1).map(Date.parse); console.log((a - b) / 864e5)' "$d65" "$(TZ=Australia/Melbourne date +%F)") 天（#65 倒计时行；排期两侧同一份）"
-  echo "── 本周（Issue #65 顶部块；走 REST，会话里 GraphQL 被拦）："; printf '%s\n' "$b65" | sed -n '/^## 本周/,/^---/p' | grep -E '^\|' | grep -vE '^\| *(事项|---)' | head -n 5 | perl -Mutf8 -CSD -F'\|' -lane 'for(@F){s/^\s+|\s+$//g} $t=$F[1]; $t=~s/[：（(].*//; $t=substr($t,0,60)."…" if length($t)>60; print "  - $t · $F[2] · $F[-1]"' | grep . || echo "  读不到（gh api repos/$REPO/issues/65）"
+  echo "── 本周（Issue #65 顶部块；走 REST，会话里 GraphQL 被拦）：$(printf '%s\n' "$b65" | node tools/lib/wip_stale.mjs --week 2>/dev/null)"; printf '%s\n' "$b65" | sed -n '/^## 本周/,/^---/p' | grep -E '^\|' | grep -vE '^\| *(事项|---)' | head -n 5 | perl -Mutf8 -CSD -F'\|' -lane 'for(@F){s/^\s+|\s+$//g} $t=$F[1]; $t=~s/[：（(].*//; $t=substr($t,0,60)."…" if length($t)>60; print "  - $t · $F[2] · $F[-1]"' | grep . || echo "  读不到（gh api repos/$REPO/issues/65）"
   # 发布工程 T7：#65「本周」块里固定一行「**本周发布负责人**：负责人 X · 值守 Y · 复核 Z」；缺了 / 还是「待定」就提示
   ro=$(printf '%s\n' "$b65" | sed -n '/^## 本周/,/^---/p' | grep -m1 '本周发布负责人' | cut -c1-120); { [ -z "$ro" ] || printf '%s' "$ro" | grep -q '待定'; } && echo "── ⚠ 本周发布负责人没定：在 #65「本周」块写一行「**本周发布负责人**：负责人 X · 值守 Y · 复核 Z」" || echo "── $ro"
   node tools/weekly_metrics.mjs --drill 2>/dev/null   # 发布工程 T2：演练超期才打一行
@@ -69,7 +69,8 @@ after=$(git log --format='%h %s' "$last"..origin/main -- . ':!marketing' ':!*.md
 echo "── 之后 main 上的代码提交（不含宣传图和文档）："; [ -n "$after" ] && echo "$after" || echo "  无"
 node tools/lib/owner_todo.mjs --brief 2>/dev/null || echo "── 待所有者事项：读不到（gh 未登录 / 被拦）；别从旧交接抄待办，先修好 gh"   # ADR 0019：机器核对，别抄清单
 echo "── 没合并的 PR："; $R api "repos/$REPO/pulls?state=open" --jq '.[]|"  #\(.number)\(if .draft then " [草稿]" else "" end) \(.head.ref)：\(.title)"' 2>/dev/null | grep . || echo "  无"
-nd=$($R api "repos/$REPO/pulls?state=open&per_page=100" --jq '[.[]|select(.draft==false and (.user.login|test("dependabot")|not))]|group_by(.user.login)|map("\(.[0].user.login) \(length)")|join("、")' 2>/dev/null); echo "── 在制品：非草稿 PR（每人上限 2；超了先清评审，不开新的）：${nd:-无}"
+nd=$($R api "repos/$REPO/pulls?state=open&per_page=100" 2>/dev/null | node tools/lib/wip_stale.mjs --wip 2>/dev/null); echo "── 在制品：非草稿 PR（每人上限 2；超了先清评审，不开新的；括号里是草稿，也占在制品）：${nd:-无}"
+w65=$($R api "repos/$REPO/issues/65" --jq .body 2>/dev/null | node tools/lib/wip_stale.mjs --week 2>/dev/null); [ -n "$w65" ] && echo "── $w65"   # W2：本周块过期才出声
 node tools/branch_prune.mjs --summary 2>/dev/null || echo "── 分支：读不到（gh 未登录或 git < 2.38）"
 echo "── 之后合并的 PR："; $R api "repos/$REPO/pulls?state=closed&sort=updated&direction=desc&per_page=10" --jq ".[]|select(.merged_at!=null and .merged_at>\"$when\")|\"  #\(.number) \(.title)（\(.merged_at)）\"" 2>/dev/null | grep . || echo "  无"
 echo "── 还在跑 / 失败 / 被取消的 CI（最近 10 次）："; $R api "repos/$REPO/actions/runs?per_page=10" --jq '.workflow_runs[]|select(.status!="completed" or (.conclusion!="success" and .conclusion!="skipped"))|"  \(.path|split("/")|last) \(.head_sha[0:7]) \(.status) \(.conclusion // "")"' 2>/dev/null | grep . || echo "  无"
