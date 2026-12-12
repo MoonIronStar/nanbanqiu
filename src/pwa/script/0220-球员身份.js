@@ -14,9 +14,9 @@ function me2Card(){const u=ME,s=stats(u.id),utr=typeof NBQ_UTR_ON!=='undefined'&
 // 通知引导 → 名片上方可关闭细条（关后 7 天不再出）；设置里「提醒方式」常驻
 const ME2_NR_KEY='nbq_me2_nr_x',ME2_NR_DAYS=7;
 function me2NrHidden(){try{const t=+localStorage.getItem(ME2_NR_KEY);return !!t&&Date.now()-t<ME2_NR_DAYS*864e5}catch(_){return false}}
-// 开关 NBQ_NR_ENV_ON（0496）：在浏览器标签里按 pushState 说实话——已放到桌面（installed）不出细条；还没放（need_install）写「放到桌面」、点了直接进放到桌面引导。关 = 与原来一字不差
-function me2Strip(){const st=nrEnvSt();if(st==='installed')return'';const nd=st==='need_install';
-  return PUSH.enabled||ENV==='wechat'||me2NrHidden()?'':`<div class="me2-strip"><button class="me2-sb" data-a="${nd?'a2hs':'nrSet'}"><svg><use href="#i-bell"/></svg><span>${nd?'放到桌面，才收得到球友消息':'打开通知，不错过球友消息'}</span></button><button class="me2-x" data-a="me2NrX" aria-label="关闭，7 天后再提醒"><svg><use href="#i-plus"/></svg></button></div>`}
+// 开关 NBQ_NR_ENV_ON（0496）开：显示什么、写什么、点了去哪只照 0494 的表（列 me）；关 = 与原来一字不差
+function me2Strip(){const v=nrView('me');if(v!==undefined)return!v||me2NrHidden()?'':`<div class="me2-strip"><button class="me2-sb" data-a="${v.a}"><svg><use href="#i-bell"/></svg><span>${v.t}</span></button><button class="me2-x" data-a="me2NrX" aria-label="关闭，7 天后再提醒"><svg><use href="#i-plus"/></svg></button></div>`;
+  return PUSH.enabled||ENV==='wechat'||me2NrHidden()?'':`<div class="me2-strip"><button class="me2-sb" data-a="nrSet"><svg><use href="#i-bell"/></svg><span>打开通知，不错过球友消息</span></button><button class="me2-x" data-a="me2NrX" aria-label="关闭，7 天后再提醒"><svg><use href="#i-plus"/></svg></button></div>`}
 function me2HTML(){const m=meRowsModel('pwa',me2Input());
   return `${me2Strip()}${me2Card()}<div class="me2">${m.groups.map(g=>`<div class="me2-g">${g.map(me2RowHTML).join('')}</div>`).join('')}</div>`}
 function renderMe(){
@@ -38,12 +38,12 @@ function renderMe(){
   ${partnersHTML()}
   <div class="sec-t">更多</div><div class="group"><button class="li" data-a="sbAlbum"><span class="ico sb"><svg><use href="#i-side"/></svg></span><span class="v">我发布的场边</span><svg class="ch"><use href="#i-ch"/></svg></button>
     <button class="li" data-a="settings"><span class="ico" style="background:#667085"><svg><use href="#i-gear"/></svg></span><span class="v">设置</span><svg class="ch"><use href="#i-ch"/></svg></button></div>
-  ${PUSH.enabled||ENV==='wechat'?'':`<div class="group" style="margin-top:14px"><button class="li" data-a="nrSet"><span class="ico" style="background:#E5484D"><svg><use href="#i-bell"/></svg></span><span class="v">${a2n('通知未开启','打开通知，不错过球友消息')}</span><svg class="ch"><use href="#i-ch"/></svg></button></div>`}`;
+  ${(v=>v!==undefined?(v?`<div class="group" style="margin-top:14px"><button class="li" data-a="${v.a}"><span class="ico" style="background:#E5484D"><svg><use href="#i-bell"/></svg></span><span class="v">${v.t}</span><svg class="ch"><use href="#i-ch"/></svg></button></div>`:''):PUSH.enabled||ENV==='wechat'?'':`<div class="group" style="margin-top:14px"><button class="li" data-a="nrSet"><span class="ico" style="background:#E5484D"><svg><use href="#i-bell"/></svg></span><span class="v">${a2n('通知未开启','打开通知，不错过球友消息')}</span><svg class="ch"><use href="#i-ch"/></svg></button></div>`)(nrView('me'))}`;
 }
 // 设置子页（#134 P2）：设置收进「我的」页底部的「设置」行（顶部只留一个消息铃铛）
 function settingsHTML(){return `<h3 class="sh-t">设置</h3>
   <div class="group">
-    <button class="li" data-a="nrSet"><span class="ico" style="background:#E5484D"><svg><use href="#i-bell"/></svg></span><span class="v">提醒方式<small>${PUSH.enabled?'已开启':ENV==='wechat'?'微信内不可用':'未开启'}</small></span>${PUSH.enabled?'<span class="pill p-green">已开启</span>':'<svg class="ch"><use href="#i-ch"/></svg>'}</button>
+    ${(v=>`<button class="li" data-a="nrSet"><span class="ico" style="background:#E5484D"><svg><use href="#i-bell"/></svg></span><span class="v">提醒方式<small>${v?v.t:PUSH.enabled?'已开启':ENV==='wechat'?'微信内不可用':'未开启'}</small></span>${(v?v.ok:PUSH.enabled)?'<span class="pill p-green">已开启</span>':'<svg class="ch"><use href="#i-ch"/></svg>'}</button>`)(nrView('set'))}
     ${ENV!=='pwa'?(a2pOn()&&a2pDecide('settings').screen==='installed'?`<div class="li"><span class="ico" style="background:var(--g)"><svg><use href="#i-home"/></svg></span><span class="v">${a2n('添加到主屏幕','放到桌面')}<small>从桌面图标打开，就能收到提醒</small></span><span class="pill p-green">已添加</span></div>`:`<button class="li" data-a="${ENV==='wechat'?'wxguide':'a2hs'}"><span class="ico" style="background:var(--g)"><svg><use href="#i-home"/></svg></span><span class="v">${a2n('添加到主屏幕','放到桌面')}</span><svg class="ch"><use href="#i-ch"/></svg></button>`):''}
     <button class="li" data-em="settings"><span class="ico" style="background:#3B82F6"><svg><use href="#i-mail"/></svg></span><span class="v">邮件提醒<small>${ME.email?esc(ME.email):'默认不发'}</small></span><svg class="ch"><use href="#i-ch"/></svg></button>
     <button class="li" data-sx="gender"><span class="ico" style="background:#C2476B"><svg><use href="#i-user"/></svg></span><span class="v">性别<small>${ME.gender==='f'?'女生':ME.gender==='m'?'男生':'未填写'}</small></span><svg class="ch"><use href="#i-ch"/></svg></button>
