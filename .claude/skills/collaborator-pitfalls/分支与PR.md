@@ -101,3 +101,7 @@
 - **合并 ≠ 全上线**：改了 `server/notify/**` 看 `deploy-notify` 的步骤是否 skipped（没配 Cloudflare 密钥时只跑「检查密钥」）；跳过了就在 PR 留【待所有者】`node tools/deploy_notify.mjs --expect=<main 上 node tools/worker_version.mjs 的输出>`。
 - **真机记录只写原话**：用户一句「验收通过」可能是对另一线程说的，不扩写成「覆盖了哪几项」。
 - **浅克隆单分支**（`clone --branch X --depth 1`）没有 `origin/main`，land_pr 报「切不到 origin/main」：`git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'` 再 fetch。
+## 二十五、一组开关 PR 串着合（12-12，N3 #1313 → N4 #1315 → N2 #1324，复盘 `docs/历史/复盘/2026-12-12_提示与弹层N1-N4推进_复盘.md`）
+- **上游压缩合并后下游并 main**：先 `git diff --stat <上游 PR 头> origin/main -- <冲突文件>` 为空（main 上就是上游头），再对冲突文件 `git checkout --ours`；中央名单（熄灭清单、flags、flag_meta、storage_known）两边各加一项的逐项保留两边，再 build + lint + `release_safety`。改基线：`gh api -X PATCH repos/…/pulls/<号> -f base=main`。
+- **同轮真机、同改中央名单的小开关合成一个 PR**：分开就每层重跑一轮云端代跑（约 37 分钟）；真机过一个合一个，别攒。
+- **真机通过不改正式站默认**：协作者真机待办只写看什么；正式站开不开另登记 who=owner 一条。
