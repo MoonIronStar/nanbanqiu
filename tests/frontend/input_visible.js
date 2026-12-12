@@ -117,20 +117,26 @@ const FLOWS = [
     const c = el.getBoundingClientRect(), s = (el.closest('.sheet') || document.documentElement).getBoundingClientRect(), on = (x, y) => { const h = document.elementFromPoint(x, y); return !!h && (h === el || el.contains(h) || h.tagName === 'LABEL' && h.contains(el)) };
     return { t: Math.round(c.top), b: Math.round(c.bottom), s: [Math.round(s.top), Math.round(s.bottom)], vis, kb: document.querySelector('.device').classList.contains('kb'),
       ok: document.querySelector('.device').classList.contains('kb') && c.top >= Math.max(0, s.top) - 1 && c.bottom <= Math.min(s.bottom, vis) + 1 && on(c.left + 4, c.top + 3) && on(c.left + 4, c.bottom - 3) } }, [sel, vis]);
+  // #1350 第 4 项：两份基线「只许减」由断言管，不只靠注释。修好一条 → 从名单删、把上限一起改小；上限只许改小
+  const CAT_MAX = 3, VIS_MAX = 0;
+  T(`CAT_BASELINE 只许减：不超过 ${CAT_MAX} 条（新的类别不属实要修登记或实现，不往名单加）`, CAT_BASELINE.length <= CAT_MAX, CAT_BASELINE);
+  T(`VIS_BASELINE 只许减：不超过 ${VIS_MAX} 条（新的看不见要修，不往名单加）`, VIS_BASELINE.length <= VIS_MAX, VIS_BASELINE);
   let gen = 0, lastH = 0;
   for (const c of CASES) {
-    let n = 1, catOk = null, visBad = 0;
+    let n = 1, catOk = null, visBad = 0, tested = 0, openBad = false;
     for (let i = 0; i < n; i++) for (const [full, vis] of [[560, 300], [699, 369], [844, 460]]) for (const from of ['未滚动', '滚到底', '框贴底']) {
       await kbd(0); if (full !== lastH) { await p4.setViewportSize({ width: 390, height: full }); await p4.evaluate(() => dispatchEvent(new Event('orientationchange'))); await p4.waitForTimeout(450); lastH = full }   // 换机型：844→560 布局矮了 284，0285 会当成键盘（真机不会这样缩）→ 让它像转屏一样重记基准
       const o = await open(c, i, from); n = o.n || 0;
-      if (!o.cat) { T(`登记 ${c.k}（${full} 从${from}）：open 打开后找得到「${c.sel}」（找不到就是打开方式失效）`, false, o); i = n = 0; break }
+      if (!o.cat) { T(`登记 ${c.k}（${full} 从${from}）：open 打开后找得到「${c.sel}」（找不到就是打开方式失效）`, false, o); openBad = true; i = n = 0; break }
       if (catOk === null) catOk = c.cat in o.cat ? o.cat[c.cat] : true;
       if (!o.tappable) continue;
       await kbd(vis); await p4.waitForTimeout(280);
       const r = await seen(c.sel, vis); await p4.evaluate(() => document.execCommand('insertText', false, '第一行\n第二行')); await p4.waitForTimeout(150); const r2 = await seen(c.sel, vis);
-      gen++; const vok = r.ok && r2.ok; if (!vok) visBad++;
+      gen++; tested++; const vok = r.ok && r2.ok; if (!vok) visBad++;
       if (!VIS_BASELINE.includes(c.k)) T(`登记 ${c.k}#${i} ${full}→${vis} 从${from}：键盘弹出后看得见、输入两行后仍看得见`, vok, [r, r2]);
     }
+    // #1350 第 1 项：9 个组合都点不到 = 这条登记 0 次可见性检查，不能悄悄算过（全局 gen ≥ 150 能吞掉好几条）
+    if (!openBad) T(`登记 ${c.k}：至少测到 1 个组合（都点不到 = 打开方式或布局变了，这条等于没测）`, tested > 0, { k: c.k, sel: c.sel });
     if (VIS_BASELINE.includes(c.k)) { console.log(`  基线 ${c.k}：${visBad} 个组合看不见`); T(`登记 ${c.k}：仍在可见性基线里就该还有看不见的组合（全好了就从 VIS_BASELINE 删）`, visBad > 0, visBad) }
     if (catOk !== null) T(`登记 ${c.k}：类别 ${c.cat} 属实${CAT_BASELINE.includes(c.k) ? '（基线：仍不属实，属实了就从 CAT_BASELINE 删）' : ''}`, CAT_BASELINE.includes(c.k) ? !catOk : catOk, c);
   }
