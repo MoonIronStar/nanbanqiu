@@ -142,6 +142,15 @@ T('推送公钥 base64url → 字节', Array.from(X.nbqKeyBytes('AQID')).join() 
     { id: '6', kind: 'invite', game_id: null, invite_id: null, actor_id: 'u2', read_at: null, created_at: '2026-10-29T00:00:00Z' }];
   const nl2 = X.nbqNtfList(NI, 'me', new Set(), new Set(['i-1']));
   T('通知：邀约类要带 invite_id 且邀约已读入才显示；不带 invIds 一律不显示', nl2.map(n => n.id).join() === '9,8' && nl2[0].invite_id === 'i-1' && X.nbqNtfList(NI, 'me', new Set(['g1'])).length === 0, nl2);
+  // 场边三种（12-12）：服务器合并好的行 → 0090-场边通知 的字段；没有 sb_post_id 的不显示；名片注销 / 缺 → 一位球友
+  const NS = [{ id: '30', kind: 'sb_reply', actor_id: 'u5', read_at: null, created_at: '2026-10-30T03:00:00Z', sb_post_id: 'p1', sb_reply_id: 77, sb_count: 3, sb_post_body: '帖', sb_photos: 0, sb_reply_body: '好', sb_gone: false },
+    { id: '29', kind: 'sb_ball', actor_id: 'u6', read_at: '2026-10-30T04:00:00Z', created_at: '2026-10-30T02:00:00Z', sb_post_id: 'p2', sb_reply_id: null, sb_count: 1, sb_post_body: null, sb_photos: 2, sb_reply_body: null, sb_gone: true },
+    { id: '28', kind: 'sb_reply_to', actor_id: 'u7', read_at: null, created_at: '2026-10-30T01:00:00Z', sb_post_id: null }];
+  const ns = X.nbqNtfList(NS, 'me', new Set(), new Set(), { u5: { id: 'u5', nickname: 'Coco', avatar_color: 'rose', gone: false }, u6: { id: 'u6', nickname: '旧名', gone: true } });
+  T('通知（场边）：带 sb_post_id 的才显示，字段换成前台的（人数、名字、头像色、正文、已不在）', ns.map(n => n.id).join() === '30,29'
+    && ns[0].sb_post_id === 'p1' && ns[0].sb_reply_id === 77 && ns[0].sb_count === 3 && ns[0].an === 'Coco' && /^#/.test(ns[0].ac) && ns[0].rb === '好' && ns[0].pb === '帖' && ns[0].sb_gone === false && ns[0].read === false && ns[0].srv === true
+    && ns[1].an === '一位球友' && ns[1].pb === '' && ns[1].ph === 2 && ns[1].sb_gone === true && ns[1].sb_reply_id === null && ns[1].read === true, ns);
+  T('通知（场边）：不传名片也不出错（一位球友）；不需要先补读球局', X.nbqNtfList(NS, 'me', new Set(), new Set())[0].an === '一位球友' && X.nbqNtfNeedGames(NS, new Set(), new Set()) === false);
   T('通知：邀约不在内存里 → 需要先重读；没有 invite_id 的坏数据不触发重读', X.nbqNtfNeedGames(NI, new Set(), new Set(['i-1'])) === true && X.nbqNtfNeedGames(NI.filter(n => n.id !== '7'), new Set(), new Set(['i-1'])) === false && X.nbqNtfNeedGames(NI, new Set()) === false); }
 
 
