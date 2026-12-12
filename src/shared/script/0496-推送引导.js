@@ -186,14 +186,24 @@ function pnAskState(){let s=null;try{s=JSON.parse(localStorage.getItem(PN_ASK_KE
 function pnAskDue(){if(!pnV2()){try{return localStorage.getItem('nbq_push_asked')!=='1'}catch(_){return false}}
   const s=pnAskState();return s.n===0||(s.n<3&&Date.now()-s.at>=3*864e5)}
 function pnAskMark(){const n=pnAskState().n+1;try{localStorage.setItem('nbq_push_asked','1');localStorage.setItem(PN_ASK_KEY,JSON.stringify({n,at:Date.now()}))}catch(_){return false}return true}   // 先算好 n 再写：旧键一写，pnAskState 就会把它当成「已问过 1 次」，第一次问就记成 2
+// N4（提示系统梳理 §12）：一次打开（冷启动）里，自动弹出的系统权限引导（定位 / 推送）最多 1 个；后到的当次放弃，下次启动再判。用户自己点的入口不受限。开关 NBQ_SYS_BUDGET_ON，关 = 与原来一字不差
+//   测试库预览站默认开、正式站默认关（真机核对 owner-todo prompt-n3n4-device-check 通过后再改默认）；本机 nbq_ff_sys_budget=1 / 0 强制开 / 关
+const NBQ_SYS_BUDGET_ON=nbqFF('NBQ_SYS_BUDGET_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_sys_budget');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
+let NBQ_SYS_ASKED=false;
+function nbqSysTake(){if(!NBQ_SYS_BUDGET_ON)return true;if(NBQ_SYS_ASKED)return false;NBQ_SYS_ASKED=true;return true}
 let PN_RT=0,PN_RT_T=null;   // 被挡住后的重试：最多 6 次、每次隔 15 秒，同一时刻只挂一个定时器
-function pnRetry(){if(PN_RT_T||PN_RT>=6)return;PN_RT++;PN_RT_T=setTimeout(()=>{PN_RT_T=null;pnAfterLogin()},15000)}
+// N3（提示系统梳理 §12）：被挡住就放弃当次、下次启动再判，不在挡住它的弹层（如定位）一关就补位——否则「定位 → 推送」两个系统权限会连发。开关 NBQ_PN_NORETRY_ON，关 = 与原来一字不差（15 秒重试）
+//   测试库预览站默认开、正式站默认关（真机核对 owner-todo prompt-n3n4-device-check 通过后再改默认）；本机 nbq_ff_pn_noretry=1 / 0 强制开 / 关
+const NBQ_PN_NORETRY_ON=nbqFF('NBQ_PN_NORETRY_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_pn_noretry');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
+function pnRetry(){if(NBQ_PN_NORETRY_ON||PN_RT_T||PN_RT>=6)return;PN_RT++;PN_RT_T=setTimeout(()=>{PN_RT_T=null;pnAfterLogin()},15000)}
 function pnAfterLogin(){if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME||typeof ENV==='undefined'||ENV!=='pwa'||pushState()!=='ask')return;
   if(!pnAskDue())return;
   if(pnV2()&&'Notification'in window&&Notification.permission==='granted')return;   // 已经允许过：订阅有没有连上交给启动时的静默补订阅（nbqPushHeal），不再弹询问（订阅状态还没读到时 pushState 会暂时说「还没开」）
   const typing=(()=>{const e=document.activeElement;return!!e&&(/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName)||e.isContentEditable)})();   // 正在打字 / 看聊天：启动后 5 秒的自动询问不能打断（同 hoStaleReload 的判断，#304）
   if(document.querySelector('#sheet.show,.sheet.show')||(typeof UI!=='undefined'&&UI.detail)||(pnV2()&&(typing||document.querySelector('.cxsheet,.cx-web .cx-r')))){if(pnV2())pnRetry();return}   // 正在看别的：不打断（新引导：稍后再来）
+  if(NBQ_SYS_BUDGET_ON&&NBQ_SYS_ASKED)return;   // N4：这次打开已经放过一个系统权限引导（如定位）：放弃当次，不算问过
   if(!pnAskMark())return;
+  nbqSysTake();
   window.PUSH_FROM='login';
   if(pnV2()){openSheet(`<div class="a2v"><h2 class="a2v-t sm">球友回复，马上知道</h2>${pnSampleHTML()}</div>
   <button class="btn btn-p" data-a="enablePush">开启通知</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">以后再说</button>`);return}

@@ -6,7 +6,6 @@ const DIR = process.argv.slice(2).find(a => !a.startsWith('--')) || path.join(pa
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 600))) };
 const ALLOW = [   // 剩下的（12-12）：迁一个删一行
   'tests/e2e/sb_publish.mjs',
-  'tests/frontend/side_notif.js',
   'tests/visual/shots.js',
   'tests/场边/lib.cjs',
 ];
