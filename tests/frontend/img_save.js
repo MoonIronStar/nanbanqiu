@@ -1,5 +1,5 @@
 // 保存图片 imgSave（两端共用）：能系统分享就分享（iOS 存相册）；不能 / 被拒就弹大图长按保存；用户取消不弹；不再用 <a download> 跳走页面。
-//   文案：小红书文案里的链接带 https://（有的 App 才会识别成链接）
+//   文案：小红书复制内容不带球局链接；普通分享文案仍带链接
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
@@ -29,7 +29,9 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     let tp = await tip(false); T(`${f} 电脑（非触屏）：提示「右键…另存为」，不出现「长按」`, /右键/.test(tp) && !/长按/.test(tp), tp);
     tp = await tip(true); T(`${f} 触屏：提示「长按…存储到相册」`, /长按/.test(tp) && !/右键/.test(tp), tp);
     const x = await pg.evaluate(() => xhsText(api.get(GAMES.find(g => g.share_code).id)));
-    T(`${f} 小红书文案：链接带 https://`, /打开 https:\/\/nanbanqiu\.app\/g\/\w+\?s=xhs/.test(x), x);
+    T(`${f} 小红书文案不含球局链接`, !/(https?:\/\/|www\.|nanbanqiu\.app|\/g\/)/i.test(x), x);
+    const otherText = await pg.evaluate(() => shareText(api.get(GAMES.find(g => g.share_code).id)));
+    T(`${f} 非小红书分享文案仍保留球局链接`, /https:\/\/nanbanqiu\.app\/g\/\w+\?s=text/.test(otherText), otherText);
     if (!W) {   // 手机端小红书一键：点一下 = 复制文案 + 系统分享带图；面板里只有这一个按钮
       const y = await pg.evaluate(async () => {
         const cv = document.createElement('canvas'); cv.width = cv.height = 8; window.html2canvas = () => Promise.resolve(cv);
@@ -39,7 +41,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
         const btns = [...document.querySelectorAll('[data-nbqs="go"]')], n = document.querySelectorAll('.xhs-steps').length; btns[0].click(); for (let i = 0; i < 60 && !window.__shared; i++) await new Promise(r => setTimeout(r, 100));   // 等分享被调用（最多 6 秒）
         return { btns: btns.length, steps: n, clip: window.__clip, file: window.__shared && window.__shared.files && window.__shared.files[0].type, text: window.__shared && window.__shared.text } });
       T(`${f} 小红书一键：只有一个按钮，没有三步`, y.btns === 1 && y.steps === 0, y);
-      T(`${f} 小红书一键：文案已复制（带 https:// 链接）、系统分享带图片`, /https:\/\/nanbanqiu\.app\/g\//.test(y.clip || '') && y.file === 'image/png', y);
+      T(`${f} 小红书一键：文案已复制且无球局链接，系统分享带图片`, !/(https?:\/\/|www\.|nanbanqiu\.app|\/g\/)/i.test(y.clip || '') && y.file === 'image/png', y);
     }
     T(`${f} 无脚本错误`, errs.length === 0, errs); await ctx.close();
   }

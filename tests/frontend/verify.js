@@ -158,7 +158,7 @@ async function run(b,plat){const W=plat==='Web',ctx=await ctxFor(b,plat),pg=awai
   const bc=(R[plat].badge_ceremony.core[0]||{props:{}}).props.code;
   await js(()=>{window._qr=[];const o=qrImage;qrImage=t=>{_qr.push(t);return o(t)}});
   await S('badge_share',[['badge_share',{code:bc,to:'xhs',action:'copy'}]],async()=>{await click('[data-bfx="share"]');await wait(1500);await click('[data-nbqs="to"][data-v="xhs"]');await wait(1500);await click('[data-nbqs="sub"][data-k="copy"]')},{only:true,keep:true});
-  {const q=await js(()=>_qr);T(plat+' badge QR /p/ + s=xhs + f=',q.length>=2&&/\/p\/\d{4}\?s=moments&f=\d+$/.test(q[0])&&/\/p\/\d{4}\?s=xhs&f=\d+$/.test(q[q.length-1]),q)}
+  {const q=await js(()=>_qr);T(plat+' badge QR only for moments, none for xhs',q.length===1&&/\/p\/\d{4}\?s=moments&f=\d+$/.test(q[0])&&!/s=xhs/.test(q.join(' ')),q)}
   await noFx();await close();await js(u=>{AN.ctx='list';openCard(u)},bd.u);await wait(400);await ev();
   await S('badge_wall',[['badge_view',{via:'wall'}]],()=>click(`${SH} .bd:not(.lock)[data-bdgd]`),{only:true});
   await noFx();await close();
@@ -181,7 +181,7 @@ async function run(b,plat){const W=plat==='Web',ctx=await ctxFor(b,plat),pg=awai
   await pg.waitForFunction(()=>{const c=NbqShare.current();return c&&['ok','fail','slow'].includes(c.a[c.ch].st)},null,{timeout:12000}).catch(e => { throw new Error('等分享图出结果超时（R003）' + '：' + e.message) });
   await S('card_share_save',[['card_share',{channel:'xhs',action:'save',ok:x=>typeof x==='boolean'}]],()=>click('[data-nbqs="sub"][data-k="save"]'),{wait:1500});
   {const q=await js(()=>{const o=qrSVG,a=[];qrSVG=t=>{a.push(t);return o(t)};shareShot('jason','xhs');shareShot('jason','moments');qrSVG=o;return a});
-   T(plat+' card share QR by channel',/\/p\/0062\?s=xhs&f=0062$/.test(q[0])&&/\/p\/0062\?s=moments&f=0062$/.test(q[q.length-1]),q)}
+   T(plat+' card share QR only for moments, none for xhs',q.length===1&&/\/p\/0062\?s=moments&f=0062$/.test(q[0])&&!/s=xhs/.test(q.join(' ')),q)}
   await close();
   // ===== 14 筛选 · 换天 · 视图 · 选区 =====
   await goTab('disc');await wait(300);
