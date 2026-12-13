@@ -110,8 +110,9 @@ function openApply(id){APPLY_ETA=0;const c=api.get(id),h=c.host,gap=ME.ntrp<c.nt
   ${etaChips(c)}
   ${gap?`<div class="warn">你的水平 ${f1(ME.ntrp)} 与要求 ${lvl(c)} 有差距，可能不会通过。</div>`:''}
   <div style="height:16px"></div><button class="btn btn-p" data-a="doApply" data-g="${id}">发送申请</button>`)}
-function openApplied(id){const c=api.get(id);
-  const card=ENV==='wechat'?(!a2pGate('applied')?'':`<button class="btn btn-p" data-a="wxguide">在浏览器打开，接收通知</button><p class="fine" style="margin:6px 0 4px">微信内无法推送通知</p>`)
+function openApplied(id){const c=api.get(id),v=nrView('applied');   // 开关 NBQ_NR_ENV_ON 开：照 0494 的表（列 applied）；还要放到桌面 / 在微信里时照旧过 a2pGate('applied')
+  const card=v!==undefined?(!v||(v.st==='need_install'||v.st==='wechat')&&!a2pGate('applied')?'':(v.b?`<button class="btn btn-p" data-a="${v.a}">${v.b}</button>`:'')+(v.p?`<p class="fine" style="margin:6px 0 4px">${v.p}</p>`:''))
+    :ENV==='wechat'?(!a2pGate('applied')?'':`<button class="btn btn-p" data-a="wxguide">在浏览器打开，接收通知</button><p class="fine" style="margin:6px 0 4px">微信内无法推送通知</p>`)
     :ENV==='safari'?(a2hsAdded()?`<p class="fine" style="margin:6px 0 4px">从桌面的南伴球图标打开，就能收到回复提醒</p>`:!a2pGate('applied')?'':`<button class="btn btn-p" data-a="a2hs">${a2n('添加到主屏幕，接收通知',iosPushOk()?'放到桌面，回复马上知道':'放到桌面，所有球局一眼看到')}</button>`):PUSH.enabled?'':`<button class="btn btn-p" data-a="enablePush">开启通知</button>`;
   openSheet(`<div class="center"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-check"/></svg></div><div class="sh-t">申请已发送</div><p class="sh-s">${esc(c.host.name)} 确认后${NOTIFY_WHERE()}</p></div>${card}${emAskHTML(false)}<div style="height:8px"></div><button class="btn ${/btn-p/.test(card)?'btn-link w100':'btn-p'}" data-a="close">好的</button>`)}
 function openLeave(id){const c=api.get(id),appr=c.mine==='approved';

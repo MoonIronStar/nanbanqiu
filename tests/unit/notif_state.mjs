@@ -1,0 +1,45 @@
+// 通知状态唯一判断 + 环境×状态表（src/shared/script/0494，纯函数，空沙盒载入）
+//   ① 和 12-12 之前的 pushState 逐组合等价（收口不改行为）  ② 环境矩阵逐行核对状态
+//   ③ 表完整：每个状态 × 每个入口都有定义  ④ 每个环境下各入口说法不自相矛盾（浏览器标签不叫人「开启通知」、开着的不再催、动作同一类）
+import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
+const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 600))); };
+const src = fs.readFileSync(path.join(DIR, 'src/shared/script/0494-通知状态表.js'), 'utf8');
+const ctx = vm.createContext({ Object, JSON }); vm.runInContext(src + '\n;this.X={nbqNotifState,nbqNotifCell,NBQ_NOTIF_UI,NBQ_NOTIF_STATES,NBQ_NOTIF_ENVS};', ctx);
+const { nbqNotifState: S, nbqNotifCell: C, NBQ_NOTIF_UI: UI, NBQ_NOTIF_STATES: STATES, NBQ_NOTIF_ENVS: ENVS } = ctx.X;
+const ENTRIES = ['me', 'set', 'nrmob', 'card', 'applied'];
+
+// ① 旧 pushState（12-12 之前 0496 的原文，按快照改写）：收口后每个组合结果一样
+const old = s => { if (s.env === 'wechat') return 'wechat'; if (s.push) return 'on'; if (s.env === 'safari') return s.added ? 'installed' : 'need_install'; if (!s.api) return 'unsupported'; if (s.perm === 'denied') return 'denied'; return 'ask'; };
+const diff = [];
+for (const env of ['pwa', 'safari', 'wechat', '']) for (const push of [false, true]) for (const added of [false, true]) for (const api of [false, true]) for (const perm of ['default', 'granted', 'denied', 'none']) {
+  const s = { env, push, added, api, perm }; if (S(s) !== old(s)) diff.push(s); }
+T('与原来的 pushState 逐组合等价（4 环境 × 订阅 × 已放桌面 × 有无推送接口 × 4 种权限 = 128 组）', diff.length === 0, diff);
+T('空快照 / 没传：按不支持处理，不报错', S() === 'unsupported' && S({}) === 'unsupported');
+
+// ② 环境矩阵
+const fam = (st, a) => !a ? '' : a === 'enablePush' ? { ask: 'enable', need_install: 'a2hs', denied: 'denied', wechat: 'wx' }[st] || '?' : { a2hs: 'a2hs', nrSet: 'enable', pushDenied: 'denied', wxguide: 'wx' }[a] || '?';   // enablePush 按环境分流（0260）：浏览器标签 → 放到桌面，微信 → 换浏览器
+const ids = ENVS.map(e => e.id);
+T('环境矩阵至少有：Safari 标签、书签图标、桌面 App、微信内置浏览器、安卓标签；id 不重复', ['ios_safari_tab', 'ios_bookmark', 'app_ask', 'app_on', 'app_denied', 'wechat', 'android_chrome_tab'].every(i => ids.includes(i)) && new Set(ids).size === ids.length, ids);
+for (const e of ENVS) {
+  const st = S(e.snap), cells = Object.fromEntries(ENTRIES.map(k => [k, C(st, k, { oldIos: !!e.oldIos })]));
+  T(`${e.name} → ${e.st}`, st === e.st, st);
+  console.log('      ' + ENTRIES.map(k => `${k}: ${cells[k] ? [cells[k].t, cells[k].b, cells[k].p].filter(Boolean).join(' / ') + (cells[k].a ? ` → ${cells[k].a}` : '') : '（不显示）'}`).join(' · '));
+  const acts = ENTRIES.map(k => cells[k] && fam(st, cells[k].a)).filter(Boolean);
+  T(`${e.id}：各入口点了去的是同一件事`, new Set(acts).size <= 1 && !acts.includes('?'), acts);
+  const words = ENTRIES.map(k => cells[k] ? [cells[k].t, cells[k].s, cells[k].b, cells[k].p].join(' ') : '').join(' | ');
+  if (e.snap.env === 'safari') T(`${e.id}：浏览器标签里不叫人「开启 / 打开通知」（开不了）`, !/打开通知|开启提醒|>?开启$|开启通知/.test(words) && !ENTRIES.some(k => cells[k] && cells[k].b === '开启'), words);
+  if (['on', 'installed', 'wechat', 'unsupported'].includes(st)) T(`${e.id}：「我的」页不再催`, cells.me === null);
+  if (st === 'on') T(`${e.id}：已开启 → 没有任何按钮，设置写「已开启」`, ENTRIES.every(k => !cells[k] || !cells[k].a) && cells.set.ok && cells.set.t === '已开启', cells);
+  if (e.oldIos) T(`${e.id}：iOS 16.4 以下不承诺「马上知道」`, !/马上知道/.test(words), words);
+}
+
+// ③ 表完整、不认识的值关闭失败
+const holes = STATES.flatMap(st => ENTRIES.filter(k => !UI[st] || !(k in UI[st])).map(k => st + '.' + k));
+T('每个状态 × 每个入口都有定义（null = 明确不显示）', holes.length === 0 && Object.keys(UI).sort().join() === [...STATES].sort().join(), holes);
+T('设置「提醒方式」行和浮层手机行在所有状态下都有说法', STATES.every(st => UI[st].set && UI[st].set.t && UI[st].nrmob && UI[st].nrmob.t));
+T('有按钮就有去处，有去处就有字', STATES.every(st => ENTRIES.every(k => { const c = UI[st][k]; return !c || (!!c.b === !!c.a || k === 'me') && (!c.a || c.t || c.b); })));
+T('不认识的状态 / 入口 → null', C('x', 'me') === null && C('ask', 'x') === null && C(undefined, undefined) === null);
+const a = C('need_install', 'card'); a.t = 'x';
+T('查表返回副本：改了不污染表；带上 st；old 字段不外泄', UI.need_install.card.t !== 'x' && a.st === 'need_install' && !('old' in a));
+console.log(`notif_state: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

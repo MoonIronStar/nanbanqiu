@@ -84,6 +84,7 @@ add('static', 'static/input_audit', ['node', path.join(DIR, 'tools/input_audit.m
 add('static', 'static/action_audit', ['node', path.join(DIR, 'tools/action_audit.mjs')], { pass: [/action_audit: \d+ 个动作, 0 个未归类, 0 个写法不对/], timeout: 60 });
 add('static', 'static/class_css', ['node', path.join(HERE, 'static/class_css.mjs'), DIR], { pass: [/class_css: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/share_sheet_guard', ['node', path.join(HERE, 'static/share_sheet_guard.mjs'), DIR], { pass: [/share_sheet_guard: \d+ passed, 0 failed/], timeout: 60 });
+add('static', 'static/notif_state_guard', ['node', path.join(HERE, 'static/notif_state_guard.mjs'), DIR], { pass: [/notif_state_guard: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/migration_audit', ['node', path.join(DIR, 'tools/migration_audit.mjs')], { pass: [/migration_audit: \d+ 个迁移（旧迁移基线 \d+ 个，检查 \d+ 个）, 0 个问题/], timeout: 60 });
 add('static', 'static/doc_budget', ['node', path.join(DIR, 'tools/doc_budget.mjs')], { pass: [/doc_budget: \d+ 份文档, 0 份超预算, 0 份缺失/], timeout: 60 });
 // 两个前台 HTML = src/ 拼出来的（R0）
