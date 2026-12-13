@@ -9801,3 +9801,7 @@ begin
   return jsonb_build_object('first', true, 'added', n);
 end $$;
 insert into schema_migrations(version) values ('20261211_growth_open_v3') on conflict do nothing;
+
+-- ================= 新增球场 Keysborough Tennis Club（迁移 20261213_venue_keysborough）=================
+-- 只加数据：新库的球场和区来自 server/seed/venues_seed.sql（已含 v297），这里只记迁移版本
+insert into schema_migrations(version) values ('20261213_venue_keysborough') on conflict do nothing;
