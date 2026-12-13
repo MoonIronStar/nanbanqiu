@@ -1,5 +1,5 @@
 const {open,ok,lab,W,done}=require('./lib.cjs');
-(async()=>{const {b,pg,errs}=await open();console.log('T2 网球点赞');await lab(pg,3);
+(async()=>{const {b,pg,errs}=await open('pwa',{real:true});console.log('T2 网球点赞（真实模式）');await lab(pg,3);
 // 单击：点赞 / 取消
 const r=await pg.evaluate(async()=>{const el=document.querySelector('#d3');const btn=el.querySelector('.ln:not(.pc) [data-ball]');const id=btn.dataset.ball;const cnt=()=>btn.querySelector('.odo').textContent.trim();const x0=btn.querySelector('.bw').getBoundingClientRect().x;
  const c0=cnt();btn.click();await new Promise(r=>setTimeout(r,2400));const c1=cnt(),on1=btn.classList.contains('on'),x1=btn.querySelector('.bw').getBoundingClientRect().x;btn.click();await new Promise(r=>setTimeout(r,800));const c2=cnt(),on2=btn.classList.contains('on'),x2=btn.querySelector('.bw').getBoundingClientRect().x;return {id,c0,c1,c2,on1,on2,dx:[x1-x0,x2-x0]}});
@@ -7,8 +7,8 @@ ok(r.on1&&!r.on2,'点一下变实心，再点回到空心');ok((+r.c1||0)===(+r.
 // 99+
 const r99=await pg.evaluate(()=>[...document.querySelectorAll('#d3 [data-ball] .odo')].map(e=>e.textContent.trim()).filter(t=>t.length>3));ok(r99.length===0,'数字最多三个字符（99+）',r99.join(','));
 // 同一篇在列表、详情里同步
-const sync=await pg.evaluate(async id=>{const el=document.querySelector('#d3');const btn=el.querySelector(`.ln [data-ball="${id}"]`);btn.click();await new Promise(r=>setTimeout(r,300));el.querySelector(`.ln[data-ln="${id}"]`).click();await new Promise(r=>setTimeout(r,700));const big=el.querySelector(`.sheet [data-ball="${id}"]`);const s1=big&&big.classList.contains('on');big.click();await new Promise(r=>setTimeout(r,900));const s2=btn.classList.contains('on');el.querySelector('[data-shut]').click();await new Promise(r=>setTimeout(r,700));return {s1,s2}},r.id);
-ok(sync.s1&&!sync.s2,'列表点赞后详情同步；详情里取消，列表也同步');
+const sync=await pg.evaluate(async id=>{const el=document.querySelector('#d3');const btn=el.querySelector(`.ln [data-ball="${id}"]`);btn.click();await new Promise(r=>setTimeout(r,300));el.querySelector(`.ln[data-ln="${id}"]`).click();await new Promise(r=>setTimeout(r,700));const big=el.querySelector(`.sheet [data-ball="${id}"]`);const s1=big&&big.classList.contains('on');big.click();await new Promise(r=>setTimeout(r,900));const s2=el.querySelector(`.ln [data-ball="${id}"]`).classList.contains('on');   /* 真实模式打开详情会读接口、重画这一行：重新取按钮，别拿已经换掉的旧节点 */el.querySelector('[data-shut]').click();await new Promise(r=>setTimeout(r,700));return {s1,s2}},r.id);
+ok(sync.s1&&!sync.s2,'列表点赞后详情同步；详情里取消，列表也同步',JSON.stringify(sync));
 // 快速连点 7 次：最终状态一致，没有残留
 const spam=await pg.evaluate(async()=>{const el=document.querySelector('#d3');const btn=el.querySelectorAll('.ln:not(.pc) [data-ball]')[1];const c0=+btn.querySelector('.odo').textContent||0;for(let i=0;i<7;i++){btn.click();await new Promise(r=>setTimeout(r,60))}await new Promise(r=>setTimeout(r,3000));const c=+btn.querySelector('.odo').textContent||0;return {c0,c,on:btn.classList.contains('on'),rings:el.querySelectorAll('.ring,.bsh').length,roll:el.querySelectorAll('.odo .roll').length,svgT:btn.querySelector('svg').getAnimations().length}});
 ok(spam.on&&spam.c===spam.c0+1,'快速连点 7 次：最后是已赞，数字只 +1',`${spam.c0}→${spam.c}`);ok(spam.rings===0&&spam.roll===0&&spam.svgT===0,'连点后没有残留的涟漪/影子/滚动数字',JSON.stringify(spam));
