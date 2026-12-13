@@ -1,19 +1,45 @@
-// 场边照片上传的 JPEG 校验（#393 P1，server/api/photo_jpeg.mjs）：魔数 / 结尾 / 拼接 / EXIF·XMP·IPTC / 宽高与像素 / 大小。
-//   不解码像素，只造「结构正确」的最小 JPEG；每条「拒绝」用例都对应一类真实攻击或误传（PNG、改了后缀的文本、JPEG 后面拼数据、两张图拼在一起、带 GPS 的 EXIF）。
+// 场边照片上传的 JPEG 校验（#393 P1，server/api/photo_jpeg.mjs）：结构 / 完整像素解码 / EXIF·XMP·IPTC / 宽高与像素 / 大小。
+//   用可解码的 JPEG 与保留首尾标记但损坏扫描数据的 JPEG；每条「拒绝」用例对应一类误传或截断。
 import path from 'path'; import { fileURLToPath } from 'url';
+import jpegJs from 'jpeg-js';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 const { checkJpeg, PHOTO_MAX_PIXELS, PHOTO_VARIANTS } = await import(path.join(DIR, 'server/api/photo_jpeg.mjs'));
 const { seg, asc, jpeg } = await import(path.join(HERE, '..', 'lib', 'jpeg_sample.mjs'));
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 300) : '')) };
 
 const ok = (u, v = 'f') => checkJpeg(u, v), code = (u, v = 'f') => ok(u, v).code;
+const scanDataAt = u => {
+  for (let i = 2; i + 4 < u.length;) {
+    if (u[i] !== 0xFF) return -1;
+    const marker = u[i + 1], length = (u[i + 2] << 8) | u[i + 3];
+    if (marker === 0xDA) return i + 2 + length;
+    i += 2 + length;
+  }
+  return -1;
+};
+const encoded = new Uint8Array(jpegJs.encode({ width: 16, height: 16, data: new Uint8Array(16 * 16 * 4).fill(255) }, 75).data);
+const scanStart = scanDataAt(encoded);
+const brokenScan = Uint8Array.from([...encoded.subarray(0, scanStart), 0xFF, 0xD9]);
+T('可解码 JPEG 放行', ok(encoded).ok);
+T('SOI/SOF/SOS/EOI 完整但熵编码扫描为空 → photo_bad_format', code(brokenScan) === 'photo_bad_format', code(brokenScan));
+const noise = new Uint8Array(128 * 128 * 4); let seed = 0x12345678;
+for (let i = 0; i < noise.length; i += 4) {
+  seed = (seed * 1664525 + 1013904223) >>> 0; noise[i] = seed >>> 24;
+  seed = (seed * 1664525 + 1013904223) >>> 0; noise[i + 1] = seed >>> 24;
+  seed = (seed * 1664525 + 1013904223) >>> 0; noise[i + 2] = seed >>> 24; noise[i + 3] = 255;
+}
+const stuffed = new Uint8Array(jpegJs.encode({ width: 128, height: 128, data: noise }, 85).data);
+T('含真实 FF00 转义字节的扫描数据完整解码', stuffed.some((x, i) => x === 0xFF && stuffed[i + 1] === 0) && ok(stuffed).ok);
+const noisyScanStart = scanDataAt(stuffed), cutAt = noisyScanStart + Math.floor((stuffed.length - noisyScanStart - 2) / 2);
+const partialScan = Uint8Array.from([...stuffed.subarray(0, cutAt), 0xFF, 0xD9]);
+T('在扫描中段补齐 EOI（只含部分像素行）→ photo_bad_format', code(partialScan) === 'photo_bad_format', code(partialScan));
 
 // ---- 正常的 ----
 let r = ok(jpeg());
 T('干净的 JPEG（480×320）→ ok，宽高读对', r.ok && r.w === 480 && r.h === 320, r);
-T('熵编码数据里的 FF00 转义和重启标记 FFD0 不当成结构', ok(jpeg({ scan: [0x11, 0xFF, 0x00, 0x22, 0xFF, 0xD0, 0x33, 0xFF, 0xFF, 0xFF, 0xD1, 0x44] })).ok);
-T('渐进式 JPEG（多个 SOS，中间夹 DHT）→ ok', ok(jpeg({ scan: [0x11, ...seg(0xC4, [0x10, ...Array(16).fill(0), 0]), ...seg(0xDA, [1, 1, 0, 1, 5, 0]), 0x22] })).ok);
-T('三个变体的长边上限正好放行：1600 / 960 / 48', ok(jpeg({ w: 1600, h: 900 }), 'f').ok && ok(jpeg({ w: 960, h: 720 }), 't').ok && ok(jpeg({ w: 36, h: 48 }), 'b').ok);
+T('结构完整的多 SOS JPEG 若扫描数据不完整仍拒绝', code(jpeg({ scan: [0x11, ...seg(0xC4, [0x10, ...Array(16).fill(0), 0]), ...seg(0xDA, [1, 1, 0, 1, 5, 0]), 0x22] })) === 'photo_bad_format');
+const largest = ok(jpeg({ w: 1600, h: 1600 }), 'f');
+T('最大原图 1600×1600 与其余变体边长上限均放行', largest.ok && largest.w === 1600 && largest.h === 1600 && ok(jpeg({ w: 960, h: 720 }), 't').ok && ok(jpeg({ w: 36, h: 48 }), 'b').ok);
 T('带 ICC 配置文件（APP2）和注释（COM）的放行（客户端重绘不会有，但它们不含位置）', ok(jpeg({ extra: [...seg(0xE2, [...asc('ICC_PROFILE\0'), 1, 1, 9, 9]), ...seg(0xFE, asc('hello'))] })).ok);
 T('APP13 但不是 Photoshop 资源块 → 放行', ok(jpeg({ extra: seg(0xED, asc('NotPhotoshop')) })).ok);
 
@@ -47,8 +73,10 @@ T('长边超限：原图 1601 / 缩略 961 / 极小图 49 → photo_too_big', co
 T('像素炸弹（65535×65535）→ photo_too_big', code(jpeg({ w: 65535, h: 65535 })) === 'photo_too_big');
 T(`像素上限 ${PHOTO_MAX_PIXELS} 不依赖边长上限：2001×2000 在原图变体本来就超边长`, code(jpeg({ w: 2001, h: 2000 })) === 'photo_too_big');
 T('字节超限：原图 > 1.5 MB / 缩略 > 250 KB / 极小图 > 4 KB → photo_too_big（先于解析）', code(jpeg({ scan: new Array(PHOTO_VARIANTS.f.bytes).fill(1) }), 'f') === 'photo_too_big' && code(jpeg({ w: 960, h: 720, scan: new Array(PHOTO_VARIANTS.t.bytes).fill(1) }), 't') === 'photo_too_big' && code(jpeg({ w: 48, h: 36, scan: new Array(PHOTO_VARIANTS.b.bytes).fill(1) }), 'b') === 'photo_too_big');
-T('恰好在字节上限内的放行', ok(jpeg({ w: 48, h: 36, scan: new Array(PHOTO_VARIANTS.b.bytes - 200).fill(1) }), 'b').ok);
+const tiny = jpeg({ w: 48, h: 36 }), padding = PHOTO_VARIANTS.b.bytes - tiny.length - 4;
+const exactLimit = jpeg({ w: 48, h: 36, extra: seg(0xE2, new Array(padding).fill(0)) });
+T('恰好在字节上限内的完整 JPEG 放行', exactLimit.length === PHOTO_VARIANTS.b.bytes && ok(exactLimit, 'b').ok, [exactLimit.length, PHOTO_VARIANTS.b.bytes]);
 T('不是 JPEG 的超大文件先报 photo_too_big（不读内容）', code(new Uint8Array(PHOTO_VARIANTS.b.bytes + 1).fill(0x41), 'b') === 'photo_too_big');
-T('耗时：1.5 MB 数据里没有标记，也在毫秒级（线性扫描，不会被卡住）', (() => { const big = jpeg({ scan: new Array(1_400_000).fill(0x55) }), t0 = Date.now(), x = ok(big); return x.ok && Date.now() - t0 < 500 })());
+T('1.4 MB 扫描数据解码校验耗时小于 500ms', (() => { const big = jpeg({ scan: new Array(1_400_000).fill(0x55) }), t0 = Date.now(); ok(big); return Date.now() - t0 < 500 })());
 
 console.log(`photo_jpeg: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

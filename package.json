@@ -2,5 +2,5 @@
   "name": "nanbanqiu",
   "private": true,
   "description": "南伴球。页面由 src/ 拼出（node tools/build.mjs），接口层在 server/api，部署在 Cloudflare Workers（wrangler.jsonc）。",
-  "dependencies": { "pg": "8.23.1" }
+  "dependencies": { "jpeg-js": "0.4.4", "pg": "8.23.1" }
 }
