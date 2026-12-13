@@ -86,4 +86,4 @@ function nbqShot(el,scale){window.SC_ERR='';if(!el||!window.html2canvas){SC_ERR=
     return Promise.resolve().then(()=>html2canvas(el,{backgroundColor:null,scale:k,onclone:clean?nbqShotClean:undefined})).then(cv=>new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('画布转图片失败')),'image/png')))
       .catch(e=>{SC_ERR=String(e&&e.message||e).slice(0,40);if(n<plan.length-1)return go(n+1);throw e})};
   return go(0).catch(()=>null)}
-function nbqShotAtLeast1080(el){const w=Math.round(el&&el.getBoundingClientRect().width)||360;return nbqShot(el,Math.max(1,Math.ceil(1080/w)))}
+function nbqShotAtLeast1080(el){const w=el&&el.getBoundingClientRect().width||360;return nbqShot(el,Math.max(1,Math.ceil(1080/w)))}

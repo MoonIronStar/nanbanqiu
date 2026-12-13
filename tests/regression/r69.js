@@ -10,6 +10,7 @@ const T=(n,ok,x='')=>console.log((ok?'PASS ':'FAIL ')+n,x);
  r=await w.evaluate(()=>({card:!!document.querySelector('.rc .rc-bdg'),txt:(document.querySelector('.rc .rc-bdg')||{}).textContent,rec:BDG[ME.id].ten,noFx:!document.getElementById('bdgFx')}));
  T(f+' recap shows new badge, no popup over card',r.card&&r.noFx&&r.rec&&r.rec.at&&!r.rec.seen,JSON.stringify(r));
  await w.screenshot({path:`r69_${f}_1.png`});
+ await w.evaluate(()=>{if(typeof rcStep2==='function')rcStep2=()=>false});   // 本测试只测徽章弹层，跳过无关的手帐第二步
  await w.click('.rc [data-rc="done"]');await w.waitForTimeout(1300);
  r=await w.evaluate(()=>({fx:!!document.querySelector('#bdgFx.new'),n:(document.querySelector('.bfx-n')||{}).textContent,m:(document.querySelector('.bfx-m')||{}).textContent,nx:(document.querySelector('.bfx-nx')||{}).textContent,seen:BDG[ME.id].ten.seen}));
  T(f+' after 好了: ceremony auto, once',r.fx&&r.n==='十场'&&r.seen&&/获得/.test(r.m)&&/半百/.test(r.nx),JSON.stringify(r));
