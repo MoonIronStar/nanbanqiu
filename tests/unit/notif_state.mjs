@@ -18,11 +18,11 @@ T('与原来的 pushState 逐组合等价（4 环境 × 订阅 × 已放桌面 �
 T('空快照 / 没传：按不支持处理，不报错', S() === 'unsupported' && S({}) === 'unsupported');
 
 // ② 环境矩阵
-const fam = (st, a) => !a ? '' : a === 'enablePush' ? { ask: 'enable', need_install: 'a2hs', denied: 'denied', wechat: 'wx' }[st] || '?' : { a2hs: 'a2hs', nrSet: 'enable', pushDenied: 'denied', wxguide: 'wx' }[a] || '?';   // enablePush 按环境分流（0260）：浏览器标签 → 放到桌面，微信 → 换浏览器
+const fam = (st, a) => !a ? '' : a === 'enablePush' ? { ask: 'enable', need_install: 'a2hs', denied: 'denied', wechat: 'wx' }[st] || '?' : { a2hs: 'a2hs', nrSet: 'enable', pushDenied: 'denied', wxguide: 'wx', a2hsBm: 'bm' }[a] || '?';   // enablePush 按环境分流（0260）：浏览器标签 → 放到桌面，微信 → 换浏览器
 const ids = ENVS.map(e => e.id);
 T('环境矩阵至少有：Safari 标签、书签图标、桌面 App、微信内置浏览器、安卓标签；id 不重复', ['ios_safari_tab', 'ios_bookmark', 'app_ask', 'app_on', 'app_denied', 'wechat', 'android_chrome_tab'].every(i => ids.includes(i)) && new Set(ids).size === ids.length, ids);
 for (const e of ENVS) {
-  const st = S(e.snap), cells = Object.fromEntries(ENTRIES.map(k => [k, C(st, k, { oldIos: !!e.oldIos })]));
+  const st = S(e.snap), cells = Object.fromEntries(ENTRIES.map(k => [k, C(st, k, { oldIos: !!e.oldIos, ios26: !!e.ios26 })]));
   T(`${e.name} → ${e.st}`, st === e.st, st);
   console.log('      ' + ENTRIES.map(k => `${k}: ${cells[k] ? [cells[k].t, cells[k].b, cells[k].p].filter(Boolean).join(' / ') + (cells[k].a ? ` → ${cells[k].a}` : '') : '（不显示）'}`).join(' · '));
   const acts = ENTRIES.map(k => cells[k] && fam(st, cells[k].a)).filter(Boolean);
@@ -32,7 +32,11 @@ for (const e of ENVS) {
   if (['on', 'installed', 'wechat', 'unsupported'].includes(st)) T(`${e.id}：「我的」页不再催`, cells.me === null);
   if (st === 'on') T(`${e.id}：已开启 → 没有任何按钮，设置写「已开启」`, ENTRIES.every(k => !cells[k] || !cells[k].a) && cells.set.ok && cells.set.t === '已开启', cells);
   if (e.oldIos) T(`${e.id}：iOS 16.4 以下不承诺「马上知道」`, !/马上知道/.test(words), words);
+  if (st === 'installed') T(`${e.id}：已放到桌面却在浏览器标签里 → ${e.ios26 ? 'iOS 26 给书签图标的引导（浮层手机行 + 申请后浮层都去 a2hsBm）' : '没有书签引导（iOS 26 以前没有「作为网页 App 打开」开关）'}`,
+    e.ios26 ? cells.nrmob.a === 'a2hsBm' && cells.applied.a === 'a2hsBm' && !/从桌面图标打开才收得到/.test(cells.set.t) : ENTRIES.every(k => !cells[k] || cells[k].a !== 'a2hsBm'), cells);
+  if (st === 'unsupported') T(`${e.id}：桌面 App 里系统太旧 → 不说「浏览器」（用户不在浏览器里）`, !/浏览器/.test(words), words);
 }
+T('环境矩阵里有 iOS 26 书签图标和 iOS 26 以前在 Safari 标签里的已放桌面两行', ENVS.some(e => e.id === 'ios_bookmark' && e.ios26 && e.st === 'installed') && ENVS.some(e => e.st === 'installed' && !e.ios26));
 
 // ③ 表完整、不认识的值关闭失败
 const holes = STATES.flatMap(st => ENTRIES.filter(k => !UI[st] || !(k in UI[st])).map(k => st + '.' + k));
@@ -42,4 +46,6 @@ T('有按钮就有去处，有去处就有字', STATES.every(st => ENTRIES.every
 T('不认识的状态 / 入口 → null', C('x', 'me') === null && C('ask', 'x') === null && C(undefined, undefined) === null);
 const a = C('need_install', 'card'); a.t = 'x';
 T('查表返回副本：改了不污染表；带上 st；old 字段不外泄', UI.need_install.card.t !== 'x' && a.st === 'need_install' && !('old' in a));
+const b26 = C('installed', 'nrmob', { ios26: true }), b0 = C('installed', 'nrmob');
+T('ios26 字段只在 o.ios26 时换上，不外泄', b26.a === 'a2hsBm' && b26.t === UI.installed.nrmob.t && !('ios26' in b26) && !b0.a && !('ios26' in b0), [b26, b0]);
 console.log(`notif_state: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

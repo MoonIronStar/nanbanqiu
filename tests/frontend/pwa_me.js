@@ -81,6 +81,12 @@ T('NR_ENV 开：浏览器标签、还没放到桌面 → 提醒方式按钮写�
 T('NR_ENV 开：浏览器标签、还没放到桌面 → 设置「提醒方式」不写「未开启」，通知页卡片写「放到桌面」（同一张表 0494）',/提醒方式<small>浏览器里收不到/.test(nd.row)&&/放到桌面<\/button>/.test(nd.card)&&!/开启提醒/.test(nd.card),{row:nd.row.slice(0,400),card:nd.card});
 const ins=await p3.evaluate(()=>{ME.installed=true;renderMe();return{strip:!!document.querySelector('#meBody .me2-strip'),set:nrSetHTML(),card:pushCardHTML()}});
 T('NR_ENV 开：浏览器标签、已放到桌面 → 不出细条，提醒方式说「从桌面图标打开」、没有按钮',!ins.strip&&/从桌面图标打开/.test(ins.set)&&!/data-a="enablePush"/.test(ins.set)&&ins.card==='',ins);
+// iOS 26（12-13，报告第 4 步）：浏览器标签里已放到桌面，可能是存成了书签的图标（点开还是 Safari）→ 提醒方式浮层给「怎么开」，弹层教删掉书签重新添加
+const bm=await p3.evaluate(async()=>{ME.installed=true;Object.defineProperty(navigator,'userAgent',{get:()=>'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',configurable:true});
+  const set=nrSetHTML(),row=settingsHTML();openSheet(set);await new Promise(r=>setTimeout(r,200));const btn=document.querySelector('#sheet [data-a="a2hsBm"]');if(btn)btn.click();await new Promise(r=>setTimeout(r,300));
+  const sh=(document.querySelector('#sheet')||{}).innerText||'';closeSheet();delete navigator.userAgent;return{set,row:row.slice(0,600),btn:btn&&btn.innerText,sh,ua:navigator.userAgent.includes('Version/26')}});
+T('NR_ENV 开：iOS 26 浏览器标签、已放到桌面 → 提醒方式浮层有「怎么开」，点了说从桌面图标打开、书签图标删掉重新添加并打开「作为网页 App 打开」',bm.btn==='怎么开'&&/从桌面图标打开/.test(bm.sh)&&/删除书签/.test(bm.sh)&&/作为网页 App 打开/.test(bm.sh)&&!bm.ua,bm);
+T('NR_ENV 开：iOS 26 浏览器标签、已放到桌面 → 设置「提醒方式」不再说「从桌面图标打开才收得到」',/提醒方式<small>浏览器里收不到/.test(bm.row)&&!/从桌面图标打开才收得到/.test(bm.row),bm.row);
 const pwa=await p3.evaluate(()=>{ME.installed=false;Object.defineProperty(Notification,'permission',{get:()=>'default',configurable:true});setEnv('pwa');renderMe();const s=document.querySelector('#meBody .me2-strip .me2-sb');return{a:s&&s.dataset.a,t:s&&s.innerText,set:nrSetHTML()}});
 T('NR_ENV 开：桌面 App 里照旧（打开通知 / 开启）',pwa.a==='nrSet'&&/打开通知/.test(pwa.t)&&/>开启</.test(pwa.set),pwa);
 const dn=await p3.evaluate(()=>{Object.defineProperty(Notification,'permission',{get:()=>'denied',configurable:true});renderMe();const s=document.querySelector('#meBody .me2-strip .me2-sb');return{a:s&&s.dataset.a,t:s&&s.innerText,set:nrSetHTML()}});

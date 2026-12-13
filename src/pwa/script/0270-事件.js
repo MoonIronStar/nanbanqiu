@@ -93,6 +93,7 @@ DEV.addEventListener('click',e=>{
     toast('好的，以后从桌面的南伴球图标打开',typeof pnV2==='function'&&pnV2()?{ms:4000}:undefined);render();break;   // 新引导：这句是用户刚从桌面回来看到的第一句话，2.3 秒读不完就没了，留 4 秒
     case'a2hsGo':if(A2HS_EV){const ev=A2HS_EV;ev.prompt();ev.userChoice.then(r=>{A2HS_EV=null;closeSheet();if(r&&r.outcome==='accepted'){a2pAndroidInstalled();toast('已添加到主屏幕')}},()=>{})}break;
     case'a2hsHave':a2pHave();break;
+    case'a2hsBm':a2hsBookmark();break;
     case'a2hsBack':a2hsNav(-1);break;
     case'a2hsStep':a2hsStep(+a.dataset.i);break;
     case'a2hsLink':copy(location.href.split('#')[0],'链接已复制，到 Safari 粘贴打开');break;
