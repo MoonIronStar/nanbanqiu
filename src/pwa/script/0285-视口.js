@@ -18,7 +18,7 @@
      A2 聚焦当刻不动弹层（假设 H8：键盘出现过程中移动输入框，iOS 26 会放弃键盘，未验证）；vv resize 后实测 inset = innerHeight - vv 底边，写进 --kbest 一次到位，不再用静态 360。
      A3 打字时 window 滚动立刻归零、非滚动区域的拖动不放行（不给 iOS 自己 pan 的机会）；键盘自己收了仍聚焦后，再点该输入框 = blur + 同步 focus 叫回键盘（只在「见过键盘又收了」时，外接键盘点输入框仍是放光标）。
      A4 键盘收起（摘 .kb）时的滚动锚定：键盘开着时表单把上方的块折起来（.kbhide），收起后它们重新出现、把下面的内容推下去，Safari 没有 overflow-anchor，没人补偿 → 输入框 / 选中的球场掉到屏幕外（12-02 真机，js 同样复现）。
-     摘类前记下几个「屏幕上看得见、摘类后还在」的元素的 top（焦点输入框优先），摘类后同步量差值补回 scrollTop；带 [data-reveal] 的元素（刚选中的项）在弹层高度动画结束后再滚进可视区。同步执行、不用定时器；js 模式不加载这段。 */
+     摘类前记下几个「屏幕上看得见、摘类后还在」的元素的 top（焦点输入框优先），摘类后同步量差值补回 scrollTop；带 [data-reveal] 的元素（刚选中的项）在弹层高度动画结束后再滚进可视区（NbqKb.into，0157）。同步执行、不用定时器；js 模式不加载这段。 */
   const AL=KBM==='aria'?4:/^aria[1-4]$/.test(KBM)?+KBM[4]:0;
   let raf=0,kb=false,base=Math.max(innerHeight,vv.height+vv.offsetTop),dbg=null;
   const typing=()=>{let a=document.activeElement;while(a&&a.shadowRoot&&a.shadowRoot.activeElement)a=a.shadowRoot.activeElement;return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||!!a&&a.isContentEditable};
@@ -42,8 +42,7 @@
     const scrollerOf=el=>{for(;el&&el!==document.body;el=el.parentElement){const c=getComputedStyle(el).overflowY;if((c==='auto'||c==='scroll')&&el.scrollHeight>el.clientHeight+1)return el}return null};
     const reveal=final=>{const sh=sheetOf(),rv=sh&&sh.querySelector('[data-reveal]');if(!rv){pend=false;return}
       if(Date.now()-(+rv.dataset.reveal||0)>4000){rv.removeAttribute('data-reveal');pend=false;return}   // 过期：别在以后某次无关的键盘收起时突然滚
-      const sc=scrollerOf(rv);if(sc){const vr=sc.getBoundingClientRect(),r=rv.getBoundingClientRect(),pad=12;
-        if(r.top<vr.top+pad)sc.scrollTop+=r.top-(vr.top+pad);else if(r.bottom>vr.bottom-pad)sc.scrollTop+=r.bottom-(vr.bottom-pad)}
+      const sc=scrollerOf(rv);if(sc)NbqKb.into(sc,rv,{pad:12,clamp:false});   // 挪进可见区的算法只在公共层 0157 写一份（R005）
       if(final){rv.removeAttribute('data-reveal');pend=false}};
     /* 锚点：键盘收起 → 折起的块展开，会把输入框推到屏外。iOS 没有 overflow-anchor，所以自己补偿。
        关键：「之前」的位置必须在失焦前记下——失焦那一刻浏览器就已经重排并把 scrollTop 夹小了（实测 493→78），
