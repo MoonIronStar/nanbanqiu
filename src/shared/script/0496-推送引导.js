@@ -14,7 +14,7 @@ function pushState(){return nbqNotifState(nbqNotifSnap())}
 //   关 = 各入口原来的写法一字不差。测试库预览站默认开、正式站默认关（改正式站默认要所有者定）；本机 nbq_ff_nr_env=1 / 0 强制开 / 关
 const NBQ_NR_ENV_ON=nbqFF('NBQ_NR_ENV_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_nr_env');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
 // 入口查表：开关关或不是手机端 → undefined（入口走原来的写法）；否则 null（不显示）或格子（0494 nbqNotifCell）
-function nrView(entry){if(!NBQ_NR_ENV_ON||typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa')return undefined;return nbqNotifCell(pushState(),entry,{oldIos:!iosPushOk()})}
+function nrView(entry){if(!NBQ_NR_ENV_ON||typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa')return undefined;return nbqNotifCell(pushState(),entry,{oldIos:!iosPushOk(),ios26:typeof a2vIos26==='function'&&a2vIos26()})}   // ios26：iOS 26 Safari 给书签图标的引导（a2vIos26 在 pwa/0265，用到时才取）
 // 新引导（开关 NBQ_A2HS2_ON）的统一说法：按钮和标题用「放到桌面」，只有引用 iOS 菜单原文时才写「添加到主屏幕」；开关关时一个字都不变
 const a2n=(o,n)=>(typeof NBQ_A2HS2_ON!=='undefined'&&NBQ_A2HS2_ON)?n:o;
 // iOS 16.4 以下的 iPhone 收不到网页推送：新引导（开关 NBQ_A2HS2_ON）的入口不承诺「马上提醒」。版本从 UA 读，读不到按支持处理
