@@ -17,6 +17,8 @@ const NBQ_NOTIF_STATES=['on','ask','need_install','installed','denied','wechat',
 // 入口（列）：me = 「我的」页顶部细条 / 旧版底部通知行 · set = 设置页「提醒方式」行 · nrmob = 提醒方式浮层的「手机」行 ·
 //             card = 通知页顶部卡片 · applied = 申请发出后的浮层
 // 格子：null = 不显示；t 主文案 · s 副文案 · b 按钮字 · a 点了去哪（data-a）· ic 图标 · p 小字说明 · ok 显示「已开启」· old = iOS 16.4 以下（收不到推送）换的字段
+//       ios26 = iOS 26 Safari 换 / 加的字段：「添加到主屏幕」时关了「作为网页 App 打开」就只存成书签，点图标还是 Safari 标签，「从桌面图标打开」会绕回原地 → 给按钮去 a2hsBm 弹层（先说从桌面图标打开，再教书签怎么重新添加）
+// 文案依赖开关 NBQ_A2HS2_ON 开（默认开）：表里固定用新说法「放到桌面」、old 只看 iosPushOk 不看 pnV2；本机关掉 A2HS2 而开着 NR_ENV 会和别处的「添加到主屏幕」混用（#1369 第 2 条），NR_ENV 转正式前确认 A2HS2 仍开
 const NR_A2HS={t:'放到桌面，才收得到球友消息',a:'a2hs'},NR_DENY={t:'通知被关了，去系统设置打开',a:'pushDenied'};
 const NBQ_NOTIF_UI={
   on:{me:null,set:{t:'已开启',ok:1},nrmob:{t:'已开启'},card:null,applied:null},
@@ -25,21 +27,22 @@ const NBQ_NOTIF_UI={
   need_install:{me:NR_A2HS,set:{t:'浏览器里收不到，放到桌面后可开启'},nrmob:{t:'浏览器里收不到，放到桌面后可开启',b:'放到桌面',a:'enablePush'},
     card:{t:'有人申请，马上知道',s:'放到桌面，球友回复马上知道',b:'放到桌面',a:'enablePush',ic:'i-plus',old:{t:'所有球局，一眼看到',s:'放到桌面，附近的球局一眼看到'}},
     applied:{b:'放到桌面，回复马上知道',a:'a2hs',old:{b:'放到桌面，所有球局一眼看到'}}},
-  installed:{me:null,set:{t:'从桌面图标打开才收得到'},nrmob:{t:'浏览器里收不到，从桌面图标打开南伴球再开启'},card:null,
-    applied:{p:'从桌面的南伴球图标打开，就能收到回复提醒'}},
+  installed:{me:null,set:{t:'从桌面图标打开才收得到',ios26:{t:'浏览器里收不到'}},nrmob:{t:'浏览器里收不到，从桌面图标打开南伴球再开启',ios26:{b:'怎么开',a:'a2hsBm'}},card:null,
+    applied:{p:'从桌面的南伴球图标打开，就能收到回复提醒',ios26:{b:'怎么收到回复提醒',a:'a2hsBm'}}},
   denied:{me:NR_DENY,set:{t:'系统设置里关了'},nrmob:{t:'系统设置里关了',b:'怎么开',a:'pushDenied'},
     card:{t:'通知被关了',s:'到系统设置里打开，才收得到申请和回复',b:'怎么开',a:'pushDenied',ic:'i-bell'},applied:{b:'通知被关了，怎么打开',a:'pushDenied'}},
   wechat:{me:null,set:{t:'微信内不可用'},nrmob:{t:'微信里收不到，换到浏览器',b:'怎么换',a:'wxguide'},
     card:{t:'换到浏览器，才收得到提醒',s:'微信里收不到申请和通过的通知',b:'怎么换',a:'wxguide',ic:'i-share'},
     applied:{b:'在浏览器打开，接收通知',a:'wxguide',p:'微信内无法推送通知'}},
-  unsupported:{me:null,set:{t:'这个浏览器收不到'},nrmob:{t:'这个浏览器收不到'},card:null,applied:null}};
-// 查表：返回 null（不显示）或格子副本（带上 st，入口按 st 走各自的频率闸门）；不认识的状态 / 入口 → null（关闭失败）
+  unsupported:{me:null,set:{t:'系统太旧，收不到'},nrmob:{t:'这台手机系统太旧，收不到通知'},card:null,applied:null}};   // 只在桌面 App 里出现（env=pwa 没有推送接口），用户不在浏览器里（#1369 第 3 条）
+// 查表：返回 null（不显示）或格子副本（带上 st，入口按 st 走各自的频率闸门）；o.oldIos / o.ios26 换上对应字段；不认识的状态 / 入口 → null（关闭失败）
 function nbqNotifCell(st,entry,o){const row=NBQ_NOTIF_UI[st],c=row&&row[entry];if(!c)return null;
-  const r={...c,st};delete r.old;if(o&&o.oldIos&&c.old)Object.assign(r,c.old);return r}
+  const r={...c,st};delete r.old;delete r.ios26;if(o&&o.oldIos&&c.old)Object.assign(r,c.old);if(o&&o.ios26&&c.ios26)Object.assign(r,c.ios26);return r}
 // 环境矩阵：每行一个真实环境的快照和期望状态（tests/unit/notif_state 逐行核对，并检查每个入口在这里的说法不自相矛盾）
 const NBQ_NOTIF_ENVS=[
   {id:'ios_safari_tab',name:'iPhone Safari 标签（还没放到桌面）',snap:{env:'safari',api:false,perm:'none'},st:'need_install'},
-  {id:'ios_bookmark',name:'iOS 26 书签图标（添加时没开「作为网页 App 打开」，点开还是 Safari 标签）',snap:{env:'safari',added:true,api:false,perm:'none'},st:'installed'},
+  {id:'ios_bookmark',name:'iOS 26 书签图标（添加时没开「作为网页 App 打开」，点开还是带地址栏的 Safari 标签）',snap:{env:'safari',added:true,api:false,perm:'none'},st:'installed',ios26:true},
+  {id:'ios_old_added_tab',name:'iOS 26 以前，已放到桌面却从 Safari 标签打开',snap:{env:'safari',added:true,api:false,perm:'none'},st:'installed'},
   {id:'ios_old_tab',name:'iOS 16.4 以下 Safari 标签',snap:{env:'safari',api:false,perm:'none'},st:'need_install',oldIos:true},
   {id:'android_chrome_tab',name:'安卓 Chrome 标签',snap:{env:'safari',api:true,perm:'default'},st:'need_install'},
   {id:'app_ask',name:'桌面 App，还没开通知',snap:{env:'pwa',api:true,perm:'default'},st:'ask'},
