@@ -64,7 +64,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     const previewRatio = await pg.evaluate(() => {const r=document.querySelector('.nbqs-pane[data-ch="xhs"] .nbqs-m').getBoundingClientRect();return r.width/r.height});
     T(`${tag} 小红书球员卡预览使用与导出相同的竖版比例`,Math.abs(previewRatio-.75)<.01,previewRatio);
     const cardText = await pg.evaluate(() => scText('han','xhs'));
-    T(`${tag} 球员卡小红书文案不含二维码或扫码引导`, !/二维码|扫码/.test(cardText.title+cardText.body), cardText);
+    T(`${tag} 球员卡小红书文案不含二维码、扫码引导或外链`, !/(二维码|扫码|https?:\/\/|www\.|nanbanqiu\.app)/i.test(cardText.title+cardText.body), cardText);
     // 来回切：不再生图
     const n0 = await pg.evaluate(() => window.__h2c.calls.length);
     await pg.evaluate(async () => { for (let i = 0; i < 3; i++) { document.querySelector('[data-nbqs="to"][data-v="moments"]').click(); await new Promise(r => requestAnimationFrame(() => r())); document.querySelector('[data-nbqs="to"][data-v="xhs"]').click(); await new Promise(r => requestAnimationFrame(() => r())) } });
@@ -107,12 +107,14 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       if (!(await pg.until(async () => (await st()).a.xhs.st === 'ok', 8000))) throw new Error('等小红书图生成好超时（R003）'); await pg.evaluate(async () => { for (let i = 0; i < 3; i++) { document.querySelector('[data-nbqs="to"][data-v="moments"]').click(); await new Promise(r => requestAnimationFrame(() => r())); document.querySelector('[data-nbqs="to"][data-v="xhs"]').click(); await new Promise(r => requestAnimationFrame(() => r())) } });
       T(`${tag} 徽章：两个渠道各生成一次，来回切不重画（bdgPoster2 共 2 次）`, (await pg.evaluate(() => window.__pc)) === 2, await pg.evaluate(() => window.__pc));
       const badge = await pg.evaluate(code => ({qr:window.__qrTexts, text:bshText('han',code,'xhs')}),code);
-      T(`${tag} 徽章小红书海报和文案均无二维码或扫码引导；朋友圈仍保留二维码`, badge.qr.length===1 && /moments/.test(badge.qr[0]) && !/xhs/.test(badge.qr[0]) && !/二维码|扫码/.test(badge.text.title+badge.text.body), badge);
+      T(`${tag} 徽章小红书海报和文案均无二维码、扫码引导或外链；朋友圈仍保留二维码`, badge.qr.length===1 && /moments/.test(badge.qr[0]) && !/xhs/.test(badge.qr[0]) && !/(二维码|扫码|https?:\/\/|www\.|nanbanqiu\.app)/i.test(badge.text.title+badge.text.body), badge);
     } else T(`${tag} 徽章：演示用户有已获得的徽章`, false);
     // ⑧ 球局「发到小红书」（手机端，单渠道）：同一个组件，不画标签，有返回；生图一次；点主按钮 = 复制文案 + 系统分享带图
+    const gid = await pg.evaluate(() => GAMES.find(g => g.share_code).id);
+    const ticket = await pg.evaluate(id => {const c=api.get(id),d=document.createElement('div');d.innerHTML=ogAHTML(c);return {html:d.innerHTML,text:xhsText(c),otherText:shareText(c)}},gid);
+    T(`${tag} 球局小红书文案不含外链`, !/(https?:\/\/|www\.|nanbanqiu\.app|\/g\/)/i.test(ticket.text), ticket.text);
+    T(`${tag} 非小红书球局文案仍保留分享链接`, /https?:\/\//i.test(ticket.otherText), ticket.otherText);
     if (!W) {
-      const gid = await pg.evaluate(() => GAMES.find(g => g.share_code).id);
-      const ticket = await pg.evaluate(id => {const c=api.get(id),d=document.createElement('div');d.innerHTML=ogAHTML(c);return {html:d.innerHTML,text:xhsText(c)}},gid);
       T(`${tag} 球局小红书票面没有二维码票根，文案没有扫码引导`, !/data-qr|t-qr|t-stub|<svg[^>]*qr/i.test(ticket.html) && !/二维码|扫码/.test(ticket.text), ticket);
       const n1 = await pg.evaluate(() => window.__h2c.calls.length);
       await pg.evaluate(id => { window.__shared = null; navigator.canShare = () => true; navigator.share = d => { window.__shared = d; return Promise.resolve() }; openPoster(id) }, gid);
@@ -120,13 +122,16 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       T(`${tag} 球局海报：生成好后预览是图，只多生成一次`, await pg.until(async () => (await st()).a.xhs.st === 'ok', 8000) && (await pg.evaluate(() => window.__h2c.calls.length)) === n1 + 1);
       const ticketShot = await pg.evaluate(i => window.__h2c.calls[i], n1);
       T(`${tag} 球局海报导出宽度至少 1080px`, ticketShot && Math.ceil(ticketShot.w * ticketShot.scale) >= 1080, ticketShot);
-      await pg.evaluate(() => document.querySelector('[data-nbqs="go"]').click()); await pg.settle(200);
+      await pg.evaluate(() => { window.__xhsCopied = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__xhsCopied = t } }, configurable: true }); document.querySelector('[data-nbqs="go"]').click() }); await pg.settle(200);
+      const copied = await pg.evaluate(() => window.__xhsCopied);
+      T(`${tag} 球局主按钮复制的小红书文案不含外链`, copied === ticket.text && !/(https?:\/\/|www\.|nanbanqiu\.app|\/g\/)/i.test(copied), copied);
       T(`${tag} 球局海报：主按钮 = 系统分享带图片 + 文案`, await pg.evaluate(() => !!window.__shared && window.__shared.files[0].type === 'image/png' && window.__shared.text === undefined), await pg.evaluate(() => window.__shared && window.__shared.text));
     } else {
-      const gid = await pg.evaluate(() => GAMES.find(g => g.share_code).id);
       await pg.evaluate(id => openShare(id), gid);
       const sections = await pg.evaluate(() => {const ss=[...document.querySelectorAll('.shr section')],x=ss.find(s=>s.querySelector('.si.xhs')),w=ss.find(s=>s.querySelector('.si.wx'));return {xhsQr:!!x&&!!x.querySelector('.shr-qr'),xhsImageQr:x&&x.querySelectorAll('[data-qr],.t-qr,.t-stub').length,wxQr:!!w&&!!w.querySelector('.shr-qr')}});
       T(`${tag} 球局分享面板只在微信区显示扫码入口，小红书预览与操作区无二维码`, sections.xhsQr===false && sections.xhsImageQr===0 && sections.wxQr, sections);
+      const copied = await pg.evaluate(id => { let got = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { got = t } }, configurable: true }); document.querySelector(`[data-sx="xhsCopy"][data-g="${id}"]`).click(); return got }, gid);
+      T(`${tag} 球局「复制文案」不含外链`, copied === ticket.text && !/(https?:\/\/|www\.|nanbanqiu\.app|\/g\/)/i.test(copied), copied);
       const n = await pg.evaluate(() => window.__h2c.calls.length);
       await pg.evaluate(() => { imgSave = () => {}; document.querySelector('[data-sx="dlPoster"]').click() });
       const started = await pg.until(async () => (await pg.evaluate(() => window.__h2c.calls.length)) > n, 3000);
