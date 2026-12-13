@@ -73,7 +73,7 @@ function nbqSvgsToPng(doc,letter){return Promise.all([...doc.querySelectorAll('s
   return nbqSvgPng(doc,s,0).then(r=>r||nbqSvgPng(doc,s,1)).then(r=>{
     if(r){const im=doc.createElement('img');im.className=s.getAttribute('class')||'';im.style.cssText=(s.getAttribute('style')||'')+`;display:block;width:${r.w}px;height:${r.h}px`;im.src=r.u;s.replaceWith(im);return new Promise(ok=>{im.onload=im.onerror=()=>ok();setTimeout(ok,1500)})}
     if(letter)letter(s);s.remove()})}))}
-function nbqShotPlan(scale){const k=scale||2;return [[k,0],[1,0],[Math.min(k,2),1]]}
+function nbqShotPlan(scale){const k=scale||2;return [[k,0],[Math.max(1,k-1),0],[Math.min(k,2),1]]}
 function nbqShotClean(doc){doc.querySelectorAll('[data-qr]').forEach(q=>{const t=q.getAttribute('data-qr');if(!t)return;const im=doc.createElement('img');im.style.cssText='display:block;width:100%;height:100%';
     const done=new Promise(ok=>{im.onload=im.onerror=()=>ok();setTimeout(ok,1500)});   // 图片等不到就不等了：最多多等 1.5 秒，不让保存流程挂住
     try{im.src=qrDataUrl(t,getComputedStyle(q).color||'#1B2620')}catch(e){}q.innerHTML='';q.appendChild(im);(doc.__qrWait=doc.__qrWait||[]).push(done)});
@@ -86,3 +86,4 @@ function nbqShot(el,scale){window.SC_ERR='';if(!el||!window.html2canvas){SC_ERR=
     return Promise.resolve().then(()=>html2canvas(el,{backgroundColor:null,scale:k,onclone:clean?nbqShotClean:undefined})).then(cv=>new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('画布转图片失败')),'image/png')))
       .catch(e=>{SC_ERR=String(e&&e.message||e).slice(0,40);if(n<plan.length-1)return go(n+1);throw e})};
   return go(0).catch(()=>null)}
+function nbqShotAtLeast1080(el){const w=Math.round(el&&el.getBoundingClientRect().width)||360;return nbqShot(el,Math.max(1,Math.ceil(1080/w)))}

@@ -164,7 +164,7 @@ function openShare(id){const c=api.get(id);
 const POSTER_W=300;
 function posterRatio(c){const t=document.createElement('div');t.style.cssText='position:fixed;left:-9999px;top:0';t.innerHTML=ogAHTML(c);document.body.appendChild(t);const r=t.firstElementChild.getBoundingClientRect();t.remove();return r.width&&r.height?r.width/r.height:1}
 function posterBlob(c){const t=document.createElement('div');t.style.cssText='position:fixed;left:-9999px;top:0';t.innerHTML=ogAHTML(c);document.body.appendChild(t);
-  return nbqShot(t.firstElementChild,2).finally(()=>t.remove())}
+  return nbqShotAtLeast1080(t.firstElementChild).finally(()=>t.remove())}
 function openPoster(id){const c=api.get(id);return NbqShare.open({key:'game',meta:{game_id:id},title:'发到小红书',ratio:posterRatio(c),
   back:`<button type="button" class="btn-link" data-a="share" data-g="${id}" style="height:auto;margin-bottom:8px">‹ 返回</button>`,
   channels:[{k:'xhs',label:'小红书',cta:'分享到小红书',app:'小红书'}],

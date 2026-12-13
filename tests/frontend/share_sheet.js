@@ -24,7 +24,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     // 假 html2canvas：记录调用（时间、目标里二维码的链接）、同时在跑的个数；耗时 window.__ms，失败次数 window.__failN
     await pg.evaluate(() => {
       window.__h2c = { calls: [], inflight: 0, max: 0 }; window.__ms = 250; window.__failN = 0;
-      window.html2canvas = (el, o) => { const h = window.__h2c, q=el.querySelector('[data-qr]'),r=el.getBoundingClientRect(); h.calls.push({ t: performance.now(), top: (document.getElementById('nbqs') || { getBoundingClientRect: () => ({ top: -1 }) }).getBoundingClientRect().top, qr: q&&q.dataset.qr||'', shot:el.classList.contains('shot')?{w:r.width,h:r.height,fronts:el.querySelectorAll('.fw').length,backs:el.querySelectorAll('.bw').length,qrs:el.querySelectorAll('[data-qr]').length}:null }); h.inflight++; h.max = Math.max(h.max, h.inflight);
+      window.html2canvas = (el, o) => { const h = window.__h2c, q=el.querySelector('[data-qr]'),r=el.getBoundingClientRect(); h.calls.push({ t: performance.now(), top: (document.getElementById('nbqs') || { getBoundingClientRect: () => ({ top: -1 }) }).getBoundingClientRect().top, qr: q&&q.dataset.qr||'',scale:o.scale,w:r.width,h:r.height,shot:el.classList.contains('shot')?{w:r.width,h:r.height,fronts:el.querySelectorAll('.fw').length,backs:el.querySelectorAll('.bw').length,qrs:el.querySelectorAll('[data-qr]').length}:null }); h.inflight++; h.max = Math.max(h.max, h.inflight);
         return new Promise((ok, no) => setTimeout(() => { h.inflight--; if (window.__failN > 0) { window.__failN--; return no(new Error('boom')) }
           const c = document.createElement('canvas'); c.width = 64; c.height = 52; c.getContext('2d').fillRect(0, 0, 64, 52); ok(c) }, window.__ms)) };
       window.__ev = []; document.addEventListener('nbqshare', e => window.__ev.push(e.detail.type + ':' + (e.detail.ch || '')));
@@ -118,6 +118,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       await pg.evaluate(id => { window.__shared = null; navigator.canShare = () => true; navigator.share = d => { window.__shared = d; return Promise.resolve() }; openPoster(id) }, gid);
       T(`${tag} 球局海报：同一个组件、单渠道不画标签、有「返回」`, await pg.evaluate(() => { const r = document.getElementById('nbqs'); return r.dataset.key === 'game' && !r.querySelector('[role="tab"]') && !!r.querySelector('[data-a="share"]') }));
       T(`${tag} 球局海报：生成好后预览是图，只多生成一次`, await pg.until(async () => (await st()).a.xhs.st === 'ok', 8000) && (await pg.evaluate(() => window.__h2c.calls.length)) === n1 + 1);
+      const ticketShot = await pg.evaluate(i => window.__h2c.calls[i], n1);
+      T(`${tag} 球局海报导出宽度至少 1080px`, ticketShot && Math.ceil(ticketShot.w * ticketShot.scale) >= 1080, ticketShot);
       await pg.evaluate(() => document.querySelector('[data-nbqs="go"]').click()); await pg.settle(200);
       T(`${tag} 球局海报：主按钮 = 系统分享带图片 + 文案`, await pg.evaluate(() => !!window.__shared && window.__shared.files[0].type === 'image/png' && window.__shared.text === undefined), await pg.evaluate(() => window.__shared && window.__shared.text));
     } else {
@@ -125,6 +127,12 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       await pg.evaluate(id => openShare(id), gid);
       const sections = await pg.evaluate(() => {const ss=[...document.querySelectorAll('.shr section')],x=ss.find(s=>s.querySelector('.si.xhs')),w=ss.find(s=>s.querySelector('.si.wx'));return {xhsQr:!!x&&!!x.querySelector('.shr-qr'),xhsImageQr:x&&x.querySelectorAll('[data-qr],.t-qr,.t-stub').length,wxQr:!!w&&!!w.querySelector('.shr-qr')}});
       T(`${tag} 球局分享面板只在微信区显示扫码入口，小红书预览与操作区无二维码`, sections.xhsQr===false && sections.xhsImageQr===0 && sections.wxQr, sections);
+      const n = await pg.evaluate(() => window.__h2c.calls.length);
+      await pg.evaluate(() => { imgSave = () => {}; document.querySelector('[data-sx="dlPoster"]').click() });
+      const started = await pg.until(async () => (await pg.evaluate(() => window.__h2c.calls.length)) > n, 3000);
+      T(`${tag} 球局保存图片触发截图`, started, n);
+      const ticketShot = started ? await pg.evaluate(() => window.__h2c.calls.at(-1)) : null;
+      T(`${tag} 球局保存图导出宽度至少 1080px`, ticketShot && Math.ceil(ticketShot.w * ticketShot.scale) >= 1080, ticketShot);
     }
     T(`${tag} 全程没有页面错误`, errs.length === 0, errs);
     await ctx.close();

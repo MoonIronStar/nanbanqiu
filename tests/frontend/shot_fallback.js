@@ -22,13 +22,14 @@ T('src 里只有共用截图函数（0470）直接调 html2canvas', direct.lengt
           c.svgBefore = d.querySelectorAll('svg').length; c.qrBefore = d.querySelectorAll('[data-qr] svg').length; await o.onclone(d);
           c.svgAfter = d.querySelectorAll('svg').length; c.qrPng = /^data:image\/png/.test((d.querySelector('[data-qr] img') || {}).src || ''); c.cleaned = c.svgAfter === 0 && (kind === 'poster' || d.querySelector('.pc-grain').style.backgroundImage === 'none'); c.text = (d.body.textContent || '').length }
         if (n <= failN) throw new Error('The operation is insecure.'); return cv };
-      let blob; if (kind === 'sc') { const uid = Object.keys(USERS)[0]; blob = await scBlob(uid) } else if (kind === 'poster') { const el = document.createElement('div'); el.innerHTML = ogAHTML(api.get(GAMES.find(g => g.share_code).id)); document.body.appendChild(el); blob = await nbqShot(el.firstElementChild, 2); el.remove() } else { const el = document.createElement('div'); el.innerHTML = '<b>x</b>'; document.body.appendChild(el); blob = await nbqShot(el, 2); el.remove() }
+      let blob; if (kind === 'sc') { const uid = Object.keys(USERS)[0]; blob = await scBlob(uid) } else if (kind === 'poster') { const el = document.createElement('div'); el.innerHTML = ogAHTML(api.get(GAMES.find(g => g.share_code).id)); document.body.appendChild(el); blob = await nbqShot(el.firstElementChild, 2); el.remove() } else { const el = document.createElement('div'); el.innerHTML = '<b>x</b>'; document.body.appendChild(el); blob = await nbqShot(el, kind === 'hires' ? 4 : 2); el.remove() }
       return { ok: !!blob, type: blob && blob.type, calls, err: window.SC_ERR } }, { kind, failN });
     let r = await run('sc', 0); T(`${f} scBlob 正常：一次出图`, r.ok && r.type === 'image/png' && r.calls.length === 1 && r.calls[0].scale === 3, r);
     r = await run('sc', 2); T(`${f} scBlob 前两次 insecure：第 3 次（去 SVG 版）仍出图，且二维码已换成 PNG`, r.ok && r.calls.length === 3 && r.calls[2].clone && r.calls[2].qrImg, r);
     r = await run('sc', 9); T(`${f} scBlob 全部失败：返回 null，原因留在 SC_ERR`, !r.ok && r.calls.length === 3 && /insecure/.test(r.err || ''), r);
     r = await run('shot', 0); T(`${f} nbqShot 正常：一次出图`, r.ok && r.calls.length === 1 && r.calls[0].scale === 2, r);
     r = await run('shot', 2); T(`${f} nbqShot 前两次失败：第 3 次去掉全部 SVG / 纹理后仍出图（倍数取 min(scale,2)）`, r.ok && r.calls.length === 3 && r.calls[1].scale === 1 && r.calls[2].scale === 2 && r.calls[2].clone && r.calls[2].cleaned, r);
+    r = await run('hires', 2); T(`${f} 高清截图失败时先从 4× 降到 3×，最后才用 2× 无 SVG 版`, r.ok && r.calls.length === 3 && r.calls.map(c => c.scale).join(',') === '4,3,2' && r.calls[2].clone, r);
     r = await run('poster', 2); const c3 = r.calls[2] || {}; T(`${f} 真实小红书海报：第 3 次克隆中不含二维码，SVG 全部去掉后文字仍在`, r.ok && r.calls.length === 3 && c3.qrBefore === 0 && c3.svgAfter === 0 && !c3.qrPng && c3.text > 20, r);
     r = await run('poster', 0); T(`${f} 真实小红书海报：第 1 次成功时不动 SVG且没有二维码`, r.ok && r.calls.length === 1 && !r.calls[0].clone && !r.calls[0].hasQr, r);
     r = await run('shot', 9); T(`${f} nbqShot 全部失败：返回 null，不抛错`, !r.ok && r.calls.length === 3 && /insecure/.test(r.err || ''), r);
