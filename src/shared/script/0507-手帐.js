@@ -152,7 +152,7 @@ if(typeof document!=='undefined')document.addEventListener('click',e=>{const b=e
   if(k==='log'){const l=GROWTH.logs.find(x=>x.game_id===gid);if(l)szOpenSheet(l);return}
   if(k==='back'){if(el)el.outerHTML=rcHTML(gid);return}
   if(k==='save'){rc2Save();return}
-  if(k==='later')UF_CLOSE()});
+  if(k==='later'){UF_CLOSE();UF_RENDER()}});
 if(typeof document!=='undefined'){
   if(typeof renderMe==='function'){const _m=renderMe;renderMe=function(){if(SZ.open&&NBQ_GROWTH_ON&&ME){if(!szTyping())$('#meBody').innerHTML=szPageHTML();return}return _m.apply(this,arguments)}}
   else if(typeof render==='function'){const _r=render;render=function(){const h=$('#szScr'),nv=$('#tabs'),sh=NBQ_GROWTH_ON&&!!ME;let tb=$('#tabs [data-tab="growth"]');   // 顶栏「手帐」只在开关开 + 登录时才放进去（关着时顶栏和原来一模一样）
