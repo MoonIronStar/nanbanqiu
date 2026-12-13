@@ -15,7 +15,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
 const LAYER = ['src/pwa/script/0285-视口.js', 'src/pwa/script/0286-键盘时间线.js'];
 const BASELINE = { 'src/pwa/script/0285-视口.js': { visualViewport: 1, innerHeight: 6 } };   // K1a-1（#1080）：lift/native 实验层 shown() 多读 1 次 innerHeight 判「键盘已收」；K1a-2（#1081）：aria 实验层 onvv 写 --kbest 多读 1 次；均在 #951 P3 删除跟随代码 / 定型一种 kbmode 时一并回收
 const OWNER = [...LAYER, 'src/shared/script/0157-键盘露出.js'];   // G5：露出 / 保位的公共层 + 键盘层
-const G5_BASELINE = { 'src/shared/script/0150-约_TA_打球.js': 1, 'src/shared/script/0180-固定球局_双打缺几人_常一起打_女生局_新手友好.js': 2 };   // 12-13 R005 后：0150 / 0180 备注框聚焦即精简（切 .compact）各 1；0180 选球场搜索框 450ms 后 scrollIntoView 1（K5-B 迁到手势内同步聚焦时一并回收）
+const G5_BASELINE = { 'src/shared/script/0150-约_TA_打球.js': 1, 'src/shared/script/0180-固定球局_双打缺几人_常一起打_女生局_新手友好.js': 2, 'src/shared/script/0507-手帐.js': 1 };   // 12-13 R005 后：0150 / 0180 备注框聚焦即精简（切 .compact）各 1；0180 选球场搜索框 450ms 后 scrollIntoView 1（K5-B 时回收）；0507 手帐露出 1（改手帐文件要「已对照」，ADR 0025 D9，另开 PR 改成一行登记）
 const RULES = [['G1 visualViewport', /visualViewport/], ['G2 innerHeight', /\binnerHeight\b/], ['G3 写 --kb-inset', /(?<!var\(\s*)--kb-inset(?![\w-])/]];
 // files: { 相对路径: 文本 } → 违规列表（注释行不算；允许名单里的文件整体跳过）
 const scan = files => { const out = [];
