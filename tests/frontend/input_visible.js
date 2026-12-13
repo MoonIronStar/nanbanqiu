@@ -92,7 +92,7 @@ const FLOWS = [
   // 类别属实：A 在 .sheet.top；B 的弹层有 .kbhide 或 data-kb-scroller；C 在 .nbqflow。CAT_BASELINE 是存量不属实（只许减，属实了就从这里删）。
   const SPEC = JSON.parse(fs.readFileSync(process.env.NBQ_INPUTS || path.join(DIR, 'tests/spec/inputs.json'), 'utf8'));
   const CASES = [...Object.entries(SPEC), ...Object.entries(SPEC['无id输入'] || {})].filter(([, v]) => v && typeof v.open === 'string' && !/^免[:：]/.test(v.open))
-    .map(([k, v]) => ({ k, js: v.open, sel: v.sel || (/^data-/.test(k) ? `[${k}]` : '#' + k), cat: v.键盘 }));
+    .map(([k, v]) => ({ k, js: v.open, sel: v.sel || (/^data-/.test(k) ? `[${k}]` : '#' + k), cat: v.键盘, pick: v.pick, picked: v.picked }));
   const CAT_BASELINE = ['szPts', 'data-zci', '${id}'];   // #1320：A 登记不在 .sheet.top 的 8 条改 D，otp / ph 改 A，已删；剩手帐三条保留 B，弹层 / 书写页加 data-kb-scroller 改手帐文件要「已对照」，拆到后续 PR
   // 可见性存量缺陷（只许减）：键在这里 = 已知看不见，另有 Issue；这几条失败只记数、不算红，一条都不再失败了就要从这里删
   const VIS_BASELINE = [];   // #1319（发起球局「添加新球场」${a}AN / AS / AU / Q）已修：0180 聚焦期间盯弹层高度露出，从基线删掉
@@ -117,13 +117,31 @@ const FLOWS = [
     const c = el.getBoundingClientRect(), s = (el.closest('.sheet') || document.documentElement).getBoundingClientRect(), on = (x, y) => { const h = document.elementFromPoint(x, y); return !!h && (h === el || el.contains(h) || h.tagName === 'LABEL' && h.contains(el)) };
     return { t: Math.round(c.top), b: Math.round(c.bottom), s: [Math.round(s.top), Math.round(s.bottom)], vis, kb: document.querySelector('.device').classList.contains('kb'),
       ok: document.querySelector('.device').classList.contains('kb') && c.top >= Math.max(0, s.top) - 1 && c.bottom <= Math.min(s.bottom, vis) + 1 && on(c.left + 4, c.top + 3) && on(c.left + 4, c.bottom - 3) } }, [sel, vis]);
+  // ---- R019（12-13 键盘线复盘「生命周期四段」）：上面只测 ① 聚焦、② 输入变高；#1319 出在 ③ 收起那一刻、④ 点选后重画，修复前测试是绿的 ----
+  // 测行为不绑实现（R005 会把 0180 / 0507 / data-reveal 三份露出合成一个公共函数，这里不调、不看它们）：只看「用户此刻看得见吗」。
+  // __shown：元素完整落在每一层会裁切它的祖先（overflow 非 visible）和屏幕里、两角最上层都是它，且外壳已摘 .kb（键盘真收了）。rel = 离弹层顶多远（只记录，不断言：内容到底时弹层变高会把滚动夹回，框下移但仍可见是对的）
+  await p4.evaluate(() => { window.__shown = el => { const c = el.getBoundingClientRect(); let t = 0, b = innerHeight;
+    for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(a).overflowY)) { const r = a.getBoundingClientRect(); t = Math.max(t, r.top); b = Math.min(b, r.bottom) }
+    const on = (x, y) => { const h = document.elementFromPoint(x, y); return !!h && (h === el || el.contains(h) || h.tagName === 'LABEL' && h.contains(el)) };
+    const kb = document.querySelector('.device').classList.contains('kb'), sh = el.closest('.sheet');
+    return { t: Math.round(c.top), b: Math.round(c.bottom), clip: [Math.round(t), Math.round(b)], kb, rel: sh ? Math.round(c.top - sh.getBoundingClientRect().top) : null,
+      ok: !kb && c.height > 0 && c.top >= t - 1 && c.bottom <= b + 1 && on(c.left + 4, c.top + 3) && on(c.left + 4, c.bottom - 3) } } });
+  // ③ 收起：键盘开着、框聚焦（已打了字）→ 失焦（点键盘上的 ✓）→ 150ms 后可视视口恢复（0285 随后摘 .kb）→ 700ms 后量。框被重画就按同一选择器的第 i 个重新找
+  const collapse = (sel, i) => p4.evaluate(async ([sel, i]) => { let el = document.activeElement; if (!el || !el.matches(sel)) return { lost: true };
+    const sh = el.closest('.sheet'), before = sh ? Math.round(el.getBoundingClientRect().top - sh.getBoundingClientRect().top) : null;
+    el.blur(); await new Promise(r => setTimeout(r, 150)); window.__kbh = 0; visualViewport.dispatchEvent(new Event('resize')); await new Promise(r => setTimeout(r, 700));
+    if (!el.isConnected) el = [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length && !/^(hidden|checkbox|radio|range|file)$/.test(e.type) && !e.readOnly)[i];
+    return el ? { before, ...window.__shown(el) } : { gone: true } }, [sel, i]);
+  // 收起存量缺陷（只许减，同 VIS_BASELINE）：键在这里 = 已知收起后看不见，另有 Issue；修好一条 → 从名单删、上限一起改小
+  const CLOSE_BASELINE = [], CLOSE_MAX = 0; let gen3 = 0;
+  T(`R019③ CLOSE_BASELINE 只许减：不超过 ${CLOSE_MAX} 条`, CLOSE_BASELINE.length <= CLOSE_MAX, CLOSE_BASELINE);
   // #1350 第 4 项：两份基线「只许减」由断言管，不只靠注释。修好一条 → 从名单删、把上限一起改小；上限只许改小
   const CAT_MAX = 3, VIS_MAX = 0;
   T(`CAT_BASELINE 只许减：不超过 ${CAT_MAX} 条（新的类别不属实要修登记或实现，不往名单加）`, CAT_BASELINE.length <= CAT_MAX, CAT_BASELINE);
   T(`VIS_BASELINE 只许减：不超过 ${VIS_MAX} 条（新的看不见要修，不往名单加）`, VIS_BASELINE.length <= VIS_MAX, VIS_BASELINE);
   let gen = 0, lastH = 0;
   for (const c of CASES) {
-    let n = 1, catOk = null, visBad = 0, tested = 0, openBad = false;
+    let n = 1, catOk = null, visBad = 0, tested = 0, openBad = false, close3Bad = 0;
     for (let i = 0; i < n; i++) for (const [full, vis] of [[560, 300], [699, 369], [844, 460]]) for (const from of ['未滚动', '滚到底', '框贴底']) {
       await kbd(0); if (full !== lastH) { await p4.setViewportSize({ width: 390, height: full }); await p4.evaluate(() => dispatchEvent(new Event('orientationchange'))); await p4.waitForTimeout(450); lastH = full }   // 换机型：844→560 布局矮了 284，0285 会当成键盘（真机不会这样缩）→ 让它像转屏一样重记基准
       const o = await open(c, i, from); n = o.n || 0;
@@ -134,9 +152,14 @@ const FLOWS = [
       const r = await seen(c.sel, vis); await p4.evaluate(() => document.execCommand('insertText', false, '第一行\n第二行')); await p4.waitForTimeout(150); const r2 = await seen(c.sel, vis);
       gen++; tested++; const vok = r.ok && r2.ok; if (!vok) visBad++;
       if (!VIS_BASELINE.includes(c.k)) T(`登记 ${c.k}#${i} ${full}→${vis} 从${from}：键盘弹出后看得见、输入两行后仍看得见`, vok, [r, r2]);
+      if (from === '框贴底' && r.ok) {   // R019 ③：接着同一次聚焦，像点键盘上的 ✓：失焦 → 键盘收起
+        const r3 = await collapse(c.sel, i); gen3++; if (!r3.ok) close3Bad++;
+        if (!CLOSE_BASELINE.includes(c.k)) T(`R019③ 登记 ${c.k}#${i} ${full}→${vis} 框贴底：打完字失焦、键盘收起后，刚填的框仍在可见处（不跳走、没被盖住）`, r3.ok, r3);
+      }
     }
     // #1350 第 1 项：9 个组合都点不到 = 这条登记 0 次可见性检查，不能悄悄算过（全局 gen ≥ 150 能吞掉好几条）
     if (!openBad) T(`登记 ${c.k}：至少测到 1 个组合（都点不到 = 打开方式或布局变了，这条等于没测）`, tested > 0, { k: c.k, sel: c.sel });
+    if (CLOSE_BASELINE.includes(c.k)) { console.log(`  收起基线 ${c.k}：${close3Bad} 个组合收起后看不见`); T(`R019③ 登记 ${c.k}：仍在收起基线里就该还有看不见的组合（全好了就从 CLOSE_BASELINE 删）`, close3Bad > 0, close3Bad) }
     if (VIS_BASELINE.includes(c.k)) { console.log(`  基线 ${c.k}：${visBad} 个组合看不见`); T(`登记 ${c.k}：仍在可见性基线里就该还有看不见的组合（全好了就从 VIS_BASELINE 删）`, visBad > 0, visBad) }
     if (catOk !== null) T(`登记 ${c.k}：类别 ${c.cat} 属实${CAT_BASELINE.includes(c.k) ? '（基线：仍不属实，属实了就从 CAT_BASELINE 删）' : ''}`, CAT_BASELINE.includes(c.k) ? !catOk : catOk, c);
   }
@@ -150,6 +173,26 @@ const FLOWS = [
       return { t: Math.round(c.top), b: Math.round(c.bottom), s: [Math.round(s.top), Math.round(s.bottom)], kb, ok: !kb && c.top >= s.top - 1 && c.bottom <= s.bottom + 1 } }, c.sel);
     T(`#1319 收起键盘：${c.k} ${full}→${vis} 框贴底填完失焦、键盘收起后，刚填的框还在弹层可见处`, r.ok, r);
   }
+  // ---- R019 ④ 点选后重画：登记里带 pick（键盘开着、框聚焦时点选的脚本，像 iOS 点结果那样先让框失焦再点）和 picked（选中后该看得见的那一项）的，
+  // {未滚动, 滚到底, 框贴底} × {560, 699, 844}：点框 → 键盘弹出 → pick（表单重画、框没了）→ 键盘收起 → 选中项完整在眼前。pick 里设 window.__pk 时还核对选中的就是它（data-v）
+  let gen4 = 0;
+  for (const c of CASES.filter(c => c.pick)) { let tested = 0;
+    for (const [full, vis] of [[560, 300], [699, 369], [844, 460]]) for (const from of ['未滚动', '滚到底', '框贴底']) {
+      await kbd(0); if (full !== lastH) { await p4.setViewportSize({ width: 390, height: full }); await p4.evaluate(() => dispatchEvent(new Event('orientationchange'))); await p4.waitForTimeout(450); lastH = full }
+      const o = await open(c, 0, from); if (!o.cat) { T(`R019④ 登记 ${c.k}（${full} 从${from}）：open 打开后找得到「${c.sel}」`, false, o); continue } if (!o.tappable) continue;
+      await kbd(vis); await p4.waitForTimeout(280);
+      const r = await p4.evaluate(async ([pick, picked, sel]) => { window.__pk = null;
+        try { await (0, eval)('(async()=>{' + pick + '\n})()') } catch (e) { return { err: String(e) } }
+        const a = document.activeElement; if (a && a.matches && a.matches(sel)) a.blur();   // pick 没让框失焦，也按收键盘处理
+        await new Promise(r => setTimeout(r, 150)); window.__kbh = 0; visualViewport.dispatchEvent(new Event('resize')); await new Promise(r => setTimeout(r, 1200));
+        const el = document.querySelector(picked); if (!el) return { gone: true, picked, pk: window.__pk };
+        const s = window.__shown(el), same = window.__pk == null || el.dataset.v === window.__pk; return { ...s, pk: window.__pk, v: el.dataset.v, ok: s.ok && same } }, [c.pick, c.picked, c.sel]);
+      gen4++; tested++; T(`R019④ 登记 ${c.k} ${full}→${vis} 从${from}：点选后表单重画、键盘收起，选中的那一项完整在眼前`, r.ok, r);
+    }
+    T(`R019④ 登记 ${c.k}：至少测到 1 个组合（都点不到 = 这条等于没测）`, tested > 0, c.k);
+  }
+  T('R019③ 收起检查数量合理（防止检查失效）', gen3 >= 20, gen3);
+  T('R019④ 点选检查数量合理（防止检查失效：inputs.json 里至少一条带 pick，且测到）', gen4 >= 3, gen4);
   T('登记生成的可见性检查数量合理（防止检查失效）', gen >= 150, gen);
   await b.close();
   console.log(`input_visible: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
