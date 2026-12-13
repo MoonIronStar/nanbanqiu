@@ -1,13 +1,13 @@
 // T9 攒着的新动态（#335 后续，11-17）：读到下面时别人冒的新动态先攒着，不碰页面；
 // 攒着期间任何重画首页（改筛选 / 改「我的球场」…）都不许把攒着的提前画出来，回顶后也不许重复放一次；胶囊数跟着当前筛选走。
 const {open,ok,W,done}=require('./lib.cjs');
-(async()=>{const {b,pg,errs}=await open('pwa',{live:true});console.log('T9 攒着的新动态');
+(async()=>{const {b,pg,errs}=await open('pwa',{live:true,real:true});console.log('T9 攒着的新动态（真实模式：新动态 = feed 轮询读到的）');
 const hold=async()=>{await pg.evaluate(()=>{document.querySelector('#d0 [data-sc="home"]').scrollTop=900});await W(400);
   for(let i=0;i<30;i++){if(await pg.evaluate(()=>(SBV.pend||[]).length>0))return true;await W(500)}return false};
 const snap=()=>pg.evaluate(()=>{const d=document.querySelector('#d0'),ids=[...d.querySelectorAll('[data-s="home"] [data-ln]')].map(e=>e.dataset.ln),p=d.querySelector('[data-more]');
   return {ids,dup:ids.filter((x,i)=>ids.indexOf(x)!==i),pend:(SBV.pend||[]).map(x=>String(x.id)),pill:p.classList.contains('show')?p.textContent:'',st:d.querySelector('[data-sc="home"]').scrollTop}});
 // A：攒着时重画首页
-ok(await hold(),'滚到下面后，别人的新动态被攒着（胶囊出现）');
+ok(await hold(),'滚到下面后，别人的新动态被攒着（胶囊出现）');await pg.evaluate(()=>{SBV.every=1e9;SBV.lastPoll=Date.now()});   // 攒到了就停：后面只验攒着的这几条，别让下一次轮询在点胶囊后又攒一条（真实模式每 3 秒一拍）
 let s=await snap();ok(s.pend.length>0&&/新动态/.test(s.pill),'胶囊写着数量',s.pill);
 await pg.evaluate(()=>SBV.api.setHome('Kooyong,Glen Iris'));await W(600);
 s=await snap();

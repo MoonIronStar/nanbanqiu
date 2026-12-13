@@ -119,3 +119,9 @@
 - **补丁从分叉点取**：`git diff $(git merge-base HEAD origin/main)`（没提交的新文件先 `git add -N`）。对 `origin/main` 取会把 main 上别人的新提交反着带进补丁（W2 第一次取成 6 个文件、删了别人 54 行）。
 - **补丁贴进接手 Issue 正文**：写明基底提交号、`git apply --check` 过没过、先红后绿的数字（旧代码几项红、补丁后几项绿）、剩哪几步。W2 这样交，接手方 15 分钟就合并了，没有回头问。
 - 接手方照常重跑先红后绿和 `run_all --changed`，别直接信补丁作者的数字。
+
+## 二十八、云会话给浏览器测试拿「先红」证据（12-13，#1350 → #1364 #1366）
+- **变异提交 + 回退提交一起推**：变异提交单独代跑 `gh api -X POST repos/<仓库>/actions/workflows/local-tests.yml/dispatches -f ref=main -f 'inputs[sha]=<变异完整提交号>'`，头提交照常 `ci_wait.sh --local <PR号>`，两个并行约 10 分钟。PR 描述写两次运行链接和数字（#1364：变异 305 过 / 2 红，红的恰是两条新断言；头提交全绿）。压缩合并后变异不进 main。
+- **头提交代跑会把改过的浏览器测试跑两遍**（`input_visible` 约 2 × 369s），`ci_wait --local` 默认 540s 先到点退出 3：再调一次接着等，不是失败。
+- **一个 Issue 里互不相干的几项拆两个分支并行**：第二个用 `git worktree add /tmp/wt<名> origin/main -b <分支>`，不切主目录；两个 `land_pr` 各自后台跑，main 前进但文件不重叠时不用重跑。
+- **被打断后先实查再续**：会话重启会杀后台 `land_pr`；接着做前先看 PR `merged`、头提交和最新评论（#1317 是别的会话凭 PR 上的「交接」留言接着合并的）。

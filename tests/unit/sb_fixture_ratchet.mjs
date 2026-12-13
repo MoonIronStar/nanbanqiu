@@ -7,7 +7,6 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
 const ALLOW = [   // 剩下的（12-12）：迁一个删一行
   'tests/e2e/sb_publish.mjs',
   'tests/visual/shots.js',
-  'tests/场边/lib.cjs',
 ];
 export const INJECT = /addInitScript\(\s*SB_FIXTURE_JS\b/;
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name === 'reports' || e.name === 'node_modules' ? [] : walk(path.join(d, e.name))) : /\.(c|m)?js$/.test(e.name) ? [path.join(d, e.name)] : []);
