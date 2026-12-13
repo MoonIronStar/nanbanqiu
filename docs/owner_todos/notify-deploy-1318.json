@@ -1,0 +1,1 @@
+{"id": "notify-deploy-1318", "title": "部署发送程序，让推送文案换成新版（#1318 已合并，网页已上线；deploy-notify 工作流因没配 Cloudflare 密钥跳过，正式发送程序还是旧文案「给你点了网球 🎾」）：在所有者电脑上 `cd ~/nanbanqiu-git && git pull && node tools/deploy_notify.mjs --expect=d79bfba5ce`（指纹 = main 上 node tools/worker_version.mjs 的输出；跑前再算一次，变了就用新的），脚本报「线上已是这一版」才算完；做完在对话里说一声，AI 记回执", "blocks": "#1318 推送文案「XX 给你点了赞」在正式站生效", "who": "owner"}

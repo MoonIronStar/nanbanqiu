@@ -1,0 +1,1 @@
+{"id": "citytz-prod-on", "title": "拍板：球局城市时区开关 NBQ_CITYTZ_ON 正式站要不要改默认开（#997；测试库预览站已默认开，协作者 12-12 两台手机真机核对通过，回执 citytz-device-check）。在对话里说「开」或「先不开」，AI 按说法改 tests/spec/release_contract.json 并开 PR", "blocks": "#997 城市时区在正式站生效", "who": "owner"}
