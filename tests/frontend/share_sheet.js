@@ -111,6 +111,13 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     } else T(`${tag} 徽章：演示用户有已获得的徽章`, false);
     // ⑧ 球局「发到小红书」（手机端，单渠道）：同一个组件，不画标签，有返回；生图一次；点主按钮 = 复制文案 + 系统分享带图
     const gid = await pg.evaluate(() => GAMES.find(g => g.share_code).id);
+    const shareLabel = await pg.evaluate(([id, web]) => {
+      if (web) closeModal(); else closeSheet();
+      const g = GAMES.find(x => x.id === id); g.host_id = ME.id; g.status = 'open'; g.starts_at = new Date(Date.now() + 24 * 36e5).toISOString();
+      if (web) select(id); else openDetail(id);
+      return document.querySelector(web ? '#colR .dp-f [data-a="share"]' : '#dAct [data-a="share"]')?.textContent.trim();
+    }, [gid, W]);
+    T(`${tag} 球局详情分享入口文案不预设渠道`, shareLabel === '分享球局', shareLabel);
     const ticket = await pg.evaluate(id => {const c=api.get(id),d=document.createElement('div');d.innerHTML=ogAHTML(c);return {html:d.innerHTML,text:xhsText(c),otherText:shareText(c)}},gid);
     T(`${tag} 球局小红书文案不含外链`, !/(https?:\/\/|www\.|nanbanqiu\.app|\/g\/)/i.test(ticket.text), ticket.text);
     T(`${tag} 非小红书球局文案仍保留分享链接`, /https?:\/\//i.test(ticket.otherText), ticket.otherText);
