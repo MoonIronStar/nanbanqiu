@@ -5,14 +5,14 @@
 // 地图瓦片偶发加载失败（限流 / 网络抖动）会留下灰块：失败的瓦片自动重试 3 次（间隔递增）；失败次数记在 window.TILE_ERR 方便排查
 function tileRetry(l){l.on('tileerror',e=>{const t=e.tile;window.TILE_ERR=(window.TILE_ERR||0)+1;t._rt=(t._rt||0)+1;if(t._rt<=3){const u=(t._u0=t._u0||t.src);setTimeout(()=>{t.src=u+(u.includes('?')?'&':'?')+'_r='+t._rt},700*t._rt)}})}
 function scText(uid,to){const u=U(uid),s=stats(uid),home=(u.home_club_ids||[])[0]||s.topClub,club=home?VEN[home].short:'';
-  return to==='xhs'?{title:`${CITY.zh}找球友｜UTR ${f1(u.ntrp)} 🎾`,body:`${club?club+' · ':''}在南伴球打了 ${s.played} 场，欢迎扫图上的二维码约我打球～\n#${CITY.tag} #${CITY.zh}约球 #网球搭子 #南伴球`}
+  return to==='xhs'?{title:`${CITY.zh}找球友｜UTR ${f1(u.ntrp)} 🎾`,body:`${club?club+' · ':''}在南伴球打了 ${s.played} 场，期待在球场遇见一起打球的你～\n#${CITY.tag} #${CITY.zh}约球 #网球搭子 #南伴球`}
     :{body:`在南伴球打了 ${s.played} 场球 🎾 UTR ${f1(u.ntrp)}${club?' · '+club:''}，扫码约我打球`}}
 const scCopyText=(uid,to)=>{const t=scText(uid,to);return to==='xhs'?t.title+'\n'+t.body:t.body};
 // 预览外壳：M(宽) 是放分享图的位置（组件负责骨架 → 图）。这里不画球员卡本身——预览就是生成好的那张图（所见即所得）
 function scPrevHTML(uid,to,M){const u=U(uid),t=scText(uid,to);
-  if(to==='xhs')return `<div class="sc-xhs">${M(208)}<div class="sc-xt">${esc(t.title)}</div><div class="sc-xu">${av(u,'sm')}<span>${esc(u.name.split(' ')[0])}</span><i>♡ 0</i></div></div>`;
+  if(to==='xhs')return `<div class="sc-xhs">${M(164)}<div class="sc-xt">${esc(t.title)}</div><div class="sc-xu">${av(u,'sm')}<span>${esc(u.name.split(' ')[0])}</span><i>♡ 0</i></div></div>`;
   return `<div class="sc-mo">${av(u)}<div class="sc-mb"><b>${esc(u.name.split(' ')[0])}</b><p>${esc(t.body)}</p>${M(172)}<small>刚刚</small></div></div>`}
-function saveCard(uid){return NbqShare.open({key:'card',title:'分享球员卡',ratio:640/520,
+function saveCard(uid){return NbqShare.open({key:'card',title:'分享球员卡',ratio:k=>k==='xhs'?360/480:640/520,
   channels:[{k:'moments',label:'微信',cta:'分享到微信',app:'微信'},{k:'xhs',label:'小红书',cta:'发到小红书',app:'小红书'}],
   make:k=>scBlob(uid,k),preview:(k,M)=>scPrevHTML(uid,k,M),text:k=>scCopyText(uid,k),file:()=>`nanbanqiu-${fmtNo(U(uid).no)}.png`,
   subs:[{k:'link',label:'复制链接',icon:'i-link',run:()=>copy(profileUrl(U(uid),'link'),'链接已复制')}]})}
