@@ -1,7 +1,8 @@
 // 场边照片上传的 JPEG 校验（#393 P1，server/api/photo_jpeg.mjs）：结构 / 完整像素解码 / EXIF·XMP·IPTC / 宽高与像素 / 大小。
 //   用可解码的 JPEG 与保留首尾标记但损坏扫描数据的 JPEG；每条「拒绝」用例对应一类误传或截断。
 import path from 'path'; import { fileURLToPath } from 'url';
-import jpegJs from 'jpeg-js';
+import { createRequire } from 'node:module';
+const jpegJs = createRequire(import.meta.url)('jpeg-js');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 const { checkJpeg, PHOTO_MAX_PIXELS, PHOTO_VARIANTS } = await import(path.join(DIR, 'server/api/photo_jpeg.mjs'));
 const { seg, asc, jpeg } = await import(path.join(HERE, '..', 'lib', 'jpeg_sample.mjs'));

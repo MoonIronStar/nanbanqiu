@@ -1,5 +1,6 @@
 // 造实际可解码的 JPEG 样张；可选项用于插入元数据、伪造坏尺寸或破坏扫描数据。
-import jpegJs from 'jpeg-js';
+import { createRequire } from 'node:module';
+const jpegJs = createRequire(import.meta.url)('jpeg-js');
 
 export const seg = (m, d) => [0xFF, m, (d.length + 2) >> 8, (d.length + 2) & 255, ...d];
 export const asc = s => [...s].map(c => c.charCodeAt(0));
