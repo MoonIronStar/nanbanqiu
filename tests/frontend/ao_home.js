@@ -50,7 +50,8 @@ const CARDS = [
     await p.click('#aoCards [data-ao="go"]'); const np = await pop; await np.waitForLoadState();
     T(f + ' 官网按钮开新窗口', !!np && /^https:\/\/ausopen\.com\/schedule/.test(np.url()), np && np.url());
     T(f + ' 三张卡三个页签，第一个亮', (await p.$$eval('.ao-dots [data-ao="dot"]', a => a.map(e => e.className.includes('on')))).join() === 'true,false,false');
-    await p.click('.ao-dots [data-i="2"]'); await p.waitForFunction(() => document.getElementById('aoCards').scrollLeft >= document.getElementById('aoCards').scrollWidth - document.getElementById('aoCards').clientWidth - 2, null, { timeout: 4000 }); await p.settle(300);
+    await p.click('.ao-dots [data-i="2"]'); await p.waitForFunction(() => document.getElementById('aoCards').scrollLeft >= document.getElementById('aoCards').scrollWidth - document.getElementById('aoCards').clientWidth - 2, null, { timeout: 4000 });
+    await p.waitForFunction(() => document.querySelector('.ao-dots [data-i="2"]').classList.contains('on'), null, { timeout: 3000 }).then(() => 0, () => 0);   // 滚动事件最后一帧可能晚到；到时没亮下面照样判红
     const at = await p.evaluate(() => { const s = document.getElementById('aoCards'); return [s.scrollLeft > 0, s.scrollLeft, s.firstElementChild.offsetWidth, s.scrollWidth, [...document.querySelectorAll('.ao-dots [data-i]')].findIndex(e => e.classList.contains('on'))] });
     T(f + ' 点页签：滚到那张、那个页签亮', at[0] && at[4] === 2, at); await close(p);
 

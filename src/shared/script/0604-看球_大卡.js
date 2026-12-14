@@ -5,7 +5,7 @@
 const AO_TO={url:v=>{try{window.open(v,'_blank','noopener')}catch(_){}}};
 function aoCardHTML(c,i){const big=c.big||{},body=c.body||{},btns=(c.buttons||[]).filter(b=>b&&b.to&&AO_TO[b.to.kind]).slice(0,2);
   const mid=body.kind==='line'&&body.text?`<p class="ao-cbody">${esc(body.text)}</p>`:'';   // quote 存的是帖子编号，帖子正文第二批才读得到，先不画
-  return `<article class="ao-card ao-t${[1,2,3,4].includes(c.tone)?c.tone:1}" data-i="${i}">
+  return `<article class="ao-card" data-tone="${[1,2,3,4].includes(c.tone)?c.tone:1}" data-i="${i}">
   ${c.eyebrow?`<div class="ao-eye">${esc(c.eyebrow)}</div>`:''}
   <div class="ao-head">${big.text?`<div class="ao-big"><b>${esc(big.text)}</b>${big.unit?`<span>${esc(big.unit)}</span>`:''}</div>`:''}<h3>${esc(c.title)}</h3></div>
   ${mid}${btns.length?`<div class="ao-cbtns">${btns.map((b,j)=>`<button data-ao="go" data-c="${i}" data-b="${(c.buttons||[]).indexOf(b)}" class="${j?'':'pri'}">${esc(b.label)}</button>`).join('')}</div>`:''}</article>`}

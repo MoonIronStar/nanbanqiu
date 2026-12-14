@@ -15,12 +15,13 @@
 .ao-fail span{flex:1;min-width:0}
 .ao-fail button{flex:none;padding:5px 12px;border:1px solid currentColor;border-radius:999px;font-size:13px;color:var(--ink);background:none}
 /* 大卡轮播：横滑、卡间距 10px；页签当前项浅绿底。圆角、字号、配色取标尺和现有色板（原型的 18px / 12.5px / 40px 不在标尺里） */
+.ao-sec{margin-top:28px}
 .ao-hero{margin-top:12px}
 .ao-cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .ao-cards::-webkit-scrollbar{display:none}
 .ao-card{flex:0 0 100%;scroll-snap-align:start;min-width:0;box-sizing:border-box;padding:18px;border-radius:16px;color:#fff}
-.ao-t1{background:linear-gradient(150deg,#052A22,#0F7A5C)}.ao-t2{background:linear-gradient(150deg,#0A3A86,#1C82E0)}
-.ao-t3{background:linear-gradient(150deg,#8A1E0B,#E4572A)}.ao-t4{background:linear-gradient(150deg,#080B14,#1B2540)}
+.ao-card[data-tone="1"]{background:linear-gradient(150deg,#052A22,#0F7A5C)}.ao-card[data-tone="2"]{background:linear-gradient(150deg,#0A3A86,#1C82E0)}
+.ao-card[data-tone="3"]{background:linear-gradient(150deg,#8A1E0B,#E4572A)}.ao-card[data-tone="4"]{background:linear-gradient(150deg,#080B14,#1B2540)}
 .ao-eye{font-size:13px;opacity:.75}
 .ao-head{display:flex;align-items:center;gap:14px;margin:8px 0}
 .ao-big{flex:none;text-align:center;padding-right:14px;border-right:1px solid rgba(255,255,255,.35)}
