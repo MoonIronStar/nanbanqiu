@@ -89,7 +89,7 @@ const FLOWS = [
   // ---- R004（12-11 复盘 §6 第 1、2 项）：用例从 tests/spec/inputs.json 生成，登记即覆盖（open 是打开脚本；「免：理由」只许 D / E 类，input_audit 核）----
   // {未滚动, 滚到底, 框贴底} × {560, 699, 844}：先滚好，像真人一样点（focus 带 preventScroll，不替 iOS 滚）→ 只缩可视视口，让 0285 自己加 .kb
   // → INV-1：聚焦框完整在弹层与可视区内、两角最上层都是它；再输入两行仍看得见。点之前就不在屏上的组合跳过（真人点不到）；只读框不弹键盘，不算。
-  // 类别属实：A 在 .sheet.top；B 的弹层有 .kbhide 或 data-kb-scroller；C 在 .nbqflow。CAT_BASELINE 是存量不属实（只许减，属实了就从这里删）。
+  // 类别属实：A 在 .sheet.top；B 的弹层有 .kbhide 或 data-kb-scroller；C 在 .nbqflow；D 在 #sheet 里但不是 A–C；E 不在 #sheet 也不在 .nbqflow。CAT_BASELINE 是存量不属实（只许减，属实了就从这里删）。
   const SPEC = JSON.parse(fs.readFileSync(process.env.NBQ_INPUTS || path.join(DIR, 'tests/spec/inputs.json'), 'utf8'));
   const CASES = [...Object.entries(SPEC), ...Object.entries(SPEC['无id输入'] || {})].filter(([, v]) => v && typeof v.open === 'string' && !/^免[:：]/.test(v.open))
     .map(([k, v]) => ({ k, js: v.open, sel: v.sel || (/^data-/.test(k) ? `[${k}]` : '#' + k), cat: v.键盘, pick: v.pick, picked: v.picked, picks: v.picks }));
@@ -112,6 +112,7 @@ const FLOWS = [
     if (from === '滚到底') sc.scrollTop = 1e5; else if (from === '框贴底') sc.scrollTop += el.getBoundingClientRect().bottom - bot(); else sc.scrollTop = 0;
     const c = el.getBoundingClientRect(), tappable = c.top >= 0 && c.bottom <= bot() + 1, sh = el.closest('#sheet');
     const cat = { A: !!el.closest('.sheet.top'), B: !!(sh && sh.querySelector('.kbhide,[data-kb-scroller]')) || !!el.closest('[data-kb-scroller]'), C: !!el.closest('.nbqflow,#nbqflow') };
+    cat.D = !!sh && !cat.A && !cat.B && !cat.C; cat.E = !sh && !cat.C;   // #1350：D = 没接 A–C 版面的普通弹层；E = 不在弹层里（页内 / 独立浮层）。桌面网页的 D 不在这里测
     if (tappable) el.focus({ preventScroll: true }); return { n: L.length, tappable, cat } }, [c.js, c.sel, i, from]);
   const seen = (sel, vis) => p4.evaluate(([sel, vis]) => { const el = document.activeElement; if (!el || !el.matches(sel)) return { lost: true };
     const c = el.getBoundingClientRect(), s = (el.closest('.sheet') || document.documentElement).getBoundingClientRect(), on = (x, y) => { const h = document.elementFromPoint(x, y); return !!h && (h === el || el.contains(h) || h.tagName === 'LABEL' && h.contains(el)) };
