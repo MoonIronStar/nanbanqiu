@@ -10,10 +10,27 @@ export const SITE = 'https://staging.nanbanqiu-preview.pages.dev', WAIT_MS = 10 
 // compare(staging...main).status：ahead = main 比 staging 多（可快进）；identical = 一样；behind / diverged = 不能快进
 export const decide = status => status === 'ahead' ? 'push' : status === 'identical' ? 'noop' : 'skip';
 export const versionOk = (json, sha) => { try { return String(JSON.parse(json).sha || '').startsWith(sha.slice(0, 7)) } catch { return false } };
+export const latestPagesCheck = checks => [...(Array.isArray(checks) ? checks : [])]
+  .filter(check => check?.name === 'Cloudflare Pages')
+  .sort((a, b) => Number(b.id) - Number(a.id))[0] || null;
+export const pagesCheckSummary = check => check && ({
+  name: check.name, status: check.status, conclusion: check.conclusion,
+  details_url: check.details_url || '',
+  output: {
+    title: String(check.output?.title || '').slice(0, 200),
+    summary: String(check.output?.summary || '').slice(0, 1200)
+  }
+});
+export const pagesDeploymentFailure = checks => {
+  const check = latestPagesCheck(checks);
+  if (check?.status !== 'completed' || check.conclusion !== 'failure') return null;
+  return pagesCheckSummary(check);
+};
 
 async function main() {
   const dry = process.argv.includes('--dry'), R = REPO;
   const gh = (...a) => execFileSync('gh', ['api', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const checksFor = sha => JSON.parse(gh(`repos/${R}/commits/${sha}/check-runs?per_page=100`)).check_runs || [];
   const main = gh(`repos/${R}/git/ref/heads/main`, '--jq', '.object.sha');          // 始终同步到「现在的 main」，不是触发事件那个提交（排队时旧事件不会把 staging 拉回去）
   const status = gh(`repos/${R}/compare/staging...${main}`, '--jq', '.status'), act = decide(status);
   console.log(`main ${main.slice(0, 7)} · staging 相对关系 ${status} → ${act}`);
@@ -23,8 +40,14 @@ async function main() {
   const t0 = Date.now(); let last = '';
   while (Date.now() - t0 < WAIT_MS) {
     try { last = await (await fetch(`${SITE}/version.json?_=${Date.now()}`, { cache: 'no-store' })).text(); if (versionOk(last, main)) { console.log(`✅ 测试站已是 ${main.slice(0, 7)}（${Math.round((Date.now() - t0) / 1e3)} 秒）`); return } } catch { }
+    const failed = pagesDeploymentFailure(checksFor(main));
+    if (failed) { console.log(`Cloudflare Pages 部署检查失败：${JSON.stringify(failed)}`); process.exit(1) }
     await new Promise(r => setTimeout(r, STEP_MS));
   }
-  console.log(`::error::测试站 10 分钟内没有更新到 ${main.slice(0, 7)}（现在：${last.slice(0, 120)}）。看 Cloudflare Pages 的 staging 分支构建是否失败`); process.exit(1);
+  const latest = latestPagesCheck(checksFor(main));
+  console.log(`::error::测试站 10 分钟内没有更新到 ${main.slice(0, 7)}（现在：${last.slice(0, 120)}）`);
+  if (latest) console.log(`最新 Cloudflare Pages 检查：${JSON.stringify(pagesCheckSummary(latest))}`);
+  else console.log('目标提交没有 Cloudflare Pages 检查记录；请检查 Pages 分支构建触发与 GitHub 集成。');
+  process.exit(1);
 }
 if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url))) main();
