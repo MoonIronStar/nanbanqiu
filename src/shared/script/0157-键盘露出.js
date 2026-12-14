@@ -8,8 +8,9 @@
        hold   收起键盘后 1.5 秒内把框放回失焦时离弹层顶的位置；有 4 秒内的 [data-reveal]（刚选中的项、刚展开的表单）就改为露出它
      NbqKb.fresh(x)  不等键盘：把 4 秒内的 [data-reveal]（默认弹层里第一个）挪进可见区，放不下保顶部（12-14 #1380 真机：点「添加球场」后表单在下方）
      NbqKb.into(sc, el, {pad, tail, clamp})  把 el 挪进滚动容器 sc 的可见区；只改 sc.scrollTop。0285 aria 的 data-reveal 也用它。
-   边界：只改弹层自己的滚动，不读可视视口、不动外壳（INV-2 / INV-7：视口只归 0285）；露出只在键盘开着（.device.kb）时动（INV-6）；收起保位沿用原 0180 的写法，不判 .device.kb（失焦后 .kb 很快就摘了）。
-   行为与改造前三份逐条一致（旧测试一行不改：growth_kb、kb_anchor、input_visible）。 */
+   边界：只改弹层自己的滚动，不读可视视口、不动外壳（INV-2 / INV-7：视口只归 0285）；露出只在键盘开着（.device.kb）时动（INV-6）；收起保位沿用原 0180 的写法，不判 .device.kb（失焦后 .kb 很快就摘了）；
+     fresh 是例外：不判键盘，只在页面刚点开新内容（4 秒内的 [data-reveal]）时挪一次弹层，属于点击的直接结果，不是键盘带来的版面变化（INV-6 管的是后者）。
+   R005 改造时行为与前三份逐条一致（旧测试一行不改：growth_kb、kb_anchor、input_visible）；12-14 加 fresh 与「放不下保顶部」，矮的芯片结果不变。 */
 (function(){
   const into=(sc,el,o)=>{o=o||{};const pad=o.pad==null?8:o.pad,v=sc.getBoundingClientRect(),a=el.getBoundingClientRect();let top=a.top,bot=a.bottom;
     if(o.tail){const b=o.tail.getBoundingClientRect().bottom;if(b-top<=v.height-2*pad)bot=b}
