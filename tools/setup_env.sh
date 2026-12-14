@@ -51,7 +51,7 @@ elif ! NODE_PATH="$(npm root -g 2>/dev/null)" node -e "process.exit(require('fs'
   # 12-12（#1300）：云会话（Claude Duet 云任务等）关了浏览器下载（PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD / 下载地址指到本机），装不上——别再试，直接走云端代跑
   if [ -n "${PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD:-}" ] || printf '%s' "${PLAYWRIGHT_DOWNLOAD_HOST:-}" | grep -qE '://(127\.0\.0\.1|localhost)([:/]|$)'; then
     need "Playwright 浏览器本体缺失，且这台机器关了浏览器下载（云会话），装不上：本机测试改用 bash tools/ci_wait.sh --local <PR号> 在 GitHub 上代跑（land_pr.sh 会自动走；开发规矩.md §2）"
-  else need "Playwright 浏览器本体缺失（找过 $PWB）：npx playwright install chromium chromium-headless-shell"; fi
+  else need "Playwright 浏览器本体缺失（找过 ${PWB}）：npx playwright install chromium chromium-headless-shell"; fi
 else say "✓" "Playwright（包 + 浏览器）"; fi
 
 echo

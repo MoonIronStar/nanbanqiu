@@ -29,14 +29,14 @@ drop_branch() {
   #   本地电脑上的会话没有这层代理，git push --delete 能删
   # 11-13：new_branch.sh 在单分支克隆里给分支加过点名 fetch 规则；分支删了不清掉，之后每次 git fetch 都报错
   git config --unset-all remote.origin.fetch "^\+refs/heads/$HEAD:" 2>/dev/null || true
-  local gone="🗑️ 分支 $HEAD 已删（恢复：git push origin $SHA:refs/heads/$HEAD）"
+  local gone="🗑️ 分支 ${HEAD} 已删（恢复：git push origin $SHA:refs/heads/${HEAD}）"
   gh api -X DELETE "repos/$R/git/refs/heads/$HEAD" --silent 2>/dev/null && { echo "$gone"; return 0; }
   # pre-push 钩子默认拦「删远端分支」：这里是已核对过的已合并分支，带上放行原因
   NBQ_REWRITE="pr_merge #$N 删已合并分支" git push -q origin --delete "$HEAD" >/dev/null 2>&1 && { echo "$gone"; return 0; }
-  for i in 1 2 3 4 5; do gh api "repos/$R/git/ref/heads/$HEAD" --silent 2>/dev/null || { echo "$gone（GitHub 合并后自动删除）"; return 0; }; sleep 3; done
+  for i in 1 2 3 4 5; do gh api "repos/$R/git/ref/heads/$HEAD" --silent 2>/dev/null || { echo "${gone}（GitHub 合并后自动删除）"; return 0; }; sleep 3; done
   echo "⚠️ 分支 $HEAD 15 秒后还在（云端会话删不了，GitHub 也还没自动删）：过几分钟 node tools/branch_prune.mjs 看；还在就由所有者 --apply"
 }
-[ "$STATE" = open ] && [ "$BASE" = main ] && yes "PR #$N 打开着，目标 main（分支 $HEAD，提交 ${SHA:0:7}）" || no "PR #$N 状态 $STATE / 目标 $BASE / 已合并 $MERGED"
+[ "$STATE" = open ] && [ "$BASE" = main ] && yes "PR #$N 打开着，目标 main（分支 ${HEAD}，提交 ${SHA:0:7}）" || no "PR #$N 状态 $STATE / 目标 $BASE / 已合并 $MERGED"
 git fetch -q origin main "$HEAD" 2>/dev/null; git fetch -q --unshallow 2>/dev/null || true
 git cat-file -e "$SHA^{commit}" 2>/dev/null || git fetch -q origin "$SHA" 2>/dev/null
 # 11-12：闸门只认 main 上的版本。本脚本和它执行的检查在工作区里跑，分支上改过（哪怕没提交）就可能被放宽；
@@ -46,15 +46,15 @@ GD=$(git diff --name-only origin/main -- $GATE 2>&1) && [ -z "$GD" ] || { echo "
 # 11-11（#125，所有者定）：main 前进了不一定要重合 main——只多文档、或文件完全不重叠且合并预演干净，就认 PR 上已测结果（tools/merge_drift.sh；库结构 / 闸门 / CI 永远严格）
 RELAXED=0
 if git merge-base --is-ancestor origin/main "$SHA" 2>/dev/null; then yes "可以快进（main 是这个提交的祖先）"
-elif DR=$(bash tools/merge_drift.sh "$SHA" 2>&1); then RELAXED=1; yes "main 前进了，但$DR；改用带 sha 守卫的压缩合并（合并后 main 自己再跑一次测试兜底，红了立刻 revert）"
-else no "不能快进：main 有 PR 之外的新提交（放宽没过：$DR）。在分支上  bash tools/sync_main.sh  合 main 并推分支（不用强推；分支太老没有这个脚本就  git show origin/main:tools/sync_main.sh | bash），等 PR 上的测试对新提交跑完再合并。已有的独立复核留言在「只多合并 main」时自动沿用（tools/review_carry.mjs）"; fi
+elif DR=$(bash tools/merge_drift.sh "$SHA" 2>&1); then RELAXED=1; yes "main 前进了，但${DR}；改用带 sha 守卫的压缩合并（合并后 main 自己再跑一次测试兜底，红了立刻 revert）"
+else no "不能快进：main 有 PR 之外的新提交（放宽没过：${DR}）。在分支上  bash tools/sync_main.sh  合 main 并推分支（不用强推；分支太老没有这个脚本就  git show origin/main:tools/sync_main.sh | bash），等 PR 上的测试对新提交跑完再合并。已有的独立复核留言在「只多合并 main」时自动沿用（tools/review_carry.mjs）"; fi
 # 11-07：只改 *.md 的 PR（没有任何文件会触发 tests / tests-fast 的 paths）不需要测试运行，别为文档白烧 25 分钟 Actions
 CHG=$(git -c core.quotepath=off diff --name-only "$(git merge-base origin/main "$SHA" 2>/dev/null || echo origin/main)" "$SHA" 2>/dev/null)
 # 11-26：不只 *.md——文档 + 图片 / 海报定稿等「没有任何文件命中 tests 的 paths」的 PR 同样没有运行记录，也不该为它跑测试（正则与 gate.sh 的 TESTS_RE 等价，tests/unit/ci_paths 盯着）
 TESTS_RE='^(src/.*|.*\.(html|js|mjs|cjs|sql|py|json|jsonc|sh)|manifest\.webmanifest|tests/.*|\.github/(workflows|actions)/.*|\.githooks/.*|\.gitattributes|vendor/.*)$'
 DOCS_ONLY=0; [ -n "$CHG" ] && ! echo "$CHG" | grep -vE '^marketing/icons/' | grep -qE "$TESTS_RE" && DOCS_ONLY=1
 for W in tests-fast tests; do
-  if [ "$DOCS_ONLY" = 1 ]; then yes "$W：只改文档 / 图片等不触发测试的文件，不需要运行记录"; continue; fi
+  if [ "$DOCS_ONLY" = 1 ]; then yes "${W}：只改文档 / 图片等不触发测试的文件，不需要运行记录"; continue; fi
   L=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=50" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\") \(.id)\"" 2>/dev/null)
   # 11-05：最新提交只改文档时 tests-fast 的 paths 不触发，没有任何运行记录——自动手动触发一次并等它跑完（--check 只提示，不触发）
   # 没有运行记录时 jq 输出的是「null  null」（三个字段都是 null），不是「null」——11-05 因此从没自动触发过
@@ -69,11 +69,11 @@ for W in tests-fast tests; do
       done
     fi
   fi
-  case "$L" in "completed success "*) yes "$W 通过（运行 ${L##* }）"; CI_IDS="$CI_IDS $W#${L##* }";; "null"*|"") no "$W：这个提交还没有运行记录";; *) no "$W：$L";; esac
+  case "$L" in "completed success "*) yes "$W 通过（运行 ${L##* }）"; CI_IDS="$CI_IDS $W#${L##* }";; "null"*|"") no "${W}：这个提交还没有运行记录";; *) no "${W}：$L";; esac
 done
 # 11-13（#252 事故）：workflow-lint 红了仍被放行合并——除 tests / tests-fast 外，这个提交上别的 PR 检查（每个工作流取最新一次）有「失败」也不能合
 OF=$(gh api "repos/$R/actions/runs?head_sha=$SHA&event=pull_request&per_page=100" --jq '[.workflow_runs[]|select(.path|test("/tests(-fast)?\\.yml$")|not)]|group_by(.path)|map(sort_by(.created_at)|last)|map(select(.conclusion=="failure")|.name)|join("、")' 2>/dev/null)
-[ -z "$OF" ] && yes "其他 PR 检查没有红的" || no "其他检查红了：$OF（看注解修，推新提交）"
+[ -z "$OF" ] && yes "其他 PR 检查没有红的" || no "其他检查红了：${OF}（看注解修，推新提交）"
 if [ -n "$(git diff --name-only origin/main "$SHA" -- schema.sql server/migrations ':!server/migrations/_bundle.sql')" ]; then   # 11-11：_bundle.sql 是生成文件（ADR 0011），不算库结构改动
   # db-parity 算不算数只有一份实现（11-13，#241）：以库结构最后一次改动为准，只多合并 main 不作废；tools/merge_gate.mjs 也调它
   read -r DS DID DT <<<"$(bash tools/merge_drift.sh --db-parity "$SHA")"
@@ -83,7 +83,7 @@ if [ -n "$(git diff --name-only origin/main "$SHA" -- schema.sql server/migratio
   elif [ "${DS:-}" = ok ]; then yes "改了数据库：db-parity 在库结构最后一次改动（${DT:-}）之后通过（运行 ${DID:-}）"; else no "改了数据库：需要在库结构最后一次改动（${DT:-?}）之后跑 db-parity 并通过（先在正式库跑迁移）。现在：${DID:-没有}"
     echo "    ① 正式库迁移（所有者在 production-migrate 批准，结束自动跑 db-parity）：$MIGCMD"; echo "    ② 迁移已执行过、只补跑核对：$DBPCMD"
   # 11-18：卡在所有者才能做的一步时，自动 @ 所有者留言（pr_say 按提交号去重，不会刷屏），不靠会话记得说
-  bash tools/pr_say.sh "$N" 需要你操作 "${SHA:0:7}" "@SMG562 本 PR 改了数据库，卡在你才能做的一步：先在正式库跑迁移（先只读查有无受影响的行）：「$MIGCMD」（看完计划页的 SQL 在 production-migrate 批准，结束自动跑 db-parity）；已执行过的只补跑：「$DBPCMD」。有「较大风险」的还要预览站真机两项（刷新后还在、换设备登录还在）。做完回一句「好了」，我接着合并。" >/dev/null 2>&1 || true; fi
+  bash tools/pr_say.sh "$N" 需要你操作 "${SHA:0:7}" "@SMG562 本 PR 改了数据库，卡在你才能做的一步：先在正式库跑迁移（先只读查有无受影响的行）：「${MIGCMD}」（看完计划页的 SQL 在 production-migrate 批准，结束自动跑 db-parity）；已执行过的只补跑：「${DBPCMD}」。有「较大风险」的还要预览站真机两项（刷新后还在、换设备登录还在）。做完回一句「好了」，我接着合并。" >/dev/null 2>&1 || true; fi
 else yes "没改数据库结构，不需要 db-parity"; fi
 PB=$(node tools/pr_body_check.mjs "$N" --merge 2>&1) && yes "PR 描述：入口清单 + 真机两项核对通过" || { no "PR 描述核对没过："; echo "$PB" | sed 's/^/    /'; }
 ME=$(gh api user --jq .login 2>/dev/null || echo "")
@@ -91,7 +91,7 @@ case "$(echo "$CHG" | node tools/decision_card.mjs --level 2>/dev/null)" in
   owner) if [ "$ME" = SMG562 ]; then yes "改了红线文件：所有者本人合并"
     elif git show origin/main:.github/CO_OWNERS 2>/dev/null | grep -v '^#' | grep -qxF "$ME"; then   # 名单只认 main 上的版本
       if BAD=$(echo "$CHG" | node tools/decision_card.mjs --co-ok "$ME"); then yes "改了红线文件：共同所有者 $ME 合并（这些路径的 CODEOWNERS 行都写了他）"
-      else no "改了红线文件：${BAD:-读不到 CODEOWNERS} 的 CODEOWNERS 行没写 $ME，要所有者（SMG562）合，在 PR 上说明后等点头"; fi
+      else no "改了红线文件：${BAD:-读不到 CODEOWNERS} 的 CODEOWNERS 行没写 ${ME}，要所有者（SMG562）合，在 PR 上说明后等点头"; fi
     else no "改了红线文件（CODEOWNERS）：只有所有者（SMG562）或共同所有者（.github/CO_OWNERS）能合，在 PR 上说明后等点头"; fi ;;
   review) PASS=$(gh api "repos/$R/issues/$N/comments" --paginate --jq '[.[]|select(.user.type!="Bot")|.body]' 2>/dev/null | node tools/review_state.mjs pass 2>/dev/null)   # 解析统一在 review_state.mjs（只认留言第一行，#201）
     if printf '%s\n' "$PASS" | grep -qx "${SHA:0:7}"; then yes "独立复核：已有「通过 ${SHA:0:7}」留言"
@@ -120,4 +120,4 @@ if [ "$ME" != SMG562 ] || [ "$RELAXED" = 1 ]; then
 fi
 NBQ_HOLD_OVERRIDE="${NBQ_HOLD_OVERRIDE:-pr_merge #$N 已核对暂停标记}" NBQ_UNTESTED="PR #$N CI 已绿$CI_IDS @${SHA:0:7}" git push origin "$SHA:refs/heads/main" || { echo "推送失败（不会强推）。"; exit 1; }
 drop_branch
-echo "→ 已快进合并：main = ${SHA:0:7}。接着：bash tools/gate.sh $SHA（等 smoke 跑完）"
+echo "→ 已快进合并：main = ${SHA:0:7}。接着：bash tools/gate.sh ${SHA}（等 smoke 跑完）"
