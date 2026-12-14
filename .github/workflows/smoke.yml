@@ -11,6 +11,11 @@ on:
     - cron: '17 1,13 * * *'   # 每日备份：UTC 01:17 / 13:17 = 墨尔本 12:17 / 00:17（夏令时），见 backup job
     - cron: '47 7,19 * * *'   # 备份冗余（11-24）：11-22 起 17 1,13 那条一次都没触发过（只有手动备份），GitHub 定时是尽力而为；再加 UTC 07:47 / 19:47 = 墨尔本 18:47 / 06:47
   workflow_dispatch:
+    inputs:
+      sha:   # #1398 ③ 演练：传一个不存在的提交号 → 冒烟按「推送」等版本 → 等不到 → stale-alert 留言
+        description: '按推送方式核对线上版本 = 这个提交号（留空 = 不等版本）'
+        required: false
+        default: ''
 concurrency:
   group: smoke-${{ github.event_name }}-${{ github.event.schedule }}-${{ github.ref }}
   cancel-in-progress: true
@@ -24,6 +29,8 @@ jobs:
       contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      live: ${{ steps.smoke.outputs.live }}   # #1398 ③：线上 /version.json 的 sha，给 stale-alert 用
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -32,9 +39,12 @@ jobs:
       - run: |
           npm i -g playwright@1.63.0
           npx -y playwright@1.63.0 install --with-deps chromium
-      - name: 冒烟（推送时等线上换成本次提交；定时 / 手动不等版本）
+      - name: 冒烟（推送时等线上换成本次提交；定时 / 手动不等版本，手动填了 sha 就等那个）
+        id: smoke
+        env:
+          IN_SHA: ${{ inputs.sha }}
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then node tools/smoke_prod.mjs --sha=${{ github.sha }}; else node tools/smoke_prod.mjs --no-wait; fi
+          if [ "${{ github.event_name }}" = "push" ]; then node tools/smoke_prod.mjs --sha=${{ github.sha }}; elif [ -n "$IN_SHA" ]; then node tools/smoke_prod.mjs --sha="$IN_SHA"; else node tools/smoke_prod.mjs --no-wait; fi
       # #25：测试环境只查接口（推送公钥 + 发送程序心跳）；定时 / 手动才跑，不拖慢推送后的主冒烟
       - name: 测试环境接口冒烟（push/key + 心跳）
         if: github.event_name != 'push'
@@ -108,3 +118,34 @@ jobs:
           b() { [ -n "${!1}" ] && echo true || echo false; }
           bucket=null; if [ -n "$R2_ENDPOINT" ] && [ -n "$R2_BUCKET" ]; then aws s3api head-bucket --bucket "$R2_BUCKET" --endpoint-url "$R2_ENDPOINT" >/dev/null 2>&1 && bucket=true || bucket=false; fi
           echo "NBQ_PROBE {\"secret.R2_ENDPOINT\":$(b R2_ENDPOINT),\"secret.R2_BUCKET\":$(b R2_BUCKET),\"secret.R2_ACCESS_KEY_ID\":$(b AWS_ACCESS_KEY_ID),\"secret.R2_SECRET_ACCESS_KEY\":$(b AWS_SECRET_ACCESS_KEY),\"secret.RESEND_KEY\":$(b RESEND_KEY),\"secret.DIGEST_TO\":$(b DIGEST_TO),\"r2.digests_bucket\":$bucket}"
+  stale-alert:
+    # #1398 ③（#1395 复盘第 3 层）：推送后线上版本没换成本次提交 = 部署没上线，以前只有这次 smoke 变红、没人收到。
+    #   照 tests.yml red-alert 的做法：往固定标题的 Issue 留言（没有就新开）并 @ 所有者；上一条留言里的线上版本和这次相同 = 连续两次卡在同一版 → 标「事故」。
+    #   不检出、不跑任何代码，只带 issues: write。演练：手动运行填一个不存在的 sha。
+    needs: smoke
+    if: ${{ always() && needs.smoke.result == 'failure' && (github.event_name == 'push' || inputs.sha != '') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: 开或续「线上版本没跟上 main」Issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          WANT_SHA: ${{ inputs.sha || github.sha }}
+          LIVE: ${{ needs.smoke.outputs.live }}
+          OWNER: SMG562
+        run: |
+          set -euo pipefail
+          want=${WANT_SHA:0:7}; live=${LIVE:-（读不到）}
+          case "$live" in "$want"*) echo "线上已是 $want，红在别的检查项，不报版本"; exit 0;; esac
+          title="线上版本没跟上 main"
+          num=$(gh api "repos/$REPO/issues?state=open&per_page=100" --jq "[.[]|select(.pull_request==null and .title==\"$title\")][0].number // empty")
+          prev=""; [ -z "$num" ] || prev=$( { gh api "repos/$REPO/issues/$num" --jq .body; gh api "repos/$REPO/issues/$num/comments?per_page=100" --jq '.[].body'; } | grep -o '<!-- nbq-stale:[^ ]*' | tail -1 | cut -d: -f2 || true)   # 正文 + 留言里最后一个标记 = 上一次报的线上版本
+          tag="⚠️ 线上没更新"; [ "$prev" = "${live:0:7}" ] && tag="🚨 事故：连续两次卡在同一个线上版本"
+          body=$(printf '<!-- nbq-stale:%s -->\n%s：main 推送 %s 后约 8 分钟，线上 /version.json 仍是 %s。@%s\n\n- 运行：https://github.com/%s/actions/runs/%s\n- 先看 main 上这个提交的「Cloudflare Pages」检查是不是 Deploy failed（#1395 就是打包后启动即崩）；修好前别再合别的 PR（停线）。\n- 修好、线上 = main 后关掉本 Issue；下次再卡会新开。\n\n（自动消息：smoke.yml stale-alert）' "${live:0:7}" "$tag" "$want" "$live" "$OWNER" "$REPO" "$RUN_ID")
+          if [ -n "$num" ]; then gh api "repos/$REPO/issues/$num/comments" -f body="$body" --silent; else gh api "repos/$REPO/issues" -f title="$title" -f body="$body" --silent; fi
+          echo "已报：$tag（线上 $live，期望 $want）"
