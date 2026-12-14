@@ -17,8 +17,8 @@ set -u
 R=$(node "$(dirname "$0")/lib/repo.mjs"); N="${1:?用法：bash tools/pr_merge.sh <PR 号> [--check]}"; CHECK="${2:-}"
 cd "$(dirname "$0")/.."
 CI_IDS=""; bad=0; no() { echo "❌ $*"; bad=1; }; yes() { echo "✅ $*"; }
-P=$(gh api "repos/$R/pulls/$N" --jq '[.state, .base.ref, .head.ref, .head.sha, (.merged|tostring), (.head.repo.full_name // "-")]|join(" ")') || { echo "读不到 PR #$N"; exit 2; }
-read -r STATE BASE HEAD SHA MERGED HREPO <<<"$P"
+P=$(gh api "repos/$R/pulls/$N" --jq '[.state, .base.ref, .head.ref, .head.sha, (.merged|tostring), (.head.repo.full_name // "-"), .title]|join(" ")') || { echo "读不到 PR #$N"; exit 2; }
+read -r STATE BASE HEAD SHA MERGED HREPO TITLE <<<"$P"
 # 11-10（#158）：合并后删 head 分支——不留已合并分支。跳过：fork 的分支、main/staging、叠加 PR 的目标（删了会关掉上面的 PR）、合并后又有人推过的
 drop_branch() {
   case "$HEAD" in main|staging) return 0;; esac; [ "$HREPO" = "$R" ] || return 0
@@ -74,6 +74,15 @@ done
 # 11-13（#252 事故）：workflow-lint 红了仍被放行合并——除 tests / tests-fast 外，这个提交上别的 PR 检查（每个工作流取最新一次）有「失败」也不能合
 OF=$(gh api "repos/$R/actions/runs?head_sha=$SHA&event=pull_request&per_page=100" --jq '[.workflow_runs[]|select(.path|test("/tests(-fast)?\\.yml$")|not)]|group_by(.path)|map(sort_by(.created_at)|last)|map(select(.conclusion=="failure")|.name)|join("、")' 2>/dev/null)
 [ -z "$OF" ] && yes "其他 PR 检查没有红的" || no "其他检查红了：${OF}（看注解修，推新提交）"
+# 12-14（#1398 ②，#1395 复盘第 2 层）：Cloudflare 部署检查也是必过项——打包后启动即崩只在这里红，测试全绿照样合，线上卡旧版 5 小时。
+#   停线：main 自己最新提交的部署是红的 → 只放行标题带「fix(部署)」的修复 PR，先把 main 修好再合别的
+cf() { gh api "repos/$R/commits/$1/check-runs?check_name=Cloudflare%20Pages&per_page=20" --jq '[.check_runs[]|select(.app.slug=="cloudflare-workers-and-pages")]|sort_by(.started_at)|last|"\(.status) \(.conclusion // "")"' 2>/dev/null; }
+CF=$(cf "$SHA")
+case "$CF" in "completed success") yes "Cloudflare Pages 部署通过";; "null"*|"") no "Cloudflare Pages：这个提交还没有运行记录（推送后约 1 分钟出现）";; *) no "Cloudflare Pages：${CF}（打包或启动失败 = 合进 main 线上就停在旧版，#1395；点 PR 上这项看构建日志）";; esac
+MAIN_SHA=$(git rev-parse origin/main 2>/dev/null); MCF=$([ -n "$MAIN_SHA" ] && cf "$MAIN_SHA")
+case "$MCF" in "completed failure"|"completed timed_out"|"completed cancelled")
+  case "$TITLE" in *"fix(部署)"*) yes "main 部署是红的（${MAIN_SHA:0:7}），本 PR 标了 fix(部署)：作为修复放行";;
+    *) no "停线：main 最新提交 ${MAIN_SHA:0:7} 的 Cloudflare 部署是红的（线上没跟上 main）。先合修复 PR（标题带 fix(部署)），main 部署绿了再合本 PR";; esac;; esac
 if [ -n "$(git diff --name-only origin/main "$SHA" -- schema.sql server/migrations ':!server/migrations/_bundle.sql')" ]; then   # 11-11：_bundle.sql 是生成文件（ADR 0011），不算库结构改动
   # db-parity 算不算数只有一份实现（11-13，#241）：以库结构最后一次改动为准，只多合并 main 不作废；tools/merge_gate.mjs 也调它
   read -r DS DID DT <<<"$(bash tools/merge_drift.sh --db-parity "$SHA")"

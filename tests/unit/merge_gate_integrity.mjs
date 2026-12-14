@@ -23,7 +23,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-gate-')), repo = path.joi
 const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...a], { cwd: repo, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 fs.mkdirSync(path.join(repo, 'tools'), { recursive: true }); fs.mkdirSync(path.join(repo, '.github')); fs.mkdirSync(bin);
 for (const f of GATE) { const s = path.join(ROOT, f); fs.mkdirSync(path.dirname(path.join(repo, f)), { recursive: true }); fs.writeFileSync(path.join(repo, f), fs.existsSync(s) ? fs.readFileSync(s) : '') }
-fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\ncase "$*" in *"repos/acme/widgets/pulls/9 "*|*"pulls/9 --jq"*) echo "open main feat 0000000000000000000000000000000000000000 false acme/widgets";; *issues/65/labels*) [ -n "$FAKE_HOLD_LABEL" ] && echo \'["发布暂停"]\' || exit 1;; *) exit 1;; esac\n', { mode: 0o755 });   // 标签读取：默认失败（= 读不到），FAKE_HOLD_LABEL 时返回挂了「发布暂停」
+fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\ncase "$*" in *"repos/acme/widgets/pulls/9 "*|*"pulls/9 --jq"*) echo "open main feat 0000000000000000000000000000000000000000 false acme/widgets $FAKE_TITLE";; *commits/0000000000000000000000000000000000000000/check-runs*) [ -n "$FAKE_CF_PR" ] && echo "$FAKE_CF_PR" || exit 1;; *commits/*/check-runs*) [ -n "$FAKE_CF_MAIN" ] && echo "$FAKE_CF_MAIN" || exit 1;; *issues/65/labels*) [ -n "$FAKE_HOLD_LABEL" ] && echo \'["发布暂停"]\' || exit 1;; *) exit 1;; esac\n', { mode: 0o755 });   // 标签读取：默认失败（= 读不到），FAKE_HOLD_LABEL 时返回挂了「发布暂停」
 execFileSync('git', ['init', '-q', '--bare', bare], { env }); git('init', '-q', '-b', 'main'); git('add', '-A'); git('commit', '-qm', 'base'); git('remote', 'add', 'origin', bare); git('push', '-q', 'origin', 'main'); git('fetch', '-q', 'origin');
 const go = (x = {}) => spawnSync('bash', ['tools/pr_merge.sh', '9', '--check'], { cwd: repo, env: { ...env, PATH: bin + ':' + process.env.PATH, NBQ_HOLD_BASE: 'http://127.0.0.1:1', NBQ_HOLD_OVERRIDE: '', ...x }, encoding: 'utf8', timeout: 30e3 });   // 默认连不上暂停标记接口 = 不拦，测试不依赖真网络
 fs.appendFileSync(path.join(repo, 'tools/review_carry.mjs'), '\n// 放宽\n');
@@ -40,5 +40,14 @@ git('reset', '-q', '--hard', 'origin/main'); r = go(); T('和 main 一致 → �
   holdSrv.kill(); const off = spawn(process.execPath, ['-e', "const s=require('http').createServer((q,r)=>{r.setHeader('content-type','application/json');r.end('{\"switches\":{}}')});s.listen(0,'127.0.0.1',()=>console.log(s.address().port))"], { env });
   const p2 = await new Promise(res => off.stdout.once('data', d => res(String(d).trim()))); r = go({ NBQ_HOLD_BASE: `http://127.0.0.1:${p2}` }); off.kill();
   T('没暂停 → ✅ 发布没有暂停', /✅ 发布没有暂停/.test(r.stdout), r.stdout); }
+// Cloudflare 部署检查（#1398 ②）：假 gh 按 FAKE_CF_PR / FAKE_CF_MAIN 回「状态 结论」（gh --jq 之后的形状）
+{ const ok = 'completed success', bad = 'completed failure';
+  r = go({ FAKE_CF_PR: bad, FAKE_CF_MAIN: ok }); T('PR 头提交 Cloudflare 红 → ❌ 不合并', /❌ Cloudflare Pages：completed failure/.test(r.stdout) && /没有合并/.test(r.stdout), r.stdout);
+  r = go({ FAKE_CF_MAIN: ok }); T('PR 头提交还没有 Cloudflare 检查 → ❌「还没有运行记录」（land_pr 认作要等）', /❌ Cloudflare Pages：这个提交还没有运行记录/.test(r.stdout), r.stdout);
+  r = go({ FAKE_CF_PR: 'in_progress ', FAKE_CF_MAIN: ok }); T('部署还在跑 → ❌ 带 in_progress（land_pr 认作要等）', /❌ Cloudflare Pages：in_progress/.test(r.stdout), r.stdout);
+  r = go({ FAKE_CF_PR: ok, FAKE_CF_MAIN: ok }); T('PR 与 main 部署都绿 → ✅ 且不提停线', /✅ Cloudflare Pages 部署通过/.test(r.stdout) && !/停线|fix\(部署\)/.test(r.stdout), r.stdout);
+  r = go({ FAKE_CF_PR: ok, FAKE_CF_MAIN: bad, FAKE_TITLE: 'feat: 新功能' }); T('main 部署红 + 普通 PR → ❌ 停线', /❌ 停线：main 最新提交 \w{7} 的 Cloudflare 部署是红的/.test(r.stdout) && /没有合并/.test(r.stdout), r.stdout);
+  r = go({ FAKE_CF_PR: ok, FAKE_CF_MAIN: bad, FAKE_TITLE: 'fix(部署): 打包环境 require' }); T('main 部署红 + 标题带 fix(部署) → ✅ 作为修复放行', /✅ main 部署是红的[^\n]*fix\(部署\)：作为修复放行/.test(r.stdout) && !/❌ 停线/.test(r.stdout), r.stdout);
+  r = go({ FAKE_CF_PR: ok, FAKE_CF_MAIN: 'in_progress ' }); T('main 部署还在跑 → 不停线', !/停线/.test(r.stdout), r.stdout); }
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`merge_gate_integrity: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
