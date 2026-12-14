@@ -92,7 +92,7 @@ const FLOWS = [
   // 类别属实：A 在 .sheet.top；B 的弹层有 .kbhide 或 data-kb-scroller；C 在 .nbqflow。CAT_BASELINE 是存量不属实（只许减，属实了就从这里删）。
   const SPEC = JSON.parse(fs.readFileSync(process.env.NBQ_INPUTS || path.join(DIR, 'tests/spec/inputs.json'), 'utf8'));
   const CASES = [...Object.entries(SPEC), ...Object.entries(SPEC['无id输入'] || {})].filter(([, v]) => v && typeof v.open === 'string' && !/^免[:：]/.test(v.open))
-    .map(([k, v]) => ({ k, js: v.open, sel: v.sel || (/^data-/.test(k) ? `[${k}]` : '#' + k), cat: v.键盘, pick: v.pick, picked: v.picked }));
+    .map(([k, v]) => ({ k, js: v.open, sel: v.sel || (/^data-/.test(k) ? `[${k}]` : '#' + k), cat: v.键盘, pick: v.pick, picked: v.picked, picks: v.picks }));
   const CAT_BASELINE = ['szPts', 'data-zci', '${id}'];   // #1320：A 登记不在 .sheet.top 的 8 条改 D，otp / ph 改 A，已删；剩手帐三条保留 B，弹层 / 书写页加 data-kb-scroller 改手帐文件要「已对照」，拆到后续 PR
   // 可见性存量缺陷（只许减）：键在这里 = 已知看不见，另有 Issue；这几条失败只记数、不算红，一条都不再失败了就要从这里删
   const VIS_BASELINE = [];   // #1319（发起球局「添加新球场」${a}AN / AS / AU / Q）已修：0180 聚焦期间盯弹层高度露出，从基线删掉
@@ -179,7 +179,9 @@ const FLOWS = [
   // ---- R019 ④ 点选后重画：登记里带 pick（键盘开着、框聚焦时点选的脚本，像 iOS 点结果那样先让框失焦再点）和 picked（选中后该看得见的那一项）的，
   // {未滚动, 滚到底, 框贴底} × {560, 699, 844}：点框 → 键盘弹出 → pick（表单重画、框没了）→ 键盘收起 → 选中项完整在眼前。pick 里设 window.__pk 时还核对选中的就是它（data-v）
   let gen4 = 0;
-  for (const c of CASES.filter(c => c.pick)) { let tested = 0;
+  // 一个框有几种点选（选中结果 / 点「添加球场」展开表单）时登记成 picks:[{名, pick, picked}]，逐条测（12-14 #1380 真机：点「添加球场」后表单在下方）
+  const PICKS = CASES.flatMap(c => [...(c.pick ? [c] : []), ...(Array.isArray(c.picks) ? c.picks : []).map(p => ({ ...c, k: `${c.k}「${p.名 || '?'}」`, pick: p.pick, picked: p.picked }))]);
+  for (const c of PICKS) { let tested = 0;
     for (const [full, vis] of [[560, 300], [699, 369], [844, 460]]) for (const from of ['未滚动', '滚到底', '框贴底']) {
       await kbd(0); if (full !== lastH) { await p4.setViewportSize({ width: 390, height: full }); await p4.evaluate(() => dispatchEvent(new Event('orientationchange'))); await p4.waitForTimeout(450); lastH = full }
       const o = await open(c, 0, from); if (!o.cat) { T(`R019④ 登记 ${c.k}（${full} 从${from}）：open 打开后找得到「${c.sel}」`, false, o); continue } if (!o.tappable) continue;
