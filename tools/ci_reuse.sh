@@ -2,7 +2,7 @@
 # CI 按提交复用测试结果（11-04）：推到 main 的提交如果已经在 PR / 分支上用同一个工作流测过并通过，就不再重跑。
 # 只看「完全相同的提交号」——快进合并时 main 上的提交就是测过的那个提交；提交号不同（合并提交、rebase）一律重跑，所以不会漏测。
 #   bash tools/ci_reuse.sh <工作流名>     在 Actions 里用（要 GH_TOKEN、GITHUB_REPOSITORY、GITHUB_SHA、GITHUB_RUN_ID）
-#   输出：hit=1 / hit=0 写进 $GITHUB_OUTPUT；命中时把复用的是哪次运行写进摘要
+#   输出：hit=1 / hit=0 写进 ${GITHUB_OUTPUT}；命中时把复用的是哪次运行写进摘要
 # 11-10：提交号不同但 tree 相同（压缩 / rebase 合并）也复用，见 find_id 下面。
 # 不复用：手动重拍截图基准的运行（visual-baseline，没有跑测试）、失败 / 取消 / 没跑完的运行、本次运行自己。
 set -u

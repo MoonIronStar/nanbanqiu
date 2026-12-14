@@ -16,5 +16,5 @@ OLD=$(mktemp -d "${TMPDIR:-/tmp}/nbq-n1.XXXXXX")
 trap 'git worktree remove --force "$OLD" >/dev/null 2>&1 || true' EXIT
 git worktree add --detach --quiet "$OLD" "$REF"
 node "$OLD/tools/build.mjs" >/dev/null
-echo "N-1 实测：旧前台 = $REF（$(git log -1 --format='%h %ci' "$REF")）× 当前接口与 schema"
+echo "N-1 实测：旧前台 = ${REF}（$(git log -1 --format='%h %ci' "$REF")）× 当前接口与 schema"
 NBQ_FRONT_DIR="$OLD" node tests/e2e/fullstack.mjs

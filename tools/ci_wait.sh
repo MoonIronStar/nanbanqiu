@@ -68,16 +68,16 @@ while IFS=$'\t' read -r id wf name title sha created url br st; do
     PD=$(gh api "repos/$R/actions/runs/$id/pending_deployments" 2>/dev/null)
     ENV=$(printf '%s' "$PD" | jq -r '[.[].environment.name]|unique|join("、")' 2>/dev/null); ENV="${ENV:-环境}"
     WHO=$(printf '%s' "$PD" | jq -r '[.[].reviewers[]?|select(.type=="User")|.reviewer.login]|unique|map("@"+.)|join(" ")' 2>/dev/null); WHO="${WHO:-@SMG562}"
-    echo "⏸ #$id $name「$title」等 $ENV 审批 ${m} 分钟 → $url"
-    say "$id" 等审批 "$sha" "$WHO 运行 #$id（$name：$title）在等 $ENV 环境审批，批准页 $url 。它没批之前，同一并发组里排在后面的运行都会一直 Pending；不想执行就在同一页取消它。"
+    echo "⏸ #$id ${name}「${title}」等 $ENV 审批 ${m} 分钟 → $url"
+    say "$id" 等审批 "$sha" "$WHO 运行 #${id}（${name}：${title}）在等 $ENV 环境审批，批准页 $url 。它没批之前，同一并发组里排在后面的运行都会一直 Pending；不想执行就在同一页取消它。"
   else
     # 前一个 = 同一个工作流里更早创建、还在等审批 / 在跑的运行（并发组按工作流划分，足够准确）
     AHEAD=$(echo "$ALL" | awk -F'\t' -v me="$id" -v w="$wf" -v c="$created" '$2==w && $1!=me && $6<c && ($9=="waiting"||$9=="in_progress"){print $1"("$9")"}' | head -3 | paste -sd, -)
     if [ -n "$AHEAD" ]; then
-      echo "⏳ #$id $name「$title」排在 #${AHEAD} 后面 ${m} 分钟 → 它批准 / 跑完 / 取消后自动开始"
-      say "$id" 排队中 "$sha" "运行 #$id（$name：$title）排在 #${AHEAD} 后面（同一并发组，一次只跑一个）；前面那个批准、跑完或取消后自动开始，不用重触发。"
+      echo "⏳ #$id ${name}「${title}」排在 #${AHEAD} 后面 ${m} 分钟 → 它批准 / 跑完 / 取消后自动开始"
+      say "$id" 排队中 "$sha" "运行 #${id}（${name}：${title}）排在 #${AHEAD} 后面（同一并发组，一次只跑一个）；前面那个批准、跑完或取消后自动开始，不用重触发。"
     else
-      echo "⏳ #$id $name「$title」$st ${m} 分钟，前面没有同组运行：可能是 Actions 平台排队，超过 15 分钟再查 githubstatus.com"
+      echo "⏳ #$id ${name}「${title}」$st ${m} 分钟，前面没有同组运行：可能是 Actions 平台排队，超过 15 分钟再查 githubstatus.com"
     fi
   fi
 done <<< "$ALL"
@@ -104,7 +104,7 @@ if [ "$LOCAL" = 1 ]; then
     gh api -X POST "$W/dispatches" -f ref="$REF" -f "inputs[sha]=$LSHA" ${PRN:+-f "inputs[pr]=$PRN"} >/dev/null || { echo "❌ 触发失败（从 $REF 触发 local-tests.yml；GitHub 只认已进过 main 的手动工作流）"; exit 2; }
     for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 5; ID=$(pick "and .created_at >= \"$T\"" | grep -xE '[0-9]+' || true); [ -n "$ID" ] && break; done
     [ -n "$ID" ] || { echo "❌ 已触发，但 60 秒内没找到这次运行：到 Actions 页看 local-tests"; exit 2; }
-    echo "▶ 已触发本机测试代跑（从 $REF，测 ${LSHA:0:7}）：https://github.com/$R/actions/runs/$ID"
+    echo "▶ 已触发本机测试代跑（从 ${REF}，测 ${LSHA:0:7}）：https://github.com/$R/actions/runs/$ID"
   fi
   ARG="$ID"
 fi
