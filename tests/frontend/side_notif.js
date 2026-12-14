@@ -88,6 +88,14 @@ const PID = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;   // 
   T('点开已不在的（详情读不到）→ 「这条已经不在了」，留在消息页，标为已读', (await E(() => _tt)).includes('这条已经不在了') && await E(() => UI.tab) === 'notif' && await E(id => NOTIFS.find(n => n.id === id).read, gone), await E(() => _tt));
   await E(() => nbqFlushReads());
   T('已读同步给服务器（POST /api/notifications/read 带这条 id）', (MS.reads || []).includes(gone), MS.reads);
+  // 只删了回复、发布还在（12-13，#1318 复核）：服务器判 sb_gone，但发布正文还给（看得到）→ 原因是「回复已不在」；点开 → 打开那条发布、提示「这条回复已经不在了」，不去找那条回复
+  await pull([row('sb_reply', 21, { rid: 2199, pb: '下午四点的影子，比我打得好看', gone: true })]); const rg = await E(() => NOTIFS.find(n => n.kind === 'sb_reply'));
+  T('只删了回复 → 过时原因「回复已不在」（发布不在才是「发布已不在」）', await E(id => nrStale(NOTIFS.find(n => n.id === id)), rg.id) === '回复已不在' && await E(() => nrStale({ ...NOTIFS.find(n => n.kind === 'sb_reply'), pb: '', ph: 0 })) === '发布已不在');
+  await E(() => { _tt.length = 0; go('notif'); UI.msgTab = 'ntf'; renderNotif() }); await W(300);
+  await pg.locator(`[data-ntfo="${rg.id}"]`).click(); await W(900);
+  const rgo = await E(() => ({ tab: UI.tab, open: String(SBV.open), tt: _tt.slice() }));
+  T('点开回复已删的 → 打开那条发布 + 提示「这条回复已经不在了」', rgo.tab === 'side' && rgo.open === PID(21) && rgo.tt.includes('这条回复已经不在了') && !rgo.tt.includes('这条已经不在了'), rgo);
+  await E(() => document.querySelector('#sbHost').shadowRoot.querySelector('[data-shut]').click()); await W(300); MS.notifs = [];
 
   // ---- 点开去处 ----
   await E(() => { AN_LOG.length = 0 });
