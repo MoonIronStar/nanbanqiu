@@ -20,7 +20,7 @@ FAIL=0
 
 echo "== 建前检查（$(Q "select current_database() || ' @ ' || inet_server_addr()::text" 2>/dev/null || echo '?')）=="
 VER=$(Q "show server_version_num")
-(( VER >= 150000 )) && ok "PostgreSQL ${VER:0:2}" || bad "PostgreSQL 版本过低（要 15+，现 $VER）"
+(( VER >= 150000 )) && ok "PostgreSQL ${VER:0:2}" || bad "PostgreSQL 版本过低（要 15+，现 ${VER}）"
 
 for e in postgis pgcrypto pg_trgm; do
   [[ -n "$(Q "select 1 from pg_available_extensions where name='$e'")" ]] && ok "扩展 $e 可用" || bad "扩展 $e 不可用"

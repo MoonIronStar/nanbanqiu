@@ -20,7 +20,7 @@ git push -q -u origin "$B:refs/heads/$B"   # 写全目标：push.default=upstrea
 # 12-09（#1166 第 1 条）：核对上游 = 同名远端分支（读配置不读远端引用：这里 push 不更新本地远端引用；worktree 共用 .git/config，同样适用）。不对就修正，修不好就报错
 upok() { [ "$(git config "branch.$B.remote")" = origin ] && [ "$(git config "branch.$B.merge")" = "refs/heads/$B" ]; }
 upok || { git config "branch.$B.remote" origin; git config "branch.$B.merge" "refs/heads/$B"; }
-upok || { echo "❌ 分支 $B 的上游不是 origin/$B：先 git branch --set-upstream-to=origin/$B 再推（否则可能推进 main）"; exit 1; }
+upok || { echo "❌ 分支 ${B} 的上游不是 origin/${B}：先 git branch --set-upstream-to=origin/$B 再推（否则可能推进 main）"; exit 1; }
 # 浅克隆 / 单分支克隆只抓 main：给新分支补上 fetch 规则，后面 git fetch 才会更新它的远端引用（11-05，根治「未推送提交」停止钩子误报）
 # 11-13：已有通配规则（完整克隆）就不加——多一条点名规则，分支合并删掉后每次 git fetch 都报 couldn't find remote ref
 git config --get-all remote.origin.fetch | grep -qxF "+refs/heads/*:refs/remotes/origin/*" || git config --get-all remote.origin.fetch | grep -qxF "+refs/heads/$B:refs/remotes/origin/$B" || git config --add remote.origin.fetch "+refs/heads/$B:refs/remotes/origin/$B"

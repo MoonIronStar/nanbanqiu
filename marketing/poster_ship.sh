@@ -15,7 +15,7 @@ git add marketing
 [ -n "$(git status --porcelain)" ] && [ -z "$(git status --porcelain | grep -v '^[AMDR] *marketing/')" ] || { echo "❌ 有 marketing/ 以外的改动或没有改动：先处理"; git status --short | head; exit 1; }
 git diff --cached --name-only | grep -E '^marketing/((lib|build|render|checks|footer|footer_qr)\.|brand/)' >/dev/null && echo "⚠ 改了出图引擎（lib/build/render/checks/footer/brand）：CI 走完整测试，约 10+ 分钟，不要在对话里等"
 LIST=$(git diff --cached --name-only --diff-filter=AM | grep -E '^marketing/img/' | sed 's#marketing/img/##; s#\.webp##' | tr '\n' ' ')
-git commit -q -m "海报：$NAME（$LIST）
+git commit -q -m "海报：${NAME}（${LIST}）
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 git push -q -u origin "HEAD:$BR"
@@ -23,7 +23,7 @@ echo "✅ 已推送 $BR"; echo "出图：${LIST:-（无新图）}"
 [ "$NOPR" = --no-pr ] && exit 0
 BODY=$(mktemp); cat >"$BODY" <<B
 ## 改了什么
-海报批次「$NAME」：$LIST（只含 \`marketing/\`）。
+海报批次「${NAME}」：${LIST}（只含 \`marketing/\`）。
 
 入口清单：无（只加宣传物料，不涉及用户可改数据）
 
@@ -47,5 +47,5 @@ BODY=$(mktemp); cat >"$BODY" <<B
 B
 N=$(gh api "repos/$R/pulls?head=MoonIronStar:$BR&state=open" --jq '.[0].number // empty' 2>/dev/null || true)
 [ -n "$N" ] || N=$(gh api "repos/$R/pulls" -f title="海报：$NAME" -f head="$BR" -f base=main -F draft=true -F body=@"$BODY" --jq .number)
-echo "PR #$N（草稿）"; bash tools/pr_state.sh "$N" ready | tail -2
-gh pr merge "$N" --auto --squash >/dev/null 2>&1 && echo "✅ 已启用自动合并" || echo "⚠ 自动合并没能从脚本启用（云会话 GraphQL 被拦）：用 MCP 工具 enable_pr_auto_merge（PR #$N），然后结束本轮"
+echo "PR #${N}（草稿）"; bash tools/pr_state.sh "$N" ready | tail -2
+gh pr merge "$N" --auto --squash >/dev/null 2>&1 && echo "✅ 已启用自动合并" || echo "⚠ 自动合并没能从脚本启用（云会话 GraphQL 被拦）：用 MCP 工具 enable_pr_auto_merge（PR #${N}），然后结束本轮"
