@@ -81,9 +81,12 @@ function nbqShotClean(doc){doc.querySelectorAll('[data-qr]').forEach(q=>{const t
   (doc.__qrWait=doc.__qrWait||[]).push(nbqSvgsToPng(doc,e=>{const av=e.closest('.pc-av');if(av&&!av.querySelector('.pc-ini')){const d=doc.createElement('div');d.className='pc-ini';d.textContent=av.getAttribute('data-ini')||'?';   // 头像画不出来：底色圆 + 首字母（和 scBlob 同口径，球员卡带 data-ini / data-bg）
       d.style.cssText=`width:100%;height:100%;border-radius:50%;background:${av.getAttribute('data-bg')||'#EFE9DA'};display:flex;align-items:center;justify-content:center;font:800 44px system-ui;color:#1D5B43`;av.appendChild(d)}}));
   return Promise.all(doc.__qrWait)}
-function nbqShot(el,scale){window.SC_ERR='';if(!el||!window.html2canvas){SC_ERR='截图库没加载';return Promise.resolve(null)}
-  const plan=nbqShotPlan(scale),go=n=>{const [k,clean]=plan[n];
-    return Promise.resolve().then(()=>html2canvas(el,{backgroundColor:null,scale:k,onclone:clean?nbqShotClean:undefined})).then(cv=>new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('画布转图片失败')),'image/png')))
+function nbqShot(el,scale,minWidth=0){window.SC_ERR='';if(!el||!window.html2canvas){SC_ERR='截图库没加载';return Promise.resolve(null)}
+  const width=el.getBoundingClientRect().width||360,minScale=minWidth>0?Math.max(1,Math.ceil(minWidth/width)):1,plan=nbqShotPlan(scale);
+  if(minWidth>0)plan[2][0]=Math.max(plan[2][0],minScale);
+  const go=n=>{const [k,clean]=plan[n];
+    return Promise.resolve().then(()=>html2canvas(el,{backgroundColor:null,scale:k,onclone:clean?nbqShotClean:undefined})).then(cv=>{if(minWidth>0&&cv.width<minWidth)throw new Error(`图片低于 ${minWidth}px`);if(minWidth>0)SC_ERR='';
+      return new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('画布转图片失败')),'image/png'))})
       .catch(e=>{SC_ERR=String(e&&e.message||e).slice(0,40);if(n<plan.length-1)return go(n+1);throw e})};
   return go(0).catch(()=>null)}
-function nbqShotAtLeast1080(el){const w=el&&el.getBoundingClientRect().width||360;return nbqShot(el,Math.max(1,Math.ceil(1080/w)))}
+function nbqShotAtLeast1080(el){const w=el&&el.getBoundingClientRect().width||360;return nbqShot(el,Math.max(1,Math.ceil(1080/w)),1080)}

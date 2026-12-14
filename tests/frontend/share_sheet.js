@@ -26,7 +26,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       window.__h2c = { calls: [], inflight: 0, max: 0 }; window.__ms = 250; window.__failN = 0;
       window.html2canvas = (el, o) => { const h = window.__h2c, q=el.querySelector('[data-qr]'),r=el.getBoundingClientRect(); h.calls.push({ t: performance.now(), top: (document.getElementById('nbqs') || { getBoundingClientRect: () => ({ top: -1 }) }).getBoundingClientRect().top, qr: q&&q.dataset.qr||'',scale:o.scale,w:r.width,h:r.height,shot:el.classList.contains('shot')?{w:r.width,h:r.height,fronts:el.querySelectorAll('.fw').length,backs:el.querySelectorAll('.bw').length,qrs:el.querySelectorAll('[data-qr]').length}:null }); h.inflight++; h.max = Math.max(h.max, h.inflight);
         return new Promise((ok, no) => setTimeout(() => { h.inflight--; if (window.__failN > 0) { window.__failN--; return no(new Error('boom')) }
-          const c = document.createElement('canvas'); c.width = 64; c.height = 52; c.getContext('2d').fillRect(0, 0, 64, 52); ok(c) }, window.__ms)) };
+          const c = document.createElement('canvas'); c.width = Math.ceil(r.width * o.scale); c.height = Math.ceil(r.height * o.scale); c.getContext('2d').fillRect(0, 0, c.width, c.height); ok(c) }, window.__ms)) };
       window.__ev = []; document.addEventListener('nbqshare', e => window.__ev.push(e.detail.type + ':' + (e.detail.ch || '')));
       ME = USERS.han; navigator.canShare = () => false;
     });

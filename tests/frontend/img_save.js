@@ -34,7 +34,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T(`${f} 非小红书分享文案仍保留球局链接`, /https:\/\/nanbanqiu\.app\/g\/\w+\?s=text/.test(otherText), otherText);
     if (!W) {   // 手机端小红书一键：点一下 = 复制文案 + 系统分享带图；面板里只有这一个按钮
       const y = await pg.evaluate(async () => {
-        const cv = document.createElement('canvas'); cv.width = cv.height = 8; window.html2canvas = () => Promise.resolve(cv);
+        const cv = document.createElement('canvas'); window.html2canvas = (el, o) => { const r = el.getBoundingClientRect(); cv.width = Math.ceil(r.width * o.scale); cv.height = Math.ceil(r.height * o.scale); return Promise.resolve(cv) };
         window.__clip = null; Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.__clip = t; return Promise.resolve() } }, configurable: true });
         window.__shared = null; Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true }); Object.defineProperty(navigator, 'share', { value: d => { window.__shared = d; return Promise.resolve() }, configurable: true });
         openPoster(GAMES.find(g => g.share_code).id); for (let i = 0; i < 60 && (document.querySelector('[data-nbqs="go"]') || {}).disabled !== false; i++) await new Promise(r => setTimeout(r, 100));   // 图生成好，主按钮才放开
