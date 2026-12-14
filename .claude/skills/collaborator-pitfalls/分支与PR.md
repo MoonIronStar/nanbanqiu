@@ -28,7 +28,7 @@
 - **交接写死分叉点**：命令写成 `git rebase --onto origin/main <分叉提交号> <分支>`，父 PR 之后再加提交也照样成立；没推送就注明「唯一副本在哪台机器」。
 - **父 PR 复核改了写法，叠加分支的同类入口跟着查**：先补用例证实，红了再按同样写法改（#900 复核后链接入口改为先收弹层，推送入口待验）。
 - **说「要等某个 PR」之前看它实际改了哪些文件**（`gh api repos/MoonIronStar/nanbanqiu/pulls/<号>/files --jq '.[].filename'`）：不重叠的项先做（12-10 #1230 期间另几项照常开了 PR）。
-- **做闸门 / 钩子（12-05 #1037）**：① worktree 里 `.git` 是文件，git 目录用 `git rev-parse --git-dir`；② macOS bash 3.2 + UTF-8 下 `$变量` 紧挨中文要写 `${变量}`；③ 钩子里的告警要有“假命令只认正确参数”的单测（`gh api"…` 少空格，提醒两周多从未生效）；④ 要求“本地全绿”前先在各人电脑上实跑一遍：Mac 缺 PostgreSQL 时 `frontend/e2e_*` 必红，盖不了戳。
+- **做闸门 / 钩子（12-05 #1037；12-14 #1387）**：① worktree 里 `.git` 是文件，git 目录用 `git rev-parse --git-dir`；② macOS Bash 3.2 + UTF-8 下 `$变量` 紧挨中文要写 `${变量}`；`tests/unit/shell_unicode_variables` 扫描所有已跟踪 `.sh` 防回归；③ 钩子里的告警要有“假命令只认正确参数”的单测（`gh api"…` 少空格，提醒两周多从未生效）；④ 要求“本地全绿”前先在各人电脑上实跑一遍：Mac 缺 PostgreSQL 时 `frontend/e2e_*` 必红，盖不了戳。
 
 ## 十五、文档 / 技能 PR 的落地小坑（12-08，#1115 撞 #1118）
 - **开工前查有没有人刚改同一批文件**：`git fetch && git log --oneline -5 origin/main -- <文件>` + 开着的 PR 标题。并行会话 30 分钟内各做了一份同名原型模板，后合的冲突；处理：`git merge origin/main -X theirs` 以先合的为准，只补对方没有的那一栏，PR 标题改成「接 #号」。

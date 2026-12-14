@@ -12,7 +12,7 @@ has_font 'Inter' || miss+=(apt:fonts-inter)
 command -v tesseract >/dev/null && tesseract --list-langs 2>/dev/null | grep -qx chi_sim || miss+=(apt:tesseract-ocr apt:tesseract-ocr-chi-sim)
 for m in playwright segno zxingcpp PIL; do py $m || miss+=(pip:$m); done
 [ -f "$C/fonts/lxgw/package/lxgwwenkai-bold.css" ] || miss+=(font:lxgw)
-if [ ${#miss[@]} -eq 0 ]; then echo "每日球局出图环境：齐全（$C）"; exit 0; fi
+if [ ${#miss[@]} -eq 0 ]; then echo "每日球局出图环境：齐全（${C}）"; exit 0; fi
 echo "缺：${miss[*]}"; [ "$CHECK" = --check ] && exit 1
 apts=$(printf '%s\n' "${miss[@]}" | sed -n 's/^apt://p' | tr '\n' ' ')
 [ -n "$apts" ] && { apt-get install -y -q $apts >/dev/null 2>&1 || { apt-get update -q >/dev/null 2>&1; apt-get install -y -q $apts >/dev/null; }; }
