@@ -9,6 +9,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
 const UID = '00000000-0000-4000-8000-000000000001', OTHER = '00000000-0000-4000-8000-0000000000a2', NAME = 'AbCdEfGhIjKlMnOp';   // 16 位
 const GOOD = jpeg(), THUMB = jpeg({ w: 480, h: 320 }), TINY = jpeg({ w: 48, h: 32 });
 const OTHER_IMG = jpeg({ w: 481, h: 321 }), PNG = Uint8Array.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13]);
+const BROKEN_SCAN = jpeg({ scan: [] });
 const EXIF = jpeg({ extra: seg(0xE1, [...'Exif\0\0'].map(c => c.charCodeAt(0)).concat([0x4D, 0x4D, 0, 0x2A])) });
 
 const mk = ({ switches = {}, gate = null, photos = true } = {}) => {
@@ -56,7 +57,8 @@ m = mk(); r = await put(m, '/api/sideline/photos/AbCdEfGhIjKlMn_t-f', GOOD); T('
 m = mk(); r = await put(m, `/api/sideline/photos/${NAME}-f`, undefined, { method: 'GET' }); T('GET 同一路径 → 405', r.s === 405, r);
 
 // ---- 内容校验 ----
-for (const [n, body, status, err] of [['PNG', PNG, 422, 'photo_bad_format'], ['带 EXIF（GPS）的 JPEG', EXIF, 422, 'photo_exif'], ['空请求体', new Uint8Array(0), 422, 'photo_bad_format'], ['原图尺寸放进极小图变体', GOOD, 413, 'photo_too_big']]) {
+for (const [n, body, status, err] of [['PNG', PNG, 422, 'photo_bad_format'], ['带 EXIF（GPS）的 JPEG', EXIF, 422, 'photo_exif'],
+  ['SOI/SOF/SOS/EOI 完整但熵编码扫描为空', BROKEN_SCAN, 422, 'photo_bad_format'], ['空请求体', new Uint8Array(0), 422, 'photo_bad_format'], ['原图尺寸放进极小图变体', GOOD, 413, 'photo_too_big']]) {
   m = mk(); r = await put(m, `/api/sideline/photos/${NAME}-${n === '原图尺寸放进极小图变体' ? 'b' : 'f'}`, body);
   T(`${n} → ${status} ${err}，什么都没存`, r.s === status && r.j.error === err && !m.objs.size, { s: r.s, j: r.j });
 }
