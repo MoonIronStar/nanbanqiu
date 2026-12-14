@@ -8,14 +8,14 @@ const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n
   const errs = [];
   for (const f of ['PWA', 'Web']) {
     const W = f === 'Web', HTML = fs.readFileSync(path.join(DIR, '南伴球_' + f + '.html'));
-    const open = async ({ flag = true, off = false, hash = '', width } = {}) => {
+    const open = async ({ flag = true, ls, off = false, hash = '', width, host = 'nanbanqiu.test' } = {}) => {
       const ctx = await b.newContext({ viewport: { width: width || (W ? 1360 : 390), height: 844 } });
-      if (flag) await ctx.addInitScript(() => localStorage.setItem('nbq_ff_ao', '1'));
+      if (flag || ls) await ctx.addInitScript(v => localStorage.setItem('nbq_ff_ao', v), ls || '1');
       if (off) await ctx.addInitScript(() => localStorage.setItem('nbq_off', '["off_ao"]'));
       const p = await ctx.newPage(); p.on('pageerror', x => errs.push(f + ' ' + x.message));
-      await p.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML }));
-      await p.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await p.route('https://basemaps.cartocdn.com/**', r => r.abort());
-      await p.goto('https://nanbanqiu.test/' + hash); await p.settle(900); return p };
+      await p.route('https://' + host + '/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML }));
+      await p.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await p.route('https://basemaps.cartocdn.com/**', r => r.abort()); await p.route('https://*.supabase.co/**', r => r.abort());
+      await p.goto('https://' + host + '/' + hash); await p.settle(900); return p };
     const nodes = p => p.evaluate(() => document.querySelectorAll('[data-ao],#aoPage').length);
     const shown = p => p.evaluate(() => { const e = document.getElementById('aoPage'); return !!(e && !e.hidden && e.offsetHeight > 200) });
     const hash = p => p.evaluate(() => location.hash);
@@ -25,6 +25,12 @@ const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n
     T(f + ' 开关关：没有任何看球节点', (await nodes(p)) === 0, await nodes(p)); await close(p);
     p = await open({ flag: false, hash: '#/ao' });
     T(f + ' 开关关：打开 #/ao 链接还是原来的首页', (await nodes(p)) === 0); await close(p);
+    // 测试库预览站（*.nanbanqiu-preview.pages.dev）默认开，本机 nbq_ff_ao=0 能关（方案 §8.2）
+    const STG = 'ao-shell.nanbanqiu-preview.pages.dev';
+    p = await open({ flag: false, host: STG });
+    T(f + ' 预览站默认开：有入口', (await nodes(p)) > 0, await nodes(p)); await close(p);
+    p = await open({ flag: false, ls: '0', host: STG });
+    T(f + ' 预览站本机 nbq_ff_ao=0：关掉', (await nodes(p)) === 0, await nodes(p)); await close(p);
     p = await open({ off: true, hash: '#/ao' });
     T(f + ' 远程熄灭 off_ao：本机开了也不出现', (await nodes(p)) === 0); await close(p);
 
