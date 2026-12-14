@@ -6,7 +6,7 @@ description: 做发版、冻结、上线后核对、回滚、改迁移或前台�
 # 发布与回滚（先读 `docs/发布工程.md`，决定见 ADR 0016）
 
 ## 先别重复造（已有，先读）
-`tests/unit/release_safety.mjs` + `tests/spec/release_contract.json`（开关 / 路由 / 存储键 / manifest id 棘轮）· `tools/migration_audit.mjs` · `tools/gate.sh` · `tools/smoke_prod.mjs` · `tools/weekly_metrics.mjs`。新增自动化**并入这些文件**：`tools/` 脚本与工作流数已满（ADR 0012）。
+`tests/unit/release_safety.mjs` + `tests/spec/release_contract.json`（开关 / 路由 / 存储键 / manifest id 棘轮）· `tools/migration_audit.mjs` · `tools/gate.sh` · `tools/smoke_prod.mjs` · `tools/weekly_metrics.mjs`。新增自动化**并入这些文件**：`tools/` 脚本与工作流数已满（ADR 0012）。Cloudflare Pages / Workers 红灯诊断见按需读 `改自动化工作流.md`「常踩」。
 
 ## 做事顺序
 1. 判风险类别（PR 模板）：登录 / 推送 / 数据读写与迁移 / 启动流程 / SW = 较大风险 → 单独成车，周三前合并，预览站 + 真机。
