@@ -53,3 +53,4 @@
 .ao-ps .ao-moved{display:block;font-size:13px;color:var(--amber)}
 .ao-ps .ao-none{margin:0;font-size:15px;color:var(--mut)}
 .ao-pgo{width:100%;min-height:44px;margin-top:16px;border-radius:12px;background:var(--g);color:#fff;font-size:15px}
+.ao-sheet{padding:4px 2px 8px}
