@@ -5,6 +5,7 @@
 const { chromium } = require('playwright'); const { pinOldProfile } = require('../lib/np_profile.js');   // 本文件按旧弹层的输入框（npName / npLast 草稿）测键盘可见性；新整页见 np_profile_v3
  const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
+const SELS0 = (() => { const S = JSON.parse(fs.readFileSync(path.join(DIR, 'tests/spec/inputs.json'), 'utf8')); return [...Object.entries(S), ...Object.entries(S['无id输入'] || {})].filter(([, v]) => v && typeof v.open === 'string' && !/^免[:：]/.test(v.open)).map(([k, v]) => v.sel || (/^data-/.test(k) ? `[${k}]` : '#' + k)) })();   // 临时：#1350 删 FLOWS 前核对覆盖
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const FLOWS = [
   ['约 TA 表单', `newInvite('han')`],
@@ -40,7 +41,7 @@ const FLOWS = [
     const n = await pg.evaluate(() => [...document.querySelectorAll('#sheet input, #sheet textarea')].filter(e => !/^(hidden|checkbox|radio|range|file)$/.test(e.type)).length);
     T(`${name}：弹层里有输入框（找不到就是打开方式失效）`, n > 0, n);
     for (let i = 0; i < n; i++) {
-      const r = await pg.evaluate(async idx => {
+      const r = await pg.evaluate(async ([idx, SELS]) => {
         const el = [...document.querySelectorAll('#sheet input, #sheet textarea')].filter(e => !/^(hidden|checkbox|radio|range|file)$/.test(e.type))[idx]; if (!el) return { gone: true, idx, c: document.querySelectorAll('#sheet input').length };
         const label = el.id || el.placeholder || el.name || ('#' + i);
         el.focus(); document.querySelector('.device').classList.add('kb');   // 先点输入框、键盘随后才弹出（0285 视口守卫晚 60~350ms 才加 .kb）
@@ -49,7 +50,8 @@ const FLOWS = [
         const rc = el2.getBoundingClientRect(), vh = innerHeight, cs = getComputedStyle(el2), top = document.elementFromPoint(rc.left + rc.width / 2, rc.top + rc.height / 2);
         const focused = document.activeElement === el2;
         document.querySelector('.device').classList.remove('kb'); try { document.activeElement.blur() } catch (_) { }
-        return { label, shown: cs.display !== 'none' && rc.height > 0, focused, inView: rc.top >= 0 && rc.bottom <= vh + 1, onTop: !!top && (top === el2 || el2.contains(top) || top.contains(el2) && top.tagName === 'LABEL') } }, i);
+        return { label, cov: SELS.some(q => { try { return el2.matches(q) } catch (_) { return false } }), shown: cs.display !== 'none' && rc.height > 0, focused, inView: rc.top >= 0 && rc.bottom <= vh + 1, onTop: !!top && (top === el2 || el2.contains(top) || top.contains(el2) && top.tagName === 'LABEL') } }, [i, SELS0]);
+      T(`临时覆盖核对 ${name} · ${r.label}：登记了 open（生成用例会测它）`, !r.gone && r.cov, r.label);
       total++; T(`${name} · ${r.label}：键盘弹出时看得见、点得到`, !r.gone && r.shown && r.focused && r.inView && r.onTop, r);
     }
   }
