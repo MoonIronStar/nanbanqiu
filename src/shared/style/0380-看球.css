@@ -6,4 +6,31 @@
 .ao-back svg{width:22px;height:22px}
 .ao-body{max-width:640px;margin:0 auto;padding:4px 16px 40px}
 .ao-note{font-size:12px;color:var(--mut)}
-.ao-soon{margin-top:40px;text-align:center;font-size:15px;color:var(--mut)}
+/* 四态（§9 #6 数据层） */
+.ao-skel{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.ao-skel i{display:block;height:18px;border-radius:9px;background:var(--line)}
+.ao-skel i:first-child{height:168px;border-radius:16px}
+.ao-empty{margin-top:40px;text-align:center;font-size:15px;color:var(--mut)}
+.ao-fail{display:flex;align-items:center;gap:10px;margin:10px 0;padding:10px 12px;border-radius:12px;background:var(--amberbg);font-size:13px;color:var(--ink)}
+.ao-fail span{flex:1;min-width:0}
+.ao-fail button{flex:none;padding:5px 12px;border:1px solid currentColor;border-radius:999px;font-size:13px;color:var(--ink);background:none}
+/* 大卡轮播：横滑、卡间距 10px；页签当前项浅绿底。圆角、字号、配色取标尺和现有色板（原型的 18px / 12.5px / 40px 不在标尺里） */
+.ao-hero{margin-top:12px}
+.ao-cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.ao-cards::-webkit-scrollbar{display:none}
+.ao-card{flex:0 0 100%;scroll-snap-align:start;min-width:0;box-sizing:border-box;padding:18px;border-radius:16px;color:#fff}
+.ao-t1{background:linear-gradient(150deg,#052A22,#0F7A5C)}.ao-t2{background:linear-gradient(150deg,#0A3A86,#1C82E0)}
+.ao-t3{background:linear-gradient(150deg,#8A1E0B,#E4572A)}.ao-t4{background:linear-gradient(150deg,#080B14,#1B2540)}
+.ao-eye{font-size:13px;opacity:.75}
+.ao-head{display:flex;align-items:center;gap:14px;margin:8px 0}
+.ao-big{flex:none;text-align:center;padding-right:14px;border-right:1px solid rgba(255,255,255,.35)}
+.ao-big b{display:block;font-size:28px;line-height:1.1}
+.ao-big span{font-size:12px;opacity:.75}
+.ao-head h3{margin:0;min-width:0;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.ao-cbody{margin:0;font-size:13px;line-height:1.5;opacity:.9}
+.ao-cbtns{display:flex;gap:8px;margin-top:12px}
+.ao-cbtns button{min-height:36px;padding:0 14px;border:1px solid rgba(255,255,255,.6);border-radius:999px;font-size:13px;color:#fff;background:none}
+.ao-cbtns button.pri{border-color:#fff;background:#fff;color:var(--ink)}
+.ao-dots{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
+.ao-dots button{flex:none;max-width:9em;min-height:32px;padding:0 10px;border-radius:999px;font-size:13px;color:var(--mut);background:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ao-dots button.on{background:var(--gs);color:var(--g)}
