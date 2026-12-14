@@ -5,7 +5,9 @@
 //   返回 { ok: true, w, h } 或 { ok: false, code }；code：photo_bad_format / photo_exif / photo_too_big。
 import { createRequire } from 'node:module';
 
-const jpegJs = createRequire(import.meta.url)('jpeg-js');
+// #1395：Pages/Workers 打包后 import.meta.url 是 undefined，无条件 createRequire(import.meta.url) 会让整个 Worker 启动即崩（部署失败，线上卡在旧版）。
+//   打包环境里 require 是打包器提供的函数，require('jpeg-js') 会被打进包；Node（测试，靠 NODE_PATH 找缓存里的包）走 createRequire。
+const jpegJs = typeof require === 'function' ? require('jpeg-js') : createRequire(import.meta.url)('jpeg-js');
 
 export const PHOTO_MAX_PIXELS = 4_000_000;
 // 三个变体：f 原图（key = <名>.jpg）、t 缩略（<名>-t.jpg）、b 极小图（<名>-b.jpg）。大小为字节上限，edge 为长边上限
