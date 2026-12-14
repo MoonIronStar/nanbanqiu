@@ -12,10 +12,10 @@ git fetch -q origin main; B="integration/$(TZ=Australia/Melbourne date +%m%d-%H%
 git checkout -q -B "$B" origin/main || exit 1
 OK=(); SKIP=(); BODY=""
 for N in "$@"; do
-  H=$(gh api "repos/$R/pulls/$N" --jq .head.ref) || { SKIP+=("#$N（读不到）"); continue; }
-  git fetch -q origin "$H" || { SKIP+=("#$N（取不到分支）"); continue; }
+  H=$(gh api "repos/$R/pulls/$N" --jq .head.ref) || { SKIP+=("#${N}（读不到）"); continue; }
+  git fetch -q origin "$H" || { SKIP+=("#${N}（取不到分支）"); continue; }
   if git merge --no-edit -q FETCH_HEAD >/dev/null 2>&1; then OK+=("#$N"); BODY+="### #$N $(gh api "repos/$R/pulls/$N" --jq .title)"$'\n'"$(gh api "repos/$R/pulls/$N" --jq .body | grep -E '^\s*- \[ \].*(真机|刷新后还在|换设备|预览站)' | head -6)"$'\n'
-  else git merge --abort 2>/dev/null; SKIP+=("#$N（和 main / 前面的 PR 冲突）"); fi
+  else git merge --abort 2>/dev/null; SKIP+=("#${N}（和 main / 前面的 PR 冲突）"); fi
 done
 # 页面 HTML 不入库（ADR 0011）：预览站构建时 tools/site.mjs 自己现拼，这里不用再生成、也没有生成文件要提交
 echo "已合并：${OK[*]:-无}"; [ ${#SKIP[@]} -gt 0 ] && echo "跳过：${SKIP[*]}"

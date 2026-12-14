@@ -144,7 +144,7 @@ T('闸门 / 合并 / 复用都不把「重拍截图基准」的运行当成测�
 
 // 11-13（#266）：gate.sh 对没触发测试的提交（只改文档）显示「不适用」而不是 ❌；它的正则必须和 paths 等价，否则会把该测没测的提交放过去
 { const re = (gateS.match(/^TESTS_RE='([^']+)'$/m) || [])[1], ex = (gateS.match(/^TESTS_EXCL='([^']+)'$/m) || [])[1];
-  T('gate.sh 写了 TESTS_RE / TESTS_EXCL，且 tests-fast / tests 没记录时只在 ! tests_triggered 才显示不适用', !!re && !!ex && /"\$W" != smoke \] && ! tests_triggered; then echo "⚪ \$W：不适用/.test(gateS));
+  T('gate.sh 写了 TESTS_RE / TESTS_EXCL，且 tests-fast / tests 没记录时只在 ! tests_triggered 才显示不适用', !!re && !!ex && /"\$W" != smoke \] && ! tests_triggered; then echo "⚪ \$\{W\}：不适用/.test(gateS));
   if (re && ex) {
     const R = new RegExp(re), X = new RegExp(ex), gt = f => !X.test(f) && R.test(f);
     const SAMPLE = ['进度记录.md', 'docs/adr/0012.md', 'marketing/img/a.webp', 'marketing/icons/gen_a.py', 'marketing/icons/a.svg', 'src/pwa/a.css', 'src/x.list', '南伴球_PWA.html', 'tools/gate.sh', 'a/b.jsonc', 'tests/x.txt', '.github/workflows/x.yml', '.github/CODEOWNERS', '.githooks/pre-push', '.gitattributes', 'vendor/leaflet/x.png', 'manifest.webmanifest', '.claude/settings.json', '.claude/skills/a.md'];

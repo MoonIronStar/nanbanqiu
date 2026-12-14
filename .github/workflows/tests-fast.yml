@@ -115,10 +115,15 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .nbq-cache
-          key: nbq-fast-${{ runner.os }}-${{ hashFiles('tests/pg/package.json', 'tests/schema/package.json', 'tests/lint/package.json') }}
+          key: nbq-fast-${{ runner.os }}-${{ hashFiles('tests/pg/package.json', 'tests/schema/package.json', 'tests/lint/package.json', 'tests/boot/package.json', 'package.json') }}
       - name: 跑测试（静态 + 单元 + 数据库）
         if: env.NBQ_SKIP != '1'
         run: node tests/run_all.mjs --quick --fast --only=static,unit,schema,pg --jobs=2
+      # 12-14（#1398 ①，#1395 复盘）：测试全在 Node 里跑，打包后在 Workers 运行时里一启动就崩（#1384）照样全绿、部署失败 5 小时。
+      #   这里用固定版本 wrangler 在本地 workerd 起 functions/，请求 /api/version；Worker 抛错 / 拿不到回应 = 红。约 1 分钟
+      - name: Workers 运行时启动检查（打包后的 functions/ 能起来）
+        if: env.NBQ_SKIP != '1'
+        run: node tests/boot/worker_boot.mjs
       - name: 摘要
         if: always() && env.NBQ_SKIP != '1'
         run: |

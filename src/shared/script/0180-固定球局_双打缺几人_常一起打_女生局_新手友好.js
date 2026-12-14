@@ -174,24 +174,10 @@ let vpTap=null;
 document.addEventListener('touchstart',e=>{const b=e.touches.length===1&&e.target.closest&&e.target.closest('.vp-row[data-ng],.vp-row[data-iv]');vpTap=b?{b,x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}:null},{passive:true});
 document.addEventListener('touchend',e=>{const k=vpTap;vpTap=null;const c=e.changedTouches[0];if(!k||!c||Math.abs(c.clientX-k.x)>10||Math.abs(c.clientY-k.y)>10||Date.now()-k.t>600||!k.b.isConnected)return;e.preventDefault();k.b.click()},{passive:false});
 // 选球场搜索框（发球局 ngQ / 约 TA ivQ）：键盘弹出后把它顶到可见处。0285-视口 在聚焦后 60ms / 350ms 才把外壳缩到可视区，所以等 450ms 再滚（滚早了会被缩高冲掉）
-// #1319：选球场里的所有输入框（搜索框 + 添加新球场三栏 AN / AS / AU）贴着弹层底边时点它，键盘起来、外壳缩高后弹层不滚，框留在键盘下面。
-// 做法同手帐（0507，#1223）：聚焦期间盯弹层和表单的高度（外壳缩高 / .kbhide 折起都会触发），变一次核一次，框出了弹层可见区才挪弹层自己的滚动；只在键盘开着（.device.kb）时动，不读可视视口（视口只归 0285）。
-// 露出的公共能力见台账 R005（NbqKb.reveal），届时这段和 0507 那段一起改成声明。
-// 收起键盘（真机二轮 12-12：点键盘上的 ✓ 后弹层跳回顶部，看不到刚填的框）：失焦那刻记下框离弹层顶多远，之后 1.5 秒里弹层 / 表单每变一次高（摘 .kb、表头和底部重新出现）就把框放回原处。
-// Safari 没有 overflow-anchor，没人补偿；配套 0270 让含选球场的 .kbhide 在失焦到摘 .kb 之间不折起（否则那一刻内容变短，滚动位置先被夹回顶部）。
-let vpRO=null,vpFn=null,vpT=0;const vpStop=()=>{clearTimeout(vpT);if(vpRO)vpRO.disconnect();vpRO=vpFn=null};
-const vpShow=el=>{const sh=el.closest('.sheet');if(!sh||document.activeElement!==el||!el.closest('.device.kb'))return;
-  const v=sh.getBoundingClientRect(),a=el.getBoundingClientRect();
-  if(a.top<v.top+8)sh.scrollTop+=a.top-v.top-8;else if(a.bottom>v.bottom-8)sh.scrollTop+=Math.min(a.bottom-v.bottom+8,a.top-v.top-8)};
-document.addEventListener('focusin',e=>{const t=e.target;vpStop();if(t.id==='ngQ'||t.id==='ivQ')setTimeout(()=>{if(document.activeElement===t)t.scrollIntoView({block:'center'})},450);
-  if(typeof ResizeObserver==='undefined'||t.tagName!=='INPUT'||!t.closest('.vp'))return;vpFn=()=>vpShow(t);vpRO=new ResizeObserver(()=>vpFn&&vpFn());vpRO.observe(t.closest('.sheet')||t);const f=t.closest('.iv');if(f)vpRO.observe(f)});
-document.addEventListener('focusout',e=>{const t=e.target,sh=vpRO&&t.closest&&t.closest('.sheet');if(!sh||!t.getClientRects().length){vpStop();return}
-  const off=t.getBoundingClientRect().top-sh.getBoundingClientRect().top;
-  // 点选搜索结果（真机三轮 12-12：选中后看不到选中的球场）：失焦后表单重画、框没了，改把刚选中的芯片（[data-reveal]，0180 渲染、4 秒内有效）滚进弹层可见处；js 模式 0285 的 A4 不加载，没人做这件事
-  const rv=()=>{const r=sh.querySelector('[data-reveal]');if(!r||Date.now()-(+r.dataset.reveal||0)>4000||!r.getClientRects().length)return false;const v=sh.getBoundingClientRect(),b=r.getBoundingClientRect();
-    if(b.top<v.top+12)sh.scrollTop+=b.top-v.top-12;else if(b.bottom>v.bottom-12)sh.scrollTop+=b.bottom-v.bottom+12;return true};
-  vpFn=()=>{if(rv())return;const a=document.activeElement;if(a&&a!==document.body&&a!==t||!t.isConnected||!t.getClientRects().length)return;const dy=t.getBoundingClientRect().top-sh.getBoundingClientRect().top-off;if(Math.abs(dy)>=1)sh.scrollTop+=dy};
-  clearTimeout(vpT);vpT=setTimeout(()=>{if(vpFn)vpFn();vpStop()},1500)});
+document.addEventListener('focusin',e=>{const t=e.target;if(t.id==='ngQ'||t.id==='ivQ')setTimeout(()=>{if(document.activeElement===t)t.scrollIntoView({block:'center'})},450)});
+// #1319 / #1326：选球场里的所有输入框（搜索框 + 添加新球场三栏）键盘开着时留在弹层可见处；收起键盘（点 ✓）后放回原处，点选了结果就露出刚选中的芯片（[data-reveal]，vpRv 渲染、4 秒内有效）。
+// 实现在公共层 0157（台账 R005）；配套 0270 让含选球场的 .kbhide 在失焦到摘 .kb 之间不折起（否则那一刻内容变短，滚动位置先被夹回顶部）。
+NbqKb.reveal({match:'.vp input',group:'.iv',hold:true});
 document.addEventListener('focusin',e=>{if(e.target.id==='ngNote'&&NG&&NG.o!=null&&!NG.compact){NG.compact=true;const r=e.target.closest('.iv');if(r)r.classList.add('compact')}});   // 同约 TA 表单：点了输入框就一直精简
 nbqText.onDoc('#ngQ',v=>{if(!NG)return;NG.q=v;const r=document.getElementById('ngRes');if(r)r.innerHTML=ngVenueList()},{clean:v=>v,dedupe:false});   // 输入法统一层（0156）：拼音没确认不搜，确认后搜一次
 
@@ -267,7 +253,7 @@ function vpList(a,f,theirs=[]){const noAdd=NBQ_NET&&a==='ng',q=(f.q||'').trim().
   const letters=[...new Set(pool.map(v=>v.short[0].toUpperCase()))].sort();
   return (common.length?`<div class="vp-sec">常用</div>`+common.map(v=>row(VEN[v])).join(''):'')+(near.length?`<div class="vp-sec">附近<span>${LOC.source==='gps'?'你的位置':esc(LOC.label)}</span></div>`+near.map(row).join(''):'')+locRow+(recent.length?`<div class="vp-sec">最近</div>`+recent.map(v=>row(VEN[v])).join(''):'')
     +`<div class="vp-sec">按首字母</div><div class="vp-az">${letters.map(l=>`<button data-${a}="vpLetter" data-v="${l}">${l}</button>`).join('')}</div>`+addRow}
-var VPR={recent:[]},VP_RV=0;   // VP_RV：刚选中球场的时刻。芯片上带 data-reveal，0285 在键盘收起（表单把折起的块展开）后把它滚进可视区（#951 12-02：选完球场看不到选中项）
+var VPR={recent:[]},VP_RV=0,VP_AD=0;   // VP_RV：刚选中球场的时刻。芯片上带 data-reveal，0285 在键盘收起（表单把折起的块展开）后把它滚进可视区（#951 12-02：选完球场看不到选中项）
 const vpRv=(f,v)=>f.venue_id===v&&!f.search&&Date.now()-VP_RV<4000?` data-reveal="${VP_RV}"`:'';
 /* 地图搜索：真实环境调用 Google Places Autocomplete（限澳大利亚、偏向当前城市 CITY、只要场所）——
  * 一次输入过程 = 1 个 session（选中后再取一次 Place Details，同属这个 session），每月前 5,000 个 session 免费。
@@ -288,8 +274,8 @@ const placeSub=p=>{const k=String(p.suburb||'').trim().toLowerCase();let s=SUBUR
   return s};
 // 去重：同一个 place_id，或者 150 米内已经有收录的球场 → 直接用已有的
 const placeDup=p=>{const all=Object.values(VEN);return all.find(v=>v.place_id===p.pid)||venPlaceDup(all.filter(v=>!v.custom||v.owner===ME.id),p,(a,b)=>km(a,b)<.15)};   // 同一坐标可能有几家（NTC / Tennis World）：名字对得上才合并，对不上不替用户选
-function vpHTML(a,f){if(f.adding){const d=f.adding;
-  return `<div class="vp vp-add"><div class="vp-h"><b>添加新球场</b><button data-${a}="addCancel">取消</button></div>
+function vpHTML(a,f){if(f.adding){const d=f.adding,rv=Date.now()-VP_AD<4000?VP_AD:0;VP_AD=0;   // 只在刚点「添加球场」那次重画带 data-reveal（之后选场地类型等重画不再带）
+  return `<div class="vp vp-add"${rv?` data-reveal="${rv}"`:''}><div class="vp-h"><b>添加新球场</b><button data-${a}="addCancel">取消</button></div>
     ${d.place?`<div class="vp-place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><div><b>${esc(d.name)}</b><span>${esc(d.place.addr)}</span></div></div>`:`
     <label>球场全称<input id="${a}AN" class="iv-in" value="${esc(d.name)}" placeholder="例如 Albert Park Tennis Centre" autocomplete="off"></label>`}
     <label>简称 <span>显示在球局里，最多 18 个字符</span><input id="${a}AS" class="iv-in" value="${esc(d.short)}" placeholder="例如 Albert Park TC" maxlength="18" autocomplete="off"></label>
@@ -301,7 +287,8 @@ function vpHTML(a,f){if(f.adding){const d=f.adding;
 function vpKeep(a,f){if(!f.adding)return;const g=id=>{const e=document.getElementById(a+id);return e?e.value:null};const n=g('AN'),sh=g('AS'),u=g('AU');
   if(n!=null){if(f.adding.short===autoShort(f.adding.name)||!f.adding.short)f.adding.short=sh===f.adding.short?autoShort(n):sh;else f.adding.short=sh;f.adding.name=n}if(u!=null)f.adding.suburb=u}
 const vpBlur=()=>{const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName))a.blur()};   // 选定球场 = 搜索结束：点选当刻就让搜索框失焦、键盘开始收，不等整张表单重画完（重画会把聚焦的搜索框直接移除，iOS 不派发 focusout，键盘收起要等 0285 的静默对账）
-function vpAct(f,act,el){const v0=f.venue_id,ok=vpAct1(f,act,el);if(ok&&f.venue_id&&!f.search&&(f.venue_id!==v0||act==='pickVen'))VP_RV=Date.now();if(ok&&act==='pickVen')vpBlur();return ok}
+function vpAct(f,act,el){const v0=f.venue_id,ok=vpAct1(f,act,el);if(ok&&f.venue_id&&!f.search&&(f.venue_id!==v0||act==='pickVen'))VP_RV=Date.now();if(ok&&act==='pickVen')vpBlur();
+  if(ok&&act==='addVen'){VP_AD=Date.now();if(f!==NG)vpBlur();requestAnimationFrame(()=>NbqKb.fresh())}return ok}   // 12-14 真机（#1380）：点「＋ 添加球场」后表单出现在可视区下方、要手动下滑。表单带 data-reveal：收起键盘时（vpBlur 让搜索框正常失焦，0157 保位改为露出它）和没开键盘时（重画后这一帧）都把它挪进眼前；发起球局那边随后聚焦 ngAN，聚焦露出照旧
 function vpAct1(f,act,el){const v=el.dataset.v;
   if(NBQ_NET&&f===NG&&(act==='addVen'||act==='addSave'||act==='pickPlace'))return false;   // 真实模式的发球局没有添加球场（入口不画；这里再挡一道，防以后哪里漏画）
   switch(act){
