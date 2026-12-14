@@ -6,7 +6,7 @@ R=$(node "$(dirname "$0")/lib/repo.mjs")
 # 11-29：认不出提交号 = 没过。原来 rev-parse 报错后照常往下走，三项全「不适用」、退出 0（压缩合并后还没 git fetch 就跑闸门撞到的假绿）
 REF="${1:-HEAD}"
 SHA=$(git rev-parse --verify -q "$REF^{commit}") || { git fetch -q origin main 2>/dev/null; SHA=$(git rev-parse --verify -q "$REF^{commit}"); } ||
-  { echo "❌ 认不出提交 $REF（先 git fetch 或核对提交号；认不出 = 没过）"; exit 1; }
+  { echo "❌ 认不出提交 ${REF}（先 git fetch 或核对提交号；认不出 = 没过）"; exit 1; }
 # 这个提交改了哪些文件。合并提交不能用 diff-tree（对合并提交默认没有输出，会被当成「没改东西」）。
 # 已在 main 上的合并提交（PR 合并）和第一父提交比；还没进 main 的分支尖（sync_main 把 main 合进来的）要和 main 的分叉点比——
 # 对 ^1 比会把 main 上已测过的改动算成这个分支的（只改文档的分支误报 ❌），还会漏掉分支自己被合并盖住的改动（12-01）。
@@ -53,12 +53,12 @@ covered_by() {
 for W in tests-fast tests smoke; do
   L=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=100" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\")\"" 2>/dev/null); [ "$L" = "null " ] && L=""
   if [ "$L" = "completed success" ] && [ "$W" = tests ] && ID=$(latest_id tests "$SHA") && ! shards_ran "$ID"; then
-    if WHY=$(any_ran "$ID" || reused "$ID"); then echo "✅ tests（本轮没开浏览器分片：$WHY）"
+    if WHY=$(any_ran "$ID" || reused "$ID"); then echo "✅ tests（本轮没开浏览器分片：${WHY}）"
     else echo "❌ tests：运行 $ID 没开浏览器分片，也查不到可复用的绿色运行（手动跑：gh workflow run tests.yml --ref main -f mode=quick）"; ok=1; fi
   elif [ "$L" = "completed success" ]; then echo "✅ $W"
-  elif [ "$L" = "completed cancelled" ] && CB=$(covered_by "$W"); then echo "✅ $W（本轮被取消，由后续 main 提交 $CB 的绿灯覆盖）"
+  elif [ "$L" = "completed cancelled" ] && CB=$(covered_by "$W"); then echo "✅ ${W}（本轮被取消，由后续 main 提交 $CB 的绿灯覆盖）"
   elif [ -z "$L" ] && [ "$W" = smoke ] && ! smoke_triggered; then echo "⚪ smoke：不适用（这个提交没改会触发 smoke 的文件，见 smoke.yml 的 paths；定时冒烟另跑）"
-  elif [ -z "$L" ] && [ "$W" != smoke ] && ! tests_triggered; then echo "⚪ $W：不适用（这个提交没改会触发测试的文件，见 $W.yml 的 paths）"
-  else echo "❌ $W：${L:-没有运行记录}"; ok=1; fi
+  elif [ -z "$L" ] && [ "$W" != smoke ] && ! tests_triggered; then echo "⚪ ${W}：不适用（这个提交没改会触发测试的文件，见 $W.yml 的 paths）"
+  else echo "❌ ${W}：${L:-没有运行记录}"; ok=1; fi
 done
 exit $ok

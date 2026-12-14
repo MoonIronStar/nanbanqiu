@@ -39,7 +39,7 @@ HARD='^(schema\.sql|server/migrations/|tools/(gate|pr_merge|merge_drift)\.sh$|\.
 # 11-29（#522）：看板 / 部署 / 定时类工作流不决定 PR 上的测试结果，照常按重叠判断。只列放行的：新增、改名的工作流默认严格；给这里的工作流加 pull_request 触发要同时移出（单测盯着）
 RELAXABLE='^\.github/workflows/(collab-board|deploy-notify|icons-lint|metrics|proposals|smoke|staging-migrate|staging-sync)\.yml$'
 hit=$(echo "$theirs" | grep -E "$HARD" | grep -vE "$RELAXABLE" | head -3 | tr '\n' ' ')
-[ -z "$hit" ] || { echo "main 动了库结构 / 闸门 / 测试类 CI（$hit）：永远严格"; exit 1; }
+[ -z "$hit" ] || { echo "main 动了库结构 / 闸门 / 测试类 CI（${hit}）：永远严格"; exit 1; }
 if ! echo "$theirs" | grep -qvE '\.md$'; then echo "main 多出来的只有 *.md 文档，认 PR 上已测结果"; exit 0; fi
 both=$(comm -12 <(echo "$theirs") <(echo "$mine") | grep . | head -3 | tr '\n' ' ')
 [ -z "$both" ] || { echo "main 和 PR 同改了：$both"; exit 1; }

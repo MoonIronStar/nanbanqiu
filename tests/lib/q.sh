@@ -45,14 +45,14 @@ if [ "$TMO" -gt 0 ] 2>/dev/null; then run_limited "$TMO" "$@" >"$LOG" 2>&1; else
 RC=$?
 DUR=$(( $(date +%s) - T0 ))
 if [ "$RC" -eq 0 ]; then
-  echo "✅ $CMD（${DUR}s）"
+  echo "✅ ${CMD}（${DUR}s）"
   # 最后一行非空输出，最多 160 字符
   grep -v '^[[:space:]]*$' "$LOG" | tail -n 1 | cut -c1-160
   rm -f "$LOG"
   exit 0
 fi
-[ "$RC" -eq 124 ] && [ "$TMO" -gt 0 ] && echo "❌ $CMD 超时（>${TMO}s，已终止）" || echo "❌ $CMD 退出码 $RC（${DUR}s）"
+[ "$RC" -eq 124 ] && [ "$TMO" -gt 0 ] && echo "❌ ${CMD} 超时（>${TMO}s，已终止）" || echo "❌ ${CMD} 退出码 ${RC}（${DUR}s）"
 HITS=$(grep -nE 'FAIL|✗|✖|not ok|Error|error:|ERROR|失败|Assertion|Traceback|Cannot find|No such file|command not found' "$LOG" | head -n "$LINES_MAX" | cut -c1-300)
 if [ -n "$HITS" ]; then echo "$HITS"; else tail -n "$LINES_MAX" "$LOG" | cut -c1-300; fi
-echo "（完整日志 $(wc -l <"$LOG") 行：$LOG）"
+echo "（完整日志 $(wc -l <"$LOG") 行：${LOG}）"
 exit "$RC"

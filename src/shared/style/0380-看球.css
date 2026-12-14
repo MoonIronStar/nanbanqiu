@@ -1,0 +1,9 @@
+/* 一月看球（#1006）：类名一律 ao- 开头 */
+.ao-page{overflow:auto;background:var(--bg);color:var(--ink)}
+.ao-page[hidden]{display:none}
+.ao-top{display:flex;align-items:center;gap:6px;padding:10px 16px 10px 8px;font-size:17px}
+.ao-back{width:40px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.ao-back svg{width:22px;height:22px}
+.ao-body{max-width:640px;margin:0 auto;padding:4px 16px 40px}
+.ao-note{font-size:12px;color:var(--mut)}
+.ao-soon{margin-top:40px;text-align:center;font-size:15px;color:var(--mut)}
