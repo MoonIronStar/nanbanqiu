@@ -19,7 +19,7 @@ const mentions=(f,t)=>new RegExp('(^|[^\\w$-])'+t.replace(/[.*+?^${}()|[\]\\]/g,
 // #1350 第 3 项：免测口子收紧（变异实测原来都放行）。A / B / C 写「免：不可达…」只认 UNREACH_OK 名单；「免：见 某.js」的文件还得真的模拟键盘（visualViewport / __kbh），
 // 只是 fill('#ph') 这种提到不算测过键盘可见性。存量进 SEE_OK。两份名单只许减：名单里的键不再这样免测了 → 红，提醒从名单删
 const UNREACH_OK=['emkIn'];   // emNeedAsk 恒为 false（11-03 定的不主动问邮箱）
-const SEE_OK=['szQkDate','szQkPlace','data-zrv'];   // 手帐起步页 / 回访卡页内输入，growth.js 测了行为没测键盘；补 open 后从这里删
+const SEE_OK=[];   // #1350：手帐三条页内输入（szQkDate / szQkPlace / data-zrv）已按 E 写 open 交给 input_visible；只许减，别往里加
 const KBSIM=/visualViewport|__kbh/;
 const used={u:new Set(),s:new Set()};
 for(const [k,v] of [...Object.entries(spec),...Object.entries(noid)]){const o=v.open,ex=typeof o==='string'&&/^免[:：]/.test(o),see0=ex&&(o.match(/见 (tests\/frontend\/[\w.-]+\.js)/)||[])[1],see=see0!=='tests/frontend/input_visible.js'&&see0;

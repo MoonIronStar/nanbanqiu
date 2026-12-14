@@ -104,7 +104,7 @@ const FLOWS = [
   await p4.goto('https://nanbanqiu.test/'); await p4.waitForTimeout(700);
   const kbd = h => p4.evaluate(h => { window.__kbh = h; visualViewport.dispatchEvent(new Event('resize')) }, h);   // 0 = 键盘收起
   const open = (c, i, from) => p4.evaluate(async ([js, sel, i, from]) => {
-    try { document.activeElement.blur() } catch (_) { } try { closeSheet() } catch (_) { } try { NbqFlow.close(true) } catch (_) { } try { szWrClose() } catch (_) { } setWho('jason', true); await new Promise(r => setTimeout(r, 150));
+    try { document.activeElement.blur() } catch (_) { } try { closeSheet() } catch (_) { } try { NbqFlow.close(true) } catch (_) { } try { szWrClose() } catch (_) { } try { if (SZ.open) { SZ.open = false; go('disc') } } catch (_) { } setWho('jason', true); await new Promise(r => setTimeout(r, 150));
     try { await (0, eval)('(async()=>{' + js + '\n})()') } catch (e) { return { err: String(e) } } await new Promise(r => setTimeout(r, 450));
     const L = [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length && !/^(hidden|checkbox|radio|range|file)$/.test(e.type) && !e.readOnly), el = L[i]; if (!el) return { n: L.length, sheet: (document.querySelector("#sheet") || {}).className, h: ((document.querySelector("#sheet h3,#sheet b") || {}).textContent || "").slice(0, 20), all: document.querySelectorAll(sel).length, kb: document.querySelector(".device").className, hid: !!document.querySelector(sel).closest(".kbhide") };
     let sc = el.parentElement; while (sc && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement; sc = sc || document.scrollingElement;
@@ -152,6 +152,8 @@ const FLOWS = [
       if (catOk === null) catOk = c.cat in o.cat ? o.cat[c.cat] : true;
       if (!o.tappable) continue;
       await kbd(vis); await p4.waitForTimeout(280);
+      // E 类（页内输入，app 不接管露出）：键盘弹出后 iOS 自己把页面滚到框露出，这里照做一次；之后测 app 管得着的：没被浮层 / 底栏盖住、焦点没丢、输入两行仍看得见
+      if (c.cat === 'E') { await p4.evaluate(sel => { const a = document.activeElement; if (a && a.matches(sel)) a.scrollIntoView({ block: 'nearest' }) }, c.sel); await p4.waitForTimeout(80) }
       const r = await seen(c.sel, vis); await p4.evaluate(() => document.execCommand('insertText', false, '第一行\n第二行')); await p4.waitForTimeout(150); const r2 = await seen(c.sel, vis);
       gen++; tested++; const vok = r.ok && r2.ok; if (!vok) visBad++;
       if (!VIS_BASELINE.includes(c.k)) T(`登记 ${c.k}#${i} ${full}→${vis} 从${from}：键盘弹出后看得见、输入两行后仍看得见`, vok, [r, r2]);
