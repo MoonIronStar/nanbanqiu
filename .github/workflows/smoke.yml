@@ -135,12 +135,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
-          WANT: ${{ inputs.sha || github.sha }}
+          WANT_SHA: ${{ inputs.sha || github.sha }}
           LIVE: ${{ needs.smoke.outputs.live }}
           OWNER: SMG562
         run: |
           set -euo pipefail
-          want=${WANT:0:7}; live=${LIVE:-（读不到）}
+          want=${WANT_SHA:0:7}; live=${LIVE:-（读不到）}
           case "$live" in "$want"*) echo "线上已是 $want，红在别的检查项，不报版本"; exit 0;; esac
           title="线上版本没跟上 main"
           num=$(gh api "repos/$REPO/issues?state=open&per_page=100" --jq "[.[]|select(.pull_request==null and .title==\"$title\")][0].number // empty")
