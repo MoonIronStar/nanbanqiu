@@ -19,7 +19,7 @@ async function aoLoad(){if(AO.busy)return;AO.busy=true;
   aoDraw()}
 const aoFailBar=t=>`<div class="ao-fail"><span>${t}</span><button data-ao="retry">重试</button></div>`;
 /* 各区块按顺序画；后面的卡（#7 球员、#8 日历）往 aoParts 里加 */
-const aoParts=[],aoAfter=[];   // aoAfter：画完之后要做的事（如大卡滚动同步页签）
+const aoParts=[],aoAfter=[],aoClicks={};   // aoClicks：页内按钮 data-ao=<名> → 处理函数，后面的卡往里加   // aoAfter：画完之后要做的事（如大卡滚动同步页签）
 function aoDraw(){const m=document.getElementById('aoMain');if(!m)return;
   try{m.innerHTML=AO.state==='loading'&&!AO.doc?'<div class="ao-skel" aria-busy="true"><i></i><i></i><i></i></div>'
     :AO.state==='fail'?aoFailBar('没连上，赛程暂时打不开')

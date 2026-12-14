@@ -17,6 +17,7 @@ function aoDotOn(i){document.querySelectorAll('#aoPage .ao-dots [data-i]').forEa
 aoAfter.push(m=>{const s=m.querySelector('#aoCards');if(!s)return;
   s.addEventListener('scroll',()=>{const w=s.firstElementChild?s.firstElementChild.offsetWidth+10:1;aoDotOn(Math.round(s.scrollLeft/w))},{passive:true})});
 function aoClick(e){const b=e.target.closest('#aoPage [data-ao]');if(!b)return;const k=b.dataset.ao;
+  if(aoClicks[k])return aoClicks[k](b,e);
   if(k==='retry')return aoLoad();
   if(k==='dot'){const s=document.getElementById('aoCards'),c=s&&s.children[+b.dataset.i];if(c)s.scrollTo({left:c.offsetLeft-s.offsetLeft,behavior:'smooth'});return aoDotOn(+b.dataset.i)}
   if(k==='go'){const c=AO_SHOWN[+b.dataset.c],to=c&&(c.buttons||[])[+b.dataset.b]&&c.buttons[+b.dataset.b].to;if(to&&AO_TO[to.kind])AO_TO[to.kind](to.value)}}
