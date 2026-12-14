@@ -1,0 +1,5 @@
+// 一月看球手机外壳：整屏二级页盖住底栏；入口是「发现」页顶部一条（底栏 5 格已满，方案 D9）
+// 直接打开看球链接：这次不弹位置授权，免得盖住（位置状态启动时才建好，所以在路由这一步记）
+{const _r=anRoute;anRoute=function(){if(NBQ_AO_ON&&aoAt())LOC.asked=true;return _r.apply(this,arguments)}}
+aoStart($('#dev'),'i-back',()=>$('#introHost').insertAdjacentHTML('beforebegin',
+  '<button class="ao-entry" data-ao="open"><b>一月看球</b><span>赛程、球员和现场指南</span><svg><use href="#i-ch"/></svg></button>'));

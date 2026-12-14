@@ -9,6 +9,16 @@ const { seg, asc, jpeg } = await import(path.join(HERE, '..', 'lib', 'jpeg_sampl
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 300) : '')) };
 
 const ok = (u, v = 'f') => checkJpeg(u, v), code = (u, v = 'f') => ok(u, v).code;
+// #1395 回归：模拟 Pages/Workers 打包环境（import.meta.url 为空、require 由打包器提供），模块必须能加载。旧写法这里直接抛错。
+{
+  const fs = await import('fs'), os = await import('os');
+  const tmp = path.join(os.tmpdir(), 'nbq_photo_jpeg_worker_' + process.pid + '.mjs');
+  fs.writeFileSync(tmp, fs.readFileSync(path.join(DIR, 'server/api/photo_jpeg.mjs'), 'utf8').replaceAll('import.meta.url', 'undefined'));
+  globalThis.require = createRequire(import.meta.url);
+  try { const m = await import(tmp); T('打包环境能加载并能校验', m.checkJpeg(jpeg(), 'f').ok === true) }
+  catch (e) { T('打包环境能加载并能校验', false, e.message) }
+  finally { delete globalThis.require; fs.rmSync(tmp, { force: true }) }
+}
 const scanDataAt = u => {
   for (let i = 2; i + 4 < u.length;) {
     if (u[i] !== 0xFF) return -1;

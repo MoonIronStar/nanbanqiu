@@ -24,6 +24,7 @@ const get = async p => { const r = await fetch(BASE + p, { headers: { 'Cache-Con
 if (SHA && !process.argv.includes('--no-wait')) {
   let live = null;
   for (let i = 0; i < 32; i++) { try { live = JSON.parse((await get('/version.json')).t).sha } catch { live = null } if (live && live.startsWith(SHA.slice(0, 7))) break; await sleep(15000) }
+  if (process.env.GITHUB_OUTPUT) (await import('node:fs')).appendFileSync(process.env.GITHUB_OUTPUT, `live=${String(live || '').replace(/[^0-9a-f]/gi, '').slice(0, 40)}\n`);   // #1398 ③：给 stale-alert 判断「线上没更新」
   T(`线上版本 = 本次提交 ${SHA.slice(0, 7)}`, !!live && live.startsWith(SHA.slice(0, 7)), { live });
 }
 // ② 接口
