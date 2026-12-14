@@ -253,7 +253,7 @@ function vpList(a,f,theirs=[]){const noAdd=NBQ_NET&&a==='ng',q=(f.q||'').trim().
   const letters=[...new Set(pool.map(v=>v.short[0].toUpperCase()))].sort();
   return (common.length?`<div class="vp-sec">常用</div>`+common.map(v=>row(VEN[v])).join(''):'')+(near.length?`<div class="vp-sec">附近<span>${LOC.source==='gps'?'你的位置':esc(LOC.label)}</span></div>`+near.map(row).join(''):'')+locRow+(recent.length?`<div class="vp-sec">最近</div>`+recent.map(v=>row(VEN[v])).join(''):'')
     +`<div class="vp-sec">按首字母</div><div class="vp-az">${letters.map(l=>`<button data-${a}="vpLetter" data-v="${l}">${l}</button>`).join('')}</div>`+addRow}
-var VPR={recent:[]},VP_RV=0;   // VP_RV：刚选中球场的时刻。芯片上带 data-reveal，0285 在键盘收起（表单把折起的块展开）后把它滚进可视区（#951 12-02：选完球场看不到选中项）
+var VPR={recent:[]},VP_RV=0,VP_AD=0;   // VP_RV：刚选中球场的时刻。芯片上带 data-reveal，0285 在键盘收起（表单把折起的块展开）后把它滚进可视区（#951 12-02：选完球场看不到选中项）
 const vpRv=(f,v)=>f.venue_id===v&&!f.search&&Date.now()-VP_RV<4000?` data-reveal="${VP_RV}"`:'';
 /* 地图搜索：真实环境调用 Google Places Autocomplete（限澳大利亚、偏向当前城市 CITY、只要场所）——
  * 一次输入过程 = 1 个 session（选中后再取一次 Place Details，同属这个 session），每月前 5,000 个 session 免费。
@@ -274,8 +274,8 @@ const placeSub=p=>{const k=String(p.suburb||'').trim().toLowerCase();let s=SUBUR
   return s};
 // 去重：同一个 place_id，或者 150 米内已经有收录的球场 → 直接用已有的
 const placeDup=p=>{const all=Object.values(VEN);return all.find(v=>v.place_id===p.pid)||venPlaceDup(all.filter(v=>!v.custom||v.owner===ME.id),p,(a,b)=>km(a,b)<.15)};   // 同一坐标可能有几家（NTC / Tennis World）：名字对得上才合并，对不上不替用户选
-function vpHTML(a,f){if(f.adding){const d=f.adding;
-  return `<div class="vp vp-add"><div class="vp-h"><b>添加新球场</b><button data-${a}="addCancel">取消</button></div>
+function vpHTML(a,f){if(f.adding){const d=f.adding,rv=Date.now()-VP_AD<4000?VP_AD:0;VP_AD=0;   // 只在刚点「添加球场」那次重画带 data-reveal（之后选场地类型等重画不再带）
+  return `<div class="vp vp-add"${rv?` data-reveal="${rv}"`:''}><div class="vp-h"><b>添加新球场</b><button data-${a}="addCancel">取消</button></div>
     ${d.place?`<div class="vp-place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><div><b>${esc(d.name)}</b><span>${esc(d.place.addr)}</span></div></div>`:`
     <label>球场全称<input id="${a}AN" class="iv-in" value="${esc(d.name)}" placeholder="例如 Albert Park Tennis Centre" autocomplete="off"></label>`}
     <label>简称 <span>显示在球局里，最多 18 个字符</span><input id="${a}AS" class="iv-in" value="${esc(d.short)}" placeholder="例如 Albert Park TC" maxlength="18" autocomplete="off"></label>
@@ -287,7 +287,8 @@ function vpHTML(a,f){if(f.adding){const d=f.adding;
 function vpKeep(a,f){if(!f.adding)return;const g=id=>{const e=document.getElementById(a+id);return e?e.value:null};const n=g('AN'),sh=g('AS'),u=g('AU');
   if(n!=null){if(f.adding.short===autoShort(f.adding.name)||!f.adding.short)f.adding.short=sh===f.adding.short?autoShort(n):sh;else f.adding.short=sh;f.adding.name=n}if(u!=null)f.adding.suburb=u}
 const vpBlur=()=>{const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName))a.blur()};   // 选定球场 = 搜索结束：点选当刻就让搜索框失焦、键盘开始收，不等整张表单重画完（重画会把聚焦的搜索框直接移除，iOS 不派发 focusout，键盘收起要等 0285 的静默对账）
-function vpAct(f,act,el){const v0=f.venue_id,ok=vpAct1(f,act,el);if(ok&&f.venue_id&&!f.search&&(f.venue_id!==v0||act==='pickVen'))VP_RV=Date.now();if(ok&&act==='pickVen')vpBlur();return ok}
+function vpAct(f,act,el){const v0=f.venue_id,ok=vpAct1(f,act,el);if(ok&&f.venue_id&&!f.search&&(f.venue_id!==v0||act==='pickVen'))VP_RV=Date.now();if(ok&&act==='pickVen')vpBlur();
+  if(ok&&act==='addVen'){VP_AD=Date.now();if(f!==NG)vpBlur();requestAnimationFrame(()=>NbqKb.fresh())}return ok}   // 12-14 真机（#1380）：点「＋ 添加球场」后表单出现在可视区下方、要手动下滑。表单带 data-reveal：收起键盘时（vpBlur 让搜索框正常失焦，0157 保位改为露出它）和没开键盘时（重画后这一帧）都把它挪进眼前；发起球局那边随后聚焦 ngAN，聚焦露出照旧
 function vpAct1(f,act,el){const v=el.dataset.v;
   if(NBQ_NET&&f===NG&&(act==='addVen'||act==='addSave'||act==='pickPlace'))return false;   // 真实模式的发球局没有添加球场（入口不画；这里再挡一道，防以后哪里漏画）
   switch(act){

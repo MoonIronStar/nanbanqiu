@@ -42,7 +42,7 @@
     const scrollerOf=el=>{for(;el&&el!==document.body;el=el.parentElement){const c=getComputedStyle(el).overflowY;if((c==='auto'||c==='scroll')&&el.scrollHeight>el.clientHeight+1)return el}return null};
     const reveal=final=>{const sh=sheetOf(),rv=sh&&sh.querySelector('[data-reveal]');if(!rv){pend=false;return}
       if(Date.now()-(+rv.dataset.reveal||0)>4000){rv.removeAttribute('data-reveal');pend=false;return}   // 过期：别在以后某次无关的键盘收起时突然滚
-      const sc=scrollerOf(rv);if(sc)NbqKb.into(sc,rv,{pad:12,clamp:false});   // 挪进可见区的算法只在公共层 0157 写一份（R005）
+      const sc=scrollerOf(rv);if(sc)NbqKb.into(sc,rv,{pad:12});   // 放不下保顶部（与 0157 fresh 一致；矮的芯片结果不变）   // 挪进可见区的算法只在公共层 0157 写一份（R005）
       if(final){rv.removeAttribute('data-reveal');pend=false}};
     /* 锚点：键盘收起 → 折起的块展开，会把输入框推到屏外。iOS 没有 overflow-anchor，所以自己补偿。
        关键：「之前」的位置必须在失焦前记下——失焦那一刻浏览器就已经重排并把 scrollTop 夹小了（实测 493→78），
