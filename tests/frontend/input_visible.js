@@ -120,12 +120,14 @@ const FLOWS = [
   // ---- R019（12-13 键盘线复盘「生命周期四段」）：上面只测 ① 聚焦、② 输入变高；#1319 出在 ③ 收起那一刻、④ 点选后重画，修复前测试是绿的 ----
   // 测行为不绑实现（R005 会把 0180 / 0507 / data-reveal 三份露出合成一个公共函数，这里不调、不看它们）：只看「用户此刻看得见吗」。
   // __shown：元素完整落在每一层会裁切它的祖先（overflow 非 visible）和屏幕里、两角最上层都是它，且外壳已摘 .kb（键盘真收了）。rel = 离弹层顶多远（只记录，不断言：内容到底时弹层变高会把滚动夹回，框下移但仍可见是对的）
-  await p4.evaluate(() => { window.__shown = el => { const c = el.getBoundingClientRect(); let t = 0, b = innerHeight;
-    for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(a).overflowY)) { const r = a.getBoundingClientRect(); t = Math.max(t, r.top); b = Math.min(b, r.bottom) }
-    const on = (x, y) => { const h = document.elementFromPoint(x, y); return !!h && (h === el || el.contains(h) || h.tagName === 'LABEL' && h.contains(el)) };
-    const kb = document.querySelector('.device').classList.contains('kb'), sh = el.closest('.sheet');
-    return { t: Math.round(c.top), b: Math.round(c.bottom), clip: [Math.round(t), Math.round(b)], kb, rel: sh ? Math.round(c.top - sh.getBoundingClientRect().top) : null,
-      ok: !kb && c.height > 0 && c.top >= t - 1 && c.bottom <= b + 1 && on(c.left + 4, c.top + 3) && on(c.left + 4, c.bottom - 3) } } });
+  // 横向同样算（芯片行横向滚动时选中的芯片可能在行外）；hit = 两角最上层是谁，失败时好查是被什么盖住
+  await p4.evaluate(() => { window.__shown = el => { const c = el.getBoundingClientRect(), R = /(auto|scroll|hidden|clip)/; let t = 0, b = innerHeight, l = 0, r = innerWidth;
+    for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) { const cs = getComputedStyle(a), x = a.getBoundingClientRect();
+      if (R.test(cs.overflowY)) { t = Math.max(t, x.top); b = Math.min(b, x.bottom) } if (R.test(cs.overflowX)) { l = Math.max(l, x.left); r = Math.min(r, x.right) } }
+    const at = (x, y) => document.elementFromPoint(x, y), on = h => !!h && (h === el || el.contains(h) || h.tagName === 'LABEL' && h.contains(el)), nm = h => h ? (h.tagName + '.' + [...h.classList].join('.')).slice(0, 40) : null;
+    const h1 = at(c.left + 4, c.top + 3), h2 = at(c.left + 4, c.bottom - 3), kb = document.querySelector('.device').classList.contains('kb'), sh = el.closest('.sheet');
+    return { t: Math.round(c.top), b: Math.round(c.bottom), l: Math.round(c.left), r: Math.round(c.right), clip: [Math.round(t), Math.round(b), Math.round(l), Math.round(r)], kb, rel: sh ? Math.round(c.top - sh.getBoundingClientRect().top) : null,
+      hit: on(h1) && on(h2) ? undefined : [nm(h1), nm(h2)], ok: !kb && c.height > 0 && c.top >= t - 1 && c.bottom <= b + 1 && c.left >= l - 1 && c.right <= r + 1 && on(h1) && on(h2) } } });
   // ③ 收起：键盘开着、框聚焦（已打了字）→ 失焦（点键盘上的 ✓）→ 150ms 后可视视口恢复（0285 随后摘 .kb）→ 700ms 后量。框被重画就按同一选择器的第 i 个重新找
   const collapse = (sel, i) => p4.evaluate(async ([sel, i]) => { let el = document.activeElement; if (!el || !el.matches(sel)) return { lost: true };
     const sh = el.closest('.sheet'), before = sh ? Math.round(el.getBoundingClientRect().top - sh.getBoundingClientRect().top) : null;
