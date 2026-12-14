@@ -9,7 +9,7 @@ const NBQ_A2HS2_ON=nbqFF('NBQ_A2HS2_ON',(()=>{try{return localStorage.getItem('n
 const a2hsV2=()=>NBQ_A2HS2_ON&&/^ios_|^inapp$/.test(a2hsKind());
 const A2V={k:'how',gate:false};
 const A2V_STEPS=['点「≡」或「分享」','点「添加到主屏幕」'];   // 11-27 两步：演示也只有两屏（所有者：第三步「点添加」那一屏多余）
-// iOS 26 的「添加到主屏幕」页多了「作为网页 App 打开」开关：关掉就只是个书签（点开还在 Safari 里、收不到推送；长按图标会看到「删除书签」）。iOS 26 的 Safari UA 里系统版本被冻结，只能看 Version/26+
+// iOS 26 的「添加到主屏幕」页多了「作为网页 App 打开」开关（默认开）：关掉就只是个书签（点开还在 Safari 里、有地址栏、收不到推送）。长按图标书签和网页 App 都写「删除书签」，分不出来，只能看点开有没有地址栏。iOS 26 的 Safari UA 里系统版本被冻结，只能看 Version/26+
 const a2vIos26=()=>{const m=/Version\/(\d+)/.exec(navigator.userAgent||'');return /iPhone|iPad/.test(navigator.userAgent||'')&&!!m&&+m[1]>=26};
 const a2vSvg=d=>`<svg viewBox="0 0 24 24">${d}</svg>`;
 const A2V_SHARE=a2vSvg('<path d="M12 15V3.5M8 7l4-4 4 4"/><path d="M7 10H6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18 10h-1"/>'),
@@ -36,6 +36,13 @@ function a2vHtml(k){
       <div class="a2v-home" aria-hidden="true"><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><span class="me"><img src="/icons/icon-180.png" alt=""></span><i class="a"></i><i class="a"></i><div class="a2v-dock"></div></div></div>
       <button class="btn btn-p" data-a="a2hsDone">好的</button><button class="a2v-l" data-a="a2hsBack">还没添加？再看一遍</button>${A2V.gate?'<button class="a2v-l" data-a="authAnyway">先在浏览器里登录</button>':''}`}
   return a2vHow()}
+// 书签图标（12-13，「打开通知」横幅分析报告第 4 步）：已放到桌面却在 Safari 标签里（通知状态 installed）、iOS 26 时，通知入口给「怎么开」→ 这里先说从桌面图标打开，再教书签图标：删掉、重新添加并打开「作为网页 App 打开」。
+//   iOS 26 以前没有这个开关，「已放到桌面却在 Safari 里」只是没从图标打开，入口不给这个按钮（0494 的 ios26 字段）
+const A2V_BM_STEPS=['长按桌面上的南伴球图标，点「删除书签」','回到这里，点「≡」或「分享」，再点「添加到主屏幕」','打开「作为网页 App 打开」，再点「添加」'];
+function a2hsBookmark(){openSheet(`<div class="a2v"><h2 class="a2v-t sm">从桌面图标打开</h2><p class="a2v-s">浏览器里收不到提醒。回到桌面点南伴球，在那里开启</p></div>
+  <div class="sh-t" style="font-size:15px;margin-top:6px">图标点开还是网页？</div><p class="fine" style="margin:4px 0 0">添加时没打开「作为网页 App 打开」，存的只是书签，点开还在 Safari 里。重新添加一次：</p>
+  <ol class="pdsteps">${A2V_BM_STEPS.map(t=>`<li>${t}</li>`).join('')}</ol><p class="fine" style="margin:0 0 10px">新图标点开没有地址栏就对了，在那里登录、开启提醒</p>
+  <button class="btn btn-p" data-a="close">好的</button>`)}
 function a2hsScreen(k,gate){A2V.k=k;if(gate!==undefined)A2V.gate=gate;openSheet(a2vHtml(k));
   if(k==='how')UI.sheetBack=A2V.gate&&typeof authAnyway==='function'?authAnyway:a2hsDismiss;   // 演示屏没有「以后再说」按钮：下滑 / 点遮罩就是「以后再说」。登录前拦截里等于「先在浏览器里用」——直接接着进登录，不用用户再点一次登录
   else if(A2V.gate&&typeof gateDismiss==='function')UI.sheetBack=gateDismiss;   // 登录前拦截：openSheet 每次都会清掉 sheetBack，所以每换一屏（回来后自动换成「放好了吗」、点「再看一遍」）都要重新挂，否则划掉弹层就不记「以后再说」，下一次点登录又弹一遍
