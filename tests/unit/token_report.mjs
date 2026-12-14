@@ -21,6 +21,7 @@ T('数组内容块用户消息：2 个人类回合（旧代码为 0）', b.human
 // 3) 工具结果不开新回合：一个人类回合里多次工具调用，读量全记在这一回合
 const c = analyze(J([userArr('干活'), toolUse('x1'), toolRes('x1'), toolUse('x2'), toolRes('x2'), asst(9, 500)]));
 T('tool_result 不算新回合：1 回合、3 次调用', c.turns === 1 && c.calls === 3 && c.human === 1, c);
+T('开场基线 ctx0 = 第一次调用的上下文；每条人类消息调用数 = 3（12-14）', c.ctx0 === 101 && c.callsPerHuman === 3 && a.ctx0 === 1001 && a.callsPerHuman === 1, [c.ctx0, c.callsPerHuman, a.ctx0, a.callsPerHuman]);
 // 4) 通知回合（origin.kind != human）不算人类，字符串 / 数组都一样
 const d = analyze(J([userArr('a'), asst(1, 10), userArr('<task-notification/>', { origin: { kind: 'task-notification' } }), asst(2, 20), userStr('n', { origin: { kind: 'system' } }), asst(3, 30)]));
 T('origin.kind 非 human = 通知：人 1 / 通知 2', d.human === 1 && d.notif === 2, d);
