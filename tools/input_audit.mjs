@@ -26,6 +26,7 @@ const DE_OK=['csE','cxIn','fSub','wxId','data-in','data-cin','data-rin','data-cq
 const used={u:new Set(),s:new Set(),d:new Set()};
 for(const [k,v] of [...Object.entries(spec),...Object.entries(noid)]){const o=v.open,ex=typeof o==='string'&&/^免[:：]/.test(o),see0=ex&&(o.match(/见 (tests\/frontend\/[\w.-]+\.js)/)||[])[1],see=see0!=='tests/frontend/input_visible.js'&&see0;
  if(typeof o!=='string'||!o.trim()){console.log('缺打开方式 open（打开脚本，或「免：理由」）：'+k);bad++;continue}
+ for(const o of Array.isArray(v.opens)?v.opens:[])if(!o||typeof o.open!=='string'||!o.open.trim()||/^免/.test(o.open)||!o.名){console.log('opens 每项要有 名 和 open（打开脚本，不能写「免」）：'+k);bad++}
  if(!ex)continue;
  if(['D','E'].includes(v.键盘)){if(DE_OK.includes(k))used.d.add(k);else{console.log('D / E 类写「免：」要先在 tools/input_audit.mjs 的 DE_OK 登记（只许减）；能打开就写 open，input_visible 会核对类别属实：'+k);bad++}continue}
  const src=see&&fs.existsSync(path.join(R,see))?fs.readFileSync(path.join(R,see),'utf8'):'',men=!!src&&mentions(src,v.sel||k);
