@@ -52,5 +52,6 @@ const jqr = ps && spawnSync('jq', ['-r', ps[1].replace(/\\"/g, '"').replace(/\$F
 T('pr_state.sh ready 的过滤：只认完整代跑，不认选测运行', jqr && jqr.status === 0 && /u\/full/.test(jqr.stdout) && !/u\/sel/.test(jqr.stdout), ps ? jqr.stdout + jqr.stderr : '没在 pr_state.sh 里找到 local-tests 的过滤');
 const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/local-tests.yml'), 'utf8');
 T('工作流标题后缀和 ci_wait 的写法一致（「（只跑 grep=… only=…）」）', wf.includes("format('（只跑{0}{1}）', inputs.grep && format(' grep={0}', inputs.grep) || '', inputs.only && format(' only={0}', inputs.only) || '')"));
+console.log('自测上下文：这一行应出现在日志尾巴里'); T('故意失败（#1330 自测，不合并）', false, { why: '验证注解带日志尾巴' });
 fs.rmSync(bin, { recursive: true, force: true });
 console.log(`\nci_wait: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
