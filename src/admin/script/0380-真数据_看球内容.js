@@ -21,7 +21,7 @@ const wtcCan=()=>realCan('watch.publish')&&!(RL.me&&Array.isArray(RL.me.cities)&
 function wtcTake(draft){WTC.d.draft=draft;WTC.work={...wtcBlank(),...JSON.parse(JSON.stringify(draft.doc||{}))};WTC.dirty=false}
 async function wtcLoad(){if(WTC.loading)return;WTC.loading=true;const r=await admApi('GET','/watch/content');WTC.loading=false;
   if(r.status===401)return toLogin('登录已过期，请重新登录');
-  if(r.ok&&r.body&&r.body.draft){WTC.d=r.body;WTC.problems=r.body.problems||[];WTC.changes=r.body.changes;WTC.err=null;wtcTake(r.body.draft)}else WTC.err=r.status===403?'你的角色不能查看看球内容':realErr(r);
+  if(r.ok&&r.body&&r.body.draft){WTC.d=r.body;WTC.problems=r.body.problems||[];WTC.changes=r.body.changes;WTC.fix=[];WTC.err=null;wtcTake(r.body.draft)}else WTC.err=r.status===403?'你的角色不能查看看球内容':realErr(r);
   if(RL.me&&S.page==='watch')render()}
 // 保存 / 发布 / 退回共用：失败时页面上的改动原样留着
 async function wtcSend(send,done){if(WTC.busy)return;WTC.busy=true;render();const r=await send();WTC.busy=false;
@@ -49,7 +49,7 @@ function wtcSection([sec,title,cols]){const rows=WTC.work[sec],can=wtcCan();
 // 发布前摘要：和线上最新版比改了什么；改了已发布比赛的时间 / 场次 / 球场 / 顺序 / 对阵，要选「有变」填原时间，或勾「录错」
 function wtcChanges(){const c=WTC.changes;if(!c||WTC.dirty)return WTC.changes&&WTC.dirty?'<p class="cap">有没保存的改动，保存后这里会列出和线上的差别。</p>':'';
   return `<div class="cap" style="margin-top:6px"><b>和线上比：</b>${c.lines.length?c.lines.map(esc).join('；'):'没有差别'}</div>`+
-    c.need.map(x=>`<label class="cap" style="display:block;color:${x.moved||WTC.fix.includes(x.id)?'inherit':'var(--crit)'}"><input type="checkbox" data-wtcfix="${esc(x.id)}"${WTC.fix.includes(x.id)?' checked':''}${x.moved?' disabled':''}> 比赛 ${esc(x.id)} 的时间 / 场次 / 球场 / 顺序 / 对阵改了：${x.moved?'已标「有变」':'勾上 = 录错；或把状态改成「有变」并填原时间'}</label>`).join('')}
+    c.need.map(x=>`<label class="cap" style="display:block;color:${x.moved||WTC.fix.includes(x.id)?'inherit':'var(--crit)'}"><input type="checkbox" data-wtcfix="${esc(x.id)}"${WTC.fix.includes(x.id)?' checked':''}${x.moved?' disabled':''}> 比赛 ${esc(x.id)} ${x.del?'被删了（含换编号重建）：勾上 = 确认录错':'的时间 / 场次 / 球场 / 顺序 / 对阵改了：'+(x.moved?'已标「有变」':'勾上 = 录错；或把状态改成「有变」并填原时间')}</label>`).join('')}
 function wtcHead(){const d=WTC.d.draft,v=WTC.d.versions||[],can=wtcCan(),b=WTC.busy?' disabled':'';
   return `<div class="card"><div class="ch"><b>看球内容 ${d.version?'v'+d.version:'（还没发布过）'}</b><small>${d.has_draft?`有未发布的草稿${d.updated_by?` · ${esc(d.updated_by)} ${esc(rpAgo(d.updated_at))}`:''}`:'没有未发布的改动'}</small><button class="btn sm" data-wtc="reload" style="margin-left:auto">刷新</button></div>
   ${WTC.problems.length?`<p class="cap" style="color:var(--crit)">草稿里还有 ${WTC.problems.length} 处要改，改完才能发布：<br>${WTC.problems.slice(0,20).map(esc).join('<br>')}</p>`:''}

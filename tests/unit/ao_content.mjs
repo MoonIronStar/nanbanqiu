@@ -57,6 +57,11 @@ ok('新增比赛不用说明', releaseProblems(base(), after(d => { d.matches.pu
 ok('摘要写出新增和修改', diffContent(base(), after(d => { d.matches.push({ ...d.matches[0], id: 'm2' }); d.players[0].name = '改'; })).lines.join('|') === '球员：修改 1（zhe）|比赛：新增 1（m2）');
 ok('键顺序不同不算改', diffContent(base(), after(d => { d.players = [{ name: '郑钦文', key: 'zhe' }]; })).lines.length === 0);
 ok('NUL 字符', hasNul('a\0b') && hasNul({ x: [{ y: 'a\0' }] }) && hasNul({ 'k\0': 1 }) && !hasNul({ a: '\\u0000', b: [1, null] }));
+ok('已有变的比赛再改时间，原时间没更新不放行', releaseProblems(after(d => { d.matches[0].status = 'moved'; d.matches[0].was = '12:00'; }), after(d => { d.matches[0].status = 'moved'; d.matches[0].was = '12:00'; d.matches[0].notBefore = '16:00'; })).length === 1);
+ok('已有变的比赛再改时间，原时间更新了放行', releaseProblems(after(d => { d.matches[0].status = 'moved'; d.matches[0].was = '12:00'; }), after(d => { d.matches[0].status = 'moved'; d.matches[0].was = '14:00'; d.matches[0].notBefore = '16:00'; })).length === 0);
+ok('删已发布比赛要勾录错', releaseProblems(base(), after(d => { d.matches = []; })).length === 1 && releaseProblems(base(), after(d => { d.matches = []; }), ['m1']).length === 0);
+ok('换编号重建也要说明', releaseProblems(base(), after(d => { d.matches[0].id = 'm9'; })).length === 1);
+{ let deep = 1; for (let i = 0; i < 200000; i++) deep = { a: deep }; ok('极深嵌套不抛错', hasNul(deep) === false); }
 
 console.log(`ao_content: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
