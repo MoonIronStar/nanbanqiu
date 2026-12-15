@@ -108,8 +108,9 @@ def svg(skin='paper'):
     b += f'<defs><linearGradient id="fadeT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{PAL["paper"]}"/><stop offset=".7" stop-color="{PAL["paper"]}"/><stop offset="1" stop-color="{PAL["paper"]}" stop-opacity="0"/></linearGradient></defs><rect width="{W}" height="470" fill="url(#fadeT)"/>'
     b += demo_badge(ink=PAL['ink'])
     # 标题：一个字号（衬线），只有数字用强调色；上面一行小日期，下面一行小说明
-    date = DATE_ZH.replace(' · ', ' ', 1).replace(' ', '')
-    b += f'<text x="{MG}" y="150" font-family="{SANS}" font-size="15" font-weight="500" letter-spacing="7" fill="{PAL["ink"]}" opacity=".6">{esc(date)} 起</text>'
+    e = TOMORROW + datetime.timedelta(days=6)
+    date = f'{TOMORROW.month}月{TOMORROW.day}日 周{WD[TOMORROW.weekday()]}　—　{e.month}月{e.day}日 周{WD[e.weekday()]}'
+    b += f'<text x="{MG}" y="150" font-family="{SANS}" font-size="15" font-weight="500" letter-spacing="7" fill="{PAL["ink"]}" opacity=".6">{esc(date)}</text>'
     b += f'<rect x="{MG}" y="176" width="36" height="2.5" fill="{PAL["clay"]}"/>'
     b += (f'<text x="{MG}" y="268" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="3" fill="{PAL["ink"]}">本周，墨尔本附近</text>'
           f'<text x="{MG}" y="350" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="3" fill="{PAL["ink"]}">有 <tspan id="hn" fill="{PAL["clay"]}">{total_games}</tspan> 场球局。</text>')
@@ -122,9 +123,9 @@ def bar():
     """窄弧线底栏：深色，只有 logo + 字标，下面贴一行极细的网址。顶边是很浅的弧（两侧只比中间低 12px）。"""
     y = BAR_Y; fill = '#0B3B2A' if not PAL['dark'] else '#04170F'; cy = y + (H - y) / 2 + 10
     o = f'<path d="M0 {y + 12} Q{W / 2} {y - 12} {W} {y + 12} L{W} {H} L0 {H} Z" fill="{fill}"/>'
-    o += f'<g transform="translate({MG + 14} {cy - 6})"><circle cx="0" cy="-4" r="10" fill="{C["lime"]}"/><circle cx="14" cy="9" r="6.5" fill="{C["lime"]}" stroke="{fill}" stroke-width="2"/></g>'
-    o += f'<text x="{MG + 46}" y="{cy + 2}" font-family="{SANS}" font-weight="700" font-size="30" letter-spacing="9" fill="#F4EEE0">南伴球</text>'
-    o += f'<text x="{MG + 47}" y="{cy + 26}" font-family="{SANS}" font-weight="200" font-size="12" letter-spacing="3.2" fill="#F4EEE0" opacity=".5">www.nanbanqiu.app</text>'
+    o += f'<g transform="translate({W / 2 - 104} {cy - 14})"><circle cx="0" cy="-4" r="10" fill="{C["lime"]}"/><circle cx="14" cy="9" r="6.5" fill="{C["lime"]}" stroke="{fill}" stroke-width="2"/></g>'
+    o += f'<text x="{W / 2 - 74}" y="{cy - 6}" font-family="{SANS}" font-weight="700" font-size="30" letter-spacing="9" fill="#F4EEE0">南伴球</text>'
+    o += f'<text x="{W / 2}" y="{cy + 28}" text-anchor="middle" font-family="{SANS}" font-weight="300" font-size="19" letter-spacing="3" fill="#F4EEE0" opacity=".72">www.nanbanqiu.app</text>'
     return o
 
 html = svg
