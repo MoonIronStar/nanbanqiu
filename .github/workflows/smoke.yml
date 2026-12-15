@@ -16,6 +16,14 @@ on:
         description: '按推送方式核对线上版本 = 这个提交号（留空 = 不等版本）'
         required: false
         default: ''
+      query:   # 12-15（owner_todo prompt-n1-sql，HAN 同意结果公开）：填了就只跑下面的 query 作业，冒烟 / 备份 / 探针都不跑
+        description: '只读取数：docs/查询/ 下的 .sql 文件名（如 N1_已装误判取数.sql）；留空 = 平常的冒烟'
+        required: false
+        default: ''
+      issue:
+        description: '取数结果贴到哪个 Issue（填号码；留空 = 只写运行页 Summary）'
+        required: false
+        default: ''
 concurrency:
   group: smoke-${{ github.event_name }}-${{ github.event.schedule }}-${{ github.ref }}
   cancel-in-progress: true
@@ -23,7 +31,7 @@ permissions:
   contents: read
 jobs:
   smoke:
-    if: github.event.schedule != '17 1,13 * * *' && github.event.schedule != '47 7,19 * * *'
+    if: github.event.schedule != '17 1,13 * * *' && github.event.schedule != '47 7,19 * * *' && (github.event_name != 'workflow_dispatch' || inputs.query == '')
     # 发布标记（#514 T3）：要往仓库写标签，只给这个 job 写权限
     permissions:
       contents: write
@@ -61,7 +69,7 @@ jobs:
     # 每日加密备份（#527 后续，11-22，所有者同意）：正式库 pg_dump → AES-256-GCM 加密 → 传到 Cloudflare R2 桶 nbq-backups（不存 GitHub 产物：仓库是公开的）。
     #   失败 = 这个 job 变红，GitHub 邮件 / 手机通知。恢复步骤见 出事处理手册.md §6。手动运行（workflow_dispatch）也会备份一次。
     #   需要 GitHub Environment「backup」里的 5 个 Secret：NBQ_DB_URL_PROD（Session pooler、只读够用）· NBQ_BACKUP_KEY（32 字节 base64，副本放密码管理器）· R2_ACCOUNT_ID · R2_ACCESS_KEY_ID · R2_SECRET_ACCESS_KEY（后两项只授权 nbq-backups 一个桶的读写）
-    if: github.event.schedule == '17 1,13 * * *' || github.event.schedule == '47 7,19 * * *' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '17 1,13 * * *' || github.event.schedule == '47 7,19 * * *' || (github.event_name == 'workflow_dispatch' && inputs.query == '')
     environment: backup
     permissions:
       contents: read
@@ -99,7 +107,7 @@ jobs:
   owner-state:
     # 状态探针（ADR 0019，11-24）：只回答「所有者该配的东西在不在」，输出布尔，不输出任何值；tools/lib/owner_todo.mjs 读这一行（NBQ_PROBE）自动核对待办。
     #   加探针 = 在下面 env 里加一个 Secret 映射 + 在脚本里加一个键；桶只做 head-bucket（凭据本身就只授权该桶）。
-    if: github.event.schedule == '0 */12 * * *' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '0 */12 * * *' || (github.event_name == 'workflow_dispatch' && inputs.query == '')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -118,6 +126,42 @@ jobs:
           b() { [ -n "${!1}" ] && echo true || echo false; }
           bucket=null; if [ -n "$R2_ENDPOINT" ] && [ -n "$R2_BUCKET" ]; then aws s3api head-bucket --bucket "$R2_BUCKET" --endpoint-url "$R2_ENDPOINT" >/dev/null 2>&1 && bucket=true || bucket=false; fi
           echo "NBQ_PROBE {\"secret.R2_ENDPOINT\":$(b R2_ENDPOINT),\"secret.R2_BUCKET\":$(b R2_BUCKET),\"secret.R2_ACCESS_KEY_ID\":$(b AWS_ACCESS_KEY_ID),\"secret.R2_SECRET_ACCESS_KEY\":$(b AWS_SECRET_ACCESS_KEY),\"secret.RESEND_KEY\":$(b RESEND_KEY),\"secret.DIGEST_TO\":$(b DIGEST_TO),\"r2.digests_bucket\":$bucket}"
+  query:
+    # 只读取数（12-15，owner_todo prompt-n1-sql）：以前「在正式库 SQL 编辑器跑 docs/查询/*.sql、截图贴 Issue」只能所有者做，等了好几天。
+    #   手动运行填 query（docs/查询/ 下的文件名）→ 只在 main 上跑 main 上那份文件 → 连接设 default_transaction_read_only=on（写语句直接报错）
+    #   → 结果写 Summary；填了 issue 就贴过去。仓库是公开的，结果也公开：只放计数 / 分组类查询，不取手机号等个人信息。
+    if: github.event_name == 'workflow_dispatch' && inputs.query != '' && github.ref == 'refs/heads/main'
+    environment: backup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: 'docs/查询', sparse-checkout-cone-mode: false, persist-credentials: false }
+      - name: 跑只读查询
+        env:
+          PGURL: ${{ secrets.NBQ_DB_URL_PROD }}
+          PGOPTIONS: '-c default_transaction_read_only=on -c statement_timeout=60000'
+          Q: ${{ inputs.query }}
+          ISSUE: ${{ inputs.issue }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          [ -n "$PGURL" ] || { echo "::error::backup 环境里缺 NBQ_DB_URL_PROD"; exit 1; }
+          case "$Q" in */*|*..*|-*) echo "::error::query 只填 docs/查询/ 下的文件名"; exit 1;; esac
+          f="docs/查询/$Q"; case "$f" in *.sql) ;; *) echo "::error::只跑 .sql"; exit 1;; esac
+          [ -f "$f" ] && [ ! -L "$f" ] || { echo "::error::main 上没有 $f"; exit 1; }
+          case "$ISSUE" in ''|[0-9]*) ;; *) echo "::error::issue 只填号码"; exit 1;; esac
+          [ "$(psql "$PGURL" -XAt -c 'show default_transaction_read_only')" = on ] || { echo "::error::没进只读模式，停止"; exit 1; }
+          psql "$PGURL" -X -v ON_ERROR_STOP=1 -P pager=off -P footer=on -e -f "$f" > /tmp/out.txt 2>&1 || { tail -5 /tmp/out.txt; echo "::error::查询出错"; exit 1; }
+          body=$(printf '<!-- nbq-query:%s:%s -->\n**正式库只读取数**：`%s`（%s）\n\n```\n%s\n```\n\n- 运行：https://github.com/%s/actions/runs/%s\n\n（自动消息：smoke.yml query）' "$Q" "$RUN_ID" "$Q" "$(date -u +%FT%RZ)" "$(head -c 60000 /tmp/out.txt)" "$REPO" "$RUN_ID")
+          printf '%s\n' "$body" >> "$GITHUB_STEP_SUMMARY"
+          [ -z "$ISSUE" ] || gh api "repos/$REPO/issues/$ISSUE/comments" -f body="$body" --silent
+          echo "完成：$(wc -l < /tmp/out.txt) 行"
   stale-alert:
     # #1398 ③（#1395 复盘第 3 层）：推送后线上版本没换成本次提交 = 部署没上线，以前只有这次 smoke 变红、没人收到。
     #   照 tests.yml red-alert 的做法：往固定标题的 Issue 留言（没有就新开）并 @ 所有者；上一条留言里的线上版本和这次相同 = 连续两次卡在同一版 → 标「事故」。
