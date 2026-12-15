@@ -833,7 +833,7 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 ## 一月看球内容（#1006，ADR 0028，`pg/watch_content` · `pg/admin_watch_content`）
 - `GET /api/watch/content?v=<手上的版本>`（不用登录）→ `{version, published_at, doc}`；版本没变 `{version, same: true}`；还没发布过 `{version: 0}`。
 - 后台（`watch.publish`：超级管理员、运营；只负责部分城市的不能改）。写操作带 `base` = 页面上看到的版本号，别人刚发布过 → 409 `admin_config_stale`。
-  - `GET /admin/api/watch/content` → `{draft:{version, published_at, doc, has_draft, updated_at, updated_by}, problems[], versions[]}`
-  - `POST /admin/api/watch/content/save {doc, base}` → `{draft, problems[]}`：整份存草稿，不完整也能存。
-  - `POST /admin/api/watch/content/publish {note 1–60, base}` → `{version}`；内容校验不过 422 `invalid` + `problems[]`。
+  - `GET /admin/api/watch/content` → `{draft:{version, published_at, doc, has_draft, updated_at, updated_by}, problems[], changes, versions[]}`；`changes` = 有草稿时和线上最新版的差别 `{lines[], need:[{id, moved}]}`（没草稿 null）
+  - `POST /admin/api/watch/content/save {doc, base}` → `{draft, problems[], changes}`：整份存草稿，不完整也能存；含 NUL 字符 422。
+  - `POST /admin/api/watch/content/publish {note 1–60, base, fix?[]}` → `{version}`；内容校验不过 422 `invalid` + `problems[]`。已发布比赛的场次 / 时间 / 球场 / 顺序 / 对阵改了，要么该场状态是 `moved` 且有 `was`，要么 `fix` 里带这场的 id（录错），否则同样 422。
   - `POST /admin/api/watch/content/rollback {version, base, note?}` → `{version}`；旧版过不了现在的校验同样 422。
