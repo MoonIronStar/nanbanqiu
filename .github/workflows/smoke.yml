@@ -158,7 +158,8 @@ jobs:
           case "$ISSUE" in ''|[0-9]*) ;; *) echo "::error::issue 只填号码"; exit 1;; esac
           [ "$(psql "$PGURL" -XAt -c 'show default_transaction_read_only')" = on ] || { echo "::error::没进只读模式，停止"; exit 1; }
           psql "$PGURL" -X -v ON_ERROR_STOP=1 -P pager=off -P footer=on -e -f "$f" > /tmp/out.txt 2>&1 || { tail -5 /tmp/out.txt; echo "::error::查询出错"; exit 1; }
-          body=$(printf '<!-- nbq-query:%s:%s -->\n**正式库只读取数**：`%s`（%s）\n\n```\n%s\n```\n\n- 运行：https://github.com/%s/actions/runs/%s\n\n（自动消息：smoke.yml query）' "$Q" "$RUN_ID" "$Q" "$(date -u +%FT%RZ)" "$(head -c 60000 /tmp/out.txt)" "$REPO" "$RUN_ID")
+          fence=$(printf '\140\140\140')   # 三个反引号；直接写在单引号里 shellcheck 报 SC2016
+          body=$(printf '<!-- nbq-query:%s:%s -->\n**正式库只读取数**：%s（%s）\n\n%s\n%s\n%s\n\n- 运行：https://github.com/%s/actions/runs/%s\n\n（自动消息：smoke.yml query）' "$Q" "$RUN_ID" "$Q" "$(date -u +%FT%RZ)" "$fence" "$(head -c 60000 /tmp/out.txt)" "$fence" "$REPO" "$RUN_ID")
           printf '%s\n' "$body" >> "$GITHUB_STEP_SUMMARY"
           [ -z "$ISSUE" ] || gh api "repos/$REPO/issues/$ISSUE/comments" -f body="$body" --silent
           echo "完成：$(wc -l < /tmp/out.txt) 行"
