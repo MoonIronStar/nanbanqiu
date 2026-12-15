@@ -119,12 +119,12 @@ def svg(skin='paper'):
     return page(b, bg=PAL['paper'], size='3:4')
 
 def bar():
-    """窄弧线底栏：深色，只有两样东西——左边 logo + 字标，右边一行细网址。顶边是很浅的弧（两侧只比中间低 12px）。"""
+    """窄弧线底栏：深色，只有 logo + 字标，下面贴一行极细的网址。顶边是很浅的弧（两侧只比中间低 12px）。"""
     y = BAR_Y; fill = '#0B3B2A' if not PAL['dark'] else '#04170F'; cy = y + (H - y) / 2 + 10
     o = f'<path d="M0 {y + 12} Q{W / 2} {y - 12} {W} {y + 12} L{W} {H} L0 {H} Z" fill="{fill}"/>'
-    o += f'<g transform="translate({MG + 14} {cy - 2})"><circle cx="0" cy="-4" r="10" fill="{C["lime"]}"/><circle cx="14" cy="9" r="6.5" fill="{C["lime"]}" stroke="{fill}" stroke-width="2"/></g>'
-    o += f'<text x="{MG + 46}" y="{cy + 9}" font-family="{SANS}" font-weight="700" font-size="30" letter-spacing="9" fill="#F4EEE0">南伴球</text>'
-    o += f'<text x="{W - MG}" y="{cy + 7}" text-anchor="end" font-family="{SANS}" font-weight="300" font-size="15" letter-spacing="4.5" fill="#F4EEE0" opacity=".72">NANBANQIU.APP</text>'
+    o += f'<g transform="translate({MG + 14} {cy - 6})"><circle cx="0" cy="-4" r="10" fill="{C["lime"]}"/><circle cx="14" cy="9" r="6.5" fill="{C["lime"]}" stroke="{fill}" stroke-width="2"/></g>'
+    o += f'<text x="{MG + 46}" y="{cy + 2}" font-family="{SANS}" font-weight="700" font-size="30" letter-spacing="9" fill="#F4EEE0">南伴球</text>'
+    o += f'<text x="{MG + 47}" y="{cy + 26}" font-family="{SANS}" font-weight="200" font-size="12" letter-spacing="3.2" fill="#F4EEE0" opacity=".5">www.nanbanqiu.app</text>'
     return o
 
 html = svg
