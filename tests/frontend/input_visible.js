@@ -80,7 +80,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     if (tappable) el.focus({ preventScroll: true }); return { n: L.length, tappable, cat } }, [c.js, c.sel, i, from]);
   const seen = (sel, vis) => p4.evaluate(([sel, vis]) => { const el = document.activeElement; if (!el || !el.matches(sel)) return { lost: true };
     const c = el.getBoundingClientRect(), s = (el.closest('.sheet') || document.documentElement).getBoundingClientRect(), on = (x, y) => { const h = document.elementFromPoint(x, y); return !!h && (h === el || el.contains(h) || h.tagName === 'LABEL' && h.contains(el)) };
-    return { t: Math.round(c.top), b: Math.round(c.bottom), s: [Math.round(s.top), Math.round(s.bottom)], vis, kb: document.querySelector('.device').classList.contains('kb'),
+    const dg = []; for (let a = el; a && a !== document.body; a = a.parentElement) { const cs = getComputedStyle(a); if (/(auto|scroll)/.test(cs.overflowY)) dg.push([a.tagName + '.' + [...a.classList].join('.').slice(0, 20), a.scrollTop, a.scrollHeight, a.clientHeight, cs.paddingBottom]) }
+    return { dg, kbest: document.querySelector('.device').style.getPropertyValue('--kbest'), cls: document.querySelector('.device').className, t: Math.round(c.top), b: Math.round(c.bottom), s: [Math.round(s.top), Math.round(s.bottom)], vis, kb: document.querySelector('.device').classList.contains('kb'),
       ok: document.querySelector('.device').classList.contains('kb') && c.top >= Math.max(0, s.top) - 1 && c.bottom <= Math.min(s.bottom, vis) + 1 && on(c.left + 4, c.top + 3) && on(c.left + 4, c.bottom - 3) } }, [sel, vis]);
   // ---- R019（12-13 键盘线复盘「生命周期四段」）：上面只测 ① 聚焦、② 输入变高；#1319 出在 ③ 收起那一刻、④ 点选后重画，修复前测试是绿的 ----
   // 测行为不绑实现（R005 会把 0180 / 0507 / data-reveal 三份露出合成一个公共函数，这里不调、不看它们）：只看「用户此刻看得见吗」。
