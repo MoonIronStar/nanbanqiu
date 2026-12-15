@@ -13,7 +13,7 @@
    R005 改造时行为与前三份逐条一致（旧测试一行不改：growth_kb、kb_anchor、input_visible）；12-14 加 fresh 与「放不下保顶部」，矮的芯片结果不变。 */
 (function(){
   const into=(sc,el,o)=>{o=o||{};const pad=o.pad==null?8:o.pad,r=sc.getBoundingClientRect(),v={top:r.top,bottom:o.bottom==null?r.bottom:Math.min(r.bottom,o.bottom)},a=el.getBoundingClientRect();let top=a.top,bot=a.bottom;   // o.bottom：可见区下沿（屏幕坐标），容器被键盘盖住一截时由 0285 传入（容器自己不缩）
-    if(o.tail){const b=o.tail.getBoundingClientRect().bottom;if(b-top<=v.bottom-v.top-2*pad)bot=b}
+    if(o.tail){const b=o.tail.getBoundingClientRect().bottom;if(b-top<=v.height-2*pad)bot=b}
     if(top<v.top+pad)sc.scrollTop+=top-v.top-pad;else if(bot>v.bottom-pad)sc.scrollTop+=o.clamp===false?bot-v.bottom+pad:Math.min(bot-v.bottom+pad,top-v.top-pad)};
   const rules=[];const reveal=r=>{rules.push(r)};
   const fresh=x=>{x=x||document.querySelector('.sheet [data-reveal]');const sh=x&&x.closest('.sheet');if(!sh||Date.now()-(+x.dataset.reveal||0)>4000||!x.getClientRects().length)return false;into(sh,x,{pad:12});return true};   // 4 秒内刚出现的项（[data-reveal]）挪进弹层可见区；放不下时保顶部（表单比可见区高时先看到标题和第一栏）
