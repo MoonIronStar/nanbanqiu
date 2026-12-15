@@ -36,13 +36,32 @@ permissions:
   contents: read         # 跑的是 PR 的代码：不给写权限
   pull-requests: read    # 核对 PR 头
 
-concurrency:             # 按 PR 限同类任务并发；选测与完整代跑互不顶掉
-  group: local-tests-${{ (inputs.grep != '' || inputs.only != '') && 'selected' || 'full' }}-${{ inputs.pr || inputs.sha }}
-  cancel-in-progress: true
+concurrency:             # PR 按类型隔离；无 PR 选测共用限流组，不影响完整代跑
+  group: local-tests-${{ (inputs.grep != '' || inputs.only != '') && 'selected' || 'full' }}-${{ inputs.pr || ((inputs.grep != '' || inputs.only != '') && 'no-pr-selected' || inputs.sha) }}
+  cancel-in-progress: ${{ inputs.pr != '' }}
 
 jobs:
+  baseline:
+    name: 固定本轮 main 基线
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - name: Resolve main test baseline
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          sha=$(gh api "repos/$REPOSITORY/commits/main" --jq .sha)
+          printf '%s\n' "$sha" | grep -qE '^[0-9a-f]{40}$' || { echo "::error title=基线读取失败::main 没有返回完整提交号"; exit 1; }
+          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+          printf '本轮 main 基线：%s\n' "$sha" >> "$GITHUB_STEP_SUMMARY"
+
   local:
     name: 本机测试（${{ matrix.shard }}）
+    needs: baseline
     runs-on: ubuntu-24.04
     timeout-minutes: 90    # 改了测试入口 / 公共库时 --changed 会选整个快速档，单机 2 路并发约 40 分钟
     strategy:
@@ -58,6 +77,7 @@ jobs:
       GREP: ${{ inputs.grep }}
       ONLY: ${{ inputs.only }}
       SHARD: ${{ matrix.shard }}
+      BASE_SHA: ${{ needs.baseline.outputs.sha }}
     steps:
       - name: 核对输入
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -77,8 +97,14 @@ jobs:
       - name: 核对检出的就是这个提交
         run: |
           [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "::error title=检出不对::HEAD $(git rev-parse HEAD) ≠ $SHA"; exit 1; }
-          git rev-parse -q --verify origin/main >/dev/null || git fetch --no-tags origin main:refs/remotes/origin/main
+      - name: Pin shared main test baseline
+        run: |
+          echo "$BASE_SHA" | grep -qE '^[0-9a-f]{40}$' || { echo "::error title=基线不对::没有收到完整 main 提交号"; exit 1; }
+          git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null || { echo "::error title=基线缺失::checkout 未包含固定 main 提交 $BASE_SHA"; exit 1; }
+          git update-ref refs/remotes/origin/main "$BASE_SHA"
+          [ "$(git rev-parse --verify origin/main)" = "$BASE_SHA" ] || { echo "::error title=基线未固定::origin/main 与本轮基线不一致"; exit 1; }
 
+      # 所有分片使用同一份 BASE_SHA；main 后续前进不会改变本轮选集或分箱。
       # 下面三步和 tests.yml 的 shard 任务同一套（同名缓存，main 上存过的 PR 都能用）
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
