@@ -185,6 +185,8 @@ shared/script/0510-我的页行清单.js
 shared/script/0511-我的页行画法.js
 shared/script/0600-看球_规则.js
 shared/script/0601-看球_页面.js
+shared/script/0603-看球_数据.js
+shared/script/0604-看球_大卡.js
 pwa/script/0602-看球_外壳.js
 pwa/script/0260-分享球员卡.js
 pwa/script/0262-添加到桌面_提示规则.js

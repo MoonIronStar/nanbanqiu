@@ -22,6 +22,8 @@ export function analyze(jsonl) {
   const all = [...calls.values()].map(o => o.message.usage), tot = k => all.reduce((s, u) => s + (u[k] || 0), 0), read = tot('cache_read_input_tokens');
   const hum = turns.filter(t => t.human), non = turns.filter(t => !t.human);
   return { calls: all.length, turns: turns.length, human: hum.length, notif: non.length, read, create: tot('cache_creation_input_tokens'), out: tot('output_tokens'),
+    ctx0: all.length ? ctxOf(all[0]) : 0,   // 开场基线（12-14）：第一次调用的上下文 = 系统提示 + 工具 + 连接器 + 技能清单 + CLAUDE.md，与本会话做了什么无关
+    callsPerHuman: hum.length ? Math.round(hum.reduce((s, t) => s + t.calls, 0) / hum.length) : 0,   // 每条人类消息触发几次模型调用：成本 ≈ 上下文 × 调用次数 的另一半
     ctxNow: all.length ? ctxOf(all[all.length - 1]) : 0, ctxMax: all.reduce((m, u) => Math.max(m, ctxOf(u)), 0),
     readPerHuman: hum.length ? Math.round(hum.reduce((s, t) => s + t.read, 0) / hum.length) : 0, notifRead: non.reduce((s, t) => s + t.read, 0),
     asks: turns.filter(t => ASK.test(t.last)).length, lastRead: turns.length ? turns[turns.length - 1].read : 0, big: sizes.sort((a, b) => b[1] - a[1]).slice(0, 3) };
@@ -31,7 +33,7 @@ export function summary(r) {   // ≤5 行：总 token / 回合 / 最大头 / �
   const share = r.read ? Math.round(r.notifRead * 100 / r.read) : 0, tt = r.read + r.create + r.out;
   const head = r.ctxNow > 150e3 ? `上下文已 ${Math.round(r.ctxNow / 1e3)}K，每次调用都重读` : r.notif > r.human ? `通知回合 ${r.notif} 个多于人类回合 ${r.human}` : r.asks ? `收尾「要我…吗」${r.asks} 次` : '无明显单项大头';
   return [`总 token ≈ ${M(tt)}（cache 读 ${Math.round(r.read * 100 / tt)}%、输出 ${Math.round(r.out * 100 / tt)}%）；调用 ${r.calls} 次，回合 ${r.turns}（人 ${r.human} / 通知 ${r.notif}）`,
-    `每个人类回合 cache 读 ≈ ${M(r.readPerHuman)}；通知回合占 cache 读 ${share}%；上下文 现在 ${Math.round(r.ctxNow / 1e3)}K / 最大 ${Math.round(r.ctxMax / 1e3)}K`,
+    `每个人类回合 cache 读 ≈ ${M(r.readPerHuman)}；通知回合占 cache 读 ${share}%；上下文 开场 ${Math.round(r.ctx0 / 1e3)}K / 现在 ${Math.round(r.ctxNow / 1e3)}K / 最大 ${Math.round(r.ctxMax / 1e3)}K；每条人类消息 ≈ ${r.callsPerHuman} 次调用`,
     `最大头：${head}；收尾提问 ${r.asks} 次；最大工具输出：${r.big.map(([n, s]) => n + ' ' + K(s)).join('、') || '无'}`].join('\n');
 }
 export function latestTranscript() {
