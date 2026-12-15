@@ -71,7 +71,7 @@ const localFull = localLists.find(l => l[0] === '1/4') || [];
 const localSelected = localLists.find(l => l[0] === 'selected') || [];
 T('local-tests 完整代跑矩阵与 tests.yml 同为四片', JSON.stringify(localFull) === JSON.stringify(['1/4', '2/4', '3/4', '4/4']), localFull);
 T('local-tests 选测矩阵严格只有一个专用任务', JSON.stringify(localSelected) === JSON.stringify(['selected']), localSelected);
-T('local-tests 按模式与 PR 隔离，无 PR 选测共用限流组', local.includes("group: local-tests-${{ (inputs.grep != '' || inputs.only != '') && 'selected' || 'full' }}-${{ inputs.pr || ((inputs.grep != '' || inputs.only != '') && 'no-pr-selected' || inputs.sha) }}") && local.includes("cancel-in-progress: ${{ inputs.pr != '' }}"));
+T('local-tests 并发组含 PR / 过滤词，选测不无条件取消', /group: local-tests-\$\{\{[^\n]*selected-\{0\}-\{1\}-\{2\}[^\n]*full-\{0\}/.test(local) && /cancel-in-progress: \$\{\{ inputs\.pr != '' \|\| \(inputs\.grep == '' && inputs\.only == ''\) \}\}/.test(local));
 T('local-tests 完整任务分片 changed 选测集', /node tests\/run_all\.mjs --changed=origin\/main --shard="\$SHARD" --jobs=2/.test(local));
 const selectedCommand = local.match(/if \[ -n "\$GREP\$ONLY" \]; then ([^\n]+)/)?.[1] || '';
 T('local-tests grep / only 选测不分片', selectedCommand.includes('node tests/run_all.mjs') && selectedCommand.includes('--jobs=2') && !selectedCommand.split('#')[0].includes('--shard'));

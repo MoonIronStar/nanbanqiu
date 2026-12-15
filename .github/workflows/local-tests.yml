@@ -36,9 +36,9 @@ permissions:
   contents: read         # 跑的是 PR 的代码：不给写权限
   pull-requests: read    # 核对 PR 头
 
-concurrency:             # PR 按类型隔离；无 PR 选测共用限流组，不影响完整代跑
-  group: local-tests-${{ (inputs.grep != '' || inputs.only != '') && 'selected' || 'full' }}-${{ inputs.pr || ((inputs.grep != '' || inputs.only != '') && 'no-pr-selected' || inputs.sha) }}
-  cancel-in-progress: ${{ inputs.pr != '' }}
+concurrency:             # 选测按 PR+过滤词分组：同 PR 不同诊断并行，同过滤词只留最新提交；无 PR 的同过滤词共享组且不取消（二分不一次扇出）
+  group: local-tests-${{ (inputs.grep != '' || inputs.only != '') && format('selected-{0}-{1}-{2}', inputs.pr || 'none', inputs.grep, inputs.only) || format('full-{0}', inputs.pr || inputs.sha) }}
+  cancel-in-progress: ${{ inputs.pr != '' || (inputs.grep == '' && inputs.only == '') }}
 
 jobs:
   baseline:
