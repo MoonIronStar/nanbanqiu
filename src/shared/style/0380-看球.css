@@ -35,3 +35,22 @@
 .ao-dots{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
 .ao-dots button{flex:none;max-width:9em;min-height:32px;padding:0 10px;border-radius:999px;font-size:13px;color:var(--mut);background:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ao-dots button.on{background:var(--gs);color:var(--g)}
+/* 区块标题、球员圆圈（§9 #7）：圆 56px、字 20px、每格 68px 宽、下面小字 13px */
+.ao-sec{padding-top:16px;border-top:1px solid var(--line)}
+.ao-sec.ao-hero{margin-top:12px;border-top:0;padding-top:0}
+.ao-h{margin:0 0 12px;font-size:20px;font-weight:700}
+.ao-stars{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.ao-stars::-webkit-scrollbar{display:none}
+.ao-stars button{flex:0 0 68px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;background:none;color:var(--ink);min-width:0}
+.ao-stars i{display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:999px;font-style:normal;font-size:14px;font-weight:700;color:#fff;overflow:hidden;white-space:nowrap}
+.ao-stars span{max-width:68px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ao-ps h3{margin:0;font-size:20px}
+.ao-ps .ao-lat{margin:2px 0 0;font-size:13px;color:var(--mut)}
+.ao-ps h4{margin:16px 0 6px;font-size:13px;font-weight:600;color:var(--mut)}
+.ao-ps ul{margin:0;padding:0;list-style:none}
+.ao-ps li{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}
+.ao-ps li span{float:right;font-size:13px;color:var(--mut)}
+.ao-ps .ao-moved{display:block;font-size:13px;color:var(--amber)}
+.ao-ps .ao-none{margin:0;font-size:15px;color:var(--mut)}
+.ao-pgo{width:100%;min-height:44px;margin-top:16px;border-radius:12px;background:var(--g);color:#fff;font-size:15px}
+.ao-sheet{padding:4px 2px 8px}
