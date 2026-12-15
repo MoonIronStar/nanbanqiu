@@ -146,6 +146,7 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   // ⑬ 演示只有两屏（菜单 → 分享面板）：没有第三屏的「添加到主屏幕」确认页，也没有「作为网页 App 打开」开关（11-27 所有者：第三步多余）
   s = await mk(IOS + 'Version/26.0 Mobile/15E148 Safari/604.1', true); await s.open();
   T('⑬ iOS 26 也只有两屏：没有确认页 / 开关', await s.pg.evaluate(() => !document.querySelector('.a2d-dlg') && !document.querySelector('.a2d-wa') && document.querySelectorAll('.a2v-c li').length === 2));
+  T('⑬b iOS 26 第 2 步补半句「作为网页 App 打开」保持开着（关了只存成书签，#1375 第 2 条）', await s.pg.evaluate(() => /作为网页 App 打开/.test(document.querySelector('.a2v-c li[data-i="1"]').textContent) && !/作为网页 App 打开/.test(document.querySelector('.a2v-c li[data-i="0"]').textContent)), await s.txt());
   await s.ctx.close();
 
   // ⑭ 多机型：常见 iPhone / 安卓尺寸下，引导各屏不横向溢出、各块不互相压住、按钮不大（≤ 48px）、「放好了吗」里南伴球图标完整露出（11-27 iPhone SE 真机：示意图被截断、和按钮挤在一起）
