@@ -98,6 +98,25 @@ const snap = () => { const s = document.getElementById('sheet').getBoundingClien
     const hn0 = (await p.E(snap)).ev.filter(e => e.ev === 'focusin').length; await p.pg.locator('#tq').tap(); await p.W(600); const hs = await p.E(snap);
     T(`${kind} A3：vv 从没缩过（外接键盘）时再点输入框 = 放光标，不 blur/focus`, hs.ev.filter(e => e.ev === 'focusin').length === hn0 && !hs.ev.some(e => e.ev === 'focusout'), hs); await p.ctx.close();
   }
+  // ---- 页内输入框（aria4，0285 pageReveal；#1471 独立复核建议 1）：两条原本没有测试守着的路径 ----
+  //   a 页底留白：内容刚好一屏、框在页底 → 键盘开着时 .scr 底部要留出键盘高的空白，否则滚不上去（去掉 0030 的 .device.kba.kb .scr 规则应红）
+  //   b 打字长高：多行框随输入长高后仍在键盘上方（去掉 0285 的 input 监听应红）
+  for (const [kind, model] of [['标签页', { kind: 'tab', barH: 50 }], ['主屏', { kind: 'standalone' }]]) {
+    const pr = await openKbPage(b, model, '?kbmode=aria'); await pr.E(() => { setWho('jason', true) }); await pr.W(400);
+    const put = html => pr.pg.evaluate(h => { const sc = [...document.querySelectorAll('.scr')].find(x => x.getBoundingClientRect().height > 0 && getComputedStyle(x).display !== 'none'); sc.scrollTop = 0; sc.innerHTML = h.replace('$H', sc.clientHeight - parseFloat(getComputedStyle(sc).paddingBottom) - 44); return !!sc }, html);
+    const vis = id => pr.pg.evaluate(i => { const r = document.getElementById(i).getBoundingClientRect(), v = visualViewport; return { b: Math.round(r.bottom), vvB: Math.round(v.height + v.offsetTop), kb: document.querySelector('.device').classList.contains('kb'), act: document.activeElement.id } }, id);
+    T(`${kind} 页底留白：找到当前页的 .scr`, await put('<div style="height:$Hpx"></div><input id="tpb" style="display:block;width:100%;height:44px;box-sizing:border-box">'));
+    await pr.E(() => document.getElementById('tpb').focus({ preventScroll: true })); await pr.W(700);
+    let r = await vis('tpb'); T(`${kind} 页底留白：内容刚好一屏、框在页底，键盘开着时框滚到键盘上方`, r.kb && r.act === 'tpb' && r.b <= r.vvB + 1, r);
+    await pr.E(() => document.activeElement.blur()); await pr.W(600);
+    await put('<div style="height:120px"></div><textarea id="tgr" rows="1" style="display:block;width:100%;height:40px;box-sizing:border-box;overflow:hidden;line-height:20px" oninput="this.style.height=\'auto\';this.style.height=this.scrollHeight+\'px\'"></textarea><div style="height:900px"></div>');
+    await pr.E(() => { const sc = document.getElementById('tgr').closest('.scr'), t = document.getElementById('tgr'); sc.scrollTop = Math.max(0, t.offsetTop + 40 - (innerHeight - 336 - 60)) });   // 先把框放在「键盘上沿以上、贴近上沿」
+    await pr.E(() => document.getElementById('tgr').focus({ preventScroll: true })); await pr.W(700);
+    const r0 = await vis('tgr');
+    for (let i = 0; i < 8; i++) { await pr.pg.keyboard.press('Enter'); await pr.W(60) } await pr.W(300);
+    r = await vis('tgr'); T(`${kind} 打字长高：多行框连按 8 次回车长高后仍在键盘上方`, r0.b <= r0.vvB + 1 && r.b > r0.b - 1 && r.b <= r.vvB + 1, { r0, r });
+    T(`${kind} 页内输入框：页面没有报错`, pr.errs.length === 0, pr.errs); await pr.ctx.close();
+  }
   // ---- 默认 js 不受影响：没有 touchend 劫持，tap 走原生点击聚焦 ----
   let p = await setup(b, { kind: 'tab' }, 'js'); await p.pg.locator('#tq').tap(); await p.W(500); let s = await p.E(snap); const fi = s.ev.find(e => e.ev === 'focusin');
   T('js：默认模式行为不变（tap 原生聚焦，输入框不离屏，没有 .kbl）', s.act === 'tq' && fi && fi.top > 0 && !(await p.E(cls)).kbl, { s, fi });
