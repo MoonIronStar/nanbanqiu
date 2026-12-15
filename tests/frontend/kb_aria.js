@@ -104,18 +104,18 @@ const snap = () => { const s = document.getElementById('sheet').getBoundingClien
   for (const [kind, model] of [['标签页', { kind: 'tab', barH: 50 }], ['主屏', { kind: 'standalone' }]]) {
     const pr = await openKbPage(b, model, '?kbmode=aria'); await pr.E(() => { setWho('jason', true) }); await pr.W(400);
     const put = html => pr.pg.evaluate(h => { const sc = [...document.querySelectorAll('.scr')].find(x => x.getBoundingClientRect().height > 0 && getComputedStyle(x).display !== 'none'); sc.scrollTop = 0; sc.innerHTML = h.replace('$H', sc.clientHeight - parseFloat(getComputedStyle(sc).paddingBottom) - 44); return !!sc }, html);
-    const vis = id => pr.pg.evaluate(i => { const r = document.getElementById(i).getBoundingClientRect(), v = visualViewport; return { b: Math.round(r.bottom), vvB: Math.round(v.height + v.offsetTop), kb: document.querySelector('.device').classList.contains('kb'), act: document.activeElement.id } }, id);
+    const vis = id => pr.pg.evaluate(i => { const r = document.getElementById(i).getBoundingClientRect(), v = visualViewport; return { b: Math.round(r.bottom), h: Math.round(r.height), vvB: Math.round(v.height + v.offsetTop), kb: document.querySelector('.device').classList.contains('kb'), act: document.activeElement.id } }, id);
     T(`${kind} 页底留白：找到当前页的 .scr`, await put('<div style="height:$Hpx"></div><input id="tpb" style="display:block;width:100%;height:44px;box-sizing:border-box">'));
     await pr.E(() => document.getElementById('tpb').focus({ preventScroll: true })); await pr.W(700);
     let r = await vis('tpb'); T(`${kind} 页底留白：内容刚好一屏、框在页底，键盘开着时框滚到键盘上方`, r.kb && r.act === 'tpb' && r.b <= r.vvB + 1, r);
     await pr.E(() => document.activeElement.blur()); await pr.W(600);
-    await put('<div style="height:120px"></div><textarea id="tgr" rows="1" style="display:block;width:100%;height:40px;box-sizing:border-box;overflow:hidden;line-height:20px" oninput="this.style.height=\'auto\';this.style.height=this.scrollHeight+\'px\'"></textarea><div style="height:900px"></div>');
-    await pr.E(() => { const sc = document.getElementById('tgr').closest('.scr'), t = document.getElementById('tgr'); sc.scrollTop = Math.max(0, t.offsetTop + 40 - (innerHeight - 336 - 60)) });   // 先把框放在「键盘上沿以上、贴近上沿」
+    await put('<div style="height:120px"></div><textarea id="tgr" rows="1" style="display:block;width:100%;height:40px;box-sizing:border-box;overflow:hidden;line-height:20px"></textarea><div style="height:900px"></div>');
+    await pr.E(() => { const sc = document.getElementById('tgr').closest('.scr'), t = document.getElementById('tgr'); sc.scrollTop = Math.max(0, t.offsetTop + 40 - (innerHeight - 336 - 60)); t.addEventListener('input', () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px' }) });   // 长高逻辑用 addEventListener 挂（页面 CSP 不许 oninput 这类内联写法）   // 先把框放在「键盘上沿以上、贴近上沿」
     await pr.E(() => document.getElementById('tgr').focus({ preventScroll: true })); await pr.W(700);
     const r0 = await vis('tgr');
     // 用程序改值 + 派发 input 事件模拟打字长高：Chromium 真按键会自己把光标滚进视野（iOS 上这一步滚的是被 A3 锁住的 window，帮不上忙），会把缺陷盖住
     for (let i = 0; i < 8; i++) { await pr.E(() => { const t = document.getElementById('tgr'); t.value += '\n行'; t.dispatchEvent(new Event('input', { bubbles: true })) }); await pr.W(60) } await pr.W(300);
-    r = await vis('tgr'); T(`${kind} 打字长高：多行框输入 8 行长高后仍在键盘上方`, r0.b <= r0.vvB + 1 && r.b > r0.b - 1 && r.b <= r.vvB + 1, { r0, r });
+    r = await vis('tgr'); T(`${kind} 打字长高：多行框输入 8 行、长高 120px 以上后仍在键盘上方`, r0.b <= r0.vvB + 1 && r.h >= r0.h + 120 && r.b <= r.vvB + 1, { r0, r });
     T(`${kind} 页内输入框：页面没有报错`, pr.errs.length === 0, pr.errs); await pr.ctx.close();
   }
   // ---- 默认 js 不受影响：没有 touchend 劫持，tap 走原生点击聚焦 ----
