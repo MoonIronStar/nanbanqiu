@@ -78,4 +78,17 @@ T('已对照但没 diff 结果 → 不过', checkBody('已对照 ' + IMG + TBL +
 T('已对照但图不足 2 张 → 不过', checkBody('已对照 proto diff 0 处不同 ![a](a.png)' + TBL + RISK, GZ).some(x => /截图/.test(x)));
 T('已对照 + diff + 2 图 → 过', !checkBody('已对照 proto diff 0 处不同 ' + IMG + TBL + RISK, GZ).some(x => /已对照|截图|proto diff/.test(x)));
 T('不碰手帐文件不要求已对照', !checkBody(TBL + RISK, SRC).some(x => /已对照/.test(x)));
+// 12-15（省额度）：改输入框 / 键盘 / 弹层 / 表单 → 开草稿就要「## 真机清单」，合并时全勾；12-15 前开的 PR 不卡
+const D15 = { created: '2026-12-15T01:00:00Z' }, KB = ['src/pwa/script/0285-视口.js'], DEV = '## 真机清单\n- [ ] 1. 预览站点「添加球场」，键盘弹出后输入框看得见\n', DEV_OK = DEV.replace('[ ]', '[x]');
+const noDev = (b, f, o = D15) => checkBody(b, f, o).some(x => /真机清单/.test(x));
+T('改键盘文件、没有真机清单 → 草稿就不过', noDev(TBL + RISK, KB));
+T('有真机清单一条（没勾）→ 草稿过', !noDev(TBL + RISK + DEV, KB), checkBody(TBL + RISK + DEV, KB, D15));
+T('合并：真机清单没勾 → 不过；勾了 → 过', noDev(TBL + RISK + DEV, KB, { ...D15, merge: true }) && !noDev(TBL + RISK.replace(/\[ \]/g, '[x]') + DEV_OK, KB, { ...D15, merge: true }));
+T('「真机清单：免（理由）」→ 过；没理由不算', !noDev(TBL + RISK + '真机清单：免（只改测试注释）\n', KB) && noDev(TBL + RISK + '真机清单：免\n', KB));
+T('12-15 前开的 PR 不卡', !noDev(TBL + RISK, KB, { created: '2026-12-14T23:00:00Z' }));
+T('路径不像、但 src 新增行有 <input> → 也要', noDev(TBL + RISK, SRC, { ...D15, src: { 'src/shared/script/0180.js': ['h += `<input id="q">`'] } }));
+T('普通前台改动（不碰输入 / 弹层）→ 不要求', !noDev(TBL + RISK, SRC, { ...D15, src: { 'src/shared/script/0180.js': ['const a = 1'] } }));
+T('模板占位「1. （…）」没填 → 不算', noDev(TBL + RISK + '## 真机清单\n- [ ] 1. （预览站点哪几下、期望看到什么）\n', KB));
+T('inputs.json 改了也算', noDev(TBL + RISK, ['tests/spec/inputs.json']));
+T('只改文档 → 不要求', !noDev('x', ['docs/a.md', '.claude/skills/x/SKILL.md']));
 console.log(`\npr_body_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
