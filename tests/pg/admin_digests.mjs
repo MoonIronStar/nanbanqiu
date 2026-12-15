@@ -21,7 +21,7 @@ try {
   await q(`insert into digests(city,for_date,snapshot) values ('syd',$1,$2)`, [d1, JSON.stringify({ city: 'syd', for_date: d1, games: [], game_count: 0, spots_total: 0 })]);
 
   const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]); const asked = [];
-  K.deps.digests = { get: async k => { asked.push(k); return k === keys[0] ? { body: bytes } : null } };
+  K.deps.digests = { get: async k => { asked.push(k); return k === keys[0] || /\/week-[^/]+\/treasure_map-paper\.jpg$/.test(k) ? { body: bytes } : null } };
   const F = (p, cookie = op) => call('GET', `/admin/api/digests/file?${p}`, { cookie });
 
   let r = await call('GET', '/admin/api/digests'); T('列表：未登录 → 401', r.s === 401, r.s);
@@ -62,7 +62,7 @@ try {
     T('列表带 kind：周行 week、日行 day，同日期并存', r.s === 200 && w && dd && w.for_date === d1 && JSON.stringify(w.files) === '["treasure_map-paper.jpg"]' && dd.files.length === 2, r.j.digests?.map(x => x.kind + x.for_date));
     r = await F(`city=melb&date=${d1}&kind=week&name=treasure_map-paper.jpg`); T('下载周版图（kind=week）→ 200，取的是周行的键', r.s === 200 && asked[0] === wk, [r.s, asked]);
     r = await F(`city=melb&date=${d1}&name=treasure_map-paper.jpg`); T('不带 kind = 日版：看不到周版的图 → 404', r.s === 404, r.s);
-    r = await F(`city=melb&date=${d1}&kind=year&name=x.jpg`); T('kind 乱填 → 400', r.s === 400, r.s);
+    r = await F(`city=melb&date=${d1}&kind=year&name=x.jpg`); T('kind 乱填 → 422（和别的参数不合规一致）', r.s === 422, r.s);
     T('周版下载的操作日志 target 带 week:', (await one(`select count(*)::int n from admin_audit_log where action='digest.view' and target=$1`, [`digest:melb:week:${d1}/treasure_map-paper.jpg`])).n === 1); }
   r = await call('POST', '/admin/api/digests', { body: {}, cookie: op }); T('POST → 405', r.s === 405, r.s);
 
