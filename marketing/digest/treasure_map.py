@@ -75,7 +75,7 @@ def svg(skin='paper'):
     blocked = [(0, 0, W, 450), (0, BAR_Y - 40, W, H)]
     rad = lambda p: 25 if p.get('top') else 12 + min(p['s'], 5) * 2.2
     info = lambda p: f'{p["g"]} 局 · 缺 {p["s"]} 位'
-    nm = lambda p: short(p['names'][0], 17, 210, True) + (f' 等 {len(p["names"])} 处' if len(p['names']) > 1 else '')
+    nm = lambda p: short(p['names'][0], 17, 250, True) + (f' 等 {len(p["names"])} 处' if len(p['names']) > 1 else '')
     tw = lambda p: max(text_w(nm(p), 16, True), text_w(info(p), 12.5)) + 6
     lab = place_labels(pins, tw, blocked, bounds=(MG, 450, W - MG, BAR_Y - 40), rad=rad, h=36)
     # 热度光晕（topo）
@@ -107,7 +107,7 @@ def svg(skin='paper'):
     b += f'<text x="{MG}" y="{BAR_Y - 30}" font-family="{SANS}" font-size="11" letter-spacing=".5" fill="{PAL["ink"]}" opacity=".42">© OpenStreetMap contributors{"" if SNAP else " · 示意数据"}</text>'
     # 顶部：纸色渐隐托住标题
     b += f'<defs><linearGradient id="fadeT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{PAL["paper"]}"/><stop offset=".7" stop-color="{PAL["paper"]}"/><stop offset="1" stop-color="{PAL["paper"]}" stop-opacity="0"/></linearGradient></defs><rect width="{W}" height="470" fill="url(#fadeT)"/>'
-    b += demo_badge(ink=PAL['ink'])
+    if not SNAP: b += demo_badge(ink=PAL['ink'])
     # 标题：一个字号（衬线），只有数字用强调色；上面一行小日期，下面一行小说明
     e = TOMORROW + datetime.timedelta(days=6)
     date = f'{TOMORROW.month}月{TOMORROW.day}日 周{WD[TOMORROW.weekday()]}　—　{e.month}月{e.day}日 周{WD[e.weekday()]}'
