@@ -9,13 +9,13 @@ import json, math, os
 from treasure import data, outliers, by_suburb, cluster, place_labels, edge_arrows, overlap, COS
 
 OSM = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'osm_melb.json'), encoding='utf-8'))
-BOX = (60, 560, 1020, 1130)           # 球场钉的取景框（上面是标题，下面是页脚卡）
-FOOT = (44, 1222, 1036, 1392)          # 页脚卡
+BOX = (60, 470, 1020, 1110)           # 球场钉的取景框（上面是标题，下面是页脚卡）
+FOOT = (44, 1150, 1036, 1392)          # 页脚卡
 SKINS = {
     # 层叠纸雕：奶白纸 + 海湾一层层浅→深的纸片
-    'paper': dict(land='#F4EEE0', park='#DCE5C6', sea='#2F7F86', coast='#8DB3B4', river='#A9CBCD', rail='#BDB29B', minor='#E9E1CF', minor_op=.7, road='#FFFFFF', casing='#DDD3BC',
+    'paper': dict(land='#F4EEE0', park='#DCE5C6', sea='#CFE3E1', coast='#6FA3A6', river='#A9CBCD', rail='#BDB29B', minor='#E9E1CF', minor_op=.7, road='#FFFFFF', casing='#DDD3BC',
                   ink='#0B3B2A', clay='#C95F36', paper='#F4EEE0', court='#D98A5F', name='#0B3B2A', suburb='#0B3B2A', card='#FBF6EA', card_op=.94, info='#C95F36', dark=False,
-                  shells=('#CFE5E1', '#A9D2CF', '#7FB8B8', '#55A0A4', '#3B8A90')),
+                  shells=()),
     # 热度地形：深绿夜图，空位越多光晕越大
     'topo': dict(land='#0C3F2E', park='#10533B', sea='#061F17', coast='#5FB79A', river='#1B6A53', rail='#2E7A5C', minor='#1C5C46', minor_op=.9, road='#25705A', casing='#0B3A2A',
                  ink='#E9F4D8', clay='#C8F23A', paper='#082E21', court='#C8F23A', name='#F7EBD6', suburb='#E9F4D8', card='#0A3426', card_op=.92, info='#C8F23A', dark=True, shells=()),
@@ -55,8 +55,8 @@ def basemap(bb):
     for k, w, op in (('t', 2.2, .55), ('m', 3.6, .9)):
         g += f'<path d="{path(lines(k, bb))}" fill="none" stroke="{PAL["road"]}" stroke-opacity="{op}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>'
     # 海岸线 + 贴岸的一圈浅色水晕
-    g += f'<path d="{sea}" fill="none" stroke="#fff" stroke-opacity="{.10 if dark else .55}" stroke-width="10" stroke-linejoin="round" clip-path="url(#seaclip)"/>'
-    g += f'<path d="{sea}" fill="none" stroke="{PAL["coast"]}" stroke-width="2.2" stroke-linejoin="round"/>'
+    g += f'<path d="{sea}" fill="none" stroke="#fff" stroke-opacity="{.10 if dark else 0}" stroke-width="10" stroke-linejoin="round" clip-path="url(#seaclip)"/>'
+    g += f'<path d="{sea}" fill="none" stroke="{PAL["coast"]}" stroke-width="{2.2 if dark else 2.6}" stroke-linejoin="round"/>'
     return g, sea
 
 def svg(skin='paper'):
@@ -70,20 +70,20 @@ def svg(skin='paper'):
     b = f'<defs><clipPath id="seaclip"><path d="{sea}"/></clipPath></defs>' + land
     pins = cluster(near, mind=38)
     top = max(pins, key=lambda p: p['s']); top['top'] = True
-    blocked = [(0, 0, W, 520), (0, FOOT[1] - 30, W, H)]
+    blocked = [(0, 0, W, 440), (0, FOOT[1] - 20, W, H)]
     rad = lambda p: 44 if p.get('top') else 16 + min(p['s'], 5) * 2.6
     info = lambda p: f'{p["g"]} 局 · 缺 {p["s"]} 位'
     nm = lambda p: short(p['names'][0], 17, 210, True) + (f' 等 {len(p["names"])} 处' if len(p['names']) > 1 else '')
     tw = lambda p: max(text_w(nm(p), 17, True), text_w(info(p), 14)) + 22
-    lab = place_labels(pins, tw, blocked, bounds=(24, 530, 1056, 1190), rad=rad, h=46)
+    lab = place_labels(pins, tw, blocked, bounds=(24, 440, 1056, FOOT[1] - 10), rad=rad, h=46)
     taken = [(p['x'] - 64, p['y'] - 56, p['x'] + 64, p['y'] + 56) for p in pins] + blocked + [(r[0], r[1], r[0] + tw(pins[i]), r[1] + 46) for i, r in lab.items()]
     # 区名：真实郊区，只放不压东西的
     for n, cl, lng, lat in OSM['places']:
         x, y = P_(lng, lat); t = n.upper(); w = len(t) * 11 + 10; r = (x - w / 2, y - 14, x + w / 2, y + 6); city = cl == 'city'
-        if 36 < r[0] and r[2] < W - 36 and 540 < r[1] and r[3] < FOOT[1] - 40 and not any(overlap(r, q) for q in taken) and (city or (len(t) <= 9 and len(taken) % 3 == 0)):
+        if 36 < r[0] and r[2] < W - 36 and 450 < r[1] and r[3] < FOOT[1] - 40 and not any(overlap(r, q) for q in taken) and (city or (len(t) <= 9 and len(taken) % 3 == 0)):
             taken.append((r[0] - 14, r[1] - 8, r[2] + 14, r[3] + 8))
             b += f'<text x="{x:.0f}" y="{y:.0f}" text-anchor="middle" font-family="{SANS}" font-weight="{700 if city else 500}" font-size="{15 if city else 12.5}" letter-spacing="{6 if city else 4}" fill="{PAL["suburb"]}" opacity="{.62 if city else .38}">{esc(t)}</text>'
-    b += f'<text x="150" y="{FOOT[1] - 56}" font-family="{SERIF}" font-style="italic" font-size="20" letter-spacing="7" fill="{BAYC}" transform="rotate(-14 150 {FOOT[1] - 56})">Port Phillip Bay</text>'
+    b += f'<text x="90" y="{FOOT[1] - 190}" font-family="{SERIF}" font-style="italic" font-size="20" letter-spacing="7" fill="{BAYC}" transform="rotate(-14 90 {FOOT[1] - 190})">Port Phillip Bay</text>'
     # 热度光晕（topo）：空位越多圈越大，同心细环
     if dark:
         for p in pins:
@@ -113,30 +113,22 @@ def svg(skin='paper'):
     for e in edge_arrows(far, box=BOX):
         b += f'<text x="{e["x"]:.0f}" y="{e["y"]:.0f}" text-anchor="{e["anc"]}" font-family="{SANS}" font-weight="700" font-size="17" fill="{PAL["info"]}" paint-order="stroke" stroke="{PAL["paper"]}" stroke-width="5">{e["arrow"]} {esc(e["name"])} {e["g"]} 局</text>'
     # 批注：空位最多的地方（细环 + 虚线箭头，不压钉和标签）
-    tx, ty = top['x'], top['y']; rr = 36 * 1.9
+    tx, ty = top['x'], top['y']; rr = 36 * 1.45
     b += f'<circle cx="{tx:.0f}" cy="{ty:.0f}" r="{rr:.0f}" fill="none" stroke="{PAL["clay"]}" stroke-width="2.6" stroke-dasharray="3 7" stroke-linecap="round"/>'
-    nx, ny = 64, 596
+    nx, ny = 64, 506
     b += f'<path d="M{nx + 190} {ny + 14} C {nx + 270} {ny + 30}, {tx - rr - 70:.0f} {ty - rr - 20:.0f}, {tx - rr * .72:.0f} {ty - rr * .72:.0f}" fill="none" stroke="{PAL["clay"]}" stroke-width="2.2" stroke-dasharray="5 7" stroke-linecap="round"/><text x="{nx}" y="{ny}" font-family="{SERIF}" font-weight="700" font-size="27" fill="{PAL["clay"]}">这里明天最热闹。</text>'
     # 比例尺 + 指北
     km5 = 5 / (111.32 * COS) * KX
     b += f'<g opacity=".7"><path d="M{W - 70 - km5:.0f} {FOOT[1] - 34} v-9 h{km5:.0f} v9" fill="none" stroke="{PAL["ink"]}" stroke-width="2"/><text x="{W - 70 - km5 / 2:.0f}" y="{FOOT[1] - 52}" text-anchor="middle" font-family="{SANS}" font-size="14" fill="{PAL["ink"]}">5 km</text></g>'
-    b += f'<g transform="translate({W - 74} 598)" opacity=".72"><circle r="24" fill="{PAL["paper"]}" fill-opacity=".85" stroke="{PAL["ink"]}" stroke-width="1.4"/><path d="M0 -17 L5.5 3 L0 0 L-5.5 3Z" fill="{PAL["ink"]}"/><text y="-30" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="15" fill="{PAL["ink"]}">N</text></g>'
+    b += f'<g transform="translate({W - 74} 520)" opacity=".72"><circle r="24" fill="{PAL["paper"]}" fill-opacity=".85" stroke="{PAL["ink"]}" stroke-width="1.4"/><path d="M0 -17 L5.5 3 L0 0 L-5.5 3Z" fill="{PAL["ink"]}"/><text y="-30" text-anchor="middle" font-family="{SERIF}" font-weight="700" font-size="15" fill="{PAL["ink"]}">N</text></g>'
     # 顶部渐隐 + 标题
-    b += f'<defs><linearGradient id="fadeT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{PAL["paper"]}"/><stop offset=".62" stop-color="{PAL["paper"]}"/><stop offset="1" stop-color="{PAL["paper"]}" stop-opacity="0"/></linearGradient></defs><rect width="{W}" height="520" fill="url(#fadeT)"/>'
-    b += footer.top_lockup(color=PAL['ink'], y=86) + demo_badge(ink=PAL['ink'])
-    b += f'<text x="84" y="170" font-family="{SANS}" font-size="16" font-weight="500" letter-spacing="9" fill="{PAL["clay"]}">TREASURE MAP · NO.{ISSUE}</text>'
-    b += headline(['明天，墨尔本', f'有 <tspan id="hn" font-size="104">{spots}</tspan> 个空位。'], x=80, y=272, size=76, lh=108, colors=(PAL['ink'], PAL['clay']), ls=3)
-    # 信息条：日期 / 局数 / 球场 / 天气，四颗小胶囊
-    chips = [DATE_ZH.replace(' · ', ' ', 1), f'{total_games} 局在找人', f'{len(vs)} 个球场'] + ([] if SNAP else [WEATHER.split(' · ')[0]])
-    x = 84
-    for c in chips:
-        w = text_w(c, 21) + 34
-        b += f'<rect x="{x:.0f}" y="414" width="{w:.0f}" height="46" rx="23" fill="none" stroke="{PAL["ink"]}" stroke-opacity=".28" stroke-width="1.6"/><text x="{x + w / 2:.0f}" y="445" text-anchor="middle" font-family="{SANS}" font-size="21" fill="{PAL["ink"]}">{esc(c)}</text>'
-        x += w + 12
-    b += footer_card()
-    b += f'<text x="{W / 2:.0f}" y="1418" text-anchor="middle" font-family="{SANS}" font-size="12.5" letter-spacing=".6" fill="{PAL["ink"]}" opacity=".5">底图 © OpenStreetMap contributors · 球场位置示意{"" if SNAP else " · 示意数据"}</text>'
+    b += f'<defs><linearGradient id="fadeT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{PAL["paper"]}"/><stop offset=".62" stop-color="{PAL["paper"]}"/><stop offset="1" stop-color="{PAL["paper"]}" stop-opacity="0"/></linearGradient></defs><rect width="{W}" height="440" fill="url(#fadeT)"/>'
+    b += demo_badge(ink=PAL['ink'])
+    b += headline(['明天，墨尔本', f'有 <tspan id="hn" font-size="104">{spots}</tspan> 个空位。'], x=80, y=200, size=76, lh=108, colors=(PAL['ink'], PAL['clay']), ls=3)
+    b += f'<text x="84" y="372" font-family="{SANS}" font-size="22" letter-spacing="3" fill="{PAL["ink"]}" opacity=".62">{esc(DATE_ZH.replace(" · ", " ", 1))}　·　{total_games} 局在找人</text>'
+    b += f'<text x="44" y="{FOOT[1] - 14}" font-family="{SANS}" font-size="12.5" letter-spacing=".6" fill="{PAL["ink"]}" opacity=".5">底图 © OpenStreetMap contributors · 球场位置示意{"" if SNAP else " · 示意数据"}</text>'
     b += grain(.10, light=True)
-    return page(b, bg=PAL['paper'], size='3:4')
+    return page(footer.with_footer(b, 'solid', y0=1176, rise=36, cy=1318) + f'<text x="540" y="1366" text-anchor="middle" font-family="{SANS}" font-weight="300" font-size="15" letter-spacing="5" fill="#fff" opacity=".7">www.NanBanQiu.app</text>', bg=PAL['paper'], size='3:4')
 
 def footer_card():
     """悬浮奶白页脚卡：左 logo + 字标，中间细线，右边「往后翻」+ 搜索提示（替代原来的深绿弧形底栏）。"""
