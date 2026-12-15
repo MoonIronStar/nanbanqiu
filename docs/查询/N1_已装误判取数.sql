@@ -1,4 +1,5 @@
 -- N1（提示系统梳理 §12）：分辨症状 A 是 H1 / H2 / H3 哪一个。只读，三条语句，Supabase SQL 编辑器分别运行（所有者执行，协作者无库权限）。
+-- 12-15 起不用所有者手动跑：Actions → smoke → Run workflow（main），query 填本文件名、issue 填 1312，结果自动贴到 #1312（只读连接，结果公开）。
 -- 口径：近 14 天；内部账号不算；只数人 / 会话，不取手机号等个人信息。
 -- 读法：
 --   Q1 的「source=pwa 但 standalone=0」占比高 → H1（detectEnv 太窄，N2 直接修）

@@ -50,7 +50,17 @@ if [ "$ACT" = ready ] && [ "$DRAFT" = true ]; then
     fi
   else why="读不到 PR 改了哪些文件，没法核对"; fi
   if [ -n "$why" ]; then   # 本机测试云端代跑（同一提交、绿）也算
-    CLOUD=$(gh api "repos/$R/actions/workflows/local-tests.yml/runs?event=workflow_dispatch&status=success&per_page=100" --jq ".workflow_runs[]|select(.display_title|endswith(\"@$FULL\"))|[.head_branch,.html_url]|@tsv" 2>/dev/null | while IFS=$'\t' read -r b u; do if [ "$b" = main ] || [ "$b" = "$HEAD" ]; then echo "$u"; break; fi; done)
+    cloud_of() { gh api "repos/$R/actions/workflows/local-tests.yml/runs?event=workflow_dispatch&status=success&per_page=100" --jq ".workflow_runs[]|select(.display_title|endswith(\"@$1\"))|[.head_branch,.html_url]|@tsv" 2>/dev/null | while IFS=$'\t' read -r b u; do if [ "$b" = main ] || [ "$b" = "$HEAD" ]; then echo "$u"; break; fi; done; }
+    CLOUD=$(cloud_of "$FULL")
+    # 12-15（#1407 反复落后 main）：绿色代跑绑死提交号，sync_main 合一次 main 就换号、重跑约 40 分钟，而 main 约 20 分钟进一次 → 永远追不上。
+    #   头提交是「合并 main」且 ① 第一父提交有绿色代跑 ② 第二父提交已在 origin/main ③ main 这侧改的文件和本分支改的文件无交集（同 sync_main 的「同改：无」）→ 认第一父的代跑。
+    if [ -z "$CLOUD" ] && [ "$(git rev-list --parents -n1 "$FULL" 2>/dev/null | wc -w)" = 3 ]; then
+      P1=$(git rev-parse "$FULL^1") P2=$(git rev-parse "$FULL^2")
+      if git merge-base --is-ancestor "$P2" origin/main 2>/dev/null && MB=$(git merge-base "$P1" "$P2" 2>/dev/null) \
+         && [ -z "$(comm -12 <(git diff --name-only "$MB" "$P1" | sort) <(git diff --name-only "$MB" "$P2" | sort))" ]; then
+        CLOUD=$(cloud_of "$P1"); [ -z "$CLOUD" ] || echo "ℹ️ 头提交是干净合并 main（同改文件：无）：沿用第一父提交 ${P1:0:7} 的代跑"
+      fi
+    fi
     if [ -n "$CLOUD" ]; then
       echo "✅ 本机测试：云端代跑 ${CLOUD}（@${SHA}）"; why=""
       gh api -X POST "repos/$R/issues/$PR/comments" -f body="【本机测试代跑】${SHA}：${CLOUD}" >/dev/null || echo "⚠️ 运行链接没能留到 PR 上，请在 PR 描述写：本机测试：云端代跑 ${CLOUD}（@${SHA}）"
