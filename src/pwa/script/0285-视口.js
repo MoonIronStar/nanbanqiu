@@ -75,7 +75,7 @@
     /* 页内输入框（不在弹层里，inputs.json「键盘 E」类，如手帐快记 / 回访体会）：js 模式靠外壳缩高 + 系统把框滚进来；aria 外壳不缩、A1 preventScroll、A3 锁窗口滚动，系统不再露出它（12-15 探测：手帐 szQkPlace / data-zrv 被盖住）。
        所以键盘升起后（已量到 --kbest）把框挪进它所在滚动容器「键盘上方」那一段；容器底部留出键盘高的空白（0030-Screens.css .device.kba.kb .scr）才有地方滚。只挪滚动容器，不动外壳（INV-2 / INV-7）。 */
     const pageReveal=()=>{if(AL<4||!d.classList.contains('kb'))return;const a=document.activeElement,k=parseFloat(d.style.getPropertyValue('--kbest'))||0;if(!k||!a||!/^(INPUT|TEXTAREA)$/.test(a.tagName)||a.closest('.sheet'))return;const sc=scrollerOf(a.parentElement);if(sc)NbqKb.into(sc,a,{pad:12,bottom:vv.height+vv.offsetTop})};   // 可视区下沿 = 键盘上沿；从父元素找滚动容器：多行框自己内容一溢出也算可滚（12-15 回访体会框 140>131），挪它没用
-    const onvv=()=>{if(typing()&&shown()&&mq.matches&&vv.scale<=1.02){seen=true;gone=false;if(AL>=2)d.style.setProperty('--kbest',Math.round(innerHeight-vv.height-vv.offsetTop)+'px');if(!d.classList.contains('kbn'))d.classList.add('kb','kbn');pageReveal()}calm()};
+    const onvv=()=>{if(typing()&&shown()&&mq.matches&&vv.scale<=1.02){seen=true;gone=false;if(AL>=2)d.style.setProperty('--kbest',Math.round(innerHeight-vv.height-vv.offsetTop)+'px');if(!d.classList.contains('kbn'))d.classList.add('kb','kbn');}calm()};
     if(AL>=4)addEventListener('input',()=>requestAnimationFrame(pageReveal),{capture:true,passive:true});   // 多行框打字长高后仍在键盘上方
     addEventListener('focusin',()=>{clearTimeout(q);gone=false;if(AL<2&&typing()&&mq.matches&&vv.scale<=1.02)d.classList.add('kb','kbn')});
     addEventListener('focusout',()=>{clearTimeout(q);q=setTimeout(()=>{if(!typing())rm()},50);calm()});   // 50ms：输入框之间切换不算收起
