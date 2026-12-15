@@ -122,6 +122,6 @@
 
 ## 二十八、云会话给浏览器测试拿「先红」证据（12-13，#1350 → #1364 #1366）
 - **变异提交 + 回退提交一起推**：变异提交单独代跑 `gh api -X POST repos/<仓库>/actions/workflows/local-tests.yml/dispatches -f ref=main -f 'inputs[sha]=<变异完整提交号>'`，头提交照常 `ci_wait.sh --local <PR号>`，两个并行约 10 分钟。PR 描述写两次运行链接和数字（#1364：变异 305 过 / 2 红，红的恰是两条新断言；头提交全绿）。压缩合并后变异不进 main。
-- **头提交代跑会把改过的浏览器测试跑两遍**（`input_visible` 约 2 × 369s），`ci_wait --local` 默认 540s 先到点退出 3：再调一次接着等，不是失败。
+- **头提交代跑会把改过的浏览器测试跑两遍**（`input_visible` 约 2 × 369s），`ci_wait --local` 默认 540s 先到点退出 3：再调一次接着等，不是失败。**云会话落地带浏览器测试的 PR（#1480，12-15）：别在沙箱本机跑 `land_pr` / `run_all`（34 分钟没跑完，被杀）；直接 `ci_wait.sh --local <PR号>` 云端代跑，别给它套 `timeout 500`（自己杀掉自己），草稿 PR 的 tests skipped 不算通过；同一 PR 开工前先 `list_sessions` 看有没有别的会话也在 land，先发消息分工，免得两边重复跑。**
 - **一个 Issue 里互不相干的几项拆两个分支并行**：第二个用 `git worktree add /tmp/wt<名> origin/main -b <分支>`，不切主目录；两个 `land_pr` 各自后台跑，main 前进但文件不重叠时不用重跑。
 - **被打断后先实查再续**：会话重启会杀后台 `land_pr`；接着做前先看 PR `merged`、头提交和最新评论（#1317 是别的会话凭 PR 上的「交接」留言接着合并的）。
