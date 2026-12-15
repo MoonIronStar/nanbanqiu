@@ -75,9 +75,9 @@ def svg(skin='paper'):
     blocked = [(0, 0, W, 450), (0, BAR_Y - 40, W, H)]
     rad = lambda p: 25 if p.get('top') else 12 + min(p['s'], 5) * 2.2
     info = lambda p: f'{p["g"]} 局 · 缺 {p["s"]} 位'
-    nm = lambda p: short(p['names'][0], 17, 250, True) + (f' 等 {len(p["names"])} 处' if len(p['names']) > 1 else '')
-    tw = lambda p: max(text_w(nm(p), 16, True), text_w(info(p), 12.5)) + 6
-    lab = place_labels(pins, tw, blocked, bounds=(MG, 450, W - MG, BAR_Y - 40), rad=rad, h=36)
+    nm = lambda p: short(p['names'][0], 22, 320, True) + (f' 等 {len(p["names"])} 处' if len(p['names']) > 1 else '')
+    tw = lambda p: max(text_w(nm(p), 22, True), text_w(info(p), 16)) + 6
+    lab = place_labels(pins, tw, blocked, bounds=(MG, 450, W - MG, BAR_Y - 40), rad=rad, h=50)
     # 热度光晕（topo）
     if dark:
         for p in pins:
@@ -97,25 +97,25 @@ def svg(skin='paper'):
     for i, p in enumerate(pins):
         if i not in lab: continue
         x0, y0, anc, lx = lab[i]
-        b += (f'<text x="{x0:.0f}" y="{y0 + 14:.0f}" font-family="{SANS}" font-weight="700" font-size="16" fill="{PAL["name"]}" paint-order="stroke" stroke="{halo}" stroke-width="4.5" stroke-linejoin="round">{esc(nm(p))}</text>'
-              f'<text x="{x0:.0f}" y="{y0 + 31:.0f}" font-family="{SANS}" font-size="12.5" fill="{PAL["info"]}" paint-order="stroke" stroke="{halo}" stroke-width="4" stroke-linejoin="round">{info(p)}</text>')
+        b += (f'<text x="{x0:.0f}" y="{y0 + 19:.0f}" font-family="{SANS}" font-weight="700" font-size="22" fill="{PAL["name"]}" paint-order="stroke" stroke="{halo}" stroke-width="4.5" stroke-linejoin="round">{esc(nm(p))}</text>'
+              f'<text x="{x0:.0f}" y="{y0 + 42:.0f}" font-family="{SANS}" font-size="16" fill="{PAL["info"]}" paint-order="stroke" stroke="{halo}" stroke-width="4" stroke-linejoin="round">{info(p)}</text>')
     for e in edge_arrows(far, box=BOX):
         b += f'<text x="{e["x"]:.0f}" y="{e["y"]:.0f}" text-anchor="{e["anc"]}" font-family="{SANS}" font-weight="700" font-size="15" fill="{PAL["info"]}" paint-order="stroke" stroke="{PAL["paper"]}" stroke-width="5">{e["arrow"]} {esc(e["name"])} {e["g"]} 局</text>'
     # 比例尺（很小）+ 底图来源（极淡）
     km5 = 5 / (111.32 * COS) * KX
-    b += f'<g opacity=".55"><path d="M{W - MG - km5:.0f} {BAR_Y - 36} v-7 h{km5:.0f} v7" fill="none" stroke="{PAL["ink"]}" stroke-width="1.5"/><text x="{W - MG - km5 / 2:.0f}" y="{BAR_Y - 50}" text-anchor="middle" font-family="{SANS}" font-size="12" letter-spacing="1" fill="{PAL["ink"]}">5 KM</text></g>'
-    b += f'<text x="{MG}" y="{BAR_Y - 30}" font-family="{SANS}" font-size="11" letter-spacing=".5" fill="{PAL["ink"]}" opacity=".42">© OpenStreetMap contributors{"" if SNAP else " · 示意数据"}</text>'
+    b += f'<g opacity=".55"><path d="M{W - MG - km5:.0f} {BAR_Y - 36} v-7 h{km5:.0f} v7" fill="none" stroke="{PAL["ink"]}" stroke-width="1.5"/><text x="{W - MG - km5 / 2:.0f}" y="{BAR_Y - 50}" text-anchor="middle" font-family="{SANS}" font-size="16" letter-spacing="1" fill="{PAL["ink"]}">5 KM</text></g>'
+    b += f'<text x="{MG}" y="{BAR_Y - 30}" font-family="{SANS}" font-size="14" letter-spacing=".5" fill="{PAL["ink"]}" opacity=".55">© OpenStreetMap contributors{"" if SNAP else " · 示意数据"}</text>'
     # 顶部：纸色渐隐托住标题
     b += f'<defs><linearGradient id="fadeT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{PAL["paper"]}"/><stop offset=".7" stop-color="{PAL["paper"]}"/><stop offset="1" stop-color="{PAL["paper"]}" stop-opacity="0"/></linearGradient></defs><rect width="{W}" height="470" fill="url(#fadeT)"/>'
     if not SNAP: b += demo_badge(ink=PAL['ink'])
     # 标题：一个字号（衬线），只有数字用强调色；上面一行小日期，下面一行小说明
     e = TOMORROW + datetime.timedelta(days=6)
     date = f'{TOMORROW.month}月{TOMORROW.day}日 周{WD[TOMORROW.weekday()]}　—　{e.month}月{e.day}日 周{WD[e.weekday()]}'
-    b += f'<text x="{MG}" y="150" font-family="{SANS}" font-size="15" font-weight="500" letter-spacing="7" fill="{PAL["ink"]}" opacity=".6">{esc(date)}</text>'
+    b += f'<text x="{MG}" y="152" font-family="{SANS}" font-size="27" font-weight="500" letter-spacing="4" fill="{PAL["ink"]}" opacity=".6">{esc(date)}</text>'
     b += f'<rect x="{MG}" y="176" width="36" height="2.5" fill="{PAL["clay"]}"/>'
     b += (f'<text x="{MG}" y="268" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="3" fill="{PAL["ink"]}">本周，墨尔本附近</text>'
           f'<text x="{MG}" y="350" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="3" fill="{PAL["ink"]}">有 <tspan id="hn" fill="{PAL["clay"]}">{total_games}</tspan> 场球局。</text>')
-    b += f'<text x="{MG}" y="404" font-family="{SANS}" font-size="19" letter-spacing="3" fill="{PAL["ink"]}" opacity=".6">分布在 {len(vs)} 个球场</text>'
+    b += f'<text x="{MG}" y="404" font-family="{SANS}" font-size="28" letter-spacing="3" fill="{PAL["ink"]}" opacity=".7">分布在 {len(vs)} 个球场</text>'
     b += grain(.08, light=True)
     b += bar()
     return page(b, bg=PAL['paper'], size='3:4')
