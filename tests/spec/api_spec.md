@@ -855,7 +855,7 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - 限频：关注 / 我要去每分钟 30 次（`watch_follow_limit`），投票每分钟 10 次（`watch_vote_limit`）。
 
 ## 一月看球 · 发帖与读帖（#1006 #13，ADR 0028，`pg/watch_posts`）
-- 看球帖 = `sb_posts`（`scene='ao27'`、`forever`、城市 `melb`、无话题）+ `watch_post` 扩展行；**场边的 feed / mine 一律过滤 `scene is null`**（统计函数见后续 PR）。回复、删除、举报、屏蔽复用场边接口。
+- 看球帖 = `sb_posts`（`scene='ao27'`、`forever`、城市 `melb`、无话题）+ `watch_post` 扩展行；**场边的 feed / mine 一律过滤 `scene is null`**（后台场边统计 `sb_stat_kpis / courts / top_posts / heat / choices / negative` 同样只数场边帖，#13b，`pg/watch_stats`）。回复、删除、举报、屏蔽复用场边接口。
 - `POST /api/watch/posts {text 1–60, player?, session?}`（登录 · 幂等，`Idempotency-Key`）→ `{id, publish_at, player, session}`；带 `meet`（约看）422 `invalid`（第三批才做）；链接 422 `message_link`；转票词 422 `watch_ticket_trade`；球员 / 场次键不在配置里 422 `watch_bad_key`；`off_ao` 或 `off_ao_social` 开着 403 `watch_off`。限频：每小时 5 条、每天 20 条（`watch_post_limit`）。
 - `GET /api/watch/posts?session=&player=&kind=player|session&cursor=&limit=`（登录可选）→ `{posts[{…场边帖字段, player_key, session_key}], next, topics, profiles}`；游标分页，默认 20、最多 50；`off_ao` 开着 403。
 - `GET /api/watch/posts/:id`（登录可选）→ `{post, replies[], profiles}`；不是看球帖 / 看不到（隐藏、删除、屏蔽）一律 404。成员名单与约看信息第三批再加。
