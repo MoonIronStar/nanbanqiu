@@ -49,23 +49,14 @@ def basemap(bb):
             wd = (n - i) * 2 * 17
             g += f'<g clip-path="url(#seaclip)"><path d="{sea}" fill="none" stroke="#06302F" stroke-opacity=".18" stroke-width="{wd + 5}" stroke-linejoin="round" filter="url(#bl6)" transform="translate(2 4)"/><path d="{sea}" fill="none" stroke="{c}" stroke-width="{wd}" stroke-linejoin="round"/></g>'
     g += f'<path d="{ppath(polys("water", bb))}" fill="{PAL["river"]}" fill-rule="evenodd"/>'
-    g += f'<path d="{path(lines("river", bb))}" fill="none" stroke="{PAL["river"]}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'
+    g += f'<path d="{path(lines("river", bb))}" fill="none" stroke="{PAL["river"]}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>'
     g += f'<path d="{path(lines("rail", bb))}" fill="none" stroke="{PAL["rail"]}" stroke-opacity=".7" stroke-width="1.2" stroke-dasharray="7 5"/>'
-    # 道路：先画细的小路，再叠有描边的干道（描边让干道在公园 / 水边也分明）
-    g += f'<path d="{path(lines("r", bb))}" fill="none" stroke="{PAL["minor"]}" stroke-opacity="{PAL["minor_op"]}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>'
-    for k, w in (('s', 3.4), ('p', 4.6), ('t', 5.6), ('m', 7.0)):
-        d = path(lines(k, bb))
-        g += f'<path d="{d}" fill="none" stroke="{PAL["casing"]}" stroke-width="{w + 2.2}" stroke-linecap="round" stroke-linejoin="round"/>'
-        g += f'<path d="{d}" fill="none" stroke="{PAL["road"]}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>'
+    # 海报化：只留两级干道，细、淡、无描边；不画小路 / 铁路 / 球场小点
+    for k, w, op in (('t', 2.2, .55), ('m', 3.6, .9)):
+        g += f'<path d="{path(lines(k, bb))}" fill="none" stroke="{PAL["road"]}" stroke-opacity="{op}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>'
     # 海岸线 + 贴岸的一圈浅色水晕
     g += f'<path d="{sea}" fill="none" stroke="#fff" stroke-opacity="{.10 if dark else .55}" stroke-width="10" stroke-linejoin="round" clip-path="url(#seaclip)"/>'
     g += f'<path d="{sea}" fill="none" stroke="{PAL["coast"]}" stroke-width="2.2" stroke-linejoin="round"/>'
-    # 墨尔本所有网球场：很小的赤土色点（真实 OSM 数据）；有球局的球场另有大钉
-    cs = []
-    for rings in polys('pitch', bb):
-        xs = [T.P(*c) for c in rings[0]]; cx = sum(p[0] for p in xs) / len(xs); cy = sum(p[1] for p in xs) / len(xs)
-        if 0 < cx < W and 0 < cy < H: cs.append(f'M{cx - 2.6:.1f} {cy:.1f}a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0')
-    g += f'<path d="{"".join(cs)}" fill="{PAL["court"]}" fill-opacity=".55"/>'
     return g, sea
 
 def svg(skin='paper'):
@@ -89,7 +80,7 @@ def svg(skin='paper'):
     # 区名：真实郊区，只放不压东西的
     for n, cl, lng, lat in OSM['places']:
         x, y = P_(lng, lat); t = n.upper(); w = len(t) * 11 + 10; r = (x - w / 2, y - 14, x + w / 2, y + 6); city = cl == 'city'
-        if 36 < r[0] and r[2] < W - 36 and 540 < r[1] and r[3] < FOOT[1] - 40 and not any(overlap(r, q) for q in taken) and (city or len(t) <= 14):
+        if 36 < r[0] and r[2] < W - 36 and 540 < r[1] and r[3] < FOOT[1] - 40 and not any(overlap(r, q) for q in taken) and (city or (len(t) <= 9 and len(taken) % 3 == 0)):
             taken.append((r[0] - 14, r[1] - 8, r[2] + 14, r[3] + 8))
             b += f'<text x="{x:.0f}" y="{y:.0f}" text-anchor="middle" font-family="{SANS}" font-weight="{700 if city else 500}" font-size="{15 if city else 12.5}" letter-spacing="{6 if city else 4}" fill="{PAL["suburb"]}" opacity="{.62 if city else .38}">{esc(t)}</text>'
     b += f'<text x="150" y="{FOOT[1] - 56}" font-family="{SERIF}" font-style="italic" font-size="20" letter-spacing="7" fill="{BAYC}" transform="rotate(-14 150 {FOOT[1] - 56})">Port Phillip Bay</text>'
