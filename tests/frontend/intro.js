@@ -91,10 +91,12 @@ const FLAG = () => { try { localStorage.setItem('nbq_ff_intro', '1') } catch (_)
     T(f + ' 另一端今天看过：这一端仍显示', await has(p)); await p.context().close();
     p = await open({ init: seed(3, 1) });
     T(f + ' 旧版 v1 记录：照常显示', await has(p)); const r2 = await seen(p); T(f + ' 旧版 v1 记录：升级成 v2 并保留首次时间', r2 && r2.v === 2 && r2.first > 0 && r2.days[SURF] === await today(p), r2); await p.context().close();
-    // 停留后自动收起（把时间缩到 8%），收起后当天不再出现
-    p = await open({ init: () => { window.__NBQ_INTRO_K = 0.08 } });
+    // 停留后自动收起（把时间缩到 20%，约 2.3 秒后收起），收起后当天不再出现
+    //   12-13 从 8% 改 20%：8% 时整条约 0.92 秒就收起，和 open() 里 settle(900) 的上限只差几十毫秒，页面一不空闲（如城市时区开关默认开后）settle 等满就看不到「先显示」
+    p = await open({ init: () => { window.__NBQ_INTRO_K = 0.2 } });
     T(f + ' 自动收起：先显示', await has(p));
-    await p.settle(3400); T(f + ' 自动收起：停留后消失', !(await has(p))); await p.context().close();
+    // 按真实时间等（20% 时收起定时器约 2.3 秒，超过 2 秒的定时器 settle 不算「待执行」，会提前返回）
+    T(f + ' 自动收起：停留后消失', await p.until(async () => !(await has(p)), 5000)); await p.context().close();
     // 系统开了「减少动态效果」：不播动画，直接显示最终文字
     p = await open({ rm: true });
     const rmv = await p.evaluate(() => { const h = document.getElementById('niH'); return h ? +getComputedStyle(h).opacity : -1 });

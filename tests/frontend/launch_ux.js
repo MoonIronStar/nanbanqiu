@@ -57,7 +57,7 @@ const game = (n, now) => ({ id: `cccccccc-cccc-4ccc-8ccc-00000000000${n}`, share
     await pg.evaluate(() => { Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'default' }); setEnv('pwa'); PUSH.enabled = false }); await pg.settle(300);   // CI 的无头浏览器默认是 denied，不能依赖默认值
     const canAsk = await pg.evaluate(() => pushState());
     if (canAsk === 'ask') {
-      await shut(); await pg.evaluate(() => { document.querySelector('#sheet').classList.remove('show'); pnAfterLogin() });   // 演示账号会自己弹别的面板（徽章庆祝等，时间不定）；有别的面板时 pnAfterLogin 按设计不打断，所以先确保没有再调
+      await shut(); await pg.evaluate(() => { document.querySelector('#sheet').classList.remove('show'); NBQ_SYS_ASKED = false; pnAfterLogin() });   // NBQ_SYS_ASKED：N4 默认开（12-13），这一页打开时已自动弹过定位；这里模拟新的一次打开   // 演示账号会自己弹别的面板（徽章庆祝等，时间不定）；有别的面板时 pnAfterLogin 按设计不打断，所以先确保没有再调
       await pg.waitForFunction(() => !!document.querySelector('#sheet.show [data-a="enablePush"]'), null, { timeout: 8000 }).catch(e => { throw new Error('等开启通知按钮出现超时（R003）' + '：' + e.message) });   // 等它真的出现（CI 上面板出现得慢，固定等 400ms 不够：11-14 CI 红过）
       T('④ 主屏幕 App 里登录完：出现一步开通知', await pg.evaluate(() => !!document.querySelector('#sheet.show [data-a="enablePush"]')));
       await shut(); await pg.evaluate(() => pnAfterLogin()); await pg.settle(300);
