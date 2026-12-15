@@ -13,7 +13,7 @@ on:
     types: [created]
   push:                             # 11-17：主干上规则文件有变化 → 自动在 #216 通知协作者（不再靠人记得发）；11-18（#363）：通知机制本身（看板 / pr_say / 两个工作流 / 协作分工）也算，三份清单由 tests/unit/notify_watch.mjs 守一致
     branches: [main]
-    paths: ['.claude/**', 'CLAUDE.md', 'tools/lib/token_*.mjs', 'tools/collab_board.mjs', 'tools/pr_say.sh', '.github/workflows/collab-board.yml', '.github/workflows/proposals.yml', 'docs/协作分工.md', 'docs/roadmap.md']
+    paths: ['.claude/**', 'CLAUDE.md', 'tools/lib/token_*.mjs', 'tools/collab_board.mjs', 'tools/lib/collab_feed.mjs', 'tools/pr_say.sh', '.github/workflows/collab-board.yml', '.github/workflows/proposals.yml', 'docs/协作分工.md', 'docs/roadmap.md']
 
 permissions:
   contents: read
@@ -66,7 +66,7 @@ jobs:
         run: |
           set -eu
           git cat-file -e "$BEFORE" 2>/dev/null || git fetch -q --depth=50 origin "$BEFORE" || exit 0
-          files=$(git -c core.quotepath=off diff --name-only "$BEFORE" "$SHA" -- .claude CLAUDE.md 'tools/lib/token_*.mjs' 'tools/collab_board.mjs' 'tools/pr_say.sh' '.github/workflows/collab-board.yml' '.github/workflows/proposals.yml' 'docs/协作分工.md' 'docs/roadmap.md' | head -6 | sed 's/^/- /')
+          files=$(git -c core.quotepath=off diff --name-only "$BEFORE" "$SHA" -- .claude CLAUDE.md 'tools/lib/token_*.mjs' 'tools/collab_board.mjs' 'tools/lib/collab_feed.mjs' 'tools/pr_say.sh' '.github/workflows/collab-board.yml' '.github/workflows/proposals.yml' 'docs/协作分工.md' 'docs/roadmap.md' | head -6 | sed 's/^/- /')
           [ -n "$files" ] || exit 0
           subj=$(git log --format='%s' "$BEFORE..$SHA" | head -3 | PYTHONUTF8=1 python3 -c 'import sys; [print("- " + l.rstrip("\n")[:40]) for l in sys.stdin]')   # 按字符截（按字节截会把汉字切成乱码）
           body=$(printf '【规则自动同步 %s】@MDD1102 主干规则 / 通知机制文件有变化；你开工时 Claude 会自动提示 git pull，不用另外读这条。\n改了：\n%s\n提交：\n%s\n只读上面文件的 diff 即可。' "${SHA:0:7}" "$files" "$subj")
