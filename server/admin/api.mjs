@@ -360,7 +360,7 @@ export const ROUTES = {
       t as (select r.target_type, r.target_id, min(r.post_id::text)::uuid as post_id, min(r.reply_id) as reply_id, bool_or(r.status = 'open') as open, max(coalesce(r.handled_at, r.created_at)) as last_at,
                    jsonb_agg(jsonb_build_object('id', r.id, 'reason', r.reason, 'status', r.status, 'reporter', (select nickname from users where id = r.reporter_id), 'created_at', r.created_at) order by r.created_at) as reports
               from r group by 1, 2),
-      x as (select t.*, p.city, p.scene, case when t.target_type = 'sb_post' then p.body else rp.body end as body, case when t.target_type = 'sb_post' then p.status else rp.status end as status,
+      x as (select t.*, p.city, case when t.target_type = 'sb_post' then p.body else rp.body end as body, case when t.target_type = 'sb_post' then p.status else rp.status end as status,
                    case when t.target_type = 'sb_post' then p.deleted_at else rp.deleted_at end is not null as deleted, p.photo_count, p.topic_id,
                    (select count(*)::int from sb_photos f where f.post_id = p.id and f.review = 'blurred') as photos_pending,
                    au.member_no::int as author_no, au.nickname as author
@@ -379,25 +379,6 @@ export const ROUTES = {
       if (b.hide) await sbCloseReports(db, b, 'actioned');
       return { ok: true };
     }, b);
-  } },
-  // ---------- 看球帖管理（一月看球 #1006 第二批 #22）：只列 scene 非空的帖子（场边的在 /sideline/reports）。隐藏 / 恢复不另造，走上面的 POST /sideline/hide（admin_sb_post_hide，留审计、同事务关举报） ----------
-  // status = all | visible | hidden（默认 all）；session = 场次键 YYYY-MM-DD:d|n；cursor = 上一页最后一条的 id（按 发布时间、id 倒序，每页 30）。限城市的管理员只看自己城市。已删除的不列
-  'GET /admin/api/watch/posts': { name: 'watch_posts', perm: 'report.handle', run: (req, d, b, route) => {
-    const q = Object.fromEntries(new URL(req.url, 'http://x').searchParams), st = q.status ?? 'all';
-    if (!['all', 'visible', 'hidden'].includes(st) || (q.session && !/^\d{4}-\d{2}-\d{2}:[dn]$/.test(q.session)) || (q.cursor && !UUID.test(q.cursor))) return fail(bad(), 'watch_posts');
-    return authed(req, d, route, async (db, a) => {
-      const rows = (await db.query(`
-        select p.id, p.scene, p.body, p.status, p.hidden_reason, p.publish_at, p.photo_count, au.member_no::int as author_no, au.nickname as author,
-               w.session_key, w.player_key, (w.meet_at is not null) as is_meet, w.cancelled_at is not null as cancelled,
-               (select count(*)::int from sb_replies r where r.post_id = p.id and r.deleted_at is null) as replies,
-               (select count(*)::int from reports r where r.target_type = 'sb_post' and r.target_id = p.id::text and r.status = 'open') as open_reports
-          from sb_posts p join users au on au.id = p.user_id left join watch_post w on w.post_id = p.id
-         where p.scene is not null and p.deleted_at is null and ($1::text[] is null or p.city = any($1::text[]))
-           and ($2 = 'all' or p.status = $2) and ($3::text is null or w.session_key = $3)
-           and ($4::uuid is null or (p.publish_at, p.id) < (select publish_at, id from sb_posts where id = $4::uuid))
-         order by p.publish_at desc, p.id desc limit 31`, [a.cities ?? null, st, q.session ?? null, q.cursor ?? null])).rows;
-      return { items: rows.slice(0, 30), next: rows.length > 30 ? rows[29].id : null };
-    });
   } },
   // 不用处理：这条内容上所有未处理的举报标成「已忽略」（report.handle）。没有未处理的 → 409（别人刚处理过）
   'POST /admin/api/sideline/dismiss': { name: 'sideline_dismiss', perm: 'report.handle', body: true, run: (req, d, b, route) => {
