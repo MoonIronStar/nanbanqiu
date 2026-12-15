@@ -23,6 +23,8 @@ SKINS = {
 }
 PAL = dict(SKINS['paper'])
 
+YARRA = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'yarra_main.json')))   # 只留 Yarra 主河道（由 osm_melb.json 的河线按最短路连出）
+
 def view_bbox(pad=60):
     """画布四角（加 pad）反投影回经纬度，用来只取画面附近的底图数据。"""
     lng0, lat0, k, ox, oy = T.FIT
@@ -49,8 +51,7 @@ def basemap(bb):
         for i, c in enumerate(PAL['shells']):
             wd = (n - i) * 2 * 17
             g += f'<g clip-path="url(#seaclip)"><path d="{sea}" fill="none" stroke="#06302F" stroke-opacity=".18" stroke-width="{wd + 5}" stroke-linejoin="round" filter="url(#bl6)" transform="translate(2 4)"/><path d="{sea}" fill="none" stroke="{c}" stroke-width="{wd}" stroke-linejoin="round"/></g>'
-    g += f'<path d="{ppath(polys("water", bb))}" fill="{PAL["river"]}" fill-rule="evenodd"/>'
-    g += f'<path d="{path(lines("river", bb))}" fill="none" stroke="{PAL["river"]}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>'
+    g += f'<path d="{path([YARRA])}" fill="none" stroke="{PAL["river"]}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>'
     g += f'<path d="{path(lines("rail", bb))}" fill="none" stroke="{PAL["rail"]}" stroke-opacity=".7" stroke-width="1.2" stroke-dasharray="7 5"/>'
     # 海报化：只留两级干道，细、淡、无描边；不画小路 / 铁路 / 球场小点
     for k, w, op in (('t', 2.2, .55), ('m', 3.6, .9)):
@@ -123,9 +124,8 @@ def bar():
     """窄弧线底栏：深色，只有 logo + 字标，下面贴一行极细的网址。顶边是很浅的弧（两侧只比中间低 12px）。"""
     y = BAR_Y; fill = '#0B3B2A' if not PAL['dark'] else '#04170F'; cy = y + (H - y) / 2 + 10
     o = f'<path d="M0 {y + 12} Q{W / 2} {y - 12} {W} {y + 12} L{W} {H} L0 {H} Z" fill="{fill}"/>'
-    o += f'<g transform="translate({W / 2 - 104} {cy - 14})"><circle cx="0" cy="-4" r="10" fill="{C["lime"]}"/><circle cx="14" cy="9" r="6.5" fill="{C["lime"]}" stroke="{fill}" stroke-width="2"/></g>'
-    o += f'<text x="{W / 2 - 74}" y="{cy - 6}" font-family="{SANS}" font-weight="700" font-size="30" letter-spacing="9" fill="#F4EEE0">南伴球</text>'
-    o += f'<text x="{W / 2}" y="{cy + 28}" text-anchor="middle" font-family="{SANS}" font-weight="300" font-size="19" letter-spacing="3" fill="#F4EEE0" opacity=".72">www.nanbanqiu.app</text>'
+    o += f'<g transform="translate({W / 2 - 104} {cy - 8})"><circle cx="0" cy="-4" r="10" fill="{C["lime"]}"/><circle cx="14" cy="9" r="6.5" fill="{C["lime"]}" stroke="{fill}" stroke-width="2"/></g>'
+    o += f'<text x="{W / 2 - 74}" y="{cy + 2}" font-family="{SANS}" font-weight="700" font-size="30" letter-spacing="9" fill="#F4EEE0">南伴球</text>'
     return o
 
 html = svg
