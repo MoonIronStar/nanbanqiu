@@ -830,6 +830,11 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - `GET /api/manifest?h=<码>` → 站点的 manifest，只是 `start_url` 多一个 `h`；不查库，码格式不对 404。
 - 测试：`pg/api_handoff`（安全性质）· `unit/sb_auth`（前台登录模块）· `frontend/handoff`（什么时候要码 / 换码）。真机才能确认的：iPhone 是否把带码的启动网址记进桌面图标。
 
+## 一月看球 · 关注 / 我要去 / 投票（#1006 §9 #12，`pg/watch_api`）
+- `GET /api/watch/summary`（登录可选）→ `{event, sessions:{场次键:人数}, players:{球员键:关注数}, polls:{投票id:{选项序号:票数}}, mine?}`；`mine = {follows:[球员键], attend:[场次键], votes:{投票id:选项序号}}` 只在登录后有，只含自己的行。热帖随 #13 加。
+- `PUT /api/watch/follow {player, on}` · `PUT /api/watch/attend {session, on}` · `PUT /api/watch/vote {poll, choice}` → `{ok:true}`。写目标状态，重试安全；要登录。
+- 键必须在已发布配置里，否则 422 `watch_bad_key`；`attend` 开已过去（墨尔本日期早于今天）的场次 `watch_session_past`（取消不拦）；整页开关 `off_ao` 开着 → `watch_off`（读写都拦）；限频 `rate_limited`（关注 / 我要去每分钟 30 次，投票每分钟 10 次，`rate_rules` 可调）。投票暂无截止（配置里没有该字段）。
+
 ## 一月看球内容（#1006，ADR 0028，`pg/watch_content` · `pg/admin_watch_content`）
 - `GET /api/watch/content?v=<手上的版本>`（不用登录）→ `{version, published_at, doc}`；版本没变 `{version, same: true}`；还没发布过 `{version: 0}`。
 - 后台（`watch.publish`：超级管理员、运营；只负责部分城市的不能改）。写操作带 `base` = 页面上看到的版本号，别人刚发布过 → 409 `admin_config_stale`。

@@ -150,6 +150,7 @@
   "GET /api/sideline/photo/:uid/:name",
   "GET /api/sideline/posts/:id",
   "GET /api/watch/content",
+  "GET /api/watch/summary",
   "GET /api/switches",
   "GET /api/threads",
   "GET /api/threads/:id/messages",
@@ -215,6 +216,9 @@
   "PUT /api/players/:id/pref",
   "PUT /api/sideline/photos/:name",
   "PUT /api/sideline/photos/:uid/:name",
-  "PUT /api/sideline/posts/:id/ball"
+  "PUT /api/sideline/posts/:id/ball",
+  "PUT /api/watch/attend",
+  "PUT /api/watch/follow",
+  "PUT /api/watch/vote"
  ]
 }

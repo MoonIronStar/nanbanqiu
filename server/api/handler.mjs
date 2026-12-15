@@ -592,6 +592,11 @@ const ROUTES = {
   'GET /api/watch/content': (req, d, p) => act(req, d, p, async q => {
     const v = new URL(req.url).searchParams.get('v'); if (v !== null && !/^\d{1,9}$/.test(v)) throw bad();
     return (await one(q, `select watch_content_public('ao27', $1::int) as c`, [v === null ? null : +v])).c ?? { version: 0 } }, { body: false, anon: true }),
+  // 一月看球 #12（方案 §4.1）：关注 / 我要去 / 投票写目标状态（重试安全）；summary 没登录也能读（聚合数字），登录后多一块 mine。服务端也拦 off_ao
+  'GET /api/watch/summary': (req, d, p) => act(req, d, p, async q => (await one(q, 'select api_watch_summary() as s')).s, { body: false, anon: true }),
+  'PUT /api/watch/follow': (req, d, p) => act(req, d, p, async (q, b) => { if (typeof b.on !== 'boolean') throw bad(); await q('select api_watch_follow($1, $2)', [str(b.player), b.on]); return { ok: true } }),
+  'PUT /api/watch/attend': (req, d, p) => act(req, d, p, async (q, b) => { if (typeof b.on !== 'boolean') throw bad(); await q('select api_watch_attend($1, $2)', [str(b.session), b.on]); return { ok: true } }),
+  'PUT /api/watch/vote': (req, d, p) => act(req, d, p, async (q, b) => { if (!Number.isInteger(b.choice)) throw bad(); await q('select api_watch_vote($1, $2)', [str(b.poll), b.choice]); return { ok: true } }),
   // 场边照片上传（#393 P1，ADR 0015）：路径 <名>-f|t|b（原图 / 缩略 / 极小图），带不带 <用户 id> 段都行，带了必须是本人。存储访问只经 d.photos（photo_store.mjs），没配桶 = 503
   // 读图（#393 P2）：不用登录、不查库，靠签名地址（photo_sign.mjs）；图在 R2，不暴露公共域名
   'GET /api/sideline/photo/:uid/:name': photoGet,
