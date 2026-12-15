@@ -72,7 +72,11 @@
        所以「见过键盘」（vv 缩过）之后又回到接近整屏 = 键盘已收，哪怕还聚焦也摘类；键盘在同一输入框上重新升起时（无新 focusin）再加回来。vv 只当「有没有键盘」的探测，不用它定尺寸。 */
     let seen=false,gone=false;const shown=()=>vv.height+vv.offsetTop<innerHeight-120;   // 120：与 js 模式「有输入框在打字」的判键盘阈值一致
     const calm=()=>{clearTimeout(z);z=setTimeout(()=>{if(typing()){if(seen&&!shown()){seen=false;gone=AL>=3;rm()}return}seen=false;rm();if(scrollX||scrollY)scrollTo(0,0)},600)};
-    const onvv=()=>{if(typing()&&shown()&&mq.matches&&vv.scale<=1.02){seen=true;gone=false;if(AL>=2)d.style.setProperty('--kbest',Math.round(innerHeight-vv.height-vv.offsetTop)+'px');if(!d.classList.contains('kbn'))d.classList.add('kb','kbn')}calm()};
+    /* 页内输入框（不在弹层里，inputs.json「键盘 E」类，如手帐快记 / 回访体会）：js 模式靠外壳缩高 + 系统把框滚进来；aria 外壳不缩、A1 preventScroll、A3 锁窗口滚动，系统不再露出它（12-15 探测：手帐 szQkPlace / data-zrv 被盖住）。
+       所以键盘升起后（已量到 --kbest）把框挪进它所在滚动容器「键盘上方」那一段；容器底部留出键盘高的空白（0030-Screens.css .device.kba.kb .scr）才有地方滚。只挪滚动容器，不动外壳（INV-2 / INV-7）。 */
+    const pageReveal=()=>{if(AL<4||!d.classList.contains('kb'))return;const a=document.activeElement,k=parseFloat(d.style.getPropertyValue('--kbest'))||0;if(!k||!a||!/^(INPUT|TEXTAREA)$/.test(a.tagName)||a.closest('.sheet'))return;const sc=scrollerOf(a);if(sc)NbqKb.into(sc,a,{pad:12,bottom:vv.height+vv.offsetTop})};   // 可视区下沿 = 键盘上沿
+    const onvv=()=>{if(typing()&&shown()&&mq.matches&&vv.scale<=1.02){seen=true;gone=false;if(AL>=2)d.style.setProperty('--kbest',Math.round(innerHeight-vv.height-vv.offsetTop)+'px');if(!d.classList.contains('kbn'))d.classList.add('kb','kbn');pageReveal()}calm()};
+    if(AL>=4)addEventListener('input',()=>requestAnimationFrame(pageReveal),{capture:true,passive:true});   // 多行框打字长高后仍在键盘上方
     addEventListener('focusin',()=>{clearTimeout(q);gone=false;if(AL<2&&typing()&&mq.matches&&vv.scale<=1.02)d.classList.add('kb','kbn')});
     addEventListener('focusout',()=>{clearTimeout(q);q=setTimeout(()=>{if(!typing())rm()},50);calm()});   // 50ms：输入框之间切换不算收起
     vv.addEventListener('resize',onvv);vv.addEventListener('scroll',onvv);
