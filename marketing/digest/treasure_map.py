@@ -111,9 +111,9 @@ def svg(skin='paper'):
     date = DATE_ZH.replace(' · ', ' ', 1).replace(' ', '')
     b += f'<text x="{MG}" y="150" font-family="{SANS}" font-size="15" font-weight="500" letter-spacing="7" fill="{PAL["ink"]}" opacity=".6">{esc(date)} 起</text>'
     b += f'<rect x="{MG}" y="176" width="36" height="2.5" fill="{PAL["clay"]}"/>'
-    b += (f'<text x="{MG}" y="268" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="3" fill="{PAL["ink"]}">本周，墨尔本</text>'
-          f'<text x="{MG}" y="350" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="3" fill="{PAL["ink"]}">有 <tspan id="hn" fill="{PAL["clay"]}">{spots}</tspan> 个空位。</text>')
-    b += f'<text x="{MG}" y="404" font-family="{SANS}" font-size="19" letter-spacing="3" fill="{PAL["ink"]}" opacity=".6">{total_games} 局在找人　·　{len(vs)} 个球场</text>'
+    b += (f'<text x="{MG}" y="268" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="3" fill="{PAL["ink"]}">本周，墨尔本附近</text>'
+          f'<text x="{MG}" y="350" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="3" fill="{PAL["ink"]}">有 <tspan id="hn" fill="{PAL["clay"]}">{total_games}</tspan> 场球局。</text>')
+    b += f'<text x="{MG}" y="404" font-family="{SANS}" font-size="19" letter-spacing="3" fill="{PAL["ink"]}" opacity=".6">分布在 {len(vs)} 个球场</text>'
     b += grain(.08, light=True)
     b += bar()
     return page(b, bg=PAL['paper'], size='3:4')
@@ -129,6 +129,6 @@ def bar():
 
 html = svg
 def EXPECT():
-    vs, n = data(); return [f'{sum(v["s"] for v in vs)}个空位', f'{n}局在找人']
+    vs, n = data(); return [f'{n}场球局', f'{len(vs)}个球场']
 def HEADLINE():
-    vs, n = data(); return (str(sum(v['s'] for v in vs)), '#hn')
+    vs, n = data(); return (str(n), '#hn')
