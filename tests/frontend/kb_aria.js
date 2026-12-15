@@ -113,8 +113,9 @@ const snap = () => { const s = document.getElementById('sheet').getBoundingClien
     await pr.E(() => { const sc = document.getElementById('tgr').closest('.scr'), t = document.getElementById('tgr'); sc.scrollTop = Math.max(0, t.offsetTop + 40 - (innerHeight - 336 - 60)) });   // 先把框放在「键盘上沿以上、贴近上沿」
     await pr.E(() => document.getElementById('tgr').focus({ preventScroll: true })); await pr.W(700);
     const r0 = await vis('tgr');
-    for (let i = 0; i < 8; i++) { await pr.pg.keyboard.press('Enter'); await pr.W(60) } await pr.W(300);
-    r = await vis('tgr'); T(`${kind} 打字长高：多行框连按 8 次回车长高后仍在键盘上方`, r0.b <= r0.vvB + 1 && r.b > r0.b - 1 && r.b <= r.vvB + 1, { r0, r });
+    // 用程序改值 + 派发 input 事件模拟打字长高：Chromium 真按键会自己把光标滚进视野（iOS 上这一步滚的是被 A3 锁住的 window，帮不上忙），会把缺陷盖住
+    for (let i = 0; i < 8; i++) { await pr.E(() => { const t = document.getElementById('tgr'); t.value += '\n行'; t.dispatchEvent(new Event('input', { bubbles: true })) }); await pr.W(60) } await pr.W(300);
+    r = await vis('tgr'); T(`${kind} 打字长高：多行框输入 8 行长高后仍在键盘上方`, r0.b <= r0.vvB + 1 && r.b > r0.b - 1 && r.b <= r.vvB + 1, { r0, r });
     T(`${kind} 页内输入框：页面没有报错`, pr.errs.length === 0, pr.errs); await pr.ctx.close();
   }
   // ---- 默认 js 不受影响：没有 touchend 劫持，tap 走原生点击聚焦 ----
