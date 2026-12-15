@@ -15,10 +15,10 @@ function aoSessionBlock(doc,s){const night=aoSessionParts(s.key).night,ms=(doc.m
   ${ms.length?`<ul>${ms.map(m=>aoMatchRow(doc,m)).join('')}</ul>`:'<p class="ao-none">对阵还没公布</p>'}</div>`}
 function aoDayHTML(doc,d){const ss=(doc.sessions||[]).filter(s=>s&&aoSessionParts(s.key).day===d).sort((a,b)=>String(a.key).localeCompare(String(b.key)));
   const ex=ss.flatMap(s=>(s.extra||[]).filter(x=>x&&x.title));
-  return `<h3>${aoDayText(d)}</h3>${ss.length?ss.map(s=>aoSessionBlock(doc,s)).join(''):'<p class="ao-none">这天的赛程还没公布</p>'}
+  return `<h3>${aoDayText(d)}</h3>${aoDotLine(d)}${ss.length?ss.map(s=>aoSessionBlock(doc,s)).join(''):'<p class="ao-none">这天的赛程还没公布</p>'}
   ${ex.length?`<div class="ao-sess"><h4>当天还有</h4><ul>${ex.map(x=>`<li>${esc(x.title)}${x.kind?`<span>${esc(x.kind)}</span>`:''}</li>`).join('')}</ul></div>`:''}`}
 aoParts.push(doc=>{const days=aoDays(doc.event),d=aoDayPick(doc);if(!d)return '';AO_DAY=d;
-  return `<section class="ao-sec" id="aoDay"><h2 class="ao-h">赛程</h2><div class="ao-strip" role="tablist">${days.map(x=>`<button role="tab" data-ao="day" data-d="${x}" aria-selected="${x===d}" class="${x===d?'on':''}"><b>${+x.slice(8)}</b><span>周${AO_WK[new Date(x+'T00:00:00Z').getUTCDay()]}</span></button>`).join('')}</div>
+  return `<section class="ao-sec" id="aoDay"><h2 class="ao-h">赛程</h2><div class="ao-strip" role="tablist">${days.map(x=>`<button role="tab" data-ao="day" data-d="${x}" aria-selected="${x===d}" class="${x===d?'on':''}"><b>${+x.slice(8)}</b><span>周${AO_WK[new Date(x+'T00:00:00Z').getUTCDay()]}</span>${aoDotMark(x)}</button>`).join('')}</div>
   <div class="ao-dayp" id="aoDayP">${aoDayHTML(doc,d)}</div><button class="ao-more" data-ao="sched">展开全部场次</button></section>`});
 function aoStripFit(){const s=document.querySelector('#aoDay .ao-strip'),c=s&&s.querySelector('.on');if(c)s.scrollLeft=c.offsetLeft-s.offsetLeft-(s.clientWidth-c.offsetWidth)/2}
 aoAfter.push(aoStripFit);

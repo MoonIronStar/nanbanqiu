@@ -190,6 +190,7 @@ shared/script/0604-看球_大卡.js
 shared/script/0605-看球_球员.js
 shared/script/0606-看球_日历.js
 shared/script/0607-看球_赛程指南.js
+shared/script/0608-看球_关注.js
 pwa/script/0602-看球_外壳.js
 pwa/script/0260-分享球员卡.js
 pwa/script/0262-添加到桌面_提示规则.js

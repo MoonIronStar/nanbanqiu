@@ -16,7 +16,7 @@ function aoPlayerHTML(doc,k){const p=aoPlayer(doc,k);if(!p)return '';
   <h4>哪几天可能出场</h4>${dl.length?`<ul>${dl.map(d=>`<li>${aoDayText(d)}<span>${days[d]?'确定':'可能'}</span></li>`).join('')}</ul>`:'<p class="ao-none">还没公布</p>'}
   ${ms.length?`<h4>已公布的比赛</h4><ul>${ms.map(m=>{const s=aoSessionParts(m.session);
     return `<li>${aoDayText(s.day)} ${s.night?'夜场':'日场'}${m.court?' · '+esc(m.court):''}${m.order?' 第 '+esc(m.order)+' 场':''}<br>${m.round?esc(m.round)+' · ':''}对 ${esc(name(m.a===k?m.b:m.a))}${m.status==='moved'?`<b class="ao-moved">时间改了${m.was?'（原 '+esc(m.was)+'）':''}</b>`:m.status==='over'?'<span>已结束</span>':''}</li>`}).join('')}</ul>`:''}
-  ${go?`<button class="ao-pgo" data-ao="pday" data-d="${go}">看赛程</button>`:''}</div>`}
+  ${aoFolBtn(k)}${go?`<button class="ao-pgo" data-ao="pday" data-d="${go}">看赛程</button>`:''}</div>`}
 /* 地址 ↔ 弹层 */
 let AO_SHEET=null,AO_SHEET_PUSHED=false;
 const aoPlayerAt=()=>{const m=/^#\/ao\/p\/([a-z0-9_-]+)$/.exec(location.hash||'');return m?m[1]:null};

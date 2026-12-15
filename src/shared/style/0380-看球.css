@@ -85,3 +85,10 @@
 .ao-foot{margin-top:28px;font-size:13px;line-height:1.6;color:var(--mut)}
 .ao-foot p{margin:0 0 4px}
 .ao-foot a{margin-left:6px;color:var(--g)}
+/* 关注 + 日历点（#14）：点用橙（沿用大卡 3 号底色 #E4572A，不新增颜色）；实心 = 确定出场，空心 = 可能 */
+.ao-fol{width:100%;min-height:44px;margin-top:16px;border-radius:12px;border:1px solid var(--g);background:none;color:var(--g);font-size:15px}
+.ao-fol.on{background:var(--gs)}.ao-fol+.ao-pgo{margin-top:8px}
+.ao-dot{display:inline-block;width:7px;height:7px;border-radius:50%;border:1.5px solid #E4572A;box-sizing:border-box}
+.ao-dot.sure{background:#E4572A}
+.ao-strip .ao-dot{margin-top:1px}.ao-strip button.on .ao-dot{border-color:var(--bg)}.ao-strip button.on .ao-dot.sure{background:var(--bg)}
+.ao-dline{display:flex;align-items:center;gap:6px;margin:4px 0 8px;font-size:13px;color:var(--mut)}

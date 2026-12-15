@@ -19,7 +19,7 @@
  ],
  "max": {
   "writes": 31,
-  "direct": 29,
+  "direct": 30,
   "texts": 10
  },
  "writes": [
@@ -543,6 +543,12 @@
    "ctx": "x.id,k=NBQ_IDEM.key(slot,b),r=await net.post(",
    "kind": "own-state",
    "why": "场边包：回复自带幂等队列与失败重试（sendReply）"
+  },
+  {
+   "file": "src/shared/script/0608-看球_关注.js",
+   "ctx": "(k);set(want);const u=ME.id,r=await NBQ_NET.put(",
+   "kind": "own-state",
+   "why": "关注 / 取消关注：先改本机列表和按钮（乐观），失败退回并提示；局部更新、同球员进行中不重复提交，不走会整页重读的 nbqWrite（方案 §6）"
   }
  ],
  "texts": [
