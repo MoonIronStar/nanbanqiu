@@ -76,7 +76,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (a[0] === '--done') {
     const [, id, note] = a, it = reg.items.find(i => i.id === id);
     if (!it || !note) { console.error('用法：--done <id> "<依据>"；id 见 docs/owner_todos/'); process.exit(2) }
-    execFileSync('gh', ['api', `repos/${REPO}/issues/${reg.ack_issue}/comments`, '-f', `body=${ackTag(id)}\n✅ **${id}**：${it.title}\n依据：${note}\n\n> 所有者已做的回执（机器记账，勿删；状态由 tools/lib/owner_todo.mjs 读取）。`], { stdio: 'inherit' }); process.exit(0);
+    execFileSync('gh', ['api', `repos/${REPO}/issues/${reg.ack_issue}/comments`, '-f', `body=${ackTag(id)}\n✅ **${id}**：${it.title}\n依据：${note}\n\n> 所有者已做的回执（机器记账，勿删；状态由 tools/lib/owner_todo.mjs 读取）。`], { stdio: 'inherit' });
+    try { const f = await import('./collab_feed.mjs'); f.post(f.buildNote('已完成', `所有者待办 ${id} 已记回执：${it.title}`, execFileSync('gh', ['api', 'user', '--jq', '.login'], { encoding: 'utf8' }).trim(), f.coOwners())) } catch (e) { console.error('主干动态没发出去（回执已记）：' + e.message) }   // 12-15：顺带告诉协作者（tools/lib/collab_feed.mjs）
+    process.exit(0);
   }
   const rs = evaluate(reg.items, gather(reg.items));
   console.log(a.includes('--json') ? JSON.stringify(rs, null, 1) : render(rs, { brief: a.includes('--brief') }));
