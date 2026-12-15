@@ -42,7 +42,7 @@
 .ao-stars{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .ao-stars::-webkit-scrollbar{display:none}
 .ao-stars button{flex:0 0 68px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;background:none;color:var(--ink);min-width:0}
-.ao-stars i{display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:999px;font-style:normal;font-size:20px;font-weight:700;color:#fff;overflow:hidden;white-space:nowrap}
+.ao-stars i{display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:999px;font-style:normal;font-size:14px;font-weight:700;color:#fff;overflow:hidden;white-space:nowrap}
 .ao-stars span{max-width:68px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ao-ps h3{margin:0;font-size:20px}
 .ao-ps .ao-lat{margin:2px 0 0;font-size:13px;color:var(--mut)}
