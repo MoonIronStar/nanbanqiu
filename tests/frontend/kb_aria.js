@@ -109,9 +109,11 @@ const snap = () => { const s = document.getElementById('sheet').getBoundingClien
     await pr.E(() => document.getElementById('tpb').focus({ preventScroll: true })); await pr.W(700);
     let r = await vis('tpb'); T(`${kind} 页底留白：内容刚好一屏、框在页底，键盘开着时框滚到键盘上方`, r.kb && r.act === 'tpb' && r.b <= r.vvB + 1, r);
     await pr.E(() => document.activeElement.blur()); await pr.W(600);
-    await put('<div style="height:120px"></div><textarea id="tgr" rows="1" style="display:block;width:100%;height:40px;box-sizing:border-box;overflow:hidden;line-height:20px"></textarea><div style="height:900px"></div>');
-    await pr.E(() => { const sc = document.getElementById('tgr').closest('.scr'), t = document.getElementById('tgr'); sc.scrollTop = Math.max(0, t.offsetTop + 40 - (innerHeight - 336 - 60)); t.addEventListener('input', () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px' }) });   // 长高逻辑用 addEventListener 挂（页面 CSP 不许 oninput 这类内联写法）   // 先把框放在「键盘上沿以上、贴近上沿」
+    await put('<div style="height:120px"></div><textarea id="tgr" rows="1"></textarea><div style="height:900px"></div>');
+    await pr.E(() => { const t = document.getElementById('tgr'), H = n => { for (const [k, v] of [['display', 'block'], ['width', '100%'], ['box-sizing', 'border-box'], ['height', n + 'px'], ['min-height', '0'], ['max-height', 'none']]) t.style.setProperty(k, v, 'important') };
+      H(40); t.addEventListener('input', () => H(40 + 30 * (t.value.split('\n').length - 1))) });   // 长高逻辑用 addEventListener 挂（CSP 不许 oninput）；高度确定地按行数算、!important 压过页面自带的 textarea 样式
     await pr.E(() => document.getElementById('tgr').focus({ preventScroll: true })); await pr.W(700);
+    await pr.E(() => { const t = document.getElementById('tgr'), sc = t.closest('.scr'), v = visualViewport; sc.scrollTop += t.getBoundingClientRect().bottom - (v.height + v.offsetTop - 20) }); await pr.W(200);   // 键盘开着：把框底放在键盘上沿上方 20px，再长 240px 就会钻到键盘下面，除非长高时重新挪
     const r0 = await vis('tgr');
     // 用程序改值 + 派发 input 事件模拟打字长高：Chromium 真按键会自己把光标滚进视野（iOS 上这一步滚的是被 A3 锁住的 window，帮不上忙），会把缺陷盖住
     for (let i = 0; i < 8; i++) { await pr.E(() => { const t = document.getElementById('tgr'); t.value += '\n行'; t.dispatchEvent(new Event('input', { bubbles: true })) }); await pr.W(60) } await pr.W(300);
