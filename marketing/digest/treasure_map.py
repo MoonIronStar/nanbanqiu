@@ -109,9 +109,9 @@ def svg(skin='paper'):
     b += demo_badge(ink=PAL['ink'])
     # 标题：一个字号（衬线），只有数字用强调色；上面一行小日期，下面一行小说明
     date = DATE_ZH.replace(' · ', ' ', 1).replace(' ', '')
-    b += f'<text x="{MG}" y="150" font-family="{SANS}" font-size="15" font-weight="500" letter-spacing="7" fill="{PAL["ink"]}" opacity=".6">{esc(date)}</text>'
+    b += f'<text x="{MG}" y="150" font-family="{SANS}" font-size="15" font-weight="500" letter-spacing="7" fill="{PAL["ink"]}" opacity=".6">{esc(date)} 起</text>'
     b += f'<rect x="{MG}" y="176" width="36" height="2.5" fill="{PAL["clay"]}"/>'
-    b += (f'<text x="{MG}" y="268" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="3" fill="{PAL["ink"]}">明天，墨尔本</text>'
+    b += (f'<text x="{MG}" y="268" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="3" fill="{PAL["ink"]}">本周，墨尔本</text>'
           f'<text x="{MG}" y="350" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="3" fill="{PAL["ink"]}">有 <tspan id="hn" fill="{PAL["clay"]}">{spots}</tspan> 个空位。</text>')
     b += f'<text x="{MG}" y="404" font-family="{SANS}" font-size="19" letter-spacing="3" fill="{PAL["ink"]}" opacity=".6">{total_games} 局在找人　·　{len(vs)} 个球场</text>'
     b += grain(.08, light=True)
