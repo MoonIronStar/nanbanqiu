@@ -9801,3 +9801,7 @@ begin
   return jsonb_build_object('first', true, 'added', n);
 end $$;
 insert into schema_migrations(version) values ('20261211_growth_open_v3') on conflict do nothing;
+
+-- ================= 事件字典补三条 props 说明（迁移 20261215_a2hs_props_backfill，#1274）=================
+-- 新库：上面 event_definitions 的初始数据已是这三条的新值，这里只记版本。
+insert into schema_migrations(version) values ('20261215_a2hs_props_backfill') on conflict do nothing;
