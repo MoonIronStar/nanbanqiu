@@ -9,7 +9,7 @@ const AO_GUIDE=[['怎么去','比赛在墨尔本公园（Melbourne Park）。可
 aoParts.push(doc=>{const days=aoDays(doc.event).filter(d=>(doc.sessions||[]).some(s=>s&&aoSessionParts(s.key).day===d));
   return `<section class="ao-sec" id="aoSched" hidden><h2 class="ao-h">全部场次</h2>${days.length?days.map(d=>`<div class="ao-sd"><button class="ao-sdh" data-ao="sday" data-d="${d}">${aoDayText(d)}<span>看这天</span></button>${(doc.sessions||[]).filter(s=>s&&aoSessionParts(s.key).day===d).sort((a,b)=>String(a.key).localeCompare(String(b.key))).map(s=>aoSessionBlock(doc,s)).join('')}</div>`).join(''):'<p class="ao-none">赛程还没公布</p>'}</section>`});
 aoParts.push(()=>`<section class="ao-sec" id="aoGuide"><h2 class="ao-h">现场指南</h2>${AO_GUIDE.map(g=>`<details class="ao-gd"><summary>${g[0]}</summary><p>${esc(g[1])}</p></details>`).join('')}</section>
-  <footer class="ao-foot"><p>第一次见面的搭子请约在公共场所，把行程告诉朋友。</p><p>出发前再看一次官方赛程，时间可能调整。<a href="${AO_OFFICIAL}" target="_blank" rel="noopener">${AO_OFFICIAL.slice(8)}</a></p></footer>`);
+  <footer class="ao-foot"><p>本页由南伴球整理，非赛事官方；对阵和时间以官方公布为准。</p><p>第一次见面的搭子请约在公共场所，把行程告诉朋友。</p><p>出发前再看一次官方赛程，时间可能调整。<a href="${AO_OFFICIAL}" target="_blank" rel="noopener">${AO_OFFICIAL.slice(8)}</a></p></footer>`);
 /* 地址 ↔ 全部场次 */
 let AO_SCHED_PUSHED=false;
 const aoSchedAt=()=>(location.hash||'')==='#/ao/schedule';

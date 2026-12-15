@@ -22,7 +22,7 @@ const CARDS = [
       const ctx = await b.newContext({ viewport: { width: width || (W ? 1360 : 390), height: 844 }, timezoneId: tz });
       await ctx.addInitScript(t => { Date.now = () => t }, NOW.getTime());   // 只定住 Date.now（page.clock 和测试预载的计时器补丁冲突）
       if (flag) await ctx.addInitScript(() => localStorage.setItem('nbq_ff_ao', '1'));
-      if (cache) await ctx.addInitScript(c => localStorage.setItem('nbq_ao_doc', c), JSON.stringify(cache));
+      if (cache) await ctx.addInitScript(c => localStorage.setItem('nbq_ao_doc', c), JSON.stringify({ sv: 1, ...cache }));
       await ctx.route('https://ausopen.com/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: 'ao' }));   // 官网链接：新窗口不出网
       const p = await ctx.newPage(); p.on('pageerror', x => errs.push(f + ' ' + x.message)); p.asks = [];
       await p.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML }));
