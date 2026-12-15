@@ -39,15 +39,15 @@ function nbqKbAnalyze(F){
 (function(){
   const vv=window.visualViewport,dev=()=>{const x=document.querySelector('.device');return x&&x.isConnected?x:null};   // 每帧重取并先断言还在页面里：外壳被重渲染换掉后，旧节点读出来全是 0（M13）
   if(!vv||!dev())return;
-  /* 实验模式常驻出口（R002，#951）：不看 ?dbg——模式记在手机上时（尤其正式站），用户不改网址也能一键换回；默认 js 不出现。走 ?kbmode=js，清记忆仍由 0285 做。 */
-  if((window.NBQ_KBMODE||'js')!=='js'){const x=document.createElement('button');x.id='nbqKbExit';x.textContent='实验模式中 · 换回';
+  /* 实验模式常驻出口（R002，#951）：不看 ?dbg——模式记在手机上时（尤其正式站），用户不改网址也能一键换回；实际模式 = 开关给的默认（NBQ_KBDEF，ADR 0030）时不出现。走 ?kbmode=default，清记忆仍由 0285 做。 */
+  if((window.NBQ_KBMODE||'js')!==(window.NBQ_KBDEF||'js')){const x=document.createElement('button');x.id='nbqKbExit';x.textContent='实验模式中 · 换回';
     x.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 6px);z-index:99999;padding:6px 12px;border:0;border-radius:999px;background:rgba(0,0,0,.72);color:#ff9;font:12px/1.2 ui-monospace,monospace';
-    x.addEventListener('click',()=>{const u=new URL(location.href);u.searchParams.set('kbmode','js');location.replace(u.href)});document.body.appendChild(x)}
+    x.addEventListener('click',()=>{const u=new URL(location.href);u.searchParams.set('kbmode','default');location.replace(u.href)});document.body.appendChild(x)}
   if(!(/[?&]dbg\b/.test(location.search)||typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'))return;
   const env=/MicroMessenger/i.test(navigator.userAgent)?'wechat':(navigator.standalone||matchMedia('(display-mode:standalone)').matches)?'standalone':'safari-tab';
   const mode=window.NBQ_KBMODE||'js',T0=performance.now(),log=[];
-  const req=(()=>{try{const q=location.search.match(/[?&]kbmode=(\w+)/);return q?q[1]:localStorage.getItem('nbq_kbmode')||'js'}catch(_){return 'js'}})();   // 与 0285 同口径只读解析：「请求」= 网址或存储里要的；不写任何东西
-  const modeLine=`请求 ${req} → 实际 ${mode}${req===mode?'':'  ⚠回落：本构建没有该模式，对照作废'}`;
+  const def=window.NBQ_KBDEF||'js',req=(()=>{try{const q=location.search.match(/[?&]kbmode=(\w+)/);return q?q[1]:localStorage.getItem('nbq_kbmode')||'default'}catch(_){return 'default'}})();   // 与 0285 同口径只读解析：「请求」= 网址或存储里要的，都没有 = 开关给的默认；不写任何东西
+  const modeLine=`请求 ${req==='default'?`默认(${window.NBQ_KBWHY||(def==='js'?'开关关':'开关开')})`:req} → 实际 ${mode}${(req==='default'?def:req)===mode?'':'  ⚠回落：本构建没有该模式，对照作废'}`;
   const act=()=>{let a=document.activeElement;while(a&&a.shadowRoot&&a.shadowRoot.activeElement)a=a.shadowRoot.activeElement;return a&&a!==document.body?a.tagName+(a.id?'#'+a.id:''):''};
   const typing=a=>/^(INPUT|TEXTAREA|SELECT)/.test(a);
   const rec={n:0},pre=document.createElement('pre'),btn=document.createElement('button');
