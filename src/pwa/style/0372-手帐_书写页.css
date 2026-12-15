@@ -1,7 +1,7 @@
 /* ---- 整屏书写页（#1223 方向 A）：标题行 + 已写的几条（自己滚）+ 输入框 + 下一条 + 标签；高度跟外壳走，键盘开着时都在上面 ---- */
 .sz-went .sz-nbt{display:none}
 .sz-wp{position:absolute;inset:0;z-index:800;display:flex;flex-direction:column;background:var(--sheet);color:var(--ink)}
-.device.kba.kb .sz-wp{bottom:var(--kbest,360px)}   /* aria 键盘开着：外壳不缩，页底停在键盘上沿（--kbest 由 0285 实测），只让已写的几条自己滚，和 js 模式「高度跟外壳走」同一结果（ADR 0030） */
+   /* aria 键盘开着：外壳不缩，页底停在键盘上沿（--kbest 由 0285 实测），只让已写的几条自己滚，和 js 模式「高度跟外壳走」同一结果（ADR 0030） */
 .sz-wh{display:grid;grid-template-columns:64px 1fr 72px;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;border-bottom:1px solid var(--line)}
 .sz-wh button{height:36px;padding:0;border:0;border-radius:18px;background:none;font:inherit;font-size:15px;color:var(--mut)}
 .sz-wh .sz-wok{background:var(--acc);color:#fff;font-weight:700}
