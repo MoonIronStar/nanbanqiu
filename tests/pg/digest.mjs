@@ -179,7 +179,7 @@ try {
   const mons = await one(`select (date_trunc('week', now() at time zone 'Australia/Melbourne'))::date::text this_mon, (date_trunc('week', now() at time zone 'Australia/Melbourne') + interval '7 days')::date::text next_mon, (date_trunc('week', now() at time zone 'Australia/Melbourne') + interval '14 days')::date::text mon2, (date_trunc('week', now() at time zone 'Australia/Melbourne') + interval '13 days')::date::text sun1`);
   const NM = mons.next_mon;
   const dayOf = async n => (await one(`select (date '${NM}' + ${n})::text d`)).d;
-  const [mon0, sun0, wed1, sun1, mon2d] = [await dayOf(-7), await dayOf(-1), await dayOf(2), await dayOf(6), await dayOf(7)];
+  const [mon0, sun0, wed1, sun1, mon2d] = [await dayOf(-8), await dayOf(-1), await dayOf(2), await dayOf(6), await dayOf(7)];
   const wIn1 = await game({ start: at(NM, '00:00'), venue: VA }), wIn2 = await game({ start: at(sun1, '23:30'), venue: VB, cap: 2, type: 'singles' }), wIn3 = await game({ start: at(wed1, '12:00'), venue: VA, join: [P1] });
   const wOutPrev = await game({ start: at(sun0, '23:59') }), wOutNext = await game({ start: at(mon2d, '00:00') }), wOutWomen = await game({ start: at(wed1, '13:00'), tags: '{women}' }), wOutFull = await game({ start: at(wed1, '14:00'), cap: 2, join: [P1] }), wOutPriv = await game({ start: at(wed1, '15:00'), vis: 'private' });
   T('周快照：给下周任意一天 → 冻结成那一周的周一，kind=week，week_end=周日', await (async () => { const s = await wk(wed1);
@@ -210,7 +210,7 @@ try {
     const r = codes(await wide('melb', from, after)); return r.includes(a) && r.includes(b) && r.includes(c) && !r.includes(x) && !r.includes(y) };
   T('夏令时开始周（周一到周日跨切换）：周一 00:10、周中、周日 23:50 都在，前后一周的不在', await dstWeek('2026-09-28', '2026-10-02', '2026-10-04', '2026-10-05', '2026-09-27'));
   T('夏令时结束周：同上', await dstWeek('2027-03-29', '2027-04-02', '2027-04-04', '2027-04-05', '2027-03-28'));
-  T('周窗口 = 7 个当地日（用 digest_games_range 取 7 天 = 逐日 digest_games 拼起来）', await (async () => { const all = codes(await wide('melb', '2027-03-29', '2027-04-05')); const parts = []; for (let i = 0; i < 7; i++) parts.push(...codes(await one(`select digest_games('melb', (date '2027-03-29' + $1)::date, timestamptz '2026-01-01 00:00:00+11') g`, [i]).then(r => r.g)));
+  T('周窗口 = 7 个当地日（用 digest_games_range 取 7 天 = 逐日 digest_games 拼起来）', await (async () => { const all = codes(await wide('melb', '2027-03-29', '2027-04-05')); const parts = []; for (let i = 0; i < 7; i++) parts.push(...codes(await one(`select digest_games('melb', (date '2027-03-29' + $1::int), timestamptz '2026-01-01 00:00:00+11') g`, [i]).then(r => r.g)));
     return JSON.stringify(all) === JSON.stringify(parts) && all.length >= 3 })());
   T('日版行为不变：digest_games 与 digest_games_range(D, D+1) 逐字相同', JSON.stringify(await run()) === JSON.stringify((await one(`select digest_games_range('melb', $1::date, $1::date + 1, ${NOW}) g`, [D])).g));
   for (const [role, can] of [['nbq_service', true], ['nbq_digest', false], ['nbq_user', false], ['nbq_admin', false], ['nbq_viewer', false], ['anon', false], ['authenticated', false]]) {
