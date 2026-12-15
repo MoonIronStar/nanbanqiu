@@ -73,3 +73,15 @@
 .ao-sess li span{float:right;font-size:13px;color:var(--mut)}
 .ao-sess .ao-moved{display:block;font-size:13px;color:var(--amber)}
 .ao-sess .ao-none{margin:0;font-size:15px;color:var(--mut)}
+/* 全部场次页、现场指南、页脚（§9 #8 后半）：打开全部场次时 aoMain 带 ao-sub，其余区块藏起来 */
+.ao-more{display:block;width:100%;min-height:44px;margin-top:10px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--g);font-size:15px}
+.ao-sub>.ao-sec:not(#aoSched),.ao-sub>.ao-foot,.ao-sub>.ao-fail{display:none}
+.ao-sd{margin-top:16px}
+.ao-sdh{display:flex;width:100%;justify-content:space-between;align-items:center;padding:6px 0;background:none;color:var(--ink);font-size:17px;font-weight:700;text-align:left}
+.ao-sdh span{font-size:13px;font-weight:400;color:var(--g)}
+.ao-gd{border-bottom:1px solid var(--line)}
+.ao-gd summary{min-height:44px;display:flex;align-items:center;font-size:15px;font-weight:600;cursor:pointer}
+.ao-gd p{margin:0 0 12px;font-size:15px;line-height:1.55;color:var(--mut)}
+.ao-foot{margin-top:28px;font-size:13px;line-height:1.6;color:var(--mut)}
+.ao-foot p{margin:0 0 4px}
+.ao-foot a{margin-left:6px;color:var(--g)}
