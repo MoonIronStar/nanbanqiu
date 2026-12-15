@@ -14,6 +14,10 @@ const OT_EXEMPT = /^(docs\/adr\/|\.claude\/|docs\/历史\/|CLAUDE\.md|AGENTS\.md
 export const addedLines = patch => String(patch || '').split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')).map(l => l.slice(1));
 export const mdOwnerList = (md = {}) => Object.entries(md).filter(([f]) => /\.md$/.test(f) && !OT_EXEMPT.test(f))
   .filter(([, t]) => (Array.isArray(t) ? t : String(t).split('\n')).some(l => OT.test(l) && !/owner[-_]todo/.test(l))).map(([f]) => f);
+// 通知 / 放到桌面 / 首页引导条入口（按文件名；新入口文件照这几个词起名，或在这里加）
+export const NOTIF_ENTRY = /^src\/(shared|pwa|web)\/script\/(?![^/]*点通知去哪)[^/]*(推送|通知|添加到桌面|放到桌面|引导条)[^/]*\.js$/;   // 「点通知去哪」是点了系统通知后的跳转，不是提示入口
+export const envMatrixOk = b => { const m = /环境矩阵\s*[:：]\s*([^\n]*)/.exec(b || ''); if (!m) return false; const v = m[1].trim();
+  if (/^无[（(][^）)]{4,}[）)]/.test(v)) return true; return v.length >= 12 && !/^[（(]改了提示/.test(v); };
 // md = { 文件名: 新增行（数组或文本） }；不传 = 不查（单测、没有 patch 时）
 export function checkBody(body, files, { merge = false, created = '', md = null } = {}) {
   const b = body || '', bad = [], code = (files || []).some(f => CODE.test(f)), front = (files || []).some(f => /^src\//.test(f));
@@ -50,6 +54,9 @@ export function checkBody(body, files, { merge = false, created = '', md = null 
       if ((b.match(/!\[[^\]]*\]\(|<img\s/g) || []).length < 2) bad.push('「已对照」要贴至少 2 张并排截图（原型 / 正式页）');
     }
   }
+  // 12-15（#1359 第 3 条、§13 T3a）：改了通知 / 放到桌面 / 首页引导条入口文件的 PR，描述要有「环境矩阵：」一行（真机清单.md §5d 四种环境各一句），
+  //   模板里的占位说明不算；确实不改显示（纯重构）写「环境矩阵：无（理由）」。只管 12-16 起开的 PR，在途的不卡
+  if ((files || []).some(f => NOTIF_ENTRY.test(f)) && Date.parse(created) >= Date.parse('2026-12-16T00:00:00Z') && !envMatrixOk(b)) bad.push('改了通知 / 放到桌面 / 引导条入口：描述要写「环境矩阵：」一行——Safari 标签 · iOS 26 书签图标 · 桌面 App · 微信 各一句结果（怎么认环境见 真机清单.md §5d）；确实不改显示写「环境矩阵：无（理由）」');
   // 11-26（#799 复盘）：只改素材 / 文档（marketing/、docs/、.md、图片）的 PR 没有可勾的运行风险，不要求勾风险类别；代码 / 工具 / 工作流 / 库照旧
   const assetOnly = (files || []).length > 0 && (files || []).every(f => /^(marketing\/|docs\/|\.claude\/skills\/)|\.(md|svg|webp|png|jpe?g)$/.test(f));
   if (!assetOnly && !ticked(b, '(较大风险|小修小补)')) bad.push('风险类别没勾（较大风险 / 小修小补）');

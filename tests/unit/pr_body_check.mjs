@@ -78,4 +78,15 @@ T('已对照但没 diff 结果 → 不过', checkBody('已对照 ' + IMG + TBL +
 T('已对照但图不足 2 张 → 不过', checkBody('已对照 proto diff 0 处不同 ![a](a.png)' + TBL + RISK, GZ).some(x => /截图/.test(x)));
 T('已对照 + diff + 2 图 → 过', !checkBody('已对照 proto diff 0 处不同 ' + IMG + TBL + RISK, GZ).some(x => /已对照|截图|proto diff/.test(x)));
 T('不碰手帐文件不要求已对照', !checkBody(TBL + RISK, SRC).some(x => /已对照/.test(x)));
+// 12-15（#1359 第 3 条）：改通知 / 放到桌面入口要有「环境矩阵：」一行；模板占位不算；12-16 前开的不卡
+{ const NF = ['src/shared/script/0496-推送引导.js'], NEW = { created: '2026-12-16T01:00:00Z' }, base = TBL + '- [ ] 较大风险　- [x] 小修小补\n';
+  const envBad = (b, f = NF, o = NEW) => checkBody(b, f, o).some(x => /环境矩阵/.test(x));
+  T('改通知入口、没写环境矩阵 → 不过', envBad(base));
+  T('只有模板占位说明 → 不过', envBad(base + '环境矩阵：（改了提示 / 通知 / 放到桌面入口才填，否则删掉这行：Safari 标签 · iOS 26 书签图标 · 桌面 App · 微信 各看一遍）\n'));
+  T('写太短（「看过了」）→ 不过', envBad(base + '环境矩阵：看过了\n'));
+  T('四种环境各一句 → 过', !envBad(base + '环境矩阵：Safari 标签 不叫开通知 · iOS 26 书签图标 出书签引导 · 桌面 App 正常 · 微信 换浏览器\n'));
+  T('「环境矩阵：无（理由）」→ 过；无理由 → 不过', !envBad(base + '环境矩阵：无（纯重构，显示一字不变）\n') && envBad(base + '环境矩阵：无\n'));
+  T('12-16 前开的 PR 不卡', !envBad(base, NF, { created: '2026-12-15T01:00:00Z' }));
+  T('没改入口文件不要求（0120-渲染、点通知去哪、测试文件）', !envBad(base, ['src/pwa/script/0120-渲染.js', 'src/pwa/script/0200-点通知去哪.js', 'tests/frontend/push_v2.js']));
+  T('入口文件名单认得：0494 通知状态表、0263/0265 添加到桌面、0502 首页引导条、0390 通知_v2', ['src/shared/script/0494-通知状态表.js', 'src/pwa/script/0263-添加到桌面_入口接线.js', 'src/pwa/script/0265-添加到桌面引导.js', 'src/shared/script/0502-首页引导条.js', 'src/shared/script/0390-通知_v2.js'].every(f => envBad(base, [f]))); }
 console.log(`\npr_body_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
