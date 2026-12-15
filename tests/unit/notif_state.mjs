@@ -69,4 +69,13 @@ const SNAP = [
 ];
 for (const [n, o, want] of SNAP) { let got; try { got = snap(o) } catch (e) { got = String(e) } T(`快照：${n}`, JSON.stringify(got) === JSON.stringify(want), got); }
 T('快照接上判断：Safari 标签已放桌面 → installed；桌面 App 系统太旧 → unsupported', S(snap({ env: 'safari', added: true })) === 'installed' && S(snap({ env: 'pwa', api: false })) === 'unsupported');
+// ⑥ 环境诊断一行 nbqEnvDiag（0496，§13 T3b）：只拼枚举，不带 UA 原文 / 构建号里的怪字符
+const diagSrc = (s96.match(/function nbqEnvDiag\(\)\{[\s\S]*?join\(' · '\)\}/) || [''])[0];
+T('0496 里找得到 nbqEnvDiag 的源码', /^function nbqEnvDiag/.test(diagSrc), diagSrc.slice(0, 80));
+const diag = (o, ua, sa, build) => { const c = vm.createContext({ nbqNotifSnap: () => o, nbqNotifState: S, navigator: { userAgent: ua, standalone: false }, matchMedia: () => ({ matches: !!sa }), ...(build === undefined ? {} : { NBQ_BUILD: build }) });
+  vm.runInContext(diagSrc + '\n;this.R=nbqEnvDiag();', c); return c.R; };
+const IOS26 = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
+T('诊断：iOS 26 Safari 标签 → safari · browser · perm none · need_install · os 18.6 · ver 26 · b 构建号前 7 位', diag({ env: 'safari', push: false, added: false, api: false, perm: 'none' }, IOS26, 0, 'abc1234def') === 'safari · browser · perm none · need_install · os 18.6 · ver 26 · b abc1234', diag({ env: 'safari', push: false, added: false, api: false, perm: 'none' }, IOS26, 0, 'abc1234def'));
+T('诊断：桌面 App 已订阅、没有构建号、读不到版本 → 只列读到的', diag({ env: 'pwa', push: true, added: false, api: true, perm: 'granted' }, 'X', 1) === 'pwa · standalone · perm granted · on');
+T('诊断：构建号里的尖括号、引号被去掉，不进页面', !/[<>"']/.test(diag({ env: '', push: false, added: false, api: true, perm: 'default' }, 'X', 0, '<img"x')));
 console.log(`notif_state: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
