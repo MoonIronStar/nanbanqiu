@@ -34,11 +34,11 @@ try {
 
   let r = await runDigest(pool, { now: at(9, 0), mail, env: {}, log: quiet }); T('开关默认关：什么都不做', r.skipped_all === 'digest_disabled' && !(await rows()).length, r);
   r = await runDigest(pool, { now: at(8, 59), mail, env: ENV, log: quiet }); T('8:59 不拍', r.snapshots === 0 && !(await rows()).length, r);
-  { const w = digestWindow({ DIGEST_SNAP_HOUR: '22' }), d = digestWindow({}), bad = digestWindow({ DIGEST_SNAP_HOUR: 'abc' });
-    T('DIGEST_SNAP_HOUR=22：22:00–23:00 拍、22:45 起提醒、24:00 止；不设 / 乱填 = 9 点', w.SNAP_FROM === 1320 && w.SNAP_TO === 1380 && w.REMIND_FROM === 1365 && w.REMIND_TO === 1440 && d.h === 9 && bad.h === 9 && d.REMIND_TO === 720, [w, d, bad]);
-    const E22 = { ...ENV, DIGEST_SNAP_HOUR: '22' };
-    r = await runDigest(pool, { now: at(9, 0), mail, env: E22, log: quiet }); T('设 22 点：9:00 不拍', r.snapshots === 0 && !(await rows()).length, r);
-    r = await runDigest(pool, { now: at(22, 0), mail, env: E22, log: quiet }); T('设 22 点：22:00 拍「明天」的快照', r.snapshots === 1 && (await rows()).length === 1, r);
+  { const w = digestWindow({ DIGEST_SNAP_TIME: '22:30' }), d = digestWindow({}), bad = digestWindow({ DIGEST_SNAP_TIME: 'abc' });
+    T('DIGEST_SNAP_TIME=22:30：22:30–23:30 拍、23:15 起提醒、24:00 止；不设 / 乱填 = 9:00', w.SNAP_FROM === 1350 && w.SNAP_TO === 1410 && w.REMIND_FROM === 1395 && w.REMIND_TO === 1440 && d.h === 9 && bad.h === 9 && d.REMIND_TO === 720, [w, d, bad]);
+    const E22 = { ...ENV, DIGEST_SNAP_TIME: '22:30' };
+    r = await runDigest(pool, { now: at(9, 0), mail, env: E22, log: quiet }); T('设 22:30：9:00 不拍', r.snapshots === 0 && !(await rows()).length, r);
+    r = await runDigest(pool, { now: at(22, 30), mail, env: E22, log: quiet }); T('设 22:30：22:30 拍「明天」的快照', r.snapshots === 1 && (await rows()).length === 1, r);
     await q(`delete from digests; delete from ops_heartbeats where name like 'digest_remind:%'`); }
   r = await runDigest(pool, { now: at(9, 0), mail, env: ENV, log: quiet }); T('9:00 拍一份（0 局也拍）', r.snapshots === 1 && (await rows()).length === 1 && (await rows())[0].status === 'snapshot', r);
   r = await runDigest(pool, { now: at(9, 1), mail, env: ENV, log: quiet }); T('9:01 再跑：已有，不重复拍', r.snapshots === 0 && (await rows()).length === 1, r);
