@@ -43,8 +43,8 @@ const why = e => { const c = String(e && e.code || ''), m = String(e && e.messag
 // ---- 写操作（5g-3 第 3 步）：规则全在数据库的 api_ 函数里，这里只管登录、参数格式、错误码 → HTTP 状态 ----
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // 数据库错误（P0001，message = 错误码，见 tests/spec/api_spec.md §1）→ HTTP 状态；表里没有的按 409
-const ST403 = new Set(['forbidden', 'women_only', 'blocked', 'not_host', 'invite_closed', 'invite_played_only', 'invite_declined_twice', 'not_in_game', 'register_paused']);
-const ST422 = new Set(['invalid', 'postpone_too_late', 'invite_self', 'counter_same', 'time_past', 'time_out_of_range', 'report_note_required', 'message_link', 'nickname_not_allowed', 'adult_required', 'topic_too_generic', 'topic_name_not_allowed', 'buddy_self']);
+const ST403 = new Set(['forbidden', 'women_only', 'blocked', 'not_host', 'invite_closed', 'invite_played_only', 'invite_declined_twice', 'not_in_game', 'register_paused', 'watch_off']);
+const ST422 = new Set(['invalid', 'watch_bad_key', 'watch_session_past', 'watch_poll_closed', 'postpone_too_late', 'invite_self', 'counter_same', 'time_past', 'time_out_of_range', 'report_note_required', 'message_link', 'nickname_not_allowed', 'adult_required', 'topic_too_generic', 'topic_name_not_allowed', 'buddy_self']);
 export const statusOf = code => code === 'login_required' ? 401 : code === 'not_found' ? 404 : code === 'pact_required' ? 428 : code === 'restore_expired' ? 410
   : /^account_/.test(code) || ST403.has(code) ? 403 : ST422.has(code) ? 422
   : code !== 'game_open_limit' && /(_limit|_too_fast)$|^rate_limited$|^otp_/.test(code) ? 429 : 409;
@@ -592,6 +592,17 @@ const ROUTES = {
   'GET /api/watch/content': (req, d, p) => act(req, d, p, async q => {
     const v = new URL(req.url).searchParams.get('v'); if (v !== null && !/^\d{1,9}$/.test(v)) throw bad();
     return (await one(q, `select watch_content_public('ao27', $1::int) as c`, [v === null ? null : +v])).c ?? { version: 0 } }, { body: false, anon: true }),
+  // 一月看球 #12（ADR 0028）：关注 / 我要去 / 投票都写「目标状态」不是切换，重试安全；规则（开关、键在已发布配置里、场次没结束、限频）全在 api_watch_* 里
+  'GET /api/watch/summary': (req, d, p) => act(req, d, p, async q => (await one(q, `select api_watch_summary('ao27') as s`)).s, { body: false, anon: true }),
+  'PUT /api/watch/follow': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (typeof b.on !== 'boolean') throw bad();
+    return (await one(q, `select api_watch_follow('ao27', $1, $2) as r`, [str(b.player), b.on])).r }),
+  'PUT /api/watch/attend': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (typeof b.on !== 'boolean') throw bad();
+    return (await one(q, `select api_watch_attend('ao27', $1, $2) as r`, [str(b.session), b.on])).r }),
+  'PUT /api/watch/vote': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (!Number.isInteger(b.choice)) throw bad();
+    return (await one(q, `select api_watch_vote('ao27', $1, $2) as r`, [str(b.poll), b.choice])).r }),
   // 场边照片上传（#393 P1，ADR 0015）：路径 <名>-f|t|b（原图 / 缩略 / 极小图），带不带 <用户 id> 段都行，带了必须是本人。存储访问只经 d.photos（photo_store.mjs），没配桶 = 503
   // 读图（#393 P2）：不用登录、不查库，靠签名地址（photo_sign.mjs）；图在 R2，不暴露公共域名
   'GET /api/sideline/photo/:uid/:name': photoGet,

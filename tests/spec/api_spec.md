@@ -184,6 +184,12 @@
 | game_daily_limit | 429 | 今天已经发了 5 个球局，明天再发吧 | 数据库 nbq_rate |
 | game_open_limit | 409 | 进行中的球局已有 5 个，打完再发新的吧 | 数据库 |
 | apply_hourly_limit | 429 | 申请有点频繁，过一会儿再试吧 | 数据库 nbq_rate |
+| watch_off | 403 | 看球页暂时关闭了 | 数据库 watch_gate（开关 off_ao；发帖回复另认 off_ao_social） |
+| watch_bad_key | 422 | 这个球员、场次或投票找不到，刷新看看 | 数据库（不在最新已发布配置里；detail = player / session / poll） |
+| watch_session_past | 422 | 这一场已经结束了 | 数据库 watch_session_over |
+| watch_poll_closed | 422 | 投票已经截止了 | 数据库 |
+| watch_follow_limit | 429 | 操作太频繁，稍后再试 | 数据库 nbq_rate |
+| watch_vote_limit | 429 | 操作太频繁，稍后再试 | 数据库 nbq_rate |
 | apply_daily_limit | 429 | 今天已经申请了 15 次，明天再来吧 | 数据库 nbq_rate |
 | apply_same_limit | 429 | 这局今天已经申请过 3 次了 | 数据库 nbq_rate |
 | message_too_fast | 429 | 发得有点快，稍等一下再发 | 数据库 nbq_rate |
@@ -837,3 +843,11 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
   - `POST /admin/api/watch/content/save {doc, base}` → `{draft, problems[], changes}`：整份存草稿，不完整也能存；含 NUL 字符 422。
   - `POST /admin/api/watch/content/publish {note 1–60, base, fix?[]}` → `{version}`；内容校验不过 422 `invalid` + `problems[]`。已发布比赛的场次 / 时间 / 球场 / 顺序 / 对阵改了，要么该场状态是 `moved` 且有 `was`，要么 `fix` 里带这场的 id（录错），否则同样 422。
   - `POST /admin/api/watch/content/rollback {version, base, note?}` → `{version}`；旧版过不了现在的校验同样 422。
+
+## 一月看球 · 关注 / 我要去 / 投票（#1006 #12，ADR 0028，`pg/watch_state`）
+- 都写「目标状态」不是切换，重试安全；开关 `off_ao` 开着 → 403 `watch_off`（服务端拦，前台开关只管藏界面）。事件固定 `ao27`。
+- `GET /api/watch/summary`（登录可选）→ `{event, going{场次:人数}, fans{球员:关注数}, votes{投票:{选项:票数}}, hot[], me}`；`me` 登录后才有：`{follows[], attends[], votes{投票:选项}}`；`hot` 在 #13 发帖读帖落地前恒为空。
+- `PUT /api/watch/follow {player, on}` → `{player, on, fans}`；球员键不在最新已发布配置 422 `watch_bad_key`。
+- `PUT /api/watch/attend {session, on}` → `{session, on, going}`；场次已结束（墨尔本：日场 18:00、夜场次日 02:00）422 `watch_session_past`。
+- `PUT /api/watch/vote {poll, choice}` → `{poll, choice}`；可改票；选项越界 422 `invalid`；配置里该投票有 `closes` 且已过 422 `watch_poll_closed`。
+- 限频：关注 / 我要去每分钟 30 次（`watch_follow_limit`），投票每分钟 10 次（`watch_vote_limit`）。
