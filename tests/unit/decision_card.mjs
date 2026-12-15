@@ -13,6 +13,7 @@ T('改单元测试 / 测试数据 → 仍自助合并', lv(['tests/unit/shard.mj
 T('改普通 tools → 自助（ADR 0012：不再要独立复核）', lv(['tools/handoff_check.sh']) === 'self');
 T('改公共层 0495 → 需独立复核（不再是红线）', lv(['src/shared/script/0495-接口调用.js']) === 'review');
 T('改接口 server/api → 需独立复核', lv(['server/api/handler.mjs']) === 'review');
+T('纯文档 / 技能 PR → 免独立复核（12-15 省额度：不开复核会话）', lv(['docs/design/x.md', 'docs/历史/y.md', '.claude/skills/nbq-dev-playbook/references/省额度规则.md', '.claude/skills/a/正文.md']) === 'self');
 T('改 .claude/skills → 自助（ADR 0012）', lv(['.claude/skills/x/SKILL.md']) === 'self');
 T('公共层 / 接口 / 迁移仍需独立复核', ['src/shared/script/0495-x.js', 'server/api/x.mjs', 'functions/api/x.js'].every(f => lv([f]) === 'review'));
 for (const f of ['server/migrations/20261201_x.sql', 'schema.sql', 'wrangler.jsonc', 'notify-worker/index.mjs', 'privacy.html', 'tools/pr_merge.sh', 'tools/gate.sh', '.githooks/pre-push', '.github/CODEOWNERS', '.github/workflows/deploy-notify.yml', 'CLAUDE.md', '业务规则.md', 'docs/adr/0011-x.md', 'tests/spec/doc_budget.json'])
