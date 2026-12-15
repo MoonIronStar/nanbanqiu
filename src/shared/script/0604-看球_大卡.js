@@ -16,7 +16,8 @@ aoParts.push(doc=>{const list=AO_SHOWN=aoCards(doc,Date.now(),null);if(!list.len
 function aoDotOn(i){document.querySelectorAll('#aoPage .ao-dots [data-i]').forEach(b=>{const on=+b.dataset.i===i;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)})}
 aoAfter.push(m=>{const s=m.querySelector('#aoCards');if(!s)return;
   s.addEventListener('scroll',()=>{const w=s.firstElementChild?s.firstElementChild.offsetWidth+10:1;aoDotOn(Math.round(s.scrollLeft/w))},{passive:true})});
-function aoClick(e){const b=e.target.closest('#aoPage [data-ao]');if(!b)return;const k=b.dataset.ao;
+function aoClick(e){const b=e.target.closest('#aoPage [data-ao],.ao-sheet [data-ao]');if(!b)return;   // 弹层在页面外面，也要接住
+  const k=b.dataset.ao;
   if(aoClicks[k])return aoClicks[k](b,e);
   if(k==='retry')return aoLoad();
   if(k==='dot'){const s=document.getElementById('aoCards'),c=s&&s.children[+b.dataset.i];if(c)s.scrollTo({left:c.offsetLeft-s.offsetLeft,behavior:'smooth'});return aoDotOn(+b.dataset.i)}
