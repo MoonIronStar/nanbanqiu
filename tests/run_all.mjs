@@ -305,6 +305,10 @@ add('admin', 'admin/xss', ['node', '-r', PRELOAD, path.join(HERE, 'admin/xss.js'
 add('admin', 'admin/roles', ['node', '-r', PRELOAD, path.join(HERE, 'admin/roles.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
 add('admin', 'admin/cities', ['node', '-r', PRELOAD, path.join(HERE, 'admin/cities.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
 add('admin', 'admin/sideline', ['node', '-r', PRELOAD, path.join(HERE, 'admin/sideline.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
+// ADR 0030 决定 4 两臂测试（#951 K6）：tests/spec/kb_two_arm.json 的 aria 表里每项再注册一份 <id>@aria，带 NBQ_KBARM=aria（tests/lib/preload.js：页面当成 iOS、开关强制开 → 默认 aria4）。K7 删旧时连同 spec 一起删。
+{ const A = JSON.parse(fs.readFileSync(path.join(HERE, 'spec', 'kb_two_arm.json'), 'utf8'));
+  for (const id of A.aria) { const t = T.find(x => x.id === id); if (!t) throw new Error(`kb_two_arm.json 的 aria 表里有 ${id}，但 run_all 没注册这个测试`);
+    add(t.suite, id + '@aria', t.cmd, { ...t, snapshot: false, env: { ...t.env, NBQ_KBARM: 'aria' } }) } }
 // 4b 夏令时：开始当天（10-04，23 小时）与结束当天（04-04，25 小时）
 for (const t of ['2026-10-04T21:30:00+11:00', '2027-04-04T09:00:00+10:00']) add('admin', 'admin/dst@' + t.slice(5, 10), ['node', '-r', PRELOAD, path.join(HERE, 'admin/dst.js')], { env: { NBQ_TS: t }, pass: [/\d+ passed, 0 failed/], timeout: 300 });
 if (!QUICK) for (const t of ['2026-10-04T21:30:00+11:00', '2027-04-04T09:00:00+10:00']) add('admin', 'admin/consist@' + t.slice(5, 16).replace(':', ''), ['node', '-r', PRELOAD, path.join(HERE, 'admin/consist.js')], { env: { NBQ_TS: t }, pass: [/ALL PASS/], timeout: 900 });
