@@ -1,7 +1,7 @@
 /* ===== 第八批：场边页 + 右上角消息 ===== */
 .scr.side{overflow:hidden;padding:0}.scr.side.top{z-index:60}
 #sbHost{position:absolute;inset:0}
-   /* aria 键盘开着：外壳不缩，场边整块停在键盘上沿（--kbest 由 0285 实测），回复框 / 写页底部和 js 模式一样在键盘上方（ADR 0030） */
+.device.kba.kb #sbHost{bottom:var(--kbest,360px)}   /* aria 键盘开着：外壳不缩，场边整块停在键盘上沿（--kbest 由 0285 实测），回复框 / 写页底部和 js 模式一样在键盘上方（ADR 0030） */
 .tbell{position:relative;width:38px;height:38px;margin-right:-8px;display:grid;place-items:center;color:var(--ink);flex:none}
 .tbell svg{width:23px;height:23px}
 .tbell .badge{top:2px;left:auto;right:0}
