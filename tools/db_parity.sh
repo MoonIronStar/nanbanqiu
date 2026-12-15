@@ -37,8 +37,8 @@ if [[ "${1:-}" == "--diff" ]]; then
   for pair in "测试库:$NBQ_DB_URL" "正式库:$NBQ_DB_URL_B"; do
     nm="${pair%%:*}"; u="${pair#*:}"
     who=$(printf '%s' "$u" | sed -E 's#^[a-z]+://([^:@/]*)[:@].*@([^:/?]*).*#用户名=\1 主机=\2#')
-    if ! err=$(psql "$u" -X -q -At -c 'select 1' 2>&1 >/dev/null); then echo "❌ $nm 连不上（$who）"; echo "$err" | head -3; echo "提示：Session pooler 的用户名必须是 postgres.<项目ref>；密码错也会报 password authentication failed"; exit 2; fi
-    echo "✓ $nm 连接正常（$who）"
+    if ! err=$(psql "$u" -X -q -At -c 'select 1' 2>&1 >/dev/null); then echo "❌ $nm 连不上（${who}）"; echo "$err" | head -3; echo "提示：Session pooler 的用户名必须是 postgres.<项目ref>；密码错也会报 password authentication failed"; exit 2; fi
+    echo "✓ $nm 连接正常（${who}）"
   done
   snap "$NBQ_DB_URL" >/tmp/nbq_parity_A.txt; snap "$NBQ_DB_URL_B" >/tmp/nbq_parity_B.txt
   # 只记在一边的版本单列在最前面（#1274）：多半是没合并的分支先跑了测试库。仍然判红——合并闸门靠这个差别拦「正式库还没跑」

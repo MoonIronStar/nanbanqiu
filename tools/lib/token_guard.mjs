@@ -169,7 +169,7 @@ export function gateHitsOf(jsonl) {
 export const blockCounts = jsonl => Object.entries(gateHitsOf(jsonl).blocks).map(([g, n]) => `${g}:${n}`).join(',') || '-';   // 台账末尾 blocks=（#410）
 export function ledgerLine(jsonl, login, now = new Date()) {   // 格式固定，周任务按它解析；只含数字和登录名
   const r = analyze(jsonl), n = gateHitsOf(jsonl).hits, hits = HIT_KINDS.map(k => `${k}:${n[k] || 0}`).join(',');
-  return `NBQ-LEDGER v1 | ${String(login).replace(/[^\w-]/g, '')} | ${now.toISOString().slice(0, 10)} | human=${r.human} notif=${r.notif} | readPerHuman=${r.readPerHuman} | notifShare=${r.read ? Math.round(r.notifRead * 100 / r.read) : 0} | ctxMax=${Math.round(r.ctxMax / 1000)}K | asks=${r.asks} | hits=${hits} | blocks=${blockCounts(jsonl)}`;
+  return `NBQ-LEDGER v1 | ${String(login).replace(/[^\w-]/g, '')} | ${now.toISOString().slice(0, 10)} | human=${r.human} notif=${r.notif} | readPerHuman=${r.readPerHuman} | notifShare=${r.read ? Math.round(r.notifRead * 100 / r.read) : 0} | ctxMax=${Math.round(r.ctxMax / 1000)}K | ctx0=${Math.round(r.ctx0 / 1000)}K | callsPerHuman=${r.callsPerHuman} | asks=${r.asks} | hits=${hits} | blocks=${blockCounts(jsonl)}`;
 }
 export function postLedger(input, { dir = os.tmpdir(), run = spawnSync, now = Date.now() } = {}) {
   try {

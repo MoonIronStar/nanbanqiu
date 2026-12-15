@@ -9,7 +9,7 @@ N="${1:?用法：bash tools/pr_say.sh <号> <标签> <提交号7位|-> \"<正文
 case "$TAG" in 独立复核*) ;; *) NEW=$(printf '%s' "$BODY" | perl -Mutf8 -CSDA -pe 's/独立复核(?=：通过 *[0-9a-f]{7,40})/复核结论/g; s/独立复核(?=（[0-9a-f]{7,40}[^）]*）[:：])/复核结论/g'); if [ "$NEW" != "$BODY" ]; then BODY="$NEW"; echo "⚠️ [nbq:warn:pr_say_review] 正文里的「独立复核：通过 / 独立复核（提交号）：…」已自动改写成「复核结论…」再发送（否则会被看板当成真复核）。要发正式复核结论：标签写成「独立复核：通过」（会生成首行【独立复核：通过 提交号】，口径见 tools/review_state.mjs）" >&2; fi;; esac
 case "$TAG" in 交接*) printf '%s' "$BODY" | grep -q "预览" || echo "ℹ️ 交接留言建议贴「node tools/preview_url.mjs --contents」的输出（预览含 / 不含哪些未合并分支，#454）" >&2;; esac
 H=$(printf '%s' "$BODY" | sha1sum | cut -c1-6); KEY="nbq-say:$TAG:$SHA:$H"
-if gh api --paginate "repos/$R/issues/$N/comments?per_page=100" --jq '.[].body' | grep -qF "<!-- $KEY -->"; then echo "已经说过（$KEY），不重复发"; exit 0; fi
+if gh api --paginate "repos/$R/issues/$N/comments?per_page=100" --jq '.[].body' | grep -qF "<!-- $KEY -->"; then echo "已经说过（${KEY}），不重复发"; exit 0; fi
 HEAD1="【$TAG$([ "$SHA" = - ] || echo " $SHA")】"
 gh api -X POST "repos/$R/issues/$N/comments" -f body="<!-- $KEY -->
 $HEAD1 $BODY" --jq .html_url

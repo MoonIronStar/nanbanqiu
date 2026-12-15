@@ -11,6 +11,19 @@ on:
     - cron: '17 1,13 * * *'   # 每日备份：UTC 01:17 / 13:17 = 墨尔本 12:17 / 00:17（夏令时），见 backup job
     - cron: '47 7,19 * * *'   # 备份冗余（11-24）：11-22 起 17 1,13 那条一次都没触发过（只有手动备份），GitHub 定时是尽力而为；再加 UTC 07:47 / 19:47 = 墨尔本 18:47 / 06:47
   workflow_dispatch:
+    inputs:
+      sha:   # #1398 ③ 演练：传一个不存在的提交号 → 冒烟按「推送」等版本 → 等不到 → stale-alert 留言
+        description: '按推送方式核对线上版本 = 这个提交号（留空 = 不等版本）'
+        required: false
+        default: ''
+      query:   # 12-15（owner_todo prompt-n1-sql，HAN 同意结果公开）：填了就只跑下面的 query 作业，冒烟 / 备份 / 探针都不跑
+        description: '只读取数：docs/查询/ 下的 .sql 文件名（如 N1_已装误判取数.sql）；留空 = 平常的冒烟'
+        required: false
+        default: ''
+      issue:
+        description: '取数结果贴到哪个 Issue / PR（填号码；留空 = 只写运行页 Summary 和日志）'
+        required: false
+        default: ''
 concurrency:
   group: smoke-${{ github.event_name }}-${{ github.event.schedule }}-${{ github.ref }}
   cancel-in-progress: true
@@ -18,12 +31,14 @@ permissions:
   contents: read
 jobs:
   smoke:
-    if: github.event.schedule != '17 1,13 * * *' && github.event.schedule != '47 7,19 * * *'
+    if: github.event.schedule != '17 1,13 * * *' && github.event.schedule != '47 7,19 * * *' && (github.event_name != 'workflow_dispatch' || inputs.query == '')
     # 发布标记（#514 T3）：要往仓库写标签，只给这个 job 写权限
     permissions:
       contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      live: ${{ steps.smoke.outputs.live }}   # #1398 ③：线上 /version.json 的 sha，给 stale-alert 用
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -32,9 +47,12 @@ jobs:
       - run: |
           npm i -g playwright@1.63.0
           npx -y playwright@1.63.0 install --with-deps chromium
-      - name: 冒烟（推送时等线上换成本次提交；定时 / 手动不等版本）
+      - name: 冒烟（推送时等线上换成本次提交；定时 / 手动不等版本，手动填了 sha 就等那个）
+        id: smoke
+        env:
+          IN_SHA: ${{ inputs.sha }}
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then node tools/smoke_prod.mjs --sha=${{ github.sha }}; else node tools/smoke_prod.mjs --no-wait; fi
+          if [ "${{ github.event_name }}" = "push" ]; then node tools/smoke_prod.mjs --sha=${{ github.sha }}; elif [ -n "$IN_SHA" ]; then node tools/smoke_prod.mjs --sha="$IN_SHA"; else node tools/smoke_prod.mjs --no-wait; fi
       # #25：测试环境只查接口（推送公钥 + 发送程序心跳）；定时 / 手动才跑，不拖慢推送后的主冒烟
       - name: 测试环境接口冒烟（push/key + 心跳）
         if: github.event_name != 'push'
@@ -51,7 +69,7 @@ jobs:
     # 每日加密备份（#527 后续，11-22，所有者同意）：正式库 pg_dump → AES-256-GCM 加密 → 传到 Cloudflare R2 桶 nbq-backups（不存 GitHub 产物：仓库是公开的）。
     #   失败 = 这个 job 变红，GitHub 邮件 / 手机通知。恢复步骤见 出事处理手册.md §6。手动运行（workflow_dispatch）也会备份一次。
     #   需要 GitHub Environment「backup」里的 5 个 Secret：NBQ_DB_URL_PROD（Session pooler、只读够用）· NBQ_BACKUP_KEY（32 字节 base64，副本放密码管理器）· R2_ACCOUNT_ID · R2_ACCESS_KEY_ID · R2_SECRET_ACCESS_KEY（后两项只授权 nbq-backups 一个桶的读写）
-    if: github.event.schedule == '17 1,13 * * *' || github.event.schedule == '47 7,19 * * *' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '17 1,13 * * *' || github.event.schedule == '47 7,19 * * *' || (github.event_name == 'workflow_dispatch' && inputs.query == '')
     environment: backup
     permissions:
       contents: read
@@ -89,7 +107,7 @@ jobs:
   owner-state:
     # 状态探针（ADR 0019，11-24）：只回答「所有者该配的东西在不在」，输出布尔，不输出任何值；tools/lib/owner_todo.mjs 读这一行（NBQ_PROBE）自动核对待办。
     #   加探针 = 在下面 env 里加一个 Secret 映射 + 在脚本里加一个键；桶只做 head-bucket（凭据本身就只授权该桶）。
-    if: github.event.schedule == '0 */12 * * *' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '0 */12 * * *' || (github.event_name == 'workflow_dispatch' && inputs.query == '')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -108,3 +126,74 @@ jobs:
           b() { [ -n "${!1}" ] && echo true || echo false; }
           bucket=null; if [ -n "$R2_ENDPOINT" ] && [ -n "$R2_BUCKET" ]; then aws s3api head-bucket --bucket "$R2_BUCKET" --endpoint-url "$R2_ENDPOINT" >/dev/null 2>&1 && bucket=true || bucket=false; fi
           echo "NBQ_PROBE {\"secret.R2_ENDPOINT\":$(b R2_ENDPOINT),\"secret.R2_BUCKET\":$(b R2_BUCKET),\"secret.R2_ACCESS_KEY_ID\":$(b AWS_ACCESS_KEY_ID),\"secret.R2_SECRET_ACCESS_KEY\":$(b AWS_SECRET_ACCESS_KEY),\"secret.RESEND_KEY\":$(b RESEND_KEY),\"secret.DIGEST_TO\":$(b DIGEST_TO),\"r2.digests_bucket\":$bucket}"
+  query:
+    # 只读取数（12-15，owner_todo prompt-n1-sql）：以前「在正式库 SQL 编辑器跑 docs/查询/*.sql、截图贴 Issue」只能所有者做，等了好几天。
+    #   手动运行填 query（docs/查询/ 下的文件名）→ 只在 main 上跑 main 上那份文件 → 会话里先设 default_transaction_read_only=on 并核对（写语句直接报错）
+    #   → 结果写 Summary；填了 issue 就贴过去。仓库是公开的，结果也公开：只放计数 / 分组类查询，不取手机号等个人信息。
+    if: github.event_name == 'workflow_dispatch' && inputs.query != '' && github.ref == 'refs/heads/main'
+    environment: backup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write   # issue 也可以填 PR 号（取数 SQL 常在 PR 里提，如 #1312；12-15 第二次运行贴 PR 被 403）
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: 'docs/查询', sparse-checkout-cone-mode: false, persist-credentials: false }
+      - name: 跑只读查询
+        env:
+          PGURL: ${{ secrets.NBQ_DB_URL_PROD }}
+          Q: ${{ inputs.query }}
+          ISSUE: ${{ inputs.issue }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          [ -n "$PGURL" ] || { echo "::error::backup 环境里缺 NBQ_DB_URL_PROD"; exit 1; }
+          case "$Q" in */*|*..*|-*) echo "::error::query 只填 docs/查询/ 下的文件名"; exit 1;; esac
+          f="docs/查询/$Q"; case "$f" in *.sql) ;; *) echo "::error::只跑 .sql"; exit 1;; esac
+          [ -f "$f" ] && [ ! -L "$f" ] || { echo "::error::main 上没有 $f"; exit 1; }
+          case "$ISSUE" in ''|[0-9]*) ;; *) echo "::error::issue 只填号码"; exit 1;; esac
+          # 只读放在同一个会话里设（Session pooler 不认连接参数 PGOPTIONS，12-15 第一次运行就是这样停下的）；守卫句不在只读模式就除以 0 报错停下
+          psql "$PGURL" -X -q -v ON_ERROR_STOP=1 -P pager=off -P footer=on \
+            -c 'set default_transaction_read_only = on' -c 'set statement_timeout = 60000' \
+            -c "select 1 / (current_setting('transaction_read_only') = 'on')::int as read_only_guard" \
+            -e -f "$f" > /tmp/out.txt 2>&1 || { tail -5 /tmp/out.txt; echo "::error::查询出错（或没进只读模式）"; exit 1; }
+          fence=$(printf '\140\140\140')   # 三个反引号；直接写在单引号里 shellcheck 报 SC2016
+          body=$(printf '<!-- nbq-query:%s:%s -->\n**正式库只读取数**：%s（%s）\n\n%s\n%s\n%s\n\n- 运行：https://github.com/%s/actions/runs/%s\n\n（自动消息：smoke.yml query）' "$Q" "$RUN_ID" "$Q" "$(date -u +%FT%RZ)" "$fence" "$(head -c 60000 /tmp/out.txt)" "$fence" "$REPO" "$RUN_ID")
+          printf '%s\n' "$body" >> "$GITHUB_STEP_SUMMARY"; cat /tmp/out.txt   # 日志里也留一份：贴 Issue 失败时结果不丢
+          [ -z "$ISSUE" ] || gh api "repos/$REPO/issues/$ISSUE/comments" -f body="$body" --silent
+          echo "完成：$(wc -l < /tmp/out.txt) 行"
+  stale-alert:
+    # #1398 ③（#1395 复盘第 3 层）：推送后线上版本没换成本次提交 = 部署没上线，以前只有这次 smoke 变红、没人收到。
+    #   照 tests.yml red-alert 的做法：往固定标题的 Issue 留言（没有就新开）并 @ 所有者；上一条留言里的线上版本和这次相同 = 连续两次卡在同一版 → 标「事故」。
+    #   不检出、不跑任何代码，只带 issues: write。演练：手动运行填一个不存在的 sha。
+    needs: smoke
+    if: ${{ always() && needs.smoke.result == 'failure' && (github.event_name == 'push' || inputs.sha != '') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: 开或续「线上版本没跟上 main」Issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          WANT_SHA: ${{ inputs.sha || github.sha }}
+          LIVE: ${{ needs.smoke.outputs.live }}
+          OWNER: SMG562
+        run: |
+          set -euo pipefail
+          want=${WANT_SHA:0:7}; live=${LIVE:-（读不到）}
+          case "$live" in "$want"*) echo "线上已是 $want，红在别的检查项，不报版本"; exit 0;; esac
+          title="线上版本没跟上 main"
+          num=$(gh api "repos/$REPO/issues?state=open&per_page=100" --jq "[.[]|select(.pull_request==null and .title==\"$title\")][0].number // empty")
+          prev=""; [ -z "$num" ] || prev=$( { gh api "repos/$REPO/issues/$num" --jq .body; gh api "repos/$REPO/issues/$num/comments?per_page=100" --jq '.[].body'; } | grep -o '<!-- nbq-stale:[^ ]*' | tail -1 | cut -d: -f2 || true)   # 正文 + 留言里最后一个标记 = 上一次报的线上版本
+          tag="⚠️ 线上没更新"; [ "$prev" = "${live:0:7}" ] && tag="🚨 事故：连续两次卡在同一个线上版本"
+          body=$(printf '<!-- nbq-stale:%s -->\n%s：main 推送 %s 后约 8 分钟，线上 /version.json 仍是 %s。@%s\n\n- 运行：https://github.com/%s/actions/runs/%s\n- 先看 main 上这个提交的「Cloudflare Pages」检查是不是 Deploy failed（#1395 就是打包后启动即崩）；修好前别再合别的 PR（停线）。\n- 修好、线上 = main 后关掉本 Issue；下次再卡会新开。\n\n（自动消息：smoke.yml stale-alert）' "${live:0:7}" "$tag" "$want" "$live" "$OWNER" "$REPO" "$RUN_ID")
+          if [ -n "$num" ]; then gh api "repos/$REPO/issues/$num/comments" -f body="$body" --silent; else gh api "repos/$REPO/issues" -f title="$title" -f body="$body" --silent; fi
+          echo "已报：$tag（线上 $live，期望 $want）"

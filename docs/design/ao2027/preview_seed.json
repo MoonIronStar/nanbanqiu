@@ -1,0 +1,222 @@
+{
+ "event": {
+  "id": "ao27",
+  "tz": "Australia/Melbourne",
+  "start": "2027-01-11",
+  "mainStart": "2027-01-17",
+  "end": "2027-01-31"
+ },
+ "players": [
+  {
+   "key": "sinner",
+   "name": "辛纳",
+   "short": "辛纳",
+   "latin": "Sinner",
+   "color": "#e85d2a",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "alcaraz",
+   "name": "阿尔卡拉斯",
+   "short": "阿尔卡",
+   "latin": "Alcaraz",
+   "color": "#2a7de8",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "djokovic",
+   "name": "德约科维奇",
+   "short": "德约科",
+   "latin": "Djokovic",
+   "color": "#2a9d5c",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "sabalenka",
+   "name": "萨巴伦卡",
+   "short": "萨巴伦",
+   "latin": "Sabalenka",
+   "color": "#c0392b",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "swiatek",
+   "name": "斯瓦泰克",
+   "short": "斯瓦泰",
+   "latin": "Swiatek",
+   "color": "#8e44ad",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "zheng",
+   "name": "郑钦文",
+   "short": "郑钦文",
+   "latin": "Zheng",
+   "color": "#d4a017",
+   "cn": true,
+   "group": "cn"
+  }
+ ],
+ "sessions": [],
+ "matches": [],
+ "polls": [],
+ "places": [],
+ "guide": [],
+ "slots": [
+  {
+   "player": "sinner",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "alcaraz",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "djokovic",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "sabalenka",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "swiatek",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "zheng",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  }
+ ],
+ "cards": [
+  {
+   "id": "c1",
+   "order": 1,
+   "tone": 1,
+   "eyebrow": "倒计时",
+   "title": "澳网正赛开打",
+   "big": {
+    "kind": "countdown",
+    "value": "2027-01-17"
+   },
+   "unit": "",
+   "body": {
+    "kind": "line",
+    "text": "墨尔本公园 · 官方赛程出来后这里会更新"
+   },
+   "buttons": [
+    {
+     "label": "官网",
+     "to": {
+      "kind": "url",
+      "value": "https://ausopen.com/whats-on"
+     }
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "order": 2,
+   "tone": 2,
+   "eyebrow": "01-10",
+   "title": "AO Kids Tennis Day 儿",
+   "big": {
+    "kind": "text",
+    "value": "01-10"
+   },
+   "unit": "",
+   "body": {
+    "kind": "line",
+    "text": "Melbourne Park"
+   },
+   "buttons": [
+    {
+     "label": "看这天",
+     "to": {
+      "kind": "day",
+      "value": "2027-01-10"
+     }
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "order": 3,
+   "tone": 3,
+   "eyebrow": "01-11",
+   "title": "资格赛开打 + 球员公开训练（Rod L",
+   "big": {
+    "kind": "text",
+    "value": "01-11"
+   },
+   "unit": "",
+   "body": {
+    "kind": "line",
+    "text": "Melbourne Park"
+   },
+   "buttons": [
+    {
+     "label": "看这天",
+     "to": {
+      "kind": "day",
+      "value": "2027-01-11"
+     }
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "order": 4,
+   "tone": 4,
+   "eyebrow": "01-12",
+   "title": "慈善赛：阿尔卡拉斯 vs 鲁德（Char",
+   "big": {
+    "kind": "text",
+    "value": "01-12"
+   },
+   "unit": "",
+   "body": {
+    "kind": "line",
+    "text": "Rod Laver Arena"
+   },
+   "buttons": [
+    {
+     "label": "看这天",
+     "to": {
+      "kind": "day",
+      "value": "2027-01-12"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -9802,6 +9802,10 @@ begin
 end $$;
 insert into schema_migrations(version) values ('20261211_growth_open_v3') on conflict do nothing;
 
+-- ================= 事件字典补三条 props 说明（迁移 20261215_a2hs_props_backfill，#1274）=================
+-- 新库：上面 event_definitions 的初始数据已是这三条的新值，这里只记版本。
+insert into schema_migrations(version) values ('20261215_a2hs_props_backfill') on conflict do nothing;
+
 -- ================= 新增球场 Keysborough Tennis Club（迁移 20261213_venue_keysborough）=================
 -- 只加数据：新库的球场和区来自 server/seed/venues_seed.sql（已含 v297），这里只记迁移版本
 insert into schema_migrations(version) values ('20261213_venue_keysborough') on conflict do nothing;

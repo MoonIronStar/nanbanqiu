@@ -1,0 +1,1 @@
+{ "name": "nbq-boot-check", "private": true, "description": "#1398 ①：worker_boot.mjs 用的固定版本 wrangler；站点运行依赖另从根目录 package.json 合并进来", "dependencies": { "wrangler": "4.173.1" } }
