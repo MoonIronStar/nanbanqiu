@@ -6,7 +6,7 @@
 //     · 每条路由在 ROUTES 里声明所需权限（admin_perms 的动作）：接口层先查，数据库函数再查一次（数据页接入时沿用）
 //     · 只在登记过的域名上提供（ADMIN_HOSTS）：预览站根域名和正式站是同一个生产部署，但只有正式站前面有 Cloudflare Access → 没登记的域名一律 404；没配 = 全部 404
 //     · 登录失败按 IP 限流（含不存在的邮箱）；所有响应 no-store；错误体只有错误码，不带数据库原文；日志只记错误码，不记请求内容
-import { checkContent } from '../watch/content.mjs';
+import { checkContent, diffContent, releaseProblems, hasNul } from '../watch/content.mjs';
 import { acquire, adminLogin, adminLogout, adminRequest, adminAttemptCheck, adminAttemptNote, COOKIE } from './auth.mjs';
 
 export const ADMIN_BASE = '/admin/api';
@@ -84,6 +84,9 @@ const baseOk = v => Number.isInteger(v) && v >= 0 && v < 2 ** 31;               
 const watchDraft = async db => (await db.query(`select admin_watch_content_draft('ao27') as d`)).rows[0].d;
 // M2 起要把已被帖子 / 关注引用的球员键、场次键传给 checkContent（现在还没有用户数据）
 const watchCheck = doc => { const problems = checkContent(doc); if (problems.length) throw Object.assign(bad(), { problems }) };
+// 线上最新一版的内容（从没发布过 = null），发布前拿它和草稿比
+const watchLive = async db => (await db.query(`select doc from watch_content where event_id = 'ao27' order by version desc limit 1`)).rows[0]?.doc ?? null;
+const watchChanges = async (db, doc) => doc ? diffContent(await watchLive(db), doc) : { lines: [], need: [] };
 const noOk = v => Number.isInteger(v) && v > 0 && v < 1e9;                                   // 会员编号
 const codeOk = v => typeof v === 'string' && /^[A-Za-z0-9]{3,20}$/.test(v);
 const reasonOk = v => typeof v === 'string' && v.length <= 200;                               // 理由：长度上限在这里，「至少 4 个字」由数据库按权限判断（不需要理由的动作可以空）
@@ -453,25 +456,25 @@ export const ROUTES = {
   // ---------- 一月看球内容（#1006，ADR 0028）：赛程、球员、大卡是一份 JSON。草稿可以先存不完整的；发布和退回前必须过内容校验 ----------
   'GET /admin/api/watch/content': { name: 'watch_content', perm: 'watch.publish', run: (req, d, b, route) => authed(req, d, route, async db => {
     const draft = await watchDraft(db);
-    return { draft, problems: draft.doc ? checkContent(draft.doc) : [], versions: (await db.query(`select * from admin_watch_content_versions('ao27')`)).rows };
+    return { draft, problems: draft.doc ? checkContent(draft.doc) : [], changes: draft.has_draft ? await watchChanges(db, draft.doc) : null, versions: (await db.query(`select * from admin_watch_content_versions('ao27')`)).rows };
   }) },
   'POST /admin/api/watch/content/save': { name: 'watch_content_save', perm: 'watch.publish', body: true, maxBody: 400_000, run: (req, d, b, route) => {
-    if (!b.doc || typeof b.doc !== 'object' || Array.isArray(b.doc) || !baseOk(b.base)) return fail(bad(), 'watch_content_save');
+    if (!b.doc || typeof b.doc !== 'object' || Array.isArray(b.doc) || !baseOk(b.base) || hasNul(b.doc)) return fail(bad(), 'watch_content_save');
     return authed(req, d, route, async db => {
       const draft = (await db.query(`select admin_watch_content_save('ao27', $1::jsonb, $2) as d`, [JSON.stringify(b.doc), b.base])).rows[0].d;
-      return { draft, problems: checkContent(draft.doc) };
+      return { draft, problems: checkContent(draft.doc), changes: draft.has_draft ? await watchChanges(db, draft.doc) : null };
     }, b);
   } },
   'POST /admin/api/watch/content/publish': { name: 'watch_content_publish', perm: 'watch.publish', body: true, run: (req, d, b, route) => {
-    if (!baseOk(b.base) || !strIn(b.note, 60)) return fail(bad(), 'watch_content_publish');
+    if (!baseOk(b.base) || !strIn(b.note, 60) || hasNul(b.note) || (b.fix != null && (!Array.isArray(b.fix) || b.fix.length > 300 || !b.fix.every(x => typeof x === 'string')))) return fail(bad(), 'watch_content_publish');
     return authed(req, d, route, async db => {
       const { doc, has_draft } = await watchDraft(db);
-      if (has_draft) watchCheck(doc);
+      if (has_draft) { watchCheck(doc); const p = releaseProblems(await watchLive(db), doc, b.fix || []); if (p.length) throw Object.assign(bad(), { problems: p }) }
       return { version: (await db.query(`select admin_watch_content_publish('ao27', $1::jsonb, $2, $3) as v`, [JSON.stringify(doc), b.note, b.base])).rows[0].v };
     }, b);
   } },
   'POST /admin/api/watch/content/rollback': { name: 'watch_content_rollback', perm: 'watch.publish', body: true, run: (req, d, b, route) => {
-    if (!baseOk(b.base) || !noOk(b.version) || (b.note != null && typeof b.note !== 'string')) return fail(bad(), 'watch_content_rollback');
+    if (!baseOk(b.base) || !noOk(b.version) || (b.note != null && (typeof b.note !== 'string' || hasNul(b.note)))) return fail(bad(), 'watch_content_rollback');
     return authed(req, d, route, async db => {
       const old = (await db.query(`select doc from watch_content where event_id = 'ao27' and version = $1`, [b.version])).rows[0];
       if (old) watchCheck(old.doc);
