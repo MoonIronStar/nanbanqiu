@@ -32,7 +32,7 @@ const stmts = t => { const out = []; let dep = 0, s = 0;
     if (dep === 0 && (c === ';' || c === '}' && !/^(catch|finally|else|[).,;:?&|+])/.test(t.slice(j + 1)))) { const x = t.slice(s, j + (c === '}' ? 1 : 0)).trim(); if (x) out.push(x); s = j + 1 } }
   const x = t.slice(s).trim(); if (x) out.push(x);
   return out };
-const MODE = [/^let KBM=/, /^const (km|kv|AL|DEF)=/, /^const NBQ_KBARIA_ON=nbqFF\(/, /^try\{.*\bKBM=.*\}catch\(/, /^window\.NBQ_KBMODE=KBM$/, /^window\.NBQ_KBDEF=DEF$/];
+const MODE = [/^let KBM=/, /^const (km|kv|AL|DEF|KBIOS)=/, /^const NBQ_KBARIA_ON=nbqFF\(/, /^try\{.*\bKBM=.*\}catch\(/, /^window\.NBQ_KBMODE=KBM$/, /^window\.NBQ_KBDEF=DEF$/, /^window\.NBQ_KBIOS=KBIOS$/];
 const HEAD = '(function(){', ANCHOR = "if(KBM!=='js'){";
 // → { hash, kept, mode } 或抛错（J2）
 export function extract(src) {
@@ -46,9 +46,9 @@ export function extract(src) {
   body = body.slice(0, at) + body.slice(bEnd + 1);
   const all = stmts(body), mode = all.filter(s => MODE.some(re => re.test(s))), kept = all.filter(s => !mode.includes(s));
   return { hash: crypto.createHash('sha256').update(kept.join('\n')).digest('hex').slice(0, 16), kept, mode } }
-// 把模式语句放进沙盒真跑：env = NBQ_ENV，search = location.search，store = localStorage 初值 → { KBM, DEF } 或 { err }
-export function runModes(mode, env, search = '', store = {}) {
-  const ls = { ...store }, box = { NBQ_ENV: env, location: { search }, window: {}, Date, nbqFF: (k, v) => v,
+// 把模式语句放进沙盒真跑：env = NBQ_ENV，search = location.search，store = localStorage 初值，ios = 平台是不是 iOS WebKit（CSS 认 -webkit-touch-callout）→ { KBM, DEF } 或 { err }
+export function runModes(mode, env, search = '', store = {}, ios = true) {
+  const ls = { ...store }, box = { NBQ_ENV: env, location: { search }, window: {}, Date, nbqFF: (k, v) => v, CSS: { supports: p => ios && p === '-webkit-touch-callout' },
     localStorage: { getItem: k => k in ls ? ls[k] : null, setItem: (k, v) => { ls[k] = String(v) }, removeItem: k => { delete ls[k] } } };
   try { vm.runInNewContext(mode.join(';\n') + ';\n__out={KBM,DEF:typeof DEF==="undefined"?null:DEF}', box); return { ...box.__out, ls } } catch (e) { return { err: e.message } } }
 // J3 → 问题列表
@@ -60,14 +60,15 @@ export function defaults(mode) {
   let f; try { f = new Function(`${km};${kv ? kv + ';return kv' : 'return km'}`)() } catch (e) { return out.concat('J3 km / kv 跑不起来：' + e.message) }
   for (const v of [null, undefined, '', 'js', 'JS', 'xyz', 'native1']) { let r; try { r = f(v) } catch (e) { r = '抛错 ' + e.message }
     if (r !== 'js') out.push(`J3 kbmode=${JSON.stringify(v)} 应当回到 'js'，现在是 ${JSON.stringify(r)}`) }
-  for (const [env, search, want] of [['prod', '', 'js'], ['none', '', 'js'], ['prod', '?kbmode=js', 'js'], ['prod', '?dbg&kbmode=xyz', 'js'], ['prod', '?kbmode=default', 'js'], ['staging', '', 'aria'], ['preview', '', 'aria']]) {
-    const r = runModes(mode, env, search);
-    if (r.err || r.KBM !== want) out.push(`J3 ${env} 网址「${search}」存储为空：应当是 ${want}，现在 ${r.err ? '抛错 ' + r.err : r.KBM}`) }
+  for (const [env, search, want, ios] of [['prod', '', 'js'], ['none', '', 'js'], ['prod', '?kbmode=js', 'js'], ['prod', '?dbg&kbmode=xyz', 'js'], ['prod', '?kbmode=default', 'js'], ['staging', '', 'aria'], ['preview', '', 'aria'],
+    ['staging', '', 'js', false], ['preview', '', 'js', false], ['prod', '', 'js', false], ['staging', '?kbmode=aria', 'aria', false]]) {   // 后四条：非 iOS（安卓 / 电脑）默认仍 js，ADR 0030 R6；手动 ?kbmode=aria 仍能试
+    const r = runModes(mode, env, search, {}, ios !== false);
+    if (r.err || r.KBM !== want) out.push(`J3 ${env}${ios === false ? '（非 iOS）' : ''} 网址「${search}」存储为空：应当是 ${want}，现在 ${r.err ? '抛错 ' + r.err : r.KBM}`) }
   return out }
 const verdict = src => { try { const x = extract(src); return { hash: x.hash, problems: defaults(x.mode) } } catch (e) { return { hash: null, problems: [e.message] } } };
 
 // ---- 自测：合成样本 ----
-const S = "(function(){\n const NBQ_KBARIA_ON=nbqFF('NBQ_KBARIA_ON',NBQ_ENV==='staging'||NBQ_ENV==='preview');const DEF=NBQ_KBARIA_ON?'aria':'js';let KBM=DEF;const km=m=>m==='a'?m:'js';\n try{KBM=location.search?km(location.search.slice(8)):DEF}catch(_){KBM='js'}\n window.NBQ_KBMODE=KBM;\n if(KBM!=='js'){ x('}'); /* } */ return}\n go( 1 ); // 尾注释\n})();";
+const S = "(function(){\n const NBQ_KBARIA_ON=nbqFF('NBQ_KBARIA_ON',NBQ_ENV==='staging'||NBQ_ENV==='preview');const KBIOS=CSS.supports('-webkit-touch-callout','none');const DEF=NBQ_KBARIA_ON&&KBIOS?'aria':'js';let KBM=DEF;const km=m=>m==='aria'?m:'js';\n try{KBM=location.search?km(location.search.slice(8)):DEF}catch(_){KBM='js'}\n window.NBQ_KBMODE=KBM;\n if(KBM!=='js'){ x('}'); /* } */ return}\n go( 1 ); // 尾注释\n})();";
 const syn = verdict(S);
 T('自测 合成样本能解析', syn.hash && syn.problems.length === 0, syn);
 T('自测 只剩 js 语句', (() => { try { return extract(S).kept.join('|') === 'go(1)' } catch { return false } })(), (() => { try { return extract(S).kept } catch (e) { return e.message } })());
@@ -97,7 +98,8 @@ mut('红：改了公共的 typing()', "/^(INPUT|TEXTAREA|SELECT)$/", "/^(INPUT|T
 mut('红：实验分支锚点被改写', "if(KBM!=='js'){", "if(KBM!=='js'&&1){", false, false);
 mut('红：km 默认值不再是 js', "?m:'js';const kv", "?m:'lift';const kv", true, false);
 mut('红：正式站开关默认变开（S4 要连这里一起改）', "(NBQ_ENV==='staging'||NBQ_ENV==='preview')", "true", true, false);
-mut('红：开关开 / 关给的默认对调', "const DEF=NBQ_KBARIA_ON?'aria':'js'", "const DEF=NBQ_KBARIA_ON?'js':'aria'", true, false);
+mut('红：开关开 / 关给的默认对调', "const DEF=NBQ_KBARIA_ON&&KBIOS?'aria':'js'", "const DEF=NBQ_KBARIA_ON&&KBIOS?'js':'aria'", true, false);
+mut('红：去掉 iOS 限制（安卓没真机验过，ADR 0030 R6）', "const DEF=NBQ_KBARIA_ON&&KBIOS?'aria':'js'", "const DEF=NBQ_KBARIA_ON?'aria':'js'", true, false);
 mut('红：不带参数时不再回到开关默认', "KBM=sv?kv(sv):DEF", "KBM=kv(sv||'aria')", true, false);
 
 // ---- 真源码 ----（NBQ_KB_DUMP=1 打印参与哈希的语句与被剔出的模式语句，改 BASELINE 前先看一眼）

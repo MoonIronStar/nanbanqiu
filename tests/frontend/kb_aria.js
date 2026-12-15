@@ -25,13 +25,17 @@ const snap = () => { const s = document.getElementById('sheet').getBoundingClien
   m = await mk('?kbmode=aria'); T('不带 ?dbg 的 ?kbmode=aria：本次生效但不写存储', m.m === 'aria' && m.ls === null, m);
   // ---- 默认来源（ADR 0030 决定 2、3）：开关 NBQ_KBARIA_ON 给默认；网址 > 记住的模式 > 开关默认；默认 aria 时退出（js）也要记住、换回按钮只在非默认时出现 ----
   //   测试机域名不是预览站，开关本地默认关；这里用本机强制键 nbq_ff_kbaria=1 打开它（预览站 / 正式站各自的默认值由 unit/kb_js_hash J3 在沙盒里真跑验证）。
-  { const seeded = async seed => { const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await c.addInitScript(x => { for (const [k, v] of Object.entries(x)) localStorage.setItem(k, v) }, seed); return c };
+  //   Chromium 不是 iOS WebKit（CSS 不认 -webkit-touch-callout）→ 默认只给 iOS（ADR 0030 R6）；iOS 臂用 ios:true 把 CSS.supports 对这个属性改成认。
+  { const seeded = async (seed, ios = true) => { const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await c.addInitScript(([x, ios]) => { for (const [k, v] of Object.entries(x)) localStorage.setItem(k, v); if (ios) { const o = CSS.supports.bind(CSS); CSS.supports = (p, v) => p === '-webkit-touch-callout' || o(p, v) } }, [seed, ios]); return c };
     const look = async (c, q) => { const p = await openKbPage(b, {}, q, c); await p.W(300); const r = await p.E(() => ({ m: NBQ_KBMODE, def: NBQ_KBDEF, ls: localStorage.getItem('nbq_kbmode'), btn: !!document.getElementById('nbqKbExit'), line: ([...document.querySelectorAll('pre')].map(x => x.textContent).find(t => t.startsWith('请求')) || '').split('\n')[0] })); return { ...r, p } };
     const ON = { nbq_ff_kbaria: '1' };
     let c = await seeded(ON), r = await look(c, '?dbg');
     T('开关开、不带参数 → 默认 aria，不写存储、没有换回按钮，浮层写「请求 默认(开关开) → 实际 aria」', r.m === 'aria' && r.def === 'aria' && r.ls === null && !r.btn && r.line === '请求 默认(开关开) → 实际 aria', r); await c.close();
     c = await seeded({ ...ON, nbq_off: JSON.stringify(['off_kbaria']) }); r = await look(c, '?dbg');
     T('开关开但后台熄灭 off_kbaria → 回到 js、没有换回按钮', r.m === 'js' && r.def === 'js' && !r.btn, r); await c.close();
+    c = await seeded(ON, false); r = await look(c, '?dbg');
+    T('开关开但不是 iOS（安卓 / 电脑）→ 默认仍 js、没有换回按钮，浮层「请求 默认(非 iOS) → 实际 js」', r.m === 'js' && r.def === 'js' && !r.btn && r.line === '请求 默认(非 iOS) → 实际 js', r); await r.p.pg.close();
+    r = await look(c, '?dbg&kbmode=aria'); T('不是 iOS 时手动 ?dbg&kbmode=aria 仍可试（记住 + 出换回按钮）', r.m === 'aria' && r.ls === 'aria' && r.btn, r); await c.close();
     c = await seeded({ nbq_ff_kbaria: '0' }); r = await look(c, '?dbg'); T('本机强制关 nbq_ff_kbaria=0 → js', r.m === 'js' && r.def === 'js', r); await c.close();
     c = await seeded(ON); r = await look(c, '?dbg&kbmode=aria'); T('开关开时 ?dbg&kbmode=aria = 默认本身 → 不写存储', r.m === 'aria' && r.ls === null && !r.btn, r); await r.p.pg.close();
     r = await look(c, '?dbg&kbmode=js'); T('开关开时 ?dbg&kbmode=js → js 并记住（默认变了，退出也要能记住），出现换回按钮', r.m === 'js' && r.ls === 'js' && r.btn, r); await r.p.pg.close();
