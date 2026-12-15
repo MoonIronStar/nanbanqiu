@@ -32,7 +32,7 @@ const stmts = t => { const out = []; let dep = 0, s = 0;
     if (dep === 0 && (c === ';' || c === '}' && !/^(catch|finally|else|[).,;:?&|+])/.test(t.slice(j + 1)))) { const x = t.slice(s, j + (c === '}' ? 1 : 0)).trim(); if (x) out.push(x); s = j + 1 } }
   const x = t.slice(s).trim(); if (x) out.push(x);
   return out };
-const MODE = [/^let KBM=/, /^const (km|kv|AL|DEF|KBIOS)=/, /^const NBQ_KBARIA_ON=nbqFF\(/, /^try\{.*\bKBM=.*\}catch\(/, /^window\.NBQ_KBMODE=KBM$/, /^window\.NBQ_KBDEF=DEF$/, /^window\.NBQ_KBIOS=KBIOS$/];
+const MODE = [/^let KBM=/, /^const (km|kv|AL|DEF|KBIOS)=/, /^const NBQ_KBARIA_ON=nbqFF\(/, /^try\{.*\bKBM=.*\}catch\(/, /^window\.NBQ_KBMODE=KBM$/, /^window\.NBQ_KBDEF=DEF$/, /^window\.NBQ_KBWHY=NBQ_KBARIA_ON\?/];
 const HEAD = '(function(){', ANCHOR = "if(KBM!=='js'){";
 // → { hash, kept, mode } 或抛错（J2）
 export function extract(src) {
