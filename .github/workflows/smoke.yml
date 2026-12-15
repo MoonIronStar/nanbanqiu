@@ -21,7 +21,7 @@ on:
         required: false
         default: ''
       issue:
-        description: '取数结果贴到哪个 Issue（填号码；留空 = 只写运行页 Summary）'
+        description: '取数结果贴到哪个 Issue / PR（填号码；留空 = 只写运行页 Summary 和日志）'
         required: false
         default: ''
 concurrency:
@@ -137,6 +137,7 @@ jobs:
     permissions:
       contents: read
       issues: write
+      pull-requests: write   # issue 也可以填 PR 号（取数 SQL 常在 PR 里提，如 #1312；12-15 第二次运行贴 PR 被 403）
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { sparse-checkout: 'docs/查询', sparse-checkout-cone-mode: false, persist-credentials: false }
@@ -162,7 +163,7 @@ jobs:
             -e -f "$f" > /tmp/out.txt 2>&1 || { tail -5 /tmp/out.txt; echo "::error::查询出错（或没进只读模式）"; exit 1; }
           fence=$(printf '\140\140\140')   # 三个反引号；直接写在单引号里 shellcheck 报 SC2016
           body=$(printf '<!-- nbq-query:%s:%s -->\n**正式库只读取数**：%s（%s）\n\n%s\n%s\n%s\n\n- 运行：https://github.com/%s/actions/runs/%s\n\n（自动消息：smoke.yml query）' "$Q" "$RUN_ID" "$Q" "$(date -u +%FT%RZ)" "$fence" "$(head -c 60000 /tmp/out.txt)" "$fence" "$REPO" "$RUN_ID")
-          printf '%s\n' "$body" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$body" >> "$GITHUB_STEP_SUMMARY"; cat /tmp/out.txt   # 日志里也留一份：贴 Issue 失败时结果不丢
           [ -z "$ISSUE" ] || gh api "repos/$REPO/issues/$ISSUE/comments" -f body="$body" --silent
           echo "完成：$(wc -l < /tmp/out.txt) 行"
   stale-alert:
