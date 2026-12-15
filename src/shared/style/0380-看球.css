@@ -54,3 +54,22 @@
 .ao-ps .ao-none{margin:0;font-size:15px;color:var(--mut)}
 .ao-pgo{width:100%;min-height:44px;margin-top:16px;border-radius:12px;background:var(--g);color:#fff;font-size:15px}
 .ao-sheet{padding:4px 2px 8px}
+/* 日期条 + 当天面板（§9 #8）：每格最小 44px 宽，日期 20px 粗体，选中深底上移 3px；面板 1px 线、圆角 18px */
+.ao-strip{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:4px 0 6px}
+.ao-strip::-webkit-scrollbar{display:none}
+.ao-strip button{flex:0 0 auto;min-width:44px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 6px;border-radius:12px;background:none;color:var(--ink);transition:transform .15s}
+.ao-strip b{font-size:20px;font-weight:700}
+.ao-strip span{font-size:12px;color:var(--mut)}
+.ao-strip button.on{background:var(--ink);color:var(--bg);transform:translateY(-3px)}
+.ao-strip button.on span{color:inherit;opacity:.8}
+.ao-dayp{margin-top:8px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
+.ao-dayp h3{margin:0 0 4px;font-size:17px}
+.ao-sess{margin-top:12px;padding:2px 0}
+.ao-sess.hl{box-shadow:0 0 0 2px var(--g);border-radius:10px}
+.ao-sess h4{margin:0 0 4px;font-size:13px;font-weight:600;letter-spacing:.04em;color:var(--mut)}
+.ao-sess h4 span{margin-left:8px;color:var(--g)}
+.ao-sess ul{margin:0;padding:0;list-style:none}
+.ao-sess li{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}
+.ao-sess li span{float:right;font-size:13px;color:var(--mut)}
+.ao-sess .ao-moved{display:block;font-size:13px;color:var(--amber)}
+.ao-sess .ao-none{margin:0;font-size:15px;color:var(--mut)}
