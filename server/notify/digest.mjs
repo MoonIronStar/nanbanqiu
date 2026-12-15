@@ -1,9 +1,13 @@
 // 每日球局海报 · 发送程序这一段（ADR 0018 拆分 PR 2）。每分钟随 runNotify 调一次，只做两件事：
-//   ① 当地 9:00–10:00：「明天」还没有快照 → digest_snapshot(city, 明天) 冻结一份（幂等：已有不重算；连不上下一分钟再试，到 10:00 为止）
-//   ② 当地 9:45 起：快照没拍成 / 还没出图（status = snapshot | failed）→ 邮件提醒所有 owner，每城市每天只提醒一次（ops_heartbeats 记一行去重）
+//   ① 当地 9:00（DIGEST_SNAP_HOUR，正式库 22:00）起一小时内：「明天」还没有快照 → digest_snapshot(city, 明天) 冻结一份（幂等：已有不重算；连不上下一分钟再试，到 10:00 为止）
+//   ② 拍快照后 45 分钟起：快照没拍成 / 还没出图（status = snapshot | failed）→ 邮件提醒所有 owner，每城市每天只提醒一次（ops_heartbeats 记一行去重）
 // ③（PR 5，ADR 0018「11-22 简化」）有 store（R2 绑定）时：快照没写进 R2 → 写 `snapshots/<city>/<日期>.json`；读 `results/<city>/<日期>.json`（出图 CI 写的清单）→ 更新 digests 状态。出图 CI 不连库。
 // 开关：环境变量 DIGEST_ENABLED=1 才跑（默认关；先只在测试库的发送程序上开一周，再开正式）；城市：DIGEST_CITIES（逗号分隔，默认 melb）。
-const SNAP_FROM = 9 * 60, SNAP_TO = 10 * 60, REMIND_FROM = 9 * 60 + 45, REMIND_TO = 12 * 60;
+// 拍快照的钟点：DIGEST_SNAP_HOUR（0–23，默认 9）。正式库 12-15 起设 22（每晚 10 点出明天的图），测试库仍 9 点。提醒窗口 = 拍快照后 45 分钟起、3 小时内，不跨午夜。
+export function digestWindow(env = {}) {
+  const h = Number.isInteger(+env.DIGEST_SNAP_HOUR) && env.DIGEST_SNAP_HOUR !== '' && +env.DIGEST_SNAP_HOUR >= 0 && +env.DIGEST_SNAP_HOUR <= 23 ? +env.DIGEST_SNAP_HOUR : 9;
+  return { h, SNAP_FROM: h * 60, SNAP_TO: h * 60 + 60, REMIND_FROM: h * 60 + 45, REMIND_TO: Math.min(h * 60 + 180, 24 * 60) };
+}
 
 // 某个时区此刻的当地日期（YYYY-MM-DD）、明天、当地分钟数
 export function localNow(now, tz) {
@@ -39,6 +43,7 @@ async function syncStore(db, store, prefix, city, date, row) {
 export async function runDigest(pool, { now = Date.now(), mail = null, env = {}, log = console, store = null } = {}) {
   const out = { snapshots: 0, reminders: 0, errors: 0 };
   if (env.DIGEST_ENABLED !== '1') return { ...out, skipped_all: 'digest_disabled' };
+  const { h: SNAP_H, SNAP_FROM, SNAP_TO, REMIND_FROM, REMIND_TO } = digestWindow(env);
   const cities = String(env.DIGEST_CITIES || 'melb').split(',').map(s => s.trim()).filter(Boolean);
   const db = await pool.connect();
   try {
@@ -55,7 +60,7 @@ export async function runDigest(pool, { now = Date.now(), mail = null, env = {},
           const first = (await db.query(`insert into ops_heartbeats(name, at) values ($1, $2) on conflict (name) do nothing returning name`, [`digest_remind:${city}:${tomorrow}`, new Date(now).toISOString()])).rows.length;
           if (first) {
             const owners = (await db.query(`select email from admin_users where role = 'owner' and not disabled`)).rows.map(r => r.email);
-            const why = !row ? '9:00 的快照没有拍成' : row.status === 'failed' ? '出图失败' : '到现在还没出图';
+            const why = !row ? `${SNAP_H}:00 的快照没有拍成` : row.status === 'failed' ? '出图失败' : '到现在还没出图';
             for (const to of owners) await mail.send({ to, subject: `每日球局海报：${tomorrow} ${why}`, text: `${city} ${tomorrow} 的每日球局海报${why}。可到后台「每日海报」页重出图，或在 GitHub Actions 手动运行 daily-digest。` }).catch(() => { });
             out.reminders++;
           }
