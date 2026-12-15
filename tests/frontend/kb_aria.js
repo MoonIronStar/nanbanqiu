@@ -103,13 +103,13 @@ const snap = () => { const s = document.getElementById('sheet').getBoundingClien
   //   b 打字长高：多行框随输入长高后仍在键盘上方（去掉 0285 的 input 监听应红）
   for (const [kind, model] of [['标签页', { kind: 'tab', barH: 50 }], ['主屏', { kind: 'standalone' }]]) {
     const pr = await openKbPage(b, model, '?kbmode=aria'); await pr.E(() => { setWho('jason', true) }); await pr.W(400);
-    const put = html => pr.pg.evaluate(h => { const sc = [...document.querySelectorAll('.scr')].find(x => x.getBoundingClientRect().height > 0 && getComputedStyle(x).display !== 'none'); sc.scrollTop = 0; sc.innerHTML = h.replace('$H', sc.clientHeight - parseFloat(getComputedStyle(sc).paddingBottom) - 44); return !!sc }, html);
+    const put = html => pr.pg.evaluate(h => { const sc = [...document.querySelectorAll('.scr')].find(x => x.getBoundingClientRect().height > 0 && getComputedStyle(x).display !== 'none'); sc.scrollTop = 0; sc.innerHTML = '<div style="flex:none">' + h.replace('$H', sc.clientHeight - parseFloat(getComputedStyle(sc).paddingBottom) - 44) + '</div>'; return !!sc }, html);   // 包一层 flex:none：有的页 .scr 是 flex 列，子元素会被压扁
     const vis = id => pr.pg.evaluate(i => { const r = document.getElementById(i).getBoundingClientRect(), v = visualViewport; return { b: Math.round(r.bottom), h: Math.round(r.height), vvB: Math.round(v.height + v.offsetTop), kb: document.querySelector('.device').classList.contains('kb'), act: document.activeElement.id } }, id);
     T(`${kind} 页底留白：找到当前页的 .scr`, await put('<div style="height:$Hpx"></div><input id="tpb" style="display:block;width:100%;height:44px;box-sizing:border-box">'));
     await pr.E(() => document.getElementById('tpb').focus({ preventScroll: true })); await pr.W(700);
     let r = await vis('tpb'); T(`${kind} 页底留白：内容刚好一屏、框在页底，键盘开着时框滚到键盘上方`, r.kb && r.act === 'tpb' && r.b <= r.vvB + 1, r);
     await pr.E(() => document.activeElement.blur()); await pr.W(600);
-    await put('<div style="height:120px"></div><textarea id="tgr" rows="1"></textarea><div style="height:900px"></div>');
+    await put('<div style="height:1500px"></div><textarea id="tgr" rows="1"></textarea><div style="height:900px"></div>');
     await pr.E(() => { const t = document.getElementById('tgr'), H = n => { for (const [k, v] of [['display', 'block'], ['width', '100%'], ['box-sizing', 'border-box'], ['height', n + 'px'], ['min-height', '0'], ['max-height', 'none']]) t.style.setProperty(k, v, 'important') };
       H(40); t.addEventListener('input', () => H(40 + 30 * (t.value.split('\n').length - 1))) });   // 长高逻辑用 addEventListener 挂（CSP 不许 oninput）；高度确定地按行数算、!important 压过页面自带的 textarea 样式
     await pr.E(() => document.getElementById('tgr').focus({ preventScroll: true })); await pr.W(700);
