@@ -135,13 +135,15 @@ function rc2HTML(gid,from){if(SZ.rcg!==gid){SZ.rcg=gid;SZ.nb.rc=szNbNew()}
   return `<div class="uf rc2" data-g="${gid}"><p class="rc2-k">${from==='row'?'反馈已保存 · <button data-z2="back">修改</button>':'<span class="ok">✓</span>反馈已保存'}</p><b class="rc2-h">趁热复盘一下？</b><p class="rc2-y">今天悟到的，下次上场就用得上。</p>${szNbox('rc')}<div class="sz-ca"><button class="btn btn-p${szIdle('rc')}" data-z2="save">记下</button><button class="sz-cl" data-z2="later">以后再说</button></div></div>`}
 // 0290「好了」保存成功后调：能出第二步就同卡翻过去并返回 true
 function rcStep2(gid){const el=document.querySelector('.rc');if(rcGr(gid)!==''||!rcGame(gid)||!el)return false;el.outerHTML=rc2HTML(gid,'push');UF_RENDER();return true}
+// 复盘卡开着时徽章庆祝被挡着（bdgBusy）；关卡后没有别的重画，要补一次，否则庆祝要等到下一次 render 才出
+function rcAfterClose(){if(typeof bdgAuto==='function')bdgAuto()}
 async function rc2Save(){const el=document.querySelector('.rc2'),box=el&&el.querySelector('.sz-nb'),g=el&&rcGame(el.dataset.g);if(!box||!g)return;
   const n=szNbOf('rc');n.L=szNbAll(box);n.e=-1;n.t='';box.querySelector('.sz-ci').value='';szNbDraw(box);
   if(!n.L.length){box.querySelector('.sz-ci').focus({preventScroll:true});return}
   const o=szOver('笔记',n.L);if(o){toast(o);return}
   const l=await szPost(szGBody(g,n.L),null);if(!l)return;SZ.nb.rc=szNbNew();SZ.hl=l.id;
   const e=document.querySelector('.rc2');if(e)e.innerHTML='<div class="sz-rp"><b><span class="ok">✓</span>已记入网球手帐</b></div>';UF_RENDER();szPaint();
-  setTimeout(()=>{const e=document.querySelector('.rc2');if(!e)return;e.classList.add('gone');setTimeout(()=>{if(document.querySelector('.rc2.gone'))UF_CLOSE()},400)},1200)}
+  setTimeout(()=>{const e=document.querySelector('.rc2');if(!e)return;e.classList.add('gone');setTimeout(()=>{if(document.querySelector('.rc2.gone')){UF_CLOSE();rcAfterClose()}},400)},1200)}
 // 详情行：反馈没填 → 照旧；填了、没记 → 直接开第二步；已记 → 打开这条记录（不再开第一步）；先不写 / 开关关 → 照旧
 if(typeof rcEntryHTML==='function'){const _re=rcEntryHTML;rcEntryHTML=function(c){const s=rcGr(c.id),g=typeof GAMES!=='undefined'&&GAMES.find(x=>x.id===c.id);
   if(s===null||s==='skip'||!rcEligible(g,ME.id))return _re(c);const a=AFTER[c.id+'|'+ME.id]||{};if(s===''&&!a.closed)return _re(c);
@@ -152,7 +154,7 @@ if(typeof document!=='undefined')document.addEventListener('click',e=>{const b=e
   if(k==='log'){const l=GROWTH.logs.find(x=>x.game_id===gid);if(l)szOpenSheet(l);return}
   if(k==='back'){if(el)el.outerHTML=rcHTML(gid);return}
   if(k==='save'){rc2Save();return}
-  if(k==='later')UF_CLOSE()});
+  if(k==='later'){UF_CLOSE();rcAfterClose()}});
 if(typeof document!=='undefined'){
   if(typeof renderMe==='function'){const _m=renderMe;renderMe=function(){if(SZ.open&&NBQ_GROWTH_ON&&ME){if(!szTyping())$('#meBody').innerHTML=szPageHTML();return}return _m.apply(this,arguments)}}
   else if(typeof render==='function'){const _r=render;render=function(){const h=$('#szScr'),nv=$('#tabs'),sh=NBQ_GROWTH_ON&&!!ME;let tb=$('#tabs [data-tab="growth"]');   // 顶栏「手帐」只在开关开 + 登录时才放进去（关着时顶栏和原来一模一样）
