@@ -54,7 +54,7 @@ if [ "$ACT" = ready ] && [ "$DRAFT" = true ]; then
     CLOUD=$(cloud_of "$FULL")
     # 12-15（#1407 反复落后 main）：绿色代跑绑死提交号，sync_main 合一次 main 就换号、重跑约 40 分钟，而 main 约 20 分钟进一次 → 永远追不上。
     #   头提交是「合并 main」且 ① 第一父提交有绿色代跑 ② 第二父提交已在 origin/main ③ main 这侧改的文件和本分支改的文件无交集（同 sync_main 的「同改：无」）→ 认第一父的代跑。
-    if [ -z "$CLOUD" ] && [ "$(git rev-list --parents -n1 "$FULL" 2>/dev/null | wc -w)" = 3 ]; then
+    if [ -z "$CLOUD" ] && [ "$(git rev-list --parents -n1 "$FULL" 2>/dev/null | wc -w)" -eq 3 ]; then
       P1=$(git rev-parse "$FULL^1") P2=$(git rev-parse "$FULL^2")
       if git merge-base --is-ancestor "$P2" origin/main 2>/dev/null && MB=$(git merge-base "$P1" "$P2" 2>/dev/null) \
          && [ -z "$(comm -12 <(git diff --name-only "$MB" "$P1" | sort) <(git diff --name-only "$MB" "$P2" | sort))" ]; then

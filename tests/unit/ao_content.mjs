@@ -1,6 +1,6 @@
 // 看球配置校验（ADR 0028 决定 3、4）：后台发布前用它拦住坏数据。
 // 查：键格式与重复、引用不存在、删掉已被用户数据引用的键、比赛缺来源、大卡超限、链接域名。查不到：内容是否属实。
-import { checkContent, sessionKeyOk } from '../../server/watch/content.mjs';
+import { checkContent, sessionKeyOk, diffContent, releaseProblems, hasNul } from '../../server/watch/content.mjs';
 
 let pass = 0, fail = 0;
 const ok = (name, cond) => { cond ? pass++ : (fail++, console.log('✗ ' + name)); };
@@ -42,6 +42,26 @@ for (const kind of ['toString', 'constructor', '__proto__'])
 has('投票卡指向不存在的投票', d => { d.cards[0].body = { kind: 'poll', poll: 'zz' }; }, 'body.poll');
 has('删掉有人关注的球员', d => { d.players = []; d.slots = []; d.matches = []; }, '还有用户数据', { players: ['zhe'] });
 has('删掉有人要去的场次', d => { d.sessions = []; d.matches = []; }, '还有用户数据', { sessions: ['2027-01-18:d'] });
+
+// 发布前摘要与「有变 / 录错」
+const clone = o => JSON.parse(JSON.stringify(o)), after = edit => { const d = clone(base()); edit(d); return d; };
+ok('第一次发布没有必选项', diffContent(null, base()).need.length === 0 && diffContent(null, base()).lines[0] === '第一次发布');
+ok('没改动没有摘要', diffContent(base(), base()).lines.length === 0);
+const moved = after(d => { d.matches[0].notBefore = '14:00'; });
+ok('改时间要说明', releaseProblems(base(), moved).length === 1 && releaseProblems(base(), moved)[0].includes('m1'));
+ok('勾了录错就放行', releaseProblems(base(), moved, ['m1']).length === 0);
+ok('选有变但没填原时间不放行', releaseProblems(base(), after(d => { d.matches[0].notBefore = '14:00'; d.matches[0].status = 'moved'; })).length === 1);
+ok('选有变并填原时间放行', releaseProblems(base(), after(d => { d.matches[0].notBefore = '14:00'; d.matches[0].status = 'moved'; d.matches[0].was = '12:00'; })).length === 0);
+ok('改备注不用说明', releaseProblems(base(), after(d => { d.matches[0].note = '加一句'; })).length === 0);
+ok('新增比赛不用说明', releaseProblems(base(), after(d => { d.matches.push({ ...d.matches[0], id: 'm2' }); })).length === 0);
+ok('摘要写出新增和修改', diffContent(base(), after(d => { d.matches.push({ ...d.matches[0], id: 'm2' }); d.players[0].name = '改'; })).lines.join('|') === '球员：修改 1（zhe）|比赛：新增 1（m2）');
+ok('键顺序不同不算改', diffContent(base(), after(d => { d.players = [{ name: '郑钦文', key: 'zhe' }]; })).lines.length === 0);
+ok('NUL 字符', hasNul('a\0b') && hasNul({ x: [{ y: 'a\0' }] }) && hasNul({ 'k\0': 1 }) && !hasNul({ a: '\\u0000', b: [1, null] }));
+ok('已有变的比赛再改时间，原时间没更新不放行', releaseProblems(after(d => { d.matches[0].status = 'moved'; d.matches[0].was = '12:00'; }), after(d => { d.matches[0].status = 'moved'; d.matches[0].was = '12:00'; d.matches[0].notBefore = '16:00'; })).length === 1);
+ok('已有变的比赛再改时间，原时间更新了放行', releaseProblems(after(d => { d.matches[0].status = 'moved'; d.matches[0].was = '12:00'; }), after(d => { d.matches[0].status = 'moved'; d.matches[0].was = '14:00'; d.matches[0].notBefore = '16:00'; })).length === 0);
+ok('删已发布比赛要勾录错', releaseProblems(base(), after(d => { d.matches = []; })).length === 1 && releaseProblems(base(), after(d => { d.matches = []; }), ['m1']).length === 0);
+ok('换编号重建也要说明', releaseProblems(base(), after(d => { d.matches[0].id = 'm9'; })).length === 1);
+{ let deep = 1; for (let i = 0; i < 200000; i++) deep = { a: deep }; ok('极深嵌套不抛错', hasNul(deep) === false); }
 
 console.log(`ao_content: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
