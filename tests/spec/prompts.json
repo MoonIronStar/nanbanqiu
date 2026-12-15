@@ -1,0 +1,43 @@
+{
+ "说明": "提示登记表（T5 #1429，方案 docs/提示与弹层系统梳理_2026-12-11.md §2.2、§13 I3）。只登记自动 / 被动出现、会占屏幕或抢注意力的提示；用户点了以后的反馈、表单校验、toast、纯信息条列在 excluded。level：0 阻断 · 1 情境提示 · 2 系统权限引导 · 3 营销 / 教育。kind：auto_sheet 定时器或异步回调里自动弹的弹层（T6 #1430 要逐个接协调器 nbqPromptTake，opener 是打开它的函数，tests/unit/prompt_registry 数 setTimeout 里调它的次数，只减不增）· action_sheet 插在用户操作之后的弹层 · inline 画在页面里的条 / 卡（通知页常驻卡走被动内容规则 I4，不进弹层队列）。builds：pwa 手机端 / web 电脑端；envs：ENV 取值 pwa 桌面图标 · safari 浏览器标签 · wechat 微信内置浏览器（web 端只有 safari）。budget：现在自己的频率规则。hooks：在哪些文件里有这一段（文件 + 一定出现的原文），对不上测试会红。coord：已接协调器（T6 接一片改一个 true）。新加提示：先在这里加一行，再按 §13.1 的流程走。",
+ "prompts": [
+  { "id": "acct_block", "level": 0, "kind": "auto_sheet", "sys": false, "opener": "acctBlock",
+    "trigger": "读到账号状态不是 active 后 250 毫秒（启动 / 登录后）", "budget": "无（阻断）", "state": "服务器 ME.status", "builds": ["pwa", "web"], "envs": ["pwa", "safari", "wechat"], "coord": false,
+    "hooks": [{ "file": "src/shared/script/0430-点通知去哪.js", "has": "setTimeout(()=>acctBlock(s,'info'),250)" }] },
+  { "id": "geo_auto", "level": 2, "kind": "auto_sheet", "sys": true, "opener": "openLocSheet",
+    "trigger": "进发现页 300 毫秒，没问过、引导条没在放（N4 nbqSysTake 占名额）", "budget": "LOC.asked：问过一次就不再自动问", "state": "本机 nbq_loc + 内存 LOC.asked", "builds": ["pwa"], "envs": ["pwa", "safari", "wechat"], "coord": false,
+    "hooks": [{ "file": "src/pwa/script/0120-渲染.js", "has": "openLocSheet()},300)" }] },
+  { "id": "push_auto", "level": 2, "kind": "auto_sheet", "sys": true, "opener": "pnAfterLogin",
+    "trigger": "启动读入后 5 秒；登录后 600 毫秒（验证码登录、新建账号、交接登录）；N3 关时被挡 15 秒重试", "budget": "pnAskDue：最多 3 次、隔 3 天；被挡放弃当次（N3）；一次打开最多 1 个系统权限引导（N4）", "state": "本机 nbq_push_ask", "builds": ["pwa"], "envs": ["pwa"], "coord": false,
+    "hooks": [{ "file": "src/shared/script/0496-推送引导.js", "has": "setTimeout(()=>pnAfterLogin(),5000)" }, { "file": "src/shared/script/0495-接口调用.js", "has": "setTimeout(pnAfterLogin,600" }, { "file": "src/shared/script/0490-Supabase登录.js", "has": "setTimeout(pnAfterLogin,60" }] },
+  { "id": "a2hs_gate", "level": 3, "kind": "action_sheet", "sys": false,
+    "trigger": "浏览器标签 / 微信里未装的人点登录，先拦一下「先添加到主屏幕」", "budget": "nbqA2hsDecide 入口 gate（终身 4 次、会话 1 次、隔 3 天、以后再说退避）", "state": "本机 nbq_a2hs_v2 + 服务器 ME.a2hs", "builds": ["pwa"], "envs": ["safari", "wechat"], "coord": false,
+    "hooks": [{ "file": "src/shared/script/0496-推送引导.js", "has": "a2pGate('gate')" }] },
+  { "id": "intro_bar", "level": 3, "kind": "inline", "sys": false,
+    "trigger": "首页顶部引导条（球场灯动画），深链进来不放", "budget": "nbqIntroDecide：每天每端 1 次", "state": "本机 nbq_intro", "builds": ["pwa", "web"], "envs": ["pwa", "safari", "wechat"], "coord": false,
+    "hooks": [{ "file": "src/shared/script/0501-首页引导条_规则.js", "has": "function nbqIntroDecide(" }] },
+  { "id": "notif_card", "level": 3, "kind": "inline", "sys": false,
+    "trigger": "通知页顶部卡：开启提醒 / 放到桌面 / 换到浏览器（被动内容，I4）", "budget": "通知状态表 0494 列 card；放到桌面那一格问 nbqA2hsDecide 入口 notif / wx", "state": "按 nbqNotifState；本机 nbq_a2hs_v2 + 服务器 ME.a2hs", "builds": ["pwa"], "envs": ["pwa", "safari", "wechat"], "coord": false,
+    "hooks": [{ "file": "src/pwa/script/0200-点通知去哪.js", "has": "function pushCardHTML(" }] },
+  { "id": "push_nudge", "level": 1, "kind": "inline", "sys": false,
+    "trigger": "申请已发送 / 邀约已发送后的提醒卡（开启提醒 / 放到桌面）", "budget": "通知状态决定内容；放到桌面那一格问 nbqA2hsDecide 入口 card / invite / wx", "state": "按 pushState；本机 nbq_a2hs_v2 + 服务器 ME.a2hs", "builds": ["pwa"], "envs": ["pwa", "safari", "wechat"], "coord": false,
+    "hooks": [{ "file": "src/shared/script/0496-推送引导.js", "has": "function pushNudgeHTML(" }] },
+  { "id": "a2hs_applied", "level": 1, "kind": "inline", "sys": false,
+    "trigger": "申请已发送结果页里的「放到桌面」", "budget": "nbqA2hsDecide 入口 applied（微信里用完终身次数后 30 天 1 次）", "state": "本机 nbq_a2hs_v2 + 服务器 ME.a2hs", "builds": ["pwa"], "envs": ["safari", "wechat"], "coord": false,
+    "hooks": [{ "file": "src/pwa/script/0260-分享球员卡.js", "has": "a2pGate('applied')" }] },
+  { "id": "a2hs_wxbar", "level": 3, "kind": "inline", "sys": false,
+    "trigger": "微信里顶部常驻横条「换到浏览器」（被动内容，I4）", "budget": "常驻，不计次；已确认 / 已自述才撤", "state": "本机 nbq_a2hs_v2 + 服务器 ME.a2hs", "builds": ["pwa"], "envs": ["wechat"], "coord": false,
+    "hooks": [{ "file": "src/pwa/script/0263-添加到桌面_入口接线.js", "has": "a2pDecide('wxbar')" }] }
+ ],
+ "excluded": [
+  { "id": "toast", "why": "轻量反馈：用户操作的结果，同时只有 1 条" },
+  { "id": "push_banner", "why": "前台收到推送时的横幅（pwa 0110 pushBanner）：事件反馈，不是引导" },
+  { "id": "late_chip", "why": "异步回来不抢画面的小条（0494 lateChip）：本身就是让路机制" },
+  { "id": "test_env_banner", "why": "测试环境横幅（0497）：只在预览站，纯信息常驻" },
+  { "id": "geo_denied", "why": "点「使用我的位置」被系统拒后的指引（openGeoDenied）：用户点了以后的反馈" },
+  { "id": "push_denied", "why": "点「开启提醒」被系统拒后的指引（openPushDenied）：用户点了以后的反馈" },
+  { "id": "recap_open", "why": "赛后回顾（0290 rcOpen）：用户点通知 / 卡片打开" },
+  { "id": "new_profile", "why": "登录流程里的下一步（openNewProfile）：用户提交验证码后" },
+  { "id": "a2hs_settings", "why": "设置里的「放到桌面」：显式入口，永远能点" }
+ ]
+}
