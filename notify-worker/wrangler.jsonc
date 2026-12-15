@@ -6,7 +6,7 @@
   "triggers": { "crons": ["* * * * *"] },
   "r2_buckets": [{ "binding": "DIGESTS", "bucket_name": "nbq-digests" }],   // 每日海报快照 / 结果清单（ADR 0018 PR 5）；桶要先在 Cloudflare 建好，再部署
   "workers_dev": false,
-  "vars": { "DIGEST_ENABLED": "1" },   // 12-15：正式发送程序开每日海报（测试库 11-26 至 12-15 每天出图 / 发邮件成功；HAN 12-15 同意；owner_todo digest-enabled-prod）
+  "vars": { "DIGEST_ENABLED": "1", "DIGEST_SNAP_TIME": "22:30" },   // 12-15：正式发送程序开每日海报（测试库 11-26 至 12-15 每天出图 / 发邮件成功；HAN 12-15 同意；owner_todo digest-enabled-prod）
   // 11-03：测试库（nanbanqiu-staging）的发送程序，和正式的分开部署、分开密钥：
   //   node tools/staging_push_setup.mjs   第一次：生成测试用推送密钥、填密钥、部署
   //   node tools/deploy_notify.mjs --env=staging   之后改了发送程序再部署
@@ -16,7 +16,7 @@
       "triggers": { "crons": ["* * * * *"] },
       "workers_dev": false,
       "r2_buckets": [{ "binding": "DIGESTS", "bucket_name": "nbq-digests" }],   // 测试库同一个桶，键前缀由 DIGEST_PREFIX=staging/ 隔开
-      "vars": { "DIGEST_PREFIX": "staging/", "DIGEST_ENABLED": "1" }   // 11-24：测试库先开每日海报跑一周（#567 验收）；正式 12-15 起也开（见顶层 vars）
+      "vars": { "DIGEST_PREFIX": "staging/", "DIGEST_ENABLED": "1", "DIGEST_SNAP_TIME": "9:00" }   // 11-24：测试库先开每日海报跑一周（#567 验收）；正式 12-15 起也开（见顶层 vars）
     }
   }
 }
