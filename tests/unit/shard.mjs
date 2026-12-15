@@ -65,6 +65,16 @@ for (const l of lists) {
   const n = +l[0].split('/')[1];
   T(`tests.yml 分片列表 ${JSON.stringify(l)} 是完整的一组 1/${n}…${n}/${n}`, l.length === n && l.every((s, k) => s === `${k + 1}/${n}`), l);
 }
+const local = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'local-tests.yml'), 'utf8');
+const localLists = [...local.matchAll(/'(\[[^']+\])'/g)].map(m => JSON.parse(m[1]));
+const localFull = localLists.find(l => l[0] === '1/4') || [];
+const localSelected = localLists.find(l => l[0] === 'selected') || [];
+T('local-tests 完整代跑矩阵与 tests.yml 同为四片', JSON.stringify(localFull) === JSON.stringify(['1/4', '2/4', '3/4', '4/4']), localFull);
+T('local-tests 选测矩阵严格只有一个专用任务', JSON.stringify(localSelected) === JSON.stringify(['selected']), localSelected);
+T('local-tests 按模式和 PR（无 PR 时 SHA）隔离并发组', /group: local-tests-\$\{\{[^}\n]*selected[^}\n]*full[^}\n]*\}\}-\$\{\{ inputs\.pr \|\| inputs\.sha \}\}/.test(local) && /cancel-in-progress: true/.test(local));
+T('local-tests 完整任务分片 changed 选测集', /node tests\/run_all\.mjs --changed=origin\/main --shard="\$SHARD" --jobs=2/.test(local));
+const selectedCommand = local.match(/if \[ -n "\$GREP\$ONLY" \]; then ([^\n]+)/)?.[1] || '';
+T('local-tests grep / only 选测不分片', selectedCommand.includes('node tests/run_all.mjs') && selectedCommand.includes('--jobs=2') && !selectedCommand.split('#')[0].includes('--shard'));
 // ⑦ #1022：--only / --grep 一项都配不上 → 非零退出并列出组名；配得上的照常
 for (const bad of [['--only=real_chat'], ['--grep=zz_no_such_test'], ['--only=static', '--grep=zz_no_such_test']]) {
   const r = list(...bad);
