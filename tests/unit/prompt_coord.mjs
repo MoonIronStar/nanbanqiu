@@ -39,6 +39,7 @@ const A2HS = { id: 'a2hs_card', level: 3 }, INTRO = { id: 'intro_bar', level: 3 
   T('① 两个阻断同时到也只出一个', (r => r.pick === 'acct_block' && r.reasons.x0 === 'outranked')(D([BLOCK, { id: 'x0', level: 0 }])));
   T('① id 或级别不对 → bad，永不选中；没 id 记 #序号', (r => r.pick === 'intro_bar' && r.reasons.zz === 'bad' && r.reasons['#1'] === 'bad' && r.reasons.yy === 'bad')(D([{ id: 'zz', level: 4 }, { level: 2 }, { id: 'yy', level: '2' }, INTRO])));
   T('① 同一 id 报两次按一次算（不会自己挤掉自己）', (r => r.pick === 'geo_auto' && !('geo_auto' in r.reasons))(D([LOC, LOC])));
+  T('① 返回选中项的级别（占位层按它扣名额）', D([INTRO, LOC]).level === 2 && D([]).level === null);
   T('① 原因码都在登记的枚举里', [D([LOC, PUSH, INTRO, { id: 'q', level: 9 }]), D([APPLIED, INVITED], { held: 'a' }), D([PUSH], { busy: true }), D([PUSH], { sysUsed: true }), D([APPLIED], { ctxUsed: true })].every(r => Object.values(r.reasons).every(v => m.NBQ_PROMPT_REASONS.includes(v))));
   const inp = [{ ...LOC, at: 2 }, { ...PUSH, at: 1 }], snap = J(inp); D(inp, { held: null });
   T('① 不改传进来的候选', JSON.stringify(inp) === JSON.stringify(snap));
@@ -52,13 +53,13 @@ const A2HS = { id: 'a2hs_card', level: 3 }, INTRO = { id: 'intro_bar', level: 3 
   const a = m.nbqPromptTake(LOC), b = m.nbqPromptTake(PUSH);
   T('② 同一刻先后到两个：先到的放，后到的直接 held（同步占位，不等前一个真的打开）', a.ok === true && a.id === 'geo_auto' && b.ok === false && b.reason === 'held', [a, b]);
   T('② 放出后记下：held=定位，系统权限名额用掉', S().held === 'geo_auto' && S().sysUsed === true);
-  T('② 落选原因只记第一次（每次打开每个提示一次）', S().why.push_login === 'held' && (m.nbqPromptTake(PUSH), S().why.push_login === 'held'));
   m.nbqPromptRelease('push_login');
   T('② 不是自己占的名额，release 不放开', S().held === 'geo_auto');
   m.nbqPromptRelease('geo_auto');
   T('② 定位关了：名额让出', S().held === null);
   const c = m.nbqPromptTake(PUSH);
   T('② 定位关了推送也不补位：系统权限预算这次打开已用完 → sys_budget', c.ok === false && c.reason === 'sys_budget', c);
+  T('② 落选原因每次打开只记第一次：推送先 held、后 sys_budget，记下的仍是 held', S().why.push_login === 'held', S().why);
   const d = m.nbqPromptTake(INTRO);
   T('② 名额空出来后，3 级还能放', d.ok === true && d.id === 'intro_bar' && S().held === 'intro_bar');
   const e = m.nbqPromptTake(BLOCK);
@@ -70,6 +71,18 @@ const A2HS = { id: 'a2hs_card', level: 3 }, INTRO = { id: 'intro_bar', level: 3 
   const r = m.nbqPromptTake([INTRO, PUSH, A2HS]);
   T('② 候选集合一起报：按级别选唯一一个，其余各给原因码', r.ok && r.id === 'push_login' && r.reasons.intro_bar === 'outranked' && r.reasons.a2hs_card === 'outranked' && m.NBQ_PROMPT.held === 'push_login', r);
   T('② 忙时不放、不占名额', (m.nbqPromptRelease('push_login'), (x => x.ok === false && x.reason === 'busy' && m.NBQ_PROMPT.held === null)(m.nbqPromptTake(INTRO, { busy: true }))));
+}
+{ const m = load({ env: 'staging' });
+  const a = m.nbqPromptTake(APPLIED); m.nbqPromptRelease('applied_push'); const b = m.nbqPromptTake(INVITED);
+  T('② 情境提示每次打开最多 1 个：申请后的提醒关了，邀约后的提醒 ctx_budget', a.ok === true && b.ok === false && b.reason === 'ctx_budget' && m.NBQ_PROMPT.ctxUsed === true, [a, b]);
+  T('② 情境提示名额用完，系统权限还能放', m.nbqPromptTake(PUSH).ok === true);
+}
+{ const m = load({ env: 'staging' });
+  const r = m.nbqPromptTake([{ id: 'dup', level: 9 }, { id: 'dup', level: 2 }]);
+  T('② 同一 id 先报格式不对的：整个按坏的算，不放、不占名额', r.ok === false && r.reasons.dup === 'bad' && m.NBQ_PROMPT.held === null && m.NBQ_PROMPT.sysUsed === false, r);
+  const r2 = m.nbqPromptTake([{ id: 'dup2', level: 2 }, { id: 'dup2', level: 9 }]);
+  T('② 同一 id 先报好的：按好的放，系统权限名额照样扣掉', r2.ok === true && m.NBQ_PROMPT.sysUsed === true && !('dup2' in r2.reasons), r2);
+  T('② 扣掉以后别的系统权限引导 sys_budget', (m.nbqPromptRelease('dup2'), m.nbqPromptTake(LOC).reason === 'sys_budget'));
 }
 // 两个异步回调在同一轮里先后回来（启动 5 秒后的推送 + 发现页 300 毫秒后的定位撞到一起）：只有一个拿到名额
 { const m = load({ env: 'staging' }), shown = [];
@@ -104,6 +117,6 @@ const A2HS = { id: 'a2hs_card', level: 3 }, INTRO = { id: 'intro_bar', level: 3 
   const users = walk(path.join(DIR, 'src')).filter(f => /\.(js|html)$/.test(f) && !f.endsWith('0495-提示协调器.js') && /nbqPrompt|NBQ_PROMPT_COORD_ON/.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(DIR, f));
   T('③ 还没有任何入口接协调器（接线是 T6）', users.length === 0, users);
   for (const L of ['pwa', 'web']) { const ls = fs.readFileSync(path.join(DIR, 'src', L + '.list'), 'utf8').split('\n').map(s => s.trim()), i = ls.indexOf('shared/script/0495-提示协调器.js');
-    T(`③ ${L}.list 拼进协调器一次，排在 nbqFF（0030）之后、推送引导（0496）之前`, i > ls.indexOf('shared/script/0030-城市.js') && i < ls.indexOf('shared/script/0496-推送引导.js') && ls.filter(s => s === ls[i]).length === 1, i) }
+    T(`③ ${L}.list 拼进协调器一次，排在 nbqFF（0030）、NBQ_ENV（0490）之后、推送引导（0496）之前`, i > ls.indexOf('shared/script/0030-城市.js') && i > ls.indexOf('shared/script/0490-Supabase登录.js') && i < ls.indexOf('shared/script/0496-推送引导.js') && ls.filter(s => s === ls[i]).length === 1, i) }
 }
 console.log(`prompt_coord: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
