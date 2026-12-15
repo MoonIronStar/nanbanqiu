@@ -20,7 +20,6 @@ on:
       digest: { description: '改为只跑「每日海报出图」（不出周报 / 不清分支）', type: boolean, default: false }
       city: { description: '每日海报：城市', type: string, default: melb }
       date: { description: '每日海报：日期 YYYY-MM-DD（留空 = 最早没发的）', type: string, default: '' }
-      kind: { description: '每日海报：只出哪种（day 每日 / week 每周；留空 = 都出）', type: string, default: '' }
       prefix: { description: '每日海报：R2 键前缀（测试库填 staging/，正式留空）', type: string, default: '' }
       archive: { description: '【所有者授权】手动清分支：逗号分隔的分支名，只处理 branch_prune 归为「需决定」的（先打 archive 标签再删）；平时留空', type: string, default: '' }
 
@@ -100,10 +99,10 @@ jobs:
       - name: 有没有要出图的快照（空跑就到此为止）
         id: todo
         if: steps.cfg.outputs.ok
-        env: { CITY: "${{ inputs.city || 'melb' }}", DATE: "${{ inputs.date }}", KIND: "${{ inputs.kind }}", PREFIX: "${{ matrix.prefix }}" }
+        env: { CITY: "${{ inputs.city || 'melb' }}", DATE: "${{ inputs.date }}", PREFIX: "${{ matrix.prefix }}" }
         run: |
           # 先问一次：没有目标就不装浏览器。退出码 0 = 有；2 = 没有；其余（R2 读不到等）= 真出错，让任务失败
-          rc=0; python3 marketing/digest/ci_run.py --check --city="$CITY" --prefix="$PREFIX" ${DATE:+--date="$DATE"} ${KIND:+--kind="$KIND"} || rc=$?
+          rc=0; python3 marketing/digest/ci_run.py --check --city="$CITY" --prefix="$PREFIX" ${DATE:+--date="$DATE"} || rc=$?
           [ "$rc" = 0 ] && echo "go=1" >> "$GITHUB_OUTPUT"
           [ "$rc" = 0 ] || [ "$rc" = 2 ] || exit "$rc"
       - name: 装出图环境（字体 / OCR / Python 包 / 浏览器）
@@ -114,5 +113,5 @@ jobs:
           PYTHONPATH="$HOME/.cache/nbq-digest/pylib" python3 -m playwright install --with-deps chromium
       - name: 出图 → R2 → 邮件
         if: steps.todo.outputs.go
-        env: { CITY: "${{ inputs.city || 'melb' }}", DATE: "${{ inputs.date }}", KIND: "${{ inputs.kind }}", PREFIX: "${{ matrix.prefix }}" }
-        run: python3 marketing/digest/ci_run.py --city="$CITY" --prefix="$PREFIX" ${DATE:+--date="$DATE"} ${KIND:+--kind="$KIND"}
+        env: { CITY: "${{ inputs.city || 'melb' }}", DATE: "${{ inputs.date }}", PREFIX: "${{ matrix.prefix }}" }
+        run: python3 marketing/digest/ci_run.py --city="$CITY" --prefix="$PREFIX" ${DATE:+--date="$DATE"}
