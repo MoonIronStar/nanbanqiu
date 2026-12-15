@@ -55,6 +55,15 @@ try {
   }
   r = await F(`city=melb&date=${d1}&name=timetable-dark.jpg`, sy); T('限悉尼的运营下载墨尔本的图 → 403', r.s === 403, r.s);
   const n0 = asked.length; r = await F(`city=melb&date=${d1}&name=timetable-dark.jpg`, sy); T('越权没碰桶', asked.length === n0);
+  // 每周球局海报（Issue #1485）：周行与日行同日期（周一）时按 kind 区分
+  { const wk = `posters/melb/week-${d1}/treasure_map-paper.jpg`; asked.length = 0;
+    await q(`insert into digests(city,kind,for_date,snapshot,status,files,rendered_at) values ('melb','week',$1,$2,'rendered',$3,now())`, [d1, JSON.stringify({ ...snap([{ share_code: 'D00001', time: '07:30', venue: 'Glen', spots_left: 3 }]), kind: 'week' }), JSON.stringify([wk])]);
+    r = await call('GET', '/admin/api/digests', { cookie: op }); const w = r.j.digests.find(x => x.kind === 'week'), dd = r.j.digests.find(x => x.kind === 'day' && x.city === 'melb' && x.for_date === d1);
+    T('列表带 kind：周行 week、日行 day，同日期并存', r.s === 200 && w && dd && w.for_date === d1 && JSON.stringify(w.files) === '["treasure_map-paper.jpg"]' && dd.files.length === 2, r.j.digests?.map(x => x.kind + x.for_date));
+    r = await F(`city=melb&date=${d1}&kind=week&name=treasure_map-paper.jpg`); T('下载周版图（kind=week）→ 200，取的是周行的键', r.s === 200 && asked[0] === wk, [r.s, asked]);
+    r = await F(`city=melb&date=${d1}&name=treasure_map-paper.jpg`); T('不带 kind = 日版：看不到周版的图 → 404', r.s === 404, r.s);
+    r = await F(`city=melb&date=${d1}&kind=year&name=x.jpg`); T('kind 乱填 → 400', r.s === 400, r.s);
+    T('周版下载的操作日志 target 带 week:', (await one(`select count(*)::int n from admin_audit_log where action='digest.view' and target=$1`, [`digest:melb:week:${d1}/treasure_map-paper.jpg`])).n === 1); }
   r = await call('POST', '/admin/api/digests', { body: {}, cookie: op }); T('POST → 405', r.s === 405, r.s);
 
   // 没绑桶
@@ -65,6 +74,6 @@ try {
   // 数据库函数本身：普通球友角色 / 只读角色碰不到
   const p = (await one(`select roles from admin_perms where action='digest.view'`)).roles;
   T('权限表：只有 owner / operator，不需要理由', JSON.stringify(p) === '["owner","operator"]' && !(await one(`select need_reason n from admin_perms where action='digest.view'`)).n, p);
-  T('admin_digest_* 不给 nbq_user / nbq_viewer / public 执行', (await one(`select bool_or(has_function_privilege(r, f, 'execute')) b from unnest(array['nbq_user','nbq_viewer','nbq_service']) r, unnest(array['admin_digest_list(int)','admin_digest_file(text,date,text)']) f`)).b === false);
+  T('admin_digest_* 不给 nbq_user / nbq_viewer / public 执行', (await one(`select bool_or(has_function_privilege(r, f, 'execute')) b from unnest(array['nbq_user','nbq_viewer','nbq_service']) r, unnest(array['admin_digest_list(int)','admin_digest_file(text,date,text)','admin_digest_file_k(text,date,text,text)']) f`)).b === false);
   await K.done();
 } catch (e) { await K.done(e) }
