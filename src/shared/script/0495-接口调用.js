@@ -185,7 +185,7 @@ if(NBQ_NET)nbqOffSync(NBQ_NET);
 // 登录保护（#732 2-6）：多标签刷新锁。所有者 2026-11-29 授权默认开（#864）；旧行为可在本机设 localStorage nbq_ff_loginsafe=0。出事远程关 off_loginsafe
 const NBQ_LOGINSAFE_ON=nbqFF('NBQ_LOGINSAFE_ON',(()=>{try{return localStorage.getItem('nbq_ff_loginsafe')!=='0'}catch(_){return true}})());
 // 「加入微信约球群」入口总开关（11-27 先全关，后续再决定是否打开）：关 = 首页浮钮 / 页脚 / 设置里的「微信约球群」都不显示（样式见 shared/style/0350）；
-// 「分享到微信群」是转发球局，不受影响。正式站默认关；任何设备可用 localStorage nbq_ff_community=1 单独打开；远程可关 off_community。守卫按行抽取，这一行必须单行、行尾不留注释
+// 「分享球局」里的微信群选项是转发球局，不受影响。正式站默认关；任何设备可用 localStorage nbq_ff_community=1 单独打开；远程可关 off_community。守卫按行抽取，这一行必须单行、行尾不留注释
 const NBQ_COMMUNITY_ON=nbqFF('NBQ_COMMUNITY_ON',(()=>{try{return localStorage.getItem('nbq_ff_community')==='1'}catch(_){return false}})());
 try{document.documentElement.classList.toggle('nbq-no-comm',!NBQ_COMMUNITY_ON)}catch(_){}
 /* ---- 新版本提示（#63 第 3 件，ADR 0013）----

@@ -27,6 +27,7 @@ const CARDS = [
       const p = await ctx.newPage(); p.on('pageerror', x => errs.push(f + ' ' + x.message)); p.asks = [];
       await p.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML }));
       await p.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await p.route('https://basemaps.cartocdn.com/**', r => r.abort()); await p.route('https://*.supabase.co/**', r => r.abort());
+      await p.route('**/api/watch/posts*', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"posts":[],"profiles":{}}' }));   // #16 起首页还读帖子
       await p.route('**/api/watch/content*', async r => { p.asks.push(r.request().url()); const a = await (p.api || api)();
         if (a === 'hang') return; if (a === 'abort') return r.abort();
         r.fulfill({ status: a.status || 200, contentType: 'application/json', body: JSON.stringify(a.body) }) });
