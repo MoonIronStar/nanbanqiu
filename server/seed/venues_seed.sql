@@ -113,6 +113,7 @@ insert into suburbs(name, postcode, centroid, city, state) values
   ('Keilor East', '3033', st_setsrid(st_makepoint(144.85662, -37.73432), 4326)::geography, 'melb', 'VIC'),
   ('Kensington', '3031', st_setsrid(st_makepoint(144.92767, -37.79412), 4326)::geography, 'melb', 'VIC'),
   ('Kew', '3101', st_setsrid(st_makepoint(145.03280, -37.80352), 4326)::geography, 'melb', 'VIC'),
+  ('Keysborough', '3173', st_setsrid(st_makepoint(145.17070, -38.00427), 4326)::geography, 'melb', 'VIC'),
   ('Kilsyth', '3137', st_setsrid(st_makepoint(145.31600, -37.80200), 4326)::geography, 'melb', 'VIC'),
   ('Kingsbury', '3083', st_setsrid(st_makepoint(145.03400, -37.71500), 4326)::geography, 'melb', 'VIC'),
   ('Kooyong', '3144', st_setsrid(st_makepoint(145.03500, -37.84194), 4326)::geography, 'melb', 'VIC'),
@@ -486,7 +487,8 @@ insert into venues(name, short_name, suburb, postcode, location, surface, surfac
   ('Yamala Park Tennis Club', 'Yamala Park TC', 'Frankston South', '3199', st_setsrid(st_makepoint(145.147400, -38.191800), 4326)::geography, 'hard', array['hard']::text[], null, false, false, 'club', 'suburb_centroid', 'active', 'melb'),
   ('Bacchus Marsh Tennis Club', 'Bacchus Marsh TC', 'Bacchus Marsh', '3340', st_setsrid(st_makepoint(144.448900, -37.679100), 4326)::geography, 'hard', array['hard']::text[], null, false, false, 'club', 'suburb_centroid', 'active', 'melb'),
   ('Diggers Rest Tennis Club', 'Diggers Rest TC', 'Diggers Rest', '3427', st_setsrid(st_makepoint(144.682600, -37.616400), 4326)::geography, 'hard', array['hard']::text[], null, false, false, 'club', 'suburb_centroid', 'active', 'melb'),
-  ('Melton South Tennis Club', 'Melton South TC', 'Melton South', '3338', st_setsrid(st_makepoint(144.564900, -37.706900), 4326)::geography, 'hard', array['hard']::text[], null, false, false, 'club', 'suburb_centroid', 'active', 'melb')
+  ('Melton South Tennis Club', 'Melton South TC', 'Melton South', '3338', st_setsrid(st_makepoint(144.564900, -37.706900), 4326)::geography, 'hard', array['hard']::text[], null, false, false, 'club', 'suburb_centroid', 'active', 'melb'),
+  ('Keysborough Tennis Club', 'Keysborough TC', 'Keysborough', '3173', st_setsrid(st_makepoint(145.174687, -37.989767), 4326)::geography, 'synthetic', array['synthetic','clay']::text[], 8, true, false, 'club', 'admin', 'active', 'melb')
 on conflict on constraint venues_short_name_suburb_pc_key do nothing;
 
 commit;
