@@ -1,5 +1,5 @@
 /* 一月看球（#1006）：类名一律 ao- 开头 */
-.ao-page{overflow:auto;background:var(--bg);color:var(--ink)}
+.ao-page{--num:color-mix(in srgb,var(--red) 55%,var(--amber));overflow:auto;background:var(--bg);color:var(--ink)}
 .ao-page[hidden]{display:none}
 .ao-top{display:flex;align-items:center;gap:6px;padding:10px 16px 10px 8px;font-size:17px}
 .ao-back{width:40px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--ink)}
@@ -104,3 +104,24 @@
 .ao-sh{display:block;padding:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left}
 .ao-ck{position:absolute;top:4px;left:6px;font-size:11px;font-style:normal;font-weight:700;color:var(--g)}
 .ao-strip button.on .ao-ck{color:var(--bg)}
+/* 帖子行、首页「正在约 / 大家在聊」（§9 #16，原型 v36 .y-row / .pt）：头像 36、标题 15、说明 13、标签 12 */
+.ao-list{margin:0;padding:0;list-style:none}
+.ao-list li{border-bottom:1px solid var(--line)}
+.ao-list li:last-child{border-bottom:0}
+.ao-row{display:flex;gap:12px;align-items:flex-start;width:100%;padding:14px 0;background:none;color:var(--ink);text-align:left}
+.ao-row>.av{flex:none;width:36px;height:36px;margin-top:1px}
+.ao-rc{display:block;flex:1;min-width:0}
+.ao-rt{display:block;font-size:15px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+.ao-rm{display:block;margin-top:2px;font-size:13px;line-height:1.45;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ao-rf{display:flex;align-items:center;gap:6px;margin-top:7px;min-height:20px}
+.ao-pt{display:inline-block;height:20px;padding:0 8px;border-radius:10px;font-size:12px;line-height:20px;white-space:nowrap;color:var(--mut);background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.ao-pt.who{color:var(--tone);background:color-mix(in srgb,var(--tone) 10%,transparent);font-weight:600}
+.ao-tail{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:12px;color:var(--mut);white-space:nowrap}
+.ao-tail b{color:var(--num)}.ao-tail b.in{color:var(--g)}
+.ao-faces{display:inline-flex;gap:3px}
+.ao-faces .av{width:20px;height:20px}
+.ao-h2{margin-top:40px}
+.ao-nopost{margin:0;padding:32px 0;text-align:center;font-size:17px;font-weight:700}
+.ao-fskel i:first-child{height:18px;border-radius:9px}
+.ao-h{font-family:"Iowan Old Style",Georgia,"Songti SC",serif}
+@media(max-width:359px){.ao-faces{display:none}}
