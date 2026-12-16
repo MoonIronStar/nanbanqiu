@@ -147,7 +147,7 @@ try {
   {
     const { ctx, pg, pe } = await open(); await loginAs(pg, 'a2@x.com');
     // 已接真数据的页面：每接一页在这里加一个（11-12 起由 #27 第 4 步各块追加）；和页面里的 REAL_PAGES 必须一致
-    const REAL = ['account', 'review', 'venues', 'users', 'games', 'safety', 'admin', 'cities', 'switches', 'internal', 'digests', 'watch',
+    const REAL = ['account', 'review', 'venues', 'users', 'games', 'safety', 'admin', 'cities', 'switches', 'internal', 'digests', 'watch', 'watchposts',
       'overview', 'cards', 'regions', 'traffic', 'growth', 'platform', 'env', 'life', 'after', 'grow', 'sb', 'stopic', 'ssched', 'sguide', 'events', 'buddystats'];
     T('7.0 页面登记的真数据页（REAL_PAGES）和这里的清单一致', JSON.stringify(Object.keys(await pg.evaluate(() => Object.fromEntries(Object.keys(REAL_PAGES).map(k => [k, 1])))).sort()) === JSON.stringify([...REAL].sort()), await pg.evaluate(() => Object.keys(REAL_PAGES)));
     const keys = await pg.evaluate(() => [...new Set([...PAGES.filter(p => p[0] !== 'h').map(p => p[0]), 'life', 'after', 'grow', 'sb', 'stopic', 'ssched', 'sguide', 'no_such_page'])]);
@@ -280,7 +280,7 @@ try {
     await pg.click('#nav [data-pg="digests"]');
     T('7f.1 每日海报页读到真数据：日期、状态、球场、当时 / 现在空位', await until(async () => /海报测试场/.test(await page())) && new RegExp(d1).test(await page()) && /已发邮件/.test(await page()) && /当时空位/.test(await page()), (await page()).slice(0, 300));
     T('7f.2 球局已不在（现在空位 0）：标「已满 / 取消」并提示重出图', /已满 \/ 取消/.test(await page()) && /可能需要重出图/.test(await page()), (await page()).slice(0, 300));
-    T('7f.3 缩略图只带城市 / 日期 / 文件名去取（不含桶里的完整键）', await pg.evaluate(() => [...document.querySelectorAll('#page img')].every(i => /^\/admin\/api\/digests\/file\?city=melb&date=\d{4}-\d{2}-\d{2}&name=[\w.-]+$/.test(i.dataset.rdgSrc)) && document.querySelectorAll('#page img').length === 1));
+    T('7f.3 缩略图只带城市 / 日期 / 文件名去取（不含桶里的完整键）', await pg.evaluate(() => [...document.querySelectorAll('#page img')].every(i => /^\/admin\/api\/digests\/file\?city=melb&date=\d{4}-\d{2}-\d{2}&kind=(day|week)&name=[\w.-]+$/.test(i.dataset.rdgSrc)) && document.querySelectorAll('#page img').length === 1));
     T('7f.4 没有页面报错', !pe.filter(e => !/digests\/file|503|Failed to load resource/.test(String(e))).length, pe); await ctx.close();
   }
 
