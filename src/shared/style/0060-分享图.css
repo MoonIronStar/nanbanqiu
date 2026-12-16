@@ -1,8 +1,10 @@
-/* ===== 分享图：正反两面 ===== */
+/* ===== 分享图：朋友圈正反两面；小红书球员卡单面竖版 ===== */
 .shot{position:relative;width:640px;height:520px;border-radius:28px;background:#EEF0EC;overflow:hidden;flex:none}
 .shot .fw,.shot .bw{position:absolute;width:300px;height:430px}
 .shot .fw{left:40px;top:40px;transform:rotate(-4deg)}
 .shot .bw{left:312px;top:46px;transform:rotate(5deg)}
+.shot.xhs{width:360px;height:480px;border-radius:20px}
+.shot.xhs .fw{left:30px;top:25px;transform:none}
 .shot .pc{margin:0;box-shadow:0 1px 2px rgba(0,0,0,.14),0 26px 40px -24px rgba(10,30,20,.5)!important}
 .shot .pc-foot .bdg{display:none}
 .shot .bk{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff}
