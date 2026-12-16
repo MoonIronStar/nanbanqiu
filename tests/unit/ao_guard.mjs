@@ -15,7 +15,7 @@ T('体积：脚本文件找得到（防正则失效）', js.length >= 7, js);
 
 // ② CSS：每个选择器都以 .ao- / #ao 开头（@media 里面的也查）
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
-const css = strip(read(CSS)), bad = [];
+const css = strip(read(CSS)).replace(/@media[^{]*\{/g, ''), bad = [];   // @media 头不是选择器，里面的规则照查
 for (const m of css.matchAll(/([^{}@;]+)\{/g)) { const sel = m[1].trim(); if (!sel || /^\d+%$|^(from|to)$/.test(sel)) continue;
   for (const one of sel.split(',')) { const s = one.trim(); if (s && !/^(\.ao-|#ao)/.test(s)) bad.push(s) } }
 T('CSS：选择器全部以 .ao- / #ao 开头（裸标签会污染全站）', bad.length === 0, bad);
