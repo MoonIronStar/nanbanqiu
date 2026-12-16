@@ -866,7 +866,7 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - 发起约看 = 同一接口带 `meet:{at:'HH:MM', place, capacity: 2|4|6|null}` 且必须带没结束的 `session`；时间 / 地点只认内容里的 `meetTimes[d|n]` / `places[].label`，没配时用固定值（日场 09:45 / 10:45 / 11:15，夜场 17:00 / 17:45 / 18:30；Garden Square 入口 / Birrarung Marr 入口 / Grand Slam Oval），否则 422 `invalid`；场次已结束 409 `watch_meet_closed`；`off_ao_meet` 开着 403。同事务建组线程、发起人入组、补「我要去」。限频每天 3 次（`watch_meet_limit`）。
 - 账号转注销 / 封禁（`pg/watch_posts`）：自己发起的约看取消（组里发提示）、退出所有组释放名额。组聊天在场次过去 90 天后由 `job_watch_chat_cleanup` 删除。
 - `GET /api/watch/posts?session=&player=&kind=player|session&cursor=&limit=`（登录可选）→ `{posts[{…场边帖字段, player_key, session_key}], next, topics, profiles}`；游标分页，默认 20、最多 50；`off_ao` 开着 403。
-- `GET /api/watch/posts/:id`（登录可选）→ `{post, replies[], profiles}`；不是看球帖 / 看不到（隐藏、删除、屏蔽）一律 404。约看帖（列表与详情）多 `meet:{at, place, capacity, count, cancelled, closed, joined, removed, thread, members}`：匿名 `members` / `thread` 为 null；名单过滤互相屏蔽的人，资料并进 `profiles`；`off_ao_meet` 开着不带。「我的搭子组」用 `GET /api/threads?watch=1`。
+- `GET /api/watch/posts/:id`（登录可选）→ `{post, replies[], profiles}`；不是看球帖 / 看不到（隐藏、删除、屏蔽）一律 404。约看帖（列表与详情）多 `meet:{at, place, capacity, members, cancelled, closed, joined, removed, thread, last, people}`：`members` 是在组人数；`people:[{id,is_host}]` 列表最多 3 个、详情全部，匿名为空，过滤互相屏蔽的人，资料并进 `profiles`；`thread` / `last:{body,at,sender}` 只给在组成员；`off_ao_meet` 开着不带 `meet`。`?mine=1` 只列我在组里的帖子（「我的搭子组」）。
 
 ## 一月看球 · 约看加入 / 退出 / 移出 / 取消（#1006 #24，ADR 0028，`pg/watch_join`）
 - `POST /api/watch/posts/:id/join {hello?}`（登录）→ `{post, joined:true, members}`；一个事务里锁 `watch_post` 父行、查开关 / 可见 / 没取消 / 场次没结束 / 没被移出 / 与在组成员无屏蔽 / 限频，再锁内数人（满员 409 `watch_meet_full`）。已在组再点 = 成功且不计限频；退出后再加入 = 清空 `left_at`（可能已满）；加入时顺手补「我要去」。招呼 ≤ 60 字、禁链接与转票词，**只校验不落地**（第一条组消息在 #25）。

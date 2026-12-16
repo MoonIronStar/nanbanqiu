@@ -53,9 +53,11 @@ try {
   const state = async () => (await admin.query(`select w.cancelled_at is not null c, count(m.*) filter (where m.left_at is null)::int n from watch_post w join watch_member m on m.post_id=w.post_id where w.post_id=$1 group by w.cancelled_at`, [mid])).rows[0];
   await call('POST', `/api/watch/posts/${mid}/join`, tB, {});
   r = await call('GET', '/api/watch/posts/' + mid, tB); let mm = r.j.post.meet;
-  T('详情带约看信息 + 成员资料', mm?.at === '17:45' && mm.count === 2 && mm.joined && mm.thread && mm.members.length === 2 && mm.members.every(i => r.j.profiles[i]), mm);
-  r = await call('GET', '/api/watch/posts/' + mid, null); mm = r.j.post.meet; T('匿名只有人数、没有名单和线程', mm.count === 2 && mm.members === null && mm.thread === null && !mm.joined, mm);
-  T('列表也带 meet', (await call('GET', '/api/watch/posts', null)).j.posts.some(x => x.id === mid && x.meet?.count === 2));
+  T('详情带约看信息 + 成员资料', mm?.at === '17:45' && mm.members === 2 && mm.joined && mm.thread && mm.last === null && mm.people.length === 2 && mm.people[0].is_host && mm.people.every(i => r.j.profiles[i.id]), mm);
+  r = await call('GET', '/api/watch/posts/' + mid, null); mm = r.j.post.meet; T('匿名只有人数、没有名单和线程', mm.members === 2 && mm.people.length === 0 && mm.thread === null && !mm.joined, mm);
+  T('列表也带 meet', (await call('GET', '/api/watch/posts', null)).j.posts.some(x => x.id === mid && x.meet?.members === 2));
+  r = await call('GET', '/api/watch/posts?mine=1', tB); T('mine=1 只给我在组里的', r.j.posts.length === 1 && r.j.posts[0].id === mid, r.j);
+  T('匿名 mine=1 为空', (await call('GET', '/api/watch/posts?mine=1', null)).j.posts.length === 0);
   await st(AU.b, 'banned'); let x = await state(); T('成员封禁：退组、约看不取消', !x.c && x.n === 1, x);
   await st(AU.b, 'active'); await st(AU.a, 'banned'); x = await state(); T('发起人封禁：取消、退组', x.c && x.n === 0, x);
   await st(AU.a, 'active');

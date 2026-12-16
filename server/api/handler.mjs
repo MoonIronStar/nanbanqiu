@@ -147,6 +147,7 @@ export const WATCH_FEED_SQL = `select ${SB_POST_COLS}, w.player_key, w.session_k
      and ($1::text is null or w.session_key = $1) and ($2::text is null or w.player_key = $2)
      and ($3::text is distinct from 'player' or w.player_key is not null) and ($3::text is distinct from 'session' or w.session_key is not null)
      and ($4::timestamptz is null or (p.publish_at, p.id) < ($4::timestamptz, $5::uuid))
+     and (not $7::boolean or exists (select 1 from watch_member m where m.post_id = p.id and m.user_id = nbq_uid() and m.left_at is null))
    order by p.publish_at desc, p.id desc limit $6`;
 export const WATCH_POST_SQL = `select ${SB_POST_COLS}, p.status, sb_post_public(p.id, nbq_uid()) as public, w.player_key, w.session_key from sb_posts p join watch_post w on w.post_id = p.id where p.id = $1 and p.scene = 'ao27'`;
 export const SB_REPLIES_SQL = `select r.id::float8 as id, r.user_id, r.to_user, r.body, r.created_at, coalesce(r.user_id = nbq_uid(), false) as mine, (r.status = 'hidden') as hidden
@@ -194,10 +195,10 @@ async function sbPosts(q, d, rows, lim) {
     profiles: Object.fromEntries((uids.length ? (await q(SB_PROFILES_SQL, [uids])).rows : []).map(x => [x.id, x])) };
 }
 // 看球帖带上约看信息（时间 / 地点 / 人数 / 成员）：规则全在 api_watch_meets 里；成员资料并进 profiles
-async function watchMeets(q, out, posts) {
-  const meets = (await one(q, 'select api_watch_meets($1::uuid[]) as r', [posts.map(x => x.id)])).r;
+async function watchMeets(q, out, posts, people = null) {
+  const meets = (await one(q, 'select api_watch_meets($1::uuid[], $2::int) as r', [posts.map(x => x.id), people])).r;
   for (const x of posts) if (meets[x.id]) x.meet = meets[x.id];
-  const uids = [...new Set(Object.values(meets).flatMap(m => m.members ?? []))].filter(id => !out.profiles[id]);
+  const uids = [...new Set(Object.values(meets).flatMap(m => m.people.map(x => x.id)))].filter(id => !out.profiles[id]);
   if (uids.length) for (const r of (await q(SB_PROFILES_SQL, [uids])).rows) out.profiles[r.id] = r;
   return out;
 }
@@ -625,7 +626,7 @@ const ROUTES = {
   'GET /api/watch/posts': (req, d, p) => act(req, d, p, async q => {
     const { u, lim, ts, id } = sbPage(req, 'cursor'), session = u.get('session'), player = u.get('player'), kind = u.get('kind');
     if ((session !== null && !/^\d{4}-\d{2}-\d{2}:[dn]$/.test(session)) || (player !== null && !/^[a-z0-9_-]{1,40}$/.test(player)) || (kind !== null && !['player', 'session'].includes(kind))) throw bad();
-    const n = lim ?? 20, out = await sbPosts(q, d, (await q(WATCH_FEED_SQL, [session, player, kind, ts, id, n + 1])).rows, n); return watchMeets(q, out, out.posts) }, { body: false, anon: true }),
+    const n = lim ?? 20, out = await sbPosts(q, d, (await q(WATCH_FEED_SQL, [session, player, kind, ts, id, n + 1, u.get('mine') === '1'])).rows, n); return watchMeets(q, out, out.posts, 3) }, { body: false, anon: true }),
   'GET /api/watch/posts/:id': (req, d, p) => act(req, d, p, async (q, b, x) => {
     const post = (await q(WATCH_POST_SQL, [x.id])).rows[0]; if (!post) throw Object.assign(new Error('not_found'), { code: 'P0001' });
     const replies = (await q(SB_REPLIES_SQL, [x.id])).rows, uids = [...new Set([post.user_id, ...replies.flatMap(r => [r.user_id, r.to_user])].filter(Boolean))];
