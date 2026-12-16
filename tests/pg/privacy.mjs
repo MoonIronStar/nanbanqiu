@@ -78,8 +78,17 @@ try {
   r = await call(A, `select api_export_me()`); T('#71 过期后被忽略的申请显示「已失效」', r.ok && r.v.buddy_requests.find(x => x.direction === 'sent').status === 'expired', r.v && r.v.buddy_requests);
   const fnSrc = (await q(`select prosrc from pg_proc where proname = 'api_export_me'`)).rows[0].prosrc;
   const mig = fs.readFileSync(path.join(DIR, 'server/migrations/20261113_export_more.sql'), 'utf8');
-  let e1 = null; try { await q(mig); await q(mig); await q(fs.readFileSync(path.join(DIR, 'server/migrations/20261121_racket_series.sql'), 'utf8')); await q(fs.readFileSync(path.join(DIR, 'server/migrations/20261122_racket_held.sql'), 'utf8')); await q(fs.readFileSync(path.join(DIR, 'server/migrations/20261208_growth_logs.sql'), 'utf8')); await q(fs.readFileSync(path.join(DIR, 'server/migrations/20261209_growth_assess.sql'), 'utf8')); await q(fs.readFileSync(path.join(DIR, 'server/migrations/20261211_growth_open.sql'), 'utf8')); await q(fs.readFileSync(path.join(DIR, 'server/migrations/20261211_growth_open_v2.sql'), 'utf8')) /* #377：api_export_me 后被新迁移重新定义，按顺序再跑 */ } catch (e) { e1 = e.message } T('#71 迁移连跑两次不报错', e1 === null, e1);
+  let e1 = null; try { await q(mig); await q(mig); await q(fs.readFileSync(path.join(DIR, 'server/migrations/20261121_racket_series.sql'), 'utf8')); await q(fs.readFileSync(path.join(DIR, 'server/migrations/20261122_racket_held.sql'), 'utf8')); await q(fs.readFileSync(path.join(DIR, 'server/migrations/20261208_growth_logs.sql'), 'utf8')); await q(fs.readFileSync(path.join(DIR, 'server/migrations/20261209_growth_assess.sql'), 'utf8')); await q(fs.readFileSync(path.join(DIR, 'server/migrations/20261211_growth_open.sql'), 'utf8')); await q(fs.readFileSync(path.join(DIR, 'server/migrations/20261211_growth_open_v2.sql'), 'utf8')) /* #377：api_export_me 后被新迁移重新定义，按顺序再跑 */; await q(fs.readFileSync(path.join(DIR, 'server/migrations/20261218_watch_privacy.sql'), 'utf8')) /* #21：看球导出与注销 */ } catch (e) { e1 = e.message } T('#71 迁移连跑两次不报错', e1 === null, e1);
   T('#71 迁移里的函数与 schema.sql 一致', (await q(`select prosrc from pg_proc where proname = 'api_export_me'`)).rows[0].prosrc === fnSrc);
+  // ---------- 一月看球（#1006 #21）：导出含看球帖 / 关注 / 我要去 / 投票，场边段不含看球帖 ----------
+  const wp = (await one(`insert into sb_posts(user_id, city, body, forever, scene) values ($1,'melb','辛纳夜场见',true,'ao27') returning id`, [A])).id;
+  await q(`insert into sb_posts(user_id, city, body, forever) values ($1,'melb','场边帖',true)`, [A]);
+  await q(`insert into watch_post(post_id, event_id, player_key, session_key) values ($1,'ao27','sinner','2027-01-17:n')`, [wp]);
+  await q(`insert into watch_follow(user_id,event_id,player_key) values ($1,'ao27','sinner')`, [A]); await q(`insert into watch_attend(user_id,event_id,session_key) values ($1,'ao27','2027-01-17:n')`, [A]); await q(`insert into watch_vote(user_id,event_id,poll_id,choice) values ($1,'ao27','champ',2)`, [A]);
+  await q(`delete from rate_hits where grp = 'export'`);
+  r = await call(A, `select api_export_me()`); const XW = r.v?.watch, XB = r.v?.sideline;
+  T('#21 导出含看球帖（带球员 / 场次）、关注、我要去、投票', r.ok && XW.posts.length === 1 && XW.posts[0].text === '辛纳夜场见' && XW.posts[0].player === 'sinner' && XW.posts[0].session === '2027-01-17:n' && XW.follows[0].player === 'sinner' && XW.attends[0].session === '2027-01-17:n' && XW.votes[0].choice === 2, XW);
+  T('#21 导出的场边段不含看球帖，场边帖仍在', XB.posts.length === 1 && XB.posts[0].body === '场边帖', XB.posts);
   await q(`delete from buddies`); await q(`delete from buddy_requests`); await q(`delete from user_rackets`); await q(`delete from utr_changes`);   // 清掉本段的数据，后面按总数核对的用例不受影响
   r = await call(A, `select api_export_me()`); T('每天只能导出 1 次', !r.ok && r.err === 'rate_limited' && +r.detail > 80000, r);
   r = await call(null, `select api_export_me()`); T('没登录不能导出', !r.ok && r.err === 'login_required', r);
@@ -115,7 +124,10 @@ try {
   await q(`update email_outbox set status='sent', sent_at=now() where merge_key='k2'`);
   const [f1, g1] = [F, G].sort(); const tf = (await one(`insert into threads(kind,user_a,user_b) values ('dm',$1,$2) returning id`, [f1, g1])).id;
   await q(`insert into messages(thread_id,sender_id,body) values ($1,$2,'以前的消息')`, [tf, F]);
+  await q(`insert into watch_follow(user_id,event_id,player_key) values ($1,'ao27','sinner'),($2,'ao27','sinner')`, [F, G]); await q(`insert into watch_attend(user_id,event_id,session_key) values ($1,'ao27','2027-01-17:n'),($2,'ao27','2027-01-17:n')`, [F, G]); await q(`insert into watch_vote(user_id,event_id,poll_id,choice) values ($1,'ao27','champ',1),($2,'ao27','champ',2)`, [F, G]);
   r = await svc(`select job_anonymize_deleted()`); T('匿名化任务运行', r.ok && r.v === 1, r);
+  T('#21 注销匿名化：删 TA 的关注 / 我要去 / 投票，别人的不动', +(await one(`select (select count(*) from watch_follow where user_id=$1)+(select count(*) from watch_attend where user_id=$1)+(select count(*) from watch_vote where user_id=$1) as count`, [F])).count === 0 && +(await one(`select (select count(*) from watch_follow where user_id=$1)+(select count(*) from watch_attend where user_id=$1)+(select count(*) from watch_vote where user_id=$1) as count`, [G])).count === 3);
+
   const fu = await one(`select * from users where id=$1`, [F]);
   T('性别、注册设备 / IP、退订 token 清空', fu.gender === null && fu.signup_device === null && fu.signup_ip === null && fu.email_unsub_token === null && fu.nickname === '已注销' && fu.email === null);
   T('旧推送订阅、设备、改性别记录删除', +(await one(`select (select count(*) from push_subscriptions where user_id=$1)+(select count(*) from user_devices where user_id=$1)+(select count(*) from gender_changes where user_id=$1) n`, [F])).n === 0);
