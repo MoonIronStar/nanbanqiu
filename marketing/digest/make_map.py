@@ -87,8 +87,8 @@ def basemap(bb):
     import treasure_map as M
     M.RIVER_W = max(4, min(10, 3.6 / span))     # 视野越大河画得越细
     d['ocean'] = smooth(d.get('ocean', []), 2.5 / M.T.FIT[2])     # 约 2.5 像素：只去毛刺，保留岸线形状
-    length = lambda l: sum(math.dist(a, b) for a, b in zip(l, l[1:]))
-    return d, [l for l in d.get('river', []) if length(l) > span * .12]     # 只留大河，小溪不画
+    # 河只画 Yarra 主河道（和周报同一份）。别用瓦片里的河线：是上百段碎线，按单段长度过滤会把河画断（12-16）
+    return d, [M.YARRA]
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
