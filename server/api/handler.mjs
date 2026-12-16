@@ -43,8 +43,8 @@ const why = e => { const c = String(e && e.code || ''), m = String(e && e.messag
 // ---- 写操作（5g-3 第 3 步）：规则全在数据库的 api_ 函数里，这里只管登录、参数格式、错误码 → HTTP 状态 ----
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // 数据库错误（P0001，message = 错误码，见 tests/spec/api_spec.md §1）→ HTTP 状态；表里没有的按 409
-const ST403 = new Set(['forbidden', 'women_only', 'blocked', 'not_host', 'invite_closed', 'invite_played_only', 'invite_declined_twice', 'not_in_game', 'register_paused']);
-const ST422 = new Set(['invalid', 'postpone_too_late', 'invite_self', 'counter_same', 'time_past', 'time_out_of_range', 'report_note_required', 'message_link', 'nickname_not_allowed', 'adult_required', 'topic_too_generic', 'topic_name_not_allowed', 'buddy_self']);
+const ST403 = new Set(['forbidden', 'women_only', 'blocked', 'not_host', 'invite_closed', 'invite_played_only', 'invite_declined_twice', 'not_in_game', 'register_paused', 'watch_off', 'watch_cannot_join']);
+const ST422 = new Set(['invalid', 'watch_bad_key', 'watch_ticket_trade', 'watch_session_past', 'watch_poll_closed', 'postpone_too_late', 'invite_self', 'counter_same', 'time_past', 'time_out_of_range', 'report_note_required', 'message_link', 'nickname_not_allowed', 'adult_required', 'topic_too_generic', 'topic_name_not_allowed', 'buddy_self']);
 export const statusOf = code => code === 'login_required' ? 401 : code === 'not_found' ? 404 : code === 'pact_required' ? 428 : code === 'restore_expired' ? 410
   : /^account_/.test(code) || ST403.has(code) ? 403 : ST422.has(code) ? 422
   : code !== 'game_open_limit' && /(_limit|_too_fast)$|^rate_limited$|^otp_/.test(code) ? 429 : 409;
@@ -131,16 +131,24 @@ const SB_POST_COLS = `p.id, p.user_id, p.city, p.body, p.topic_id, p.floor, p.ve
     coalesce(p.user_id = nbq_uid(), false) as mine,
     exists (select 1 from sb_balls b where b.post_id = p.id and b.user_id = nbq_uid()) as my_ball`;
 export const SB_FEED_SQL = `select ${SB_POST_COLS}, ${SB_CUR} as cur from sb_posts p
-   where p.city = $1 and p.status = 'visible' and p.deleted_at is null and p.publish_at <= now()
+   where p.city = $1 and p.status = 'visible' and p.deleted_at is null and p.scene is null and p.publish_at <= now()
      and (p.forever or p.publish_at > now() - interval '48 hours')   -- 先缩范围，别逐行判权限扫全部历史；能不能看仍由 sb_post_public 判
      and sb_post_public(p.id, nbq_uid()) and ($2::text is null or p.topic_id = $2) and ($6::uuid is null or p.venue_id = $6::uuid)
      and ($3::timestamptz is null or (p.publish_at, p.id) < ($3::timestamptz, $4::uuid))
    order by p.publish_at desc, p.id desc limit $5`;
 export const SB_MINE_SQL = `select ${SB_POST_COLS}, p.status, sb_post_public(p.id, nbq_uid()) as public, ${SB_CUR} as cur from sb_posts p
-   where p.user_id = nbq_uid() and p.deleted_at is null
+   where p.user_id = nbq_uid() and p.deleted_at is null and p.scene is null
      and ($1::timestamptz is null or (p.publish_at, p.id) < ($1::timestamptz, $2::uuid))
    order by p.publish_at desc, p.id desc limit $3`;
 export const SB_POST_SQL = `select ${SB_POST_COLS}, p.status, sb_post_public(p.id, nbq_uid()) as public from sb_posts p where p.id = $1`;   // 行级权限：看不到 = 没有这一行 = 404
+// 看球帖（#13，ADR 0028）：同一套行级权限（sb_post_public），只取 scene = 'ao27'；kind = player / session 只看带球员 / 带场次的
+export const WATCH_FEED_SQL = `select ${SB_POST_COLS}, w.player_key, w.session_key, ${SB_CUR} as cur from sb_posts p join watch_post w on w.post_id = p.id
+   where p.scene = 'ao27' and p.status = 'visible' and p.deleted_at is null and p.publish_at <= now() and sb_post_public(p.id, nbq_uid())
+     and ($1::text is null or w.session_key = $1) and ($2::text is null or w.player_key = $2)
+     and ($3::text is distinct from 'player' or w.player_key is not null) and ($3::text is distinct from 'session' or w.session_key is not null)
+     and ($4::timestamptz is null or (p.publish_at, p.id) < ($4::timestamptz, $5::uuid))
+   order by p.publish_at desc, p.id desc limit $6`;
+export const WATCH_POST_SQL = `select ${SB_POST_COLS}, p.status, sb_post_public(p.id, nbq_uid()) as public, w.player_key, w.session_key from sb_posts p join watch_post w on w.post_id = p.id where p.id = $1 and p.scene = 'ao27'`;
 export const SB_REPLIES_SQL = `select r.id::float8 as id, r.user_id, r.to_user, r.body, r.created_at, coalesce(r.user_id = nbq_uid(), false) as mine, (r.status = 'hidden') as hidden
    from sb_replies r where r.post_id = $1 and r.deleted_at is null and (r.status = 'visible' or r.user_id = nbq_uid()) order by r.created_at, r.id limit 200`;
 // 通知列表（12-12 起带场边三种：sb_ball / sb_reply / sb_reply_to）。场边的正文按「我现在看得到的」取（行级权限 + 没删没隐藏）：
@@ -155,8 +163,8 @@ export const NOTIF_LIST_SQL = `select n.id::float8 as id, n.kind, n.game_id, n.i
 export const SB_TOPICS_SQL = `select id, title, kind from sb_topics where id = any($1::text[])`;
 export const SB_PROFILES_SQL = `select id, member_no, nickname, last_initial, avatar_kind, avatar_animal, avatar_color, seal_roll, card_theme, level, gone from public_profiles where id = any($1::uuid[])`;
 const SB_CURSOR = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
-const sbPage = req => {   // 查询参数：before（游标）、limit（1–max，默认 def）；格式不对一律 422 invalid
-  const u = new URL(req.url).searchParams, lim = u.get('limit'), before = u.get('before'), m = before === null ? null : SB_CURSOR.exec(before);
+const sbPage = (req, cur = 'before') => {   // 查询参数：before（游标）、limit（1–max，默认 def）；格式不对一律 422 invalid
+  const u = new URL(req.url).searchParams, lim = u.get('limit'), before = u.get(cur), m = before === null ? null : SB_CURSOR.exec(before);
   if (lim !== null && !/^\d{1,3}$/.test(lim)) throw bad(); if (before !== null && !m) throw bad();
   return { u, lim: lim === null ? null : Math.min(Math.max(+lim, 1), 50), ts: m ? m[1] : null, id: m ? m[2] : null };
 };
@@ -592,6 +600,36 @@ const ROUTES = {
   'GET /api/watch/content': (req, d, p) => act(req, d, p, async q => {
     const v = new URL(req.url).searchParams.get('v'); if (v !== null && !/^\d{1,9}$/.test(v)) throw bad();
     return (await one(q, `select watch_content_public('ao27', $1::int) as c`, [v === null ? null : +v])).c ?? { version: 0 } }, { body: false, anon: true }),
+  // 一月看球 #12（ADR 0028）：关注 / 我要去 / 投票都写「目标状态」不是切换，重试安全；规则（开关、键在已发布配置里、场次没结束、限频）全在 api_watch_* 里
+  'GET /api/watch/summary': (req, d, p) => act(req, d, p, async q => (await one(q, `select api_watch_summary('ao27') as s`)).s, { body: false, anon: true }),
+  'PUT /api/watch/follow': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (typeof b.on !== 'boolean') throw bad();
+    return (await one(q, `select api_watch_follow('ao27', $1, $2) as r`, [str(b.player), b.on])).r }),
+  'PUT /api/watch/attend': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (typeof b.on !== 'boolean') throw bad();
+    return (await one(q, `select api_watch_attend('ao27', $1, $2) as r`, [str(b.session), b.on])).r }),
+  'PUT /api/watch/vote': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (!Number.isInteger(b.choice)) throw bad();
+    return (await one(q, `select api_watch_vote('ao27', $1, $2) as r`, [str(b.poll), b.choice])).r }),
+  'GET /api/watch/posts': (req, d, p) => act(req, d, p, async q => {
+    const { u, lim, ts, id } = sbPage(req, 'cursor'), session = u.get('session'), player = u.get('player'), kind = u.get('kind');
+    if ((session !== null && !/^\d{4}-\d{2}-\d{2}:[dn]$/.test(session)) || (player !== null && !/^[a-z0-9_-]{1,40}$/.test(player)) || (kind !== null && !['player', 'session'].includes(kind))) throw bad();
+    const n = lim ?? 20; return sbPosts(q, d, (await q(WATCH_FEED_SQL, [session, player, kind, ts, id, n + 1])).rows, n) }, { body: false, anon: true }),
+  'GET /api/watch/posts/:id': (req, d, p) => act(req, d, p, async (q, b, x) => {
+    const post = (await q(WATCH_POST_SQL, [x.id])).rows[0]; if (!post) throw Object.assign(new Error('not_found'), { code: 'P0001' });
+    const replies = (await q(SB_REPLIES_SQL, [x.id])).rows, uids = [...new Set([post.user_id, ...replies.flatMap(r => [r.user_id, r.to_user])].filter(Boolean))];
+    return { post: (await sbPhotos(q, d, [post]))[0], replies, profiles: Object.fromEntries((await q(SB_PROFILES_SQL, [uids])).rows.map(r => [r.id, r])) } }, { ids: ['id'], body: false, anon: true }),
+  'POST /api/watch/posts': (req, d, p) => act(req, d, p, async (q, b) =>
+    (await one(q, 'select api_watch_post($1::jsonb) as r', [JSON.stringify({ text: b.text, player: b.player, session: b.session, ...(b.meet === undefined ? {} : { meet: b.meet }) })])).r, { idem: 'POST /api/watch/posts' }),
+  // 一月看球 #24（第三批）：约看加入 / 退出 / 移出 / 取消。规则（开关 off_ao_meet、锁父行、满员、屏蔽、被移出、限频）全在 api_watch_* 里；加入本身幂等，不另认 Idempotency-Key
+  'POST /api/watch/posts/:id/join': (req, d, p) => act(req, d, p, async (q, b, x) => {
+    if (b.hello != null && typeof b.hello !== 'string') throw bad();   // 招呼给了却不是文字：报 422，不能当没填就放行
+    return (await one(q, 'select api_watch_join($1, $2) as r', [x.id, b.hello == null ? null : b.hello])).r }, { ids: ['id'] }),
+  'POST /api/watch/posts/:id/leave': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_watch_leave($1) as r', [x.id])).r, { ids: ['id'] }),
+  'POST /api/watch/posts/:id/remove': (req, d, p) => act(req, d, p, async (q, b, x) => {
+    if (!UUID.test(str(b.user) || '')) throw bad();
+    return (await one(q, 'select api_watch_remove($1, $2) as r', [x.id, b.user])).r }, { ids: ['id'] }),
+  'POST /api/watch/posts/:id/cancel': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_watch_cancel($1) as r', [x.id])).r, { ids: ['id'] }),
   // 场边照片上传（#393 P1，ADR 0015）：路径 <名>-f|t|b（原图 / 缩略 / 极小图），带不带 <用户 id> 段都行，带了必须是本人。存储访问只经 d.photos（photo_store.mjs），没配桶 = 503
   // 读图（#393 P2）：不用登录、不查库，靠签名地址（photo_sign.mjs）；图在 R2，不暴露公共域名
   'GET /api/sideline/photo/:uid/:name': photoGet,

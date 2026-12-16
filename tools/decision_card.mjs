@@ -6,6 +6,7 @@ import fs from 'fs'; import path from 'path'; import { execFileSync } from 'chil
 import { REPO } from './lib/repo.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 需要独立复核的路径（ADR 0012，11-13 收窄：只留公共层 / 接口 / 迁移；tools、.github、skills、测试辅助改为自助 + CI + 每周抽查）
+// 12-15（省额度）：只改 docs/ 与 .claude/skills/ 的 PR 不进这里 = 免独立复核，不开复核会话；tests/unit/decision_card.mjs 守着，别往这里加文档路径
 export const REVIEW = [/^src\/shared\/script\/(0130|0140|0155|0495)/, /^server\/(api|admin)\//, /^server\/migrations\//, /^schema\.sql$/, /^tests\/(run_all\.mjs|lib\/)/, /^functions\//];
 const toRe = p => { const d = p.endsWith('/'); let s = p.replace(/^\//, '').replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*'); return new RegExp('^' + s + (d ? '' : '$|^' + s + '/')) };
 // CODEOWNERS 里写了 @SMG562 的行 = 红线

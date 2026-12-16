@@ -1,6 +1,6 @@
 // PR 描述核对（11-04）：改了前台 / 接口 / 库的 PR，描述里必须有「入口清单」（这份用户可改数据的全部修改入口 × 是否写服务器 × 读回在哪 × 测试），
 //   否则 CI 变红；较大风险的 PR 还要有真机两项「刷新后还在」「换设备登录还在」这两行，合并时（--merge）要求已勾。
-// 用法：node tools/pr_body_check.mjs <PR号> [--merge]　　或被测试 import：checkBody(body, files, {merge})
+// 用法：node tools/pr_body_check.mjs <PR号> [--merge]　　或被测试 import：checkBody(body, files, {merge, created, md, src})
 import { execFileSync } from 'child_process'; import { fileURLToPath } from 'url'; import { realpathSync } from 'fs';
 import { REPO } from './lib/repo.mjs';
 const CODE = /^(src\/|server\/|schema\.sql|sw\.js|worker\/)/;
@@ -14,8 +14,25 @@ const OT_EXEMPT = /^(docs\/adr\/|\.claude\/|docs\/历史\/|CLAUDE\.md|AGENTS\.md
 export const addedLines = patch => String(patch || '').split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')).map(l => l.slice(1));
 export const mdOwnerList = (md = {}) => Object.entries(md).filter(([f]) => /\.md$/.test(f) && !OT_EXEMPT.test(f))
   .filter(([, t]) => (Array.isArray(t) ? t : String(t).split('\n')).some(l => OT.test(l) && !/owner[-_]todo/.test(l))).map(([f]) => f);
+// 通知 / 放到桌面 / 首页引导条入口（按文件名；新入口文件照这几个词起名，或在这里加）
+export const NOTIF_ENTRY = /^src\/(shared|pwa|web)\/script\/(?![^/]*点通知去哪)[^/]*(推送|通知|添加到桌面|放到桌面|引导条)[^/]*\.js$/;   // 「点通知去哪」是点了系统通知后的跳转，不是提示入口
+export const envMatrixOk = b => { const m = /环境矩阵\s*[:：]\s*([^\n]*)/.exec(b || ''); if (!m) return false; const v = m[1].trim();
+  if (/^无[（(][^）)]{4,}[）)]/.test(v)) return true; return v.length >= 12 && !/^[（(]改了提示/.test(v); };
 // md = { 文件名: 新增行（数组或文本） }；不传 = 不查（单测、没有 patch 时）
-export function checkBody(body, files, { merge = false, created = '', md = null } = {}) {
+// 12-15（省额度：键盘 / 弹层 / 表单改动等到全绿才看真机，多次整轮返工）：改了输入框、键盘、弹层、表单相关文件的 PR，开草稿就要有「真机清单」一节
+//   （≥1 条 `- [ ]` 编号项：在预览站点哪几下、看什么），合并时（--merge）全部已勾；确实不用真机写「真机清单：免（理由）」。
+//   判定：路径命中 UI_PATH，或 src/ 的新增行（src = { 文件: 新增行 }，CLI 从 patch 取）命中 UI_ADD。只管 12-15 起开的 PR
+export const UI_PATH = /^(src\/.*(视口|键盘|输入|弹层|Sheet|overlays|NbqFlow|表单|搜索|书写)|tests\/spec\/(inputs|kb_modes)\.json$)/;
+export const UI_ADD = /<(input|textarea|select)\b|contenteditable|NbqKb|NbqFlow|visualViewport|kbhide|\.sheet\b/;
+export const uiFiles = (files = [], src = {}) => [...new Set([...files.filter(f => UI_PATH.test(f)),
+  ...Object.entries(src || {}).filter(([f, t]) => /^src\//.test(f) && (Array.isArray(t) ? t : String(t).split('\n')).some(l => UI_ADD.test(l))).map(([f]) => f)])];
+const devSec = b => (/##+\s*真机清单[^\n]*\n([\s\S]*?)(?=\n##+ |$)/.exec(b) || [])[1] || '';
+export const removedLines = patch => String(patch || '').split('\n').filter(l => l.startsWith('-') && !l.startsWith('---')).map(l => l.slice(1));
+export const KB_ONLY = /^\s*\.device\.kba\.kb\s[^{}]*\{[^{}]*\}\s*(\/\*.*\*\/\s*)?$/;   // 一整行：.device.kba.kb 开头的选择器 { … }，后面最多一段 /* 注释 */
+export const kbOnly = (f, src, srcDel) => { if (!/\.css$/.test(f) || !src || !srcDel || !(f in src) || !(f in srcDel)) return false;
+  const lines = t => (Array.isArray(t) ? t : String(t).split('\n')).filter(l => l.trim());
+  const add = lines(src[f]); return add.length > 0 && add.every(l => KB_ONLY.test(l)) && lines(srcDel[f]).length === 0 };
+export function checkBody(body, files, { merge = false, created = '', md = null, src = null, srcDel = null } = {}) {
   const b = body || '', bad = [], code = (files || []).some(f => CODE.test(f)), front = (files || []).some(f => /^src\//.test(f));
   if (code) {
     const sec = /入口清单[^\n]*\n([\s\S]*?)(?=\n#{1,3} |\n## |$)/.exec(b), txt = sec ? sec[1] : '';
@@ -43,18 +60,30 @@ export function checkBody(body, files, { merge = false, created = '', md = null 
   if (md && Date.parse(created) >= Date.parse('2026-11-24T00:00:00Z')) { const hit = mdOwnerList(md);
     if (hit.length) bad.push(`文档里新增了「待所有者」文字清单：${hit.join('、')}（改登记到 docs/owner_todos.json，文档只写 id / owner-todo: <id>；ADR 0019，同类第二次已升级成机器检查）`) }
   // 12-09（#992 手帐「测试绿但不像」，ADR 0025 D9）：改手帐页面 / 样式的 PR，描述必须有「已对照」+ proto diff 结果 + ≥2 张图
-  if ((files || []).some(f => /^src\/.*手帐.*\.(js|css)$/.test(f))) {
+  //   12-16（#1471）：手帐样式里只新增「aria 键盘开着」才生效的整行规则（.device.kba.kb 开头、一行写完，可带注释）、没删任何行的文件不算——
+  //   原型 v68 没有键盘开着这个状态，对照不出东西。要有 patch 才认（src = 新增行、srcDel = 删除行；不传 = 照旧要求）
+  const hz = (files || []).filter(f => /^src\/.*手帐.*\.(js|css)$/.test(f)).filter(f => !kbOnly(f, src, srcDel));
+  if (hz.length) {
     if (!/已对照/.test(b)) bad.push('改了手帐页面 / 样式：描述要写「已对照」（V68 与正式页同状态并排截图 ×2 + `node tools/proto/proto.mjs diff` 结果，ADR 0025 D9）');
     else {
       if (!/proto[ -]?diff|0\s*处不同|已知差异/.test(b)) bad.push('「已对照」要附 proto diff 结果（`0 处不同` 或 `已知差异：…`）');
       if ((b.match(/!\[[^\]]*\]\(|<img\s/g) || []).length < 2) bad.push('「已对照」要贴至少 2 张并排截图（原型 / 正式页）');
     }
   }
+  // 12-15（#1359 第 3 条、§13 T3a）：改了通知 / 放到桌面 / 首页引导条入口文件的 PR，描述要有「环境矩阵：」一行（真机清单.md §5d 四种环境各一句），
+  //   模板里的占位说明不算；确实不改显示（纯重构）写「环境矩阵：无（理由）」。只管 12-16 起开的 PR，在途的不卡
+  if ((files || []).some(f => NOTIF_ENTRY.test(f)) && Date.parse(created) >= Date.parse('2026-12-16T00:00:00Z') && !envMatrixOk(b)) bad.push('改了通知 / 放到桌面 / 引导条入口：描述要写「环境矩阵：」一行——Safari 标签 · iOS 26 书签图标 · 桌面 App · 微信 各一句结果（怎么认环境见 真机清单.md §5d）；确实不改显示写「环境矩阵：无（理由）」');
   // 11-26（#799 复盘）：只改素材 / 文档（marketing/、docs/、.md、图片）的 PR 没有可勾的运行风险，不要求勾风险类别；代码 / 工具 / 工作流 / 库照旧
   const assetOnly = (files || []).length > 0 && (files || []).every(f => /^(marketing\/|docs\/|\.claude\/skills\/)|\.(md|svg|webp|png|jpe?g)$/.test(f));
   if (!assetOnly && !ticked(b, '(较大风险|小修小补)')) bad.push('风险类别没勾（较大风险 / 小修小补）');
   // 12-11（#1251 删掉模板「合并前」段，到合并当口才拦下）：两行在开 PR / 转 Ready 时就要在（不要求已勾）；勾没勾仍只在合并时查
   if (ticked(b, '较大风险') && !(has(b, '刷新后还在') && has(b, '换设备'))) bad.push('较大风险的 PR 描述里缺真机项两行，照抄补上（现在可以不勾，合并前再勾）：`- [ ] 真机：刷新后还在`、`- [ ] 真机：换设备 / 换浏览器登录同一账号还在`');
+  const ui = Date.parse(created) >= Date.parse('2026-12-15T00:00:00Z') ? uiFiles(files, src) : [];
+  if (ui.length && !/真机清单\s*[:：]\s*免[（(][^）)]{4,}[）)]/.test(b)) {
+    const items = devSec(b).split('\n').filter(l => /^\s*- \[[ xX]\]\s*\S/.test(l) && !/\]\s*(\d+\.\s*)?[（(]/.test(l));   // 模板占位「1. （…）」不算
+    if (!items.length) bad.push(`改了输入框 / 键盘 / 弹层 / 表单（${ui.slice(0, 3).join('、')}${ui.length > 3 ? ' 等' : ''}）：描述要有「## 真机清单」一节，至少一条 \`- [ ] 1. 预览站点哪几下、期望看到什么\`，开草稿就请人用手机看，不等全绿；确实不用真机写「真机清单：免（理由）」`);
+    else if (merge && items.some(l => /- \[ \]/.test(l))) bad.push('「真机清单」还有没勾的项：真机看过再勾（看不了就写明原因并改成「免」）');
+  }
   if (merge) {
     if (ticked(b, '较大风险') && has(b, '刷新后还在') && !ticked(b, '刷新后还在')) bad.push('真机项「刷新后还在」没勾');
     if (ticked(b, '较大风险') && has(b, '换设备') && !ticked(b, '换设备')) bad.push('真机项「换设备 / 换浏览器登录同一账号还在」没勾');
@@ -68,7 +97,9 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
   const gh = a => JSON.parse(execFileSync('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 1 << 26 }));
   const pr = gh([`repos/${R}/pulls/${n}`]), fl = gh(['--paginate', `repos/${R}/pulls/${n}/files?per_page=100`]), files = fl.map(f => f.filename);
   const md = Object.fromEntries(fl.filter(f => /\.md$/.test(f.filename) && f.patch).map(f => [f.filename, addedLines(f.patch)]));   // 没有 patch（过大 / 二进制）的跳过
-  const bad = checkBody(pr.body, files, { merge, created: pr.created_at, md });
+  const src = Object.fromEntries(fl.filter(f => /^src\//.test(f.filename) && f.patch).map(f => [f.filename, addedLines(f.patch)]));
+  const srcDel = Object.fromEntries(fl.filter(f => /^src\//.test(f.filename) && f.patch).map(f => [f.filename, removedLines(f.patch)]));
+  const bad = checkBody(pr.body, files, { merge, created: pr.created_at, md, src, srcDel });
   bad.forEach(x => console.log('❌ ' + x)); if (!bad.length) console.log('✅ PR 描述核对通过' + (merge ? '（含真机项）' : ''));
   process.exit(bad.length ? 1 : 0);
 }

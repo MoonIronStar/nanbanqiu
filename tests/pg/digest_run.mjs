@@ -5,7 +5,7 @@ import { createRequire } from 'module'; import path from 'path'; import { fileUR
 import { startCluster, loadSchema } from './cluster.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
-const { runDigest, localNow, parseResult, digestKey } = await import(pathToFileURL(path.join(DIR, 'server/notify/digest.mjs')));
+const { runDigest, localNow, parseResult, digestKey, digestWindow, weekMonday } = await import(pathToFileURL(path.join(DIR, 'server/notify/digest.mjs')));
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
 const quiet = { error() { }, info() { } };
 
@@ -30,10 +30,16 @@ try {
   // 真实当前时刻对应的墨尔本某个钟点（digest_snapshot 用库里的 now() 校验日期，所以测试时刻必须落在「今天」）
   const at = (h, m) => { const day = localNow(Date.now(), 'Australia/Melbourne').today; for (const off of [10, 11]) { const t = Date.parse(`${day}T00:00:00Z`) + ((h - off) * 60 + m) * 60000; const l = localNow(t, 'Australia/Melbourne'); if (l.today === day && l.minutes === h * 60 + m) return t } throw new Error('no time') };
   const tomorrow = localNow(Date.now(), 'Australia/Melbourne').tomorrow;
-  const rows = async () => (await q(`select status from digests where city = 'melb' and for_date = $1`, [tomorrow])).rows;
+  const rows = async () => (await q(`select status from digests where city = 'melb' and kind = 'day' and for_date = $1`, [tomorrow])).rows;
 
   let r = await runDigest(pool, { now: at(9, 0), mail, env: {}, log: quiet }); T('开关默认关：什么都不做', r.skipped_all === 'digest_disabled' && !(await rows()).length, r);
   r = await runDigest(pool, { now: at(8, 59), mail, env: ENV, log: quiet }); T('8:59 不拍', r.snapshots === 0 && !(await rows()).length, r);
+  { const w = digestWindow({ DIGEST_SNAP_TIME: '22:30' }), d = digestWindow({}), bad = digestWindow({ DIGEST_SNAP_TIME: 'abc' });
+    T('DIGEST_SNAP_TIME=22:30：22:30–23:30 拍、23:15 起提醒、24:00 止；不设 / 乱填 = 9:00', w.SNAP_FROM === 1350 && w.SNAP_TO === 1410 && w.REMIND_FROM === 1395 && w.REMIND_TO === 1440 && d.h === 9 && bad.h === 9 && d.REMIND_TO === 720, [w, d, bad]);
+    const E22 = { ...ENV, DIGEST_SNAP_TIME: '22:30' };
+    r = await runDigest(pool, { now: at(9, 0), mail, env: E22, log: quiet }); T('设 22:30：9:00 不拍', r.snapshots === 0 && !(await rows()).length, r);
+    r = await runDigest(pool, { now: at(22, 30), mail, env: E22, log: quiet }); T('设 22:30：22:30 拍「明天」的快照', r.snapshots === 1 && (await rows()).length === 1, r);
+    await q(`delete from digests; delete from ops_heartbeats where name like 'digest_remind:%'`); }
   r = await runDigest(pool, { now: at(9, 0), mail, env: ENV, log: quiet }); T('9:00 拍一份（0 局也拍）', r.snapshots === 1 && (await rows()).length === 1 && (await rows())[0].status === 'snapshot', r);
   r = await runDigest(pool, { now: at(9, 1), mail, env: ENV, log: quiet }); T('9:01 再跑：已有，不重复拍', r.snapshots === 0 && (await rows()).length === 1, r);
   T('9:45 前不提醒', sent.length === 0);
@@ -57,17 +63,29 @@ try {
   mem.delete(sk); r = await runDigest(pool, { now: at(9, 1), mail, env: E2, log: quiet, store }); T('R2 里丢了会补写（不重拍）', r.snapshots === 0 && mem.has(sk), r);
   r = await runDigest(pool, { now: at(9, 2), mail, env: E2, log: quiet, store }); T('没有结果清单：状态不变', (await rows())[0].status === 'snapshot' && r.errors === 0, r);
   mem.set(rk, JSON.stringify({ status: 'rendered', files: [`staging/posters/melb/${tomorrow}/timetable-dark.jpg`] }));
-  await runDigest(pool, { now: at(9, 8), mail, env: E2, log: quiet, store }); let d = await one(`select status, files, rendered_at from digests where for_date = $1`, [tomorrow]); T('清单 rendered → 状态 rendered、文件键写入', d.status === 'rendered' && d.files[0].endsWith('timetable-dark.jpg') && d.rendered_at, d);
+  await runDigest(pool, { now: at(9, 8), mail, env: E2, log: quiet, store }); let d = await one(`select status, files, rendered_at from digests where kind = 'day' and for_date = $1`, [tomorrow]); T('清单 rendered → 状态 rendered、文件键写入', d.status === 'rendered' && d.files[0].endsWith('timetable-dark.jpg') && d.rendered_at, d);
   mem.set(rk, JSON.stringify({ status: 'mailed', files: ['posters/a.jpg', 'posters/b.jpg'] }));
-  await runDigest(pool, { now: at(9, 9), mail, env: E2, log: quiet, store }); d = await one(`select status, files, mailed_at from digests where for_date = $1`, [tomorrow]); T('清单 mailed → 状态 mailed、mailed_at 有值', d.status === 'mailed' && d.files.length === 2 && d.mailed_at, d);
+  await runDigest(pool, { now: at(9, 9), mail, env: E2, log: quiet, store }); d = await one(`select status, files, mailed_at from digests where kind = 'day' and for_date = $1`, [tomorrow]); T('清单 mailed → 状态 mailed、mailed_at 有值', d.status === 'mailed' && d.files.length === 2 && d.mailed_at, d);
   mem.set(rk, JSON.stringify({ status: 'rendered', files: ['x.jpg'] }));
   await runDigest(pool, { now: at(9, 10), mail, env: E2, log: quiet, store }); T('过期的 rendered 不能把 mailed 退回去', (await rows())[0].status === 'mailed');
   mem.set(rk, '{坏的'); r = await runDigest(pool, { now: at(9, 11), mail, env: E2, log: quiet, store }); T('清单是坏 JSON：忽略，不报错', r.errors === 0 && (await rows())[0].status === 'mailed', r);
-  await q(`update digests set status = 'snapshot', files = '[]'`); mem.set(rk, JSON.stringify({ status: 'failed', error: 'x'.repeat(500) }));
-  await runDigest(pool, { now: at(9, 12), mail, env: E2, log: quiet, store }); d = await one(`select status, error from digests where for_date = $1`, [tomorrow]); T('清单 failed → 状态 failed，错误码截到 200 字', d.status === 'failed' && d.error.length === 200, d);
+  await q(`update digests set status = 'snapshot', files = '[]' where kind = 'day'`); mem.set(rk, JSON.stringify({ status: 'failed', error: 'x'.repeat(500) }));
+  await runDigest(pool, { now: at(9, 12), mail, env: E2, log: quiet, store }); d = await one(`select status, error from digests where kind = 'day' and for_date = $1`, [tomorrow]); T('清单 failed → 状态 failed，错误码截到 200 字', d.status === 'failed' && d.error.length === 200, d);
   const bad = { head: async () => { throw new Error('r2 down') }, get: async () => null, put: async () => { } };
-  r = await runDigest(pool, { now: at(9, 13), mail, env: E2, log: quiet, store: bad }); T('R2 出错：只记一次错，不影响主流程', r.errors === 1, r);
+  r = await runDigest(pool, { now: at(9, 13), mail, env: E2, log: quiet, store: bad }); T('R2 出错：日版、周版各记一次错，不影响主流程', r.errors === 2, r);
   mem.clear(); await runDigest(pool, { now: at(9, 14), mail, env: ENV, log: quiet, store }); T('没配前缀：键不带前缀（正式库）', mem.has(`snapshots/melb/${tomorrow}.json`), [...mem.keys()]);
+  // ---- 每周球局海报（Issue #1485）：同窗口多拍一份「明天所在周」的周快照，R2 键带 week-，结果清单只更新周行 ----
+  await q(`delete from digests; delete from ops_heartbeats where name like 'digest_remind:%'`); mem.clear();
+  { const mon = weekMonday(tomorrow), wr = async () => (await q(`select status, kind from digests where city = 'melb' and kind = 'week' and for_date = $1`, [mon])).rows, wk = digestKey('', 'snapshots', 'melb', mon, 'week'), wres = digestKey('', 'results', 'melb', mon, 'week');
+    T('weekMonday：周一 / 周日 / 周三都落回当周周一', weekMonday('2026-12-14') === '2026-12-14' && weekMonday('2026-12-20') === '2026-12-14' && weekMonday('2026-12-16') === '2026-12-14' && weekMonday('2026-12-21') === '2026-12-21');
+    T('周版键 = week-<周一>.json；日版键不变', wk === `snapshots/melb/week-${mon}.json` && digestKey('', 'results', 'melb', mon) === `results/melb/${mon}.json`);
+    r = await runDigest(pool, { now: at(8, 59), mail, env: ENV, log: quiet, store }); T('9:00 前周快照也不拍', r.week_snapshots === 0 && !(await wr()).length, r);
+    r = await runDigest(pool, { now: at(9, 0), mail, env: ENV, log: quiet, store }); T('9:00 同窗口：日快照 + 周快照各一份，周行 for_date = 周一', r.snapshots === 1 && r.week_snapshots === 1 && (await wr()).length === 1 && (await rows()).length === 1, r);
+    T('周快照写进 R2（week- 键），内容带 kind=week、week_end = 周一+6', mem.has(wk) && JSON.parse(mem.get(wk)).kind === 'week' && JSON.parse(mem.get(wk)).for_date === mon && JSON.parse(mem.get(wk)).week_end === new Date(Date.parse(mon) + 6 * 86400000).toISOString().slice(0, 10), mem.get(wk));
+    r = await runDigest(pool, { now: at(9, 1), mail, env: ENV, log: quiet, store }); T('再跑不重复拍周快照', r.week_snapshots === 0 && (await wr()).length === 1, r);
+    mem.set(wres, JSON.stringify({ status: 'mailed', files: [`posters/melb/week-${mon}/treasure_map-paper.jpg`] }));
+    await runDigest(pool, { now: at(9, 2), mail, env: ENV, log: quiet, store }); T('周结果 mailed → 只更新周行，日行不动', (await wr())[0].status === 'mailed' && (await rows())[0].status === 'snapshot', [await wr(), await rows()]);
+    const n = sent.length; r = await runDigest(pool, { now: at(9, 50), mail, env: ENV, log: quiet, store }); T('周版不触发提醒邮件（日版没出图那条照旧）', r.reminders === 1 && sent.length === n + 1, [r, sent.length, n]); }
   // 接线：runNotify 只在 DIGEST_ENABLED=1 时调用
   const { runNotify } = await import(pathToFileURL(path.join(DIR, 'server/notify/run.mjs')));
   const connect = async () => (await pool.connect());
