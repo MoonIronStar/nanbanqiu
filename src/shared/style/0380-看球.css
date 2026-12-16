@@ -134,14 +134,16 @@
 .ao-gh div{flex:1;min-width:0}
 .ao-gh b{display:block;font:700 17px/1.35 "Iowan Old Style",Georgia,"Songti SC",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ao-gh span{display:block;font-size:13px;color:var(--mut)}
-.ao-gh .ao-follow{width:auto;flex:none;margin:0;padding:0 18px;border-radius:999px;min-height:36px;font-size:13px}
+.ao-gh .ao-follow{width:auto;flex:none;margin:0;padding:0 18px;border-radius:999px;min-height:36px;font-size:13px;background:var(--g);color:#fff}
+.ao-gh .ao-follow[aria-pressed="true"]{background:var(--gs);color:var(--g)}
 .ao-who{display:flex;align-items:center;min-height:56px;margin:0;padding:0 16px;border-bottom:1px solid var(--line);font-size:13px;font-weight:600}
 .ao-vfeed{flex:1}
 .ao-vfeed>.ao-skel,.ao-vfeed>.ao-fail{margin:16px}
 .ao-vfeed .ao-list{padding:0 16px}
 .ao-vh{margin:16px 16px 2px;font-size:13px;font-weight:600;color:var(--mut)}
 .ao-vstars{padding:12px 16px;border-bottom:1px solid var(--line)}
-.ao-vstars button.on i{outline:2px solid var(--g);outline-offset:2px}
+.ao-vstars i{width:40px;height:40px;background:color-mix(in srgb,var(--tone) 10%,var(--card));color:var(--tone)}
+.ao-vstars button.on i{background:var(--tone);color:#fff;outline:2px solid var(--tone);outline-offset:2px}
 .ao-next{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 16px;border-bottom:1px solid var(--line);background:none;color:var(--ink);font-size:13px;text-align:left}
 .ao-next span{flex:1;min-width:0;color:var(--mut)}
 .ao-next i,.ao-circle i{font-style:normal;color:var(--mut)}

@@ -20,7 +20,7 @@ function aoNextDay(doc,k){const today=aoClock(Date.now()).day,sure={};
   const d=Object.keys(sure).sort().find(x=>x>=today);return d?{d,sure:sure[d]}:null}
 function aoCirclePage(doc,k){const c=aoPlayer(doc,k);if(!c)return '';const n=AOV.fans[k],nx=aoNextDay(doc,k);
   return aoBar(c.name,n?n+' 位球友关注':'',aoFollowBtn(k))
-    +`<div class="ao-stars ao-vstars">${(doc.players||[]).filter(x=>x&&x.key).map(x=>`<button data-ao="swap" data-k="${esc(x.key)}" class="${x.key===k?'on':''}"><i style="background:${nbqColor(x.color)}">${esc(x.short||x.name)}</i><span>${esc(x.name)}</span></button>`).join('')}</div>`
+    +`<div class="ao-stars ao-vstars">${(doc.players||[]).filter(x=>x&&x.key).map(x=>`<button data-ao="swap" data-k="${esc(x.key)}" class="${x.key===k?'on':''}"><i style="--tone:${nbqColor(x.color)}">${esc(x.short||x.name)}</i><span>${esc(x.name)}</span></button>`).join('')}</div>`
     +(nx?`<button class="ao-next" data-ao="vday" data-d="${nx.d}"><b>下一场</b><span>${aoDayText(nx.d)} · ${nx.sure?'确定出场':'可能出场'}</span><i aria-hidden="true">›</i></button>`:'')+aoFeedBody()}
 function aoViewDraw(){const v=document.getElementById('aoView'),at=aoViewAt();if(!v||!at||!AO.doc)return;
   const x=v.querySelector('.ao-vstars'),left=x?x.scrollLeft:0;v.innerHTML=at.t==='s'?aoSessPage(AO.doc,at.k):aoCirclePage(AO.doc,at.k);
