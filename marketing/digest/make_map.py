@@ -59,6 +59,20 @@ def read(path):
     if not dates or not games: sys.exit('缺「日期:」行或没有任何球场')
     return dict(for_date=dates[0].isoformat(), games=games), dates[-1], title
 
+def smooth(ocean, r):
+    """海岸线圆滑：先抹掉小于 r（度）的尖刺和细缝（码头、防波堤），再切角成曲线。"""
+    from shapely.geometry import Polygon
+    def chaikin(ring):
+        pts = list(ring.coords)[:-1]
+        for _ in range(3):
+            pts = [(a[0] * u + b[0] * (1 - u), a[1] * u + b[1] * (1 - u)) for a, b in zip(pts, pts[1:] + pts[:1]) for u in (.75, .25)]
+        return pts + pts[:1]
+    out = []
+    for rings in ocean:
+        g = Polygon(rings[0], rings[1:]).buffer(0).buffer(-r).buffer(2 * r).buffer(-r).simplify(r / 2)
+        out += [[chaikin(p.exterior)] + [chaikin(h) for h in p.interiors] for p in getattr(g, 'geoms', [g]) if not p.is_empty]
+    return out
+
 def basemap(bb):
     """只下画面需要的瓦片；范围越大缩放级别越低。瓦片缓存在 ~/.cache/nbq-digest/tiles。"""
     import osm_base
@@ -72,6 +86,7 @@ def basemap(bb):
     d = json.load(open(osm_base.OUT, encoding='utf-8'))
     import treasure_map as M
     M.RIVER_W = max(4, min(10, 3.6 / span))     # 视野越大河画得越细
+    d['ocean'] = smooth(d.get('ocean', []), 5 / M.T.FIT[2])     # 约 5 像素
     length = lambda l: sum(math.dist(a, b) for a, b in zip(l, l[1:]))
     return d, [l for l in d.get('river', []) if length(l) > span * .12]     # 只留大河，小溪不画
 
