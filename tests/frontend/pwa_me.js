@@ -16,6 +16,7 @@ await pg.evaluate(()=>{PUSH.enabled=true;renderMe()});
 T('我的：通知已开 → 没有提示',!(await has('#meBody [data-a="nrSet"]')));
 await pg.locator('#meBody [data-a="settings"]').scrollIntoViewIfNeeded();await pg.click('#meBody [data-a="settings"]');await pg.settle(300);
 T('「设置」行：弹出设置，原有入口都在',await pg.evaluate(()=>{const s=document.querySelector('#sheet');return s.classList.contains('show')&&['[data-a="nrSet"]','[data-em="settings"]','[data-sx="gender"]','[data-a="blocklist"]','[data-a="community"]','[data-a="safety"]','[data-a="contact"]','[data-a="logout"]'].every(q=>s.querySelector(q))}));
+T('设置：环境诊断开关关（本地不是预览站）→ 底部没有诊断行',await pg.evaluate(()=>NBQ_ENVDIAG_ON===false&&!document.querySelector('#sheet [data-envdiag]')));
 await pg.click('#sheet [data-sx="gender"]');await pg.settle(300);
 T('设置里点性别能打开原来的弹层',await pg.evaluate(()=>/性别/.test(document.querySelector('#sheet').innerText)));
 await pg.evaluate(()=>{closeSheet();setWho(null);go('me')});await pg.settle(300);
@@ -71,13 +72,14 @@ const a1=await al();
 T('开关开：「我发布的场边」没内容时说明这里会放什么（有内容时不说）',a1.n?a1.t==='你发的每一条都在这里。':a1.t==='你发过的场边，会收在这里',a1);
 T('开关开：没有页面报错',e2.length===0,e2);await c2.close()}
 // ---- 开关 NBQ_NR_ENV_ON（12-12 真机反馈：Safari 标签里写「打开通知」「开启」，点了却是放到桌面）：浏览器标签里如实说；开关关由上面的断言守（逐字不变）----
-{const c3=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});await c3.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','1');localStorage.setItem('nbq_ff_nr_env','1');localStorage.setItem('nbq_ff_a2hs_policy','0');localStorage.removeItem('nbq_a2hs_ok')}catch(_){}});
+{const c3=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});await c3.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','1');localStorage.setItem('nbq_ff_nr_env','1');localStorage.setItem('nbq_ff_envdiag','1');localStorage.setItem('nbq_ff_a2hs_policy','0');localStorage.removeItem('nbq_a2hs_ok')}catch(_){}});
 const p3=await c3.newPage();const e3=[];p3.on('pageerror',x=>e3.push(x.message));
 await p3.goto('file:///mnt/user-data/outputs/南伴球_PWA.html');await p3.settle(800);
 await p3.evaluate(()=>{closeSheet();setWho('jason',true);closeSheet();localStorage.removeItem('nbq_me2_nr_x');PUSH.enabled=false;ME.installed=false;setEnv('safari');go('me');renderMe()});await p3.settle(300);
 const nd=await p3.evaluate(()=>{const s=document.querySelector('#meBody .me2-strip .me2-sb');return{on:NBQ_NR_ENV_ON,a:s&&s.dataset.a,t:s&&s.innerText,set:nrSetHTML(),row:settingsHTML(),card:pushCardHTML()}});
 T('NR_ENV 开：浏览器标签、还没放到桌面 → 细条写「放到桌面」，点了直接进放到桌面引导',nd.on===true&&nd.a==='a2hs'&&/放到桌面/.test(nd.t)&&!/打开通知/.test(nd.t),nd);
 T('NR_ENV 开：浏览器标签、还没放到桌面 → 提醒方式按钮写「放到桌面」，不写「开启」',/浏览器里收不到/.test(nd.set)&&/>放到桌面</.test(nd.set)&&!/>开启</.test(nd.set),nd.set);
+T('环境诊断开（§13 T3b）：设置底部一行只写枚举「safari · browser · perm … · need_install」，没有账号或 UA 原文',/<p class="fine" data-envdiag[^>]*>safari · browser · perm \w+ · need_install( · [\w .-]+)*<\/p>/.test(nd.row)&&!/jason|Mozilla/i.test((nd.row.match(/data-envdiag[^>]*>([^<]*)/)||[])[1]||'x'),(nd.row.match(/<p class="fine" data-envdiag[^<]*<\/p>/)||[''])[0]);
 T('NR_ENV 开：浏览器标签、还没放到桌面 → 设置「提醒方式」不写「未开启」，通知页卡片写「放到桌面」（同一张表 0494）',/提醒方式<small>浏览器里收不到/.test(nd.row)&&/放到桌面<\/button>/.test(nd.card)&&!/开启提醒/.test(nd.card),{row:nd.row.slice(0,400),card:nd.card});
 const ins=await p3.evaluate(()=>{ME.installed=true;renderMe();return{strip:!!document.querySelector('#meBody .me2-strip'),set:nrSetHTML(),card:pushCardHTML()}});
 T('NR_ENV 开：浏览器标签、已放到桌面 → 不出细条，提醒方式说「从桌面图标打开」、没有按钮',!ins.strip&&/从桌面图标打开/.test(ins.set)&&!/data-a="enablePush"/.test(ins.set)&&ins.card==='',ins);
