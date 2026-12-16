@@ -1,5 +1,5 @@
 /* ===== 一月看球：关注球员 + 日历橙点（#1006 §9 #14）=====
- * 我的关注 AOM.follows 来自 GET /api/watch/summary 的 mine.follows；写 PUT /api/watch/follow {player,on}（写目标状态，重试安全，方案 §4.1）。
+ * 我的关注 / 我要去来自 GET /api/watch/summary 的 me.follows / me.attends；写 PUT /api/watch/follow {player,on}（写目标状态，重试安全，方案 §4.1）。
  * 假接口：后端 #12 还没合时真接口回 404 → aoApi 改用本机假仓库 nbq_ao_fake（按账号分开）；#12 合并后 404 不再出现，自动走真的，到时删掉 aoFake。
  * 关注是乐观更新：先改画面、失败回滚并提示；取消关注给 5 秒「撤销」条。橙点只在关注的球员那天有：实心 = 确定，空心 = 可能（规则 aoDots）。 */
 const AO_FK='nbq_ao_fake',AOM={uid:null,follows:[],attend:[],busy:new Set()},AO_PUT={follow:['follows','player'],attend:['attend','session']};   // 写接口 → [我的列表, 请求里的键名]
@@ -7,7 +7,7 @@ const aoUid=()=>typeof ME!=='undefined'&&ME&&ME.id||null;
 function aoFake(m,path,b){let all={};try{all=JSON.parse(localStorage.getItem(AO_FK)||'{}')||{}}catch(_){}
   const u=all[aoUid()]||(all[aoUid()]={follows:[],attend:[]}),w=m==='PUT'&&AO_PUT[path.slice(11)];u.attend=u.attend||[];
   if(w){u[w[0]]=u[w[0]].filter(k=>k!==b[w[1]]);if(b.on)u[w[0]].push(b[w[1]]);try{localStorage.setItem(AO_FK,JSON.stringify(all))}catch(_){}return{ok:true,data:{}}}
-  return{ok:true,data:{mine:{follows:u.follows,attend:u.attend}}}}
+  return{ok:true,data:{me:{follows:u.follows,attends:u.attend}}}}
 async function aoApi(m,path,b,idem){if(!aoUid())return{ok:false,code:'login_required'};
   if(typeof nbqOn==='function'&&nbqOn()){const r=await NBQ_NET.call(m,path,{body:b,idem});if(r.status!==404||!path.startsWith('/api/watch/'))return r}
   return aoFake(m,path,b)}
@@ -25,7 +25,7 @@ const aoFollowBtn=k=>`<button class="ao-follow" data-ao="follow" data-k="${esc(k
 let AO_MP=null;   // 这个账号的「我的」正在读：写之前先等它读完，免得读回的旧数据盖掉刚改的
 function aoMine(){const u=aoUid();if(u===AOM.uid)return AO_MP||Promise.resolve();AOM.uid=u;AOM.follows=[];AOM.attend=[];AO_MP=null;aoMarks();if(!u)return Promise.resolve();
   return AO_MP=(async()=>{const r=await aoApi('GET','/api/watch/summary');if(AOM.uid!==u)return;   // 期间换了账号：丢掉
-    const mi=r.ok&&r.data&&r.data.mine||{};AOM.follows=Array.isArray(mi.follows)?mi.follows:[];AOM.attend=Array.isArray(mi.attend)?mi.attend:[];aoMarks()})()}
+    const mi=r.ok&&r.data&&r.data.me||{};AOM.follows=Array.isArray(mi.follows)?mi.follows:[];AOM.attend=Array.isArray(mi.attends)?mi.attends:[];aoMarks()})()}
 /* 关注 / 我要去共用：乐观改 AOM[列表]，写目标状态，失败回滚。返回是否成功（没登录 = 去登录，返回 null） */
 async function aoPut(kind,k,on){const[ls,fld]=AO_PUT[kind];if(!aoUid()){openAuth(()=>aoPut(kind,k,on).then(r=>r&&aoAfterPut(kind,k,on)),'登录后可以'+(kind==='follow'?'关注球员':'标记要去的场次'));return null}
   await aoMine();if(AOM.busy.has(kind+k))return null;AOM.busy.add(kind+k);const was=AOM[ls].includes(k),u=aoUid();

@@ -24,7 +24,7 @@ const snap = () => { const s = document.getElementById('sheet').getBoundingClien
   let m = await mk('?dbg&kbmode=aria9'); T('未知 aria9 → js，不写存储', m.m === 'js' && m.ls === null, m);
   m = await mk('?kbmode=aria'); T('不带 ?dbg 的 ?kbmode=aria：本次生效但不写存储', m.m === 'aria' && m.ls === null, m);
   // ---- 默认来源（ADR 0030 决定 2、3）：开关 NBQ_KBARIA_ON 给默认；网址 > 记住的模式 > 开关默认；默认 aria 时退出（js）也要记住、换回按钮只在非默认时出现 ----
-  //   测试机域名不是预览站，开关本地默认关；这里用本机强制键 nbq_ff_kbaria=1 打开它（预览站 / 正式站各自的默认值由 unit/kb_js_hash J3 在沙盒里真跑验证）。
+  //   12-16 起开关各环境默认开（S4）；这里仍显式写本机强制键 nbq_ff_kbaria=1，不依赖默认值（各环境默认值由 unit/kb_js_hash J3 在沙盒里真跑验证）。
   //   Chromium 不是 iOS WebKit（CSS 不认 -webkit-touch-callout）→ 默认只给 iOS（ADR 0030 R6）；iOS 臂用 ios:true 把 CSS.supports 对这个属性改成认。
   { const seeded = async (seed, ios = true) => { const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await c.addInitScript(([x, ios]) => { for (const [k, v] of Object.entries(x)) localStorage.setItem(k, v); if (ios) { const o = CSS.supports.bind(CSS); CSS.supports = (p, v) => p === '-webkit-touch-callout' || o(p, v) } }, [seed, ios]); return c };
     const look = async (c, q) => { const p = await openKbPage(b, {}, q, c); await p.W(300); const r = await p.E(() => ({ m: NBQ_KBMODE, def: NBQ_KBDEF, ls: localStorage.getItem('nbq_kbmode'), btn: !!document.getElementById('nbqKbExit'), line: ([...document.querySelectorAll('pre')].map(x => x.textContent).find(t => t.startsWith('请求')) || '').split('\n')[0] })); return { ...r, p } };
