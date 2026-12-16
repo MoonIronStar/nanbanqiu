@@ -22,14 +22,14 @@ T('C1 = 正式站现状：协调器关、N3 N4 开（release_contract 变了这�
 function boot(o) {
   const cb = COMBOS[o.combo], ls = {}, timers = [], shown = []; let now = 1e12, sheet = null;
   const ff = { NBQ_PROMPT_COORD_ON: cb.coord, NBQ_PN_NORETRY_ON: cb.n3, NBQ_SYS_BUDGET_ON: cb.n4 };
-  const c = { NBQ_ENV: 'prod', NBQ_A2HS2_ON: true, AN_BUILD: 'pwa', ENV: 'pwa', ME: o.login ? { id: 'u1' } : null, UI: { detail: null }, LOC: { asked: !!o.locAsked }, quiet: false, closeSheet: () => { sheet = null },
+  const c = { NBQ_ENV: 'prod', NBQ_A2HS2_ON: true, AN_BUILD: 'pwa', ENV: 'pwa', ME: o.login ? { id: 'u1' } : null, UI: { detail: null }, LOC: { asked: !!o.locAsked }, NBQ_INTRO: { deep: !!o.deep }, quiet: false, closeSheet: () => { sheet = null },
     nbqFF: (k, v) => (k in ff ? ff[k] : v), pushState: () => 'ask', render: () => {}, pnSampleHTML: () => '', console,
     localStorage: { getItem: k => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v) } },
     window: { Notification: { permission: 'default' } }, Notification: { permission: 'default' },
     document: { activeElement: null, querySelector: () => (sheet ? {} : null) }, Date: { now: () => now },
     setTimeout: (fn, ms) => { timers.push({ at: now + ms, fn }); return timers.length }, clearTimeout: () => {} };
   c.nbqIntroShowing = () => shown.includes('intro_bar') && !o.introGone;
-  c.openLocSheet = () => { c.LOC.asked = true; sheet = 'geo'; shown.push('geo_auto'); if (o.geoClose != null) c.setTimeout(() => { sheet = null }, o.geoClose) };
+  c.openLocSheet = () => { c.LOC.asked = true; sheet = 'geo'; shown.push('geo_auto'); if (o.geoClose != null) c.setTimeout(() => c.closeSheet(), o.geoClose) };   // 关定位弹层走 closeSheet（0496 包过一层，会让出 geo_auto）
   c.openSheet = () => { sheet = 'push'; shown.push('push_auto') };
   const ctx = vm.createContext(c); for (const [f, s] of SRC) vm.runInContext(s, ctx, { filename: f });
   // 首页引导条：规则 + 0502 的接线（协调器开时先占名额，见 prompt_coord ④）
@@ -96,13 +96,18 @@ const a2 = (c, st = {}) => ALL.map(entry => dec({ entry, kind: 'ios_safari', env
   for (const [f, src] of [[SRC[0][0], SRC[0][1]], ['0240 片段', S0240.slice(i, j)], ['0496 包装', S0496.slice(w, S0496.indexOf('\n', w))]]) vm.runInContext(src, x, { filename: f });
   vm.runInContext("nbqPromptTake({id:'push_auto',level:2})", x); el['#sbg'].onclick();
   T('S8 开 [C2]：点遮罩收起推送询问也让出名额（遮罩点击走包装后的 closeSheet）', vm.runInContext('NBQ_PROMPT.held===null', x)); }
+// T6 定位片：定位询问上台时占着 geo_auto，关掉（closeSheet）让出；有提示占着时 N4 的 nbqSysTake 也不给名额（#1534 复核）
+{ const r = boot({ combo: 'C2', login: false, intro: false }), held = r.P.held; r.ctx.closeSheet();
+  T('定位 开 [C2]：定位询问上台时占着 geo_auto，关掉就让出，预算不退', JSON.stringify(r.shown) === '["geo_auto"]' && held === 'geo_auto' && vm.runInContext('NBQ_PROMPT.held===null&&NBQ_PROMPT.sysUsed', r.ctx), [r.shown, held]);
+  const q = boot({ combo: 'C2', login: false, intro: false, locAsked: true }).ctx; vm.runInContext("nbqPromptTake({id:'intro_bar',level:3})", q);
+  T('nbqSysTake [C2]：有提示占着时不给系统权限名额，也不记 sysUsed', vm.runInContext('nbqSysTake()===false&&!NBQ_PROMPT.sysUsed', q)); }
 // S9 定位弹层开着、推送到期：推送放弃，定位关了也不补位
 { T('S9 关 [C1]：定位一直开着 → 推送放弃，之后不补（N3）', JSON.stringify(boot({ combo: 'C1', login: true, intro: false, geoClose: 8000 }).shown) === '["geo_auto"]');
   both('S9 开：同上', k => JSON.stringify(boot({ combo: k, login: true, intro: false, geoClose: 8000 }).shown) === '["geo_auto"]'); }
 // S10 深链 / 推送进入：不放引导条、不问定位
 { const r = boot({ combo: 'C1', login: false, intro: true, deep: true });
   T('S10 关 [C1]：引导条不放；但自动问定位的条件不看入口，深链落到发现页照样问（现状）', !r.shown.includes('intro_bar') && r.shown.includes('geo_auto'), r.shown);
-  both('S10 开：深链进入不问定位', k => !boot({ combo: k, login: false, intro: true, deep: true }).shown.includes('geo_auto'), { C2: 'geo_auto', C3: 'geo_auto' }); }
+  both('S10 开：深链进入不问定位', k => !boot({ combo: k, login: false, intro: true, deep: true }).shown.includes('geo_auto')); }
 // S12 开关关闭 = 与现状一字不差（回滚验证）：C1 下协调器状态从不变化；协调器开关显式关时结果和 C1 一样
 { const runs = [{ login: true, intro: true }, { login: true, intro: false, geoClose: 2000 }, { login: false, intro: true, deep: true }];
   T('S12 C1 下几种启动，协调器名额 / 原因都没被碰过', runs.every(o => (r => r.P.held === null && !r.P.sysUsed && JSON.stringify(r.P.why) === '{}')(boot({ combo: 'C1', ...o }))));
