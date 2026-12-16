@@ -8,7 +8,7 @@
  *     原因码（每个落选候选一个）：held · busy · sys_budget · ctx_budget · outranked · bad（id 或级别不对；没 id 的记 #序号）。同一 id 报两次只认第一次。
  *  ② 占位（接线层用）：nbqPromptTake(候选或候选数组, {busy}) 同步决定并立刻占位，同一刻后到的直接得 held，不会两个一起弹。
  *     返回 {ok, id, reason, reasons}：ok 才打开弹层；弹层关了调 nbqPromptRelease(id) 让出名额，预算不退。每个提示这次打开只记第一个落选原因（NBQ_PROMPT.why，给以后的埋点 T8 #1432）。
- *     接线规则：先 Take 再 openSheet，中间不 await、不 setTimeout；用户自己点的入口不调 Take。N4 的 nbqSysTake 名额接线时（T6 #1430）并进 sysUsed，现在两者各管各的。
+ *     接线规则：先 Take 再 openSheet，中间不 await、不 setTimeout；用户自己点的入口不调 Take。协调器开时 N4 的 nbqSysTake 名额并进 sysUsed（T6 推送片起，0496）；已接：首页引导条（0502）、自动推送询问（0496）、自动定位询问（pwa 0120，T6 定位片）。
  *  开关 NBQ_PROMPT_COORD_ON：测试库预览站默认开、正式站默认关；本机 nbq_ff_prompt_coord=1 / 0 强制开 / 关。关 = Take 一律放行、不记任何状态。现在还没有入口接它，用户看到的一个字不变。 */
 const NBQ_PROMPT_REASONS=['held','busy','sys_budget','ctx_budget','outranked','bad'];
 function nbqPromptDecide(cands,st){st=st||{};const list=Array.isArray(cands)?cands:cands?[cands]:[],reasons={},seen={},ok=[];

@@ -657,6 +657,7 @@
 - 每 15 分钟：job_expire_invites（邀约失效）
 - 每小时（第 7 分钟）：job_risk_scores（风险分与风险提醒，5a-2）
 - 每小时（第 17 分钟）：job_sb_hourly（场边：话题放出 / 沉下去、今日推荐、浏览明细 30 天后删，第七批 S3，见 §14.14）
+- 每天 16:25（UTC）：job_watch_cleanup（一月看球：2027-03-31 墨尔本之后删 ao27 的投票，关注 / 我要去保留；方案 §4.5，tests/pg/watch_cleanup.mjs）
 - 每天 03:10：job_nightly（汇总最近 3 天 + 注销满 30 天匿名化 + 清理频率计数 31 天、风险信号 90 天、注册 IP 30 天）
 - 发送通知与邮件由后端的发送程序做（按 §3.6 的路由规则读 notifications），不在数据库里，见 §12。
 
@@ -872,3 +873,9 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - `POST /api/watch/posts/:id/cancel`（发起人）→ `{post, cancelled:true}`；幂等；取消后加入 409 `watch_meet_closed`，成员行保留（组只读与通知成员在 #25）。
 - 不是约看帖 / 看不到（隐藏、删除、屏蔽）404；`off_ao` 或 `off_ao_meet` 开着 403 `watch_off`（退出除外）。限频：加入每天 10 次（`watch_join_limit`）。
 
+
+## 一月看球 · 搭子组聊天与通知（#1006 #25，ADR 0028，`pg/watch_chat`）
+- 首次有人加入时建 `watch` 线程；招呼写成第一条组消息；发起人收 `watch_join`（附 `sb_post_id`）。读写沿用 `/api/threads/:id/messages`、`/read`，只限在组成员。
+- `GET /api/threads` 默认不含 `watch`；`?watch=1` 才含，每行多 `post_id`。
+- 只读（409 `chat_closed`）：约看取消、帖子删除 / 隐藏、场次结束 48 小时后。`off_ao` / `off_ao_meet`：发 403 `watch_off`，读为空。
+- 取消、删帖、隐藏时组里自动发「这个约看取消了」；退组 / 被移出的人不再收到推送。
