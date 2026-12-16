@@ -44,7 +44,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await p.click('#aoDay [data-d="2027-01-18"]'); await p.click('#aoDayP [data-s="2027-01-18:d"] .ao-sh'); await p.settle(400);
     T(f + ' 点场次标题：进场次页，地址 #/ao/s/…，顶栏写日场和日期', p.url().endsWith('#/ao/s/2027-01-18:d') && /18 日日场/.test(await p.innerText('#aoView')) && /1 月 18 日 周一/.test(await p.innerText('#aoView')), await p.innerText('#aoView'));
     await p.click('#aoView .ao-cta'); await p.settle(300);
-    T(f + ' 场次页里点「我要去」：首页同一场按钮同步', (await p.$eval('#aoView .ao-cta', e => e.textContent)) === '已去 ✓' && (await pill(p, '2027-01-18:d')) === '已去 ✓truefalse');
+    T(f + ' 场次页里点「我要去」：首页同一场按钮同步，底部换成「发帖」', (await p.$eval('#aoView .ao-cta', e => e.textContent)) === '发帖' && (await pill(p, '2027-01-18:d')) === '已去 ✓truefalse');
     await p.goBack(); await p.settle(400);
     T(f + ' 返回键：回到看球首页', !(await p.isVisible('#aoView')) && /#\/ao$/.test(p.url()) && await p.isVisible('#aoDay'), p.url());
     await p.click('#aoDayP [data-s="2027-01-18:n"] .ao-go'); await p.settle(300);

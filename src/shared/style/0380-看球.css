@@ -187,3 +187,10 @@
 .ao-chip{display:inline-flex;align-items:center;gap:4px;margin:0 0 8px;padding:0 8px;border-radius:15px;background:var(--gs);color:var(--g);font-size:13px}
 .ao-chip button{width:30px;height:30px;background:none;font-size:17px;color:var(--g)}
 .ao-inline{margin-top:10px}
+/* 发帖弹层（§9 #18，原型 v36 composeSheet / groupSheet） */
+.ao-view>.ao-who:not(:disabled){cursor:pointer}
+.ao-view>.ao-who{width:100%;justify-content:space-between;background:none;color:var(--ink);text-align:left}
+.ao-who i{font-style:normal;color:var(--mut)}
+.ao-text{display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:17px;resize:none}
+.ao-pub{margin-top:16px}
+.ao-quiet{display:block;width:100%;min-height:44px;margin-top:8px;background:none;color:var(--mut);font-size:15px}

@@ -9,7 +9,7 @@ function aoFake(m,path,b){let all={};try{all=JSON.parse(localStorage.getItem(AO_
   if(w){u[w[0]]=u[w[0]].filter(k=>k!==b[w[1]]);if(b.on)u[w[0]].push(b[w[1]]);try{localStorage.setItem(AO_FK,JSON.stringify(all))}catch(_){}return{ok:true,data:{}}}
   return{ok:true,data:{mine:{follows:u.follows,attend:u.attend}}}}
 async function aoApi(m,path,b,idem){if(!aoUid())return{ok:false,code:'login_required'};
-  if(typeof nbqOn==='function'&&nbqOn()){const r=await NBQ_NET.call(m,path,{body:b,idem});if(r.status!==404||!path.startsWith('/api/watch/'))return r}
+  if(typeof nbqOn==='function'&&nbqOn()){const r=await NBQ_NET.call(m,path,{body:b,idem});if(r.status!==404||!(path==='/api/watch/summary'||AO_PUT[path.slice(11)]))return r}
   return aoFake(m,path,b)}
 /* 画：日期条橙点 + 当天面板的「关注的球员出场」 + 球员弹层里的按钮，都按 AOM.follows 就地改，不重画整页 */
 function aoMarks(){const doc=AO.doc;if(!doc)return;

@@ -80,6 +80,18 @@ const PROFILES = { u1: { id: 'u1', nickname: '小林', avatar_kind: 'animal', av
     T(f + ' 看不到的帖子：写「不在了」', /这条帖子不在了/.test(await p.innerText('#aoView')));
     await p.context().close();
 
+    p = await open(ok(POSTS));
+    await p.evaluate(() => { ME = { id: 'u1' }; AOM.uid = 'u1'; AOM.attend = ['2027-01-18:d']; window.__sent = []; aoApi = async (m, path, b) => { if (m === 'POST') { window.__sent.push([path, b]); return window.__res } return { ok: true, data: { mine: { follows: [], attends: [] } } } }; location.hash = '#/ao/s/2027-01-18:d' });
+    await p.settle(500);
+    await p.click('#aoView [data-ao="compose"]'); await p.settle(300);
+    T(f + ' 发帖弹层：空内容不能发', await p.$eval('[data-aop="pub"]', e => e.disabled));
+    await p.fill('#aoText', '有人一起吗'); await p.evaluate(() => { window.__res = { ok: false, code: 'watch_ticket_trade' } }); await p.click('[data-aop="pub"]'); await p.settle(300);
+    T(f + ' 发布失败：提示原因、字留着', /转售/.test(await p.innerText('#toast')) && (await p.inputValue('#aoText')) === '有人一起吗');
+    await p.evaluate(() => { window.__res = { ok: true, data: { id: 'n1' } } }); await p.click('[data-aop="pub"]'); await p.settle(500);
+    const pub = await p.evaluate(() => window.__sent[1]);
+    T(f + ' 发布带场次，成功后弹层关掉', pub[0] === '/api/watch/posts' && pub[1].session === '2027-01-18:d' && pub[1].text === '有人一起吗' && !(await p.evaluate(() => !!document.querySelector('#sheet.show #aoText, #mbg.show #aoText'))), pub);
+    await p.context().close();
+
     p = await open(ok([]));
     T(f + ' 没有帖子', /还没有帖子/.test(await p.innerText('#aoFeed')));
     await p.context().close();
