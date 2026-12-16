@@ -13,9 +13,9 @@ function aoTags(p,where){const pl=p.player_key&&where!=='player'&&AO.doc&&aoPlay
 const aoLeft=m=>m.capacity?Math.max(0,m.capacity-(+m.members||0)):null;
 const aoSeats=m=>{const n=aoLeft(m);return n===null?(+m.members||0)+' 人':n?'还差 '+n+' 人':'人齐了'};
 /* 全站唯一的帖子行：头像｜标题 / 一行说明 / 标签 … 状态 */
-function aoPostRow(p,where){const u=aoUserOf(AOF.profiles,p.user_id),m=p.meet,tg=aoTags(p,where),r=+p.replies||0,count=r?r+' 回复':'还没有回复',foot=!!(m||tg);
+function aoPostRow(p,where,sub){const u=aoUserOf(AOF.profiles,p.user_id),m=p.meet,tg=aoTags(p,where),r=+p.replies||0,count=r?r+' 回复':'还没有回复',foot=!!(m||tg);
   const tail=m?`<span class="ao-faces">${(m.people||[]).slice(0,3).map(x=>av(aoUserOf(AOF.profiles,x.id))).join('')}</span><b class="${m.joined?'in':''}">${m.cancelled?'已取消':m.closed?'已结束':m.joined?'已加入':aoSeats(m)}</b>`:`<span>${count}</span>`;
-  return `<li><button class="ao-row" data-ao="post" data-id="${esc(p.id)}">${av(u)}<span class="ao-rc"><span class="ao-rt">${esc(p.body)}</span><span class="ao-rm">${esc(u.name)}${m?` · ${esc(m.at)} · ${esc(m.place)}`:foot?'':' · '+count}</span>${foot?`<span class="ao-rf">${tg}<span class="ao-tail">${tail}</span></span>`:''}</span></button></li>`}
+  return `<li><button class="ao-row" data-ao="post" data-id="${esc(p.id)}">${av(u)}<span class="ao-rc"><span class="ao-rt">${esc(p.body)}</span><span class="ao-rm">${sub!==undefined?esc(sub):esc(u.name)+(m?` · ${esc(m.at)} · ${esc(m.place)}`:foot?'':' · '+count)}</span>${foot?`<span class="ao-rf">${tg}<span class="ao-tail">${tail}</span></span>`:''}</span></button></li>`}
 const aoPostList=(list,where)=>`<ul class="ao-list">${list.map(p=>aoPostRow(p,where)).join('')}</ul>`;
 /* 首页：正在约（还有空位、我没加入的，关注的球员优先、场次早的优先）+ 大家在聊，各 3 条 */
 function aoFeedInner(){
@@ -30,6 +30,6 @@ function aoFeedDraw(){const e=document.getElementById('aoFeed');if(e)e.innerHTML
 async function aoFeedLoad(){if(AOF.busy)return;AOF.busy=true;const u=aoUid();if(u!==AOF.uid){AOF.uid=u;AOF.state='loading';AOF.posts=[];aoFeedDraw()}
   const r=await aoRead('/api/watch/posts',{limit:50});AOF.busy=false;if(aoUid()!==u)return aoFeedLoad();
   if(r.ok&&r.data&&Array.isArray(r.data.posts)){AOF.state='ok';AOF.posts=r.data.posts;AOF.profiles=r.data.profiles||{}}else if(AOF.state!=='ok')AOF.state='fail';
-  aoFeedDraw()}
+  aoFeedDraw();if(typeof aoMyLoad==='function')aoMyLoad()}
 aoClicks.freload=()=>{AOF.state='loading';aoFeedDraw();aoFeedLoad()};
 aoAfter.push(()=>{aoFeedLoad().catch(e=>console.error(e))});

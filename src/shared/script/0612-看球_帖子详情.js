@@ -1,6 +1,6 @@
 /* ===== 一月看球：帖子详情与回复（#1006 §9 #17，原型 v36 talkPage / meetPage）=====
  * #/ao/t/<帖子 id>，画在 0611 的下层页里。读 GET /api/watch/posts/:id；回复用场边接口 POST /api/sideline/posts/:id/replies {body 1–60, to}（幂等）。
- * 回复默认不指定人，点某条「回复」才指名（原型 v36）。发不出去：提示并保留已打的字。约看的加入按钮在 #27。 */
+ * 回复默认不指定人，点某条「回复」才指名（原型 v36）。发不出去：提示并保留已打的字。约看帖的「加入」和进组后的页面在 0616。 */
 async function aoPostLoad(id,seq){const r=await aoRead('/api/watch/posts/'+encodeURIComponent(id),{});if(seq!==AOV.seq)return;
   if(r.ok&&r.data&&r.data.post){AOV.state='ok';AOV.post=r.data.post;AOV.posts=r.data.replies||[];Object.assign(AOF.profiles,r.data.profiles||{})}else AOV.state=r.status===404?'gone':'fail';
   aoViewDraw()}
@@ -15,11 +15,12 @@ function aoPostPage(){const p=AOV.post;
   if(AOV.state!=='ok'||!p)return AOV.state==='gone'?aoBar('这条帖子不在了',''):aoBar('','')+'<div class="ao-art">'+aoFailBar('帖子没加载出来').replace('data-ao="retry"','data-ao="vreload"')+'</div>';
   const u=aoUserOf(AOF.profiles,p.user_id),pl=p.player_key&&aoPlayer(AO.doc,p.player_key),ses=p.session_key&&aoSesShort(p.session_key);
   const re=AOV.posts;
+  if(p.meet&&typeof aoBuddyPage==='function'&&aoInGroup(p))return aoBuddyPage(p);
   return aoBar(p.meet?'约一起看':ses||(pl?pl.name:''),p.meet&&ses?ses:'','<button class="ao-back ao-more-b" data-ao="pmenu" aria-label="更多">⋯</button>')
     +`<article class="ao-art"><div class="ao-by">${av(u)}<div><b>${esc(u.name)}${p.meet?' 发起':''}</b><span>${aoInfo(u)}</span></div></div>
   <h2 class="ao-title">${esc(p.body)}</h2><div class="ao-tags">${pl?`<button class="ao-pt who" style="--tone:${nbqColor(pl.color)}" data-ao="tagc" data-k="${esc(pl.key)}">${esc(pl.name)}</button>`:''}${ses?`<button class="ao-pt" data-ao="sess" data-s="${esc(p.session_key)}">${ses}</button>`:''}</div>${aoPostFacts(p)}
   <h5 class="ao-vh2">${p.meet?'留言':re.length?re.length+' 条回复':'还没有回复'}</h5><ul class="ao-res">${re.map(aoReplyRow).join('')}</ul>${p.meet?`<div class="ao-say ao-inline">${aoSayHTML(p,'问一句，或打个招呼')}</div>`:''}</article>
-  ${p.meet?'':`<div class="ao-dock ao-say">${aoSayHTML(p,'说点什么')}</div>`}`}
+  ${p.meet?typeof aoJoinDock==='function'?aoJoinDock(p):'':`<div class="ao-dock ao-say">${aoSayHTML(p,'说点什么')}</div>`}`}
 /* 回复输入条：普通帖钉在底部；约看帖跟在留言下面（底部留给「加入」，#27） */
 function aoSayHTML(p,ph){const to=AOV.to;if(p.replies_open===false&&!p.mine)return '<p class="ao-none">楼主关闭了回复</p>';
   return `${to?`<div class="ao-chip">回复 ${esc(to.n)}<button data-ao="reto" data-u="" aria-label="不指定回复谁">×</button></div>`:''}<form data-ao-say><label><input id="aoSayIn" maxlength="60" value="${esc(AOV.draft)}" placeholder="${to?'回复 '+esc(to.n):ph}" aria-label="回复内容" autocomplete="off" enterkeyhint="send"></label><button${AOV.draft.trim()&&!AOV.sending?'':' disabled'}>发送</button></form>`}
