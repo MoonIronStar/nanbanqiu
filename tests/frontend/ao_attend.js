@@ -57,6 +57,9 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await p.evaluate(() => { ME = { id: 'u1' }; aoApi = async () => ({ ok: false, code: 'watch_session_past' }) });
     await p.click('#aoDayP .ao-go'); await p.settle(300);
     T(f + ' 服务器说已过去：回滚 + 提示', (await pill(p, '2027-01-12:d')) === '我要去falsefalse' && /已经过去/.test(await p.innerText('#toast')));
+    // 真接口的回包形状（tests/spec/api_spec.md「关注 / 我要去 / 投票」）：me.follows / me.attends
+    await p.evaluate(() => { ME = { id: 'u9' }; aoApi = async () => ({ ok: true, data: { going: {}, me: { follows: ['zqw'], attends: ['2027-01-18:n'], votes: {} } } }); return aoMine() }); await p.settle(300);
+    T(f + ' 读真接口形状：关注和我要去都认', await p.evaluate(() => AOM.follows.join() === 'zqw' && AOM.attend.join() === '2027-01-18:n'), await p.evaluate(() => [AOM.follows, AOM.attend]));
     await ctx.close();
     const c2 = await b.newContext({ viewport: { width: 390, height: 844 } }); await c2.addInitScript(t => { Date.now = () => t }, new Date('2027-01-13T10:00:00+11:00').getTime()); await c2.addInitScript(() => localStorage.setItem('nbq_ff_ao', '1'));
     const q = await c2.newPage(); q.on('pageerror', x => errs.push(f + ' ' + x.message));
