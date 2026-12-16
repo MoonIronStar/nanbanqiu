@@ -9,13 +9,13 @@ function aoPostFacts(p){const m=p.meet,d=p.session_key&&aoSessionParts(p.session
   return `<dl class="ao-facts"><div><dt>时间</dt><dd>${d?aoDayText(d)+' ':''}${esc(m.at)}</dd></div><div><dt>碰头</dt><dd>${esc(m.place)}</dd></div><div><dt>人数</dt><dd>${+m.members||0} 人已加入 · ${m.cancelled?'已取消':aoSeats(m)}</dd></div></dl>`
     +((m.people||[]).length?`<h5 class="ao-vh2">一起去的人</h5><ul class="ao-people">${m.people.map(x=>{const u=aoUserOf(AOF.profiles,x.id);return `<li>${av(u)}<div><b>${esc(u.name)}${x.is_host?'<i>发起人</i>':''}</b><span>${aoInfo(u)}</span></div></li>`}).join('')}</ul>`:'')}
 function aoReplyRow(r){const u=aoUserOf(AOF.profiles,r.user_id),to=r.to_user&&aoUserOf(AOF.profiles,r.to_user);
-  return `<li>${av(u)}<div><b>${esc(u.name)}</b><p>${to?`<span>回复 ${esc(to.name)}：</span>`:''}${esc(r.body)}</p>${r.mine?'':`<button data-ao="reto" data-u="${esc(r.user_id)}" data-n="${esc(u.name)}" aria-label="回复 ${esc(u.name)}">回复</button>`}</div></li>`}
+  return `<li>${av(u)}<div><b>${esc(u.name)}</b><p>${to?`<span>回复 ${esc(to.name)}：</span>`:''}${esc(r.body)}</p>${r.mine?`<button data-ao="rmenu" data-id="${esc(r.id)}" data-mine="1">删除</button>`:`<button data-ao="reto" data-u="${esc(r.user_id)}" data-n="${esc(u.name)}" aria-label="回复 ${esc(u.name)}">回复</button><button data-ao="rmenu" data-id="${esc(r.id)}">举报</button>`}</div></li>`}
 function aoPostPage(){const p=AOV.post;
   if(AOV.state==='loading')return aoBar('','')+'<div class="ao-art"><div class="ao-skel ao-fskel" aria-busy="true"><i></i><i></i><i></i></div></div>';
   if(AOV.state!=='ok'||!p)return AOV.state==='gone'?aoBar('这条帖子不在了',''):aoBar('','')+'<div class="ao-art">'+aoFailBar('帖子没加载出来').replace('data-ao="retry"','data-ao="vreload"')+'</div>';
   const u=aoUserOf(AOF.profiles,p.user_id),pl=p.player_key&&aoPlayer(AO.doc,p.player_key),ses=p.session_key&&aoSesShort(p.session_key);
   const re=AOV.posts;
-  return aoBar(p.meet?'约一起看':ses||(pl?pl.name:''),p.meet&&ses?ses:'')
+  return aoBar(p.meet?'约一起看':ses||(pl?pl.name:''),p.meet&&ses?ses:'','<button class="ao-back ao-more-b" data-ao="pmenu" aria-label="更多">⋯</button>')
     +`<article class="ao-art"><div class="ao-by">${av(u)}<div><b>${esc(u.name)}${p.meet?' 发起':''}</b><span>${aoInfo(u)}</span></div></div>
   <h2 class="ao-title">${esc(p.body)}</h2><div class="ao-tags">${pl?`<button class="ao-pt who" style="--tone:${nbqColor(pl.color)}" data-ao="tagc" data-k="${esc(pl.key)}">${esc(pl.name)}</button>`:''}${ses?`<button class="ao-pt" data-ao="sess" data-s="${esc(p.session_key)}">${ses}</button>`:''}</div>${aoPostFacts(p)}
   <h5 class="ao-vh2">${p.meet?'留言':re.length?re.length+' 条回复':'还没有回复'}</h5><ul class="ao-res">${re.map(aoReplyRow).join('')}</ul>${p.meet?`<div class="ao-say ao-inline">${aoSayHTML(p,'问一句，或打个招呼')}</div>`:''}</article>
