@@ -192,6 +192,10 @@
 | watch_vote_limit | 429 | 操作太频繁，稍后再试 | 数据库 nbq_rate |
 | watch_ticket_trade | 422 | 票请走官方转售渠道，这里不能转票、出票、加价收票 | 数据库 api_watch_post（词拦截） |
 | watch_post_limit | 429 | 发得有点快，过一会儿再试吧 | 数据库 nbq_rate |
+| watch_meet_full | 409 | 这个约看已经满员了 | 数据库 api_watch_join |
+| watch_meet_closed | 409 | 这个约看已经取消或结束了 | 数据库 api_watch_join |
+| watch_cannot_join | 403 | 你现在不能加入这个约看 | 数据库 api_watch_join / leave / remove |
+| watch_join_limit | 429 | 今天加入得有点多，明天再来吧 | 数据库 nbq_rate |
 | apply_daily_limit | 429 | 今天已经申请了 15 次，明天再来吧 | 数据库 nbq_rate |
 | apply_same_limit | 429 | 这局今天已经申请过 3 次了 | 数据库 nbq_rate |
 | message_too_fast | 429 | 发得有点快，稍等一下再发 | 数据库 nbq_rate |
@@ -860,3 +864,11 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - `POST /api/watch/posts {text 1–60, player?, session?}`（登录 · 幂等，`Idempotency-Key`）→ `{id, publish_at, player, session}`；带 `meet`（约看）422 `invalid`（第三批才做）；链接 422 `message_link`；转票词 422 `watch_ticket_trade`；球员 / 场次键不在配置里 422 `watch_bad_key`；`off_ao` 或 `off_ao_social` 开着 403 `watch_off`。限频：每小时 5 条、每天 20 条（`watch_post_limit`）。
 - `GET /api/watch/posts?session=&player=&kind=player|session&cursor=&limit=`（登录可选）→ `{posts[{…场边帖字段, player_key, session_key}], next, topics, profiles}`；游标分页，默认 20、最多 50；`off_ao` 开着 403。
 - `GET /api/watch/posts/:id`（登录可选）→ `{post, replies[], profiles}`；不是看球帖 / 看不到（隐藏、删除、屏蔽）一律 404。成员名单与约看信息第三批再加。
+
+## 一月看球 · 约看加入 / 退出 / 移出 / 取消（#1006 #24，ADR 0028，`pg/watch_join`）
+- `POST /api/watch/posts/:id/join {hello?}`（登录）→ `{post, joined:true, members}`；一个事务里锁 `watch_post` 父行、查开关 / 可见 / 没取消 / 场次没结束 / 没被移出 / 与在组成员无屏蔽 / 限频，再锁内数人（满员 409 `watch_meet_full`）。已在组再点 = 成功且不计限频；退出后再加入 = 清空 `left_at`（可能已满）；加入时顺手补「我要去」。招呼 ≤ 60 字、禁链接与转票词，**只校验不落地**（第一条组消息在 #25）。
+- `POST /api/watch/posts/:id/leave`（登录）→ `{post, joined:false}`；不在组 / 已退出也成功；发起人退出 403 `watch_cannot_join`（只能取消）。`off_ao_meet` 开着也能退。
+- `POST /api/watch/posts/:id/remove {user}`（发起人）→ `{post, removed}`；被移出的人立即不在组且不能再加入；非发起人 403 `not_host`；移出自己 403 `watch_cannot_join`；对方从没入过组 404。
+- `POST /api/watch/posts/:id/cancel`（发起人）→ `{post, cancelled:true}`；幂等；取消后加入 409 `watch_meet_closed`，成员行保留（组只读与通知成员在 #25）。
+- 不是约看帖 / 看不到（隐藏、删除、屏蔽）404；`off_ao` 或 `off_ao_meet` 开着 403 `watch_off`（退出除外）。限频：加入每天 10 次（`watch_join_limit`）。
+
