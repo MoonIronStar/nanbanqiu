@@ -107,5 +107,5 @@ const PROFILES = { u1: { id: 'u1', nickname: '小林', avatar_kind: 'animal', av
     await p.context().close();
   }
   T('页面没有报错', !errs.length, errs);
-  await b.close(); console.log(`${pass} 通过 / ${fail} 失败`); process.exit(fail ? 1 : 0);
+  await b.close(); console.log(`\nao_posts: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();
