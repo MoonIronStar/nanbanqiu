@@ -10,7 +10,7 @@ function aoCardHTML(c,i){const big=c.big||{},body=c.body||{},btns=(c.buttons||[]
   <div class="ao-head">${big.text?`<div class="ao-big"><b>${esc(big.text)}</b>${big.unit?`<span>${esc(big.unit)}</span>`:''}</div>`:''}<h3>${esc(c.title)}</h3></div>
   ${mid}${btns.length?`<div class="ao-cbtns">${btns.map((b,j)=>`<button data-ao="go" data-c="${i}" data-b="${(c.buttons||[]).indexOf(b)}" class="${j?'':'pri'}">${esc(b.label)}</button>`).join('')}</div>`:''}</article>`}
 let AO_SHOWN=[];   // 这次画出来的卡（按钮点击时按下标找回去向）
-aoParts.push(doc=>{const list=AO_SHOWN=aoCards(doc,Date.now(),null);if(!list.length)return '';
+aoParts.push(doc=>{const list=AO_SHOWN=[...aoTicketCard(doc),...aoCards(doc,Date.now(),null)];if(!list.length)return '';
   return `<section class="ao-sec ao-hero"><div class="ao-cards" id="aoCards">${list.map(aoCardHTML).join('')}</div>
   ${list.length>1?`<div class="ao-dots" role="tablist">${list.map((c,i)=>`<button role="tab" data-ao="dot" data-i="${i}" aria-selected="${!i}" class="${i?'':'on'}">${esc(c.eyebrow||c.title)}</button>`).join('')}</div>`:''}</section>`});
 function aoDotOn(i){document.querySelectorAll('#aoPage .ao-dots [data-i]').forEach(b=>{const on=+b.dataset.i===i;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)})}
