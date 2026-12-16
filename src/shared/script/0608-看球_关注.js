@@ -8,8 +8,8 @@ function aoFake(m,path,b){let all={};try{all=JSON.parse(localStorage.getItem(AO_
   const u=all[aoUid()]||(all[aoUid()]={follows:[],attend:[]}),w=m==='PUT'&&AO_PUT[path.slice(11)];u.attend=u.attend||[];
   if(w){u[w[0]]=u[w[0]].filter(k=>k!==b[w[1]]);if(b.on)u[w[0]].push(b[w[1]]);try{localStorage.setItem(AO_FK,JSON.stringify(all))}catch(_){}return{ok:true,data:{}}}
   return{ok:true,data:{me:{follows:u.follows,attends:u.attend}}}}
-async function aoApi(m,path,b){if(!aoUid())return{ok:false,code:'login_required'};
-  if(typeof nbqOn==='function'&&nbqOn()){const r=await NBQ_NET.call(m,path,{body:b});if(r.status!==404)return r}
+async function aoApi(m,path,b,idem){if(!aoUid())return{ok:false,code:'login_required'};
+  if(typeof nbqOn==='function'&&nbqOn()){const r=await NBQ_NET.call(m,path,{body:b,idem});if(r.status!==404||!path.startsWith('/api/watch/'))return r}
   return aoFake(m,path,b)}
 /* 画：日期条橙点 + 当天面板的「关注的球员出场」 + 球员弹层里的按钮，都按 AOM.follows 就地改，不重画整页 */
 function aoMarks(){const doc=AO.doc;if(!doc)return;
@@ -19,6 +19,7 @@ function aoMarks(){const doc=AO.doc;if(!doc)return;
   const p=document.getElementById('aoDayP');if(p&&AO_DAY)p.innerHTML=aoDayHTML(doc,AO_DAY);
   document.querySelectorAll('#aoDay .ao-strip [data-d]').forEach(b=>{b.querySelector('.ao-ck')?.remove();if(AOM.attend.some(k=>aoSessionParts(k).day===b.dataset.d))b.insertAdjacentHTML('beforeend','<i class="ao-ck" aria-label="我要去">✓</i>')});
   document.querySelectorAll('[data-ao="attend"]').forEach(b=>aoGoBtn(b,AOM.attend.includes(b.dataset.s)));
+  if(typeof aoViewDraw==='function')aoViewDraw();
   document.querySelectorAll('.ao-follow[data-k]').forEach(b=>{const on=AOM.follows.includes(b.dataset.k);b.setAttribute('aria-pressed',on);b.textContent=on?'已关注':'关注'})}
 const aoFollowBtn=k=>`<button class="ao-follow" data-ao="follow" data-k="${esc(k)}" aria-pressed="${AOM.follows.includes(k)}">${AOM.follows.includes(k)?'已关注':'关注'}</button>`;
 let AO_MP=null;   // 这个账号的「我的」正在读：写之前先等它读完，免得读回的旧数据盖掉刚改的

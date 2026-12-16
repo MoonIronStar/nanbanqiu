@@ -194,6 +194,8 @@ shared/script/0607-看球_赛程指南.js
 shared/script/0608-看球_关注.js
 shared/script/0609-看球_我要去.js
 shared/script/0610-看球_帖子.js
+shared/script/0611-看球_下层页.js
+shared/script/0612-看球_帖子详情.js
 pwa/script/0602-看球_外壳.js
 pwa/script/0260-分享球员卡.js
 pwa/script/0262-添加到桌面_提示规则.js

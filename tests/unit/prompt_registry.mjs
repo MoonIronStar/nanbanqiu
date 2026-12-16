@@ -17,7 +17,13 @@ const BASE = {   // 12-15 现状：文件 → setTimeout 里调登记过的 open
 };
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
 // 字符串里的内容换成空格（引号留着），提到函数名的文案不算
-const blank = a => { let o = '', q = ''; for (let i = 0; i < a.length; i++) { const c = a[i]; if (q) { if (c === '\\') { o += '  '; i++ } else if (c === q) { q = ''; o += c } else o += ' ' } else { if (c === '"' || c === "'" || c === '`') q = c; o += c } } return o };
+const blank = a => { let o = ''; const st = [];   // 字符串里的字换成空格；模板串里的 ${…} 当代码看（否则里面的引号会把后面全错位，T6 推送片时踩到）
+  for (let i = 0; i < a.length; i++) { const c = a[i], q = st[st.length - 1];
+    if (q && q.length === 1 && q !== '{') { if (c === '\\') { o += '  '; i++ } else if (q === '`' && c === '$' && a[i + 1] === '{') { st.push('{'); o += '${'; i++ } else if (c === q) { st.pop(); o += c } else o += ' '; continue }
+    if (c === '/' && /(^|[(,=:[!&|?{};]|\breturn)\s*$/.test(o.slice(-12))) { let k = i + 1, cls = 0; for (; k < a.length && a[k] !== '\n'; k++) { if (a[k] === '\\') k++; else if (a[k] === '[') cls = 1; else if (a[k] === ']') cls = 0; else if (a[k] === '/' && !cls) break }
+      if (a[k] === '/') { o += '/' + ' '.repeat(k - i - 1) + '/'; i = k; continue } }   // 正则字面量（如 /[&<>"']/）里的引号不算字符串开头
+    if (c === '"' || c === "'" || c === '`') st.push(c); else if (c === '{' && st.length) st.push('{{'); else if (c === '}' && (q === '{{' || q === '{')) st.pop();
+    o += c } return o };
 // setTimeout( 后面第一个参数（按括号配对截到逗号或右括号）里出现 opener（调用或直接传函数名）算一次
 export function timerOpens(src, openers) {
   const s = strip(src), re = /\bsetTimeout\s*\(/g, names = openers.map(n => new RegExp('(^|[^\\w$.])' + n.replace(/\$/g, '\\$') + '(?![\\w$])')); let n = 0, m;
@@ -73,6 +79,7 @@ function takeSites(src) { const st = strip(src), s = blank(st), out = []; let m;
     out.push({ arg: a[0], after: s.slice(m.index, e), id: (/^\{\s*id\s*:\s*'([a-z_]+)'/.exec(st.slice(m.index + m[0].length).trimStart()) || [])[1] || '' }) }
   return out }
 T('③ 反例：传数组、同一行里 await / setTimeout → 抓得到', (() => { const x = takeSites("const r=nbqPromptTake([a,b]);if(r.ok)await f();\nnbqPromptTake({id:'x',level:3});setTimeout(g,1)"); return x.length === 2 && x[0].arg === '[' && /await/.test(x[0].after) && /setTimeout/.test(x[1].after) && x[1].id === 'x' })());
+T('③ 反例：前面有带引号的正则、模板串里有 ${…} 引号 → 后面的 Take 照样认得', (x => x.length === 1 && x[0].id === 'y')(takeSites("a.replace(/[\"']/g,'');b=`${c?'d':\"e\"}`;\nnbqPromptTake({id:'y',level:2})")));
 const sites = files.filter(f => f !== COORD_SRC).flatMap(f => takeSites(fs.readFileSync(path.join(DIR, f), 'utf8')).map(x => ({ f, ...x })));
 T('③ 接线点只传单个候选对象（不传数组）', sites.every(x => x.arg === '{'), sites.filter(x => x.arg !== '{').map(x => x.f));
 T('③ Take 和打开之间不让出主线程（同一行里没有 await / setTimeout / requestAnimationFrame / .then）', sites.every(x => !/\bawait\b|\bsetTimeout\s*\(|\brequestAnimationFrame\s*\(|\.then\s*\(/.test(x.after.slice(x.after.indexOf(')')))), sites.filter(x => /\bawait\b|setTimeout|requestAnimationFrame|\.then\(/.test(x.after)).map(x => x.f));
