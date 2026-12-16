@@ -94,14 +94,25 @@ export function diffContent(oldDoc, newDoc) {
     if (part.length) lines.push(`${zh}：${part.join('，')}（${[...add, ...del, ...chg].slice(0, 6).join('、')}${add.length + del.length + chg.length > 6 ? '…' : ''}）`);
     if (name === 'matches') for (const k of chg) {
       const a = o.get(k), b = n.get(k);
-      if (MATCH_WHEN.some(f => stable(a[f]) !== stable(b[f]))) need.push({ id: k, moved: b.status === 'moved' && !!b.was });
+      // 已经是「有变」的比赛再改，原时间也得跟着更新，否则算没说明
+      if (MATCH_WHEN.some(f => stable(a[f]) !== stable(b[f]))) need.push({ id: k, moved: b.status === 'moved' && !!b.was && !(a.status === 'moved' && a.was === b.was) });
     }
+    if (name === 'matches') for (const k of del) need.push({ id: k, moved: false, del: true });   // 删掉已发布的比赛（含换编号重建）也要勾「录错」
   }
   return { lines, need };
 }
 // 发布前的拦截：need 里没满足的（没选「有变」填原时间、也没勾「录错」）→ 错误说明数组
 export const releaseProblems = (oldDoc, newDoc, fix = []) =>
   diffContent(oldDoc, newDoc).need.filter(x => !x.moved && !fix.includes(x.id))
-    .map(x => `比赛 ${x.id}：场次 / 时间 / 球场 / 顺序 / 对阵改了。状态要选「有变」并填原时间，或者发布时勾「录错」`);
+    .map(x => `比赛 ${x.id}：${x.del ? '已发布的比赛被删了（换编号重建也算）。要确认的话发布时勾「录错」' : '场次 / 时间 / 球场 / 顺序 / 对阵改了。状态要选「有变」并填原时间，或者发布时勾「录错」'}`);
 // Postgres 的文本和 jsonb 都不收 NUL 字符，进了库会回 500，在接口层挡成 422
-export const hasNul = v => typeof v === 'string' ? v.includes('\0') : v && typeof v === 'object' ? Object.entries(v).some(([k, x]) => k.includes('\0') || hasNul(x)) : false;
+// 迭代遍历，不怕极深嵌套把调用栈撑爆（递归会 RangeError → 500）
+export const hasNul = v => {
+  const st = [v];
+  while (st.length) {
+    const x = st.pop();
+    if (typeof x === 'string') { if (x.includes('\0')) return true; }
+    else if (x && typeof x === 'object') for (const [k, y] of Object.entries(x)) { if (k.includes('\0')) return true; st.push(y); }
+  }
+  return false;
+};
