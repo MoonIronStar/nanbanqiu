@@ -202,7 +202,8 @@ function pnAskMark(){const n=pnAskState().n+1;try{localStorage.setItem('nbq_push
 //   默认开（12-13 所有者拍板上线，真机回执 prompt-n3n4-device-check）；本机 nbq_ff_sys_budget=1 / 0 强制开 / 关
 const NBQ_SYS_BUDGET_ON=nbqFF('NBQ_SYS_BUDGET_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_sys_budget');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
 let NBQ_SYS_ASKED=false;
-function nbqSysTake(){if(!NBQ_SYS_BUDGET_ON)return true;if(NBQ_SYS_ASKED)return false;NBQ_SYS_ASKED=true;return true}
+function nbqSysTake(){if(NBQ_PROMPT_COORD_ON){if(NBQ_PROMPT.sysUsed)return false;NBQ_PROMPT.sysUsed=NBQ_SYS_ASKED=true;return true}   // T6 推送片：协调器开时 N4 名额并进协调器的 sysUsed（不看 N4 开关，系统权限一次打开最多 1 个）
+  if(!NBQ_SYS_BUDGET_ON)return true;if(NBQ_SYS_ASKED)return false;NBQ_SYS_ASKED=true;return true}
 let PN_RT=0,PN_RT_T=null;   // 被挡住后的重试：最多 6 次、每次隔 15 秒，同一时刻只挂一个定时器
 // N3（提示系统梳理 §12）：被挡住就放弃当次、下次启动再判，不在挡住它的弹层（如定位）一关就补位——否则「定位 → 推送」两个系统权限会连发。开关 NBQ_PN_NORETRY_ON，关 = 与原来一字不差（15 秒重试）
 //   默认开（12-13 所有者拍板上线，真机回执 prompt-n3n4-device-check）；本机 nbq_ff_pn_noretry=1 / 0 强制开 / 关
@@ -213,14 +214,16 @@ function pnAfterLogin(){if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME|
   if(pnV2()&&'Notification'in window&&Notification.permission==='granted')return;   // 已经允许过：订阅有没有连上交给启动时的静默补订阅（nbqPushHeal），不再弹询问（订阅状态还没读到时 pushState 会暂时说「还没开」）
   const typing=(()=>{const e=document.activeElement;return!!e&&(/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName)||e.isContentEditable)})();   // 正在打字 / 看聊天：启动后 5 秒的自动询问不能打断（同 hoStaleReload 的判断，#304）
   if(document.querySelector('#sheet.show,.sheet.show')||(typeof UI!=='undefined'&&UI.detail)||(pnV2()&&(typing||document.querySelector('.cxsheet,.cx-web .cx-r')))){if(pnV2())pnRetry();return}   // 正在看别的：不打断（新引导：稍后再来）
-  if(NBQ_SYS_BUDGET_ON&&NBQ_SYS_ASKED)return;   // N4：这次打开已经放过一个系统权限引导（如定位）：放弃当次，不算问过
-  if(!pnAskMark())return;
-  nbqSysTake();
+  if(NBQ_PROMPT_COORD_ON){if(!nbqPromptTake({id:'push_auto',level:2}).ok)return}   // T6 推送片（#1430）：协调器开时问它：引导条 / 别的提示占着、这次已放过系统权限 → 放弃当次，不算问过、不补位；关弹层时让出名额（下面 closeSheet）
+  else if(NBQ_SYS_BUDGET_ON&&NBQ_SYS_ASKED)return;   // N4：这次打开已经放过一个系统权限引导（如定位）：放弃当次，不算问过
+  if(!pnAskMark()){nbqPromptRelease('push_auto');return}
+  if(!NBQ_PROMPT_COORD_ON)nbqSysTake();
   window.PUSH_FROM='login';
   if(pnV2()){openSheet(`<div class="a2v"><h2 class="a2v-t sm">球友回复，马上知道</h2>${pnSampleHTML()}</div>
   <button class="btn btn-p" data-a="enablePush">开启通知</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">以后再说</button>`);return}
   openSheet(`<div class="center"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-bell"/></svg></div><div class="sh-t">开启通知</div><p class="sh-s">有人申请、同意或回复你时，第一时间告诉你。</p></div>
   <button class="btn btn-p" data-a="enablePush">开启通知</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">以后再说</button>`)}
+if(typeof closeSheet==='function'){const _cs=closeSheet;closeSheet=function(){nbqPromptRelease('push_auto');return _cs.apply(this,arguments)}}   // 推送询问关掉（以后再说 / 划掉 / 开完）让出协调器名额；没占着时什么也不做
 // 新风格（开关 NBQ_A2HS2_ON，脚本在 pwa/0265；调用时才读，不在加载期碰后面才定义的 const）
 function pnV2(){try{return typeof NBQ_A2HS2_ON!=='undefined'&&!!NBQ_A2HS2_ON}catch(_){return false}}
 // 锁屏通知的样子（假的一条，叠一层暗示「还有更多」）：让用户看到「开了之后手机上会出现什么」，比一段解释更有说服力

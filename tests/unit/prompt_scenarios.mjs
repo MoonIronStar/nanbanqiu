@@ -22,7 +22,7 @@ T('C1 = 正式站现状：协调器关、N3 N4 开（release_contract 变了这�
 function boot(o) {
   const cb = COMBOS[o.combo], ls = {}, timers = [], shown = []; let now = 1e12, sheet = null;
   const ff = { NBQ_PROMPT_COORD_ON: cb.coord, NBQ_PN_NORETRY_ON: cb.n3, NBQ_SYS_BUDGET_ON: cb.n4 };
-  const c = { NBQ_ENV: 'prod', NBQ_A2HS2_ON: true, AN_BUILD: 'pwa', ENV: 'pwa', ME: o.login ? { id: 'u1' } : null, UI: { detail: null }, LOC: { asked: false }, quiet: false,
+  const c = { NBQ_ENV: 'prod', NBQ_A2HS2_ON: true, AN_BUILD: 'pwa', ENV: 'pwa', ME: o.login ? { id: 'u1' } : null, UI: { detail: null }, LOC: { asked: !!o.locAsked }, quiet: false, closeSheet: () => { sheet = null },
     nbqFF: (k, v) => (k in ff ? ff[k] : v), pushState: () => 'ask', render: () => {}, pnSampleHTML: () => '', console,
     localStorage: { getItem: k => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v) } },
     window: { Notification: { permission: 'default' } }, Notification: { permission: 'default' },
@@ -60,10 +60,10 @@ const a2 = (c, st = {}) => ALL.map(entry => dec({ entry, kind: 'ios_safari', env
 { const r = boot({ combo: 'C1', login: true, intro: true });
   T('S1 关 [C1]：现状 = 引导条 + 5 秒后推送引导，两个同时在台上；不问定位（引导条在）', JSON.stringify(r.shown) === '["intro_bar","push_auto"]', r.shown);
   T('S1 关 [C1]：图标里所有入口都不出 A2HS（in_app）', a2({ env: 'pwa', standalone: true }).every(d => !d.show && d.reason === 'in_app'));
-  both('S1 开：系统权限 ≤1，且引导条占着时推送不再上台', k => (r => r.sys <= 1 && ONE_AT_A_TIME(r))(boot({ combo: k, login: true, intro: true })), { C2: 'push_auto', C3: 'push_auto' });
+  both('S1 开：系统权限 ≤1，且引导条占着时推送不再上台', k => (r => r.sys <= 1 && ONE_AT_A_TIME(r))(boot({ combo: k, login: true, intro: true })));
   const q = boot({ combo: 'C1', login: true, intro: false, geoClose: 2000 });
   T('S1 关 [C1]：今天已出过引导条 → 300ms 问定位，用户 2 秒关掉，5 秒时推送因 N4 放弃', JSON.stringify(q.shown) === '["geo_auto"]', q.shown);
-  both('S1 开：定位答完后推送不补上（系统权限 ≤1）', k => boot({ combo: k, login: true, intro: false, geoClose: 2000 }).sys <= 1, { C3: 'push_auto' }); }
+  both('S1 开：定位答完后推送不补上（系统权限 ≤1）', k => boot({ combo: k, login: true, intro: false, geoClose: 2000 }).sys <= 1); }
 // S2 iOS 图标、首次冷启动、未登录：无 A2HS；不自动问推送。定位：12-15 决定 A5「定位时机不改」，仍在发现页问
 { const r = boot({ combo: 'C1', login: false, intro: false });
   T('S2 关 [C1]：未登录不问推送；定位照常问（A5）', JSON.stringify(r.shown) === '["geo_auto"]', r.shown);
@@ -86,8 +86,10 @@ const a2 = (c, st = {}) => ALL.map(entry => dec({ entry, kind: 'ios_safari', env
 // S8 同一次打开已放出一个 P2：其余 P2 记 sys_budget
 { const r = boot({ combo: 'C1', login: true, intro: false, geoClose: 1000 });
   T('S8 关 [C1]：定位之后推送当次放弃（N4），协调器一次没动', r.sys === 1 && r.P.held === null && JSON.stringify(r.P.why) === '{}', r);
-  both('S8 开：只 1 个系统权限，且协调器记下推送 sys_budget', k => (r => r.sys === 1 && r.P.why.push_auto === 'sys_budget')(boot({ combo: k, login: true, intro: false, geoClose: 1000 })), { C2: 'push_auto', C3: 'push_auto' });
+  both('S8 开：只 1 个系统权限，且协调器记下推送 sys_budget', k => (r => r.sys === 1 && r.P.why.push_auto === 'sys_budget')(boot({ combo: k, login: true, intro: false, geoClose: 1000 })));
   T('S8 判定本身（协调器开）：已放过系统权限 → 推送 sys_budget', boot({ combo: 'C2' }).ctx.nbqPromptDecide([{ id: 'push_auto', level: 2 }], { sysUsed: true }).reasons.push_auto === 'sys_budget'); }
+{ const r = boot({ combo: 'C2', login: true, intro: false, locAsked: true }), held = r.P.held; r.ctx.closeSheet();
+  T('S8 开 [C2]：推送询问上台时占着名额，关掉（closeSheet）就让出，预算不退', JSON.stringify(r.shown) === '["push_auto"]' && held === 'push_auto' && vm.runInContext('NBQ_PROMPT.held===null&&NBQ_PROMPT.sysUsed', r.ctx), [r.shown, held]); }
 // S9 定位弹层开着、推送到期：推送放弃，定位关了也不补位
 { T('S9 关 [C1]：定位一直开着 → 推送放弃，之后不补（N3）', JSON.stringify(boot({ combo: 'C1', login: true, intro: false, geoClose: 8000 }).shown) === '["geo_auto"]');
   both('S9 开：同上', k => JSON.stringify(boot({ combo: k, login: true, intro: false, geoClose: 8000 }).shown) === '["geo_auto"]'); }

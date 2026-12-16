@@ -8,8 +8,12 @@
     "trigger": "进发现页 300 毫秒，没问过、引导条没在放（N4 nbqSysTake 占名额）", "budget": "LOC.asked：问过一次就不再自动问", "state": "本机 nbq_loc + 内存 LOC.asked", "builds": ["pwa"], "envs": ["pwa", "safari", "wechat"], "coord": false,
     "hooks": [{ "file": "src/pwa/script/0120-渲染.js", "has": "openLocSheet()},300)" }] },
   { "id": "push_auto", "level": 2, "kind": "auto_sheet", "sys": true, "opener": "pnAfterLogin",
-    "trigger": "启动读入后 5 秒；登录后 600 毫秒（验证码登录、新建账号、交接登录）；N3 关时被挡 15 秒重试", "budget": "pnAskDue：最多 3 次、隔 3 天；被挡放弃当次（N3）；一次打开最多 1 个系统权限引导（N4）", "state": "本机 nbq_push_ask", "builds": ["pwa"], "envs": ["pwa"], "coord": false,
-    "hooks": [{ "file": "src/shared/script/0496-推送引导.js", "has": "setTimeout(()=>pnAfterLogin(),5000)" }, { "file": "src/shared/script/0495-接口调用.js", "has": "setTimeout(pnAfterLogin,600" }, { "file": "src/shared/script/0490-Supabase登录.js", "has": "setTimeout(pnAfterLogin,60" }] },
+    "trigger": "启动读入后 5 秒；登录后 600 毫秒（验证码登录、新建账号、交接登录）；N3 关时被挡 15 秒重试", "budget": "pnAskDue：最多 3 次、隔 3 天；被挡放弃当次（N3）；一次打开最多 1 个系统权限引导（N4）；协调器开时先占位（2 级），引导条等占着或这次已放过系统权限就放弃当次、不算问过（T6 推送片 #1430）", "state": "本机 nbq_push_ask", "builds": ["pwa"], "envs": ["pwa"], "coord": true,
+    "hooks": [{ "file": "src/shared/script/0496-推送引导.js", "has": "setTimeout(()=>pnAfterLogin(),5000)" }, { "file": "src/shared/script/0495-接口调用.js", "has": "setTimeout(pnAfterLogin,600" }, { "file": "src/shared/script/0490-Supabase登录.js", "has": "setTimeout(pnAfterLogin,60" },
+  {
+   "file": "src/shared/script/0496-推送引导.js",
+   "has": "nbqPromptTake({id:'push_auto',level:2})"
+  }] },
   { "id": "a2hs_gate", "level": 3, "kind": "action_sheet", "sys": false,
     "trigger": "浏览器标签 / 微信里未装的人点登录，先拦一下「先添加到主屏幕」", "budget": "nbqA2hsDecide 入口 gate（终身 4 次、会话 1 次、隔 3 天、以后再说退避）", "state": "本机 nbq_a2hs_v2 + 服务器 ME.a2hs", "builds": ["pwa"], "envs": ["safari", "wechat"], "coord": false,
     "hooks": [{ "file": "src/shared/script/0496-推送引导.js", "has": "a2pGate('gate')" }] },
