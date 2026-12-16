@@ -1,0 +1,1 @@
+{"id":"watch-chat-migration","title":"正式库执行 20261219_watch_chat.sql（看球 #25 搭子组聊天 + 通知；排在 watch_member / watch_join 之后；先测试库，批准后 staging-migrate target=production，之后 db-parity）","blocks":"看球第三批 #28","verify":{"kind":"migration","file":"20261219_watch_chat.sql"}}

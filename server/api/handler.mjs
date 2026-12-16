@@ -536,13 +536,16 @@ const ROUTES = {
   'PATCH /api/games/:id/me': (req, d, p) => act(req, d, p, async (q, b, x) => {
     if (typeof b.show_wechat !== 'boolean') throw bad();
     return { show_wechat: (await one(q, 'select api_show_wechat($1, $2) as v', [x.id, b.show_wechat])).v } }, { ids: ['id'] }),
-  'GET /api/threads': (req, d, p) => act(req, d, p, async q => ({ threads: (await q(`
-      select t.id, t.kind, t.game_id, case when t.kind = 'dm' then case when t.user_a = nbq_uid() then t.user_b else t.user_a end end as other_id,
+  // 看球组聊天（kind='watch'）默认不下发：旧前台只认 game / dm；新前台带 ?watch=1 才给（多一列 post_id）。默认查询不碰看球表
+  'GET /api/threads': (req, d, p) => act(req, d, p, async q => { const w = new URL(req.url).searchParams.get('watch') === '1'; return { threads: (await q(`
+      select t.id, t.kind, t.game_id, ${w ? 'wp.post_id, ' : ''}case when t.kind = 'dm' then case when t.user_a = nbq_uid() then t.user_b else t.user_a end end as other_id,
              lm.body as last_body, lm.created_at as last_at, lm.sender_id as last_sender, coalesce(lm.sender_id <> nbq_uid() and (tr.last_read_at is null or lm.created_at > tr.last_read_at), false) as unread
         from threads t
         left join lateral (select m.body, m.created_at, m.sender_id from messages m where m.thread_id = t.id and (not m.hidden or m.sender_id = nbq_uid()) order by m.id desc limit 1) lm on true
         left join thread_reads tr on tr.thread_id = t.id and tr.user_id = nbq_uid()
-       order by coalesce(lm.created_at, t.created_at) desc limit 100`)).rows }), { body: false }),
+        ${w ? 'left join watch_post wp on wp.thread_id = t.id' : ''}
+       where ${w ? "t.kind <> 'watch' or sb_post_public(wp.post_id, nbq_uid())" : "t.kind <> 'watch'"}
+       order by coalesce(lm.created_at, t.created_at) desc limit 100`)).rows } }, { body: false }),
   'GET /api/threads/:id/messages': (req, d, p) => act(req, d, p, async (q, b, x) => {
     const before = new URL(req.url).searchParams.get('before'); if (before !== null && !/^\d{1,15}$/.test(before)) throw bad();
     const rows = (await q(`select id::float8 as id, sender_id, body, created_at from messages where thread_id = $1 and (not hidden or sender_id = nbq_uid()) ${before ? 'and id < $2' : ''} order by id desc limit 50`, before ? [x.id, before] : [x.id])).rows;
