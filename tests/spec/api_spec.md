@@ -18,7 +18,7 @@
 ### 0.2 写操作的三条规矩
 1. **带当前状态条件**：改申请 / 邀约 / 球局时，数据库函数里一律 `where status = <调用时看到的状态>`。影响 0 行 = 别人刚改过，返回 409 `state_changed`，前台重新读取后提示。
 2. **同时操作**：数据库已保证不超员、不死锁（schema ⑧）。收到 40P01（死锁）/ 40001（序列化冲突）时整笔重试一次，仍失败返回 503 `busy_retry`。
-3. **重复提交**（#276）：发起球局、发消息、场边发帖、场边回复、手帐写一条（`POST /api/growth`）、手帐写体会（`POST /api/growth/insight`）这 6 个会新插一行的接口认 `Idempotency-Key` 请求头（16–64 位字母、数字、`_`、`-`；前台每次点击生成一个，同一次点击的重发沿用）：同一个人同一个 key 24 小时内再来，返回第一次的结果、不再做一遍；同一个 key 用到别的接口 → 409 `idempotency_key_reused`；不带 key 照旧。其余写接口靠唯一约束或状态条件挡住重复（申请 → `already_applied`、约人 → `invite_pending`、举报 → `report_duplicate`，盘点见 #63），不认这个头。
+3. **重复提交**（#276）：发起球局、发消息、场边发帖、场边回复、手帐写一条（`POST /api/growth`）、手帐写体会（`POST /api/growth/insight`）、看球发帖（`POST /api/watch/posts`）这 7 个会新插一行的接口认 `Idempotency-Key` 请求头（16–64 位字母、数字、`_`、`-`；前台每次点击生成一个，同一次点击的重发沿用）：同一个人同一个 key 24 小时内再来，返回第一次的结果、不再做一遍；同一个 key 用到别的接口 → 409 `idempotency_key_reused`；不带 key 照旧。其余写接口靠唯一约束或状态条件挡住重复（申请 → `already_applied`、约人 → `invite_pending`、举报 → `report_duplicate`，盘点见 #63），不认这个头。
 
 ### 0.3 前置拦截（多数写接口都先过这三关，顺序固定）
 1. 登录：未登录 → 401 `login_required`
@@ -184,6 +184,14 @@
 | game_daily_limit | 429 | 今天已经发了 5 个球局，明天再发吧 | 数据库 nbq_rate |
 | game_open_limit | 409 | 进行中的球局已有 5 个，打完再发新的吧 | 数据库 |
 | apply_hourly_limit | 429 | 申请有点频繁，过一会儿再试吧 | 数据库 nbq_rate |
+| watch_off | 403 | 看球页暂时关闭了 | 数据库 watch_gate（开关 off_ao；发帖回复另认 off_ao_social） |
+| watch_bad_key | 422 | 这个球员、场次或投票找不到，刷新看看 | 数据库（不在最新已发布配置里；detail = player / session / poll） |
+| watch_session_past | 422 | 这一场已经结束了 | 数据库 watch_session_over |
+| watch_poll_closed | 422 | 投票已经截止了 | 数据库 |
+| watch_follow_limit | 429 | 操作太频繁，稍后再试 | 数据库 nbq_rate |
+| watch_vote_limit | 429 | 操作太频繁，稍后再试 | 数据库 nbq_rate |
+| watch_ticket_trade | 422 | 票请走官方转售渠道，这里不能转票、出票、加价收票 | 数据库 api_watch_post（词拦截） |
+| watch_post_limit | 429 | 发得有点快，过一会儿再试吧 | 数据库 nbq_rate |
 | apply_daily_limit | 429 | 今天已经申请了 15 次，明天再来吧 | 数据库 nbq_rate |
 | apply_same_limit | 429 | 这局今天已经申请过 3 次了 | 数据库 nbq_rate |
 | message_too_fast | 429 | 发得有点快，稍等一下再发 | 数据库 nbq_rate |
@@ -592,6 +600,7 @@
 - 已实现 · 球友（#27 第 4 步）：GET /users/detail?no= · POST /users/status `{no,status,reason_code,reason,days?}` · POST /users/reset `{no,what,reason}` · POST /users/gender `{no,action,reason}` · POST /users/phone `{no,reason}`（编号→id 在后台角色的行级安全下查：限城市的管理员查不到别的城市 → 404）
 - 已实现 · 风险（#27 第 4 步）：GET /risk?view=open|watching|done · POST /risk/handle `{id,status,note?,watch_days?}` · GET /rules · POST /rules/set `{kind: risk|rate, rule, patch, reason}`（rate 的时间窗用秒 win_s）
 - 已实现 · 场边举报（#27 第 4 步）：GET /sideline/reports（按内容合并）· POST /sideline/hide `{kind: post|reply, id, hide, reason}`（隐藏时同事务把该内容的未处理举报标成已处理）· POST /sideline/dismiss `{kind,id}`；GET /reports 不再含场边举报。限城市：库函数按举报人城市判断举报、按发布城市判断内容，跨城时整笔 403 回滚
+- 已实现 · 后台看球帖管理（一月看球 #1006 #22）：GET /admin/api/watch/posts?status=all|visible|hidden&session=&cursor=（report.handle；只列 scene 非空且未删除的帖子，每页 30，`next` 为下一页游标；限城市）。隐藏 / 恢复复用 POST /sideline/hide；GET /sideline/reports 每行多返 `scene`（看球帖 'ao27'、场边为 null），用于「看球」标
 - 已实现 · 管理员（#27 第 4 步）：GET /admins（owner）· POST /admins/update `{id, role?, disable?, reason}` · POST /admins/cities `{id, cities|null, reason}` · GET /audit?action=&before=（owner、运营；action 不带点 = 按类别）。新增管理员仍用 tools/admin_create.mjs（需迁移 20261114_admin_step4 补列读权限）
 - 已实现 · 城市（#27 第 4 步）：GET /cities（page.view）· POST /cities/status · POST /cities/set `{city, patch:{community_url|hashtag|center_label}, reason}`（city.manage）· POST /cities/waitlist（→ emails）· POST /cities/waitlist/done（city.waitlist）
 - 已实现 · 统计（#27 第 4 步）：GET /stats?fns=a,b&from=&to=&city=（page.view；fns 只能是 server/admin/api.mjs 里 STATS 白名单的名字，每批 ≤ 12；每个查询独立保存点；去掉内部 uuid；personal 的只读角色拿不到）
@@ -833,7 +842,21 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 ## 一月看球内容（#1006，ADR 0028，`pg/watch_content` · `pg/admin_watch_content`）
 - `GET /api/watch/content?v=<手上的版本>`（不用登录）→ `{version, published_at, doc}`；版本没变 `{version, same: true}`；还没发布过 `{version: 0}`。
 - 后台（`watch.publish`：超级管理员、运营；只负责部分城市的不能改）。写操作带 `base` = 页面上看到的版本号，别人刚发布过 → 409 `admin_config_stale`。
-  - `GET /admin/api/watch/content` → `{draft:{version, published_at, doc, has_draft, updated_at, updated_by}, problems[], versions[]}`
-  - `POST /admin/api/watch/content/save {doc, base}` → `{draft, problems[]}`：整份存草稿，不完整也能存。
-  - `POST /admin/api/watch/content/publish {note 1–60, base}` → `{version}`；内容校验不过 422 `invalid` + `problems[]`。
+  - `GET /admin/api/watch/content` → `{draft:{version, published_at, doc, has_draft, updated_at, updated_by}, problems[], changes, versions[]}`；`changes` = 有草稿时和线上最新版的差别 `{lines[], need:[{id, moved}]}`（没草稿 null）
+  - `POST /admin/api/watch/content/save {doc, base}` → `{draft, problems[], changes}`：整份存草稿，不完整也能存；含 NUL 字符 422。
+  - `POST /admin/api/watch/content/publish {note 1–60, base, fix?[]}` → `{version}`；内容校验不过 422 `invalid` + `problems[]`。已发布比赛的场次 / 时间 / 球场 / 顺序 / 对阵改了，要么该场状态是 `moved` 且有 `was`，要么 `fix` 里带这场的 id（录错），否则同样 422。
   - `POST /admin/api/watch/content/rollback {version, base, note?}` → `{version}`；旧版过不了现在的校验同样 422。
+
+## 一月看球 · 关注 / 我要去 / 投票（#1006 #12，ADR 0028，`pg/watch_state`）
+- 都写「目标状态」不是切换，重试安全；开关 `off_ao` 开着 → 403 `watch_off`（服务端拦，前台开关只管藏界面）。事件固定 `ao27`。
+- `GET /api/watch/summary`（登录可选）→ `{event, going{场次:人数}, fans{球员:关注数}, votes{投票:{选项:票数}}, hot[], me}`；`me` 登录后才有：`{follows[], attends[], votes{投票:选项}}`；`hot` 在 #13 发帖读帖落地前恒为空。
+- `PUT /api/watch/follow {player, on}` → `{player, on, fans}`；球员键不在最新已发布配置 422 `watch_bad_key`。
+- `PUT /api/watch/attend {session, on}` → `{session, on, going}`；场次已结束（墨尔本：日场 18:00、夜场次日 02:00）422 `watch_session_past`。
+- `PUT /api/watch/vote {poll, choice}` → `{poll, choice}`；可改票；选项越界 422 `invalid`；配置里该投票有 `closes` 且已过 422 `watch_poll_closed`。
+- 限频：关注 / 我要去每分钟 30 次（`watch_follow_limit`），投票每分钟 10 次（`watch_vote_limit`）。
+
+## 一月看球 · 发帖与读帖（#1006 #13，ADR 0028，`pg/watch_posts`）
+- 看球帖 = `sb_posts`（`scene='ao27'`、`forever`、城市 `melb`、无话题）+ `watch_post` 扩展行；**场边的 feed / mine 一律过滤 `scene is null`**（统计函数见后续 PR）。回复、删除、举报、屏蔽复用场边接口。
+- `POST /api/watch/posts {text 1–60, player?, session?}`（登录 · 幂等，`Idempotency-Key`）→ `{id, publish_at, player, session}`；带 `meet`（约看）422 `invalid`（第三批才做）；链接 422 `message_link`；转票词 422 `watch_ticket_trade`；球员 / 场次键不在配置里 422 `watch_bad_key`；`off_ao` 或 `off_ao_social` 开着 403 `watch_off`。限频：每小时 5 条、每天 20 条（`watch_post_limit`）。
+- `GET /api/watch/posts?session=&player=&kind=player|session&cursor=&limit=`（登录可选）→ `{posts[{…场边帖字段, player_key, session_key}], next, topics, profiles}`；游标分页，默认 20、最多 50；`off_ao` 开着 403。
+- `GET /api/watch/posts/:id`（登录可选）→ `{post, replies[], profiles}`；不是看球帖 / 看不到（隐藏、删除、屏蔽）一律 404。成员名单与约看信息第三批再加。

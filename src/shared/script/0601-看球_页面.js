@@ -6,10 +6,10 @@ const aoAt=()=>/^#\/ao(\/|$)/.test(location.hash||'');
 let AO_PUSHED=false;   // 这一层是不是从站内入口进来的：是 → 返回 = 浏览器后退；直接打开链接进来的 → 换成首页地址，不退出站
 const aoPageHTML=icon=>`<div class="ao-top"><button class="ao-back" data-ao="back" aria-label="返回"><svg><use href="#${icon}"/></svg></button><b>一月看球</b></div>
 <div class="ao-body"><p class="ao-note">南伴球整理，非赛事官方</p><div id="aoMain"></div></div>`;
-function aoSync(){const p=document.getElementById('aoPage');if(!p)return;p.hidden=!aoAt();if(p.hidden)AO_PUSHED=false;else if(typeof aoLoad==='function')aoLoad();
+function aoSync(){const p=document.getElementById('aoPage');if(!p)return;const was=p.hidden;p.hidden=!aoAt();if(p.hidden)AO_PUSHED=false;else if(was&&typeof aoLoad==='function')aoLoad();   // 刚显示才去读，页内换下层地址不重画
   const b=document.querySelector('[data-ao="open"]');if(b)b.classList.toggle('on',!p.hidden)}
 function aoDrop(){try{history.replaceState(null,'',location.pathname+location.search+'#/')}catch(_){}aoSync()}
-function aoLeave(){if(AO_PUSHED)history.back();else aoDrop()}
+function aoLeave(){if(typeof aoSub==='function'&&aoSub())return;if(AO_PUSHED)history.back();else aoDrop()}
 /* 外壳调用：host = 页面挂在哪，icon = 返回箭头的图标名，addEntry = 把入口放进导航。出任何错都不能挡住首页。 */
 function aoStart(host,icon,addEntry){if(!NBQ_AO_ON)return;
   try{const p=document.createElement('div');p.id='aoPage';p.className='ao-page';p.hidden=true;p.innerHTML=aoPageHTML(icon);host.appendChild(p);addEntry();

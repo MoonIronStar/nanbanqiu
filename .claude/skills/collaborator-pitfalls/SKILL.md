@@ -11,7 +11,7 @@ description: 协作者（非所有者）在南伴球仓库开工、提交、开 
 
 ## 一、开工前
 1. 有 Issue 才开工；没有就先开 Issue（feature / bug 模板），写清用户价值和范围。
-2. 分支只用 `bash tools/new_branch.sh feature/<名>`：从最新 main、本地名 = 远端名、立刻推。不要在 main 上直接改，不要用 worktree 直推 main。
+2. 分支只用 `bash tools/new_branch.sh feature/<名>`：从最新 main、本地名 = 远端名、立刻推。不要在 main 上直接改，不要用 worktree 直推 main。**开工前 `git worktree list` / `git status`：主目录若有别的会话的未提交改动，别在主目录切分支（改动会跟着你走、提交检查还会拦），一律 `git worktree add ../<名> -b <分支> origin/main --no-track` 再 `git config core.hooksPath .githooks`；带路径的 `git stash push` 路径对不上会先 reset 再报错，别用（12-10 #992 P1）。**
 3. 先搜有没有现成实现（`grep -rn`），再写；优先改已有代码，不另起一套。
 4. 首次 clone 后执行 `git config core.hooksPath .githooks`，否则提交前检查不生效，到 CI 才红。
 5. Mac 本机：静态 / 单元 / 浏览器测试都能跑，数据库测试交给 CI；跑法和基线红见 `日常.md` §四 第 2 条。

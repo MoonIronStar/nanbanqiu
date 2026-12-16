@@ -141,7 +141,7 @@ async function rc2Save(){const el=document.querySelector('.rc2'),box=el&&el.quer
   const o=szOver('笔记',n.L);if(o){toast(o);return}
   const l=await szPost(szGBody(g,n.L),null);if(!l)return;SZ.nb.rc=szNbNew();SZ.hl=l.id;
   const e=document.querySelector('.rc2');if(e)e.innerHTML='<div class="sz-rp"><b><span class="ok">✓</span>已记入网球手帐</b></div>';UF_RENDER();szPaint();
-  setTimeout(()=>{const e=document.querySelector('.rc2');if(!e)return;e.classList.add('gone');setTimeout(()=>{if(document.querySelector('.rc2.gone'))UF_CLOSE()},400)},1200)}
+  setTimeout(()=>{const e=document.querySelector('.rc2');if(!e)return;e.classList.add('gone');setTimeout(()=>{if(document.querySelector('.rc2.gone')){UF_CLOSE();UF_RENDER()}},400)},1200)}
 // 详情行：反馈没填 → 照旧；填了、没记 → 直接开第二步；已记 → 打开这条记录（不再开第一步）；先不写 / 开关关 → 照旧
 if(typeof rcEntryHTML==='function'){const _re=rcEntryHTML;rcEntryHTML=function(c){const s=rcGr(c.id),g=typeof GAMES!=='undefined'&&GAMES.find(x=>x.id===c.id);
   if(s===null||s==='skip'||!rcEligible(g,ME.id))return _re(c);const a=AFTER[c.id+'|'+ME.id]||{};if(s===''&&!a.closed)return _re(c);
@@ -152,7 +152,7 @@ if(typeof document!=='undefined')document.addEventListener('click',e=>{const b=e
   if(k==='log'){const l=GROWTH.logs.find(x=>x.game_id===gid);if(l)szOpenSheet(l);return}
   if(k==='back'){if(el)el.outerHTML=rcHTML(gid);return}
   if(k==='save'){rc2Save();return}
-  if(k==='later')UF_CLOSE()});
+  if(k==='later'){UF_CLOSE();UF_RENDER()}});   // 关卡后补一次渲染：徽章庆祝靠 render 触发，「好了」旧路径本来就有（r69）
 if(typeof document!=='undefined'){
   if(typeof renderMe==='function'){const _m=renderMe;renderMe=function(){if(SZ.open&&NBQ_GROWTH_ON&&ME){if(!szTyping())$('#meBody').innerHTML=szPageHTML();return}return _m.apply(this,arguments)}}
   else if(typeof render==='function'){const _r=render;render=function(){const h=$('#szScr'),nv=$('#tabs'),sh=NBQ_GROWTH_ON&&!!ME;let tb=$('#tabs [data-tab="growth"]');   // 顶栏「手帐」只在开关开 + 登录时才放进去（关着时顶栏和原来一模一样）
