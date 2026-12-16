@@ -9806,6 +9806,136 @@ insert into schema_migrations(version) values ('20261211_growth_open_v3') on con
 -- 新库：上面 event_definitions 的初始数据已是这三条的新值，这里只记版本。
 insert into schema_migrations(version) values ('20261215_a2hs_props_backfill') on conflict do nothing;
 
+-- 每周球局海报 PR 1（Issue #1485；可重复执行，内容与 schema.sql 同名段落一致）。纯新增 + 同名函数换新版：不删表、不改已有行（旧行 kind 自动 = 'day'）。
+--   · digests.kind：'day'（每日，原样）/ 'week'（自然周快照，for_date = 当地该周周一）；唯一键 (city, kind, for_date)
+--   · digest_games_range(city, from, to_excl, now)：唯一口径（原 digest_games 的函数体抽出来，窗口 = 当地 [from 00:00, to_excl 00:00)）；digest_games 改成调它，日版结果不变
+--   · digest_week_snapshot(city, date 可空)：冻结一份「当地所在周（周一到周日）还没开打」的快照；已有就原样返回。日期留空 = 本周；给日期 = 那天所在的周，只收本周和下周
+--   · digest_snapshot 只认 kind='day' 的行；digest_get / digest_set_result 各加一个带 p_kind 的新签名（不设默认值，免得和老签名重载冲突），老签名改成转调 'day'，现有调用（出图 CI、发送程序）不用改；不删任何函数
+--   · 权限不变：digest_games_range / digest_week_snapshot 只给 nbq_service；digest_get / digest_set_result 只给 nbq_digest
+alter table digests add column if not exists kind text not null default 'day' check (kind in ('day','week'));
+do $$ begin
+  if exists (select 1 from pg_constraint where conrelid = 'digests'::regclass and conname = 'digests_city_for_date_key') then alter table digests drop constraint digests_city_for_date_key; end if;
+  if not exists (select 1 from pg_constraint where conrelid = 'digests'::regclass and conname = 'digests_city_kind_for_date_key') then alter table digests add constraint digests_city_kind_for_date_key unique (city, kind, for_date); end if;
+end $$;
+
+create or replace function digest_games_range(p_city text, p_from date, p_to date, p_now timestamptz default now()) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare tz text; d0 timestamptz; d1 timestamptz;
+begin
+  select c.tz into tz from cities c where c.key = p_city;
+  if tz is null or p_from is null or p_to is null or p_to <= p_from then perform nbq_err('invalid', 'city_or_date'); end if;
+  d0 := p_from::timestamp at time zone tz; d1 := p_to::timestamp at time zone tz;
+  return coalesce((select jsonb_agg(x.j order by x.starts_at, x.vname, x.share_code) from (
+    select g.starts_at, v.short_name as vname, g.share_code, jsonb_build_object(
+        'share_code', g.share_code,
+        'starts_at', g.starts_at,
+        'time', to_char(g.starts_at at time zone tz, 'HH24:MI'),
+        'duration_min', g.duration_min,
+        'game_type', g.game_type,
+        'utr_min', g.utr_min, 'utr_max', g.utr_max,
+        'capacity', g.capacity,
+        'spots_left', g.capacity - a.n - g.filled,
+        'tags', to_jsonb(array_remove(g.tags, 'women')),
+        'venue', v.short_name, 'suburb', v.suburb,
+        'lat', round(st_y(v.location::geometry)::numeric, 5), 'lng', round(st_x(v.location::geometry)::numeric, 5)) as j
+    from games g
+    join venues v on v.id = g.venue_id
+    join users u on u.id = g.host_id
+    cross join lateral (select count(*) as n from game_participants p where p.game_id = g.id and p.status = 'approved') a
+    where g.city = p_city and g.starts_at >= d0 and g.starts_at < d1 and g.starts_at > p_now
+      and g.visibility = 'public' and g.status = 'open' and not (g.tags @> array['women'])
+      and g.admin_hidden_at is null
+      and u.status = 'active'
+      and v.status = 'active' and v.merged_into is null
+      and g.capacity - a.n - g.filled > 0) x), '[]'::jsonb);
+end $$;
+create or replace function digest_games(p_city text, p_for date, p_now timestamptz default now()) returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if p_for is null then perform nbq_err('invalid', 'city_or_date'); end if;
+  return digest_games_range(p_city, p_for, p_for + 1, p_now);
+end $$;
+
+create or replace function digest_snapshot(p_city text, p_for date) returns jsonb language plpgsql security definer set search_path = public as $$
+declare tz text; today date; gs jsonb; row digests;
+begin
+  select c.tz into tz from cities c where c.key = p_city;
+  if tz is null or p_for is null then perform nbq_err('invalid', 'city_or_date'); end if;
+  today := (now() at time zone tz)::date;
+  if p_for < today or p_for > today + 2 then perform nbq_err('invalid', 'date'); end if;
+  select * into row from digests where city = p_city and kind = 'day' and for_date = p_for;
+  if not found then
+    gs := digest_games(p_city, p_for, now());
+    insert into digests(city, kind, for_date, snapshot) values (p_city, 'day', p_for, jsonb_build_object(
+      'city', p_city, 'for_date', p_for, 'taken_at', now(), 'tz', tz, 'games', gs,
+      'game_count', jsonb_array_length(gs), 'spots_total', coalesce((select sum((e->>'spots_left')::int) from jsonb_array_elements(gs) e), 0)))
+      on conflict (city, kind, for_date) do nothing;
+    select * into row from digests where city = p_city and kind = 'day' and for_date = p_for;
+  end if;
+  return jsonb_build_object('id', row.id, 'kind', row.kind, 'city', row.city, 'for_date', row.for_date, 'status', row.status, 'files', row.files, 'error', row.error, 'snapshot', row.snapshot);
+end $$;
+
+create or replace function digest_week_snapshot(p_city text, p_for date default null) returns jsonb language plpgsql security definer set search_path = public as $$
+declare tz text; mon date; this_mon date; gs jsonb; row digests;
+begin
+  select c.tz into tz from cities c where c.key = p_city;
+  if tz is null then perform nbq_err('invalid', 'city_or_date'); end if;
+  this_mon := date_trunc('week', (now() at time zone tz))::date;   -- Postgres 的 week 从周一起算
+  mon := date_trunc('week', coalesce(p_for, this_mon)::timestamp)::date;
+  if mon < this_mon or mon > this_mon + 7 then perform nbq_err('invalid', 'date'); end if;
+  select * into row from digests where city = p_city and kind = 'week' and for_date = mon;
+  if not found then
+    gs := digest_games_range(p_city, mon, mon + 7, now());
+    insert into digests(city, kind, for_date, snapshot) values (p_city, 'week', mon, jsonb_build_object(
+      'city', p_city, 'kind', 'week', 'for_date', mon, 'week_end', mon + 6, 'taken_at', now(), 'tz', tz, 'games', gs,
+      'game_count', jsonb_array_length(gs), 'spots_total', coalesce((select sum((e->>'spots_left')::int) from jsonb_array_elements(gs) e), 0)))
+      on conflict (city, kind, for_date) do nothing;
+    select * into row from digests where city = p_city and kind = 'week' and for_date = mon;
+  end if;
+  return jsonb_build_object('id', row.id, 'kind', row.kind, 'city', row.city, 'for_date', row.for_date, 'status', row.status, 'files', row.files, 'error', row.error, 'snapshot', row.snapshot);
+end $$;
+
+create or replace function digest_get(p_city text, p_for date, p_kind text) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare row digests;
+begin
+  if p_kind is null or p_kind not in ('day','week') then perform nbq_err('invalid', 'kind'); end if;
+  if p_for is null then
+    select * into row from digests where city = p_city and kind = p_kind and status in ('snapshot','failed') order by for_date limit 1;
+  else
+    select * into row from digests where city = p_city and kind = p_kind and for_date = p_for;
+  end if;
+  if not found then return null; end if;
+  return jsonb_build_object('id', row.id, 'kind', row.kind, 'city', row.city, 'for_date', row.for_date, 'status', row.status, 'files', row.files, 'error', row.error, 'snapshot', row.snapshot);
+end $$;
+
+create or replace function digest_set_result(p_city text, p_for date, p_status text, p_files jsonb, p_error text, p_kind text) returns void language plpgsql security definer set search_path = public as $$
+declare cur text;
+begin
+  if p_kind is null or p_kind not in ('day','week') then perform nbq_err('invalid', 'kind'); end if;
+  if p_status is null or p_status not in ('rendered','mailed','failed') then perform nbq_err('invalid', 'status'); end if;
+  if p_status in ('rendered','mailed') and not coalesce(jsonb_typeof(p_files) = 'array' and jsonb_array_length(p_files) between 1 and 18
+       and not exists (select 1 from jsonb_array_elements(p_files) e where jsonb_typeof(e) <> 'string' or e #>> '{}' !~ '^[A-Za-z0-9_][A-Za-z0-9/_.-]{0,199}$' or e #>> '{}' ~ '\.\.'), false) then perform nbq_err('invalid', 'files'); end if;
+  if p_status = 'failed' and (p_error is null or p_error = '') then perform nbq_err('invalid', 'error'); end if;
+  select status into cur from digests where city = p_city and kind = p_kind and for_date = p_for for update;
+  if not found then perform nbq_err('not_found'); end if;
+  if p_status = 'mailed' and cur = 'snapshot' then perform nbq_err('invalid', 'order'); end if;   -- 没出图不能记「已发邮件」
+  update digests set status = p_status,
+    files = case when p_status = 'failed' then files else p_files end,
+    error = case when p_status = 'failed' then left(p_error, 200) else null end,
+    rendered_at = case when p_status = 'rendered' then now() else rendered_at end,
+    mailed_at = case when p_status = 'mailed' then now() else mailed_at end
+  where city = p_city and kind = p_kind and for_date = p_for;
+end $$;
+
+-- 老签名留着（不删函数）：2 参 / 5 参调用 = 日行，原样兼容；新签名带 kind，不设默认值（设了会和老签名重载冲突）
+create or replace function digest_get(p_city text, p_for date default null) returns jsonb language sql stable security definer set search_path = public as $$ select digest_get(p_city, p_for, 'day') $$;
+create or replace function digest_set_result(p_city text, p_for date, p_status text, p_files jsonb default null, p_error text default null) returns void language sql security definer set search_path = public as $$ select digest_set_result(p_city, p_for, p_status, p_files, p_error, 'day') $$;
+
+revoke execute on function digest_games_range(text, date, date, timestamptz), digest_week_snapshot(text, date), digest_get(text, date), digest_set_result(text, date, text, jsonb, text), digest_get(text, date, text), digest_set_result(text, date, text, jsonb, text, text)
+  from public, anon, authenticated, nbq_user, nbq_admin, nbq_viewer, nbq_service, nbq_digest;
+grant execute on function digest_games_range(text, date, date, timestamptz), digest_week_snapshot(text, date) to nbq_service;
+grant execute on function digest_get(text, date), digest_set_result(text, date, text, jsonb, text), digest_get(text, date, text), digest_set_result(text, date, text, jsonb, text, text) to nbq_digest;
+
+insert into schema_migrations(version) values ('20261216_digest_week') on conflict do nothing;
+
 -- ================= 一月看球 M2 关注 / 场次 / 投票 / 看球帖扩展（迁移 20261215_watch_social，#1006）=================
 -- 一月看球 M2（#1006，ADR 0028，2026-12-15）：关注、我要去、投票、看球帖扩展表。可重复运行，纯新增（不改旧行为）。
 --   · sb_posts 加 scene：null = 场边（所有旧行），'ao27' = 看球。本迁移不写入任何看球帖；场边读取加 scene is null 过滤在第二批 #13 随发帖接口一起上
@@ -10013,3 +10143,43 @@ on conflict (rule) do nothing;
 revoke execute on function api_watch_post(jsonb) from public, anon, authenticated, nbq_viewer, nbq_admin;
 grant execute on function api_watch_post(jsonb) to nbq_user, nbq_service;
 insert into schema_migrations(version) values ('20261217_watch_posts') on conflict do nothing;
+
+-- 一月看球 M3（#1006，ADR 0028，第三批 #23）：约看成员表、聊天线程加 watch 类型、通知加「有人加入」。可重复运行，纯新增（不改旧行为）。
+--   · watch_member：约看帖的成员（含发起人）。退出 / 被移出都留行（left_at、removed），名额只数「left_at 为空」的人；写走接口函数（#24），前台只读自己的行
+--   · threads.kind 加 'watch'：组聊天线程。watch 线程不挂球局也不挂私信双方，由 watch_post.thread_id 指向它（一帖一线程）；thread_member / api_message_send / nbq_chat_notify 对 watch 的处理在 #25，
+--     在那之前 thread_member 对 watch 一律为假（前台读不到、发不了），所以本迁移不会让任何人多看到东西
+--   · notif_kind 加 'watch_join'：只加枚举值，不在本迁移里用它（同一事务里新枚举值不能用，55P04）；产生函数与推送规则在 #25
+-- 回退：整个约看由开关 off_ao_meet 熄灭；watch 线程和 watch_member 此时无数据，可 drop 表、还原两条 threads 约束。
+alter table threads drop constraint if exists threads_kind_check;
+alter table threads add constraint threads_kind_check check (kind in ('game','dm','watch'));
+alter table threads drop constraint if exists threads_check;
+alter table threads add constraint threads_check check (
+  (kind = 'game' and game_id is not null)
+  or (kind = 'dm' and user_a is not null and user_b is not null and user_a < user_b)
+  or (kind = 'watch' and game_id is null and user_a is null and user_b is null));
+create unique index if not exists watch_post_thread_uq on watch_post (thread_id) where thread_id is not null;
+
+alter type notif_kind add value if not exists 'watch_join';   -- 有人加入了你的约看（附 sb_post_id；新前台点开去搭子组，旧前台打开帖子）
+
+create table if not exists watch_member (
+  post_id   uuid not null references watch_post(post_id) on delete cascade,
+  user_id   uuid not null references users(id) on delete cascade,
+  is_host   boolean not null default false,
+  joined_at timestamptz not null default now(),
+  left_at   timestamptz,
+  removed   boolean not null default false,
+  primary key (post_id, user_id),
+  check (not removed or left_at is not null)
+);
+create index if not exists watch_member_user on watch_member (user_id, joined_at desc) where left_at is null;
+create unique index if not exists watch_member_host_uq on watch_member (post_id) where is_host;
+
+alter table watch_member enable row level security;
+drop policy if exists svc_all on watch_member; create policy svc_all on watch_member to nbq_service using (true) with check (true);
+drop policy if exists adm_read on watch_member; create policy adm_read on watch_member for select to nbq_admin using (true);
+revoke all on watch_member from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant all on watch_member to nbq_service; grant select on watch_member to nbq_admin;
+-- 前台：只读自己的行（组里别人是谁、有几人，走 #24 的接口函数并过滤屏蔽）
+grant select on watch_member to nbq_user;
+drop policy if exists own_read on watch_member; create policy own_read on watch_member for select to nbq_user using (user_id = nbq_uid());
+insert into schema_migrations(version) values ('20261216_watch_member') on conflict do nothing;
