@@ -87,9 +87,8 @@ function openShare(id){const c=api.get(id),h=c.host,url=shareURL('https://nanban
             <div class="shr-qr"><div class="qr" id="sqr1"></div><p><b>微信扫一扫</b></p></div></section>
     <section><div class="shr-h"><span class="si xhs">书</span><b>小红书</b></div>
       <div class="shr-pv">${ogAHTML(c)}</div>
-            <div class="shr-qr"><div class="qr" id="sqr2"></div><p><b>手机扫一扫</b></p></div>
             <div class="shr-a"><button class="btn btn-o btn-sm" data-sx="dlPoster" data-g="${id}">保存图片</button><button class="btn btn-o btn-sm" data-sx="xhsCopy" data-g="${id}">复制文案</button></div></section>
-  </div></div>`,'lg');qr($('#sqr1'),url);qr($('#sqr2'),shareURL('https://nanbanqiu.app/g/'+c.share_code+'?poster=1','webqr'))}
+    </div></div>`,'lg');qr($('#sqr1'),url)}
 let NG={type:'singles',dur:90};
 function openCreate(){if(!ME){openAuth(openCreate,'登录后即可发起球局');return}ngInit();drawCreate()}
 

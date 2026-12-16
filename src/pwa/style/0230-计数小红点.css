@@ -5,7 +5,3 @@
 .sn-note{width:100%;box-sizing:border-box;height:42px;border:1px solid #E3E7E3;border-radius:12px;padding:0 12px;font:inherit;font-size:14px;margin:0 0 10px;outline:none}.sn-note:focus{border-color:var(--g)}
 .flash{animation:flash 1.6s ease}@keyframes flash{0%,40%{box-shadow:0 0 0 2px var(--g),0 0 0 8px rgba(23,107,77,.12)}100%{box-shadow:0 0 0 0 transparent}}
 .ogW{filter:drop-shadow(0 1px 1px rgba(16,40,28,.08)) drop-shadow(0 10px 22px rgba(16,40,28,.14))}
-.ogT{-webkit-mask:radial-gradient(circle 12px at 72% 0,transparent 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 12px at 72% 100%,transparent 98%,#000) bottom/100% 51% no-repeat!important;
-  mask:radial-gradient(circle 12px at 72% 0,transparent 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 12px at 72% 100%,transparent 98%,#000) bottom/100% 51% no-repeat!important}
-.t-stub{border-left:0!important;position:relative;background:#F4F1E8!important}
-.t-stub::before{content:"";position:absolute;left:-1px;top:16px;bottom:16px;width:2px;background:radial-gradient(circle,#C9C2AF 1px,transparent 1.4px) 0 0/2px 7px repeat-y}
