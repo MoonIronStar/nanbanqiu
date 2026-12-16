@@ -717,9 +717,9 @@ export const ROUTES = {
   'GET /admin/api/digests': { name: 'digests', perm: 'digest.view', run: (req, d, b, route) => authed(req, d, route, async db => ({ digests: (await db.query('select admin_digest_list(30) as j')).rows[0].j })) },
   // 页面用 fetch（带 X-NBQ-Admin）取图再转成 blob 显示，不放宽跨站防护
   'GET /admin/api/digests/file': { name: 'digests_file', perm: 'digest.view', run: async (req, d, b, route) => {
-    const sp = new URL(req.url).searchParams, city = sp.get('city') || '', date = sp.get('date') || '', name = sp.get('name') || '';
-    if (!/^[a-z]{2,12}$/.test(city) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^[A-Za-z0-9._-]{1,80}$/.test(name)) return fail(bad(), 'digests_file');
-    const r = await authed(req, d, route, async db => ({ key: (await db.query('select admin_digest_file($1, $2, $3) as k', [city, date, name])).rows[0].k }));
+    const sp = new URL(req.url).searchParams, city = sp.get('city') || '', date = sp.get('date') || '', name = sp.get('name') || '', kind = sp.get('kind') || 'day';   // kind：day 每日 / week 每周（周一的日行和周行日期相同，必须带上）
+    if (!/^[a-z]{2,12}$/.test(city) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^[A-Za-z0-9._-]{1,80}$/.test(name) || !['day', 'week'].includes(kind)) return fail(bad(), 'digests_file');
+    const r = await authed(req, d, route, async db => ({ key: (await db.query('select admin_digest_file_k($1, $2, $3, $4) as k', [city, date, name, kind])).rows[0].k }));
     if (r.status !== 200) return r;
     if (!d.digests) return send(503, { error: 'digests_unavailable' });
     const o = await d.digests.get((await r.json()).key);
