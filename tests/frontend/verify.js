@@ -157,7 +157,7 @@ async function run(b,plat){const W=plat==='Web',ctx=await ctxFor(b,plat),pg=awai
   await S('badge_ceremony',[['badge_view',{code:x=>['first','ten'].includes(x),via:'ceremony'}]],()=>click('[data-bdgc]'),{only:true});
   const bc=(R[plat].badge_ceremony.core[0]||{props:{}}).props.code;
   await js(()=>{window._qr=[];const o=qrImage;qrImage=t=>{_qr.push(t);return o(t)}});
-  await S('badge_share',[['badge_share',{code:bc,to:'xhs',action:'copy'}]],async()=>{await click('[data-bfx="share"]');await wait(1500);await click('[data-nbqs="to"][data-v="xhs"]');await wait(1500);await click('[data-nbqs="sub"][data-k="copy"]')},{only:true,keep:true});
+  await S('badge_share',[['badge_share',{code:bc,to:'xhs',action:'copy'}]],async()=>{await click('[data-bfx="share"]');await wait(1500);await click('[data-nbqs="to"][data-v="xhs"]');await pg.until(()=>js(()=>_qr.some(t=>/s=xhs/.test(t))),20000);await click('[data-nbqs="sub"][data-k="copy"]')},{only:true,keep:true});   // 出图不归定时器管，settle 会提前返回：等到第二张码再往下（#1424）
   {const q=await js(()=>_qr);T(plat+' badge QR /p/ + s=xhs + f=',q.length>=2&&/\/p\/\d{4}\?s=moments&f=\d+$/.test(q[0])&&/\/p\/\d{4}\?s=xhs&f=\d+$/.test(q[q.length-1]),q)}
   await noFx();await close();await js(u=>{AN.ctx='list';openCard(u)},bd.u);await wait(400);await ev();
   await S('badge_wall',[['badge_view',{via:'wall'}]],()=>click(`${SH} .bd:not(.lock)[data-bdgd]`),{only:true});
