@@ -56,7 +56,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!==
   const e=document.getElementById('sheet');if(!e||!e.classList.contains('show')||!e.querySelector('[data-a="pushRecheck"]'))return;
   pnPermNow().then(p=>{if(p==='granted')pushRecheck()})});
 // 开通知没成功时给用户看的话：不把内部原因（sw / subscribe / api:500）直接念给用户
-function pnWhyText(why){return why==='unsupported'?'这台手机暂时不支持通知':'通知已允许，但还没连上。稍后再点一次「开启提醒」'}
+// unsupported 只在桌面 App 里出现（浏览器标签走放到桌面、微信走换浏览器，不会开订阅）：和 0494 表里浮层手机行同一句，不另写（#1369 第 3 条、§13 T2）
+function pnWhyText(why){return why==='unsupported'?((typeof NBQ_NOTIF_UI!=='undefined'&&NBQ_NOTIF_UI.unsupported&&NBQ_NOTIF_UI.unsupported.nrmob&&NBQ_NOTIF_UI.unsupported.nrmob.t)||'这台手机系统太旧，收不到通知'):'通知已允许，但还没连上。稍后再点一次「开启提醒」'}
 // 通知权限多路核对（11-30 真机：系统设置里「允许通知」是开的，页面里 Notification.permission 却读到 denied）：
 // 三路读数（Notification.permission、permissions.query、pushManager.permissionState）任一路说 granted 就按已允许处理；
 // 真的没允许，pushManager.subscribe 会自己失败，由 nbqPushSub 报「没连上」，不会误报成功
