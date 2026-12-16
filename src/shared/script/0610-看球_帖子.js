@@ -2,9 +2,9 @@
  * 读 GET /api/watch/posts（不用登录；登录时带身份，才看得到「已加入」）。约看信息读 post.meet = {at, place, capacity, cancelled, members, joined, people:[{id}]}（后端补上之前没有这个字段，按普通帖画）。
  * 只改自己这一块（#aoFeed），读回来不重画整页。场次页、球员圈、详情在后续 PR。 */
 const AOF={state:'loading',posts:[],profiles:{},busy:false,uid:undefined};
-async function aoPostsGet(query){
-  if(aoUid()&&typeof nbqOn==='function'&&nbqOn())return NBQ_NET.get('/api/watch/posts',query);
-  try{const q=new URLSearchParams(query).toString(),r=await fetch('/api/watch/posts'+(q?'?'+q:''),{headers:{Accept:'application/json'}});return r.ok?{ok:true,data:await r.json()}:{ok:false}}catch(_){return{ok:false}}}
+async function aoRead(path,query){
+  if(aoUid()&&typeof nbqOn==='function'&&nbqOn())return NBQ_NET.get(path,query);
+  try{const q=new URLSearchParams(query).toString(),r=await fetch(path+(q?'?'+q:''),{headers:{Accept:'application/json'}});return r.ok?{ok:true,data:await r.json()}:{ok:false}}catch(_){return{ok:false}}}
 const aoUserOf=(profiles,id)=>{const p=profiles[id];return p&&!p.gone?nbqFromUser(p):{id,name:'一位球友',color:PAPER,avatar_kind:'letter'}};
 const aoSesShort=k=>{const s=aoSessionParts(k);return +s.day.slice(8)+' 日'+(s.night?'夜场':'日场')};
 /* 标签：挂在哪个球员、哪一场；所在页面已经说明的那个不再重复（where = 'player' | 'session'） */
@@ -28,7 +28,7 @@ function aoFeedInner(){
 const aoFeedSec=()=>`<section class="ao-sec" id="aoFeed">${aoFeedInner()}</section>`;
 function aoFeedDraw(){const e=document.getElementById('aoFeed');if(e)e.innerHTML=aoFeedInner()}
 async function aoFeedLoad(){if(AOF.busy)return;AOF.busy=true;const u=aoUid();if(u!==AOF.uid){AOF.uid=u;AOF.state='loading';AOF.posts=[];aoFeedDraw()}
-  const r=await aoPostsGet({limit:50});AOF.busy=false;if(aoUid()!==u)return aoFeedLoad();
+  const r=await aoRead('/api/watch/posts',{limit:50});AOF.busy=false;if(aoUid()!==u)return aoFeedLoad();
   if(r.ok&&r.data&&Array.isArray(r.data.posts)){AOF.state='ok';AOF.posts=r.data.posts;AOF.profiles=r.data.profiles||{}}else if(AOF.state!=='ok')AOF.state='fail';
   aoFeedDraw()}
 aoClicks.freload=()=>{AOF.state='loading';aoFeedDraw();aoFeedLoad()};

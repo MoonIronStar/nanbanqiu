@@ -19,6 +19,7 @@ function aoMarks(){const doc=AO.doc;if(!doc)return;
   const p=document.getElementById('aoDayP');if(p&&AO_DAY)p.innerHTML=aoDayHTML(doc,AO_DAY);
   document.querySelectorAll('#aoDay .ao-strip [data-d]').forEach(b=>{b.querySelector('.ao-ck')?.remove();if(AOM.attend.some(k=>aoSessionParts(k).day===b.dataset.d))b.insertAdjacentHTML('beforeend','<i class="ao-ck" aria-label="我要去">✓</i>')});
   document.querySelectorAll('[data-ao="attend"]').forEach(b=>aoGoBtn(b,AOM.attend.includes(b.dataset.s)));
+  if(typeof aoViewDraw==='function')aoViewDraw();
   document.querySelectorAll('.ao-follow[data-k]').forEach(b=>{const on=AOM.follows.includes(b.dataset.k);b.setAttribute('aria-pressed',on);b.textContent=on?'已关注':'关注'})}
 const aoFollowBtn=k=>`<button class="ao-follow" data-ao="follow" data-k="${esc(k)}" aria-pressed="${AOM.follows.includes(k)}">${AOM.follows.includes(k)?'已关注':'关注'}</button>`;
 let AO_MP=null;   // 这个账号的「我的」正在读：写之前先等它读完，免得读回的旧数据盖掉刚改的
