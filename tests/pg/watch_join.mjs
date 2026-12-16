@@ -80,7 +80,7 @@ try {
   T('非发起人取消 403 not_host', (await act('cancel', P3, tok.b)).j?.error === 'not_host');
   r = await act('cancel', P3, tok.a); T('发起人取消 200', r.s === 200 && r.j.cancelled, r);
   T('重复取消幂等', (await act('cancel', P3, tok.a)).s === 200);
-  T('取消后加入 409 watch_meet_closed', (await act('join', P3, tok.c)).j?.error === 'watch_meet_closed');
+  T('取消后加入 409 watch_meet_closed', (await act('join', P3, tok.d)).j?.error === 'watch_meet_closed');
   T('取消后成员行保留', (await mem(P3)).length === 2);
   T('取消后成员仍可退出', (await act('leave', P3, tok.b)).s === 200);
 
@@ -90,12 +90,13 @@ try {
 
   // 满员 + 并发（容量 2 = 发起人 + 1 个名额，5 人同时抢）
   const P5 = await meet('a', { cap: 2 });
-  const rs = await Promise.all(['b', 'c', 'd', 'e', 'f'].map(k => act('join', P5, tok[k])));
+  const R5 = ['b', 'd', 'e', 'g'];   // c 与发起人 a 互相屏蔽、e 与 f 互相屏蔽：这几个人不参与抢名额
+  const rs = await Promise.all(R5.map(k => act('join', P5, tok[k])));
   const okN = rs.filter(x => x.s === 200).length, full = rs.filter(x => x.j?.error === 'watch_meet_full').length;
-  T('并发抢最后 1 个名额：只有 1 人成功', okN === 1 && full === 4, rs.map(x => x.s + ':' + x.j?.error));
+  T('并发抢最后 1 个名额：只有 1 人成功', okN === 1 && full === 3, rs.map(x => x.s + ':' + x.j?.error));
   T('库里在组人数 = 2，没超员', (await mem(P5)).filter(x => x.in_group).length === 2);
-  const inWho = rs.findIndex(x => x.s === 200), who = ['b', 'c', 'd', 'e', 'f'][inWho];
-  T('满员时退出一人后，名额空出可再加入', (await act('leave', P5, tok[who])).s === 200 && (await act('join', P5, tok[who === 'b' ? 'c' : 'b'])).s === 200);
+  const inWho = rs.findIndex(x => x.s === 200), who = R5[inWho];
+  T('满员时退出一人后，名额空出可再加入', (await act('leave', P5, tok[who])).s === 200 && (await act('join', P5, tok[R5.find(k => k !== who)])).s === 200);
   T('同一人并发连点两次加入：成功且只有一行', (await Promise.all([act('join', P1, tok.g), act('join', P1, tok.g)])).every(x => x.s === 200) && (await mem(P1)).filter(x => x.n === '用户g').length === 1);
 
   // 开关：off_ao_meet 服务端拦加入 / 移出 / 取消，退出不拦

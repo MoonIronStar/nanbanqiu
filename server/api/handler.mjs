@@ -622,7 +622,9 @@ const ROUTES = {
   'POST /api/watch/posts': (req, d, p) => act(req, d, p, async (q, b) =>
     (await one(q, 'select api_watch_post($1::jsonb) as r', [JSON.stringify({ text: b.text, player: b.player, session: b.session, ...(b.meet === undefined ? {} : { meet: b.meet }) })])).r, { idem: 'POST /api/watch/posts' }),
   // 一月看球 #24（第三批）：约看加入 / 退出 / 移出 / 取消。规则（开关 off_ao_meet、锁父行、满员、屏蔽、被移出、限频）全在 api_watch_* 里；加入本身幂等，不另认 Idempotency-Key
-  'POST /api/watch/posts/:id/join': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_watch_join($1, $2) as r', [x.id, b.hello == null ? null : str(b.hello)])).r, { ids: ['id'] }),
+  'POST /api/watch/posts/:id/join': (req, d, p) => act(req, d, p, async (q, b, x) => {
+    if (b.hello != null && typeof b.hello !== 'string') throw bad();   // 招呼给了却不是文字：报 422，不能当没填就放行
+    return (await one(q, 'select api_watch_join($1, $2) as r', [x.id, b.hello == null ? null : b.hello])).r }, { ids: ['id'] }),
   'POST /api/watch/posts/:id/leave': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_watch_leave($1) as r', [x.id])).r, { ids: ['id'] }),
   'POST /api/watch/posts/:id/remove': (req, d, p) => act(req, d, p, async (q, b, x) => {
     if (!UUID.test(str(b.user) || '')) throw bad();
