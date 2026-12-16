@@ -19,14 +19,17 @@ const ALLOW = { 'server/api/photo_jpeg.mjs': 2 };   // #1397：typeof require ==
 // 去行尾注释：字符串里的 //（'https://…'）和转义（正则里的 \/）原样保留；带 workers-ok: 的注释留着
 const stripComment = line => line.replace(/('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\\.)|\/\/.*$/g, (m, keep) => keep || (m.includes('workers-ok:') ? m : ''));
 
+// 相对路径依赖：from / import() / 无 from 的 import，引号前有没有空格都算（import'./x'、export * from'./x'）
+const relImports = s => [...s.matchAll(/(?:from\s*|import\s*\(?\s*)['"](\.{1,2}\/[^'"]+)['"]/g)].map(m => m[1]);
+
 const walk = d => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]) : [];
 const entries = [...walk(path.join(DIR, 'functions')).filter(f => /\.(m?js)$/.test(f)), path.join(DIR, 'worker/index.mjs'), path.join(DIR, 'worker/notify.mjs')].filter(f => fs.existsSync(f));
 const seen = new Set(), queue = [...entries];
 while (queue.length) {
   const f = queue.pop(); if (seen.has(f)) continue; seen.add(f);
   const s = fs.readFileSync(f, 'utf8');
-  for (const m of s.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)['"](\.{1,2}\/[^'"]+)['"]/g)) {
-    const p = path.resolve(path.dirname(f), m[1]);
+  for (const spec of relImports(s)) {
+    const p = path.resolve(path.dirname(f), spec);
     if (/\.(m?js)$/.test(p) && fs.existsSync(p)) queue.push(p);
   }
 }
@@ -51,4 +54,6 @@ T('登记的例外都真实存在（用不到就删登记）', Object.keys(ALLOW
 const bad = ["const r = createRequire(import.meta.url)('x')", "import fs from 'node:fs'", "const d = __dirname", "await import('fs/promises')", "const a = process.argv[2]", "import 'node:fs'", "const u = 'https://x.test'; const r = createRequire(u)", "x.replace(/^https?:\\/\\//, ''); const d = __dirname"];
 T('守卫能认出已知坏写法', bad.every(l => BAN.some(([re]) => re.test(stripComment(l)))), bad.filter(l => !BAN.some(([re]) => re.test(stripComment(l)))));
 T('行尾注释里提到的写法不算', !BAN.some(([re]) => re.test(stripComment("const u = 'https://x.test'; // 不要用 createRequire"))));
+const forms = ["import x from './a.mjs'", "import'./a.mjs'", "export * from'./a.mjs'", "await import('./a.mjs')", "import './a.mjs'"];
+T('依赖图认得各种相对 import 写法', forms.every(l => relImports(l)[0] === './a.mjs'), forms.filter(l => relImports(l)[0] !== './a.mjs'));
 console.log(`worker_runtime_guard: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
