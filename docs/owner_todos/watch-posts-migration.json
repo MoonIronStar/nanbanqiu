@@ -1,0 +1,1 @@
+{"id":"watch-posts-migration","title":"正式库 SQL Editor 手动执行 20261217_watch_posts.sql 全文（含 insert into rate_rules，不在纯新增清单，工作流不会跑；执行后跑 db-parity：gh workflow run db-parity.yml --repo MoonIronStar/nanbanqiu --ref main -f confirm=production）。main 上 smoke 红即因它未执行","blocks":"看球发帖上线、main smoke 转绿","verify":{"kind":"migration","file":"20261217_watch_posts.sql"}}

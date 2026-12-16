@@ -111,12 +111,31 @@ const A2HS = { id: 'a2hs_card', level: 3 }, INTRO = { id: 'intro_bar', level: 3 
   const fns = { openSheet() {}, closeSheet() {}, nbqSysTake() {}, pnAfterLogin() {}, openLocSheet() {} }, c = { NBQ_ENV: 'staging', nbqFF: (k, v) => v, localStorage: { getItem: () => null }, ...fns };
   vm.runInContext(SRC, vm.createContext(c));
   T('③ 载入后 openSheet / nbqSysTake / pnAfterLogin / openLocSheet 还是原来那个', Object.keys(fns).every(k => c[k] === fns[k]));
-  // 还没接线（T6 #1430 才接）：除了本文件，前台源码一处都不调 nbqPrompt*，所以线上行为与现在一字不差。
-  // T6 接第一片时把这条改成「只有 tests/spec/prompts.json 登记的入口调用」，别直接删
+  // T6 #1430 起逐片接线：除了本文件，只有 tests/spec/prompts.json 里 coord:true 的提示登记过的文件可以调 nbqPrompt*（12-16 第一片：首页引导条 0502）
   const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
   const users = walk(path.join(DIR, 'src')).filter(f => /\.(js|html)$/.test(f) && !f.endsWith('0495-提示协调器.js') && /nbqPrompt|NBQ_PROMPT_COORD_ON/.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(DIR, f));
-  T('③ 还没有任何入口接协调器（接线是 T6）', users.length === 0, users);
+  const REG = JSON.parse(fs.readFileSync(path.join(DIR, 'tests/spec/prompts.json'), 'utf8')).prompts, okFiles = new Set(REG.filter(p => p.coord).flatMap(p => p.hooks.map(h => h.file)));
+  const rel = users.map(f => f.split(path.sep).join('/'));
+  T('③ 只有登记表里 coord:true 的入口文件接协调器', rel.length > 0 && rel.every(f => okFiles.has(f)), rel.filter(f => !okFiles.has(f)));
   for (const L of ['pwa', 'web']) { const ls = fs.readFileSync(path.join(DIR, 'src', L + '.list'), 'utf8').split('\n').map(s => s.trim()), i = ls.indexOf('shared/script/0495-提示协调器.js');
     T(`③ ${L}.list 拼进协调器一次，排在 nbqFF（0030）、NBQ_ENV（0490）之后、推送引导（0496）之前`, i > ls.indexOf('shared/script/0030-城市.js') && i > ls.indexOf('shared/script/0490-Supabase登录.js') && i < ls.indexOf('shared/script/0496-推送引导.js') && ls.filter(s => s === ls[i]).length === 1, i) }
+}
+// ④ 接线第一片：首页引导条（0502，T6 #1430；T7 #1431 的「开关关时逐字兼容 / 开时让路」两组）。0495 + 0501 + 0502 放进沙盒，页面只给最小替身
+{ const SRCS = ['src/shared/script/0495-提示协调器.js', 'src/shared/script/0501-首页引导条_规则.js', 'src/shared/script/0502-首页引导条.js'].map(f => [f, fs.readFileSync(path.join(DIR, f), 'utf8')]);
+  function intro(on) { const store = {}, c = { NBQ_ENV: 'staging', nbqFF: (k, v) => k === 'NBQ_PROMPT_COORD_ON' ? on : v, AN_BUILD: 'pwa', location: { hash: '', pathname: '/', search: '' }, window: {},
+      localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v) } }, document: { hidden: false, addEventListener() {}, getElementById: () => null }, matchMedia: () => ({ matches: true }),
+      setTimeout: () => 0, clearTimeout() {}, Date, JSON, Math, Set, Object, String };
+    const ctx = vm.createContext(c); for (const [f, s] of SRCS) vm.runInContext(s, ctx, { filename: f });
+    const played = []; vm.runInContext('nbqIntroPlay=el=>__p.push(el)', Object.assign(ctx, { __p: played }));
+    const el = () => ({ _ni: 0, isConnected: true, removed: 0, addEventListener() {}, remove() { this.removed++ }, classList: { add() {}, contains: () => false } });
+    return { ctx, store, played, el, run: s => vm.runInContext(s, ctx) } }
+  { const m = intro(false), e = m.el(); m.run('NBQ_INTRO.state="show"'); m.ctx.__e = e; m.run('nbqIntroStart(__e)');
+    T('④ 开关关：照旧放、记当天额度，协调器状态不动', m.played.length === 1 && !!m.store.nbq_intro && m.run('NBQ_PROMPT.held') === null && e.removed === 0); }
+  { const m = intro(true), e = m.el(); m.run('NBQ_INTRO.state="show"'); m.ctx.__e = e; m.run('nbqIntroStart(__e)');
+    T('④ 开关开、没人占着：放，占位 intro_bar', m.played.length === 1 && m.run('NBQ_PROMPT.held') === 'intro_bar' && !!m.store.nbq_intro);
+    m.run('nbqIntroDone("x")'); T('④ 关掉引导条（× / 自动收起 / 切走）就让出名额', m.run('NBQ_PROMPT.held') === null && m.run('NBQ_INTRO.state') === 'done'); }
+  { const m = intro(true), e = m.el(); m.run('NBQ_INTRO.state="show";NBQ_PROMPT.held="geo_auto"'); m.ctx.__e = e; m.run('nbqIntroStart(__e)');
+    T('④ 开关开、别的提示正占着：这次不放、不记额度、不补位，名额还是对方的', m.played.length === 0 && !m.store.nbq_intro && e.removed === 1 && m.run('NBQ_INTRO.state') === 'done' && m.run('NBQ_PROMPT.held') === 'geo_auto' && m.run('NBQ_PROMPT.why.intro_bar') === 'held');
+    m.run('nbqIntroDone("x")'); T('④ 没放成的引导条收尾时不会把别人的名额放掉', m.run('NBQ_PROMPT.held') === 'geo_auto'); }
 }
 console.log(`prompt_coord: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

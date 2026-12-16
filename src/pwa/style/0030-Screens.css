@@ -1,5 +1,6 @@
 /* ============ Screens ============ */
 .scr{position:absolute;inset:0;overflow-y:auto;padding-bottom:calc(90px + var(--hb));background:var(--bg)}
+.device.kba.kb .scr{padding-bottom:calc(var(--kbest,360px) + 24px)}   /* aria 键盘开着：页面不缩，底部留出键盘高的空白，页内输入框才滚得到键盘上方（0285 pageReveal，ADR 0030） */
 .topbar{position:sticky;top:0;z-index:20;padding:calc(var(--sb) + var(--wx)) 16px 0;background:rgba(242,244,242,.9);backdrop-filter:saturate(1.6) blur(18px);-webkit-backdrop-filter:saturate(1.6) blur(18px)}
 .tb-row{height:52px;display:flex;align-items:center;gap:10px}
 .logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:19px;letter-spacing:.02em;color:var(--g)}
