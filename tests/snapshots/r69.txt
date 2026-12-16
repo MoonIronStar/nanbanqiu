@@ -1,5 +1,6 @@
 PASS Web seed: no burst of celebrations {"pending":0,"fx":false}
 PASS Web recap shows new badge, no popup over card {"card":true,"txt":"10解锁新徽章「十场」","rec":{"at":<N>,"seen":false},"noFx":true}
+PASS Web step 2 first, no ceremony over card {"s2":true,"fx":false}
 PASS Web after 好了: ceremony auto, once {"fx":true,"n":"十场","m":"2026 年 10 月 12 日 获得","nx":"下一枚「半百」还差 40 场","seen":true}
 PASS Web poster generated {"w":1080,"pv":true}
 PASS Web not shown again
@@ -9,6 +10,7 @@ PASS Web streak computed from real games 12
 PASS Web locked badge: progress, no share {"t":"还差 91 场 · 8% 的球友已经拿到","lk":true,"sh":false}
 PASS PWA seed: no burst of celebrations {"pending":0,"fx":false}
 PASS PWA recap shows new badge, no popup over card {"card":true,"txt":"10解锁新徽章「十场」","rec":{"at":<N>,"seen":false},"noFx":true}
+PASS PWA step 2 first, no ceremony over card {"s2":true,"fx":false}
 PASS PWA after 好了: ceremony auto, once {"fx":true,"n":"十场","m":"2026 年 10 月 12 日 获得","nx":"下一枚「半百」还差 40 场","seen":true}
 PASS PWA poster generated {"w":1080,"pv":true}
 PASS PWA not shown again

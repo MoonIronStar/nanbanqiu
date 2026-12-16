@@ -101,6 +101,7 @@
   "nbq_ff_me2",
   "nbq_ff_ao",
   "nbq_ao_doc",
+  "nbq_ao_fake",
   "nbq_me2_nr_x",
   "nbq_ff_community",
   "nbq_ho_back",
@@ -153,6 +154,9 @@
   "GET /api/sideline/photo/:uid/:name",
   "GET /api/sideline/posts/:id",
   "GET /api/watch/content",
+  "GET /api/watch/posts",
+  "GET /api/watch/posts/:id",
+  "GET /api/watch/summary",
   "GET /api/switches",
   "GET /api/threads",
   "GET /api/threads/:id/messages",
@@ -207,6 +211,7 @@
   "POST /api/sideline/posts/:id/replies",
   "POST /api/sideline/posts/:id/share",
   "POST /api/sideline/views",
+  "POST /api/watch/posts",
   "POST /api/threads",
   "POST /api/threads/:id/messages",
   "POST /api/threads/:id/read",
@@ -218,6 +223,9 @@
   "PUT /api/players/:id/pref",
   "PUT /api/sideline/photos/:name",
   "PUT /api/sideline/photos/:uid/:name",
-  "PUT /api/sideline/posts/:id/ball"
+  "PUT /api/sideline/posts/:id/ball",
+  "PUT /api/watch/attend",
+  "PUT /api/watch/follow",
+  "PUT /api/watch/vote"
  ]
 }
