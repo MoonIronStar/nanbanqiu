@@ -78,6 +78,18 @@ T('已对照但没 diff 结果 → 不过', checkBody('已对照 ' + IMG + TBL +
 T('已对照但图不足 2 张 → 不过', checkBody('已对照 proto diff 0 处不同 ![a](a.png)' + TBL + RISK, GZ).some(x => /截图/.test(x)));
 T('已对照 + diff + 2 图 → 过', !checkBody('已对照 proto diff 0 处不同 ' + IMG + TBL + RISK, GZ).some(x => /已对照|截图|proto diff/.test(x)));
 T('不碰手帐文件不要求已对照', !checkBody(TBL + RISK, SRC).some(x => /已对照/.test(x)));
+// 12-16（#1471）：手帐样式只新增 aria 键盘开着才生效的整行规则、没删行 → 不要求已对照；其余情况照旧
+{ const F = 'src/pwa/style/0372-手帐_书写页.css', KB = '.device.kba.kb .sz-wp{bottom:var(--kbest,360px)}   /* aria 键盘开着 */';
+  const run = (add, del, files = [F]) => checkBody(TBL + RISK, files, { src: { [F]: add }, srcDel: { [F]: del } }).some(x => /已对照/.test(x));
+  T('手帐只加键盘开着的整行规则、没删行 → 不要求已对照', !run([KB, ''], []));
+  T('同时改了别的样式 → 仍要求', run([KB, '.sz-wp{color:red}'], []));
+  T('删了一行（改掉原有样式）→ 仍要求', run([KB], ['.sz-wp{bottom:0}']));
+  T('只删不加 → 仍要求', run([], ['.sz-wp{bottom:0}']));
+  T('选择器不以 .device.kba.kb 开头（只是含它）→ 仍要求', run(['.sz-x .device.kba.kb .sz-wp{bottom:0}'], []));
+  T('多行规则 → 仍要求', run(['.device.kba.kb .sz-wp{', 'bottom:0}'], []));
+  T('手帐 js 文件 → 仍要求（豁免只给样式）', checkBody(TBL + RISK, ['src/shared/script/0506-手帐_书写区.js'], { src: { 'src/shared/script/0506-手帐_书写区.js': [KB] }, srcDel: { 'src/shared/script/0506-手帐_书写区.js': [] } }).some(x => /已对照/.test(x)));
+  T('没有 patch（不传 src / srcDel）→ 照旧要求', checkBody(TBL + RISK, [F]).some(x => /已对照/.test(x)));
+  T('两个手帐文件、只一个是键盘规则 → 仍要求', checkBody(TBL + RISK, [F, 'src/pwa/style/0371-手帐.css'], { src: { [F]: [KB], 'src/pwa/style/0371-手帐.css': ['.x{color:red}'] }, srcDel: { [F]: [], 'src/pwa/style/0371-手帐.css': [] } }).some(x => /已对照/.test(x))) }
 // 12-15（#1359 第 3 条）：改通知 / 放到桌面入口要有「环境矩阵：」一行；模板占位不算；12-16 前开的不卡
 { const NF = ['src/shared/script/0496-推送引导.js'], NEW = { created: '2026-12-16T01:00:00Z' }, base = TBL + '- [ ] 较大风险　- [x] 小修小补\n';
   const envBad = (b, f = NF, o = NEW) => checkBody(b, f, o).some(x => /环境矩阵/.test(x));
