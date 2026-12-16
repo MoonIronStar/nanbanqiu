@@ -148,6 +148,7 @@ add('pg', 'pg/watch_member', ['node', path.join(HERE, 'pg/watch_member.mjs')], {
 add('pg', 'pg/watch_state', ['node', path.join(HERE, 'pg/watch_state.mjs')], { pass: [/watch_state: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 #12 #1006
 add('pg', 'pg/watch_stats', ['node', path.join(HERE, 'pg/watch_stats.mjs')], { pass: [/watch_stats: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 #13b #1006
 add('pg', 'pg/watch_posts', ['node', path.join(HERE, 'pg/watch_posts.mjs')], { pass: [/watch_posts: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 #13 #1006
+add('pg', 'pg/watch_chat', ['node', path.join(HERE, 'pg/watch_chat.mjs')], { pass: [/watch_chat: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第三批 #25 #1006
 add('pg', 'pg/watch_join', ['node', path.join(HERE, 'pg/watch_join.mjs')], { pass: [/watch_join: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第三批 #24 #1006
 add('pg', 'pg/api_layer', ['node', path.join(HERE, 'pg/api_layer.mjs')], { pass: [/api_layer: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/api_write', ['node', path.join(HERE, 'pg/api_write.mjs')], { pass: [/api_write: \d+ 通过, 0 失败/], timeout: 300 });

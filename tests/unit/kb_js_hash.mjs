@@ -3,8 +3,8 @@
 //      读 ?kbmode 的 try…catch / window.NBQ_KBMODE=），其余顶层语句 = 默认用户实际跑的代码，算 sha256 前 16 位，与 BASELINE 比。
 //   J2 结构锚点：IIFE 外壳、`if(KBM!=='js'){` 恰好一处、能配平括号。锚点没了 = 看不出哪段是 js 路径 = 红（宁可多拦）。
 //   J3 模式选择被剔出了 J1，所以单独验默认值：kv / km 对 null / 空 / 'js' / 不认识的值都给 'js'；并把全部模式语句放进沙盒真跑一遍（ADR 0030 起默认由开关
-//      NBQ_KBARIA_ON 给）：正式站 / 测试机不带参数、存储为空 = js，带 ?kbmode=js / 不认识的值 = js；预览站 / 测试站 = aria（证明开关接上了，不是永远 js）。
-//      S4 正式站转默认那天，这里的「正式站 = js」一条连同 BASELINE 一起在同一 PR 里改，PR 写所有者真机确认的依据。
+//      NBQ_KBARIA_ON 给）：12-16 起（S4，所有者真机确认）各环境 iOS 不带参数、存储为空 = aria；非 iOS = js；带 ?kbmode=js / 不认识的值 = js；
+//      本机强制关 nbq_ff_kbaria=0 = js（后台 off_kbaria 的远程熄灭由 frontend/kb_aria 在浏览器里验）。J1 的 js 段哈希不变：S4 只改开关默认值，不碰 js 段。
 //      哪些非默认值合法由 kb_mode_registry 守；两者合起来 = 「不带 ?kbmode 的用户一定走 js，且 js 段没被改」。
 // 有意修改 js 路径（只有 K6 切默认 / K7 移除旧模式这类单向门，或所有者拍板的修复）：在同一个 PR 里改 BASELINE，PR 描述写明理由。
 //   只改实验分支、加减模式、改注释 / 空白 → 不用动这里（下面的自测证明不敏感）。
@@ -60,15 +60,16 @@ export function defaults(mode) {
   let f; try { f = new Function(`${km};${kv ? kv + ';return kv' : 'return km'}`)() } catch (e) { return out.concat('J3 km / kv 跑不起来：' + e.message) }
   for (const v of [null, undefined, '', 'js', 'JS', 'xyz', 'native1']) { let r; try { r = f(v) } catch (e) { r = '抛错 ' + e.message }
     if (r !== 'js') out.push(`J3 kbmode=${JSON.stringify(v)} 应当回到 'js'，现在是 ${JSON.stringify(r)}`) }
-  for (const [env, search, want, ios] of [['prod', '', 'js'], ['none', '', 'js'], ['prod', '?kbmode=js', 'js'], ['prod', '?dbg&kbmode=xyz', 'js'], ['prod', '?kbmode=default', 'js'], ['staging', '', 'aria'], ['preview', '', 'aria'],
+  for (const [env, search, want, ios] of [['prod', '', 'aria'], ['none', '', 'aria'], ['prod', '?kbmode=js', 'js'], ['prod', '?dbg&kbmode=xyz', 'js'], ['prod', '?kbmode=default', 'aria'], ['staging', '', 'aria'], ['preview', '', 'aria'],
     ['staging', '', 'js', false], ['preview', '', 'js', false], ['prod', '', 'js', false], ['staging', '?kbmode=aria', 'aria', false]]) {   // 后四条：非 iOS（安卓 / 电脑）默认仍 js，ADR 0030 R6；手动 ?kbmode=aria 仍能试
     const r = runModes(mode, env, search, {}, ios !== false);
     if (r.err || r.KBM !== want) out.push(`J3 ${env}${ios === false ? '（非 iOS）' : ''} 网址「${search}」存储为空：应当是 ${want}，现在 ${r.err ? '抛错 ' + r.err : r.KBM}`) }
+  { const r = runModes(mode, 'prod', '', { nbq_ff_kbaria: '0' }, true); if (r.err || r.KBM !== 'js') out.push(`J3 prod 本机强制关 nbq_ff_kbaria=0：应当是 js，现在 ${r.err ? '抛错 ' + r.err : r.KBM}`) }
   return out }
 const verdict = src => { try { const x = extract(src); return { hash: x.hash, problems: defaults(x.mode) } } catch (e) { return { hash: null, problems: [e.message] } } };
 
 // ---- 自测：合成样本 ----
-const S = "(function(){\n const NBQ_KBARIA_ON=nbqFF('NBQ_KBARIA_ON',NBQ_ENV==='staging'||NBQ_ENV==='preview');const KBIOS=CSS.supports('-webkit-touch-callout','none');const DEF=NBQ_KBARIA_ON&&KBIOS?'aria':'js';let KBM=DEF;const km=m=>m==='aria'?m:'js';\n try{KBM=location.search?km(location.search.slice(8)):DEF}catch(_){KBM='js'}\n window.NBQ_KBMODE=KBM;\n if(KBM!=='js'){ x('}'); /* } */ return}\n go( 1 ); // 尾注释\n})();";
+const S = "(function(){\n const NBQ_KBARIA_ON=nbqFF('NBQ_KBARIA_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_kbaria');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());const KBIOS=CSS.supports('-webkit-touch-callout','none');const DEF=NBQ_KBARIA_ON&&KBIOS?'aria':'js';let KBM=DEF;const km=m=>m==='default'?DEF:m==='aria'?m:'js';\n try{KBM=location.search?km(location.search.slice(8)):DEF}catch(_){KBM='js'}\n window.NBQ_KBMODE=KBM;\n if(KBM!=='js'){ x('}'); /* } */ return}\n go( 1 ); // 尾注释\n})();";
 const syn = verdict(S);
 T('自测 合成样本能解析', syn.hash && syn.problems.length === 0, syn);
 T('自测 只剩 js 语句', (() => { try { return extract(S).kept.join('|') === 'go(1)' } catch { return false } })(), (() => { try { return extract(S).kept } catch (e) { return e.message } })());
@@ -97,13 +98,14 @@ mut('红：catch 后面紧跟一句 js 代码', "KBM=q?q[1]:DEF}", "KBM=q?q[1]:D
 mut('红：改了公共的 typing()', "/^(INPUT|TEXTAREA|SELECT)$/", "/^(INPUT|TEXTAREA)$/", false, true);
 mut('红：实验分支锚点被改写', "if(KBM!=='js'){", "if(KBM!=='js'&&1){", false, false);
 mut('红：km 默认值不再是 js', "?m:'js';const kv", "?m:'lift';const kv", true, false);
-mut('红：正式站开关默认变开（S4 要连这里一起改）', "(NBQ_ENV==='staging'||NBQ_ENV==='preview')", "true", true, false);
+mut('红：正式站开关默认变回关（S4 后要回退请用后台 off_kbaria，不改代码）', "return true})());", "return typeof NBQ_ENV!=='undefined'&&(NBQ_ENV==='staging'||NBQ_ENV==='preview')})());", true, false);
+mut('红：本机强制关 nbq_ff_kbaria=0 不再生效', "if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());", "if(v==='1')return true}catch(_){}return true})());", true, false);
 mut('红：开关开 / 关给的默认对调', "const DEF=NBQ_KBARIA_ON&&KBIOS?'aria':'js'", "const DEF=NBQ_KBARIA_ON&&KBIOS?'js':'aria'", true, false);
 mut('红：去掉 iOS 限制（安卓没真机验过，ADR 0030 R6）', "const DEF=NBQ_KBARIA_ON&&KBIOS?'aria':'js'", "const DEF=NBQ_KBARIA_ON?'aria':'js'", true, false);
 mut('红：不带参数时不再回到开关默认', "KBM=sv?kv(sv):DEF", "KBM=kv(sv||'aria')", true, false);
 
 // ---- 真源码 ----（NBQ_KB_DUMP=1 打印参与哈希的语句与被剔出的模式语句，改 BASELINE 前先看一眼）
 if (process.env.NBQ_KB_DUMP) { const x = extract(src); console.log('== 参与哈希 ==\n' + x.kept.join('\n') + '\n== 模式语句（不进哈希，J3 验默认值）==\n' + x.mode.join('\n')) }
-T(`J2/J3 ${FILE} 结构可识别、默认回到 js`, base.problems.length === 0, base.problems);
+T(`J2/J3 ${FILE} 结构可识别、默认值对（iOS aria / 非 iOS js / 强制关 js）`, base.problems.length === 0, base.problems);
 T(`J1 ${FILE} 默认 js 路径哈希与登记一致（有意修改 → 改 BASELINE 并在 PR 写理由）`, base.hash === BASELINE, { 现在: base.hash, 登记: BASELINE });
 console.log(`\nkb_js_hash: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
