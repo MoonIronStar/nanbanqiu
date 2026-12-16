@@ -48,7 +48,18 @@ try {
   const mrow = (await admin.query(`select w.meet_at::text at, w.meet_place, w.capacity, t.kind, m.is_host from watch_post w join threads t on t.id=w.thread_id join watch_member m on m.post_id=w.post_id where w.post_id=$1`, [r.j.id])).rows;
   T('组线程 + 发起人在组', mrow.length === 1 && mrow[0].kind === 'watch' && mrow[0].is_host && mrow[0].at === '17:45:00' && mrow[0].capacity === 4, mrow);
   await sw('off_ao_meet', true); T('off_ao_meet 开：发起约看 403', (await meet({})).s === 403); await sw('off_ao_meet', false);
-  await admin.query(`delete from sb_posts where id=$1`, [r.j.id]);   // 后面的列表条数断言不算这条
+  // 注销 / 封禁退组、90 天清理
+  const mid = r.j.id, st = (a, v) => admin.query(`update users set status=$2 where auth_id=$1`, [a, v]);
+  const state = async () => (await admin.query(`select w.cancelled_at is not null c, count(m.*) filter (where m.left_at is null)::int n from watch_post w join watch_member m on m.post_id=w.post_id where w.post_id=$1 group by w.cancelled_at`, [mid])).rows[0];
+  await call('POST', `/api/watch/posts/${mid}/join`, tB, {});
+  await st(AU.b, 'banned'); let x = await state(); T('成员封禁：退组、约看不取消', !x.c && x.n === 1, x);
+  await st(AU.b, 'active'); await st(AU.a, 'banned'); x = await state(); T('发起人封禁：取消、退组', x.c && x.n === 0, x);
+  await st(AU.a, 'active');
+  const msgs = async () => (await admin.query(`select count(*)::int n from messages x join watch_post w on w.thread_id=x.thread_id where w.post_id=$1`, [mid])).rows[0].n;
+  const clean = d => admin.query(`select job_watch_chat_cleanup($1::timestamptz)`, [d]);
+  await clean('2027-04-01T00:00:00+11:00'); T('场次后 90 天内不删消息', (await msgs()) === 1);
+  await clean('2027-04-20T00:00:00+10:00'); T('过 90 天删组聊天', (await msgs()) === 0);
+  await admin.query(`delete from sb_posts where id=$1`, [mid]);   // 后面的列表条数断言不算这条
   const row = (await admin.query(`select scene, forever, city, topic_id from sb_posts where id=$1`, [id1])).rows[0];
   T('库里：scene=ao27、forever、melb、无话题', row.scene === 'ao27' && row.forever && row.city === 'melb' && row.topic_id === null, row);
 
