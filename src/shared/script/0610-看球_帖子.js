@@ -4,7 +4,7 @@
 const AOF={state:'loading',posts:[],profiles:{},busy:false,uid:undefined};
 async function aoRead(path,query){
   if(aoUid()&&typeof nbqOn==='function'&&nbqOn())return NBQ_NET.get(path,query);
-  try{const q=new URLSearchParams(query).toString(),r=await fetch(path+(q?'?'+q:''),{headers:{Accept:'application/json'}});return r.ok?{ok:true,data:await r.json()}:{ok:false}}catch(_){return{ok:false}}}
+  try{const q=new URLSearchParams(query).toString(),r=await fetch(path+(q?'?'+q:''),{headers:{Accept:'application/json'}});return r.ok?{ok:true,data:await r.json()}:{ok:false,status:r.status}}catch(_){return{ok:false}}}
 const aoUserOf=(profiles,id)=>{const p=profiles[id];return p&&!p.gone?nbqFromUser(p):{id,name:'一位球友',color:PAPER,avatar_kind:'letter'}};
 const aoSesShort=k=>{const s=aoSessionParts(k);return +s.day.slice(8)+' 日'+(s.night?'夜场':'日场')};
 /* 标签：挂在哪个球员、哪一场；所在页面已经说明的那个不再重复（where = 'player' | 'session'） */

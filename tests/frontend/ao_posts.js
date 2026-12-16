@@ -52,6 +52,34 @@ const PROFILES = { u1: { id: 'u1', nickname: '小林', avatar_kind: 'animal', av
     T(f + ' 球员圈换人不多压历史：返回一次就回首页', p.url().endsWith('#/ao/c/alc'), p.url());
     await p.context().close();
 
+    p = await open(ok(POSTS));
+    let sent = null;
+    await p.route('**/api/watch/posts/p3', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ post: { ...POSTS[2], replies_open: true }, replies: [{ id: 1, user_id: 'u1', body: '带帽子', mine: false }, { id: 2, user_id: 'u2', to_user: 'u1', body: '好的', mine: true }], profiles: PROFILES }) }));
+    await p.route('**/api/watch/posts/gone', r => r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' }));
+    await p.click('#aoFeed [data-id="p3"]'); await p.settle(500);
+    let d = await p.innerText('#aoView');
+    T(f + ' 详情：标题、回复数、指名回复', /带什么/.test(d) && /2 条回复/.test(d) && /回复 小林：好的/.test(d), d);
+    T(f + ' 自己的回复没有「回复」按钮', (await p.$$('#aoView .ao-res [data-ao="reto"]')).length === 1);
+    await p.click('#aoView .ao-res [data-ao="reto"]'); await p.settle(200);
+    T(f + ' 点「回复」才指名，× 取消', /回复 小林/.test(await p.innerText('#aoView .ao-say')));
+    T(f + ' 空内容不能发', await p.$eval('#aoView .ao-say form button', e => e.disabled));
+    await p.fill('#aoView .ao-say input', '我也想问');
+    await p.evaluate(() => { openAuth = () => { window.__auth = 1 } });
+    await p.press('#aoView .ao-say input', 'Enter'); await p.settle(200);
+    T(f + ' 没登录发送 → 开登录、字还在', (await p.evaluate(() => window.__auth)) === 1 && (await p.inputValue('#aoView .ao-say input')) === '我也想问');
+    await p.evaluate(() => { ME = { id: 'u1' }; window.__sent = []; aoApi = async (m, path, b) => { window.__sent.push([m, path, b]); return { ok: false, code: 'rate_limited' } } });
+    await p.press('#aoView .ao-say input', 'Enter'); await p.settle(300);
+    sent = await p.evaluate(() => window.__sent[0]);
+    T(f + ' 发送带指名；失败保留字', sent[1] === '/api/sideline/posts/p3/replies' && sent[2].to === 'u1' && (await p.inputValue('#aoView .ao-say input')) === '我也想问', sent);
+    await p.evaluate(() => { aoApi = async () => ({ ok: true, data: { id: 3 } }) });
+    await p.press('#aoView .ao-say input', 'Enter'); await p.settle(400);
+    T(f + ' 发成功后清空、不再指名', (await p.inputValue('#aoView .ao-say input')) === '' && !(await p.$('#aoView .ao-chip')));
+    await p.click('#aoView [data-ao="vback"]'); await p.settle(400);
+    T(f + ' 详情返回首页', await p.isVisible('#aoFeed') && !(await p.isVisible('#aoView')));
+    await p.evaluate(() => { location.hash = '#/ao/t/gone' }); await p.settle(400);
+    T(f + ' 看不到的帖子：写「不在了」', /这条帖子不在了/.test(await p.innerText('#aoView')));
+    await p.context().close();
+
     p = await open(ok([]));
     T(f + ' 没有帖子', /还没有帖子/.test(await p.innerText('#aoFeed')));
     await p.context().close();

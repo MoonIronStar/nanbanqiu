@@ -1,8 +1,8 @@
 /* ===== 一月看球：场次页、球员圈（#1006 §9 #16，原型 v36 room / circle）=====
  * 整页下层：#/ao/s/<场次键>、#/ao/c/<球员键>（压一层历史，返回键 / 左上角退回）。画在 #aoView 里，打开时把首页内容藏起来，关上回到原来的滚动位置。
  * 发帖 / 约一起看按钮在 #18 / #26。要去 / 关注人数读 GET /api/watch/summary（不用登录）。 */
-const AOV={key:null,state:'loading',posts:[],going:{},fans:{},y:0,pushed:false,seq:0};
-const aoViewAt=()=>{const m=/^#\/ao\/([sc])\/([0-9a-z:_-]+)$/.exec(location.hash||'');return m?{t:m[1],k:m[2]}:null};
+const AOV={key:null,state:'loading',posts:[],going:{},fans:{},y:0,depth:0,seq:0,post:null,to:null,draft:'',sending:false};
+const aoViewAt=()=>{const m=/^#\/ao\/([sct])\/([0-9a-z:_-]+)$/.exec(location.hash||'');return m?{t:m[1],k:m[2]}:null};
 const aoBar=(title,sub,right)=>`<div class="ao-gh"><button class="ao-back" data-ao="vback" aria-label="返回">‹</button><div><b>${esc(title)}</b>${sub?`<span>${esc(sub)}</span>`:''}</div>${right||''}</div>`;
 function aoFeedBody(){
   if(AOV.state==='loading')return '<div class="ao-vfeed"><div class="ao-skel ao-fskel" aria-busy="true"><i></i><i></i><i></i></div></div>';
@@ -23,23 +23,24 @@ function aoCirclePage(doc,k){const c=aoPlayer(doc,k);if(!c)return '';const n=AOV
     +`<div class="ao-stars ao-vstars">${(doc.players||[]).filter(x=>x&&x.key).map(x=>`<button data-ao="swap" data-k="${esc(x.key)}" class="${x.key===k?'on':''}"><i style="--tone:${nbqColor(x.color)}">${esc(x.short||x.name)}</i><span>${esc(x.name)}</span></button>`).join('')}</div>`
     +(nx?`<button class="ao-next" data-ao="vday" data-d="${nx.d}"><b>下一场</b><span>${aoDayText(nx.d)} · ${nx.sure?'确定出场':'可能出场'}</span><i aria-hidden="true">›</i></button>`:'')+aoFeedBody()}
 function aoViewDraw(){const v=document.getElementById('aoView'),at=aoViewAt();if(!v||!at||!AO.doc)return;
-  const x=v.querySelector('.ao-vstars'),left=x?x.scrollLeft:0;v.innerHTML=at.t==='s'?aoSessPage(AO.doc,at.k):aoCirclePage(AO.doc,at.k);
+  const x=v.querySelector('.ao-vstars'),left=x?x.scrollLeft:0;v.innerHTML=at.t==='s'?aoSessPage(AO.doc,at.k):at.t==='c'?aoCirclePage(AO.doc,at.k):aoPostPage(AO.doc);
   const y=v.querySelector('.ao-vstars');if(y)y.scrollLeft=left}
 async function aoViewLoad(){const at=aoViewAt();if(!at)return;const seq=++AOV.seq;
+  if(at.t==='t')return aoPostLoad(at.k,seq);
   const [r,s]=await Promise.all([aoRead('/api/watch/posts',at.t==='s'?{session:at.k,limit:50}:{player:at.k,limit:50}),aoRead('/api/watch/summary',{})]);
   if(seq!==AOV.seq)return;   // 期间换了页：丢掉
   if(s.ok&&s.data){AOV.going=s.data.going||{};AOV.fans=s.data.fans||{}}
   if(r.ok&&r.data&&Array.isArray(r.data.posts)){AOV.state='ok';AOV.posts=r.data.posts;Object.assign(AOF.profiles,r.data.profiles||{})}else AOV.state='fail';
   aoViewDraw()}
 function aoViewRoute(){const page=document.getElementById('aoPage');if(!page||!AO.doc)return;let v=document.getElementById('aoView');const at=aoViewAt(),key=at?at.t+at.k:null;
-  if(key&&!(at.t==='s'?(AO.doc.sessions||[]).some(s=>s&&s.key===at.k):aoPlayer(AO.doc,at.k)))return;
+  if(key&&at.t!=='t'&&!(at.t==='s'?(AO.doc.sessions||[]).some(s=>s&&s.key===at.k):aoPlayer(AO.doc,at.k)))return;
   if(!v){v=document.createElement('div');v.id='aoView';v.className='ao-view';v.hidden=true;page.appendChild(v)}
-  if(!key){if(AOV.key){AOV.key=null;AOV.seq++;AOV.pushed=false;v.hidden=true;page.classList.remove('ao-viewing');page.scrollTop=AOV.y}return}
+  if(!key){if(AOV.key){AOV.key=null;AOV.seq++;AOV.depth=0;v.hidden=true;page.classList.remove('ao-viewing');page.scrollTop=AOV.y}return}
   if(key===AOV.key)return;
-  if(!AOV.key)AOV.y=page.scrollTop;AOV.key=key;AOV.state='loading';AOV.posts=[];v.hidden=false;page.classList.add('ao-viewing');aoViewDraw();page.scrollTop=0;
+  if(!AOV.key)AOV.y=page.scrollTop;AOV.key=key;AOV.state='loading';AOV.posts=[];AOV.post=null;AOV.to=null;AOV.draft='';v.hidden=false;page.classList.add('ao-viewing');aoViewDraw();page.scrollTop=0;
   aoViewLoad().catch(e=>console.error(e))}
-function aoViewOpen(t,k){if(!aoAt()||aoViewAt())return;location.hash='#/ao/'+t+'/'+k;AOV.pushed=true}
-function aoViewClose(){if(AOV.pushed)history.back();else{try{history.replaceState(null,'','#/ao')}catch(_){}aoViewRoute()}}
+function aoViewOpen(t,k){if(!aoAt()||location.hash==='#/ao/'+t+'/'+k)return;location.hash='#/ao/'+t+'/'+k;AOV.depth++}
+function aoViewClose(){if(AOV.depth>0){AOV.depth--;history.back()}else{try{history.replaceState(null,'','#/ao')}catch(_){}aoViewRoute()}}
 addEventListener('hashchange',()=>{if(typeof NBQ_AO_ON!=='undefined'&&NBQ_AO_ON)aoViewRoute()});
 aoAfter.push(aoViewRoute);
 aoClicks.sess=b=>aoViewOpen('s',b.dataset.s);
@@ -47,4 +48,4 @@ aoClicks.circle=b=>{const k=b.dataset.k;if(AO_SHEET_PUSHED)history.back();else{t
 aoClicks.swap=b=>{try{history.replaceState(null,'','#/ao/c/'+b.dataset.k)}catch(_){}aoViewRoute()};   // 换球员不多压一层历史
 aoClicks.vback=()=>aoViewClose();
 aoClicks.vreload=()=>{AOV.state='loading';aoViewDraw();aoViewLoad()};
-aoClicks.vday=b=>{const d=b.dataset.d;aoViewClose();setTimeout(()=>AO_TO.day(d),50)};
+aoClicks.vday=b=>{const d=b.dataset.d;try{history.replaceState(null,'','#/ao')}catch(_){}aoViewRoute();setTimeout(()=>AO_TO.day(d),50)};
