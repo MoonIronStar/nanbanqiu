@@ -1,0 +1,1 @@
+{"id":"watch-api-migrations","title":"正式库执行 20261216_watch_api_state.sql、20261217_watch_posts.sql、20261218_watch_privacy.sql（#1479 #1480 #1483；纯新增函数和限频规则，导出 / 注销函数重定义；先 20261215_watch_social 之后；同意后会话代跑，之后 db-parity）","blocks":"看球第二批真机","verify":{"kind":"migration","file":"20261218_watch_privacy.sql"},"seq":79}
