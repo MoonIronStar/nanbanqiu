@@ -216,7 +216,7 @@ function pnAfterLogin(){if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME|
   if(document.querySelector('#sheet.show,.sheet.show')||(typeof UI!=='undefined'&&UI.detail)||(pnV2()&&(typing||document.querySelector('.cxsheet,.cx-web .cx-r')))){if(pnV2())pnRetry();return}   // 正在看别的：不打断（新引导：稍后再来）
   if(NBQ_PROMPT_COORD_ON){if(!nbqPromptTake({id:'push_auto',level:2}).ok)return}   // T6 推送片（#1430）：协调器开时问它：引导条 / 别的提示占着、这次已放过系统权限 → 放弃当次，不算问过、不补位；关弹层时让出名额（下面 closeSheet）
   else if(NBQ_SYS_BUDGET_ON&&NBQ_SYS_ASKED)return;   // N4：这次打开已经放过一个系统权限引导（如定位）：放弃当次，不算问过
-  if(!pnAskMark()){nbqPromptRelease('push_auto');return}
+  if(!pnAskMark()){nbqPromptRelease('push_auto');return}   // 本机存储写不进：让出 held，系统权限名额不退（协调器规则「预算不退」），这次打开不再问定位
   if(!NBQ_PROMPT_COORD_ON)nbqSysTake();
   window.PUSH_FROM='login';
   if(pnV2()){openSheet(`<div class="a2v"><h2 class="a2v-t sm">球友回复，马上知道</h2>${pnSampleHTML()}</div>

@@ -90,6 +90,12 @@ const a2 = (c, st = {}) => ALL.map(entry => dec({ entry, kind: 'ios_safari', env
   T('S8 判定本身（协调器开）：已放过系统权限 → 推送 sys_budget', boot({ combo: 'C2' }).ctx.nbqPromptDecide([{ id: 'push_auto', level: 2 }], { sysUsed: true }).reasons.push_auto === 'sys_budget'); }
 { const r = boot({ combo: 'C2', login: true, intro: false, locAsked: true }), held = r.P.held; r.ctx.closeSheet();
   T('S8 开 [C2]：推送询问上台时占着名额，关掉（closeSheet）就让出，预算不退', JSON.stringify(r.shown) === '["push_auto"]' && held === 'push_auto' && vm.runInContext('NBQ_PROMPT.held===null&&NBQ_PROMPT.sysUsed', r.ctx), [r.shown, held]); }
+{ const S0240 = rd('src/pwa/script/0240-Sheets.js'), i = S0240.indexOf('function closeSheet'), j = S0240.indexOf('\n', S0240.indexOf("$('#sbg').onclick", i)), w = S0496.indexOf('if(typeof closeSheet==='), cls = () => ({ classList: { remove() {} } });
+  const el = { '#sheet': cls(), '#sbg': cls() }, x = vm.createContext({ NBQ_ENV: 'prod', nbqFF: (k, v) => (k === 'NBQ_PROMPT_COORD_ON' ? true : v), localStorage: { getItem: () => null }, $: s => el[s], UI: { sheetBack: null }, sbaBlur() {} });
+  T('S8 找到 0240 的 closeSheet 和遮罩接线、0496 的包装', i >= 0 && j > i && w >= 0);
+  for (const [f, src] of [[SRC[0][0], SRC[0][1]], ['0240 片段', S0240.slice(i, j)], ['0496 包装', S0496.slice(w, S0496.indexOf('\n', w))]]) vm.runInContext(src, x, { filename: f });
+  vm.runInContext("nbqPromptTake({id:'push_auto',level:2})", x); el['#sbg'].onclick();
+  T('S8 开 [C2]：点遮罩收起推送询问也让出名额（遮罩点击走包装后的 closeSheet）', vm.runInContext('NBQ_PROMPT.held===null', x)); }
 // S9 定位弹层开着、推送到期：推送放弃，定位关了也不补位
 { T('S9 关 [C1]：定位一直开着 → 推送放弃，之后不补（N3）', JSON.stringify(boot({ combo: 'C1', login: true, intro: false, geoClose: 8000 }).shown) === '["geo_auto"]');
   both('S9 开：同上', k => JSON.stringify(boot({ combo: k, login: true, intro: false, geoClose: 8000 }).shown) === '["geo_auto"]'); }
