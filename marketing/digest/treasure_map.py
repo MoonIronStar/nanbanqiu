@@ -130,6 +130,6 @@ def bar():
 
 html = svg
 def EXPECT():
-    vs, n = data(); return [f'{n}场球局', f'{len(vs)}个球场']
+    vs, n = data(); return ['本周墨尔本附近', f'{n}场球局', f'{len(vs)}个球场']
 def HEADLINE():
     vs, n = data(); return (str(n), '#hn')
