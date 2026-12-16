@@ -10,6 +10,7 @@ try {
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
   const again = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20261217_watch_posts.sql')); T('迁移可以重复运行', !again.length, again.slice(0, 3));
+  const meet2 = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20261221_watch_meet_create.sql')); T('发起约看迁移可以重复运行（旧迁移重跑后要再跑它）', !meet2.length, meet2.slice(0, 3));
   admin = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 2 });
   await admin.query(`create role nbq_api login in role nbq_user, nbq_service`);
   const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
