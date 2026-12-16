@@ -194,3 +194,8 @@
 .ao-text{display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:17px;resize:none}
 .ao-pub{margin-top:16px}
 .ao-quiet{display:block;width:100%;min-height:44px;margin-top:8px;background:none;color:var(--mut);font-size:15px}
+/* 删除 / 举报 / 屏蔽（§9 #19） */
+.ao-more-b{flex:none;font-size:20px;background:none}
+.ao-res li button+button{margin-left:16px}
+.ao-opt{display:block;width:100%;min-height:48px;border-bottom:1px solid var(--line);background:none;color:var(--ink);font-size:15px;text-align:left}
+.ao-opt:last-child{border-bottom:0;text-align:center;color:var(--mut)}

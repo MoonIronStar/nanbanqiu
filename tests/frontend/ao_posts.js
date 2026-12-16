@@ -60,6 +60,7 @@ const PROFILES = { u1: { id: 'u1', nickname: '小林', avatar_kind: 'animal', av
     let d = await p.innerText('#aoView');
     T(f + ' 详情：标题、回复数、指名回复', /带什么/.test(d) && /2 条回复/.test(d) && /回复 小林：好的/.test(d), d);
     T(f + ' 自己的回复没有「回复」按钮', (await p.$$('#aoView .ao-res [data-ao="reto"]')).length === 1);
+    T(f + ' 别人的回复可举报、自己的可删除', /举报/.test(await p.innerText('#aoView .ao-res li:first-child')) && /删除/.test(await p.innerText('#aoView .ao-res li:last-child')));
     await p.click('#aoView .ao-res [data-ao="reto"]'); await p.settle(200);
     T(f + ' 点「回复」才指名，× 取消', /回复 小林/.test(await p.innerText('#aoView .ao-say')));
     T(f + ' 空内容不能发', await p.$eval('#aoView .ao-say form button', e => e.disabled));
@@ -90,6 +91,18 @@ const PROFILES = { u1: { id: 'u1', nickname: '小林', avatar_kind: 'animal', av
     await p.evaluate(() => { window.__res = { ok: true, data: { id: 'n1' } } }); await p.click('[data-aop="pub"]'); await p.settle(500);
     const pub = await p.evaluate(() => window.__sent[1]);
     T(f + ' 发布带场次，成功后弹层关掉', pub[0] === '/api/watch/posts' && pub[1].session === '2027-01-18:d' && pub[1].text === '有人一起吗' && !(await p.evaluate(() => !!document.querySelector('#sheet.show #aoText, #mbg.show #aoText'))), pub);
+    await p.context().close();
+
+    p = await open(ok(POSTS));
+    await p.route('**/api/watch/posts/p1', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ post: { ...POSTS[0], meet: undefined, mine: true }, replies: [], profiles: PROFILES }) }));
+    await p.evaluate(() => { ME = { id: 'u1' }; AOM.uid = 'u1'; window.__sent = []; aoApi = async (m, path) => { if (m === 'DELETE') window.__sent.push(path); return { ok: true, data: {} } } });
+    await p.click('#aoFeed [data-id="p1"]').catch(() => null); await p.evaluate(() => { location.hash = '#/ao/t/p1' }); await p.settle(500);
+    await p.click('#aoView [data-ao="pmenu"]'); await p.settle(300);
+    T(f + ' 自己的帖：菜单只有删除', (await p.$$('[data-aom="sure"]')).length === 1 && !(await p.$('[data-aom="why"]')));
+    await p.click('[data-aom="sure"]'); await p.settle(200);
+    T(f + ' 删除要确认，还没发请求', (await p.evaluate(() => window.__sent.length)) === 0);
+    await p.click('[data-aom="del"]'); await p.settle(600);
+    T(f + ' 确认后删除并退出详情', (await p.evaluate(() => window.__sent[0])) === '/api/sideline/posts/p1' && !(await p.isVisible('#aoView')), await p.evaluate(() => window.__sent));
     await p.context().close();
 
     p = await open(ok([]));
