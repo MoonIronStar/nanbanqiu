@@ -1,0 +1,1 @@
+{"id":"digest-week-migration","title":"两库执行 20261216_digest_week.sql（每周球局海报；先正式库再合并 PR #1486）","blocks":"PR #1486（Issue #1485 PR①）","verify":{"kind":"migration","file":"20261216_digest_week.sql"}}
