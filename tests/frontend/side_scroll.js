@@ -24,12 +24,20 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
 
   // ---- 键盘弹出：外壳缩到可视区，底栏收走；收起后恢复 ----
   const fake = (h, top) => E(([h, top]) => { const vv = visualViewport; Object.defineProperty(vv, 'height', { value: h, configurable: true }); Object.defineProperty(vv, 'offsetTop', { value: top, configurable: true }); vv.dispatchEvent(new Event('resize')) }, [h, top]);
-  const geo = () => E(() => { const d = document.querySelector('.device'), r = d.getBoundingClientRect(); return { kb: d.classList.contains('kb'), top: r.top, h: r.height, tab: document.querySelector('#tabbar').getBoundingClientRect().top, box: document.querySelector('#sbHost').shadowRoot.querySelector('.box').getBoundingClientRect().bottom } });
+  const geo = () => E(() => { const d = document.querySelector('.device'), r = d.getBoundingClientRect(); return { kb: d.classList.contains('kb'), top: r.top, h: r.height, tab: document.querySelector('#tabbar').getBoundingClientRect().top, box: document.querySelector('#sbHost').shadowRoot.querySelector('.box').getBoundingClientRect().bottom, host: Math.round(document.querySelector('#sbHost').getBoundingClientRect().bottom), rin: (e => e ? Math.round(e.getBoundingClientRect().bottom) : null)(document.querySelector('#sbHost').shadowRoot.querySelector('[data-rin]')) } });
+  // ADR 0030 两臂：aria 臂（NBQ_KBARM=aria → 默认 aria4）外壳不跟可视区动，键盘只在真在打字时算数；场边整块（#sbHost）停在键盘上沿
+  const ARIA = await E(() => window.NBQ_KBMODE === 'aria');
   await fake(520, 0); await W(400); let g = await geo();
+  if (ARIA) {
+    T('[aria] 没在打字时可视区变矮：外壳不动、不当成键盘', !g.kb && g.top === 0 && g.h === 844 && g.host === 844, g);
+    await fake(520, 90); await W(300); g = await geo();
+    T('[aria] 可视区被顶上去 90px：外壳仍不动', !g.kb && g.top === 0 && g.h === 844, g);
+  } else {
   T('键盘弹出：外壳高度 = 可视区', g.kb && g.h === 520, g);
   T('键盘弹出：底栏收到可视区外，输入框贴着键盘上沿', g.tab >= 520 && g.box <= 520 && g.box > 440, g);
   await fake(520, 90); await W(300); g = await geo();
   T('iOS 把页面顶上去 90px：外壳跟着平移，仍然等于可视区', g.top === 90 && g.h === 520, g);
+  }
   await fake(844, 0); await W(400); g = await geo();
   T('键盘收起：外壳回到整屏、底栏回来', !g.kb && g.top === 0 && g.h === 844 && g.tab < 844, g);
 
@@ -78,9 +86,10 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   // ---- 键盘 + 回复框：正在输入时，高度少一截（≥120）就算键盘；没输入时要少 ≥200 才算（地址栏收放不误判）----
   await open(); await E(() => document.querySelector('#sbHost').shadowRoot.querySelector('[data-rin]').focus()); await W(200);
   await fake(560, 0); await W(400); g = await geo();
-  T('回复框获得焦点 + 键盘：外壳缩到可视区，回复框在键盘上方', g.kb && g.h === 560 && g.box <= 560 && g.box > 400, g);
+  if (ARIA) T('[aria] 回复框获得焦点 + 键盘：外壳不动，场边整块停在键盘上沿，回复框在键盘上方', g.kb && g.h === 844 && g.host === 560 && g.rin <= 560 && g.rin > 400, g);
+  else T('回复框获得焦点 + 键盘：外壳缩到可视区，回复框在键盘上方', g.kb && g.h === 560 && g.box <= 560 && g.box > 400, g);
   await E(() => document.activeElement.blur && document.querySelector('#sbHost').shadowRoot.activeElement && document.querySelector('#sbHost').shadowRoot.activeElement.blur()); await fake(844, 0); await W(500); g = await geo();
-  T('收起键盘：外壳回到整屏', !g.kb && g.h === 844, g);
+  T('收起键盘：外壳回到整屏', !g.kb && g.h === 844 && (!ARIA || g.host === 844), g);
   await fake(760, 0); await W(300); g = await geo(); T('只是地址栏收放（少 84px、没在输入）：不当成键盘', !g.kb, g);
   await fake(844, 0); await E(() => SBV.api.setHome && 0); await E(() => document.querySelector('#sbHost').shadowRoot.querySelector('.shx').click()); await W(600);
 

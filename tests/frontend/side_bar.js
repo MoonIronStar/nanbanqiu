@@ -69,16 +69,23 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
     T('选「不选」：标签回到「球场」', f.lab === '球场' && f.on, f);
     await pg.setViewportSize({ width: 390, height: 844 }); await W(500) }
   // 沙盒没有真键盘：把视口缩到 470 高 = 键盘升起（.device.kb），再放回 844 = 键盘收起。
+  // ADR 0030 两臂：aria 臂里 iOS 的布局视口不随键盘变（外壳不缩），缩视口模拟不成立；改用可视区替身（真焦点 + visualViewport 变矮），只守「弹层一路不高于最终位置」
+  const ARIA = await E(() => window.NBQ_KBMODE === 'aria');
+  const vvH = h => E(h => { const vv = visualViewport; Object.defineProperty(vv, 'height', { value: h, configurable: true }); vv.dispatchEvent(new Event('resize')) }, h);
   for (const [name, btn, sel] of [['话题', '.compose [data-ctp]', '.csh'], ['发布设置', '.compose [data-cset]', '.csh'], ['球场（搜索更多）', '.compose [data-cpl2]', '.pick']]) {
-    await pg.setViewportSize({ width: 390, height: 470 }); await W(500);
+    if (!ARIA) { await pg.setViewportSize({ width: 390, height: 470 }); await W(500) }
     await q(`r=>{const t=r.querySelector('.compose [data-ctext]');t.focus()}`); await W(100);
+    if (ARIA) { await vvH(470); await W(400); T(`[aria] 键盘开着（可视区 470）：算键盘、外壳不缩`, await E(() => { const d = document.querySelector('.device'); return d.classList.contains('kb') && d.getBoundingClientRect().height === innerHeight })) }
     await pg.evaluate(`window.__s=[];const r=document.querySelector('#sbHost').shadowRoot;window.__t=setInterval(()=>{const e=r.querySelector('${sel}'),p=r.querySelector('${sel === '.csh' ? '.csh-p' : '.pick'}');window.__s.push({on:e.classList.contains('on'),top:Math.round(p.getBoundingClientRect().top),kb:document.querySelector('.device').classList.contains('kb')})},20)`);
     await q(`r=>{r.querySelector('${btn}').click()}`); await W(150);
     const early = await E(() => window.__s.slice(-1)[0]);
-    await pg.setViewportSize({ width: 390, height: 844 }); await W(900);
+    if (ARIA) await vvH(844); else await pg.setViewportSize({ width: 390, height: 844 }); await W(900);
     const smp = await E(() => { clearInterval(window.__t); return window.__s }), on = smp.filter(x => x.on), fin = smp.slice(-1)[0];
+    if (ARIA) T(`[aria] 键盘开着点「${name}」：弹层滑入、位置一路不高于最终位置（不冲顶）`, on.length > 0 && fin.on && !fin.kb && on.every(x => x.top >= fin.top - 2), { early, fin, bad: on.filter(x => x.top < fin.top - 2).slice(0, 3) });
+    else {
     T(`键盘开着点「${name}」：键盘收完之前弹层不滑入`, early && !early.on, early);
     T(`键盘开着点「${name}」：弹层只在键盘收起后才出现、位置一路不高于最终位置（不冲顶）`, on.length > 0 && on.every(x => !x.kb) && on.every(x => x.top >= fin.top - 2), { fin, bad: on.filter(x => x.kb || x.top < fin.top - 2).slice(0, 3) });
+    }
     await q(`r=>{const b=r.querySelector('${sel === '.csh' ? '.csh-b' : '[data-pkx]'}');b&&b.click()}`); await W(700) }
   T('首页输入框全程没拿到焦点、没出话题条（不会弹键盘）', !s1.focusIn && !s1.qing && s1.qtpH === 0, s1);
   T('不带话题的提示：写页没有话题，用通用提示语', s1.topic === '加个话题' && !!hintBefore, { hintBefore, s1 });
