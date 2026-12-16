@@ -10,9 +10,9 @@
      聚焦时只加 .kb .kbn 两个类（CSS 一次性切换，弹层贴顶，见 0160-Sheet.css），失焦 50ms 后摘掉，键盘收起稳定 600ms 后对账一次。
      网址带 ?dbg&kbmode=native（或在预览站）写入 localStorage（主屏图标 / 微信里改不了网址），不带 ?dbg 的 ?kbmode=native 只管这一次，?kbmode=<当前默认> 或 ?kbmode=default 清除（默认是 aria 时 ?dbg&kbmode=js 也会记住，ADR 0030 决定 3）；记住的模式 7 天后自动回到 js（nbq_kbmode_at 记写入时刻，旧记录先补时刻；12-03 实验模式残留在正式站致聊天弹层不见，R002）；浮层 ?dbg 显示当前模式。
      平台假设与失效降级见 PR / Issue #951：假设错了 = 切回 js，旧代码保留到 P4 观察期过。 */
-  /* 默认模式开关（ADR 0030 决定 2，#951 K6）：开 = 默认 aria（四层），关 = 默认 js。预览站 / 测试站默认开，正式站默认关（S4 由所有者真机确认后改开）；只对 iOS 生效（KBIOS）；
+  /* 默认模式开关（ADR 0030 决定 2，#951 K6）：开 = 默认 aria（四层），关 = 默认 js。12-16 起各环境都默认开（S4，所有者真机确认：「真机测试通过。可以立即推合并上线了」）；只对 iOS 生效（KBIOS），安卓 / 电脑仍 js；
      后台 off_kbaria 远程熄灭（下次打开回 js，不发版）；本机 nbq_ff_kbaria=1 / 0 强制开 / 关。网址 ?kbmode= 与记住的实验模式优先于它。 */
-  const NBQ_KBARIA_ON=nbqFF('NBQ_KBARIA_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_kbaria');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&(NBQ_ENV==='staging'||NBQ_ENV==='preview')})());
+  const NBQ_KBARIA_ON=nbqFF('NBQ_KBARIA_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_kbaria');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
   const KBIOS=(()=>{try{return CSS.supports('-webkit-touch-callout','none')}catch(_){return false}})();   // iOS / iPadOS 的 WebKit（Safari、主屏 App、微信、iOS 版 Chrome）才认这个属性：特性检测，不看 UA（ADR 0026 决定 2）
   const DEF=NBQ_KBARIA_ON&&KBIOS?'aria':'js';   // 非 iOS（安卓、电脑）默认仍是 js：安卓没有真机验过（ADR 0030 风险 R6，12-15 所有者借不到安卓机），网址 ?kbmode=aria 仍可手动试
   let KBM=DEF;const km=m=>m==='native'||m==='lift'||m==='aria'?m:'js';const kv=m=>/^aria[1-4]$/.test(m||'')?m:km(m);   // kv：aria1–4 是登记模式 aria 的累加档（ADR 0026 决定 4/7，不另占名额），其余值交给可枚举的 km

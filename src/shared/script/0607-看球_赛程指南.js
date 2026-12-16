@@ -7,6 +7,7 @@ const AO_GUIDE=[['怎么去','比赛在'+AO_CITY.zh+'公园（Melbourne Park）�
   ['带什么','防晒霜、帽子、空水瓶、充电宝。入口有安检，能带什么、包多大都有限制，出发前看一眼官网的入场须知。']];
 aoParts.push(doc=>{const days=aoDays(doc.event).filter(d=>(doc.sessions||[]).some(s=>s&&aoSessionParts(s.key).day===d));
   return `<section class="ao-sec" id="aoSched" hidden><h2 class="ao-h">全部场次</h2>${days.length?days.map(d=>`<div class="ao-sd"><button class="ao-sdh" data-ao="sday" data-d="${d}">${aoDayText(d)}<span>看这天</span></button>${(doc.sessions||[]).filter(s=>s&&aoSessionParts(s.key).day===d).sort((a,b)=>String(a.key).localeCompare(String(b.key))).map(s=>aoSessionBlock(doc,s)).join('')}</div>`).join(''):'<p class="ao-none">赛程还没公布</p>'}</section>`});
+aoParts.push(()=>typeof aoFeedSec==='function'?aoFeedSec():'');   // 帖子（#16，0610）排在日历后、指南前（原型次序）
 aoParts.push(()=>`<section class="ao-sec" id="aoGuide"><h2 class="ao-h">现场指南</h2>${AO_GUIDE.map(g=>`<details class="ao-gd"><summary>${g[0]}</summary><p>${esc(g[1])}</p></details>`).join('')}</section>
   <footer class="ao-foot"><p>本页由南伴球整理，非赛事官方；对阵和时间以官方公布为准。</p><p>第一次见面的搭子请约在公共场所，把行程告诉朋友。</p><p>出发前再看一次官方赛程，时间可能调整。<a href="https://ausopen.com" target="_blank" rel="noopener">ausopen.com</a></p></footer>`);
 /* 地址 ↔ 全部场次 */

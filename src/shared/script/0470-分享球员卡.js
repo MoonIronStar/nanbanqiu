@@ -5,14 +5,14 @@
 // 地图瓦片偶发加载失败（限流 / 网络抖动）会留下灰块：失败的瓦片自动重试 3 次（间隔递增）；失败次数记在 window.TILE_ERR 方便排查
 function tileRetry(l){l.on('tileerror',e=>{const t=e.tile;window.TILE_ERR=(window.TILE_ERR||0)+1;t._rt=(t._rt||0)+1;if(t._rt<=3){const u=(t._u0=t._u0||t.src);setTimeout(()=>{t.src=u+(u.includes('?')?'&':'?')+'_r='+t._rt},700*t._rt)}})}
 function scText(uid,to){const u=U(uid),s=stats(uid),home=(u.home_club_ids||[])[0]||s.topClub,club=home?VEN[home].short:'';
-  return to==='xhs'?{title:`${CITY.zh}找球友｜UTR ${f1(u.ntrp)} 🎾`,body:`${club?club+' · ':''}在南伴球打了 ${s.played} 场，欢迎扫图上的二维码约我打球～\n#${CITY.tag} #${CITY.zh}约球 #网球搭子 #南伴球`}
+  return to==='xhs'?{title:`${CITY.zh}找球友｜UTR ${f1(u.ntrp)} 🎾`,body:`${club?club+' · ':''}在南伴球打了 ${s.played} 场，期待在球场遇见一起打球的你～\n#${CITY.tag} #${CITY.zh}约球 #网球搭子 #南伴球`}
     :{body:`在南伴球打了 ${s.played} 场球 🎾 UTR ${f1(u.ntrp)}${club?' · '+club:''}，扫码约我打球`}}
 const scCopyText=(uid,to)=>{const t=scText(uid,to);return to==='xhs'?t.title+'\n'+t.body:t.body};
 // 预览外壳：M(宽) 是放分享图的位置（组件负责骨架 → 图）。这里不画球员卡本身——预览就是生成好的那张图（所见即所得）
 function scPrevHTML(uid,to,M){const u=U(uid),t=scText(uid,to);
-  if(to==='xhs')return `<div class="sc-xhs">${M(208)}<div class="sc-xt">${esc(t.title)}</div><div class="sc-xu">${av(u,'sm')}<span>${esc(u.name.split(' ')[0])}</span><i>♡ 0</i></div></div>`;
+  if(to==='xhs')return `<div class="sc-xhs">${M(164)}<div class="sc-xt">${esc(t.title)}</div><div class="sc-xu">${av(u,'sm')}<span>${esc(u.name.split(' ')[0])}</span><i>♡ 0</i></div></div>`;
   return `<div class="sc-mo">${av(u)}<div class="sc-mb"><b>${esc(u.name.split(' ')[0])}</b><p>${esc(t.body)}</p>${M(172)}<small>刚刚</small></div></div>`}
-function saveCard(uid){return NbqShare.open({key:'card',title:'分享球员卡',ratio:640/520,
+function saveCard(uid){return NbqShare.open({key:'card',title:'分享球员卡',ratio:k=>k==='xhs'?360/480:640/520,
   channels:[{k:'moments',label:'微信',cta:'分享到微信',app:'微信'},{k:'xhs',label:'小红书',cta:'发到小红书',app:'小红书'}],
   make:k=>scBlob(uid,k),preview:(k,M)=>scPrevHTML(uid,k,M),text:k=>scCopyText(uid,k),file:()=>`nanbanqiu-${fmtNo(U(uid).no)}.png`,
   subs:[{k:'link',label:'复制链接',icon:'i-link',run:()=>copy(profileUrl(U(uid),'link'),'链接已复制')}]})}
@@ -73,7 +73,7 @@ function nbqSvgsToPng(doc,letter){return Promise.all([...doc.querySelectorAll('s
   return nbqSvgPng(doc,s,0).then(r=>r||nbqSvgPng(doc,s,1)).then(r=>{
     if(r){const im=doc.createElement('img');im.className=s.getAttribute('class')||'';im.style.cssText=(s.getAttribute('style')||'')+`;display:block;width:${r.w}px;height:${r.h}px`;im.src=r.u;s.replaceWith(im);return new Promise(ok=>{im.onload=im.onerror=()=>ok();setTimeout(ok,1500)})}
     if(letter)letter(s);s.remove()})}))}
-function nbqShotPlan(scale){const k=scale||2;return [[k,0],[1,0],[Math.min(k,2),1]]}
+function nbqShotPlan(scale){const k=scale||2;return [[k,0],[Math.max(1,k-1),0],[Math.min(k,2),1]]}
 function nbqShotClean(doc){doc.querySelectorAll('[data-qr]').forEach(q=>{const t=q.getAttribute('data-qr');if(!t)return;const im=doc.createElement('img');im.style.cssText='display:block;width:100%;height:100%';
     const done=new Promise(ok=>{im.onload=im.onerror=()=>ok();setTimeout(ok,1500)});   // 图片等不到就不等了：最多多等 1.5 秒，不让保存流程挂住
     try{im.src=qrDataUrl(t,getComputedStyle(q).color||'#1B2620')}catch(e){}q.innerHTML='';q.appendChild(im);(doc.__qrWait=doc.__qrWait||[]).push(done)});
@@ -81,8 +81,12 @@ function nbqShotClean(doc){doc.querySelectorAll('[data-qr]').forEach(q=>{const t
   (doc.__qrWait=doc.__qrWait||[]).push(nbqSvgsToPng(doc,e=>{const av=e.closest('.pc-av');if(av&&!av.querySelector('.pc-ini')){const d=doc.createElement('div');d.className='pc-ini';d.textContent=av.getAttribute('data-ini')||'?';   // 头像画不出来：底色圆 + 首字母（和 scBlob 同口径，球员卡带 data-ini / data-bg）
       d.style.cssText=`width:100%;height:100%;border-radius:50%;background:${av.getAttribute('data-bg')||'#EFE9DA'};display:flex;align-items:center;justify-content:center;font:800 44px system-ui;color:#1D5B43`;av.appendChild(d)}}));
   return Promise.all(doc.__qrWait)}
-function nbqShot(el,scale){window.SC_ERR='';if(!el||!window.html2canvas){SC_ERR='截图库没加载';return Promise.resolve(null)}
-  const plan=nbqShotPlan(scale),go=n=>{const [k,clean]=plan[n];
-    return Promise.resolve().then(()=>html2canvas(el,{backgroundColor:null,scale:k,onclone:clean?nbqShotClean:undefined})).then(cv=>new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('画布转图片失败')),'image/png')))
+function nbqShot(el,scale,minWidth=0){window.SC_ERR='';if(!el||!window.html2canvas){SC_ERR='截图库没加载';return Promise.resolve(null)}
+  const width=el.getBoundingClientRect().width||360,minScale=minWidth>0?Math.max(1,Math.ceil(minWidth/width)):1,plan=nbqShotPlan(scale);
+  if(minWidth>0)plan[2][0]=Math.max(plan[2][0],minScale);
+  const go=n=>{const [k,clean]=plan[n];
+    return Promise.resolve().then(()=>html2canvas(el,{backgroundColor:null,scale:k,onclone:clean?nbqShotClean:undefined})).then(cv=>{if(minWidth>0&&cv.width<minWidth)throw new Error(`图片低于 ${minWidth}px`);if(minWidth>0)SC_ERR='';
+      return new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('画布转图片失败')),'image/png'))})
       .catch(e=>{SC_ERR=String(e&&e.message||e).slice(0,40);if(n<plan.length-1)return go(n+1);throw e})};
   return go(0).catch(()=>null)}
+function nbqShotAtLeast1080(el){const w=el&&el.getBoundingClientRect().width||360;return nbqShot(el,Math.max(1,Math.ceil(1080/w)),1080)}
