@@ -31,7 +31,7 @@ function nbqIntroShowing(){
   NBQ_INTRO.state='show';return true}
 const nbqIntroRM=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(_){return false}};
 function nbqIntroDone(by){
-  if(NBQ_INTRO.state!=='show')return;NBQ_INTRO.state='done';clearTimeout(NBQ_INTRO.t);
+  if(NBQ_INTRO.state!=='show')return;NBQ_INTRO.state='done';clearTimeout(NBQ_INTRO.t);if(typeof nbqPromptRelease==='function')nbqPromptRelease('intro_bar');
   const el=document.getElementById('nbqIntro');if(!el)return;
   if((by==='x'||by==='auto')&&!nbqIntroRM()){const auto=by==='auto';el.classList.add('out');   // 像关灯 / 谢幕：整条渐隐，再向上折叠；球不动
     setTimeout(()=>el.classList.add('shut'),auto?260:120);setTimeout(()=>el.remove(),auto?1450:1250)}   // 文字先退、整条稍后渐隐、折叠更晚更慢（三层错开），1s 走完再移除
@@ -79,10 +79,13 @@ function nbqIntroPlay(el){
   A(q('#niEb'),[{opacity:0},{opacity:1}],{duration:1100,delay:Ls+3700,...F});
   A(q('#niH'),[{transform:'translateY(110%)',filter:'blur(5px)',opacity:0},{transform:'none',filter:'blur(0)',opacity:1}],{duration:1300,delay:Ls+4000,easing:'cubic-bezier(.16,1,.3,1)',...F});
   arm((Ls+4000+1300+2800)*K)}
+// 提示协调器（T6 第一片，#1430；0495 开关 NBQ_PROMPT_COORD_ON）：真正开始放（页面可见、记当天额度）之前同步占位，3 级。
+//   别的提示正占着 → 这次打开不放、不记额度（下次打开再按 nbqIntroDecide 判断），不补位；放完 / 被关掉时 nbqIntroDone 让出名额。开关关 = Take 一律放行，和以前一样
+function nbqIntroTake(){return typeof nbqPromptTake!=='function'||nbqPromptTake({id:'intro_bar',level:3}).ok}
 function nbqIntroStart(el){
   if(el._ni)return;el._ni=1;
   el.addEventListener('pointerenter',()=>{NBQ_INTRO.hover=true});el.addEventListener('pointerleave',()=>{NBQ_INTRO.hover=false});
-  const go=()=>{if(NBQ_INTRO.state!=='show'||!el.isConnected)return;if(!NBQ_INTRO.force)nbqIntroMark();nbqIntroPlay(el)};   // 页面可见时才开始并记当天额度
+  const go=()=>{if(NBQ_INTRO.state!=='show'||!el.isConnected)return;if(!nbqIntroTake()){NBQ_INTRO.state='done';el.remove();return}if(!NBQ_INTRO.force)nbqIntroMark();nbqIntroPlay(el)};   // 页面可见时才开始并记当天额度
   if(document.hidden){const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);go()}};document.addEventListener('visibilitychange',f)}else go()}
 function nbqIntroHTML(){
   return `<section class="nbq-intro" id="nbqIntro" aria-label="南伴球"><div class="ni-wrap"><div class="ni-box">
