@@ -82,7 +82,7 @@ const PROFILES = { u1: { id: 'u1', nickname: '小林', avatar_kind: 'animal', av
     await p.context().close();
 
     p = await open(ok(POSTS));
-    await p.evaluate(() => { ME = { id: 'u1' }; AOM.uid = 'u1'; AOM.attend = ['2027-01-18:d']; window.__sent = []; aoApi = async (m, path, b) => { if (m === 'POST') { window.__sent.push([path, b]); return window.__res } return { ok: true, data: { mine: { follows: [], attends: [] } } } }; location.hash = '#/ao/s/2027-01-18:d' });
+    await p.evaluate(() => { ME = { id: 'u1' }; AOM.uid = 'u1'; AOM.attend = ['2027-01-18:d']; window.__sent = []; aoApi = async (m, path, b) => { if (m === 'POST') { window.__sent.push([path, b]); return window.__res } return { ok: true, data: { me: { follows: [], attends: ['2027-01-18:d'] } } } }; location.hash = '#/ao/s/2027-01-18:d' });
     await p.settle(500);
     await p.click('#aoView [data-ao="compose"]'); await p.settle(300);
     T(f + ' 发帖弹层：空内容不能发', await p.$eval('[data-aop="pub"]', e => e.disabled));
