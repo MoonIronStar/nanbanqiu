@@ -64,19 +64,26 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   T('关掉发布页：底栏回来', await E(() => !document.querySelector('#scr-side').classList.contains('top')));
   // 键盘还在时点取消：先等键盘收完再下滑（不在缩小的小块里滑，免得回弹 / 重影）
   await E(new Function(`${SR}.querySelector('[data-cam]').click()`)); await W(900);
-  await E(() => document.querySelector('.device').classList.add('kb'));
+  // ADR 0030 两臂：aria 臂（默认 aria4）外壳不跟键盘缩，.kb 由 0285 按「真在打字 + 可视区变矮」管、失焦约 50ms 就摘；用真焦点 + 可视区替身，不手加 .kb
+  const ARIA = await E(() => window.NBQ_KBMODE === 'aria');
+  const kbUp = () => ARIA ? E(() => { const vv = visualViewport; Object.defineProperty(vv, 'height', { value: 520, configurable: true }); vv.dispatchEvent(new Event('resize')) }).then(() => W(300)) : E(() => document.querySelector('.device').classList.add('kb'));
+  const kbOff = () => ARIA ? E(() => { const vv = visualViewport; Object.defineProperty(vv, 'height', { value: innerHeight, configurable: true }); vv.dispatchEvent(new Event('resize')) }) : E(() => document.querySelector('.device').classList.remove('kb'));
+  await kbUp();
+  if (ARIA) T('[aria] 写页聚焦 + 可视区变矮：算键盘（.kb），外壳不缩', await E(() => { const d = document.querySelector('.device'); return d.classList.contains('kb') && d.getBoundingClientRect().height === innerHeight }));
   await E(new Function(`${SR}.querySelector('[data-cx]').click()`)); await W(150);
   const kc = await E(new Function(`return {composing:!!${SR}.querySelector('.composing'),closing:!!${SR}.querySelector('.cmpclosing')}`));
-  T('键盘未收时点取消：卡片先不动、标记收起中', kc.composing && kc.closing, kc);
-  await E(() => document.querySelector('.device').classList.remove('kb')); await W(900);
+  if (ARIA) T('[aria] 键盘未收时点取消：失焦即摘 .kb，不等 600ms 兜底，已收起完', !kc.closing, kc);
+  else T('键盘未收时点取消：卡片先不动、标记收起中', kc.composing && kc.closing, kc);
+  await kbOff(); await W(900);
   T('键盘收完后取消生效：底栏回来', await E(() => !document.querySelector('#scr-side').classList.contains('top')));
   // 键盘还在时点左上「场边」回主页：同样先等键盘收完
   await E(new Function(`${SR}.querySelector('[data-cam]').click()`)); await W(900);
-  await E(() => document.querySelector('.device').classList.add('kb'));
+  await kbUp();
   await E(new Function(`${SR}.querySelector('.compose [data-gohome]').click()`)); await W(150);
   const kh = await E(new Function(`return {composing:!!${SR}.querySelector('.composing'),closing:!!${SR}.querySelector('.cmpclosing')}`));
-  T('键盘未收时点「场边」：卡片先不动、标记收起中', kh.composing && kh.closing, kh);
-  await E(() => document.querySelector('.device').classList.remove('kb')); await W(900);
+  if (ARIA) T('[aria] 键盘未收时点「场边」：失焦即摘 .kb，已收起完', !kh.closing, kh);
+  else T('键盘未收时点「场边」：卡片先不动、标记收起中', kh.composing && kh.closing, kh);
+  await kbOff(); await W(900);
   T('键盘收完后回主页生效：底栏回来', await E(() => !document.querySelector('#scr-side').classList.contains('top')));
   await E(new Function(`${SR}.querySelectorAll('[data-s="home"] .ln')[1].click()`)); await W(900);
   T('打开一条：盖住底栏', await E(() => document.querySelector('#scr-side').classList.contains('top')));

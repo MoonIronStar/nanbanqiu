@@ -9,9 +9,10 @@ function aoDayPick(doc){const days=aoDays(doc.event),t=aoClock(Date.now()).day;i
   return days.includes(AO_DAY)?AO_DAY:days.includes(t)?t:t<days[0]?days[0]:days[days.length-1]}
 const aoWho=(doc,k)=>(aoPlayer(doc,k)||{}).name||k||'待定';
 function aoMatchRow(doc,m){return `<li>${m.court?esc(m.court):'球场待定'}${m.order?' · 第 '+esc(m.order)+' 场':''}${m.notBefore?' · '+esc(m.notBefore)+' 后':''}<br>${m.round?esc(m.round)+' · ':''}${esc(aoWho(doc,m.a))} 对 ${esc(aoWho(doc,m.b))}${m.status==='moved'?`<b class="ao-moved">时间改了${m.was?'（原 '+esc(m.was)+'）':''}</b>`:m.status==='over'?'<span>已结束</span>':''}</li>`}
-function aoSessionBlock(doc,s){const night=aoSessionParts(s.key).night,ms=(doc.matches||[]).filter(m=>m.session===s.key)
+function aoSessionBlock(doc,s,full){const night=aoSessionParts(s.key).night,ms=(doc.matches||[]).filter(m=>m.session===s.key)
   .sort((a,b)=>String(a.court||'').localeCompare(String(b.court||''))||(a.order||0)-(b.order||0)),tm=night?s.nightTime:s.dayTime;
-  return `<div class="ao-sess" data-s="${esc(s.key)}"><h4>${night?'夜场':'日场'}${tm?' · '+esc(tm)+' 开始':''}${s.stage?`<span>${esc(s.stage)}</span>`:''}</h4>
+  const hd=`${night?'夜场':'日场'}${tm?' · '+esc(tm)+' 开始':''}${s.stage?`<span>${esc(s.stage)}</span>`:''}`;
+  return `<div class="ao-sess" data-s="${esc(s.key)}">${aoGoHTML(s.key)}<h4>${full?hd:`<button class="ao-sh" data-ao="sess" data-s="${esc(s.key)}">${hd}</button>`}</h4>
   ${ms.length?`<ul>${ms.map(m=>aoMatchRow(doc,m)).join('')}</ul>`:'<p class="ao-none">对阵还没公布</p>'}</div>`}
 function aoDayHTML(doc,d){const ss=(doc.sessions||[]).filter(s=>s&&aoSessionParts(s.key).day===d).sort((a,b)=>String(a.key).localeCompare(String(b.key)));
   const ex=ss.flatMap(s=>(s.extra||[]).filter(x=>x&&x.title));

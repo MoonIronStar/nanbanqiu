@@ -65,4 +65,17 @@ T('② 没有新的「定时器里自动弹」登记过的提示（要加先登�
 const down = Object.entries(BASE).filter(([f, n]) => (cnt[f] || 0) < n).map(([f, n]) => `${f}: ${cnt[f] || 0} < ${n}`);
 T('② 基线不虚高：BASE 每一项现在都还在（少了就把数字降下来，棘轮只往下走）', down.length === 0, down);
 T('② BASE 里的文件都还在', Object.keys(BASE).every(f => fs.existsSync(path.join(DIR, f))), Object.keys(BASE).filter(f => !fs.existsSync(path.join(DIR, f))));
+// ③ 接线点（T6 #1430，T5 复核留下的两条）：协调器以外调 nbqPromptTake 的地方只传单个候选对象（开关关时数组只回第一个 id），
+//   从 Take 到这一条语句结束不许 await / setTimeout / requestAnimationFrame / .then（占位和真正打开之间不能让出主线程）；登记表 coord:true 的提示源码里要有自己的 Take
+const COORD_SRC = 'src/shared/script/0495-提示协调器.js';
+function takeSites(src) { const st = strip(src), s = blank(st), out = []; let m; const re = /\bnbqPromptTake\s*\(/g;
+  while ((m = re.exec(s))) { const a = s.slice(m.index + m[0].length).trimStart(); let e = s.indexOf('\n', m.index); if (e < 0) e = s.length;
+    out.push({ arg: a[0], after: s.slice(m.index, e), id: (/^\{\s*id\s*:\s*'([a-z_]+)'/.exec(st.slice(m.index + m[0].length).trimStart()) || [])[1] || '' }) }
+  return out }
+T('③ 反例：传数组、同一行里 await / setTimeout → 抓得到', (() => { const x = takeSites("const r=nbqPromptTake([a,b]);if(r.ok)await f();\nnbqPromptTake({id:'x',level:3});setTimeout(g,1)"); return x.length === 2 && x[0].arg === '[' && /await/.test(x[0].after) && /setTimeout/.test(x[1].after) && x[1].id === 'x' })());
+const sites = files.filter(f => f !== COORD_SRC).flatMap(f => takeSites(fs.readFileSync(path.join(DIR, f), 'utf8')).map(x => ({ f, ...x })));
+T('③ 接线点只传单个候选对象（不传数组）', sites.every(x => x.arg === '{'), sites.filter(x => x.arg !== '{').map(x => x.f));
+T('③ Take 和打开之间不让出主线程（同一行里没有 await / setTimeout / requestAnimationFrame / .then）', sites.every(x => !/\bawait\b|\bsetTimeout\s*\(|\brequestAnimationFrame\s*\(|\.then\s*\(/.test(x.after.slice(x.after.indexOf(')')))), sites.filter(x => /\bawait\b|setTimeout|requestAnimationFrame|\.then\(/.test(x.after)).map(x => x.f));
+const wired = new Set(sites.map(x => x.id));
+T('③ 登记表 coord:true ⇔ 源码里有它自己的 nbqPromptTake({id})', P.every(p => p.coord === wired.has(p.id)), P.filter(p => p.coord !== wired.has(p.id)).map(p => p.id));
 console.log(`prompt_registry: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

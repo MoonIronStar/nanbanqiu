@@ -9938,6 +9938,45 @@ grant execute on function digest_get(text, date), digest_set_result(text, date, 
 
 insert into schema_migrations(version) values ('20261216_digest_week') on conflict do nothing;
 
+-- 每周球局海报 PR 3（Issue #1485；可重复执行，内容与 schema.sql 同名段落一致）：后台「每日海报」页区分日 / 周。依赖 20261216_digest_week（digests.kind）。
+--   · admin_digest_list：每行多返回 kind（day / week）；排序 for_date 倒序、同日 day 在 week 前
+--   · 新函数 admin_digest_file_k(city, date, name, kind)：周一的日行和周行日期相同，必须按 kind 取；周版的操作日志 target 多一段 week:。老的 admin_digest_file 3 参函数原样保留（不删函数，下个发布再清）
+create or replace function admin_digest_list(p_days int default 30) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare a admin_users; p admin_perms;
+begin
+  select * into a from admin_users where id = nbq_admin_id();
+  if not found or a.disabled then perform nbq_err('admin_session_expired'); end if;
+  select * into p from admin_perms where action = 'digest.view';
+  if not found or not (a.role = any(p.roles)) then perform nbq_err('admin_forbidden', 'digest.view'); end if;
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'kind', d.kind, 'city', d.city, 'for_date', d.for_date, 'status', d.status, 'error', d.error, 'rendered_at', d.rendered_at, 'mailed_at', d.mailed_at,
+      'spots_total', coalesce((d.snapshot->>'spots_total')::int, 0),
+      'files', (select coalesce(jsonb_agg(regexp_replace(f, '^.*/', '') order by o), '[]') from jsonb_array_elements_text(d.files) with ordinality t(f, o) where f ~ '(^|/)posters/'),
+      'games', (select coalesce(jsonb_agg(jsonb_build_object('code', e->>'share_code', 'time', e->>'time', 'venue', e->>'venue', 'spots_then', (e->>'spots_left')::int,
+          'spots_now', case when gm.id is null or gm.status <> 'open' or gm.visibility <> 'public' or gm.admin_hidden_at is not null then 0 else greatest(gm.capacity - n.c - gm.filled, 0) end) order by o), '[]')
+        from jsonb_array_elements(d.snapshot->'games') with ordinality t(e, o)
+        left join games gm on gm.share_code = e->>'share_code'
+        left join lateral (select count(*)::int c from game_participants gp where gp.game_id = gm.id and gp.status = 'approved') n on true)
+    ) order by d.for_date desc, d.kind, d.city)
+    from digests d where d.for_date >= (now() at time zone 'Australia/Melbourne')::date - least(greatest(coalesce(p_days, 30), 1), 90)
+      and (a.cities is null or d.city = any(a.cities))), '[]'::jsonb);
+end $$;
+create or replace function admin_digest_file_k(p_city text, p_for date, p_name text, p_kind text default 'day') returns text language plpgsql security definer set search_path = public as $$
+declare adm uuid; cs text[]; k text;
+begin
+  if p_kind is null or p_kind not in ('day','week') then perform nbq_err('invalid', 'kind'); end if;
+  adm := nbq_admin_act('digest.view', 'digest:' || coalesce(p_city, '') || ':' || case when p_kind = 'week' then 'week:' else '' end || coalesce(p_for::text, '') || '/' || coalesce(left(p_name, 80), ''));
+  select cities into cs from admin_users where id = adm;
+  if cs is not null and not (p_city = any(cs)) then perform nbq_err('admin_forbidden', 'city'); end if;
+  select f into k from digests d, jsonb_array_elements_text(d.files) f
+   where d.city = p_city and d.kind = p_kind and d.for_date = p_for and f ~ '(^|/)posters/' and regexp_replace(f, '^.*/', '') = p_name limit 1;
+  if k is null then perform nbq_err('not_found'); end if;
+  return k;
+end $$;
+revoke execute on function admin_digest_list(int), admin_digest_file_k(text, date, text, text) from public, nbq_user, nbq_viewer, nbq_service;
+grant execute on function admin_digest_list(int), admin_digest_file_k(text, date, text, text) to nbq_admin;
+
+insert into schema_migrations(version) values ('20261217_digest_admin_kind') on conflict do nothing;
 -- ================= 一月看球 M2 关注 / 场次 / 投票 / 看球帖扩展（迁移 20261215_watch_social，#1006）=================
 -- 一月看球 M2（#1006，ADR 0028，2026-12-15）：关注、我要去、投票、看球帖扩展表。可重复运行，纯新增（不改旧行为）。
 --   · sb_posts 加 scene：null = 场边（所有旧行），'ao27' = 看球。本迁移不写入任何看球帖；场边读取加 scene is null 过滤在第二批 #13 随发帖接口一起上
@@ -10185,5 +10224,97 @@ grant all on watch_member to nbq_service; grant select on watch_member to nbq_ad
 grant select on watch_member to nbq_user;
 drop policy if exists own_read on watch_member; create policy own_read on watch_member for select to nbq_user using (user_id = nbq_uid());
 insert into schema_migrations(version) values ('20261216_watch_member') on conflict do nothing;
+
+-- 一月看球 #24（#1006，ADR 0028，第三批）：约看的加入 / 退出 / 移出 / 取消。可重复运行，纯新增（不改旧函数、不改表）。
+--   · 加入 = 一个事务：锁父行 watch_post（同 api_sb_reply / gp_guard）→ 查开关、可见、没取消、场次没结束、没被移出、与在组成员无屏蔽 → 锁内数人 → upsert 成员 → 补「我要去」
+--   · 已在组再点 = 成功（幂等，不占限频）；退出再加入 = 把 left_at 清空（可能已满）；被移出（removed）不能再加入
+--   · 发起人不能退出，只能取消（watch_cannot_join）；取消 = cancelled_at 置位，成员行保留（组变只读、通知成员在 #25）
+--   · 开关服务端拦：off_ao、off_ao_meet（加入 / 移出 / 取消；退出不拦，关了也要能走）
+--   · 招呼（hello）只校验不落地：第一条组消息要等 #25 的聊天扩展；通知发起人也在 #25
+-- 回退：纯新增，前台开关 off_ao_meet 熄灭即可；函数可 drop。
+create or replace function watch_meet_gate() returns void language plpgsql stable security definer set search_path = public as $$
+begin
+  perform watch_gate();
+  if exists (select 1 from app_switches where key = 'off_ao_meet' and is_on) then perform nbq_err('watch_off'); end if;
+end $$;
+
+-- 锁住约看帖的父行并读出要用的字段；不是约看帖 / 看不到 = not_found
+create or replace function watch_meet_lock(p_post uuid, p_uid uuid) returns watch_post language plpgsql security definer set search_path = public as $$
+declare w watch_post;
+begin
+  select * into w from watch_post where post_id = p_post and meet_at is not null for update;
+  if not found or not sb_post_public(p_post, p_uid) then perform nbq_err('not_found'); end if;
+  return w;
+end $$;
+
+create or replace function api_watch_join(p_post uuid, p_hello text default null) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); st text; w watch_post; m watch_member; n int;
+begin
+  st := can_act(u, 'create'); if st is not null then perform nbq_err('account_' || st); end if;
+  perform watch_meet_gate();
+  if p_post is null or char_length(coalesce(p_hello, '')) > 60 then perform nbq_err('invalid'); end if;
+  if p_hello ~* '(https?://|www\.|[a-z0-9-]+\.(com|net|org|au|cn|io|me|co)(\M|/))' then perform nbq_err('message_link'); end if;
+  if p_hello ~ '(转票|出票|加价|收票|转让.{0,3}票|票.{0,3}转让)' then perform nbq_err('watch_ticket_trade'); end if;
+  w := watch_meet_lock(p_post, u);
+  select * into m from watch_member where post_id = p_post and user_id = u;
+  if found and m.left_at is null then return jsonb_build_object('post', p_post, 'joined', true, 'members', (select count(*) from watch_member where post_id = p_post and left_at is null)); end if;
+  if found and m.removed then perform nbq_err('watch_cannot_join'); end if;
+  if w.cancelled_at is not null or watch_session_over(w.session_key) then perform nbq_err('watch_meet_closed'); end if;
+  if exists (select 1 from watch_member x where x.post_id = p_post and x.left_at is null and is_blocked(u, x.user_id)) then perform nbq_err('watch_cannot_join'); end if;
+  perform nbq_rate(u::text, 'watch_join');
+  select count(*) into n from watch_member where post_id = p_post and left_at is null;
+  if n >= least(coalesce(w.capacity, 30), 30) then perform nbq_err('watch_meet_full'); end if;
+  insert into watch_member(post_id, user_id) values (p_post, u) on conflict (post_id, user_id) do update set left_at = null, joined_at = now();
+  insert into watch_attend(user_id, event_id, session_key) values (u, w.event_id, w.session_key) on conflict do nothing;
+  return jsonb_build_object('post', p_post, 'joined', true, 'members', n + 1);
+end $$;
+
+create or replace function api_watch_leave(p_post uuid) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); st text; w watch_post;
+begin
+  st := can_act(u, 'create'); if st is not null then perform nbq_err('account_' || st); end if;
+  perform watch_gate();
+  if p_post is null then perform nbq_err('invalid'); end if;
+  select * into w from watch_post where post_id = p_post and meet_at is not null for update;
+  if not found then perform nbq_err('not_found'); end if;
+  if exists (select 1 from watch_member where post_id = p_post and user_id = u and is_host) then perform nbq_err('watch_cannot_join'); end if;
+  update watch_member set left_at = now() where post_id = p_post and user_id = u and left_at is null;
+  return jsonb_build_object('post', p_post, 'joined', false);
+end $$;
+
+create or replace function api_watch_remove(p_post uuid, p_user uuid) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); st text; w watch_post;
+begin
+  st := can_act(u, 'create'); if st is not null then perform nbq_err('account_' || st); end if;
+  perform watch_meet_gate();
+  if p_post is null or p_user is null then perform nbq_err('invalid'); end if;
+  w := watch_meet_lock(p_post, u);
+  if not exists (select 1 from sb_posts where id = p_post and user_id = u) then perform nbq_err('not_host'); end if;
+  if p_user = u then perform nbq_err('watch_cannot_join'); end if;
+  update watch_member set left_at = coalesce(left_at, now()), removed = true where post_id = p_post and user_id = p_user;
+  if not found then perform nbq_err('not_found'); end if;
+  return jsonb_build_object('post', p_post, 'removed', p_user);
+end $$;
+
+create or replace function api_watch_cancel(p_post uuid) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); st text; w watch_post;
+begin
+  st := can_act(u, 'create'); if st is not null then perform nbq_err('account_' || st); end if;
+  perform watch_meet_gate();
+  if p_post is null then perform nbq_err('invalid'); end if;
+  w := watch_meet_lock(p_post, u);
+  if not exists (select 1 from sb_posts where id = p_post and user_id = u) then perform nbq_err('not_host'); end if;
+  update watch_post set cancelled_at = coalesce(cancelled_at, now()) where post_id = p_post;
+  return jsonb_build_object('post', p_post, 'cancelled', true);
+end $$;
+
+insert into rate_rules(rule, grp, win, max_hits, per_key, code, note) values
+ ('watch_join_day', 'watch_join', '1 day', 10, false, 'watch_join_limit', '看球：加入约看，每天 10 次（已在组再点不计）')
+on conflict (rule) do nothing;
+
+revoke execute on function watch_meet_gate(), watch_meet_lock(uuid, uuid), api_watch_join(uuid, text), api_watch_leave(uuid), api_watch_remove(uuid, uuid), api_watch_cancel(uuid) from public, anon, authenticated, nbq_viewer, nbq_admin;
+grant execute on function api_watch_join(uuid, text), api_watch_leave(uuid), api_watch_remove(uuid, uuid), api_watch_cancel(uuid) to nbq_user, nbq_service;
+grant execute on function watch_meet_gate(), watch_meet_lock(uuid, uuid) to nbq_user, nbq_service;
+insert into schema_migrations(version) values ('20261218_watch_join') on conflict do nothing;
 -- 提示协调器统一埋点（T8 #1432）：两个事件名已写在上面 event_definitions 段和白名单里
 insert into schema_migrations(version) values ('20261216_prompt_events') on conflict do nothing;
