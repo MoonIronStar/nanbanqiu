@@ -40,7 +40,15 @@ try {
   T('转票词 422 watch_ticket_trade', (await post(tA, { text: '出票 3 张' })).j?.error === 'watch_ticket_trade');
   T('未知球员 422 watch_bad_key', (await post(tA, { text: 'x', player: 'nobody' })).j?.error === 'watch_bad_key');
   T('未知场次 422 watch_bad_key', (await post(tA, { text: 'x', session: '2027-01-18:d' })).j?.error === 'watch_bad_key');
-  T('带 meet（约看，第三批）422', (await post(tA, { text: 'x', meet: { at: '17:30' } })).s === 422);
+  // 发起约看：固定时间 / 地点、发起人入组
+  const mt = { at: '17:45', place: 'Garden Square 入口', capacity: 4 }, meet = o => post(tA, { text: '约夜场', session: '2027-01-17:n', meet: { ...mt, ...o } });
+  T('约看不带场次 422', (await post(tA, { text: 'x', meet: mt })).s === 422);
+  T('手填时间 / 地点 / 人数 422', (await meet({ at: '17:30' })).s === 422 && (await meet({ place: '我家' })).s === 422 && (await meet({ capacity: 3 })).s === 422);
+  r = await meet({}); T('发起约看 200', r.s === 200 && r.j.id, r);
+  const mrow = (await admin.query(`select w.meet_at::text at, w.meet_place, w.capacity, t.kind, m.is_host from watch_post w join threads t on t.id=w.thread_id join watch_member m on m.post_id=w.post_id where w.post_id=$1`, [r.j.id])).rows;
+  T('组线程 + 发起人在组', mrow.length === 1 && mrow[0].kind === 'watch' && mrow[0].is_host && mrow[0].at === '17:45:00' && mrow[0].capacity === 4, mrow);
+  await sw('off_ao_meet', true); T('off_ao_meet 开：发起约看 403', (await meet({})).s === 403); await sw('off_ao_meet', false);
+  await admin.query(`delete from sb_posts where id=$1`, [r.j.id]);   // 后面的列表条数断言不算这条
   const row = (await admin.query(`select scene, forever, city, topic_id from sb_posts where id=$1`, [id1])).rows[0];
   T('库里：scene=ao27、forever、melb、无话题', row.scene === 'ao27' && row.forever && row.city === 'melb' && row.topic_id === null, row);
 
