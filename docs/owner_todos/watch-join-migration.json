@@ -1,0 +1,1 @@
+{"id":"watch-join-migration","title":"正式库执行 20261218_watch_join.sql（看球 #24 约看加入 / 退出 / 移出 / 取消函数；纯新增函数 + 1 条限频规则；先测试库，批准后 staging-migrate target=production，之后 db-parity）","blocks":"看球第三批 #25 #26","verify":{"kind":"migration","file":"20261218_watch_join.sql"}}

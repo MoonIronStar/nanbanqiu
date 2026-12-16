@@ -9,6 +9,14 @@
 function nbqNotifSnap(){const env=typeof ENV!=='undefined'?ENV:'',push=!!(PUSH&&PUSH.enabled),api='Notification'in window&&'PushManager'in window;
   return{env,push,added:env==='safari'&&!push&&typeof a2hsAdded==='function'&&!!a2hsAdded(),api,perm:'Notification'in window?Notification.permission:'none'}}
 function pushState(){return nbqNotifState(nbqNotifSnap())}
+// 开关 NBQ_ENVDIAG_ON（提示方案 §13 T3b，#1359 第 4 条）：设置页最底下一行环境诊断，用户报问题时截这一行就知道在哪种环境。
+//   只显示枚举：环境 · 显示模式 · 通知权限 · 通知状态 · 系统 / Safari 版本 · 构建号前 7 位；不含账号、设备标识、UA 原文。预览站默认开、正式站关；本机 nbq_ff_envdiag=1 / 0 强制开 / 关
+const NBQ_ENVDIAG_ON=nbqFF('NBQ_ENVDIAG_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_envdiag');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
+function nbqEnvDiag(){const s=nbqNotifSnap();let sa=0,os='',ver='';
+  try{sa=(matchMedia('(display-mode: standalone)').matches||navigator.standalone)?1:0;const ua=navigator.userAgent||'',m=/OS (\d+)[_.](\d+)/.exec(ua),v=/Version\/(\d+)/.exec(ua);os=m?m[1]+'.'+m[2]:'';ver=v?v[1]:''}catch(_){}
+  const b=typeof NBQ_BUILD!=='undefined'&&NBQ_BUILD?String(NBQ_BUILD).replace(/[^\w.-]/g,'').slice(0,7):'';
+  return[s.env||'-',sa?'standalone':'browser','perm '+s.perm,nbqNotifState(s),os&&'os '+os,ver&&'ver '+ver,b&&'b '+b].filter(Boolean).join(' · ')}
+function nbqEnvDiagHTML(){if(!NBQ_ENVDIAG_ON)return'';const t=nbqEnvDiag().replace(/[&<>"']/g,'');return`<p class="fine" data-envdiag style="margin:0 0 6px;user-select:all;-webkit-user-select:all">${t}</p>`}
 // 开关 NBQ_NR_ENV_ON（12-12 真机反馈：Safari 标签里「我的」页顶部写「打开通知」、提醒方式写「开启」，点了却是「放到桌面」）：
 //   开 = 手机端 PWA 包里各通知入口（「我的」细条 / 旧版底部行、设置「提醒方式」、提醒方式浮层手机行、通知页卡片、申请后浮层）只照 0494 的表画；
 //   关 = 各入口原来的写法一字不差。测试库预览站默认开、正式站默认关（改正式站默认要所有者定）；本机 nbq_ff_nr_env=1 / 0 强制开 / 关
@@ -48,7 +56,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!==
   const e=document.getElementById('sheet');if(!e||!e.classList.contains('show')||!e.querySelector('[data-a="pushRecheck"]'))return;
   pnPermNow().then(p=>{if(p==='granted')pushRecheck()})});
 // 开通知没成功时给用户看的话：不把内部原因（sw / subscribe / api:500）直接念给用户
-function pnWhyText(why){return why==='unsupported'?'这台手机暂时不支持通知':'通知已允许，但还没连上。稍后再点一次「开启提醒」'}
+// unsupported 只在桌面 App 里出现（浏览器标签走放到桌面、微信走换浏览器，不会开订阅）：和 0494 表里浮层手机行同一句，不另写（#1369 第 3 条、§13 T2）
+function pnWhyText(why){return why==='unsupported'?((typeof NBQ_NOTIF_UI!=='undefined'&&NBQ_NOTIF_UI.unsupported&&NBQ_NOTIF_UI.unsupported.nrmob&&NBQ_NOTIF_UI.unsupported.nrmob.t)||'这台手机系统太旧，收不到通知'):'通知已允许，但还没连上。稍后再点一次「开启提醒」'}
 // 通知权限多路核对（11-30 真机：系统设置里「允许通知」是开的，页面里 Notification.permission 却读到 denied）：
 // 三路读数（Notification.permission、permissions.query、pushManager.permissionState）任一路说 granted 就按已允许处理；
 // 真的没允许，pushManager.subscribe 会自己失败，由 nbqPushSub 报「没连上」，不会误报成功
