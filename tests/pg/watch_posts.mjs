@@ -59,6 +59,9 @@ try {
   T('列表也带 meet', (await call('GET', '/api/watch/posts', null)).j.posts.some(x => x.id === mid && x.meet?.members === 2));
   r = await call('GET', '/api/watch/posts?mine=1', tB); T('mine=1 只给我在组里的', r.j.posts.length === 1 && r.j.posts[0].id === mid, r.j);
   T('匿名 mine=1 为空', (await call('GET', '/api/watch/posts?mine=1', null)).j.posts.length === 0);
+  await sw('off_ao', true);
+  T('off_ao 开：详情 / 列表不带 meet', (await call('GET', '/api/watch/posts/' + mid, tB)).j.post?.meet === undefined && !(await call('GET', '/api/watch/posts?mine=1', tB)).j.posts?.some(x => x.meet));
+  await sw('off_ao', false);
   await st(AU.b, 'banned'); let x = await state(); T('成员封禁：退组、约看不取消', !x.c && x.n === 1, x);
   await st(AU.b, 'active'); await st(AU.a, 'banned'); x = await state(); T('发起人封禁：取消、退组', x.c && x.n === 0, x);
   await st(AU.a, 'active');
