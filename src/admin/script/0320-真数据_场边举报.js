@@ -20,7 +20,7 @@ function sqCard(){if(SQ.items===null&&!SQ.err&&!SQ.loading)sqLoad();else if(!SQ.
     const acts=x.deleted?'<small style="color:var(--mut)">作者已删除</small>':x.status==='hidden'
       ?`<button class="btn sm" data-sq="show" ${a}${b}${canHide?'':' disabled title="需要'+esc(admNeed('message.hide'))+'"'}>恢复显示</button>`
       :`<button class="btn sm p" data-sq="hide" ${a}${b}${canHide?'':' disabled title="需要'+esc(admNeed('message.hide'))+'"'}>隐藏</button>`;
-    return `<tr><td>${x.kind==='post'?'发布':'回复'}${x.photo_count&&x.kind==='post'?`<br><small style="color:var(--mut)">${x.photo_count} 张照片${x.photos_pending?`（${x.photos_pending} 张待审）`:''}</small>`:''}</td>
+    return `<tr><td>${x.scene==='ao27'?'<span class="pill">看球</span> ':''}${x.kind==='post'?'发布':'回复'}${x.photo_count&&x.kind==='post'?`<br><small style="color:var(--mut)">${x.photo_count} 张照片${x.photos_pending?`（${x.photos_pending} 张待审）`:''}</small>`:''}</td>
     <td><b style="font-weight:600">${esc(x.body||'（只有照片）')}</b><br><small style="color:var(--mut)"><button class="lnk" data-rsk="user" data-v="${x.author_no}">${esc(x.author)}</button> 发的${x.status==='hidden'?' · <span class="pill">已隐藏</span>':''}</small></td>
     <td>${x.reports.map(r=>`${esc(SQ_RC[r.reason]||r.reason)} <small style="color:var(--mut)">${esc(r.reporter||'')} · ${esc(rpAgo(r.created_at))}${r.status!=='open'?' · '+(r.status==='actioned'?'已处理':'已忽略'):''}</small>`).join('<br>')}</td>
     <td><div class="rowacts">${acts}${x.open?`<button class="btn sm" data-sq="dismiss" ${a}${b}>不用处理</button>`:''}</div></td></tr>`};

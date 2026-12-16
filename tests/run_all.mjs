@@ -143,6 +143,7 @@ add('pg', 'pg/admin_sb_config', ['node', path.join(HERE, 'pg/admin_sb_config.mjs
 add('pg', 'pg/watch_content', ['node', path.join(HERE, 'pg/watch_content.mjs')], { pass: [/watch_content: \d+ 通过, 0 失败/], timeout: 300 });   // 看球配置 M1 #1006
 add('pg', 'pg/admin_watch_content', ['node', path.join(HERE, 'pg/admin_watch_content.mjs')], { pass: [/admin_watch_content: \d+ 通过, 0 失败/], timeout: 300 });   // 看球内容接口 #1006
 add('pg', 'pg/watch_social', ['node', path.join(HERE, 'pg/watch_social.mjs')], { pass: [/watch_social: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 M2 #1006
+add('pg', 'pg/watch_member', ['node', path.join(HERE, 'pg/watch_member.mjs')], { pass: [/watch_member: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第三批 M3 #1006（#23）
 add('pg', 'pg/watch_state', ['node', path.join(HERE, 'pg/watch_state.mjs')], { pass: [/watch_state: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 #12 #1006
 add('pg', 'pg/watch_posts', ['node', path.join(HERE, 'pg/watch_posts.mjs')], { pass: [/watch_posts: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 #13 #1006
 add('pg', 'pg/api_layer', ['node', path.join(HERE, 'pg/api_layer.mjs')], { pass: [/api_layer: \d+ 通过, 0 失败/], timeout: 300 });
@@ -307,6 +308,10 @@ add('admin', 'admin/xss', ['node', '-r', PRELOAD, path.join(HERE, 'admin/xss.js'
 add('admin', 'admin/roles', ['node', '-r', PRELOAD, path.join(HERE, 'admin/roles.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
 add('admin', 'admin/cities', ['node', '-r', PRELOAD, path.join(HERE, 'admin/cities.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
 add('admin', 'admin/sideline', ['node', '-r', PRELOAD, path.join(HERE, 'admin/sideline.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
+// ADR 0030 决定 4 两臂测试（#951 K6）：tests/spec/kb_two_arm.json 的 aria 表里每项再注册一份 <id>@aria，带 NBQ_KBARM=aria（tests/lib/preload.js：页面当成 iOS、开关强制开 → 默认 aria4）。K7 删旧时连同 spec 一起删。
+{ const A = JSON.parse(fs.readFileSync(path.join(HERE, 'spec', 'kb_two_arm.json'), 'utf8'));
+  for (const id of A.aria) { const t = T.find(x => x.id === id); if (!t) throw new Error(`kb_two_arm.json 的 aria 表里有 ${id}，但 run_all 没注册这个测试`);
+    add(t.suite, id + '@aria', t.cmd, { ...t, snapshot: false, env: { ...t.env, NBQ_KBARM: 'aria' } }) } }
 // 4b 夏令时：开始当天（10-04，23 小时）与结束当天（04-04，25 小时）
 for (const t of ['2026-10-04T21:30:00+11:00', '2027-04-04T09:00:00+10:00']) add('admin', 'admin/dst@' + t.slice(5, 10), ['node', '-r', PRELOAD, path.join(HERE, 'admin/dst.js')], { env: { NBQ_TS: t }, pass: [/\d+ passed, 0 failed/], timeout: 300 });
 if (!QUICK) for (const t of ['2026-10-04T21:30:00+11:00', '2027-04-04T09:00:00+10:00']) add('admin', 'admin/consist@' + t.slice(5, 16).replace(':', ''), ['node', '-r', PRELOAD, path.join(HERE, 'admin/consist.js')], { env: { NBQ_TS: t }, pass: [/ALL PASS/], timeout: 900 });

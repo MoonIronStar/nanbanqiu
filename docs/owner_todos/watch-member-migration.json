@@ -1,0 +1,1 @@
+{"id":"watch-member-migration","title":"正式库执行 20261216_watch_member.sql（看球 M3，排在 M2 watch_social / watch_api_state 之后；同意后会话代跑：staging-migrate target=production，之后 db-parity）","blocks":"看球第三批 #24 #25","verify":{"kind":"migration","file":"20261216_watch_member.sql"}}

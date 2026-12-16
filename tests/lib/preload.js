@@ -98,6 +98,9 @@ Module._load = function (request, parent, isMain) {
   };
   const wrapCtx = ctx => {
     ctx.addInitScript(initScript, { ts: NBQ_TS, seed: NBQ_SEED });
+    // 10. 键盘两臂（ADR 0030 决定 4）：NBQ_KBARM=aria → 页面当成 iOS WebKit（CSS 认 -webkit-touch-callout）、开关 nbq_ff_kbaria 没设过就设 1 → 默认 aria4。测试自己写的 nbq_ff_kbaria / ?kbmode= 仍优先。
+    if (process.env.NBQ_KBARM === 'aria') ctx.addInitScript(() => { try { if (localStorage.getItem('nbq_ff_kbaria') === null) localStorage.setItem('nbq_ff_kbaria', '1') } catch (_) {}
+      try { const o = CSS.supports.bind(CSS); CSS.supports = (p, v) => p === '-webkit-touch-callout' || o(p, v) } catch (_) {} });
     ctx.route(/^https?:\/\//, r => r.abort()).catch(() => {});
     noVendor(ctx);
     const np = ctx.newPage.bind(ctx);
