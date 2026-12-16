@@ -1,11 +1,11 @@
 """每日球局海报 · 出图 CI（ADR 0018 PR 5，「11-22 简化」：不连库，经 R2 交接）。GitHub Actions `metrics.yml` 的 digest 任务调：
-  python3 marketing/digest/ci_run.py [--city melb] [--date YYYY-MM-DD] [--prefix staging/]
+  python3 marketing/digest/ci_run.py [--city melb] [--date YYYY-MM-DD] [--prefix staging/] [--kind day|week]
 流程：R2 读 snapshots/<城市>/<日期>.json（发送程序 9:00 写）→ daily.py 出图 + 自动检查 → posters/<城市>/<日期>/*.jpg 写回 R2 → 邮件（Resend，带附件 + 小红书文案）
       → results/<城市>/<日期>.json 写回 R2（rendered → mailed / failed，发送程序读它更新 digests）。幂等：结果已是 mailed 就跳过；失败写 failed + 错误码并以非 0 退出。
 环境变量：R2_ENDPOINT · R2_BUCKET · AWS_ACCESS_KEY_ID · AWS_SECRET_ACCESS_KEY（限定该桶的 R2 令牌，用 aws cli）· RESEND_KEY · DIGEST_TO（逗号分隔）· DIGEST_FROM
   本地测：DIGEST_STORE_DIR=目录 代替 R2；python3 marketing/digest/ci_run.py --test（不需要浏览器、网络）"""
 import base64, glob, json, os, re, subprocess, sys, tempfile, urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 HERE = os.path.dirname(os.path.abspath(__file__))
 TZ = {'melb': 'Australia/Melbourne', 'syd': 'Australia/Sydney'}
@@ -45,19 +45,37 @@ def xhs_copy(snap, ordinal):
     g = snap['games']; n = snap.get('spots_total', 0); d = datetime.strptime(snap['for_date'], '%Y-%m-%d'); f = g[0] if g else {}
     k = dict(n=n, g=len(g), wd='周' + WD[d.weekday()], t=f.get('time', ''), v=f.get('venue', ''))
     return {'title': TITLES[ordinal % len(TITLES)].format(**k), 'body': [l.format(**k) for l in BODIES[ordinal % len(BODIES)]], 'tags': TAGS[ordinal % len(TAGS)]}
+WEEK_TITLES = ['本周，墨尔本有{g}场球局。', '本周{g}场球局，等你来。', '本周的球局，{n}个空位。']
+WEEK_BODIES = [['本周（{d0}–{d1}）有 {g} 场球局在找人，一共 {n} 个空位。', '最早 {wd}{t} 开打，在 {v}。', '图里有球局码，浏览器打开 nanbanqiu.app/g/球局码 就能申请。'],
+               ['这周还有 {g} 场球局，{n} 个空位。', '最早 {wd}{t}，{v}。', '看中哪一场，输入图上的球局码，申请加入。']]
+def xhs_week(snap, ordinal):
+    g = snap['games']; n = snap.get('spots_total', 0); d = datetime.strptime(snap['for_date'], '%Y-%m-%d'); e = d + timedelta(days=6); f = g[0] if g else {}
+    fd = datetime.fromisoformat(f['starts_at'].replace('Z', '+00:00')).astimezone(ZoneInfo(TZ.get(snap.get('city'), TZ['melb']))) if f.get('starts_at') else d
+    k = dict(n=n, g=len(g), d0=f'{d.month}月{d.day}日', d1=f'{e.month}月{e.day}日', wd='周' + WD[fd.weekday()], t=f.get('time', ''), v=f.get('venue', ''))
+    return {'title': WEEK_TITLES[ordinal % len(WEEK_TITLES)].format(**k), 'body': [l.format(**k) for l in WEEK_BODIES[ordinal % len(WEEK_BODIES)]], 'tags': TAGS[ordinal % len(TAGS)]}
 def subject(snap):
+    if snap.get('kind') == 'week':
+        d = datetime.strptime(snap['for_date'], '%Y-%m-%d'); e = d + timedelta(days=6); n = snap.get('spots_total', 0)
+        return f'本周的球局海报 · {d.month}/{d.day}–{e.month}/{e.day} · {len(snap["games"])} 场 {n} 个空位' if snap['games'] else f'本周暂时没有缺人的球局 · {d.month} 月 {d.day} 日起'
+    return subject_day(snap)
+def subject_day(snap):
     d = datetime.strptime(snap['for_date'], '%Y-%m-%d'); n = snap.get('spots_total', 0)
     return f'明天的球局海报 · {d.month} 月 {d.day} 日 · {n} 个空位' if snap['games'] else f'明天暂时没有缺人的球局 · {d.month} 月 {d.day} 日'
 
 # ---------- 选哪一份：当地今天起、最早一个结果还不是 mailed 的快照（两条 cron 的空跑也靠这个：已 mailed → 没有目标） ----------
-def pick(store, city, prefix, date=None):
-    today = datetime.now(ZoneInfo(TZ[city])).strftime('%Y-%m-%d')
+def pending(store, city, prefix, date=None, only=None):   # → [(kind, 日期)]：day / week（周版文件名 week-<周一>.json，周日之前都算有效）
+    now = datetime.now(ZoneInfo(TZ[city])); today = now.strftime('%Y-%m-%d'); out = []
     for k in store.keys(f'{prefix}snapshots/{city}/'):
-        m = re.search(r'/(\d{4}-\d{2}-\d{2})\.json$', k)
-        if not m or (date and m.group(1) != date) or m.group(1) < today: continue
-        res = store.get(f'{prefix}results/{city}/{m.group(1)}.json')
+        m = re.search(r'/(week-)?(\d{4}-\d{2}-\d{2})\.json$', k)
+        if not m: continue
+        kind, d = ('week' if m.group(1) else 'day'), m.group(2)
+        end = (datetime.strptime(d, '%Y-%m-%d') + timedelta(days=6)).strftime('%Y-%m-%d') if kind == 'week' else d
+        if (date and d != date) or end < today or (only and kind != only): continue
+        res = store.get(f'{prefix}results/{city}/{m.group(1) or ""}{d}.json')
         if res and json.loads(res).get('status') == 'mailed' and not date: continue
-        return m.group(1)
+        out.append((kind, d))
+    return out
+def pick(store, city, prefix, date=None, only=None): return (pending(store, city, prefix, date, only) or [None])[0]
 
 def resend(subj, text, files):
     to = [x.strip() for x in os.environ.get('DIGEST_TO', '').split(',') if x.strip()]
@@ -72,27 +90,32 @@ def render(snap_path, out):   # → [(文件名, 路径)]，已通过全套自�
     if r.returncode: raise RuntimeError('render_check_failed ' + ' '.join(l for l in r.stdout.splitlines() if l.startswith('✗'))[:150])
     return [(os.path.basename(p).replace('-上传1440', ''), p) for p in sorted(glob.glob(os.path.join(out, '*', '*-上传1440.jpg')))]
 
-def run(store, city='melb', prefix='', date=None, renderer=render, mailer=resend):
-    date = pick(store, city, prefix, date)
-    if not date: print('没有要处理的快照（还没拍 / 已发送）'); return 0
-    snap = json.loads(store.get(f'{prefix}snapshots/{city}/{date}.json')); rk = f'{prefix}results/{city}/{date}.json'
+def run(store, city='melb', prefix='', date=None, renderer=render, mailer=resend, only=None):
+    todo = pending(store, city, prefix, date, only)
+    if not todo: print('没有要处理的快照（还没拍 / 已发送）'); return 0
+    return int(any([run_one(store, city, prefix, kind, d, renderer, mailer) for kind, d in todo]))
+
+def run_one(store, city, prefix, kind, date, renderer, mailer):   # → 失败 True
+    tag = 'week-' if kind == 'week' else ''; name = tag + date
+    snap = json.loads(store.get(f'{prefix}snapshots/{city}/{name}.json')); snap.setdefault('kind', kind); rk = f'{prefix}results/{city}/{name}.json'
     try:
         with tempfile.TemporaryDirectory() as w:
-            sp = os.path.join(w, date + '.json'); open(sp, 'w', encoding='utf8').write(json.dumps(snap, ensure_ascii=False))
+            sp = os.path.join(w, name + '.json'); open(sp, 'w', encoding='utf8').write(json.dumps(snap, ensure_ascii=False))
             made = renderer(sp, os.path.join(w, 'out')) if snap['games'] else []
             if snap['games'] and not made: raise RuntimeError('no_output')
-            keys = [f'{prefix}posters/{city}/{date}/{name}' for name, _ in made]
+            keys = [f'{prefix}posters/{city}/{name}/{n}' for n, _ in made]
             for k, (_, p) in zip(keys, made): store.put(k, open(p, 'rb').read(), 'image/jpeg')
             if keys: store.put(rk, json.dumps({'status': 'rendered', 'files': keys}))
-            c = xhs_copy(snap, datetime.strptime(date, '%Y-%m-%d').toordinal())
-            text = (f'{date} 的海报 {len(made)} 张（见附件）。\n\n【标题】{c["title"]}\n【正文】\n' + '\n'.join(c['body']) + '\n【话题】' + ' '.join(c['tags']) if made
-                    else f'{date} 暂时没有缺人的球局，今天不出图。可以从宣传物料库里挑一张常用海报发。')
+            c = (xhs_week if kind == 'week' else xhs_copy)(snap, datetime.strptime(date, '%Y-%m-%d').toordinal())
+            what = '本周' if kind == 'week' else date
+            text = (f'{date} 的{"周" if kind == "week" else ""}海报 {len(made)} 张（见附件）。\n\n【标题】{c["title"]}\n【正文】\n' + '\n'.join(c['body']) + '\n【话题】' + ' '.join(c['tags']) if made
+                    else f'{what}暂时没有缺人的球局，不出图。可以从宣传物料库里挑一张常用海报发。')
             mailer(('[测试库] ' if prefix else '') + subject(snap), text, [p for _, p in made])   # 测试库（前缀 staging/）的邮件标题带标记，别和正式的混了
-            store.put(rk, json.dumps({'status': 'mailed', 'files': keys or [f'{prefix}snapshots/{city}/{date}.json']}))   # 0 局没有图：清单里放快照键，数据库要求 1–18 个键
-        print(f'完成：{date} {len(made)} 张'); return 0
+            store.put(rk, json.dumps({'status': 'mailed', 'files': keys or [f'{prefix}snapshots/{city}/{name}.json']}))   # 0 局没有图：清单里放快照键，数据库要求 1–18 个键
+        print(f'完成：{name} {len(made)} 张'); return False
     except Exception as e:
         err = re.sub(r'[^\w .:\-✗]', '', f'{type(e).__name__} {e}')[:180]
-        store.put(rk, json.dumps({'status': 'failed', 'error': err})); print('失败：' + err); return 1
+        store.put(rk, json.dumps({'status': 'failed', 'error': err})); print('失败：' + err); return True
 
 def selftest():
     import io; ok = True
@@ -115,6 +138,14 @@ def selftest():
         s.put(f'results/melb/{fut}.json', json.dumps({'status': 'failed', 'error': 'x'}))
         T('有图：上传 posters/ 键（纯 ASCII）、先 rendered 后 mailed', run(s, 'melb', '', None, renderer=lambda a, b: [('timetable-dark.jpg', jpg)], mailer=mail) == 0 and os.path.exists(os.path.join(d, f'posters/melb/{fut}/timetable-dark.jpg'))
           and json.loads(s.get(f'results/melb/{fut}.json')) == {'status': 'mailed', 'files': [f'posters/melb/{fut}/timetable-dark.jpg']} and len(mails) == 2 and mails[1][2] == [jpg], mails)
+        wk = '2999-01-04'; mails.clear()
+        s.put(f'snapshots/melb/week-{wk}.json', json.dumps({'kind': 'week', 'for_date': wk, 'games': [{'time': '07:30', 'venue': 'A', 'starts_at': '2999-01-06T20:30:00Z'}], 'spots_total': 2}))
+        seen = []
+        T('周版：与日版并存时两个都处理，周版文件键带 week-，邮件标题是「本周」', run(s, 'melb', '', wk, renderer=lambda a, b: (seen.append(os.path.basename(a)), [('treasure_map-paper-上传1440.jpg'.replace('-上传1440', ''), jpg)])[1], mailer=mail) == 0 and seen == [f'week-{wk}.json']
+          and os.path.exists(os.path.join(d, f'posters/melb/week-{wk}/treasure_map-paper.jpg')) and json.loads(s.get(f'results/melb/week-{wk}.json'))['status'] == 'mailed' and mails[-1][0].startswith('本周的球局海报'), mails)
+        T('周版文案合规', all(len(xhs_week({'for_date': wk, 'spots_total': 5, 'games': [{'time': '19:00', 'venue': 'X', 'starts_at': '2999-01-06T08:00:00Z'}] * 3}, i)['title']) <= 20 for i in range(6)))
+        T('只挑周版：--kind=week', pending(s, 'melb', '', wk, 'week') == [('week', wk)] and pending(s, 'melb', '', wk, 'day') == [])
+        T('周版过期（周日已过）不再挑', pending(s, 'melb', '', '2000-01-03') == [])
         def boom(a, b): raise RuntimeError('render_check_failed ✗ 文字出界')
         s.put(f'snapshots/melb/{fut}.json', json.dumps({'for_date': fut, 'games': [{'time': '07:30', 'venue': 'A'}], 'spots_total': 2})); s.put(f'results/melb/{fut}.json', json.dumps({'status': 'rendered', 'files': ['a']}))
         T('前缀隔离：staging/ 下没有快照就不做事', run(s, 'melb', 'staging/', None, mailer=mail) == 0)
@@ -126,5 +157,5 @@ if __name__ == '__main__':
     a = sys.argv[1:]
     if a == ['--test']: sys.exit(selftest())
     opt = lambda k, d=None: next((x.split('=', 1)[1] if '=' in x else a[i + 1] for i, x in enumerate(a) if x == k or x.startswith(k + '=')), d)
-    if '--check' in a: sys.exit(0 if pick(Store(os.environ.get('DIGEST_STORE_DIR')), opt('--city', 'melb'), opt('--prefix', ''), opt('--date')) else 2)   # 工作流先问「有没有要出图的」，没有就不装浏览器
-    sys.exit(run(Store(os.environ.get('DIGEST_STORE_DIR')), opt('--city', 'melb'), opt('--prefix', ''), opt('--date')))
+    if '--check' in a: sys.exit(0 if pick(Store(os.environ.get('DIGEST_STORE_DIR')), opt('--city', 'melb'), opt('--prefix', ''), opt('--date'), opt('--kind')) else 2)   # 工作流先问「有没有要出图的」，没有就不装浏览器
+    sys.exit(run(Store(os.environ.get('DIGEST_STORE_DIR')), opt('--city', 'melb'), opt('--prefix', ''), opt('--date'), only=opt('--kind')))

@@ -43,7 +43,7 @@ const why = e => { const c = String(e && e.code || ''), m = String(e && e.messag
 // ---- 写操作（5g-3 第 3 步）：规则全在数据库的 api_ 函数里，这里只管登录、参数格式、错误码 → HTTP 状态 ----
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // 数据库错误（P0001，message = 错误码，见 tests/spec/api_spec.md §1）→ HTTP 状态；表里没有的按 409
-const ST403 = new Set(['forbidden', 'women_only', 'blocked', 'not_host', 'invite_closed', 'invite_played_only', 'invite_declined_twice', 'not_in_game', 'register_paused', 'watch_off']);
+const ST403 = new Set(['forbidden', 'women_only', 'blocked', 'not_host', 'invite_closed', 'invite_played_only', 'invite_declined_twice', 'not_in_game', 'register_paused', 'watch_off', 'watch_cannot_join']);
 const ST422 = new Set(['invalid', 'watch_bad_key', 'watch_ticket_trade', 'watch_session_past', 'watch_poll_closed', 'postpone_too_late', 'invite_self', 'counter_same', 'time_past', 'time_out_of_range', 'report_note_required', 'message_link', 'nickname_not_allowed', 'adult_required', 'topic_too_generic', 'topic_name_not_allowed', 'buddy_self']);
 export const statusOf = code => code === 'login_required' ? 401 : code === 'not_found' ? 404 : code === 'pact_required' ? 428 : code === 'restore_expired' ? 410
   : /^account_/.test(code) || ST403.has(code) ? 403 : ST422.has(code) ? 422
@@ -536,13 +536,16 @@ const ROUTES = {
   'PATCH /api/games/:id/me': (req, d, p) => act(req, d, p, async (q, b, x) => {
     if (typeof b.show_wechat !== 'boolean') throw bad();
     return { show_wechat: (await one(q, 'select api_show_wechat($1, $2) as v', [x.id, b.show_wechat])).v } }, { ids: ['id'] }),
-  'GET /api/threads': (req, d, p) => act(req, d, p, async q => ({ threads: (await q(`
-      select t.id, t.kind, t.game_id, case when t.kind = 'dm' then case when t.user_a = nbq_uid() then t.user_b else t.user_a end end as other_id,
+  // 看球组聊天（kind='watch'）默认不下发：旧前台只认 game / dm；新前台带 ?watch=1 才给（多一列 post_id）。默认查询不碰看球表
+  'GET /api/threads': (req, d, p) => act(req, d, p, async q => { const w = new URL(req.url).searchParams.get('watch') === '1'; return { threads: (await q(`
+      select t.id, t.kind, t.game_id, ${w ? 'wp.post_id, ' : ''}case when t.kind = 'dm' then case when t.user_a = nbq_uid() then t.user_b else t.user_a end end as other_id,
              lm.body as last_body, lm.created_at as last_at, lm.sender_id as last_sender, coalesce(lm.sender_id <> nbq_uid() and (tr.last_read_at is null or lm.created_at > tr.last_read_at), false) as unread
         from threads t
         left join lateral (select m.body, m.created_at, m.sender_id from messages m where m.thread_id = t.id and (not m.hidden or m.sender_id = nbq_uid()) order by m.id desc limit 1) lm on true
         left join thread_reads tr on tr.thread_id = t.id and tr.user_id = nbq_uid()
-       order by coalesce(lm.created_at, t.created_at) desc limit 100`)).rows }), { body: false }),
+        ${w ? 'left join watch_post wp on wp.thread_id = t.id' : ''}
+       where ${w ? "t.kind <> 'watch' or sb_post_public(wp.post_id, nbq_uid())" : "t.kind <> 'watch'"}
+       order by coalesce(lm.created_at, t.created_at) desc limit 100`)).rows } }, { body: false }),
   'GET /api/threads/:id/messages': (req, d, p) => act(req, d, p, async (q, b, x) => {
     const before = new URL(req.url).searchParams.get('before'); if (before !== null && !/^\d{1,15}$/.test(before)) throw bad();
     const rows = (await q(`select id::float8 as id, sender_id, body, created_at from messages where thread_id = $1 and (not hidden or sender_id = nbq_uid()) ${before ? 'and id < $2' : ''} order by id desc limit 50`, before ? [x.id, before] : [x.id])).rows;
@@ -621,6 +624,15 @@ const ROUTES = {
     return { post: (await sbPhotos(q, d, [post]))[0], replies, profiles: Object.fromEntries((await q(SB_PROFILES_SQL, [uids])).rows.map(r => [r.id, r])) } }, { ids: ['id'], body: false, anon: true }),
   'POST /api/watch/posts': (req, d, p) => act(req, d, p, async (q, b) =>
     (await one(q, 'select api_watch_post($1::jsonb) as r', [JSON.stringify({ text: b.text, player: b.player, session: b.session, ...(b.meet === undefined ? {} : { meet: b.meet }) })])).r, { idem: 'POST /api/watch/posts' }),
+  // 一月看球 #24（第三批）：约看加入 / 退出 / 移出 / 取消。规则（开关 off_ao_meet、锁父行、满员、屏蔽、被移出、限频）全在 api_watch_* 里；加入本身幂等，不另认 Idempotency-Key
+  'POST /api/watch/posts/:id/join': (req, d, p) => act(req, d, p, async (q, b, x) => {
+    if (b.hello != null && typeof b.hello !== 'string') throw bad();   // 招呼给了却不是文字：报 422，不能当没填就放行
+    return (await one(q, 'select api_watch_join($1, $2) as r', [x.id, b.hello == null ? null : b.hello])).r }, { ids: ['id'] }),
+  'POST /api/watch/posts/:id/leave': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_watch_leave($1) as r', [x.id])).r, { ids: ['id'] }),
+  'POST /api/watch/posts/:id/remove': (req, d, p) => act(req, d, p, async (q, b, x) => {
+    if (!UUID.test(str(b.user) || '')) throw bad();
+    return (await one(q, 'select api_watch_remove($1, $2) as r', [x.id, b.user])).r }, { ids: ['id'] }),
+  'POST /api/watch/posts/:id/cancel': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_watch_cancel($1) as r', [x.id])).r, { ids: ['id'] }),
   // 场边照片上传（#393 P1，ADR 0015）：路径 <名>-f|t|b（原图 / 缩略 / 极小图），带不带 <用户 id> 段都行，带了必须是本人。存储访问只经 d.photos（photo_store.mjs），没配桶 = 503
   // 读图（#393 P2）：不用登录、不查库，靠签名地址（photo_sign.mjs）；图在 R2，不暴露公共域名
   'GET /api/sideline/photo/:uid/:name': photoGet,

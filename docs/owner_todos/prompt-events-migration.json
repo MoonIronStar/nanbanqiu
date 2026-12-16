@@ -1,0 +1,1 @@
+{"seq":78,"id":"prompt-events-migration","title":"正式库执行 20261216_prompt_events.sql（T8 #1432 提示统一埋点：事件字典加 prompt_shown / prompt_suppressed；MDD1102（共同所有者）12-16 批准；合并后 staging-migrate 自动执行，production-migrate 审批后跑 db-parity）","blocks":"T8 发事件的前台 PR","verify":{"kind":"migration","file":"20261216_prompt_events.sql"}}

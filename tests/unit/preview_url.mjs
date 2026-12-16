@@ -1,5 +1,5 @@
 // 分支预览地址（tools/preview_url.mjs）：用真实部署出来的地址核对别名规则，防止再手拼出不存在的地址。
-import { aliasOf, previewURL, unmergedOverlaps } from '../../tools/preview_url.mjs';
+import { aliasOf, previewURL, unmergedOverlaps, isDemoURL, DEMO_HOST_NOTE } from '../../tools/preview_url.mjs';
 import { execFileSync } from 'node:child_process'; import { cleanGitEnv } from '../lib/git_env.mjs'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
 T('长分支名截到 28 个字符（PR #131 实际部署：claude-wonderful-hawking-nzf）', previewURL('claude/wonderful-hawking-nzfgi7') === 'https://claude-wonderful-hawking-nzf.nanbanqiu-preview.pages.dev', previewURL('claude/wonderful-hawking-nzfgi7'));
@@ -9,6 +9,12 @@ T('截断后不以 - 结尾', !/-$/.test(aliasOf('feature/abcdefghijklmnopqrst-u
 T('别名不超过 28 个字符', aliasOf('x'.repeat(60)).length === 28);
 T('main 是预览站本身', previewURL('main') === 'https://nanbanqiu-preview.pages.dev');
 T('别名为空（空串、只有符号、纯中文）→ 不输出地址', ['', '---', '球友'].every(b => previewURL(b) === ''), ['', '---', '球友'].map(previewURL));
+
+// 12-15 逃逸：把主干域名（演示站）当真后台发给所有者；打印主干地址必须带「演示站」警告，分支地址不带
+T('主干域名 = 演示站；分支别名不是', isDemoURL(previewURL('main')) && !isDemoURL(previewURL('ao-x')));
+T('演示站警告写明：假数据、没有「看球内容」、真数据用分支预览', /演示站/.test(DEMO_HOST_NOTE) && /看球内容/.test(DEMO_HOST_NOTE) && /new_branch/.test(DEMO_HOST_NOTE));
+const CLI = new URL('../../tools/preview_url.mjs', import.meta.url).pathname;
+T('命令行：在 main 上打印警告，在分支上不打印', execFileSync('node', [CLI, 'main'], { encoding: 'utf8' }).includes('演示站') && !execFileSync('node', [CLI, 'ao-x'], { encoding: 'utf8' }).includes('演示站'));
 
 // #454 --contents：在临时仓库造「重叠未合并 / 不重叠 / 已压缩合并 / 本分支祖先」四种远端分支
 {

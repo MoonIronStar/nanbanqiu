@@ -29,11 +29,22 @@ description: 做发版、冻结、上线后核对、回滚、改迁移或前台�
 - **启动时新增任何请求，先改 `tests/frontend/real_data.js` 的预期请求清单**（#549 的 `GET /api/switches` 让它红过）；请求走 `NBQ_NET.get(..., {noauth:true})` 才带构建号头。
 
 ## 踩过的坑（2026-11-25，证据：#717 / #718）
-- **land_pr 换头与 CI**：每次合 main 都换提交号，复核留言要对最新头；只改文档的合并提交不触发 tests-fast（paths），用 workflow_dispatch 补，不推空提交；升级链测试见 #722（观察档，WebKit 待改 CI）。台账冲突 `bash tools/sync_main.sh`。
+- **land_pr 换头与 CI**：每次合 main 都换提交号，复核留言要对最新头；只改文档的合并提交不触发 tests-fast（paths），用 workflow_dispatch 补，不推空提交。台账冲突 `bash tools/sync_main.sh`。
+
+## 踩过的坑（2026-12-16，证据：#1490 / #1485 三连 PR 收尾）
+- **三连 PR 前置 squash 进 main 后，后一个 PR 的 `schema.sql` 必冲突**（main 一侧是空段）：保留本分支段，用脚本按整行删标记并断言各只有 1 处；别用 `sed -i -e`（Mac 的 BSD sed 会失败，预提交钩子会拦残留标记）。
+- **db-parity 只能 `gh workflow run db-parity.yml --ref main -f confirm=production`**：用分支触发 2 秒红、steps 为空（production 环境只放行 main）。合并检查要求它在 `schema.sql` 最后一次改动**之后**绿，所以先 `sync_main` 到最新再触发；连正式库，需所有者在对话里点头。
+- **`land_pr.sh` 超 590s 会转后台，别再起第二份**（两份同时合会报 405 `Merge already in progress`，PR 其实已合）；结论以 `pr_state.sh <号> status` 为准，回帖若被打断再补一条。
 
 ## 踩过的坑（2026-11-26，证据：#717 / #728 / #732 / #736）
 - 多方对齐只认 Issue 评论（对方 artifact 可能读不到）；PR 描述不写「待所有者」清单，只写 `owner-todo: <id>`（否则 `land_pr` 拦）。
-- 迁移 PR：迁移文件 + `schema.sql` 同段落 + 真库测试，写完故意改坏一处授权确认测试会红；两库先执行再合并。正式库 `apply` 停在 `production-migrate` 审批，审批人现为 SMG562、共同所有者批不了（11-26 实测 `pending_deployments`）：plan 出了就在 Issue @ 所有者，别空等、别轮询（等用 `ci_wait.sh <运行号>`）。方案先写「测不到什么」。
+- 迁移 PR：迁移文件 + `schema.sql` 同段落 + 真库测试，写完故意改坏一处授权确认测试会红；两库先执行再合并。正式库 `apply` 停在 `production-migrate` 审批，审批人以 `pending_deployments` 实查为准（12-16：SMG562、MDD1102 都能批）；对方说「批了」也要实查，仍 `waiting` 就给运行链接再请批（等用 `ci_wait.sh <运行号>`）。方案先写「测不到什么」。
+
+## 带迁移的多个 PR 一起收尾（2026-12-16，证据：#1378 / #1504）
+- **db-parity 比的是整库**：别的未合并 PR 的迁移只进了测试库，也会让本 PR 红。看日志「仅测试库记过：<版本>」，那条也要先上正式库（逐条点名请人同意，「都同意」不够，自动模式分类器会拦）。
+- **顺序**：正式库迁移全部跑完 → `sync_main` → 等 CI → `db-parity` → `land_pr`；中途 main 改了库结构就得从 sync 重来。
+- **`land_pr` 从干净的 worktree 跑**（主检出多会话共用，别人的未跟踪文件会拦）；动手前先 `pr_state.sh <号> status`，可能已被所属会话合了。
+- **整档代跑**：`ci_wait.sh --local` 退出码 0 不等于通过（超时也可能是 0），只认 ✅ / ❌ 那一行。
 
 ## 复盘 CI 用量与测试流水线（12-06，证据：#870 / #1074 / #1075）
 - **先定目标再量**：仓库公开期间 Actions 标准机器免费，目标是到绿时间 / 误报 / 漏网，分钟只做转私有前的保险（决定：先保持公开、不转 Blacksmith）。
