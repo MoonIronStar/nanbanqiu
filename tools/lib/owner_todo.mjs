@@ -1,7 +1,8 @@
 // 所有者待办登记表（ADR 0019，11-24）：「待所有者」事项只登记在 docs/owner_todos/（一项一个文件 <id>.json + _meta.json，#889：共享清单每次合并都冲突；顺序看 seq，新增项不写 seq 就排最后），状态一律由机器核对，不再抄进交接 / PR 描述 / 回复。
 //   node tools/lib/owner_todo.mjs [--brief|--json]     列出还没做的（核对依据 + 核对时间）
 //   node tools/lib/owner_todo.mjs --done <id> "<依据>"  所有者在对话里说「做完了」→ 记一条回执（Issue 评论，公开、有时间、机器可读）
-// 核对类型：pr_merged{pr} · migration{file}（db-parity 成功且那次运行的提交里已含该迁移文件 = 两库都执行了，见 tools/db_parity.sh「缺：」）· job_ok{workflow,job[,event,maxHours]}（最近成功的作业；加 event=schedule 只认定时触发的，加 maxHours 超时没有就算「待办」= 监控备份没断）· probe{keys}（smoke.yml 的 owner-state 作业输出 NBQ_PROBE：Secrets / 桶在不在）· manual（只能人做，靠回执）
+// 核对类型：pr_merged{pr} · migration{file}（db-parity 成功且那次运行的提交里已含该迁移文件 = 两库都执行了，见 tools/db_parity.sh「缺：」）· job_ok{workflow,job[,event,maxHours,step]}（最近成功的作业；加 step=步骤名 时那一步也得是 success，不认 skipped——12-16：deploy-notify「缺密钥→后面步骤 skipped」作业照样 success，17 次没部署没人发现；加 event=schedule 只认定时触发的，加 maxHours 超时没有就算「待办」= 监控备份没断）· probe{keys}（smoke.yml 的 owner-state 作业输出 NBQ_PROBE：Secrets / 桶在不在）· manual（只能人做，靠回执）
+// 到期日（12-16）：任一项可写 due:"YYYY-MM-DD"（外部硬期限，如测试号 12-31 到期）；还没做的项剩 ≤ 7 天或已过期，--brief 里排最前并标 ⏰，开工的 handoff_check 就能看到，不靠人记。
 // 判定函数是纯函数（evaluate），网络都在 gather；gh 读不到时状态是「未核对」，不是「待办」，不替所有者下结论。
 import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -10,6 +11,10 @@ export const PROBE_RE = /NBQ_PROBE (\{"[^\n]*\})/, REPO = _REPO, ackTag = id => 
 const gh = (...a) => JSON.parse(execFileSync('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }));
 export const jobKey = v => `${v.workflow}/${v.job}${v.event ? '@' + v.event : ''}`;
 const tryGh = (...a) => { try { return gh(...a) } catch { return null } };
+// 纯函数：一个作业算不算「真跑成了」——作业 success，且写了 step 时那一步也是 success（skipped / 没这一步都不算）
+export const jobPasses = (j, v = {}) => !!j && j.conclusion === 'success' && (!v.step || (j.steps || []).some(s => s.name === v.step && s.conclusion === 'success'));
+// 纯函数：到期剩几天（按 UTC 日历日；没写 due = null）
+export const daysLeft = (due, now = Date.now()) => due ? Math.round((Date.parse(due + 'T00:00:00Z') - Date.parse(new Date(now).toISOString().slice(0, 10) + 'T00:00:00Z')) / 864e5) : null;
 
 // 登记表读写（#889）：拆分 / 合并是纯函数，测试用真实数据验「拆分前后逐项相等」
 export const TODO_DIR = new URL('../../docs/owner_todos/', import.meta.url);
@@ -28,7 +33,7 @@ export function evaluate(items, F = {}, now = Date.now()) {
     else if (v.kind === 'job_ok') { const j = F.jobs?.[jobKey(v)], tag = v.event ? `（${v.event} 触发）` : '', stale = j && v.maxHours && now - Date.parse(j.at) > v.maxHours * 3600e3; r = j === undefined ? { state: 'unknown', basis: '读不到运行记录' } : j && !stale ? { state: 'done', basis: `${v.workflow} ${v.job}${tag} 成功 run ${j.run}`, at: j.at } : { state: 'open', basis: stale ? `${v.workflow} 的 ${v.job}${tag} 最近一次成功是 ${j.at.slice(0, 16)}，已超过 ${v.maxHours} 小时` : `${v.workflow} 的 ${v.job}${tag} 近期没有成功` } }
     else if (v.kind === 'probe') { const P = F.probe; if (!P) r = { state: 'unknown', basis: '读不到 owner-state 探针（还没跑过 / 日志读不到）' }; else { const bad = v.keys.filter(k => P.data[k] !== true), nul = bad.filter(k => P.data[k] == null); r = !bad.length ? { state: 'done', basis: `探针 ✅ run ${P.run}`, at: P.at } : nul.length ? { state: 'unknown', basis: `探针判定不了：${nul.join('、')}` } : { state: 'open', basis: `探针显示缺：${bad.join('、')}（run ${P.run}）` } } }
     else r = { state: 'open', basis: '只能所有者做；做完在对话里说一声，AI 记回执' };
-    out.push({ id: it.id, title: it.title, blocks: it.blocks, who: it.who || 'owner', needs: it.needs || [], ...r, checkedAt: new Date(now).toISOString() });
+    out.push({ id: it.id, title: it.title, blocks: it.blocks, who: it.who || 'owner', needs: it.needs || [], ...(it.due ? { due: it.due, daysLeft: daysLeft(it.due, now) } : {}), ...r, checkedAt: new Date(now).toISOString() });
   }
   const done = new Set(out.filter(o => o.state === 'done').map(o => o.id));
   for (const o of out) if (o.state === 'open' && o.needs.some(n => !done.has(n))) { o.state = 'blocked'; o.basis = `等 ${o.needs.filter(n => !done.has(n)).join('、')} 先做完` }
@@ -38,8 +43,9 @@ export function evaluate(items, F = {}, now = Date.now()) {
 export const render = (rs, { brief = false, now = Date.now() } = {}) => {
   const icon = { done: '✅', open: '⏳', blocked: '⏸', unknown: '❓' }, t = new Date(now).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
   const mine = rs.filter(r => r.who === 'owner'), other = rs.filter(r => r.who !== 'owner' && r.state !== 'done'), nd = rs.filter(r => r.state === 'done').length;
-  const show = mine.filter(r => !brief || r.state !== 'done');
-  const lines = show.map(r => `  ${icon[r.state]} ${r.id}：${r.title}${r.blocks ? `（挡 ${r.blocks}）` : ''} ｜ ${r.basis}`);
+  const near = r => r.state !== 'done' && r.daysLeft != null && r.daysLeft <= 7, dueTag = r => !near(r) ? '' : r.daysLeft < 0 ? `⏰ 已过期 ${-r.daysLeft} 天（${r.due}）` : `⏰ 剩 ${r.daysLeft} 天到期（${r.due}）`;
+  const show = mine.filter(r => !brief || r.state !== 'done').sort((a, b) => (near(b) - near(a)) || (near(a) ? a.daysLeft - b.daysLeft : 0));   // 快到期的排最前（sort 稳定，其余保持登记顺序）
+  const lines = show.map(r => `  ${dueTag(r) ? dueTag(r) + ' ' : ''}${icon[r.state]} ${r.id}：${r.title}${r.blocks ? `（挡 ${r.blocks}）` : ''} ｜ ${r.basis}`);
   const who = { ai: 'AI', collab: '协作者' }, oth = other.length ? [`  （在等 AI / 协作者，不是所有者的事：${other.map(r => `${r.id}[${who[r.who] || r.who}]`).join('、')}）`] : [];
   return [`── 待所有者事项（机器核对于 ${t}；已做 ${nd} 项${brief ? '，不列' : ''}；❓=没法自动核对，别当待办转述）：`, ...(lines.length ? lines : ['  无']), ...oth].join('\n');
 };
@@ -65,7 +71,7 @@ export function gather(items) {
     if (v.kind === 'job_ok') {
       const runs = tryGh(`repos/${REPO}/actions/workflows/${v.workflow}/runs?per_page=${v.event ? 30 : 12}${v.event ? '&event=' + v.event : ''}`)?.workflow_runs; let hit = null;
       if (!runs) F.jobs[jobKey(v)] = undefined;
-      else { for (const r of runs) { const j = tryGh(`repos/${REPO}/actions/runs/${r.id}/jobs`)?.jobs?.find(x => x.name === v.job && x.conclusion === 'success'); if (j) { hit = { run: r.id, at: j.completed_at }; break } } F.jobs[jobKey(v)] = hit }
+      else { for (const r of runs) { const j = tryGh(`repos/${REPO}/actions/runs/${r.id}/jobs`)?.jobs?.find(x => x.name === v.job && jobPasses(x, v)); if (j) { hit = { run: r.id, at: j.completed_at }; break } } F.jobs[jobKey(v)] = hit }
     }
   }
   return F;

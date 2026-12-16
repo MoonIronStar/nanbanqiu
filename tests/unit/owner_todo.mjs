@@ -1,7 +1,7 @@
 // 所有者待办登记表（tools/lib/owner_todo.mjs，ADR 0019）：判定是纯函数，不碰网络。用 11-24 的真实事故当用例：做完的事不能再被报成待办。
 import fs from 'node:fs';
 import crypto from 'node:crypto'; import os from 'node:os'; import path from 'node:path'; import assert from 'node:assert';
-import { evaluate, render, ackTag, PROBE_RE, jobKey, loadRegistry, splitRegistry, mergeRegistry } from '../../tools/lib/owner_todo.mjs';
+import { evaluate, render, ackTag, PROBE_RE, jobKey, loadRegistry, splitRegistry, mergeRegistry, jobPasses, daysLeft } from '../../tools/lib/owner_todo.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const NOW = Date.parse('2026-11-24T06:00:00Z'), st = (items, F) => Object.fromEntries(evaluate(items, F, NOW).map(r => [r.id, r.state]));
 const reg = loadRegistry();
@@ -82,4 +82,20 @@ T('回执标记稳定', ackTag('x') === '<!-- nbq-owner-done:x -->');
 const noExit = items => items.filter(i => !i.title.startsWith('【已作废') && /nanbanqiu\.app\S*kbmode=(?!js)/.test(i.title) && !i.title.includes('换回')).map(i => i.id);
 T('自测 红：正式站实验模式待办没写换回', noExit([{ id: 'x', title: '开 https://www.nanbanqiu.app/melbourne/?dbg&kbmode=aria4 看看' }]).length === 1);
 T('正式站实验模式待办都写了换回', noExit(reg.items).length === 0, noExit(reg.items));
+// 12-16：作业 success 但关键步骤 skipped（deploy-notify 缺密钥跳过 17 次没人发现）不能算做完
+const ok = (n, c) => ({ name: n, conclusion: c });
+T('作业 success、没写 step = 通过（老行为不变）', jobPasses({ conclusion: 'success', steps: [] }, {}));
+T('自测 红：作业 success 但写明的步骤 skipped = 不通过', !jobPasses({ conclusion: 'success', steps: [ok('检查密钥', 'success'), ok('部署', 'skipped')] }, { step: '部署' }));
+T('写明的步骤不存在 = 不通过（改了步骤名要同改登记）', !jobPasses({ conclusion: 'success', steps: [ok('别的', 'success')] }, { step: '部署' }));
+T('作业 success 且步骤 success = 通过', jobPasses({ conclusion: 'success', steps: [ok('部署', 'success')] }, { step: '部署' }));
+T('作业失败 = 不通过', !jobPasses({ conclusion: 'failure', steps: [ok('部署', 'success')] }, { step: '部署' }));
+{ const wf = fs.readFileSync(new URL('../../.github/workflows/smoke.yml', import.meta.url), 'utf8');
+  T('登记的 step 在工作流里真有这一步', reg.items.filter(i => i.verify?.kind === 'job_ok' && i.verify.step).every(i => wf.includes(`- name: ${i.verify.step}`))); }
+// 12-16：外部硬期限（due）——剩 ≤ 7 天或过期的排最前并标 ⏰；做完的不标
+T('剩天数按日历日', daysLeft('2026-11-30', NOW) === 6 && daysLeft('2026-11-24', NOW) === 0 && daysLeft('2026-11-20', NOW) === -4 && daysLeft(undefined, NOW) === null);
+{ const items = [{ id: 'a', title: 'A' }, { id: 'far', title: 'F', due: '2027-01-30' }, { id: 'soon', title: 'S', due: '2026-11-28' }, { id: 'late', title: 'L', due: '2026-11-20' }, { id: 'fin', title: 'D', due: '2026-11-25' }];
+  const rs = evaluate(items, { acks: { fin: { at: '2026-11-24T05:00:00Z' } } }, NOW), o = render(rs, { brief: true, now: NOW }), ls = o.split('\n').slice(1);
+  T('过期的排第一、快到期的第二，其余保持登记顺序', ls.map(l => l.match(/ (\w+)：/)?.[1]).join() === 'late,soon,a,far', ls);
+  T('标 ⏰ 已过期 / 剩 N 天；远期不标', /⏰ 已过期 4 天（2026-11-20）/.test(o) && /⏰ 剩 4 天到期（2026-11-28）/.test(o) && !/⏰[^\n]*far/.test(o), o); }
+T('登记里的 due 都是合法日期', reg.items.filter(i => i.due).every(i => /^\d{4}-\d{2}-\d{2}$/.test(i.due) && !isNaN(Date.parse(i.due))));
 console.log(`owner_todo: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
