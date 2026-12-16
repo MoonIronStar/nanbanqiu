@@ -140,7 +140,7 @@ def bar():
     o = f'<path d="M0 {y + 12} Q{W / 2} {y - 12} {W} {y + 12} L{W} {H} L0 {H} Z" fill="{fill}"/>'
     o += f'<g transform="translate({W / 2 - 65} {cy - 8})"><circle cx="0" cy="-4" r="10" fill="{C["lime"]}"/><circle cx="14" cy="9" r="6.5" fill="{C["lime"]}" stroke="{fill}" stroke-width="2"/></g>'
     o += f'<text x="{W / 2 - 35}" y="{cy + 2}" font-family="{SANS}" font-weight="700" font-size="30" letter-spacing="9" fill="#F4EEE0">南伴球</text>'
-    o += f'<text x="{W / 2 + 3}" y="{cy + 34}" text-anchor="middle" font-family="{SANS}" font-weight="300" font-size="18" letter-spacing="6" fill="#F4EEE0" opacity=".48">www.nanbanqiu.com</text>'
+    o += f'<text x="{W / 2 + 3}" y="{cy + 34}" text-anchor="middle" font-family="{SANS}" font-weight="300" font-size="18" letter-spacing="6" fill="#F4EEE0" opacity=".48">www.nanbanqiu.app</text>'
     return o
 
 html = svg
