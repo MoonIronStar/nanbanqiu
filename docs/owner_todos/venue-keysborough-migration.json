@@ -1,0 +1,1 @@
+{"id":"venue-keysborough-migration","title":"批准正式库执行 20261213_venue_keysborough.sql（新增球场 Keysborough Tennis Club 和所在区 Keysborough 3173；只插两行数据、已有就跳过、可重复运行；测试库先跑过；同意后会话代跑 staging-migrate target=production ref=venue-keysborough，db-parity ✅ 再合 PR）","blocks":"新球场在正式站出现；venue-keysborough 的 PR 合并","verify":{"kind":"migration","file":"20261213_venue_keysborough.sql"},"who":"owner"}
