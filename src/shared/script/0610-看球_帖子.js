@@ -1,5 +1,5 @@
 /* ===== 一月看球：帖子行、首页「正在约 / 大家在聊」（#1006 §9 #16，原型 v36 postRow / homeFeed）=====
- * 读 GET /api/watch/posts（不用登录；登录时带身份，才看得到「已加入」）。约看信息读 post.meet = {at, place, capacity, count, cancelled, closed, joined, removed, thread, members（登录才有）}（后端 #1517 合并前没有这个字段，按普通帖画）。
+ * 读 GET /api/watch/posts（不用登录；登录时带身份，才看得到「已加入」）。约看信息读 post.meet = {at, place, capacity, members(人数), cancelled, closed, joined, removed, thread, last, people:[{id,is_host}]}（后端 #1522 合并前没有这个字段，按普通帖画）。
  * 只改自己这一块（#aoFeed），读回来不重画整页。场次页、球员圈、详情在后续 PR。 */
 const AOF={state:'loading',posts:[],profiles:{},busy:false,uid:undefined};
 async function aoRead(path,query){
@@ -10,11 +10,11 @@ const aoSesShort=k=>{const s=aoSessionParts(k);return +s.day.slice(8)+' 日'+(s.
 /* 标签：挂在哪个球员、哪一场；所在页面已经说明的那个不再重复（where = 'player' | 'session'） */
 function aoTags(p,where){const pl=p.player_key&&where!=='player'&&AO.doc&&aoPlayer(AO.doc,p.player_key);
   return (pl?`<span class="ao-pt who" style="--tone:${nbqColor(pl.color)}">${esc(pl.name)}</span>`:'')+(p.session_key&&where!=='session'?`<span class="ao-pt">${aoSesShort(p.session_key)}</span>`:'')}
-const aoLeft=m=>m.capacity?Math.max(0,m.capacity-(+m.count||0)):null;
-const aoSeats=m=>{const n=aoLeft(m);return n===null?(+m.count||0)+' 人':n?'还差 '+n+' 人':'人齐了'};
+const aoLeft=m=>m.capacity?Math.max(0,m.capacity-(+m.members||0)):null;
+const aoSeats=m=>{const n=aoLeft(m);return n===null?(+m.members||0)+' 人':n?'还差 '+n+' 人':'人齐了'};
 /* 全站唯一的帖子行：头像｜标题 / 一行说明 / 标签 … 状态 */
 function aoPostRow(p,where){const u=aoUserOf(AOF.profiles,p.user_id),m=p.meet,tg=aoTags(p,where),r=+p.replies||0,count=r?r+' 回复':'还没有回复',foot=!!(m||tg);
-  const tail=m?`<span class="ao-faces">${(m.members||[]).slice(0,3).map(x=>av(aoUserOf(AOF.profiles,typeof x==='string'?x:x.user_id||x.id))).join('')}</span><b class="${m.joined?'in':''}">${m.cancelled?'已取消':m.closed?'已结束':m.joined?'已加入':aoSeats(m)}</b>`:`<span>${count}</span>`;
+  const tail=m?`<span class="ao-faces">${(m.people||[]).slice(0,3).map(x=>av(aoUserOf(AOF.profiles,x.id))).join('')}</span><b class="${m.joined?'in':''}">${m.cancelled?'已取消':m.closed?'已结束':m.joined?'已加入':aoSeats(m)}</b>`:`<span>${count}</span>`;
   return `<li><button class="ao-row" data-ao="post" data-id="${esc(p.id)}">${av(u)}<span class="ao-rc"><span class="ao-rt">${esc(p.body)}</span><span class="ao-rm">${esc(u.name)}${m?` · ${esc(m.at)} · ${esc(m.place)}`:foot?'':' · '+count}</span>${foot?`<span class="ao-rf">${tg}<span class="ao-tail">${tail}</span></span>`:''}</span></button></li>`}
 const aoPostList=(list,where)=>`<ul class="ao-list">${list.map(p=>aoPostRow(p,where)).join('')}</ul>`;
 /* 首页：正在约（还有空位、我没加入的，关注的球员优先、场次早的优先）+ 大家在聊，各 3 条 */

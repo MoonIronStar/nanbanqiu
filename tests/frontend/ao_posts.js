@@ -4,10 +4,10 @@ const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
 const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17', end: '2027-01-31' }, players: [{ key: 'zqw', name: '郑钦文', short: '郑', color: '#B4472F' }, { key: 'alc', name: '阿卡', short: '阿', color: '#8A5A1E' }], sessions: [{ key: '2027-01-18:d', dayTime: '11:00' }], slots: [], matches: [], polls: [], places: [], guide: [], cards: [] };
-const meet = (o) => ({ at: '10:45', place: 'Garden Square 入口', capacity: 6, cancelled: false, closed: false, count: 3, joined: false, members: ['u1', { user_id: 'u2' }], ...o });
+const meet = (o) => ({ at: '10:45', place: 'Garden Square 入口', capacity: 6, cancelled: false, closed: false, members: 3, joined: false, people: [{ id: 'u1', is_host: true }, { id: 'u2' }], ...o });
 const POSTS = [
   { id: 'p1', user_id: 'u1', body: '一起进场，先占个好位置', replies: 0, player_key: 'zqw', session_key: '2027-01-18:d', meet: meet() },
-  { id: 'p2', user_id: 'u2', body: '人齐了的约看', replies: 0, player_key: null, session_key: '2027-01-19:n', meet: meet({ count: 6 }) },
+  { id: 'p2', user_id: 'u2', body: '人齐了的约看', replies: 0, player_key: null, session_key: '2027-01-19:n', meet: meet({ members: 6 }) },
   { id: 'p3', user_id: 'u2', body: '<img src=x onerror=window.__x=1>带什么', replies: 2, player_key: null, session_key: '2027-01-18:d' },
   { id: 'p4', user_id: 'u9', body: '没有标签的普通帖', replies: 0, player_key: null, session_key: null }];
 const PROFILES = { u1: { id: 'u1', nickname: '小林', avatar_kind: 'animal', avatar_animal: 'tiger', avatar_color: 'red' }, u2: { id: 'u2', nickname: 'Mia', avatar_kind: 'letter', avatar_color: 'paper' } };
