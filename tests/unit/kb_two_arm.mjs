@@ -35,13 +35,16 @@ const P = check(spec, real); T('真登记表：A1–A4 全部成立', P.length =
 // ---- 自测：每条都能变红 ----
 const red = (n, s, ctx) => { const r = check(s, { ...real, ...ctx }); T('自测红：' + n, r.length > 0, r) };
 const cp = () => JSON.parse(JSON.stringify(spec));
-{ const s = cp(); s.aria.push(Object.keys(s.todo)[0]); red('同一项在 aria 与 todo', s) }
+// todo 表清空后自测仍要有料：从 aria 表挪一项进 todo 当合成样本（先证明合成表本身是绿的，红才有意义）
+const withTodo = () => { const s = cp(); const k = s.aria.pop(); s.todo[k] = { why: '自测合成：aria 臂已知缺口的原因说明', by: '2027-01-15' }; return [s, k] };
+{ const [s] = withTodo(); const r = check(s, real); T('自测底：合成 todo 表本身全部成立', r.length === 0, r) }
+{ const [s, k] = withTodo(); s.aria.push(k); red('同一项在 aria 与 todo', s) }
 { const s = cp(); s.aria.push('frontend/nope_xyz'); red('表里有没注册的测试', s) }
-{ const s = cp(); const k = Object.keys(s.todo)[0]; delete s.todo[k]; red('删掉一个用键盘替身的测试（A2）', s) }
+{ const s = cp(); s.aria.pop(); red('删掉一个用键盘替身的测试（A2）', s) }
 { red('新键盘测试没登记（A2）', spec, { files: { ...files, 'zz_new_kb.js': "const { openKbPage } = require('../lib/kb_page.js')" } }) }
-{ const s = cp(); const k = Object.keys(s.todo)[0]; s.todo[k].why = '待查'; red('todo 原因太短', s) }
-{ const s = cp(); const k = Object.keys(s.todo)[0]; s.todo[k].by = '2027-03-31'; red('todo 期限晚于 deleteBy', s) }
-{ red('todo 过期', spec, { today: '2027-02-01' }) }
+{ const [s, k] = withTodo(); s.todo[k].why = '待查'; red('todo 原因太短', s) }
+{ const [s, k] = withTodo(); s.todo[k].by = '2027-03-31'; red('todo 期限晚于 deleteBy', s) }
+{ const [s] = withTodo(); red('todo 过期', s, { today: '2027-02-01' }) }
 { red('run_all 没注册 @aria', spec, { runAll: real.runAll.replace(/NBQ_KBARM: 'aria'/g, "NBQ_KBARM: 'js'") }) }
 { red('preload 没认 NBQ_KBARM', spec, { preload: real.preload.replace(/NBQ_KBARM === 'aria'/g, "NBQ_KBARM === 'x'") }) }
 console.log(`kb_two_arm: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
