@@ -58,6 +58,6 @@ try {
   T('前台不能直接加入（写走接口）', !(await b(`insert into watch_member(post_id,user_id) values ($1,$2)`, [P, B])).ok);
   T('前台不能改自己的行', !(await a(`update watch_member set left_at=now() where user_id=$1`, [A])).ok || +(await one(`select count(*) n from watch_member where user_id=$1 and left_at is not null`, [A])).n === 0);
   T('后台能读', (await as('nbq_admin')(`select 1 from watch_member`)).rows.length >= 2);
-  T('watch 线程现在前台读不到（thread_member 对 watch 为假，#25 才放开）', (await a(`select 1 from threads where id=$1`, [th])).rows.length === 0);
+  T('watch 线程：在组成员读得到，被移出的读不到（#25）', (await a(`select 1 from threads where id=$1`, [th])).rows.length === 1 && (await b(`select 1 from threads where id=$1`, [th])).rows.length === 0);
 } finally { await pool?.end(); c.stop?.() }
 console.log(`watch_member: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
