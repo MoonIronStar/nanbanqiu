@@ -1,0 +1,1 @@
+{"id":"watch-posts-migration","title":"正式库执行 20261217_watch_posts.sql（看球发帖函数 api_watch_post，来自 #1472；纯新增函数与限频规则；同意后会话代跑：staging-migrate target=production，之后 db-parity；e1b0b15 的 smoke 红即因它未在正式库执行）","blocks":"看球发帖上线、main smoke 转绿","verify":{"kind":"migration","file":"20261217_watch_posts.sql"}}

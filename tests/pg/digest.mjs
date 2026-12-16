@@ -164,7 +164,7 @@ try {
   r = await as('nbq_digest', `select api_handoff_new('x')`); T('nbq_digest 调不了 api_*', denied(r), r);
   const fnPrivs = (await q(`select p.oid::regprocedure::text f from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind='f' and has_function_privilege('nbq_digest', p.oid, 'execute')
      and not exists (select 1 from pg_depend d where d.objid=p.oid and d.deptype='e')`)).rows.map(x => x.f).sort();
-  T('nbq_digest 能执行的业务函数恰好是两个', JSON.stringify(fnPrivs) === JSON.stringify(['digest_get(text,date)', 'digest_set_result(text,date,text,jsonb,text)']), fnPrivs);
+  T('nbq_digest 能执行的业务函数恰好是这四个（读 / 写 × 日 / 周）', JSON.stringify(fnPrivs) === JSON.stringify(['digest_get(text,date)', 'digest_get(text,date,text)', 'digest_set_result(text,date,text,jsonb,text)', 'digest_set_result(text,date,text,jsonb,text,text)']), fnPrivs);
   for (const role of ['nbq_user', 'nbq_viewer', 'nbq_admin', 'anon', 'authenticated']) {
     r = await as(role, `select count(*) from digests`); T(role + ' 读不到 digests', denied(r), r);
     for (const f of [`digest_snapshot('melb', current_date)`, `digest_games('melb', current_date)`, `digest_get('melb', null)`, `digest_set_result('melb', current_date, 'failed', null, 'x')`]) {
@@ -174,10 +174,53 @@ try {
   r = await as('nbq_service', `select count(*) from digests`); T('nbq_service 能读 digests（后台页 / 重出图用）', r.ok, r);
   r = await as('nbq_service', `select digest_get('melb', null)`); T('nbq_service 不能调 digest_get（出图 CI 专用）', denied(r), r);
 
+  // ---------- 每周球局（Issue #1485 PR 1）：kind='week'，自然周（周一到周日）----------
+  const wk = async (d = null, city = 'melb') => (await one(`select digest_week_snapshot($1, $2::date) s`, [city, d])).s;
+  const mons = await one(`select (date_trunc('week', now() at time zone 'Australia/Melbourne'))::date::text this_mon, (date_trunc('week', now() at time zone 'Australia/Melbourne') + interval '7 days')::date::text next_mon, (date_trunc('week', now() at time zone 'Australia/Melbourne') + interval '14 days')::date::text mon2, (date_trunc('week', now() at time zone 'Australia/Melbourne') + interval '13 days')::date::text sun1`);
+  const NM = mons.next_mon;
+  const dayOf = async n => (await one(`select (date '${NM}' + ${n})::text d`)).d;
+  const [mon0, sun0, wed1, sun1, mon2d] = [await dayOf(-8), await dayOf(-1), await dayOf(2), await dayOf(6), await dayOf(7)];
+  const wIn1 = await game({ start: at(NM, '00:00'), venue: VA }), wIn2 = await game({ start: at(sun1, '23:30'), venue: VB, cap: 2, type: 'singles' }), wIn3 = await game({ start: at(wed1, '12:00'), venue: VA, join: [P1] });
+  const wOutPrev = await game({ start: at(sun0, '23:59') }), wOutNext = await game({ start: at(mon2d, '00:00') }), wOutWomen = await game({ start: at(wed1, '13:00'), tags: '{women}' }), wOutFull = await game({ start: at(wed1, '14:00'), cap: 2, join: [P1] }), wOutPriv = await game({ start: at(wed1, '15:00'), vis: 'private' });
+  T('周快照：给下周任意一天 → 冻结成那一周的周一，kind=week，week_end=周日', await (async () => { const s = await wk(wed1);
+    return s.kind === 'week' && s.for_date === NM && s.snapshot.for_date === NM && s.snapshot.week_end === sun1 && s.snapshot.kind === 'week' && s.status === 'snapshot' && s.snapshot.tz === 'Australia/Melbourne' })());
+  let w = await wk(NM); const wc = codes(w.snapshot.games);
+  T('周快照窗口：周一 00:00、周日 23:30、周中都在；前一周周日 23:59、下下周一 00:00 不在', [wIn1, wIn2, wIn3].every(g => wc.includes(g.code)) && !wc.includes(wOutPrev.code) && !wc.includes(wOutNext.code), wc);
+  T('周快照口径与日版一致：女生局 / 已满 / 私人局都不在', !wc.includes(wOutWomen.code) && !wc.includes(wOutFull.code) && !wc.includes(wOutPriv.code));
+  T('周快照：game_count / spots_total 对得上、按开打时间排序、不含昵称和球局 id', w.snapshot.game_count === w.snapshot.games.length && w.snapshot.spots_total === w.snapshot.games.reduce((a, g) => a + g.spots_left, 0)
+    && w.snapshot.games.every((g, i, a) => !i || a[i - 1].starts_at <= g.starts_at) && !/秘密发起人/.test(JSON.stringify(w)) && !JSON.stringify(w).includes(wIn1.id) && w.snapshot.games.find(g => g.share_code === wIn3.code).spots_left === 2);
+  await game({ start: at(wed1, '16:00') });
+  const w2 = await wk(NM);
+  T('周快照冻结：新发的局不改快照，同一行同内容；换成周内另一天调也是同一行', w2.id === w.id && JSON.stringify(w2.snapshot) === JSON.stringify(w.snapshot) && (await wk(sun1)).id === w.id);
+  T('周快照只有一行，且和日快照互不干扰（同 city 同 for_date 可各有一行）', await (async () => {
+    await q(`insert into digests(city,kind,for_date,snapshot) values ('melb','day',$1::date,'{}')`, [NM]);
+    const d = (await one(`select digest_get('melb', $1::date) g`, [NM])).g, wg = (await one(`select digest_get('melb', $1::date, 'week') g`, [NM])).g;
+    return +(await one(`select count(*) n from digests where kind='week' and for_date=$1::date`, [NM])).n === 1 && d.kind === 'day' && d.id !== w.id && wg.id === w.id && await bad(`insert into digests(city,kind,for_date,snapshot) values ('melb','week',$1::date,'{}')`, [NM], /duplicate key/) })());
+  T('日快照只认 day 行：同日期有周行时，digest_snapshot 不会把周行当日行', await (async () => { await q(`insert into digests(city,kind,for_date,snapshot) values ('melb','week',$1::date,$2)`, [tmr, JSON.stringify({ x: 1 })]);
+    const s = (await one(`select digest_snapshot('melb', $1::date) s`, [tmr])).s; return s.kind === 'day' && s.id === snap.id })());
+  T('本周（不给日期）：for_date = 当地本周周一；上周 / 下下周 / 未知城市 / 日期乱给：invalid', (await wk()).for_date === mons.this_mon && await bad(`select digest_week_snapshot('melb', $1::date)`, [mon0], /date/) && await bad(`select digest_week_snapshot('melb', $1::date)`, [mons.mon2], /date/)
+    && await bad(`select digest_week_snapshot('xxx')`, [], /city_or_date/) && await bad(`select digest_games_range('melb', $1::date, $1::date, now())`, [NM], /city_or_date/) && await bad(`select digest_games_range('melb', $2::date, $1::date, now())`, [NM, mon2d], /city_or_date/));
+  T('digest_get 的 kind：不给日期按 kind 取最早未出图的；kind 乱给 invalid', (await one(`select digest_get('melb', null, 'week') g`)).g.kind === 'week' && await bad(`select digest_get('melb', null, 'month')`, [], /kind/) && await bad(`select digest_set_result('melb', '${NM}', 'failed', null, 'x', 'month')`, [], /kind/));
+  await q(`select digest_set_result('melb', $1::date, 'rendered', '["posters/melb/week-${NM}/a.jpg"]', null, 'week')`, [NM]);
+  T('digest_set_result 带 week：只改周行，日行不动', (await one(`select status from digests where kind='week' and city='melb' and for_date=$1::date`, [NM])).status === 'rendered' && (await one(`select status from digests where kind='day' and city='melb' and for_date=$1::date`, [NM])).status === 'snapshot');
+  T('digest_set_result 不带 kind = 日行（老调用兼容）；周行日期对不上日行 → not_found', await bad(`select digest_set_result('melb', '${mons.this_mon}', 'failed', null, 'x')`, [], /not_found/));
+  // 周窗口 × 夏令时：开始周（2026-09-28 ~ 10-04，一周 167 小时）、结束周（2027-03-29 ~ 04-04，一周 169 小时）
+  const wide = async (city, f, t) => (await one(`select digest_games_range($1, $2::date, $3::date, timestamptz '2026-01-01 00:00:00+11') g`, [city, f, t])).g;
+  const dstWeek = async (from, mid, endd, after, before) => { const a = (await game({ start: at(from, '00:10'), venue: VB })).code, b = (await game({ start: at(mid, '12:00'), venue: VB })).code, c = (await game({ start: at(endd, '23:50'), venue: VB })).code, x = await gb(at(after, '00:00')), y = await gb(at(before, '23:59'));
+    const r = codes(await wide('melb', from, after)); return r.includes(a) && r.includes(b) && r.includes(c) && !r.includes(x) && !r.includes(y) };
+  T('夏令时开始周（周一到周日跨切换）：周一 00:10、周中、周日 23:50 都在，前后一周的不在', await dstWeek('2026-09-28', '2026-10-02', '2026-10-04', '2026-10-05', '2026-09-27'));
+  T('夏令时结束周：同上', await dstWeek('2027-03-29', '2027-04-02', '2027-04-04', '2027-04-05', '2027-03-28'));
+  T('周窗口 = 7 个当地日（用 digest_games_range 取 7 天 = 逐日 digest_games 拼起来）', await (async () => { const all = codes(await wide('melb', '2027-03-29', '2027-04-05')); const parts = []; for (let i = 0; i < 7; i++) parts.push(...codes(await one(`select digest_games('melb', (date '2027-03-29' + $1::int), timestamptz '2026-01-01 00:00:00+11') g`, [i]).then(r => r.g)));
+    return JSON.stringify(all) === JSON.stringify(parts) && all.length >= 3 })());
+  T('日版行为不变：digest_games 与 digest_games_range(D, D+1) 逐字相同', JSON.stringify(await run()) === JSON.stringify((await one(`select digest_games_range('melb', $1::date, $1::date + 1, ${NOW}) g`, [D])).g));
+  for (const [role, can] of [['nbq_service', true], ['nbq_digest', false], ['nbq_user', false], ['nbq_admin', false], ['nbq_viewer', false], ['anon', false], ['authenticated', false]]) {
+    r = await as(role, `select digest_week_snapshot('melb') s`); T(role + (can ? ' 能' : ' 不能') + '调 digest_week_snapshot', can ? r.ok : denied(r), r);
+    r = await as(role, `select digest_games_range('melb', current_date, current_date + 1, now()) s`); T(role + (can ? ' 能' : ' 不能') + '调 digest_games_range', can ? r.ok : denied(r), r) }
+
   // 可重复执行：迁移文件再跑一遍，不报错、不丢数据
-  const fs = await import('fs'); const mig = fs.readFileSync(path.join(DIR, 'server/migrations/20261126_digests.sql'), 'utf8');
+  const fs = await import('fs'); const mig = fs.readFileSync(path.join(DIR, 'server/migrations/20261216_digest_week.sql'), 'utf8'); const nBefore = +(await one(`select count(*) n from digests`)).n;
   let again = true; try { await q(mig); await q(mig) } catch (e) { again = e.message }
-  T('迁移文件可重复执行，数据还在', again === true && +(await one(`select count(*) n from digests`)).n === 2 && +(await one(`select count(*) n from schema_migrations where version='20261126_digests'`)).n === 1, again);
+  T('迁移文件可重复执行，数据还在', again === true && +(await one(`select count(*) n from digests`)).n === nBefore && nBefore >= 2 && +(await one(`select count(*) n from schema_migrations where version='20261216_digest_week'`)).n === 1 && +(await one(`select count(*) n from pg_proc where proname in ('digest_get','digest_set_result')`)).n === 4, again);
 } catch (e) { fail++; console.log('FAIL 异常', e.stack || e.message) }
 finally { try { await pool?.end() } catch (_) { } c.stop() }
 console.log(`digest: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
