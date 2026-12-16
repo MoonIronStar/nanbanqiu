@@ -24,7 +24,8 @@ export function check(spec, { runAll, preload, files, today }) {
     else if (today > v.by) out.push(`A3 todo ${id} 过期（${v.by}）：修好挪进 aria，或在 PR 里写理由改期限`) }
   for (const [id, why] of Object.entries(spec.js_only || {})) if (typeof why !== 'string' || why.length < 6) out.push(`A1 js_only ${id} 缺理由`);
   if (!/spec', 'kb_two_arm\.json'/.test(runAll) || !/id \+ '@aria'/.test(runAll) || !/NBQ_KBARM: 'aria'/.test(runAll)) out.push('A4 run_all 没有按 kb_two_arm.json 注册 <id>@aria（NBQ_KBARM=aria）');
-  if (!/w === '非 iOS'/.test(preload) || !/kbArmCheck\(p\)/.test(preload)) out.push('A5 preload 没有在 aria 臂每页加载后核对 NBQ_KBWHY（页面没被当成 iOS 时会静悄悄按 js 跑）');
+  // A5 三处都要锚住：读的是 NBQ_KBWHY、挂在 load 上、挂载条件是 aria 臂（#1494 独立复核建议 1：只查 kbArmCheck(p) 字样时，条件改成 js 或事件换掉仍通过，自检静悄悄失效）
+  if (!/w === '非 iOS'/.test(preload) || !/page\.on\('load', \(\) => page\.evaluate\(\(\) => window\.NBQ_KBWHY\)/.test(preload) || !/if \(process\.env\.NBQ_KBARM === 'aria'\) kbArmCheck\(p\)/.test(preload)) out.push('A5 preload 没有在 aria 臂每页加载后核对 NBQ_KBWHY（页面没被当成 iOS 时会静悄悄按 js 跑）');
   if (!/process\.env\.NBQ_KBARM === 'aria'/.test(preload) || !/'-webkit-touch-callout'/.test(preload) || !/nbq_ff_kbaria', '1'/.test(preload)) out.push('A4 preload 没有在 NBQ_KBARM=aria 时把页面当成 iOS、开关强制开');
   return out }
 
@@ -49,5 +50,8 @@ const withTodo = () => { const s = cp(); const k = s.aria.pop(); s.todo[k] = { w
 { const [s] = withTodo(); red('todo 过期', s, { today: '2027-02-01' }) }
 { red('run_all 没注册 @aria', spec, { runAll: real.runAll.replace(/NBQ_KBARM: 'aria'/g, "NBQ_KBARM: 'js'") }) }
 { red('preload 不核对实际模式', spec, { preload: real.preload.replace(/kbArmCheck\(p\)/g, 'void 0') }) }
+{ red('preload 自检挂到 js 臂（A5）', spec, { preload: real.preload.replace("if (process.env.NBQ_KBARM === 'aria') kbArmCheck(p)", "if (process.env.NBQ_KBARM === 'js') kbArmCheck(p)") }) }
+{ red('preload 自检换了事件（A5）', spec, { preload: real.preload.replace("page.on('load', () => page.evaluate(() => window.NBQ_KBWHY)", "page.on('close', () => page.evaluate(() => window.NBQ_KBWHY)") }) }
+{ red('preload 自检读错变量（A5）', spec, { preload: real.preload.replace('window.NBQ_KBWHY)', 'window.NBQ_KBMODE)') }) }
 { red('preload 没认 NBQ_KBARM', spec, { preload: real.preload.replace(/NBQ_KBARM === 'aria'/g, "NBQ_KBARM === 'x'") }) }
 console.log(`kb_two_arm: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
