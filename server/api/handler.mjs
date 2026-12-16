@@ -193,6 +193,14 @@ async function sbPosts(q, d, rows, lim) {
   return { posts, next, topics: Object.fromEntries((tids.length ? (await q(SB_TOPICS_SQL, [tids])).rows : []).map(t => [t.id, t])),
     profiles: Object.fromEntries((uids.length ? (await q(SB_PROFILES_SQL, [uids])).rows : []).map(x => [x.id, x])) };
 }
+// 看球帖带上约看信息（时间 / 地点 / 人数 / 成员）：规则全在 api_watch_meets 里；成员资料并进 profiles
+async function watchMeets(q, out, posts) {
+  const meets = (await one(q, 'select api_watch_meets($1::uuid[]) as r', [posts.map(x => x.id)])).r;
+  for (const x of posts) if (meets[x.id]) x.meet = meets[x.id];
+  const uids = [...new Set(Object.values(meets).flatMap(m => m.members ?? []))].filter(id => !out.profiles[id]);
+  if (uids.length) for (const r of (await q(SB_PROFILES_SQL, [uids])).rows) out.profiles[r.id] = r;
+  return out;
+}
 
 const ROUTES = {
   // 已登录的页面要一个一次性交接码（明文只在这次响应里出现一次，库里只存 sha256；24 小时内有效，每人每天 5 个）
@@ -617,11 +625,12 @@ const ROUTES = {
   'GET /api/watch/posts': (req, d, p) => act(req, d, p, async q => {
     const { u, lim, ts, id } = sbPage(req, 'cursor'), session = u.get('session'), player = u.get('player'), kind = u.get('kind');
     if ((session !== null && !/^\d{4}-\d{2}-\d{2}:[dn]$/.test(session)) || (player !== null && !/^[a-z0-9_-]{1,40}$/.test(player)) || (kind !== null && !['player', 'session'].includes(kind))) throw bad();
-    const n = lim ?? 20; return sbPosts(q, d, (await q(WATCH_FEED_SQL, [session, player, kind, ts, id, n + 1])).rows, n) }, { body: false, anon: true }),
+    const n = lim ?? 20, out = await sbPosts(q, d, (await q(WATCH_FEED_SQL, [session, player, kind, ts, id, n + 1])).rows, n); return watchMeets(q, out, out.posts) }, { body: false, anon: true }),
   'GET /api/watch/posts/:id': (req, d, p) => act(req, d, p, async (q, b, x) => {
     const post = (await q(WATCH_POST_SQL, [x.id])).rows[0]; if (!post) throw Object.assign(new Error('not_found'), { code: 'P0001' });
     const replies = (await q(SB_REPLIES_SQL, [x.id])).rows, uids = [...new Set([post.user_id, ...replies.flatMap(r => [r.user_id, r.to_user])].filter(Boolean))];
-    return { post: (await sbPhotos(q, d, [post]))[0], replies, profiles: Object.fromEntries((await q(SB_PROFILES_SQL, [uids])).rows.map(r => [r.id, r])) } }, { ids: ['id'], body: false, anon: true }),
+    const out = { post: (await sbPhotos(q, d, [post]))[0], replies, profiles: Object.fromEntries((await q(SB_PROFILES_SQL, [uids])).rows.map(r => [r.id, r])) };
+    return watchMeets(q, out, [out.post]) }, { ids: ['id'], body: false, anon: true }),
   'POST /api/watch/posts': (req, d, p) => act(req, d, p, async (q, b) =>
     (await one(q, 'select api_watch_post($1::jsonb) as r', [JSON.stringify({ text: b.text, player: b.player, session: b.session, ...(b.meet === undefined ? {} : { meet: b.meet }) })])).r, { idem: 'POST /api/watch/posts' }),
   // 一月看球 #24（第三批）：约看加入 / 退出 / 移出 / 取消。规则（开关 off_ao_meet、锁父行、满员、屏蔽、被移出、限频）全在 api_watch_* 里；加入本身幂等，不另认 Idempotency-Key
