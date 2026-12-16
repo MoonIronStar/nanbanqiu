@@ -25,6 +25,16 @@ PAL = dict(SKINS['paper'])
 
 YARRA = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'yarra_main.json')))   # 只留 Yarra 主河道（由 osm_melb.json 的河线按最短路连出）
 
+# make_map.py（任意数据出图）改这几项；默认值 = 每周球局海报原样
+KEEP = (T.CBD,)            # 取景时一定要装进画面的点
+FAR = .30                  # 离中位点多远（度）算「远处」，改成边缘箭头
+END = None                 # 结束日期，默认开始日 + 6 天
+TITLE = '本周，墨尔本附近'
+RIVERS = [YARRA]
+RIVER_W = 10
+LOADER = None              # LOADER(bbox) -> (底图 dict, 河线列表)：按画面范围现取底图
+UNLABELED = []             # 只画了钉、没放下名字的球场
+
 def view_bbox(pad=60):
     """画布四角（加 pad）反投影回经纬度，用来只取画面附近的底图数据。"""
     lng0, lat0, k, ox, oy = T.FIT
@@ -51,7 +61,7 @@ def basemap(bb):
         for i, c in enumerate(PAL['shells']):
             wd = (n - i) * 2 * 17
             g += f'<g clip-path="url(#seaclip)"><path d="{sea}" fill="none" stroke="#06302F" stroke-opacity=".18" stroke-width="{wd + 5}" stroke-linejoin="round" filter="url(#bl6)" transform="translate(2 4)"/><path d="{sea}" fill="none" stroke="{c}" stroke-width="{wd}" stroke-linejoin="round"/></g>'
-    g += f'<path d="{path([YARRA])}" fill="none" stroke="{PAL["river"]}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>'
+    g += f'<path d="{path(RIVERS)}" fill="none" stroke="{PAL["river"]}" stroke-width="{RIVER_W:.1f}" stroke-linecap="round" stroke-linejoin="round"/>'
     g += f'<path d="{path(lines("rail", bb))}" fill="none" stroke="{PAL["rail"]}" stroke-opacity=".7" stroke-width="1.2" stroke-dasharray="7 5"/>'
     # 海报化：只留两级干道，细、淡、无描边；不画小路 / 铁路 / 球场小点
     for k, w, op in (('t', 2.2, .55), ('m', 3.6, .9)):
@@ -62,22 +72,25 @@ def basemap(bb):
     return g, sea
 
 def svg(skin='paper'):
-    global PAL
+    global PAL, OSM, RIVERS
     PAL = dict(SKINS[skin]); dark = PAL['dark']
-    vs, total_games = data(); near, far = outliers(vs)
+    vs, total_games = data(); near, far = outliers(vs, FAR)
     if total_games > 40: near = by_suburb(near)
-    T.fit([(v['lng'], v['lat']) for v in near], box=BOX, pad=.05, keep=(T.CBD,)); KX = T.FIT[2]
-    bb = view_bbox(); spots = sum(v['s'] for v in vs)
+    T.fit([(v['lng'], v['lat']) for v in near], box=BOX, pad=.05, keep=KEEP); KX = T.FIT[2]
+    bb = view_bbox()
+    if LOADER: OSM, RIVERS = LOADER(bb)
+    spots = sum(v['s'] for v in vs)
     land, sea = basemap(bb)
     b = f'<defs><clipPath id="seaclip"><path d="{sea}"/></clipPath></defs>' + land
     pins = cluster(near, mind=34)
     top = max(pins, key=lambda p: p['s']); top['top'] = True
     blocked = [(0, 0, W, 450), (0, BAR_Y - 40, W, H)]
     rad = lambda p: 25 if p.get('top') else 12 + min(p['s'], 5) * 2.2
-    info = lambda p: f'{p["g"]} 局 · 缺 {p["s"]} 位'
+    info = lambda p: f'{p["g"]} 局' + (f' · 缺 {p["s"]} 位' if p['s'] else '')
     nm = lambda p: short(p['names'][0], 22, 320, True) + (f' 等 {len(p["names"])} 处' if len(p['names']) > 1 else '')
     tw = lambda p: max(text_w(nm(p), 22, True), text_w(info(p), 16)) + 6
     lab = place_labels(pins, tw, blocked, bounds=(MG, 450, W - MG, BAR_Y - 40), rad=rad, h=50)
+    UNLABELED[:] = [n for i, p in enumerate(pins) if i not in lab for n in p['names']]
     # 热度光晕（topo）
     if dark:
         for p in pins:
@@ -109,11 +122,12 @@ def svg(skin='paper'):
     b += f'<defs><linearGradient id="fadeT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{PAL["paper"]}"/><stop offset=".7" stop-color="{PAL["paper"]}"/><stop offset="1" stop-color="{PAL["paper"]}" stop-opacity="0"/></linearGradient></defs><rect width="{W}" height="470" fill="url(#fadeT)"/>'
     if not SNAP: b += demo_badge(ink=PAL['ink'])
     # 标题：一个字号（衬线），只有数字用强调色；上面一行小日期，下面一行小说明
-    e = TOMORROW + datetime.timedelta(days=6)
-    date = f'{TOMORROW.month}月{TOMORROW.day}日 周{WD[TOMORROW.weekday()]}　—　{e.month}月{e.day}日 周{WD[e.weekday()]}'
+    e = END or TOMORROW + datetime.timedelta(days=6)
+    day = lambda d: f'{d.month}月{d.day}日 周{WD[d.weekday()]}'
+    date = day(TOMORROW) if e == TOMORROW else f'{day(TOMORROW)}　—　{day(e)}'
     b += f'<text x="{MG}" y="152" font-family="{SANS}" font-size="27" font-weight="500" letter-spacing="4" fill="{PAL["ink"]}" opacity=".6">{esc(date)}</text>'
     b += f'<rect x="{MG}" y="176" width="36" height="2.5" fill="{PAL["clay"]}"/>'
-    b += (f'<text x="{MG}" y="268" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="3" fill="{PAL["ink"]}">本周，墨尔本附近</text>'
+    b += (f'<text x="{MG}" y="268" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="3" fill="{PAL["ink"]}">{esc(TITLE)}</text>'
           f'<text x="{MG}" y="350" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="3" fill="{PAL["ink"]}">有 <tspan id="hn" fill="{PAL["clay"]}">{total_games}</tspan> 场球局。</text>')
     b += f'<text x="{MG}" y="404" font-family="{SANS}" font-size="28" letter-spacing="3" fill="{PAL["ink"]}" opacity=".7">分布在 {len(vs)} 个球场</text>'
     b += grain(.08, light=True)
