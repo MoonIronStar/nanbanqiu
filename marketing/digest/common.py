@@ -53,7 +53,9 @@ from PIL import ImageFont
 _F = {}
 def text_w(s, size, bold=False):
     k = (size, bold)
-    if k not in _F: _F[k] = ImageFont.truetype(f'/usr/share/fonts/opentype/noto/NotoSansCJK-{"Bold" if bold else "Regular"}.ttc', size)
+    if k not in _F:
+        noto = f'/usr/share/fonts/opentype/noto/NotoSansCJK-{"Bold" if bold else "Regular"}.ttc'
+        _F[k] = ImageFont.truetype(noto if os.path.exists(noto) else '/System/Library/Fonts/Hiragino Sans GB.ttc', size)   # 后者 = Mac 本机
     return _F[k].getlength(s)
 
 GRAIN_SVG = '<svg class="grain" width="1080" height="1440"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="8"/><feColorMatrix type="saturate" values="0"/></filter><rect width="1080" height="1440" filter="url(#g)"/></svg>'
