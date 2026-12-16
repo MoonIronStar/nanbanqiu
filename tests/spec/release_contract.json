@@ -23,7 +23,7 @@
   "NBQ_ME2_ON": true,
   "NBQ_AO_ON": false,
   "NBQ_LOGINSAFE_ON": true,
-  "NBQ_KBARIA_ON": false
+  "NBQ_KBARIA_ON": true
  },
  "flag_meta": {
   "NBQ_PROMPT_COORD_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "T6（#1430）各片接完、真机核对通过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_prompt_coord、后台清单）" },
