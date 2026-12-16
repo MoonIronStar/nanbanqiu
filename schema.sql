@@ -10615,6 +10615,28 @@ begin
 end $$;
 insert into schema_migrations(version) values ('20261219_watch_chat') on conflict do nothing;
 
+-- 一月看球 #1006（方案 §4.5，ADR 0028）：投票清理任务。到 2027-03-31（墨尔本）之后删澳网 2027 的投票（watch_vote），关注 / 我要去保留。
+--   job_watch_cleanup(p_now)：可重复执行；只删 event_id='ao27' 且 p_now 已过 2027-03-31 墨尔本当天结束（= 2027-04-01 00:00 墨尔本）的投票；返回删除行数并记 job_runs 'watch_cleanup'。
+--   定时登记（pg_cron，每天 16:25 UTC = 墨尔本凌晨）：迁移里不能写动态 SQL，所以 schema.sql 里登记（新库自动有）；正式库在 Supabase 里补一次 select cron.schedule('nbq_watch_cleanup','25 16 * * *','select job_watch_cleanup()')，见 owner_todos watch-api-migrations。
+-- 回退：select cron.unschedule('nbq_watch_cleanup')；drop function job_watch_cleanup(timestamptz)。已删的投票不可恢复（按设计承诺本来就要删）。
+create or replace function job_watch_cleanup(p_now timestamptz default now()) returns int language plpgsql security definer set search_path = public as $$
+declare t0 timestamptz := clock_timestamp(); n int := 0;
+begin
+  if p_now >= timestamp '2027-04-01 00:00' at time zone 'Australia/Melbourne' then
+    delete from watch_vote where event_id = 'ao27';
+    get diagnostics n = row_count;
+  end if;
+  return nbq_job_log('watch_cleanup', n, t0);
+end $$;
+revoke execute on function job_watch_cleanup(timestamptz) from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant execute on function job_watch_cleanup(timestamptz) to nbq_service;
+
+insert into schema_migrations(version) values ('20261220_watch_cleanup') on conflict do nothing;
+
+do $$ begin if exists (select 1 from pg_extension where extname = 'pg_cron') then
+  execute $c$select cron.schedule('nbq_watch_cleanup', '25 16 * * *', 'select job_watch_cleanup()')$c$;
+end if; end $$;
+
 -- 一月看球（#1006，ADR 0028，第三批）：发起约看。可重复运行；不带 meet 的发帖行为不变。
 --   · meet = {at:'HH:MM', place:固定碰头点名称, capacity:2|4|6|null}；必须带场次且场次没结束
 --   · 时间 / 地点只认内容里的 meetTimes / places，内容没配时用定稿原型 v36 的固定值（见 watch_meet_options），不能手填
