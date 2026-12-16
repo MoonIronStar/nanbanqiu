@@ -48,7 +48,7 @@ r = run('9', [fullRun], '--grep=side_notif'); T('--grep 不配 --local：退出 
 r = run('9', [fullRun], '--local', '--grep=a;rm'); T('选测入参有怪字符：退出 2，不触发', r.code === 2 && !r.calls, r);
 // 验收②：pr_state.sh ready 认「本机测过」用的过滤原样拿来跑，选测运行（哪怕成功、从 main 触发）不会被认
 const ps = fs.readFileSync(path.join(ROOT, 'tools/pr_state.sh'), 'utf8').match(/local-tests\.yml\/runs[^"]*" --jq "((?:[^"\\]|\\.)*)"/);
-const jqr = ps && spawnSync('jq', ['-r', ps[1].replace(/\\"/g, '"').replace(/\$FULL/g, SHA)], { input: JSON.stringify({ workflow_runs: [{ ...selRun, html_url: 'u/sel' }, { ...fullRun, html_url: 'u/full' }] }), encoding: 'utf8' });
+const jqr = ps && spawnSync('jq', ['-r', ps[1].replace(/\\"/g, '"').replace(/\$(?:FULL|1)/g, SHA)], { input: JSON.stringify({ workflow_runs: [{ ...selRun, html_url: 'u/sel' }, { ...fullRun, html_url: 'u/full' }] }), encoding: 'utf8' });
 T('pr_state.sh ready 的过滤：只认完整代跑，不认选测运行', jqr && jqr.status === 0 && /u\/full/.test(jqr.stdout) && !/u\/sel/.test(jqr.stdout), ps ? jqr.stdout + jqr.stderr : '没在 pr_state.sh 里找到 local-tests 的过滤');
 const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/local-tests.yml'), 'utf8');
 T('工作流标题后缀和 ci_wait 的写法一致（「（只跑 grep=… only=…）」）', wf.includes("format('（只跑{0}{1}）', inputs.grep && format(' grep={0}', inputs.grep) || '', inputs.only && format(' only={0}', inputs.only) || '')"));

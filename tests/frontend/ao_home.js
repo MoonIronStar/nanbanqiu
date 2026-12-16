@@ -22,7 +22,7 @@ const CARDS = [
       const ctx = await b.newContext({ viewport: { width: width || (W ? 1360 : 390), height: 844 }, timezoneId: tz });
       await ctx.addInitScript(t => { Date.now = () => t }, NOW.getTime());   // 只定住 Date.now（page.clock 和测试预载的计时器补丁冲突）
       if (flag) await ctx.addInitScript(() => localStorage.setItem('nbq_ff_ao', '1'));
-      if (cache) await ctx.addInitScript(c => localStorage.setItem('nbq_ao_doc', c), JSON.stringify(cache));
+      if (cache) await ctx.addInitScript(c => localStorage.setItem('nbq_ao_doc', c), JSON.stringify({ sv: 1, ...cache }));
       await ctx.route('https://ausopen.com/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: 'ao' }));   // 官网链接：新窗口不出网
       const p = await ctx.newPage(); p.on('pageerror', x => errs.push(f + ' ' + x.message)); p.asks = [];
       await p.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML }));
@@ -43,11 +43,11 @@ const CARDS = [
     T(f + ' 投票卡不画投票（第二批）', !/○/.test(cards[1]) && /35°/.test(cards[1]), cards[1]);
     T(f + ' 标题转义，不执行', /<img/.test(cards[0]) && !(await p.evaluate(() => window.__x)), cards[0]);
     const btns = await p.$$eval('#aoCards .ao-card:first-child [data-ao="go"]', a => a.map(e => e.textContent));
-    T(f + ' 按钮只画做好了去向的（日历第 #8 卡才有）', btns.join() === '官网', btns);
+    T(f + ' 按钮只画做好了去向的（post 第二批才有）', btns.join() === '看赛程,官网', btns);
     T(f + ' 写明非官方', /非赛事官方/.test(await p.innerText('#aoPage')));
     T(f + ' 存进缓存', JSON.parse(await p.evaluate(() => localStorage.getItem('nbq_ao_doc'))).version === 3);
     const pop = p.context().waitForEvent('page', { timeout: 3000 });
-    await p.click('#aoCards [data-ao="go"]'); const np = await pop; await np.waitForLoadState();
+    await p.click('#aoCards .ao-card:first-child [data-ao="go"]:last-child'); const np = await pop; await np.waitForLoadState();
     T(f + ' 官网按钮开新窗口', !!np && /^https:\/\/ausopen\.com\/schedule/.test(np.url()), np && np.url());
     T(f + ' 三张卡三个页签，第一个亮', (await p.$$eval('.ao-dots [data-ao="dot"]', a => a.map(e => e.className.includes('on')))).join() === 'true,false,false');
     await p.click('.ao-dots [data-i="2"]'); await p.waitForFunction(() => document.getElementById('aoCards').scrollLeft >= document.getElementById('aoCards').scrollWidth - document.getElementById('aoCards').clientWidth - 2, null, { timeout: 4000 });

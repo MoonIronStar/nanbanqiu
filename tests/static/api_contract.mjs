@@ -74,7 +74,7 @@ T('后台页面调用的每个接口，ROUTES 里都有', [...called].every(k =>
 const used = k => { const p = k.split(' ')[1], tail = p.replace('/admin/api', ''); return called.has(k) || side.includes(p) || side.includes("'" + tail) || side.includes('`' + tail) };
 const unused = AR.filter(k => !/\/(health|login|logout)$/.test(k) && !used(k));
 // 后端已有、页面还没接（只许删不许加）
-const UNUSED_OK = new Set([]);
+const UNUSED_OK = new Set(['GET /admin/api/watch/posts']);   // #22 后端先到，后台看球页下个 PR 接上后删本行
 T('ROUTES 里每条路由都有页面在用（登记过的除外）', unused.every(k => UNUSED_OK.has(k)), unused.filter(k => !UNUSED_OK.has(k)));
 T('UNUSED_OK 里的项目没过期（页面接上后要从名单删掉）', [...UNUSED_OK].every(k => unused.includes(k)), [...UNUSED_OK].filter(k => !unused.includes(k)));
 
@@ -95,7 +95,7 @@ T('不走 act() 的写接口都已登记（新增写接口必须走 act：登录
 T('NO_ACT 没有过期项', [...NO_ACT].every(k => notAct.includes(k)), [...NO_ACT].filter(k => !notAct.includes(k)));
 const startOf = i => { let j = i + 1; while (j < lines.length && !/^  '(GET|POST|PUT|PATCH|DELETE) \/api/.test(lines[j])) j++; return lines.slice(i, j).join('\n') };   // 一条路由占的行
 const IDEM = writes.filter(k => /\bidem:\s*'/.test(startOf(lineOf(k))));
-T('带 Idempotency-Key 的只有规格 §0.2 写的 6 个接口（发局 / 发消息 / 场边发帖 / 场边回复 / 手帐写一条 / 手帐写体会）', IDEM.sort().join() === ['POST /api/games', 'POST /api/growth', 'POST /api/growth/insight', 'POST /api/sideline/posts', 'POST /api/sideline/posts/:id/replies', 'POST /api/threads/:id/messages'].sort().join(), IDEM);
+T('带 Idempotency-Key 的只有规格 §0.2 写的 7 个接口（发局 / 发消息 / 场边发帖 / 场边回复 / 手帐写一条 / 手帐写体会 / 看球发帖）', IDEM.sort().join() === ['POST /api/games', 'POST /api/growth', 'POST /api/growth/insight', 'POST /api/sideline/posts', 'POST /api/sideline/posts/:id/replies', 'POST /api/threads/:id/messages', 'POST /api/watch/posts'].sort().join(), IDEM);
 
 // ---- ⑤ 后端会返回的错误码都在规格 §1 ----
 const sec1 = spec.slice(spec.indexOf('## 1. 错误码'), spec.indexOf('\n## 2.')), specCodes = new Set([...sec1.matchAll(/^\| ([a-z_0-9 \/]+) \|/gm)].flatMap(m => m[1].split('/').map(x => x.trim())));

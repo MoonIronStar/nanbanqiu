@@ -9801,3 +9801,255 @@ begin
   return jsonb_build_object('first', true, 'added', n);
 end $$;
 insert into schema_migrations(version) values ('20261211_growth_open_v3') on conflict do nothing;
+
+-- ================= 事件字典补三条 props 说明（迁移 20261215_a2hs_props_backfill，#1274）=================
+-- 新库：上面 event_definitions 的初始数据已是这三条的新值，这里只记版本。
+insert into schema_migrations(version) values ('20261215_a2hs_props_backfill') on conflict do nothing;
+
+-- ================= 一月看球 M2 关注 / 场次 / 投票 / 看球帖扩展（迁移 20261215_watch_social，#1006）=================
+-- 一月看球 M2（#1006，ADR 0028，2026-12-15）：关注、我要去、投票、看球帖扩展表。可重复运行，纯新增（不改旧行为）。
+--   · sb_posts 加 scene：null = 场边（所有旧行），'ao27' = 看球。本迁移不写入任何看球帖；场边读取加 scene is null 过滤在第二批 #13 随发帖接口一起上
+--   · watch_post：看球帖 1:1 扩展行；约看相关列（meet_*、capacity、thread_id、cancelled_at）第三批才用，先建好避免再迁移
+--   · watch_follow / watch_attend / watch_vote：只能读自己的行，写走接口函数（#12）；别人只能看聚合数字
+-- 回退：整个页面由开关 off_ao 熄灭；新表无人依赖，可 drop。
+alter table sb_posts add column if not exists scene text check (scene is null or scene ~ '^[a-z][a-z0-9_-]{0,31}$');
+grant select (scene) on sb_posts to nbq_user;
+create index if not exists sb_posts_scene on sb_posts (scene, publish_at desc, id desc) where scene is not null and status = 'visible' and deleted_at is null;
+
+create table if not exists watch_post (
+  post_id      uuid primary key references sb_posts(id) on delete cascade,
+  event_id     text not null check (event_id ~ '^[a-z][a-z0-9_-]{0,31}$'),
+  player_key   text check (player_key is null or player_key ~ '^[a-z0-9_-]{1,40}$'),
+  session_key  text check (session_key is null or session_key ~ '^\d{4}-\d{2}-\d{2}:[dn]$'),
+  meet_at      time,
+  meet_place   text check (meet_place is null or char_length(meet_place) between 1 and 60),
+  capacity     smallint check (capacity is null or capacity in (2,4,6)),
+  thread_id    uuid references threads(id) on delete set null,
+  cancelled_at timestamptz,
+  created_at   timestamptz not null default now(),
+  check ((meet_at is null) = (meet_place is null)),
+  check (meet_at is null or session_key is not null),
+  check (capacity is null or meet_at is not null)
+);
+create index if not exists watch_post_session on watch_post (event_id, session_key, created_at desc);
+create index if not exists watch_post_player on watch_post (event_id, player_key, created_at desc);
+
+create table if not exists watch_follow (
+  user_id    uuid not null references users(id) on delete cascade,
+  event_id   text not null check (event_id ~ '^[a-z][a-z0-9_-]{0,31}$'),
+  player_key text not null check (player_key ~ '^[a-z0-9_-]{1,40}$'),
+  created_at timestamptz not null default now(),
+  primary key (user_id, event_id, player_key)
+);
+create index if not exists watch_follow_player on watch_follow (event_id, player_key);
+
+create table if not exists watch_attend (
+  user_id     uuid not null references users(id) on delete cascade,
+  event_id    text not null check (event_id ~ '^[a-z][a-z0-9_-]{0,31}$'),
+  session_key text not null check (session_key ~ '^\d{4}-\d{2}-\d{2}:[dn]$'),
+  created_at  timestamptz not null default now(),
+  primary key (user_id, event_id, session_key)
+);
+create index if not exists watch_attend_session on watch_attend (event_id, session_key);
+
+create table if not exists watch_vote (
+  user_id    uuid not null references users(id) on delete cascade,
+  event_id   text not null check (event_id ~ '^[a-z][a-z0-9_-]{0,31}$'),
+  poll_id    text not null check (poll_id ~ '^[a-z0-9_-]{1,40}$'),
+  choice     smallint not null check (choice between 0 and 31),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, event_id, poll_id)
+);
+create index if not exists watch_vote_poll on watch_vote (event_id, poll_id, choice);
+
+alter table watch_post enable row level security;
+drop policy if exists svc_all on watch_post; create policy svc_all on watch_post to nbq_service using (true) with check (true);
+drop policy if exists adm_read on watch_post; create policy adm_read on watch_post for select to nbq_admin using (true);
+revoke all on watch_post from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant all on watch_post to nbq_service; grant select on watch_post to nbq_admin;
+alter table watch_follow enable row level security;
+drop policy if exists svc_all on watch_follow; create policy svc_all on watch_follow to nbq_service using (true) with check (true);
+drop policy if exists adm_read on watch_follow; create policy adm_read on watch_follow for select to nbq_admin using (true);
+revoke all on watch_follow from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant all on watch_follow to nbq_service; grant select on watch_follow to nbq_admin;
+alter table watch_attend enable row level security;
+drop policy if exists svc_all on watch_attend; create policy svc_all on watch_attend to nbq_service using (true) with check (true);
+drop policy if exists adm_read on watch_attend; create policy adm_read on watch_attend for select to nbq_admin using (true);
+revoke all on watch_attend from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant all on watch_attend to nbq_service; grant select on watch_attend to nbq_admin;
+alter table watch_vote enable row level security;
+drop policy if exists svc_all on watch_vote; create policy svc_all on watch_vote to nbq_service using (true) with check (true);
+drop policy if exists adm_read on watch_vote; create policy adm_read on watch_vote for select to nbq_admin using (true);
+revoke all on watch_vote from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant all on watch_vote to nbq_service; grant select on watch_vote to nbq_admin;
+-- 前台：帖子扩展行跟着帖子的可见性；关注 / 场次 / 投票只读自己的
+grant select on watch_post, watch_follow, watch_attend, watch_vote to nbq_user;
+drop policy if exists watch_post_read on watch_post;
+create policy watch_post_read on watch_post for select to nbq_user using (sb_post_readable(post_id, nbq_uid()));
+drop policy if exists own_read on watch_follow;  create policy own_read on watch_follow for select to nbq_user using (user_id = nbq_uid());
+drop policy if exists own_read on watch_attend;  create policy own_read on watch_attend for select to nbq_user using (user_id = nbq_uid());
+drop policy if exists own_read on watch_vote;    create policy own_read on watch_vote   for select to nbq_user using (user_id = nbq_uid());
+insert into schema_migrations(version) values ('20261215_watch_social') on conflict do nothing;
+
+-- 一月看球 #12（#1006，ADR 0028）：关注 / 我要去 / 投票的接口函数 + 首屏 summary。可重复运行，纯新增（不改旧函数、不改表）。
+--   · 写接口一律「写目标状态」不是切换，重试安全；只走 api_watch_* security definer 函数，前台角色读自己的行靠 M2 的 own_read 策略
+--   · 开关服务端也拦：off_ao（整页）、off_ao_social（发帖回复，#13 用）。开关行在 app_switches（off_* 只存已开的）
+--   · 球员键 / 场次键 / 投票编号必须在最新已发布配置里（watch_bad_key）；场次结束后不能再改「我要去」（watch_session_past）；投票有 closes 就按它截止（watch_poll_closed）
+--   · 场次结束时间（墨尔本）：日场 18:00，夜场次日 02:00（方案没给定值，先取保守常量，改它只改函数）
+-- 回退：纯新增，前台开关 off_ao 熄灭即可；函数可 drop。
+create or replace function watch_gate(p_social boolean default false) returns void language plpgsql stable security definer set search_path = public as $$
+begin
+  if exists (select 1 from app_switches where key = 'off_ao' and is_on) or (p_social and exists (select 1 from app_switches where key = 'off_ao_social' and is_on)) then
+    perform nbq_err('watch_off');
+  end if;
+end $$;
+
+create or replace function watch_doc(p_event text) returns jsonb language sql stable security definer set search_path = public as $$
+  select doc from watch_content where event_id = p_event order by version desc limit 1 $$;
+
+create or replace function watch_session_over(p_session text, p_at timestamptz default now()) returns boolean language sql immutable set search_path = public as $$
+  select p_at >= ((left(p_session, 10)::date + case when right(p_session, 1) = 'd' then interval '18 hours' else interval '1 day 2 hours' end)::timestamp at time zone 'Australia/Melbourne') $$;
+
+create or replace function api_watch_follow(p_event text, p_player text, p_on boolean) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); st text;
+begin
+  st := can_act(u, 'create'); if st is not null then perform nbq_err('account_' || st); end if;
+  perform watch_gate();
+  if p_event is null or p_player is null or p_on is null or p_event !~ '^[a-z][a-z0-9_-]{0,31}$' then perform nbq_err('invalid'); end if;
+  if not exists (select 1 from jsonb_array_elements(coalesce(watch_doc(p_event) -> 'players', '[]')) x where x ->> 'key' = p_player) then perform nbq_err('watch_bad_key', 'player'); end if;
+  perform nbq_rate(u::text, 'watch_follow');
+  if p_on then insert into watch_follow(user_id, event_id, player_key) values (u, p_event, p_player) on conflict do nothing;
+  else delete from watch_follow where user_id = u and event_id = p_event and player_key = p_player; end if;
+  return jsonb_build_object('player', p_player, 'on', p_on, 'fans', (select count(*) from watch_follow where event_id = p_event and player_key = p_player));
+end $$;
+
+create or replace function api_watch_attend(p_event text, p_session text, p_on boolean) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); st text;
+begin
+  st := can_act(u, 'create'); if st is not null then perform nbq_err('account_' || st); end if;
+  perform watch_gate();
+  if p_event is null or p_session is null or p_on is null or p_event !~ '^[a-z][a-z0-9_-]{0,31}$' then perform nbq_err('invalid'); end if;
+  if not exists (select 1 from jsonb_array_elements(coalesce(watch_doc(p_event) -> 'sessions', '[]')) x where x ->> 'key' = p_session) then perform nbq_err('watch_bad_key', 'session'); end if;
+  if watch_session_over(p_session) then perform nbq_err('watch_session_past'); end if;
+  perform nbq_rate(u::text, 'watch_follow');
+  if p_on then insert into watch_attend(user_id, event_id, session_key) values (u, p_event, p_session) on conflict do nothing;
+  else delete from watch_attend where user_id = u and event_id = p_event and session_key = p_session; end if;
+  return jsonb_build_object('session', p_session, 'on', p_on, 'going', (select count(*) from watch_attend where event_id = p_event and session_key = p_session));
+end $$;
+
+create or replace function api_watch_vote(p_event text, p_poll text, p_choice int) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); st text; pl jsonb;
+begin
+  st := can_act(u, 'create'); if st is not null then perform nbq_err('account_' || st); end if;
+  perform watch_gate();
+  if p_event is null or p_poll is null or p_choice is null or p_event !~ '^[a-z][a-z0-9_-]{0,31}$' or p_choice not between 0 and 31 then perform nbq_err('invalid'); end if;
+  select x into pl from jsonb_array_elements(coalesce(watch_doc(p_event) -> 'polls', '[]')) x where x ->> 'id' = p_poll;
+  if pl is null then perform nbq_err('watch_bad_key', 'poll'); end if;
+  if jsonb_typeof(pl -> 'options') = 'array' and p_choice >= jsonb_array_length(pl -> 'options') then perform nbq_err('invalid', 'choice'); end if;
+  if pl ->> 'closes' is not null and now() >= (pl ->> 'closes')::timestamptz then perform nbq_err('watch_poll_closed'); end if;
+  perform nbq_rate(u::text, 'watch_vote');
+  insert into watch_vote(user_id, event_id, poll_id, choice) values (u, p_event, p_poll, p_choice)
+    on conflict (user_id, event_id, poll_id) do update set choice = excluded.choice, updated_at = now();
+  return jsonb_build_object('poll', p_poll, 'choice', p_choice);
+end $$;
+
+-- 首屏聚合（没登录也能读）：每场我要去人数、每球员关注数、每个投票各选项票数；登录后另带我的关注 / 场次 / 投票。热帖在 #13 发帖读帖落地后补（现在 hot = []）
+create or replace function api_watch_summary(p_event text) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare u uuid := nbq_uid();
+begin
+  if p_event is null or p_event !~ '^[a-z][a-z0-9_-]{0,31}$' then perform nbq_err('invalid'); end if;
+  perform watch_gate();
+  return jsonb_build_object('event', p_event,
+    'going', coalesce((select jsonb_object_agg(session_key, n) from (select session_key, count(*) n from watch_attend where event_id = p_event group by 1) t), '{}'),
+    'fans',  coalesce((select jsonb_object_agg(player_key, n) from (select player_key, count(*) n from watch_follow where event_id = p_event group by 1) t), '{}'),
+    'votes', coalesce((select jsonb_object_agg(poll_id, c) from (select poll_id, jsonb_object_agg(choice::text, n) c from (select poll_id, choice, count(*) n from watch_vote where event_id = p_event group by 1, 2) a group by 1) t), '{}'),
+    'hot', '[]'::jsonb,
+    'me', case when u is null then null else jsonb_build_object(
+      'follows', coalesce((select jsonb_agg(player_key order by created_at) from watch_follow where user_id = u and event_id = p_event), '[]'),
+      'attends', coalesce((select jsonb_agg(session_key order by session_key) from watch_attend where user_id = u and event_id = p_event), '[]'),
+      'votes',   coalesce((select jsonb_object_agg(poll_id, choice) from watch_vote where user_id = u and event_id = p_event), '{}')) end);
+end $$;
+
+insert into rate_rules(rule, grp, win, max_hits, per_key, code, note) values
+ ('watch_follow_min', 'watch_follow', '1 minute', 30, false, 'watch_follow_limit', '看球：关注 / 我要去，每分钟 30 次（写目标状态，重试不占额外）'),
+ ('watch_vote_min',   'watch_vote',   '1 minute', 10, false, 'watch_vote_limit',   '看球：投票 / 改票，每分钟 10 次')
+on conflict (rule) do nothing;
+
+revoke execute on function watch_gate(boolean), watch_doc(text), watch_session_over(text, timestamptz), api_watch_follow(text, text, boolean), api_watch_attend(text, text, boolean), api_watch_vote(text, text, int), api_watch_summary(text) from public, anon, authenticated, nbq_viewer, nbq_admin;
+grant execute on function api_watch_follow(text, text, boolean), api_watch_attend(text, text, boolean), api_watch_vote(text, text, int), api_watch_summary(text) to nbq_user, nbq_service;
+grant execute on function watch_gate(boolean), watch_doc(text), watch_session_over(text, timestamptz) to nbq_user, nbq_service;
+insert into schema_migrations(version) values ('20261216_watch_api_state') on conflict do nothing;
+
+-- 一月看球 #13（#1006，ADR 0028）：发帖函数 api_watch_post。可重复运行，纯新增（不改旧函数、不改表）。
+--   · 看球帖 = sb_posts（scene='ao27'、forever、城市 melb、无话题）+ watch_post 扩展行；标题即正文，限 60 字；回复沿用场边 api_sb_reply
+--   · 开关：off_ao（整页）、off_ao_social（发帖回复）服务端都拦（watch_off）；约看（meet）第三批才做，现在带 meet 一律 invalid
+--   · 禁链接（同场边正则）；「转票 / 出票 / 加价 / 收票」词拦截（watch_ticket_trade：走官方转售，维州反黄牛 + 门票条款）
+--   · 限频：每小时 5 条、每天 20 条（watch_post_limit，与场边 sb_post 分开计）；球员 / 场次键必须在最新已发布配置里（watch_bad_key）
+-- 回退：关 off_ao_social；函数可 drop。
+create or replace function api_watch_post(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_sb_gate(); b text; pk text; sk text; doc jsonb; pid uuid; pub timestamptz;
+begin
+  perform watch_gate(true);
+  if jsonb_typeof(p) is distinct from 'object' or (p ? 'meet' and jsonb_typeof(p -> 'meet') <> 'null') then perform nbq_err('invalid'); end if;
+  if jsonb_typeof(p -> 'text') is distinct from 'string' then perform nbq_err('invalid', 'text'); end if;
+  b := btrim(p ->> 'text'); pk := nullif(p ->> 'player', ''); sk := nullif(p ->> 'session', '');
+  if char_length(b) not between 1 and 60 then perform nbq_err('invalid', 'text'); end if;
+  if b ~* '(https?://|www\.|[a-z0-9-]+\.(com|net|org|au|cn|io|me|co)(\M|/))' then perform nbq_err('message_link'); end if;
+  if b ~ '(转票|出票|加价|收票|转让.{0,3}票|票.{0,3}转让)' then perform nbq_err('watch_ticket_trade'); end if;
+  doc := watch_doc('ao27');
+  if pk is not null and not exists (select 1 from jsonb_array_elements(coalesce(doc -> 'players', '[]')) x where x ->> 'key' = pk) then perform nbq_err('watch_bad_key', 'player'); end if;
+  if sk is not null and not exists (select 1 from jsonb_array_elements(coalesce(doc -> 'sessions', '[]')) x where x ->> 'key' = sk) then perform nbq_err('watch_bad_key', 'session'); end if;
+  perform nbq_rate(u::text, 'watch_post');
+  insert into sb_posts(user_id, city, body, forever, scene) values (u, 'melb', b, true, 'ao27') returning id, publish_at into pid, pub;
+  insert into watch_post(post_id, event_id, player_key, session_key) values (pid, 'ao27', pk, sk);
+  return jsonb_build_object('id', pid, 'publish_at', pub, 'player', pk, 'session', sk);
+end $$;
+
+insert into rate_rules(rule, grp, win, max_hits, per_key, code, note) values
+ ('watch_post_hour', 'watch_post', '1 hour',   5, false, 'watch_post_limit', '看球：发帖每小时 5 条'),
+ ('watch_post_day',  'watch_post', '24 hours', 20, false, 'watch_post_limit', '看球：发帖每天 20 条')
+on conflict (rule) do nothing;
+
+revoke execute on function api_watch_post(jsonb) from public, anon, authenticated, nbq_viewer, nbq_admin;
+grant execute on function api_watch_post(jsonb) to nbq_user, nbq_service;
+insert into schema_migrations(version) values ('20261217_watch_posts') on conflict do nothing;
+
+-- 一月看球 M3（#1006，ADR 0028，第三批 #23）：约看成员表、聊天线程加 watch 类型、通知加「有人加入」。可重复运行，纯新增（不改旧行为）。
+--   · watch_member：约看帖的成员（含发起人）。退出 / 被移出都留行（left_at、removed），名额只数「left_at 为空」的人；写走接口函数（#24），前台只读自己的行
+--   · threads.kind 加 'watch'：组聊天线程。watch 线程不挂球局也不挂私信双方，由 watch_post.thread_id 指向它（一帖一线程）；thread_member / api_message_send / nbq_chat_notify 对 watch 的处理在 #25，
+--     在那之前 thread_member 对 watch 一律为假（前台读不到、发不了），所以本迁移不会让任何人多看到东西
+--   · notif_kind 加 'watch_join'：只加枚举值，不在本迁移里用它（同一事务里新枚举值不能用，55P04）；产生函数与推送规则在 #25
+-- 回退：整个约看由开关 off_ao_meet 熄灭；watch 线程和 watch_member 此时无数据，可 drop 表、还原两条 threads 约束。
+alter table threads drop constraint if exists threads_kind_check;
+alter table threads add constraint threads_kind_check check (kind in ('game','dm','watch'));
+alter table threads drop constraint if exists threads_check;
+alter table threads add constraint threads_check check (
+  (kind = 'game' and game_id is not null)
+  or (kind = 'dm' and user_a is not null and user_b is not null and user_a < user_b)
+  or (kind = 'watch' and game_id is null and user_a is null and user_b is null));
+create unique index if not exists watch_post_thread_uq on watch_post (thread_id) where thread_id is not null;
+
+alter type notif_kind add value if not exists 'watch_join';   -- 有人加入了你的约看（附 sb_post_id；新前台点开去搭子组，旧前台打开帖子）
+
+create table if not exists watch_member (
+  post_id   uuid not null references watch_post(post_id) on delete cascade,
+  user_id   uuid not null references users(id) on delete cascade,
+  is_host   boolean not null default false,
+  joined_at timestamptz not null default now(),
+  left_at   timestamptz,
+  removed   boolean not null default false,
+  primary key (post_id, user_id),
+  check (not removed or left_at is not null)
+);
+create index if not exists watch_member_user on watch_member (user_id, joined_at desc) where left_at is null;
+create unique index if not exists watch_member_host_uq on watch_member (post_id) where is_host;
+
+alter table watch_member enable row level security;
+drop policy if exists svc_all on watch_member; create policy svc_all on watch_member to nbq_service using (true) with check (true);
+drop policy if exists adm_read on watch_member; create policy adm_read on watch_member for select to nbq_admin using (true);
+revoke all on watch_member from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant all on watch_member to nbq_service; grant select on watch_member to nbq_admin;
+-- 前台：只读自己的行（组里别人是谁、有几人，走 #24 的接口函数并过滤屏蔽）
+grant select on watch_member to nbq_user;
+drop policy if exists own_read on watch_member; create policy own_read on watch_member for select to nbq_user using (user_id = nbq_uid());
+insert into schema_migrations(version) values ('20261216_watch_member') on conflict do nothing;

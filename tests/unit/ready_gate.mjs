@@ -19,7 +19,7 @@ try {
   // 假 gh：PR 头 = $SHA，改的文件 = $FILES；状态改动和留言记到日志
   fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
 case "$*" in
-  *"/local-tests.yml/runs"*) printf '%b' "$RUNS";;
+  *"/local-tests.yml/runs"*) echo "lookup $*" >> "$LOG"; if [ -n "$RUNS_FOR" ]; then case "$*" in *"@$RUNS_FOR\\""*) ;; *) exit 0;; esac; fi; printf '%b' "$RUNS";;
   *"/files"*) [ "$FILES" = fail ] && exit 1; printf '%s\\n' $FILES;;
   *"/comments"*) echo "comment $*" >> "$LOG";;
   *"/ccr/"*) echo ready >> "$LOG";;
@@ -47,6 +47,23 @@ esac
   fs.rmSync(path.join(wt, 'dirty'));
   T('worktree 里能盖戳', writeStamp(wt) === true && fs.existsSync(stamp));
   r = ready(); T('有当前提交的戳：放行', passed(r) && !/comment/.test(r.log), r);
+  // 12-15（#1407 反复落后 main）：头提交是「干净合并 main」→ 沿用第一父提交的绿色代跑；main 这侧同改了本分支的文件 / 不是合并 main 就不认
+  const C = Array.from({ length: 10 }, (_, i) => 'l' + i).join('\n') + '\n';
+  put('src/c.js', C); git(w, 'add', '-A'); git(w, 'commit', '-qm', 'c'); git(wt, 'merge', '-q', '--no-edit', 'main');
+  fs.writeFileSync(path.join(wt, 'src/c.js'), C.replace('l0', 'feat')); git(wt, 'commit', '-qam', 'feat c'); const p1 = git(wt, 'rev-parse', 'HEAD');
+  put('src/b.js', 'b'); git(w, 'add', '-A'); git(w, 'commit', '-qm', 'main b'); git(w, 'update-ref', 'refs/remotes/origin/main', 'main');
+  git(wt, 'merge', '-q', '--no-edit', 'main'); const m1 = git(wt, 'rev-parse', 'HEAD');
+  r = ready({ SHA: m1, RUNS: 'feat\\thttps://x/runs/5\\n', RUNS_FOR: p1 }); T('合并 main 无同改文件：查询并沿用第一父的代跑，放行并留链接', passed(r) && r.log.includes('@' + m1) && r.log.includes('@' + p1) && /runs\/5/.test(r.log) && /沿用第一父提交/.test(r.out), r);
+  r = ready({ SHA: m1, RUNS: 'feat\\thttps://x/runs/5\\n', RUNS_FOR: 'f'.repeat(40) }); T('第一父没有代跑：仍拦下', blocked(r), r);
+  r = ready({ SHA: p1, RUNS: 'feat\\thttps://x/runs/5\\n', RUNS_FOR: git(wt, 'rev-parse', p1 + '^1') }); T('普通提交（非合并）不沿用上一提交的代跑', blocked(r), r);
+  git(w, 'update-ref', 'refs/remotes/origin/main', p1);
+  r = ready({ SHA: m1, RUNS: 'feat\\thttps://x/runs/5\\n', RUNS_FOR: p1 }); T('第二父不在 origin/main：不沿用第一父代跑', blocked(r) && !r.log.includes('@' + p1), r);
+  git(w, 'update-ref', 'refs/remotes/origin/main', 'main');
+  const octopus = git(wt, 'commit-tree', m1 + '^{tree}', '-p', p1, '-p', git(wt, 'rev-parse', m1 + '^2'), '-p', sha, '-m', 'octopus');
+  r = ready({ SHA: octopus, RUNS: 'feat\\thttps://x/runs/5\\n', RUNS_FOR: p1 }); T('超过两个父提交：不沿用第一父代跑', blocked(r) && !r.log.includes('@' + p1), r);
+  fs.writeFileSync(path.join(w, 'src/c.js'), C.replace('l9', 'main')); git(w, 'commit', '-qam', 'main c'); git(w, 'update-ref', 'refs/remotes/origin/main', 'main');
+  git(wt, 'merge', '-q', '--no-edit', 'main'); const m2 = git(wt, 'rev-parse', 'HEAD');
+  r = ready({ SHA: m2, RUNS: 'feat\\thttps://x/runs/6\\n', RUNS_FOR: m1 }); T('合并 main 时双方改了同一个文件（即使无冲突）：不沿用，拦下', blocked(r), r);
   const full = { changed: 'origin/main' };
   T('完整相关测试（可跳 visual / pg）能盖戳', stampable(full) && stampable({ ...full, skip: 'pg,visual' }));
   T('缩小过的跑法不盖戳', [{ changed: 'HEAD~1' }, { changed: true }, { ...full, grep: 'x' }, { ...full, only: 'unit' }, { ...full, shard: '1/4' }, { ...full, fast: true }, { ...full, skip: 'frontend' }, {}].every(a => !stampable(a)));
