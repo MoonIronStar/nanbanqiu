@@ -723,6 +723,8 @@ insert into event_definitions (event,category,description,props,source,status,re
  ('a2hs_back','安装','从添加步骤回到页面，看到「放好了吗」','via(gate/other)','client','active',null),
  ('a2hs_suppressed','安装','添加到桌面提示被策略挡下（只在开了 NBQ_A2HS_POLICY_ON 的设备上记；每页面会话每入口 + 原因一次）','entry(gate/card/notif/applied/invite/wx/wxbar), reason(confirmed/claimed/backoff/session_budget/budget/lifetime_cap/gate_seen/no_install_event/ask_claimed/ask_expired)','client','active',null),
  ('a2hs_ask','安装','弹出「桌面上已经有南伴球了吗？」自述屏（每页面会话每入口一次）','entry','client','active',null),
+ ('prompt_shown','提示','已接协调器的提示弹出（提示协调器开着时；每次弹出一条）','id(acct_block/geo_auto/push_auto/a2hs_gate/intro_bar/notif_card/push_nudge/a2hs_applied/a2hs_wxbar), level(0-3), open','client','active',null),
+ ('prompt_suppressed','提示','已接协调器的提示被挡下（提示协调器开着时；同一次页面载入同一提示只记一次，取第一个原因）','id(同上), reason(held/busy/sys_budget/ctx_budget/outranked/bad), open','client','active',null),
  ('analytics_off','隐私','关闭使用数据（发完这一条后停止）','','client','active',null),
  ('analytics_on','隐私','重新打开使用数据','','client','active',null),
  ('login_open','登录','打开登录（含被动触发）','trigger(apply/create/invite/chat/manual/sideline/...), gate(skip)','client','active',null),
@@ -876,7 +878,7 @@ on conflict (event) do update set status='deprecated', replaced_by=excluded.repl
 -- 其余不在 spec 里的旧名：标记废弃（新库里不会有这些行；老库迁移时生效）
 update event_definitions set status='deprecated'
  where status='active' and event <> all (array[
-   'session_start', 'page_view', 'page_time', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back', 'a2hs_suppressed', 'a2hs_ask',
+   'session_start', 'page_view', 'page_time', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back', 'a2hs_suppressed', 'a2hs_ask', 'prompt_shown', 'prompt_suppressed',
    'analytics_off', 'analytics_on', 'login_open', 'login_send_code', 'login_resend', 'login_verify', 'login_abandon', 'login_lost', 'login_success', 'signup_complete', 'logout', 'account_blocked', 'account_delete', 'account_restore', 'filter_open',
    'filter_reset', 'filter_utr_band', 'filter_type', 'filter_tag', 'filter_radius', 'day_select', 'view_mode', 'loc_suburb_pick', 'location_allow',
    'map_day', 'map_cluster_open', 'game_select', 'game_view', 'women_lock_view', 'game_create_start', 'game_create_submit', 'game_edit',
@@ -10183,3 +10185,5 @@ grant all on watch_member to nbq_service; grant select on watch_member to nbq_ad
 grant select on watch_member to nbq_user;
 drop policy if exists own_read on watch_member; create policy own_read on watch_member for select to nbq_user using (user_id = nbq_uid());
 insert into schema_migrations(version) values ('20261216_watch_member') on conflict do nothing;
+-- 提示协调器统一埋点（T8 #1432）：两个事件名已写在上面 event_definitions 段和白名单里
+insert into schema_migrations(version) values ('20261216_prompt_events') on conflict do nothing;
