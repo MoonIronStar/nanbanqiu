@@ -85,3 +85,15 @@
 .ao-foot{margin-top:28px;font-size:13px;line-height:1.6;color:var(--mut)}
 .ao-foot p{margin:0 0 4px}
 .ao-foot a{margin-left:6px;color:var(--g)}
+/* 关注、橙点、撤销条（§9 #14）：实心 = 确定出场，空心 = 可能 */
+.ao-strip button{position:relative}
+.ao-dot{position:absolute;top:6px;right:6px;width:8px;height:8px;border:2px solid var(--amber);border-radius:50%;box-sizing:border-box}
+.ao-dot.sure{background:var(--amber)}
+.ao-strip button.on .ao-dot{border-color:var(--bg)}.ao-strip button.on .ao-dot.sure{background:var(--bg)}
+.ao-dline{margin:0 0 4px;font-size:13px;color:var(--amber)}
+.ao-follow{display:block;width:100%;min-height:44px;margin-top:16px;border:1px solid var(--g);border-radius:12px;background:none;color:var(--g);font-size:15px}
+.ao-follow[aria-pressed="true"]{background:var(--gs)}
+.ao-undo{position:fixed;left:16px;right:16px;bottom:24px;z-index:45;display:flex;align-items:center;gap:10px;max-width:480px;margin:0 auto;padding:10px 14px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:14px}
+.ao-undo[hidden]{display:none}
+.ao-undo span{flex:1;min-width:0}
+.ao-undo button{min-height:36px;padding:0 10px;background:none;color:var(--bg);font-size:14px;font-weight:700}
