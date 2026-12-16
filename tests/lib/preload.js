@@ -107,7 +107,7 @@ Module._load = function (request, parent, isMain) {
     ctx.route(/^https?:\/\//, r => r.abort()).catch(() => {});
     noVendor(ctx);
     const np = ctx.newPage.bind(ctx);
-    ctx.newPage = async (...a) => { const p = wrapPage(await np(...a));  return p };
+    ctx.newPage = async (...a) => { const p = wrapPage(await np(...a)); if (process.env.NBQ_KBARM === 'aria') kbArmCheck(p); return p };
     return ctx;
   };
   const wrapBrowser = br => {
