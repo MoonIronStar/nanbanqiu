@@ -21,7 +21,7 @@ on:
         required: false
         default: ''
       issue:
-        description: '取数结果贴到哪个 Issue（填号码；留空 = 只写运行页 Summary）'
+        description: '取数结果贴到哪个 Issue / PR（填号码；留空 = 只写运行页 Summary 和日志）'
         required: false
         default: ''
 concurrency:
@@ -128,7 +128,7 @@ jobs:
           echo "NBQ_PROBE {\"secret.R2_ENDPOINT\":$(b R2_ENDPOINT),\"secret.R2_BUCKET\":$(b R2_BUCKET),\"secret.R2_ACCESS_KEY_ID\":$(b AWS_ACCESS_KEY_ID),\"secret.R2_SECRET_ACCESS_KEY\":$(b AWS_SECRET_ACCESS_KEY),\"secret.RESEND_KEY\":$(b RESEND_KEY),\"secret.DIGEST_TO\":$(b DIGEST_TO),\"r2.digests_bucket\":$bucket}"
   query:
     # 只读取数（12-15，owner_todo prompt-n1-sql）：以前「在正式库 SQL 编辑器跑 docs/查询/*.sql、截图贴 Issue」只能所有者做，等了好几天。
-    #   手动运行填 query（docs/查询/ 下的文件名）→ 只在 main 上跑 main 上那份文件 → 连接设 default_transaction_read_only=on（写语句直接报错）
+    #   手动运行填 query（docs/查询/ 下的文件名）→ 只在 main 上跑 main 上那份文件 → 会话里先设 default_transaction_read_only=on 并核对（写语句直接报错）
     #   → 结果写 Summary；填了 issue 就贴过去。仓库是公开的，结果也公开：只放计数 / 分组类查询，不取手机号等个人信息。
     if: github.event_name == 'workflow_dispatch' && inputs.query != '' && github.ref == 'refs/heads/main'
     environment: backup
@@ -137,13 +137,13 @@ jobs:
     permissions:
       contents: read
       issues: write
+      pull-requests: write   # issue 也可以填 PR 号（取数 SQL 常在 PR 里提，如 #1312；12-15 第二次运行贴 PR 被 403）
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { sparse-checkout: 'docs/查询', sparse-checkout-cone-mode: false, persist-credentials: false }
       - name: 跑只读查询
         env:
           PGURL: ${{ secrets.NBQ_DB_URL_PROD }}
-          PGOPTIONS: '-c default_transaction_read_only=on -c statement_timeout=60000'
           Q: ${{ inputs.query }}
           ISSUE: ${{ inputs.issue }}
           GH_TOKEN: ${{ github.token }}
@@ -156,11 +156,14 @@ jobs:
           f="docs/查询/$Q"; case "$f" in *.sql) ;; *) echo "::error::只跑 .sql"; exit 1;; esac
           [ -f "$f" ] && [ ! -L "$f" ] || { echo "::error::main 上没有 $f"; exit 1; }
           case "$ISSUE" in ''|[0-9]*) ;; *) echo "::error::issue 只填号码"; exit 1;; esac
-          [ "$(psql "$PGURL" -XAt -c 'show default_transaction_read_only')" = on ] || { echo "::error::没进只读模式，停止"; exit 1; }
-          psql "$PGURL" -X -v ON_ERROR_STOP=1 -P pager=off -P footer=on -e -f "$f" > /tmp/out.txt 2>&1 || { tail -5 /tmp/out.txt; echo "::error::查询出错"; exit 1; }
+          # 只读放在同一个会话里设（Session pooler 不认连接参数 PGOPTIONS，12-15 第一次运行就是这样停下的）；守卫句不在只读模式就除以 0 报错停下
+          psql "$PGURL" -X -q -v ON_ERROR_STOP=1 -P pager=off -P footer=on \
+            -c 'set default_transaction_read_only = on' -c 'set statement_timeout = 60000' \
+            -c "select 1 / (current_setting('transaction_read_only') = 'on')::int as read_only_guard" \
+            -e -f "$f" > /tmp/out.txt 2>&1 || { tail -5 /tmp/out.txt; echo "::error::查询出错（或没进只读模式）"; exit 1; }
           fence=$(printf '\140\140\140')   # 三个反引号；直接写在单引号里 shellcheck 报 SC2016
           body=$(printf '<!-- nbq-query:%s:%s -->\n**正式库只读取数**：%s（%s）\n\n%s\n%s\n%s\n\n- 运行：https://github.com/%s/actions/runs/%s\n\n（自动消息：smoke.yml query）' "$Q" "$RUN_ID" "$Q" "$(date -u +%FT%RZ)" "$fence" "$(head -c 60000 /tmp/out.txt)" "$fence" "$REPO" "$RUN_ID")
-          printf '%s\n' "$body" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$body" >> "$GITHUB_STEP_SUMMARY"; cat /tmp/out.txt   # 日志里也留一份：贴 Issue 失败时结果不丢
           [ -z "$ISSUE" ] || gh api "repos/$REPO/issues/$ISSUE/comments" -f body="$body" --silent
           echo "完成：$(wc -l < /tmp/out.txt) 行"
   stale-alert:

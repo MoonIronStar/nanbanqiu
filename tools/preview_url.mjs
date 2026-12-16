@@ -10,6 +10,10 @@ export function aliasOf(branch) {
   return String(branch || '').toLowerCase().replace(/[^a-z0-9]/g, '-').slice(0, 28).replace(/^-+|-+$/g, '');
 }
 // 别名为空（空串、只有符号、纯中文分支名）→ 返回空串，不拼出打不开的「https://.nanbanqiu-preview…」（#190 复核建议）
+// 12-15：主干域名 HOST 本身是「演示模式」（src/admin/page/0020-页面.html 与前台按域名写死：假数据、无真登录、没有「看球内容」等真数据页）。
+//   有人把它当真后台给所有者（会话里查到的是主干，没说它是演示站）→ 每次打印主干地址都带这句，真数据一律用分支预览（子域名，连测试库）。
+export const DEMO_HOST_NOTE = `⚠ ${HOST} 是演示站：App 和 /admin 都只有假数据，没有真登录，也没有「看球内容」等真数据页。要看真数据 / 真后台，开分支：bash tools/new_branch.sh <名>，用 https://<别名>.${HOST}（连测试库）。`;
+export const isDemoURL = u => u === `https://${HOST}`;
 export const previewURL = branch => branch === 'main' ? `https://${HOST}` : (aliasOf(branch) ? `https://${aliasOf(branch)}.${HOST}` : '');
 // #454：预览站只含本分支自己。列出「有未合并改动、与本分支改的文件重叠、又不是本分支祖先」的 origin/* 分支（只用 git；已被压缩合并进 main 的内容与 main 一致，不会误报）。
 export function unmergedOverlaps({ cwd = '.', base = 'origin/main', head = 'HEAD', env = process.env } = {}) {
@@ -29,6 +33,7 @@ export function unmergedOverlaps({ cwd = '.', base = 'origin/main', head = 'HEAD
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const pos = process.argv.slice(2).filter(a => !a.startsWith('--')); const b = pos[0] || execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).trim();
   console.log(previewURL(b) || `（分支名「${b}」算不出预览别名，以 PR 上「Cloudflare Pages」检查为准）`);
+  if (isDemoURL(previewURL(b))) console.log(DEMO_HOST_NOTE);
   console.log('（推送后约 1 分钟部署好；以 PR 上「Cloudflare Pages」检查里的 Branch Preview URL 为准）');
   // K2a（Issue #951，G1）：预览核对——被测的模式 / 代码真的在这个分支里吗？没有就是 12-02 13:17 那次：?kbmode=aria 静默回落 js，两个对照臂跑同一份代码。
   //   用法：node tools/preview_url.mjs <分支> --has aria　　退出码 0 = 有；1 = 没有（预览会静默回落，对照作废）

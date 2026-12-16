@@ -1,0 +1,16 @@
+{
+  "说明": "ADR 0030 决定 4 两臂测试：键盘契约类浏览器测试在 aria 臂再跑一遍（run_all 自动注册 <id>@aria，环境变量 NBQ_KBARM=aria → preload 让页面当成 iOS 且开关强制开 = 默认 aria4）。三张表互斥：aria = 两臂都要绿；todo = aria 臂已知会红，修好后挪进 aria（只许减），写原因与期限；js_only = 测的是 js 机制本身，K7 删 js 时随之删改。用键盘替身（iosKbInit / kb_page / 模拟 visualViewport / 手动加 .kb）的测试文件必须出现在其中一张表里（unit/kb_two_arm 守）。K7（S5）删旧时整份删掉。来源：12-15 探测运行 49486672428（默认强制 aria4，280 项红 8 项）。",
+  "aria": ["frontend/growth_kb", "frontend/venue_pick", "frontend/invite_form", "frontend/kb_anchor", "frontend/rackets"],
+  "todo": {
+    "frontend/input_visible": {"why": "aria 下页面级输入框（手帐快记 szQkPlace、复盘框 data-zrv）被键盘盖住：外壳不缩、聚焦不滚，0157 的露出只按滚动容器算、不扣键盘高度", "by": "2027-01-15"},
+    "frontend/growth_write": {"why": "aria 下手帐整屏书写页写很多条后，记下 / 输入框 / 标签被键盘盖住（同上：可见区没扣键盘）", "by": "2027-01-15"},
+    "frontend/side": {"why": "测试用手动加 .kb 模拟键盘；aria 臂里 .kb 由焦点管理，要改成真聚焦 + 键盘替身再判「收起中」", "by": "2027-01-15"},
+    "frontend/side_scroll": {"why": "键盘开着点话题 / 发布设置 / 球场：aria 下弹层在键盘收完前就滑入、途中高于终点（冲顶），要查 kbDown 在 aria 下等什么", "by": "2027-01-15"}
+  },
+  "js_only": {
+    "frontend/kb_native": "断言默认 = js 与 js 外壳会动（对照臂本身）",
+    "frontend/kb_timeline": "断言浮层「请求 js → 实际 js」与 js 臂读数",
+    "frontend/side_bar": "断言 js 外壳缩到可视区（--vvh / 平移）",
+    "frontend/kb_aria": "本身就显式跑 ?kbmode=aria1–4 与默认来源，不需要再套一臂"
+  }
+}

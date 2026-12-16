@@ -54,8 +54,9 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   const SPEC = JSON.parse(fs.readFileSync(process.env.NBQ_INPUTS || path.join(DIR, 'tests/spec/inputs.json'), 'utf8'));
   const CASES = [...Object.entries(SPEC), ...Object.entries(SPEC['无id输入'] || {})].filter(([, v]) => v && typeof v.open === 'string' && !/^免[:：]/.test(v.open))
     .flatMap(([k, v]) => { const c = { k, js: v.open, sel: v.sel || (/^data-/.test(k) ? `[${k}]` : '#' + k), cat: v.键盘, pick: v.pick, picked: v.picked, picks: v.picks };
-      // 同一个框在别的入口也出现（id 是模板，如 ${a}Q = ivQ / ngQ）：登记 opens:[{名, open, sel}]，每个入口各测一遍（点选只按主入口测）
-      return [c, ...(Array.isArray(v.opens) ? v.opens : []).map(o => ({ ...c, k: `${k}「${o.名 || '?'}」`, js: o.open, sel: o.sel || c.sel, pick: undefined, picked: undefined, picks: undefined }))] });
+      // 同一个框在别的入口也出现（id 是模板，如 ${a}Q = ivQ / ngQ）：登记 opens:[{名, open, sel, pick, picked, picks}]，每个入口各测一遍
+      // 点选不从主入口继承（选择器按入口不同，如 data-iv / data-ng）：入口里没写就不测它的点选（台账 R022）
+      return [c, ...(Array.isArray(v.opens) ? v.opens : []).map(o => ({ ...c, k: `${k}「${o.名 || '?'}」`, js: o.open, sel: o.sel || c.sel, pick: o.pick, picked: o.picked, picks: o.picks }))] });
   const CAT_BASELINE = ['szPts', 'data-zci', '${id}'];   // #1320：A 登记不在 .sheet.top 的 8 条改 D，otp / ph 改 A，已删；剩手帐三条保留 B，弹层 / 书写页加 data-kb-scroller 改手帐文件要「已对照」，拆到后续 PR
   // 可见性存量缺陷（只许减）：键在这里 = 已知看不见，另有 Issue；这几条失败只记数、不算红，一条都不再失败了就要从这里删
   const VIS_BASELINE = [];   // #1319（发起球局「添加新球场」${a}AN / AS / AU / Q）已修：0180 聚焦期间盯弹层高度露出，从基线删掉
@@ -134,7 +135,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   }
   // #1319 真机二轮（12-12）：添加新球场填完点键盘上的 ✓，框失焦、键盘收起后弹层跳回顶部，看不到刚填的框。Safari 没有 overflow-anchor，关掉 Chromium 自带的补偿，像 iOS 一样
   await p4.addStyleTag({ content: '.sheet{overflow-anchor:none!important}' });
-  for (const c of CASES.filter(c => /^\$\{a\}A[NSU]$/.test(c.k))) for (const [full, vis] of [[699, 369], [844, 460]]) {
+  for (const c of CASES.filter(c => /^\$\{a\}A[NSU]($|「)/.test(c.k))) for (const [full, vis] of [[699, 369], [844, 460]]) {
     await kbd(0); if (full !== lastH) { await p4.setViewportSize({ width: 390, height: full }); await p4.evaluate(() => dispatchEvent(new Event('orientationchange'))); await p4.waitForTimeout(450); lastH = full }
     const o = await open(c, 0, '框贴底'); if (!o.tappable) { T(`#1319 收起键盘：${c.k} ${full} 框贴底点得到`, false, o); continue }
     await kbd(vis); await p4.waitForTimeout(280); await p4.evaluate(() => document.activeElement.blur()); await p4.waitForTimeout(150); await kbd(0); await p4.waitForTimeout(500);
