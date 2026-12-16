@@ -18,3 +18,10 @@
 - 用户可改的数据：改 → 清空内存 → 重读 → 还在；失败路径：页面不变 + 有提示。
 - 测试数据先手算一遍再写期望。
 - 日期 / 时间用数据库或固定时区给的文本比较，不经过本地时区转换。
+
+## 等「本机测试代跑」（12-15，#1480 落地：全量代跑 64 分钟）
+- PR 上 `tests` / `tests-fast` 显示 skipped = 草稿没跑，**不是通过**；真测试在 `local-tests.yml` 的代跑 run 里。先 `gh api .../actions/workflows/local-tests.yml/runs` 看同类历史耗时：选测 2–6 分钟，改公共库 / schema 的全量实测 50–64 分钟（workflow 注释写约 40，超时 90）。
+- 等它只用 `bash tools/ci_wait.sh <运行号>`（每次最多 540 秒，返回「还没跑完」就再调一次）；手写 `for/sleep` 轮询会被 `nbq:poll` 钩子拦，白费调用。
+- 代跑绿后 `pr_state.sh ready` 会让 PR 自己的 tests 再跑约 35 分钟：`land_pr.sh` 放后台等通知，不开第二份、不在对话里空等。
+- 转 Ready 前先看 `pr_state.sh` 的重叠警告（同改 `schema.sql` 的 PR）：先合一个，其余 `sync_main.sh`，否则冲突重推 = 代跑重来。
+- 交接里的「最新评论是 X」用前先实读核对；对不上就报，别猜别处。
