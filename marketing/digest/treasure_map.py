@@ -129,7 +129,7 @@ def svg(skin='paper'):
     b += f'<rect x="{MG + 4.5}" y="176" width="36" height="2.5" fill="{PAL["clay"]}"/>'
     b += (f'<text x="{MG}" y="268" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="3" fill="{PAL["ink"]}">{esc(TITLE)}</text>'
           f'<text x="{MG + 2}" y="350" font-family="{SERIF}" font-weight="700" font-size="66" letter-spacing="3" fill="{PAL["ink"]}">有 <tspan id="hn" fill="{PAL["clay"]}">{total_games}</tspan> 场球局。</text>')
-    b += f'<text x="{MG + 3.5}" y="404" font-family="{SANS}" font-size="28" letter-spacing="3" fill="{PAL["ink"]}" opacity=".7">分布在 {len(vs)} 个球场</text>'
+    b += f'<text x="{MG + 6.5}" y="404" font-family="{SANS}" font-size="28" letter-spacing="3" fill="{PAL["ink"]}" opacity=".7">分布在 {len(vs)} 个球场</text>'
     b += grain(.08, light=True)
     b += bar()
     return page(b, bg=PAL['paper'], size='3:4')
