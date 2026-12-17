@@ -2,5 +2,5 @@
 // 弹层：电脑居中弹窗，用法同手机（UI.modalBack 接管关闭）
 function aoSheet(h,onClose){openModal('<div class="ao-sheet ao-web">'+h+'</div>','sm');UI.modalBack=onClose}
 function aoSheetClose(){UI.modalBack=null;closeModal()}
-aoStart(document.body,'i-l',()=>{$('#tabs').insertAdjacentHTML('beforeend','<button data-ao="open">看球</button>');
+aoStart(document.body,'i-l',()=>{$('#tabs').insertAdjacentHTML('beforeend','<button data-ao="open">看澳网</button>');
   $('.nav').addEventListener('click',e=>{if(aoAt()&&e.target.closest('[data-tab],[data-a]'))aoDrop()})});

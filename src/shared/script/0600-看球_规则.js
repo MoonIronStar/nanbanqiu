@@ -4,6 +4,13 @@
 const AO_CITY=CITIES[0],AO_EVE_FROM='18:00',AO_FEW=3;   // 赛事固定在 CITIES 第一个城市，和用户打开哪个城市无关
 function aoClock(now){const p=new Intl.DateTimeFormat('en-US',{timeZone:AO_CITY.tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})
   .formatToParts(new Date(now)).reduce((o,x)=>(o[x.type]=x.value,o),{});const day=p.year+'-'+p.month+'-'+p.day,hm=p.hour+':'+p.minute;return{day,hm,at:day+'T'+hm}}
+const AO_ENTRY_EV={start:'2027-01-11',end:'2027-01-31'};   // 入口先于内容读取，用这组日期
+/* 入口副标题 + 右侧大字：倒数天数 → 明天 → 进行中 → 回看 */
+function aoEntryInfo(now,ev){ev=ev||AO_ENTRY_EV;const c=aoClock(now),n=aoDaysTo(ev.start,c.day);
+  return c.day>ev.end?{sub:'澳网已落幕 · 回看赛程',big:'回看',unit:''}
+    :n<=0?{sub:'澳网正在进行 · 看今天的比赛',big:'进行中',unit:'',live:true}
+    :n===1?{sub:'澳网明天开打 · 看谁来',big:'明天',unit:''}
+    :{sub:'澳网 '+(+ev.start.slice(5,7))+'/'+(+ev.start.slice(8))+' 开打 · 赛程球员指南',big:String(n),unit:'天后'}}
 const aoDaysTo=(day,today)=>Math.round((Date.parse(day+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/864e5);
 const aoSessionKey=(day,night)=>day+':'+(night?'n':'d');
 const aoSessionParts=k=>({day:String(k).slice(0,10),night:String(k).endsWith(':n')});
