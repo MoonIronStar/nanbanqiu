@@ -19,7 +19,7 @@ export const TTL_DEFAULT = 6 * 3600, TTL_BY_KIND = { soon: 25 * 60, unfilled: 36
 export const ttlFor = kind => TTL_BY_KIND[kind] || TTL_DEFAULT;
 // 发送程序停摆 / 积压后恢复：到期时间已过这么久的提醒不再推（收件箱照常保留）。账号状态、爽约反馈这类「有后果」的不受限
 // 表态：这些通知种类除通用规则（注销/封禁 user_gone、超 24 小时 too_old、球局取消 / 已开打）外没有按状态作废的规则（事实陈述，过了就过了）。新增种类必须进 staleReason、这里或 STALE_BY_CTX（tests/static/notif_kind_cover 会拦）
-export const NO_STATE_STALE = new Set(['invite_accepted', 'invite_declined', 'invite_expired', 'postponed', 'buddy_request', 'buddy_accepted', 'watch_join']);   // watch_join（看球 M3 #23）先按事实陈述表态；#25 改成「已退组 / 被移出就作废」
+export const NO_STATE_STALE = new Set(['invite_accepted', 'invite_declined', 'invite_expired', 'postponed', 'buddy_request', 'buddy_accepted']);
 // 按 ctx 里的状态作废、但 staleReason 不按种类名判：场边三种由数据库 sb_notif_stale（发布 / 回复被删或隐藏）经 ctx.sb.stale 作废
 export const STALE_BY_CTX = new Set(['sb_ball', 'sb_reply', 'sb_reply_to']);
 export const MAX_AGE_MS = 24 * 36e5, NO_AGE_CAP = new Set(['account_status', 'noshow']);
@@ -61,6 +61,7 @@ export function staleReason(n, ctx, now) {
   // 发送程序停摆 / 积压后恢复：很久以前该发的不补推（取消的、改期的、赛后的…都已经过时）
   if (!NO_AGE_CAP.has(n.kind) && now - +new Date(n.send_after || n.created_at || now) > (ctx.maxAgeMs ?? MAX_AGE_MS)) return 'too_old';
   if (ctx.blocked) return 'blocked';
+  if (ctx.chat?.left || (n.kind === 'watch_join' && ctx.joinerLeft)) return 'left_group';   // 看球约看组：已退组 / 被移出
   if (ctx.sb && ctx.sb.stale) return ctx.sb.stale;   // 场边：发布 / 回复被删或被隐藏（数据库 sb_notif_stale）
   const g = ctx.game;
   if (g) {
@@ -119,7 +120,7 @@ export function pushText(n, ctx) {
     buddy_request: [`${a} 想加你为球友`, '点开确认'], buddy_accepted: [`你和 ${a} 成为球友了`, ''], watch_join: [`${a} 加入了你的约看`, '点开看搭子组'],   // 球友（#110）：当面扫码，像邀约一样立刻推
     noshow: ['有球友反馈你没到场', '可以申诉'], badge: ['获得新徽章', ''], levelup: ['等级提升', ''], account_status: ['账号状态有变化', '点开查看'],
     // 新消息（11-04，用户要求）：不写发送人和内容，文字直接说清楚是什么消息、去哪看
-    chat: [ctx.chat && ctx.chat.kind === 'game' ? '球局群聊有新消息' : '你收到一条新私信', ''],   // 正文留空：iOS 会在标题下自动加一行「from 南伴球」，有正文就变三行（11-04 用户嫌啰嗦）
+    chat: [ctx.chat?.kind === 'watch' ? '约看搭子组有新消息' : ctx.chat?.kind === 'game' ? '球局群聊有新消息' : '你收到一条新私信', ''],   // 正文留空：iOS 会在标题下自动加一行「from 南伴球」，有正文就变三行（11-04 用户嫌啰嗦）
     // 场边（第七批 S2b+）：网球合并「Coco 和另外 4 人」；回复带内容，10 分钟内合并「Coco 等 3 人」
     sb_ball: [k > 1 ? `${a} 和另外 ${k - 1} 人给你点了赞` : `${a} 给你点了赞`, sb.post_body ? `「${cut(sb.post_body)}」` : sb.photos ? '你的照片' : ''],
     sb_reply: [k > 1 ? `${a} 等 ${k} 人回复了你` : `${a} 回复了你`, cut(sb.reply_body, 40)],
