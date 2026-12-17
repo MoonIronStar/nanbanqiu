@@ -1,1 +1,0 @@
-measure full quick selection (temporary, reverted next commit)
