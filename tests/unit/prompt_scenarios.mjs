@@ -104,7 +104,8 @@ const a2 = (c, st = {}) => ALL.map(entry => dec({ entry, kind: 'ios_safari', env
 // T6 情境片（#1535 复核建议）：弹层真的收起才让出名额。返回上一层（UI.sheetBack 换成上一屏）、只关盖在上面的登录整页时底下的询问还开着，不让；
 //   登录整页 / 资料页直接摘 show（不走 closeSheet）的两处也让出
 { const r = boot({ combo: 'C2', login: true, intro: false, locAsked: true }); r.ctx.closeSheet = () => {};   // 假 closeSheet 什么也没收（= 返回上一层又开了一屏）：#sheet 还在
-  vm.runInContext("if(typeof closeSheet==='function'){const _cs=closeSheet;closeSheet=function(){try{return _cs.apply(this,arguments)}finally{nbqPromptSheetGone()}}}", r.ctx); vm.runInContext('closeSheet()', r.ctx);
+  const w = S0496.indexOf('if(typeof closeSheet==='), w2 = S0496.indexOf('\n', S0496.indexOf('function nbqPromptSheetGone'));   // 载入 0496 的真包装（不手抄，复核 7795017613）
+  T('情境片 找到 0496 的 closeSheet 包装和 nbqPromptSheetGone', w >= 0 && w2 > w); vm.runInContext(S0496.slice(w, w2), r.ctx, { filename: '0496 包装' }); vm.runInContext('closeSheet()', r.ctx);
   T('情境片 [C2]：closeSheet 后弹层还开着（返回上一层 / 只关了登录整页）→ 推送询问的名额不让', vm.runInContext("NBQ_PROMPT.held==='push_auto'", r.ctx));
   const S0261 = rd('src/pwa/script/0261-NbqFlow.js'), a = S0496.slice(S0496.indexOf('function authAnyway'), S0496.indexOf('openAuth(p.next', S0496.indexOf('function authAnyway')));
   T('情境片：直接摘 show 的两处（0261 资料页、0496 authAnyway）都调 nbqPromptSheetGone', /classList\.remove\('show'\);if\(typeof nbqPromptSheetGone==='function'\)nbqPromptSheetGone\(\)/.test(S0261) && /nbqPromptSheetGone\(\)\}\}/.test(a)); }
