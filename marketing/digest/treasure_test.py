@@ -78,4 +78,7 @@ for k, v in keep.items():
     if v is None: sys.modules.pop(k, None)
     else: sys.modules[k] = v
 ok(len(rivers) == 1 and len(rivers[0]) > 100 and max(math.dist(a, b) for a, b in zip(rivers[0], rivers[0][1:])) < .01, '河道断了：应画一条连续主河道，不是瓦片碎段')
+# 10 放大的钉：唯一缺位最多才放大，并列时全部一样大
+tie = [dict(s=1), dict(s=1)]; TM.mark_top(tie); ok(not any(p.get('top') for p in tie), '并列第一不应放大任何一个')
+one = [dict(s=1), dict(s=3)]; TM.mark_top(one); ok([bool(p.get('top')) for p in one] == [False, True], '唯一缺位最多的应放大')
 print(f'寻宝图单测：{n} 项通过')
