@@ -54,7 +54,7 @@ function wtcHead(){const d=WTC.d.draft,v=WTC.d.versions||[],can=wtcCan(),b=WTC.b
   return `<div class="card"><div class="ch"><b>看球内容 ${d.version?'v'+d.version:'（还没发布过）'}</b><small>${d.has_draft?`有未发布的草稿${d.updated_by?` · ${esc(d.updated_by)} ${esc(rpAgo(d.updated_at))}`:''}`:'没有未发布的改动'}</small><button class="btn sm" data-wtc="reload" style="margin-left:auto">刷新</button></div>
   ${WTC.problems.length?`<p class="cap" style="color:var(--crit)">草稿里还有 ${WTC.problems.length} 处要改，改完才能发布：<br>${WTC.problems.slice(0,20).map(esc).join('<br>')}</p>`:''}
   ${wtcChanges()}
-  ${can?`<div class="rowacts"><button class="btn sm p" data-wtc="save"${b}>保存到草稿</button>${!d.version&&!d.has_draft?`<button class="btn sm" data-wtc="demo"${b}>载入演示数据</button>`:''}${d.has_draft?`<input class="search" id="wtcNote" maxlength="60" placeholder="这次改了什么（发布必填）" style="width:240px"><button class="btn sm" data-wtc="publish"${b}>发布</button>`:''}</div>`:'<p class="cap">只能看：改看球内容需要超级管理员或运营，且不能是限城市的账号。</p>'}
+  ${can?`<div class="rowacts"><button class="btn sm p" data-wtc="save"${b}>保存到草稿</button><button class="btn sm" data-wtc="paste"${b}>粘贴整份 JSON</button>${!d.version&&!d.has_draft?`<button class="btn sm" data-wtc="demo"${b}>载入演示数据</button>`:''}${d.has_draft?`<input class="search" id="wtcNote" maxlength="60" placeholder="这次改了什么（发布必填）" style="width:240px"><button class="btn sm" data-wtc="publish"${b}>发布</button>`:''}</div>`:'<p class="cap">只能看：改看球内容需要超级管理员或运营，且不能是限城市的账号。</p>'}
   ${v.length?`<details style="margin-top:8px"><summary class="cap">最近的版本（可退回）</summary><table><tbody>${v.map(x=>`<tr><td class="mono">v${x.version}</td><td>${esc(x.note||'')}</td><td><small>${esc(x.published_by||'系统')} · ${esc(upDate(x.published_at))}</small></td><td>${can&&x.version!==d.version?`<button class="btn sm" data-wtc="rollback" data-v="${x.version}"${b}>退回到这一版</button>`:''}</td></tr>`).join('')}</tbody></table></details>`:''}</div>`}
 function realWatchPage(){if(!realCan('watch.publish'))return '<div class="card nodata"><h2>看球内容</h2><p>你的角色不能看这一页（超级管理员和运营可以）。</p></div>';
   if(!WTC.d&&!WTC.err&&!WTC.loading)wtcLoad();
@@ -69,6 +69,8 @@ if(NBQ_MODE==='real'){REAL_PAGES.watch=()=>realWatchPage();
   document.addEventListener('change',e=>{const el=e.target.closest&&e.target.closest('[data-wtcfix]');if(!el)return;const id=el.dataset.wtcfix;WTC.fix=WTC.fix.filter(x=>x!==id).concat(el.checked?[id]:[]);render()});
   document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-wtc]');if(!t||t.disabled)return;const k=t.dataset.wtc;
     if(k==='reload'){if(WTC.dirty&&!confirm('页面上有没保存的改动，刷新会丢掉。继续？'))return;WTC.d=null;WTC.err=null;render();return wtcLoad()}
+    if(k==='paste'){const raw=prompt('粘贴整份看球配置 JSON（会覆盖页面上的内容，之后还要点「保存到草稿」）');if(!raw)return;let o;try{o=JSON.parse(raw)}catch(e){return admToast('不是合法的 JSON：'+e.message)}
+      if(!o||typeof o!=='object'||Array.isArray(o))return admToast('应该是一个对象');WTC.work={...wtcBlank(),...o};WTC.dirty=true;admToast('已载入，点「保存到草稿」再发布');return render()}
     if(k==='demo'){if(WTC.dirty&&!confirm('页面上有没保存的改动，载入会覆盖。继续？'))return;WTC.work={...wtcBlank(),...JSON.parse(JSON.stringify(WTC_DEMO))};WTC.dirty=true;admToast('已载入演示数据，点「保存到草稿」再发布');return render()}
     if(k==='add'){WTC.work[t.dataset.s].push(JSON.parse(JSON.stringify(WTC_NEW[t.dataset.s])));WTC.dirty=true;return render()}
     if(k==='del'){WTC.work[t.dataset.s].splice(+t.dataset.i,1);WTC.dirty=true;return render()}
