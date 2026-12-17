@@ -7,6 +7,7 @@
 //   ⑥ tests/frontend 下没登记的 .js 自动加入（run_all），已登记的不重复
 //   ⑦ --only / --grep 匹配 0 项要报错（#1022）
 import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawnSync } from 'child_process'; import { fileURLToPath } from 'url';
+import { cleanGitEnv } from '../lib/git_env.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 500))) };
 const list = (...a) => spawnSync('node', [path.join(ROOT, 'tests', 'run_all.mjs'), '--list', ...a], { encoding: 'utf8', env: { ...process.env, NBQ_DIR: ROOT } });
@@ -65,6 +66,24 @@ for (const l of lists) {
   const n = +l[0].split('/')[1];
   T(`tests.yml 分片列表 ${JSON.stringify(l)} 是完整的一组 1/${n}…${n}/${n}`, l.length === n && l.every((s, k) => s === `${k + 1}/${n}`), l);
 }
+// ⑧ 12-17：云端代跑（local-tests.yml）= --changed + --shard。先选后分，各份合起来必须等于不分片选出的全部；工作流的分片列表要完整
+{ const lt = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'local-tests.yml'), 'utf8');
+  const m = lt.match(/'(\[(?:"\d+\/\d+",)+"\d+\/\d+"\])'/), l = m ? JSON.parse(m[1]) : [];
+  T('local-tests.yml 完整代跑的分片列表是 1/n…n/n', l.length > 1 && l.every((x, k) => x === `${k + 1}/${l.length}`), l);
+  T('local-tests.yml 完整代跑带 --changed=origin/main 和 --shard', /run_all\.mjs --changed=origin\/main --shard=\$SHARD/.test(lt));
+  T('local-tests.yml 各分片钉在同一个 main 提交上', /needs: baseline/.test(lt) && /BASE_SHA: \$\{\{ needs\.baseline\.outputs\.sha \}\}/.test(lt) && /update-ref refs\/remotes\/origin\/main "\$BASE_SHA"/.test(lt));
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-chg-')), env = { ...cleanGitEnv(), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+  const git = (...a) => spawnSync('git', a, { cwd: repo, env, encoding: 'utf8' });
+  const commit = f => { fs.mkdirSync(path.dirname(path.join(repo, f)), { recursive: true }); fs.writeFileSync(path.join(repo, f), f); git('add', '-A'); git('commit', '-qm', f) };
+  try {
+    git('init', '-q'); commit('README.md');
+    for (const [name, f] of [['按改动挑', 'src/admin/x.js'], ['改了公共库选整个快速档', 'tests/lib/x.mjs']]) {
+      commit(f);
+      const run = (...a) => ids(spawnSync('node', [path.join(ROOT, 'tests', 'run_all.mjs'), '--list', '--changed=HEAD~1', ...a], { encoding: 'utf8', env: { ...env, NBQ_DIR: repo } }));
+      const all = run(), flat = l.flatMap(x => run(`--shard=${x}`));
+      T(`--changed（${name}）分片合起来 = 全部、互不重复`, all.length > 3 && flat.length === all.length && new Set(flat).size === all.length && all.every(id => flat.includes(id)), { 全部: all.length, 合计: flat.length });
+    }
+  } finally { fs.rmSync(repo, { recursive: true, force: true }) } }
 // ⑦ #1022：--only / --grep 一项都配不上 → 非零退出并列出组名；配得上的照常
 for (const bad of [['--only=real_chat'], ['--grep=zz_no_such_test'], ['--only=static', '--grep=zz_no_such_test']]) {
   const r = list(...bad);
