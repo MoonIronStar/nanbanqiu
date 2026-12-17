@@ -48,6 +48,12 @@ git('reset', '-q', '--hard', 'origin/main'); r = go(); T('和 main 一致 → �
   r = go({ FAKE_CF_PR: ok, FAKE_CF_MAIN: ok }); T('PR 与 main 部署都绿 → ✅ 且不提停线', /✅ Cloudflare Pages 部署通过/.test(r.stdout) && !/停线|fix\(部署\)/.test(r.stdout), r.stdout);
   r = go({ FAKE_CF_PR: ok, FAKE_CF_MAIN: bad, FAKE_TITLE: 'feat: 新功能' }); T('main 部署红 + 普通 PR → ❌ 停线', /❌ 停线：main 最新提交 \w{7} 的 Cloudflare 部署是红的/.test(r.stdout) && /没有合并/.test(r.stdout), r.stdout);
   r = go({ FAKE_CF_PR: ok, FAKE_CF_MAIN: bad, FAKE_TITLE: 'fix(部署): 打包环境 require' }); T('main 部署红 + 标题带 fix(部署) → ✅ 作为修复放行', /✅ main 部署是红的[^\n]*fix\(部署\)：作为修复放行/.test(r.stdout) && !/❌ 停线/.test(r.stdout), r.stdout);
-  r = go({ FAKE_CF_PR: ok, FAKE_CF_MAIN: 'in_progress ' }); T('main 部署还在跑 → 不停线', !/停线/.test(r.stdout), r.stdout); }
+  r = go({ FAKE_CF_PR: ok, FAKE_CF_MAIN: 'in_progress ' }); T('main 部署还在跑 → 不停线', !/停线/.test(r.stdout), r.stdout);
+  // 12-18（复盘）：检查卡在 in_progress 不结束（#1546 头提交）——超过 30 分钟不永久挡合并；刚开始的照旧等
+  const ago = m => new Date(Date.now() - m * 60e3).toISOString().replace(/\.\d+Z$/, 'Z');
+  r = go({ FAKE_CF_PR: 'in_progress  ' + ago(5), FAKE_CF_MAIN: ok }); T('部署跑了 5 分钟 → ❌ in_progress（照旧等）', /❌ Cloudflare Pages：in_progress/.test(r.stdout) && !/卡在进行中/.test(r.stdout), r.stdout);
+  r = go({ FAKE_CF_PR: 'in_progress  ' + ago(240), FAKE_CF_MAIN: ok }); T('部署卡在 in_progress 4 小时 → ✅ 卡住不拦，说明原因', /✅ Cloudflare Pages：检查卡在进行中 \d+ 分钟/.test(r.stdout) && !/❌ Cloudflare/.test(r.stdout), r.stdout);
+  r = go({ FAKE_CF_PR: 'completed failure ' + ago(240), FAKE_CF_MAIN: ok }); T('早就红了的部署不因「时间久」放行 → ❌', /❌ Cloudflare Pages：completed failure/.test(r.stdout), r.stdout);
+  r = go({ FAKE_CF_PR: ok + ' ' + ago(3), FAKE_CF_MAIN: 'completed failure ' + ago(3), FAKE_TITLE: 'feat: x' }); T('带开始时间的 main 红 → 仍停线', /❌ 停线/.test(r.stdout), r.stdout); }
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`merge_gate_integrity: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -76,11 +76,16 @@ OF=$(gh api "repos/$R/actions/runs?head_sha=$SHA&event=pull_request&per_page=100
 [ -z "$OF" ] && yes "其他 PR 检查没有红的" || no "其他检查红了：${OF}（看注解修，推新提交）"
 # 12-14（#1398 ②，#1395 复盘第 2 层）：Cloudflare 部署检查也是必过项——打包后启动即崩只在这里红，测试全绿照样合，线上卡旧版 5 小时。
 #   停线：main 自己最新提交的部署是红的 → 只放行标题带「fix(部署)」的修复 PR，先把 main 修好再合别的
-cf() { gh api "repos/$R/commits/$1/check-runs?check_name=Cloudflare%20Pages&per_page=20" --jq '[.check_runs[]|select(.app.slug=="cloudflare-workers-and-pages")]|sort_by(.started_at)|last|"\(.status) \(.conclusion // "")"' 2>/dev/null; }
+cf() { gh api "repos/$R/commits/$1/check-runs?check_name=Cloudflare%20Pages&per_page=20" --jq '[.check_runs[]|select(.app.slug=="cloudflare-workers-and-pages")]|sort_by(.started_at)|last|"\(.status) \(.conclusion // "") \(.started_at // "")"' 2>/dev/null; }
 CF=$(cf "$SHA")
-case "$CF" in "completed success") yes "Cloudflare Pages 部署通过";; "null"*|"") no "Cloudflare Pages：这个提交还没有运行记录（推送后约 1 分钟出现）";; *) no "Cloudflare Pages：${CF}（打包或启动失败 = 合进 main 线上就停在旧版，#1395；点 PR 上这项看构建日志）";; esac
+# 12-18（复盘）：Cloudflare 偶尔不回报结束，检查永远停在 in_progress（抽样 45 个 PR 头 1 个，#1546）——超过 30 分钟算卡住，不永久挡合并；main 部署红的停线仍兜底
+#   时间换算兼容 GNU（云端）和 BSD（所有者的 Mac）；换算不了当作刚开始，照旧等
+CFT=$(printf '%s' "$CF" | awk '{print $NF}'); CFS=$(date -u -d "$CFT" +%s 2>/dev/null || date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$CFT" +%s 2>/dev/null || date +%s)
+case "$CF" in in_progress*|queued*) CFAGE=$(( $(date +%s) - CFS )); [ "$CFAGE" -gt 1800 ] && CF="stale $((CFAGE/60))";; esac
+case "$CF" in "stale "*) yes "Cloudflare Pages：检查卡在进行中 ${CF#stale } 分钟没结束（Cloudflare 没回报结果，不当作失败）——合并后看 main 的部署，红了会停线";;
+  "completed success"*) yes "Cloudflare Pages 部署通过";; "null"*|"") no "Cloudflare Pages：这个提交还没有运行记录（推送后约 1 分钟出现）";; *) no "Cloudflare Pages：$(printf '%s' "$CF" | sed -E 's/ *[0-9]{4}-[0-9]{2}-[0-9]{2}T[^ ]*$//')（打包或启动失败 = 合进 main 线上就停在旧版，#1395；点 PR 上这项看构建日志）";; esac
 MAIN_SHA=$(git rev-parse origin/main 2>/dev/null); MCF=$([ -n "$MAIN_SHA" ] && cf "$MAIN_SHA")
-case "$MCF" in "completed failure"|"completed timed_out"|"completed cancelled")
+case "$MCF" in "completed failure"*|"completed timed_out"*|"completed cancelled"*)
   case "$TITLE" in *"fix(部署)"*) yes "main 部署是红的（${MAIN_SHA:0:7}），本 PR 标了 fix(部署)：作为修复放行";;
     *) no "停线：main 最新提交 ${MAIN_SHA:0:7} 的 Cloudflare 部署是红的（线上没跟上 main）。先合修复 PR（标题带 fix(部署)），main 部署绿了再合本 PR";; esac;; esac
 if [ -n "$(git diff --name-only origin/main "$SHA" -- schema.sql server/migrations ':!server/migrations/_bundle.sql')" ]; then   # 11-11：_bundle.sql 是生成文件（ADR 0011），不算库结构改动
