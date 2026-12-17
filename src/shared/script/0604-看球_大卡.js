@@ -9,11 +9,11 @@ function aoCardHTML(c,i){const big=c.big||{},body=c.body||{},btns=(c.buttons||[]
   const eye=c.eyebrow?`<div class="ao-eye">${esc(c.eyebrow)}</div>`:'',num=poll?poll.head:big.text?`<div class="ao-big"><b>${esc(big.text)}</b>${big.unit?`<span>${esc(big.unit)}</span>`:''}</div>`:'';
   /* 左右分栏（v36 意见 2）：左眉题 + 大字，右标题 + 说明；没有大字就不分栏 */
   return `<article class="ao-card" data-tone="${[1,2,3,4].includes(c.tone)?c.tone:1}" data-i="${i}">
-  <div class="ao-cmain">${AO_COURT}${num?'':eye}<div class="ao-head">${num?`<div class="ao-bl">${eye}${num}</div>`:''}<div class="ao-br"><h3>${esc(c.title)}</h3>${mid}</div></div>
+  <div class="ao-cmain">${AO_COURT}${AO_LINES}</svg>${num?'':eye}<div class="ao-head">${num?`<div class="ao-bl">${eye}${num}</div>`:''}<div class="ao-br"><h3>${esc(c.title)}</h3>${mid}</div></div>
   ${poll?poll.body:''}${btns.length?`<div class="ao-cbtns">${btns.map((b,j)=>`<button data-ao="go" data-c="${i}" data-b="${(c.buttons||[]).indexOf(b)}" class="${j?'':'pri'}">${esc(b.label)}</button>`).join('')}</div>`:''}</div>
   <div class="ao-cf"><span class="ao-soc">${aoSocial(c)}</span>${aoCardLink(c)}</div></article>`}
 /* 球场线：所有大卡右下角的底纹（v36 意见 1：压低贴近分割线） */
-const AO_COURT='<svg class="ao-court" viewBox="0 0 200 130" fill="none" aria-hidden="true"><path d="M62 10H138L196 124H4ZM72 10L33 124M128 10L167 124M55 58H145M100 30V92M63 30H137M42 92H158M100 124V116M28 58H172"/></svg>';
+const AO_COURT='<svg class="ao-court" viewBox="0 0 200 130" fill="none" aria-hidden="true">';
 /* 卡底一行：左边是真实的人（这场要去的；没指定场次就是最近发帖、约看的球友），右边进赛程。帖子还没读回来时左边空着，不写「没人」。 */
 function aoSocial(c){if(typeof AOF==='undefined'||AOF.state!=='ok')return '';
   const to=(c.buttons||[]).map(b=>b&&b.to).find(t=>t&&t.kind==='session'),k=to&&to.value,ps=AOF.posts.filter(p=>!k||p.session_key===k);

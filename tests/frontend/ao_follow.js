@@ -32,15 +32,15 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await p.evaluate(() => { window.__auth = 0; openAuth = () => { window.__auth++ } });
     await p.click('#aoPlayers [data-k="zhe"]'); await p.settle(300);
     await p.click(SH + ' .ao-follow'); await p.settle(300);
-    T(f + ' 没登录：点关注 → 打开登录，不改关注', (await p.evaluate(() => window.__auth)) === 1 && (await btn(p)) === '关注false', await btn(p));
+    T(f + ' 没登录：点关注 → 打开登录，不改关注', (await p.evaluate(() => window.__auth)) === 1 && (await btn(p)) === '关注郑钦文false', await btn(p));
 
     await p.evaluate(() => { ME = { id: 'u1' } });
     await p.click(SH + ' .ao-follow'); await p.settle(300);
-    T(f + ' 登录后关注：按钮变「已关注」', (await btn(p)) === '已关注true', await btn(p));
+    T(f + ' 登录后关注：按钮变「已关注」', (await btn(p)) === '已关注郑钦文true', await btn(p));
     T(f + ' 确定出场的那天是实心橙点', (await dot(p, '2027-01-18')) === 'ao-dot sure', await dot(p, '2027-01-18'));
     T(f + ' 没关注的球员那天没有点', (await dot(p, '2027-01-19')) === null);
     await shut(p); await p.click('#aoDay [data-d="2027-01-18"]'); await p.settle(200);
-    T(f + ' 选中那天：面板写「郑钦文出场」', /郑钦文出场/.test(await p.innerText('#aoDayP')), await p.innerText('#aoDayP'));
+    T(f + ' 选中那天：日历下写「郑钦文出场」', /郑钦文出场/.test(await p.innerText('#aoKey')), await p.innerText('#aoKey'));
     T(f + ' 关注写进了仓库（按账号）', await p.evaluate(() => JSON.parse(localStorage.getItem('nbq_ao_fake')).u1.follows.join()) === 'zhe');
 
     await p.reload(); await p.settle(900); await p.evaluate(() => { ME = { id: 'u1' } });
@@ -59,7 +59,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await p.click('#aoPlayers [data-k="zhe"]'); await p.settle(300);
     await p.evaluate(() => { aoApi = async () => ({ ok: false, code: 'db_unavailable' }) });
     await p.click(SH + ' .ao-follow'); await p.settle(300);
-    T(f + ' 接口失败：回滚（仍已关注）+ 有提示', (await btn(p)) === '已关注true' && (await dot(p, '2027-01-18')) === 'ao-dot sure' && /没成功/.test(await p.innerText('#toast')), await btn(p));
+    T(f + ' 接口失败：回滚（仍已关注）+ 有提示', (await btn(p)) === '已关注郑钦文true' && (await dot(p, '2027-01-18')) === 'ao-dot sure' && /没成功/.test(await p.innerText('#toast')), await btn(p));
     await ctx.close();
   }
   T('没有页面报错', !errs.length, errs);

@@ -16,17 +16,32 @@ function aoSessionBlock(doc,s,full){const night=aoSessionParts(s.key).night,ms=(
   ${ms.length?`<ul>${ms.map(m=>aoMatchRow(doc,m)).join('')}</ul>`:'<p class="ao-none">对阵还没公布</p>'}</div>`}
 function aoDayHTML(doc,d){const ss=(doc.sessions||[]).filter(s=>s&&aoSessionParts(s.key).day===d).sort((a,b)=>String(a.key).localeCompare(String(b.key)));
   const ex=ss.flatMap(s=>(s.extra||[]).filter(x=>x&&x.title));
-  const dot=aoDots(doc,AOM.follows)[d];
-  return `<h3>${aoDayText(d)}</h3>${dot?`<p class="ao-dline">${esc(aoDotText(doc,dot))}</p>`:''}${ss.length?ss.map(s=>aoSessionBlock(doc,s)).join(''):'<p class="ao-none">这天的赛程还没公布</p>'}
+  return `<h3>${aoDayText(d)}</h3>${ss.length?ss.map(s=>aoSessionBlock(doc,s)).join(''):'<p class="ao-none">这天的赛程还没公布</p>'}
   ${ex.length?`<div class="ao-sess"><h4>当天还有</h4><ul>${ex.map(x=>`<li>${esc(x.title)}${x.kind?`<span>${esc(x.kind)}</span>`:''}</li>`).join('')}</ul></div>`:''}`}
+/* 日期格：周几、日期、下面一排标记（关注的球员 = 橙点，我要去 = ✓）；标记由 aoMarks 放进 <u> */
 aoParts.push(doc=>{const days=aoDays(doc.event),d=aoDayPick(doc),dots=aoDots(doc,AOM.follows);if(!d)return '';AO_DAY=d;
-  return `<section class="ao-sec" id="aoDay"><h2 class="ao-h">赛程日历</h2><div class="ao-strip" role="tablist">${days.map(x=>`<button role="tab" data-ao="day" data-d="${x}" aria-selected="${x===d}" class="${x===d?'on':''}"><b>${+x.slice(8)}</b><span>周${AO_WK[new Date(x+'T00:00:00Z').getUTCDay()]}</span>${dots[x]?`<i class="ao-dot${dots[x].sure?' sure':''}"></i>`:''}</button>`).join('')}</div>
-  <div class="ao-dayp" id="aoDayP">${aoDayHTML(doc,d)}</div><button class="ao-more" data-ao="sched">展开全部场次</button></section>`});
+  return `<section class="ao-sec" id="aoDay"><h2 class="ao-h">赛程日历</h2><div class="ao-strip" role="tablist">${days.map(x=>`<button role="tab" data-ao="day" data-d="${x}" aria-selected="${x===d}" class="${x===d?'on':''}"><span>周${AO_WK[new Date(x+'T00:00:00Z').getUTCDay()]}</span><b>${+x.slice(8)}</b><u>${dots[x]?`<i class="ao-dot${dots[x].sure?' sure':''}"></i>`:''}</u></button>`).join('')}</div>
+  <div id="aoKey"></div><div class="ao-dayp" id="aoDayP">${aoDayHTML(doc,d)}</div><button class="ao-more" data-ao="sched">展开全部场次</button></section>`});
+/* 「看赛程」（v36 意见 5）：日历点亮他的日子、其他变淡，下面列他的比赛，可收起 */
+let AO_FOCUS=null;
+const aoMarked=doc=>[...new Set([...Object.keys(aoDots(doc,AOM.follows)),...AOM.attend.map(k=>aoSessionParts(k).day)])].sort();
+function aoKeyHTML(doc){const p=AO_FOCUS&&aoPlayer(doc,AO_FOCUS);
+  if(p){const go=(day,ses)=>aoPast(ses)?'':`<button class="ao-mini" data-ao="sess" data-s="${esc(ses)}">一起去看</button>`;
+    return `<div class="ao-his" style="--tone:${nbqColor(p.color)}"><div><b>${esc(p.name)}的比赛</b><button data-ao="unfocus">收起</button></div>${aoWhenList(doc,p.key,go)||'<p class="ao-none">还没公布</p>'}</div>`}
+  if(!aoMarked(doc).length)return '';const t=aoDots(doc,AOM.follows)[AO_DAY];
+  return t?`<button class="ao-key on" data-ao="nextmark"><i class="ao-dot${t.sure?' sure':''}"></i>${esc(aoDotText(doc,t))}</button>`
+    :`<button class="ao-key" data-ao="nextmark">${AOM.follows.length?'<i class="ao-dot"></i>关注的球员':''}${AOM.attend.length?'<i class="ao-ck">✓</i>我要去':''}</button>`}
+function aoKeyDraw(){const doc=AO.doc,k=document.getElementById('aoKey'),s=document.querySelector('#aoDay .ao-strip');if(!doc||!k||!s)return;
+  k.innerHTML=aoKeyHTML(doc);const p=AO_FOCUS&&aoPlayer(doc,AO_FOCUS),mine=p?Object.keys(aoDots(doc,[p.key])):[];
+  s.classList.toggle('focus',!!p);s.style.setProperty('--tone',p?nbqColor(p.color):'var(--g)');s.querySelectorAll('[data-d]').forEach(b=>b.classList.toggle('fx',mine.includes(b.dataset.d)))}
+aoClicks.unfocus=()=>{AO_FOCUS=null;aoKeyDraw()};
+aoClicks.nextmark=()=>{const l=AO.doc&&aoMarked(AO.doc);if(l&&l.length)aoPick(l.find(d=>d>AO_DAY)||l[0],null,false)};
+aoAfter.push(aoKeyDraw);
 function aoStripFit(){const s=document.querySelector('#aoDay .ao-strip'),c=s&&s.querySelector('.on');if(c)s.scrollLeft=c.offsetLeft-s.offsetLeft-(s.clientWidth-c.offsetWidth)/2}
 aoAfter.push(aoStripFit);
 function aoPick(d,key,scroll=true){const doc=AO.doc;if(!doc)return;const days=aoDays(doc.event);if(!days.length)return;AO_DAY=days.includes(d)?d:AO_DAY;
   document.querySelectorAll('#aoDay .ao-strip [data-d]').forEach(b=>{const on=b.dataset.d===AO_DAY;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
-  const p=document.getElementById('aoDayP');if(!p)return;p.innerHTML=aoDayHTML(doc,AO_DAY);aoStripFit();
+  const p=document.getElementById('aoDayP');if(!p)return;p.innerHTML=aoDayHTML(doc,AO_DAY);aoKeyDraw();aoStripFit();
   const hit=key&&[...p.querySelectorAll('[data-s]')].find(e=>e.dataset.s===key);if(hit)hit.classList.add('hl');
   const sec=scroll&&document.getElementById('aoDay');if(sec)sec.scrollIntoView({block:'start',behavior:'smooth'})}
 AO_TO.day=v=>aoPick(v);

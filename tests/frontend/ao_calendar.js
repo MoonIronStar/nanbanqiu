@@ -61,7 +61,10 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
 
     p = await open({ hash: '#/ao/p/zhe', now: new Date('2027-01-10T10:00:00+11:00') });
     T(f + ' 球员弹层有「看赛程」', /看赛程/.test(await p.innerText(SH)));
-    await p.click(SH + ' .ao-pgo'); await p.settle(600);
+    await p.click(SH + ' .ao-mini'); await p.settle(600);
+    T(f + ' 看赛程：他的日子点亮、其他变淡、列出他的比赛，可收起', await p.evaluate(() => !!document.querySelector('#aoDay .ao-strip.focus [data-d].fx') && !!document.querySelector('#aoKey .ao-his .ao-when li')));
+    await p.click('#aoKey [data-ao="unfocus"]'); await p.settle(200);
+    T(f + ' 收起后日历恢复', !(await p.$('#aoDay .ao-strip.focus')) && !(await p.$('#aoKey .ao-his')));
     T(f + ' 点后弹层关、日历落在他最近的一天（18 日）', (await on(p)) === '2027-01-18' && !(await p.evaluate(W => document.getElementById(W ? 'mbg' : 'sheet').classList.contains('show'), W)), await on(p)); await close(p);
 
     if (!W) {
