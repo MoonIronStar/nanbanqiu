@@ -55,6 +55,13 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await close(p);
 
     p = await open();
+    await p.click('#aoPlayers [data-k="zhe"]'); await p.settle(400);
+    if (W) T(f + ' 网页端只有弹窗自己那一个关闭键', !(await p.isVisible(SH + ' [data-ao="pclose"]')));
+    else { await p.click(SH + ' [data-ao="pclose"]'); await p.settle(400);
+      T(f + ' 弹层头上的 ×：关掉并退回 #/ao', !(await sheet(p)) && (await hash(p)) === '#/ao', await hash(p)); }
+    await close(p);
+
+    p = await open();
     await p.click('#aoCards [data-ao="go"]'); await p.settle(400);
     T(f + ' 大卡「看球员」按钮：打开那个球员', (await hash(p)) === '#/ao/p/zhe' && (await sheet(p))); await close(p);
 
