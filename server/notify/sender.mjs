@@ -39,6 +39,9 @@ async function loadCtx(db, n) {
     }
   }
   if (n.thread_id) ctx.chat = (await db.query(`select t.kind from threads t where t.id = $1`, [n.thread_id])).rows[0] || null;   // 新消息：只要会话类型（私信 / 球局群聊），推送文字不带发送人和内容（11-04 用户要求，也省一次查询）
+  // 看球约看组（#25）：收件人（聊天）/ 加入的人（watch_join）已退组、被移出就不推。只在这两种情况查看球表
+  if (ctx.chat?.kind === 'watch') ctx.chat.left = !(await db.query(`select 1 from watch_post w join watch_member m on m.post_id=w.post_id where w.thread_id=$1 and m.user_id=$2 and m.left_at is null`, [n.thread_id, n.user_id])).rows.length;
+  if (n.kind === 'watch_join') ctx.joinerLeft = !(await db.query(`select 1 from watch_member where post_id=$1 and user_id=$2 and left_at is null`, [n.sb_post_id, n.actor_id])).rows.length;
   if (n.invite_id) ctx.invite = (await db.query(`select status::text, expires_at from invites where id=$1`, [n.invite_id])).rows[0];
   if (n.sb_post_id) ctx.sb = (await db.query(`select p.body post_body, p.photo_count photos, r.body reply_body, sb_notif_stale($1) stale
       from sb_posts p left join sb_replies r on r.id=$3 where p.id=$2`, [n.id, n.sb_post_id, n.sb_reply_id])).rows[0] || { stale: 'removed' };   // 场边（第七批 S2b+）

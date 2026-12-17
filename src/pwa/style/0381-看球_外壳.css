@@ -2,3 +2,4 @@
 .ao-entry{display:flex;align-items:center;gap:8px;width:100%;margin:8px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);text-align:left;color:var(--ink);font-size:15px}
 .ao-entry span{flex:1;min-width:0;font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ao-entry svg{width:16px;height:16px;color:var(--mut)}
+.device.kba.kb .ao-page{bottom:var(--kbest,360px)}   /* aria 键盘开着：外壳不缩，看球页停在键盘上沿，钉底的回复框才看得见（同手帐书写页，ADR 0030） */
