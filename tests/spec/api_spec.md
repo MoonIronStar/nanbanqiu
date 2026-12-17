@@ -18,7 +18,7 @@
 ### 0.2 写操作的三条规矩
 1. **带当前状态条件**：改申请 / 邀约 / 球局时，数据库函数里一律 `where status = <调用时看到的状态>`。影响 0 行 = 别人刚改过，返回 409 `state_changed`，前台重新读取后提示。
 2. **同时操作**：数据库已保证不超员、不死锁（schema ⑧）。收到 40P01（死锁）/ 40001（序列化冲突）时整笔重试一次，仍失败返回 503 `busy_retry`。
-3. **重复提交**（#276）：发起球局、发消息、场边发帖、场边回复、手帐写一条（`POST /api/growth`）、手帐写体会（`POST /api/growth/insight`）这 6 个会新插一行的接口认 `Idempotency-Key` 请求头（16–64 位字母、数字、`_`、`-`；前台每次点击生成一个，同一次点击的重发沿用）：同一个人同一个 key 24 小时内再来，返回第一次的结果、不再做一遍；同一个 key 用到别的接口 → 409 `idempotency_key_reused`；不带 key 照旧。其余写接口靠唯一约束或状态条件挡住重复（申请 → `already_applied`、约人 → `invite_pending`、举报 → `report_duplicate`，盘点见 #63），不认这个头。
+3. **重复提交**（#276）：发起球局、发消息、场边发帖、场边回复、手帐写一条（`POST /api/growth`）、手帐写体会（`POST /api/growth/insight`）、看球发帖（`POST /api/watch/posts`）这 7 个会新插一行的接口认 `Idempotency-Key` 请求头（16–64 位字母、数字、`_`、`-`；前台每次点击生成一个，同一次点击的重发沿用）：同一个人同一个 key 24 小时内再来，返回第一次的结果、不再做一遍；同一个 key 用到别的接口 → 409 `idempotency_key_reused`；不带 key 照旧。其余写接口靠唯一约束或状态条件挡住重复（申请 → `already_applied`、约人 → `invite_pending`、举报 → `report_duplicate`，盘点见 #63），不认这个头。
 
 ### 0.3 前置拦截（多数写接口都先过这三关，顺序固定）
 1. 登录：未登录 → 401 `login_required`
@@ -190,6 +190,13 @@
 | watch_poll_closed | 422 | 投票已经截止了 | 数据库 |
 | watch_follow_limit | 429 | 操作太频繁，稍后再试 | 数据库 nbq_rate |
 | watch_vote_limit | 429 | 操作太频繁，稍后再试 | 数据库 nbq_rate |
+| watch_ticket_trade | 422 | 票请走官方转售渠道，这里不能转票、出票、加价收票 | 数据库 api_watch_post（词拦截） |
+| watch_post_limit | 429 | 发得有点快，过一会儿再试吧 | 数据库 nbq_rate |
+| watch_meet_limit | 429 | 今天发起得有点多，明天再来吧 | 数据库 nbq_rate |
+| watch_meet_full | 409 | 这个约看已经满员了 | 数据库 api_watch_join |
+| watch_meet_closed | 409 | 这个约看已经取消或结束了 | 数据库 api_watch_join |
+| watch_cannot_join | 403 | 你现在不能加入这个约看 | 数据库 api_watch_join / leave / remove |
+| watch_join_limit | 429 | 今天加入得有点多，明天再来吧 | 数据库 nbq_rate |
 | apply_daily_limit | 429 | 今天已经申请了 15 次，明天再来吧 | 数据库 nbq_rate |
 | apply_same_limit | 429 | 这局今天已经申请过 3 次了 | 数据库 nbq_rate |
 | message_too_fast | 429 | 发得有点快，稍等一下再发 | 数据库 nbq_rate |
@@ -598,6 +605,7 @@
 - 已实现 · 球友（#27 第 4 步）：GET /users/detail?no= · POST /users/status `{no,status,reason_code,reason,days?}` · POST /users/reset `{no,what,reason}` · POST /users/gender `{no,action,reason}` · POST /users/phone `{no,reason}`（编号→id 在后台角色的行级安全下查：限城市的管理员查不到别的城市 → 404）
 - 已实现 · 风险（#27 第 4 步）：GET /risk?view=open|watching|done · POST /risk/handle `{id,status,note?,watch_days?}` · GET /rules · POST /rules/set `{kind: risk|rate, rule, patch, reason}`（rate 的时间窗用秒 win_s）
 - 已实现 · 场边举报（#27 第 4 步）：GET /sideline/reports（按内容合并）· POST /sideline/hide `{kind: post|reply, id, hide, reason}`（隐藏时同事务把该内容的未处理举报标成已处理）· POST /sideline/dismiss `{kind,id}`；GET /reports 不再含场边举报。限城市：库函数按举报人城市判断举报、按发布城市判断内容，跨城时整笔 403 回滚
+- 已实现 · 后台看球帖管理（一月看球 #1006 #22）：GET /admin/api/watch/posts?status=all|visible|hidden&session=&cursor=（report.handle；只列 scene 非空且未删除的帖子，每页 30，`next` 为下一页游标；限城市）。隐藏 / 恢复复用 POST /sideline/hide；GET /sideline/reports 每行多返 `scene`（看球帖 'ao27'、场边为 null），用于「看球」标
 - 已实现 · 管理员（#27 第 4 步）：GET /admins（owner）· POST /admins/update `{id, role?, disable?, reason}` · POST /admins/cities `{id, cities|null, reason}` · GET /audit?action=&before=（owner、运营；action 不带点 = 按类别）。新增管理员仍用 tools/admin_create.mjs（需迁移 20261114_admin_step4 补列读权限）
 - 已实现 · 城市（#27 第 4 步）：GET /cities（page.view）· POST /cities/status · POST /cities/set `{city, patch:{community_url|hashtag|center_label}, reason}`（city.manage）· POST /cities/waitlist（→ emails）· POST /cities/waitlist/done（city.waitlist）
 - 已实现 · 统计（#27 第 4 步）：GET /stats?fns=a,b&from=&to=&city=（page.view；fns 只能是 server/admin/api.mjs 里 STATS 白名单的名字，每批 ≤ 12；每个查询独立保存点；去掉内部 uuid；personal 的只读角色拿不到）
@@ -650,6 +658,7 @@
 - 每 15 分钟：job_expire_invites（邀约失效）
 - 每小时（第 7 分钟）：job_risk_scores（风险分与风险提醒，5a-2）
 - 每小时（第 17 分钟）：job_sb_hourly（场边：话题放出 / 沉下去、今日推荐、浏览明细 30 天后删，第七批 S3，见 §14.14）
+- 每天 16:25（UTC）：job_watch_cleanup（一月看球：2027-03-31 墨尔本之后删 ao27 的投票，关注 / 我要去保留；方案 §4.5，tests/pg/watch_cleanup.mjs）
 - 每天 03:10：job_nightly（汇总最近 3 天 + 注销满 30 天匿名化 + 清理频率计数 31 天、风险信号 90 天、注册 IP 30 天）
 - 发送通知与邮件由后端的发送程序做（按 §3.6 的路由规则读 notifications），不在数据库里，见 §12。
 
@@ -851,3 +860,25 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - `PUT /api/watch/attend {session, on}` → `{session, on, going}`；场次已结束（墨尔本：日场 18:00、夜场次日 02:00）422 `watch_session_past`。
 - `PUT /api/watch/vote {poll, choice}` → `{poll, choice}`；可改票；选项越界 422 `invalid`；配置里该投票有 `closes` 且已过 422 `watch_poll_closed`。
 - 限频：关注 / 我要去每分钟 30 次（`watch_follow_limit`），投票每分钟 10 次（`watch_vote_limit`）。
+
+## 一月看球 · 发帖与读帖（#1006 #13，ADR 0028，`pg/watch_posts`）
+- 看球帖 = `sb_posts`（`scene='ao27'`、`forever`、城市 `melb`、无话题）+ `watch_post` 扩展行；**场边的 feed / mine 一律过滤 `scene is null`**（统计函数见后续 PR）。回复、删除、举报、屏蔽复用场边接口。
+- `POST /api/watch/posts {text 1–60, player?, session?}`（登录 · 幂等，`Idempotency-Key`）→ `{id, publish_at, player, session}`；可带 `meet:{at, place, capacity}` 发起约看（见下一条）；链接 422 `message_link`；转票词 422 `watch_ticket_trade`；球员 / 场次键不在配置里 422 `watch_bad_key`；`off_ao` 或 `off_ao_social` 开着 403 `watch_off`。限频：每小时 5 条、每天 20 条（`watch_post_limit`）。
+- 发起约看 = 同一接口带 `meet:{at:'HH:MM', place, capacity: 2|4|6|null}` 且必须带没结束的 `session`；时间 / 地点只认内容里的 `meetTimes[d|n]` / `places[].label`，没配时用固定值（日场 09:45 / 10:45 / 11:15，夜场 17:00 / 17:45 / 18:30；Garden Square 入口 / Birrarung Marr 入口 / Grand Slam Oval），否则 422 `invalid`；场次已结束 409 `watch_meet_closed`；`off_ao_meet` 开着 403。同事务建组线程、发起人入组、补「我要去」。限频每天 3 次（`watch_meet_limit`）。
+- 账号转注销 / 封禁（`pg/watch_posts`）：自己发起的约看取消（组里发提示）、退出所有组释放名额。组聊天在场次过去 90 天后由 `job_watch_chat_cleanup` 删除。
+- `GET /api/watch/posts?session=&player=&kind=player|session&cursor=&limit=`（登录可选）→ `{posts[{…场边帖字段, player_key, session_key}], next, topics, profiles}`；游标分页，默认 20、最多 50；`off_ao` 开着 403。
+- `GET /api/watch/posts/:id`（登录可选）→ `{post, replies[], profiles}`；不是看球帖 / 看不到（隐藏、删除、屏蔽）一律 404。约看帖（列表与详情）多 `meet:{at, place, capacity, members, cancelled, closed, joined, removed, thread, last, people}`：`members` 是在组人数；`people:[{id,is_host}]` 列表最多 3 个、详情全部，匿名为空，过滤互相屏蔽的人，资料并进 `profiles`；`thread` / `last:{body,at,sender}` 只给在组成员；`off_ao_meet` 开着不带 `meet`。`?mine=1` 只列我在组里的帖子（「我的搭子组」）。
+
+## 一月看球 · 约看加入 / 退出 / 移出 / 取消（#1006 #24，ADR 0028，`pg/watch_join`）
+- `POST /api/watch/posts/:id/join {hello?}`（登录）→ `{post, joined:true, members}`；一个事务里锁 `watch_post` 父行、查开关 / 可见 / 没取消 / 场次没结束 / 没被移出 / 与在组成员无屏蔽 / 限频，再锁内数人（满员 409 `watch_meet_full`）。已在组再点 = 成功且不计限频；退出后再加入 = 清空 `left_at`（可能已满）；加入时顺手补「我要去」。招呼 ≤ 60 字、禁链接与转票词，**只校验不落地**（第一条组消息在 #25）。
+- `POST /api/watch/posts/:id/leave`（登录）→ `{post, joined:false}`；不在组 / 已退出也成功；发起人退出 403 `watch_cannot_join`（只能取消）。`off_ao_meet` 开着也能退。
+- `POST /api/watch/posts/:id/remove {user}`（发起人）→ `{post, removed}`；被移出的人立即不在组且不能再加入；非发起人 403 `not_host`；移出自己 403 `watch_cannot_join`；对方从没入过组 404。
+- `POST /api/watch/posts/:id/cancel`（发起人）→ `{post, cancelled:true}`；幂等；取消后加入 409 `watch_meet_closed`，成员行保留（组只读与通知成员在 #25）。
+- 不是约看帖 / 看不到（隐藏、删除、屏蔽）404；`off_ao` 或 `off_ao_meet` 开着 403 `watch_off`（退出除外）。限频：加入每天 10 次（`watch_join_limit`）。
+
+
+## 一月看球 · 搭子组聊天与通知（#1006 #25，ADR 0028，`pg/watch_chat`）
+- 首次有人加入时建 `watch` 线程；招呼写成第一条组消息；发起人收 `watch_join`（附 `sb_post_id`）。读写沿用 `/api/threads/:id/messages`、`/read`，只限在组成员。
+- `GET /api/threads` 默认不含 `watch`；`?watch=1` 才含，每行多 `post_id`。
+- 只读（409 `chat_closed`）：约看取消、帖子删除 / 隐藏、场次结束 48 小时后。`off_ao` / `off_ao_meet`：发 403 `watch_off`，读为空。
+- 取消、删帖、隐藏时组里自动发「这个约看取消了」；退组 / 被移出的人不再收到推送。

@@ -9,6 +9,14 @@
 function nbqNotifSnap(){const env=typeof ENV!=='undefined'?ENV:'',push=!!(PUSH&&PUSH.enabled),api='Notification'in window&&'PushManager'in window;
   return{env,push,added:env==='safari'&&!push&&typeof a2hsAdded==='function'&&!!a2hsAdded(),api,perm:'Notification'in window?Notification.permission:'none'}}
 function pushState(){return nbqNotifState(nbqNotifSnap())}
+// 开关 NBQ_ENVDIAG_ON（提示方案 §13 T3b，#1359 第 4 条）：设置页最底下一行环境诊断，用户报问题时截这一行就知道在哪种环境。
+//   只显示枚举：环境 · 显示模式 · 通知权限 · 通知状态 · 系统 / Safari 版本 · 构建号前 7 位；不含账号、设备标识、UA 原文。预览站默认开、正式站关；本机 nbq_ff_envdiag=1 / 0 强制开 / 关
+const NBQ_ENVDIAG_ON=nbqFF('NBQ_ENVDIAG_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_envdiag');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
+function nbqEnvDiag(){const s=nbqNotifSnap();let sa=0,os='',ver='';
+  try{sa=(matchMedia('(display-mode: standalone)').matches||navigator.standalone)?1:0;const ua=navigator.userAgent||'',m=/OS (\d+)[_.](\d+)/.exec(ua),v=/Version\/(\d+)/.exec(ua);os=m?m[1]+'.'+m[2]:'';ver=v?v[1]:''}catch(_){}
+  const b=typeof NBQ_BUILD!=='undefined'&&NBQ_BUILD?String(NBQ_BUILD).replace(/[^\w.-]/g,'').slice(0,7):'';
+  return[s.env||'-',sa?'standalone':'browser','perm '+s.perm,nbqNotifState(s),os&&'os '+os,ver&&'ver '+ver,b&&'b '+b].filter(Boolean).join(' · ')}
+function nbqEnvDiagHTML(){if(!NBQ_ENVDIAG_ON)return'';const t=nbqEnvDiag().replace(/[&<>"']/g,'');return`<p class="fine" data-envdiag style="margin:0 0 6px;user-select:all;-webkit-user-select:all">${t}</p>`}
 // 开关 NBQ_NR_ENV_ON（12-12 真机反馈：Safari 标签里「我的」页顶部写「打开通知」、提醒方式写「开启」，点了却是「放到桌面」）：
 //   开 = 手机端 PWA 包里各通知入口（「我的」细条 / 旧版底部行、设置「提醒方式」、提醒方式浮层手机行、通知页卡片、申请后浮层）只照 0494 的表画；
 //   关 = 各入口原来的写法一字不差。测试库预览站默认开、正式站默认关（改正式站默认要所有者定）；本机 nbq_ff_nr_env=1 / 0 强制开 / 关
@@ -24,7 +32,7 @@ const PN_BTN={ask:['开启提醒','enablePush','i-bell'],need_install:['放到�
 function pushNudgeHTML(why){
   if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME)return'';   // 电脑端不推送（11-03 你定的），只有手机端引导
   const st=pushState();if(st==='on'||st==='unsupported'||st==='installed'||(st==='need_install'&&typeof a2hsRecent==='function'&&a2hsRecent()))return'';
-  if((st==='need_install'||st==='wechat')&&typeof a2pGate==='function'&&!a2pGate(why==='invite'?'invite':st==='wechat'?'wx':'card'))return'';   // 开关 NBQ_A2HS_POLICY_ON：被动入口只问 0262 的决策
+  if(!nbqPromptCtx('push_nudge',()=>!((st==='need_install'||st==='wechat')&&typeof a2pGate==='function'&&!a2pGate(why==='invite'?'invite':st==='wechat'?'wx':'card'))))return'';   // 开关 NBQ_A2HS_POLICY_ON：被动入口只问 0262 的决策；T6 情境片：协调器开时先问它（一次打开最多 1 个情境提示），关时只看这个 gate
   const t=(PN_TXT[why]||PN_TXT.game).slice(),b=PN_BTN[st].slice();if(st==='need_install')b[0]=a2n(b[0],'放到桌面');   // 文案开关在用到时才取：NBQ_A2HS2_ON 在后面的 pwa/0265 才定义，加载时取会撞上还没初始化的 const
   if(pnV2())t[0]=why==='invite'?'对方回复，马上知道':'有人申请，马上知道';   // 全站同一句：有人回复 / 申请，「马上知道」（旧：第一时间知道 / 不错过 混着用）
   const oldIos=st==='need_install'&&pnV2()&&!iosPushOk();if(oldIos)t[0]='所有球局，一眼看到';
@@ -48,7 +56,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!==
   const e=document.getElementById('sheet');if(!e||!e.classList.contains('show')||!e.querySelector('[data-a="pushRecheck"]'))return;
   pnPermNow().then(p=>{if(p==='granted')pushRecheck()})});
 // 开通知没成功时给用户看的话：不把内部原因（sw / subscribe / api:500）直接念给用户
-function pnWhyText(why){return why==='unsupported'?'这台手机暂时不支持通知':'通知已允许，但还没连上。稍后再点一次「开启提醒」'}
+// unsupported 只在桌面 App 里出现（浏览器标签走放到桌面、微信走换浏览器，不会开订阅）：和 0494 表里浮层手机行同一句，不另写（#1369 第 3 条、§13 T2）
+function pnWhyText(why){return why==='unsupported'?((typeof NBQ_NOTIF_UI!=='undefined'&&NBQ_NOTIF_UI.unsupported&&NBQ_NOTIF_UI.unsupported.nrmob&&NBQ_NOTIF_UI.unsupported.nrmob.t)||'这台手机系统太旧，收不到通知'):'通知已允许，但还没连上。稍后再点一次「开启提醒」'}
 // 通知权限多路核对（11-30 真机：系统设置里「允许通知」是开的，页面里 Notification.permission 却读到 denied）：
 // 三路读数（Notification.permission、permissions.query、pushManager.permissionState）任一路说 granted 就按已允许处理；
 // 真的没允许，pushManager.subscribe 会自己失败，由 nbqPushSub 报「没连上」，不会误报成功
@@ -193,7 +202,8 @@ function pnAskMark(){const n=pnAskState().n+1;try{localStorage.setItem('nbq_push
 //   默认开（12-13 所有者拍板上线，真机回执 prompt-n3n4-device-check）；本机 nbq_ff_sys_budget=1 / 0 强制开 / 关
 const NBQ_SYS_BUDGET_ON=nbqFF('NBQ_SYS_BUDGET_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_sys_budget');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
 let NBQ_SYS_ASKED=false;
-function nbqSysTake(){if(!NBQ_SYS_BUDGET_ON)return true;if(NBQ_SYS_ASKED)return false;NBQ_SYS_ASKED=true;return true}
+function nbqSysTake(){if(NBQ_PROMPT_COORD_ON){if(NBQ_PROMPT.held||NBQ_PROMPT.sysUsed)return false;NBQ_PROMPT.sysUsed=NBQ_SYS_ASKED=true;return true}   // T6 推送片：协调器开时 N4 名额并进协调器的 sysUsed（不看 N4 开关，系统权限一次打开最多 1 个）；有提示占着时也不给（#1534 复核）
+  if(!NBQ_SYS_BUDGET_ON)return true;if(NBQ_SYS_ASKED)return false;NBQ_SYS_ASKED=true;return true}
 let PN_RT=0,PN_RT_T=null;   // 被挡住后的重试：最多 6 次、每次隔 15 秒，同一时刻只挂一个定时器
 // N3（提示系统梳理 §12）：被挡住就放弃当次、下次启动再判，不在挡住它的弹层（如定位）一关就补位——否则「定位 → 推送」两个系统权限会连发。开关 NBQ_PN_NORETRY_ON，关 = 与原来一字不差（15 秒重试）
 //   默认开（12-13 所有者拍板上线，真机回执 prompt-n3n4-device-check）；本机 nbq_ff_pn_noretry=1 / 0 强制开 / 关
@@ -204,14 +214,18 @@ function pnAfterLogin(){if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME|
   if(pnV2()&&'Notification'in window&&Notification.permission==='granted')return;   // 已经允许过：订阅有没有连上交给启动时的静默补订阅（nbqPushHeal），不再弹询问（订阅状态还没读到时 pushState 会暂时说「还没开」）
   const typing=(()=>{const e=document.activeElement;return!!e&&(/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName)||e.isContentEditable)})();   // 正在打字 / 看聊天：启动后 5 秒的自动询问不能打断（同 hoStaleReload 的判断，#304）
   if(document.querySelector('#sheet.show,.sheet.show')||(typeof UI!=='undefined'&&UI.detail)||(pnV2()&&(typing||document.querySelector('.cxsheet,.cx-web .cx-r')))){if(pnV2())pnRetry();return}   // 正在看别的：不打断（新引导：稍后再来）
-  if(NBQ_SYS_BUDGET_ON&&NBQ_SYS_ASKED)return;   // N4：这次打开已经放过一个系统权限引导（如定位）：放弃当次，不算问过
-  if(!pnAskMark())return;
-  nbqSysTake();
+  if(NBQ_PROMPT_COORD_ON){if(!nbqPromptTake({id:'push_auto',level:2}).ok)return}   // T6 推送片（#1430）：协调器开时问它：引导条 / 别的提示占着、这次已放过系统权限 → 放弃当次，不算问过、不补位；关弹层时让出名额（下面 closeSheet）
+  else if(NBQ_SYS_BUDGET_ON&&NBQ_SYS_ASKED)return;   // N4：这次打开已经放过一个系统权限引导（如定位）：放弃当次，不算问过
+  if(!pnAskMark()){nbqPromptRelease('push_auto');return}   // 本机存储写不进：让出 held，系统权限名额不退（协调器规则「预算不退」），这次打开不再问定位
+  if(!NBQ_PROMPT_COORD_ON)nbqSysTake();
   window.PUSH_FROM='login';
   if(pnV2()){openSheet(`<div class="a2v"><h2 class="a2v-t sm">球友回复，马上知道</h2>${pnSampleHTML()}</div>
   <button class="btn btn-p" data-a="enablePush">开启通知</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">以后再说</button>`);return}
   openSheet(`<div class="center"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-bell"/></svg></div><div class="sh-t">开启通知</div><p class="sh-s">有人申请、同意或回复你时，第一时间告诉你。</p></div>
   <button class="btn btn-p" data-a="enablePush">开启通知</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">以后再说</button>`)}
+if(typeof closeSheet==='function'){const _cs=closeSheet;closeSheet=function(){try{return _cs.apply(this,arguments)}finally{nbqPromptSheetGone()}}}   // 推送询问、定位询问关掉（以后再说 / 划掉 / 开完 / 点遮罩）让出协调器名额；没占着时什么也不做
+// 弹层真的收起了才让出（T6 情境片，#1535 复核建议）：走 UI.sheetBack 返回上一层、或只关了盖在上面的登录整页时，底下的询问还开着，名额不让。直接摘 show 的两处（0261 资料页、下面 authAnyway）也调这里
+function nbqPromptSheetGone(){const s=document.getElementById('sheet');if(s&&s.classList.contains('show'))return;nbqPromptRelease('push_auto');nbqPromptRelease('geo_auto')}
 // 新风格（开关 NBQ_A2HS2_ON，脚本在 pwa/0265；调用时才读，不在加载期碰后面才定义的 const）
 function pnV2(){try{return typeof NBQ_A2HS2_ON!=='undefined'&&!!NBQ_A2HS2_ON}catch(_){return false}}
 // 锁屏通知的样子（假的一条，叠一层暗示「还有更多」）：让用户看到「开了之后手机上会出现什么」，比一段解释更有说服力
@@ -220,7 +234,7 @@ let A2P_GATE_SKIP=false;   // 给埋点读（0400 的 login_open 带 gate:'skip'
 // 拦截弹层被划掉 / 点遮罩 = 按「以后再说」记一次，同一次打开里不再弹（#829 第 2 项）；点按钮进下一屏会重置 sheetBack，不会走到这里
 function gateDismiss(){PN_AUTH=null;try{sessionStorage.setItem('nbq_a2hs_first','1')}catch(_){}if(typeof a2pLater==='function')a2pLater();UI.sheetBack=null;closeSheet()}
 function authAnyway(){A2P_GATE_SKIP=true;if(typeof a2pLater==='function')a2pLater();try{sessionStorage.setItem('nbq_a2hs_first','1')}catch(_){}const p=PN_AUTH||{};PN_AUTH=null;
-  {const sh=document.getElementById('sheet'),bg=document.getElementById('sbg');if(sh&&sh.classList.contains('show')){UI.sheetBack=null;if(typeof sbaBlur==='function')sbaBlur();sh.classList.remove('show');if(bg)bg.classList.remove('show')}}   // 登录整页（NbqFlow）是盖在 #sheet 上面打开的、不会替换它：不先收起，登录完成整页一关，引导弹层又露出来盖住「我的」（11-27 真机）。直接收起，不走 closeSheet（它会记「放弃登录」）
+  {const sh=document.getElementById('sheet'),bg=document.getElementById('sbg');if(sh&&sh.classList.contains('show')){UI.sheetBack=null;if(typeof sbaBlur==='function')sbaBlur();sh.classList.remove('show');if(bg)bg.classList.remove('show');nbqPromptSheetGone()}}   // 登录整页（NbqFlow）是盖在 #sheet 上面打开的、不会替换它：不先收起，登录完成整页一关，引导弹层又露出来盖住「我的」（11-27 真机）。直接收起，不走 closeSheet（它会记「放弃登录」）
   openAuth(p.next,p.why)}
 // 已登录的人每次启动读入后，也看一眼「是不是该问」（5 秒后，让他先看到页面）：覆盖「登录早就完成、之后才有这个引导」「上次点了以后再说，隔了 3 天」的人。pnAfterLogin 自己判断条件，不满足直接返回
 if(typeof nbqPushState==='function'){const _ps=nbqPushState;nbqPushState=function(){const r=_ps.apply(this,arguments);if(pnV2())setTimeout(()=>pnAfterLogin(),5000);return r}}

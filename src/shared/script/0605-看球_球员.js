@@ -16,15 +16,17 @@ function aoPlayerHTML(doc,k){const p=aoPlayer(doc,k);if(!p)return '';
   <h4>哪几天可能出场</h4>${dl.length?`<ul>${dl.map(d=>`<li>${aoDayText(d)}<span>${days[d]?'确定':'可能'}</span></li>`).join('')}</ul>`:'<p class="ao-none">还没公布</p>'}
   ${ms.length?`<h4>已公布的比赛</h4><ul>${ms.map(m=>{const s=aoSessionParts(m.session);
     return `<li>${aoDayText(s.day)} ${s.night?'夜场':'日场'}${m.court?' · '+esc(m.court):''}${m.order?' 第 '+esc(m.order)+' 场':''}<br>${m.round?esc(m.round)+' · ':''}对 ${esc(name(m.a===k?m.b:m.a))}${m.status==='moved'?`<b class="ao-moved">时间改了${m.was?'（原 '+esc(m.was)+'）':''}</b>`:m.status==='over'?'<span>已结束</span>':''}</li>`}).join('')}</ul>`:''}
-  ${go?`<button class="ao-pgo" data-ao="pday" data-d="${go}">看赛程</button>`:''}</div>`}
-/* 地址 ↔ 弹层 */
+  <button class="ao-circle" data-ao="circle" data-k="${esc(k)}" style="--tone:${nbqColor(p.color)}"><b>${esc(p.name)}球友圈</b><i aria-hidden="true">›</i></button>
+  ${aoFollowBtn(k)}${go?`<button class="ao-pgo" data-ao="pday" data-d="${go}">看赛程</button>`:''}</div>`}
+/* 地址 ↔ 弹层：#/ao/p/<球员键>（场次页、球员圈是整页，见 0611） */
 let AO_SHEET=null,AO_SHEET_PUSHED=false;
-const aoPlayerAt=()=>{const m=/^#\/ao\/p\/([a-z0-9_-]+)$/.exec(location.hash||'');return m?m[1]:null};
-function aoSheetRoute(){const k=aoPlayerAt();
-  if(k&&k!==AO_SHEET&&AO.doc&&aoPlayer(AO.doc,k)){AO_SHEET=k;aoSheet(aoPlayerHTML(AO.doc,k),()=>{if(AO_SHEET_PUSHED)history.back();else{try{history.replaceState(null,'','#/ao')}catch(_){}aoSheetRoute()}})}
+const aoSheetAt=()=>{const m=/^#\/ao\/p\/([0-9a-z_-]+)$/.exec(location.hash||'');return m?m[1]:null};
+const aoSheetHTML=(doc,k)=>aoPlayer(doc,k)?aoPlayerHTML(doc,k):'';
+function aoSheetRoute(){const k=aoSheetAt();
+  if(k&&k!==AO_SHEET&&AO.doc&&aoSheetHTML(AO.doc,k)){AO_SHEET=k;aoSheet(aoSheetHTML(AO.doc,k),()=>{if(AO_SHEET_PUSHED)history.back();else{try{history.replaceState(null,'','#/ao')}catch(_){}aoSheetRoute()}})}
   else if(!k&&AO_SHEET){AO_SHEET=null;AO_SHEET_PUSHED=false;aoSheetClose()}}
 addEventListener('hashchange',()=>{if(typeof NBQ_AO_ON!=='undefined'&&NBQ_AO_ON)aoSheetRoute()});
-aoAfter.push(()=>aoSheetRoute());   // 直接打开 #/ao/p/<键>：内容到了再开
-AO_TO.player=k=>{if(aoAt()&&!aoPlayerAt()){location.hash='#/ao/p/'+k;AO_SHEET_PUSHED=true}};
+aoAfter.push(()=>aoSheetRoute());   // 直接打开链接：内容到了再开
+AO_TO.player=k=>{if(aoAt()&&!aoSheetAt()){location.hash='#/ao/p/'+k;AO_SHEET_PUSHED=true}};
 aoClicks.player=b=>AO_TO.player(b.dataset.k);
 aoClicks.pday=b=>{const d=b.dataset.d;if(AO_SHEET_PUSHED)history.back();else{try{history.replaceState(null,'','#/ao')}catch(_){}aoSheetRoute()}setTimeout(()=>AO_TO.day&&AO_TO.day(d),0)};

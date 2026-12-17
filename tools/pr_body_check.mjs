@@ -27,7 +27,12 @@ export const UI_ADD = /<(input|textarea|select)\b|contenteditable|NbqKb|NbqFlow|
 export const uiFiles = (files = [], src = {}) => [...new Set([...files.filter(f => UI_PATH.test(f)),
   ...Object.entries(src || {}).filter(([f, t]) => /^src\//.test(f) && (Array.isArray(t) ? t : String(t).split('\n')).some(l => UI_ADD.test(l))).map(([f]) => f)])];
 const devSec = b => (/##+\s*真机清单[^\n]*\n([\s\S]*?)(?=\n##+ |$)/.exec(b) || [])[1] || '';
-export function checkBody(body, files, { merge = false, created = '', md = null, src = null } = {}) {
+export const removedLines = patch => String(patch || '').split('\n').filter(l => l.startsWith('-') && !l.startsWith('---')).map(l => l.slice(1));
+export const KB_ONLY = /^\s*\.device\.kba\.kb\s[^{}]*\{[^{}]*\}\s*(\/\*.*\*\/\s*)?$/;   // 一整行：.device.kba.kb 开头的选择器 { … }，后面最多一段 /* 注释 */
+export const kbOnly = (f, src, srcDel) => { if (!/\.css$/.test(f) || !src || !srcDel || !(f in src) || !(f in srcDel)) return false;
+  const lines = t => (Array.isArray(t) ? t : String(t).split('\n')).filter(l => l.trim());
+  const add = lines(src[f]); return add.length > 0 && add.every(l => KB_ONLY.test(l)) && lines(srcDel[f]).length === 0 };
+export function checkBody(body, files, { merge = false, created = '', md = null, src = null, srcDel = null } = {}) {
   const b = body || '', bad = [], code = (files || []).some(f => CODE.test(f)), front = (files || []).some(f => /^src\//.test(f));
   if (code) {
     const sec = /入口清单[^\n]*\n([\s\S]*?)(?=\n#{1,3} |\n## |$)/.exec(b), txt = sec ? sec[1] : '';
@@ -55,7 +60,10 @@ export function checkBody(body, files, { merge = false, created = '', md = null,
   if (md && Date.parse(created) >= Date.parse('2026-11-24T00:00:00Z')) { const hit = mdOwnerList(md);
     if (hit.length) bad.push(`文档里新增了「待所有者」文字清单：${hit.join('、')}（改登记到 docs/owner_todos.json，文档只写 id / owner-todo: <id>；ADR 0019，同类第二次已升级成机器检查）`) }
   // 12-09（#992 手帐「测试绿但不像」，ADR 0025 D9）：改手帐页面 / 样式的 PR，描述必须有「已对照」+ proto diff 结果 + ≥2 张图
-  if ((files || []).some(f => /^src\/.*手帐.*\.(js|css)$/.test(f))) {
+  //   12-16（#1471）：手帐样式里只新增「aria 键盘开着」才生效的整行规则（.device.kba.kb 开头、一行写完，可带注释）、没删任何行的文件不算——
+  //   原型 v68 没有键盘开着这个状态，对照不出东西。要有 patch 才认（src = 新增行、srcDel = 删除行；不传 = 照旧要求）
+  const hz = (files || []).filter(f => /^src\/.*手帐.*\.(js|css)$/.test(f)).filter(f => !kbOnly(f, src, srcDel));
+  if (hz.length) {
     if (!/已对照/.test(b)) bad.push('改了手帐页面 / 样式：描述要写「已对照」（V68 与正式页同状态并排截图 ×2 + `node tools/proto/proto.mjs diff` 结果，ADR 0025 D9）');
     else {
       if (!/proto[ -]?diff|0\s*处不同|已知差异/.test(b)) bad.push('「已对照」要附 proto diff 结果（`0 处不同` 或 `已知差异：…`）');
@@ -90,7 +98,8 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
   const pr = gh([`repos/${R}/pulls/${n}`]), fl = gh(['--paginate', `repos/${R}/pulls/${n}/files?per_page=100`]), files = fl.map(f => f.filename);
   const md = Object.fromEntries(fl.filter(f => /\.md$/.test(f.filename) && f.patch).map(f => [f.filename, addedLines(f.patch)]));   // 没有 patch（过大 / 二进制）的跳过
   const src = Object.fromEntries(fl.filter(f => /^src\//.test(f.filename) && f.patch).map(f => [f.filename, addedLines(f.patch)]));
-  const bad = checkBody(pr.body, files, { merge, created: pr.created_at, md, src });
+  const srcDel = Object.fromEntries(fl.filter(f => /^src\//.test(f.filename) && f.patch).map(f => [f.filename, removedLines(f.patch)]));
+  const bad = checkBody(pr.body, files, { merge, created: pr.created_at, md, src, srcDel });
   bad.forEach(x => console.log('❌ ' + x)); if (!bad.length) console.log('✅ PR 描述核对通过' + (merge ? '（含真机项）' : ''));
   process.exit(bad.length ? 1 : 0);
 }

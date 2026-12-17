@@ -146,7 +146,7 @@ while :; do
   if [ -n "$L" ] && ! echo "$L" | grep -qE ' (in_progress|queued|waiting|pending|requested) '; then break; fi
   [ "$WAIT" = 0 ] && break
   if [ -z "$RUN" ] && [ -z "$L" ] && [ $(( $(date +%s) - T0 )) -gt 90 ]; then echo "CI ${SHA:0:7}：90 秒内没有任何运行（这个提交可能没碰任何会触发测试的路径，如只改了 .md）"; exit 0; fi
-  [ $(( $(date +%s) - T0 )) -ge "$TMO" ] && { echo "CI ${SHA:0:7}：还没跑完（已等 ${TMO}s）。再调一次接着等。"; echo "$L"; exit 3; }
+  [ $(( $(date +%s) - T0 )) -ge "$TMO" ] && { echo "CI ${SHA:0:7}：还没跑完（已等 ${TMO}s）。再调一次接着等。"; echo "$L"; [ "$LOCAL" != 1 ] || echo "  提示：本机测试代跑改了测试入口 / 公共库时会选整个快速档（约 400 项，分 4 台并行；并行前单机 55–70 分钟），慢不等于卡死；别取消，取消后重触发要从头跑（不能续跑）。"; exit 3; }
   sleep 10
 done
 SHA="$SHA" R="$R" RUN="$RUN" python3 - <<'PY'

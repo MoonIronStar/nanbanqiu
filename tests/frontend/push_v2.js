@@ -76,8 +76,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
     await pg.goto('https://nanbanqiu.test/'); await pg.settle(500);
-    const w = await pg.evaluate(() => ({ a: pnWhyText('subscribe'), b: pnWhyText('api:500'), c: pnWhyText('sw'), d: pnWhyText('unsupported') }));
-    T('开通知没成功：话术不含内部原因（subscribe / api / sw），说清「已允许但没连上，再点一次」', ['a', 'b', 'c'].every(k => /还没连上/.test(w[k]) && !/subscribe|api|sw/.test(w[k])) && /不支持/.test(w.d), w);
+    const w = await pg.evaluate(() => ({ a: pnWhyText('subscribe'), b: pnWhyText('api:500'), c: pnWhyText('sw'), d: pnWhyText('unsupported'), t: NBQ_NOTIF_UI.unsupported.nrmob.t }));
+    T('开通知没成功：话术不含内部原因（subscribe / api / sw），说清「已允许但没连上，再点一次」', ['a', 'b', 'c'].every(k => /还没连上/.test(w[k]) && !/subscribe|api|sw/.test(w[k])) && w.d === w.t && /系统太旧/.test(w.d), w);
     await pg.evaluate(() => { openSheet(pnSampleHTML()); openSheet('<div class="a2v">' + pnSampleHTML() + '</div>') }); await pg.settle(300);
     const rm = await pg.evaluate(() => ({ ban: getComputedStyle(document.querySelector('.pn-b1')).animationName, hasIcon: document.querySelector('.pn-b1 img').getAttribute('src') === '/icons/icon-180.png', txt: document.querySelector('.pn-b1').innerText }));
     await pg.evaluate(() => { closeSheet(); openPushDenied() }); await pg.settle(300);

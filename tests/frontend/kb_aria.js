@@ -24,7 +24,7 @@ const snap = () => { const s = document.getElementById('sheet').getBoundingClien
   let m = await mk('?dbg&kbmode=aria9'); T('未知 aria9 → js，不写存储', m.m === 'js' && m.ls === null, m);
   m = await mk('?kbmode=aria'); T('不带 ?dbg 的 ?kbmode=aria：本次生效但不写存储', m.m === 'aria' && m.ls === null, m);
   // ---- 默认来源（ADR 0030 决定 2、3）：开关 NBQ_KBARIA_ON 给默认；网址 > 记住的模式 > 开关默认；默认 aria 时退出（js）也要记住、换回按钮只在非默认时出现 ----
-  //   测试机域名不是预览站，开关本地默认关；这里用本机强制键 nbq_ff_kbaria=1 打开它（预览站 / 正式站各自的默认值由 unit/kb_js_hash J3 在沙盒里真跑验证）。
+  //   12-16 起开关各环境默认开（S4）；这里仍显式写本机强制键 nbq_ff_kbaria=1，不依赖默认值（各环境默认值由 unit/kb_js_hash J3 在沙盒里真跑验证）。
   //   Chromium 不是 iOS WebKit（CSS 不认 -webkit-touch-callout）→ 默认只给 iOS（ADR 0030 R6）；iOS 臂用 ios:true 把 CSS.supports 对这个属性改成认。
   { const seeded = async (seed, ios = true) => { const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await c.addInitScript(([x, ios]) => { for (const [k, v] of Object.entries(x)) localStorage.setItem(k, v); if (ios) { const o = CSS.supports.bind(CSS); CSS.supports = (p, v) => p === '-webkit-touch-callout' || o(p, v) } }, [seed, ios]); return c };
     const look = async (c, q) => { const p = await openKbPage(b, {}, q, c); await p.W(300); const r = await p.E(() => ({ m: NBQ_KBMODE, def: NBQ_KBDEF, ls: localStorage.getItem('nbq_kbmode'), btn: !!document.getElementById('nbqKbExit'), line: ([...document.querySelectorAll('pre')].map(x => x.textContent).find(t => t.startsWith('请求')) || '').split('\n')[0] })); return { ...r, p } };
@@ -97,6 +97,28 @@ const snap = () => { const s = document.getElementById('sheet').getBoundingClien
     p = await setup(b, { ...model, h8: false }, 'aria3'); await p.E(() => { __iosKb.open = () => { }; }); await p.pg.locator('#tq').tap(); await p.W(1200);
     const hn0 = (await p.E(snap)).ev.filter(e => e.ev === 'focusin').length; await p.pg.locator('#tq').tap(); await p.W(600); const hs = await p.E(snap);
     T(`${kind} A3：vv 从没缩过（外接键盘）时再点输入框 = 放光标，不 blur/focus`, hs.ev.filter(e => e.ev === 'focusin').length === hn0 && !hs.ev.some(e => e.ev === 'focusout'), hs); await p.ctx.close();
+  }
+  // ---- 页内输入框（aria4，0285 pageReveal；#1471 独立复核建议 1）：两条原本没有测试守着的路径 ----
+  //   a 页底留白：内容刚好一屏、框在页底 → 键盘开着时 .scr 底部要留出键盘高的空白，否则滚不上去（去掉 0030 的 .device.kba.kb .scr 规则应红）
+  //   b 打字长高：多行框随输入长高后仍在键盘上方（去掉 0285 的 input 监听应红）
+  for (const [kind, model] of [['标签页', { kind: 'tab', barH: 50 }], ['主屏', { kind: 'standalone' }]]) {
+    const pr = await openKbPage(b, model, '?kbmode=aria'); await pr.E(() => { setWho('jason', true) }); await pr.W(400);
+    const put = html => pr.pg.evaluate(h => { const v = [...document.querySelectorAll('.scr')].find(x => x.getBoundingClientRect().height > 0 && getComputedStyle(x).display !== 'none'); if (!v) return false; let sc = document.getElementById('tscr'); if (!sc) { sc = document.createElement('div'); sc.id = 'tscr'; sc.className = 'scr'; sc.style.zIndex = 999; v.parentElement.appendChild(sc) } sc.scrollTop = 0; sc.innerHTML = h.replace('$H', sc.clientHeight - parseFloat(getComputedStyle(sc).paddingBottom) - 44); return getComputedStyle(sc).overflowY === 'auto' }, html);   // 自建一个标准 .scr（首页 .scr.disc 是 flex 列且不滚，借它量不准），放在当前页旁边、盖在上面
+    const vis = id => pr.pg.evaluate(i => { const r = document.getElementById(i).getBoundingClientRect(), v = visualViewport; return { b: Math.round(r.bottom), h: Math.round(r.height), vvB: Math.round(v.height + v.offsetTop), kb: document.querySelector('.device').classList.contains('kb'), act: document.activeElement.id } }, id);
+    T(`${kind} 页底留白：建好一个能滚的标准 .scr`, await put('<div style="height:$Hpx"></div><input id="tpb" style="display:block;width:100%;height:44px;box-sizing:border-box">'));
+    await pr.E(() => document.getElementById('tpb').focus({ preventScroll: true })); await pr.W(700);
+    let r = await vis('tpb'); T(`${kind} 页底留白：内容刚好一屏、框在页底，键盘开着时框滚到键盘上方`, r.kb && r.act === 'tpb' && r.b <= r.vvB + 1, r);
+    await pr.E(() => document.activeElement.blur()); await pr.W(600);
+    await put('<div style="height:1500px"></div><textarea id="tgr" rows="1"></textarea><div style="height:900px"></div>');
+    await pr.E(() => { const t = document.getElementById('tgr'), H = n => { for (const [k, v] of [['display', 'block'], ['width', '100%'], ['box-sizing', 'border-box'], ['height', n + 'px'], ['min-height', '0'], ['max-height', 'none']]) t.style.setProperty(k, v, 'important') };
+      H(40); t.addEventListener('input', () => H(40 + 30 * (t.value.split('\n').length - 1))) });   // 长高逻辑用 addEventListener 挂（CSP 不许 oninput）；高度确定地按行数算、!important 压过页面自带的 textarea 样式
+    await pr.E(() => document.getElementById('tgr').focus({ preventScroll: true })); await pr.W(700);
+    await pr.E(() => { const t = document.getElementById('tgr'), sc = t.closest('.scr'), v = visualViewport; sc.scrollTop += t.getBoundingClientRect().bottom - (v.height + v.offsetTop - 20) }); await pr.W(200);   // 键盘开着：把框底放在键盘上沿上方 20px，再长 240px 就会钻到键盘下面，除非长高时重新挪
+    const r0 = await vis('tgr');
+    // 用程序改值 + 派发 input 事件模拟打字长高：Chromium 真按键会自己把光标滚进视野（iOS 上这一步滚的是被 A3 锁住的 window，帮不上忙），会把缺陷盖住
+    for (let i = 0; i < 8; i++) { await pr.E(() => { const t = document.getElementById('tgr'); t.value += '\n行'; t.dispatchEvent(new Event('input', { bubbles: true })) }); await pr.W(60) } await pr.W(300);
+    r = await vis('tgr'); T(`${kind} 打字长高：多行框输入 8 行、长高 120px 以上后仍在键盘上方`, r0.b <= r0.vvB + 1 && r.h >= r0.h + 120 && r.b <= r.vvB + 1, { r0, r });
+    T(`${kind} 页内输入框：页面没有报错`, pr.errs.length === 0, pr.errs); await pr.ctx.close();
   }
   // ---- 默认 js 不受影响：没有 touchend 劫持，tap 走原生点击聚焦 ----
   let p = await setup(b, { kind: 'tab' }, 'js'); await p.pg.locator('#tq').tap(); await p.W(500); let s = await p.E(snap); const fi = s.ev.find(e => e.ev === 'focusin');
