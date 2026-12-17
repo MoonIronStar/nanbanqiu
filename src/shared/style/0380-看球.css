@@ -213,3 +213,10 @@
 .ao-vs button:disabled{opacity:.45}
 .ao-gh .ao-inv{flex:none;min-height:36px;padding:0 12px;border-radius:999px;font-size:13px;color:var(--g);background:var(--gs)}
 @media(prefers-reduced-motion:reduce){.ao-vs button,.ao-vs button::before{transition:none}}
+/* 约一起看（#26，原型 z-acts / z-chips） */
+.ao-acts{display:flex;gap:10px}
+.ao-acts .ao-cta{flex:1}
+.ao-acts .ao-cta.ao-line{flex:0 0 34%;background:none;color:var(--g);border:1px solid color-mix(in srgb,var(--g) 30%,transparent)}
+.ao-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ao-chips>button{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:20px;font-size:14px;color:var(--ink);background:none}
+.ao-chips>button.on{background:var(--gs);color:var(--g);border-color:var(--g);font-weight:600}
