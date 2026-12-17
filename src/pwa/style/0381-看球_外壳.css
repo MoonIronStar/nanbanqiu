@@ -1,6 +1,6 @@
 .ao-page{position:absolute;inset:0;z-index:60;padding-top:var(--sb);padding-bottom:var(--hb)}
 .ao-entry{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;width:100%;margin:8px 0 0;padding:14px;border-radius:12px;color:#fff;text-align:left;font-size:15px;transition:transform .12s;
-  background:radial-gradient(circle at 104% -20%,transparent 46px,rgba(255,255,255,.1) 47px 48px,transparent 49px 70px,rgba(255,255,255,.07) 71px 72px,transparent 73px),linear-gradient(135deg,var(--g),var(--g2))}
+  background:linear-gradient(135deg,var(--g),var(--g2))}
 .ao-entry:active{transform:scale(.985)}
 .ao-n{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;line-height:1;min-width:56px;border-radius:10px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}   /* 日历翻牌：上沿柠檬绿小字 + 下面大数字（阶段共用一块牌） */
 .ao-nu{width:100%;text-align:center;font-size:10.5px;letter-spacing:.14em;text-indent:.14em;padding:4px 0 3px;border-radius:10px 10px 0 0;background:rgba(198,234,61,.92);color:#0F3B2A;font-weight:600}
@@ -18,5 +18,5 @@
 @media(prefers-reduced-motion:reduce){.ao-entry{transition:none}.ao-entry:active{transform:none}.ao-n b:before{animation:none!important}.ao-ball,.ao-bsh,.ao-brp{display:none}}
 .ao-em{flex:1;min-width:0;display:flex;flex-direction:column}
 .ao-em b{font-size:15px;line-height:1.3}
-.ao-em small{font-size:12px;color:rgba(255,255,255,.78);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ao-em small{margin-top:4px;font-size:12px;line-height:1.4;color:rgba(255,255,255,.78);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .device.kba.kb .ao-page{bottom:var(--kbest,360px)}   /* aria 键盘开着：外壳不缩，看球页停在键盘上沿，钉底的回复框才看得见（同手帐书写页，ADR 0030） */
