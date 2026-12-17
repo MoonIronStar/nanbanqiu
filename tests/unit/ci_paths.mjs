@@ -156,7 +156,8 @@ T('闸门 / 合并 / 复用都不把「重拍截图基准」的运行当成测�
 //   ① workflow_run 只认 tests（不再认 tests-fast：两份都触发 = 每个提交开两台机器）；② 12-05 起不用 pull_request_target，改 push main
 { const cb = fs.readFileSync(path.join(WF, 'collab-board.yml'), 'utf8');
   T('collab-board.yml：定时 6 小时一次；评论只有人发的、带【或「复核」的 PR 评论才开机器（#522）', /cron: '17 \*\/6 \* \* \*'/.test(cb) && /github\.event\.issue\.pull_request && github\.event\.comment\.user\.type != 'Bot' && \(contains\(github\.event\.comment\.body, '【'\) \|\| contains\(github\.event\.comment\.body, '复核'\)\)/.test(cb));
-  T('collab-board.yml：workflow_run 只认 tests', /workflow_run:\s*\n\s*workflows: \[tests\]\s/.test(cb) && !/workflows: \[[^\]]*tests-fast/.test(cb));
+  // 12-15：workflow_run 加 deploy-notify / staging-migrate 只给 feed 作业（一天几次）；看板作业仍只认 tests，不许退回「每个 CI 完成都开看板」
+  T('collab-board.yml：workflow_run 只认 tests（另加只给 feed 用的 deploy-notify、staging-migrate），看板作业只在 tests 完成时跑', /workflow_run:\s*\n\s*workflows: \[tests, deploy-notify, staging-migrate\]\s/.test(cb) && !/workflows: \[[^\]]*tests-fast/.test(cb) && /  board:[\s\S]*?if: \(github\.event_name != 'workflow_run' \|\| github\.event\.workflow_run\.name == 'tests'\)/.test(cb));
   T('collab-board.yml：不用 pull_request_target（公开仓库默认拦），合并靠 push main 触发', !/^  pull_request_target:/m.test(cb) && /^  push:\n    branches: \[main\]/m.test(cb)); }
 
 // 11-29：gate.sh 认不出提交号（合并后还没 git fetch）时三项全「不适用」、退出 0 = 假绿；合并提交的 diff-tree 默认没有输出，同样被当成「没改东西」。真跑一遍脚本（临时仓库 + 查不到任何运行记录的假 gh）

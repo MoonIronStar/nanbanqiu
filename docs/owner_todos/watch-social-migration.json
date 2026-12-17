@@ -1,0 +1,1 @@
+{"id":"watch-social-migration","title":"正式库执行 20261215_watch_social.sql（#1472 第二批 M2：scene 列 + 看球帖扩展表 + 关注 / 场次 / 投票表；测试库已绿；会话代跑：staging-migrate target=production ref=watch-m2-migration sha=091b9d1，production-migrate 环境要你批准，之后 db-parity）","blocks":"看球 #1479 #1480 #1483 及第二批前台 #14–#20","verify":{"kind":"migration","file":"20261215_watch_social.sql"},"seq":78}

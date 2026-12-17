@@ -96,12 +96,18 @@ Module._load = function (request, parent, isMain) {
     if (page.locator) watchSlow(Object.getPrototypeOf(page.locator('html')), ACTS);
     return page;
   };
+  // 10b. 两臂自检（#1470 独立复核建议）：aria 臂里页面若没被当成 iOS（0285 的 KBIOS 判断改了写法、替身不认），NBQ_KBWHY = '非 iOS'，
+  //     页面静悄悄按 js 跑、@aria 项照样全绿 → 每次加载后读一次，见到就打印 FAIL（run_all 的 COMMON_FORBID 会拦）。'开关关' = 测试自己关的，不算。
+  const kbArmCheck = page => page.on('load', () => page.evaluate(() => window.NBQ_KBWHY).then(w => { if (w === '非 iOS') { console.log('FAIL 键盘两臂：aria 臂页面没被当成 iOS（NBQ_KBWHY=非 iOS），实际跑的是 js——核对 0285 的 KBIOS 写法与 tests/lib/preload.js 第 10 条的替身'); process.exitCode = 1 } }, () => {}));
   const wrapCtx = ctx => {
     ctx.addInitScript(initScript, { ts: NBQ_TS, seed: NBQ_SEED });
+    // 10. 键盘两臂（ADR 0030 决定 4）：NBQ_KBARM=aria → 页面当成 iOS WebKit（CSS 认 -webkit-touch-callout）、开关 nbq_ff_kbaria 没设过就设 1 → 默认 aria4。测试自己写的 nbq_ff_kbaria / ?kbmode= 仍优先。
+    if (process.env.NBQ_KBARM === 'aria') ctx.addInitScript(() => { try { if (localStorage.getItem('nbq_ff_kbaria') === null) localStorage.setItem('nbq_ff_kbaria', '1') } catch (_) {}
+      try { const o = CSS.supports.bind(CSS); CSS.supports = (p, v) => p === '-webkit-touch-callout' || o(p, v) } catch (_) {} });
     ctx.route(/^https?:\/\//, r => r.abort()).catch(() => {});
     noVendor(ctx);
     const np = ctx.newPage.bind(ctx);
-    ctx.newPage = async (...a) => wrapPage(await np(...a));
+    ctx.newPage = async (...a) => { const p = wrapPage(await np(...a)); if (process.env.NBQ_KBARM === 'aria') kbArmCheck(p); return p };
     return ctx;
   };
   const wrapBrowser = br => {

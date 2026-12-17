@@ -1,1 +1,1 @@
-    case'dlPoster':{const el=document.querySelector('.xhs-pv .ogW,.shr .shr-pv');if(el&&window.html2canvas){nbqShot(el,2).then(bl=>{if(bl)imgSave(bl,'nanbanqiu-'+d.g+'.png');else toast('保存失败'+(window.SC_ERR?'（'+SC_ERR+'）':'')+'，请截图保存')})}else toast('图片生成中，请稍候');break}
+    case'dlPoster':{const el=document.querySelector('.xhs-pv .ogW,.shr .shr-pv');if(el&&window.html2canvas){nbqShotAtLeast1080(el).then(bl=>{if(bl)imgSave(bl,'nanbanqiu-'+d.g+'.png');else toast('保存失败'+(window.SC_ERR?'（'+SC_ERR+'）':'')+'，请截图保存')})}else toast('图片生成中，请稍候');break}

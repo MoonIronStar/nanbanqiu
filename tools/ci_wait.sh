@@ -8,6 +8,8 @@
 #   --no-wait         不等，只看现在的状态
 #   --local <PR号|提交号>   【12-12】本机测试云端代跑：云会话装不了浏览器时，在 GitHub 上跑 run_all --changed=origin/main（.github/workflows/local-tests.yml）。
 #       同一提交已有在跑 / 已通过的就沿用，否则触发一次；然后照常等这一次运行。绿了 pr_state.sh ready 会认（见 开发规矩.md「本机测试云端代跑」）。
+#     --grep=<名字里的字,…> / --only=<套件,…>   【#1330】选测：只跑点名的测试（几分钟出结果，调一个测试用）。每次都新触发；不算本机测过（运行标题不以 @提交号 结尾）。
+#       失败注解带每项 FAIL 行和日志最后约 20 行，本脚本原样打出（不用下载日志）。
 #   --stuck [--min=分钟] [--max=分钟] [--say]   【11-19】排队 / 等审批看门狗：列出停在「等审批（waiting）」或「排队（pending / queued）」的运行，
 #       排队的写明排在哪个运行后面；--say 发留言 @ 审批人（有 PR 发 PR，否则 #65；同一结论只发一次）。--min 默认 3，--max 默认 1440（更久的算僵尸只数个数）。
 #       来历：#402 的正式库迁移排在 #399 的 staging 审批后面一直 Pending，没人知道。定时跑见 .github/workflows/queue-watch.yml；退出码 0 没卡住 / 4 有卡住。
@@ -17,9 +19,13 @@
 #       等 CI 时本脚本自动批准这类运行并继续等；其他任何提交的待批准运行一律不碰，只提示要所有者批准。
 # 只用 REST（会话里 GraphQL 被拦）；注解是读取结果的唯一办法（日志 / 附件下载被拦）。
 set -u
-R=$(node "$(dirname "$0")/lib/repo.mjs"); TMO=540; WAIT=1; ARG=""; RUN=""; STUCK=0; MIN=3; MAX=1440; SAY=0; SHOTS=0; FROM=""; LOCAL=0
-for a in "$@"; do case "$a" in --timeout=*) TMO="${a#--timeout=}";; --no-wait) WAIT=0;; --local) LOCAL=1;; --stuck) STUCK=1;; --min=*) MIN="${a#--min=}";; --max=*) MAX="${a#--max=}";; --say) SAY=1;; --shots) SHOTS=1;; --from=*) FROM="${a#--from=}";; *) ARG="$a";; esac; done
+R=$(node "$(dirname "$0")/lib/repo.mjs"); TMO=540; WAIT=1; ARG=""; RUN=""; STUCK=0; MIN=3; MAX=1440; SAY=0; SHOTS=0; FROM=""; LOCAL=0; GREP=""; ONLY=""
+for a in "$@"; do case "$a" in --timeout=*) TMO="${a#--timeout=}";; --no-wait) WAIT=0;; --local) LOCAL=1;; --grep=*) GREP="${a#--grep=}";; --only=*) ONLY="${a#--only=}";; --stuck) STUCK=1;; --min=*) MIN="${a#--min=}";; --max=*) MAX="${a#--max=}";; --say) SAY=1;; --shots) SHOTS=1;; --from=*) FROM="${a#--from=}";; *) ARG="$a";; esac; done
 cd "$(dirname "$0")/.."
+if [ -n "$GREP$ONLY" ]; then
+  [ "$LOCAL" = 1 ] || { echo "--grep / --only 只配 --local 用：bash tools/ci_wait.sh --local <PR号> --grep=<名字里的字>"; exit 2; }
+  printf '%s%s' "$GREP" "$ONLY" | grep -qE '^[A-Za-z0-9_,./@-]+$' || { echo "--grep / --only 只能有字母、数字和 _ , . / @ -"; exit 2; }
+fi
 
 if [ "$SHOTS" = 1 ]; then
   if [ -z "$FROM" ]; then
@@ -95,16 +101,19 @@ if [ "$LOCAL" = 1 ]; then
   printf '%s' "$BR" | grep -qE '^[A-Za-z0-9._/-]*$' || BR=""   # 分支名进 jq 字符串：怪字符就只认 main
   W="repos/$R/actions/workflows/local-tests.yml"
   # 只认从 main（工作流定义不受 PR 改动影响）或 PR 自己的分支触发的运行——和 pr_state.sh ready 同一口径
-  pick() { gh api "$W/runs?event=workflow_dispatch&per_page=50" --jq "[.workflow_runs[]|select((.display_title|endswith(\"@$LSHA\")) and (.head_branch==\"main\" or .head_branch==\"${BR:-main}\") and (.conclusion==null or .conclusion==\"success\") $1)][0].id // empty" 2>/dev/null; }
-  ID=$(pick "" | grep -xE '[0-9]+' || true)   # 工作流还没登记时 gh 把 404 正文打到标准输出，只认纯数字
+  # 选测的标题后缀和 local-tests.yml 的 run-name 一字不差；完整代跑没有后缀（pr_state.sh ready 只认以 @提交号 结尾的）
+  SUF=""; [ -z "$GREP$ONLY" ] || SUF="（只跑${GREP:+ grep=${GREP}}${ONLY:+ only=${ONLY}}）"
+  pick() { gh api "$W/runs?event=workflow_dispatch&per_page=50" --jq "[.workflow_runs[]|select((.display_title|endswith(\"@${LSHA}${SUF}\")) and (.head_branch==\"main\" or .head_branch==\"${BR:-main}\") and (.conclusion==null or .conclusion==\"success\") $1)][0].id // empty" 2>/dev/null; }
+  ID=""; [ -n "$SUF" ] || ID=$(pick "" | grep -xE '[0-9]+' || true)   # 工作流还没登记时 gh 把 404 正文打到标准输出，只认纯数字；选测每次新触发
   if [ -n "$ID" ]; then echo "↺ 沿用提交 ${LSHA:0:7} 已有的代跑：https://github.com/$R/actions/runs/$ID"
   else
     REF=main   # 用 main 上的工作流定义（PR 改不了它）；手动工作流没进过 main 时 GitHub 不让触发
     T=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-    gh api -X POST "$W/dispatches" -f ref="$REF" -f "inputs[sha]=$LSHA" ${PRN:+-f "inputs[pr]=$PRN"} >/dev/null || { echo "❌ 触发失败（从 $REF 触发 local-tests.yml；GitHub 只认已进过 main 的手动工作流）"; exit 2; }
+    gh api -X POST "$W/dispatches" -f ref="$REF" -f "inputs[sha]=$LSHA" ${PRN:+-f "inputs[pr]=$PRN"} ${GREP:+-f "inputs[grep]=$GREP"} ${ONLY:+-f "inputs[only]=$ONLY"} >/dev/null || { echo "❌ 触发失败（从 $REF 触发 local-tests.yml；GitHub 只认已进过 main 的手动工作流）"; exit 2; }
     for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 5; ID=$(pick "and .created_at >= \"$T\"" | grep -xE '[0-9]+' || true); [ -n "$ID" ] && break; done
     [ -n "$ID" ] || { echo "❌ 已触发，但 60 秒内没找到这次运行：到 Actions 页看 local-tests"; exit 2; }
-    echo "▶ 已触发本机测试代跑（从 ${REF}，测 ${LSHA:0:7}）：https://github.com/$R/actions/runs/$ID"
+    echo "▶ 已触发本机测试代跑${SUF}（从 ${REF}，测 ${LSHA:0:7}）：https://github.com/$R/actions/runs/$ID"
+    [ -z "$SUF" ] || echo "  选测只帮你定位，不算本机测过：转 Ready 前仍要一次完整代跑（bash tools/ci_wait.sh --local <PR号>）"
   fi
   ARG="$ID"
 fi
@@ -137,7 +146,7 @@ while :; do
   if [ -n "$L" ] && ! echo "$L" | grep -qE ' (in_progress|queued|waiting|pending|requested) '; then break; fi
   [ "$WAIT" = 0 ] && break
   if [ -z "$RUN" ] && [ -z "$L" ] && [ $(( $(date +%s) - T0 )) -gt 90 ]; then echo "CI ${SHA:0:7}：90 秒内没有任何运行（这个提交可能没碰任何会触发测试的路径，如只改了 .md）"; exit 0; fi
-  [ $(( $(date +%s) - T0 )) -ge "$TMO" ] && { echo "CI ${SHA:0:7}：还没跑完（已等 ${TMO}s）。再调一次接着等。"; echo "$L"; exit 3; }
+  [ $(( $(date +%s) - T0 )) -ge "$TMO" ] && { echo "CI ${SHA:0:7}：还没跑完（已等 ${TMO}s）。再调一次接着等。"; echo "$L"; [ "$LOCAL" != 1 ] || echo "  提示：本机测试代跑改了测试入口 / 公共库时会选整个快速档（约 400 项，分 4 台并行；并行前单机 55–70 分钟），慢不等于卡死；别取消，取消后重触发要从头跑（不能续跑）。"; exit 3; }
   sleep 10
 done
 SHA="$SHA" R="$R" RUN="$RUN" python3 - <<'PY'
@@ -177,7 +186,7 @@ for name, r in sorted(by.items()):
             elif t.startswith('偶发失败'): flaky.append(f"{j['name']}: {m[:160]}")
             elif t == '本机测试代跑': info.append(m[:200])
             elif t == '用时最长': slow += [(int(x.group(2)), x.group(1)) for x in re.finditer(r'([^\s、；]+) (\d+)s', m.split('；')[0])]
-            elif a['annotation_level'] == 'failure' and not ok: notes.append(f"  ✗ {j['name']} · {t}: {m[:240]}")
+            elif a['annotation_level'] == 'failure' and not ok: notes.append(f"  ✗ {j['name']} · {t}: {m[:1800 if name == 'local-tests' else 240]}")   # #1330：代跑的注解带日志尾巴，整段打出
     extra = ''
     if shards:
         extra = f"  分片 {len(shards)}：{'+'.join(str(s[1]) for s in sorted(shards))}={sum(s[1] for s in shards)} 项" + (f"，失败 {sum(s[2] for s in shards)}" if any(s[2] for s in shards) else '')

@@ -4,7 +4,7 @@
  *     看过之后再有新网球 → 新的一条；都取消了 → 没看的那条拿掉。
  *   回复 sb_reply（给作者）/ sb_reply_to（给被回复的人）：同一条发布 10 分钟内、还没看的并进同一条（人数 = 不同的人，内容 = 最近一条），不再提醒。
  * 文字 = server/notify/rules.mjs pushText（测试逐字对照）；不紧急（NR_LOW：夜里顺延到 8 点）；不发邮件（不在 EM_KIND）；
- * 推送前：发布 / 回复已不在、屏蔽了对方 → 不提醒。点开 → 场边那条发布（回复滚到那条），已不在 → 「这条已经不在了」。
+ * 推送前：发布 / 回复已不在、屏蔽了对方 → 不提醒。点开 → 场边那条发布（回复滚到那条），发布已不在 → 「这条已经不在了」；只删了回复 → 打开发布 +「这条回复已经不在了」。
  * 两端共用（F3 起）；各端只差「重画消息列表 sbNtfRedraw」「切到场边打开那条 sbShow」，写在各自的 side/0080-场边页.js。 */
 const SB_NK=['sb_ball','sb_reply','sb_reply_to'];
 SB_NK.forEach(k=>NR_LOW.add(k));
@@ -13,7 +13,9 @@ SB_NK.forEach(k=>NR_LOW.add(k));
 function sbPost(id){return SBV&&SBV.api.get(id)}
 // 过时：发布不在了（真实模式：没读进来的不一定没了，点开时再读那一条）（删除 / 隐藏）、回复不在了、屏蔽了对方
 // 真实模式（12-12）：通知来自服务器列表，「不在了」以服务器判的 sb_gone 为准（本机没读进来的发布 / 回复不等于不在了）
-function sbGone(n){if(SBV&&SBV.api.real()){if(n.sb_gone)return '发布已不在';if(SBV.bl&&SBV.bl.has(n.an))return '有屏蔽关系';return null}
+// 服务器判 sb_gone 时发布正文 / 照片还给着 = 发布还在、只是回复不在了（12-13，#1318 复核）
+const sbPostSeen=n=>!!(n.pb||n.ph);
+function sbGone(n){if(SBV&&SBV.api.real()){if(n.sb_gone)return n.kind!=='sb_ball'&&sbPostSeen(n)?'回复已不在':'发布已不在';if(SBV.bl&&SBV.bl.has(n.an))return '有屏蔽关系';return null}
   const p=sbPost(n.sb_post_id);if(!p)return '发布已不在';if(n.kind!=='sb_ball'&&!p.reply(n.sb_reply_id))return '回复已不在';
   if(SBV.bl&&SBV.bl.has(n.an))return '有屏蔽关系';return null}
 // 列表、横幅都要重画：合并只改数字和名字，不再提醒
@@ -38,6 +40,10 @@ function sbNtf(o){if(!ME||!o||!o.post||(SBV&&SBV.api.real()))return;const uid=ME
 {const _s=nrStale;nrStale=function(n){if(!n||!SB_NK.includes(n.kind))return _s.apply(this,arguments);return n.read?'已经看过':sbGone(n)}}
 // 点开（横幅、列表、系统推送同一个入口）
 {const _o=nrOpen;nrOpen=function(n){if(!n||!SB_NK.includes(n.kind))return _o.apply(this,arguments);n.read=true;nrBadge();
-  sbBoot();const go=()=>sbShow(n.sb_post_id,n.kind==='sb_ball'?null:n.sb_reply_id);
+  sbBoot();const real=SBV.api.real();
+  if(real&&n.sb_gone&&!sbPostSeen(n)){toast('这条已经不在了');return}   // 发布不在了：本机缓存里还有也不打开
+  // 只删了回复、发布还在 → 打开发布并提示，不去找那条回复（12-13）
+  const rGone=n.kind!=='sb_ball'&&(real?!!n.sb_gone:!(sbPost(n.sb_post_id)&&sbPost(n.sb_post_id).reply(n.sb_reply_id)));
+  const go=()=>{sbShow(n.sb_post_id,n.kind==='sb_ball'||rGone?null:n.sb_reply_id);if(rGone)toast('这条回复已经不在了')};
   if(sbPost(n.sb_post_id)){go();return}
-  if(SBV.api.real())SBV.api.ensure(n.sb_post_id).then(ok=>ok?go():toast('这条已经不在了'));else toast('这条已经不在了')};ntfOpen=nrOpen}
+  if(real)SBV.api.ensure(n.sb_post_id).then(ok=>ok?go():toast('这条已经不在了'));else toast('这条已经不在了')};ntfOpen=nrOpen}

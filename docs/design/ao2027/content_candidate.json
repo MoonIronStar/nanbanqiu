@@ -1,0 +1,969 @@
+{
+ "event": {
+  "id": "ao27",
+  "tz": "Australia/Melbourne",
+  "start": "2027-01-10",
+  "mainStart": "2027-01-17",
+  "end": "2027-01-31"
+ },
+ "players": [
+  {
+   "key": "zverev",
+   "name": "兹维列夫",
+   "short": "兹",
+   "latin": "Zverev",
+   "color": "#e85d2a",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "alcaraz",
+   "name": "阿尔卡拉斯",
+   "short": "阿",
+   "latin": "Alcaraz",
+   "color": "#2a7de8",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "shelton",
+   "name": "谢尔顿",
+   "short": "谢",
+   "latin": "Shelton",
+   "color": "#2a9d5c",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "medvedev",
+   "name": "梅德韦杰夫",
+   "short": "梅",
+   "latin": "Medvedev",
+   "color": "#c0392b",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "fils",
+   "name": "菲尔斯",
+   "short": "菲",
+   "latin": "Fils",
+   "color": "#8e44ad",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "cobolli",
+   "name": "科博利",
+   "short": "科",
+   "latin": "Cobolli",
+   "color": "#d4a017",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "tiafoe",
+   "name": "蒂亚福",
+   "short": "蒂",
+   "latin": "Tiafoe",
+   "color": "#16a085",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "fritz",
+   "name": "弗里茨",
+   "short": "弗",
+   "latin": "Fritz",
+   "color": "#d35400",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "jodar",
+   "name": "若达尔",
+   "short": "若",
+   "latin": "Jódar",
+   "color": "#2c3e50",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "djokovic",
+   "name": "德约科维奇",
+   "short": "德",
+   "latin": "Djokovic",
+   "color": "#2a9d5c",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "rybakina",
+   "name": "莱巴金娜",
+   "short": "莱",
+   "latin": "Rybakina",
+   "color": "#0984e3",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "andreeva",
+   "name": "安德烈耶娃",
+   "short": "安",
+   "latin": "Andreeva",
+   "color": "#6c5ce7",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "sabalenka",
+   "name": "萨巴伦卡",
+   "short": "萨",
+   "latin": "Sabalenka",
+   "color": "#c0392b",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "gauff",
+   "name": "高芙",
+   "short": "高",
+   "latin": "Gauff",
+   "color": "#b33771",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "pegula",
+   "name": "佩古拉",
+   "short": "佩",
+   "latin": "Pegula",
+   "color": "#e85d2a",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "svitolina",
+   "name": "斯维托丽娜",
+   "short": "斯",
+   "latin": "Svitolina",
+   "color": "#2a7de8",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "noskova",
+   "name": "诺斯科娃",
+   "short": "诺",
+   "latin": "Noskova",
+   "color": "#2a9d5c",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "muchova",
+   "name": "穆乔娃",
+   "short": "穆",
+   "latin": "Muchova",
+   "color": "#c0392b",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "swiatek",
+   "name": "斯瓦泰克",
+   "short": "斯",
+   "latin": "Swiatek",
+   "color": "#8e44ad",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "kostyuk",
+   "name": "科斯秋克",
+   "short": "科",
+   "latin": "Kostyuk",
+   "color": "#d4a017",
+   "cn": false,
+   "group": "star"
+  },
+  {
+   "key": "zheng",
+   "name": "郑钦文",
+   "short": "郑",
+   "latin": "Zheng",
+   "color": "#d4a017",
+   "cn": true,
+   "group": "cn"
+  },
+  {
+   "key": "wangxy",
+   "name": "王欣瑜",
+   "short": "王",
+   "latin": "Wang Xinyu",
+   "color": "#d35400",
+   "cn": true,
+   "group": "cn"
+  },
+  {
+   "key": "wangyf",
+   "name": "王雅繁",
+   "short": "王",
+   "latin": "Wang Yafan",
+   "color": "#2c3e50",
+   "cn": true,
+   "group": "cn"
+  },
+  {
+   "key": "wangxiyu",
+   "name": "王曦雨",
+   "short": "王",
+   "latin": "Wang Xiyu",
+   "color": "#e84393",
+   "cn": true,
+   "group": "cn"
+  },
+  {
+   "key": "zhangs",
+   "name": "张帅",
+   "short": "张",
+   "latin": "Zhang Shuai",
+   "color": "#0984e3",
+   "cn": true,
+   "group": "cn"
+  },
+  {
+   "key": "shihan",
+   "name": "施晗",
+   "short": "施",
+   "latin": "Shi Han",
+   "color": "#6c5ce7",
+   "cn": true,
+   "group": "cn"
+  },
+  {
+   "key": "buyck",
+   "name": "布云朝克特",
+   "short": "布",
+   "latin": "Bu Yunchaokete",
+   "color": "#00897b",
+   "cn": true,
+   "group": "cn"
+  }
+ ],
+ "sessions": [
+  {
+   "key": "2027-01-10:d",
+   "stage": "儿童网球日",
+   "extra": [
+    {
+     "kind": "主题日",
+     "title": "AO Kids Tennis Day 儿童网球日"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-11:d",
+   "stage": "资格赛 Q1",
+   "extra": [
+    {
+     "kind": "活动",
+     "title": "资格赛开打 + 球员公开训练（Rod Laver Arena）"
+    },
+    {
+     "kind": "主题日",
+     "title": "Kids Go Free Day 儿童免费日（AO Ballpark：live shows、游戏、滑水道）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-12:d",
+   "stage": "资格赛 Q1",
+   "extra": [
+    {
+     "kind": "表演",
+     "title": "慈善赛：阿尔卡拉斯 vs 鲁德（Charity Showdown）（待官方确认）"
+    },
+    {
+     "kind": "表演",
+     "title": "慈善赛：兹维列夫 vs 谢尔顿（重温 2026 美网决赛）（待官方确认）"
+    },
+    {
+     "kind": "表演",
+     "title": "斯维托丽娜亮相（待官方确认）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-13:d",
+   "stage": "资格赛 Q2",
+   "extra": [
+    {
+     "kind": "表演",
+     "title": "Showdown：莱巴金娜（世界第1）vs Alexandra Elala（待官方确认）"
+    },
+    {
+     "kind": "表演",
+     "title": "AO 1 Point Slam（Haier 冠名，业余选手对职业选手）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-14:d",
+   "stage": "资格赛 Q3",
+   "extra": [
+    {
+     "kind": "仪式",
+     "title": "2027 澳网官方抽签仪式（待官方确认）"
+    },
+    {
+     "kind": "表演",
+     "title": "慈善赛：德米纳尔 vs 阿尔卡拉斯（待官方确认）"
+    },
+    {
+     "kind": "表演",
+     "title": "慈善赛：西西帕斯 vs 科博利（世界第7）（待官方确认）"
+    },
+    {
+     "kind": "音乐",
+     "title": "17:30–22:00 AO LIVE 演出（TOPCOURT）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-15:d",
+   "stage": "热身周",
+   "extra": [
+    {
+     "kind": "表演",
+     "title": "慈善赛 & Future Stars Showdown：菲尔斯（世界第6）vs 蒂亚福（世界第8）（待官方确认）"
+    },
+    {
+     "kind": "表演",
+     "title": "Future Stars Showdown（若达尔、埃拉）（待官方确认）"
+    },
+    {
+     "kind": "音乐",
+     "title": "17:30–23:00 AO LIVE 演出（TOPCOURT）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-16:d",
+   "stage": "热身周",
+   "extra": [
+    {
+     "kind": "表演",
+     "title": "Mixed Doubles Showdown（待官方确认）"
+    },
+    {
+     "kind": "表演",
+     "title": "澳大利亚 vs 美国传奇赛（官方名称待核）（待官方确认）"
+    },
+    {
+     "kind": "表演",
+     "title": "Future Rules Doubles Challenge（待官方确认）"
+    },
+    {
+     "kind": "音乐",
+     "title": "开幕式 Opening Ceremony（巴蒂、拉夫特、休伊特、斯托瑟，Delta Goodrem 现场演出）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-17:d",
+   "stage": "正赛 · 预计R1 第一轮",
+   "extra": [
+    {
+     "kind": "音乐",
+     "title": "AO LIVE（Ground Pass 含）：TOPCOURT、Grand Slam Oval、Garden Squar"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-18:d",
+   "stage": "正赛 · 预计R1 第一轮"
+  },
+  {
+   "key": "2027-01-19:d",
+   "stage": "正赛 · 预计R1 第一轮",
+   "extra": [
+    {
+     "kind": "赛事",
+     "title": "双打开始（预计）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-20:d",
+   "stage": "正赛 · 预计R2 第二轮",
+   "extra": [
+    {
+     "kind": "主题日",
+     "title": "Evonne Goolagong Cawley Day（原住民艺术、音乐、美食、语言与故事）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-21:d",
+   "stage": "正赛 · 预计R2 第二轮",
+   "extra": [
+    {
+     "kind": "主题日",
+     "title": "Swisse Hot Shots Day（AO Ballpark 迷你场地、儿童活动）"
+    },
+    {
+     "kind": "赛事",
+     "title": "混双开始（预计）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-22:d",
+   "stage": "正赛 · 预计R3 第三轮"
+  },
+  {
+   "key": "2027-01-23:d",
+   "stage": "正赛 · 预计R3 第三轮",
+   "extra": [
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    },
+    {
+     "kind": "赛事",
+     "title": "青少年单打开始（预计）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-24:d",
+   "stage": "正赛 · 预计R4 第四轮",
+   "extra": [
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    },
+    {
+     "kind": "赛事",
+     "title": "青少年双打开始（预计）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-25:d",
+   "stage": "正赛 · 预计R4 第四轮",
+   "extra": [
+    {
+     "kind": "主题日",
+     "title": "All Abilities Day（与 Bupa 合作，展示残障人士的网球）"
+    },
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    },
+    {
+     "kind": "音乐",
+     "title": "17:30–23:00 AO LIVE 演出（TOPCOURT）"
+    },
+    {
+     "kind": "赛事",
+     "title": "轮椅资格赛（预计）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-26:d",
+   "stage": "正赛 · 预计QF 八强",
+   "extra": [
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-27:d",
+   "stage": "正赛 · 预计QF 八强",
+   "extra": [
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    },
+    {
+     "kind": "赛事",
+     "title": "轮椅正赛开始（预计）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-28:d",
+   "stage": "正赛 · 预计SF 女单半决赛",
+   "extra": [
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    },
+    {
+     "kind": "音乐",
+     "title": "17:30–23:00 AO LIVE 演出（TOPCOURT）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-29:d",
+   "stage": "正赛 · 预计SF 男单半决赛",
+   "extra": [
+    {
+     "kind": "主题日",
+     "title": "Pride Day"
+    },
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    },
+    {
+     "kind": "音乐",
+     "title": "17:30–23:00 AO LIVE 演出（TOPCOURT）"
+    },
+    {
+     "kind": "赛事",
+     "title": "混双决赛（预计）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-30:d",
+   "stage": "正赛 · 预计F 女单决赛",
+   "extra": [
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    },
+    {
+     "kind": "赛事",
+     "title": "男/女双打决赛（预计）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-31:d",
+   "stage": "正赛 · 预计F 男单决赛",
+   "extra": [
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    },
+    {
+     "kind": "音乐",
+     "title": "14:00–19:00 AO LIVE 演出（John Cain Arena）"
+    }
+   ]
+  }
+ ],
+ "matches": [],
+ "polls": [],
+ "places": [],
+ "guide": [],
+ "slots": [
+  {
+   "player": "zverev",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "alcaraz",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "shelton",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "medvedev",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "fils",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "cobolli",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "tiafoe",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "fritz",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "jodar",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "djokovic",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "rybakina",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "andreeva",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "sabalenka",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "gauff",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "pegula",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "svitolina",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "noskova",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "muchova",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "swiatek",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "kostyuk",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "zheng",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "wangxy",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "wangyf",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "wangxiyu",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "zhangs",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "shihan",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  },
+  {
+   "player": "buyck",
+   "dates": [
+    "2027-01-17",
+    "2027-01-18"
+   ],
+   "sure": "maybe"
+  }
+ ],
+ "cards": [
+  {
+   "id": "c1",
+   "order": 1,
+   "tone": 1,
+   "eyebrow": "倒计时",
+   "title": "澳网正赛开打",
+   "big": {
+    "kind": "countdown",
+    "value": "2027-01-17"
+   },
+   "unit": "",
+   "body": {
+    "kind": "line",
+    "text": "墨尔本公园 · 官方赛程出来后这里会更新"
+   },
+   "buttons": [
+    {
+     "label": "官网",
+     "to": {
+      "kind": "url",
+      "value": "https://ausopen.com/whats-on"
+     }
+    }
+   ]
+  },
+  {
+   "id": "eow0110",
+   "order": 2,
+   "tone": 1,
+   "eyebrow": "01-10",
+   "title": "AO Kids Tennis Day",
+   "to": "2027-01-11T00:00",
+   "big": {
+    "kind": "text",
+    "value": "01-10"
+   },
+   "unit": "",
+   "body": {
+    "kind": "line",
+    "text": "Melbourne Park"
+   },
+   "buttons": [
+    {
+     "label": "看这天",
+     "to": {
+      "kind": "day",
+      "value": "2027-01-10"
+     }
+    }
+   ]
+  },
+  {
+   "id": "eow0111",
+   "order": 3,
+   "tone": 2,
+   "eyebrow": "01-11",
+   "title": "资格赛开打 + 球员公开训练",
+   "to": "2027-01-12T00:00",
+   "big": {
+    "kind": "text",
+    "value": "01-11"
+   },
+   "unit": "",
+   "body": {
+    "kind": "line",
+    "text": "Melbourne Park"
+   },
+   "buttons": [
+    {
+     "label": "看这天",
+     "to": {
+      "kind": "day",
+      "value": "2027-01-11"
+     }
+    }
+   ]
+  },
+  {
+   "id": "eow0111k",
+   "order": 4,
+   "tone": 3,
+   "eyebrow": "01-11",
+   "title": "Kids Go Free Day",
+   "to": "2027-01-12T00:00",
+   "big": {
+    "kind": "text",
+    "value": "01-11"
+   },
+   "unit": "",
+   "body": {
+    "kind": "line",
+    "text": "Melbourne Park"
+   },
+   "buttons": [
+    {
+     "label": "看这天",
+     "to": {
+      "kind": "day",
+      "value": "2027-01-11"
+     }
+    }
+   ]
+  },
+  {
+   "id": "eow0113b",
+   "order": 5,
+   "tone": 4,
+   "eyebrow": "01-13",
+   "title": "AO 1 Point Slam",
+   "to": "2027-01-14T00:00",
+   "big": {
+    "kind": "text",
+    "value": "01-13"
+   },
+   "unit": "",
+   "body": {
+    "kind": "line",
+    "text": "Rod Laver Arena"
+   },
+   "buttons": [
+    {
+     "label": "看这天",
+     "to": {
+      "kind": "day",
+      "value": "2027-01-13"
+     }
+    }
+   ]
+  },
+  {
+   "id": "elive0114",
+   "order": 6,
+   "tone": 1,
+   "eyebrow": "01-14",
+   "title": "AO LIVE 演出",
+   "to": "2027-01-15T00:00",
+   "big": {
+    "kind": "text",
+    "value": "01-14"
+   },
+   "unit": "",
+   "body": {
+    "kind": "line",
+    "text": "TOPCOURT"
+   },
+   "buttons": [
+    {
+     "label": "看这天",
+     "to": {
+      "kind": "day",
+      "value": "2027-01-14"
+     }
+    }
+   ]
+  },
+  {
+   "id": "elive0115",
+   "order": 7,
+   "tone": 2,
+   "eyebrow": "01-15",
+   "title": "AO LIVE 演出",
+   "to": "2027-01-16T00:00",
+   "big": {
+    "kind": "text",
+    "value": "01-15"
+   },
+   "unit": "",
+   "body": {
+    "kind": "line",
+    "text": "TOPCOURT"
+   },
+   "buttons": [
+    {
+     "label": "看这天",
+     "to": {
+      "kind": "day",
+      "value": "2027-01-15"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -36,7 +36,10 @@ T('③ sbFlag（场边开关）走 nbqFF', /const sbFlag=[^\n]*nbqFF\(k,/.test(A
 // ③ 后台「前台功能」清单（ADR 0017）：必须等于登记的开关（登记 = 可被远程关），键名 = off_<去前后缀小写>
 { const adm = rd('src/admin/script/0365-真数据_开关.js'), ff = (adm.match(/const RSW_FF=\[(.*?)\];/s) || [, ''])[1], items = (adm.match(/const RSW_ITEMS=\[(.*?)\]\];/s) || [, ''])[1];
   const ks = [...ff.matchAll(/\['(off_[a-z0-9_]+)','/g)].map(m => m[1]);   // 只扫 RSW_FF 一段：流程闸门开关在 RSW_ITEMS，不是前台功能
-  T('③ 后台「前台功能」清单 = 登记的开关', ks.length > 0 && same(ks, Object.keys(C.flags).map(n => 'off_' + n.replace(/^NBQ_/, '').replace(/_ON$/, '').toLowerCase())), ks);
+  // server_switches：没有对应前台开关、只由服务端拦的子开关（方案 §8.3 看球分项止血）
+  const ss = C.server_switches || [], mig = fs.readdirSync(path.join(DIR, 'server/migrations')).map(f => rd('server/migrations/' + f)).join('\n');
+  T('③ 后台「前台功能」清单 = 登记的开关 + 服务端子开关', ks.length > 0 && same(ks, [...Object.keys(C.flags).map(n => 'off_' + n.replace(/^NBQ_/, '').replace(/_ON$/, '').toLowerCase()), ...ss]), ks);
+  for (const k of ss) T(`③ 服务端子开关 ${k} 在迁移里有真实拦截`, new RegExp(`key (=|in \\()[^)]*'${k}'`).test(mig));
   // ③b 流程闸门开关（ADR 0016 修订 2）：off_release_hold 只给流程工具读。后台能开关它、接口放行这种键名、前台不会因它关掉任何功能、手册写了怎么用
   const ps = C.process_switches || [];
   T('③b 登记了流程闸门开关 off_release_hold', same(ps, ['off_release_hold']), ps);
@@ -149,6 +152,16 @@ for (const k of alertKeys) T(`⑤ 手册里的报警键 ${k} 在服务端 / 库�
   T('⑥ 发布标记名 deploy-<UTC日期>-<7位提交号>', /tag="deploy-\$\(date -u \+%Y%m%d\)-\$short"/.test(st) && /short=\$\{GITHUB_SHA::7\}/.test(st));
   T('⑥ 标记是最后一步（冒烟失败时不会走到）', !/\n      - name:/.test(st.slice(st.indexOf('\n', 0) + 1)));
   T('⑥ 全局权限仍是只读，只有 smoke job 给 contents: write', /^permissions:\n  contents: read/m.test(y) && (y.match(/contents: write/g) || []).length === 1); }
+
+// ⑦ 线上没更新就报警（#1398 ③）：push 冒烟红且线上 ≠ 本次提交 → 固定标题 Issue 留言 @ 所有者；连续两次同一线上版本 = 事故
+{ const y = rd('.github/workflows/smoke.yml'), j = y.slice(y.indexOf('\n  stale-alert:'));
+  T('⑦ stale-alert 存在且依赖 smoke、smoke 红了才跑（push 或手动填 sha）', j.length > 20 && /needs: smoke/.test(j) && /always\(\) && needs\.smoke\.result == 'failure' && \(github\.event_name == 'push' \|\| inputs\.sha != ''\)/.test(j));
+  T('⑦ smoke job 把线上版本交出来（outputs.live ← steps.smoke）', /live: \$\{\{ steps\.smoke\.outputs\.live \}\}/.test(y) && /id: smoke/.test(y));
+  T('⑦ smoke_prod 把读到的线上版本写进 GITHUB_OUTPUT', /GITHUB_OUTPUT[^\n]*live=/.test(rd('tools/smoke_prod.mjs')));
+  T('⑦ 只带 issues: write、不检出代码', /issues: write/.test(j) && !/actions\/checkout/.test(j) && !/contents: write/.test(j));
+  T('⑦ 固定标题 + @ 所有者 + 线上已是本次提交就不报', /title="线上版本没跟上 main"/.test(j) && /@%s/.test(j) && /OWNER: SMG562/.test(j) && /case "\$live" in "\$want"\*\)[^\n]*exit 0/.test(j));
+  T('⑦ 连续两次同一线上版本 → 事故', /\[ "\$prev" = "\$\{live:0:7\}" \] && tag="🚨 事故/.test(j) && /nbq-stale:%s/.test(j));
+  T('⑦ 外部输入只经 env 进 shell（不在 run 里直接展开 inputs）', !/run:[^]*\$\{\{ inputs\./.test(j)); }
 
 if (process.env.NBQ_SNAPSHOT) console.log(JSON.stringify({ flags, storage: [...keys].sort(), api_routes: [...new Set(routes)].sort() }, null, 1));
 console.log(`release_safety: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
