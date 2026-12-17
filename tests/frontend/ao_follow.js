@@ -40,7 +40,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     T(f + ' 确定出场的那天是实心橙点', (await dot(p, '2027-01-18')) === 'ao-dot sure', await dot(p, '2027-01-18'));
     T(f + ' 没关注的球员那天没有点', (await dot(p, '2027-01-19')) === null);
     await shut(p); await p.click('#aoDay [data-d="2027-01-18"]'); await p.settle(200);
-    T(f + ' 选中那天：面板写「郑出场」', /郑出场/.test(await p.innerText('#aoDayP')), await p.innerText('#aoDayP'));
+    T(f + ' 选中那天：面板写「郑钦文出场」', /郑钦文出场/.test(await p.innerText('#aoDayP')), await p.innerText('#aoDayP'));
     T(f + ' 关注写进了仓库（按账号）', await p.evaluate(() => JSON.parse(localStorage.getItem('nbq_ao_fake')).u1.follows.join()) === 'zhe');
 
     await p.reload(); await p.settle(900); await p.evaluate(() => { ME = { id: 'u1' } });
