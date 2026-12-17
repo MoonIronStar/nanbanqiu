@@ -237,12 +237,12 @@ async function bdgPoster2(uid,code,to){const s=stats(uid),b=s.badges.find(x=>x.c
   x.fillStyle='rgba(255,255,255,.78)';x.font=`500 38px ${F}`;x.fillText(b.desc,W/2,1022);
   x.fillStyle='#C6EA3D';x.font=`700 34px ${F}`;const d=b.at?cwOf(b.at):null;x.fillText(`${cardName(u)}${d?` · ${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} 获得`:''}`,W/2,1110);
   if(bdgRarity(code)<=50){x.fillStyle='rgba(255,255,255,.55)';x.font=`500 28px ${F}`;x.fillText(`只有 ${bdgRarity(code)}% 的球友有这枚徽章`,W/2,1160)}
-  // 底部：一句话 + 二维码
+  // 小红书不带二维码或扫码引导；朋友圈保留扫码入口。
   x.textAlign='left';x.fillStyle='rgba(255,255,255,.92)';x.font=`700 34px ${F}`;x.fillText('在'+CITY.zh+'，一起打网球',110,1290);
-  x.fillStyle='rgba(255,255,255,.55)';x.font=`500 26px ${F}`;x.fillText('扫码看看附近的球局 · nanbanqiu.app',110,1338);
-  const qi=await qrImage(shareURL('https://nanbanqiu.app/p/'+fmtNo(u.no),to==='xhs'?'xhs':'moments'));const qx=W-110-150,qy=1210;x.fillStyle='#fff';x.beginPath();x.roundRect?x.roundRect(qx,qy,150,150,20):x.rect(qx,qy,150,150);x.fill();if(qi)x.drawImage(qi,qx+13,qy+13,124,124);
+  x.fillStyle='rgba(255,255,255,.55)';x.font=`500 26px ${F}`;x.fillText(to==='xhs'?'南伴球 · 网球约球':'扫码看看附近的球局 · nanbanqiu.app',110,1338);
+  if(to!=='xhs'){const qi=await qrImage(shareURL('https://nanbanqiu.app/p/'+fmtNo(u.no),'moments'));const qx=W-110-150,qy=1210;x.fillStyle='#fff';x.beginPath();x.roundRect?x.roundRect(qx,qy,150,150,20):x.rect(qx,qy,150,150);x.fill();if(qi)x.drawImage(qi,qx+13,qy+13,124,124)}
   return cv}
-// 分享徽章：浮层是统一组件 NbqShare（0465）；这里只提供徽章的内容。预览 = 生成好的那张图，二维码带渠道所以每个渠道各生成一张（按需、只一次）
+// 分享徽章：浮层是统一组件 NbqShare（0465）；这里只提供徽章的内容。小红书图不带二维码，朋友圈图保留。
 function bdgShare(uid,code){bdgClose(true);const u=U(uid),nm=u.name.split(' ')[0];
   return NbqShare.open({key:'badge',meta:{code},cls:'bsh',title:'分享徽章',ratio:3/4,
     channels:[{k:'moments',label:'微信',cta:'分享到微信',app:'微信'},{k:'xhs',label:'小红书',cta:'发到小红书',app:'小红书'}],

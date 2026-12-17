@@ -59,7 +59,7 @@ const x = behind('src/b.txt', true);
 T('两个 worktree 交错跑 --dry：两边都在游离 HEAD 上检查并通过', x.status === 0 && /inner rc=0/.test(x.calls) && (x.calls.match(/^pr_merge 9 --check @游离$/gm) || []).length === 2, x);
 T('交错跑完：两边回到各自分支、工作区干净、没有多出本地分支', x.here.join() === 'feat,' && x.there.join() === 'other,' && x.branches === 'feat\nmain\nother', x);
 // 12-06：草稿 PR 缺测试戳（pr_state ready 退出 5）→ 自动补跑一次；任何一步不成立都停在草稿
-function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extra = false, readyExit = 5, ci = '' } = {}) {
+function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extra = false, readyExit = 5, ci = '', pending = 0 } = {}) {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'land_draft_')), w = path.join(d, 'w'), log = path.join(d, 'log'), fake = path.join(d, 'bin');
   const env = { ...env0, PATH: fake + ':' + env0.PATH, LOG: log, NBQ_REPO: 'o/r', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
   delete env.NBQ_UNTESTED; delete env.NBQ_LAND_JOBS; if (ci) env.CI = ci; else delete env.CI;
@@ -68,7 +68,7 @@ function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extr
   fs.mkdirSync(fake); fs.mkdirSync(w); spawnSync('git', ['init', '-q', '--bare', '-b', 'main', path.join(d, 'o.git')], { env });
   git('init', '-q', '-b', 'main'); git('remote', 'add', 'origin', path.join(d, 'o.git'));
   for (const f of ['tools/land_pr.sh', 'tools/merge_drift.sh', 'tools/lib/repo.mjs']) put(f, fs.readFileSync(path.join(ROOT, f), 'utf8'));
-  put('tools/pr_merge.sh', 'echo "pr_merge $*" >> "$LOG"; echo "✅ ok"\n');
+  put('tools/pr_merge.sh', `echo "pr_merge $*" >> "$LOG"\n[ "$(grep -c -- '--check$' "$LOG")" -gt ${pending} ] || { echo "❌ tests：in_progress"; exit 1; }\necho "✅ ok"\n`);
   for (const f of ['ci_wait', 'pr_say']) put(`tools/${f}.sh`, 'true\n');
   put('tools/pr_state.sh', `echo "ready untested=\${NBQ_UNTESTED:-}" >> "$LOG"\n[ "$(cat .git/nbq_changed_ok 2>/dev/null)" = "$(git rev-parse HEAD^{tree})" ] || exit ${readyExit}\n`);
   put('tests/run_all.mjs', `import fs from 'fs'; import { execSync } from 'child_process';\nfs.appendFileSync(process.env.LOG, 'run_all ' + process.argv.slice(2).join(' ') + '\\n');\n${writes ? "fs.writeFileSync('.git/nbq_changed_ok', execSync('git rev-parse HEAD^{tree}'));" : ''}\nprocess.exit(${testExit});\n`);
@@ -94,5 +94,9 @@ for (const code of [1, 2]) { const r = draft({ testExit: code }); T(`补测退�
 { const r = draft({ on: 'main' }); T('不在 PR 分支 → 不跑测试', r.status === 1 && r.runs === 0 && !r.merged && /不是 PR 分支/.test(r.out), r) }
 { const r = draft({ extra: true }); T('本地 HEAD ≠ PR 头 → 不跑测试', r.status === 1 && r.runs === 0 && !r.merged && /不是 PR 头/.test(r.out), r) }
 { const r = draft({ readyExit: 4 }); T('别的原因没过（描述核对退出 4）→ 不补测', r.status === 1 && r.runs === 0 && !r.merged, r) }
+// 12-17：tests.yml 一轮 23–25 分钟，原来总共只等约 23 分钟（420 + 8×120），CI 没跑完就退出
+{ const first = +(src.match(/ci_wait\.sh "\$N" --timeout=(\d+)/) || [])[1], each = +(src.match(/ci_wait\.sh "\$N" --timeout=(\d+) >\/dev\/null/) || [])[1], max = +(src.match(/^MAX_WAITS=(\d+)/m) || [])[1];
+  T('等 CI 的总时长 ≥ 40 分钟', first + max * each >= 2400, { first, each, max }) }
+{ const r = draft({ stamped: true, pending: 15 }); T('CI 到第 16 次检查才跑完 → 仍然等到并合并', r.status === 0 && r.merged, r) }
 fs.rmSync(bin, { recursive: true, force: true });
 console.log(`\nland_pr: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

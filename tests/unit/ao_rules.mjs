@@ -36,6 +36,7 @@ T('没关注 → 没有点', Object.keys(R.aoDots(d2, [])).length === 0);
 T('点的文字', R.aoDotText(d2, dots['2027-01-17']) === '郑钦文可能出场' && R.aoDotText(d2, dots['2027-01-18']) === '阿卡出场'
   && R.aoDotText(d2, { sure: false, players: ['zhe', 'sin', 'alc'] }) === '郑钦文等 3 人可能出场' && R.aoDotText(d2, { sure: true, players: ['zhe', 'sin'] }) === '郑钦文、辛纳出场' && R.aoDotText(d2) === '');
 
+T('圆圈用的单字 short 不进日历文字，用全名', R.aoDotText(doc({ players: [{ key: 'alc', name: '阿尔卡拉斯', short: '阿' }] }), { sure: true, players: ['alc'] }) === '阿尔卡拉斯出场');
 T('人数文案', R.aoCountText(null, '要去') === '' && R.aoCountText(0, '要去') === '还没有人' && R.aoCountText(2, '要去') === '有人要去' && R.aoCountText(3, '要去') === '3 人要去');
 
 const card = (id, x = {}) => ({ id, order: 1, tone: 1, title: id, big: { kind: 'text', value: 'VS' }, ...x });

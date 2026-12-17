@@ -33,6 +33,7 @@ supplement() {   # 只在「本地 = PR 头」时补跑（工作区干净前面�
   if [ "$trc" = 2 ] && grep -qE '浏览器启动不了|找不到 playwright' "$log"; then echo "ℹ️ 本机起不了浏览器"; cloud; return 0; fi
   [ "$trc" = 0 ] || { echo "❌ 补测没过（run_all 退出 ${trc}，2 = 环境不满足），不转 Ready；日志：$log"; exit 1; }
 }
+MAX_WAITS=20   # 每次 120 秒；连同首次 420 秒共约 47 分钟，tests.yml 一轮 23–25 分钟（12-17：原 8 次约 23 分钟，CI 没跑完就退出）
 main() {
 read -r ST MG DR REF SHA < <(gh api "repos/$R/pulls/$N" --jq '[.state,(.merged|tostring),(.draft|tostring),.head.ref,.head.sha]|join(" ")') || { echo "❌ 读不到 PR #$N"; exit 1; }
 [ "$MG" = true ] && { echo "✅ #$N 已合并，无事可做"; exit 0; }
@@ -74,7 +75,7 @@ if ! git merge-base --is-ancestor origin/main "$SHA" && { [ -z "$NON" ] || [ "$S
   else sync_pr; fi
 fi
 [ -z "$NON" ] || bash tools/ci_wait.sh "$N" --timeout=420 | tail -6
-# --check 里的红分三类：①还没跑完 → 等（最多 8 次，约 3 分钟）②不能快进（等 CI 期间 main 又前进了）→ 自己合 main 并推，重等 CI（最多 2 次）③其余立刻停
+# --check 里的红分三类：①还没跑完 → 等（最多 MAX_WAITS 次）②不能快进（等 CI 期间 main 又前进了）→ 自己合 main 并推，重等 CI（最多 2 次）③其余立刻停
 BAD=""; WAITS=0; SYNCS=0
 while :; do
   git fetch -q origin main; at origin/main   # 等 CI 期间 main 会前进，每轮都换到最新，否则 pr_merge 会报「检查脚本和 origin/main 不一致」
@@ -83,7 +84,7 @@ while :; do
   if printf '%s' "$BAD" | grep -q '不能快进' && [ "$SYNCS" -lt 2 ] && { [ -z "$NON" ] || [ "$START" = "$REF" ]; }; then
     SYNCS=$((SYNCS + 1)); git fetch -q origin main; sync_pr; bash tools/ci_wait.sh "$N" --timeout=420 | tail -4; continue
   fi
-  printf '%s' "$BAD" | grep -qE '还没有运行记录|in_progress|queued|pending|waiting' && [ "$WAITS" -lt 8 ] || break
+  printf '%s' "$BAD" | grep -qE '还没有运行记录|in_progress|queued|pending|waiting' && [ "$WAITS" -lt "$MAX_WAITS" ] || break
   WAITS=$((WAITS + 1)); bash tools/ci_wait.sh "$N" --timeout=120 >/dev/null 2>&1
 done
 if [ -z "$BAD" ]; then

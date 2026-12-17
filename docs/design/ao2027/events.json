@@ -1,7 +1,7 @@
 {
  "year": "2027",
  "status": "partial_confirmed",
- "note": "confidence=confirmed：官网 ausopen.com/whats-on 原文（2026-12-10 读取）；reported：仅媒体转述、官网页无原文，未升级。球星对阵 subject to change",
+ "note": "confirmed=官网 ausopen.com/whats-on 页面文字（含 evidence 词，每天自动核对；词不在页面则自动降为 reported）；reported=仅媒体转述或官网已不再显示原文。球星对阵 subject to change",
  "items": [
   {
    "id": "ow-0110",
@@ -12,7 +12,12 @@
    "confidence": "confirmed",
    "time": null,
    "note": "官网原文 Sunday 10 January，全园活动；原稿的 RLA Spectacular 9:00/11:00 与票价官网页无原文，已删，待 Ticketmaster 核",
-   "fetched_at": "2026-12-10"
+   "fetched_at": "2026-12-10",
+   "evidence": [
+    "Kids Tennis Day",
+    "Sunday 10 January"
+   ],
+   "checked_at": "2026-12-17"
   },
   {
    "id": "ow-0111",
@@ -23,7 +28,11 @@
    "confidence": "confirmed",
    "time": null,
    "note": "官网 Qualifying and Player Practice 卡片；官方临时赛程 PDF 资格赛 11–16 日",
-   "fetched_at": "2026-12-10"
+   "fetched_at": "2026-12-10",
+   "evidence": [
+    "qualifying, player practice"
+   ],
+   "checked_at": "2026-12-17"
   },
   {
    "id": "ow-0112a",
@@ -31,10 +40,15 @@
    "title": "慈善赛：阿尔卡拉斯 vs 鲁德（Charity Showdown）",
    "location": "Rod Laver Arena",
    "source_url": "https://ausopen.com/whats-on",
-   "confidence": "confirmed",
+   "confidence": "reported",
    "time": null,
-   "note": "日期取自官网配图文件名（tue-12/wed-13/thur-14/fri_15），页面卡片本身未写日期",
-   "fetched_at": "2026-12-10"
+   "note": "12-17 复查官网 whats-on 页面文字：仅写「Showdowns & 1 Point Slam，12–15 January，四个夜晚」，已无具体对阵；对阵原为 12-10 记录，降为 reported，待官网或 Ticketmaster 再次公布",
+   "fetched_at": "2026-12-10",
+   "evidence": [
+    "Alcaraz",
+    "Ruud"
+   ],
+   "checked_at": "2026-12-17"
   },
   {
    "id": "ow-0112b",
@@ -42,10 +56,15 @@
    "title": "慈善赛：兹维列夫 vs 谢尔顿（重温 2026 美网决赛）",
    "location": "Rod Laver Arena",
    "source_url": "https://ausopen.com/whats-on",
-   "confidence": "confirmed",
+   "confidence": "reported",
    "time": null,
-   "note": "日期取自官网配图文件名（tue-12/wed-13/thur-14/fri_15），页面卡片本身未写日期",
-   "fetched_at": "2026-12-10"
+   "note": "12-17 复查官网 whats-on 页面文字：仅写「Showdowns & 1 Point Slam，12–15 January，四个夜晚」，已无具体对阵；对阵原为 12-10 记录，降为 reported，待官网或 Ticketmaster 再次公布",
+   "fetched_at": "2026-12-10",
+   "evidence": [
+    "Zverev",
+    "Shelton"
+   ],
+   "checked_at": "2026-12-17"
   },
   {
    "id": "ow-0112c",
@@ -63,10 +82,15 @@
    "title": "Showdown：莱巴金娜（世界第1）vs Alexandra Elala",
    "location": "Rod Laver Arena",
    "source_url": "https://ausopen.com/whats-on",
-   "confidence": "confirmed",
+   "confidence": "reported",
    "time": null,
-   "note": "日期取自官网配图文件名（tue-12/wed-13/thur-14/fri_15），页面卡片本身未写日期",
-   "fetched_at": "2026-12-10"
+   "note": "12-17 复查官网 whats-on 页面文字：仅写「Showdowns & 1 Point Slam，12–15 January，四个夜晚」，已无具体对阵；对阵原为 12-10 记录，降为 reported，待官网或 Ticketmaster 再次公布",
+   "fetched_at": "2026-12-10",
+   "evidence": [
+    "Rybakina",
+    "Eala"
+   ],
+   "checked_at": "2026-12-17"
   },
   {
    "id": "ow-0113b",
@@ -76,8 +100,13 @@
    "source_url": "https://ausopen.com/whats-on",
    "confidence": "confirmed",
    "time": null,
-   "note": "日期取自官网配图文件名（tue-12/wed-13/thur-14/fri_15），页面卡片本身未写日期；奖金、明星参加名单官网未写，已从标题/备注删除",
-   "fetched_at": "2026-12-10"
+   "note": "官网 12-17 原文：Showdowns 12–15 January 中「Wednesday's 1 Point Slam powered by Haier」（13 日周三）；奖金、明星名单官网未写",
+   "fetched_at": "2026-12-10",
+   "evidence": [
+    "1 Point Slam",
+    "Wednesday's"
+   ],
+   "checked_at": "2026-12-17"
   },
   {
    "id": "ow-0114a",
@@ -95,10 +124,15 @@
    "title": "慈善赛：德米纳尔 vs 阿尔卡拉斯",
    "location": "Rod Laver Arena",
    "source_url": "https://ausopen.com/whats-on",
-   "confidence": "confirmed",
+   "confidence": "reported",
    "time": null,
-   "note": "日期取自官网配图文件名（tue-12/wed-13/thur-14/fri_15），页面卡片本身未写日期",
-   "fetched_at": "2026-12-10"
+   "note": "12-17 复查官网 whats-on 页面文字：仅写「Showdowns & 1 Point Slam，12–15 January，四个夜晚」，已无具体对阵；对阵原为 12-10 记录，降为 reported，待官网或 Ticketmaster 再次公布",
+   "fetched_at": "2026-12-10",
+   "evidence": [
+    "Minaur",
+    "Alcaraz"
+   ],
+   "checked_at": "2026-12-17"
   },
   {
    "id": "ow-0114c",
@@ -106,10 +140,15 @@
    "title": "慈善赛：西西帕斯 vs 科博利（世界第7）",
    "location": "Rod Laver Arena",
    "source_url": "https://ausopen.com/whats-on",
-   "confidence": "confirmed",
+   "confidence": "reported",
    "time": null,
-   "note": "日期取自官网配图文件名（tue-12/wed-13/thur-14/fri_15），页面卡片本身未写日期；官网写在德米纳尔 vs 阿尔卡拉斯之前",
-   "fetched_at": "2026-12-10"
+   "note": "12-17 复查官网 whats-on 页面文字：仅写「Showdowns & 1 Point Slam，12–15 January，四个夜晚」，已无具体对阵；对阵原为 12-10 记录，降为 reported，待官网或 Ticketmaster 再次公布",
+   "fetched_at": "2026-12-10",
+   "evidence": [
+    "Tsitsipas",
+    "Cobolli"
+   ],
+   "checked_at": "2026-12-17"
   },
   {
    "id": "ow-0115a",
@@ -117,10 +156,15 @@
    "title": "慈善赛 & Future Stars Showdown：菲尔斯（世界第6）vs 蒂亚福（世界第8）",
    "location": "Rod Laver Arena",
    "source_url": "https://ausopen.com/whats-on",
-   "confidence": "confirmed",
+   "confidence": "reported",
    "time": null,
-   "note": "日期取自官网配图文件名（tue-12/wed-13/thur-14/fri_15），页面卡片本身未写日期",
-   "fetched_at": "2026-12-10"
+   "note": "12-17 复查官网 whats-on 页面文字：仅写「Showdowns & 1 Point Slam，12–15 January，四个夜晚」，已无具体对阵；对阵原为 12-10 记录，降为 reported，待官网或 Ticketmaster 再次公布",
+   "fetched_at": "2026-12-10",
+   "evidence": [
+    "Fils",
+    "Tiafoe"
+   ],
+   "checked_at": "2026-12-17"
   },
   {
    "id": "ow-0115b",
@@ -163,38 +207,6 @@
    "note": null
   },
   {
-   "id": "live-0115",
-   "date": "2027-01-15",
-   "title": "AO LIVE TOPCOURT：Girls Don't Sync、Lady Shaka、Soul Wun、2LUBLY",
-   "location": "TOPCOURT",
-   "time": null,
-   "source_url": "https://ausopen.com/whats-on",
-   "confidence": "confirmed",
-   "note": "官网原文 Friday 15 January；原稿 17:30–23:00 官网页无原文，待 AO LIVE 页核",
-   "fetched_at": "2026-12-10"
-  },
-  {
-   "id": "live-0129",
-   "date": "2027-01-29",
-   "title": "AO Live TOPCOURT：RuPaul DJ set（Pride Day）",
-   "location": "TOPCOURT",
-   "time": null,
-   "source_url": "https://themusic.com.au/news/benny-benassi-fedde-le-grand-rupaul-lead-ao-live-2027-line-up/SIH2Wl1cX14/17-11-26",
-   "confidence": "reported",
-   "note": "媒体称 29 日 Pride Day；官网合并卡片票链接为 jan31，日期待核"
-  },
-  {
-   "id": "live-0131",
-   "date": "2027-01-31",
-   "title": "AO LIVE：John Cain Arena Benny Benassi 等；TOPCOURT RuPaul（官网合并卡）",
-   "location": "John Cain Arena / TOPCOURT",
-   "time": null,
-   "source_url": "https://ausopen.com/whats-on",
-   "confidence": "confirmed",
-   "note": "官网合并卡片 Find Tickets 链接 dateInc=jan31，未写具体日期；原稿 14:00–19:00 与 RuPaul 在 29 日（Pride Day）为媒体转述，二者日期有出入，待核",
-   "fetched_at": "2026-12-10"
-  },
-  {
    "id": "ow-0111k",
    "date": "2027-01-11",
    "title": "Kids Go Free Day 儿童免费日（AO Ballpark：live shows、游戏、滑水道）",
@@ -202,8 +214,13 @@
    "time": null,
    "source_url": "https://ausopen.com/whats-on",
    "confidence": "confirmed",
-   "note": "官网原文 Monday 11 January",
-   "fetched_at": "2026-12-10"
+   "note": "官网 12-17 原文 Monday 11 January：Ballpark（Emirates 冠名）live shows、游戏、水滑梯",
+   "fetched_at": "2026-12-10",
+   "evidence": [
+    "Kids Go Free Day",
+    "Monday 11 January"
+   ],
+   "checked_at": "2026-12-17"
   },
   {
    "id": "ev-0120",
@@ -211,10 +228,15 @@
    "title": "Evonne Goolagong Cawley Day（原住民艺术、音乐、美食、语言与故事）",
    "location": "Melbourne Park",
    "time": null,
-   "source_url": "https://ausopen.com/whats-on",
+   "source_url": "https://ausopen.com/sites/default/files/2026-12/egc-day-schedule.pdf",
    "confidence": "confirmed",
-   "note": "官网原文 Wednesday 20 January",
-   "fetched_at": "2026-12-10"
+   "note": "官方日程 PDF（12 月发布）：8:45 起；10:30–11:00 Welcome to Country（Margaret Court Arena 台阶）；11:00–17:00 First Nations 现场绘画（RLA 露台）；AO LIVE 全天；夜场 6:40pm Mitch Tambo（RLA 夜场需票）。以 PDF 为准",
+   "fetched_at": "2026-12-10",
+   "evidence": [
+    "Evonne Goolagong Cawley Day",
+    "Wednesday 20 January"
+   ],
+   "checked_at": "2026-12-17"
   },
   {
    "id": "ev-0121",
@@ -225,7 +247,12 @@
    "source_url": "https://ausopen.com/whats-on",
    "confidence": "confirmed",
    "note": "官网原文 Thursday 21 January",
-   "fetched_at": "2026-12-10"
+   "fetched_at": "2026-12-10",
+   "evidence": [
+    "Swisse Hot Shots Day",
+    "Thursday 21 January"
+   ],
+   "checked_at": "2026-12-17"
   },
   {
    "id": "ev-0125",
@@ -233,10 +260,15 @@
    "title": "All Abilities Day（与 Bupa 合作，展示残障人士的网球）",
    "location": "Melbourne Park",
    "time": null,
-   "source_url": "https://ausopen.com/whats-on",
+   "source_url": "https://ausopen.com/sites/default/files/2026-12/all-abilities-day-supported-by-bupa-schedule-dec-26.pdf",
    "confidence": "confirmed",
-   "note": "官网原文 Monday 25 January",
-   "fetched_at": "2026-12-10"
+   "note": "官方日程 PDF（Dec 26）：9:00 开门；9:00–10:00 MCA 感官友好时段；10:30–11:00 Court 6 残障球员表演；11:30 起 Court 6 轮椅资格赛；4:00–7:00pm Grand Slam Oval DJ",
+   "fetched_at": "2026-12-10",
+   "evidence": [
+    "All Abilities Day",
+    "Monday 25 January"
+   ],
+   "checked_at": "2026-12-17"
   },
   {
    "id": "ev-0129",
@@ -247,7 +279,12 @@
    "source_url": "https://ausopen.com/whats-on",
    "confidence": "confirmed",
    "note": "官网原文 Friday 29 January",
-   "fetched_at": "2026-12-10"
+   "fetched_at": "2026-12-10",
+   "evidence": [
+    "Pride Day",
+    "Friday 29 January"
+   ],
+   "checked_at": "2026-12-17"
   },
   {
    "id": "live-0117",
@@ -258,7 +295,122 @@
    "source_url": "https://ausopen.com/whats-on",
    "confidence": "confirmed",
    "note": "官网票链接日期 17–24 日；具体节目未公布",
-   "fetched_at": "2026-12-10"
+   "fetched_at": "2026-12-10",
+   "evidence": [
+    "AO LIVE brings peak summer energy"
+   ],
+   "checked_at": "2026-12-17"
+  },
+  {
+   "id": "ow-0116o",
+   "date": "2027-01-16",
+   "title": "开幕式 Opening Ceremony（巴蒂、拉夫特、休伊特、斯托瑟，Delta Goodrem 现场演出）",
+   "location": "Rod Laver Arena",
+   "time": null,
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
+   "evidence": [
+    "Opening Ceremony",
+    "Saturday 16 Jan",
+    "Delta Goodrem"
+   ],
+   "note": "官网原文 Saturday 16 Jan「on the eve of the main draw」，写作 night of sports and entertainment；开始时间与场馆官网未写（页面出现 Rod Laver Arena，待票务页核）",
+   "fetched_at": "2026-12-17",
+   "checked_at": "2026-12-17"
+  },
+  {
+   "id": "ow-juniors",
+   "date": "2027-01-23",
+   "end_date": "2027-01-31",
+   "title": "AO Juniors Championships 青少年赛",
+   "location": "Melbourne Park",
+   "time": null,
+   "source_url": "https://ausopen.com/whats-on",
+   "confidence": "confirmed",
+   "evidence": [
+    "AO Juniors"
+   ],
+   "note": "官网卡片无日期文字，日期取自其票务链接 dateInc=jan23…jan31（与 2026 D7–15 平移一致）",
+   "fetched_at": "2026-12-17",
+   "checked_at": "2026-12-17"
+  },
+  {
+   "id": "live-0131",
+   "date": "2027-01-31",
+   "title": "AO LIVE 演出（John Cain Arena）",
+   "location": "John Cain Arena",
+   "start_time": "14:00",
+   "end_time": "19:00",
+   "source_url": "https://ausopen.com/aolive",
+   "confidence": "confirmed",
+   "lineup_en": "After 16 years, Benny Benassi returns to Australia alongside Fedde Le Grand and a stacked lineup of dance favourites for an unforgettable AO LIVE finale.",
+   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
+   "fetched_at": "2026-12-17"
+  },
+  {
+   "id": "live-0129",
+   "date": "2027-01-29",
+   "title": "AO LIVE 演出（TOPCOURT）",
+   "location": "TOPCOURT",
+   "start_time": "17:30",
+   "end_time": "23:00",
+   "source_url": "https://ausopen.com/aolive",
+   "confidence": "confirmed",
+   "lineup_en": "Celebrate AO Pride Day with global icon RuPaul's special DJ set, joined by Mothafunk, Activator and Lexï for a vibrant night of music and self-expression.",
+   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
+   "fetched_at": "2026-12-17"
+  },
+  {
+   "id": "live-0128",
+   "date": "2027-01-28",
+   "title": "AO LIVE 演出（TOPCOURT）",
+   "location": "TOPCOURT",
+   "start_time": "17:30",
+   "end_time": "23:00",
+   "source_url": "https://ausopen.com/aolive",
+   "confidence": "confirmed",
+   "lineup_en": "Global icon RuPaul brings a special DJ set to TOPCOURT, joined by DJ JNETT, DAWS and Danny Issues for an unforgettable night of feel-good dancefloor energy.",
+   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
+   "fetched_at": "2026-12-17"
+  },
+  {
+   "id": "live-0125",
+   "date": "2027-01-25",
+   "title": "AO LIVE 演出（TOPCOURT）",
+   "location": "TOPCOURT",
+   "start_time": "17:30",
+   "end_time": "23:00",
+   "source_url": "https://ausopen.com/aolive",
+   "confidence": "confirmed",
+   "lineup_en": "Hayden James returns to TOPCOURT with his signature blend of house, dance and electronic pop, joined by Loods, Scarlett O'Malley and With Ess.",
+   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
+   "fetched_at": "2026-12-17"
+  },
+  {
+   "id": "live-0115",
+   "date": "2027-01-15",
+   "title": "AO LIVE 演出（TOPCOURT）",
+   "location": "TOPCOURT",
+   "start_time": "17:30",
+   "end_time": "23:00",
+   "source_url": "https://ausopen.com/aolive",
+   "confidence": "confirmed",
+   "lineup_en": "Liverpool collective Girls Don't Sync bring their high-energy mix of house, UK garage and bass-heavy beats to TOPCOURT, joined by Lady Shaka, Soul Wun and 2LUBLY.",
+   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
+   "fetched_at": "2026-12-17"
+  },
+  {
+   "id": "live-0114",
+   "date": "2027-01-14",
+   "title": "AO LIVE 演出（TOPCOURT）",
+   "location": "TOPCOURT",
+   "start_time": "17:30",
+   "end_time": "22:00",
+   "source_url": "https://ausopen.com/aolive",
+   "confidence": "confirmed",
+   "lineup_en": "8x ARIA nominee Genesis Owusu brings his genre-defying blend of funk, soul, punk and alternative pop to TOPCOURT, alongside Skeleten, DEVAURA and Erika Ever.",
+   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
+   "fetched_at": "2026-12-17"
   }
  ],
  "item_fields": [
@@ -271,9 +423,12 @@
   "court_id",
   "source_url",
   "confidence(confirmed/inferred)",
-  "fetched_at"
+  "fetched_at",
+  "end_date",
+  "evidence",
+  "checked_at"
  ],
- "version": "0.3.0",
+ "version": "0.4.1",
  "changelog": [
   {
    "version": "0.1.0",
@@ -289,6 +444,16 @@
    "version": "0.3.0",
    "date": "2026-12-10",
    "change": "逐条核 ausopen.com/whats-on：对阵/活动升级 confirmed 并纠正标题，新增 6 条官方活动日；官网无原文的保持 reported"
+  },
+  {
+   "version": "0.4.0",
+   "date": "2026-12-17",
+   "change": "12-17 复查 whats-on：新增开幕式 1/16、AO Juniors、AO LIVE 14–15 日；慈善赛具体对阵官网页面已无原文→降 reported；EGC/All Abilities 采官方日程 PDF；每条 confirmed 加 evidence 词供每日自动核对"
+  },
+  {
+   "version": "0.4.1",
+   "date": "2026-12-17",
+   "change": "每日同步：live-0131：reported → confirmed（官网页面重新出现「Benny Benassi、John Cain Arena」）；AO LIVE 官方页 6 场"
   }
  ]
 }
