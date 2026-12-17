@@ -9,19 +9,27 @@ function aoFeedBody(){
   if(AOV.state==='fail')return '<div class="ao-vfeed">'+aoFailBar('帖子没加载出来').replace('data-ao="retry"','data-ao="vreload"')+'</div>';
   const where=aoViewAt().t==='s'?'session':'player',part=(t,l)=>l.length?`<h5 class="ao-vh">${t}</h5>${aoPostList(l,where)}`:'';
   return `<div class="ao-vfeed">${AOV.posts.length?part('约一起看',AOV.posts.filter(p=>p.meet))+part('大家在聊',AOV.posts.filter(p=>!p.meet)):'<p class="ao-nopost">还没有帖子</p>'}</div>`}
-function aoSessPage(doc,k){const s=(doc.sessions||[]).find(x=>x&&x.key===k);if(!s)return '';const p=aoSessionParts(k),tm=p.night?s.nightTime:s.dayTime,n=AOV.going[k]||0,on=AOM.attend.includes(k),past=aoPast(k);
-  return aoBar(aoSesShort(k),`1 月 ${+p.day.slice(8)} 日 周${AO_WK[new Date(p.day+'T00:00:00Z').getUTCDay()]}${tm?' · '+tm+' 开场':''}`,on&&!past?`<button class="ao-inv" data-ao="invite" data-s="${esc(k)}">邀朋友</button>`:'')
-    +`<button class="ao-who" data-ao="going" data-s="${esc(k)}"${on&&!past?'':' disabled'}>${n?n+' 位球友要去':'还没有人'}${on&&!past?'<i aria-hidden="true">›</i>':''}</button>${aoFeedBody()}
+/* 没有名单接口：只认得出发过帖的 */
+function aoGoers(k){const me=AOM.attend.includes(k)?aoUid():null,n=Math.max(+AOV.going[k]||0,me?1:0);
+  const ids=[...new Set([me,...AOV.posts.filter(p=>p.session_key===k).flatMap(p=>[p.user_id,...((p.meet&&p.meet.people)||[]).map(x=>x.id)])].filter(Boolean))].slice(0,n);
+  return{n,ids,me}}
+const aoFace=(id,me)=>av(id===me?ME:aoUserOf(AOF.profiles,id));
+function aoSessPage(doc,k){const s=(doc.sessions||[]).find(x=>x&&x.key===k);if(!s)return '';const p=aoSessionParts(k),tm=p.night?s.nightTime:s.dayTime,on=AOM.attend.includes(k),past=aoPast(k);
+  return aoBar(aoSesShort(k),aoDayText(p.day)+(tm?' · '+tm+' 开场':''),on&&!past?`<button class="ao-inv" data-ao="invite" data-s="${esc(k)}">邀朋友</button>`:'')
+    +aoWhoRow(k)+`${aoFeedBody()}
   ${on&&!past?aoComposeDock({session:k}):`<div class="ao-dock"><button class="ao-cta" data-ao="attend" data-s="${esc(k)}" aria-pressed="false"${past?' disabled':''}>${past?'已结束':'我要去这场'}</button></div>`}`}
+function aoWhoRow(k){const g=aoGoers(k);
+  return `<button class="ao-who" data-ao="going" data-s="${esc(k)}"${g.n?'':' disabled'}>${g.ids.length?`<span class="ao-faces">${g.ids.slice(0,3).map(id=>aoFace(id,g.me)).join('')}</span>`:''}<span>${g.n?g.n+' 位球友要去':'还没有人'}</span>${g.n?'<i aria-hidden="true">›</i>':''}</button>`}
 /* 下一场：他最近一个还没过去的出场日（签表前是「可能」） */
 function aoNextDay(doc,k){const today=aoClock(Date.now()).day,sure={};
   (doc.slots||[]).filter(s=>s.player===k).forEach(s=>(s.dates||[]).forEach(d=>{sure[d]=sure[d]||s.sure==='confirmed'}));
   (doc.matches||[]).filter(m=>m.a===k||m.b===k).forEach(m=>{sure[aoSessionParts(m.session).day]=true});
   const d=Object.keys(sure).sort().find(x=>x>=today);return d?{d,sure:sure[d]}:null}
+function aoNextText(doc,k,d){const r=aoRanges(doc,k).find(x=>x.from<=d&&d<=x.to);return r&&r.from!==r.to?+d.slice(8)+'–'+ +r.to.slice(8)+' 日':aoDayText(d)}
 function aoCirclePage(doc,k){const c=aoPlayer(doc,k);if(!c)return '';const n=AOV.fans[k],nx=aoNextDay(doc,k);
   return aoBar(c.name,n?n+' 位球友关注':'',aoFollowBtn(k))
     +`<div class="ao-stars ao-vstars">${(doc.players||[]).filter(x=>x&&x.key).map(x=>`<button data-ao="swap" data-k="${esc(x.key)}" class="${x.key===k?'on':''}"><i style="--tone:${nbqColor(x.color)}">${aoInit(x)}</i><span>${esc(x.name)}</span></button>`).join('')}</div>`
-    +(nx?`<button class="ao-next" data-ao="vday" data-d="${nx.d}"><b>下一场</b><span>${aoDayText(nx.d)} · ${nx.sure?'确定出场':'可能出场'}</span><i aria-hidden="true">›</i></button>`:'')+aoFeedBody()+aoComposeDock({player:k})}
+    +(nx?`<button class="ao-next" data-ao="vday" data-d="${nx.d}"><b>下一场</b><span>${aoNextText(doc,k,nx.d)} · ${nx.sure?'确定出场':'可能出场'}</span><i aria-hidden="true">›</i></button>`:'')+aoFeedBody()+aoComposeDock({player:k})}
 function aoViewDraw(){const v=document.getElementById('aoView'),at=aoViewAt();if(!v||!at||!AO.doc)return;
   const x=v.querySelector('.ao-vstars'),left=x?x.scrollLeft:0;v.innerHTML=at.t==='s'?aoSessPage(AO.doc,at.k):at.t==='c'?aoCirclePage(AO.doc,at.k):aoPostPage(AO.doc);
   const y=v.querySelector('.ao-vstars');if(y)y.scrollLeft=left}

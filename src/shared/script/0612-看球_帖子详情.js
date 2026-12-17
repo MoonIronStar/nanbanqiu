@@ -4,7 +4,7 @@
 async function aoPostLoad(id,seq){const r=await aoRead('/api/watch/posts/'+encodeURIComponent(id),{});if(seq!==AOV.seq)return;
   if(r.ok&&r.data&&r.data.post){AOV.state='ok';AOV.post=r.data.post;AOV.posts=r.data.replies||[];Object.assign(AOF.profiles,r.data.profiles||{})}else AOV.state=r.status===404?'gone':'fail';
   aoViewDraw()}
-const aoInfo=u=>u.level?'NTRP '+u.level:'';
+const aoInfo=u=>u.level?'NTRP '+(isNaN(+u.level)?u.level:(+u.level).toFixed(1)):'';
 function aoPostFacts(p){const m=p.meet,d=p.session_key&&aoSessionParts(p.session_key).day;if(!m)return '';
   return `<dl class="ao-facts"><div><dt>时间</dt><dd>${d?aoDayText(d)+' ':''}${esc(m.at)}</dd></div><div><dt>碰头</dt><dd>${esc(m.place)}</dd></div><div><dt>人数</dt><dd>${+m.members||0} 人已加入 · ${m.cancelled?'已取消':aoSeats(m)}</dd></div></dl>`
     +((m.people||[]).length?`<h5 class="ao-vh2">一起去的人</h5><ul class="ao-people">${m.people.map(x=>{const u=aoUserOf(AOF.profiles,x.id);return `<li>${av(u)}<div><b>${esc(u.name)}${x.is_host?'<i>发起人</i>':''}</b><span>${aoInfo(u)}</span></div></li>`}).join('')}</ul>`:'')}

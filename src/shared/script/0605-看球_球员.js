@@ -3,7 +3,7 @@
  * 返回键 = 地址退回 #/ao → 关弹层；弹层自己关（点背景 / ×）也先退这一层地址，免得返回键还要多按一次。
  * 「直接约」不做。 */
 const AO_WK='日一二三四五六';
-const aoDayText=d=>{const x=new Date(d+'T00:00:00Z');return(x.getUTCMonth()+1)+'月'+x.getUTCDate()+'日 周'+AO_WK[x.getUTCDay()]};
+const aoDayText=d=>{const x=new Date(d+'T00:00:00Z');return(x.getUTCMonth()+1)+' 月 '+x.getUTCDate()+' 日 周'+AO_WK[x.getUTCDay()]};
 const aoPlayer=(doc,k)=>(doc.players||[]).find(p=>p.key===k);
 /* 圆圈里只写一个字（原型 v36）；关注了的排最前、实色描边、名字加粗，标题变「我关注的」 */
 const aoInit=p=>esc([...String(p.short||p.name||'')][0]||'');
@@ -21,9 +21,9 @@ function aoRanges(doc,k){const days={};(doc.slots||[]).filter(s=>s.player===k).f
 function aoWhenList(doc,k,btn){const ev=doc.event||{},name=x=>{const q=aoPlayer(doc,x);return q?q.name:x||'待定'};
   const row=(day,time,small,title,sub,ses)=>[day,`<li><time><b>${time}</b><small>${small}</small></time><div><b>${title}</b><span>${sub}</span></div>${btn?btn(day,ses):''}</li>`];
   const slots=aoRanges(doc,k).map(r=>{const st=((doc.sessions||[]).find(s=>s&&aoSessionParts(s.key).day===r.from&&s.stage)||{}).stage||'单打比赛',many=r.from!==r.to;
-    return row(r.from,+r.from.slice(8)+(many?'–'+ +r.to.slice(8):''),r.from<ev.mainStart?'资格赛':'正赛',esc(st)+(many?'，其中一天':''),`${many?aoDayText(r.from).split(' ')[0]+'起':aoDayText(r.from)} · ${r.sure?'确定':'可能'}出场`,aoSessionKey(r.from,false))});
+    return row(r.from,+r.from.slice(8)+(many?'–'+ +r.to.slice(8):''),r.from<ev.mainStart?'资格赛':'正赛',esc(st)+(many?'，其中一天':''),`${many?aoDayText(r.from).split(' 周')[0]+'起':aoDayText(r.from)} · ${r.sure?'确定':'可能'}出场`,aoSessionKey(r.from,false))});
   const ms=(doc.matches||[]).filter(m=>m.a===k||m.b===k).sort((a,b)=>String(a.session).localeCompare(b.session)||(a.order||0)-(b.order||0)).map(m=>{const s=aoSessionParts(m.session);
-    return row(s.day,+s.day.slice(8),s.night?'夜场':'日场','对 '+esc(name(m.a===k?m.b:m.a)),`${aoDayText(s.day)} ${s.night?'夜场':'日场'}${m.court?' · '+esc(m.court):''}${m.order?' 第 '+esc(m.order)+' 场':''}${m.round?' · '+esc(m.round):''}${m.status==='moved'?`<em class="ao-moved">时间改了${m.was?'（原 '+esc(m.was)+'）':''}</em>`:m.status==='over'?'<em>已结束</em>':''}`,m.session)});
+    return row(s.day,+s.day.slice(8),s.night?'夜场':'日场','对 '+esc(name(m.a===k?m.b:m.a)),`${aoDayText(s.day)} ${s.night?'夜场':'日场'}${m.court?' · '+esc(m.court):''}${m.order?' 第 '+esc(m.order)+' 场':''}${m.round?' · '+esc(m.round):''}${m.status==='moved'?`<em class="ao-moved">时间有变${m.was?'（原 '+esc(m.was)+'）':''}</em>`:m.status==='over'?'<em>已结束</em>':''}`,m.session)});
   const all=[...ms,...slots].sort((a,b)=>a[0].localeCompare(b[0]));return all.length?`<ul class="ao-when">${all.map(x=>x[1]).join('')}</ul>`:''}
 /* 球友圈入口做成卡片（v36 意见 4）：人数、帖子数、最新一条；帖子没读回来时只有名字 */
 function aoCircleCard(p){const ps=typeof AOF!=='undefined'?AOF.posts.filter(x=>x.player_key===p.key):[],n=typeof AOF!=='undefined'?+AOF.fans[p.key]||0:0,ids=[...new Set(ps.map(x=>x.user_id))],top=ps[0];

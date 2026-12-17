@@ -34,6 +34,8 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     const sent = await p.evaluate(() => window.__sent[0]);
     T(f + ' 发的是第几项（从 0 起）', sent[0] === '/api/watch/vote' && sent[1].poll === 'champ' && sent[1].choice === 1, sent);
     T(f + ' 选中态', (await p.getAttribute('.ao-vs [data-i="1"]', 'aria-pressed')) === 'true');
+    const foot = () => p.innerText('#aoCards [data-i]:has(.ao-vs) .ao-cf');
+    T(f + ' 投票卡底行：票数 + 看讨论', /4 人投了[\s\S]*看讨论/.test(await foot()), await foot());
     await p.evaluate(() => { window.__res = { ok: false, code: 'watch_vote_limit' } });
     await p.click('.ao-vs [data-i="0"]'); await p.settle(400);
     T(f + ' 改票失败回滚', (await p.getAttribute('.ao-vs [data-i="1"]', 'aria-pressed')) === 'true' && /75%/.test(await card()), await card());

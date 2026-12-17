@@ -12,7 +12,7 @@ function aoPollCard(c,id){const p=aoPollOf(id);if(!p)return null;const x=aoPollV
     body:`<div class="ao-vs" data-poll="${esc(id)}">${(p.options||[]).map((o,i)=>`<button data-ao="vote" data-p="${esc(id)}" data-i="${i}" aria-pressed="${x.v===i}" style="--p:${x.show?x.pct(i):0}%"${x.shut?' disabled':''}><span>${esc(o)}</span><b>${x.show?x.pct(i)+'%':''}</b></button>`).join('')}</div>`}}
 function aoPollMarks(){document.querySelectorAll('#aoPage .ao-vs[data-poll]').forEach(el=>{const p=aoPollOf(el.dataset.poll);if(!p)return;const x=aoPollView(p),h=el.closest('.ao-card').querySelector('.ao-big');
   h.querySelector('b').textContent=x.big;h.querySelector('span').textContent=x.unit;
-  el.querySelectorAll('button').forEach(b=>{const i=+b.dataset.i;b.setAttribute('aria-pressed',x.v===i);b.disabled=x.shut;b.style.setProperty('--p',(x.show?x.pct(i):0)+'%');b.querySelector('b').textContent=x.show?x.pct(i)+'%':''})})}
+  el.querySelectorAll('button').forEach(b=>{const i=+b.dataset.i;b.setAttribute('aria-pressed',x.v===i);b.disabled=x.shut;b.style.setProperty('--p',(x.show?x.pct(i):0)+'%');b.querySelector('b').textContent=x.show?x.pct(i)+'%':''})});aoSocialDraw()}
 function aoTally(id,from,to){const t=AOM.tally[id]=Object.assign({},AOM.tally[id]);if(from!==undefined&&t[from]>0)t[from]--;if(to!==undefined)t[to]=(t[to]||0)+1}
 async function aoVote(id,i){if(!aoUid()){openAuth(()=>aoVote(id,i),'登录后可以投票');return}
   await aoMine();const p=aoPollOf(id);if(!p||aoPollShut(p)||AOM.busy.has('vote'+id)||AOM.votes[id]===i)return;
