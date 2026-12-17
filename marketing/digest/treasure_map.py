@@ -71,6 +71,12 @@ def basemap(bb):
     g += f'<path d="{sea}" fill="none" stroke="{PAL["coast"]}" stroke-width="{2.2 if dark else 2.6}" stroke-linejoin="round"/>'
     return g, sea
 
+def mark_top(pins):
+    """缺位最多的钉画大；并列第一就都不放大（别看起来像在主推某一个）。"""
+    best = max(p['s'] for p in pins)
+    lead = [p for p in pins if p['s'] == best]
+    if len(lead) == 1: lead[0]['top'] = True
+
 def svg(skin='paper'):
     global PAL, OSM, RIVERS
     PAL = dict(SKINS[skin]); dark = PAL['dark']
@@ -83,7 +89,7 @@ def svg(skin='paper'):
     land, sea = basemap(bb)
     b = f'<defs><clipPath id="seaclip"><path d="{sea}"/></clipPath></defs>' + land
     pins = cluster(near, mind=34)
-    top = max(pins, key=lambda p: p['s']); top['top'] = True
+    mark_top(pins)
     blocked = [(0, 0, W, 450), (0, BAR_Y - 40, W, H)]
     rad = lambda p: 25 if p.get('top') else 12 + min(p['s'], 5) * 2.2
     info = lambda p: f'{p["g"]} 局' + (f' · 缺 {p["s"]} 位' if p['s'] else '')
