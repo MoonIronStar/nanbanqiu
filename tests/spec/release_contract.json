@@ -64,6 +64,10 @@
   "sms_paused",
   "photos_paused"
  ],
+ "server_switches": [
+  "off_ao_social",
+  "off_ao_meet"
+ ],
  "process_switches": [
   "off_release_hold"
  ],
