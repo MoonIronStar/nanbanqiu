@@ -1,6 +1,6 @@
 /* ===== 一月看球：打招呼加入、搭子组页、我的搭子组（#1006 §9 #27，原型 v36 joinSheet / buddyPage / infoSheet / myGroups）=====
  * 约看详情底部「加入」→ 打招呼弹层 → POST /api/watch/posts/:id/join {hello?}；在组里（含发起人）看到的详情就是搭子组页。
- * 退出 leave；发起人「取消约看 / 移出」是原型没画、方案要求的（放在「详情」弹层）。「我到了」按方案 D6 不做；组聊天在 #28。 */
+ * 退出 leave；发起人「取消约看 / 移出」是原型没画、方案要求的（放在「详情」弹层）。「我到了」按方案 D6 不做；组聊天在 0617。 */
 const AO_HELLO=['大家好，第一次现场看','我会准时到','我晚一点到，进场后找你们'];
 const AO_J={post:null,hello:'',busy:false,fresh:null,mine:[]};
 const aoInGroup=p=>!!(p.meet&&(p.meet.joined||p.mine));
@@ -24,12 +24,12 @@ async function aoMeetAct(p,act,body,done){if(AO_J.busy)return;AO_J.busy=true;con
   done(r.data||{});aoFeedLoad();if(seq===AOV.seq)aoPostLoad(p.id,seq)}
 function aoJoinDo(){const p=AO_J.post;if(!p)return;const t=AO_J.hello.trim();
   aoMeetAct(p,'join',t?{hello:t}:{},d=>{aoJoinClose();AO_J.fresh={id:p.id,n:+d.members||0}})}
-/* 组页上半（聊天区 #aoChat 留给 #28） */
+/* 组页上半（聊天区见 0617） */
 function aoBuddyPage(p){const m=p.meet,left=aoLeft(m),n=+m.members||0,fresh=AO_J.fresh&&AO_J.fresh.id===p.id&&AO_J.fresh.n;
   const head=m.cancelled?'这个约看取消了':fresh?`欢迎加入，你是第 ${fresh} 位`:left===0?'人齐了':p.mine&&n===1?'已发起，等人加入':n+' 个人一起看';
   return aoBar('搭子组',p.session_key?aoSesShort(p.session_key):'','<button class="ao-inv ao-ghi" data-ao="ginfo">详情</button>')
     +`<section class="ao-crewbox"><div class="ao-crew">${(m.people||[]).map(x=>{const u=aoUserOf(AOF.profiles,x.id);return `<span>${av(u)}<small>${esc(u.name)}</small></span>`}).join('')}${!m.cancelled&&left?'<span class="vac"><i></i><small>空位</small></span>'.repeat(Math.min(left,3)):''}</div><b>${head}</b><span>${esc(p.body)}</span></section>
-  <div class="ao-plan"><b>${esc(aoWhen(p))}</b><span>${esc(m.place)}</span></div><div class="ao-chat" id="aoChat"></div>`}
+  <div class="ao-plan"><b>${esc(aoWhen(p))}</b><span>${esc(m.place)}</span></div>${typeof aoChatHTML==='function'?aoChatHTML(p):''}`}
 function aoInfoHTML(p,sure){const m=p.meet;
   if(sure)return `<div class="ao-ps"><h3>${sure.act==='cancel'?'取消这个约看？':'把 '+esc(sure.name)+' 移出？'}</h3><button class="ao-opt" data-aoj="${sure.act}"${sure.user?` data-u="${esc(sure.user)}"`:''}>确定</button><button class="ao-quiet" data-aoj="x">不了</button></div>`;
   return `<div class="ao-ps"><h3>${esc(p.body)}</h3><p class="ao-lat">${esc(aoWhen(p)+' · '+m.place)}</p><ul class="ao-people">${(m.people||[]).map(x=>{const u=aoUserOf(AOF.profiles,x.id);
