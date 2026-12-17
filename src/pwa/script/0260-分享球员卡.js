@@ -138,7 +138,7 @@ const thumbHTML=c=>`<div class="thumb"><svg viewBox="0 0 100 100"><use href="#lo
 const wxPreviewHTML=c=>{const h=c.host;return `<div class="wxchat"><div class="wxmsg">${av(h)}<div class="wxcard"><b>${esc(ogTitle(c))}</b><div class="r"><p>${esc(ogDesc(c))}</p><div class="th">${thumbHTML(c)}</div></div><div class="src">南伴球</div></div></div></div>`};
 const ogAHTML=c=>`<div class="ogW">${ticketHTML(c)}</div>`;
 const ogLHTML=c=>`<div class="ogL"><div class="l"><svg viewBox="0 0 100 100"><use href="#ball"/></svg><b>南伴球<small>${esc(CITY.zh)}网球约球</small></b></div><div class="r"><div class="t">${xhsDate(c.start)} · ${hm(c.start)}</div><div class="p">${esc(c.v.short)}</div><div class="v">${esc(c.v.name)} · ${TYPE[c.game_type]} · UTR ${lvl(c)}</div><div class="n"><i></i>${gClosed(c)||(c.spots>0?`缺 ${c.spots} 位球友`:'已满员')}</div></div></div>`;
-// 分享球局：「发到微信群」= 系统分享面板 → 选「微信」→「发送给朋友」，对方收到的是链接卡片（标题 / 描述 / 缩略图来自服务端 og 标签，预览图就是它的样子）；
+// 分享球局：打开渠道面板；选微信再发给朋友，对方收到的是链接卡片（标题 / 描述 / 缩略图来自服务端 og 标签，预览图就是它的样子）；
 // 微信里打开时没有系统面板，改成提示点右上角 ···；没有系统分享（电脑等）才退回复制文案
 function setOg(c){const m=(p,v)=>{let e=document.querySelector(`meta[property="${p}"]`);if(!e){e=document.createElement('meta');e.setAttribute('property',p);document.head.appendChild(e)}e.setAttribute('content',v)};
   m('og:title',ogTitle(c));m('og:description',ogDesc(c));m('og:url',nbqLinkFor('https://nanbanqiu.app/g/'+c.share_code,location.hostname))}
@@ -164,7 +164,7 @@ function openShare(id){const c=api.get(id);
 const POSTER_W=300;
 function posterRatio(c){const t=document.createElement('div');t.style.cssText='position:fixed;left:-9999px;top:0';t.innerHTML=ogAHTML(c);document.body.appendChild(t);const r=t.firstElementChild.getBoundingClientRect();t.remove();return r.width&&r.height?r.width/r.height:1}
 function posterBlob(c){const t=document.createElement('div');t.style.cssText='position:fixed;left:-9999px;top:0';t.innerHTML=ogAHTML(c);document.body.appendChild(t);
-  return nbqShot(t.firstElementChild,2).finally(()=>t.remove())}
+  return nbqShotAtLeast1080(t.firstElementChild).finally(()=>t.remove())}
 function openPoster(id){const c=api.get(id);return NbqShare.open({key:'game',meta:{game_id:id},title:'发到小红书',ratio:posterRatio(c),
   back:`<button type="button" class="btn-link" data-a="share" data-g="${id}" style="height:auto;margin-bottom:8px">‹ 返回</button>`,
   channels:[{k:'xhs',label:'小红书',cta:'分享到小红书',app:'小红书'}],
