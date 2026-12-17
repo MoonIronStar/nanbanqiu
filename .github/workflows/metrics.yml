@@ -13,6 +13,8 @@ on:
     - cron: '5 22 * * *'       # 每日海报：UTC 22:05 = 墨尔本 9:05（夏令时）/ 8:05（冬令时，空跑）
     - cron: '5 23 * * *'       # 每日海报：UTC 23:05 = 墨尔本 9:05（冬令时）/ 10:05（夏令时，空跑）
     - cron: '35 11 * * *'      # 12-15：正式库改每晚 22:30 拍快照，UTC 11:35 = 墨尔本 22:35（夏令时）
+    - cron: '0 13 * * *'       # 12-17 一月看球数据每日同步：UTC 13:00 = 墨尔本 00:00（夏令时）
+    - cron: '0 7 * * *'        # 赛期（01-11 起）再加一次：UTC 07:00 = 墨尔本 18:00，官方傍晚公布次日出场顺序
     - cron: '35 12 * * *'      # UTC 12:35 = 墨尔本 22:35（冬令时）/ 23:35（夏令时，晚一小时补跑）
   workflow_dispatch:
     inputs:
@@ -22,6 +24,7 @@ on:
       date: { description: '每日海报：日期 YYYY-MM-DD（留空 = 最早没发的）', type: string, default: '' }
       kind: { description: '每日海报：只出哪种（day 每日 / week 每周；留空 = 都出）', type: string, default: '' }
       prefix: { description: '每日海报：R2 键前缀（测试库填 staging/，正式留空）', type: string, default: '' }
+      ao: { description: '改为只跑「一月看球数据同步」（docs/design/ao2027/赛期同步.md）', type: boolean, default: false }
       archive: { description: '【所有者授权】手动清分支：逗号分隔的分支名，只处理 branch_prune 归为「需决定」的（先打 archive 标签再删）；平时留空', type: string, default: '' }
 
 permissions:
@@ -32,7 +35,7 @@ permissions:
 
 jobs:
   report:
-    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest)
+    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest && !inputs.ao)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -61,7 +64,7 @@ jobs:
   # 11-13：每周自动清远端分支（所有者在对话里授权，此类不再问）。只删 branch_prune 归为「可删」的：内容已在 main / PR 已关闭 / 没进 main 但 7 天没动；
   #   没进 main 的先打 archive/<分支> 标签再删，恢复：git push origin archive/<分支>:refs/heads/<分支>。保护分支、开着 PR 的分支、3 天内的新分支一律不动。
   prune:
-    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest)
+    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest && !inputs.ao)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: { contents: write }
@@ -73,7 +76,7 @@ jobs:
 
   # 每日球局海报出图（ADR 0018 PR 5）
   digest:
-    if: ${{ !github.event.repository.fork && ((github.event_name == 'schedule' && github.event.schedule != '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && inputs.digest)) }}
+    if: ${{ !github.event.repository.fork && ((github.event_name == 'schedule' && github.event.schedule != '23 21 * * 0' && github.event.schedule != '0 13 * * *' && github.event.schedule != '0 7 * * *') || (github.event_name == 'workflow_dispatch' && inputs.digest)) }}
     concurrency: { group: 'daily-digest-${{ matrix.prefix }}', cancel-in-progress: false }
     # 定时：正式（空前缀）和测试库（staging/）各跑一遍，测试库的快照也自动出图（#567 验收「测试库连续 7 天」）；手动：只跑填的那个前缀
     strategy:
@@ -116,3 +119,47 @@ jobs:
         if: steps.todo.outputs.go
         env: { CITY: "${{ inputs.city || 'melb' }}", DATE: "${{ inputs.date }}", KIND: "${{ inputs.kind }}", PREFIX: "${{ matrix.prefix }}" }
         run: python3 marketing/digest/ci_run.py --city="$CITY" --prefix="$PREFIX" ${DATE:+--date="$DATE"} ${KIND:+--kind="$KIND"}
+
+  # 12-17 一月看球（澳网 2027）数据每日同步（#1419；流程、核对规则、失败处理见 docs/design/ao2027/赛期同步.md）
+  #   每天墨尔本 00:00 一次，赛期（01-11 至 01-31）18:00 再加一次；02-01 起自动停。核对不过 / 出错 = 不写文件 + 开 Issue 告警（同一天不重复）。
+  #   核对过且有变化：跑两个单测 → 只提交 docs/design/ao2027/ → 推 main（被规则拒就开 PR）。只在 main 上跑；永不写 editorial.json。
+  ao-sync:
+    if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && (github.event.schedule == '0 13 * * *' || github.event.schedule == '0 7 * * *')) || (github.event_name == 'workflow_dispatch' && inputs.ao)) }}
+    concurrency: { group: ao-sync, cancel-in-progress: false }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: write, issues: write, pull-requests: write }
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 今天要不要跑
+        id: when
+        run: |
+          d=$(TZ=Australia/Melbourne date +%F); h=$(TZ=Australia/Melbourne date +%H)
+          { [ "${{ github.event_name }}" = workflow_dispatch ] || { [[ "$d" < 2027-02-01 ]] && { [ "$h" = 00 ] || [[ "$d" > 2027-01-10 ]]; }; }; } && echo "go=1" >> "$GITHUB_OUTPUT" || echo "::notice::不在同步窗口，跳过"
+          echo "day=$d" >> "$GITHUB_OUTPUT"
+      - name: 同步 + 核对
+        id: sync
+        if: steps.when.outputs.go
+        run: |
+          rc=0; AO_REPORT="$RUNNER_TEMP/ao_report.md" node docs/design/ao2027/daily_sync.mjs || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"; [ "$rc" = 0 ] || [ "$rc" = 2 ] || [ "$rc" = 1 ] || exit "$rc"
+      - name: 有变化就提交（先过单测）
+        if: steps.sync.outputs.rc == '0'
+        run: |
+          git diff --quiet -- docs/design/ao2027 && { echo "无变化"; exit 0; }
+          node tests/unit/ao_sync.mjs && node tests/unit/ao_daily.mjs
+          git config user.name "nbq-ao-sync"; git config user.email "actions@users.noreply.github.com"
+          git add docs/design/ao2027 && git commit -q -m "chore(看球): 澳网 2027 数据每日同步 ${{ steps.when.outputs.day }}" -m "$(cat "$RUNNER_TEMP/ao_report.md")"
+          git push origin HEAD:main || {
+            b="ao-sync/${{ steps.when.outputs.day }}-$GITHUB_RUN_ID"; git push origin "HEAD:refs/heads/$b"
+            gh api repos/$GITHUB_REPOSITORY/pulls -f title="chore(看球): 澳网 2027 数据每日同步 ${{ steps.when.outputs.day }}" -f head="$b" -f base=main -f body="$(cat "$RUNNER_TEMP/ao_report.md")"$'\n\n（推 main 被规则拒绝，改开 PR；核对已过）'; }
+      - name: 核对不过 / 出错 → 开 Issue 告警
+        if: ${{ !cancelled() && steps.when.outputs.go && (steps.sync.outputs.rc == '1' || steps.sync.outputs.rc == '2' || steps.sync.outcome == 'failure') }}
+        run: |
+          t="看球数据同步需要人工 ${{ steps.when.outputs.day }}"
+          n=$(gh api -X GET "search/issues" -f q="repo:$GITHUB_REPOSITORY is:issue is:open in:title \"$t\"" --jq .total_count)
+          [ "$n" = 0 ] || { echo "今天已开过"; exit 1; }
+          body="$(cat "$RUNNER_TEMP/ao_report.md" 2>/dev/null || echo 同步步骤异常退出，见运行日志)"$'\n\n运行：'"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"$'\n\n处理办法见 docs/design/ao2027/赛期同步.md「失败怎么办」。@SMG562'
+          gh api repos/$GITHUB_REPOSITORY/issues -f title="$t" -f body="$body" -f 'labels[]=owner-attention' >/dev/null || gh api repos/$GITHUB_REPOSITORY/issues -f title="$t" -f body="$body" >/dev/null
+          exit 1
