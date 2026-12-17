@@ -1,7 +1,7 @@
 /* ===== 一月看球：规则（纯函数，不碰页面；tests/unit/ao_rules.mjs 在空沙盒里测）=====
  * ADR 0028：内容是一份配置（形状见 server/watch/content.mjs）。赛事时间一律按墨尔本算，不读手机时区：
  *   日期是 'YYYY-MM-DD' 字符串，时刻是 'YYYY-MM-DDTHH:MM'（和后台大卡的开始 / 结束同一种写法），直接比大小。 */
-const AO_CITY=CITIES[0],AO_EVE_FROM='18:00',AO_FEW=3;   // 赛事固定在 CITIES 第一个城市，和用户打开哪个城市无关
+const AO_CITY=CITIES[0],AO_EVE_FROM='18:00',AO_FEW=3,AO_CARDS=6;   // 赛事固定在 CITIES 第一个城市，和用户打开哪个城市无关
 function aoClock(now){const p=new Intl.DateTimeFormat('en-US',{timeZone:AO_CITY.tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})
   .formatToParts(new Date(now)).reduce((o,x)=>(o[x.type]=x.value,o),{});const day=p.year+'-'+p.month+'-'+p.day,hm=p.hour+':'+p.minute;return{day,hm,at:day+'T'+hm}}
 const aoDaysTo=(day,today)=>Math.round((Date.parse(day+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/864e5);
@@ -30,10 +30,10 @@ function aoBig(card,today,counts){const b=card.big||{};
   if(b.kind==='countdown'){const n=aoDaysTo(b.value,today);return n>0?{text:String(n),unit:'天后'}:n===0?{text:'今天',unit:''}:null}
   if(b.kind==='sessionGoing'||b.kind==='playerFans'){const n=((counts||{})[b.kind]||{})[b.value];return{text:n>=AO_FEW?String(n):'',unit:card.unit||''}}
   return{text:String(b.value||''),unit:card.unit||''}}
-/* 现在该显示的大卡：按开始 / 结束过滤、按 order 排。一张都没有就退回「正赛开打」倒计时（正赛开打后不再有）。 */
+/* 要显示的大卡：按开始 / 结束过滤、按 order 排、限张数。一张都没有就退回「正赛开打」倒计时（开打后没有）。 */
 function aoCards(doc,now,counts){const c=aoClock(now),ev=doc.event||{};
   const list=(doc.cards||[]).filter(x=>(!x.from||c.at>=x.from)&&(!x.to||c.at<x.to)).sort((a,b)=>(a.order||0)-(b.order||0))
-    .map(x=>({...x,big:aoBig(x,c.day,counts)})).filter(x=>x.big);
+    .map(x=>({...x,big:aoBig(x,c.day,counts)})).filter(x=>x.big).slice(0,AO_CARDS);
   if(list.length||!(c.day<ev.mainStart))return list;
   const card={id:'sys-countdown',tone:1,eyebrow:AO_CITY.zh+' · 一月',title:'澳网正赛开打',body:{kind:'line',text:AO_CITY.zh+'公园'},big:{kind:'countdown',value:ev.mainStart},
     buttons:[{label:'看赛程',to:{kind:'day',value:ev.mainStart}}]};
