@@ -1,10 +1,10 @@
-/* ===== 一月看球：大卡轮播（#1006 §9 #6，开工卡「卡 #6」）=====
- * 指示用小圆点（原型 v36，12-17 拍板）。哪些卡、大字是什么由规则 aoCards 定（按开始 / 结束过滤、按 order 排，没有卡退回正赛倒计时）；这里只管画。
- * 第一批：人数传 null（大字为空就不画那一行）；body 只画 line（quote 要读帖子，还没画；poll 画法见 0615）；不自动轮播。
- * 按钮只画「去向已经做好」的：AO_TO 里有这个 kind 才画。日历（#8）、球员（#7）合并时各自往 AO_TO 里加；post 见 0615。 */
+/* ===== 一月看球：大卡轮播（#1006 §9 #6）=====
+ * 指示用小圆点。哪些卡、大字是什么由规则 aoCards 定（按开始 / 结束过滤、按 order 排，没有卡退回正赛倒计时）；这里只管画。
+ * 大字为空就不画那一行；poll 画法见 0615；不自动轮播。
+ * 按钮只画「去向已经做好」的：AO_TO 里有这个 kind 才画。post 见 0615。 */
 const AO_TO={invite:k=>aoInvite(k),url:v=>{try{window.open(v,'_blank','noopener')}catch(_){}}};
 function aoCardHTML(c,i){const big=c.big||{},body=c.body||{},btns=(c.buttons||[]).filter(b=>b&&b.to&&AO_TO[b.to.kind]).slice(0,2);
-  const mid=body.kind==='line'&&body.text?`<p class="ao-cbody">${esc(body.text)}</p>`:'';   // quote 存的是帖子编号，帖子正文第二批才读得到，先不画
+  const mid=body.kind==='line'&&body.text?`<p class="ao-cbody">${esc(body.text)}</p>`:'';   // quote 存的是帖子编号，先不画
   const poll=body.kind==='poll'&&typeof aoPollCard==='function'?aoPollCard(c,body.poll):null;
   const eye=c.eyebrow?`<div class="ao-eye">${esc(c.eyebrow)}</div>`:'',num=poll?poll.head:big.text?`<div class="ao-big"><b>${esc(big.text)}</b>${big.unit?`<span>${esc(big.unit)}</span>`:''}</div>`:'';
   /* 左右分栏（v36 意见 2）：左眉题 + 大字，右标题 + 说明；没有大字就不分栏 */

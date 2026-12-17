@@ -21,7 +21,7 @@
   "NBQ_GROWTH_ON": true,
   "NBQ_GRWRITE_ON": true,
   "NBQ_ME2_ON": true,
-  "NBQ_AO_ON": false,
+  "NBQ_AO_ON": true,
   "NBQ_LOGINSAFE_ON": true,
   "NBQ_KBARIA_ON": true
  },

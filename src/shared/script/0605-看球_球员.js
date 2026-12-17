@@ -1,11 +1,10 @@
-/* ===== 一月看球：球员圆圈 + 弹层（#1006 §9 #7，开工卡「卡 #7」）=====
+/* ===== 一月看球：球员圆圈 + 弹层（#1006 §9 #7）=====
  * 一行横滑圆圈（圆里一个字、底色 color、下面 name；不放照片和赛事标识）。点圆圈 → 地址 #/ao/p/<键>（压一层历史），弹层两端各自的 aoSheet。
- * 返回键 = 地址退回 #/ao → 关弹层；弹层自己关（点背景 / ×）也先退这一层地址，免得返回键还要多按一次。
- * 「直接约」不做。 */
+ * 返回键 = 地址退回 #/ao → 关弹层；弹层自己关（点背景 / ×）也先退这一层地址，免得返回键还要多按一次。 */
 const AO_WK='日一二三四五六';
 const aoDayText=d=>{const x=new Date(d+'T00:00:00Z');return(x.getUTCMonth()+1)+' 月 '+x.getUTCDate()+' 日 周'+AO_WK[x.getUTCDay()]};
 const aoPlayer=(doc,k)=>(doc.players||[]).find(p=>p.key===k);
-/* 圆圈里只写一个字（原型 v36）；关注了的排最前、实色描边、名字加粗，标题变「我关注的」 */
+/* 圆圈里只写一个字；关注了的排最前、实色描边、名字加粗，标题变「我关注的」 */
 const aoInit=p=>esc([...String(p.short||p.name||'')][0]||'');
 const aoFav=k=>typeof AOM!=='undefined'&&AOM.follows.includes(k);
 function aoStarsHTML(doc){const ps=(doc.players||[]).filter(p=>p&&p.key);if(!ps.length)return '';
@@ -25,7 +24,7 @@ function aoWhenList(doc,k,btn){const ev=doc.event||{},name=x=>{const q=aoPlayer(
   const ms=(doc.matches||[]).filter(m=>m.a===k||m.b===k).sort((a,b)=>String(a.session).localeCompare(b.session)||(a.order||0)-(b.order||0)).map(m=>{const s=aoSessionParts(m.session);
     return row(s.day,+s.day.slice(8),s.night?'夜场':'日场','对 '+esc(name(m.a===k?m.b:m.a)),`${aoDayText(s.day)} ${s.night?'夜场':'日场'}${m.court?' · '+esc(m.court):''}${m.order?' 第 '+esc(m.order)+' 场':''}${m.round?' · '+esc(m.round):''}${m.status==='moved'?`<em class="ao-moved">时间有变${m.was?'（原 '+esc(m.was)+'）':''}</em>`:m.status==='over'?'<em>已结束</em>':''}`,m.session)});
   const all=[...ms,...slots].sort((a,b)=>a[0].localeCompare(b[0]));return all.length?`<ul class="ao-when">${all.map(x=>x[1]).join('')}</ul>`:''}
-/* 球友圈入口做成卡片（v36 意见 4）：人数、帖子数、最新一条；帖子没读回来时只有名字 */
+/* 球友圈入口卡片：人数、帖子数、最新一条；帖子没读回来时只有名字 */
 function aoCircleCard(p){const ps=typeof AOF!=='undefined'?AOF.posts.filter(x=>x.player_key===p.key):[],n=typeof AOF!=='undefined'?+AOF.fans[p.key]||0:0,ids=[...new Set(ps.map(x=>x.user_id))],top=ps[0];
   const sub=[n>=AO_FEW?n+' 位球友':'',ps.length?ps.length+' 条帖子':''].filter(Boolean).join(' · ');
   return `<button class="ao-circle" data-ao="circle" data-k="${esc(p.key)}" style="--tone:${nbqColor(p.color)}"><span class="ao-cct"><span class="ao-faces">${ids.slice(0,3).map(id=>av(aoUserOf(AOF.profiles,id))).join('')}</span><span><b>${esc(p.name)}球友圈</b>${sub?`<small>${sub}</small>`:''}</span><i aria-hidden="true">›</i></span>${top?`<span class="ao-ccq"><em>${esc(aoUserOf(AOF.profiles,top.user_id).name)}</em>${esc(top.body)}</span>`:''}</button>`}

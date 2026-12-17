@@ -1,7 +1,6 @@
-/* ===== 一月看球：日期条 + 当天场次（#1006 §9 #8 前半，开工卡「卡 #8」）=====
+/* ===== 一月看球：日期条 + 当天场次（#1006 §9 #8）=====
  * 日期条：赛期每天一格（日期大字 + 周几），默认选今天（墨尔本；赛期外选第一天 / 最后一天）。当天面板：日场 / 夜场两块（没有 :n 场次就不画夜场），
- * 写阶段、开始时间；有比赛按球场、顺序列出（「不早于」、改了时间要标出）；附加活动列在「当天还有」。选日只改条和面板，不重画整页（不丢大卡 / 球员的横滑位置）。
- * 第一批没有橙点和绿勾（关注、我要去是第二批）。完整赛程页、现场指南、页脚在下一个 PR。 */
+ * 写阶段、开始时间；有比赛按球场、顺序列出（「不早于」、改了时间要标出）；附加活动列在「当天还有」。选日只改条和面板，不重画整页（不丢大卡 / 球员的横滑位置）。 */
 const aoAddDay=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
 function aoDays(ev){const a=[];if(!ev||!ev.start||!ev.end)return a;for(let d=ev.start;d<=ev.end&&a.length<60;d=aoAddDay(d,1))a.push(d);return a}
 let AO_DAY=null;
@@ -30,7 +29,7 @@ aoClicks.allm=b=>{b.closest('.ao-sess').classList.add('all');b.remove()};
 aoParts.push(doc=>{const days=aoDays(doc.event),d=aoDayPick(doc),dots=aoDots(doc,AOM.follows);if(!d)return '';AO_DAY=d;
   return `<section class="ao-sec" id="aoDay"><h2 class="ao-h">赛程日历</h2><div class="ao-strip" role="tablist">${days.map(x=>`<button role="tab" data-ao="day" data-d="${x}" aria-selected="${x===d}" class="${x===d?'on':''}"><span>周${AO_WK[new Date(x+'T00:00:00Z').getUTCDay()]}</span><b>${+x.slice(8)}</b><u>${dots[x]?`<i class="ao-dot${dots[x].sure?' sure':''}"></i>`:''}</u></button>`).join('')}</div>
   <div id="aoKey"></div><div class="ao-dayp" id="aoDayP">${aoDayHTML(doc,d)}</div><button class="ao-more" data-ao="sched">展开全部场次</button></section>`});
-/* 「看赛程」（v36 意见 5）：日历点亮他的日子、其他变淡，下面列他的比赛，可收起 */
+/* 「看赛程」：日历点亮他的日子、其他变淡，下面列他的比赛，可收起 */
 let AO_FOCUS=null;
 const aoMarked=doc=>[...new Set([...Object.keys(aoDots(doc,AOM.follows)),...AOM.attend.map(k=>aoSessionParts(k).day)])].sort();
 function aoKeyHTML(doc){const p=AO_FOCUS&&aoPlayer(doc,AO_FOCUS);

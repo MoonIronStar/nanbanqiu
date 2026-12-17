@@ -21,9 +21,12 @@ const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n
     const hash = p => p.evaluate(() => location.hash);
     const close = p => p.context().close();
 
+    // 12-17 所有者同意正式站默认开；本机 nbq_ff_ao=0 / 后台 off_ao 能关
     let p = await open({ flag: false });
+    T(f + ' 正式站默认开：有入口', (await nodes(p)) > 0, await nodes(p)); await close(p);
+    p = await open({ flag: false, ls: '0' });
     T(f + ' 开关关：没有任何看球节点', (await nodes(p)) === 0, await nodes(p)); await close(p);
-    p = await open({ flag: false, hash: '#/ao' });
+    p = await open({ flag: false, ls: '0', hash: '#/ao' });
     T(f + ' 开关关：打开 #/ao 链接还是原来的首页', (await nodes(p)) === 0); await close(p);
     // 测试库预览站（*.nanbanqiu-preview.pages.dev）默认开，本机 nbq_ff_ao=0 能关（方案 §8.2）
     const STG = 'ao-shell.nanbanqiu-preview.pages.dev';

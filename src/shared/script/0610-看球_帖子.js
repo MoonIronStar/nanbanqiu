@@ -1,6 +1,6 @@
-/* ===== 一月看球：帖子行、首页「正在约 / 大家在聊」（#1006 §9 #16，原型 v36 postRow / homeFeed）=====
- * 读 GET /api/watch/posts（不用登录；登录时带身份，才看得到「已加入」）。约看信息读 post.meet = {at, place, capacity, members(人数), cancelled, closed, joined, removed, thread, last, people:[{id,is_host}]}（后端 #1522 合并前没有这个字段，按普通帖画）。
- * 只改自己这一块（#aoFeed），读回来不重画整页。场次页、球员圈、详情在后续 PR。 */
+/* ===== 一月看球：帖子行、首页「正在约 / 大家在聊」（#1006 §9 #16）=====
+ * 读 GET /api/watch/posts（不用登录；登录时带身份，才看得到「已加入」）。约看信息读 post.meet = {at, place, capacity, members(人数), cancelled, closed, joined, removed, thread, last, people:[{id,is_host}]}（没有这个字段按普通帖画）。
+ * 只改自己这一块（#aoFeed），读回来不重画整页。 */
 const AOF={state:'loading',posts:[],profiles:{},going:null,fans:{},busy:false,uid:undefined};
 async function aoRead(path,query){
   if(aoUid()&&typeof nbqOn==='function'&&nbqOn())return NBQ_NET.get(path,query);
