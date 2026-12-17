@@ -104,9 +104,9 @@ const A2HS = { id: 'a2hs_card', level: 3 }, INTRO = { id: 'intro_bar', level: 3 
   T('③ 关时不记任何状态（不占名额、不扣预算、不记原因）', JSON.stringify(J(m.NBQ_PROMPT)) === JSON.stringify(init), J(m.NBQ_PROMPT));
 }
 // 载入这份脚本不改动任何已有的东西：只新增 nbqPrompt* / NBQ_PROMPT*，不覆盖、不包装现有函数
-{ const ALLOW = new Set(['NBQ_PROMPT_REASONS', 'nbqPromptDecide', 'NBQ_PROMPT_COORD_ON', 'NBQ_PROMPT', 'nbqPromptTake', 'nbqPromptRelease']);
+{ const ALLOW = new Set(['NBQ_PROMPT_REASONS', 'nbqPromptDecide', 'NBQ_PROMPT_COORD_ON', 'NBQ_PROMPT', 'nbqPromptTake', 'NBQ_PROMPT_EV_IDS', 'NBQ_PROMPT_OPEN', 'nbqPromptEv', 'nbqPromptRelease']);
   const tops = [...SRC.matchAll(/^(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/gm)].map(m => m[1]);
-  T('③ 顶层只声明 nbqPrompt* / NBQ_PROMPT* 六个名字', tops.length === ALLOW.size && tops.every(n => ALLOW.has(n)), tops);
+  T('③ 顶层只声明 nbqPrompt* / NBQ_PROMPT* 这几个名字（T8 起加埋点三个）', tops.length === ALLOW.size && tops.every(n => ALLOW.has(n)), tops);
   T('③ 不给已有全局赋值（没有 xxx= / window.xxx= 这类改写）', !/^[A-Za-z_$][\w$.]*\s*=[^=]/m.test(SRC) && !/\bwindow\.\w+\s*=/.test(SRC));
   const fns = { openSheet() {}, closeSheet() {}, nbqSysTake() {}, pnAfterLogin() {}, openLocSheet() {} }, c = { NBQ_ENV: 'staging', nbqFF: (k, v) => v, localStorage: { getItem: () => null }, ...fns };
   vm.runInContext(SRC, vm.createContext(c));
@@ -138,4 +138,19 @@ const A2HS = { id: 'a2hs_card', level: 3 }, INTRO = { id: 'intro_bar', level: 3 
     T('④ 开关开、别的提示正占着：这次不放、不记额度、不补位，名额还是对方的', m.played.length === 0 && !m.store.nbq_intro && e.removed === 1 && m.run('NBQ_INTRO.state') === 'done' && m.run('NBQ_PROMPT.held') === 'geo_auto' && m.run('NBQ_PROMPT.why.intro_bar') === 'held');
     m.run('nbqIntroDone("x")'); T('④ 没放成的引导条收尾时不会把别人的名额放掉', m.run('NBQ_PROMPT.held') === 'geo_auto'); }
 }
+// ⑤ T8 埋点（#1432）：prompt_shown / prompt_suppressed 只在开关开时发、只报字典里的编号、同一次打开同一提示的被挡只记一次、带本次打开标识
+{ const ev = on => { const sent = [], c = { NBQ_ENV: 'staging', nbqFF: (k, v) => k === 'NBQ_PROMPT_COORD_ON' ? on : v, localStorage: { getItem: () => null }, track: (e, p) => sent.push([e, p]) };
+    const ctx = vm.createContext(c); vm.runInContext(SRC, ctx, { filename: REL }); return { sent, run: x => vm.runInContext(x, ctx) } };
+  const DICT = fs.readFileSync(path.join(DIR, 'server/migrations/20261216_prompt_events.sql'), 'utf8'), ids = (DICT.match(/'id\(([^)]*)\)/) || [])[1];
+  const m = ev(true); m.run("nbqPromptTake({id:'geo_auto',level:2})"); m.run("nbqPromptTake({id:'push_auto',level:2})"); m.run("nbqPromptTake({id:'push_auto',level:2})");
+  m.run("nbqPromptRelease('geo_auto')"); m.run("nbqPromptTake([{id:'intro_bar',level:3},{id:'a2hs_gate',level:3}])"); m.run("nbqPromptTake({id:'push_login',level:2})");
+  const open = m.run('NBQ_PROMPT_OPEN'), sh = m.sent.map(([e, p]) => e + ':' + p.id + ':' + (p.level ?? p.reason));
+  T('⑤ 开关开：放行记 prompt_shown(id, level)，被挡记 prompt_suppressed(id, reason)', JSON.stringify(sh) === JSON.stringify(['prompt_shown:geo_auto:2', 'prompt_suppressed:push_auto:held', 'prompt_suppressed:a2hs_gate:outranked', 'prompt_shown:intro_bar:3']), sh);
+  T('⑤ 同一次打开同一提示被挡两次只记一次；不在字典里的编号（push_login）不报', m.sent.filter(([, p]) => p.id === 'push_auto').length === 1 && !m.sent.some(([, p]) => p.id === 'push_login'));
+  T('⑤ 每条都带同一个本次打开标识 open（载入时生成）', /^o_[a-z0-9]+$/.test(open) && m.sent.every(([, p]) => p.open === open && Object.keys(p).length === 3), open);
+  T('⑤ 前台的提示编号和事件字典（20261216_prompt_events）一字不差', ids === m.run('NBQ_PROMPT_EV_IDS.join("/")'), ids);
+  const o = ev(false); ['geo_auto', 'push_auto', 'intro_bar'].forEach(id => o.run(`nbqPromptTake({id:'${id}',level:2})`));
+  T('⑤ 开关关：一条也不发', o.sent.length === 0);
+  const t = ev(true); t.run('track=()=>{throw new Error("x")}');
+  T('⑤ track 出错不影响放行', t.run("nbqPromptTake({id:'geo_auto',level:2}).ok") === true); }
 console.log(`prompt_coord: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
