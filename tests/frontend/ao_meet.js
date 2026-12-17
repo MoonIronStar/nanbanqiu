@@ -70,6 +70,20 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await p.evaluate(() => { const real = aoRead; aoRead = async (path, q) => q && q.mine ? { ok: true, data: { posts: [{ id: 'm1', user_id: 'u2', body: '一起进场', meet: { at: '10:45', place: '东门', joined: true, members: 2, people: [], last: { body: '我在路上', sender: 'u2' } } }], profiles: {} } } : real(path, q); location.hash = '#/ao'; });
     await p.settle(500); await p.evaluate(() => aoMyLoad()); await p.settle(300);
     T(f + ' 首页有「我的搭子组」，带最新一句，排在球员前', /我在路上/.test(await p.innerText('#aoMy')) && await p.evaluate(() => document.getElementById('aoMy').nextElementSibling.id === 'aoPlayers'));
+    await p.evaluate(() => { window.__msgs = [{ id: 1, sender_id: 'u2', body: '我穿绿色 <b>' }]; window.__res = { ok: false, code: 'chat_closed' };
+      aoApi = async (m, path, b) => { if (m === 'GET') return { ok: true, data: { messages: window.__msgs.slice() } }; window.__sent.push([path, b]); return window.__res } });
+    P.meet = { ...P.meet, cancelled: false, thread: 't1' };
+    await p.evaluate(() => { location.hash = '#/ao/t/m1' }); await p.settle(700);
+    T(f + ' 组页读到消息（转义）', /我穿绿色 <b>/.test(await p.innerText('#aoChat')));
+    await p.fill('#aoChatIn', '马上到'); await p.press('#aoChatIn', 'Enter'); await p.settle(300);
+    T(f + ' 发送失败：提示、字留着', (await p.inputValue('#aoChatIn')) === '马上到' && (await p.evaluate(() => window.__sent.at(-1)[0])) === '/api/threads/t1/messages');
+    await p.evaluate(() => { window.__res = { ok: true, data: { id: 2 } }; window.__msgs.push({ id: 2, sender_id: 'u1', body: '马上到' }) });
+    await p.press('#aoChatIn', 'Enter'); await p.settle(400);
+    T(f + ' 发成功：清空、读出新消息、标已读', (await p.inputValue('#aoChatIn')) === '' && /马上到/.test(await p.innerText('#aoChat')) && (await p.evaluate(() => window.__sent.some(x => x[0] === '/api/threads/t1/read'))));
+    const ntf = await p.evaluate(() => { const n = nbqFromNotif({ id: 9, kind: 'watch_join', actor_id: 'u2', sb_post_id: 'm1', created_at: '2027-01-01T00:00:00Z' }, 'u1', { u2: { nickname: 'Mia' } }); window.__n = n; location.hash = '#/ao'; return { ok: nbqNtfOk({ kind: 'watch_join', sb_post_id: 'm1' }, new Set()), text: ntfText(n) } });
+    T(f + ' 加入通知：收下、有文案', ntf.ok && /Mia 加入了你的约看/.test(ntf.text[0]), ntf);
+    await p.settle(400); await p.evaluate(() => nrOpen(window.__n)); await p.settle(500);
+    T(f + ' 点通知到搭子组页', p.url().endsWith('#/ao/t/m1') && /搭子组/.test(await p.innerText('#aoView')), p.url());
     await ctx.close();
   }
   T('没有脚本错误', !errs.length, errs);
