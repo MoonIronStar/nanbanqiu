@@ -9,7 +9,8 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
   for (const f of ['PWA', 'Web']) {
     const HTML = fs.readFileSync(path.join(DIR, '南伴球_' + f + '.html'));
     const ctx = await b.newContext({ viewport: { width: f === 'Web' ? 1360 : 320, height: 700 } });
-    await ctx.addInitScript(() => localStorage.setItem('nbq_ff_ao', '1'));
+    await ctx.addInitScript(() => { localStorage.setItem('nbq_ff_ao', '1');
+      const si = window.setInterval; window.__polls = []; window.setInterval = (fn, ms, ...a) => { if (ms === 15000 && String(fn).includes('aoChatLoad')) window.__polls.push(fn); return si(fn, ms, ...a) } });
     const p = await ctx.newPage(); p.on('pageerror', x => errs.push(f + ' ' + x.message));
     await p.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML }));
     for (const h of ['cdnjs.cloudflare.com', 'basemaps.cartocdn.com', '*.supabase.co']) await p.route('https://' + h + '/**', r => r.abort());
@@ -85,7 +86,69 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     T(f + ' 加入通知：收下、有文案', ntf.ok && /Mia 加入了你的约看/.test(ntf.text[0]), ntf);
     await p.settle(400); await p.evaluate(() => nrOpen(window.__n)); await p.settle(500);
     T(f + ' 点通知到搭子组页', p.url().endsWith('#/ao/t/m1') && /搭子组/.test(await p.innerText('#aoView')), p.url());
+    // 滚到最新、轮询、重进、换账号、连按发送、超 48 小时
+    const bottom = () => p.$eval('#aoPage', e => e.scrollHeight > e.clientHeight + 100 && e.scrollHeight - e.clientHeight - e.scrollTop < 3);
+    const chat = () => p.innerText('#aoChat');
+    const reenter = async () => { await p.evaluate(() => { location.hash = '#/ao' }); await p.settle(500); await p.evaluate(() => { location.hash = '#/ao/t/m1' }); await p.settle(700) };
+    await p.evaluate(() => { window.__msgs = Array.from({ length: 30 }, (_, i) => ({ id: 10 + i, sender_id: 'u2', body: '第 ' + i + ' 句' })) });
+    await reenter();
+    T(f + ' 重进组页马上重读（不等 15 秒），并滚到最新', /第 29 句/.test(await chat()) && await bottom());
+    await p.$eval('#aoPage', e => { e.scrollTop = 0 });
+    await p.evaluate(() => window.__msgs.push({ id: 90, sender_id: 'u2', body: '轮询来的' }));
+    const polls = await p.evaluate(() => { window.__polls.forEach(x => x()); return window.__polls.length }); await p.settle(300);
+    T(f + ' 轮询读到新消息并滚到最新', polls === 1 && /轮询来的/.test(await chat()) && await bottom(), polls);
+    await p.evaluate(() => { window.__sent = []; const real = aoApi; aoApi = (m, path, b) => m === 'POST' && /messages$/.test(path) ? new Promise(r => { window.__sent.push([path, b]); window.__done = r }) : real(m, path, b) });
+    await p.fill('#aoChatIn', '只发一次'); await p.press('#aoChatIn', 'Enter'); await p.press('#aoChatIn', 'Enter'); await p.click('#aoView [data-ao-chat] button'); await p.settle(200);
+    T(f + ' 发送中连按只发一次', (await p.evaluate(() => window.__sent.length)) === 1);
+    await p.evaluate(() => window.__done({ ok: true, data: { id: 91 } })); await p.settle(300);
+    await p.fill('#aoChatIn', '旧账号没发完的字');
+    await p.evaluate(() => { window.__msgs = [{ id: 1, sender_id: 'u9', body: '新账号看到的' }]; ME = { id: 'u9' }; AOM.uid = 'u9'; aoViewDraw() }); await p.settle(500);
+    T(f + ' 换账号：缓存和草稿清掉、重读', (await p.inputValue('#aoChatIn')) === '' && /新账号看到的/.test(await chat()) && !/轮询来的/.test(await chat()), await chat());
+    T(f + ' 48 小时边界同服务端（现在是 10-14 15:10）', JSON.stringify(await p.evaluate(() => ['2026-10-12:d', '2026-10-11:d', '2026-10-12:n', '2026-10-11:n', null].map(aoChatOver))) === '[false,true,false,true,false]');
+    P.session_key = '2026-10-10:d'; await reenter();
+    T(f + ' 场次结束超 48 小时：消息还在、没有输入框', /新账号看到的/.test(await chat()) && !(await p.$('#aoChatIn')) && /聊天只读/.test(await p.innerText('#aoView .ao-dock')));
     await ctx.close();
+    // 开关关着时点「加入」通知：只标已读，不改地址
+    const off = await b.newContext(); await off.addInitScript(() => localStorage.setItem('nbq_ff_ao', '0'));
+    const q = await off.newPage(); q.on('pageerror', x => errs.push(f + ' off ' + x.message));
+    await q.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML }));
+    await q.goto('https://nanbanqiu.test/'); await q.settle(600);
+    const o = await q.evaluate(() => { const n = { id: 9, kind: 'watch_join', sb_post_id: 'm1', read: false }; nrOpen(n); return { read: n.read, hash: location.hash } });
+    T(f + ' 开关关时点通知：标已读、不跳页', o.read && !/#\/ao/.test(o.hash), o);
+    await off.close();
+    // 推送点开：要走真实接口那套（nanbanqiu.app + 登录记录）
+    const real = await b.newContext({ viewport: { width: f === 'Web' ? 1360 : 390, height: 800 } });
+    await real.addInitScript(() => { localStorage.setItem('nbq_ff_ao', '1'); localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_at: 4e9, uid: 'sb-1', phone: '61412345678' })) });
+    const w = await real.newPage(); w.on('pageerror', x => errs.push(f + ' push ' + x.message));
+    let gate = null, asked = 0;
+    const me = { id: 'u1', nickname: 'Sam', member_no: 1, avatar_kind: 'letter', avatar_color: 'green', utr: 5, club_ids: [], pact_accepted_at: '2026-01-01T00:00:00Z' };
+    await w.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()), k = u.pathname;
+      if (!k.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML });
+      const J = d => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) });
+      if (r.request().method() !== 'GET') return J({ ok: true });
+      if (k === '/api/threads' && u.searchParams.get('watch')) { asked++; if (gate) await gate; return J({ threads: [{ id: 't1', kind: 'watch', post_id: 'm1' }] }) }
+      if (k === '/api/me') return J({ registered: true, user: me });
+      if (k === '/api/watch/content') return J({ version: 1, doc: DOC });
+      if (k === '/api/watch/summary') return J({ going: {}, fans: {}, me: { follows: [], attends: [] } });
+      if (k === '/api/watch/posts') return J({ posts: [], profiles: {} });
+      if (k === '/api/watch/posts/m1') return J({ post: { ...P, session_key: '2027-01-18:d' }, replies: [], profiles: {} });
+      if (k === '/api/threads/t1/messages') return J({ messages: [{ id: 1, sender_id: 'u2', body: '推送里那句' }] });
+      return J({ venues: [], games: [], participants: [], profiles: {}, invites: [], notifications: [], threads: [], buddies: [], requests: [] }) });
+    await w.route(u => !/^https:\/\/nanbanqiu\.app\//.test(u.toString()), r => r.abort());
+    const push = () => w.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'nbq_open_notif', kind: 'chat', thread_id: 't1' } })));
+    const home = async () => { await w.evaluate(() => { sbaDropLayers(); location.hash = '#/ao' }); await w.settle(700) };
+    const chip = () => w.evaluate(() => document.getElementById('lateChip')?.textContent || '');
+    await w.goto('https://nanbanqiu.app/#/ao'); await w.settle(1200);
+    await push(); await w.settle(900);
+    T(f + ' 推送点开：到搭子组页、读到消息', w.url().endsWith('#/ao/t/m1') && /推送里那句/.test(await w.innerText('#aoChat')), w.url());
+    await w.click('#aoView [data-ao="ginfo"]'); await w.settle(400); await push(); await w.settle(700);
+    T(f + ' 正看着这个组页再点推送：开着的弹层不收', !!(await w.$('.ao-ps')) && !(await chip()));
+    await home(); let open; gate = new Promise(res => open = res); const k0 = asked;
+    await push(); for (let i = 0; i < 40 && asked === k0; i++) await w.waitForTimeout(100);
+    await w.evaluate(() => { location.hash = '#/ao/s/2027-01-18:d' }); await w.settle(500); open(); gate = null; await w.settle(700);
+    T(f + ' 读会话途中换了页：不盖上去、给入口', w.url().endsWith('#/ao/s/2027-01-18:d') && /新消息/.test(await chip()), [w.url(), await chip()]);
+    if (await chip()) { await w.click('#lateChip'); await w.settle(900); T(f + ' 点入口打开组页', w.url().endsWith('#/ao/t/m1') && !!(await w.$('#aoChat')), w.url()) }
+    await real.close();
   }
   T('没有脚本错误', !errs.length, errs);
   console.log(`\nao_meet: ${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0) })();

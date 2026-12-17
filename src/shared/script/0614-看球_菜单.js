@@ -1,5 +1,5 @@
 /* ===== 一月看球：删除 / 举报 / 屏蔽（#1006 §9 #19）=====
- * 原型 v36 没画这一块：详情顶栏「⋯」和每条回复下的小字进底部弹层。接口复用场边：DELETE /api/sideline/posts|replies/:id；举报走站内举报（via=sideline）；屏蔽同球员卡。
+ * 详情顶栏「⋯」和每条回复下的小字进底部弹层。接口复用场边：DELETE /api/sideline/posts|replies/:id；举报走站内举报（via=sideline）；屏蔽同球员卡。
  * 删除要在弹层里再点一次确认。自己的帖只能删；别人的帖可举报、屏蔽发帖人。 */
 const AO_WHY=[['harass','骚扰或冒犯'],['fraud','虚假交易'],['other','其他']];
 let AO_M=null;   // {type:'sb_post'|'sb_reply', id, mine, uid}
