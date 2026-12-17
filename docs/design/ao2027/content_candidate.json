@@ -148,7 +148,8 @@
    "order": 2,
    "tone": 1,
    "eyebrow": "01-10",
-   "title": "AO Kids Tennis Day 儿",
+   "title": "AO Kids Tennis Day",
+   "to": "2027-01-11T00:00",
    "big": {
     "kind": "text",
     "value": "01-10"
@@ -173,7 +174,8 @@
    "order": 3,
    "tone": 2,
    "eyebrow": "01-11",
-   "title": "资格赛开打 + 球员公开训练（Rod L",
+   "title": "资格赛开打 + 球员公开训练",
+   "to": "2027-01-12T00:00",
    "big": {
     "kind": "text",
     "value": "01-11"
@@ -198,7 +200,8 @@
    "order": 4,
    "tone": 3,
    "eyebrow": "01-11",
-   "title": "Kids Go Free Day 儿童免",
+   "title": "Kids Go Free Day",
+   "to": "2027-01-12T00:00",
    "big": {
     "kind": "text",
     "value": "01-11"
@@ -223,7 +226,8 @@
    "order": 5,
    "tone": 4,
    "eyebrow": "01-13",
-   "title": "AO 1 Point Slam（Haie",
+   "title": "AO 1 Point Slam",
+   "to": "2027-01-14T00:00",
    "big": {
     "kind": "text",
     "value": "01-13"
@@ -248,7 +252,8 @@
    "order": 6,
    "tone": 1,
    "eyebrow": "01-14",
-   "title": "AO LIVE 演出（TOPCOURT）",
+   "title": "AO LIVE 演出",
+   "to": "2027-01-15T00:00",
    "big": {
     "kind": "text",
     "value": "01-14"
@@ -273,7 +278,8 @@
    "order": 7,
    "tone": 2,
    "eyebrow": "01-15",
-   "title": "AO LIVE 演出（TOPCOURT）",
+   "title": "AO LIVE 演出",
+   "to": "2027-01-16T00:00",
    "big": {
     "kind": "text",
     "value": "01-15"
