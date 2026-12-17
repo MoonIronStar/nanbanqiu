@@ -1,0 +1,43 @@
+// 官方场次 → 看球配置的 sessions / matches（server/watch/sync_schedule.mjs，#1419）：每条都是「坏输入红、好输入绿」。
+import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || path.join(HERE, '..', '..');
+const { planSync, sessionKey, matchId } = await import(pathToFileURL(path.join(DIR, 'server/watch/sync_schedule.mjs')).href);
+const { checkContent } = await import(pathToFileURL(path.join(DIR, 'server/watch/content.mjs')).href);
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
+const live = () => ({ event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17', end: '2027-01-31' }, players: [{ key: 'sinner', name: '辛纳', latin: 'Sinner' }, { key: 'zheng', name: '郑钦文', latin: 'Zheng' }],
+  sessions: [], matches: [], slots: [{ player: 'sinner', dates: ['2027-01-18'], sure: 'maybe' }], cards: [], polls: [], places: [], guide: ['手写指南'] });
+const M = (id, o = {}) => ({ match_id: id, date: '2027-01-18', venue_id: 'RLA', court_id: 'c1', session: 'Day session', session_start_iso: '2027-01-18T11:00:00+11:00', not_before: null, order: 1, event: "Men's Singles", round: '1st Round', status: 'Scheduled',
+  teams: [{ players: [{ name: 'Jannik Sinner' }] }, { players: [{ name: 'Some Player' }] }], link: 'https://ausopen.com/match/x', ...o });
+const courts = [{ court_id: 'c1', name: 'Rod Laver Arena' }];
+const many = n => Array.from({ length: n }, (_, i) => M('MS' + (100 + i), { order: i + 1 }));
+const run = (l, ms, o) => planSync(l, { matches: ms }, courts, { today: '2027-01-18', ...o });
+
+let p = run(live(), [M('MS101'), M('WS201', { session: 'Night session', session_start_iso: '2027-01-18T19:00:00+11:00', not_before: 'Not before 7:30pm AEDT', event: "Women's Singles" })]);
+T('第一次：生成日 / 夜场 + 比赛，能过发布校验', !p.stop && checkContent(p.doc).length === 0 && p.doc.sessions.map(s => s.key).join() === '2027-01-18:d,2027-01-18:n' && p.doc.matches.length === 2, p);
+T('球员姓氏对上 → 用球员键；认不出 → 写全名', p.doc.matches[0].a === 'sinner' && p.doc.matches[0].b === 'Some Player');
+T('场次时间、球场、不早于、中文项目', p.doc.sessions[0].dayTime === '11:00' && p.doc.matches[0].court === 'Rod Laver Arena' && p.doc.matches[1].notBefore === '19:30' && p.doc.matches[1].round === '女单 1st Round');
+T('手工内容（球员、预测、指南）原样保留', JSON.stringify(p.doc.players) === JSON.stringify(live().players) && p.doc.guide[0] === '手写指南' && p.doc.slots.length === 1);
+T('官方来源统一指到官方赛程页（不信接口里的链接）', run(live(), [M('MS101', { link: 'https://evil.example/x' })]).doc.matches[0].source === 'https://ausopen.com/match-schedule');
+T('编号转成合法键、夜场判断', matchId({ match_id: 'MS-108' }) === 'ms-108' && sessionKey(M('a', { session: '', session_start_iso: '2027-01-18T17:00:00+11:00' })) === '2027-01-18:n');
+
+const base = run(live(), many(10)).doc;
+T('没有变化 → 不发布', run(base, many(10)).skip === '没有变化');
+T('官方没数据 → 不动', planSync(base, { matches: [] }, courts).skip && planSync(base, undefined, courts).skip);
+const moved = many(10); moved[0] = M('MS100', { date: '2027-01-19', session_start_iso: '2027-01-19T11:00:00+11:00', order: 3 });
+p = run(base, moved);
+T('已发布的比赛改期 → 状态「有变」+ 原时间，可以发布', !p.stop && p.doc.matches[0].status === 'moved' && p.doc.matches[0].was === '01-18 11:00' && p.moved.join() === 'ms100', p);
+const noted = structuredClone(base); noted.matches[1].note = '手写备注'; noted.matches[1].court = '手改球场';
+p = run(noted, many(10));
+T('matches[].note 保留；其余字段以官方为准', p.doc.matches[1].note === '手写备注' && p.doc.matches[1].status === 'moved' && p.doc.matches[1].court === 'Rod Laver Arena');
+const done = many(10); done[2] = M('MS102', { order: 3, status: 'Complete' });
+p = run(base, done); T('打完 → over', p.doc.matches[2].status === 'over' && !p.stop, p);
+T('场次数相差超过 30% → 停（只存草稿）', run(base, many(6)).stop?.some(x => x.includes('30%')) && run(base, many(14)).stop?.some(x => x.includes('30%')));
+const gone = many(10).map(m => ({ ...m, date: '2027-01-20', session_start_iso: '2027-01-20T11:00:00+11:00' }));
+T('官方缺已入库日期且有没打完的 → 停', run(base, gone).stop?.some(x => x.includes('缺已入库日期')));
+T('编号重复 → 停', run(live(), [M('MS1'), M('MS1')]).stop?.some(x => x.includes('重复')));
+T('赛期外的场次不进文档', run(live(), [M('MS1'), M('MS2', { date: '2027-02-05', session_start_iso: '2027-02-05T11:00:00+11:00' })]).doc.matches.length === 1);
+T('文档过大 → 停', run(live(), many(10), { max: 500 }).stop?.some(x => x.includes('256KB')));
+const keep = structuredClone(base); keep.sessions.push({ key: '2027-01-12:d', stage: '资格赛', extra: [{ type: 'x', title: '附加活动' }] });
+p = run(keep, many(10).concat(M('MS300', { order: 20 })));
+T('已有场次（含附加活动）不被删、不被改', p.doc.sessions.some(s => s.key === '2027-01-12:d' && s.extra?.length === 1 && s.stage === '资格赛'), p.doc?.sessions);
+console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
