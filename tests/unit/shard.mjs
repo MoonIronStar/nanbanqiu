@@ -70,7 +70,7 @@ for (const l of lists) {
 { const lt = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'local-tests.yml'), 'utf8');
   const m = lt.match(/'(\[(?:"\d+\/\d+",)+"\d+\/\d+"\])'/), l = m ? JSON.parse(m[1]) : [];
   T('local-tests.yml 完整代跑的分片列表是 1/n…n/n', l.length > 1 && l.every((x, k) => x === `${k + 1}/${l.length}`), l);
-  T('local-tests.yml 完整代跑带 --changed=origin/main 和 --shard', /run_all\.mjs --changed=origin\/main --shard=\$SHARD/.test(lt));
+  T('local-tests.yml 完整代跑带 --changed=origin/main 和 --shard', /run_all\.mjs --changed=origin\/main --shard="\$SHARD"/.test(lt));
   T('local-tests.yml 各分片钉在同一个 main 提交上', /needs: baseline/.test(lt) && /BASE_SHA: \$\{\{ needs\.baseline\.outputs\.sha \}\}/.test(lt) && /update-ref refs\/remotes\/origin\/main "\$BASE_SHA"/.test(lt));
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-chg-')), env = { ...cleanGitEnv(), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
   const git = (...a) => spawnSync('git', a, { cwd: repo, env, encoding: 'utf8' });

@@ -126,7 +126,7 @@ jobs:
         # 去掉 CI 变量 = 和本机同一口径（run_all 看 CI 决定：截图要不要跑、浏览器先试启动、改过的浏览器测试复跑）。不重跑失败项：本机戳也只认一次全绿
         run: |
           if [ -n "$GREP$ONLY" ]; then env -u CI node tests/run_all.mjs ${GREP:+--grep=$GREP} ${ONLY:+--only=$ONLY} --jobs=2   # 选测：只跑点名的（不算本机测过）
-          else env -u CI node tests/run_all.mjs --changed=origin/main --shard=$SHARD --jobs=2; fi
+          else env -u CI node tests/run_all.mjs --changed=origin/main --shard="$SHARD" --jobs=2; fi
 
       - name: 摘要与注解
         if: always()
