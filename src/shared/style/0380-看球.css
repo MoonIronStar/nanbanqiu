@@ -14,27 +14,41 @@
 .ao-fail{display:flex;align-items:center;gap:10px;margin:10px 0;padding:10px 12px;border-radius:12px;background:var(--amberbg);font-size:13px;color:var(--ink)}
 .ao-fail span{flex:1;min-width:0}
 .ao-fail button{flex:none;padding:5px 12px;border:1px solid currentColor;border-radius:999px;font-size:13px;color:var(--ink);background:none}
-/* 大卡轮播：横滑、卡间距 10px；页签当前项浅绿底。圆角、字号、配色取标尺和现有色板（原型的 18px / 12.5px / 40px 不在标尺里） */
+/* 大卡轮播：横滑、卡间距 10px；指示当前点拉长。圆角、字号、配色取标尺和现有色板（原型的 18px / 12.5px / 40px 不在标尺里） */
 .ao-sec{padding-top:18px}
 .ao-hero{margin-top:12px}
-.ao-cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.ao-cards{display:flex;gap:10px;margin:0 -16px;padding:0 16px;scroll-padding:0 16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .ao-cards::-webkit-scrollbar{display:none}
-.ao-card{display:flex;flex-direction:column;flex:0 0 100%;scroll-snap-align:start;min-width:0;box-sizing:border-box;padding:26px 22px 18px;border-radius:24px;color:#fff}
+.ao-card{display:flex;flex-direction:column;flex:0 0 100%;scroll-snap-align:start;min-width:0;box-sizing:border-box;overflow:hidden;border-radius:24px;color:#fff}
+.ao-card:not(:only-child){flex-basis:calc(100% - 12px)}
 .ao-card[data-tone="1"]{background:linear-gradient(150deg,#052A22,#0F7A5C)}.ao-card[data-tone="2"]{background:linear-gradient(150deg,#0A3A86,#1C82E0)}
 .ao-card[data-tone="3"]{background:linear-gradient(150deg,#8A1E0B,#E4572A)}.ao-card[data-tone="4"]{background:linear-gradient(150deg,#080B14,#1B2540)}
-.ao-eye{font-size:12px;letter-spacing:.08em;opacity:.75}
-.ao-head{display:flex;margin:8px 0 0}
-.ao-big{flex:0 0 100px;padding-right:14px;border-right:1px solid rgba(255,255,255,.35)}
-.ao-big b{display:block;margin:2px 0 4px;font:400 58px/1.05 "Iowan Old Style",Georgia,"Songti SC",serif;color:color-mix(in srgb,var(--amber) 30%,#fff);white-space:nowrap}
-.ao-big span{font-size:13px;opacity:.75;white-space:nowrap}
-.ao-head h3{flex:1;margin:0;min-width:0;padding-left:18px;font:600 21px/1.45 "Iowan Old Style",Georgia,"Songti SC",serif;overflow-wrap:anywhere}
-.ao-cbody{margin:0;font-size:13px;line-height:1.5;opacity:.9}
-.ao-cbtns{display:flex;gap:6px;margin-top:auto;padding-top:20px}
-.ao-cbtns button{min-height:44px;padding:0 10px;border-radius:999px;font-size:14px;color:#fff;background:none}
-.ao-cbtns button.pri{padding:0 22px;margin-right:6px;background:#fff;color:var(--ink);font-weight:600}
-.ao-dots{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
-.ao-dots button{flex:none;max-width:9em;min-height:32px;padding:0 10px;border-radius:999px;font-size:13px;color:var(--mut);background:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ao-dots button.on{background:var(--gs);color:var(--g)}
+.ao-cmain{position:relative;isolation:isolate;display:flex;flex-direction:column;flex:1;padding:26px 22px 18px}
+.ao-court{position:absolute;z-index:-1;right:-44px;bottom:0;width:210px;height:137px;stroke:#fff;stroke-width:1;opacity:.15;pointer-events:none}
+.ao-eye{font-size:12px;letter-spacing:.08em;opacity:.72}
+.ao-head{display:flex;align-items:stretch}
+.ao-bl{flex:0 0 100px;box-sizing:border-box;padding-right:14px;border-right:1px solid rgba(255,255,255,.3)}
+.ao-big b{display:block;margin:10px 0 4px;font:400 58px/1.05 "Iowan Old Style",Georgia,"Songti SC",serif;color:color-mix(in srgb,var(--amber) 30%,#fff);white-space:nowrap}
+.ao-big span{font-size:13px;opacity:.76;white-space:nowrap}
+.ao-br{flex:1;min-width:0}
+.ao-bl+.ao-br{padding-left:18px}
+.ao-head h3{margin:0;font:600 21px/1.45 "Iowan Old Style",Georgia,"Songti SC",serif;overflow-wrap:anywhere}
+.ao-eye+.ao-head{margin-top:8px}
+.ao-cbody{margin:8px 0 0;font-size:13px;line-height:1.6;opacity:.74}
+.ao-cbtns{display:flex;gap:12px;margin-top:auto;padding-top:28px}
+.ao-cbtns button{min-height:44px;padding:0 8px;border-radius:999px;font-size:14px;color:#fff;background:none}
+.ao-cbtns button.pri{padding:0 22px;background:color-mix(in srgb,var(--amber) 8%,#fff);color:#052A22;font-weight:600}
+.ao-cf{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:62px;padding:0 14px 0 22px;border-top:1px solid rgba(255,255,255,.12);font-size:13px}
+.ao-soc{display:flex;align-items:center;gap:9px;min-width:0}
+.ao-soc em{font-style:normal;opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ao-soc .ao-faces{gap:3px}.ao-soc .ao-faces:empty{display:none}
+.ao-soc .ao-faces .av{width:26px;height:26px}
+.ao-cf button{flex:none;min-height:44px;margin-left:auto;padding:0 8px;background:none;color:#fff;font-size:13px}
+.ao-dots{display:flex;justify-content:center;margin-top:6px}
+.ao-dots button{flex:none;display:flex;align-items:center;justify-content:center;min-width:18px;height:32px;padding:0 4px;background:none}
+.ao-dots button::before{content:"";width:6px;height:6px;border-radius:999px;background:color-mix(in srgb,var(--ink) 18%,transparent);transition:width .25s,background-color .25s}
+.ao-dots button.on::before{width:18px;background:var(--g)}
+@media(prefers-reduced-motion:reduce){.ao-dots button::before{transition:none}}
 /* 区块标题、球员圆圈（§9 #7）：圆 56px、字 20px、每格 68px 宽、下面小字 13px */
 .ao-sec{padding-top:16px;border-top:1px solid var(--line)}
 .ao-h{margin:0 0 12px;font-size:18px;font-weight:700}

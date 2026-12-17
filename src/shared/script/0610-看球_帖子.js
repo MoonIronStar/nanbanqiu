@@ -1,7 +1,7 @@
 /* ===== 一月看球：帖子行、首页「正在约 / 大家在聊」（#1006 §9 #16，原型 v36 postRow / homeFeed）=====
  * 读 GET /api/watch/posts（不用登录；登录时带身份，才看得到「已加入」）。约看信息读 post.meet = {at, place, capacity, members(人数), cancelled, closed, joined, removed, thread, last, people:[{id,is_host}]}（后端 #1522 合并前没有这个字段，按普通帖画）。
  * 只改自己这一块（#aoFeed），读回来不重画整页。场次页、球员圈、详情在后续 PR。 */
-const AOF={state:'loading',posts:[],profiles:{},busy:false,uid:undefined};
+const AOF={state:'loading',posts:[],profiles:{},going:null,fans:{},busy:false,uid:undefined};
 async function aoRead(path,query){
   if(aoUid()&&typeof nbqOn==='function'&&nbqOn())return NBQ_NET.get(path,query);
   try{const q=new URLSearchParams(query).toString(),r=await fetch(path+(q?'?'+q:''),{headers:{Accept:'application/json'}});return r.ok?{ok:true,data:await r.json()}:{ok:false,status:r.status}}catch(_){return{ok:false}}}
@@ -28,8 +28,9 @@ function aoFeedInner(){
 const aoFeedSec=()=>`<section class="ao-sec" id="aoFeed">${aoFeedInner()}</section>`;
 function aoFeedDraw(){const e=document.getElementById('aoFeed');if(e)e.innerHTML=aoFeedInner()}
 async function aoFeedLoad(){if(AOF.busy)return;AOF.busy=true;const u=aoUid();if(u!==AOF.uid){AOF.uid=u;AOF.state='loading';AOF.posts=[];aoFeedDraw()}
-  const r=await aoRead('/api/watch/posts',{limit:50});AOF.busy=false;if(aoUid()!==u)return aoFeedLoad();
+  const [r,s]=await Promise.all([aoRead('/api/watch/posts',{limit:50}),aoRead('/api/watch/summary',{})]);AOF.busy=false;if(aoUid()!==u)return aoFeedLoad();
   if(r.ok&&r.data&&Array.isArray(r.data.posts)){AOF.state='ok';AOF.posts=r.data.posts;AOF.profiles=r.data.profiles||{}}else if(AOF.state!=='ok')AOF.state='fail';
-  aoFeedDraw();if(typeof aoMyLoad==='function')aoMyLoad()}
+  if(s.ok&&s.data){AOF.going=s.data.going||{};AOF.fans=s.data.fans||{}}
+  aoFeedDraw();aoSocialDraw();if(typeof aoMyLoad==='function')aoMyLoad()}
 aoClicks.freload=()=>{AOF.state='loading';aoFeedDraw();aoFeedLoad()};
 aoAfter.push(()=>{aoFeedLoad().catch(e=>console.error(e))});
