@@ -38,7 +38,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     const tx = await p.innerText('#aoSched');
     T(f + ' 展开全部场次：地址 #/ao/schedule、其余区块藏起来', (await hash(p)) === '#/ao/schedule' && (await vis(p, '#aoSched')) && !(await vis(p, '#aoDay')) && !(await vis(p, '#aoGuide')), await hash(p));
     T(f + ' 只列有场次的日子（18、20 日），没有 19 日', /1月18日[\s\S]*1月20日/.test(tx) && !/1月19日/.test(tx), tx);
-    T(f + ' 表里有时间、对阵', /夜场 · 19:00 开始/.test(tx) && /郑钦文 对 阿尔卡拉斯/.test(tx), tx);
+    T(f + ' 表里有时间、对阵', /夜场\s*19:00/.test(tx) && /郑钦文 对 阿尔卡拉斯/.test(tx), tx);
     await p.goBack(); await p.settle(300);
     T(f + ' 返回键：回 #/ao，日历回来', (await hash(p)) === '#/ao' && (await vis(p, '#aoDay')) && !(await vis(p, '#aoSched')) && (await shown(p)), await hash(p));
     await p.click('#aoDay .ao-more'); await p.settle(300);

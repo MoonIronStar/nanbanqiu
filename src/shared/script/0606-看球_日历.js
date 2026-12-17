@@ -8,17 +8,25 @@ let AO_DAY=null;
 function aoDayPick(doc){const days=aoDays(doc.event),t=aoClock(Date.now()).day;if(!days.length)return null;
   return days.includes(AO_DAY)?AO_DAY:days.includes(t)?t:t<days[0]?days[0]:days[days.length-1]}
 const aoWho=(doc,k)=>(aoPlayer(doc,k)||{}).name||k||'待定';
-function aoMatchRow(doc,m){return `<li>${m.court?esc(m.court):'球场待定'}${m.order?' · 第 '+esc(m.order)+' 场':''}${m.notBefore?' · '+esc(m.notBefore)+' 后':''}<br>${m.round?esc(m.round)+' · ':''}${esc(aoWho(doc,m.a))} 对 ${esc(aoWho(doc,m.b))}${m.status==='moved'?`<b class="ao-moved">时间改了${m.was?'（原 '+esc(m.was)+'）':''}</b>`:m.status==='over'?'<span>已结束</span>':''}</li>`}
-function aoSessionBlock(doc,s,full){const night=aoSessionParts(s.key).night,ms=(doc.matches||[]).filter(m=>m.session===s.key)
-  .sort((a,b)=>String(a.court||'').localeCompare(String(b.court||''))||(a.order||0)-(b.order||0)),tm=night?s.nightTime:s.dayTime;
-  const hd=`${night?'夜场':'日场'}${tm?' · '+esc(tm)+' 开始':''}${s.stage?`<span>${esc(s.stage)}</span>`:''}`;
-  return `<div class="ao-sess" data-s="${esc(s.key)}">${aoGoHTML(s.key)}<h4>${full?hd:`<button class="ao-sh" data-ao="sess" data-s="${esc(s.key)}">${hd}</button>`}</h4>
-  ${ms.length?`<ul>${ms.map(m=>aoMatchRow(doc,m)).join('')}</ul>`:'<p class="ao-none">对阵还没公布</p>'}</div>`}
+/* 对阵一行（原型 v36）：时间 | 球员色圆（点开球员）+ 两个名字 / 球场 | 一起去看。按时间排，没写「不早于」的按开场时间算。 */
+function aoMatchRow(doc,m,tm,stage){const solo=!m.b||m.b==='待定';   // 对手没定：只写这一位（原型）
+  const av2=[m.a,m.b].map(k=>{const p=aoPlayer(doc,k);return p?`<button class="ao-pl" data-ao="player" data-k="${esc(k)}" style="--tone:${nbqColor(p.color)}" aria-label="${esc(p.name)}">${aoInit(p)}</button>`:''}).join('');
+  return `<li><time><b>${esc(m.notBefore||tm||'—')}</b>${m.notBefore?'<small>后</small>':''}</time>${av2?`<span class="ao-pls">${av2}</span>`:''}<div><b>${esc(aoWho(doc,m.a))}${solo?'':' 对 '+esc(aoWho(doc,m.b))}</b><span>${m.court?esc(m.court):'球场待定'}${m.order?' · 第 '+esc(m.order)+' 场':''}${m.round&&m.round!==stage?' · '+esc(m.round):''}</span>${m.status==='moved'?`<em class="ao-moved">时间改了${m.was?'（原 '+esc(m.was)+'）':''}</em>`:m.status==='over'?'<em>已结束</em>':''}</div>${m.status==='over'?'':aoGoHTML(m.session)}</li>`}
+/* 「几人要去」一行：真实的球友头像、人数、这场最新一条帖子，整行进场次页。帖子还没读回来时不写人数。 */
+function aoWhoInner(k){const ok=typeof AOF!=='undefined'&&AOF.state==='ok',ps=ok?AOF.posts.filter(p=>p.session_key===k):[];
+  const ids=[...new Set(ps.flatMap(p=>[p.user_id,...((p.meet&&p.meet.people)||[]).map(x=>x.id)]))];
+  const n=ok&&AOF.going?+AOF.going[k]||0:ids.length,known=ok&&(!!AOF.going||!!ids.length),top=ps[0];
+  return `${ids.length?`<span class="ao-faces">${ids.slice(0,3).map(id=>av(aoUserOf(AOF.profiles,id))).join('')}</span>`:''}<span><b>${known?aoCountText(n,'要去'):'看看谁去'}</b>${top?`<em>${esc(top.body)}</em>`:''}</span><i aria-hidden="true">›</i>`}
+function aoSessionBlock(doc,s){const night=aoSessionParts(s.key).night,tm=night?s.nightTime:s.dayTime,
+  ms=(doc.matches||[]).filter(m=>m.session===s.key).sort((a,b)=>String(a.notBefore||tm||'').localeCompare(String(b.notBefore||tm||''))||String(a.court||'').localeCompare(String(b.court||''))||(a.order||0)-(b.order||0));
+  return `<div class="ao-sess" data-s="${esc(s.key)}"><div class="ao-sh2"><div><h4><button class="ao-sh" data-ao="sess" data-s="${esc(s.key)}">${night?'夜场':'日场'}</button>${tm?`<time>${esc(tm)}</time>`:''}</h4>${s.stage?`<p>${esc(s.stage)}</p>`:''}</div>${aoGoHTML(s.key)}</div>
+  ${ms.length?`<ul>${ms.map(m=>aoMatchRow(doc,m,tm,s.stage)).join('')}</ul>${ms.length>5?`<button class="ao-allm" data-ao="allm">看全部 ${ms.length} 场</button>`:''}`:'<p class="ao-none">对阵还没公布</p>'}
+  <button class="ao-whor" data-ao="sess" data-s="${esc(s.key)}" data-who="${esc(s.key)}">${aoWhoInner(s.key)}</button></div>`}
 function aoDayHTML(doc,d){const ss=(doc.sessions||[]).filter(s=>s&&aoSessionParts(s.key).day===d).sort((a,b)=>String(a.key).localeCompare(String(b.key)));
   const ex=ss.flatMap(s=>(s.extra||[]).filter(x=>x&&x.title));
-  return `<h3>${aoDayText(d)}</h3>${ss.length?ss.map(s=>aoSessionBlock(doc,s)).join(''):'<p class="ao-none">这天的赛程还没公布</p>'}
-  ${ex.length?`<div class="ao-sess"><h4>当天还有</h4><ul>${ex.map(x=>`<li>${esc(x.title)}${x.kind?`<span>${esc(x.kind)}</span>`:''}</li>`).join('')}</ul></div>`:''}`}
-/* 日期格：周几、日期、下面一排标记（关注的球员 = 橙点，我要去 = ✓）；标记由 aoMarks 放进 <u> */
+  return `<h3 class="ao-sr">${aoDayText(d)}</h3>${ss.length?`<div class="${ss.length>1?'ao-two':''}">${ss.map(s=>aoSessionBlock(doc,s)).join('')}</div>`:'<p class="ao-none">这天的赛程还没公布</p>'}
+  ${ex.length?`<div class="ao-ex"><h4>当天还有</h4><ul>${ex.map(x=>`<li><span>${esc(x.kind||'')}</span><b>${esc(x.title)}</b></li>`).join('')}</ul></div>`:''}`}
+aoClicks.allm=b=>{b.closest('.ao-sess').classList.add('all');b.remove()};
 aoParts.push(doc=>{const days=aoDays(doc.event),d=aoDayPick(doc),dots=aoDots(doc,AOM.follows);if(!d)return '';AO_DAY=d;
   return `<section class="ao-sec" id="aoDay"><h2 class="ao-h">赛程日历</h2><div class="ao-strip" role="tablist">${days.map(x=>`<button role="tab" data-ao="day" data-d="${x}" aria-selected="${x===d}" class="${x===d?'on':''}"><span>周${AO_WK[new Date(x+'T00:00:00Z').getUTCDay()]}</span><b>${+x.slice(8)}</b><u>${dots[x]?`<i class="ao-dot${dots[x].sure?' sure':''}"></i>`:''}</u></button>`).join('')}</div>
   <div id="aoKey"></div><div class="ao-dayp" id="aoDayP">${aoDayHTML(doc,d)}</div><button class="ao-more" data-ao="sched">展开全部场次</button></section>`});

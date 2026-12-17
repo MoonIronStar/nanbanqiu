@@ -2,7 +2,7 @@
  * 指示用小圆点（原型 v36，12-17 拍板）。哪些卡、大字是什么由规则 aoCards 定（按开始 / 结束过滤、按 order 排，没有卡退回正赛倒计时）；这里只管画。
  * 第一批：人数传 null（大字为空就不画那一行）；body 只画 line（quote 要读帖子，还没画；poll 画法见 0615）；不自动轮播。
  * 按钮只画「去向已经做好」的：AO_TO 里有这个 kind 才画。日历（#8）、球员（#7）合并时各自往 AO_TO 里加；post 见 0615。 */
-const AO_TO={url:v=>{try{window.open(v,'_blank','noopener')}catch(_){}}};
+const AO_TO={invite:k=>aoInvite(k),url:v=>{try{window.open(v,'_blank','noopener')}catch(_){}}};
 function aoCardHTML(c,i){const big=c.big||{},body=c.body||{},btns=(c.buttons||[]).filter(b=>b&&b.to&&AO_TO[b.to.kind]).slice(0,2);
   const mid=body.kind==='line'&&body.text?`<p class="ao-cbody">${esc(body.text)}</p>`:'';   // quote 存的是帖子编号，帖子正文第二批才读得到，先不画
   const poll=body.kind==='poll'&&typeof aoPollCard==='function'?aoPollCard(c,body.poll):null;
@@ -25,7 +25,8 @@ function aoCardLink(c){const ev=(AO.doc&&AO.doc.event)||{},today=aoClock(Date.no
   if(today<ev.start)return `<button data-ao="cfday" data-d="${ev.start}">资格赛 ${+ev.start.slice(8)} 日起 ›</button>`;
   return '<button data-ao="sched">全部场次 ›</button>'}
 /* 帖子和人数读回来后只改卡底这一行，不重画整页（保住横滑位置和投票柱子） */
-function aoSocialDraw(){document.querySelectorAll('#aoCards .ao-card').forEach(el=>{const c=AO_SHOWN[+el.dataset.i],s=el.querySelector('.ao-soc');if(c&&s)s.innerHTML=aoSocial(c)})}
+function aoSocialDraw(){document.querySelectorAll('#aoPage [data-who]').forEach(el=>{el.innerHTML=aoWhoInner(el.dataset.who)});
+  document.querySelectorAll('#aoCards .ao-card').forEach(el=>{const c=AO_SHOWN[+el.dataset.i],s=el.querySelector('.ao-soc');if(c&&s)s.innerHTML=aoSocial(c)})}
 aoClicks.cfday=b=>AO_TO.day&&AO_TO.day(b.dataset.d);
 let AO_SHOWN=[];   // 这次画出来的卡（按钮点击时按下标找回去向）
 aoParts.push(doc=>{const list=AO_SHOWN=[...aoTicketCard(doc),...aoCards(doc,Date.now(),null)];if(!list.length)return '';

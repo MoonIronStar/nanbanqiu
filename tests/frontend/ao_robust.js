@@ -60,7 +60,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     for (const tz of ['Asia/Shanghai', 'America/Los_Angeles', 'Australia/Melbourne']) {
       p = await open({ tz });
       const sel = await p.$eval('#aoDay .ao-strip .on', e => e.dataset.d).catch(() => null), pan = await p.innerText('#aoDayP'), card = await p.innerText('#aoCards');
-      seen[tz] = [sel, /日场 · 11:00 开始/.test(pan), /夜场 · 19:00 开始/.test(pan), /13\s*天后/.test(card)].join();
+      seen[tz] = [sel, /日场\s*11:00/.test(pan), /夜场\s*19:00/.test(pan), /13\s*天后/.test(card)].join();
       T(f + ' ' + tz + '：今天按墨尔本 = 18 日、夜场 19:00、倒计时 13 天', seen[tz] === '2027-01-18,true,true,true', seen[tz]);
       T(f + ' ' + tz + '：没有页面报错', !p.errs.length, p.errs); await close(p) }
     T(f + ' 三个时区结果完全一致', new Set(Object.values(seen)).size === 1, seen);
