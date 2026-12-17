@@ -27,9 +27,10 @@ async function open(b, name, file, { ff, perm, loc }) {
   return { ctx, pg, errs };
 }
 const state = pg => pg.evaluate(() => {
-  let pick = ''; try { pick = vpList('ng', { q: '' }) } catch (e) { pick = 'ERR ' + e.message }
+  let pick = '', on = '?', old = '?'; const me = ME; try { ME = me || { id: 'u_test', home_club_ids: [] }; pick = vpList('ng', { q: '' }) } catch (e) { pick = 'ERR ' + e.message } finally { ME = me }   // vpList 要有登录用户
+  try { on = NBQ_LOCFRESH_ON; old = nbqLocOld() } catch (e) { on = 'ERR ' + e.message }
   return { geo: window.__geo, src: LOC.source, label: LOC.label, t: LOC.t, acc: LOC.acc, up: !!document.querySelector('.locup'), age: (document.querySelector('.lage') || {}).textContent || '',
-    pickLoc: pick.includes('使用当前位置'), saved: (() => { try { return JSON.parse(localStorage.getItem('nbq_loc')) } catch (e) { return null } })() };
+    pickLoc: pick.includes('使用当前位置'), pickErr: pick.startsWith('ERR') ? pick : '', on, old, tab: UI.tab, chips: ((document.getElementById('chips') || {}).innerHTML || '').slice(0, 160), saved: (() => { try { return JSON.parse(localStorage.getItem('nbq_loc')) } catch (e) { return null } })() };
 });
 const toFront = pg => pg.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
@@ -40,6 +41,7 @@ const toFront = pg => pg.evaluate(() => document.dispatchEvent(new Event('visibi
     // A：iPhone 桌面 App 的样子——权限查到的是 prompt，位置两天前
     let { ctx, pg, errs } = await open(b, name, file, { ff: '1', perm: 'prompt', loc: old });
     let s = await state(pg);
+    T(name + ' A 启动无脚本错误', errs.length === 0, errs);
     T(name + ' A 读回存着的位置（含时间）', s.label === 'Malvern' && s.src === 'gps' && s.t === old.t, s);
     T(name + ' A 权限没允许：启动不调定位', s.geo === 0, s);
     T(name + ' A 过期：选球场露出「使用当前位置」', s.pickLoc, s);
