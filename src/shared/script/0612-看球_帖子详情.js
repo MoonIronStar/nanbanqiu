@@ -1,6 +1,6 @@
-/* ===== 一月看球：帖子详情与回复（#1006 §9 #17，原型 v36 talkPage / meetPage）=====
+/* ===== 一月看球：帖子详情与回复（#1006 §9 #17）=====
  * #/ao/t/<帖子 id>，画在 0611 的下层页里。读 GET /api/watch/posts/:id；回复用场边接口 POST /api/sideline/posts/:id/replies {body 1–60, to}（幂等）。
- * 回复默认不指定人，点某条「回复」才指名（原型 v36）。发不出去：提示并保留已打的字。约看帖的「加入」和进组后的页面在 0616。 */
+ * 回复默认不指定人，点某条「回复」才指名。发不出去：提示并保留已打的字。约看帖的「加入」和进组后的页面在 0616。 */
 async function aoPostLoad(id,seq){const r=await aoRead('/api/watch/posts/'+encodeURIComponent(id),{});if(seq!==AOV.seq)return;
   if(r.ok&&r.data&&r.data.post){AOV.state='ok';AOV.post=r.data.post;AOV.posts=r.data.replies||[];Object.assign(AOF.profiles,r.data.profiles||{})}else AOV.state=r.status===404?'gone':'fail';
   aoViewDraw()}
