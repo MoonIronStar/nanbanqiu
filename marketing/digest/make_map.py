@@ -5,8 +5,11 @@
     日期: 2026-12-14 ~ 2026-12-20        （单天只写一个）
     标题: 本周，墨尔本附近                （可省）
     Fawkner Park, 3, 5                   球场, 局数（省略=1）, 缺位数（省略=不显示）
-也吃 digest_snapshot 的 .json。首次用：pip install --target ~/.cache/nbq-digest/pylib Pillow segno shapely mapbox-vector-tile playwright（浏览器用本机 Chrome）。"""
+也直接吃原始 JSON（{"city","games":[{venue,lat,lng,starts_at,…}]}）：日期按开场时间算，已开场的自动去掉，并在图旁写小红书文案 .txt。
+剪贴板一条命令：pbpaste | python3 marketing/digest/make_map.py -
+首次用：pip install --target ~/.cache/nbq-digest/pylib Pillow segno shapely mapbox-vector-tile playwright（浏览器用本机 Chrome）。"""
 import argparse, datetime, difflib, json, math, os, re, sys, tempfile
+from zoneinfo import ZoneInfo
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CACHE = os.path.expanduser('~/.cache/nbq-digest')
@@ -34,10 +37,45 @@ def lookup(name, vs, sb):
     near = [v[0] for v in hit] or difflib.get_close_matches(name, [v[0] for v in vs] + list(sb), 4, .4)
     raise ValueError(f'「{name}」认不准，候选：{"；".join(near[:6]) or "无（写成 名字 @ 纬度 经度）"}')
 
+CITY = {'melb': ('墨尔本', 'Australia/Melbourne'), 'syd': ('悉尼', 'Australia/Sydney')}
+
+def from_raw(snap, now=None):
+    """原始 JSON → (快照, 结束日期, 标题)。for_date / 结束日按开场时间（当地）算；已开场的去掉。没有 starts_at 的原样放行。"""
+    city, tz = CITY[snap.get('city', 'melb')]
+    games = snap['games']
+    if not all(g.get('starts_at') for g in games): return snap, None, None
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    when = lambda g: datetime.datetime.fromisoformat(g['starts_at']).astimezone(ZoneInfo(tz))
+    left = sorted((g for g in games if when(g) > now), key=when)
+    if not left: sys.exit('这批球局都已开场，没有可出的图')
+    return (dict(snap, games=left, for_date=when(left[0]).date().isoformat(), dropped=len(games) - len(left)),
+            when(left[-1]).date(), f'本周，{city}附近')
+
+def caption(snap):
+    """小红书标题 + 正文。"""
+    city, tz = CITY[snap.get('city', 'melb')]
+    rows = [(datetime.datetime.fromisoformat(g['starts_at']).astimezone(ZoneInfo(tz)), g) for g in snap['games']]
+    wk = '周一 周二 周三 周四 周五 周六 周日'.split(); n = len(rows)
+    weekend = all(t.weekday() >= 4 for t, _ in rows)
+    spots = {g.get('spots_left') for _, g in rows}
+    head = f'{wk[rows[0][0].weekday()]}到{wk[rows[-1][0].weekday()]}，' if rows[0][0].date() != rows[-1][0].date() else ''
+    lead = f'{head}{n} 场都还差 {spots.pop()} 位 🎾' if len(spots) == 1 and n > 1 else f'{head}{n} 场球局在找人 🎾'
+    out = [f'标题：{"这周末" if weekend else "这几天"}{city}有 {n} 场球局缺人', '', lead]
+    day = None
+    for t, g in rows:
+        if t.date() != day: day = t.date(); out += ['', f'{wk[t.weekday()]} {t.month}/{t.day}']
+        kind = {'singles': '单打', 'doubles': '双打', 'rally': '拉球'}.get(g.get('game_type'), '球局')
+        if g.get('duration_min') not in (None, 90): kind += f' {g["duration_min"] / 60:g} 小时'
+        if g.get('utr_min') is not None and g.get('utr_max') is not None: kind += f' UTR {g["utr_min"]:g}–{g["utr_max"]:g}'
+        tags = '、'.join(v for k, v in (('newbie', '新手友好'), ('relax', '轻松')) if k in (g.get('tags') or []))
+        out.append('｜'.join(filter(None, [f'· {t:%H:%M} {g["venue"]}', kind, tags])))
+    tag = f'#{city}网球 #{city}生活 #网球搭子 #约球 #南伴球'
+    return '\n'.join(out + ['', '哪个离你近？去 nanbanqiu.app 看看，想打就报名。', '', tag]) + '\n'
+
 def read(path):
     """→ (快照 dict, 结束日期, 标题或 None)"""
-    if path.endswith('.json'):
-        s = json.load(open(path, encoding='utf-8')); return s, None, None
+    if path == '-' or path.endswith('.json'):
+        return from_raw(json.load(sys.stdin if path == '-' else open(path, encoding='utf-8')))
     vs, sb = places(); games, errs, dates, title = [], [], [], None
     for line in open(path, encoding='utf-8'):
         line = line.strip()
@@ -121,6 +159,10 @@ def main():
             png = os.path.join(a.out, name + '.png'); pg.screenshot(path=png); b.close()
         jpg = os.path.join(a.out, name + '.jpg'); Image.open(png).convert('RGB').save(jpg, quality=92, subsampling=0)
     print(f'图：{jpg}（2160×2880，无损版同名 .png）')
+    if snap.get('dropped'): print(f'已去掉 {snap["dropped"]} 场开过场的')
+    if all(g.get('starts_at') for g in snap['games']):
+        text = caption(snap); open(os.path.join(a.out, name + '.txt'), 'w', encoding='utf-8').write(text)
+        print('\n' + text)
     if M.UNLABELED: print('只画了球、没地方写名字：' + '、'.join(M.UNLABELED))
     if warn: print('文字检查：', warn)
 
