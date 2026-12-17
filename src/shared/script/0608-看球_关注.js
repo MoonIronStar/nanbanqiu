@@ -37,12 +37,12 @@ async function aoPut(kind,k,on){const[ls,fld]=AO_PUT[kind];if(!aoUid()){openAuth
   return true}
 const aoName=k=>{const p=AO.doc&&aoPlayer(AO.doc,k);return p?p.name:''};
 function aoAfterPut(kind,k,on){if(kind==='follow'){if(on)toast('已关注 '+aoName(k)+'，他出场的日子会标橙点');else aoUndo('已取消关注 '+aoName(k),'follow',k)}
-  else if(on)toast('已标记：我要去');else aoUndo('已取消「我要去」','attend',k)}
+  else if(on)toast('已加入，可以看看还有谁去');else aoUndo('已取消「我要去」','attend',k)}
 const aoFollow=async(k,on,quiet)=>{const r=await aoPut('follow',k,on);if(r&&!quiet)aoAfterPut('follow',k,on)};
 const aoAttend=async(k,on,quiet)=>{const r=await aoPut('attend',k,on);if(r&&!quiet)aoAfterPut('attend',k,on)};
 function aoUndo(t,kind,k){const pg=document.getElementById('aoPage');if(!pg)return;let e=document.getElementById('aoUndo');if(!e){e=document.createElement('div');e.id='aoUndo';e.className='ao-undo';e.setAttribute('role','status');pg.appendChild(e)}
   e.innerHTML=`<span>${esc(t)}</span><button data-ao="unundo" data-kind="${kind}" data-k="${esc(k)}">撤销</button>`;e.hidden=false;clearTimeout(e._t);e._t=setTimeout(()=>{e.hidden=true},5000)}
-aoClicks.attend=b=>aoAttend(b.dataset.s,!AOM.attend.includes(b.dataset.s));
+aoClicks.attend=b=>AOM.attend.includes(b.dataset.s)?aoViewOpen('s',b.dataset.s):aoAttend(b.dataset.s,true);   // 已加入：进场次页（那里可以退）
 aoClicks.follow=b=>aoFollow(b.dataset.k,!AOM.follows.includes(b.dataset.k));
 aoClicks.unundo=b=>{const e=document.getElementById('aoUndo');if(e)e.hidden=true;(b.dataset.kind==='attend'?aoAttend:aoFollow)(b.dataset.k,true,true)};
 aoAfter.push(()=>{aoMine().catch(e=>console.error(e))});

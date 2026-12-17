@@ -37,8 +37,8 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     T(f + ' 赛期每天一格（11~31 日共 21 格）', (await p.$$('#aoDay .ao-strip [data-d]')).length === 21);
     T(f + ' 默认选墨尔本的今天（不读手机时区）', (await on(p)) === '2027-01-18', await on(p));
     let tx = await panel(p);
-    T(f + ' 日场：开始时间、阶段；夜场：开始时间', /日场 · 11:00 开始\s*第一轮/.test(tx) && /夜场 · 19:00 开始/.test(tx), tx);
-    T(f + ' 对阵按球场、再按第几场排', tx.indexOf('Margaret Court Arena') < tx.indexOf('Rod Laver Arena · 第 1 场') && tx.indexOf('Rod Laver Arena · 第 1 场') < tx.indexOf('Rod Laver Arena · 第 2 场 · 13:00 后'), tx);
+    T(f + ' 日场：开始时间、阶段；夜场：开始时间', /日场\s*11:00\s*第一轮/.test(tx) && /夜场\s*19:00/.test(tx), tx);
+    T(f + ' 对阵按时间、同一时间按球场和第几场排', tx.indexOf('Margaret Court Arena') < tx.indexOf('Rod Laver Arena · 第 1 场') && tx.indexOf('Rod Laver Arena · 第 1 场') < tx.indexOf('Rod Laver Arena · 第 2 场') && /13:00\s*后/.test(tx), tx);
     T(f + ' 改时间标出原时间；名字转义', /时间改了（原 1月18日 夜场）/.test(tx) && /辛纳<b>x<\/b> 对 郑钦文/.test(tx), tx);
     T(f + ' 夜场没有比赛写「对阵还没公布」；「当天还有」转义', /对阵还没公布/.test(tx) && /当天还有[\s\S]*球迷日<i>/.test(tx), tx);
     await p.evaluate(() => { document.getElementById('aoCards').dataset.keep = '1' });

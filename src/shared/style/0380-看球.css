@@ -126,17 +126,52 @@
 .ao-his>div:first-child b::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--tone);vertical-align:1px}
 .ao-his>div:first-child button{min-height:40px;padding:0 4px;background:none;font-size:13px;color:var(--mut)}
 .ao-his .ao-when{margin:0}
-.ao-dayp{margin-top:8px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
-.ao-dayp h3{margin:0 0 4px;font-size:17px}
-.ao-sess{margin-top:12px;padding:2px 0}
-.ao-sess.hl{box-shadow:0 0 0 2px var(--g);border-radius:10px}
-.ao-sess h4{margin:0 0 4px;font-size:13px;font-weight:600;letter-spacing:.04em;color:var(--mut)}
-.ao-sess h4 span{margin-left:8px;color:var(--g)}
-.ao-sess ul{margin:0;padding:0;list-style:none}
-.ao-sess li{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}
-.ao-sess li span{float:right;font-size:13px;color:var(--mut)}
-.ao-sess .ao-moved{display:block;font-size:13px;color:var(--amber)}
-.ao-sess .ao-none{margin:0;font-size:15px;color:var(--mut)}
+.ao-dayp{margin-top:8px}
+.ao-sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ao-sess{position:relative;padding:18px 0 4px;border-top:1px solid var(--line)}
+.ao-sess.hl{margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:12px;background:var(--gs)}
+.ao-sh2{display:flex;align-items:flex-start;gap:12px}
+.ao-sh2>div{flex:1;min-width:0}
+.ao-sh2 h4{display:flex;align-items:baseline;gap:10px;margin:0}
+.ao-sh{padding:0;background:none;color:var(--ink);font:700 17px/1.4 "Iowan Old Style",Georgia,"Songti SC",serif}
+.ao-sh2 time{font:400 13px "Iowan Old Style",Georgia,"Songti SC",serif;color:var(--mut)}
+.ao-sh2 p{margin:2px 0 0;font-size:13px;color:var(--mut)}
+.ao-go{flex:none;min-width:84px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--g);color:#fff;font-size:13px;font-weight:600;transition:background-color .2s,color .2s,transform .15s}
+.ao-go[aria-pressed="true"]{background:var(--gs);color:var(--g)}
+.ao-go:disabled{background:var(--line);color:var(--mut)}
+.ao-go:active{transform:scale(.96)}
+.ao-sess ul{margin:8px 0 0;padding:0;list-style:none}
+.ao-sess li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ao-sess li time{flex:none;width:42px}
+.ao-sess li time b{display:block;font:700 15px "Iowan Old Style",Georgia,"Songti SC",serif}
+.ao-sess li time small{display:block;font-size:12px;color:var(--mut)}
+.ao-pls{display:flex;flex:none}
+.ao-pl{width:30px;height:30px;padding:0;border-radius:999px;border:2px solid var(--bg);background:color-mix(in srgb,var(--tone) 12%,var(--card));color:var(--tone);font:600 13px "Iowan Old Style",Georgia,"Songti SC",serif}
+.ao-pl+.ao-pl{margin-left:-8px}
+.ao-sess li div{flex:1;min-width:0}
+.ao-sess li div b{display:block;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.ao-sess li div span{display:block;font-size:12px;color:var(--mut)}
+.ao-sess li em{display:block;font-size:12px;font-style:normal;color:var(--mut)}
+.ao-sess li .ao-go{min-width:0;min-height:32px;padding:0 10px;border:1px solid color-mix(in srgb,var(--g) 28%,transparent);background:none;color:var(--g)}
+.ao-sess li .ao-go[aria-pressed="true"]{background:var(--gs)}
+.ao-sess:not(.all) li:nth-child(n+6){display:none}
+.ao-allm{width:100%;min-height:44px;background:none;color:var(--g);font-size:13px;font-weight:600}
+.ao-sess .ao-moved{display:block;font-size:12px;color:var(--amber)}
+.ao-sess .ao-none,.ao-dayp>.ao-none{margin:6px 0 0;font-size:13px;color:var(--mut)}
+.ao-whor{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:6px 0;background:none;color:var(--ink);text-align:left}
+.ao-whor .ao-faces .av{width:26px;height:26px}
+.ao-whor>span:not(.ao-faces){flex:1;min-width:0}
+.ao-whor b{display:block;font-size:13px}
+.ao-whor em{display:block;font-style:normal;font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ao-whor i{font-style:normal;font-size:17px;color:var(--mut)}
+.ao-ex{padding-top:14px;border-top:1px solid var(--line)}
+.ao-ex h4{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--mut)}
+.ao-ex ul{margin:0;padding:0;list-style:none}
+.ao-ex li{display:flex;gap:16px;padding:11px 0;font-size:15px}
+.ao-ex li+li{border-top:1px solid var(--line)}
+.ao-ex li span{flex:none;min-width:34px;font-size:13px;color:var(--mut)}
+.ao-ex li b{min-width:0;font-weight:600}
+@media(min-width:600px){.ao-two{display:grid;grid-template-columns:1fr 1fr;column-gap:28px;align-items:start}}
 /* 全部场次页、现场指南、页脚（§9 #8 后半）：打开全部场次时 aoMain 带 ao-sub，其余区块藏起来 */
 .ao-more{display:block;width:100%;min-height:44px;margin-top:10px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--g);font-size:15px}
 .ao-sub>.ao-sec:not(#aoSched),.ao-sub>.ao-foot,.ao-sub>.ao-fail{display:none}
@@ -158,11 +193,7 @@
 .ao-undo[hidden]{display:none}
 .ao-undo span{flex:1;min-width:0}
 .ao-undo button{min-height:36px;padding:0 10px;background:none;color:var(--bg);font-size:14px;font-weight:700}
-/* 我要去、绿勾（§9 #15） */
-.ao-sess{position:relative}
-.ao-go{float:right;min-height:32px;padding:0 12px;border:1px solid var(--g);border-radius:999px;background:none;color:var(--g);font-size:13px}
-.ao-go[aria-pressed="true"]{background:var(--gs)}.ao-go:disabled{border-color:var(--line);color:var(--mut)}
-.ao-sh{display:block;padding:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left}
+/* 绿勾（§9 #15） */
 .ao-ck{font-size:12px;line-height:12px;font-style:normal;font-weight:700;color:var(--g)}
 /* 帖子行、首页「正在约 / 大家在聊」（§9 #16，原型 v36 .y-row / .pt）：头像 36、标题 15、说明 13、标签 12 */
 .ao-list{margin:0;padding:0;list-style:none}
