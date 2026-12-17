@@ -59,7 +59,7 @@ function nbqFlowLogin(why){
  * 提交 / 失败 / 成功全部复用原来的 npFinish → nbqNpDone，只是忙与错误走 NbqFlow 的 busy / err（keep：出错不清空输入）。 */
 function nbqFlowProfile(){
   NP.ntrp=NP_LV.some(x=>x[1]===NP.ntrp)?NP.ntrp:3;   // 默认「能对拉」；从旧弹层带过来的别的数值落回默认
-  const sh=$('#sheet');if(sh&&sh.classList.contains('show')){UI.sheetBack=null;sbaBlur();sh.classList.remove('show');$('#sbg').classList.remove('show')}   // 底下还留着旧的验证码弹层（登录整页没开时）：直接收起，不走 closeSheet（它会记「放弃登录」）
+  const sh=$('#sheet');if(sh&&sh.classList.contains('show')){UI.sheetBack=null;sbaBlur();sh.classList.remove('show');$('#sbg').classList.remove('show');if(typeof nbqPromptSheetGone==='function')nbqPromptSheetGone()}   // 底下还留着旧的验证码弹层（登录整页没开时）：直接收起，不走 closeSheet（它会记「放弃登录」）
   clearInterval(AUTH.t);
   NbqFlow.open({name:'profile',steps:[
     {id:'profile',title:'欢迎来到南伴球 👋',cta:'开始约球',

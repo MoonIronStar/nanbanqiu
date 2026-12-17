@@ -10,9 +10,12 @@
  "sources": {
   "confirmed": [
    "https://ausopen.com/whats-on",
-   "https://ausopen.com/sites/default/files/2026-08/ao27-provisional-schedule_final.pdf"
+   "https://ausopen.com/sites/default/files/2026-08/ao27-provisional-schedule_final.pdf",
+   "https://ausopen.com/aolive",
+   "https://prod-practice-api.ausopen.com/practice-schedule"
   ],
-  "fetched": "2026-12-10"
+  "fetched": "2026-12-17",
+  "pdf_last_modified": "Thu, 13 Aug 2026 01:03:11 GMT"
  },
  "notes": [
   "01-10 是热身周首日（Kids Tennis Day 儿童日，无比赛）；01-11 资格赛首日。依据：官网 whats-on「Opening Week Sunday 10 – Saturday 16 January」+ Kids Tennis Day Sunday 10 January；官方临时赛程 PDF 日期列从 11/01 起、资格赛 11/01–16/01、正赛 17–24、25–31。PDF 注明 version current as of August 2026，日期与赛程可能调整",
@@ -310,7 +313,7 @@
  "files": "同目录: matches/courts/venues/events/practice/fan_experience.json；社区 UGC 在南伴球数据库，不放这里",
  "other_events_basis": "按 2026 官方接口各赛事首末日平移（2026 Day N → 2027 Day N）：双打 D3–14、混双 D5–13、青少年 D7–15、轮椅资格赛 D9、轮椅正赛 D11–14；青少年资格赛日期无官方数据",
  "qualifying_basis": "2026 官方：Q1 周一二、Q2 周三、Q3 周四（共4天，各128签）；2027 资格赛 11 日起，故 Q3 推算在 14 日；15 日无资格赛（待官方确认）",
- "version": "0.3.0",
+ "version": "0.4.1",
  "changelog": [
   {
    "version": "0.1.0",
@@ -331,6 +334,11 @@
    "version": "0.4.0",
    "date": "2026-12-10",
    "change": "01-10/01-11 口径按官网 whats-on 与官方临时赛程 PDF 定稿；sources.confirmed 换成有效页面"
+  },
+  {
+   "version": "0.4.1",
+   "date": "2026-12-17",
+   "change": "12-17 复查：官网赛期 10–31 Jan 2027、临时赛程 PDF（Last-Modified 2026-08-13）无变化；日期/轮次不改；记录 pdf_last_modified 供每日同步比对"
   }
  ],
  "schema_version": "2.0.0"

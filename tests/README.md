@@ -52,7 +52,7 @@ node tests/run_all.mjs --jobs=2 --list --update-snapshots
 4. **放哪**：有明确断言的写到 `frontend/` 或 `admin/`，最后一行输出 `<文件名>: N passed, M failed`，失败 `process.exit(1)`；`frontend/*.js` 自动加入 `run_all`（默认超时 300s），要别的判定 / 超时才在 `run_all.mjs` 写 `add()`；`admin/` 仍要登记。新 pg 接口测试从 `pg/api_events.mjs` 头部复制；新前台真实模式用例往 `real_data.js` / `real_write.js` 的假 /api 加路由，不另起浏览器。
 5. **新事件**先写进 `spec/events_spec.md`（唯一来源），static / schema / frontend / admin 四处按它核对。
 6. **新目录 / 新测试 / 新服务端目录** → 同步 `tests/lib/select.mjs` 的 `RULES`（`unit/select` 核对每个名字都匹配真实测试）。
-7. **很慢的测试（> 60s）** → 登记 `tests/spec/test_weights.json`（分片均衡用）；刷新：看最近一次 tests 运行「用时最长」注解前 15 项。
+7. **很慢的测试（> 60s）** → 登记 `tests/spec/test_weights.json`（分片均衡用）；刷新：取该次运行每个任务日志里的实测用时（`gh api repos/<仓库>/actions/runs/<运行号>/jobs` 拿任务号，再 `gh api --allow-escape-sequences repos/<仓库>/actions/jobs/<任务号>/logs | grep "通过 "`），已登记的照实更新、没登记的 ≥30s 补上。各片用时差 3 分钟以上就刷一次（没登记的按 15s 分，12-17 `input_visible@aria` 实跑 690s 漏登记）。
 8. **键盘 / iOS 输入法 / 推送 / 登录 / Service Worker**：Playwright 模拟不了真机，写模拟（手动加 `.kb`、手发 `compositionend` + Enter）并**仍须真机看过**（`真机清单.md`）。
 9. **别写「总数」断言**（会因别人加一项就红，11-10 冲突治理）；假请求头里别放中文；`page.evaluate` 访问不到 node 变量，要传参。
 
