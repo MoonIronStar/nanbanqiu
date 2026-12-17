@@ -15,14 +15,15 @@ async function aoApi(m,path,b,idem){if(!aoUid())return{ok:false,code:'login_requ
 function aoMarks(){const doc=AO.doc;if(!doc)return;
   if(aoTicketKey()!==AO_TK)aoDraw();   // 票根卡出现 / 消失 / 换了一场：整页重画，再往下按最新状态标
   const dots=aoDots(doc,AOM.follows);
-  document.querySelectorAll('#aoDay .ao-strip [data-d]').forEach(b=>{b.querySelector('.ao-dot')?.remove();const t=dots[b.dataset.d];if(t)b.insertAdjacentHTML('beforeend',`<i class="ao-dot${t.sure?' sure':''}" aria-label="${esc(aoDotText(doc,t))}"></i>`)});
+  document.querySelectorAll('#aoDay .ao-strip [data-d]').forEach(b=>{b.querySelector('.ao-dot')?.remove();const t=dots[b.dataset.d];if(t)b.querySelector('u').insertAdjacentHTML('afterbegin',`<i class="ao-dot${t.sure?' sure':''}" aria-label="${esc(aoDotText(doc,t))}"></i>`)});
   const p=document.getElementById('aoDayP');if(p&&AO_DAY)p.innerHTML=aoDayHTML(doc,AO_DAY);
-  document.querySelectorAll('#aoDay .ao-strip [data-d]').forEach(b=>{b.querySelector('.ao-ck')?.remove();if(AOM.attend.some(k=>aoSessionParts(k).day===b.dataset.d))b.insertAdjacentHTML('beforeend','<i class="ao-ck" aria-label="我要去">✓</i>')});
+  document.querySelectorAll('#aoDay .ao-strip [data-d]').forEach(b=>{b.querySelector('.ao-ck')?.remove();if(AOM.attend.some(k=>aoSessionParts(k).day===b.dataset.d))b.querySelector('u').insertAdjacentHTML('beforeend','<i class="ao-ck" aria-label="我要去">✓</i>')});
   document.querySelectorAll('[data-ao="attend"]').forEach(b=>aoGoBtn(b,AOM.attend.includes(b.dataset.s)));
   if(typeof aoViewDraw==='function')aoViewDraw();
   if(typeof aoPollMarks==='function')aoPollMarks();
-  document.querySelectorAll('.ao-follow[data-k]').forEach(b=>{const on=AOM.follows.includes(b.dataset.k);b.setAttribute('aria-pressed',on);b.textContent=on?'已关注':'关注'})}
-const aoFollowBtn=k=>`<button class="ao-follow" data-ao="follow" data-k="${esc(k)}" aria-pressed="${AOM.follows.includes(k)}">${AOM.follows.includes(k)?'已关注':'关注'}</button>`;
+  document.querySelectorAll('.ao-follow[data-k]').forEach(b=>{const on=AOM.follows.includes(b.dataset.k);b.setAttribute('aria-pressed',on);b.textContent=(on?'已关注':'关注')+(b.dataset.n||'')});
+  aoStarsDraw();aoKeyDraw()}
+const aoFollowBtn=(k,n='')=>`<button class="ao-follow${n?' ao-cta':''}" data-ao="follow" data-k="${esc(k)}" data-n="${esc(n)}" aria-pressed="${AOM.follows.includes(k)}">${AOM.follows.includes(k)?'已关注':'关注'}${esc(n)}</button>`;
 let AO_MP=null;   // 这个账号的「我的」正在读：写之前先等它读完，免得读回的旧数据盖掉刚改的
 function aoMine(){const u=aoUid();if(u===AOM.uid)return AO_MP||Promise.resolve();AOM.uid=u;AOM.follows=[];AOM.attend=[];AOM.votes={};AOM.tally={};AO_MP=null;aoMarks();if(!u)return Promise.resolve();
   return AO_MP=(async()=>{const r=await aoApi('GET','/api/watch/summary');if(AOM.uid!==u)return;   // 期间换了账号：丢掉
