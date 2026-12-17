@@ -11,7 +11,7 @@ const STX_LBL={users:'活跃球友',anon_visitors:'未登录访客',started:'到
   active_people:'活跃人数',fill_rate:'人齐率',env:'打开方式',inapp_users:'在 App 内打开的人',moved:'换到浏览器',acted:'之后有操作',outcome:'结果',n:'次数',type:'类型',step:'步',name:'步骤',
   posts:'发布',posters:'发布人数',balls:'点网球',replies:'回复',with_photo:'带照片',with_topic:'带话题',with_venue:'带球场',later:'稍后公开',replies_closed:'关闭回复',hides:'被隐藏',hide_topic:'不看这个话题',hide_user:'不看这个人',hide_far:'太远不看',reports:'举报',deleted:'作者删除',photos_blurred:'照片打码',
   topic_id:'话题',title:'话题',interactions:'互动',body:'内容',venue:'球场',author:'作者',has_photo:'有照片',still_public:'还公开',status:'状态',prev_posts:'上期发布',reply_minutes:'平均回复（分钟）',event:'事件',category:'类别',description:'说明',props:'属性',source:'谁上报',replaced_by:'合并到'};
-Object.assign(STX_LBL,{prompts:'这次打开出了几个提示',open_n:'打开次数',shown:'出现',prompt:'提示',suppressed:'被挡',held:'别的提示正开着',busy:'正在打字或看详情',sys_budget:'这次已问过系统权限',ctx_budget:'这次已出过情境提示',outranked:'让给更要紧的',other:'其他原因'});
+Object.assign(STX_LBL,{prompts:'这次打开出了几个提示',shown:'出现',prompt:'提示',suppressed:'被挡',held:'别的提示正开着',busy:'正在打字或看详情',sys_budget:'这次已问过系统权限',ctx_budget:'这次已出过情境提示',outranked:'让给更要紧的',other:'其他原因'});
 Object.assign(STX_LBL,{campaign:'小红书海报（xhs_月日）',applicants:'申请的人',joined:'成局（被接受）的人'});
 const STX_PCT=new Set(['rate','fill_rate','with_photo','with_topic','with_venue','later','replies_closed']);
 const stxFmt=(k,v)=>v==null?'—':typeof v==='boolean'?(v?'是':'否'):STX_PCT.has(k)&&typeof v==='number'?(v<=1?Math.round(v*100):Math.round(v))+'%':typeof v==='number'?(Number.isInteger(v)?v.toLocaleString('zh-CN'):(+v.toFixed(1)).toLocaleString('zh-CN')):String(v);

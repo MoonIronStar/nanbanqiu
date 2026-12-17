@@ -9,7 +9,7 @@ try {
   const RANGE = h => `&from=${new Date(Date.now() - h * 3600e3).toISOString()}&to=${new Date(Date.now() + 864e5).toISOString()}`;
   const get = (ck = as.operator, extra = RANGE(24 * 30)) => call('GET', '/admin/api/stats?fns=prompt_opens,prompt_by_id' + extra, { cookie: ck });
   let r = await get(); const z = r.j?.data?.prompt_opens;
-  T('没数据：四档都在、全 0；每个提示 9 行都在、全 0', r.s === 200 && z?.map(x => x.prompts).join() === '0 个,1 个,2 个,3 个及以上' && z.every(x => x.open_n === 0) && r.j.data.prompt_by_id?.length === 9 && r.j.data.prompt_by_id.every(x => x.shown === 0 && x.suppressed === 0), r.j);
+  T('没数据：四档都在、全 0；每个提示 9 行都在、全 0', r.s === 200 && z?.map(x => x.prompts).join() === '0 个,1 个,2 个,3 个及以上' && z.every(x => x.n === 0) && r.j.data.prompt_by_id?.length === 9 && r.j.data.prompt_by_id.every(x => x.shown === 0 && x.suppressed === 0), r.j);
   // 设备 a：打开 o1 出 1 个（推送）、另一个被挡（定位 held）；打开 o2 只被挡（0 个）
   await sh(10, 'a', 'o1', 'push_auto'); await su(10, 'a', 'o1', 'geo_auto', 'held'); await su(9, 'a', 'o2', 'intro_bar', 'busy');
   // 设备 b：打开 o1（和 a 同名，但是另一台设备，是另一次打开）出 2 个；打开 o3 出 4 个（归 3 个及以上）
@@ -18,7 +18,7 @@ try {
   // 不该算的：没有 open、open 为空（不进「一次打开」，但出现 / 被挡次数照算）；未登记的编号；窗口之外；别的事件
   await sh(6, 'c', undefined, 'geo_auto'); await sh(6, 'c', '', 'geo_auto'); await sh(6, 'c', 'o9', 'not_a_prompt'); await sh(24 * 40, 'd', 'o1', 'push_auto'); await ev(5, 'e', 'a2hs_open', { id: 'push_auto', open: 'o1' });
   r = await get(); T('运营：200', r.s === 200, r);
-  const o = Object.fromEntries((r.j?.data?.prompt_opens || []).map(x => [x.prompts, x.open_n]));
+  const o = Object.fromEntries((r.j?.data?.prompt_opens || []).map(x => [x.prompts, x.n]));
   T('一次打开：0 个 1 次（a/o2 只被挡）、1 个 1 次（a/o1）、2 个 1 次（b/o1，和 a/o1 同名但是另一台设备；提醒卡报了两次只算 1 个）、3 个及以上 1 次（b/o3 四个）；c/o9 只有未登记编号，不算', o['0 个'] === 1 && o['1 个'] === 1 && o['2 个'] === 1 && o['3 个及以上'] === 1, o);
   const by = Object.fromEntries((r.j?.data?.prompt_by_id || []).map(x => [x.prompt, x]));
   T('按提示：9 个登记编号总在、按固定顺序，没出现过的全 0；未登记编号不计', r.j.data.prompt_by_id.map(x => x.prompt).join() === '账号受限提示,定位询问,推送询问,登录前放到桌面,首页引导条,通知页顶部卡,申请 / 邀约后的提醒卡,申请后放到桌面,微信里换浏览器横条' && by['通知页顶部卡'].shown === 0 && by['通知页顶部卡'].suppressed === 0, r.j.data.prompt_by_id);
@@ -28,7 +28,7 @@ try {
   T('提醒卡：出现 3（按事件条数，重复上报也算），被挡 1（这次已出过情境提示）', by['申请 / 邀约后的提醒卡']?.shown === 3 && by['申请 / 邀约后的提醒卡'].ctx_budget === 1, by['申请 / 邀约后的提醒卡']);
   T('数字是数字、没有任何 uuid', !/[0-9a-f]{8}-[0-9a-f]{4}-/.test(JSON.stringify(r.j.data)) && r.j.data.prompt_by_id.every(x => Object.entries(x).every(([k, v]) => k === 'prompt' || typeof v === 'number')), r.j.data);
   r = await get(as.viewer); T('只读角色也能看（只有次数）', r.s === 200 && Array.isArray(r.j?.data?.prompt_opens) && Array.isArray(r.j.data.prompt_by_id), r);
-  r = await get(as.operator, RANGE(7.5)); const w = Object.fromEntries(r.j.data.prompt_opens.map(x => [x.prompts, x.open_n]));
+  r = await get(as.operator, RANGE(7.5)); const w = Object.fromEntries(r.j.data.prompt_opens.map(x => [x.prompts, x.n]));
   T('时间窗口：最近 7.5 小时 → 一次打开只剩 b/o3；推送询问只剩被挡那次', w['0 个'] === 0 && w['1 个'] === 0 && w['2 个'] === 0 && w['3 个及以上'] === 1 && r.j.data.prompt_by_id.find(x => x.prompt === '推送询问')?.shown === 0, r.j.data);
   T('函数不给 nbq_user / nbq_service 执行', (await one(`select bool_or(has_function_privilege(x, f, 'execute')) b from unnest(array['nbq_user','nbq_service']) x, unnest(array['prompt_opens(timestamptz,timestamptz)','prompt_by_id(timestamptz,timestamptz)']) f`)).b === false);
   await K.done();
