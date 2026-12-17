@@ -723,6 +723,8 @@ insert into event_definitions (event,category,description,props,source,status,re
  ('a2hs_back','安装','从添加步骤回到页面，看到「放好了吗」','via(gate/other)','client','active',null),
  ('a2hs_suppressed','安装','添加到桌面提示被策略挡下（只在开了 NBQ_A2HS_POLICY_ON 的设备上记；每页面会话每入口 + 原因一次）','entry(gate/card/notif/applied/invite/wx/wxbar), reason(confirmed/claimed/backoff/session_budget/budget/lifetime_cap/gate_seen/no_install_event/ask_claimed/ask_expired)','client','active',null),
  ('a2hs_ask','安装','弹出「桌面上已经有南伴球了吗？」自述屏（每页面会话每入口一次）','entry','client','active',null),
+ ('prompt_shown','提示','已接协调器的提示弹出（提示协调器开着时；每次弹出一条）','id(acct_block/geo_auto/push_auto/a2hs_gate/intro_bar/notif_card/push_nudge/a2hs_applied/a2hs_wxbar), level(0-3), open','client','active',null),
+ ('prompt_suppressed','提示','已接协调器的提示被挡下（提示协调器开着时；同一次页面载入同一提示只记一次，取第一个原因）','id(同上), reason(held/busy/sys_budget/ctx_budget/outranked/bad), open','client','active',null),
  ('analytics_off','隐私','关闭使用数据（发完这一条后停止）','','client','active',null),
  ('analytics_on','隐私','重新打开使用数据','','client','active',null),
  ('login_open','登录','打开登录（含被动触发）','trigger(apply/create/invite/chat/manual/sideline/...), gate(skip)','client','active',null),
@@ -876,7 +878,7 @@ on conflict (event) do update set status='deprecated', replaced_by=excluded.repl
 -- 其余不在 spec 里的旧名：标记废弃（新库里不会有这些行；老库迁移时生效）
 update event_definitions set status='deprecated'
  where status='active' and event <> all (array[
-   'session_start', 'page_view', 'page_time', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back', 'a2hs_suppressed', 'a2hs_ask',
+   'session_start', 'page_view', 'page_time', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back', 'a2hs_suppressed', 'a2hs_ask', 'prompt_shown', 'prompt_suppressed',
    'analytics_off', 'analytics_on', 'login_open', 'login_send_code', 'login_resend', 'login_verify', 'login_abandon', 'login_lost', 'login_success', 'signup_complete', 'logout', 'account_blocked', 'account_delete', 'account_restore', 'filter_open',
    'filter_reset', 'filter_utr_band', 'filter_type', 'filter_tag', 'filter_radius', 'day_select', 'view_mode', 'loc_suburb_pick', 'location_allow',
    'map_day', 'map_cluster_open', 'game_select', 'game_view', 'women_lock_view', 'game_create_start', 'game_create_submit', 'game_edit',
@@ -9801,3 +9803,957 @@ begin
   return jsonb_build_object('first', true, 'added', n);
 end $$;
 insert into schema_migrations(version) values ('20261211_growth_open_v3') on conflict do nothing;
+
+-- ================= 新增球场 Keysborough Tennis Club（迁移 20261213_venue_keysborough）=================
+-- 只加数据：新库的球场和区来自 server/seed/venues_seed.sql（已含 v297），这里只记迁移版本
+insert into schema_migrations(version) values ('20261213_venue_keysborough') on conflict do nothing;
+
+-- ================= 事件字典补三条 props 说明（迁移 20261215_a2hs_props_backfill，#1274）=================
+-- 新库：上面 event_definitions 的初始数据已是这三条的新值，这里只记版本。
+insert into schema_migrations(version) values ('20261215_a2hs_props_backfill') on conflict do nothing;
+
+-- 每周球局海报 PR 1（Issue #1485；可重复执行，内容与 schema.sql 同名段落一致）。纯新增 + 同名函数换新版：不删表、不改已有行（旧行 kind 自动 = 'day'）。
+--   · digests.kind：'day'（每日，原样）/ 'week'（自然周快照，for_date = 当地该周周一）；唯一键 (city, kind, for_date)
+--   · digest_games_range(city, from, to_excl, now)：唯一口径（原 digest_games 的函数体抽出来，窗口 = 当地 [from 00:00, to_excl 00:00)）；digest_games 改成调它，日版结果不变
+--   · digest_week_snapshot(city, date 可空)：冻结一份「当地所在周（周一到周日）还没开打」的快照；已有就原样返回。日期留空 = 本周；给日期 = 那天所在的周，只收本周和下周
+--   · digest_snapshot 只认 kind='day' 的行；digest_get / digest_set_result 各加一个带 p_kind 的新签名（不设默认值，免得和老签名重载冲突），老签名改成转调 'day'，现有调用（出图 CI、发送程序）不用改；不删任何函数
+--   · 权限不变：digest_games_range / digest_week_snapshot 只给 nbq_service；digest_get / digest_set_result 只给 nbq_digest
+alter table digests add column if not exists kind text not null default 'day' check (kind in ('day','week'));
+do $$ begin
+  if exists (select 1 from pg_constraint where conrelid = 'digests'::regclass and conname = 'digests_city_for_date_key') then alter table digests drop constraint digests_city_for_date_key; end if;
+  if not exists (select 1 from pg_constraint where conrelid = 'digests'::regclass and conname = 'digests_city_kind_for_date_key') then alter table digests add constraint digests_city_kind_for_date_key unique (city, kind, for_date); end if;
+end $$;
+
+create or replace function digest_games_range(p_city text, p_from date, p_to date, p_now timestamptz default now()) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare tz text; d0 timestamptz; d1 timestamptz;
+begin
+  select c.tz into tz from cities c where c.key = p_city;
+  if tz is null or p_from is null or p_to is null or p_to <= p_from then perform nbq_err('invalid', 'city_or_date'); end if;
+  d0 := p_from::timestamp at time zone tz; d1 := p_to::timestamp at time zone tz;
+  return coalesce((select jsonb_agg(x.j order by x.starts_at, x.vname, x.share_code) from (
+    select g.starts_at, v.short_name as vname, g.share_code, jsonb_build_object(
+        'share_code', g.share_code,
+        'starts_at', g.starts_at,
+        'time', to_char(g.starts_at at time zone tz, 'HH24:MI'),
+        'duration_min', g.duration_min,
+        'game_type', g.game_type,
+        'utr_min', g.utr_min, 'utr_max', g.utr_max,
+        'capacity', g.capacity,
+        'spots_left', g.capacity - a.n - g.filled,
+        'tags', to_jsonb(array_remove(g.tags, 'women')),
+        'venue', v.short_name, 'suburb', v.suburb,
+        'lat', round(st_y(v.location::geometry)::numeric, 5), 'lng', round(st_x(v.location::geometry)::numeric, 5)) as j
+    from games g
+    join venues v on v.id = g.venue_id
+    join users u on u.id = g.host_id
+    cross join lateral (select count(*) as n from game_participants p where p.game_id = g.id and p.status = 'approved') a
+    where g.city = p_city and g.starts_at >= d0 and g.starts_at < d1 and g.starts_at > p_now
+      and g.visibility = 'public' and g.status = 'open' and not (g.tags @> array['women'])
+      and g.admin_hidden_at is null
+      and u.status = 'active'
+      and v.status = 'active' and v.merged_into is null
+      and g.capacity - a.n - g.filled > 0) x), '[]'::jsonb);
+end $$;
+create or replace function digest_games(p_city text, p_for date, p_now timestamptz default now()) returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if p_for is null then perform nbq_err('invalid', 'city_or_date'); end if;
+  return digest_games_range(p_city, p_for, p_for + 1, p_now);
+end $$;
+
+create or replace function digest_snapshot(p_city text, p_for date) returns jsonb language plpgsql security definer set search_path = public as $$
+declare tz text; today date; gs jsonb; row digests;
+begin
+  select c.tz into tz from cities c where c.key = p_city;
+  if tz is null or p_for is null then perform nbq_err('invalid', 'city_or_date'); end if;
+  today := (now() at time zone tz)::date;
+  if p_for < today or p_for > today + 2 then perform nbq_err('invalid', 'date'); end if;
+  select * into row from digests where city = p_city and kind = 'day' and for_date = p_for;
+  if not found then
+    gs := digest_games(p_city, p_for, now());
+    insert into digests(city, kind, for_date, snapshot) values (p_city, 'day', p_for, jsonb_build_object(
+      'city', p_city, 'for_date', p_for, 'taken_at', now(), 'tz', tz, 'games', gs,
+      'game_count', jsonb_array_length(gs), 'spots_total', coalesce((select sum((e->>'spots_left')::int) from jsonb_array_elements(gs) e), 0)))
+      on conflict (city, kind, for_date) do nothing;
+    select * into row from digests where city = p_city and kind = 'day' and for_date = p_for;
+  end if;
+  return jsonb_build_object('id', row.id, 'kind', row.kind, 'city', row.city, 'for_date', row.for_date, 'status', row.status, 'files', row.files, 'error', row.error, 'snapshot', row.snapshot);
+end $$;
+
+create or replace function digest_week_snapshot(p_city text, p_for date default null) returns jsonb language plpgsql security definer set search_path = public as $$
+declare tz text; mon date; this_mon date; gs jsonb; row digests;
+begin
+  select c.tz into tz from cities c where c.key = p_city;
+  if tz is null then perform nbq_err('invalid', 'city_or_date'); end if;
+  this_mon := date_trunc('week', (now() at time zone tz))::date;   -- Postgres 的 week 从周一起算
+  mon := date_trunc('week', coalesce(p_for, this_mon)::timestamp)::date;
+  if mon < this_mon or mon > this_mon + 7 then perform nbq_err('invalid', 'date'); end if;
+  select * into row from digests where city = p_city and kind = 'week' and for_date = mon;
+  if not found then
+    gs := digest_games_range(p_city, mon, mon + 7, now());
+    insert into digests(city, kind, for_date, snapshot) values (p_city, 'week', mon, jsonb_build_object(
+      'city', p_city, 'kind', 'week', 'for_date', mon, 'week_end', mon + 6, 'taken_at', now(), 'tz', tz, 'games', gs,
+      'game_count', jsonb_array_length(gs), 'spots_total', coalesce((select sum((e->>'spots_left')::int) from jsonb_array_elements(gs) e), 0)))
+      on conflict (city, kind, for_date) do nothing;
+    select * into row from digests where city = p_city and kind = 'week' and for_date = mon;
+  end if;
+  return jsonb_build_object('id', row.id, 'kind', row.kind, 'city', row.city, 'for_date', row.for_date, 'status', row.status, 'files', row.files, 'error', row.error, 'snapshot', row.snapshot);
+end $$;
+
+create or replace function digest_get(p_city text, p_for date, p_kind text) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare row digests;
+begin
+  if p_kind is null or p_kind not in ('day','week') then perform nbq_err('invalid', 'kind'); end if;
+  if p_for is null then
+    select * into row from digests where city = p_city and kind = p_kind and status in ('snapshot','failed') order by for_date limit 1;
+  else
+    select * into row from digests where city = p_city and kind = p_kind and for_date = p_for;
+  end if;
+  if not found then return null; end if;
+  return jsonb_build_object('id', row.id, 'kind', row.kind, 'city', row.city, 'for_date', row.for_date, 'status', row.status, 'files', row.files, 'error', row.error, 'snapshot', row.snapshot);
+end $$;
+
+create or replace function digest_set_result(p_city text, p_for date, p_status text, p_files jsonb, p_error text, p_kind text) returns void language plpgsql security definer set search_path = public as $$
+declare cur text;
+begin
+  if p_kind is null or p_kind not in ('day','week') then perform nbq_err('invalid', 'kind'); end if;
+  if p_status is null or p_status not in ('rendered','mailed','failed') then perform nbq_err('invalid', 'status'); end if;
+  if p_status in ('rendered','mailed') and not coalesce(jsonb_typeof(p_files) = 'array' and jsonb_array_length(p_files) between 1 and 18
+       and not exists (select 1 from jsonb_array_elements(p_files) e where jsonb_typeof(e) <> 'string' or e #>> '{}' !~ '^[A-Za-z0-9_][A-Za-z0-9/_.-]{0,199}$' or e #>> '{}' ~ '\.\.'), false) then perform nbq_err('invalid', 'files'); end if;
+  if p_status = 'failed' and (p_error is null or p_error = '') then perform nbq_err('invalid', 'error'); end if;
+  select status into cur from digests where city = p_city and kind = p_kind and for_date = p_for for update;
+  if not found then perform nbq_err('not_found'); end if;
+  if p_status = 'mailed' and cur = 'snapshot' then perform nbq_err('invalid', 'order'); end if;   -- 没出图不能记「已发邮件」
+  update digests set status = p_status,
+    files = case when p_status = 'failed' then files else p_files end,
+    error = case when p_status = 'failed' then left(p_error, 200) else null end,
+    rendered_at = case when p_status = 'rendered' then now() else rendered_at end,
+    mailed_at = case when p_status = 'mailed' then now() else mailed_at end
+  where city = p_city and kind = p_kind and for_date = p_for;
+end $$;
+
+-- 老签名留着（不删函数）：2 参 / 5 参调用 = 日行，原样兼容；新签名带 kind，不设默认值（设了会和老签名重载冲突）
+create or replace function digest_get(p_city text, p_for date default null) returns jsonb language sql stable security definer set search_path = public as $$ select digest_get(p_city, p_for, 'day') $$;
+create or replace function digest_set_result(p_city text, p_for date, p_status text, p_files jsonb default null, p_error text default null) returns void language sql security definer set search_path = public as $$ select digest_set_result(p_city, p_for, p_status, p_files, p_error, 'day') $$;
+
+revoke execute on function digest_games_range(text, date, date, timestamptz), digest_week_snapshot(text, date), digest_get(text, date), digest_set_result(text, date, text, jsonb, text), digest_get(text, date, text), digest_set_result(text, date, text, jsonb, text, text)
+  from public, anon, authenticated, nbq_user, nbq_admin, nbq_viewer, nbq_service, nbq_digest;
+grant execute on function digest_games_range(text, date, date, timestamptz), digest_week_snapshot(text, date) to nbq_service;
+grant execute on function digest_get(text, date), digest_set_result(text, date, text, jsonb, text), digest_get(text, date, text), digest_set_result(text, date, text, jsonb, text, text) to nbq_digest;
+
+insert into schema_migrations(version) values ('20261216_digest_week') on conflict do nothing;
+
+-- 每周球局海报 PR 3（Issue #1485；可重复执行，内容与 schema.sql 同名段落一致）：后台「每日海报」页区分日 / 周。依赖 20261216_digest_week（digests.kind）。
+--   · admin_digest_list：每行多返回 kind（day / week）；排序 for_date 倒序、同日 day 在 week 前
+--   · 新函数 admin_digest_file_k(city, date, name, kind)：周一的日行和周行日期相同，必须按 kind 取；周版的操作日志 target 多一段 week:。老的 admin_digest_file 3 参函数原样保留（不删函数，下个发布再清）
+create or replace function admin_digest_list(p_days int default 30) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare a admin_users; p admin_perms;
+begin
+  select * into a from admin_users where id = nbq_admin_id();
+  if not found or a.disabled then perform nbq_err('admin_session_expired'); end if;
+  select * into p from admin_perms where action = 'digest.view';
+  if not found or not (a.role = any(p.roles)) then perform nbq_err('admin_forbidden', 'digest.view'); end if;
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'kind', d.kind, 'city', d.city, 'for_date', d.for_date, 'status', d.status, 'error', d.error, 'rendered_at', d.rendered_at, 'mailed_at', d.mailed_at,
+      'spots_total', coalesce((d.snapshot->>'spots_total')::int, 0),
+      'files', (select coalesce(jsonb_agg(regexp_replace(f, '^.*/', '') order by o), '[]') from jsonb_array_elements_text(d.files) with ordinality t(f, o) where f ~ '(^|/)posters/'),
+      'games', (select coalesce(jsonb_agg(jsonb_build_object('code', e->>'share_code', 'time', e->>'time', 'venue', e->>'venue', 'spots_then', (e->>'spots_left')::int,
+          'spots_now', case when gm.id is null or gm.status <> 'open' or gm.visibility <> 'public' or gm.admin_hidden_at is not null then 0 else greatest(gm.capacity - n.c - gm.filled, 0) end) order by o), '[]')
+        from jsonb_array_elements(d.snapshot->'games') with ordinality t(e, o)
+        left join games gm on gm.share_code = e->>'share_code'
+        left join lateral (select count(*)::int c from game_participants gp where gp.game_id = gm.id and gp.status = 'approved') n on true)
+    ) order by d.for_date desc, d.kind, d.city)
+    from digests d where d.for_date >= (now() at time zone 'Australia/Melbourne')::date - least(greatest(coalesce(p_days, 30), 1), 90)
+      and (a.cities is null or d.city = any(a.cities))), '[]'::jsonb);
+end $$;
+create or replace function admin_digest_file_k(p_city text, p_for date, p_name text, p_kind text default 'day') returns text language plpgsql security definer set search_path = public as $$
+declare adm uuid; cs text[]; k text;
+begin
+  if p_kind is null or p_kind not in ('day','week') then perform nbq_err('invalid', 'kind'); end if;
+  adm := nbq_admin_act('digest.view', 'digest:' || coalesce(p_city, '') || ':' || case when p_kind = 'week' then 'week:' else '' end || coalesce(p_for::text, '') || '/' || coalesce(left(p_name, 80), ''));
+  select cities into cs from admin_users where id = adm;
+  if cs is not null and not (p_city = any(cs)) then perform nbq_err('admin_forbidden', 'city'); end if;
+  select f into k from digests d, jsonb_array_elements_text(d.files) f
+   where d.city = p_city and d.kind = p_kind and d.for_date = p_for and f ~ '(^|/)posters/' and regexp_replace(f, '^.*/', '') = p_name limit 1;
+  if k is null then perform nbq_err('not_found'); end if;
+  return k;
+end $$;
+revoke execute on function admin_digest_list(int), admin_digest_file_k(text, date, text, text) from public, nbq_user, nbq_viewer, nbq_service;
+grant execute on function admin_digest_list(int), admin_digest_file_k(text, date, text, text) to nbq_admin;
+
+insert into schema_migrations(version) values ('20261217_digest_admin_kind') on conflict do nothing;
+-- ================= 一月看球 M2 关注 / 场次 / 投票 / 看球帖扩展（迁移 20261215_watch_social，#1006）=================
+-- 一月看球 M2（#1006，ADR 0028，2026-12-15）：关注、我要去、投票、看球帖扩展表。可重复运行，纯新增（不改旧行为）。
+--   · sb_posts 加 scene：null = 场边（所有旧行），'ao27' = 看球。本迁移不写入任何看球帖；场边读取加 scene is null 过滤在第二批 #13 随发帖接口一起上
+--   · watch_post：看球帖 1:1 扩展行；约看相关列（meet_*、capacity、thread_id、cancelled_at）第三批才用，先建好避免再迁移
+--   · watch_follow / watch_attend / watch_vote：只能读自己的行，写走接口函数（#12）；别人只能看聚合数字
+-- 回退：整个页面由开关 off_ao 熄灭；新表无人依赖，可 drop。
+alter table sb_posts add column if not exists scene text check (scene is null or scene ~ '^[a-z][a-z0-9_-]{0,31}$');
+grant select (scene) on sb_posts to nbq_user;
+create index if not exists sb_posts_scene on sb_posts (scene, publish_at desc, id desc) where scene is not null and status = 'visible' and deleted_at is null;
+
+create table if not exists watch_post (
+  post_id      uuid primary key references sb_posts(id) on delete cascade,
+  event_id     text not null check (event_id ~ '^[a-z][a-z0-9_-]{0,31}$'),
+  player_key   text check (player_key is null or player_key ~ '^[a-z0-9_-]{1,40}$'),
+  session_key  text check (session_key is null or session_key ~ '^\d{4}-\d{2}-\d{2}:[dn]$'),
+  meet_at      time,
+  meet_place   text check (meet_place is null or char_length(meet_place) between 1 and 60),
+  capacity     smallint check (capacity is null or capacity in (2,4,6)),
+  thread_id    uuid references threads(id) on delete set null,
+  cancelled_at timestamptz,
+  created_at   timestamptz not null default now(),
+  check ((meet_at is null) = (meet_place is null)),
+  check (meet_at is null or session_key is not null),
+  check (capacity is null or meet_at is not null)
+);
+create index if not exists watch_post_session on watch_post (event_id, session_key, created_at desc);
+create index if not exists watch_post_player on watch_post (event_id, player_key, created_at desc);
+
+create table if not exists watch_follow (
+  user_id    uuid not null references users(id) on delete cascade,
+  event_id   text not null check (event_id ~ '^[a-z][a-z0-9_-]{0,31}$'),
+  player_key text not null check (player_key ~ '^[a-z0-9_-]{1,40}$'),
+  created_at timestamptz not null default now(),
+  primary key (user_id, event_id, player_key)
+);
+create index if not exists watch_follow_player on watch_follow (event_id, player_key);
+
+create table if not exists watch_attend (
+  user_id     uuid not null references users(id) on delete cascade,
+  event_id    text not null check (event_id ~ '^[a-z][a-z0-9_-]{0,31}$'),
+  session_key text not null check (session_key ~ '^\d{4}-\d{2}-\d{2}:[dn]$'),
+  created_at  timestamptz not null default now(),
+  primary key (user_id, event_id, session_key)
+);
+create index if not exists watch_attend_session on watch_attend (event_id, session_key);
+
+create table if not exists watch_vote (
+  user_id    uuid not null references users(id) on delete cascade,
+  event_id   text not null check (event_id ~ '^[a-z][a-z0-9_-]{0,31}$'),
+  poll_id    text not null check (poll_id ~ '^[a-z0-9_-]{1,40}$'),
+  choice     smallint not null check (choice between 0 and 31),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, event_id, poll_id)
+);
+create index if not exists watch_vote_poll on watch_vote (event_id, poll_id, choice);
+
+alter table watch_post enable row level security;
+drop policy if exists svc_all on watch_post; create policy svc_all on watch_post to nbq_service using (true) with check (true);
+drop policy if exists adm_read on watch_post; create policy adm_read on watch_post for select to nbq_admin using (true);
+revoke all on watch_post from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant all on watch_post to nbq_service; grant select on watch_post to nbq_admin;
+alter table watch_follow enable row level security;
+drop policy if exists svc_all on watch_follow; create policy svc_all on watch_follow to nbq_service using (true) with check (true);
+drop policy if exists adm_read on watch_follow; create policy adm_read on watch_follow for select to nbq_admin using (true);
+revoke all on watch_follow from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant all on watch_follow to nbq_service; grant select on watch_follow to nbq_admin;
+alter table watch_attend enable row level security;
+drop policy if exists svc_all on watch_attend; create policy svc_all on watch_attend to nbq_service using (true) with check (true);
+drop policy if exists adm_read on watch_attend; create policy adm_read on watch_attend for select to nbq_admin using (true);
+revoke all on watch_attend from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant all on watch_attend to nbq_service; grant select on watch_attend to nbq_admin;
+alter table watch_vote enable row level security;
+drop policy if exists svc_all on watch_vote; create policy svc_all on watch_vote to nbq_service using (true) with check (true);
+drop policy if exists adm_read on watch_vote; create policy adm_read on watch_vote for select to nbq_admin using (true);
+revoke all on watch_vote from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant all on watch_vote to nbq_service; grant select on watch_vote to nbq_admin;
+-- 前台：帖子扩展行跟着帖子的可见性；关注 / 场次 / 投票只读自己的
+grant select on watch_post, watch_follow, watch_attend, watch_vote to nbq_user;
+drop policy if exists watch_post_read on watch_post;
+create policy watch_post_read on watch_post for select to nbq_user using (sb_post_readable(post_id, nbq_uid()));
+drop policy if exists own_read on watch_follow;  create policy own_read on watch_follow for select to nbq_user using (user_id = nbq_uid());
+drop policy if exists own_read on watch_attend;  create policy own_read on watch_attend for select to nbq_user using (user_id = nbq_uid());
+drop policy if exists own_read on watch_vote;    create policy own_read on watch_vote   for select to nbq_user using (user_id = nbq_uid());
+insert into schema_migrations(version) values ('20261215_watch_social') on conflict do nothing;
+
+-- 一月看球 #12（#1006，ADR 0028）：关注 / 我要去 / 投票的接口函数 + 首屏 summary。可重复运行，纯新增（不改旧函数、不改表）。
+--   · 写接口一律「写目标状态」不是切换，重试安全；只走 api_watch_* security definer 函数，前台角色读自己的行靠 M2 的 own_read 策略
+--   · 开关服务端也拦：off_ao（整页）、off_ao_social（发帖回复，#13 用）。开关行在 app_switches（off_* 只存已开的）
+--   · 球员键 / 场次键 / 投票编号必须在最新已发布配置里（watch_bad_key）；场次结束后不能再改「我要去」（watch_session_past）；投票有 closes 就按它截止（watch_poll_closed）
+--   · 场次结束时间（墨尔本）：日场 18:00，夜场次日 02:00（方案没给定值，先取保守常量，改它只改函数）
+-- 回退：纯新增，前台开关 off_ao 熄灭即可；函数可 drop。
+create or replace function watch_gate(p_social boolean default false) returns void language plpgsql stable security definer set search_path = public as $$
+begin
+  if exists (select 1 from app_switches where key = 'off_ao' and is_on) or (p_social and exists (select 1 from app_switches where key = 'off_ao_social' and is_on)) then
+    perform nbq_err('watch_off');
+  end if;
+end $$;
+
+create or replace function watch_doc(p_event text) returns jsonb language sql stable security definer set search_path = public as $$
+  select doc from watch_content where event_id = p_event order by version desc limit 1 $$;
+
+create or replace function watch_session_over(p_session text, p_at timestamptz default now()) returns boolean language sql immutable set search_path = public as $$
+  select p_at >= ((left(p_session, 10)::date + case when right(p_session, 1) = 'd' then interval '18 hours' else interval '1 day 2 hours' end)::timestamp at time zone 'Australia/Melbourne') $$;
+
+create or replace function api_watch_follow(p_event text, p_player text, p_on boolean) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); st text;
+begin
+  st := can_act(u, 'create'); if st is not null then perform nbq_err('account_' || st); end if;
+  perform watch_gate();
+  if p_event is null or p_player is null or p_on is null or p_event !~ '^[a-z][a-z0-9_-]{0,31}$' then perform nbq_err('invalid'); end if;
+  if not exists (select 1 from jsonb_array_elements(coalesce(watch_doc(p_event) -> 'players', '[]')) x where x ->> 'key' = p_player) then perform nbq_err('watch_bad_key', 'player'); end if;
+  perform nbq_rate(u::text, 'watch_follow');
+  if p_on then insert into watch_follow(user_id, event_id, player_key) values (u, p_event, p_player) on conflict do nothing;
+  else delete from watch_follow where user_id = u and event_id = p_event and player_key = p_player; end if;
+  return jsonb_build_object('player', p_player, 'on', p_on, 'fans', (select count(*) from watch_follow where event_id = p_event and player_key = p_player));
+end $$;
+
+create or replace function api_watch_attend(p_event text, p_session text, p_on boolean) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); st text;
+begin
+  st := can_act(u, 'create'); if st is not null then perform nbq_err('account_' || st); end if;
+  perform watch_gate();
+  if p_event is null or p_session is null or p_on is null or p_event !~ '^[a-z][a-z0-9_-]{0,31}$' then perform nbq_err('invalid'); end if;
+  if not exists (select 1 from jsonb_array_elements(coalesce(watch_doc(p_event) -> 'sessions', '[]')) x where x ->> 'key' = p_session) then perform nbq_err('watch_bad_key', 'session'); end if;
+  if watch_session_over(p_session) then perform nbq_err('watch_session_past'); end if;
+  perform nbq_rate(u::text, 'watch_follow');
+  if p_on then insert into watch_attend(user_id, event_id, session_key) values (u, p_event, p_session) on conflict do nothing;
+  else delete from watch_attend where user_id = u and event_id = p_event and session_key = p_session; end if;
+  return jsonb_build_object('session', p_session, 'on', p_on, 'going', (select count(*) from watch_attend where event_id = p_event and session_key = p_session));
+end $$;
+
+create or replace function api_watch_vote(p_event text, p_poll text, p_choice int) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); st text; pl jsonb;
+begin
+  st := can_act(u, 'create'); if st is not null then perform nbq_err('account_' || st); end if;
+  perform watch_gate();
+  if p_event is null or p_poll is null or p_choice is null or p_event !~ '^[a-z][a-z0-9_-]{0,31}$' or p_choice not between 0 and 31 then perform nbq_err('invalid'); end if;
+  select x into pl from jsonb_array_elements(coalesce(watch_doc(p_event) -> 'polls', '[]')) x where x ->> 'id' = p_poll;
+  if pl is null then perform nbq_err('watch_bad_key', 'poll'); end if;
+  if jsonb_typeof(pl -> 'options') = 'array' and p_choice >= jsonb_array_length(pl -> 'options') then perform nbq_err('invalid', 'choice'); end if;
+  if pl ->> 'closes' is not null and now() >= (pl ->> 'closes')::timestamptz then perform nbq_err('watch_poll_closed'); end if;
+  perform nbq_rate(u::text, 'watch_vote');
+  insert into watch_vote(user_id, event_id, poll_id, choice) values (u, p_event, p_poll, p_choice)
+    on conflict (user_id, event_id, poll_id) do update set choice = excluded.choice, updated_at = now();
+  return jsonb_build_object('poll', p_poll, 'choice', p_choice);
+end $$;
+
+-- 首屏聚合（没登录也能读）：每场我要去人数、每球员关注数、每个投票各选项票数；登录后另带我的关注 / 场次 / 投票。热帖在 #13 发帖读帖落地后补（现在 hot = []）
+create or replace function api_watch_summary(p_event text) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare u uuid := nbq_uid();
+begin
+  if p_event is null or p_event !~ '^[a-z][a-z0-9_-]{0,31}$' then perform nbq_err('invalid'); end if;
+  perform watch_gate();
+  return jsonb_build_object('event', p_event,
+    'going', coalesce((select jsonb_object_agg(session_key, n) from (select session_key, count(*) n from watch_attend where event_id = p_event group by 1) t), '{}'),
+    'fans',  coalesce((select jsonb_object_agg(player_key, n) from (select player_key, count(*) n from watch_follow where event_id = p_event group by 1) t), '{}'),
+    'votes', coalesce((select jsonb_object_agg(poll_id, c) from (select poll_id, jsonb_object_agg(choice::text, n) c from (select poll_id, choice, count(*) n from watch_vote where event_id = p_event group by 1, 2) a group by 1) t), '{}'),
+    'hot', '[]'::jsonb,
+    'me', case when u is null then null else jsonb_build_object(
+      'follows', coalesce((select jsonb_agg(player_key order by created_at) from watch_follow where user_id = u and event_id = p_event), '[]'),
+      'attends', coalesce((select jsonb_agg(session_key order by session_key) from watch_attend where user_id = u and event_id = p_event), '[]'),
+      'votes',   coalesce((select jsonb_object_agg(poll_id, choice) from watch_vote where user_id = u and event_id = p_event), '{}')) end);
+end $$;
+
+insert into rate_rules(rule, grp, win, max_hits, per_key, code, note) values
+ ('watch_follow_min', 'watch_follow', '1 minute', 30, false, 'watch_follow_limit', '看球：关注 / 我要去，每分钟 30 次（写目标状态，重试不占额外）'),
+ ('watch_vote_min',   'watch_vote',   '1 minute', 10, false, 'watch_vote_limit',   '看球：投票 / 改票，每分钟 10 次')
+on conflict (rule) do nothing;
+
+revoke execute on function watch_gate(boolean), watch_doc(text), watch_session_over(text, timestamptz), api_watch_follow(text, text, boolean), api_watch_attend(text, text, boolean), api_watch_vote(text, text, int), api_watch_summary(text) from public, anon, authenticated, nbq_viewer, nbq_admin;
+grant execute on function api_watch_follow(text, text, boolean), api_watch_attend(text, text, boolean), api_watch_vote(text, text, int), api_watch_summary(text) to nbq_user, nbq_service;
+grant execute on function watch_gate(boolean), watch_doc(text), watch_session_over(text, timestamptz) to nbq_user, nbq_service;
+insert into schema_migrations(version) values ('20261216_watch_api_state') on conflict do nothing;
+
+-- 一月看球 #13（#1006，ADR 0028）：发帖函数 api_watch_post。可重复运行，纯新增（不改旧函数、不改表）。
+--   · 看球帖 = sb_posts（scene='ao27'、forever、城市 melb、无话题）+ watch_post 扩展行；标题即正文，限 60 字；回复沿用场边 api_sb_reply
+--   · 开关：off_ao（整页）、off_ao_social（发帖回复）服务端都拦（watch_off）；约看（meet）第三批才做，现在带 meet 一律 invalid
+--   · 禁链接（同场边正则）；「转票 / 出票 / 加价 / 收票」词拦截（watch_ticket_trade：走官方转售，维州反黄牛 + 门票条款）
+--   · 限频：每小时 5 条、每天 20 条（watch_post_limit，与场边 sb_post 分开计）；球员 / 场次键必须在最新已发布配置里（watch_bad_key）
+-- 回退：关 off_ao_social；函数可 drop。
+create or replace function api_watch_post(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_sb_gate(); b text; pk text; sk text; doc jsonb; pid uuid; pub timestamptz;
+begin
+  perform watch_gate(true);
+  if jsonb_typeof(p) is distinct from 'object' or (p ? 'meet' and jsonb_typeof(p -> 'meet') <> 'null') then perform nbq_err('invalid'); end if;
+  if jsonb_typeof(p -> 'text') is distinct from 'string' then perform nbq_err('invalid', 'text'); end if;
+  b := btrim(p ->> 'text'); pk := nullif(p ->> 'player', ''); sk := nullif(p ->> 'session', '');
+  if char_length(b) not between 1 and 60 then perform nbq_err('invalid', 'text'); end if;
+  if b ~* '(https?://|www\.|[a-z0-9-]+\.(com|net|org|au|cn|io|me|co)(\M|/))' then perform nbq_err('message_link'); end if;
+  if b ~ '(转票|出票|加价|收票|转让.{0,3}票|票.{0,3}转让)' then perform nbq_err('watch_ticket_trade'); end if;
+  doc := watch_doc('ao27');
+  if pk is not null and not exists (select 1 from jsonb_array_elements(coalesce(doc -> 'players', '[]')) x where x ->> 'key' = pk) then perform nbq_err('watch_bad_key', 'player'); end if;
+  if sk is not null and not exists (select 1 from jsonb_array_elements(coalesce(doc -> 'sessions', '[]')) x where x ->> 'key' = sk) then perform nbq_err('watch_bad_key', 'session'); end if;
+  perform nbq_rate(u::text, 'watch_post');
+  insert into sb_posts(user_id, city, body, forever, scene) values (u, 'melb', b, true, 'ao27') returning id, publish_at into pid, pub;
+  insert into watch_post(post_id, event_id, player_key, session_key) values (pid, 'ao27', pk, sk);
+  return jsonb_build_object('id', pid, 'publish_at', pub, 'player', pk, 'session', sk);
+end $$;
+
+insert into rate_rules(rule, grp, win, max_hits, per_key, code, note) values
+ ('watch_post_hour', 'watch_post', '1 hour',   5, false, 'watch_post_limit', '看球：发帖每小时 5 条'),
+ ('watch_post_day',  'watch_post', '24 hours', 20, false, 'watch_post_limit', '看球：发帖每天 20 条')
+on conflict (rule) do nothing;
+
+revoke execute on function api_watch_post(jsonb) from public, anon, authenticated, nbq_viewer, nbq_admin;
+grant execute on function api_watch_post(jsonb) to nbq_user, nbq_service;
+insert into schema_migrations(version) values ('20261217_watch_posts') on conflict do nothing;
+
+-- 一月看球 M3（#1006，ADR 0028，第三批 #23）：约看成员表、聊天线程加 watch 类型、通知加「有人加入」。可重复运行，纯新增（不改旧行为）。
+--   · watch_member：约看帖的成员（含发起人）。退出 / 被移出都留行（left_at、removed），名额只数「left_at 为空」的人；写走接口函数（#24），前台只读自己的行
+--   · threads.kind 加 'watch'：组聊天线程。watch 线程不挂球局也不挂私信双方，由 watch_post.thread_id 指向它（一帖一线程）；thread_member / api_message_send / nbq_chat_notify 对 watch 的处理在 #25，
+--     在那之前 thread_member 对 watch 一律为假（前台读不到、发不了），所以本迁移不会让任何人多看到东西
+--   · notif_kind 加 'watch_join'：只加枚举值，不在本迁移里用它（同一事务里新枚举值不能用，55P04）；产生函数与推送规则在 #25
+-- 回退：整个约看由开关 off_ao_meet 熄灭；watch 线程和 watch_member 此时无数据，可 drop 表、还原两条 threads 约束。
+alter table threads drop constraint if exists threads_kind_check;
+alter table threads add constraint threads_kind_check check (kind in ('game','dm','watch'));
+alter table threads drop constraint if exists threads_check;
+alter table threads add constraint threads_check check (
+  (kind = 'game' and game_id is not null)
+  or (kind = 'dm' and user_a is not null and user_b is not null and user_a < user_b)
+  or (kind = 'watch' and game_id is null and user_a is null and user_b is null));
+create unique index if not exists watch_post_thread_uq on watch_post (thread_id) where thread_id is not null;
+
+alter type notif_kind add value if not exists 'watch_join';   -- 有人加入了你的约看（附 sb_post_id；新前台点开去搭子组，旧前台打开帖子）
+
+create table if not exists watch_member (
+  post_id   uuid not null references watch_post(post_id) on delete cascade,
+  user_id   uuid not null references users(id) on delete cascade,
+  is_host   boolean not null default false,
+  joined_at timestamptz not null default now(),
+  left_at   timestamptz,
+  removed   boolean not null default false,
+  primary key (post_id, user_id),
+  check (not removed or left_at is not null)
+);
+create index if not exists watch_member_user on watch_member (user_id, joined_at desc) where left_at is null;
+create unique index if not exists watch_member_host_uq on watch_member (post_id) where is_host;
+
+alter table watch_member enable row level security;
+drop policy if exists svc_all on watch_member; create policy svc_all on watch_member to nbq_service using (true) with check (true);
+drop policy if exists adm_read on watch_member; create policy adm_read on watch_member for select to nbq_admin using (true);
+revoke all on watch_member from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant all on watch_member to nbq_service; grant select on watch_member to nbq_admin;
+-- 前台：只读自己的行（组里别人是谁、有几人，走 #24 的接口函数并过滤屏蔽）
+grant select on watch_member to nbq_user;
+drop policy if exists own_read on watch_member; create policy own_read on watch_member for select to nbq_user using (user_id = nbq_uid());
+insert into schema_migrations(version) values ('20261216_watch_member') on conflict do nothing;
+
+-- 一月看球 #24（#1006，ADR 0028，第三批）：约看的加入 / 退出 / 移出 / 取消。可重复运行，纯新增（不改旧函数、不改表）。
+--   · 加入 = 一个事务：锁父行 watch_post（同 api_sb_reply / gp_guard）→ 查开关、可见、没取消、场次没结束、没被移出、与在组成员无屏蔽 → 锁内数人 → upsert 成员 → 补「我要去」
+--   · 已在组再点 = 成功（幂等，不占限频）；退出再加入 = 把 left_at 清空（可能已满）；被移出（removed）不能再加入
+--   · 发起人不能退出，只能取消（watch_cannot_join）；取消 = cancelled_at 置位，成员行保留（组变只读、通知成员在 #25）
+--   · 开关服务端拦：off_ao、off_ao_meet（加入 / 移出 / 取消；退出不拦，关了也要能走）
+--   · 招呼（hello）只校验不落地：第一条组消息要等 #25 的聊天扩展；通知发起人也在 #25
+-- 回退：纯新增，前台开关 off_ao_meet 熄灭即可；函数可 drop。
+create or replace function watch_meet_gate() returns void language plpgsql stable security definer set search_path = public as $$
+begin
+  perform watch_gate();
+  if exists (select 1 from app_switches where key = 'off_ao_meet' and is_on) then perform nbq_err('watch_off'); end if;
+end $$;
+
+-- 锁住约看帖的父行并读出要用的字段；不是约看帖 / 看不到 = not_found
+create or replace function watch_meet_lock(p_post uuid, p_uid uuid) returns watch_post language plpgsql security definer set search_path = public as $$
+declare w watch_post;
+begin
+  select * into w from watch_post where post_id = p_post and meet_at is not null for update;
+  if not found or not sb_post_public(p_post, p_uid) then perform nbq_err('not_found'); end if;
+  return w;
+end $$;
+
+create or replace function api_watch_join(p_post uuid, p_hello text default null) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); st text; w watch_post; m watch_member; n int;
+begin
+  st := can_act(u, 'create'); if st is not null then perform nbq_err('account_' || st); end if;
+  perform watch_meet_gate();
+  if p_post is null or char_length(coalesce(p_hello, '')) > 60 then perform nbq_err('invalid'); end if;
+  if p_hello ~* '(https?://|www\.|[a-z0-9-]+\.(com|net|org|au|cn|io|me|co)(\M|/))' then perform nbq_err('message_link'); end if;
+  if p_hello ~ '(转票|出票|加价|收票|转让.{0,3}票|票.{0,3}转让)' then perform nbq_err('watch_ticket_trade'); end if;
+  w := watch_meet_lock(p_post, u);
+  select * into m from watch_member where post_id = p_post and user_id = u;
+  if found and m.left_at is null then return jsonb_build_object('post', p_post, 'joined', true, 'members', (select count(*) from watch_member where post_id = p_post and left_at is null)); end if;
+  if found and m.removed then perform nbq_err('watch_cannot_join'); end if;
+  if w.cancelled_at is not null or watch_session_over(w.session_key) then perform nbq_err('watch_meet_closed'); end if;
+  if exists (select 1 from watch_member x where x.post_id = p_post and x.left_at is null and is_blocked(u, x.user_id)) then perform nbq_err('watch_cannot_join'); end if;
+  perform nbq_rate(u::text, 'watch_join');
+  select count(*) into n from watch_member where post_id = p_post and left_at is null;
+  if n >= least(coalesce(w.capacity, 30), 30) then perform nbq_err('watch_meet_full'); end if;
+  insert into watch_member(post_id, user_id) values (p_post, u) on conflict (post_id, user_id) do update set left_at = null, joined_at = now();
+  insert into watch_attend(user_id, event_id, session_key) values (u, w.event_id, w.session_key) on conflict do nothing;
+  return jsonb_build_object('post', p_post, 'joined', true, 'members', n + 1);
+end $$;
+
+create or replace function api_watch_leave(p_post uuid) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); st text; w watch_post;
+begin
+  st := can_act(u, 'create'); if st is not null then perform nbq_err('account_' || st); end if;
+  perform watch_gate();
+  if p_post is null then perform nbq_err('invalid'); end if;
+  select * into w from watch_post where post_id = p_post and meet_at is not null for update;
+  if not found then perform nbq_err('not_found'); end if;
+  if exists (select 1 from watch_member where post_id = p_post and user_id = u and is_host) then perform nbq_err('watch_cannot_join'); end if;
+  update watch_member set left_at = now() where post_id = p_post and user_id = u and left_at is null;
+  return jsonb_build_object('post', p_post, 'joined', false);
+end $$;
+
+create or replace function api_watch_remove(p_post uuid, p_user uuid) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); st text; w watch_post;
+begin
+  st := can_act(u, 'create'); if st is not null then perform nbq_err('account_' || st); end if;
+  perform watch_meet_gate();
+  if p_post is null or p_user is null then perform nbq_err('invalid'); end if;
+  w := watch_meet_lock(p_post, u);
+  if not exists (select 1 from sb_posts where id = p_post and user_id = u) then perform nbq_err('not_host'); end if;
+  if p_user = u then perform nbq_err('watch_cannot_join'); end if;
+  update watch_member set left_at = coalesce(left_at, now()), removed = true where post_id = p_post and user_id = p_user;
+  if not found then perform nbq_err('not_found'); end if;
+  return jsonb_build_object('post', p_post, 'removed', p_user);
+end $$;
+
+create or replace function api_watch_cancel(p_post uuid) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); st text; w watch_post;
+begin
+  st := can_act(u, 'create'); if st is not null then perform nbq_err('account_' || st); end if;
+  perform watch_meet_gate();
+  if p_post is null then perform nbq_err('invalid'); end if;
+  w := watch_meet_lock(p_post, u);
+  if not exists (select 1 from sb_posts where id = p_post and user_id = u) then perform nbq_err('not_host'); end if;
+  update watch_post set cancelled_at = coalesce(cancelled_at, now()) where post_id = p_post;
+  return jsonb_build_object('post', p_post, 'cancelled', true);
+end $$;
+
+insert into rate_rules(rule, grp, win, max_hits, per_key, code, note) values
+ ('watch_join_day', 'watch_join', '1 day', 10, false, 'watch_join_limit', '看球：加入约看，每天 10 次（已在组再点不计）')
+on conflict (rule) do nothing;
+
+revoke execute on function watch_meet_gate(), watch_meet_lock(uuid, uuid), api_watch_join(uuid, text), api_watch_leave(uuid), api_watch_remove(uuid, uuid), api_watch_cancel(uuid) from public, anon, authenticated, nbq_viewer, nbq_admin;
+grant execute on function api_watch_join(uuid, text), api_watch_leave(uuid), api_watch_remove(uuid, uuid), api_watch_cancel(uuid) to nbq_user, nbq_service;
+grant execute on function watch_meet_gate(), watch_meet_lock(uuid, uuid) to nbq_user, nbq_service;
+insert into schema_migrations(version) values ('20261218_watch_join') on conflict do nothing;
+-- 一月看球 #21（#1006，ADR 0028，方案 §4.5）：导出与注销。可重复运行，只重定义两个函数（内容 = 上一版 + 下面三处改动）。
+--   · api_export_me：场边段只含场边帖（scene is null）；新增 watch 段（帖子、关注、我要去、投票）
+--   · job_anonymize_deleted：注销满 30 天匿名化时，删 watch_follow / watch_attend / watch_vote（帖子、回复随场边现有匿名化）
+-- 回退：把两个函数换回上一版（20261208_growth_logs 里的定义）；数据不用动。
+create or replace function api_export_me() returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); out jsonb;
+begin
+  perform nbq_rate(u::text, 'export');
+  select jsonb_build_object(
+    'exported_at', now(),
+    'about', '这是南伴球保存的你的个人信息（隐私政策第 6 条）。不含别人对你的私下评价和举报人身份；有疑问请写信给 privacy@nanbanqiu.app。',
+    'profile', (select to_jsonb(x) - 'auth_id' - 'email_unsub_token' from users x where x.id = u),
+    'clubs', (select coalesce(jsonb_agg(jsonb_build_object('venue', v.name, 'since', c.created_at)), '[]') from user_clubs c join venues v on v.id = c.venue_id where c.user_id = u),
+    'suburb_picks', (select coalesce(jsonb_agg(to_jsonb(s) - 'user_id'), '[]') from user_suburb_picks s where s.user_id = u),
+    'games_hosted', (select coalesce(jsonb_agg(jsonb_build_object('share_code', g.share_code, 'starts_at', g.starts_at, 'venue', v.name, 'type', g.game_type, 'status', g.status, 'note', g.note) order by g.starts_at), '[]')
+                      from games g join venues v on v.id = g.venue_id where g.host_id = u),
+    'games_joined', (select coalesce(jsonb_agg(jsonb_build_object('share_code', g.share_code, 'starts_at', g.starts_at, 'venue', v.name, 'status', p.status, 'message', p.message,
+                       'applied_at', p.created_at, 'decided_at', p.decided_at, 'left_at', p.left_at, 'attendance', p.attendance) order by g.starts_at), '[]')
+                      from game_participants p join games g on g.id = p.game_id join venues v on v.id = g.venue_id where p.user_id = u and p.role = 'player'),
+    'invites', (select coalesce(jsonb_agg(jsonb_build_object('direction', case when i.from_user = u then 'sent' else 'received' end, 'other', o.nickname,
+                       'starts_at', i.starts_at, 'status', i.status, 'note', i.note, 'created_at', i.created_at) order by i.created_at), '[]')
+                 from invites i join users o on o.id = case when i.from_user = u then i.to_user else i.from_user end where u in (i.from_user, i.to_user)),
+    'messages', (select coalesce(jsonb_agg(jsonb_build_object('thread', m.thread_id, 'from', case when m.sender_id = u then '我' else s.nickname end, 'body', m.body, 'at', m.created_at) order by m.created_at), '[]')
+                  from messages m join users s on s.id = m.sender_id where thread_member(m.thread_id, u) and (m.sender_id = u or not m.hidden)),
+    'my_preferences', (select coalesce(jsonb_agg(jsonb_build_object('player', o.nickname, 'pref', p.pref, 'updated_at', p.updated_at)), '[]') from player_prefs p join users o on o.id = p.target_id where p.user_id = u),
+    'impressions_given', (select coalesce(jsonb_agg(jsonb_build_object('player', o.nickname, 'kinds', i.kinds, 'at', i.created_at)), '[]') from impressions i join users o on o.id = i.to_id where i.from_id = u),
+    'impressions_received_count', (select count(*) from impressions i where i.to_id = u),
+    'kudos_received_count', (select count(*) from kudos k where k.to_id = u),
+    'noshow_against_me', (select coalesce(jsonb_agg(jsonb_build_object('game', g.share_code, 'starts_at', g.starts_at)), '[]') from v_confirmed_noshow n join games g on g.id = n.game_id where n.user_id = u),
+    'appeals', (select coalesce(jsonb_agg(to_jsonb(a) - 'user_id'), '[]') from noshow_appeals a where a.user_id = u),
+    'reports_made', (select coalesce(jsonb_agg(jsonb_build_object('target_type', r.target_type, 'reason', r.reason, 'note', r.note, 'status', r.status, 'at', r.created_at)), '[]') from reports r where r.reporter_id = u),
+    'blocked', (select coalesce(jsonb_agg(jsonb_build_object('player', o.nickname, 'at', b.created_at)), '[]') from blocks b join users o on o.id = b.blocked_id where b.blocker_id = u),
+    -- 球拍 / UTR / 球友（#71，11-10）：自己填的 UTR 主页编号和确认时间已在 profile 里（users 整行）；这里补改动历史、球拍、球友关系和申请
+    --   球友申请：我发出的被「忽略」时导出里不显示被忽略（和界面一致，发起人永远不知道）：24 小时内算「等待中」，过期算「已失效」
+    'utr_history', (select coalesce(jsonb_agg(jsonb_build_object('at', c.at, 'old_utr', c.old_utr, 'new_utr', c.new_utr, 'old_estimated', c.old_est, 'new_estimated', c.new_est) order by c.at), '[]') from utr_changes c where c.user_id = u),
+    'rackets', (select coalesce(jsonb_agg(jsonb_build_object('slot', r.slot, 'brand', r.brand, 'series', r.series, 'added_at', r.created_at, 'updated_at', r.updated_at, 'brand_id', r.brand_id, 'series_id', r.series_id, 'other_text', r.other_text, 'other_brand_text', r.other_brand_text, 'nickname', r.nickname) order by r.slot), '[]') from user_rackets r where r.user_id = u),
+    'catalogue_submissions', (select coalesce(jsonb_agg(jsonb_build_object('text', t.text, 'created_at', t.created_at) order by t.created_at), '[]') from catalogue_submissions t where t.user_id = u),
+    'buddies', (select coalesce(jsonb_agg(jsonb_build_object('player', o.nickname, 'since', b.created_at) order by b.created_at), '[]') from buddies b join users o on o.id = case when b.user_a = u then b.user_b else b.user_a end where u in (b.user_a, b.user_b)),
+    'buddy_requests', (select coalesce(jsonb_agg(jsonb_build_object('direction', case when r.from_user = u then 'sent' else 'received' end, 'player', o.nickname, 'source', r.source, 'created_at', r.created_at,
+                         'status', case when r.from_user = u and r.status = 'ignored' then (case when r.expires_at > now() then 'pending' else 'expired' end) else r.status end,
+                         'responded_at', case when r.from_user = u and r.status = 'ignored' then null else r.responded_at end) order by r.created_at), '[]')
+                  from buddy_requests r join users o on o.id = case when r.from_user = u then r.to_user else r.from_user end where u in (r.from_user, r.to_user)),
+    -- 场边（第七批 S2c，表在 ㉕）：自己的发布（含后台隐藏的、过了 24 小时在相册里的；删了的不含）、回复、点过的网球、不感兴趣、发起的话题、浏览数
+    --   不含：后台隐藏原因、照片识别标签和审核结果（和前台一样拿不到）；别人给我的网球只有数量（在发布里）
+    'sideline', jsonb_build_object(
+      'posts', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'at', p.created_at, 'publish_at', p.publish_at, 'city', p.city, 'body', p.body,
+                   'topic', t.title, 'floor', p.floor, 'venue', v.name, 'tone', p.tone, 'replies_open', p.replies_open,
+                   'photos', (select coalesce(jsonb_agg(ph.storage_key order by ph.idx), '[]') from sb_photos ph where ph.post_id = p.id),
+                   'balls', p.balls, 'replies', p.replies, 'views', p.views, 'shares', p.shares) order by p.created_at), '[]')
+                from sb_posts p left join sb_topics t on t.id = p.topic_id left join venues v on v.id = p.venue_id where p.user_id = u and p.deleted_at is null and p.scene is null),
+      'replies', (select coalesce(jsonb_agg(jsonb_build_object('post', r.post_id, 'to', o.nickname, 'body', r.body, 'at', r.created_at) order by r.created_at), '[]')
+                  from sb_replies r left join users o on o.id = r.to_user where r.user_id = u and r.deleted_at is null),
+      'balls_given', (select coalesce(jsonb_agg(jsonb_build_object('post', b.post_id, 'at', b.created_at) order by b.created_at), '[]') from sb_balls b where b.user_id = u),
+      'not_interested', (select coalesce(jsonb_agg(jsonb_build_object('post', h.post_id, 'reason', h.reason, 'at', h.created_at) order by h.created_at), '[]') from sb_hides h where h.user_id = u),
+      'topics_started', (select coalesce(jsonb_agg(jsonb_build_object('title', t.title, 'at', t.created_at) order by t.created_at), '[]') from sb_topics t where t.created_by = u),
+      'viewed_count', (select count(*) from sb_views w where w.viewer = u::text)),
+    -- 一月看球（#1006 #21，方案 §4.5）：我的帖子（含球员 / 场次标签）、关注、我要去、投票；回复、网球仍在上面的 sideline 里
+    'watch', jsonb_build_object(
+      'posts', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'at', p.created_at, 'publish_at', p.publish_at, 'text', p.body, 'event', w.event_id, 'player', w.player_key, 'session', w.session_key,
+                   'balls', p.balls, 'replies', p.replies, 'views', p.views, 'shares', p.shares) order by p.created_at), '[]')
+                from sb_posts p join watch_post w on w.post_id = p.id where p.user_id = u and p.deleted_at is null),
+      'follows', (select coalesce(jsonb_agg(jsonb_build_object('event', f.event_id, 'player', f.player_key, 'at', f.created_at) order by f.created_at), '[]') from watch_follow f where f.user_id = u),
+      'attends', (select coalesce(jsonb_agg(jsonb_build_object('event', a.event_id, 'session', a.session_key, 'at', a.created_at) order by a.created_at), '[]') from watch_attend a where a.user_id = u),
+      'votes', (select coalesce(jsonb_agg(jsonb_build_object('event', v.event_id, 'poll', v.poll_id, 'choice', v.choice, 'at', v.updated_at) order by v.updated_at), '[]') from watch_vote v where v.user_id = u)),
+    'account_status_history', (select coalesce(jsonb_agg(jsonb_build_object('from', l.from_status, 'to', l.to_status, 'reason', l.reason, 'at', l.created_at) order by l.created_at), '[]') from user_status_log l where l.user_id = u),
+    'notifications', (select coalesce(jsonb_agg(jsonb_build_object('kind', n.kind, 'at', n.created_at, 'read_at', n.read_at) order by n.created_at), '[]') from notifications n where n.user_id = u),
+    'devices', (select coalesce(jsonb_agg(jsonb_build_object('platform', d.platform, 'push_on', d.push_endpoint is not null, 'last_active_at', d.last_active_at, 'created_at', d.created_at)), '[]') from user_devices d where d.user_id = u),
+    'emails_sent', (select coalesce(jsonb_agg(jsonb_build_object('subject', e.subject, 'status', e.status, 'sent_at', e.sent_at)), '[]') from email_outbox e where e.user_id = u),
+    'growth', nbq_growth_export(u),   -- 我的网球手帐（#992）
+    'usage_events', (select coalesce(jsonb_agg(jsonb_build_object('event', e.event, 'screen', e.screen, 'at', e.occurred_at) order by e.occurred_at), '[]') from events e where e.user_id = u)
+  ) into out;
+  return out;
+end $$;
+create or replace function job_anonymize_deleted(p_now timestamptz default now()) returns int language plpgsql security definer set search_path = public as $$
+declare t0 timestamptz := clock_timestamp(); n int;
+begin
+  update users set phone_e164 = 'deleted:' || id, nickname = '已注销', last_initial = null, wechat_id = null, email = null, auth_id = null,
+         avatar_kind = 'letter', avatar_animal = null, card_theme = 'court', gender = null, gender_review = false,
+         signup_device = null, signup_ip = null, email_unsub_token = null, anonymized_at = p_now
+   where status = 'deleted' and anonymized_at is null and status_since <= p_now - interval '30 days';
+  get diagnostics n = row_count;
+  delete from identity_links l using users u where u.id = l.user_id and u.anonymized_at = p_now;
+  delete from user_devices d using users u where u.id = d.user_id and u.anonymized_at = p_now;
+  delete from push_subscriptions s using users u where u.id = s.user_id and u.anonymized_at = p_now;
+  delete from player_prefs p using users u where u.id = p.user_id and u.anonymized_at = p_now;
+  delete from gender_changes g using users u where u.id = g.user_id and u.anonymized_at = p_now;
+  delete from user_rackets r using users u where u.id = r.user_id and u.anonymized_at = p_now;
+  delete from catalogue_submissions t using users u where u.id = t.user_id and u.anonymized_at = p_now;   -- 我的球拍（#60 A2）：注销即删，不保留
+  delete from buddies b using users u where u.anonymized_at = p_now and u.id in (b.user_a, b.user_b);   -- 球友（#110）：注销即删，对方那边也随之消失
+  delete from watch_follow w using users u where u.id = w.user_id and u.anonymized_at = p_now;   -- 一月看球（#21）：关注、我要去、投票随注销删除（帖子 / 回复随场边现有匿名化）
+  delete from watch_attend w using users u where u.id = w.user_id and u.anonymized_at = p_now;
+  delete from watch_vote w using users u where u.id = w.user_id and u.anonymized_at = p_now;
+  perform nbq_growth_wipe(p_now);   -- 我的网球手帐（#992）：记录、笔记、体会
+  delete from buddy_requests r using users u where u.anonymized_at = p_now and u.id in (r.from_user, r.to_user);
+  update email_outbox e set to_email = 'deleted', status = case when e.status = 'queued' then 'skipped' else e.status end,
+         skip_reason = case when e.status = 'queued' then 'email_bad' else e.skip_reason end
+    from users u where u.id = e.user_id and u.anonymized_at = p_now;
+  return nbq_job_log('anonymize_deleted', n, t0);
+end $$;
+
+insert into schema_migrations(version) values ('20261218_watch_privacy') on conflict do nothing;
+
+-- 提示协调器统一埋点（T8 #1432）：两个事件名已写在上面 event_definitions 段和白名单里
+insert into schema_migrations(version) values ('20261216_prompt_events') on conflict do nothing;
+
+-- 一月看球 #13b（#1006，ADR 0028）：场边后台统计不把看球帖算进去（场边读取 scene is null 过滤的最后一块）。可重复运行，只重定义 6 个统计函数
+--   （内容 = 上一版 + 只数 scene is null 的帖子；sb_stat_topics 不用改：看球帖没有话题，本来就不进 topic_id is not null 的统计）。
+-- 回退：把这 6 个函数换回上一版（20261208_sb_forever 及更早迁移里的定义）；数据不用动。
+create or replace function sb_stat_kpis(p_city text, p_from timestamptz, p_to timestamptz)
+returns table(posts bigint, posters bigint, balls bigint, replies bigint, with_photo numeric, views bigint) language sql stable security definer set search_path = public as $$
+  with p as (select * from sb_posts where scene is null and (p_city is null or city = p_city) and publish_at >= p_from and publish_at < p_to and deleted_at is null)
+  select count(*), count(distinct user_id),
+         (select count(*) from sb_balls b join p on p.id = b.post_id),
+         (select count(*) from sb_replies r join p on p.id = r.post_id where r.deleted_at is null),
+         round(avg((photo_count > 0)::int), 4), coalesce(sum(views), 0)
+  from p
+$$;
+
+create or replace function sb_stat_courts(p_city text, p_from timestamptz, p_to timestamptz)
+returns table(venue_id uuid, name text, posts bigint, views bigint, interactions bigint) language sql stable security definer set search_path = public as $$
+  select v.id, v.name, count(*), sum(p.views), sum(p.balls + p.replies)
+    from sb_posts p join venues v on v.id = p.venue_id
+   where p.scene is null and (p_city is null or p.city = p_city) and p.publish_at >= p_from and p.publish_at < p_to and p.deleted_at is null
+   group by v.id, v.name order by 3 desc
+$$;
+
+create or replace function sb_stat_top_posts(p_city text, p_from timestamptz, p_to timestamptz, p_limit int default 20)
+returns table(post_id uuid, body text, topic_id text, venue text, author text, has_photo boolean, views int, balls int, replies int, shares int, still_public boolean, status text)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.body, p.topic_id, v.short_name, u.nickname, p.photo_count > 0, p.views, p.balls, p.replies, p.shares,
+         p.forever or now() < p.publish_at + interval '24 hours', p.status
+    from sb_posts p join users u on u.id = p.user_id left join venues v on v.id = p.venue_id
+   where p.scene is null and (p_city is null or p.city = p_city) and p.publish_at >= p_from and p.publish_at < p_to and p.deleted_at is null
+   order by p.views desc, p.balls desc limit greatest(1, least(p_limit, 100))
+$$;
+
+create or replace function sb_stat_heat(p_city text, p_from timestamptz, p_to timestamptz)
+returns table(dow int, hour int, posts bigint) language sql stable security definer set search_path = public as $$
+  select extract(isodow from p.publish_at at time zone c.tz)::int, extract(hour from p.publish_at at time zone c.tz)::int, count(*)
+    from sb_posts p join cities c on c.key = p.city
+   where p.scene is null and (p_city is null or p.city = p_city) and p.publish_at >= p_from and p.publish_at < p_to and p.deleted_at is null
+   group by 1, 2 order by 1, 2
+$$;
+
+create or replace function sb_stat_choices(p_city text, p_from timestamptz, p_to timestamptz)
+returns table(posts bigint, with_topic numeric, with_venue numeric, with_photo numeric, later numeric, replies_closed numeric) language sql stable security definer set search_path = public as $$
+  select count(*), round(avg((topic_id is not null)::int), 4), round(avg((venue_id is not null)::int), 4), round(avg((photo_count > 0)::int), 4),
+         round(avg((publish_at > created_at + interval '30 minutes')::int), 4), round(avg((not replies_open)::int), 4)
+    from sb_posts where scene is null and (p_city is null or city = p_city) and created_at >= p_from and created_at < p_to
+$$;
+
+create or replace function sb_stat_negative(p_city text, p_from timestamptz, p_to timestamptz)
+returns table(hides bigint, hide_topic bigint, hide_user bigint, hide_far bigint, reports bigint, deleted bigint, photos_blurred bigint) language sql stable security definer set search_path = public as $$
+  select (select count(*) from sb_hides h join sb_posts p on p.id = h.post_id where p.scene is null and (p_city is null or p.city = p_city) and h.created_at >= p_from and h.created_at < p_to),
+         (select count(*) from sb_hides h join sb_posts p on p.id = h.post_id where p.scene is null and (p_city is null or p.city = p_city) and h.reason = 'topic' and h.created_at >= p_from and h.created_at < p_to),
+         (select count(*) from sb_hides h join sb_posts p on p.id = h.post_id where p.scene is null and (p_city is null or p.city = p_city) and h.reason = 'user' and h.created_at >= p_from and h.created_at < p_to),
+         (select count(*) from sb_hides h join sb_posts p on p.id = h.post_id where p.scene is null and (p_city is null or p.city = p_city) and h.reason = 'far' and h.created_at >= p_from and h.created_at < p_to),
+         (select count(*) from reports r where r.target_type in ('sb_post','sb_reply') and r.created_at >= p_from and r.created_at < p_to
+             and exists (select 1 from sb_posts p where p.scene is null and (p_city is null or p.city = p_city) and (p.id::text = r.target_id or exists (select 1 from sb_replies x where x.id::text = r.target_id and x.post_id = p.id)))),
+         (select count(*) from sb_posts p where p.scene is null and (p_city is null or p.city = p_city) and p.deleted_at >= p_from and p.deleted_at < p_to),
+         (select count(*) from sb_photos f join sb_posts p on p.id = f.post_id where p.scene is null and (p_city is null or p.city = p_city) and f.review = 'blurred')
+$$;
+
+insert into schema_migrations(version) values ('20261219_watch_stats_filter') on conflict do nothing;
+
+-- 一月看球 #25（#1006，ADR 0028，第三批）：搭子组聊天 + 通知。可重复运行；旧的 dm / game 行为不变（函数整段重写只为加 watch 分支）。
+--   · 读：watch 线程 = 在组成员（left_at 空、没被移出）且 off_ao / off_ao_meet 没开。帖子被删 / 隐藏、约看取消后历史仍可读（只读）
+--   · 发：另要求帖子可见、没取消、场次结束不超过 48 小时，否则 chat_closed
+--   · 加入：第一次加入时建线程（一帖一线程，锁着父行所以不会建两条）→ 招呼写成组消息 → 通知发起人 watch_join（同人同帖未读只留一条）
+--   · 取消 / 帖子被删或隐藏：在组里发一条「这个约看取消了」（走聊天推送，不新增通知种类）
+--   · 发起约看（建帖时入组）不在本迁移：api_watch_post 仍拒绝 meet
+-- 回退：开 off_ao_meet 即全部读不到、发不了；函数可换回 20261104_chat_notify / 20261218_watch_join 的版本，触发器可 drop。
+create or replace function thread_member(p_thread uuid, p_uid uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from threads t where t.id = p_thread and (
+    (t.kind = 'dm' and p_uid in (t.user_a, t.user_b)) or (t.kind = 'game' and (game_member(t.game_id, p_uid) or game_host(t.game_id, p_uid)))
+    or (t.kind = 'watch' and not exists (select 1 from app_switches where key in ('off_ao', 'off_ao_meet') and is_on)
+        and exists (select 1 from watch_post w join watch_member m on m.post_id = w.post_id
+                     where w.thread_id = t.id and m.user_id = p_uid and m.left_at is null and not m.removed))))
+$$;
+
+create or replace function nbq_chat_notify(p_thread uuid, p_sender uuid) returns void language plpgsql security definer set search_path = public as $$
+declare th threads; r record;
+begin
+  select * into th from threads where id = p_thread;
+  if not found then return; end if;
+  for r in
+    select case when th.user_a = p_sender then th.user_b else th.user_a end as uid where th.kind = 'dm'
+    union
+    select gp.user_id from game_participants gp where th.kind = 'game' and gp.game_id = th.game_id and gp.status = 'approved' and gp.user_id <> p_sender
+    union
+    select m.user_id from watch_post w join watch_member m on m.post_id = w.post_id
+     where th.kind = 'watch' and w.thread_id = th.id and m.left_at is null and not m.removed and m.user_id <> p_sender
+  loop
+    continue when r.uid is null or is_blocked(p_sender, r.uid);
+    if exists (select 1 from player_prefs where user_id = r.uid and target_id = p_sender and pref = 'less')
+       and not exists (select 1 from games g
+                         join game_participants a on a.game_id = g.id and a.user_id = p_sender and a.status = 'approved'
+                         join game_participants b on b.game_id = g.id and b.user_id = r.uid and b.status = 'approved'
+                        where now() between g.starts_at - interval '24 hours' and g.starts_at + make_interval(mins => g.duration_min) + interval '2 hours') then
+      continue;
+    end if;
+    continue when exists (select 1 from notifications where user_id = r.uid and kind = 'chat' and thread_id = p_thread and read_at is null and created_at > now() - interval '5 minutes');
+    insert into notifications(user_id, kind, actor_id, thread_id) values (r.uid, 'chat', p_sender, p_thread);
+  end loop;
+end $$;
+
+create or replace function api_message_send(p_thread uuid, p_body text) returns bigint language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); th threads; other uuid; m bigint;
+begin
+  select * into th from threads where id = p_thread;
+  if found and th.kind = 'watch' then perform watch_meet_gate(); end if;
+  if th.id is null or not thread_member(p_thread, u) then perform nbq_err('forbidden'); end if;
+  other := case when th.kind = 'dm' then case when th.user_a = u then th.user_b else th.user_a end end;
+  -- 球局群聊在开打 48 小时后关闭（只读）；约看组同理，另外取消或帖子不可见也关
+  if th.kind = 'game' and (select starts_at from games where id = th.game_id) < now() - interval '48 hours' then perform nbq_err('chat_closed'); end if;
+  if th.kind = 'watch' and exists (select 1 from watch_post w where w.thread_id = p_thread and (w.cancelled_at is not null or not sb_post_public(w.post_id, null)
+       or watch_session_over(w.session_key, now() - interval '48 hours'))) then perform nbq_err('chat_closed'); end if;
+  perform nbq_gate('chat', other);
+  if other is not null and is_blocked(u, other) then perform nbq_err('blocked'); end if;
+  if p_body is null or char_length(btrim(p_body)) = 0 or char_length(p_body) > 200 then perform nbq_err('invalid', 'body'); end if;
+  if p_body ~* '(https?://|www\.|[a-z0-9-]+\.(com|net|org|au|cn|io|me|co)(\M|/))' then perform nbq_err('message_link'); end if;
+  -- 频率（⑭）：注册 7 天内，主动和没一起打过球的人开始聊天每天 3 位；每分钟 10 条
+  if other is not null and not exists (select 1 from messages where thread_id = p_thread)
+     and (select created_at from users where id = u) > now() - interval '7 days' and not nbq_played_together(u, other) then
+    perform nbq_rate(u::text, 'dm_new', other::text);
+  end if;
+  perform nbq_rate(u::text, 'message');
+  insert into messages(thread_id, sender_id, body) values (p_thread, u, p_body) returning id into m;
+  insert into thread_reads(thread_id, user_id, last_read_at) values (p_thread, u, now())
+  on conflict (thread_id, user_id) do update set last_read_at = now();
+  perform nbq_chat_notify(p_thread, u);   -- 推送给对方 / 同局队友 / 同组搭子
+  return m;
+end $$;
+
+-- 组里发一条系统话（以发起人名义）：取消 / 帖子下架时用；没人加入过就没有线程，什么都不做
+create or replace function watch_meet_notice(p_post uuid) returns void language plpgsql security definer set search_path = public as $$
+declare t uuid; h uuid;
+begin
+  select w.thread_id, p.user_id into t, h from watch_post w join sb_posts p on p.id = w.post_id where w.post_id = p_post and w.meet_at is not null;
+  if t is null or exists (select 1 from messages where thread_id = t and sender_id = h and body = '这个约看取消了') then return; end if;
+  insert into messages(thread_id, sender_id, body) values (t, h, '这个约看取消了');
+  perform nbq_chat_notify(t, h);
+end $$;
+revoke execute on function watch_meet_notice(uuid) from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+
+create or replace function watch_meet_hidden() returns trigger language plpgsql security definer set search_path = public as $$
+begin perform watch_meet_notice(new.id); return null; end $$;
+drop trigger if exists trg_watch_meet_hidden on sb_posts;
+create trigger trg_watch_meet_hidden after update of status, deleted_at on sb_posts for each row
+  when (new.scene = 'ao27' and old.status = 'visible' and old.deleted_at is null and (new.status <> 'visible' or new.deleted_at is not null))
+  execute function watch_meet_hidden();
+revoke execute on function watch_meet_hidden() from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+
+create or replace function api_watch_join(p_post uuid, p_hello text default null) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); st text; w watch_post; m watch_member; n int; h uuid; t uuid;
+begin
+  st := can_act(u, 'create'); if st is not null then perform nbq_err('account_' || st); end if;
+  perform watch_meet_gate();
+  if p_post is null or char_length(coalesce(p_hello, '')) > 60 then perform nbq_err('invalid'); end if;
+  if p_hello ~* '(https?://|www\.|[a-z0-9-]+\.(com|net|org|au|cn|io|me|co)(\M|/))' then perform nbq_err('message_link'); end if;
+  if p_hello ~ '(转票|出票|加价|收票|转让.{0,3}票|票.{0,3}转让)' then perform nbq_err('watch_ticket_trade'); end if;
+  w := watch_meet_lock(p_post, u);
+  select * into m from watch_member where post_id = p_post and user_id = u;
+  if found and m.left_at is null then return jsonb_build_object('post', p_post, 'joined', true, 'members', (select count(*) from watch_member where post_id = p_post and left_at is null)); end if;
+  if found and m.removed then perform nbq_err('watch_cannot_join'); end if;
+  if w.cancelled_at is not null or watch_session_over(w.session_key) then perform nbq_err('watch_meet_closed'); end if;
+  if exists (select 1 from watch_member x where x.post_id = p_post and x.left_at is null and is_blocked(u, x.user_id)) then perform nbq_err('watch_cannot_join'); end if;
+  perform nbq_rate(u::text, 'watch_join');
+  select count(*) into n from watch_member where post_id = p_post and left_at is null;
+  if n >= least(coalesce(w.capacity, 30), 30) then perform nbq_err('watch_meet_full'); end if;
+  insert into watch_member(post_id, user_id) values (p_post, u) on conflict (post_id, user_id) do update set left_at = null, joined_at = now();
+  insert into watch_attend(user_id, event_id, session_key) values (u, w.event_id, w.session_key) on conflict do nothing;
+  t := w.thread_id;
+  if t is null then insert into threads(kind) values ('watch') returning id into t; update watch_post set thread_id = t where post_id = p_post; end if;
+  if btrim(coalesce(p_hello, '')) <> '' then insert into messages(thread_id, sender_id, body) values (t, u, btrim(p_hello)); end if;
+  select user_id into h from sb_posts where id = p_post;
+  insert into notifications(user_id, kind, actor_id, sb_post_id)
+    select h, 'watch_join', u, p_post where h <> u and not exists (select 1 from notifications where user_id = h and kind = 'watch_join' and actor_id = u and sb_post_id = p_post and read_at is null);
+  return jsonb_build_object('post', p_post, 'joined', true, 'members', n + 1);
+end $$;
+
+create or replace function api_watch_cancel(p_post uuid) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); st text; w watch_post;
+begin
+  st := can_act(u, 'create'); if st is not null then perform nbq_err('account_' || st); end if;
+  perform watch_meet_gate();
+  if p_post is null then perform nbq_err('invalid'); end if;
+  w := watch_meet_lock(p_post, u);
+  if not exists (select 1 from sb_posts where id = p_post and user_id = u) then perform nbq_err('not_host'); end if;
+  update watch_post set cancelled_at = now() where post_id = p_post and cancelled_at is null;
+  if found then perform watch_meet_notice(p_post); end if;
+  return jsonb_build_object('post', p_post, 'cancelled', true);
+end $$;
+insert into schema_migrations(version) values ('20261219_watch_chat') on conflict do nothing;
+
+-- 一月看球 #1006（方案 §4.5，ADR 0028）：投票清理任务。到 2027-03-31（墨尔本）之后删澳网 2027 的投票（watch_vote），关注 / 我要去保留。
+--   job_watch_cleanup(p_now)：可重复执行；只删 event_id='ao27' 且 p_now 已过 2027-03-31 墨尔本当天结束（= 2027-04-01 00:00 墨尔本）的投票；返回删除行数并记 job_runs 'watch_cleanup'。
+--   定时登记（pg_cron，每天 16:25 UTC = 墨尔本凌晨）：迁移里不能写动态 SQL，所以 schema.sql 里登记（新库自动有）；正式库在 Supabase 里补一次 select cron.schedule('nbq_watch_cleanup','25 16 * * *','select job_watch_cleanup()')，见 owner_todos watch-api-migrations。
+-- 回退：select cron.unschedule('nbq_watch_cleanup')；drop function job_watch_cleanup(timestamptz)。已删的投票不可恢复（按设计承诺本来就要删）。
+create or replace function job_watch_cleanup(p_now timestamptz default now()) returns int language plpgsql security definer set search_path = public as $$
+declare t0 timestamptz := clock_timestamp(); n int := 0;
+begin
+  if p_now >= timestamp '2027-04-01 00:00' at time zone 'Australia/Melbourne' then
+    delete from watch_vote where event_id = 'ao27';
+    get diagnostics n = row_count;
+  end if;
+  return nbq_job_log('watch_cleanup', n, t0);
+end $$;
+revoke execute on function job_watch_cleanup(timestamptz) from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant execute on function job_watch_cleanup(timestamptz) to nbq_service;
+
+insert into schema_migrations(version) values ('20261220_watch_cleanup') on conflict do nothing;
+
+do $$ begin if exists (select 1 from pg_extension where extname = 'pg_cron') then
+  execute $c$select cron.schedule('nbq_watch_cleanup', '25 16 * * *', 'select job_watch_cleanup()')$c$;
+end if; end $$;
+
+-- 一月看球（#1006，ADR 0028，第三批）：发起约看。可重复运行；不带 meet 的发帖行为不变。
+--   · meet = {at:'HH:MM', place:固定碰头点名称, capacity:2|4|6|null}；必须带场次且场次没结束
+--   · 时间 / 地点只认内容里的 meetTimes / places，内容没配时用定稿原型 v36 的固定值（见 watch_meet_options），不能手填
+--   · 同一事务：建帖 → 建组线程 → 发起人入组 → 补「我要去」；开关 off_ao_meet 拦；限频每天 3 次
+create or replace function watch_meet_options(doc jsonb, p_night boolean) returns jsonb language sql immutable set search_path = public as $$
+  select jsonb_build_object(
+    'times', case when jsonb_typeof(doc -> 'meetTimes' -> k) = 'array' and doc -> 'meetTimes' -> k <> '[]'::jsonb then doc -> 'meetTimes' -> k
+      when p_night then jsonb_build_array('17:00','17:45','18:30') else jsonb_build_array('09:45','10:45','11:15') end,
+    'places', coalesce((select jsonb_agg(x -> 'label') from jsonb_array_elements(case when jsonb_typeof(doc -> 'places') = 'array' then doc -> 'places' else '[]' end) x where jsonb_typeof(x -> 'label') = 'string'),
+      jsonb_build_array('Garden Square 入口', 'Birrarung Marr 入口', 'Grand Slam Oval')))
+  from (select case when p_night then 'n' else 'd' end as k) s $$;
+
+create or replace function api_watch_post(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_sb_gate(); b text; pk text; sk text; doc jsonb; pid uuid; pub timestamptz; m jsonb; opt jsonb; cap int; t uuid;
+begin
+  perform watch_gate(true);
+  if jsonb_typeof(p) is distinct from 'object' then perform nbq_err('invalid'); end if;
+  m := nullif(p -> 'meet', 'null'::jsonb);
+  if jsonb_typeof(p -> 'text') is distinct from 'string' then perform nbq_err('invalid', 'text'); end if;
+  b := btrim(p ->> 'text'); pk := nullif(p ->> 'player', ''); sk := nullif(p ->> 'session', '');
+  if char_length(b) not between 1 and 60 then perform nbq_err('invalid', 'text'); end if;
+  if b ~* '(https?://|www\.|[a-z0-9-]+\.(com|net|org|au|cn|io|me|co)(\M|/))' then perform nbq_err('message_link'); end if;
+  if b ~ '(转票|出票|加价|收票|转让.{0,3}票|票.{0,3}转让)' then perform nbq_err('watch_ticket_trade'); end if;
+  doc := watch_doc('ao27');
+  if pk is not null and not exists (select 1 from jsonb_array_elements(coalesce(doc -> 'players', '[]')) x where x ->> 'key' = pk) then perform nbq_err('watch_bad_key', 'player'); end if;
+  if sk is not null and not exists (select 1 from jsonb_array_elements(coalesce(doc -> 'sessions', '[]')) x where x ->> 'key' = sk) then perform nbq_err('watch_bad_key', 'session'); end if;
+  if m is not null then
+    perform watch_meet_gate();
+    if jsonb_typeof(m) <> 'object' or sk is null then perform nbq_err('invalid', 'meet'); end if;
+    opt := watch_meet_options(doc, right(sk, 1) = 'n');
+    if jsonb_typeof(m -> 'at') is distinct from 'string' or not (opt -> 'times') ? (m ->> 'at') or m ->> 'at' !~ '^([01]\d|2[0-3]):[0-5]\d$' then perform nbq_err('invalid', 'meet_at'); end if;
+    if jsonb_typeof(m -> 'place') is distinct from 'string' or not (opt -> 'places') ? (m ->> 'place') then perform nbq_err('invalid', 'meet_place'); end if;
+    if coalesce(m -> 'capacity', 'null') not in ('null'::jsonb, '2', '4', '6') then perform nbq_err('invalid', 'capacity'); end if;
+    cap := (m ->> 'capacity')::int;
+    if watch_session_over(sk) then perform nbq_err('watch_meet_closed'); end if;
+    perform nbq_rate(u::text, 'watch_meet');
+  end if;
+  perform nbq_rate(u::text, 'watch_post');
+  insert into sb_posts(user_id, city, body, forever, scene) values (u, 'melb', b, true, 'ao27') returning id, publish_at into pid, pub;
+  if m is not null then insert into threads(kind) values ('watch') returning id into t; end if;
+  insert into watch_post(post_id, event_id, player_key, session_key, meet_at, meet_place, capacity, thread_id)
+    values (pid, 'ao27', pk, sk, (m ->> 'at')::time, m ->> 'place', cap, t);
+  if m is not null then
+    insert into watch_member(post_id, user_id, is_host) values (pid, u, true);
+    insert into watch_attend(user_id, event_id, session_key) values (u, 'ao27', sk) on conflict do nothing;
+  end if;
+  return jsonb_build_object('id', pid, 'publish_at', pub, 'player', pk, 'session', sk);
+end $$;
+
+insert into rate_rules(rule, grp, win, max_hits, per_key, code, note) values
+ ('watch_meet_day', 'watch_meet', '24 hours', 3, false, 'watch_meet_limit', '看球：发起约看每天 3 次')
+on conflict (rule) do nothing;
+
+revoke execute on function watch_meet_options(jsonb, boolean) from public, anon, authenticated, nbq_viewer, nbq_admin;
+grant execute on function watch_meet_options(jsonb, boolean) to nbq_service;
+revoke execute on function api_watch_post(jsonb) from public, anon, authenticated, nbq_viewer, nbq_admin;
+grant execute on function api_watch_post(jsonb) to nbq_user, nbq_service;
+insert into schema_migrations(version) values ('20261221_watch_meet_create') on conflict do nothing;
+
+-- 一月看球（#1006，ADR 0028，第三批）：注销 / 封禁退组 + 组聊天 90 天清理。可重复运行，纯新增。
+--   · 账号转 deleted / banned：自己发起、没取消的约看置为取消（组里发一条提示），并退出所有组释放名额（技术方案 §4.3）
+--   · job_watch_chat_cleanup：场次过去 90 天后删组聊天消息（§4.5）；帖子已删、没人指向的 watch 线程按建立时间算
+create or replace function watch_user_gone() returns trigger language plpgsql security definer set search_path = public as $$
+declare r record;
+begin
+  for r in update watch_post w set cancelled_at = now() from watch_member m
+    where m.post_id = w.post_id and m.user_id = new.id and m.is_host and m.left_at is null and w.cancelled_at is null returning w.post_id
+  loop perform watch_meet_notice(r.post_id); end loop;
+  update watch_member set left_at = now() where user_id = new.id and left_at is null;
+  return null;
+end $$;
+revoke execute on function watch_user_gone() from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+drop trigger if exists trg_watch_user_gone on users;
+create trigger trg_watch_user_gone after update of status on users for each row
+  when (new.status in ('deleted', 'banned') and old.status is distinct from new.status)
+  execute function watch_user_gone();
+
+create or replace function job_watch_chat_cleanup(p_now timestamptz default now()) returns int language plpgsql security definer set search_path = public as $$
+declare t0 timestamptz := clock_timestamp(); n int;
+begin
+  delete from messages x using threads t left join watch_post w on w.thread_id = t.id
+   where x.thread_id = t.id and t.kind = 'watch'
+     and coalesce(left(w.session_key, 10)::date, x.created_at::date) < (p_now at time zone 'Australia/Melbourne')::date - 90;
+  get diagnostics n = row_count;
+  return nbq_job_log('watch_chat_cleanup', n, t0);
+end $$;
+revoke execute on function job_watch_chat_cleanup(timestamptz) from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant execute on function job_watch_chat_cleanup(timestamptz) to nbq_service;
+do $$ begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    execute $c$select cron.schedule('nbq_watch_chat_cleanup', '40 16 * * *', 'select job_watch_chat_cleanup()')$c$;
+  end if; end $$;
+insert into schema_migrations(version) values ('20261222_watch_exit') on conflict do nothing;
+
+-- 一月看球（#1006，ADR 0028，第三批）：读约看信息（帖子列表 / 详情用）。可重复运行，纯新增。
+--   · 只返回看得到的约看帖（sb_post_public）；off_ao / off_ao_meet 开着返回空
+--   · 人数对所有人可见；成员（people）只给登录用户，且过滤掉和我互相屏蔽的人（§4.5）；组线程号和最新一句只给在组成员；p_people = 名单最多几个（列表 3，详情全部）
+create or replace function api_watch_meets(p_ids uuid[], p_people int default null) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare u uuid := nbq_uid();
+begin
+  if exists (select 1 from app_switches where key in ('off_ao', 'off_ao_meet') and is_on) then return '{}'::jsonb; end if;
+  return coalesce((select jsonb_object_agg(w.post_id, jsonb_build_object(
+      'at', to_char(w.meet_at, 'HH24:MI'), 'place', w.meet_place, 'capacity', w.capacity,
+      'members', (select count(*) from watch_member m where m.post_id = w.post_id and m.left_at is null),
+      'cancelled', w.cancelled_at is not null, 'closed', w.cancelled_at is not null or watch_session_over(w.session_key),
+      'joined', me.in_group, 'removed', me.removed,
+      'thread', case when me.in_group then w.thread_id end,
+      'last', case when me.in_group then (select jsonb_build_object('body', x.body, 'at', x.created_at, 'sender', x.sender_id) from messages x
+        where x.thread_id = w.thread_id and (not x.hidden or x.sender_id = u) order by x.id desc limit 1) end,
+      'people', case when u is null then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('id', t.user_id, 'is_host', t.is_host) order by t.is_host desc, t.joined_at)
+        from (select m.user_id, m.is_host, m.joined_at from watch_member m where m.post_id = w.post_id and m.left_at is null and not is_blocked(u, m.user_id)
+          order by m.is_host desc, m.joined_at limit p_people) t), '[]'::jsonb) end))
+    from watch_post w
+    cross join lateral (select coalesce(bool_or(m.left_at is null), false) as in_group, coalesce(bool_or(m.removed), false) as removed
+      from watch_member m where m.post_id = w.post_id and m.user_id = u) me
+    where w.post_id = any(p_ids) and w.meet_at is not null and sb_post_public(w.post_id, u)), '{}'::jsonb);
+end $$;
+revoke execute on function api_watch_meets(uuid[], int) from public, anon, authenticated, nbq_viewer, nbq_admin;
+grant execute on function api_watch_meets(uuid[], int) to nbq_user, nbq_service;
+insert into schema_migrations(version) values ('20261223_watch_meet_read') on conflict do nothing;

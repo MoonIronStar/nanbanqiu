@@ -8,7 +8,7 @@ on:
     - cron: '17 */6 * * *'          # 兜底：每 6 小时对一次账（久没动的提醒、漏掉的事件）。12-04（#522）从 3 小时放宽；机器人和不带【 / 复核的评论不开机器
   workflow_dispatch:
   workflow_run:
-    workflows: [tests]               # 11-29（Actions 分钟治理 P2）：只认 tests。tests-fast 约 3 分钟、tests 约 14 分钟，对同一提交先后完成，tests 完成时看板读到的 tests-fast 结论已是最终的；以前两份都触发 = 每个提交开两台机器
+    workflows: [tests, deploy-notify, staging-migrate]   # 12-15：后两个只给 feed 作业（部署 / 正式库迁移做完了告诉对方），看板作业只认 tests。11-29（Actions 分钟治理 P2）：只认 tests。tests-fast 约 3 分钟、tests 约 14 分钟，对同一提交先后完成，tests 完成时看板读到的 tests-fast 结论已是最终的；以前两份都触发 = 每个提交开两台机器
     types: [completed]
   issue_comment:
     types: [created]
@@ -18,16 +18,15 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: collab-board
-  cancel-in-progress: false         # 写评论 / 标签的中途不取消；排队的只留最新一个
+# 12-15：并发组从整个工作流挪到 board / shadow 作业上：feed 作业每条推送各说各的，不能被「排队只留最新一个」吞掉
 
 jobs:
   board:
     # 11-22（#538）：上游 tests / tests-fast 被取消（同一 PR 连续推送时旧运行被取消）的完成事件没有新信息，跳过；接替它的新运行完成时会再触发一次；11-28：草稿 PR 的运行（标题带「未测：草稿」，没开机器、立刻完成）同样没有新信息，跳过
-    if: (github.event_name != 'issue_comment' || (github.event.issue.pull_request && github.event.comment.user.type != 'Bot' && (contains(github.event.comment.body, '【') || contains(github.event.comment.body, '复核')))) && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion != 'cancelled' && !contains(github.event.workflow_run.display_title, '未测：草稿')))
+    if: (github.event_name != 'workflow_run' || github.event.workflow_run.name == 'tests') && (github.event_name != 'issue_comment' || (github.event.issue.pull_request && github.event.comment.user.type != 'Bot' && (contains(github.event.comment.body, '【') || contains(github.event.comment.body, '复核')))) && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion != 'cancelled' && !contains(github.event.workflow_run.display_title, '未测：草稿')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    concurrency: { group: collab-board, cancel-in-progress: false }   # 写评论 / 标签的中途不取消；排队的只留最新一个
     permissions:                   # 写权限只给看板 job（影子 job 只读）
       contents: read
       actions: read
@@ -58,6 +57,7 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'   # 11-22（#538）：不再随每次 workflow_run 跑（每次多开一台机器、遍历所有开着的 PR）；每 3 小时一次的数据照样积累
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    concurrency: { group: collab-board-shadow, cancel-in-progress: false }
     permissions:
       contents: read
       actions: read
@@ -78,3 +78,26 @@ jobs:
             if echo "$out" | node -e 'const j=JSON.parse(require("fs").readFileSync(0,"utf8"));const m=b=>b?"✅":"❌";console.log(`| #${j.pr} | ${j.sha} | ${m(j.gate)} | ${m(j.pr_merge)} | ${j.agree?"是":"**否**"} | ${(j.gateFails||[]).join(",")} |`);if(!j.agree)console.log(`::warning::merge-gate 与 pr_merge.sh 结论不一致：#${j.pr} ${JSON.stringify(j)}`)' >> "$GITHUB_STEP_SUMMARY" 2>/tmp/err; then :; else echo "| #$n | — | 读不到 | — | — | ${out:0:80} |" >> "$GITHUB_STEP_SUMMARY"; fi
             echo "shadow #$n: $out"
           done
+
+  # 主干动态（12-15，tools/lib/collab_feed.mjs）：做完的事自动在 #216 @ 对方——合进 main 的提交、正式发送程序部署、正式库迁移。
+  #   看板只看开着的 PR，这些「已经做完」的事以前没人说，协作者会重复做或撞文件。只读事件载荷，不执行任何内容。
+  feed:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_run' && github.event.workflow_run.name != 'tests' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/lib/collab_feed.mjs
+            tools/lib/repo.mjs
+            .github/CO_OWNERS
+          sparse-checkout-cone-mode: false
+      - name: 做完的事告诉对方
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: node tools/lib/collab_feed.mjs

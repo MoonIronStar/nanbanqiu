@@ -110,10 +110,10 @@ function openApply(id){APPLY_ETA=0;const c=api.get(id),h=c.host,gap=ME.ntrp<c.nt
   ${etaChips(c)}
   ${gap?`<div class="warn">你的水平 ${f1(ME.ntrp)} 与要求 ${lvl(c)} 有差距，可能不会通过。</div>`:''}
   <div style="height:16px"></div><button class="btn btn-p" data-a="doApply" data-g="${id}">发送申请</button>`)}
-function openApplied(id){const c=api.get(id),v=nrView('applied');   // 开关 NBQ_NR_ENV_ON 开：照 0494 的表（列 applied）；还要放到桌面 / 在微信里时照旧过 a2pGate('applied')
-  const card=v!==undefined?(!v||(v.st==='need_install'||v.st==='wechat')&&!a2pGate('applied')?'':(v.b?`<button class="btn btn-p" data-a="${v.a}">${v.b}</button>`:'')+(v.p?`<p class="fine" style="margin:6px 0 4px">${v.p}</p>`:''))
-    :ENV==='wechat'?(!a2pGate('applied')?'':`<button class="btn btn-p" data-a="wxguide">在浏览器打开，接收通知</button><p class="fine" style="margin:6px 0 4px">微信内无法推送通知</p>`)
-    :ENV==='safari'?(a2hsAdded()?`<p class="fine" style="margin:6px 0 4px">从桌面的南伴球图标打开，就能收到回复提醒</p>`:!a2pGate('applied')?'':`<button class="btn btn-p" data-a="a2hs">${a2n('添加到主屏幕，接收通知',iosPushOk()?'放到桌面，回复马上知道':'放到桌面，所有球局一眼看到')}</button>`):PUSH.enabled?'':`<button class="btn btn-p" data-a="enablePush">开启通知</button>`;
+function openApplied(id){const c=api.get(id),v=nrView('applied'),gate=()=>nbqPromptCtx('a2hs_applied',()=>a2pGate('applied'));   // T6 情境片：「放到桌面」先问协调器（关开关 = 只问 a2pGate）   // 开关 NBQ_NR_ENV_ON 开：照 0494 的表（列 applied）；还要放到桌面 / 在微信里时照旧过 a2pGate('applied')
+  const card=v!==undefined?(!v||(v.st==='need_install'||v.st==='wechat')&&!gate()?'':(v.b?`<button class="btn btn-p" data-a="${v.a}">${v.b}</button>`:'')+(v.p?`<p class="fine" style="margin:6px 0 4px">${v.p}</p>`:''))
+    :ENV==='wechat'?(!gate()?'':`<button class="btn btn-p" data-a="wxguide">在浏览器打开，接收通知</button><p class="fine" style="margin:6px 0 4px">微信内无法推送通知</p>`)
+    :ENV==='safari'?(a2hsAdded()?`<p class="fine" style="margin:6px 0 4px">从桌面的南伴球图标打开，就能收到回复提醒</p>`:!gate()?'':`<button class="btn btn-p" data-a="a2hs">${a2n('添加到主屏幕，接收通知',iosPushOk()?'放到桌面，回复马上知道':'放到桌面，所有球局一眼看到')}</button>`):PUSH.enabled?'':`<button class="btn btn-p" data-a="enablePush">开启通知</button>`;
   openSheet(`<div class="center"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-check"/></svg></div><div class="sh-t">申请已发送</div><p class="sh-s">${esc(c.host.name)} 确认后${NOTIFY_WHERE()}</p></div>${card}${emAskHTML(false)}<div style="height:8px"></div><button class="btn ${/btn-p/.test(card)?'btn-link w100':'btn-p'}" data-a="close">好的</button>`)}
 function openLeave(id){const c=api.get(id),appr=c.mine==='approved';
   openSheet(`<div class="sh-t">${appr?'取消参加？':'撤回申请？'}</div><p class="sh-s">${appr?`${esc(c.host.name)} 会收到通知，名额会重新开放。${ugLeaveTxt(c)}`:'撤回后可以重新申请。'}</p>
@@ -138,7 +138,7 @@ const thumbHTML=c=>`<div class="thumb"><svg viewBox="0 0 100 100"><use href="#lo
 const wxPreviewHTML=c=>{const h=c.host;return `<div class="wxchat"><div class="wxmsg">${av(h)}<div class="wxcard"><b>${esc(ogTitle(c))}</b><div class="r"><p>${esc(ogDesc(c))}</p><div class="th">${thumbHTML(c)}</div></div><div class="src">南伴球</div></div></div></div>`};
 const ogAHTML=c=>`<div class="ogW">${ticketHTML(c)}</div>`;
 const ogLHTML=c=>`<div class="ogL"><div class="l"><svg viewBox="0 0 100 100"><use href="#ball"/></svg><b>南伴球<small>${esc(CITY.zh)}网球约球</small></b></div><div class="r"><div class="t">${xhsDate(c.start)} · ${hm(c.start)}</div><div class="p">${esc(c.v.short)}</div><div class="v">${esc(c.v.name)} · ${TYPE[c.game_type]} · UTR ${lvl(c)}</div><div class="n"><i></i>${gClosed(c)||(c.spots>0?`缺 ${c.spots} 位球友`:'已满员')}</div></div></div>`;
-// 分享球局：「发到微信群」= 系统分享面板 → 选「微信」→「发送给朋友」，对方收到的是链接卡片（标题 / 描述 / 缩略图来自服务端 og 标签，预览图就是它的样子）；
+// 分享球局：打开渠道面板；选微信再发给朋友，对方收到的是链接卡片（标题 / 描述 / 缩略图来自服务端 og 标签，预览图就是它的样子）；
 // 微信里打开时没有系统面板，改成提示点右上角 ···；没有系统分享（电脑等）才退回复制文案
 function setOg(c){const m=(p,v)=>{let e=document.querySelector(`meta[property="${p}"]`);if(!e){e=document.createElement('meta');e.setAttribute('property',p);document.head.appendChild(e)}e.setAttribute('content',v)};
   m('og:title',ogTitle(c));m('og:description',ogDesc(c));m('og:url',nbqLinkFor('https://nanbanqiu.app/g/'+c.share_code,location.hostname))}
@@ -164,7 +164,7 @@ function openShare(id){const c=api.get(id);
 const POSTER_W=300;
 function posterRatio(c){const t=document.createElement('div');t.style.cssText='position:fixed;left:-9999px;top:0';t.innerHTML=ogAHTML(c);document.body.appendChild(t);const r=t.firstElementChild.getBoundingClientRect();t.remove();return r.width&&r.height?r.width/r.height:1}
 function posterBlob(c){const t=document.createElement('div');t.style.cssText='position:fixed;left:-9999px;top:0';t.innerHTML=ogAHTML(c);document.body.appendChild(t);
-  return nbqShot(t.firstElementChild,2).finally(()=>t.remove())}
+  return nbqShotAtLeast1080(t.firstElementChild).finally(()=>t.remove())}
 function openPoster(id){const c=api.get(id);return NbqShare.open({key:'game',meta:{game_id:id},title:'发到小红书',ratio:posterRatio(c),
   back:`<button type="button" class="btn-link" data-a="share" data-g="${id}" style="height:auto;margin-bottom:8px">‹ 返回</button>`,
   channels:[{k:'xhs',label:'小红书',cta:'分享到小红书',app:'小红书'}],

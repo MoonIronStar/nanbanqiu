@@ -6,7 +6,7 @@
 //     · 每条路由在 ROUTES 里声明所需权限（admin_perms 的动作）：接口层先查，数据库函数再查一次（数据页接入时沿用）
 //     · 只在登记过的域名上提供（ADMIN_HOSTS）：预览站根域名和正式站是同一个生产部署，但只有正式站前面有 Cloudflare Access → 没登记的域名一律 404；没配 = 全部 404
 //     · 登录失败按 IP 限流（含不存在的邮箱）；所有响应 no-store；错误体只有错误码，不带数据库原文；日志只记错误码，不记请求内容
-import { checkContent } from '../watch/content.mjs';
+import { checkContent, diffContent, releaseProblems, hasNul } from '../watch/content.mjs';
 import { acquire, adminLogin, adminLogout, adminRequest, adminAttemptCheck, adminAttemptNote, COOKIE } from './auth.mjs';
 
 export const ADMIN_BASE = '/admin/api';
@@ -84,6 +84,9 @@ const baseOk = v => Number.isInteger(v) && v >= 0 && v < 2 ** 31;               
 const watchDraft = async db => (await db.query(`select admin_watch_content_draft('ao27') as d`)).rows[0].d;
 // M2 起要把已被帖子 / 关注引用的球员键、场次键传给 checkContent（现在还没有用户数据）
 const watchCheck = doc => { const problems = checkContent(doc); if (problems.length) throw Object.assign(bad(), { problems }) };
+// 线上最新一版的内容（从没发布过 = null），发布前拿它和草稿比
+const watchLive = async db => (await db.query(`select doc from watch_content where event_id = 'ao27' order by version desc limit 1`)).rows[0]?.doc ?? null;
+const watchChanges = async (db, doc) => doc ? diffContent(await watchLive(db), doc) : { lines: [], need: [] };
 const noOk = v => Number.isInteger(v) && v > 0 && v < 1e9;                                   // 会员编号
 const codeOk = v => typeof v === 'string' && /^[A-Za-z0-9]{3,20}$/.test(v);
 const reasonOk = v => typeof v === 'string' && v.length <= 200;                               // 理由：长度上限在这里，「至少 4 个字」由数据库按权限判断（不需要理由的动作可以空）
@@ -357,7 +360,7 @@ export const ROUTES = {
       t as (select r.target_type, r.target_id, min(r.post_id::text)::uuid as post_id, min(r.reply_id) as reply_id, bool_or(r.status = 'open') as open, max(coalesce(r.handled_at, r.created_at)) as last_at,
                    jsonb_agg(jsonb_build_object('id', r.id, 'reason', r.reason, 'status', r.status, 'reporter', (select nickname from users where id = r.reporter_id), 'created_at', r.created_at) order by r.created_at) as reports
               from r group by 1, 2),
-      x as (select t.*, p.city, case when t.target_type = 'sb_post' then p.body else rp.body end as body, case when t.target_type = 'sb_post' then p.status else rp.status end as status,
+      x as (select t.*, p.city, p.scene, case when t.target_type = 'sb_post' then p.body else rp.body end as body, case when t.target_type = 'sb_post' then p.status else rp.status end as status,
                    case when t.target_type = 'sb_post' then p.deleted_at else rp.deleted_at end is not null as deleted, p.photo_count, p.topic_id,
                    (select count(*)::int from sb_photos f where f.post_id = p.id and f.review = 'blurred') as photos_pending,
                    au.member_no::int as author_no, au.nickname as author
@@ -376,6 +379,25 @@ export const ROUTES = {
       if (b.hide) await sbCloseReports(db, b, 'actioned');
       return { ok: true };
     }, b);
+  } },
+  // ---------- 看球帖管理（一月看球 #1006 第二批 #22）：只列 scene 非空的帖子（场边的在 /sideline/reports）。隐藏 / 恢复不另造，走上面的 POST /sideline/hide（admin_sb_post_hide，留审计、同事务关举报） ----------
+  // status = all | visible | hidden（默认 all）；session = 场次键 YYYY-MM-DD:d|n；cursor = 上一页最后一条的 id（按 发布时间、id 倒序，每页 30）。限城市的管理员只看自己城市。已删除的不列
+  'GET /admin/api/watch/posts': { name: 'watch_posts', perm: 'report.handle', run: (req, d, b, route) => {
+    const q = Object.fromEntries(new URL(req.url, 'http://x').searchParams), st = q.status ?? 'all';
+    if (!['all', 'visible', 'hidden'].includes(st) || (q.session && !/^\d{4}-\d{2}-\d{2}:[dn]$/.test(q.session)) || (q.cursor && !UUID.test(q.cursor))) return fail(bad(), 'watch_posts');
+    return authed(req, d, route, async (db, a) => {
+      const rows = (await db.query(`
+        select p.id, p.scene, p.body, p.status, p.hidden_reason, p.publish_at, p.photo_count, au.member_no::int as author_no, au.nickname as author,
+               w.session_key, w.player_key, (w.meet_at is not null) as is_meet, w.cancelled_at is not null as cancelled,
+               (select count(*)::int from sb_replies r where r.post_id = p.id and r.deleted_at is null) as replies,
+               (select count(*)::int from reports r where r.target_type = 'sb_post' and r.target_id = p.id::text and r.status = 'open') as open_reports
+          from sb_posts p join users au on au.id = p.user_id left join watch_post w on w.post_id = p.id
+         where p.scene is not null and p.deleted_at is null and ($1::text[] is null or p.city = any($1::text[]))
+           and ($2 = 'all' or p.status = $2) and ($3::text is null or w.session_key = $3)
+           and ($4::uuid is null or (p.publish_at, p.id) < (select publish_at, id from sb_posts where id = $4::uuid))
+         order by p.publish_at desc, p.id desc limit 31`, [a.cities ?? null, st, q.session ?? null, q.cursor ?? null])).rows;
+      return { items: rows.slice(0, 30), next: rows.length > 30 ? rows[29].id : null };
+    });
   } },
   // 不用处理：这条内容上所有未处理的举报标成「已忽略」（report.handle）。没有未处理的 → 409（别人刚处理过）
   'POST /admin/api/sideline/dismiss': { name: 'sideline_dismiss', perm: 'report.handle', body: true, run: (req, d, b, route) => {
@@ -453,25 +475,25 @@ export const ROUTES = {
   // ---------- 一月看球内容（#1006，ADR 0028）：赛程、球员、大卡是一份 JSON。草稿可以先存不完整的；发布和退回前必须过内容校验 ----------
   'GET /admin/api/watch/content': { name: 'watch_content', perm: 'watch.publish', run: (req, d, b, route) => authed(req, d, route, async db => {
     const draft = await watchDraft(db);
-    return { draft, problems: draft.doc ? checkContent(draft.doc) : [], versions: (await db.query(`select * from admin_watch_content_versions('ao27')`)).rows };
+    return { draft, problems: draft.doc ? checkContent(draft.doc) : [], changes: draft.has_draft ? await watchChanges(db, draft.doc) : null, versions: (await db.query(`select * from admin_watch_content_versions('ao27')`)).rows };
   }) },
   'POST /admin/api/watch/content/save': { name: 'watch_content_save', perm: 'watch.publish', body: true, maxBody: 400_000, run: (req, d, b, route) => {
-    if (!b.doc || typeof b.doc !== 'object' || Array.isArray(b.doc) || !baseOk(b.base)) return fail(bad(), 'watch_content_save');
+    if (!b.doc || typeof b.doc !== 'object' || Array.isArray(b.doc) || !baseOk(b.base) || hasNul(b.doc)) return fail(bad(), 'watch_content_save');
     return authed(req, d, route, async db => {
       const draft = (await db.query(`select admin_watch_content_save('ao27', $1::jsonb, $2) as d`, [JSON.stringify(b.doc), b.base])).rows[0].d;
-      return { draft, problems: checkContent(draft.doc) };
+      return { draft, problems: checkContent(draft.doc), changes: draft.has_draft ? await watchChanges(db, draft.doc) : null };
     }, b);
   } },
   'POST /admin/api/watch/content/publish': { name: 'watch_content_publish', perm: 'watch.publish', body: true, run: (req, d, b, route) => {
-    if (!baseOk(b.base) || !strIn(b.note, 60)) return fail(bad(), 'watch_content_publish');
+    if (!baseOk(b.base) || !strIn(b.note, 60) || hasNul(b.note) || (b.fix != null && (!Array.isArray(b.fix) || b.fix.length > 300 || !b.fix.every(x => typeof x === 'string')))) return fail(bad(), 'watch_content_publish');
     return authed(req, d, route, async db => {
       const { doc, has_draft } = await watchDraft(db);
-      if (has_draft) watchCheck(doc);
+      if (has_draft) { watchCheck(doc); const p = releaseProblems(await watchLive(db), doc, b.fix || []); if (p.length) throw Object.assign(bad(), { problems: p }) }
       return { version: (await db.query(`select admin_watch_content_publish('ao27', $1::jsonb, $2, $3) as v`, [JSON.stringify(doc), b.note, b.base])).rows[0].v };
     }, b);
   } },
   'POST /admin/api/watch/content/rollback': { name: 'watch_content_rollback', perm: 'watch.publish', body: true, run: (req, d, b, route) => {
-    if (!baseOk(b.base) || !noOk(b.version) || (b.note != null && typeof b.note !== 'string')) return fail(bad(), 'watch_content_rollback');
+    if (!baseOk(b.base) || !noOk(b.version) || (b.note != null && (typeof b.note !== 'string' || hasNul(b.note)))) return fail(bad(), 'watch_content_rollback');
     return authed(req, d, route, async db => {
       const old = (await db.query(`select doc from watch_content where event_id = 'ao27' and version = $1`, [b.version])).rows[0];
       if (old) watchCheck(old.doc);
@@ -695,9 +717,9 @@ export const ROUTES = {
   'GET /admin/api/digests': { name: 'digests', perm: 'digest.view', run: (req, d, b, route) => authed(req, d, route, async db => ({ digests: (await db.query('select admin_digest_list(30) as j')).rows[0].j })) },
   // 页面用 fetch（带 X-NBQ-Admin）取图再转成 blob 显示，不放宽跨站防护
   'GET /admin/api/digests/file': { name: 'digests_file', perm: 'digest.view', run: async (req, d, b, route) => {
-    const sp = new URL(req.url).searchParams, city = sp.get('city') || '', date = sp.get('date') || '', name = sp.get('name') || '';
-    if (!/^[a-z]{2,12}$/.test(city) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^[A-Za-z0-9._-]{1,80}$/.test(name)) return fail(bad(), 'digests_file');
-    const r = await authed(req, d, route, async db => ({ key: (await db.query('select admin_digest_file($1, $2, $3) as k', [city, date, name])).rows[0].k }));
+    const sp = new URL(req.url).searchParams, city = sp.get('city') || '', date = sp.get('date') || '', name = sp.get('name') || '', kind = sp.get('kind') || 'day';   // kind：day 每日 / week 每周（周一的日行和周行日期相同，必须带上）
+    if (!/^[a-z]{2,12}$/.test(city) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^[A-Za-z0-9._-]{1,80}$/.test(name) || !['day', 'week'].includes(kind)) return fail(bad(), 'digests_file');
+    const r = await authed(req, d, route, async db => ({ key: (await db.query('select admin_digest_file_k($1, $2, $3, $4) as k', [city, date, name, kind])).rows[0].k }));
     if (r.status !== 200) return r;
     if (!d.digests) return send(503, { error: 'digests_unavailable' });
     const o = await d.digests.get((await r.json()).key);

@@ -7,9 +7,12 @@
 import { execFileSync } from 'node:child_process';
 import { REPO } from './repo.mjs';
 export const R = REPO;
-// pr: {number,draft,merged}|null（含已合并 / 已关闭的：合并后分支还在本地，不能当成「没有 PR」）；comments: 该 PR 的评论正文数组；ahead: 比 origin/main 多的提交数；pushed: 头提交已在远端
+// pr: {number,draft,merged,covers}|null，covers = 已合并 PR 的头提交是否含本地 HEAD（含已合并 / 已关闭的：合并后分支还在本地，不能当成「没有 PR」）；comments: 该 PR 的评论正文数组；ahead: 比 origin/main 多的提交数；pushed: 头提交已在远端
 export function decide({ branch, sha, ahead, pushed, pr, comments = [], lessons = false, stopHookActive = false, off = false }) {
   if (off || stopHookActive || !branch || branch === 'main' || branch === 'HEAD' || !(ahead > 0) || !sha) return null;
+  // 12-17：已合并先判——压缩合并后远端分支被删，origin/<分支> 对不上 HEAD，不能据此叫人「先推送」
+  if (pr && pr.merged && pr.covers === true) return null;
+  if (pr && pr.merged && pr.covers === false) return `【收尾闭环】PR #${pr.number} 已合并，但分支 ${branch} 在合并之后又有新提交（${sha}）：它们不在 main，用 bash tools/new_branch.sh <新分支名> 换分支搬过去、另开 PR。`;
   if (!pushed) return `【收尾闭环】分支 ${branch} 有未推送的提交（${sha}）：先推送，再通知所有者。`;
   if (pr && pr.merged) return null;                                                                  // 已合并：交接已在合并前发过，不再拦
   const LAND = `bash tools/land_pr.sh <PR号>`;
@@ -21,6 +24,11 @@ export function decide({ branch, sha, ahead, pushed, pr, comments = [], lessons 
   return `【收尾闭环】PR #${pr.number} 还没落地（最新提交 ${sha} 既没合并也没有交接）：bash tools/land_pr.sh ${pr.number}。${WHY} 这条只提醒一次。`;
 }
 const sh = (c, a) => execFileSync(c, a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+// 本地 HEAD 是否已含在合并 PR 的头提交里（相等，或本地落后于它）；查不到对象 → false
+function covers(head) {
+  if (head === sh('git', ['rev-parse', 'HEAD'])) return true;
+  try { sh('git', ['merge-base', '--is-ancestor', 'HEAD', head]); return true } catch (_) { return false }
+}
 function collect() {
   const branch = sh('git', ['rev-parse', '--abbrev-ref', 'HEAD']), sha = sh('git', ['rev-parse', '--short=7', 'HEAD']);
   let ahead = 0; try { ahead = +sh('git', ['rev-list', '--count', 'origin/main..HEAD']) } catch (_) { }
@@ -28,6 +36,7 @@ function collect() {
   const owner = R.split('/')[0]; let pr = null, comments = [];
   const prs = JSON.parse(sh('gh', ['api', `repos/${R}/pulls?state=all&head=${owner}:${branch}`]));
   if (prs.length) { const p0 = prs.find(x => x.state === 'open') || prs[0]; pr = { number: p0.number, draft: p0.draft, merged: !!p0.merged_at };
+    if (pr.merged) pr.covers = covers(p0.head.sha);
     comments = JSON.parse(sh('gh', ['api', `repos/${R}/issues/${pr.number}/comments?per_page=100`, '--jq', '[.[].body]'])) }
   let lessons = false; try { lessons = !!sh('git', ['diff', '--name-only', 'origin/main...HEAD', '--', '逃逸缺陷.md', '.claude/skills', '开发规矩.md', 'docs/adr']) } catch (_) { }
   return { branch, sha, ahead, pushed, pr, comments, lessons };

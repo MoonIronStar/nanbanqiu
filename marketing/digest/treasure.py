@@ -78,7 +78,8 @@ def place_labels(pins, tw, blocked, bounds=(30, 400, 1050, 1270), rad=lambda p: 
     out = {}
     for i in sorted(range(len(pins)), key=lambda i: -pins[i]['s']):
         p = pins[i]; r = rad(p); w = tw(p)
-        for dx, dy, anc in ((r + 8, -r * .2, 's'), (-r - 8, -r * .2, 'e'), (0, r + 8, 'm'), (0, -r - 8 - h, 'm'), (r + 4, r + 4, 's'), (-r - 4, r + 4, 'e'), (r + 4, -r - 4 - h, 's'), (-r - 4, -r - 4 - h, 'e')):
+        for dx, dy, anc in ((r + 8, -r * .2, 's'), (-r - 8, -r * .2, 'e'), (0, r + 8, 'm'), (0, -r - 8 - h, 'm'), (r + 4, r + 4, 's'), (-r - 4, r + 4, 'e'), (r + 4, -r - 4 - h, 's'), (-r - 4, -r - 4 - h, 'e'),
+                            (-r - 4, r + 20, 'e'), (r + 4, r + 20, 's'), (-r - 4, -r - 20 - h, 'e'), (r + 4, -r - 20 - h, 's')):   # 末四个：前八个都挤不下时再往外挪一点
             lx, ly = p['x'] + dx, p['y'] + dy
             x0 = lx if anc == 's' else lx - w if anc == 'e' else lx - w / 2
             rect = (x0, ly - 4, x0 + w, ly - 4 + h)

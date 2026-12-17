@@ -68,6 +68,7 @@ const add = (suite, id, cmd, o = {}) => { if (T.some(t => t.id === id)) throw ne
 add('static', 'static/check', ['node', path.join(HERE, 'static/check.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 120 });
 // 前台两端的错误提示 = 接口规格的错误码表（4f-3）
 add('static', 'static/api_err', ['node', path.join(HERE, 'static/api_err.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
+add('static', 'static/worker_runtime_guard', ['node', path.join(HERE, 'static/worker_runtime_guard.mjs'), DIR], { pass: [/worker_runtime_guard: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/xss_static', ['node', path.join(HERE, 'static/xss_static.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
 // 事务池守卫（#136）：server/ 里不许出现会话级 SET / LISTEN / 会话级 advisory lock / 命名预处理语句
 add('static', 'static/txpool_guard', ['node', path.join(HERE, 'static/txpool_guard.mjs'), DIR], { pass: [/txpool_guard: \d+ passed, 0 failed/], timeout: 60 });
@@ -142,6 +143,14 @@ add('pg', 'pg/admin_stats', ['node', path.join(HERE, 'pg/admin_stats.mjs')], { p
 add('pg', 'pg/admin_sb_config', ['node', path.join(HERE, 'pg/admin_sb_config.mjs')], { pass: [/admin_sb_config: \d+ 通过, 0 失败/], timeout: 300 });   // 场边配置接口 #27 第 4 步
 add('pg', 'pg/watch_content', ['node', path.join(HERE, 'pg/watch_content.mjs')], { pass: [/watch_content: \d+ 通过, 0 失败/], timeout: 300 });   // 看球配置 M1 #1006
 add('pg', 'pg/admin_watch_content', ['node', path.join(HERE, 'pg/admin_watch_content.mjs')], { pass: [/admin_watch_content: \d+ 通过, 0 失败/], timeout: 300 });   // 看球内容接口 #1006
+add('pg', 'pg/watch_social', ['node', path.join(HERE, 'pg/watch_social.mjs')], { pass: [/watch_social: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 M2 #1006
+add('pg', 'pg/watch_member', ['node', path.join(HERE, 'pg/watch_member.mjs')], { pass: [/watch_member: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第三批 M3 #1006（#23）
+add('pg', 'pg/watch_state', ['node', path.join(HERE, 'pg/watch_state.mjs')], { pass: [/watch_state: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 #12 #1006
+add('pg', 'pg/watch_stats', ['node', path.join(HERE, 'pg/watch_stats.mjs')], { pass: [/watch_stats: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 #13b #1006
+add('pg', 'pg/watch_posts', ['node', path.join(HERE, 'pg/watch_posts.mjs')], { pass: [/watch_posts: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 #13 #1006
+add('pg', 'pg/watch_chat', ['node', path.join(HERE, 'pg/watch_chat.mjs')], { pass: [/watch_chat: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第三批 #25 #1006
+add('pg', 'pg/watch_join', ['node', path.join(HERE, 'pg/watch_join.mjs')], { pass: [/watch_join: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第三批 #24 #1006
+add('pg', 'pg/watch_cleanup', ['node', path.join(HERE, 'pg/watch_cleanup.mjs')], { pass: [/watch_cleanup: \d+ 通过, 0 失败/], timeout: 300 });   // 看球投票清理任务 #1006
 add('pg', 'pg/api_layer', ['node', path.join(HERE, 'pg/api_layer.mjs')], { pass: [/api_layer: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/api_write', ['node', path.join(HERE, 'pg/api_write.mjs')], { pass: [/api_write: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/rackets', ['node', path.join(HERE, 'pg/rackets.mjs')], { pass: [/rackets: \d+ 通过, 0 失败/], timeout: 300 });
@@ -234,7 +243,7 @@ add('frontend', 'frontend/club_search', ['node', '-r', PRELOAD, path.join(HERE, 
 add('frontend', 'frontend/venue_pick', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/venue_pick.js')], { pass: [/venue_pick: \d+ passed, 0 failed/], timeout: 300 });   // 通用选球场（#335 B1）：附近 + 距离、无结果、无定位权限、刷新后还在
 add('frontend', 'frontend/venue_add_real', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/venue_add_real.js')], { pass: [/venue_add_real: \d+ 通过, 0 失败/], timeout: 300 });   // 真实模式下自填球场不发给服务器（发布 / 编辑 / 我的 Club）、重读后不丢、约 TA 仍传名字（11-30）
 add('frontend', 'frontend/invite_form', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/invite_form.js')], { pass: [/invite_form: \d+ passed, 0 failed/], timeout: 300 });   // 约 TA 表单：滚动不跳、发送条固定、说一句快捷短语
-add('frontend', 'frontend/input_visible', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/input_visible.js')], { pass: [/input_visible: \d+ passed, 0 failed/], timeout: 600 });   // 键盘弹出时每个弹层输入框都看得见、点得到
+add('frontend', 'frontend/input_visible', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/input_visible.js')], { pass: [/input_visible: \d+ passed, 0 failed/], timeout: 900 });   // 键盘弹出时每个弹层输入框都看得见、点得到；12-15 600→900：#1379 三开关默认开后 CI 实测 585s，#1422 两次 600s 超时（拆分另议，R019 后续）
 add('frontend', 'frontend/side_empty', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_empty.js')], { pass: [/side_empty: \d+ passed, 0 failed/], timeout: 300 });   // 场边首页空状态：不重复「今日推荐」卡、邀请居中、对比度
 add('frontend', 'frontend/side_transition', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_transition.js')], { pass: [/side_transition: \d+ passed, 0 failed/], timeout: 300 });   // 场边首页空 ↔ 有内容的过渡：点胶囊 / 最后一条消失 / 发布被拒回滚（11-27）
 add('frontend', 'frontend/paper_consistency', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/paper_consistency.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 默认印色纸白：各处真实渲染像素一致
@@ -304,6 +313,10 @@ add('admin', 'admin/xss', ['node', '-r', PRELOAD, path.join(HERE, 'admin/xss.js'
 add('admin', 'admin/roles', ['node', '-r', PRELOAD, path.join(HERE, 'admin/roles.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
 add('admin', 'admin/cities', ['node', '-r', PRELOAD, path.join(HERE, 'admin/cities.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
 add('admin', 'admin/sideline', ['node', '-r', PRELOAD, path.join(HERE, 'admin/sideline.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
+// ADR 0030 决定 4 两臂测试（#951 K6）：tests/spec/kb_two_arm.json 的 aria 表里每项再注册一份 <id>@aria，带 NBQ_KBARM=aria（tests/lib/preload.js：页面当成 iOS、开关强制开 → 默认 aria4）。K7 删旧时连同 spec 一起删。
+{ const A = JSON.parse(fs.readFileSync(path.join(HERE, 'spec', 'kb_two_arm.json'), 'utf8'));
+  for (const id of A.aria) { const t = T.find(x => x.id === id); if (!t) throw new Error(`kb_two_arm.json 的 aria 表里有 ${id}，但 run_all 没注册这个测试`);
+    add(t.suite, id + '@aria', t.cmd, { ...t, snapshot: false, env: { ...t.env, NBQ_KBARM: 'aria' } }) } }
 // 4b 夏令时：开始当天（10-04，23 小时）与结束当天（04-04，25 小时）
 for (const t of ['2026-10-04T21:30:00+11:00', '2027-04-04T09:00:00+10:00']) add('admin', 'admin/dst@' + t.slice(5, 10), ['node', '-r', PRELOAD, path.join(HERE, 'admin/dst.js')], { env: { NBQ_TS: t }, pass: [/\d+ passed, 0 failed/], timeout: 300 });
 if (!QUICK) for (const t of ['2026-10-04T21:30:00+11:00', '2027-04-04T09:00:00+10:00']) add('admin', 'admin/consist@' + t.slice(5, 16).replace(':', ''), ['node', '-r', PRELOAD, path.join(HERE, 'admin/consist.js')], { env: { NBQ_TS: t }, pass: [/ALL PASS/], timeout: 900 });

@@ -76,8 +76,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
     await pg.goto('https://nanbanqiu.test/'); await pg.settle(500);
-    const w = await pg.evaluate(() => ({ a: pnWhyText('subscribe'), b: pnWhyText('api:500'), c: pnWhyText('sw'), d: pnWhyText('unsupported') }));
-    T('开通知没成功：话术不含内部原因（subscribe / api / sw），说清「已允许但没连上，再点一次」', ['a', 'b', 'c'].every(k => /还没连上/.test(w[k]) && !/subscribe|api|sw/.test(w[k])) && /不支持/.test(w.d), w);
+    const w = await pg.evaluate(() => ({ a: pnWhyText('subscribe'), b: pnWhyText('api:500'), c: pnWhyText('sw'), d: pnWhyText('unsupported'), t: NBQ_NOTIF_UI.unsupported.nrmob.t }));
+    T('开通知没成功：话术不含内部原因（subscribe / api / sw），说清「已允许但没连上，再点一次」', ['a', 'b', 'c'].every(k => /还没连上/.test(w[k]) && !/subscribe|api|sw/.test(w[k])) && w.d === w.t && /系统太旧/.test(w.d), w);
     await pg.evaluate(() => { openSheet(pnSampleHTML()); openSheet('<div class="a2v">' + pnSampleHTML() + '</div>') }); await pg.settle(300);
     const rm = await pg.evaluate(() => ({ ban: getComputedStyle(document.querySelector('.pn-b1')).animationName, hasIcon: document.querySelector('.pn-b1 img').getAttribute('src') === '/icons/icon-180.png', txt: document.querySelector('.pn-b1').innerText }));
     await pg.evaluate(() => { closeSheet(); openPushDenied() }); await pg.settle(300);
@@ -85,7 +85,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T('减少动态效果：通知预览不动、被拒指引的开关直接画成「已打开」；三步都有图标；预览用真图标', rm.ban === 'none' && rm.hasIcon && /Sam 同意了一起打球，周六 9:00 见/.test(rm.txt) && rm2.tg === 'none' && rm2.on === '1' && rm2.knob !== 'none' && rm2.steps === 3, { rm, rm2 });
     T('通知引导（减少动态效果）没有脚本错误', !errs.length, errs); await ctx.close();
   }
-  {   // N3：开关 NBQ_PN_NORETRY_ON（预览站默认开、正式站默认关；这里本机强制开）：被别的弹层挡住 = 放弃当次，不挂 15 秒重试，也不算问过；关 = 上面循环已查旧行为
+  {   // N3：开关 NBQ_PN_NORETRY_ON（12-13 起默认开；这里本机强制开）：被别的弹层挡住 = 放弃当次，不挂 15 秒重试，也不算问过；关 = 上面循环已查旧行为
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_me2', '0'); localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_a2hs_policy', '0'); localStorage.setItem('nbq_ff_pn_noretry', '1') } catch (_) { } });
     const pg = await ctx.newPage();
@@ -100,7 +100,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T('N3 开：挡住它的弹层关掉后，不会补位弹出推送引导', await pg.evaluate(() => !document.querySelector('#sheet.show [data-a="enablePush"]')));
     await ctx.close();
   }
-  {   // N4：开关 NBQ_SYS_BUDGET_ON（预览站默认开、正式站默认关；这里本机强制开）：一次打开最多 1 个自动弹出的系统权限引导
+  {   // N4：开关 NBQ_SYS_BUDGET_ON（12-13 起默认开；这里本机强制开）：一次打开最多 1 个自动弹出的系统权限引导
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_me2', '0'); localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_a2hs_policy', '0'); localStorage.setItem('nbq_ff_sys_budget', '1') } catch (_) { } });
     const pg = await ctx.newPage();

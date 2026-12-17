@@ -1,6 +1,7 @@
 // 通知状态唯一判断 + 环境×状态表（src/shared/script/0494，纯函数，空沙盒载入）
 //   ① 和 12-12 之前的 pushState 逐组合等价（收口不改行为）  ② 环境矩阵逐行核对状态
 //   ③ 表完整：每个状态 × 每个入口都有定义  ④ 每个环境下各入口说法不自相矛盾（浏览器标签不叫人「开启通知」、开着的不再催、动作同一类）
+//   ⑤ 快照函数 nbqNotifSnap（0496）在假 window 下逐个环境取对快照
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 600))); };
@@ -48,4 +49,33 @@ const a = C('need_install', 'card'); a.t = 'x';
 T('查表返回副本：改了不污染表；带上 st；old 字段不外泄', UI.need_install.card.t !== 'x' && a.st === 'need_install' && !('old' in a));
 const b26 = C('installed', 'nrmob', { ios26: true }), b0 = C('installed', 'nrmob');
 T('ios26 字段只在 o.ios26 时换上，不外泄', b26.a === 'a2hsBm' && b26.t === UI.installed.nrmob.t && !('ios26' in b26) && !b0.a && !('ios26' in b0), [b26, b0]);
+// ⑤ 快照函数 nbqNotifSnap（0496）：用假 window / ENV / PUSH / a2hsAdded / Notification 逐个环境调一次（#1369 第 4 条）
+const s96 = fs.readFileSync(path.join(DIR, 'src/shared/script/0496-推送引导.js'), 'utf8');
+const snapSrc = (s96.match(/function nbqNotifSnap\(\)\{[\s\S]*?\n[^\n]*\}\}/) || [''])[0];
+T('0496 里找得到 nbqNotifSnap 的源码', /^function nbqNotifSnap/.test(snapSrc), snapSrc.slice(0, 80));
+const snap = o => { const win = {}; if (o.api) { win.Notification = { permission: o.perm }; win.PushManager = function () {}; }
+  const c = vm.createContext({ window: win, PUSH: { enabled: !!o.push }, a2hsAdded: () => !!o.added, ...(o.env === undefined ? {} : { ENV: o.env }), ...(o.api ? { Notification: win.Notification } : {}) });
+  vm.runInContext(snapSrc + '\n;this.R=nbqNotifSnap();', c); return JSON.parse(JSON.stringify(c.R)); };
+const SNAP = [
+  ['Safari 标签，没放到桌面', { env: 'safari', api: false }, { env: 'safari', push: false, added: false, api: false, perm: 'none' }],
+  ['Safari 标签，说已放到桌面', { env: 'safari', added: true, api: false }, { env: 'safari', push: false, added: true, api: false, perm: 'none' }],
+  ['桌面 App，没问过', { env: 'pwa', api: true, perm: 'default' }, { env: 'pwa', push: false, added: false, api: true, perm: 'default' }],
+  ['桌面 App，已订阅', { env: 'pwa', push: true, api: true, perm: 'granted' }, { env: 'pwa', push: true, added: false, api: true, perm: 'granted' }],
+  ['桌面 App，被拒', { env: 'pwa', api: true, perm: 'denied' }, { env: 'pwa', push: false, added: false, api: true, perm: 'denied' }],
+  ['桌面 App，系统太旧没有推送接口', { env: 'pwa', api: false }, { env: 'pwa', push: false, added: false, api: false, perm: 'none' }],
+  ['微信内置浏览器（a2hsAdded 说 true 也不算已放桌面）', { env: 'wechat', added: true, api: false }, { env: 'wechat', push: false, added: false, api: false, perm: 'none' }],
+  ['Safari 标签已订阅（a2hsAdded 不再问）', { env: 'safari', push: true, added: true, api: true, perm: 'granted' }, { env: 'safari', push: true, added: false, api: true, perm: 'granted' }],
+  ['没有 ENV（网页端）', { api: true, perm: 'default' }, { env: '', push: false, added: false, api: true, perm: 'default' }],
+];
+for (const [n, o, want] of SNAP) { let got; try { got = snap(o) } catch (e) { got = String(e) } T(`快照：${n}`, JSON.stringify(got) === JSON.stringify(want), got); }
+T('快照接上判断：Safari 标签已放桌面 → installed；桌面 App 系统太旧 → unsupported', S(snap({ env: 'safari', added: true })) === 'installed' && S(snap({ env: 'pwa', api: false })) === 'unsupported');
+// ⑥ 环境诊断一行 nbqEnvDiag（0496，§13 T3b）：只拼枚举，不带 UA 原文 / 构建号里的怪字符
+const diagSrc = (s96.match(/function nbqEnvDiag\(\)\{[\s\S]*?join\(' · '\)\}/) || [''])[0];
+T('0496 里找得到 nbqEnvDiag 的源码', /^function nbqEnvDiag/.test(diagSrc), diagSrc.slice(0, 80));
+const diag = (o, ua, sa, build) => { const c = vm.createContext({ nbqNotifSnap: () => o, nbqNotifState: S, navigator: { userAgent: ua, standalone: false }, matchMedia: () => ({ matches: !!sa }), ...(build === undefined ? {} : { NBQ_BUILD: build }) });
+  vm.runInContext(diagSrc + '\n;this.R=nbqEnvDiag();', c); return c.R; };
+const IOS26 = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
+T('诊断：iOS 26 Safari 标签 → safari · browser · perm none · need_install · os 18.6 · ver 26 · b 构建号前 7 位', diag({ env: 'safari', push: false, added: false, api: false, perm: 'none' }, IOS26, 0, 'abc1234def') === 'safari · browser · perm none · need_install · os 18.6 · ver 26 · b abc1234', diag({ env: 'safari', push: false, added: false, api: false, perm: 'none' }, IOS26, 0, 'abc1234def'));
+T('诊断：桌面 App 已订阅、没有构建号、读不到版本 → 只列读到的', diag({ env: 'pwa', push: true, added: false, api: true, perm: 'granted' }, 'X', 1) === 'pwa · standalone · perm granted · on');
+T('诊断：构建号里的尖括号、引号被去掉，不进页面', !/[<>"']/.test(diag({ env: '', push: false, added: false, api: true, perm: 'default' }, 'X', 0, '<img"x')));
 console.log(`notif_state: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

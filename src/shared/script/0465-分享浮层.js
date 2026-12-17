@@ -5,7 +5,7 @@
  * 规矩（任何分享浮层都按这个来，不要再自己写一套）：
  *   1. 外壳只建一次。切标签只改 class / hidden / 按钮文字，不重建 DOM、不重画任何东西，O(1)。
  *   2. 预览用「生成好的那张图」（<img>），不是活的卡片 DOM；没生成好之前显示骨架（transform 动画，主线程忙时也不停）。
- *   3. 每个渠道的图只生成一次（二维码带渠道，所以各渠道各一张），按需生成，结果缓存；同一时刻只有一个生图任务在跑（排队），
+ *   3. 每个渠道的图只生成一次，按需生成，结果缓存；同一时刻只有一个生图任务在跑（排队），
  *      且等浮层滑入动画走完才开始（生图会占住主线程，动画中开始浮层会停在半路），保证「点击 → 界面变化」先画出来。浮层关了、换了，排队中的任务不再开始。
  *   4. 图没好之前，主按钮显示「生成中…」且不可点（系统分享必须在点击的同一刻发起，图没好去调只会被浏览器拦下）；
  *      超过 8 秒算慢：按钮放开，走「复制文案 + 提示截图」的退路，图稍后好了自动补上；生成失败给「重试」。
@@ -18,7 +18,7 @@
  *     meta:{…},                         // 随每个事件带出去（徽章放 code，球局放 game_id）
  *     back:html,                        // 标题上方的「返回」按钮（可选，走页面原有的 data-a 动作）
  *     title:'分享球员卡', cls:'',        // cls：外层额外 class（徽章用 'bsh' 收紧预览内边距）
- *     ratio:640/520,                    // 分享图 宽/高，骨架和预览按它占位
+ *     ratio:640/520, // 分享图 宽/高；也可传 ch=>比例，让不同渠道使用不同画幅
  *     channels:[{k:'moments',label:'微信',cta:'分享到微信',app:'微信'},{k:'xhs',label:'小红书',cta:'发到小红书',app:'小红书'}],
  *     ch:'moments',                     // 默认渠道（缺省 = 第一个）；只有一个渠道时不画标签
  *     make:ch=>Promise<Blob|null>,      // 生成这个渠道的分享图（慢，只会被调一次）
@@ -51,7 +51,8 @@ var NbqShare=(function(){
   function dispose(s){if(!s)return;Object.values(s.a).forEach(a=>{if(a.url){try{URL.revokeObjectURL(a.url)}catch(e){}a.url=null}})}
 
   /** 放分享图的位置：生成好之前是骨架，好了换成 <img>，失败是「重试」 */
-  const mediaHTML=(s,k)=>w=>`<div class="sc-img nbqs-m" data-ch="${k}" style="width:${w}px;height:${Math.round(w/s.cfg.ratio)}px"><i class="nbqs-sk"></i></div>`;
+  const ratioOf=(s,k)=>typeof s.cfg.ratio==='function'?s.cfg.ratio(k):s.cfg.ratio;
+  const mediaHTML=(s,k)=>w=>`<div class="sc-img nbqs-m" data-ch="${k}" style="width:${w}px;height:${Math.round(w/ratioOf(s,k))}px"><i class="nbqs-sk"></i></div>`;
   function paintMedia(s,k){const a=s.a[k],pane=$1(s,`.nbqs-pane[data-ch="${k}"]`);if(!pane)return;
     pane.querySelectorAll('.nbqs-m').forEach(m=>{
       if(a.url){let im=m.querySelector('img');if(!im){m.textContent='';im=document.createElement('img');im.alt='分享图';im.decoding='async';im.draggable=false;m.appendChild(im)}if(im.src!==a.url)im.src=a.url;m.classList.remove('fail')}
