@@ -147,6 +147,7 @@ export const WATCH_FEED_SQL = `select ${SB_POST_COLS}, w.player_key, w.session_k
      and ($1::text is null or w.session_key = $1) and ($2::text is null or w.player_key = $2)
      and ($3::text is distinct from 'player' or w.player_key is not null) and ($3::text is distinct from 'session' or w.session_key is not null)
      and ($4::timestamptz is null or (p.publish_at, p.id) < ($4::timestamptz, $5::uuid))
+     and (not $7::boolean or exists (select 1 from watch_member m where m.post_id = p.id and m.user_id = nbq_uid() and m.left_at is null))
    order by p.publish_at desc, p.id desc limit $6`;
 export const WATCH_POST_SQL = `select ${SB_POST_COLS}, p.status, sb_post_public(p.id, nbq_uid()) as public, w.player_key, w.session_key from sb_posts p join watch_post w on w.post_id = p.id where p.id = $1 and p.scene = 'ao27'`;
 export const SB_REPLIES_SQL = `select r.id::float8 as id, r.user_id, r.to_user, r.body, r.created_at, coalesce(r.user_id = nbq_uid(), false) as mine, (r.status = 'hidden') as hidden
@@ -192,6 +193,14 @@ async function sbPosts(q, d, rows, lim) {
   const tids = [...new Set(posts.map(x => x.topic_id).filter(Boolean))], uids = [...new Set(posts.map(x => x.user_id))];
   return { posts, next, topics: Object.fromEntries((tids.length ? (await q(SB_TOPICS_SQL, [tids])).rows : []).map(t => [t.id, t])),
     profiles: Object.fromEntries((uids.length ? (await q(SB_PROFILES_SQL, [uids])).rows : []).map(x => [x.id, x])) };
+}
+// 看球帖带上约看信息（时间 / 地点 / 人数 / 成员）：规则全在 api_watch_meets 里；成员资料并进 profiles
+async function watchMeets(q, out, posts, people = null) {
+  const meets = (await one(q, 'select api_watch_meets($1::uuid[], $2::int) as r', [posts.map(x => x.id), people])).r;
+  for (const x of posts) if (meets[x.id]) x.meet = meets[x.id];
+  const uids = [...new Set(Object.values(meets).flatMap(m => m.people.map(x => x.id)))].filter(id => !out.profiles[id]);
+  if (uids.length) for (const r of (await q(SB_PROFILES_SQL, [uids])).rows) out.profiles[r.id] = r;
+  return out;
 }
 
 const ROUTES = {
@@ -536,13 +545,16 @@ const ROUTES = {
   'PATCH /api/games/:id/me': (req, d, p) => act(req, d, p, async (q, b, x) => {
     if (typeof b.show_wechat !== 'boolean') throw bad();
     return { show_wechat: (await one(q, 'select api_show_wechat($1, $2) as v', [x.id, b.show_wechat])).v } }, { ids: ['id'] }),
-  'GET /api/threads': (req, d, p) => act(req, d, p, async q => ({ threads: (await q(`
-      select t.id, t.kind, t.game_id, case when t.kind = 'dm' then case when t.user_a = nbq_uid() then t.user_b else t.user_a end end as other_id,
+  // 看球组聊天（kind='watch'）默认不下发：旧前台只认 game / dm；新前台带 ?watch=1 才给（多一列 post_id）。默认查询不碰看球表
+  'GET /api/threads': (req, d, p) => act(req, d, p, async q => { const w = new URL(req.url).searchParams.get('watch') === '1'; return { threads: (await q(`
+      select t.id, t.kind, t.game_id, ${w ? 'wp.post_id, ' : ''}case when t.kind = 'dm' then case when t.user_a = nbq_uid() then t.user_b else t.user_a end end as other_id,
              lm.body as last_body, lm.created_at as last_at, lm.sender_id as last_sender, coalesce(lm.sender_id <> nbq_uid() and (tr.last_read_at is null or lm.created_at > tr.last_read_at), false) as unread
         from threads t
         left join lateral (select m.body, m.created_at, m.sender_id from messages m where m.thread_id = t.id and (not m.hidden or m.sender_id = nbq_uid()) order by m.id desc limit 1) lm on true
         left join thread_reads tr on tr.thread_id = t.id and tr.user_id = nbq_uid()
-       order by coalesce(lm.created_at, t.created_at) desc limit 100`)).rows }), { body: false }),
+        ${w ? 'left join watch_post wp on wp.thread_id = t.id' : ''}
+       where ${w ? "t.kind <> 'watch' or sb_post_public(wp.post_id, nbq_uid())" : "t.kind <> 'watch'"}
+       order by coalesce(lm.created_at, t.created_at) desc limit 100`)).rows } }, { body: false }),
   'GET /api/threads/:id/messages': (req, d, p) => act(req, d, p, async (q, b, x) => {
     const before = new URL(req.url).searchParams.get('before'); if (before !== null && !/^\d{1,15}$/.test(before)) throw bad();
     const rows = (await q(`select id::float8 as id, sender_id, body, created_at from messages where thread_id = $1 and (not hidden or sender_id = nbq_uid()) ${before ? 'and id < $2' : ''} order by id desc limit 50`, before ? [x.id, before] : [x.id])).rows;
@@ -614,11 +626,12 @@ const ROUTES = {
   'GET /api/watch/posts': (req, d, p) => act(req, d, p, async q => {
     const { u, lim, ts, id } = sbPage(req, 'cursor'), session = u.get('session'), player = u.get('player'), kind = u.get('kind');
     if ((session !== null && !/^\d{4}-\d{2}-\d{2}:[dn]$/.test(session)) || (player !== null && !/^[a-z0-9_-]{1,40}$/.test(player)) || (kind !== null && !['player', 'session'].includes(kind))) throw bad();
-    const n = lim ?? 20; return sbPosts(q, d, (await q(WATCH_FEED_SQL, [session, player, kind, ts, id, n + 1])).rows, n) }, { body: false, anon: true }),
+    const n = lim ?? 20, out = await sbPosts(q, d, (await q(WATCH_FEED_SQL, [session, player, kind, ts, id, n + 1, u.get('mine') === '1'])).rows, n); return watchMeets(q, out, out.posts, 3) }, { body: false, anon: true }),
   'GET /api/watch/posts/:id': (req, d, p) => act(req, d, p, async (q, b, x) => {
     const post = (await q(WATCH_POST_SQL, [x.id])).rows[0]; if (!post) throw Object.assign(new Error('not_found'), { code: 'P0001' });
     const replies = (await q(SB_REPLIES_SQL, [x.id])).rows, uids = [...new Set([post.user_id, ...replies.flatMap(r => [r.user_id, r.to_user])].filter(Boolean))];
-    return { post: (await sbPhotos(q, d, [post]))[0], replies, profiles: Object.fromEntries((await q(SB_PROFILES_SQL, [uids])).rows.map(r => [r.id, r])) } }, { ids: ['id'], body: false, anon: true }),
+    const out = { post: (await sbPhotos(q, d, [post]))[0], replies, profiles: Object.fromEntries((await q(SB_PROFILES_SQL, [uids])).rows.map(r => [r.id, r])) };
+    return watchMeets(q, out, [out.post]) }, { ids: ['id'], body: false, anon: true }),
   'POST /api/watch/posts': (req, d, p) => act(req, d, p, async (q, b) =>
     (await one(q, 'select api_watch_post($1::jsonb) as r', [JSON.stringify({ text: b.text, player: b.player, session: b.session, ...(b.meet === undefined ? {} : { meet: b.meet }) })])).r, { idem: 'POST /api/watch/posts' }),
   // 一月看球 #24（第三批）：约看加入 / 退出 / 移出 / 取消。规则（开关 off_ao_meet、锁父行、满员、屏蔽、被移出、限频）全在 api_watch_* 里；加入本身幂等，不另认 Idempotency-Key

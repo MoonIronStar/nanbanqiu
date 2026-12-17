@@ -1,0 +1,1 @@
+{"id": "watch-exit-migration", "title": "正式库执行 20261222_watch_exit.sql（看球 注销 / 封禁退组 + 组聊天 90 天清理；排在 watch_meet_create 之后；先测试库，批准后 staging-migrate target=production，之后 db-parity；另需在 Supabase 补登记定时：select cron.schedule('nbq_watch_chat_cleanup','40 16 * * *','select job_watch_chat_cleanup()')）", "blocks": "看球第三批上线", "verify": {"kind": "migration", "file": "20261222_watch_exit.sql"}}

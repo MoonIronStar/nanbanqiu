@@ -10,6 +10,7 @@ try {
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
   const again = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20261217_watch_posts.sql')); T('迁移可以重复运行', !again.length, again.slice(0, 3));
+  const meet2 = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20261221_watch_meet_create.sql')); T('发起约看迁移可以重复运行（旧迁移重跑后要再跑它）', !meet2.length, meet2.slice(0, 3));
   admin = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 2 });
   await admin.query(`create role nbq_api login in role nbq_user, nbq_service`);
   const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
@@ -40,7 +41,35 @@ try {
   T('转票词 422 watch_ticket_trade', (await post(tA, { text: '出票 3 张' })).j?.error === 'watch_ticket_trade');
   T('未知球员 422 watch_bad_key', (await post(tA, { text: 'x', player: 'nobody' })).j?.error === 'watch_bad_key');
   T('未知场次 422 watch_bad_key', (await post(tA, { text: 'x', session: '2027-01-18:d' })).j?.error === 'watch_bad_key');
-  T('带 meet（约看，第三批）422', (await post(tA, { text: 'x', meet: { at: '17:30' } })).s === 422);
+  // 发起约看：固定时间 / 地点、发起人入组
+  const mt = { at: '17:45', place: 'Garden Square 入口', capacity: 4 }, meet = o => post(tA, { text: '约夜场', session: '2027-01-17:n', meet: { ...mt, ...o } });
+  T('约看不带场次 422', (await post(tA, { text: 'x', meet: mt })).s === 422);
+  T('手填时间 / 地点 / 人数 422', (await meet({ at: '17:30' })).s === 422 && (await meet({ place: '我家' })).s === 422 && (await meet({ capacity: 3 })).s === 422);
+  r = await meet({}); T('发起约看 200', r.s === 200 && r.j.id, r);
+  const mrow = (await admin.query(`select w.meet_at::text at, w.meet_place, w.capacity, t.kind, m.is_host from watch_post w join threads t on t.id=w.thread_id join watch_member m on m.post_id=w.post_id where w.post_id=$1`, [r.j.id])).rows;
+  T('组线程 + 发起人在组', mrow.length === 1 && mrow[0].kind === 'watch' && mrow[0].is_host && mrow[0].at === '17:45:00' && mrow[0].capacity === 4, mrow);
+  await sw('off_ao_meet', true); T('off_ao_meet 开：发起约看 403', (await meet({})).s === 403); await sw('off_ao_meet', false);
+  // 注销 / 封禁退组、90 天清理
+  const mid = r.j.id, st = (a, v) => admin.query(`update users set status=$2 where auth_id=$1`, [a, v]);
+  const state = async () => (await admin.query(`select w.cancelled_at is not null c, count(m.*) filter (where m.left_at is null)::int n from watch_post w join watch_member m on m.post_id=w.post_id where w.post_id=$1 group by w.cancelled_at`, [mid])).rows[0];
+  await call('POST', `/api/watch/posts/${mid}/join`, tB, {});
+  r = await call('GET', '/api/watch/posts/' + mid, tB); let mm = r.j.post.meet;
+  T('详情带约看信息 + 成员资料', mm?.at === '17:45' && mm.members === 2 && mm.joined && mm.thread && mm.last === null && mm.people.length === 2 && mm.people[0].is_host && mm.people.every(i => r.j.profiles[i.id]), mm);
+  r = await call('GET', '/api/watch/posts/' + mid, null); mm = r.j.post.meet; T('匿名只有人数、没有名单和线程', mm.members === 2 && mm.people.length === 0 && mm.thread === null && !mm.joined, mm);
+  T('列表也带 meet', (await call('GET', '/api/watch/posts', null)).j.posts.some(x => x.id === mid && x.meet?.members === 2));
+  r = await call('GET', '/api/watch/posts?mine=1', tB); T('mine=1 只给我在组里的', r.j.posts.length === 1 && r.j.posts[0].id === mid, r.j);
+  T('匿名 mine=1 为空', (await call('GET', '/api/watch/posts?mine=1', null)).j.posts.length === 0);
+  await sw('off_ao', true);
+  T('off_ao 开：详情 / 列表不带 meet', (await call('GET', '/api/watch/posts/' + mid, tB)).j.post?.meet === undefined && !(await call('GET', '/api/watch/posts?mine=1', tB)).j.posts?.some(x => x.meet));
+  await sw('off_ao', false);
+  await st(AU.b, 'banned'); let x = await state(); T('成员封禁：退组、约看不取消', !x.c && x.n === 1, x);
+  await st(AU.b, 'active'); await st(AU.a, 'banned'); x = await state(); T('发起人封禁：取消、退组', x.c && x.n === 0, x);
+  await st(AU.a, 'active');
+  const msgs = async () => (await admin.query(`select count(*)::int n from messages x join watch_post w on w.thread_id=x.thread_id where w.post_id=$1`, [mid])).rows[0].n;
+  const clean = d => admin.query(`select job_watch_chat_cleanup($1::timestamptz)`, [d]);
+  await clean('2027-04-01T00:00:00+11:00'); T('场次后 90 天内不删消息', (await msgs()) === 1);
+  await clean('2027-04-20T00:00:00+10:00'); T('过 90 天删组聊天', (await msgs()) === 0);
+  await admin.query(`delete from sb_posts where id=$1`, [mid]);   // 后面的列表条数断言不算这条
   const row = (await admin.query(`select scene, forever, city, topic_id from sb_posts where id=$1`, [id1])).rows[0];
   T('库里：scene=ao27、forever、melb、无话题', row.scene === 'ao27' && row.forever && row.city === 'melb' && row.topic_id === null, row);
 

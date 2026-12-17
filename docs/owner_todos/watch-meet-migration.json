@@ -1,0 +1,1 @@
+{"id":"watch-meet-migration","title":"正式库执行 20261221_watch_meet_create.sql（看球 发起约看；排在 watch_chat 之后；先测试库，批准后 staging-migrate target=production，之后 db-parity）","blocks":"看球第三批 #26","verify":{"kind":"migration","file":"20261221_watch_meet_create.sql"}}
