@@ -81,4 +81,10 @@ ok(len(rivers) == 1 and len(rivers[0]) > 100 and max(math.dist(a, b) for a, b in
 # 10 放大的钉：唯一缺位最多才放大，并列时全部一样大
 tie = [dict(s=1), dict(s=1)]; TM.mark_top(tie); ok(not any(p.get('top') for p in tie), '并列第一不应放大任何一个')
 one = [dict(s=1), dict(s=3)]; TM.mark_top(one); ok([bool(p.get('top')) for p in one] == [False, True], '唯一缺位最多的应放大')
+# 11 原始 JSON：已开场的去掉，日期按当地时间算，文案场数跟着变
+def gm(at): return dict(venue='A TC', lat=-37.9, lng=145.0, starts_at=at, spots_left=1, game_type='singles', duration_min=90, utr_min=2.0, utr_max=3.0, tags=[])
+raw = dict(city='melb', for_date='2026-12-14', games=[gm('2026-12-20T04:00:00+00:00'), gm('2026-12-18T03:30:00+00:00')])
+sn, end, _ = MM.from_raw(raw, MM.datetime.datetime(2026, 12, 18, 4, tzinfo=MM.datetime.timezone.utc))
+ok((sn['for_date'], end.isoformat(), len(sn['games']), sn['dropped']) == ('2026-12-20', '2026-12-20', 1, 1), '开过场的应去掉、日期应按开场时间')
+cap = MM.caption(sn); ok('有 1 场' in cap and '15:00 A TC｜单打 UTR 2–3' in cap and '12/18' not in cap, f'文案不对：{cap}')
 print(f'寻宝图单测：{n} 项通过')
