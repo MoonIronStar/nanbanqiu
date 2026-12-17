@@ -3,10 +3,21 @@
   background:radial-gradient(circle at 104% -20%,transparent 46px,rgba(255,255,255,.1) 47px 48px,transparent 49px 70px,rgba(255,255,255,.07) 71px 72px,transparent 73px),linear-gradient(135deg,var(--g),var(--g2))}
 .ao-entry:active{transform:scale(.985)}
 .ao-n{position:relative}
-.ao-n.pre b,.ao-n.eve b{animation:aoPop .5s .5s cubic-bezier(.2,.8,.2,1) both}   /* 球落下的同时，数字「接住」它 */
-.ao-n.pre:before,.ao-n.eve:before{content:"";position:absolute;right:8px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--lime);animation:aoBall 1s .1s cubic-bezier(.3,0,.5,1) both}
-@keyframes aoBall{0%{transform:translateY(-44px);opacity:0}8%{opacity:1}38%{transform:translateY(6px) scaleY(.7)}58%{transform:translateY(-14px)}78%{transform:translateY(4px) scaleY(.8)}100%{transform:translateY(4px) scale(.1);opacity:0}}
-@keyframes aoPop{from{opacity:0;transform:scale(.8)}60%{transform:scale(1.1)}}
+.ao-n.pre b,.ao-n.eve b{animation:aoPop .55s .5s cubic-bezier(.2,.8,.2,1) both,aoBreath 3s 1.5s ease-in-out 2}   /* 球第一下砸到时数字弹出来；之后轻轻呼吸两次 */
+.ao-n.pre:before,.ao-n.eve:before{content:"";position:absolute;right:6px;top:-6px;width:13px;height:13px;border-radius:50%;animation:aoBall 1.5s .1s both;
+  background:radial-gradient(circle at -42% 50%,transparent 56%,rgba(255,255,255,.85) 58% 66%,transparent 68%),radial-gradient(circle at 142% 50%,transparent 56%,rgba(255,255,255,.85) 58% 66%,transparent 68%),radial-gradient(circle at 34% 28%,color-mix(in srgb,var(--lime) 55%,#fff),var(--lime) 55%,color-mix(in srgb,var(--lime) 72%,var(--g)))}
+/* 落球：越弹越矮、越弹越快（重力），落地压扁、起跳拉长，边落边转，最后轻轻化进数字里 */
+@keyframes aoBall{0%{transform:translate(-6px,-46px) rotate(0);opacity:0;animation-timing-function:cubic-bezier(.55,0,1,.45)}
+ 8%{opacity:1}
+ 30%{transform:translate(-3px,9px) rotate(150deg) scale(1.22,.78);animation-timing-function:cubic-bezier(0,.55,.45,1)}
+ 34%{transform:translate(-2px,2px) rotate(175deg) scale(.92,1.1);animation-timing-function:cubic-bezier(0,.55,.45,1)}
+ 52%{transform:translate(0,-15px) rotate(250deg);animation-timing-function:cubic-bezier(.55,0,1,.45)}
+ 68%{transform:translate(1px,9px) rotate(330deg) scale(1.14,.86);animation-timing-function:cubic-bezier(0,.55,.45,1)}
+ 80%{transform:translate(2px,-3px) rotate(370deg);animation-timing-function:cubic-bezier(.55,0,1,.45)}
+ 88%{transform:translate(2px,9px) rotate(395deg) scale(1.07,.93);opacity:1}
+ 100%{transform:translate(2px,8px) rotate(400deg) scale(.6);opacity:0}}
+@keyframes aoPop{from{opacity:0;transform:scale(.82)}55%{transform:scale(1.1)}}
+@keyframes aoBreath{50%{transform:scale(1.05);text-shadow:0 0 14px color-mix(in srgb,var(--lime) 60%,transparent)}}
 .ao-n.live b{display:flex;align-items:center;gap:6px;font-size:15px}
 .ao-n.live b:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--lime);animation:aoLive 1.6s ease-in-out infinite}
 @keyframes aoLive{50%{opacity:.3;transform:scale(.7)}}
