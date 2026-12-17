@@ -1,7 +1,7 @@
 /* ===== 一月看球：开关、地址、页面（#1006 §9 #5，现在是空页）=====
  * 开关：测试库预览站默认开、正式站默认关（方案 §8.2）；关着时不插任何节点、不认 #/ao。单机 localStorage nbq_ff_ao=1 开 / =0 关；后台远程熄灭 off_ao。
  * 地址 #/ao（下层 #/ao/… 以后加）：进页压一层历史记录，手机返回键 / 右滑一层层退。两端只有外壳（放哪、入口长什么样）不同。 */
-const NBQ_AO_ON=nbqFF('NBQ_AO_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_ao');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
+const NBQ_AO_ON=nbqFF('NBQ_AO_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_ao');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
 const aoAt=()=>/^#\/ao(\/|$)/.test(location.hash||'');
 let AO_PUSHED=false;   // 这一层是不是从站内入口进来的：是 → 返回 = 浏览器后退；直接打开链接进来的 → 换成首页地址，不退出站
 const aoPageHTML=icon=>`<div class="ao-top"><button class="ao-back" data-ao="back" aria-label="返回"><svg><use href="#${icon}"/></svg></button><b>一月看球</b></div>
