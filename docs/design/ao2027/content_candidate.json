@@ -2,7 +2,7 @@
  "event": {
   "id": "ao27",
   "tz": "Australia/Melbourne",
-  "start": "2027-01-11",
+  "start": "2027-01-10",
   "mainStart": "2027-01-17",
   "end": "2027-01-31"
  },
@@ -62,7 +62,316 @@
    "group": "cn"
   }
  ],
- "sessions": [],
+ "sessions": [
+  {
+   "key": "2027-01-10:d",
+   "stage": "儿童网球日",
+   "extra": [
+    {
+     "kind": "主题日",
+     "title": "AO Kids Tennis Day 儿童网球日"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-11:d",
+   "stage": "资格赛 Q1",
+   "extra": [
+    {
+     "kind": "活动",
+     "title": "资格赛开打 + 球员公开训练（Rod Laver Arena）"
+    },
+    {
+     "kind": "主题日",
+     "title": "Kids Go Free Day 儿童免费日（AO Ballpark：live shows、游戏、滑水道）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-12:d",
+   "stage": "资格赛 Q1",
+   "extra": [
+    {
+     "kind": "表演",
+     "title": "慈善赛：阿尔卡拉斯 vs 鲁德（Charity Showdown）（待官方确认）"
+    },
+    {
+     "kind": "表演",
+     "title": "慈善赛：兹维列夫 vs 谢尔顿（重温 2026 美网决赛）（待官方确认）"
+    },
+    {
+     "kind": "表演",
+     "title": "斯维托丽娜亮相（待官方确认）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-13:d",
+   "stage": "资格赛 Q2",
+   "extra": [
+    {
+     "kind": "表演",
+     "title": "Showdown：莱巴金娜（世界第1）vs Alexandra Elala（待官方确认）"
+    },
+    {
+     "kind": "表演",
+     "title": "AO 1 Point Slam（Haier 冠名，业余选手对职业选手）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-14:d",
+   "stage": "资格赛 Q3",
+   "extra": [
+    {
+     "kind": "仪式",
+     "title": "2027 澳网官方抽签仪式（待官方确认）"
+    },
+    {
+     "kind": "表演",
+     "title": "慈善赛：德米纳尔 vs 阿尔卡拉斯（待官方确认）"
+    },
+    {
+     "kind": "表演",
+     "title": "慈善赛：西西帕斯 vs 科博利（世界第7）（待官方确认）"
+    },
+    {
+     "kind": "音乐",
+     "title": "17:30–22:00 AO LIVE 演出（TOPCOURT）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-15:d",
+   "stage": "热身周",
+   "extra": [
+    {
+     "kind": "表演",
+     "title": "慈善赛 & Future Stars Showdown：菲尔斯（世界第6）vs 蒂亚福（世界第8）（待官方确认）"
+    },
+    {
+     "kind": "表演",
+     "title": "Future Stars Showdown（若达尔、埃拉）（待官方确认）"
+    },
+    {
+     "kind": "音乐",
+     "title": "17:30–23:00 AO LIVE 演出（TOPCOURT）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-16:d",
+   "stage": "热身周",
+   "extra": [
+    {
+     "kind": "表演",
+     "title": "Mixed Doubles Showdown（待官方确认）"
+    },
+    {
+     "kind": "表演",
+     "title": "澳大利亚 vs 美国传奇赛（官方名称待核）（待官方确认）"
+    },
+    {
+     "kind": "表演",
+     "title": "Future Rules Doubles Challenge（待官方确认）"
+    },
+    {
+     "kind": "音乐",
+     "title": "开幕式 Opening Ceremony（巴蒂、拉夫特、休伊特、斯托瑟，Delta Goodrem 现场演出）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-17:d",
+   "stage": "正赛 · 预计R1 第一轮",
+   "extra": [
+    {
+     "kind": "音乐",
+     "title": "AO LIVE（Ground Pass 含）：TOPCOURT、Grand Slam Oval、Garden Squar"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-18:d",
+   "stage": "正赛 · 预计R1 第一轮"
+  },
+  {
+   "key": "2027-01-19:d",
+   "stage": "正赛 · 预计R1 第一轮",
+   "extra": [
+    {
+     "kind": "赛事",
+     "title": "双打开始（预计）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-20:d",
+   "stage": "正赛 · 预计R2 第二轮",
+   "extra": [
+    {
+     "kind": "主题日",
+     "title": "Evonne Goolagong Cawley Day（原住民艺术、音乐、美食、语言与故事）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-21:d",
+   "stage": "正赛 · 预计R2 第二轮",
+   "extra": [
+    {
+     "kind": "主题日",
+     "title": "Swisse Hot Shots Day（AO Ballpark 迷你场地、儿童活动）"
+    },
+    {
+     "kind": "赛事",
+     "title": "混双开始（预计）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-22:d",
+   "stage": "正赛 · 预计R3 第三轮"
+  },
+  {
+   "key": "2027-01-23:d",
+   "stage": "正赛 · 预计R3 第三轮",
+   "extra": [
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    },
+    {
+     "kind": "赛事",
+     "title": "青少年单打开始（预计）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-24:d",
+   "stage": "正赛 · 预计R4 第四轮",
+   "extra": [
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    },
+    {
+     "kind": "赛事",
+     "title": "青少年双打开始（预计）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-25:d",
+   "stage": "正赛 · 预计R4 第四轮",
+   "extra": [
+    {
+     "kind": "主题日",
+     "title": "All Abilities Day（与 Bupa 合作，展示残障人士的网球）"
+    },
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    },
+    {
+     "kind": "音乐",
+     "title": "17:30–23:00 AO LIVE 演出（TOPCOURT）"
+    },
+    {
+     "kind": "赛事",
+     "title": "轮椅资格赛（预计）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-26:d",
+   "stage": "正赛 · 预计QF 八强",
+   "extra": [
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-27:d",
+   "stage": "正赛 · 预计QF 八强",
+   "extra": [
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    },
+    {
+     "kind": "赛事",
+     "title": "轮椅正赛开始（预计）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-28:d",
+   "stage": "正赛 · 预计SF 女单半决赛",
+   "extra": [
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    },
+    {
+     "kind": "音乐",
+     "title": "17:30–23:00 AO LIVE 演出（TOPCOURT）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-29:d",
+   "stage": "正赛 · 预计SF 男单半决赛",
+   "extra": [
+    {
+     "kind": "主题日",
+     "title": "Pride Day"
+    },
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    },
+    {
+     "kind": "音乐",
+     "title": "17:30–23:00 AO LIVE 演出（TOPCOURT）"
+    },
+    {
+     "kind": "赛事",
+     "title": "混双决赛（预计）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-30:d",
+   "stage": "正赛 · 预计F 女单决赛",
+   "extra": [
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    },
+    {
+     "kind": "赛事",
+     "title": "男/女双打决赛（预计）"
+    }
+   ]
+  },
+  {
+   "key": "2027-01-31:d",
+   "stage": "正赛 · 预计F 男单决赛",
+   "extra": [
+    {
+     "kind": "赛事",
+     "title": "AO Juniors Championships 青少年赛"
+    },
+    {
+     "kind": "音乐",
+     "title": "14:00–19:00 AO LIVE 演出（John Cain Arena）"
+    }
+   ]
+  }
+ ],
  "matches": [],
  "polls": [],
  "places": [],
