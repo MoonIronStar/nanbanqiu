@@ -32,7 +32,7 @@ const PN_BTN={ask:['开启提醒','enablePush','i-bell'],need_install:['放到�
 function pushNudgeHTML(why){
   if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME)return'';   // 电脑端不推送（11-03 你定的），只有手机端引导
   const st=pushState();if(st==='on'||st==='unsupported'||st==='installed'||(st==='need_install'&&typeof a2hsRecent==='function'&&a2hsRecent()))return'';
-  if((st==='need_install'||st==='wechat')&&typeof a2pGate==='function'&&!a2pGate(why==='invite'?'invite':st==='wechat'?'wx':'card'))return'';   // 开关 NBQ_A2HS_POLICY_ON：被动入口只问 0262 的决策
+  if(!nbqPromptCtx('push_nudge',()=>!((st==='need_install'||st==='wechat')&&typeof a2pGate==='function'&&!a2pGate(why==='invite'?'invite':st==='wechat'?'wx':'card'))))return'';   // 开关 NBQ_A2HS_POLICY_ON：被动入口只问 0262 的决策；T6 情境片：协调器开时先问它（一次打开最多 1 个情境提示），关时只看这个 gate
   const t=(PN_TXT[why]||PN_TXT.game).slice(),b=PN_BTN[st].slice();if(st==='need_install')b[0]=a2n(b[0],'放到桌面');   // 文案开关在用到时才取：NBQ_A2HS2_ON 在后面的 pwa/0265 才定义，加载时取会撞上还没初始化的 const
   if(pnV2())t[0]=why==='invite'?'对方回复，马上知道':'有人申请，马上知道';   // 全站同一句：有人回复 / 申请，「马上知道」（旧：第一时间知道 / 不错过 混着用）
   const oldIos=st==='need_install'&&pnV2()&&!iosPushOk();if(oldIos)t[0]='所有球局，一眼看到';
@@ -223,7 +223,9 @@ function pnAfterLogin(){if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME|
   <button class="btn btn-p" data-a="enablePush">开启通知</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">以后再说</button>`);return}
   openSheet(`<div class="center"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-bell"/></svg></div><div class="sh-t">开启通知</div><p class="sh-s">有人申请、同意或回复你时，第一时间告诉你。</p></div>
   <button class="btn btn-p" data-a="enablePush">开启通知</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">以后再说</button>`)}
-if(typeof closeSheet==='function'){const _cs=closeSheet;closeSheet=function(){nbqPromptRelease('push_auto');nbqPromptRelease('geo_auto');return _cs.apply(this,arguments)}}   // 推送询问、定位询问关掉（以后再说 / 划掉 / 开完 / 点遮罩）让出协调器名额；没占着时什么也不做
+if(typeof closeSheet==='function'){const _cs=closeSheet;closeSheet=function(){try{return _cs.apply(this,arguments)}finally{nbqPromptSheetGone()}}}   // 推送询问、定位询问关掉（以后再说 / 划掉 / 开完 / 点遮罩）让出协调器名额；没占着时什么也不做
+// 弹层真的收起了才让出（T6 情境片，#1535 复核建议）：走 UI.sheetBack 返回上一层、或只关了盖在上面的登录整页时，底下的询问还开着，名额不让。直接摘 show 的两处（0261 资料页、下面 authAnyway）也调这里
+function nbqPromptSheetGone(){const s=document.getElementById('sheet');if(s&&s.classList.contains('show'))return;nbqPromptRelease('push_auto');nbqPromptRelease('geo_auto')}
 // 新风格（开关 NBQ_A2HS2_ON，脚本在 pwa/0265；调用时才读，不在加载期碰后面才定义的 const）
 function pnV2(){try{return typeof NBQ_A2HS2_ON!=='undefined'&&!!NBQ_A2HS2_ON}catch(_){return false}}
 // 锁屏通知的样子（假的一条，叠一层暗示「还有更多」）：让用户看到「开了之后手机上会出现什么」，比一段解释更有说服力
@@ -232,7 +234,7 @@ let A2P_GATE_SKIP=false;   // 给埋点读（0400 的 login_open 带 gate:'skip'
 // 拦截弹层被划掉 / 点遮罩 = 按「以后再说」记一次，同一次打开里不再弹（#829 第 2 项）；点按钮进下一屏会重置 sheetBack，不会走到这里
 function gateDismiss(){PN_AUTH=null;try{sessionStorage.setItem('nbq_a2hs_first','1')}catch(_){}if(typeof a2pLater==='function')a2pLater();UI.sheetBack=null;closeSheet()}
 function authAnyway(){A2P_GATE_SKIP=true;if(typeof a2pLater==='function')a2pLater();try{sessionStorage.setItem('nbq_a2hs_first','1')}catch(_){}const p=PN_AUTH||{};PN_AUTH=null;
-  {const sh=document.getElementById('sheet'),bg=document.getElementById('sbg');if(sh&&sh.classList.contains('show')){UI.sheetBack=null;if(typeof sbaBlur==='function')sbaBlur();sh.classList.remove('show');if(bg)bg.classList.remove('show')}}   // 登录整页（NbqFlow）是盖在 #sheet 上面打开的、不会替换它：不先收起，登录完成整页一关，引导弹层又露出来盖住「我的」（11-27 真机）。直接收起，不走 closeSheet（它会记「放弃登录」）
+  {const sh=document.getElementById('sheet'),bg=document.getElementById('sbg');if(sh&&sh.classList.contains('show')){UI.sheetBack=null;if(typeof sbaBlur==='function')sbaBlur();sh.classList.remove('show');if(bg)bg.classList.remove('show');nbqPromptSheetGone()}}   // 登录整页（NbqFlow）是盖在 #sheet 上面打开的、不会替换它：不先收起，登录完成整页一关，引导弹层又露出来盖住「我的」（11-27 真机）。直接收起，不走 closeSheet（它会记「放弃登录」）
   openAuth(p.next,p.why)}
 // 已登录的人每次启动读入后，也看一眼「是不是该问」（5 秒后，让他先看到页面）：覆盖「登录早就完成、之后才有这个引导」「上次点了以后再说，隔了 3 天」的人。pnAfterLogin 自己判断条件，不满足直接返回
 if(typeof nbqPushState==='function'){const _ps=nbqPushState;nbqPushState=function(){const r=_ps.apply(this,arguments);if(pnV2())setTimeout(()=>pnAfterLogin(),5000);return r}}

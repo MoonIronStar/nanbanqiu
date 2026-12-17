@@ -26,7 +26,7 @@ function boot(o) {
     nbqFF: (k, v) => (k in ff ? ff[k] : v), pushState: () => 'ask', render: () => {}, pnSampleHTML: () => '', console,
     localStorage: { getItem: k => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v) } },
     window: { Notification: { permission: 'default' } }, Notification: { permission: 'default' },
-    document: { activeElement: null, querySelector: () => (sheet ? {} : null) }, Date: { now: () => now },
+    document: { activeElement: null, querySelector: () => (sheet ? {} : null), getElementById: id => (id === 'sheet' && sheet ? { classList: { contains: k => k === 'show' } } : null) }, Date: { now: () => now },
     setTimeout: (fn, ms) => { timers.push({ at: now + ms, fn }); return timers.length }, clearTimeout: () => {} };
   c.nbqIntroShowing = () => shown.includes('intro_bar') && !o.introGone;
   c.openLocSheet = () => { c.LOC.asked = true; sheet = 'geo'; shown.push('geo_auto'); if (o.geoClose != null) c.setTimeout(() => c.closeSheet(), o.geoClose) };   // 关定位弹层走 closeSheet（0496 包过一层，会让出 geo_auto）
@@ -73,7 +73,7 @@ const a2 = (c, st = {}) => ALL.map(entry => dec({ entry, kind: 'ios_safari', env
     vm.runInContext(INST_SRC, x); return vm.runInContext('nbqIsInstalled()', x) };
   T('S3 关 [N2 关 = 正式站]：现状只认 ENV，判成没装（还会出 A2HS）', RC.flags.NBQ_INSTALLED_ON === false && inst(false) === false && dec({ entry: 'card', kind: 'ios_safari', env: 'safari', standalone: inst(false), now: NOW, st: {} }).show === true);
   T('S3 开 [N2 开]：source=pwa 判为已装 → A2HS 全部 in_app', inst(true) === true && a2({ standalone: inst(true) }).every(d => !d.show && d.reason === 'in_app')); }
-// S4–S7、S11：添加到桌面的判定（0262 纯函数）。卡片是被动入口、不经协调器（prompts.json coord:false），所以开 / 关两组同一结果
+// S4–S7、S11：添加到桌面的判定（0262 纯函数）。被动入口不经协调器（prompts.json coord:false），所以开 / 关两组同一结果；申请结果页的「放到桌面」（a2hs_applied）是情境卡，0262 判定之外再过协调器（T6 情境片，见 prompt_coord ⑥），判定本身不变
 { const S4 = a2({}, { confirmed: true }), S5 = a2({}, { claimed_at: NOW - 10 * DAY }), first = a2({}, {}), fifth = a2({}, { passive_count: 4, last_passive_at: NOW - 9 * DAY });
   const cases = [
     ['S4 Safari 标签、服务器 confirmed=true：没有一个入口出安装引导（设置页只显示「已添加」）', S4.every((d, i) => ALL[i] === 'settings' || !d.show) && dec({ entry: 'settings', kind: 'ios_safari', env: 'safari', now: NOW, st: { confirmed: true } }).screen === 'installed'],
@@ -82,7 +82,7 @@ const a2 = (c, st = {}) => ALL.map(entry => dec({ entry, kind: 'ios_safari', env
     ['S7 微信、封顶以后：只剩横条 + 申请 / 邀约（30 天滚动）', (w => w(31).filter(d => d.show).length === 3 && w(31)[6].show && w(31)[3].show && w(31)[4].show && !w(29)[3].show && w(29)[6].show)(days => a2({ env: 'wechat', kind: 'inapp' }, { passive_count: 4, last_passive_at: NOW - days * DAY }))],
     ['S11 安卓 Chrome：没有 beforeinstallprompt 不主动提示，有就可以', a2({ kind: 'android' }).every((d, i) => ALL[i] === 'wxbar' || d.reason === 'no_install_event') && dec({ entry: 'card', kind: 'android', env: 'safari', hasInstallEvent: true, now: NOW, st: {} }).show]];
   for (const [n, ok] of cases) { T(n.replace(/：/, ' 关 [C1]：'), ok); both(n.replace(/：.*/, ' 开：与关相同（被动入口不经协调器）'), () => ok) }
-  T('S4–S7、S11：A2HS 相关提示在 prompts.json 都是 coord:false（接了就要回来改这几行）', PR.filter(p => p.id.startsWith('a2hs')).every(p => p.coord === false)); }
+  T('S4–S7、S11：A2HS 相关提示除情境卡 a2hs_applied 外在 prompts.json 都是 coord:false（再接别的就要回来改这几行）', PR.filter(p => p.id.startsWith('a2hs') && p.id !== 'a2hs_applied').every(p => p.coord === false) && PR.find(p => p.id === 'a2hs_applied').coord === true); }
 // S8 同一次打开已放出一个 P2：其余 P2 记 sys_budget
 { const r = boot({ combo: 'C1', login: true, intro: false, geoClose: 1000 });
   T('S8 关 [C1]：定位之后推送当次放弃（N4），协调器一次没动', r.sys === 1 && r.P.held === null && JSON.stringify(r.P.why) === '{}', r);
@@ -90,10 +90,10 @@ const a2 = (c, st = {}) => ALL.map(entry => dec({ entry, kind: 'ios_safari', env
   T('S8 判定本身（协调器开）：已放过系统权限 → 推送 sys_budget', boot({ combo: 'C2' }).ctx.nbqPromptDecide([{ id: 'push_auto', level: 2 }], { sysUsed: true }).reasons.push_auto === 'sys_budget'); }
 { const r = boot({ combo: 'C2', login: true, intro: false, locAsked: true }), held = r.P.held; r.ctx.closeSheet();
   T('S8 开 [C2]：推送询问上台时占着名额，关掉（closeSheet）就让出，预算不退', JSON.stringify(r.shown) === '["push_auto"]' && held === 'push_auto' && vm.runInContext('NBQ_PROMPT.held===null&&NBQ_PROMPT.sysUsed', r.ctx), [r.shown, held]); }
-{ const S0240 = rd('src/pwa/script/0240-Sheets.js'), i = S0240.indexOf('function closeSheet'), j = S0240.indexOf('\n', S0240.indexOf("$('#sbg').onclick", i)), w = S0496.indexOf('if(typeof closeSheet==='), cls = () => ({ classList: { remove() {} } });
-  const el = { '#sheet': cls(), '#sbg': cls() }, x = vm.createContext({ NBQ_ENV: 'prod', nbqFF: (k, v) => (k === 'NBQ_PROMPT_COORD_ON' ? true : v), localStorage: { getItem: () => null }, $: s => el[s], UI: { sheetBack: null }, sbaBlur() {} });
+{ const S0240 = rd('src/pwa/script/0240-Sheets.js'), i = S0240.indexOf('function closeSheet'), j = S0240.indexOf('\n', S0240.indexOf("$('#sbg').onclick", i)), w = S0496.indexOf('if(typeof closeSheet==='), w2 = S0496.indexOf('\n', S0496.indexOf('function nbqPromptSheetGone')), cls = () => ({ classList: { remove() {}, contains: () => false } });
+  const el = { '#sheet': cls(), '#sbg': cls() }, x = vm.createContext({ NBQ_ENV: 'prod', nbqFF: (k, v) => (k === 'NBQ_PROMPT_COORD_ON' ? true : v), localStorage: { getItem: () => null }, $: s => el[s], UI: { sheetBack: null }, sbaBlur() {}, document: { getElementById: () => el['#sheet'] } });
   T('S8 找到 0240 的 closeSheet 和遮罩接线、0496 的包装', i >= 0 && j > i && w >= 0);
-  for (const [f, src] of [[SRC[0][0], SRC[0][1]], ['0240 片段', S0240.slice(i, j)], ['0496 包装', S0496.slice(w, S0496.indexOf('\n', w))]]) vm.runInContext(src, x, { filename: f });
+  for (const [f, src] of [[SRC[0][0], SRC[0][1]], ['0240 片段', S0240.slice(i, j)], ['0496 包装', S0496.slice(w, w2)]]) vm.runInContext(src, x, { filename: f });
   vm.runInContext("nbqPromptTake({id:'push_auto',level:2})", x); el['#sbg'].onclick();
   T('S8 开 [C2]：点遮罩收起推送询问也让出名额（遮罩点击走包装后的 closeSheet）', vm.runInContext('NBQ_PROMPT.held===null', x)); }
 // T6 定位片：定位询问上台时占着 geo_auto，关掉（closeSheet）让出；有提示占着时 N4 的 nbqSysTake 也不给名额（#1534 复核）
@@ -101,6 +101,14 @@ const a2 = (c, st = {}) => ALL.map(entry => dec({ entry, kind: 'ios_safari', env
   T('定位 开 [C2]：定位询问上台时占着 geo_auto，关掉就让出，预算不退', JSON.stringify(r.shown) === '["geo_auto"]' && held === 'geo_auto' && vm.runInContext('NBQ_PROMPT.held===null&&NBQ_PROMPT.sysUsed', r.ctx), [r.shown, held]);
   const q = boot({ combo: 'C2', login: false, intro: false, locAsked: true }).ctx; vm.runInContext("nbqPromptTake({id:'intro_bar',level:3})", q);
   T('nbqSysTake [C2]：有提示占着时不给系统权限名额，也不记 sysUsed', vm.runInContext('nbqSysTake()===false&&!NBQ_PROMPT.sysUsed', q)); }
+// T6 情境片（#1535 复核建议）：弹层真的收起才让出名额。返回上一层（UI.sheetBack 换成上一屏）、只关盖在上面的登录整页时底下的询问还开着，不让；
+//   登录整页 / 资料页直接摘 show（不走 closeSheet）的两处也让出
+{ const r = boot({ combo: 'C2', login: true, intro: false, locAsked: true }); r.ctx.closeSheet = () => {};   // 假 closeSheet 什么也没收（= 返回上一层又开了一屏）：#sheet 还在
+  const w = S0496.indexOf('if(typeof closeSheet==='), w2 = S0496.indexOf('\n', S0496.indexOf('function nbqPromptSheetGone'));   // 载入 0496 的真包装（不手抄，复核 7795017613）
+  T('情境片 找到 0496 的 closeSheet 包装和 nbqPromptSheetGone', w >= 0 && w2 > w); vm.runInContext(S0496.slice(w, w2), r.ctx, { filename: '0496 包装' }); vm.runInContext('closeSheet()', r.ctx);
+  T('情境片 [C2]：closeSheet 后弹层还开着（返回上一层 / 只关了登录整页）→ 推送询问的名额不让', vm.runInContext("NBQ_PROMPT.held==='push_auto'", r.ctx));
+  const S0261 = rd('src/pwa/script/0261-NbqFlow.js'), a = S0496.slice(S0496.indexOf('function authAnyway'), S0496.indexOf('openAuth(p.next', S0496.indexOf('function authAnyway')));
+  T('情境片：直接摘 show 的两处（0261 资料页、0496 authAnyway）都调 nbqPromptSheetGone', /classList\.remove\('show'\);if\(typeof nbqPromptSheetGone==='function'\)nbqPromptSheetGone\(\)/.test(S0261) && /nbqPromptSheetGone\(\)\}\}/.test(a)); }
 // S9 定位弹层开着、推送到期：推送放弃，定位关了也不补位
 { T('S9 关 [C1]：定位一直开着 → 推送放弃，之后不补（N3）', JSON.stringify(boot({ combo: 'C1', login: true, intro: false, geoClose: 8000 }).shown) === '["geo_auto"]');
   both('S9 开：同上', k => JSON.stringify(boot({ combo: k, login: true, intro: false, geoClose: 8000 }).shown) === '["geo_auto"]'); }

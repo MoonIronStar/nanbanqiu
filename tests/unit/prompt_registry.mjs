@@ -83,6 +83,8 @@ T('③ 反例：前面有带引号的正则、模板串里有 ${…} 引号 → 
 const sites = files.filter(f => f !== COORD_SRC).flatMap(f => takeSites(fs.readFileSync(path.join(DIR, f), 'utf8')).map(x => ({ f, ...x })));
 T('③ 接线点只传单个候选对象（不传数组）', sites.every(x => x.arg === '{'), sites.filter(x => x.arg !== '{').map(x => x.f));
 T('③ Take 和打开之间不让出主线程（同一行里没有 await / setTimeout / requestAnimationFrame / .then）', sites.every(x => !/\bawait\b|\bsetTimeout\s*\(|\brequestAnimationFrame\s*\(|\.then\s*\(/.test(x.after.slice(x.after.indexOf(')')))), sites.filter(x => /\bawait\b|setTimeout|requestAnimationFrame|\.then\(/.test(x.after)).map(x => x.f));
-const wired = new Set(sites.map(x => x.id));
+// 情境卡（T6 情境片）走 nbqPromptCtx('id', gate)：它在协调器里替卡片 Take，接线点算这一处
+const ctxSites = files.filter(f => f !== COORD_SRC).flatMap(f => [...strip(fs.readFileSync(path.join(DIR, f), 'utf8')).matchAll(/\bnbqPromptCtx\s*\(\s*'([a-z0-9_]+)'/g)].map(m => m[1]));
+const wired = new Set(sites.map(x => x.id).concat(ctxSites));
 T('③ 登记表 coord:true ⇔ 源码里有它自己的 nbqPromptTake({id})', P.every(p => p.coord === wired.has(p.id)), P.filter(p => p.coord !== wired.has(p.id)).map(p => p.id));
 console.log(`prompt_registry: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

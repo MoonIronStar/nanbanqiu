@@ -104,9 +104,9 @@ const A2HS = { id: 'a2hs_card', level: 3 }, INTRO = { id: 'intro_bar', level: 3 
   T('③ 关时不记任何状态（不占名额、不扣预算、不记原因）', JSON.stringify(J(m.NBQ_PROMPT)) === JSON.stringify(init), J(m.NBQ_PROMPT));
 }
 // 载入这份脚本不改动任何已有的东西：只新增 nbqPrompt* / NBQ_PROMPT*，不覆盖、不包装现有函数
-{ const ALLOW = new Set(['NBQ_PROMPT_REASONS', 'nbqPromptDecide', 'NBQ_PROMPT_COORD_ON', 'NBQ_PROMPT', 'nbqPromptTake', 'NBQ_PROMPT_EV_IDS', 'NBQ_PROMPT_OPEN', 'nbqPromptEv', 'nbqPromptRelease']);
+{ const ALLOW = new Set(['NBQ_PROMPT_REASONS', 'nbqPromptDecide', 'NBQ_PROMPT_COORD_ON', 'NBQ_PROMPT', 'nbqPromptTake', 'NBQ_PROMPT_EV_IDS', 'NBQ_PROMPT_OPEN', 'nbqPromptEv', 'NBQ_PROMPT_CTX', 'nbqPromptCtx', 'nbqPromptRelease']);
   const tops = [...SRC.matchAll(/^(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/gm)].map(m => m[1]);
-  T('③ 顶层只声明 nbqPrompt* / NBQ_PROMPT* 这几个名字（T8 起加埋点三个）', tops.length === ALLOW.size && tops.every(n => ALLOW.has(n)), tops);
+  T('③ 顶层只声明 nbqPrompt* / NBQ_PROMPT* 这几个名字（T8 起加埋点三个，T6 情境片加 nbqPromptCtx 两个）', tops.length === ALLOW.size && tops.every(n => ALLOW.has(n)), tops);
   T('③ 不给已有全局赋值（没有 xxx= / window.xxx= 这类改写）', !/^[A-Za-z_$][\w$.]*\s*=[^=]/m.test(SRC) && !/\bwindow\.\w+\s*=/.test(SRC));
   const fns = { openSheet() {}, closeSheet() {}, nbqSysTake() {}, pnAfterLogin() {}, openLocSheet() {} }, c = { NBQ_ENV: 'staging', nbqFF: (k, v) => v, localStorage: { getItem: () => null }, ...fns };
   vm.runInContext(SRC, vm.createContext(c));
@@ -153,4 +153,17 @@ const A2HS = { id: 'a2hs_card', level: 3 }, INTRO = { id: 'intro_bar', level: 3 
   T('⑤ 开关关：一条也不发', o.sent.length === 0);
   const t = ev(true); t.run('track=()=>{throw new Error("x")}');
   T('⑤ track 出错不影响放行', t.run("nbqPromptTake({id:'geo_auto',level:2}).ok") === true); }
+// ⑥ T6 情境片（#1430）：情境卡 nbqPromptCtx(id, gate)。一次打开最多 1 个情境提示；拿到立刻让出（不挡别的弹层）；被挡时不去问 gate（不白记「放到桌面出过」）；同一张卡重画照放；开关关只看 gate
+{ const mk = on => { const sent = [], c = { NBQ_ENV: 'staging', nbqFF: (k, v) => k === 'NBQ_PROMPT_COORD_ON' ? on : v, localStorage: { getItem: () => null }, track: (e, p) => sent.push(e + ':' + p.id + ':' + (p.level ?? p.reason)), G: 0 };
+    const ctx = vm.createContext(c); vm.runInContext(SRC, ctx, { filename: REL }); return { sent, run: x => vm.runInContext(x, ctx) } };
+  const a = mk(true), r1 = a.run("nbqPromptCtx('push_nudge',()=>(G++,true))"), st = a.run('JSON.stringify([NBQ_PROMPT.held,NBQ_PROMPT.ctxUsed])'), r2 = a.run("nbqPromptCtx('push_nudge',()=>(G++,true))"), r3 = a.run("nbqPromptCtx('a2hs_applied',()=>(G++,true))");
+  T('⑥ 开：第一张情境卡放行、记 ctxUsed、立刻让出（held 空）', r1 === true && st === '[null,true]', st);
+  T('⑥ 开：同一张卡重画照放，不再记一次 prompt_shown', r2 === true && a.sent.filter(x => x.startsWith('prompt_shown:push_nudge')).length === 1);
+  T('⑥ 开：这次打开第二种情境卡 ctx_budget，不去问它的 gate', r3 === false && a.run('G') === 2 && a.sent.includes('prompt_suppressed:a2hs_applied:ctx_budget'), [a.run('G'), a.sent]);
+  const b = mk(true); b.run("nbqPromptTake({id:'geo_auto',level:2})");
+  T('⑥ 开：有弹层占着（定位询问开着）→ held，不问 gate、不记 ctxUsed', b.run("nbqPromptCtx('push_nudge',()=>(G++,true))") === false && b.run('G===0&&!NBQ_PROMPT.ctxUsed') && b.sent.includes('prompt_suppressed:push_nudge:held'));
+  const c = mk(true);
+  T('⑥ 开：gate 说不放 → 不记 ctxUsed、不记 prompt_shown，别的情境卡还能放', c.run("nbqPromptCtx('a2hs_applied',()=>false)") === false && c.run('!NBQ_PROMPT.ctxUsed') && c.run("nbqPromptCtx('push_nudge')") === true && !c.sent.some(x => x.startsWith('prompt_shown:a2hs_applied')));
+  const d = mk(false), seq = [d.run("nbqPromptCtx('push_nudge',()=>(G++,true))"), d.run("nbqPromptCtx('a2hs_applied',()=>(G++,true))"), d.run("nbqPromptCtx('a2hs_applied',()=>false)")];
+  T('⑥ 关：只看 gate（两张都放、gate 说不放就不放），不记状态不发事件', JSON.stringify(seq) === '[true,true,false]' && d.run('G') === 2 && d.run('NBQ_PROMPT.held===null&&!NBQ_PROMPT.ctxUsed') && d.sent.length === 0, seq); }
 console.log(`prompt_coord: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
