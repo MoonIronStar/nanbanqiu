@@ -5,4 +5,4 @@
 function aoSheet(h,onClose){openSheet('<div class="ao-sheet">'+h+'</div>');$('#sheet .grab').style.visibility='hidden';   /* 原型 v36：看球弹层不画拖动条，下拉关闭照旧 */UI.sheetBack=onClose}
 function aoSheetClose(){UI.sheetBack=null;closeSheet()}
 aoStart($('#dev'),'i-back',()=>$('#introHost').insertAdjacentHTML('beforebegin',
-  (i=>'<button class="ao-entry" data-ao="open"><span class="ao-em"><b>一起看澳网</b><small>'+i.sub+'</small></span><span class="ao-n'+(i.live?' live':'')+'"><b>'+i.big+'</b>'+(i.unit?'<small>'+i.unit+'</small>':'')+'</span></button>')(aoEntryInfo(Date.now()))));
+  (i=>'<button class="ao-entry" data-ao="open"><span class="ao-em"><b>一起看澳网</b><small>'+i.sub+'</small></span><span class="ao-n '+i.k+'"><b>'+i.big+'</b>'+(i.unit?'<small>'+i.unit+'</small>':'')+'</span></button>')(aoEntryInfo(Date.now()))));
