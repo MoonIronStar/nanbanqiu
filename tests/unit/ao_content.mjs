@@ -1,7 +1,7 @@
 // 官方数据 → 看球配置候选：必须过服务端校验，且只含 confirmed 活动。
 import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || path.join(HERE, '..', '..');
-const { buildContent } = await import(pathToFileURL(path.join(DIR, 'docs/design/ao2027/to_content.mjs')).href);
+const { buildContent, shortTitle } = await import(pathToFileURL(path.join(DIR, 'docs/design/ao2027/to_content.mjs')).href);
 const { checkContent } = await import(pathToFileURL(path.join(DIR, 'server/watch/content.mjs')).href);
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 300) : '')) };
 const d = buildContent(undefined, undefined, '2026-12-17');
@@ -12,4 +12,7 @@ const e = { items: [{ id: 'x1', date: '2027-01-12', title: '慈善赛', confiden
 const b = buildContent(undefined, e, '2026-12-17');
 T('reported 不进卡片', b.cards.length === 2 && b.cards[1].title === '真活动' && checkContent(b).length === 0, b.cards);
 T('场次 / 比赛官方没发布前保持空', d.sessions.length === 0 && d.matches.length === 0);
+T('标题去括号、不出半截词', shortTitle('资格赛开打 + 球员公开训练（Rod Laver Arena）') === '资格赛开打 + 球员公开训练' && shortTitle('AO Kids Tennis Day 儿童网球日') === 'AO Kids Tennis Day' && shortTitle('AO LIVE（Ground Pass 含）：TOPCOURT、Grand Slam Oval、Garden Square 音乐') === 'AO LIVE：TOPCOURT' && shortTitle('Evonne Goolagong Cawley Day（原住民艺术）') === 'Evonne Goolagong Cawley Day');
+const all = buildContent(undefined, undefined, '2026-12-17', 99).cards.slice(1);
+T('活动卡过了当天就下首页，多日活动按最后一天', all.every(c => c.to > c.buttons[0].to.value + 'T23:59' && !c.from) && all.find(c => c.id === 'eow0111').to === '2027-01-12T00:00' && all.find(c => c.id === 'eowjuniors').to === '2027-02-01T00:00', all.map(c => [c.id, c.to]));
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

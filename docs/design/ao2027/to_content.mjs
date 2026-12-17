@@ -3,11 +3,22 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const rd = f => JSON.parse(fs.readFileSync(path.join(HERE, f), 'utf8'));
+// 大卡标题：去掉括号里的补充；还超过 20 字就去掉英文名后的中文译名，再按整段取舍。宁可长一点也不切出半截词。
+export function shortTitle(title, max = 20) {
+  let t = title.replace(/\s*[（(][^（）()]*[）)]/g, '').trim();
+  if (t.length > max) t = t.replace(/^([\x20-\x7e]+?)\s+[\u4e00-\u9fff].*$/, '$1');
+  if (t.length <= max) return t;
+  const parts = t.split(/(\s*[：:，、]\s*|\s+\+\s+)/); let out = parts[0];
+  for (let i = 2; i < parts.length && (out + parts[i - 1] + parts[i]).length <= max; i += 2) out += parts[i - 1] + parts[i];
+  return out;
+}
+// 活动最后一天过完（墨尔本时间次日 0 点）就下首页。不写 from：开赛前要能提前看到。
+const dayAfter = d => new Date(Date.parse(d + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10) + 'T00:00';
 export function buildContent(seed = rd('preview_seed.json'), events = rd('events.json'), today = '0000-00-00', max = 6) {
   const kick = seed.cards.find(c => c.big?.kind === 'countdown');
   const evs = events.items.filter(e => e.confidence === 'confirmed' && e.date >= today).sort((a, b) => a.date < b.date ? -1 : 1).slice(0, max);
   const cards = [kick, ...evs.map((e, i) => ({
-    id: 'e' + e.id.replace(/[^a-z0-9]/g, '').slice(0, 20), order: i + 2, tone: (i % 4) + 1, eyebrow: e.date.slice(5), title: e.title.slice(0, 20),
+    id: 'e' + e.id.replace(/[^a-z0-9]/g, '').slice(0, 20), order: i + 2, tone: (i % 4) + 1, eyebrow: e.date.slice(5), title: shortTitle(e.title), to: dayAfter(e.end_date || e.date),
     big: { kind: 'text', value: e.date.slice(5) }, unit: '', body: { kind: 'line', text: (e.location || 'Melbourne Park').slice(0, 40) },
     buttons: [{ label: '看这天', to: { kind: 'day', value: e.date } }],
   }))].filter(Boolean).map((c, i) => ({ ...c, order: i + 1 }));
