@@ -153,7 +153,7 @@ jobs:
           git add docs/design/ao2027 && git commit -q -m "chore(看球): 澳网 2027 数据每日同步 ${{ steps.when.outputs.day }}" -m "$(cat "$RUNNER_TEMP/ao_report.md")"
           git push origin HEAD:main || {
             b="ao-sync/${{ steps.when.outputs.day }}-$GITHUB_RUN_ID"; git push origin "HEAD:refs/heads/$b"
-            gh api repos/$GITHUB_REPOSITORY/pulls -f title="chore(看球): 澳网 2027 数据每日同步 ${{ steps.when.outputs.day }}" -f head="$b" -f base=main -f body="$(cat "$RUNNER_TEMP/ao_report.md")"$'\n\n（推 main 被规则拒绝，改开 PR；核对已过）'; }
+            gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="chore(看球): 澳网 2027 数据每日同步 ${{ steps.when.outputs.day }}" -f head="$b" -f base=main -f body="$(cat "$RUNNER_TEMP/ao_report.md")"$'\n\n（推 main 被规则拒绝，改开 PR；核对已过）'; }
       - name: 核对不过 / 出错 → 开 Issue 告警
         if: ${{ !cancelled() && steps.when.outputs.go && (steps.sync.outputs.rc == '1' || steps.sync.outputs.rc == '2' || steps.sync.outcome == 'failure') }}
         run: |
@@ -161,5 +161,5 @@ jobs:
           n=$(gh api -X GET "search/issues" -f q="repo:$GITHUB_REPOSITORY is:issue is:open in:title \"$t\"" --jq .total_count)
           [ "$n" = 0 ] || { echo "今天已开过"; exit 1; }
           body="$(cat "$RUNNER_TEMP/ao_report.md" 2>/dev/null || echo 同步步骤异常退出，见运行日志)"$'\n\n运行：'"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"$'\n\n处理办法见 docs/design/ao2027/赛期同步.md「失败怎么办」。@SMG562'
-          gh api repos/$GITHUB_REPOSITORY/issues -f title="$t" -f body="$body" -f 'labels[]=owner-attention' >/dev/null || gh api repos/$GITHUB_REPOSITORY/issues -f title="$t" -f body="$body" >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" -f 'labels[]=owner-attention' >/dev/null || gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" >/dev/null
           exit 1
