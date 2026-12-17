@@ -1,0 +1,90 @@
+// 定位过期要能刷新、要让人看得出来（12-18 用户反馈：桌面 App 隔两天打开，还按上次的位置算球场距离；shared 0498，NBQ_LOCFRESH_ON）
+// 守的规则：①存位置带时间 t、精度 acc ②权限没「已允许」时不自动调定位（iPhone 桌面 App 会弹授权，11-03 决定不变）
+//   ③定位来的位置过期：切回前台时，已允许或本次打开成功定位过 → 悄悄重取；新鲜的不重取
+//   ④过期超过 3 小时还没重取上：位置条标「N 天前」+「更新」，选球场露出「使用当前位置」；点「更新」才定位
+//   ⑤手选区不过期、不提示 ⑥开关关着：和以前一样（不提示、切前台不取）
+const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
+const GW = { latitude: -37.8783, longitude: 145.1647 };      // Glen Waverley：和存着的 Malvern 不是一个区
+const DAY = 864e5;
+
+// 每个场景一个新上下文：init 脚本写好本机位置、开关、权限状态，并替换定位（每次调用都回 Glen Waverley）
+async function open(b, name, file, { ff, perm, loc }) {
+  const ctx = await b.newContext({ viewport: name === 'pwa' ? { width: 390, height: 844 } : { width: 1280, height: 800 }, hasTouch: name === 'pwa', isMobile: name === 'pwa' });
+  await ctx.addInitScript(([ff, perm, loc, GW]) => {
+    if (sessionStorage.getItem('__seeded')) return; sessionStorage.setItem('__seeded', '1');
+    try { localStorage.setItem('nbq_ff_locfresh', ff); if (loc) localStorage.setItem('nbq_loc', JSON.stringify(loc)) } catch (e) {}
+    window.__perm = perm; window.__geo = 0;
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: () => Promise.resolve({ state: window.__perm }) } });
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition(ok) { window.__geo++; setTimeout(() => ok({ coords: { ...GW, accuracy: 30 } }), 0) } } });
+  }, [ff, perm, loc, GW]);
+  const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, file)) }));
+  await pg.route('https://nanbanqiu.test/vendor/**', r => r.fulfill({ status: 200, contentType: r.request().url().endsWith('.css') ? 'text/css' : 'application/javascript', body: '' }));
+  await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+  await pg.goto('https://nanbanqiu.test/'); await pg.waitForTimeout(1900);
+  return { ctx, pg, errs };
+}
+const state = pg => pg.evaluate(() => {
+  let pick = ''; try { pick = vpList('ng', { q: '' }) } catch (e) { pick = 'ERR ' + e.message }
+  return { geo: window.__geo, src: LOC.source, label: LOC.label, t: LOC.t, acc: LOC.acc, up: !!document.querySelector('.locup'), age: (document.querySelector('.lage') || {}).textContent || '',
+    pickLoc: pick.includes('使用当前位置'), saved: (() => { try { return JSON.parse(localStorage.getItem('nbq_loc')) } catch (e) { return null } })() };
+});
+const toFront = pg => pg.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+(async () => {
+  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+  const old = { city: 'melbourne', lat: -37.856, lng: 145.042, label: 'Malvern', source: 'gps', t: Date.now() - 2 * DAY, acc: 20 };
+  for (const [name, file] of [['pwa', '南伴球_PWA.html'], ['web', '南伴球_Web.html']]) {
+    // A：iPhone 桌面 App 的样子——权限查到的是 prompt，位置两天前
+    let { ctx, pg, errs } = await open(b, name, file, { ff: '1', perm: 'prompt', loc: old });
+    let s = await state(pg);
+    T(name + ' A 读回存着的位置（含时间）', s.label === 'Malvern' && s.src === 'gps' && s.t === old.t, s);
+    T(name + ' A 权限没允许：启动不调定位', s.geo === 0, s);
+    T(name + ' A 过期：选球场露出「使用当前位置」', s.pickLoc, s);
+    if (name === 'pwa') T(name + ' A 过期：位置条标「2 天前」+「更新」', s.up && /2 天前/.test(s.age), s);
+    await toFront(pg); await pg.waitForTimeout(300); s = await state(pg);
+    T(name + ' A 切回前台：权限没允许仍不调定位', s.geo === 0, s);
+    if (name === 'pwa') {
+      await pg.evaluate(() => document.querySelector('.locup').click()); await pg.waitForTimeout(500); s = await state(pg);
+      T(name + ' A 点「更新」才定位，换成新位置', s.geo === 1 && s.label !== 'Malvern' && s.src === 'gps', s);
+      T(name + ' A 更新后提示消失', !s.up && !s.age, s);
+      T(name + ' A 存本机带时间和精度', s.saved && s.saved.t > Date.now() - 6e4 && s.saved.acc === 30, s.saved);
+      // 本次打开已成功定位过：再过期时切回前台直接重取（不会再弹授权）
+      await pg.evaluate(() => { LOC.t = Date.now() - 2 * 36e5 }); await toFront(pg); await pg.waitForTimeout(500); s = await state(pg);
+      T(name + ' A 本次定位过：过期后切回前台悄悄重取', s.geo === 2 && s.t > Date.now() - 6e4, s);
+    }
+    T(name + ' A 无脚本错误', errs.length === 0, errs); await ctx.close();
+
+    // B：安卓 / 电脑——权限已允许。启动那次照旧重取；之后再过期，切回前台重取；新鲜的不取
+    ({ ctx, pg, errs } = await open(b, name, file, { ff: '1', perm: 'granted', loc: old }));
+    s = await state(pg);
+    T(name + ' B 已允许：启动重取一次', s.geo === 1 && s.label !== 'Malvern', s);
+    await toFront(pg); await pg.waitForTimeout(300); s = await state(pg);
+    T(name + ' B 刚取过：切回前台不重取', s.geo === 1, s);
+    await pg.evaluate(() => { LOC.t = Date.now() - 31 * 6e4 }); await toFront(pg); await pg.waitForTimeout(500); s = await state(pg);
+    T(name + ' B 过期 30 分钟：切回前台重取', s.geo === 2 && s.t > Date.now() - 6e4, s);
+    T(name + ' B 无脚本错误', errs.length === 0, errs); await ctx.close();
+
+    // C：手选的区很久以前选的——不过期、不提示、不取
+    ({ ctx, pg, errs } = await open(b, name, file, { ff: '1', perm: 'granted', loc: { ...old, source: 'manual' } }));
+    await toFront(pg); await pg.waitForTimeout(300); s = await state(pg);
+    T(name + ' C 手选区：不提示、不定位', s.geo === 0 && !s.up && !s.age && s.label === 'Malvern', s);
+    await ctx.close();
+
+    // D：开关关着——和以前一样
+    ({ ctx, pg, errs } = await open(b, name, file, { ff: '0', perm: 'prompt', loc: old }));
+    await toFront(pg); await pg.waitForTimeout(300); s = await state(pg);
+    T(name + ' D 开关关：不提示、不定位、选球场不露', s.geo === 0 && !s.up && !s.age && !s.pickLoc, s);
+    await ctx.close();
+
+    // E：旧版本存的位置没有时间 → 当作很久以前
+    ({ ctx, pg, errs } = await open(b, name, file, { ff: '1', perm: 'prompt', loc: { city: 'melbourne', lat: -37.856, lng: 145.042, label: 'Malvern', source: 'gps' } }));
+    s = await state(pg);
+    T(name + ' E 旧数据没时间：算过期', s.pickLoc && (name !== 'pwa' || (s.up && /较早前/.test(s.age))), s);
+    T(name + ' E 无脚本错误', errs.length === 0, errs); await ctx.close();
+  }
+  await b.close();
+  console.log(`loc_fresh: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+})().catch(e => { console.log('FAIL 异常 ' + e.message); process.exit(1) });
