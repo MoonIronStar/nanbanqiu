@@ -2,7 +2,8 @@
 .ao-page{--num:color-mix(in srgb,var(--red) 55%,var(--amber));overflow:auto;background:var(--bg);color:var(--ink)}
 .ao-page[hidden]{display:none}
 .ao-top{display:flex;align-items:center;gap:6px;padding:10px 16px 10px 8px;font-size:17px}
-.ao-back{width:40px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.ao-back{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--g)}
+.ao-page input:focus-visible,.ao-page textarea:focus-visible,.ao-sheet textarea:focus-visible{outline:2px solid var(--g);outline-offset:1px}
 .ao-back svg{width:22px;height:22px}
 .ao-body{max-width:640px;margin:0 auto;padding:4px 16px 40px}
 @media(min-width:1100px){.ao-body{max-width:1104px}}
@@ -68,7 +69,7 @@
 .ao-ps h4{margin:20px 0 0;font-size:13px;font-weight:600;color:var(--mut)}
 .ao-ps ul{margin:0;padding:0;list-style:none}
 .ao-ps .ao-none{margin:8px 0 0;font-size:15px;color:var(--mut)}
-/* 球员弹层：球员色头（含球场线、×）、出场列表、球友圈卡、关注（v36 意见 4、5） */
+/* 球员弹层：球员色头（含球场线、×）、出场列表、球友圈卡、关注 */
 .ao-pf{display:grid;margin:-31px -22px 0;padding:0;overflow:hidden;border-radius:24px 24px 0 0;color:#fff;background:linear-gradient(165deg,var(--tone),color-mix(in srgb,var(--tone) 82%,#fff))}
 .ao-web .ao-pf{margin:-4px -2px 0}
 .ao-pf>*{grid-area:1/1}
@@ -158,7 +159,7 @@
 .ao-sess li .ao-go[aria-pressed="true"]{background:var(--gs)}
 .ao-sess:not(.all) li:nth-child(n+6){display:none}
 .ao-allm{width:100%;min-height:44px;background:none;color:var(--g);font-size:13px;font-weight:600}
-.ao-sess .ao-moved{display:block;font-size:12px;color:var(--amber)}
+.ao-sess li b.ao-moved{display:inline;font-size:12px;font-weight:400;color:var(--amber)}
 .ao-sess .ao-none,.ao-dayp>.ao-none{margin:6px 0 0;font-size:13px;color:var(--mut)}
 .ao-whor{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:6px 0;background:none;color:var(--ink);text-align:left}
 .ao-whor .ao-faces .av{width:26px;height:26px}
@@ -172,7 +173,8 @@
 .ao-ex li{display:flex;gap:16px;padding:11px 0;font-size:15px}
 .ao-ex li+li{border-top:1px solid var(--line)}
 .ao-ex li span{flex:none;min-width:34px;font-size:13px;color:var(--mut)}
-.ao-ex li b{min-width:0;font-weight:600}
+.ao-ex li b{flex:1;min-width:0;font-weight:600}
+.ao-ex li .ao-go{align-self:center}
 @media(min-width:600px){.ao-two{display:grid;grid-template-columns:1fr 1fr;column-gap:28px;align-items:start}}
 /* 全部场次页、现场指南、页脚（§9 #8 后半）：打开全部场次时 aoMain 带 ao-sub，其余区块藏起来 */
 .ao-more{display:block;width:100%;min-height:44px;margin-top:10px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--g);font-size:15px}
@@ -219,7 +221,7 @@
 .ao-faces{display:inline-flex;gap:3px}
 .ao-faces .av{width:20px;height:20px}
 .ao-h2{margin-top:40px}
-.ao-nopost{margin:0;padding:32px 0;text-align:center;font-size:17px;font-weight:700}
+.ao-nopost{margin:0;padding:32px 0;text-align:center;font:400 17px/1.5 "Iowan Old Style",Georgia,"Songti SC",serif}
 .ao-fskel i:first-child{height:18px;border-radius:9px}
 .ao-h{font-family:"Iowan Old Style",Georgia,"Songti SC",serif}
 @media(max-width:359px){.ao-faces{display:none}}
@@ -330,11 +332,13 @@
 .ao-chips>button.on{background:var(--gs);color:var(--g);border-color:var(--g);font-weight:600}
 /* 打招呼与搭子组（#27，原型 y-hi / y-hero / y-plan） */
 .ao-faces.big{display:flex;gap:6px;margin-top:12px}
+.ao-faces.big .av{width:26px;height:26px}
 .ao-quick{margin-top:10px}
 .ao-crewbox{padding:20px 8px 18px;text-align:center;background:linear-gradient(165deg,#052A22,#0F7A5C);color:#fff}
 .ao-crew{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
 .ao-crew>span{display:grid;justify-items:center;gap:5px;width:48px}
-.ao-crew .av{width:44px;height:44px}
+.ao-crew .av{width:44px;height:44px;border-radius:999px;outline:2px solid rgba(255,255,255,.75)}
+.ao-ps .ao-quiet[data-aoj="leave"]{text-align:left;color:var(--ink)}
 .ao-crew small{max-width:48px;font-size:12px;opacity:.82;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ao-crew .vac i{width:44px;height:44px;box-sizing:border-box;border-radius:999px;border:1px dashed rgba(255,255,255,.6)}
 .ao-crewbox>b{display:block;margin-top:14px;font:700 20px/1.4 "Iowan Old Style",Georgia,"Songti SC",serif}

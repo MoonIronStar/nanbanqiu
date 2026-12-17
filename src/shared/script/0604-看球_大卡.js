@@ -12,10 +12,9 @@ function aoCardHTML(c,i){const big=c.big||{},body=c.body||{},btns=(c.buttons||[]
   <div class="ao-cmain">${AO_COURT}${AO_LINES}</svg>${num?'':eye}<div class="ao-head">${num?`<div class="ao-bl">${eye}${num}</div>`:''}<div class="ao-br"><h3>${esc(c.title)}</h3>${mid}</div></div>
   ${poll?poll.body:''}${btns.length?`<div class="ao-cbtns">${btns.map((b,j)=>`<button data-ao="go" data-c="${i}" data-b="${(c.buttons||[]).indexOf(b)}" class="${j?'':'pri'}">${esc(b.label)}</button>`).join('')}</div>`:''}</div>
   <div class="ao-cf"><span class="ao-soc">${aoSocial(c)}</span>${aoCardLink(c)}</div></article>`}
-/* 球场线：所有大卡右下角的底纹（v36 意见 1：压低贴近分割线） */
+/* 大卡右下角球场线 */
 const AO_COURT='<svg class="ao-court" viewBox="0 0 200 130" fill="none" aria-hidden="true">';
 /* 卡底一行：左边是真实的人（这场要去的；没指定场次就是最近发帖、约看的球友），右边进赛程。帖子还没读回来时左边空着，不写「没人」。 */
-/* 投票卡底行写票数、进讨论（原型 v36 意见 3）；票数没读到就不写 */
 const aoPollId=c=>c.body&&c.body.kind==='poll'&&typeof aoPollOf==='function'&&aoPollOf(c.body.poll)?c.body.poll:null;
 function aoSocial(c){const v=aoPollId(c);if(v){const n=Object.values(AOM.tally[v]||{}).reduce((a,x)=>a+x,0);return n?`<em>${aoCountText(n,'投了')}</em>`:''}
   if(typeof AOF==='undefined'||AOF.state!=='ok')return '';

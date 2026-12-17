@@ -29,7 +29,7 @@ function aoJoinDo(){const p=AO_J.post;if(!p)return;const t=AO_J.hello.trim();
 function aoBuddyPage(p){const m=p.meet,left=aoLeft(m),n=+m.members||0,fresh=AO_J.fresh&&AO_J.fresh.id===p.id&&AO_J.fresh.n;
   const head=m.cancelled?'这个约看取消了':fresh?`欢迎加入，你是第 ${fresh} 位`:left===0?'人齐了':p.mine&&n===1?'已发起，等人加入':n+' 个人一起看';
   return aoBar('搭子组',p.session_key?aoSesShort(p.session_key):'','<button class="ao-inv ao-ghi" data-ao="ginfo">详情</button>')+AO_SAFE
-    +`<section class="ao-crewbox"><div class="ao-crew">${(m.people||[]).map(x=>{const u=aoUserOf(AOF.profiles,x.id);return `<span>${av(u)}<small>${esc(u.name)}</small></span>`}).join('')}${!m.cancelled&&left?'<span class="vac"><i></i><small>空位</small></span>'.repeat(Math.min(left,3)):''}</div><b>${head}</b><span>${esc(p.body)}</span></section>
+    +`<section class="ao-crewbox"><div class="ao-crew">${(m.people||[]).map(x=>{const u=aoUserOf(AOF.profiles,x.id);return `<span>${av(u)}<small>${x.id===aoUid()?'我':esc(u.name)}</small></span>`}).join('')}${!m.cancelled&&left?'<span class="vac"><i></i><small>空位</small></span>'.repeat(Math.min(left,3)):''}</div><b>${head}</b><span>${esc(p.body)}</span></section>
   <div class="ao-plan"><b>${esc(aoWhen(p))}</b><span>${esc(m.place)}</span></div>${typeof aoChatHTML==='function'?aoChatHTML(p):''}`}
 function aoInfoHTML(p,sure){const m=p.meet;
   if(sure)return `<div class="ao-ps"><h3>${sure.act==='cancel'?'取消这个约看？':'把 '+esc(sure.name)+' 移出？'}</h3><button class="ao-opt" data-aoj="${sure.act}"${sure.user?` data-u="${esc(sure.user)}"`:''}>确定</button><button class="ao-quiet" data-aoj="x">不了</button></div>`;

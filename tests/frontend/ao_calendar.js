@@ -39,12 +39,12 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     let tx = await panel(p);
     T(f + ' 日场：开始时间、阶段；夜场：开始时间', /日场\s*11:00\s*第一轮/.test(tx) && /夜场\s*19:00/.test(tx), tx);
     T(f + ' 对阵按时间、同一时间按球场和第几场排', tx.indexOf('Margaret Court Arena') < tx.indexOf('Rod Laver Arena · 第 1 场') && tx.indexOf('Rod Laver Arena · 第 1 场') < tx.indexOf('Rod Laver Arena · 第 2 场') && /13:00\s*后/.test(tx), tx);
-    T(f + ' 改时间标出原时间；名字转义', /时间改了（原 1月18日 夜场）/.test(tx) && /辛纳<b>x<\/b> 对 郑钦文/.test(tx), tx);
+    T(f + ' 改时间标出原时间；名字转义', /时间有变（原 1月18日 夜场）/.test(tx) && /辛纳<b>x<\/b> 对 郑钦文/.test(tx), tx);
     T(f + ' 夜场没有比赛写「对阵还没公布」；「当天还有」转义', /对阵还没公布/.test(tx) && /当天还有[\s\S]*球迷日<i>/.test(tx), tx);
     await p.evaluate(() => { document.getElementById('aoCards').dataset.keep = '1' });
     await p.click('#aoDay [data-d="2027-01-19"]'); await p.settle(200);
     tx = await panel(p);
-    T(f + ' 点另一天：面板换、没有夜场块', (await on(p)) === '2027-01-19' && /1月19日 周二/.test(tx) && /第二轮/.test(tx) && !/夜场/.test(tx), tx);
+    T(f + ' 点另一天：面板换、没有夜场块', (await on(p)) === '2027-01-19' && /1 月 19 日 周二/.test(tx) && /第二轮/.test(tx) && !/夜场/.test(tx), tx);
     T(f + ' 点选只换面板：大卡节点没被重画', await p.evaluate(() => document.getElementById('aoCards').dataset.keep === '1'));
     await p.click('#aoDay [data-d="2027-01-20"]'); await p.settle(200);
     T(f + ' 没有场次的一天写「还没公布」', /这天的赛程还没公布/.test(await panel(p)));

@@ -42,8 +42,8 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     const tx = await p.innerText(SH);
     T(f + ' 点圆圈：地址 #/ao/p/zhe，弹层打开', (await hash(p)) === '#/ao/p/zhe' && (await sheet(p)), await hash(p));
     T(f + ' 弹层：名字、英文名', /郑钦文/.test(tx) && /zheng qinwen/i.test(tx), tx);
-    T(f + ' 出场日按日期排，确定优先', /1月18日 周一 · 确定出场[\s\S]*1月20日 周三 · 可能出场/.test(tx), tx);
-    T(f + ' 已公布比赛：夜场、球场、对手、改时间', /1月19日 周二 夜场 · Rod Laver Arena 第 2 场 · 第一轮/.test(tx) && /对 辛纳<b>x<\/b>/.test(tx) && /时间改了（原 1月19日 日场）/.test(tx), tx);
+    T(f + ' 出场日按日期排，确定优先', /1 月 18 日 周一 · 确定出场[\s\S]*1 月 20 日 周三 · 可能出场/.test(tx), tx);
+    T(f + ' 已公布比赛：夜场、球场、对手、改时间', /1 月 19 日 周二 夜场 · Rod Laver Arena 第 2 场 · 第一轮/.test(tx) && /对 辛纳<b>x<\/b>/.test(tx) && /时间有变（原 1月19日 日场）/.test(tx), tx);
     T(f + " 弹层里有「看赛程」", /看赛程/.test(tx));
     await p.goBack(); await p.settle(400);
     T(f + ' 返回键：关弹层，留在看球页', !(await sheet(p)) && (await shown(p)) && (await hash(p)) === '#/ao', await hash(p));
