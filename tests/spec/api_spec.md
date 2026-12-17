@@ -865,6 +865,7 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - 看球帖 = `sb_posts`（`scene='ao27'`、`forever`、城市 `melb`、无话题）+ `watch_post` 扩展行；**场边的 feed / mine 一律过滤 `scene is null`**（统计函数见后续 PR）。回复、删除、举报、屏蔽复用场边接口。
 - `POST /api/watch/posts {text 1–60, player?, session?}`（登录 · 幂等，`Idempotency-Key`）→ `{id, publish_at, player, session}`；可带 `meet:{at, place, capacity}` 发起约看（见下一条）；链接 422 `message_link`；转票词 422 `watch_ticket_trade`；球员 / 场次键不在配置里 422 `watch_bad_key`；`off_ao` 或 `off_ao_social` 开着 403 `watch_off`。限频：每小时 5 条、每天 20 条（`watch_post_limit`）。
 - 发起约看 = 同一接口带 `meet:{at:'HH:MM', place, capacity: 2|4|6|null}` 且必须带没结束的 `session`；时间 / 地点只认内容里的 `meetTimes[d|n]` / `places[].label`，没配时用固定值（日场 09:45 / 10:45 / 11:15，夜场 17:00 / 17:45 / 18:30；Garden Square 入口 / Birrarung Marr 入口 / Grand Slam Oval），否则 422 `invalid`；场次已结束 409 `watch_meet_closed`；`off_ao_meet` 开着 403。同事务建组线程、发起人入组、补「我要去」。限频每天 3 次（`watch_meet_limit`）。
+- 账号转注销 / 封禁（`pg/watch_posts`）：自己发起的约看取消（组里发提示）、退出所有组释放名额。组聊天在场次过去 90 天后由 `job_watch_chat_cleanup` 删除。
 - `GET /api/watch/posts?session=&player=&kind=player|session&cursor=&limit=`（登录可选）→ `{posts[{…场边帖字段, player_key, session_key}], next, topics, profiles}`；游标分页，默认 20、最多 50；`off_ao` 开着 403。
 - `GET /api/watch/posts/:id`（登录可选）→ `{post, replies[], profiles}`；不是看球帖 / 看不到（隐藏、删除、屏蔽）一律 404。成员名单与约看信息第三批再加。
 
