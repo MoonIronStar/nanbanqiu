@@ -10,7 +10,7 @@ function aoFeedBody(){
   const where=aoViewAt().t==='s'?'session':'player',part=(t,l)=>l.length?`<h5 class="ao-vh">${t}</h5>${aoPostList(l,where)}`:'';
   return `<div class="ao-vfeed">${AOV.posts.length?part('约一起看',AOV.posts.filter(p=>p.meet))+part('大家在聊',AOV.posts.filter(p=>!p.meet)):'<p class="ao-nopost">还没有帖子</p>'}</div>`}
 function aoSessPage(doc,k){const s=(doc.sessions||[]).find(x=>x&&x.key===k);if(!s)return '';const p=aoSessionParts(k),tm=p.night?s.nightTime:s.dayTime,n=AOV.going[k]||0,on=AOM.attend.includes(k),past=aoPast(k);
-  return aoBar(aoSesShort(k),`1 月 ${+p.day.slice(8)} 日 周${AO_WK[new Date(p.day+'T00:00:00Z').getUTCDay()]}${tm?' · '+tm+' 开场':''}`)
+  return aoBar(aoSesShort(k),`1 月 ${+p.day.slice(8)} 日 周${AO_WK[new Date(p.day+'T00:00:00Z').getUTCDay()]}${tm?' · '+tm+' 开场':''}`,on&&!past?`<button class="ao-inv" data-ao="invite" data-s="${esc(k)}">邀朋友</button>`:'')
     +`<button class="ao-who" data-ao="going" data-s="${esc(k)}"${on&&!past?'':' disabled'}>${n?n+' 位球友要去':'还没有人'}${on&&!past?'<i aria-hidden="true">›</i>':''}</button>${aoFeedBody()}
   ${on&&!past?aoComposeDock({session:k}):`<div class="ao-dock"><button class="ao-cta" data-ao="attend" data-s="${esc(k)}" aria-pressed="false"${past?' disabled':''}>${past?'已结束':'我要去这场'}</button></div>`}`}
 /* 下一场：他最近一个还没过去的出场日（签表前是「可能」） */

@@ -199,3 +199,17 @@
 .ao-res li button+button{margin-left:16px}
 .ao-opt{display:block;width:100%;min-height:48px;border-bottom:1px solid var(--line);background:none;color:var(--ink);font-size:15px;text-align:left}
 .ao-opt:last-child{border-bottom:0;text-align:center;color:var(--mut)}
+/* 投票：三个选项长成柱子（#20，原型 .hr .vs）；邀朋友 */
+.ao-vs{display:flex;gap:6px;margin-top:12px}
+.ao-vs button{flex:1 1 0;min-width:0;height:68px;padding:0 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;isolation:isolate;border-radius:14px;font:600 15px/1.3 "Iowan Old Style",Georgia,"Songti SC",serif;color:#fff;background:color-mix(in srgb,#fff 13%,transparent);transition:background-color .35s,color .35s,transform .15s}
+.ao-vs button::before{content:"";position:absolute;z-index:-1;left:0;right:0;bottom:0;height:var(--p);background:color-mix(in srgb,#fff 14%,transparent);transition:height .75s cubic-bezier(.22,.8,.24,1)}
+.ao-vs button:last-child{font-size:12px}
+.ao-vs button span{max-width:100%;overflow-wrap:anywhere}
+.ao-vs button b{font-size:17px;color:color-mix(in srgb,var(--amber) 30%,#fff)}
+.ao-vs button[aria-pressed="true"] b{color:var(--num)}
+.ao-vs button b:empty{display:none}
+.ao-vs button[aria-pressed="true"]{background:#fff;color:#052A22}
+.ao-vs button[aria-pressed="true"]::before{background:color-mix(in srgb,var(--amber) 25%,transparent)}
+.ao-vs button:disabled{opacity:.45}
+.ao-gh .ao-inv{flex:none;min-height:36px;padding:0 12px;border-radius:999px;font-size:13px;color:var(--g);background:var(--gs)}
+@media(prefers-reduced-motion:reduce){.ao-vs button,.ao-vs button::before{transition:none}}
