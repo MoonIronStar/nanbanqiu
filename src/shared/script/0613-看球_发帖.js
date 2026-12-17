@@ -40,4 +40,7 @@ addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-a
   if(b.dataset.aop==='opt')aoOptPick(b);else if(b.dataset.aop==='pub')aoPublish();else if(b.dataset.aop==='x')aoComposeClose();else{aoSheetClose();aoAttend(b.dataset.s,false)}});
 aoClicks.compose=b=>aoCompose(b.dataset.s?{session:b.dataset.s}:{player:b.dataset.p});
 aoClicks.yue=b=>aoCompose(b.dataset.s?{session:b.dataset.s}:{player:b.dataset.p},true);
-aoClicks.going=b=>{const k=b.dataset.s;aoSheet(`<div class="ao-ps"><h3>${aoSesShort(k)}</h3><button class="ao-quiet" data-aop="leave" data-s="${esc(k)}">不去了</button></div>`,()=>aoSheetClose())};
+aoClicks.going=b=>{const k=b.dataset.s,g=aoGoers(k),rest=g.n-g.ids.length;
+  const cell=(face,name)=>`<span>${face}<small>${name}</small></span>`;
+  aoSheet(`<div class="ao-ps"><h3>${aoSesShort(k)}</h3><p class="ao-lat">${g.n} 位球友要去</p><div class="ao-mem">${g.ids.map(id=>cell(aoFace(id,g.me),id===g.me?'我':esc(aoUserOf(AOF.profiles,id).name))).join('')}${rest?cell(`<i>+${rest}</i>`,'其他'):''}</div>
+  ${g.me&&!aoPast(k)?`<button class="ao-quiet" data-aop="leave" data-s="${esc(k)}">不去了</button>`:''}<button class="ao-quiet" data-aop="x">关闭</button></div>`,aoComposeClose)};

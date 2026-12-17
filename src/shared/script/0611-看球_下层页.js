@@ -9,10 +9,17 @@ function aoFeedBody(){
   if(AOV.state==='fail')return '<div class="ao-vfeed">'+aoFailBar('帖子没加载出来').replace('data-ao="retry"','data-ao="vreload"')+'</div>';
   const where=aoViewAt().t==='s'?'session':'player',part=(t,l)=>l.length?`<h5 class="ao-vh">${t}</h5>${aoPostList(l,where)}`:'';
   return `<div class="ao-vfeed">${AOV.posts.length?part('约一起看',AOV.posts.filter(p=>p.meet))+part('大家在聊',AOV.posts.filter(p=>!p.meet)):'<p class="ao-nopost">还没有帖子</p>'}</div>`}
-function aoSessPage(doc,k){const s=(doc.sessions||[]).find(x=>x&&x.key===k);if(!s)return '';const p=aoSessionParts(k),tm=p.night?s.nightTime:s.dayTime,n=AOV.going[k]||0,on=AOM.attend.includes(k),past=aoPast(k);
+/* 认得出的同场球友：自己 + 本场帖子 / 约看里的人；没有名单接口，认不出的只记数 */
+function aoGoers(k){const me=AOM.attend.includes(k)?aoUid():null,n=Math.max(+AOV.going[k]||0,me?1:0);
+  const ids=[...new Set([me,...AOV.posts.filter(p=>p.session_key===k).flatMap(p=>[p.user_id,...((p.meet&&p.meet.people)||[]).map(x=>x.id)])].filter(Boolean))].slice(0,n);
+  return{n,ids,me}}
+const aoFace=(id,me)=>av(id===me?ME:aoUserOf(AOF.profiles,id));
+function aoSessPage(doc,k){const s=(doc.sessions||[]).find(x=>x&&x.key===k);if(!s)return '';const p=aoSessionParts(k),tm=p.night?s.nightTime:s.dayTime,on=AOM.attend.includes(k),past=aoPast(k);
   return aoBar(aoSesShort(k),`1 月 ${+p.day.slice(8)} 日 周${AO_WK[new Date(p.day+'T00:00:00Z').getUTCDay()]}${tm?' · '+tm+' 开场':''}`,on&&!past?`<button class="ao-inv" data-ao="invite" data-s="${esc(k)}">邀朋友</button>`:'')
-    +`<button class="ao-who" data-ao="going" data-s="${esc(k)}"${on&&!past?'':' disabled'}>${n?n+' 位球友要去':'还没有人'}${on&&!past?'<i aria-hidden="true">›</i>':''}</button>${aoFeedBody()}
+    +aoWhoRow(k)+`${aoFeedBody()}
   ${on&&!past?aoComposeDock({session:k}):`<div class="ao-dock"><button class="ao-cta" data-ao="attend" data-s="${esc(k)}" aria-pressed="false"${past?' disabled':''}>${past?'已结束':'我要去这场'}</button></div>`}`}
+function aoWhoRow(k){const g=aoGoers(k);
+  return `<button class="ao-who" data-ao="going" data-s="${esc(k)}"${g.n?'':' disabled'}>${g.ids.length?`<span class="ao-faces">${g.ids.slice(0,3).map(id=>aoFace(id,g.me)).join('')}</span>`:''}<span>${g.n?g.n+' 位球友要去':'还没有人'}</span>${g.n?'<i aria-hidden="true">›</i>':''}</button>`}
 /* 下一场：他最近一个还没过去的出场日（签表前是「可能」） */
 function aoNextDay(doc,k){const today=aoClock(Date.now()).day,sure={};
   (doc.slots||[]).filter(s=>s.player===k).forEach(s=>(s.dates||[]).forEach(d=>{sure[d]=sure[d]||s.sure==='confirmed'}));

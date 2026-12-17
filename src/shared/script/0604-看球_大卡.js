@@ -15,18 +15,23 @@ function aoCardHTML(c,i){const big=c.big||{},body=c.body||{},btns=(c.buttons||[]
 /* 球场线：所有大卡右下角的底纹（v36 意见 1：压低贴近分割线） */
 const AO_COURT='<svg class="ao-court" viewBox="0 0 200 130" fill="none" aria-hidden="true">';
 /* 卡底一行：左边是真实的人（这场要去的；没指定场次就是最近发帖、约看的球友），右边进赛程。帖子还没读回来时左边空着，不写「没人」。 */
-function aoSocial(c){if(typeof AOF==='undefined'||AOF.state!=='ok')return '';
+/* 投票卡底行写票数、进讨论（原型 v36 意见 3）；票数没读到就不写 */
+const aoPollId=c=>c.body&&c.body.kind==='poll'&&typeof aoPollOf==='function'&&aoPollOf(c.body.poll)?c.body.poll:null;
+function aoSocial(c){const v=aoPollId(c);if(v){const n=Object.values(AOM.tally[v]||{}).reduce((a,x)=>a+x,0);return n?`<em>${aoCountText(n,'投了')}</em>`:''}
+  if(typeof AOF==='undefined'||AOF.state!=='ok')return '';
   const to=(c.buttons||[]).map(b=>b&&b.to).find(t=>t&&t.kind==='session'),k=to&&to.value,ps=AOF.posts.filter(p=>!k||p.session_key===k);
   const ids=[...new Set(ps.flatMap(p=>[p.user_id,...((p.meet&&p.meet.people)||[]).map(x=>x.id)]))];
   if(k&&!AOF.going&&!ids.length)return '';   // 人数没读到：宁可不写
   const n=k&&AOF.going&&AOF.going[k]!=null?AOF.going[k]:ids.length;
   return `<span class="ao-faces">${ids.slice(0,3).map(id=>av(aoUserOf(AOF.profiles,id))).join('')}</span><em>${n?aoCountText(n,k?'要去':'在聊')||n:'还没人报名'}</em>`}
-function aoCardLink(c){const ev=(AO.doc&&AO.doc.event)||{},today=aoClock(Date.now()).day;
+function aoCardLink(c){if(aoPollId(c))return '<button data-ao="talk">看讨论 ›</button>';
+  const ev=(AO.doc&&AO.doc.event)||{},today=aoClock(Date.now()).day;
   if(today<ev.start)return `<button data-ao="cfday" data-d="${ev.start}">资格赛 ${+ev.start.slice(8)} 日起 ›</button>`;
   return '<button data-ao="sched">全部场次 ›</button>'}
 /* 帖子和人数读回来后只改卡底这一行，不重画整页（保住横滑位置和投票柱子） */
 function aoSocialDraw(){document.querySelectorAll('#aoPage [data-who]').forEach(el=>{el.innerHTML=aoWhoInner(el.dataset.who)});
   document.querySelectorAll('#aoCards .ao-card').forEach(el=>{const c=AO_SHOWN[+el.dataset.i],s=el.querySelector('.ao-soc');if(c&&s)s.innerHTML=aoSocial(c)})}
+aoClicks.talk=()=>{const e=document.getElementById('aoFeed');if(e)e.scrollIntoView({block:'start',behavior:'smooth'})};
 aoClicks.cfday=b=>AO_TO.day&&AO_TO.day(b.dataset.d);
 let AO_SHOWN=[];   // 这次画出来的卡（按钮点击时按下标找回去向）
 aoParts.push(doc=>{const list=AO_SHOWN=[...aoTicketCard(doc),...aoCards(doc,Date.now(),null)];if(!list.length)return '';

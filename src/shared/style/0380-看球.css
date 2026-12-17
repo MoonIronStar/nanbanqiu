@@ -61,8 +61,10 @@
 .ao-stars i{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:999px;font-style:normal;font-size:17px;font-weight:600;color:var(--tone);background:color-mix(in srgb,var(--tone) 10%,var(--card));font-family:"Iowan Old Style",Georgia,"Songti SC",serif;overflow:hidden;white-space:nowrap}
 .ao-stars button.fav i{background:var(--tone);color:#fff;outline:2px solid var(--tone);outline-offset:2px}
 .ao-stars span{max-width:66px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ao-ps h3{margin:0;font-size:20px}
+.ao-ps h3{margin:0;font:700 28px/1.3 "Iowan Old Style",Georgia,"Songti SC",serif;overflow-wrap:anywhere}
 .ao-ps .ao-lat{margin:2px 0 0;font-size:13px;color:var(--mut)}
+.ao-ps>.ao-lat{padding-bottom:14px;border-bottom:1px solid var(--line)}
+.ao-ps>h3:not(:has(+.ao-lat)){padding-bottom:14px;border-bottom:1px solid var(--line)}
 .ao-ps h4{margin:20px 0 0;font-size:13px;font-weight:600;color:var(--mut)}
 .ao-ps ul{margin:0;padding:0;list-style:none}
 .ao-ps .ao-none{margin:8px 0 0;font-size:15px;color:var(--mut)}
@@ -287,6 +289,16 @@
 .ao-view>.ao-who:not(:disabled){cursor:pointer}
 .ao-view>.ao-who{width:100%;justify-content:space-between;background:none;color:var(--ink);text-align:left}
 .ao-who i{font-style:normal;color:var(--mut)}
+.ao-who{gap:10px}
+.ao-who>span:not(.ao-faces){flex:1;min-width:0}
+.ao-who .ao-faces .av{width:26px;height:26px}
+.ao-mem{display:flex;flex-wrap:wrap;gap:14px;margin:16px 0 8px}
+.ao-mem>span{display:grid;justify-items:center;gap:4px;width:48px}
+.ao-mem .av,.ao-mem i{width:40px;height:40px}
+.ao-mem i{display:flex;align-items:center;justify-content:center;border-radius:999px;background:var(--gs);color:var(--g);font-style:normal;font-size:13px}
+.ao-mem small{max-width:48px;font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ao-safe{margin:12px 0 0;font-size:13px;color:var(--mut);text-align:center}
+.ao-view>.ao-safe{margin:0;padding:8px 16px;background:var(--amberbg);color:var(--ink)}
 .ao-text{display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:17px;resize:none}
 .ao-pub{margin-top:16px}
 .ao-quiet{display:block;width:100%;min-height:44px;margin-top:8px;background:none;color:var(--mut);font-size:15px}

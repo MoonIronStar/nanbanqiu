@@ -47,6 +47,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await p.evaluate(() => { location.hash = '#/ao/t/m1' }); await p.settle(600);
     await p.click('#aoView [data-ao="join"]'); await p.settle(400);
     T(f + ' 打招呼弹层：默认第一句，可换快捷语', (await p.inputValue('#aoHello')) === '大家好，第一次现场看');
+    T(f + ' 打招呼弹层有安全提示', /不要私下转账买票/.test(await p.innerText('.ao-ps')));
     await p.click('[data-aoj="hi"][data-v="我会准时到"]');
     await p.evaluate(() => { window.__res = { ok: false, code: 'watch_meet_full' } }); await p.click('[data-aoj="do"]'); await p.settle(300);
     T(f + ' 加入失败：提示、弹层留着', /满员/.test(await p.innerText('#toast')) && (await p.inputValue('#aoHello')) === '我会准时到');
@@ -54,7 +55,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await p.evaluate(() => { window.__res = { ok: true, data: { joined: true, members: 2 } } }); await p.click('[data-aoj="do"]'); await p.settle(600);
     s = await p.evaluate(() => window.__sent[window.__sent.length - 1]);
     let v = await p.innerText('#aoView');
-    T(f + ' 加入带招呼；进搭子组页、写第几位、有空位', s[0] === '/api/watch/posts/m1/join' && s[1].hello === '我会准时到' && /搭子组/.test(v) && /你是第 2 位/.test(v) && /空位/.test(v) && /18 日 10:45/.test(v), v);
+    T(f + ' 加入带招呼；进搭子组页、写第几位、有空位', s[0] === '/api/watch/posts/m1/join' && s[1].hello === '我会准时到' && /搭子组/.test(v) && /你是第 2 位/.test(v) && /空位/.test(v) && /18 日 10:45/.test(v) && /不要私下转账买票/.test(v), v);
     await p.click('#aoView [data-ao="ginfo"]'); await p.settle(400);
     T(f + ' 成员看详情：能退出、不能取消', /退出搭子组/.test(await p.innerText('.ao-ps')) && !/取消约看|移出/.test(await p.innerText('.ao-ps')));
     await p.click('[data-aoj="x"]'); await p.settle(500);

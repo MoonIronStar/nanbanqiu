@@ -49,7 +49,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     T(f + ' 返回键：回到看球首页', !(await p.isVisible('#aoView')) && /#\/ao$/.test(p.url()) && await p.isVisible('#aoDay'), p.url());
     await p.click('#aoDayP [data-s="2027-01-18:n"] .ao-go'); await p.settle(400);
     T(f + ' 已加入的再点：进场次页，不直接退', /#\/ao\/s\/2027-01-18:n$/.test(p.url()) && await p.isVisible('#aoView'), p.url());
-    await p.click('#aoView [data-ao="going"]'); await p.settle(300); await p.click((W ? '#modal' : '#sheet') + ' [data-aop="leave"]'); await p.settle(400);
+    await p.click('#aoView [data-ao="going"]'); await p.settle(300); T(f + ' 「几位要去」弹层：看得到成员（自己写「我」）、能关闭', /位球友要去[\s\S]*我[\s\S]*不去了[\s\S]*关闭/.test(await p.innerText(SH + ' .ao-ps')) && (await p.$$(SH + ' .ao-mem>span')).length === 1, await p.innerText(SH + ' .ao-ps')); await p.click((W ? '#modal' : '#sheet') + ' [data-aop="leave"]'); await p.settle(400);
     await p.goBack(); await p.settle(400);
     T(f + ' 取消「我要去」：出撤销条', /已取消「我要去」/.test(await p.innerText('#aoUndo')));
     await p.click('#aoUndo [data-ao="unundo"]'); await p.settle(300);
