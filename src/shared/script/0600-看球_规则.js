@@ -21,7 +21,7 @@ function aoDots(doc,follows){const seen={};
   (doc.matches||[]).forEach(m=>[m.a,m.b].forEach(k=>put(aoSessionParts(m.session).day,k,true)));
   const out={};Object.keys(seen).forEach(d=>{const all=follows.filter(k=>k in seen[d]),yes=all.filter(k=>seen[d][k]);out[d]={sure:!!yes.length,players:yes.length?yes:all}});return out}
 function aoDotText(doc,dot){if(!dot)return '';
-  const names=dot.players.map(k=>{const p=(doc.players||[]).find(x=>x.key===k)||{};return p.short||p.name||k});
+  const names=dot.players.map(k=>{const p=(doc.players||[]).find(x=>x.key===k)||{};return [...(p.short||'')].length>1?p.short:p.name||p.short||k});
   return(names.length>2?names[0]+'等 '+names.length+' 人':names.join('、'))+(dot.sure?'出场':'可能出场')}
 /* 人数文案：读不到 → ''（不显示数字）；0 → 还没有人；不到 3 人只说有人 */
 const aoCountText=(n,what)=>n==null?'':n<=0?'还没有人':n<AO_FEW?'有人'+what:n+' 人'+what;
