@@ -14,6 +14,8 @@ async function open(b, name, file, { ff, perm, loc }) {
   const ctx = await b.newContext({ viewport: name === 'pwa' ? { width: 390, height: 844 } : { width: 1280, height: 800 }, hasTouch: name === 'pwa', isMobile: name === 'pwa' });
   await ctx.addInitScript(([ff, perm, loc, GW]) => {
     if (sessionStorage.getItem('__seeded')) return; sessionStorage.setItem('__seeded', '1');
+    // 页面时钟由 preload 固定（2026-10-14），和 Node 这边的真实时间不同：t 按页面时间现算（loc.age = 多久以前）
+    if (loc && loc.age != null) { loc = { ...loc, t: Date.now() - loc.age }; delete loc.age } window.__seedT = loc && loc.t;
     try { localStorage.setItem('nbq_ff_locfresh', ff); if (loc) localStorage.setItem('nbq_loc', JSON.stringify(loc)) } catch (e) {}
     window.__perm = perm; window.__geo = 0;
     Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: () => Promise.resolve({ state: window.__perm }) } });
@@ -29,20 +31,20 @@ async function open(b, name, file, { ff, perm, loc }) {
 const state = pg => pg.evaluate(() => {
   let pick = '', on = '?', old = '?'; const me = ME; try { ME = me || { id: 'u_test', home_club_ids: [] }; pick = vpList('ng', { q: '' }) } catch (e) { pick = 'ERR ' + e.message } finally { ME = me }   // vpList 要有登录用户
   try { on = NBQ_LOCFRESH_ON; old = nbqLocOld() } catch (e) { on = 'ERR ' + e.message }
-  return { geo: window.__geo, src: LOC.source, label: LOC.label, t: LOC.t, acc: LOC.acc, up: !!document.querySelector('.locup'), age: (document.querySelector('.lage') || {}).textContent || '',
+  return { now: Date.now(), seedT: window.__seedT, geo: window.__geo, src: LOC.source, label: LOC.label, t: LOC.t, acc: LOC.acc, up: !!document.querySelector('.locup'), age: (document.querySelector('.lage') || {}).textContent || '',
     pickLoc: pick.includes('使用当前位置'), pickErr: pick.startsWith('ERR') ? pick : '', on, old, tab: UI.tab, chips: ((document.getElementById('chips') || {}).innerHTML || '').slice(0, 160), saved: (() => { try { return JSON.parse(localStorage.getItem('nbq_loc')) } catch (e) { return null } })() };
 });
 const toFront = pg => pg.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
-  const old = { city: 'melbourne', lat: -37.856, lng: 145.042, label: 'Malvern', source: 'gps', t: Date.now() - 2 * DAY, acc: 20 };
+  const old = { city: 'melbourne', lat: -37.856, lng: 145.042, label: 'Malvern', source: 'gps', age: 2 * DAY, acc: 20 };   // 两天前（按页面时间）
   for (const [name, file] of [['pwa', '南伴球_PWA.html'], ['web', '南伴球_Web.html']]) {
     // A：iPhone 桌面 App 的样子——权限查到的是 prompt，位置两天前
     let { ctx, pg, errs } = await open(b, name, file, { ff: '1', perm: 'prompt', loc: old });
     let s = await state(pg);
     T(name + ' A 启动无脚本错误', errs.length === 0, errs);
-    T(name + ' A 读回存着的位置（含时间）', s.label === 'Malvern' && s.src === 'gps' && s.t === old.t, s);
+    T(name + ' A 读回存着的位置（含时间）', s.label === 'Malvern' && s.src === 'gps' && s.t === s.seedT && s.t > 0, s);
     T(name + ' A 权限没允许：启动不调定位', s.geo === 0, s);
     T(name + ' A 过期：选球场露出「使用当前位置」', s.pickLoc, s);
     if (name === 'pwa') T(name + ' A 过期：位置条标「2 天前」+「更新」', s.up && /2 天前/.test(s.age), s);
@@ -52,10 +54,10 @@ const toFront = pg => pg.evaluate(() => document.dispatchEvent(new Event('visibi
       await pg.evaluate(() => document.querySelector('.locup').click()); await pg.waitForTimeout(500); s = await state(pg);
       T(name + ' A 点「更新」才定位，换成新位置', s.geo === 1 && s.label !== 'Malvern' && s.src === 'gps', s);
       T(name + ' A 更新后提示消失', !s.up && !s.age, s);
-      T(name + ' A 存本机带时间和精度', s.saved && s.saved.t > Date.now() - 6e4 && s.saved.acc === 30, s.saved);
+      T(name + ' A 存本机带时间和精度', s.saved && s.saved.t > s.now - 6e4 && s.saved.acc === 30, s.saved);
       // 本次打开已成功定位过：再过期时切回前台直接重取（不会再弹授权）
       await pg.evaluate(() => { LOC.t = Date.now() - 2 * 36e5 }); await toFront(pg); await pg.waitForTimeout(500); s = await state(pg);
-      T(name + ' A 本次定位过：过期后切回前台悄悄重取', s.geo === 2 && s.t > Date.now() - 6e4, s);
+      T(name + ' A 本次定位过：过期后切回前台悄悄重取', s.geo === 2 && s.t > s.now - 6e4, s);
     }
     T(name + ' A 无脚本错误', errs.length === 0, errs); await ctx.close();
 
@@ -66,7 +68,7 @@ const toFront = pg => pg.evaluate(() => document.dispatchEvent(new Event('visibi
     await toFront(pg); await pg.waitForTimeout(300); s = await state(pg);
     T(name + ' B 刚取过：切回前台不重取', s.geo === 1, s);
     await pg.evaluate(() => { LOC.t = Date.now() - 31 * 6e4 }); await toFront(pg); await pg.waitForTimeout(500); s = await state(pg);
-    T(name + ' B 过期 30 分钟：切回前台重取', s.geo === 2 && s.t > Date.now() - 6e4, s);
+    T(name + ' B 过期 30 分钟：切回前台重取', s.geo === 2 && s.t > s.now - 6e4, s);
     T(name + ' B 无脚本错误', errs.length === 0, errs); await ctx.close();
 
     // C：手选的区很久以前选的——不过期、不提示、不取
