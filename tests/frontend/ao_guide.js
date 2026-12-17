@@ -56,12 +56,12 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await p.click('#aoPage [data-ao="back"]'); await p.settle(300);
     T(f + ' 直接进来的返回：换成 #/ao，不退出站', (await hash(p)) === '#/ao' && (await shown(p)) && (await vis(p, '#aoDay')), await hash(p)); 
 
-    const g = await p.$$eval('#aoGuide details', a => a.map(e => [e.querySelector('summary').textContent, e.open]));
+    const g = await p.$$eval('#aoGuide details', a => a.map(e => [e.querySelector('summary').firstChild.textContent, e.open]));
     T(f + ' 现场指南三段、默认折叠', g.map(x => x[0]).join() === '怎么去,买什么票,带什么' && g.every(x => !x[1]), g);
     await p.click('#aoGuide details:first-of-type summary'); await p.settle(100);
     T(f + ' 点标题展开', await p.$eval('#aoGuide details:first-of-type', e => e.open));
     const a = await p.$eval('.ao-foot a', e => [e.href, e.target, e.rel]);
-    T(f + ' 页脚：碰头安全、看官方赛程、官方链接新窗口', /公共场所/.test(await p.innerText('.ao-foot')) && /官方赛程/.test(await p.innerText('.ao-foot')) && a[0] === 'https://ausopen.com/' && a[1] === '_blank' && /noopener/.test(a[2]), a);
+    T(f + ' 页脚：碰头安全、看官方赛程、官方链接新窗口', /人多的地方碰头[\s\S]*不要私下转账买票/.test(await p.innerText('.ao-foot')) && /官方赛程/.test(await p.innerText('.ao-foot')) && a[0] === 'https://ausopen.com/schedule' && a[1] === '_blank' && /noopener/.test(a[2]), a);
     await close(p);
     if (!W) {
       p = await open({ width: 320, hash: '#/ao/schedule' });

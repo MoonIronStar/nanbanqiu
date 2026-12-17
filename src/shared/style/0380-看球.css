@@ -5,6 +5,7 @@
 .ao-back{width:40px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--ink)}
 .ao-back svg{width:22px;height:22px}
 .ao-body{max-width:640px;margin:0 auto;padding:4px 16px 40px}
+@media(min-width:1100px){.ao-body{max-width:1104px}}
 .ao-note{font-size:12px;color:var(--mut)}
 /* 四态（§9 #6 数据层） */
 .ao-skel{display:flex;flex-direction:column;gap:10px;margin-top:14px}
@@ -15,7 +16,6 @@
 .ao-fail span{flex:1;min-width:0}
 .ao-fail button{flex:none;padding:5px 12px;border:1px solid currentColor;border-radius:999px;font-size:13px;color:var(--ink);background:none}
 /* 大卡轮播：横滑、卡间距 10px；指示当前点拉长。圆角、字号、配色取标尺和现有色板（原型的 18px / 12.5px / 40px 不在标尺里） */
-.ao-sec{padding-top:18px}
 .ao-hero{margin-top:12px}
 .ao-cards{display:flex;gap:10px;margin:0 -16px;padding:0 16px;scroll-padding:0 16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .ao-cards::-webkit-scrollbar{display:none}
@@ -50,7 +50,9 @@
 .ao-dots button.on::before{width:18px;background:var(--g)}
 @media(prefers-reduced-motion:reduce){.ao-dots button::before{transition:none}}
 /* 区块标题、球员圆圈（§9 #7）：圆 56px、字 20px、每格 68px 宽、下面小字 13px */
-.ao-sec{padding-top:16px;border-top:1px solid var(--line)}
+.ao-sec{padding-top:40px}
+.ao-sec.ao-hero,.ao-sub>.ao-sec{padding-top:0}
+.ao-sec .ao-h2{margin-top:40px}
 .ao-h{margin:0 0 12px;font-size:18px;font-weight:700}
 .ao-stars{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:5px 0 2px}
 .ao-stars::-webkit-scrollbar{display:none}
@@ -63,8 +65,6 @@
 .ao-ps .ao-lat{margin:2px 0 0;font-size:13px;color:var(--mut)}
 .ao-ps h4{margin:20px 0 0;font-size:13px;font-weight:600;color:var(--mut)}
 .ao-ps ul{margin:0;padding:0;list-style:none}
-.ao-ps>ul:not(.ao-when) li{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}
-.ao-ps>ul:not(.ao-when) li span{float:right;font-size:13px;color:var(--mut)}
 .ao-ps .ao-none{margin:8px 0 0;font-size:15px;color:var(--mut)}
 /* 球员弹层：球员色头（含球场线、×）、出场列表、球友圈卡、关注（v36 意见 4、5） */
 .ao-pf{display:grid;margin:-31px -22px 0;padding:0;overflow:hidden;border-radius:24px 24px 0 0;color:#fff;background:linear-gradient(165deg,var(--tone),color-mix(in srgb,var(--tone) 82%,#fff))}
@@ -101,7 +101,7 @@
 .ao-ps .ao-cta{display:block;margin-top:20px;border:0}
 .ao-ps .ao-follow.ao-cta{border:0;border-radius:24px;background:var(--g);color:#fff}
 .ao-ps .ao-follow.ao-cta[aria-pressed="true"]{background:var(--gs);color:var(--g)}
-.ao-sheet{padding:4px 2px 8px}
+.ao-sheet{--num:color-mix(in srgb,var(--red) 55%,var(--amber));padding:4px 2px 8px}
 /* 日期条 + 当天面板（§9 #8）：每格最小 44px 宽，日期 20px 粗体，选中深底上移 3px；面板 1px 线、圆角 18px */
 .ao-strip{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:6px 0}
 .ao-strip::-webkit-scrollbar{display:none}
@@ -179,11 +179,16 @@
 .ao-sdh{display:flex;width:100%;justify-content:space-between;align-items:center;padding:6px 0;background:none;color:var(--ink);font-size:17px;font-weight:700;text-align:left}
 .ao-sdh span{font-size:13px;font-weight:400;color:var(--g)}
 .ao-gd{border-bottom:1px solid var(--line)}
-.ao-gd summary{min-height:44px;display:flex;align-items:center;font-size:15px;font-weight:600;cursor:pointer}
-.ao-gd p{margin:0 0 12px;font-size:15px;line-height:1.55;color:var(--mut)}
-.ao-foot{margin-top:28px;font-size:13px;line-height:1.6;color:var(--mut)}
+.ao-gd summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:600;cursor:pointer;list-style:none}
+.ao-gd summary::-webkit-details-marker{display:none}
+.ao-gd summary i{font-style:normal;font-size:20px;font-weight:400;color:var(--mut);transition:transform .2s}
+.ao-gd[open] summary i{transform:rotate(45deg)}
+.ao-gd ul{margin:0 0 12px;padding:0;list-style:none}
+.ao-gd li{padding:5px 0;font-size:13px;line-height:1.55;color:var(--mut)}
+.ao-gd li b{margin-right:6px;color:var(--ink);font-weight:600}
+.ao-foot{margin-top:28px;font-size:13px;line-height:1.6;color:var(--mut);text-align:center}
 .ao-foot p{margin:0 0 4px}
-.ao-foot a{margin-left:6px;color:var(--g)}
+.ao-foot a{color:var(--g);text-decoration:underline}
 /* 关注、橙点、撤销条（§9 #14）：实心 = 确定出场，空心 = 可能 */
 .ao-dot{display:inline-block;width:7px;height:7px;border:2px solid var(--amber);border-radius:50%;box-sizing:border-box}
 .ao-dot.sure{background:var(--amber)}
