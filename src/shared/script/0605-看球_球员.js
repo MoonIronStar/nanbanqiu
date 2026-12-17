@@ -6,7 +6,7 @@ const AO_WK='日一二三四五六';
 const aoDayText=d=>{const x=new Date(d+'T00:00:00Z');return(x.getUTCMonth()+1)+'月'+x.getUTCDate()+'日 周'+AO_WK[x.getUTCDay()]};
 const aoPlayer=(doc,k)=>(doc.players||[]).find(p=>p.key===k);
 aoParts.push(doc=>{const ps=(doc.players||[]).filter(p=>p&&p.key);if(!ps.length)return '';
-  return `<section class="ao-sec" id="aoPlayers"><h2 class="ao-h">球员</h2><div class="ao-stars">${ps.map(p=>`<button data-ao="player" data-k="${esc(p.key)}"><i style="background:${nbqColor(p.color)}">${esc(p.short||p.name)}</i><span>${esc(p.name)}</span></button>`).join('')}</div></section>`});
+  return `<section class="ao-sec" id="aoPlayers"><h2 class="ao-h">关注球员</h2><div class="ao-stars">${ps.map(p=>`<button data-ao="player" data-k="${esc(p.key)}"><i style="--tone:${nbqColor(p.color)}">${esc(p.short||p.name)}</i><span>${esc(p.name)}</span></button>`).join('')}</div></section>`});
 function aoPlayerHTML(doc,k){const p=aoPlayer(doc,k);if(!p)return '';
   const name=x=>{const q=aoPlayer(doc,x);return q?q.name:x||'待定'};
   const days={};(doc.slots||[]).filter(s=>s.player===k).forEach(s=>(s.dates||[]).forEach(d=>{days[d]=days[d]||s.sure==='confirmed'}));

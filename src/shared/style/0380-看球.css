@@ -15,34 +15,33 @@
 .ao-fail span{flex:1;min-width:0}
 .ao-fail button{flex:none;padding:5px 12px;border:1px solid currentColor;border-radius:999px;font-size:13px;color:var(--ink);background:none}
 /* 大卡轮播：横滑、卡间距 10px；页签当前项浅绿底。圆角、字号、配色取标尺和现有色板（原型的 18px / 12.5px / 40px 不在标尺里） */
-.ao-sec{margin-top:28px}
+.ao-sec{padding-top:18px}
 .ao-hero{margin-top:12px}
 .ao-cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .ao-cards::-webkit-scrollbar{display:none}
-.ao-card{flex:0 0 100%;scroll-snap-align:start;min-width:0;box-sizing:border-box;padding:18px;border-radius:16px;color:#fff}
+.ao-card{display:flex;flex-direction:column;flex:0 0 100%;scroll-snap-align:start;min-width:0;box-sizing:border-box;padding:26px 22px 18px;border-radius:24px;color:#fff}
 .ao-card[data-tone="1"]{background:linear-gradient(150deg,#052A22,#0F7A5C)}.ao-card[data-tone="2"]{background:linear-gradient(150deg,#0A3A86,#1C82E0)}
 .ao-card[data-tone="3"]{background:linear-gradient(150deg,#8A1E0B,#E4572A)}.ao-card[data-tone="4"]{background:linear-gradient(150deg,#080B14,#1B2540)}
-.ao-eye{font-size:13px;opacity:.75}
-.ao-head{display:flex;align-items:center;gap:14px;margin:8px 0}
-.ao-big{flex:none;text-align:center;padding-right:14px;border-right:1px solid rgba(255,255,255,.35)}
-.ao-big b{display:block;font-size:28px;line-height:1.1}
-.ao-big span{font-size:12px;opacity:.75}
-.ao-head h3{margin:0;min-width:0;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.ao-eye{font-size:12px;letter-spacing:.08em;opacity:.75}
+.ao-head{display:flex;margin:8px 0 0}
+.ao-big{flex:0 0 100px;padding-right:14px;border-right:1px solid rgba(255,255,255,.35)}
+.ao-big b{display:block;margin:2px 0 4px;font:400 58px/1.05 "Iowan Old Style",Georgia,"Songti SC",serif;color:color-mix(in srgb,var(--amber) 30%,#fff);white-space:nowrap}
+.ao-big span{font-size:13px;opacity:.75;white-space:nowrap}
+.ao-head h3{flex:1;margin:0;min-width:0;padding-left:18px;font:600 21px/1.45 "Iowan Old Style",Georgia,"Songti SC",serif;overflow-wrap:anywhere}
 .ao-cbody{margin:0;font-size:13px;line-height:1.5;opacity:.9}
-.ao-cbtns{display:flex;gap:8px;margin-top:12px}
-.ao-cbtns button{min-height:36px;padding:0 14px;border:1px solid rgba(255,255,255,.6);border-radius:999px;font-size:13px;color:#fff;background:none}
-.ao-cbtns button.pri{border-color:#fff;background:#fff;color:var(--ink)}
+.ao-cbtns{display:flex;gap:6px;margin-top:auto;padding-top:20px}
+.ao-cbtns button{min-height:44px;padding:0 10px;border-radius:999px;font-size:14px;color:#fff;background:none}
+.ao-cbtns button.pri{padding:0 22px;margin-right:6px;background:#fff;color:var(--ink);font-weight:600}
 .ao-dots{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
 .ao-dots button{flex:none;max-width:9em;min-height:32px;padding:0 10px;border-radius:999px;font-size:13px;color:var(--mut);background:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ao-dots button.on{background:var(--gs);color:var(--g)}
 /* 区块标题、球员圆圈（§9 #7）：圆 56px、字 20px、每格 68px 宽、下面小字 13px */
 .ao-sec{padding-top:16px;border-top:1px solid var(--line)}
-.ao-sec.ao-hero{margin-top:12px;border-top:0;padding-top:0}
-.ao-h{margin:0 0 12px;font-size:20px;font-weight:700}
+.ao-h{margin:0 0 12px;font-size:18px;font-weight:700}
 .ao-stars{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .ao-stars::-webkit-scrollbar{display:none}
 .ao-stars button{flex:0 0 68px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;background:none;color:var(--ink);min-width:0}
-.ao-stars i{display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:999px;font-style:normal;font-size:14px;font-weight:700;color:#fff;overflow:hidden;white-space:nowrap}
+.ao-stars i{display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:999px;font-style:normal;font-size:17px;font-weight:700;color:var(--tone);background:color-mix(in srgb,var(--tone) 10%,var(--card));font-family:"Iowan Old Style",Georgia,"Songti SC",serif;overflow:hidden;white-space:nowrap}
 .ao-stars span{max-width:68px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ao-ps h3{margin:0;font-size:20px}
 .ao-ps .ao-lat{margin:2px 0 0;font-size:13px;color:var(--mut)}
@@ -57,11 +56,11 @@
 /* 日期条 + 当天面板（§9 #8）：每格最小 44px 宽，日期 20px 粗体，选中深底上移 3px；面板 1px 线、圆角 18px */
 .ao-strip{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:4px 0 6px}
 .ao-strip::-webkit-scrollbar{display:none}
-.ao-strip button{flex:0 0 auto;min-width:44px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 6px;border-radius:12px;background:none;color:var(--ink);transition:transform .15s}
-.ao-strip b{font-size:20px;font-weight:700}
+.ao-strip button{flex:0 0 auto;min-width:44px;min-height:56px;display:flex;flex-direction:column-reverse;align-items:center;justify-content:center;gap:2px;padding:0 6px;border-radius:14px;background:none;color:var(--ink);transition:transform .15s}
+.ao-strip b{font:700 20px "Iowan Old Style",Georgia,"Songti SC",serif}
 .ao-strip span{font-size:12px;color:var(--mut)}
-.ao-strip button.on{background:var(--ink);color:var(--bg);transform:translateY(-3px)}
-.ao-strip button.on span{color:inherit;opacity:.8}
+.ao-strip button.on{background:var(--gs);color:var(--g);border:1px solid var(--g)}
+.ao-strip button.on span{color:inherit}
 .ao-dayp{margin-top:8px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
 .ao-dayp h3{margin:0 0 4px;font-size:17px}
 .ao-sess{margin-top:12px;padding:2px 0}
@@ -89,7 +88,6 @@
 .ao-strip button{position:relative}
 .ao-dot{position:absolute;top:6px;right:6px;width:8px;height:8px;border:2px solid var(--amber);border-radius:50%;box-sizing:border-box}
 .ao-dot.sure{background:var(--amber)}
-.ao-strip button.on .ao-dot{border-color:var(--bg)}.ao-strip button.on .ao-dot.sure{background:var(--bg)}
 .ao-dline{margin:0 0 4px;font-size:13px;color:var(--amber)}
 .ao-follow{display:block;width:100%;min-height:44px;margin-top:16px;border:1px solid var(--g);border-radius:12px;background:none;color:var(--g);font-size:15px}
 .ao-follow[aria-pressed="true"]{background:var(--gs)}
@@ -103,7 +101,6 @@
 .ao-go[aria-pressed="true"]{background:var(--gs)}.ao-go:disabled{border-color:var(--line);color:var(--mut)}
 .ao-sh{display:block;padding:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left}
 .ao-ck{position:absolute;top:4px;left:6px;font-size:11px;font-style:normal;font-weight:700;color:var(--g)}
-.ao-strip button.on .ao-ck{color:var(--bg)}
 /* 帖子行、首页「正在约 / 大家在聊」（§9 #16，原型 v36 .y-row / .pt）：头像 36、标题 15、说明 13、标签 12 */
 .ao-list{margin:0;padding:0;list-style:none}
 .ao-list li{border-bottom:1px solid var(--line)}

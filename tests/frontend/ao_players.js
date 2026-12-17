@@ -35,8 +35,8 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     let p = await open({ hash: '' });   // 从首页点入口进来，返回键能退出看球页
     await p.evaluate(() => { if (typeof closeSheet === 'function') closeSheet() }); await p.settle(300);
     await p.click('[data-ao="open"]'); await p.settle(600);
-    const stars = await p.$$eval('#aoPlayers [data-ao="player"]', a => a.map(e => [e.querySelector('i').textContent, e.querySelector('span').textContent, getComputedStyle(e.querySelector('i')).backgroundColor, !!e.querySelector('img')]));
-    T(f + ' 圆圈：圆里简称、下面名字、底色来自数据、没有照片', stars[0].join() === '郑,郑钦文,rgb(192, 57, 43),false', stars[0]);
+    const stars = await p.$$eval('#aoPlayers [data-ao="player"]', a => a.map(e => [e.querySelector('i').textContent, e.querySelector('span').textContent, getComputedStyle(e.querySelector('i')).color, !!e.querySelector('img')]));
+    T(f + ' 圆圈：浅底彩字（原型 v36）：圆里简称、下面名字、颜色来自数据、没有照片', stars[0].join() === '郑,郑钦文,rgb(192, 57, 43),false', stars[0]);
     T(f + ' 名字转义；颜色不是 #hex 就用默认色', stars[1][1] === '辛纳<b>x</b>' && !/url|255, 0, 0/.test(stars[1][2]), stars[1]);
     await p.click('#aoPlayers [data-k="zhe"]'); await p.settle(400);
     const tx = await p.innerText(SH);
