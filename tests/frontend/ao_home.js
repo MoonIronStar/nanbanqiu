@@ -40,7 +40,9 @@ const CARDS = [
     const cards = await p.$$eval('#aoCards .ao-card', a => a.map(e => e.innerText));
     T(f + ' 有：只画该出现的卡（过期的不画，人数卡读不到人数时照画但没有数字）', cards.length === 3 && !cards.some(t => /已经过期/.test(t)), cards);
     T(f + ' 倒计时按墨尔本日期', /6\s*天后/.test(cards[0]), cards[0]);
-    T(f + ' 人数卡没有数字', /几人要去/.test(cards[2]) && !/\d/.test(cards[2]), cards[2]);
+    T(f + ' 人数卡没有数字', /几人要去/.test(cards[2]) && !(await p.$('#aoCards .ao-card:nth-child(3) .ao-big')), cards[2]);
+    T(f + ' 左右分栏：说明在标题右栏里', !!(await p.$('#aoCards .ao-card:first-child .ao-br .ao-cbody')));
+    T(f + ' 卡底：开赛前是资格赛入口，帖子读回来是空的就写没人', /资格赛 11 日起/.test(cards[0]) && /还没人报名/.test(cards[0]), cards[0]);
     T(f + ' 投票卡不画投票（第二批）', !/○/.test(cards[1]) && /35°/.test(cards[1]), cards[1]);
     T(f + ' 标题转义，不执行', /<img/.test(cards[0]) && !(await p.evaluate(() => window.__x)), cards[0]);
     const btns = await p.$$eval('#aoCards .ao-card:first-child [data-ao="go"]', a => a.map(e => e.textContent));
