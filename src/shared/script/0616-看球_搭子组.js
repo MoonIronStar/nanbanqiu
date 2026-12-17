@@ -1,6 +1,6 @@
-/* ===== 一月看球：打招呼加入、搭子组页、我的搭子组（#1006 §9 #27，原型 v36 joinSheet / buddyPage / infoSheet / myGroups）=====
+/* ===== 一月看球：打招呼加入、搭子组页、我的搭子组（#1006 §9 #27）=====
  * 约看详情底部「加入」→ 打招呼弹层 → POST /api/watch/posts/:id/join {hello?}；在组里（含发起人）看到的详情就是搭子组页。
- * 退出 leave；发起人「取消约看 / 移出」是原型没画、方案要求的（放在「详情」弹层）。「我到了」按方案 D6 不做；组聊天在 0617。 */
+ * 退出 leave；发起人「取消约看 / 移出」在「详情」弹层；组聊天在 0617。 */
 const AO_HELLO=['大家好，第一次现场看','我会准时到','我晚一点到，进场后找你们'];
 const AO_SAFE='<p class="ao-safe">约在人多的入口碰头，不要私下转账买票</p>';
 const AO_J={post:null,hello:'',busy:false,fresh:null,mine:[]};

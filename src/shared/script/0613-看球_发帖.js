@@ -1,6 +1,6 @@
-/* ===== 一月看球：发帖弹层（#1006 §9 #18，原型 v36 composeSheet）=====
+/* ===== 一月看球：发帖弹层（#1006 §9 #18）=====
  * 场次页（我要去之后）和球员圈底部「发帖 / 约一起看」→ 底部弹层：一句话（≤60 字）→ POST /api/watch/posts {text, session?, player?}（幂等）。
- * 失败：提示、弹层和字都留着。场次页里「N 位球友要去」点开可以「不去了」（原型 groupSheet）。约一起看（#26）同一个弹层多选场次（球员圈）、时间、地点、人数，发成功直接进详情。 */
+ * 失败：提示、弹层和字都留着。场次页里「N 位球友要去」点开可以「不去了」。约一起看（#26）同一个弹层多选场次（球员圈）、时间、地点、人数，发成功直接进详情。 */
 let AO_NF=null;   // 正在写的帖子 {session?, player?, text, sending, meet?:{at,place,max}, days?}
 const aoComposeDock=w=>{const a=w.session?` data-s="${esc(w.session)}"`:` data-p="${esc(w.player)}"`;
   return `<div class="ao-dock ao-acts"><button class="ao-cta ao-line" data-ao="compose"${a}>发帖</button><button class="ao-cta" data-ao="yue"${a}>约一起看</button></div>`};

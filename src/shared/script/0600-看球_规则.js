@@ -1,6 +1,6 @@
-/* ===== 一月看球：规则（纯函数，不碰页面；tests/unit/ao_rules.mjs 在空沙盒里测）=====
+/* ===== 一月看球：规则（纯函数；测试 tests/unit/ao_rules.mjs）=====
  * ADR 0028：内容是一份配置（形状见 server/watch/content.mjs）。赛事时间一律按墨尔本算，不读手机时区：
- *   日期是 'YYYY-MM-DD' 字符串，时刻是 'YYYY-MM-DDTHH:MM'（和后台大卡的开始 / 结束同一种写法），直接比大小。 */
+ *   日期是 'YYYY-MM-DD' 字符串，时刻是 'YYYY-MM-DDTHH:MM'，直接比大小。 */
 const AO_CITY=CITIES[0],AO_EVE_FROM='18:00',AO_FEW=3;   // 赛事固定在 CITIES 第一个城市，和用户打开哪个城市无关
 function aoClock(now){const p=new Intl.DateTimeFormat('en-US',{timeZone:AO_CITY.tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})
   .formatToParts(new Date(now)).reduce((o,x)=>(o[x.type]=x.value,o),{});const day=p.year+'-'+p.month+'-'+p.day,hm=p.hour+':'+p.minute;return{day,hm,at:day+'T'+hm}}

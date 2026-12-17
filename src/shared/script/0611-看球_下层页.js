@@ -1,4 +1,4 @@
-/* ===== 一月看球：场次页、球员圈（#1006 §9 #16，原型 v36 room / circle）=====
+/* ===== 一月看球：场次页、球员圈（#1006 §9 #16）=====
  * 整页下层：#/ao/s/<场次键>、#/ao/c/<球员键>（压一层历史，返回键 / 左上角退回）。画在 #aoView 里，打开时把首页内容藏起来，关上回到原来的滚动位置。
  * 底部「发帖」在 0613，「约一起看」在 #26。要去 / 关注人数读 GET /api/watch/summary（不用登录）。 */
 const AOV={key:null,state:'loading',posts:[],going:{},fans:{},y:0,depth:0,seq:0,post:null,to:null,draft:'',sending:false};

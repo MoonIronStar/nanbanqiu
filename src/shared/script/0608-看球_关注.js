@@ -1,6 +1,6 @@
 /* ===== 一月看球：关注球员 + 日历橙点（#1006 §9 #14）=====
  * 我的关注 / 我要去来自 GET /api/watch/summary 的 me.follows / me.attends；写 PUT /api/watch/follow {player,on}（写目标状态，重试安全，方案 §4.1）。
- * 假接口：后端 #12 还没合时真接口回 404 → aoApi 改用本机假仓库 nbq_ao_fake（按账号分开）；#12 合并后 404 不再出现，自动走真的，到时删掉 aoFake。
+ * 假接口：真接口回 404 时用本机 nbq_ao_fake（按账号分开）；后端 #12 已合，可删。
  * 关注是乐观更新：先改画面、失败回滚并提示；取消关注给 5 秒「撤销」条。橙点只在关注的球员那天有：实心 = 确定，空心 = 可能（规则 aoDots）。 */
 const AO_FK='nbq_ao_fake',AOM={uid:null,follows:[],attend:[],votes:{},tally:{},busy:new Set()},AO_PUT={follow:['follows','player'],attend:['attend','session']};   // 写接口 → [我的列表, 请求里的键名]
 const aoUid=()=>typeof ME!=='undefined'&&ME&&ME.id||null;
