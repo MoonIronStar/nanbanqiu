@@ -42,11 +42,11 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await p.reload(); await p.settle(900); await p.evaluate(() => { ME = { id: 'u1' }; AOM.uid = null; return aoMine() }); await p.settle(400);
     T(f + ' 刷新重读后还在：绿勾 + 票根卡', !!(await p.$('#aoDay [data-d="2027-01-18"] .ao-ck')) && /我的票根/.test((await shown(p))[0] || ''));
     await p.click('#aoDay [data-d="2027-01-18"]'); await p.click('#aoDayP [data-s="2027-01-18:d"] .ao-sh'); await p.settle(400);
-    T(f + ' 点场次标题：开场次页，地址 #/ao/s/…，写日场和对阵区', (await p.url()).endsWith('#/ao/s/2027-01-18:d') && /1月18日 周一 日场|1月18日 周\S 日场/.test(await p.innerText(SH)) && /对阵还没公布/.test(await p.innerText(SH)), await p.innerText(SH));
-    await p.click(SH + ' .ao-go'); await p.settle(300);
-    T(f + ' 场次页里点「我要去」：页面上同一场按钮同步', (await p.$eval(SH + ' .ao-go', e => e.textContent)) === '已去 ✓' && (await pill(p, '2027-01-18:d')) === '已去 ✓truefalse');
+    T(f + ' 点场次标题：进场次页，地址 #/ao/s/…，顶栏写日场和日期', p.url().endsWith('#/ao/s/2027-01-18:d') && /18 日日场/.test(await p.innerText('#aoView')) && /1 月 18 日 周一/.test(await p.innerText('#aoView')), await p.innerText('#aoView'));
+    await p.click('#aoView .ao-cta'); await p.settle(300);
+    T(f + ' 场次页里点「我要去」：首页同一场按钮同步，底部换成「发帖」', (await p.$eval('#aoView .ao-cta', e => e.textContent)) === '发帖' && (await pill(p, '2027-01-18:d')) === '已去 ✓truefalse');
     await p.goBack(); await p.settle(400);
-    T(f + ' 返回键：关场次页、留在看球页', !(await p.evaluate(W => { const e = document.getElementById(W ? 'mbg' : 'sheet'); return !!(e && e.classList.contains('show')) }, W)) && /#\/ao$/.test(p.url()), p.url());
+    T(f + ' 返回键：回到看球首页', !(await p.isVisible('#aoView')) && /#\/ao$/.test(p.url()) && await p.isVisible('#aoDay'), p.url());
     await p.click('#aoDayP [data-s="2027-01-18:n"] .ao-go'); await p.settle(300);
     T(f + ' 取消「我要去」：出撤销条', /已取消「我要去」/.test(await p.innerText('#aoUndo')));
     await p.click('#aoUndo [data-ao="unundo"]'); await p.settle(300);

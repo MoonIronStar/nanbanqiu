@@ -10425,6 +10425,66 @@ insert into schema_migrations(version) values ('20261218_watch_privacy') on conf
 -- 提示协调器统一埋点（T8 #1432）：两个事件名已写在上面 event_definitions 段和白名单里
 insert into schema_migrations(version) values ('20261216_prompt_events') on conflict do nothing;
 
+-- 一月看球 #13b（#1006，ADR 0028）：场边后台统计不把看球帖算进去（场边读取 scene is null 过滤的最后一块）。可重复运行，只重定义 6 个统计函数
+--   （内容 = 上一版 + 只数 scene is null 的帖子；sb_stat_topics 不用改：看球帖没有话题，本来就不进 topic_id is not null 的统计）。
+-- 回退：把这 6 个函数换回上一版（20261208_sb_forever 及更早迁移里的定义）；数据不用动。
+create or replace function sb_stat_kpis(p_city text, p_from timestamptz, p_to timestamptz)
+returns table(posts bigint, posters bigint, balls bigint, replies bigint, with_photo numeric, views bigint) language sql stable security definer set search_path = public as $$
+  with p as (select * from sb_posts where scene is null and (p_city is null or city = p_city) and publish_at >= p_from and publish_at < p_to and deleted_at is null)
+  select count(*), count(distinct user_id),
+         (select count(*) from sb_balls b join p on p.id = b.post_id),
+         (select count(*) from sb_replies r join p on p.id = r.post_id where r.deleted_at is null),
+         round(avg((photo_count > 0)::int), 4), coalesce(sum(views), 0)
+  from p
+$$;
+
+create or replace function sb_stat_courts(p_city text, p_from timestamptz, p_to timestamptz)
+returns table(venue_id uuid, name text, posts bigint, views bigint, interactions bigint) language sql stable security definer set search_path = public as $$
+  select v.id, v.name, count(*), sum(p.views), sum(p.balls + p.replies)
+    from sb_posts p join venues v on v.id = p.venue_id
+   where p.scene is null and (p_city is null or p.city = p_city) and p.publish_at >= p_from and p.publish_at < p_to and p.deleted_at is null
+   group by v.id, v.name order by 3 desc
+$$;
+
+create or replace function sb_stat_top_posts(p_city text, p_from timestamptz, p_to timestamptz, p_limit int default 20)
+returns table(post_id uuid, body text, topic_id text, venue text, author text, has_photo boolean, views int, balls int, replies int, shares int, still_public boolean, status text)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.body, p.topic_id, v.short_name, u.nickname, p.photo_count > 0, p.views, p.balls, p.replies, p.shares,
+         p.forever or now() < p.publish_at + interval '24 hours', p.status
+    from sb_posts p join users u on u.id = p.user_id left join venues v on v.id = p.venue_id
+   where p.scene is null and (p_city is null or p.city = p_city) and p.publish_at >= p_from and p.publish_at < p_to and p.deleted_at is null
+   order by p.views desc, p.balls desc limit greatest(1, least(p_limit, 100))
+$$;
+
+create or replace function sb_stat_heat(p_city text, p_from timestamptz, p_to timestamptz)
+returns table(dow int, hour int, posts bigint) language sql stable security definer set search_path = public as $$
+  select extract(isodow from p.publish_at at time zone c.tz)::int, extract(hour from p.publish_at at time zone c.tz)::int, count(*)
+    from sb_posts p join cities c on c.key = p.city
+   where p.scene is null and (p_city is null or p.city = p_city) and p.publish_at >= p_from and p.publish_at < p_to and p.deleted_at is null
+   group by 1, 2 order by 1, 2
+$$;
+
+create or replace function sb_stat_choices(p_city text, p_from timestamptz, p_to timestamptz)
+returns table(posts bigint, with_topic numeric, with_venue numeric, with_photo numeric, later numeric, replies_closed numeric) language sql stable security definer set search_path = public as $$
+  select count(*), round(avg((topic_id is not null)::int), 4), round(avg((venue_id is not null)::int), 4), round(avg((photo_count > 0)::int), 4),
+         round(avg((publish_at > created_at + interval '30 minutes')::int), 4), round(avg((not replies_open)::int), 4)
+    from sb_posts where scene is null and (p_city is null or city = p_city) and created_at >= p_from and created_at < p_to
+$$;
+
+create or replace function sb_stat_negative(p_city text, p_from timestamptz, p_to timestamptz)
+returns table(hides bigint, hide_topic bigint, hide_user bigint, hide_far bigint, reports bigint, deleted bigint, photos_blurred bigint) language sql stable security definer set search_path = public as $$
+  select (select count(*) from sb_hides h join sb_posts p on p.id = h.post_id where p.scene is null and (p_city is null or p.city = p_city) and h.created_at >= p_from and h.created_at < p_to),
+         (select count(*) from sb_hides h join sb_posts p on p.id = h.post_id where p.scene is null and (p_city is null or p.city = p_city) and h.reason = 'topic' and h.created_at >= p_from and h.created_at < p_to),
+         (select count(*) from sb_hides h join sb_posts p on p.id = h.post_id where p.scene is null and (p_city is null or p.city = p_city) and h.reason = 'user' and h.created_at >= p_from and h.created_at < p_to),
+         (select count(*) from sb_hides h join sb_posts p on p.id = h.post_id where p.scene is null and (p_city is null or p.city = p_city) and h.reason = 'far' and h.created_at >= p_from and h.created_at < p_to),
+         (select count(*) from reports r where r.target_type in ('sb_post','sb_reply') and r.created_at >= p_from and r.created_at < p_to
+             and exists (select 1 from sb_posts p where p.scene is null and (p_city is null or p.city = p_city) and (p.id::text = r.target_id or exists (select 1 from sb_replies x where x.id::text = r.target_id and x.post_id = p.id)))),
+         (select count(*) from sb_posts p where p.scene is null and (p_city is null or p.city = p_city) and p.deleted_at >= p_from and p.deleted_at < p_to),
+         (select count(*) from sb_photos f join sb_posts p on p.id = f.post_id where p.scene is null and (p_city is null or p.city = p_city) and f.review = 'blurred')
+$$;
+
+insert into schema_migrations(version) values ('20261219_watch_stats_filter') on conflict do nothing;
+
 -- 一月看球 #25（#1006，ADR 0028，第三批）：搭子组聊天 + 通知。可重复运行；旧的 dm / game 行为不变（函数整段重写只为加 watch 分支）。
 --   · 读：watch 线程 = 在组成员（left_at 空、没被移出）且 off_ao / off_ao_meet 没开。帖子被删 / 隐藏、约看取消后历史仍可读（只读）
 --   · 发：另要求帖子可见、没取消、场次结束不超过 48 小时，否则 chat_closed
@@ -10554,6 +10614,28 @@ begin
   return jsonb_build_object('post', p_post, 'cancelled', true);
 end $$;
 insert into schema_migrations(version) values ('20261219_watch_chat') on conflict do nothing;
+
+-- 一月看球 #1006（方案 §4.5，ADR 0028）：投票清理任务。到 2027-03-31（墨尔本）之后删澳网 2027 的投票（watch_vote），关注 / 我要去保留。
+--   job_watch_cleanup(p_now)：可重复执行；只删 event_id='ao27' 且 p_now 已过 2027-03-31 墨尔本当天结束（= 2027-04-01 00:00 墨尔本）的投票；返回删除行数并记 job_runs 'watch_cleanup'。
+--   定时登记（pg_cron，每天 16:25 UTC = 墨尔本凌晨）：迁移里不能写动态 SQL，所以 schema.sql 里登记（新库自动有）；正式库在 Supabase 里补一次 select cron.schedule('nbq_watch_cleanup','25 16 * * *','select job_watch_cleanup()')，见 owner_todos watch-api-migrations。
+-- 回退：select cron.unschedule('nbq_watch_cleanup')；drop function job_watch_cleanup(timestamptz)。已删的投票不可恢复（按设计承诺本来就要删）。
+create or replace function job_watch_cleanup(p_now timestamptz default now()) returns int language plpgsql security definer set search_path = public as $$
+declare t0 timestamptz := clock_timestamp(); n int := 0;
+begin
+  if p_now >= timestamp '2027-04-01 00:00' at time zone 'Australia/Melbourne' then
+    delete from watch_vote where event_id = 'ao27';
+    get diagnostics n = row_count;
+  end if;
+  return nbq_job_log('watch_cleanup', n, t0);
+end $$;
+revoke execute on function job_watch_cleanup(timestamptz) from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant execute on function job_watch_cleanup(timestamptz) to nbq_service;
+
+insert into schema_migrations(version) values ('20261220_watch_cleanup') on conflict do nothing;
+
+do $$ begin if exists (select 1 from pg_extension where extname = 'pg_cron') then
+  execute $c$select cron.schedule('nbq_watch_cleanup', '25 16 * * *', 'select job_watch_cleanup()')$c$;
+end if; end $$;
 
 -- 一月看球（#1006，ADR 0028，第三批）：发起约看。可重复运行；不带 meet 的发帖行为不变。
 --   · meet = {at:'HH:MM', place:固定碰头点名称, capacity:2|4|6|null}；必须带场次且场次没结束
