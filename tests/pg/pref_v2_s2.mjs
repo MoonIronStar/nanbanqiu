@@ -35,9 +35,12 @@ try {
   await q(`insert into player_prefs(user_id,target_id,pref) values ($1,$2,'less')`, [U.K, U.F]);          // 迁移之后新增的少遇到：默认不静音
   r = await q(MIG).then(() => ({ ok: true }), e => ({ ok: false, err: e.message })); T('迁移再跑一次无错误', r.ok, r);
   T('再跑不会把新的少遇到也回填成静音', (await pref(U.K, U.F)).mute_dm === false, await pref(U.K, U.F));
-  await q(`delete from schema_migrations where version='20261226_pref_v2'`);                                  // 模拟正式库第一次跑：已有的少遇到回填成静音（原来的效果不变）
-  r = await q(MIG).then(() => ({ ok: true }), e => ({ ok: false, err: e.message })); T('首次执行（有旧数据）无错误', r.ok, r);
+  // 模拟正式库第一次跑：退回旧结构（没有新列、没有服务端事件表、没登记版本），带一行旧的少遇到，再跑本迁移
+  await q(`alter table player_prefs drop column reason, drop column mute_dm; drop table server_events cascade; delete from schema_migrations where version='20261226_pref_v2'`);
+  T('退回旧结构：没有新列', !(await one(`select 1 x from information_schema.columns where table_name='player_prefs' and column_name in ('reason','mute_dm')`)));
+  r = await q(MIG).then(() => ({ ok: true }), e => ({ ok: false, err: e.message })); T('旧结构 + 本迁移：执行无错误', r.ok, r);
   T('首次执行：旧的少遇到回填成静音私信', (await pref(U.K, U.F)).mute_dm === true);
+  T('首次执行：约束和服务端事件表都建好', !!(await one(`select 1 x from pg_constraint where conname='player_prefs_reason_check'`)) && !!(await one(`select to_regclass('server_events') x`)).x);
   T('首次执行后版本已登记', !!(await one(`select 1 x from schema_migrations where version='20261226_pref_v2'`)));
   await q(`delete from player_prefs where user_id=$1`, [U.K]);
   r = await q(`insert into player_prefs(user_id,target_id,pref,reason) values ($1,$2,'more','level')`, [U.K, U.F]).then(() => ({ ok: true }), e => ({ ok: false, err: e.message }));
@@ -117,6 +120,23 @@ try {
   await q(`update follow_notices set last_at = now() - interval '8 days' where user_id=$1 and target_id in ($2,$3)`, [U.K, U.D, U.E]);
   r = await call(U.B, `select api_game_create($1)`, [await G(4)]); T('一天以后、7 天里只剩 1 条 → B 再发局照常提醒', r.ok && await nf(U.K) === 2 && (await sev('follow_notify', U.K)).at(-1).suppressed === false, await sev('follow_notify', U.K));
   T('follow_notify 不出现在发起人名下', (await sev('follow_notify', U.B)).length === 0);
+
+  // ---------- ⑦ 隐私：后台看不到原因、读不到服务端事件明细；导出带原因；注销清理 ----------
+  r = await call(null, `select pref, mute_dm from player_prefs where user_id=$1`, [U.C], 'nbq_admin'); T('后台能看偏好本身', r.ok && r.rows.length >= 1, r);
+  r = await call(null, `select reason from player_prefs limit 1`, [], 'nbq_admin'); T('后台读不到少遇到原因', !r.ok && /permission denied/.test(r.err), r);
+  r = await call(null, `select count(*) from server_events`, [], 'nbq_admin'); T('后台读不到服务端事件明细', !r.ok && /permission denied/.test(r.err), r);
+  r = await call(null, `select count(*) from less_effect_counts(now()-interval '1 day', now()+interval '1 minute')`, [], 'nbq_admin'); T('后台能看少遇到效果汇总', r.ok, r);
+  r = await call(null, `select count(*) from server_events`, [], 'nbq_viewer'); T('只读角色读不到服务端事件', !r.ok, r);
+  await q(`update player_prefs set reason='reliability' where user_id=$1 and target_id=$2`, [U.C, U.F]);
+  r = await call(U.C, `select api_export_me()`); const mp = r.ok && r.v.my_preferences.find(x => x.player === 'F');
+  T('导出：我设的偏好带原因和是否静音', !!mp && mp.reason === 'reliability' && mp.mute_dm === false, r.ok ? r.v.my_preferences : r);
+  r = await call(U.K, `select api_export_me()`); const ke = r.ok ? r.v.server_events : null;
+  T('导出：带记在我名下的服务端事件，不带别人的 id', Array.isArray(ke) && ke.length === 4 && ke.every(x => x.event === 'follow_notify' && !('host_id' in x.props) && 'suppressed' in x.props), ke);
+  await q(`update users set status='deleted', status_since=now()-interval '31 days' where id in ($1,$2)`, [U.E, U.B]);
+  await q(`select job_anonymize_deleted()`);
+  T('注销：本人名下的服务端事件删掉', (await sev('less_effect', U.E)).length === 0);
+  fe = await sev('follow_notify', U.K);
+  T('注销：别人事件里指向本人的 host_id 清掉，其他人的保留', fe.length === 4 && fe.filter(p => p.host_id === U.B).length === 0 && fe.filter(p => !('host_id' in p)).length === 2 && fe.filter(p => p.host_id === U.A).length === 1, fe);
 } catch (e) { fail++; console.log('FAIL 异常', e.stack || e.message) }
 finally { try { await pool?.end() } catch (_) { } c.stop() }
 console.log(`pref_v2_s2: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
