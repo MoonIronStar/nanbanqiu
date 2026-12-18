@@ -104,7 +104,8 @@ Module._load = function (request, parent, isMain) {
     // 10. 键盘两臂（ADR 0030 决定 4）：NBQ_KBARM=aria → 页面当成 iOS WebKit（CSS 认 -webkit-touch-callout）、开关 nbq_ff_kbaria 没设过就设 1 → 默认 aria4。测试自己写的 nbq_ff_kbaria / ?kbmode= 仍优先。
     if (process.env.NBQ_KBARM === 'aria') ctx.addInitScript(() => { try { if (localStorage.getItem('nbq_ff_kbaria') === null) localStorage.setItem('nbq_ff_kbaria', '1') } catch (_) {}
       try { const o = CSS.supports.bind(CSS); CSS.supports = (p, v) => p === '-webkit-touch-callout' || o(p, v) } catch (_) {} });
-    ctx.route(/^https?:\/\//, r => r.abort()).catch(() => {});
+    // 12-18（#1572 E）：NBQ_NET_TRACE=<文件> → 记下落到这条兜底（没被任何测试路由接走）、被直接拦掉的外网请求：脚本 \t 方法 \t 主机 \t 路径。只记录，不改行为；用来先量清单再决定桩 / 跳过
+    ctx.route(/^https?:\/\//, r => { if (process.env.NBQ_NET_TRACE) { try { const q = r.request(), u = new URL(q.url()); fs.appendFileSync(process.env.NBQ_NET_TRACE, [path.relative(NBQ_DIR, process.argv[1] || ''), q.method(), u.host, u.pathname].join('\t') + '\n') } catch (_) {} } r.abort() }).catch(() => {});
     noVendor(ctx);
     const np = ctx.newPage.bind(ctx);
     ctx.newPage = async (...a) => { const p = wrapPage(await np(...a)); if (process.env.NBQ_KBARM === 'aria') kbArmCheck(p); return p };

@@ -193,6 +193,9 @@ T('手动只读核对（target=check）：不跑测试库作业、不进要审�
 T('auto-prod 执行每个文件前要求测试库已记录', /grep -qxF "\$\{f%\.sql\}" \/tmp\/stg\.txt \|\| \{[^}]*exit 1/.test(auto2));
 T('测试库迁移失败时 prod-check 仍要跑（好 @ 人）', /if: \$\{\{ !cancelled\(\) && /.test(chk));
 T('工作流里迁移文件名不写死年份', !/2026\[0-9\]|2026\*/.test(YML));
+// 12-18（ADR 0012 补充 10）：正式库手动运行同一次先跑本分支的测试库迁移，apply 等它绿（上周 4 次正式库失败是没先跑测试库）
+T('target=production 时 migrate（测试库）也跑', /inputs\.target == 'production'/.test(job('migrate').split('\n').find(l => /^    if:/.test(l)) || ''));
+T('apply 依赖 migrate：测试库红了正式库不执行', /^    needs: \[plan, migrate\]/m.test(job('apply')));
 
 // —— 仓库里的真实迁移：被拦的只能是「角色 / 切换身份 / 权限」类（本来就该所有者手动执行）；断言规则，不写死文件名（#95 复核第 6 条）
 const MIG = path.join(DIR, 'server/migrations'), files = fs.readdirSync(MIG).filter(f => MIG_NAME.test(f));
