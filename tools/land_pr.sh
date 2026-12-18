@@ -19,8 +19,18 @@ cloud() {   # 12-12：本机起不了浏览器（云会话）→ 在 GitHub 上�
   local i=0 crc=3; while [ "$crc" = 3 ] && [ "$i" -lt 12 ]; do bash tools/ci_wait.sh --local "$N" | tail -8; crc=${PIPESTATUS[0]}; i=$((i + 1)); done
   [ "$crc" = 0 ] || { echo "❌ 云端代跑没过（ci_wait 退出 ${crc}），不转 Ready"; exit 1; }
 }
+# 12-18（#1572 B）：开跑前预告「选了几项、本机串行大约多久」——别跑了 2 小时才知道（#1559：约 320 项 ≈ 7960 秒）。只列不跑（run_all --list）；NBQ_EST_SEC = 每项经验秒数（默认 25）
+preview() {
+  [ "$(git rev-parse HEAD 2>/dev/null)" = "$SHA" ] || { echo "ℹ️ 预告：本地不在 PR 头，数不了项数"; return 0; }
+  git fetch -q origin main 2>/dev/null || true
+  local n j=${NBQ_LAND_JOBS:-2}; [ -z "${CLAUDE_CODE_REMOTE:-}" ] || j=1   # 云沙箱串行
+  n=$(node tests/run_all.mjs --changed=origin/main --list 2>/dev/null | grep -v '^-' | grep -c . || true)
+  echo "ℹ️ 预告：补跑选了 ${n:-0} 项，本机约 $(( ${n:-0} * ${NBQ_EST_SEC:-25} / j / 60 )) 分钟；云端代跑（4 机并行）约 20 分钟"
+}
 supplement() {   # 只在「本地 = PR 头」时补跑（工作区干净前面已查）；任何一步不成立都停，PR 留在草稿。NBQ_LOCAL_VIA_CI=1 = 直接云端代跑
-  [ "${NBQ_LOCAL_VIA_CI:-}" != 1 ] || { cloud; return 0; }
+  preview
+  # 12-18（#1572 A）：云会话（CLAUDE_CODE_REMOTE）默认直接云端代跑，不在沙箱串行补跑；NBQ_LOCAL_VIA_CI=0 回退本地补跑
+  if [ "${NBQ_LOCAL_VIA_CI:-}" = 1 ] || { [ -n "${CLAUDE_CODE_REMOTE:-}" ] && [ "${NBQ_LOCAL_VIA_CI:-}" != 0 ]; }; then cloud; return 0; fi
   [ "$START" = "$REF" ] || { echo "❌ 不能自动补测：当前分支 ${START} 不是 PR 分支 ${REF}"; exit 1; }
   [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "❌ 不能自动补测：本地 HEAD $(git rev-parse --short HEAD) 不是 PR 头 ${SHA:0:7}（先推送或拉取）"; exit 1; }
   git fetch -q origin main || { echo "❌ 不能自动补测：拉不到 origin/main"; exit 1; }

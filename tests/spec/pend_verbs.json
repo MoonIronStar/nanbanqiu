@@ -546,7 +546,7 @@
   },
   {
    "file": "src/shared/script/0608-看球_关注.js",
-   "ctx": "='function'&&nbqOn()){const r=await NBQ_NET.call(",
+   "ctx": "typeof nbqOn==='function'&&nbqOn()?NBQ_NET.call(",
    "kind": "own-state",
    "why": "看球关注：按钮立刻翻转（乐观更新），失败回滚并提示、取消关注带撤销条；不能走会整页重读的 nbqWrite（方案 §5.2）"
   }
