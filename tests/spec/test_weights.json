@@ -36,6 +36,7 @@
     "frontend/side": 30,
     "frontend/np_profile_web": 45,
     "frontend/geo_fix": 33,
+    "frontend/loc_fresh": 40,
     "frontend/venue_pick": 33,
     "frontend/upgrade_chain": 63,
     "frontend/real_chat": 58,
