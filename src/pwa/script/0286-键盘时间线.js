@@ -1,7 +1,7 @@
 /* ===== 键盘逐帧时间线（Issue #951 P0：只测量，不改任何行为）=====
    为什么：抖动是「过程」，截图只是一个瞬间；PR #940 五轮都在修瞬间。这里每次聚焦 / 失焦后用 rAF 录 2 秒：
    vv 高度 / 偏移、innerHeight、外壳与弹层的上下沿、活动元素，并算出摘要（最大单帧位移、折返次数、灰底帧、稳定用时）。
-   触发：网址加 ?dbg，或预览站（NBQ_ENV==='staging'）。只读 DOM，不写样式、不加定时补丁。
+   触发：网址加 ?dbg（预览站不再自动出）。只读 DOM，不写样式、不加定时补丁。
    用法：真机操作一遍后点左上浮层的「复制」，把 JSON 贴回 Issue #951；控制台 NBQ_KBTL.log 是全部记录。
    摘要口径：maxStep = 外壳 / 弹层上下沿相邻帧最大位移；reversals = 上下沿运动方向折返次数（≥2px 的移动才算）；
    grayVV = 外壳没盖住 vv 可视区的帧；grayIdle = 没有输入框聚焦、外壳却不是整屏的帧（vv 晚到时 grayVV 看不见，靠它）；
@@ -43,7 +43,7 @@ function nbqKbAnalyze(F){
   if((window.NBQ_KBMODE||'js')!==(window.NBQ_KBDEF||'js')){const x=document.createElement('button');x.id='nbqKbExit';x.textContent='实验模式中 · 换回';
     x.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 6px);z-index:99999;padding:6px 12px;border:0;border-radius:999px;background:rgba(0,0,0,.72);color:#ff9;font:12px/1.2 ui-monospace,monospace';
     x.addEventListener('click',()=>{const u=new URL(location.href);u.searchParams.set('kbmode','default');location.replace(u.href)});document.body.appendChild(x)}
-  if(!(/[?&]dbg\b/.test(location.search)||typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'))return;
+  if(!/[?&]dbg\b/.test(location.search))return;   // 预览站不再自动显示浮层（所有者 12-18 要求）；要看就加 ?dbg
   const env=/MicroMessenger/i.test(navigator.userAgent)?'wechat':(navigator.standalone||matchMedia('(display-mode:standalone)').matches)?'standalone':'safari-tab';
   const mode=window.NBQ_KBMODE||'js',T0=performance.now(),log=[];
   const def=window.NBQ_KBDEF||'js',req=(()=>{try{const q=location.search.match(/[?&]kbmode=(\w+)/);return q?q[1]:localStorage.getItem('nbq_kbmode')||'default'}catch(_){return 'default'}})();   // 与 0285 同口径只读解析：「请求」= 网址或存储里要的，都没有 = 开关给的默认；不写任何东西
