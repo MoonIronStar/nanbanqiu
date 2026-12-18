@@ -15,6 +15,10 @@ const GAME_COLS = 'g.id, g.share_code, g.host_id, g.host_nickname, g.host_utr, g
   + 'gg.join_mode, gg.city, gg.postponed_at, gg.original_start, gg.time_set_at, g.approved_count::int as approved_count, g.pending_count::int as pending_count, g.spots_left::int as spots_left';
 // api_game_cards 是早期建的视图，后来加的列（加入方式、城市、顺延时间…）不在里面，所以再关联 games 取（games 的行级权限同样生效）
 const GAME_FROM = 'api_game_cards g join games gg on gg.id = g.id';
+// 球友偏好 S1（ADR 0031 决定 2）：发起人对「我」设了少遇到时，他的直接加入局在我这里显示成「需要确认」——和普通的需要确认局一样，看不出被标。
+//   加入的拦截仍在数据库 api_join；这里只让前台不再出现「点了直接加入却被拒」。player_prefs 只有本人可读，所以用服务身份查「谁对我设了 less」，只取发起人 id
+const lessHostsOf = async (d, uid) => new Set((await d.db.asService(async q => (await q(`select user_id from player_prefs where target_id = $1 and pref = 'less'`, [uid])).rows)).map(r => r.user_id));
+const asViewer = (rows, hosts) => { if (hosts.size) for (const g of rows) if (g && g.join_mode === 'instant' && hosts.has(g.host_id)) g.join_mode = 'approve'; return rows };
 const ME_COLS = 'id, nickname, last_initial, member_no, utr, utr_estimated, avatar_kind, avatar_animal, avatar_color, card_theme, created_at';
 // 「我」的完整资料：基本列 + 性别 + 常去球场（user_clubs）。注册返回、GET /api/me 都用这个
 const ME_SEL = `${ME_COLS}, seal_roll, wechat_id, invite_from, (email is not null) as mail_set, email_prefs as mail_prefs, gender, pact_accepted_at, api_me_installed() as installed, api_me_a2hs() as a2hs, coalesce((select array_agg(uc.venue_id order by uc.created_at) from user_clubs uc where uc.user_id = users.id), '{}') as club_ids`;
@@ -51,7 +55,7 @@ export const statusOf = code => code === 'login_required' ? 401 : code === 'not_
 function dbError(e) {
   if (!e) return null;
   if (e.code === 'P0001' && /^[a-z][a-z_]{1,40}$/.test(e.message || '')) {
-    const st = statusOf(e.message), body = { error: e.message }, extra = {}, det = String(e.detail || '');
+    const st = statusOf(e.message), body = { error: e.message }, extra = {}, det = e.detail === 'less' ? '' : String(e.detail || '');   // 「少遇到」的拦截不外露原因（ADR 0031 决定 2）：与普通的需要确认 / 关闭邀约一样
     if (det) { body.detail = det; if (st === 429 && /^\d+$/.test(det)) { body.retry_after = +det; extra['Retry-After'] = det } }
     return send(st, body, extra);
   }
@@ -316,7 +320,7 @@ const ROUTES = {
     if (!req.headers.get('Authorization')) return send(200, { games: await anonGames(d, `g.status in ('open','full') and g.starts_at + interval '30 minutes' > now()`, [], 'order by g.starts_at limit 100'), anon: true });
     const w = await whoIs(req, d); if (w.err) return w.err; if (!w.uid) return send(403, { error: 'not_registered' });
     const rows = await d.db.asUser(w.uid, async q => (await q(`select ${GAME_COLS} from ${GAME_FROM} where g.status in ('open','full') and g.starts_at + interval '30 minutes' > now() order by g.starts_at limit 100`)).rows);
-    return send(200, { games: rows });
+    return send(200, { games: asViewer(rows, await lessHostsOf(d, w.uid)) });
   },
   // 单个球局（分享码），打开分享链接用；没登录也能看公开的
   'GET /api/game': async (req, d) => {
@@ -324,6 +328,7 @@ const ROUTES = {
     if (!req.headers.get('Authorization')) { const g = (await anonGames(d, 'g.share_code = $1', [code], 'limit 1'))[0]; return g ? send(200, { game: g, anon: true }) : send(404, { error: 'not_found' }) }
     const w = await whoIs(req, d); if (w.err) return w.err; if (!w.uid) return send(403, { error: 'not_registered' });
     const g = await d.db.asUser(w.uid, async q => (await q(`select ${GAME_COLS} from ${GAME_FROM} where g.share_code = $1`, [code])).rows[0] || null);
+    if (g) asViewer([g], await lessHostsOf(d, w.uid));
     return g ? send(200, { game: g }) : send(404, { error: 'not_found' });   // 看不见的球局（私人 / 被屏蔽）和不存在的一样返回 404
   },
   // 别人的资料：只给球员卡上本来就公开的列（public_profiles）
@@ -667,6 +672,7 @@ const ROUTES = {
   'GET /api/games/mine': (req, d, p) => act(req, d, p, async q => {
     const games = (await q(`select ${GAME_COLS} from ${GAME_FROM} where (g.host_id = nbq_uid() or exists (select 1 from game_participants x where x.game_id = g.id and x.user_id = nbq_uid()))
       and g.starts_at > now() - interval '60 days' order by g.starts_at desc limit 200`)).rows;
+    asViewer(games, await lessHostsOf(d, (await one(q, 'select nbq_uid() as u')).u));
     const ids = games.map(g => g.id), participants = ids.length ? (await q(PART_SQL, [ids])).rows : [];
     const profiles = await cardsOf(q, [...games.map(g => g.host_id), ...participants.map(x => x.user_id)]);
     return { games, participants, profiles } }, { body: false }),
