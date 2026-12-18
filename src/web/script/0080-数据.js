@@ -9,7 +9,7 @@
   NOTIFS.push({id:1,user_id:'han',kind:'request',game_id:'g8',from:'grace',at:Date.now()-26*6e4,read:false});
   NOTIFS.push({id:2,user_id:'jason',kind:'approved',game_id:'g6',from:'tom',at:Date.now()-3*36e5,read:true});
   seedSocial();
-  ME=null;LOC={label:CITY.center,lat:CITY.lat,lng:CITY.lng,source:'default',asked:false};PUSH={enabled:false};try{const s=JSON.parse(localStorage.getItem('nbq_loc')||'null');if(s&&s.city===CITY.slug&&isFinite(s.lat)&&isFinite(s.lng))LOC={label:String(s.label||CITY.center),lat:+s.lat,lng:+s.lng,source:s.source||'default',asked:true,t:+s.t||0,acc:isFinite(s.acc)&&s.acc!==null?+s.acc:null}}catch(e){}
+  ME=null;LOC={label:CITY.center,lat:CITY.lat,lng:CITY.lng,source:'default',asked:false};PUSH={enabled:false};try{const s=JSON.parse(localStorage.getItem('nbq_loc')||'null');if(s&&s.city===CITY.slug&&isFinite(s.lat)&&isFinite(s.lng))LOC={label:String(s.label||CITY.center),lat:+s.lat,lng:+s.lng,source:s.source||'default',asked:true,t:+s.t||0,acc:isFinite(s.acc)&&s.acc!==null?+s.acc:null}}catch(e){}if(typeof nbqLocTestAge==='function')nbqLocTestAge();
   UI.sel=null;UI.tab='disc';UI.page=0;UI.exp=new Set();UI.pastShown=20;
 }
 const U=id=>USERS[id];

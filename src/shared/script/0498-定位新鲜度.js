@@ -24,4 +24,5 @@ function nbqLocFresh(){if(!nbqLocStale()||!navigator.geolocation||Date.now()-LOC
   nbqLocPerm().then(st=>{if(st==='granted')run();else hint()})}
 if(typeof document!=='undefined'){document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')nbqLocFresh()});addEventListener('pageshow',e=>{if(e.persisted)nbqLocFresh()})}
 // 预览站真机核对用：地址带 ?locold=1 → 把定位来的位置当成两天前取的（只在测试环境生效，正式站忽略）
-try{if(NBQ_ENV==='staging'&&/[?&]locold=1\b/.test(location.search)&&LOC.source==='gps')LOC.t=Date.now()-2*864e5}catch(e){}
+// 由两端 0080 seed() 读回 nbq_loc 之后调用：本文件加载时 LOC 还没赋值（复核 12-18 抓到：放在顶层永远不生效）
+function nbqLocTestAge(){try{if(NBQ_ENV==='staging'&&/[?&]locold=1\b/.test(location.search)&&LOC&&LOC.source==='gps')LOC.t=Date.now()-2*864e5}catch(e){}}

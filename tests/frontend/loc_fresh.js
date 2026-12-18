@@ -10,22 +10,22 @@ const GW = { latitude: -37.8783, longitude: 145.1647 };      // Glen Waverley：
 const DAY = 864e5;
 
 // 每个场景一个新上下文：init 脚本写好本机位置、开关、权限状态，并替换定位（每次调用都回 Glen Waverley）
-async function open(b, name, file, { ff, perm, loc }) {
+async function open(b, name, file, { ff, perm, loc, url = 'https://nanbanqiu.test/' }) {
   const ctx = await b.newContext({ viewport: name === 'pwa' ? { width: 390, height: 844 } : { width: 1280, height: 800 }, hasTouch: name === 'pwa', isMobile: name === 'pwa' });
   await ctx.addInitScript(([ff, perm, loc, GW]) => {
     if (sessionStorage.getItem('__seeded')) return; sessionStorage.setItem('__seeded', '1');
     // 页面时钟由 preload 固定（2026-10-14），和 Node 这边的真实时间不同：t 按页面时间现算（loc.age = 多久以前）
     if (loc && loc.age != null) { loc = { ...loc, t: Date.now() - loc.age }; delete loc.age } window.__seedT = loc && loc.t;
-    try { localStorage.setItem('nbq_ff_locfresh', ff); if (loc) localStorage.setItem('nbq_loc', JSON.stringify(loc)) } catch (e) {}
+    try { if (ff != null) localStorage.setItem('nbq_ff_locfresh', ff); if (loc) localStorage.setItem('nbq_loc', JSON.stringify(loc)) } catch (e) {}
     window.__perm = perm; window.__geo = 0;
     Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: () => Promise.resolve({ state: window.__perm }) } });
     Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition(ok) { window.__geo++; setTimeout(() => ok({ coords: { ...GW, accuracy: 30 } }), 0) } } });
   }, [ff, perm, loc, GW]);
   const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-  await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, file)) }));
-  await pg.route('https://nanbanqiu.test/vendor/**', r => r.fulfill({ status: 200, contentType: r.request().url().endsWith('.css') ? 'text/css' : 'application/javascript', body: '' }));
+  for (const h of ['https://nanbanqiu.test/**', 'https://x.nanbanqiu-preview.pages.dev/**']) await pg.route(h, r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, file)) }));
+  for (const h of ['https://nanbanqiu.test/vendor/**', 'https://x.nanbanqiu-preview.pages.dev/vendor/**']) await pg.route(h, r => r.fulfill({ status: 200, contentType: r.request().url().endsWith('.css') ? 'text/css' : 'application/javascript', body: '' }));
   await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
-  await pg.goto('https://nanbanqiu.test/'); await pg.waitForTimeout(1900);
+  await pg.goto(url); await pg.waitForTimeout(1900);
   return { ctx, pg, errs };
 }
 const state = pg => pg.evaluate(() => {
@@ -88,6 +88,19 @@ const toFront = pg => pg.evaluate(() => document.dispatchEvent(new Event('visibi
     s = await state(pg);
     T(name + ' E 旧数据没时间：算过期', s.pickLoc && (name !== 'pwa' || (s.up && /较早前/.test(s.age))), s);
     T(name + ' E 无脚本错误', errs.length === 0, errs); await ctx.close();
+
+    // F：真机清单用的 ?locold=1——预览站域名上把刚取的位置当成两天前（开关走预览默认，不写本机覆盖）；别的域名不生效
+    //   复核 12-18 抓到：这行原来放在文件顶层，那时 LOC 还没读回，预览站上从不生效
+    const fresh = { ...old, age: 5 * 6e4 };
+    ({ ctx, pg, errs } = await open(b, name, file, { ff: null, perm: 'prompt', loc: fresh, url: 'https://x.nanbanqiu-preview.pages.dev/?locold=1' }));
+    s = await state(pg);
+    T(name + ' F 预览站 ?locold=1：当成两天前、算旧', s.on === true && s.old === true && s.now - s.t > 1.9 * DAY && s.geo === 0, s);
+    if (name === 'pwa') T(name + ' F 预览站 ?locold=1：位置条标「2 天前」+「更新」', s.up && /2 天前/.test(s.age), s);
+    T(name + ' F 无脚本错误', errs.length === 0, errs); await ctx.close();
+    ({ ctx, pg, errs } = await open(b, name, file, { ff: '1', perm: 'prompt', loc: fresh, url: 'https://nanbanqiu.test/?locold=1' }));
+    s = await state(pg);
+    T(name + ' F 非预览站 ?locold=1 不生效', s.old === false && !s.up && s.now - s.t < 6 * 6e4, s);
+    await ctx.close();
   }
   await b.close();
   console.log(`loc_fresh: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
