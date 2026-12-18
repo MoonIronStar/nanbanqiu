@@ -26,6 +26,9 @@ export function restampMerge(dir, mainRef = 'origin/main') {
     const [, p1, p2] = ps, file = path.resolve(dir, git('rev-parse', '--git-dir'), 'nbq_changed_ok');
     const old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : '';
     if (!old || old !== git('rev-parse', p1 + '^{tree}')) return { ok: false, why: '旧戳不是第一父提交的树（没测过 PR 侧）' };
+    // 独立复核（#1574）：合并提交里不能夹带别的改动——HEAD 的树必须恰好等于两个父提交的干净合并结果，否则「沿用」会让没测过的内容带着戳
+    let mt = ''; try { mt = git('merge-tree', '--write-tree', p1, p2).split('\n')[0] } catch { return { ok: false, why: '两个父提交的合并预演不干净（或 git 低于 2.38）' } }
+    if (mt !== git('rev-parse', 'HEAD^{tree}')) return { ok: false, why: '合并提交的内容不等于两个父提交的干净合并（夹带了别的改动）' }
     try { git('merge-base', '--is-ancestor', p2, mainRef) } catch { return { ok: false, why: '第二父不在 ' + mainRef + ' 里' } }
     const d = spawnSync('bash', [path.join(dir, 'tools/merge_drift.sh'), p1, mainRef], { cwd: dir, encoding: 'utf8', env: cleanGitEnv() });
     if (d.status !== 0) return { ok: false, why: String(d.stdout).trim() || 'merge_drift 判严格' };

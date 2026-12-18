@@ -6,7 +6,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const env0 = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
 const lines = (first, last) => [first, 2, 3, 4, 5, 6, 7, 8, 9, last].join('\n') + '\n';
 // main 比 feat 多一个提交（改 mainFile）；feat 上改 src/a.txt 第一行；stamp = feat 头的树；然后在 feat 上合 origin/main
-function scene({ mainFile = 'src/b.txt', stamp = 'p1', dirty = false, merge = true, cli = false } = {}) {
+function scene({ mainFile = 'src/b.txt', stamp = 'p1', dirty = false, merge = true, cli = false, evil = false } = {}) {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'restamp_')), w = path.join(d, 'w');
   const env = { ...env0, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
   const git = (...a) => { const r = spawnSync('git', a, { cwd: w, env, encoding: 'utf8' }); if (r.status !== 0) throw new Error('git ' + a.join(' ') + ': ' + r.stderr); return r.stdout.trim() };
@@ -20,7 +20,7 @@ function scene({ mainFile = 'src/b.txt', stamp = 'p1', dirty = false, merge = tr
   const p1tree = git('rev-parse', 'HEAD^{tree}'), stampFile = path.join(w, '.git/nbq_changed_ok');
   git('checkout', '-q', 'main'); put(mainFile, mainFile === 'src/a.txt' ? lines(1, 'main') : 'main\n'); git('add', '-A'); git('commit', '-qm', 'main moved'); git('push', '-q', 'origin', 'main'); git('checkout', '-q', 'feat');
   if (stamp === 'p1') fs.writeFileSync(stampFile, p1tree + '\n'); else if (stamp === 'other') fs.writeFileSync(stampFile, 'deadbeef\n');
-  if (merge) git('merge', '-q', '--no-edit', 'origin/main');
+  if (merge && evil) { git('merge', '-q', '--no-commit', '--no-ff', 'origin/main'); put('evil.js', 'x\n'); git('add', '-A'); git('commit', '-qm', 'merge + 夹带') } else if (merge) git('merge', '-q', '--no-edit', 'origin/main');
   if (dirty) put('src/dirty.txt', 'x\n');
   let r;
   if (cli) { const c = spawnSync('node', [path.join(ROOT, 'tests/lib/stamp.mjs'), 'restamp-merge', w], { encoding: 'utf8', env }); r = { out: c.stdout, status: c.status } }
@@ -36,6 +36,7 @@ for (const f of ['schema.sql', '.github/workflows/tests.yml', 'tools/gate.sh']) 
 { const s = scene({ stamp: 'none' }); T('本来没有戳 → 不凭空盖戳', !s.r.ok && s.stamp === '', s) }
 { const s = scene({ merge: false }); T('HEAD 不是合并提交 → 不沿用', !s.r.ok && /不是合并提交/.test(s.r.why) && s.stamp === s.p1tree, s) }
 { const s = scene({ dirty: true }); T('工作区不干净 → 不沿用', !s.r.ok && /不干净/.test(s.r.why) && s.stamp === s.p1tree, s) }
+{ const s = scene({ evil: true }); T('独立复核反例：合并提交夹带了没测过的文件 → 不沿用，戳仍是旧树', !s.r.ok && /夹带/.test(s.r.why) && s.stamp === s.p1tree, s) }
 { const s = scene({ cli: true }); T('命令行 restamp-merge：沿用时打印说明、退出 0', s.r.status === 0 && /沿用本机测试戳/.test(s.r.out) && s.stamp === s.newTree, s) }
 { const s = scene({ mainFile: 'src/a.txt', cli: true }); T('命令行：不沿用时只提示作废、退出 0（不拦合并流程）', s.r.status === 0 && /测试戳作废/.test(s.r.out) && s.stamp === s.p1tree, s) }
 console.log(`\nrestamp_merge: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
