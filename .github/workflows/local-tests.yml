@@ -74,6 +74,7 @@ jobs:
       ONLY: ${{ inputs.only }}
       SHARD: ${{ matrix.shard }}
       BASE_SHA: ${{ needs.baseline.outputs.sha }}
+      NBQ_NET_TRACE: ${{ github.workspace }}/.nbq-net-trace.tsv   # #1572 E：只记录被兜底拦掉的外网请求（不改行为），摘要里出清单
     steps:
       - name: 核对输入
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -162,6 +163,19 @@ jobs:
               msg = '；'.join(head)[:2500] + ('　｜日志尾巴：' + ' ⏎ '.join(tail) if tail else '')
               print(f"::error title={r['id']}::" + msg.replace('\n', ' ').replace('\r', ' ').replace('%', '%25')[:6000])
           PY
+          if [ -s "$NBQ_NET_TRACE" ]; then   # #1572 E：被拦外网请求清单（主机 路径 × 次数 · 涉及几个测试脚本），先量再决定桩 / 跳过
+            python3 - "$NBQ_NET_TRACE" "$SHARD" <<'PY'
+          import sys, collections
+          rows = [l.rstrip('\n').split('\t') for l in open(sys.argv[1], encoding='utf8', errors='replace') if l.count('\t') == 3]
+          c = collections.Counter((r[2], r[3]) for r in rows); who = collections.defaultdict(set)
+          for r in rows: who[(r[2], r[3])].add(r[0])
+          lines = [f"{h}{p[:60]} ×{n}（{len(who[(h, p)])} 个脚本，如 {sorted(who[(h, p)])[0]}）" for (h, p), n in c.most_common(40)]
+          byh = collections.Counter(r[2] for r in rows).most_common(15)
+          print(f"::notice title=被拦外网请求（分片 {sys.argv[2]}，共 {len(rows)} 次，{len(set(r[0] for r in rows))} 个脚本）::" + ' | '.join(f"{h}×{n}" for h, n in byh))
+          with open(__import__('os').environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf8') as f:
+              f.write(f"\n### 被拦外网请求（{len(rows)} 次）\n\n" + '\n'.join('- ' + l for l in lines) + '\n')
+          PY
+          fi
           true
 
       - name: 上传报告

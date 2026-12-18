@@ -1,0 +1,20 @@
+// NBQ_NET_TRACE（#1572 E）：只记录「落到 preload 兜底、被直接拦掉」的外网请求，不改行为。用假 playwright 驱动，不开浏览器。
+import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawnSync } from 'child_process'; import { fileURLToPath } from 'url';
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 300) : '')) };
+const d = fs.mkdtempSync(path.join(os.tmpdir(), 'nettrace_')); fs.mkdirSync(path.join(d, 'node_modules/playwright'), { recursive: true });
+fs.writeFileSync(path.join(d, 'node_modules/playwright/index.js'), `exports.chromium = { launch: async () => ({ newContext: async () => ({ addInitScript() {}, newPage: async () => ({}), routes: [], async route(p, h) { this.routes.push(h) } }), newPage: async () => ({}) }) }; exports.devices = {};`);
+fs.writeFileSync(path.join(d, 't_demo.js'), `const { chromium } = require('playwright');
+(async () => { const b = await chromium.launch(); const c = await b.newContext(); const h = c.routes[0]; let aborted = 0;
+  for (const u of ['https://nanbanqiu.app/api/x?token=1', 'https://example.com/a.js']) await h({ request: () => ({ url: () => u, method: () => 'GET' }), abort: () => { aborted++ } });
+  console.log('aborted=' + aborted) })();`);
+const run = trace => { const env = { ...process.env, NBQ_DIR: d }; delete env.NBQ_NET_TRACE; if (trace) env.NBQ_NET_TRACE = trace; return spawnSync('node', ['-r', path.join(ROOT, 'tests/lib/preload.js'), path.join(d, 't_demo.js')], { cwd: d, env, encoding: 'utf8' }) };
+const f = path.join(d, 'trace.tsv'); let r = run(f);
+T('开了 NBQ_NET_TRACE：两个请求都照旧被拦（行为不变）', /aborted=2/.test(r.stdout), r);
+const rows = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').map(l => l.split('\t')) : [];
+T('记了 2 行：脚本 / 方法 / 主机 / 路径', rows.length === 2 && rows[0].join('|') === 't_demo.js|GET|nanbanqiu.app|/api/x' && rows[1][2] === 'example.com', rows);
+T('不记查询串（可能带令牌）', !rows.some(x => x.some(c => /token/.test(c))), rows);
+r = run('');
+T('没开：照旧拦、不产生文件', /aborted=2/.test(r.stdout) && !fs.readdirSync(d).includes('trace2.tsv'), r.stdout);
+fs.rmSync(d, { recursive: true, force: true });
+console.log(`net_trace: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
