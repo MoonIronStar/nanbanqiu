@@ -14,6 +14,7 @@
  *   --shard=i/n           把这一档平均分成 n 份、只跑第 i 份（CI 用：n 台机器并行；11-11）。按 tests/spec/test_weights.json 的用时做确定性的均衡分配（没登记的按默认用时），
  *                         同样的参数、同样的测试清单 → 每台机器算出同样的分法；所有份合起来 = 不分片的全部，互不重复（tests/unit/shard 守着）
  *                         本机还会把改过的浏览器测试再跑 2 次，并对改动前的 src 跑 1 次（tests/lib/rerun.mjs；NBQ_RERUN=0 可关）
+ *   --smoke              （配 --changed）公共层兜底规则只选冒烟集（select.mjs SMOKE），全量交 CI；全绿只盖 nbq_smoke_ok 戳，不盖全量戳（#1572 C）
  *   --failed              只重跑「失败过、之后还没通过」的项（名单 tests/reports/failed.json，每次跑完自动更新）；和 --changed 一起用 = 两者的并集
  * 环境变量：
  *   NBQ_FAILED_FILE  失败名单的位置（默认 tests/reports/failed.json；单元测试用）
@@ -31,7 +32,7 @@ import os from 'os';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { selectByChanged, matches, updateFailed, missingFrom, touchedNames, regressionHits } from './lib/select.mjs';
-import { writeStamp, stampable } from './lib/stamp.mjs';
+import { writeStamp, stampable, smokeStampable } from './lib/stamp.mjs';
 import { rerunChanged } from './lib/rerun.mjs';
 import { pgReady, splitNoDb } from './lib/nodb.mjs';
 import browser from './lib/browser.js';
@@ -91,6 +92,7 @@ add('static', 'static/doc_budget', ['node', path.join(DIR, 'tools/doc_budget.mjs
 // 两个前台 HTML = src/ 拼出来的（R0）
 add('static', 'static/build', ['node', path.join(HERE, 'static/build.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 120 });
 // 「异步回来抢画面」守卫：等数据后自动打开画面必须走 lateBusy，用户点击发起的进豁免清单
+add('static', 'static/actionbar_pad_guard', ['node', path.join(HERE, 'static/actionbar_pad_guard.mjs'), DIR], { pass: [/actionbar_pad_guard: \d+ passed, 0 failed/], timeout: 60 });   // 12-18 底栏高度可变而留白写死：.pscroll 底部留白必须跟 --act-h
 add('static', 'static/late_open_guard', ['node', path.join(HERE, 'static/late_open_guard.mjs'), DIR], { pass: [/late_open_guard: \d+ passed, 0 failed/], timeout: 120, env: { NBQ_CACHE: CACHE } });
 // 前台脚本的代码检查：没定义的名字、重复声明……（R0，ESLint 版本见 tests/lint/package.json）
 add('static', 'static/lint', ['node', path.join(HERE, 'static/lint.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 180, env: { NBQ_CACHE: CACHE } });
@@ -169,6 +171,7 @@ add('frontend', 'frontend/e2e_admin_ops', ['node', path.join(HERE, 'e2e/admin_op
 add('frontend', 'frontend/e2e_growth', ['node', path.join(HERE, 'e2e/growth.mjs')], { db: true, pass: [/growth_e2e: \d+ 通过, 0 失败/], timeout: 600 });   // 我的网球手帐 #992 ADR 0025 端到端：赛后「好了」→ 第二步记下 → 库里有、顶部卡消失、详情行变
 add('frontend', 'frontend/e2e_sw_selfdestruct', ['node', path.join(HERE, 'e2e/sw_selfdestruct.mjs')], { pass: [/sw_selfdestruct: \d+ 通过, 0 失败/], timeout: 300 });   // #509 自毁 SW：真 Chromium 里换掉 /sw.js → 缓存清光、注销、只刷新一次、登录态保留、不死循环
 add('pg', 'pg/api_read', ['node', path.join(HERE, 'pg/api_read.mjs')], { pass: [/api_read: \d+ 通过, 0 失败/], timeout: 300 });
+add('pg', 'pg/pref_v2', ['node', path.join(HERE, 'pg/pref_v2.mjs')], { pass: [/pref_v2: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/api_events', ['node', path.join(HERE, 'pg/api_events.mjs')], { pass: [/api_events: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/venues_seed', ['node', path.join(HERE, 'pg/venues_seed.mjs')], { pass: [/venues_seed: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/digest_run', ['node', path.join(HERE, 'pg/digest_run.mjs')], { pass: [/digest_run: \d+ 通过, 0 失败/], timeout: 300 });   // 每日球局海报 PR2：发送程序 9:00 快照 / 9:45 提醒
@@ -201,6 +204,7 @@ add('frontend', 'frontend/verify', ['node', '-r', PRELOAD, path.join(HERE, 'fron
 add('frontend', 'frontend/verify2', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/verify2.js')], { pass: [/\d+ passed, 0 failed/], timeout: 900 });
 add('frontend', 'frontend/web_me', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/web_me.js')], { pass: [/PASS web_me/], timeout: 300 });   // 网页端「我的」标签 #134 P1
 add('frontend', 'frontend/pwa_me', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/pwa_me.js')], { pass: [/PASS pwa_me/], timeout: 300 });   // 手机端设置子页 #134 P2
+add('frontend', 'frontend/dact_overlap', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/dact_overlap.js')], { pass: [/dact_overlap: \d+ 通过, 0 失败/], timeout: 300 });   // 12-18 发起人详情：底栏不盖申请行的接受 / 婉拒（几何断言）
 add('frontend', 'frontend/card_layout', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/card_layout.js')], { pass: [/card_layout: \d+ 通过, 0 失败/], timeout: 300 });   // 球员卡版式量尺寸：统计块不压底栏、不超 2 行（11-26 逃逸缺陷）
 add('frontend', 'frontend/pages', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/pages.js')], { pass: [/PASS pages/], timeout: 300 });
 add('frontend', 'frontend/side', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 第八批 场边接入
@@ -342,7 +346,7 @@ if (args.changed) {
   catch (e) { console.error('--changed 读不到 git 改动：' + String(e.message).split('\n')[0]); process.exit(2) }
   if (!files.length) { console.log('--changed：没有改动。' + (args.failed ? '' : '没有要跑的测试。')); if (!args.failed) process.exit(0) }
   else {
-    CHG = selectByChanged(files); CHG.n = files.length; CHG.files = files;
+    CHG = selectByChanged(files, { smoke: !!args.smoke }); CHG.n = files.length; CHG.files = files;
     // 回归测试也按改动挑（11-04，规则见 select.mjs 末尾）：改到的函数 / id 被哪个回归测试用到，就在快速档里也跑它
     try {
       const diff = execSync('git -c core.quotePath=false diff -U3 ' + (ref || 'HEAD') + ' -- src server', { cwd: DIR, encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -536,6 +540,7 @@ if (!args.keep) fs.rmSync(WORK, { recursive: true, force: true });
 // 11-05：「相关测试全绿」的戳——pre-push 和 pr_state.sh ready 看它（tests/lib/stamp.mjs）。只有 stampable 的跑法、全部通过、工作区干净才盖戳，内容 = 当时 HEAD 的树。
 try {
   if (!nFail && stampable(args)) writeStamp(DIR);
+  if (!nFail && smokeStampable(args)) writeStamp(DIR, 'nbq_smoke_ok');   // 12-18（#1572 C）：冒烟档只盖冒烟戳，不冒充全量
 } catch (e) { /* 盖不了戳 = 推送时会要求重跑，不影响测试结果 */ }
 console.log(`\n${nFail ? '有 ' + nFail + ' 项失败' : '全部通过'} · 报告：${path.relative(process.cwd(), path.join(OUT, 'summary.md'))}`);
 process.exit(nFail ? 1 : 0);
