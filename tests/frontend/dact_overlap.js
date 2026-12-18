@@ -4,7 +4,7 @@
 //   最后一个申请行滚到底还在底栏下面：看得见（往上滑）但点不到。
 // 查什么：发起人 + 开打前 10 分钟 + 缺 1 人 + 1 / 4 个待处理申请，滚到底后，最后一个申请行的接受 / 婉拒按钮
 //   ① 矩形整体在 #dAct 顶部之上；② 按钮中心 elementFromPoint 命中的就是它自己。再量 320 / 375 / 390 宽、普通状态（开打前 2 天）。
-const { chromium } = require('playwright'); const { reach } = require('./_geom.js');
+const { chromium } = require('playwright'); const { reach } = require('./helpers/geom.js');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
