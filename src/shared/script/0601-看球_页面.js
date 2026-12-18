@@ -4,7 +4,7 @@
 const NBQ_AO_ON=nbqFF('NBQ_AO_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_ao');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
 const aoAt=()=>/^#\/ao(\/|$)/.test(location.hash||'');
 let AO_PUSHED=false;   // 这一层是不是从站内入口进来的：是 → 返回 = 浏览器后退；直接打开链接进来的 → 换成首页地址，不退出站
-const aoPageHTML=icon=>`<div class="ao-top"><button class="ao-back" data-ao="back" aria-label="返回"><svg><use href="#${icon}"/></svg></button><b>一月看球</b></div>
+const aoPageHTML=icon=>`<div class="ao-top"><button class="ao-back" data-ao="back" aria-label="返回"><svg><use href="#${icon}"/></svg></button><b>一起看澳网</b></div>
 <div class="ao-body"><p class="ao-note">${CITIES[0].zh} · 南伴球整理，非赛事官方</p><div id="aoMain"></div></div>`;
 function aoSync(){const p=document.getElementById('aoPage');if(!p)return;const was=p.hidden;p.hidden=!aoAt();if(p.hidden)AO_PUSHED=false;else if(was&&typeof aoLoad==='function')aoLoad();   // 刚显示才去读，页内换下层地址不重画
   const b=document.querySelector('[data-ao="open"]');if(b)b.classList.toggle('on',!p.hidden)}
