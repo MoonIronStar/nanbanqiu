@@ -8,6 +8,7 @@
 //   旧地址 /pwa.html /web.html（含去掉 .html 的写法）被浏览器直接打开（导航请求）时跳到 /melbourne/，页面自己 fetch 它们不受影响；预览站根仍留着直达。
 //   其余路径不管，交给下一层（静态文件、/api、/g、/p）。
 // Pages：functions/_middleware.js 调用（只在 tools/site.mjs 写的 _routes.json 里列出的路径上运行）；Workers：worker/index.mjs 调用。
+import { cardFor, rewriteHead } from './og/card.mjs';
 export const PREVIEW_ROOT = 'nanbanqiu-preview.pages.dev';
 export const NARROW = 900;   // 电脑窗口窄于 900 用手机版
 export const TOUCH = '(hover: none) and (pointer: coarse)';   // 主要输入是手指：手机、iPad（接了键盘触控板也还是手指为主）
@@ -66,6 +67,9 @@ export async function siteRoute(request) {
     if (url.hostname === PREVIEW_ROOT) return null;
     return new Response(null, { status: 302, headers: { location: CITY_PATH + url.search, 'cache-control': 'no-store' } });
   }
+  // 地图整页（ADR 0033）：同一个应用壳 + 地图自己的卡片；应用载入后换成 /<城市>/#/map/wall。上线前不让搜索引擎收录（上线时再进 sitemap）
+  const w = p.match(/^\/(melbourne)\/walls\/?$/);
+  if (w) return new Response(head ? null : rewriteHead(chooserHTML(), cardFor('walls', '', {}, url.origin, p)), { status: 200, headers: { ...htmlHeaders(url.hostname), 'x-robots-tag': 'noindex, nofollow' } });
   const m = p.match(/^\/([a-z]+)\/?$/);
   if (m && SLUGS.includes(m[1])) {
     if (p === '/' + m[1]) return new Response(null, { status: 302, headers: { location: p + '/' + url.search, 'cache-control': 'no-store' } });

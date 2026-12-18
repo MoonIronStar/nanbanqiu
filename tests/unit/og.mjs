@@ -1,6 +1,6 @@
 // 分享链接卡片（server/og）：文案规则、head 改写（转义、补标签）、通用兜底、整页处理（用仓库里的手机端 / 网页端页面当资源）
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { dayText, ogTitle, ogDesc, rewriteHead, cardFor, fromApiGame, BRAND } from '../../server/og/card.mjs';
+import { dayText, ogTitle, ogDesc, rewriteHead, cardFor, fromApiGame, BRAND, WALLS, fromApiWall } from '../../server/og/card.mjs';
 import { sharePage } from '../../server/og/page.mjs';
 import { FILES } from '../../tools/site.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -50,4 +50,12 @@ T('整页：真实球局的分享链接带这条球局自己的标题（不是�
 r = await sharePage('g', 'Zz9k', req('/g/Zz9k', MOB), env, D, async () => { throw new Error('超时') }); t = await r.text();
 T('整页：接口出错 → 退回通用卡片，不报错', r.status === 200 && t.includes(BRAND.title));
 T('链接卡片图（og:image）在站点发布清单里（11-16：新图没登记，线上落回首页、微信没图）', Object.prototype.hasOwnProperty.call(FILES, BRAND.image.replace(/^\//, '')), BRAND.image);
+// 地图地点（ADR 0033，/w/编号）：问到已验证的点 → 名字 · 区 · 墨尔本网球墙；没名字用类型；没通过审核 / 查不到 / 出错 → 通用地图卡片；感受原文不进卡片
+{ const P = { no: 12, status: 'verified', kind: 'spot', name: '', suburb: 'Fitzroy', feels: 3, last: { body: '私人感受原文' } };
+  let w = await sharePage('w', '12', req('/w/12', MOB), env, D, async () => fromApiWall(P)), wt = await w.text();
+  T('/w/编号：已验证的点 → 自己的卡片（没名字用类型）', w.status === 200 && wt.includes('适合对墙打 · Fitzroy · 墨尔本网球墙') && wt.includes('3 位球友写了感受') && !wt.includes('私人感受原文'));
+  T('/w/编号：待审核 / 驳回的点不给卡片（fromApiWall 只认 verified）', fromApiWall({ ...P, status: 'pending' }) === null && fromApiWall(null) === null);
+  w = await sharePage('w', '99', req('/w/99', MOB), env, D, async () => { throw new Error('超时') }); wt = await w.text();
+  T('/w/编号：接口出错 → 通用地图卡片，不报错', w.status === 200 && wt.includes(WALLS.title) && w.headers.get('x-robots-tag') === 'noindex, nofollow');
+  T('有名字的点：名字打头', cardFor('w', '5', { walls: [{ no: 5, kind: 'wall', name: 'Princes Park 练习墙', suburb: 'Carlton North', feels: 0 }] }, 'https://x', '/w/5').title === 'Princes Park 练习墙 · Carlton North · 墨尔本网球墙') }
 console.log(`og: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

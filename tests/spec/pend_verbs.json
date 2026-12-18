@@ -19,7 +19,7 @@
  ],
  "max": {
   "writes": 31,
-  "direct": 30,
+  "direct": 32,
   "texts": 10
  },
  "writes": [
@@ -549,6 +549,18 @@
    "ctx": "typeof nbqOn==='function'&&nbqOn()?NBQ_NET.call(",
    "kind": "own-state",
    "why": "看球关注：按钮立刻翻转（乐观更新），失败回滚并提示、取消关注带撤销条；不能走会整页重读的 nbqWrite（方案 §5.2）"
+  },
+  {
+   "file": "src/shared/script/0621-地图_标点.js",
+   "ctx": "{P.busy=true;mpDraw();const r=await NBQ_NET.post(",
+   "kind": "own-state",
+   "why": "网球墙地图标点：查附近有没有同一个点（只读，地图上自己显示查找中，失败当没有、照常往下走）"
+  },
+  {
+   "file": "src/shared/script/0621-地图_标点.js",
+   "ctx": "}; const slot='map:'+path,r=await NBQ_NET.post(",
+   "kind": "own-state",
+   "why": "网球墙地图提交新点 / 写感受：幂等键 + 按钮置灰防连点，进行中走 nbqPend（发布中…），不刷新整个 /api/me（nbqWrite 会），提交后只重读地图"
   }
  ],
  "texts": [

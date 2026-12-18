@@ -442,6 +442,31 @@ export const ROUTES = {
     if (ks.length && d.photos) { try { await d.photos.del(ks); deleted = true } catch (_) { } }
     return send(200, { ok: true, files_deleted: deleted });
   } },
+  // ---------- 地图审核（ADR 0033，网球墙是第一层）：规则（状态机、放出 / 改藏感受、通知、操作日志）全在 admin_map_* 里 ----------
+  'GET /admin/api/map/review': { name: 'map_review_list', perm: 'map.review', run: (req, d, b, route) => {
+    const sp = new URL(req.url).searchParams, layer = sp.get('layer') || 'wall', status = sp.get('status') || 'pending';
+    if (!/^[a-z][a-z0-9_]{1,23}$/.test(layer) || !['pending', 'verified', 'rejected', 'merged', 'hidden'].includes(status)) return fail(bad(), 'map_review_list');
+    return authed(req, d, route, async db => ({ items: (await db.query('select admin_map_list($1, $2) as r', [layer, status])).rows[0].r }));
+  } },
+  'POST /admin/api/map/review': { name: 'map_review', perm: 'map.review', body: true, run: (req, d, b, route) => {
+    const x = {}; for (const k of ['name', 'kind', 'into', 'reason']) if (b[k] !== undefined) { if (b[k] !== null && typeof b[k] !== 'string') return fail(bad(), 'map_review'); x[k] = b[k] }
+    if (!UUID.test(b.id || '') || !['verify', 'merge', 'reject', 'hide'].includes(b.action)) return fail(bad(), 'map_review');
+    return authed(req, d, route, async db => ({ place: (await db.query('select admin_map_review($1::uuid, $2, $3::jsonb) as r', [b.id, b.action, JSON.stringify(x)])).rows[0].r }), b);
+  } },
+  // 审核时看图：只给挂在地图点上的感受、没被拿掉的图，缩略档
+  'GET /admin/api/map/photo': { name: 'map_photo', perm: 'map.review', run: async (req, d, b, route) => {
+    const sp = new URL(req.url).searchParams, post = sp.get('post') || '', idx = /^[0-2]$/.test(sp.get('idx') || '') ? +sp.get('idx') : -1;
+    if (!UUID.test(post) || idx < 0) return fail(bad(), 'map_photo');
+    const r = await authed(req, d, route, async db => {
+      const k = (await db.query('select admin_map_photo_key($1::uuid, $2) as k', [post, idx])).rows[0]?.k;
+      if (!k) throw notFound(); return { key: k };
+    });
+    if (r.status !== 200) return r;
+    if (!d.photos) return send(503, { error: 'photos_unavailable' });
+    const v = sbPhotoKeys((await r.json()).key)[1], bytes = v && await d.photos.get(v);
+    if (!bytes) return send(404, { error: 'not_found' });
+    return new Response(bytes, { status: 200, headers: { ...BASE_H, 'Content-Type': 'image/jpeg', 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff' } });
+  } },
   // ---------- 管理员与操作日志（#27 第 4 步）----------
   // 名单：只有 owner（admin.manage）。不返回密码哈希、两步验证密钥、恢复码（列权限本来就读不到），只给恢复码剩几个。
   // 新增管理员不走网页：用 tools/admin_create.mjs 在本机生成（密码由本人输入、不经过网络）

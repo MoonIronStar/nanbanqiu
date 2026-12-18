@@ -44,10 +44,19 @@ export function fromApiGame(g, now = new Date()) {
   return { code: g.share_code, o, t: String(parts.hour).padStart(2, '0') + ':' + String(parts.minute).padStart(2, '0'), v: g.short_name || g.venue_name, type: g.game_type, spots: Math.max(0, g.capacity - (g.filled || 0)), lvl, host: g.host_nickname, hu: g.host_utr == null ? '' : f1(g.host_utr), closed: g.status === 'cancelled' ? '已取消' : g.status === 'completed' ? '已结束' : '' };
 }
 
+// 地图图层（ADR 0033）：/melbourne/walls 整张地图、/w/编号 一个地点。只用已验证的点（接口匿名只给已验证的）；感受原文不进卡片（是球友写的，不替他转述）
+export const WALLS = { title: '墨尔本网球墙地图 · 南伴球', desc: '球友标出来的网球墙和适合对墙打的地方，看看大家打起来的感受' };
+const WALL_KIND = { wall: '正式练习墙', spot: '适合对墙打' };
+export const wallTitle = w => `${w.name || WALL_KIND[w.kind] || '网球墙'}${w.suburb ? ' · ' + w.suburb : ''} · 墨尔本网球墙`;
+export const wallDesc = w => `${WALL_KIND[w.kind] || '网球墙'}｜${+w.feels > 0 ? `${+w.feels} 位球友写了感受，` : ''}点开看位置和大家的感受`;
+export const fromApiWall = p => p && p.status === 'verified' ? { no: p.no, kind: p.kind, name: p.name || '', suburb: p.suburb || '', feels: +p.feels || 0 } : null;
+
 // 一条分享链接 → 卡片信息。找不到就用品牌通用卡片
 export function cardFor(kind, key, data, origin, pathname, now = new Date()) {
   const img = origin + BRAND.image;
   if (kind === 'g') { const g = (data.games || []).find(x => x.code === key); if (g) return { title: ogTitle(g, now), desc: ogDesc(g), image: img, url: origin + pathname } }
   if (kind === 'p') { const u = (data.users || []).find(x => String(x.no) === String(+key)); if (u) return { title: profTitle(u), desc: profDesc(u), image: img, url: origin + pathname } }
+  if (kind === 'w' || kind === 'walls') { const w = kind === 'w' && (data.walls || []).find(x => String(x.no) === String(+key));
+    return { title: w ? wallTitle(w) : WALLS.title, desc: w ? wallDesc(w) : WALLS.desc, image: img, url: origin + pathname } }
   return { title: BRAND.title, desc: BRAND.desc, image: img, url: origin + pathname };
 }

@@ -25,8 +25,14 @@ try {
   const cfg = async () => (await one(`select sb_config_export() c`)).c;
 
   // ---------- 第 1 版 = 设计稿 ----------
-  const v1 = (await one(`select * from sb_config_versions where version = 1`));
-  T('建库时存了第 1 版（设计稿 v35）', !!v1 && v1.note === '初始配置（设计稿 v35）' && +(await one(`select count(*) n from sb_config_versions`)).n === 1);
+  // 网球墙地图迁移（20261227_map_layers）直接加了常驻话题 walls（未上线），并存成第 2 版，让「最新版本 = 正式配置表」继续成立
+  const v1 = (await one(`select * from sb_config_versions where version = 1`)), vm2 = await one(`select * from sb_config_versions where version = 2`);
+  T('建库时存了第 1 版（设计稿 v35）', !!v1 && v1.note === '初始配置（设计稿 v35）' && !v1.config.topics.some(t => t.id === 'walls'));
+  T('地图迁移存了第 2 版：只多了话题 walls（未上线），之后再无版本', !!vm2 && /网球墙/.test(vm2.note) && vm2.published_by === null && +(await one(`select count(*) n from sb_config_versions`)).n === 2
+    && J({ ...vm2.config, topics: vm2.config.topics.filter(t => t.id !== 'walls') }) === J(v1.config) && vm2.config.topics.some(t => t.id === 'walls' && !t.active && !t.suggest), vm2 && vm2.note);
+  T('最新版本 = 正式配置表导出', J(vm2 && vm2.config) === J(await cfg()));
+  // 下面的发布 / 退回流程从设计稿第 1 版起算：拿掉地图迁移加的那一层（版本 2、地图层、话题 walls），序号回到 1
+  await q(`delete from map_layers; delete from sb_topics where id = 'walls'; delete from sb_config_versions where version > 1; select setval('sb_config_versions_version_seq', 1)`);
   T('第 1 版 = 正式配置表导出', J(v1.config) === J(await cfg()));
   const A = fs.readFileSync(path.join(DIR, '南伴球_后台.html'), 'utf8'), F = fs.readFileSync(path.join(DIR, '南伴球_场边设计稿_v35.html'), 'utf8');
   const grab = (h, name, end) => { const i = h.indexOf(`const ${name}=`); if (i < 0) return null; const j = h.indexOf(end, i); return vm.runInNewContext('(' + h.slice(i + name.length + 7, j + end.length - 1) + ')') };
