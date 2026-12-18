@@ -4,7 +4,7 @@ import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { file
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 const SRC = fs.readFileSync(path.join(DIR, 'src/shared/script/0600-看球_规则.js'), 'utf8');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
-const load = () => { const c = vm.createContext({ CITIES: [{ zh: '墨尔本', tz: 'Australia/Melbourne' }] }); vm.runInContext(SRC + ';this.R={aoClock,aoDaysTo,aoSessionKey,aoSessionParts,aoPhase,aoDots,aoDotText,aoCountText,aoCards}', c); return c.R; };
+const load = () => { const c = vm.createContext({ CITIES: [{ zh: '墨尔本', tz: 'Australia/Melbourne' }] }); vm.runInContext(SRC + ';this.R={aoEntryInfo,aoClock,aoDaysTo,aoSessionKey,aoSessionParts,aoPhase,aoDots,aoDotText,aoCountText,aoCards}', c); return c.R; };
 
 const doc = (x = {}) => ({ event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17', end: '2027-01-31' },
   players: [{ key: 'zhe', name: '郑钦文' }, { key: 'sin', name: '扬尼克·辛纳', short: '辛纳' }, { key: 'alc', name: '阿卡' }], slots: [], matches: [], cards: [], ...x });
@@ -51,5 +51,11 @@ const num = n => R.aoCards(doc({ cards: going }), mel('2027-01-05T09:00'), { ses
 T('人数大字：不到 3 人或读不到不显示数字', num(7) === '7' && num(2) === '' && num(undefined) === '' && big('2027-01-05T09:00', going).text === '');
 T('没有可显示的卡 → 正赛倒计时；开打后没有', ids([], '2027-01-14T09:00') === 'sys-countdown' && ids([], '2027-01-17T00:00') === '');
 
+{ const E = t => R.aoEntryInfo(Date.parse(mel(t)));   // 入口：开赛前倒数、明天、进行中、落幕（按墨尔本日期，与设备时区无关）
+  const a = E('2026-12-17T10:00'), b = E('2027-01-10T20:00'), c = E('2027-01-20T12:00'), d = E('2027-02-01T09:00');
+  T('入口：开赛前倒数天数', a.big === '25' && a.unit === '倒计时' && a.sub === 'AO 观赛，约个人一起去', a);
+  T('入口：前一天说「明天」', b.big === '明天' && b.unit === '倒计时' && b.sub === 'AO 时间到，找个搭子明天见', b);
+  T('入口：赛期「进行中」带 live', c.big === '进行中' && c.live === true && c.sub === '今天，找人一起看球去。', c);
+  T('入口：落幕「回看」', d.big === '回看' && !d.live && d.sub === '澳网落幕，明年再见', d); }
 console.log(`ao_rules: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

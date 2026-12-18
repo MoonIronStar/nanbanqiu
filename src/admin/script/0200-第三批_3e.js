@@ -98,6 +98,7 @@ const CARDSRC={
   '已添加到主屏幕':[['pwa_install_funnel()','users'],'pwa_first_launch / pwa_installed，按人去重'],'微信内打开':[['env_usage()'],'占手机会话'],'小红书内打开':[['env_usage()'],'占手机会话'],'推送 / 通知开启':[['push_subscriptions','users'],'手机为系统推送，电脑为浏览器通知'],
   '会话从哪打开':[['env_usage()'],'按环境分组'],'各环境每日会话':[['env_usage()'],'已过完的整天'],'每种环境':[['env_usage()','v_env_30d'],'看球局 → 申请、次日还来、推送按在这个环境里出现过的球友'],
   '添加到主屏幕':[['pwa_install_funnel()'],'在手机浏览器里用过的球友'],'微信 / 小红书里的球友去哪了':[['inapp_handoff_funnel()'],'按登录后的用户 ID 串起不同环境'],
+  '一次打开出了几个提示':[['prompt_opens()','events'],'prompt_shown / prompt_suppressed 按设备 + 本次打开标识（open）分组，数出过的不同提示个数；只被挡没出提示的算 0 个；没带 open 的事件不计（所以和下一张的次数对不上）；协调器开着时才有'],'每个提示出现和被挡':[['prompt_by_id()','events'],'prompt_shown / prompt_suppressed 按提示编号计事件条数（含没带 open 的），被挡按原因码分列；9 个提示总在，没出现过的为 0'],
   '系统':[['env_usage()'],'按会话'],'主屏幕用户 vs 手机浏览器用户':[['env_usage()','v_counted_games'],''],'电脑':[['env_usage()'],'浏览器，按会话'],
  },
  review:{'#venues':[['venue_suggestions'],'用户提交的球场；已被使用 = 提交人发局时用过几次'],'#reports':[['reports'],'站内 + 邮件录入'],'#sideline':[['sb_photos','reports','sb_posts','sb_replies'],'场边：被打码送审的照片（自动识别可疑 / 被举报）+ 场边举报（reports.via = sideline）'] },

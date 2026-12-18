@@ -146,7 +146,7 @@
 | postpone_too_late | 422 | 顺延后会超过 23:00 结束，可以改时间或取消 | 数据库 |
 | application_expired | 409 | 申请已失效 | 数据库 gp_guard |
 | already_applied | 409 | 已经没有空位或已报名 | 数据库 |
-| join_not_allowed | 409 | 发起人改成了需要确认，请发送申请 | 数据库 |
+| join_not_allowed | 409 | 这场需要发起人确认，请发送申请 | 数据库 |
 | level_mismatch | 409 | 水平不在这局的范围内，可以发送申请 | 数据库 |
 | women_only | 403 | 女生局只对女生开放 / 女生局需要登录并确认是女生 | 数据库（同时记 women_apply_blocked） |
 | blocked | 403 | 暂时无法约这位球友 / 有屏蔽关系（不说明是谁屏蔽了谁） | 数据库 is_blocked |
