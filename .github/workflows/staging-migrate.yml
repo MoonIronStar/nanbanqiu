@@ -10,6 +10,8 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && format('staging-migrat
 #   · 正式库（11-17，所有者批准）：手动运行，target = production + ref + sha。先由 plan 作业（无密钥、无审批）算出「分支里新增的迁移」，
 #     过 migration_audit / staging_migrate_check，把 SQL 全文和 sha256 写进运行页；production-migrate 环境要不要人工批准以 GitHub 设置为准（12-11 实际设着审批人 SMG562）；
 #     apply 作业只执行 plan 看过的那几个文件（重算指纹，不一致就停），要求这些迁移已在测试库记录过，最后自动触发 db-parity（只读）。
+#     12-18（ADR 0012 补充 10，所有者授权自动执行）：同一次运行里 migrate 作业先把本分支迁移跑进测试库，apply 等它绿；
+#     production-migrate 不设审批人，land_pr.sh 遇到「正式库还没跑」自己触发本运行并等结果。回退 = 给该环境重新加必需审批人。
 #     被检查拦下的迁移（角色 / 权限 / 动态 SQL 等）仍只能所有者手动执行。
 # 安全边界（所有者定的要求）：
 #   · 只在 main 上运行。真正的边界是 staging 环境的「只允许 main」+ 审批人（不能自己批自己）；下面的 GITHUB_REF 检查写在
@@ -46,7 +48,8 @@ permissions:
 #   原来整个工作流一把锁：#399 的 staging 迁移在等审批，#402 的正式库计划（plan，无密钥）就一直排在后面不开始，没人知道。
 jobs:
   migrate:
-    if: github.event_name == 'push' || inputs.target == 'staging'   # 正式库走下面的 plan → apply，只读核对走 prod-check
+    # 12-18（ADR 0012 补充 10）：target=production 也先跑本分支的测试库迁移，apply 依赖它——「没先跑测试库」不再靠人记（上周 4 次正式库失败）
+    if: github.event_name == 'push' || inputs.target == 'staging' || inputs.target == 'production'   # 正式库再走下面的 plan → apply，只读核对走 prod-check
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency: { group: migrate-staging-db, cancel-in-progress: false }   # 同一时间只有一个在改测试库
@@ -257,7 +260,7 @@ jobs:
           echo "计划 $(wc -l < /tmp/files.txt) 个迁移，通过检查后自动执行（若环境仍设了审批人则等其批准）"
 
   apply:
-    needs: plan
+    needs: [plan, migrate]   # 12-18：测试库这一步红了，正式库不执行
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency: { group: migrate-production-db, cancel-in-progress: false }   # 同一时间只有一个在改正式库
