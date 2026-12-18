@@ -107,7 +107,7 @@ for (const code of [1, 2]) { const r = draft({ testExit: code }); T(`补测退�
 { const r = draft({ stamped: true, pending: 15 }); T('CI 到第 16 次检查才跑完 → 仍然等到并合并', r.status === 0 && r.merged, r) }
 // 12-18（ADR 0012 补充 10，所有者授权正式库迁移自动执行）：只差「正式库还没跑」→ land_pr 自己触发 target=production、等运行和 db-parity，再合并；
 //   别的检查还红 → 不碰正式库；自动执行失败 → @ 所有者、退出 2、不合并
-function mig({ other = '', runc = 'success' } = {}) {
+function mig({ other = '', runc = 'completed success', existing = '' } = {}) {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'land_mig_')), w = path.join(d, 'w'), log = path.join(d, 'log'), fake = path.join(d, 'bin');
   const env = { ...env0, PATH: fake + ':' + env0.PATH, LOG: log, NBQ_REPO: 'o/r', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
   const git = (...a) => { const r = spawnSync('git', a, { cwd: w, env, encoding: 'utf8' }); if (r.status !== 0) throw new Error('git ' + a.join(' ') + ': ' + r.stderr); return r.stdout.trim() };
@@ -116,19 +116,22 @@ function mig({ other = '', runc = 'success' } = {}) {
   fs.writeFileSync(path.join(fake, 'sleep'), '#!/bin/sh\n', { mode: 0o755 });
   git('init', '-q', '-b', 'main'); git('remote', 'add', 'origin', path.join(d, 'o.git'));
   for (const f of ['tools/land_pr.sh', 'tools/merge_drift.sh', 'tools/lib/repo.mjs']) put(f, fs.readFileSync(path.join(ROOT, f), 'utf8'));
-  put('tools/pr_merge.sh', `echo "pr_merge $*" >> "$LOG"\nif [ "$1 $2" = "9 --check" ] && ! grep -q '^dispatch' "$LOG"; then echo "❌ 改了数据库：需要在库结构最后一次改动（2026-12-18）之后跑 db-parity 并通过（先在正式库跑迁移）。现在：没有"; ${other ? `echo "❌ ${other}";` : ''} exit 1; fi\necho "✅ ok"\n`);
+  put('tools/pr_merge.sh', `echo "pr_merge $*" >> "$LOG"\nif [ "$1 $2" = "9 --check" ] && ! grep -qE '^(dispatch|ran)' "$LOG"; then echo "❌ 改了数据库：需要在库结构最后一次改动（2026-12-18）之后跑 db-parity 并通过（先在正式库跑迁移）。现在：没有"; ${other ? `echo "❌ ${other}";` : ''} exit 1; fi\necho "✅ ok"\n`);
   put('tools/pr_say.sh', 'echo "say $*" >> "$LOG"\n'); put('tools/ci_wait.sh', 'true\n');
   git('add', '-A'); git('commit', '-qm', 'base'); git('push', '-q', 'origin', 'main');
   git('checkout', '-q', '-b', 'feat'); put('server/migrations/20261218_x.sql', 'select 1;\n'); git('add', '-A'); git('commit', '-qm', 'feat'); git('push', '-q', 'origin', 'feat');
   const sha = git('rev-parse', 'HEAD');
-  fs.writeFileSync(path.join(fake, 'gh'), `#!/bin/sh\ncase "$*" in *dispatches*) echo "dispatch $*" >> "$LOG";; *files*) echo server/migrations/20261218_x.sql;; *staging-migrate.yml/runs*) echo 777;; *runs/777*) echo "completed ${runc}";; *db-parity.yml/runs*) echo "completed success";; *) echo "open false false feat ${sha}";; esac\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(fake, 'gh'), `#!/bin/sh\ncase "$*" in *dispatches*) echo "dispatch $*" >> "$LOG";; *'status!='*) echo "${existing}";; *files*) echo server/migrations/20261218_x.sql;; *staging-migrate.yml/runs*) echo 777;; *runs/777*) echo ran >> "$LOG"; echo "${runc}";; *db-parity.yml/runs*) echo "completed success";; *) echo "open false false feat ${sha}";; esac\n`, { mode: 0o755 });
   const r = spawnSync('bash', ['tools/land_pr.sh', '9'], { cwd: w, env, encoding: 'utf8', timeout: 60e3 });
   const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
-  const o = { status: r.status, dispatch: (calls.match(/^dispatch .*$/m) || [''])[0], merged: /^pr_merge 9$/m.test(calls), say: (calls.match(/^say .*$/m) || [''])[0], out: r.stdout + r.stderr };
+  const o = { status: r.status, dispatch: (calls.match(/^dispatch .*$/m) || [''])[0], merged: /^pr_merge 9$/m.test(calls), say: (calls.match(/^say .*$/m) || [''])[0], says: calls.match(/^say .*$/mg) || [], out: r.stdout + r.stderr };
   fs.rmSync(d, { recursive: true, force: true }); return o;
 }
 { const r = mig(); T('只差正式库迁移 → 自动触发 target=production（带分支名和提交号）、等完再合并，不 @ 所有者', r.status === 0 && r.merged && /inputs\[target\]=production/.test(r.dispatch) && /inputs\[ref\]=feat/.test(r.dispatch) && /inputs\[sha\]=[0-9a-f]{7}\b/.test(r.dispatch) && !/需要你操作|@SMG562/.test(r.say), r) }
 { const r = mig({ other: 'tests：completed failure' }); T('别的检查还红 → 不碰正式库、不合并', r.status !== 0 && !r.dispatch && !r.merged, r) }
-{ const r = mig({ runc: 'failure' }); T('正式库自动迁移失败 → @ 所有者、退出 2、不合并', r.status === 2 && !r.merged && /需要你操作/.test(r.say) && /@SMG562/.test(r.say) && /runs\/777/.test(r.say), r) }
+{ const r = mig({ runc: 'completed failure' }); T('正式库自动迁移失败 → @ 所有者、退出 2、不合并', r.status === 2 && !r.merged && /需要你操作/.test(r.say) && /@SMG562/.test(r.say) && /runs\/777/.test(r.say), r) }
+// 12-18（所有者原话「撤不回的留人工批」）：运行在等 production-migrate-manual 批准 → 只 @ 一次、退出 2、不合并；再跑 land_pr 接着等同一个运行，不再触发第二个
+{ const r = mig({ runc: 'waiting ' }); T('撤不回的迁移在等批准 → @ 所有者一次（带运行链接）、退出 2、不合并', r.status === 2 && !r.merged && r.says.filter(x => /需要你操作/.test(x)).length === 1 && /撤不回/.test(r.say) && /@SMG562/.test(r.say) && /runs\/777/.test(r.say) && /等所有者批准/.test(r.out), r) }
+{ const r = mig({ existing: '777' }); T('同一提交已有没跑完的运行 → 接着等它、不再触发，完成后合并', r.status === 0 && r.merged && !r.dispatch, r) }
 fs.rmSync(bin, { recursive: true, force: true });
 console.log(`\nland_pr: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
