@@ -74,6 +74,7 @@ at() { git checkout -q --detach "$1" || { back; echo "❌ 切不到 $1，没合�
 sync_pr() {   # 在 PR 提交上合最新 main 并推回 PR 分支，然后回到最新 main
   at "$SHA"
   git merge -q --no-edit -m "合并 origin/main，为快进合并做准备" origin/main || { git merge --abort; back; echo "❌ 合并冲突：#$N 要作者处理"; exit 3; }
+  node tests/lib/stamp.mjs restamp-merge 2>/dev/null || true   # 12-18（#1572 D）：同 sync_main.sh，文件不重叠、预演干净 → 沿用本机测试戳
   git push -q origin "HEAD:refs/heads/$REF" 2>&1 | grep -v '^remote:' || true
   SHA=$(git rev-parse HEAD); [ "$START" != "$REF" ] || SYNCED="$SHA"
   sleep 4; at origin/main   # 等 GitHub 更新 PR 的头提交
