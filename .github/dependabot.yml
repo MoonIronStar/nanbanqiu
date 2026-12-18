@@ -11,7 +11,7 @@ updates:
     groups:
       actions: { patterns: ["*"] }
   - package-ecosystem: npm
-    directories: [/, /tests/lint, /tests/pg, /tests/schema]
+    directories: [/, /tests/lint, /tests/schema]   # #1398 ④：tests/pg 不再另写依赖，只认根目录
     schedule: { interval: monthly, time: "09:00", timezone: Australia/Melbourne }
     open-pull-requests-limit: 1
     labels: [协作体系]

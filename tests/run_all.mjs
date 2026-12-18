@@ -433,15 +433,17 @@ if (LIST.some(t => t.id === 'static/lint' || t.id === 'static/late_open_guard'))
   }
 }
 if (LIST.some(t => t.suite === 'pg')) need(pgReady(), '真实数据库测试需要 PostgreSQL 15/16 和 PostGIS。一条命令装好：bash tools/setup_env.sh（或 apt install postgresql postgresql-16-postgis-3，或设置 NBQ_PGBIN）；暂时跳过：--only=static,schema,frontend,admin,regression');
-// pg 这个 npm 包：数据库测试要用，tests/e2e/*.mjs（浏览器测试组里的端到端）也要用。只选浏览器测试时以前不装，
-// 靠缓存碰巧有；tests/pg/package.json 一变（依赖升级）缓存失效，e2e 就报「Cannot find module 'pg'」（11-11 dependabot #93 暴露）。
-if (LIST.some(t => t.suite === 'pg' || t.cmd.some(x => /tests\/e2e\//.test(String(x))))) {
-  const pd = path.join(CACHE, 'pg'), want = fs.readFileSync(path.join(HERE, 'pg', 'package.json'), 'utf8');
+// npm 依赖只认根目录 package.json（12-14，#1398 ④）：原来 tests/pg/package.json 另写一份、只有选了 pg 组或 e2e 才装，
+//   单跑 unit 时找不到 jpeg-js（#1384、#1389 因此 --no-verify 跳过提交前检查）。现在：选中的测试只要不全是 static / schema 就先装；
+//   装在 $NBQ_CACHE/pg（目录名沿用，tests/lib/mutate.py 也读它），内容 = 根目录 dependencies，一变就重装。
+const DEPS_WANT = JSON.stringify({ name: 'nbq-deps', private: true, type: 'module', dependencies: JSON.parse(fs.readFileSync(path.join(HERE, '..', 'package.json'), 'utf8')).dependencies || {} }, null, 1) + '\n';
+if (LIST.some(t => !['static', 'schema'].includes(t.suite))) {
+  const pd = path.join(CACHE, 'pg'), deps = Object.keys(JSON.parse(DEPS_WANT).dependencies);
   const cur = fs.existsSync(path.join(pd, 'package.json')) ? fs.readFileSync(path.join(pd, 'package.json'), 'utf8') : '';
-  if (!fs.existsSync(path.join(pd, 'node_modules', 'pg')) || cur !== want) {
-    fs.mkdirSync(pd, { recursive: true }); fs.writeFileSync(path.join(pd, 'package.json'), want);
-    console.log('首次运行 / 依赖变了：安装 pg 到 ' + pd + ' …');
-    try { execSync('npm install --no-audit --no-fund', { cwd: pd, stdio: 'inherit' }) } catch (_) { need(false, 'pg 安装失败（需要能访问 npm）') }
+  if (cur !== DEPS_WANT || deps.some(d => !fs.existsSync(path.join(pd, 'node_modules', d)))) {
+    fs.mkdirSync(pd, { recursive: true }); fs.writeFileSync(path.join(pd, 'package.json'), DEPS_WANT);
+    console.log(`首次运行 / 依赖变了：安装 ${deps.join('、')} 到 ${pd} …`);
+    try { execSync('npm install --no-audit --no-fund', { cwd: pd, stdio: 'inherit' }) } catch (_) { need(false, '依赖安装失败（需要能访问 npm）：' + deps.join('、')) }
   }
 }
 NODE_PATH = [NODE_PATH, path.join(CACHE, 'pg', 'node_modules')].join(path.delimiter);

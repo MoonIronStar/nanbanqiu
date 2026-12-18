@@ -92,17 +92,13 @@ if [ -n "$(git diff --name-only origin/main "$SHA" -- schema.sql server/migratio
   # db-parity 算不算数只有一份实现（11-13，#241）：以库结构最后一次改动为准，只多合并 main 不作废；tools/merge_gate.mjs 也调它
   read -r DS DID DT <<<"$(bash tools/merge_drift.sh --db-parity "$SHA")"
   # 11-19（#410 试点 ④）：提示给完整可复制命令（含确认词），不让人去翻文档找参数；staging-migrate 的 production 路径会在结束时自动触发 db-parity
-  # 12-16：正式库迁移要求测试库已记录过（apply 里才检查，所有者批准后才失败）——提示里把测试库放第一步，并实查有没有成功的测试库运行
-  STGCMD="gh workflow run staging-migrate.yml --repo $R --ref main -f target=staging -f ref=$HEAD -f sha=${SHA:0:7}"
-  STGOK=$(gh api "repos/$R/actions/workflows/staging-migrate.yml/runs?event=workflow_dispatch&status=success&per_page=50" --jq "[.workflow_runs[]|select(.display_title==\"staging-migrate staging $HEAD@${SHA:0:7}\")]|length" 2>/dev/null || echo 0)
-  if [ "${STGOK:-0}" -gt 0 ]; then STGNOTE=""; else STGNOTE="⓪ 先跑测试库（没跑就批准正式库会在 apply 失败）：${STGCMD}；成功后再做 ①。"; fi
+  # 12-16 的「⓪ 先跑测试库」提示 12-18 起不要了：target=production 同一次运行先跑本分支的测试库（ADR 0012 补充 10）
   MIGCMD="gh workflow run staging-migrate.yml --repo $R --ref main -f target=production -f ref=$HEAD -f sha=${SHA:0:7}"; DBPCMD="gh workflow run db-parity.yml --repo $R --ref main -f confirm=production"
   if [ "${DS:-}" = changed ]; then no "迁移在正式库执行过以后又改了内容：${DID:-}。记过的版本不会再执行——改回执行时的内容，把新改动放进新的迁移文件"
   elif [ "${DS:-}" = ok ]; then yes "改了数据库：db-parity 在库结构最后一次改动（${DT:-}）之后通过（运行 ${DID:-}）"; else no "改了数据库：需要在库结构最后一次改动（${DT:-?}）之后跑 db-parity 并通过（先在正式库跑迁移）。现在：${DID:-没有}"
-    [ -n "$STGNOTE" ] && echo "    $STGNOTE"
-    echo "    ① 正式库迁移（所有者在 production-migrate 批准，结束自动跑 db-parity）：$MIGCMD"; echo "    ② 迁移已执行过、只补跑核对：$DBPCMD"
-  # 11-18：卡在所有者才能做的一步时，自动 @ 所有者留言（pr_say 按提交号去重，不会刷屏），不靠会话记得说
-  bash tools/pr_say.sh "$N" 需要你操作 "${SHA:0:7}" "@SMG562 本 PR 改了数据库，卡在你才能做的一步：${STGNOTE}先在正式库跑迁移（先只读查有无受影响的行）：「${MIGCMD}」（看完计划页的 SQL 在 production-migrate 批准，结束自动跑 db-parity）；已执行过的只补跑：「${DBPCMD}」。有「较大风险」的还要预览站真机两项（刷新后还在、换设备登录还在）。做完回一句「好了」，我接着合并。" >/dev/null 2>&1 || true; fi
+    echo "    ① 正式库迁移（自动执行：先测试库、再正式库，结束自动跑 db-parity）：$MIGCMD"; echo "    ② 迁移已执行过、只补跑核对：$DBPCMD"
+  # 12-18（ADR 0012 补充 10）：正式库迁移已授权自动执行——这里不再 @ 所有者；land_pr.sh 在其余检查全绿后自己触发并等结果，只有自动执行失败才 @
+    echo "    → 用  bash tools/land_pr.sh $N  收尾：其余检查全绿后会自动跑测试库 → 正式库 → db-parity，不用等所有者"; fi
 else yes "没改数据库结构，不需要 db-parity"; fi
 PB=$(node tools/pr_body_check.mjs "$N" --merge 2>&1) && yes "PR 描述：入口清单 + 真机两项核对通过" || { no "PR 描述核对没过："; echo "$PB" | sed 's/^/    /'; }
 ME=$(gh api user --jq .login 2>/dev/null || echo "")
