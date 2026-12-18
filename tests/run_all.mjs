@@ -14,6 +14,7 @@
  *   --shard=i/n           把这一档平均分成 n 份、只跑第 i 份（CI 用：n 台机器并行；11-11）。按 tests/spec/test_weights.json 的用时做确定性的均衡分配（没登记的按默认用时），
  *                         同样的参数、同样的测试清单 → 每台机器算出同样的分法；所有份合起来 = 不分片的全部，互不重复（tests/unit/shard 守着）
  *                         本机还会把改过的浏览器测试再跑 2 次，并对改动前的 src 跑 1 次（tests/lib/rerun.mjs；NBQ_RERUN=0 可关）
+ *   --smoke              （配 --changed）公共层兜底规则只选冒烟集（select.mjs SMOKE），全量交 CI；全绿只盖 nbq_smoke_ok 戳，不盖全量戳（#1572 C）
  *   --failed              只重跑「失败过、之后还没通过」的项（名单 tests/reports/failed.json，每次跑完自动更新）；和 --changed 一起用 = 两者的并集
  * 环境变量：
  *   NBQ_FAILED_FILE  失败名单的位置（默认 tests/reports/failed.json；单元测试用）
@@ -31,7 +32,7 @@ import os from 'os';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { selectByChanged, matches, updateFailed, missingFrom, touchedNames, regressionHits } from './lib/select.mjs';
-import { writeStamp, stampable } from './lib/stamp.mjs';
+import { writeStamp, stampable, smokeStampable } from './lib/stamp.mjs';
 import { rerunChanged } from './lib/rerun.mjs';
 import { pgReady, splitNoDb } from './lib/nodb.mjs';
 import browser from './lib/browser.js';
@@ -343,7 +344,7 @@ if (args.changed) {
   catch (e) { console.error('--changed 读不到 git 改动：' + String(e.message).split('\n')[0]); process.exit(2) }
   if (!files.length) { console.log('--changed：没有改动。' + (args.failed ? '' : '没有要跑的测试。')); if (!args.failed) process.exit(0) }
   else {
-    CHG = selectByChanged(files); CHG.n = files.length; CHG.files = files;
+    CHG = selectByChanged(files, { smoke: !!args.smoke }); CHG.n = files.length; CHG.files = files;
     // 回归测试也按改动挑（11-04，规则见 select.mjs 末尾）：改到的函数 / id 被哪个回归测试用到，就在快速档里也跑它
     try {
       const diff = execSync('git -c core.quotePath=false diff -U3 ' + (ref || 'HEAD') + ' -- src server', { cwd: DIR, encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -537,6 +538,7 @@ if (!args.keep) fs.rmSync(WORK, { recursive: true, force: true });
 // 11-05：「相关测试全绿」的戳——pre-push 和 pr_state.sh ready 看它（tests/lib/stamp.mjs）。只有 stampable 的跑法、全部通过、工作区干净才盖戳，内容 = 当时 HEAD 的树。
 try {
   if (!nFail && stampable(args)) writeStamp(DIR);
+  if (!nFail && smokeStampable(args)) writeStamp(DIR, 'nbq_smoke_ok');   // 12-18（#1572 C）：冒烟档只盖冒烟戳，不冒充全量
 } catch (e) { /* 盖不了戳 = 推送时会要求重跑，不影响测试结果 */ }
 console.log(`\n${nFail ? '有 ' + nFail + ' 项失败' : '全部通过'} · 报告：${path.relative(process.cwd(), path.join(OUT, 'summary.md'))}`);
 process.exit(nFail ? 1 : 0);

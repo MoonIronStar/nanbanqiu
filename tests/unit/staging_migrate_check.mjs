@@ -195,7 +195,14 @@ T('测试库迁移失败时 prod-check 仍要跑（好 @ 人）', /if: \$\{\{ !c
 T('工作流里迁移文件名不写死年份', !/2026\[0-9\]|2026\*/.test(YML));
 // 12-18（ADR 0012 补充 10）：正式库手动运行同一次先跑本分支的测试库迁移，apply 等它绿（上周 4 次正式库失败是没先跑测试库）
 T('target=production 时 migrate（测试库）也跑', /inputs\.target == 'production'/.test(job('migrate').split('\n').find(l => /^    if:/.test(l)) || ''));
-T('apply 依赖 migrate：测试库红了正式库不执行', /^    needs: \[plan, migrate\]/m.test(job('apply')));
+T('apply 依赖 migrate：测试库红了正式库不执行', /^    needs: \[plan, migrate(, approve)?\]/m.test(job('apply')) && /needs\.migrate\.result == 'success'/.test(job('apply')));
+// 12-18（所有者原话「撤不回的留人工批」）：不是纯新增 → 先过保留审批人的 production-migrate-manual；判断不了按要批；环境没设审批人不当成已批准
+const plan2 = job('plan'), appr = job('approve'), apply2 = job('apply');
+T('plan 用 --additive 判定撤不回，对照 main 上的 schema 与全部迁移', /approval: \$\{\{ steps\.k\.outputs\.approval \}\}/.test(plan2) && /staging_migrate_check\.mjs --additive=\/tmp\/prior\.sql/.test(plan2) && /git show origin\/main:schema\.sql/.test(plan2));
+T('撤不回判定：检查不通过或报错一律算要批（只有通过才是 auto）', /then a=auto; else a=manual; fi/.test(plan2));
+T('approve 只在要批时跑，环境是 production-migrate-manual，不碰任何连接串', /if: needs\.plan\.outputs\.approval == 'manual'/.test(appr) && /^    environment: production-migrate-manual(\s|$)/m.test(appr) && !/secrets\./.test(appr));
+T('approve 核对环境真设了审批人，没设就停', /required_reviewers/.test(appr) && /\[ "\$\{n:-0\}" -gt 0 \] \|\| \{[^}]*exit 1/.test(appr));
+T('apply：要批的必须 approve 成功；不要批的 approve 必须是跳过', /needs: \[plan, migrate, approve\]/.test(apply2) && /\(needs\.plan\.outputs\.approval == 'auto' && needs\.approve\.result == 'skipped'\) \|\| needs\.approve\.result == 'success'/.test(apply2) && /needs\.plan\.result == 'success'/.test(apply2));
 
 // —— 仓库里的真实迁移：被拦的只能是「角色 / 切换身份 / 权限」类（本来就该所有者手动执行）；断言规则，不写死文件名（#95 复核第 6 条）
 const MIG = path.join(DIR, 'server/migrations'), files = fs.readdirSync(MIG).filter(f => MIG_NAME.test(f));
