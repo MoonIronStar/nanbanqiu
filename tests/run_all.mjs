@@ -92,6 +92,7 @@ add('static', 'static/doc_budget', ['node', path.join(DIR, 'tools/doc_budget.mjs
 // 两个前台 HTML = src/ 拼出来的（R0）
 add('static', 'static/build', ['node', path.join(HERE, 'static/build.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 120 });
 // 「异步回来抢画面」守卫：等数据后自动打开画面必须走 lateBusy，用户点击发起的进豁免清单
+add('static', 'static/actionbar_pad_guard', ['node', path.join(HERE, 'static/actionbar_pad_guard.mjs'), DIR], { pass: [/actionbar_pad_guard: \d+ passed, 0 failed/], timeout: 60 });   // 12-18 底栏高度可变而留白写死：.pscroll 底部留白必须跟 --act-h
 add('static', 'static/late_open_guard', ['node', path.join(HERE, 'static/late_open_guard.mjs'), DIR], { pass: [/late_open_guard: \d+ passed, 0 failed/], timeout: 120, env: { NBQ_CACHE: CACHE } });
 // 前台脚本的代码检查：没定义的名字、重复声明……（R0，ESLint 版本见 tests/lint/package.json）
 add('static', 'static/lint', ['node', path.join(HERE, 'static/lint.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 180, env: { NBQ_CACHE: CACHE } });
@@ -203,6 +204,7 @@ add('frontend', 'frontend/verify', ['node', '-r', PRELOAD, path.join(HERE, 'fron
 add('frontend', 'frontend/verify2', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/verify2.js')], { pass: [/\d+ passed, 0 failed/], timeout: 900 });
 add('frontend', 'frontend/web_me', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/web_me.js')], { pass: [/PASS web_me/], timeout: 300 });   // 网页端「我的」标签 #134 P1
 add('frontend', 'frontend/pwa_me', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/pwa_me.js')], { pass: [/PASS pwa_me/], timeout: 300 });   // 手机端设置子页 #134 P2
+add('frontend', 'frontend/dact_overlap', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/dact_overlap.js')], { pass: [/dact_overlap: \d+ 通过, 0 失败/], timeout: 300 });   // 12-18 发起人详情：底栏不盖申请行的接受 / 婉拒（几何断言）
 add('frontend', 'frontend/card_layout', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/card_layout.js')], { pass: [/card_layout: \d+ 通过, 0 失败/], timeout: 300 });   // 球员卡版式量尺寸：统计块不压底栏、不超 2 行（11-26 逃逸缺陷）
 add('frontend', 'frontend/pages', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/pages.js')], { pass: [/PASS pages/], timeout: 300 });
 add('frontend', 'frontend/side', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 第八批 场边接入
