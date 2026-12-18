@@ -16,7 +16,7 @@ R=$(node "$(dirname "$0")/lib/repo.mjs"); cd "$(dirname "$0")/.."
 # 整个脚本包进函数：中途 checkout 到别的分支会换掉本文件，bash 是边读边执行的，不包起来会读到新文件的内容
 cloud() {   # 12-12：本机起不了浏览器（云会话）→ 在 GitHub 上代跑同一条命令（.github/workflows/local-tests.yml），绿了 pr_state 认
   echo "▶ 改在 GitHub 上代跑本机测试（测 PR 头 ${SHA:0:7}；不占本机）"
-  local i=0 crc=3; while [ "$crc" = 3 ] && [ "$i" -lt 12 ]; do bash tools/ci_wait.sh --local "$N" | tail -8; crc=${PIPESTATUS[0]}; i=$((i + 1)); done
+  local i=0 crc=3; while [ "$crc" = 3 ] && [ "$i" -lt 12 ]; do bash tools/ci_wait.sh --local "$N" ${SMK:+--smoke} | tail -8; crc=${PIPESTATUS[0]}; i=$((i + 1)); done
   [ "$crc" = 0 ] || { echo "❌ 云端代跑没过（ci_wait 退出 ${crc}），不转 Ready"; exit 1; }
 }
 # 12-18（#1572 B）：开跑前预告「选了几项、本机串行大约多久」——别跑了 2 小时才知道（#1559：约 320 项 ≈ 7960 秒）。只列不跑（run_all --list）；NBQ_EST_SEC = 每项经验秒数（默认 25）
@@ -26,6 +26,9 @@ preview() {
   local n j=${NBQ_LAND_JOBS:-2}; [ -z "${CLAUDE_CODE_REMOTE:-}" ] || j=1   # 云沙箱串行
   n=$(node tests/run_all.mjs --changed=origin/main --list 2>/dev/null | grep -v '^-' | grep -c . || true)
   echo "ℹ️ 预告：补跑选了 ${n:-0} 项，本机约 $(( ${n:-0} * ${NBQ_EST_SEC:-25} / j / 60 )) 分钟；云端代跑（4 机并行）约 20 分钟"
+  # 12-18（#1572 C，ADR 0032）：公共层兜底命中时冒烟集明显更少 → 转 Ready 只补冒烟（全量交 tests.yml，合并前仍须全绿）；NBQ_SMOKE=0 = 仍补全量
+  SMK=""; if [ "${NBQ_SMOKE:-}" != 0 ]; then local m; m=$(node tests/run_all.mjs --changed=origin/main --smoke --list 2>/dev/null | grep -v '^-' | grep -c . || true)
+    if [ "${m:-0}" -gt 0 ] && [ "${m:-0}" -lt "${n:-0}" ]; then SMK=1; echo "ℹ️ 公共层兜底命中：只补冒烟集 ${m} 项（全量交 CI）；要补全量设 NBQ_SMOKE=0"; fi; fi
 }
 supplement() {   # 只在「本地 = PR 头」时补跑（工作区干净前面已查）；任何一步不成立都停，PR 留在草稿。NBQ_LOCAL_VIA_CI=1 = 直接云端代跑
   preview
@@ -38,7 +41,7 @@ supplement() {   # 只在「本地 = PR 头」时补跑（工作区干净前面�
   echo "▶ 补跑相关测试（可能超过 10 分钟，land_pr 请放后台）· 完整日志：$log"
   # 12-09（#1155）：本机默认并发（4）在 Mac 上让 buddies / a2hs_v2 超时、venue_add_real 偶发报错；本机限 2 路（NBQ_LAND_JOBS 可调），CI 上不变
   local J=(); [ -n "${CI:-}" ] || J=("--jobs=${NBQ_LAND_JOBS:-2}")
-  node tests/run_all.mjs --changed=origin/main ${J[@]+"${J[@]}"} >"$log" 2>&1; trc=$?
+  node tests/run_all.mjs --changed=origin/main ${SMK:+--smoke} ${J[@]+"${J[@]}"} >"$log" 2>&1; trc=$?
   tail -15 "$log"
   if [ "$trc" = 2 ] && grep -qE '浏览器启动不了|找不到 playwright' "$log"; then echo "ℹ️ 本机起不了浏览器"; cloud; return 0; fi
   [ "$trc" = 0 ] || { echo "❌ 补测没过（run_all 退出 ${trc}，2 = 环境不满足），不转 Ready；日志：$log"; exit 1; }
@@ -46,6 +49,7 @@ supplement() {   # 只在「本地 = PR 头」时补跑（工作区干净前面�
 # 12-18（ADR 0012 补充 10，所有者授权正式库迁移自动执行）：别的检查都绿、只差「正式库还没跑迁移」→ 自己触发 staging-migrate target=production
 #   （同一次运行先跑本分支的测试库，绿了才执行正式库，结束自动跑 db-parity），等两者出结果再回到复查；失败才 @ 所有者。不等 CI 绿就不跑（迁移后又改 = 不许合）
 MIGRATED=0
+SMK=""   # 补测是否只补冒烟集（supplement/preview 里定）
 migrate_prod() {
   local t0 t1 run="" st="" i url
   t0=$(date -u +%Y-%m-%dT%H:%M:%SZ)
