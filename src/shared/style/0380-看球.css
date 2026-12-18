@@ -1,4 +1,4 @@
-/* 一月看球（#1006）：类名一律 ao- 开头 */
+/* 一起看澳网（#1006）：类名一律 ao- 开头 */
 .ao-page{--num:color-mix(in srgb,var(--red) 55%,var(--amber));overflow:auto;background:var(--bg);color:var(--ink)}
 .ao-page[hidden]{display:none}
 .ao-top{display:flex;align-items:center;gap:6px;padding:10px 16px 10px 8px;font-size:17px}
