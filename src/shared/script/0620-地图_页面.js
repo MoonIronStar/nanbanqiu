@@ -25,6 +25,14 @@ const MP_DEMO={places:[
   {id:'d2',no:2,kind:'spot',name:'',suburb:'Fitzroy',lat:-37.7989,lng:144.9785,status:'verified',mine:false,cover:null,feels:1,last:{body:'学校外墙，周末没人',at:Date.now()-864e5*9}},
   {id:'d3',no:3,kind:'wall',name:'Albert Park 球场边',suburb:'Albert Park',lat:-37.8452,lng:144.9685,status:'verified',mine:false,cover:null,feels:0,last:null}],
  posts:{1:[{id:'dp1',user_id:'u2',body:'墙很宽，两个人同时打也够',balls:4,replies:1,publish_at:Date.now()-864e5*2,photos:[]},{id:'dp2',user_id:'u3',body:'早上七点去基本没人',balls:2,replies:0,publish_at:Date.now()-864e5*6,photos:[]}],2:[{id:'dp3',user_id:'u4',body:'学校外墙，周末没人',balls:1,replies:0,publish_at:Date.now()-864e5*9,photos:[]}]}};
+// 砖墙图标（12-19 HAN 选的立体砖墙）：图钉、没照片的占位、空状态、场边入口都用这一个
+const MP_ICON='<path d="M3 8 5.5 6h16L19 8z" fill="#E08A72"/><path d="M19 8l2.5-2v12.2L19 20.2z" fill="#9E3B28"/><g fill="#C4513A"><rect x="3" y="8" width="5.4" height="3.6" rx=".4"/><rect x="9.2" y="8" width="5" height="3.6" rx=".4"/><rect x="15" y="8" width="4" height="3.6" rx=".4"/><rect x="3" y="12.3" width="2.6" height="3.6" rx=".4"/><rect x="6.4" y="12.3" width="5" height="3.6" rx=".4"/><rect x="12.2" y="12.3" width="4.6" height="3.6" rx=".4"/><rect x="17.6" y="12.3" width="1.4" height="3.6" rx=".4"/><rect x="3" y="16.6" width="5.4" height="3.6" rx=".4"/><rect x="9.2" y="16.6" width="5" height="3.6" rx=".4"/><rect x="15" y="16.6" width="4" height="3.6" rx=".4"/></g>';
+const mpIcon=c=>`<svg class="${c||'mp-ic'}" viewBox="0 0 24 24" aria-hidden="true">${MP_ICON}</svg>`;
+// 离我多远：只在用户已经允许过定位时读（不为这页弹权限框），点「回到我附近」也会记下；有了就按远近排
+const mpKm=p=>MP.me?km(MP.me,{lat:+p.lat,lng:+p.lng}):null;
+const mpDist=d=>d==null?'':d<1?Math.max(50,Math.round(d*20)*50)+' m':(d<10?d.toFixed(1):Math.round(d))+' km';
+function mpNear(){try{if(MP.me||!navigator.geolocation||!navigator.permissions||!navigator.permissions.query)return;
+  navigator.permissions.query({name:'geolocation'}).then(s=>{if(s&&s.state==='granted')navigator.geolocation.getCurrentPosition(p=>{MP.me={lat:p.coords.latitude,lng:p.coords.longitude};mpDraw()},()=>{},{timeout:8000,maximumAge:3e5})},()=>{})}catch(_){}}
 const mpReal=()=>typeof NBQ_REAL!=='undefined'&&NBQ_REAL&&typeof NBQ_NET!=='undefined'&&!!NBQ_NET;
 async function mpGet(path,q){if(!mpReal())return null;return NBQ_NET.get(path,q,{anon:true})}
 // 列表：先画手上有的，再问服务器；没连上又没有数据 = fail；连上了 = 以服务器为准
@@ -49,19 +57,19 @@ const mpUser=(pr,id)=>{const p=pr&&pr[id];return p&&!p.gone&&typeof nbqFromUser=
 // 没照片的样子：类型图标 + 区名的浅色占位（不留空白框）
 const mpPh=(p,big)=>{const ph=p.cover&&p.cover.photo,u=ph&&(big?ph.url||ph.t:ph.t||ph.b);
   return u?`<span class="mp-ph${big?' big':''}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async"></span>`
-    :`<span class="mp-ph none${big?' big':''} k-${esc(p.kind)}" aria-hidden="true"><i>${p.kind==='wall'?'▥':'◩'}</i><small>${esc(p.suburb||'')}</small></span>`};
-const mpPin=p=>`<div class="mp-pin${p.status==='pending'?' wait':''}${MP.sel===p.no?' sel':''}" data-mp="pin" data-no="${p.no}"><i></i>${esc(mpTitle(p))}</div>`;   // 待审核的点也写用户起的名字（灰色图钉），状态写在卡片和详情里
+    :`<span class="mp-ph none${big?' big':''} k-${esc(p.kind)}" aria-hidden="true"><i>${mpIcon()}</i><small>${esc(p.suburb||'')}</small></span>`};
+const mpPin=p=>`<div class="mp-pin${p.status==='pending'?' wait':''}${MP.sel===p.no?' sel':''}" data-mp="pin" data-no="${p.no}"><span class="mp-pi">${mpIcon()}</span><b>${esc(mpTitle(p))}</b></div>`;   // 平时只露砖墙图标，选中才出名字；待审核的点也写用户起的名字（灰色），状态写在卡片和详情里
 const mpCard=p=>`<button class="mp-card${p.status==='pending'?' wait':''}" data-mp="open" data-no="${p.no}">${mpPh(p)}<span class="mp-cb"><b>${esc(mpTitle(p))}</b>
-  <small>${esc(mpKind(p.kind))}${p.suburb?' · '+esc(p.suburb):''}</small>
-  <span class="mp-cl">${p.status==='pending'?'等审核，通过后大家就能看到':p.last?'「'+esc(p.last.body)+'」':'还没有人写感受'}</span></span></button>`;
-const mpGuest=()=>mpUid()?'':`<button class="mp-guest" data-mp="login">登录后可以标记${esc(mpL().noun)}、写感受</button>`;
+  <small>${[mpKind(p.kind),mpDist(mpKm(p)),p.suburb].filter(Boolean).map(esc).join(' · ')}</small>
+  <span class="mp-cl">${p.status==='pending'?'等审核，通过后大家就能看到':p.last?'「'+esc(p.last.body)+'」':'还没有人写感受'}</span>${+p.feels&&p.last?`<small class="mp-cn">${+p.feels} 条感受 · ${mpAgo(p.last.at)}</small>`:''}</span></button>`;
+const mpGuest=()=>mpUid()?'':`<p class="mp-guest">不用登录也能看 · <button data-mp="login">登录</button>后可以标${esc(mpL().noun)}、写感受</p>`;
 function mpListHTML(){const L=mpL();
   if(MP.state==='loading')return '<div class="mp-skel" aria-busy="true"><i></i><i></i></div>';
   if(MP.state==='off')return '<div class="mp-empty"><b>地图暂时关闭了</b><span>过一会儿再来看看</span></div>';
   if(MP.state==='fail')return `<div class="mp-empty"><b>${typeof navigator!=='undefined'&&navigator.onLine===false?'没有网络':'地图没加载出来'}</b><button class="mp-btn" data-mp="reload">重试</button></div>`;
-  const ps=(MP.data.places||[]);
-  return (MP.stale?'<p class="mp-stale">没连上网络，显示的是上次的内容</p>':'')+(ps.length?`<div class="mp-car" id="mpCar">${ps.map(mpCard).join('')}</div>`
-    :`<div class="mp-empty"><b>还没有${esc(L.noun)}</b><span>知道附近哪里能对墙打？标一个给大家</span></div>`)}
+  let ps=(MP.data.places||[]);if(MP.me)ps=ps.slice().sort((a,b)=>mpKm(a)-mpKm(b));
+  return (MP.stale?'<p class="mp-stale">没连上网络，显示的是上次的内容</p>':'')+(ps.length?`<div class="mp-lh"><b>${MP.me?'离你最近':ps.length+' 处'+esc(L.noun)}</b><button class="mp-add" data-mp="add">＋ 标一个</button></div><div class="mp-car" id="mpCar">${ps.map(mpCard).join('')}</div>`
+    :`<div class="mp-empty">${mpIcon('mp-eic')}<b>还没有${esc(L.noun)}</b><span>知道哪里能对墙打？标一个给大家</span><button class="mp-add" data-mp="add">＋ 标一个${esc(L.noun)}</button></div>`)}
 const mpPageHTML=icon=>`<div class="mp-top"><button class="mp-back" data-mp="back" aria-label="返回"><svg><use href="#${icon}"/></svg></button><b id="mpTitle"></b>
   <button class="mp-share" data-mp="share" aria-label="分享"><svg><use href="#i-share"/></svg></button></div>
   <div class="mp-map" id="mpMap"></div><button class="mp-loc" data-mp="locate" aria-label="回到我附近"><svg><use href="#i-pin"/></svg></button>
@@ -70,16 +78,16 @@ const mpPageHTML=icon=>`<div class="mp-top"><button class="mp-back" data-mp="bac
 function mpDraw(){const pg=document.getElementById('mpPage');if(!pg||pg.hidden)return;const at=mpAt();if(!at)return;
   try{pg.classList.toggle('detail',!!at.no);pg.classList.toggle('picking',!!MP.pick);
     document.getElementById('mpTitle').textContent=at.no&&MP.d.place?mpTitle(MP.d.place):mpL().title;
-    document.getElementById('mpSheet').innerHTML=MP.pick?(typeof mpPickHTML==='function'?mpPickHTML():''):at.no?mpDetailHTML():mpGuest()+mpListHTML()+(MP.state==='ok'?`<button class="mp-add" data-mp="add">＋ 标一个${esc(mpL().noun)}</button>`:'');
+    document.getElementById('mpSheet').innerHTML=MP.pick?(typeof mpPickHTML==='function'?mpPickHTML():''):at.no?mpDetailHTML():mpListHTML()+mpGuest();
     document.querySelector('#mpPage .mp-cross').hidden=!MP.pick;mpMapDraw();mpCarWire()}catch(e){console.error(e)}}
 function mpDetailHTML(){const D=MP.d,p=D.place;
   if(D.state==='loading')return '<div class="mp-skel big" aria-busy="true"><i></i><i></i><i></i></div>';
   if(D.state==='gone')return `<div class="mp-empty"><b>这个地点不在了</b><button class="mp-btn" data-mp="list">看看别的</button></div>`;
   if(D.state==='fail')return `<div class="mp-empty"><b>没加载出来</b><button class="mp-btn" data-mp="reone">重试</button></div>`;
   const nav=venMapURL({name:p.name||mpL().noun,suburb:p.suburb,at:[+p.lat,+p.lng]}),wait=p.status==='pending',no=p.status==='rejected';
-  return `${mpPh(p,true)}<div class="mp-dh"><b>${esc(mpTitle(p))}</b><span class="mp-chip">${esc(mpKind(p.kind))}</span>${wait?'<span class="mp-chip wait">待审核</span>':no?'<span class="mp-chip wait">没通过</span>':''}${p.suburb?`<small>${esc(p.suburb)}</small>`:''}</div>
+  return `${mpPh(p,true)}<div class="mp-dh"><b>${esc(mpTitle(p))}</b><span class="mp-chip">${esc(mpKind(p.kind))}</span>${wait?'<span class="mp-chip wait">待审核</span>':no?'<span class="mp-chip wait">没通过</span>':''}${p.suburb||MP.me?`<small>${[p.suburb,MP.me?'离你 '+mpDist(mpKm(p)):''].filter(Boolean).map(esc).join(' · ')}</small>`:''}</div>
   ${wait?'<p class="mp-note">你标的地点在等审核，通过后大家就能看到，你写的感受也会一起放出来。</p>':no?`<p class="mp-note bad">这个地点没通过审核：${esc(MP_REJECT[p.reject_reason]||'不符合要求')}。只有你看得到。</p>`:''}
-  <div class="mp-acts"><a class="mp-btn" href="${esc(nav)}" target="_blank" rel="noopener">导航过去</a>${p.status==='verified'?`<button class="mp-btn p" data-mp="feel">写感受</button>`:''}</div>
+  <div class="mp-acts"><a class="mp-btn p" href="${esc(nav)}" target="_blank" rel="noopener">导航过去</a>${p.status==='verified'?`<button class="mp-btn" data-mp="feel">写感受</button>`:''}</div>
   <h5 class="mp-h">大家的感受${p.feels?` · ${+p.feels}`:''}</h5>
   ${D.posts.length?D.posts.map(x=>mpFeelHTML(x,D.profiles)).join('')+(D.next?'<button class="mp-more" data-mp="more">看更多</button>':''):'<p class="mp-none">还没有人写感受，来写第一条</p>'}`}
 const MP_REJECT={dup:'附近已经有这个点了',place:'位置不对',unplayable:'这里没法对墙打',private:'私人场地，外人进不去',photo:'照片不合适',other:'不符合地图的要求'};
@@ -91,20 +99,20 @@ function mpMapDraw(){const el=document.getElementById('mpMap');if(!el||typeof L=
   if(!MP.lf){MP.lf=L.map(el,{zoomControl:false,attributionControl:false}).setView([CITY.lat,CITY.lng],12);
     const tl=L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_4wk5_1_309fd2f059d35610107a84a1',{maxZoom:19});if(typeof tileRetry==='function')tileRetry(tl);tl.addTo(MP.lf);
     L.control.attribution({position:'bottomleft',prefix:false}).addAttribution('© OpenStreetMap © CARTO').addTo(MP.lf);MP.grp=L.layerGroup().addTo(MP.lf);MP.fit=false}
-  MP.grp.clearLayers();const pin=p=>L.marker([+p.lat,+p.lng],{icon:L.divIcon({className:'pinwrap',html:mpPin(p),iconSize:[0,0]})}).on('click',()=>{const a=mpAt();if(a&&!a.no)mpSelect(p.no,true)}).addTo(MP.grp);   // Leaflet 自己吃掉图钉上的点击，事件要挂在 marker 上
+  MP.grp.clearLayers();const pin=p=>L.marker([+p.lat,+p.lng],{icon:L.divIcon({className:'pinwrap',html:mpPin(p),iconSize:[0,0]})}).on('click',()=>{const a=mpAt();if(a&&!a.no)mpSelect(p.no,true)}).setZIndexOffset(MP.sel===p.no?1e3:0).addTo(MP.grp);   // Leaflet 自己吃掉图钉上的点击，事件要挂在 marker 上
   const dp=at&&at.no&&MP.d.place;if(dp){pin(dp);setTimeout(()=>{MP.lf.invalidateSize();MP.lf.setView([+dp.lat,+dp.lng],15,{animate:false})},30);return}
   ps.forEach(pin);setTimeout(()=>{MP.lf.invalidateSize();if(!MP.fit&&ps.length&&!MP.pick){MP.fit=true;MP.lf.fitBounds(L.latLngBounds(ps.map(p=>[+p.lat,+p.lng])).pad(.2),{animate:false,maxZoom:14})}},30)}
 // 卡片横滑：停下时选中中间那张、地图跟过去
 function mpCarWire(){const c=document.getElementById('mpCar');if(!c||c._w)return;c._w=1;c.addEventListener('scroll',()=>{clearTimeout(c._t);c._t=setTimeout(()=>{const mid=c.scrollLeft+c.clientWidth/2;let best=null,bd=1e9;
   c.querySelectorAll('.mp-card').forEach(x=>{const d=Math.abs(x.offsetLeft+x.clientWidth/2-mid);if(d<bd){bd=d;best=x}});if(best)mpSelect(+best.dataset.no,false)},120)},{passive:true})}
 function mpSelect(no,scroll){MP.sel=no;const p=((MP.data&&MP.data.places)||[]).find(x=>x.no===no);if(!p)return;
-  document.querySelectorAll('#mpPage .mp-pin').forEach(x=>x.classList.toggle('sel',+x.dataset.no===no));if(MP.lf)MP.lf.panTo([+p.lat,+p.lng]);
+  document.querySelectorAll('#mpPage .mp-pin').forEach(x=>x.classList.toggle('sel',+x.dataset.no===no));if(MP.grp)MP.grp.eachLayer(m=>{const e=m.getElement&&m.getElement(),d=e&&e.querySelector('.mp-pin');if(d)m.setZIndexOffset(+d.dataset.no===no?1e3:0)});if(MP.lf)MP.lf.panTo([+p.lat,+p.lng]);
   if(scroll){const el=document.querySelector(`#mpPage .mp-card[data-no="${no}"]`);el&&el.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})}}
 // ---- 地址与进出 ----
 function mpGo(no,replace){const h='#/map/'+MP.layer+(no?'/'+no:'');if(replace)try{history.replaceState(null,'',h)}catch(_){location.hash=h}else location.hash=h;mpSync()}
 function mpSync(){const pg=document.getElementById('mpPage');if(!pg)return;const at=mpAt(),was=pg.hidden;pg.hidden=!at;document.documentElement.classList.toggle('mp-on',!!at);
   if(!at){MP.pushed=false;MP.pick=null;return}
-  MP.layer=at.layer;if(was||!MP.data)mpLoad();if(at.no&&MP.d.no!==at.no)mpLoadOne(at.no);else mpDraw()}
+  MP.layer=at.layer;if(was)mpNear();if(was||!MP.data)mpLoad();if(at.no&&MP.d.no!==at.no)mpLoadOne(at.no);else mpDraw()}
 function mpDrop(){try{history.replaceState(null,'',location.pathname+location.search+'#/')}catch(_){}mpSync()}
 function mpLeave(){if(MP.pick){MP.pick=null;mpDraw();return}const at=mpAt();if(at&&at.no&&!MP.pushed){mpGo(null,true);return}if(MP.pushed)history.back();else mpDrop()}
 function mpOpen(no){if(!mpAt())MP.pushed=true;mpGo(no||null)}
@@ -119,7 +127,7 @@ function mpClick(e){const b=e.target.closest('[data-mp]');if(!b||!b.closest('#mp
   if(k==='open')return mpGo(+b.dataset.no);   // 卡片点一下就进详情；选中（地图跟着移）靠左右滑卡片和点图钉
   if(k==='pin')return mpSelect(+b.dataset.no,true);if(k==='post')return mpOpenPost(b.dataset.id);
   if(k==='locate')return mpLocate();if(typeof mpAct==='function')return mpAct(k,b,e)}
-function mpLocate(){if(!MP.lf||!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(p=>MP.lf.setView([p.coords.latitude,p.coords.longitude],15),()=>toast('没拿到你的位置'),{timeout:8000,maximumAge:6e4})}
+function mpLocate(){if(!MP.lf||!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(p=>{MP.me={lat:p.coords.latitude,lng:p.coords.longitude};MP.lf.setView([MP.me.lat,MP.me.lng],15);mpDraw()},()=>toast('没拿到你的位置'),{timeout:8000,maximumAge:6e4})}
 /* 外壳调用：host 挂载点、icon 返回图标。出错不能挡首页。 */
 function mpStart(host,icon){if(!NBQ_MAP_ON)return;
   try{mpFromPath();const p=document.createElement('div');p.id='mpPage';p.className='mp-page';p.hidden=true;p.innerHTML=mpPageHTML(icon);host.appendChild(p);

@@ -69,6 +69,12 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     // 图钉：Leaflet 自己处理图钉上的点击（不冒泡到页面），点击挂在 marker 上；这里直接让 marker 收到点击
     await E(pg, () => MP.grp.eachLayer(m => { if (Math.abs(m.getLatLng().lat + 37.799) < 1e-6) m.fire('click') })); await pg.settle(300);
     T(F + ' 点图钉：选中那个点（不进详情）', await E(pg, () => MP.sel === 2 && location.hash === '#/map/wall'), await E(pg, () => [MP.sel, location.hash]));
+    // 12-19 HAN 选的方向一：图钉只露砖墙图标、选中才出名字；没照片的卡片用砖墙占位；游客提示是一行灰字；有位置就写距离并按远近排
+    T(F + ' 图钉：都有砖墙图标，只有选中的露名字', await E(pg, () => { const v = n => { const b = document.querySelector('#mpMap .mp-pin[data-no="' + n + '"] b'); return !!b && getComputedStyle(b).display !== 'none' }; return document.querySelectorAll('#mpMap .mp-pin svg.mp-ic').length === 2 && v(2) && !v(1) }));
+    T(F + ' 卡片：没照片用砖墙占位；列表头有「＋ 标一个」；游客提示是灰字不是色块', await E(pg, () => !!document.querySelector('#mpSheet .mp-card .mp-ph.none svg') && !!document.querySelector('#mpSheet .mp-lh [data-mp="add"]') && document.querySelector('#mpSheet .mp-guest').tagName === 'P'));
+    await E(pg, () => { MP.me = { lat: -37.7990, lng: 144.9790 }; mpDraw() });
+    T(F + ' 有位置：卡片按远近排、写距离，列表头写「离你最近」', await E(pg, () => { const c = [...document.querySelectorAll('#mpSheet .mp-card')]; return c[0].dataset.no === '2' && /\d+ m|km/.test(c[0].textContent) && /离你最近/.test(document.querySelector('#mpSheet .mp-lh').textContent) }), await E(pg, () => document.getElementById('mpSheet').innerText.slice(0, 200)));
+    await E(pg, () => { MP.me = null; mpDraw() });
     await pg.click('#mpPage .mp-card[data-no="1"]'); await wait(pg, () => /早上七点前/.test(document.getElementById('mpSheet').innerText));
     T(F + ' 点卡片：进详情 #/map/wall/1，感受列表出来', await E(pg, () => location.hash === '#/map/wall/1') && /早上七点前基本没人/.test(await sheet(pg)) && /大家的感受 · 2/.test(await sheet(pg)), await E(pg, () => location.hash));
     T(F + ' 导航链接用坐标（Google 地图 daddr=纬度,经度）', await E(pg, () => { const a = [...document.querySelectorAll('#mpSheet a.mp-btn')].find(x => /导航/.test(x.textContent)); return !!a && a.href === 'https://maps.google.com/?daddr=' + encodeURIComponent('-37.783500,144.961500') && a.target === '_blank' }));
