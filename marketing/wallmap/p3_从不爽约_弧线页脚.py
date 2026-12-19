@@ -212,14 +212,8 @@ from lib import ball, COMMON
 svg += ball('C3', bx, by, 10, rot=-30)
 body = f'''
 {svg}
-<g font-family={C.SANS!r}>
-  <text x="84" y="128" font-size="24" letter-spacing="5" fill="{C.GREEN}" font-weight="500">—— 新上线 · 墨尔本网球墙地图 ——</text>
-</g>
-<g font-family={C.SERIF!r} font-weight="700" fill="{C.DEEP}">
-  <text x="76" y="276" font-size="96" letter-spacing="3">这些球友，</text>
-  <text x="76" y="396" font-size="96" letter-spacing="3">从不爽约。</text>
-</g>
-<text x="80" y="478" font-family={C.SERIF!r} font-size="40" font-weight="600" letter-spacing="3" fill="{C.GREEN}">约不到人的那天，它们都在。</text>
+<text x="80" y="140" font-family={C.SERIF!r} font-size="44" font-weight="700" letter-spacing="4" fill="{C.DEEP}">新上线 墨尔本网球墙地图</text>
+<text x="82" y="196" font-family={C.SERIF!r} font-size="26" font-weight="500" letter-spacing="3" fill="{C.GREEN}">约不到人的那天，他们都在。</text>
 <path d="M0 1268 Q540 1176 1080 1268 L1080 1350 L0 1350 Z" fill="{C.DEEP}"/>
 <path d="M0 1268 Q540 1176 1080 1268" fill="none" stroke="#F3ECDD" stroke-opacity=".35" stroke-width="1.5"/>
 {C.logo(540, 1272, 150)}
