@@ -78,3 +78,5 @@ async function mpSubmit(){if(MP_W.busy)return;const add=MP_W.mode==='add',t=docu
 function mpDemoWrite(add,v){if(add){const no=900+MP_DEMO.places.length;MP_DEMO.places.push({id:'d'+no,no,kind:v.kind,name:v.name,suburb:'',lat:MP_W.lat,lng:MP_W.lng,status:'pending',mine:true,cover:null,feels:1,last:{body:v.body,at:Date.now()}});
   MP_DEMO.posts[no]=[{id:'dp'+no,user_id:mpUid(),body:v.body,balls:0,replies:0,publish_at:Date.now(),photos:[]}];mpLoad().then(()=>mpGo(no))}
   else{(MP_DEMO.posts[MP_W.no]=MP_DEMO.posts[MP_W.no]||[]).unshift({id:'dp'+Date.now(),user_id:mpUid(),body:v.body,balls:0,replies:0,publish_at:Date.now(),photos:[]});mpLoadOne(MP_W.no)}}
+// 键盘弹起时把正在填的框挪进弹层可见区（公共实现 0157，ADR 0026 L5；弹层自己不写 focusin / scrollTop）
+if(typeof NbqKb!=='undefined')NbqKb.reveal({match:'.mp-sheetbox input,.mp-sheetbox textarea'});

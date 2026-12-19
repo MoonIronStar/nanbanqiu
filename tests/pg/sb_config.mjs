@@ -1,7 +1,7 @@
 // 第七批 S4：场边配置下发（schema ㉕ 末尾）。后台改草稿 → 发布成版本 → 前台读 sb_config(版本号)；退回；操作留痕；权限；
 //   以及前台设计稿（南伴球_场边设计稿_v35.html）、正式后台（南伴球_后台.html 里场边四页的配置，A1 并入）和数据库第 1 版配置是同一份（话题、问题、开头、时段、周历、设置……）
 import fs from 'fs'; import vm from 'vm'; import { createRequire } from 'module'; import path from 'path'; import { fileURLToPath } from 'url';
-import { startCluster, loadSchema } from './cluster.mjs';
+import { startCluster, loadSchema, SB_CONFIG_V1_RESET } from './cluster.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
@@ -32,7 +32,7 @@ try {
     && J({ ...vm2.config, topics: vm2.config.topics.filter(t => t.id !== 'walls') }) === J(v1.config) && vm2.config.topics.some(t => t.id === 'walls' && !t.active && !t.suggest), vm2 && vm2.note);
   T('最新版本 = 正式配置表导出', J(vm2 && vm2.config) === J(await cfg()));
   // 下面的发布 / 退回流程从设计稿第 1 版起算：拿掉地图迁移加的那一层（版本 2、地图层、话题 walls），序号回到 1
-  await q(`delete from map_layers; delete from sb_topics where id = 'walls'; delete from sb_config_versions where version > 1; select setval('sb_config_versions_version_seq', 1)`);
+  await q(SB_CONFIG_V1_RESET);
   T('第 1 版 = 正式配置表导出', J(v1.config) === J(await cfg()));
   const A = fs.readFileSync(path.join(DIR, '南伴球_后台.html'), 'utf8'), F = fs.readFileSync(path.join(DIR, '南伴球_场边设计稿_v35.html'), 'utf8');
   const grab = (h, name, end) => { const i = h.indexOf(`const ${name}=`); if (i < 0) return null; const j = h.indexOf(end, i); return vm.runInNewContext('(' + h.slice(i + name.length + 7, j + end.length - 1) + ')') };
