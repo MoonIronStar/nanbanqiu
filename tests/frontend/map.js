@@ -22,6 +22,7 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     const pg = await ctx.newPage(); pg.on('pageerror', e => errs.push((web ? 'Web ' : 'PWA ') + e.message));
     await M.install(pg, { DIR, html: web ? '南伴球_Web.html' : '南伴球_PWA.html' });
     const S = { log: [], near: [], made: null };
+    await pg.route('https://nanbanqiu.app/vendor/leaflet/leaflet.css', r => r.fulfill({ status: 200, contentType: 'text/css', body: fs.readFileSync(path.join(DIR, 'vendor/leaflet/leaflet.css')) }));
     await pg.route('https://nanbanqiu.app/vendor/leaflet/leaflet.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(DIR, 'vendor/leaflet/leaflet.js')) }));
     await pg.route('https://nanbanqiu.app/api/map/**', async r => {
       const q = r.request(), u = new URL(q.url()), p = u.pathname, m = q.method(), h = q.headers(), body = q.postData() ? JSON.parse(q.postData()) : null, J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
@@ -63,7 +64,8 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     T(F + ' 没登录：只看到已验证的点，有「登录后可以标记」', await E(pg, () => document.querySelectorAll('#mpPage .mp-card').length === 2 && !!document.querySelector('#mpPage [data-mp="login"]')));
     T(F + ' 卡片：没名字的点显示类型，没感受写「还没有人写感受」', /适合对墙打/.test(await sheet(pg)) && /还没有人写感受/.test(await sheet(pg)) && /墙很宽/.test(await sheet(pg)));
     T(F + ' 地图上有图钉（Leaflet 画出来）', await wait(pg, () => document.querySelectorAll('#mpMap .mp-pin').length === 2));
-    await pg.click('#mpMap .mp-pin[data-no="2"]'); await pg.settle(300);
+    // 图钉：Leaflet 自己处理图钉上的点击（不冒泡到页面），点击挂在 marker 上；这里直接让 marker 收到点击
+    await E(pg, () => MP.grp.eachLayer(m => { if (Math.abs(m.getLatLng().lat + 37.799) < 1e-6) m.fire('click') })); await pg.settle(300);
     T(F + ' 点图钉：选中那个点（不进详情）', await E(pg, () => MP.sel === 2 && location.hash === '#/map/wall'), await E(pg, () => [MP.sel, location.hash]));
     await pg.click('#mpPage .mp-card[data-no="1"]'); await wait(pg, () => /早上七点前/.test(document.getElementById('mpSheet').innerText));
     T(F + ' 点卡片：进详情 #/map/wall/1，感受列表出来', await E(pg, () => location.hash === '#/map/wall/1') && /早上七点前基本没人/.test(await sheet(pg)) && /大家的感受 · 2/.test(await sheet(pg)), await E(pg, () => location.hash));
@@ -101,7 +103,7 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     await pg.click('.mp-sheetbox [data-mp="submit"]'); await wait(pg, () => location.hash === '#/map/wall/4');
     const sub = S.log.find(x => x.m === 'POST' && x.p === '/api/map/wall');
     T(F + ' 提交：类型 / 名字 / 坐标 / 感受 / 照片为空，带幂等键', !!sub && sub.body.kind === 'spot' && sub.body.name === 'Fitzroy 停车场墙' && sub.body.body === '墙面平整，回弹很稳' && Array.isArray(sub.body.photos) && sub.body.photos.length === 0 && sub.body.lat === near.body.lat && !!sub.idk, sub);
-    const sbGone = () => { const x = document.querySelector('.mp-sheetbox'); return !x || !x.offsetParent };
+    const sbGone = () => !document.querySelector('#sheet.show,#mbg.show');   // 手机底部弹层 / 电脑弹窗收起 = 去掉 show（节点留着）
     T(F + ' 提交后：弹层收起，跳到新点详情，写着在等审核', await E(pg, sbGone) && /在等审核/.test(await sheet(pg)), await sheet(pg));
     // 附近已有同一个点 → 先问；选「是它」去它那里
     S.near = [{ ...P[1], m: 12 }]; await pg.click('#mpPage [data-mp="back"]'); await pg.settle(300);
