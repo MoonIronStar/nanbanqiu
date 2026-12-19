@@ -20,7 +20,7 @@ function mpAct(k,b){
   if(k==='submit')return mpSubmit();
   if(k==='cancel')return mpSheetClose()}
 // ① 准星：地图正中就是要标的位置
-function mpPickStart(){MP.pick={step:'aim'};if(MP.lf&&MP.lf.getZoom()<15)MP.lf.setZoom(16);mpDraw()}
+function mpPickStart(){if(!MP.lf){toast('地图还没加载出来，稍后再试');return}MP.pick={step:'aim'};if(MP.lf&&MP.lf.getZoom()<15)MP.lf.setZoom(16);mpDraw()}
 function mpPickHTML(){const P=MP.pick;
   if(P.step==='near')return `<p class="mp-q">附近已经有人标过，是同一个地方吗？</p>${P.near.map(p=>`<button class="mp-card" data-mp="same" data-no="${p.no}">${mpPh(p)}<span class="mp-cb"><b>${esc(mpTitle(p))}</b><small>${esc(mpKind(p.kind))} · 约 ${Math.round(+p.m||0)} 米</small><span class="mp-cl">是它，去写感受</span></span></button>`).join('')}
     <div class="mp-acts"><button class="mp-btn" data-mp="pickno">取消</button><button class="mp-btn p" data-mp="notsame">不是，继续标</button></div>`;

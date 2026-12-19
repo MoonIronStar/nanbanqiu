@@ -1,0 +1,120 @@
+// 网球墙地图（ADR 0033，0620 / 0621 / 0622）：真实模式（nanbanqiu.app）+ 假接口，两端各走一遍。
+// 要证明的事：① 开关关 = 没有地图页，#/map 链接不起作用；② 对外链接 /melbourne/walls、/w/<编号> 能直接进（不登录也能看），
+// 已合并的点跳到新编号，下线的点说「不在了」；③ 详情：感受列表、导航用坐标；④ 登录后标新点：准星 → 查附近 → 弹层 → 提交带幂等键、
+// 感受必填、字数上限跟场边配置；附近有同一个点 → 先问；⑤ 写感受；⑥ 审核结果通知的文案和点开去向；⑦ 没有脚本错误。
+const { chromium } = require('playwright'); const M = require('../lib/side_net_mock.js'); const path = require('path'); const fs = require('fs');
+const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 400))) };
+const iso = d => new Date(M.NOW - d * 864e5).toISOString();
+const P = {
+  1: { id: 'p1', no: 1, kind: 'wall', name: 'Princes Park 练习墙', suburb: 'Carlton North', lat: -37.7835, lng: 144.9615, attrs: {}, status: 'verified', mine: false, created_at: iso(9), reject_reason: null, feels: 2, last: { body: '墙很宽，两个人同时打也够', at: iso(2) }, cover: null },
+  2: { id: 'p2', no: 2, kind: 'spot', name: null, suburb: 'Fitzroy', lat: -37.7990, lng: 144.9780, attrs: {}, status: 'verified', mine: false, created_at: iso(5), reject_reason: null, feels: 0, last: null, cover: null },
+  3: { id: 'p3', no: 3, kind: 'wall', name: '我标的墙', suburb: 'Brunswick', lat: -37.7670, lng: 144.9610, attrs: {}, status: 'pending', mine: true, created_at: iso(1), reject_reason: null, feels: 1, last: null, cover: null } };
+const LAYER = { key: 'wall', title: '墨尔本网球墙', city: 'melb', topic_id: 'walls', kinds: [{ k: 'wall' }, { k: 'spot' }], attrs: [], photo_max: 1, dup_m: 30, active: true };
+const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, photos: [], status: 'visible', balls: 3, replies: 1, publish_at: iso(2), mine: false });
+
+(async () => {
+  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+  const errs = [];
+  const open = async ({ web = false, flag = '1', signIn = false, url = 'https://nanbanqiu.app/' } = {}) => {
+    const ctx = await b.newContext(web ? { viewport: { width: 1360, height: 900 } } : { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    if (flag) await ctx.addInitScript(v => localStorage.setItem('nbq_ff_map', v), flag);
+    const pg = await ctx.newPage(); pg.on('pageerror', e => errs.push((web ? 'Web ' : 'PWA ') + e.message));
+    await M.install(pg, { DIR, html: web ? '南伴球_Web.html' : '南伴球_PWA.html' });
+    const S = { log: [], near: [], made: null };
+    await pg.route('https://nanbanqiu.app/vendor/leaflet/leaflet.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(DIR, 'vendor/leaflet/leaflet.js')) }));
+    await pg.route('https://nanbanqiu.app/api/map/**', async r => {
+      const q = r.request(), u = new URL(q.url()), p = u.pathname, m = q.method(), h = q.headers(), body = q.postData() ? JSON.parse(q.postData()) : null, J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
+      S.log.push({ m, p, body, idk: h['idempotency-key'] || null, auth: !!h.authorization });
+      if (m === 'GET' && p === '/api/map/wall') return J(200, { layer: LAYER, places: [P[1], P[2], ...(h.authorization ? [P[3]] : []), ...(S.made ? [S.made] : [])] });
+      let mm = p.match(/^\/api\/map\/wall\/(\d+)$/);
+      if (m === 'GET' && mm) { const no = +mm[1];
+        if (no === 7) return J(200, { moved_to: 1 });
+        const x = no === 4 ? S.made : P[no]; if (!x || (x.status !== 'verified' && !h.authorization)) return J(404, { error: 'not_found' });
+        return J(200, { place: x, posts: no === 1 ? [POST('f1', '墙很宽，两个人同时打也够'), POST('f2', '早上七点前基本没人')] : [], next: null, topics: {}, profiles: {} }) }
+      if (m === 'POST' && p === '/api/map/wall/nearby') return J(200, { places: S.near });
+      if (m === 'POST' && p === '/api/map/wall') { S.made = { ...P[3], id: 'p4', no: 4, name: body.name, kind: body.kind, lat: body.lat, lng: body.lng, last: null }; return J(200, { id: 'p4', no: 4, status: 'pending', suburb: 'Brunswick', post_id: 'f9' }) }
+      if (m === 'POST' && p === '/api/map/place/1/feel') return J(200, { id: 'f10', no: 1 });
+      return J(404, { error: 'not_found' }) });
+    if (signIn) await M.signIn(pg); else { await pg.goto(url); await pg.settle(900) }
+    if (signIn && url !== 'https://nanbanqiu.app/') { await pg.goto(url); await pg.settle(900) }
+    return { pg, S, ctx } };
+  const E = (pg, f, a) => pg.evaluate(f, a);
+  const shown = pg => E(pg, () => { const e = document.getElementById('mpPage'); return !!(e && !e.hidden && e.offsetHeight > 200) });
+  const wait = (pg, f, a) => pg.waitForFunction(f, a, { timeout: 8000, polling: 50 }).then(() => true, () => false);
+  const sheet = pg => E(pg, () => (document.getElementById('mpSheet') || {}).innerText || '');
+
+  for (const web of [false, true]) {
+    const F = web ? 'Web' : 'PWA';
+    // ① 开关关（正式站默认关）
+    let { pg, ctx } = await open({ web, flag: '0', url: 'https://nanbanqiu.app/#/map/wall' });
+    T(F + ' 开关关：没有地图页，打开 #/map/wall 也不出现', await E(pg, () => !document.getElementById('mpPage')));
+    T(F + ' 开关关：没有 mpOpen 之外的地图节点', await E(pg, () => document.querySelectorAll('.mp-page,.mp-sheetbox').length === 0)); await ctx.close();
+
+    // ② 对外链接：不登录直接打开 /melbourne/walls
+    ({ pg, ctx } = await open({ web, url: 'https://nanbanqiu.app/melbourne/walls' }));
+    await wait(pg, () => document.querySelectorAll('#mpPage .mp-card').length >= 2);
+    T(F + ' /melbourne/walls：换成站内地址 /melbourne/#/map/wall，地图页打开', (await shown(pg)) && await E(pg, () => location.pathname === '/melbourne/' && location.hash === '#/map/wall'), await E(pg, () => location.href));
+    T(F + ' 标题 = 城市名 + 网球墙', await E(pg, () => document.getElementById('mpTitle').textContent === '墨尔本网球墙'));
+    T(F + ' 没登录：只看到已验证的点，有「登录后可以标记」', await E(pg, () => document.querySelectorAll('#mpPage .mp-card').length === 2 && !!document.querySelector('#mpPage [data-mp="login"]')));
+    T(F + ' 卡片：没名字的点显示类型，没感受写「还没有人写感受」', /适合对墙打/.test(await sheet(pg)) && /还没有人写感受/.test(await sheet(pg)) && /墙很宽/.test(await sheet(pg)));
+    T(F + ' 地图上有图钉（Leaflet 画出来）', await wait(pg, () => document.querySelectorAll('#mpMap .mp-pin').length === 2));
+    await pg.click('#mpPage .mp-card[data-no="1"]'); await wait(pg, () => /早上七点前/.test(document.getElementById('mpSheet').innerText));
+    T(F + ' 点卡片：进详情 #/map/wall/1，感受列表出来', await E(pg, () => location.hash === '#/map/wall/1') && /早上七点前基本没人/.test(await sheet(pg)) && /大家的感受 · 2/.test(await sheet(pg)), await E(pg, () => location.hash));
+    T(F + ' 导航链接用坐标（Google 地图 daddr=纬度,经度）', await E(pg, () => { const a = [...document.querySelectorAll('#mpSheet a.mp-btn')].find(x => /导航/.test(x.textContent)); return !!a && a.href === 'https://maps.google.com/?daddr=' + encodeURIComponent('-37.783500,144.961500') && a.target === '_blank' }));
+    T(F + ' 详情标题 = 点的名字', await E(pg, () => document.getElementById('mpTitle').textContent === 'Princes Park 练习墙'));
+    await pg.click('#mpPage [data-mp="back"]'); await pg.settle(300);
+    T(F + ' 详情里返回：回到整张地图', await E(pg, () => location.hash === '#/map/wall') && await shown(pg));
+    await ctx.close();
+
+    ({ pg, ctx } = await open({ web, url: 'https://nanbanqiu.app/w/7' }));
+    T(F + ' /w/7（已合并）：跳到新编号 #/map/wall/1', await wait(pg, () => location.hash === '#/map/wall/1' && /Princes Park/.test(document.getElementById('mpTitle').textContent)), await E(pg, () => location.href)); await ctx.close();
+    ({ pg, ctx } = await open({ web, url: 'https://nanbanqiu.app/w/99' }));
+    T(F + ' /w/99（不存在 / 下线）：写「这个地点不在了」，能去看别的', await wait(pg, () => /这个地点不在了/.test(document.getElementById('mpSheet').innerText) && !!document.querySelector('#mpSheet [data-mp="list"]'))); await ctx.close();
+  }
+
+  // ④⑤⑥ 登录后（手机端走一遍写入；两端写入代码相同，外壳只差弹层）
+  for (const web of [false, true]) {
+    const F = web ? 'Web' : 'PWA';
+    const { pg, S, ctx } = await open({ web, signIn: true });
+    await E(pg, () => mpOpen()); await wait(pg, () => document.querySelectorAll('#mpPage .mp-card').length === 3);
+    T(F + ' 登录后：自己在审核的点也在，写着等审核；没有登录提示', /等审核/.test(await sheet(pg)) && await E(pg, () => !document.querySelector('#mpPage [data-mp="login"]')));
+    await wait(pg, () => document.querySelectorAll('#mpMap .mp-pin').length === 3);
+    // 标新点：准星 → 就是这里（附近没有）→ 弹层
+    await pg.click('#mpPage [data-mp="add"]'); await pg.settle(300);
+    T(F + ' 标一个：出准星和「就是这里」', await E(pg, () => !document.querySelector('#mpPage .mp-cross').hidden && !!document.querySelector('#mpSheet [data-mp="pickok"]')));
+    await pg.click('#mpSheet [data-mp="pickok"]'); await wait(pg, () => !!document.getElementById('mpBody'));
+    const near = S.log.find(x => x.p === '/api/map/wall/nearby');
+    T(F + ' 就是这里：先问服务器附近（地图中心的坐标）', !!near && Number.isFinite(near.body.lat) && Number.isFinite(near.body.lng) && near.auth, near);
+    T(F + ' 弹层：类型二选一、名字最多 30 字、感受字数上限 = 场边配置', await E(pg, () => document.querySelectorAll('.mp-sheetbox [data-mp="kind"]').length === 2 && document.getElementById('mpName').maxLength === 30 && document.getElementById('mpBody').maxLength === (+SB.CFG.settings.post_max_len || 60)));
+    T(F + ' 照片是可选的（写着「可选」）', await E(pg, () => /可选/.test((document.querySelector('.mp-sheetbox .mp-phadd') || {}).textContent || '')));
+    const n0 = S.log.length; await pg.click('.mp-sheetbox [data-mp="submit"]'); await pg.settle(300);
+    T(F + ' 感受没写不能提交（不发请求）', S.log.slice(n0).every(x => x.m === 'GET'));
+    await pg.click('.mp-sheetbox [data-mp="kind"][data-v="spot"]'); await pg.fill('#mpName', 'Fitzroy 停车场墙'); await pg.click('.mp-sheetbox [data-mp="starter"]');
+    T(F + ' 点开头：填进感受框', await E(pg, () => document.getElementById('mpBody').value === '墙面平整，回弹很稳'));
+    await pg.click('.mp-sheetbox [data-mp="submit"]'); await wait(pg, () => location.hash === '#/map/wall/4');
+    const sub = S.log.find(x => x.m === 'POST' && x.p === '/api/map/wall');
+    T(F + ' 提交：类型 / 名字 / 坐标 / 感受 / 照片为空，带幂等键', !!sub && sub.body.kind === 'spot' && sub.body.name === 'Fitzroy 停车场墙' && sub.body.body === '墙面平整，回弹很稳' && Array.isArray(sub.body.photos) && sub.body.photos.length === 0 && sub.body.lat === near.body.lat && !!sub.idk, sub);
+    T(F + ' 提交后：弹层收起，跳到新点详情，写着在等审核', await E(pg, () => !document.querySelector('.mp-sheetbox')) && /在等审核/.test(await sheet(pg)), await sheet(pg));
+    // 附近已有同一个点 → 先问；选「是它」去它那里
+    S.near = [{ ...P[1], m: 12 }]; await pg.click('#mpPage [data-mp="back"]'); await pg.settle(300);
+    await pg.click('#mpPage [data-mp="add"]'); await pg.settle(200); await pg.click('#mpSheet [data-mp="pickok"]');
+    T(F + ' 附近有已验证的点：先问「是同一个地方吗」，写着距离', await wait(pg, () => /是同一个地方吗/.test(document.getElementById('mpSheet').innerText) && /约 12 米/.test(document.getElementById('mpSheet').innerText)));
+    await pg.click('#mpSheet [data-mp="same"][data-no="1"]'); await wait(pg, () => location.hash === '#/map/wall/1' && !!document.querySelector('#mpSheet [data-mp="feel"]'));
+    T(F + ' 选「是它」：去那个点的详情', await E(pg, () => location.hash === '#/map/wall/1'));
+    // 写感受
+    await pg.click('#mpSheet [data-mp="feel"]'); await wait(pg, () => !!document.getElementById('mpBody'));
+    T(F + ' 写感受弹层：没有类型和名字', await E(pg, () => !document.getElementById('mpName') && !document.querySelector('.mp-sheetbox [data-mp="kind"]')));
+    await pg.fill('#mpBody', '周末下午人多'); await pg.click('.mp-sheetbox [data-mp="submit"]'); await wait(pg, () => !document.querySelector('.mp-sheetbox'));
+    const fe = S.log.find(x => x.m === 'POST' && x.p === '/api/map/place/1/feel');
+    T(F + ' 写感受：发到这个点，带幂等键', !!fe && fe.body.body === '周末下午人多' && !!fe.idk && fe.body.photos.length === 0, fe);
+    // 审核结果通知
+    const tx = await E(pg, () => [ntfText({ kind: 'map_ok' }), ntfText({ kind: 'map_no' })]);
+    T(F + ' 通知文案：通过 / 没通过', tx[0][0] === '你标的网球墙通过审核了' && tx[1][0] === '你标的网球墙这次没通过', tx);
+    await E(pg, () => { mpDrop(); nrOpen({ id: 99, kind: 'map_no', map_layer: 'wall', map_no: 3, read: false, at: Date.now() }) });
+    T(F + ' 点开没通过的通知：去那个点（自己看得到）', await wait(pg, () => location.hash === '#/map/wall/3' && !document.getElementById('mpPage').hidden), await E(pg, () => location.hash));
+    await ctx.close();
+  }
+  T('没有页面报错', !errs.length, errs);
+  await b.close(); console.log(`\nmap: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+})();
