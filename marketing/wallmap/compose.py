@@ -26,10 +26,13 @@ def render_svg(svg, zoom=2):
     return Image.open(io.BytesIO(bytes(b))).convert('RGBA')
 
 
+ZOOM = int(_os.environ.get('NBQ_ZOOM', 2))   # 2=2160x2700，4=4320x5400 高清
+
+
 def compose(bg, body, out, defs=''):
     base = bg if isinstance(bg, Image.Image) else Image.open(bg)
-    base = base.convert('RGBA').resize((2160, 2700))
-    top = render_svg(svg_layer(body, defs))
+    base = base.convert('RGBA').resize((1080 * ZOOM, 1350 * ZOOM), Image.LANCZOS)
+    top = render_svg(svg_layer(body, defs), ZOOM)
     base.alpha_composite(top)
     base.convert('RGB').save(out, optimize=True)
     return out

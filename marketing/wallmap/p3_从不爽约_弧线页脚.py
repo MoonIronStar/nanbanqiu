@@ -12,7 +12,7 @@ sys.path.insert(0, _HERE)
 import persp, compose as C
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/twm/C2.png'
-SCALE = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
+SCALE = float(sys.argv[2]) if len(sys.argv) > 2 else C.ZOOM / 2   # 高清：NBQ_ZOOM=4 即 4320x5400
 d = json.load(open(_os.path.join(_MK, 'digest', 'osm_melb.json')))
 TW, TH = 3600, 4200
 lon0, lat0, ppk = 145.00, -37.84, 130.0      # 纹理中心、每公里像素
@@ -56,10 +56,10 @@ fog = np.clip((dist - 1500) / 3300, 0, 1) ** 1.1
 img = img * (1 - fog) + paper * fog
 img = np.where(info['hit_floor'][..., None], img, paper)
 yy = np.arange(Ho, dtype=np.float32)[:, None, None] / s
-bg = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).resize((2160, 2700), Image.LANCZOS)
+bg = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
 # 纸面颗粒
 a = np.array(bg).astype(np.float32)
-a *= (1 + np.random.default_rng(3).normal(0, .016, (2700, 2160, 1))).astype(np.float32)
+a *= (1 + np.random.default_rng(3).normal(0, .016, (Ho, Wo, 1))).astype(np.float32)
 bg = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 FRONT, TOP, SIDE, MORT = '#C4513A', '#E08A72', '#9E3B28', '#E6D8C2'
