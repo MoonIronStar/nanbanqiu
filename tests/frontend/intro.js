@@ -41,12 +41,15 @@ const FLAG = () => { try { localStorage.setItem('nbq_ff_intro', '1') } catch (_)
     T(f + ' 别的功能被远程熄灭：引导条不受影响', await has(p)); await p.context().close();
 
     // 12-19 澳网期间让位（NBQ_INTRO_AOHUSH_ON；测试域名默认关，这里本机 nbq_ff_intro_aohush=1 打开）：手机端首页有「一起看澳网」入口时，到决赛日（墨尔本）为止不放引导条、不占额度；网页端照常
-    //   结果随真实日期变：赛期结束前断言「让位」，2027-02-01 起断言「恢复」，两条分支都是真断言
+    //   结果随真实日期变：赛期结束前断言「让位」，2027-02-01 起断言「恢复」，两条分支都是真断言（2-01 以后 CI 只走「恢复」，让位分支由 tests/unit/intro_rules.mjs 守）
     p = await open({ init: new Function("localStorage.setItem('nbq_ff_intro_aohush','1')") });
     const ao = await p.evaluate(() => ({ during: aoClock(Date.now()).day <= AO_ENTRY_EV.end, entry: !!document.querySelector('.ao-entry,[data-ao="open"]') }));
     T(f + ' 让位开着：看澳网入口照常在', ao.entry, ao);
     if (W) T(f + ' 让位开着：网页端引导条照常（入口没有动画）', await has(p));
-    else if (ao.during) { T(f + ' 让位开着、澳网结束前：手机端不放引导条', !(await has(p))); T(f + ' 让位：不占当天额度（结束后第一天照常出现）', (await seen(p)) === null, await seen(p)) }
+    else if (ao.during) { T(f + ' 让位开着、澳网结束前：手机端不放引导条', !(await has(p)));
+      const r1 = await seen(p); T(f + ' 让位：不占当天额度（结束后第一天照常出现），只记今天让过位', !!r1 && !r1.n && !(r1.days || {})[SURF] && r1.hush && r1.hush[SURF] === await today(p), r1);
+      T(f + ' 让位的这一次：位置授权照旧推到下一次打开（A5 定位时机不改）', !(await locAsk(p)));
+      await reload(p); T(f + ' 让位后同一天再打开：位置授权照常弹（只推一次）', await locAsk(p)) }
     else T(f + ' 让位开着、澳网已结束：手机端引导条自动恢复', await has(p));
     await p.context().close();
     p = await open({ init: new Function("localStorage.setItem('nbq_ff_intro_aohush','1');localStorage.setItem('nbq_off',JSON.stringify(['off_intro_aohush']))") });

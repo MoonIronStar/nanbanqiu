@@ -63,8 +63,18 @@ T('nbqIntroIsNew：第一次显示 15 天前 → 老用户', ctx.nbqIntroIsNew({
   T('让位开关：本地 / 测试域名默认关（不影响其它引导条测试）', ff('none', null) === false);
   T('让位开关：本机 nbq_ff_intro_aohush=1 / 0 强制开 / 关', ff('none', '1') === true && ff('prod', '0') === false);
   T('让位开关：后台 off_intro_aohush 远程关 → 不让位（引导条回来）', ff('prod', null, true) === false);
-  T('让位：?intro=1 强制显示时不让位（测试 / 演示用）', /hush:!NBQ_INTRO\.force&&nbqIntroHush\(\)/.test(src));
-  T('让位：结束日取看澳网入口的 AO_ENTRY_EV.end（入口和让位同一组日期）', /AO_ENTRY_EV\.end/.test(src)); }
+  T('让位：?intro=1 强制显示时不让位（测试 / 演示用）', /hush=!NBQ_INTRO\.force&&nbqIntroHush\(\)/.test(src));
+  T('让位：结束日取看澳网入口的 AO_ENTRY_EV.end（入口和让位同一组日期）', /AO_ENTRY_EV\.end/.test(src));
+  const R = fs.readFileSync(path.join(DIR, 'src/pwa/script/0120-渲染.js'), 'utf8');
+  T('让位的那一次：手机端首页不自动弹位置授权（和引导条在时一样推到下一次，A5 定位时机不改，复核 #1591）', /!nbqIntroShowing\(\)&&!NBQ_INTRO\.hushed&&/.test(R));
+  // nbqIntroHushMark：放进沙盒，用假的本机存储核对「每天每端只推一次、不动显示额度」
+  const i = src.indexOf('function nbqIntroHushMark('), j = src.indexOf('\n', src.indexOf('return true}', i));
+  const store = {}, c = vm.createContext({ NBQ_INTRO_K: 'nbq_intro', JSON, nbqIntroSurface: () => 'pwa', nbqIntroDay: () => '2027-01-20', localStorage: { setItem: (k, v) => { store[k] = v } } });
+  vm.runInContext(src.slice(i, j), c);
+  const first = c.nbqIntroHushMark(null), saved = JSON.parse(store.nbq_intro || 'null');
+  T('让位记号：今天第一次让位 → true，只记 hush，不记显示额度 / 次数 / 首次显示时间', first === true && saved.hush.pwa === '2027-01-20' && !saved.n && !saved.first && !Object.keys(saved.days).length, saved);
+  T('让位记号：同一天再让位 → false（位置授权不再推）', c.nbqIntroHushMark(saved) === false);
+  T('让位记号：另一天又是第一次', (() => { const r = { ...saved, hush: { pwa: '2027-01-19' } }; return c.nbqIntroHushMark(r) === true && r.hush.pwa === '2027-01-20' })()); }
 const AOR = fs.readFileSync(path.join(DIR, 'src/shared/script/0600-看球_规则.js'), 'utf8');
 T('看澳网入口日期：2027-01-11 至 2027-01-31（墨尔本公园公布的 AO 2027 赛期，决赛周末 30–31 日）', /AO_ENTRY_EV=\{start:'2027-01-11',end:'2027-01-31'\}/.test(AOR));
 console.log(`intro_rules: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

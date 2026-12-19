@@ -31,9 +31,15 @@ function nbqIntroMark(){const r=nbqIntroRec()||{v:2,first:Date.now(),days:{},n:0
 function nbqIntroShowing(){
   if(NBQ_INTRO.state==='done')return false;
   if(NBQ_INTRO.state==='show')return true;
-  const rec=nbqIntroRec();
-  if(nbqIntroDecide({on:NBQ_INTRO.on,hush:!NBQ_INTRO.force&&nbqIntroHush(),deep:NBQ_INTRO.deep,force:NBQ_INTRO.force,surface:nbqIntroSurface(),today:nbqIntroDay(),days:rec&&rec.days,audience:NBQ_INTRO_AUDIENCE,isNew:nbqIntroIsNew(rec)})!=='show')return false;
+  const rec=nbqIntroRec(),hush=!NBQ_INTRO.force&&nbqIntroHush(),c={on:NBQ_INTRO.on,hush,deep:NBQ_INTRO.deep,force:NBQ_INTRO.force,surface:nbqIntroSurface(),today:nbqIntroDay(),days:rec&&rec.days,audience:NBQ_INTRO_AUDIENCE,isNew:nbqIntroIsNew(rec)};
+  if(nbqIntroDecide(c)!=='show'){
+    // 让位：本来今天要放、因为澳网让位没放 → 位置授权照旧推到下一次打开（12-15 A5「定位时机不改」）；每天每端只推一次
+    if(hush&&nbqIntroDecide({...c,hush:false})==='show'){NBQ_INTRO.state='done';NBQ_INTRO.hushed=nbqIntroHushMark(rec)}
+    return false}
   NBQ_INTRO.state='show';return true}
+// 记「今天这一端让过位」（rec.hush，不动 days / n / first：2-01 第一次打开照常显示，新用户 14 天从真正显示那天算）；返回今天是不是第一次让位
+function nbqIntroHushMark(rec){const r=rec||{v:2,first:0,days:{},n:0},s=nbqIntroSurface(),d=nbqIntroDay();r.hush=r.hush||{};if(r.hush[s]===d)return false;r.hush[s]=d;
+  try{localStorage.setItem(NBQ_INTRO_K,JSON.stringify(r))}catch(_){}return true}
 const nbqIntroRM=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(_){return false}};
 function nbqIntroDone(by){
   if(NBQ_INTRO.state!=='show')return;NBQ_INTRO.state='done';clearTimeout(NBQ_INTRO.t);if(typeof nbqPromptRelease==='function')nbqPromptRelease('intro_bar');
