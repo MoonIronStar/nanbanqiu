@@ -100,7 +100,7 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     if (ent) await E(pg, () => document.querySelector('#sbHost').shadowRoot.querySelector('[data-mapopen]').click());
     T(F + ' 点场边入口：打开地图', await wait(pg, () => location.hash === '#/map/wall' && !document.getElementById('mpPage').hidden), await E(pg, () => location.hash));
     await E(pg, () => mpOpen()); await wait(pg, () => document.querySelectorAll('#mpPage .mp-card').length === 3);
-    T(F + ' 登录后：自己在审核的点也在，写着等审核；没有登录提示', /等审核/.test(await sheet(pg)) && await E(pg, () => !document.querySelector('#mpPage [data-mp="login"]')));
+    T(F + ' 登录后：自己在审核的点也在，写着待审核；没有登录提示', /待审核/.test(await sheet(pg)) && await E(pg, () => !document.querySelector('#mpPage [data-mp="login"]')));
     await wait(pg, () => document.querySelectorAll('#mpMap .mp-pin').length === 3);
     T(F + ' 待审核的图钉写用户起的名字（灰色），不写「待审核」', await E(pg, () => { const x = document.querySelector('#mpMap .mp-pin[data-no="3"]'); return !!x && x.classList.contains('wait') && x.textContent.trim() === '我标的墙' }), await E(pg, () => (document.querySelector('#mpMap .mp-pin[data-no="3"]') || {}).textContent));
     // 标新点：准星 → 就是这里（附近没有）→ 弹层
@@ -125,7 +125,7 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     const sub = S.log.find(x => x.m === 'POST' && x.p === '/api/map/wall');
     T(F + ' 提交：类型 / 名字 / 坐标 / 感受 / 照片为空，带幂等键', !!sub && sub.body.kind === 'spot' && sub.body.name === 'Fitzroy 停车场墙' && sub.body.body === '墙面平整，回弹很稳' && Array.isArray(sub.body.photos) && sub.body.photos.length === 0 && sub.body.lat === near.body.lat && !!sub.idk, sub);
     const sbGone = () => !document.querySelector('#sheet.show,#mbg.show');   // 手机底部弹层 / 电脑弹窗收起 = 去掉 show（节点留着）
-    T(F + ' 提交后：弹层收起，跳到新点详情，写着在等审核', await E(pg, sbGone) && /在等审核/.test(await sheet(pg)), await sheet(pg));
+    T(F + ' 提交后：弹层收起，跳到新点详情，标着待审核', await E(pg, sbGone) && /待审核/.test(await sheet(pg)), await sheet(pg));
     T(F + ' 待审核详情：标题是用户起的名字，旁边标「待审核」', await E(pg, () => document.getElementById('mpTitle').textContent === 'Fitzroy 停车场墙' && [...document.querySelectorAll('#mpSheet .mp-chip')].some(x => x.textContent === '待审核')));
     // 附近已有同一个点 → 先问；选「是它」去它那里
     S.near = [{ ...P[1], m: 12 }]; await pg.click('#mpPage [data-mp="back"]'); await pg.settle(300);
