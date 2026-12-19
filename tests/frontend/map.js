@@ -101,7 +101,8 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     await pg.click('.mp-sheetbox [data-mp="submit"]'); await wait(pg, () => location.hash === '#/map/wall/4');
     const sub = S.log.find(x => x.m === 'POST' && x.p === '/api/map/wall');
     T(F + ' 提交：类型 / 名字 / 坐标 / 感受 / 照片为空，带幂等键', !!sub && sub.body.kind === 'spot' && sub.body.name === 'Fitzroy 停车场墙' && sub.body.body === '墙面平整，回弹很稳' && Array.isArray(sub.body.photos) && sub.body.photos.length === 0 && sub.body.lat === near.body.lat && !!sub.idk, sub);
-    T(F + ' 提交后：弹层收起，跳到新点详情，写着在等审核', await E(pg, () => !document.querySelector('.mp-sheetbox')) && /在等审核/.test(await sheet(pg)), await sheet(pg));
+    const sbGone = () => { const x = document.querySelector('.mp-sheetbox'); return !x || !x.offsetParent };
+    T(F + ' 提交后：弹层收起，跳到新点详情，写着在等审核', await E(pg, sbGone) && /在等审核/.test(await sheet(pg)), await sheet(pg));
     // 附近已有同一个点 → 先问；选「是它」去它那里
     S.near = [{ ...P[1], m: 12 }]; await pg.click('#mpPage [data-mp="back"]'); await pg.settle(300);
     await pg.click('#mpPage [data-mp="add"]'); await pg.settle(200); await pg.click('#mpSheet [data-mp="pickok"]');
@@ -111,14 +112,14 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     // 写感受
     await pg.click('#mpSheet [data-mp="feel"]'); await wait(pg, () => !!document.getElementById('mpBody'));
     T(F + ' 写感受弹层：没有类型和名字', await E(pg, () => !document.getElementById('mpName') && !document.querySelector('.mp-sheetbox [data-mp="kind"]')));
-    await pg.fill('#mpBody', '周末下午人多'); await pg.click('.mp-sheetbox [data-mp="submit"]'); await wait(pg, () => !document.querySelector('.mp-sheetbox'));
+    await pg.fill('#mpBody', '周末下午人多'); await pg.click('.mp-sheetbox [data-mp="submit"]'); await wait(pg, sbGone);
     const fe = S.log.find(x => x.m === 'POST' && x.p === '/api/map/place/1/feel');
     T(F + ' 写感受：发到这个点，带幂等键', !!fe && fe.body.body === '周末下午人多' && !!fe.idk && fe.body.photos.length === 0, fe);
     // 审核结果通知
     const tx = await E(pg, () => [ntfText({ kind: 'map_ok' }), ntfText({ kind: 'map_no' })]);
     T(F + ' 通知文案：通过 / 没通过', tx[0][0] === '你标的网球墙通过审核了' && tx[1][0] === '你标的网球墙这次没通过', tx);
     await E(pg, () => { mpDrop(); nrOpen({ id: 99, kind: 'map_no', map_layer: 'wall', map_no: 3, read: false, at: Date.now() }) });
-    T(F + ' 点开没通过的通知：去那个点（自己看得到）', await wait(pg, () => location.hash === '#/map/wall/3' && !document.getElementById('mpPage').hidden), await E(pg, () => location.hash));
+    T(F + ' 点开没通过的通知：去那个点（自己看得到）', await wait(pg, () => location.hash === '#/map/wall/3' && !document.getElementById('mpPage').hidden), await E(pg, () => [location.hash, document.getElementById('mpPage').hidden, JSON.stringify(mpAt()), document.querySelectorAll('#mpPage').length, (document.getElementById('mpSheet') || {}).innerText.slice(0, 60)]));
     await ctx.close();
   }
   T('没有页面报错', !errs.length, errs);
