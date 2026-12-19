@@ -11,6 +11,8 @@
 const NBQ_INTRO_K='nbq_intro',NBQ_INTRO_AUDIENCE='all';
 // 远程熄灭（#602，ADR 0017）：后台「前台功能」开 off_intro → 下次打开 / 刷新起不再出现；读不到远程状态时保持原样
 const NBQ_INTRO_ON=nbqFF('NBQ_INTRO_ON',(()=>{try{return typeof NBQ_ENV!=='undefined'&&(NBQ_ENV==='prod'||NBQ_ENV==='staging'||NBQ_ENV==='preview')||localStorage.getItem('nbq_ff_intro')==='1'}catch(_){return false}})());
+// 澳网期间让位给「一起看澳网」入口（12-19，规则见 0501 nbqIntroAoHush）：正式站、分支预览、预览站默认开；本地 / 测试域名关；本机 nbq_ff_intro_aohush=1 / 0 强制开 / 关；后台 off_intro_aohush 远程关（= 引导条马上回来）
+const NBQ_INTRO_AOHUSH_ON=nbqFF('NBQ_INTRO_AOHUSH_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_intro_aohush');if(v==='1'||v==='0')return v==='1';return typeof NBQ_ENV!=='undefined'&&(NBQ_ENV==='prod'||NBQ_ENV==='staging'||NBQ_ENV==='preview')}catch(_){return false}})());
 const NBQ_INTRO=(()=>{const s={on:false,deep:false,force:false,state:null,K:1,hover:false,t:0,anims:[]};
   s.on=NBQ_INTRO_ON;
   // 落地网址在启动路由改写 hash 之前记下
@@ -20,6 +22,9 @@ const NBQ_INTRO=(()=>{const s={on:false,deep:false,force:false,state:null,K:1,ho
   try{if(window.__NBQ_INTRO_K>0)s.K=window.__NBQ_INTRO_K}catch(_){}   // 测试用：把时间整体缩短
   return s})();
 const nbqIntroSurface=()=>typeof AN_BUILD!=='undefined'&&AN_BUILD==='web'?'web':'pwa';
+// 看球代码（0600 / 0601）在本文件之后载入，只在渲染首页时才读，所以这里按需取、取不到就不让位
+function nbqIntroHush(){try{return nbqIntroAoHush({on:NBQ_INTRO_AOHUSH_ON,aoOn:typeof NBQ_AO_ON!=='undefined'&&NBQ_AO_ON,surface:nbqIntroSurface(),
+  day:typeof aoClock==='function'?aoClock(Date.now()).day:'',end:typeof AO_ENTRY_EV!=='undefined'?AO_ENTRY_EV.end:''})}catch(_){return false}}
 function nbqIntroRec(){try{const j=JSON.parse(localStorage.getItem(NBQ_INTRO_K)||'null');return j&&j.v>=2?j:j&&j.v>=1?{v:2,first:j.at||0,days:{},n:0}:null}catch(_){return null}}
 function nbqIntroMark(){const r=nbqIntroRec()||{v:2,first:Date.now(),days:{},n:0};r.first=r.first||Date.now();r.days=r.days||{};r.days[nbqIntroSurface()]=nbqIntroDay();r.n=(r.n||0)+1;
   try{localStorage.setItem(NBQ_INTRO_K,JSON.stringify(r))}catch(_){}}
@@ -27,7 +32,7 @@ function nbqIntroShowing(){
   if(NBQ_INTRO.state==='done')return false;
   if(NBQ_INTRO.state==='show')return true;
   const rec=nbqIntroRec();
-  if(nbqIntroDecide({on:NBQ_INTRO.on,deep:NBQ_INTRO.deep,force:NBQ_INTRO.force,surface:nbqIntroSurface(),today:nbqIntroDay(),days:rec&&rec.days,audience:NBQ_INTRO_AUDIENCE,isNew:nbqIntroIsNew(rec)})!=='show')return false;
+  if(nbqIntroDecide({on:NBQ_INTRO.on,hush:!NBQ_INTRO.force&&nbqIntroHush(),deep:NBQ_INTRO.deep,force:NBQ_INTRO.force,surface:nbqIntroSurface(),today:nbqIntroDay(),days:rec&&rec.days,audience:NBQ_INTRO_AUDIENCE,isNew:nbqIntroIsNew(rec)})!=='show')return false;
   NBQ_INTRO.state='show';return true}
 const nbqIntroRM=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(_){return false}};
 function nbqIntroDone(by){
