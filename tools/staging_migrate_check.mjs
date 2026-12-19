@@ -179,6 +179,39 @@ export function additiveIssues(sql, prior = '') {
   return issues;
 }
 
+// —— 正式库手动运行要不要所有者批准（12-19，所有者原话「撤不回的留人工批」）：只拦真正撤不回的，其余照常自动执行。
+//   撤不回 = 丢数据或改坏数据：删表 / 删列 / 删 schema、类型、序列、物化视图，改列类型，update / delete、insert … do update，
+//   以及执行时能藏任何东西的 do 块、顶层 select / with（可能调用删数据的函数）。check() 拦下的一律算要批。
+//   能撤回的不拦：新建或替换函数 / 视图 / 策略 / 触发器、删函数 / 策略 / 索引 / 触发器 / 视图、grant / revoke、加列、建表、insert（旧定义都在 git 里，重跑即可恢复）。
+const DO_RISK = /\b(update|delete|truncate|drop|execute|perform|call)\b|\bon conflict\b.*\bdo update\b|\btype\b/;
+const DROP_KEEP = /^drop (constraint|default|not null|identity|expression)\b/;   // alter table … drop 这几种不丢数据
+export function irreversibleIssues(sql) {
+  const issues = check(sql); if (issues.length) return issues;
+  const code = lex(sql, { strings: true, bodies: true }).toLowerCase(), full = lex(sql, { strings: true }).toLowerCase();   // 两份等长，位置对得上
+  const bad = (why, s) => issues.push({ line: 1, rule: '撤不回', why: `${why}：${s.slice(0, 60)}` });
+  let off = 0;
+  for (const raw of code.split(';')) {
+    const at = off; off += raw.length + 1;
+    const s = raw.trim().replace(/\s+/g, ' '); let m;
+    if (!s) continue;
+    if (/^drop (table|schema|type|domain|sequence|materialized view|extension)\b/.test(s)) { bad('删除带数据的对象', s); continue }
+    if ((m = /^alter (table|type) (?:if exists )?(?:only )?[^ ]+ (.+)$/.exec(s))) {
+      for (const c of splitTop(m[2])) {
+        if (/^drop\b/.test(c) && !DROP_KEEP.test(c)) bad('删列或删属性', s);
+        else if (/^alter (column |attribute )?[^ ]+ (set data )?type\b/.test(c)) bad('改列类型', s);
+      }
+      continue }
+    if (/^(update|delete)\b/.test(s)) { bad('改写或删除数据', s); continue }
+    if (/^insert\b/.test(s) && /\bon conflict\b.*\bdo update\b/.test(s)) { bad('insert 覆盖已有数据', s); continue }
+    if (/^do\b/.test(s)) {   // do 块执行时就跑：看块内容，有改写 / 删除 / 调用 / 动态 SQL 就算要批（块内的 ; 已被 $$ 抹掉，这里取到的是整块）
+      const body = full.slice(at, at + raw.length).replace(/\s+/g, ' ');
+      if (DO_RISK.test(body.replace(/\bdrop (policy|trigger|index|function|view|constraint) /g, ' '))) bad('do 块里改写或删除数据', body.trim());
+      continue }
+    if (/^(select|with)\b/.test(s)) { bad('执行时可能改数据，判断不了', s); continue }
+  }
+  return issues;
+}
+
 // —— 合并进 main 后正式库要不要动（12-11）：prod-check（不要审批）和 auto-prod（执行前再核一次）共用这一份。
 //   skip = 这次的迁移正式库都记过了（正常流程：合并前已跑），什么都不做；run = 还没记且全是纯新增；manual = 要人处理。
 //   以前先判「纯新增」后查记录，已经执行过的也报红、还要先批一次（12-08 起带迁移的合并 5 次没有一次绿）。
@@ -247,8 +280,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     catch (e) { console.log('::error::判断不了正式库要不要动：' + String(e.message).split('\n')[0]); process.exit(2) }
   }
   if (!files.length) { console.error('用法：node tools/staging_migrate_check.mjs <迁移文件…>'); process.exit(2) }
-  const pf = val('additive'), run = f => { const x = checkFile(f); return x.length || !pf ? x : additiveIssues(fs.readFileSync(f, 'utf8'), fs.readFileSync(pf, 'utf8')) };
+  const pf = val('additive'), irr = args.includes('--irreversible'), run = f => { const x = checkFile(f); return x.length ? x : irr ? irreversibleIssues(fs.readFileSync(f, 'utf8')) : pf ? additiveIssues(fs.readFileSync(f, 'utf8'), fs.readFileSync(pf, 'utf8')) : x };
   for (const f of files) for (const x of run(f)) { bad++; console.log(`${path.basename(f)}:${x.line}  ${x.rule} —— ${x.why}`) }
-  console.log(bad ? `staging_migrate_check: ${files.length} 个文件，${bad} 处需要所有者手动执行` : `staging_migrate_check: ${files.length} 个文件，没有问题`);
+  console.log(bad ? `staging_migrate_check: ${files.length} 个文件，${bad} 处${irr ? '撤不回，要所有者批准' : '需要所有者手动执行'}` : `staging_migrate_check: ${files.length} 个文件，没有问题`);
   process.exit(bad ? 1 : 0);
 }
