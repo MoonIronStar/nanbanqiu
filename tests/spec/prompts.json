@@ -14,7 +14,7 @@
     "trigger": "浏览器标签 / 微信里未装的人点登录，先拦一下「先添加到主屏幕」", "budget": "nbqA2hsDecide 入口 gate（终身 4 次、会话 1 次、隔 3 天、以后再说退避）", "state": "本机 nbq_a2hs_v2 + 服务器 ME.a2hs", "builds": ["pwa"], "envs": ["safari", "wechat"], "coord": false,
     "hooks": [{ "file": "src/shared/script/0496-推送引导.js", "has": "a2pGate('gate')" }] },
   { "id": "intro_bar", "level": 3, "kind": "inline", "sys": false,
-    "trigger": "首页顶部引导条（球场灯动画），深链进来不放", "budget": "nbqIntroDecide：每天每端 1 次；协调器开时先占位（3 级），别的提示占着就这次不放、不记额度（T6 #1430）", "state": "本机 nbq_intro", "builds": ["pwa", "web"], "envs": ["pwa", "safari", "wechat"], "coord": true,
+    "trigger": "首页顶部引导条（球场灯动画），深链进来不放", "budget": "nbqIntroDecide：每天每端 1 次；协调器开时先占位（3 级），别的提示占着就这次不放、不记额度（T6 #1430）；澳网期间手机端让位给「一起看澳网」入口，到决赛日 2027-01-31（墨尔本）为止不放、不占位、不记额度，次日自动恢复（NBQ_INTRO_AOHUSH_ON，12-19）", "state": "本机 nbq_intro", "builds": ["pwa", "web"], "envs": ["pwa", "safari", "wechat"], "coord": true,
     "hooks": [{ "file": "src/shared/script/0501-首页引导条_规则.js", "has": "function nbqIntroDecide(" },
 {
 "file": "src/shared/script/0502-首页引导条.js",
