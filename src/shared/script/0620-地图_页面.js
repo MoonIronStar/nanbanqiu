@@ -50,7 +50,7 @@ const mpUser=(pr,id)=>{const p=pr&&pr[id];return p&&!p.gone&&typeof nbqFromUser=
 const mpPh=(p,big)=>{const ph=p.cover&&p.cover.photo,u=ph&&(big?ph.url||ph.t:ph.t||ph.b);
   return u?`<span class="mp-ph${big?' big':''}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async"></span>`
     :`<span class="mp-ph none${big?' big':''} k-${esc(p.kind)}" aria-hidden="true"><i>${p.kind==='wall'?'▥':'◩'}</i><small>${esc(p.suburb||'')}</small></span>`};
-const mpPin=p=>`<div class="mp-pin${p.status==='pending'?' wait':''}${MP.sel===p.no?' sel':''}" data-mp="pin" data-no="${p.no}"><i></i>${esc(p.status==='pending'?'待审核':mpTitle(p))}</div>`;
+const mpPin=p=>`<div class="mp-pin${p.status==='pending'?' wait':''}${MP.sel===p.no?' sel':''}" data-mp="pin" data-no="${p.no}"><i></i>${esc(mpTitle(p))}</div>`;   // 待审核的点也写用户起的名字（灰色图钉），状态写在卡片和详情里
 const mpCard=p=>`<button class="mp-card${p.status==='pending'?' wait':''}" data-mp="open" data-no="${p.no}">${mpPh(p)}<span class="mp-cb"><b>${esc(mpTitle(p))}</b>
   <small>${esc(mpKind(p.kind))}${p.suburb?' · '+esc(p.suburb):''}</small>
   <span class="mp-cl">${p.status==='pending'?'等审核，通过后大家就能看到':p.last?'「'+esc(p.last.body)+'」':'还没有人写感受'}</span></span></button>`;
@@ -77,7 +77,7 @@ function mpDetailHTML(){const D=MP.d,p=D.place;
   if(D.state==='gone')return `<div class="mp-empty"><b>这个地点不在了</b><button class="mp-btn" data-mp="list">看看别的</button></div>`;
   if(D.state==='fail')return `<div class="mp-empty"><b>没加载出来</b><button class="mp-btn" data-mp="reone">重试</button></div>`;
   const nav=venMapURL({name:p.name||mpL().noun,suburb:p.suburb,at:[+p.lat,+p.lng]}),wait=p.status==='pending',no=p.status==='rejected';
-  return `${mpPh(p,true)}<div class="mp-dh"><b>${esc(mpTitle(p))}</b><span class="mp-chip">${esc(mpKind(p.kind))}</span>${p.suburb?`<small>${esc(p.suburb)}</small>`:''}</div>
+  return `${mpPh(p,true)}<div class="mp-dh"><b>${esc(mpTitle(p))}</b><span class="mp-chip">${esc(mpKind(p.kind))}</span>${wait?'<span class="mp-chip wait">待审核</span>':no?'<span class="mp-chip wait">没通过</span>':''}${p.suburb?`<small>${esc(p.suburb)}</small>`:''}</div>
   ${wait?'<p class="mp-note">你标的地点在等审核，通过后大家就能看到，你写的感受也会一起放出来。</p>':no?`<p class="mp-note bad">这个地点没通过审核：${esc(MP_REJECT[p.reject_reason]||'不符合要求')}。只有你看得到。</p>`:''}
   <div class="mp-acts"><a class="mp-btn" href="${esc(nav)}" target="_blank" rel="noopener">导航过去</a>${p.status==='verified'?`<button class="mp-btn p" data-mp="feel">写感受</button>`:''}</div>
   <h5 class="mp-h">大家的感受${p.feels?` · ${+p.feels}`:''}</h5>

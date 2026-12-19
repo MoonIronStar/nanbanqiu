@@ -44,7 +44,6 @@ function mpCompose(mode,no){Object.assign(MP_W,{mode,no:no||null,ph:null,busy:fa
     <button class="mp-btn p mp-go" data-mp="submit">${add?'提交审核':'发布'}</button>
     <p class="mp-fine">${add?'审核通过后，地点和你的感受会一起出现在地图上，也会出现在场边。':'会同时发到场边的「'+esc(L.noun)+'」话题。'}</p></div>`,()=>mpSheetClose());
   const f=document.querySelector('.mp-sheetbox [data-mpfile]');if(f)f.addEventListener('change',()=>{const x=f.files&&f.files[0];f.value='';if(x)mpPhPick(x)});
-  const nm=document.getElementById('mpName');if(nm)nm.addEventListener('keydown',e=>{if(nbqImeEnter(e)){e.preventDefault();nm.blur()}});
   mpPhDraw()}
 // 感受就是场边帖，字数上限跟场边配置走（服务器 map_feel_insert 用 sb_setting('post_max_len')）
 const mpBodyMax=()=>{try{const n=+SB.CFG.settings.post_max_len;if(n>0)return n}catch(_){}return 60};

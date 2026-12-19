@@ -53,6 +53,7 @@
 .mp-dh b{font-size:18px}
 .mp-dh small{width:100%;font-size:13px;color:var(--mut)}
 .mp-chip{padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--g) 12%,var(--bg));color:var(--g);font-size:12px}
+.mp-chip.wait{background:color-mix(in srgb,var(--mut) 14%,var(--bg));color:var(--mut)}
 .mp-note{margin:10px 0 0;padding:9px 12px;border-radius:10px;background:var(--amberbg);font-size:13px}
 .mp-note.bad{background:color-mix(in srgb,var(--red) 12%,var(--bg))}
 .mp-acts{display:flex;gap:8px;margin:12px 0 4px}
@@ -64,8 +65,11 @@
 .mp-fp{flex:none;width:56px;height:56px;border-radius:8px;object-fit:cover}
 .mp-more{display:block;margin:8px auto;color:var(--g);font-size:14px}
 .mp-page :focus-visible,.mp-sheetbox :focus-visible{outline:2px solid var(--g);outline-offset:1px}
-@media(min-width:900px){.mp-page{flex-direction:row;flex-wrap:wrap}.mp-top{flex:0 0 100%}.mp-map,.mp-page.detail .mp-map{flex:1 1 auto;height:auto}
-  .mp-sheet,.mp-page.detail .mp-sheet{flex:0 0 400px;max-height:none;margin:0;border-radius:0;border-top:0;border-left:1px solid var(--line)}
+/* 宽屏（电脑 / 平板横屏）：地图在左、列表在右；网格摆位，免得换行把顶栏挤到中间（12-19 真机） */
+@media(min-width:900px){.mp-page{display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr)}.mp-top{grid-column:1/-1}
+  .mp-map,.mp-page.detail .mp-map{grid-column:1;grid-row:2;min-height:0}
+  .mp-sheet,.mp-page.detail .mp-sheet{grid-column:2;grid-row:2;max-height:none;margin:0;border-radius:0;border-top:0;border-left:1px solid var(--line)}
+  .mp-loc{right:412px}.mp-cross{left:calc((100% - 400px) / 2);top:calc(50% + 32px)}
   .mp-car{flex-direction:column;margin:0;padding:0;overflow:visible}.mp-card{flex:none}}
 /* 标点 / 写感受弹层 */
 .mp-q{margin:2px 0 8px;font-size:14px}

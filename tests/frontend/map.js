@@ -61,6 +61,8 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     await wait(pg, () => document.querySelectorAll('#mpPage .mp-card').length >= 2);
     T(F + ' /melbourne/walls：换成站内地址 /melbourne/#/map/wall，地图页打开', (await shown(pg)) && await E(pg, () => location.pathname === '/melbourne/' && location.hash === '#/map/wall'), await E(pg, () => location.href));
     T(F + ' 标题 = 城市名 + 网球墙', await E(pg, () => document.getElementById('mpTitle').textContent === '墨尔本网球墙'));
+    if (web) T(F + ' 宽屏版面：顶栏在最上面，地图在左、列表在右，地图有高度', await E(pg, () => { const g = id => document.querySelector(id).getBoundingClientRect(), t = g('#mpPage .mp-top'), m = g('#mpMap'), sh = g('#mpSheet'), pg0 = g('#mpPage');
+      return Math.abs(t.top - pg0.top) < 2 && m.top >= t.bottom - 1 && m.height > 300 && m.width > 500 && sh.left >= m.right - 1 && Math.abs(sh.width - 400) < 2 && sh.top >= t.bottom - 1 }), await E(pg, () => ['#mpPage', '#mpPage .mp-top', '#mpMap', '#mpSheet'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] })));
     T(F + ' 没登录：只看到已验证的点，有「登录后可以标记」', await E(pg, () => document.querySelectorAll('#mpPage .mp-card').length === 2 && !!document.querySelector('#mpPage [data-mp="login"]')));
     T(F + ' 卡片：没名字的点显示类型，没感受写「还没有人写感受」', /适合对墙打/.test(await sheet(pg)) && /还没有人写感受/.test(await sheet(pg)) && /墙很宽/.test(await sheet(pg)));
     T(F + ' 地图上有图钉（Leaflet 画出来）', await wait(pg, () => document.querySelectorAll('#mpMap .mp-pin').length === 2));
@@ -85,9 +87,16 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
   for (const web of [false, true]) {
     const F = web ? 'Web' : 'PWA';
     const { pg, S, ctx } = await open({ web, signIn: true });
+    // 入口：场边首页固定一行「墨尔本网球墙」（不等话题上线），点了进地图
+    await E(pg, () => { const b = document.querySelector('#tabbar [data-tab="side"]') || document.querySelector('#tabs [data-tab="side"]'); b.click() });
+    const ent = await wait(pg, () => { const r = document.querySelector('#sbHost') && document.querySelector('#sbHost').shadowRoot; return !!r && !!r.querySelector('[data-mapopen]') });
+    T(F + ' 场边首页有「墨尔本网球墙」入口', ent && await E(pg, () => /墨尔本网球墙/.test(document.querySelector('#sbHost').shadowRoot.querySelector('[data-mapopen]').textContent)));
+    if (ent) await E(pg, () => document.querySelector('#sbHost').shadowRoot.querySelector('[data-mapopen]').click());
+    T(F + ' 点场边入口：打开地图', await wait(pg, () => location.hash === '#/map/wall' && !document.getElementById('mpPage').hidden), await E(pg, () => location.hash));
     await E(pg, () => mpOpen()); await wait(pg, () => document.querySelectorAll('#mpPage .mp-card').length === 3);
     T(F + ' 登录后：自己在审核的点也在，写着等审核；没有登录提示', /等审核/.test(await sheet(pg)) && await E(pg, () => !document.querySelector('#mpPage [data-mp="login"]')));
     await wait(pg, () => document.querySelectorAll('#mpMap .mp-pin').length === 3);
+    T(F + ' 待审核的图钉写用户起的名字（灰色），不写「待审核」', await E(pg, () => { const x = document.querySelector('#mpMap .mp-pin[data-no="3"]'); return !!x && x.classList.contains('wait') && x.textContent.trim() === '我标的墙' }), await E(pg, () => (document.querySelector('#mpMap .mp-pin[data-no="3"]') || {}).textContent));
     // 标新点：准星 → 就是这里（附近没有）→ 弹层
     await pg.click('#mpPage [data-mp="add"]'); await pg.settle(300);
     T(F + ' 标一个：出准星和「就是这里」', await E(pg, () => !document.querySelector('#mpPage .mp-cross').hidden && !!document.querySelector('#mpSheet [data-mp="pickok"]')));
@@ -96,6 +105,12 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     T(F + ' 就是这里：先问服务器附近（地图中心的坐标）', !!near && Number.isFinite(near.body.lat) && Number.isFinite(near.body.lng) && near.auth, near);
     T(F + ' 弹层：类型二选一、名字最多 30 字、感受字数上限 = 场边配置', await E(pg, () => document.querySelectorAll('.mp-sheetbox [data-mp="kind"]').length === 2 && document.getElementById('mpName').maxLength === 30 && document.getElementById('mpBody').maxLength === (+SB.CFG.settings.post_max_len || 60)));
     T(F + ' 照片是可选的（写着「可选」）', await E(pg, () => /可选/.test((document.querySelector('.mp-sheetbox .mp-phadd') || {}).textContent || '')));
+    // 名字框用中文输入法：拼写中的按键（keyCode 229 / isComposing）不能被当成回车把框收掉（12-19 真机：中文打不进去）
+    await pg.click('#mpName');
+    const ime = await E(pg, () => { const el = document.getElementById('mpName'); let bad = 0; for (const k of ['n', 'i', ' ']) { const ev = new KeyboardEvent('keydown', { key: 'Process', code: 'Key' + k.toUpperCase(), keyCode: 229, isComposing: true, bubbles: true, cancelable: true }); el.dispatchEvent(ev); if (ev.defaultPrevented) bad++ } return { focus: document.activeElement === el, bad } });
+    T(F + ' 名字框：拼写中按键不被拦、框不失焦', ime.focus && ime.bad === 0, ime);
+    await pg.keyboard.insertText('练习墙'); T(F + ' 名字框：中文能打进去', await E(pg, () => document.getElementById('mpName').value === '练习墙'));
+    await E(pg, () => { document.getElementById('mpName').value = '' });
     const n0 = S.log.length; await pg.click('.mp-sheetbox [data-mp="submit"]'); await pg.settle(300);
     T(F + ' 感受没写不能提交（不发请求）', S.log.slice(n0).every(x => x.m === 'GET'));
     await pg.click('.mp-sheetbox [data-mp="kind"][data-v="spot"]'); await pg.fill('#mpName', 'Fitzroy 停车场墙'); await pg.click('.mp-sheetbox [data-mp="starter"]');
@@ -105,6 +120,7 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     T(F + ' 提交：类型 / 名字 / 坐标 / 感受 / 照片为空，带幂等键', !!sub && sub.body.kind === 'spot' && sub.body.name === 'Fitzroy 停车场墙' && sub.body.body === '墙面平整，回弹很稳' && Array.isArray(sub.body.photos) && sub.body.photos.length === 0 && sub.body.lat === near.body.lat && !!sub.idk, sub);
     const sbGone = () => !document.querySelector('#sheet.show,#mbg.show');   // 手机底部弹层 / 电脑弹窗收起 = 去掉 show（节点留着）
     T(F + ' 提交后：弹层收起，跳到新点详情，写着在等审核', await E(pg, sbGone) && /在等审核/.test(await sheet(pg)), await sheet(pg));
+    T(F + ' 待审核详情：标题是用户起的名字，旁边标「待审核」', await E(pg, () => document.getElementById('mpTitle').textContent === 'Fitzroy 停车场墙' && [...document.querySelectorAll('#mpSheet .mp-chip')].some(x => x.textContent === '待审核')));
     // 附近已有同一个点 → 先问；选「是它」去它那里
     S.near = [{ ...P[1], m: 12 }]; await pg.click('#mpPage [data-mp="back"]'); await pg.settle(300);
     await pg.click('#mpPage [data-mp="add"]'); await pg.settle(200); await pg.click('#mpSheet [data-mp="pickok"]');
