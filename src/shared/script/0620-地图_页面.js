@@ -116,7 +116,7 @@ function mpOpenPost(id){if(typeof sbBoot!=='function'||typeof sbShow!=='function
 function mpClick(e){const b=e.target.closest('[data-mp]');if(!b||!b.closest('#mpPage,.mp-sheetbox'))return;const k=b.dataset.mp;
   if(k==='back')return mpLeave();if(k==='share')return mpShare();if(k==='reload')return mpLoad();if(k==='reone')return mpLoadOne(MP.d.no);if(k==='more')return mpLoadOne(MP.d.no,true);
   if(k==='list')return mpGo(null,true);if(k==='login')return openAuth(()=>mpLoad(),'登录后可以标记'+mpL().noun+'、写感受');
-  if(k==='open')return MP.sel===+b.dataset.no?mpGo(+b.dataset.no):mpSelect(+b.dataset.no,true);
+  if(k==='open')return mpGo(+b.dataset.no);   // 卡片点一下就进详情；选中（地图跟着移）靠左右滑卡片和点图钉
   if(k==='pin')return mpSelect(+b.dataset.no,true);if(k==='post')return mpOpenPost(b.dataset.id);
   if(k==='locate')return mpLocate();if(typeof mpAct==='function')return mpAct(k,b,e)}
 function mpLocate(){if(!MP.lf||!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(p=>MP.lf.setView([p.coords.latitude,p.coords.longitude],15),()=>toast('没拿到你的位置'),{timeout:8000,maximumAge:6e4})}

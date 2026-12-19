@@ -36,8 +36,12 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
       if (m === 'POST' && p === '/api/map/wall') { S.made = { ...P[3], id: 'p4', no: 4, name: body.name, kind: body.kind, lat: body.lat, lng: body.lng, last: null }; return J(200, { id: 'p4', no: 4, status: 'pending', suburb: 'Brunswick', post_id: 'f9' }) }
       if (m === 'POST' && p === '/api/map/place/1/feel') return J(200, { id: 'f10', no: 1 });
       return J(404, { error: 'not_found' }) });
-    if (signIn) await M.signIn(pg); else { await pg.goto(url); await pg.settle(900) }
-    if (signIn && url !== 'https://nanbanqiu.app/') { await pg.goto(url); await pg.settle(900) }
+    await pg.goto(url); await pg.settle(900);
+    if (signIn) {   // 两端同一套真实登录（M.signIn 收尾用的 closeSheet 只有手机端有）
+      await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]');
+      if (!await pg.until(() => pg.evaluate(() => typeof document.querySelector('#otp')?.oninput === 'function'), 20000)) throw new Error('验码框没出现');
+      await pg.fill('#otp', '123456'); await pg.waitForFunction(() => typeof ME !== 'undefined' && ME && ME.name === 'Sam', null, { timeout: 20000 }); await pg.settle(300);
+      await pg.evaluate(() => { LOC.asked = true; try { closeSheet() } catch (_) { } try { closeModal() } catch (_) { } }); await pg.settle(300) }
     return { pg, S, ctx } };
   const E = (pg, f, a) => pg.evaluate(f, a);
   const shown = pg => E(pg, () => { const e = document.getElementById('mpPage'); return !!(e && !e.hidden && e.offsetHeight > 200) });
@@ -59,6 +63,8 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     T(F + ' 没登录：只看到已验证的点，有「登录后可以标记」', await E(pg, () => document.querySelectorAll('#mpPage .mp-card').length === 2 && !!document.querySelector('#mpPage [data-mp="login"]')));
     T(F + ' 卡片：没名字的点显示类型，没感受写「还没有人写感受」', /适合对墙打/.test(await sheet(pg)) && /还没有人写感受/.test(await sheet(pg)) && /墙很宽/.test(await sheet(pg)));
     T(F + ' 地图上有图钉（Leaflet 画出来）', await wait(pg, () => document.querySelectorAll('#mpMap .mp-pin').length === 2));
+    await pg.click('#mpMap .mp-pin[data-no="2"]'); await pg.settle(300);
+    T(F + ' 点图钉：选中那个点（不进详情）', await E(pg, () => MP.sel === 2 && location.hash === '#/map/wall'), await E(pg, () => [MP.sel, location.hash]));
     await pg.click('#mpPage .mp-card[data-no="1"]'); await wait(pg, () => /早上七点前/.test(document.getElementById('mpSheet').innerText));
     T(F + ' 点卡片：进详情 #/map/wall/1，感受列表出来', await E(pg, () => location.hash === '#/map/wall/1') && /早上七点前基本没人/.test(await sheet(pg)) && /大家的感受 · 2/.test(await sheet(pg)), await E(pg, () => location.hash));
     T(F + ' 导航链接用坐标（Google 地图 daddr=纬度,经度）', await E(pg, () => { const a = [...document.querySelectorAll('#mpSheet a.mp-btn')].find(x => /导航/.test(x.textContent)); return !!a && a.href === 'https://maps.google.com/?daddr=' + encodeURIComponent('-37.783500,144.961500') && a.target === '_blank' }));
