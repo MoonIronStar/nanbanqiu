@@ -150,13 +150,14 @@ _s.path.insert(0, _MK)
 from lib import COMMON
 body = f'''
 <defs><linearGradient id="trl" gradientUnits="userSpaceOnUse" x1="690" y1="275" x2="948" y2="66"><stop offset="0" stop-color="#F3ECDD" stop-opacity="0"/><stop offset=".55" stop-color="#F3ECDD" stop-opacity=".55"/><stop offset="1" stop-color="#F3ECDD" stop-opacity=".9"/></linearGradient></defs><path d="M690 275 C770 150 850 84 948 66" fill="none" stroke="url(#trl)" stroke-width="2.6" stroke-dasharray="1.5 9" stroke-linecap="round"/>{ball('D', bx / 2, by / 2, br / 2, rot=-35)}
-<g font-family={C.SANS!r} fill="#F3ECDD" text-anchor="middle">
-  <text x="540" y="1004" font-size="23" letter-spacing="5" font-weight="500" opacity=".82">—— 新上线 ——</text>
-  <text x="540" y="1060" font-size="36" font-weight="500" letter-spacing="1">南伴球「墨尔本网球墙地图」</text>
-  <text x="540" y="1108" font-size="28" opacity=".78" letter-spacing="2">先跟墙练，练到敢约人。</text>
-</g>
-{C.logo(540, 1200, 150)}
-<text x="540" y="1268" text-anchor="middle" font-family={C.SANS!r} font-size="15" font-weight="300" letter-spacing="5" fill="#F3ECDD" opacity=".6">WWW.NANBANQIU.APP</text>
+<rect x="277" y="996" width="112" height="38" rx="19" fill="#F3ECDD"/>
+<text x="333" y="1022" text-anchor="middle" font-family={C.SANS!r} font-size="20" font-weight="700" letter-spacing="4" fill="{C.DEEP}">新上线</text>
+<text x="411" y="1030" font-family={C.SERIF!r} font-size="44" font-weight="700" letter-spacing="5" fill="#F3ECDD">墨尔本<tspan fill="{C.LIME}">网球墙</tspan>地图</text>
+<text x="540" y="1084" text-anchor="middle" font-family={C.SERIF!r} font-size="26" font-weight="500" letter-spacing="4" fill="#F3ECDD" opacity=".9">先跟墙练，练到<tspan fill="{C.LIME}" font-weight="700">敢约人</tspan>。</text>
+<path d="M0 1236 Q540 1172 1080 1236 L1080 1350 L0 1350 Z" fill="{C.DEEP}"/>
+<path d="M0 1236 Q540 1172 1080 1236" fill="none" stroke="#F3ECDD" stroke-opacity=".28" stroke-width="1"/>
+{C.logo(540, 1256, 104)}
+{C.url_spaced(540, 1322, 11, .78)}
 '''
 C.compose(bg, body, OUT, defs=COMMON)
 print(OUT)

@@ -220,7 +220,7 @@ body = f'''
 <path d="M0 1292 Q540 1228 1080 1292 L1080 1350 L0 1350 Z" fill="{C.DEEP}"/>
 <path d="M0 1292 Q540 1228 1080 1292" fill="none" stroke="#F3ECDD" stroke-opacity=".28" stroke-width="1"/>
 {C.logo(540, 1290, 104)}
-<text x="540" y="1334" text-anchor="middle" font-family="'Inter Display','Inter'" font-size="11" font-weight="200" letter-spacing="1" fill="#F3ECDD" opacity=".78" xml:space="preserve">W W W  .  N A N B A N Q I U  .  A P P</text>
+{C.url_spaced(540, 1334, 11, .78)}
 '''
 C.compose(bg, body, OUT, defs=COMMON + '<filter id="blr" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3"/></filter><linearGradient id="footfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3ECDD" stop-opacity="0"/><stop offset=".55" stop-color="#F3ECDD" stop-opacity=".82"/><stop offset="1" stop-color="#F3ECDD" stop-opacity=".95"/></linearGradient><filter id="blr1" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.2"/></filter>')
 print(OUT)

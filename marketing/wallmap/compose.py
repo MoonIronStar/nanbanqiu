@@ -40,3 +40,20 @@ def compose(bg, body, out, defs=''):
 
 def logo(cx, cy, w, on='dark'):
     return el.use('M-03', cx, cy, w, on=on)
+
+
+def url_spaced(cx, y, size=11, op=.7, fill='#F3ECDD', pitch=1.9):
+    """拆字网址 W W W · NANBANQIU · A P P：每个字母单独定位（不成词），点用小圆代替字符，
+    Inter Display ExtraLight。比连排文字更不容易被 OCR / 机器识别成网址，人眼仍读得出。"""
+    items = [('t', c) for c in 'WWW'] + [('d', '.')] + [('t', c) for c in 'NANBANQIU'] + [('d', '.')] + [('t', c) for c in 'APP']
+    p = size * pitch
+    gap = p * .55                                   # 点两侧额外留白
+    widths = [(p * .55 if k == 'd' else p) + (gap * 2 if k == 'd' else 0) for k, _ in items]
+    x = cx - sum(widths) / 2
+    out = f'<g opacity="{op}" fill="{fill}" font-family="\'Inter Display\',\'Inter\'" font-size="{size}" font-weight="200" text-anchor="middle">'
+    for (k, c), w in zip(items, widths):
+        mid = x + w / 2
+        out += (f'<circle cx="{mid:.1f}" cy="{y - size * .08:.1f}" r="{size * .07:.2f}"/>' if k == 'd'
+                else f'<text x="{mid:.1f}" y="{y}">{c}</text>')
+        x += w
+    return out + '</g>'
