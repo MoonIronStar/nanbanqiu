@@ -23,7 +23,7 @@
   "NBQ_GRWRITE_ON": true,
   "NBQ_ME2_ON": true,
   "NBQ_AO_ON": true,
-  "NBQ_MAP_ON": false,
+  "NBQ_MAP_ON": true,
   "NBQ_LOGINSAFE_ON": true,
   "NBQ_KBARIA_ON": true
  },

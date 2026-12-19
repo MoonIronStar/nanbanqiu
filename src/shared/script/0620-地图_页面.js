@@ -1,10 +1,10 @@
 /* ===== 地图图层（ADR 0033，第一层是网球墙）：开关、地址、整页、读数据 =====
- * 开关 NBQ_MAP_ON：测试库预览站默认开、正式站默认关（所有者真机过了再开）；单机 localStorage nbq_ff_map=1 开 / =0 关；后台远程熄灭 off_map（同一个键也关掉服务器的地图接口）。
+ * 开关 NBQ_MAP_ON：默认开（12-19 所有者真机通过，正式站也开）；单机 localStorage nbq_ff_map=1 开 / =0 关；后台远程熄灭 off_map（同一个键也关掉服务器的地图接口）。
  * 地址：#/map/<层>（整张地图）、#/map/<层>/<编号>（一个点）。对外分享 /melbourne/walls、/w/<编号>（服务器回同一个应用壳 + 这条链接自己的卡片），载入后换成上面的 # 地址。
  *   进页压一层历史，返回键一层层退；直接打开链接进来的，返回 = 回首页，不退出站。两端只有外壳不同（0622 手机 / 网页）。
  * 数据：GET /api/map/<层>（不用登录；登录了另带自己待审核的点）、GET /api/map/<层>/<编号>（点 + 感受，感受就是场边发布）。演示模式用下面的演示数据，不发请求。
  * 规则都在服务器（api_map_*）：这里只画「服务器说了算」的结果，写完一律重读。出任何错只影响地图页，不挡首页。 */
-const NBQ_MAP_ON=nbqFF('NBQ_MAP_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_map');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV!=='prod'})());
+const NBQ_MAP_ON=nbqFF('NBQ_MAP_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_map');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
 const MP_LAYERS={wall:{title:CITY.zh+'网球墙',share:'/melbourne/walls',item:'/w/',noun:'网球墙',kinds:{wall:'正式练习墙',spot:'适合对墙打'},starters:['墙面平整，回弹很稳','早上人少，基本不用等','旁边有地方停车']}};
 const MP={layer:'wall',data:null,state:'loading',stale:false,busy:false,sel:null,lf:null,grp:null,pushed:false,
   d:{no:null,state:'loading',place:null,posts:[],profiles:{},next:null},pick:null};
