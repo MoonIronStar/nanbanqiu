@@ -4,7 +4,7 @@
  * 写感受：弹层只有感受 + 照片。两种都要登录；规则（新号、城市范围、30 天一次、限频）都在服务器，这里只把错误码翻成人话。
  * 写入一律带幂等键（NBQ_IDEM），成功后重读服务器；失败保留已填内容。 */
 const MP_W={mode:null,no:null,kind:'wall',ph:null,q:null,busy:false,lat:null,lng:null};
-const mpNeedLogin=then=>{if(mpUid())return false;openAuth(then,'登录后可以标记'+mpL().noun+'、写感受');return true};
+const mpNeedLogin=then=>{if(mpUid())return false;openAuth(()=>{mpLoad();then()},'登录后可以标记'+mpL().noun+'、写感受');return true};
 function mpAct(k,b){
   if(k==='add'){if(mpNeedLogin(()=>mpPickStart()))return;return mpPickStart()}
   if(k==='feel'){if(mpNeedLogin(()=>mpCompose('feel',MP.d.no)))return;return mpCompose('feel',MP.d.no)}
@@ -24,7 +24,7 @@ function mpPickStart(){if(!MP.lf){toast('地图还没加载出来，稍后再试
 function mpPickHTML(){const P=MP.pick;
   if(P.step==='near')return `<p class="mp-q">附近已经有人标过，是同一个地方吗？</p>${P.near.map(p=>`<button class="mp-card" data-mp="same" data-no="${p.no}">${mpPh(p)}<span class="mp-cb"><b>${esc(mpTitle(p))}</b><small>${esc(mpKind(p.kind))} · 约 ${Math.round(+p.m||0)} 米</small><span class="mp-cl">是它，去写感受</span></span></button>`).join('')}
     <div class="mp-acts"><button class="mp-btn" data-mp="pickno">取消</button><button class="mp-btn p" data-mp="notsame">不是，继续标</button></div>`;
-  return `<p class="mp-q"><b>拖动地图，把红色图钉对准${esc(mpL().noun)}的位置</b></p>
+  return `<p class="mp-q"><b>拖动地图，对准位置</b></p>
     <div class="mp-acts"><button class="mp-btn" data-mp="pickno">取消</button><button class="mp-btn p" data-mp="pickok"${P.busy?' disabled':''}>${P.busy?'正在查附近…':'就是这里'}</button></div>`}
 // ② 问附近：查不到（断网）也让继续，服务器审核时还会再看重复
 async function mpPickDone(){const P=MP.pick;if(!P||P.busy||!MP.lf)return;const c=MP.lf.getCenter();MP_W.lat=+c.lat.toFixed(6);MP_W.lng=+c.lng.toFixed(6);
@@ -38,11 +38,10 @@ function mpCompose(mode,no){Object.assign(MP_W,{mode,no:no||null,ph:null,busy:fa
   mpSheet(`<div class="mp-form"><h3 class="mp-fh">${add?'标一个'+esc(L.noun):'写写你的感受'}</h3>
     ${add?`<div class="mp-seg" role="group" aria-label="类型">${Object.entries(L.kinds).map(([k,t])=>`<button type="button" data-mp="kind" data-v="${k}" aria-pressed="${k===MP_W.kind}">${esc(t)}</button>`).join('')}</div>
     <label class="mp-lab">名字<small>可不填</small><input id="mpName" maxlength="30" enterkeyhint="done" autocomplete="off" placeholder="比如：Princes Park 练习墙"></label>`:''}
-    <label class="mp-lab">${add?'你的感受':'感受'}<small>打起来怎么样、什么时候人少、要注意什么</small><textarea id="mpBody" rows="3" maxlength="${mpBodyMax()}" placeholder="说说你在这里打球的感受"></textarea></label>
+    <label class="mp-lab">${add?'你的感受':'感受'}<textarea id="mpBody" rows="3" maxlength="${mpBodyMax()}" placeholder="说说你在这里打球的感受"></textarea></label>
     <div class="mp-starts">${L.starters.map(s=>`<button type="button" class="mp-st" data-mp="starter" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>
     <div class="mp-phbox" data-mpph></div><input type="file" accept="image/*" hidden data-mpfile>
-    <button class="mp-btn p mp-go" data-mp="submit">${add?'提交审核':'发布'}</button>
-    <p class="mp-fine">${add?'审核通过后，地点和你的感受会一起出现在地图上，也会出现在场边。':'会同时发到场边的「'+esc(L.noun)+'」话题。'}</p></div>`,()=>mpSheetClose());
+    <button class="mp-btn p mp-go" data-mp="submit">${add?'提交审核':'发布'}</button></div>`,()=>mpSheetClose());
   const f=document.querySelector('.mp-sheetbox [data-mpfile]');if(f)f.addEventListener('change',()=>{const x=f.files&&f.files[0];f.value='';if(x)mpPhPick(x)});
   mpPhDraw()}
 // 感受就是场边帖，字数上限跟场边配置走（服务器 map_feel_insert 用 sb_setting('post_max_len')）

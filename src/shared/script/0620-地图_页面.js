@@ -61,15 +61,14 @@ const mpPh=(p,big)=>{const ph=p.cover&&p.cover.photo,u=ph&&(big?ph.url||ph.t:ph.
 const mpPin=p=>`<div class="mp-pin${p.status==='pending'?' wait':''}${MP.sel===p.no?' sel':''}" data-mp="pin" data-no="${p.no}"><span class="mp-pi">${mpIcon()}</span><b>${esc(mpTitle(p))}</b></div>`;   // 平时只露砖墙图标，选中才出名字；待审核的点也写用户起的名字（灰色），状态写在卡片和详情里
 const mpCard=p=>`<button class="mp-card${p.status==='pending'?' wait':''}" data-mp="open" data-no="${p.no}">${mpPh(p)}<span class="mp-cb"><b>${esc(mpTitle(p))}</b>
   <small>${[mpKind(p.kind),mpDist(mpKm(p)),p.suburb].filter(Boolean).map(esc).join(' · ')}</small>
-  <span class="mp-cl">${p.status==='pending'?'等审核，通过后大家就能看到':p.last?'「'+esc(p.last.body)+'」':'还没有人写感受'}</span>${+p.feels&&p.last?`<small class="mp-cn">${+p.feels} 条感受 · ${mpAgo(p.last.at)}</small>`:''}</span></button>`;
-const mpGuest=()=>mpUid()?'':`<p class="mp-guest">不用登录也能看 · <button data-mp="login">登录</button>后可以标${esc(mpL().noun)}、写感受</p>`;
+  <span class="mp-cl">${p.status==='pending'?'待审核':p.last?'「'+esc(p.last.body)+'」':'还没有人写感受'}</span>${+p.feels&&p.last?`<small class="mp-cn">${+p.feels} 条感受 · ${mpAgo(p.last.at)}</small>`:''}</span></button>`;
 function mpListHTML(){const L=mpL();
   if(MP.state==='loading')return '<div class="mp-skel" aria-busy="true"><i></i><i></i></div>';
   if(MP.state==='off')return '<div class="mp-empty"><b>地图暂时关闭了</b><span>过一会儿再来看看</span></div>';
   if(MP.state==='fail')return `<div class="mp-empty"><b>${typeof navigator!=='undefined'&&navigator.onLine===false?'没有网络':'地图没加载出来'}</b><button class="mp-btn" data-mp="reload">重试</button></div>`;
   let ps=(MP.data.places||[]);if(MP.me)ps=ps.slice().sort((a,b)=>mpKm(a)-mpKm(b));
   return (MP.stale?'<p class="mp-stale">没连上网络，显示的是上次的内容</p>':'')+(ps.length?`<div class="mp-lh"><b>${MP.me?'离你最近':ps.length+' 处'+esc(L.noun)}</b><button class="mp-add" data-mp="add">＋ 标一个</button></div><div class="mp-car" id="mpCar">${ps.map(mpCard).join('')}</div>`
-    :`<div class="mp-empty">${mpIcon('mp-eic')}<b>还没有${esc(L.noun)}</b><span>知道哪里能对墙打？标一个给大家</span><button class="mp-add" data-mp="add">＋ 标一个${esc(L.noun)}</button></div>`)}
+    :`<div class="mp-empty">${mpIcon('mp-eic')}<b>还没有${esc(L.noun)}</b><button class="mp-add" data-mp="add">＋ 标一个${esc(L.noun)}</button></div>`)}
 const mpPageHTML=icon=>`<div class="mp-top"><button class="mp-back" data-mp="back" aria-label="返回"><svg><use href="#${icon}"/></svg></button><b id="mpTitle"></b>
   <button class="mp-share" data-mp="share" aria-label="分享"><svg><use href="#i-share"/></svg></button></div>
   <div class="mp-map" id="mpMap"></div><button class="mp-loc" data-mp="locate" aria-label="回到我附近"><svg><use href="#i-pin"/></svg></button>
@@ -78,7 +77,7 @@ const mpPageHTML=icon=>`<div class="mp-top"><button class="mp-back" data-mp="bac
 function mpDraw(){const pg=document.getElementById('mpPage');if(!pg||pg.hidden)return;const at=mpAt();if(!at)return;
   try{pg.classList.toggle('detail',!!at.no);pg.classList.toggle('picking',!!MP.pick);
     document.getElementById('mpTitle').textContent=at.no&&MP.d.place?mpTitle(MP.d.place):mpL().title;
-    document.getElementById('mpSheet').innerHTML=MP.pick?(typeof mpPickHTML==='function'?mpPickHTML():''):at.no?mpDetailHTML():mpListHTML()+mpGuest();
+    document.getElementById('mpSheet').innerHTML=MP.pick?(typeof mpPickHTML==='function'?mpPickHTML():''):at.no?mpDetailHTML():mpListHTML();
     document.querySelector('#mpPage .mp-cross').hidden=!MP.pick;mpMapDraw();mpCarWire()}catch(e){console.error(e)}}
 function mpDetailHTML(){const D=MP.d,p=D.place;
   if(D.state==='loading')return '<div class="mp-skel big" aria-busy="true"><i></i><i></i><i></i></div>';
@@ -86,10 +85,10 @@ function mpDetailHTML(){const D=MP.d,p=D.place;
   if(D.state==='fail')return `<div class="mp-empty"><b>没加载出来</b><button class="mp-btn" data-mp="reone">重试</button></div>`;
   const nav=venMapURL({name:p.name||mpL().noun,suburb:p.suburb,at:[+p.lat,+p.lng]}),wait=p.status==='pending',no=p.status==='rejected';
   return `${mpPh(p,true)}<div class="mp-dh"><b>${esc(mpTitle(p))}</b><span class="mp-chip">${esc(mpKind(p.kind))}</span>${wait?'<span class="mp-chip wait">待审核</span>':no?'<span class="mp-chip wait">没通过</span>':''}${p.suburb||MP.me?`<small>${[p.suburb,MP.me?'离你 '+mpDist(mpKm(p)):''].filter(Boolean).map(esc).join(' · ')}</small>`:''}</div>
-  ${wait?'<p class="mp-note">你标的地点在等审核，通过后大家就能看到，你写的感受也会一起放出来。</p>':no?`<p class="mp-note bad">这个地点没通过审核：${esc(MP_REJECT[p.reject_reason]||'不符合要求')}。只有你看得到。</p>`:''}
+  ${no?`<p class="mp-note bad">没通过：${esc(MP_REJECT[p.reject_reason]||'不符合要求')}</p>`:''}
   <div class="mp-acts"><a class="mp-btn p" href="${esc(nav)}" target="_blank" rel="noopener">导航过去</a>${p.status==='verified'?`<button class="mp-btn" data-mp="feel">写感受</button>`:''}</div>
   <h5 class="mp-h">大家的感受${p.feels?` · ${+p.feels}`:''}</h5>
-  ${D.posts.length?D.posts.map(x=>mpFeelHTML(x,D.profiles)).join('')+(D.next?'<button class="mp-more" data-mp="more">看更多</button>':''):'<p class="mp-none">还没有人写感受，来写第一条</p>'}`}
+  ${D.posts.length?D.posts.map(x=>mpFeelHTML(x,D.profiles)).join('')+(D.next?'<button class="mp-more" data-mp="more">看更多</button>':''):'<p class="mp-none">还没有感受</p>'}`}
 const MP_REJECT={dup:'附近已经有这个点了',place:'位置不对',unplayable:'这里没法对墙打',private:'私人场地，外人进不去',photo:'照片不合适',other:'不符合地图的要求'};
 function mpFeelHTML(x,pr){const u=mpUser(pr,x.user_id),ph=(x.photos||[]).find(q=>q.t||q.b);
   return `<button class="mp-feel" data-mp="post" data-id="${esc(x.id)}"><span class="mp-fa">${typeof av==='function'?av(u,'sm'):''}</span><span class="mp-fb"><span class="mp-fn">${esc(u.name||'一位球友')} · ${mpAgo(x.publish_at)}</span>

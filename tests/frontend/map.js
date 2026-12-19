@@ -63,15 +63,15 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     T(F + ' 标题 = 城市名 + 网球墙', await E(pg, () => document.getElementById('mpTitle').textContent === '墨尔本网球墙'));
     if (web) T(F + ' 宽屏版面：顶栏在最上面，地图在左、列表在右，地图有高度', await E(pg, () => { const g = id => document.querySelector(id).getBoundingClientRect(), t = g('#mpPage .mp-top'), m = g('#mpMap'), sh = g('#mpSheet'), pg0 = g('#mpPage');
       return Math.abs(t.top - pg0.top) < 2 && m.top >= t.bottom - 1 && m.height > 300 && m.width > 500 && sh.left >= m.right - 1 && Math.abs(sh.width - 400) < 2 && sh.top >= t.bottom - 1 }), await E(pg, () => ['#mpPage', '#mpPage .mp-top', '#mpMap', '#mpSheet'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] })));
-    T(F + ' 没登录：只看到已验证的点，有「登录后可以标记」', await E(pg, () => document.querySelectorAll('#mpPage .mp-card').length === 2 && !!document.querySelector('#mpPage [data-mp="login"]')));
+    T(F + ' 没登录：只看到已验证的点，没有说明性的登录提示（点「标一个」才要登录）', await E(pg, () => document.querySelectorAll('#mpPage .mp-card').length === 2 && !document.querySelector('#mpPage [data-mp="login"]') && !/不用登录/.test(document.getElementById('mpSheet').innerText)));
     T(F + ' 卡片：没名字的点显示类型，没感受写「还没有人写感受」', /适合对墙打/.test(await sheet(pg)) && /还没有人写感受/.test(await sheet(pg)) && /墙很宽/.test(await sheet(pg)));
     T(F + ' 地图上有图钉（Leaflet 画出来）', await wait(pg, () => document.querySelectorAll('#mpMap .mp-pin').length === 2));
     // 图钉：Leaflet 自己处理图钉上的点击（不冒泡到页面），点击挂在 marker 上；这里直接让 marker 收到点击
     await E(pg, () => MP.grp.eachLayer(m => { if (Math.abs(m.getLatLng().lat + 37.799) < 1e-6) m.fire('click') })); await pg.settle(300);
     T(F + ' 点图钉：选中那个点（不进详情）', await E(pg, () => MP.sel === 2 && location.hash === '#/map/wall'), await E(pg, () => [MP.sel, location.hash]));
-    // 12-19 HAN 选的方向一：图钉只露砖墙图标、选中才出名字；没照片的卡片用砖墙占位；游客提示是一行灰字；有位置就写距离并按远近排
+    // 12-19 HAN 选的方向一：图钉只露砖墙图标、选中才出名字；没照片的卡片用砖墙占位；选中只加品牌绿描边，不用深色底；有位置就写距离并按远近排
     T(F + ' 图钉：都有砖墙图标，只有选中的露名字', await E(pg, () => { const v = n => { const b = document.querySelector('#mpMap .mp-pin[data-no="' + n + '"] b'); return !!b && getComputedStyle(b).display !== 'none' }; return document.querySelectorAll('#mpMap .mp-pin svg.mp-ic').length === 2 && v(2) && !v(1) }));
-    T(F + ' 卡片：没照片用砖墙占位；列表头有「＋ 标一个」；游客提示是灰字不是色块', await E(pg, () => !!document.querySelector('#mpSheet .mp-card .mp-ph.none svg') && !!document.querySelector('#mpSheet .mp-lh [data-mp="add"]') && document.querySelector('#mpSheet .mp-guest').tagName === 'P'));
+    T(F + ' 卡片：没照片用砖墙占位；列表头有「＋ 标一个」；选中的图钉不是深色底', await E(pg, () => !!document.querySelector('#mpSheet .mp-card .mp-ph.none svg') && !!document.querySelector('#mpSheet .mp-lh [data-mp="add"]') && getComputedStyle(document.querySelector('#mpMap .mp-pin.sel')).backgroundColor === getComputedStyle(document.querySelector('#mpMap .mp-pin:not(.sel)')).backgroundColor));
     await E(pg, () => { MP.me = { lat: -37.7990, lng: 144.9790 }; mpDraw() });
     T(F + ' 有位置：卡片按远近排、写距离，列表头写「离你最近」', await E(pg, () => { const c = [...document.querySelectorAll('#mpSheet .mp-card')]; return c[0].dataset.no === '2' && /\d+ m|km/.test(c[0].textContent) && /离你最近/.test(document.querySelector('#mpSheet .mp-lh').textContent) }), await E(pg, () => document.getElementById('mpSheet').innerText.slice(0, 200)));
     await E(pg, () => { MP.me = null; mpDraw() });

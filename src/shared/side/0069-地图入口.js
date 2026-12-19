@@ -5,4 +5,4 @@ const SB_MAP_TOPICS={walls:'wall'};
 const sbMapOn=()=>typeof NBQ_MAP_ON!=='undefined'&&NBQ_MAP_ON&&typeof mpOpen==='function';
 const sbMapTopic=id=>!!SB_MAP_TOPICS[id]&&sbMapOn();
 const sbMapOpen=()=>{if(sbMapOn())mpOpen()};
-const sbMapEntry=()=>sbMapOn()?`<button class="fmap fmap0" data-mapopen>${typeof mpIcon==='function'?mpIcon('i mpi'):ic('pin')}<span><b>${esc(typeof MP_LAYERS!=='undefined'&&MP_LAYERS.wall?MP_LAYERS.wall.title:'网球墙地图')}</b><small>球友标的对墙练习好地方 · 看地图、写感受、标一个</small></span>${ic('chev')}</button>`:'';
+const sbMapEntry=()=>sbMapOn()?`<button class="fmap fmap0" data-mapopen>${typeof mpIcon==='function'?mpIcon('i mpi'):ic('pin')}<span><b>${esc(typeof MP_LAYERS!=='undefined'&&MP_LAYERS.wall?MP_LAYERS.wall.title:'网球墙地图')}</b></span>${ic('chev')}</button>`:'';
