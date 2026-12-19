@@ -212,13 +212,15 @@ from lib import ball, COMMON
 svg += ball('C3', bx, by, 10, rot=-30)
 body = f'''
 {svg}
-<text x="540" y="132" text-anchor="middle" font-family={C.SERIF!r} font-size="40" font-weight="700" letter-spacing="8" fill="{C.DEEP}">新上线 墨尔本网球墙地图</text>
-<line x1="510" y1="162" x2="570" y2="162" stroke="{C.GREEN}" stroke-width="1" opacity=".6"/>
-<text x="540" y="204" text-anchor="middle" font-family={C.SERIF!r} font-size="22" font-weight="500" letter-spacing="6" fill="{C.GREEN}">约不到人的那天，他们都在。</text>
+<rect x="209" y="100" width="112" height="36" rx="18" fill="{C.DEEP}"/>
+<text x="265" y="125" text-anchor="middle" font-family={C.SANS!r} font-size="20" font-weight="700" letter-spacing="4" fill="{C.LIME}">新上线</text>
+<rect x="539" y="116" width="196" height="30" rx="4" fill="{C.LIME}" opacity=".7"/>
+<text x="343" y="142" font-family={C.SERIF!r} font-size="60" font-weight="700" letter-spacing="6" fill="{C.DEEP}">墨尔本网球墙地图</text>
+<text x="540" y="204" text-anchor="middle" font-family={C.SERIF!r} font-size="24" font-weight="500" letter-spacing="5" fill="{C.GREEN}">约不到人的那天，<tspan fill="#B8432D" font-weight="700">它们都在</tspan>。</text>
 <path d="M0 1292 Q540 1228 1080 1292 L1080 1350 L0 1350 Z" fill="{C.DEEP}"/>
 <path d="M0 1292 Q540 1228 1080 1292" fill="none" stroke="#F3ECDD" stroke-opacity=".28" stroke-width="1"/>
 {C.logo(540, 1290, 104)}
-<text x="540" y="1334" text-anchor="middle" font-family="'Inter Display','Inter'" font-size="11" font-weight="200" letter-spacing="1" fill="#F3ECDD" opacity=".6" xml:space="preserve">W W W  .  N A N B A N Q I U  .  A P P</text>
+<text x="540" y="1334" text-anchor="middle" font-family="'Inter Display','Inter'" font-size="11" font-weight="200" letter-spacing="1" fill="#F3ECDD" opacity=".78" xml:space="preserve">W W W  .  N A N B A N Q I U  .  A P P</text>
 '''
 C.compose(bg, body, OUT, defs=COMMON + '<filter id="blr" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3"/></filter><linearGradient id="footfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3ECDD" stop-opacity="0"/><stop offset=".55" stop-color="#F3ECDD" stop-opacity=".82"/><stop offset="1" stop-color="#F3ECDD" stop-opacity=".95"/></linearGradient><filter id="blr1" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.2"/></filter>')
 print(OUT)
