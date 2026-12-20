@@ -36,8 +36,8 @@ const MP_DEMO={wall:{places:[
 const mpDemo=()=>MP_DEMO[MP.layer]||MP_DEMO.wall;
 // 砖墙图标（12-19 HAN 选的立体砖墙）：图钉、没照片的占位、空状态、场边入口都用这一个
 const MP_ICON='<path d="M3 8 5.5 6h16L19 8z" fill="#E08A72"/><path d="M19 8l2.5-2v12.2L19 20.2z" fill="#9E3B28"/><g fill="#C4513A"><rect x="3" y="8" width="5.4" height="3.6" rx=".4"/><rect x="9.2" y="8" width="5" height="3.6" rx=".4"/><rect x="15" y="8" width="4" height="3.6" rx=".4"/><rect x="3" y="12.3" width="2.6" height="3.6" rx=".4"/><rect x="6.4" y="12.3" width="5" height="3.6" rx=".4"/><rect x="12.2" y="12.3" width="4.6" height="3.6" rx=".4"/><rect x="17.6" y="12.3" width="1.4" height="3.6" rx=".4"/><rect x="3" y="16.6" width="5.4" height="3.6" rx=".4"/><rect x="9.2" y="16.6" width="5" height="3.6" rx=".4"/><rect x="15" y="16.6" width="4" height="3.6" rx=".4"/></g>';
-// 球场线条图标（12-21 所有者给的图）：只有它用正蓝，其余界面跟主站绿（和砖墙图标同一个做法）
-const MP_ICON_COURT='<g transform="scale(.046875)" fill="none" stroke="#1E4FD6" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"><path d="M110 48H402L498 462H14Z"/><path d="M140 48 66 462M372 48 446 462M128 100H384M86 360H426M256 100V124M256 206V360"/><rect x="66" y="124" width="380" height="82" fill="#fff"/><path d="M66 165H446M113.5 124V206M161 124V206M208.5 124V206M256 124V206M303.5 124V206M351 124V206M398.5 124V206"/></g>';
+// 球场图标（12-21 所有者：要更简洁大气、和网球墙协调）：透视小球场 + 一道实心网，底下一道厚度和砖墙的立体感呼应；场地绿和主站绿是一家，和砖红一眼分得开
+const MP_ICON_COURT='<path d="M6.6 4.2h10.8l4.4 17.4H2.2z" fill="#1D6244"/><path d="M6.6 3h10.8l4.4 17.4H2.2z" fill="#2E8A5E"/><g fill="none" stroke="#FFFFFF" stroke-width=".9" stroke-linejoin="round"><path d="M7.7 4.3h8.6l3.6 14.8H4.1z"/><path d="M6.5 9.3h11M5.2 15h13.6M12 9.3V15"/></g><rect x="3.4" y="9.4" width="17.2" height="2.4" rx="1.2" fill="#173B2B"/>';
 const MP_ICONS={wall:MP_ICON,court:MP_ICON_COURT};
 const mpIcon=(c,l)=>`<svg class="${c||'mp-ic'}" viewBox="0 0 24 24" aria-hidden="true">${MP_ICONS[l||MP.layer]||MP_ICON}</svg>`;
 // 客观信息（只有带 attrs 的层有）：值按取值表翻成字，不认识的值不显示（服务器也会拦）

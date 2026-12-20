@@ -41,7 +41,7 @@
 .mp-ph.big{width:100%;height:200px;margin-bottom:12px}
 .mp-ph.none{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:color-mix(in srgb,var(--red) 7%,var(--card,#fff))}
 .mp-ph.none i{display:flex}.mp-ph.none i svg{width:36px;height:36px}.mp-ph.none.big i svg{width:72px;height:72px}
-.mp-ph.none.k-court{background:#E8EEFB}   /* 公共球场：占位用蓝色图标配浅蓝底，其余界面仍是主站绿 */
+.mp-ph.none.k-court{background:color-mix(in srgb,var(--g) 8%,var(--card,#fff))}   /* 公共球场：占位是浅绿底配绿色球场图标（砖墙那层是浅红底） */
 .mp-ph.none small{max-width:90%;font-size:11px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mp-lh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .mp-lh b{font-size:15px}
