@@ -47,6 +47,15 @@ try {
   T('城市服务范围外被拦', err(await sub(b, { lat: -33.86, lng: 151.2 }), 'map_out_of_city'));
   T('类型不在本层被拦', err(await sub(b, { kind: 'court' }), 'invalid'));
   T('本层没有客观信息：attrs 带键被拦', err(await sub(b, { attrs: { surface: 'brick' } }), 'invalid'));
+  { // 第二层公共球场（20261230_map_court）：同一套接口，客观信息按取值表存、读回原样；单独用一个号，不影响下面网球墙的计数
+    const K = await mkUser('K'), k = as('nbq_user', K), CW = { layer: 'court', kind: 'court', lat: -37.7865, lng: 144.983, body: '晚上八点以后基本没人' };
+    const ok1 = await sub(k, { ...CW, attrs: { fee: 'free', book: 'walkin', light: 'yes', courts: '2', surface: 'syn' } });
+    const got = ok1.ok && await k(`select api_map_get('court', $1) as r`, [ok1.r.no]);
+    T('公共球场：带客观信息标新点，详情读回原样', ok1.ok && got.ok && Object.entries(got.r.place.attrs).sort().join() === 'book,walkin,courts,2,fee,free,light,yes,surface,syn', [ok1, got]);
+    T('公共球场：值不在取值表里被拦（invalid）', err(await sub(k, { ...CW, lat: -37.80, attrs: { light: 'maybe' } }), 'invalid'));
+    T('公共球场：网球墙的类型不能用', err(await sub(k, { ...CW, lat: -37.80, kind: 'wall' }), 'invalid'));
+    T('公共球场的感受发在话题 courts', (await one(`select topic_id from sb_posts where id=$1`, [ok1.r && ok1.r.post_id])).topic_id === 'courts');
+  }
   T('名字超过 30 字被拦', err(await sub(b, { name: '墙'.repeat(31) }), 'invalid'));
   T('感受为空被拦（必须有字）', err(await sub(b, { body: '  ' }), 'invalid'));
   T('感受带链接被拦', err(await sub(b, { body: '看 www.x.com' }), 'message_link'));
