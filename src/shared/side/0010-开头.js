@@ -803,7 +803,8 @@ svg.i{width:18px;height:18px;flex:none}
 .fq{font-size:12.5px;color:var(--ink2);padding:0 20px 10px;margin-top:-4px;flex:none}
 .fmap{display:flex;align-items:center;gap:10px;margin:0 20px 10px;padding:10px 12px;border-radius:12px;background:var(--sf);border:.5px solid var(--hair);text-align:left;flex:none}
 .fmap .i{color:var(--acc)}.fmap span{flex:1;min-width:0;display:flex;flex-direction:column}.fmap b{font-size:13.5px}.fmap small{font-size:11.5px;color:var(--mut)}
-.fmap0{width:calc(100% - 40px);margin-top:10px}.fmap svg.mpi{width:32px;height:32px}.rail .fmap0{width:100%;margin:0 0 12px}
+.fmap0{width:calc(100% - 40px);margin-top:10px}.fmap svg.mpi{width:32px;height:32px;flex:none}.rail .fmap0{width:100%;margin:0 0 12px}
+.fmap2{display:flex;gap:10px;margin:10px 20px 10px}.fmap2 .fmap0{flex:1;width:auto;min-width:0;margin:0}.fmap2 b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rail .fmap2{flex-direction:column;gap:8px;margin:0 0 12px}.rail .fmap2 .fmap0{margin:0}
 .vw{margin-left:auto;display:inline-flex;gap:2px;background:rgba(20,21,22,.05);border-radius:10px;padding:2px}
 .vw button{width:30px;height:26px;border-radius:8px;display:grid;place-items:center;color:var(--mut);transition:all .25s}
 .vw button svg{width:15px;height:15px}.vw .on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.07)}

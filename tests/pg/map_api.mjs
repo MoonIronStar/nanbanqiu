@@ -9,7 +9,7 @@ const c = startCluster(); let pool;
 try {
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
-  const again = ['20261228_map_api', '20261229_map_rate_day'].flatMap(f => loadSchema(c, 'nbq', path.join(DIR, `server/migrations/${f}.sql`)));   // 按顺序重跑：后一个替换了前一个的函数
+  const again = ['20261228_map_api', '20261229_map_rate_day', '20261230_map_court'].flatMap(f => loadSchema(c, 'nbq', path.join(DIR, `server/migrations/${f}.sql`)));   // 按顺序重跑：后一个替换了前一个的函数
   T('迁移可以重复运行', !again.length, again.slice(0, 3));
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const one = async (s, p) => (await pool.query(s, p)).rows[0];
@@ -106,6 +106,8 @@ try {
   const rev = (f, id, act, x = {}) => f('select admin_map_review($1, $2, $3::jsonb) as r', [id, act, JSON.stringify(x)]);
   r = await vw(`select admin_map_list('wall') as r`);
   T('只读后台能看审核队列：4 个待审核、带感受和附近的点', r.ok && r.r.length === 4 && r.r[0].posts.length === 1 && r.r.find(x => x.no === p4.no).near.some(z => z.no === p1.no), r);
+  { const rc = await vw(`select admin_map_list('court') as r`);   // 第二层：审核时看得到提交人填的客观信息
+    T('后台审核队列（公共球场）带 attrs', rc.ok && rc.r.length === 1 && rc.r[0].attrs.fee === 'free' && rc.r[0].attrs.courts === '2', rc) }
   T('只读后台不能审核', !(await rev(vw, p1.id, 'verify')).ok && err(await rev(vwAsAdmin, p1.id, 'verify'), 'admin_forbidden'));
   T('前台不能调后台函数、不能调内部函数', !(await a(`select admin_map_review('${p1.id}', 'verify')`)).ok && !(await a(`select map_gate()`)).ok);
 

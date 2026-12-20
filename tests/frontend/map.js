@@ -11,6 +11,10 @@ const P = {
   2: { id: 'p2', no: 2, kind: 'spot', name: null, suburb: 'Fitzroy', lat: -37.7990, lng: 144.9780, attrs: {}, status: 'verified', mine: false, created_at: iso(5), reject_reason: null, feels: 0, last: null, cover: null },
   3: { id: 'p3', no: 3, kind: 'wall', name: '我标的墙', suburb: 'Brunswick', lat: -37.7670, lng: 144.9610, attrs: {}, status: 'pending', mine: true, created_at: iso(1), reject_reason: null, feels: 1, last: null, cover: null } };
 const LAYER = { key: 'wall', title: '墨尔本网球墙', city: 'melb', topic_id: 'walls', kinds: [{ k: 'wall' }, { k: 'spot' }], attrs: [], photo_max: 1, dup_m: 30, active: true };
+// 第二层公共球场（20261230_map_court）：只有一种类型、5 项客观信息
+const CP = { 1: { id: 'c1', no: 1, kind: 'court', name: 'Edinburgh Gardens 球场', suburb: 'Fitzroy North', lat: -37.7865, lng: 144.983, attrs: { fee: 'free', book: 'walkin', light: 'yes', courts: '2', surface: 'syn' }, status: 'verified', mine: false, created_at: iso(3), reject_reason: null, feels: 2, last: { body: '晚上八点以后基本没人', at: iso(2) }, cover: null },
+  2: { id: 'c2', no: 2, kind: 'court', name: null, suburb: 'Carlton North', lat: -37.7905, lng: 144.9707, attrs: { fee: 'zzz', courts: '1' }, status: 'verified', mine: false, created_at: iso(4), reject_reason: null, feels: 0, last: null, cover: null } };
+const CLAYER = { key: 'court', title: '墨尔本公共网球场', city: 'melb', topic_id: 'courts', kinds: [{ k: 'court' }], attrs: [], photo_max: 1, dup_m: 100, active: true };
 const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, photos: [], status: 'visible', balls: 3, replies: 1, publish_at: iso(2), mine: false });
 
 (async () => {
@@ -27,6 +31,10 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     await pg.route('https://nanbanqiu.app/api/map/**', async r => {
       const q = r.request(), u = new URL(q.url()), p = u.pathname, m = q.method(), h = q.headers(), body = q.postData() ? JSON.parse(q.postData()) : null, J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
       S.log.push({ m, p, body, idk: h['idempotency-key'] || null, auth: !!h.authorization });
+      if (m === 'GET' && p === '/api/map/court') return J(200, { layer: CLAYER, places: [CP[1], CP[2], ...(S.cmade ? [S.cmade] : [])] });
+      if (m === 'GET' && p === '/api/map/court/1') return J(200, { place: CP[1], posts: [POST('cf1', '晚上八点以后基本没人')], next: null, topics: {}, profiles: {} });
+      if (m === 'POST' && p === '/api/map/court/nearby') return J(200, { places: [] });
+      if (m === 'POST' && p === '/api/map/court') { S.cmade = { ...CP[2], id: 'c9', no: 9, name: body.name, attrs: body.attrs, status: 'pending', mine: true }; return J(200, { id: 'c9', no: 9, status: 'pending', suburb: 'Carlton North', post_id: 'cf9' }) }
       if (m === 'GET' && p === '/api/map/wall') return J(200, { layer: LAYER, places: [P[1], P[2], ...(h.authorization ? [P[3]] : []), ...(S.made ? [S.made] : [])] });
       let mm = p.match(/^\/api\/map\/wall\/(\d+)$/);
       if (m === 'GET' && mm) { const no = +mm[1];
@@ -152,6 +160,46 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     await E(pg, () => { mpDrop(); nrOpen({ id: 99, kind: 'map_no', map_layer: 'wall', map_no: 3, read: false, at: Date.now() }) });
     T(F + ' 点开没通过的通知：去那个点（自己看得到）', await wait(pg, () => location.hash === '#/map/wall/3' && !document.getElementById('mpPage').hidden), await E(pg, () => [location.hash, document.getElementById('mpPage').hidden, JSON.stringify(mpAt()), document.querySelectorAll('#mpPage').length, (document.getElementById('mpSheet') || {}).innerText.slice(0, 60)]));
     await ctx.close();
+  }
+  // ⑦ 第二层公共球场（12-21 所有者选 A）：只有图标是蓝的；卡片一行速览、不写类型和条数；详情四格；标点表单没有类型、有 5 项可不填的客观信息
+  for (const web of [false, true]) {
+    const F = (web ? 'Web' : 'PWA') + ' 公共球场';
+    let { pg, ctx } = await open({ web, url: 'https://nanbanqiu.app/melbourne/courts' });
+    await wait(pg, () => document.querySelectorAll('#mpPage .mp-card').length === 2);
+    T(F + ' /melbourne/courts（不登录）：换成 #/map/court，标题 = 墨尔本公共网球场', await E(pg, () => location.hash === '#/map/court' && document.getElementById('mpTitle').textContent === '墨尔本公共网球场'), await E(pg, () => location.href));
+    T(F + ' 卡片：一行速览「免费 · 不用约 · 有灯 · 2 片」，不写类型、不写条数；不认识的值不显示', await E(pg, () => { const c = n => document.querySelector(`#mpSheet .mp-card[data-no="${n}"]`), f = n => (c(n).querySelector('.mp-cf') || {}).textContent;
+      return f(1) === '免费不用约有灯2 片' && c(1).querySelectorAll('.mp-cf i').length === 3 && f(2) === '1 片' && !/公共球场 ·|条感受/.test(c(1).textContent) && /公共球场/.test(c(2).querySelector('b').textContent) }), await sheet(pg));
+    T(F + ' 只有图标是蓝的：图钉和占位是球场图标，「＋ 标一个」仍是主站绿', await wait(pg, () => document.querySelectorAll('#mpMap .mp-pin [stroke="#1E4FD6"]').length === 2) && await E(pg, () => !!document.querySelector('#mpSheet .mp-ph.none.k-court [stroke="#1E4FD6"]')
+      && getComputedStyle(document.querySelector('#mpSheet .mp-add')).backgroundColor === getComputedStyle(document.documentElement).getPropertyValue('--g').trim().replace(/^#(..)(..)(..)$/, (_, r, g, b) => `rgb(${parseInt(r, 16)}, ${parseInt(g, 16)}, ${parseInt(b, 16)})`)));
+    await ctx.close(); let S; ({ pg, S, ctx } = await open({ web, signIn: true })); await E(pg, () => mpOpen(null, 'court')); await wait(pg, () => document.querySelectorAll('#mpPage .mp-card').length === 2);
+    await pg.click('#mpPage .mp-card[data-no="1"]'); await wait(pg, () => !!document.querySelector('#mpSheet .mp-fx'));
+    T(F + ' 详情：四格速览（免费 / 不用约 / 有灯 / 2 片），地面写在区名那行，没有类型标签', await E(pg, () => [...document.querySelectorAll('#mpSheet .mp-fx b')].map(x => x.textContent).join() === '免费,不用约,有灯,2 片'
+      && /Fitzroy North · 人造草/.test(document.querySelector('#mpSheet .mp-dh small').textContent) && !document.querySelector('#mpSheet .mp-dh .mp-chip')), await sheet(pg));
+    await pg.click('#mpPage [data-mp="back"]'); await pg.settle(300);
+    await pg.click('#mpPage [data-mp="add"]'); await pg.settle(200); await pg.click('#mpSheet [data-mp="pickok"]'); await wait(pg, () => !!document.getElementById('mpBody'));
+    T(F + ' 标一个球场：没有类型选择，有 5 项（费用 / 预约 / 灯光 / 几片 / 地面），都没选', await E(pg, () => !document.querySelector('.mp-sheetbox [data-mp="kind"]') && [...document.querySelectorAll('.mp-sheetbox .mp-ar>span:first-child')].map(x => x.textContent).join() === '费用,预约,灯光,几片,地面'
+      && ![...document.querySelectorAll('.mp-sheetbox [data-mp="attr"]')].some(x => x.getAttribute('aria-pressed') === 'true') && document.querySelector('.mp-sheetbox .mp-step output').textContent === '—' && /这个球场/.test(document.getElementById('mpBody').placeholder)));
+    const cl = sel => pg.click('.mp-sheetbox ' + sel);
+    await cl('[data-k="fee"][data-v="free"]'); await cl('[data-k="light"][data-v="yes"]'); await cl('[data-k="light"][data-v="yes"]'); await cl('[data-k="book"][data-v="walkin"]'); await cl('[data-k="book"][data-v="book"]');
+    await cl('[data-mp="attrn"][data-d="1"]'); await cl('[data-mp="attrn"][data-d="1"]'); await cl('[data-mp="attrn"][data-d="1"]'); await cl('[data-mp="attrn"][data-d="-1"]');
+    T(F + ' 选项：点一下选、再点取消、同一行只选一个；片数 ＋＋＋− = 2', await E(pg, () => { const on = k => [...document.querySelectorAll(`.mp-sheetbox [data-k="${k}"][aria-pressed="true"]`)].map(x => x.dataset.v).join();
+      return on('fee') === 'free' && on('light') === '' && on('book') === 'book' && document.querySelector('.mp-sheetbox .mp-step output').textContent === '2' }));
+    await pg.fill('#mpBody', '网是好的'); await cl('[data-mp="submit"]'); await wait(pg, () => location.hash === '#/map/court/9');
+    const sub = S.log.find(x => x.m === 'POST' && x.p === '/api/map/court');
+    T(F + ' 提交：类型 court，只带选了的项（没选的不带）', !!sub && sub.body.kind === 'court' && JSON.stringify(sub.body.attrs) === JSON.stringify({ fee: 'free', book: 'book', courts: '2' }) && !!sub.idk, sub);
+    const tx = await E(pg, () => ntfText({ kind: 'map_ok', map_layer: 'court' })[0]);
+    T(F + ' 通知文案按层：你标的球场通过审核了', tx === '你标的球场通过审核了', tx);
+    await E(pg, () => mpOpen(null, 'wall')); await wait(pg, () => location.hash === '#/map/wall' && document.querySelectorAll('#mpPage .mp-card').length >= 3);
+    T(F + ' 换到网球墙：只有网球墙的点，标题跟着换', await E(pg, () => document.getElementById('mpTitle').textContent === '墨尔本网球墙' && !document.querySelector('#mpSheet .mp-cf') && !document.querySelector('#mpMap [stroke="#1E4FD6"]')));
+    await E(pg, () => { mpDrop(); const b = document.querySelector('#tabbar [data-tab="side"]') || document.querySelector('#tabs [data-tab="side"]'); b.click() });
+    const two = await wait(pg, () => { const r = document.querySelector('#sbHost') && document.querySelector('#sbHost').shadowRoot; return !!r && r.querySelectorAll('[data-mapopen]').length === 2 });
+    T(F + ' 场边：网球墙、公共网球场两格并排（同一行）', two && await E(pg, () => { const b = [...document.querySelector('#sbHost').shadowRoot.querySelectorAll('[data-mapopen]')], r = b.map(x => x.getBoundingClientRect());
+      return /墨尔本网球墙/.test(b[0].textContent) && /墨尔本公共网球场/.test(b[1].textContent) && (document.body.offsetWidth > 900 || Math.abs(r[0].top - r[1].top) < 1) }));
+    if (two) await E(pg, () => document.querySelector('#sbHost').shadowRoot.querySelectorAll('[data-mapopen]')[1].click());
+    T(F + ' 点第二格：打开公共球场地图', await wait(pg, () => location.hash === '#/map/court' && !document.getElementById('mpPage').hidden && document.getElementById('mpTitle').textContent === '墨尔本公共网球场'), await E(pg, () => location.hash));
+    await ctx.close();
+    ({ pg, ctx } = await open({ web, url: 'https://nanbanqiu.app/c/1' }));
+    T(F + ' /c/1：不登录直接进这个球场的详情', await wait(pg, () => location.hash === '#/map/court/1' && /Edinburgh Gardens/.test(document.getElementById('mpTitle').textContent)), await E(pg, () => location.href)); await ctx.close();
   }
   T('没有页面报错', !errs.length, errs);
   await b.close(); console.log(`\nmap: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
