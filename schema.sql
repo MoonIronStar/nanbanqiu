@@ -11965,3 +11965,8 @@ revoke execute on function svc_social_import(jsonb) from public, anon, authentic
 grant execute on function svc_social_import(jsonb) to nbq_service;
 
 insert into schema_migrations(version) values ('20261231_venue_social_api') on conflict do nothing;
+
+-- ================= 球场 social 采集数据导入（迁移 20270101_venue_social_seed，ADR 0034，tools/social_seed.mjs 生成）=================
+-- 只加数据（来源、草稿活动、时间规则、球场档案的待审核修改），按 venues.name + suburb 找球场；新库先跑 server/seed/venues_seed.sql，
+-- 再跑 server/migrations/20270101_venue_social_seed.sql 就有同样的数据。这里只记迁移版本
+insert into schema_migrations(version) values ('20270101_venue_social_seed') on conflict do nothing;
