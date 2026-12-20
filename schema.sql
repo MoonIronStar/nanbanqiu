@@ -11477,9 +11477,12 @@ create or replace function venue_session_times_json(p_session uuid) returns json
     from venue_session_times t where t.session_id = p_session $$;
 
 -- 球场的简要（活动卡上用）
-create or replace function venue_social_brief(v venues) returns jsonb language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('id', v.id, 'name', v.name, 'short_name', v.short_name, 'suburb', v.suburb,
-    'lat', round(st_y(v.location::geometry)::numeric, 6), 'lng', round(st_x(v.location::geometry)::numeric, 6)) $$;
+--   plpgsql 不是 sql：sql 函数建的时候就校验函数体，测试用的 PGlite 没有 geometry 类型（同 schema 里别的取坐标函数）
+create or replace function venue_social_brief(v venues) returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  return jsonb_build_object('id', v.id, 'name', v.name, 'short_name', v.short_name, 'suburb', v.suburb,
+    'lat', round(st_y(v.location::geometry)::numeric, 6), 'lng', round(st_x(v.location::geometry)::numeric, 6));
+end $$;
 
 -- 一场活动给前台的样子（详情、球场页同一份）：p_admin = 后台看，多给备注、来源、把握、下次核对
 create or replace function venue_session_json(s venue_sessions, v venues, p_admin boolean default false) returns jsonb
