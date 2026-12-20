@@ -5,7 +5,7 @@
  * 数据：GET /api/map/<层>（不用登录；登录了另带自己待审核的点）、GET /api/map/<层>/<编号>（点 + 感受，感受就是场边发布）。演示模式用下面的演示数据，不发请求。
  * 规则都在服务器（api_map_*）：这里只画「服务器说了算」的结果，写完一律重读。出任何错只影响地图页，不挡首页。 */
 const NBQ_MAP_ON=nbqFF('NBQ_MAP_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_map');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
-const MP_LAYERS={wall:{title:CITY.zh+'网球墙',share:'/melbourne/walls',item:'/w/',noun:'网球墙',kinds:{wall:'正式练习墙',spot:'适合对墙打'},starters:['墙面平整，回弹很稳','早上人少，基本不用等','旁边有地方停车']}};
+const MP_LAYERS={wall:{title:CITY.zh+'网球墙',share:'/melbourne/walls',item:'/w/',noun:'网球墙',kinds:{wall:'正式练习墙',spot:'适合对墙打'},tags:['回弹稳','地面平','晚上有灯','不用排队','墙够宽','好停车','有阴凉','有厕所']}};
 const MP={layer:'wall',data:null,state:'loading',stale:false,busy:false,sel:null,lf:null,grp:null,pushed:false,
   d:{no:null,state:'loading',place:null,posts:[],profiles:{},next:null},pick:null};
 const mpUid=()=>typeof ME!=='undefined'&&ME&&ME.id||null;
