@@ -13,7 +13,7 @@ function mpAct(k,b){
   if(k==='same'){MP.pick=null;return mpGo(+b.dataset.no)}
   if(k==='notsame'){MP.pick=null;mpDraw();return mpCompose('add')}
   if(k==='kind'){MP_W.kind=b.dataset.v;document.querySelectorAll('.mp-sheetbox [data-mp="kind"]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));return}
-  if(k==='starter'){const t=document.getElementById('mpBody');if(t&&!t.value.trim()){t.value=b.dataset.v;t.focus({preventScroll:true})}return}
+  if(k==='tag'){const t=document.getElementById('mpBody');if(!t)return;const v=mpTagToggle(t.value,b.dataset.v);if(v.length>t.maxLength&&t.maxLength>0){toast('字数满了');return}t.value=v;return mpTagSync()}
   if(k==='photo'){const f=document.querySelector('.mp-sheetbox [data-mpfile]');return f&&f.click()}
   if(k==='phdel'){if(MP_W.q&&MP_W.ph)MP_W.q.cancel(MP_W.ph.name);MP_W.ph=null;return mpPhDraw()}
   if(k==='phretry'){if(MP_W.q&&MP_W.ph)MP_W.q.retry(MP_W.ph.name);return}
@@ -38,12 +38,21 @@ function mpCompose(mode,no){Object.assign(MP_W,{mode,no:no||null,ph:null,busy:fa
   mpSheet(`<div class="mp-form"><h3 class="mp-fh">${add?'标一个'+esc(L.noun):'写写你的感受'}</h3>
     ${add?`<div class="mp-seg" role="group" aria-label="类型">${Object.entries(L.kinds).map(([k,t])=>`<button type="button" data-mp="kind" data-v="${k}" aria-pressed="${k===MP_W.kind}">${esc(t)}</button>`).join('')}</div>
     <label class="mp-lab">名字<small>可不填</small><input id="mpName" maxlength="30" enterkeyhint="done" autocomplete="off" placeholder="比如：Princes Park 练习墙"></label>`:''}
-    <label class="mp-lab">${add?'你的感受':'感受'}<textarea id="mpBody" rows="3" maxlength="${mpBodyMax()}" placeholder="说说你在这里打球的感受"></textarea></label>
-    <div class="mp-starts">${L.starters.map(s=>`<button type="button" class="mp-st" data-mp="starter" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+    <label class="mp-lab">${add?'你的感受':'感受'}<textarea id="mpBody" rows="3" maxlength="${mpBodyMax()}" placeholder="这面墙打起来怎么样"></textarea></label>
+    <div class="mp-tags" role="group" aria-label="常写的几点">${L.tags.map(s=>`<button type="button" class="mp-tag" data-mp="tag" data-v="${esc(s)}" aria-pressed="false">${esc(s)}</button>`).join('')}</div>
     <div class="mp-phbox" data-mpph></div><input type="file" accept="image/*" hidden data-mpfile>
     <button class="mp-btn p mp-go" data-mp="submit">${add?'提交审核':'发布'}</button></div>`,()=>mpSheetClose());
   const f=document.querySelector('.mp-sheetbox [data-mpfile]');if(f)f.addEventListener('change',()=>{const x=f.files&&f.files[0];f.value='';if(x)mpPhPick(x)});
+  const t=document.getElementById('mpBody');if(t)t.addEventListener('input',mpTagSync);
+  const tg=document.querySelector('.mp-sheetbox .mp-tags');if(tg)tg.addEventListener('mousedown',e=>e.preventDefault());   // 正在打字时点标签不抢焦点，键盘不收
   mpPhDraw()}
+// 感受框下的标签：点一下把短语接到感受后面，再点一下拿掉；不弹键盘，可以连点几个。选没选中只看框里有没有这个短语（框里的字是唯一的状态，手改也跟着变）
+const MP_TAG_SEP='，,、；;。！!？?\\s';
+const mpTagRe=t=>new RegExp('(^|['+MP_TAG_SEP+'])'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|['+MP_TAG_SEP+'])');
+const mpTagHas=(v,t)=>mpTagRe(t).test(v||'');
+const mpTagToggle=(v,t)=>{const s=(v||'').trim();if(!mpTagHas(s,t))return !s?t:/[，,、；;。！!？?]$/.test(s)?s+t:s+'，'+t;
+  const m=mpTagRe(t).exec(s),a=s.slice(0,m.index),b=s.slice(m.index+m[0].length);return (m[1]?a+b:a+b.replace(/^[，,、；;]\s*/,'')).replace(/^[，,、；;\s]+|[，,、；;\s]+$/g,'')};
+function mpTagSync(){const t=document.getElementById('mpBody');if(!t)return;document.querySelectorAll('.mp-sheetbox [data-mp="tag"]').forEach(b=>b.setAttribute('aria-pressed',mpTagHas(t.value,b.dataset.v)?'true':'false'))}
 // 感受就是场边帖，字数上限跟场边配置走（服务器 map_feel_insert 用 sb_setting('post_max_len')）
 const mpBodyMax=()=>{try{const n=+SB.CFG.settings.post_max_len;if(n>0)return n}catch(_){}return 60};
 // 照片：可选、一张；选了就在后台压缩上传（场边同一条管线），提交时只带已经传好的

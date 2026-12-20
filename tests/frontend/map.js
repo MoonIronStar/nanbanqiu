@@ -119,11 +119,18 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     await E(pg, () => { document.getElementById('mpName').value = '' });
     const n0 = S.log.length; await pg.click('.mp-sheetbox [data-mp="submit"]'); await pg.settle(300);
     T(F + ' 感受没写不能提交（不发请求）', S.log.slice(n0).every(x => x.m === 'GET'));
-    await pg.click('.mp-sheetbox [data-mp="kind"][data-v="spot"]'); await pg.fill('#mpName', 'Fitzroy 停车场墙'); await pg.click('.mp-sheetbox [data-mp="starter"]');
-    T(F + ' 点开头：填进感受框', await E(pg, () => document.getElementById('mpBody').value === '墙面平整，回弹很稳'));
+    await pg.click('.mp-sheetbox [data-mp="kind"][data-v="spot"]'); await pg.fill('#mpName', 'Fitzroy 停车场墙'); await pg.fill('#mpBody', '早上没人');
+    const tagOn = v => E(pg, v => document.querySelector(`.mp-sheetbox [data-mp="tag"][data-v="${v}"]`).getAttribute('aria-pressed') === 'true', v);
+    T(F + ' 感受下面是 6–8 个可点的标签，都没选中', await E(pg, () => { const b = [...document.querySelectorAll('.mp-sheetbox [data-mp="tag"]')]; return b.length >= 6 && b.length <= 8 && b.every(x => x.tagName === 'BUTTON' && x.getAttribute('aria-pressed') === 'false') }));
+    await pg.click('.mp-sheetbox [data-mp="tag"][data-v="回弹稳"]'); await pg.click('.mp-sheetbox [data-mp="tag"][data-v="晚上有灯"]');
+    T(F + ' 点标签：接在自己写的话后面，标签变成选中', await E(pg, () => document.getElementById('mpBody').value === '早上没人，回弹稳，晚上有灯') && await tagOn('回弹稳') && await tagOn('晚上有灯'));
+    await pg.click('.mp-sheetbox [data-mp="tag"][data-v="晚上有灯"]');
+    T(F + ' 再点一下：拿掉、取消选中', await E(pg, () => document.getElementById('mpBody').value === '早上没人，回弹稳') && !(await tagOn('晚上有灯')));
+    await pg.fill('#mpBody', '早上没人'); T(F + ' 手动删掉短语：标签跟着取消选中', !(await tagOn('回弹稳')));
+    await pg.click('.mp-sheetbox [data-mp="tag"][data-v="回弹稳"]');
     await pg.click('.mp-sheetbox [data-mp="submit"]'); await wait(pg, () => location.hash === '#/map/wall/4');
     const sub = S.log.find(x => x.m === 'POST' && x.p === '/api/map/wall');
-    T(F + ' 提交：类型 / 名字 / 坐标 / 感受 / 照片为空，带幂等键', !!sub && sub.body.kind === 'spot' && sub.body.name === 'Fitzroy 停车场墙' && sub.body.body === '墙面平整，回弹很稳' && Array.isArray(sub.body.photos) && sub.body.photos.length === 0 && sub.body.lat === near.body.lat && !!sub.idk, sub);
+    T(F + ' 提交：类型 / 名字 / 坐标 / 感受 / 照片为空，带幂等键', !!sub && sub.body.kind === 'spot' && sub.body.name === 'Fitzroy 停车场墙' && sub.body.body === '早上没人，回弹稳' && Array.isArray(sub.body.photos) && sub.body.photos.length === 0 && sub.body.lat === near.body.lat && !!sub.idk, sub);
     const sbGone = () => !document.querySelector('#sheet.show,#mbg.show');   // 手机底部弹层 / 电脑弹窗收起 = 去掉 show（节点留着）
     T(F + ' 提交后：弹层收起，跳到新点详情，标着待审核', await E(pg, sbGone) && /待审核/.test(await sheet(pg)), await sheet(pg));
     T(F + ' 待审核详情：标题是用户起的名字，旁边标「待审核」', await E(pg, () => document.getElementById('mpTitle').textContent === 'Fitzroy 停车场墙' && [...document.querySelectorAll('#mpSheet .mp-chip')].some(x => x.textContent === '待审核')));
