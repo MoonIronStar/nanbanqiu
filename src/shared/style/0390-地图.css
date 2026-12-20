@@ -86,8 +86,9 @@
 .mp-lab small{font-weight:400;font-size:12px;color:var(--mut)}
 .mp-lab input,.mp-lab textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff);color:var(--ink);font:inherit;font-size:16px;font-weight:400}
 .mp-lab textarea{resize:vertical;min-height:72px}
-.mp-starts{display:flex;flex-wrap:wrap;gap:6px;margin-top:-4px}
-.mp-st{padding:5px 10px;border-radius:999px;background:var(--line);color:var(--ink);font-size:12px}
+.mp-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:-2px}
+.mp-tag{min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--ink);font-size:13px;line-height:1;transition:background-color .15s,border-color .15s,color .15s}
+.mp-tag[aria-pressed="true"]{border-color:var(--g);background:color-mix(in srgb,var(--g) 12%,var(--bg));color:var(--g);font-weight:600}
 .mp-phbox{margin-top:12px}.mp-phbox:empty{display:none}
 .mp-phadd{display:flex;align-items:center;gap:6px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;color:var(--ink);font-size:14px;width:100%}
 .mp-phadd svg{width:18px;height:18px;color:var(--g)}.mp-phadd small{margin-left:auto;color:var(--mut);font-size:12px}

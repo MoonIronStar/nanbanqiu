@@ -9,7 +9,8 @@ const c = startCluster(); let pool;
 try {
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
-  const again = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20261228_map_api.sql')); T('迁移可以重复运行', !again.length, again.slice(0, 3));
+  const again = ['20261228_map_api', '20261229_map_rate_day'].flatMap(f => loadSchema(c, 'nbq', path.join(DIR, `server/migrations/${f}.sql`)));   // 按顺序重跑：后一个替换了前一个的函数
+  T('迁移可以重复运行', !again.length, again.slice(0, 3));
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const one = async (s, p) => (await pool.query(s, p)).rows[0];
   const as = (role, uid, adm) => async (sql, params) => { const cl = await pool.connect();
@@ -74,9 +75,8 @@ try {
   r = await a(`select api_map_nearby('wall', -37.8475, 144.9553) as r`);
   T('查重：250 米外不算', r.ok && r.r.length === 0, r);
 
-  // ---- 限频：每天 3 个 ----
+  // 限频单独在文末测（每天 10 个，按墨尔本自然日）
   const p3 = (await sub(a, { lat: -37.83, lng: 144.97 })).r;
-  T('一天第 4 个新点被拦', err(await sub(a, { lat: -37.84, lng: 144.99 }), 'map_place_limit'));
   const p4 = (await sub(b, { lat: -37.8453, lng: 144.9554 })).r;
 
   // ---- 开关 ----
@@ -145,6 +145,39 @@ try {
   T('前台函数：nbq_user 能调，后台 / 只读 / 公开角色不能', await priv('nbq_user', 'api_map_submit(jsonb)') && !(await priv('nbq_viewer', 'api_map_submit(jsonb)')) && !(await priv('nbq_admin', 'api_map_feel(jsonb)')) && !(await priv('anon', 'api_map_list(text)')));
   T('内部函数只给服务角色', !(await priv('nbq_user', 'map_feel_insert(uuid, map_layers, uuid, text, jsonb, boolean)')) && !(await priv('nbq_user', 'map_place_json(map_places, uuid)')));
   T('审核函数只给 nbq_admin', await priv('nbq_admin', 'admin_map_review(uuid, text, jsonb)') && !(await priv('nbq_viewer', 'admin_map_review(uuid, text, jsonb)')) && !(await priv('nbq_user', 'admin_map_list(text, text, integer)')));
+
+  // ---- 限频（HAN 12-20）：每人每天标 10 个新点、写 10 条感受，按墨尔本自然日算（0 点清零，含夏令时）；地图不占场边发帖次数 ----
+  //   旧规则是滚动 24 小时（每天 3 个）+ 每周 10 个：晚上标满 3 个，第二天白天还在 24 小时里，仍报「明天再来」
+  const toMidnight = async () => +(await one(`select extract(epoch from mel_day_start(mel_today() + 1) - now()) s`)).s;
+  const yesterday = async u => pool.query(`update rate_hits set at = mel_day_start(mel_today()) - interval '1 minute' where subject = $1`, [u]);   // 把这个人今天的计数挪到昨天 23:59
+  const C = await mkUser('C'), D = await mkUser('D'), cc = as('nbq_user', C), dd = as('nbq_user', D);
+  const at = i => ({ lat: -37.80 - (i % 6) * 0.004, lng: 144.93 + Math.floor(i / 6) * 0.004 });
+  const mine = []; let okN = 0;
+  for (let i = 0; i < 10; i++) { r = await sub(cc, at(i)); if (r.ok) { okN++; mine.push(r.r.id) } }
+  T('一天能标 10 个新点（连着标也不被场边每小时 5 条挡住）', okN === 10, okN);
+  r = await sub(cc, at(10));
+  T('第 11 个新点 map_place_limit，要等到墨尔本次日 0 点', err(r, 'map_place_limit') && Math.abs(+r.detail - await toMidnight()) <= 5, r);
+  T('地图提交不记场边发帖次数', +(await one(`select count(*) n from rate_hits where subject=$1 and grp='sb_post'`, [C])).n === 0);
+  await yesterday(C);
+  r = await sub(cc, at(10)); if (r.ok) mine.push(r.r.id);
+  T('昨天 23:59 前标满的不算今天：过了 0 点就能再标', r.ok, r);
+  r = await sub(cc, at(11)); if (r.ok) mine.push(r.r.id);
+  T('不再有每周上限：7 天里已标 11 个也能继续', r.ok, r);
+  for (const id of mine) await rev(op, id, 'verify');
+  okN = 0; for (let i = 0; i < 10; i++) if ((await feel(dd, { no: +(await one(`select no from map_places where id=$1`, [mine[i]])).no, body: '回弹稳' })).ok) okN++;
+  T('一天能写 10 条感受', okN === 10, okN);
+  r = await feel(dd, { no: +(await one(`select no from map_places where id=$1`, [mine[10]])).no, body: '回弹稳' });
+  T('第 11 条感受 map_feel_limit，要等到墨尔本次日 0 点', err(r, 'map_feel_limit') && Math.abs(+r.detail - await toMidnight()) <= 5, r);
+  await yesterday(D);
+  r = await feel(dd, { no: +(await one(`select no from map_places where id=$1`, [mine[10]])).no, body: '回弹稳' });
+  T('感受也按自然日：过了 0 点就能再写', r.ok, r);
+  // 夏令时：墨尔本 4 月第一个周日有 25 小时、10 月第一个周日 23 小时。规则的时间窗要盖住 25 小时，否则那天 0 点后的头一个小时会漏算
+  r = await one(`select extract(epoch from mel_day_start('2027-04-05') - mel_day_start('2027-04-04')) / 3600 a, extract(epoch from mel_day_start('2026-10-05') - mel_day_start('2026-10-04')) / 3600 b`);
+  T('夏令时那两天：25 小时 / 23 小时', +r.a === 25 && +r.b === 23, r);
+  const rl = (await pool.query(`select r.rule, r.day_reset, greatest(t - r.win, mel_day_start('2027-04-04')) = mel_day_start('2027-04-04') covers
+    from rate_rules r, (select mel_day_start('2027-04-04') + interval '24 hours 59 minutes' t) x
+    where r.enabled and r.code in ('map_place_limit', 'map_feel_limit') and r.grp in (select grp from rate_hits where subject in ($1, $2))`, [C, D])).rows;
+  T('地图在用的限频规则都按自然日、夏令时 25 小时那天 23:59 仍从 0 点算起', rl.length === 2 && rl.every(x => x.day_reset && x.covers), rl);
 } catch (e) { fail++; console.log('FAIL 异常 ' + (e.stack || e).toString().slice(0, 800)) }
 finally { if (pool) await pool.end(); c.stop() }
 console.log(`map_api: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
