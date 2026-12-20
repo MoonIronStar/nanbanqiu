@@ -203,8 +203,8 @@
 | map_out_of_city | 422 | 这个位置不在城市服务范围内 | 数据库 api_map_submit |
 | map_closed | 409 | 这张地图暂时不收新地点和感受 | 数据库 api_map_submit / api_map_feel（图层停收） |
 | map_feel_once | 409 | 你 30 天内已经写过这里的感受了 | 数据库 api_map_feel |
-| map_place_limit | 429 | 今天标得有点多，明天再来吧 | 数据库 nbq_rate（每天 3 个、每周 10 个） |
-| map_feel_limit | 429 | 今天写得有点多，明天再来吧 | 数据库 nbq_rate（每天 10 条） |
+| map_place_limit | 429 | 今天已经标了 10 个，明天再来吧 | 数据库 nbq_rate（每天 10 个，墨尔本自然日 0 点清零） |
+| map_feel_limit | 429 | 今天已经写了 10 条，明天再来吧 | 数据库 nbq_rate（每天 10 条，墨尔本自然日 0 点清零） |
 | apply_daily_limit | 429 | 今天已经申请了 15 次，明天再来吧 | 数据库 nbq_rate |
 | apply_same_limit | 429 | 这局今天已经申请过 3 次了 | 数据库 nbq_rate |
 | message_too_fast | 429 | 发得有点快，稍等一下再发 | 数据库 nbq_rate |
@@ -859,8 +859,8 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - `GET /api/map/:layer`（没登录也能看）→ `{layer:{key, title, city, topic_id, kinds, attrs, photo_max, dup_m, active}, places:[{id, no, kind, name, suburb, lat, lng, attrs, status, mine, created_at, reject_reason, feels, last:{body, at}|null, cover:{post_id, photo:{idx,w,h,state,url?,t?,b?}}|null}]}`：只有已验证的点 + 自己提交还在审核的（`mine`）。照片可选，没封面时 `cover = null`。
 - `GET /api/map/:layer/:no?before=&limit=`（没登录也能看）→ `{place, posts, next, topics, profiles}`（`posts` 同场边帖子的形状）；已合并的点 → `{moved_to: no}`；下线、不存在、别人的待审核 / 被驳回 → 404。自己提交的待审核、被驳回的点自己看得到（含 `reject_reason`），自己那条还在审核的感受也在 `posts` 里。
 - `POST /api/map/:layer/nearby {lat, lng}`（登录）→ `{places:[…, m]}`：`dup_m` 米内已验证的点 + 自己在审核的点，近的在前，最多 10 个。
-- `POST /api/map/:layer {kind, name?, lat, lng, attrs?, body 1–60, photos?: [{key, w, h}] ≤ photo_max}`（登录 · 幂等，`Idempotency-Key`）→ `{id, no, status:'pending', suburb, post_id}`：新点先待审核，第一条感受 = 场边帖（话题 = 图层的 `topic_id`，长期），审核前只作者看得到。注册不到 24 小时 403 `map_new_account`；不在城市服务范围 422 `map_out_of_city`；类型 / 名字 / attrs / 照片 / 坐标不对 422 `invalid`；链接 422 `message_link`；图层停收 409 `map_closed`。限频：每天 3 个、每周 10 个（`map_place_limit`），同时算场边发帖次数。
-- `POST /api/map/place/:no/feel {body 1–60, photos?}`（登录 · 幂等）→ `{id, no}`：只能写已验证的点（否则 404），直接公开；同一个人同一个点 30 天一条（409 `map_feel_once`）；每天 10 条（`map_feel_limit`）。点还没封面、这条带图 → 成为封面。
+- `POST /api/map/:layer {kind, name?, lat, lng, attrs?, body 1–60, photos?: [{key, w, h}] ≤ photo_max}`（登录 · 幂等，`Idempotency-Key`）→ `{id, no, status:'pending', suburb, post_id}`：新点先待审核，第一条感受 = 场边帖（话题 = 图层的 `topic_id`，长期），审核前只作者看得到。注册不到 24 小时 403 `map_new_account`；不在城市服务范围 422 `map_out_of_city`；类型 / 名字 / attrs / 照片 / 坐标不对 422 `invalid`；链接 422 `message_link`；图层停收 409 `map_closed`。限频：每天 10 个（`map_place_limit`，墨尔本自然日 0 点清零，detail = 到次日 0 点的秒数），不算场边发帖次数。
+- `POST /api/map/place/:no/feel {body 1–60, photos?}`（登录 · 幂等）→ `{id, no}`：只能写已验证的点（否则 404），直接公开；同一个人同一个点 30 天一条（409 `map_feel_once`）；每天 10 条（`map_feel_limit`，墨尔本自然日 0 点清零），不算场边发帖次数。点还没封面、这条带图 → 成为封面。
 - 后台 `GET /admin/api/map/review?layer=&status=`、`POST /admin/api/map/review {id, action: verify|merge|reject|hide, name?, kind?, into?, reason?: dup|place|unplayable|private|photo|other}`、`GET /admin/api/map/photo?post=&idx=`（权限 `map.review`）。通过 / 合并：放出 `map_pending` 的感受、提交人收到 `map_ok`；驳回：感受改 `map_rejected`（仍只作者可见）、提交人收到 `map_no`；下线：地图上不再出现。
 
 ## 球场 social 活动 · 数据库函数（ADR 0034，`pg/venue_social`；规则全在 `api_social_*` / `api_venue_*` / `admin_social_*`）
