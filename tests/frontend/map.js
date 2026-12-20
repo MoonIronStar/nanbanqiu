@@ -117,7 +117,7 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     await pg.click('#mpSheet [data-mp="pickok"]'); await wait(pg, () => !!document.getElementById('mpBody'));
     const near = S.log.find(x => x.p === '/api/map/wall/nearby');
     T(F + ' 就是这里：先问服务器附近（地图中心的坐标）', !!near && Number.isFinite(near.body.lat) && Number.isFinite(near.body.lng) && near.auth, near);
-    T(F + ' 弹层：类型二选一、名字最多 30 字、感受字数上限 = 场边配置', await E(pg, () => document.querySelectorAll('.mp-sheetbox [data-mp="kind"]').length === 2 && document.getElementById('mpName').maxLength === 30 && document.getElementById('mpBody').maxLength === (+SB.CFG.settings.post_max_len || 60)));
+    T(F + ' 弹层：类型二选一、名字最多 60 字（12-21 所有者：翻倍）、感受字数上限 = 场边配置', await E(pg, () => document.querySelectorAll('.mp-sheetbox [data-mp="kind"]').length === 2 && document.getElementById('mpName').maxLength === 60 && document.getElementById('mpBody').maxLength === (+SB.CFG.settings.post_max_len || 60)));
     T(F + ' 照片是可选的（写着「可选」）', await E(pg, () => /可选/.test((document.querySelector('.mp-sheetbox .mp-phadd') || {}).textContent || '')));
     // 名字框用中文输入法：拼写中的按键（keyCode 229 / isComposing）不能被当成回车把框收掉（12-19 真机：中文打不进去）
     await pg.click('#mpName');

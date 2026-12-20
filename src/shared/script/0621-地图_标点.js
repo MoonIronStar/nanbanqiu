@@ -41,7 +41,7 @@ async function mpPickDone(){const P=MP.pick;if(!P||P.busy||!MP.lf)return;const c
 function mpCompose(mode,no){const L=mpL(),add=mode==='add';Object.assign(MP_W,{mode,no:no||null,ph:null,busy:false,kind:Object.keys(L.kinds)[0],attrs:{}});if(MP_W.q)MP_W.q=null;
   mpSheet(`<div class="mp-form"><h3 class="mp-fh">${add?'标一个'+esc(L.noun):'写写你的感受'}</h3>
     ${add&&!mpOneKind()?`<div class="mp-seg" role="group" aria-label="类型">${Object.entries(L.kinds).map(([k,t])=>`<button type="button" data-mp="kind" data-v="${k}" aria-pressed="${k===MP_W.kind}">${esc(t)}</button>`).join('')}</div>`:''}
-    ${add?`<label class="mp-lab">名字<small>可不填</small><input id="mpName" maxlength="30" enterkeyhint="done" autocomplete="off" placeholder="${esc(L.namePh)}"></label>${mpAttrsHTML(L)}`:''}
+    ${add?`<label class="mp-lab">名字<small>可不填</small><input id="mpName" maxlength="60" enterkeyhint="done" autocomplete="off" placeholder="${esc(L.namePh)}"></label>${mpAttrsHTML(L)}`:''}
     <label class="mp-lab">${add?'你的感受':'感受'}<textarea id="mpBody" rows="3" maxlength="${mpBodyMax()}" placeholder="${esc(L.feelPh)}"></textarea></label>
     <div class="mp-tags" role="group" aria-label="常写的几点">${L.tags.map(s=>`<button type="button" class="mp-tag" data-mp="tag" data-v="${esc(s)}" aria-pressed="false">${esc(s)}</button>`).join('')}</div>
     <div class="mp-phbox" data-mpph></div><input type="file" accept="image/*" hidden data-mpfile>

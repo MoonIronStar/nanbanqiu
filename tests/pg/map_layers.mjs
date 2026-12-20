@@ -39,7 +39,9 @@ try {
   T('驳回必须带原因', typeof await ok(`update map_places set status='rejected' where id=$1`, [p1]) === 'string' && await ok(`update map_places set status='rejected', reject_reason='dup' where id=$1`, [p1]) === true);
   T('合并必须带 merged_into、不能指向自己', typeof await ok(`update map_places set status='merged' where id=$1`, [p1]) === 'string'
     && typeof await ok(`update map_places set status='merged', merged_into=id where id=$1`, [p1]) === 'string');
-  T('名字 1–30 字、空白名字被拦', typeof await ok(`update map_places set name='   ' where id=$1`, [p1]) === 'string' && typeof await ok(`update map_places set name=repeat('墙',31) where id=$1`, [p1]) === 'string');
+  T('名字 1–60 字（12-21 从 30 翻倍）、空白名字被拦', typeof await ok(`update map_places set name='   ' where id=$1`, [p1]) === 'string' && typeof await ok(`update map_places set name=repeat('墙',61) where id=$1`, [p1]) === 'string'
+    && await ok(`update map_places set name=repeat('墙',60) where id=$1`, [p1]) === true);
+  const again3 = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20261231_map_name_60.sql')); T('名字放宽的迁移可以重复运行', !again3.length, again3.slice(0, 3));
   T('attrs 必须是对象', typeof await ok(`update map_places set attrs='[]' where id=$1`, [p1]) === 'string');
   T('网球墙这一层不收客观信息（attrs 非空被触发器拦）', typeof await ok(`update map_places set attrs='{"fee":"free"}' where id=$1`, [p1]) === 'string');
 
