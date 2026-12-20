@@ -137,6 +137,7 @@ add('pg', 'pg/map_api', ['node', path.join(HERE, 'pg/map_api.mjs')], { pass: [/m
 add('pg', 'pg/venue_social', ['node', path.join(HERE, 'pg/venue_social.mjs')], { pass: [/venue_social: \d+ 通过, 0 失败/], timeout: 300 });   // 球场 social 活动表、接口、审核、导入 ADR 0034
 add('pg', 'pg/venue_social_http', ['node', path.join(HERE, 'pg/venue_social_http.mjs')], { pass: [/venue_social_http: \d+ 通过, 0 失败/], timeout: 300 });   // 球场 social 活动 HTTP 路由（S2b）
 add('pg', 'pg/admin_social', ['node', path.join(HERE, 'pg/admin_social.mjs')], { pass: [/admin_social: \d+ 通过, 0 失败/], timeout: 300 });   // 球场 social 后台审核接口（S2b）
+add('pg', 'pg/venue_social_seed', ['node', path.join(HERE, 'pg/venue_social_seed.mjs')], { pass: [/venue_social_seed: \d+ 通过, 0 失败/], timeout: 300 });   // 球场 social 采集数据导入迁移（tools/social_seed.mjs）
 add('pg', 'pg/admin_admins', ['node', path.join(HERE, 'pg/admin_admins.mjs')], { pass: [/admin_admins: \d+ 通过, 0 失败/], timeout: 300 });   // 管理员与操作日志 #27 第 4 步
 add('pg', 'pg/admin_cities_api', ['node', path.join(HERE, 'pg/admin_cities_api.mjs')], { pass: [/admin_cities_api: \d+ 通过, 0 失败/], timeout: 300 });   // 城市接口 #27 第 4 步
 add('pg', 'pg/admin_switches', ['node', path.join(HERE, 'pg/admin_switches.mjs')], { pass: [/admin_switches: \d+ 通过, 0 失败/], timeout: 300 });   // 运行时开关后台接口 #49
