@@ -120,7 +120,7 @@ public_holidays（可选，第二期）
 | `title` | text not null, 1–80 字 | 官方名称原文 |
 | `title_zh` | text, ≤ 30 字 | 中文叫法 |
 | `kind` | text not null check (`social`,`social_comp`,`cardio`,`round_robin`,`open_day`,`come_try`) | |
-| `access` | text not null check (`drop_in`,`weekly_signup`,`season_team`,`booking`,`members`,`members_guest`) | 列表上最大的那行字 |
+| `access` | text not null check (`drop_in`,`weekly_signup`,`season_team`,`booking`,`members`,`members_guest`,`unknown`) — `unknown` = 官网写了有这场、没写怎么参加（12-20 采集东区时补），只能停在草稿 | 列表上最大的那行字 |
 | `visitors` | text not null default `unknown` check (`yes`,`trial`,`guest`,`sub_only`,`no`,`unknown`) | 非会员能不能来 |
 | `audience` | text[] not null default `{all}`，`<@ array['all','women','men','seniors','juniors','beginners']` | 多选 |
 | `level_band` | text not null default `unknown` check (`all`,`beginner`,`intermediate`,`advanced`,`mixed`,`unknown`) | |
@@ -251,9 +251,11 @@ public_holidays（可选，第二期）
 | `GET /api/venues/:id/social` | 任何人 | `api_venue_social` | 一家俱乐部的全部活动（俱乐部页、搜索页用） |
 | `POST /api/venues/suggest` | 登录 | `api_venue_suggest` | 补充 / 纠错 / 信息不对；结构化字段；幂等键；新号 24 小时不能提交（接口文档早有这一条，第一次实现） |
 | `GET /api/social/:no.ics`（第二期） | 任何人 | 同 get | 「加到手机日历」 |
-| `GET /admin/api/social/queue`、`POST /admin/api/social/apply`、`POST /admin/api/social/revert` | `venue.review` | `admin_venue_suggestion_*` | 待审队列按来源筛选；通过时可改值 |
+| `GET /admin/api/social/queue`、`POST /admin/api/social/review`（apply / reject / duplicate / revert） | `venue.review` | `admin_social_queue` / `admin_social_review` | 待审队列；通过时可改值；版本变了 409 `venue_stale`，确认后带 `force` |
 | `POST /admin/api/social/session`、`/time`、`/date` | `venue.review` | `admin_venue_session_*` | 后台编辑 = 提交即通过的修改 |
-| `POST /admin/api/social/verify` | `venue.review` | `admin_venue_session_verify` | 「核对过，没变化」：只顺延核对日 |
+| `POST /admin/api/social/verify` | `venue.review` | `admin_social_verify` | 改状态（上线 / 暂停 / 季节停 / 结束）+ 记核对日、顺延下次核对 |
+| `GET /admin/api/social/venue/:id` | `venue.review`（只读也能看） | `admin_social_venue` | 一家的全部活动（含草稿）+ 来源 |
+| 导入脚本 | `nbq_service` | `svc_social_import` | 采集批次 → 草稿；已上线的改成 import 待审核；可重跑 |
 | 机器任务 | `nbq_service` | `job_social_watch` | 写 `origin = machine` 的修改建议 |
 
 ### 5.3 接口规矩
@@ -350,8 +352,8 @@ public_holidays（可选，第二期）
 |---|---|---|
 | D0 | 本方案定稿 → 本文件、ADR 0034、决定台账 | ✅ 2026-12-20 |
 | D1 | 按 §6.2 分批采集（不碰代码，可马上开始） | 每批：词表外值为零、每行有来源、抽 3 家复核 |
-| S1 | M1 + M2 + 测试 | §9 库测试全绿，测试库跑过，db-parity 一致 |
-| S2 | M3 + 接口 + 后台「social」栏 + 导入脚本 | 接口用例、后台能编辑和审核、导入可重跑 |
+| S1 | M1 + M2 + M3 + 测试（12-21 Liu 要加快，三个迁移都是能自动跑的，并成一个迁移 PR；HTTP 路由仍在 S2） | `pg/venue_social` 全绿，测试库跑过，db-parity 一致 |
+| S2 | HTTP 路由 + 后台「social」栏 + 导入脚本 | 接口用例、后台能编辑和审核、导入可重跑 |
 | S3 | 前台（产品方案） | Liu 手机看 |
 | S4 | 自动更新 | 30 家样本机器抽取和人工一致率 ≥ 90%，没有一条不经审核上线 |
 | S5（第二期） | 公共假日、日历导出、到场打卡、适合谁标签、俱乐部认领、统一出口 `/api/tonight` | 另定 |
