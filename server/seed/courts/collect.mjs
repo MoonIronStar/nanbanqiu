@@ -44,13 +44,13 @@ async function fetchOsm() {
   }
   return { osm3s: { timestamp_osm_base: base }, elements: [...seen.values()] };
 }
-// 291 家球场（俱乐部 / 收费中心）：150 米内有就不算免费公共场
+// 291 家球场（俱乐部 / 收费中心）：80 米内有就不算免费公共场
 const venues = () => { const ctx = vm.createContext({ Set, Object, Math, Array, Map });
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/shared/script/0080-数据.js'), 'utf8') + '\n;globalThis.__v=VEN', ctx);
   return Object.values(ctx.__v).map(v => ({ name: v.name, lat: v.lat, lng: v.lng })) };
 
 const WHY = { in_school: '在学校里', in_sports_centre: '在体育中心里', in_club: '在俱乐部里', in_private: '在私人场所里', access_private: '标了不对外', fee_yes: '标了收费',
-  name_club: '名字是俱乐部', club_150m: '150 米内有俱乐部', venue_150m: '150 米内是已收录球场', not_in_park: '不在公园里', many_courts: '5 片以上、没标公开', osm_public: 'OSM 标了免费 / 公开', in_park: '在公园里' };
+  name_club: '名字是俱乐部', club_80m: '80 米内有俱乐部', venue_80m: '80 米内是已收录球场', is_wall: '是练习墙', out_of_city: '离墨尔本市中心超过 70 公里', not_in_park: '不在公园里', many_courts: '5 片以上、没标公开', osm_public: 'OSM 标了免费 / 公开', in_park: '在公园里' };
 // HAN 12-21 举的 4 个例子：每次都要在报告里看到它们在哪一档
 const EXAMPLES = [['Carlson Reserve', /carlson/i], ['Braybrook Park', /braybrook/i], ['Springlake Village Park', /springlake/i], ['Maidstone', /maidstone/i]];
 
