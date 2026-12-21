@@ -68,8 +68,8 @@ export async function siteRoute(request) {
     return new Response(null, { status: 302, headers: { location: CITY_PATH + url.search, 'cache-control': 'no-store' } });
   }
   // 地图整页（ADR 0033）：同一个应用壳 + 地图自己的卡片；应用载入后换成 /<城市>/#/map/wall。上线前不让搜索引擎收录（上线时再进 sitemap）
-  const w = p.match(/^\/(melbourne)\/walls\/?$/);
-  if (w) return new Response(head ? null : rewriteHead(chooserHTML(), cardFor('walls', '', {}, url.origin, p)), { status: 200, headers: { ...htmlHeaders(url.hostname), 'x-robots-tag': 'noindex, nofollow' } });
+  const w = p.match(/^\/(melbourne)\/(walls|courts)\/?$/);   // 第二层公共球场 /melbourne/courts 同一个做法
+  if (w) return new Response(head ? null : rewriteHead(chooserHTML(), cardFor(w[2], '', {}, url.origin, p)), { status: 200, headers: { ...htmlHeaders(url.hostname), 'x-robots-tag': 'noindex, nofollow' } });
   const m = p.match(/^\/([a-z]+)\/?$/);
   if (m && SLUGS.includes(m[1])) {
     if (p === '/' + m[1]) return new Response(null, { status: 302, headers: { location: p + '/' + url.search, 'cache-control': 'no-store' } });

@@ -31,6 +31,9 @@
 .mp-cb b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mp-cb small{font-size:12px;color:var(--mut)}
 .mp-cb .mp-cn{margin-top:auto}
+.mp-cf{font-size:13px;font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-cf i{display:inline-block;width:3px;height:3px;margin:0 6px 3px;border-radius:50%;background:var(--mut);opacity:.6}
+.mp-card.has-f .mp-cl{color:var(--mut);-webkit-line-clamp:1}
 .mp-cl{font-size:13px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* 照片 / 没照片时的占位：类型图标 + 区名 */
 .mp-ph{flex:none;align-self:flex-start;width:76px;height:76px;border-radius:10px;overflow:hidden;background:var(--line)}
@@ -38,6 +41,7 @@
 .mp-ph.big{width:100%;height:200px;margin-bottom:12px}
 .mp-ph.none{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:color-mix(in srgb,var(--red) 7%,var(--card,#fff))}
 .mp-ph.none i{display:flex}.mp-ph.none i svg{width:36px;height:36px}.mp-ph.none.big i svg{width:72px;height:72px}
+.mp-ph.none.k-court{background:color-mix(in srgb,var(--g) 8%,var(--card,#fff))}   /* 公共球场：占位是浅绿底配绿色球场图标（砖墙那层是浅红底） */
 .mp-ph.none small{max-width:90%;font-size:11px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mp-lh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .mp-lh b{font-size:15px}
@@ -58,6 +62,10 @@
 .mp-dh small{width:100%;font-size:13px;color:var(--mut)}
 .mp-chip{padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--g) 12%,var(--bg));color:var(--g);font-size:12px}
 .mp-chip.wait{background:color-mix(in srgb,var(--mut) 14%,var(--bg));color:var(--mut)}
+.mp-fx{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0 2px}
+.mp-fx span{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:12px;background:var(--card,#fff);border:1px solid var(--line);color:var(--g)}
+.mp-fx svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.mp-fx b{font-size:15px;color:var(--ink);white-space:nowrap}.mp-fx .no b{color:var(--mut);font-weight:400}
 .mp-note{margin:8px 0 0;font-size:13px;color:var(--red)}
 .mp-acts{display:flex;gap:10px;margin:14px 0 4px}
 .mp-acts .mp-btn{flex:1;min-height:46px;border-radius:12px;font-size:15px;font-weight:600}.mp-acts .mp-btn:not(.p){border-color:var(--g);color:var(--g)}
@@ -86,6 +94,11 @@
 .mp-lab small{font-weight:400;font-size:12px;color:var(--mut)}
 .mp-lab input,.mp-lab textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff);color:var(--ink);font:inherit;font-size:16px;font-weight:400}
 .mp-lab textarea{resize:vertical;min-height:72px}
+.mp-attrs{border:1px solid var(--line);border-radius:14px;background:var(--card,#fff);padding:2px 12px}
+.mp-ar{display:flex;align-items:center;gap:8px;min-height:50px;border-top:1px solid var(--line)}.mp-ar:first-child{border-top:0}
+.mp-ar>span:first-child{flex:none;width:48px;font-size:14px;color:var(--mut)}
+.mp-step{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px}
+.mp-step button{width:40px;height:34px;color:var(--g);font-size:18px;line-height:1}.mp-step output{min-width:28px;text-align:center;font-size:16px;font-weight:600}
 .mp-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:-2px}
 .mp-tag{min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--ink);font-size:13px;line-height:1;transition:background-color .15s,border-color .15s,color .15s}
 .mp-tag[aria-pressed="true"]{border-color:var(--g);background:color-mix(in srgb,var(--g) 12%,var(--bg));color:var(--g);font-weight:600}

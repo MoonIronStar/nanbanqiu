@@ -38,5 +38,5 @@ export function loadSchema(c, db, file) {
 
 // 场边配置从「设计稿第 1 版」起算的测试用：网球墙地图迁移（20261227_map_layers）加了话题 walls（未上线）并存成配置第 2 版，
 //   这里拿掉那一层（地图层、话题 walls、版本 2 及以后），版本序号回到 1。迁移本身的行为在 pg/sb_config 开头单独断言。
-export const SB_CONFIG_V1_RESET = `delete from map_place_posts; delete from map_places; delete from map_layers; delete from sb_topics where id = 'walls';
+export const SB_CONFIG_V1_RESET = `delete from map_place_posts; delete from map_places; delete from map_layers; delete from sb_topics where id in ('walls', 'courts');
   delete from sb_config_versions where version > 1; select setval('sb_config_versions_version_seq', 1)`;
