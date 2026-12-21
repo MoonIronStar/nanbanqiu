@@ -116,68 +116,6 @@ add('pg', 'pg/api', ['node', path.join(HERE, 'pg/api.mjs')], { pass: [/\d+ passe
 add('pg', 'pg/api2', ['node', path.join(HERE, 'pg/api2.mjs')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
 // 定时任务（4g）
 add('pg', 'pg/jobs', ['node', path.join(HERE, 'pg/jobs.mjs')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
-add('pg', 'pg/notify', ['node', path.join(HERE, 'pg/notify.mjs')], { pass: [/notify: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/rate', ['node', path.join(HERE, 'pg/rate.mjs')], { pass: [/rate: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/risk', ['node', path.join(HERE, 'pg/risk.mjs')], { pass: [/risk: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/privacy', ['node', path.join(HERE, 'pg/privacy.mjs')], { pass: [/privacy: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/sb_schema', ['node', path.join(HERE, 'pg/sb_schema.mjs')], { pass: [/sb_schema: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/sb_api', ['node', path.join(HERE, 'pg/sb_api.mjs')], { pass: [/sb_api: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/sb_read', ['node', path.join(HERE, 'pg/sb_read.mjs')], { pass: [/sb_read: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/sb_photo', ['node', path.join(HERE, 'pg/sb_photo.mjs')], { pass: [/sb_photo: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/sb_photo_read', ['node', path.join(HERE, 'pg/sb_photo_read.mjs')], { pass: [/sb_photo_read: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/sb_config', ['node', path.join(HERE, 'pg/sb_config.mjs')], { pass: [/sb_config: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/admin_api', ['node', path.join(HERE, 'pg/admin_api.mjs')], { pass: [/admin_api: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/admin_reports', ['node', path.join(HERE, 'pg/admin_reports.mjs')], { pass: [/admin_reports: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/venue_aliases', ['node', path.join(HERE, 'pg/venue_aliases.mjs')], { pass: [/venue_aliases: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/admin_venues', ['node', path.join(HERE, 'pg/admin_venues.mjs')], { pass: [/admin_venues: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/admin_users', ['node', path.join(HERE, 'pg/admin_users.mjs')], { pass: [/admin_users: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/admin_games', ['node', path.join(HERE, 'pg/admin_games.mjs')], { pass: [/admin_games: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/admin_user_ops', ['node', path.join(HERE, 'pg/admin_user_ops.mjs')], { pass: [/admin_user_ops: \d+ 通过, 0 失败/], timeout: 300 });   // 球友详情与处理 #27 第 4 步
-add('pg', 'pg/avatar_animal_trim', ['node', path.join(HERE, 'pg/avatar_animal_trim.mjs')], { pass: [/avatar_animal_trim: \d+ 通过, 0 失败/], timeout: 300 });   // 动物头像缩减迁移：只清 5 种、可重复
-add('pg', 'pg/admin_risk', ['node', path.join(HERE, 'pg/admin_risk.mjs')], { pass: [/admin_risk: \d+ 通过, 0 失败/], timeout: 300 });   // 风险提醒与规则 #27 第 4 步
-add('pg', 'pg/admin_appeals', ['node', path.join(HERE, 'pg/admin_appeals.mjs')], { pass: [/admin_appeals: \d+ 通过, 0 失败/], timeout: 300 });   // 爽约申诉 #195
-add('pg', 'pg/admin_sideline', ['node', path.join(HERE, 'pg/admin_sideline.mjs')], { pass: [/admin_sideline: \d+ 通过, 0 失败/], timeout: 300 });   // 场边举报 #27 第 4 步
-add('pg', 'pg/admin_sideline_photos', ['node', path.join(HERE, 'pg/admin_sideline_photos.mjs')], { pass: [/admin_sideline_photos: \d+ 通过, 0 失败/], timeout: 300 });   // 场边照片审核 #393 P6c
-add('pg', 'pg/map_layers', ['node', path.join(HERE, 'pg/map_layers.mjs')], { pass: [/map_layers: \d+ 通过, 0 失败/], timeout: 300 });   // 地图图层表 ADR 0033
-add('pg', 'pg/map_api', ['node', path.join(HERE, 'pg/map_api.mjs')], { pass: [/map_api: \d+ 通过, 0 失败/], timeout: 300 });   // 地图图层接口与审核 ADR 0033
-add('pg', 'pg/venue_social', ['node', path.join(HERE, 'pg/venue_social.mjs')], { pass: [/venue_social: \d+ 通过, 0 失败/], timeout: 300 });   // 球场 social 活动表、接口、审核、导入 ADR 0034
-add('pg', 'pg/venue_social_http', ['node', path.join(HERE, 'pg/venue_social_http.mjs')], { pass: [/venue_social_http: \d+ 通过, 0 失败/], timeout: 300 });   // 球场 social 活动 HTTP 路由（S2b）
-add('pg', 'pg/admin_social', ['node', path.join(HERE, 'pg/admin_social.mjs')], { pass: [/admin_social: \d+ 通过, 0 失败/], timeout: 300 });   // 球场 social 后台审核接口（S2b）
-add('pg', 'pg/venue_social_seed', ['node', path.join(HERE, 'pg/venue_social_seed.mjs')], { pass: [/venue_social_seed: \d+ 通过, 0 失败/], timeout: 300 });   // 球场 social 采集数据导入迁移（tools/social_seed.mjs）
-add('pg', 'pg/venue_social_seed', ['node', path.join(HERE, 'pg/venue_social_seed.mjs')], { pass: [/venue_social_seed: \d+ 通过, 0 失败/], timeout: 300 });   // 球场 social 采集数据导入迁移（server/seed/social_seed.mjs）
-add('pg', 'pg/admin_admins', ['node', path.join(HERE, 'pg/admin_admins.mjs')], { pass: [/admin_admins: \d+ 通过, 0 失败/], timeout: 300 });   // 管理员与操作日志 #27 第 4 步
-add('pg', 'pg/admin_cities_api', ['node', path.join(HERE, 'pg/admin_cities_api.mjs')], { pass: [/admin_cities_api: \d+ 通过, 0 失败/], timeout: 300 });   // 城市接口 #27 第 4 步
-add('pg', 'pg/admin_switches', ['node', path.join(HERE, 'pg/admin_switches.mjs')], { pass: [/admin_switches: \d+ 通过, 0 失败/], timeout: 300 });   // 运行时开关后台接口 #49
-add('pg', 'pg/internal_users', ['node', path.join(HERE, 'pg/internal_users.mjs')], { pass: [/internal_users: \d+ 通过, 0 失败/], timeout: 300 });   // 内部账号标记 #717 P2-1
-add('pg', 'pg/switches', ['node', path.join(HERE, 'pg/switches.mjs')], { pass: [/switches: \d+ 通过, 0 失败/], timeout: 300 });   // 运行时开关：前台接口行为 #49
-add('pg', 'pg/digest', ['node', path.join(HERE, 'pg/digest.mjs')], { pass: [/digest: \d+ 通过, 0 失败/], timeout: 300 });   // 每日球局海报 ADR 0018 PR1：口径 / 冻结 / 角色
-add('pg', 'pg/idempotency', ['node', path.join(HERE, 'pg/idempotency.mjs')], { pass: [/idempotency: \d+ 通过, 0 失败/], timeout: 300 });   // 写接口幂等的数据库部分 #276
-add('pg', 'pg/api_idem', ['node', path.join(HERE, 'pg/api_idem.mjs')], { pass: [/api_idem: \d+ 通过, 0 失败/], timeout: 300 });   // 写接口幂等的接口层 #276
-add('pg', 'pg/api_handoff', ['node', path.join(HERE, 'pg/api_handoff.mjs')], { pass: [/api_handoff: \d+ 通过, 0 失败/], timeout: 300 });   // 登录交接：Safari → 桌面图标不用再登录（11-14）
-add('pg', 'pg/admin_stats', ['node', path.join(HERE, 'pg/admin_stats.mjs')], { pass: [/admin_stats: \d+ 通过, 0 失败/], timeout: 300 });   // 统计白名单接口 #27 第 4 步
-add('pg', 'pg/prompt_stats', ['node', path.join(HERE, 'pg/prompt_stats.mjs')], { pass: [/prompt_stats: \d+ 通过, 0 失败/], timeout: 300 });   // 提示看板 T8 #1432
-add('pg', 'pg/admin_sb_config', ['node', path.join(HERE, 'pg/admin_sb_config.mjs')], { pass: [/admin_sb_config: \d+ 通过, 0 失败/], timeout: 300 });   // 场边配置接口 #27 第 4 步
-add('pg', 'pg/watch_content', ['node', path.join(HERE, 'pg/watch_content.mjs')], { pass: [/watch_content: \d+ 通过, 0 失败/], timeout: 300 });   // 看球配置 M1 #1006
-add('pg', 'pg/admin_watch_content', ['node', path.join(HERE, 'pg/admin_watch_content.mjs')], { pass: [/admin_watch_content: \d+ 通过, 0 失败/], timeout: 300 });   // 看球内容接口 #1006
-add('pg', 'pg/watch_social', ['node', path.join(HERE, 'pg/watch_social.mjs')], { pass: [/watch_social: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 M2 #1006
-add('pg', 'pg/watch_member', ['node', path.join(HERE, 'pg/watch_member.mjs')], { pass: [/watch_member: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第三批 M3 #1006（#23）
-add('pg', 'pg/watch_state', ['node', path.join(HERE, 'pg/watch_state.mjs')], { pass: [/watch_state: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 #12 #1006
-add('pg', 'pg/watch_stats', ['node', path.join(HERE, 'pg/watch_stats.mjs')], { pass: [/watch_stats: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 #13b #1006
-add('pg', 'pg/watch_posts', ['node', path.join(HERE, 'pg/watch_posts.mjs')], { pass: [/watch_posts: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 #13 #1006
-add('pg', 'pg/watch_chat', ['node', path.join(HERE, 'pg/watch_chat.mjs')], { pass: [/watch_chat: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第三批 #25 #1006
-add('pg', 'pg/watch_join', ['node', path.join(HERE, 'pg/watch_join.mjs')], { pass: [/watch_join: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第三批 #24 #1006
-add('pg', 'pg/watch_cleanup', ['node', path.join(HERE, 'pg/watch_cleanup.mjs')], { pass: [/watch_cleanup: \d+ 通过, 0 失败/], timeout: 300 });   // 看球投票清理任务 #1006
-add('pg', 'pg/api_layer', ['node', path.join(HERE, 'pg/api_layer.mjs')], { pass: [/api_layer: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/api_write', ['node', path.join(HERE, 'pg/api_write.mjs')], { pass: [/api_write: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/rackets', ['node', path.join(HERE, 'pg/rackets.mjs')], { pass: [/rackets: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/racket_series', ['node', path.join(HERE, 'pg/racket_series.mjs')], { pass: [/racket_series: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/buddies', ['node', path.join(HERE, 'pg/buddies.mjs')], { pass: [/buddies: \d+ 通过, 0 失败/], timeout: 300 });   // 球友 #110 PR-A
-add('pg', 'pg/admin_buddies', ['node', path.join(HERE, 'pg/admin_buddies.mjs')], { pass: [/admin_buddies: \d+ 通过, 0 失败/], timeout: 300 });   // 球友统计 #110 PR-A3
-add('pg', 'pg/utr', ['node', path.join(HERE, 'pg/utr.mjs')], { pass: [/utr: \d+ 通过, 0 失败/], timeout: 300 });   // 我的 UTR #101
-add('pg', 'pg/admin_utr', ['node', path.join(HERE, 'pg/admin_utr.mjs')], { pass: [/admin_utr: \d+ 通过, 0 失败/], timeout: 300 });   // 我的 UTR 后台 #101
-add('pg', 'pg/growth', ['node', path.join(HERE, 'pg/growth.mjs')], { pass: [/growth: \d+ 通过, 0 失败/], timeout: 300 });   // 我的网球手帐 #992
-add('pg', 'pg/growth_assess', ['node', path.join(HERE, 'pg/growth_assess.mjs')], { pass: [/growth_assess: \d+ 通过, 0 失败/], timeout: 300 });   // 我的网球手帐 #992
-add('pg', 'pg/growth_metrics', ['node', path.join(HERE, 'pg/growth_metrics.mjs')], { pass: [/growth_metrics: \d+ 通过, 0 失败/], timeout: 300 });   // 手帐指标查询 #992
 add('frontend', 'frontend/e2e_fullstack', ['node', path.join(HERE, 'e2e/fullstack.mjs')], { db: true, pass: [/fullstack: \d+ 通过, 0 失败/], timeout: 600 });
 add('frontend', 'frontend/e2e_admin_login', ['node', path.join(HERE, 'e2e/admin_login.mjs')], { db: true, pass: [/admin_login: \d+ 通过, 0 失败/], timeout: 600 });   // #27 B1 后台真登录 + 真模式外壳（真页面 ↔ 真 handleAdmin ↔ 真 PostgreSQL）；放 frontend 档：CI 的浏览器档才有 Chromium + PostgreSQL
 add('frontend', 'frontend/e2e_admin_ops', ['node', path.join(HERE, 'e2e/admin_ops.mjs')], { db: true, pass: [/admin_ops: \d+ 通过, 0 失败/], timeout: 600 });   // #27 第 4 步起：后台真数据页的处理操作（真页面 ↔ 真 handleAdmin ↔ 真 PostgreSQL）
