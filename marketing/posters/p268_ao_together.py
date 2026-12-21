@@ -14,7 +14,7 @@ BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 
 DY = 270   # 2:3 画布 1620 − 4:5 画布 1350：lib.page 会把内容下移 DY，这里用负偏移让底图顶到真实顶部
 
 
-# 标题：所有者给的蓝色粗笔刷手写字（assets/img/ao_title_brush.png，已抠底并加奶白描边，蓝字才能在蓝天上看清）
+# 标题：所有者给的蓝色粗笔刷手写字（assets/img/ao_title_brush.png，已抠底；不加硬描边，用柔和白光晕托字，和天空融在一起）
 TITLE_IMG = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'img', 'ao_title_brush.png')
 
 
@@ -26,7 +26,7 @@ def title_svg():
     b64 = base64.b64encode(open(TITLE_IMG, 'rb').read()).decode()
     return (f'<g transform="rotate(-3 {cx} {cy - DY})">'
             f'<image href="data:image/png;base64,{b64}" x="{cx - w/2}" y="{cy - DY - h/2:.0f}" width="{w}" height="{h:.0f}" '
-            f'style="filter:drop-shadow(0 6px 10px rgba(8,28,80,.25))"/></g>')
+            f'style="filter:drop-shadow(0 0 5px rgba(255,255,255,.85)) drop-shadow(0 0 14px rgba(255,255,255,.55))"/></g>')
 
 
 def svg():
