@@ -1,6 +1,6 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { cleanGitEnv } from '../lib/git_env.mjs';
 // 协作看板（tools/collab_board.mjs，11-11）：「球在谁手里」的判定、复核留言解析、提醒去重和标签。纯函数，不碰网络。
-import { runState, coOwns, pool, mainNotices, mainKey, MAIN_WINDOW_H, SYNC_LOOP, syncsOf, syncText, stuckKey, stuckText, STUCK_MIN, flapOf, flapText, classify, dbFacts, runMergeDrift, dbFiles, ownerActPost, ownerActKey, OWNER_REMIND_H, OWNER_REMIND_MAX, OWNER, reviewState, pingKey, pingText, idleText, already, labelsFor, ownerKey, render, isoWeek, BALL, depsOf, depKey, depText, depNotices } from '../../tools/collab_board.mjs';
+import { splitOf, splitKey, splitText, SPLIT_COMMITS, SPLIT_HOURS, runState, coOwns, pool, mainNotices, mainKey, MAIN_WINDOW_H, SYNC_LOOP, syncsOf, syncText, stuckKey, stuckText, STUCK_MIN, flapOf, flapText, classify, dbFacts, runMergeDrift, dbFiles, ownerActPost, ownerActKey, OWNER_REMIND_H, OWNER_REMIND_MAX, OWNER, reviewState, pingKey, pingText, idleText, already, labelsFor, ownerKey, render, isoWeek, BALL, depsOf, depKey, depText, depNotices } from '../../tools/collab_board.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const NOW = Date.parse('2026-11-11T10:00:00Z'), SHA = 'abcdef1234567890';
 const base = (o = {}) => ({ number: 7, title: 't', author: 'MDD1102', draft: false, sha: SHA, mergeable: 'clean', behind: 0, updated: '2026-11-11T09:00:00Z', level: 'self', ci: { tests: 'ok', fast: 'ok' }, review: 'none', ...o });
@@ -199,4 +199,14 @@ T('depsOf：「依赖 PR：无」/ 没写 / 空 → 没有依赖；多个去重'
   const emit = ['-e', "process.stdout.write('x'.repeat(2 * 1024 * 1024))"];
   let enobufs = false; try { execFileSync(process.execPath, emit, { encoding: 'utf8' }) } catch (e) { enobufs = e.code === 'ENOBUFS' }
   T('复现前提：默认 maxBuffer 下 2MB 输出确实 ENOBUFS；放宽后可读', enobufs && execFileSync(process.execPath, emit, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).length === 2 * 1024 * 1024); }
+// ⑪ 太大 / 活太久提示拆分（#1603）：提交数 > 8 或存活 > 24 小时；各给反例，每 PR 一个去重键
+{ const born = h => new Date(NOW - h * 36e5).toISOString(), P = o => base({ created: born(2), ahead: 3, ...o });
+  T('拆分：8 个提交、存活 2 小时 → 不提示', splitOf(P({ ahead: SPLIT_COMMITS }), NOW) === null);
+  T('拆分：9 个提交 → 提示，写明提交数', /9 个提交/.test((splitOf(P({ ahead: SPLIT_COMMITS + 1 }), NOW) || []).join()));
+  T('拆分：存活刚好 24 小时 → 不提示；25 小时 → 提示', splitOf(P({ created: born(SPLIT_HOURS) }), NOW) === null && /25 小时/.test((splitOf(P({ created: born(SPLIT_HOURS + 1) }), NOW) || []).join()));
+  T('拆分：两条都中 → 两条理由', splitOf(P({ ahead: 12, created: born(50) }), NOW).length === 2);
+  T('拆分：没有 created / ahead 数据 → 不提示（宁可不吵）', splitOf(base(), NOW) === null);
+  T('拆分提示：每 PR 一个去重键、@作者、写明默认方案', (b => b.includes('<!-- ' + splitKey(P()) + ' -->') && b.includes('@MDD1102') && /默认方案/.test(b))(splitText(P({ ahead: 9 }), ['9 个提交（> 8）'])) && /本周内合掉/.test(splitText(P(), ['已存活 30 小时（> 24）'])));
+  const row = (p) => ({ p, c: classify(p, NOW) });
+  T('看板：该拆的 PR 在原因格里标 ✂️，机器人的 PR 不标', /✂️该拆：9 个提交/.test(render([row(P({ ahead: 9 }))], NOW)) && !/✂️/.test(render([row(P({ ahead: 9, author: 'dependabot[bot]' }))], NOW)) && !/✂️/.test(render([row(P())], NOW))); }
 console.log(`collab_board: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

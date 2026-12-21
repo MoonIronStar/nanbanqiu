@@ -10,7 +10,7 @@ const has = (b, re) => new RegExp(`- \\[[ xX]\\][^\\n]*${re}`).test(b);
 // 11-24（ADR 0019，同类第二次→扩到文档）：PR 改动的 .md 里**新增行**写了「待所有者」文字清单也拦（排期草案类文档照样过期）；
 //   规则类文档（ADR / 技能 / CLAUDE.md / 历史 / 台账）本来就要讨论这个词，整份豁免；单行含 owner-todo / owner_todos 的也放行
 const OT = /待\s*@?SMG562|待所有者(?![：:]\s*无)|需要所有者(做|操作|手动)/;
-const OT_EXEMPT = /^(docs\/adr\/|\.claude\/|docs\/历史\/|CLAUDE\.md|AGENTS\.md|逃逸缺陷\.md|进度记录_历史\.md|docs\/决定台账\.md|docs\/变更记录\.md)/;
+const OT_EXEMPT = /^(docs\/adr\/|\.claude\/|docs\/历史\/|CLAUDE\.md|AGENTS\.md|逃逸缺陷\.md|docs\/escapes\/|进度记录_历史\.md|docs\/决定台账\.md|docs\/变更记录\.md)/;
 export const addedLines = patch => String(patch || '').split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')).map(l => l.slice(1));
 export const mdOwnerList = (md = {}) => Object.entries(md).filter(([f]) => /\.md$/.test(f) && !OT_EXEMPT.test(f))
   .filter(([, t]) => (Array.isArray(t) ? t : String(t).split('\n')).some(l => OT.test(l) && !/owner[-_]todo/.test(l))).map(([f]) => f);

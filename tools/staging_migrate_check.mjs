@@ -270,10 +270,45 @@ function ranSameCli({ base, head }) {
   return bad.length ? 1 : 0;
 }
 
+// —— 编号旧的迁移晚执行，会把编号新的迁移改过的函数盖回旧版（12-21：20261226_pref_v2 在 20261228_map_api 之后才进正式库，
+//   api_export_me 退回没有地图的版本，正式站导出少了网球墙）。只认 create [or replace] function / procedure 的名字（不看参数，宁可多拦）；
+//   todo = 这次要执行的文件（都还没记录，按编号顺序执行，彼此之间不会盖错）；applied = 目标库已记录的版本；fileOf(版本) 取得到文件内容才核对，取不到的列为「无法核对」。
+export function definedFunctions(sql) {
+  const t = lex(sql, { strings: true, bodies: true }).toLowerCase();
+  return [...new Set([...t.matchAll(/\bcreate\s+(?:or\s+replace\s+)?(?:function|procedure)\s+(?:"?public"?\s*\.\s*)?"?([a-z_][a-z0-9_$]*)"?\s*\(/g)].map(m => m[1]))];
+}
+export function overwriteIssues({ todo, applied, fileOf }) {
+  const issues = [], unknown = new Set(), v = f => path.basename(f).replace(/\.sql$/, '');
+  for (const f of todo) {
+    const fns = definedFunctions(fileOf(v(f)) ?? ''), later = [...applied].filter(x => x > v(f)).sort();
+    for (const x of later) {
+      const sql = fileOf(x); if (sql === null || sql === undefined) { unknown.add(x); continue }
+      const both = definedFunctions(sql).filter(n => fns.includes(n));
+      if (both.length) issues.push({ file: path.basename(f), by: x, fns: both });
+    }
+  }
+  return { issues, unknown: [...unknown].sort() };
+}
+const OVERWRITE_HOW = '按编号顺序它应该先于后面那个迁移执行；现在补跑会把函数换回旧版本。请新增一个编号更新的迁移，把两边对这个函数的改动合成一版（例：20270105_pref_export_merge），或由所有者确认后手动执行';
+function overwriteCli({ applied, dir, files }) {
+  const set = new Set(fs.readFileSync(applied, 'utf8').split('\n').map(x => x.trim()).filter(Boolean));
+  const fileOf = ver => { const p = path.join(dir, ver + '.sql'); try { return fs.readFileSync(p, 'utf8') } catch { return null } };
+  const { issues, unknown } = overwriteIssues({ todo: files, applied: set, fileOf });
+  for (const x of issues) console.log(`::error::${x.file} 会盖掉 ${x.by} 改过的函数 ${x.fns.join('、')}：${OVERWRITE_HOW}`);
+  if (unknown.length) console.log(`ℹ️ 目标库记过、这里没有文件、无法核对的版本：${unknown.join(' ')}`);
+  console.log(issues.length ? `staging_migrate_check --overwrite: ${issues.length} 处会盖掉更新的函数，没有执行` : `staging_migrate_check --overwrite: ${files.length} 个文件，不会盖掉更新迁移的函数`);
+  if (process.env.GITHUB_STEP_SUMMARY && issues.length) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, ['### 旧编号迁移会盖掉新函数，没有执行', ...issues.map(x => `- ${x.file} ↔ ${x.by}：${x.fns.join('、')}`), '', OVERWRITE_HOW].join('\n') + '\n');
+  return issues.length ? 1 : 0;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), val = k => args.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3), files = args.filter(a => !a.startsWith('--')); let bad = 0;
   if (args.includes('--ran-same')) {
     try { process.exit(ranSameCli({ base: val('base'), head: val('head') })) } catch { process.exit(2) }
+  }
+  if (args.includes('--overwrite')) {
+    try { process.exit(overwriteCli({ applied: val('applied'), dir: val('dir') || 'server/migrations', files })) }
+    catch (e) { console.log('::error::判断不了旧编号迁移会不会盖掉新函数：' + String(e.message).split('\n')[0]); process.exit(2) }
   }
   if (args.includes('--auto-prod')) {
     try { process.exit(autoProdCli({ before: val('before'), prod: val('prod'), out: val('out'), final: args.includes('--final') })) }
