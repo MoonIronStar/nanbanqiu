@@ -570,14 +570,14 @@ const ROUTES = {
       select t.id, t.kind, t.game_id, ${w ? 'wp.post_id, ' : ''}case when t.kind = 'dm' then case when t.user_a = nbq_uid() then t.user_b else t.user_a end end as other_id,
              lm.body as last_body, lm.created_at as last_at, lm.sender_id as last_sender, coalesce(lm.sender_id <> nbq_uid() and (tr.last_read_at is null or lm.created_at > tr.last_read_at), false) as unread
         from threads t
-        left join lateral (select m.body, m.created_at, m.sender_id from messages m where m.thread_id = t.id and (not m.hidden or m.sender_id = nbq_uid()) order by m.id desc limit 1) lm on true
+        left join lateral (select m.body, m.created_at, m.sender_id from messages m where m.thread_id = t.id and m.kind = 'user' and (not m.hidden or m.sender_id = nbq_uid()) order by m.id desc limit 1) lm on true
         left join thread_reads tr on tr.thread_id = t.id and tr.user_id = nbq_uid()
         ${w ? 'left join watch_post wp on wp.thread_id = t.id' : ''}
        where ${w ? "t.kind <> 'watch' or sb_post_public(wp.post_id, nbq_uid())" : "t.kind <> 'watch'"}
        order by coalesce(lm.created_at, t.created_at) desc limit 100`)).rows } }, { body: false }),
   'GET /api/threads/:id/messages': (req, d, p) => act(req, d, p, async (q, b, x) => {
     const before = new URL(req.url).searchParams.get('before'); if (before !== null && !/^\d{1,15}$/.test(before)) throw bad();
-    const rows = (await q(`select id::float8 as id, sender_id, body, created_at from messages where thread_id = $1 and (not hidden or sender_id = nbq_uid()) ${before ? 'and id < $2' : ''} order by id desc limit 50`, before ? [x.id, before] : [x.id])).rows;
+    const rows = (await q(`select id::float8 as id, sender_id, body, created_at, kind, subject_id from messages where thread_id = $1 and (not hidden or sender_id = nbq_uid()) ${before ? 'and id < $2' : ''} order by id desc limit 50`, before ? [x.id, before] : [x.id])).rows;
     return { messages: rows.reverse() } }, { ids: ['id'], body: false }),
   'POST /api/threads/:id/read': (req, d, p) => act(req, d, p, async (q, b, x) => {
     const t = await q('select 1 from threads where id = $1', [x.id]); if (!t.rowCount) throw Object.assign(new Error('not_found'), { code: 'P0001' });   // 行级权限：不在对话里 = 看不到 = 404

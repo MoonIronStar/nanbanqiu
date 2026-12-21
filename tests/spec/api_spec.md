@@ -523,6 +523,7 @@
 ### GET /api/threads · GET /api/threads/:id/messages?before
 - 打开对话：私信 `api_thread_dm(user_id)`（没有就建，屏蔽时 403 `blocked`）· 球局群聊 `api_thread_game(game_id)`（发起人和已加入的人）
 - 只返回我在的对话（行级权限）；被隐藏的消息只有发送人自己看得到
+- 球局群聊可见起点（迁移 `20270101_game_chat_visibility`）：非发起人只看到自己最近一次通过（`approved_at`）之后的消息，发起人看全部；消息多两列 `kind`（`user` / `join` / `leave`）和 `subject_id`，系统行 `sender_id` 为空、`body` 形如「Tim 加入了球局」（前台遇到 `subject_id` 是自己改写成「你加入了球局」）；系统行由 `game_participants` 触发器写，聊天室已存在才写，不推送、不进未读和最后一条
 
 ### POST /api/threads/:id/messages `{body 1–200}` · `api_message_send(…)`
 - 检查：不在对话里 403 `forbidden` → 球局群聊开打 48 小时后关闭 409 `chat_closed` → 前置两关（action = chat，私信 target = 对方）→ 屏蔽 403 `blocked` → 空 / 超过 200 字 422 `invalid` → 含链接 422 `message_link` → 注册 7 天内主动开始和新的人聊天每天 3 位 429 `dm_new_limit` → 每分钟 10 条 429 `message_too_fast`

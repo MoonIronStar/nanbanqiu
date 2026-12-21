@@ -111,6 +111,7 @@ add('schema', 'schema/full', ['__schema__'], { pass: [/schema: \d+ statements, 0
 add('pg', 'pg/race', ['node', path.join(HERE, 'pg/race.mjs')], { pass: [/\d+ passed, 0 failed/], timeout: 600 });
 // 谁能读、谁能写（4e）：前台球友 / 后台运营 / 后台只读 / Supabase 公开角色逐条验证
 add('pg', 'pg/rls', ['node', path.join(HERE, 'pg/rls.mjs')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
+add('pg', 'pg/game_chat_visibility', ['node', path.join(HERE, 'pg/game_chat_visibility.mjs')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
 // 后端接口的数据库函数（4f）：按 api_spec.md 逐条测
 add('pg', 'pg/api', ['node', path.join(HERE, 'pg/api.mjs')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
 add('pg', 'pg/api2', ['node', path.join(HERE, 'pg/api2.mjs')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });

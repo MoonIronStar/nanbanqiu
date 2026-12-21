@@ -98,7 +98,7 @@ function nbqInvVenues(VENS,invs,base){const put=id=>{if(id&&String(id).startsWit
 // 聊天（第 6 轮 6b）：会话列表一行 → 前台会话 + 一条「最后一句」占位消息（ph，点开会话才拉全部）；消息一行 → 前台消息
 function nbqFromThread(t,me){return{id:t.id,type:t.kind==='dm'?'dm':'game',game_id:t.game_id||null,...(t.kind==='dm'?{members:[me,t.other_id]}:{}),srv:true}}
 function nbqThreadLast(t,me){if(t.last_body==null||!t.last_at)return null;return{tid:t.id,from:t.last_sender||(t.unread?(t.other_id||''):me),text:t.last_body,at:nbqMs(t.last_at),ph:true}}
-function nbqFromMsg(m,tid){return{tid,from:m.sender_id,text:m.body,at:nbqMs(m.created_at),id:Number(m.id)}}
+function nbqFromMsg(m,tid){return m.kind&&m.kind!=='user'?{tid,sys:m.kind,subj:m.subject_id,text:m.body,at:nbqMs(m.created_at),id:Number(m.id)}:{tid,from:m.sender_id,text:m.body,at:nbqMs(m.created_at),id:Number(m.id)}}
 
 // 补全：别人的球局只有卡片，没有参与记录。给每局补上发起人（资料没有时用卡片上的昵称 / UTR）和发起人的参与行；
 // 其余已确认的人只知道人数，算进 filled（前台画成「已有球友」匿名头像），这样余位和接口的 spots_left 一致

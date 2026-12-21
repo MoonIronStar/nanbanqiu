@@ -11,9 +11,9 @@ function canDM(uid){if(!ME||uid===ME.id||blockedPair(ME.id,uid))return false;
   return gamesTogether(ME.id,uid).length>0||INVITES.some(i=>[i.from,i.to].includes(uid)&&[i.from,i.to].includes(ME.id)&&['pending','counter','accepted'].includes(i.status))}
 function dmThread(uid,create){let t=THREADS.find(t=>t.type==='dm'&&t.members.includes(ME.id)&&t.members.includes(uid));if(!t&&create){t={id:'t'+(++NID),type:'dm',members:[ME.id,uid],...(NBQ_NET?{tmp:true}:{})};THREADS.push(t)}return t}
 function gameThread(gid,create){let t=THREADS.find(t=>t.type==='game'&&t.game_id===gid);if(!t&&create){t={id:'t'+(++NID),type:'game',game_id:gid,...(NBQ_NET?{tmp:true}:{})};THREADS.push(t)}return t}
-const tMsgs=t=>MSGS.filter(m=>m.tid===t.id&&!(ME&&blockedPair(ME.id,m.from)));
-const lastMsg=t=>{const l=tMsgs(t);return l[l.length-1]};
-function cxUnread(t){const lr=LASTREAD[ME.id+'|'+t.id]||0;return tMsgs(t).filter(m=>m.from!==ME.id&&m.at>lr).length}
+const tMsgs=t=>MSGS.filter(m=>m.tid===t.id&&(m.sys||!(ME&&blockedPair(ME.id,m.from))));
+const lastMsg=t=>{const l=tMsgs(t).filter(m=>!m.sys);return l[l.length-1]};
+function cxUnread(t){const lr=LASTREAD[ME.id+'|'+t.id]||0;return tMsgs(t).filter(m=>!m.sys&&m.from!==ME.id&&m.at>lr).length}
 function myThreads(){if(!ME)return[];return THREADS.filter(t=>cxMember(t,ME.id)&&lastMsg(t)&&!(t.type==='dm'&&blockedPair(ME.id,cxOther(t)))).sort((a,b)=>lastMsg(b).at-lastMsg(a).at)}
 const chatUnread=()=>myThreads().reduce((a,t)=>a+cxUnread(t),0);
 function gameClosed(t){if(t.type!=='game')return false;const g=GAMES.find(x=>x.id===t.game_id);return !g||g.status==='cancelled'||+new Date(g.starts_at)+g.duration_min*6e4+48*36e5<Date.now()}
@@ -28,13 +28,14 @@ const cxTime=at=>{const d=new Date(at),o=dOff(d),w=cwOf(d);return o===0?hm(d):o=
 function inboxHTML(){const L=myThreads();
   if(!L.length)return `<div class="empty"><div class="ic"><svg width="28" height="28"><use href="#i-ch"/></svg></div><b>还没有消息</b></div>`;
   return `<div class="cx-list">${L.map(t=>{const m=lastMsg(t),n=cxUnread(t);return `<button class="cx-item${CXCUR===t.id?' on':''}" data-cx="open" data-t="${t.id}">${cxAv(t)}<span class="cx-mid"><b>${esc(cxTitle(t))}</b><span>${t.type==='game'&&m.from!==ME.id?esc(U(m.from).name.split(' ')[0])+'：':''}${esc(m.text)}</span></span><span class="cx-r"><small>${cxTime(m.at)}</small>${n?`<i>${n}</i>`:''}</span></button>`}).join('')}</div>`}
+const cxAlone=t=>t.type==='game'&&gMembers(t.game_id).length<2;   // 群里只剩发起人：输入框不出（这是「屋里有谁」的事实，不是已读回执）
 function threadHTML(t){const ms=tMsgs(t),closed=gameClosed(t),other=t.type==='dm'?U(cxOther(t)):null;
   const sub=t.type==='dm'?`一起打过 ${playedCount(ME.id,other.id)} 场`:`${gMembers(t.game_id).length} 人 · 球局聊天`;
-  let last=0,h='';ms.forEach(m=>{if(m.at-last>30*6e4)h+=`<div class="cx-ts">${cxTime(m.at)}${dOff(new Date(m.at))===0?'':' '+hm(new Date(m.at))}</div>`;last=m.at;const me=m.from===ME.id,u=U(m.from);
+  let last=0,h='';ms.forEach(m=>{if(m.at-last>30*6e4)h+=`<div class="cx-ts">${cxTime(m.at)}${dOff(new Date(m.at))===0?'':' '+hm(new Date(m.at))}</div>`;last=m.at;if(m.sys){h+=`<div class="cx-ts">${esc(m.subj===ME.id?(m.sys==='join'?'你加入了球局':'你退出了球局'):m.text)}</div>`;return}const me=m.from===ME.id,u=U(m.from);
     h+=`<div class="cx-m${me?' mine':''}">${me?'':`<span data-user="${u.id}">${av(u,'sm')}</span>`}<div>${!me&&t.type==='game'?`<small>${esc(u.name.split(' ')[0])}</small>`:''}<p>${esc(m.text)}</p></div></div>`});
   return `<div class="cx-th" data-t="${t.id}" data-closed="${closed}"><div class="cx-hd">${CX_BACK?`<button class="cx-back" data-cx="inbox">‹</button>`:''}${cxAv(t)}<div><b>${esc(cxTitle(t))}</b><small>${sub}</small></div>${t.type==='game'?`<button class="cx-link" data-cx="toGame" data-g="${t.game_id}">球局</button>`:`<button class="cx-link" data-user="${other.id}">球员卡</button>`}</div>
     <div class="cx-msgs" id="cxMsgs">${h||`<div class="cx-ts">${t.type==='game'?'和同局球友打个招呼吧':'说点什么吧'}</div>`}</div>
-    ${closed?`<div class="cx-closed">球局已结束，聊天已关闭</div>`:`<div class="cx-quick">${QUICK.map(q=>`<button data-cx="quick" data-v="${q}">${q}</button>`).join('')}</div>
+    ${closed?`<div class="cx-closed">球局已结束，聊天已关闭</div>`:cxAlone(t)?`<div class="cx-closed">现在群里只有你一个人，有人加入后再聊。</div>`:`<div class="cx-quick">${QUICK.map(q=>`<button data-cx="quick" data-v="${q}">${q}</button>`).join('')}</div>
     <div class="cx-in"><input id="cxIn" enterkeyhint="send" maxlength="200" placeholder="开始聊天" autocomplete="off"><button data-cx="send">发送</button></div>
     <div class="cx-foot">不会显示你的手机号 · 只能发文字 · <a data-cx="report">举报</a></div>`}</div>`}
 function openThread(tid){if(NBQ_NET){nbqThreadOpen(tid);return}cxDraw(tid)}   // 真实模式：先在服务器建会话、读消息，再画
@@ -58,12 +59,12 @@ function cxDraw(tid){if(!ME)return;CXCUR=tid;const t=THREADS.find(x=>x.id===tid)
   setTimeout(()=>{const b=document.getElementById('cxMsgs');if(b)b.scrollTop=b.scrollHeight},30)}
 function cxSend(text,typed){   // typed = 从输入框发的（快捷短语不是，发完不清草稿）
   text=String(text||'').trim().slice(0,200);if(!text)return;if(/https?:\/\/|www\./i.test(text)){toast('暂不支持发送链接');return}
-  const t=THREADS.find(x=>x.id===CXCUR);if(NBQ_NET){nbqSendMsg(t,text,typed);return}
+  const t=THREADS.find(x=>x.id===CXCUR);if(t&&cxAlone(t))return;if(NBQ_NET){nbqSendMsg(t,text,typed);return}
   MSGS.push({tid:t.id,from:ME.id,text,at:Date.now()});LASTREAD[ME.id+'|'+t.id]=Date.now();cxDraw(t.id);if(typed)cxClear(t.id,text);
   if(t.type==='dm'){const o=cxOther(t);setTimeout(()=>{MSGS.push({tid:t.id,from:o,text:/晚到/.test(text)?'没事，慢慢来，我先热身 👌':/到了/.test(text)?'我也快到了！':'好的 👌',at:Date.now()});
     if(CXCUR===t.id&&document.getElementById('cxMsgs'))cxDraw(t.id);else{INV_RENDER();nrChat(t,lastMsg(t),()=>INV_BANNER(U(o).name,lastMsg(t).text,()=>openThread(t.id)))}},1600)}}
 function chatBtnHTML(uid){if(!canDM(uid))return'';const t=dmThread(uid),n=t?cxUnread(t):0;return `<button class="kdb cxbtn" data-cx="dm" data-u="${uid}">💬 发消息${n?` · ${n} 条未读`:''}</button>`}
-function chatGameBtn(c,st){if(!ME||!['approved','host'].includes(st)||c.appr.length<2)return'';const t=gameThread(c.id),n=t?cxUnread(t):0;
+function chatGameBtn(c,st){if(!ME||!['approved','host'].includes(st))return'';const t=gameThread(c.id),n=t?cxUnread(t):0;
   return `<button class="${SX_BTN.s} cxgame" data-cx="game" data-g="${c.id}">💬 球局聊天${n?` · ${n} 条未读`:''}</button>`}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-cx]');if(!el)return;e.stopPropagation();const a=el.dataset.cx,d=el.dataset;
   if(!ME&&a!=='inbox'){openAuth(()=>{if(document.contains(el))el.click()},'登录后才能聊天');return}
