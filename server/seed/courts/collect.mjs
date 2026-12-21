@@ -3,7 +3,7 @@
 //   node server/seed/courts/collect.mjs --raw=x.json 不联网，用存下的 Overpass 结果重新整理（调规则用）
 // 只写候选和报告，不碰数据库；入库由生成器出迁移、后台审核。坐标只来自 OSM（ODbL，© OpenStreetMap contributors）。
 import fs from 'fs'; import vm from 'vm'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
-import { build } from '../../../tools/lib/courts.mjs';
+import { build } from '../../../tools/lib/courts.mjs'; import { CANONICAL_ORIGIN } from '../../site_route.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../..'), OUT = path.join(ROOT, 'server/seed/courts');   // 和 ao2027/daily_sync 一样放在数据旁边（tools 脚本数有上限）
 const arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').slice(k.length + 3);
 const BB = '-38.55,144.4,-37.4,145.9';
@@ -17,7 +17,7 @@ export const QUERY = `[out:json][timeout:600];nwr["leisure"="pitch"]["sport"~"te
 async function fetchOsm() {
   for (const h of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter']) {
     try { console.log('请求', h);
-      const r = await fetch(h, { method: 'POST', body: 'data=' + encodeURIComponent(QUERY), headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'nanbanqiu-courts/1.0 (+https://nanbanqiu.app)' } });
+      const r = await fetch(h, { method: 'POST', body: 'data=' + encodeURIComponent(QUERY), headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': `nanbanqiu-courts/1.0 (+${CANONICAL_ORIGIN})` } });
       if (r.ok) { const j = await r.json(); if (j.elements?.length) return j; console.log('  空结果', j.remark || '') } else console.log('  HTTP', r.status);
     } catch (e) { console.log('  失败', e.message) }
   }
