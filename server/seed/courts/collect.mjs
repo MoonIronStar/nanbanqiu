@@ -76,7 +76,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const prev = fs.existsSync(cf) ? JSON.parse(fs.readFileSync(cf, 'utf8')).items : [];
   const when = new Date().toLocaleDateString('sv', { timeZone: 'Australia/Melbourne' });
   fs.mkdirSync(OUT, { recursive: true });
-  fs.writeFileSync(cf, JSON.stringify({ _说明: '免费公共网球场候选（server/seed/courts/collect.mjs 生成，请勿手改）。位置 © OpenStreetMap contributors，ODbL。', osm_base: raw.osm3s?.timestamp_osm_base || null, items: list }, null, 1) + '\n');
+  // 仓库里只存 A / B 档（会导入的）；C 档几千个只在报告里数原因，全量在 courts-raw/ 分支的原始 OSM 里能重算（--raw）
+  fs.writeFileSync(cf, JSON.stringify({ _说明: '免费公共网球场候选 A / B 档（server/seed/courts/collect.mjs 生成，请勿手改）。位置 © OpenStreetMap contributors，ODbL。', osm_base: raw.osm3s?.timestamp_osm_base || null, items: list.filter(x => x.tier !== 'C') }, null, 1) + '\n');
   fs.writeFileSync(path.join(OUT, 'report.md'), report(list, prev, when) + '\n');
   console.log(`完成：${list.length} 个点（A ${list.filter(x => x.tier === 'A').length} · B ${list.filter(x => x.tier === 'B').length}）→ server/seed/courts/`);
 }
