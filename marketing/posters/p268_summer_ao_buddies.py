@@ -9,7 +9,7 @@ META = dict(
     concept='蓝天白云 + 白色手写大字；小猪、小羊、小猫、小兔子、长颈鹿排成一队走向远处的球场，长颈鹿手里牵着一串网球气球',
     use='一起看澳网：小红书 / 朋友圈招搭子主图',
 )
-INK = '#3A2A3C'
+INK = '#24305E'
 LIME = '#C6EA3D'
 
 
@@ -64,25 +64,24 @@ def paw(x, y, col, r=8):
 
 
 def giraffe():
-    Y = '#F7BE45'; YS = '#EBA32E'; SP = '#DE8A2A'; CR = '#FFE9B8'
-    legs = limb(-20, -70, -34, -14, Y, 16) + shoe(-30, 0, '#fff', '#3E73D9') + limb(26, -70, 40, -12, Y, 16) + shoe(48, 0, '#fff', '#3E73D9')
-    tail = f'<path d="M-60 -108 Q-92 -104 -90 -76" fill="none" stroke="{INK}" stroke-width="10" stroke-linecap="round"/><path d="M-60 -108 Q-92 -104 -90 -76" fill="none" stroke="{Y}" stroke-width="5" stroke-linecap="round"/><ellipse cx="-90" cy="-68" rx="8" ry="11" fill="#8A5A2B" stroke="{INK}" stroke-width="3.5"/>'
-    mane = ''.join(f'<ellipse cx="{-27 + i * 1.2}" cy="{-160 - i * 24}" rx="9" ry="7" fill="#B8742F" stroke="{INK}" stroke-width="3.5"/>' for i in range(9))
-    neck = '<path d="M-26 -126 C-30 -220 -22 -300 -16 -372 L30 -372 C36 -300 40 -210 48 -126 Z"/>'
-    body = blob(neck + '<ellipse cx="2" cy="-110" rx="66" ry="56"/>', Y, shade=YS)
-    belly = f'<ellipse cx="14" cy="-98" rx="36" ry="30" fill="{CR}" opacity=".85"/>'
+    Y = '#F9C04A'; YS = '#EDA52F'; SP = '#E08A2C'; CR = '#FFEBBE'
+    legs = limb(-26, -60, -36, -14, Y, 18) + shoe(-32, 0, '#fff', '#3E73D9') + limb(30, -60, 42, -12, Y, 18) + shoe(50, 0, '#fff', '#3E73D9')
+    tail = f'<path d="M-62 -96 Q-96 -96 -94 -66" fill="none" stroke="{INK}" stroke-width="11" stroke-linecap="round"/><path d="M-62 -96 Q-96 -96 -94 -66" fill="none" stroke="{Y}" stroke-width="5" stroke-linecap="round"/><ellipse cx="-94" cy="-58" rx="9" ry="12" fill="#8A5A2B" stroke="{INK}" stroke-width="3.5"/>'
+    mane = ''.join(f'<ellipse cx="{-30 + i * 1.5}" cy="{-190 - i * 24}" rx="9" ry="7" fill="#B8742F" stroke="{INK}" stroke-width="3.5"/>' for i in range(7))
+    torso = ('<path d="M-60 -64 C-80 -104 -70 -152 -40 -172 C-32 -232 -30 -300 -24 -372 L36 -372 C42 -300 54 -236 62 -178 '
+             'C88 -154 86 -100 66 -64 C44 -40 -36 -40 -60 -64 Z"/>')
+    body = blob(torso, Y, shade=YS)
+    belly = f'<ellipse cx="8" cy="-92" rx="38" ry="30" fill="{CR}" opacity=".9"/>'
     def patch(x, y, r, rot):
         return f'<path transform="translate({x} {y}) rotate({rot}) scale({r / 14})" d="M-12 -4 Q-14 -13 -3 -14 Q10 -16 13 -5 Q16 7 4 13 Q-8 15 -12 5 Z" fill="{SP}"/>'
-    spots = ''.join(patch(*a) for a in [(-30, -132, 15, 10), (-2, -158, 9, -20), (-8, -232, 10, 30), (14, -290, 9, -10), (4, -190, 11, 40), (30, -138, 10, 0), (-40, -92, 9, 60), (12, -340, 8, 5)])
-    head = blob('<ellipse cx="16" cy="-402" rx="50" ry="40" transform="rotate(-6 16 -402)"/>', Y, shade=YS)
-    muzzle = f'<ellipse cx="62" cy="-390" rx="30" ry="24" fill="{CR}" stroke="{INK}" stroke-width="4.5"/><ellipse cx="82" cy="-396" rx="3.6" ry="4.6" fill="{INK}"/>'
-    horns = ''.join(f'<path d="M{x} -432 L{x + dx} -462" stroke="{INK}" stroke-width="9" stroke-linecap="round"/><path d="M{x} -432 L{x + dx} -462" stroke="{Y}" stroke-width="4" stroke-linecap="round"/><circle cx="{x + dx}" cy="-465" r="9" fill="#8A5A2B" stroke="{INK}" stroke-width="3.5"/>' for x, dx in [(-4, -10), (22, 8)])
-    ear = f'<ellipse cx="-34" cy="-418" rx="17" ry="9" fill="{Y}" stroke="{INK}" stroke-width="4.5" transform="rotate(-24 -34 -418)"/><ellipse cx="-33" cy="-418" rx="9" ry="4.5" fill="#F4A0A6" transform="rotate(-24 -33 -418)"/>'
-    face = eye(34, -412, 6.5) + cheek(26, -392, 10, '#F26B63') + smile(64, -378, 20, 9)
-    arm = limb(36, -146, 84, -156, Y, 13) + paw(88, -157, Y, 9)
-    strings = ''.join(f'<path d="M88 -158 Q{88 + dx * .35} -300 {88 + dx} {y + 28}" fill="none" stroke="{INK}" stroke-width="2.4"/>' for dx, y in [(70, -420), (120, -500), (170, -430)])
-    balls = tball(158, -420, 28, 20) + tball(208, -500, 28, -10) + tball(258, -430, 28, 40)
-    return shadow(0, 96) + tail + legs + mane + body + belly + spots + head + muzzle + horns + ear + face + strings + balls + arm
+    spots = ''.join(patch(*a) for a in [(-36, -128, 15, 10), (26, -146, 12, -20), (-4, -214, 11, 30), (16, -272, 10, -10), (4, -332, 8, 5), (-38, -90, 9, 60)])
+    head = blob('<ellipse cx="14" cy="-402" rx="54" ry="42" transform="rotate(-6 14 -402)"/>', Y, shade=YS)
+    muzzle = f'<ellipse cx="62" cy="-390" rx="31" ry="25" fill="{CR}" stroke="{INK}" stroke-width="4.5"/><ellipse cx="82" cy="-397" rx="3.6" ry="4.8" fill="{INK}"/>'
+    horns = ''.join(f'<path d="M{x} -434 L{x + dx} -464" stroke="{INK}" stroke-width="9" stroke-linecap="round"/><path d="M{x} -434 L{x + dx} -464" stroke="{Y}" stroke-width="4" stroke-linecap="round"/><circle cx="{x + dx}" cy="-467" r="9" fill="#8A5A2B" stroke="{INK}" stroke-width="3.5"/>' for x, dx in [(-6, -10), (20, 8)])
+    ear = f'<ellipse cx="-36" cy="-420" rx="18" ry="9.5" fill="{Y}" stroke="{INK}" stroke-width="4.5" transform="rotate(-24 -36 -420)"/><ellipse cx="-35" cy="-420" rx="9" ry="4.5" fill="#F4A0A6" transform="rotate(-24 -35 -420)"/>'
+    face = eye(32, -414, 7) + cheek(22, -392, 10, '#F26B63') + smile(64, -376, 22, 9)
+    arm = limb(60, -150, 110, -178, Y, 14) + paw(114, -180, Y, 9)
+    return shadow(0, 100) + tail + legs + mane + body + belly + spots + head + muzzle + horns + ear + face + arm
 
 
 def sheep():
@@ -136,7 +135,7 @@ def cat():
     return shadow(0, 56) + tail + legs + body + head + earin + band + wh + face + arm + toss
 
 
-def rabbit():
+def rabbit(flag=False):
     W_ = '#FFFFFF'; WS = '#E6EEF6'; PK = '#F7B8C0'
     legs = limb(-14, -52, -24, -12, W_, 13) + shoe(-22, 0, '#fff', '#F7BE3A') + limb(18, -52, 30, -10, W_, 13) + shoe(40, 0, '#fff', '#F7BE3A')
     tail = f'<circle cx="-44" cy="-72" r="14" fill="#fff" stroke="{INK}" stroke-width="4.5"/>'
@@ -148,6 +147,10 @@ def rabbit():
              f'<path d="M51 -98 L95 -98" stroke="#fff" stroke-width="3.5"/><path d="M53 -96 A22 22 0 0 0 93 -96" fill="none" stroke="#7BC96B" stroke-width="5"/>'
              + ''.join(f'<ellipse cx="{x}" cy="{y}" rx="2.2" ry="3.2" fill="{INK}"/>' for x, y in [(62, -112), (73, -108), (84, -112)]) + '</g>')
     arm = limb(24, -92, 56, -88, W_, 11) + paw(58, -88, W_, 8)
+    if flag:
+        pole = (f'<path d="M62 -86 V-200" stroke="{INK}" stroke-width="7" stroke-linecap="round"/><path d="M62 -200 V-176" stroke="{INK}" stroke-width="0"/>'
+                f'<path d="M64 -198 Q96 -210 130 -198 L120 -178 L130 -158 Q96 -170 64 -158 Z" fill="#C6EA3D" stroke="{INK}" stroke-width="4.5" stroke-linejoin="round"/>' + tball(96, -178, 11))
+        return shadow(0, 54) + tail + legs + body + head + inner + face + pole + arm
     return shadow(0, 54) + tail + legs + body + head + inner + face + melon + arm
 
 
@@ -183,10 +186,11 @@ def skyline():
 
 def svg():
     random.seed(268)
-    sky = ('<defs><filter id="wob" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G"/></filter><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3C7BD4"/><stop offset=".55" stop-color="#5F9BE6"/><stop offset="1" stop-color="#A9CFF6"/></linearGradient></defs>'
+    sky = ('<defs><filter id="wob" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/></filter><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3C7BD4"/><stop offset=".55" stop-color="#5F9BE6"/><stop offset="1" stop-color="#A9CFF6"/></linearGradient></defs>'
            f'<rect width="{W}" height="{H}" fill="url(#sk)"/>')
     clouds = cloud(900, 330, 1.0, .92) + cloud(120, 1000, .7, .75) + cloud(560, 1040, .55, .6)
-    ground = f'<rect y="1132" width="{W}" height="{H - 1132}" fill="#F7F1E3"/><rect y="1132" width="{W}" height="6" fill="#fff" opacity=".9"/>'
+    ground = (f'<rect y="1120" width="{W}" height="{H - 1120}" fill="#2B67C6"/><rect y="1120" width="{W}" height="9" fill="#fff" opacity=".95"/>'
+              f'<rect y="1129" width="{W}" height="90" fill="#3A7BDA"/><rect y="1196" width="{W}" height="7" fill="#fff" opacity=".9"/>')
     # 标题：三行手写，错落排布，最后一行末尾的句点换成一颗网球
     t = (hand('这个夏天', 150, 270, 150, 'mang', seed=11, jitter=.012, rot=-2) +
          hand('找个搭子', 214, 438, 150, 'mang', seed=12, jitter=.012, rot=-2) +
@@ -194,9 +198,12 @@ def svg():
     end = 150 + width('一起看澳网', 150, 'mang') + 34
     ballmark = tball(round(end), 590, 24, 15)
     swoosh = ''
-    subt = (f'<g fill="#fff" font-family="{SANS}" font-size="24" opacity=".92"><text x="650" y="716" text-anchor="middle" letter-spacing="5" font-weight="500">&lt; 一起看球，一起快乐 &gt;</text>'
-            f'<text x="650" y="752" text-anchor="middle" font-size="19" letter-spacing="2.5" opacity=".85">Find a buddy. Watch the Open together.</text></g>')
-    cast = [(giraffe, 160, 1.0), (sheep, 378, 1.12), (pig, 566, 1.1), (cat, 748, 1.1), (rabbit, 934, 1.12)]
-    chars = ''.join(f'<g filter="url(#wob)"><g transform="translate({x} 1138) scale({s})">{fn()}</g></g>' for fn, x, s in cast)
-    body = sky + clouds + skyline() + arena() + ground + t + ballmark + swoosh + subt + chars + footer.mark(1262, '#0B3B2A', ring='#F7F1E3')
+    subt = (f'<g fill="#fff" font-family="{SANS}" font-size="24" opacity=".92"><text x="150" y="690" text-anchor="start" letter-spacing="5" font-weight="500">&lt; 一起看球，一起快乐 &gt;</text>'
+            f'<text x="150" y="726" text-anchor="start" font-size="19" letter-spacing="2.5" opacity=".85">Find a buddy. Watch the Open together.</text></g>')
+    giraffe_g = (f'<g transform="translate(700 1158) scale(.94)">{giraffe()}'
+                 f'<g transform="translate(14 -440) scale(.52)">{rabbit(True)}</g></g>')
+    cast = [(pig, 205, 1.32), (cat, 440, 1.3)]
+    chars = ''.join(f'<g transform="translate({x} 1160) scale({sc})">{fn()}</g>' for fn, x, sc in cast) + giraffe_g
+    chars = f'<g filter="url(#wob)">{chars}</g>'
+    body = sky + clouds + skyline() + arena() + ground + t + ballmark + swoosh + subt + chars + footer.mark(1274, '#fff', ring='#2B67C6')
     return page(body)
