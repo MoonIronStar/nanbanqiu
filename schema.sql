@@ -12457,3 +12457,4 @@ begin
 end $$;
 
 insert into schema_migrations(version) values ('20270106_map_import') on conflict do nothing;
+insert into schema_migrations(version) values ('20270107_courts_osm_20261221') on conflict do nothing;   -- 免费公共网球场第一批导入（数据迁移，正文见 server/migrations/20270107_courts_osm_20261221.sql）
