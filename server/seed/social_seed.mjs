@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 // 球场 social 采集批次 → 导入迁移（ADR 0034，方案 docs/design/球场social数据方案.md §8 / §11 S2）
 //   读 server/seed/social/E*_球场补充列.csv、E*_活动.csv、E*_时间.csv 和名录 俱乐部总表.csv（编号 → 球场名），
-//   写 server/migrations/20270101_venue_social_seed.sql。只用 insert … select，按 venues.name + suburb 找球场：
+//   写 server/migrations/20270101_venue_social_seed_<n>.sql（每份不超过 100KB）。只用 insert … select，按 venues.name + suburb 找球场：
 //   · 来源 venue_sources：同球场同网址不重复
 //   · 活动 venue_sessions：一律 draft（来源多是缓存副本，后台核对后才上线）；同球场同名同类没结束的已有就跳过
 //   · 时间 venue_session_times：只给还没有时间规则的草稿活动加
 //   · 球场档案（官网、平台、social 结论等）不直接改 venues：每个球场一条 import 来源的待审核修改（venue_suggestions），
 //     后台在审核队列里通过才生效；同球场已有待审核的导入就跳过
-//   用法：node tools/social_seed.mjs          生成迁移（--owner 连 B 一起写）
-//         node tools/social_seed.mjs --check  只校验（测试用，不写文件）
+//   用法：node server/seed/social_seed.mjs          生成迁移（--owner 连 B 一起写）
+//         node server/seed/social_seed.mjs --check  只校验（测试用，不写文件）
+//   迁移文件头写的「tools/social_seed.mjs 生成」是本脚本原来的位置：那几份迁移已在测试库、正式库执行，原文不改（tools 脚本数有上限，12-21 搬到这里）
 import fs from 'node:fs';
 import path from 'node:path';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const DIR = path.join(ROOT, 'server/seed/social');
 // 两个迁移：A 能自动跑；B 是文字里有 .net.au 这类网址的球场（迁移检查会当成 Supabase 内部 schema「net」，要所有者看过再跑），
 //   按球场整家分开（来源、活动、时间、档案一起），不改写网址
@@ -221,20 +222,41 @@ export function split(d) {
   return [part(false), part(true)];
 }
 
+// 一份迁移文件不能超过 100KB（staging-migrate 的规则），A 部分按球场整家切成几份，每份不超过 90KB
+const LIMIT = 90000;
+const sub = (p, names, byKey) => {
+  const k = r => names.has(r.name);
+  return { ...p, src: p.src.filter(k), ses: p.ses.filter(k), sug: p.sug.filter(k), T: p.T.filter(t => names.has(byKey[t.session_key].name)) };
+};
+export function plan(d) {
+  const [a, b] = split(d), byKey = Object.fromEntries(d.ses.map(s => [s.key, s]));
+  const order = [...new Set(a.sug.map(r => r.name))], groups = [];
+  let cur = [];
+  for (const n of order) {
+    const t = new Set([...cur, n]);
+    if (cur.length && Buffer.byteLength(sql(sub(a, t, byKey), { version: '20270101_venue_social_seed_9', note: '能自动跑的部分（第 9 / 9 份）' })) > LIMIT) { groups.push(cur); cur = [n]; }
+    else cur.push(n);
+  }
+  if (cur.length) groups.push(cur);
+  const out = groups.map((g, i) => ({ part: sub(a, new Set(g), byKey), m: { version: `20270101_venue_social_seed_${i + 1}`, note: `能自动跑的部分（第 ${i + 1} / ${groups.length} 份；一份文件不能超过 100KB，按球场整家切开）` } }));
+  out.push({ part: b, m: MIG[1], owner: true });
+  return out;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
   const d = build();
   if (d.errs.length) { console.error(d.errs.join('\n')); console.error(`social_seed: ${d.errs.length} 个问题`); process.exit(1); }
-  const parts = split(d);
   let bad = 0;
   // B 单独开 PR（等所有者在 #1421 点头再跑正式库），默认不写；--owner 才写。--check 只核已经在仓库里的文件
-  parts.forEach((p, i) => {
-    const out = sql(p, MIG[i]), f = outPath(MIG[i]);
-    if (i === 1 && !process.argv.includes('--owner') && !fs.existsSync(f)) { console.log(`social_seed: 跳过 ${MIG[i].version}（--owner 才写）· 球场 ${p.sug.length}`); return; }
-    const msg = `${MIG[i].version}：球场 ${p.sug.length}、来源 ${p.src.length}、活动 ${p.ses.length}、时间 ${p.T.length}`;
+  for (const { part: p, m, owner } of plan(d)) {
+    const out = sql(p, m), f = outPath(m);
+    if (owner && !process.argv.includes('--owner') && !fs.existsSync(f)) { console.log(`social_seed: 跳过 ${m.version}（--owner 才写）· 球场 ${p.sug.length}`); continue; }
+    const msg = `${m.version}：球场 ${p.sug.length}、来源 ${p.src.length}、活动 ${p.ses.length}、时间 ${p.T.length}`;
+    if (Buffer.byteLength(out) >= 100000) { console.error(`social_seed: ${m.version} 超过 100KB`); bad = 1; }
     if (process.argv.includes('--check')) {
-      if ((fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '') !== out) { console.error(`social_seed: ${MIG[i].version} 和数据不一致，重跑 node tools/social_seed.mjs`); bad = 1; }
+      if ((fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '') !== out) { console.error(`social_seed: ${m.version} 和数据不一致，重跑 node server/seed/social_seed.mjs`); bad = 1; }
       else console.log(`social_seed: 一致 · ${msg}`);
     } else { fs.writeFileSync(f, out); console.log(`social_seed: 写好 ${msg}`); }
-  });
+  }
   process.exit(bad);
 }
