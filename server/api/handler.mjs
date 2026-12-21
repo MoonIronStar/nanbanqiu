@@ -47,7 +47,7 @@ const why = e => { const c = String(e && e.code || ''), m = String(e && e.messag
 // ---- 写操作（5g-3 第 3 步）：规则全在数据库的 api_ 函数里，这里只管登录、参数格式、错误码 → HTTP 状态 ----
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // 数据库错误（P0001，message = 错误码，见 tests/spec/api_spec.md §1）→ HTTP 状态；表里没有的按 409
-const ST403 = new Set(['forbidden', 'women_only', 'blocked', 'not_host', 'invite_closed', 'invite_played_only', 'invite_declined_twice', 'not_in_game', 'register_paused', 'watch_off', 'watch_cannot_join', 'map_off', 'map_new_account']);
+const ST403 = new Set(['forbidden', 'women_only', 'blocked', 'not_host', 'invite_closed', 'invite_played_only', 'invite_declined_twice', 'not_in_game', 'register_paused', 'watch_off', 'watch_cannot_join', 'map_off', 'map_new_account', 'social_off', 'venue_new_account']);
 const ST422 = new Set(['invalid', 'map_out_of_city', 'watch_bad_key', 'watch_ticket_trade', 'watch_session_past', 'watch_poll_closed', 'postpone_too_late', 'invite_self', 'counter_same', 'time_past', 'time_out_of_range', 'report_note_required', 'message_link', 'nickname_not_allowed', 'adult_required', 'topic_too_generic', 'topic_name_not_allowed', 'buddy_self']);
 export const statusOf = code => code === 'login_required' ? 401 : code === 'not_found' ? 404 : code === 'pact_required' ? 428 : code === 'restore_expired' ? 410
   : /^account_/.test(code) || ST403.has(code) ? 403 : ST422.has(code) ? 422
@@ -93,7 +93,16 @@ async function act(req, d, params, fn, { body = true, ids = [], nums = [], anon 
     catch (e) { if ((e.code === '40P01' || e.code === '40001') && i === 0) continue; if (e.code === '40P01' || e.code === '40001') return send(503, { error: 'busy_retry' }); throw e }
   }
 }
-const str = v => typeof v === 'string' ? v : null;   // 不是文字的字段一律当没填，让数据库的检查去报错
+const str = v => typeof v === 'string' ? v : null;
+// GET /api/social 的查询参数 → api_social_list 的参数：数字转数字、all 转布尔、access 逗号分开；格式不对 422 invalid，范围由数据库判
+const socialQuery = req => {
+  const sp = new URL(req.url).searchParams, o = {};
+  for (const k of ['city', 'date', 'audience']) { const v = sp.get(k); if (v !== null && v !== '') o[k] = v }
+  for (const k of ['days', 'lat', 'lng', 'km']) { const v = sp.get(k); if (v === null || v === '') continue; if (!/^-?\d{1,3}(\.\d{1,8})?$/.test(v)) throw bad(); o[k] = +v }
+  const all = sp.get('all'); if (all !== null && all !== '') { if (!['1', '0', 'true', 'false'].includes(all)) throw bad(); o.all = all === '1' || all === 'true' }
+  const acc = sp.get('access'); if (acc !== null && acc !== '') o.access = acc.split(',');
+  return o };
+   // 不是文字的字段一律当没填，让数据库的检查去报错
 const bad = () => Object.assign(new Error('invalid'), { code: '22023' });
 const ME_EDITABLE = new Set(['nickname', 'last_initial', 'avatar_kind', 'avatar_animal', 'seal_roll', 'avatar_color', 'card_theme', 'wechat_id', 'gender', 'main_club_id', 'invite_from', 'analytics_opt_out', 'email', 'email_prefs']);
 const one = async (q, sql, args) => (await q(sql, args)).rows[0];
@@ -683,6 +692,14 @@ const ROUTES = {
     return (await one(q, 'select api_map_submit($1::jsonb) as r', [JSON.stringify({ layer: x.layer, kind: b.kind, name: b.name ?? null, lat: b.lat, lng: b.lng, attrs: b.attrs ?? {}, body: b.body, photos: b.photos ?? [] })])).r }, { idem: 'POST /api/map/:layer' }),
   'POST /api/map/place/:no/feel': (req, d, p) => act(req, d, p, async (q, b, x) =>
     (await one(q, 'select api_map_feel($1::jsonb) as r', [JSON.stringify({ no: +x.no, body: b.body, photos: b.photos ?? [] })])).r, { nums: ['no'], idem: 'POST /api/map/place/:no/feel' }),
+  // 球场 social 活动（ADR 0034）：规则全在 api_social_* / api_venue_* 里（开关 off_social、只列上线的、默认只列外人能去的、新号、限频、字段名单、手机号不收）。
+  //   读没登录也能看；查询参数只做类型转换（数字 / 布尔 / 逗号列表），取值范围由数据库判
+  'GET /api/social': (req, d, p) => act(req, d, p, async q => (await one(q, 'select api_social_list($1::jsonb) as r', [JSON.stringify(socialQuery(req))])).r, { body: false, anon: true }),
+  'GET /api/social/:no': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_social_get($1::bigint) as r', [x.no])).r, { nums: ['no'], body: false, anon: true }),
+  'GET /api/venues/:id/social': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_venue_social($1::uuid) as r', [x.id])).r, { ids: ['id'], body: false, anon: true }),
+  'POST /api/venues/suggest': (req, d, p) => act(req, d, p, async (q, b) => {
+    const x = {}; for (const k of ['venue_id', 'target', 'op', 'session_no', 'changes', 'evidence']) if (b[k] !== undefined) x[k] = b[k];
+    return (await one(q, 'select api_venue_suggest($1::jsonb) as r', [JSON.stringify(x)])).r }, { idem: 'POST /api/venues/suggest' }),
   // 场边照片上传（#393 P1，ADR 0015）：路径 <名>-f|t|b（原图 / 缩略 / 极小图），带不带 <用户 id> 段都行，带了必须是本人。存储访问只经 d.photos（photo_store.mjs），没配桶 = 503
   // 读图（#393 P2）：不用登录、不查库，靠签名地址（photo_sign.mjs）；图在 R2，不暴露公共域名
   'GET /api/sideline/photo/:uid/:name': photoGet,

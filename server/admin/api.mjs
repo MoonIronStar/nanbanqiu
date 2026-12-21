@@ -28,7 +28,7 @@ export const ADMIN_STATUS = {
   admin_locked: 429, rate_limited: 429,
   admin_reason_required: 422, invalid: 422,
   not_found: 404,
-  state_changed: 409, admin_last_owner: 409, admin_city_not_ready: 409, admin_config_stale: 409,
+  state_changed: 409, admin_last_owner: 409, admin_city_not_ready: 409, admin_config_stale: 409, venue_stale: 409,
 };
 const DB_DOWN = new Set(['db_not_configured', '28P01', '28000', '3D000', '57P03', '53300']);
 const isDbDown = e => DB_DOWN.has(String(e && e.code || '')) || /^(ECONN|ENOTFOUND|ETIMEDOUT|EAI_|EHOSTUNREACH)/.test(String(e && e.code || '')) || /connection (terminated|timeout)|tenant or user not found/i.test(String(e && e.message || ''));
@@ -454,6 +454,18 @@ export const ROUTES = {
       if (!b.attrs || typeof b.attrs !== 'object' || Array.isArray(b.attrs) || Object.values(b.attrs).some(v => typeof v !== 'string')) return fail(bad(), 'map_review'); x.attrs = b.attrs }
     if (!UUID.test(b.id || '') || !['verify', 'merge', 'reject', 'hide'].includes(b.action)) return fail(bad(), 'map_review');
     return authed(req, d, route, async db => ({ place: (await db.query('select admin_map_review($1::uuid, $2, $3::jsonb) as r', [b.id, b.action, JSON.stringify(x)])).rows[0].r }), b);
+  } },
+  // ---------- 球场 social 活动的修改队列（ADR 0034）：球友补充 / 纠错、导入的球场档案都在这里审；规则（版本冲突、回滚、生效后球场结论同步）全在 admin_social_* 里 ----------
+  'GET /admin/api/social/queue': { name: 'social_queue', perm: 'venue.review', run: (req, d, b, route) => {
+    const sp = new URL(req.url).searchParams, status = sp.get('status') || 'pending', venue = sp.get('venue') || null, lim = sp.get('limit') || '50';
+    if (!['pending', 'applied', 'rejected', 'duplicate', 'reverted'].includes(status) || (venue && !UUID.test(venue)) || !/^\d{1,3}$/.test(lim) || +lim < 1 || +lim > 200) return fail(bad(), 'social_queue');
+    return authed(req, d, route, async db => ({ items: (await db.query('select admin_social_queue($1, $2::uuid, $3) as r', [status, venue, +lim])).rows[0].r }));
+  } },
+  'POST /admin/api/social/review': { name: 'social_review', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    if (!UUID.test(b.id || '') || !['apply', 'reject', 'duplicate', 'revert'].includes(b.action)) return fail(bad(), 'social_review');
+    const x = {}; if (b.force === true) x.force = true; if (typeof b.reason === 'string') x.reason = b.reason;
+    if (b.changes !== undefined) { if (!b.changes || typeof b.changes !== 'object' || Array.isArray(b.changes)) return fail(bad(), 'social_review'); x.changes = b.changes }
+    return authed(req, d, route, async db => (await db.query('select admin_social_review($1::uuid, $2, $3::jsonb) as r', [b.id, b.action, JSON.stringify(x)])).rows[0].r, b);
   } },
   // 审核时看图：只给挂在地图点上的感受、没被拿掉的图，缩略档
   'GET /admin/api/map/photo': { name: 'map_photo', perm: 'map.review', run: async (req, d, b, route) => {
