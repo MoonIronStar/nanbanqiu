@@ -12089,7 +12089,7 @@ grant execute on function admin_social_sessions(text, int) to nbq_admin, nbq_vie
 
 insert into schema_migrations(version) values ('20270101_venue_social_admin_list') on conflict do nothing;
 
--- ================= 球场 social 采集数据导入（迁移 20270101_venue_social_seed，ADR 0034，tools/social_seed.mjs 生成）=================
+-- ================= 球场 social 采集数据导入（迁移 20270101_venue_social_seed_1–3，ADR 0034，tools/social_seed.mjs 生成）=================
 -- 只加数据（来源、草稿活动、时间规则、球场档案的待审核修改），按 venues.name + suburb 找球场；新库先跑 server/seed/venues_seed.sql，
--- 再跑 server/migrations/20270101_venue_social_seed.sql 就有同样的数据。这里只记迁移版本
-insert into schema_migrations(version) values ('20270101_venue_social_seed') on conflict do nothing;
+-- 再按编号跑 server/migrations/20270101_venue_social_seed_1–3.sql 就有同样的数据（一份不超过 100KB，所以切成三份）。这里只记迁移版本
+insert into schema_migrations(version) values ('20270101_venue_social_seed_1'), ('20270101_venue_social_seed_2'), ('20270101_venue_social_seed_3') on conflict do nothing;
