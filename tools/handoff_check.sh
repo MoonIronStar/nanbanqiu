@@ -25,13 +25,15 @@ if [ "${1:-}" = "--draft" ]; then
   t=$(gh api "repos/$NBQ/issues/$n" --jq .title 2>/dev/null) || t=""; [ -z "$t" ] && t="（gh 读不到 #$n 标题，手填）"
   fs=$(git diff --name-only origin/main...HEAD 2>/dev/null | head -n 8 | sed 's/^/  - /'); [ -z "$fs" ] && fs="  - （分支相对 origin/main 无改动，手填）"
   prs=$(gh api "repos/$NBQ/pulls?state=open" --jq '.[]|"  - #\(.number)\(if .draft then " [草稿]" else "" end) \(.head.ref)"' 2>/dev/null | head -n 5); [ -z "$prs" ] && prs="  - 无 / 读不到（先 bash tools/pr_state.sh <号> status 实查）"
-  echo "## 交接草稿（Issue #${n}：${t}）"
-  echo "**背景**：（一句，待填）"; echo "**范围与疑似位置**（章节名不用行号）："; echo "$fs"
-  echo "**动手前先查**：bash tools/handoff_check.sh --brief；开着的 PR："; echo "$prs"
-  echo "**验收标准**：（待填）"
-  echo "**成本**：本段会话数 （待填） / 留下的编号意见数 （待填）（#1116：周报 lessons_digest ④ 汇总，填数字）"
-  echo "**做法提醒**：$( [ -n "${3:-}" ] && bash "$0" --topic "$3" | head -n 1 || echo "bash tools/handoff_check.sh --topic <主题> 取自检卡")"
-  echo "**起手提示**：做 Issue #${n}。先读 \`gh api repos/$NBQ/issues/$n --jq .body\`；不用读进度记录全文，不跑 handoff_check。完成标准见 Issue 验收。"
+  {  # 12-14（#1398 ⑤）：整段过 say_evidence——PR 编号补标题和状态，提到上线 / 部署附发布标记
+    echo "## 交接草稿（Issue #${n}：${t}）"
+    echo "**背景**：（一句，待填）"; echo "**范围与疑似位置**（章节名不用行号）："; echo "$fs"
+    echo "**动手前先查**：bash tools/handoff_check.sh --brief；开着的 PR："; echo "$prs"
+    echo "**验收标准**：（待填）"
+    echo "**成本**：本段会话数 （待填） / 留下的编号意见数 （待填）（#1116：周报 lessons_digest ④ 汇总，填数字）"
+    echo "**做法提醒**：$( [ -n "${3:-}" ] && bash "$0" --topic "$3" | head -n 1 || echo "bash tools/handoff_check.sh --topic <主题> 取自检卡")"
+    echo "**起手提示**：做 Issue #${n}。先读 \`gh api repos/$NBQ/issues/$n --jq .body\`；不用读进度记录全文，不跑 handoff_check。完成标准见 Issue 验收。"
+  } | node tools/lib/say_evidence.mjs
   exit 0
 fi
 BRIEF=0; [ "${1:-}" = "--brief" ] && BRIEF=1
