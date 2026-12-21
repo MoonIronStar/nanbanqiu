@@ -12,13 +12,15 @@ const ENC = ['["leisure"~"^(park|recreation_ground|garden|common|village_green|s
 export const QUERY = `[out:json][timeout:600];nwr["leisure"="pitch"]["sport"~"tennis"](${BB})->.p;(node(w.p);node.p;)->.n;.n is_in->.a;`
   + `(${ENC.map(f => `way(pivot.a)${f};rel(pivot.a)${f};`).join('')})->.enc;`
   + `(nwr(around.p:150)["club"="sport"];nwr(around.p:150)["name"~"tennis club|lawn tennis",i];nwr(around.p:20)["leisure"~"^(park|recreation_ground)$"];)->.nb;`
-  + `(.p;.enc;.nb;);out tags geom qt;`;
+  + `(.p;.enc;.nb;);out body geom qt;`;   // geom 要配 body（tags 档不带几何）
 
 async function fetchOsm() {
   for (const h of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter']) {
     try { console.log('请求', h);
       const r = await fetch(h, { method: 'POST', body: 'data=' + encodeURIComponent(QUERY), headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': `nanbanqiu-courts/1.0 (+${CANONICAL_ORIGIN})` } });
-      if (r.ok) { const j = await r.json(); if (j.elements?.length) return j; console.log('  空结果', j.remark || '') } else console.log('  HTTP', r.status);
+      const t = await r.text(); let j = null; try { j = JSON.parse(t) } catch (_) { }
+      if (r.ok && j?.elements?.length) return j;
+      console.log('  HTTP', r.status, j ? '空结果 ' + (j.remark || '') : '不是 JSON：' + t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 400));
     } catch (e) { console.log('  失败', e.message) }
   }
   throw new Error('三个 Overpass 服务器都没成功');

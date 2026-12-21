@@ -70,6 +70,6 @@ T('报告：4 个例子逐个列出，找不到写「没找到」', /Carlson Res
 T('报告：消失的列出来、不自动删', /来源里消失的/.test(rep) && /Old osm:way\/999/.test(rep));
 T('报告：C 档原因用中文', /在学校里：1/.test(rep));
 T('报告：注明 OSM 署名', /© OpenStreetMap contributors/.test(rep));
-T('查询：只在墨尔本范围、带几何', /-38\.55,144\.4,-37\.4,145\.9/.test(QUERY) && /out tags geom/.test(QUERY));
+T('查询：只在墨尔本范围、带几何', /-38\.55,144\.4,-37\.4,145\.9/.test(QUERY) && /out body geom/.test(QUERY));
 
 console.log(`\ncourts_collect: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
