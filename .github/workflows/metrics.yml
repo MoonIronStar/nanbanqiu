@@ -24,6 +24,7 @@ on:
       date: { description: '每日海报：日期 YYYY-MM-DD（留空 = 最早没发的）', type: string, default: '' }
       kind: { description: '每日海报：只出哪种（day 每日 / week 每周；留空 = 都出）', type: string, default: '' }
       prefix: { description: '每日海报：R2 键前缀（测试库填 staging/，正式留空）', type: string, default: '' }
+      watch: { description: '改为只跑「看球赛程自动发布」：dry = 只算不写库；write = 真的写库；off = 不跑', type: choice, options: [off, dry, write], default: off }
       ao: { description: '改为只跑「一月看球数据同步」（docs/design/ao2027/赛期同步.md）', type: boolean, default: false }
       courts: { description: '改为只跑「免费公共网球场收集」（OpenStreetMap → 候选 + 报告，开数据 PR；handoff/public-courts-collector/方案.md）', type: boolean, default: false }
       archive: { description: '【所有者授权】手动清分支：逗号分隔的分支名，只处理 branch_prune 归为「需决定」的（先打 archive 标签再删）；平时留空', type: string, default: '' }
@@ -36,7 +37,7 @@ permissions:
 
 jobs:
   report:
-    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest && !inputs.ao && !inputs.courts)
+    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest && !inputs.ao && !inputs.courts && inputs.watch == 'off')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -65,7 +66,7 @@ jobs:
   # 11-13：每周自动清远端分支（所有者在对话里授权，此类不再问）。只删 branch_prune 归为「可删」的：内容已在 main / PR 已关闭 / 没进 main 但 7 天没动；
   #   没进 main 的先打 archive/<分支> 标签再删，恢复：git push origin archive/<分支>:refs/heads/<分支>。保护分支、开着 PR 的分支、3 天内的新分支一律不动。
   prune:
-    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest && !inputs.ao && !inputs.courts)
+    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest && !inputs.ao && !inputs.courts && inputs.watch == 'off')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: { contents: write }
@@ -121,6 +122,12 @@ jobs:
         env: { CITY: "${{ inputs.city || 'melb' }}", DATE: "${{ inputs.date }}", KIND: "${{ inputs.kind }}", PREFIX: "${{ matrix.prefix }}" }
         run: python3 marketing/digest/ci_run.py --city="$CITY" --prefix="$PREFIX" ${DATE:+--date="$DATE"} ${KIND:+--kind="$KIND"}
 
+  # 12-18 看球赛程自动发布（#1419）并入这里（工作流数上限 14，新增先删，故不单开 watch-sync.yml）：
+  #   每天墨尔本 00:00（UTC 13:00 = cron '0 13 * * *'）；只在赛期（01-11 至 02-01）跑，平时自动跳过；可手动触发（dispatch 不受赛期限制，用来演练）。
+  #   先对测试库跑；正式库只在设了 Secret NBQ_WATCH_DB_URL_PROD 之后才跑（#1419 第 5 条单向门，待办 watch-sync-secret / watch-sync-admin，所有者在仓库 Settings 里自己设）。
+  #   护栏没过 / 后台有未发布草稿 / 出错 = 不发布 + 开 Issue 告警（同一天不重复）。暂停：开后台开关 off_release_hold，或 Disable 这个工作流。
+  #   Secret：NBQ_DB_URL_STAGING（已有）· NBQ_WATCH_DB_URL_PROD · 后台账号 id（有 watch.publish 权限的 admin_users.id，非密钥）放在仓库变量 NBQ_WATCH_ADMIN_STAGING / NBQ_WATCH_ADMIN_PROD。
+
   # 12-17 一月看球（澳网 2027）数据每日同步（#1419；流程、核对规则、失败处理见 docs/design/ao2027/赛期同步.md）
   #   每天墨尔本 00:00 一次，赛期（01-11 至 01-31）18:00 再加一次；02-01 起自动停。核对不过 / 出错 = 不写文件 + 开 Issue 告警（同一天不重复）。
   #   核对过且有变化：跑两个单测 → 只提交 docs/design/ao2027/ → 推 main（被规则拒就开 PR）。只在 main 上跑；永不写 editorial.json。
@@ -162,6 +169,49 @@ jobs:
           n=$(gh api -X GET "search/issues" -f q="repo:$GITHUB_REPOSITORY is:issue is:open in:title \"$t\"" --jq .total_count)
           [ "$n" = 0 ] || { echo "今天已开过"; exit 1; }
           body="$(cat "$RUNNER_TEMP/ao_report.md" 2>/dev/null || echo 同步步骤异常退出，见运行日志)"$'\n\n运行：'"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"$'\n\n处理办法见 docs/design/ao2027/赛期同步.md「失败怎么办」。@SMG562'
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" -f 'labels[]=owner-attention' >/dev/null || gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" >/dev/null
+          exit 1
+
+  watch-sync:
+    if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 13 * * *') || (github.event_name == 'workflow_dispatch' && inputs.watch != 'off')) }}
+    concurrency: { group: watch-sync, cancel-in-progress: false }
+    permissions: { contents: read, issues: write }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env: { GH_TOKEN: '${{ github.token }}', DRY: "${{ github.event_name == 'workflow_dispatch' && inputs.watch != 'write' && '1' || '' }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 今天要不要跑
+        id: when
+        run: |
+          d=$(TZ=Australia/Melbourne date +%F); echo "day=$d" >> "$GITHUB_OUTPUT"
+          { [ "${{ github.event_name }}" = workflow_dispatch ] || { [[ "$d" > 2027-01-10 ]] && [[ "$d" < 2027-02-02 ]]; }; } && echo "go=1" >> "$GITHUB_OUTPUT" || echo "::notice::不在赛期，跳过"
+      - name: 装依赖
+        if: steps.when.outputs.go
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: 测试库
+        id: stg
+        if: steps.when.outputs.go
+        continue-on-error: true
+        env: { NBQ_DB_URL: '${{ secrets.NBQ_DB_URL_STAGING }}', NBQ_WATCH_ADMIN: '${{ vars.NBQ_WATCH_ADMIN_STAGING }}', NBQ_WATCH_REPORT: '${{ runner.temp }}/stg.md', NBQ_WATCH_DRY: '${{ env.DRY }}' }
+        run: |
+          [ -n "$NBQ_DB_URL" ] && [ -n "$NBQ_WATCH_ADMIN" ] || { echo "::notice::测试库连接串或后台账号没设，跳过"; exit 0; }
+          node server/watch/sync_schedule.mjs
+      - name: 正式库（设了 Secret 才跑）
+        id: prod
+        if: steps.when.outputs.go
+        continue-on-error: true
+        env: { NBQ_DB_URL: '${{ secrets.NBQ_WATCH_DB_URL_PROD }}', NBQ_WATCH_ADMIN: '${{ vars.NBQ_WATCH_ADMIN_PROD }}', NBQ_WATCH_REPORT: '${{ runner.temp }}/prod.md', NBQ_WATCH_DRY: '${{ env.DRY }}' }
+        run: |
+          [ -n "$NBQ_DB_URL" ] && [ -n "$NBQ_WATCH_ADMIN" ] || { echo "::notice::正式库 Secret / 后台账号没设，只对测试库跑"; exit 0; }
+          node server/watch/sync_schedule.mjs
+      - name: 没过 → 开 Issue 告警
+        if: ${{ !cancelled() && steps.when.outputs.go && (steps.stg.outcome == 'failure' || steps.prod.outcome == 'failure') && !env.DRY }}
+        run: |
+          t="看球赛程自动发布需要人工 ${{ steps.when.outputs.day }}"
+          n=$(gh api -X GET search/issues -f q="repo:$GITHUB_REPOSITORY is:issue is:open in:title \"$t\"" --jq .total_count)
+          [ "$n" = 0 ] || { echo "今天已开过"; exit 1; }
+          body="$(for f in stg prod; do [ -f "$RUNNER_TEMP/$f.md" ] && printf '### %s\n%s\n' "$f" "$(cat "$RUNNER_TEMP/$f.md")"; done)"$'\n\n运行：'"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"$'\n\n只存了草稿 / 没发布，前台还是上一版。在后台「看球内容」看草稿，处理后发布或丢弃；方案见 #1419。@SMG562'
           gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" -f 'labels[]=owner-attention' >/dev/null || gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" >/dev/null
           exit 1
 

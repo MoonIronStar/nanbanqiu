@@ -28,7 +28,8 @@ async function scrReview(x,action,extra,quiet){if(SCR.busy.has(x.id))return fals
   if(!quiet){admToast(r.ok?({apply:'已通过，改动生效了',reject:'已驳回',duplicate:'已标成重复'})[action]:r.error==='state_changed'?'这条刚被别人处理过，已刷新':r.error==='venue_stale'?'没通过：活动又被改过了':realErr(r));await scrLoad()}
   return r.ok}
 async function scrBulk(){const xs=(SCR.items||[]).filter(x=>x.origin==='import'&&x.status==='pending');if(!xs.length||SCR.bulk)return;
-  if(!confirm(`把这一页导入的 ${xs.length} 条球场档案全部通过？会写进球场的官网、平台、social 结论和核对日。`))return;
+  const nv=xs.filter(x=>x.target!=='session').length,ns=xs.length-nv;
+  if(!confirm(`把这一页导入的 ${xs.length} 条修改全部通过？${nv?`其中 ${nv} 条球场档案会写进球场的官网、平台、social 结论和核对日`:''}${nv&&ns?'；':''}${ns?`${ns} 条活动修改会改活动的时间、费用等信息`:''}。`))return;
   SCR.bulk=true;render();let ok=0;for(const x of xs)if(await scrReview(x,'apply',null,true))ok++;SCR.bulk=false;
   admToast(`导入的 ${xs.length} 条通过了 ${ok} 条`+(ok<xs.length?'，没通过的还在列表里':''));await scrLoad()}
 function scrRow(x,i,can){const b=SCR.busy.has(x.id)||SCR.bulk?' disabled':'',a=`data-i="${i}"${b}${can?'':' disabled title="需要'+esc(admNeed('venue.review'))+'"'}`;

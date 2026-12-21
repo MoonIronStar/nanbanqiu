@@ -35,5 +35,17 @@ for (const { id, ref } of rows) {
 const shots = fs.readdirSync(path.join(M, 'elements'));
 for (const { id, ref } of rows) if (!/\.(svg|webp)$/.test(ref) && !shots.some(f => f === `${id}.webp` || (f.startsWith(id[0] + '-') && f.endsWith('.webp') && !/^[A-Z]-\d\d/.test(f)))) errs.push(`元素库 ${id}：缺预览图 elements/${id}.webp`);
 for (const d of ['logos', 'avatar']) for (const f of fs.readdirSync(path.join(M, d)).filter(f => f.endsWith('.svg'))) if (!rows.some(r => r.ref === `${d}/${f}`)) errs.push(`${d}/${f} 没登记进元素库（elements/README.md 加一行）`);
+// 推广稿编号（topics/xhs-*/topic.json，promo.py 查询）：编号全局唯一、格式 <活动>-<版本>-<序>、状态在表里、图 / 缩略图 / 高清版都在
+const ST = ['定稿', '主推', '推荐留', '备选', '待改', '上一版', '早期稿', '停用'], seen = new Set(); let promos = 0;
+for (const d of fs.readdirSync(path.join(M, 'topics')).filter(d => d.startsWith('xhs-'))) {
+  for (const it of JSON.parse(fs.readFileSync(path.join(M, 'topics', d, 'topic.json'), 'utf8')).items || []) {
+    promos++; const c = it.code || '(无编号)';
+    if (!/^[A-Z]{2,4}-[A-Za-z0-9]+(-[A-Za-z0-9]+)?$/.test(c)) errs.push(`推广稿 ${d}/${it.f}：编号 ${c} 不合格式（<活动>-<版本>-<序>）`);
+    if (seen.has(c)) errs.push(`推广稿编号重复：${c}`); seen.add(c);
+    if (!ST.includes(it.status)) errs.push(`推广稿 ${c}：状态「${it.status}」不在 ${ST.join('/')} 里`);
+    for (const f of [it.f, `thumb/${it.f}`]) if (!fs.existsSync(path.join(M, 'topics', d, f))) errs.push(`推广稿 ${c}：缺图 topics/${d}/${f}`);
+    if (it.hires && !fs.existsSync(path.join(M, it.hires))) errs.push(`推广稿 ${c}：缺高清版 ${it.hires}`);
+  }
+}
 if (errs.length) { console.error(errs.map(e => '❌ ' + e).join('\n')); process.exit(1) }
-console.log(`✅ 海报文件一致：${list.length} 张，元素库 ${rows.length} 个`);
+console.log(`✅ 海报文件一致：${list.length} 张，元素库 ${rows.length} 个，推广稿 ${promos} 张`);
