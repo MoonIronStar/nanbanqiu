@@ -9,6 +9,11 @@ const MPR_REASON=[['dup','重复了：附近已有这个点'],['place','位置�
 const MPR_KIND={wall:'正式练习墙',spot:'适合对墙打',court:'公共球场'};
 // 两层一起审（网球墙、公共网球场）；公共球场多一行提交人填的客观信息（取值表同前台 MP_LAYERS.court.attrs）
 const MPR_LAYERS=['wall','court'],MPR_ATTR={fee:{free:'免费',paid:'收费'},book:{walkin:'不用约',book:'要预约'},light:{yes:'有灯',no:'没灯'},surface:{hard:'硬地',syn:'人造草',clay:'红土'}};
+// 自动收集导入的点（20270106_map_import）：来源、档、理由，OSM 编号可点开核对；通过前可改费用 / 预约 / 灯光（导入的多半只有片数）
+const MPR_SRC={osm:'OpenStreetMap'},MPR_WHY={osm_public:'标了免费 / 公开',in_park:'在公园里'};
+const mprSrc=s=>s?`<br><small style="color:var(--mut)">自动收集 · ${esc(MPR_SRC[s.source]||s.source)} · ${esc(s.tier)} 档（${esc((s.reasons||[]).map(w=>MPR_WHY[w]||w).join('、'))}）· ${(s.refs||[]).slice(0,4).map(r=>{const m=/^osm:(node|way|relation)\/(\d+)$/.exec(r);return m?`<a href="https://www.openstreetmap.org/${m[1]}/${m[2]}" target="_blank" rel="noopener">${esc(m[1]+' '+m[2])}</a>`:esc(r)}).join(' ')}</small>`:'';
+const mprEdit=(x,i,b)=>x.layer!=='court'?'':['fee','book','light'].map(k=>`<select data-mpr-attr="${i}" data-k="${k}"${b} aria-label="${k}"><option value="">${({fee:'费用',book:'预约',light:'灯光'})[k]}？</option>${Object.entries(MPR_ATTR[k]).map(([v,t])=>`<option value="${v}"${(x.attrs||{})[k]===v?' selected':''}>${t}</option>`).join('')}</select>`).join('');
+const mprAttrsOut=(x,i)=>{const a=Object.assign({},x.attrs||{});document.querySelectorAll(`[data-mpr-attr="${i}"]`).forEach(s=>{if(s.value)a[s.dataset.k]=s.value;else delete a[s.dataset.k]});return a};
 const mprAttrs=a=>Object.entries(a||{}).map(([k,v])=>k==='courts'?(+v)+' 片':(MPR_ATTR[k]&&MPR_ATTR[k][v])||'').filter(Boolean).join(' · ');
 async function mprLoad(){if(MPR.loading)return;MPR.loading=true;const rs=await Promise.all(MPR_LAYERS.map(l=>admApi('GET','/map/review?layer='+l+'&status=pending'))),r=rs.find(x=>!x.ok)||{ok:true,body:{items:rs.flatMap(x=>x.body&&x.body.items||[])}};MPR.loading=false;MPR.loadedAt=Date.now();
   if(r.status===401)return toLogin('登录已过期，请重新登录');
@@ -28,9 +33,9 @@ function mprRow(x,i,can){const b=MPR.busy.has(x.id)?' disabled':'',a=`data-i="${
   const map=`https://www.google.com/maps/search/?api=1&query=${+x.lat},${+x.lng}`;
   return `<tr><td>${ph||'<small style="color:var(--mut)">没附照片</small>'}</td>
     <td><b>${esc(x.name||'（没起名字）')}</b> · ${esc(MPR_KIND[x.kind]||x.kind)}${mprAttrs(x.attrs)?`<br><small>${esc(mprAttrs(x.attrs))}</small>`:''}<br><small style="color:var(--mut)">${esc(x.suburb||'')} · <a href="${esc(map)}" target="_blank" rel="noopener">在谷歌地图看位置</a></small>
-      <br>${feel}<br><small style="color:var(--mut)">${by}</small>
+      ${mprSrc(x.src)}<br>${feel}<br><small style="color:var(--mut)">${x.src&&!x.by?'系统导入，没有提交人':by}</small>
       ${near.length?`<br><small style="color:var(--warn)">附近已有：${near.map(z=>`${esc(z.name||'#'+z.no)}（${+z.m} 米）`).join('、')}</small>`:''}</td>
-    <td><div class="rowacts"><button class="btn sm p" data-mpr="verify" ${a}>通过</button>
+    <td><div class="rowacts">${mprEdit(x,i,b)}<button class="btn sm p" data-mpr="verify" ${a}>通过</button>
       ${near.length?`<select data-mpr-into="${i}"${b}>${near.map(z=>`<option value="${esc(z.id)}">${esc(z.name||'#'+z.no)}（${+z.m} 米）</option>`).join('')}</select><button class="btn sm" data-mpr="merge" ${a}>合并到它</button>`:''}
       <select data-mpr-reason="${i}"${b}>${MPR_REASON.map(([k,t])=>`<option value="${k}">${esc(t)}</option>`).join('')}</select><button class="btn sm" data-mpr="reject" ${a}>驳回</button></div></td></tr>`}
 function mprCard(){if(MPR.items===null&&!MPR.err&&!MPR.loading)mprLoad();else if(!MPR.loading&&Date.now()-MPR.loadedAt>30000)mprLoad();
@@ -45,6 +50,6 @@ if(NBQ_MODE==='real'){const _rv=REAL_PAGES.review;REAL_PAGES.review=()=>mprCard(
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mpr]');if(!b||b.disabled)return;const k=b.dataset.mpr;
     if(k==='reload'){MPR.items=null;MPR.err=null;render();return mprLoad()}
     const i=+b.dataset.i,x=MPR.items&&MPR.items[i];if(!x)return;
-    if(k==='verify')return mprReview(x,'verify');
+    if(k==='verify')return mprReview(x,'verify',x.layer==='court'?{attrs:mprAttrsOut(x,i)}:undefined);
     if(k==='merge'){const s=document.querySelector(`[data-mpr-into="${i}"]`);if(s&&confirm('把这个点并到选中的已有地点？感受会搬过去。'))mprReview(x,'merge',{into:s.value});return}
     if(k==='reject'){const s=document.querySelector(`[data-mpr-reason="${i}"]`);if(s&&confirm('驳回这个点？提交人会收到通知。'))mprReview(x,'reject',{reason:s.value})}})}
