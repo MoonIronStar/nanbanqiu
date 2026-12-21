@@ -14,7 +14,7 @@ echo "PR #$PR 分支 ${HEAD}（远端${BR}）｜ 头提交 $SHA ｜ 草稿=$DRAF
 if [ "$STATE" = open ]; then
   BEHIND=$(gh api "repos/$R/compare/main...$HEAD" --jq .behind_by 2>/dev/null || echo 0)
   MISS=""; [ "${BEHIND:-0}" -gt 0 ] && MISS=$(gh api "repos/$R/compare/$HEAD...main" --jq '.commits[].commit.message|split("\n")[0]' 2>/dev/null || true)
-  node "$(dirname "$0")/lib/behind_main.mjs" "${BEHIND:-0}" "$MISS"
+  node "$(dirname "$0")/lib/behind_main.mjs" "${BEHIND:-0}" "$([ "$DRAFT" = false ] && echo waiting || echo -)" "$MISS"
 fi
 # 向人汇报 PR / 分支现状（在不在、合没合、最新提交号）之前跑 status，数字从这里抄，不凭记忆、不转述别的脚本的提示（11-12：误报「分支没删掉」「最新提交 616ae0b」两次都是没核对）
 [ "$ACT" = status ] && exit 0

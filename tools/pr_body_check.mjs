@@ -1,7 +1,7 @@
 // PR 描述核对（11-04）：改了前台 / 接口 / 库的 PR，描述里必须有「入口清单」（这份用户可改数据的全部修改入口 × 是否写服务器 × 读回在哪 × 测试），
 //   否则 CI 变红；较大风险的 PR 还要有真机两项「刷新后还在」「换设备登录还在」这两行，合并时（--merge）要求已勾。
 // 用法：node tools/pr_body_check.mjs <PR号> [--merge]　　或被测试 import：checkBody(body, files, {merge, created, md, src})
-import { execFileSync } from 'child_process'; import { fileURLToPath } from 'url'; import { realpathSync } from 'fs';
+import { execFileSync, spawnSync } from 'child_process'; import { fileURLToPath } from 'url'; import { realpathSync } from 'fs';
 import { REPO } from './lib/repo.mjs';
 const CODE = /^(src\/|server\/|schema\.sql|sw\.js|worker\/)/;
 const POSTER_MD = /^\.claude\/skills\/nanbanqiu-(map-)?poster\/.*\.md$/;
@@ -32,7 +32,9 @@ export const KB_ONLY = /^\s*\.device\.kba\.kb\s[^{}]*\{[^{}]*\}\s*(\/\*.*\*\/\s*
 export const kbOnly = (f, src, srcDel) => { if (!/\.css$/.test(f) || !src || !srcDel || !(f in src) || !(f in srcDel)) return false;
   const lines = t => (Array.isArray(t) ? t : String(t).split('\n')).filter(l => l.trim());
   const add = lines(src[f]); return add.length > 0 && add.every(l => KB_ONLY.test(l)) && lines(srcDel[f]).length === 0 };
-export function checkBody(body, files, { merge = false, created = '', md = null, src = null, srcDel = null } = {}) {
+// 12-21（R029，#1564 `?locold=1` 预览调试开关坏了，差点先发真机清单）：真机清单 / 真机怎么测里点名的 `?xxx=` 开关，测试里必须有同名开关的用例
+export const deviceFlags = b => { const parts = [devSec(b), ...[...String(b || '').matchAll(/真机怎么测[^\n]*\n?([^\n]*)/g)].map(m => m[0])]; return [...new Set(parts.flatMap(t => [...t.matchAll(/[?&]([a-z][a-z0-9_]{2,})=/g)].map(m => m[1])))] };
+export function checkBody(body, files, { merge = false, created = '', md = null, src = null, srcDel = null, flagTest = null } = {}) {
   const b = body || '', bad = [], code = (files || []).some(f => CODE.test(f)), front = (files || []).some(f => /^src\//.test(f));
   if (code) {
     const sec = /入口清单[^\n]*\n([\s\S]*?)(?=\n#{1,3} |\n## |$)/.exec(b), txt = sec ? sec[1] : '';
@@ -78,6 +80,7 @@ export function checkBody(body, files, { merge = false, created = '', md = null,
   if (!assetOnly && !ticked(b, '(较大风险|小修小补)')) bad.push('风险类别没勾（较大风险 / 小修小补）');
   // 12-11（#1251 删掉模板「合并前」段，到合并当口才拦下）：两行在开 PR / 转 Ready 时就要在（不要求已勾）；勾没勾仍只在合并时查
   if (ticked(b, '较大风险') && !(has(b, '刷新后还在') && has(b, '换设备'))) bad.push('较大风险的 PR 描述里缺真机项两行，照抄补上（现在可以不勾，合并前再勾）：`- [ ] 真机：刷新后还在`、`- [ ] 真机：换设备 / 换浏览器登录同一账号还在`');
+  if (flagTest && Date.parse(created) >= Date.parse('2026-12-21T00:00:00Z')) { const miss = deviceFlags(b).filter(f => !flagTest(f)); if (miss.length) bad.push(`真机清单里点名了预览开关 ${miss.map(f => '?' + f + '=').join('、')}，但 tests/ 里没有同名开关的用例：先补测试证明开关在预览上真的生效，再请人用手机看（R029）；不是开关就别写成 ?xx= 的样子`) }
   const ui = Date.parse(created) >= Date.parse('2026-12-15T00:00:00Z') ? uiFiles(files, src) : [];
   if (ui.length && !/真机清单\s*[:：]\s*免[（(][^）)]{4,}[）)]/.test(b)) {
     const items = devSec(b).split('\n').filter(l => /^\s*- \[[ xX]\]\s*\S/.test(l) && !/\]\s*(\d+\.\s*)?[（(]/.test(l));   // 模板占位「1. （…）」不算
@@ -99,7 +102,9 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
   const md = Object.fromEntries(fl.filter(f => /\.md$/.test(f.filename) && f.patch).map(f => [f.filename, addedLines(f.patch)]));   // 没有 patch（过大 / 二进制）的跳过
   const src = Object.fromEntries(fl.filter(f => /^src\//.test(f.filename) && f.patch).map(f => [f.filename, addedLines(f.patch)]));
   const srcDel = Object.fromEntries(fl.filter(f => /^src\//.test(f.filename) && f.patch).map(f => [f.filename, removedLines(f.patch)]));
-  const bad = checkBody(pr.body, files, { merge, created: pr.created_at, md, src, srcDel });
+  const addedTests = fl.filter(f => /^tests\//.test(f.filename) && f.patch).flatMap(f => addedLines(f.patch)).join('\n');
+  const flagTest = f => addedTests.includes(f) || spawnSync('git', ['grep', '-q', '-F', f, 'origin/main', '--', 'tests'], { stdio: 'ignore' }).status === 0;
+  const bad = checkBody(pr.body, files, { merge, created: pr.created_at, md, src, srcDel, flagTest });
   bad.forEach(x => console.log('❌ ' + x)); if (!bad.length) console.log('✅ PR 描述核对通过' + (merge ? '（含真机项）' : ''));
   process.exit(bad.length ? 1 : 0);
 }
