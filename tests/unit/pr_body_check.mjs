@@ -114,4 +114,13 @@ T('普通前台改动（不碰输入 / 弹层）→ 不要求', !noDev(TBL + RIS
 T('模板占位「1. （…）」没填 → 不算', noDev(TBL + RISK + '## 真机清单\n- [ ] 1. （预览站点哪几下、期望看到什么）\n', KB));
 T('inputs.json 改了也算', noDev(TBL + RISK, ['tests/spec/inputs.json']));
 T('只改文档 → 不要求', !noDev('x', ['docs/a.md', '.claude/skills/x/SKILL.md']));
+// 12-21（R029）：真机清单点名的 ?xxx= 开关，tests/ 里必须有同名用例
+import { deviceFlags } from '../../tools/pr_body_check.mjs';
+const D21 = { created: '2026-12-21T01:00:00Z' }, FB = '## 真机清单\n- [ ] 1. 预览站打开 /?locold=1，位置条显示「N 天前」\n', fb = (flagTest, o = D21) => checkBody(TBL + RISK + FB, SRC, { ...o, flagTest }).some(x => /预览开关/.test(x));
+T('抽出 ?xxx= 开关名（清单和「真机怎么测」都认）', JSON.stringify(deviceFlags(FB + '真机怎么测：打开 /?a_b=1&nbqx=2\n')) === JSON.stringify(['locold', 'a_b', 'nbqx']), deviceFlags(FB + '真机怎么测：打开 /?a_b=1&nbqx=2\n'));
+T('开关在 tests/ 里没有用例 → 拦', fb(() => false));
+T('开关有用例 → 过', !fb(() => true));
+T('12-21 前开的 PR 不卡', !fb(() => false, { created: '2026-12-20T01:00:00Z' }));
+T('没传 flagTest（离线单测）→ 不查', !fb(null));
+T('正文别处出现的 ?x= 不算（只看真机清单 / 真机怎么测）', deviceFlags('关联 https://a.b/c?id=1\n').length === 0);
 console.log(`\npr_body_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

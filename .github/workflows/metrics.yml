@@ -25,6 +25,7 @@ on:
       kind: { description: '每日海报：只出哪种（day 每日 / week 每周；留空 = 都出）', type: string, default: '' }
       prefix: { description: '每日海报：R2 键前缀（测试库填 staging/，正式留空）', type: string, default: '' }
       ao: { description: '改为只跑「一月看球数据同步」（docs/design/ao2027/赛期同步.md）', type: boolean, default: false }
+      courts: { description: '改为只跑「免费公共网球场收集」（OpenStreetMap → 候选 + 报告，开数据 PR；handoff/public-courts-collector/方案.md）', type: boolean, default: false }
       archive: { description: '【所有者授权】手动清分支：逗号分隔的分支名，只处理 branch_prune 归为「需决定」的（先打 archive 标签再删）；平时留空', type: string, default: '' }
 
 permissions:
@@ -35,7 +36,7 @@ permissions:
 
 jobs:
   report:
-    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest && !inputs.ao)
+    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest && !inputs.ao && !inputs.courts)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -64,7 +65,7 @@ jobs:
   # 11-13：每周自动清远端分支（所有者在对话里授权，此类不再问）。只删 branch_prune 归为「可删」的：内容已在 main / PR 已关闭 / 没进 main 但 7 天没动；
   #   没进 main 的先打 archive/<分支> 标签再删，恢复：git push origin archive/<分支>:refs/heads/<分支>。保护分支、开着 PR 的分支、3 天内的新分支一律不动。
   prune:
-    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest && !inputs.ao)
+    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest && !inputs.ao && !inputs.courts)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: { contents: write }
@@ -163,3 +164,35 @@ jobs:
           body="$(cat "$RUNNER_TEMP/ao_report.md" 2>/dev/null || echo 同步步骤异常退出，见运行日志)"$'\n\n运行：'"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"$'\n\n处理办法见 docs/design/ao2027/赛期同步.md「失败怎么办」。@SMG562'
           gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" -f 'labels[]=owner-attention' >/dev/null || gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" >/dev/null
           exit 1
+
+  # 12-21 免费公共网球场收集（所有者 12-21「按你认为的最佳方案来做」；方案 handoff/public-courts-collector/方案.md）：只手动跑、只在 main 上。
+  #   拉 OpenStreetMap（本仓库会话的网络连不上 Overpass，所以在这里跑）→ server/seed/courts/candidates.json + report.md；不碰数据库。
+  #   有变化：先过单测 → 推到 courts-data/<日期>-<运行号> 并开草稿 PR（入库另由生成器出迁移、后台审核）；原始 OSM 结果推到 courts-raw/… 分支给调规则用（7 天后被 prune 收走）。
+  courts:
+    if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.courts }}
+    concurrency: { group: courts-collect, cancel-in-progress: false }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90   # 16 块逐块查，服务器满载时要等、要切小块
+    permissions: { contents: write, pull-requests: write }
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 收集 + 整理
+        run: |
+          node server/seed/courts/collect.mjs --save="$RUNNER_TEMP/osm.json"
+          cat server/seed/courts/report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: 有变化就开数据 PR（先过单测）
+        run: |
+          d=$(TZ=Australia/Melbourne date +%F); b="courts-data/$d-$GITHUB_RUN_ID"
+          git config user.name "nbq-courts"; git config user.email "actions@users.noreply.github.com"
+          gzip -9c "$RUNNER_TEMP/osm.json" > "$RUNNER_TEMP/osm.json.gz"
+          git stash -q -u; git checkout -q -b "courts-raw/$d-$GITHUB_RUN_ID"; mkdir -p tools/out; cp "$RUNNER_TEMP/osm.json.gz" tools/out/courts_osm.json.gz
+          git add -f tools/out/courts_osm.json.gz && git commit -q -m "chore(公共球场): OSM 原始结果 $d（只给调规则用，不合并）" && git push -q origin HEAD
+          git checkout -q - && git stash pop -q
+          [ -n "$(git status --porcelain -- server/seed/courts)" ] || { echo "无变化"; exit 0; }
+          node tests/unit/courts_collect.mjs
+          git checkout -q -b "$b" && git add server/seed/courts && git commit -q -m "data(公共球场): OpenStreetMap 候选 $d" && git push -q origin HEAD
+          gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="data(公共球场): OpenStreetMap 候选 $d" -f head="$b" -f base=main -F draft=true \
+            -f body="$(head -c 60000 server/seed/courts/report.md)"$'\n\n收集器自动开的数据 PR（metrics.yml courts）。合并前由所有者会话核对报告；入库走生成器迁移 + 后台审核。' --jq .html_url \
+            || echo "::notice::仓库不允许 Actions 开 PR（12-22 试跑 403）：数据在分支 $b，由会话取回、核对后开 PR"
+

@@ -10,6 +10,8 @@ case "$TAG" in 独立复核*) ;; *) NEW=$(printf '%s' "$BODY" | perl -Mutf8 -CSD
 case "$TAG" in 交接*) printf '%s' "$BODY" | grep -q "预览" || echo "ℹ️ 交接留言建议贴「node tools/preview_url.mjs --contents」的输出（预览含 / 不含哪些未合并分支，#454）" >&2;; esac
 H=$(printf '%s' "$BODY" | sha1sum | cut -c1-6); KEY="nbq-say:$TAG:$SHA:$H"
 if gh api --paginate "repos/$R/issues/$N/comments?per_page=100" --jq '.[].body' | grep -qF "<!-- $KEY -->"; then echo "已经说过（${KEY}），不重复发"; exit 0; fi
+# 12-14（#1398 ⑤）：发出前补证据——#编号后补标题和状态、提到上线 / 部署就附发布标记（tools/lib/say_evidence.mjs）。去重哈希用补之前的正文；补失败就原样发
+BODY=$(printf '%s' "$BODY" | node "$(dirname "$0")/lib/say_evidence.mjs" 2>/dev/null) || true; [ -n "$BODY" ] || BODY="$4"
 HEAD1="【$TAG$([ "$SHA" = - ] || echo " $SHA")】"
 gh api -X POST "repos/$R/issues/$N/comments" -f body="<!-- $KEY -->
 $HEAD1 $BODY" --jq .html_url
