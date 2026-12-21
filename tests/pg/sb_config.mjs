@@ -26,12 +26,15 @@ try {
 
   // ---------- 第 1 版 = 设计稿 ----------
   // 网球墙地图迁移（20261227_map_layers）直接加了常驻话题 walls（未上线），并存成第 2 版，让「最新版本 = 正式配置表」继续成立
-  const v1 = (await one(`select * from sb_config_versions where version = 1`)), vm2 = await one(`select * from sb_config_versions where version = 2`);
+  // 第二层公共球场（20261230_map_court）同样加了话题 courts（未上线），存成第 3 版
+  const v1 = (await one(`select * from sb_config_versions where version = 1`)), vm2 = await one(`select * from sb_config_versions where version = 2`), vm3 = await one(`select * from sb_config_versions where version = 3`);
   T('建库时存了第 1 版（设计稿 v35）', !!v1 && v1.note === '初始配置（设计稿 v35）' && !v1.config.topics.some(t => t.id === 'walls'));
-  T('地图迁移存了第 2 版：只多了话题 walls（未上线），之后再无版本', !!vm2 && /网球墙/.test(vm2.note) && vm2.published_by === null && +(await one(`select count(*) n from sb_config_versions`)).n === 2
+  T('地图迁移存了第 2 版：只多了话题 walls（未上线）', !!vm2 && /网球墙/.test(vm2.note) && vm2.published_by === null
     && J({ ...vm2.config, topics: vm2.config.topics.filter(t => t.id !== 'walls') }) === J(v1.config) && vm2.config.topics.some(t => t.id === 'walls' && !t.active && !t.suggest), vm2 && vm2.note);
-  T('最新版本 = 正式配置表导出', J(vm2 && vm2.config) === J(await cfg()));
-  // 下面的发布 / 退回流程从设计稿第 1 版起算：拿掉地图迁移加的那一层（版本 2、地图层、话题 walls），序号回到 1
+  T('公共球场迁移存了第 3 版：比第 2 版只多了话题 courts（未上线），之后再无版本', !!vm3 && /公共网球场/.test(vm3.note) && vm3.published_by === null && +(await one(`select count(*) n from sb_config_versions`)).n === 3
+    && J({ ...vm3.config, topics: vm3.config.topics.filter(t => t.id !== 'courts') }) === J(vm2.config) && vm3.config.topics.some(t => t.id === 'courts' && !t.active && !t.suggest), vm3 && vm3.note);
+  T('最新版本 = 正式配置表导出', J(vm3 && vm3.config) === J(await cfg()));
+  // 下面的发布 / 退回流程从设计稿第 1 版起算：拿掉地图迁移加的那一层（版本 2、3，地图层，话题 walls、courts），序号回到 1
   await q(SB_CONFIG_V1_RESET);
   T('第 1 版 = 正式配置表导出', J(v1.config) === J(await cfg()));
   const A = fs.readFileSync(path.join(DIR, '南伴球_后台.html'), 'utf8'), F = fs.readFileSync(path.join(DIR, '南伴球_场边设计稿_v35.html'), 'utf8');

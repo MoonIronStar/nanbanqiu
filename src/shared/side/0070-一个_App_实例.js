@@ -35,7 +35,7 @@ function App(el,init){
   const tpId=id=>id&&S.T[id]&&S.T[id].moved||id;   // 新话题换号后临时项留着：面板旧行、草稿、延迟回调手里还是临时编号，读的时候换算
   const fOk=x=>S.mineOnly&&S.homes.length?(S.homes.includes(x.w)&&!x.area):!S.f?true:S.f.k==='court'?(x.w===S.f.v&&!x.area):x.topic===S.f.v;
   const fbarHTML=n=>{if(!S.f)return '';const tp=S.f.k==='topic',lab=tp?'#'+esc(S.T[S.f.v].t):esc(COURTS[S.f.v].n);
-    return `<div class="fbar"><button class="fchip" data-fx>${lab}${ic('x')}</button><span data-fn>${cntTxt(n,homeKey())}</span>${tp?`<button class="fsh" data-tshare title="分享这个话题">${ic('share')}</button><span class="vw"><button data-vw="list" class="${S.vw!=='grid'?'on':''}" title="列表">${ic('i-list')}</button><button data-vw="grid" class="${S.vw==='grid'?'on':''}" title="照片墙">${ic('i-grid')}</button></span>`:''}</div>${tp?`<p class="fq">${esc(S.T[S.f.v].q)}</p>`:''}${tp&&sbMapTopic(S.f.v)?`<button class="fmap" data-mapopen>${ic('pin')}<span><b>打开网球墙地图</b><small>看球友标的位置和感受，也可以标一个</small></span>${ic('chev')}</button>`:''}`};
+    return `<div class="fbar"><button class="fchip" data-fx>${lab}${ic('x')}</button><span data-fn>${cntTxt(n,homeKey())}</span>${tp?`<button class="fsh" data-tshare title="分享这个话题">${ic('share')}</button><span class="vw"><button data-vw="list" class="${S.vw!=='grid'?'on':''}" title="列表">${ic('i-list')}</button><button data-vw="grid" class="${S.vw==='grid'?'on':''}" title="照片墙">${ic('i-grid')}</button></span>`:''}</div>${tp?`<p class="fq">${esc(S.T[S.f.v].q)}</p>`:''}${tp&&sbMapTopic(S.f.v)?`<button class="fmap" data-mapopen="${SB_MAP_TOPICS[S.f.v]}">${ic('pin')}<span><b>打开${esc(sbMapName(SB_MAP_TOPICS[S.f.v]))}地图</b><small>看球友标的位置和感受，也可以标一个</small></span>${ic('chev')}</button>`:''}`};
   const gridHTML=L=>`<div class="it itg"><div class="wg">${L.map((x,i)=>`<div class="wt${x.pic?'':' tx2'}" data-ln="${x.id}"${x.pic?` style="aspect-ratio:${isPt(x.pic)?'4/5':'1/1'}"`:''}>${x.pic?PIC(x.pic,'hero',x.tone,{sz:'min(338px,calc((100vw - 36px)/2))',am:0,lazy:i>=4}):`<p>${esc(x.x)}</p>`}<span class="fl">${x.floor?'No.'+x.floor:''}</span></div>`).join('')}</div></div>`;
   // 手机：信息流里的引导
   const DAYN=()=>{const Cn={},Tn={};S.L.forEach(x=>{if(!recent(x))return;if(x.w&&!x.area&&COURTS[x.w])Cn[x.w]=(Cn[x.w]||0)+1;if(x.topic)Tn[x.topic]=(Tn[x.topic]||0)+1});return {Cn,Tn}};
@@ -581,7 +581,7 @@ function App(el,init){
     if('share' in d){S.share='photo';drawShare();state();return}
     if(d.tpl){S.share=d.tpl;const c=$('.sc');c.className='sc t-'+d.tpl;c.innerHTML=card(find(S.open),d.tpl);c.animate([{transform:'scale(.96)',opacity:.6},{transform:'none',opacity:1}],{duration:420,easing:'cubic-bezier(.3,1.3,.5,1)'});el.querySelectorAll('[data-tpl]').forEach(b=>b.classList.toggle('on',b===t));return}
     if('sx' in d){S.share=null;S.shTopic=null;state();return}
-    if('mapopen' in d){sbMapOpen();return}
+    if('mapopen' in d){sbMapOpen(d.mapopen);return}
     if('tshare' in d){if(!S.f||S.f.k!=='topic')return;S.shTopic=S.f.v;S.share='wall';drawShare();state();return}
     if(d.sv){const w=S.share==='wall';track('sb_share',{post_id:w?null:S.open,topic:w?tcode(S.shTopic||S.wall):null,what:w?'topic':'photo',to:/相册/.test(d.sv)?'save':/Instagram/.test(d.sv)?'instagram':'xhs'});toast(d.sv);return}
     if('cx' in d){closeCmp();return}

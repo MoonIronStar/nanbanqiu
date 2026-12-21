@@ -855,13 +855,30 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 
 ## 地图图层 · 网球墙（ADR 0033，`pg/map_api`；规则全在 `api_map_*` / `admin_map_*`）
 
-- 图层 `:layer` 是 `^[a-z][a-z0-9_]{1,23}$`（现在只有 `wall`）；点的编号 `:no` 是数字。远程熄灭：`off_map`（读写都停，403 `map_off`）、`off_map_write`（只停写）。
+- 图层 `:layer` 是 `^[a-z][a-z0-9_]{1,23}$`（现在有 `wall`、`court`）；点的编号 `:no` 是数字。远程熄灭：`off_map`（读写都停，403 `map_off`）、`off_map_write`（只停写）。
 - `GET /api/map/:layer`（没登录也能看）→ `{layer:{key, title, city, topic_id, kinds, attrs, photo_max, dup_m, active}, places:[{id, no, kind, name, suburb, lat, lng, attrs, status, mine, created_at, reject_reason, feels, last:{body, at}|null, cover:{post_id, photo:{idx,w,h,state,url?,t?,b?}}|null}]}`：只有已验证的点 + 自己提交还在审核的（`mine`）。照片可选，没封面时 `cover = null`。
 - `GET /api/map/:layer/:no?before=&limit=`（没登录也能看）→ `{place, posts, next, topics, profiles}`（`posts` 同场边帖子的形状）；已合并的点 → `{moved_to: no}`；下线、不存在、别人的待审核 / 被驳回 → 404。自己提交的待审核、被驳回的点自己看得到（含 `reject_reason`），自己那条还在审核的感受也在 `posts` 里。
 - `POST /api/map/:layer/nearby {lat, lng}`（登录）→ `{places:[…, m]}`：`dup_m` 米内已验证的点 + 自己在审核的点，近的在前，最多 10 个。
 - `POST /api/map/:layer {kind, name?, lat, lng, attrs?, body 1–60, photos?: [{key, w, h}] ≤ photo_max}`（登录 · 幂等，`Idempotency-Key`）→ `{id, no, status:'pending', suburb, post_id}`：新点先待审核，第一条感受 = 场边帖（话题 = 图层的 `topic_id`，长期），审核前只作者看得到。注册不到 24 小时 403 `map_new_account`；不在城市服务范围 422 `map_out_of_city`；类型 / 名字 / attrs / 照片 / 坐标不对 422 `invalid`；链接 422 `message_link`；图层停收 409 `map_closed`。限频：每天 10 个（`map_place_limit`，墨尔本自然日 0 点清零，detail = 到次日 0 点的秒数），不算场边发帖次数。
 - `POST /api/map/place/:no/feel {body 1–60, photos?}`（登录 · 幂等）→ `{id, no}`：只能写已验证的点（否则 404），直接公开；同一个人同一个点 30 天一条（409 `map_feel_once`）；每天 10 条（`map_feel_limit`，墨尔本自然日 0 点清零），不算场边发帖次数。点还没封面、这条带图 → 成为封面。
 - 后台 `GET /admin/api/map/review?layer=&status=`、`POST /admin/api/map/review {id, action: verify|merge|reject|hide, name?, kind?, into?, reason?: dup|place|unplayable|private|photo|other}`、`GET /admin/api/map/photo?post=&idx=`（权限 `map.review`）。通过 / 合并：放出 `map_pending` 的感受、提交人收到 `map_ok`；驳回：感受改 `map_rejected`（仍只作者可见）、提交人收到 `map_no`；下线：地图上不再出现。
+- 图层（`map_layers`）：`wall` 墨尔本网球墙（attrs 恒为空）、`court` 墨尔本公共网球场（迁移 `20261230_map_court`）。`court` 的 `attrs` 全部可不填：`fee` free|paid、`book` walkin|book、`light` yes|no、`courts` 1–20（字符串）、`surface` hard|syn|clay；不在取值表里的值 400 `invalid`（触发器 `map_places_attrs_chk` 按 `map_layers.attrs` 的 `o` / `n` 检查）。后台审核列表每项带 `attrs`。对外链接 `/melbourne/courts`、`/c/<编号>`。点的名字 `name` 可空、1–60 字（迁移 `20261231_map_name_60`，两层一样；超过 400 `invalid`）。
+
+## 球场 social 活动 · 数据库函数（ADR 0034，`pg/venue_social`；规则全在 `api_social_*` / `api_venue_*` / `admin_social_*`）
+
+- S1（迁移 `20261229_venue_social`、`20261230_venue_suggestions_v2`、`20261231_venue_social_api`）只有数据库函数；HTTP 路由随 S2 加，前台提示文案随 S3 搬进 §1。远程熄灭：`off_social`（读写都停，403 `social_off`）、`off_social_write`（只停写）。
+- 读（没登录也能看）：`api_social_list({city?, date?, days? 1–14, lat?, lng?, km? 1–60, all?, access?, audience?})` → `{city, from, days, items:[{no, title, kind, access, visitors, audience, fee_*, fresh, date, start, end, change, venue, km}]}`：只列上线的活动，默认只列外人能去的（`visitors` = yes / trial），按日期、开始时间、距离排；`api_social_get(no)` → `{session, venue_social}`（上线 / 暂停 / 季节停的能打开，草稿和已结束 = 404）；`api_venue_social(venue_id)` → 球场档案 + 对外的活动。
+- 写（登录）：`api_venue_suggest({venue_id, target: venue|session, op, session_no?, changes?, evidence?})` → `{id, status:'pending'}`：一律进 `venue_suggestions` 待审核。注册不到 24 小时 403 `venue_new_account`；字段不在名单 / 类型不对 / 网址不是 https / 手机号 → 422 `invalid`；文字带链接 422 `message_link`。限频：每天 5 条、同一球场或活动 30 天 3 条（`venue_suggest_limit`），报「信息不对 / 不办了」每天 10 次（`venue_flag_limit`）。
+- 后台（权限 `venue.review`）：`admin_social_queue(status, venue?, limit)`、`admin_social_venue(venue_id)`（只读管理员也能看）；`admin_social_review(id, apply|reject|duplicate|revert, {changes?, force?, reason?})`：提交时的版本和现在不一样 409 `venue_stale`（detail = 现在的版本，确认后带 `force`）；`admin_social_verify(no, status, next?)`：上线必须知道怎么参加、有时间规则。
+- 导入（只给服务角色）：`svc_social_import({venue_id, venue?, sources?, sessions?})`：球场字段只补空的；活动没有就建草稿、还是草稿就更新、已上线的改成一条 import 待审核修改；可重复跑。
+
+| 错误码 | HTTP | 给用户看的话 | 出处 |
+|---|---|---|---|
+| social_off | 403 | 俱乐部活动暂时关闭了 | 数据库 social_gate（off_social / off_social_write；ADR 0034） |
+| venue_new_account | 403 | 新注册的账号要过一天才能提交补充 | 数据库 api_venue_suggest |
+| venue_suggest_limit | 429 | 今天提交得有点多，明天再来吧 | 数据库 nbq_rate（每天 5 条、同一项 30 天 3 条） |
+| venue_flag_limit | 429 | 今天报得有点多，明天再来吧 | 数据库 nbq_rate（每天 10 次） |
+| venue_stale | 409 | 这条信息刚被改过，请刷新后再看 | 数据库 admin_social_review（后台） |
 
 ## 球场 social 活动 · 数据库函数（ADR 0034，`pg/venue_social`；规则全在 `api_social_*` / `api_venue_*` / `admin_social_*`）
 

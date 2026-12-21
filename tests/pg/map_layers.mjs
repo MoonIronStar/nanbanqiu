@@ -39,8 +39,23 @@ try {
   T('驳回必须带原因', typeof await ok(`update map_places set status='rejected' where id=$1`, [p1]) === 'string' && await ok(`update map_places set status='rejected', reject_reason='dup' where id=$1`, [p1]) === true);
   T('合并必须带 merged_into、不能指向自己', typeof await ok(`update map_places set status='merged' where id=$1`, [p1]) === 'string'
     && typeof await ok(`update map_places set status='merged', merged_into=id where id=$1`, [p1]) === 'string');
-  T('名字 1–30 字、空白名字被拦', typeof await ok(`update map_places set name='   ' where id=$1`, [p1]) === 'string' && typeof await ok(`update map_places set name=repeat('墙',31) where id=$1`, [p1]) === 'string');
+  T('名字 1–60 字（12-21 从 30 翻倍）、空白名字被拦', typeof await ok(`update map_places set name='   ' where id=$1`, [p1]) === 'string' && typeof await ok(`update map_places set name=repeat('墙',61) where id=$1`, [p1]) === 'string'
+    && await ok(`update map_places set name=repeat('墙',60) where id=$1`, [p1]) === true);
+  const again3 = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20261231_map_name_60.sql')); T('名字放宽的迁移可以重复运行', !again3.length, again3.slice(0, 3));
   T('attrs 必须是对象', typeof await ok(`update map_places set attrs='[]' where id=$1`, [p1]) === 'string');
+  T('网球墙这一层不收客观信息（attrs 非空被触发器拦）', typeof await ok(`update map_places set attrs='{"fee":"free"}' where id=$1`, [p1]) === 'string');
+
+  // 第二层：墨尔本公共网球场（迁移 20261230_map_court）
+  const again2 = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20261230_map_court.sql')); T('公共球场迁移可以重复运行', !again2.length, again2.slice(0, 3));
+  const C = await one(`select * from map_layers where key='court'`);
+  T('公共球场这一层：墨尔本、话题 courts、只有一种类型、5 项客观信息、1 张照片、查重 100 米', C && C.city === 'melb' && C.topic_id === 'courts' && C.kinds.length === 1 && C.kinds[0].k === 'court'
+    && C.attrs.map(a => a.k).join() === 'fee,book,light,courts,surface' && C.photo_max === 1 && C.dup_m === 100, C);
+  const t2 = await one(`select * from sb_topics where id='courts'`);
+  T('场边常驻话题 courts：常驻、先不上线、不进推荐、只限墨尔本', t2 && t2.kind === 'evergreen' && !t2.active && !t2.suggest && t2.city === 'melb' && t2.starters.length === 3, t2);
+  const CP = a => ok(`insert into map_places(layer, kind, location, city, attrs) values ('court','court','SRID=4326;POINT(144.98 -37.79)','melb',$1)`, [a]);
+  T('公共球场：合法的 attrs 能存（全填 / 只填一项 / 不填）', await CP('{"fee":"free","book":"walkin","light":"yes","courts":"4","surface":"syn"}') === true && await CP('{"courts":"20"}') === true && await CP('{}') === true);
+  for (const [n, a] of [['不在取值表里的值', '{"fee":"maybe"}'], ['片数 0', '{"courts":"0"}'], ['片数 21', '{"courts":"21"}'], ['片数不是整数', '{"courts":"2.5"}'], ['没登记的键', '{"hours":"all"}']])
+    T('公共球场：' + n + '被拦', typeof await CP(a) === 'string');
 
   const post = (await one(`insert into sb_posts(user_id, city, body, forever) values ($1,'melb','回弹很稳',true) returning id`, [A])).id;
   await pool.query(`insert into map_place_posts(post_id, place_id) values ($1,$2)`, [post, p1]);

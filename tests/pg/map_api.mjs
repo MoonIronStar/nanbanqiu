@@ -9,7 +9,7 @@ const c = startCluster(); let pool;
 try {
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
-  const again = ['20261228_map_api', '20261229_map_rate_day'].flatMap(f => loadSchema(c, 'nbq', path.join(DIR, `server/migrations/${f}.sql`)));   // 按顺序重跑：后一个替换了前一个的函数
+  const again = ['20261228_map_api', '20261229_map_rate_day', '20261230_map_court', '20261231_map_name_60'].flatMap(f => loadSchema(c, 'nbq', path.join(DIR, `server/migrations/${f}.sql`)));   // 按顺序重跑：后一个替换了前一个的函数
   T('迁移可以重复运行', !again.length, again.slice(0, 3));
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const one = async (s, p) => (await pool.query(s, p)).rows[0];
@@ -47,7 +47,17 @@ try {
   T('城市服务范围外被拦', err(await sub(b, { lat: -33.86, lng: 151.2 }), 'map_out_of_city'));
   T('类型不在本层被拦', err(await sub(b, { kind: 'court' }), 'invalid'));
   T('本层没有客观信息：attrs 带键被拦', err(await sub(b, { attrs: { surface: 'brick' } }), 'invalid'));
-  T('名字超过 30 字被拦', err(await sub(b, { name: '墙'.repeat(31) }), 'invalid'));
+  { // 第二层公共球场（20261230_map_court）：同一套接口，客观信息按取值表存、读回原样；单独用一个号，不影响下面网球墙的计数
+    const K = await mkUser('K'), k = as('nbq_user', K), CW = { layer: 'court', kind: 'court', lat: -37.7865, lng: 144.983, body: '晚上八点以后基本没人' };
+    const ok1 = await sub(k, { ...CW, attrs: { fee: 'free', book: 'walkin', light: 'yes', courts: '2', surface: 'syn' } });
+    const got = ok1.ok && await k(`select api_map_get('court', $1) as r`, [ok1.r.no]);
+    T('公共球场：带客观信息标新点，详情读回原样', ok1.ok && got.ok && Object.entries(got.r.place.attrs).sort().join() === 'book,walkin,courts,2,fee,free,light,yes,surface,syn', [ok1, got]);
+    T('公共球场：值不在取值表里被拦（invalid）', err(await sub(k, { ...CW, lat: -37.80, attrs: { light: 'maybe' } }), 'invalid'));
+    T('名字 60 字能存（12-21 从 30 翻倍）', (await sub(k, { ...CW, lat: -37.81, name: '球'.repeat(60) })).ok);
+    T('公共球场：网球墙的类型不能用', err(await sub(k, { ...CW, lat: -37.80, kind: 'wall' }), 'invalid'));
+    T('公共球场的感受发在话题 courts', (await one(`select topic_id from sb_posts where id=$1`, [ok1.r && ok1.r.post_id])).topic_id === 'courts');
+  }
+  T('名字超过 60 字被拦（12-21 从 30 翻倍）', err(await sub(b, { name: '墙'.repeat(61) }), 'invalid'));
   T('感受为空被拦（必须有字）', err(await sub(b, { body: '  ' }), 'invalid'));
   T('感受带链接被拦', err(await sub(b, { body: '看 www.x.com' }), 'message_link'));
   T('照片超过本层上限（1 张）被拦', err(await sub(b, { photos: [{ key: key(B, 'aaaaaaaa') }, { key: key(B, 'bbbbbbbb') }] }), 'invalid'));
@@ -97,6 +107,8 @@ try {
   const rev = (f, id, act, x = {}) => f('select admin_map_review($1, $2, $3::jsonb) as r', [id, act, JSON.stringify(x)]);
   r = await vw(`select admin_map_list('wall') as r`);
   T('只读后台能看审核队列：4 个待审核、带感受和附近的点', r.ok && r.r.length === 4 && r.r[0].posts.length === 1 && r.r.find(x => x.no === p4.no).near.some(z => z.no === p1.no), r);
+  { const rc = await vw(`select admin_map_list('court') as r`);   // 第二层：审核时看得到提交人填的客观信息
+    T('后台审核队列（公共球场）带 attrs', rc.ok && rc.r.length === 2 && rc.r.some(x => x.attrs.fee === 'free' && x.attrs.courts === '2'), rc) }
   T('只读后台不能审核', !(await rev(vw, p1.id, 'verify')).ok && err(await rev(vwAsAdmin, p1.id, 'verify'), 'admin_forbidden'));
   T('前台不能调后台函数、不能调内部函数', !(await a(`select admin_map_review('${p1.id}', 'verify')`)).ok && !(await a(`select map_gate()`)).ok);
 
