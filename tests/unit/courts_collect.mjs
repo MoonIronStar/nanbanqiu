@@ -34,26 +34,33 @@ const a = one([P(L, G, { fee: 'no', lit: 'yes', surface: 'artificial_turf', rese
 T('标了 fee=no → A 档', a.tier === 'A' && a.why[0] === 'osm_public', a);
 T('字段映射：免费 / 不用约 / 有灯 / 人造草', a.attrs.fee === 'free' && a.attrs.book === 'walkin' && a.attrs.light === 'yes' && a.attrs.surface === 'syn', a.attrs);
 T('场地自己有名字就用自己的', a.name === 'Maidstone Free Public Tennis Court');
-T('只叫 "Tennis Court 2" 的不当名字', one([P(L, G, { name: 'Tennis Court 2' })]).name === 'Carlson Reserve Tennis Court');
+for (const j of ['Tennis Court 2', '#16', 'Tennis', 'Old Tennis Court', 'Courts']) T(`场地名「${j}」不当名字，用公园名`, one([P(L, G, { name: j })]).name === 'Carlson Reserve Tennis Court');
+T('公园名里已有 Tennis Courts 就不再接', one([P(L, G)], {}, [box(L, G, 0.005, { leisure: 'park', name: 'Sandhurst Tennis Courts' })]).name === 'Sandhurst Tennis Courts');
 T('地面取多数：2 硬地 1 红土 → hard', one([P(L, G, { surface: 'asphalt' }), P(L, G + 0.0003, { surface: 'concrete' }), P(L, G + 0.0006, { surface: 'clay' })]).attrs.surface === 'hard');
 T('courts 标签按数算、封顶 20', one([P(L, G, { courts: '30', access: 'yes' })]).attrs.courts === 20);
 T('名字超 60 字截断', one([P(L, G, { name: 'X'.repeat(80), access: 'public' })]).name.length === 60);
+T('截断后不留空格', !/ $/.test(one([P(L, G)], {}, [box(L, G, 0.005, { leisure: 'park', name: 'Keilor Park Recreational Reserve and Botanic Gardens Tennis X' })]).name));
 T('没公园、没名字 → 名字为空，不编', one([P(L, G, { access: 'yes' })], {}, []).name === null);
 // 每种排除各一条
 const C = (n, pitches, ctx, parks) => { const r = one(pitches, ctx, parks); T('C 档：' + n, r.tier === 'C' && r.why.length > 0, r) };
 C('在学校里', [P(L, G)], { areas: [park, box(L, G, 0.001, { amenity: 'school' })] });
-C('在体育中心里', [P(L, G)], { areas: [park, box(L, G, 0.001, { leisure: 'sports_centre' })] });
+C('在体育馆（stadium）里', [P(L, G)], { areas: [park, box(L, G, 0.001, { leisure: 'stadium' })] });
+C('在名叫 Tennis Centre 的体育中心里（收费中心）', [P(L, G)], { areas: [park, box(L, G, 0.001, { leisure: 'sports_centre', name: 'Clayton Tennis Centre' })] });
+C('名字是练习墙（Hitup Wall）', [P(L, G, { name: 'Hitup Wall' })]);
+C('离市中心超过 70 公里（Phillip Island 一带）', [P(-38.49, 145.27)], {}, [box(-38.49, 145.27, 0.005, { leisure: 'park' })]);
+
+T('在没名字的体育中心（区政府 Recreation Reserve 常这么标）里 = 当公园、B 档', one([P(L, G)], { areas: [box(L, G, 0.001, { leisure: 'sports_centre' })] }, []).tier === 'B');
 C('在俱乐部面里', [P(L, G)], { areas: [park, box(L, G, 0.001, { club: 'sport', name: 'Clayton Tennis Club' })] });
 C('在酒店里', [P(L, G)], { areas: [park, box(L, G, 0.001, { tourism: 'hotel' })] });
 C('场地 access=private', [P(L, G, { access: 'private' })]);
 C('场地 access=members', [P(L, G, { access: 'members' })]);
 C('标了收费 fee=yes', [P(L, G, { fee: 'yes' })]);
 C('场地名字是俱乐部', [P(L, G, { name: 'Clayton Tennis Club' })]);
-C('150 米内有俱乐部（点）', [P(L, G)], { areas: [park, { type: 'node', id: id++, lat: L + 0.001, lon: G, tags: { club: 'sport', name: 'Clayton Lawn Tennis' } }] });
-C('150 米内是 291 家里的球场', [P(L, G)], { venues: [{ name: 'Clayton TC', lat: L + 0.0005, lng: G }] });
+C('80 米内有俱乐部（点）', [P(L, G)], { areas: [park, { type: 'node', id: id++, lat: L + 0.0005, lon: G, tags: { club: 'sport', name: 'Clayton Lawn Tennis' } }] });
+C('80 米内是 291 家里的球场', [P(L, G)], { venues: [{ name: 'Clayton TC', lat: L + 0.0005, lng: G }] });
 C('不在公园里、也没标公开', [P(L, G)], {}, []);
 C('5 片以上、没标公开（多半是俱乐部）', [0, 1, 2, 3, 4].map(i => P(L, G + i * 0.0003)));
-T('俱乐部在 150 米外不受影响', one([P(L, G)], { areas: [park, { type: 'node', id: id++, lat: L + 0.002, lon: G, tags: { club: 'sport' } }] }).tier === 'B');
+T('俱乐部在 80 米外（这里 220 米）不受影响', one([P(L, G)], { areas: [park, { type: 'node', id: id++, lat: L + 0.002, lon: G, tags: { club: 'sport' } }] }).tier === 'B');
 T('公园边上 20 米内也算在公园', one([P(L, G + 0.00515)], { areas: [park] }, []).tier === 'B');
 
 // build：排序稳定、ref 取最小编号、只认 sport 含 tennis 的 pitch

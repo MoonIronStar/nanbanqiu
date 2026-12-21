@@ -193,5 +193,6 @@ jobs:
           node tests/unit/courts_collect.mjs
           git checkout -q -b "$b" && git add server/seed/courts && git commit -q -m "data(公共球场): OpenStreetMap 候选 $d" && git push -q origin HEAD
           gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="data(公共球场): OpenStreetMap 候选 $d" -f head="$b" -f base=main -F draft=true \
-            -f body="$(head -c 60000 server/seed/courts/report.md)"$'\n\n收集器自动开的数据 PR（metrics.yml courts）。合并前由所有者会话核对报告；入库走生成器迁移 + 后台审核。' --jq .html_url
+            -f body="$(head -c 60000 server/seed/courts/report.md)"$'\n\n收集器自动开的数据 PR（metrics.yml courts）。合并前由所有者会话核对报告；入库走生成器迁移 + 后台审核。' --jq .html_url \
+            || echo "::notice::仓库不允许 Actions 开 PR（12-22 试跑 403）：数据在分支 $b，由会话取回、核对后开 PR"
 
