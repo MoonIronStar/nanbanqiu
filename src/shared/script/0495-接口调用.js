@@ -151,10 +151,11 @@ function nbqFromSbNotif(r,prof){const p=prof&&r.actor_id?prof[r.actor_id]:null,o
   return{sb_post_id:r.sb_post_id,sb_reply_id:r.sb_reply_id==null?null:Number(r.sb_reply_id),sb_count:Math.max(1,Number(r.sb_count)||1),
     an:ok?(p.nickname||'球友'):'一位球友',ac:ok?nbqColor(p.avatar_color):'#E6E3DC',pb:r.sb_post_body||'',ph:Number(r.sb_photos)||0,rb:r.sb_reply_body||'',sb_gone:!!r.sb_gone}}
 function nbqFromNotif(r,me,prof){const n={id:Number(r.id),user_id:me,kind:r.kind,game_id:r.game_id||null,from:r.actor_id||null,at:nbqMs(r.created_at),invite_id:r.invite_id||null,read:!!r.read_at,srv:true,synced:!!r.read_at};
+  if(r.kind==='map_ok'||r.kind==='map_no')return Object.assign(n,{map_layer:r.map_layer||'wall',map_no:Number(r.map_no)||null});   // 地图审核结果（ADR 0033，0620 点开去那个点）
   return NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?Object.assign(n,nbqFromSbNotif(r,prof)):n}   // watch_join = 看球约看有人加入（0617）
 // 过滤 + 转换（球局不在内存里的先不显示：文案要用球局的时间地点）。返回新到的在前，与前台 unshift 的顺序一致
 // 邀约类通知要带 invite_id，且邀约已读入内存（invIds）；不传 invIds 就不显示邀约类
-const nbqNtfOk=(r,gameIds,invIds)=>NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?!!r.sb_post_id:NBQ_BUDDY_KINDS.has(r.kind)?!!(typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON&&r.actor_id):NBQ_INV_KINDS.has(r.kind)?!!(r.invite_id&&invIds&&invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&gameIds.has(r.game_id));
+const nbqNtfOk=(r,gameIds,invIds)=>r.kind==='map_ok'||r.kind==='map_no'?!!(typeof NBQ_MAP_ON!=='undefined'&&NBQ_MAP_ON&&r.map_no):NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?!!r.sb_post_id:NBQ_BUDDY_KINDS.has(r.kind)?!!(typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON&&r.actor_id):NBQ_INV_KINDS.has(r.kind)?!!(r.invite_id&&invIds&&invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&gameIds.has(r.game_id));
 function nbqNtfList(rows,me,gameIds,invIds,prof){return(rows||[]).filter(r=>nbqNtfOk(r,gameIds,invIds)).map(r=>nbqFromNotif(r,me,prof))}
 // 需要先补读球局的通知（球局不在内存里）
 const nbqNtfNeedGames=(rows,gameIds,invIds)=>(rows||[]).some(r=>NBQ_INV_KINDS.has(r.kind)?!!(invIds&&r.invite_id&&!invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&!gameIds.has(r.game_id)));

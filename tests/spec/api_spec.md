@@ -18,7 +18,7 @@
 ### 0.2 写操作的三条规矩
 1. **带当前状态条件**：改申请 / 邀约 / 球局时，数据库函数里一律 `where status = <调用时看到的状态>`。影响 0 行 = 别人刚改过，返回 409 `state_changed`，前台重新读取后提示。
 2. **同时操作**：数据库已保证不超员、不死锁（schema ⑧）。收到 40P01（死锁）/ 40001（序列化冲突）时整笔重试一次，仍失败返回 503 `busy_retry`。
-3. **重复提交**（#276）：发起球局、发消息、场边发帖、场边回复、手帐写一条（`POST /api/growth`）、手帐写体会（`POST /api/growth/insight`）、看球发帖（`POST /api/watch/posts`）这 7 个会新插一行的接口认 `Idempotency-Key` 请求头（16–64 位字母、数字、`_`、`-`；前台每次点击生成一个，同一次点击的重发沿用）：同一个人同一个 key 24 小时内再来，返回第一次的结果、不再做一遍；同一个 key 用到别的接口 → 409 `idempotency_key_reused`；不带 key 照旧。其余写接口靠唯一约束或状态条件挡住重复（申请 → `already_applied`、约人 → `invite_pending`、举报 → `report_duplicate`，盘点见 #63），不认这个头。
+3. **重复提交**（#276）：发起球局、发消息、场边发帖、场边回复、手帐写一条（`POST /api/growth`）、手帐写体会（`POST /api/growth/insight`）、看球发帖（`POST /api/watch/posts`）、地图标新点（`POST /api/map/:layer`）、地图写感受（`POST /api/map/place/:no/feel`）这 9 个会新插一行的接口认 `Idempotency-Key` 请求头（16–64 位字母、数字、`_`、`-`；前台每次点击生成一个，同一次点击的重发沿用）：同一个人同一个 key 24 小时内再来，返回第一次的结果、不再做一遍；同一个 key 用到别的接口 → 409 `idempotency_key_reused`；不带 key 照旧。其余写接口靠唯一约束或状态条件挡住重复（申请 → `already_applied`、约人 → `invite_pending`、举报 → `report_duplicate`，盘点见 #63），不认这个头。
 
 ### 0.3 前置拦截（多数写接口都先过这三关，顺序固定）
 1. 登录：未登录 → 401 `login_required`
@@ -46,6 +46,7 @@
 | 场边新建话题（第七批） | 每天 3 个 | sb_topic_daily_limit |
 | 场边回复（第七批） | 每分钟 6 条 | message_too_fast |
 | 点网球（第七批） | 每分钟 30 次 | rate_limited |
+| 球场 social 补充 / 纠错（ADR 0034） | 每天 5 条、同一球场或活动 30 天 3 条；报「不办了」每天 10 次 | venue_suggest_limit / venue_flag_limit |
 
 ### 0.5 被拒的操作记风险信号（schema ⑮，5a-2）
 - 被拒的操作整笔回滚，数据库里留不下记录。后端收到下面的错误码后，另开一个事务以 nbq_service 调 `risk_log_rejected(user_id, 错误码, 相关对象)`：
@@ -197,6 +198,13 @@
 | watch_meet_closed | 409 | 这个约看已经取消或结束了 | 数据库 api_watch_join |
 | watch_cannot_join | 403 | 你现在不能加入这个约看 | 数据库 api_watch_join / leave / remove |
 | watch_join_limit | 429 | 今天加入得有点多，明天再来吧 | 数据库 nbq_rate |
+| map_off | 403 | 地图暂时关闭了 | 数据库 map_gate（off_map / off_map_write；ADR 0033） |
+| map_new_account | 403 | 新注册的账号要过一天才能标新地点 | 数据库 api_map_submit |
+| map_out_of_city | 422 | 这个位置不在城市服务范围内 | 数据库 api_map_submit |
+| map_closed | 409 | 这张地图暂时不收新地点和感受 | 数据库 api_map_submit / api_map_feel（图层停收） |
+| map_feel_once | 409 | 你 30 天内已经写过这里的感受了 | 数据库 api_map_feel |
+| map_place_limit | 429 | 今天已经标了 10 个，明天再来吧 | 数据库 nbq_rate（每天 10 个，墨尔本自然日 0 点清零） |
+| map_feel_limit | 429 | 今天已经写了 10 条，明天再来吧 | 数据库 nbq_rate（每天 10 条，墨尔本自然日 0 点清零） |
 | apply_daily_limit | 429 | 今天已经申请了 15 次，明天再来吧 | 数据库 nbq_rate |
 | apply_same_limit | 429 | 这局今天已经申请过 3 次了 | 数据库 nbq_rate |
 | message_too_fast | 429 | 发得有点快，稍等一下再发 | 数据库 nbq_rate |
@@ -844,6 +852,32 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - 期限与限次：交接出来的登录从交接那一刻起最多 90 天（到期 401 `session_revoked`，重新登录一次）；换码同一 IP 每小时 30 次（429 `rate_limited`）。
 - `GET /api/manifest?h=<码>` → 站点的 manifest，只是 `start_url` 多一个 `h`；不查库，码格式不对 404。
 - 测试：`pg/api_handoff`（安全性质）· `unit/sb_auth`（前台登录模块）· `frontend/handoff`（什么时候要码 / 换码）。真机才能确认的：iPhone 是否把带码的启动网址记进桌面图标。
+
+## 地图图层 · 网球墙（ADR 0033，`pg/map_api`；规则全在 `api_map_*` / `admin_map_*`）
+
+- 图层 `:layer` 是 `^[a-z][a-z0-9_]{1,23}$`（现在只有 `wall`）；点的编号 `:no` 是数字。远程熄灭：`off_map`（读写都停，403 `map_off`）、`off_map_write`（只停写）。
+- `GET /api/map/:layer`（没登录也能看）→ `{layer:{key, title, city, topic_id, kinds, attrs, photo_max, dup_m, active}, places:[{id, no, kind, name, suburb, lat, lng, attrs, status, mine, created_at, reject_reason, feels, last:{body, at}|null, cover:{post_id, photo:{idx,w,h,state,url?,t?,b?}}|null}]}`：只有已验证的点 + 自己提交还在审核的（`mine`）。照片可选，没封面时 `cover = null`。
+- `GET /api/map/:layer/:no?before=&limit=`（没登录也能看）→ `{place, posts, next, topics, profiles}`（`posts` 同场边帖子的形状）；已合并的点 → `{moved_to: no}`；下线、不存在、别人的待审核 / 被驳回 → 404。自己提交的待审核、被驳回的点自己看得到（含 `reject_reason`），自己那条还在审核的感受也在 `posts` 里。
+- `POST /api/map/:layer/nearby {lat, lng}`（登录）→ `{places:[…, m]}`：`dup_m` 米内已验证的点 + 自己在审核的点，近的在前，最多 10 个。
+- `POST /api/map/:layer {kind, name?, lat, lng, attrs?, body 1–60, photos?: [{key, w, h}] ≤ photo_max}`（登录 · 幂等，`Idempotency-Key`）→ `{id, no, status:'pending', suburb, post_id}`：新点先待审核，第一条感受 = 场边帖（话题 = 图层的 `topic_id`，长期），审核前只作者看得到。注册不到 24 小时 403 `map_new_account`；不在城市服务范围 422 `map_out_of_city`；类型 / 名字 / attrs / 照片 / 坐标不对 422 `invalid`；链接 422 `message_link`；图层停收 409 `map_closed`。限频：每天 10 个（`map_place_limit`，墨尔本自然日 0 点清零，detail = 到次日 0 点的秒数），不算场边发帖次数。
+- `POST /api/map/place/:no/feel {body 1–60, photos?}`（登录 · 幂等）→ `{id, no}`：只能写已验证的点（否则 404），直接公开；同一个人同一个点 30 天一条（409 `map_feel_once`）；每天 10 条（`map_feel_limit`，墨尔本自然日 0 点清零），不算场边发帖次数。点还没封面、这条带图 → 成为封面。
+- 后台 `GET /admin/api/map/review?layer=&status=`、`POST /admin/api/map/review {id, action: verify|merge|reject|hide, name?, kind?, into?, reason?: dup|place|unplayable|private|photo|other}`、`GET /admin/api/map/photo?post=&idx=`（权限 `map.review`）。通过 / 合并：放出 `map_pending` 的感受、提交人收到 `map_ok`；驳回：感受改 `map_rejected`（仍只作者可见）、提交人收到 `map_no`；下线：地图上不再出现。
+
+## 球场 social 活动 · 数据库函数（ADR 0034，`pg/venue_social`；规则全在 `api_social_*` / `api_venue_*` / `admin_social_*`）
+
+- S1（迁移 `20261229_venue_social`、`20261230_venue_suggestions_v2`、`20261231_venue_social_api`）只有数据库函数；HTTP 路由随 S2 加，前台提示文案随 S3 搬进 §1。远程熄灭：`off_social`（读写都停，403 `social_off`）、`off_social_write`（只停写）。
+- 读（没登录也能看）：`api_social_list({city?, date?, days? 1–14, lat?, lng?, km? 1–60, all?, access?, audience?})` → `{city, from, days, items:[{no, title, kind, access, visitors, audience, fee_*, fresh, date, start, end, change, venue, km}]}`：只列上线的活动，默认只列外人能去的（`visitors` = yes / trial），按日期、开始时间、距离排；`api_social_get(no)` → `{session, venue_social}`（上线 / 暂停 / 季节停的能打开，草稿和已结束 = 404）；`api_venue_social(venue_id)` → 球场档案 + 对外的活动。
+- 写（登录）：`api_venue_suggest({venue_id, target: venue|session, op, session_no?, changes?, evidence?})` → `{id, status:'pending'}`：一律进 `venue_suggestions` 待审核。注册不到 24 小时 403 `venue_new_account`；字段不在名单 / 类型不对 / 网址不是 https / 手机号 → 422 `invalid`；文字带链接 422 `message_link`。限频：每天 5 条、同一球场或活动 30 天 3 条（`venue_suggest_limit`），报「信息不对 / 不办了」每天 10 次（`venue_flag_limit`）。
+- 后台（权限 `venue.review`）：`admin_social_queue(status, venue?, limit)`、`admin_social_venue(venue_id)`（只读管理员也能看）；`admin_social_review(id, apply|reject|duplicate|revert, {changes?, force?, reason?})`：提交时的版本和现在不一样 409 `venue_stale`（detail = 现在的版本，确认后带 `force`）；`admin_social_verify(no, status, next?)`：上线必须知道怎么参加、有时间规则。
+- 导入（只给服务角色）：`svc_social_import({venue_id, venue?, sources?, sessions?})`：球场字段只补空的；活动没有就建草稿、还是草稿就更新、已上线的改成一条 import 待审核修改；可重复跑。
+
+| 错误码 | HTTP | 给用户看的话 | 出处 |
+|---|---|---|---|
+| social_off | 403 | 俱乐部活动暂时关闭了 | 数据库 social_gate（off_social / off_social_write；ADR 0034） |
+| venue_new_account | 403 | 新注册的账号要过一天才能提交补充 | 数据库 api_venue_suggest |
+| venue_suggest_limit | 429 | 今天提交得有点多，明天再来吧 | 数据库 nbq_rate（每天 5 条、同一项 30 天 3 条） |
+| venue_flag_limit | 429 | 今天报得有点多，明天再来吧 | 数据库 nbq_rate（每天 10 次） |
+| venue_stale | 409 | 这条信息刚被改过，请刷新后再看 | 数据库 admin_social_review（后台） |
 
 ## 一月看球内容（#1006，ADR 0028，`pg/watch_content` · `pg/admin_watch_content`）
 - `GET /api/watch/content?v=<手上的版本>`（不用登录）→ `{version, published_at, doc}`；版本没变 `{version, same: true}`；还没发布过 `{version: 0}`。

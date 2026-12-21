@@ -59,10 +59,10 @@ const x = behind('src/b.txt', true);
 T('两个 worktree 交错跑 --dry：两边都在游离 HEAD 上检查并通过', x.status === 0 && /inner rc=0/.test(x.calls) && (x.calls.match(/^pr_merge 9 --check @游离$/gm) || []).length === 2, x);
 T('交错跑完：两边回到各自分支、工作区干净、没有多出本地分支', x.here.join() === 'feat,' && x.there.join() === 'other,' && x.branches === 'feat\nmain\nother', x);
 // 12-06：草稿 PR 缺测试戳（pr_state ready 退出 5）→ 自动补跑一次；任何一步不成立都停在草稿
-function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extra = false, readyExit = 5, ci = '', pending = 0, cloud = '', via = '' } = {}) {
+function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extra = false, readyExit = 5, ci = '', pending = 0, cloud = '', via = '', listN = 0, smokeN = 0, smoke = '' } = {}) {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'land_draft_')), w = path.join(d, 'w'), log = path.join(d, 'log'), fake = path.join(d, 'bin');
   const env = { ...env0, PATH: fake + ':' + env0.PATH, LOG: log, NBQ_REPO: 'o/r', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
-  delete env.NBQ_UNTESTED; delete env.NBQ_LAND_JOBS; if (cloud) env.CLAUDE_CODE_REMOTE = cloud; if (via) env.NBQ_LOCAL_VIA_CI = via; if (ci) env.CI = ci; else delete env.CI;
+  delete env.NBQ_UNTESTED; delete env.NBQ_LAND_JOBS; env.LISTN = String(listN); env.SMOKEN = String(smokeN); delete env.NBQ_SMOKE; if (smoke) env.NBQ_SMOKE = smoke; if (cloud) env.CLAUDE_CODE_REMOTE = cloud; if (via) env.NBQ_LOCAL_VIA_CI = via; if (ci) env.CI = ci; else delete env.CI;
   const git = (...a) => { const r = spawnSync('git', a, { cwd: w, env, encoding: 'utf8' }); if (r.status !== 0) throw new Error('git ' + a.join(' ') + ': ' + r.stderr); return r.stdout.trim() };
   const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(w, f)), { recursive: true }); fs.writeFileSync(path.join(w, f), t) };
   fs.mkdirSync(fake); fs.mkdirSync(w); spawnSync('git', ['init', '-q', '--bare', '-b', 'main', path.join(d, 'o.git')], { env });
@@ -71,7 +71,7 @@ function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extr
   put('tools/pr_merge.sh', `echo "pr_merge $*" >> "$LOG"\n[ "$(grep -c -- '--check$' "$LOG")" -gt ${pending} ] || { echo "❌ tests：in_progress"; exit 1; }\necho "✅ ok"\n`);
   put('tools/pr_say.sh', 'true\n'); put('tools/ci_wait.sh', 'echo "ci_wait $*" >> "$LOG"\ncase "$*" in *--local*) git rev-parse HEAD^{tree} > .git/nbq_changed_ok;; esac\n');   // 假云端代跑：--local 绿了 = 盖上戳
   put('tools/pr_state.sh', `echo "ready untested=\${NBQ_UNTESTED:-}" >> "$LOG"\n[ "$(cat .git/nbq_changed_ok 2>/dev/null)" = "$(git rev-parse HEAD^{tree})" ] || exit ${readyExit}\n`);
-  put('tests/run_all.mjs', `import fs from 'fs'; import { execSync } from 'child_process';\nfs.appendFileSync(process.env.LOG, 'run_all ' + process.argv.slice(2).join(' ') + '\\n');\n${writes ? "fs.writeFileSync('.git/nbq_changed_ok', execSync('git rev-parse HEAD^{tree}'));" : ''}\nprocess.exit(${testExit});\n`);
+  put('tests/run_all.mjs', `import fs from 'fs'; import { execSync } from 'child_process';\nfs.appendFileSync(process.env.LOG, 'run_all ' + process.argv.slice(2).join(' ') + '\\n');\nif (process.argv.includes('--list') && +process.env.LISTN) console.log('frontend/x\\n'.repeat(process.argv.includes('--smoke') ? +process.env.SMOKEN : +process.env.LISTN).trim());\n${writes ? "fs.writeFileSync('.git/nbq_changed_ok', execSync('git rev-parse HEAD^{tree}'));" : ''}\nprocess.exit(${testExit});\n`);
   git('add', '-A'); git('commit', '-qm', 'base'); git('push', '-q', 'origin', 'main');
   git('checkout', '-q', '-b', 'feat'); put('src/a.txt', 'a\n'); git('add', '-A'); git('commit', '-qm', 'feat'); git('push', '-q', 'origin', 'feat');
   const sha = git('rev-parse', 'HEAD');
@@ -81,7 +81,7 @@ function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extr
   fs.writeFileSync(path.join(fake, 'gh'), `#!/bin/sh\ncase "$*" in *files*) echo src/a.txt;; *) echo "open false true feat ${sha}";; esac\n`, { mode: 0o755 });
   const r = spawnSync('bash', ['tools/land_pr.sh', '9'], { cwd: w, env, encoding: 'utf8' });
   const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
-  const o = { status: r.status, cloudRuns: (calls.match(/^ci_wait --local 9$/mg) || []).length, runs: (calls.match(/^run_all --changed=origin\/main( --jobs=\d+)?$/mg) || []).length, args: (calls.match(/^run_all (?!.*--list)(.*)$/m) || [])[1], readies: (calls.match(/^ready /mg) || []).length, untested: /untested=./.test(calls), merged: /^pr_merge 9$/m.test(calls), out: r.stdout + r.stderr };
+  const o = { status: r.status, cloudRuns: (calls.match(/^ci_wait --local 9( --smoke)?$/mg) || []).length, smokeCloud: (calls.match(/^ci_wait --local 9 --smoke$/mg) || []).length, runs: (calls.match(/^run_all --changed=origin\/main( --jobs=\d+)?$/mg) || []).length, args: (calls.match(/^run_all (?!.*--list)(.*)$/m) || [])[1], readies: (calls.match(/^ready /mg) || []).length, untested: /untested=./.test(calls), merged: /^pr_merge 9$/m.test(calls), out: r.stdout + r.stderr };
   fs.rmSync(d, { recursive: true, force: true }); return o;
 }
 { const r = draft(); T('缺戳 → 补跑一次、重试转 Ready、合并', r.status === 0 && r.runs === 1 && r.readies === 2 && r.merged && !r.untested, r) }
@@ -101,6 +101,12 @@ for (const code of [1, 2]) { const r = draft({ testExit: code }); T(`补测退�
 { const r = draft(); T('非云会话缺戳 → 仍本地补跑（原行为）', r.status === 0 && r.cloudRuns === 0 && r.runs === 1, r) }
 { const r = draft({ cloud: 'true' }); T('补跑前先预告项数和估时（先打预告、后云端代跑）', /预告：补跑选了 \d+ 项，本机约 \d+ 分钟/.test(r.out) && r.out.indexOf('预告') < r.out.indexOf('云端代跑'), r) }
 { const r = draft({ extra: true }); T('本地不在 PR 头 → 预告说数不了项数，不崩', /预告：本地不在 PR 头/.test(r.out) || /不是 PR 头/.test(r.out), r) }
+// 12-18（#1572 C，ADR 0032）：公共层兜底命中（冒烟集明显更少）→ 转 Ready 只补冒烟；NBQ_SMOKE=0 / 冒烟不比全量少 → 仍补全量
+{ const r = draft({ cloud: 'true', listN: 100, smokeN: 10 }); T('云会话 + 冒烟更少：云端代跑带 --smoke，并说明全量交 CI', r.status === 0 && r.smokeCloud === 1 && r.merged && /只补冒烟集 10 项/.test(r.out), r) }
+{ const r = draft({ listN: 100, smokeN: 10 }); T('本机补跑 + 冒烟更少：run_all 带 --smoke（不带 --smoke 的全量不跑）', r.status === 0 && r.args === '--changed=origin/main --smoke --jobs=2' && r.merged, r) }
+{ const r = draft({ cloud: 'true', listN: 100, smokeN: 10, smoke: '0' }); T('NBQ_SMOKE=0 → 仍补全量（云端代跑不带 --smoke）', r.status === 0 && r.cloudRuns === 1 && r.smokeCloud === 0 && !/只补冒烟/.test(r.out), r) }
+{ const r = draft({ listN: 100, smokeN: 100 }); T('冒烟集不比全量少（没命中公共层兜底）→ 补全量', r.status === 0 && r.args === '--changed=origin/main --jobs=2' && !/只补冒烟/.test(r.out), r) }
+{ const r = draft({ listN: 100, smokeN: 0 }); T('冒烟选出 0 项 → 不当冒烟用，补全量', r.status === 0 && r.args === '--changed=origin/main --jobs=2', r) }
 // 12-17：tests.yml 一轮 23–25 分钟，原来总共只等约 23 分钟（420 + 8×120），CI 没跑完就退出
 { const first = +(src.match(/ci_wait\.sh "\$N" --timeout=(\d+)/) || [])[1], each = +(src.match(/ci_wait\.sh "\$N" --timeout=(\d+) >\/dev\/null/) || [])[1], max = +(src.match(/^MAX_WAITS=(\d+)/m) || [])[1];
   T('等 CI 的总时长 ≥ 40 分钟', first + max * each >= 2400, { first, each, max }) }

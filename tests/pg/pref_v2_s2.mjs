@@ -42,6 +42,8 @@ try {
   T('首次执行：旧的少遇到回填成静音私信', (await pref(U.K, U.F)).mute_dm === true);
   T('首次执行：约束和服务端事件表都建好', !!(await one(`select 1 x from pg_constraint where conname='player_prefs_reason_check'`)) && !!(await one(`select to_regclass('server_events') x`)).x);
   T('首次执行后版本已登记', !!(await one(`select 1 x from schema_migrations where version='20261226_pref_v2'`)));
+  // 导出合并（20270105）：pref_v2 和地图迁移各改过 api_export_me，最终版本两边都有；重跑本迁移后按顺序把它补回
+  r = await q(fs.readFileSync(path.join(DIR, 'server/migrations/20270105_pref_export_merge.sql'), 'utf8')).then(() => ({ ok: true }), e => ({ ok: false, err: e.message })); T('导出合并迁移可重复执行', r.ok, r);
   await q(`delete from player_prefs where user_id=$1`, [U.K]);
   r = await q(`insert into player_prefs(user_id,target_id,pref,reason) values ($1,$2,'more','level')`, [U.K, U.F]).then(() => ({ ok: true }), e => ({ ok: false, err: e.message }));
   T('约束：多遇到不能带原因', !r.ok, r);
@@ -131,6 +133,7 @@ try {
   r = await call(U.C, `select api_export_me()`); const mp = r.ok && r.v.my_preferences.find(x => x.player === 'F');
   T('导出：我设的偏好带原因和是否静音', !!mp && mp.reason === 'reliability' && mp.mute_dm === false, r.ok ? r.v.my_preferences : r);
   r = await call(U.K, `select api_export_me()`); const ke = r.ok ? r.v.server_events : null;
+  T('导出合并：同时带地图和服务端事件', r.ok && r.v.map && Array.isArray(r.v.map.places) && Array.isArray(ke), r.ok ? Object.keys(r.v) : r);
   T('导出：带记在我名下的服务端事件，不带别人的 id', Array.isArray(ke) && ke.length === 4 && ke.every(x => x.event === 'follow_notify' && !('host_id' in x.props) && 'suppressed' in x.props), ke);
   await q(`update users set status='deleted', status_since=now()-interval '31 days' where id in ($1,$2)`, [U.E, U.B]);
   await q(`select job_anonymize_deleted()`);

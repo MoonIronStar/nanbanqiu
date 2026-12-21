@@ -11,7 +11,7 @@
 #   选测（#1330，12-14）：入参 grep / only 只跑点名的测试（run_all --grep / --only，不带 --changed），调一个测试不用等整轮。
 #     选测运行的标题以「（只跑 …）」结尾、不以 @提交号 结尾，pr_state.sh ready 不会把它当成完整本机测试。触发：bash tools/ci_wait.sh --local <PR号> --grep=<名字里的字>
 name: local-tests
-run-name: "本机测试代跑 PR #${{ inputs.pr || '-' }} @${{ inputs.sha }}${{ (inputs.grep || inputs.only) && format('（只跑{0}{1}）', inputs.grep && format(' grep={0}', inputs.grep) || '', inputs.only && format(' only={0}', inputs.only) || '') || '' }}"
+run-name: "本机测试代跑 PR #${{ inputs.pr || '-' }} @${{ inputs.sha }}${{ inputs.smoke && '·冒烟' || '' }}${{ (inputs.grep || inputs.only) && format('（只跑{0}{1}）', inputs.grep && format(' grep={0}', inputs.grep) || '', inputs.only && format(' only={0}', inputs.only) || '') || '' }}"
 
 on:
   workflow_dispatch:
@@ -32,13 +32,18 @@ on:
         description: '只跑这些套件（逗号分隔，同 run_all --only：static / unit / schema / pg / frontend / visual / admin / regression）'
         required: false
         type: string
+      smoke:
+        description: '冒烟档（#1572 C，ADR 0032）：run_all --changed=origin/main --smoke，公共层兜底只选冒烟集，全量交 tests.yml；单机一份，运行标题以 @提交号·冒烟 结尾'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read         # 跑的是 PR 的代码：不给写权限
   pull-requests: read    # 核对 PR 头
 
 concurrency:             # 同一个提交重复触发：只留最新一次
-  group: local-tests-${{ inputs.sha }}-${{ inputs.grep }}-${{ inputs.only }}   # 选测和完整代跑互不顶掉
+  group: local-tests-${{ inputs.sha }}-${{ inputs.grep }}-${{ inputs.only }}-${{ inputs.smoke }}   # 选测和完整代跑互不顶掉
   cancel-in-progress: true
 
 jobs:
@@ -63,7 +68,7 @@ jobs:
     strategy:
       fail-fast: false     # 一份失败不取消其它份：一次看到全部失败项
       matrix:
-        shard: ${{ fromJSON((inputs.grep || inputs.only) && '["1/1"]' || '["1/4","2/4","3/4","4/4"]') }}
+        shard: ${{ fromJSON((inputs.grep || inputs.only || inputs.smoke) && '["1/1"]' || '["1/4","2/4","3/4","4/4"]') }}
     timeout-minutes: 90    # 改了测试入口 / 公共库时 --changed 会选整个快速档，单机 2 路并发约 40 分钟
     env:
       NBQ_CACHE: ${{ github.workspace }}/.nbq-cache
@@ -72,6 +77,7 @@ jobs:
       PR: ${{ inputs.pr }}
       GREP: ${{ inputs.grep }}
       ONLY: ${{ inputs.only }}
+      SMOKE: ${{ inputs.smoke }}
       SHARD: ${{ matrix.shard }}
       BASE_SHA: ${{ needs.baseline.outputs.sha }}
       NBQ_NET_TRACE: ${{ github.workspace }}/.nbq-net-trace.tsv   # #1572 E：只记录被兜底拦掉的外网请求（不改行为），摘要里出清单
@@ -128,6 +134,7 @@ jobs:
         run: |
           sel=(); [ -z "$GREP" ] || sel+=("--grep=$GREP"); [ -z "$ONLY" ] || sel+=("--only=$ONLY")
           if [ -n "$GREP$ONLY" ]; then env -u CI node tests/run_all.mjs "${sel[@]}" --jobs=2   # 选测：只跑点名的（不算本机测过）
+          elif [ "$SMOKE" = true ]; then env -u CI node tests/run_all.mjs --changed=origin/main --smoke --jobs=2   # 冒烟档：只算「转 Ready」，不算全量
           else env -u CI node tests/run_all.mjs --changed=origin/main --shard="$SHARD" --jobs=2; fi
 
       - name: 摘要与注解
@@ -142,6 +149,7 @@ jobs:
           else n=0; bad=0; ids="-"; fi
           if [ "$OUTCOME" = success ]; then verdict="✅ 通过"; else verdict="❌ 没过"; fi
           sel=""; [ -z "$GREP$ONLY" ] || sel="（只跑${GREP:+ grep=${GREP}}${ONLY:+ only=${ONLY}}，不算本机测过）"
+          [ "$SMOKE" != true ] || sel="（冒烟档，全量交 tests.yml）"
           [ "$SHARD" = 1/1 ] || sel="（分片 ${SHARD}）"
           line="本机测试代跑${sel} ${verdict}：提交 ${SHA}，${n} 项，失败 ${bad} 项"
           [ "$n" = 0 ] && [ "$OUTCOME" = success ] && line="本机测试代跑${sel} ${verdict}：提交 ${SHA}，没有分到要跑的测试"

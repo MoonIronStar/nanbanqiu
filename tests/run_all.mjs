@@ -92,6 +92,7 @@ add('static', 'static/doc_budget', ['node', path.join(DIR, 'tools/doc_budget.mjs
 // 两个前台 HTML = src/ 拼出来的（R0）
 add('static', 'static/build', ['node', path.join(HERE, 'static/build.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 120 });
 // 「异步回来抢画面」守卫：等数据后自动打开画面必须走 lateBusy，用户点击发起的进豁免清单
+add('static', 'static/actionbar_pad_guard', ['node', path.join(HERE, 'static/actionbar_pad_guard.mjs'), DIR], { pass: [/actionbar_pad_guard: \d+ passed, 0 failed/], timeout: 60 });   // 12-18 底栏高度可变而留白写死：.pscroll 底部留白必须跟 --act-h
 add('static', 'static/late_open_guard', ['node', path.join(HERE, 'static/late_open_guard.mjs'), DIR], { pass: [/late_open_guard: \d+ passed, 0 failed/], timeout: 120, env: { NBQ_CACHE: CACHE } });
 // 前台脚本的代码检查：没定义的名字、重复声明……（R0，ESLint 版本见 tests/lint/package.json）
 add('static', 'static/lint', ['node', path.join(HERE, 'static/lint.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 180, env: { NBQ_CACHE: CACHE } });
@@ -131,6 +132,9 @@ add('pg', 'pg/admin_risk', ['node', path.join(HERE, 'pg/admin_risk.mjs')], { pas
 add('pg', 'pg/admin_appeals', ['node', path.join(HERE, 'pg/admin_appeals.mjs')], { pass: [/admin_appeals: \d+ 通过, 0 失败/], timeout: 300 });   // 爽约申诉 #195
 add('pg', 'pg/admin_sideline', ['node', path.join(HERE, 'pg/admin_sideline.mjs')], { pass: [/admin_sideline: \d+ 通过, 0 失败/], timeout: 300 });   // 场边举报 #27 第 4 步
 add('pg', 'pg/admin_sideline_photos', ['node', path.join(HERE, 'pg/admin_sideline_photos.mjs')], { pass: [/admin_sideline_photos: \d+ 通过, 0 失败/], timeout: 300 });   // 场边照片审核 #393 P6c
+add('pg', 'pg/map_layers', ['node', path.join(HERE, 'pg/map_layers.mjs')], { pass: [/map_layers: \d+ 通过, 0 失败/], timeout: 300 });   // 地图图层表 ADR 0033
+add('pg', 'pg/map_api', ['node', path.join(HERE, 'pg/map_api.mjs')], { pass: [/map_api: \d+ 通过, 0 失败/], timeout: 300 });   // 地图图层接口与审核 ADR 0033
+add('pg', 'pg/venue_social', ['node', path.join(HERE, 'pg/venue_social.mjs')], { pass: [/venue_social: \d+ 通过, 0 失败/], timeout: 300 });   // 球场 social 活动表、接口、审核、导入 ADR 0034
 add('pg', 'pg/admin_admins', ['node', path.join(HERE, 'pg/admin_admins.mjs')], { pass: [/admin_admins: \d+ 通过, 0 失败/], timeout: 300 });   // 管理员与操作日志 #27 第 4 步
 add('pg', 'pg/admin_cities_api', ['node', path.join(HERE, 'pg/admin_cities_api.mjs')], { pass: [/admin_cities_api: \d+ 通过, 0 失败/], timeout: 300 });   // 城市接口 #27 第 4 步
 add('pg', 'pg/admin_switches', ['node', path.join(HERE, 'pg/admin_switches.mjs')], { pass: [/admin_switches: \d+ 通过, 0 失败/], timeout: 300 });   // 运行时开关后台接口 #49
@@ -204,6 +208,7 @@ add('frontend', 'frontend/verify', ['node', '-r', PRELOAD, path.join(HERE, 'fron
 add('frontend', 'frontend/verify2', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/verify2.js')], { pass: [/\d+ passed, 0 failed/], timeout: 900 });
 add('frontend', 'frontend/web_me', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/web_me.js')], { pass: [/PASS web_me/], timeout: 300 });   // 网页端「我的」标签 #134 P1
 add('frontend', 'frontend/pwa_me', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/pwa_me.js')], { pass: [/PASS pwa_me/], timeout: 300 });   // 手机端设置子页 #134 P2
+add('frontend', 'frontend/dact_overlap', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/dact_overlap.js')], { pass: [/dact_overlap: \d+ 通过, 0 失败/], timeout: 300 });   // 12-18 发起人详情：底栏不盖申请行的接受 / 婉拒（几何断言）
 add('frontend', 'frontend/card_layout', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/card_layout.js')], { pass: [/card_layout: \d+ 通过, 0 失败/], timeout: 300 });   // 球员卡版式量尺寸：统计块不压底栏、不超 2 行（11-26 逃逸缺陷）
 add('frontend', 'frontend/pages', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/pages.js')], { pass: [/PASS pages/], timeout: 300 });
 add('frontend', 'frontend/side', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 第八批 场边接入
@@ -229,6 +234,7 @@ add('frontend', 'frontend/side_bar', ['node', '-r', PRELOAD, path.join(HERE, 'fr
 add('frontend', 'frontend/sheet_gestures', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/sheet_gestures.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 手机端弹层：顶部留白可点、下拉收起
 add('frontend', 'frontend/loc_persist', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/loc_persist.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 定位只问一次 + Club 按字母排序
 add('frontend', 'frontend/geo_fix', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/geo_fix.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 定位失败要说真话、不覆盖已有位置（11-26）：错误码分类、超时重试、不记假 denied、粗定位提示、不回调兜底
+add('frontend', 'frontend/loc_fresh', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/loc_fresh.js')], { pass: [/loc_fresh: \d+ passed, 0 failed/], timeout: 300 });   // 定位过期：切回前台重取、位置条标「N 天前」（12-18，NBQ_LOCFRESH_ON）
 add('frontend', 'frontend/late_join', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/late_join.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 开打后 30 分钟内仍可申请（11-04）
 add('frontend', 'frontend/intro', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/intro.js')], { pass: [/intro: \d+ passed, 0 failed/], timeout: 300 });   // 首页引导条（11-08）
 add('frontend', 'frontend/intro_motion', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/intro_motion.js')], { pass: [/intro_motion: \d+ passed, 0 failed/], timeout: 300 });   // 首页引导条运动不变式（11-19）：场景不变 / 球一直亮 / 弹跳平滑 / 灯亮不闪 / 退场球不动
