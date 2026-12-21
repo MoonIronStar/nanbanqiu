@@ -25,6 +25,7 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && format('staging-migrat
 #   · 只执行文件名匹配 ^20[0-9]{6}_[a-z0-9_]+\.sql$ 且 tools/migration_audit.mjs（main 的版本）通过的文件，按文件名顺序；
 #     schema_migrations 里已经记过的跳过（迁移本身可重复运行，重复触发也无害）。
 #   · 要执行的文件再过一道 tools/staging_migrate_check.mjs（main 的版本）：角色 / 权限 / 外联 / 内部 schema / 动态 SQL 等一律不执行，留给所有者手动执行。
+#   · 12-21：要执行的文件编号比目标库已记录的某个迁移旧、又改了同一个函数 → 不执行（--overwrite）：晚执行会把函数盖回旧版。改成新增一个编号更新的合并版迁移。
 #   · 只连 staging 环境的 Secret NBQ_DB_URL_STAGING（所有者自己填，连接串不经过任何人）；运行不再要人工批准（ADR 0012 补充 7）。
 #   · 每个文件用 psql -1 -c "<文件内容>" 执行：-c 不经 psql 词法，\! \i \gexec 这类元命令到服务器只是语法错误（检查脚本也拦）；
 #     -1 让整个文件在一个事务里，失败不留半截（#95 复核第 1、4 条）。
@@ -100,6 +101,8 @@ jobs:
           [ -s /tmp/todo.txt ] || { echo "没有要执行的迁移"; exit 0; }
           sed 's|^|server/migrations/|' /tmp/todo.txt | xargs node tools/staging_migrate_check.mjs \
             || { echo "::error::上面这些迁移超出了「改表结构」，staging-migrate 不执行；请所有者看过后手动执行"; exit 1; }
+          # 12-21：编号旧的迁移晚执行会把编号新的迁移改过的函数盖回旧版（pref_v2 晚于 map_api 进正式库，导出少了网球墙）
+          sed 's|^|server/migrations/|' /tmp/todo.txt | xargs node tools/staging_migrate_check.mjs --overwrite --applied=/tmp/done.txt
       - name: 执行到测试库
         env: { PGURL: "${{ secrets.NBQ_DB_URL_STAGING }}", REF: "${{ inputs.ref || 'main' }}", ACTOR: "${{ github.triggering_actor }}" }
         run: |
@@ -191,6 +194,7 @@ jobs:
           # 等审批期间库可能变了：拿着正式库的锁再判一次（--final 连「更早的没进正式库」一起拦）
           node tools/migration_audit.mjs
           node tools/staging_migrate_check.mjs --auto-prod --final --before="$BEFORE" --prod=/tmp/prod.txt --out=/tmp/files.txt
+          [ ! -s /tmp/files.txt ] || sed 's|^|server/migrations/|' /tmp/files.txt | xargs node tools/staging_migrate_check.mjs --overwrite --applied=/tmp/prod.txt   # 12-21：旧编号迁移不许盖掉新函数
           n=0
           while read -r f; do
             grep -qxF "${f%.sql}" /tmp/stg.txt || { echo "::error::$f 测试库没有记录"; exit 1; }
@@ -334,6 +338,7 @@ jobs:
             grep -qxF "${f%.sql}" /tmp/prod.txt || echo "$f"; done > /tmp/todo.txt
           while read -r f; do grep -qxF "${f%.sql}" /tmp/stg.txt || { echo "::error::$f 还没在测试库记录过：先在测试库跑（staging-migrate，ref=分支），再跑正式库"; exit 1; }; done < /tmp/todo.txt
           echo "正式库要执行 $(wc -l < /tmp/todo.txt) 个：$(tr '\n' ' ' < /tmp/todo.txt)"
+          [ ! -s /tmp/todo.txt ] || sed 's|^|server/migrations/|' /tmp/todo.txt | xargs node tools/staging_migrate_check.mjs --overwrite --applied=/tmp/prod.txt   # 12-21：旧编号迁移不许盖掉新函数
       - name: 执行到正式库
         env: { PROD: "${{ secrets.NBQ_DB_URL_PROD }}", REF: "${{ inputs.ref }}", FULL: "${{ needs.plan.outputs.full_sha }}", ACTOR: "${{ github.triggering_actor }}" }
         run: |
