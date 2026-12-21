@@ -16,8 +16,10 @@ export const query = bb => `[out:json][timeout:300];nwr["leisure"="pitch"]["spor
 // 整个墨尔本一次查太重（12-21 试跑：一台 5 分钟没回、一台直接拒）→ 切成 4×4 小块逐块查，每块轮流试几台服务器、失败歇一会儿再来；按 type/id 去重合并
 export const tiles = (n = 4) => { const out = [], dl = (BB[2] - BB[0]) / n, dg = (BB[3] - BB[1]) / n;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) out.push([BB[0] + i * dl, BB[1] + j * dg, BB[0] + (i + 1) * dl, BB[1] + (j + 1) * dg].map(x => +x.toFixed(4))); return out };
-const HOSTS = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+// 12-21 第三次试跑：kumi 自己的库坏了，overpass-api.de 和 mail.ru 时不时满载 → 只留这两台；一块连着两轮失败就切成 4 小块再查（最多切两层），最后一层再多等几轮
+const HOSTS = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+export const split = bb => { const [a, b, c, d] = bb, m = +((a + c) / 2).toFixed(5), n = +((b + d) / 2).toFixed(5); return [[a, b, m, n], [a, n, m, d], [m, b, c, n], [m, n, c, d]] };
 async function ask(h, q) {
   const r = await fetch(h, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(280000),
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': `nanbanqiu-courts/1.0 (+${CANONICAL_ORIGIN})` } });
@@ -25,16 +27,20 @@ async function ask(h, q) {
   if (r.ok && j && Array.isArray(j.elements) && !/error/i.test(j.remark || '')) return j;   // 空块（海里）也算成功
   throw new Error('HTTP ' + r.status + ' ' + (j ? j.remark || '' : t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300)));
 }
+async function tile(bb, name, depth = 0) {
+  const rounds = depth < 2 ? 2 : 5;
+  for (let round = 0; round < rounds; round++) for (const h of HOSTS) {
+    try { const j = await ask(h, query(bb)); console.log(`${name} ${h.split('/')[2]}：${j.elements.length} 条`); return [j] }
+    catch (e) { console.log(`${name} ${h.split('/')[2]} 失败：${e.message.slice(0, 120)}`); await sleep(Math.min(240000, 20000 * 2 ** round)) }
+  }
+  if (depth >= 2) throw new Error(`${name} 切到最小还是没成功`);
+  const out = []; for (const [i, s] of split(bb).entries()) out.push(...await tile(s, `${name}.${i + 1}`, depth + 1)); return out;
+}
 async function fetchOsm() {
   const seen = new Map(); let base = null;
   for (const [k, bb] of tiles().entries()) {
-    let got = null;
-    for (let round = 0; round < 3 && !got; round++) for (const h of HOSTS) {
-      try { got = await ask(h, query(bb)); console.log(`块 ${k + 1}/16 ${h.split('/')[2]}：${got.elements.length} 条`); break }
-      catch (e) { console.log(`块 ${k + 1}/16 ${h.split('/')[2]} 失败：${e.message}`); await sleep(15000 * (round + 1)) }
-    }
-    if (!got) throw new Error(`块 ${k + 1} 三轮都没成功`);
-    got.elements.forEach(e => seen.set(e.type + '/' + e.id, e)); base = base || got.osm3s?.timestamp_osm_base; await sleep(2000);
+    for (const got of await tile(bb, `块 ${k + 1}/16`)) { got.elements.forEach(e => seen.set(e.type + '/' + e.id, e)); base = base || got.osm3s?.timestamp_osm_base }
+    await sleep(2000);
   }
   return { osm3s: { timestamp_osm_base: base }, elements: [...seen.values()] };
 }
