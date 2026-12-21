@@ -7,12 +7,13 @@
 //   · 时间 venue_session_times：只给还没有时间规则的草稿活动加
 //   · 球场档案（官网、平台、social 结论等）不直接改 venues：每个球场一条 import 来源的待审核修改（venue_suggestions），
 //     后台在审核队列里通过才生效；同球场已有待审核的导入就跳过
-//   用法：node tools/social_seed.mjs          生成迁移（--owner 连 B 一起写）
-//         node tools/social_seed.mjs --check  只校验（测试用，不写文件）
+//   用法：node server/seed/social_seed.mjs          生成迁移（--owner 连 B 一起写）
+//         node server/seed/social_seed.mjs --check  只校验（测试用，不写文件）
+//   迁移文件头写的「tools/social_seed.mjs 生成」是本脚本原来的位置：那几份迁移已在测试库、正式库执行，原文不改（tools 脚本数有上限，12-21 搬到这里）
 import fs from 'node:fs';
 import path from 'node:path';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const DIR = path.join(ROOT, 'server/seed/social');
 // 两个迁移：A 能自动跑；B 是文字里有 .net.au 这类网址的球场（迁移检查会当成 Supabase 内部 schema「net」，要所有者看过再跑），
 //   按球场整家分开（来源、活动、时间、档案一起），不改写网址
@@ -253,7 +254,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
     const msg = `${m.version}：球场 ${p.sug.length}、来源 ${p.src.length}、活动 ${p.ses.length}、时间 ${p.T.length}`;
     if (Buffer.byteLength(out) >= 100000) { console.error(`social_seed: ${m.version} 超过 100KB`); bad = 1; }
     if (process.argv.includes('--check')) {
-      if ((fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '') !== out) { console.error(`social_seed: ${m.version} 和数据不一致，重跑 node tools/social_seed.mjs`); bad = 1; }
+      if ((fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '') !== out) { console.error(`social_seed: ${m.version} 和数据不一致，重跑 node server/seed/social_seed.mjs`); bad = 1; }
       else console.log(`social_seed: 一致 · ${msg}`);
     } else { fs.writeFileSync(f, out); console.log(`social_seed: 写好 ${msg}`); }
   }

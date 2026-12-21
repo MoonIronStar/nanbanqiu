@@ -1,4 +1,4 @@
-// 球场 social 采集数据导入（迁移 20270101_venue_social_seed_1–3 / 20270102_venue_social_seed_owner，tools/social_seed.mjs 生成）+ 后台按状态列活动（20270101_venue_social_admin_list）：
+// 球场 social 采集数据导入（迁移 20270101_venue_social_seed_1–3 / 20270102_venue_social_seed_owner，server/seed/social_seed.mjs 生成）+ 后台按状态列活动（20270101_venue_social_admin_list）：
 //   生成器和迁移一致；在种子球场上跑两遍不出错、不重复；活动全是草稿；时间规则都挂上；球场档案全进待审核队列且每条都能通过约束生效
 import fs from 'fs'; import { createRequire } from 'module'; import path from 'path'; import { fileURLToPath } from 'url'; import { execFileSync } from 'child_process';
 import { startCluster, loadSchema } from './cluster.mjs';
@@ -7,7 +7,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 const MIGS = fs.readdirSync(path.join(DIR, 'server/migrations')).filter(f => /^2027010[12]_venue_social_seed(_\d+|_owner)\.sql$/.test(f)).map(f => f.slice(0, -4)).sort();
 let gen = '';
-try { gen = execFileSync('node', [path.join(DIR, 'tools/social_seed.mjs'), '--check'], { encoding: 'utf8' }); T('生成器校验：数据 0 问题、迁移和数据一致', true) }
+try { gen = execFileSync('node', [path.join(DIR, 'server/seed/social_seed.mjs'), '--check'], { encoding: 'utf8' }); T('生成器校验：数据 0 问题、迁移和数据一致', true) }
 catch (e) { T('生成器校验：数据 0 问题、迁移和数据一致', false, (e.stdout || '') + (e.stderr || '')) }
 const want = {}; for (const m of gen.matchAll(/一致 · (\d{8}_\w+)：球场 (\d+)、来源 (\d+)、活动 (\d+)、时间 (\d+)/g)) want[m[1]] = m.slice(2).map(Number);
 const sum = i => Object.values(want).reduce((s, x) => s + x[i], 0);
