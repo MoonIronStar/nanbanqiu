@@ -1,6 +1,6 @@
 // 免费公共网球场收集器（tools/lib/courts.mjs + server/seed/courts/collect.mjs 的报告）：聚合、分档、字段映射、名字、报告。全是假数据，不联网。
 import { build, cluster, classify, inside, km } from '../../tools/lib/courts.mjs';
-import { report, QUERY } from '../../server/seed/courts/collect.mjs';
+import { report, query, tiles, split } from '../../server/seed/courts/collect.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
 let id = 1;
 // 以 (lat, lng) 为中心、半边长 d 度的方块（闭合）
@@ -70,6 +70,8 @@ T('报告：4 个例子逐个列出，找不到写「没找到」', /Carlson Res
 T('报告：消失的列出来、不自动删', /来源里消失的/.test(rep) && /Old osm:way\/999/.test(rep));
 T('报告：C 档原因用中文', /在学校里：1/.test(rep));
 T('报告：注明 OSM 署名', /© OpenStreetMap contributors/.test(rep));
-T('查询：只在墨尔本范围、带几何', /-38\.55,144\.4,-37\.4,145\.9/.test(QUERY) && /out tags geom/.test(QUERY));
+T('查询：按块的范围、带几何', /\(-38\.55,144\.4,-38\.2625,144\.775\)/.test(query(tiles()[0])) && /out body geom/.test(query(tiles()[0])), query(tiles()[0]).slice(0, 120));
+T('失败的块切成 4 小块、正好盖满原块', JSON.stringify(split([0, 0, 2, 4])) === '[[0,0,1,2],[0,2,1,4],[1,0,2,2],[1,2,2,4]]', split([0, 0, 2, 4]));
+T('切 16 块、拼起来正好盖满墨尔本范围', tiles().length === 16 && tiles()[15].join() === '-37.6875,145.525,-37.4,145.9', tiles()[15]);
 
 console.log(`\ncourts_collect: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

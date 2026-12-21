@@ -172,7 +172,7 @@ jobs:
     if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.courts }}
     concurrency: { group: courts-collect, cancel-in-progress: false }
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 90   # 16 块逐块查，服务器满载时要等、要切小块
     permissions: { contents: write, pull-requests: write }
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
