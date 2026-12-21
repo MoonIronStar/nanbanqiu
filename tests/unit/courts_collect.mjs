@@ -1,0 +1,75 @@
+// 免费公共网球场收集器（tools/lib/courts.mjs + server/seed/courts/collect.mjs 的报告）：聚合、分档、字段映射、名字、报告。全是假数据，不联网。
+import { build, cluster, classify, inside, km } from '../../tools/lib/courts.mjs';
+import { report, QUERY } from '../../server/seed/courts/collect.mjs';
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
+let id = 1;
+// 以 (lat, lng) 为中心、半边长 d 度的方块（闭合）
+const box = (lat, lng, d, tags, type = 'way') => { const g = [[-d, -d], [-d, d], [d, d], [d, -d], [-d, -d]].map(([a, b]) => ({ lat: lat + a, lon: lng + b }));
+  return type === 'way' ? { type, id: id++, tags, geometry: g } : { type, id: id++, tags, members: [{ role: 'outer', geometry: g }, { role: 'inner', geometry: g }] } };
+const P = (lat, lng, t = {}) => box(lat, lng, 0.0001, { leisure: 'pitch', sport: 'tennis', ...t });
+const L = -37.8, G = 145.0;
+
+// 点在多边形内 / 距离
+T('点在方块内', inside({ lat: L, lng: G }, box(L, G, 0.001, {})));
+T('点在方块外', !inside({ lat: L + 0.01, lng: G }, box(L, G, 0.001, {})));
+T('关系只看外圈（内圈不挖洞）', inside({ lat: L, lng: G }, box(L, G, 0.001, {}, 'relation')));
+T('1 度纬度 ≈ 111 公里', Math.abs(km({ lat: L, lng: G }, { lat: L + 1, lng: G }) - 111.2) < 0.5);
+
+// 聚合：同一公园里 60 米内并排的 2 片 = 1 点 2 片；同公园 300 米外另一片 = 另一个点；公园外紧挨着的一片不并进来
+const park = box(L, G, 0.005, { leisure: 'park', name: 'Carlson Reserve' });
+const a1 = P(L, G), a2 = P(L, G + 0.0003), far = P(L + 0.003, G), out = P(L, G + 0.0052);
+const cs = cluster([a1, a2, far, out], [park]);
+T('聚成 3 个点', cs.length === 3, cs.length);
+T('并排两片合一点', cs.some(c => c.pitches.length === 2 && c.park === park));
+T('公园外那片单独成点', cs.some(c => c.pitches[0] === out && c.park === null));
+
+// 分档
+const one = (pitches, ctx = {}, parks = [park]) => classify(cluster(pitches, parks)[0], { areas: [...parks], ...ctx });
+const b = one([P(L, G), P(L, G + 0.0003)]);
+T('公园里 2 片、没有排除 → B 档', b.tier === 'B' && b.why[0] === 'in_park', b);
+T('名字取公园名 + Tennis Courts', b.name === 'Carlson Reserve Tennis Courts', b.name);
+T('片数 2', b.attrs.courts === 2);
+T('没有依据的项留空（不写 fee / book / light / surface）', !('fee' in b.attrs) && !('book' in b.attrs) && !('light' in b.attrs) && !('surface' in b.attrs), b.attrs);
+const a = one([P(L, G, { fee: 'no', lit: 'yes', surface: 'artificial_turf', reservation: 'no', name: 'Maidstone Free Public Tennis Court' })]);
+T('标了 fee=no → A 档', a.tier === 'A' && a.why[0] === 'osm_public', a);
+T('字段映射：免费 / 不用约 / 有灯 / 人造草', a.attrs.fee === 'free' && a.attrs.book === 'walkin' && a.attrs.light === 'yes' && a.attrs.surface === 'syn', a.attrs);
+T('场地自己有名字就用自己的', a.name === 'Maidstone Free Public Tennis Court');
+T('只叫 "Tennis Court 2" 的不当名字', one([P(L, G, { name: 'Tennis Court 2' })]).name === 'Carlson Reserve Tennis Court');
+T('地面取多数：2 硬地 1 红土 → hard', one([P(L, G, { surface: 'asphalt' }), P(L, G + 0.0003, { surface: 'concrete' }), P(L, G + 0.0006, { surface: 'clay' })]).attrs.surface === 'hard');
+T('courts 标签按数算、封顶 20', one([P(L, G, { courts: '30', access: 'yes' })]).attrs.courts === 20);
+T('名字超 60 字截断', one([P(L, G, { name: 'X'.repeat(80), access: 'public' })]).name.length === 60);
+T('没公园、没名字 → 名字为空，不编', one([P(L, G, { access: 'yes' })], {}, []).name === null);
+// 每种排除各一条
+const C = (n, pitches, ctx, parks) => { const r = one(pitches, ctx, parks); T('C 档：' + n, r.tier === 'C' && r.why.length > 0, r) };
+C('在学校里', [P(L, G)], { areas: [park, box(L, G, 0.001, { amenity: 'school' })] });
+C('在体育中心里', [P(L, G)], { areas: [park, box(L, G, 0.001, { leisure: 'sports_centre' })] });
+C('在俱乐部面里', [P(L, G)], { areas: [park, box(L, G, 0.001, { club: 'sport', name: 'Clayton Tennis Club' })] });
+C('在酒店里', [P(L, G)], { areas: [park, box(L, G, 0.001, { tourism: 'hotel' })] });
+C('场地 access=private', [P(L, G, { access: 'private' })]);
+C('场地 access=members', [P(L, G, { access: 'members' })]);
+C('标了收费 fee=yes', [P(L, G, { fee: 'yes' })]);
+C('场地名字是俱乐部', [P(L, G, { name: 'Clayton Tennis Club' })]);
+C('150 米内有俱乐部（点）', [P(L, G)], { areas: [park, { type: 'node', id: id++, lat: L + 0.001, lon: G, tags: { club: 'sport', name: 'Clayton Lawn Tennis' } }] });
+C('150 米内是 291 家里的球场', [P(L, G)], { venues: [{ name: 'Clayton TC', lat: L + 0.0005, lng: G }] });
+C('不在公园里、也没标公开', [P(L, G)], {}, []);
+C('5 片以上、没标公开（多半是俱乐部）', [0, 1, 2, 3, 4].map(i => P(L, G + i * 0.0003)));
+T('俱乐部在 150 米外不受影响', one([P(L, G)], { areas: [park, { type: 'node', id: id++, lat: L + 0.002, lon: G, tags: { club: 'sport' } }] }).tier === 'B');
+T('公园边上 20 米内也算在公园', one([P(L, G + 0.00515)], { areas: [park] }, []).tier === 'B');
+
+// build：排序稳定、ref 取最小编号、只认 sport 含 tennis 的 pitch
+const els = [park, P(L, G), P(L, G + 0.0003), P(L, G + 0.002, { sport: 'tennis;basketball' }), box(L, G + 0.0004, 0.0001, { leisure: 'pitch', sport: 'basketball' })];
+const r1 = build(els), r2 = build([...els].reverse());
+T('build 两次结果一样（顺序无关）', JSON.stringify(r1) === JSON.stringify(r2));
+T('篮球场不算、tennis;basketball 算', r1.length === 2, r1.length);
+T('ref = 成员里最小的编号，refs 全列', r1.every(x => x.ref === x.refs[0] && x.refs.every(f => /^osm:way\/\d+$/.test(f))));
+
+// 报告
+const rep = report([a, b, { ...b, ref: 'osm:way/1', tier: 'C', why: ['in_school'] }], [{ ref: 'osm:way/999', tier: 'B', name: 'Old' }], '2026-12-21');
+T('报告：各档数量', /A 档 1、B 档 1.*C 档 1/.test(rep));
+T('报告：4 个例子逐个列出，找不到写「没找到」', /Carlson Reserve：.*B 档/.test(rep) && /Maidstone：A 档/.test(rep) && /Braybrook Park：\*\*没找到\*\*/.test(rep), rep.split('\n').slice(4, 10));
+T('报告：消失的列出来、不自动删', /来源里消失的/.test(rep) && /Old osm:way\/999/.test(rep));
+T('报告：C 档原因用中文', /在学校里：1/.test(rep));
+T('报告：注明 OSM 署名', /© OpenStreetMap contributors/.test(rep));
+T('查询：只在墨尔本范围、带几何', /-38\.55,144\.4,-37\.4,145\.9/.test(QUERY) && /out tags geom/.test(QUERY));
+
+console.log(`\ncourts_collect: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
