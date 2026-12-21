@@ -523,6 +523,8 @@
 ### GET /api/threads · GET /api/threads/:id/messages?before
 - 打开对话：私信 `api_thread_dm(user_id)`（没有就建，屏蔽时 403 `blocked`）· 球局群聊 `api_thread_game(game_id)`（发起人和已加入的人）
 - 只返回我在的对话（行级权限）；被隐藏的消息只有发送人自己看得到
+- 球局群聊可见范围（#1616，`pg/chat_visibility`）：发起人看全部；成员只看自己**最近一次通过（`approved_at`）之后**的消息（行级策略 `msg_read` + `msg_visible()`，所以消息、会话列表最后一句、未读数一起变）；私信不受影响。不做已读、送达这类展示他人行为的状态
+- 成员变化（触发器 `gp_chat_sys`）：有人通过 / 加入 → 一条 `sys_kind='join'` 系统行，通过的人退出或被移出 → `leave`；`sender_id` 为空、`sys_user` = 当事人，不推送、不算未读、不当会话列表的最后一句。聊天室没建就在第一次通过时建。`GET …/messages` 默认**不含**系统行（旧前台不认空发送人），带 `?sys=1` 才下发，每条多 `sys_kind` / `sys_user`
 
 ### POST /api/threads/:id/messages `{body 1–200}` · `api_message_send(…)`
 - 检查：不在对话里 403 `forbidden` → 球局群聊开打 48 小时后关闭 409 `chat_closed` → 前置两关（action = chat，私信 target = 对方）→ 屏蔽 403 `blocked` → 空 / 超过 200 字 422 `invalid` → 含链接 422 `message_link` → 注册 7 天内主动开始和新的人聊天每天 3 位 429 `dm_new_limit` → 每分钟 10 条 429 `message_too_fast`
