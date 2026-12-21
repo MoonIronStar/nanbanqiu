@@ -6,204 +6,239 @@ META = dict(
     id=268, slug='summer-ao-buddies', title='这个夏天，找个搭子，一起看澳网',
     lines=['这个夏天', '找个搭子', '一起看澳网'],
     style=['澳网', '插画', '极简'], tone='亮色', demo=False,
-    concept='蓝天白云 + 白色手写大字；小猪、小羊、小猫、小兔子、长颈鹿排成一队走向远处的球场，长颈鹿手里牵着一串网球气球',
+    concept='蓝天白云 + 白色手写大字；墨尔本天际线（尤里卡大厦）和澳网球馆在远处，五只小动物沿球场白线走向球馆，小兔子站在长颈鹿头顶举旗',
     use='一起看澳网：小红书 / 朋友圈招搭子主图',
 )
-INK = '#24305E'
+INK = '#2B3566'
 LIME = '#C6EA3D'
+_n = [0]
 
 
-_clip = [0]
+def uid(p='g'):
+    _n[0] += 1
+    return f'{p}{_n[0]}'
 
 
-def blob(shapes, fill, sw=10, shade=None):
-    """多个形状合成一个带描边的轮廓：先画粗描边，再用填充色盖住内部描边；shade 给右下一道柔和暗边。"""
-    out = f'<g stroke="{INK}" stroke-width="{sw}" stroke-linejoin="round" fill="{INK}">{shapes}</g><g fill="{fill}">{shapes}</g>'
-    if shade:
-        _clip[0] += 1; i = f'cp{_clip[0]}'
-        out += (f'<clipPath id="{i}">{shapes}</clipPath><g clip-path="url(#{i})"><g fill="{shade}" opacity=".9">{shapes}</g>'
-                f'<g fill="{fill}" transform="translate(-7 -8)">{shapes}</g></g>')
-    return out
+def paint(shapes, bbox, base, light, dark, line, sw=4.5):
+    """上色：彩色描边 + 上亮下暗的渐变 + 左上柔光 + 右下暗部，像水粉。bbox=(x,y,w,h) 覆盖整个形状。"""
+    x, y, w, h = bbox; g = uid('lg'); c = uid('cp'); hl = uid('hl'); sh = uid('sh')
+    return (f'<defs><linearGradient id="{g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{light}"/><stop offset=".55" stop-color="{base}"/><stop offset="1" stop-color="{dark}"/></linearGradient>'
+            f'<radialGradient id="{hl}" cx=".3" cy=".22" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
+            f'<radialGradient id="{sh}" cx=".78" cy=".9" r=".6"><stop offset="0" stop-color="{dark}" stop-opacity=".55"/><stop offset="1" stop-color="{dark}" stop-opacity="0"/></radialGradient>'
+            f'<clipPath id="{c}">{shapes}</clipPath></defs>'
+            f'<g fill="{line}" stroke="{line}" stroke-width="{sw * 2}" stroke-linejoin="round">{shapes}</g>'
+            f'<g clip-path="url(#{c})"><rect x="{x}" y="{y}" width="{w}" height="{h}" fill="url(#{g})"/><rect x="{x}" y="{y}" width="{w}" height="{h}" fill="url(#{sh})"/>'
+            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="url(#{hl})"/></g>')
 
 
-def limb(x1, y1, x2, y2, col, w=14):
-    return (f'<path d="M{x1} {y1} L{x2} {y2}" stroke="{INK}" stroke-width="{w + 6}" stroke-linecap="round" fill="none"/>'
+def limb(x1, y1, x2, y2, col, line, w=14):
+    return (f'<path d="M{x1} {y1} L{x2} {y2}" stroke="{line}" stroke-width="{w + 7}" stroke-linecap="round" fill="none"/>'
             f'<path d="M{x1} {y1} L{x2} {y2}" stroke="{col}" stroke-width="{w}" stroke-linecap="round" fill="none"/>')
 
 
-def shoe(x, y, col='#FFFFFF', sole='#E8433A'):
-    return (f'<path d="M{x - 19} {y - 4} Q{x - 18} {y - 20} {x - 2} {y - 20} Q{x + 10} {y - 19} {x + 20} {y - 8} Q{x + 23} {y} {x + 14} {y} L{x - 15} {y} Q{x - 20} {y} {x - 19} {y - 4} Z" fill="{col}" stroke="{INK}" stroke-width="4.5" stroke-linejoin="round"/>'
-            f'<path d="M{x - 17} {y - 5} L{x + 20} {y - 5}" stroke="{sole}" stroke-width="4.5" stroke-linecap="round"/>')
+def shoe(x, y, line='#7F92C0'):
+    return (f'<path d="M{x - 20} {y - 3} Q{x - 20} {y - 22} {x - 3} {y - 22} Q{x + 10} {y - 21} {x + 21} {y - 8} Q{x + 25} {y} {x + 15} {y} L{x - 16} {y} Q{x - 21} {y} {x - 20} {y - 3} Z" fill="#fff" stroke="{line}" stroke-width="4" stroke-linejoin="round"/>'
+            f'<path d="M{x - 18} {y - 5} L{x + 22} {y - 5}" stroke="{LIME}" stroke-width="5" stroke-linecap="round"/><path d="M{x - 2} {y - 20} l8 8 M{x + 5} {y - 19} l7 7" stroke="{line}" stroke-width="2.4" stroke-linecap="round"/>')
 
 
-def eye(x, y, r=6.5):
-    return (f'<ellipse cx="{x}" cy="{y}" rx="{r}" ry="{r * 1.25:.1f}" fill="{INK}"/><circle cx="{x + r * .32:.1f}" cy="{y - r * .5:.1f}" r="{r * .38:.1f}" fill="#fff"/>'
-            f'<circle cx="{x - r * .3:.1f}" cy="{y + r * .5:.1f}" r="{r * .17:.1f}" fill="#fff"/>')
+def eye(x, y, r=7):
+    return (f'<ellipse cx="{x}" cy="{y}" rx="{r}" ry="{r * 1.28:.1f}" fill="{INK}"/><ellipse cx="{x}" cy="{y + r * .55:.1f}" rx="{r * .72:.1f}" ry="{r * .5:.1f}" fill="#6B78C8" opacity=".55"/>'
+            f'<circle cx="{x + r * .34:.1f}" cy="{y - r * .52:.1f}" r="{r * .4:.1f}" fill="#fff"/><circle cx="{x - r * .32:.1f}" cy="{y + r * .45:.1f}" r="{r * .17:.1f}" fill="#fff"/>')
 
 
-def smile(x, y, w=16, h=9):
+def happy(x, y, w=18):
+    return f'<path d="M{x - w/2} {y + 3} Q{x} {y - 11} {x + w/2} {y + 3}" fill="none" stroke="{INK}" stroke-width="4.6" stroke-linecap="round"/>'
+
+
+def smile(x, y, w=16, h=9, open_=False):
+    if open_:
+        return (f'<path d="M{x - w/2} {y} Q{x} {y + h * 2.2} {x + w/2} {y} Z" fill="#8A2F45" stroke="{INK}" stroke-width="3.6" stroke-linejoin="round"/>'
+                f'<path d="M{x - w * .26} {y + h * .95} Q{x} {y + h * .5} {x + w * .26} {y + h * .95} Q{x} {y + h * 1.6} {x - w * .26} {y + h * .95} Z" fill="#F4808F"/>')
     return f'<path d="M{x - w/2} {y} Q{x} {y + h} {x + w/2} {y}" fill="none" stroke="{INK}" stroke-width="4" stroke-linecap="round"/>'
 
 
-def cheek(x, y, r=11, col='#F26B63'):
-    return f'<ellipse cx="{x}" cy="{y}" rx="{r * 1.15:.1f}" ry="{r * .8:.1f}" fill="{col}" opacity=".6"/>'
+def cheek(x, y, r=11):
+    return f'<ellipse cx="{x}" cy="{y}" rx="{r * 1.2:.1f}" ry="{r * .82:.1f}" fill="url(#blush)"/>'
 
 
 def tball(cx, cy, r, rot=0):
-    return (f'<g transform="translate({cx} {cy}) rotate({rot})"><circle r="{r}" fill="{LIME}" stroke="{INK}" stroke-width="4"/>'
-            f'<path d="M{-r*.82:.1f} {-r*.45:.1f} Q0 {r*.1:.1f} {r*.82:.1f} {-r*.45:.1f}" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" transform="rotate(30)"/>'
-            f'<path d="M{-r*.82:.1f} {r*.45:.1f} Q0 {-r*.1:.1f} {r*.82:.1f} {r*.45:.1f}" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" transform="rotate(30)"/></g>')
+    return (f'<g transform="translate({cx} {cy}) rotate({rot})"><circle r="{r}" fill="{LIME}" stroke="#7FA31E" stroke-width="3.6"/>'
+            f'<circle r="{r}" fill="url(#ballhl)"/>'
+            f'<path d="M{-r*.82:.1f} {-r*.45:.1f} Q0 {r*.1:.1f} {r*.82:.1f} {-r*.45:.1f}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" transform="rotate(30)"/>'
+            f'<path d="M{-r*.82:.1f} {r*.45:.1f} Q0 {-r*.1:.1f} {r*.82:.1f} {r*.45:.1f}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" transform="rotate(30)"/></g>')
+
+
+def paw(x, y, col, line, r=8):
+    return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{col}" stroke="{line}" stroke-width="4"/>'
 
 
 def shadow(x, w):
-    return f'<ellipse cx="{x}" cy="6" rx="{w}" ry="11" fill="#2A4F86" opacity=".16"/>'
+    return f'<ellipse cx="{x}" cy="5" rx="{w}" ry="12" fill="#10357A" opacity=".28" filter="url(#sblur)"/>'
 
 
-def paw(x, y, col, r=8):
-    return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{col}" stroke="{INK}" stroke-width="4"/>'
+def ticket(x, y, rot=0, s=1):
+    return (f'<g transform="translate({x} {y}) rotate({rot}) scale({s})"><rect x="-26" y="-16" width="52" height="32" rx="5" fill="#fff" stroke="#2F6FD0" stroke-width="3.5"/>'
+            f'<path d="M8 -16 V16" stroke="#2F6FD0" stroke-width="2.4" stroke-dasharray="3 3"/><rect x="-26" y="-16" width="34" height="9" fill="#2F6FD0"/>'
+            f'<circle cx="-12" cy="4" r="6" fill="{LIME}" stroke="#7FA31E" stroke-width="2"/></g>')
 
 
+# ------------------------------------------------------------------ 角色（脚底原点，朝右）
 def giraffe():
-    Y = '#F9C04A'; YS = '#EDA52F'; SP = '#E08A2C'; CR = '#FFEBBE'
-    legs = limb(-26, -60, -36, -14, Y, 18) + shoe(-32, 0, '#fff', '#3E73D9') + limb(30, -60, 42, -12, Y, 18) + shoe(50, 0, '#fff', '#3E73D9')
-    tail = f'<path d="M-62 -96 Q-96 -96 -94 -66" fill="none" stroke="{INK}" stroke-width="11" stroke-linecap="round"/><path d="M-62 -96 Q-96 -96 -94 -66" fill="none" stroke="{Y}" stroke-width="5" stroke-linecap="round"/><ellipse cx="-94" cy="-58" rx="9" ry="12" fill="#8A5A2B" stroke="{INK}" stroke-width="3.5"/>'
-    mane = ''.join(f'<ellipse cx="{-30 + i * 1.5}" cy="{-190 - i * 24}" rx="9" ry="7" fill="#B8742F" stroke="{INK}" stroke-width="3.5"/>' for i in range(7))
-    torso = ('<path d="M-60 -64 C-80 -104 -70 -152 -40 -172 C-32 -232 -30 -300 -24 -372 L36 -372 C42 -300 54 -236 62 -178 '
-             'C88 -154 86 -100 66 -64 C44 -40 -36 -40 -60 -64 Z"/>')
-    body = blob(torso, Y, shade=YS)
-    belly = f'<ellipse cx="8" cy="-92" rx="38" ry="30" fill="{CR}" opacity=".9"/>'
+    L = '#B8641F'; Y = '#F8BE4E'; CR = '#FFEBC0'
+    legs = limb(-28, -60, -36, -16, Y, L, 19) + shoe(-34, 0) + limb(32, -60, 42, -14, Y, L, 19) + shoe(52, 0)
+    tail = f'<path d="M-64 -96 Q-100 -96 -96 -64" fill="none" stroke="{L}" stroke-width="12" stroke-linecap="round"/><path d="M-64 -96 Q-100 -96 -96 -64" fill="none" stroke="{Y}" stroke-width="6" stroke-linecap="round"/><ellipse cx="-96" cy="-56" rx="9" ry="13" fill="#8A5A2B" stroke="{L}" stroke-width="3.5"/>'
+    mane = ''.join(f'<ellipse cx="{-32 + i * 1.5}" cy="{-190 - i * 25}" rx="10" ry="7.5" fill="#C98240" stroke="{L}" stroke-width="3.5"/>' for i in range(7))
+    torso = ('<path d="M-62 -64 C-84 -106 -72 -154 -40 -174 C-32 -234 -30 -300 -24 -372 L38 -372 C44 -300 56 -238 64 -180 C92 -156 90 -100 68 -64 C44 -38 -38 -38 -62 -64 Z"/>')
+    body = paint(torso, (-100, -380, 200, 350), Y, '#FFDA85', '#E8922C', L)
+    belly = f'<ellipse cx="8" cy="-90" rx="40" ry="30" fill="{CR}" opacity=".92"/>'
     def patch(x, y, r, rot):
-        return f'<path transform="translate({x} {y}) rotate({rot}) scale({r / 14})" d="M-12 -4 Q-14 -13 -3 -14 Q10 -16 13 -5 Q16 7 4 13 Q-8 15 -12 5 Z" fill="{SP}"/>'
-    spots = ''.join(patch(*a) for a in [(-36, -128, 15, 10), (26, -146, 12, -20), (-4, -214, 11, 30), (16, -272, 10, -10), (4, -332, 8, 5), (-38, -90, 9, 60)])
-    head = blob('<ellipse cx="14" cy="-402" rx="54" ry="42" transform="rotate(-6 14 -402)"/>', Y, shade=YS)
-    muzzle = f'<ellipse cx="62" cy="-390" rx="31" ry="25" fill="{CR}" stroke="{INK}" stroke-width="4.5"/><ellipse cx="82" cy="-397" rx="3.6" ry="4.8" fill="{INK}"/>'
-    horns = ''.join(f'<path d="M{x} -434 L{x + dx} -464" stroke="{INK}" stroke-width="9" stroke-linecap="round"/><path d="M{x} -434 L{x + dx} -464" stroke="{Y}" stroke-width="4" stroke-linecap="round"/><circle cx="{x + dx}" cy="-467" r="9" fill="#8A5A2B" stroke="{INK}" stroke-width="3.5"/>' for x, dx in [(-6, -10), (20, 8)])
-    ear = f'<ellipse cx="-36" cy="-420" rx="18" ry="9.5" fill="{Y}" stroke="{INK}" stroke-width="4.5" transform="rotate(-24 -36 -420)"/><ellipse cx="-35" cy="-420" rx="9" ry="4.5" fill="#F4A0A6" transform="rotate(-24 -35 -420)"/>'
-    face = eye(32, -414, 7) + cheek(22, -392, 10, '#F26B63') + smile(64, -376, 22, 9)
-    arm = limb(60, -150, 110, -178, Y, 14) + paw(114, -180, Y, 9)
-    return shadow(0, 100) + tail + legs + mane + body + belly + spots + head + muzzle + horns + ear + face + arm
-
-
-def sheep():
-    W_ = '#FFFCF4'; WS = '#EDE3D1'; SK = '#F9C3B5'; BR = '#7A4B34'
-    legs = limb(-14, -52, -24, -12, BR, 10) + shoe(-22, 0, '#fff', '#3E73D9') + limb(18, -52, 30, -10, BR, 10) + shoe(40, 0, '#fff', '#3E73D9')
-    wool = ''.join(f'<circle cx="{x}" cy="{y}" r="{r}"/>' for x, y, r in [(0, -92, 52), (-40, -104, 32), (-44, -66, 28), (-16, -138, 32), (28, -128, 30), (8, -58, 30), (36, -86, 28), (-28, -40, 12)])
-    body = blob(wool, W_, shade=WS)
-    arm_b = limb(-12, -96, -4, -62, BR, 9)
-    bag = (f'<path d="M-52 -66 L-46 -26 L-4 -26 L2 -66 Z" fill="#F7BE3A" stroke="{INK}" stroke-width="4.5" stroke-linejoin="round"/>'
-           f'<path d="M-42 -66 Q-24 -94 -8 -66" fill="none" stroke="{INK}" stroke-width="4.5" stroke-linecap="round"/>' + tball(-26, -70, 13))
-    ears = ''.join(f'<ellipse cx="{x}" cy="-132" rx="20" ry="10" fill="{SK}" stroke="{INK}" stroke-width="4.5" transform="rotate({r} {x} -132)"/>' for x, r in [(4, 28)])
-    head = blob('<ellipse cx="44" cy="-130" rx="38" ry="36"/>', SK, shade='#F0A998')
-    fluff = blob('<circle cx="24" cy="-166" r="17"/><circle cx="46" cy="-172" r="18"/><circle cx="66" cy="-164" r="15"/>', W_, 8, shade=WS)
-    beret = f'<path d="M14 -176 Q44 -206 78 -178 Q66 -164 44 -166 Q24 -164 14 -176 Z" fill="#E8433A" stroke="{INK}" stroke-width="4.5" stroke-linejoin="round"/><circle cx="46" cy="-204" r="4.5" fill="#E8433A" stroke="{INK}" stroke-width="3"/>'
-    face = eye(34, -134, 6) + eye(64, -134, 6) + cheek(26, -116, 8, '#EE6A62') + cheek(74, -116, 8, '#EE6A62') + smile(50, -114, 16, 8)
-    return shadow(0, 62) + legs + body + arm_b + bag + ears + head + face + fluff + beret
+        return f'<path transform="translate({x} {y}) rotate({rot}) scale({r / 14})" d="M-12 -4 Q-14 -13 -3 -14 Q10 -16 13 -5 Q16 7 4 13 Q-8 15 -12 5 Z" fill="#E4902F" opacity=".95"/>'
+    spots = ''.join(patch(*a) for a in [(-38, -128, 15, 10), (28, -148, 12, -20), (-4, -216, 11, 30), (16, -274, 10, -10), (2, -334, 8, 5), (-40, -88, 9, 60)])
+    head = paint('<ellipse cx="14" cy="-404" rx="55" ry="43" transform="rotate(-6 14 -404)"/>', (-50, -460, 130, 100), Y, '#FFDA85', '#E8922C', L)
+    muzzle = f'<ellipse cx="62" cy="-391" rx="32" ry="26" fill="{CR}" stroke="{L}" stroke-width="4.5"/><ellipse cx="83" cy="-399" rx="3.8" ry="5" fill="{L}"/>'
+    horns = ''.join(f'<path d="M{x} -436 L{x + dx} -466" stroke="{L}" stroke-width="10" stroke-linecap="round"/><path d="M{x} -436 L{x + dx} -466" stroke="{Y}" stroke-width="4.5" stroke-linecap="round"/><circle cx="{x + dx}" cy="-469" r="9.5" fill="#8A5A2B" stroke="{L}" stroke-width="3.5"/>' for x, dx in [(-6, -10), (20, 8)])
+    ear = f'<ellipse cx="-38" cy="-422" rx="19" ry="10" fill="{Y}" stroke="{L}" stroke-width="4.5" transform="rotate(-24 -38 -422)"/><ellipse cx="-37" cy="-422" rx="9.5" ry="4.8" fill="#F4A0A6" transform="rotate(-24 -37 -422)"/>'
+    face = eye(32, -416, 7.5) + cheek(20, -392, 11) + smile(62, -377, 24, 9, True)
+    arm = limb(62, -152, 112, -184, Y, L, 15) + paw(117, -187, Y, L, 9.5)
+    return shadow(0, 104) + tail + legs + mane + body + belly + spots + head + muzzle + horns + ear + face + arm
 
 
 def pig():
-    P = '#F9B8B2'; PS = '#EE9C97'
-    legs = limb(-16, -58, -26, -12, P, 14) + shoe(-24, 0, '#fff', '#3E73D9') + limb(18, -58, 32, -10, P, 14) + shoe(42, 0, '#fff', '#3E73D9')
-    tail = f'<path d="M-52 -96 q-18 -6 -8 -20 q12 8 -2 16" fill="none" stroke="{INK}" stroke-width="5" stroke-linecap="round"/>'
-    arm2 = limb(-30, -90, -50, -62, P, 11)
-    body = blob('<ellipse cx="0" cy="-92" rx="54" ry="50"/>', P, shade=PS)
-    belly = '<ellipse cx="10" cy="-84" rx="30" ry="28" fill="#FDD6D0" opacity=".8"/>'
-    head = blob('<ellipse cx="14" cy="-152" rx="54" ry="46"/><path d="M-30 -172 L-40 -210 L-4 -192 Z"/><path d="M42 -190 L66 -214 L68 -176 Z"/>', P, shade=PS)
-    earin = '<path d="M-30 -182 L-33 -200 L-16 -191 Z" fill="#F08D88"/><path d="M50 -187 L60 -202 L62 -184 Z" fill="#F08D88"/>'
-    snout = f'<ellipse cx="46" cy="-140" rx="22" ry="17" fill="#F59D98" stroke="{INK}" stroke-width="4.5"/><ellipse cx="39" cy="-140" rx="3.4" ry="4.4" fill="{INK}"/><ellipse cx="53" cy="-140" rx="3.4" ry="4.4" fill="{INK}"/>'
-    face = eye(14, -158, 6.5) + eye(46, -164, 6.5) + cheek(0, -138, 11, '#EE5F5C') + smile(34, -121, 18, 7)
-    hat = (f'<path d="M-20 -196 Q16 -214 50 -196 L56 -180 L-28 -180 Z" fill="#3E73D9" stroke="{INK}" stroke-width="4.5" stroke-linejoin="round"/>'
-           f'<path d="M-24 -190 Q16 -178 54 -190" fill="none" stroke="#fff" stroke-width="5"/><path d="M-34 -180 Q16 -166 64 -180" fill="none" stroke="{INK}" stroke-width="4.5" stroke-linecap="round"/>')
-    cone = (f'<path d="M62 -98 L88 -98 L75 -52 Z" fill="#F0C27A" stroke="{INK}" stroke-width="4" stroke-linejoin="round"/><path d="M66 -90 L80 -78 M72 -98 L84 -86" stroke="#C8923F" stroke-width="2"/>'
-            f'<circle cx="75" cy="-112" r="19" fill="#fff" stroke="{INK}" stroke-width="4"/><circle cx="75" cy="-132" r="12.5" fill="#F7A7C6" stroke="{INK}" stroke-width="4"/>')
-    arm = limb(30, -92, 66, -82, P, 12) + paw(68, -82, P, 8)
-    return shadow(0, 64) + tail + legs + arm2 + body + belly + head + earin + snout + hat + face + cone + arm
+    L = '#CF6470'; P = '#F9B6BA'
+    legs = limb(-17, -58, -26, -14, P, L, 15) + shoe(-24, 0) + limb(19, -58, 32, -12, P, L, 15) + shoe(44, 0)
+    tail = f'<path d="M-52 -92 q-20 -6 -10 -22 q14 8 -2 18" fill="none" stroke="{L}" stroke-width="5" stroke-linecap="round"/>'
+    arm2 = limb(-30, -90, -52, -60, P, L, 12)
+    body = paint('<ellipse cx="0" cy="-90" rx="55" ry="50"/>', (-70, -150, 140, 120), P, '#FFD2D2', '#EE8E98', L)
+    belly = '<ellipse cx="10" cy="-80" rx="32" ry="30" fill="#FFE0DC" opacity=".85"/>'
+    head = paint('<ellipse cx="12" cy="-152" rx="58" ry="50"/><path d="M-34 -176 Q-52 -214 -8 -200 Z"/><path d="M42 -196 Q72 -226 72 -178 Z"/>', (-70, -230, 160, 130), P, '#FFD2D2', '#EE8E98', L)
+    earin = '<path d="M-33 -183 Q-44 -204 -16 -196 Z" fill="#F08D98"/><path d="M50 -198 Q66 -212 66 -184 Z" fill="#F08D98"/>'
+    snout = f'<ellipse cx="50" cy="-139" rx="25" ry="19" fill="#F59CA6" stroke="{L}" stroke-width="4.5"/><ellipse cx="42" cy="-139" rx="3.6" ry="5" fill="#B94A58"/><ellipse cx="57" cy="-139" rx="3.6" ry="5" fill="#B94A58"/>'
+    face = happy(4, -158, 20) + happy(38, -164, 20) + cheek(-8, -138, 12) + smile(30, -118, 18, 6)
+    hat = (f'<path d="M-26 -196 Q14 -222 54 -196 L60 -178 L-34 -178 Z" fill="#3F7BE0" stroke="#2A58B0" stroke-width="4.5" stroke-linejoin="round"/>'
+           f'<path d="M-30 -190 Q14 -176 58 -190" fill="none" stroke="#fff" stroke-width="5.5"/><path d="M-40 -178 Q14 -162 68 -178" fill="none" stroke="#2A58B0" stroke-width="4.5" stroke-linecap="round"/>')
+    cone = (f'<path d="M66 -100 L94 -100 L80 -48 Z" fill="#F2C47E" stroke="#C48A38" stroke-width="4" stroke-linejoin="round"/><path d="M70 -92 L86 -76 M77 -100 L90 -84" stroke="#D9A04E" stroke-width="2"/>'
+            f'<circle cx="80" cy="-114" r="21" fill="#fff" stroke="#9FB0D6" stroke-width="4"/><circle cx="80" cy="-136" r="14" fill="#F8A6C6" stroke="#D4709C" stroke-width="4"/><circle cx="76" cy="-142" r="4" fill="#fff" opacity=".7"/>')
+    arm = limb(30, -90, 70, -82, P, L, 13) + paw(72, -82, P, L, 8.5)
+    return shadow(0, 66) + tail + legs + arm2 + body + belly + head + earin + snout + hat + face + cone + arm
+
+
+def sheep():
+    L = '#8E9BBE'; W_ = '#FFFDF6'; SK = '#F8CDBA'; SL = '#C98B78'; BR = '#7A4B34'
+    legs = limb(-14, -52, -22, -14, BR, '#4E2E1E', 10) + shoe(-20, 0) + limb(20, -52, 36, -12, BR, '#4E2E1E', 10) + shoe(46, 0)
+    wool = ''.join(f'<circle cx="{x}" cy="{y}" r="{r}"/>' for x, y, r in [(0, -92, 54), (-42, -104, 34), (-46, -66, 30), (-18, -140, 34), (30, -128, 32), (8, -56, 32), (38, -84, 30), (-30, -36, 14)])
+    body = paint(wool, (-90, -180, 180, 150), W_, '#FFFFFF', '#D5DCF0', L)
+    arm_up = limb(18, -112, 52, -170, BR, '#4E2E1E', 10) + paw(54, -174, SK, SL, 9)
+    ear = f'<ellipse cx="-4" cy="-130" rx="22" ry="11" fill="{SK}" stroke="{SL}" stroke-width="4.5" transform="rotate(30 -4 -130)"/>'
+    head = paint('<ellipse cx="44" cy="-130" rx="40" ry="37"/>', (0, -180, 90, 90), SK, '#FFE4D6', '#EFA894', SL)
+    wooltop = paint('<circle cx="18" cy="-164" r="19"/><circle cx="42" cy="-174" r="21"/><circle cx="66" cy="-166" r="18"/>', (-10, -200, 100, 60), W_, '#FFFFFF', '#D5DCF0', L, 4)
+    shades = ''.join(f'<ellipse cx="{x}" cy="{y}" rx="7" ry="9" fill="#F4797E" stroke="#C94A55" stroke-width="2.5" transform="rotate({r} {x} {y})"/>' for x, y, r in [(70, -190, 70), (62, -202, 20), (74, -178, 110), (82, -196, 150), (66, -184, 0)]) + '<circle cx="72" cy="-190" r="5" fill="#FFD25A"/>'
+    face = eye(32, -132, 7) + eye(62, -132, 7) + cheek(22, -114, 9) + cheek(74, -114, 9) + smile(48, -113, 20, 10, True)
+    ball = tball(60, -202, 0.01)
+    return shadow(0, 66) + legs + body + arm_up + ear + head + face + wooltop + shades
 
 
 def cat():
-    W_ = '#FFFFFF'; WS = '#E6EEF6'
-    legs = limb(-14, -50, -24, -12, W_, 12) + shoe(-22, 0, '#fff', '#E8433A') + limb(18, -50, 30, -10, W_, 12) + shoe(40, 0, '#fff', '#E8433A')
-    tail = f'<path d="M-40 -62 Q-84 -64 -74 -112" fill="none" stroke="{INK}" stroke-width="16" stroke-linecap="round"/><path d="M-40 -62 Q-84 -64 -74 -112" fill="none" stroke="{W_}" stroke-width="10" stroke-linecap="round"/>'
-    body = blob('<ellipse cx="0" cy="-84" rx="42" ry="40"/>', W_, shade=WS)
-    head = blob('<ellipse cx="6" cy="-150" rx="54" ry="44"/><path d="M-42 -166 L-48 -208 L-8 -184 Z"/><path d="M26 -184 L62 -208 L58 -160 Z"/>', W_, shade=WS)
-    earin = '<path d="M-40 -174 L-42 -196 L-22 -181 Z" fill="#F7B8C0"/><path d="M34 -182 L52 -196 L52 -172 Z" fill="#F7B8C0"/>'
-    band = f'<path d="M-46 -170 Q6 -194 58 -168" fill="none" stroke="{INK}" stroke-width="13" stroke-linecap="round"/><path d="M-46 -170 Q6 -194 58 -168" fill="none" stroke="#E8433A" stroke-width="8" stroke-linecap="round"/>'
-    eyes = ''.join(f'<path d="M{x - 8} {y} Q{x} {y - 10} {x + 8} {y}" fill="none" stroke="{INK}" stroke-width="4.6" stroke-linecap="round"/>' for x, y in [(-10, -148), (30, -148)])
-    face = eyes + '<path d="M14 -140 l4 4 l4 -4 z" fill="#F08D88"/>' + f'<path d="M18 -135 Q12 -124 6 -131 M18 -135 Q24 -124 30 -131" fill="none" stroke="{INK}" stroke-width="3.8" stroke-linecap="round"/>' + cheek(-26, -132, 10, '#F4A0A6') + cheek(46, -132, 10, '#F4A0A6')
-    wh = ''.join(f'<path d="M{x} {-134 + dy} l{dx} {dy2}" stroke="{INK}" stroke-width="2.6" stroke-linecap="round"/>' for x, dx, dy, dy2 in [(-40, -16, 0, -3), (-40, -16, 8, 4), (60, 16, 0, -3), (60, 16, 8, 4)])
-    arm = limb(24, -92, 58, -112, W_, 11) + tball(76, -122, 15, 25) + paw(62, -112, W_, 8)
-    toss = ''
-    return shadow(0, 56) + tail + legs + body + head + earin + band + wh + face + arm + toss
+    L = '#8E9BBE'; W_ = '#FFFFFF'
+    legs = limb(-14, -50, -22, -14, W_, L, 13) + shoe(-20, 0) + limb(20, -50, 34, -12, W_, L, 13) + shoe(44, 0)
+    tail = f'<path d="M-40 -62 Q-88 -66 -76 -118" fill="none" stroke="{L}" stroke-width="18" stroke-linecap="round"/><path d="M-40 -62 Q-88 -66 -76 -118" fill="none" stroke="{W_}" stroke-width="11" stroke-linecap="round"/>'
+    body = paint('<ellipse cx="0" cy="-84" rx="43" ry="41"/>', (-60, -130, 120, 100), W_, '#FFFFFF', '#CFDAF0', L)
+    head = paint('<ellipse cx="6" cy="-150" rx="56" ry="45"/><path d="M-44 -166 L-52 -212 L-8 -186 Z"/><path d="M26 -186 L66 -212 L60 -160 Z"/>', (-70, -230, 150, 130), W_, '#FFFFFF', '#CFDAF0', L)
+    earin = '<path d="M-42 -176 L-45 -200 L-22 -184 Z" fill="#F8B8C2"/><path d="M34 -184 L56 -200 L54 -174 Z" fill="#F8B8C2"/>'
+    cap = (f'<path d="M-30 -186 Q8 -224 50 -190 L54 -176 L-34 -174 Z" fill="#3F7BE0" stroke="#2A58B0" stroke-width="4.5" stroke-linejoin="round"/><path d="M40 -182 Q72 -184 76 -172 Q56 -166 44 -174 Z" fill="#2F66C8" stroke="#2A58B0" stroke-width="4" stroke-linejoin="round"/>'
+           f'<circle cx="10" cy="-196" r="9" fill="{LIME}" stroke="#7FA31E" stroke-width="2.5"/>')
+    face = eye(-6, -150, 7.2) + eye(34, -150, 7.2) + '<path d="M15 -140 l5 4.5 l5 -4.5 z" fill="#F08D98"/>' + smile(20, -132, 26, 9, True) + cheek(-26, -130, 11) + cheek(48, -130, 11)
+    wh = ''.join(f'<path d="M{x} {-134 + dy} l{dx} {dy2}" stroke="{L}" stroke-width="2.6" stroke-linecap="round"/>' for x, dx, dy, dy2 in [(-44, -18, 0, -3), (-44, -18, 8, 4), (62, 18, 0, -3), (62, 18, 8, 4)])
+    arm = limb(24, -96, 58, -150, W_, L, 12) + paw(60, -154, W_, L, 8.5) + ticket(66, -190, 14, .95)
+    arm2 = limb(-24, -92, -44, -64, W_, L, 11)
+    return shadow(0, 58) + tail + legs + arm2 + body + head + earin + cap + wh + face + arm
 
 
-def rabbit(flag=False):
-    W_ = '#FFFFFF'; WS = '#E6EEF6'; PK = '#F7B8C0'
-    legs = limb(-14, -52, -24, -12, W_, 13) + shoe(-22, 0, '#fff', '#F7BE3A') + limb(18, -52, 30, -10, W_, 13) + shoe(40, 0, '#fff', '#F7BE3A')
-    tail = f'<circle cx="-44" cy="-72" r="14" fill="#fff" stroke="{INK}" stroke-width="4.5"/>'
-    body = blob('<ellipse cx="0" cy="-84" rx="42" ry="42"/>', W_, shade=WS)
-    head = blob('<ellipse cx="6" cy="-150" rx="50" ry="43"/><ellipse cx="-16" cy="-216" rx="15" ry="44" transform="rotate(-8 -16 -216)"/><ellipse cx="32" cy="-216" rx="15" ry="44" transform="rotate(14 32 -216)"/>', W_, shade=WS)
-    inner = f'<ellipse cx="-16" cy="-214" rx="7.5" ry="31" fill="{PK}" transform="rotate(-8 -16 -214)"/><ellipse cx="32" cy="-214" rx="7.5" ry="31" fill="{PK}" transform="rotate(14 32 -214)"/>'
-    face = eye(-8, -152, 6.2) + eye(30, -152, 6.2) + '<path d="M12 -142 l4.5 4 l4.5 -4 z" fill="#F08D88"/>' + f'<path d="M16.5 -137 Q9 -124 3 -132 M16.5 -137 Q24 -124 30 -132" fill="none" stroke="{INK}" stroke-width="3.8" stroke-linecap="round"/>' + cheek(-22, -136, 10, '#F4A0A6') + cheek(42, -136, 10, '#F4A0A6')
-    melon = (f'<g transform="rotate(-18 72 -96)"><path d="M48 -100 L98 -100 A25 25 0 0 1 48 -100 Z" fill="#F26A5C" stroke="{INK}" stroke-width="4.5" stroke-linejoin="round"/>'
-             f'<path d="M51 -98 L95 -98" stroke="#fff" stroke-width="3.5"/><path d="M53 -96 A22 22 0 0 0 93 -96" fill="none" stroke="#7BC96B" stroke-width="5"/>'
-             + ''.join(f'<ellipse cx="{x}" cy="{y}" rx="2.2" ry="3.2" fill="{INK}"/>' for x, y in [(62, -112), (73, -108), (84, -112)]) + '</g>')
-    arm = limb(24, -92, 56, -88, W_, 11) + paw(58, -88, W_, 8)
-    if flag:
-        pole = (f'<path d="M62 -86 V-200" stroke="{INK}" stroke-width="7" stroke-linecap="round"/><path d="M62 -200 V-176" stroke="{INK}" stroke-width="0"/>'
-                f'<path d="M64 -198 Q96 -210 130 -198 L120 -178 L130 -158 Q96 -170 64 -158 Z" fill="#C6EA3D" stroke="{INK}" stroke-width="4.5" stroke-linejoin="round"/>' + tball(96, -178, 11))
-        return shadow(0, 54) + tail + legs + body + head + inner + face + pole + arm
-    return shadow(0, 54) + tail + legs + body + head + inner + face + melon + arm
+def rabbit(flag=True):
+    L = '#8E9BBE'; W_ = '#FFFFFF'; PK = '#F8B8C2'
+    legs = limb(-14, -52, -22, -14, W_, L, 13) + shoe(-20, 0) + limb(20, -52, 34, -12, W_, L, 13) + shoe(44, 0)
+    tail = f'<circle cx="-46" cy="-72" r="15" fill="#fff" stroke="{L}" stroke-width="4.5"/>'
+    body = paint('<ellipse cx="0" cy="-84" rx="43" ry="42"/>', (-60, -130, 120, 100), W_, '#FFFFFF', '#CFDAF0', L)
+    head = paint('<ellipse cx="6" cy="-150" rx="51" ry="44"/><ellipse cx="-16" cy="-218" rx="16" ry="46" transform="rotate(-8 -16 -218)"/><ellipse cx="32" cy="-218" rx="16" ry="46" transform="rotate(14 32 -218)"/>', (-60, -270, 130, 170), W_, '#FFFFFF', '#CFDAF0', L)
+    inner = f'<ellipse cx="-16" cy="-216" rx="8" ry="32" fill="{PK}" transform="rotate(-8 -16 -216)"/><ellipse cx="32" cy="-216" rx="8" ry="32" fill="{PK}" transform="rotate(14 32 -216)"/>'
+    face = eye(-8, -152, 6.8) + eye(30, -152, 6.8) + '<path d="M12 -142 l4.5 4 l4.5 -4 z" fill="#F08D98"/>' + f'<path d="M16.5 -137 Q9 -122 2 -131 M16.5 -137 Q24 -122 31 -131" fill="none" stroke="{INK}" stroke-width="3.8" stroke-linecap="round"/>' + cheek(-23, -136, 11) + cheek(43, -136, 11)
+    arm = limb(24, -94, 60, -128, W_, L, 11) + paw(62, -131, W_, L, 8)
+    pole = (f'<path d="M64 -78 V-214" stroke="#9A6A3A" stroke-width="6" stroke-linecap="round"/>'
+            f'<path d="M66 -212 Q100 -226 138 -212 L126 -190 L138 -168 Q100 -182 66 -168 Z" fill="{LIME}" stroke="#7FA31E" stroke-width="4" stroke-linejoin="round"/>' + tball(100, -190, 11))
+    return shadow(0, 56) + tail + legs + body + head + inner + face + pole + arm
 
 
+# ------------------------------------------------------------------ 场景
 def cloud(x, y, s=1, op=1):
-    return f'<g transform="translate({x} {y}) scale({s})" fill="#fff" opacity="{op}"><ellipse cx="0" cy="0" rx="90" ry="30"/><circle cx="-34" cy="-20" r="34"/><circle cx="22" cy="-32" r="44"/><circle cx="64" cy="-10" r="28"/></g>'
+    return (f'<g transform="translate({x} {y}) scale({s})" opacity="{op}"><g fill="#B7D2F2"><ellipse cx="0" cy="6" rx="94" ry="30"/><circle cx="-34" cy="-14" r="34"/><circle cx="22" cy="-26" r="44"/><circle cx="64" cy="-6" r="28"/></g>'
+            f'<g fill="#fff"><ellipse cx="0" cy="0" rx="90" ry="28"/><circle cx="-34" cy="-20" r="34"/><circle cx="22" cy="-32" r="44"/><circle cx="64" cy="-10" r="28"/></g></g>')
 
 
-def arena():
-    """远处的澳网场馆（泛指的穹顶球馆 + 旗杆），右下角露出一部分，颜色很淡，不抢小动物。"""
-    ln = '#8DB4E6'
-    ribs = ''.join(f'<path d="M{x} 1088 Q{(x + 850) / 2} {900 + abs(x - 850) * .05:.0f} 850 902" fill="none" stroke="#fff" stroke-width="3" opacity=".7"/>' for x in range(640, 1100, 46))
-    arches = ''.join(f'<path d="M{x} 1132 V1112 a11 11 0 0 1 22 0 V1132 Z" fill="#fff" opacity=".85"/>' for x in range(650, 1090, 44))
-    flags = ''.join(f'<path d="M{x} 1132 V{y}" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M{x} {y} l34 10 l-34 10 Z" fill="{c}" stroke="{ln}" stroke-width="2"/>' for x, y, c in [(628, 1000, '#C6EA3D')])
-    banner = (f'<path d="M996 1132 V870" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="996" cy="866" r="6" fill="#fff"/>'
-              f'<path d="M996 878 H1054 V978 L1025 960 L996 978 Z" fill="#2F6FD0" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>'
-              f'<text x="1025" y="934" text-anchor="middle" font-family="{SANS}" font-weight="900" font-size="32" letter-spacing="2" fill="#fff">AO</text>')
-    return (f'<g stroke="{ln}" stroke-width="3" stroke-linejoin="round">'
-            '<path d="M610 1132 V1076 Q850 860 1110 1076 V1132 Z" fill="#D9E9FB"/>'
-            '<path d="M610 1132 V1100 Q850 904 1110 1100 V1132 Z" fill="#C5DDF7" stroke="none"/>'
-            '<rect x="610" y="1086" width="500" height="46" fill="#3F7FD6"/></g>' + ribs +
-            f'<path d="M610 1076 Q850 860 1110 1076" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>' + arches +
-            f'<text x="850" y="1124" text-anchor="middle" font-family="{SANS}" font-weight="900" font-size="30" letter-spacing="10" fill="#fff" opacity="0"></text>'
-            f'' + flags + banner)
+def skyline(hz):
+    far = '#BCD5F0'; near = '#9DC0EA'
+    def tower(x, w, h, c, extra=''):
+        return f'<rect x="{x}" y="{hz - h}" width="{w}" height="{h}" rx="2" fill="{c}"/>' + extra
+    wins = lambda x, w, h, c: ''.join(f'<rect x="{x + 5}" y="{hz - h + 10 + i * 14}" width="{w - 10}" height="3" fill="#fff" opacity=".35"/>' for i in range(int((h - 16) / 14)))
+    b = ''
+    for x, w, h in [(70, 46, 90), (122, 38, 140), (166, 52, 100), (230, 40, 160), (276, 56, 110), (340, 44, 190), (392, 40, 130)]:
+        b += tower(x, w, h, far) + wins(x, w, h, far)
+    # 尤里卡大厦：细高、台阶式、金色顶
+    ex, eh = 500, 360
+    eureka = (f'<path d="M{ex - 18} {hz} V{hz - eh + 40} L{ex - 12} {hz - eh + 24} H{ex + 12} L{ex + 18} {hz - eh + 40} V{hz} Z" fill="{near}"/>'
+              f'<path d="M{ex - 12} {hz - eh + 24} H{ex + 12} V{hz - eh + 6} H{ex - 12} Z" fill="#E9BE55"/><path d="M{ex} {hz - eh + 6} V{hz - eh - 26}" stroke="#E9BE55" stroke-width="3"/>'
+              + ''.join(f'<rect x="{ex - 18}" y="{hz - eh + 56 + i * 16}" width="36" height="3" fill="#fff" opacity=".4"/>' for i in range(int((eh - 70) / 16))))
+    b += eureka
+    for x, w, h in [(540, 50, 150), (596, 36, 100), (640, 48, 125)]:
+        b += tower(x, w, h, near) + wins(x, w, h, near)
+    # 弗林德斯街火车站式的小圆顶
+    b += f'<g fill="{near}"><rect x="20" y="{hz - 54}" width="64" height="54"/><path d="M36 {hz - 54} a16 16 0 0 1 32 0 Z"/><rect x="49" y="{hz - 84}" width="4" height="14"/></g>'
+    return b
 
 
-def skyline():
-    c = '#B6D4F5'; d = '#A3C8F1'
-    b = f'<g fill="{c}">' + ''.join(f'<rect x="{x}" y="{1130 - h}" width="{w}" height="{h}" rx="3"/>' for x, w, h in [(470, 40, 80), (516, 34, 120), (560, 46, 90)]) + '</g>'
-    tower = ''
-    arena = f'<path d="M730 1130 L730 1088 Q830 1034 930 1088 L930 1130 Z" fill="{d}" opacity="0"/>'
-    return b + tower
+def arena(hz):
+    ln = '#86AEE2'; cx = 900
+    ribs = ''.join(f'<path d="M{x} {hz - 52} Q{(x + cx) / 2 + 20} {hz - 250 + abs(x - cx) * .1:.0f} {cx} {hz - 262}" fill="none" stroke="#fff" stroke-width="3" opacity=".75"/>' for x in range(660, 1160, 42))
+    arches = ''.join(f'<path d="M{x} {hz} V{hz - 30} a12 12 0 0 1 24 0 V{hz} Z" fill="#fff" opacity=".9"/>' for x in range(672, 1130, 46))
+    pole = lambda x, top, col: (f'<path d="M{x} {hz} V{top}" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/><path d="M{x} {top} h32 l-9 9 l9 9 h-32 Z" fill="{col}" stroke="{ln}" stroke-width="2"/>')
+    banner = (f'<path d="M1010 {hz} V{hz - 232}" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="1010" cy="{hz - 236}" r="6" fill="#fff"/>'
+              f'<path d="M1010 {hz - 224} H1066 V{hz - 128} L1038 {hz - 146} L1010 {hz - 128} Z" fill="#2F6FD0" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>'
+              f'<text x="1038" y="{hz - 178}" text-anchor="middle" font-family="{SANS}" font-weight="900" font-size="30" fill="#fff">AO</text>')
+    return (f'<defs><linearGradient id="dome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2F8FF"/><stop offset="1" stop-color="#C9DEF7"/></linearGradient></defs>'
+            f'<g stroke="{ln}" stroke-width="3" stroke-linejoin="round"><path d="M640 {hz} V{hz - 56} Q{cx} {hz - 320} 1160 {hz - 56} V{hz} Z" fill="url(#dome)"/>'
+            f'<rect x="640" y="{hz - 58}" width="520" height="58" fill="#3F7FD6"/></g>' + ribs +
+            f'<path d="M640 {hz - 56} Q{cx} {hz - 320} 1160 {hz - 56}" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>' + arches + pole(656, hz - 150, LIME) + banner)
 
 
 def svg():
     random.seed(268)
-    sky = ('<defs><filter id="wob" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/></filter><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3C7BD4"/><stop offset=".55" stop-color="#5F9BE6"/><stop offset="1" stop-color="#A9CFF6"/></linearGradient></defs>'
-           f'<rect width="{W}" height="{H}" fill="url(#sk)"/>')
-    clouds = cloud(900, 330, 1.0, .92) + cloud(120, 1000, .7, .75) + cloud(560, 1040, .55, .6)
-    ground = (f'<rect y="1120" width="{W}" height="{H - 1120}" fill="#2B67C6"/><rect y="1120" width="{W}" height="9" fill="#fff" opacity=".95"/>'
-              f'<rect y="1129" width="{W}" height="90" fill="#3A7BDA"/><rect y="1196" width="{W}" height="7" fill="#fff" opacity=".9"/>')
-    # 标题：三行手写，错落排布，最后一行末尾的句点换成一颗网球
-    t = (hand('这个夏天', 150, 270, 150, 'mang', seed=11, jitter=.012, rot=-2) +
-         hand('找个搭子', 214, 438, 150, 'mang', seed=12, jitter=.012, rot=-2) +
-         hand('一起看澳网', 150, 606, 150, 'mang', seed=13, jitter=.012, rot=-2))
-    end = 150 + width('一起看澳网', 150, 'mang') + 34
-    ballmark = tball(round(end), 590, 24, 15)
-    swoosh = ''
-    subt = (f'<g fill="#fff" font-family="{SANS}" font-size="24" opacity=".92"><text x="150" y="690" text-anchor="start" letter-spacing="5" font-weight="500">&lt; 一起看球，一起快乐 &gt;</text>'
-            f'<text x="150" y="726" text-anchor="start" font-size="19" letter-spacing="2.5" opacity=".85">Find a buddy. Watch the Open together.</text></g>')
-    giraffe_g = (f'<g transform="translate(700 1158) scale(.94)">{giraffe()}'
-                 f'<g transform="translate(14 -440) scale(.52)">{rabbit(True)}</g></g>')
-    cast = [(pig, 205, 1.32), (cat, 440, 1.3)]
-    chars = ''.join(f'<g transform="translate({x} 1160) scale({sc})">{fn()}</g>' for fn, x, sc in cast) + giraffe_g
+    HZ = 1040
+    defs = ('<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2D6BCF"/><stop offset=".5" stop-color="#5E9CE9"/><stop offset=".86" stop-color="#B9DAF8"/><stop offset="1" stop-color="#F4EBDB"/></linearGradient>'
+            '<radialGradient id="blush"><stop offset="0" stop-color="#F26B63" stop-opacity=".75"/><stop offset="1" stop-color="#F26B63" stop-opacity="0"/></radialGradient>'
+            '<radialGradient id="ballhl" cx=".32" cy=".28" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
+            '<radialGradient id="sun" cx=".85" cy=".15" r=".6"><stop offset="0" stop-color="#FFF3D0" stop-opacity=".7"/><stop offset="1" stop-color="#FFF3D0" stop-opacity="0"/></radialGradient>'
+            '<linearGradient id="court" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A7DDB"/><stop offset="1" stop-color="#1E4FA8"/></linearGradient>'
+            '<filter id="sblur" x="-30%" y="-100%" width="160%" height="300%"><feGaussianBlur stdDeviation="5"/></filter>'
+            '<filter id="wob" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></defs>')
+    sky = f'<rect width="{W}" height="{H}" fill="url(#sk)"/>'
+    clouds = cloud(930, 300, 1.0, .95) + cloud(110, 800, .8, .8) + cloud(560, 940, .6, .7) + cloud(1040, 800, .55, .7)
+    # 球场地面：透视白线汇向球馆入口
+    vx, vy = 880, HZ
+    court = (f'<rect y="{HZ}" width="{W}" height="{H - HZ}" fill="url(#court)"/>'
+             f'<path d="M-260 {H} L{vx} {vy}" stroke="#fff" stroke-width="7" opacity=".9"/><path d="M420 {H} L{vx} {vy}" stroke="#fff" stroke-width="6" opacity=".85"/>'
+             f'<path d="M1500 {H} L{vx} {vy}" stroke="#fff" stroke-width="6" opacity=".7"/><rect y="{HZ}" width="{W}" height="5" fill="#fff" opacity=".9"/>'
+             f'<rect y="1148" width="{W}" height="6" fill="#fff" opacity=".55"/>')
+    t = (hand('这个夏天', 140, 258, 136, 'mang', seed=11, jitter=.012, rot=-2) +
+         hand('找个搭子', 196, 404, 136, 'mang', seed=12, jitter=.012, rot=-2) +
+         hand('一起看澳网', 140, 550, 136, 'mang', seed=13, jitter=.012, rot=-2))
+    end = 140 + width('一起看澳网', 136, 'mang') + 30
+    ballmark = tball(round(end), 538, 22, 15)
+    subt = (f'<g fill="#fff" font-family="{SANS}" opacity=".94"><text x="146" y="610" font-size="25" letter-spacing="5" font-weight="500">&lt; 一起看球，一起快乐 &gt;</text>'
+            f'<text x="146" y="644" font-size="18" letter-spacing="2.6" opacity=".85">Find a buddy. Watch the Open together.</text></g>')
+    cast = [(giraffe, 828, 1132, .98), (cat, 580, 1176, 1.12), (sheep, 392, 1222, 1.2), (pig, 178, 1262, 1.32)]
+    chars = ''
+    for fn, x, y, sc in cast:
+        extra = f'<g transform="translate(14 -440) scale(.52)">{rabbit()}</g>' if fn is giraffe else ''
+        chars += f'<g transform="translate({x} {y}) scale({sc})">{fn()}{extra}</g>'
     chars = f'<g filter="url(#wob)">{chars}</g>'
-    body = sky + clouds + skyline() + arena() + ground + t + ballmark + swoosh + subt + chars + footer.mark(1274, '#fff', ring='#2B67C6')
+    body = (defs + sky + clouds + skyline(HZ) + arena(HZ) + court + t + ballmark + subt + chars +
+            footer.mark(1290, '#fff', ring='#1E4FA8') + grain(.10, light=True))
     return page(body)
