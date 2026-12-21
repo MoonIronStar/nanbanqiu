@@ -1,0 +1,3 @@
+﻿key,venue_no,title,title_zh,kind,access,visitors,audience,level_band,utr_min,utr_max,level_text,format,fee_member,fee_visitor,fee_note,first_free,trial_note,includes,how_to_join,join_url,organizer_name,status,source_url,source_fetched,verified_at,next_check_at,confidence,note
+E8-01,v259,Morning social,周一、周五、周日上午 social,social,drop_in,yes,all,unknown,,,,,0,10,会员免费，访客 $10,false,,,,,,draft,https://play.tennis.com.au/elthamtennisclub,cache_unknown,,,medium,没写几点
+E8-02,v151,Monday night social,周一晚灯下 social,social,drop_in,yes,all,all,,,所有人欢迎，孩子也行,,3,6,会员 $3，非会员 $6，孩子 $3,false,,lights,直接来,,,draft,https://melbourneplaygrounds.com.au/epping-tennis-club,cache_unknown,,,medium,

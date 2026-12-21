@@ -14,6 +14,7 @@
  *   --shard=i/n           把这一档平均分成 n 份、只跑第 i 份（CI 用：n 台机器并行；11-11）。按 tests/spec/test_weights.json 的用时做确定性的均衡分配（没登记的按默认用时），
  *                         同样的参数、同样的测试清单 → 每台机器算出同样的分法；所有份合起来 = 不分片的全部，互不重复（tests/unit/shard 守着）
  *                         本机还会把改过的浏览器测试再跑 2 次，并对改动前的 src 跑 1 次（tests/lib/rerun.mjs；NBQ_RERUN=0 可关）
+ *   --smoke              （配 --changed）公共层兜底规则只选冒烟集（select.mjs SMOKE），全量交 CI；全绿只盖 nbq_smoke_ok 戳，不盖全量戳（#1572 C）
  *   --failed              只重跑「失败过、之后还没通过」的项（名单 tests/reports/failed.json，每次跑完自动更新）；和 --changed 一起用 = 两者的并集
  * 环境变量：
  *   NBQ_FAILED_FILE  失败名单的位置（默认 tests/reports/failed.json；单元测试用）
@@ -31,7 +32,7 @@ import os from 'os';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { selectByChanged, matches, updateFailed, missingFrom, touchedNames, regressionHits } from './lib/select.mjs';
-import { writeStamp, stampable } from './lib/stamp.mjs';
+import { writeStamp, stampable, smokeStampable } from './lib/stamp.mjs';
 import { rerunChanged } from './lib/rerun.mjs';
 import { pgReady, splitNoDb } from './lib/nodb.mjs';
 import browser from './lib/browser.js';
@@ -91,10 +92,17 @@ add('static', 'static/doc_budget', ['node', path.join(DIR, 'tools/doc_budget.mjs
 // 两个前台 HTML = src/ 拼出来的（R0）
 add('static', 'static/build', ['node', path.join(HERE, 'static/build.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 120 });
 // 「异步回来抢画面」守卫：等数据后自动打开画面必须走 lateBusy，用户点击发起的进豁免清单
+add('static', 'static/actionbar_pad_guard', ['node', path.join(HERE, 'static/actionbar_pad_guard.mjs'), DIR], { pass: [/actionbar_pad_guard: \d+ passed, 0 failed/], timeout: 60 });   // 12-18 底栏高度可变而留白写死：.pscroll 底部留白必须跟 --act-h
 add('static', 'static/late_open_guard', ['node', path.join(HERE, 'static/late_open_guard.mjs'), DIR], { pass: [/late_open_guard: \d+ passed, 0 failed/], timeout: 120, env: { NBQ_CACHE: CACHE } });
 // 前台脚本的代码检查：没定义的名字、重复声明……（R0，ESLint 版本见 tests/lint/package.json）
 add('static', 'static/lint', ['node', path.join(HERE, 'static/lint.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 180, env: { NBQ_CACHE: CACHE } });
+// 12-21（#1603）自动发现：tests/<目录>/ 下没登记的测试文件自动加入，新增测试不用改本文件（unit / pg / frontend 同理，见各自那一段）。要别的判定 / 超时 / 环境变量的才写 add()（写了就不再自动加）。
+//   默认：命令 node <文件>，输出有「N passed, 0 failed」或「N 通过, 0 失败」、超时 120 秒。tests/unit/run_all_autodiscover 影子比对：自动发现 = 手写清单的并集、没有漏掉的文件。
+const discover = (suite, sub, ext, cmdOf, helpers = []) => { const used = new Set(T.flatMap(t => t.cmd).filter(c => typeof c === 'string' && path.dirname(c) === path.join(HERE, sub)));
+  for (const f of fs.readdirSync(path.join(HERE, sub)).filter(f => f.endsWith(ext)).sort()) if (!used.has(path.join(HERE, sub, f)) && !helpers.includes(f.slice(0, -ext.length)))
+    add(suite, sub + '/' + f.slice(0, -ext.length), cmdOf(path.join(HERE, sub, f)), { pass: [/\d+ (passed, 0 failed|通过, 0 失败)/], timeout: 120 }) };
 add('static', 'static/cities_front', ['node', path.join(HERE, 'static/cities_front.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
+discover('static', 'static', '.mjs', f => ['node', f, DIR]);
 // 规则单元测试（E2）：页面里的纯规则直接在 Node 里测，不开浏览器，1 秒内
 for (const f of fs.readdirSync(path.join(HERE, 'unit')).filter(f => f.endsWith('.mjs')).sort())
   add('unit', 'unit/' + f.replace(/\.mjs$/, ''), ['node', path.join(HERE, 'unit', f), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
@@ -108,84 +116,15 @@ add('pg', 'pg/api', ['node', path.join(HERE, 'pg/api.mjs')], { pass: [/\d+ passe
 add('pg', 'pg/api2', ['node', path.join(HERE, 'pg/api2.mjs')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
 // 定时任务（4g）
 add('pg', 'pg/jobs', ['node', path.join(HERE, 'pg/jobs.mjs')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
-add('pg', 'pg/notify', ['node', path.join(HERE, 'pg/notify.mjs')], { pass: [/notify: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/rate', ['node', path.join(HERE, 'pg/rate.mjs')], { pass: [/rate: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/risk', ['node', path.join(HERE, 'pg/risk.mjs')], { pass: [/risk: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/privacy', ['node', path.join(HERE, 'pg/privacy.mjs')], { pass: [/privacy: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/sb_schema', ['node', path.join(HERE, 'pg/sb_schema.mjs')], { pass: [/sb_schema: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/sb_api', ['node', path.join(HERE, 'pg/sb_api.mjs')], { pass: [/sb_api: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/sb_read', ['node', path.join(HERE, 'pg/sb_read.mjs')], { pass: [/sb_read: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/sb_photo', ['node', path.join(HERE, 'pg/sb_photo.mjs')], { pass: [/sb_photo: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/sb_photo_read', ['node', path.join(HERE, 'pg/sb_photo_read.mjs')], { pass: [/sb_photo_read: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/sb_config', ['node', path.join(HERE, 'pg/sb_config.mjs')], { pass: [/sb_config: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/admin_api', ['node', path.join(HERE, 'pg/admin_api.mjs')], { pass: [/admin_api: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/admin_reports', ['node', path.join(HERE, 'pg/admin_reports.mjs')], { pass: [/admin_reports: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/venue_aliases', ['node', path.join(HERE, 'pg/venue_aliases.mjs')], { pass: [/venue_aliases: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/admin_venues', ['node', path.join(HERE, 'pg/admin_venues.mjs')], { pass: [/admin_venues: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/admin_users', ['node', path.join(HERE, 'pg/admin_users.mjs')], { pass: [/admin_users: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/admin_games', ['node', path.join(HERE, 'pg/admin_games.mjs')], { pass: [/admin_games: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/admin_user_ops', ['node', path.join(HERE, 'pg/admin_user_ops.mjs')], { pass: [/admin_user_ops: \d+ 通过, 0 失败/], timeout: 300 });   // 球友详情与处理 #27 第 4 步
-add('pg', 'pg/avatar_animal_trim', ['node', path.join(HERE, 'pg/avatar_animal_trim.mjs')], { pass: [/avatar_animal_trim: \d+ 通过, 0 失败/], timeout: 300 });   // 动物头像缩减迁移：只清 5 种、可重复
-add('pg', 'pg/admin_risk', ['node', path.join(HERE, 'pg/admin_risk.mjs')], { pass: [/admin_risk: \d+ 通过, 0 失败/], timeout: 300 });   // 风险提醒与规则 #27 第 4 步
-add('pg', 'pg/admin_appeals', ['node', path.join(HERE, 'pg/admin_appeals.mjs')], { pass: [/admin_appeals: \d+ 通过, 0 失败/], timeout: 300 });   // 爽约申诉 #195
-add('pg', 'pg/admin_sideline', ['node', path.join(HERE, 'pg/admin_sideline.mjs')], { pass: [/admin_sideline: \d+ 通过, 0 失败/], timeout: 300 });   // 场边举报 #27 第 4 步
-add('pg', 'pg/admin_sideline_photos', ['node', path.join(HERE, 'pg/admin_sideline_photos.mjs')], { pass: [/admin_sideline_photos: \d+ 通过, 0 失败/], timeout: 300 });   // 场边照片审核 #393 P6c
-add('pg', 'pg/admin_admins', ['node', path.join(HERE, 'pg/admin_admins.mjs')], { pass: [/admin_admins: \d+ 通过, 0 失败/], timeout: 300 });   // 管理员与操作日志 #27 第 4 步
-add('pg', 'pg/admin_cities_api', ['node', path.join(HERE, 'pg/admin_cities_api.mjs')], { pass: [/admin_cities_api: \d+ 通过, 0 失败/], timeout: 300 });   // 城市接口 #27 第 4 步
-add('pg', 'pg/admin_switches', ['node', path.join(HERE, 'pg/admin_switches.mjs')], { pass: [/admin_switches: \d+ 通过, 0 失败/], timeout: 300 });   // 运行时开关后台接口 #49
-add('pg', 'pg/internal_users', ['node', path.join(HERE, 'pg/internal_users.mjs')], { pass: [/internal_users: \d+ 通过, 0 失败/], timeout: 300 });   // 内部账号标记 #717 P2-1
-add('pg', 'pg/switches', ['node', path.join(HERE, 'pg/switches.mjs')], { pass: [/switches: \d+ 通过, 0 失败/], timeout: 300 });   // 运行时开关：前台接口行为 #49
-add('pg', 'pg/digest', ['node', path.join(HERE, 'pg/digest.mjs')], { pass: [/digest: \d+ 通过, 0 失败/], timeout: 300 });   // 每日球局海报 ADR 0018 PR1：口径 / 冻结 / 角色
-add('pg', 'pg/idempotency', ['node', path.join(HERE, 'pg/idempotency.mjs')], { pass: [/idempotency: \d+ 通过, 0 失败/], timeout: 300 });   // 写接口幂等的数据库部分 #276
-add('pg', 'pg/api_idem', ['node', path.join(HERE, 'pg/api_idem.mjs')], { pass: [/api_idem: \d+ 通过, 0 失败/], timeout: 300 });   // 写接口幂等的接口层 #276
-add('pg', 'pg/api_handoff', ['node', path.join(HERE, 'pg/api_handoff.mjs')], { pass: [/api_handoff: \d+ 通过, 0 失败/], timeout: 300 });   // 登录交接：Safari → 桌面图标不用再登录（11-14）
-add('pg', 'pg/admin_stats', ['node', path.join(HERE, 'pg/admin_stats.mjs')], { pass: [/admin_stats: \d+ 通过, 0 失败/], timeout: 300 });   // 统计白名单接口 #27 第 4 步
-add('pg', 'pg/admin_sb_config', ['node', path.join(HERE, 'pg/admin_sb_config.mjs')], { pass: [/admin_sb_config: \d+ 通过, 0 失败/], timeout: 300 });   // 场边配置接口 #27 第 4 步
-add('pg', 'pg/watch_content', ['node', path.join(HERE, 'pg/watch_content.mjs')], { pass: [/watch_content: \d+ 通过, 0 失败/], timeout: 300 });   // 看球配置 M1 #1006
-add('pg', 'pg/admin_watch_content', ['node', path.join(HERE, 'pg/admin_watch_content.mjs')], { pass: [/admin_watch_content: \d+ 通过, 0 失败/], timeout: 300 });   // 看球内容接口 #1006
-add('pg', 'pg/watch_social', ['node', path.join(HERE, 'pg/watch_social.mjs')], { pass: [/watch_social: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 M2 #1006
-add('pg', 'pg/watch_member', ['node', path.join(HERE, 'pg/watch_member.mjs')], { pass: [/watch_member: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第三批 M3 #1006（#23）
-add('pg', 'pg/watch_state', ['node', path.join(HERE, 'pg/watch_state.mjs')], { pass: [/watch_state: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 #12 #1006
-add('pg', 'pg/watch_stats', ['node', path.join(HERE, 'pg/watch_stats.mjs')], { pass: [/watch_stats: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 #13b #1006
-add('pg', 'pg/watch_posts', ['node', path.join(HERE, 'pg/watch_posts.mjs')], { pass: [/watch_posts: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第二批 #13 #1006
-add('pg', 'pg/watch_chat', ['node', path.join(HERE, 'pg/watch_chat.mjs')], { pass: [/watch_chat: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第三批 #25 #1006
-add('pg', 'pg/watch_join', ['node', path.join(HERE, 'pg/watch_join.mjs')], { pass: [/watch_join: \d+ 通过, 0 失败/], timeout: 300 });   // 看球第三批 #24 #1006
-add('pg', 'pg/watch_cleanup', ['node', path.join(HERE, 'pg/watch_cleanup.mjs')], { pass: [/watch_cleanup: \d+ 通过, 0 失败/], timeout: 300 });   // 看球投票清理任务 #1006
-add('pg', 'pg/api_layer', ['node', path.join(HERE, 'pg/api_layer.mjs')], { pass: [/api_layer: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/api_write', ['node', path.join(HERE, 'pg/api_write.mjs')], { pass: [/api_write: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/rackets', ['node', path.join(HERE, 'pg/rackets.mjs')], { pass: [/rackets: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/racket_series', ['node', path.join(HERE, 'pg/racket_series.mjs')], { pass: [/racket_series: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/buddies', ['node', path.join(HERE, 'pg/buddies.mjs')], { pass: [/buddies: \d+ 通过, 0 失败/], timeout: 300 });   // 球友 #110 PR-A
-add('pg', 'pg/admin_buddies', ['node', path.join(HERE, 'pg/admin_buddies.mjs')], { pass: [/admin_buddies: \d+ 通过, 0 失败/], timeout: 300 });   // 球友统计 #110 PR-A3
-add('pg', 'pg/utr', ['node', path.join(HERE, 'pg/utr.mjs')], { pass: [/utr: \d+ 通过, 0 失败/], timeout: 300 });   // 我的 UTR #101
-add('pg', 'pg/admin_utr', ['node', path.join(HERE, 'pg/admin_utr.mjs')], { pass: [/admin_utr: \d+ 通过, 0 失败/], timeout: 300 });   // 我的 UTR 后台 #101
-add('pg', 'pg/growth', ['node', path.join(HERE, 'pg/growth.mjs')], { pass: [/growth: \d+ 通过, 0 失败/], timeout: 300 });   // 我的网球手帐 #992
-add('pg', 'pg/growth_assess', ['node', path.join(HERE, 'pg/growth_assess.mjs')], { pass: [/growth_assess: \d+ 通过, 0 失败/], timeout: 300 });   // 我的网球手帐 #992
-add('pg', 'pg/growth_metrics', ['node', path.join(HERE, 'pg/growth_metrics.mjs')], { pass: [/growth_metrics: \d+ 通过, 0 失败/], timeout: 300 });   // 手帐指标查询 #992
 add('frontend', 'frontend/e2e_fullstack', ['node', path.join(HERE, 'e2e/fullstack.mjs')], { db: true, pass: [/fullstack: \d+ 通过, 0 失败/], timeout: 600 });
 add('frontend', 'frontend/e2e_admin_login', ['node', path.join(HERE, 'e2e/admin_login.mjs')], { db: true, pass: [/admin_login: \d+ 通过, 0 失败/], timeout: 600 });   // #27 B1 后台真登录 + 真模式外壳（真页面 ↔ 真 handleAdmin ↔ 真 PostgreSQL）；放 frontend 档：CI 的浏览器档才有 Chromium + PostgreSQL
 add('frontend', 'frontend/e2e_admin_ops', ['node', path.join(HERE, 'e2e/admin_ops.mjs')], { db: true, pass: [/admin_ops: \d+ 通过, 0 失败/], timeout: 600 });   // #27 第 4 步起：后台真数据页的处理操作（真页面 ↔ 真 handleAdmin ↔ 真 PostgreSQL）
 add('frontend', 'frontend/e2e_growth', ['node', path.join(HERE, 'e2e/growth.mjs')], { db: true, pass: [/growth_e2e: \d+ 通过, 0 失败/], timeout: 600 });   // 我的网球手帐 #992 ADR 0025 端到端：赛后「好了」→ 第二步记下 → 库里有、顶部卡消失、详情行变
 add('frontend', 'frontend/e2e_sw_selfdestruct', ['node', path.join(HERE, 'e2e/sw_selfdestruct.mjs')], { pass: [/sw_selfdestruct: \d+ 通过, 0 失败/], timeout: 300 });   // #509 自毁 SW：真 Chromium 里换掉 /sw.js → 缓存清光、注销、只刷新一次、登录态保留、不死循环
-add('pg', 'pg/api_read', ['node', path.join(HERE, 'pg/api_read.mjs')], { pass: [/api_read: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/api_events', ['node', path.join(HERE, 'pg/api_events.mjs')], { pass: [/api_events: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/venues_seed', ['node', path.join(HERE, 'pg/venues_seed.mjs')], { pass: [/venues_seed: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/digest_run', ['node', path.join(HERE, 'pg/digest_run.mjs')], { pass: [/digest_run: \d+ 通过, 0 失败/], timeout: 300 });   // 每日球局海报 PR2：发送程序 9:00 快照 / 9:45 提醒
-add('pg', 'pg/notify_run', ['node', path.join(HERE, 'pg/notify_run.mjs')], { pass: [/notify_run: \d+ 通过, 0 失败/], timeout: 300 });
 // 推送积压模拟（#136 第 5 步）：1000 条待发 → 每轮 200 条、一条不丢不重、不插队
-add('pg', 'pg/notify_backlog', ['node', path.join(HERE, 'pg/notify_backlog.mjs')], { pass: [/notify_backlog: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/notify_scenarios', ['node', path.join(HERE, 'pg/notify_scenarios.mjs')], { pass: [/notify_scenarios: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/sb_jobs', ['node', path.join(HERE, 'pg/sb_jobs.mjs')], { pass: [/sb_jobs: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/sb_race', ['node', path.join(HERE, 'pg/sb_race.mjs')], { pass: [/sb_race: \d+ 通过, 0 失败/], timeout: 600 });
 // 第八批：前台场边内置的配置、今日推荐 = 数据库
-add('pg', 'pg/sb_front', ['node', path.join(HERE, 'pg/sb_front.mjs')], { pass: [/sb_front: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/admin', ['node', path.join(HERE, 'pg/admin.mjs')], { pass: [/admin: \d+ 通过, 0 失败/], timeout: 300 });
 add('pg', 'pg/ops', ['node', path.join(HERE, 'pg/ops.mjs')], { pass: [/ops: \d+ 通过, 0 失败/], timeout: 400 });
-add('pg', 'pg/cities', ['node', path.join(HERE, 'pg/cities.mjs')], { pass: [/cities: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/cities_stats', ['node', path.join(HERE, 'pg/cities_stats.mjs')], { pass: [/cities_stats: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/cities_backend', ['node', path.join(HERE, 'pg/cities_backend.mjs')], { pass: [/cities_backend: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/routes', ['node', path.join(HERE, 'pg/routes.mjs')], { pass: [/routes: \d+ 通过, 0 失败/], timeout: 300 });
-add('pg', 'pg/cities_admin', ['node', path.join(HERE, 'pg/cities_admin.mjs')], { pass: [/cities_admin: \d+ 通过, 0 失败/], timeout: 300 });
 // 一年数据量下的速度（4d）：小数据量核对改写前后结果相同；一年量测每条查询的用时
 add('pg', 'pg/perf@对照', ['node', path.join(HERE, 'pg/perf.mjs')], { env: { NBQ_PERF_SCALE: '0.05' }, pass: [/\d+ passed, 0 failed/], timeout: 900, solo: true });
 if (!QUICK) add('pg', 'pg/perf@一年', ['node', path.join(HERE, 'pg/perf.mjs')], { env: { NBQ_PERF_SCALE: '1' }, pass: [/\d+ passed, 0 failed/], timeout: 2400, solo: true, slow: true });
@@ -198,62 +137,25 @@ const PG_HELPERS = ['admin_kit', 'cluster', 'queries'];
     add('pg', 'pg/' + n, ['node', path.join(HERE, 'pg', f)], { pass: [new RegExp(`(^|\\n)${e}: \\d+ (passed, 0 failed|通过, 0 失败)(?!\\w)`)], timeout: 300 }) } }
 add('frontend', 'frontend/verify', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/verify.js')], { pass: [/\d+ passed, 0 failed/], timeout: 1200 });
 add('frontend', 'frontend/verify2', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/verify2.js')], { pass: [/\d+ passed, 0 failed/], timeout: 900 });
-add('frontend', 'frontend/web_me', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/web_me.js')], { pass: [/PASS web_me/], timeout: 300 });   // 网页端「我的」标签 #134 P1
-add('frontend', 'frontend/pwa_me', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/pwa_me.js')], { pass: [/PASS pwa_me/], timeout: 300 });   // 手机端设置子页 #134 P2
-add('frontend', 'frontend/card_layout', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/card_layout.js')], { pass: [/card_layout: \d+ 通过, 0 失败/], timeout: 300 });   // 球员卡版式量尺寸：统计块不压底栏、不超 2 行（11-26 逃逸缺陷）
-add('frontend', 'frontend/pages', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/pages.js')], { pass: [/PASS pages/], timeout: 300 });
 add('frontend', 'frontend/side', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 第八批 场边接入
 add('frontend', 'frontend/side_write', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_write.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 第八批 F1b 场边发布与互动
-add('frontend', 'frontend/utr', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/utr.js')], { pass: [/utr: \d+ 通过, 0 失败/], timeout: 300 });   // 我的 UTR #101
-add('frontend', 'frontend/np_profile', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/np_profile.js')], { pass: [/np_profile: \d+ 通过, 0 失败/], timeout: 300 });   // 新用户资料页 #778：「姓」只收英文字母、422 有人话提示、按钮恢复可点
-add('frontend', 'frontend/np_profile_v3', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/np_profile_v3.js')], { pass: [/np_profile_v3: \d+ 通过, 0 失败/], timeout: 300 });   // 新用户资料页 v3 整页 #778 步骤 3（开关 NBQ_FLOW_PROFILE_ON）：关 = 旧弹层不变；开 = 三档水平 / 小字同意 + pact / 失败恢复 / 回车 / 版面量化
-add('frontend', 'frontend/np_profile_web', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/np_profile_web.js')], { pass: [/np_profile_web: \d+ 通过, 0 失败/], timeout: 300 });   // 网页端新用户资料 v3 弹窗 #778：开关共用、同字段 / 同档位 / 同提交（adult + pact），关 = 旧弹层不变
-add('frontend', 'frontend/toast', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/toast.js')], { pass: [/PASS toast/], timeout: 300 });   // 公共提示条：角色 / 时长 / 只有一份（体验优化 A1，#619）
-add('frontend', 'frontend/rackets', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/rackets.js')], { pass: [/rackets: \d+ 通过, 0 失败/], timeout: 300 });   // 我的球拍 #60 PR-B
-add('frontend', 'frontend/growth', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/growth.js')], { pass: [/growth: \d+ 通过, 0 失败/], timeout: 300 });   // 我的网球手帐 #992 P1b-2
-add('frontend', 'frontend/growth_kb', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/growth_kb.js')], { pass: [/growth_kb: \d+ 通过, 0 失败/], timeout: 300 });   // 手帐弹层键盘开着时输入框看得见 #1223
-add('frontend', 'frontend/growth_write', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/growth_write.js')], { pass: [/growth_write: \d+ 通过, 0 失败/], timeout: 300 });   // 手帐整屏书写页 #1223
-add('frontend', 'frontend/growth_ime', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/growth_ime.js')], { pass: [/growth_ime: \d+ 通过, 0 失败/], timeout: 300 });   // 手帐书写区中文输入法回车 #992
-add('frontend', 'frontend/racket_card', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/racket_card.js')], { pass: [/racket_card: \d+ 通过, 0 失败/], timeout: 300 });   // 球员卡显示球拍 #60 PR-C2
 add('frontend', 'frontend/ime_layer', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/ime_layer.js')], { pass: [/ime_layer: \d+ 通过, 0 失败/], timeout: 120 });   // 输入法统一层 0156（ADR 0023）：CDP 真输入法 + 两种模拟序
 add('frontend', 'frontend/ime_sites', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/ime_sites.js')], { pass: [/ime_sites: \d+ 通过, 0 失败/], timeout: 180 });   // 各搜索框接统一层的接线契约（ADR 0023 PR-2）
-add('frontend', 'frontend/buddies', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/buddies.js')], { pass: [/buddies: \d+ 通过, 0 失败/], timeout: 300 });   // 球友 #110 PR-B1
-add('frontend', 'frontend/buddies_scan', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/buddies_scan.js')], { pass: [/buddies_scan: \d+ 通过, 0 失败/], timeout: 300 });   // 球友 #110 PR-B2 扫码加球友
-add('frontend', 'frontend/logout_race', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/logout_race.js')], { pass: [/logout_race: \d+ 通过, 0 失败/], timeout: 300 });   // 读到一半退出登录（11-09）
-add('frontend', 'frontend/session_lost', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/session_lost.js')], { pass: [/session_lost: \d+ 通过, 0 失败/], timeout: 300 });   // 使用途中登录被撤销 → 页面回到未登录（11-29）
 add('frontend', 'frontend/side_bar', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_bar.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 场边首页输入框：点一下进写页、不弹键盘
 add('frontend', 'frontend/sheet_gestures', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/sheet_gestures.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 手机端弹层：顶部留白可点、下拉收起
 add('frontend', 'frontend/loc_persist', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/loc_persist.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 定位只问一次 + Club 按字母排序
 add('frontend', 'frontend/geo_fix', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/geo_fix.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 定位失败要说真话、不覆盖已有位置（11-26）：错误码分类、超时重试、不记假 denied、粗定位提示、不回调兜底
 add('frontend', 'frontend/late_join', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/late_join.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 开打后 30 分钟内仍可申请（11-04）
-add('frontend', 'frontend/intro', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/intro.js')], { pass: [/intro: \d+ passed, 0 failed/], timeout: 300 });   // 首页引导条（11-08）
-add('frontend', 'frontend/intro_motion', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/intro_motion.js')], { pass: [/intro_motion: \d+ passed, 0 failed/], timeout: 300 });   // 首页引导条运动不变式（11-19）：场景不变 / 球一直亮 / 弹跳平滑 / 灯亮不闪 / 退场球不动
 add('frontend', 'frontend/citytz', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/citytz.js')], { pass: [/citytz: \d+ 通过, 0 失败/], timeout: 400 });   // 非墨尔本手机发 / 改 / 邀约 = 墨尔本时间（#997）
 add('frontend', 'frontend/layout_tz', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/layout_tz.js')], { pass: [/layout_tz: \d+ passed, 0 failed/], timeout: 400 });   // 排版守卫：非墨尔本时区 × 窄屏，卡片文字不压住（11-09 逃逸）
 add('frontend', 'frontend/layout_tz@citytz', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/layout_tz.js')], { env: { NBQ_CITYTZ: '1' }, pass: [/layout_tz: \d+ passed, 0 failed/], timeout: 400 });
-add('frontend', 'frontend/side_home', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_home.js')], { pass: [/side_home: \d+ passed, 0 failed/], timeout: 300 });   // 场边左上「场边」点一下回主页（#460 第 1 步）：详情 / 相册 / 筛选 / 发布页草稿确认 / 键盘
-add('frontend', 'frontend/side_card_meta', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_card_meta.js')], { pass: [/side_card_meta: \d+ passed, 0 failed/], timeout: 300 });   // 场边列表卡片底行：文字话题帖话题条在标题上方、底行 390 / 320 宽都不溢出、计数不被切、照片卡与无话题卡不变（#950 UI 精修）
-add('frontend', 'frontend/side_compose_fix', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_compose_fix.js')], { pass: [/side_compose_fix: \d+ passed, 0 failed/], timeout: 300 });   // 场边发布三处：空首页发照片选图不丢、发起新话题、「已发布」居中
-add('frontend', 'frontend/side_long_text', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_long_text.js')], { pass: [/side_long_text: \d+ passed, 0 failed/], timeout: 300 });   // 场边帖子 300 字：发布页框随字数长高、列表长帖截行、详情全文、回复仍 60 字
-add('frontend', 'frontend/side_court_label', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_court_label.js')], { pass: [/side_court_label: \d+ passed, 0 failed/], timeout: 300 });   // Issue #963：真实球场简称与内置演示球场同名时不加区名消歧；真实同名仍消歧
-add('frontend', 'frontend/disc_top', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/disc_top.js')], { pass: [/disc_top: \d+ 通过, 0 失败/], timeout: 300 });   // 首页顶部：定位行 + 筛选图标 + 摘要行 + 铃铛 99+（12-02，Issue 971 PR2）
-add('frontend', 'frontend/seat_me', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/seat_me.js')], { pass: [/seat_me: \d+ 通过, 0 失败/], timeout: 300 });   // 球局列表座位「我」字 + 缺N 文案（12-01 方案定稿）
-add('frontend', 'frontend/side_court_pick', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_court_pick.js')], { pass: [/side_court_pick: \d+ passed, 0 failed/], timeout: 300 });   // 场边选球场接真实球场（#335 B2）：附近 + 距离、搜索、无结果、无权限、刷新后还在、键盘升起
-add('frontend', 'frontend/club_search', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/club_search.js')], { pass: [/club_search: \d+ passed, 0 failed/], timeout: 300 });   // Home Club 列表加搜索（#335 C）：仍按字母序、不显示距离
-add('frontend', 'frontend/venue_pick', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/venue_pick.js')], { pass: [/venue_pick: \d+ passed, 0 failed/], timeout: 300 });   // 通用选球场（#335 B1）：附近 + 距离、无结果、无定位权限、刷新后还在
-add('frontend', 'frontend/venue_add_real', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/venue_add_real.js')], { pass: [/venue_add_real: \d+ 通过, 0 失败/], timeout: 300 });   // 真实模式下自填球场不发给服务器（发布 / 编辑 / 我的 Club）、重读后不丢、约 TA 仍传名字（11-30）
-add('frontend', 'frontend/invite_form', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/invite_form.js')], { pass: [/invite_form: \d+ passed, 0 failed/], timeout: 300 });   // 约 TA 表单：滚动不跳、发送条固定、说一句快捷短语
 add('frontend', 'frontend/input_visible', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/input_visible.js')], { pass: [/input_visible: \d+ passed, 0 failed/], timeout: 900 });   // 键盘弹出时每个弹层输入框都看得见、点得到；12-15 600→900：#1379 三开关默认开后 CI 实测 585s，#1422 两次 600s 超时（拆分另议，R019 后续）
-add('frontend', 'frontend/side_empty', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_empty.js')], { pass: [/side_empty: \d+ passed, 0 failed/], timeout: 300 });   // 场边首页空状态：不重复「今日推荐」卡、邀请居中、对比度
-add('frontend', 'frontend/side_transition', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_transition.js')], { pass: [/side_transition: \d+ passed, 0 failed/], timeout: 300 });   // 场边首页空 ↔ 有内容的过渡：点胶囊 / 最后一条消失 / 发布被拒回滚（11-27）
 add('frontend', 'frontend/paper_consistency', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/paper_consistency.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 默认印色纸白：各处真实渲染像素一致
 add('frontend', 'frontend/side_scroll', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_scroll.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 场边整页上移 / 卡顿回归
 add('frontend', 'frontend/kb_timeline', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_timeline.js')], { pass: [/kb_timeline: \d+ 通过, 0 失败/], timeout: 180 });   // 键盘逐帧时间线记录器 + iOS 键盘保真替身（Issue #951 P0，只测量）
 add('frontend', 'frontend/kb_native', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_native.js')], { pass: [/kb_native: \d+ 通过, 0 失败/], timeout: 240 });   // ?kbmode=native 实验开关：同替身同流程对照 js（Issue #951 P1）
-add('frontend', 'frontend/kb_aria', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_aria.js')], { pass: [/kb_aria: \d+ 通过, 0 失败/], timeout: 300 });   // ?kbmode=aria1|2|3 借鉴成熟库三步（同步聚焦离屏 / 实测 inset / 滚动锁与再点叫回），H8 替身对照（Issue #951）
 add('frontend', 'frontend/kb_anchor', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_anchor.js')], { pass: [/kb_anchor: \d+ 通过, 0 失败/], timeout: 420 });   // ?kbmode=aria4 键盘收起滚动锚定：三种屏高 × 两种替身 + 通用弹层 + 边界（Issue #951）
 add('frontend', 'frontend/side_notif', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_notif.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 第八批 F2 场边通知 + 埋点
-add('frontend', 'frontend/side_real', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_real.js')], { pass: [/side_real: \d+ 通过, 0 失败/], timeout: 300 });   // #369 PR-B 场边接真后端（真实模式）
 add('frontend', 'frontend/web_side', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/web_side.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 第八批 F3 网页端接入场边
 // 第八批 T2：设计稿 v35 的 146 项场边测试（原来读 QA_FILE 设计稿），改测正式页面（手机端 / 网页端），tests/场边/lib.cjs 做转接
 for (const [n, nm] of [[1, '信息流'], [2, '网球点赞'], [3, '筛选'], [4, '详情回复菜单'], [5, '底栏'], [6, '发布页'], [7, '话题墙相册'], [8, '压力边界'], [9, '攒着的新动态'], [10, '选球场行与底栏芯片'], [11, '新动态先攒着']])
@@ -265,11 +167,8 @@ add('frontend', 'frontend/account', ['node', '-r', PRELOAD, path.join(HERE, 'fro
 add('frontend', 'frontend/report', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/report.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
 add('frontend', 'frontend/notif_open', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/notif_open.js')], { pass: [/\d+ passed, 0 failed/], timeout: 400 });
 add('frontend', 'frontend/dst', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/dst.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
-add('frontend', 'frontend/day_roll', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/day_roll.js')], { pass: [/day_roll: \d+ 通过, 0 失败/], timeout: 300 });   // 开着过零点：NOW / T0 和界面里的日期偏移（#997）
 for (const P of ['PWA', 'Web']) add('frontend', 'frontend/xss@' + P, ['node', '-r', PRELOAD, path.join(HERE, 'frontend/xss.js')], { env: { XSS_ONLY: P }, pass: [/PASS xss/], timeout: 900 });   // 11-11：两端互不依赖，拆成两项并行（原来一项串行约 140s）
 add('frontend', 'frontend/csp', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/csp.js')], { pass: [/PASS csp/], timeout: 600 });
-add('frontend', 'frontend/map_radius', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/map_radius.js')], { pass: [/map_radius: \d+ 通过, 0 失败/], timeout: 300 });   // #705 ②：筛选距离变了，地图视野跟着变（带真 Leaflet）
-add('frontend', 'frontend/vendor_load', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/vendor_load.js')], { pass: [/PASS vendor_load/], timeout: 300 });
 add('frontend', 'frontend/cities', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/cities.js')], { pass: [/cities: \d+ 通过, 0 失败/], timeout: 600 });
 add('frontend', 'frontend/sb_login', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/sb_login.js')], { pass: [/sb_login: \d+ 通过, 0 失败/], timeout: 600 });
 add('frontend', 'frontend/upgrade_chain', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/upgrade_chain.js')], { pass: [/upgrade_chain: \d+ 通过, 0 失败/], timeout: 600, slow: true });   // ADR 0016 修订 1 第 9 条 / #720 P1：N-1 → N → N-1 升级链 + 历史夹具；观察档（失败只打印 OBSERVE-FAIL，不拦；NBQ_UPGRADE_ENFORCE=1 才红）
@@ -280,22 +179,15 @@ add('frontend', 'frontend/real_chat', ['node', '-r', PRELOAD, path.join(HERE, 'f
 add('frontend', 'frontend/real_safety', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/real_safety.js')], { pass: [/real_safety: \d+ 通过, 0 失败/], timeout: 600 });
 add('frontend', 'frontend/real_after', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/real_after.js')], { pass: [/real_after: \d+ 通过, 0 失败/], timeout: 600 });
 add('frontend', 'frontend/dom_integrity', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/dom_integrity.js')], { pass: [/dom_integrity: \d+ 通过, 0 失败/], timeout: 600 });
-add('frontend', 'frontend/img_save', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/img_save.js')], { pass: [/img_save: \d+ 通过, 0 失败/], timeout: 300 });
-add('frontend', 'frontend/side_photo', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_photo.js')], { pass: [/side_photo: \d+ 通过, 0 失败/], timeout: 300 });   // #393 P3 照片管线（真实画布）
-add('frontend', 'frontend/shot_fallback', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/shot_fallback.js')], { pass: [/shot_fallback: \d+ 通过, 0 失败/], timeout: 300 });
-add('frontend', 'frontend/wx_share', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/wx_share.js')], { pass: [/wx_share: \d+ 通过, 0 失败/], timeout: 300 });
-add('frontend', 'frontend/share_sheet', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/share_sheet.js')], { pass: [/share_sheet: \d+ 通过, 0 失败/], timeout: 300 });
-add('frontend', 'frontend/a2hs', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs.js')], { pass: [/a2hs: \d+ 通过, 0 失败/], timeout: 300 });
-add('frontend', 'frontend/nbqflow', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/nbqflow.js')], { pass: [/nbqflow: \d+ 通过, 0 失败/], timeout: 300 });   // #689 NbqFlow 登录整页流程（开关 NBQ_FLOW_LOGIN_ON）
-add('frontend', 'frontend/a2hs_v2', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs_v2.js')], { pass: [/a2hs_v2: \d+ 通过, 0 失败/], timeout: 300 });   // 添加到桌面引导 v2（开关 NBQ_A2HS2_ON，11-15）
-add('frontend', 'frontend/a2hs_entries', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs_entries.js')], { pass: [/a2hs_entries: \d+ 通过, 0 失败/], timeout: 300 });   // 添加到桌面引导 v2 第 2 个 PR：所有入口的说法统一
-add('frontend', 'frontend/a2hs_policy', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs_policy.js')], { pass: [/a2hs_policy: \d+ 通过, 0 失败/], timeout: 300 });   // 添加到桌面治理 PR-3：入口统一走决策函数（开关 NBQ_A2HS_POLICY_ON）
-add('frontend', 'frontend/a2hs_ios_ver', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/a2hs_ios_ver.js')], { pass: [/a2hs_ios_ver: \d+ 通过, 0 失败/], timeout: 300 });   // 添加到桌面引导 v2：iOS 16.4 以下入口不承诺马上提醒
-add('frontend', 'frontend/sheet_reduced_motion', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/sheet_reduced_motion.js')], { pass: [/sheet_reduced_motion: \d+ 通过, 0 失败/], timeout: 300 });   // 弹层进出动画跟随减少动态效果（#829 第 4 项）
-add('frontend', 'frontend/push_onboarding', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/push_onboarding.js')], { pass: [/push_onboarding: \d+ 通过, 0 失败/], timeout: 300 });
-add('frontend', 'frontend/badge_seen', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/badge_seen.js')], { pass: [/badge_seen: \d+ 通过, 0 失败/], timeout: 300 });
 for (const t of TIMES) for (const P of ['PWA', 'Web']) add('frontend', 'frontend/demos@' + t.slice(5, 16).replace(':', '') + '@' + P, ['node', '-r', PRELOAD, path.join(HERE, 'frontend/smoke.js')],
   { env: { NBQ_TS: t, SMOKE_ONLY: P }, pass: [/runs \d+ with errors 0 non-spec events \[\]/], timeout: 900 });   // 11-11：两端各一项并行（原来一项串行约 100s）
+// 两臂测试（ADR 0030，tests/spec/kb_two_arm.json 的表）：unit/kb_two_arm 要求表里的测试在这里有显式 add()，所以这几条不能交给自动发现
+add('frontend', 'frontend/rackets', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/rackets.js')], { pass: [/rackets: \d+ 通过, 0 失败/], timeout: 300 });   // 我的球拍 #60 PR-B
+add('frontend', 'frontend/growth_kb', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/growth_kb.js')], { pass: [/growth_kb: \d+ 通过, 0 失败/], timeout: 300 });   // 手帐弹层键盘开着时输入框看得见 #1223
+add('frontend', 'frontend/growth_write', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/growth_write.js')], { pass: [/growth_write: \d+ 通过, 0 失败/], timeout: 300 });   // 手帐整屏书写页 #1223
+add('frontend', 'frontend/venue_pick', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/venue_pick.js')], { pass: [/venue_pick: \d+ passed, 0 failed/], timeout: 300 });   // 通用选球场（#335 B1）：附近 + 距离、无结果、无定位权限、刷新后还在
+add('frontend', 'frontend/invite_form', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/invite_form.js')], { pass: [/invite_form: \d+ passed, 0 failed/], timeout: 300 });   // 约 TA 表单：滚动不跳、发送条固定、说一句快捷短语
+add('frontend', 'frontend/kb_aria', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_aria.js')], { pass: [/kb_aria: \d+ 通过, 0 失败/], timeout: 300 });   // ?kbmode=aria1|2|3 借鉴成熟库三步（同步聚焦离屏 / 实测 inset / 滚动锁与再点叫回），H8 替身对照（Issue #951）
 // 11-11（#172 第 5 项）：tests/frontend/*.js 上面没登记的自动加入——新测试不用改这个文件。默认：输出有「<名>: N passed/通过, 0 failed/失败」或「PASS <名>」、超时 300 秒。
 //   要别的判定 / 超时 / 环境变量 / 拆成几项的，照旧在上面写 add()（写了就不再自动加）。tests/unit/shard ⑥ 守着：每个文件都有一项在跑。
 { const used = new Set(T.flatMap(t => t.cmd).filter(c => typeof c === 'string' && path.dirname(c) === path.join(HERE, 'frontend')));
@@ -323,6 +215,7 @@ if (!QUICK) for (const t of ['2026-10-04T21:30:00+11:00', '2027-04-04T09:00:00+1
 // 后台在一天里不同时间（清早数字很小、深夜今天的局都已开打）也要自洽
 if (!QUICK) for (const t of ['2026-10-15T07:05:00+11:00', '2026-10-14T23:40:00+11:00']) add('admin', 'admin/consist@' + t.slice(5, 16).replace(':', ''), ['node', '-r', PRELOAD, path.join(HERE, 'admin/consist.js')], { env: { NBQ_TS: t }, pass: [/ALL PASS/], timeout: 900 });
 if (!QUICK) add('admin', 'admin/sweep', ['node', '-r', PRELOAD, path.join(HERE, 'admin/sweep.js')], { pass: [/checks=\d+ issues=0/], timeout: 2400 });
+discover('admin', 'admin', '.js', f => ['node', '-r', PRELOAD, f], ['sweep']);   // sweep 只在完整档登记（上一行），快速档不能被自动加进来
 if (!QUICK || args.changed) for (const f of fs.readdirSync(path.join(HERE, 'regression')).filter(f => f.endsWith('.js')).sort())
   add('regression', 'regression/' + f.replace(/\.js$/, ''), ['node', '-r', PRELOAD, path.join(HERE, 'regression', f)], { snapshot: true, timeout: 400, needsExit0: true });
 
@@ -340,7 +233,7 @@ if (args.changed) {
   catch (e) { console.error('--changed 读不到 git 改动：' + String(e.message).split('\n')[0]); process.exit(2) }
   if (!files.length) { console.log('--changed：没有改动。' + (args.failed ? '' : '没有要跑的测试。')); if (!args.failed) process.exit(0) }
   else {
-    CHG = selectByChanged(files); CHG.n = files.length; CHG.files = files;
+    CHG = selectByChanged(files, { smoke: !!args.smoke }); CHG.n = files.length; CHG.files = files;
     // 回归测试也按改动挑（11-04，规则见 select.mjs 末尾）：改到的函数 / id 被哪个回归测试用到，就在快速档里也跑它
     try {
       const diff = execSync('git -c core.quotePath=false diff -U3 ' + (ref || 'HEAD') + ' -- src server', { cwd: DIR, encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -392,6 +285,8 @@ if (FAILED) {
 if (SEL && !LIST.length && !args.list) { console.log('\n没有要跑的测试。'); process.exit(0) }
 // 11-12：先把整段输出写完再退出。原来 console.log 逐行打印后立刻 process.exit(0)，输出走管道时偶尔被截断（约 4% 的调用只列出前 171 / 183 项，
 //   退出码仍是 0、没有任何报错），unit/shard 因此隔三差五红一次。
+// --list=json（#1603）：列出每项的完整配置（命令 / 判定 / 超时 / 环境变量…），影子比对「自动发现 vs 手写清单」用（tests/unit/run_all_autodiscover）
+if (args.list === 'json') { await new Promise(r => process.stdout.write(JSON.stringify(LIST.map(t => ({ ...t, pass: (t.pass || []).map(String), forbid: (t.forbid || []).map(String) })), null, 1) + '\n', r)); process.exit(0) }
 if (args.list) { await new Promise(r => process.stdout.write(LIST.map(t => t.suite.padEnd(11) + ' ' + t.id).join('\n') + '\n', r)); process.exit(0) }
 
 // ---------- 环境检查 ----------
@@ -534,6 +429,7 @@ if (!args.keep) fs.rmSync(WORK, { recursive: true, force: true });
 // 11-05：「相关测试全绿」的戳——pre-push 和 pr_state.sh ready 看它（tests/lib/stamp.mjs）。只有 stampable 的跑法、全部通过、工作区干净才盖戳，内容 = 当时 HEAD 的树。
 try {
   if (!nFail && stampable(args)) writeStamp(DIR);
+  if (!nFail && smokeStampable(args)) writeStamp(DIR, 'nbq_smoke_ok');   // 12-18（#1572 C）：冒烟档只盖冒烟戳，不冒充全量
 } catch (e) { /* 盖不了戳 = 推送时会要求重跑，不影响测试结果 */ }
 console.log(`\n${nFail ? '有 ' + nFail + ' 项失败' : '全部通过'} · 报告：${path.relative(process.cwd(), path.join(OUT, 'summary.md'))}`);
 process.exit(nFail ? 1 : 0);

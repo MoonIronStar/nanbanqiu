@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 import os from 'os';
 import { execFileSync, spawnSync } from 'child_process';
-import { check, checkFile, stripComments, lex, additiveIssues, autoProdDecision, MIG_NAME } from '../../tools/staging_migrate_check.mjs';
+import { check, checkFile, stripComments, lex, additiveIssues, irreversibleIssues, autoProdDecision, MIG_NAME, definedFunctions, overwriteIssues } from '../../tools/staging_migrate_check.mjs';
 import { cleanGitEnv } from '../lib/git_env.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x) : '')) };
 const DIR = process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -193,11 +193,87 @@ T('手动只读核对（target=check）：不跑测试库作业、不进要审�
 T('auto-prod 执行每个文件前要求测试库已记录', /grep -qxF "\$\{f%\.sql\}" \/tmp\/stg\.txt \|\| \{[^}]*exit 1/.test(auto2));
 T('测试库迁移失败时 prod-check 仍要跑（好 @ 人）', /if: \$\{\{ !cancelled\(\) && /.test(chk));
 T('工作流里迁移文件名不写死年份', !/2026\[0-9\]|2026\*/.test(YML));
+// 12-18（ADR 0012 补充 10）：正式库手动运行同一次先跑本分支的测试库迁移，apply 等它绿（上周 4 次正式库失败是没先跑测试库）
+T('target=production 时 migrate（测试库）也跑', /inputs\.target == 'production'/.test(job('migrate').split('\n').find(l => /^    if:/.test(l)) || ''));
+T('apply 依赖 migrate：测试库红了正式库不执行', /^    needs: \[plan, migrate(, approve)?\]/m.test(job('apply')) && /needs\.migrate\.result == 'success'/.test(job('apply')));
+// 12-18（所有者原话「撤不回的留人工批」）：不是纯新增 → 先过保留审批人的 production-migrate-manual；判断不了按要批；环境没设审批人不当成已批准
+const plan2 = job('plan'), appr = job('approve'), apply2 = job('apply');
+T('plan 用 --irreversible 判定撤不回（12-19 收窄：不再用纯新增口径）', /approval: \$\{\{ steps\.k\.outputs\.approval \}\}/.test(plan2) && /staging_migrate_check\.mjs --irreversible\b/.test(plan2) && !/--additive/.test(plan2));
+T('撤不回判定：检查不通过或报错一律算要批（只有通过才是 auto）', /then a=auto; else a=manual; fi/.test(plan2));
+T('approve 只在要批时跑，环境是 production-migrate-manual，不碰任何连接串', /if: needs\.plan\.outputs\.approval == 'manual'/.test(appr) && /^    environment: production-migrate-manual(\s|$)/m.test(appr) && !/secrets\./.test(appr));
+T('approve 核对环境真设了审批人，没设就停', /required_reviewers/.test(appr) && /\[ "\$\{n:-0\}" -gt 0 \] \|\| \{[^}]*exit 1/.test(appr));
+T('apply：要批的必须 approve 成功；不要批的 approve 必须是跳过', /needs: \[plan, migrate, approve\]/.test(apply2) && /\(needs\.plan\.outputs\.approval == 'auto' && needs\.approve\.result == 'skipped'\) \|\| needs\.approve\.result == 'success'/.test(apply2) && /needs\.plan\.result == 'success'/.test(apply2));
 
 // —— 仓库里的真实迁移：被拦的只能是「角色 / 切换身份 / 权限」类（本来就该所有者手动执行）；断言规则，不写死文件名（#95 复核第 6 条）
 const MIG = path.join(DIR, 'server/migrations'), files = fs.readdirSync(MIG).filter(f => MIG_NAME.test(f));
+// —— 撤不回口径（12-19，所有者原话「撤不回的留人工批」）：丢数据 / 改写数据要批，能从 git 恢复的照常自动
+const irr = (n, sql) => T(`撤不回要批：${n}`, irreversibleIssues(sql).length > 0, irreversibleIssues(sql));
+const rev = (n, sql) => T(`能撤回不批：${n}`, irreversibleIssues(sql).length === 0, irreversibleIssues(sql));
+rev('建表、加列、替换函数、删重建策略、grant / revoke、删函数、insert 不覆盖', `create table if not exists a (id int); alter table users add column if not exists b text;
+create or replace function old_f() returns int language sql as $$ select 2 $$; drop policy if exists p on users; create policy p on users to nbq_service using (true);
+grant select on users to nbq_service; revoke select on users from nbq_admin; drop function if exists g(int); drop index if exists i; drop trigger if exists tg on users;
+alter table users drop constraint if exists c, alter column b set default 'x', alter column b drop not null; insert into a(id) values (1) on conflict do nothing;`);
+rev('do 块只加约束（#1580 那种 if not exists 判断）', `do $$ begin if not exists (select 1 from pg_constraint where conname = 'c') then alter table users add constraint c check (true); end if; end $$;`);
+irr('删表', 'drop table if exists a;');
+for (const o of ['type t', 'domain d', 'sequence s', 'materialized view m', 'schema x', 'extension e']) irr(`删 ${o.split(' ')[0]}`, `drop ${o};`);
+irr('删列（带 column）', 'alter table users drop column if exists b;');
+irr('删列（省略 column）', 'alter table users add column if not exists c text, drop b;');
+irr('改列类型', 'alter table users alter column b type int using b::int;');
+irr('改列类型（set data type）', 'alter table users alter b set data type int;');
+irr('update', `update users set b = 'x';`);
+irr('delete', 'delete from users where false;');
+irr('insert 覆盖', 'insert into a(id) values (1) on conflict (id) do update set id = 2;');
+irr('do 块里 update', `do $$ begin if true then update users set b = 'x'; end if; end $$;`);
+irr('do 块里调用函数', `do $$ begin perform job_x(); end $$;`);
+irr('顶层 select 调函数', 'select job_x();');
+irr('with … delete', 'with d as (delete from users returning id) select count(*) from d;');
+irr('check() 拦下的一律要批', 'set role postgres;');
+irr('函数体里的 delete 不算，但调用它的顶层 select 算', `create or replace function k() returns void language sql as $$ delete from users $$; select k();`);
+rev('函数体里写 delete / drop 不算（定义函数不执行）', `create or replace function k() returns void language sql as $$ delete from users; $$;`);
+
+{ const d = fs.mkdtempSync(path.join(os.tmpdir(), 'irr-')), f = n => path.join(d, n), run = n => spawnSync('node', [path.join(DIR, 'tools/staging_migrate_check.mjs'), '--irreversible', f(n)], { encoding: 'utf8' });
+  fs.writeFileSync(f('20261219_a.sql'), 'drop table if exists a;\n'); fs.writeFileSync(f('20261219_b.sql'), 'create or replace function old_f() returns int language sql as $$ select 2 $$;\n');
+  const a = run('20261219_a.sql'), b = run('20261219_b.sql');
+  T('命令行 --irreversible：删表退出 1 且写明要批；替换函数退出 0', a.status === 1 && /撤不回，要所有者批准/.test(a.stdout) && b.status === 0, [a.stdout, b.stdout]) }
+
 const OWNER_ONLY = ['角色', '切换身份', '权限', '改 schema', '事务控制'];   // 事务控制：20261030 的 commit 后面还有语句，-1 下会留半截，再执行也必须手动
 const odd = files.map(f => [f, rules(fs.readFileSync(path.join(MIG, f), 'utf8')).filter(r => !OWNER_ONLY.includes(r))]).filter(([, r]) => r.length);
 T(`真实迁移（${files.length} 个）：没有被角色 / 权限以外的规则拦（被拦说明规则误伤，先改规则）`, odd.length === 0, odd);
+
+// —— 旧编号迁移晚执行会盖掉新函数（12-21：pref_v2 在 map_api 之后进正式库，api_export_me 退回旧版，导出少了网球墙）
+{
+  const fx = definedFunctions(`-- create function c1()
+create or replace function public.api_a(p int) returns int language sql as $$ select 1 $$;
+create function "api_b"() returns void language plpgsql as $f$ begin perform 'create function c2()'; end $f$;
+create or replace procedure api_c() language sql as $$ select 1 $$;
+select 'create function c3()';`);
+  T('definedFunctions：认 public. / 双引号 / procedure，不认注释、字符串和函数体里的字样', JSON.stringify(fx.sort()) === JSON.stringify(['api_a', 'api_b', 'api_c']), fx);
+  const F = { '20261226_pref': 'create or replace function api_export_me() returns jsonb language sql as $$ select 1 $$; create or replace function api_pref_set() returns void language sql as $$ select 1 $$;',
+    '20261228_map': 'create or replace function api_export_me() returns jsonb language sql as $$ select 2 $$;',
+    '20261229_other': 'create or replace function api_other() returns int language sql as $$ select 3 $$;',
+    '20270105_merge': 'create or replace function api_export_me() returns jsonb language sql as $$ select 4 $$;' };
+  const of = v => F[v] ?? null;
+  let r = overwriteIssues({ todo: ['20261226_pref.sql'], applied: new Set(['20261228_map', '20261229_other']), fileOf: of });
+  T('复现 12-21：旧编号的 pref 晚于 map 执行 → 拦，指出 api_export_me 和 map', r.issues.length === 1 && r.issues[0].by === '20261228_map' && r.issues[0].fns.join() === 'api_export_me', r);
+  r = overwriteIssues({ todo: ['20270105_merge.sql'], applied: new Set(['20261226_pref', '20261228_map', '20261229_other']), fileOf: of });
+  T('编号最新的合并版 → 不拦', r.issues.length === 0, r);
+  r = overwriteIssues({ todo: ['20261226_pref.sql', '20261228_map.sql'], applied: new Set(['20261229_other']), fileOf: of });
+  T('同一批按编号顺序执行的两个文件之间 → 不拦', r.issues.length === 0, r);
+  r = overwriteIssues({ todo: ['20261226_pref.sql'], applied: new Set(['20261229_other']), fileOf: of });
+  T('后面的迁移没改同名函数 → 不拦', r.issues.length === 0, r);
+  r = overwriteIssues({ todo: ['20261226_pref.sql'], applied: new Set(['20261230_elsewhere']), fileOf: of });
+  T('目标库记过、这里没有文件的版本 → 不拦，列为无法核对', r.issues.length === 0 && r.unknown.join() === '20261230_elsewhere', r);
+  // 命令行：退出码和 ::error:: 行
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-ow-')); for (const [k, v] of Object.entries(F)) fs.writeFileSync(path.join(d, k + '.sql'), v);
+  fs.writeFileSync(path.join(d, 'applied.txt'), '20261228_map\n20261229_other\n');
+  const run = f => spawnSync('node', [path.join(DIR, 'tools/staging_migrate_check.mjs'), '--overwrite', `--applied=${path.join(d, 'applied.txt')}`, `--dir=${d}`, path.join(d, f)], { encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: '' } });
+  let c = run('20261226_pref.sql'); T('命令行：会盖掉 → 退出码 1，写明哪个文件盖掉哪个函数', c.status === 1 && /::error::20261226_pref\.sql 会盖掉 20261228_map 改过的函数 api_export_me/.test(c.stdout), c.stdout);
+  c = run('20270105_merge.sql'); T('命令行：不会盖掉 → 退出码 0', c.status === 0, c.stdout);
+  fs.rmSync(d, { recursive: true, force: true });
+  // 真实迁移：按编号顺序逐个执行（前面的都已记过）不会被误拦
+  const vs = files.map(f => f.replace(/\.sql$/, '')), real = v => { try { return fs.readFileSync(path.join(MIG, v + '.sql'), 'utf8') } catch { return null } };
+  const bad = vs.flatMap((v, i) => overwriteIssues({ todo: [v + '.sql'], applied: new Set(vs.slice(0, i)), fileOf: real }).issues);
+  T(`真实迁移（${vs.length} 个）按编号顺序执行：没有误拦`, bad.length === 0, bad);
+}
 
 console.log(`staging_migrate_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -1,0 +1,10 @@
+﻿session_key,repeat,dow,month_week,on_date,start_time,end_time,valid_from,valid_to,note
+E9-01,weekly,{3},,,19:30,,,,
+E9-02,weekly,{7},,,10:00,12:00,,,
+E9-03,weekly,{1},,,10:00,11:30,,,
+E9-04,weekly,{4},,,19:00,21:00,,,
+E9-05,weekly,{7},,,08:00,,,,
+E9-06,weekly,{1},,,19:30,,,,
+E9-07,weekly,{3},,,19:30,,,,
+E9-08,weekly,"{5,7}",,,09:00,,,,
+E9-09,weekly,{4},,,09:00,,,,

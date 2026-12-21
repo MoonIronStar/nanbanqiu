@@ -16,11 +16,24 @@ R=$(node "$(dirname "$0")/lib/repo.mjs"); cd "$(dirname "$0")/.."
 # 整个脚本包进函数：中途 checkout 到别的分支会换掉本文件，bash 是边读边执行的，不包起来会读到新文件的内容
 cloud() {   # 12-12：本机起不了浏览器（云会话）→ 在 GitHub 上代跑同一条命令（.github/workflows/local-tests.yml），绿了 pr_state 认
   echo "▶ 改在 GitHub 上代跑本机测试（测 PR 头 ${SHA:0:7}；不占本机）"
-  local i=0 crc=3; while [ "$crc" = 3 ] && [ "$i" -lt 12 ]; do bash tools/ci_wait.sh --local "$N" | tail -8; crc=${PIPESTATUS[0]}; i=$((i + 1)); done
+  local i=0 crc=3; while [ "$crc" = 3 ] && [ "$i" -lt 12 ]; do bash tools/ci_wait.sh --local "$N" ${SMK:+--smoke} | tail -8; crc=${PIPESTATUS[0]}; i=$((i + 1)); done
   [ "$crc" = 0 ] || { echo "❌ 云端代跑没过（ci_wait 退出 ${crc}），不转 Ready"; exit 1; }
 }
+# 12-18（#1572 B）：开跑前预告「选了几项、本机串行大约多久」——别跑了 2 小时才知道（#1559：约 320 项 ≈ 7960 秒）。只列不跑（run_all --list）；NBQ_EST_SEC = 每项经验秒数（默认 25）
+preview() {
+  [ "$(git rev-parse HEAD 2>/dev/null)" = "$SHA" ] || { echo "ℹ️ 预告：本地不在 PR 头，数不了项数"; return 0; }
+  git fetch -q origin main 2>/dev/null || true
+  local n j=${NBQ_LAND_JOBS:-2}; [ -z "${CLAUDE_CODE_REMOTE:-}" ] || j=1   # 云沙箱串行
+  n=$(node tests/run_all.mjs --changed=origin/main --list 2>/dev/null | grep -v '^-' | grep -c . || true)
+  echo "ℹ️ 预告：补跑选了 ${n:-0} 项，本机约 $(( ${n:-0} * ${NBQ_EST_SEC:-25} / j / 60 )) 分钟；云端代跑（4 机并行）约 20 分钟"
+  # 12-18（#1572 C，ADR 0032）：公共层兜底命中时冒烟集明显更少 → 转 Ready 只补冒烟（全量交 tests.yml，合并前仍须全绿）；NBQ_SMOKE=0 = 仍补全量
+  SMK=""; if [ "${NBQ_SMOKE:-}" != 0 ]; then local m; m=$(node tests/run_all.mjs --changed=origin/main --smoke --list 2>/dev/null | grep -v '^-' | grep -c . || true)
+    if [ "${m:-0}" -gt 0 ] && [ "${m:-0}" -lt "${n:-0}" ]; then SMK=1; echo "ℹ️ 公共层兜底命中：只补冒烟集 ${m} 项（全量交 CI）；要补全量设 NBQ_SMOKE=0"; fi; fi
+}
 supplement() {   # 只在「本地 = PR 头」时补跑（工作区干净前面已查）；任何一步不成立都停，PR 留在草稿。NBQ_LOCAL_VIA_CI=1 = 直接云端代跑
-  [ "${NBQ_LOCAL_VIA_CI:-}" != 1 ] || { cloud; return 0; }
+  preview
+  # 12-18（#1572 A）：云会话（CLAUDE_CODE_REMOTE）默认直接云端代跑，不在沙箱串行补跑；NBQ_LOCAL_VIA_CI=0 回退本地补跑
+  if [ "${NBQ_LOCAL_VIA_CI:-}" = 1 ] || { [ -n "${CLAUDE_CODE_REMOTE:-}" ] && [ "${NBQ_LOCAL_VIA_CI:-}" != 0 ]; }; then cloud; return 0; fi
   [ "$START" = "$REF" ] || { echo "❌ 不能自动补测：当前分支 ${START} 不是 PR 分支 ${REF}"; exit 1; }
   [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "❌ 不能自动补测：本地 HEAD $(git rev-parse --short HEAD) 不是 PR 头 ${SHA:0:7}（先推送或拉取）"; exit 1; }
   git fetch -q origin main || { echo "❌ 不能自动补测：拉不到 origin/main"; exit 1; }
@@ -28,10 +41,48 @@ supplement() {   # 只在「本地 = PR 头」时补跑（工作区干净前面�
   echo "▶ 补跑相关测试（可能超过 10 分钟，land_pr 请放后台）· 完整日志：$log"
   # 12-09（#1155）：本机默认并发（4）在 Mac 上让 buddies / a2hs_v2 超时、venue_add_real 偶发报错；本机限 2 路（NBQ_LAND_JOBS 可调），CI 上不变
   local J=(); [ -n "${CI:-}" ] || J=("--jobs=${NBQ_LAND_JOBS:-2}")
-  node tests/run_all.mjs --changed=origin/main ${J[@]+"${J[@]}"} >"$log" 2>&1; trc=$?
+  node tests/run_all.mjs --changed=origin/main ${SMK:+--smoke} ${J[@]+"${J[@]}"} >"$log" 2>&1; trc=$?
   tail -15 "$log"
   if [ "$trc" = 2 ] && grep -qE '浏览器启动不了|找不到 playwright' "$log"; then echo "ℹ️ 本机起不了浏览器"; cloud; return 0; fi
   [ "$trc" = 0 ] || { echo "❌ 补测没过（run_all 退出 ${trc}，2 = 环境不满足），不转 Ready；日志：$log"; exit 1; }
+}
+# 12-18（ADR 0012 补充 10，所有者授权正式库迁移自动执行）：别的检查都绿、只差「正式库还没跑迁移」→ 自己触发 staging-migrate target=production
+#   （同一次运行先跑本分支的测试库，绿了才执行正式库，结束自动跑 db-parity），等两者出结果再回到复查；失败才 @ 所有者。不等 CI 绿就不跑（迁移后又改 = 不许合）
+MIGRATED=0
+SMK=""   # 补测是否只补冒烟集（supplement/preview 里定）
+migrate_prod() {   # 返回 0 = 完成；1 = 失败（已 @ 所有者）；3 = 有撤不回的迁移在等所有者批准（已 @，批准后再跑 land_pr 会接着等同一个运行）
+  local t0 t1 run="" st="" i url asked=""
+  local title="staging-migrate production $REF@${SHA:0:7}"
+  t0=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  # 12-18：同一个提交已有没跑完的运行（比如在等所有者批准）就接着等它，不再触发第二个
+  run=$(gh api "repos/$R/actions/workflows/staging-migrate.yml/runs?event=workflow_dispatch&per_page=30" --jq "[.workflow_runs[]|select(.display_title==\"$title\" and .status!=\"completed\")]|sort_by(.created_at)|last|.id // empty" 2>/dev/null || true)
+  if [ -n "$run" ]; then echo "▶ 正式库迁移：接着等已有的运行 ${run}（${title}）"
+  else
+    echo "▶ 正式库迁移（所有者已授权自动执行）：触发 staging-migrate target=production ref=$REF sha=${SHA:0:7}（先测试库、再正式库、再 db-parity；撤不回的先等所有者批准）"
+    gh api -X POST "repos/$R/actions/workflows/staging-migrate.yml/dispatches" -f ref=main -f "inputs[target]=production" -f "inputs[ref]=$REF" -f "inputs[sha]=${SHA:0:7}" >/dev/null \
+      || { echo "❌ 触发正式库迁移失败（权限或参数）"; return 1; }
+  fi
+  for i in $(seq 1 120); do sleep 15   # 最多约 30 分钟
+    [ -n "$run" ] || run=$(gh api "repos/$R/actions/workflows/staging-migrate.yml/runs?event=workflow_dispatch&per_page=20" --jq "[.workflow_runs[]|select(.display_title==\"$title\" and .created_at>=\"$t0\")]|sort_by(.created_at)|last|.id // empty" 2>/dev/null)
+    [ -n "$run" ] || continue
+    st=$(gh api "repos/$R/actions/runs/$run" --jq '"\(.status) \(.conclusion // "")"' 2>/dev/null); case "$st" in completed*) break;; esac
+    case "$st" in waiting*) [ -n "$asked" ] || { asked=1   # 12-18 所有者定「撤不回的留人工批」：只在这种时候 @，且只 @ 一次
+      bash tools/pr_say.sh "$N" 需要你操作 "${SHA:0:7}" "@SMG562 本 PR 有撤不回的迁移（删表 / 删列 / 改数据等，运行页 Summary 列了是哪几句），按你 12-18 定的规则要你批准：https://github.com/$R/actions/runs/$run → Review deployments → 勾 production-migrate-manual → Approve。批准后会自动执行正式库并跑 db-parity，合并由会话接着做。" >/dev/null 2>&1 || true
+      echo "⏸ 有撤不回的迁移，已在 PR 上 @ 所有者批准：https://github.com/$R/actions/runs/$run"; };; esac
+  done
+  url="https://github.com/$R/actions/runs/${run:-?}"
+  case "$st" in "completed success") echo "✅ 正式库迁移完成：$url";;
+    waiting*) echo "⏸ 还在等所有者批准撤不回的迁移：${url}（批准后再跑一次 land_pr，会接着等这个运行）"; return 3;;
+    *)
+    echo "❌ 正式库自动迁移没完成（${st:-没找到运行}）：$url"
+    bash tools/pr_say.sh "$N" 需要你操作 "${SHA:0:7}" "@SMG562 本 PR 的正式库迁移自动执行没成功（${st:-没找到运行}）：$url 。常见原因：迁移被安全检查拦下（角色 / 权限 / 外联 / 动态 SQL，只能你在 SQL Editor 手动执行）、测试库执行出错、分支头变了、撤不回的迁移被拒或 production-migrate-manual 没设审批人。运行页 Summary 写了原因。" >/dev/null 2>&1 || true
+    return 1;; esac
+  t1=$(date -u +%Y-%m-%dT%H:%M:%SZ)   # apply 最后自动触发 db-parity：等它结束再复查（pr_merge 只认结构最后改动之后通过的那次）
+  for i in $(seq 1 60); do sleep 15
+    st=$(gh api "repos/$R/actions/workflows/db-parity.yml/runs?per_page=10" --jq "[.workflow_runs[]|select(.created_at>=\"$t0\")]|sort_by(.created_at)|last|\"\\(.status) \\(.conclusion // \"\")\"" 2>/dev/null)
+    case "$st" in completed*) break;; esac
+  done
+  echo "ℹ️ db-parity：${st:-还没出结果}（正式库完成于 ${t1}）"
 }
 MAX_WAITS=20   # 每次 120 秒；连同首次 420 秒共约 47 分钟，tests.yml 一轮 23–25 分钟（12-17：原 8 次约 23 分钟，CI 没跑完就退出）
 main() {
@@ -48,6 +99,7 @@ at() { git checkout -q --detach "$1" || { back; echo "❌ 切不到 $1，没合�
 sync_pr() {   # 在 PR 提交上合最新 main 并推回 PR 分支，然后回到最新 main
   at "$SHA"
   git merge -q --no-edit -m "合并 origin/main，为快进合并做准备" origin/main || { git merge --abort; back; echo "❌ 合并冲突：#$N 要作者处理"; exit 3; }
+  node tests/lib/stamp.mjs restamp-merge 2>/dev/null || true   # 12-18（#1572 D）：同 sync_main.sh，文件不重叠、预演干净 → 沿用本机测试戳
   git push -q origin "HEAD:refs/heads/$REF" 2>&1 | grep -v '^remote:' || true
   SHA=$(git rev-parse HEAD); [ "$START" != "$REF" ] || SYNCED="$SHA"
   sleep 4; at origin/main   # 等 GitHub 更新 PR 的头提交
@@ -83,6 +135,9 @@ while :; do
   [ -z "$BAD" ] && break
   if printf '%s' "$BAD" | grep -q '不能快进' && [ "$SYNCS" -lt 2 ] && { [ -z "$NON" ] || [ "$START" = "$REF" ]; }; then
     SYNCS=$((SYNCS + 1)); git fetch -q origin main; sync_pr; bash tools/ci_wait.sh "$N" --timeout=420 | tail -4; continue
+  fi
+  if [ "$MIGRATED" = 0 ] && printf '%s' "$BAD" | grep -q '改了数据库：需要' && [ -z "$(printf '%s\n' "$BAD" | grep -v '改了数据库：需要')" ]; then
+    MIGRATED=1; migrate_prod; mrc=$?; [ "$mrc" = 0 ] || { back; [ "$mrc" = 3 ] && echo "→ 撤不回的迁移在等所有者批准（已 @），批准后再跑 land_pr.sh $N" || echo "→ 正式库迁移没完成，已在 PR 上 @ 所有者（见上）"; exit 2; }; continue
   fi
   printf '%s' "$BAD" | grep -qE '还没有运行记录|in_progress|queued|pending|waiting' && [ "$WAITS" -lt "$MAX_WAITS" ] || break
   WAITS=$((WAITS + 1)); bash tools/ci_wait.sh "$N" --timeout=120 >/dev/null 2>&1

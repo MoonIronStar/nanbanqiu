@@ -1,16 +1,10 @@
 /* ===== 一月看球：关注球员 + 日历橙点（#1006 §9 #14）=====
  * 我的关注 / 我要去来自 GET /api/watch/summary 的 me.follows / me.attends；写 PUT /api/watch/follow {player,on}（写目标状态，重试安全，方案 §4.1）。
- * 假接口：真接口回 404 时用本机 nbq_ao_fake（按账号分开）；后端 #12 已合，可删。
  * 关注是乐观更新：先改画面、失败回滚并提示；取消关注给 5 秒「撤销」条。橙点只在关注的球员那天有：实心 = 确定，空心 = 可能（规则 aoDots）。 */
-const AO_FK='nbq_ao_fake',AOM={uid:null,follows:[],attend:[],votes:{},tally:{},busy:new Set()},AO_PUT={follow:['follows','player'],attend:['attend','session']};   // 写接口 → [我的列表, 请求里的键名]
+const AOM={uid:null,follows:[],attend:[],votes:{},tally:{},busy:new Set()},AO_PUT={follow:['follows','player'],attend:['attend','session']};   // 写接口 → [我的列表, 请求里的键名]
 const aoUid=()=>typeof ME!=='undefined'&&ME&&ME.id||null;
-function aoFake(m,path,b){let all={};try{all=JSON.parse(localStorage.getItem(AO_FK)||'{}')||{}}catch(_){}
-  const u=all[aoUid()]||(all[aoUid()]={follows:[],attend:[]}),w=m==='PUT'&&AO_PUT[path.slice(11)];u.attend=u.attend||[];
-  if(w){u[w[0]]=u[w[0]].filter(k=>k!==b[w[1]]);if(b.on)u[w[0]].push(b[w[1]]);try{localStorage.setItem(AO_FK,JSON.stringify(all))}catch(_){}return{ok:true,data:{}}}
-  return{ok:true,data:{me:{follows:u.follows,attends:u.attend}}}}
 async function aoApi(m,path,b,idem){if(!aoUid())return{ok:false,code:'login_required'};
-  if(typeof nbqOn==='function'&&nbqOn()){const r=await NBQ_NET.call(m,path,{body:b,idem});if(r.status!==404||!(path==='/api/watch/summary'||AO_PUT[path.slice(11)]))return r}
-  return aoFake(m,path,b)}
+  return typeof nbqOn==='function'&&nbqOn()?NBQ_NET.call(m,path,{body:b,idem}):{ok:false,code:'offline'}}   // 演示模式没有服务器
 /* 画：日期条橙点 + 当天面板的「关注的球员出场」 + 球员弹层里的按钮，都按 AOM.follows 就地改，不重画整页 */
 function aoMarks(){const doc=AO.doc;if(!doc)return;
   if(aoTicketKey()!==AO_TK)aoDraw();   // 票根卡出现 / 消失 / 换了一场：整页重画，再往下按最新状态标

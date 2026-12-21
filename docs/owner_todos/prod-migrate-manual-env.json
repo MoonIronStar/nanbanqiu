@@ -1,0 +1,1 @@
+{"id":"prod-migrate-manual-env","title":"GitHub → Settings → Environments → New environment，名字 production-migrate-manual：勾 Required reviewers 选 SMG562，Deployment branches 选 Selected branches 只加 main，保存（ADR 0012 补充 11：撤不回的正式库迁移留人工批）；不用放任何 Secret。做完在对话里说一声，AI 记回执。回退：删掉这个环境，撤不回的迁移会停下不执行","blocks":"撤不回的迁移人工批（没建好之前，这类迁移会停下不执行，不会自动跑）"}

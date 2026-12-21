@@ -10757,3 +10757,1495 @@ end $$;
 revoke execute on function api_watch_meets(uuid[], int) from public, anon, authenticated, nbq_viewer, nbq_admin;
 grant execute on function api_watch_meets(uuid[], int) to nbq_user, nbq_service;
 insert into schema_migrations(version) values ('20261223_watch_meet_read') on conflict do nothing;
+
+-- 提示协调器看板（T8 #1432，方案 docs/提示与弹层系统梳理_2026-12-11.md §13；可重复执行，内容与 schema.sql 同名段落一致）。纯新增：两个统计函数，不改表、不动已有数据。
+--   数据 = 前台埋点 prompt_shown / prompt_suppressed（#1539，提示协调器开着时才发）；「一次打开」= 同一台设备（anon_id）同一个 props.open（页面载入时生成）。
+--   · prompt_opens：每次打开出了几个提示（0 / 1 / 2 / 3 个及以上，四行总在，没数据时全 0），验证 §1.4 第 2 条「一次打开最多一个自动提示」；只有被挡、没出提示的打开算 0 个；未登记的提示编号不计
+--   · prompt_by_id：每个提示出现几次、被挡几次和被挡原因（只认已登记的 9 个提示编号，别的编号不计）
+--   · 只返回次数，不返回任何人；定义者身份运行，只读角色可调用
+create or replace function prompt_opens(p_from timestamptz, p_to timestamptz)
+returns table(prompts text, n bigint) language sql stable security definer set search_path = public as $$
+  with o as (select e.anon_id, e.props->>'open' as op, count(*) filter (where e.event = 'prompt_shown') as n
+               from events e
+              where e.event in ('prompt_shown', 'prompt_suppressed') and e.occurred_at >= p_from and e.occurred_at < p_to and coalesce(e.props->>'open', '') <> ''
+                and e.props->>'id' in ('acct_block', 'geo_auto', 'push_auto', 'a2hs_gate', 'intro_bar', 'notif_card', 'push_nudge', 'a2hs_applied', 'a2hs_wxbar')
+              group by 1, 2),
+  b(k, label) as (values (0, '0 个'), (1, '1 个'), (2, '2 个'), (3, '3 个及以上'))
+  select b.label, count(o.op) from b left join o on least(o.n, 3) = b.k group by b.k, b.label order by b.k $$;
+create or replace function prompt_by_id(p_from timestamptz, p_to timestamptz)
+returns table(prompt text, shown bigint, suppressed bigint, held bigint, busy bigint, sys_budget bigint, ctx_budget bigint, outranked bigint, other bigint)
+language sql stable security definer set search_path = public as $$
+  with m(id, name, k) as (values ('acct_block', '账号受限提示', 1), ('geo_auto', '定位询问', 2), ('push_auto', '推送询问', 3), ('a2hs_gate', '登录前放到桌面', 4),
+         ('intro_bar', '首页引导条', 5), ('notif_card', '通知页顶部卡', 6), ('push_nudge', '申请 / 邀约后的提醒卡', 7), ('a2hs_applied', '申请后放到桌面', 8), ('a2hs_wxbar', '微信里换浏览器横条', 9)),
+  e as (select x.event, x.props->>'id' as id, x.props->>'reason' as r from events x
+         where x.event in ('prompt_shown', 'prompt_suppressed') and x.occurred_at >= p_from and x.occurred_at < p_to)
+  select m.name, count(*) filter (where e.event = 'prompt_shown'), count(*) filter (where e.event = 'prompt_suppressed'),
+         count(*) filter (where e.event = 'prompt_suppressed' and e.r = 'held'), count(*) filter (where e.event = 'prompt_suppressed' and e.r = 'busy'),
+         count(*) filter (where e.event = 'prompt_suppressed' and e.r = 'sys_budget'), count(*) filter (where e.event = 'prompt_suppressed' and e.r = 'ctx_budget'),
+         count(*) filter (where e.event = 'prompt_suppressed' and e.r = 'outranked'),
+         count(*) filter (where e.event = 'prompt_suppressed' and coalesce(e.r, '') not in ('held', 'busy', 'sys_budget', 'ctx_budget', 'outranked'))
+    from e join m on m.id = e.id group by m.name, m.k order by m.k $$;
+revoke execute on function prompt_opens(timestamptz, timestamptz) from public, nbq_user, nbq_service;
+revoke execute on function prompt_by_id(timestamptz, timestamptz) from public, nbq_user, nbq_service;
+grant execute on function prompt_opens(timestamptz, timestamptz) to nbq_admin, nbq_viewer;
+grant execute on function prompt_by_id(timestamptz, timestamptz) to nbq_admin, nbq_viewer;
+
+insert into schema_migrations(version) values ('20261224_prompt_stats') on conflict do nothing;
+
+-- 提示协调器看板第二版（T8 #1432 独立复核后改口径；可重复执行，内容与 schema.sql 同名段落一致）。只用 create or replace 换两个函数的算法，输出列不变，不改表、不动已有数据。
+--   为什么另起一版：20261224_prompt_stats 已在测试库按第一版跑过并记为完成，原文件改了不会重跑；输出列不变才能 create or replace，不用 drop。
+--   数据 = 前台埋点 prompt_shown / prompt_suppressed（#1539，提示协调器开着时才发）；「一次打开」= 同一台设备（anon_id）同一个 props.open（页面载入时生成）。
+--   · prompt_opens：每次打开出了几个提示（0 / 1 / 2 / 3 个及以上，四行总在，没数据时全 0），验证 §1.4 第 2 条「一次打开最多一个自动提示」；按出过的不同提示个数（同一提示重复上报只算 1 个）；只有被挡、没出提示的打开算 0 个；未登记的提示编号、没带 open 的事件不计
+--   · prompt_by_id：每个提示出现几次、被挡几次和被挡原因（9 行总在，没出现过的全 0；只认已登记的 9 个提示编号；按事件条数，没带 open 的也算）
+--   · 只返回次数，不返回任何人；定义者身份运行，只读角色可调用
+create or replace function prompt_opens(p_from timestamptz, p_to timestamptz)
+returns table(prompts text, n bigint) language sql stable security definer set search_path = public as $$
+  with o as (select e.anon_id, e.props->>'open' as op, count(distinct e.props->>'id') filter (where e.event = 'prompt_shown') as n
+               from events e
+              where e.event in ('prompt_shown', 'prompt_suppressed') and e.occurred_at >= p_from and e.occurred_at < p_to and coalesce(e.props->>'open', '') <> ''
+                and e.props->>'id' in ('acct_block', 'geo_auto', 'push_auto', 'a2hs_gate', 'intro_bar', 'notif_card', 'push_nudge', 'a2hs_applied', 'a2hs_wxbar')
+              group by 1, 2),
+  b(k, label) as (values (0, '0 个'), (1, '1 个'), (2, '2 个'), (3, '3 个及以上'))
+  select b.label, count(o.op) from b left join o on least(o.n, 3) = b.k group by b.k, b.label order by b.k $$;
+create or replace function prompt_by_id(p_from timestamptz, p_to timestamptz)
+returns table(prompt text, shown bigint, suppressed bigint, held bigint, busy bigint, sys_budget bigint, ctx_budget bigint, outranked bigint, other bigint)
+language sql stable security definer set search_path = public as $$
+  with m(id, name, k) as (values ('acct_block', '账号受限提示', 1), ('geo_auto', '定位询问', 2), ('push_auto', '推送询问', 3), ('a2hs_gate', '登录前放到桌面', 4),
+         ('intro_bar', '首页引导条', 5), ('notif_card', '通知页顶部卡', 6), ('push_nudge', '申请 / 邀约后的提醒卡', 7), ('a2hs_applied', '申请后放到桌面', 8), ('a2hs_wxbar', '微信里换浏览器横条', 9)),
+  e as (select x.event, x.props->>'id' as id, x.props->>'reason' as r from events x
+         where x.event in ('prompt_shown', 'prompt_suppressed') and x.occurred_at >= p_from and x.occurred_at < p_to)
+  select m.name, count(*) filter (where e.event = 'prompt_shown'), count(*) filter (where e.event = 'prompt_suppressed'),
+         count(*) filter (where e.event = 'prompt_suppressed' and e.r = 'held'), count(*) filter (where e.event = 'prompt_suppressed' and e.r = 'busy'),
+         count(*) filter (where e.event = 'prompt_suppressed' and e.r = 'sys_budget'), count(*) filter (where e.event = 'prompt_suppressed' and e.r = 'ctx_budget'),
+         count(*) filter (where e.event = 'prompt_suppressed' and e.r = 'outranked'),
+         count(*) filter (where e.event = 'prompt_suppressed' and coalesce(e.r, '') not in ('held', 'busy', 'sys_budget', 'ctx_budget', 'outranked'))
+    from m left join e on e.id = m.id group by m.name, m.k order by m.k $$;
+revoke execute on function prompt_opens(timestamptz, timestamptz) from public, nbq_user, nbq_service;
+revoke execute on function prompt_by_id(timestamptz, timestamptz) from public, nbq_user, nbq_service;
+grant execute on function prompt_opens(timestamptz, timestamptz) to nbq_admin, nbq_viewer;
+grant execute on function prompt_by_id(timestamptz, timestamptz) to nbq_admin, nbq_viewer;
+
+insert into schema_migrations(version) values ('20261225_prompt_stats_v2') on conflict do nothing;
+
+-- 墨尔本网球墙地图 PR1（方案 handoff/tennis-wall-map/方案.md §2）：通用「地图图层」三张表 + 网球墙这一层 + 场边常驻话题 walls。可重复运行，纯新增。
+--   · 不做「网球墙表」：一层一行 map_layers（网球墙 = wall；将来免费球场 = free_court，只多一行配置），点在 map_places，「感受」= 场边帖（sb_posts），用 map_place_posts 挂到点上
+--   · 网球墙只收客观信息：名字（可空）、位置、类型（kinds 里二选一）；attrs 恒为 {}（免费球场以后按 map_layers.attrs 校验）
+--   · 写入一律走接口函数（PR2 的 api_map_*，security definer）；三张表前台角色一律不能直接读写
+--   · 场边常驻话题 walls 先不上线（active = false、suggest = false），城市只限墨尔本；上线时由后台场边配置打开
+--   · 旧的空表 hitting_walls 不动（它的列都是这次去掉的客观信息；删表不可逆，要所有者单独点头）
+-- 回退：纯新增，前台开关 NBQ_MAP_ON 关着就没有入口；三张表可 drop（先 drop map_place_posts、map_places，再 drop map_layers，最后删话题行 walls）。
+insert into sb_topics(id, title, kind, intro, ask, starters, photo_tags, suggest, active, sort, city) values
+ ('walls', '墨尔本网球墙', 'evergreen', '球友标出来的对墙练习好地方', '打起来感觉怎么样？', '{这面墙回弹,人多不多：,最适合来的时间是}', '{}', false, false, 5, 'melb')
+on conflict (id) do nothing;
+-- 场边配置（后台「场边配置」页）以最新一个版本为准：直接加的话题要存成一个新版本，否则后台每份草稿都会多出「话题」改动、退回时也对不上。
+--   只在最新版本和正式表不一致时存一版（重复运行不会多存）；published_by 为空 = 系统迁移
+insert into sb_config_versions(config, note)
+select sb_config_export(), '加场边常驻话题 #墨尔本网球墙（网球墙地图，先不上线）'
+ where exists (select 1 from sb_config_versions)
+   and (select config from sb_config_versions order by version desc limit 1) is distinct from sb_config_export();
+
+create table if not exists map_layers (
+  key        text primary key check (key ~ '^[a-z][a-z0-9_]{1,23}$'),
+  city       text not null references cities(key),
+  title      text not null check (char_length(btrim(title)) between 1 and 20),
+  topic_id   text not null references sb_topics(id),                      -- 感受发在哪个场边话题
+  kinds      jsonb not null check (jsonb_typeof(kinds) = 'array' and jsonb_array_length(kinds) between 1 and 6),   -- [{k:'wall', t:'正式练习墙'}, …]，提交时必选其一
+  attrs      jsonb not null default '[]' check (jsonb_typeof(attrs) = 'array'),                                  -- 客观信息的选项；网球墙为空
+  photo_max  smallint not null default 1 check (photo_max between 0 and 3),
+  dup_m      smallint not null default 150 check (dup_m between 20 and 1000),   -- 查重半径（米）
+  active     boolean not null default true,                               -- 关掉 = 接口不再收新点和新感受（已有的照常能看）
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists map_places (
+  id            uuid primary key default gen_random_uuid(),
+  no            bigint generated by default as identity unique,   -- 短编号，分享链接 /w/<no> 用
+  layer         text not null references map_layers(key),
+  kind          text not null check (kind ~ '^[a-z][a-z0-9_]{0,23}$'),   -- 必须在本层 kinds 里（由接口函数检查）
+  name          text check (name is null or char_length(btrim(name)) between 1 and 30),   -- 空 = 前台按「区 + 类型」显示
+  location      geography(point, 4326) not null,
+  suburb        text,                                                     -- 服务端按坐标算
+  city          text not null references cities(key),
+  attrs         jsonb not null default '{}' check (jsonb_typeof(attrs) = 'object'),
+  status        text not null default 'pending' check (status in ('pending','verified','rejected','merged','hidden')),
+  merged_into   uuid references map_places(id),
+  submitted_by  uuid references users(id) on delete set null,
+  reviewed_by   uuid references admin_users(id),
+  reviewed_at   timestamptz,
+  reject_reason text check (reject_reason is null or reject_reason in ('dup','place','unplayable','private','photo','other')),
+  cover_post_id uuid references sb_posts(id) on delete set null,          -- 封面用哪条感受的照片
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  check ((status = 'merged') = (merged_into is not null)),
+  check (merged_into is null or merged_into <> id),
+  check (status <> 'rejected' or reject_reason is not null)
+);
+create index if not exists map_places_gix on map_places using gist (location);
+create index if not exists map_places_layer on map_places (layer, status);
+create index if not exists map_places_by on map_places (submitted_by, created_at desc) where submitted_by is not null;
+
+create table if not exists map_place_posts (                -- 感受（场边帖）挂在哪个点上：一帖只属于一个点
+  post_id    uuid primary key references sb_posts(id) on delete cascade,
+  place_id   uuid not null references map_places(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+create index if not exists map_place_posts_place on map_place_posts (place_id, created_at desc);
+
+alter table map_layers enable row level security; alter table map_places enable row level security; alter table map_place_posts enable row level security;
+drop policy if exists svc_all on map_layers; create policy svc_all on map_layers to nbq_service using (true) with check (true);
+drop policy if exists svc_all on map_places; create policy svc_all on map_places to nbq_service using (true) with check (true);
+drop policy if exists svc_all on map_place_posts; create policy svc_all on map_place_posts to nbq_service using (true) with check (true);
+revoke all on map_layers, map_places, map_place_posts from public, anon, authenticated, nbq_viewer, nbq_user, nbq_admin;
+grant all on map_layers, map_places, map_place_posts to nbq_service;
+
+insert into map_layers(key, city, title, topic_id, kinds, attrs, photo_max, dup_m) values
+ ('wall', 'melb', '墨尔本网球墙', 'walls', '[{"k":"wall","t":"正式练习墙"},{"k":"spot","t":"适合对墙打"}]', '[]', 1, 150)
+on conflict (key) do nothing;
+
+insert into schema_migrations(version) values ('20261227_map_layers') on conflict do nothing;
+
+-- 地图图层 · 接口函数（迁移 20261228_map_api，ADR 0033，技术方案 §3）。可重复运行；纯新增：新函数、新限频规则、新后台权限、通知类型加两个值，
+--   并重定义 api_export_me（只多一个 map 键，其余逐字不变）。
+--   · 感受 = 场边帖（话题 = 图层的 topic_id，forever = true）；待审核点上的感受写成 hidden + hidden_reason = 'map_pending'（作者在「我发过的」照常看到，别人看不到），
+--     通过时只放出 map_pending 的（被举报隐藏的不会被误放出来），驳回改成 map_rejected
+--   · 远程熄灭：off_map（读写都停）、off_map_write（只停标记和写感受），app_switches 里有一行 is_on = true 才算关
+--   · 照片可选（HAN 12-19）：新点和感受都是 0..photo_max 张
+--   · notif_kind 加 map_ok / map_no：只加枚举值，本迁移里的函数体到运行时才用到（同一事务里新枚举值不能用，55P04）
+-- 回退：开关 off_map 熄灭即可；函数可 drop，不动任何旧数据。
+
+alter type notif_kind add value if not exists 'map_ok';   -- 你标记的点通过了（附 sb_post_id = 你写的那条感受；新前台点开去这个点，旧前台打开帖子）
+alter type notif_kind add value if not exists 'map_no';   -- 你标记的点没通过（同上；帖子仍只你自己看得到）
+
+insert into rate_rules(rule, grp, win, max_hits, per_key, code, note) values
+ ('map_place_day',  'map_place', '24 hours', 3,  false, 'map_place_limit', '地图：每人每天标 3 个新点'),
+ ('map_place_week', 'map_place', '7 days',   10, false, 'map_place_limit', '地图：每人每周标 10 个新点'),
+ ('map_feel_day',   'map_feel',  '24 hours', 10, false, 'map_feel_limit',  '地图：每人每天写 10 条感受')
+on conflict (rule) do nothing;
+
+insert into admin_perms(action, label, roles, need_reason) values
+ ('map.review', '地图：审核用户标的点（通过 / 合并 / 驳回 / 下线）', '{owner,operator}', false)
+on conflict (action) do nothing;   -- 新权限，没有旧行可改；用 do nothing 让正式库迁移按「能撤回」自动执行（12-19 口径）
+
+create or replace function map_gate(p_write boolean default false) returns void language plpgsql stable security definer set search_path = public as $$
+begin
+  if exists (select 1 from app_switches where key = 'off_map' and is_on) or (p_write and exists (select 1 from app_switches where key = 'off_map_write' and is_on)) then
+    perform nbq_err('map_off');
+  end if;
+end $$;
+
+-- 一个点给前台的样子（列表和详情同一份）：u = 看的人（可空）。封面只给看得到的帖；感受数 / 最近一条只算公开的
+create or replace function map_place_json(pl map_places, u uuid) returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  return jsonb_build_object('id', pl.id, 'no', pl.no, 'layer', pl.layer, 'kind', pl.kind, 'name', pl.name, 'suburb', pl.suburb,
+    'lat', round(st_y(pl.location::geometry)::numeric, 6), 'lng', round(st_x(pl.location::geometry)::numeric, 6), 'attrs', pl.attrs, 'status', pl.status,
+    'mine', coalesce(pl.submitted_by = u, false), 'created_at', pl.created_at,
+    'reject_reason', case when pl.submitted_by = u then pl.reject_reason end,
+    'cover', (select jsonb_build_object('post_id', s.id, 'user_id', s.user_id, 'photo_count', s.photo_count, 'public', sb_post_public(s.id, u))
+                from sb_posts s where s.id = pl.cover_post_id and s.deleted_at is null and s.photo_count > 0 and (sb_post_public(s.id, u) or s.user_id = u)),
+    'feels', (select count(*) from map_place_posts m where m.place_id = pl.id and sb_post_public(m.post_id, u)),
+    'last', (select jsonb_build_object('body', s.body, 'at', s.publish_at) from map_place_posts m join sb_posts s on s.id = m.post_id
+              where m.place_id = pl.id and sb_post_public(s.id, u) order by s.publish_at desc, s.id desc limit 1));
+end
+$$;
+
+-- 写一条感受（新点的第一条 / 已验证点上的新一条）：检查同场边发帖（字数、链接、照片键、去重），话题楼层加一，挂到点上
+create or replace function map_feel_insert(u uuid, l map_layers, p_place uuid, p_body text, p_photos jsonb, p_pending boolean) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare b text := btrim(coalesce(p_body, '')); ph jsonb := coalesce(p_photos, '[]'::jsonb); x jsonb; fl int; pid uuid; i int := 0;
+begin
+  if char_length(b) < 1 or char_length(b) > sb_setting('post_max_len') then perform nbq_err('invalid', 'body'); end if;
+  if b ~* '(https?://|www\.|[a-z0-9-]+\.(com|net|org|au|cn|io|me|co)(\M|/))' then perform nbq_err('message_link'); end if;
+  if jsonb_typeof(ph) <> 'array' or jsonb_array_length(ph) > least(l.photo_max, 3) then perform nbq_err('invalid', 'photos'); end if;
+  for x in select * from jsonb_array_elements(ph) loop
+    if jsonb_typeof(x) <> 'object' or coalesce(x->>'key', '') !~ ('^sb/' || u::text || '/[A-Za-z0-9_-]{8,64}\.(jpg|webp)$') then perform nbq_err('invalid', 'photos'); end if;
+  end loop;
+  if (select count(distinct e->>'key') from jsonb_array_elements(ph) e) <> jsonb_array_length(ph) then perform nbq_err('invalid', 'photos'); end if;
+  perform nbq_rate(u::text, 'sb_post');
+  update sb_topics set post_count = post_count + 1, sunk_at = null, updated_at = now() where id = l.topic_id returning post_count into fl;   -- 行锁：同时发也不会重号
+  if fl is null then perform nbq_err('not_found', 'topic'); end if;
+  insert into sb_posts(user_id, city, body, topic_id, floor, photo_count, forever, status, hidden_reason)
+  values (u, l.city, b, l.topic_id, fl, jsonb_array_length(ph), true, case when p_pending then 'hidden' else 'visible' end, case when p_pending then 'map_pending' end)
+  returning id into pid;
+  for x in select * from jsonb_array_elements(ph) loop
+    insert into sb_photos(post_id, idx, storage_key, width, height) values (pid, i, x->>'key', nullif(x->>'w', '')::int, nullif(x->>'h', '')::int);
+    i := i + 1;
+  end loop;
+  insert into map_place_posts(post_id, place_id) values (pid, p_place);
+  return pid;
+end $$;
+
+-- 读：整层（没登录也能看）。只给已验证的点 + 自己提交还在审核的
+create or replace function api_map_list(p_layer text) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare u uuid := nbq_uid(); l map_layers;
+begin
+  perform map_gate();
+  select * into l from map_layers where key = p_layer;
+  if not found then perform nbq_err('not_found', 'layer'); end if;
+  return jsonb_build_object(
+    'layer', jsonb_build_object('key', l.key, 'title', l.title, 'city', l.city, 'topic_id', l.topic_id, 'kinds', l.kinds, 'attrs', l.attrs,
+                                'photo_max', l.photo_max, 'dup_m', l.dup_m, 'active', l.active),
+    'places', coalesce((select jsonb_agg(map_place_json(pl, u) order by pl.no) from map_places pl
+                         where pl.layer = l.key and (pl.status = 'verified' or (u is not null and pl.submitted_by = u and pl.status = 'pending'))), '[]'::jsonb));
+end $$;
+
+-- 读：一个点 + 一页感受的帖子 id（帖子内容由接口层按场边同一套行级权限取）。已合并的回 moved_to；下线 / 不存在 / 别人的待审核 = not_found
+--   自己提交的待审核、被驳回的，自己看得到（含驳回原因）
+create or replace function api_map_get(p_layer text, p_no bigint, p_ts timestamptz default null, p_id uuid default null, p_lim int default 20) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare u uuid := nbq_uid(); pl map_places; n int := 0;
+begin
+  perform map_gate();
+  select * into pl from map_places where no = p_no and layer = p_layer;
+  if found and pl.status = 'merged' then
+    while found and pl.status = 'merged' and n < 10 loop select * into pl from map_places where id = pl.merged_into; n := n + 1; end loop;
+    if found and pl.status = 'verified' then return jsonb_build_object('moved_to', pl.no); end if;
+    perform nbq_err('not_found');
+  end if;
+  if not found or not (pl.status = 'verified' or (u is not null and pl.submitted_by = u and pl.status in ('pending', 'rejected'))) then perform nbq_err('not_found'); end if;
+  return jsonb_build_object('place', map_place_json(pl, u),
+    'feel_ids', coalesce((select jsonb_agg(x.id) from (
+        select s.id from map_place_posts m join sb_posts s on s.id = m.post_id
+         where m.place_id = pl.id and s.deleted_at is null and (sb_post_public(s.id, u) or (u is not null and s.user_id = u))
+           and (p_ts is null or (s.publish_at, s.id) < (p_ts, p_id))
+         order by s.publish_at desc, s.id desc limit greatest(1, least(coalesce(p_lim, 20), 50)) + 1) x), '[]'::jsonb));
+end $$;
+
+-- 标点前查重：这个位置 dup_m 米内已验证的点 + 自己在审核的点，近的在前
+create or replace function api_map_nearby(p_layer text, p_lat float8, p_lng float8) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare u uuid := nbq_me(); l map_layers; loc geography;
+begin
+  perform map_gate();
+  select * into l from map_layers where key = p_layer;
+  if not found then perform nbq_err('not_found', 'layer'); end if;
+  if p_lat is null or p_lng is null or p_lat not between -90 and 90 or p_lng not between -180 and 180 then perform nbq_err('invalid', 'location'); end if;
+  loc := st_setsrid(st_makepoint(p_lng, p_lat), 4326)::geography;
+  return coalesce((select jsonb_agg(map_place_json(pl, u) || jsonb_build_object('m', round(st_distance(pl.location, loc))) order by st_distance(pl.location, loc))
+    from (select * from map_places pl where pl.layer = l.key and st_dwithin(pl.location, loc, l.dup_m)
+            and (pl.status = 'verified' or (pl.submitted_by = u and pl.status = 'pending')) order by pl.location <-> loc limit 10) pl), '[]'::jsonb);
+end $$;
+
+-- 写：标一个新点 + 第一条感受（照片可选）。新点先待审核
+create or replace function api_map_submit(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_sb_gate(); l map_layers; ct cities; k text; nm text; lat float8; lng float8; loc geography; sub text; pl map_places; pid uuid; a jsonb; ak text;
+begin
+  perform map_gate(true);
+  if jsonb_typeof(p) is distinct from 'object' then perform nbq_err('invalid'); end if;
+  select * into l from map_layers where key = p->>'layer';
+  if not found then perform nbq_err('not_found', 'layer'); end if;
+  if not l.active then perform nbq_err('map_closed'); end if;
+  if (select created_at from users where id = u) > now() - interval '24 hours' then perform nbq_err('map_new_account'); end if;
+  k := p->>'kind';
+  if k is null or not exists (select 1 from jsonb_array_elements(l.kinds) x where x->>'k' = k) then perform nbq_err('invalid', 'kind'); end if;
+  if jsonb_typeof(coalesce(p->'name', 'null'::jsonb)) not in ('null', 'string') then perform nbq_err('invalid', 'name'); end if;
+  nm := nullif(btrim(coalesce(p->>'name', '')), '');
+  if char_length(nm) > 30 then perform nbq_err('invalid', 'name'); end if;
+  if nm ~* '(https?://|www\.|[a-z0-9-]+\.(com|net|org|au|cn|io|me|co)(\M|/))' then perform nbq_err('message_link'); end if;
+  a := coalesce(p->'attrs', '{}'::jsonb);   -- 只收本层 attrs 里登记过的键，值是 ≤ 20 字的文字（网球墙没有客观信息，必须为空）
+  if jsonb_typeof(a) <> 'object' then perform nbq_err('invalid', 'attrs'); end if;
+  for ak in select jsonb_object_keys(a) loop
+    if not exists (select 1 from jsonb_array_elements(l.attrs) x where x->>'k' = ak) or jsonb_typeof(a->ak) <> 'string' or char_length(a->>ak) > 20 then perform nbq_err('invalid', 'attrs'); end if;
+  end loop;
+  if jsonb_typeof(p->'lat') is distinct from 'number' or jsonb_typeof(p->'lng') is distinct from 'number' then perform nbq_err('invalid', 'location'); end if;
+  lat := (p->>'lat')::float8; lng := (p->>'lng')::float8;
+  if lat not between -90 and 90 or lng not between -180 and 180 then perform nbq_err('invalid', 'location'); end if;
+  loc := st_setsrid(st_makepoint(lng, lat), 4326)::geography;
+  select * into ct from cities where key = l.city;
+  if ct.status not in ('beta', 'on') then perform nbq_err('city_closed', l.city); end if;
+  if not st_dwithin(loc, ct.center, ct.radius_km * 1000) then perform nbq_err('map_out_of_city'); end if;
+  perform nbq_rate(u::text, 'map_place');
+  select s.name into sub from suburbs s where st_dwithin(s.centroid, loc, 5000) order by s.centroid <-> loc limit 1;
+  insert into map_places(layer, kind, name, location, suburb, city, attrs, submitted_by) values (l.key, k, nm, loc, sub, l.city, a, u) returning * into pl;
+  pid := map_feel_insert(u, l, pl.id, p->>'body', p->'photos', true);
+  update map_places set cover_post_id = pid where id = pl.id and exists (select 1 from sb_posts where id = pid and photo_count > 0);
+  return jsonb_build_object('id', pl.id, 'no', pl.no, 'status', 'pending', 'suburb', sub, 'post_id', pid);
+end $$;
+
+-- 写：给已验证的点写感受（照片可选，不先审）。同一个人同一个点 30 天一条；点还没封面而这条带图 → 成为封面
+create or replace function api_map_feel(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_sb_gate(); l map_layers; pl map_places; pid uuid; n bigint;
+begin
+  perform map_gate(true);
+  if jsonb_typeof(p) is distinct from 'object' or jsonb_typeof(p->'no') is distinct from 'number' then perform nbq_err('invalid', 'no'); end if;
+  n := (p->>'no')::bigint;
+  select * into pl from map_places where no = n for update;
+  if not found or pl.status <> 'verified' then perform nbq_err('not_found'); end if;
+  select * into l from map_layers where key = pl.layer;
+  if not l.active then perform nbq_err('map_closed'); end if;
+  if exists (select 1 from map_place_posts m join sb_posts s on s.id = m.post_id
+              where m.place_id = pl.id and s.user_id = u and s.deleted_at is null and s.created_at > now() - interval '30 days') then
+    perform nbq_err('map_feel_once');
+  end if;
+  perform nbq_rate(u::text, 'map_feel');
+  pid := map_feel_insert(u, l, pl.id, p->>'body', p->'photos', false);
+  update map_places set cover_post_id = pid, updated_at = now()
+   where id = pl.id and exists (select 1 from sb_posts where id = pid and photo_count > 0)
+     and (cover_post_id is null or not exists (select 1 from sb_posts s where s.id = map_places.cover_post_id and s.status = 'visible' and s.deleted_at is null and s.photo_count > 0));
+  return jsonb_build_object('id', pid, 'no', pl.no);
+end $$;
+
+-- ---------- 后台：审核队列 + 审核（权限 map.review；只读角色只能看队列）----------
+create or replace function admin_map_list(p_layer text, p_status text default 'pending', p_limit int default 50) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if nbq_admin_id() is null then perform nbq_err('admin_session_expired'); end if;
+  if p_status not in ('pending','verified','rejected','merged','hidden') then perform nbq_err('invalid', 'status'); end if;
+  return coalesce((select jsonb_agg(x.j order by x.created_at) from (
+    select pl.created_at, jsonb_build_object('id', pl.id, 'no', pl.no, 'layer', pl.layer, 'kind', pl.kind, 'name', pl.name, 'suburb', pl.suburb,
+      'lat', round(st_y(pl.location::geometry)::numeric, 6), 'lng', round(st_x(pl.location::geometry)::numeric, 6), 'status', pl.status,
+      'reject_reason', pl.reject_reason, 'created_at', pl.created_at, 'reviewed_at', pl.reviewed_at,
+      'by', (select jsonb_build_object('id', u.id, 'nickname', u.nickname, 'joined', u.created_at, 'status', u.status,
+                 'places', (select count(*) from map_places z where z.submitted_by = u.id),
+                 'rejected', (select count(*) from map_places z where z.submitted_by = u.id and z.status = 'rejected')) from users u where u.id = pl.submitted_by),
+      'posts', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'user_id', s.user_id, 'body', s.body, 'photo_count', s.photo_count, 'status', s.status,
+                 'hidden_reason', s.hidden_reason, 'at', s.created_at) order by s.created_at) from map_place_posts m join sb_posts s on s.id = m.post_id
+                 where m.place_id = pl.id and s.deleted_at is null), '[]'::jsonb),
+      'near', coalesce((select jsonb_agg(jsonb_build_object('id', z.id, 'no', z.no, 'name', z.name, 'kind', z.kind, 'status', z.status, 'm', round(st_distance(z.location, pl.location))) order by st_distance(z.location, pl.location))
+                 from map_places z where z.layer = pl.layer and z.id <> pl.id and z.status in ('verified','pending') and st_dwithin(z.location, pl.location, greatest(l.dup_m, 150))), '[]'::jsonb)) as j
+    from map_places pl join map_layers l on l.key = pl.layer
+   where pl.layer = p_layer and pl.status = p_status
+   order by pl.created_at limit greatest(1, least(coalesce(p_limit, 50), 200))) x), '[]'::jsonb);
+end $$;
+
+--   verify：待审核 / 已下线 → 已验证（可顺手改名字、类型）；放出 map_pending 的感受；通知提交人
+--   merge：并到同层已验证的另一个点（感受搬过去并放出）；通知提交人
+--   reject：要原因；感受改 map_rejected（仍只作者看得到）；通知提交人
+--   hide：已验证 → 下线（地图上不再出现；感受留在场边话题里）
+create or replace function admin_map_review(p_place uuid, p_action text, p jsonb default '{}'::jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare adm uuid; pl map_places; l map_layers; tg map_places; k text; nm text; first_post uuid; r text;
+begin
+  if p_action not in ('verify','merge','reject','hide') then perform nbq_err('invalid', 'action'); end if;
+  p := coalesce(p, '{}'::jsonb);
+  adm := nbq_admin_act('map.review', 'map:' || p_place, null, jsonb_build_object('action', p_action) || p);
+  select * into pl from map_places where id = p_place for update;
+  if not found then perform nbq_err('not_found'); end if;
+  select * into l from map_layers where key = pl.layer;
+  select m.post_id into first_post from map_place_posts m join sb_posts s on s.id = m.post_id where m.place_id = pl.id and s.user_id = pl.submitted_by order by s.created_at limit 1;
+  if p_action = 'verify' then
+    if pl.status not in ('pending','hidden') then perform nbq_err('state_changed'); end if;
+    k := coalesce(nullif(p->>'kind', ''), pl.kind);
+    if not exists (select 1 from jsonb_array_elements(l.kinds) x where x->>'k' = k) then perform nbq_err('invalid', 'kind'); end if;
+    nm := case when p ? 'name' then nullif(btrim(coalesce(p->>'name', '')), '') else pl.name end;
+    if char_length(nm) > 30 then perform nbq_err('invalid', 'name'); end if;
+    update map_places set status = 'verified', kind = k, name = nm, reviewed_by = adm, reviewed_at = now(), reject_reason = null, updated_at = now() where id = pl.id;
+    update sb_posts set status = 'visible', hidden_reason = null where id in (select post_id from map_place_posts where place_id = pl.id) and status = 'hidden' and hidden_reason = 'map_pending';
+    if pl.status = 'pending' and pl.submitted_by is not null then
+      insert into notifications(user_id, kind, sb_post_id) values (pl.submitted_by, 'map_ok', first_post);
+    end if;
+  elsif p_action = 'merge' then
+    if pl.status <> 'pending' then perform nbq_err('state_changed'); end if;
+    begin select * into tg from map_places where id = (p->>'into')::uuid for update; exception when others then perform nbq_err('invalid', 'into'); end;
+    if tg.id is null or tg.id = pl.id or tg.layer <> pl.layer or tg.status <> 'verified' then perform nbq_err('invalid', 'into'); end if;
+    update map_place_posts set place_id = tg.id where place_id = pl.id;
+    update sb_posts set status = 'visible', hidden_reason = null where id in (select post_id from map_place_posts where place_id = tg.id) and status = 'hidden' and hidden_reason = 'map_pending';
+    update map_places set status = 'merged', merged_into = tg.id, cover_post_id = null, reviewed_by = adm, reviewed_at = now(), updated_at = now() where id = pl.id;
+    update map_places set cover_post_id = pl.cover_post_id, updated_at = now() where id = tg.id and cover_post_id is null and pl.cover_post_id is not null;
+    if pl.submitted_by is not null then insert into notifications(user_id, kind, sb_post_id) values (pl.submitted_by, 'map_ok', first_post); end if;
+  elsif p_action = 'reject' then
+    if pl.status <> 'pending' then perform nbq_err('state_changed'); end if;
+    r := p->>'reason';
+    if r is null or r not in ('dup','place','unplayable','private','photo','other') then perform nbq_err('invalid', 'reason'); end if;
+    update map_places set status = 'rejected', reject_reason = r, reviewed_by = adm, reviewed_at = now(), updated_at = now() where id = pl.id;
+    update sb_posts set hidden_reason = 'map_rejected' where id in (select post_id from map_place_posts where place_id = pl.id) and status = 'hidden' and hidden_reason = 'map_pending';
+    if pl.submitted_by is not null then insert into notifications(user_id, kind, sb_post_id) values (pl.submitted_by, 'map_no', first_post); end if;
+  else
+    if pl.status <> 'verified' then perform nbq_err('state_changed'); end if;
+    update map_places set status = 'hidden', reviewed_by = adm, reviewed_at = now(), updated_at = now() where id = pl.id;
+  end if;
+  return map_place_json((select x from map_places x where x.id = pl.id), null);
+end $$;
+
+-- 后台看审核中的图：只认挂在地图点上的感受、没被拿掉的图；返回存储键给后台接口去取（不给前台）
+create or replace function admin_map_photo_key(p_post uuid, p_idx int) returns text language plpgsql stable security definer set search_path = public as $$
+begin
+  if nbq_admin_id() is null then perform nbq_err('admin_session_expired'); end if;
+  return (select f.storage_key from sb_photos f join map_place_posts m on m.post_id = f.post_id where f.post_id = p_post and f.idx = p_idx and f.review <> 'removed');
+end $$;
+
+revoke execute on function map_gate(boolean), map_place_json(map_places, uuid), map_feel_insert(uuid, map_layers, uuid, text, jsonb, boolean) from public, anon, authenticated, nbq_viewer, nbq_admin, nbq_user;
+grant execute on function map_gate(boolean), map_place_json(map_places, uuid), map_feel_insert(uuid, map_layers, uuid, text, jsonb, boolean) to nbq_service;
+revoke execute on function api_map_list(text), api_map_get(text, bigint, timestamptz, uuid, int), api_map_nearby(text, float8, float8), api_map_submit(jsonb), api_map_feel(jsonb) from public, anon, authenticated, nbq_viewer, nbq_admin;
+grant execute on function api_map_list(text), api_map_get(text, bigint, timestamptz, uuid, int), api_map_nearby(text, float8, float8), api_map_submit(jsonb), api_map_feel(jsonb) to nbq_user, nbq_service;
+revoke execute on function admin_map_list(text, text, int), admin_map_review(uuid, text, jsonb), admin_map_photo_key(uuid, int) from public, anon, authenticated, nbq_user;
+grant execute on function admin_map_list(text, text, int), admin_map_photo_key(uuid, int) to nbq_admin, nbq_viewer;
+grant execute on function admin_map_review(uuid, text, jsonb) to nbq_admin;
+
+-- 导出我的数据：多一个 map 键（我标记的点；我在点上写的感受已在 sideline.posts 里），其余逐字不变
+create or replace function api_export_me() returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); out jsonb;
+begin
+  perform nbq_rate(u::text, 'export');
+  select jsonb_build_object(
+    'exported_at', now(),
+    'about', '这是南伴球保存的你的个人信息（隐私政策第 6 条）。不含别人对你的私下评价和举报人身份；有疑问请写信给 privacy@nanbanqiu.app。',
+    'profile', (select to_jsonb(x) - 'auth_id' - 'email_unsub_token' from users x where x.id = u),
+    'clubs', (select coalesce(jsonb_agg(jsonb_build_object('venue', v.name, 'since', c.created_at)), '[]') from user_clubs c join venues v on v.id = c.venue_id where c.user_id = u),
+    'suburb_picks', (select coalesce(jsonb_agg(to_jsonb(s) - 'user_id'), '[]') from user_suburb_picks s where s.user_id = u),
+    'games_hosted', (select coalesce(jsonb_agg(jsonb_build_object('share_code', g.share_code, 'starts_at', g.starts_at, 'venue', v.name, 'type', g.game_type, 'status', g.status, 'note', g.note) order by g.starts_at), '[]')
+                      from games g join venues v on v.id = g.venue_id where g.host_id = u),
+    'games_joined', (select coalesce(jsonb_agg(jsonb_build_object('share_code', g.share_code, 'starts_at', g.starts_at, 'venue', v.name, 'status', p.status, 'message', p.message,
+                       'applied_at', p.created_at, 'decided_at', p.decided_at, 'left_at', p.left_at, 'attendance', p.attendance) order by g.starts_at), '[]')
+                      from game_participants p join games g on g.id = p.game_id join venues v on v.id = g.venue_id where p.user_id = u and p.role = 'player'),
+    'invites', (select coalesce(jsonb_agg(jsonb_build_object('direction', case when i.from_user = u then 'sent' else 'received' end, 'other', o.nickname,
+                       'starts_at', i.starts_at, 'status', i.status, 'note', i.note, 'created_at', i.created_at) order by i.created_at), '[]')
+                 from invites i join users o on o.id = case when i.from_user = u then i.to_user else i.from_user end where u in (i.from_user, i.to_user)),
+    'messages', (select coalesce(jsonb_agg(jsonb_build_object('thread', m.thread_id, 'from', case when m.sender_id = u then '我' else s.nickname end, 'body', m.body, 'at', m.created_at) order by m.created_at), '[]')
+                  from messages m join users s on s.id = m.sender_id where thread_member(m.thread_id, u) and (m.sender_id = u or not m.hidden)),
+    'my_preferences', (select coalesce(jsonb_agg(jsonb_build_object('player', o.nickname, 'pref', p.pref, 'updated_at', p.updated_at)), '[]') from player_prefs p join users o on o.id = p.target_id where p.user_id = u),
+    'impressions_given', (select coalesce(jsonb_agg(jsonb_build_object('player', o.nickname, 'kinds', i.kinds, 'at', i.created_at)), '[]') from impressions i join users o on o.id = i.to_id where i.from_id = u),
+    'impressions_received_count', (select count(*) from impressions i where i.to_id = u),
+    'kudos_received_count', (select count(*) from kudos k where k.to_id = u),
+    'noshow_against_me', (select coalesce(jsonb_agg(jsonb_build_object('game', g.share_code, 'starts_at', g.starts_at)), '[]') from v_confirmed_noshow n join games g on g.id = n.game_id where n.user_id = u),
+    'appeals', (select coalesce(jsonb_agg(to_jsonb(a) - 'user_id'), '[]') from noshow_appeals a where a.user_id = u),
+    'reports_made', (select coalesce(jsonb_agg(jsonb_build_object('target_type', r.target_type, 'reason', r.reason, 'note', r.note, 'status', r.status, 'at', r.created_at)), '[]') from reports r where r.reporter_id = u),
+    'blocked', (select coalesce(jsonb_agg(jsonb_build_object('player', o.nickname, 'at', b.created_at)), '[]') from blocks b join users o on o.id = b.blocked_id where b.blocker_id = u),
+    -- 球拍 / UTR / 球友（#71，11-10）：自己填的 UTR 主页编号和确认时间已在 profile 里（users 整行）；这里补改动历史、球拍、球友关系和申请
+    --   球友申请：我发出的被「忽略」时导出里不显示被忽略（和界面一致，发起人永远不知道）：24 小时内算「等待中」，过期算「已失效」
+    'utr_history', (select coalesce(jsonb_agg(jsonb_build_object('at', c.at, 'old_utr', c.old_utr, 'new_utr', c.new_utr, 'old_estimated', c.old_est, 'new_estimated', c.new_est) order by c.at), '[]') from utr_changes c where c.user_id = u),
+    'rackets', (select coalesce(jsonb_agg(jsonb_build_object('slot', r.slot, 'brand', r.brand, 'series', r.series, 'added_at', r.created_at, 'updated_at', r.updated_at, 'brand_id', r.brand_id, 'series_id', r.series_id, 'other_text', r.other_text, 'other_brand_text', r.other_brand_text, 'nickname', r.nickname) order by r.slot), '[]') from user_rackets r where r.user_id = u),
+    'catalogue_submissions', (select coalesce(jsonb_agg(jsonb_build_object('text', t.text, 'created_at', t.created_at) order by t.created_at), '[]') from catalogue_submissions t where t.user_id = u),
+    'buddies', (select coalesce(jsonb_agg(jsonb_build_object('player', o.nickname, 'since', b.created_at) order by b.created_at), '[]') from buddies b join users o on o.id = case when b.user_a = u then b.user_b else b.user_a end where u in (b.user_a, b.user_b)),
+    'buddy_requests', (select coalesce(jsonb_agg(jsonb_build_object('direction', case when r.from_user = u then 'sent' else 'received' end, 'player', o.nickname, 'source', r.source, 'created_at', r.created_at,
+                         'status', case when r.from_user = u and r.status = 'ignored' then (case when r.expires_at > now() then 'pending' else 'expired' end) else r.status end,
+                         'responded_at', case when r.from_user = u and r.status = 'ignored' then null else r.responded_at end) order by r.created_at), '[]')
+                  from buddy_requests r join users o on o.id = case when r.from_user = u then r.to_user else r.from_user end where u in (r.from_user, r.to_user)),
+    -- 场边（第七批 S2c，表在 ㉕）：自己的发布（含后台隐藏的、过了 24 小时在相册里的；删了的不含）、回复、点过的网球、不感兴趣、发起的话题、浏览数
+    --   不含：后台隐藏原因、照片识别标签和审核结果（和前台一样拿不到）；别人给我的网球只有数量（在发布里）
+    'sideline', jsonb_build_object(
+      'posts', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'at', p.created_at, 'publish_at', p.publish_at, 'city', p.city, 'body', p.body,
+                   'topic', t.title, 'floor', p.floor, 'venue', v.name, 'tone', p.tone, 'replies_open', p.replies_open,
+                   'photos', (select coalesce(jsonb_agg(ph.storage_key order by ph.idx), '[]') from sb_photos ph where ph.post_id = p.id),
+                   'balls', p.balls, 'replies', p.replies, 'views', p.views, 'shares', p.shares) order by p.created_at), '[]')
+                from sb_posts p left join sb_topics t on t.id = p.topic_id left join venues v on v.id = p.venue_id where p.user_id = u and p.deleted_at is null and p.scene is null),
+      'replies', (select coalesce(jsonb_agg(jsonb_build_object('post', r.post_id, 'to', o.nickname, 'body', r.body, 'at', r.created_at) order by r.created_at), '[]')
+                  from sb_replies r left join users o on o.id = r.to_user where r.user_id = u and r.deleted_at is null),
+      'balls_given', (select coalesce(jsonb_agg(jsonb_build_object('post', b.post_id, 'at', b.created_at) order by b.created_at), '[]') from sb_balls b where b.user_id = u),
+      'not_interested', (select coalesce(jsonb_agg(jsonb_build_object('post', h.post_id, 'reason', h.reason, 'at', h.created_at) order by h.created_at), '[]') from sb_hides h where h.user_id = u),
+      'topics_started', (select coalesce(jsonb_agg(jsonb_build_object('title', t.title, 'at', t.created_at) order by t.created_at), '[]') from sb_topics t where t.created_by = u),
+      'viewed_count', (select count(*) from sb_views w where w.viewer = u::text)),
+    -- 一月看球（#1006 #21，方案 §4.5）：我的帖子（含球员 / 场次标签）、关注、我要去、投票；回复、网球仍在上面的 sideline 里
+    'watch', jsonb_build_object(
+      'posts', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'at', p.created_at, 'publish_at', p.publish_at, 'text', p.body, 'event', w.event_id, 'player', w.player_key, 'session', w.session_key,
+                   'balls', p.balls, 'replies', p.replies, 'views', p.views, 'shares', p.shares) order by p.created_at), '[]')
+                from sb_posts p join watch_post w on w.post_id = p.id where p.user_id = u and p.deleted_at is null),
+      'follows', (select coalesce(jsonb_agg(jsonb_build_object('event', f.event_id, 'player', f.player_key, 'at', f.created_at) order by f.created_at), '[]') from watch_follow f where f.user_id = u),
+      'attends', (select coalesce(jsonb_agg(jsonb_build_object('event', a.event_id, 'session', a.session_key, 'at', a.created_at) order by a.created_at), '[]') from watch_attend a where a.user_id = u),
+      'votes', (select coalesce(jsonb_agg(jsonb_build_object('event', v.event_id, 'poll', v.poll_id, 'choice', v.choice, 'at', v.updated_at) order by v.updated_at), '[]') from watch_vote v where v.user_id = u)),
+    -- 地图图层（ADR 0033）：我标记的点（位置、名字、状态）；我在点上写的感受已在上面 sideline 里
+    'map', jsonb_build_object(
+      'places', (select coalesce(jsonb_agg(jsonb_build_object('layer', pl.layer, 'no', pl.no, 'kind', pl.kind, 'name', pl.name, 'suburb', pl.suburb,
+                   'lat', round(st_y(pl.location::geometry)::numeric, 6), 'lng', round(st_x(pl.location::geometry)::numeric, 6), 'status', pl.status, 'at', pl.created_at) order by pl.created_at), '[]')
+                from map_places pl where pl.submitted_by = u)),
+    'account_status_history', (select coalesce(jsonb_agg(jsonb_build_object('from', l.from_status, 'to', l.to_status, 'reason', l.reason, 'at', l.created_at) order by l.created_at), '[]') from user_status_log l where l.user_id = u),
+    'notifications', (select coalesce(jsonb_agg(jsonb_build_object('kind', n.kind, 'at', n.created_at, 'read_at', n.read_at) order by n.created_at), '[]') from notifications n where n.user_id = u),
+    'devices', (select coalesce(jsonb_agg(jsonb_build_object('platform', d.platform, 'push_on', d.push_endpoint is not null, 'last_active_at', d.last_active_at, 'created_at', d.created_at)), '[]') from user_devices d where d.user_id = u),
+    'emails_sent', (select coalesce(jsonb_agg(jsonb_build_object('subject', e.subject, 'status', e.status, 'sent_at', e.sent_at)), '[]') from email_outbox e where e.user_id = u),
+    'growth', nbq_growth_export(u),   -- 我的网球手帐（#992）
+    'usage_events', (select coalesce(jsonb_agg(jsonb_build_object('event', e.event, 'screen', e.screen, 'at', e.occurred_at) order by e.occurred_at), '[]') from events e where e.user_id = u)
+  ) into out;
+  return out;
+end $$;
+
+insert into schema_migrations(version) values ('20261228_map_api') on conflict do nothing;
+
+-- 地图限频改成「每人每天 10 个新点 / 10 条感受，按墨尔本自然日算（0 点清零）」（HAN 12-20）。可重复运行；只新增规则行、替换三个函数，不改不删旧数据。
+--   原因：20261228 的规则是滚动 24 小时（每天 3 个）+ 每周 10 个。晚上标满 3 个，第二天白天离第一条还不到 24 小时，仍报「明天再来」；
+--         而且感受同时算场边发帖次数（每小时 5 条），连着标第 6 个就会被场边的限制挡住。
+--   · 新规则用新的组名 map_place_v2 / map_feel_v2（day_reset = 墨尔本自然日）；旧组 map_place / map_feel 的三行规则不再有函数用到，留着不动（改写数据要人工批准）
+--   · 时间窗写 25 小时：nbq_rate 取 greatest(now() - win, 今天 0 点)，夏令时结束那天有 25 小时，窗口必须盖住整天才能一直从 0 点算起
+--   · map_feel_insert 不再记场边发帖次数（sb_post）：地图有自己的每天上限，场边的每小时 5 条会让「每天 10 个」做不到
+-- 回退：重跑 20261228_map_api.sql（三个函数换回旧组名、重新计场边次数）；新规则行留着无害。
+
+insert into rate_rules(rule, grp, win, max_hits, per_key, code, note, day_reset) values
+ ('map_place_mday', 'map_place_v2', '25 hours', 10, false, 'map_place_limit', '地图：每人每天标 10 个新点（墨尔本自然日，0 点清零）', true),
+ ('map_feel_mday',  'map_feel_v2',  '25 hours', 10, false, 'map_feel_limit',  '地图：每人每天写 10 条感受（墨尔本自然日，0 点清零）', true)
+on conflict (rule) do nothing;
+
+-- 写一条感受（新点的第一条 / 已验证点上的新一条）：检查同场边发帖（字数、链接、照片键、去重），话题楼层加一，挂到点上。次数由调用方按地图规则计，不记场边发帖
+create or replace function map_feel_insert(u uuid, l map_layers, p_place uuid, p_body text, p_photos jsonb, p_pending boolean) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare b text := btrim(coalesce(p_body, '')); ph jsonb := coalesce(p_photos, '[]'::jsonb); x jsonb; fl int; pid uuid; i int := 0;
+begin
+  if char_length(b) < 1 or char_length(b) > sb_setting('post_max_len') then perform nbq_err('invalid', 'body'); end if;
+  if b ~* '(https?://|www\.|[a-z0-9-]+\.(com|net|org|au|cn|io|me|co)(\M|/))' then perform nbq_err('message_link'); end if;
+  if jsonb_typeof(ph) <> 'array' or jsonb_array_length(ph) > least(l.photo_max, 3) then perform nbq_err('invalid', 'photos'); end if;
+  for x in select * from jsonb_array_elements(ph) loop
+    if jsonb_typeof(x) <> 'object' or coalesce(x->>'key', '') !~ ('^sb/' || u::text || '/[A-Za-z0-9_-]{8,64}\.(jpg|webp)$') then perform nbq_err('invalid', 'photos'); end if;
+  end loop;
+  if (select count(distinct e->>'key') from jsonb_array_elements(ph) e) <> jsonb_array_length(ph) then perform nbq_err('invalid', 'photos'); end if;
+  update sb_topics set post_count = post_count + 1, sunk_at = null, updated_at = now() where id = l.topic_id returning post_count into fl;   -- 行锁：同时发也不会重号
+  if fl is null then perform nbq_err('not_found', 'topic'); end if;
+  insert into sb_posts(user_id, city, body, topic_id, floor, photo_count, forever, status, hidden_reason)
+  values (u, l.city, b, l.topic_id, fl, jsonb_array_length(ph), true, case when p_pending then 'hidden' else 'visible' end, case when p_pending then 'map_pending' end)
+  returning id into pid;
+  for x in select * from jsonb_array_elements(ph) loop
+    insert into sb_photos(post_id, idx, storage_key, width, height) values (pid, i, x->>'key', nullif(x->>'w', '')::int, nullif(x->>'h', '')::int);
+    i := i + 1;
+  end loop;
+  insert into map_place_posts(post_id, place_id) values (pid, p_place);
+  return pid;
+end $$;
+
+-- 写：标一个新点 + 第一条感受（照片可选）。新点先待审核；每天 10 个（map_place_v2）
+create or replace function api_map_submit(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_sb_gate(); l map_layers; ct cities; k text; nm text; lat float8; lng float8; loc geography; sub text; pl map_places; pid uuid; a jsonb; ak text;
+begin
+  perform map_gate(true);
+  if jsonb_typeof(p) is distinct from 'object' then perform nbq_err('invalid'); end if;
+  select * into l from map_layers where key = p->>'layer';
+  if not found then perform nbq_err('not_found', 'layer'); end if;
+  if not l.active then perform nbq_err('map_closed'); end if;
+  if (select created_at from users where id = u) > now() - interval '24 hours' then perform nbq_err('map_new_account'); end if;
+  k := p->>'kind';
+  if k is null or not exists (select 1 from jsonb_array_elements(l.kinds) x where x->>'k' = k) then perform nbq_err('invalid', 'kind'); end if;
+  if jsonb_typeof(coalesce(p->'name', 'null'::jsonb)) not in ('null', 'string') then perform nbq_err('invalid', 'name'); end if;
+  nm := nullif(btrim(coalesce(p->>'name', '')), '');
+  if char_length(nm) > 30 then perform nbq_err('invalid', 'name'); end if;
+  if nm ~* '(https?://|www\.|[a-z0-9-]+\.(com|net|org|au|cn|io|me|co)(\M|/))' then perform nbq_err('message_link'); end if;
+  a := coalesce(p->'attrs', '{}'::jsonb);   -- 只收本层 attrs 里登记过的键，值是 ≤ 20 字的文字（网球墙没有客观信息，必须为空）
+  if jsonb_typeof(a) <> 'object' then perform nbq_err('invalid', 'attrs'); end if;
+  for ak in select jsonb_object_keys(a) loop
+    if not exists (select 1 from jsonb_array_elements(l.attrs) x where x->>'k' = ak) or jsonb_typeof(a->ak) <> 'string' or char_length(a->>ak) > 20 then perform nbq_err('invalid', 'attrs'); end if;
+  end loop;
+  if jsonb_typeof(p->'lat') is distinct from 'number' or jsonb_typeof(p->'lng') is distinct from 'number' then perform nbq_err('invalid', 'location'); end if;
+  lat := (p->>'lat')::float8; lng := (p->>'lng')::float8;
+  if lat not between -90 and 90 or lng not between -180 and 180 then perform nbq_err('invalid', 'location'); end if;
+  loc := st_setsrid(st_makepoint(lng, lat), 4326)::geography;
+  select * into ct from cities where key = l.city;
+  if ct.status not in ('beta', 'on') then perform nbq_err('city_closed', l.city); end if;
+  if not st_dwithin(loc, ct.center, ct.radius_km * 1000) then perform nbq_err('map_out_of_city'); end if;
+  perform nbq_rate(u::text, 'map_place_v2');
+  select s.name into sub from suburbs s where st_dwithin(s.centroid, loc, 5000) order by s.centroid <-> loc limit 1;
+  insert into map_places(layer, kind, name, location, suburb, city, attrs, submitted_by) values (l.key, k, nm, loc, sub, l.city, a, u) returning * into pl;
+  pid := map_feel_insert(u, l, pl.id, p->>'body', p->'photos', true);
+  update map_places set cover_post_id = pid where id = pl.id and exists (select 1 from sb_posts where id = pid and photo_count > 0);
+  return jsonb_build_object('id', pl.id, 'no', pl.no, 'status', 'pending', 'suburb', sub, 'post_id', pid);
+end $$;
+
+-- 写：给已验证的点写感受（照片可选，不先审）。同一个人同一个点 30 天一条；每天 10 条（map_feel_v2）；点还没封面而这条带图 → 成为封面
+create or replace function api_map_feel(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_sb_gate(); l map_layers; pl map_places; pid uuid; n bigint;
+begin
+  perform map_gate(true);
+  if jsonb_typeof(p) is distinct from 'object' or jsonb_typeof(p->'no') is distinct from 'number' then perform nbq_err('invalid', 'no'); end if;
+  n := (p->>'no')::bigint;
+  select * into pl from map_places where no = n for update;
+  if not found or pl.status <> 'verified' then perform nbq_err('not_found'); end if;
+  select * into l from map_layers where key = pl.layer;
+  if not l.active then perform nbq_err('map_closed'); end if;
+  if exists (select 1 from map_place_posts m join sb_posts s on s.id = m.post_id
+              where m.place_id = pl.id and s.user_id = u and s.deleted_at is null and s.created_at > now() - interval '30 days') then
+    perform nbq_err('map_feel_once');
+  end if;
+  perform nbq_rate(u::text, 'map_feel_v2');
+  pid := map_feel_insert(u, l, pl.id, p->>'body', p->'photos', false);
+  update map_places set cover_post_id = pid, updated_at = now()
+   where id = pl.id and exists (select 1 from sb_posts where id = pid and photo_count > 0)
+     and (cover_post_id is null or not exists (select 1 from sb_posts s where s.id = map_places.cover_post_id and s.status = 'visible' and s.deleted_at is null and s.photo_count > 0));
+  return jsonb_build_object('id', pid, 'no', pl.no);
+end $$;
+
+insert into schema_migrations(version) values ('20261229_map_rate_day') on conflict do nothing;
+
+-- 球场 social 活动 · 数据层（迁移 20261229_venue_social，ADR 0034，方案 docs/design/球场social数据方案.md §3）。可重复运行；纯新增：
+--   · venues 加 11 列（都可空或有默认值）：官网、所在平台、social 说明页、官方联系方式（只存俱乐部官方渠道，不存个人手机）、停车 / 交通、social 结论和核对日
+--   · 新建 4 张表：venue_sources（来源）、venue_sessions（固定活动）、venue_session_times（时间规则）、venue_session_dates（例外）
+--   · 4 张新表全部 RLS + 只走函数（同 map_*）：前台角色、后台只读角色都不能直接读写；接口函数在 20261231_venue_social_api
+--   · access 词表比方案多一个 unknown（官网只写了有这场、没写怎么参加；只能停在 draft，12-20 采集东区第一批时补）
+-- 回退：新表可 drop（先 dates、times，再 sessions、sources）；venues 新列可空，GET /api/venues 不读它们。
+
+alter table venues add column if not exists website_url      text check (website_url ~ '^https?://');
+alter table venues add column if not exists platform         text check (platform in ('clubspark','own_site','facebook','council','other'));
+alter table venues add column if not exists platform_slug    text check (platform_slug ~ '^[A-Za-z0-9_()-]{2,80}$');
+alter table venues add column if not exists social_url       text check (social_url ~ '^https?://');
+alter table venues add column if not exists contact_email    text check (contact_email ~* '^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$');
+alter table venues add column if not exists contact_phone    text check (contact_phone ~ '^\+?[0-9 ()-]{6,20}$');   -- 俱乐部座机 / 官方号码；个人手机不存
+alter table venues add column if not exists contact_form_url text check (contact_form_url ~ '^https?://');
+alter table venues add column if not exists parking_note     text check (char_length(parking_note) <= 120);
+alter table venues add column if not exists transport_note   text check (char_length(transport_note) <= 120);
+alter table venues add column if not exists social_state     text not null default 'unknown'
+  check (social_state in ('unknown','has_open','members_only','none_listed','site_missing','closed'));
+alter table venues add column if not exists social_checked_at date;
+
+-- 来源：一个球场可以有多个（官网、ClubSpark 页、市政府目录、电话、球友补充）。只存正文指纹，不存原文
+create table if not exists venue_sources (
+  id             uuid primary key default gen_random_uuid(),
+  venue_id       uuid not null references venues(id) on delete cascade,
+  url            text check (url ~ '^https?://'),
+  kind           text not null check (kind in ('club_site','clubspark','facebook','instagram','council','pdf','phone','email','visit','user','other')),
+  watch          boolean not null default false,             -- 要不要定时看它有没有变（S4 自动更新）
+  last_seen_at   timestamptz,
+  content_hash   text check (content_hash ~ '^[0-9a-f]{64}$'),
+  last_change_at timestamptz,
+  fetch_status   text check (fetch_status in ('ok','gone','blocked','error')),
+  note           text check (char_length(note) <= 120),
+  created_at     timestamptz not null default now(),
+  check (url is not null or kind in ('phone','email','visit','user'))   -- 没有网址的只能是电话 / 邮件 / 实地 / 球友
+);
+create unique index if not exists venue_sources_url on venue_sources (venue_id, url) where url is not null;
+create index if not exists venue_sources_venue on venue_sources (venue_id);
+
+-- 固定活动：一家俱乐部可以有多场（周四晚 social、周日长者组……）
+create table if not exists venue_sessions (
+  id             uuid primary key default gen_random_uuid(),
+  no             bigint generated by default as identity unique,      -- 对外短号，分享链接 /s/<no>
+  venue_id       uuid not null references venues(id) on delete cascade,
+  title          text not null check (char_length(btrim(title)) between 1 and 80),    -- 官方名称原文（短标题）
+  title_zh       text check (char_length(title_zh) <= 30),
+  kind           text not null check (kind in ('social','social_comp','cardio','round_robin','open_day','come_try')),
+  access         text not null check (access in ('drop_in','weekly_signup','season_team','booking','members','members_guest','unknown')),
+  visitors       text not null default 'unknown' check (visitors in ('yes','trial','guest','sub_only','no','unknown')),
+  audience       text[] not null default '{all}' check (audience <@ array['all','women','men','seniors','juniors','beginners'] and cardinality(audience) between 1 and 6),
+  level_band     text not null default 'unknown' check (level_band in ('all','beginner','intermediate','advanced','mixed','unknown')),
+  utr_min        numeric(4,2) check (utr_min between 1 and 16.5),
+  utr_max        numeric(4,2) check (utr_max between 1 and 16.5),
+  level_text     text check (char_length(level_text) <= 60),
+  format         text check (format in ('doubles','singles','mixed_doubles','varies')),
+  fee_member     numeric(6,2) check (fee_member between 0 and 500),
+  fee_visitor    numeric(6,2) check (fee_visitor between 0 and 500),
+  fee_note       text check (char_length(fee_note) <= 80),
+  first_free     boolean not null default false,
+  trial_note     text check (char_length(trial_note) <= 60),
+  includes       text[] not null default '{}' check (includes <@ array['balls','lights','food','drinks','bar','coach']),
+  bring          text check (char_length(bring) <= 120),
+  how_to_join    text check (char_length(how_to_join) <= 120),
+  join_url       text check (join_url ~ '^https?://'),
+  organizer_name text check (char_length(organizer_name) <= 60),     -- 外部机构办的活动才填
+  organizer_url  text check (organizer_url ~ '^https?://'),
+  status         text not null default 'draft' check (status in ('draft','active','paused','seasonal_off','ended')),
+  source_id      uuid references venue_sources(id) on delete set null,
+  field_sources  jsonb not null default '{}' check (jsonb_typeof(field_sources) = 'object'),   -- {"fee_visitor":{"src":"<uuid>","at":"2026-12-19"}}
+  confidence     text not null default 'medium' check (confidence in ('high','medium','low')),
+  note           text check (char_length(note) <= 120),             -- 后台备注（不对外）
+  verified_at    date,
+  next_check_at  date,
+  rev            int not null default 1 check (rev >= 1),          -- 乐观锁：每次修改 +1
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  check (utr_min is null or utr_max is null or utr_min <= utr_max),
+  check (status not in ('active','paused','seasonal_off') or verified_at is not null),   -- 上线的必须有核对日
+  check (status <> 'active' or access <> 'unknown')                                        -- 不知道怎么参加的不能上线
+);
+create index if not exists venue_sessions_venue on venue_sessions (venue_id, status);
+create index if not exists venue_sessions_check on venue_sessions (next_check_at);
+create unique index if not exists venue_sessions_one on venue_sessions (venue_id, lower(title), kind) where status <> 'ended';   -- 防重复录入
+
+-- 时间规则：weekly（每周几）、monthly（每月第 N 个周几，-1 = 最后一个）、once（单次）。dow 1 = 周一 … 7 = 周日（同 isodow / sb_week.dow）
+--   时间是球场所在城市的当地时间（cities.tz），夏令时由「当地日期 + 当地时间」自然处理
+create table if not exists venue_session_times (
+  id          uuid primary key default gen_random_uuid(),
+  session_id  uuid not null references venue_sessions(id) on delete cascade,
+  repeat      text not null check (repeat in ('weekly','monthly','once')),
+  dow         smallint[] check (dow <@ array[1,2,3,4,5,6,7]::smallint[] and cardinality(dow) between 1 and 7),
+  month_week  smallint[] check (month_week <@ array[-1,1,2,3,4,5]::smallint[] and cardinality(month_week) between 1 and 6),
+  on_date     date,
+  start_time  time,
+  end_time    time,
+  valid_from  date,
+  valid_to    date,
+  note        text check (char_length(note) <= 40),                  -- 「上午」「学期内」「比赛季」
+  created_at  timestamptz not null default now(),
+  check (end_time is null or start_time is null or end_time > start_time),
+  check (valid_to is null or valid_from is null or valid_to >= valid_from),
+  check ((repeat = 'weekly'  and dow is not null and month_week is null and on_date is null)
+      or (repeat = 'monthly' and dow is not null and month_week is not null and on_date is null)
+      or (repeat = 'once'    and dow is null and month_week is null and on_date is not null))
+);
+create index if not exists venue_session_times_s on venue_session_times (session_id);
+create index if not exists venue_session_times_dow on venue_session_times using gin (dow);
+
+-- 例外：某天取消 / 改时间 / 加一场（圣诞新年、公共假日、比赛日）
+create table if not exists venue_session_dates (
+  session_id uuid not null references venue_sessions(id) on delete cascade,
+  on_date    date not null,
+  change     text not null check (change in ('cancel','moved','extra')),
+  start_time time,
+  end_time   time,
+  note       text check (char_length(note) <= 60),
+  source_id  uuid references venue_sources(id) on delete set null,
+  created_at timestamptz not null default now(),
+  primary key (session_id, on_date),
+  check (change = 'cancel' or start_time is not null),
+  check (end_time is null or start_time is null or end_time > start_time)
+);
+
+alter table venue_sources enable row level security; alter table venue_sessions enable row level security;
+alter table venue_session_times enable row level security; alter table venue_session_dates enable row level security;
+drop policy if exists svc_all on venue_sources; create policy svc_all on venue_sources to nbq_service using (true) with check (true);
+drop policy if exists svc_all on venue_sessions; create policy svc_all on venue_sessions to nbq_service using (true) with check (true);
+drop policy if exists svc_all on venue_session_times; create policy svc_all on venue_session_times to nbq_service using (true) with check (true);
+drop policy if exists svc_all on venue_session_dates; create policy svc_all on venue_session_dates to nbq_service using (true) with check (true);
+revoke all on venue_sources, venue_sessions, venue_session_times, venue_session_dates from public, anon, authenticated, nbq_viewer, nbq_user, nbq_admin;
+grant all on venue_sources, venue_sessions, venue_session_times, venue_session_dates to nbq_service;
+
+insert into schema_migrations(version) values ('20261229_venue_social') on conflict do nothing;
+
+-- 球场 social 活动 · 修改审核队列（迁移 20261230_venue_suggestions_v2，ADR 0034，方案 §4.1）。可重复运行；不改任何已有数据：
+--   · 已建好但一直没有接口的 venue_suggestions 升级成统一的修改队列：球友补充 / 纠错、机器抽取、后台编辑、批量导入都进这里，审核后才生效
+--   · 加列（来源、对象、操作、字段级改动、依据、把握、提交时读到的版本、审核人）；user_id 去掉非空（机器和导入没有提交人）；
+--     status 加 duplicate / reverted 两个取值（只加不减）
+--   · 收回前台直接读写这张表的授权：以后只经 api_venue_suggest()（20261231_venue_social_api）写；前台从没用过直接写（接口一直没开）
+--   · 后台原有的「改状态」授权和策略不动
+-- 回退：新列可空、有默认值，旧代码不受影响；要恢复前台直接写，重跑 schema.sql 里原来的 grant / policy 两句即可。
+
+alter table venue_suggestions add column if not exists origin text not null default 'user' check (origin in ('user','machine','admin','import'));
+alter table venue_suggestions add column if not exists target text not null default 'venue' check (target in ('venue','session','time','date'));
+alter table venue_suggestions add column if not exists target_id uuid;
+alter table venue_suggestions add column if not exists op text not null default 'update' check (op in ('create','update','close','flag'));
+alter table venue_suggestions add column if not exists changes jsonb not null default '{}' check (jsonb_typeof(changes) = 'object');      -- {"字段":{"old":…,"new":…}}
+alter table venue_suggestions add column if not exists evidence jsonb not null default '{}' check (jsonb_typeof(evidence) = 'object');    -- {"kind":"club_site","url":…,"note":…}
+alter table venue_suggestions add column if not exists confidence numeric(3,2) check (confidence between 0 and 1);
+alter table venue_suggestions add column if not exists base_rev int check (base_rev >= 1);
+alter table venue_suggestions add column if not exists reviewed_by uuid references admin_users(id);
+alter table venue_suggestions add column if not exists reviewed_at timestamptz;
+alter table venue_suggestions add column if not exists reject_reason text check (reject_reason in ('wrong','dup','unclear','spam','other'));
+alter table venue_suggestions add column if not exists applied_rev int check (applied_rev >= 1);   -- 生效后目标的版本号（回滚时核对）
+alter table venue_suggestions alter column user_id drop not null;
+alter table venue_suggestions drop constraint if exists venue_suggestions_status_check;
+alter table venue_suggestions drop constraint if exists venue_suggestions_status_v2;
+alter table venue_suggestions add constraint venue_suggestions_status_v2 check (status in ('pending','applied','rejected','duplicate','reverted'));
+alter table venue_suggestions drop constraint if exists venue_suggestions_who_v2;
+alter table venue_suggestions add constraint venue_suggestions_who_v2 check (origin <> 'user' or user_id is not null);   -- 球友提交必须有提交人
+create index if not exists venue_suggestions_queue on venue_suggestions (status, created_at);
+create index if not exists venue_suggestions_target on venue_suggestions (target, target_id);
+create index if not exists venue_suggestions_by on venue_suggestions (user_id, created_at);
+
+drop policy if exists vs_own on venue_suggestions;
+revoke select, insert, update, delete on venue_suggestions from nbq_user;
+grant all on venue_suggestions to nbq_service;
+drop policy if exists svc_all on venue_suggestions; create policy svc_all on venue_suggestions to nbq_service using (true) with check (true);
+
+insert into schema_migrations(version) values ('20261230_venue_suggestions_v2') on conflict do nothing;
+
+-- 球场 social 活动 · 接口函数（迁移 20261231_venue_social_api，ADR 0034，方案 docs/design/球场social数据方案.md §5–§7）。可重复运行；不改任何已有数据：
+--   · 读（没登录也能看）：api_social_list 某城某几天有哪些活动、api_social_get 一场活动、api_venue_social 一个球场的 social 档案
+--   · 写（登录）：api_venue_suggest 补充 / 纠错 / 新增 / 报不办了，一律进 venue_suggestions 队列，后台审核后才生效
+--   · 后台：admin_social_queue 看队列、admin_social_review 通过 / 驳回 / 重复 / 撤回、admin_social_venue 看一个球场全部活动（含草稿）、
+--     admin_social_verify 核对一场活动（上线 / 暂停 / 季节停 / 结束），权限沿用 venue.review（owner / operator）
+--   · 导入（只给 nbq_service）：svc_social_import 把采集批次写成草稿；同名活动已上线的不覆盖，改成一条 import 来源的待审核修改
+--   · 远程熄灭：off_social（读写都停）、off_social_write（只停写），报 403 social_off
+-- 回退：off_social 熄灭即可；函数可 drop；频率规则和权限是新行，删掉不影响别的。
+
+insert into rate_rules(rule, grp, win, max_hits, per_key, code, note) values
+ ('venue_suggest_day',  'venue_suggest', '24 hours', 5,  false, 'venue_suggest_limit', '球场 social：每人每天提 5 条补充 / 纠错'),
+ ('venue_suggest_item', 'venue_suggest', '30 days',  3,  true,  'venue_suggest_limit', '球场 social：同一个球场或活动 30 天 3 条'),
+ ('venue_flag_day',     'venue_flag',    '24 hours', 10, false, 'venue_flag_limit',    '球场 social：每人每天报 10 次「信息不对 / 不办了」')
+on conflict (rule) do nothing;
+
+-- 开关
+create or replace function social_gate(p_write boolean default false) returns void language plpgsql stable security definer set search_path = public as $$
+begin
+  if exists (select 1 from app_switches where key = 'off_social' and is_on) or (p_write and exists (select 1 from app_switches where key = 'off_social_write' and is_on)) then
+    perform nbq_err('social_off');
+  end if;
+end $$;
+
+-- 新鲜度：60 天内 fresh、120 天内 aging、更早 stale；没核对过为空
+create or replace function social_fresh(p date) returns text language sql stable as $$
+  select case when p is null then null when p >= mel_today() - 60 then 'fresh' when p >= mel_today() - 120 then 'aging' else 'stale' end $$;
+
+-- 一场活动在 [p_from, p_to] 里哪几天有（最多 63 天）：先按时间规则展开，再套例外（cancel / moved 去掉原来那天，moved / extra 加上新的时间）
+--   monthly 的第 N 个周几 = 日期在当月第 (日 - 1) / 7 + 1 周；最后一个 = 再加 7 天就到下个月
+create or replace function venue_session_slots(p_session uuid, p_from date, p_to date)
+returns table (on_date date, start_time time, end_time time, note text, change text)
+language sql stable security definer set search_path = public as $$
+  with d as (select g::date as d from generate_series(p_from::timestamp, least(p_to, p_from + 62)::timestamp, interval '1 day') g),
+  base as (
+    select d.d, t.start_time, t.end_time, t.note from d join venue_session_times t on t.session_id = p_session
+     where (t.valid_from is null or d.d >= t.valid_from) and (t.valid_to is null or d.d <= t.valid_to)
+       and case t.repeat
+             when 'once' then t.on_date = d.d
+             when 'weekly' then extract(isodow from d.d)::smallint = any(t.dow)
+             else extract(isodow from d.d)::smallint = any(t.dow)
+                  and (((extract(day from d.d)::int - 1) / 7 + 1)::smallint = any(t.month_week)
+                       or ((-1)::smallint = any(t.month_week) and extract(month from d.d + 7) <> extract(month from d.d)))
+           end)
+  select x.* from (
+    select b.d as on_date, b.start_time, b.end_time, b.note, null::text as change from base b
+     where not exists (select 1 from venue_session_dates e where e.session_id = p_session and e.on_date = b.d and e.change in ('cancel', 'moved'))
+    union all
+    select e.on_date, e.start_time, e.end_time, e.note, e.change from venue_session_dates e
+     where e.session_id = p_session and e.change in ('moved', 'extra') and e.on_date between p_from and least(p_to, p_from + 62)) x
+  order by x.on_date, x.start_time nulls first $$;
+
+-- 时间规则给前台 / 后台的样子（也是提交修改时 times 的格式）
+create or replace function venue_session_times_json(p_session uuid) returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('repeat', t.repeat, 'dow', to_jsonb(t.dow), 'month_week', to_jsonb(t.month_week), 'on_date', t.on_date,
+      'start', to_char(t.start_time, 'HH24:MI'), 'end', to_char(t.end_time, 'HH24:MI'), 'valid_from', t.valid_from, 'valid_to', t.valid_to, 'note', t.note)
+      order by t.repeat, t.start_time nulls first, t.id), '[]'::jsonb)
+    from venue_session_times t where t.session_id = p_session $$;
+
+-- 球场的简要（活动卡上用）
+--   plpgsql 不是 sql：sql 函数建的时候就校验函数体，测试用的 PGlite 没有 geometry 类型（同 schema 里别的取坐标函数）
+create or replace function venue_social_brief(v venues) returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  return jsonb_build_object('id', v.id, 'name', v.name, 'short_name', v.short_name, 'suburb', v.suburb,
+    'lat', round(st_y(v.location::geometry)::numeric, 6), 'lng', round(st_x(v.location::geometry)::numeric, 6));
+end $$;
+
+-- 一场活动给前台的样子（详情、球场页同一份）：p_admin = 后台看，多给备注、来源、把握、下次核对
+create or replace function venue_session_json(s venue_sessions, v venues, p_admin boolean default false) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare today date := city_today(v.city); j jsonb;
+begin
+  j := jsonb_build_object('no', s.no, 'venue', venue_social_brief(v), 'title', s.title, 'title_zh', s.title_zh, 'kind', s.kind, 'access', s.access,
+    'visitors', s.visitors, 'audience', to_jsonb(s.audience), 'level_band', s.level_band, 'utr_min', s.utr_min, 'utr_max', s.utr_max, 'level_text', s.level_text,
+    'format', s.format, 'fee_member', s.fee_member, 'fee_visitor', s.fee_visitor, 'fee_note', s.fee_note, 'first_free', s.first_free, 'trial_note', s.trial_note,
+    'includes', to_jsonb(s.includes), 'bring', s.bring, 'how_to_join', s.how_to_join, 'join_url', s.join_url,
+    'organizer_name', s.organizer_name, 'organizer_url', s.organizer_url, 'status', s.status, 'verified_at', s.verified_at, 'fresh', social_fresh(s.verified_at),
+    'rev', s.rev, 'times', venue_session_times_json(s.id));
+  j := j || jsonb_build_object('next', (select coalesce(jsonb_agg(jsonb_build_object('date', x.on_date, 'start', to_char(x.start_time, 'HH24:MI'),
+      'end', to_char(x.end_time, 'HH24:MI'), 'change', x.change) order by x.on_date, x.start_time nulls first), '[]'::jsonb)
+    from (select * from venue_session_slots(s.id, today, today + 60) z order by z.on_date, z.start_time nulls first limit 4) x),
+    'cancelled', (select coalesce(jsonb_agg(jsonb_build_object('date', e.on_date, 'note', e.note) order by e.on_date), '[]'::jsonb)
+                    from venue_session_dates e where e.session_id = s.id and e.change = 'cancel' and e.on_date between today and today + 60));
+  if p_admin then
+    j := j || jsonb_build_object('id', s.id, 'confidence', s.confidence, 'note', s.note, 'next_check_at', s.next_check_at, 'field_sources', s.field_sources,
+      'source', (select jsonb_build_object('id', x.id, 'url', x.url, 'kind', x.kind) from venue_sources x where x.id = s.source_id), 'updated_at', s.updated_at);
+  end if;
+  return j;
+end $$;
+
+-- 球场的 social 档案（不含活动）
+create or replace function venue_social_profile(v venues) returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('social_state', v.social_state, 'social_checked_at', v.social_checked_at, 'fresh', social_fresh(v.social_checked_at),
+    'website_url', v.website_url, 'platform', v.platform, 'social_url', v.social_url, 'contact_email', v.contact_email, 'contact_phone', v.contact_phone,
+    'contact_form_url', v.contact_form_url, 'parking_note', v.parking_note, 'transport_note', v.transport_note) $$;
+
+-- 球场结论跟着活动走：有上线、外人能去的活动 → has_open（只把「不知道 / 没写 / 没官网」改成 has_open，会员制等人工结论不动），核对日取最新
+create or replace function venue_social_sync(p_venue uuid) returns void language plpgsql security definer set search_path = public as $$
+declare vd date;
+begin
+  select max(verified_at) into vd from venue_sessions where venue_id = p_venue and status = 'active' and visitors in ('yes', 'trial');
+  if vd is null then return; end if;
+  update venues set social_state = case when social_state in ('unknown', 'none_listed', 'site_missing') then 'has_open' else social_state end,
+                    social_checked_at = greatest(social_checked_at, vd)
+   where id = p_venue;
+end $$;
+
+-- ===================== 读 =====================
+
+-- 某城某几天有哪些活动：{city?, date?: 'YYYY-MM-DD'（默认当地今天）, days?: 1–14, lat?, lng?, km?: 1–60（默认 15）,
+--   all?: true 也列外人不能去的（默认只列 visitors = yes / trial）, access?: [..], audience?: 'women' 等}
+create or replace function api_social_list(p jsonb) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare ct text; d0 date; nd int; lat float8; lng float8; km float8 := 15; here geography; acc text[]; aud text; everyone boolean; out jsonb;
+begin
+  perform social_gate();
+  p := coalesce(p, '{}'::jsonb);
+  if jsonb_typeof(p) <> 'object' then perform nbq_err('invalid'); end if;
+  ct := coalesce(nullif(p->>'city', ''), 'melb');
+  if not exists (select 1 from cities where key = ct) then perform nbq_err('not_found', 'city'); end if;
+  if coalesce(p->>'date', '') !~ '^([0-9]{4}-[0-9]{2}-[0-9]{2})?$' then perform nbq_err('invalid', 'date'); end if;
+  begin d0 := coalesce(nullif(p->>'date', '')::date, city_today(ct)); exception when others then perform nbq_err('invalid', 'date'); end;
+  if d0 < city_today(ct) - 1 or d0 > city_today(ct) + 60 then perform nbq_err('invalid', 'date'); end if;
+  if p ? 'days' and (jsonb_typeof(p->'days') <> 'number' or (p->>'days') !~ '^[0-9]{1,2}$') then perform nbq_err('invalid', 'days'); end if;
+  nd := coalesce((p->>'days')::int, 1);
+  if nd not between 1 and 14 then perform nbq_err('invalid', 'days'); end if;
+  if (p ? 'lat') <> (p ? 'lng') then perform nbq_err('invalid', 'location'); end if;
+  if p ? 'lat' then
+    if jsonb_typeof(p->'lat') <> 'number' or jsonb_typeof(p->'lng') <> 'number' then perform nbq_err('invalid', 'location'); end if;
+    lat := (p->>'lat')::float8; lng := (p->>'lng')::float8;
+    if lat not between -90 and 90 or lng not between -180 and 180 then perform nbq_err('invalid', 'location'); end if;
+    here := st_setsrid(st_makepoint(lng, lat), 4326)::geography;
+    if p ? 'km' then
+      if jsonb_typeof(p->'km') <> 'number' then perform nbq_err('invalid', 'km'); end if;
+      km := (p->>'km')::float8;
+      if km not between 1 and 60 then perform nbq_err('invalid', 'km'); end if;
+    end if;
+  end if;
+  if p ? 'access' then
+    if jsonb_typeof(p->'access') <> 'array' then perform nbq_err('invalid', 'access'); end if;
+    select array_agg(x) into acc from jsonb_array_elements_text(p->'access') x;
+    if acc is null or not acc <@ array['drop_in','weekly_signup','season_team','booking','members','members_guest'] then perform nbq_err('invalid', 'access'); end if;
+  end if;
+  aud := nullif(p->>'audience', '');
+  if aud is not null and aud not in ('all','women','men','seniors','juniors','beginners') then perform nbq_err('invalid', 'audience'); end if;
+  if p ? 'all' and jsonb_typeof(p->'all') <> 'boolean' then perform nbq_err('invalid', 'all'); end if;
+  everyone := coalesce((p->>'all')::boolean, false);
+  select jsonb_agg(z.j order by z.on_date, z.start_time nulls last, z.m nulls last, z.no) into out from (
+    select x.on_date, x.start_time, s.no, case when here is null then null else st_distance(here, v.location) end as m,
+      jsonb_build_object('no', s.no, 'title', s.title, 'title_zh', s.title_zh, 'kind', s.kind, 'access', s.access, 'visitors', s.visitors,
+        'audience', to_jsonb(s.audience), 'level_band', s.level_band, 'fee_member', s.fee_member, 'fee_visitor', s.fee_visitor, 'first_free', s.first_free,
+        'verified_at', s.verified_at, 'fresh', social_fresh(s.verified_at), 'date', x.on_date, 'start', to_char(x.start_time, 'HH24:MI'),
+        'end', to_char(x.end_time, 'HH24:MI'), 'change', x.change, 'venue', venue_social_brief(v),
+        'km', case when here is null then null else round((st_distance(here, v.location) / 1000)::numeric, 1) end) as j
+      from venue_sessions s join venues v on v.id = s.venue_id
+      cross join lateral venue_session_slots(s.id, d0, d0 + nd - 1) x
+     where s.status = 'active' and v.status = 'active' and coalesce(v.city, 'melb') = ct
+       and (everyone or s.visitors in ('yes', 'trial'))
+       and (acc is null or s.access = any(acc))
+       and (aud is null or aud = any(s.audience) or 'all' = any(s.audience))
+       and (here is null or st_dwithin(here, v.location, km * 1000))
+     limit 300) z;
+  return jsonb_build_object('city', ct, 'from', d0, 'days', nd, 'items', coalesce(out, '[]'::jsonb));
+end $$;
+
+-- 一场活动（分享链接 /s/<no>）：上线、暂停、季节停的都能打开；草稿和已结束的 = 不存在
+create or replace function api_social_get(p_no bigint) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare s venue_sessions; v venues;
+begin
+  perform social_gate();
+  select * into s from venue_sessions where no = p_no and status in ('active', 'paused', 'seasonal_off');
+  if not found then perform nbq_err('not_found'); end if;
+  select * into v from venues where id = s.venue_id and status = 'active';
+  if not found then perform nbq_err('not_found'); end if;
+  return jsonb_build_object('session', venue_session_json(s, v), 'venue_social', venue_social_profile(v));
+end $$;
+
+-- 一个球场的 social 档案 + 对外的活动
+create or replace function api_venue_social(p_venue uuid) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v venues;
+begin
+  perform social_gate();
+  select * into v from venues where id = p_venue and status = 'active';
+  if not found then perform nbq_err('not_found'); end if;
+  return venue_social_profile(v) || jsonb_build_object('venue', venue_social_brief(v),
+    'sessions', (select coalesce(jsonb_agg(venue_session_json(s, v) order by case s.status when 'active' then 0 else 1 end, s.no), '[]'::jsonb)
+                   from venue_sessions s where s.venue_id = v.id and s.status in ('active', 'paused', 'seasonal_off')));
+end $$;
+
+-- ===================== 写：补充 / 纠错 =====================
+
+-- 一条 times 的检查（提交时只看形状；真正的规则在表约束上，审核生效时再挡一次）
+create or replace function social_times_ok(t jsonb) returns boolean language plpgsql immutable as $$
+declare e jsonb; k text;
+begin
+  if jsonb_typeof(t) <> 'array' or jsonb_array_length(t) not between 1 and 6 then return false; end if;
+  for e in select * from jsonb_array_elements(t) loop
+    if jsonb_typeof(e) <> 'object' or coalesce(e->>'repeat', '') not in ('weekly', 'monthly', 'once') then return false; end if;
+    for k in select jsonb_object_keys(e) loop
+      if k not in ('repeat','dow','month_week','on_date','start','end','valid_from','valid_to','note') then return false; end if;
+    end loop;
+    if e ? 'dow' and jsonb_typeof(e->'dow') not in ('array', 'null') then return false; end if;
+    if e ? 'month_week' and jsonb_typeof(e->'month_week') not in ('array', 'null') then return false; end if;
+    if coalesce(e->>'start', '00:00') !~ '^[0-2][0-9]:[0-5][0-9]$' or coalesce(e->>'end', '00:00') !~ '^[0-2][0-9]:[0-5][0-9]$' then return false; end if;
+    if coalesce(e->>'on_date', '2000-01-01') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' or coalesce(e->>'valid_from', '2000-01-01') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+       or coalesce(e->>'valid_to', '2000-01-01') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then return false; end if;
+    if char_length(coalesce(e->>'note', '')) > 40 then return false; end if;
+  end loop;
+  return true;
+end $$;
+
+-- 时间规则换成固定的样子（键齐全、按 repeat / 开始时间排），导入时和库里的比较才对得上
+create or replace function social_times_norm(t jsonb) returns jsonb language sql immutable as $$
+  select coalesce(jsonb_agg(jsonb_build_object('repeat', e->>'repeat', 'dow', coalesce(e->'dow', 'null'::jsonb), 'month_week', coalesce(e->'month_week', 'null'::jsonb),
+      'on_date', e->'on_date', 'start', e->'start', 'end', e->'end', 'valid_from', e->'valid_from', 'valid_to', e->'valid_to', 'note', e->'note')
+      order by e->>'repeat', e->>'start' nulls first), '[]'::jsonb)
+    from jsonb_array_elements(t) e $$;
+
+-- {venue_id, target: venue|session, op: update|create|close|flag, session_no?（改、停、报一场活动时）, changes?: {字段: 新值}, evidence?: {kind, url?, note?}}
+--   venue：update / flag；session：create / update / close / flag。close / flag 不带 changes；create / update 必须带
+--   changes 只收登记过的字段；网址字段必须 https；联系电话只收座机 / 官方号码（04 开头的手机号不收）；文字字段不许带链接
+--   记成 {字段: {old, new}}（old = 提交时读到的值，撤回用），base_rev = 提交时活动的版本（审核时版本变了要人看）
+create or replace function api_venue_suggest(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); tg text; op text; vv venues; s venue_sessions; ch jsonb; ev jsonb; k text; x jsonb; allowed text[]; outc jsonb := '{}'::jsonb;
+        old jsonb; br int; tid uuid; nid uuid;
+begin
+  perform social_gate(true);
+  if jsonb_typeof(p) is distinct from 'object' then perform nbq_err('invalid'); end if;
+  if (select created_at from users where id = u) > now() - interval '24 hours' then perform nbq_err('venue_new_account'); end if;
+  tg := coalesce(nullif(p->>'target', ''), 'venue'); op := coalesce(nullif(p->>'op', ''), 'update');
+  if tg not in ('venue', 'session') then perform nbq_err('invalid', 'target'); end if;
+  if (tg = 'venue' and op not in ('update', 'flag')) or (tg = 'session' and op not in ('create', 'update', 'close', 'flag')) then perform nbq_err('invalid', 'op'); end if;
+  if coalesce(p->>'venue_id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then perform nbq_err('invalid', 'venue_id'); end if;
+  select * into vv from venues where id = (p->>'venue_id')::uuid and status = 'active';
+  if not found then perform nbq_err('not_found', 'venue'); end if;
+  if tg = 'session' and op <> 'create' then
+    if jsonb_typeof(p->'session_no') is distinct from 'number' then perform nbq_err('invalid', 'session_no'); end if;
+    select * into s from venue_sessions where no = (p->>'session_no')::bigint and venue_id = vv.id and status in ('active', 'paused', 'seasonal_off');
+    if not found then perform nbq_err('not_found', 'session'); end if;
+    tid := s.id; br := s.rev; old := to_jsonb(s) || jsonb_build_object('times', venue_session_times_json(s.id));
+  elsif tg = 'venue' then
+    tid := vv.id; old := to_jsonb(vv);
+  end if;
+  ch := coalesce(p->'changes', '{}'::jsonb);
+  if jsonb_typeof(ch) <> 'object' then perform nbq_err('invalid', 'changes'); end if;
+  if op in ('create', 'update') and ch = '{}'::jsonb then perform nbq_err('invalid', 'changes'); end if;
+  if op in ('close', 'flag') and ch <> '{}'::jsonb then perform nbq_err('invalid', 'changes'); end if;
+  allowed := case tg when 'venue' then array['website_url','social_url','contact_email','contact_phone','contact_form_url','parking_note','transport_note','social_state']
+    else array['title','title_zh','kind','access','visitors','audience','level_band','utr_min','utr_max','level_text','format','fee_member','fee_visitor','fee_note',
+               'first_free','trial_note','includes','bring','how_to_join','join_url','organizer_name','organizer_url','times'] end;
+  if op = 'create' and not (ch ? 'title' and ch ? 'kind' and ch ? 'times') then perform nbq_err('invalid', 'changes'); end if;
+  for k, x in select * from jsonb_each(ch) loop
+    if not k = any(allowed) then perform nbq_err('invalid', k); end if;
+    if k = 'times' then
+      if not social_times_ok(x) then perform nbq_err('invalid', 'times'); end if;
+    elsif jsonb_typeof(x) = 'string' then
+      if char_length(x #>> '{}') > 200 then perform nbq_err('invalid', k); end if;
+      if k like '%_url' then
+        if (x #>> '{}') !~ '^https://[^ ]+$' then perform nbq_err('invalid', k); end if;
+      elsif k = 'contact_email' then null;
+      elsif (x #>> '{}') ~* '(https?://|www\.|[a-z0-9-]+\.(com|net|org|au|cn|io|me|co)(\M|/))' then perform nbq_err('message_link');
+      end if;
+      if k = 'contact_phone' and regexp_replace(x #>> '{}', '[^0-9+]', '', 'g') ~ '^(\+?61|0)4' then perform nbq_err('invalid', 'contact_phone'); end if;
+    elsif jsonb_typeof(x) = 'array' then
+      if k not in ('audience', 'includes') or jsonb_array_length(x) > 6
+         or exists (select 1 from jsonb_array_elements(x) e where jsonb_typeof(e) <> 'string' or char_length(e #>> '{}') > 20) then perform nbq_err('invalid', k); end if;
+    elsif jsonb_typeof(x) not in ('number', 'boolean', 'null') then perform nbq_err('invalid', k);
+    end if;
+    outc := outc || jsonb_build_object(k, jsonb_build_object('old', case when op = 'create' then null else old->k end, 'new', x));
+  end loop;
+  begin   -- 字段类型对不对（数字、布尔、数组）：套进表的行类型试一下
+    if tg = 'venue' then perform jsonb_populate_record(null::venues, ch); else perform jsonb_populate_record(null::venue_sessions, ch - 'times'); end if;
+  exception when others then perform nbq_err('invalid', 'changes'); end;
+  ev := coalesce(p->'evidence', '{}'::jsonb);
+  if jsonb_typeof(ev) <> 'object' then perform nbq_err('invalid', 'evidence'); end if;
+  for k in select jsonb_object_keys(ev) loop
+    if k not in ('kind', 'url', 'note') or jsonb_typeof(ev->k) <> 'string' then perform nbq_err('invalid', 'evidence'); end if;
+  end loop;
+  if coalesce(ev->>'kind', 'other') not in ('club_site','clubspark','facebook','instagram','council','pdf','phone','email','visit','other') then perform nbq_err('invalid', 'evidence'); end if;
+  if ev ? 'url' and ((ev->>'url') !~ '^https://[^ ]+$' or char_length(ev->>'url') > 300) then perform nbq_err('invalid', 'evidence'); end if;
+  if char_length(coalesce(ev->>'note', '')) > 120 then perform nbq_err('invalid', 'evidence'); end if;
+  if coalesce(ev->>'note', '') ~* '(https?://|www\.|[a-z0-9-]+\.(com|net|org|au|cn|io|me|co)(\M|/))' then perform nbq_err('message_link'); end if;
+  if op = 'flag' then perform nbq_rate(u::text, 'venue_flag'); else perform nbq_rate(u::text, 'venue_suggest', tg || ':' || coalesce(tid, vv.id)::text); end if;
+  insert into venue_suggestions(venue_id, user_id, payload, origin, target, target_id, op, changes, evidence, base_rev)
+  values (vv.id, u, jsonb_build_object('v', 2), 'user', tg, tid, op, outc, ev, br) returning id into nid;
+  return jsonb_build_object('id', nid, 'status', 'pending');
+end $$;
+
+-- ===================== 生效（后台通过、导入草稿共用） =====================
+
+-- 把一组时间规则整体换掉（times 格式同 venue_session_times_json）
+create or replace function venue_session_times_set(p_session uuid, t jsonb) returns void language plpgsql security definer set search_path = public as $$
+declare e jsonb;
+begin
+  delete from venue_session_times where session_id = p_session;
+  for e in select * from jsonb_array_elements(t) loop
+    insert into venue_session_times(session_id, repeat, dow, month_week, on_date, start_time, end_time, valid_from, valid_to, note)
+    values (p_session, e->>'repeat',
+      case when jsonb_typeof(e->'dow') = 'array' then (select array_agg(y::smallint) from jsonb_array_elements_text(e->'dow') y) end,
+      case when jsonb_typeof(e->'month_week') = 'array' then (select array_agg(y::smallint) from jsonb_array_elements_text(e->'month_week') y) end,
+      nullif(e->>'on_date', '')::date, nullif(e->>'start', '')::time, nullif(e->>'end', '')::time,
+      nullif(e->>'valid_from', '')::date, nullif(e->>'valid_to', '')::date, nullif(e->>'note', ''));
+  end loop;
+end $$;
+
+-- 改一场活动的字段（ch = {字段: 新值}，可含 times）。新建的一律草稿，要后台核对才上线。返回 (活动 id, 新版本)
+create or replace function venue_session_write(p_venue uuid, p_session uuid, ch jsonb, out sid uuid, out nrev int)
+language plpgsql security definer set search_path = public as $$
+declare s venue_sessions;
+begin
+  if p_session is null then
+    s := jsonb_populate_record(null::venue_sessions, ch - 'times');
+    insert into venue_sessions(venue_id, title, title_zh, kind, access, visitors, audience, level_band, utr_min, utr_max, level_text, format,
+      fee_member, fee_visitor, fee_note, first_free, trial_note, includes, bring, how_to_join, join_url, organizer_name, organizer_url,
+      status, source_id, field_sources, confidence, note)
+    values (p_venue, s.title, s.title_zh, s.kind, coalesce(s.access, 'unknown'), coalesce(s.visitors, 'unknown'), coalesce(s.audience, '{all}'),
+      coalesce(s.level_band, 'unknown'), s.utr_min, s.utr_max, s.level_text, s.format, s.fee_member, s.fee_visitor, s.fee_note, coalesce(s.first_free, false),
+      s.trial_note, coalesce(s.includes, '{}'), s.bring, s.how_to_join, s.join_url, s.organizer_name, s.organizer_url,
+      'draft', s.source_id, coalesce(s.field_sources, '{}'), coalesce(s.confidence, 'medium'), s.note)
+    returning id, rev into sid, nrev;
+  else
+    select * into s from venue_sessions where id = p_session for update;
+    if not found then perform nbq_err('not_found', 'session'); end if;
+    s := jsonb_populate_record(s, ch - 'times');
+    update venue_sessions set title = s.title, title_zh = s.title_zh, kind = s.kind, access = s.access, visitors = s.visitors, audience = s.audience,
+        level_band = s.level_band, utr_min = s.utr_min, utr_max = s.utr_max, level_text = s.level_text, format = s.format, fee_member = s.fee_member,
+        fee_visitor = s.fee_visitor, fee_note = s.fee_note, first_free = s.first_free, trial_note = s.trial_note, includes = s.includes, bring = s.bring,
+        how_to_join = s.how_to_join, join_url = s.join_url, organizer_name = s.organizer_name, organizer_url = s.organizer_url,
+        source_id = s.source_id, field_sources = s.field_sources, confidence = s.confidence, note = s.note,
+        rev = rev + 1, updated_at = now()
+     where id = p_session returning id, rev into sid, nrev;
+  end if;
+  if ch ? 'times' then perform venue_session_times_set(sid, ch->'times'); end if;
+end $$;
+
+-- 改球场的 social 档案字段（只这几列）
+create or replace function venue_social_write(p_venue uuid, ch jsonb) returns void language plpgsql security definer set search_path = public as $$
+declare v venues;
+begin
+  select * into v from venues where id = p_venue for update;
+  if not found then perform nbq_err('not_found', 'venue'); end if;
+  v := jsonb_populate_record(v, ch);
+  update venues set website_url = v.website_url, platform = v.platform, platform_slug = v.platform_slug, social_url = v.social_url,
+      contact_email = v.contact_email, contact_phone = v.contact_phone, contact_form_url = v.contact_form_url, parking_note = v.parking_note,
+      transport_note = v.transport_note, social_state = v.social_state, social_checked_at = v.social_checked_at
+   where id = p_venue;
+end $$;
+
+-- ===================== 后台 =====================
+
+-- 队列：status = pending | applied | rejected | duplicate | reverted；venue 可选（只看一个球场）
+create or replace function admin_social_queue(p_status text default 'pending', p_venue uuid default null, p_limit int default 50) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if nbq_admin_id() is null then perform nbq_err('admin_session_expired'); end if;
+  if p_status not in ('pending','applied','rejected','duplicate','reverted') then perform nbq_err('invalid', 'status'); end if;
+  return coalesce((select jsonb_agg(x.j order by x.created_at) from (
+    select g.created_at, jsonb_build_object('id', g.id, 'origin', g.origin, 'target', g.target, 'op', g.op, 'status', g.status,
+      'venue', jsonb_build_object('id', v.id, 'name', v.name, 'suburb', v.suburb),
+      'session', (select jsonb_build_object('no', s.no, 'title', s.title, 'status', s.status, 'rev', s.rev) from venue_sessions s where g.target = 'session' and s.id = g.target_id),
+      'stale', exists (select 1 from venue_sessions s where g.target = 'session' and g.op = 'update' and s.id = g.target_id and g.base_rev is not null and s.rev <> g.base_rev),
+      'changes', g.changes, 'evidence', g.evidence, 'confidence', g.confidence, 'base_rev', g.base_rev,
+      'user', (select jsonb_build_object('id', u.id, 'nickname', u.nickname, 'suggested', (select count(*) from venue_suggestions o where o.user_id = u.id),
+                 'applied', (select count(*) from venue_suggestions o where o.user_id = u.id and o.status = 'applied')) from users u where u.id = g.user_id),
+      'reject_reason', g.reject_reason, 'reviewed_at', g.reviewed_at, 'created_at', g.created_at) as j
+      from venue_suggestions g join venues v on v.id = g.venue_id
+     where g.status = p_status and (p_venue is null or g.venue_id = p_venue) and g.payload->>'v' = '2'
+     order by g.created_at limit least(greatest(coalesce(p_limit, 50), 1), 200)) x), '[]'::jsonb);
+end $$;
+
+-- 处理一条：apply（可带 changes 覆盖，改的是新值；版本变了要带 force）/ reject（reason）/ duplicate / revert（只撤 update，且目标之后没再改过）
+create or replace function admin_social_review(p_id uuid, p_action text, p jsonb default '{}'::jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare g venue_suggestions; adm uuid; s venue_sessions; ch jsonb; r record; nrev int; sid uuid; rs text;
+begin
+  if p_action not in ('apply', 'reject', 'duplicate', 'revert') then perform nbq_err('invalid', 'action'); end if;
+  p := coalesce(p, '{}'::jsonb);
+  select * into g from venue_suggestions where id = p_id for update;
+  if not found or coalesce(g.payload->>'v', '') <> '2' then perform nbq_err('not_found'); end if;
+  adm := nbq_admin_act('venue.review', g.venue_id::text, null, jsonb_build_object('action', 'social_' || p_action, 'suggestion', p_id));
+  if p_action = 'revert' then
+    if g.status <> 'applied' or g.op <> 'update' then perform nbq_err('state_changed'); end if;
+    ch := (select jsonb_object_agg(key, value->'old') from jsonb_each(g.changes));
+  else
+    if g.status <> 'pending' then perform nbq_err('state_changed'); end if;
+  end if;
+  if p_action in ('reject', 'duplicate') then
+    rs := case when p_action = 'duplicate' then 'dup' else coalesce(nullif(p->>'reason', ''), 'other') end;
+    if rs not in ('wrong','dup','unclear','spam','other') then perform nbq_err('invalid', 'reason'); end if;
+    update venue_suggestions set status = case when p_action = 'duplicate' then 'duplicate' else 'rejected' end, reject_reason = rs, reviewed_by = adm, reviewed_at = now()
+     where id = p_id;
+    return jsonb_build_object('id', p_id, 'status', case when p_action = 'duplicate' then 'duplicate' else 'rejected' end);
+  end if;
+  if p_action = 'apply' then
+    ch := case when p ? 'changes' then p->'changes' else (select coalesce(jsonb_object_agg(key, value->'new'), '{}'::jsonb) from jsonb_each(g.changes)) end;
+    if jsonb_typeof(ch) <> 'object' then perform nbq_err('invalid', 'changes'); end if;
+    if ch ? 'times' and not social_times_ok(ch->'times') then perform nbq_err('invalid', 'times'); end if;
+  end if;
+  if g.target = 'session' and g.op <> 'create' then
+    select * into s from venue_sessions where id = g.target_id for update;
+    if not found then perform nbq_err('not_found', 'session'); end if;
+    if p_action = 'apply' and g.op = 'update' and g.base_rev is not null and s.rev <> g.base_rev and not coalesce((p->>'force')::boolean, false) then perform nbq_err('venue_stale', s.rev::text); end if;
+    if p_action = 'revert' and s.rev is distinct from g.applied_rev then perform nbq_err('venue_stale', s.rev::text); end if;
+  end if;
+  begin
+    if g.target = 'venue' then
+      if g.op = 'flag' then
+        null;
+      else
+        perform venue_social_write(g.venue_id, ch);
+      end if;
+      sid := g.venue_id;
+    elsif g.op = 'create' then
+      select * into r from venue_session_write(g.venue_id, null, ch); sid := r.sid; nrev := r.nrev;
+    elsif g.op = 'close' then
+      update venue_sessions set status = 'ended', rev = rev + 1, updated_at = now() where id = g.target_id returning id, rev into sid, nrev;
+    elsif g.op = 'flag' then
+      update venue_sessions set next_check_at = least(coalesce(next_check_at, mel_today()), mel_today()), rev = rev + 1, updated_at = now()
+       where id = g.target_id returning id, rev into sid, nrev;
+    else
+      select * into r from venue_session_write(g.venue_id, g.target_id, ch); sid := r.sid; nrev := r.nrev;
+    end if;
+  exception when check_violation or not_null_violation or invalid_text_representation or invalid_datetime_format or datetime_field_overflow
+                 or numeric_value_out_of_range or unique_violation or foreign_key_violation then
+    perform nbq_err('invalid', 'changes');
+  end;
+  perform venue_social_sync(g.venue_id);
+  update venue_suggestions set status = case when p_action = 'revert' then 'reverted' else 'applied' end,
+      reviewed_by = adm, reviewed_at = now(), applied_rev = coalesce(nrev, applied_rev),
+      target_id = case when g.target = 'session' then coalesce(target_id, sid) else target_id end
+   where id = p_id;
+  return jsonb_build_object('id', p_id, 'status', case when p_action = 'revert' then 'reverted' else 'applied' end, 'rev', nrev,
+    'session_no', (select no from venue_sessions where id = sid));
+end $$;
+
+-- 一个球场的全部活动（含草稿、已结束）+ 档案 + 来源，后台编辑和核对用
+create or replace function admin_social_venue(p_venue uuid) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v venues;
+begin
+  if nbq_admin_id() is null then perform nbq_err('admin_session_expired'); end if;
+  select * into v from venues where id = p_venue;
+  if not found then perform nbq_err('not_found'); end if;
+  return venue_social_profile(v) || jsonb_build_object('venue', venue_social_brief(v), 'platform_slug', v.platform_slug,
+    'sessions', (select coalesce(jsonb_agg(venue_session_json(s, v, true) order by s.status = 'ended', s.no), '[]'::jsonb) from venue_sessions s where s.venue_id = v.id),
+    'sources', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'url', x.url, 'kind', x.kind, 'watch', x.watch, 'last_seen_at', x.last_seen_at,
+                   'fetch_status', x.fetch_status, 'note', x.note) order by x.created_at), '[]'::jsonb) from venue_sources x where x.venue_id = v.id),
+    'pending', (select count(*) from venue_suggestions g where g.venue_id = v.id and g.status = 'pending' and g.payload->>'v' = '2'));
+end $$;
+
+-- 核对一场活动：改状态（draft / active / paused / seasonal_off / ended），记核对日（当地今天）和下次核对日（默认 90 天后），版本 +1
+create or replace function admin_social_verify(p_no bigint, p_status text, p_next date default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare s venue_sessions; adm uuid; today date := mel_today(); nrev int;
+begin
+  if p_status not in ('draft', 'active', 'paused', 'seasonal_off', 'ended') then perform nbq_err('invalid', 'status'); end if;
+  if p_next is not null and (p_next <= today or p_next > today + 366) then perform nbq_err('invalid', 'next'); end if;
+  select * into s from venue_sessions where no = p_no for update;
+  if not found then perform nbq_err('not_found'); end if;
+  adm := nbq_admin_act('venue.review', s.venue_id::text, null, jsonb_build_object('action', 'social_verify', 'session', p_no, 'status', p_status));
+  if p_status = 'active' and (s.access = 'unknown' or not exists (select 1 from venue_session_times t where t.session_id = s.id)) then perform nbq_err('invalid', 'access'); end if;
+  update venue_sessions set status = p_status, verified_at = case when p_status = 'ended' then verified_at else today end,
+      next_check_at = case when p_status = 'ended' then null else coalesce(p_next, today + 90) end, rev = rev + 1, updated_at = now()
+   where id = s.id returning rev into nrev;
+  perform venue_social_sync(s.venue_id);
+  return jsonb_build_object('no', p_no, 'status', p_status, 'rev', nrev);
+end $$;
+
+-- ===================== 导入（采集批次 → 草稿） =====================
+
+-- {venue_id, venue?: {website_url, platform, platform_slug, social_url, contact_email, contact_phone, contact_form_url, parking_note, transport_note,
+--   social_state, social_checked_at}, sources?: [{url, kind, note?}], sessions?: [{title, kind, …同 changes, times: [...], source_url?}]}
+--   球场字段只填空着的（已有的不覆盖；social_state 只改 unknown）；来源按网址去重；
+--   活动按 (球场, 标题, 类型) 对：没有 → 新建草稿；还是草稿 → 整体更新；已上线 / 暂停 / 季节停 → 不动，改成一条 import 来源的待审核修改
+--   可以重复跑：同一批再跑一遍，草稿结果一样、待审核修改不重复加（同一活动已有 import 待审核的先作废成 duplicate）
+create or replace function svc_social_import(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare vid uuid; v venues; vj jsonb; e jsonb; sj jsonb; ch jsonb; s venue_sessions; src uuid; r record; k text;
+        n_src int := 0; n_new int := 0; n_upd int := 0; n_sug int := 0; outc jsonb; old jsonb;
+begin
+  if jsonb_typeof(p) is distinct from 'object' or coalesce(p->>'venue_id', '') !~ '^[0-9a-f-]{36}$' then perform nbq_err('invalid', 'venue_id'); end if;
+  vid := (p->>'venue_id')::uuid;
+  select * into v from venues where id = vid for update;
+  if not found then perform nbq_err('not_found', 'venue'); end if;
+  vj := coalesce(p->'venue', '{}'::jsonb);
+  if jsonb_typeof(vj) <> 'object' then perform nbq_err('invalid', 'venue'); end if;
+  for k in select jsonb_object_keys(vj) loop
+    if k not in ('website_url','platform','platform_slug','social_url','contact_email','contact_phone','contact_form_url','parking_note','transport_note','social_state','social_checked_at') then
+      perform nbq_err('invalid', k);
+    end if;
+  end loop;
+  if vj ? 'contact_phone' and regexp_replace(coalesce(vj->>'contact_phone', ''), '[^0-9+]', '', 'g') ~ '^(\+?61|0)4' then perform nbq_err('invalid', 'contact_phone'); end if;
+  -- 只填空着的：把已有的非空值盖回去
+  vj := vj || (select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) from jsonb_each(to_jsonb(v))
+                where key in ('website_url','platform','platform_slug','social_url','contact_email','contact_phone','contact_form_url','parking_note','transport_note','social_checked_at')
+                  and value <> 'null'::jsonb);
+  if v.social_state <> 'unknown' then vj := vj || jsonb_build_object('social_state', v.social_state); end if;
+  perform venue_social_write(vid, vj);
+  for e in select * from jsonb_array_elements(coalesce(p->'sources', '[]'::jsonb)) loop
+    if jsonb_typeof(e) <> 'object' or coalesce(e->>'url', '') !~ '^https?://' then perform nbq_err('invalid', 'sources'); end if;
+    insert into venue_sources(venue_id, url, kind, note) values (vid, e->>'url', coalesce(nullif(e->>'kind', ''), 'other'), nullif(e->>'note', ''))
+    on conflict (venue_id, url) where url is not null do nothing;
+    if found then n_src := n_src + 1; end if;
+  end loop;
+  for sj in select * from jsonb_array_elements(coalesce(p->'sessions', '[]'::jsonb)) loop
+    if jsonb_typeof(sj) <> 'object' or coalesce(sj->>'title', '') = '' or coalesce(sj->>'kind', '') = '' then perform nbq_err('invalid', 'sessions'); end if;
+    if sj ? 'times' and not social_times_ok(sj->'times') then perform nbq_err('invalid', 'times'); end if;
+    src := (select x.id from venue_sources x where x.venue_id = vid and x.url = sj->>'source_url');
+    ch := (sj - 'source_url') || case when src is null then '{}'::jsonb else jsonb_build_object('source_id', src) end;
+    select * into s from venue_sessions where venue_id = vid and lower(title) = lower(sj->>'title') and kind = sj->>'kind' and status <> 'ended';
+    if not found then
+      select * into r from venue_session_write(vid, null, ch); n_new := n_new + 1;
+    elsif s.status = 'draft' then
+      select * into r from venue_session_write(vid, s.id, ch); n_upd := n_upd + 1;
+    else
+      old := to_jsonb(s) || jsonb_build_object('times', social_times_norm(venue_session_times_json(s.id))); outc := '{}'::jsonb;
+      if ch ? 'times' then ch := jsonb_set(ch, '{times}', social_times_norm(ch->'times')); end if;
+      for k in select jsonb_object_keys(ch - 'source_id') loop
+        if (old->k) is distinct from (ch->k) then outc := outc || jsonb_build_object(k, jsonb_build_object('old', old->k, 'new', ch->k)); end if;
+      end loop;
+      if outc <> '{}'::jsonb then
+        update venue_suggestions set status = 'duplicate', reject_reason = 'dup', reviewed_at = now()
+         where target = 'session' and target_id = s.id and origin = 'import' and status = 'pending';
+        insert into venue_suggestions(venue_id, user_id, payload, origin, target, target_id, op, changes, evidence, base_rev)
+        values (vid, null, jsonb_build_object('v', 2), 'import', 'session', s.id, 'update', outc,
+                jsonb_strip_nulls(jsonb_build_object('kind', 'other', 'url', sj->>'source_url')), s.rev);
+        n_sug := n_sug + 1;
+      end if;
+    end if;
+  end loop;
+  return jsonb_build_object('venue_id', vid, 'sources', n_src, 'created', n_new, 'updated', n_upd, 'suggested', n_sug);
+end $$;
+
+-- ===================== 权限 =====================
+revoke execute on function social_gate(boolean), social_fresh(date), venue_session_slots(uuid, date, date), venue_session_times_json(uuid),
+  venue_social_brief(venues), venue_session_json(venue_sessions, venues, boolean), venue_social_profile(venues), venue_social_sync(uuid),
+  social_times_ok(jsonb), social_times_norm(jsonb), venue_session_times_set(uuid, jsonb), venue_session_write(uuid, uuid, jsonb), venue_social_write(uuid, jsonb)
+  from public, anon, authenticated, nbq_viewer, nbq_admin, nbq_user;
+grant execute on function social_gate(boolean), social_fresh(date), venue_session_slots(uuid, date, date), venue_session_times_json(uuid),
+  venue_social_brief(venues), venue_session_json(venue_sessions, venues, boolean), venue_social_profile(venues), venue_social_sync(uuid),
+  social_times_ok(jsonb), social_times_norm(jsonb), venue_session_times_set(uuid, jsonb), venue_session_write(uuid, uuid, jsonb), venue_social_write(uuid, jsonb) to nbq_service;
+revoke execute on function api_social_list(jsonb), api_social_get(bigint), api_venue_social(uuid), api_venue_suggest(jsonb) from public, anon, authenticated, nbq_viewer, nbq_admin;
+grant execute on function api_social_list(jsonb), api_social_get(bigint), api_venue_social(uuid), api_venue_suggest(jsonb) to nbq_user, nbq_service;
+revoke execute on function admin_social_queue(text, uuid, int), admin_social_venue(uuid), admin_social_review(uuid, text, jsonb), admin_social_verify(bigint, text, date)
+  from public, anon, authenticated, nbq_user;
+grant execute on function admin_social_queue(text, uuid, int), admin_social_venue(uuid) to nbq_admin, nbq_viewer;
+grant execute on function admin_social_review(uuid, text, jsonb), admin_social_verify(bigint, text, date) to nbq_admin;
+revoke execute on function svc_social_import(jsonb) from public, anon, authenticated, nbq_viewer, nbq_admin, nbq_user;
+grant execute on function svc_social_import(jsonb) to nbq_service;
+
+insert into schema_migrations(version) values ('20261231_venue_social_api') on conflict do nothing;
+
+-- 墨尔本公共网球场地图（ADR 0033 第二层，方案 handoff/public-courts/方案_v2_定稿.md）：只加配置，不加表、不改接口函数。可重复运行，纯新增。
+--   · 图层 court：只有一种类型「公共球场」（所有者 12-21：不分公园 / 学校 / 社区）；客观信息 5 项（费用、预约、灯光、几片、地面），都可不填
+--   · attrs 每项带取值表：o = 允许的值，n = 整数范围；由下面的触发器按图层配置检查（网球墙 attrs 为空，不受影响）
+--   · 场边常驻话题 courts 先不上线（active = false、suggest = false），和 walls 一样由后台场边配置打开
+-- 回退：删触发器 map_places_attrs_chk 和函数 map_attrs_ok；delete from map_layers where key = 'court'（先确认 map_places 里没有这一层的点）；删话题行 courts。
+insert into sb_topics(id, title, kind, intro, ask, starters, photo_tags, suggest, active, sort, city) values
+ ('courts', '墨尔本公共网球场', 'evergreen', '球友标出来的公共网球场', '这个球场打起来怎么样？', '{人多不多：,网怎么样：,最适合来的时间是}', '{}', false, false, 6, 'melb')
+on conflict (id) do nothing;
+insert into sb_config_versions(config, note)
+select sb_config_export(), '加场边常驻话题 #墨尔本公共网球场（公共球场地图，先不上线）'
+ where exists (select 1 from sb_config_versions)
+   and (select config from sb_config_versions order by version desc limit 1) is distinct from sb_config_export();
+
+insert into map_layers(key, city, title, topic_id, kinds, attrs, photo_max, dup_m) values
+ ('court', 'melb', '墨尔本公共网球场', 'courts', '[{"k":"court","t":"公共球场"}]',
+  '[{"k":"fee","t":"费用","o":["free","paid"]},{"k":"book","t":"预约","o":["walkin","book"]},{"k":"light","t":"灯光","o":["yes","no"]},{"k":"courts","t":"几片","n":[1,20]},{"k":"surface","t":"地面","o":["hard","syn","clay"]}]',
+  1, 100)
+on conflict (key) do nothing;
+
+-- attrs 的值按图层配置检查：有 o 的必须是其中之一，有 n 的必须是范围内的整数；没登记的键由接口函数挡（api_map_submit）
+create or replace function map_attrs_ok(p_layer text, a jsonb) returns boolean language plpgsql stable security definer set search_path = public as $$
+declare d jsonb; k text; v text;
+begin
+  for k, v in select key, value #>> '{}' from jsonb_each(coalesce(a, '{}'::jsonb)) loop
+    select x into d from map_layers l, jsonb_array_elements(l.attrs) x where l.key = p_layer and x->>'k' = k;
+    if d is null then return false; end if;
+    if d ? 'o' and not (d->'o' ? v) then return false; end if;
+    if d ? 'n' and (v !~ '^[0-9]{1,3}$' or v::int < (d->'n'->>0)::int or v::int > (d->'n'->>1)::int) then return false; end if;
+  end loop;
+  return true;
+end $$;
+revoke all on function map_attrs_ok(text, jsonb) from public;
+
+create or replace function map_places_attrs_trg() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if not map_attrs_ok(new.layer, new.attrs) then perform nbq_err('invalid', 'attrs'); end if;
+  return new;
+end $$;
+revoke all on function map_places_attrs_trg() from public;
+drop trigger if exists map_places_attrs_chk on map_places;
+create trigger map_places_attrs_chk before insert or update of attrs, layer on map_places for each row execute function map_places_attrs_trg();
+
+-- 后台审核列表多给 attrs（审核时看提交人填的费用 / 预约 / 灯光 / 片数 / 地面）：函数体同 20261228_map_api，只加一个键
+create or replace function admin_map_list(p_layer text, p_status text default 'pending', p_limit int default 50) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if nbq_admin_id() is null then perform nbq_err('admin_session_expired'); end if;
+  if p_status not in ('pending','verified','rejected','merged','hidden') then perform nbq_err('invalid', 'status'); end if;
+  return coalesce((select jsonb_agg(x.j order by x.created_at) from (
+    select pl.created_at, jsonb_build_object('id', pl.id, 'no', pl.no, 'layer', pl.layer, 'kind', pl.kind, 'name', pl.name, 'suburb', pl.suburb, 'attrs', pl.attrs,
+      'lat', round(st_y(pl.location::geometry)::numeric, 6), 'lng', round(st_x(pl.location::geometry)::numeric, 6), 'status', pl.status,
+      'reject_reason', pl.reject_reason, 'created_at', pl.created_at, 'reviewed_at', pl.reviewed_at,
+      'by', (select jsonb_build_object('id', u.id, 'nickname', u.nickname, 'joined', u.created_at, 'status', u.status,
+                 'places', (select count(*) from map_places z where z.submitted_by = u.id),
+                 'rejected', (select count(*) from map_places z where z.submitted_by = u.id and z.status = 'rejected')) from users u where u.id = pl.submitted_by),
+      'posts', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'user_id', s.user_id, 'body', s.body, 'photo_count', s.photo_count, 'status', s.status,
+                 'hidden_reason', s.hidden_reason, 'at', s.created_at) order by s.created_at) from map_place_posts m join sb_posts s on s.id = m.post_id
+                 where m.place_id = pl.id and s.deleted_at is null), '[]'::jsonb),
+      'near', coalesce((select jsonb_agg(jsonb_build_object('id', z.id, 'no', z.no, 'name', z.name, 'kind', z.kind, 'status', z.status, 'm', round(st_distance(z.location, pl.location))) order by st_distance(z.location, pl.location))
+                 from map_places z where z.layer = pl.layer and z.id <> pl.id and z.status in ('verified','pending') and st_dwithin(z.location, pl.location, greatest(l.dup_m, 150))), '[]'::jsonb)) as j
+    from map_places pl join map_layers l on l.key = pl.layer
+   where pl.layer = p_layer and pl.status = p_status
+   order by pl.created_at limit greatest(1, least(coalesce(p_limit, 50), 200))) x), '[]'::jsonb);
+end $$;
+
+insert into schema_migrations(version) values ('20261230_map_court') on conflict do nothing;
+
+-- 地图点的名字上限 30 → 60 字（所有者 12-21：「经常输不完，翻倍」，网球墙和公共球场一起）。只放宽，可重复运行。
+-- 单独一个迁移：20261230_map_court 已在测试库记过，改它不会再执行。
+-- 回退：约束改回 between 1 and 30（先确认没有超过 30 字的名字），两个函数换回 20261229_map_rate_day / 20261228_map_api 的版本。
+--   约束名是建表时自动起的 map_places_name_check；先删后加，可重复运行；只放宽，已有数据都满足
+alter table map_places drop constraint if exists map_places_name_check;
+alter table map_places add constraint map_places_name_check check (name is null or char_length(btrim(name)) between 1 and 60);
+-- api_map_submit：函数体同 20261229_map_rate_day，只改名字上限
+create or replace function api_map_submit(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_sb_gate(); l map_layers; ct cities; k text; nm text; lat float8; lng float8; loc geography; sub text; pl map_places; pid uuid; a jsonb; ak text;
+begin
+  perform map_gate(true);
+  if jsonb_typeof(p) is distinct from 'object' then perform nbq_err('invalid'); end if;
+  select * into l from map_layers where key = p->>'layer';
+  if not found then perform nbq_err('not_found', 'layer'); end if;
+  if not l.active then perform nbq_err('map_closed'); end if;
+  if (select created_at from users where id = u) > now() - interval '24 hours' then perform nbq_err('map_new_account'); end if;
+  k := p->>'kind';
+  if k is null or not exists (select 1 from jsonb_array_elements(l.kinds) x where x->>'k' = k) then perform nbq_err('invalid', 'kind'); end if;
+  if jsonb_typeof(coalesce(p->'name', 'null'::jsonb)) not in ('null', 'string') then perform nbq_err('invalid', 'name'); end if;
+  nm := nullif(btrim(coalesce(p->>'name', '')), '');
+  if char_length(nm) > 60 then perform nbq_err('invalid', 'name'); end if;
+  if nm ~* '(https?://|www\.|[a-z0-9-]+\.(com|net|org|au|cn|io|me|co)(\M|/))' then perform nbq_err('message_link'); end if;
+  a := coalesce(p->'attrs', '{}'::jsonb);   -- 只收本层 attrs 里登记过的键，值是 ≤ 20 字的文字（网球墙没有客观信息，必须为空）
+  if jsonb_typeof(a) <> 'object' then perform nbq_err('invalid', 'attrs'); end if;
+  for ak in select jsonb_object_keys(a) loop
+    if not exists (select 1 from jsonb_array_elements(l.attrs) x where x->>'k' = ak) or jsonb_typeof(a->ak) <> 'string' or char_length(a->>ak) > 20 then perform nbq_err('invalid', 'attrs'); end if;
+  end loop;
+  if jsonb_typeof(p->'lat') is distinct from 'number' or jsonb_typeof(p->'lng') is distinct from 'number' then perform nbq_err('invalid', 'location'); end if;
+  lat := (p->>'lat')::float8; lng := (p->>'lng')::float8;
+  if lat not between -90 and 90 or lng not between -180 and 180 then perform nbq_err('invalid', 'location'); end if;
+  loc := st_setsrid(st_makepoint(lng, lat), 4326)::geography;
+  select * into ct from cities where key = l.city;
+  if ct.status not in ('beta', 'on') then perform nbq_err('city_closed', l.city); end if;
+  if not st_dwithin(loc, ct.center, ct.radius_km * 1000) then perform nbq_err('map_out_of_city'); end if;
+  perform nbq_rate(u::text, 'map_place_v2');
+  select s.name into sub from suburbs s where st_dwithin(s.centroid, loc, 5000) order by s.centroid <-> loc limit 1;
+  insert into map_places(layer, kind, name, location, suburb, city, attrs, submitted_by) values (l.key, k, nm, loc, sub, l.city, a, u) returning * into pl;
+  pid := map_feel_insert(u, l, pl.id, p->>'body', p->'photos', true);
+  update map_places set cover_post_id = pid where id = pl.id and exists (select 1 from sb_posts where id = pid and photo_count > 0);
+  return jsonb_build_object('id', pl.id, 'no', pl.no, 'status', 'pending', 'suburb', sub, 'post_id', pid);
+end $$;
+
+-- admin_map_review：函数体同 20261228_map_api，只改名字上限
+create or replace function admin_map_review(p_place uuid, p_action text, p jsonb default '{}'::jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare adm uuid; pl map_places; l map_layers; tg map_places; k text; nm text; first_post uuid; r text;
+begin
+  if p_action not in ('verify','merge','reject','hide') then perform nbq_err('invalid', 'action'); end if;
+  p := coalesce(p, '{}'::jsonb);
+  adm := nbq_admin_act('map.review', 'map:' || p_place, null, jsonb_build_object('action', p_action) || p);
+  select * into pl from map_places where id = p_place for update;
+  if not found then perform nbq_err('not_found'); end if;
+  select * into l from map_layers where key = pl.layer;
+  select m.post_id into first_post from map_place_posts m join sb_posts s on s.id = m.post_id where m.place_id = pl.id and s.user_id = pl.submitted_by order by s.created_at limit 1;
+  if p_action = 'verify' then
+    if pl.status not in ('pending','hidden') then perform nbq_err('state_changed'); end if;
+    k := coalesce(nullif(p->>'kind', ''), pl.kind);
+    if not exists (select 1 from jsonb_array_elements(l.kinds) x where x->>'k' = k) then perform nbq_err('invalid', 'kind'); end if;
+    nm := case when p ? 'name' then nullif(btrim(coalesce(p->>'name', '')), '') else pl.name end;
+    if char_length(nm) > 60 then perform nbq_err('invalid', 'name'); end if;
+    update map_places set status = 'verified', kind = k, name = nm, reviewed_by = adm, reviewed_at = now(), reject_reason = null, updated_at = now() where id = pl.id;
+    update sb_posts set status = 'visible', hidden_reason = null where id in (select post_id from map_place_posts where place_id = pl.id) and status = 'hidden' and hidden_reason = 'map_pending';
+    if pl.status = 'pending' and pl.submitted_by is not null then
+      insert into notifications(user_id, kind, sb_post_id) values (pl.submitted_by, 'map_ok', first_post);
+    end if;
+  elsif p_action = 'merge' then
+    if pl.status <> 'pending' then perform nbq_err('state_changed'); end if;
+    begin select * into tg from map_places where id = (p->>'into')::uuid for update; exception when others then perform nbq_err('invalid', 'into'); end;
+    if tg.id is null or tg.id = pl.id or tg.layer <> pl.layer or tg.status <> 'verified' then perform nbq_err('invalid', 'into'); end if;
+    update map_place_posts set place_id = tg.id where place_id = pl.id;
+    update sb_posts set status = 'visible', hidden_reason = null where id in (select post_id from map_place_posts where place_id = tg.id) and status = 'hidden' and hidden_reason = 'map_pending';
+    update map_places set status = 'merged', merged_into = tg.id, cover_post_id = null, reviewed_by = adm, reviewed_at = now(), updated_at = now() where id = pl.id;
+    update map_places set cover_post_id = pl.cover_post_id, updated_at = now() where id = tg.id and cover_post_id is null and pl.cover_post_id is not null;
+    if pl.submitted_by is not null then insert into notifications(user_id, kind, sb_post_id) values (pl.submitted_by, 'map_ok', first_post); end if;
+  elsif p_action = 'reject' then
+    if pl.status <> 'pending' then perform nbq_err('state_changed'); end if;
+    r := p->>'reason';
+    if r is null or r not in ('dup','place','unplayable','private','photo','other') then perform nbq_err('invalid', 'reason'); end if;
+    update map_places set status = 'rejected', reject_reason = r, reviewed_by = adm, reviewed_at = now(), updated_at = now() where id = pl.id;
+    update sb_posts set hidden_reason = 'map_rejected' where id in (select post_id from map_place_posts where place_id = pl.id) and status = 'hidden' and hidden_reason = 'map_pending';
+    if pl.submitted_by is not null then insert into notifications(user_id, kind, sb_post_id) values (pl.submitted_by, 'map_no', first_post); end if;
+  else
+    if pl.status <> 'verified' then perform nbq_err('state_changed'); end if;
+    update map_places set status = 'hidden', reviewed_by = adm, reviewed_at = now(), updated_at = now() where id = pl.id;
+  end if;
+  return map_place_json((select x from map_places x where x.id = pl.id), null);
+end $$;
+
+insert into schema_migrations(version) values ('20261231_map_name_60') on conflict do nothing;
+
+-- ================= 球场 social 后台按状态列活动（迁移 20270101_venue_social_admin_list，ADR 0034）=================
+-- 球场 social 活动 · 后台按状态列活动（迁移 20270101_venue_social_admin_list，ADR 0034，方案 §5.2）。可重复运行；只加一个函数：
+--   · admin_social_sessions(status, limit)：草稿 / 上线 / 暂停 / 季节停 / 已结束的活动按状态列出来（含球场、时间规则、来源、把握、备注），
+--     后台「活动待核对」用：导入的草稿逐条看来源核对，再用 admin_social_verify 上线。只读管理员也能看
+-- 回退：drop function admin_social_sessions(text, int)。
+create or replace function admin_social_sessions(p_status text default 'draft', p_limit int default 50) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if nbq_admin_id() is null then perform nbq_err('admin_session_expired'); end if;
+  if p_status not in ('draft', 'active', 'paused', 'seasonal_off', 'ended') then perform nbq_err('invalid', 'status'); end if;
+  if p_limit is null or p_limit not between 1 and 200 then perform nbq_err('invalid', 'limit'); end if;
+  return jsonb_build_object('total', (select count(*) from venue_sessions where status = p_status),
+    'items', coalesce((select jsonb_agg(x.j order by x.ord, x.vname, x.title) from (
+      select venue_session_json(s, v, true) as j, case s.confidence when 'high' then 0 when 'medium' then 1 else 2 end as ord, v.name as vname, s.title
+        from venue_sessions s join venues v on v.id = s.venue_id
+       where s.status = p_status
+       order by case s.confidence when 'high' then 0 when 'medium' then 1 else 2 end, v.name, s.title
+       limit p_limit) x), '[]'::jsonb));
+end $$;
+revoke execute on function admin_social_sessions(text, int) from public, anon, authenticated, nbq_user;
+grant execute on function admin_social_sessions(text, int) to nbq_admin, nbq_viewer;
+
+insert into schema_migrations(version) values ('20270101_venue_social_admin_list') on conflict do nothing;
+
+-- ================= 球场 social 采集数据导入（迁移 20270101_venue_social_seed_1–3，ADR 0034，tools/social_seed.mjs 生成）=================
+-- 只加数据（来源、草稿活动、时间规则、球场档案的待审核修改），按 venues.name + suburb 找球场；新库先跑 server/seed/venues_seed.sql，
+-- 再按编号跑 server/migrations/20270101_venue_social_seed_1–3.sql 就有同样的数据（一份不超过 100KB，所以切成三份）。这里只记迁移版本
+insert into schema_migrations(version) values ('20270101_venue_social_seed_1'), ('20270101_venue_social_seed_2'), ('20270101_venue_social_seed_3') on conflict do nothing;

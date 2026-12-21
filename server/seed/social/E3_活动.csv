@@ -1,0 +1,16 @@
+﻿key,venue_no,title,title_zh,kind,access,visitors,audience,level_band,utr_min,utr_max,level_text,format,fee_member,fee_visitor,fee_note,first_free,trial_note,includes,how_to_join,join_url,organizer_name,status,source_url,source_fetched,verified_at,next_check_at,confidence,note
+E3-01,v68,Friday walk-in social,周五晚随到 social,social,drop_in,yes,all,beginner,,,初学、上课中和低水平，按水平配对,,,22,每次 $22,false,,,不用预约，直接来,,,draft,https://albertparktennis.com.au/tennis/social-tennis,cache_unknown,,,medium,
+E3-02,v68,Sunday walk-in social,周日下午随到 social,social,drop_in,yes,all,intermediate,,,中级以上，有竞争但友好，多是双打,doubles,,22,每次 $22，随到随走,false,,,不用预约，直接来,,,draft,https://albertparktennis.com.au/tennis/social-tennis,cache_unknown,,,medium,
+E3-03,v89,Adult Social Play,周日成人 social,social,booking,yes,all,mixed,,,初级到中级，单双打都行,,,,不用会员；会员用次卡，客人交散客费（金额没写）,false,,,网上 Play Now 订,,,draft,https://www.tennisworld.net.au/?p=54,cache_unknown,,,medium,
+E3-04,v84,Thursday night social,周四晚 social,social,members,no,all,unknown,,,,,,,,false,,,,,,draft,https://play.tennis.com.au/middlebrightontennisclub,cache_unknown,,,medium,
+E3-05,v84,Monthly Sunday social,每月周日下午 social,social,members,no,all,unknown,,,,,,,,false,,,,,,draft,https://play.tennis.com.au/middlebrightontennisclub,cache_unknown,,,medium,页面一处写第 3 个周日、一处写第 1 个
+E3-06,v122,Sunday social,周日下午 social,social,members,unknown,all,unknown,,,,,,,,false,,,,,,draft,https://play.tennis.com.au/HurlinghamParkTennisClub,cache_unknown,,,medium,
+E3-07,v122,Monday evening social,周一晚 social,social,members,unknown,all,unknown,,,,,,,,false,,,,,,draft,https://play.tennis.com.au/HurlinghamParkTennisClub,cache_unknown,,,medium,
+E3-08,v87,Sunday afternoon matchplay,周日下午 social 比赛,social,unknown,unknown,all,advanced,,,中高级，单打和双打,varies,,,,false,,,,,,draft,https://www.melbourneplaygrounds.com.au/elsternwick-park-tennis-centre,cache_unknown,,,low,
+E3-09,v120,Open Day,免费开放日,open_day,booking,yes,all,unknown,,,要有基础和体能，非比赛双打，适合成熟球员,,,0,免费,false,,,发邮件报名，不用带搭档，带拍子,,,draft,https://play.tennis.com.au/brightontennisclub/EventsV2,cache_unknown,,,medium,2025-10-11，已过
+E3-10,v10,Seniors group,周日长者组,social,unknown,unknown,seniors,unknown,,,,,,,,false,,,欢迎新人，看入会页,,,draft,https://play.tennis.com.au/ardrieparktc,cache_unknown,,,medium,
+E3-11,v65,Retirees social,退休人士 social,social,unknown,unknown,seniors,unknown,,,,,,,,false,,,,,,draft,https://tennis.com.au/hawksburntennisclub,cache_unknown,,,low,
+E3-12,v65,Sunday Social Day,周日 social 日,social,drop_in,yes,all,unknown,,,,,,,,false,,,周日来随便打一下，不用承诺,,,draft,https://tennis.com.au/hawksburntennisclub,cache_unknown,,,low,
+E3-13,v67,Sunday morning social,周日上午轮换双打,social,members_guest,guest,all,unknown,,,,doubles,1,10,会员 $1 新球；访客 $10,false,访客跟会员来，每月最多 2 次,,直接来，召集人排对；访客签到,,,draft,https://play.tennis.com.au/albertparklawntennisclub/PlayTennis/SocialPlay,cache_unknown,,,medium,来一盘或整个上午都行
+E3-14,v67,Wednesday night social,周三晚 social + BBQ,social,members_guest,guest,all,unknown,,,,,,10,访客 $10；BBQ 自带肉和饮料,false,访客跟会员来，每月最多 2 次,food,,,,draft,https://play.tennis.com.au/albertparklawntennisclub/PlayTennis/SocialPlay,cache_unknown,,,medium,每盘 8 局
+E3-15,v67,Tuesday night doubles,周二晚会员男子双打,social,members,no,men,advanced,,,老组合，水平高,doubles,,,,false,,,,,,draft,https://play.tennis.com.au/albertparklawntennisclub/PlayTennis/SocialPlay,cache_unknown,,,medium,
