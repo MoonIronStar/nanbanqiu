@@ -17,8 +17,8 @@ DY = 270   # 2:3 画布 1620 − 4:5 画布 1350：lib.page 会把内容下移 D
 # 标题：所有者给的剪纸块状手写字（5 个字各一张奶白透明 PNG，assets/img/ao_title_cut0..4.png），
 # 沿一道向右上扬的弧线排开，下面一道细弧线收尾（和原底图里标题的样子一致）
 _CUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'img')
-_CUT = [  # (中心x, 中心y, 旋转°, 缩放)，真实画布坐标，沿弧线向右上抬
-    (262, 640, -7, .40), (402, 624, -6, .40), (545, 604, -5, .40), (690, 582, -4, .40), (832, 556, -3, .40)]
+_CUT = [  # (中心x, 中心y, 旋转°, 缩放)：字小一点、间距紧一点，每个字各自略歪、略错位，沿弧线向右上抬
+    (330, 628, -9, .30), (438, 614, -3, .31), (546, 596, -7, .30), (654, 582, -2, .31), (760, 562, -6, .30)]
 
 
 def title_svg():
@@ -31,7 +31,7 @@ def title_svg():
                    f'<image href="data:image/png;base64,{b}" x="{-w/2}" y="{-h/2}" width="{w}" height="{h}" '
                    f'style="filter:drop-shadow(10px 14px 0 rgba(8,28,80,.22))"/></g>')
     # 下面一道向右上扬的细弧线（两头尖、中间略粗）
-    sw = (f'<path transform="translate(0 {-DY})" d="M236 752 Q560 700 886 640 Q570 722 236 752 Z" fill="#FFF7E0" opacity=".92"/>')
+    sw = (f'<path transform="translate(0 {-DY})" d="M300 716 Q560 676 806 626 Q570 700 300 716 Z" fill="#FFF7E0" opacity=".85"/>')
     return ''.join(out) + sw
 
 
