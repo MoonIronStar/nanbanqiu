@@ -1,6 +1,6 @@
 // 分享链接卡片（server/og）：文案规则、head 改写（转义、补标签）、通用兜底、整页处理（用仓库里的手机端 / 网页端页面当资源）
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { dayText, ogTitle, ogDesc, rewriteHead, cardFor, fromApiGame, BRAND, WALLS, fromApiWall } from '../../server/og/card.mjs';
+import { dayText, ogTitle, ogDesc, rewriteHead, cardFor, fromApiGame, BRAND, WALLS, fromApiWall, COURTS, fromApiCourt } from '../../server/og/card.mjs';
 import { sharePage } from '../../server/og/page.mjs';
 import { FILES } from '../../tools/site.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -58,4 +58,10 @@ T('链接卡片图（og:image）在站点发布清单里（11-16：新图没登�
   w = await sharePage('w', '99', req('/w/99', MOB), env, D, async () => { throw new Error('超时') }); wt = await w.text();
   T('/w/编号：接口出错 → 通用地图卡片，不报错', w.status === 200 && wt.includes(WALLS.title) && w.headers.get('x-robots-tag') === 'noindex, nofollow');
   T('有名字的点：名字打头', cardFor('w', '5', { walls: [{ no: 5, kind: 'wall', name: 'Princes Park 练习墙', suburb: 'Carlton North', feels: 0 }] }, 'https://x', '/w/5').title === 'Princes Park 练习墙 · Carlton North · 墨尔本网球墙') }
+// 第二层公共球场（/c/编号、/melbourne/courts）：名字 · 区 · 墨尔本公共网球场；描述是速览，值不认识就不写；只认已验证的点
+{ const C = { no: 3, status: 'verified', name: 'Edinburgh Gardens 球场', suburb: 'Fitzroy North', feels: 2, attrs: { fee: 'free', book: 'walkin', light: 'yes', courts: '2', surface: 'syn' } };
+  const c = cardFor('c', '3', { courts: [fromApiCourt(C)] }, 'https://x', '/c/3');
+  T('/c/编号：名字 · 区 · 墨尔本公共网球场，描述带速览和感受数', c.title === 'Edinburgh Gardens 球场 · Fitzroy North · 墨尔本公共网球场' && c.desc.startsWith('免费 · 不用约 · 有灯 · 2 片｜2 位球友'), c);
+  T('/c/编号：乱填的值不进卡片、待审核不给卡片、整张地图用通用卡片', cardFor('c', '3', { courts: [fromApiCourt({ ...C, feels: 0, attrs: { fee: '<b>', courts: '99' } })] }, 'https://x', '/c/3').desc.startsWith('公共球场｜')
+    && fromApiCourt({ ...C, status: 'pending' }) === null && cardFor('courts', '', {}, 'https://x', '/melbourne/courts').title === COURTS.title) }
 console.log(`og: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

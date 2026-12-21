@@ -354,5 +354,8 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: 自动触发 db-parity（只读核对测试库和正式库一致）
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh workflow run db-parity.yml --repo "$GITHUB_REPOSITORY" --ref main -f confirm=production
+        env: { GH_TOKEN: "${{ github.token }}", REF: "${{ inputs.ref }}" }
+        run: |
+          mine=$(sed 's/\.sql$//' /tmp/files.txt | paste -sd, -)   # 本分支新增的迁移：db-parity 只核对它们（#1603）
+          if [ -n "$mine" ]; then gh workflow run db-parity.yml --repo "$GITHUB_REPOSITORY" --ref main -f confirm=production -f ref="$REF" -f mine="$mine"
+          else gh workflow run db-parity.yml --repo "$GITHUB_REPOSITORY" --ref main -f confirm=production; fi
