@@ -5,7 +5,11 @@
  * 数据：GET /api/map/<层>（不用登录；登录了另带自己待审核的点）、GET /api/map/<层>/<编号>（点 + 感受，感受就是场边发布）。演示模式用下面的演示数据，不发请求。
  * 规则都在服务器（api_map_*）：这里只画「服务器说了算」的结果，写完一律重读。出任何错只影响地图页，不挡首页。 */
 const NBQ_MAP_ON=nbqFF('NBQ_MAP_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_map');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
-const MP_LAYERS={wall:{title:CITY.zh+'网球墙',share:'/melbourne/walls',item:'/w/',noun:'网球墙',kinds:{wall:'正式练习墙',spot:'适合对墙打'},tags:['回弹稳','地面平','晚上有灯','不用排队','墙够宽','好停车','有阴凉','有厕所']}};
+// 每层一份配置（ADR 0033）：share / item = 对外链接；attrs = 客观信息（和 map_layers.attrs 的键、取值表一一对应，服务器触发器按同一张表检查）；brief = 卡片上那一行速览用哪几项
+const MP_LAYERS={wall:{title:CITY.zh+'网球墙',share:'/melbourne/walls',item:'/w/',noun:'网球墙',feelPh:'这面墙打起来怎么样',namePh:'比如：Princes Park 练习墙',kinds:{wall:'正式练习墙',spot:'适合对墙打'},tags:['回弹稳','地面平','晚上有灯','不用排队','墙够宽','好停车','有阴凉','有厕所']},
+  court:{title:CITY.zh+'公共网球场',share:'/melbourne/courts',item:'/c/',noun:'球场',feelPh:'这个球场打起来怎么样',namePh:'比如：Edinburgh Gardens 球场',kinds:{court:'公共球场'},   // 12-21 所有者：不分公园 / 学校 / 社区，不收开放时间
+    tags:['人少好约','网是好的','场地平整','线清楚','好停车','有厕所','有阴凉','适合新手'],brief:['fee','book','light','courts'],
+    attrs:[{k:'fee',t:'费用',o:{free:'免费',paid:'收费'}},{k:'book',t:'预约',o:{walkin:'不用约',book:'要预约'}},{k:'light',t:'灯光',o:{yes:'有灯',no:'没灯'}},{k:'courts',t:'几片',n:[1,20],u:' 片'},{k:'surface',t:'地面',o:{hard:'硬地',syn:'人造草',clay:'红土'}}]}};
 const MP={layer:'wall',data:null,state:'loading',stale:false,busy:false,sel:null,lf:null,grp:null,pushed:false,
   d:{no:null,state:'loading',place:null,posts:[],profiles:{},next:null},pick:null};
 const mpUid=()=>typeof ME!=='undefined'&&ME&&ME.id||null;
@@ -16,18 +20,30 @@ const mpKind=k=>mpL().kinds[k]||'';
 const mpOrigin=()=>typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='prod'&&typeof NBQ_CANON!=='undefined'?NBQ_CANON:location.origin;
 const mpLink=no=>mpOrigin()+(no?mpL().item+no:mpL().share);
 // 对外链接载入后换成 # 地址：/melbourne/walls → /melbourne/#/map/wall；/w/12 → /melbourne/#/map/wall/12
-function mpFromPath(){if(!NBQ_MAP_ON||typeof location==='undefined')return false;const p=location.pathname||'';
-  const a=/^\/(melbourne|sydney)\/walls\/?$/.exec(p),b=/^\/w\/(\d{1,9})\/?$/.exec(p);if(!a&&!b)return false;
-  try{history.replaceState(null,'','/'+(a?a[1]:'melbourne')+'/'+location.search+'#/map/wall'+(b?'/'+b[1]:''))}catch(_){}return true}
+const mpPathLayer=p=>{for(const k in MP_LAYERS){const L=MP_LAYERS[k],a=new RegExp('^/(melbourne|sydney)/'+L.share.split('/').pop()+'/?$').exec(p),b=new RegExp('^'+L.item+'(\\d{1,9})/?$').exec(p);if(a||b)return{k,city:a?a[1]:'melbourne',no:b?b[1]:null}}return null};
+function mpFromPath(){if(!NBQ_MAP_ON||typeof location==='undefined')return false;const m=mpPathLayer(location.pathname||'');if(!m)return false;
+  try{history.replaceState(null,'','/'+m.city+'/'+location.search+'#/map/'+m.k+(m.no?'/'+m.no:''))}catch(_){}return true}
 // 演示数据：没连服务器时（本机 / 演示站）看得到样子；名字是演示用的
-const MP_DEMO={places:[
+const MP_DEMO={wall:{places:[
   {id:'d1',no:1,kind:'wall',name:'Princes Park 练习墙',suburb:'Carlton North',lat:-37.7835,lng:144.9615,status:'verified',mine:false,cover:null,feels:3,last:{body:'墙很宽，两个人同时打也够',at:Date.now()-864e5*2}},
   {id:'d2',no:2,kind:'spot',name:'',suburb:'Fitzroy',lat:-37.7989,lng:144.9785,status:'verified',mine:false,cover:null,feels:1,last:{body:'学校外墙，周末没人',at:Date.now()-864e5*9}},
   {id:'d3',no:3,kind:'wall',name:'Albert Park 球场边',suburb:'Albert Park',lat:-37.8452,lng:144.9685,status:'verified',mine:false,cover:null,feels:0,last:null}],
- posts:{1:[{id:'dp1',user_id:'u2',body:'墙很宽，两个人同时打也够',balls:4,replies:1,publish_at:Date.now()-864e5*2,photos:[]},{id:'dp2',user_id:'u3',body:'早上七点去基本没人',balls:2,replies:0,publish_at:Date.now()-864e5*6,photos:[]}],2:[{id:'dp3',user_id:'u4',body:'学校外墙，周末没人',balls:1,replies:0,publish_at:Date.now()-864e5*9,photos:[]}]}};
+ posts:{1:[{id:'dp1',user_id:'u2',body:'墙很宽，两个人同时打也够',balls:4,replies:1,publish_at:Date.now()-864e5*2,photos:[]},{id:'dp2',user_id:'u3',body:'早上七点去基本没人',balls:2,replies:0,publish_at:Date.now()-864e5*6,photos:[]}],2:[{id:'dp3',user_id:'u4',body:'学校外墙，周末没人',balls:1,replies:0,publish_at:Date.now()-864e5*9,photos:[]}]}},
+ court:{places:[
+  {id:'c1',no:1,kind:'court',name:'Edinburgh Gardens 球场',suburb:'Fitzroy North',lat:-37.7865,lng:144.983,attrs:{fee:'free',book:'walkin',light:'yes',courts:'2',surface:'syn'},status:'verified',mine:false,cover:null,feels:2,last:{body:'晚上八点以后基本没人，灯很亮',at:Date.now()-864e5*2}},
+  {id:'c2',no:2,kind:'court',name:'Curtain Square 球场',suburb:'Carlton North',lat:-37.7905,lng:144.9707,attrs:{fee:'free',book:'walkin',light:'no',courts:'1'},status:'verified',mine:false,cover:null,feels:0,last:null}],
+ posts:{1:[{id:'cp1',user_id:'u2',body:'晚上八点以后基本没人，灯很亮',balls:3,replies:0,publish_at:Date.now()-864e5*2,photos:[]},{id:'cp2',user_id:'u3',body:'网有点松，周末上午要等一会儿',balls:1,replies:0,publish_at:Date.now()-864e5*5,photos:[]}]}}};
+const mpDemo=()=>MP_DEMO[MP.layer]||MP_DEMO.wall;
 // 砖墙图标（12-19 HAN 选的立体砖墙）：图钉、没照片的占位、空状态、场边入口都用这一个
 const MP_ICON='<path d="M3 8 5.5 6h16L19 8z" fill="#E08A72"/><path d="M19 8l2.5-2v12.2L19 20.2z" fill="#9E3B28"/><g fill="#C4513A"><rect x="3" y="8" width="5.4" height="3.6" rx=".4"/><rect x="9.2" y="8" width="5" height="3.6" rx=".4"/><rect x="15" y="8" width="4" height="3.6" rx=".4"/><rect x="3" y="12.3" width="2.6" height="3.6" rx=".4"/><rect x="6.4" y="12.3" width="5" height="3.6" rx=".4"/><rect x="12.2" y="12.3" width="4.6" height="3.6" rx=".4"/><rect x="17.6" y="12.3" width="1.4" height="3.6" rx=".4"/><rect x="3" y="16.6" width="5.4" height="3.6" rx=".4"/><rect x="9.2" y="16.6" width="5" height="3.6" rx=".4"/><rect x="15" y="16.6" width="4" height="3.6" rx=".4"/></g>';
-const mpIcon=c=>`<svg class="${c||'mp-ic'}" viewBox="0 0 24 24" aria-hidden="true">${MP_ICON}</svg>`;
+// 球场图标（12-21 所有者选 B 场地绿）：透视小球场、底下一道厚度（和砖墙的立体感呼应）；网 = 一片半透明网面 + 白色网带 + 两根网柱（所有者嫌实心黑网粗糙）；远半场只留外框，小尺寸不乱
+const MP_ICON_COURT='<path d="M6.6 4.2h10.8l4.4 17.4H2.2z" fill="#1D6244"/><path d="M6.6 3h10.8l4.4 17.4H2.2z" fill="#2E8A5E"/><g fill="none" stroke="#fff" stroke-width=".85" stroke-linejoin="round" stroke-linecap="round"><path d="M7.7 4.3h8.6l3.6 14.8H4.1z"/><path d="M4.95 15.6H19.05M12 11.0V15.6"/></g><path d="M3.98 9.4H20.02V11.5H3.98z" fill="#173B2B" opacity=".38"/><path d="M3.98 9.4H20.02" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/><rect x="3.53" y="8.7" width="0.9" height="3.20" rx="0.45" fill="#173B2B"/><rect x="19.57" y="8.7" width="0.9" height="3.20" rx="0.45" fill="#173B2B"/>';
+const MP_ICONS={wall:MP_ICON,court:MP_ICON_COURT};
+const mpIcon=(c,l)=>`<svg class="${c||'mp-ic'}" viewBox="0 0 24 24" aria-hidden="true">${MP_ICONS[l||MP.layer]||MP_ICON}</svg>`;
+// 客观信息（只有带 attrs 的层有）：值按取值表翻成字，不认识的值不显示（服务器也会拦）
+const mpAttrTxt=(a,v)=>v==null?'':a.n?(/^\d{1,3}$/.test(String(v))?(+v)+(a.u||''):''):(a.o[v]||'');
+const mpFacts=(p,keys)=>(mpL().attrs||[]).filter(a=>!keys||keys.includes(a.k)).map(a=>mpAttrTxt(a,p.attrs&&p.attrs[a.k])).filter(Boolean);
+const mpOneKind=()=>Object.keys(mpL().kinds).length<2;
 // 离我多远：只在用户已经允许过定位时读（不为这页弹权限框），点「回到我附近」也会记下；有了就按远近排
 const mpKm=p=>MP.me?km(MP.me,{lat:+p.lat,lng:+p.lng}):null;
 const mpDist=d=>d==null?'':d<1?Math.max(50,Math.round(d*20)*50)+' m':(d<10?d.toFixed(1):Math.round(d))+' km';
@@ -37,14 +53,14 @@ const mpReal=()=>typeof NBQ_REAL!=='undefined'&&NBQ_REAL&&typeof NBQ_NET!=='unde
 async function mpGet(path,q){if(!mpReal())return null;return NBQ_NET.get(path,q,{anon:true})}
 // 列表：先画手上有的，再问服务器；没连上又没有数据 = fail；连上了 = 以服务器为准
 async function mpLoad(){if(MP.busy)return;MP.busy=true;if(!MP.data)MP.state='loading';mpDraw();
-  try{if(!mpReal()){MP.data={layer:{key:MP.layer,active:true},places:MP_DEMO.places.slice()};MP.state='ok';MP.stale=false;return}
+  try{if(!mpReal()){MP.data={layer:{key:MP.layer,active:true},places:mpDemo().places.slice()};MP.state='ok';MP.stale=false;return}
     const r=await mpGet('/api/map/'+MP.layer);
     if(r&&r.ok&&r.data&&Array.isArray(r.data.places)){MP.data=r.data;MP.state='ok';MP.stale=false}
     else if(r&&r.code==='map_off'){MP.data=null;MP.state='off'}
     else{MP.stale=!!MP.data;MP.state=MP.data?'ok':'fail'}}
   finally{MP.busy=false;mpDraw()}}
 async function mpLoadOne(no,more){const D=MP.d;if(!more){D.no=no;D.state='loading';D.place=null;D.posts=[];D.profiles={};D.next=null;mpDraw()}
-  if(!mpReal()){const p=MP_DEMO.places.find(x=>x.no===no);D.state=p?'ok':'gone';D.place=p||null;D.posts=MP_DEMO.posts[no]||[];mpDraw();return}
+  if(!mpReal()){const p=mpDemo().places.find(x=>x.no===no);D.state=p?'ok':'gone';D.place=p||null;D.posts=mpDemo().posts[no]||[];mpDraw();return}
   const r=await mpGet('/api/map/'+MP.layer+'/'+no,more&&D.next?{before:D.next}:null);if(D.no!==no)return;   // 等的时候换了别的点：丢掉
   if(r&&r.ok&&r.data&&r.data.moved_to){mpGo(r.data.moved_to,true);return}   // 并到别的点了：换地址
   if(r&&r.ok&&r.data&&r.data.place){D.place=r.data.place;D.posts=more?D.posts.concat(r.data.posts||[]):(r.data.posts||[]);Object.assign(D.profiles,r.data.profiles||{});D.next=r.data.next||null;D.state='ok'}
@@ -59,9 +75,10 @@ const mpPh=(p,big)=>{const ph=p.cover&&p.cover.photo,u=ph&&(big?ph.url||ph.t:ph.
   return u?`<span class="mp-ph${big?' big':''}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async"></span>`
     :`<span class="mp-ph none${big?' big':''} k-${esc(p.kind)}" aria-hidden="true"><i>${mpIcon()}</i><small>${esc(p.suburb||'')}</small></span>`};
 const mpPin=p=>`<div class="mp-pin${p.status==='pending'?' wait':''}${MP.sel===p.no?' sel':''}" data-mp="pin" data-no="${p.no}"><span class="mp-pi">${mpIcon()}</span><b>${esc(mpTitle(p))}</b></div>`;   // 平时只露砖墙图标，选中才出名字；待审核的点也写用户起的名字（灰色），状态写在卡片和详情里
-const mpCard=p=>`<button class="mp-card${p.status==='pending'?' wait':''}" data-mp="open" data-no="${p.no}">${mpPh(p)}<span class="mp-cb"><b>${esc(mpTitle(p))}</b>
-  <small>${[mpKind(p.kind),mpDist(mpKm(p)),p.suburb].filter(Boolean).map(esc).join(' · ')}</small>
-  <span class="mp-cl">${p.status==='pending'?'待审核':p.last?'「'+esc(p.last.body)+'」':'还没有人写感受'}</span>${+p.feels&&p.last?`<small class="mp-cn">${+p.feels} 条感受 · ${mpAgo(p.last.at)}</small>`:''}</span></button>`;
+// 有客观信息的层（公共球场）：卡片 = 名字 / 距离·区 / 一行速览 / 最新一句（灰），不再写类型和条数（12-21 所有者：更简化）
+const mpCard=p=>{const L=mpL(),f=L.brief?mpFacts(p,L.brief):null;return `<button class="mp-card${p.status==='pending'?' wait':''}${f?' has-f':''}" data-mp="open" data-no="${p.no}">${mpPh(p)}<span class="mp-cb"><b>${esc(mpTitle(p))}</b>
+  <small>${[mpOneKind()?'':mpKind(p.kind),mpDist(mpKm(p)),p.suburb].filter(Boolean).map(esc).join(' · ')}</small>${f&&f.length?`<span class="mp-cf">${f.map(esc).join('<i></i>')}</span>`:''}
+  <span class="mp-cl">${p.status==='pending'?'待审核':p.last?'「'+esc(p.last.body)+'」':'还没有人写感受'}</span>${!f&&+p.feels&&p.last?`<small class="mp-cn">${+p.feels} 条感受 · ${mpAgo(p.last.at)}</small>`:''}</span></button>`};
 function mpListHTML(){const L=mpL();
   if(MP.state==='loading')return '<div class="mp-skel" aria-busy="true"><i></i><i></i></div>';
   if(MP.state==='off')return '<div class="mp-empty"><b>地图暂时关闭了</b><span>过一会儿再来看看</span></div>';
@@ -84,12 +101,17 @@ function mpDetailHTML(){const D=MP.d,p=D.place;
   if(D.state==='gone')return `<div class="mp-empty"><b>这个地点不在了</b><button class="mp-btn" data-mp="list">看看别的</button></div>`;
   if(D.state==='fail')return `<div class="mp-empty"><b>没加载出来</b><button class="mp-btn" data-mp="reone">重试</button></div>`;
   const nav=venMapURL({name:p.name||mpL().noun,suburb:p.suburb,at:[+p.lat,+p.lng]}),wait=p.status==='pending',no=p.status==='rejected';
-  return `${mpPh(p,true)}<div class="mp-dh"><b>${esc(mpTitle(p))}</b><span class="mp-chip">${esc(mpKind(p.kind))}</span>${wait?'<span class="mp-chip wait">待审核</span>':no?'<span class="mp-chip wait">没通过</span>':''}${p.suburb||MP.me?`<small>${[p.suburb,MP.me?'离你 '+mpDist(mpKm(p)):''].filter(Boolean).map(esc).join(' · ')}</small>`:''}</div>
-  ${no?`<p class="mp-note bad">没通过：${esc(MP_REJECT[p.reject_reason]||'不符合要求')}</p>`:''}
+  return `${mpPh(p,true)}<div class="mp-dh"><b>${esc(mpTitle(p))}</b>${mpOneKind()?'':`<span class="mp-chip">${esc(mpKind(p.kind))}</span>`}${wait?'<span class="mp-chip wait">待审核</span>':no?'<span class="mp-chip wait">没通过</span>':''}${(()=>{const x=[p.suburb,MP.me?'离你 '+mpDist(mpKm(p)):'',...(mpL().brief?mpFacts(p).filter(t=>!mpFacts(p,mpL().brief).includes(t)):[])].filter(Boolean);return x.length?`<small>${x.map(esc).join(' · ')}</small>`:''})()}</div>
+  ${mpFxHTML(p)}${no?`<p class="mp-note bad">没通过：${esc(MP_REJECT[p.reject_reason]||'不符合要求')}</p>`:''}
   <div class="mp-acts"><a class="mp-btn p" href="${esc(nav)}" target="_blank" rel="noopener">导航过去</a>${p.status==='verified'?`<button class="mp-btn" data-mp="feel">写感受</button>`:''}</div>
   <h5 class="mp-h">大家的感受${p.feels?` · ${+p.feels}`:''}</h5>
   ${D.posts.length?D.posts.map(x=>mpFeelHTML(x,D.profiles)).join('')+(D.next?'<button class="mp-more" data-mp="more">看更多</button>':''):'<p class="mp-none">还没有感受</p>'}`}
-const MP_REJECT={dup:'附近已经有这个点了',place:'位置不对',unplayable:'这里没法对墙打',private:'私人场地，外人进不去',photo:'照片不合适',other:'不符合地图的要求'};
+// 详情的四格速览（只有带 brief 的层）：图标 + 值；没人填过的格写「—」，四格都空就不画
+const MP_FX_IC={fee:'<circle cx="7" cy="7" r="6"/><path d="M4.5 7.2l1.8 1.8 3.4-3.6"/>',book:'<rect x="1.5" y="2.5" width="11" height="10" rx="2"/><path d="M1.5 6h11M4.5 1v3M9.5 1v3"/>',
+  light:'<path d="M7 1.5a4 4 0 0 0-2.4 7.2V10.5h4.8V8.7A4 4 0 0 0 7 1.5zM5 12.8h4"/>',courts:'<path d="M3.2 1.3h7.6L13 12.7H1zM4 1.3 1.9 12.7M10 1.3l2.1 11.4M1.8 4.6h10.4M2.6 9.9h8.8"/>'};
+function mpFxHTML(p){const L=mpL();if(!L.brief)return '';const c=L.brief.map(k=>{const a=L.attrs.find(x=>x.k===k);return{k,v:mpAttrTxt(a,p.attrs&&p.attrs[k])}});if(!c.some(x=>x.v))return '';
+  return `<div class="mp-fx">${c.map(x=>`<span${x.v?'':' class="no"'}><svg viewBox="0 0 14 14" aria-hidden="true">${MP_FX_IC[x.k]||''}</svg><b>${esc(x.v||'—')}</b></span>`).join('')}</div>`}
+const MP_REJECT={dup:'附近已经有这个点了',place:'位置不对',unplayable:'这里没法打球',private:'私人场地，外人进不去',photo:'照片不合适',other:'不符合地图的要求'};
 function mpFeelHTML(x,pr){const u=mpUser(pr,x.user_id),ph=(x.photos||[]).find(q=>q.t||q.b);
   return `<button class="mp-feel" data-mp="post" data-id="${esc(x.id)}"><span class="mp-fa">${typeof av==='function'?av(u,'sm'):''}</span><span class="mp-fb"><span class="mp-fn">${esc(u.name||'一位球友')} · ${mpAgo(x.publish_at)}</span>
     <span class="mp-ft">${esc(x.body)}</span><span class="mp-fm">${+x.balls?'🎾 '+(+x.balls):''}${+x.replies?' · '+(+x.replies)+' 条回复':''}</span></span>${ph?`<img class="mp-fp" src="${esc(ph.t||ph.b)}" alt="" loading="lazy">`:''}</button>`}
@@ -111,10 +133,12 @@ function mpSelect(no,scroll){MP.sel=no;const p=((MP.data&&MP.data.places)||[]).f
 function mpGo(no,replace){const h='#/map/'+MP.layer+(no?'/'+no:'');if(replace)try{history.replaceState(null,'',h)}catch(_){location.hash=h}else location.hash=h;mpSync()}
 function mpSync(){const pg=document.getElementById('mpPage');if(!pg)return;const at=mpAt(),was=pg.hidden;pg.hidden=!at;document.documentElement.classList.toggle('mp-on',!!at);
   if(!at){MP.pushed=false;MP.pick=null;return}
-  MP.layer=at.layer;if(was)mpNear();if(was||!MP.data)mpLoad();if(at.no&&MP.d.no!==at.no)mpLoadOne(at.no);else mpDraw()}
+  mpSetLayer(at.layer);if(was)mpNear();if(was||!MP.data)mpLoad();if(at.no&&MP.d.no!==at.no)mpLoadOne(at.no);else mpDraw()}
 function mpDrop(){try{history.replaceState(null,'',location.pathname+location.search+'#/')}catch(_){}mpSync()}
 function mpLeave(){if(MP.pick){MP.pick=null;mpDraw();return}const at=mpAt();if(at&&at.no&&!MP.pushed){mpGo(null,true);return}if(MP.pushed)history.back();else mpDrop()}
-function mpOpen(no){if(!mpAt())MP.pushed=true;mpGo(no||null)}
+// 换层：丢掉上一层的列表和详情（两层的编号各自从 1 起），地图重新取景
+function mpSetLayer(l){if(!l||!MP_LAYERS[l]||l===MP.layer)return;Object.assign(MP,{layer:l,data:null,sel:null,fit:false,state:'loading'});MP.d.no=null}
+function mpOpen(no,layer){mpSetLayer(layer);if(!mpAt())MP.pushed=true;mpGo(no||null)}
 async function mpShare(){const at=mpAt(),p=at&&at.no&&MP.d.place,url=mpLink(p?p.no:null),title=p?mpTitle(p)+' · '+mpL().title:mpL().title;
   try{if(navigator.share){await navigator.share({title,url});return}}catch(e){if(e&&e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(url);toast('链接已复制')}catch(_){toast(url,{ms:6000})}}
@@ -130,8 +154,8 @@ function mpLocate(){if(!MP.lf||!navigator.geolocation)return;navigator.geolocati
 /* 外壳调用：host 挂载点、icon 返回图标。出错不能挡首页。 */
 function mpStart(host,icon){if(!NBQ_MAP_ON)return;
   try{mpFromPath();const p=document.createElement('div');p.id='mpPage';p.className='mp-page';p.hidden=true;p.innerHTML=mpPageHTML(icon);host.appendChild(p);
-    document.addEventListener('click',e=>{const o=e.target.closest('[data-mp-open]');if(o){e.preventDefault();return mpOpen(+o.dataset.mpOpen||null)}mpClick(e)});
+    document.addEventListener('click',e=>{const o=e.target.closest('[data-mp-open]');if(o){e.preventDefault();return mpOpen(+o.dataset.mpOpen||null,o.dataset.mpLayer)}mpClick(e)});
     addEventListener('hashchange',mpSync);mpSync()}catch(e){console.error(e)}}
 // 审核结果通知（map_ok / map_no，ADR 0033）：文案 + 点开去那个点（驳回的点只有自己看得到，详情里写原因）
-if(typeof nrOpen==='function'){const _mpNo=nrOpen;nrOpen=function(n){if(n&&(n.kind==='map_ok'||n.kind==='map_no')){n.read=true;nrBadge();if(NBQ_MAP_ON&&n.map_no){MP.layer=MP_LAYERS[n.map_layer]?n.map_layer:'wall';mpOpen(n.map_no)}return}return _mpNo.apply(this,arguments)};if(NR_PLAT==='mobile')ntfOpen=nrOpen}
-if(typeof ntfText==='function'){const _mpNt=ntfText;ntfText=function(n){return n&&n.kind==='map_ok'?['你标的'+mpL().noun+'通过审核了','已经在地图上，点开看看 ›']:n&&n.kind==='map_no'?['你标的'+mpL().noun+'这次没通过','点开看原因 ›']:_mpNt.apply(this,arguments)}}
+if(typeof nrOpen==='function'){const _mpNo=nrOpen;nrOpen=function(n){if(n&&(n.kind==='map_ok'||n.kind==='map_no')){n.read=true;nrBadge();if(NBQ_MAP_ON&&n.map_no)mpOpen(n.map_no,MP_LAYERS[n.map_layer]?n.map_layer:'wall');return}return _mpNo.apply(this,arguments)};if(NR_PLAT==='mobile')ntfOpen=nrOpen}
+if(typeof ntfText==='function'){const _mpNt=ntfText;ntfText=function(n){const nn=n&&(MP_LAYERS[n.map_layer]||MP_LAYERS.wall).noun;return n&&n.kind==='map_ok'?['你标的'+nn+'通过审核了','已经在地图上，点开看看 ›']:n&&n.kind==='map_no'?['你标的'+nn+'这次没通过','点开看原因 ›']:_mpNt.apply(this,arguments)}}
