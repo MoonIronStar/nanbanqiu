@@ -1,4 +1,4 @@
-// 球场 social 活动 · 后台接口（ADR 0034，S2b）：GET /admin/api/social/queue · POST /admin/api/social/review。
+// 球场 social 活动 · 后台接口（ADR 0034，S2b / S2c）：GET /admin/api/social/queue · POST /admin/api/social/review · GET /admin/api/social/sessions · POST /admin/api/social/verify。
 //   库里的规则在 pg/venue_social；这里测接口层：登录 / 防跨站 / 权限、参数检查、通过后球场档案生效、别人处理过 409、版本冲突 409 venue_stale 和 force。
 import { adminKit } from './admin_kit.mjs';
 const K = await adminKit('admin_social'), { T, call, as, q, one } = K;
@@ -38,5 +38,27 @@ try {
   const G3 = await sug('venue', V, { parking_note: { old: null, new: '后面' } }, null);
   T('驳回带原因 → 200', (r = await call('POST', R, { body: { id: G3, action: 'reject', reason: 'unclear' }, cookie: as.operator })).s === 200 && r.j.status === 'rejected', r);
   T('驳回原因不在词表 → 422', (await call('POST', R, { body: { id: await sug('venue', V, { parking_note: { old: null, new: 'x' } }, null), action: 'reject', reason: 'meh' }, cookie: as.operator })).s === 422);
+
+  // ---- 活动待核对：按状态列、上线 / 季节停 / 结束 ----
+  const SS = '/admin/api/social/sessions', SV = '/admin/api/social/verify';
+  await K.guards('GET', SS); await K.guards('POST', SV, { no: 1, status: 'active' });
+  const D = await one(`insert into venue_sessions(venue_id, title, kind, access, visitors) values ($1, 'Friday Night Social', 'social', 'drop_in', 'yes') returning id, no::int as no`, [V]);
+  const U = await one(`insert into venue_sessions(venue_id, title, kind, access, visitors) values ($1, 'Mystery Social', 'social', 'unknown', 'unknown') returning id, no::int as no`, [V]);
+  await q(`insert into venue_session_times(session_id, repeat, dow, start_time, end_time) values ($1, 'weekly', '{5}', '19:00', '21:00'), ($2, 'weekly', '{3}', '18:00', null)`, [D.id, U.id]);
+  r = await call('GET', SS, { cookie: as.operator });
+  T('列草稿：总数、带时间规则', r.s === 200 && r.j.total >= 2 && r.j.items.some(x => x.no === D.no && x.times.length === 1 && x.venue.name === 'Queue Test TC'), r);
+  T('状态不在词表 → 422', (await call('GET', SS + '?status=live', { cookie: as.operator })).s === 422);
+  T('limit 超范围 → 422', (await call('GET', SS + '?limit=0', { cookie: as.operator })).s === 422);
+  T('只读管理员看不了 → 403', (await call('GET', SS, { cookie: as.viewer })).s === 403);
+  T('编号不是正整数 → 422', (await call('POST', SV, { body: { no: '1', status: 'active' }, cookie: as.operator })).s === 422);
+  T('next 格式不对 → 422', (await call('POST', SV, { body: { no: D.no, status: 'active', next: 'soon' }, cookie: as.operator })).s === 422);
+  T('不知道怎么参加的不能上线 → 422', (r = await call('POST', SV, { body: { no: U.no, status: 'active' }, cookie: as.operator })).s === 422 && r.j.error === 'invalid', r);
+  r = await call('POST', SV, { body: { no: D.no, status: 'active' }, cookie: as.operator });
+  T('上线 → 200，核对日今天、下次核对 90 天后', r.s === 200 && r.j.status === 'active' && +(await one(`select (next_check_at - verified_at)::int d from venue_sessions where id = $1`, [D.id])).d === 90, r);
+  T('上线后球场结论跟着变成有、外人能去（官网没写 → has_open）', (await one(`select social_state from venues where id = $1`, [V])).social_state === 'has_open');
+  T('上线后不在草稿列表里', !(await call('GET', SS, { cookie: as.operator })).j.items.some(x => x.no === D.no));
+  T('结束 → 200', (await call('POST', SV, { body: { no: U.no, status: 'ended' }, cookie: as.operator })).s === 200);
+  T('只读管理员不能核对 → 403', (await call('POST', SV, { body: { no: D.no, status: 'paused' }, cookie: as.viewer })).s === 403);
+  T('编号不存在 → 404', (await call('POST', SV, { body: { no: 999999, status: 'active' }, cookie: as.operator })).s === 404);
 } catch (e) { await K.done(e) }
 await K.done();

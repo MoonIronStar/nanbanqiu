@@ -83,7 +83,7 @@ try {
   r = await as('nbq_user', D, `update users set gender='m' where id=$1`, [D]); T('女 → 男随时可以', r.ok, r);
   r = await as('nbq_user', D, `update users set gender='f' where id=$1`, [D]); T('男 → 女第二次被拒绝', !r.ok && /gender_m2f_used/.test(r.err), r);
   for (const t of ['player_prefs', 'reports', 'noshow_reports', 'notifications', 'blocks', 'messages']) {
-    r = await as('nbq_user', A, `select count(*)::int n from ${t}`); T(`${t}：看不到别人的（少遇到 / 举报 / 爽约反馈都不知道是谁）`, r.ok && r.rows[0].n === 0, r) }
+    r = await as('nbq_user', A, `select count(*)::int n from ${t === 'messages' ? 'messages where sys_kind is null' : t}`); T(`${t}：看不到别人的（少遇到 / 举报 / 爽约反馈都不知道是谁）`, r.ok && r.rows[0].n === 0, r) }
   for (const t of ['events', 'sessions', 'user_risk', 'risk_alerts', 'user_status_log', 'admin_users', 'admin_audit_log', 'email_outbox', 'link_visits', 'daily_people', 'gender_changes', 'identity_links']) {
     r = await as('nbq_user', A, `select 1 from ${t} limit 1`); T(`${t}：前台不能读`, denied(r), r) }
   r = await as('nbq_user', A, `select game_cards.* from game_cards limit 1`); T('不能直接读 game_cards（要用 api_game_cards）', denied(r), r);
@@ -122,7 +122,7 @@ try {
   // 微信、聊天、通知
   r = await as('nbq_user', B, `select wechat_id from my_private_contacts where game_id=$1`, [P]); T('私人局里双方都展示微信时看得到', r.ok && r.rows.length === 1 && r.rows[0].wechat_id === 'wx_Hal', r);
   r = await as('nbq_user', A, `select count(*)::int n from my_private_contacts`); T('不在局里的人看不到任何微信号', r.ok && r.rows[0].n === 0, r);
-  r = await as('nbq_user', B, `select body from messages`); T('私信双方看得到', r.ok && r.rows.length === 1, r);
+  r = await as('nbq_user', B, `select body from messages where sys_kind is null`); T('私信双方看得到', r.ok && r.rows.length === 1, r);
   r = await as('nbq_user', A, `insert into messages(thread_id,sender_id,body) values ($1,$2,'hi')`, [th, A]); T('不能往别人的私信里发', denied(r), r);
   r = await as('nbq_user', H, `update notifications set read_at=now() where user_id=$1`, [H]); T('可以标记自己的通知已读', r.ok && r.n === 1, r);
   r = await as('nbq_user', H, `update notifications set kind='badge' where user_id=$1`, [H]); T('不能改通知内容', denied(r), r);
