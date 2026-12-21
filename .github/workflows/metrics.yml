@@ -24,7 +24,7 @@ on:
       date: { description: '每日海报：日期 YYYY-MM-DD（留空 = 最早没发的）', type: string, default: '' }
       kind: { description: '每日海报：只出哪种（day 每日 / week 每周；留空 = 都出）', type: string, default: '' }
       prefix: { description: '每日海报：R2 键前缀（测试库填 staging/，正式留空）', type: string, default: '' }
-      watch: { description: '改为只跑「看球赛程自动发布」：dry = 只算不写库；write = 真的写库；留空 = 不跑', type: choice, options: ['', dry, write], default: '' }
+      watch: { description: '改为只跑「看球赛程自动发布」：dry = 只算不写库；write = 真的写库；off = 不跑', type: choice, options: [off, dry, write], default: off }
       ao: { description: '改为只跑「一月看球数据同步」（docs/design/ao2027/赛期同步.md）', type: boolean, default: false }
       courts: { description: '改为只跑「免费公共网球场收集」（OpenStreetMap → 候选 + 报告，开数据 PR；handoff/public-courts-collector/方案.md）', type: boolean, default: false }
       archive: { description: '【所有者授权】手动清分支：逗号分隔的分支名，只处理 branch_prune 归为「需决定」的（先打 archive 标签再删）；平时留空', type: string, default: '' }
@@ -37,7 +37,7 @@ permissions:
 
 jobs:
   report:
-    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest && !inputs.ao && !inputs.courts && inputs.watch == '')
+    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest && !inputs.ao && !inputs.courts && inputs.watch == 'off')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -66,7 +66,7 @@ jobs:
   # 11-13：每周自动清远端分支（所有者在对话里授权，此类不再问）。只删 branch_prune 归为「可删」的：内容已在 main / PR 已关闭 / 没进 main 但 7 天没动；
   #   没进 main 的先打 archive/<分支> 标签再删，恢复：git push origin archive/<分支>:refs/heads/<分支>。保护分支、开着 PR 的分支、3 天内的新分支一律不动。
   prune:
-    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest && !inputs.ao && !inputs.courts && inputs.watch == '')
+    if: (github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && !inputs.digest && !inputs.ao && !inputs.courts && inputs.watch == 'off')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: { contents: write }
@@ -173,7 +173,7 @@ jobs:
           exit 1
 
   watch-sync:
-    if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 13 * * *') || (github.event_name == 'workflow_dispatch' && inputs.watch != '')) }}
+    if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 13 * * *') || (github.event_name == 'workflow_dispatch' && inputs.watch != 'off')) }}
     concurrency: { group: watch-sync, cancel-in-progress: false }
     permissions: { contents: read, issues: write }
     runs-on: ubuntu-24.04
