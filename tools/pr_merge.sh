@@ -17,8 +17,8 @@ set -u
 R=$(node "$(dirname "$0")/lib/repo.mjs"); N="${1:?用法：bash tools/pr_merge.sh <PR 号> [--check]}"; CHECK="${2:-}"
 cd "$(dirname "$0")/.."
 CI_IDS=""; bad=0; no() { echo "❌ $*"; bad=1; }; yes() { echo "✅ $*"; }
-P=$(gh api "repos/$R/pulls/$N" --jq '[.state, .base.ref, .head.ref, .head.sha, (.merged|tostring), (.head.repo.full_name // "-")]|join(" ")') || { echo "读不到 PR #$N"; exit 2; }
-read -r STATE BASE HEAD SHA MERGED HREPO <<<"$P"
+P=$(gh api "repos/$R/pulls/$N" --jq '[.state, .base.ref, .head.ref, .head.sha, (.merged|tostring), (.head.repo.full_name // "-"), .title]|join(" ")') || { echo "读不到 PR #$N"; exit 2; }
+read -r STATE BASE HEAD SHA MERGED HREPO TITLE <<<"$P"
 # 11-10（#158）：合并后删 head 分支——不留已合并分支。跳过：fork 的分支、main/staging、叠加 PR 的目标（删了会关掉上面的 PR）、合并后又有人推过的
 drop_branch() {
   case "$HEAD" in main|staging) return 0;; esac; [ "$HREPO" = "$R" ] || return 0
@@ -74,16 +74,32 @@ done
 # 11-13（#252 事故）：workflow-lint 红了仍被放行合并——除 tests / tests-fast 外，这个提交上别的 PR 检查（每个工作流取最新一次）有「失败」也不能合
 OF=$(gh api "repos/$R/actions/runs?head_sha=$SHA&event=pull_request&per_page=100" --jq '[.workflow_runs[]|select(.path|test("/tests(-fast)?\\.yml$")|not)]|group_by(.path)|map(sort_by(.created_at)|last)|map(select(.conclusion=="failure")|.name)|join("、")' 2>/dev/null)
 [ -z "$OF" ] && yes "其他 PR 检查没有红的" || no "其他检查红了：${OF}（看注解修，推新提交）"
+# 12-14（#1398 ②，#1395 复盘第 2 层）：Cloudflare 部署检查也是必过项——打包后启动即崩只在这里红，测试全绿照样合，线上卡旧版 5 小时。
+#   停线：main 自己最新提交的部署是红的 → 只放行标题带「fix(部署)」的修复 PR，先把 main 修好再合别的
+cf() { gh api "repos/$R/commits/$1/check-runs?check_name=Cloudflare%20Pages&per_page=20" --jq '[.check_runs[]|select(.app.slug=="cloudflare-workers-and-pages")]|sort_by(.started_at)|last|"\(.status) \(.conclusion // "") \(.started_at // "")"' 2>/dev/null; }
+CF=$(cf "$SHA")
+# 12-18（复盘）：Cloudflare 偶尔不回报结束，检查永远停在 in_progress（抽样 45 个 PR 头 1 个，#1546）——超过 30 分钟算卡住，不永久挡合并；main 部署红的停线仍兜底
+#   时间换算兼容 GNU（云端）和 BSD（所有者的 Mac）；换算不了当作刚开始，照旧等
+CFT=$(printf '%s' "$CF" | awk '{print $NF}'); CFS=$(date -u -d "$CFT" +%s 2>/dev/null || date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$CFT" +%s 2>/dev/null || date +%s)
+case "$CF" in in_progress*|queued*) CFAGE=$(( $(date +%s) - CFS )); [ "$CFAGE" -gt 1800 ] && CF="stale $((CFAGE/60))";; esac
+case "$CF" in "stale "*) yes "Cloudflare Pages：检查卡在进行中 ${CF#stale } 分钟没结束（Cloudflare 没回报结果，不当作失败）——合并后看 main 的部署，红了会停线";;
+  "completed success"*) yes "Cloudflare Pages 部署通过";; "null"*|"") no "Cloudflare Pages：这个提交还没有运行记录（推送后约 1 分钟出现）";; *) no "Cloudflare Pages：$(printf '%s' "$CF" | sed -E 's/ *[0-9]{4}-[0-9]{2}-[0-9]{2}T[^ ]*$//')（打包或启动失败 = 合进 main 线上就停在旧版，#1395；点 PR 上这项看构建日志）";; esac
+MAIN_SHA=$(git rev-parse origin/main 2>/dev/null); MCF=$([ -n "$MAIN_SHA" ] && cf "$MAIN_SHA")
+case "$MCF" in "completed failure"*|"completed timed_out"*|"completed cancelled"*)
+  case "$TITLE" in *"fix(部署)"*) yes "main 部署是红的（${MAIN_SHA:0:7}），本 PR 标了 fix(部署)：作为修复放行";;
+    *) no "停线：main 最新提交 ${MAIN_SHA:0:7} 的 Cloudflare 部署是红的（线上没跟上 main）。先合修复 PR（标题带 fix(部署)），main 部署绿了再合本 PR";; esac;; esac
 if [ -n "$(git diff --name-only origin/main "$SHA" -- schema.sql server/migrations ':!server/migrations/_bundle.sql')" ]; then   # 11-11：_bundle.sql 是生成文件（ADR 0011），不算库结构改动
   # db-parity 算不算数只有一份实现（11-13，#241）：以库结构最后一次改动为准，只多合并 main 不作废；tools/merge_gate.mjs 也调它
   read -r DS DID DT <<<"$(bash tools/merge_drift.sh --db-parity "$SHA")"
   # 11-19（#410 试点 ④）：提示给完整可复制命令（含确认词），不让人去翻文档找参数；staging-migrate 的 production 路径会在结束时自动触发 db-parity
-  MIGCMD="gh workflow run staging-migrate.yml --repo $R --ref main -f target=production -f ref=$HEAD -f sha=${SHA:0:7}"; DBPCMD="gh workflow run db-parity.yml --repo $R --ref main -f confirm=production"
+  # 12-16 的「⓪ 先跑测试库」提示 12-18 起不要了：target=production 同一次运行先跑本分支的测试库（ADR 0012 补充 10）
+  MIGCMD="gh workflow run staging-migrate.yml --repo $R --ref main -f target=production -f ref=$HEAD -f sha=${SHA:0:7}"; MVS=$(git -c core.quotepath=off diff --name-only --diff-filter=A origin/main "$SHA" -- server/migrations ':!server/migrations/_bundle.sql' | sed 's|.*/||; s|\.sql$||' | paste -sd, -)   # 12-21（#1603）：只核对本 PR 的迁移，别的未合并 PR 的不算红
+  DBPCMD="gh workflow run db-parity.yml --repo $R --ref main -f confirm=production${MVS:+ -f ref=$HEAD -f mine=$MVS}"
   if [ "${DS:-}" = changed ]; then no "迁移在正式库执行过以后又改了内容：${DID:-}。记过的版本不会再执行——改回执行时的内容，把新改动放进新的迁移文件"
   elif [ "${DS:-}" = ok ]; then yes "改了数据库：db-parity 在库结构最后一次改动（${DT:-}）之后通过（运行 ${DID:-}）"; else no "改了数据库：需要在库结构最后一次改动（${DT:-?}）之后跑 db-parity 并通过（先在正式库跑迁移）。现在：${DID:-没有}"
-    echo "    ① 正式库迁移（所有者在 production-migrate 批准，结束自动跑 db-parity）：$MIGCMD"; echo "    ② 迁移已执行过、只补跑核对：$DBPCMD"
-  # 11-18：卡在所有者才能做的一步时，自动 @ 所有者留言（pr_say 按提交号去重，不会刷屏），不靠会话记得说
-  bash tools/pr_say.sh "$N" 需要你操作 "${SHA:0:7}" "@SMG562 本 PR 改了数据库，卡在你才能做的一步：先在正式库跑迁移（先只读查有无受影响的行）：「${MIGCMD}」（看完计划页的 SQL 在 production-migrate 批准，结束自动跑 db-parity）；已执行过的只补跑：「${DBPCMD}」。有「较大风险」的还要预览站真机两项（刷新后还在、换设备登录还在）。做完回一句「好了」，我接着合并。" >/dev/null 2>&1 || true; fi
+    echo "    ① 正式库迁移（自动执行：先测试库、再正式库，结束自动跑 db-parity；撤不回的先等所有者批准）：$MIGCMD"; echo "    ② 迁移已执行过、只补跑核对：$DBPCMD"
+  # 12-18（ADR 0012 补充 10）：正式库迁移已授权自动执行——这里不再 @ 所有者；land_pr.sh 在其余检查全绿后自己触发并等结果，只有自动执行失败才 @
+    echo "    → 用  bash tools/land_pr.sh $N  收尾：其余检查全绿后会自动跑测试库 → 正式库 → db-parity，不用等所有者"; fi
 else yes "没改数据库结构，不需要 db-parity"; fi
 PB=$(node tools/pr_body_check.mjs "$N" --merge 2>&1) && yes "PR 描述：入口清单 + 真机两项核对通过" || { no "PR 描述核对没过："; echo "$PB" | sed 's/^/    /'; }
 ME=$(gh api user --jq .login 2>/dev/null || echo "")

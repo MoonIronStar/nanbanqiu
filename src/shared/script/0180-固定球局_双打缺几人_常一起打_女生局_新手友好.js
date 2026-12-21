@@ -212,7 +212,7 @@ const vpFmt=d=>d<1?Math.max(10,Math.round(d*100)*10)+' m':d.toFixed(1)+' km';
 const GEO_T1=10000,GEO_T2=25000,GEO_DOG=60000,GEO_COARSE=5000;
 function nbqGeoFix(ok,fail){if(!navigator.geolocation)return fail('nogeo');
   let done=false,told=false,dog=0;const stop=()=>{done=true;clearTimeout(dog)};
-  const good=p=>{if(done)return;stop();const{latitude:lat,longitude:lng,accuracy}=p.coords;if(km({lat,lng},CITY)>CITY.km+5)return fail('far');
+  const good=p=>{if(done)return;stop();GEO_RUN_OK=true;const{latitude:lat,longitude:lng,accuracy}=p.coords;if(km({lat,lng},CITY)>CITY.km+5)return fail('far');
     const b=sbGpsNear({lat,lng})||SUBURBS[0];ok(lat,lng,b,accuracy)};
   const go=(o,retry)=>navigator.geolocation.getCurrentPosition(good,e=>{if(done)return;const c=e&&e.code;
     if(c===3&&retry)return go({timeout:GEO_T2,maximumAge:6e5},false);stop();const r=c===1?'denied':'unavailable';if(r==='denied'||!told)fail(r)},o);
@@ -224,21 +224,21 @@ const geoCoarse=a=>a>GEO_COARSE?'（定位较粗略，约 '+Math.round(a/1000)+'
 function locNoFix(msg){toast(msg+(vpHere()?'，仍按「'+LOC.label+'」附近排':''))}
 // 选球场里的「使用当前位置」：和 requestLocation 同一套语义（setLoc 落地 + 重绘、成功提示、粗定位提示）；失败不改 LOC，文案走 locNoFix（只有已有真实位置才写「仍按…」）。方案 11-30 P2
 function vpLocate(done){
-  nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps');toast('已定位到 '+b.name+geoCoarse(acc));done(true)},
+  nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps',acc);toast('已定位到 '+b.name+geoCoarse(acc));done(true)},
     r=>{locNoFix(geoWhy(r));done(false)})}
 // 两端共用（原 PWA / Web 各一份逐字相同，P6 纯搬迁）：setLoc / fallbackLoc / nbqLocQuiet / clubRows；requestLocation 两端只差关层函数，仍各留一份
-function setLoc(lat,lng,label,source){LOC={...LOC,lat,lng,label,source,asked:true};nbqLocSave();if(MAP.lf)MAP.lf.setView([lat,lng],12);render()}
+function setLoc(lat,lng,label,source,acc){LOC={...LOC,lat,lng,label,source,asked:true,t:Date.now(),acc:acc!=null&&isFinite(acc)?Math.round(acc):null};nbqLocSave();if(MAP.lf)MAP.lf.setView([lat,lng],12);render()}
 // 取位置失败的回退：已有真实位置（定位 / 手选 / 主 Club）就保留，只提示；还没有才回到「我的 Club 或城市中心」（11-26：以前一律覆盖，手选的位置也被盖成 CBD）
 function fallbackLoc(msg){if(vpHere()){LOC={...LOC,asked:true};nbqLocSave();toast(msg+'，仍按「'+LOC.label+'」附近排');render();return}
   const v=ME&&myClubIds().length?VEN[myClubIds()[0]]:null;if(v){setLoc(v.lat,v.lng,v.short,'club');toast(msg+'，以 '+v.short+' 为中心')}else{setLoc(CITY.lat,CITY.lng,CITY.center,'default');toast(msg+'，以 '+CITY.center+' 为中心')}}
 /* 已授权过位置才在后台悄悄更新；没授权不弹任何提示（iPhone 桌面 App 每次启动都弹的根源） */
-function nbqLocQuiet(){try{if(LOC.source!=='gps'||!navigator.permissions||!navigator.geolocation)return;navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state!=='granted')return;nbqGeoFix((lat,lng,b)=>setLoc(lat,lng,b.name,'gps'),()=>{})}).catch(()=>{})}catch(e){}}
+function nbqLocQuiet(){try{if(LOC.source!=='gps'||!navigator.permissions||!navigator.geolocation)return;navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state!=='granted')return;nbqGeoFix((lat,lng,b,acc)=>setLoc(lat,lng,b.name,'gps',acc),()=>{})}).catch(()=>{})}catch(e){}}   // 只管启动这一次；过期后切回前台再取见 0498（NBQ_LOCFRESH_ON）
 setTimeout(nbqLocQuiet,1500);
 function clubRows(){const q=CLQ.trim(),vs=q?venQuery(Object.values(VEN).filter(v=>!(NBQ_NET&&v.custom)),q,{limit:60}).map(h=>h.v):Object.values(VEN).filter(v=>!(NBQ_NET&&v.custom)).sort((a,b)=>CLUB_COLL.compare(a.name,b.name));if(q&&!vs.length)return '<div class="vp-none">未搜到球场，换一个试试</div>';return vs.map(v=>{const i=CL.indexOf(v.id);return `<button class="cp${i>=0?' on':''}" data-cl="${v.id}"><span class="v"><b>${esc(v.name)}</b><small>${esc(v.suburb)} · ${surfTxt(v)}</small></span>${i===0?'<span class="cpm on" title="主 Club"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.3 6.9 19l1.1-5.6-4.2-3.9 5.7-.7z" fill="currentColor"/></svg>主 Club</span>':i>0?`<span class="cpm" data-clmain="${v.id}" title="设为主 Club"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.3 6.9 19l1.1-5.6-4.2-3.9 5.7-.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>`:''}<span class="ck"><svg><use href="#i-check"/></svg></span></button>`}).join('')}
 function vpList(a,f,theirs=[]){const noAdd=NBQ_NET&&a==='ng',q=(f.q||'').trim().toLowerCase(),pool=Object.values(VEN).filter(v=>!v.custom||(v.owner===ME.id&&!noAdd));   // 真实模式的发球局：自己添加的球场只在本机、发不了球局（服务器没有提交球场的接口），所以不放进列表、也不给添加入口（12-01 真机）
   // 每一行只显示两样：左边球场名，右边所在的区
   const row=v=>`<button class="vp-row${f.venue_id===v.id&&!f.search?' on':''}" data-${a}="pickVen" data-v="${v.id}"><span class="vp-t"><b>${esc(venLabel(v))}</b></span><em>${esc(v.suburb)}${vpKm(v)==null?'':' · '+vpFmt(vpKm(v))}</em></button>`;
-  const locRow=vpHere()&&LOC.source==='gps'?'':`<button class="vp-row vp-new" data-${a}="vpLocate"${f.locating?' disabled':''}><span class="vp-t"><b>${f.locating?'定位中…':'使用当前位置'}</b></span><em>${vpHere()?'现按 '+esc(LOC.label):'看离你最近的球场'}</em></button>`;
+  const locRow=vpHere()&&LOC.source==='gps'&&!nbqLocOld()?'':`<button class="vp-row vp-new" data-${a}="vpLocate"${f.locating?' disabled':''}><span class="vp-t"><b>${f.locating?'定位中…':'使用当前位置'}</b></span><em>${vpHere()?'现按 '+esc(LOC.label)+(nbqLocOld()?'（'+nbqLocAgeTxt()+'）':''):'看离你最近的球场'}</em></button>`;
   const qn=venCompact(f.q).length,addRow=noAdd?'':`<button class="vp-row vp-new" data-${a}="addVen"><span class="vp-t"><b>＋ 添加球场</b></span><em>列表里没有</em></button>`;
   if(q){const vs=venQuery(pool,f.q,{km:vpKm,limit:8}).map(h=>h.v);   // 搜索规则全在 0186-球场搜索.js（别名 / 缩写 / 拼写统一 / 歧义），这里不再自己匹配
     const ps=q.length>=2&&vs.length<3?placeSearch(q,vs):[];
@@ -327,14 +327,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ur]');if(!
 const utrHit=c=>!F.utr||(c.ntrp_max>=F.utr.lo&&c.ntrp_min<=(F.utr.hi>=UR_MAX?99:F.utr.hi));
 const utrChip=()=>F.utr?`UTR ${urTxt(F.utr.lo,F.utr.hi)}`:'全部水平';
 
-/* ---------- 小红书球票：日期写具体（发布可能不在当天），副券上一个小二维码，扫码直达这局 ---------- */
+/* ---------- 小红书球票：突出日期、场地和余位，不含二维码 ---------- */
 const xhsDate=t=>{const d=cwOf(t);return `${mdText(d)} ${WD[d.getDay()]}`};   // 分享出去的日期（链接卡片 / 文案 / 图）只用绝对日期，跨年带年份（#997 §3 D）
-function ticketHTML(c){const url=shareURL('https://nanbanqiu.app/g/'+(c.share_code||''),'qr');
+function ticketHTML(c){
   return `<div class="ogT"><div class="t-main"><div class="t-top"><svg><use href="#logo-mark"/></svg><b>南伴球</b><span>${esc(CITY.zh)}网球约球</span></div>
     <div class="t-body"><div class="t-date">${xhsDate(c.start)}</div><div class="t-time">${hm(c.start)}</div><div class="t-place">${esc(c.v.short)}</div>
-    <div class="t-meta">${TYPE[c.game_type]}<i></i>UTR ${lvl(c)}</div><div class="t-line"></div><div class="t-need"><em></em>${c.spots>0?`缺 ${c.spots} 位球友`:'已满员'}</div></div></div>
-    <div class="t-stub"><div class="t-qr" data-qr="${esc(url)}">${qrSVG(url)}</div><b>扫码加入</b></div></div>`}
-const xhsText=c=>`🎾 ${CITY.zh}约球 · ${xhsDate(c.start)} ${hm(c.start)}\n📍 ${c.v.name}\n${TYPE[c.game_type]} · UTR ${lvl(c)} · ${gClosed(c)||(c.spots>0?'缺 '+c.spots+' 位':'已满')}\n\n扫图里的二维码就能加入，或打开 ${shareURL('https://nanbanqiu.app/g/'+c.share_code,'xhs')}\n\n#${CITY.tag} #${CITY.zh}约球 #网球搭子 #南伴球`;
+    <div class="t-meta">${TYPE[c.game_type]}<i></i>UTR ${lvl(c)}</div><div class="t-line"></div><div class="t-need"><em></em>${c.spots>0?`缺 ${c.spots} 位球友`:'已满员'}</div></div></div></div>`}
+const xhsText=c=>`🎾 ${CITY.zh}约球 · ${xhsDate(c.start)} ${hm(c.start)}\n📍 ${c.v.name}\n${TYPE[c.game_type]} · UTR ${lvl(c)} · ${gClosed(c)||(c.spots>0?'缺 '+c.spots+' 位':'已满')}\n\n#${CITY.tag} #${CITY.zh}约球 #网球搭子 #南伴球`;
 
 /* ---------- 地图：同一个球场有多局 → 点击后列出这个球场的所有球局 ---------- */
 function venueGamesHTML(vid,games){const v=VEN[vid],sameDay=new Set(games.map(c=>dOff(c.start))).size===1;

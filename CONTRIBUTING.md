@@ -20,9 +20,9 @@
 - **评审**：一个工作日内给第一轮意见；让代码更健康就批准，风格问题用 `nit:` 不阻塞。
 - **大功能**：拆成「扩展库 → 界面（开关关）→ 开开关」三个小 PR，每步合并后线上都安全。
 - **合并**：`bash tools/land_pr.sh <PR号>`（Ready→等 CI→自助合并）；仅红线 / 公共层 / 迁移要所有者，自动 @。
-- **本地测过再转 Ready、改动攒成一次推送**（脚本拦，所有人同一套，#522）：改了代码要先在 PR 头提交上跑绿 `node tests/run_all.mjs --changed=origin/main`，`pr_state.sh ready` / `land_pr.sh` 才转 Ready（`land_pr.sh` 缺戳时会自己补跑一次，须停在该分支且等于 PR 头，请放后台；跳过 `NBQ_UNTESTED="原因"`，会留在 PR 上）；Ready 的 PR `tests` 在跑时 `pre-push` 拦重推（跳过 `NBQ_REPUSH="原因"`）。拦不到的：GitHub 网页点 Ready / Update branch、没配 `core.hooksPath` 的检出；跑不了本地测试的云会话带原因跳过。CI 侧不兜底（它看不到本地戳，转 Ready 后照样跑全套）。
+- **本地测过再转 Ready、改动攒成一次推送**（脚本拦，所有人同一套，#522）：改了代码要先在 PR 头提交上跑绿 `node tests/run_all.mjs --changed=origin/main`，`pr_state.sh ready` / `land_pr.sh` 才转 Ready（`land_pr.sh` 缺戳时：云会话自动云端代跑，本机补跑一次须停在该分支且等于 PR 头、请放后台；改动只落在公共层兜底规则时只补冒烟集（ADR 0032，`NBQ_SMOKE=0` 补全量，全量交 CI）；跳过 `NBQ_UNTESTED="原因"`，会留在 PR 上）；Ready 的 PR `tests` 在跑时 `pre-push` 拦重推（跳过 `NBQ_REPUSH="原因"`）。拦不到的：GitHub 网页点 Ready / Update branch、没配 `core.hooksPath` 的检出；跑不了本地测试的云会话带原因跳过。CI 侧不兜底（它看不到本地戳，转 Ready 后照样跑全套）。
 - **分支归开它的那个会话或人**；别人只在 PR 留言，或从它开叠加分支，不往别人分支推（包括合 main）。功能 PR 不改 `进度记录.md`，进度写提交信息或 Issue。（#179 E1 E4）
-- **平时不追 main**：合并前先 `bash tools/pr_merge.sh <号> --check`；只有它说「不能快进」才 `bash tools/sync_main.sh`，等一次 CI 后马上合并。main 多的只是文档、或文件和你不重叠时它直接放行。（#179 E2）
+- **平时不追 main**：合并前先 `bash tools/pr_merge.sh <号> --check`；只有它说「不能快进」才 `bash tools/sync_main.sh`，等一次 CI 后马上合并。main 多的只是文档、或文件和你不重叠时它直接放行。`sync_main.sh` / `land_pr.sh` 合了 main 后，同样条件（不重叠、预演干净）下本机测试戳自动沿用、不重跑（#1572）；同改文件、动了库结构 / 闸门 / 测试类 CI 仍严格。（#179 E2）
 
 ## 分工边界（默认）
 | 区域 | 默认负责 |

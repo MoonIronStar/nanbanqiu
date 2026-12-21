@@ -2,12 +2,16 @@
 #   用途：云会话（Claude Duet 云任务等）装不了 Playwright 浏览器（下载被拦、apt 没有 chromium），跑不了「转 Ready 前的本机测试」。
 #     这里在 runner 上替它跑同一条命令：node tests/run_all.mjs --changed=origin/main（不带 CI 变量 = 本机口径：选测、截图交给 tests、改过的浏览器测试复跑）。
 #   只手动触发，不挂 push / PR（省 Actions 分钟；PR 转 Ready 后的完整浏览器测试仍是 tests.yml）。
+#   12-17 提速：完整代跑分 4 台并行（run_all --shard=i/4，单机 2 并发要 60–70 分钟）；4 台全绿 = 整个运行 success，pr_state.sh 只认这个。选测仍单机。
 #   触发：bash tools/ci_wait.sh --local <PR号>（自动取 PR 头、触发、等完、报结果）；land_pr.sh 本机起不了浏览器时会自己调它。
 #     手写：gh api -X POST repos/<仓库>/actions/workflows/local-tests.yml/dispatches -f ref=main -f 'inputs[sha]=<完整提交号>' -f 'inputs[pr]=<PR号>'
 #   认结果：tools/pr_state.sh ready 找「本工作流、成功、运行标题含 PR 头完整提交号、从 main 或 PR 自己的分支触发」的运行，找到就当本机测过（并把运行链接留在 PR 上）。
 #   读结果：运行页摘要第一行 + 注解「本机测试代跑」（会话里用 gh api 读注解；日志 / 附件下载在会话里被拦）；报告在 Artifacts。
+#     失败项的注解带 FAIL 行 + 日志最后约 20 行（#1330），会话不用下载日志就能定位。
+#   选测（#1330，12-14）：入参 grep / only 只跑点名的测试（run_all --grep / --only，不带 --changed），调一个测试不用等整轮。
+#     选测运行的标题以「（只跑 …）」结尾、不以 @提交号 结尾，pr_state.sh ready 不会把它当成完整本机测试。触发：bash tools/ci_wait.sh --local <PR号> --grep=<名字里的字>
 name: local-tests
-run-name: "本机测试代跑 PR #${{ inputs.pr || '-' }} @${{ inputs.sha }}"
+run-name: "本机测试代跑 PR #${{ inputs.pr || '-' }} @${{ inputs.sha }}${{ inputs.smoke && '·冒烟' || '' }}${{ (inputs.grep || inputs.only) && format('（只跑{0}{1}）', inputs.grep && format(' grep={0}', inputs.grep) || '', inputs.only && format(' only={0}', inputs.only) || '') || '' }}"
 
 on:
   workflow_dispatch:
@@ -20,25 +24,63 @@ on:
         description: 'PR 号（可空：只用于标题和核对 PR 头）'
         required: false
         type: string
+      grep:
+        description: '只跑名字里含这些字的测试（逗号分隔，同 run_all --grep；空 = 按改动选的完整本机测试）'
+        required: false
+        type: string
+      only:
+        description: '只跑这些套件（逗号分隔，同 run_all --only：static / unit / schema / pg / frontend / visual / admin / regression）'
+        required: false
+        type: string
+      smoke:
+        description: '冒烟档（#1572 C，ADR 0032）：run_all --changed=origin/main --smoke，公共层兜底只选冒烟集，全量交 tests.yml；单机一份，运行标题以 @提交号·冒烟 结尾'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read         # 跑的是 PR 的代码：不给写权限
   pull-requests: read    # 核对 PR 头
 
 concurrency:             # 同一个提交重复触发：只留最新一次
-  group: local-tests-${{ inputs.sha }}
+  group: local-tests-${{ inputs.sha }}-${{ inputs.grep }}-${{ inputs.only }}-${{ inputs.smoke }}   # 选测和完整代跑互不顶掉
   cancel-in-progress: true
 
 jobs:
-  local:
-    name: 本机测试（run_all --changed=origin/main）
+  baseline:              # 4 台机器检出有先后，main 中途前进会让各台选测清单不同、合起来漏测（#1461 的做法）：开头读一次 main，全部钉在它上面
+    name: 固定本轮 main 基线
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.r.outputs.sha }}
+    steps:
+      - id: r
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          echo "$sha" | grep -qE '^[0-9a-f]{40}$' || { echo "::error title=基线读取失败::main 没有返回完整提交号"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  local:
+    needs: baseline
+    name: 本机测试（run_all --changed=origin/main，或选测）${{ matrix.shard != '1/1' && format(' {0}', matrix.shard) || '' }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false     # 一份失败不取消其它份：一次看到全部失败项
+      matrix:
+        shard: ${{ fromJSON((inputs.grep || inputs.only || inputs.smoke) && '["1/1"]' || '["1/4","2/4","3/4","4/4"]') }}
     timeout-minutes: 90    # 改了测试入口 / 公共库时 --changed 会选整个快速档，单机 2 路并发约 40 分钟
     env:
       NBQ_CACHE: ${{ github.workspace }}/.nbq-cache
       TZ: Australia/Melbourne
       SHA: ${{ inputs.sha }}
       PR: ${{ inputs.pr }}
+      GREP: ${{ inputs.grep }}
+      ONLY: ${{ inputs.only }}
+      SMOKE: ${{ inputs.smoke }}
+      SHARD: ${{ matrix.shard }}
+      BASE_SHA: ${{ needs.baseline.outputs.sha }}
+      NBQ_NET_TRACE: ${{ github.workspace }}/.nbq-net-trace.tsv   # #1572 E：只记录被兜底拦掉的外网请求（不改行为），摘要里出清单
     steps:
       - name: 核对输入
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -49,6 +91,7 @@ jobs:
             head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha 2>/dev/null || true)
             [ "$head" = "$SHA" ] || echo "::warning title=PR 头已变::PR #$PR 现在的头是 ${head:-（读不到）}，本次仍测 $SHA；转 Ready 只认和 PR 头相同的提交"
           fi
+          for v in "$GREP" "$ONLY"; do echo "$v" | grep -qE '^[A-Za-z0-9_,./@-]*$' || { echo "::error title=输入不对::grep / only 只能有字母、数字和 _ , . / @ -：${v}"; exit 1; }; done
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,7 +101,8 @@ jobs:
       - name: 核对检出的就是这个提交
         run: |
           [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "::error title=检出不对::HEAD $(git rev-parse HEAD) ≠ $SHA"; exit 1; }
-          git rev-parse -q --verify origin/main >/dev/null || git fetch --no-tags origin main:refs/remotes/origin/main
+          git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null || git fetch --no-tags origin "$BASE_SHA"
+          git update-ref refs/remotes/origin/main "$BASE_SHA"   # 所有分片用同一个 origin/main
 
       # 下面三步和 tests.yml 的 shard 任务同一套（同名缓存，main 上存过的 PR 都能用）
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -77,7 +121,7 @@ jobs:
           path: |
             .nbq-cache
             ~/.cache/ms-playwright
-          key: nbq-${{ runner.os }}-pw1.63.0-${{ hashFiles('tests/pg/package.json', 'tests/schema/package.json', 'tests/lint/package.json') }}
+          key: nbq-${{ runner.os }}-pw1.63.0-${{ hashFiles('package.json', 'tests/schema/package.json', 'tests/lint/package.json') }}
       - name: Playwright
         run: |
           npm i -g playwright@1.63.0
@@ -87,7 +131,11 @@ jobs:
 
       - name: 跑本机测试
         # 去掉 CI 变量 = 和本机同一口径（run_all 看 CI 决定：截图要不要跑、浏览器先试启动、改过的浏览器测试复跑）。不重跑失败项：本机戳也只认一次全绿
-        run: env -u CI node tests/run_all.mjs --changed=origin/main --jobs=2
+        run: |
+          sel=(); [ -z "$GREP" ] || sel+=("--grep=$GREP"); [ -z "$ONLY" ] || sel+=("--only=$ONLY")
+          if [ -n "$GREP$ONLY" ]; then env -u CI node tests/run_all.mjs "${sel[@]}" --jobs=2   # 选测：只跑点名的（不算本机测过）
+          elif [ "$SMOKE" = true ]; then env -u CI node tests/run_all.mjs --changed=origin/main --smoke --jobs=2   # 冒烟档：只算「转 Ready」，不算全量
+          else env -u CI node tests/run_all.mjs --changed=origin/main --shard="$SHARD" --jobs=2; fi
 
       - name: 摘要与注解
         if: always()
@@ -100,25 +148,48 @@ jobs:
             read -r n bad ids < <(python3 -c 'import json,sys; rs=json.load(open(sys.argv[1]))["results"]; b=[r["id"] for r in rs if not r["ok"]]; print(len(rs), len(b), "、".join(b[:10]) or "-")' "$R/results.json")
           else n=0; bad=0; ids="-"; fi
           if [ "$OUTCOME" = success ]; then verdict="✅ 通过"; else verdict="❌ 没过"; fi
-          line="本机测试代跑 ${verdict}：提交 ${SHA}，${n} 项，失败 ${bad} 项"
-          [ "$n" = 0 ] && [ "$OUTCOME" = success ] && line="本机测试代跑 ${verdict}：提交 ${SHA}，--changed 没选出要跑的测试"
+          sel=""; [ -z "$GREP$ONLY" ] || sel="（只跑${GREP:+ grep=${GREP}}${ONLY:+ only=${ONLY}}，不算本机测过）"
+          [ "$SMOKE" != true ] || sel="（冒烟档，全量交 tests.yml）"
+          [ "$SHARD" = 1/1 ] || sel="（分片 ${SHARD}）"
+          line="本机测试代跑${sel} ${verdict}：提交 ${SHA}，${n} 项，失败 ${bad} 项"
+          [ "$n" = 0 ] && [ "$OUTCOME" = success ] && line="本机测试代跑${sel} ${verdict}：提交 ${SHA}，没有分到要跑的测试"
           echo "::notice title=本机测试代跑::${line}$([ "$bad" = 0 ] || echo "（${ids}）")"
           {
             echo "## ${line}"; echo
-            echo "PR 描述里这样写（pr_state.sh ready 也会自动认这次运行、把链接留在 PR 上）：\`本机测试：云端代跑 ${URL}（@${SHA:0:7}）\`"; echo
+            [ -n "$GREP$ONLY" ] || { echo "4 个分片全绿（整个运行 success）才算本机测过。PR 描述里这样写（pr_state.sh ready 也会自动认这次运行、把链接留在 PR 上）：\`本机测试：云端代跑 ${URL}（@${SHA:0:7}）\`"; echo; }
             if [ -n "$R" ] && [ -f "$R/summary.md" ]; then cat "$R/summary.md"; else echo "没有生成报告（环境准备阶段失败，看上面的日志）"; fi
           } >> "$GITHUB_STEP_SUMMARY"
-          [ -n "$R" ] && [ -f "$R/results.json" ] && python3 - "$R/results.json" <<'PY'
-          import json, sys
-          for r in [r for r in json.load(open(sys.argv[1]))['results'] if not r['ok']][:10]:
-              print(f"::error title={r['id']}::" + '；'.join(r.get('why', []) + r.get('fails', [])).replace('\n', ' ')[:3000])
+          [ -n "$R" ] && [ -f "$R/results.json" ] && python3 - "$R" <<'PY'
+          import json, os, sys
+          R = sys.argv[1]
+          for r in [r for r in json.load(open(os.path.join(R, 'results.json')))['results'] if not r['ok']][:10]:
+              head = r.get('why', []) + r.get('fails', [])
+              try:   # #1330：日志最后 20 行（去掉已在上面的行），会话读注解就能看到崩在哪，不用下载日志
+                  lines = [l.strip() for l in open(os.path.join(R, 'logs', r['id'].replace('/', '__') + '.log'), encoding='utf8', errors='replace') if l.strip()]
+                  tail = [l[:300] for l in lines[-20:] if l not in head]
+              except OSError: tail = []
+              msg = '；'.join(head)[:2500] + ('　｜日志尾巴：' + ' ⏎ '.join(tail) if tail else '')
+              print(f"::error title={r['id']}::" + msg.replace('\n', ' ').replace('\r', ' ').replace('%', '%25')[:6000])
           PY
+          if [ -s "$NBQ_NET_TRACE" ]; then   # #1572 E：被拦外网请求清单（主机 路径 × 次数 · 涉及几个测试脚本），先量再决定桩 / 跳过
+            python3 - "$NBQ_NET_TRACE" "$SHARD" <<'PY'
+          import sys, collections
+          rows = [l.rstrip('\n').split('\t') for l in open(sys.argv[1], encoding='utf8', errors='replace') if l.count('\t') == 3]
+          c = collections.Counter((r[2], r[3]) for r in rows); who = collections.defaultdict(set)
+          for r in rows: who[(r[2], r[3])].add(r[0])
+          lines = [f"{h}{p[:60]} ×{n}（{len(who[(h, p)])} 个脚本，如 {sorted(who[(h, p)])[0]}）" for (h, p), n in c.most_common(40)]
+          byh = collections.Counter(r[2] for r in rows).most_common(15)
+          print(f"::notice title=被拦外网请求（分片 {sys.argv[2]}，共 {len(rows)} 次，{len(set(r[0] for r in rows))} 个脚本）::" + ' | '.join(f"{h}×{n}" for h, n in byh))
+          with open(__import__('os').environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf8') as f:
+              f.write(f"\n### 被拦外网请求（{len(rows)} 次）\n\n" + '\n'.join('- ' + l for l in lines) + '\n')
+          PY
+          fi
           true
 
       - name: 上传报告
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: local-tests-${{ github.run_number }}
+          name: local-tests-${{ github.run_number }}-${{ strategy.job-index }}   # 每份一个（同名会冲突）
           path: tests/reports/
           retention-days: 7

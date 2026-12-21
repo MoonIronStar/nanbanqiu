@@ -67,7 +67,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       await p2.goto('https://nanbanqiu.test/melbourne/'); await p2.settle(600);
       const y = await p2.evaluate(() => { const g = GAMES.find(x => x.share_code), c = api.get(g.id), mel = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Melbourne', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(c.start);
         return { lt: lt(c.start), mel, list: [...document.querySelectorAll('.lt')].length } });
-      T(`${f} 手机时区 ${tz}：${want ? '标「当地 墨尔本时间」' : '不标'}`, want ? y.lt === `<span class="lt">当地 ${y.mel}</span>` && y.list > 0 : y.lt === '' && y.list === 0, y);
+      // 12-13 起城市时区开关（NBQ_CITYTZ_ON）默认开：主时间已是墨尔本时间，只标「墨尔本时间」（业务规则 §3.12）；关的时候标「当地 HH:MM」由 citytz 测试管
+      T(`${f} 手机时区 ${tz}：${want ? '标「墨尔本时间」' : '不标'}`, want ? y.lt === '<span class="lt">墨尔本时间</span>' && y.list > 0 : y.lt === '' && y.list === 0, y);
       T(`${f} 手机时区 ${tz}：没有报错`, !e2.length, e2.slice(0, 3));
       await c2.close();
     }

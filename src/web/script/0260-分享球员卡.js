@@ -87,9 +87,8 @@ function openShare(id){const c=api.get(id),h=c.host,url=shareURL('https://nanban
             <div class="shr-qr"><div class="qr" id="sqr1"></div><p><b>微信扫一扫</b></p></div></section>
     <section><div class="shr-h"><span class="si xhs">书</span><b>小红书</b></div>
       <div class="shr-pv">${ogAHTML(c)}</div>
-            <div class="shr-qr"><div class="qr" id="sqr2"></div><p><b>手机扫一扫</b></p></div>
             <div class="shr-a"><button class="btn btn-o btn-sm" data-sx="dlPoster" data-g="${id}">保存图片</button><button class="btn btn-o btn-sm" data-sx="xhsCopy" data-g="${id}">复制文案</button></div></section>
-  </div></div>`,'lg');qr($('#sqr1'),url);qr($('#sqr2'),shareURL('https://nanbanqiu.app/g/'+c.share_code+'?poster=1','webqr'))}
+    </div></div>`,'lg');qr($('#sqr1'),url)}
 let NG={type:'singles',dur:90};
 function openCreate(){if(!ME){openAuth(openCreate,'登录后即可发起球局');return}ngInit();drawCreate()}
 
@@ -122,8 +121,8 @@ function toggleUmenu(){const m=$('#umenu');
 function enablePush(){toast('提醒只推送到手机，用手机打开南伴球开启')}   // 11-03 你定的：电脑端不推送
 
 /* 位置 */
-const nbqLocSave=()=>{try{localStorage.setItem('nbq_loc',JSON.stringify({city:CITY.slug,lat:LOC.lat,lng:LOC.lng,label:LOC.label,source:LOC.source}))}catch(e){}};
-function requestLocation(){closeModal();nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps');toast('已定位到 '+b.name+geoCoarse(acc))},r=>r==='unavailable'?locNoFix(geoWhy(r)):fallbackLoc(geoWhy(r)))}
+const nbqLocSave=()=>{try{localStorage.setItem('nbq_loc',JSON.stringify({city:CITY.slug,lat:LOC.lat,lng:LOC.lng,label:LOC.label,source:LOC.source,t:LOC.t||0,acc:LOC.acc==null?null:LOC.acc}))}catch(e){}};
+function requestLocation(){closeModal();nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps',acc);toast('已定位到 '+b.name+geoCoarse(acc))},r=>r==='unavailable'?locNoFix(geoWhy(r)):fallbackLoc(geoWhy(r)))}
 function downloadICS(id){const c=api.get(id),f=d=>d.toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
   const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//nanbanqiu//CN','BEGIN:VEVENT',`UID:${c.id}@nanbanqiu.app`,`DTSTAMP:${f(new Date())}`,`DTSTART:${f(c.start)}`,`DTEND:${f(c.end)}`,`SUMMARY:🎾 ${TYPE[c.game_type]} · ${c.v.short}`,`LOCATION:${c.v.name}\\, ${c.v.suburb} VIC`,`URL:${nbqLinkFor('https://nanbanqiu.app/g/'+c.share_code,location.hostname)}`,'BEGIN:VALARM','TRIGGER:-PT2H','ACTION:DISPLAY','DESCRIPTION:2 小时后打球','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download=`nanbanqiu-${c.share_code}.ics`;a.click();toast('已加入日历（提前 2 小时提醒）')}

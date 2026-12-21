@@ -19,12 +19,16 @@ const mentions=(f,t)=>new RegExp('(^|[^\\w$-])'+t.replace(/[.*+?^${}()|[\]\\]/g,
 // #1350 第 3 项：免测口子收紧（变异实测原来都放行）。A / B / C 写「免：不可达…」只认 UNREACH_OK 名单；「免：见 某.js」的文件还得真的模拟键盘（visualViewport / __kbh），
 // 只是 fill('#ph') 这种提到不算测过键盘可见性。存量进 SEE_OK。两份名单只许减：名单里的键不再这样免测了 → 红，提醒从名单删
 const UNREACH_OK=['emkIn'];   // emNeedAsk 恒为 false（11-03 定的不主动问邮箱）
-const SEE_OK=['szQkDate','szQkPlace','data-zrv'];   // 手帐起步页 / 回访卡页内输入，growth.js 测了行为没测键盘；补 open 后从这里删
+const SEE_OK=[];   // #1350：手帐三条页内输入（szQkDate / szQkPlace / data-zrv）已按 E 写 open 交给 input_visible；只许减，别往里加
 const KBSIM=/visualViewport|__kbh/;
-const used={u:new Set(),s:new Set()};
+// #1350：D / E 写「免：」原来不核实，A–C 改成 D / E 就能免测。现在 D / E 有 open 时 input_visible 核对类别属实；写「免：」的只认 DE_OK 存量（只许减）
+const DE_OK=['csE','cxIn','fSub','wxId','data-in','data-cin','data-rin','data-cq','data-tq','data-ctext'];   // 城市未开放页、聊天栏（input_visible 专测）、桌面网页、约 TA 页内微信框、场边 shadow bundle
+const used={u:new Set(),s:new Set(),d:new Set()};
 for(const [k,v] of [...Object.entries(spec),...Object.entries(noid)]){const o=v.open,ex=typeof o==='string'&&/^免[:：]/.test(o),see0=ex&&(o.match(/见 (tests\/frontend\/[\w.-]+\.js)/)||[])[1],see=see0!=='tests/frontend/input_visible.js'&&see0;
  if(typeof o!=='string'||!o.trim()){console.log('缺打开方式 open（打开脚本，或「免：理由」）：'+k);bad++;continue}
- if(!ex||['D','E'].includes(v.键盘))continue;
+ for(const o of Array.isArray(v.opens)?v.opens:[])if(!o||typeof o.open!=='string'||!o.open.trim()||/^免/.test(o.open)||!o.名){console.log('opens 每项要有 名 和 open（打开脚本，不能写「免」）：'+k);bad++}
+ if(!ex)continue;
+ if(['D','E'].includes(v.键盘)){if(DE_OK.includes(k))used.d.add(k);else{console.log('D / E 类写「免：」要先在 tools/input_audit.mjs 的 DE_OK 登记（只许减）；能打开就写 open，input_visible 会核对类别属实：'+k);bad++}continue}
  const src=see&&fs.existsSync(path.join(R,see))?fs.readFileSync(path.join(R,see),'utf8'):'',men=!!src&&mentions(src,v.sel||k);
  if(/^免[:：]\s*不可达/.test(o)){if(UNREACH_OK.includes(k))used.u.add(k);else{console.log('A / B / C 类写「免：不可达」要先在 tools/input_audit.mjs 的 UNREACH_OK 登记（说明为什么真到不了；能到就写 open）：'+k);bad++}continue}
  if(men&&KBSIM.test(src))continue;
@@ -32,5 +36,6 @@ for(const [k,v] of [...Object.entries(spec),...Object.entries(noid)]){const o=v.
  console.log(men?'「免：见 '+see+'」：该文件提到了它，但没模拟键盘（visualViewport / __kbh），不算测过键盘可见性；写 open 交给 input_visible：'+k
    :'A / B / C 类不能免测（除非「免：不可达…」或「免：见 tests/frontend/某.js」且该文件提到它、模拟了键盘）：'+k);bad++}
 for(const k of UNREACH_OK)if(!used.u.has(k)){console.log('UNREACH_OK 里的 '+k+' 已不再写「免：不可达」（或已删）：从名单删掉（只许减）');bad++}
+for(const k of DE_OK)if(!used.d.has(k)){console.log('DE_OK 里的 '+k+' 已不再是 D / E 类免测（或已删）：从名单删掉（只许减）');bad++}
 for(const k of SEE_OK)if(!used.s.has(k)){console.log('SEE_OK 里的 '+k+' 已不再靠没模拟键盘的文件免测（或已删）：从名单删掉（只许减）');bad++}
 console.log(`input_audit: ${ids.size+nid.size} 个输入框, ${bad} 个问题`);process.exit(bad?1:0);

@@ -27,7 +27,7 @@ function renderDetail(){
     open:`${lateNote(c)}<button class="btn btn-p" data-a="apply">申请加入</button>`,
     pending:`<button class="btn btn-s" data-a="leave">撤回申请</button>${safe}`,
     approved:`<div class="row2"><button class="btn btn-s" data-a="ics"><svg><use href="#i-cal"/></svg>加入日历</button><a class="btn btn-p" href="${nav}" target="_blank" rel="noopener"><svg><use href="#i-dir"/></svg>导航</a></div><button class="btn btn-link red" data-a="leave">取消参加</button>${safe}`,
-    host:`<button class="btn btn-p" data-a="share"><svg><use href="#i-wx"/></svg>分享到微信群</button><div class="hostlinks">${c.start>NOW?`<button class="btn btn-link" data-ge="edit" data-g="${c.id}">修改球局</button><i></i>`:''}<button class="btn btn-link red" data-a="cancelGame">取消球局</button></div>`,
+    host:`<button class="btn btn-p" data-a="share"><svg><use href="#i-share"/></svg>分享球局</button><div class="hostlinks">${c.start>NOW?`<button class="btn btn-link" data-ge="edit" data-g="${c.id}">修改球局</button><i></i>`:''}<button class="btn btn-link red" data-a="cancelGame">取消球局</button></div>`,
     full:`<button class="btn btn-p" data-a="explore">看看附近其他球局</button><button class="btn btn-link" data-a="create">自己发起一局</button>`,
     rejected:`<button class="btn btn-p" data-a="explore">看看附近其他球局</button>`,cancelled:`<button class="btn btn-p" data-a="explore">看看附近其他球局</button>`,
     past:(c.mine==='approved'||c.isHost)&&c.appr.length>1?'':''}[st];
@@ -35,3 +35,11 @@ function renderDetail(){
   $('#dAct').hidden=!$('#dAct').innerHTML;
 }
 
+
+// 底栏 #dAct 高度会变（发起人快开打时叠分享 + 链接 + 自动失效提示 + 还缺人卡，约 250–330px）：
+// 量它的真实高度写进 --act-h，.pscroll 底部留白跟着走，最后一个申请行才不会被盖住（12-18 逃逸缺陷，tests/frontend/dact_overlap.js）
+(function(){const bar=document.getElementById('dAct'),box=document.getElementById('detail');if(!bar||!box)return;
+  const set=()=>{const h=Math.ceil(bar.getBoundingClientRect().height);if(h>0)box.style.setProperty('--act-h',h+'px');else box.style.removeProperty('--act-h')};
+  if(typeof ResizeObserver==='function')new ResizeObserver(set).observe(bar);
+  if(typeof MutationObserver==='function')new MutationObserver(set).observe(bar,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+  set()})();

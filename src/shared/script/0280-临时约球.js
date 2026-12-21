@@ -83,7 +83,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ug]');if(!
     if(ugStart(c)<=ugNow()){UF_CLOSE();toast('这局已经开打了');UF_RENDER();return}
     if(c.mine==='approved'){UF_CLOSE();UF_RENDER();return}
     if(c.spots<=0){UF_CLOSE();toast('刚刚满员了，看看附近其他球局');UF_RENDER();return}
-    if(!ugInstant(c)||!ugFits(c,ME)){UF_CLOSE();toast('发起人改成了需要确认，请发送申请');setTimeout(()=>openApply(id),200);return}
+    if(!ugInstant(c)||!ugFits(c,ME)){UF_CLOSE();toast('这场需要发起人确认，请发送申请');setTimeout(()=>openApply(id),200);return}
     if(NBQ_NET){nbqJoin(id).then(r=>{if(r){UF_RENDER();ugJoined(id)}else{UF_CLOSE();UF_RENDER()}});return}
     api.join(id);UF_RENDER();ugJoined(id)}},true);
 // 等待确认的提示条带上失效时间；超时失效的显示原因

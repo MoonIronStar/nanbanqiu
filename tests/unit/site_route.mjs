@@ -72,6 +72,14 @@ T('functions/_middleware.js 用 siteRoute，不归它管时 next()', /siteRoute/
 T('worker/index.mjs 也用 siteRoute', /siteRoute\(request\)/.test(fs.readFileSync(path.join(ROOT, 'worker', 'index.mjs'), 'utf8')));
 const S = await import(path.join(ROOT, 'tools', 'site.mjs')), inc = S.ROUTES.include;
 T('_routes.json：/、/materials、/api/*、/g/*、/p/* 经过函数；没有 /*（静态文件不算函数调用）', ['/', '/melbourne/', '/sydney/', '/pwa.html', '/web.html', '/materials', '/materials.html', '/api/*', '/g/*', '/p/*'].every(x => inc.includes(x)) && !inc.includes('/*') && inc.length <= 100, inc);
+// 地图（ADR 0033）：/melbourne/walls 回应用壳 + 地图自己的卡片，上线前不收录；/w/编号 走函数（下面目录检查覆盖）
+{ const a = await siteRoute(req('https://www.nanbanqiu.app/melbourne/walls')), b = await siteRoute(req('https://www.nanbanqiu.app/melbourne/walls/')), h = a && await a.text();
+  T('/melbourne/walls（带不带斜杠）：200、应用壳、地图卡片标题、noindex', a && b && a.status === 200 && b.status === 200 && /网球墙地图/.test(h) && /data-ho/.test(h) && a.headers.get('x-robots-tag') === 'noindex, nofollow', a && a.status);
+  T('/melbourne/walls 和 /w/* 经过函数', ['/melbourne/walls', '/melbourne/walls/', '/w/*'].every(x => inc.includes(x)));
+  T('/sydney/walls 还没有：不归这里管', (await siteRoute(req('https://www.nanbanqiu.app/sydney/walls'))) === null)
+  const c = await siteRoute(req('https://www.nanbanqiu.app/melbourne/courts/')), ch = c && await c.text();   // 第二层公共球场
+  T('/melbourne/courts：200、应用壳、公共网球场地图卡片、noindex；/melbourne/courts 和 /c/* 经过函数', c && c.status === 200 && /公共网球场地图/.test(ch) && /data-ho/.test(ch) && c.headers.get('x-robots-tag') === 'noindex, nofollow'
+    && ['/melbourne/courts', '/melbourne/courts/', '/c/*'].every(x => inc.includes(x))) }
 // 11-05：嵌套目录也要登记（functions/admin/api/ → /admin/api/*，或更宽的 /admin/*）；只在顶层目录里找会漏掉 /admin/api
 const fnDirs = []; const walk = (d, rel) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.isDirectory()) { if (rel || true) walk(path.join(d, e.name), rel + '/' + e.name) } else if (rel && !e.name.startsWith('_')) { if (!fnDirs.includes(rel)) fnDirs.push(rel) } } };
 walk(path.join(ROOT, 'functions'), '');
