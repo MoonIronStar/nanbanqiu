@@ -74,7 +74,7 @@ const ROOT = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
     T('物料：每张都有大图和缩略图，且在 site/ 里', list.length >= 16 && list.every(p => files.includes(`materials/img/${S.posterName(p)}.webp`) && files.includes(`materials/thumb/${S.posterName(p)}.webp`)));
     const webp = f => { const x = fs.readFileSync(path.join(out, f)); return x.slice(0, 4).toString() === 'RIFF' && x.slice(8, 12).toString() === 'WEBP' ? [x.readUInt16LE(26) & 0x3fff, x.readUInt16LE(28) & 0x3fff] : null };
     T('物料：空状态图标 ≥ 12 个，svg 都在 site/ 里，编号 ≥ 1001 不与海报冲突', S.iconItems().length >= 12 && S.iconItems().every(p => p.id >= 1001 && files.includes(`materials/icons/${p.f}.svg`)));
-    const SZ = { '4:5': [1080, 1350], '3:4': [1080, 1440], '9:16': [1080, 1920], '2.35:1': [1080, 460] };   // 同 marketing/lib.py SIZES
+    const SZ = { '4:5': [1080, 1350], '3:4': [1080, 1440], '2:3': [1080, 1620], '9:16': [1080, 1920], '2.35:1': [1080, 460] };   // 同 marketing/lib.py SIZES
     T('物料：大图 1080 宽、缩略图 360 宽，高按 size 预设（webp）', list.every(p => { const [w, h] = SZ[p.size || '4:5']; return JSON.stringify(webp(`materials/img/${S.posterName(p)}.webp`)) === JSON.stringify([w, h]) && JSON.stringify(webp(`materials/thumb/${S.posterName(p)}.webp`)) === JSON.stringify([360, Math.round(360 * h / w)]) }));
     T('物料：资产库 ≥ 10 个图层（场景 / 角色 / 道具 / 文字），待做方向 ≥ 5 条', S.assetItems().length >= 10 && ['场景', '角色', '道具', '文字层'].every(k => S.assetItems().some(a => a.kind === k)) && S.ideaLines().length >= 5);
     const els = S.elementItems(), cp = require('child_process'), run = (c, a) => { try { return cp.execFileSync(c, a, { cwd: ROOT, encoding: 'utf8', stdio: 'pipe' }) } catch (e) { return String(e.stderr || e.message) } };

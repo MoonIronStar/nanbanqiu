@@ -3,7 +3,7 @@
 // 只看文件对不对得上：posters.json ↔ posters/pNN_slug.py ↔ img / thumb（尺寸按 size 预设）；元素库登记表 ↔ 文件。和 tests/frontend/site.js 的物料项同一套规则，不装依赖、不开浏览器。
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const M = path.dirname(fileURLToPath(import.meta.url)), errs = [];
-const SZ = { '4:5': [1080, 1350], '3:4': [1080, 1440], '9:16': [1080, 1920], '2.35:1': [1080, 460] };   // 同 marketing/lib.py SIZES
+const SZ = { '4:5': [1080, 1350], '3:4': [1080, 1440], '2:3': [1080, 1620], '9:16': [1080, 1920], '2.35:1': [1080, 460] };   // 同 marketing/lib.py SIZES
 const list = JSON.parse(fs.readFileSync(path.join(M, 'posters.json'), 'utf8'));
 const nn = p => String(p.id).padStart(2, '0');
 const want = list.map(p => `p${nn(p)}_${p.slug.replace(/-/g, '_')}.py`), have = fs.readdirSync(path.join(M, 'posters')).filter(f => /^p\d+_.*\.py$/.test(f));
