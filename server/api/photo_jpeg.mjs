@@ -3,11 +3,11 @@
 //   客户端画布重绘是第一道防线；这里还拒含位置信息的段，保证 GPS 不会落进存储。
 //   Workers/Pages 无通用 JPEG 解码 API；使用纯 JS 解码器，并把解码像素和内存限制在服务端上限内。
 //   返回 { ok: true, w, h } 或 { ok: false, code }；code：photo_bad_format / photo_exif / photo_too_big。
-import { createRequire } from 'node:module';
+import { createRequire } from 'node:module';   // workers-ok:只在 Node（测试）分支调用，见下
 
 // #1395：Pages/Workers 打包后 import.meta.url 是 undefined，无条件 createRequire(import.meta.url) 会让整个 Worker 启动即崩（部署失败，线上卡在旧版）。
 //   打包环境里 require 是打包器提供的函数，require('jpeg-js') 会被打进包；Node（测试，靠 NODE_PATH 找缓存里的包）走 createRequire。
-const jpegJs = typeof require === 'function' ? require('jpeg-js') : createRequire(import.meta.url)('jpeg-js');
+const jpegJs = typeof require === 'function' ? require('jpeg-js') : createRequire(import.meta.url)('jpeg-js');   // workers-ok:#1397 打包环境走 require 分支
 
 export const PHOTO_MAX_PIXELS = 4_000_000;
 // 三个变体：f 原图（key = <名>.jpg）、t 缩略（<名>-t.jpg）、b 极小图（<名>-b.jpg）。大小为字节上限，edge 为长边上限

@@ -28,7 +28,7 @@ async function run(b, opts, tag) {
   console.log('测量：标签页 聚焦', JSON.stringify(r.open.sum));
   // ---- K2a：浮层「请求→实际」；点选类（键盘开着点非输入框）；整页流程容器的滚动 ----
   const line1 = await E(() => [...document.querySelectorAll('pre')].map(x => x.textContent).find(t => t.includes('最大单帧')).split('\n')[0]);
-  T('[K2a] 浮层第一行 = 请求 js → 实际 js，没有回落警告', line1 === '请求 js → 实际 js', line1);
+  T('[K2a] 浮层第一行 = 请求 默认(非 iOS) → 实际 js，没有回落警告（12-16 起开关各环境默认开，只对 iOS 生效；这里替身不是 iOS；ADR 0030 S4）', line1 === '请求 默认(非 iOS) → 实际 js', line1);
   await E(() => { const x = document.createElement('button'); x.id = 'tapx'; x.className = 'pick-row on'; x.textContent = 'x'; document.body.appendChild(x); document.getElementById('rkQ').focus() }); await W(60);
   const nTap0 = await E(() => NBQ_KBTL.log.filter(l => l.ev === 'tap').length);
   await E(() => document.getElementById('tapx').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await W(2200);

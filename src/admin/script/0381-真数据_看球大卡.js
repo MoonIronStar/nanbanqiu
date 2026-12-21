@@ -24,12 +24,12 @@ function wtcField(i,path,label,t,c){const v=path.split('/').reduce((o,k)=>o&&o[k
 function wtcPreview(c){const big=c.big||{},body=c.body||{};
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Melbourne'}).format(new Date());
   const days=Math.round((Date.parse(big.value)-Date.parse(today))/864e5);
-  const num=big.kind==='countdown'?(Number.isFinite(days)?String(Math.max(days,0)):'?'):big.kind==='text'?big.value||'':'N';
+  const gone=big.kind==='countdown'&&days<0,num=big.kind==='countdown'?(!Number.isFinite(days)?'?':days>0?String(days):days===0?'今天':'—'):big.kind==='text'?big.value||'':'N',unit=big.kind==='countdown'?(days>0?'天后':gone?'已过期，前台不显示这张卡':''):c.unit||'';
   const poll=(WTC.work.polls||[]).find(p=>p.id===body.poll);
   const mid=body.kind==='quote'?'「引用的帖子正文」':body.kind==='poll'?(poll?[poll.title,...(poll.options||[]).map(o=>'○ '+(o.label||o))].join('\n'):'（还没选投票）'):body.text||'';
   return `<div style="width:300px;max-width:100%;border-radius:22px;padding:18px;color:#fff;background:${WTC_TONE[c.tone]||WTC_TONE[1]}">
   <div style="font-size:12px;opacity:.75">${esc(c.eyebrow||'')}</div>
-  <div style="display:flex;gap:14px;align-items:center;margin:8px 0"><div style="text-align:center"><b style="font-size:40px;line-height:1.1">${esc(num)}</b><div style="font-size:12px;opacity:.75">${esc(c.unit||'')}</div></div>
+  <div style="display:flex;gap:14px;align-items:center;margin:8px 0"><div style="text-align:center"><b style="font-size:40px;line-height:1.1">${esc(num)}</b><div style="font-size:12px;opacity:.75">${esc(unit)}</div></div>
   <b style="font-size:17px;border-left:1px solid rgba(255,255,255,.35);padding-left:14px">${esc(c.title||'（没有标题）')}</b></div>
   <div style="font-size:13px;white-space:pre-line;opacity:.9">${esc(mid)}</div>
   <div style="display:flex;gap:8px;margin-top:12px">${(c.buttons||[]).map((b,j)=>`<span style="border-radius:99px;padding:6px 14px;font-size:13px;${j?'border:1px solid rgba(255,255,255,.6)':'background:#fff;color:#1d2b24'}">${esc(b.label||'按钮')}</span>`).join('')}</div></div>`}

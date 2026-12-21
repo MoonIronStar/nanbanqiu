@@ -36,7 +36,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
     await pg.goto('https://nanbanqiu.test/'); await pg.waitForTimeout(1500);
-    await pg.evaluate(() => { setWho('jason', true); closeSheet(); LOC.asked = false; openCreate() }); await pg.waitForTimeout(600);
+    await pg.evaluate(() => { setWho('jason', true); closeSheet(); LOC.asked = false; NBQ_SYS_ASKED = false; openCreate() });   // NBQ_SYS_ASKED 也清掉：不然 N4 本来就不弹，下面「定位卡没出现」证明不了 quiet 生效 await pg.waitForTimeout(600);
     await pg.evaluate(() => {
       window.__locShown = false; const sh = document.querySelector('#sheet');
       new MutationObserver(() => { if (sh.querySelector('[data-a="locAllow"]')) window.__locShown = true }).observe(sh, { subtree: true, childList: true });
@@ -47,7 +47,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T('pwa 发布后：分享卡照常出现', r.share, r);
     T('pwa 发布后：定位卡一次都没出现过', !r.locShown, r);
     T('pwa 发布后：没有记成「已问过位置」', r.asked === false, r);
-    await pg.evaluate(() => { closeSheet(); closeDetail(); go('me'); go('disc') }); await pg.waitForTimeout(700);
+    // NBQ_SYS_ASKED=false：N4（一次打开最多自动弹 1 个系统权限引导）12-13 起默认开，这一页刚打开时已弹过定位；这里模拟下一次打开再回首页
+    await pg.evaluate(() => { NBQ_SYS_ASKED = false; closeSheet(); closeDetail(); go('me'); go('disc') }); await pg.waitForTimeout(700);
     T('pwa 之后正常回首页：照常询问位置', await pg.evaluate(() => !!document.querySelector('#sheet.show [data-a="locAllow"]')));
     T('pwa 发布后：无脚本错误', errs.length === 0, errs);
     await b.close();

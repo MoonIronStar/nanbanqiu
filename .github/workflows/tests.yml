@@ -233,7 +233,7 @@ jobs:
           path: |
             .nbq-cache
             ~/.cache/ms-playwright
-          key: nbq-${{ runner.os }}-pw1.63.0-${{ hashFiles('tests/pg/package.json', 'tests/schema/package.json', 'tests/lint/package.json') }}
+          key: nbq-${{ runner.os }}-pw1.63.0-${{ hashFiles('package.json', 'tests/schema/package.json', 'tests/lint/package.json') }}
 
       - name: Playwright
         run: |
@@ -275,9 +275,13 @@ jobs:
           if ! run_tests; then
             cp tests/reports/failed.json /tmp/failed_first.json 2>/dev/null || echo '[]' > /tmp/failed_first.json
             echo "::group::第一次失败的项（只重跑这些一次）"; cat /tmp/failed_first.json; echo; echo "::endgroup::"
+            # #1350 第 2 项：重跑会生成新报告、附件被覆盖，首跑是哪条 FAIL 就查不到 → 先把首跑日志里的 FAIL 行打进日志（最多 60 行），偶发时也进注解和摘要
+            R1=$(ls -td tests/reports/*/ 2>/dev/null | head -1) || R1=''   # 首跑没生成报告（环境准备失败）也不让这步提前退出
+            { grep -h '^FAIL' "${R1}logs/"*.log 2>/dev/null || true; } | awk 'NR<=60{print substr($0,1,400)}' > /tmp/fail_lines.txt   # 不用 head：-o pipefail 下提前关管道会让这步退出
+            echo "::group::第一次失败的 FAIL 行"; cat /tmp/fail_lines.txt; echo "::endgroup::"
             if node tests/run_all.mjs --failed --jobs=2; then
-              echo "::warning title=偶发失败（重跑通过）::$(tr -d '\n ' < /tmp/failed_first.json | cut -c1-500)"
-              echo "偶发失败（重跑通过）：$(tr -d '\n ' < /tmp/failed_first.json)" >> "$GITHUB_STEP_SUMMARY"
+              echo "::warning title=偶发失败（重跑通过）::$(tr -d '\n ' < /tmp/failed_first.json | cut -c1-500) 首跑：$(head -5 /tmp/fail_lines.txt | tr '\n' ' ' | cut -c1-2000)"
+              { echo "偶发失败（重跑通过）：$(tr -d '\n ' < /tmp/failed_first.json)"; echo; echo '首跑的 FAIL 行：'; echo; echo '```'; cat /tmp/fail_lines.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             else exit 1; fi
           fi
 

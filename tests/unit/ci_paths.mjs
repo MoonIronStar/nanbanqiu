@@ -156,7 +156,8 @@ T('闸门 / 合并 / 复用都不把「重拍截图基准」的运行当成测�
 //   ① workflow_run 只认 tests（不再认 tests-fast：两份都触发 = 每个提交开两台机器）；② 12-05 起不用 pull_request_target，改 push main
 { const cb = fs.readFileSync(path.join(WF, 'collab-board.yml'), 'utf8');
   T('collab-board.yml：定时 6 小时一次；评论只有人发的、带【或「复核」的 PR 评论才开机器（#522）', /cron: '17 \*\/6 \* \* \*'/.test(cb) && /github\.event\.issue\.pull_request && github\.event\.comment\.user\.type != 'Bot' && \(contains\(github\.event\.comment\.body, '【'\) \|\| contains\(github\.event\.comment\.body, '复核'\)\)/.test(cb));
-  T('collab-board.yml：workflow_run 只认 tests', /workflow_run:\s*\n\s*workflows: \[tests\]\s/.test(cb) && !/workflows: \[[^\]]*tests-fast/.test(cb));
+  // 12-15：workflow_run 加 deploy-notify / staging-migrate 只给 feed 作业（一天几次）；看板作业仍只认 tests，不许退回「每个 CI 完成都开看板」
+  T('collab-board.yml：workflow_run 只认 tests（另加只给 feed 用的 deploy-notify、staging-migrate），看板作业只在 tests 完成时跑', /workflow_run:\s*\n\s*workflows: \[tests, deploy-notify, staging-migrate\]\s/.test(cb) && !/workflows: \[[^\]]*tests-fast/.test(cb) && /  board:[\s\S]*?if: \(github\.event_name != 'workflow_run' \|\| github\.event\.workflow_run\.name == 'tests'\)/.test(cb));
   T('collab-board.yml：不用 pull_request_target（公开仓库默认拦），合并靠 push main 触发', !/^  pull_request_target:/m.test(cb) && /^  push:\n    branches: \[main\]/m.test(cb)); }
 
 // 11-29：gate.sh 认不出提交号（合并后还没 git fetch）时三项全「不适用」、退出 0 = 假绿；合并提交的 diff-tree 默认没有输出，同样被当成「没改东西」。真跑一遍脚本（临时仓库 + 查不到任何运行记录的假 gh）
@@ -178,5 +179,13 @@ T('闸门 / 合并 / 复用都不把「重拍截图基准」的运行当成测�
   git('checkout', '-q', 'main'); git('checkout', '-qb', 'p'); commit('z.js'); git('checkout', '-q', 'main'); commit('c.md'); git('update-ref', 'refs/remotes/origin/main', 'main'); git('checkout', '-q', 'p'); git('merge', '-q', '--no-ff', '--no-edit', 'main');
   const tp = gate('HEAD'); T('gate.sh：合并尖的分支自己改了脚本 → 仍然要测（对照，不能把真改动放过去）', tp.status === 1 && /❌ tests：/.test(tp.stdout), [tp.status, tp.stdout]);
   fs.rmSync(d, { recursive: true, force: true }) }
+
+// ⑤ 依赖只写一份（12-14，#1398 ④）：npm 依赖只在根目录 package.json；run_all 按它装；CI 缓存键要随它失效
+{ const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8'), pg = JSON.parse(rd('tests/pg/package.json')), RA = rd('tests/run_all.mjs');
+  T('⑤ tests/pg/package.json 不另写依赖（只认根目录 package.json）', !pg.dependencies && !pg.devDependencies, pg);
+  T('⑤ run_all 读根目录 package.json 的 dependencies 来装依赖', /path\.join\(HERE, '\.\.', 'package\.json'\)[^\n]*\.dependencies/.test(RA) && !/HERE, 'pg', 'package\.json'/.test(RA));
+  T('⑤ run_all 不只在选了 pg / e2e 时才装（单跑 unit 也装）', /LIST\.some\(t => !\['static', 'schema'\]\.includes\(t\.suite\)\)\) \{\n  const pd = path\.join\(CACHE, 'pg'\)/.test(RA));
+  for (const w of ['tests.yml', 'local-tests.yml', 'tests-fast.yml']) { const k = (rd('.github/workflows/' + w).match(/key: nbq-[^\n]*hashFiles\(([^)]*)\)/) || [, ''])[1];
+    T(`⑤ ${w} 依赖缓存键含根目录 package.json`, /'package\.json'/.test(k), k); } }
 
 console.log(`\nci_paths: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -63,4 +63,28 @@ for f in sorted(os.listdir(FX)):
     big += len(d['games']) > 10
 ok(os.path.exists(os.path.join(FX, 'many41.json')) and len(json.load(open(os.path.join(FX, 'many41.json')))['games']) == 41, '缺 41 局 fixture')
 ok(big >= 2, '至少两个寻宝图 fixture（41 局 + 含吉朗的 12 局）')
+# 9 任意数据出图的河不能断（12-16）：瓦片里的河线是碎段，画出来的必须是连续河道。桩掉 shapely / 取瓦片，CI 不用装依赖
+import math, tempfile, types
+import make_map as MM, treasure_map as TM
+keep = {k: sys.modules.get(k) for k in ('osm_base', 'shapely', 'shapely.geometry')}
+geo = types.SimpleNamespace(box=lambda *a: None, Polygon=None)
+with tempfile.TemporaryDirectory() as tmp:
+    sys.modules.update({'osm_base': types.SimpleNamespace(build=lambda: None), 'shapely': types.ModuleType('shapely'), 'shapely.geometry': geo})
+    MM.CACHE = tmp; bb = (144.85, -38.06, 145.26, -37.63); T.fit([(144.95, -37.8), (145.1, -37.9)])
+    frag = [[[144.9 + i * .02, -37.82], [144.91 + i * .02, -37.82]] for i in range(10)]
+    json.dump(dict(ocean=[], river=frag), open(os.path.join(tmp, 'base_12_%.3f_%.3f_%.3f_%.3f.json' % bb), 'w'))
+    rivers = MM.basemap(bb)[1]
+for k, v in keep.items():
+    if v is None: sys.modules.pop(k, None)
+    else: sys.modules[k] = v
+ok(len(rivers) == 1 and len(rivers[0]) > 100 and max(math.dist(a, b) for a, b in zip(rivers[0], rivers[0][1:])) < .01, '河道断了：应画一条连续主河道，不是瓦片碎段')
+# 10 放大的钉：唯一缺位最多才放大，并列时全部一样大
+tie = [dict(s=1), dict(s=1)]; TM.mark_top(tie); ok(not any(p.get('top') for p in tie), '并列第一不应放大任何一个')
+one = [dict(s=1), dict(s=3)]; TM.mark_top(one); ok([bool(p.get('top')) for p in one] == [False, True], '唯一缺位最多的应放大')
+# 11 原始 JSON：已开场的去掉，日期按当地时间算，文案场数跟着变
+def gm(at): return dict(venue='A TC', lat=-37.9, lng=145.0, starts_at=at, spots_left=1, game_type='singles', duration_min=90, utr_min=2.0, utr_max=3.0, tags=[])
+raw = dict(city='melb', for_date='2026-12-14', games=[gm('2026-12-20T04:00:00+00:00'), gm('2026-12-18T03:30:00+00:00')])
+sn, end, _ = MM.from_raw(raw, MM.datetime.datetime(2026, 12, 18, 4, tzinfo=MM.datetime.timezone.utc))
+ok((sn['for_date'], end.isoformat(), len(sn['games']), sn['dropped']) == ('2026-12-20', '2026-12-20', 1, 1), '开过场的应去掉、日期应按开场时间')
+cap = MM.caption(sn); ok('有 1 场' in cap and '15:00 A TC｜单打 UTR 2–3' in cap and '12/18' not in cap, f'文案不对：{cap}')
 print(f'寻宝图单测：{n} 项通过')
