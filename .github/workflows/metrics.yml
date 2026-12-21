@@ -85,7 +85,7 @@ jobs:
       matrix:
         prefix: ${{ fromJSON(github.event_name == 'schedule' && '["","staging/"]' || format('["{0}"]', inputs.prefix)) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 60   # 16 块逐块查，慢服务器要重试
     env:
       R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
       R2_BUCKET: ${{ secrets.R2_BUCKET }}
