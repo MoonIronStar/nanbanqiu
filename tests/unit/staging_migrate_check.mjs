@@ -135,6 +135,13 @@ manual('删表', `drop table users;`);
 // 独立复核 0c19ff1 的反例
 manual('建表接 as select', `create table if not exists t(x) as select old_f();`);
 manual('建表接 with 删数据', `create table if not exists t(x) as with d as (delete from users returning id) select id from d;`);
+for (const [name, sql] of [['列清单', 'create table t2(id, nick) as with d as (delete from users returning *) select * from d;'],
+  ['with 选项', 'create table t3 with (fillfactor=70) as with d as (delete from users returning *) select * from d;'],
+  ['查询套括号', 'create table t4 (id) as (with d as (delete from users returning id) select id from d);'],
+  ['unlogged', 'create unlogged table t5 (id) as with d as (delete from users returning id) select id from d;']]) {
+  const issues = irreversibleIssues(sql), p = batchPlan([sql], issues);
+  T(`建表接删数据（${name}）→ 整库备份`, p.all === true, JSON.stringify(p)) }
+T('生成列不算建表接查询', irreversibleIssues('create table g (a int, b int generated always as (a * 2) stored, c text default cast(1 as text));').length === 0);
 manual('inherits', `create table if not exists t (x int) inherits (users);`);
 manual('同名旧视图', `create table if not exists v_contacts(a int); grant select on v_contacts to nbq_user;`);
 manual('重载只收回一个', `create function n() returns int language sql security definer set search_path = public as $$ select 1 $$;

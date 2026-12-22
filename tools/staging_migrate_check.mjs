@@ -210,13 +210,15 @@ export function backupPlan(issues) {
 }
 // 一批迁移的备份计划（执行前算一次）。calls = 动数据的语句里出现的「名字(」，库里核对是不是会改数据的 public 函数。
 //   库里现在还没有的东西（本批新建的级联外键、触发器、函数）库端查不到：本批既有要备份的语句、又建这些东西 → 整库。
-const DATA_STMT = /^(select|with|insert|update|delete|do|alter table|create (unique )?index|create table [^(]* as)\b/;
+const DATA_STMT = /^(select|with|insert|update|delete|do|alter table|create (unique )?index|create (?:(?:global |local )?(?:temp |temporary |unlogged ))?table [^(]* as)\b/;
+// create table … as 查询：表名后可以带 (列名)、with (…)，查询也可以套括号
+const CTAS = /^create\b[^(]*\btable\b(?:[^(]*\bas\b|[\s\S]*\bas[\s(]+(?:with|select|table|values|execute)\b)/;
 const NEW_EFFECT = /\bon\s+(delete|update)\s+(cascade|set)\b|\bcreate\s+(or\s+replace\s+)?(constraint\s+)?trigger\b/;
 export function batchPlan(sqls, issues) {
   const code = sqls.map(q => lex(q, { strings: true }).toLowerCase()), tops = sqls.map(q => lex(q, { strings: true, bodies: true }).toLowerCase());
   const calls = new Set();
   tops.forEach((top, k) => { let off = 0; for (const raw of top.split(';')) { const at = off; off += raw.length + 1;
-    const head = raw.trim().replace(/\s+/g, ' '); if (!DATA_STMT.test(head)) continue;
+    const head = raw.trim().replace(/\s+/g, ' '); if (!DATA_STMT.test(head) && !CTAS.test(head)) continue;
     for (const m of code[k].slice(at, at + raw.length).matchAll(/\b([a-z_][a-z0-9_]*)\s*\(/g)) calls.add(m[1]) } });
   let plan = issues.length ? backupPlan(issues) : { all: false, tables: [] };
   const made = new Set(sqls.flatMap(definedFunctions));
@@ -240,7 +242,7 @@ export function irreversibleIssues(sql, { importChanged = redefinesImport(sql) }
       }
       continue }
     // create table … as with d as (delete …) / 语句中间的删改：顶层第一个词看不出，一律按删数据、整库备份
-    if (/^create\b[^(]*\btable\b[^(]*\bas\b/.test(s) && /\b(delete\s+from|update|merge)\b/.test(s)) { bad('建表语句里删改数据', s); issues.at(-1).tables = ['*']; continue }
+    if (CTAS.test(s) && /\b(delete\s+from|update|merge)\b/.test(s)) { bad('建表语句里删改数据', s); issues.at(-1).tables = ['*']; continue }
     if (/^delete\b/.test(s) || /^truncate\b/.test(s)) { bad('删除数据', s); continue }
     if (/^update\b/.test(s)) { bad('改写数据', s, true); continue }
     if (/^insert into (public\.)?event_definitions\b/.test(s)) continue;   // 事件字典：幂等 upsert，重跑即恢复
