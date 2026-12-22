@@ -113,7 +113,8 @@ case "$(echo "$CHG" | node tools/decision_card.mjs --level 2>/dev/null)" in
     if printf '%s\n' "$PASS" | grep -qx "${SHA:0:7}"; then yes "独立复核：已有「通过 ${SHA:0:7}」留言"
     elif CW=$(for o in $PASS; do r=$(node tools/review_carry.mjs "$o" "$SHA" origin/main 2>/dev/null) && { echo "沿用 $o 的复核——$r"; break; } || false; done) && [ -n "$CW" ]; then yes "独立复核：$CW"
     else no "需要独立复核：另开一个没看过本次过程的会话只读复核，在 PR 留言「独立复核：通过 ${SHA:0:7}」（写明看了什么、风险、怎么回退）"; fi ;;
-  *) yes "自助合并：无红线、无需复核" ;;
+  self) yes "自助合并：无红线、无需复核" ;;
+  *) no "判不出改动级别（node tools/decision_card.mjs --level 没给出 self / review / owner）：单独跑它看报错" ;;   # #1283：脚本崩了不能当自助合并放行
 esac
 DIRTY=$(git -c core.quotepath=off status --porcelain)   # 11-29：拦下时点名文件——有一次拦完重跑又干净了，事后查不出是什么
 [ -z "$DIRTY" ] && yes "本地工作区干净" || no "本地有没提交的改动：$(printf '%s' "$DIRTY" | head -5 | tr '\n' ' ')"
