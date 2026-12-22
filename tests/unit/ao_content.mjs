@@ -11,7 +11,10 @@ T('活动卡都是 confirmed 的日期（reported 不进首页）', d.cards.slic
 const e = { items: [{ id: 'x1', date: '2027-01-12', title: '慈善赛', confidence: 'reported' }, { id: 'x2', date: '2027-01-13', title: '真活动', confidence: 'confirmed' }] };
 const b = buildContent(undefined, e, '2026-12-17');
 T('reported 不进卡片', b.cards.length === 2 && b.cards[1].title === '真活动' && checkContent(b).length === 0, b.cards);
-T('场次 / 比赛官方没发布前保持空', d.sessions.length === 0 && d.matches.length === 0);
+T('比赛官方没发布前保持空；赛期每天有一个日场，活动进「当天还有」', d.matches.length === 0 && d.sessions.length === 22 && d.sessions.every(s => /:d$/.test(s.key)), d.sessions.length);
+const s13 = d.sessions.find(s => s.key === '2027-01-13:d');
+T('13 日有 1 Point Slam，媒体转述的标待官方确认', s13.extra.some(x => /1 Point Slam/.test(x.title) && !/待官方确认/.test(x.title)) && s13.extra.some(x => /Showdown/.test(x.title) && /待官方确认/.test(x.title)), s13);
+T('多日活动每天都有；每天都有阶段', d.sessions.find(s => s.key === '2027-01-27:d').extra.some(x => /青少年/.test(x.title)) && d.sessions.every(s => s.stage), 0);
 T('标题去括号、不出半截词', shortTitle('资格赛开打 + 球员公开训练（Rod Laver Arena）') === '资格赛开打 + 球员公开训练' && shortTitle('AO Kids Tennis Day 儿童网球日') === 'AO Kids Tennis Day' && shortTitle('AO LIVE（Ground Pass 含）：TOPCOURT、Grand Slam Oval、Garden Square 音乐') === 'AO LIVE：TOPCOURT' && shortTitle('Evonne Goolagong Cawley Day（原住民艺术）') === 'Evonne Goolagong Cawley Day');
 const all = d.cards.slice(1);
 T('活动卡过了当天就下首页，多日活动按最后一天', all.every(c => c.to > c.buttons[0].to.value + 'T23:59' && !c.from) && all.find(c => c.id === 'eow0111').to === '2027-01-12T00:00' && all.find(c => c.id === 'eowjuniors').to === '2027-02-01T00:00', all.map(c => [c.id, c.to]));

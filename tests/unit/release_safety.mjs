@@ -16,7 +16,7 @@ const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].s
 
 // ① 功能开关：登记的「正式站默认值」必须等于代码实际求值（NBQ_ENV=prod、本机没有任何覆盖）
 const flags = {};
-for (const m of ALL.matchAll(/^\s*const (NBQ_[A-Z0-9_]+_ON)=(.*);\s*$/gm)) { try { flags[m[1]] = !!vm.runInNewContext(m[2], { NBQ_ENV: 'prod', localStorage: { getItem: () => null }, nbqFF: (k, v) => v }) } catch (e) { flags[m[1]] = 'ERR ' + e.message } }
+for (const m of ALL.matchAll(/^\s*const (NBQ_[A-Z0-9_]+_ON)=(.*);\s*$/gm)) { try { flags[m[1]] = !!vm.runInNewContext(m[2], { NBQ_ENV: 'prod', localStorage: { getItem: () => null }, nbqFF: (k, v) => v, nbqIntroPaused: () => false }) } catch (e) { flags[m[1]] = 'ERR ' + e.message } }
 for (const m of ALL.matchAll(/sbFlag\('(NBQ_[A-Z0-9_]+)',(true|false)\)/g)) flags[m[1]] = m[2] === 'true';   // 场边开关不一定以 _ON 结尾（NBQ_SB_PHOTO_POST，#603）：按 sbFlag 调用认，不按后缀认
 const declared = new Set([...ALL.matchAll(/(?:const|let|var)\s+(NBQ_[A-Z0-9_]+_ON)\b|window\.(NBQ_[A-Z0-9_]+_ON)\s*=[^=]|sbFlag\('(NBQ_[A-Z0-9_]+)'/g)].map(m => m[1] || m[2] || m[3]));   // 不管写在哪一行，只要出现声明就必须登记
 // ③ 远程熄灭（ADR 0017）：登记的开关在前台都走同一个求值入口 nbqFF（本地值 AND 未被远程关；读不到按没关）
@@ -28,7 +28,7 @@ T('③ sbFlag（场边开关）走 nbqFF', /const sbFlag=[^\n]*nbqFF\(k,/.test(A
   T('③ 本地开 + 没被关 = 开', a.nbqFF('NBQ_BUDDIES_ON', true) === true);
   T('③ 本地开 + 远程关 = 关', b.nbqFF('NBQ_BUDDIES_ON', true) === false && b.nbqFF('NBQ_SB_PHOTOS_ON', true) === false);
   T('③ 本地关 = 关（远程不能把本地关着的打开）', a.nbqFF('NBQ_UTR_ON', false) === false);
-  T('③ 别的功能不受影响', b.nbqFF('NBQ_RACKETS_ON', true) === true);
+  T('③ 别的功能不受影响', b.nbqFF('NBQ_UTR_ON', true) === true);
   T('③ 键名映射 NBQ_A2HS2_ON → off_a2hs2', a.nbqOffKey('NBQ_A2HS2_ON') === 'off_a2hs2');
   T('③ 接口返回只取 off_* 且为 true', JSON.stringify(a.nbqOffPick({ switches: { maintenance: true, off_x: true, off_y: false, 'off_Bad': true } })) === '["off_x"]');
   T('③ 接口返回异常 = null（调用方不改已记的）', a.nbqOffPick(null) === null && a.nbqOffPick({}) === null && a.nbqOffPick({ switches: 1 }) === null);

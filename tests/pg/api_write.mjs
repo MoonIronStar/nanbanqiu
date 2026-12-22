@@ -300,7 +300,7 @@ try {
 
   // 聊天记录
   r = await call('POST', `/api/threads/${TH}/messages`, tH, { body: '收到' });
-  r = await call('GET', '/api/threads', tP); T('对话列表：有刚才的私信，带最后一条和未读', r.s === 200 && r.j.threads.length === 1 && r.j.threads[0].id === TH && r.j.threads[0].other_id === H && r.j.threads[0].last_body === '收到' && r.j.threads[0].unread === true, r.j);
+  r = await call('GET', '/api/threads', tP); T('对话列表：有刚才的私信，带最后一条和未读', r.s === 200 && r.j.threads.filter(t => t.kind === 'dm').length === 1 && r.j.threads.find(t => t.id === TH)?.other_id === H && r.j.threads.find(t => t.id === TH).last_body === '收到' && r.j.threads.find(t => t.id === TH).unread === true, r.j);   // 球局聊天室通过时自动建（#1616），只认私信这一条
   r = await call('GET', '/api/threads', tQ); T('对话列表：别人的对话看不到', r.s === 200 && r.j.threads.length === 0, r.j);
   r = await call('GET', `/api/threads/${TH}/messages`, tP); T('消息：按时间从旧到新，id 是数字', r.s === 200 && r.j.messages.length === 2 && r.j.messages[0].body === '你好' && typeof r.j.messages[0].id === 'number' && r.j.messages[0].id < r.j.messages[1].id, r.j);
   r = await call('GET', `/api/threads/${TH}/messages?before=${r.j.messages[1].id}`, tP); T('消息：before 翻页', r.j.messages.length === 1 && r.j.messages[0].body === '你好', r.j);

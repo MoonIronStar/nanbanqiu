@@ -1,0 +1,28 @@
+/* ---------- 定位新鲜度（12-18 用户反馈：桌面 App 隔两天打开，仍按上次的位置算球场距离） ----------
+ * 根因：11-03「定位只问一次」后，位置存本机（nbq_loc）不记时间、不过期；只在启动时、权限显示「已允许」才悄悄重取一次（0180 nbqLocQuiet）。
+ *   iPhone 桌面 App 记不住定位授权，查到的多半不是「已允许」→ 从不重取；安卓切回前台也不重取。
+ * NBQ_LOCFRESH_ON（预览开、正式关）：
+ *   ① setLoc 记下取到位置的时间 t 和精度 acc（0180），存进 nbq_loc；旧数据没有 t → 当作很久以前。
+ *   ② 只管「定位来的位置」（source=gps）：超过 LOC_FRESH_MS 算过期。切回前台 / 从缓存恢复时，权限已允许、或本次打开已成功定位过
+ *      → 悄悄重取（不会弹系统窗）；否则不调定位（iPhone 桌面 App 会弹授权，11-03 的决定不变）。
+ *   ③ 超过 LOC_OLD_MS 还没重取上：首页位置条标「N 天前」+「更新」，选球场 / 场边重新露出「使用当前位置」。点了才去定位。
+ *   手选区 / 主 Club（manual / club）是用户自己定的，不过期、不提示。 */
+const NBQ_LOCFRESH_ON=nbqFF('NBQ_LOCFRESH_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_locfresh');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
+const LOC_FRESH_MS=30*6e4,LOC_OLD_MS=3*36e5;
+let GEO_RUN_OK=false,LOC_BUSY=0,LOC_HINTED=false;   // GEO_RUN_OK：本次打开成功定位过（0180 nbqGeoFix 置位）；再取不会弹授权
+const nbqLocAge=()=>Date.now()-(+(LOC&&LOC.t)||0);
+const nbqLocStale=(ms=LOC_FRESH_MS)=>!!(NBQ_LOCFRESH_ON&&LOC&&LOC.source==='gps'&&nbqLocAge()>ms);
+const nbqLocOld=()=>nbqLocStale(LOC_OLD_MS);
+const nbqLocAgeTxt=()=>{const t=+(LOC&&LOC.t)||0;return t?nbqAgo(t):'较早前'};   // 相对时间唯一实现 nbqAgo（0040）
+function nbqLocPerm(){try{return navigator.permissions&&navigator.permissions.query?navigator.permissions.query({name:'geolocation'}).then(r=>r.state,()=>'?'):Promise.resolve('?')}catch(e){return Promise.resolve('?')}}
+// 过期才动；一分钟内只取一次（切前台 / pageshow 会连着来）。重取成功换了区才提示一句；失败不改位置，过了 LOC_OLD_MS 由位置条提示
+function nbqLocFresh(){if(!nbqLocStale()||!navigator.geolocation||Date.now()-LOC_BUSY<6e4)return;
+  const hint=()=>{if(nbqLocOld()&&!LOC_HINTED){LOC_HINTED=true;render()}};
+  const run=()=>{LOC_BUSY=Date.now();const was=LOC.label;
+    nbqGeoFix((lat,lng,b,acc)=>{LOC_BUSY=0;LOC_HINTED=false;setLoc(lat,lng,b.name,'gps',acc);if(b.name!==was)toast('位置已更新到 '+b.name+geoCoarse(acc))},()=>{LOC_BUSY=0;hint()})};
+  if(GEO_RUN_OK)return run();
+  nbqLocPerm().then(st=>{if(st==='granted')run();else hint()})}
+if(typeof document!=='undefined'){document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')nbqLocFresh()});addEventListener('pageshow',e=>{if(e.persisted)nbqLocFresh()})}
+// 预览站真机核对用：地址带 ?locold=1 → 把定位来的位置当成两天前取的（只在测试环境生效，正式站忽略）
+// 由两端 0080 seed() 读回 nbq_loc 之后调用：本文件加载时 LOC 还没赋值（复核 12-18 抓到：放在顶层永远不生效）
+function nbqLocTestAge(){try{if(NBQ_ENV==='staging'&&/[?&]locold=1\b/.test(location.search)&&LOC&&LOC.source==='gps')LOC.t=Date.now()-2*864e5}catch(e){}}

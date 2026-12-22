@@ -1,0 +1,1 @@
+{"id":"prod-migrate-env-no-approval","title":"GitHub → Settings → Environments → production-migrate：取消 Required reviewers（去掉 SMG562 的勾，保存），保留 Deployment branches = main（ADR 0012 补充 10：正式库迁移自动执行）；做完在对话里说一声，AI 记回执。回退：重新勾上即可","blocks":"迁移一条龙（land_pr 自动跑正式库迁移，不设审批人前每次仍要你点 Approve）"}

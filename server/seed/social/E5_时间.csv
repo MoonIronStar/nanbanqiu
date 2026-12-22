@@ -1,0 +1,15 @@
+﻿session_key,repeat,dow,month_week,on_date,start_time,end_time,valid_from,valid_to,note
+E5-01,weekly,{2},,,08:30,11:00,,,
+E5-02,weekly,"{2,4}",,,19:30,21:30,,,
+E5-03,weekly,{7},,,16:00,18:00,,,
+E5-04,weekly,{3},,,,,,,晚上
+E5-05,weekly,{3},,,19:30,,,,
+E5-06,weekly,{4},,,,,,,晚上
+E5-07,weekly,{2},,,19:00,,,,
+E5-08,weekly,{6},,,10:30,13:00,,,
+E5-09,weekly,{3},,,,,,,晚上
+E5-10,weekly,"{1,3}",,,,,,,上午
+E5-11,weekly,"{2,4}",,,,,,,晚上
+E5-12,weekly,{5},,,17:30,20:00,,,学期内
+E5-13,weekly,"{2,4}",,,,,,,上午
+E5-14,weekly,{3},,,,,,,晚上

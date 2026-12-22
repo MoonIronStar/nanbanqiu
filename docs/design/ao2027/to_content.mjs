@@ -14,6 +14,20 @@ export function shortTitle(title, max = 20) {
 }
 // 活动最后一天过完（墨尔本时间次日 0 点）就下首页。不写 from：开赛前要能提前看到。
 const dayAfter = d => new Date(Date.parse(d + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10) + 'T00:00';
+// 日历：赛期每天一个日场（官方对阵没发布，不写 matches），阶段来自 daily_schedule，活动全部进「当天还有」。
+// reported（媒体转述）也列出但标「待官方确认」；推算的轮次写「预计」；多日活动每天都出现。
+const kindOf = t => /演出|AO LIVE/.test(t) ? '音乐' : /慈善赛|Showdown|Slam|斯维托丽娜|传奇赛|Challenge/.test(t) ? '表演' : /开幕式|抽签/.test(t) ? '仪式' : /Day|儿童/.test(t) ? '主题日' : /青少年|轮椅|双打|混双/.test(t) ? '赛事' : '活动';
+export function buildSessions(events = rd('events.json'), sched = rd('daily_schedule.json')) {
+  const clock = e => e.start_time ? e.start_time + (e.end_time ? '–' + e.end_time : '') + ' ' : '';
+  return sched.days.map(d => {
+    const stage = d.qualifying_round ? '资格赛 ' + d.qualifying_round.replace('(决胜轮)', '') : d.phase === 'main_draw' || /^正赛/.test(d.phase_cn || '') ? '正赛' + (d.round_cn ? ' · 预计' + d.round_cn : '') : d.phase_cn.includes('儿童') ? '儿童网球日' : '热身周';
+    const extra = events.items.filter(e => e.date <= d.date && (e.end_date || e.date) >= d.date).map(e => ({
+      kind: kindOf(e.title), title: (clock(e) + e.title + (e.confidence === 'confirmed' ? '' : '（待官方确认）')).slice(0, 60),
+    }));
+    if (d.other_events_inferred) extra.push({ kind: '赛事', title: d.other_events_inferred.replace('(推算)', '') + '（预计）' });
+    return { key: d.date + ':d', stage, ...(extra.length ? { extra } : {}) };
+  });
+}
 export function buildContent(seed = rd('preview_seed.json'), events = rd('events.json'), today = '0000-00-00') {
   const kick = seed.cards.find(c => c.big?.kind === 'countdown');
   const evs = events.items.filter(e => e.confidence === 'confirmed' && (e.end_date || e.date) >= today).sort((a, b) => a.date < b.date ? -1 : 1);   // 全赛期都写进配置，首页只画最近几张（aoCards）
@@ -22,7 +36,7 @@ export function buildContent(seed = rd('preview_seed.json'), events = rd('events
     big: { kind: 'text', value: e.date.slice(5) }, unit: '', body: { kind: 'line', text: (e.location || 'Melbourne Park').slice(0, 40) },
     buttons: [{ label: '看这天', to: { kind: 'day', value: e.date } }],
   }))].filter(Boolean).map((c, i) => ({ ...c, order: i + 1 }));
-  return { ...seed, cards };
+  return { ...seed, cards, sessions: buildSessions(events) };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = process.argv[2] || path.join(HERE, 'content_candidate.json');
