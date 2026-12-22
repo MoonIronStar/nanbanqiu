@@ -41,6 +41,8 @@ if [[ "${1:-}" == "--diff" ]]; then
     if ! err=$(psql "$u" -X -q -At -c 'select 1' 2>&1 >/dev/null); then echo "❌ $nm 连不上（${who}）"; echo "$err" | head -3; echo "提示：Session pooler 的用户名必须是 postgres.<项目ref>；密码错也会报 password authentication failed"; exit 2; fi
     echo "✓ $nm 连接正常（${who}）"
   done
+  # 中间文件每次运行单独放：固定放 /tmp 时，同一台机器上两份同时跑会互相覆盖（12-22：单测报 Binary files … differ）
+  [[ -n "${NBQ_PARITY_TMP:-}" ]] || { PT=$(mktemp -d /tmp/nbq_parity.XXXXXX); trap 'rm -rf "$PT"' EXIT; }
   snap "$NBQ_DB_URL" >$PT/nbq_parity_A.txt; snap "$NBQ_DB_URL_B" >$PT/nbq_parity_B.txt
   # 只记在一边的版本单列在最前面（#1274）：多半是没合并的分支先跑了测试库。仍然判红——合并闸门靠这个差别拦「正式库还没跑」
   vers() { sed -n '/^## 已执行的迁移/,/^## 仓库里的迁移文件/p' "$1" | grep -v '^##' | LC_ALL=C sort || true; }

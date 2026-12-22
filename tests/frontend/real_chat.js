@@ -45,7 +45,7 @@ const inputKit = pg => {
         if (p === '/api/notifications') return J(200, { notifications: [] });
         if (p === '/api/profiles') return J(200, { profiles: { [HOST]: card(HOST, 'Host', 1200) } });
         if (p === '/api/threads') return J(200, { threads: threads() });
-        if (p === `/api/threads/${T1}/messages`) { S.msgGets++; if (S.holdGet) await S.holdGet; return J(200, { messages: S.msgs[T1] }) }
+        if (p === `/api/threads/${T1}/messages`) { S.msgGets++; const snap = S.msgs[T1].slice(); if (S.holdGet) await S.holdGet; return J(200, { messages: S.snap ? snap : S.msgs[T1] }) }
         if (p === `/api/threads/${T2}/messages`) return J(200, { messages: [] });
         return J(404, { error: 'not_found' }) }
       if (p === '/api/me/pact') return J(200, { ok: true });
@@ -72,6 +72,8 @@ const inputKit = pg => {
 
     // 点开：读消息、标已读
     S.log.length = 0; await pg.evaluate(t => openThread(t), T1); await until(() => pg.evaluate(() => !!document.getElementById('cxMsgs')));
+    // #1630 第 2 项：先画后补，消息随后到；按真实时间等到两句和已读请求都出现
+    await until(async () => /周六见/.test(await msgsText()) && /好的，我订场/.test(await msgsText()) && S.log.includes('POST /api/threads/T1/read'));
     T(tag('点开：读到 2 条消息并显示'), /周六见/.test(await msgsText()) && /好的，我订场/.test(await msgsText()), await msgsText());
     T(tag('点开：POST read 标已读，未读清零'), S.log.includes('POST /api/threads/T1/read') && (await pg.evaluate(() => chatUnread())) === 0, S.log);
 
@@ -173,9 +175,16 @@ const inputKit = pg => {
       const dropSheet = async () => { await pg.evaluate(() => { sbaDropLayers() }); await pg.settle(500) };
       await tab('mine'); await dropSheet(); await tab('disc'); await dropSheet();
       await incoming('切页签时的新消息'); await tab('mine');
+      await pg.evaluate(t => { THREADS.find(x => x.id === t).tmp = true }, T1);   // 已有的会话立刻打开（盖住页签）；要等返回的只剩还没在服务器建好的
       await lateGet(() => start(T1), () => tab('disc'));
       T(tag('在别的页签点开会话、返回前切回首页：不盖上去、不标已读'), (await th()) === null && reads() === 0 && (await unread()) > 0, [await th(), S.log, await unread()]);
       await close(); await tab('disc');
+      // 先画后取（#1630 第 2 项）
+      { S.snap = true; const go = hold('holdGet'); await start(T1); await until(() => th().then(x => x === T1));
+        T(tag('消息还没回来：弹层已打开，缓存里的消息可见'), /好的，我订场/.test(await msgsText()), await msgsText());
+        await typeIn('等的时候发'); await tapSend(); await until(() => pg.evaluate(() => MSGS.some(m => m.text === '等的时候发')));
+        go(); await pg.settle(700); S.snap = false;   // 旧返回按「发出请求那一刻」的快照回，里面还没有刚发的那条；发完之后才发出的读取看到的是真实状态
+        T(tag('读的途中发出的消息，不被旧返回盖掉'), /等的时候发/.test(await msgsText()), await msgsText()); await close() }
       await open(T1);
       T(tag('之后再点开：正常打开并标已读'), /点开时的新消息/.test(await msgsText()) && (await unread()) === 0, [await msgsText(), await unread()]);
     }
