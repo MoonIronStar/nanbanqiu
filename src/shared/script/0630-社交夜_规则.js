@@ -22,7 +22,8 @@ function snSplit(items,today,now){const xs=(Array.isArray(items)?items:[]).filte
 // 几家：同一家同一天几场算一家
 const snClubs=xs=>new Set((xs||[]).map(x=>(x.venue&&x.venue.id)||('n'+x.no))).size;
 // 今天还是今晚：能直接去的里面有下午 5 点前开始的就说「今天」，都在晚上就说「今晚」
-const snWord=go=>(go||[]).some(x=>{const s=snMin(x.start);return s!=null&&s<17*60})?'今天':'今晚';
+// 有下午 5 点前开始的、或这几场都没写开始时间 → 「今天」（不知道几点就不说晚上）
+const snWord=go=>{const xs=go||[],ss=xs.map(x=>snMin(x.start)).filter(s=>s!=null);return ss.some(s=>s<17*60)||(xs.length&&!ss.length)?'今天':'今晚'};
 const snWord2=go=>snWord(go).replace('今','明');   // 明天 / 明晚
 // 画成什么颜色：「能直接去」但没写开始时间的按「要先确认」画（和列表折叠区同一条规则）
 const snShown=x=>snGroup(x)==='go'&&!snWalkIn(x)?'ask':snGroup(x);

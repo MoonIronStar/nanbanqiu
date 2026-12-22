@@ -31,6 +31,7 @@ T('有下午 5 点前开始的说「今天」，都在晚上说「今晚」', R.
 T('下一场：明天能直接去的前两家，按时间', R.snNext(ALL, TM).map(x => x.no).join() === '5,6' && R.snNext([], TM).length === 0);
 const pins = R.snPins([M, it(7, { venue: { id: 'v1' }, start: '21:00' }), C]);
 T('图钉：同一家两场合成一个，写最早时间；有能直接去的就是绿色', pins.length === 2 && pins[0].xs.length === 2 && pins[0].start === '19:30' && pins[0].go === true && pins[1].go === false);
+T('没写开始时间：说「今天 / 明天」，不说晚上；空列表仍是今晚', R.snWord([it(8, { start: null })]) === '今天' && R.snWord2([it(8, { start: null })]) === '明天' && R.snWord([]) === '今晚' && R.snWord([M, it(8, { start: null })]) === '今晚');
 T('明天 / 明晚：下午 5 点前开始写明天', R.snWord2([it(1, { start: '09:00' })]) === '明天' && R.snWord2([M]) === '明晚');
 T('颜色：能直接去但没写时间按「要先确认」画，其余照旧', R.snShown(it(8, { start: null })) === 'ask' && R.snShown(M) === 'go' && R.snShown(A) === 'no' && R.snShown(C) === 'ask');
 T('图钉：能直接去但没写开始时间的不算绿（和列表「能直接去」同一条规则）', R.snPins([it(8, { start: null })])[0].go === false);
