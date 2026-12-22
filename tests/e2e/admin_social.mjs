@@ -53,7 +53,7 @@ try {
   await q(`insert into venue_session_times(session_id, repeat, dow, start_time) values ($1, 'weekly', '{5}', '19:00')`, [S.id]);
   const st = async () => (await one(`select status from venue_sessions where id=$1`, [S.id])).status;
   const { p, pe, ctx } = await session('ops@x.com');
-  let ask = '', yes = true; p.on('dialog', d => { ask = d.message(); return yes ? d.accept() : d.dismiss() });
+  let ask = '', yes = true, stale = true; p.on('dialog', d => { ask = d.message(); return (/别人改过/.test(ask) ? stale : yes) ? d.accept() : d.dismiss() });
   const btn = k => `[data-svr="${k}"][data-no="${S.no}"]`, has = s => p.evaluate(s => !!document.querySelector(s), s);
   const tab = async k => { await p.click(`[data-svr="tab"][data-st="${k}"]`); return until(() => has(`[data-no="${S.no}"]`)) };
   await goPage(p, 'review');
@@ -72,6 +72,13 @@ try {
   T('刷新页面后回到草稿页、它还在', await until(() => has(btn('active'))));
   await p.click(btn('ended')); await until(async () => await st() === 'ended');
   T('「已结束」页能改回草稿', await tab('ended') && await has(btn('draft')));
+  // 版本保护：页面读到之后别人改过 → 先问，点取消不改、点确定才改
+  await tab('ended'); await q(`update venue_sessions set rev = rev + 1 where id=$1`, [S.id]);
+  stale = false; await p.click(btn('draft')); await sleep(600);
+  T('别人改过：弹确认，点取消不改', /别人改过/.test(ask) && await st() === 'ended', ask);
+  await until(() => has(btn('draft'))); await q(`update venue_sessions set rev = rev + 1 where id=$1`, [S.id]);
+  stale = true; await p.click(btn('draft'));
+  T('点确定：按我的改', await until(async () => await st() === 'draft'));
   T('全程没有页面错误', !pe.length, pe); await ctx.close();
 } catch (e) { fail++; console.log('FAIL 异常 ' + (e.stack || e).toString().slice(0, 800)) }
 finally { try { await br?.close() } catch (_) { } try { srv?.close() } catch (_) { } try { await su?.end() } catch (_) { } c.stop() }

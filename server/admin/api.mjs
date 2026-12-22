@@ -474,8 +474,8 @@ export const ROUTES = {
     return authed(req, d, route, async db => (await db.query('select admin_social_sessions($1, $2) as r', [status, +lim])).rows[0].r);
   } },
   'POST /admin/api/social/verify': { name: 'social_verify', perm: 'venue.review', body: true, run: (req, d, b, route) => {
-    if (!Number.isInteger(b.no) || b.no < 1 || !['draft', 'active', 'paused', 'seasonal_off', 'ended'].includes(b.status) || (b.next != null && !/^\d{4}-\d{2}-\d{2}$/.test(b.next))) return fail(bad(), 'social_verify');
-    return authed(req, d, route, async db => (await db.query('select admin_social_verify($1::bigint, $2, $3::date) as r', [b.no, b.status, b.next ?? null])).rows[0].r, b);
+    if (!Number.isInteger(b.no) || b.no < 1 || !['draft', 'active', 'paused', 'seasonal_off', 'ended'].includes(b.status) || (b.next != null && !/^\d{4}-\d{2}-\d{2}$/.test(b.next)) || (b.rev != null && !baseOk(b.rev))) return fail(bad(), 'social_verify');
+    return authed(req, d, route, async db => (await db.query('select admin_social_verify($1::bigint, $2, $3::date, $4::int, $5) as r', [b.no, b.status, b.next ?? null, b.rev ?? null, b.force === true])).rows[0].r, b);
   } },
   // 审核时看图：只给挂在地图点上的感受、没被拿掉的图，缩略档
   'GET /admin/api/map/photo': { name: 'map_photo', perm: 'map.review', run: async (req, d, b, route) => {

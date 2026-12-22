@@ -27,8 +27,10 @@ async function svrLoad(){if(SVR.loading)return;SVR.loading=true;const st=SVR.st,
   if(r.status===401)return toLogin('登录已过期，请重新登录');
   if(r.ok&&r.body&&Array.isArray(r.body.items)){SVR.items=r.body.items;SVR.total=+r.body.total||0;SVR.err=null}else SVR.err=r.status===403?'你的角色不能核对俱乐部活动':realErr(r);
   if(RL.me&&S.page==='review')render()}
-async function svrVerify(x,status){if(SVR.busy.has(x.no))return;SVR.busy.add(x.no);render();
-  const r=await admApi('POST','/social/verify',{no:+x.no,status});SVR.busy.delete(x.no);if(r.status===401)return toLogin('登录已过期，请重新登录');
+async function svrVerify(x,status,force){if(SVR.busy.has(x.no))return;SVR.busy.add(x.no);render();
+  let r=await admApi('POST','/social/verify',{no:+x.no,status,rev:x.rev,force:!!force});SVR.busy.delete(x.no);if(r.status===401)return toLogin('登录已过期，请重新登录');
+  // 别人刚改过这场（#1621）：问一次再带 force；不改就重读给他看最新的
+  if(r.status===409&&r.error==='venue_stale'){if(confirm('这场活动刚被别人改过。仍然按你的操作改吗？'))return svrVerify(x,status,true);SVR.items=null;render();return svrLoad()}
   admToast(r.ok?SVR_DONE[status]:r.error==='invalid'?'上线前要知道怎么参加、有时间规则':realErr(r));await svrLoad()}
 function svrRow(x,can){const b=SVR.busy.has(x.no)?' disabled':'',a=`data-no="${+x.no}"${b}${can?'':' disabled title="需要'+esc(admNeed('venue.review'))+'"'}`;
   const live=x.access!=='unknown'&&(x.times||[]).length>0,src=x.source&&x.source.url;

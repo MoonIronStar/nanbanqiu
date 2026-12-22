@@ -1,0 +1,1 @@
+{"id":"social-verify-rev-migration","title":"正式库执行 20270124_social_verify_rev.sql（俱乐部活动核对加版本号保护；新增一个函数、不改表不改数据、可重复运行；含权限授予，若自动迁移拦下需所有者当场批；先迁移再合并）","blocks":"#1621 第 2 条","verify":{"kind":"migration","file":"20270124_social_verify_rev.sql"}}
