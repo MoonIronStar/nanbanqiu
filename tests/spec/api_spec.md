@@ -270,6 +270,14 @@
 
 ---
 
+## 2b. 「想打」时间格与撮合（Issue #1676，迁移 20270120 / 20270121）
+### GET /api/want?city= · `api_want_state(city)` → `{days[7]{day, parts{am|pm|eve{mine, others, open}}}, matches[]}`
+没登录也能看（`matches` 为空，`mine` 全 false）。配对里只有对方的公开资料和「我点没点」，看不到对方点没点。
+### PUT /api/want `{city, slots[≤21]{day, part}, lat?, lng?}` · `api_want_set(...)` → `{matched}`
+整组替换自己接下来 7 天的时间并立刻配对；要先同意球友约定（`pact_required`）。错误：`invalid` / `city_closed` / `account_*`。位置只存两位小数。
+### POST /api/want/matches/:id/go · `api_want_go(id)` → `{game_id|null}`
+只有一方点返回 `null`；两方都点生成私人单打局。错误：`not_found`（不是自己的配对）/ `state_changed`（过了时间或已配不成）。
+
 ## 3. 我的资料
 
 ### GET /api/me · 新增只读返回字段 `installed`（11-15，`api_me_installed()`，只加不改，ADR 0013）
