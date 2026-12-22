@@ -48,7 +48,10 @@ const UA = { ios: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', wx: IOS + 'Mo
   await s.done();
 
   s = await mk({ name: '⑤', ua: UA.wx, ls: { nbq_jn_opens: '3' } }); await s.later();
-  T('⑤ 微信打开：不弹层', await s.sheet() === '', await s.sheet()); await s.done();
+  T('⑤ 微信打开：不弹层', await s.sheet() === '', await s.sheet());
+  T('⑤ 顶部黄条：iPhone 写 Safari，没有装饰符号', await s.pg.evaluate(() => { const t = document.querySelector('.wxtip').textContent; return /用 Safari 打开/.test(t) && !/🔔/.test(t) }), await s.pg.evaluate(() => document.querySelector('.wxtip').textContent)); await s.done();
+  s = await mk({ name: '⑤安卓', ua: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 MicroMessenger/8.0' }); await s.pg.waitForTimeout(300);
+  T('⑤ 安卓微信黄条不说 Safari', await s.pg.evaluate(() => { const t = document.querySelector('.wxtip').textContent; return /用浏览器打开/.test(t) && !/Safari/.test(t) })); await s.done();
 
   s = await mk({ name: '⑥', url: '#/g/nope', ls: { nbq_jn_opens: '3' } }); await s.later();
   T('⑥ 深链进来：不弹放到桌面 / 定位', !/放到桌面|发现附近/.test(await s.sheet()), await s.sheet()); await s.done();
