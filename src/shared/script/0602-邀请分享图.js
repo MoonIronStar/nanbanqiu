@@ -1,8 +1,8 @@
 /* ===== 带二维码的邀请图（NBQ_SHAREQR_ON，Issue #1676）：发到微信群 / 朋友圈，长按识别就能看到这一局。
  * 小红书那张「球票」照旧不带二维码（平台会限流），两张图互不影响。 ===== */
 const inviteHead=c=>gClosed(c)||(c.spots<=0?'已经约满了':c.spots===1?'还差一个人':`还差 ${c.spots} 个人`);
-// eslint-disable-next-line no-undef -- lvTag 在大白话分支才有，单独上线时走 UTR 写法
-const invLvTag=c=>typeof lvTag==='function'?lvTag(c):'UTR '+lvl(c);
+// 大白话开着时（0604）会挂上 window.nbqLvTag；单独上线时写 UTR
+const invLvTag=c=>window.nbqLvTag?window.nbqLvTag(c):'UTR '+lvl(c);
 function inviteHTML(c){const url=shareURL('https://nanbanqiu.app/g/'+c.share_code,'xhs');const qr={dataURL:''};try{qr.dataURL=qrDataUrl(url,'#123D2A')}catch(e){}
   return `<div class="inv"><div class="inv-b"><i></i><b>南伴球</b><span>${esc(CITY.zh)}网球约球</span></div>
     <div class="inv-d">${xhsDate(c.start)}</div><div class="inv-t">${hm(c.start)}</div><div class="inv-v">${esc(c.v.short)}</div>
