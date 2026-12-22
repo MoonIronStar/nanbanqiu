@@ -32,3 +32,7 @@ marketing/.cache/
 
 # 寻宝图出图目录
 marketing/digest/出图/
+
+# 内置浏览器预览工具生成的临时文件（#982：否则 new_branch / land_pr 报工作区不干净）
+.claude/launch.json
+.claude/preview_web.html
