@@ -16,7 +16,7 @@ const mk = (id, conclusion, at, wf = 'tests', status = 'completed') => ({ id, st
 const GHLOG = path.join(bin, 'gh.log');
 function run(arg, runs, ...flags) {
   fs.writeFileSync(GHLOG, '');
-  const fix = { 'repos/o/r/pulls/9': { head: { sha: SHA, ref: 'feat' } }, [`repos/o/r/actions/runs?head_sha=${SHA}&per_page=30`]: { workflow_runs: runs },
+  const fix = { 'repos/o/r/pulls/9': { head: { sha: SHA, ref: 'feat' } }, [`repos/o/r/actions/runs?head_sha=${SHA}&per_page=100`]: { workflow_runs: runs },
     'repos/o/r/actions/workflows/local-tests.yml/runs?event=workflow_dispatch&per_page=50': { workflow_runs: runs.filter(r => r.display_title) } };
   for (const r of runs) {
     fix[`repos/o/r/actions/runs/${r.id}`] = r;
