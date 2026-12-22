@@ -6,11 +6,12 @@
  * 提前结束（都不再显示，额度显示时就记了）：点 × / Esc（球滚出收起）；往下滑 / 点开一场球 / 切走首页（安静收起）；鼠标悬停时暂停自动收起的计时。
  * 显示时（页面可见才开始，记当天额度）手机端不自动弹位置授权（0120 go）；系统开了「减少动态效果」则直接显示最终画面。
  * 本机记录 nbq_intro = {v:2,first,days:{pwa,web},n}；存储读写失败只在内存里记（这次打开内不再出现）。
+ * 澳网期间暂停：2027-02-01 00:00（墨尔本）前环境默认关，到点自动恢复（0501 NBQ_INTRO_RESUME_AT）；nbq_ff_intro=1 仍可强制开。
  * 开关：正式站（#203）、分支预览（staging）、预览站默认开；本地 / 测试域名关，localStorage nbq_ff_intro=1 单独打开。
  * 不单独埋点（加事件要改库里的事件表）：效果用现有的 session_start + game_view 做上线前后对比。 */
 const NBQ_INTRO_K='nbq_intro',NBQ_INTRO_AUDIENCE='all';
 // 远程熄灭（#602，ADR 0017）：后台「前台功能」开 off_intro → 下次打开 / 刷新起不再出现；读不到远程状态时保持原样
-const NBQ_INTRO_ON=nbqFF('NBQ_INTRO_ON',(()=>{try{return typeof NBQ_ENV!=='undefined'&&(NBQ_ENV==='prod'||NBQ_ENV==='staging'||NBQ_ENV==='preview')||localStorage.getItem('nbq_ff_intro')==='1'}catch(_){return false}})());
+const NBQ_INTRO_ON=nbqFF('NBQ_INTRO_ON',(()=>{try{return typeof NBQ_ENV!=='undefined'&&(NBQ_ENV==='prod'||NBQ_ENV==='staging'||NBQ_ENV==='preview')&&!nbqIntroPaused()||localStorage.getItem('nbq_ff_intro')==='1'}catch(_){return false}})());
 const NBQ_INTRO=(()=>{const s={on:false,deep:false,force:false,state:null,K:1,hover:false,t:0,anims:[]};
   s.on=NBQ_INTRO_ON;
   // 落地网址在启动路由改写 hash 之前记下
