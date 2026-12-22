@@ -1,7 +1,7 @@
 /* ============================== 事件 ============================== */
 DEV.addEventListener('click',e=>{
   const t=e.target;
-  const tab=t.closest('[data-tab]');if(tab){go(tab.dataset.tab);if(UI.detail)closeDetail();return}
+  const tab=t.closest('[data-tab]');if(tab){const k=tab.dataset.tab;if(k!==UI.tab)perfStart('tab',k);go(k);if(UI.detail)closeDetail();perfDone(k);return}
   const md=t.closest('[data-mode]');if(md){UI.mode=md.dataset.mode;renderDisc();return}
   const dy=t.closest('[data-day]');if(dy){UI.day=+dy.dataset.day;UI.sel=null;UI._scrollNow=UI.day===0;renderDisc();if(UI.day!==0)$('#calView').scrollTop=0;return}
   const ex=t.closest('[data-exp]');if(ex){const k=ex.dataset.exp;UI.exp.has(k)?UI.exp.delete(k):UI.exp.add(k);renderDisc();return}

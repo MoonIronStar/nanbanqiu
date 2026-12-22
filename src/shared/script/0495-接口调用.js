@@ -613,7 +613,7 @@ function nbqPushWatch(){if((NBQ_PUSH_N||NBQ_PUSH_T)&&!NBQ_PUSH_W)NBQ_PUSH_W=nbqP
 function nbqPushOwn(open){const w=NBQ_PUSH_W;if(!ME)return;if(w&&lateBusy(w)){lateChip('新通知在这儿',()=>{sbaDropLayers();open()});return}open();if(w)lateReset(w)}
 const nbqPushShut=()=>{try{closeSheet&&closeSheet()}catch(e){}try{UI.detail&&closeDetail&&closeDetail()}catch(e){}};
 // 打开推送指向的会话：先读会话列表（会话可能是刚建的）和消息，找不到就算了；w 不传 = 从现在算起
-async function nbqOpenThreadFromPush(tid,w){if(!NBQ_NET||!ME||!tid)return false;w=w||nbqPushLate(true);const tab=UI.tab;
+async function nbqOpenThreadFromPush(tid,w){if(!NBQ_NET||!ME||!tid)return false;if(!w)perfStart('push_warm',tid);w=w||nbqPushLate(true);const tab=UI.tab;
   if(!THREADS.some(t=>t.id===tid))await nbqPullThreads();
   const t=THREADS.find(t=>t.id===tid);if(!t)return false;
   await nbqLoadMsgs(t);if(!ME)return false;
@@ -623,7 +623,7 @@ async function nbqOpenThreadFromPush(tid,w){if(!NBQ_NET||!ME||!tid)return false;
 let NBQ_PUSH_T_DONE=false;
 function nbqOpenFromPush(force,w){if(!ME||(!force&&(NBQ_PUSH_DONE||!NBQ_PUSH_N)))return;
   if(!force)w=NBQ_PUSH_W;
-  if(NBQ_PUSH_T&&!NBQ_PUSH_T_DONE){NBQ_PUSH_T_DONE=true;NBQ_PUSH_DONE=true;nbqOpenThreadFromPush(NBQ_PUSH_T,w);return}   // 新消息的推送：去会话，不去通知页
+  if(NBQ_PUSH_T&&!NBQ_PUSH_T_DONE){NBQ_PUSH_T_DONE=true;NBQ_PUSH_DONE=true;perfStart('push_cold',NBQ_PUSH_T,0);nbqOpenThreadFromPush(NBQ_PUSH_T,w||nbqPushLate(true));return}   // 新消息的推送：去会话，不去通知页
   NBQ_PUSH_DONE=true;
   if(typeof go==='function'&&typeof UI!=='undefined'&&typeof NR_PLAT!=='undefined'&&NR_PLAT==='mobile'){const open=()=>{nbqPushShut();UI.msgTab='ntf';go('notif')};if(w&&(lateBusy(w)||(w.tab&&UI.tab!==w.tab&&UI.tab!=='notif')))lateChip('新通知在这儿',()=>{sbaDropLayers();open()});else open()}}
 // 页面已经开着时点推送：Service Worker 不再让页面整个重新加载（会闪过入口页、发现页），而是发一条消息过来，这里读新通知再切到通知页

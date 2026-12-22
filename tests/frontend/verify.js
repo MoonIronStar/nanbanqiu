@@ -2,7 +2,7 @@
 // 运行：NODE_PATH=$(npm root -g) node verify.js
 const {chromium}=require('playwright');const {fillProfile}=require('../lib/np_profile.js');const fs=require('fs');
 const SPEC=new Set(fs.readFileSync(require('path').join(__dirname,'..','spec','events_spec.md'),'utf8').split('\n').map(l=>(l.match(/^\| ([a-z0-9_]+) \|/)||[])[1]).filter(Boolean));
-const NOISE=new Set(['page_view','page_time','ui_action','app_hide','app_show','card_image_render','game_view','women_lock_view','card_share_error']);
+const NOISE=new Set(['page_view','page_time','ui_action','app_hide','app_show','perf_timing','card_image_render','game_view','women_lock_view','card_share_error']);
 const FAKE=+new Date('2026-10-14T13:10:00+11:00');
 let pass=0,fail=0;const R={PWA:{},Web:{}},ALL={PWA:[],Web:[]};
 const T=(n,ok,x='')=>{ok?pass++:fail++;if(!ok)console.log('FAIL '+n,typeof x==='string'?x:JSON.stringify(x))};

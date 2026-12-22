@@ -15,6 +15,7 @@
 | session_start | 访问 | C | 新会话开始（身份恢复之后再发） | entry(share/external/direct/push), ref, landing(路径+hash), utm_source, utm_medium, utm_campaign, s, f, source(manifest ?source=), standalone, lang, vw |
 | page_view | 访问 | C | 切换页面（含首屏、分享落地页） | screen, entry |
 | page_time | 访问 | C | 离开页面时停留时长 | screen, ms |
+| perf_timing | 访问 | C | 页面切换 / 打开会话用了多久（只记毫秒） | kind(tab/chat/push_warm/push_cold), ms, tab |
 | app_hide | 访问 | C | 页面转到后台 | — |
 | app_show | 访问 | C | 页面回到前台 | — |
 | pwa_install_prompt | 安装 | C | 浏览器给出安装提示 | — |
