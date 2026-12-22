@@ -3,14 +3,12 @@
  * 数据：挂在 ME.rackets（[{brand|null, series}]，顺序 = 槽位）。真实模式只认服务器：读入走 nbqLoadAll → nbqApply → nbqRacketsIn；
  *   写入走 nbqWrite(PUT /api/me/rackets) 整组替换，成功后用服务器返回的列表；读不到（undefined）时不许改，免得拿空列表把服务器上的冲掉。
  * 演示模式（NBQ_NET 为空）：只改内存。快照（nbq_snap）随 USERS 一起存，刷新不先闪空槽。
- * 开关 NBQ_RACKETS_ON：11-18 所有者同意打开（#60 PR-D），所有环境默认开；
- *   任何设备可用 localStorage nbq_ff_rackets=0 单独关掉（应急、自动化测试）。关着时不显示入口、也不读接口。
+ * 开关已删（12-22，#1603）：11-18 所有者同意打开（#60 PR-D）后一直开着，不再有关闭分支。
  * PR2b（#389，ADR 0014）：品牌 → 系列两级库（GET /api/rackets/lib，第一次打开弹层时读，同一页面只读一次）；没读到 / 数据不对 / 演示模式 → 用 RK_BRANDS 兜底（发旧形状 {brand, series}）。
  *   弹层一屏选完：搜索框 + 品牌 chips + 当前品牌的系列 chips（搜到系列直接出「品牌 系列」行），点到系列就保存，没有保存按钮、没有说明句。库里的点选发 {brand_id, series_id}，「其他系列」发 other_text，「其他品牌」发旧形状 {brand:null, series}；这两个才有一个输入框 + 「完成」。
  *   昵称（11-18 所有者决定）这一版不开放：不显示、不输入；服务器上已有的昵称编辑时原样带着（RK.keepNick），后续要开再加回输入框。
  *   老行（品牌对不上：brand_id 空、other_text / other_brand_text 皆空）照旧读 brand / series 列。
  *   埋点（字典 tests/spec/events_spec.md）：racket_picker_open / racket_brand_pick / racket_save（服务器保存成功后才发）/ racket_invalid；不记手写的文字。 */
-const NBQ_RACKETS_ON=nbqFF('NBQ_RACKETS_ON',(()=>{try{return localStorage.getItem('nbq_ff_rackets')!=='0'}catch(_){return true}})());
 // 手机端选拍弹层贴屏幕上方（11-27）；关 = 回到贴底。远程熄灭键 off_rk_top。守卫按行抽取，这一行必须单行、行尾不留注释
 const NBQ_RK_TOP_ON=nbqFF('NBQ_RK_TOP_ON',(()=>{try{return localStorage.getItem('nbq_ff_rk_top')!=='0'}catch(_){return true}})());
 const RK_MAX=3,RK_LEN=30;
@@ -55,14 +53,14 @@ function rkRow(r,i){const sub=rkBr(r);
   return `<button class="rk-row" data-a="rkSlot" data-i="${i}" aria-label="${i===0?'主力拍：':''}${esc(rkName(r))}，点开可以编辑、设为主力或删除"><span class="v"><span class="rk-tl"><b class="rk-se">${esc(r.series)}</b>${i===0?'<span class="rk-main">主力</span>':''}</span>${sub?`<small class="rk-br">${esc(sub)}</small>`:''}</span>${RK_TR('rk-chev')}</button>`}
 const rkAddRow=n=>`<button class="rk-row rk-add" data-a="rkSlot" data-i="${n}"><span class="rk-plus" aria-hidden="true"></span><span class="v"><b class="rk-se">添加球拍</b></span></button>`;   // 前面一个浅绿圆 + 加号；右侧不放东西（箭头那一列只给已有的球拍）
 // 个人页的一节：pwa = 分组标题 + 分组；web = 一张卡片。标题右侧「2/3」= 已放几把（读到了才显示）
-function rkSectionHTML(kind){if(!NBQ_RACKETS_ON||!ME)return '';
+function rkSectionHTML(kind){if(!ME)return '';
   const L=rkList(),rows=L===null?`<div class="rk-off">断线了。球拍等会儿再看。</div>`:L.map(rkRow).join('')+(L.length<RK_MAX?rkAddRow(L.length):'');
   const h=`<span class="rk-h">${RK_ICO}我的球拍</span>`+(L?`<span class="rk-n">${L.length}/${RK_MAX}</span>`:'');
   return kind==='web'?`<div class="card rk-card"><div class="ch-h">${h}</div><div class="rk">${rows}</div></div>`
     :`<div class="sec-t">${h}</div><div class="rk rk-pwa">${rows}</div>`}
 
 // 别人的球员卡弹层里的一行（#60 PR-C）：开关关着 / 没拍 / 已注销 → 空串（不出空栏）；显示「品牌 系列」（不显示昵称）
-function rkCardHTML(uid){if(!NBQ_RACKETS_ON)return '';const u=USERS[uid],L=u&&!u.gone&&Array.isArray(u.rackets)?u.rackets:[];if(!L.length)return '';
+function rkCardHTML(uid){const u=USERS[uid],L=u&&!u.gone&&Array.isArray(u.rackets)?u.rackets:[];if(!L.length)return '';
   return `<div class="rk-pc"><span class="rk-h">${RK_ICO}球拍</span><div class="rk-pl">${L.map((r,i)=>`<span class="rk-pi">${i===0&&L.length>1?'<em>主力</em>':''}${esc(rkName(r))}</span>`).join('')}</div></div>`}
 
 /* ---- 弹层（PWA 底部弹层 / 网页端弹窗，同一份内容）：品牌 → 系列两步列表，点到系列就保存 ---- */
