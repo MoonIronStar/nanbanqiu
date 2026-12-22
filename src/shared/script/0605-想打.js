@@ -21,7 +21,7 @@ function wantApply(j){WANT.days=j.days;WANT.matches=j.matches||[];
   WANT.matches.forEach(m=>{if(m.other&&!USERS[m.other.id])USERS[m.other.id]={id:m.other.id,name:m.other.nickname||'球友',ntrp:+m.other.utr,color:'#E6E3DC',avatar_kind:'letter'}});
   if(!WANT.dirty)WANT.sel=new Set(j.days.flatMap(d=>WANT_PARTS.filter(([p])=>d.parts[p]&&d.parts[p].mine).map(([p])=>d.day+'|'+p)))}
 async function wantLoad(){const k=wantKey();if(WANT.busy)return;WANT.busy=true;WANT.at=Date.now();
-  try{let j;if(NBQ_NET){const r=await NBQ_NET.get('/api/want',{city:CITY.slug},ME?undefined:{noauth:true});if(!r.ok)return;j=r.data}else j=wantDemoState();
+  try{let j;if(NBQ_NET){const r=await NBQ_NET.get('/api/want',{city:CITY.slug},ME?undefined:{noauth:true});if(!r.ok||!r.data||!Array.isArray(r.data.days))return;j=r.data}else j=wantDemoState();
     if(k!==wantKey())return;const before=JSON.stringify([WANT.days,WANT.matches,WANT.key]);WANT.key=k;wantApply(j);
     if(before!==JSON.stringify([WANT.days,WANT.matches,WANT.key]))wantPaint()}
   finally{WANT.busy=false}}
