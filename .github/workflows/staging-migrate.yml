@@ -339,7 +339,7 @@ jobs:
           {
             echo "### 执行前已自动备份（${tag}，保留 30 天）"
             echo "备份计划：\`$plan\`"; echo '```'; psql "$PROD" -X -qAt -c "select unnest(tables) from nbq_backup.runs where tag = '${tag}'"; echo '```'
-            echo "恢复（在 SQL Editor）：\`insert into public.<表> select * from nbq_backup.\"${tag}__<表>\" on conflict do nothing;\`；整张表被删：\`create table public.<表> as table nbq_backup.\"${tag}__<表>\";\`（再补约束 / 权限，按 schema.sql）"
+            echo "恢复（在 SQL Editor，一张表一句；删行 / 删列 / 改类型 / 删表）：\`select nbq_backup.restore('${tag}', '<表>');\`（默认只补不盖；**迁移后用户删掉的行也会回来**）；改回被改写或被置空（on delete set null）的值：第三个参数 \`array['列']\`。详见 出事处理手册.md §3"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: 执行到正式库
         env: { PROD: "${{ secrets.NBQ_DB_URL_PROD }}", REF: "${{ inputs.ref }}", FULL: "${{ needs.plan.outputs.full_sha }}", ACTOR: "${{ github.triggering_actor }}" }
