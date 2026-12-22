@@ -28,7 +28,7 @@ export function evaluate(f) {
     r.push(who ? ok('level', `改了红线文件：${who} ${f.me} 合并`) : no('level', '改了红线文件：只有所有者，或 CODEOWNERS 对应行写了他的共同所有者能合'));
   } else if (f.level === 'review') {
     r.push((f.reviewPass || []).includes(s7) ? ok('level', `独立复核：已有「通过 ${s7}」留言`) : f.carryWhy ? ok('level', `独立复核：沿用——${f.carryWhy}`) : no('level', '需要独立复核'));
-  } else r.push(f.level === 'self' ? ok('level', '自助合并：无红线、无需复核') : no('level', `级别判不出（${f.level || '无输出'}）：看 node tools/decision_card.mjs --level 的报错`));
+  } else r.push(f.level === 'self' ? ok('level', '自助合并：无红线、无需复核') : no('level', '判不出改动级别（tools/decision_card.mjs 没给出 self / review / owner）'));
   r.push(f.clean ? ok('clean', '本地工作区干净') : no('clean', '本地有没提交的改动'));
   return { items: r, pass: r.every(x => x.ok) };
 }
@@ -65,7 +65,7 @@ export function gather(N) {
   const otherFail = (JSON.parse(gh(`repos/${R}/actions/runs?head_sha=${sha}&event=pull_request&per_page=100`)).workflow_runs || []).filter(y => !/\/tests(-fast)?\.yml$/.test(y.path)).reduce((m, y) => { (!m[y.path] || m[y.path].created_at < y.created_at) && (m[y.path] = y); return m }, {});
   const otherFailNames = Object.values(otherFail).filter(y => y.conclusion === 'failure').map(y => y.name).join('、');
   const pb = sh('node', ['tools/pr_body_check.mjs', String(N), '--merge']);
-  const level = sh('node', ['tools/decision_card.mjs', '--level'], files.join('\n')).stdout.trim() || 'unknown';
+  const level = sh('node', ['tools/decision_card.mjs', '--level'], files.join('\n')).stdout.trim();
   const me = (() => { try { return gh('user', '--jq', '.login').trim() } catch { return '' } })();
   const co = (git('show', 'origin/main:.github/CO_OWNERS').stdout || '').split('\n').map(x => x.trim()).filter(x => x && !x.startsWith('#'));
   const coPathOk = level === 'owner' && sh('node', ['tools/decision_card.mjs', '--co-ok', me], files.join('\n')).status === 0;
