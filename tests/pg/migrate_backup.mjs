@@ -88,12 +88,18 @@ try {
     const taken = async mig => { const run = ++n, sql = backupSql({ run, plan: batchPlan([mig], irreversibleIssues(mig)) });
       if (!sql) return ''; await q3(sql);
       return (await q3(`select coalesce(array_to_string((select tables from nbq_backup.runs where tag = 'r${run}'), ','), '') t`)).rows[0].t };
+    await q3('create view vl as select id from lone');
+    await q3(backupSql({ run: 198, plan: { all: false, tables: ['lone'] } })); await q3('insert into lone values (7)');
+    await q3(backupSql({ run: 198, attempt: 2, plan: { all: false, tables: ['lone'] } }));
+    T('Re-run（同一运行号）重新备份，带上中间新写入的行', (await q3('select count(*)::int n from nbq_backup.r198a2__lone')).rows[0].n === 2);
+    await q3('delete from lone where id = 7');
     const all = 'audit,cyc_a,cyc_b,ev,grandkid,kid,lone,noted,trg,users';
     for (const [name, mig, want] of [
       ['删父表行：子、孙、置空、自引用、分区子表都备份', 'delete from users where id = 1;', 'ev,grandkid,kid,noted,users'],
       ['带引号的 public. 前缀写法被安全检查拦下 → 整库', 'delete from "public"."users";', all],
       ['public. 前缀', 'delete from public.kid;', 'grandkid,kid'],
       ['互相级联的环不死循环', 'delete from cyc_a;', 'cyc_a,cyc_b'],
+      ['经视图删 → 整库', 'delete from vl;', all],
       ['没有子表：只备份自己', 'delete from lone;', 'lone'],
       ['表上有用户触发器 → 整库', 'delete from trg;', all],
       ['语句里调了会改数据的函数 → 整库', 'update lone set id = wipe();', all],

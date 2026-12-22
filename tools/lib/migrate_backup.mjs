@@ -13,15 +13,17 @@ import path from 'path';
 
 const IDENT = /^[a-z_][a-z0-9_]{0,62}$/;
 const lit = s => "'" + String(s).replace(/'/g, "''") + "'";
-export function backupSql({ run, plan, files = [], maxMb = 2048, keepDays = 30 }) {
+export function backupSql({ run, attempt = 1, plan, files = [], maxMb = 2048, keepDays = 30 }) {
   if (!/^[0-9]{1,20}$/.test(String(run))) throw new Error('run 要是数字（GitHub 运行号）');
+  if (!/^[0-9]{1,4}$/.test(String(attempt))) throw new Error('attempt 要是数字（GITHUB_RUN_ATTEMPT）');
   if (!plan || typeof plan.all !== 'boolean' || !Array.isArray(plan.tables)) throw new Error('plan 格式不对');
   const bad = plan.tables.filter(t => !IDENT.test(t)); if (bad.length) throw new Error('表名不合法：' + bad.join(','));
   const calls = plan.calls || [];
   if (!Array.isArray(calls) || calls.some(f => !IDENT.test(f))) throw new Error('函数名不合法');
   if (!plan.all && !plan.tables.length && !calls.length) return '';
   if (!(maxMb > 0 && maxMb <= 100000) || !(keepDays >= 1 && keepDays <= 365)) throw new Error('max-mb / keep-days 超出范围');
-  const tag = 'r' + run, textArr = a => `array[${a.map(lit).join(', ')}]::text[]`;
+  // 点 Re-run 时运行号不变：标签带上第几次，否则会沿用上一次的旧备份（中间新写入的数据没备到）
+  const tag = 'r' + run + (+attempt > 1 ? 'a' + attempt : ''), textArr = a => `array[${a.map(lit).join(', ')}]::text[]`;
   return `-- nbq migrate backup ${tag}
 do $nbq_backup$
 declare v_tag text := ${lit(tag)}; ts text[]; named text[]; wide boolean := ${plan.all}; t text; nm text; tot bigint; old text;
@@ -42,6 +44,8 @@ begin
   -- 语句里调了 public 里会改数据的函数（volatile，扩展自带的除外）：看不出它动哪些表 → 整库
   if exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.provolatile = 'v' and p.proname = any(${textArr(calls)})
              and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')) then wide := true; end if;
+  -- 经视图删改：看不出底表和级联 → 整库
+  if exists (select 1 from unnest(named) x join pg_class r on r.oid = to_regclass(format('public.%I', x)) where r.relkind in ('v', 'm')) then wide := true; end if;
   -- 点名表 + 沿外键引用它们的子 / 孙表（级联删除、置空、改键、truncate cascade 都会带到；不分动作，宁可多备）
   if not wide then
     ts := array(with recursive g(id) as (
@@ -80,7 +84,7 @@ end $nbq_backup$;
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), val = k => args.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3);
   try {
-    const sql = backupSql({ run: val('run'), plan: JSON.parse(val('plan') || 'null'), files: (val('files') || '').split(',').filter(Boolean),
+    const sql = backupSql({ run: val('run'), attempt: val('attempt') || 1, plan: JSON.parse(val('plan') || 'null'), files: (val('files') || '').split(',').filter(Boolean),
       maxMb: +(val('max-mb') || 2048), keepDays: +(val('keep-days') || 30) });
     process.stdout.write(sql);
   } catch (e) { console.error('migrate_backup: ' + e.message); process.exit(2) }
