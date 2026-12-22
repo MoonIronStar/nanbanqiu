@@ -325,7 +325,10 @@ const ROUTES = {
     if (!w.uid) return send(200, { registered: false });
     const user = await d.db.asUser(w.uid, async q => { const me = (await q(`select ${ME_SEL} from users where id = nbq_uid()`)).rows[0]; if (!me) return null;
       // 自己的场次 / 组局 / 好评人数（全部历史），和球友卡片同一口径（只加不改，ADR 0013）
-      const c = (await cardsOf(q, [w.uid]))[w.uid]; return c ? { ...me, played: c.played, hosted: c.hosted, kudos: c.kudos } : me });
+      const c = (await cardsOf(q, [w.uid]))[w.uid], out = c ? { ...me, played: c.played, hosted: c.hosted, kudos: c.kudos } : me;
+      // 游戏化 P0b：成就数字和等级由库算（顺带写 users.level）；还没跑过迁移 20270122 的库照旧
+      if ((await q(`select to_regprocedure('api_my_stats()') is not null as ok`)).rows[0].ok) { const st = (await q('select api_my_stats() as v')).rows[0].v; if (st) { out.stats = st; out.level = st.level } }
+      return out });
     return send(200, user ? { registered: true, user } : { registered: false });
   },
   // ---- 第 2 步：只读接口（球场 / 球局 / 球友公开资料）----

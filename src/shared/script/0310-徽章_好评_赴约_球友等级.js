@@ -48,10 +48,16 @@ stats=function(uid,localOnly){const u=U(uid);const b=u.base||{},played=grPlayed(
   const vc={};played.forEach(g=>vc[g.venue_id]=(vc[g.venue_id]||0)+1);s.topClub=Object.keys(vc).sort((a,c)=>vc[c]-vc[a])[0]||null;
   {const pc={};played.forEach(g=>PARTS.filter(p=>p.game_id===g.id&&p.status==='approved'&&p.user_id!==uid).forEach(p=>pc[p.user_id]=(pc[p.user_id]||0)+1));s.partner=Math.max(b.partner||0,...Object.values(pc),0)}
   s.noshow=ns.all;s.noshowRecent=ns.recent;s.late=b.late||0;s.att=s.played+s.noshow?s.played/(s.played+s.noshow):1;
+  if(srv)srvFill(s,u,localOnly);
   journey(u,s);
   const rec=BDG[uid]||{};
   s.badges=BADGES.map(x=>{const v=x[5](s),cur=v>=x[4],r=rec[x[0]];return {code:x[0],name:x[1],desc:x[2],icon:x[3],glyph:bdgHex(x[3],cur||!!r),mini:bdgMini(x[3]),target:x[4],val:Math.min(x[4],v),cur,got:cur||!!r,at:r&&r.at||null}});
   return s};
+
+// 游戏化 P0b：本人的其余成就数字也用库里按全部历史算的（u.stats）；别人的只有卡片上的几项 + 卡片等级
+function srvFill(s,u){const t=u.stats;s.srvLv=Number.isFinite(u.level)?u.level-1:null;s.srvStats=!!t;if(!t)return;
+  ['night','early','surfaces','clubs','partner','streak'].forEach(k=>{if(Number.isFinite(t[k]))s[k]=Math.max(s[k]||0,t[k])});
+  if(t.top_venue_id&&VEN[t.top_venue_id])s.topClub=t.top_venue_id;s.noshow=t.noshow||0;s.noshowRecent=t.noshow_recent||0;s.late=t.late||0;s.mates=t.mates||0}
 
 // ---------- 球友等级 ----------
 JOURNEY.splice(0,JOURNEY.length,
@@ -130,11 +136,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-nsa]');if(
   if(v!=='ok'){NS_APPEAL[k]={reason:v,at:Date.now(),status:'pending'};toast('已提交，核实期间不计入爽约')}else toast('好的，谢谢你');UF_CLOSE();UF_RENDER()},true);
 
 // ---------- 等级提升：通知一次 + 获得动画；等级回落不打扰 ----------
-function lvInit(){LVREC={};Object.keys(USERS).forEach(u=>{const s=stats(u);LVREC[u]={lv:s.lv,srv:s.srv,seen:true}})}
+const lvSrc=s=>s.srvStats?2:s.srv?1:0;   // 数字来源：本机 / 卡片 / 库里全量
+function lvInit(){LVREC={};Object.keys(USERS).forEach(u=>{const s=stats(u);LVREC[u]={lv:s.lv,src:lvSrc(s),seen:true}})}
 const _grSeed=seed;seed=function(){const r=_grSeed.apply(this,arguments);lvInit();return r};
 const _grCheck=bdgCheck;bdgCheck=function(force){const t0=BDG_T;_grCheck(force);if(BDG_T===t0&&!force)return;
-  Object.keys(USERS).forEach(uid=>{const s=stats(uid),r=LVREC[uid]||(LVREC[uid]={lv:s.lv,srv:s.srv,seen:true});
-    if(!!r.srv!==s.srv){r.lv=s.lv;r.srv=s.srv;r.seen=true;return}   // 数字来源变了（旧快照 → 服务器）：跳级是历史，静默记下
+  Object.keys(USERS).forEach(uid=>{const s=stats(uid),r=LVREC[uid]||(LVREC[uid]={lv:s.lv,src:lvSrc(s),seen:true});
+    if(r.src!==lvSrc(s)){r.lv=s.lv;r.src=lvSrc(s);r.seen=true;return}   // 数字来源变了（旧快照 → 服务器）：跳级是历史，静默记下
     if(s.lv>r.lv){r.lv=s.lv;r.seen=false;r.at=Date.now();rcQueue(uid,'levelup',null,String(s.lv),Date.now())}})};
 function lvShow(uid){const r=LVREC[uid],j=JOURNEY[r.lv],s=stats(uid),nx=JOURNEY[r.lv+1];r.seen=true;bdgClose(true);
   document.body.insertAdjacentHTML('beforeend',`<div id="bdgFx" class="bfx new" data-bfx="bg"><div class="bfx-c"><div class="bfx-cf">${Array.from({length:14},(_,i)=>`<i style="--x:${(i*53)%100}%;--d:${(i%5)*.12}s;--r:${(i*47)%360}deg"></i>`).join('')}</div>
@@ -172,12 +179,12 @@ JOURNEY.splice(0,JOURNEY.length,
   {n:'挚友',e:'🌲',games:100,att:.95,rate:.4,from:25,d:'靠谱搭档'},
   {n:'南伴之光',e:'🌳',games:200,att:.98,rate:.5,from:50,clean:1,d:'社区标杆'});
 LV_REQ.splice(0,LV_REQ.length,'','20 场','50 场 · 赴约率 90% · 10 位以上球友好评，占一半以上','100 场 · 赴约率 95% · 25 位以上球友好评，占三分之二','200 场 · 赴约率 98% · 50 位以上球友好评，占三分之二 · 半年零举报');
-const _grJ1=journey;journey=function(u,s){s.mates=Math.max(grMates(u.id),s.kudosFrom);_grJ1(u,s);   // 给过好评的人一定一起打过球
+const _grJ1=journey;journey=function(u,s){s.mates=Math.max(s.srvStats?s.mates:grMates(u.id),s.kudosFrom);_grJ1(u,s);   // 给过好评的人一定一起打过球
   // 用「不同球友」口径重新判定
   s.kindRate=(s.kudosFrom+1)/(s.mates+4);let i=0;
   for(let k=1;k<JOURNEY.length;k++){const j=JOURNEY[k];if(s.played>=j.games&&s.attEff>=j.att&&s.kindRate>=j.rate&&s.kudosFrom>=j.from&&(!j.clean||!s.reports))i=k;else break}
   if(s.noshowRecent>=2)i=Math.min(i,2);if(s.noshowRecent>=4)i=Math.min(i,1);
-  if(s.srv)i=Math.min(i,1);   // 真实模式还拿不到「一起打过多少位球友」，好评率算不准：等服务器算等级（P0b）之前最高 Lv2，和原来一样，不给虚高的级别
+  if(s.srv)i=Number.isFinite(s.srvLv)?Math.max(0,Math.min(JOURNEY.length-1,s.srvLv)):Math.min(i,1);   // 真实模式：等级以库里算的为准（P0b）；拿不到时最高 Lv2，不给虚高的级别
   s.lv=i;s.next=LV[i+1];s.req=[];s.kind=Math.round(s.kindRate*100);
   s.points=Math.round(LV[i][0]+(LV[i+1]?Math.min(.95,s.played/JOURNEY[i+1].games)*(LV[i+1][0]-LV[i][0]):0));s.cs=s.points;
   s.hint=i===JOURNEY.length-1?'谢谢你让这里变得更好':''};               // 不显示「还差几场」之类的提示

@@ -53,10 +53,18 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       fresh(); apply({}); BDG_T = 0; bdgCheck(true); RCQ.length = 0; BDG_T = 0; apply(OLD); o.afterSnap = popped();
       // 接口没带这些字段（旧服务器）：退回本地算法
       fresh(); apply({}, { games: [['g1', 30]] }); o.noField = nums('me');
+      // P0b：库里算好的全量成就和等级
+      const ST = { played: 57, hosted: 12, night: 6, early: 2, surfaces: 3, clubs: 7, top_venue_id: vid, partner: 11, mates: 20, streak: 5, kudos: 33, noshow: 1, noshow_recent: 0, late: 1, level: 3 };
+      fresh(); apply(OLD); BDG_T = 0; bdgCheck(true); RCQ.length = 0;
+      BDG_T = 0; apply({ ...OLD, level: 3, stats: ST }); render(); await sleep(1100);
+      const t = stats('me'); o.p0b = [t.night, t.early, t.surfaces, t.clubs, t.partner, t.streak, t.noshow, t.late, t.mates, t.lv, t.topClub === vid];
+      o.p0bQuiet = popped(); o.p0bFx = !!document.getElementById('bdgFx');
+      BDG_T = 0; apply({ ...OLD, level: 4, stats: { ...ST, level: 4 } }, { badges: had }); o.levelUp = popped().lvQ;
+      o.palLv = (apply(OLD, { palSt: { played: 200, hosted: 1, kudos: 60, level: 5 } }), stats('pal').lv);
       BDG_PERSIST = false; return o });
     T(`${f} 演示数据没有服务器字段，稀有度照常`, r.demoNoSrv && r.demoRare >= 1 && r.demoRare <= 100, r);
     T(`${f} 超过 60 天历史：场次 / 组局 / 好评 = 服务器`, String(r.old) === '57,12,33', r.old);
-    T(`${f} 等级：服务器算之前最高 Lv2（不因好评数变大而虚高）`, r.lv === 1, r.lv);
+    T(`${f} 等级：卡片没带等级时最高 Lv2（不因好评数变大而虚高）`, r.lv === 1, r.lv);
     T(`${f} 老成就不补弹（徽章、升级、仪式层都没有）`, r.quiet.pending.length === 0 && r.quiet.lvQ.length === 0 && !r.fx, [r.quiet, r.fx, r.lv]);
     T(`${f} 老徽章写回服务器：获得 + 已看`, r.claimed.length === 0, r.claimed);
     T(`${f} 真实模式不显示稀有度`, r.rare === 100 && !r.rareText, r.rare);
@@ -67,6 +75,10 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T(`${f} 新球友第一场照常庆祝`, r.firstEver.includes('first'), r.firstEver);
     T(`${f} 旧快照之后读到最新：不补弹`, r.afterSnap.pending.length === 0 && r.afterSnap.lvQ.length === 0, r.afterSnap);
     T(`${f} 接口没带字段：按本地算`, String(r.noField) === '1,1,0', r.noField);
+    T(`${f} 全量成就和等级用库算的`, String(r.p0b) === '6,2,3,7,11,5,1,1,33,2,true', r.p0b);
+    T(`${f} 第一次读到全量成就：不补弹`, r.p0bQuiet.pending.length === 0 && r.p0bQuiet.lvQ.length === 0 && !r.p0bFx, [r.p0bQuiet, r.p0bFx]);
+    T(`${f} 之后库里升级：庆祝一次`, r.levelUp.includes('levelup:3'), r.levelUp);
+    T(`${f} 别人的等级 = 卡片上的`, r.palLv === 4, r.palLv);
     T(`${f} 无脚本错误`, errs.length === 0, errs); await ctx.close();
   }
   await b.close(); console.log(`server_stats: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

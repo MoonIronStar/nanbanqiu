@@ -278,6 +278,9 @@
 ### GET /api/me · 新增只读返回字段 `played` / `hosted` / `kudos`（游戏化 P0a，只加不改，ADR 0013）
 - 全部历史（不受「我的球局」60 天限制），和球友卡片（`player_cards`）同一口径；前台缺这些字段时按本机数据算。
 
+### GET /api/me · 新增只读返回字段 `stats`，`level` 改为库里现算（游戏化 P0b，`api_my_stats()`，迁移 20270122；只加不改）
+`stats` = 场次 / 组局 / 早晚场 / 场地 / 球场 / 固定搭子 / 连续周 / 好评人数 / 爽约 / `level`(1–5)；读的同时写 `users.level`、`user_level_log`。库没跑迁移时不返回。
+
 ### PATCH /api/me · 直接 update users（行级权限只允许改资料类的列）
 - 可改：nickname（1–20 字）、last_initial、avatar_kind / avatar_animal / avatar_color / seal_roll、card_theme、wechat_id、main_club_id、invite_from（all / played / none）、email、email_prefs、analytics_opt_out
 - 不可改：status、level、member_no、手机号、utr / utr_estimated（11-07 起只走 PUT /api/me/utr）等 → 403 `forbidden`
