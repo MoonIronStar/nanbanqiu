@@ -51,7 +51,7 @@ supplement() {   # 只在「本地 = PR 头」时补跑（工作区干净前面�
 MIGRATED=0
 SMK=""   # 补测是否只补冒烟集（supplement/preview 里定）
 migrate_prod() {   # 返回 0 = 完成；1 = 失败（已 @ 所有者）；3 = 运行停在环境审批（12-22 起不该出现；已 @，处理后再跑 land_pr 会接着等同一个运行）
-  local t0 t1 run="" st="" i url asked=""
+  local t0 t1 run="" st="" i url asked="" envs=""
   local title="staging-migrate production $REF@${SHA:0:7}"
   t0=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   # 12-18：同一个提交已有没跑完的运行（比如在等所有者批准）就接着等它，不再触发第二个
@@ -66,13 +66,15 @@ migrate_prod() {   # 返回 0 = 完成；1 = 失败（已 @ 所有者）；3 = �
     [ -n "$run" ] || run=$(gh api "repos/$R/actions/workflows/staging-migrate.yml/runs?event=workflow_dispatch&per_page=20" --jq "[.workflow_runs[]|select(.display_title==\"$title\" and .created_at>=\"$t0\")]|sort_by(.created_at)|last|.id // empty" 2>/dev/null)
     [ -n "$run" ] || continue
     st=$(gh api "repos/$R/actions/runs/$run" --jq '"\(.status) \(.conclusion // "")"' 2>/dev/null); case "$st" in completed*) break;; esac
-    case "$st" in waiting*) [ -n "$asked" ] || { asked=1   # 12-22 起不该再出现（撤不回的改成自动备份）；万一环境还设着审批人，只 @ 一次
-      bash tools/pr_say.sh "$N" 需要你操作 "${SHA:0:7}" "@SMG562 正式库迁移运行停在 GitHub 环境审批：https://github.com/$R/actions/runs/$run 。12-22 起迁移不用人批（撤不回的改成执行前自动备份），出现这个说明 production-migrate 环境还设着审批人：Settings → Environments → production-migrate → 取消 Required reviewers 保存即可；这次可先在运行页 Approve。合并由会话接着做。" >/dev/null 2>&1 || true
-      echo "⏸ 运行停在环境审批，已在 PR 上 @ 所有者：https://github.com/$R/actions/runs/$run"; };; esac
+    # 12-22（PR 1660 误报）：带 environment 的作业即使没设审批人，也会先记约 1 秒的 waiting 再排队 → 只凭状态会乱 @。pending_deployments 里有带审批人的环境才算
+    case "$st" in waiting*) [ -n "$asked" ] || { envs=$(gh api "repos/$R/actions/runs/$run/pending_deployments" --jq '[.[]|select((.reviewers|length)>0)|.environment.name]|join(",")' 2>/dev/null) || envs=""
+      [ -z "$envs" ] || { asked=1   # 12-22 起不该再出现（撤不回的改成自动备份）；万一环境还设着审批人，只 @ 一次
+      bash tools/pr_say.sh "$N" 需要你操作 "${SHA:0:7}" "@SMG562 正式库迁移运行停在 GitHub 环境审批：https://github.com/$R/actions/runs/$run 。12-22 起迁移不用人批（撤不回的改成执行前自动备份），出现这个说明 $envs 环境还设着审批人：Settings → Environments → $envs → 取消 Required reviewers 保存即可；这次可先在运行页 Approve。合并由会话接着做。" >/dev/null 2>&1 || true
+      echo "⏸ 运行停在环境审批，已在 PR 上 @ 所有者：https://github.com/$R/actions/runs/$run"; }; };; esac
   done
   url="https://github.com/$R/actions/runs/${run:-?}"
-  case "$st" in "completed success") echo "✅ 正式库迁移完成：$url";;
-    waiting*) echo "⏸ 还停在环境审批：${url}（处理后再跑一次 land_pr，会接着等这个运行）"; return 3;;
+  case "$asked:$st" in *":completed success") echo "✅ 正式库迁移完成：$url";;
+    1:waiting*) echo "⏸ 还停在环境审批：${url}（处理后再跑一次 land_pr，会接着等这个运行）"; return 3;;
     *)
     echo "❌ 正式库自动迁移没完成（${st:-没找到运行}）：$url"
     bash tools/pr_say.sh "$N" 需要你操作 "${SHA:0:7}" "@SMG562 本 PR 的正式库迁移自动执行没成功（${st:-没找到运行}）：$url 。常见原因：迁移被安全检查拦下（角色 / 权限 / 外联 / 动态 SQL，只能你在 SQL Editor 手动执行）、测试库执行出错、分支头变了、执行前自动备份失败（或超过 2GB 上限）。运行页 Summary 写了原因。" >/dev/null 2>&1 || true
