@@ -3,6 +3,7 @@ import { setup } from '../lib/watch_wall_lib.mjs';
 const { T, done, call, admin, token, sw, c } = await setup({ headTtlMs: 0, photoKey: 'k'.repeat(32) });
 try {
   const A = await token('a'), B = await token('b');
+  await sw('off_ao_wall', false);
   const post = async (t, n, body = {}) => (await call('POST', '/api/watch/posts', t.tok, { wall: true, text: '第' + n, photos: [{ key: `sb/${t.uid}/wallphoto${n}.jpg`, w: 900, h: 1200 }], ...body })).j;
   const ok = id => admin.query(`update sb_photos set review='ok' where post_id=$1`, [id]);
   const head = async () => (await call('GET', '/api/watch/wall/head', null)).j;
