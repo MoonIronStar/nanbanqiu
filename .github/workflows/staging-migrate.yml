@@ -253,7 +253,7 @@ jobs:
         run: |
           sed 's|^|server/migrations/|' /tmp/files.txt | xargs node tools/staging_migrate_check.mjs --irreversible > /tmp/irreversible.txt 2>&1 || true
           plan=$(sed 's|^|server/migrations/|' /tmp/files.txt | xargs node tools/staging_migrate_check.mjs --backup-plan)
-          if [ "$plan" = '{"all":false,"tables":[]}' ]; then b=no; else b=yes; fi
+          case "$plan" in '{"all":false,"tables":[]'*) b=no;; *) b=yes;; esac
           echo "backup=${b}" >> "$GITHUB_OUTPUT"
           {
             echo "### 撤不回判定：$([ "$b" = yes ] && echo '有丢数据 / 改写数据的语句 → 执行前自动备份' || echo '没有，直接执行')"
@@ -319,14 +319,16 @@ jobs:
         run: |
           [ -s /tmp/todo.txt ] || { echo "没有要执行的，不用备份"; exit 0; }
           plan=$(sed 's|^|server/migrations/|' /tmp/todo.txt | xargs node tools/staging_migrate_check.mjs --backup-plan)
-          node tools/lib/migrate_backup.mjs --run="$GITHUB_RUN_ID" --plan="$plan" --files="$(paste -sd, /tmp/todo.txt)" > /tmp/backup.sql || { echo "::error::生成备份 SQL 失败，迁移没有执行"; exit 1; }
+          node tools/lib/migrate_backup.mjs --run="$GITHUB_RUN_ID" --attempt="$GITHUB_RUN_ATTEMPT" --plan="$plan" --files="$(paste -sd, /tmp/todo.txt)" > /tmp/backup.sql || { echo "::error::生成备份 SQL 失败，迁移没有执行"; exit 1; }
           if [ ! -s /tmp/backup.sql ]; then echo "不用备份（没有丢数据 / 改写数据的语句）"; exit 0; fi
           psql "$PROD" -X -v ON_ERROR_STOP=1 -qAt -1 -f /tmp/backup.sql > /tmp/backup.log 2>&1 || { tail -n 20 /tmp/backup.log; echo "::error::执行前备份失败（或超过 2GB 上限），迁移没有执行"; exit 1; }
           cat /tmp/backup.log
+          tag="r${GITHUB_RUN_ID}"; [ "$GITHUB_RUN_ATTEMPT" = 1 ] || tag="${tag}a${GITHUB_RUN_ATTEMPT}"
+          [ "$(psql "$PROD" -X -qAt -c "select count(*) from nbq_backup.runs where tag = '${tag}'")" != 0 ] || { echo "### 执行前核对过：没有要备份的表" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
           {
             echo "### 执行前已自动备份（r${GITHUB_RUN_ID}，保留 30 天）"
             echo "备份计划：\`$plan\`"; echo '```'; psql "$PROD" -X -qAt -c "select unnest(tables) from nbq_backup.runs where tag = 'r${GITHUB_RUN_ID}'"; echo '```'
-            echo "恢复（在 SQL Editor）：\`insert into public.<表> select * from nbq_backup.\"r${GITHUB_RUN_ID}__<表>\" on conflict do nothing;\`；整张表被删：\`create table public.<表> as table nbq_backup.\"r${GITHUB_RUN_ID}__<表>\";\`（再补约束 / 权限，按 schema.sql）"
+            echo "恢复（在 SQL Editor，一张表一句；删行 / 删列 / 改类型 / 改写 / 删表都用它）：\`select nbq_backup.restore('${tag}', '<表>');\`；只撤回某几列：第三个参数 \`array['列']\`。详见 出事处理手册.md §3"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: 执行到正式库
         env: { PROD: "${{ secrets.NBQ_DB_URL_PROD }}", REF: "${{ inputs.ref }}", FULL: "${{ needs.plan.outputs.full_sha }}", ACTOR: "${{ github.triggering_actor }}" }
