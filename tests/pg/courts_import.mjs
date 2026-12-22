@@ -69,13 +69,20 @@ try {
   const before = await n(), u = await one(`select map_import_undo($1) as r`, [run]);
   T('撤回：只删没人动过的那个', u.r === 1 && await n() === before - 1 && !(await place('osm:way/51')) && (await place('osm:way/61')), u);
 
-  // 生成器（server/seed/courts/seed.mjs）：只导 A / B、名字里的单引号转义、生成的迁移跑两遍条数不变
+  // 生成器（server/seed/courts/seed.mjs，12-22 起）：只导 A 档（区政府确认）、先撤回只靠 OSM 的旧批次（标签 osm …）、名字里的单引号转义、跑两遍条数不变
   T('生成器：没有 OSM 数据日期就报错', (() => { try { sqlOf({ items: [] }, '20270107'); return false } catch (e) { return true } })());
-  const g = sqlOf({ osm_base: '2027-04-01T03:00:00Z', items: [{ ...I1, refs: ['osm:way/71'], name: "O'Brien Park Tennis Court", lat: -37.75 }, { ...I1, refs: ['osm:way/72'], tier: 'C', why: ['in_school'], lat: -37.76 }] }, '20270107');
-  T('生成器：版本号 = 编号 + OSM 日期、只含 A / B', g.ver === '20270107_courts_osm_20270401' && g.n === 1 && !g.sql.includes('osm:way/72'), g);
-  const b0 = await n(); await pool.query(g.sql); await pool.query(g.sql);
-  T('生成的迁移跑两遍：只多 1 个点、名字带单引号原样', await n() === b0 + 1 && (await place('osm:way/71')).name === "O'Brien Park Tennis Court" && !(await place('osm:way/72')));
-  T('生成的迁移记了版本', !!(await one(`select 1 x from schema_migrations where version = '20270107_courts_osm_20270401'`)));
+  const CA = { ...I1, tier: 'A', why: ['council_free', 'https://www.monash.vic.gov.au/x'], attrs: { fee: 'free', book: 'walkin', courts: 2 } };
+  const g = sqlOf({ osm_base: '2027-04-01T03:00:00Z', items: [{ ...CA, refs: ['osm:way/71'], name: "O'Brien Park Tennis Court", lat: -37.75 }, { ...I1, refs: ['osm:way/72'], tier: 'L', why: ['in_park', 'osm_lead'], lat: -37.76 }] }, '20270107');
+  T('生成器：版本号 = 编号 + council + OSM 日期、只含 A', g.ver === '20270107_courts_council_20270401' && g.n === 1 && !g.sql.includes('osm:way/72'), g);
+  await imp([{ ...I5, refs: ['osm:way/81'], name: 'Old OSM Only', lat: -37.72 }], 'osm 2027-03-30');   // 12-21 那种只靠 OSM 的批次，没人审过
+  const old = +(await one(`select count(*) n from map_places pl where pl.status = 'pending' and pl.reviewed_at is null and exists (select 1 from map_place_sources s join map_import_runs r on r.id = s.run_id where s.place_id = pl.id and r.label like 'osm %')
+     and not exists (select 1 from map_place_sources s join map_import_runs r on r.id = s.run_id where s.place_id = pl.id and r.label not like 'osm %')`)).n;
+  const b0 = await n(); await pool.query(g.sql);
+  T('生成的迁移：撤回旧 OSM 批次里没人审过的点、审过的留着', old > 0 && await n() === b0 - old + 1 && !(await place('osm:way/81')) && !!(await place('osm:way/61')), { old, b0, now: await n() });
+  const b1 = await n(); await pool.query(g.sql);
+  T('生成的迁移跑两遍：条数不变、名字带单引号原样、线索不入库', await n() === b1 && (await place('osm:way/71')).name === "O'Brien Park Tennis Court" && !(await place('osm:way/72')));
+  T('导入的点带区政府页面（后台理由里能点开）', (await one(`select reasons from map_place_sources where ref = 'osm:way/71'`)).reasons[1] === 'https://www.monash.vic.gov.au/x');
+  T('生成的迁移记了版本', !!(await one(`select 1 x from schema_migrations where version = '20270107_courts_council_20270401'`)));
 
   // 权限：两个导入函数、两张新表前台 / 后台角色都碰不到
   for (const role of ['nbq_user', 'nbq_admin', 'nbq_viewer']) {
