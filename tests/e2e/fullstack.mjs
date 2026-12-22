@@ -98,6 +98,8 @@ try {
     // ---- 12-22 常改的资料 / 发局 / 邀约（描述里写「持久化自动覆盖：场景名」即可顶替真机刷新项，名字别改）----
     { name: '改我的性别', act: pg => saved(pg, () => pg.evaluate(() => setGender('f'))), check: pg => pg.evaluate(() => ME.gender === 'f') },
     { name: '改「谁可以约我打球」', act: pg => saved(pg, async () => { await clickAttrs(pg, { 'data-ivset': 'open' }); await clickAttrs(pg, { 'data-ivset': 'played' }) }), check: pg => pg.evaluate(() => ME.invite_from === 'played') },
+    { name: '改我的微信号', act: pg => saved(pg, () => pg.evaluate(() => { const i = document.createElement('input'); i.id = 'wxId'; i.value = 'sam_e2e'; const b = document.createElement('button'); b.setAttribute('data-iv', 'wxSave'); document.body.append(i, b); b.click(); i.remove(); b.remove() })), check: pg => pg.evaluate(() => ME.wechat === 'sam_e2e') },
+    { name: '开邮件提醒', act: pg => saved(pg, async () => { await pg.evaluate(() => emSettings()); await pg.waitForSelector('#emSet', { state: 'attached', timeout: 15000 }); await pg.evaluate(() => { document.getElementById('emSet').value = 'sam@e2e.test'; document.querySelector('[data-em="setSave"]').click() }) }), check: pg => pg.evaluate(() => !!ME.email) },
     { name: '发一场球局', act: (pg, x) => pg.evaluate(v => nbqCreate({ venue_id: v, o: 4, t: '10:00', dur: 120, type: 'singles', mn: 4, mx: 7, note: 'e2e 发局', tags: [] }), x.V), check: (pg, x) => pg.evaluate(me => GAMES.some(g => g.host_id === me && g.duration_min === 120), x.H) },
     { name: '改我发的球局（备注）', act: (pg, x) => pg.evaluate(me => nbqEdit(GAMES.find(g => g.host_id === me && g.duration_min === 120).id, { note: 'e2e 改过' }), x.H), check: (pg, x) => pg.evaluate(me => GAMES.some(g => g.host_id === me && g.note === 'e2e 改过'), x.H) },
     { name: '取消我发的球局', act: (pg, x) => pg.evaluate(me => nbqCancel(GAMES.find(g => g.host_id === me && g.duration_min === 120).id), x.H), check: (pg, x) => pg.evaluate(me => GAMES.some(g => g.host_id === me && g.duration_min === 120 && g.status === 'cancelled'), x.H) },
@@ -114,7 +116,7 @@ try {
   br = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     await admin.query('delete from blocks'); await admin.query('delete from user_clubs'); for (const t of ['impressions', 'noshow_reports', 'game_feel', 'player_prefs', 'player_pref_mutes', 'user_badges', 'reports']) await admin.query(`delete from ${t}`); await admin.query('delete from game_participants where user_id = $1 and game_id = $2', [H, G]);   // 两个文件各自从干净状态开始
-    await admin.query('delete from user_rackets'); await admin.query('delete from invites'); await admin.query('delete from games where id <> all($1)', [[G, GF]]); await admin.query(`update users set gender = null, invite_from = 'all' where id = $1`, [H]); await admin.query(`delete from events where event like 'racket_%'`);
+    await admin.query('delete from user_rackets'); await admin.query('delete from invites'); await admin.query('delete from games where id <> all($1)', [[G, GF]]); await admin.query(`update users set gender = null, invite_from = 'all', wechat_id = null, email = null where id = $1`, [H]); await admin.query(`delete from events where event like 'racket_%'`);
     const W = f.includes('Web'), ctx = await br.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
     const open = async ctx => {
     const pg = await ctx.newPage(), perr = []; pg.on('pageerror', e => perr.push(e.message));
