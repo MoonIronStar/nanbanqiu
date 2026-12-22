@@ -31,7 +31,7 @@ import path from 'path';
 import os from 'os';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
-import { selectByChanged, matches, updateFailed, missingFrom, touchedNames, regressionHits } from './lib/select.mjs';
+import { selectByChanged, matches, updateFailed, missingFrom, touchedNames, regressionHits, diffBase } from './lib/select.mjs';
 import { writeStamp, stampable, smokeStampable } from './lib/stamp.mjs';
 import { rerunChanged } from './lib/rerun.mjs';
 import { pgReady, splitNoDb } from './lib/nodb.mjs';
@@ -230,14 +230,15 @@ if (args.changed) {
   if (ref && !/^[\w.\/~^@-]+$/.test(ref)) { console.error('--changed=<ref> 的 ref 不合法：' + ref); process.exit(2) }
   const git = c => execSync('git -c core.quotePath=false ' + c, { cwd: DIR, encoding: 'utf8' }).split('\n').filter(Boolean);
   let files;
-  try { files = ref ? git('diff --name-only ' + ref) : [...new Set([...git('diff --name-only HEAD'), ...git('ls-files -o --exclude-standard')])] }
+  const from = ref && diffBase(DIR, ref);
+  try { files = ref ? git('diff --name-only ' + from) : [...new Set([...git('diff --name-only HEAD'), ...git('ls-files -o --exclude-standard')])] }
   catch (e) { console.error('--changed 读不到 git 改动：' + String(e.message).split('\n')[0]); process.exit(2) }
   if (!files.length) { console.log('--changed：没有改动。' + (args.failed ? '' : '没有要跑的测试。')); if (!args.failed) process.exit(0) }
   else {
     CHG = selectByChanged(files, { smoke: !!args.smoke }); CHG.n = files.length; CHG.files = files;
     // 回归测试也按改动挑（11-04，规则见 select.mjs 末尾）：改到的函数 / id 被哪个回归测试用到，就在快速档里也跑它
     try {
-      const diff = execSync('git -c core.quotePath=false diff -U3 ' + (ref || 'HEAD') + ' -- src server', { cwd: DIR, encoding: 'utf8', maxBuffer: 1 << 28 });
+      const diff = execSync('git -c core.quotePath=false diff -U3 ' + (from || 'HEAD') + ' -- src server', { cwd: DIR, encoding: 'utf8', maxBuffer: 1 << 28 });
       const rd = path.join(HERE, 'regression'), srcs = Object.fromEntries(fs.readdirSync(rd).filter(f => f.endsWith('.js')).map(f => ['regression/' + f.replace(/\.js$/, ''), fs.readFileSync(path.join(rd, f), 'utf8')]));
       CHG.reg = regressionHits(touchedNames(diff), srcs);
     } catch { CHG.reg = [] }
@@ -408,7 +409,7 @@ async function check(t) {
 let RERUN = [];
 if (CHG && !process.env.CI && process.env.NBQ_RERUN !== '0' && DIR === path.dirname(HERE)) {
   const ref = args.changed === true ? 'HEAD' : String(args.changed);
-  let base = ref; try { base = execFileSync('git', ['merge-base', ref, 'HEAD'], { cwd: DIR, encoding: 'utf8', env: cleanGitEnv() }).trim() } catch { /* 浅克隆没有共同祖先：直接用 ref */ }
+  const base = ref && diffBase(DIR, ref);
   RERUN = await rerunChanged({ list: LIST.filter(t => results.some(r => r.id === t.id && r.ok)), files: CHG.files, repo: DIR, base, check, run });
   for (const n of RERUN) console.log('  ' + n);
 }

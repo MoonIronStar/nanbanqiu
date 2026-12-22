@@ -5,6 +5,14 @@
 //            新增源文件目录、新增测试时，同步改这里（unit/select 会核对每个「字」至少匹配一个真实的测试名）。
 // --failed   只重跑「失败过、之后还没通过」的项。名单存在 tests/reports/failed.json，每次跑完按结果更新。
 
+import { execFileSync } from 'node:child_process';
+import { cleanGitEnv } from './git_env.mjs';
+// #1283①：和谁比。直接和 ref 比会把分支落后期间 main 上别人的改动也算成「我改的」（实例：只改两个脚本却补跑整套浏览器测试）。
+//   比分叉点（merge-base）：只含本分支的提交 + 未提交改动。浅克隆没有共同祖先时退回 ref。
+export function diffBase(dir, ref) {
+  try { return execFileSync('git', ['merge-base', ref, 'HEAD'], { cwd: dir, encoding: 'utf8', env: cleanGitEnv(), stdio: ['ignore', 'pipe', 'ignore'] }).trim() || ref } catch { return ref }
+}
+
 // 任何改动都跑的基础项（和提交前检查一样，几秒）
 export const BASE = ['static/', 'unit/'];
 

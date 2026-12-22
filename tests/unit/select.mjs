@@ -1,6 +1,6 @@
 // 测试入口的 --changed / --failed（tests/lib/select.mjs + run_all.mjs）：选择规则、失败名单更新、规则里的名字没有过期、端到端用临时 git 仓库走一遍
 import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawnSync } from 'child_process'; import { fileURLToPath } from 'url'; import { smokeStampable, stampable } from '../lib/stamp.mjs'; import { cleanGitEnv } from '../lib/git_env.mjs';
-import { BASE, RULES, SMOKE, selectByChanged, matches, updateFailed, missingFrom, touchedNames, regressionHits } from '../lib/select.mjs';
+import { BASE, RULES, SMOKE, selectByChanged, matches, updateFailed, missingFrom, touchedNames, regressionHits, diffBase } from '../lib/select.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), TESTS = path.join(HERE, '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 600))) };
 const has = (r, t) => r.tokens.includes(t);
@@ -136,6 +136,21 @@ fs.rmSync(tmp, { recursive: true, force: true });
   T('没有改动 → 一个都不选', regressionHits([], src).length === 0 && touchedNames('').length === 0);
   const ra = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run_all.mjs'), 'utf8');
   T('run_all 接上：--changed 时也登记回归测试，按 regressionHits 选', /!QUICK \|\| args\.changed/.test(ra) && /regressionHits\(touchedNames\(/.test(ra) && /CHG\.reg\.includes\(t\.id\)/.test(ra));
+}
+
+// ---- #1283①：落后分支只算本分支的改动 ----
+{
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq_base_'));
+  const g = (...a) => spawnSync('git', a, { cwd: d, encoding: 'utf8', env: cleanGitEnv() }).stdout.trim();
+  const put = (f, msg) => { fs.writeFileSync(path.join(d, f), msg); g('add', f); g('commit', '-qm', msg) };
+  g('init', '-q', '-b', 'main'); g('config', 'user.email', 't@t'); g('config', 'user.name', 't');
+  put('a', 'a'); g('checkout', '-q', '-b', 'feat'); put('mine', 'mine'); g('checkout', '-q', 'main'); put('theirs', 'theirs'); g('checkout', '-q', 'feat');
+  fs.writeFileSync(path.join(d, 'a'), '没提交的改动');
+  const files = g('diff', '--name-only', diffBase(d, 'main')).split('\n').sort();
+  T('落后分支：只含本分支提交和未提交改动，不含 main 上别人的', files.join() === 'a,mine', files);
+  T('没有共同祖先 / ref 不存在：退回 ref 本身', diffBase(d, 'nope') === 'nope');
+  T('run_all 的改动清单和回归挑选都用分叉点', (s => /diff --name-only ' \+ from/.test(s) && /\(from \|\| 'HEAD'\)/.test(s))(fs.readFileSync(path.join(TESTS, 'run_all.mjs'), 'utf8')));
+  fs.rmSync(d, { recursive: true, force: true });
 }
 
 console.log(`\nselect: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
