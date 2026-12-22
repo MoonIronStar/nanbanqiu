@@ -1,5 +1,5 @@
 // 免费公共网球场自动收集 · 入库（迁移 20270106_map_import，方案 handoff/public-courts-collector/方案.md §6）：map_import 幂等、只建待审核、不动已审核的点、撤回、后台带来源。
-import { createRequire } from 'module'; import path from 'path'; import { fileURLToPath } from 'url';
+import { createRequire } from 'module'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 import { startCluster, loadSchema } from './cluster.mjs'; import { sqlOf } from '../../server/seed/courts/seed.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
@@ -83,6 +83,19 @@ try {
   T('生成的迁移跑两遍：条数不变、名字带单引号原样、线索不入库', await n() === b1 && (await place('osm:way/71')).name === "O'Brien Park Tennis Court" && !(await place('osm:way/72')));
   T('导入的点带区政府页面（后台理由里能点开）', (await one(`select reasons from map_place_sources where ref = 'osm:way/71'`)).reasons[1] === 'https://www.monash.vic.gov.au/x');
   T('生成的迁移记了版本', !!(await one(`select 1 x from schema_migrations where version = '20270107_courts_council_20270401'`)));
+
+  // 20270110：导入的 Carlson 和球友提交、带照片的重复 → 导入那个标成已合并到球友那个；重跑不变；收集器再导入也不会多出一个
+  { const CAR = { refs: ['osm:way/47654402'], name: 'Carlson Avenue Reserve Tennis Court', lat: -37.904538, lng: 145.124033, tier: 'A', why: ['council_free', 'https://www.monash.vic.gov.au/x'], attrs: { fee: 'free', courts: 1 } };
+    await imp([CAR], 'council 2026-12-21'); const imported = await place('osm:way/47654402'); await op(`select admin_map_review($1, 'verify') as r`, [imported.id]);
+    const u = (await one(`insert into users(phone_e164,nickname,utr,gender,pact_accepted_at) values ('+61429990001','球友',5,'m',now()) returning id`)).id;
+    const mine = (await one(`insert into map_places(layer, kind, name, location, city, status, submitted_by) values ('court', 'court', 'Carlson Reserve Public Tennis Court', 'SRID=4326;POINT(145.1251 -37.9046)', 'melb', 'verified', $1) returning id`, [u])).id;
+    const far = (await one(`insert into map_places(layer, kind, name, location, city, status, submitted_by) values ('court', 'court', 'Far Court', 'SRID=4326;POINT(145.2 -37.95)', 'melb', 'verified', $1) returning id`, [u])).id;
+    const mig = fs.readFileSync(path.join(DIR, 'server/migrations/20270110_courts_carlson_dup.sql'), 'utf8');
+    await pool.query(mig); let x = await place('osm:way/47654402');
+    T('Carlson 重复：导入的那个标成已合并到球友那个（不是远处的）', x.status === 'merged' && x.merged_into === mine, x);
+    await pool.query(mig); T('Carlson 重复：再跑一遍不变', (await place('osm:way/47654402')).merged_into === mine);
+    const again = await imp([CAR], 'council 2026-12-21'); T('收集器再导入同一处：认出已有的点，不多建', again.new === 0 && (await place('osm:way/47654402')).status === 'merged', again);
+    T('球友那个和远处那个都还在、仍是通过', (await one(`select count(*) n from map_places where id in ($1, $2) and status = 'verified'`, [mine, far])).n === '2') }
 
   // 权限：两个导入函数、两张新表前台 / 后台角色都碰不到
   for (const role of ['nbq_user', 'nbq_admin', 'nbq_viewer']) {

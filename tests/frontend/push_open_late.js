@@ -37,7 +37,8 @@ async function swSends(n) {
     const open = async (url, S = {}) => {
       S.hold = S.hold || {}; S.api = [];
       const ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } }), pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-      await ctx.addInitScript(() => { localStorage.setItem('nbq_ff_ao', '0'); window.AN_LOG = [] }); await ctx.addInitScript(() => localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_at: 4e9, uid: 'sb-1', phone: '61412345678' })));
+      await ctx.addInitScript(() => { localStorage.setItem('nbq_ff_ao', '0'); localStorage.setItem('nbq_ff_intro', '1'); window.AN_LOG = [] });   // 引导条显式开：澳网期间默认关（到 2027-02-01），测试不随日期变
+      await ctx.addInitScript(() => localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_at: 4e9, uid: 'sb-1', phone: '61412345678' })));
       await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()), p = u.pathname; if (!p.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
         const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) }); S.api.push(p);
         if (S.hold[p]) await S.hold[p];
@@ -71,11 +72,11 @@ async function swSends(n) {
     const msgs = `/api/threads/${T1}/messages`, read = `/api/threads/${T1}/read`, reads = s => s.S.api.filter(p => p === read).length;
     // 网页端不订阅推送、通知推送不切页（只有手机端 ?n= / 通知类消息有画面动作）
     const cases = [...(W ? [] : [['① ?n= 读通知途中换页', '?n=9', '/api/notifications', null, onNtf], ['③ 开着页面收到通知消息后换页', '', '/api/notifications', N_OK, onNtf]]),
-      ['② ?t= 读会话途中换页', CHAT(9), '/api/threads', null, a => a.chat], ['② ?t= 读消息途中换页', CHAT(9), msgs, null, a => a.chat],
-      ['③ 开着页面收到聊天消息后换页', '', msgs, N_CHAT, a => a.chat]];
+      ['② ?t= 读会话途中换页', CHAT(9), '/api/threads', null, a => a.chat],
+      ['③ 开着页面收到聊天消息（本地还没这个会话）后换页', '', msgs, N_CHAT, a => a.chat]];
     for (const [name, url, api, msg, opened] of cases) {
       const S = {}; let release = msg ? null : hold(S, api); const s = await open(url, S);
-      if (msg) { if (!(await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1)))) throw new Error(tag(name + '：等登录和会话读入超时（R003）')); await idle(); release = hold(S, api); S.api.length = 0; await s.swMsg(msg) }
+      if (msg) { if (!(await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1)))) throw new Error(tag(name + '：等登录和会话读入超时（R003）')); await idle(); if (msg.kind === 'chat') await s.pg.evaluate(() => THREADS.splice(0)); release = hold(S, api); S.api.length = 0; await s.swMsg(msg) }
       await s.asked(api); await s.goTab('mine'); await s.pg.settle(200); release();
       if (!(await s.until(async () => !!(await s.chip()) || opened(await s.at())))) throw new Error(tag(name + '：等入口出现或直接打开超时（R003）')); await idle();
       let a = await s.at(); const chat = url.startsWith('?t=') || !!(msg && msg.kind === 'chat');
@@ -93,7 +94,7 @@ async function swSends(n) {
       // 首次切页签可能弹引导层（本身就算「离开」）：先走一遍、收掉
       const drop = async () => { await s.pg.evaluate(() => sbaDropLayers()); await s.pg.settle(500) };
       await s.goTab('mine'); await drop(); await s.goTab('disc'); await drop(); await s.goTab('mine'); await drop();
-      if (api === '/api/threads') await s.pg.evaluate(() => THREADS.splice(0));   // 会话是刚建的：要先读列表
+      await s.pg.evaluate(() => THREADS.splice(0));   // 会话是刚建的：要先读列表（已有的会话先画后取，不用等，见 ⑬）
       const release = hold(s.S, api); s.S.api.length = 0; await s.swMsg({ kind: 'chat', thread_id: T1 });
       if (!await s.asked(api)) throw new Error(tag(name) + '：没等到请求 ' + api);
       await s.goTab('disc'); await s.pg.settle(200); release();
@@ -122,6 +123,16 @@ async function swSends(n) {
         if (await s.chip()) { await s.pg.click('#lateChip'); T(tag(name + '：点入口打开通知页'), await s.until(async () => onNtf(await s.at())), await s.at()) } }
       else T(tag(name + '：进 / 停在通知页，不出入口'), onNtf(a) && !(await s.chip()), { at: a, chip: await s.chip() });
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
+    // ⑬ 先画后取（#1630 第 2 项）：已有的会话不等消息就打开，读回来才标已读；本地没有的，列表和消息一起读
+    { const name = '⑬ 先画后取', s = await open('', {}); if (!await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1))) throw new Error(tag(name) + '：没等到登录和会话读入'); await idle();
+      let release = hold(s.S, msgs); s.S.api.length = 0; await s.swMsg(N_CHAT);
+      T(tag(name + '：消息还没回来，会话已经打开'), await s.until(async () => (await s.at()).chat, 15) && reads(s) === 0, { at: await s.at(), api: s.S.api });
+      release(); T(tag(name + '：读回来后标已读一次'), await s.until(async () => reads(s) === 1), s.S.api);
+      await s.pg.evaluate(() => { sbaDropLayers(); THREADS.splice(0) }); await s.pg.settle(500);
+      release = hold(s.S, '/api/threads'); s.S.api.length = 0; await s.swMsg(N_CHAT);
+      T(tag(name + '：列表没回来时消息请求已发出（并行）'), await s.asked(msgs), s.S.api); release();
+      T(tag(name + '：之后打开'), await s.until(async () => (await s.at()).chat), await s.at());
+      T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
     // ④：没换页：照旧打开，不出入口
     for (const [name, url, opened] of [...(W ? [] : [['④ ?n= 没换页', '?n=9', onNtf]]), ['④ ?t= 没换页', CHAT(9), a => a.chat]]) {
       const s = await open(url, {});
@@ -148,7 +159,7 @@ async function swSends(n) {
       T(tag('⑩ 开着同一会话点推送：仍标已读、不出入口'), reads(s) === 1 && !(await s.chip()), { api: s.S.api, chip: await s.chip() });
       T(tag('⑩ 没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
     // ⑥：别的弹层开着时点入口：收起后打开，目标不能画在弹层底下、也不能只退一层
-    for (const [name, url, api, chat] of [...(W ? [] : [['⑥ 弹层开着时点通知入口', '?n=9', '/api/notifications', false]]), ['⑥ 弹层开着时点消息入口', CHAT(9), msgs, true]]) {
+    for (const [name, url, api, chat] of [...(W ? [] : [['⑥ 弹层开着时点通知入口', '?n=9', '/api/notifications', false]]), ['⑥ 弹层开着时点消息入口', CHAT(9), '/api/threads', true]]) {
       const S = {}, release = hold(S, api), s = await open(url, S); await s.asked(api);
       await s.pg.evaluate(([W, G1]) => { if (W) { openModal('<div class="m-b">别的弹窗</div>'); UI.modalBack = () => openModal('<div class="m-b">上一层</div>'); document.querySelector('#pop').classList.add('show') }
         else { openDetail(G1); openSheet('<div>别的弹层</div>'); UI.sheetBack = () => openSheet('<div>上一层</div>') } }, [W, G1]); await s.pg.settle(300); release();
