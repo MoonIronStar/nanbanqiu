@@ -13591,6 +13591,7 @@ language plpgsql security definer set search_path = public as $$
 declare d jsonb := jsonb_build_object('perm', left(coalesce(p_perm, ''), 60), 'route', left(coalesce(p_route, ''), 60));
 begin
   if not exists (select 1 from admin_users where id = p_admin) then return; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_admin::text || d::text, 0));   -- 查重和插入之间不让并发请求插队
   if exists (select 1 from admin_audit_log where admin_id = p_admin and action = 'denied' and detail = d and at > now() - interval '1 minute') then return; end if;
   insert into admin_audit_log(admin_id, action, detail, ip) values (p_admin, 'denied', d, p_ip);
 end $$;

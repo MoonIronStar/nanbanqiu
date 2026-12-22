@@ -227,6 +227,7 @@ try {
   API.ROUTES['GET /admin/api/_t_city'] = { name: 't_city', perm: 'page.view', run: (req, d, b, route) => API.authed(req, d, route, async () => { throw Object.assign(new Error('admin_forbidden'), { code: 'admin_forbidden', detail: 'city' }) }) };
   await get('_t_city', op); dn = await denied();
   T('业务里抛出的越权（城市范围）也记，权限名用抛出时给的说明', dn.some(x => x.detail.route === 't_city' && x.detail.perm === 'city'), dn);
+  r = await get('audit?action=denied', o); T('操作日志「越权」筛选能筛出这些记录', r.s === 200 && r.j.rows.length === dn.length && r.j.rows.every(x => x.action === 'denied'), r);
 
   // ---------- 数据库最小权限：nbq_admin_api 自己什么都碰不到 ----------
   const raw = await connect(); const tryq = async sql => { try { await raw.query('begin'); await raw.query(sql); await raw.query('rollback'); return 'ok' } catch (e) { await raw.query('rollback').catch(() => { }); return e.code || e.message } };
