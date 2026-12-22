@@ -17,4 +17,4 @@ def A(svg, **anchors):
     return Asset(svg, anchors)
 
 
-from . import scenes, characters, props, text, scenery, dusk, newball  # noqa: E402,F401  登记全部图层
+from . import scenes, characters, props, text, scenery, dusk, newball, court  # noqa: E402,F401  登记全部图层
