@@ -15,7 +15,7 @@ const json = (b, status) => ({ status: status || 200, contentType: 'application/
     const HTML = fs.readFileSync(path.join(DIR, '南伴球_' + f + '.html'));
     const open = async (list, width, o = {}) => {
       const ctx = await b.newContext({ viewport: { width: width || (f === 'Web' ? 1280 : 375), height: 800 }, deviceScaleFactor: SHOT ? 2 : 1 });
-      await ctx.addInitScript(w => { localStorage.setItem('nbq_ff_ao', '1'); if (w) localStorage.setItem('nbq_ff_ao_wall', '1') }, !o.off);
+      await ctx.addInitScript(w => { localStorage.setItem('nbq_ff_ao', '1'); if (w) localStorage.setItem('nbq_ff_ao_wall', '1') }, !o.off && !o.url);
       const p = await ctx.newPage(); p.on('pageerror', x => errs.push(f + ' ' + x.message)); p.list = list; p.ver = 1;
       await p.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML }));
       for (const h of ['cdnjs.cloudflare.com', 'basemaps.cartocdn.com', '*.supabase.co']) await p.route('https://' + h + '/**', r => r.abort());
@@ -24,11 +24,15 @@ const json = (b, status) => ({ status: status || 200, contentType: 'application/
       await p.route('**/api/watch/posts*', r => r.fulfill(json({ posts: [], next: null, topics: {}, profiles: {} })));
       await p.route('**/api/watch/summary*', r => r.fulfill(json({ going: {}, fans: {} })));
       await p.route('**/api/watch/wall**', r => r.request().url().includes('/head') ? r.fulfill(json({ v: String(p.ver), today: p.list.length }, o.status)) : r.fulfill(json({ posts: p.list, next: null, profiles: PROFILES }, o.status)));
-      await p.goto('https://nanbanqiu.test/#/ao'); await p.settle(900);
+      await p.goto('https://nanbanqiu.test/' + (o.url ? '?aowall=1' : '') + '#/ao'); await p.settle(900);
       if (!o.off) { await p.click('#aoMain .aow-seg [data-k="live"], .aow-seg [data-k="live"]').catch(() => {}); await p.settle(500) }
       return p };
     const wide = p => p.evaluate(() => { const e = document.getElementById('aoPage'); return e.scrollWidth - e.clientWidth });
     const MANY = Array.from({ length: 30 }, (_, i) => post(i + 1));
+
+    const u = await open(MANY.slice(0, 2), 0, { url: true });
+    T(f + ' 预览地址带 ?aowall=1：出现分段和墙', !!(await u.$('.aow-seg')) && !!(await u.$('#aoWall')));
+    await u.context().close();
 
     let p = await open(MANY, 0, { off: true });
     T(f + ' 开关关着：没有分段、没有墙', !(await p.$('.aow-seg')) && !(await p.$('#aoWall')));
