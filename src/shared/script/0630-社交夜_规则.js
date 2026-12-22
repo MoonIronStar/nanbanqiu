@@ -10,7 +10,9 @@ const snGroup=x=>(x.visitors==='yes'||x.visitors==='trial')?(x.access==='drop_in
 const snEnd=x=>{const s=snMin(x.start);if(s==null)return null;let e=snMin(x.end);if(e==null)return s+SN_LONG;if(e<=s)e+=1440;return e};
 // 阶段：before / soon / live / over；没写开始时间的一直算 before（卡片上写「时间看官网」）
 const snPhase=(x,now)=>{const s=snMin(x.start);if(s==null)return 'before';if(now>=snEnd(x))return 'over';if(now>=s)return 'live';return s-now<=SN_SOON?'soon':'before'};
-const snTag=(x,now)=>{const p=snPhase(x,now);if(p==='live')return x.end?'进行中 · 到 '+x.end:'已开始';if(p!=='soon')return '';const d=snMin(x.start)-now;return d<60?d+' 分钟后开始':(Math.round(d/30)/2)+' 小时后开始'};
+const snTag=(x,now)=>{const p=snPhase(x,now);if(p==='live')return '已开始';if(p!=='soon')return '';const d=snMin(x.start)-now;return d<60?d+' 分钟后开始':(Math.round(d/30)/2)+' 小时后开始'};
+// 详情大标题下面那行：今天这场还有多久开始（列表只在快开始时标，详情一直说）
+const snLeft=(x,now)=>{const s=snMin(x.start);if(s==null||now>=snEnd(x))return '';if(now>=s)return '已开始';const d=s-now,h=Math.floor(d/60),m=d%60;return '还有 '+(h?h+' 小时'+(m?' ':''):'')+(m?m+' 分钟':'')+'开始'};
 // 今天要列的：是今天的、核对不算太旧（stale = 超过 120 天，接口还没过滤，前台先挡）、还没结束
 const snShow=(x,today,now)=>!!x&&x.date===today&&x.fresh!=='stale'&&snPhase(x,now)!=='over';
 const snNum=(v,d)=>v==null||v===''||!isFinite(+v)?d:+v;
@@ -25,12 +27,10 @@ const snClubs=xs=>new Set((xs||[]).map(x=>(x.venue&&x.venue.id)||('n'+x.no))).si
 // 有下午 5 点前开始的、或这几场都没写开始时间 → 「今天」（不知道几点就不说晚上）
 const snWord=go=>{const xs=go||[],ss=xs.map(x=>snMin(x.start)).filter(s=>s!=null);return ss.some(s=>s<17*60)||(xs.length&&!ss.length)?'今天':'今晚'};
 const snWord2=go=>snWord(go).replace('今','明');   // 明天 / 明晚
-// 画成什么颜色：「能直接去」但没写开始时间的按「要先确认」画（和列表折叠区同一条规则）
-const snShown=x=>snGroup(x)==='go'&&!snWalkIn(x)?'ask':snGroup(x);
 // 入口卡：今晚还有没结束的「能直接去」才出现；数字和页面用同一个 snSplit，入口说 2 家、点进去也是 2 家
 function snEntry(items,today,now){const go=snSplit(items,today,now).go;if(!go.length)return null;
   const live=go.some(x=>snPhase(x,now)==='live'),n=snClubs(go);
-  return{n,sessions:go.length,text:snWord(go)+' '+n+' 家能直接去 · '+(live?'正在打':go[0].start+' 起')}}
+  return{n,sessions:go.length,text:live?snWord(go)+' · 已开始':snWord(go)+' '+go[0].start+' 起'}}
 // 今晚没有 / 都结束了：明天能直接去的前两家（一行「下一场」）
 const snNext=(items,tomorrow)=>(Array.isArray(items)?items:[]).filter(x=>x.date===tomorrow&&x.fresh!=='stale'&&snWalkIn(x)).sort(snSort).slice(0,2);
 // 地图图钉：同一家同一晚几场合成一个，写最早那场的时间；有一场能直接去就算绿色
@@ -43,9 +43,14 @@ const SN_VIS={yes:'可以',trial:'可以先体验',guest:'要会员带',sub_only
 const SN_LEVEL={all:'所有水平',beginner:'新手',intermediate:'中级',advanced:'高级',mixed:'水平不限',unknown:''};
 const SN_AUD={all:'',women:'女士',men:'男士',seniors:'长者',juniors:'青少年',beginners:'新手'};
 const SN_INC={balls:'球',lights:'灯光',food:'吃的',drinks:'饮料',bar:'酒吧',coach:'有教练带'};
-// 门槛一句话（卡片和详情共用）：能直接去 / 要先报名 / 只给会员
-const snGate=x=>{const g=snGroup(x);if(g==='go'&&snMin(x.start)==null)return '时间没写，去官网确认';return g==='go'?(x.visitors==='trial'?'可以先去体验':'可以直接去，不用报名'):g==='ask'?(SN_ACC[x.access]||'要先报名'):(x.visitors==='guest'?'要会员带着去':'只给会员')};
-const snFee=x=>x.first_free?'第一次免费':x.fee_visitor!=null&&x.fee_visitor!==''&&isFinite(+x.fee_visitor)?(+x.fee_visitor?'非会员 $'+(+x.fee_visitor):'免费'):'费用到场问';
+// 列表只标「例外」：能直接去的不打标签；要报名 / 订位 / 只给会员 / 限某类人的才写
+const SN_NEED={weekly_signup:'需报名',season_team:'需入队',booking:'需预订',members:'限会员',members_guest:'需会员带'};
+const snNeed=x=>{const g=snGroup(x);if(g==='go')return '';if(x.visitors==='guest')return '需会员带';if(g==='no')return x.visitors==='unknown'&&x.access!=='members'?'参加方式待定':'限会员';return SN_NEED[x.access]||'需报名'};
+const snTags=x=>[snNeed(x),...(Array.isArray(x.audience)?x.audience:[]).filter(a=>a!=='all').map(a=>SN_AUD[a]?'限'+SN_AUD[a]:'')].filter(Boolean);
+const snFee=x=>x.first_free?'首次免费':x.fee_visitor!=null&&x.fee_visitor!==''&&isFinite(+x.fee_visitor)?(+x.fee_visitor?'$'+(+x.fee_visitor):'免费'):'费用待定';
+// 一个列表：今天和这几天的都在一起，按天分组，只给会员的排当天最后；没有开始时间的不列（排不了、去了也可能扑空）
+function snDays(items,today,now){const m=new Map();(items||[]).filter(x=>snMin(x.start)!=null&&x.fresh!=='stale'&&(x.date>today||snShow(x,today,now)))
+  .sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(snGroup(a)==='no')-(snGroup(b)==='no')||snSort(a,b)).forEach(x=>{if(!m.has(x.date))m.set(x.date,[]);m.get(x.date).push(x)});return Array.from(m,([date,xs])=>({date,xs}))}
 const snKm=k=>k==null||k===''||!isFinite(+k)?'':(+k<1?'1 公里内':(+k<10?(+k).toFixed(1):Math.round(+k))+' 公里');
 // ---- 固定场（方案 俱乐部主页与点评_产品方案.md §2）：本机记录 mine = { 场次号: {name, start, end, wd, go:'YYYY-MM-DD'|null, fixed} } ----
 const SN_ASK_DAYS=14;   // 过了两周还没答的不再问
@@ -62,6 +67,3 @@ function snAsk(mine,today,now){const xs=Object.keys(mine).map(k=>Object.assign({
 // 固定场：每条配上接下来最近的一场（列表里没有 = null：停办、这周没有、或太远）
 function snFixed(mine,items,today,now){return Object.keys(mine).filter(k=>mine[k].fixed).map(k=>{const no=+k,next=(items||[]).filter(x=>x.no===no&&x.fresh!=='stale'&&x.date>=today&&!(x.date===today&&snPhase(x,now)==='over')).sort((a,b)=>a.date<b.date?-1:1)[0]||null;
   return Object.assign({no,next},mine[k])}).sort((a,b)=>((a.next&&a.next.date)||'9')<((b.next&&b.next.date)||'9')?-1:((a.next&&a.next.date)||'9')>((b.next&&b.next.date)||'9')?1:snSort(a,b))}
-// 明天起这几天能直接去的，按日期分组
-function snWeek(items,today){const m=new Map();(items||[]).filter(x=>x.date>today&&x.fresh!=='stale'&&snWalkIn(x)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:snSort(a,b))
-  .forEach(x=>{if(!m.has(x.date))m.set(x.date,[]);m.get(x.date).push(x)});return Array.from(m,([date,xs])=>({date,xs}))}
