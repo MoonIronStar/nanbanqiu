@@ -96,7 +96,7 @@ const H = 3600e3;
     // ⑤ 详情
     await pg.click('#snBody .csn-row[data-no="1"] >> nth=0'); await wait(pg, () => location.hash === '#/social/1' && /到了去会所登记/.test((document.getElementById('snDet') || {}).textContent || ''));   // 等详情接口回来（先用列表里那条画）
     T(F + ' 点卡片：详情（Mentone TC，今晚 19:30，不写结束时间，导航和官网）', await E(pg, () => { const d = document.getElementById('snDet'); return !d.hidden && /19:30/.test(d.textContent) && !/21:30/.test(d.textContent) && /到了去会所登记/.test(d.textContent) &&
-      /google\.[a-z.]+\/maps|maps\.apple|maps\.google/.test((d.querySelector('.csn-acts .p') || {}).href || '') && (d.querySelector('.csn-acts a:not(.p)') || {}).href === 'https://example.org/social' }),
+      /google\.[a-z.]+\/maps|maps\.apple|maps\.google/.test((d.querySelector('.csn-nav') || {}).href || '') && (d.querySelector('.csn-site') || {}).href === 'https://example.org/social' }),
       await E(pg, () => (document.getElementById('snDet') || {}).innerHTML.slice(0, 300)));
     if (web) {
       await pg.keyboard.press('Escape'); await wait(pg, closed);   // 等 hashchange 收起详情，不只等地址变（popstate 先于 hashchange）
@@ -198,11 +198,14 @@ const H = 3600e3;
     await E(pg, () => { window.__sh = []; Object.defineProperty(navigator, 'share', { configurable: true, value: d => { window.__sh.push(d); return Promise.resolve() } }) });
     await pg.click('#snBody .csn-row[data-no="1"] >> nth=0'); await wait(pg, () => !!document.querySelector('#snDet [data-csn="go"]'));
     await pg.click('#snDet [data-csn="share"]'); await pg.settle(200);
-    T(F + ' 分享给球友：带时间、俱乐部和这场的链接', await E(pg, () => { const d = window.__sh[0]; return !!d && /周三 19:30 Mentone TC/.test(d.title) && /#\/social\/1$/.test(d.url) }), await E(pg, () => window.__sh));
+    T(F + ' 分享：带时间、俱乐部和这场的链接', await E(pg, () => { const d = window.__sh[0]; return !!d && /周三 19:30 Mentone TC/.test(d.title) && /#\/social\/1$/.test(d.url) }), await E(pg, () => window.__sh));
     await pg.click('#snDet [data-csn="go"]'); await pg.settle(200);
-    T(F + ' 这周我去：按钮变「✓ 今天去 · 取消」，记在本机', /✓ 今天去 · 取消/.test(await txt(pg, '#snDet .csn-mine')) && (await stored(pg))['1'].go === TODAY, await stored(pg));
+    T(F + ' 我要去：变成「记下了，19:30 见」+ 加到日历 / 叫上球友，记在本机', /记下了，19:30 见[\s\S]*取消[\s\S]*加到日历[\s\S]*叫上球友/.test(await txt(pg, '#snDet .csn-bar')) && (await stored(pg))['1'].go === TODAY, await txt(pg, '#snDet .csn-bar'));
+    const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#snDet [data-csn="cal"]')]);
+    const ics = require('fs').readFileSync(await dl.path(), 'utf8');
+    T(F + ' 加到日历：本地时间 19:30–21:30，提前 1 小时提醒', /DTSTART:20261014T193000/.test(ics) && /DTEND:20261014T213000/.test(ics) && /TRIGGER:-PT1H/.test(ics), ics);
     await pg.click('#snDet [data-csn="ungo"]'); await pg.settle(200);
-    T(F + ' 取消：按钮回到「这周我去」，本机没有记录', /这周我去/.test(await txt(pg, '#snDet .csn-mine')) && !(await stored(pg))['1']);
+    T(F + ' 取消：按钮回到「我要去」，本机没有记录', /我要去/.test(await txt(pg, '#snDet .csn-bar')) && !(await stored(pg))['1']);
     await pg.click('#snDet [data-csn="go"]'); await pg.settle(200); await pg.goBack(); await wait(pg, closed);
     T(F + ' 场次还没结束：不问', await E(pg, () => !document.querySelector('.csn-ask')));
     await later(pg, 220); await pg.settle(300);   // 18:00 → 21:40

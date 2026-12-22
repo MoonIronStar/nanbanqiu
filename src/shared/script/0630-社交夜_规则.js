@@ -11,6 +11,8 @@ const snEnd=x=>{const s=snMin(x.start);if(s==null)return null;let e=snMin(x.end)
 // 阶段：before / soon / live / over；没写开始时间的一直算 before（卡片上写「时间看官网」）
 const snPhase=(x,now)=>{const s=snMin(x.start);if(s==null)return 'before';if(now>=snEnd(x))return 'over';if(now>=s)return 'live';return s-now<=SN_SOON?'soon':'before'};
 const snTag=(x,now)=>{const p=snPhase(x,now);if(p==='live')return '已开始';if(p!=='soon')return '';const d=snMin(x.start)-now;return d<60?d+' 分钟后开始':(Math.round(d/30)/2)+' 小时后开始'};
+// 详情大标题下面那行：今天这场还有多久开始（列表只在快开始时标，详情一直说）
+const snLeft=(x,now)=>{const s=snMin(x.start);if(s==null||now>=snEnd(x))return '';if(now>=s)return '已开始';const d=s-now,h=Math.floor(d/60),m=d%60;return '还有 '+(h?h+' 小时'+(m?' ':''):'')+(m?m+' 分钟':'')+'开始'};
 // 今天要列的：是今天的、核对不算太旧（stale = 超过 120 天，接口还没过滤，前台先挡）、还没结束
 const snShow=(x,today,now)=>!!x&&x.date===today&&x.fresh!=='stale'&&snPhase(x,now)!=='over';
 const snNum=(v,d)=>v==null||v===''||!isFinite(+v)?d:+v;

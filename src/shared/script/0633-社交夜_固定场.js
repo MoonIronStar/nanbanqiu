@@ -14,15 +14,26 @@ function snMineHTML(c){const m=snMine(),a=snAsk(m,c.today,c.now),fx=snFixed(m,sn
   return h}
 // 这场最近的下一次（今天还没结束的优先）
 const snTarget=(c,tonight,nowT,up)=>{if(tonight&&snPhase(tonight,c.now)!=='over')return tonight;const n=nowT||up;return n?Object.assign({date:c.today},n):null};
-function snDetActs(x,c,tonight,nowT,up){const no=SN.d.no,m=snMine()[no],t=snTarget(c,tonight,nowT,up);if(!m&&!t)return '';
-  const share=`<button class="csn-btn" data-csn="share">分享给球友</button>`;
-  let main;
-  if(m&&m.fixed)main=`<button class="csn-btn" data-csn="unfix">移出固定场</button>`;
-  else if(m&&m.go&&!snGone(m,c.today,c.now))main=`<button class="csn-btn on" data-csn="ungo">✓ ${esc(m.go===c.today?'今天':m.wd)}去 · 取消</button>`;
-  else if(t)main=`<button class="csn-btn p" data-csn="go">${snDayNum(t.date)-snDayNum(c.today)>6?'下次我去':'这周我去'}</button>`;
-  else return '';
-  SN.d.pick=t&&{name:snName(x.venue),start:t.start,end:t.end,wd:snWdOf(t.date),go:t.date};
-  return `<div class="csn-mine">${share}${main}</div>`}
+// 底部只有一个主动作，随参加方式变；说了要去（或是固定场）以后换成「记下了」+ 加到日历 / 叫上球友
+function snDetActs(x,c,t,site){const m=snMine()[SN.d.no],g=snGroup(x),bar=h=>`<div class="csn-bar">${h}</div>`,
+  link=label=>`<a class="csn-btn p" href="${esc(site)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+  if(m&&(m.fixed||(m.go&&!snGone(m,c.today,c.now)))){
+    const head=m.fixed?'✓ 固定场':`✓ 记下了，${m.go===c.today?'':snDay(m.go,c)+' '}${esc(m.start||'')} 见`;
+    return bar(`<div class="csn-ok"><b>${head}</b><button class="csn-undo" data-csn="${m.fixed?'unfix':'ungo'}">${m.fixed?'移出':'取消'}</button></div>
+    ${t?`<div class="csn-two">${t.start?'<button class="csn-btn" data-csn="cal">加到日历</button>':''}<button class="csn-btn p" data-csn="share">叫上球友</button></div>`:''}`)}
+  if(!t)return '';
+  const go='<button class="csn-btn p" data-csn="go">我要去</button>',note=h=>`<p class="csn-hint">${h}</p>`;
+  if(g==='go')return bar(go+note('只记在这台手机上，不通知任何人'));
+  if(g==='ask')return bar(site?link(x.access==='booking'?'去官网预订':'去官网报名')+note('报好了？<button class="csn-link" data-csn="go">记到我的场</button>'):go+note('要先跟俱乐部说一声'));
+  return site?bar(link('问问俱乐部')):''}
+// 日历文件：本地时间（不带时区），提前 1 小时提醒
+function snCal(){const p=SN.d.pick,no=SN.d.no;if(!p||!p.start||!no)return;const e=snEnd(p),
+  f=min=>new Date(Date.parse(p.go+'T00:00:00Z')+min*6e4).toISOString().replace(/[-:]/g,'').slice(0,15),q=s=>String(s).replace(/[\\;,]/g,'\\$&'),
+  ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//nanbanqiu//CN','BEGIN:VEVENT',`UID:social-${no}-${p.go}@nanbanqiu.app`,`DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g,'')}`,
+    `DTSTART:${f(snMin(p.start))}`,`DTEND:${f(e)}`,`SUMMARY:🎾 Social Night · ${q(p.name)}`,`URL:${location.origin+location.pathname}#/social/${no}`,
+    'BEGIN:VALARM','TRIGGER:-PT1H','ACTION:DISPLAY','DESCRIPTION:1 小时后打球','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n'),
+  a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download=`social-${no}.ics`;a.click();
+  if(typeof toast==='function')toast('日历文件已生成，提前 1 小时提醒')}
 function snShare(){const no=SN.d.no,p=SN.d.pick;if(!no)return;const url=location.origin+location.pathname+'#/social/'+no,
   title=p?[p.wd,p.start,p.name].filter(Boolean).join(' ')+'，一起去打球？':'一起去打球？';
   if(navigator.share)return navigator.share({title,text:title,url}).catch(e=>{if(!e||e.name!=='AbortError')copy(url,'链接已复制')});
