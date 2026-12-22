@@ -286,7 +286,9 @@ async function nbqBoot(){if(!NBQ_NET)return;nbqLinkWatch();nbqPushWatch();nbqCle
 //   公开列表里没有的（超过 100 场 / 开打超过 30 分钟）按分享码单独取；单独取来的那一局记在 NBQ_LINK.g，之后重读球局（nbqApply 整个替换）时补回去。
 //   未登录时取不到（女生局、私人局要登录才看得到）：先不算完，登录读入后再试一次
 //   读回来之前用户已经去别处：不盖上去，给可点的入口；看到过又自己关掉的：不再打开（0494，11-29）
-const NBQ_LINK={done:false,g:null,asked:false,w:null,old:false};
+const NBQ_LINK={done:false,g:null,asked:false,w:null,old:false,failed:false};
+// 上次取链接球局失败（断网 / 服务器忙）：之后每次读到最新数据再试一次，不用等整页刷新（#1067）
+const nbqLinkRetry=()=>{if(NBQ_LINK.failed||NBQ_LINK.old){NBQ_LINK.failed=false;nbqLinkOpen()}};
 const nbqLinkCode=()=>{if(typeof location==='undefined')return null;const m=location.hash.match(/#\/g\/(\w+)/)||location.pathname.match(/\/g\/(\w+)/);return m?m[1]:null};
 // 启动时就开始盯着用户去了哪；own / showing = 链接里这一局自己的画面
 function nbqLinkWatch(){const code=nbqLinkCode();if(!code||NBQ_LINK.w)return;const web=AN_BUILD!=='pwa',id=()=>(GAMES.find(x=>x.share_code===code)||{}).id;
@@ -299,15 +301,18 @@ function nbqLinkHold(next){if(NBQ_LINK.done||NBQ_LINK.g)return;
 async function nbqLinkFresh(){const o=NBQ_LINK.g,ep=NBQ_EPOCH,r=await NBQ_NET.get('/api/game',{code:o.share_code},ME?undefined:{noauth:true});
   if(ep!==NBQ_EPOCH||!NBQ_LINK.old||(!r.ok&&r.status!==404))return;   // 断网 / 服务器忙：旧的先留着，下次读完再试
   NBQ_LINK.old=false;NBQ_LINK.done=true;NBQ_LINK.g=r.ok&&r.data.game?nbqFromGame(r.data.game):null;
+  if(NBQ_LINK.g&&ME&&PARTS.some(p=>p.game_id===o.id&&p.user_id===ME.id)){nbqRenderSoon();return}   // 取回途中我申请了这一局：别把刚记的申请删掉，下次读取带回（#1067）
   [GAMES,PARTS].forEach(l=>{for(let i=l.length;i--;)if((l===GAMES?l[i].id:l[i].game_id)===o.id)l.splice(i,1)});
   if(NBQ_LINK.g){nbqLinkKeep();nbqRenderSoon();return}
+  const ap=document.querySelector('[data-a="doApply"][data-g="'+o.id+'"]');if(ap&&ap.closest('.show'))UF_CLOSE();   // 开着这一局的申请弹层：一起收掉（#1067）
   if(UI.sel===o.id)UI.sel=null;if(UI.landing===o.share_code)UI.landing=null;if(UI.detail===o.id)closeDetail();else nbqRenderSoon();toast('这场球局已结束或不公开')}
 async function nbqLinkOpen(){if(!NBQ_NET||NBQ_LINK.done||typeof location==='undefined')return;
   if(NBQ_LINK.old)return nbqLinkFresh();
   const code=nbqLinkCode();if(!code){NBQ_LINK.done=true;return}
   nbqLinkWatch();const w=NBQ_LINK.w,anon=!ME;let g=GAMES.find(x=>x.share_code===code);
   if(!g){const r=await NBQ_NET.get('/api/game',{code},anon?{noauth:true}:undefined);
-    if(NBQ_LINK.done||(!r.ok&&r.status!==404))return;   // 断网 / 服务器忙：留到下次读完再试
+    if(NBQ_LINK.done)return;
+    if(!r.ok&&r.status!==404){NBQ_LINK.failed=true;return}   // 断网 / 服务器忙：留到下次读完再试
     if(r.ok&&r.data.game){NBQ_LINK.g=nbqFromGame(r.data.game);nbqLinkKeep();g=GAMES.find(x=>x.id===NBQ_LINK.g.id)}}
   if(!g){if(!anon){NBQ_LINK.done=true;toast('这场球局已结束或不公开');return}
     if(!NBQ_LINK.asked&&typeof openAuth==='function'){NBQ_LINK.asked=true;
@@ -353,7 +358,7 @@ async function nbqNpDone(n,o){   // o.pact：整页 v3 小字里给用户看过�
 
 /* ---- 球局写操作（4b）：先调接口，成功后重新读入「我的球局 + 公开球局」，以服务器为准；失败提示错误码并同步一次 ---- */
 // 重新读入（保持登录；读不到就保留现有数据）
-async function nbqRefresh(){const ep=NBQ_EPOCH,r=await nbqLoadAll(NBQ_NET);if(ep!==NBQ_EPOCH)return false;if(r.ok&&r.registered){NBQ_STALE=false;NBQ_FRESH_AT=Date.now();nbqApply(r);return true}return false}
+async function nbqRefresh(){const ep=NBQ_EPOCH,r=await nbqLoadAll(NBQ_NET);if(ep!==NBQ_EPOCH)return false;if(r.ok&&r.registered){NBQ_STALE=false;NBQ_FRESH_AT=Date.now();nbqApply(r);nbqLinkRetry();return true}return false}
 // 球局列表保持新鲜（11-14 真机反馈）：放到主屏幕的 App 从后台回来不会重新载入页面，以前只在「有新通知」时才重读球局，
 //   别人新发布的球局要手动刷新才看得到。现在回到前台 / 网络恢复 / 每 2 分钟重读一次（距上次不到 1 分钟就不读）；未登录读公开球局。正在输入时不重画
 let NBQ_FRESH_AT=Date.now();
@@ -361,7 +366,7 @@ async function nbqFresh(force){if(!NBQ_NET||typeof document==='undefined'||docum
   if(!force&&Date.now()-NBQ_FRESH_AT<60000)return false;NBQ_FRESH_AT=Date.now();
   if(ME)return nbqRefresh();
   const ep=NBQ_EPOCH,pub=await nbqLoadPublic(NBQ_NET);if(ep!==NBQ_EPOCH||ME||!pub.ok)return false;
-  GAMES.length=0;PARTS.length=0;Object.assign(USERS,pub.users);pub.games.forEach(g=>GAMES.push(g));pub.parts.forEach(p=>PARTS.push(p));nbqLinkKeep();nbqRenderSoon();return true}
+  GAMES.length=0;PARTS.length=0;Object.assign(USERS,pub.users);pub.games.forEach(g=>GAMES.push(g));pub.parts.forEach(p=>PARTS.push(p));nbqLinkKeep();nbqRenderSoon();nbqLinkRetry();return true}
 if(typeof document!=='undefined'&&NBQ_NET){document.addEventListener('visibilitychange',()=>{nbqFresh()});addEventListener('pageshow',()=>{nbqFresh()});addEventListener('online',()=>{nbqFresh()});setInterval(()=>{nbqFresh()},120000)}
 /* 跨天刷新（#997）：主屏 App 从后台回来不会重新载入，NOW / T0 要跟着走。界面里存的「距今天几天」（日期条、发局 / 邀约表单、邀约）一起挪，指向的日期不变；
    挪成负数 = 已过期，提交时照常提示「这个时间已经过了」。正在输入时只更新 NOW，T0、偏移和画面整体推迟到下一次检查（只挪数不重画，点日期按钮会差一天） */

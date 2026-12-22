@@ -32,7 +32,7 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
         const now = S.now || Date.now();
         if (p === '/api/venues') return J(200, { venues: VENUES });
         if (p === '/api/games') return J(200, { games: [game(G1, 'Ab3k', now)], anon: !authed });
-        if (p === '/api/game') return u.searchParams.get('code') === 'Priv1' && authed && !S.gone ? J(200, { game: game(G3, 'Priv1', now, S.note) }) : J(404, { error: 'not_found' });
+        if (p === '/api/game') return S.down ? J(500, { error: 'server_error' }) : u.searchParams.get('code') === 'Priv1' && authed && !S.gone ? J(200, { game: game(G3, 'Priv1', now, S.note) }) : J(404, { error: 'not_found' });
         if (p === '/api/session/handoff') return J(200, { code: 'HOCODE1', expires_at: new Date(now + 24 * 3600e3).toISOString() });
         if (p === '/api/session/handoff/check') return J(200, { ok: true });
         if (r.request().method() === 'GET') {
@@ -87,6 +87,23 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
         T(tag('③ 刷新后看不到了：收起这一局并提示'), await s.until(async () => await s.shown() == null && /已结束或不公开/.test(await s.pg.evaluate(() => document.body.innerText))), { shown: await s.shown() });
         T(tag('③ 没有页面报错'), !s.errs.length, s.errs) }
       await s.ctx.close() }
+    // ④⑤⑥（#1067 第 3 项，#915 复核遗留）：取回失败后下一次读取要重试；取回途中提交的申请不能被抹掉；取回途中开着「申请加入」后 404 要收掉弹层
+    const stale = async () => { const s = await open({}); await s.login(); await s.must(async () => await s.shown() === G3);
+      await s.must(async () => await s.pg.evaluate(id => (localStorage.getItem('nbq_snap') || '').includes(id), G3)); return s };
+    { const s = await stale(); s.S.down = true; await s.pg.reload(); await s.must(async () => await s.pg.evaluate(() => !NBQ_STALE)); await idle();
+      s.S.down = false; s.S.note = '恢复后备注'; await s.pg.evaluate(() => nbqRefresh());
+      T(tag('④ 取回失败后，下一次读取重试并显示新内容'), await s.until(async () => (await s.text()).includes('恢复后备注')), (await s.text()).slice(0, 200));
+      T(tag('④ 没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
+    { const s = await stale(); const release = hold(s.S, '/api/game'); await s.pg.reload(); await s.must(async () => await s.pg.evaluate(() => !NBQ_STALE)); await idle();
+      await s.pg.evaluate(id => PARTS.push({ game_id: id, user_id: ME.id, role: 'player', status: 'pending' }), G3); release(); await idle();
+      T(tag('⑤ 取回途中提交的申请不被抹掉'), await s.pg.evaluate(id => PARTS.some(p => p.game_id === id && p.user_id === ME.id), G3));
+      T(tag('⑤ 没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
+    { const s = await stale(); const release = hold(s.S, '/api/game'); s.S.gone = true; await s.pg.reload(); await s.must(async () => await s.pg.evaluate(() => !NBQ_STALE)); await idle();
+      await s.pg.evaluate(id => openApply(id), G3); await s.pg.settle(400);
+      const open_ = () => s.pg.evaluate(() => { const b = document.querySelector('[data-a="doApply"]'); return !!(b && b.closest('.show')) });
+      T(tag('⑥ 前置：申请弹层开着'), await open_()); release();
+      T(tag('⑥ 这一局看不到了：申请弹层收掉'), await s.until(async () => !(await open_())));
+      T(tag('⑥ 没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
   }
   await b.close();
   console.log(`share_link_reload: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
