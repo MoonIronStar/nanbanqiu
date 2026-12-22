@@ -54,6 +54,12 @@
 | location_allow | 发现 | C | 定位授权结果 | result(granted/denied/outside) |
 | map_day | 发现 | C | 地图上换天 | day |
 | map_cluster_open | 发现 | C | 点开地图上的球场 | venue_id |
+| map_open | 地图 | C | 打开地图页（网球墙 / 公共网球场；从不在地图页变成在） | layer(wall/court), via(share/notif/sideline/entry/other) |
+| map_pin_open | 地图 | C | 打开地图上一个点的详情 | layer, place_no, via(link/card/notif) |
+| map_place_start | 地图 | C | 点了「标一个新点」并进入选位置 | layer |
+| map_place_submit | 地图 | C | 提交标点的结果（不记位置和名字） | layer, ok, reason(失败时的服务器错误码), photo(成功时有没有图) |
+| map_feel_submit | 地图 | C | 给一个点写感受的结果（不记内容） | layer, ok, reason(失败时的服务器错误码), photo(成功时有没有图) |
+| map_share | 地图 | C | 分享地图或一个点 | layer, kind(place/layer) |
 | game_select | 球局 | C | 列表里选中（未进详情，PWA 预览） | game_id |
 | game_view | 球局 | C | 打开球局详情（每次打开只记一次） | game_id, venue_id, type, utr, via(list/map/chat/notif/card/mine/detail/link/share_link) |
 | women_lock_view | 球局 | C | 看到女生局锁定页 | game_id, logged_in |
