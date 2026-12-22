@@ -108,8 +108,8 @@ try {
   // 屏蔽 / 少遇到：直接用通知函数验证（线程直接建，避开「能不能私信」的门槛）
   const mkdm = async (a, b) => (await one(`insert into threads(kind, user_a, user_b) values ('dm', least($1::uuid,$2::uuid), greatest($1::uuid,$2::uuid)) on conflict do nothing returning id`, [a, b]) || await one(`select id from threads where kind='dm' and user_a=least($1::uuid,$2::uuid) and user_b=greatest($1::uuid,$2::uuid)`, [a, b])).id;
   const tXC = await mkdm(U.X, U.C);
-  await q(`insert into player_prefs(user_id, target_id, pref) values ($1,$2,'less') on conflict (user_id, target_id) do update set pref='less'`, [U.C, U.X]);
-  await q(`select nbq_chat_notify($1,$2)`, [tXC, U.X]); T('对方把我设成「少遇到」（没有同局）→ 不通知', await nc(U.C, tXC) === 0, await nc(U.C, tXC));
+  await q(`insert into player_prefs(user_id, target_id, pref, mute_dm) values ($1,$2,'less',true) on conflict (user_id, target_id) do update set pref='less', mute_dm=true`, [U.C, U.X]);
+  await q(`select nbq_chat_notify($1,$2)`, [tXC, U.X]); T('对方把我设成「少遇到」并静音私信（没有同局）→ 不通知', await nc(U.C, tXC) === 0, await nc(U.C, tXC));   // 球友偏好 S2：静音改成可选，只设少遇到不静音的情况见 pg/pref_v2_s2
   await q(`delete from player_prefs where user_id=$1 and target_id=$2`, [U.C, U.X]);
   await q(`insert into blocks(blocker_id, blocked_id) values ($1,$2) on conflict do nothing`, [U.C, U.X]);
   await q(`select nbq_chat_notify($1,$2)`, [tXC, U.X]); T('有屏蔽关系 → 不通知', await nc(U.C, tXC) === 0, await nc(U.C, tXC));

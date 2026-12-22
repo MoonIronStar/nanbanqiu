@@ -28,9 +28,9 @@ export function buildSessions(events = rd('events.json'), sched = rd('daily_sche
     return { key: d.date + ':d', stage, ...(extra.length ? { extra } : {}) };
   });
 }
-export function buildContent(seed = rd('preview_seed.json'), events = rd('events.json'), today = '0000-00-00', max = 6) {
+export function buildContent(seed = rd('preview_seed.json'), events = rd('events.json'), today = '0000-00-00') {
   const kick = seed.cards.find(c => c.big?.kind === 'countdown');
-  const evs = events.items.filter(e => e.confidence === 'confirmed' && e.date >= today).sort((a, b) => a.date < b.date ? -1 : 1).slice(0, max);
+  const evs = events.items.filter(e => e.confidence === 'confirmed' && (e.end_date || e.date) >= today).sort((a, b) => a.date < b.date ? -1 : 1);   // 全赛期都写进配置，首页只画最近几张（aoCards）
   const cards = [kick, ...evs.map((e, i) => ({
     id: 'e' + e.id.replace(/[^a-z0-9]/g, '').slice(0, 20), order: i + 2, tone: (i % 4) + 1, eyebrow: e.date.slice(5), title: shortTitle(e.title), to: dayAfter(e.end_date || e.date),
     big: { kind: 'text', value: e.date.slice(5) }, unit: '', body: { kind: 'line', text: (e.location || 'Melbourne Park').slice(0, 40) },

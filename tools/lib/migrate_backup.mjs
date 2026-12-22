@@ -1,0 +1,68 @@
+// 正式库迁移执行前的自动备份（所有者 12-22：「不需要人工 approve，一定要做到自动化流程」）。
+//   以前：删表 / 删列 / 改列类型 / delete 这类撤不回的迁移要所有者在 production-migrate-manual 点批准。
+//   现在：staging-migrate 的 apply 作业在执行前，把这批迁移会动到的表整表复制到正式库的 nbq_backup schema（staging_migrate_check --backup-plan 算出来；
+//   点不出表名的按整个 public 备份），备份成功（单独一个事务、先提交）才执行迁移；失败或超过体积上限就停，不执行。
+//   · 备份只在正式库里，不出库（不进 GitHub 产物、不经任何第三方）；nbq_backup 不给任何角色权限，前台 / 后台接口都读不到
+//   · 执行账号读不全的表（行级安全、又不是主人）就停：不留不全的备份
+//   · 表名 = <标签>__<原表名>，标签 = r<运行号>；nbq_backup.runs 记每次备份了什么；超过 keep 天的自动删掉
+//   · 恢复（所有者或会话在 SQL Editor）：insert into public.<表> select * from nbq_backup."r<运行号>__<表>" …（被删的表：create table public.<表> as table nbq_backup."…"）
+// 用法：node tools/lib/migrate_backup.mjs --run=<运行号> --plan='<JSON>' --files=<逗号分隔> [--max-mb=2048] [--keep-days=30]   → 打印一段 SQL（psql -1 执行）
+import { fileURLToPath } from 'url';
+import path from 'path';
+
+const IDENT = /^[a-z_][a-z0-9_]{0,62}$/;
+const lit = s => "'" + String(s).replace(/'/g, "''") + "'";
+export function backupSql({ run, plan, files = [], maxMb = 2048, keepDays = 30 }) {
+  if (!/^[0-9]{1,20}$/.test(String(run))) throw new Error('run 要是数字（GitHub 运行号）');
+  if (!plan || typeof plan.all !== 'boolean' || !Array.isArray(plan.tables)) throw new Error('plan 格式不对');
+  const bad = plan.tables.filter(t => !IDENT.test(t)); if (bad.length) throw new Error('表名不合法：' + bad.join(','));
+  if (!plan.all && !plan.tables.length) return '';
+  if (!(maxMb > 0 && maxMb <= 100000) || !(keepDays >= 1 && keepDays <= 365)) throw new Error('max-mb / keep-days 超出范围');
+  const tag = 'r' + run, arr = `array[${plan.tables.map(lit).join(', ')}]::text[]`;
+  return `-- nbq migrate backup ${tag}
+do $nbq_backup$
+declare v_tag text := ${lit(tag)}; ts text[]; t text; nm text; tot bigint; old text;
+begin
+  create schema if not exists nbq_backup;
+  revoke all on schema nbq_backup from public;
+  create table if not exists nbq_backup.runs (tag text primary key, files text not null, tables text[] not null, bytes bigint not null, made_at timestamptz not null default now());
+  revoke all on nbq_backup.runs from public;
+  -- 过期清理（${keepDays} 天）
+  for old in select r.tag from nbq_backup.runs r where r.made_at < now() - interval '${keepDays} days' loop
+    for nm in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'nbq_backup' and c.relkind = 'r' and c.relname like old || '\\_\\_%' loop
+      execute format('drop table nbq_backup.%I', nm);
+    end loop;
+    delete from nbq_backup.runs where nbq_backup.runs.tag = old;
+  end loop;
+  if exists (select 1 from nbq_backup.runs r where r.tag = v_tag) then raise notice 'nbq_backup: % 已备份过，跳过', v_tag; return; end if;
+  ts := ${plan.all
+    ? `array(select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r','p','m') and not c.relispartition order by 1)`
+    : `array(select x from unnest(${arr}) x where to_regclass(format('public.%I', x)) is not null order by 1)`};
+  select coalesce(sum(pg_total_relation_size(format('public.%I', x)::regclass)), 0) into tot from unnest(ts) x;
+  if tot > ${maxMb}::bigint * 1024 * 1024 then raise exception 'nbq_backup_too_big: % 字节，超过 ${maxMb} MB 上限，迁移没有执行', tot; end if;
+  -- 行级安全会让复制只拿到一部分行而不报错：执行账号既不能绕过 RLS、又不是表的主人（或表强制 RLS）就停，不留不全的备份
+  if not (select r.rolsuper or r.rolbypassrls from pg_roles r where r.rolname = current_user) then
+    select string_agg(c.relname, ',') into nm from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relname = any(ts) and c.relrowsecurity and (c.relforcerowsecurity or pg_get_userbyid(c.relowner) <> current_user);
+    if nm is not null then raise exception 'nbq_backup_rls: 执行账号读不全这些表（行级安全）：%，迁移没有执行', nm; end if;
+  end if;
+  foreach t in array ts loop
+    nm := v_tag || '__' || t;
+    if char_length(nm) > 63 then raise exception 'nbq_backup_name_too_long: %', t; end if;
+    execute format('create table nbq_backup.%I as table public.%I', nm, t);
+    execute format('revoke all on nbq_backup.%I from public', nm);
+  end loop;
+  insert into nbq_backup.runs(tag, files, tables, bytes) values (v_tag, ${lit(files.join(','))}, ts, tot);
+  raise notice 'nbq_backup: % 备份了 % 张表，共 % 字节', v_tag, coalesce(array_length(ts, 1), 0), tot;
+end $nbq_backup$;
+`;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2), val = k => args.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3);
+  try {
+    const sql = backupSql({ run: val('run'), plan: JSON.parse(val('plan') || 'null'), files: (val('files') || '').split(',').filter(Boolean),
+      maxMb: +(val('max-mb') || 2048), keepDays: +(val('keep-days') || 30) });
+    process.stdout.write(sql);
+  } catch (e) { console.error('migrate_backup: ' + e.message); process.exit(2) }
+}
