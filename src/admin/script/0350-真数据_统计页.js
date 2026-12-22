@@ -13,6 +13,7 @@ const STX_LBL={users:'活跃球友',anon_visitors:'未登录访客',started:'到
   topic_id:'话题',title:'话题',interactions:'互动',body:'内容',venue:'球场',author:'作者',has_photo:'有照片',still_public:'还公开',status:'状态',prev_posts:'上期发布',reply_minutes:'平均回复（分钟）',event:'事件',category:'类别',description:'说明',props:'属性',source:'谁上报',replaced_by:'合并到'};
 Object.assign(STX_LBL,{prompts:'这次打开出了几个提示',shown:'出现',prompt:'提示',suppressed:'被挡',held:'别的提示正开着',busy:'正在打字或看详情',sys_budget:'这次已问过系统权限',ctx_budget:'这次已出过情境提示',outranked:'让给更要紧的',other:'其他原因'});
 Object.assign(STX_LBL,{campaign:'小红书海报（xhs_月日）',applicants:'申请的人',joined:'成局（被接受）的人'});
+const STX_SCR={map_wall:'网球墙地图',map_court:'公共网球场地图'};   // 前台新页面（0210 覆盖层登记）的显示名；老页面名走 SCREENS
 const STX_PCT=new Set(['rate','fill_rate','with_photo','with_topic','with_venue','later','replies_closed']);
 const stxFmt=(k,v)=>v==null?'—':typeof v==='boolean'?(v?'是':'否'):STX_PCT.has(k)&&typeof v==='number'?(v<=1?Math.round(v*100):Math.round(v))+'%':typeof v==='number'?(Number.isInteger(v)?v.toLocaleString('zh-CN'):(+v.toFixed(1)).toLocaleString('zh-CN')):String(v);
 // 每页的卡片：[种类, 标题, 数据源, 选项]；选项 cols = 只显示这些列（顺序），w = 占几栏（共 2 栏）
@@ -40,7 +41,7 @@ async function stxLoad(page){const k=stxKey(page),g=STX.gen;if(STX.loading[k])re
   if(r.ok&&r.body&&r.body.data){STX.cache[k]=r.body.data;delete STX.err[k]}else STX.err[k]=realErr(r);
   if(RL.me&&S.page===page)render()}
 function stxTable(rows,o){const cols=(o&&o.cols)||Object.keys(rows[0]||{});
-  return `<table><thead><tr>${cols.map(c=>`<th>${esc(STX_LBL[c]||c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td${typeof r[c]==='number'?' class="mono"':''}>${esc(c==='member_no'&&r[c]!=null?'#'+String(r[c]).padStart(4,'0'):c==='screen'&&typeof SCREENS!=='undefined'&&(SCREENS.find(s=>s[0]===r[c])||[])[1]||stxFmt(c,r[c]))}</td>`).join('')}</tr>`).join('')}</tbody></table>`}
+  return `<table><thead><tr>${cols.map(c=>`<th>${esc(STX_LBL[c]||c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td${typeof r[c]==='number'?' class="mono"':''}>${esc(c==='member_no'&&r[c]!=null?'#'+String(r[c]).padStart(4,'0'):c==='screen'&&(STX_SCR[r[c]]||typeof SCREENS!=='undefined'&&(SCREENS.find(s=>s[0]===r[c])||[])[1])||stxFmt(c,r[c]))}</td>`).join('')}</tr>`).join('')}</tbody></table>`}
 // 条形图（排名 / 构成）：l = 名字列、v = 数值列、by = 先按这一列合并（比如按设备分开的行合成一条）、n = 最多几条、pct = 显示占比；明细表折叠在下面（导出也用它）
 const STX_OUT={approved:'通过',declined:'婉拒',rejected:'婉拒',full_auto:'满员自动结束',blocked:'被「少遇到」拦下',withdrawn:'自己撤回',expired:'过期没处理',left:'通过后退出',pending:'还在等'};
 function stxBars(rows,o){let rs=rows;if(o.by){const m=new Map();rows.forEach(r=>m.set(r[o.l],(m.get(r[o.l])||0)+(+r[o.v]||0)));rs=[...m].map(([k,v])=>({[o.l]:k,[o.v]:v}))}

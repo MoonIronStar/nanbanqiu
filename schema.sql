@@ -751,6 +751,12 @@ insert into event_definitions (event,category,description,props,source,status,re
  ('location_allow','发现','定位授权结果','result(granted/denied/outside)','client','active',null),
  ('map_day','发现','地图上换天','day','client','active',null),
  ('map_cluster_open','发现','点开地图上的球场','venue_id','client','active',null),
+ ('map_open','地图','打开地图页（网球墙 / 公共网球场；从不在地图页变成在）','layer(wall/court), via(share/notif/sideline/entry/other)','client','active',null),
+ ('map_pin_open','地图','打开地图上一个点的详情','layer, place_no, via(link/card/notif)','client','active',null),
+ ('map_place_start','地图','点了「标一个新点」并进入选位置','layer','client','active',null),
+ ('map_place_submit','地图','提交标点的结果（不记位置和名字）','layer, ok, reason(失败时的服务器错误码), photo(成功时有没有图)','client','active',null),
+ ('map_feel_submit','地图','给一个点写感受的结果（不记内容）','layer, ok, reason(失败时的服务器错误码), photo(成功时有没有图)','client','active',null),
+ ('map_share','地图','分享地图或一个点','layer, kind(place/layer)','client','active',null),
  ('game_select','球局','列表里选中（未进详情，PWA 预览）','game_id','client','active',null),
  ('game_view','球局','打开球局详情（每次打开只记一次）','game_id, venue_id, type, utr, via(list/map/chat/notif/card/mine/detail/link/share_link)','client','active',null),
  ('women_lock_view','球局','看到女生局锁定页','game_id, logged_in','client','active',null),
@@ -881,7 +887,7 @@ update event_definitions set status='deprecated'
    'session_start', 'page_view', 'page_time', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back', 'a2hs_suppressed', 'a2hs_ask', 'prompt_shown', 'prompt_suppressed',
    'analytics_off', 'analytics_on', 'login_open', 'login_send_code', 'login_resend', 'login_verify', 'login_abandon', 'login_lost', 'login_success', 'signup_complete', 'logout', 'account_blocked', 'account_delete', 'account_restore', 'filter_open',
    'filter_reset', 'filter_utr_band', 'filter_type', 'filter_tag', 'filter_radius', 'day_select', 'view_mode', 'loc_suburb_pick', 'location_allow',
-   'map_day', 'map_cluster_open', 'game_select', 'game_view', 'women_lock_view', 'game_create_start', 'game_create_submit', 'game_edit',
+   'map_day', 'map_cluster_open', 'map_open', 'map_pin_open', 'map_place_start', 'map_place_submit', 'map_feel_submit', 'map_share', 'game_select', 'game_view', 'women_lock_view', 'game_create_start', 'game_create_submit', 'game_edit',
    'game_postpone', 'unfilled_action', 'game_cancel_open', 'game_cancel', 'game_apply_open', 'game_apply_submit', 'game_join_instant',
    'apply_withdraw', 'game_leave_open', 'game_leave', 'host_decide', 'host_decline_open', 'req_sort', 'req_expand', 'game_share_open',
    'share_copy_link', 'share_copy_text', 'share_system', 'poster_open', 'poster_download', 'share_xhs_copy', 'calendar_add', 'card_view',
@@ -12458,3 +12464,4 @@ end $$;
 
 insert into schema_migrations(version) values ('20270106_map_import') on conflict do nothing;
 insert into schema_migrations(version) values ('20270107_courts_osm_20261221') on conflict do nothing;   -- 免费公共网球场第一批导入（数据迁移，正文见 server/migrations/20270107_courts_osm_20261221.sql）
+insert into schema_migrations(version) values ('20270108_map_events') on conflict do nothing;
