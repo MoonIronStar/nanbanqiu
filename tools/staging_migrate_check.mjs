@@ -185,7 +185,7 @@ export function additiveIssues(sql, prior = '') {
 //   能撤回的不拦：新建或替换函数 / 视图 / 策略 / 触发器、删函数 / 策略 / 索引 / 触发器 / 视图、grant / revoke、加列、建表、insert（旧定义都在 git 里，重跑即可恢复）。
 //   12-22（所有者「后续全部授权，改为自动化流程，不需要人工批准」）：只有「丢数据」（删表 / 删列 / 改列类型 / delete / truncate / 判断不了的调用）还留人工批；
 //   「改写数据」（update、insert … do update、do 块里只改写不删）自动执行，issue 带 auto:true，只在运行页 / PR 评论里醒目列出。事件字典 event_definitions 的幂等 upsert 不算（可重跑覆盖）。
-const DO_RISK = /\b(update|delete|truncate|drop|execute|perform|call)\b|\bon conflict\b.*\bdo update\b|\btype\b/;
+const DO_RISK = /\b(update|delete|truncate|drop|execute|perform|call|merge)\b|\bon conflict\b.*\bdo update\b|\btype\b/;
 const DROP_KEEP = /^drop (constraint|default|not null|identity|expression)\b/;   // alter table … drop 这几种不丢数据
 //   例外（12-22 所有者「这一类迁移一定要改成自动」）：数据导入 select map_import(…)，四个参数全是字面量。它只新增 / 更新没人动过的待审核点、不删数据，有 map_import_undo。
 //   本批迁移里有人重定义 map_import（函数内容就不是审过的那个了）→ 不认这个例外。
@@ -199,7 +199,7 @@ const TBL = /(?<!\bdo\s+)\b(?:update|delete\s+from|truncate(?:\s+table)?|insert\
 export function touchedTables(stmt) {
   const s = stmt.toLowerCase();
   if (/^(select|with)\b/.test(s) && !/^with\b[\s\S]*\b(update|delete|insert)\b/.test(s)) return ['*'];
-  if (/^drop (schema|type|domain|sequence|extension)\b/.test(s) || (/^do\b/.test(s) && /\b(perform|execute|call|type)\b/.test(s))) return ['*'];
+  if (/^drop (schema|type|domain|sequence|extension)\b/.test(s) || (/^do\b/.test(s) && /\b(perform|execute|call|type|merge)\b/.test(s))) return ['*'];
   const out = new Set();
   for (const m of s.matchAll(TBL)) for (const x of m[1].split(',')) out.add(x.replace(/"/g, '').replace(/^\s*public\s*\.\s*/, '').trim());
   return out.size ? [...out].sort() : ['*'];
@@ -239,6 +239,8 @@ export function irreversibleIssues(sql, { importChanged = redefinesImport(sql) }
         else if (/^alter (column |attribute )?[^ ]+ (set data )?type\b/.test(c)) bad('改列类型', s);
       }
       continue }
+    // create table … as with d as (delete …) / 语句中间的删改：顶层第一个词看不出，一律按删数据、整库备份
+    if (/^create\b[^(]*\btable\b[^(]*\bas\b/.test(s) && /\b(delete\s+from|update|merge)\b/.test(s)) { bad('建表语句里删改数据', s); issues.at(-1).tables = ['*']; continue }
     if (/^delete\b/.test(s) || /^truncate\b/.test(s)) { bad('删除数据', s); continue }
     if (/^update\b/.test(s)) { bad('改写数据', s, true); continue }
     if (/^insert into (public\.)?event_definitions\b/.test(s)) continue;   // 事件字典：幂等 upsert，重跑即恢复
@@ -246,7 +248,7 @@ export function irreversibleIssues(sql, { importChanged = redefinesImport(sql) }
     if (/^do\b/.test(s)) {   // do 块执行时就跑：看块内容，有改写 / 删除 / 调用 / 动态 SQL 就算要批（块内的 ; 已被 $$ 抹掉，这里取到的是整块）
       const body = full.slice(at, at + raw.length).replace(/\s+/g, ' ');
       const b2 = body.replace(/\bdrop (policy|trigger|index|function|view|constraint) /g, ' ');
-      if (DO_RISK.test(b2)) bad('do 块里改写或删除数据', body.trim(), !/\b(delete|truncate|drop|execute|perform|call|type)\b/.test(b2));
+      if (DO_RISK.test(b2)) bad('do 块里改写或删除数据', body.trim(), !/\b(delete|truncate|drop|execute|perform|call|type|merge)\b/.test(b2));
       continue }
     if (!importChanged && IMPORT_CALL.test(s)) continue;
     if (/^(select|with)\b/.test(s)) { bad('执行时可能改数据，判断不了', s); continue }
