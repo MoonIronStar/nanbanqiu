@@ -112,7 +112,7 @@ language plpgsql security definer set search_path = public as $$
 declare u uuid := nbq_gate('apply'); today date; s record; other uuid; o want_slots; v uuid; mlat numeric; mlng numeric; t timestamptz; made int := 0;
 begin
   if not exists (select 1 from cities where key = p_city and status in ('beta','on')) then perform nbq_err('city_closed', p_city); end if;
-  if jsonb_typeof(p_slots) is distinct from 'array' or jsonb_array_length(p_slots) > 21 then perform nbq_err('invalid', 'slots'); end if;
+  if jsonb_typeof(p_slots) is distinct from 'array' or jsonb_array_length(p_slots) > 22 then perform nbq_err('invalid', 'slots'); end if;
   if exists (select 1 from jsonb_array_elements(p_slots) e
               where jsonb_typeof(e) <> 'object' or coalesce(e->>'part', '') not in ('am','pm','eve') or coalesce(e->>'day', '') !~ '^\d{4}-\d{2}-\d{2}$') then
     perform nbq_err('invalid', 'slots'); end if;
@@ -120,11 +120,13 @@ begin
   if p_lat is null then p_lng := null; end if;
   today := city_today(p_city);
 
-  delete from want_slots w where w.user_id = u and w.day >= today;
+  -- 只换格子里看得见的 7 天；「下周同一时间」记在第 8 天（today + 7），格子保存时不动它，到了那一周自然出现在格子里
+  delete from want_slots w where w.user_id = u and w.day between today and today + 6;
   insert into want_slots(user_id, city, day, part, lat, lng)
     select u, p_city, x.day, x.part, round(p_lat, 2), round(p_lng, 2)
       from (select distinct (e->>'day')::date as day, e->>'part' as part from jsonb_array_elements(p_slots) e) x
-     where x.day between today and today + 6 and nbq_want_time(p_city, x.day, x.part) > now();
+     where x.day between today and today + 7 and nbq_want_time(p_city, x.day, x.part) > now()
+    on conflict do nothing;
   -- 取消掉的时间：还没成局的配对一起撤掉（对方那边安静地消失）
   delete from want_matches m where u in (m.user_a, m.user_b) and m.game_id is null and m.starts_at > now()
      and not exists (select 1 from want_slots w where w.user_id = u and w.city = m.city and w.day = m.day and w.part = m.part);

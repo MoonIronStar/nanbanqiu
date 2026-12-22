@@ -50,7 +50,7 @@ try {
   r = await set('D', [{ day: d1, part: 'am' }]); T('没同意球友约定 → pact_required', r.j.error === 'pact_required', r);
   r = await set('A', [{ day: d1, part: 'night' }]); T('时段写错 → invalid', r.s === 422 && r.j.error === 'invalid', r);
   r = await set('A', 'x'); T('slots 不是数组 → invalid', r.j.error === 'invalid', r);
-  r = await set('A', Array.from({ length: 22 }, () => ({ day: d1, part: 'am' }))); T('超过 21 个 → invalid', r.j.error === 'invalid', r);
+  r = await set('A', Array.from({ length: 23 }, () => ({ day: d1, part: 'am' }))); T('超过 22 个 → invalid', r.j.error === 'invalid', r);
 
   let s = await state(null); T('没登录能看：7 天、都没人', s.days.length === 7 && !slot(s, d1, 'am').others && !s.matches.length, s);
   r = await set('A', [{ day: d1, part: 'am' }, { day: d2, part: 'eve' }, { day: past, part: 'am' }]); T('A 存两个时间，没有配对', r.s === 200 && r.j.matched === 0, r);
@@ -97,6 +97,13 @@ try {
   T('重新点上会再配', !!m3);
   await q(`update want_matches set starts_at = now() - interval '1 minute' where id=$1`, [m3.id]);
   r = await call('POST', `/api/want/matches/${m3.id}/go`, tk.A); T('时间过了 → state_changed', r.j.error === 'state_changed', r);
+
+  // 下周同一时间（第 8 天）：记得下；之后在格子里保存不会把它冲掉
+  const [{ d8, d9 }] = await q(`select (city_today('melb')+7)::text d8, (city_today('melb')+8)::text d9`);
+  await set('A', [{ day: d8, part: 'am' }, { day: d9, part: 'am' }]);
+  await set('A', [{ day: d1, part: 'pm' }]);
+  T('第 8 天记下了、第 9 天丢掉', (await q(`select count(*) filter (where day=$2)::int a, count(*) filter (where day=$3)::int b from want_slots where user_id=$1`, [who.A, d8, d9]))[0].a === 1
+    && (await q(`select count(*)::int n from want_slots where user_id=$1 and day=$2`, [who.A, d9]))[0].n === 0);
 
   // 注销清理
   await q(`update users set status='deleted', status_since=now() where id=$1`, [who.B]);
