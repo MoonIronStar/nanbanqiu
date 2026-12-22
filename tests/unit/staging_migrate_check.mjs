@@ -141,6 +141,7 @@ for (const [name, sql] of [['列清单', 'create table t2(id, nick) as with d as
   ['unlogged', 'create unlogged table t5 (id) as with d as (delete from users returning id) select id from d;']]) {
   const issues = irreversibleIssues(sql), p = batchPlan([sql], issues);
   T(`建表接删数据（${name}）→ 整库备份`, p.all === true, JSON.stringify(p)) }
+T('带列清单的建表里调函数也记进 calls', (batchPlan(['create table t(a) as select wipe()'], []).calls || []).includes('wipe'));
 T('生成列不算建表接查询', irreversibleIssues('create table g (a int, b int generated always as (a * 2) stored, c text default cast(1 as text));').length === 0);
 manual('inherits', `create table if not exists t (x int) inherits (users);`);
 manual('同名旧视图', `create table if not exists v_contacts(a int); grant select on v_contacts to nbq_user;`);
