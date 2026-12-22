@@ -18,8 +18,8 @@ function aoTrackSync(){try{const on=aoAt()&&!!document.getElementById('aoPage')&
 addEventListener('hashchange',()=>setTimeout(aoTrackSync,0));
 const AO_WRITES=[['PUT',/^\/api\/watch\/follow$/,'ao_follow',b=>({player:String(b&&b.player||'').slice(0,40),on:!!(b&&b.on)})],
   ['PUT',/^\/api\/watch\/attend$/,'ao_attend',b=>({session:String(b&&b.session||'').slice(0,40),on:!!(b&&b.on)})],
-  ['PUT',/^\/api\/watch\/vote$/,'ao_vote',b=>({poll:String(b&&b.poll||'').slice(0,40),choice:+(b&&b.choice)||0})],
-  ['POST',/^\/api\/watch\/posts$/,'ao_post_submit',b=>({kind:b&&b.meet?'meet':'chat',where:b&&b.session?'session':b&&b.player?'player':'none'})],
+  ['PUT',/^\/api\/watch\/vote$/,'ao_vote',b=>({poll:String(b&&b.poll||'').slice(0,40)})],
+  ['POST',/^\/api\/watch\/posts$/,'ao_post_submit',b=>({kind:b&&b.wall?'wall':b&&b.meet?'meet':'chat',where:b&&b.session?'session':b&&b.player?'player':'none'})],
   ['POST',/^\/api\/watch\/posts\/[^/]+\/([a-z_]+)$/,'ao_group',(b,m)=>({act:['join','leave','cancel','kick'].includes(m[1])?m[1]:'other'})],
   ['POST',/^\/api\/threads\/[^/]+\/messages$/,'ao_chat_send',()=>({})],['POST',/^\/api\/sideline\/posts\/[^/]+\/replies$/,'ao_reply_submit',()=>({})]];
 function aoTrackWrite(m,path,b,r){try{if(!r||r.code==='offline'||(r.code==='login_required'&&!r.status&&!r.ok&&aoUid()==null))return;const w=AO_WRITES.find(x=>x[0]===m&&x[1].test(path));
