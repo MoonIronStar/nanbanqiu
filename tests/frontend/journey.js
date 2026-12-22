@@ -1,0 +1,73 @@
+// 提醒系统 v2（开关 NBQ_JOURNEY_ON，方案 docs/design/提醒系统v2_方案.md）：真浏览器里的场景。规则本身在 tests/unit/journey.mjs。
+//   ① iPhone Safari 首访：不弹任何层  ② 第 2 次打开：放到桌面演示屏（只一个）  ③ 开关关：定位照旧自动问、发现页没有那一行  ④ 开关开：不自动问定位，有「用我的位置排序」，点了才问
+//   ⑤ 微信打开不弹层  ⑥ 深链进来不弹  ⑦ 安卓没有安装事件不弹  ⑧ 图标打开 + 已登录 + 通知没开、第 2 次打开：软提示一次，「暂不」记账号级次数
+//   ⑨ 本机存储读不出：不报错、不比开关关时打扰得多
+//   查不到什么：真机上的系统权限框、iOS 实际样子（真机清单）。
+const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
+const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ';
+const UA = { ios: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', wx: IOS + 'Mobile/15E148 MicroMessenger/8.0', android: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36' };
+(async () => {
+  const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+  const html = fs.readFileSync(path.join(DIR, '南伴球_PWA.html'));
+  // o: ua, flag, ls(预置本机键), app(桌面图标), url
+  const mk = async o => {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: o.ua || UA.ios, hasTouch: true, isMobile: true });
+    await ctx.addInitScript(([flag, ls, app]) => { try { if (!sessionStorage.getItem('t_init')) { sessionStorage.setItem('t_init', '1'); localStorage.setItem('nbq_ff_journey', flag); localStorage.setItem('nbq_intro', JSON.stringify({ off: 1 })); localStorage.setItem('nbq_ff_intro', '0'); Object.entries(ls).forEach(([k, v]) => localStorage.setItem(k, v)) } } catch (_) { }
+      if (app) { Object.defineProperty(navigator, 'standalone', { get: () => true }); window.PushManager = window.PushManager || function () { }; window.Notification = { permission: 'default', requestPermission: async () => 'default' } } }, [o.flag === false ? '0' : '1', o.ls || {}, !!o.app]);
+    const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.test/' + (o.url || '')); await pg.settle(700);
+    const sheet = () => pg.evaluate(() => { const e = document.querySelector('#sheet.show'); return e ? e.innerText.replace(/\s+/g, ' ') : '' });
+    const later = async () => { await pg.waitForTimeout(5600); await pg.settle(300) };
+    return { ctx, pg, errs, sheet, later, done: async () => { T((o.name || '') + ' 页面没有脚本错误', errs.length === 0, errs); await ctx.close() } } };
+
+  let s = await mk({ name: '①' }); await s.later();
+  T('① iPhone Safari 首访：什么层都不弹（含定位、放到桌面）', await s.sheet() === '', await s.sheet());
+  T('① 发现页有一行「用我的位置排序」', await s.pg.evaluate(() => !!document.querySelector('[data-a="jnGeo"]')));
+  await s.done();
+
+  s = await mk({ name: '②', ls: { nbq_jn_opens: '1' } }); await s.later();
+  const t2 = await s.sheet();
+  T('② 第 2 次打开：弹放到桌面，记了一次被动提示', /放到桌面/.test(t2) && await s.pg.evaluate(() => JSON.parse(localStorage.getItem('nbq_a2hs_v2') || '{}').passive_count === 1), t2);
+  await s.done();
+
+  s = await mk({ name: '③', flag: false }); await s.pg.waitForTimeout(800);
+  T('③ 开关关：照旧自动问定位，发现页没有那一行', /发现附近的球局/.test(await s.sheet()) && await s.pg.evaluate(() => !document.querySelector('[data-a="jnGeo"]')), await s.sheet());
+  await s.done();
+
+  s = await mk({ name: '④' });
+  await s.pg.evaluate(() => { window.__geo = 0; navigator.geolocation.getCurrentPosition = () => { window.__geo++ } });
+  T('④ 开关开：没点之前不请求定位', await s.pg.evaluate(() => window.__geo === 0) && await s.sheet() === '');
+  await s.pg.evaluate(() => document.querySelector('[data-a="jnGeo"]').click()); await s.pg.settle(400);
+  T('④ 点「用我的位置排序」才请求定位', await s.pg.evaluate(() => window.__geo === 1), await s.pg.evaluate(() => window.__geo));
+  await s.pg.evaluate(() => { closeSheet(); document.querySelector('[data-mode="map"]') && document.querySelector('[data-mode="map"]').click() }); await s.pg.settle(500);
+  T('④ 点「地图」时问一次定位（有地图切换时）', await s.pg.evaluate(() => !document.querySelector('[data-mode="map"]')) || /发现附近的球局/.test(await s.sheet()), await s.sheet());
+  await s.done();
+
+  s = await mk({ name: '⑤', ua: UA.wx, ls: { nbq_jn_opens: '3' } }); await s.later();
+  T('⑤ 微信打开：不弹层', await s.sheet() === '', await s.sheet()); await s.done();
+
+  s = await mk({ name: '⑥', url: '#/g/nope', ls: { nbq_jn_opens: '3' } }); await s.later();
+  T('⑥ 深链进来：不弹放到桌面 / 定位', !/放到桌面|发现附近/.test(await s.sheet()), await s.sheet()); await s.done();
+
+  s = await mk({ name: '⑦', ua: UA.android, ls: { nbq_jn_opens: '3' } }); await s.later();
+  T('⑦ 安卓没有安装事件：不主动弹', await s.sheet() === '', await s.sheet()); await s.done();
+
+  s = await mk({ name: '⑧', app: true, ls: { nbq_jn_opens: '3' } });
+  await s.pg.evaluate(() => setWho('jason', true)); await s.later();
+  const t8 = await s.sheet();
+  T('⑧ 图标打开 + 已登录 + 通知没开：出通知软提示（不是系统框）', /球友回复，马上知道/.test(t8) && /开启通知/.test(t8) && /暂不/.test(t8), t8);
+  T('⑧ 记了账号级 shown', await s.pg.evaluate(() => (ME.prompts && ME.prompts.push.shown_count === 1) && JSON.parse(localStorage.getItem('nbq_jn_prompts')).push.shown_count === 1));
+  await s.pg.evaluate(() => document.querySelector('#sheet [data-a="jnLater"]').click()); await s.pg.settle(400);
+  T('⑧ 点「暂不」：关掉并记 dismiss', await s.sheet() === '' && await s.pg.evaluate(() => ME.prompts.push.dismiss_count === 1), await s.sheet());
+  await s.pg.evaluate(() => nbqJnOpen()); await s.pg.settle(300);
+  T('⑧ 同一次打开不再弹第二个', await s.sheet() === '', await s.sheet()); await s.done();
+
+  s = await mk({ name: '⑨', ls: { nbq_jn_prompts: '{坏的', nbq_a2hs_v2: '{坏的', nbq_jn_opens: 'x' } }); await s.later();
+  T('⑨ 本机记录读坏了：按首访处理（不弹、不报错）', await s.sheet() === '', await s.sheet()); await s.done();
+
+  await b.close(); console.log(`journey: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+})();
