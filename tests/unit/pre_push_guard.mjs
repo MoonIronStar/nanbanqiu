@@ -70,5 +70,7 @@ try {
   T('没有在跑的 tests：放行、不提示', st === 0 && !/nbq:(block|warn)/.test(o), o);
   [st, o] = up('6', { GHRUNS: 'fail' });
   T('读不到运行状态：不拦', st === 0 && !/nbq:block/.test(o), o);
+  // 一个提交的运行记录会超过 30 条（多工作流 + 重跑）：默认页取不全，正在跑的 tests 会漏看（和 gate / ci_wait 同口径，#1283）
+  T('查运行记录按 100 条分页', /actions\/runs\?head_sha=\$hs&per_page=100"/.test(fs.readFileSync(new URL('../../.githooks/pre-push', import.meta.url), 'utf8')));
 } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
 console.log(`pre_push_guard: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
