@@ -73,8 +73,8 @@ const H = 3600e3;
     T(F + ' 要报名 / 只给会员的折叠：「还有 2 家…」，点开两行', await E(pg, () => /还有 2 家要报名或只给会员/.test(document.querySelector('[data-csn="rest"]').textContent)) &&
       await (async () => { await pg.click('[data-csn="rest"]'); await pg.settle(200); return E(pg, () => document.querySelectorAll('#snBody .csn-row').length === 2 && /只给会员/.test(document.querySelector('#snBody .csn-list.rest').textContent)) })());
     // 版面：不横向溢出；长名字省略不撑开
-    T(F + ' 版面：页面不横向溢出，长俱乐部名在卡片里省略', await E(pg, () => { const b = document.getElementById('snBody'), c = [...document.querySelectorAll('#snBody .csn-card')].find(x => /Very Long/.test(x.textContent)), n = c && c.querySelector('.csn-n b');
-      return b.scrollWidth <= b.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1 && n && n.scrollWidth > n.clientWidth && c.scrollWidth <= c.clientWidth + 1 }));
+    T(F + ' 版面：页面不横向溢出' + (web ? '' : '，长俱乐部名在卡片里省略'), await E(pg, w => { const b = document.getElementById('snBody'), c = [...document.querySelectorAll('#snBody .csn-card')].find(x => /Very Long/.test(x.textContent)), n = c && c.querySelector('.csn-n b');
+      return b.scrollWidth <= b.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1 && n && (w || n.scrollWidth > n.clientWidth) && c.scrollWidth <= c.clientWidth + 1 }, web));   // 电脑宽，长名字放得下，只查不溢出
     // 时间过去：19:45 → 进行中；切回前台就更新
     await later(pg, 105); await pg.settle(300);
     T(F + ' 19:45 切回前台：Patterson「已开始」、Mentone「进行中 · 到 21:30」、20:00 那家「15 分钟后开始」', await (async () => { const c = await cards(pg); return c[0].includes('已开始') && c[1].includes('进行中 · 到 21:30') && c[2].includes('15 分钟后开始') })(), await cards(pg));
@@ -99,7 +99,7 @@ const H = 3600e3;
       await E(pg, () => (document.getElementById('snDet') || {}).innerHTML.slice(0, 300)));
     if (web) {
       await pg.keyboard.press('Escape'); await wait(pg, () => location.hash === '#/social');
-      T('Web Esc：关掉详情，回到列表', location && await E(pg, () => document.getElementById('snDet').hidden && !document.getElementById('snPage').hidden));
+      T('Web Esc：关掉详情，回到列表', await E(pg, () => document.getElementById('snDet').hidden && !document.getElementById('snPage').hidden));
       await pg.click('#snBody .csn-card >> nth=0'); await wait(pg, () => location.hash === '#/social/2');
       await pg.mouse.click(200, 500); await wait(pg, () => location.hash === '#/social');   // 点左边的遮罩
       T('Web 点遮罩：也关掉详情（走同一个关闭）', await E(pg, () => document.getElementById('snDet').hidden && location.hash === '#/social'));
