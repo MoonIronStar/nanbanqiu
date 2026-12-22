@@ -1,0 +1,94 @@
+// 不再碰面 N1a（方案 docs/design/球友偏好方案.md §15.4，ADR 0031 补充 1，迁移 20270114_no_meet_games）：
+//   局的双向不可见（发起人或已加入的人里有 TA → 公开局看不到），加入 / 申请 / 通过时按普通「满员」处理，对方看不出原因。
+//   以前台球友身份按 API 的写法调用（begin; set local role nbq_user; set_config('nbq.uid', …); select api_xxx(…); commit）。
+import { createRequire } from 'module'; import path from 'path'; import fs from 'fs'; import { fileURLToPath } from 'url';
+import { startCluster, loadSchema } from './cluster.mjs';
+const require = createRequire(import.meta.url); const pg = require('pg');
+const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
+
+const c = startCluster(); let pool;
+try {
+  c.createdb('nbq');
+  const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
+  pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
+  const q = (s, p) => pool.query(s, p), one = async (s, p) => (await q(s, p)).rows[0];
+  const call = async (uid, sql, params) => { const cl = await pool.connect();
+    try { await cl.query('begin'); await cl.query('set local role nbq_user'); if (uid) await cl.query(`select set_config('nbq.uid', $1, true)`, [uid]);
+      const r = await cl.query(sql, params); await cl.query('commit'); return { ok: true, v: r.rows[0] && Object.values(r.rows[0])[0], rows: r.rows } }
+    catch (e) { await cl.query('rollback').catch(() => { }); return { ok: false, err: e.message } } finally { cl.release() } };
+  const is = (r, code) => !r.ok && r.err === code;
+  const id = n => '00000000-0000-0000-0000-0000000000' + String(n).padStart(2, '0');
+  const U = { H: 1, A: 2, B: 3, X: 4, H2: 5 }; for (const k in U) U[k] = id(U[k]);
+  await q(`insert into suburbs(name,postcode,centroid) values ('Brighton','3186','POINT(145 -37.9)')`);
+  for (const k in U) await q(`insert into users(id,phone_e164,nickname,utr,gender,pact_accepted_at) values ($1,$2,$3,5,'m',now())`, [U[k], '+614000000' + U[k].slice(-2), k]);
+  const V = id(90); await q(`insert into venues(id,name,short_name,suburb,postcode,location,surfaces,status) values ($1,'Brighton TC','Brighton TC','Brighton','3186','POINT(145 -37.9)','{hard}','active')`, [V]);
+  let n = 0; const game = async (host, mode = 'approve', start = "now() + interval '30 hours'") => (await one(`insert into games(share_code,host_id,venue_id,starts_at,duration_min,game_type,capacity,utr_min,utr_max,visibility,join_mode)
+    values ($1,$2,$3,${start},90,'doubles',4,3,7,'public',$4) returning id`, ['nm' + (++n), host, V, mode])).id;
+  const join = (g, u, st = 'approved') => q(`insert into game_participants(game_id,user_id,status,approved_at) values ($1,$2,$3::part_status, case when $3::text = 'approved' then now() end)`, [g, u, st]);
+  const sees = async (u, g) => +(await call(u, `select count(*) from api_game_cards where id = $1`, [g])).v === 1;
+  const part = async (g, u) => await one(`select status::text, decline_reason from game_participants where game_id=$1 and user_id=$2`, [g, u]);
+  let r;
+
+  // 没有不再碰面时一切照常（基线）
+  const G0 = await game(U.H); await join(G0, U.B);
+  T('基线：没设时 A 看得到 B 已加入的局', await sees(U.A, G0));
+
+  await q(`insert into blocks(blocker_id, blocked_id) values ($1,$2)`, [U.A, U.B]);   // A 对 B 点了不再碰面
+
+  // ---------- ① 别人发起、对方已加入的局：双向不可见 ----------
+  T('别人的局里有 B（已加入）→ A 看不到', !(await sees(U.A, G0)));
+  T('第三人 X 照常看得到', await sees(U.X, G0));
+  T('B 自己照常看得到（已加入）', await sees(U.B, G0));
+  const G1 = await game(U.H); await join(G1, U.A);
+  T('别人的局里有 A（已加入）→ B 也看不到（双向）', !(await sees(U.B, G1)));
+  T('A 照常看得到自己已加入的局', await sees(U.A, G1));
+  const Gp = await game(U.H); await join(Gp, U.B, 'pending');
+  T('B 只是待确认（还没加入）→ A 仍看得到', await sees(U.A, Gp));
+
+  // ---------- ② 加入 / 申请：按普通「满员」处理，不报 blocked ----------
+  r = await call(U.A, `select api_apply($1)`, [G0]); T('A 申请有 B 的局 → game_full（与满员相同）', is(r, 'game_full'), r);
+  const Gi = await game(U.H, 'instant', "now() + interval '1 hour'"); await join(Gi, U.B);
+  r = await call(U.A, `select api_join($1)`, [Gi]); T('A 直接加入有 B 的局 → game_full', is(r, 'game_full'), r);
+  const GB = await game(U.B);
+  T('B 发起的局 A 看不到', !(await sees(U.A, GB)));
+  r = await call(U.A, `select api_apply($1)`, [GB]); T('A 申请 B 发起的局 → not_found（局本来就看不到，与已结束相同）', is(r, 'not_found'), r);
+  const GA = await game(U.A);
+  r = await call(U.B, `select api_apply($1)`, [GA]); T('被设的 B 申请 A 发起的局 → not_found（看不出被设）', is(r, 'not_found'), r);
+  r = await call(U.X, `select api_apply($1)`, [GA]); T('第三人 X 申请 A 的局照常', r.ok, r);
+
+  // ---------- ③ 两人都在等确认：先通过的一方，另一方按满员自动结束 ----------
+  const G2 = await game(U.H2);
+  T('A 申请（B 还没加入）', (await call(U.A, `select api_apply($1)`, [G2])).ok);
+  T('B 申请', (await call(U.B, `select api_apply($1)`, [G2])).ok);
+  r = await call(U.H2, `select api_approve($1,$2)`, [G2, U.B]); T('发起人通过 B', r.ok, r);
+  T('A 的申请按满员自动结束', JSON.stringify(await part(G2, U.A)) === JSON.stringify({ status: 'rejected', decline_reason: 'full_auto' }), await part(G2, U.A));
+  T('A 收到普通的「满员」通知', !!(await one(`select 1 x from notifications where user_id=$1 and game_id=$2 and kind='full'`, [U.A, G2])));
+  r = await call(U.H2, `select api_approve($1,$2)`, [G2, U.A]); T('发起人再点通过 A → 状态已变（与普通满员后点通过相同）', !r.ok, r);
+
+  // ---------- ④ 兜底：绕过前面的检查直接通过 / 直接加入，也按满员处理 ----------
+  const G3 = await game(U.H); await join(G3, U.B); await join(G3, U.A, 'pending');
+  await q(`update game_participants set status='approved', approved_at=now() where game_id=$1 and user_id=$2`, [G3, U.A]);
+  T('通过时局里已有 B → 按满员自动结束', (await part(G3, U.A)).decline_reason === 'full_auto', await part(G3, U.A));
+  const G4 = await game(U.H); await join(G4, U.B);
+  r = await q(`insert into game_participants(game_id,user_id,status,via,approved_at) values ($1,$2,'approved','instant',now())`, [G4, U.A]).then(() => ({ ok: true }), e => ({ ok: false, err: e.message }));
+  T('直接写入已加入 → game_full，整笔失败', is(r, 'game_full'), r);
+
+  // ---------- ⑤ 设之前已经一起在的局：双方照常可见（由前台提醒，N2） ----------
+  const G5 = await game(U.H); await q(`delete from blocks`); await join(G5, U.A); await join(G5, U.B); await q(`insert into blocks(blocker_id, blocked_id) values ($1,$2)`, [U.A, U.B]);
+  T('设之前已一起加入的局：A、B 都照常看得到', (await sees(U.A, G5)) && (await sees(U.B, G5)));
+
+  // ---------- ⑥ 恢复：删掉 blocks 后一切回到原样 ----------
+  await q(`delete from blocks`);
+  T('恢复后 A 又看得到有 B 的局', await sees(U.A, G0));
+  r = await call(U.A, `select api_apply($1)`, [G0]); T('恢复后 A 可以申请', r.ok, r);
+
+  // ---------- ⑦ 迁移可重复执行，函数与 schema.sql 一致 ----------
+  const src = async fn => (await one(`select prosrc from pg_proc where proname = $1`, [fn])).prosrc;
+  const before = await Promise.all(['game_visible', 'nbq_join_checks', 'nbq_nomeet_in_game', 'gp_nomeet_guard', 'gp_nomeet_after'].map(src));
+  const MIG = fs.readFileSync(path.join(DIR, 'server/migrations/20270114_no_meet_games.sql'), 'utf8');
+  r = await q(MIG).then(() => q(MIG)).then(() => ({ ok: true }), e => ({ ok: false, err: e.message })); T('迁移连跑两次不报错', r.ok, r);
+  const after = await Promise.all(['game_visible', 'nbq_join_checks', 'nbq_nomeet_in_game', 'gp_nomeet_guard', 'gp_nomeet_after'].map(src));
+  T('迁移里的函数与 schema.sql 一致', JSON.stringify(before) === JSON.stringify(after));
+} catch (e) { fail++; console.log('FAIL 异常 ' + e.stack) } finally { await pool?.end(); c.stop() }
+console.log(`no_meet: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
