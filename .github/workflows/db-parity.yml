@@ -1,4 +1,6 @@
 name: db-parity
+# 运行名带范围：merge_drift --db-parity 靠它认「这次只核对了哪几个迁移」（#1603）；没填 mine = full（完整严格比对）
+run-name: ${{ inputs.mine && format('db-parity scoped {0}', inputs.mine) || 'db-parity full' }}
 # 手动触发：核对 测试库 和 正式库 的结构是否一致（只读 select，不改库）。结果写在运行页的 Summary 里。
 # 需要在 GitHub → Settings → Secrets and variables → Actions 里由你自己填两个 Secret（连接串不经过 Claude）：
 #   NBQ_DB_URL_STAGING  测试库 Session pooler 连接串：staging 环境和 production 环境各放一份（11-11 核对：没有仓库级 Secret，避免分支里的工作流直接读到）
@@ -9,6 +11,12 @@ on:
       confirm:
         description: '这个流程会连正式库（只读）。输入 production 确认'
         required: true
+      mine:
+        description: '只核对本 PR 的迁移：版本号，逗号分隔（不填 = 完整比对）。别的未合并 PR 的迁移不算红'
+        required: false
+      ref:
+        description: 'mine 要填时必填：本 PR 的分支名（从这里取迁移文件内容，只当数据读，不执行）'
+        required: false
 permissions:
   contents: read
 jobs:
@@ -25,11 +33,24 @@ jobs:
         env: { A: "${{ secrets.NBQ_DB_URL_STAGING }}", B: "${{ secrets.NBQ_DB_URL_PROD }}" }
         run: |
           [ -n "$A" ] && [ -n "$B" ] || { echo "::error::还没填 NBQ_DB_URL_STAGING / NBQ_DB_URL_PROD（Settings → Secrets and variables → Actions）"; exit 1; }
+      - name: 取本 PR 的迁移（只读文件内容）
+        if: inputs.mine != ''
+        env: { MINE: "${{ inputs.mine }}", REF: "${{ inputs.ref }}" }
+        run: |
+          printf '%s' "$REF" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$' && ! printf '%s' "$REF" | grep -q '\.\.' || { echo "::error::mine 要同时填合法的 ref（分支名）"; exit 1; }
+          git fetch -q origin "+refs/heads/$REF:refs/remotes/origin/nbq-target" || { echo "::error::找不到分支 $REF"; exit 1; }
+          mkdir -p /tmp/mine
+          for v in $(printf '%s' "$MINE" | tr ',' ' '); do
+            printf '%s' "$v" | grep -Eq '^20[0-9]{6}_[a-z0-9_]+$' || { echo "::error::版本号不合法：$v"; exit 1; }
+            [ -f "server/migrations/$v.sql" ] && { echo "::error::$v 已在 main，不属于「未合并」的迁移，不能放进 mine"; exit 1; }
+            git show "origin/nbq-target:server/migrations/$v.sql" > "/tmp/mine/$v.sql" || { echo "::error::分支 $REF 里没有 $v"; exit 1; }
+          done
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
       - name: 对比
         env:
           NBQ_DB_URL: ${{ secrets.NBQ_DB_URL_STAGING }}
           NBQ_DB_URL_B: ${{ secrets.NBQ_DB_URL_PROD }}
+          NBQ_PARITY_MINE_DIR: ${{ inputs.mine != '' && '/tmp/mine' || '' }}
         run: |
           set +e
           bash tools/db_parity.sh --diff > /tmp/out.txt 2>&1; code=$?

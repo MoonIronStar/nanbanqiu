@@ -44,6 +44,7 @@ try {
   T('首次执行后版本已登记', !!(await one(`select 1 x from schema_migrations where version='20261226_pref_v2'`)));
   // 导出合并（20270105）：pref_v2 和地图迁移各改过 api_export_me，最终版本两边都有；重跑本迁移后按顺序把它补回
   r = await q(fs.readFileSync(path.join(DIR, 'server/migrations/20270105_pref_export_merge.sql'), 'utf8')).then(() => ({ ok: true }), e => ({ ok: false, err: e.message })); T('导出合并迁移可重复执行', r.ok, r);
+  r = await q(fs.readFileSync(path.join(DIR, 'server/migrations/20270108_export_msg_visible.sql'), 'utf8') + fs.readFileSync(path.join(DIR, 'server/migrations/20270112_pref_export_v3.sql'), 'utf8')).then(() => ({ ok: true }), e => ({ ok: false, err: e.message })); T('导出第 3 版（消息可见范围之后）可重复执行', r.ok, r);
   await q(`delete from player_prefs where user_id=$1`, [U.K]);
   r = await q(`insert into player_prefs(user_id,target_id,pref,reason) values ($1,$2,'more','level')`, [U.K, U.F]).then(() => ({ ok: true }), e => ({ ok: false, err: e.message }));
   T('约束：多遇到不能带原因', !r.ok, r);
@@ -90,7 +91,7 @@ try {
   const evs = await sev('less_effect'); T('静音挡下时记一条 less_effect(type=dm)，记在设置的人名下、不带对方', evs.length === before + 1 && JSON.stringify((await sev('less_effect', U.E)).at(-1)) === '{"type":"dm"}' && (await sev('less_effect', U.D)).length === 0, evs);
   const GG = (await one(`insert into games(share_code,host_id,venue_id,starts_at,duration_min,game_type,capacity,utr_min,utr_max) values ('gg',$1,$2,now()+interval '3 days',90,'doubles',4,3,7) returning id`, [U.D, V])).id;
   await q(`insert into game_participants(game_id,user_id,status,approved_at) values ($1,$2,'approved',now())`, [GG, U.E]);
-  const tg = (await one(`insert into threads(kind,game_id) values ('game',$1) returning id`, [GG])).id;
+  const tg = (await one(`select id from threads where kind='game' and game_id=$1`, [GG]) || await one(`insert into threads(kind,game_id) values ('game',$1) returning id`, [GG])).id;   // #1616 起建局时会自带群聊
   await q(`select nbq_chat_notify($1,$2)`, [tg, U.D]); T('球局群聊不受静音影响', await nc(U.E, tg) === 1);
   r = await one(`select * from less_effect_counts(now()-interval '1 day', now()+interval '1 minute') where type='dm'`); T('统计 less_effect_counts 读服务端事件', r && +r.n >= 1 && +r.people >= 1, r);
   T('服务端事件不进客户端事件表（不算活跃用户）', +(await one(`select count(*) n from events where event in ('less_effect','follow_notify')`)).n === 0);

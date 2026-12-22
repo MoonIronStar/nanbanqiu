@@ -1,5 +1,5 @@
 // PR 描述核对：入口清单必填、真机两项合并时必须已勾
-import { checkBody, addedLines } from '../../tools/pr_body_check.mjs';
+import fs from 'fs'; import { checkBody, addedLines, fsScenarios } from '../../tools/pr_body_check.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x ? ' ' + JSON.stringify(x) : '')) };
 const TBL = '## 入口清单\n| 入口 | 写服务器 | 读回 | 测试 |\n|---|---|---|---|\n| 球员卡点印象 | 是 PUT recap | /api/me/after | real_after |\n';
 const BIG = '- [x] 较大风险　- [ ] 小修小补\n', R1 = '- [ ] 真机：刷新后还在\n', R2 = '- [ ] 真机：换设备 / 换浏览器登录同一账号还在\n';
@@ -114,4 +114,24 @@ T('普通前台改动（不碰输入 / 弹层）→ 不要求', !noDev(TBL + RIS
 T('模板占位「1. （…）」没填 → 不算', noDev(TBL + RISK + '## 真机清单\n- [ ] 1. （预览站点哪几下、期望看到什么）\n', KB));
 T('inputs.json 改了也算', noDev(TBL + RISK, ['tests/spec/inputs.json']));
 T('只改文档 → 不要求', !noDev('x', ['docs/a.md', '.claude/skills/x/SKILL.md']));
+// 12-21（R029）：真机清单点名的 ?xxx= 开关，tests/ 里必须有同名用例
+import { deviceFlags } from '../../tools/pr_body_check.mjs';
+const D21 = { created: '2026-12-21T01:00:00Z' }, FB = '## 真机清单\n- [ ] 1. 预览站打开 /?locold=1，位置条显示「N 天前」\n', fb = (flagTest, o = D21) => checkBody(TBL + RISK + FB, SRC, { ...o, flagTest }).some(x => /预览开关/.test(x));
+T('抽出 ?xxx= 开关名（清单和「真机怎么测」都认）', JSON.stringify(deviceFlags(FB + '真机怎么测：打开 /?a_b=1&nbqx=2\n')) === JSON.stringify(['locold', 'a_b', 'nbqx']), deviceFlags(FB + '真机怎么测：打开 /?a_b=1&nbqx=2\n'));
+T('开关在 tests/ 里没有用例 → 拦', fb(() => false));
+T('开关有用例 → 过', !fb(() => true));
+T('12-21 前开的 PR 不卡', !fb(() => false, { created: '2026-12-20T01:00:00Z' }));
+T('没传 flagTest（离线单测）→ 不查', !fb(null));
+T('正文别处出现的 ?x= 不算（只看真机清单 / 真机怎么测）', deviceFlags('关联 https://a.b/c?id=1\n').length === 0);
+// 12-22：自动测试顶替「刷新后还在 / 换设备登录还在」两项真机
+const FS = fs.readFileSync(new URL('../e2e/fullstack.mjs', import.meta.url), 'utf8'), SC = fsScenarios(FS), AUTO = n => TBL + BIG + `持久化自动覆盖：${n}\n`;
+const am = (b, o) => checkBody(b, SRC, { merge: true, scenarios: SC, ...o });
+T('全栈测试真有换设备那一遍（顶替的前提）', /换设备登录还在/.test(FS) && SC.length > 8, SC.length);
+T('写了真实场景名（可多个）→ 两项真机不要求', am(AUTO(SC[0] + '；' + SC[1])).length === 0, am(AUTO(SC[0] + '；' + SC[1])));
+T('场景名对不上 → 不过并点名', am(AUTO('不存在的场景')).some(x => /找不到：不存在的场景/.test(x)));
+T('一真一假 → 仍不过，两项真机照样要', (r => r.some(x => /找不到/.test(x)) && r.some(x => /缺真机项/.test(x)))(am(AUTO(SC[0] + '；假的'))));
+T('拿不到场景清单 → 不放行', am(AUTO(SC[0]), { scenarios: null }).length > 0);
+T('自检场景和被后续撤销的场景不能拿来顶替', !SC.some(n => /只改内存|不再显示「已举报」/.test(n)));
+T('两行还在但没勾 + 有自动覆盖 → 过', am(AUTO(SC[0]) + R1 + R2).length === 0);
+T('没写值、或模板说明没删 → 照旧要求两项', ['', '（全栈测试覆盖了就写场景名）'].every(v => am(AUTO(v)).some(x => /缺真机项/.test(x))));
 console.log(`\npr_body_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

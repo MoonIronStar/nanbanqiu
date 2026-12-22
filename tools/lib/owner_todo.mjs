@@ -1,5 +1,6 @@
 // 所有者待办登记表（ADR 0019，11-24）：「待所有者」事项只登记在 docs/owner_todos/（一项一个文件 <id>.json + _meta.json，#889：共享清单每次合并都冲突；顺序看 seq，新增项不写 seq 就排最后），状态一律由机器核对，不再抄进交接 / PR 描述 / 回复。
 //   node tools/lib/owner_todo.mjs [--brief|--json]     列出还没做的（核对依据 + 核对时间）
+//   node tools/lib/owner_todo.mjs --grep <正则>        只列匹配的（可与 --brief 合用）；遇到「卡在审批 / 环境 / 密钥」先查这里
 //   node tools/lib/owner_todo.mjs --done <id> "<依据>"  所有者在对话里说「做完了」→ 记一条回执（Issue 评论，公开、有时间、机器可读）
 // 核对类型：pr_merged{pr} · migration{file}（db-parity 成功且那次运行的提交里已含该迁移文件 = 两库都执行了，见 tools/db_parity.sh「缺：」）· job_ok{workflow,job[,event,maxHours,step]}（最近成功的作业；加 step=步骤名 时那一步也得是 success，不认 skipped——12-16：deploy-notify「缺密钥→后面步骤 skipped」作业照样 success，17 次没部署没人发现；加 event=schedule 只认定时触发的，加 maxHours 超时没有就算「待办」= 监控备份没断）· probe{keys}（smoke.yml 的 owner-state 作业输出 NBQ_PROBE：Secrets / 桶在不在）· manual（只能人做，靠回执）
 // 到期日（12-16）：任一项可写 due:"YYYY-MM-DD"（外部硬期限，如测试号 12-31 到期）；还没做的项剩 ≤ 7 天或已过期，--brief 里排最前并标 ⏰，开工的 handoff_check 就能看到，不靠人记。
@@ -86,6 +87,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     try { const f = await import('./collab_feed.mjs'); f.post(f.buildNote('已完成', `所有者待办 ${id} 已记回执：${it.title}`, execFileSync('gh', ['api', 'user', '--jq', '.login'], { encoding: 'utf8' }).trim(), f.coOwners())) } catch (e) { console.error('主干动态没发出去（回执已记）：' + e.message) }   // 12-15：顺带告诉协作者（tools/lib/collab_feed.mjs）
     process.exit(0);
   }
-  const rs = evaluate(reg.items, gather(reg.items));
+  let rs = evaluate(reg.items, gather(reg.items));
+  const gi = a.indexOf('--grep');   // 12-21：卡在「审批 / 环境 / 密钥 / 迁移」类外部步骤时，先 --grep 关键词（正则）查有没有已登记的待办（#1421 复盘）
+  if (gi >= 0 && a[gi + 1]) { const re = new RegExp(a[gi + 1], 'i'); rs = rs.filter(r => re.test(JSON.stringify(r))) }
   console.log(a.includes('--json') ? JSON.stringify(rs, null, 1) : render(rs, { brief: a.includes('--brief') }));
 }

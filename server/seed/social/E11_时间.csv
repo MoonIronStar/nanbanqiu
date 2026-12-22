@@ -1,0 +1,4 @@
+﻿session_key,repeat,dow,month_week,on_date,start_time,end_time,valid_from,valid_to,note
+E11-01,weekly,{4},,,19:00,,,,
+E11-02,weekly,{1},,,19:30,,,,
+E11-03,weekly,{1},,,19:00,,,,

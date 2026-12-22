@@ -32,7 +32,7 @@ export const RULES = [
   [/^src\/shared\/script\/0495/, ['frontend/e2e_fullstack', 'unit/nbq_net', 'frontend/real_data', 'frontend/real_write', 'frontend/real_invite', 'frontend/real_chat', 'frontend/real_safety', 'frontend/real_after', 'frontend/session_lost']],
   [/^src\/shared\/script\/0290/, ['frontend/real_after']],
   [/^src\/shared\/script\/0150/, ['frontend/real_invite']],
-  [/^src\/shared\/script\/0190/, ['frontend/real_chat', 'frontend/dom_integrity']],
+  [/^src\/shared\/script\/0190/, ['frontend/real_chat', 'frontend/chat_sys', 'frontend/dom_integrity']],
   [/^src\/shared\/script\/0(050|060)/, ['frontend/dom_integrity']],
   [/^src\/(shared|admin)\/script\/0(040|050|060|020)|^server\/migrations\/20261129_avatar_animal_trim/, ['unit/avatar_animals', 'pg/avatar_animal_trim']],   // 动物头像清单三处一致 + 缩减迁移
   [/^src\/(shared|pwa|web)\/style\//, ['frontend/dom_integrity']],

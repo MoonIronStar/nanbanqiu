@@ -1,6 +1,6 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { cleanGitEnv } from '../lib/git_env.mjs';
 // 协作看板（tools/collab_board.mjs，11-11）：「球在谁手里」的判定、复核留言解析、提醒去重和标签。纯函数，不碰网络。
-import { runState, coOwns, pool, mainNotices, mainKey, MAIN_WINDOW_H, SYNC_LOOP, syncsOf, syncText, stuckKey, stuckText, STUCK_MIN, flapOf, flapText, classify, dbFacts, runMergeDrift, dbFiles, ownerActPost, ownerActKey, OWNER_REMIND_H, OWNER_REMIND_MAX, OWNER, reviewState, pingKey, pingText, idleText, already, labelsFor, ownerKey, render, isoWeek, BALL, depsOf, depKey, depText, depNotices } from '../../tools/collab_board.mjs';
+import { splitOf, splitKey, splitText, SPLIT_COMMITS, SPLIT_HOURS, runState, coOwns, pool, mainNotices, mainKey, MAIN_WINDOW_H, SYNC_LOOP, syncsOf, syncText, stuckKey, stuckText, STUCK_MIN, flapOf, flapText, classify, dbFacts, runMergeDrift, dbFiles, ownerActPost, ownerActKey, OWNER_REMIND_H, OWNER_REMIND_MAX, OWNER, reviewState, pingKey, pingText, idleText, already, labelsFor, ownerKey, render, isoWeek, BALL, depsOf, depKey, depText, depNotices } from '../../tools/collab_board.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const NOW = Date.parse('2026-11-11T10:00:00Z'), SHA = 'abcdef1234567890';
 const base = (o = {}) => ({ number: 7, title: 't', author: 'MDD1102', draft: false, sha: SHA, mergeable: 'clean', behind: 0, updated: '2026-11-11T09:00:00Z', level: 'self', ci: { tests: 'ok', fast: 'ok' }, review: 'none', ...o });
@@ -137,14 +137,14 @@ T('卡住提醒：带去重标记 / 作者 / 提交号 / 草稿说明', (m => m.
 // 11-16（#310）：含数据库改动 → 等所有者先在正式库跑迁移。判断来自 db-parity 的事实（和 pr_merge.sh 同一份），不靠留言约定
 const dbp = (parity, o = {}) => base({ db: { changed: true, files: ['server/migrations/20261118_x.sql', 'schema.sql'], parity }, ...o });
 T('db 文件：只认 schema.sql 和 server/migrations/，生成文件 _bundle.sql 和别的文件不算', JSON.stringify(dbFiles(['schema.sql', 'server/migrations/20261118_x.sql', 'server/migrations/_bundle.sql', 'src/pwa/script/0265.js', 'tests/schema/tests.sql'])) === JSON.stringify(['schema.sql', 'server/migrations/20261118_x.sql']));
-T('含迁移、db-parity 还没通过：球在所有者（不是「可合并」），带 ownerAct、写明文件和 db-parity，不给作者发提醒', (c => c.ball === 'owner' && c.ownerAct === 'migrate' && !c.ping && /迁移/.test(c.reason) && /server\/migrations\/20261118_x\.sql/.test(c.next) && /db-parity/.test(c.next))(classify(dbp(false), NOW)));
-T('共同所有者的红线 PR 含迁移：不再说「你可自行合并」，而是等所有者跑迁移', (c => c.ball === 'owner' && c.ownerAct === 'migrate')(classify(dbp(false, { level: 'owner', coOwner: true }), NOW)));
+T('含迁移、db-parity 还没通过：不再把球给所有者（迁移已自动），下一步指向 land_pr.sh 并写明文件', (c => c.ball === 'merge' && !c.ownerAct && /land_pr\.sh 7/.test(c.next) && /server\/migrations\/20261118_x\.sql/.test(c.next) && /自动在正式库跑迁移/.test(c.next))(classify(dbp(false), NOW)));
+T('共同所有者的红线 PR 含迁移：照旧可自行合并，也不 @ 所有者', (c => c.ball === 'merge' && !c.ownerAct && /land_pr\.sh/.test(c.next))(classify(dbp(false, { level: 'owner', coOwner: true }), NOW)));
 T('db-parity 已通过：回到原来的判断（可合并）；共同所有者红线 PR 也回到「可自行合并」', ball(dbp(true)) === 'merge' && ball(dbp(true, { level: 'owner', coOwner: true })) === 'merge');
 T('db-parity 取不到（parity 为 null）：不替所有者认定在等，按原判断', ball(dbp(null)) === 'merge' && !classify(dbp(null), NOW).ownerAct);
 T('没改库结构：和以前完全一样', ball(base({ db: { changed: false, files: [], parity: null } })) === 'merge' && ball(base()) === 'merge');
-T('优先级：草稿 / 有冲突 / CI 红 / CI 在跑 / 要复核，都先于「等所有者跑迁移」', ball(dbp(false, { draft: true })) === 'author' && ball(dbp(false, { mergeable: 'dirty' })) === 'author' && ball(dbp(false, { ci: { tests: 'failure', fast: 'ok' } })) === 'author' && ball(dbp(false, { ci: { tests: 'pending', fast: 'ok' } })) === 'ci' && ball(dbp(false, { level: 'review' })) === 'review');
+T('优先级：草稿 / 有冲突 / CI 红 / CI 在跑 / 要复核，都先于迁移提示', ball(dbp(false, { draft: true })) === 'author' && ball(dbp(false, { mergeable: 'dirty' })) === 'author' && ball(dbp(false, { ci: { tests: 'failure', fast: 'ok' } })) === 'author' && ball(dbp(false, { ci: { tests: 'pending', fast: 'ok' } })) === 'ci' && ball(dbp(false, { level: 'review' })) === 'review');
 // 提醒：首次直接 @ 所有者；24 小时没做每天再提醒，最多 3 次；按「这批库结构文件」去重
-const HR = 36e5, oc = (p) => classify(p, NOW), DP = dbp(false), DC = oc(DP);
+const HR = 36e5, oc = (p) => classify(p, NOW), DP = dbp(false), DC = { ball: 'owner', ownerAct: 'migrate', reason: '含数据库改动：等所有者先在正式库跑迁移，再跑 db-parity', next: '所有者：在正式库 nanbanqiu-au 跑迁移（server/migrations/20261118_x.sql、schema.sql），再在 Actions 手动跑 db-parity' };   // 迁移被检查拦下时才用
 const post1 = ownerActPost(DP, DC, [], NOW);
 T('首次提醒：@所有者、写明动作（文件、正式库、db-parity）、告诉作者先别合前端，并带去重标记', post1 && post1.body.includes('@' + OWNER) && /server\/migrations\/20261118_x\.sql/.test(post1.body) && /nanbanqiu-au/.test(post1.body) && /db-parity/.test(post1.body) && /先别合前端/.test(post1.body) && post1.body.includes(`<!-- ${ownerActKey(DP, DC)} -->`));
 const cm = (body, hoursAgo) => ({ body, at: new Date(NOW - hoursAgo * HR).toISOString() });
@@ -199,4 +199,14 @@ T('depsOf：「依赖 PR：无」/ 没写 / 空 → 没有依赖；多个去重'
   const emit = ['-e', "process.stdout.write('x'.repeat(2 * 1024 * 1024))"];
   let enobufs = false; try { execFileSync(process.execPath, emit, { encoding: 'utf8' }) } catch (e) { enobufs = e.code === 'ENOBUFS' }
   T('复现前提：默认 maxBuffer 下 2MB 输出确实 ENOBUFS；放宽后可读', enobufs && execFileSync(process.execPath, emit, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).length === 2 * 1024 * 1024); }
+// ⑪ 太大 / 活太久提示拆分（#1603）：提交数 > 8 或存活 > 24 小时；各给反例，每 PR 一个去重键
+{ const born = h => new Date(NOW - h * 36e5).toISOString(), P = o => base({ created: born(2), ahead: 3, ...o });
+  T('拆分：8 个提交、存活 2 小时 → 不提示', splitOf(P({ ahead: SPLIT_COMMITS }), NOW) === null);
+  T('拆分：9 个提交 → 提示，写明提交数', /9 个提交/.test((splitOf(P({ ahead: SPLIT_COMMITS + 1 }), NOW) || []).join()));
+  T('拆分：存活刚好 24 小时 → 不提示；25 小时 → 提示', splitOf(P({ created: born(SPLIT_HOURS) }), NOW) === null && /25 小时/.test((splitOf(P({ created: born(SPLIT_HOURS + 1) }), NOW) || []).join()));
+  T('拆分：两条都中 → 两条理由', splitOf(P({ ahead: 12, created: born(50) }), NOW).length === 2);
+  T('拆分：没有 created / ahead 数据 → 不提示（宁可不吵）', splitOf(base(), NOW) === null);
+  T('拆分提示：每 PR 一个去重键、@作者、写明默认方案', (b => b.includes('<!-- ' + splitKey(P()) + ' -->') && b.includes('@MDD1102') && /默认方案/.test(b))(splitText(P({ ahead: 9 }), ['9 个提交（> 8）'])) && /本周内合掉/.test(splitText(P(), ['已存活 30 小时（> 24）'])));
+  const row = (p) => ({ p, c: classify(p, NOW) });
+  T('看板：该拆的 PR 在原因格里标 ✂️，机器人的 PR 不标', /✂️该拆：9 个提交/.test(render([row(P({ ahead: 9 }))], NOW)) && !/✂️/.test(render([row(P({ ahead: 9, author: 'dependabot[bot]' }))], NOW)) && !/✂️/.test(render([row(P())], NOW))); }
 console.log(`collab_board: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

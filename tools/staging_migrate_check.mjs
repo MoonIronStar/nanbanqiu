@@ -185,7 +185,12 @@ export function additiveIssues(sql, prior = '') {
 //   能撤回的不拦：新建或替换函数 / 视图 / 策略 / 触发器、删函数 / 策略 / 索引 / 触发器 / 视图、grant / revoke、加列、建表、insert（旧定义都在 git 里，重跑即可恢复）。
 const DO_RISK = /\b(update|delete|truncate|drop|execute|perform|call)\b|\bon conflict\b.*\bdo update\b|\btype\b/;
 const DROP_KEEP = /^drop (constraint|default|not null|identity|expression)\b/;   // alter table … drop 这几种不丢数据
-export function irreversibleIssues(sql) {
+//   例外（12-22 所有者「这一类迁移一定要改成自动」）：数据导入 select map_import(…)，四个参数全是字面量。它只新增 / 更新没人动过的待审核点、不删数据，有 map_import_undo。
+//   本批迁移里有人重定义 map_import（函数内容就不是审过的那个了）→ 不认这个例外。
+const IMPORT_CALL = /^select (public\.)?map_import ?\( ?' *' ?, ?' *' ?, ?' *' ?, ?' *' ?:: ?jsonb ?\)$/;
+const REDEFINES_IMPORT = /\bfunction\s+(if\s+exists\s+)?("?public"?\s*\.\s*)?"?map_import\b/;
+export const redefinesImport = sql => REDEFINES_IMPORT.test(lex(sql, { strings: true }).toLowerCase());
+export function irreversibleIssues(sql, { importChanged = redefinesImport(sql) } = {}) {
   const issues = check(sql); if (issues.length) return issues;
   const code = lex(sql, { strings: true, bodies: true }).toLowerCase(), full = lex(sql, { strings: true }).toLowerCase();   // 两份等长，位置对得上
   const bad = (why, s) => issues.push({ line: 1, rule: '撤不回', why: `${why}：${s.slice(0, 60)}` });
@@ -207,6 +212,7 @@ export function irreversibleIssues(sql) {
       const body = full.slice(at, at + raw.length).replace(/\s+/g, ' ');
       if (DO_RISK.test(body.replace(/\bdrop (policy|trigger|index|function|view|constraint) /g, ' '))) bad('do 块里改写或删除数据', body.trim());
       continue }
+    if (!importChanged && IMPORT_CALL.test(s)) continue;
     if (/^(select|with)\b/.test(s)) { bad('执行时可能改数据，判断不了', s); continue }
   }
   return issues;
@@ -270,17 +276,53 @@ function ranSameCli({ base, head }) {
   return bad.length ? 1 : 0;
 }
 
+// —— 编号旧的迁移晚执行，会把编号新的迁移改过的函数盖回旧版（12-21：20261226_pref_v2 在 20261228_map_api 之后才进正式库，
+//   api_export_me 退回没有地图的版本，正式站导出少了网球墙）。只认 create [or replace] function / procedure 的名字（不看参数，宁可多拦）；
+//   todo = 这次要执行的文件（都还没记录，按编号顺序执行，彼此之间不会盖错）；applied = 目标库已记录的版本；fileOf(版本) 取得到文件内容才核对，取不到的列为「无法核对」。
+export function definedFunctions(sql) {
+  const t = lex(sql, { strings: true, bodies: true }).toLowerCase();
+  return [...new Set([...t.matchAll(/\bcreate\s+(?:or\s+replace\s+)?(?:function|procedure)\s+(?:"?public"?\s*\.\s*)?"?([a-z_][a-z0-9_$]*)"?\s*\(/g)].map(m => m[1]))];
+}
+export function overwriteIssues({ todo, applied, fileOf }) {
+  const issues = [], unknown = new Set(), v = f => path.basename(f).replace(/\.sql$/, '');
+  for (const f of todo) {
+    const fns = definedFunctions(fileOf(v(f)) ?? ''), later = [...applied].filter(x => x > v(f)).sort();
+    for (const x of later) {
+      const sql = fileOf(x); if (sql === null || sql === undefined) { unknown.add(x); continue }
+      const both = definedFunctions(sql).filter(n => fns.includes(n));
+      if (both.length) issues.push({ file: path.basename(f), by: x, fns: both });
+    }
+  }
+  return { issues, unknown: [...unknown].sort() };
+}
+const OVERWRITE_HOW = '按编号顺序它应该先于后面那个迁移执行；现在补跑会把函数换回旧版本。请新增一个编号更新的迁移，把两边对这个函数的改动合成一版（例：20270105_pref_export_merge），或由所有者确认后手动执行';
+function overwriteCli({ applied, dir, files }) {
+  const set = new Set(fs.readFileSync(applied, 'utf8').split('\n').map(x => x.trim()).filter(Boolean));
+  const fileOf = ver => { const p = path.join(dir, ver + '.sql'); try { return fs.readFileSync(p, 'utf8') } catch { return null } };
+  const { issues, unknown } = overwriteIssues({ todo: files, applied: set, fileOf });
+  for (const x of issues) console.log(`::error::${x.file} 会盖掉 ${x.by} 改过的函数 ${x.fns.join('、')}：${OVERWRITE_HOW}`);
+  if (unknown.length) console.log(`ℹ️ 目标库记过、这里没有文件、无法核对的版本：${unknown.join(' ')}`);
+  console.log(issues.length ? `staging_migrate_check --overwrite: ${issues.length} 处会盖掉更新的函数，没有执行` : `staging_migrate_check --overwrite: ${files.length} 个文件，不会盖掉更新迁移的函数`);
+  if (process.env.GITHUB_STEP_SUMMARY && issues.length) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, ['### 旧编号迁移会盖掉新函数，没有执行', ...issues.map(x => `- ${x.file} ↔ ${x.by}：${x.fns.join('、')}`), '', OVERWRITE_HOW].join('\n') + '\n');
+  return issues.length ? 1 : 0;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), val = k => args.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3), files = args.filter(a => !a.startsWith('--')); let bad = 0;
   if (args.includes('--ran-same')) {
     try { process.exit(ranSameCli({ base: val('base'), head: val('head') })) } catch { process.exit(2) }
+  }
+  if (args.includes('--overwrite')) {
+    try { process.exit(overwriteCli({ applied: val('applied'), dir: val('dir') || 'server/migrations', files })) }
+    catch (e) { console.log('::error::判断不了旧编号迁移会不会盖掉新函数：' + String(e.message).split('\n')[0]); process.exit(2) }
   }
   if (args.includes('--auto-prod')) {
     try { process.exit(autoProdCli({ before: val('before'), prod: val('prod'), out: val('out'), final: args.includes('--final') })) }
     catch (e) { console.log('::error::判断不了正式库要不要动：' + String(e.message).split('\n')[0]); process.exit(2) }
   }
   if (!files.length) { console.error('用法：node tools/staging_migrate_check.mjs <迁移文件…>'); process.exit(2) }
-  const pf = val('additive'), irr = args.includes('--irreversible'), run = f => { const x = checkFile(f); return x.length ? x : irr ? irreversibleIssues(fs.readFileSync(f, 'utf8')) : pf ? additiveIssues(fs.readFileSync(f, 'utf8'), fs.readFileSync(pf, 'utf8')) : x };
+  const importChanged = files.some(f => fs.existsSync(f) && redefinesImport(fs.readFileSync(f, 'utf8')));
+  const pf = val('additive'), irr = args.includes('--irreversible'), run = f => { const x = checkFile(f); return x.length ? x : irr ? irreversibleIssues(fs.readFileSync(f, 'utf8'), { importChanged }) : pf ? additiveIssues(fs.readFileSync(f, 'utf8'), fs.readFileSync(pf, 'utf8')) : x };
   for (const f of files) for (const x of run(f)) { bad++; console.log(`${path.basename(f)}:${x.line}  ${x.rule} —— ${x.why}`) }
   console.log(bad ? `staging_migrate_check: ${files.length} 个文件，${bad} 处${irr ? '撤不回，要所有者批准' : '需要所有者手动执行'}` : `staging_migrate_check: ${files.length} 个文件，没有问题`);
   process.exit(bad ? 1 : 0);

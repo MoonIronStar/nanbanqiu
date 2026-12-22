@@ -25,14 +25,7 @@
 - **平时不追 main**：合并前先 `bash tools/pr_merge.sh <号> --check`；只有它说「不能快进」才 `bash tools/sync_main.sh`，等一次 CI 后马上合并。main 多的只是文档、或文件和你不重叠时它直接放行。`sync_main.sh` / `land_pr.sh` 合了 main 后，同样条件（不重叠、预演干净）下本机测试戳自动沿用、不重跑（#1572）；同改文件、动了库结构 / 闸门 / 测试类 CI 仍严格。（#179 E2）
 
 ## 分工边界（默认）
-| 区域 | 默认负责 |
-|---|---|
-| 前台 `src/shared`、`src/pwa`、`src/web` | 所有者 |
-| 后台 `src/admin` | 由 Issue 认领 |
-| 后端 `worker/`、`server/`、`functions/`、`notify-worker/` | 由 Issue 认领，改动先说 |
-| 数据库结构 / 迁移（`schema.sql` 等） | Issue 里先写 Migration Proposal；协作者写迁移 SQL，所有者审并**在两个库执行** |
-| 测试 / CI（`tests/`、`.github/`） | 由 Issue 认领 |
-| 进度记录.md、业务规则.md | 仅所有者改；协作者把要记的写在 PR 描述里 |
+> 已归档：本节原文在 docs/历史/文档归档.md（搜「分工边界（默认）」）；规则没变，要看细节再读。
 
 ## 容易冲突的东西
 - 三个页面 HTML（南伴球_PWA / Web / 后台）和 `_bundle.sql` 不入库（ADR 0011）：PR 里只会有 `src/`，冲突只解决 `src/`；本地要看 HTML 先 `node tools/build.mjs`。
