@@ -115,6 +115,7 @@ T('模板占位「1. （…）」没填 → 不算', noDev(TBL + RISK + '## 真�
 T('inputs.json 改了也算', noDev(TBL + RISK, ['tests/spec/inputs.json']));
 T('只改文档 → 不要求', !noDev('x', ['docs/a.md', '.claude/skills/x/SKILL.md']));
 // 12-21（R029）：真机清单点名的 ?xxx= 开关，tests/ 里必须有同名用例
+import { needsPersist } from '../../tools/pr_body_check.mjs';
 import { deviceFlags } from '../../tools/pr_body_check.mjs';
 const D21 = { created: '2026-12-21T01:00:00Z' }, FB = '## 真机清单\n- [ ] 1. 预览站打开 /?locold=1，位置条显示「N 天前」\n', fb = (flagTest, o = D21) => checkBody(TBL + RISK + FB, SRC, { ...o, flagTest }).some(x => /预览开关/.test(x));
 T('抽出 ?xxx= 开关名（清单和「真机怎么测」都认）', JSON.stringify(deviceFlags(FB + '真机怎么测：打开 /?a_b=1&nbqx=2\n')) === JSON.stringify(['locold', 'a_b', 'nbqx']), deviceFlags(FB + '真机怎么测：打开 /?a_b=1&nbqx=2\n'));
@@ -141,4 +142,12 @@ T('没写值、或模板说明没删 → 照旧要求两项', ['', '（全栈测
     T('无用户数据但改到登录 / 会话 / SW：仍要求 ' + f, persist(checkBody(NONE, [f])));
   T('路径看不出、新增行里动令牌 → 仍要求', persist(checkBody(NONE, SRC, { src: { [SRC[0]]: ["localStorage.setItem('refresh_token', t)"] } })));
   T('没写「无」→ 照旧要求', persist(checkBody(TBL + BIG, SRC))); }
+// 独立复核列的漏网：声明「入口清单：无」但改了鉴权 / 登录存储，仍要持久化真机项
+{ const b = '入口清单：无（只改内部实现）';
+  const must = [['server/api/handler.mjs'], ['server/api/jwt.mjs'], ['worker/index.mjs'], ['server/site_route.mjs'], ['src/pwa/page/0010-开头.html'],
+    ['src/pwa/script/0270-事件.js', 'sbaLogout();localStorage.clear()'], ['src/pwa/script/0285-视口.js', "localStorage.removeItem('nbq_sb')"]];
+  for (const [f, line] of must) {
+    T(`仍要求：${f} 新增`, needsPersist(b, [f], line ? { [f]: [line] } : {}) === true);
+    if (line) T(`仍要求：${f} 删除行`, needsPersist(b, [f], { [f]: [] }, { [f]: [line] }) === true) }
+  T('纯样式不要求', needsPersist(b, ['src/pwa/style/a.css'], { 'src/pwa/style/a.css': ['.sbar{color:red}'] }) === false) }
 console.log(`\npr_body_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
