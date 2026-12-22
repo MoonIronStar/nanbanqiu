@@ -48,6 +48,9 @@ T('not 词排除同名的别处（West Melton ≠ Melton）', cmOne([site('w1', 
 T('Moreland（旧名）= MERRI-BEK', cmOne([site('w1', 'Gowanbrae')], 'gowanbrae: open to the community, free', () => ({ zone: 'PPRZ', scheme: 'Moreland' }),
   [{ council: 'MERRI-BEK', url: 'u1', courts: [{ name: 'Gowanbrae', match: ['gowanbrae'], book: 'walkin' }] }]).status === 'match');
 T('同一处 OSM 点对上两个官方名字 → 都不认', councilMatch([site('w1', 'Carlson Liberty')], [{ council: 'MONASH', url: 'u1', courts: [{ name: 'A', match: ['carlson'] }, { name: 'B', match: ['liberty'] }] }], { u1: 'carlson liberty free' }, () => MZ).every(m => m.status === 'ambiguous'));
+T('页面只写 available for public use、没写 free → 不导入', cmOne([site('w1', 'Carlson')], 'carlson reserve: available for public use, no booking required').status === 'page_no_free');
+T('写了免费但标了 hold（和俱乐部共用）→ 不导入、带原因', (r => r.status === 'hold' && r.note === '俱乐部')(cmOne([site('w1', 'Carlson')], undefined, () => MZ, [{ council: 'MONASH', url: 'u1', courts: [{ name: 'Carlson', match: ['carlson'], book: 'book', hold: '俱乐部' }] }])));
+T('区政府写明片数时带上（OSM 把别的场也算进去时）', cmOne([site('w1', 'Carlson')], undefined, () => MZ, [{ council: 'MONASH', url: 'u1', courts: [{ name: 'Carlson', match: ['carlson'], book: 'walkin', courts: 2 }] }]).courts === 2);
 T('页面文字：去标签、脚本、转义，转小写', pageText('<p>H.V. Jones&nbsp;Reserve &amp; <b>FREE</b></p><script>x="carlson"</script>') === ' h.v. jones reserve & free ');
 { const S = JSON.parse(fs.readFileSync(new URL('../../server/seed/courts/council_sources.json', import.meta.url), 'utf8')).sources;
   T('官方名单：网址都是维州区政府域名（*.vic.gov.au，https）', S.every(s => /^https:\/\/[a-z0-9.-]+\.vic\.gov\.au\//.test(s.url)), S.map(s => s.url));
