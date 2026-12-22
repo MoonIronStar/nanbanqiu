@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
-const ctx = vm.createContext({ Map, Array, isFinite, Object }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0630-社交夜_规则.js'), 'utf8') + ';Object.assign(this,{snMin,snGroup,snWalkIn,snClubs,snWord,snWord2,snShown,snEnd,snPhase,snTag,snShow,snSplit,snEntry,snNext,snPins,snGate,snFee,snKm,SN_KIND,SN_ACC,SN_VIS,SN_LEVEL,SN_AUD,SN_INC})', ctx);   // const 不挂到沙盒上，手动露出
+const ctx = vm.createContext({ Map, Array, isFinite, Object, Date, Math, String }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0630-社交夜_规则.js'), 'utf8') + ';Object.assign(this,{snCleanMine,snGone,snAsk,snFixed,snWeek,snMin,snGroup,snWalkIn,snClubs,snWord,snWord2,snShown,snEnd,snPhase,snTag,snShow,snSplit,snEntry,snNext,snPins,snGate,snFee,snKm,SN_KIND,SN_ACC,SN_VIS,SN_LEVEL,SN_AUD,SN_INC})', ctx);   // const 不挂到沙盒上，手动露出
 const R = ctx, H = s => R.snMin(s), D = '2026-12-22', TM = '2026-12-23';
 const it = (no, o) => ({ no, date: D, start: '19:30', end: '21:30', access: 'drop_in', visitors: 'yes', fresh: 'fresh', km: 2, venue: { id: 'v' + no }, ...o });
 const M = it(1), P = it(2, { start: '19:00', end: null, km: 6 }), C = it(3, { access: 'booking', km: 22 }), A = it(4, { visitors: 'no', start: '17:30', end: '19:30', km: 18 });
@@ -44,4 +44,11 @@ for (const [col, map] of [['kind', R.SN_KIND], ['access', R.SN_ACC], ['visitors'
 T('门槛一句话', R.snGate(M) === '可以直接去，不用报名' && R.snGate(C) === '要先订位' && R.snGate(A) === '只给会员' && R.snGate(it(9, { visitors: 'trial' })) === '可以先去体验');
 T('费用：非会员 $10 / 第一次免费 / 0 元 = 免费 / 没写 = 到场问', R.snFee({ fee_visitor: 10 }) === '非会员 $10' && R.snFee({ first_free: true, fee_visitor: 10 }) === '第一次免费' && R.snFee({ fee_visitor: 0 }) === '免费' && R.snFee({}) === '费用到场问');
 T('距离：0.4 → 1 公里内，2.14 → 2.1 公里，24.6 → 25 公里，没有 → 空', R.snKm(0.4) === '1 公里内' && R.snKm(2.14) === '2.1 公里' && R.snKm(24.6) === '25 公里' && R.snKm(null) === '');
+const Mi = o => ({ name: 'A', start: '19:30', end: '21:30', wd: '周二', go: D, fixed: false, ...o });
+T('本机记录：坏形状、坏键、空记录丢掉', JSON.stringify(Object.keys(R.snCleanMine({ 1: Mi(), x: Mi(), 2: null, 3: Mi({ go: 'x' }), 4: Mi({ go: null, fixed: true }) }))) === '["1","4"]' && JSON.stringify(R.snCleanMine('x')) === '{}');
+T('问一句：今天那场结束了才问；没写开始时间的第二天再问', R.snAsk({ 1: Mi() }, D, H('21:29')) === null && R.snAsk({ 1: Mi() }, D, H('21:30')).no === 1 && R.snAsk({ 1: Mi({ start: null, end: null }) }, D, H('23:59')) === null && R.snAsk({ 1: Mi({ start: null }) }, TM, 0).no === 1);
+T('问一句：固定场不问、超过 14 天不问、最早的先问', R.snAsk({ 1: Mi({ fixed: true }) }, TM, 0) === null && R.snAsk({ 1: Mi({ go: '2026-12-01' }) }, D, 0) === null && R.snAsk({ 2: Mi({ go: '2026-12-21' }), 1: Mi({ go: '2026-12-20' }) }, D, 0).no === 1);
+T('固定场：配上最近一场，今晚结束了跳到下一场，列表没有 = null', (() => { const xs = [it(1), it(1, { date: '2026-12-29' })], m = { 1: Mi({ fixed: true, go: null }), 9: Mi({ fixed: true, go: null }) };
+  const a = R.snFixed(m, xs, D, H('18:00')), b = R.snFixed(m, xs, D, H('22:00')); return a[0].next.date === D && b[0].next.date === '2026-12-29' && a[1].no === 9 && a[1].next === null; })());
+T('这周还有：不含今天、按日期分组、只列能直接去的', JSON.stringify(R.snWeek(ALL.concat([it(7, { date: '2026-12-26', access: 'booking' })]), D).map(d => [d.date, d.xs.map(x => x.no)])) === JSON.stringify([[TM, [5, 6]]]));
 console.log(`\nsocial_rules: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

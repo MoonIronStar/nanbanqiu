@@ -20,12 +20,13 @@ const H = 3600e3;
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const errs = [];
   // at = 把页面时钟拨到当天几点（相对测试时钟 15:10）；host = 换域名（预览站）
-  const open = async ({ web = false, flag = '1', at = '18:00', url = '/#/', host = 'nanbanqiu.app', api = {}, loc = null } = {}) => {
+  const open = async ({ web = false, flag = '1', at = '18:00', url = '/#/', host = 'nanbanqiu.app', api = {}, loc = null, items = ITEMS, mine = null } = {}) => {
     const ctx = await b.newContext(web ? { viewport: { width: 1440, height: 900 } } : { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     if (flag !== null) await ctx.addInitScript(v => localStorage.setItem('nbq_ff_social', v), flag);
     if (loc) await ctx.addInitScript(l => localStorage.setItem('nbq_loc', JSON.stringify({ city: 'melbourne', ...l, t: Date.now(), acc: 30 })), loc);
     const [h, m] = at.split(':').map(Number), off = (h * 60 + m - (15 * 60 + 10)) * 6e4;
     await ctx.addInitScript(o => { const D = Date, n = D.now.bind(D); class FD extends D { constructor(...a) { a.length ? super(...a) : super(n() + o) } static now() { return n() + o } } window.Date = FD }, off);
+    if (mine !== null) await ctx.addInitScript(v => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('nbq_sn_mine', v) } }, typeof mine === 'string' ? mine : JSON.stringify(mine));
     const pg = await ctx.newPage(); pg.on('pageerror', e => errs.push((web ? 'Web ' : 'PWA ') + e.message));
     await M.install(pg, { DIR, html: web ? '南伴球_Web.html' : '南伴球_PWA.html' });
     const S = { log: [], fail: api.fail || 0, off: !!api.off, delay: api.delay || 0 };
@@ -35,8 +36,8 @@ const H = 3600e3;
       if (S.delay) await new Promise(x => setTimeout(x, S.delay));
       if (S.off) return J(403, { error: 'social_off' });
       if (S.fail > 0) { S.fail--; return J(500, { error: 'db_unavailable' }) }
-      if (p === '/api/social') return J(200, { city: 'melb', from: TODAY, days: 2, items: ITEMS });
-      const mm = p.match(/^\/api\/social\/(\d+)$/); if (mm) { const x = ITEMS.find(i => i.no === +mm[1]); if (!x) return J(404, { error: 'not_found' });
+      if (p === '/api/social') return J(200, { city: 'melb', from: TODAY, days: 7, items });
+      const mm = p.match(/^\/api\/social\/(\d+)$/); if (mm) { const x = items.find(i => i.no === +mm[1]); if (!x) return J(404, { error: 'not_found' });
         return J(200, { session: { ...x, next: [{ date: TODAY, start: x.start, end: x.end }, { date: '2026-10-21', start: x.start, end: x.end }], cancelled: [], includes: ['lights', 'balls'], how_to_join: '到了去会所登记、付钱' }, venue_social: { website_url: 'https://example.org/social' } }) }
       return J(404, { error: 'not_found' }) };
     for (const f of ['leaflet.css', 'leaflet.js']) await pg.route('https://nanbanqiu.app/vendor/leaflet/' + f, r => r.fulfill({ status: 200, contentType: f.endsWith('.css') ? 'text/css' : 'application/javascript', body: fs.readFileSync(path.join(DIR, 'vendor/leaflet', f)) }));   // 同 map.js：M.install 给 /vendor 空文件
@@ -67,12 +68,12 @@ const H = 3600e3;
     ({ pg, ctx, S } = await open({ web, url: '/#/social' }));
     await wait(pg, () => document.querySelectorAll('#snBody .csn-card').length >= 3);
     T(F + ' 打开 #/social：页面出现、标题 Club Social Night', (await shown(pg)) && await E(pg, () => document.querySelector('.csn-tt b').textContent === 'Club Social Night'));
-    T(F + ' 请求：只取今天 + 明天、全部门槛；没定位不带坐标', S.log.some(x => x.p === '/api/social' && x.q.days === '2' && x.q.all === '1' && !('lat' in x.q)), S.log);
+    T(F + ' 请求：取今天起 7 天、全部门槛；没定位不带坐标', S.log.some(x => x.p === '/api/social' && x.q.days === '7' && x.q.all === '1' && !('lat' in x.q)), S.log);
     T(F + ' 18:00：三家能直接去，按开始时间排（19:00 → 19:30 → 20:00），stale 的不列', JSON.stringify((await cards(pg)).map(c => c.split('|')[1])) === '["19:00","19:30","20:00"]' && !(await cards(pg)).some(c => c.includes('Old Data')), await cards(pg));
     T(F + ' 18:00：标题「3 家俱乐部能直接去」，标签 1 小时 / 1.5 小时后开始', (await head(pg)) === '3 家俱乐部能直接去' && (await cards(pg))[0].includes('1 小时后开始') && (await cards(pg))[1].includes('1.5 小时后开始'), [await head(pg), await cards(pg)]);
     T(F + ' 没定位：位置行请开定位', await E(pg, () => !!document.querySelector('#snBody [data-csn="geo"]')));
     T(F + ' 折叠：「还有 3 场要报名、只给会员或时间没写」，点开三行（没写时间的写「时间没写，去官网确认」）', await E(pg, () => /还有 3 场要报名、只给会员或时间没写/.test(document.querySelector('[data-csn="rest"]').textContent)) &&
-      await (async () => { await pg.click('[data-csn="rest"]'); await pg.settle(200); return E(pg, () => document.querySelectorAll('#snBody .csn-row').length === 3 && /只给会员/.test(document.querySelector('#snBody .csn-list.rest').textContent) && /No Time TC[\s\S]*时间没写，去官网确认/.test(document.querySelector('#snBody .csn-list.rest').textContent)) })());
+      await (async () => { await pg.click('[data-csn="rest"]'); await pg.settle(200); return E(pg, () => document.querySelectorAll('#snBody .csn-list.rest .csn-row').length === 3 && /只给会员/.test(document.querySelector('#snBody .csn-list.rest').textContent) && /No Time TC[\s\S]*时间没写，去官网确认/.test(document.querySelector('#snBody .csn-list.rest').textContent)) })());
     // 版面：不横向溢出；长名字省略不撑开
     T(F + ' 版面：页面不横向溢出' + (web ? '' : '，长俱乐部名在卡片里省略'), await E(pg, w => { const b = document.getElementById('snBody'), c = [...document.querySelectorAll('#snBody .csn-card')].find(x => /Very Long/.test(x.textContent)), n = c && c.querySelector('.csn-n b');
       return b.scrollWidth <= b.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1 && n && (w || n.scrollWidth > n.clientWidth) && c.scrollWidth <= c.clientWidth + 1 }, web));   // 电脑宽，长名字放得下，只查不溢出
@@ -80,7 +81,7 @@ const H = 3600e3;
     await later(pg, 105); await pg.settle(300);
     T(F + ' 19:45 切回前台：Patterson「已开始」、Mentone「进行中 · 到 21:30」、20:00 那家「15 分钟后开始」', await (async () => { const c = await cards(pg); return c[0].includes('已开始') && c[1].includes('进行中 · 到 21:30') && c[2].includes('15 分钟后开始') })(), await cards(pg));
     await later(pg, 106); await pg.settle(300);
-    T(F + ' 21:31：都结束了 → 「今晚附近没有能直接去的了」+ 下一场明晚 Yamala', (await head(pg)) === '今晚附近没有能直接去的了' && await E(pg, () => /下一场：明晚 19:00 Yamala Park TC/.test(document.getElementById('snBody').textContent) && !document.querySelector('#snBody .csn-card')), await head(pg));
+    T(F + ' 21:31：都结束了 → 「今晚附近没有能直接去的了」+ 这周还有里是明晚 Yamala', (await head(pg)) === '今晚附近没有能直接去的了' && await E(pg, () => /周四 10 月 15 日19:00Yamala Park TC/.test(document.getElementById('snBody').textContent) && !document.querySelector('#snBody .csn-card')), await head(pg));
     await ctx.close();
 
     // ③ 入口：发现页（手机「今天」列表末尾 / 电脑左栏）和页面同数；点进去、返回回到发现
@@ -184,6 +185,59 @@ const H = 3600e3;
   T('正式站：不认 ?snnow= 和 ?sndemo=（还是傍晚 6 点、真实数据）', !(await cards(pg)).some(c => c.includes('进行中')) && (await cards(pg))[0].includes('1 小时后开始'), await cards(pg)); await ctx.close();
   ({ pg, ctx } = await open({ flag: null, url: '/#/social' }));
   T('正式站默认：开关关', await E(pg, () => !NBQ_SOCIAL_ON && !document.getElementById('snPage'))); await ctx.close();
+
+  // ⑩ 固定场（0633）：这周还有、这周我去、场次结束后问一句、我的固定场、分享、退出登录清掉
+  const WEEK = ITEMS.concat([IT(1, MEN, { date: '2026-10-17', start: '09:00', end: '11:00' }), IT(2, PAT, { date: '2026-10-20', start: '19:00' }), IT(3, CAR, { date: '2026-10-17', access: 'booking' })]);
+  const stored = pg => E(pg, () => JSON.parse(localStorage.getItem('nbq_sn_mine') || '{}'));
+  const txt = (pg, sel) => E(pg, s => [...document.querySelectorAll(s)].map(e => e.textContent).join(' | '), sel);
+  for (const web of [false, true]) {
+    const F = web ? 'Web' : 'PWA';
+    let { pg, ctx } = await open({ web, url: '/#/social', items: WEEK });
+    await wait(pg, () => !!document.querySelector('#snBody .csn-day'));
+    T(F + ' 这周还有：按天分组（明天、周六 17、周二 20），只列能直接去的', (await txt(pg, '#snBody .csn-day')) === '周四 10 月 15 日 | 周六 10 月 17 日 | 周二 10 月 20 日' && (await E(pg, () => document.querySelectorAll('.csn-list.week .csn-row').length)) === 3, await txt(pg, '#snBody .csn-day, .csn-list.week .csn-row'));
+    T(F + ' 今晚的卡片还是原来那三张', (await cards(pg)).length === 3, await cards(pg));
+    await E(pg, () => { window.__sh = []; Object.defineProperty(navigator, 'share', { configurable: true, value: d => { window.__sh.push(d); return Promise.resolve() } }) });
+    await pg.click('#snBody .csn-card >> nth=1'); await wait(pg, () => !!document.querySelector('#snDet [data-csn="go"]'));
+    await pg.click('#snDet [data-csn="share"]'); await pg.settle(200);
+    T(F + ' 分享给球友：带时间、俱乐部和这场的链接', await E(pg, () => { const d = window.__sh[0]; return !!d && /周三 19:30 Mentone TC/.test(d.title) && /#\/social\/1$/.test(d.url) }), await E(pg, () => window.__sh));
+    await pg.click('#snDet [data-csn="go"]'); await pg.settle(200);
+    T(F + ' 这周我去：按钮变「✓ 今天去 · 取消」，记在本机', /✓ 今天去 · 取消/.test(await txt(pg, '#snDet .csn-mine')) && (await stored(pg))['1'].go === TODAY, await stored(pg));
+    await pg.click('#snDet [data-csn="ungo"]'); await pg.settle(200);
+    T(F + ' 取消：按钮回到「这周我去」，本机没有记录', /这周我去/.test(await txt(pg, '#snDet .csn-mine')) && !(await stored(pg))['1']);
+    await pg.click('#snDet [data-csn="go"]'); await pg.settle(200); await pg.goBack(); await wait(pg, closed);
+    T(F + ' 场次还没结束：不问', await E(pg, () => !document.querySelector('.csn-ask')));
+    await later(pg, 220); await pg.settle(300);   // 18:00 → 21:40
+    T(F + ' 结束后切回前台：问「下周还去吗」', /今天 · 19:30 · Mentone TC[\s\S]*下周还去吗/.test(await txt(pg, '.csn-ask')), await txt(pg, '.csn-ask'));
+    await pg.click('.csn-ask [data-csn="yes"]'); await pg.settle(200);
+    T(F + ' 还去：进「我的固定场」，下一次是周六，卡片不再问', await E(pg, () => !document.querySelector('.csn-ask')) && /09:00[\s\S]*Mentone TC[\s\S]*周六 10 月 17 日/.test(await txt(pg, '.csn-list.fix')) && (await stored(pg))['1'].fixed === true, await txt(pg, '.csn-list.fix'));
+    await pg.reload(); await wait(pg, () => !!document.querySelector('.csn-list.fix'));
+    T(F + ' 刷新后固定场还在', (await E(pg, () => document.querySelectorAll('.csn-list.fix .csn-row').length)) === 1);
+    await pg.click('.csn-list.fix .csn-row'); await wait(pg, () => !!document.querySelector('#snDet [data-csn="unfix"]'));
+    await pg.click('#snDet [data-csn="unfix"]'); await pg.settle(200);
+    T(F + ' 移出固定场：记录删掉', !(await stored(pg))['1']); await ctx.close();
+
+    const fx = { name: 'Mentone TC', start: '19:30', end: '21:30', wd: '周三', go: null, fixed: true };
+    ({ pg, ctx } = await open({ web, items: WEEK, mine: { 1: fx } }));
+    if (!web) await E(pg, () => { if (typeof go === 'function') go('disc') });
+    await wait(pg, () => !!document.querySelector('[data-csn-slot] .csn-entry'));
+    T(F + ' 当天入口卡写「今晚你的固定场 19:30 Mentone TC」', /今晚你的固定场 19:30 Mentone TC/.test(await txt(pg, '[data-csn-slot] .csn-entry')), await txt(pg, '[data-csn-slot]'));
+    await E(pg, () => sbaLogout()); await pg.settle(300);
+    T(F + ' 退出登录：固定场清掉', !(await E(pg, () => localStorage.getItem('nbq_sn_mine')))); await ctx.close();
+
+    const ask = (o = {}) => ({ name: 'Gone TC', start: '19:00', end: null, wd: '周三', go: '2026-10-07', fixed: false, ...o });
+    ({ pg, ctx } = await open({ web, url: '/#/social', items: WEEK, mine: { 77: ask(), 78: ask({ go: '2026-09-01' }) } }));
+    await wait(pg, () => !!document.querySelector('.csn-ask'));
+    T(F + ' 上周说要去的：问一句（超过两周的不问）', (await E(pg, () => document.querySelectorAll('.csn-ask').length)) === 1 && /周三 · 19:00 · Gone TC/.test(await txt(pg, '.csn-ask')), await txt(pg, '.csn-ask'));
+    await pg.click('.csn-ask [data-csn="no"]'); await pg.settle(200);
+    T(F + ' 不去了：记录删掉，不再问', !(await stored(pg))['77'] && await E(pg, () => !document.querySelector('.csn-ask'))); await ctx.close();
+    ({ pg, ctx } = await open({ web, url: '/#/social/99', items: WEEK, mine: { 99: fx } }));
+    await wait(pg, () => !!document.querySelector('#snDet [data-csn="unfix"]'));
+    await pg.click('#snDet [data-csn="unfix"]'); await pg.settle(300);
+    T(F + ' 固定场那场已经下线：详情「这场活动不在了」里能移掉', !(await stored(pg))['99'] && await E(pg, () => !document.querySelector('#snDet [data-csn="unfix"]') && /不在了/.test(document.getElementById('snDet').textContent)), await txt(pg, '#snDet')); await ctx.close();
+    ({ pg, ctx } = await open({ web, url: '/#/social', items: WEEK, mine: '{坏的' }));
+    await wait(pg, () => document.querySelectorAll('#snBody .csn-card').length === 3);
+    T(F + ' 本机记录是坏的：页面照常', await E(pg, () => !document.querySelector('.csn-ask,.csn-list.fix'))); await ctx.close();
+  }
 
   T('没有脚本错误', errs.length === 0, errs);
   await b.close();

@@ -91,3 +91,17 @@
 .csn-ch{flex:none;width:18px;height:18px;fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round}
 .csn-card:focus-visible,.csn-row:focus-visible,.csn-entry:focus-visible,.csn-more:focus-visible,.csn-btn:focus-visible,.csn-link:focus-visible{outline:2px solid var(--g);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.csn-det{transition:none!important}}
+/* 固定场：问一句、固定场行、这周按天 */
+.csn-ask{display:flex;flex-direction:column;gap:6px;margin:0 0 14px;padding:16px;border-radius:16px;border:2px solid var(--g);background:var(--card)}
+.csn-ask small{font-size:13px;color:var(--mut)}.csn-ask>b{font-size:20px;font-weight:700}
+.csn-ask>div,.csn-mine{display:flex;gap:8px}.csn-ask>div .csn-btn,.csn-mine .csn-btn{flex:1;min-height:44px}.csn-ask>div .p,.csn-mine .p{flex:2}
+.csn-mine{flex:none;padding:10px 16px 0}.csn-mine .on{color:var(--g2);background:var(--gs);border-color:transparent;font-weight:600}
+.csn-h3.top{margin-top:0}
+.csn-row.fix{border-style:solid;border-color:transparent;background:var(--gs)}
+.csn-list.fix{margin-bottom:6px}.csn-only{margin:0 4px 16px;font-size:12px;color:var(--mut)}
+.csn-day{margin:12px 4px 6px;font-size:14px;font-weight:600}
+.csn-list.week{gap:8px}.csn-list.week .csn-row{border-style:solid;background:var(--card)}
+/* 一页一个主按钮：有「这周我去」时，官网 / 导航退成文字按钮 */
+.csn-mine{border-top:1px solid var(--line)}
+.csn-mine~.csn-acts{border-top:0;padding-top:4px}
+.csn-mine~.csn-acts .csn-btn,.csn-mine~.csn-acts .csn-btn.p{border-color:transparent;background:none;color:var(--g)}
