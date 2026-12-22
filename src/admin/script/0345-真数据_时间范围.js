@@ -13,6 +13,7 @@ function admWindow(range,now){now=now==null?Date.now():+now;const days=Math.max(
 function admWindowTxt(w){const f=upDate(w.from);return w.days===1?'今天 0 点 – 现在（墨尔本时间）':f+' – '+upDate(w.to)+'（墨尔本时间，含今天，今天只到此刻）'}
 if(NBQ_MODE==='real'){
   S.range=30;RANGES.length=0;ADM_RANGES.forEach(r=>RANGES.push(r));
+  const _tmNav=drawNav;drawNav=function(){const r=_tmNav.apply(this,arguments);const rg=$('#rng');if(rg)rg.innerHTML=ADM_RANGES.map(x=>`<button class="${S.range===x[0]?'on':''}" data-rg="${x[0]}">${x[1]}</button>`).join('');return r};   // 真模式的 drawNav（0290）不画顶栏范围，这里补上
   const RANGE_PAGES=()=>new Set([...Object.keys(typeof STP==='object'?STP:{}),'buddystats']);
   const _tmRender=render;render=function(){const r=_tmRender.apply(this,arguments);
     const pl=$('#plat'),rg=$('#rng');if(pl)pl.style.display='none';if(rg)rg.style.display=RANGE_PAGES().has(S.page)?'':'none';return r}}
