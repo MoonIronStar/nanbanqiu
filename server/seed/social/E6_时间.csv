@@ -1,0 +1,9 @@
+﻿session_key,repeat,dow,month_week,on_date,start_time,end_time,valid_from,valid_to,note
+E6-02,weekly,{5},,,09:00,,,,学期内
+E6-04,weekly,{4},,,09:00,11:30,,,
+E6-05,weekly,{6},,,,,,,上午，看天气
+E6-06,weekly,{1},,,09:30,11:30,,,学期内
+E6-07,monthly,{5},{1},,18:30,,,,
+E6-08,weekly,{3},,,,,,,晚上
+E6-09,weekly,{4},,,,,,,晚上
+E6-10,weekly,{3},,,,,,,晚上

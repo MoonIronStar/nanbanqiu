@@ -6,7 +6,7 @@
 |---|---|---|
 | 项目的底线 | `docs/constitution.md` | 所有者 |
 | 怎么开工 | `AGENTS.md` → `CLAUDE.md` | 所有者 |
-| 踩坑、前台状态、空状态文案 | `.claude/skills/` | 所有者 |
+| 踩坑、前台状态、空状态文案、事故复盘 | `.claude/skills/`、`docs/复盘/` | 所有者 |
 | 所有者审协作者 PR | `.claude/skills/review-collaborator-pr` | 所有者 |
 | 协作、评审、拆 PR、多会话分工 | `CONTRIBUTING.md`、`协作实践.md`、`docs/协作分工.md` | 所有者 |
 | 所有者不在时 | `docs/所有者不在时.md` | 所有者 |
@@ -15,17 +15,17 @@
 | 开发规矩的来历、命令、例子 | `开发规矩.md` | 谁改规矩谁更新 |
 | 测试怎么跑、有哪些 | `tests/README.md` | 谁改测试谁更新 |
 | 现在做到哪 | `bash tools/handoff_check.sh`；长期事实 `进度记录.md` | 脚本 / 所有者 |
-| 先做什么、上线条件；二三期细节（Issue #372） | `docs/roadmap.md` | 所有者，每周一 |
+| 先做什么、上线条件；二三期细节 | `docs/roadmap.md` | 所有者，每周一 |
 | 已做了什么 / 谁定了什么、哪些不做 | `docs/变更记录.md`、`docs/决定台账.md` | 合并 / 拍板当场补一行 |
 | 设计：风格令牌、角色、点评记录 | `docs/design/README.md` | 所有者 |
-| 官网二维码、海报落款样式（「邀球角标」等） | `marketing/qr/README.md` | 共同所有者 |
+| 官网二维码、海报落款样式 | `marketing/qr/README.md` | 共同所有者 |
 | 以后再做 / 待人定 | GitHub Issues | 所有人 |
-| 复盘 | `.claude/skills/collaborator-pitfalls/每周复盘.md`；[JPEG](历史/复盘/2026-12-14_场边JPEG修复与研发效能复盘.md)、[路由](历史/复盘/2026-12-14_协作路由与小团队交付效率复盘.md)、[多会话](历史/复盘/2026-12-14_多会话协作与收尾复盘.md) | 共同所有者 |
-| 前端与原型迭代 | `docs/前端开发与多版本迭代最佳实践.md`、技能 `nanbanqiu-motion-delight/页面原型迭代.md`、`tools/proto/README.md` | 共同所有者 |
+| 复盘 | `.claude/skills/collaborator-pitfalls/每周复盘.md`；各次复盘 `docs/历史/复盘/` | 共同所有者 |
+| 前端与原型迭代 | `docs/前端开发与多版本迭代最佳实践.md`、`tools/proto/README.md` | 共同所有者 |
 | 省 token | `docs/效率工程.md` | 共维护 |
 | 测试流水线与小团队文化（参考） | `docs/参考_理想测试流水线与小团队工程文化.md` | 共维护 |
 | 出过什么问题、怎么拦住的 | `逃逸缺陷.md` | 发现人写；同类二次发生即升级 |
-| 吞超时守卫复盘与棘轮方案；新项目怎么起步 | `docs/历史/复盘_吞超时守卫与棘轮方案.md`、`docs/历史/新项目工程设计指南.md` | 共同所有者 |
+| 吞超时守卫复盘与棘轮方案；新项目怎么起步 | `docs/历史/` 下同名两篇 | 共同所有者 |
 | 出事、回滚、高风险操作 | `出事处理手册.md` | 所有者 |
 | 发版节奏、台账、复盘 | `docs/发布工程.md` | 所有者 |
 | 测试库维护 | `docs/测试库维护.md` | 所有者 |

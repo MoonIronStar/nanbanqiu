@@ -1,6 +1,7 @@
 // 一月看球我要去 + 场次页 + 票根卡（#1006 §9 #15）：我要去 / 取消 / 撤销、日期条绿勾、票根卡、场次页（地址 / 返回键）、已过去的场次点不了、刷新后还在、没登录先登录、失败回滚。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
+const aoSrv = require('../lib/ao_srv.js');
 let pass = 0, fail = 0;
 const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const NOW = new Date('2027-01-05T10:00:00+11:00');
@@ -16,11 +17,12 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     const ctx = await b.newContext({ viewport: { width: W ? 1360 : 390, height: 844 } });
     await ctx.addInitScript(t => { Date.now = () => t }, NOW.getTime());
     await ctx.addInitScript(() => localStorage.setItem('nbq_ff_ao', '1'));
+    const srv = await aoSrv(ctx);
     const open = async () => { const p = await ctx.newPage(); p.on('pageerror', x => errs.push(f + ' ' + x.message));
       await p.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML }));
       await p.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await p.route('https://basemaps.cartocdn.com/**', r => r.abort()); await p.route('https://*.supabase.co/**', r => r.abort());
       await p.route('**/api/watch/content*', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: 1, doc: DOC }) }));
-      await p.goto('https://nanbanqiu.test/#/ao'); await p.settle(900); return p };
+      await p.goto('https://nanbanqiu.test/#/ao'); await p.settle(900); await srv.use(p); return p };
     const dot = (p, d) => p.$eval('#aoDay [data-d="' + d + '"] .ao-dot', e => e.className).catch(() => null);
     const shut = async p => { await p.evaluate(W => W ? closeModal() : closeSheet(), W); await p.settle(400) };
     const btn = p => p.$eval(SH + ' .ao-follow', e => e.textContent + e.getAttribute('aria-pressed')).catch(() => null);
@@ -38,8 +40,8 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     T(f + ' 票根卡排第一：日期大字 + 夜场 + 开场时间 + 倒计时 + 邀朋友', /我的票根[\s\S]*18[\s\S]*1 月 · 周一[\s\S]*夜场 · 第一轮[\s\S]*13 天后 · 19:00 开场[\s\S]*邀朋友同去/.test(cards[0] || ''), cards[0]);
     await p.click('#aoDay [data-d="2027-01-20"]'); await p.click('#aoCards .ao-card:first-child [data-ao="go"]:nth-child(2)'); await p.settle(500);
     T(f + ' 票根卡「看这场」：落到 18 日并高亮夜场', (await p.$eval('#aoDay .ao-strip .on', e => e.dataset.d)) === '2027-01-18' && (await p.$eval('#aoDayP .ao-sess.hl', e => e.dataset.s)) === '2027-01-18:n');
-    T(f + ' 关注写进仓库（按账号）', await p.evaluate(() => JSON.parse(localStorage.getItem('nbq_ao_fake')).u1.attend.join()) === '2027-01-18:n');
-    await p.reload(); await p.settle(900); await p.evaluate(() => { ME = { id: 'u1' }; AOM.uid = null; return aoMine() }); await p.settle(400);
+    T(f + ' 关注写进仓库（按账号）', srv.row('u1').attends.join() === '2027-01-18:n');
+    await p.reload(); await p.settle(900); await srv.use(p); await p.evaluate(() => { ME = { id: 'u1' }; AOM.uid = null; return aoMine() }); await p.settle(400);
     T(f + ' 刷新重读后还在：绿勾 + 票根卡', !!(await p.$('#aoDay [data-d="2027-01-18"] .ao-ck')) && /我的票根/.test((await shown(p))[0] || ''));
     await p.click('#aoDay [data-d="2027-01-18"]'); await p.click('#aoDayP [data-s="2027-01-18:d"] .ao-sh'); await p.settle(400);
     T(f + ' 点场次标题：进场次页，地址 #/ao/s/…，顶栏写日场和日期', p.url().endsWith('#/ao/s/2027-01-18:d') && /18 日日场/.test(await p.innerText('#aoView')) && /1 月 18 日 周一/.test(await p.innerText('#aoView')), await p.innerText('#aoView'));

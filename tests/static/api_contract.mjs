@@ -19,7 +19,6 @@ const SPEC_ONLY_WHY = {
   'PATCH /api/series/:x': '计划：停止每周发布，系列球局暂无前台入口（规格 §4）',
   'GET /api/players/:x/card': '计划：球员卡现由 GET /api/players/:id 与 /no/:no 提供，/p/:member_no 分享页另议（规格 §9）',
   'GET /api/players/:x/invite-state': '计划：球员卡邀约按钮状态，现在前台自己算（规格 §9）',
-  'POST /api/venues/suggest': '计划：球场建议，球场页第二批决定「未上线」（规格 §9）',
   'POST /api/venues/:x/reviews': '计划：球场评价，同上（规格 §9）',
 };
 const SPEC_ONLY = new Set(Object.keys(SPEC_ONLY_WHY));
@@ -95,7 +94,7 @@ T('不走 act() 的写接口都已登记（新增写接口必须走 act：登录
 T('NO_ACT 没有过期项', [...NO_ACT].every(k => notAct.includes(k)), [...NO_ACT].filter(k => !notAct.includes(k)));
 const startOf = i => { let j = i + 1; while (j < lines.length && !/^  '(GET|POST|PUT|PATCH|DELETE) \/api/.test(lines[j])) j++; return lines.slice(i, j).join('\n') };   // 一条路由占的行
 const IDEM = writes.filter(k => /\bidem:\s*'/.test(startOf(lineOf(k))));
-T('带 Idempotency-Key 的只有规格 §0.2 写的 7 个接口（发局 / 发消息 / 场边发帖 / 场边回复 / 手帐写一条 / 手帐写体会 / 看球发帖）', IDEM.sort().join() === ['POST /api/games', 'POST /api/growth', 'POST /api/growth/insight', 'POST /api/sideline/posts', 'POST /api/sideline/posts/:id/replies', 'POST /api/threads/:id/messages', 'POST /api/watch/posts'].sort().join(), IDEM);
+T('带 Idempotency-Key 的只有规格 §0.2 写的 10 个接口（发局 / 发消息 / 场边发帖 / 场边回复 / 手帐写一条 / 手帐写体会 / 看球发帖 / 地图标新点 / 地图写感受 / 球场 social 补充）', IDEM.sort().join() === ['POST /api/games', 'POST /api/growth', 'POST /api/growth/insight', 'POST /api/map/:layer', 'POST /api/map/place/:no/feel', 'POST /api/sideline/posts', 'POST /api/sideline/posts/:id/replies', 'POST /api/threads/:id/messages', 'POST /api/venues/suggest', 'POST /api/watch/posts'].sort().join(), IDEM);
 
 // ---- ⑤ 后端会返回的错误码都在规格 §1 ----
 const sec1 = spec.slice(spec.indexOf('## 1. 错误码'), spec.indexOf('\n## 2.')), specCodes = new Set([...sec1.matchAll(/^\| ([a-z_0-9 \/]+) \|/gm)].flatMap(m => m[1].split('/').map(x => x.trim())));

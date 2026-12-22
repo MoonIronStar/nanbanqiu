@@ -54,7 +54,8 @@ setInterval(anFlush,10000);
 function anPage(screen){if(!screen)return;const now=Date.now();if(AN.pv&&AN.pv.screen===screen)return;
   if(AN.pv)track('page_time',{screen:AN.pv.screen,ms:now-AN.pv.t});AN.pv={screen,t:now};track('page_view',{screen,entry:AN.entry})}
 function anBase(){if(typeof UI==='undefined')return'';if(AN_BUILD==='pwa')return UI.detail?'game_detail':UI.tab||'disc';return UI.landing?'landing':UI.sel?'game_detail':UI.tab||'disc'}
-function anOverlayOn(){const on=id=>{const x=document.getElementById(id);return !!(x&&x.classList.contains('show'))};return AN.overlay==='notif'?on('pop'):on('sbg')||on('mbg')}
+const anOvls=[];function anOverlayReg(re,fn){anOvls.push([re,fn])}   // 页面型覆盖层登记：[名字正则, 现在还开着吗]；没登记的名字走下面的弹层判断（地图页、看球页等整页覆盖层用）
+function anOverlayOn(){const o=AN.overlay&&anOvls.find(x=>x[0].test(AN.overlay));if(o){try{return !!o[1]()}catch(e){return false}}const on=id=>{const x=document.getElementById(id);return !!(x&&x.classList.contains('show'))};return AN.overlay==='notif'?on('pop'):on('sbg')||on('mbg')}
 function anSync(){if(AN.overlay&&!anOverlayOn())AN.overlay=null;anPage(AN.overlay||anBase())}
 function anOverlay(name){AN.overlay=name;anPage(name)}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(AN.pv){track('page_time',{screen:AN.pv.screen,ms:Date.now()-AN.pv.t});AN.pv.t=Date.now()}track('app_hide');anFlush()}
@@ -94,7 +95,7 @@ function myDataJSON(){const id=ME.id,gm=gid=>GAMES.find(g=>g.id===gid)||{},vn=v=
     games_hosted:GAMES.filter(g=>g.host_id===id).map(g=>({share_code:g.share_code,starts_at:g.starts_at,venue:vn(g.venue_id),status:g.status,note:g.note||''})),
     games_joined:PARTS.filter(p=>p.user_id===id&&p.role!=='host').map(p=>({share_code:gm(p.game_id).share_code,starts_at:gm(p.game_id).starts_at,venue:vn(gm(p.game_id).venue_id),status:p.status,message:p.message||''})),
     invites:(typeof INVITES!=='undefined'?INVITES:[]).filter(i=>i.from_user===id||i.to_user===id).map(i=>({direction:i.from_user===id?'sent':'received',other:(U(i.from_user===id?i.to_user:i.from_user)||{}).name,starts_at:i.starts_at,status:i.status})),
-    messages:(typeof MSGS!=='undefined'?MSGS:[]).filter(m=>{const t=THREADS.find(t=>t.id===m.tid);return t&&cxMember(t,id)}).map(m=>({thread:m.tid,from:m.from===id?'我':(U(m.from)||{}).name,body:m.text,at:new Date(m.at).toISOString()})),
+    messages:(typeof MSGS!=='undefined'?MSGS:[]).filter(m=>{const t=THREADS.find(t=>t.id===m.tid);return t&&!m.sys&&cxMember(t,id)}).map(m=>({thread:m.tid,from:m.from===id?'我':(U(m.from)||{}).name,body:m.text,at:new Date(m.at).toISOString()})),
     blocked:[...(ME.blocked||[])].map(u=>(U(u)||{}).name)}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pvx="export"]');if(!b||!ME)return;e.stopPropagation();
   if(ME.exported_at&&Date.now()-ME.exported_at<864e5){toast(apiErrText('rate_limited'));return}

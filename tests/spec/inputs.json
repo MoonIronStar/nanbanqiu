@@ -1,4 +1,6 @@
 {"说明":"前台（非后台）所有文本输入框登记。新增 <input>/<textarea> 带 id 必须在这里写：enter = done(回车只收键盘) / send(安全操作，data-enter 触发) / none(多行) ；覆盖 = input_visible 的流程名或 page(整页输入，不在弹层)。11-05 12-02 加「键盘」= NbqKb 接入类别：A 贴顶短弹层 / B 长表单带折叠(.kbhide) / C NbqFlow 整页 / D 桌面网页，或没接 A–C 版面的普通弹层（#1320） / E 页内或独立浮层（口径见项目文档《审计_2026-12-02_上午_键盘公共组件NbqKb…》，部分待核）。没有 id 的输入登记在「无id输入」，键是第一个 data-* 属性名。12-11 R004：每条必须带 open = 打开它的脚本（input_visible 照它打开，在 {未滚动, 滚到底, 框贴底} × {560, 699, 844} 下测键盘弹出后看得见，并核对类别属实）；sel 可选（默认 #id 或 [data-…]）；12-13 R019：可选 pick = 键盘开着、框聚焦时点选的脚本（像 iOS 点结果：先让框失焦再点；设 window.__pk = 选中项的 data-v 时还核对选中的就是它），picked = 选中后该看得见的那一项的选择器，input_visible 测点选重画、键盘收起后它完整在眼前；不能测写「免：理由」，只许 D / E 类，A / B / C 只许「免：不可达…」或「免：见 tests/frontend/某.js」。",
+"mpName":{"enter":"done","覆盖":"input_visible","键盘":"D","备注":"地图标点弹层的名字（0621，可不填、≤30）：回车只收键盘，提交要点「提交审核」","open":"mpCompose('add')"},
+"mpBody":{"enter":"none","覆盖":"input_visible","键盘":"D","备注":"地图标点 / 写感受弹层的感受（0621，多行，回车换行），提交要点按钮","open":"mpCompose('add')"},
 "applyMsg":{"enter":"none","覆盖":"input_visible","键盘":"D","备注":"普通底部弹层（不是 .sheet.top），按 #1320 口径登记 D；可见性仍由 input_visible 生成用例测","open":"openApply(GAMES.find(g=>g.host_id!==ME.id&&g.status!=='cancelled').id)"},
 "csE":{"enter":"done","覆盖":"input_visible","键盘":"E","open":"免：城市未开放页（citySoon）里的页内表单，不在弹层"},
 "cxIn":{"enter":"send","覆盖":"page","键盘":"E","open":"免：聊天输入栏，本文件「聊天弹层 + 键盘」一段专测"},

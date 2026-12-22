@@ -42,6 +42,12 @@ esac
   r = ready({ FILES: 'docs/a.md marketing/x.js shot.png' }); T('只改文档 / 宣传图：不要戳', passed(r), r);
   r = ready({ FILES: 'fail' }); T('读不到改动文件：拦下（可带原因跳过）', blocked(r), r);
   r = ready({ SHA: '0'.repeat(40) }); T('本地没有 PR 头提交：拦下', blocked(r), r);
+  // 12-18（#1572 C，ADR 0032）：公共层兜底只要冒烟——本机冒烟戳（当前树）/ 云端冒烟代跑（标题 @提交号·冒烟）也能转 Ready；对不上当前树的、别的提交的不认
+  const sm = path.join(path.dirname(stamp), 'nbq_smoke_ok');
+  fs.writeFileSync(sm, git(wt, 'rev-parse', 'HEAD^{tree}') + '\n'); r = ready(); T('只有冒烟戳（当前树）：放行，说明全量交 CI', passed(r) && /冒烟集已绿/.test(r.out), r);
+  fs.writeFileSync(sm, 'deadbeef\n'); r = ready(); T('冒烟戳对的不是当前树：拦下', blocked(r), r); fs.rmSync(sm);
+  r = ready({ RUNS: 'feat\\thttps://x/runs/8\\n', RUNS_FOR: sha + '·冒烟' }); T('云端冒烟代跑（标题以 @提交号·冒烟 结尾）：放行并留链接', passed(r) && /runs\/8/.test(r.log) && /冒烟代跑已绿/.test(r.out), r);
+  r = ready({ RUNS: 'feat\\thttps://x/runs/8\\n', RUNS_FOR: 'f'.repeat(40) + '·冒烟' }); T('别的提交的冒烟代跑：不认，拦下', blocked(r), r);
   fs.writeFileSync(path.join(wt, 'dirty'), 'x'); fs.rmSync(stamp);
   T('工作区不干净：不盖戳', writeStamp(wt) === false && !fs.existsSync(stamp));
   fs.rmSync(path.join(wt, 'dirty'));

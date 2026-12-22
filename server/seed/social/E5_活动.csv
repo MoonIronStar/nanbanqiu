@@ -1,0 +1,15 @@
+﻿key,venue_no,title,title_zh,kind,access,visitors,audience,level_band,utr_min,utr_max,level_text,format,fee_member,fee_visitor,fee_note,first_free,trial_note,includes,how_to_join,join_url,organizer_name,status,source_url,source_fetched,verified_at,next_check_at,confidence,note
+E5-01,v127,Tuesday morning social,周二上午 social,social,drop_in,yes,all,all,,,各年龄各水平,,0,5,会员免费，非会员 $5,false,,,直接来，不用每周来,,,draft,https://play.tennis.com.au/MentoneTennisClub/WhatsOn,cache_unknown,,,medium,
+E5-02,v127,Tuesday & Thursday night social,周二、周四晚 social,social,drop_in,yes,all,all,,,各年龄各水平；14 岁以下要大人陪,,4,10,会员 $4，非会员 $10,false,,lights,直接来，不用每周来,,,draft,https://play.tennis.com.au/MentoneTennisClub/WhatsOn,cache_unknown,,,medium,
+E5-03,v127,Sunday twilight social,周日傍晚 social,social,drop_in,yes,all,all,,,各年龄各水平,,0,5,会员免费，非会员 $5,false,,,直接来，不用每周来,,,draft,https://play.tennis.com.au/MentoneTennisClub/WhatsOn,cache_unknown,,,medium,
+E5-04,v128,Wednesday Night Mixed,周三晚混合 social,social,weekly_signup,yes,all,beginner,,,适合初学和重新拿拍的,mixed_doubles,10,10,$10 一次,false,,balls,每周网上报名，不用长期来；自带拍,,,draft,https://play.tennis.com.au/mordialloctennisclub/PlayTennis,cache_unknown,,,medium,没写几点开始
+E5-05,v239,Wednesday night social,周三晚 social,social,drop_in,trial,all,all,,,,,,,灯免费；之后价钱没写,false,客人第一次免费,lights,,,,draft,https://play.tennis.com.au/LongBeachTennisClub/Coaching,cache_unknown,,,low,旧页写 19:30 起
+E5-06,v239,Women's Night,周四女子夜,social,drop_in,yes,women,unknown,,,,,0,0,会员非会员都免费,false,,,,,,draft,https://play.tennis.com.au/CarrumbeachTennisClub,cache_unknown,,,low,没写几点
+E5-07,v242,Night Social Tennis,周二晚 social,social,drop_in,yes,all,all,,,,,,,,false,,bar,,,,draft,https://www.melbourneplaygrounds.com.au/patterson-lakes-tennis-club,cache_unknown,,,low,价钱没写
+E5-08,v242,Saturday Social,周六上午 social,social,unknown,unknown,all,unknown,,,,,,,,false,,,,,,draft,https://www.melbourneplaygrounds.com.au/patterson-lakes-tennis-club,cache_unknown,,,low,看场地空不空
+E5-09,v297,Men's Night Competition,周三晚男子分级夜赛,social_comp,season_team,yes,men,mixed,,,分级,,,,每周交一点灯球费,false,,"lights,balls",,,,draft,https://melbourneplaygrounds.com.au/keysborough-tennis-club,cache_unknown,,,medium,
+E5-10,v132,Weekday morning social,周一、周三上午 social,social,drop_in,yes,all,all,,,各水平，含初学,,,,便宜，没写多少,false,,,,,,draft,https://melbourneplaygrounds.com.au/chelsea-lawn-tennis-club,cache_unknown,,,low,没写几点
+E5-11,v26,Tuesday & Thursday night internal comp,周二、周四晚内部比赛,social_comp,unknown,yes,all,unknown,,,,,,,,false,,,,,,draft,https://www.melbourneplaygrounds.com.au/lum-reserve-tennis-club-wheelers-hill,cache_unknown,,,low,没写几点、怎么参加
+E5-12,v114,Friday social competition,周五 social 比赛,social_comp,members,no,all,all,,,,,10,,双打 $10、单打 $15（会员）；要先入会,false,,,,,,draft,https://clubsandvarsity.monash.edu/Clubs/Tennis,cache_unknown,,,medium,
+E5-13,v81,Mid Week Ladies,周二、周四上午女子组,social,unknown,unknown,women,unknown,,,,,,,,false,,,发邮件，欢迎新人,,,draft,https://play.tennis.com.au/victoryparktennisclub/Competitions,cache_unknown,,,low,
+E5-14,v240,Wednesday night social,周三晚 social,social,unknown,unknown,all,unknown,,,,,,,,false,,,,,,draft,https://play.tennis.com.au/clarindatennisclub,cache_unknown,,,low,没写几点、非会员

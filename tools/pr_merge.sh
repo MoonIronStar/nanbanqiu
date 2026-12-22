@@ -55,7 +55,7 @@ TESTS_RE='^(src/.*|.*\.(html|js|mjs|cjs|sql|py|json|jsonc|sh)|manifest\.webmanif
 DOCS_ONLY=0; [ -n "$CHG" ] && ! echo "$CHG" | grep -vE '^marketing/icons/' | grep -qE "$TESTS_RE" && DOCS_ONLY=1
 for W in tests-fast tests; do
   if [ "$DOCS_ONLY" = 1 ]; then yes "${W}：只改文档 / 图片等不触发测试的文件，不需要运行记录"; continue; fi
-  L=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=50" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\") \(.id)\"" 2>/dev/null)
+  L=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=100" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\") \(.id)\"" 2>/dev/null)
   # 11-05：最新提交只改文档时 tests-fast 的 paths 不触发，没有任何运行记录——自动手动触发一次并等它跑完（--check 只提示，不触发）
   # 没有运行记录时 jq 输出的是「null  null」（三个字段都是 null），不是「null」——11-05 因此从没自动触发过
   if [ "$W" = tests-fast ] && case "$L" in null*|"") true;; *) false;; esac; then
@@ -64,7 +64,7 @@ for W in tests-fast tests; do
       echo "ℹ️ tests-fast 没有运行记录（最新提交没碰它的 paths），手动触发 $HEAD 并等待…"
       gh api -X POST "repos/$R/actions/workflows/tests-fast.yml/dispatches" -f ref="$HEAD" >/dev/null 2>&1 || echo "  触发失败"
       for _ in $(seq 1 58); do sleep 10
-        L=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=50" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\") \(.id)\"" 2>/dev/null)
+        L=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=100" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\") \(.id)\"" 2>/dev/null)
         case "$L" in "completed "*) break;; esac
       done
     fi
@@ -92,17 +92,14 @@ if [ -n "$(git diff --name-only origin/main "$SHA" -- schema.sql server/migratio
   # db-parity 算不算数只有一份实现（11-13，#241）：以库结构最后一次改动为准，只多合并 main 不作废；tools/merge_gate.mjs 也调它
   read -r DS DID DT <<<"$(bash tools/merge_drift.sh --db-parity "$SHA")"
   # 11-19（#410 试点 ④）：提示给完整可复制命令（含确认词），不让人去翻文档找参数；staging-migrate 的 production 路径会在结束时自动触发 db-parity
-  # 12-16：正式库迁移要求测试库已记录过（apply 里才检查，所有者批准后才失败）——提示里把测试库放第一步，并实查有没有成功的测试库运行
-  STGCMD="gh workflow run staging-migrate.yml --repo $R --ref main -f target=staging -f ref=$HEAD -f sha=${SHA:0:7}"
-  STGOK=$(gh api "repos/$R/actions/workflows/staging-migrate.yml/runs?event=workflow_dispatch&status=success&per_page=50" --jq "[.workflow_runs[]|select(.display_title==\"staging-migrate staging $HEAD@${SHA:0:7}\")]|length" 2>/dev/null || echo 0)
-  if [ "${STGOK:-0}" -gt 0 ]; then STGNOTE=""; else STGNOTE="⓪ 先跑测试库（没跑就批准正式库会在 apply 失败）：${STGCMD}；成功后再做 ①。"; fi
-  MIGCMD="gh workflow run staging-migrate.yml --repo $R --ref main -f target=production -f ref=$HEAD -f sha=${SHA:0:7}"; DBPCMD="gh workflow run db-parity.yml --repo $R --ref main -f confirm=production"
+  # 12-16 的「⓪ 先跑测试库」提示 12-18 起不要了：target=production 同一次运行先跑本分支的测试库（ADR 0012 补充 10）
+  MIGCMD="gh workflow run staging-migrate.yml --repo $R --ref main -f target=production -f ref=$HEAD -f sha=${SHA:0:7}"; MVS=$(git -c core.quotepath=off diff --name-only --diff-filter=A origin/main "$SHA" -- server/migrations ':!server/migrations/_bundle.sql' | sed 's|.*/||; s|\.sql$||' | paste -sd, -)   # 12-21（#1603）：只核对本 PR 的迁移，别的未合并 PR 的不算红
+  DBPCMD="gh workflow run db-parity.yml --repo $R --ref main -f confirm=production${MVS:+ -f ref=$HEAD -f mine=$MVS}"
   if [ "${DS:-}" = changed ]; then no "迁移在正式库执行过以后又改了内容：${DID:-}。记过的版本不会再执行——改回执行时的内容，把新改动放进新的迁移文件"
   elif [ "${DS:-}" = ok ]; then yes "改了数据库：db-parity 在库结构最后一次改动（${DT:-}）之后通过（运行 ${DID:-}）"; else no "改了数据库：需要在库结构最后一次改动（${DT:-?}）之后跑 db-parity 并通过（先在正式库跑迁移）。现在：${DID:-没有}"
-    [ -n "$STGNOTE" ] && echo "    $STGNOTE"
-    echo "    ① 正式库迁移（所有者在 production-migrate 批准，结束自动跑 db-parity）：$MIGCMD"; echo "    ② 迁移已执行过、只补跑核对：$DBPCMD"
-  # 11-18：卡在所有者才能做的一步时，自动 @ 所有者留言（pr_say 按提交号去重，不会刷屏），不靠会话记得说
-  bash tools/pr_say.sh "$N" 需要你操作 "${SHA:0:7}" "@SMG562 本 PR 改了数据库，卡在你才能做的一步：${STGNOTE}先在正式库跑迁移（先只读查有无受影响的行）：「${MIGCMD}」（看完计划页的 SQL 在 production-migrate 批准，结束自动跑 db-parity）；已执行过的只补跑：「${DBPCMD}」。有「较大风险」的还要预览站真机两项（刷新后还在、换设备登录还在）。做完回一句「好了」，我接着合并。" >/dev/null 2>&1 || true; fi
+    echo "    ① 正式库迁移（自动执行：先测试库、再正式库，结束自动跑 db-parity；撤不回的先等所有者批准）：$MIGCMD"; echo "    ② 迁移已执行过、只补跑核对：$DBPCMD"
+  # 12-18（ADR 0012 补充 10）：正式库迁移已授权自动执行——这里不再 @ 所有者；land_pr.sh 在其余检查全绿后自己触发并等结果，只有自动执行失败才 @
+    echo "    → 用  bash tools/land_pr.sh $N  收尾：其余检查全绿后会自动跑测试库 → 正式库 → db-parity，不用等所有者"; fi
 else yes "没改数据库结构，不需要 db-parity"; fi
 PB=$(node tools/pr_body_check.mjs "$N" --merge 2>&1) && yes "PR 描述：入口清单 + 真机两项核对通过" || { no "PR 描述核对没过："; echo "$PB" | sed 's/^/    /'; }
 ME=$(gh api user --jq .login 2>/dev/null || echo "")
@@ -116,7 +113,8 @@ case "$(echo "$CHG" | node tools/decision_card.mjs --level 2>/dev/null)" in
     if printf '%s\n' "$PASS" | grep -qx "${SHA:0:7}"; then yes "独立复核：已有「通过 ${SHA:0:7}」留言"
     elif CW=$(for o in $PASS; do r=$(node tools/review_carry.mjs "$o" "$SHA" origin/main 2>/dev/null) && { echo "沿用 $o 的复核——$r"; break; } || false; done) && [ -n "$CW" ]; then yes "独立复核：$CW"
     else no "需要独立复核：另开一个没看过本次过程的会话只读复核，在 PR 留言「独立复核：通过 ${SHA:0:7}」（写明看了什么、风险、怎么回退）"; fi ;;
-  *) yes "自助合并：无红线、无需复核" ;;
+  self) yes "自助合并：无红线、无需复核" ;;
+  *) no "判不出改动级别（node tools/decision_card.mjs --level 没给出 self / review / owner）：单独跑它看报错" ;;   # #1283：脚本崩了不能当自助合并放行
 esac
 DIRTY=$(git -c core.quotepath=off status --porcelain)   # 11-29：拦下时点名文件——有一次拦完重跑又干净了，事后查不出是什么
 [ -z "$DIRTY" ] && yes "本地工作区干净" || no "本地有没提交的改动：$(printf '%s' "$DIRTY" | head -5 | tr '\n' ' ')"

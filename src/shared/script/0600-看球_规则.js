@@ -1,9 +1,16 @@
 /* ===== 一月看球：规则（纯函数；测试 tests/unit/ao_rules.mjs）=====
  * ADR 0028：内容是一份配置（形状见 server/watch/content.mjs）。赛事时间一律按墨尔本算，不读手机时区：
  *   日期是 'YYYY-MM-DD' 字符串，时刻是 'YYYY-MM-DDTHH:MM'，直接比大小。 */
-const AO_CITY=CITIES[0],AO_EVE_FROM='18:00',AO_FEW=3;   // 赛事固定在 CITIES 第一个城市，和用户打开哪个城市无关
+const AO_CITY=CITIES[0],AO_EVE_FROM='18:00',AO_FEW=3,AO_CARDS=6;   // 赛事固定在 CITIES 第一个城市，和用户打开哪个城市无关
 function aoClock(now){const p=new Intl.DateTimeFormat('en-US',{timeZone:AO_CITY.tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})
   .formatToParts(new Date(now)).reduce((o,x)=>(o[x.type]=x.value,o),{});const day=p.year+'-'+p.month+'-'+p.day,hm=p.hour+':'+p.minute;return{day,hm,at:day+'T'+hm}}
+const AO_ENTRY_EV={start:'2027-01-11',end:'2027-01-31'};   // 入口先于内容读取，用这组日期
+/* 入口副标题 + 右侧日历牌（unit = 牌上沿小字，big = 大字）：倒数天数 → 明天 → 进行中 → 回看；k = 阶段，样式据此决定动不动（只在「要来了」时落球，赛期亮点） */
+function aoEntryInfo(now,ev){ev=ev||AO_ENTRY_EV;const c=aoClock(now),n=aoDaysTo(ev.start,c.day);
+  return c.day>ev.end?{k:'over',sub:'澳网落幕，明年再见',big:'回看',unit:'澳网'}
+    :n<=0?{k:'live',live:true,sub:'今天，找人一起看球去。',big:'进行中',unit:'澳网'}
+    :n===1?{k:'eve',sub:'AO 时间到，找个搭子明天见',big:'明天',unit:'倒计时'}
+    :{k:'pre',sub:'AO 观赛，约个人一起去',big:String(n),unit:'倒计时'}}
 const aoDaysTo=(day,today)=>Math.round((Date.parse(day+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/864e5);
 const aoSessionKey=(day,night)=>day+':'+(night?'n':'d');
 const aoSessionParts=k=>({day:String(k).slice(0,10),night:String(k).endsWith(':n')});
@@ -30,10 +37,10 @@ function aoBig(card,today,counts){const b=card.big||{};
   if(b.kind==='countdown'){const n=aoDaysTo(b.value,today);return n>0?{text:String(n),unit:'天后'}:n===0?{text:'今天',unit:''}:null}
   if(b.kind==='sessionGoing'||b.kind==='playerFans'){const n=((counts||{})[b.kind]||{})[b.value];return{text:n>=AO_FEW?String(n):'',unit:card.unit||''}}
   return{text:String(b.value||''),unit:card.unit||''}}
-/* 现在该显示的大卡：按开始 / 结束过滤、按 order 排。一张都没有就退回「正赛开打」倒计时（正赛开打后不再有）。 */
+/* 要显示的大卡：按开始 / 结束过滤、按 order 排、限张数。一张都没有就退回「正赛开打」倒计时（开打后没有）。 */
 function aoCards(doc,now,counts){const c=aoClock(now),ev=doc.event||{};
   const list=(doc.cards||[]).filter(x=>(!x.from||c.at>=x.from)&&(!x.to||c.at<x.to)).sort((a,b)=>(a.order||0)-(b.order||0))
-    .map(x=>({...x,big:aoBig(x,c.day,counts)})).filter(x=>x.big);
+    .map(x=>({...x,big:aoBig(x,c.day,counts)})).filter(x=>x.big).slice(0,AO_CARDS);
   if(list.length||!(c.day<ev.mainStart))return list;
   const card={id:'sys-countdown',tone:1,eyebrow:AO_CITY.zh+' · 一月',title:'澳网正赛开打',body:{kind:'line',text:AO_CITY.zh+'公园'},big:{kind:'countdown',value:ev.mainStart},
     buttons:[{label:'看赛程',to:{kind:'day',value:ev.mainStart}}]};

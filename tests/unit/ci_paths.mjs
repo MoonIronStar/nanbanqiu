@@ -56,6 +56,7 @@ const NO_TEST = [
   [/^\.github\/(CODEOWNERS|CO_OWNERS|dependabot\.yml|ISSUE_TEMPLATE\/)/, 'GitHub 协作配置（谁必须审 / Issue 表单）：不影响运行代码，生效与否在 GitHub 设置里看'],
   [/^\.github\/zizmor\.yml$/, 'zizmor 例外清单：只被 workflow-lint 读取，改动由它自己在 PR 上跑出结果'],
   [/^\.claude\/(?!.*\.json$)/, '助手说明文档（.claude 里的 json 配置仍会触发）'],
+  [/^server\/seed\/social\/[^/]+\.csv$/, '球场 social 采集数据（ADR 0034）：只给 server/seed/social_seed.mjs 生成导入迁移；改数据要重新生成迁移（.sql 会触发），pg/venue_social_seed 用 --check 核对数据和迁移一致'],
 ];
 const unclassified = FILES.filter(f => !triggers(FAST, f) && !NO_TEST.some(([r]) => r.test(f)));
 T('每个已跟踪文件要么触发测试、要么在不测名单里（新目录 / 新类型：加进 paths，或在本文件 NO_TEST 写明理由）', unclassified.length === 0, { 数量: unclassified.length, 例: unclassified.slice(0, 12) });
@@ -130,9 +131,10 @@ T('夜间全量 gate：只在 schedule 时运行、只认 schedule 触发且成�
 // 守住：两处判断同一条正则；出图引擎（lib / build / render / checks / footer / brand）和任何别的目录不算海报素材；查不到一律照常测试
 { const re = y => (y.match(/POSTER_RE='([^']+)'/) || [])[1], a = re(tests), b = re(fastY), R = a && new RegExp(a);
   T('tests.yml 和 tests-fast.yml 的 POSTER_RE 完全一致', !!a && a === b, { a, b });
+  T('POSTER_RE：地图海报的独立出图脚本（marketing/digest/<主题>_map/）算纯海报', !!R && ['marketing/digest/court_map/make.py', 'marketing/digest/court_map/render.js'].every(f => R.test(f)));
   T('POSTER_RE：海报源文件 / 素材库 / 出图 / 清单 / 海报文档算，出图引擎和代码不算', !!R
     && ['marketing/posters/p29_sunset_net.py', 'marketing/assets/dusk.py', 'marketing/assets/__init__.py', 'marketing/img/29-a.webp', 'marketing/thumb/29-a.webp', 'marketing/elements/S-黄昏球场.webp', 'marketing/hires/README.md', 'marketing/posters.json', 'marketing/资源索引.md', 'docs/design/决定记录.md', '.claude/skills/nanbanqiu-poster/元素库.md', '.claude/skills/nanbanqiu-map-poster/SKILL.md'].every(f => R.test(f))
-    && ['marketing/lib.py', 'marketing/build.py', 'marketing/render.py', 'marketing/checks.py', 'marketing/footer.py', 'marketing/brand/logo.py', 'marketing/check_manifest.mjs', 'marketing/poster_ship.sh', 'marketing/digest/a.py', '.claude/skills/x/SKILL.md', '.claude/settings.json', 'docs/应急/sw_selfdestruct.js', 'src/a.css', 'tests/frontend/site.js', '.github/workflows/tests.yml'].every(f => !R.test(f)));
+    && ['marketing/lib.py', 'marketing/build.py', 'marketing/render.py', 'marketing/checks.py', 'marketing/footer.py', 'marketing/brand/logo.py', 'marketing/check_manifest.mjs', 'marketing/poster_ship.sh', 'marketing/digest/a.py', 'marketing/digest/fixtures/a.py', '.claude/skills/x/SKILL.md', '.claude/settings.json', 'docs/应急/sw_selfdestruct.js', 'src/a.css', 'tests/frontend/site.js', '.github/workflows/tests.yml'].every(f => !R.test(f)));
   T('两处都把改名前的旧路径一起算（把代码改名进 marketing/ 不能绕过测试），查不到默认 posters=0', [tests, fastY].every(y => y.includes('.previous_filename')) && /echo "posters=0" >> "\$GITHUB_OUTPUT"/.test(tests) && /else\n\s+echo "照常测试"/.test(fastY));
   T('纯海报 PR 仍做文件核对：清单脚本 + 源文件语法', /\n  posters:[\s\S]*?needs\.scope\.outputs\.posters == '1'[\s\S]*?node marketing\/check_manifest\.mjs[\s\S]*?py_compile/.test(tests)); }
 T('PR 测的是 PR 最新提交本身，且和推 main 跑同一条命令', tests.includes('github.event.pull_request.head.sha') && tests.includes('[ "${{ github.event_name }}" = "push" ] || [ "${{ github.event_name }}" = "pull_request" ]'));
