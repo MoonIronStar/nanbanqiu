@@ -11190,7 +11190,7 @@ begin
                        'starts_at', i.starts_at, 'status', i.status, 'note', i.note, 'created_at', i.created_at) order by i.created_at), '[]')
                  from invites i join users o on o.id = case when i.from_user = u then i.to_user else i.from_user end where u in (i.from_user, i.to_user)),
     'messages', (select coalesce(jsonb_agg(jsonb_build_object('thread', m.thread_id, 'from', case when m.sender_id = u then '我' else s.nickname end, 'body', m.body, 'at', m.created_at) order by m.created_at), '[]')
-                  from messages m join users s on s.id = m.sender_id where thread_member(m.thread_id, u) and (m.sender_id = u or not m.hidden)),
+                  from messages m join users s on s.id = m.sender_id where thread_member(m.thread_id, u) and msg_visible(m.thread_id, u, m.created_at) and (m.sender_id = u or not m.hidden)),
     'my_preferences', (select coalesce(jsonb_agg(jsonb_build_object('player', o.nickname, 'pref', p.pref, 'updated_at', p.updated_at)), '[]') from player_prefs p join users o on o.id = p.target_id where p.user_id = u),
     'impressions_given', (select coalesce(jsonb_agg(jsonb_build_object('player', o.nickname, 'kinds', i.kinds, 'at', i.created_at)), '[]') from impressions i join users o on o.id = i.to_id where i.from_id = u),
     'impressions_received_count', (select count(*) from impressions i where i.to_id = u),
@@ -12458,3 +12458,6 @@ end $$;
 
 insert into schema_migrations(version) values ('20270106_map_import') on conflict do nothing;
 insert into schema_migrations(version) values ('20270107_courts_osm_20261221') on conflict do nothing;   -- 免费公共网球场第一批导入（数据迁移，正文见 server/migrations/20270107_courts_osm_20261221.sql）
+insert into schema_migrations(version) values ('20270108_export_msg_visible') on conflict do nothing;
+insert into schema_migrations(version) values ('20270109_courts_council_20261221') on conflict do nothing;   -- 免费公共网球场：撤回只靠 OSM 的那批、改导入区政府确认的 16 处（数据迁移，正文见 server/migrations/20270109_courts_council_20261221.sql）
+insert into schema_migrations(version) values ('20270110_courts_carlson_dup') on conflict do nothing;   -- 公共球场：导入的 Carlson 和球友提交的重复，导入那个标为已合并（数据迁移，正文见 server/migrations/20270110_courts_carlson_dup.sql）

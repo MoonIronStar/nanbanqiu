@@ -137,14 +137,14 @@ T('卡住提醒：带去重标记 / 作者 / 提交号 / 草稿说明', (m => m.
 // 11-16（#310）：含数据库改动 → 等所有者先在正式库跑迁移。判断来自 db-parity 的事实（和 pr_merge.sh 同一份），不靠留言约定
 const dbp = (parity, o = {}) => base({ db: { changed: true, files: ['server/migrations/20261118_x.sql', 'schema.sql'], parity }, ...o });
 T('db 文件：只认 schema.sql 和 server/migrations/，生成文件 _bundle.sql 和别的文件不算', JSON.stringify(dbFiles(['schema.sql', 'server/migrations/20261118_x.sql', 'server/migrations/_bundle.sql', 'src/pwa/script/0265.js', 'tests/schema/tests.sql'])) === JSON.stringify(['schema.sql', 'server/migrations/20261118_x.sql']));
-T('含迁移、db-parity 还没通过：球在所有者（不是「可合并」），带 ownerAct、写明文件和 db-parity，不给作者发提醒', (c => c.ball === 'owner' && c.ownerAct === 'migrate' && !c.ping && /迁移/.test(c.reason) && /server\/migrations\/20261118_x\.sql/.test(c.next) && /db-parity/.test(c.next))(classify(dbp(false), NOW)));
-T('共同所有者的红线 PR 含迁移：不再说「你可自行合并」，而是等所有者跑迁移', (c => c.ball === 'owner' && c.ownerAct === 'migrate')(classify(dbp(false, { level: 'owner', coOwner: true }), NOW)));
+T('含迁移、db-parity 还没通过：不再把球给所有者（迁移已自动），下一步指向 land_pr.sh 并写明文件', (c => c.ball === 'merge' && !c.ownerAct && /land_pr\.sh 7/.test(c.next) && /server\/migrations\/20261118_x\.sql/.test(c.next) && /自动在正式库跑迁移/.test(c.next))(classify(dbp(false), NOW)));
+T('共同所有者的红线 PR 含迁移：照旧可自行合并，也不 @ 所有者', (c => c.ball === 'merge' && !c.ownerAct && /land_pr\.sh/.test(c.next))(classify(dbp(false, { level: 'owner', coOwner: true }), NOW)));
 T('db-parity 已通过：回到原来的判断（可合并）；共同所有者红线 PR 也回到「可自行合并」', ball(dbp(true)) === 'merge' && ball(dbp(true, { level: 'owner', coOwner: true })) === 'merge');
 T('db-parity 取不到（parity 为 null）：不替所有者认定在等，按原判断', ball(dbp(null)) === 'merge' && !classify(dbp(null), NOW).ownerAct);
 T('没改库结构：和以前完全一样', ball(base({ db: { changed: false, files: [], parity: null } })) === 'merge' && ball(base()) === 'merge');
-T('优先级：草稿 / 有冲突 / CI 红 / CI 在跑 / 要复核，都先于「等所有者跑迁移」', ball(dbp(false, { draft: true })) === 'author' && ball(dbp(false, { mergeable: 'dirty' })) === 'author' && ball(dbp(false, { ci: { tests: 'failure', fast: 'ok' } })) === 'author' && ball(dbp(false, { ci: { tests: 'pending', fast: 'ok' } })) === 'ci' && ball(dbp(false, { level: 'review' })) === 'review');
+T('优先级：草稿 / 有冲突 / CI 红 / CI 在跑 / 要复核，都先于迁移提示', ball(dbp(false, { draft: true })) === 'author' && ball(dbp(false, { mergeable: 'dirty' })) === 'author' && ball(dbp(false, { ci: { tests: 'failure', fast: 'ok' } })) === 'author' && ball(dbp(false, { ci: { tests: 'pending', fast: 'ok' } })) === 'ci' && ball(dbp(false, { level: 'review' })) === 'review');
 // 提醒：首次直接 @ 所有者；24 小时没做每天再提醒，最多 3 次；按「这批库结构文件」去重
-const HR = 36e5, oc = (p) => classify(p, NOW), DP = dbp(false), DC = oc(DP);
+const HR = 36e5, oc = (p) => classify(p, NOW), DP = dbp(false), DC = { ball: 'owner', ownerAct: 'migrate', reason: '含数据库改动：等所有者先在正式库跑迁移，再跑 db-parity', next: '所有者：在正式库 nanbanqiu-au 跑迁移（server/migrations/20261118_x.sql、schema.sql），再在 Actions 手动跑 db-parity' };   // 迁移被检查拦下时才用
 const post1 = ownerActPost(DP, DC, [], NOW);
 T('首次提醒：@所有者、写明动作（文件、正式库、db-parity）、告诉作者先别合前端，并带去重标记', post1 && post1.body.includes('@' + OWNER) && /server\/migrations\/20261118_x\.sql/.test(post1.body) && /nanbanqiu-au/.test(post1.body) && /db-parity/.test(post1.body) && /先别合前端/.test(post1.body) && post1.body.includes(`<!-- ${ownerActKey(DP, DC)} -->`));
 const cm = (body, hoursAgo) => ({ body, at: new Date(NOW - hoursAgo * HR).toISOString() });

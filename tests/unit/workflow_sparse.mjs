@@ -29,4 +29,10 @@ for (const f of fs.readdirSync(WF).filter(f => /\.ya?ml$/.test(f))) {
   const txt = fs.readFileSync(path.join(WF, f), 'utf8'), crons = new Set([...txt.matchAll(/^\s*- cron: '([^']+)'/gm)].map(m => m[1]));
   for (const m of txt.matchAll(/github\.event\.schedule [=!]= '([^']+)'/g)) T(`${f}: if 里的 '${m[1]}' 必须是声明过的 cron`, crons.has(m[1]));
 }
+// ⑥ 手动输入最多 10 个（超了整个工作流失效、定时任务也不跑）：12-21 修过一次、12-22 又超（同类第二次 → 机器拦）
+for (const f of fs.readdirSync(WF).filter(f => /\.ya?ml$/.test(f))) {
+  const m = /^  workflow_dispatch:\n    inputs:\n((?:      .*\n|\s*\n)+)/m.exec(fs.readFileSync(path.join(WF, f), 'utf8')); if (!m) continue;
+  const n = (m[1].match(/^      [A-Za-z0-9_-]+:/gm) || []).length;
+  T(`${f}: workflow_dispatch 输入 ${n} 个，上限 10`, n <= 10);
+}
 console.log(`workflow_sparse: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

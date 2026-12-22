@@ -1,0 +1,400 @@
+{
+ "_说明": "答案集：人工逐个核对过的点（ok = 确实是免费公共场）。生成器用它量导入名单的准确率，核对过的至少 min(30, 导入数) 处、准确率 ≥ 95% 才出导入迁移。只记核对结论，不抄第三方名单。",
+ "items": [
+  {
+   "name": "Benedikt Reserve · Benedikt Reserve Tennis Court",
+   "lat": -37.892565,
+   "lng": 145.236308,
+   "ok": true,
+   "note": "Knox 公共球场表写明免费、不用约；位置对得上 Benedikt Reserve（Scoresby），1 片带练习墙，没有俱乐部",
+   "source": "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Donald McLean Reserve · Donald McLean Reserve Tennis Courts",
+   "lat": -37.827389,
+   "lng": 144.885459,
+   "ok": true,
+   "note": "Hobsons Bay：白天散客免费（晚上开灯和预约收费）；区政府写 2 片多用途场（OSM 3 片）",
+   "source": "https://www.hobsonsbay.vic.gov.au/Community/Sport-and-recreation/How-to-book-a-tennis-court",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "H.V. Jones Reserve · H.V. Jones Park Tennis Court",
+   "lat": -37.889902,
+   "lng": 145.271352,
+   "ok": true,
+   "note": "Knox 写明免费、不用约；Ashton Rd 一侧 1 片围栏公共场；附近没有网球俱乐部（80 米内那个是足球 / 篮网球场馆）",
+   "source": "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Alcock Road Reserve · Alcock Road Reserve Tennis Courts",
+   "lat": -37.828659,
+   "lng": 144.720143,
+   "ok": false,
+   "note": "6 片场是 Truganina 网球俱乐部的，只有 5、6 号免费（要预约）；OSM 一个点盖了整个场",
+   "source": "https://www.wyndham.vic.gov.au/node/10795",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Williams Landing Boulevard Reserve · Williams Landing Boulevard Reserve Tennis Courts",
+   "lat": -37.861504,
+   "lng": 144.749063,
+   "ok": false,
+   "note": "6 片场是 Williams Landing 网球俱乐部的，只有 5、6 号免费（要预约）；OSM 一个点盖了整个场",
+   "source": "https://www.wyndham.vic.gov.au/node/10795",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Chandella Reserve · Chandella Reserve Tennis Courts",
+   "lat": -37.861295,
+   "lng": 145.253052,
+   "ok": true,
+   "note": "Knox 写明免费、不用约；离保留地中心约 35 米，没有俱乐部",
+   "source": "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Seasons Park · Seasons Park Tennis Courts",
+   "lat": -37.843518,
+   "lng": 144.693114,
+   "ok": true,
+   "note": "Wyndham「First come First served Free access」2 片；离公园中心约 75 米，没有俱乐部",
+   "source": "https://www.wyndham.vic.gov.au/node/10795",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Oaktree Avenue · Oaktree Avenue Park Tennis Court",
+   "lat": -37.88712,
+   "lng": 144.619438,
+   "ok": true,
+   "note": "Wyndham「First come First served Free access」1 片；离公园中心约 10 米",
+   "source": "https://www.wyndham.vic.gov.au/node/10795",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Otway Park Reserve · Otway Street Reserve Tennis Court",
+   "lat": -37.893873,
+   "lng": 145.249302,
+   "ok": true,
+   "note": "Knox 写明免费、不用约；Otway St 与 Kathryn Rd 路口 1 片围栏场，名字对得上",
+   "source": "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Flamingo Reserve · Flamingo Reserve Tennis Courts",
+   "lat": -37.868606,
+   "lng": 145.22286,
+   "ok": true,
+   "note": "Knox 写明免费、不用约；儿童中心后面 2 片，和位置吻合",
+   "source": "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Park Ridge Reserve · Park Ridge Reserve Tennis Courts",
+   "lat": -37.915905,
+   "lng": 145.265605,
+   "ok": true,
+   "note": "Knox 写明免费、不用约；离保留地中心约 85 米，2 片围栏场",
+   "source": "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Talaskia Reserve · Talaskia Reserve Tennis Court",
+   "lat": -37.897658,
+   "lng": 145.314226,
+   "ok": true,
+   "note": "Knox 写明免费、不用约；1 片小场在篮球场旁，保留地里没有网球俱乐部",
+   "source": "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Melton Recreation Reserve · Melton Recreation Reserve Tennis Courts",
+   "lat": -37.685164,
+   "lng": 144.588517,
+   "ok": false,
+   "note": "Melton 公共场正在搬到新场馆后面（2026-10 到 2027 年初施工、围起来了），OSM 这个点多半是旧位置",
+   "source": "https://www.melton.vic.gov.au/Out-n-About/Leisure-Sport-Recreation/Sport-and-Recreation/Tennis-Courts",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Lakesfield Reserve · Lakesfield Reserve Tennis Court",
+   "lat": -37.913085,
+   "lng": 145.278718,
+   "ok": true,
+   "note": "Knox 写明免费、不用约；离保留地中心约 70 米，1 片",
+   "source": "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Carlson Reserve · Carlson Avenue Reserve Tennis Court",
+   "lat": -37.904538,
+   "lng": 145.124033,
+   "ok": true,
+   "note": "Monash 写明「Free to use and open to the public」；离保留地中心约 95 米",
+   "source": "https://www.monash.vic.gov.au/Things-to-Do/Parks-Recreation/Carlson-Reserve",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Price Reserve · Price Reserve Tennis Courts",
+   "lat": -37.973706,
+   "lng": 144.691102,
+   "ok": true,
+   "note": "Wyndham「First come First served Free access」2 片（正式包场另收费）；在 Beach Rd 房车营地办公室旁",
+   "source": "https://www.wyndham.vic.gov.au/node/10795",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Altona Green · Altona Green Park Tennis Court",
+   "lat": -37.887394,
+   "lng": 144.78349,
+   "ok": true,
+   "note": "Hobsons Bay：白天散客免费；离公园中心约 75 米",
+   "source": "https://www.hobsonsbay.vic.gov.au/Community/Sport-and-recreation/How-to-book-a-tennis-court",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Springlake · Springlake Village Park Tennis Court",
+   "lat": -37.752528,
+   "lng": 144.736858,
+   "ok": true,
+   "note": "Melton Springlake Village Park 页面写「a nearby free public tennis court」；离公园中心约 25 米",
+   "source": "https://www.melton.vic.gov.au/Out-n-About/Leisure-Sport-Recreation/Sport-and-Recreation/Tennis-Courts",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Liberty Avenue Reserve · Liberty Avenue Reserve Tennis Court",
+   "lat": -37.931184,
+   "lng": 145.242246,
+   "ok": true,
+   "note": "Knox 写明免费、不用约；1 片围栏场在练习墙和篮球场旁；300 米外标私人的那片是 Eildon Park 网球俱乐部",
+   "source": "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts",
+   "checked": "2026-12-22 区政府页面 + 位置核对"
+  },
+  {
+   "name": "Sheahans Road Reserve Tennis Court",
+   "lat": -37.759601,
+   "lng": 145.093457,
+   "ok": true,
+   "note": "抽查：确认是免费公共场",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Barry J Powell Reserve Tennis Courts",
+   "lat": -37.954011,
+   "lng": 145.196091,
+   "ok": true,
+   "note": "抽查：确认是免费公共场",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Belmont Park Tennis Court",
+   "lat": -37.81454,
+   "lng": 145.282344,
+   "ok": true,
+   "note": "抽查：确认是免费公共场",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Montgomery Reserve Tennis Courts",
+   "lat": -37.756384,
+   "lng": 144.931653,
+   "ok": true,
+   "note": "抽查：确认是免费公共场",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Diggers Rest Recreation Reserve Tennis Courts",
+   "lat": -37.619926,
+   "lng": 144.707208,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Dalton Reserve Tennis Courts",
+   "lat": -38.002157,
+   "lng": 145.342585,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Arch Brown Reserve Tennis Court",
+   "lat": -38.026677,
+   "lng": 145.356112,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Queens Park Tennis Court",
+   "lat": -37.653774,
+   "lng": 145.522114,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "H. D. Graham Reserve Tennis Courts",
+   "lat": -37.876903,
+   "lng": 144.795124,
+   "ok": true,
+   "note": "抽查：确认是免费公共场",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Melbourne Park Tennis Court",
+   "lat": -37.820209,
+   "lng": 144.978207,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Walker Park Tennis Court",
+   "lat": -37.817187,
+   "lng": 145.183968,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Greaves Road Reserve Tennis Court",
+   "lat": -38.058025,
+   "lng": 145.315078,
+   "ok": true,
+   "note": "抽查：确认是免费公共场",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Bayles Recreation Reserve Tennis Courts",
+   "lat": -38.178552,
+   "lng": 145.571745,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Johnson Reserve Public Tennis Courts (2)",
+   "lat": -37.792336,
+   "lng": 144.87547,
+   "ok": true,
+   "note": "抽查：确认是免费公共场",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "The Grange Reserve Tennis Courts",
+   "lat": -37.945509,
+   "lng": 145.134086,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Kalorama Memorial Reserve Tennis Court",
+   "lat": -37.817108,
+   "lng": 145.380239,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Balwyn Community Centre Reserve Tennis Court",
+   "lat": -37.81406,
+   "lng": 145.088651,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Homestead Run Reserve Tennis Courts",
+   "lat": -37.88591,
+   "lng": 144.758391,
+   "ok": true,
+   "note": "抽查：确认是免费公共场",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Glen Huntly Park Tennis Court",
+   "lat": -37.884682,
+   "lng": 145.038839,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Hurstbridge Memorial Park Tennis Courts",
+   "lat": -37.641452,
+   "lng": 145.188752,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Graham Myers Memorial Reserve Tennis Courts",
+   "lat": -38.339592,
+   "lng": 145.169155,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Montrose Terrace",
+   "lat": -37.803236,
+   "lng": 145.353642,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Mentone Racecourse Reserve Tennis Court",
+   "lat": -37.979231,
+   "lng": 145.078744,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Middlefield Drive Reserve Tennis Court",
+   "lat": -37.802196,
+   "lng": 145.150478,
+   "ok": true,
+   "note": "抽查：确认是免费公共场",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Albert Reserve Tennis Courts",
+   "lat": -37.845826,
+   "lng": 144.978468,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Huskisson Recreation Reserve Tennis Courts",
+   "lat": -37.663591,
+   "lng": 145.007485,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Glen Park Tennis Court",
+   "lat": -37.834458,
+   "lng": 145.274697,
+   "ok": true,
+   "note": "抽查：确认是免费公共场",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Gracedale Park Tennis Courts",
+   "lat": -37.821502,
+   "lng": 145.262365,
+   "ok": false,
+   "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
+   "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  }
+ ]
+}

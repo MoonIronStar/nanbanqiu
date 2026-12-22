@@ -14,6 +14,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
 const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
 // 点击：和用户点一样走前台真实的事件处理（这些入口正是 6d 漏掉的地方），不直接调函数
 const clickAttrs = (pg, a) => pg.evaluate(a => { const el = document.createElement('button'); Object.entries(a).forEach(([k, v]) => el.setAttribute(k, v)); (typeof DEV !== 'undefined' ? DEV : document.body).appendChild(el); el.click(); el.remove() }, a);
+// 前台不等写入返回的入口（改完本机先变）：等服务器回了再往下走，不然刷新会把请求掐掉
+const saved = async (pg, act) => { const r = pg.waitForResponse(x => x.request().method() === 'PATCH' && x.url().endsWith('/api/me'), { timeout: 15000 }); await act(); await r };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, n = 40) => { for (let i = 0; i < n; i++) { try { if (await fn()) return true } catch (_) { } await sleep(250) } return false };
 
@@ -71,7 +73,8 @@ try {
     { name: '赛后卡片 · 感受（偏难）', act: (pg, x) => clickAttrs(pg, { 'data-rc': 'feel', 'data-g': x.GF, 'data-v': 'hard' }), check: (pg, x) => pg.evaluate(([me, g]) => (AFTER[g + '|' + me] || {}).feel === 'hard', [x.H, x.GF]) },
     // ---- 举报（11-05 已举报标记刷新后丢）：走前台真实入口——球员卡「举报」打开面板 → 点原因提交；刷新后必须仍认得出「已举报」----
     { name: '球员卡 · 举报一位球友（骚扰）', act: async (pg, x) => { await clickAttrs(pg, { 'data-a': 'report', 'data-u': x.P }); await pg.waitForSelector('[data-rp="harass"]', { state: 'attached', timeout: 15000 }); await clickAttrs(pg, { 'data-rp': 'harass' }) }, check: (pg, x) => pg.evaluate(p => !!repOpenOf('user', p), x.P) },
-    { name: '后台处理这条举报后，前台刷新不再显示「已举报」', act: async (pg, x) => { const r = await x.adminHandleReport(x.H, x.P, 'actioned'); T('后台列表里看得到这条举报、处理成功', r.listed && r.handled, r); await pg.reload() }, check: (pg, x) => pg.evaluate(p => typeof NBQ_STALE !== 'undefined' && !NBQ_STALE && !!ME && Object.keys(VEN).length > 0 && !repOpenOf('user', p), x.P) },
+    { name: '后台处理这条举报后，前台刷新不再显示「已举报」', undone: true,   // 下一个场景又重新举报了：换设备那一遍不查它
+      act: async (pg, x) => { const r = await x.adminHandleReport(x.H, x.P, 'actioned'); T('后台列表里看得到这条举报、处理成功', r.listed && r.handled, r); await pg.reload() }, check: (pg, x) => pg.evaluate(p => typeof NBQ_STALE !== 'undefined' && !NBQ_STALE && !!ME && Object.keys(VEN).length > 0 && !repOpenOf('user', p), x.P) },
     { name: '后台处理后可以重新举报同一位球友', act: async (pg, x) => { await clickAttrs(pg, { 'data-a': 'report', 'data-u': x.P }); await pg.waitForSelector('[data-rp="harass"]', { state: 'attached', timeout: 15000 }); await clickAttrs(pg, { 'data-rp': 'harass' }) }, check: (pg, x) => pg.evaluate(p => !!repOpenOf('user', p), x.P) },
     // ---- 我的球拍（#389 PR2b，ADR 0014）：选择列表来自真服务器的品牌 → 系列库；点选发 {brand_id, series_id}；老写法「head  speed」由服务器按名字对回库里（记 id）----
     { name: '我的球拍 · 点选 Wilson Blade（点到系列就保存）', act: async pg => {
@@ -92,6 +95,15 @@ try {
         await pg.waitForFunction(() => (ME.rackets || []).length === 2, null, { timeout: 15000 }); await pg.evaluate(() => anFlush()) },
       check: async (pg, x) => { const db = (await admin.query(`select u.brand_id, u.series_id, u.other_text, b.name bn from user_rackets u join brands b on b.id = u.brand_id where u.user_id = $1 and u.slot = 2`, [x.H])).rows[0];
         return !!db && db.bn === 'Head' && db.series_id === null && db.other_text === 'Pro Test 9' && await pg.evaluate(() => { const r = (ME.rackets || [])[1]; return !!r && r.brand === 'Head' && r.series === 'Pro Test 9' && !!r.brand_id && !r.series_id && r.other_text === 'Pro Test 9' }) } },
+    // ---- 12-22 常改的资料 / 发局 / 邀约（描述里写「持久化自动覆盖：场景名」即可顶替真机刷新项，名字别改）----
+    { name: '改我的性别', act: pg => saved(pg, () => pg.evaluate(() => setGender('f'))), check: pg => pg.evaluate(() => ME.gender === 'f') },
+    { name: '改「谁可以约我打球」', act: pg => saved(pg, async () => { await clickAttrs(pg, { 'data-ivset': 'open' }); await clickAttrs(pg, { 'data-ivset': 'played' }) }), check: pg => pg.evaluate(() => ME.invite_from === 'played') },
+    { name: '改我的微信号', act: pg => saved(pg, () => pg.evaluate(() => { const i = document.createElement('input'); i.id = 'wxId'; i.value = 'sam_e2e'; const b = document.createElement('button'); b.setAttribute('data-iv', 'wxSave'); document.body.append(i, b); b.click(); i.remove(); b.remove() })), check: pg => pg.evaluate(() => ME.wechat === 'sam_e2e') },
+    { name: '开邮件提醒', act: pg => saved(pg, async () => { await pg.evaluate(() => emSettings()); await pg.waitForSelector('#emSet', { state: 'attached', timeout: 15000 }); await pg.evaluate(() => { document.getElementById('emSet').value = 'sam@e2e.test'; document.querySelector('[data-em="setSave"]').click() }) }), check: pg => pg.evaluate(() => !!ME.email) },
+    { name: '发一场球局', act: (pg, x) => pg.evaluate(v => nbqCreate({ venue_id: v, o: 4, t: '10:00', dur: 120, type: 'singles', mn: 4, mx: 7, note: 'e2e 发局', tags: [] }), x.V), check: (pg, x) => pg.evaluate(me => GAMES.some(g => g.host_id === me && g.duration_min === 120), x.H) },
+    { name: '改我发的球局（备注）', act: (pg, x) => pg.evaluate(me => nbqEdit(GAMES.find(g => g.host_id === me && g.duration_min === 120).id, { note: 'e2e 改过' }), x.H), check: (pg, x) => pg.evaluate(me => GAMES.some(g => g.host_id === me && g.note === 'e2e 改过'), x.H) },
+    { name: '取消我发的球局', act: (pg, x) => pg.evaluate(me => nbqCancel(GAMES.find(g => g.host_id === me && g.duration_min === 120).id), x.H), check: (pg, x) => pg.evaluate(me => GAMES.some(g => g.host_id === me && g.duration_min === 120 && g.status === 'cancelled'), x.H) },
+    { name: '给球友发邀约', act: (pg, x) => pg.evaluate(([p, v]) => nbqInviteSend({ to: p, o: 5, t: '09:00', e: '10:30', venue_id: v, game_type: 'singles', note: 'e2e 邀约' }, ''), [x.P, x.V]), check: (pg, x) => pg.evaluate(p => INVITES.some(i => i.to === p && i.note === 'e2e 邀约'), x.P) },
     // 屏蔽放最后：屏蔽后和对方的球局、赛后都不再可见
     { name: '屏蔽一位球友', act: (pg, x) => pg.evaluate(p => nbqBlock(p, true), x.P), check: (pg, x) => pg.evaluate(p => !!ME.blocked && ME.blocked.has(p), x.P) },
     // 自检：只改内存的动作，刷新后必须「丢」——证明这套检查真能发现「没写服务器」
@@ -104,9 +116,9 @@ try {
   br = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     await admin.query('delete from blocks'); await admin.query('delete from user_clubs'); for (const t of ['impressions', 'noshow_reports', 'game_feel', 'player_prefs', 'player_pref_mutes', 'user_badges', 'reports']) await admin.query(`delete from ${t}`); await admin.query('delete from game_participants where user_id = $1 and game_id = $2', [H, G]);   // 两个文件各自从干净状态开始
-    await admin.query('delete from user_rackets'); await admin.query(`delete from events where event like 'racket_%'`);
+    await admin.query('delete from user_rackets'); await admin.query('delete from invites'); await admin.query('delete from games where id <> all($1)', [[G, GF]]); await admin.query(`update users set gender = null, invite_from = 'all', wechat_id = null, email = null where id = $1`, [H]); await admin.query(`delete from events where event like 'racket_%'`);
     const W = f.includes('Web'), ctx = await br.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
-    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_rackets', '1') } catch (_) { } });   // 我的球拍开关（正式站默认关，测试环境开）
+    const open = async ctx => {
     const pg = await ctx.newPage(), perr = []; pg.on('pageerror', e => perr.push(e.message));
     const AT = await token(AH);
     await pg.route('https://nanbanqiu.app/**', async r => { const rq = r.request(), u = new URL(rq.url());
@@ -130,6 +142,9 @@ try {
     }
     T(`${f} 验证码已填入`, otpOk);
     T(`${f} 登录（真实接口读入）`, await until(loggedIn, 160), await pg.evaluate(() => !!ME));   // 40 秒（原 10 秒：CI 里这个文件整体要 48 秒，负载下读入会超过 10 秒）
+    return { pg, perr, dbg, loggedIn };
+    };
+    const { pg, perr, dbg, loggedIn } = await open(ctx);
     for (const s of SCENARIOS) {
       T(`${f} ${s.name}：做之前不成立`, !(await s.check(pg, ctx0)));
       await s.act(pg, ctx0);
@@ -138,6 +153,11 @@ try {
       if (s.lost) T(`${f} ${s.name}：刷新后丢失（检查能发现没写服务器）`, !(await s.check(pg, ctx0)));
       else T(`${f} ${s.name}：刷新后还在`, await until(() => s.check(pg, ctx0)), await s.check(pg, ctx0));
     }
+    // 换设备：全新的浏览器环境（没有任何本机数据）重新登录，上面每一项仍要在（顶替真机「换设备登录还在」，见 tools/pr_body_check.mjs）
+    const ctx2 = await br.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
+    const d2 = await open(ctx2);
+    for (const s of SCENARIOS) if (!s.lost && !s.undone) T(`${f} ${s.name}：换设备登录还在`, await until(() => s.check(d2.pg, ctx0)), await s.check(d2.pg, ctx0));
+    T(`${f} 换设备无脚本错误`, d2.perr.length === 0, d2.perr); await ctx2.close();
     if (!N1) {
     // 球拍埋点经真实的 /api/events 写进 events 表：两次保存各一条、props 与字典一致、不含手写文字
     await pg.evaluate(() => anFlush());
