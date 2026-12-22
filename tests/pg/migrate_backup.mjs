@@ -108,6 +108,12 @@ try {
       ['普通插入不备份', 'insert into lone values (lower(\'A\')::int);', ''],
       ['本批新建级联外键再删 → 整库', 'alter table lone add column u int references users(id) on delete cascade; delete from users;', all],
     ]) { const got = await taken(mig); T(name, got === want, got) }
+    await q3(`create table evp (id int primary key) partition by range (id); create table evp_1 partition of evp default;
+      create table refp (a int references evp_1(id) on delete cascade);
+      create table pt (id int) partition by range (id); create table pt_1 partition of pt default;
+      create trigger t after delete on pt_1 for each row execute function f_log()`);
+    { const got = await taken('delete from evp;'); T('外键直接指向分区：引用表也备份', got === 'evp,refp', got); }
+    { const got = await taken('delete from pt;'); T('触发器只挂在分区上 → 整库', got.split(',').includes('audit'), got); }
     // 删父表行后，子、孙表能从备份恢复到逐行相等
     const snap = async () => JSON.stringify((await q3(`select (select jsonb_agg(u order by id) from users u) u, (select jsonb_agg(k order by id) from kid k) k, (select jsonb_agg(g order by id) from grandkid g) g`)).rows[0]);
     const before = await snap(); await q3(backupSql({ run: 299, plan: batchPlan(['delete from users;'], irreversibleIssues('delete from users;')) }));
