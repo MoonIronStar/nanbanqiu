@@ -183,12 +183,50 @@ export function additiveIssues(sql, prior = '') {
 //   撤不回 = 丢数据或改坏数据：删表 / 删列 / 删 schema、类型、序列、物化视图，改列类型，update / delete、insert … do update，
 //   以及执行时能藏任何东西的 do 块、顶层 select / with（可能调用删数据的函数）。check() 拦下的一律算要批。
 //   能撤回的不拦：新建或替换函数 / 视图 / 策略 / 触发器、删函数 / 策略 / 索引 / 触发器 / 视图、grant / revoke、加列、建表、insert（旧定义都在 git 里，重跑即可恢复）。
+//   12-22（所有者「后续全部授权，改为自动化流程，不需要人工批准」）：只有「丢数据」（删表 / 删列 / 改列类型 / delete / truncate / 判断不了的调用）还留人工批；
+//   「改写数据」（update、insert … do update、do 块里只改写不删）自动执行，issue 带 auto:true，只在运行页 / PR 评论里醒目列出。事件字典 event_definitions 的幂等 upsert 不算（可重跑覆盖）。
 const DO_RISK = /\b(update|delete|truncate|drop|execute|perform|call)\b|\bon conflict\b.*\bdo update\b|\btype\b/;
 const DROP_KEEP = /^drop (constraint|default|not null|identity|expression)\b/;   // alter table … drop 这几种不丢数据
-export function irreversibleIssues(sql) {
+//   例外（12-22 所有者「这一类迁移一定要改成自动」）：数据导入 select map_import(…)，四个参数全是字面量。它只新增 / 更新没人动过的待审核点、不删数据，有 map_import_undo。
+//   本批迁移里有人重定义 map_import（函数内容就不是审过的那个了）→ 不认这个例外。
+const IMPORT_CALL = /^select (public\.)?map_import ?\( ?' *' ?, ?' *' ?, ?' *' ?, ?' *' ?:: ?jsonb ?\)$/;
+const REDEFINES_IMPORT = /\bfunction\s+(if\s+exists\s+)?("?public"?\s*\.\s*)?"?map_import\b/;
+export const redefinesImport = sql => REDEFINES_IMPORT.test(lex(sql, { strings: true }).toLowerCase());
+// 12-22（所有者「不需要人工 approve，一定要做到自动化流程」）：撤不回 / 改写数据不再等人批，执行前先把涉及的表整表备份到正式库 nbq_backup（tools/lib/migrate_backup.mjs）。
+//   这里给每条 issue 标出要备份哪些表：语句里点名的表（update / delete / truncate / insert / alter table / drop table，含 do 块里的）；
+//   点不出名字（顶层 select / with 调函数、do 块里 perform / execute、删 schema / 类型 / 序列 / 扩展）= '*' 整个 public 都备份。
+const TBL = /(?<!\bdo\s+)\b(?:update|delete\s+from|truncate(?:\s+table)?|insert\s+into|alter\s+table|drop\s+(?:table|materialized\s+view))(?:\s+if\s+exists)?(?:\s+only)?\s+((?:"?public"?\s*\.\s*)?"?[a-z_][a-z0-9_]*"?(?:\s*,\s*(?:"?public"?\s*\.\s*)?"?[a-z_][a-z0-9_]*"?)*)/g;
+export function touchedTables(stmt) {
+  const s = stmt.toLowerCase();
+  if (/^(select|with)\b/.test(s) && !/^with\b[\s\S]*\b(update|delete|insert)\b/.test(s)) return ['*'];
+  if (/^drop (schema|type|domain|sequence|extension)\b/.test(s) || (/^do\b/.test(s) && /\b(perform|execute|call|type)\b/.test(s))) return ['*'];
+  const out = new Set();
+  for (const m of s.matchAll(TBL)) for (const x of m[1].split(',')) out.add(x.replace(/"/g, '').replace(/^\s*public\s*\.\s*/, '').trim());
+  return out.size ? [...out].sort() : ['*'];
+}
+export function backupPlan(issues) {
+  const t = new Set(issues.flatMap(x => x.tables || ['*']));
+  return t.has('*') ? { all: true, tables: [] } : { all: false, tables: [...t].sort() };
+}
+// 一批迁移的备份计划（执行前算一次）。calls = 动数据的语句里出现的「名字(」，库里核对是不是会改数据的 public 函数。
+//   库里现在还没有的东西（本批新建的级联外键、触发器、函数）库端查不到：本批既有要备份的语句、又建这些东西 → 整库。
+const DATA_STMT = /^(select|with|insert|update|delete|do|alter table|create (unique )?index|create table [^(]* as)\b/;
+const NEW_EFFECT = /\bon\s+(delete|update)\s+(cascade|set)\b|\bcreate\s+(or\s+replace\s+)?(constraint\s+)?trigger\b/;
+export function batchPlan(sqls, issues) {
+  const code = sqls.map(q => lex(q, { strings: true }).toLowerCase()), tops = sqls.map(q => lex(q, { strings: true, bodies: true }).toLowerCase());
+  const calls = new Set();
+  tops.forEach((top, k) => { let off = 0; for (const raw of top.split(';')) { const at = off; off += raw.length + 1;
+    const head = raw.trim().replace(/\s+/g, ' '); if (!DATA_STMT.test(head)) continue;
+    for (const m of code[k].slice(at, at + raw.length).matchAll(/\b([a-z_][a-z0-9_]*)\s*\(/g)) calls.add(m[1]) } });
+  let plan = issues.length ? backupPlan(issues) : { all: false, tables: [] };
+  const made = new Set(sqls.flatMap(definedFunctions));
+  if ([...calls].some(f => made.has(f)) || (issues.length && code.some(c => NEW_EFFECT.test(c)))) plan = { all: true, tables: [] };
+  return plan.all || !calls.size ? plan : { ...plan, calls: [...calls].sort() };
+}
+export function irreversibleIssues(sql, { importChanged = redefinesImport(sql) } = {}) {
   const issues = check(sql); if (issues.length) return issues;
   const code = lex(sql, { strings: true, bodies: true }).toLowerCase(), full = lex(sql, { strings: true }).toLowerCase();   // 两份等长，位置对得上
-  const bad = (why, s) => issues.push({ line: 1, rule: '撤不回', why: `${why}：${s.slice(0, 60)}` });
+  const bad = (why, s, auto = false) => issues.push({ line: 1, rule: auto ? '改写数据（自动执行）' : '撤不回', why: `${why}：${s.slice(0, 60)}`, auto, tables: touchedTables(s) });
   let off = 0;
   for (const raw of code.split(';')) {
     const at = off; off += raw.length + 1;
@@ -201,12 +239,16 @@ export function irreversibleIssues(sql) {
         else if (/^alter (column |attribute )?[^ ]+ (set data )?type\b/.test(c)) bad('改列类型', s);
       }
       continue }
-    if (/^(update|delete)\b/.test(s)) { bad('改写或删除数据', s); continue }
-    if (/^insert\b/.test(s) && /\bon conflict\b.*\bdo update\b/.test(s)) { bad('insert 覆盖已有数据', s); continue }
+    if (/^delete\b/.test(s) || /^truncate\b/.test(s)) { bad('删除数据', s); continue }
+    if (/^update\b/.test(s)) { bad('改写数据', s, true); continue }
+    if (/^insert into (public\.)?event_definitions\b/.test(s)) continue;   // 事件字典：幂等 upsert，重跑即恢复
+    if (/^insert\b/.test(s) && /\bon conflict\b.*\bdo update\b/.test(s)) { bad('insert 覆盖已有数据', s, true); continue }
     if (/^do\b/.test(s)) {   // do 块执行时就跑：看块内容，有改写 / 删除 / 调用 / 动态 SQL 就算要批（块内的 ; 已被 $$ 抹掉，这里取到的是整块）
       const body = full.slice(at, at + raw.length).replace(/\s+/g, ' ');
-      if (DO_RISK.test(body.replace(/\bdrop (policy|trigger|index|function|view|constraint) /g, ' '))) bad('do 块里改写或删除数据', body.trim());
+      const b2 = body.replace(/\bdrop (policy|trigger|index|function|view|constraint) /g, ' ');
+      if (DO_RISK.test(b2)) bad('do 块里改写或删除数据', body.trim(), !/\b(delete|truncate|drop|execute|perform|call|type)\b/.test(b2));
       continue }
+    if (!importChanged && IMPORT_CALL.test(s)) continue;
     if (/^(select|with)\b/.test(s)) { bad('执行时可能改数据，判断不了', s); continue }
   }
   return issues;
@@ -315,8 +357,16 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     catch (e) { console.log('::error::判断不了正式库要不要动：' + String(e.message).split('\n')[0]); process.exit(2) }
   }
   if (!files.length) { console.error('用法：node tools/staging_migrate_check.mjs <迁移文件…>'); process.exit(2) }
-  const pf = val('additive'), irr = args.includes('--irreversible'), run = f => { const x = checkFile(f); return x.length ? x : irr ? irreversibleIssues(fs.readFileSync(f, 'utf8')) : pf ? additiveIssues(fs.readFileSync(f, 'utf8'), fs.readFileSync(pf, 'utf8')) : x };
-  for (const f of files) for (const x of run(f)) { bad++; console.log(`${path.basename(f)}:${x.line}  ${x.rule} —— ${x.why}`) }
-  console.log(bad ? `staging_migrate_check: ${files.length} 个文件，${bad} 处${irr ? '撤不回，要所有者批准' : '需要所有者手动执行'}` : `staging_migrate_check: ${files.length} 个文件，没有问题`);
+  const importChanged = files.some(f => fs.existsSync(f) && redefinesImport(fs.readFileSync(f, 'utf8')));
+  if (args.includes('--backup-plan')) {   // 执行前要备份哪些表：输出一行 JSON {all, tables}；没有撤不回 / 改写数据的语句 = 不用备份
+    const iss = files.flatMap(f => { const x = checkFile(f); return x.length ? x.map(i => ({ ...i, tables: ['*'] })) : irreversibleIssues(fs.readFileSync(f, 'utf8'), { importChanged }) });
+    const sqls = files.filter(f => !checkFile(f).length).map(f => fs.readFileSync(f, 'utf8'));
+    console.log(JSON.stringify(batchPlan(sqls, iss))); process.exit(0)
+  }
+  const pf = val('additive'), irr = args.includes('--irreversible'), run = f => { const x = checkFile(f); return x.length ? x : irr ? irreversibleIssues(fs.readFileSync(f, 'utf8'), { importChanged }) : pf ? additiveIssues(fs.readFileSync(f, 'utf8'), fs.readFileSync(pf, 'utf8')) : x };
+  let auto = 0;
+  for (const f of files) for (const x of run(f)) { if (x.auto) auto++; else bad++; console.log(`${path.basename(f)}:${x.line}  ${x.rule} —— ${x.why}`) }
+  if (auto) console.log(`staging_migrate_check: ${auto} 处改写数据，自动执行（所有者 12-22 授权），请在运行页 / PR 评论里核对`);
+  console.log(bad ? `staging_migrate_check: ${files.length} 个文件，${bad} 处${irr ? '撤不回（正式库执行前自动备份涉及的表，12-22 起不用人批）' : '需要所有者手动执行'}` : `staging_migrate_check: ${files.length} 个文件，没有${irr ? '撤不回的' : ''}问题`);
   process.exit(bad ? 1 : 0);
 }

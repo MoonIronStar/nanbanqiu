@@ -82,11 +82,11 @@ export function classify(p, now = Date.now()) {
     if (p.review === 'fix') return R('author', '独立复核结论「要改」', '按复核意见改，推完在 PR 留言「已改，请重新复核 <提交号前7位>」');
     return R('review', p.review === 'rereview' ? '改动后需要重新复核' : '需要独立复核', '另开一个没看过过程的会话只读复核，在 PR 留言复核结论（通过就写「独立复核：通过 <提交号前7位>」，写明看了什么、风险、怎么回退）');
   }
-  // 11-16（#310）：含数据库改动、db-parity 还没在库结构最后一次改动之后通过 = 球在所有者（只有所有者能在正式库跑迁移）。
-  //   以前这里会对共同所有者说「可以合并了」，作者撞上 pr_merge.sh 的闸门才发现要等迁移，所有者也没人通知。判断来自事实（db-parity 运行记录），不靠「迁移已跑」留言约定。
-  if (p.db?.changed && p.db.parity === false) return { ...R('owner', '含数据库改动：等所有者先在正式库跑迁移，再跑 db-parity', `所有者：在正式库 nanbanqiu-au 跑迁移（${p.db.files.join('、')}），再在 Actions 手动跑 db-parity；✅ 后看板自动放行。作者先别合前端`), ownerAct: 'migrate' };
+  // 12-22（#1636）：正式库迁移已自动（ADR 0012 第 10 条）：land_pr.sh 自己先跑测试库、再跑正式库并等 db-parity；只有被检查拦下才 @ 所有者。
+  //   所以含库改动、db-parity 还没过时球不再给所有者，只在下一步里提醒作者用 land_pr.sh（ownerActPost 保留给将来「被拦下」的情形）。
+  const dbn = p.db?.changed && p.db.parity === false ? `；含库结构改动（${p.db.files.join('、')}）：用 \`bash tools/land_pr.sh ${p.number}\`，它会自动在正式库跑迁移并等 db-parity，只有迁移被检查拦下才会 @ 所有者` : '';
   // 11-11：落后 main 不再把球推给作者——pr_merge.sh 自己判断（只多文档 / 文件不重叠自动放行，否则提示 sync_main.sh），省掉不必要的合 main 和重跑
-  const bh = p.behind > 0 ? `（main 前进了 ${p.behind} 个提交：只多文档 / 文件不重叠会自动放行，否则它会提示 \`bash tools/sync_main.sh\`）` : '';
+  const bh = dbn + (p.behind > 0 ? `（main 前进了 ${p.behind} 个提交：只多文档 / 文件不重叠会自动放行，否则它会提示 \`bash tools/sync_main.sh\`）` : '');
   const loop = (p.syncs || 0) >= SYNC_LOOP ? `（已合并 main ${p.syncs} 次，别再同步，留【可合 ${p.sha.slice(0, 7)}】）` : '';
   // 11-13（#241 同类第二次）：作者本人在 .github/CO_OWNERS 里 = 共同所有者，红线 PR 自己就能合，不用等所有者、不用 Approve
   if (p.level === 'owner' && p.coOwner) return R('merge', '红线文件：你是共同所有者，可自行合并（不用等 Approve）' + loop, `CI 全绿后 \`bash tools/pr_merge.sh ${p.number}\`${bh}；只有正式库迁移 / 登录密钥权限 / 部署 / 删除才找所有者`);
@@ -205,7 +205,7 @@ export async function gather(R, now = Date.now()) {
     // 改动文件用 compare（main...提交，和 pr_merge.sh 看到的一致）；PR 的 files 接口在 main 前进后会滞后，把别人已合并的文件也算进来
     const [cmp, runs, comments, commits, mergeable] = await Promise.all([
       ghA(`repos/${R}/compare/main...${x.head.sha}`, '--jq', '{files:[.files[].filename],behind:.behind_by,ahead:.ahead_by}').then(JSON.parse),
-      ghA(`repos/${R}/actions/runs?head_sha=${x.head.sha}&per_page=50`).then(t => JSON.parse(t).workflow_runs),
+      ghA(`repos/${R}/actions/runs?head_sha=${x.head.sha}&per_page=100`).then(t => JSON.parse(t).workflow_runs),
       listA(`repos/${R}/issues/${x.number}/comments?per_page=100`),
       x.draft ? [] : listA(`repos/${R}/pulls/${x.number}/commits?per_page=100`),
       x.draft ? '' : ghA(`repos/${R}/pulls/${x.number}`, '--jq', '.mergeable_state').then(t => t.trim()),

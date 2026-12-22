@@ -57,8 +57,13 @@ function cxSync(){cxList();const a=document.activeElement;
   if(typeof nrBadge==='function')nrBadge()}
 // 发成功后清输入框：只清还是发出去的那句的框（等网络时又打的字留着）
 function cxClear(tid,text){const i=document.querySelector(`.cx-th[data-t="${tid}"] #cxIn`);if(i&&i.value.trim().slice(0,200)===text)i.value=''}
-function cxDraw(tid){if(!ME)return;CXCUR=tid;const t=THREADS.find(x=>x.id===tid);LASTREAD[ME.id+'|'+tid]=Date.now();if(!cxPatch(t))CX_SHOW(t);INV_RENDER();
+function cxDraw(tid){if(!ME)return;CXCUR=tid;const t=THREADS.find(x=>x.id===tid);LASTREAD[ME.id+'|'+tid]=Date.now();if(!cxPatch(t))CX_SHOW(t);cxRead(t);
   setTimeout(()=>{const b=document.getElementById('cxMsgs');if(b)b.scrollTop=b.scrollHeight},30)}
+// 会话读过了：只改红点、会话列表和进这个会话的按钮上的未读数，不整页 render()（#1630 第 3 项）
+function cxRead(t){cxList();if(typeof nrBadge==='function')nrBadge();
+  if(NR_PLAT==='mobile'){if(UI.tab==='notif')renderNotif()}else if(document.querySelector('#pop.show'))renderPop();
+  const to=t.type==='game'?`[data-cx="game"][data-g="${t.game_id}"]`:`[data-cx="dm"][data-u="${cxOther(t)}"]`;
+  document.querySelectorAll(to).forEach(b=>{b.textContent=b.textContent.replace(/ · \d+ 条未读/,'')})}
 function cxSend(text,typed){   // typed = 从输入框发的（快捷短语不是，发完不清草稿）
   text=String(text||'').trim().slice(0,200);if(!text)return;if(/https?:\/\/|www\./i.test(text)){toast('暂不支持发送链接');return}
   const t=THREADS.find(x=>x.id===CXCUR);if(!t||(!gameClosed(t)&&cxSolo(t)))return;if(NBQ_NET){nbqSendMsg(t,text,typed);return}
