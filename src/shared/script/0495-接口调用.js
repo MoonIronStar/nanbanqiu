@@ -115,8 +115,8 @@ async function nbqLoadAll(net){
   if(!m.data.registered)return{ok:true,registered:false,venues:vs.ok?(vs.data.venues||[]).map(nbqFromVenue):[]};
   const [pub,mine,inv,blk,aft,bdg,rpt,rk,bd,gr]=await Promise.all([net.get('/api/games'),net.get('/api/games/mine'),net.get('/api/invites'),net.get('/api/blocks'),net.get('/api/me/after'),net.get('/api/me/badges'),net.get('/api/reports/mine'),typeof NBQ_RACKETS_ON!=='undefined'&&NBQ_RACKETS_ON?net.get('/api/me/rackets'):null,typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON?net.get('/api/buddies'):null,typeof NBQ_GROWTH_ON!=='undefined'&&NBQ_GROWTH_ON?net.get('/api/growth'):null]);   // 屏蔽名单 / 赛后记录读不到不算失败（按没有处理）
   for(const r of [vs,pub,mine,inv])if(!r.ok)return{ok:false,code:r.code};
-  const users={},put=u=>{if(u&&u.id)users[u.id]=nbqFromUser(u)};
-  put(m.data.user);[mine.data.profiles,inv.data.profiles,blk.ok&&blk.data.profiles,bd&&bd.ok&&bd.data.profiles].forEach(o=>Object.values(o||{}).forEach(put));
+  const me=m.data.user,users={},put=u=>{if(u&&u.id)users[u.id]=nbqFromUser(u.id===me.id?{...u,...me}:u)};   // 我自己的名片不许盖掉 /api/me 才有的字段（性别、谁可以约我、微信号、邮件设置）
+  put(me);[mine.data.profiles,inv.data.profiles,blk.ok&&blk.data.profiles,bd&&bd.ok&&bd.data.profiles].forEach(o=>Object.values(o||{}).forEach(put));
   const blocked=blk.ok?(blk.data.blocks||[]).map(b=>b.user_id):[];blocked.forEach(id=>{if(!users[id])put({id,nickname:'已屏蔽的球友'})});   // 名片读不到时用占位，名单里不会缺人
   const gm={};[...(pub.data.games||[]),...(mine.data.games||[])].forEach(g=>{gm[g.id]=nbqFromGame(g)});   // 同一局两边都有时以「我的」为准（后写覆盖）
   const games=Object.values(gm),parts=(mine.data.participants||[]).map(nbqFromPart);
