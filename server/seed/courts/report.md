@@ -1,8 +1,8 @@
 # 免费公共网球场（2026-12-22：区政府官方名单 × OpenStreetMap 位置）
 
-- 区政府官网写明免费的球场 41 处，对上 OSM 位置的 0 处（A 档，会导入、进后台待审核）；没对上 41 处（不导入，见下）
+- 区政府官网写明免费的球场 34 处，对上 OSM 位置的 0 处（A 档，会导入、进后台待审核）；没对上 34 处（不导入，见下）
 - OSM 里另有 202 处像公共场、但区政府没写明免费（线索，不导入）；4298 处排除
-- 和上次比：导入名单新增 0、消失 9（消失的不会自动删，见下）
+- 和上次比：导入名单新增 0、消失 0
 
 ## HAN 的 4 个例子
 - Carlson Reserve：L 档 · Carlson Avenue Reserve Tennis Court · 1 片 · 在公园里、OSM 线索（区政府没写明免费，不导入）
@@ -11,7 +11,9 @@
 - Maidstone：L 档 · Maidstone Park Tennis Courts · 2 片 · 在公园里、OSM 线索（区政府没写明免费，不导入）
 
 ## 准确率（自动核验）
-- 还没有答案集（server/seed/courts/truth.json），**不出导入迁移**
+- 答案集里核对过的导入点 0 个，其中真是免费公共场 0 个：**准确率 —**（门槛 95%、至少核对 0 个）
+- 答案集里的免费公共场 26 处，导入名单找到 0 处：查全率 0.0%
+- 结论：**没过门槛，不出导入迁移**
 
 ## 会导入：区政府确认 + OSM 位置
 | 区 | 官方名字 | OSM 名字 | 片 | 预约 | 位置 | 区政府页面 |
@@ -33,13 +35,6 @@
 - MANNINGHAM · Sheahans Reserve：区政府页面打不开
 - MANNINGHAM · Koonung Park：区政府页面打不开
 - MELTON · Springlake：区政府页面打不开
-- MELTON · Brookside：区政府页面打不开
-- MELTON · Eynesbury：区政府页面打不开
-- MELTON · Arnolds Creek：区政府页面打不开
-- MELTON · Banchory：区政府页面打不开
-- MELTON · Sugargum：区政府页面打不开
-- MELTON · Melton Recreation Reserve：区政府页面打不开
-- MELTON · North Terrace：区政府页面打不开
 - MERRI-BEK · Gowanbrae：区政府页面打不开
 - MONASH · Carlson Reserve：区政府页面打不开
 - MOONEE VALLEY · Debneys Park：区政府页面打不开
@@ -59,17 +54,6 @@
 - WYNDHAM · Oaktree Avenue：区政府页面打不开
 - WYNDHAM · Spindrift Way Park：区政府页面打不开
 - WYNDHAM · Price Reserve：区政府页面打不开
-
-## 导入名单里消失的（不自动删）
-- Benedikt Reserve Tennis Court osm:way/1067822068
-- Drysdale Recreation Reserve Tennis Court osm:way/1190281968
-- Mentone Racecourse Reserve Tennis Court osm:way/1295264185
-- Greenvale Drive Reserve Tennis Court osm:way/1341977280
-- Chandella Reserve Tennis Courts osm:way/1384823142
-- Otway Street Reserve Tennis Court osm:way/27727511
-- Lakesfield Reserve Tennis Court osm:way/474067284
-- Price Reserve Tennis Courts osm:way/480772688
-- （无名） osm:way/946742867
 
 ## C 档排除原因
 - 不在公园里：3827

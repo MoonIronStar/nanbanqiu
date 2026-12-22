@@ -1,39 +1,317 @@
 {
- "_说明": "区政府官网写明「免费 / 公共使用、不用付费」的网球场（12-22 逐页读过；只收区政府自己域名的页面）。收集器每次运行都会重新抓页面，名字不在页面上了就不导入。match = 在 OSM 名字 / 所在公园名里必须都出现的词；book = walkin（不用约）/ book（要在区政府系统免费预约）。改这份要写明来源页。",
+ "_说明": "区政府官网写明「免费 / 公共使用、不用付费」的网球场（12-22 逐页读过；只收区政府自己域名的页面）。收集器每次运行都会重新抓页面，名字不在页面上了就不导入。match = 在 OSM 名字 / 所在公园名里必须都出现的词；book = walkin（不用约）/ book（要在区政府系统免费预约）。页面上必须有 free 字样（「available for public use」「no booking」不算）。hold = 区政府写了免费、但这次不自动导入的原因（和俱乐部共用分不出哪几片、正在搬迁等），要人工；courts = 区政府写明的片数（OSM 把俱乐部场也算进去时用）。改这份要写明来源页。12-22 逐个人工核对见 truth.json。",
  "sources": [
-  { "council": "KNOX", "url": "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts", "wording": "free to use and no bookings are required",
-    "courts": [ { "name": "Boronia Park", "match": ["boronia park"], "book": "walkin" }, { "name": "Chandella Reserve", "match": ["chandella"], "book": "walkin" },
-      { "name": "H.V. Jones Reserve", "match": ["jones"], "book": "walkin" }, { "name": "Otway Park Reserve", "match": ["otway"], "book": "walkin" },
-      { "name": "Lakesfield Reserve", "match": ["lakesfield"], "book": "walkin" }, { "name": "Liberty Avenue Reserve", "match": ["liberty"], "book": "walkin" },
-      { "name": "Park Ridge Reserve", "match": ["park ridge"], "book": "walkin" }, { "name": "Benedikt Reserve", "match": ["benedikt"], "book": "walkin" },
-      { "name": "Talaskia Reserve", "match": ["talaskia"], "book": "walkin" }, { "name": "Flamingo Reserve", "match": ["flamingo"], "book": "walkin" } ] },
-  { "council": "HOBSONS BAY", "url": "https://www.hobsonsbay.vic.gov.au/Community/Sport-and-recreation/How-to-book-a-tennis-court", "wording": "free public access during the day for casual users",
-    "courts": [ { "name": "Altona Green", "match": ["altona green"], "book": "walkin" }, { "name": "Donald McLean Reserve", "match": ["mclean"], "book": "walkin" } ] },
-  { "council": "MANNINGHAM", "url": "https://www.manningham.vic.gov.au/arts-venues-and-recreation/places-and-spaces/find-recreation-facility-or-leisure-centre", "wording": "available for community use and no bookings are required",
-    "courts": [ { "name": "Sheahans Reserve", "match": ["sheahans"], "book": "walkin" } ] },
-  { "council": "MANNINGHAM", "url": "https://www.manningham.vic.gov.au/parks/koonung-park", "wording": "community tennis courts that are free for public recreational use",
-    "courts": [ { "name": "Koonung Park", "match": ["koonung"], "book": "walkin" } ] },
-  { "council": "MELTON", "url": "https://www.melton.vic.gov.au/Out-n-About/Leisure-Sport-Recreation/Sport-and-Recreation/Tennis-Courts", "wording": "public tennis courts, available for public use",
-    "courts": [ { "name": "Springlake", "match": ["springlake"], "book": "walkin" }, { "name": "Brookside", "match": ["brookside"], "book": "walkin" },
-      { "name": "Eynesbury", "match": ["eynesbury"], "book": "walkin" }, { "name": "Arnolds Creek", "match": ["arnolds creek"], "book": "walkin" },
-      { "name": "Banchory", "match": ["banchory"], "book": "walkin" }, { "name": "Sugargum", "match": ["sugargum"], "book": "walkin" },
-      { "name": "Melton Recreation Reserve", "match": ["melton recreation"], "not": ["west melton"], "book": "walkin" }, { "name": "North Terrace", "match": ["north terrace"], "book": "walkin" } ] },
-  { "council": "MERRI-BEK", "url": "https://active.merri-bek.vic.gov.au/sportsgrounds-and-facilities/", "wording": "open to the community, no booking",
-    "courts": [ { "name": "Gowanbrae", "match": ["gowanbrae"], "book": "walkin" } ] },
-  { "council": "MONASH", "url": "https://www.monash.vic.gov.au/Things-to-Do/Parks-Recreation/Carlson-Reserve", "wording": "free to use and open to the public",
-    "courts": [ { "name": "Carlson Reserve", "match": ["carlson"], "book": "walkin" } ] },
-  { "council": "MOONEE VALLEY", "url": "https://mvcc.vic.gov.au/sportsparkplay/montgomery-park/", "wording": "you don't need to book, first come first serve",
-    "courts": [ { "name": "Debneys Park", "match": ["debney"], "book": "walkin" } ] },
-  { "council": "WHITTLESEA", "url": "https://whittlesea.vic.gov.au/Things-to-see-and-do/Sports-and-leisure/Sports-facilities/Tennis-courts-for-public-use", "wording": "available to use for free",
-    "courts": [ { "name": "Epping Recreation Reserve", "match": ["epping recreation"], "book": "walkin" }, { "name": "Prism Park", "match": ["prism"], "book": "walkin" },
-      { "name": "Tuttle Recreation Reserve", "match": ["tuttle"], "book": "walkin" } ] },
-  { "council": "WYNDHAM", "url": "https://www.wyndham.vic.gov.au/node/10795", "wording": "residents can book and play for free / first come first served",
-    "courts": [ { "name": "Alcock Road Reserve", "match": ["alcock"], "book": "book" }, { "name": "Cambridge Reserve", "match": ["cambridge"], "book": "book" },
-      { "name": "Holyoake Parade Reserve", "match": ["holyoake"], "book": "book" }, { "name": "Jamieson Way Reserve", "match": ["jamieson"], "book": "book" },
-      { "name": "Polly Parade Reserve", "match": ["polly"], "book": "book" }, { "name": "Wootten Road Reserve", "match": ["wootten"], "book": "book" },
-      { "name": "Williams Landing Boulevard Reserve", "match": ["williams landing"], "book": "book" }, { "name": "Saltwater Reserve", "match": ["saltwater"], "book": "book" },
-      { "name": "Webster St Reserve", "match": ["webster"], "book": "book" }, { "name": "Seasons Park", "match": ["seasons"], "book": "walkin" },
-      { "name": "Oaktree Avenue", "match": ["oaktree"], "book": "walkin" }, { "name": "Spindrift Way Park", "match": ["spindrift"], "book": "walkin" },
-      { "name": "Price Reserve", "match": ["price reserve"], "book": "walkin" } ] }
+  {
+   "council": "KNOX",
+   "url": "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts",
+   "wording": "free to use and no bookings are required",
+   "courts": [
+    {
+     "name": "Boronia Park",
+     "match": [
+      "boronia park"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Chandella Reserve",
+     "match": [
+      "chandella"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "H.V. Jones Reserve",
+     "match": [
+      "jones"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Otway Park Reserve",
+     "match": [
+      "otway"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Lakesfield Reserve",
+     "match": [
+      "lakesfield"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Liberty Avenue Reserve",
+     "match": [
+      "liberty"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Park Ridge Reserve",
+     "match": [
+      "park ridge"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Benedikt Reserve",
+     "match": [
+      "benedikt"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Talaskia Reserve",
+     "match": [
+      "talaskia"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Flamingo Reserve",
+     "match": [
+      "flamingo"
+     ],
+     "book": "walkin"
+    }
+   ]
+  },
+  {
+   "council": "HOBSONS BAY",
+   "url": "https://www.hobsonsbay.vic.gov.au/Community/Sport-and-recreation/How-to-book-a-tennis-court",
+   "wording": "free public access during the day for casual users",
+   "courts": [
+    {
+     "name": "Altona Green",
+     "match": [
+      "altona green"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Donald McLean Reserve",
+     "match": [
+      "mclean"
+     ],
+     "book": "walkin",
+     "courts": 2
+    }
+   ]
+  },
+  {
+   "council": "MANNINGHAM",
+   "url": "https://www.manningham.vic.gov.au/arts-venues-and-recreation/places-and-spaces/find-recreation-facility-or-leisure-centre",
+   "wording": "available for community use and no bookings are required",
+   "courts": [
+    {
+     "name": "Sheahans Reserve",
+     "match": [
+      "sheahans"
+     ],
+     "book": "walkin"
+    }
+   ]
+  },
+  {
+   "council": "MANNINGHAM",
+   "url": "https://www.manningham.vic.gov.au/parks/koonung-park",
+   "wording": "community tennis courts that are free for public recreational use",
+   "courts": [
+    {
+     "name": "Koonung Park",
+     "match": [
+      "koonung"
+     ],
+     "book": "walkin"
+    }
+   ]
+  },
+  {
+   "council": "MELTON",
+   "url": "https://www.melton.vic.gov.au/Out-n-About/Leisure-Sport-Recreation/Parks-and-Trails/Parks-Recreation/Springlake-Village-Park",
+   "wording": "a nearby free public tennis court",
+   "courts": [
+    {
+     "name": "Springlake",
+     "match": [
+      "springlake"
+     ],
+     "book": "walkin"
+    }
+   ]
+  },
+  {
+   "council": "MERRI-BEK",
+   "url": "https://active.merri-bek.vic.gov.au/sportsgrounds-and-facilities/",
+   "wording": "open to the community, no booking",
+   "courts": [
+    {
+     "name": "Gowanbrae",
+     "match": [
+      "gowanbrae"
+     ],
+     "book": "walkin"
+    }
+   ]
+  },
+  {
+   "council": "MONASH",
+   "url": "https://www.monash.vic.gov.au/Things-to-Do/Parks-Recreation/Carlson-Reserve",
+   "wording": "free to use and open to the public",
+   "courts": [
+    {
+     "name": "Carlson Reserve",
+     "match": [
+      "carlson"
+     ],
+     "book": "walkin"
+    }
+   ]
+  },
+  {
+   "council": "MOONEE VALLEY",
+   "url": "https://mvcc.vic.gov.au/sportsparkplay/montgomery-park/",
+   "wording": "you don't need to book, first come first serve",
+   "courts": [
+    {
+     "name": "Debneys Park",
+     "match": [
+      "debney"
+     ],
+     "book": "walkin"
+    }
+   ]
+  },
+  {
+   "council": "WHITTLESEA",
+   "url": "https://whittlesea.vic.gov.au/Things-to-see-and-do/Sports-and-leisure/Sports-facilities/Tennis-courts-for-public-use",
+   "wording": "available to use for free",
+   "courts": [
+    {
+     "name": "Epping Recreation Reserve",
+     "match": [
+      "epping recreation"
+     ],
+     "book": "walkin",
+     "hold": "旁边 6 片是俱乐部场，查不到 OSM 这 2 片是不是公共那 2 片"
+    },
+    {
+     "name": "Prism Park",
+     "match": [
+      "prism"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Tuttle Recreation Reserve",
+     "match": [
+      "tuttle"
+     ],
+     "book": "walkin"
+    }
+   ]
+  },
+  {
+   "council": "WYNDHAM",
+   "url": "https://www.wyndham.vic.gov.au/node/10795",
+   "wording": "residents can book and play for free / first come first served",
+   "courts": [
+    {
+     "name": "Alcock Road Reserve",
+     "match": [
+      "alcock"
+     ],
+     "book": "book",
+     "hold": "6 片里只有 5、6 号免费（要预约），其余是俱乐部场，OSM 分不出"
+    },
+    {
+     "name": "Cambridge Reserve",
+     "match": [
+      "cambridge"
+     ],
+     "book": "book"
+    },
+    {
+     "name": "Holyoake Parade Reserve",
+     "match": [
+      "holyoake"
+     ],
+     "book": "book"
+    },
+    {
+     "name": "Jamieson Way Reserve",
+     "match": [
+      "jamieson"
+     ],
+     "book": "book"
+    },
+    {
+     "name": "Polly Parade Reserve",
+     "match": [
+      "polly"
+     ],
+     "book": "book"
+    },
+    {
+     "name": "Wootten Road Reserve",
+     "match": [
+      "wootten"
+     ],
+     "book": "book"
+    },
+    {
+     "name": "Williams Landing Boulevard Reserve",
+     "match": [
+      "williams landing"
+     ],
+     "book": "book",
+     "hold": "6 片里只有 5、6 号免费（要预约），其余是俱乐部场，OSM 分不出"
+    },
+    {
+     "name": "Saltwater Reserve",
+     "match": [
+      "saltwater"
+     ],
+     "book": "book"
+    },
+    {
+     "name": "Webster St Reserve",
+     "match": [
+      "webster"
+     ],
+     "book": "book"
+    },
+    {
+     "name": "Seasons Park",
+     "match": [
+      "seasons"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Oaktree Avenue",
+     "match": [
+      "oaktree"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Spindrift Way Park",
+     "match": [
+      "spindrift"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Price Reserve",
+     "match": [
+      "price reserve"
+     ],
+     "book": "walkin"
+    }
+   ]
+  }
  ]
 }

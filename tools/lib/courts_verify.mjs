@@ -45,10 +45,10 @@ export const GATE = { precision: 0.95, judged: 30 };   // 准确率 ≥ 95%，�
 export const judgedNeed = n => Math.min(GATE.judged, n);
 // ④ 区政府官方名单（12-22 抽查 45 个：只靠 OSM 准确率约 45%，错在俱乐部场和收费场）→ 只导入区政府官网写明免费 / 公共使用的球场，OSM 只管位置和片数。
 //   每处官方球场的结论 status：match（导入）/ page_down（页面打不开）/ page_no_free（页面上没有免费字样了）/ gone_from_page（名字不在页面上了）
-//   / not_in_osm（OSM 里没找到）/ osm_excluded（OSM 里找到的都是俱乐部 / 私人 / 收费 / 已收录）/ zone_reject（州政府分区是学校 / 商业）/ ambiguous（同一区里对上不止一处，不猜）
+//   / hold（写了免费但要人工，原因见 council_sources.json）/ not_in_osm（OSM 里没找到）/ osm_excluded（OSM 里找到的都是俱乐部 / 私人 / 收费 / 已收录）/ zone_reject（州政府分区是学校 / 商业）/ ambiguous（同一区里对上不止一处，不猜）
 export const pageText = html => String(html || '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ')
   .replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&#8217;|&rsquo;/g, "'").replace(/\s+/g, ' ').toLowerCase();
-const FREE = /\bfree\b|no bookings? (are |is )?required|first come,? first serve|public use|community use|don'?t need to book/;
+const FREE = /\bfree\b/;   // 12-22 核对：「available for public use」「no booking」不等于免费（Melton 总表就是这样），只认 free
 const HARD = ['in_school', 'in_club', 'in_private', 'in_sports_centre', 'access_private', 'fee_yes', 'name_club', 'is_wall', 'venue_80m'];
 const sameLga = (a, b) => { const x = norm(a).replace(/^MORELAND$/, 'MERRIBEK'), y = norm(b).replace(/^MORELAND$/, 'MERRIBEK'); return !!x && x === y };
 // OSM 点的名字 / 所在公园名里 match 的词都在、not 的词都不在
@@ -58,10 +58,11 @@ export const hits = (list, ct) => list.filter(x => { const t = ((x.name || '') +
 export function councilMatch(list, sources, pages, zoneOf) {
   const out = [];
   for (const s of sources) for (const ct of s.courts) {
-    const r = { council: s.council, url: s.url, name: ct.name, book: ct.book }, text = pages[s.url];
+    const r = { council: s.council, url: s.url, name: ct.name, book: ct.book, ...(ct.courts ? { courts: ct.courts } : {}) }, text = pages[s.url];
     if (text == null) { out.push({ ...r, status: 'page_down' }); continue }
     if (!FREE.test(text)) { out.push({ ...r, status: 'page_no_free' }); continue }
     if (!ct.match.every(w => text.includes(w))) { out.push({ ...r, status: 'gone_from_page' }); continue }
+    if (ct.hold) { out.push({ ...r, status: 'hold', note: ct.hold }); continue }   // 区政府写了免费，但有不自动导入的原因（和俱乐部共用分不出哪几片等）
     const h = hits(list, ct).filter(x => sameLga(zoneOf(x)?.scheme, s.council)), ok = h.filter(x => !x.why.some(w => HARD.includes(w)));
     const z = ok.filter(x => zoneVerdict(zoneOf(x)?.zone, zoneOf(x)?.scheme)[0] !== 'reject');
     if (!h.length) out.push({ ...r, status: 'not_in_osm' });

@@ -156,7 +156,7 @@ try {
       const ok = await until(async () => { const t = await txt(p, '#page'); return !/读取中/.test(t) }); const t = await txt(p, '#page');
       T(`6.3 ${k}：读完、没有「暂时读不出来」的卡片`, ok && !/暂时读不出来/.test(t) && !/还没接真数据/.test(t), t.slice(0, 300));
     }
-    await p.evaluate(() => { S.page = 'overview'; render() }); await p.click('[data-stx="range"][data-v="7"]');
+    await p.evaluate(() => { S.page = 'overview'; render() }); await p.click('#rng [data-rg="7"]');
     T('6.4 切到近 7 天：重新读', await until(async () => /新注册\s*9\b/.test(await txt(p, '#page'))));
     await until(() => p.evaluate(() => !!document.querySelector('[data-stx="export"][data-fn="venue_activity"]')));
     const dl = p.waitForEvent('download', { timeout: 6000 }).catch(() => null); await p.click('[data-stx="export"][data-fn="venue_activity"]'); const f = await dl;
