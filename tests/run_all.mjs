@@ -36,6 +36,7 @@ import { writeStamp, stampable, smokeStampable } from './lib/stamp.mjs';
 import { rerunChanged } from './lib/rerun.mjs';
 import { pgReady, splitNoDb } from './lib/nodb.mjs';
 import { warnIfBusy } from './lib/runlock.mjs';
+import { shouldRetry, retryFailed } from './lib/localretry.mjs';
 import browser from './lib/browser.js';
 // 11-10（环境假设第二次）：CI 两个工作流都设了 TZ=Australia/Melbourne，本地 / 云端会话却用机器时区（常是 UTC），
 //   同一个测试本地红、CI 绿（real_invite 在 Node 里造的 09:00 变 20:00，被误判成「本来就坏」）。本地也固定成和 CI 一样；NBQ_TZ 可改。
@@ -406,6 +407,8 @@ async function check(t) {
   for (const t of LIST.filter(t => t.solo)) await check(t);
   const order = new Map(LIST.map((t, i) => [t.id, i])); results.sort((a, b) => order.get(a.id) - order.get(b.id));
 }
+if (shouldRetry({ failed: results.filter(r => !r.ok).length, stampable: stampable(args) || smokeStampable(args) }))
+  await retryFailed({ results, list: LIST, check, file: path.join(HERE, 'reports', 'flaky.json'), stamp: STAMP });
 // #1212 B3：改过的浏览器测试再跑 2 次 + 对改动前的 src 跑 1 次（只在本机、跑的就是本仓库时；NBQ_RERUN=0 可关）
 let RERUN = [];
 if (CHG && !process.env.CI && process.env.NBQ_RERUN !== '0' && DIR === path.dirname(HERE)) {
