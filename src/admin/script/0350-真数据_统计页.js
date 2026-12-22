@@ -4,7 +4,7 @@
  *   卡片种类：kpis（一行数字）· table · bars（条形图 + 折叠明细）· heat（星期 × 小时）· funnel · series（每日走势小图）。读不到的卡片单独显示原因，不影响其他卡片。
  *   第一版求「真、全、可读」：图表比原型朴素，口径一致；精细图表以后逐页替换（换的时候只改这页的配置或渲染，不改接口）。
  * ===================================================================== */
-const STX={range:30,cache:{},err:{},loading:{},gen:0};
+const STX={cache:{},err:{},loading:{},gen:0};
 const STX_LBL={users:'活跃球友',anon_visitors:'未登录访客',started:'到点的局',full_at_start:'开打时人齐',rate:'人齐率',left_n:'今天还没开打',filled_n:'已满员',short_n:'还缺人',soon_short:'2 小时内开打还缺人',cancelled_n:'今天取消',pending_n:'等确认的申请',expiring_n:'快过期的申请',unmet_n:'想打没打上',
   member_no:'编号',nickname:'球友',host_ok:'发起成局',played:'打上',apply:'申请',invite:'邀约',impression:'留印象',active_day:'活跃天数',no_show:'爽约',score:'活跃分',short_name:'球场',suburb:'区',games:'球局',applications:'申请',prev_games:'上期球局',full_games:'人齐的局',new_users:'新注册',
   cards:'被看的卡',views:'查看',from_outside:'站外来看',external_landings:'站外打开',kind:'类型',channel:'渠道',shares:'分享',opens:'打开',signups:'带来注册',device:'设备',screen:'页面',visitors:'人数',avg_seconds:'平均停留（秒）',entry:'入口',sessions:'次数',people:'人数',via:'从哪进',
@@ -32,9 +32,9 @@ const STP={
   events:[['table','事件定义（埋点）','event_defs',{w:2,noExport:true}]],
   sb:[['kpis','场边','sb_kpis',{w:2}],['kpis','发布时的选择','sb_choices',{w:2}],['kpis','负面信号','sb_negative',{w:2}],['bars','话题','sb_topics',{w:2,l:'title',v:'posts'}],['bars','球场','sb_courts',{l:'name',v:'posts'}],['heat','几点发场边','sb_heat',{v:'posts'}],['table','看的人最多的发布','sb_top_posts',{w:2}]],
 };
-const stxKey=p=>p+'@'+STX.range;
+const stxKey=p=>p+'@'+S.range;
 async function stxLoad(page){const k=stxKey(page),g=STX.gen;if(STX.loading[k])return;STX.loading[k]=true;
-  const fns=[...new Set(STP[page].map(c=>c[2]))],to=new Date(),from=new Date(to-STX.range*864e5);
+  const fns=[...new Set(STP[page].map(c=>c[2]))],W=admWindow(S.range),to=W.to,from=W.from;
   const r=await admApi('GET',`/stats?fns=${fns.join(',')}&from=${from.toISOString()}&to=${to.toISOString()}`);STX.loading[k]=false;if(g!==STX.gen)return;
   if(r.status===401)return toLogin('登录已过期，请重新登录');
   if(r.ok&&r.body&&r.body.data){STX.cache[k]=r.body.data;delete STX.err[k]}else STX.err[k]=realErr(r);
@@ -67,16 +67,15 @@ function stxCard([kind,title,fn,o={}],data){const v=data&&data[fn];let body;
   const ex=(kind==='table'||kind==='bars')&&!o.noExport&&Array.isArray(v)&&v.length&&realCan('data.export')?`<button class="btn sm" data-stx="export" data-fn="${esc(fn)}">导出</button>${realCan('data.export_ids')&&v.some(r=>'member_no' in r||'nickname' in r||'author' in r)?`<button class="btn sm" data-stx="exportids" data-fn="${esc(fn)}">含编号昵称导出</button>`:''}`:'';
   return `<div class="card" style="${o.w===2?'grid-column:1/-1':''}"><div class="ch"><b>${esc(title)}</b>${o.note?`<small>${esc(o.note)}</small>`:''}<small class="mono" title="数据源" style="margin-left:auto">${esc(fn)}</small>${ex}</div>${body}</div>`}
 // 导出：服务端先记日志（谁、哪个数据集、带不带编号），再给数据；这里转成 CSV 下载（Excel 能直接打开中文）
-async function stxExport(fn,ids,reason){const to=new Date(),from=new Date(to-STX.range*864e5);
+async function stxExport(fn,ids,reason){const W=admWindow(S.range),to=W.to,from=W.from;
   const r=await admApi('POST','/export',{dataset:fn,with_ids:ids,reason:reason||undefined,from:from.toISOString(),to:to.toISOString()});
   if(r.status===401)return toLogin('登录已过期，请重新登录');if(!r.ok||!r.body||!Array.isArray(r.body.rows))return admToast(realErr(r));
   const rows=r.body.rows,cols=Object.keys(rows[0]||{}),cell=v=>{const x=v==null?'':typeof v==='object'?JSON.stringify(v):String(v);return /[",\n]|^[=+\-@]/.test(x)?'"'+x.replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"':x};
   const csv=[cols.map(c=>cell(STX_LBL[c]||c)).join(','),...rows.map(x=>cols.map(c=>cell(x[c])).join(','))].join('\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download=`${fn}_${STX.range}d${ids?'_ids':''}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download=`${fn}_${S.range}d${ids?'_ids':''}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0);
   admToast(`已导出 ${rows.length} 行（已记进操作日志）`)}
 function realStatsPage(page){const k=stxKey(page),data=STX.cache[k];if(!data&&!STX.err[k])stxLoad(page);
-  const R=[[1,'近 24 小时'],[7,'近 7 天'],[30,'近 30 天'],[90,'近 90 天']];
-  return `<div class="rowacts" style="margin-bottom:12px;flex-wrap:wrap">${R.map(([n,l])=>`<button class="btn sm${STX.range===n?' p':''}" data-stx="range" data-v="${n}">${l}</button>`).join('')}<button class="btn sm" data-stx="reload" style="margin-left:auto">刷新</button></div>
+  return `<div class="rowacts" style="margin-bottom:12px;flex-wrap:wrap"><span class="cap" style="margin:0">时间范围在顶栏选 · ${esc(admWindowTxt(admWindow(S.range)))}</span><button class="btn sm" data-stx="reload" style="margin-left:auto">刷新</button></div>
   ${STX.err[k]?`<div class="card nodata"><h2>读不出来</h2><p>${esc(STX.err[k])} <button class="btn sm" data-stx="reload">重试</button></p></div>`:''}
   <div class="grid g2">${STP[page].map(c=>stxCard(c,data)).join('')}</div><p class="cap">数字来自数据库的统计函数（和「数据口径」页同一套定义）；按墨尔本时间。</p>`}
 // 数据口径页：事件定义（库里）+ 每张卡片的数据源和口径（CARDSRC，纯文字定义、没有数字）
@@ -84,7 +83,6 @@ function stxCardSrc(){const T2=k=>TITLES[k]||k;return `<div class="card"><div cl
 if(NBQ_MODE==='real'){for(const p of Object.keys(STP))REAL_PAGES[p]=()=>realStatsPage(p)+(p==='events'?stxCardSrc():'');
   REAL_RESET.push(()=>{STX.cache={};STX.err={};STX.loading={};STX.gen++});
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-stx]');if(!b)return;
-    if(b.dataset.stx==='range'){STX.range=+b.dataset.v;render();return}
     if(b.dataset.stx==='export')return stxExport(b.dataset.fn,false);
     if(b.dataset.stx==='exportids')return admAskReason('导出含编号和昵称的数据（只有超级管理员）',reason=>stxExport(b.dataset.fn,true,reason));
     if(b.dataset.stx==='reload'){const k=stxKey(S.page);delete STX.cache[k];delete STX.err[k];STX.gen++;STX.loading={};render()}})}
