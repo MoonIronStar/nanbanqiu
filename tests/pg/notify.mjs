@@ -107,9 +107,9 @@ try {
 
   // ---------- ⑥ 过时的不推 ----------
   const u8 = await user('U8'); await dev(u8, 'mobile', { ep: 'm8' }); const u9 = await user('U9');
-  await q(`insert into blocks(blocker_id,blocked_id) values ($1,$2)`, [u8, u9]);
   const gC = await game(3 * H); await q(`update games set status='cancelled' where id=$1`, [gC]);
   const gS = await game(-10 * M); const gR8 = await game(2 * 24 * H, u8); await apply(gR8, u9, 'approved'); const u9b = await user('U9b'); await apply(gR8, u9b, 'approved');
+  await q(`insert into blocks(blocker_id,blocked_id) values ($1,$2)`, [u8, u9]);   // 已在局里之后才设（不再碰面起，设了之后不能再加入对方的局）
   const s1 = await N(u8, 'approved', { g: gF, read: true, d: 6 * M }), s2 = await N(u8, 'player_left', { g: gF, actor: u9, d: 6 * M }), s3 = await N(u8, 'changed', { g: gC, d: 6 * M }),
     s4 = await N(u8, 'unfilled', { g: gS, d: 6 * M }), s5 = await N(u8, 'request', { g: gR8, actor: u9b, d: 6 * M }), s6 = await N(u8, 'game_cancelled', { g: gC, d: 6 * M }), s7 = await N(u8, 'recap', { g: gS, d: 6 * M });
   await apply(gS, u8, 'approved');   // 赛后提醒只给还在名单里的人（真实数据里它只会发给已确认的参与者）
