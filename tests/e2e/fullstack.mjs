@@ -107,7 +107,6 @@ try {
     await admin.query('delete from blocks'); await admin.query('delete from user_clubs'); for (const t of ['impressions', 'noshow_reports', 'game_feel', 'player_prefs', 'player_pref_mutes', 'user_badges', 'reports']) await admin.query(`delete from ${t}`); await admin.query('delete from game_participants where user_id = $1 and game_id = $2', [H, G]);   // 两个文件各自从干净状态开始
     await admin.query('delete from user_rackets'); await admin.query(`delete from events where event like 'racket_%'`);
     const W = f.includes('Web'), ctx = await br.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
-    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_rackets', '1') } catch (_) { } });   // 我的球拍开关（正式站默认关，测试环境开）
     const open = async ctx => {
     const pg = await ctx.newPage(), perr = []; pg.on('pageerror', e => perr.push(e.message));
     const AT = await token(AH);
@@ -145,7 +144,6 @@ try {
     }
     // 换设备：全新的浏览器环境（没有任何本机数据）重新登录，上面每一项仍要在（顶替真机「换设备登录还在」，见 tools/pr_body_check.mjs）
     const ctx2 = await br.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
-    await ctx2.addInitScript(() => { try { localStorage.setItem('nbq_ff_rackets', '1') } catch (_) { } });
     const d2 = await open(ctx2);
     for (const s of SCENARIOS) if (!s.lost && !s.undone) T(`${f} ${s.name}：换设备登录还在`, await until(() => s.check(d2.pg, ctx0)), await s.check(d2.pg, ctx0));
     T(`${f} 换设备无脚本错误`, d2.perr.length === 0, d2.perr); await ctx2.close();
