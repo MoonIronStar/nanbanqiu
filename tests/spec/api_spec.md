@@ -916,6 +916,11 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - `GET /api/watch/posts?session=&player=&kind=player|session&cursor=&limit=`（登录可选）→ `{posts[{…场边帖字段, player_key, session_key}], next, topics, profiles}`；游标分页，默认 20、最多 50；`off_ao` 开着 403。
 - `GET /api/watch/posts/:id`（登录可选）→ `{post, replies[], profiles}`；不是看球帖 / 看不到（隐藏、删除、屏蔽）一律 404。约看帖（列表与详情）多 `meet:{at, place, capacity, members, cancelled, closed, joined, removed, thread, last, people}`：`members` 是在组人数；`people:[{id,is_host}]` 列表最多 3 个、详情全部，匿名为空，过滤互相屏蔽的人，资料并进 `profiles`；`thread` / `last:{body,at,sender}` 只给在组成员；`off_ao_meet` 开着不带 `meet`。`?mine=1` 只列我在组里的帖子（「我的搭子组」）。
 
+## 一月看球 · 现场墙（ADR 0035，`pg/watch_wall` · `pg/watch_wall_api`）
+- `POST /api/watch/posts {wall:true, photos 1–3, text 0–60, spot?: stand|grounds|tv|other, lat?, lng?, taken_early?}` → 另返 `held`（照片打码待审）、`onsite`；位置只算是 / 否不落库；`off_ao_wall` 403 `watch_off`。
+- `GET /api/watch/wall?filter=on|off&cursor=&limit=`（登录可选，默认 12）→ 同看球帖列表形状，另带 `spot`、`onsite`、`taken_early`；只出有过审照片的墙帖（自己待审的也给自己）。
+- `GET /api/watch/wall/head`（不用登录，缓存 10 秒）→ `{v, today}`：`v` 变了才重拉列表。
+
 ## 一月看球 · 约看加入 / 退出 / 移出 / 取消（#1006 #24，ADR 0028，`pg/watch_join`）
 - `POST /api/watch/posts/:id/join {hello?}`（登录）→ `{post, joined:true, members}`；一个事务里锁 `watch_post` 父行、查开关 / 可见 / 没取消 / 场次没结束 / 没被移出 / 与在组成员无屏蔽 / 限频，再锁内数人（满员 409 `watch_meet_full`）。已在组再点 = 成功且不计限频；退出后再加入 = 清空 `left_at`（可能已满）；加入时顺手补「我要去」。招呼 ≤ 60 字、禁链接与转票词，**只校验不落地**（第一条组消息在 #25）。
 - `POST /api/watch/posts/:id/leave`（登录）→ `{post, joined:false}`；不在组 / 已退出也成功；发起人退出 403 `watch_cannot_join`（只能取消）。`off_ao_meet` 开着也能退。

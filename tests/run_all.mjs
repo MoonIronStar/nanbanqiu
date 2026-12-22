@@ -71,6 +71,7 @@ add('static', 'static/check', ['node', path.join(HERE, 'static/check.mjs'), DIR]
 add('static', 'static/api_err', ['node', path.join(HERE, 'static/api_err.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/worker_runtime_guard', ['node', path.join(HERE, 'static/worker_runtime_guard.mjs'), DIR], { pass: [/worker_runtime_guard: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/xss_static', ['node', path.join(HERE, 'static/xss_static.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
+add('static', 'static/float_guard', ['node', path.join(HERE, 'static/float_guard.mjs'), DIR], { pass: [/float_guard: \d+ passed, 0 failed/], timeout: 60 });
 // 事务池守卫（#136）：server/ 里不许出现会话级 SET / LISTEN / 会话级 advisory lock / 命名预处理语句
 add('static', 'static/txpool_guard', ['node', path.join(HERE, 'static/txpool_guard.mjs'), DIR], { pass: [/txpool_guard: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/legal_pages', ['node', path.join(HERE, 'static/legal_pages.mjs'), DIR], { pass: [/legal_pages: \d+ passed, 0 failed/], timeout: 60 });
@@ -230,15 +231,17 @@ if (args.changed) {
   const ref = args.changed === true ? '' : String(args.changed);
   if (ref && !/^[\w.\/~^@-]+$/.test(ref)) { console.error('--changed=<ref> 的 ref 不合法：' + ref); process.exit(2) }
   const git = c => execSync('git -c core.quotePath=false ' + c, { cwd: DIR, encoding: 'utf8' }).split('\n').filter(Boolean);
+  // #1283：和分叉点比，不和 ref 直接比——分支落后时 ref 上别人的改动会被算成「我改的」，整套浏览器测试白跑（仍含未提交改动）
+  let from = ref; if (ref) { try { from = execFileSync('git', ['merge-base', ref, 'HEAD'], { cwd: DIR, encoding: 'utf8', env: cleanGitEnv(), stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { /* 浅克隆没有共同祖先：直接用 ref */ } }
   let files;
-  try { files = ref ? git('diff --name-only ' + ref) : [...new Set([...git('diff --name-only HEAD'), ...git('ls-files -o --exclude-standard')])] }
+  try { files = ref ? git('diff --name-only ' + from) : [...new Set([...git('diff --name-only HEAD'), ...git('ls-files -o --exclude-standard')])] }
   catch (e) { console.error('--changed 读不到 git 改动：' + String(e.message).split('\n')[0]); process.exit(2) }
   if (!files.length) { console.log('--changed：没有改动。' + (args.failed ? '' : '没有要跑的测试。')); if (!args.failed) process.exit(0) }
   else {
     CHG = selectByChanged(files, { smoke: !!args.smoke }); CHG.n = files.length; CHG.files = files;
     // 回归测试也按改动挑（11-04，规则见 select.mjs 末尾）：改到的函数 / id 被哪个回归测试用到，就在快速档里也跑它
     try {
-      const diff = execSync('git -c core.quotePath=false diff -U3 ' + (ref || 'HEAD') + ' -- src server', { cwd: DIR, encoding: 'utf8', maxBuffer: 1 << 28 });
+      const diff = execSync('git -c core.quotePath=false diff -U3 ' + (from || 'HEAD') + ' -- src server', { cwd: DIR, encoding: 'utf8', maxBuffer: 1 << 28 });
       const rd = path.join(HERE, 'regression'), srcs = Object.fromEntries(fs.readdirSync(rd).filter(f => f.endsWith('.js')).map(f => ['regression/' + f.replace(/\.js$/, ''), fs.readFileSync(path.join(rd, f), 'utf8')]));
       CHG.reg = regressionHits(touchedNames(diff), srcs);
     } catch { CHG.reg = [] }

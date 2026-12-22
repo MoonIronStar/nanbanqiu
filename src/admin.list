@@ -59,6 +59,7 @@ admin/script/0331-新增管理员与改密码.js
 admin/script/0340-真数据_城市.js
 admin/script/0345-真数据_时间范围.js
 admin/script/0350-真数据_统计页.js
+admin/script/0352-真数据_地图页.js
 admin/script/0360-真数据_场边配置.js
 admin/script/0365-真数据_开关.js
 admin/script/0366-真数据_内部账号.js

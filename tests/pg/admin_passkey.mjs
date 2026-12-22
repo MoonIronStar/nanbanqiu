@@ -35,6 +35,7 @@ try {
   T('密码错记进失败次数', (await one(`select failed_logins n from admin_users where email=$1`, [email])).n === 1);
   r = await start(); T('第一步：密码对 → 挑战 + 凭据编号', r.s === 200 && r.j.challenge && r.j.ids[0] === M.id, r);
   const c1 = r.j.challenge;
+  T('密码验证通过记审计', !!(await one(`select 1 from admin_audit_log where action='login.password' and admin_id=(select id from admin_users where email=$1)`, [email])));
   M.count = 5; r = await finish(sign(M, c1)); T('签名正确 → 登录成功，发 Cookie', r.s === 200 && /nbq_admin=/.test(r.h.get('Set-Cookie') || ''), r);
   r = await finish(sign(M, c1)); T('同一个挑战重放 → 401', r.s === 401, r);
   const bad = async (name, o) => { const s = await start(); const x = await finish(sign(M, s.j.challenge, o)); T(name + ' → 401', x.s === 401, x); await q(`update admin_users set failed_logins=0, locked_until=null`); await q('delete from admin_login_attempts') };
@@ -49,6 +50,13 @@ try {
   r = await call('POST', '/admin/api/passkeys/delete', { body: { id }, cookie: as.viewer }); T('删别人的 → 404', r.s === 404, r);
   r = await call('POST', '/admin/api/passkeys/delete', { body: { id }, cookie: as.operator }); T('删自己的 → 200', r.s === 200, r);
   r = await start(); T('删完：没有挑战、编号为空', r.s === 200 && r.j.challenge === null && r.j.ids.length === 0, r);
+
+  await add(dev(), await challengeFor(as.operator));
+  const count = async () => (await one(`select (select count(*) from admin_passkeys where admin_id=u.id)::int k, (select count(*) from admin_challenges where admin_id=u.id)::int c from admin_users u where email=$1`, [email]));
+  await start(); let n = await count(); T('停用前：有密钥和挑战', n.k === 1 && n.c >= 1, n);
+  const opsId = (await one(`select id from admin_users where email=$1`, [email])).id;
+  r = await call('POST', '/admin/api/admins/update', { body: { id: opsId, disable: true, reason: '设备丢了' }, cookie: as.owner });
+  n = await count(); T('停用账号：通行密钥和挑战一起删', r.s === 200 && n.k === 0 && n.c === 0, { r, n });
 
   const AU = await import(path.join(K.dir, 'server/admin/auth.mjs'));
   T('恢复码宽容：少横线、多空格、大写都算同一个', new Set(['ab12-cd34', 'AB12CD34', ' ab12 cd34 ', 'ab12–cd34'].map(AU.recoveryHash)).size === 1);

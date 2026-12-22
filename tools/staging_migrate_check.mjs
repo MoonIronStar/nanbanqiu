@@ -208,6 +208,21 @@ export function backupPlan(issues) {
   const t = new Set(issues.flatMap(x => x.tables || ['*']));
   return t.has('*') ? { all: true, tables: [] } : { all: false, tables: [...t].sort() };
 }
+// 一批迁移的备份计划（执行前算一次）。calls = 动数据的语句里出现的「名字(」，库里核对是不是会改数据的 public 函数。
+//   库里现在还没有的东西（本批新建的级联外键、触发器、函数）库端查不到：本批既有要备份的语句、又建这些东西 → 整库。
+const DATA_STMT = /^(select|with|insert|update|delete|do|alter table|create (unique )?index|create table [^(]* as)\b/;
+const NEW_EFFECT = /\bon\s+(delete|update)\s+(cascade|set)\b|\bcreate\s+(or\s+replace\s+)?(constraint\s+)?trigger\b/;
+export function batchPlan(sqls, issues) {
+  const code = sqls.map(q => lex(q, { strings: true }).toLowerCase()), tops = sqls.map(q => lex(q, { strings: true, bodies: true }).toLowerCase());
+  const calls = new Set();
+  tops.forEach((top, k) => { let off = 0; for (const raw of top.split(';')) { const at = off; off += raw.length + 1;
+    const head = raw.trim().replace(/\s+/g, ' '); if (!DATA_STMT.test(head)) continue;
+    for (const m of code[k].slice(at, at + raw.length).matchAll(/\b([a-z_][a-z0-9_]*)\s*\(/g)) calls.add(m[1]) } });
+  let plan = issues.length ? backupPlan(issues) : { all: false, tables: [] };
+  const made = new Set(sqls.flatMap(definedFunctions));
+  if ([...calls].some(f => made.has(f)) || (issues.length && code.some(c => NEW_EFFECT.test(c)))) plan = { all: true, tables: [] };
+  return plan.all || !calls.size ? plan : { ...plan, calls: [...calls].sort() };
+}
 export function irreversibleIssues(sql, { importChanged = redefinesImport(sql) } = {}) {
   const issues = check(sql); if (issues.length) return issues;
   const code = lex(sql, { strings: true, bodies: true }).toLowerCase(), full = lex(sql, { strings: true }).toLowerCase();   // 两份等长，位置对得上
@@ -345,7 +360,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const importChanged = files.some(f => fs.existsSync(f) && redefinesImport(fs.readFileSync(f, 'utf8')));
   if (args.includes('--backup-plan')) {   // 执行前要备份哪些表：输出一行 JSON {all, tables}；没有撤不回 / 改写数据的语句 = 不用备份
     const iss = files.flatMap(f => { const x = checkFile(f); return x.length ? x.map(i => ({ ...i, tables: ['*'] })) : irreversibleIssues(fs.readFileSync(f, 'utf8'), { importChanged }) });
-    console.log(JSON.stringify(iss.length ? backupPlan(iss) : { all: false, tables: [] })); process.exit(0)
+    const sqls = files.filter(f => !checkFile(f).length).map(f => fs.readFileSync(f, 'utf8'));
+    console.log(JSON.stringify(batchPlan(sqls, iss))); process.exit(0)
   }
   const pf = val('additive'), irr = args.includes('--irreversible'), run = f => { const x = checkFile(f); return x.length ? x : irr ? irreversibleIssues(fs.readFileSync(f, 'utf8'), { importChanged }) : pf ? additiveIssues(fs.readFileSync(f, 'utf8'), fs.readFileSync(pf, 'utf8')) : x };
   let auto = 0;

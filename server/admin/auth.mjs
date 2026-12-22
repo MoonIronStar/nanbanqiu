@@ -105,6 +105,7 @@ export async function adminPasskeyStart(src, { email, password, ip = null }) {
     catch (e) { if (e.message === 'admin_bad_login') verifyPassword(password, dummyHash()); throw e }
     const keys = verifyPassword(password, a.password_hash) ? (await db.query('select admin_pk_keys($1) j', [a.id])).rows[0].j : null;
     if (!keys) await db.query('select admin_login_finish($1,false,$2)', [a.id, ip]);
+    if (keys) await db.query('select admin_pk_password_ok($1,$2)', [a.id, ip]);
     let challenge = null;
     if (keys && keys.length) { challenge = newChallenge(); await db.query('select admin_pk_challenge($1,$2,$3)', [a.id, 'auth', challengeHash(challenge)]) }
     await db.query('commit');
