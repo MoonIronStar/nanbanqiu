@@ -157,6 +157,7 @@ export const SB_POST_SQL = `select ${SB_POST_COLS}, p.status, sb_post_public(p.i
 // 看球帖（#13，ADR 0028）：同一套行级权限（sb_post_public），只取 scene = 'ao27'；kind = player / session 只看带球员 / 带场次的
 export const WATCH_FEED_SQL = `select ${SB_POST_COLS}, w.player_key, w.session_key, ${SB_CUR} as cur from sb_posts p join watch_post w on w.post_id = p.id
    where p.scene = 'ao27' and p.status = 'visible' and p.deleted_at is null and p.publish_at <= now() and sb_post_public(p.id, nbq_uid())
+     and not coalesce((to_jsonb(w) ->> 'wall')::boolean, false)   -- 墙帖走 /api/watch/wall（ADR 0035；to_jsonb 写法 = 迁移还没跑的库也能读）
      and ($1::text is null or w.session_key = $1) and ($2::text is null or w.player_key = $2)
      and ($3::text is distinct from 'player' or w.player_key is not null) and ($3::text is distinct from 'session' or w.session_key is not null)
      and ($4::timestamptz is null or (p.publish_at, p.id) < ($4::timestamptz, $5::uuid))
@@ -663,7 +664,7 @@ const ROUTES = {
     const out = { post: (await sbPhotos(q, d, [post]))[0], replies, profiles: Object.fromEntries((await q(SB_PROFILES_SQL, [uids])).rows.map(r => [r.id, r])) };
     return watchMeets(q, out, [out.post]) }, { ids: ['id'], body: false, anon: true }),
   'POST /api/watch/posts': (req, d, p) => act(req, d, p, async (q, b) =>
-    (await one(q, 'select api_watch_post($1::jsonb) as r', [JSON.stringify({ text: b.text, player: b.player, session: b.session, ...(b.meet === undefined ? {} : { meet: b.meet }) })])).r, { idem: 'POST /api/watch/posts' }),
+    (await one(q, 'select api_watch_post($1::jsonb) as r', [JSON.stringify(Object.fromEntries(['text', 'player', 'session', 'meet', 'wall', 'photos', 'spot', 'lat', 'lng', 'taken_early'].filter(k => b[k] !== undefined).map(k => [k, b[k]])))])).r, { idem: 'POST /api/watch/posts' }),
   // 一月看球 #24（第三批）：约看加入 / 退出 / 移出 / 取消。规则（开关 off_ao_meet、锁父行、满员、屏蔽、被移出、限频）全在 api_watch_* 里；加入本身幂等，不另认 Idempotency-Key
   'POST /api/watch/posts/:id/join': (req, d, p) => act(req, d, p, async (q, b, x) => {
     if (b.hello != null && typeof b.hello !== 'string') throw bad();   // 招呼给了却不是文字：报 422，不能当没填就放行
