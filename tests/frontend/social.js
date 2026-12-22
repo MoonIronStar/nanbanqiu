@@ -99,7 +99,7 @@ const H = 3600e3;
       await E(pg, () => (document.getElementById('snDet') || {}).innerHTML.slice(0, 300)));
     if (web) {
       await pg.keyboard.press('Escape'); await wait(pg, () => location.hash === '#/social');
-      T('Web Esc：关掉详情，回到列表', await E(pg, () => document.getElementById('snDet').hidden && !document.getElementById('snPage').hidden));
+      T('Web Esc：关掉详情，回到列表', await E(pg, () => document.getElementById('snDet').hidden && !document.getElementById('snPage').hidden), await E(pg, () => [location.hash, document.getElementById('snDet').hidden, !!document.querySelector('.mbg.on,.sheet.on') && [...document.querySelectorAll('.mbg.on,.sheet.on')].map(e => e.id || e.className).join(';'), (document.activeElement || {}).tagName]));
       await pg.click('#snBody .csn-card >> nth=0'); await wait(pg, () => location.hash === '#/social/2');
       await pg.mouse.click(200, 500); await wait(pg, () => location.hash === '#/social');   // 点左边的遮罩
       T('Web 点遮罩：也关掉详情（走同一个关闭）', await E(pg, () => document.getElementById('snDet').hidden && location.hash === '#/social'));

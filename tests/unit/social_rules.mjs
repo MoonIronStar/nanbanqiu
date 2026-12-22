@@ -31,6 +31,7 @@ T('有下午 5 点前开始的说「今天」，都在晚上说「今晚」', R.
 T('下一场：明天能直接去的前两家，按时间', R.snNext(ALL, TM).map(x => x.no).join() === '5,6' && R.snNext([], TM).length === 0);
 const pins = R.snPins([M, it(7, { venue: { id: 'v1' }, start: '21:00' }), C]);
 T('图钉：同一家两场合成一个，写最早时间；有能直接去的就是绿色', pins.length === 2 && pins[0].xs.length === 2 && pins[0].start === '19:30' && pins[0].go === true && pins[1].go === false);
+T('图钉：能直接去但没写开始时间的不算绿（和列表「能直接去」同一条规则）', R.snPins([it(8, { start: null })])[0].go === false);
 // 词表对库：venue_sessions 每个检查约束里的值，前台都有一句话（库里加值、前台没跟上 → 红）
 const sch0 = fs.readFileSync(path.join(DIR, 'server/migrations/20261229_venue_social.sql'), 'utf8'), sch = sch0.slice(sch0.search(/create table[^\n]*venue_sessions\b/));
 const vals = col => { const m = new RegExp('\\n\\s*' + col + '\\s[^\\n]*check \\(' + col + ' (?:in|<@ array)\\s*[\\[(]([^\\])]*)').exec(sch); return m ? [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]) : null; };

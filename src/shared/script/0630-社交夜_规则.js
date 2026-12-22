@@ -31,7 +31,7 @@ function snEntry(items,today,now){const go=snSplit(items,today,now).go;if(!go.le
 const snNext=(items,tomorrow)=>(Array.isArray(items)?items:[]).filter(x=>x.date===tomorrow&&x.fresh!=='stale'&&snWalkIn(x)).sort(snSort).slice(0,2);
 // 地图图钉：同一家同一晚几场合成一个，写最早那场的时间；有一场能直接去就算绿色
 function snPins(list){const m=new Map();(list||[]).forEach(x=>{const v=x.venue||{},k=v.id||('n'+x.no);if(!m.has(k))m.set(k,{key:k,venue:v,xs:[]});m.get(k).xs.push(x)});
-  return Array.from(m.values()).map(p=>Object.assign(p,{go:p.xs.some(x=>snGroup(x)==='go'),start:p.xs[0].start}))}
+  return Array.from(m.values()).map(p=>Object.assign(p,{go:p.xs.some(snWalkIn),start:p.xs[0].start}))}
 // 词表：和 venue_sessions 的取值一一对应（tests/unit/social_rules.mjs 对 schema.sql 核对，库里加值前台少值会先红）；不认识的值不显示
 const SN_KIND={social:'Social',social_comp:'Social 比赛',cardio:'Cardio 网球',round_robin:'循环赛',open_day:'开放日',come_try:'体验课'};
 const SN_ACC={drop_in:'直接去，不用报名',weekly_signup:'要先报名',season_team:'赛季队内赛，要入队',booking:'要先订位',members:'只给会员',members_guest:'会员带着才能去',unknown:'官网没写怎么参加'};
