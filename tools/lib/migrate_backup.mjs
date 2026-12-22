@@ -11,14 +11,17 @@
 import { fileURLToPath } from 'url';
 import path from 'path';
 
-// 一张表一行恢复：select nbq_backup.restore('r<运行号>', '<表>');  只撤回某几列（别的列保留迁移后用户新改的值）：第三个参数 array['列名']。
-//   能做的：补回删掉的行（delete / truncate）、改回被改写的行（update）、把删掉的列加回来并填值、把改过类型的列改回去、整张删掉的表按数据重建。
+// 一张表一行恢复：select nbq_backup.restore('r<运行号>', '<表>');
+//   默认只补不盖：补回备份里有、现在没有的行（注意：迁移后用户删掉 / 注销的行也会回来），把删掉的列加回来并填值、改过类型的列改回去、整张删掉的表按数据重建。
+//   改回被改写的行要点名列 array['列']（只动这几列，不补行），或第四个参数 true（全部列盖回备份值，会盖掉迁移后用户的新改动）。
 //   不做的：迁移之后新增的行不动；重建的表 / 加回的列没有约束、默认值、索引、权限（按 schema.sql 补）。恢复期间关掉触发器和外键检查（账号没这个权限就照常触发）。
-export const RESTORE_FN = `create or replace function nbq_backup.restore(p_tag text, p_table text, p_cols text[] default null) returns text language plpgsql as $nbq_restore$
+export const RESTORE_FN = `create or replace function nbq_backup.restore(p_tag text, p_table text, p_cols text[] default null, p_overwrite boolean default false) returns text language plpgsql as $nbq_restore$
 declare src regclass := to_regclass(format('nbq_backup.%I', p_tag || '__' || p_table)); dst regclass := to_regclass(format('public.%I', p_table));
-  r record; pk text[]; cols text[]; on_pk text; n_upd bigint := 0; n_ins bigint := 0;
+  r record; pk text[]; cols text[]; identity text[]; fix text[] := '{}'; bad text; on_pk text; n_upd bigint := 0; n_ins bigint := 0;
 begin
   if src is null then raise exception 'nbq_restore_no_backup: % 没有 % 的备份', p_tag, p_table; end if;
+  select string_agg(x, ',') into bad from unnest(p_cols) x where not exists (select 1 from pg_attribute a where a.attrelid = src and a.attname = x and a.attnum > 0 and not a.attisdropped);
+  if bad is not null then raise exception 'nbq_restore_no_col: 备份里没有这些列：%', bad; end if;
   if dst is null then
     execute format('create table public.%I as table %s', p_table, src);
     return format('表 %s 已按备份重建（只有数据：约束、索引、权限按 schema.sql 补）', p_table);
@@ -27,9 +30,11 @@ begin
   for r in select a.attname, format_type(a.atttypid, a.atttypmod) as t, b.attname is null as gone, format_type(b.atttypid, b.atttypmod) as now_t
       from pg_attribute a left join pg_attribute b on b.attrelid = dst and b.attname = a.attname and not b.attisdropped
       where a.attrelid = src and a.attnum > 0 and not a.attisdropped and (p_cols is null or a.attname = any(p_cols)) loop
-    if r.gone then execute format('alter table public.%I add column %I %s', p_table, r.attname, r.t);
-    elsif r.t <> r.now_t then execute format('alter table public.%I alter column %I type %s using %I::text::%s', p_table, r.attname, r.t, r.attname, r.t); end if;
+    if r.gone then execute format('alter table public.%I add column %I %s', p_table, r.attname, r.t); fix := fix || r.attname::text;
+    elsif r.t <> r.now_t then execute format('alter table public.%I alter column %I type %s using %I::text::%s', p_table, r.attname, r.t, r.attname, r.t); fix := fix || r.attname::text; end if;
   end loop;
+  -- generated always as identity 的列不能 update
+  select coalesce(array_agg(a.attname::text), '{}') into identity from pg_attribute a where a.attrelid = dst and a.attidentity = 'a' and not a.attisdropped;
   select array_agg(a.attname::text) into pk from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey) where i.indrelid = dst and i.indisprimary;
   select array_agg(a.attname::text order by a.attnum) into cols from pg_attribute a
     where a.attrelid = dst and a.attnum > 0 and not a.attisdropped and a.attgenerated = ''
@@ -37,12 +42,13 @@ begin
   if pk is not null then
     select string_agg(format('d.%I = s.%I', x, x), ' and ') into on_pk from unnest(pk) x;
     for r in select string_agg(format('%I = s.%I', x, x), ', ') as setl, string_agg(format('d.%I', x), ', ') as dl, string_agg(format('s.%I', x), ', ') as sl
-        from unnest(cols) x where x <> all(pk) and (p_cols is null or x = any(p_cols)) loop
+        from unnest(cols) x where x <> all(pk) and x <> all(identity) and (case when p_cols is not null then x = any(p_cols) else p_overwrite or x = any(fix) end) loop
       if r.setl is not null then
         execute format('update public.%I d set %s from %s s where %s and row(%s)::text is distinct from row(%s)::text', p_table, r.setl, src, on_pk, r.dl, r.sl);
         get diagnostics n_upd = row_count;
       end if;
     end loop;
+  elsif cardinality(fix) > 0 and p_cols is null then raise exception 'nbq_restore_no_pk: % 没有主键，删掉 / 改过类型的列对不回行，手动从 nbq_backup 里取', p_table;
   elsif p_cols is not null then raise exception 'nbq_restore_no_pk: % 没有主键，不能只恢复某几列', p_table;
   else on_pk := 'to_jsonb(d) = to_jsonb(s)'; end if;
   if p_cols is null then
@@ -52,7 +58,7 @@ begin
   end if;
   return format('%s：改回 %s 行，补回 %s 行', p_table, n_upd, n_ins);
 end $nbq_restore$;
-revoke all on function nbq_backup.restore(text, text, text[]) from public;
+revoke all on function nbq_backup.restore(text, text, text[], boolean) from public;
 `;
 const IDENT = /^[a-z_][a-z0-9_]{0,62}$/;
 const lit = s => "'" + String(s).replace(/'/g, "''") + "'";
@@ -94,9 +100,11 @@ begin
   if exists (select 1 from unnest(named) x join pg_class r on r.oid = to_regclass(format('public.%I', x)) where r.relkind in ('v', 'm')) then wide := true; end if;
   -- 点名表 + 沿外键引用它们的子 / 孙表（级联删除、置空、改键、truncate cascade 都会带到；不分动作，宁可多备）
   if not wide then
+    -- 分区表：外键可能直接指向某个分区，点名表和每个子表都连同各分区一起往下找
     ts := array(with recursive g(id) as (
-        select to_regclass(format('public.%I', x))::oid from unnest(named) x
-        union select c.conrelid from pg_constraint c join g on c.confrelid = g.id where c.contype = 'f')
+        select p.id from unnest(named) x, lateral (select to_regclass(format('public.%I', x))::oid as id union select relid::oid from pg_partition_tree(to_regclass(format('public.%I', x)))) p
+        union select p.id from pg_constraint c join g on c.confrelid = g.id,
+          lateral (select c.conrelid as id union select relid::oid from pg_partition_tree(c.conrelid)) p where c.contype = 'f')
       select distinct r.relname::text from g join pg_class r on r.oid = coalesce(pg_partition_root(g.id), g.id)
         join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' order by 1);
     -- 这些表上有用户触发器：触发器可能改别的表，静态看不出 → 整库
