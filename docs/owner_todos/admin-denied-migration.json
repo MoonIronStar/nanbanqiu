@@ -1,0 +1,1 @@
+{"id":"admin-denied-migration","title":"正式库执行 20270119_admin_denied.sql（后台越权请求进审计；纯新增、可重复运行；合并后 staging-migrate / production-migrate 按现行流程执行；没执行前只是不记这类日志，接口照常）","blocks":"#45 越权留痕在正式库生效","verify":{"kind":"migration","file":"20270119_admin_denied.sql"}}

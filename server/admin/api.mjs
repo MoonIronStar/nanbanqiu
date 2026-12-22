@@ -179,7 +179,7 @@ export async function authed(req, d, route, fn, body) {
         if (!p || !p.roles.includes(a.role)) throw Object.assign(new Error('admin_forbidden'), { code: 'admin_forbidden' });
       }
       return fn(db, a, body);
-    }, { ip: ipOf(req) });
+    }, { ip: ipOf(req), route: route.name, perm: route.perm || null });
     return send(200, out);
   } catch (e) { return fail(e, route.name) }
 }
