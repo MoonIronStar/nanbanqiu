@@ -3,7 +3,7 @@
  * 做法（11-27 起一屏）：图标 + 一句话好处 + 循环演示（Safari 最下面那一排）+ 分段步骤条；让用户「看」而不是「读」。原来的「为什么」屏（三条好处、一个「放到桌面」按钮）删了：它只是在演示前多挡一下。
  *   没有「我已添加」按钮：用户一点「添加」，系统就把他带回桌面，不会回来点它。用户从桌面回到这个页面时（页面重新可见），才显示「放好了吗？」（去桌面点南伴球）。
  * 开关 NBQ_A2HS2_ON：测试环境（分支预览，连测试库）开；正式站默认关；任何设备可用 localStorage nbq_ff_a2hs2=1 单独打开。
- * 范围：只管 iPhone（Safari / 其他浏览器 / App 内置浏览器）；安卓仍是原来的一键安装 / ⋮ 菜单。入口仍是 openA2HS()（埋点 a2hs_open、hoGuide 刷新都在它那里），这里只换画面。 */
+ * 范围：iPhone（Safari / 其他浏览器 / App 内置浏览器）和安卓（12-22 起同一套样式）；电脑仍是旧界面。入口仍是 openA2HS()（埋点 a2hs_open、hoGuide 刷新都在它那里），这里只换画面。 */
 // 2026-11-27 所有者决定正式站默认开（#841 真机通过）；要旧界面：localStorage nbq_ff_a2hs2=0；出事：后台「开关」页「前台功能」栏关 off_a2hs2
 const NBQ_A2HS2_ON=nbqFF('NBQ_A2HS2_ON',(()=>{try{return localStorage.getItem('nbq_ff_a2hs2')!=='0'}catch(_){return true}})());
 const a2hsV2=()=>NBQ_A2HS2_ON&&/^ios_|^inapp$/.test(a2hsKind());
@@ -39,7 +39,12 @@ function a2vHtml(k){
     return `<div class="a2v"><h2 class="a2v-t sm">放好了吗？</h2><p class="a2v-s">回到桌面，点南伴球。<br>${ho?'从图标打开，自动登录':'从图标打开，登录一次就好'}</p>
       <div class="a2v-home" aria-hidden="true"><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><span class="me"><img src="/icons/icon-180.png" alt=""></span><i class="a"></i><i class="a"></i><div class="a2v-dock"></div></div></div>
       <button class="btn btn-p" data-a="a2hsDone">好的</button><button class="a2v-l" data-a="a2hsBack">还没添加？再看一遍</button>${A2V.gate?'<button class="a2v-l" data-a="authAnyway">先在浏览器里登录</button>':''}`}
+  if(k==='and')return a2vAndroidHtml();
   return a2vHow()}
+// 安卓（12-22）：和 iPhone 同一套头部与说法。能一键装（beforeinstallprompt）就一个按钮；不能就三步菜单。浏览器和桌面图标共用登录，所以不讲登录
+function a2vAndroidHtml(){const top=`<div class="a2v"><span class="a2v-app"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><em aria-hidden="true">1</em></span><h2 class="a2v-t sm">放到桌面</h2><p class="a2v-s">球友回复，马上知道</p></div>`;
+  if(A2HS_EV)return top+`<p class="a2v-fine">从桌面图标打开后，按提示开启通知</p><button class="btn btn-p" data-a="a2hsGo">放到桌面</button><button class="a2v-l" data-a="a2hsLater">以后再说</button>`;
+  return top+a2vSteps(['点浏览器右上角的「⋮」','点「添加到主屏幕」或「安装应用」','点「添加」，再从桌面图标打开'])+`<button class="btn btn-p" data-a="a2hsDone">放好了</button><button class="a2v-l" data-a="a2hsLater">以后再说</button>`}
 // 书签图标（12-13，「打开通知」横幅分析报告第 4 步）：已放到桌面却在 Safari 标签里（通知状态 installed）、iOS 26 时，通知入口给「怎么开」→ 这里先说从桌面图标打开，再教书签图标：删掉、重新添加并打开「作为网页 App 打开」。
 //   iOS 26 以前没有这个开关，「已放到桌面却在 Safari 里」只是没从图标打开，入口不给这个按钮（0494 的 ios26 字段）
 const A2V_BM_STEPS=['长按桌面上的南伴球图标，点「删除书签」','回到这里，点「≡」或「分享」，再点「添加到主屏幕」','打开「作为网页 App 打开」，再点「添加」'];
@@ -48,6 +53,7 @@ function a2hsBookmark(){openSheet(`<div class="a2v"><h2 class="a2v-t sm">从桌�
   <button class="btn btn-p" data-a="close">好的</button>`)}
 function a2hsScreen(k,gate){A2V.k=k;if(gate!==undefined)A2V.gate=gate;openSheet(a2vHtml(k));
   if(k==='how')UI.sheetBack=A2V.gate&&typeof authAnyway==='function'?authAnyway:a2hsDismiss;   // 演示屏没有「以后再说」按钮：下滑 / 点遮罩就是「以后再说」。登录前拦截里等于「先在浏览器里用」——直接接着进登录，不用用户再点一次登录
+  else if(k==='and')UI.sheetBack=a2hsDismiss;
   else if(A2V.gate&&typeof gateDismiss==='function')UI.sheetBack=gateDismiss;   // 登录前拦截：openSheet 每次都会清掉 sheetBack，所以每换一屏（回来后自动换成「放好了吗」、点「再看一遍」）都要重新挂，否则划掉弹层就不记「以后再说」，下一次点登录又弹一遍
   if(k==='go')try{track('a2hs_back',{via:A2V.gate?'gate':'other'})}catch(_){}}   // 「放好了吗」出现 = 用户添加完回到了页面（a2hs_back 埋点）。a2hs_go 11-27 起不再发：打开即演示，没有「点放到桌面」这一下，再发就等于 a2hs_open，漏斗是假的
 // 演示、步骤条、补充说明只认 .a2d 上的 data-step（12-22）。自动轮播 = 当前步骤底下那条进度线走完换下一步；用户一点就停在他点的那步，不再自己跳。没有定时器：弹层收起 / 页面切走时动画暂停，轮播也跟着停

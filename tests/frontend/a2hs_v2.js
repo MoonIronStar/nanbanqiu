@@ -101,7 +101,10 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   s = await mk(UAS.ios_safari, false); await s.open(); t = await s.txt();
   T('④ 开关关：iPhone Safari 仍是旧界面（三行步骤、「点屏幕底部的分享」）', await s.pg.evaluate(() => document.querySelectorAll('.a2s').length === 3 && !document.querySelector('.a2v')) && /点屏幕底部的「分享」/.test(t) && !/比下载 App 更简单/.test(t), t); await s.ctx.close();
   s = await mk(UAS.android, true); await s.open(); t = await s.txt();
-  T('④ 开关开：安卓仍是旧界面（⋮ 菜单三步）', await s.pg.evaluate(() => document.querySelectorAll('.a2s').length === 3 && !document.querySelector('.a2v')) && /⋮/.test(t), t); await s.ctx.close();
+  T('④ 安卓（开关开）：同一套新样式——放到桌面 + 三步序号（⋮ → 添加到主屏幕 / 安装应用 → 添加），没有旧三行卡片', await s.pg.evaluate(() => document.querySelectorAll('.a2s').length === 0 && document.querySelectorAll('#sheet .gd li').length === 3 && !!document.querySelector('#sheet .a2v-app em')) && /放到桌面/.test(t) && /⋮/.test(t) && /安装应用/.test(t) && !/登录/.test(t), t);
+  await s.pg.evaluate(() => { closeSheet(); A2HS_EV = { prompt() { window.__p = 1 }, userChoice: Promise.resolve({ outcome: 'accepted' }) }; openA2HS() }); await s.pg.settle(400);
+  T('④ 安卓有安装事件：一个「放到桌面」按钮 +「以后再说」，没有步骤', await s.pg.evaluate(() => !!document.querySelector('#sheet [data-a="a2hsGo"]') && !!document.querySelector('#sheet [data-a="a2hsLater"]') && !document.querySelector('#sheet .gd')), await s.txt());
+  await s.click('#sheet [data-a="a2hsGo"]'); T('④ 点「放到桌面」触发系统安装框', await s.pg.evaluate(() => window.__p === 1)); await s.ctx.close();
 
   // ⑥ 减少动态效果：演示不动
   s = await mk(UAS.ios_safari, true, { width: 390, height: 844 }, true); await s.open();

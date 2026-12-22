@@ -132,3 +132,4 @@
 .gd-path i{font-style:normal;color:var(--dim);font-size:15px}
 .gd-t2{display:block;margin-top:10px;font-size:16px;font-weight:600;line-height:1.4}
 .gd.sm{margin:14px 6px 18px;gap:16px}.gd.sm .gd-t1{font-size:14.5px;line-height:1.45;margin-top:4px}.gd.sm li+li::before{top:-14px;height:12px}
+.a2v .pn-ban{margin-bottom:14px}
