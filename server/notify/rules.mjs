@@ -9,7 +9,7 @@ export const LATE_KINDS = new Set(['request', 'joined', 'approved', 'rejected', 
 export const URGENT = new Set(['soon', 'game_cancelled', 'changed', 'postponed', 'unfilled', 'unfilled_end']);   // 推送的 Urgency: high（Web Push 头）+ 夜里照常发
 // 11-02 你定的：像短信一样，申请 / 同意 / 婉拒 / 邀约这类人对人的提醒夜里也立刻推（但不算 Urgency high）；只有 LOW（赛后回顾、徽章、等级…）夜里才顺延到 8 点
 export const ANYTIME = new Set(['request', 'approved', 'rejected', 'full', 'player_left', 'joined', 'expired', 'invite', 'invite_counter', 'invite_accepted', 'invite_declined', 'chat', 'buddy_request', 'buddy_accepted', 'watch_join']);   // chat = 新消息：像短信一样夜里也立刻推（11-04 你定的：消息要及时推送）
-export const LOW = new Set(['recap', 'follow_game', 'badge', 'levelup', 'reopen', 'invite_expired', 'noshow', 'account_status', 'sb_ball', 'sb_reply', 'sb_reply_to', 'map_ok', 'map_no']);   // 场边互动（第七批 S2b+）、地图审核结果（ADR 0033）：夜里顺延到 8 点
+export const LOW = new Set(['want_match', 'recap', 'follow_game', 'badge', 'levelup', 'reopen', 'invite_expired', 'noshow', 'account_status', 'sb_ball', 'sb_reply', 'sb_reply_to', 'map_ok', 'map_no']);   // 场边互动（第七批 S2b+）、地图审核结果（ADR 0033）：夜里顺延到 8 点
 export const GO = new Set(['soon', 'game_cancelled', 'changed', 'postponed']);
 // 邮件只发三类
 export const EMAIL_KIND = { request: 'request', approved: 'result', rejected: 'result', full: 'result', expired: 'result', changed: 'change', game_cancelled: 'change', postponed: 'change' };
@@ -19,7 +19,7 @@ export const TTL_DEFAULT = 6 * 3600, TTL_BY_KIND = { soon: 25 * 60, unfilled: 36
 export const ttlFor = kind => TTL_BY_KIND[kind] || TTL_DEFAULT;
 // 发送程序停摆 / 积压后恢复：到期时间已过这么久的提醒不再推（收件箱照常保留）。账号状态、爽约反馈这类「有后果」的不受限
 // 表态：这些通知种类除通用规则（注销/封禁 user_gone、超 24 小时 too_old、球局取消 / 已开打）外没有按状态作废的规则（事实陈述，过了就过了）。新增种类必须进 staleReason、这里或 STALE_BY_CTX（tests/static/notif_kind_cover 会拦）
-export const NO_STATE_STALE = new Set(['invite_accepted', 'invite_declined', 'invite_expired', 'postponed', 'buddy_request', 'buddy_accepted', 'map_ok', 'map_no']);
+export const NO_STATE_STALE = new Set(['want_match', 'invite_accepted', 'invite_declined', 'invite_expired', 'postponed', 'buddy_request', 'buddy_accepted', 'map_ok', 'map_no']);
 // 地图审核结果（ADR 0033）：sb_post_id 只是「点开去哪」，不按那条感受的状态作废（驳回时感受本来就藏着），发送端不查场边上下文
 export const MAP_KINDS = new Set(['map_ok', 'map_no']);
 // 按 ctx 里的状态作废、但 staleReason 不按种类名判：场边三种由数据库 sb_notif_stale（发布 / 回复被删或隐藏）经 ctx.sb.stale 作废
@@ -127,6 +127,7 @@ export function pushText(n, ctx) {
     sb_ball: [k > 1 ? `${a} 和另外 ${k - 1} 人给你点了赞` : `${a} 给你点了赞`, sb.post_body ? `「${cut(sb.post_body)}」` : sb.photos ? '你的照片' : ''],
     sb_reply: [k > 1 ? `${a} 等 ${k} 人回复了你` : `${a} 回复了你`, cut(sb.reply_body, 40)],
     sb_reply_to: [`${a} 回复了你`, cut(sb.reply_body, 40)],
+    want_match: ['有人和你想打的时间对上了', '点开看看要不要去'],   // 「想打」撮合（Issue #1676）：锁屏上不写对方名字
     map_ok: ['你标的地点通过审核了', '已经在地图上，点开看看'], map_no: ['你标的地点这次没通过', '点开看原因'],   // 地图审核结果（ADR 0033）
   };
   const [title, body] = T[n.kind] || ['南伴球', ''];

@@ -81,6 +81,7 @@ shared/style/0371-手帐_封面.css
 shared/style/0380-看球.css
 web/style/0381-看球_外壳.css
 shared/style/0390-地图.css
+shared/style/0397-想打.css
 web/style/0391-地图_外壳.css
 web/page/0020-页面.html
 shared/page/0010-页面.html
@@ -166,6 +167,7 @@ web/script/0250-分享球员卡.js
 shared/script/0480-分享球员卡.js
 shared/script/0490-Supabase登录.js
 shared/script/0492-体验开关.js
+shared/script/0605-想打.js
 shared/script/0493-保存反馈.js
 shared/script/0494-异步不抢画面.js
 shared/script/0494-通知状态表.js

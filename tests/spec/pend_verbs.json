@@ -19,7 +19,7 @@
  ],
  "max": {
   "writes": 31,
-  "direct": 32,
+  "direct": 34,
   "texts": 10
  },
  "writes": [
@@ -366,6 +366,8 @@
   }
  ],
  "direct": [
+  {"file": "src/shared/script/0605-想打.js", "ctx": "de=0; if(NBQ_NET){const r=await NBQ_NET.put(", "kind": "own-state", "why": "想打时间格保存：自带进行中状态（按钮置灰 WANT.saving，防连点），结果有 toast"},
+  {"file": "src/shared/script/0605-想打.js", "ctx": "d=null; if(NBQ_NET){const r=await NBQ_NET.post(", "kind": "own-state", "why": "想打配对「我去」：自带进行中状态（WANT.going 防连点），结果有 toast 和卡片文字"},
   {
    "file": "src/shared/script/0507-手帐_起步.js",
    "ctx": "(async()=>{let r=null;try{r=await NBQ_NET.post(",

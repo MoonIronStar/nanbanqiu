@@ -152,6 +152,9 @@
   "nbq_sb_feed"
  ],
  "api_routes": [
+  "GET /api/want",
+  "POST /api/want/matches/:id/go",
+  "PUT /api/want",
   "DELETE /api/blocks/:id",
   "DELETE /api/buddies/:id",
   "DELETE /api/games/:id/noshow",
