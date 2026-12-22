@@ -81,6 +81,7 @@ shared/style/0371-手帐_封面.css
 shared/style/0380-看球.css
 web/style/0381-看球_外壳.css
 shared/style/0390-地图.css
+shared/style/0392-时刻.css
 web/style/0391-地图_外壳.css
 web/page/0020-页面.html
 shared/page/0010-页面.html
@@ -191,6 +192,7 @@ shared/script/0509-我的页重排_开关.js
 shared/script/0510-我的页行清单.js
 shared/script/0511-我的页行画法.js
 shared/script/0512-时刻动效.js
+shared/script/0513-时刻.js
 shared/script/0600-看球_规则.js
 shared/script/0601-看球_页面.js
 shared/script/0603-看球_数据.js
