@@ -1,7 +1,7 @@
 // 我的球拍（#60 / #389 PR2b，ADR 0014）：真实模式（nanbanqiu.app + 假 Supabase + 有状态的假 /api），两端都点真实按钮走一遍入口清单：
 //   添加（搜索 / 品牌 → 系列，点到系列就保存）· 其他系列 · 其他品牌 · 编辑 · 设为主力 · 删除（要确认）—— 每次都断言 PUT 的内容、页面（DOM）和「清空内存 → 重读 → 还在」；
 //   库（GET /api/rackets/lib）读不到 / 数据不对 → 内置兜底（发旧形状）；老行（brand_id 空）回退读 brand / series；昵称这一版不显示、编辑时原样带着；
-//   刷新：先画快照里的球拍；读失败：保留原来的、不许改；保存失败：页面不变 + 有提示；当场校验不发请求；开关关着：不显示、不读接口；退出登录：清掉；
+//   刷新：先画快照里的球拍；读失败：保留原来的、不许改；保存失败：页面不变 + 有提示；当场校验不发请求；退出登录：清掉；
 //   4 个埋点（racket_picker_open / racket_brand_pick / racket_save / racket_invalid）props 与字典一致、不含手写文字。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -14,13 +14,12 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
   mk(3, 'Babolat', [[7, 'Pure Drive', ['pd']], [8, '其他系列']]), mk(4, XSS, [[9, 'Bad'], [10, '其他系列']])];
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
-  for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) for (const [on, me2] of [[true, false], [false, false], [true, true]]) {
+  for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) for (const [on, me2] of [[true, false], [true, true]]) {
     if (me2 && f.includes('Web')) continue;   // 「我的」页重排（ADR 0027）Web 主从还没做
     const W = f.includes('Web'), tag = s => `${W ? 'Web' : 'PWA'}${me2 ? '（我的页重排）' : on ? '' : '（开关关）'} ${s}`;
     const ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
     await ctx.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','0')}catch(_){}});   // 本测试查的是旧版「我的」页（新版默认开，见 pwa_me / web_me 的开关开段）
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
-    await pg.addInitScript(v => { try { localStorage.setItem('nbq_ff_rackets', v) } catch (_) { } }, on ? '1' : '0');
     if (me2) await pg.addInitScript(() => { try { localStorage.setItem('nbq_ff_me2', '1') } catch (_) { } });
     await pg.addInitScript(() => { window.AN_LOG = [] });
     const S = { me: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date().toISOString(), gender: null, club_ids: [], pact_accepted_at: new Date().toISOString() },
@@ -70,10 +69,6 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
     await pg.goto('https://nanbanqiu.app/'); await pg.settle(600); await login(); await toMe(); await pg.settle(300);
     if (me2) {   // ADR 0027 P2：球拍进「我的」页一行（右值 n/3），旧「我的球拍」大卡整块不再出
       T(tag('球拍行：右值 1/3（主力一把），旧球拍大卡不出'), await until(async () => await pg.evaluate(() => { const r = document.querySelector('#meBody .me2-row[data-a="me2Rk"]'); return !!r && /1\/3/.test(r.textContent) && !document.querySelector('.rk') })), await pg.evaluate(() => document.querySelector('#meBody .me2-row[data-a="me2Rk"]')?.outerHTML));
-      T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close(); continue }
-    if (!on) {
-      T(tag('不读 /api/me/rackets'), S.rkGets === 0, S.log);
-      T(tag('个人页没有「我的球拍」'), await pg.evaluate(() => !document.querySelector('.rk') && !!document.querySelector(typeof DEV !== 'undefined' ? '#meBody .group' : '.card')));
       T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close(); continue }
 
     // —— 读入：老行（brand_id 空）回退读 brand / series 列；主力大卡 + 空槽
