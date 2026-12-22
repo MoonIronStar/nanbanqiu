@@ -192,10 +192,26 @@ const DROP_KEEP = /^drop (constraint|default|not null|identity|expression)\b/;  
 const IMPORT_CALL = /^select (public\.)?map_import ?\( ?' *' ?, ?' *' ?, ?' *' ?, ?' *' ?:: ?jsonb ?\)$/;
 const REDEFINES_IMPORT = /\bfunction\s+(if\s+exists\s+)?("?public"?\s*\.\s*)?"?map_import\b/;
 export const redefinesImport = sql => REDEFINES_IMPORT.test(lex(sql, { strings: true }).toLowerCase());
+// 12-22（所有者「不需要人工 approve，一定要做到自动化流程」）：撤不回 / 改写数据不再等人批，执行前先把涉及的表整表备份到正式库 nbq_backup（tools/lib/migrate_backup.mjs）。
+//   这里给每条 issue 标出要备份哪些表：语句里点名的表（update / delete / truncate / insert / alter table / drop table，含 do 块里的）；
+//   点不出名字（顶层 select / with 调函数、do 块里 perform / execute、删 schema / 类型 / 序列 / 扩展）= '*' 整个 public 都备份。
+const TBL = /(?<!\bdo\s+)\b(?:update|delete\s+from|truncate(?:\s+table)?|insert\s+into|alter\s+table|drop\s+(?:table|materialized\s+view))(?:\s+if\s+exists)?(?:\s+only)?\s+((?:"?public"?\s*\.\s*)?"?[a-z_][a-z0-9_]*"?(?:\s*,\s*(?:"?public"?\s*\.\s*)?"?[a-z_][a-z0-9_]*"?)*)/g;
+export function touchedTables(stmt) {
+  const s = stmt.toLowerCase();
+  if (/^(select|with)\b/.test(s) && !/^with\b[\s\S]*\b(update|delete|insert)\b/.test(s)) return ['*'];
+  if (/^drop (schema|type|domain|sequence|extension)\b/.test(s) || (/^do\b/.test(s) && /\b(perform|execute|call|type)\b/.test(s))) return ['*'];
+  const out = new Set();
+  for (const m of s.matchAll(TBL)) for (const x of m[1].split(',')) out.add(x.replace(/"/g, '').replace(/^\s*public\s*\.\s*/, '').trim());
+  return out.size ? [...out].sort() : ['*'];
+}
+export function backupPlan(issues) {
+  const t = new Set(issues.flatMap(x => x.tables || ['*']));
+  return t.has('*') ? { all: true, tables: [] } : { all: false, tables: [...t].sort() };
+}
 export function irreversibleIssues(sql, { importChanged = redefinesImport(sql) } = {}) {
   const issues = check(sql); if (issues.length) return issues;
   const code = lex(sql, { strings: true, bodies: true }).toLowerCase(), full = lex(sql, { strings: true }).toLowerCase();   // 两份等长，位置对得上
-  const bad = (why, s, auto = false) => issues.push({ line: 1, rule: auto ? '改写数据（自动执行）' : '撤不回', why: `${why}：${s.slice(0, 60)}`, auto });
+  const bad = (why, s, auto = false) => issues.push({ line: 1, rule: auto ? '改写数据（自动执行）' : '撤不回', why: `${why}：${s.slice(0, 60)}`, auto, tables: touchedTables(s) });
   let off = 0;
   for (const raw of code.split(';')) {
     const at = off; off += raw.length + 1;
@@ -327,10 +343,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   if (!files.length) { console.error('用法：node tools/staging_migrate_check.mjs <迁移文件…>'); process.exit(2) }
   const importChanged = files.some(f => fs.existsSync(f) && redefinesImport(fs.readFileSync(f, 'utf8')));
+  if (args.includes('--backup-plan')) {   // 执行前要备份哪些表：输出一行 JSON {all, tables}；没有撤不回 / 改写数据的语句 = 不用备份
+    const iss = files.flatMap(f => { const x = checkFile(f); return x.length ? x.map(i => ({ ...i, tables: ['*'] })) : irreversibleIssues(fs.readFileSync(f, 'utf8'), { importChanged }) });
+    console.log(JSON.stringify(iss.length ? backupPlan(iss) : { all: false, tables: [] })); process.exit(0)
+  }
   const pf = val('additive'), irr = args.includes('--irreversible'), run = f => { const x = checkFile(f); return x.length ? x : irr ? irreversibleIssues(fs.readFileSync(f, 'utf8'), { importChanged }) : pf ? additiveIssues(fs.readFileSync(f, 'utf8'), fs.readFileSync(pf, 'utf8')) : x };
   let auto = 0;
   for (const f of files) for (const x of run(f)) { if (x.auto) auto++; else bad++; console.log(`${path.basename(f)}:${x.line}  ${x.rule} —— ${x.why}`) }
   if (auto) console.log(`staging_migrate_check: ${auto} 处改写数据，自动执行（所有者 12-22 授权），请在运行页 / PR 评论里核对`);
-  console.log(bad ? `staging_migrate_check: ${files.length} 个文件，${bad} 处${irr ? '撤不回，要所有者批准' : '需要所有者手动执行'}` : `staging_migrate_check: ${files.length} 个文件，没有${irr ? '撤不回的' : ''}问题`);
+  console.log(bad ? `staging_migrate_check: ${files.length} 个文件，${bad} 处${irr ? '撤不回（正式库执行前自动备份涉及的表，12-22 起不用人批）' : '需要所有者手动执行'}` : `staging_migrate_check: ${files.length} 个文件，没有${irr ? '撤不回的' : ''}问题`);
   process.exit(bad ? 1 : 0);
 }

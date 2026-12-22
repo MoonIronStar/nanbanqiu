@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 import os from 'os';
 import { execFileSync, spawnSync } from 'child_process';
-import { check, checkFile, stripComments, lex, additiveIssues, irreversibleIssues, autoProdDecision, MIG_NAME, definedFunctions, overwriteIssues } from '../../tools/staging_migrate_check.mjs';
+import { check, checkFile, stripComments, lex, additiveIssues, irreversibleIssues, backupPlan, autoProdDecision, MIG_NAME, definedFunctions, overwriteIssues } from '../../tools/staging_migrate_check.mjs';
 import { cleanGitEnv } from '../lib/git_env.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x) : '')) };
 const DIR = process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -195,14 +195,23 @@ T('测试库迁移失败时 prod-check 仍要跑（好 @ 人）', /if: \$\{\{ !c
 T('工作流里迁移文件名不写死年份', !/2026\[0-9\]|2026\*/.test(YML));
 // 12-18（ADR 0012 补充 10）：正式库手动运行同一次先跑本分支的测试库迁移，apply 等它绿（上周 4 次正式库失败是没先跑测试库）
 T('target=production 时 migrate（测试库）也跑', /inputs\.target == 'production'/.test(job('migrate').split('\n').find(l => /^    if:/.test(l)) || ''));
-T('apply 依赖 migrate：测试库红了正式库不执行', /^    needs: \[plan, migrate(, approve)?\]/m.test(job('apply')) && /needs\.migrate\.result == 'success'/.test(job('apply')));
-// 12-18（所有者原话「撤不回的留人工批」）：不是纯新增 → 先过保留审批人的 production-migrate-manual；判断不了按要批；环境没设审批人不当成已批准
-const plan2 = job('plan'), appr = job('approve'), apply2 = job('apply');
-T('plan 用 --irreversible 判定撤不回（12-19 收窄：不再用纯新增口径）', /approval: \$\{\{ steps\.k\.outputs\.approval \}\}/.test(plan2) && /staging_migrate_check\.mjs --irreversible\b/.test(plan2) && !/--additive/.test(plan2));
-T('撤不回判定：检查不通过或报错一律算要批（只有通过才是 auto）', /then a=auto; else a=manual; fi/.test(plan2));
-T('approve 只在要批时跑，环境是 production-migrate-manual，不碰任何连接串', /if: needs\.plan\.outputs\.approval == 'manual'/.test(appr) && /^    environment: production-migrate-manual(\s|$)/m.test(appr) && !/secrets\./.test(appr));
-T('approve 核对环境真设了审批人，没设就停', /required_reviewers/.test(appr) && /\[ "\$\{n:-0\}" -gt 0 \] \|\| \{[^}]*exit 1/.test(appr));
-T('apply：要批的必须 approve 成功；不要批的 approve 必须是跳过', /needs: \[plan, migrate, approve\]/.test(apply2) && /\(needs\.plan\.outputs\.approval == 'auto' && needs\.approve\.result == 'skipped'\) \|\| needs\.approve\.result == 'success'/.test(apply2) && /needs\.plan\.result == 'success'/.test(apply2));
+T('apply 依赖 migrate：测试库红了正式库不执行', /^    needs: \[plan, migrate\]/m.test(job('apply')) && /needs\.migrate\.result == 'success'/.test(job('apply')));
+// 12-22（所有者「不需要人工 approve，一定要做到自动化流程」）：没有 approve 作业了；撤不回 / 改写数据 → apply 执行前先自动备份，备份失败就不执行
+const plan2 = job('plan'), apply2 = job('apply');
+T('plan 仍用 --irreversible 列出撤不回的语句、用 --backup-plan 算要不要备份（不用纯新增口径）', /staging_migrate_check\.mjs --irreversible\b/.test(plan2) && /--backup-plan/.test(plan2) && !/--additive/.test(plan2));
+T('没有 approve 作业、不进 production-migrate-manual、apply 不等人批', !/^  approve:/m.test(YML) && !/environment: production-migrate-manual/.test(YML) && /^    needs: \[plan, migrate\]/m.test(apply2) && !/approv/.test(apply2.split('\n').filter(l => /^    (needs|if):/.test(l)).join()));
+{ const iB = apply2.indexOf('migrate_backup.mjs'), iE = apply2.indexOf('- name: 执行到正式库');
+  T('apply：执行前用 todo 里的文件算备份计划并备份，在「执行到正式库」之前', iB > 0 && iE > iB && /xargs node tools\/staging_migrate_check\.mjs --backup-plan/.test(apply2.slice(0, iE)) && /\/tmp\/todo\.txt/.test(apply2.slice(apply2.indexOf('执行前自动备份'), iE)));
+  T('apply：备份失败就退出（迁移不执行）', /psql "\$PROD"[^\n]*-1 -f \/tmp\/backup\.sql[^\n]*\|\| \{[^}]*exit 1/.test(apply2) && /migrate_backup\.mjs[^\n]*\|\| \{[^}]*exit 1/.test(apply2)) }
+// 备份计划：点得出表名就只备份这些表，点不出就整个 public
+{ const bp = sql => backupPlan(irreversibleIssues(sql));
+  T('备份计划：delete / 删列 / 删表 / update 点名', bp('delete from a where x; alter table b drop column c; drop table if exists d; update public.e set y = 1;').tables.join() === 'a,b,d,e');
+  T('备份计划：insert … do update 只算目标表（不把 do update 的 set 当表）', bp('insert into a(id) values (1) on conflict (id) do update set id = 2;').tables.join() === 'a');
+  T('备份计划：do 块里点名的 update / delete', bp('do $$ begin update a set x = 1; delete from b; end $$;').tables.join() === 'a,b');
+  for (const [n, sql] of [['顶层 select 调函数', 'select job_x();'], ['do 块 perform', 'do $$ begin perform f(); end $$;'], ['删 schema', 'drop schema x;'], ['删类型', 'drop type t;']])
+    T(`备份计划：${n} → 整个 public`, bp(sql).all, bp(sql));
+  T('备份计划：能撤回的（替换函数）不用备份', irreversibleIssues('create or replace function f() returns int language sql as $$ select 1 $$;').length === 0) }
+
 
 // —— 仓库里的真实迁移：被拦的只能是「角色 / 切换身份 / 权限」类（本来就该所有者手动执行）；断言规则，不写死文件名（#95 复核第 6 条）
 const MIG = path.join(DIR, 'server/migrations'), files = fs.readdirSync(MIG).filter(f => MIG_NAME.test(f));
@@ -249,10 +258,12 @@ rev('函数体里写 delete / drop 不算（定义函数不执行）', `create o
 { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'irr-')), f = n => path.join(d, n), run = n => spawnSync('node', [path.join(DIR, 'tools/staging_migrate_check.mjs'), '--irreversible', f(n)], { encoding: 'utf8' });
   fs.writeFileSync(f('20261219_a.sql'), 'drop table if exists a;\n'); fs.writeFileSync(f('20261219_b.sql'), 'create or replace function old_f() returns int language sql as $$ select 2 $$;\n');
   const a = run('20261219_a.sql'), b = run('20261219_b.sql');
-  T('命令行 --irreversible：删表退出 1 且写明要批；替换函数退出 0', a.status === 1 && /撤不回，要所有者批准/.test(a.stdout) && b.status === 0, [a.stdout, b.stdout]);
+  T('命令行 --irreversible：删表退出 1 且写明执行前自动备份；替换函数退出 0', a.status === 1 && /撤不回（正式库执行前自动备份/.test(a.stdout) && b.status === 0, [a.stdout, b.stdout]);
+  const bpc = n => spawnSync('node', [path.join(DIR, 'tools/staging_migrate_check.mjs'), '--backup-plan', f(n)], { encoding: 'utf8' });
+  T('命令行 --backup-plan：删表 → 只备份这张表；替换函数 → 不用备份（工作流靠这行 JSON 判断）', bpc('20261219_a.sql').stdout.trim() === '{"all":false,"tables":["a"]}' && bpc('20261219_b.sql').stdout.trim() === '{"all":false,"tables":[]}', [bpc('20261219_a.sql').stdout, bpc('20261219_b.sql').stdout]);
   fs.writeFileSync(f('20261222_u.sql'), "update users set b = 'x';\ninsert into event_definitions (name) values ('a') on conflict (name) do update set name = excluded.name;\n");
   const u = run('20261222_u.sql');
-  T('命令行 --irreversible：update 退出 0（自动执行）但输出里列出「改写数据」；事件字典 upsert 不出现', u.status === 0 && /改写数据（自动执行）/.test(u.stdout) && !/event_definitions/.test(u.stdout) && !/要所有者批准/.test(u.stdout), u.stdout);
+  T('命令行 --irreversible：update 退出 0（自动执行）但输出里列出「改写数据」；事件字典 upsert 不出现', u.status === 0 && /改写数据（自动执行）/.test(u.stdout) && !/event_definitions/.test(u.stdout) && !/处撤不回/.test(u.stdout), u.stdout);
   fs.writeFileSync(f('20261219_c.sql'), 'create or replace function map_import(a text, b text, c text, d jsonb) returns int language sql as $$ delete from users returning 1 $$;\n');
   fs.writeFileSync(f('20261219_d.sql'), "select map_import('a', 'b', 'c', '[]'::jsonb);\n");
   const both = spawnSync('node', [path.join(DIR, 'tools/staging_migrate_check.mjs'), '--irreversible', f('20261219_c.sql'), f('20261219_d.sql')], { encoding: 'utf8' });
