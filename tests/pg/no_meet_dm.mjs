@@ -1,4 +1,4 @@
-// 不再碰面 N1b（方案 docs/design/球友偏好方案.md §15.4–15.5，ADR 0031 补充 1，迁移 20270117_no_meet_dm）：
+// 不再碰面 N1b（方案 docs/design/球友偏好方案.md §15.4–15.5，ADR 0031 补充 1，迁移 20270117_no_meet_dm + 修订 20270118_no_meet_dm_fix）：
 //   约、私信、加球友对「被设的人」不再报 blocked，落到普通状态；设的人自己照常报 blocked。
 //   A 对 B 设了不再碰面（blocks A→B）。以前台球友身份按 API 的写法调用。
 import { createRequire } from 'module'; import path from 'path'; import fs from 'fs'; import { fileURLToPath } from 'url';
@@ -24,7 +24,7 @@ try {
   for (const k in U) await q(`insert into users(id,phone_e164,nickname,utr,gender,pact_accepted_at,created_at) values ($1,$2,$3,5,'m',now(),now() - interval '30 days')`, [U[k], '+614000000' + U[k].slice(-2), k]);
   const V = id(90); await q(`insert into venues(id,name,short_name,suburb,postcode,location,surfaces,status) values ($1,'Brighton TC','Brighton TC','Brighton','3186','POINT(145 -37.9)','{hard}','active')`, [V]);
   const slot = async (off, hm) => (await q(`select ((mel_today() + $1::int)::timestamp + $2::time) at time zone 'Australia/Melbourne' as t`, [off, hm])).rows[0].t.toISOString();
-  const t18 = await slot(1, '18:00');
+  const t18 = await slot(1, '18:00'), t19 = await slot(1, '19:00');
   const IV = to => JSON.stringify({ to_user: to, starts_at: t18, ends_at: new Date(+new Date(t18) + 90 * 6e4).toISOString(), venue_id: V, game_type: 'singles' });
   const notifs = async (u, kind) => +(await one(`select count(*) from notifications where user_id = $1 and kind = $2`, [u, kind])).count;
   const setBlock = () => q(`insert into blocks(blocker_id, blocked_id) values ($1,$2) on conflict do nothing`, [U.A, U.B]);
@@ -44,6 +44,11 @@ try {
   r = await call(U.A, `select api_invite($1)`, [IV(U.C)]); T('A 约第三人不受影响', r.ok, r);
   r = await call(U.B, `select api_invite_accept($1)`, [inv0]); T('B 接受设之前 A 发的邀约 → invite_ended（普通「已结束」）', is(r, 'invite_ended'), r);
   T('邀约没有成局', (await one(`select status::text from invites where id = $1`, [inv0])).status === 'pending');
+  r = await call(U.B, `select api_invite_counter($1, $2)`, [inv0, JSON.stringify({ starts_at: t19, ends_at: new Date(+new Date(t19) + 90 * 6e4).toISOString() })]);
+  T('B 对旧邀约回改时间 → invite_ended（与接受一致）', is(r, 'invite_ended'), r);
+  T('A 没收到回改提醒', await notifs(U.A, 'invite_counter') === 0);
+  r = await call(U.B, `select api_invite_decline($1, 'week', null)`, [inv0]); T('B 婉拒旧邀约：照常成功', r.ok, r);
+  T('A 没收到婉拒提醒', await notifs(U.A, 'invite_declined') === 0);
   T('A 没收到任何来自 B 的邀约提醒', await notifs(U.A, 'invite') === 0 && await notifs(U.A, 'invite_accepted') === 0);
   await unBlock(); r = await call(U.B, `select api_invite($1)`, [IV(U.C)]); await setBlock();
   r = await call(U.C, `select api_invite_accept($1)`, [r.v]); T('第三人之间照常成局', r.ok, r);
@@ -69,19 +74,30 @@ try {
   T('B 扫 A → 看起来「已发出」', r.ok && b1.status === 'pending' && !!b1.id, r);
   T('那条记成已忽略、A 没收到提醒', (await one(`select status from buddy_requests where id = $1`, [b1.id])).status === 'ignored' && await notifs(U.A, 'buddy_request') === 0);
   r = await ask(U.B, U.A); T('B 再扫：返回原来那条（和被忽略时一样）', r.ok && r.v.status === 'pending' && r.v.id === b1.id, r);
+  r = await call(U.B, `select api_buddies() v`); T('B 的「我发出的」里照常有这条（和普通被忽略一样）', r.ok && r.v.outgoing.some(o => o.id === b1.id), r);
+  r = await call(U.A, `select api_buddies() v`); T('A 收到的申请里没有这条', r.ok && !r.v.incoming.length, r);
+  await q(`update buddy_requests set expires_at = now() - interval '1 minute' where id = $1`, [b1.id]);
+  r = await ask(U.B, U.A); T('过期后再扫：第二条，仍是「已发出」', r.ok && r.v.status === 'pending' && r.v.id !== b1.id, r);
+  await q(`update buddy_requests set expires_at = now() - interval '1 minute' where id = $1`, [r.v.id]);
+  r = await ask(U.B, U.A); T('30 天内被忽略 2 次后第 3 次 → buddy_limit（与普通路径相同）', is(r, 'buddy_limit'), r);
   r = await ask(U.A, U.B); T('A 扫 B → blocked', is(r, 'blocked'), r);
   await unBlock(); await q(`delete from buddy_requests`);
   r = await ask(U.A, U.B); T('设之前 A 扫过 B（待确认）', r.ok && r.v.status === 'pending', r);
   await setBlock();
   r = await ask(U.B, U.A); T('之后 B 扫 A：不会互扫成球友', r.ok && r.v.status === 'pending', r);
   T('没有成为球友', +(await one(`select count(*) from buddies`)).count === 0);
+  await q(`insert into buddies(user_a, user_b) values (least($1::uuid, $2::uuid), greatest($1::uuid, $2::uuid))`, [U.A, U.B]);
+  r = await call(U.B, `select api_buddies() v`); T('已是球友：B 的球友列表里 A 还在（看不出来）', r.ok && r.v.buddies.some(b => b.user_id === U.A), r);
+  r = await call(U.A, `select api_buddies() v`); T('A 那边不显示 B', r.ok && !r.v.buddies.some(b => b.user_id === U.B), r);
 
   // ---------- 迁移可重复执行，函数与 schema.sql 一致 ----------
-  const fns = ['nbq_i_blocked', 'api_invite', 'api_invite_accept', 'api_thread_dm', 'api_message_send', 'api_buddy_request'];
+  const fns = ['nbq_i_blocked', 'api_invite', 'api_invite_accept', 'api_thread_dm', 'api_message_send', 'api_buddy_request', 'api_buddies', 'api_invite_counter', 'api_invite_decline'];
   const src = async fn => (await one(`select prosrc from pg_proc where proname = $1`, [fn])).prosrc;
   const before = await Promise.all(fns.map(src));
   const MIG = fs.readFileSync(path.join(DIR, 'server/migrations/20270117_no_meet_dm.sql'), 'utf8');
-  r = await q(MIG).then(() => q(MIG)).then(() => ({ ok: true }), e => ({ ok: false, err: e.message })); T('迁移连跑两次不报错', r.ok, r);
+  const MIG2 = fs.readFileSync(path.join(DIR, 'server/migrations/20270118_no_meet_dm_fix.sql'), 'utf8');
+  // 测试库的实际顺序：20270117 → 20270118；修订版再跑一次也不报错
+  r = await q(MIG).then(() => q(MIG2)).then(() => q(MIG2)).then(() => ({ ok: true }), e => ({ ok: false, err: e.message })); T('迁移依次跑、修订版再跑一次不报错', r.ok, r);
   T('迁移里的函数与 schema.sql 一致', JSON.stringify(before) === JSON.stringify(await Promise.all(fns.map(src))));
   T('nbq_user 不能直接调 nbq_i_blocked', (await one(`select has_function_privilege('nbq_user', 'nbq_i_blocked(uuid,uuid)', 'execute') as v`)).v === false);
 } catch (e) { fail++; console.log('FAIL 异常 ' + e.stack) } finally { await pool?.end(); c.stop() }

@@ -79,7 +79,7 @@ try {
   T('那条申请是已忽略', (await q(`select status from buddy_requests where from_user=$1 and to_user=$2`, [A, X])).rows[0]?.status === 'ignored');
   r = await ask(X, A); T('我屏蔽了对方 → blocked', !r.ok && r.err === 'blocked', r);
   await q(`insert into blocks(blocker_id, blocked_id) values ($1,$2)`, [B, A]);
-  T('屏蔽后球友列表互相不显示', (await list(A)).buddies.length === 0 && (await list(B)).buddies.length === 0);
+  T('不再碰面后：设的人（B）那边不显示，被设的人（A）那边照常显示（看不出来，方案 §15.5）', (await list(B)).buddies.length === 0 && (await list(A)).buddies.some(x => x.user_id === B));
   await q(`delete from blocks where blocker_id=$1 and blocked_id=$2`, [B, A]);
   for (const st of ['suspended', 'limited', 'review']) {
     await q(`update users set status=$2, status_since=now(), status_until=case when $2='suspended' then now() + interval '1 day' end where id=$1`, [C, st]);
@@ -129,6 +129,7 @@ try {
   loadSchema(c, 'nbq', path.join(DIR, 'server', 'migrations', '20261218_watch_privacy.sql'));   // #21：job_anonymize_deleted 又加了看球三张表
   loadSchema(c, 'nbq', path.join(DIR, 'server', 'migrations', '20261226_pref_v2.sql'));   // 球友偏好 S2：risk_values 的 less_marked 不计水平 / 打法
   loadSchema(c, 'nbq', path.join(DIR, 'server', 'migrations', '20270117_no_meet_dm.sql'));   // 不再碰面 N1b：api_buddy_request 对被设的人改成「已发出」
+  loadSchema(c, 'nbq', path.join(DIR, 'server', 'migrations', '20270118_no_meet_dm_fix.sql'));   // N1b 修订：api_buddies 只在设的人那边隐藏、被设路径加上限
   for (const f of Object.keys(fnBefore)) T(`迁移里的 ${f} 与 schema.sql 一字不差`, (await src(f)) === fnBefore[f]);
   T('迁移后 risk_events 仍接受 buddy_ignored', (await q(`insert into risk_events(user_id,kind,ref) values ($1,'buddy_ignored','x') returning id`, [A])).rowCount === 1); T('迁移在已有库上再跑一遍无错误', !errs2.length, errs2.slice(0, 3));
   T('再跑一遍后数据还在', ids((await list(A)).buddies, 'user_id') === B && +(await q('select count(*) from buddies')).rows[0].count === 1);
