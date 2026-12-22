@@ -44,7 +44,7 @@ async function stxLoad(page){const k=stxKey(page),g=STX.gen;if(STX.loading[k])re
   if(cf.length&&STX.cache[k]){const P=admPrevWindow(S.range),r2=await admApi('GET',`/stats?fns=${cf.join(',')}&from=${P.from.toISOString()}&to=${P.to.toISOString()}`);
     if(g===STX.gen&&r2.ok&&r2.body&&r2.body.data){STX.cache[k+'#p']=r2.body.data;if(RL.me&&S.page===page&&stxKey(page)===k)render()}}}
 function stxTable(rows,o){const cols=(o&&o.cols)||Object.keys(rows[0]||{});
-  return `<table><thead><tr>${cols.map(c=>`<th>${esc(STX_LBL[c]||c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td${typeof r[c]==='number'?' class="mono"':''}>${esc(c==='member_no'&&r[c]!=null?'#'+String(r[c]).padStart(4,'0'):c==='screen'&&(STX_SCR[r[c]]||typeof SCREENS!=='undefined'&&(SCREENS.find(s=>s[0]===r[c])||[])[1])||stxFmt(c,r[c]))}</td>`).join('')}</tr>`).join('')}</tbody></table>`}
+  return `<table><thead><tr>${cols.map(c=>`<th>${esc((o&&o.lbl&&o.lbl[c])||STX_LBL[c]||c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td${typeof r[c]==='number'?' class="mono"':''}>${esc(c==='member_no'&&r[c]!=null?'#'+String(r[c]).padStart(4,'0'):c==='screen'&&(STX_SCR[r[c]]||typeof SCREENS!=='undefined'&&(SCREENS.find(s=>s[0]===r[c])||[])[1])||stxFmt(c,r[c]))}</td>`).join('')}</tr>`).join('')}</tbody></table>`}
 // 条形图（排名 / 构成）：l = 名字列、v = 数值列、by = 先按这一列合并（比如按设备分开的行合成一条）、n = 最多几条、pct = 显示占比；明细表折叠在下面（导出也用它）
 const STX_OUT={approved:'通过',declined:'婉拒',rejected:'婉拒',full_auto:'满员自动结束',blocked:'被「少遇到」拦下',withdrawn:'自己撤回',expired:'过期没处理',left:'通过后退出',pending:'还在等'};
 function stxBars(rows,o){let rs=rows;if(o.by){const m=new Map();rows.forEach(r=>m.set(r[o.l],(m.get(r[o.l])||0)+(+r[o.v]||0)));rs=[...m].map(([k,v])=>({[o.l]:k,[o.v]:v}))}

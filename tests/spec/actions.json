@@ -72,6 +72,7 @@
   "a:a2hsLater": "local",
   "a:a2hsHave": "local",
   "a:a2hsBack": "local",
+  "a:a2hsFlip": "local",
   "a:a2hsStep": "local",
   "sx:endSeries": "baseline",
   "sx:impPick": "write:e2e_fullstack",
