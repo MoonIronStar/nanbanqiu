@@ -181,7 +181,7 @@ export const SB_REPLIES_SQL = `select r.id::float8 as id, r.user_id, r.to_user, 
 // 通知列表（12-12 起带场边三种：sb_ball / sb_reply / sb_reply_to）。场边的正文按「我现在看得到的」取（行级权限 + 没删没隐藏）：
 //   看不到 = 正文为空、sb_gone = true（前台点开时显示「这条已经不在了」，不引用已删 / 被隐藏的内容）；profiles 只给场边通知里触发的人（名字 + 头像色）
 export const NOTIF_LIST_SQL = `select n.id::float8 as id, n.kind, n.game_id, n.invite_id, n.actor_id, n.read_at, n.created_at,
-   n.sb_post_id, n.sb_reply_id::float8 as sb_reply_id, n.sb_count, p.body as sb_post_body, p.photo_count as sb_photos, r.body as sb_reply_body,
+   n.sb_post_id, n.sb_reply_id::float8 as sb_reply_id, n.sb_count, p.body as sb_post_body, p.scene as sb_scene, p.photo_count as sb_photos, r.body as sb_reply_body,
    (n.sb_post_id is not null and (p.id is null or (n.kind <> 'sb_ball' and r.id is null))) as sb_gone
    from notifications n
    left join sb_posts p on p.id = n.sb_post_id and p.deleted_at is null and p.status = 'visible'
@@ -201,6 +201,8 @@ const sbPage = (req, cur = 'before') => {   // 查询参数：before（游标）
 // 帖子的 photos（#393 P2，只加不改）：[{ idx, w, h, state, url?, t?, b? }]；url / t / b 是签名地址（photo_sign.mjs），缺省 = 不可见：
 //   ok 给 url（原图）/ t / b；blurred（打码）只给 b；removed（行级权限只让作者读到）一个都不给。没配密钥 = 都不给，只剩 state / 宽高。
 //   仅作者可见的帖子（public = false：过 24 小时 / 被后台隐藏）的地址带 p=1。只查有图的帖子（photo_count > 0），没图的一条都不多查。
+// 现场墙开关关着时，两个详情接口也读不到墙帖（迁移前没有 wall 列 = 不拦）
+const wallGate = async (q, id) => { if ((await one(q, "select (to_jsonb(w) ->> 'wall')::boolean as w from watch_post w where post_id = $1", [id]))?.w) await q('select watch_wall_gate()'); };
 async function sbPhotos(q, d, posts) {
   const withPh = posts.filter(x => x.photo_count > 0), by = new Map();
   if (withPh.length) {
@@ -622,9 +624,10 @@ const ROUTES = {
     if (typeof b.replies_open !== 'boolean') throw bad(); await q('select api_sb_replies_open($1, $2)', [x.id, b.replies_open]); return { replies_open: b.replies_open } }, { ids: ['id'] }),
   'POST /api/sideline/posts/:id/replies': (req, d, p) => act(req, d, p, async (q, b, x) => {
     if (b.to != null && !UUID.test(str(b.to) || '')) throw bad();
+    await wallGate(q, x.id);
     return { id: Number((await one(q, 'select api_sb_reply($1, $2, $3) as r', [x.id, str(b.body), b.to ?? null])).r) } }, { ids: ['id'], idem: 'POST /api/sideline/posts/:id/replies' }),
   'DELETE /api/sideline/replies/:id': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_sb_reply_delete($1)', [x.id]); return { ok: true } }, { nums: ['id'], body: false }),
-  'PUT /api/sideline/posts/:id/ball': (req, d, p) => act(req, d, p, async (q, b, x) => ({ balls: (await one(q, 'select api_sb_ball($1) as n', [x.id])).n }), { ids: ['id'], body: false }),
+  'PUT /api/sideline/posts/:id/ball': (req, d, p) => act(req, d, p, async (q, b, x) => { await wallGate(q, x.id); return { balls: (await one(q, 'select api_sb_ball($1) as n', [x.id])).n } }, { ids: ['id'], body: false }),
   'DELETE /api/sideline/posts/:id/ball': (req, d, p) => act(req, d, p, async (q, b, x) => ({ balls: (await one(q, 'select api_sb_unball($1) as n', [x.id])).n }), { ids: ['id'], body: false }),
   'POST /api/sideline/posts/:id/hide': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_sb_hide($1, $2)', [x.id, b.reason == null ? 'none' : str(b.reason)]); return { ok: true } }, { ids: ['id'] }),
   // 没登录也能调：看和分享不算互动；匿名时靠 device（数据库里存哈希）
@@ -644,6 +647,7 @@ const ROUTES = {
   // 帖子详情 + 回复（按时间正序，最多 200 条）；看不到的（过期别人的 / 被屏蔽 / 隐藏 / 已删）和不存在的一样 404
   'GET /api/sideline/posts/:id': (req, d, p) => act(req, d, p, async (q, b, x) => {
     const post = (await q(SB_POST_SQL, [x.id])).rows[0]; if (!post) throw Object.assign(new Error('not_found'), { code: 'P0001' });
+    await wallGate(q, x.id);
     const replies = (await q(SB_REPLIES_SQL, [x.id])).rows, uids = [...new Set([post.user_id, ...replies.flatMap(r => [r.user_id, r.to_user])].filter(Boolean))];
     const tid = post.topic_id ? (await q(SB_TOPICS_SQL, [[post.topic_id]])).rows : [];
     return { post: (await sbPhotos(q, d, [post]))[0], replies, topics: Object.fromEntries(tid.map(t => [t.id, t])),
@@ -688,6 +692,7 @@ const ROUTES = {
     const n = lim ?? 20, out = await sbPosts(q, d, (await q(WATCH_FEED_SQL, [session, player, kind, ts, id, n + 1, u.get('mine') === '1'])).rows, n); return watchMeets(q, out, out.posts, 3) }, { body: false, anon: true }),
   'GET /api/watch/posts/:id': (req, d, p) => act(req, d, p, async (q, b, x) => {
     const post = (await q(WATCH_POST_SQL, [x.id])).rows[0]; if (!post) throw Object.assign(new Error('not_found'), { code: 'P0001' });
+    await wallGate(q, x.id);
     const replies = (await q(SB_REPLIES_SQL, [x.id])).rows, uids = [...new Set([post.user_id, ...replies.flatMap(r => [r.user_id, r.to_user])].filter(Boolean))];
     const out = { post: (await sbPhotos(q, d, [post]))[0], replies, profiles: Object.fromEntries((await q(SB_PROFILES_SQL, [uids])).rows.map(r => [r.id, r])) };
     return watchMeets(q, out, [out.post]) }, { ids: ['id'], body: false, anon: true }),

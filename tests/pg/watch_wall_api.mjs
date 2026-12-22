@@ -5,7 +5,7 @@ try {
   const A = await token('a'), B = await token('b');
   await sw('off_ao_wall', false);
   const post = async (t, n, body = {}) => (await call('POST', '/api/watch/posts', t.tok, { wall: true, text: '第' + n, photos: [{ key: `sb/${t.uid}/wallphoto${n}.jpg`, w: 900, h: 1200 }], ...body })).j;
-  const ok = id => admin.query(`update sb_photos set review='ok' where post_id=$1`, [id]);
+  const ok = id => admin.query(`update sb_photos set review='ok', reviewed_at=now() where post_id=$1`, [id]);
   const head = async () => (await call('GET', '/api/watch/wall/head', null)).j;
   const list = async (t, qs = '') => (await call('GET', '/api/watch/wall' + qs, t && t.tok)).j;
   T('空墙', (await list(null)).posts.length === 0 && (await head()).today === 0);
@@ -28,5 +28,7 @@ try {
   T('head 缓存头', (await call('GET', '/api/watch/wall/head', null)).h.get('Cache-Control') === 'public, max-age=10');
   await sw('off_ao_wall', true);
   T('开关开：列表与 head 403', (await call('GET', '/api/watch/wall', null)).s === 403 && (await call('GET', '/api/watch/wall/head', null)).s === 403);
+  T('开关开：两个详情接口也读不到墙帖', (await call('GET', '/api/watch/posts/' + p1, null)).s === 403 && (await call('GET', '/api/sideline/posts/' + p1, null)).s === 403);
+  T('开关开：墙帖不能回复、不能送球', (await call('POST', '/api/sideline/posts/' + p1 + '/replies', B.tok, { body: 'x' })).s === 403 && (await call('PUT', '/api/sideline/posts/' + p1 + '/ball', B.tok)).s === 403);
 } catch (e) { T('异常 ' + (e.stack || e).toString().slice(0, 600), false) }
 await done('watch_wall_api');

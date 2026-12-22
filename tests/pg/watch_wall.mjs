@@ -14,7 +14,7 @@ try {
   const rv = async p => (await admin.query('select review, flagged_by from sb_photos where post_id=$1', [p])).rows[0];
   T('照片打码进审核队列', JSON.stringify(await rv(id)) === JSON.stringify({ review: 'blurred', flagged_by: 'auto' }), await rv(id));
   T('旧帖子接口不含墙帖', !(await call('GET', '/api/watch/posts', null)).j.posts.some(x => x.id === id));
-  await admin.query(`update sb_photos set review='ok' where post_id=$1`, [id]);
+  await admin.query(`update sb_photos set review='ok', reviewed_at=now() where post_id=$1`, [id]);
   r = await post(A, 'a2', { text: '看台', spot: 'stand', lat: -37.8216, lng: 144.9786 });
   T('过审过照片的老号直接公开；园区坐标 = 在现场', r.s === 200 && r.j.held === false && r.j.onsite === true, r);
   const id2 = r.j.id, w = (await admin.query('select wall, spot, onsite, taken_early from watch_post where post_id=$1', [id2])).rows[0];
@@ -36,5 +36,16 @@ try {
   await sw('off_ao_wall', true);
   r = await post(A, 'a6'); T('off_ao_wall 开：发墙帖 403', r.s === 403 && r.j.error === 'watch_off', r);
   T('off_ao_wall 开：普通看球帖照发', (await call('POST', '/api/watch/posts', A.tok, { text: '聊聊' })).s === 200);
+  await admin.query(`delete from app_switches where key='off_ao_wall'`);
+  await admin.query(`update sb_photos set reviewed_at=null where post_id in (select id from sb_posts where user_id=$1)`, [A.uid]);
+  await admin.query('delete from rate_hits'); T('照片没经后台看过（默认 ok）仍先审', (await post(A, 'a7')).j.held === true);
+  await admin.query(`update sb_photos set review='ok', reviewed_at=now() where post_id in (select id from sb_posts where user_id=$1)`, [A.uid]);
+  await admin.query(`update sb_photos set review='removed' where post_id=$1`, [id]);
+  T('被下架过照片的账号回到先审', (await post(A, 'a8')).j.held === true);
+  const many = n => Array.from({ length: n }, (_, i) => ph(A.uid, 'm' + i)[0]);
+  await admin.query('delete from rate_hits'); T('超过 3 张 422', (await post(A, 'm', { photos: many(4) })).s === 422);
+  T('同一张传两次 422', (await post(A, 'm', { photos: [...many(1), ...many(1)] })).s === 422);
+  await admin.query(`insert into app_switches(key,is_on) values ('off_ao',true) on conflict (key) do update set is_on=true`);
+  await admin.query('delete from rate_hits'); T('整页开关 off_ao 开：发墙帖也 403', (await post(A, 'a9')).s === 403);
 } catch (e) { T('异常 ' + (e.stack || e).toString().slice(0, 600), false) }
 await done('watch_wall');
