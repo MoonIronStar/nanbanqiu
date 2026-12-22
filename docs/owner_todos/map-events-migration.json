@@ -1,0 +1,1 @@
+{"seq":82,"id":"map-events-migration","title":"正式库执行 20270108_map_events.sql（网球墙 / 公共网球场地图埋点：事件字典加 6 个 map_* 事件；纯新增、可重复运行；合并后 staging-migrate 自动执行，production-migrate 审批后跑 db-parity；没执行前这 6 个事件只被服务端丢弃，不报错）","blocks":"后台「地图」统计页读真数据","verify":{"kind":"migration","file":"20270108_map_events.sql"}}
