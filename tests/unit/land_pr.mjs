@@ -136,8 +136,8 @@ function mig({ other = '', runc = 'completed success', existing = '' } = {}) {
 { const r = mig(); T('只差正式库迁移 → 自动触发 target=production（带分支名和提交号）、等完再合并，不 @ 所有者', r.status === 0 && r.merged && /inputs\[target\]=production/.test(r.dispatch) && /inputs\[ref\]=feat/.test(r.dispatch) && /inputs\[sha\]=[0-9a-f]{7}\b/.test(r.dispatch) && !/需要你操作|@SMG562/.test(r.say), r) }
 { const r = mig({ other: 'tests：completed failure' }); T('别的检查还红 → 不碰正式库、不合并', r.status !== 0 && !r.dispatch && !r.merged, r) }
 { const r = mig({ runc: 'completed failure' }); T('正式库自动迁移失败 → @ 所有者、退出 2、不合并', r.status === 2 && !r.merged && /需要你操作/.test(r.say) && /@SMG562/.test(r.say) && /runs\/777/.test(r.say), r) }
-// 12-18（所有者原话「撤不回的留人工批」）：运行在等 production-migrate-manual 批准 → 只 @ 一次、退出 2、不合并；再跑 land_pr 接着等同一个运行，不再触发第二个
-{ const r = mig({ runc: 'waiting ' }); T('撤不回的迁移在等批准 → @ 所有者一次（带运行链接）、退出 2、不合并', r.status === 2 && !r.merged && r.says.filter(x => /需要你操作/.test(x)).length === 1 && /撤不回/.test(r.say) && /@SMG562/.test(r.say) && /runs\/777/.test(r.say) && /等所有者批准/.test(r.out), r) }
+// 12-22 起撤不回的迁移自动备份、不等人批；万一环境还设着审批人，运行会停在 waiting → 只 @ 一次、退出 2、不合并；再跑 land_pr 接着等同一个运行，不再触发第二个
+{ const r = mig({ runc: 'waiting ' }); T('运行停在环境审批（12-22 起不该出现）→ @ 所有者一次（带运行链接和去掉审批人的步骤）、退出 2、不合并', r.status === 2 && !r.merged && r.says.filter(x => /需要你操作/.test(x)).length === 1 && /取消 Required reviewers/.test(r.say) && /@SMG562/.test(r.say) && /runs\/777/.test(r.say) && /停在环境审批/.test(r.out), r) }
 { const r = mig({ existing: '777' }); T('同一提交已有没跑完的运行 → 接着等它、不再触发，完成后合并', r.status === 0 && r.merged && !r.dispatch, r) }
 fs.rmSync(bin, { recursive: true, force: true });
 console.log(`\nland_pr: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
