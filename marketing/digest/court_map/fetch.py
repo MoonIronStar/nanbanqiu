@@ -1,6 +1,7 @@
 # 下载 OpenFreeMap z11 瓦片并用纯标准库解码 MVT → <工作目录>/melb_wide.json（python3 fetch.py <工作目录>）
 import json,math,os,gzip,subprocess,struct,sys
 S=sys.argv[1]; Z=11; BB=(144.45,-38.36,145.50,-37.42)
+os.makedirs(S+'/tiles',exist_ok=True)
 def curl(u,o=None):
     a=['curl','-sS','-f','-m','60','-A','nbq-poster/1.0',u]+(['-o',o] if o else [])
     return subprocess.check_output(a)

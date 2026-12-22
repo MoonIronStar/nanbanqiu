@@ -57,7 +57,7 @@ function vBase(SUB){
   SUB();
   txt(x,`${N} 处 · ${NC} 片 · 免费 · 不用预约`,540,1262,`300 20px ${SAN}`,'rgba(248,243,228,.86)',{al:'center',ls:8});
   brand(540,1328,106);
-  txt(x,'WWW  .  NANBANQIU  .  APP',540,1388,`100 12px ${SAN}`,'rgba(243,236,221,.58)',{al:'center',ls:5});
+  txt(x,'W W W  .  NANBANQIU  .  A P P',540,1388,`100 12px ${SAN}`,'rgba(243,236,221,.58)',{al:'center',ls:5});
   grain(2)};
 // 立体球场：从纸地图上弹起
 // false=绿场（定稿） true=米白
