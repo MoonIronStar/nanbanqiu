@@ -52,6 +52,7 @@ async function aowMore(){if(!AOW.next||AOW.busy)return;AOW.busy=true;const seq=A
 /* 轮询：只问很小的 head，变了才拉列表；页面看不见时不发请求 */
 function aowTick(ms){clearTimeout(AOW.timer);AOW.timer=setTimeout(async()=>{
   if(!aoWallLive())return;
+  if(AOW.uid!==(aoUid()||null)){aowOwner();aowPaint();aowLoad()}   // 停在墙页时登录 / 会话失效不会走 aoDraw
   if(!document.hidden&&AOW.state!=='loading'){try{await aowPoll()}catch(e){console.error(e);AOW.errs++}}
   const c=aoClock(Date.now());aowTick(aoPollMs(!!aoSkyText(c.day,c.hm),AOW.errs,Math.random()))},ms||(AOW.v===null?1e3:2e4))}
 async function aowPoll(){const r=await aoRead('/api/watch/wall/head',{});

@@ -59,6 +59,8 @@ const json = (b, status) => ({ status: status || 200, contentType: 'application/
     T(f + ' 新照片到了，正在看的位置不动', await p.evaluate(() => document.getElementById('aoPage').scrollTop === window.__y));
     const left = await p.evaluate(() => { AOW.posts = [{ id: 'x', publish_at: new Date().toISOString(), photos: [] }]; AOW.uid = 'someone-else'; aoDraw(); return AOW.posts.length });
     T(f + ' 换账号后墙的缓存清掉重拉', left === 0, left); await p.settle(500);
+    const stay = await p.evaluate(async () => { AOW.posts = [{ id: 'y', publish_at: new Date().toISOString(), photos: [] }]; AOW.uid = 'someone-else'; aowTick(1); await new Promise(r => setTimeout(r, 300)); return AOW.posts.some(x => x.id === 'y') });
+    T(f + ' 停在墙页换账号：定时器里也清掉', !stay); await p.settle(500);
     await p.context().close();
 
     p = await open([], 0, { status: 403 });
