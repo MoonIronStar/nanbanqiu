@@ -58,7 +58,12 @@ async function wantGo(id){if(WANT.going)return;pactGate(async()=>{if(WANT.going)
 // 打开成好的那一局；刚约上时顺手打开群聊，先备好一句（可改可删）
 function wantOpenGame(gid,chat){if(!GAMES.some(g=>g.id===gid)){toast('这场球局已结束或不公开');return}
   if($('#colC'))select(gid);else openDetail(gid);
-  if(chat)setTimeout(()=>{const b=document.querySelector(`[data-cx="game"][data-g="${gid}"]`);if(!b)return;b.click();setTimeout(()=>{const i=document.getElementById('cxIn');if(i&&!i.value){i.value='我带球，你呢？';i.dispatchEvent(new Event('input',{bubbles:true}))}},600)},400)}
+  if(chat)setTimeout(()=>{const b=document.querySelector(`[data-cx="game"][data-g="${gid}"]`);if(!b)return;b.click();wantPrefill(gid)},400)}
+// 新局的群聊加载完会重画输入框，固定等一下就写会丢：5 秒内新出现的空输入框补上；同一个框只写一次，删掉不会填回来
+function wantPrefill(gid){const done=new WeakSet();let left=25;
+  const t=setInterval(()=>{const i=document.getElementById('cxIn');
+    if(i&&!i.disabled&&!done.has(i)&&i.closest('.cx-th')?.querySelector(`[data-g="${gid}"]`)){done.add(i);if(!i.value){i.value='我带球，你呢？';i.dispatchEvent(new Event('input',{bubbles:true}))}}
+    if(!--left)clearInterval(t)},200)}
 function wantToggle(k){if(!WANT.sel)return;WANT.sel.has(k)?WANT.sel.delete(k):WANT.sel.add(k);WANT.dirty=true;WANT.saved=false;wantPaint()}
 if(NBQ_WANT_ON){
   {const _r=renderDisc;renderDisc=function(){const r=_r.apply(this,arguments);

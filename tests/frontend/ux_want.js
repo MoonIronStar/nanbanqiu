@@ -37,5 +37,27 @@ const { openApp, counter } = require('./helpers/ux');
     T(tag + '：无脚本错误', errs.length === 0, errs);
     await b.close();
   }
+  // 刚约上时群聊还在加载，输入框会重画一次；预填的话不能因此丢掉（测试站实测丢了）
+  for (const web of [false, true]) {
+    const tag = web ? '电脑' : '手机';
+    const { b, pg, errs } = await openApp({ flags: { want: true }, web });
+    const gid = await pg.evaluate(web => {
+      typeof closeSheet === 'function' && closeSheet();
+      const g = GAMES.find(x => { web ? select(x.id) : openDetail(x.id); return document.querySelector(`[data-cx="game"][data-g="${x.id}"]`) });
+      return g && g.id }, web);
+    T(tag + '：找到一局能聊天的', !!gid);
+    const kept = await pg.evaluate(async gid => {
+      const nap = ms => new Promise(r => setTimeout(r, ms)), box = () => document.getElementById('cxIn');
+      wantOpenGame(gid, true); await nap(1400);
+      if (!box()) return 'no-input';
+      const n = box().cloneNode(); n.value = ''; box().replaceWith(n); await nap(800);
+      const v = box().value;
+      box().value = ''; await nap(600);
+      return [v, box().value];
+    }, gid);
+    T(tag + '：重画后预填还在，自己删掉不会再填回来', Array.isArray(kept) && kept[0] === '我带球，你呢？' && kept[1] === '', kept);
+    T(tag + '：预填无脚本错误', errs.length === 0, errs);
+    await b.close();
+  }
   done();
 })();
