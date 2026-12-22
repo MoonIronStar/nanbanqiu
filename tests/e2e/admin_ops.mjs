@@ -124,6 +124,33 @@ try {
     T('3.3 刷新后：这条显示「已隐藏」，按钮变成「恢复显示」', await until(() => p.evaluate(id => !!document.querySelector(`[data-sq="show"][data-id="${id}"]`), P)) && /已隐藏/.test(await txt(p, '#page')));
     T('3.4 没有页面错误', !pe.length, pe); await ctx.close();
   }
+  // ================= 3b. 待审核 · 地图已上线的地点（20270111：重复点后台直接合并、有问题的直接下线，不用写迁移）=================
+  {
+    const mk = async (nm, lng) => one(`insert into map_places(layer, kind, name, location, city, status) values ('court', 'court', $1, st_setsrid(st_makepoint($2, -37.8), 4326)::geography, 'melb', 'verified') returning id, no::int`, [nm, lng]);
+    const K = await mk('球友标的 Carlson', 144.98), D = await mk('导入的 Carlson', 144.9825), H = await mk('要下线的球场', 145.05);   // D 离 K 约 220 米
+    await q(`insert into map_place_sources(source, ref, place_id, tier) values ('osm', 'osm:way/9', $1, 'A')`, [D.id]);
+    const { p, pe, ctx } = await session('ops@x.com');
+    await goPage(p, 'review');
+    T('3b.1 待审核页最下面有「地图已上线的地点」，默认公共球场、列出已上线的点和附近的点', await until(async () => { const t = await txt(p, '#page'); return /地图已上线的地点/.test(t) && /导入的 Carlson/.test(t) && /附近已上线：球友标的 Carlson/.test(t) }));
+    p.on('dialog', d => d.accept());
+    const row = async nm => p.evaluate(nm => { const tr = [...document.querySelectorAll('[data-mpm="hide"]')].map(b => b.closest('tr')).find(tr => tr.innerText.includes(nm)); return tr ? +tr.querySelector('[data-mpm="hide"]').dataset.i : -1 }, nm);
+    let i = await row('导入的 Carlson');
+    await p.selectOption(`[data-mpm-into="${i}"]`, K.id); await p.click(`[data-mpm="merge"][data-i="${i}"]`);
+    T('3b.2 合并：库里是已合并、指向球友标的那个，来源编号还挂在被合并的点上', await until(async () => { const r = await one(`select status, merged_into from map_places where id=$1`, [D.id]); return r.status === 'merged' && r.merged_into === K.id })
+      && (await one(`select place_id from map_place_sources where ref='osm:way/9'`)).place_id === D.id);
+    T('3b.3 合并后列表重读：导入的那个不在已上线里了', await until(async () => { const t = await txt(p, '#page'); return /球友标的 Carlson/.test(t) && !/导入的 Carlson/.test(t) }));
+    await p.fill('#mpmQ', '下线'); await p.click('[data-mpm="find"]');
+    T('3b.4 筛选：只剩名字里有「下线」的', await until(async () => { const t = await txt(p, '#page'); return /要下线的球场/.test(t) && !/球友标的 Carlson/.test(t) }));
+    i = await row('要下线的球场'); await p.click(`[data-mpm="hide"][data-i="${i}"]`);
+    T('3b.5 下线：库里是已下线', await until(async () => (await one(`select status from map_places where id=$1`, [H.id])).status === 'hidden'));
+    await p.fill('#mpmQ', ''); await p.click('[data-mpm="find"]'); await p.click('[data-mpm="status"][data-v="hidden"]');
+    T('3b.6 「已下线」里能看到它，有「重新上线」', await until(() => p.evaluate(() => /要下线的球场/.test(document.getElementById('page').innerText) && !!document.querySelector('[data-mpm="verify"]'))));
+    await p.click('[data-mpm="verify"]');
+    T('3b.7 重新上线：库里回到已上线', await until(async () => (await one(`select status from map_places where id=$1`, [H.id])).status === 'verified'));
+    await p.click('[data-mpm="layer"][data-v="wall"]');
+    T('3b.8 切到网球墙：重读、没有地点时说明', await until(async () => /这里还没有地点/.test(await txt(p, '#page'))));
+    T('3b.9 没有页面错误', !pe.length, pe); await ctx.close();
+  }
   // ================= 5. 城市 =================
   {
     await q(`insert into area_demand(kind, city, email) values ('city_waitlist','melb','w1@x.com')`);

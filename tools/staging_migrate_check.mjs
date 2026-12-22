@@ -183,6 +183,8 @@ export function additiveIssues(sql, prior = '') {
 //   撤不回 = 丢数据或改坏数据：删表 / 删列 / 删 schema、类型、序列、物化视图，改列类型，update / delete、insert … do update，
 //   以及执行时能藏任何东西的 do 块、顶层 select / with（可能调用删数据的函数）。check() 拦下的一律算要批。
 //   能撤回的不拦：新建或替换函数 / 视图 / 策略 / 触发器、删函数 / 策略 / 索引 / 触发器 / 视图、grant / revoke、加列、建表、insert（旧定义都在 git 里，重跑即可恢复）。
+//   12-22（所有者「后续全部授权，改为自动化流程，不需要人工批准」）：只有「丢数据」（删表 / 删列 / 改列类型 / delete / truncate / 判断不了的调用）还留人工批；
+//   「改写数据」（update、insert … do update、do 块里只改写不删）自动执行，issue 带 auto:true，只在运行页 / PR 评论里醒目列出。事件字典 event_definitions 的幂等 upsert 不算（可重跑覆盖）。
 const DO_RISK = /\b(update|delete|truncate|drop|execute|perform|call)\b|\bon conflict\b.*\bdo update\b|\btype\b/;
 const DROP_KEEP = /^drop (constraint|default|not null|identity|expression)\b/;   // alter table … drop 这几种不丢数据
 //   例外（12-22 所有者「这一类迁移一定要改成自动」）：数据导入 select map_import(…)，四个参数全是字面量。它只新增 / 更新没人动过的待审核点、不删数据，有 map_import_undo。
@@ -193,7 +195,7 @@ export const redefinesImport = sql => REDEFINES_IMPORT.test(lex(sql, { strings: 
 export function irreversibleIssues(sql, { importChanged = redefinesImport(sql) } = {}) {
   const issues = check(sql); if (issues.length) return issues;
   const code = lex(sql, { strings: true, bodies: true }).toLowerCase(), full = lex(sql, { strings: true }).toLowerCase();   // 两份等长，位置对得上
-  const bad = (why, s) => issues.push({ line: 1, rule: '撤不回', why: `${why}：${s.slice(0, 60)}` });
+  const bad = (why, s, auto = false) => issues.push({ line: 1, rule: auto ? '改写数据（自动执行）' : '撤不回', why: `${why}：${s.slice(0, 60)}`, auto });
   let off = 0;
   for (const raw of code.split(';')) {
     const at = off; off += raw.length + 1;
@@ -206,11 +208,14 @@ export function irreversibleIssues(sql, { importChanged = redefinesImport(sql) }
         else if (/^alter (column |attribute )?[^ ]+ (set data )?type\b/.test(c)) bad('改列类型', s);
       }
       continue }
-    if (/^(update|delete)\b/.test(s)) { bad('改写或删除数据', s); continue }
-    if (/^insert\b/.test(s) && /\bon conflict\b.*\bdo update\b/.test(s)) { bad('insert 覆盖已有数据', s); continue }
+    if (/^delete\b/.test(s) || /^truncate\b/.test(s)) { bad('删除数据', s); continue }
+    if (/^update\b/.test(s)) { bad('改写数据', s, true); continue }
+    if (/^insert into (public\.)?event_definitions\b/.test(s)) continue;   // 事件字典：幂等 upsert，重跑即恢复
+    if (/^insert\b/.test(s) && /\bon conflict\b.*\bdo update\b/.test(s)) { bad('insert 覆盖已有数据', s, true); continue }
     if (/^do\b/.test(s)) {   // do 块执行时就跑：看块内容，有改写 / 删除 / 调用 / 动态 SQL 就算要批（块内的 ; 已被 $$ 抹掉，这里取到的是整块）
       const body = full.slice(at, at + raw.length).replace(/\s+/g, ' ');
-      if (DO_RISK.test(body.replace(/\bdrop (policy|trigger|index|function|view|constraint) /g, ' '))) bad('do 块里改写或删除数据', body.trim());
+      const b2 = body.replace(/\bdrop (policy|trigger|index|function|view|constraint) /g, ' ');
+      if (DO_RISK.test(b2)) bad('do 块里改写或删除数据', body.trim(), !/\b(delete|truncate|drop|execute|perform|call|type)\b/.test(b2));
       continue }
     if (!importChanged && IMPORT_CALL.test(s)) continue;
     if (/^(select|with)\b/.test(s)) { bad('执行时可能改数据，判断不了', s); continue }
@@ -323,7 +328,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (!files.length) { console.error('用法：node tools/staging_migrate_check.mjs <迁移文件…>'); process.exit(2) }
   const importChanged = files.some(f => fs.existsSync(f) && redefinesImport(fs.readFileSync(f, 'utf8')));
   const pf = val('additive'), irr = args.includes('--irreversible'), run = f => { const x = checkFile(f); return x.length ? x : irr ? irreversibleIssues(fs.readFileSync(f, 'utf8'), { importChanged }) : pf ? additiveIssues(fs.readFileSync(f, 'utf8'), fs.readFileSync(pf, 'utf8')) : x };
-  for (const f of files) for (const x of run(f)) { bad++; console.log(`${path.basename(f)}:${x.line}  ${x.rule} —— ${x.why}`) }
-  console.log(bad ? `staging_migrate_check: ${files.length} 个文件，${bad} 处${irr ? '撤不回，要所有者批准' : '需要所有者手动执行'}` : `staging_migrate_check: ${files.length} 个文件，没有问题`);
+  let auto = 0;
+  for (const f of files) for (const x of run(f)) { if (x.auto) auto++; else bad++; console.log(`${path.basename(f)}:${x.line}  ${x.rule} —— ${x.why}`) }
+  if (auto) console.log(`staging_migrate_check: ${auto} 处改写数据，自动执行（所有者 12-22 授权），请在运行页 / PR 评论里核对`);
+  console.log(bad ? `staging_migrate_check: ${files.length} 个文件，${bad} 处${irr ? '撤不回，要所有者批准' : '需要所有者手动执行'}` : `staging_migrate_check: ${files.length} 个文件，没有${irr ? '撤不回的' : ''}问题`);
   process.exit(bad ? 1 : 0);
 }
