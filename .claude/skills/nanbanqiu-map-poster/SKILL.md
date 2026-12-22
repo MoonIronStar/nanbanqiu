@@ -1,6 +1,6 @@
 ---
 name: nanbanqiu-map-poster
-description: 给一批球局数据要「出一张地图图 / 寻宝图」、或做「用真实地图当主视觉」的南伴球海报时使用（附近球局、地图找局、墨尔本/悉尼地图宣传图、地图海报改配色/改窗口）：5 行出图的引擎 mapkit、OpenFreeMap 真实矢量瓦片管线、已验证的设计口味、60 张草稿的索引（9 轮）。不用重新取数据、不用通读草稿代码。
+description: 给一批球局数据要「出一张地图图 / 寻宝图」、公共球场纸地图，或做「用真实地图当主视觉」的南伴球海报时使用（附近球局、地图找局、墨尔本/悉尼地图宣传图、地图海报改配色/改窗口）：5 行出图的引擎 mapkit、OpenFreeMap 真实矢量瓦片管线、已验证的设计口味、60 张草稿的索引（9 轮）。不用重新取数据、不用通读草稿代码。
 ---
 
 # 地图海报（真实 OSM 底图）
@@ -34,13 +34,16 @@ description: 给一批球局数据要「出一张地图图 / 寻宝图」、或�
 按他给的线稿参考图：**大圆（椭圆）拍头、短闭合三角拍喉、短握把（深色缠带斜纹 + 顶部收口 + 尾帽）、稀疏粗拍线 6×7**；整支外轮廓有深色线；窗内道路调淡（`ro=.48`）拍线才分明。代码：`racket_parts()`（拍头 `egg(n=2,k=0)` = 椭圆），部件用路径并集的 mask 取外轮廓。
 
 ## 不要做
-- 不要重新下瓦片、不要读 `osm_melb.json`（5MB）、不要通读 `marketing/digest/proto/map_poster/r*.py`（草稿脚本，要找某张的做法看 README 表里的编号和脚本名，再只读那个函数）。
+- 不要为寻宝图 / mapkit 重新下瓦片、不要读 `osm_melb.json`（5MB）、不要通读 `marketing/digest/proto/map_poster/r*.py`（草稿脚本，要找某张的做法看 README 表里的编号和脚本名，再只读那个函数）。
 - 不要把地图放成画面正中的四方块、不要叠雷达环 / 扫描扇、不要重色渐变和黑色上下底、不要「局」字取景（均被所有者否决）。
 - 不要把球拍头画成蛋形 / 上宽下窄（11-27 否决）；大地版地图别在地平线一刀切（要对角 + 顶部双层蒙版渐隐，见 `POSTER` 的 `gfade`）。
 - 球场位置、局数、「周六 08:00 · 缺 2 位」是示意数据：`META.demo=True`。底图要标 **© OpenStreetMap contributors**（落款区小字）。
 
 ## 数据（要换城市 / 更新时才碰）
 `python3 marketing/osm_base.py`：OpenFreeMap（`tiles.openfreemap.org/planet` 的 TileJSON → z12 瓦片，gzip pbf）→ 解码 → 合并裁剪 → `marketing/digest/osm_melb.json`。换悉尼：改 `BB`/`KEEP` 两个范围。需要环境放行 `tiles.openfreemap.org`（`update_environment`，所有者已授权）；`pip install mapbox-vector-tile shapely`。
+
+## 纸地图海报（公共球场 286）
+做法、所有者取向、强调关键词的经验、一条命令重出：`纸地图海报.md`。
 
 ## 详细经验和坑
 `经验教训.md`（本目录）：技术坑、流程坑、设计决策、改进清单。草稿库索引：`marketing/digest/proto/map_poster/README.md`（编号 R<轮>-<序>，预览站「专题」tab）。
