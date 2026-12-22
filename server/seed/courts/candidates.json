@@ -627,17 +627,25 @@
    "name": "Benedikt Reserve Tennis Court",
    "lat": -37.892565,
    "lng": 145.236308,
-   "tier": "L",
+   "tier": "A",
    "why": [
-    "osm_public",
-    "osm_lead"
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
    ],
    "attrs": {
     "courts": 1,
-    "surface": "hard"
+    "surface": "hard",
+    "fee": "free",
+    "book": "walkin"
    },
    "park": "Benedikt Reserve",
-   "venue": null
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "Benedikt Reserve"
   },
   {
    "ref": "osm:way/1068721993",
@@ -772,16 +780,24 @@
    "name": "Epping Recreation Reserve Tennis Courts",
    "lat": -37.638814,
    "lng": 145.025887,
-   "tier": "L",
+   "tier": "A",
    "why": [
-    "in_park",
-    "osm_lead"
+    "council_free",
+    "https://whittlesea.vic.gov.au/Things-to-see-and-do/Sports-and-leisure/Sports-facilities/Tennis-courts-for-public-use"
    ],
    "attrs": {
-    "courts": 2
+    "courts": 2,
+    "fee": "free",
+    "book": "walkin"
    },
    "park": "Epping Recreation Reserve",
-   "venue": null
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "WHITTLESEA"
+   },
+   "council": "WHITTLESEA",
+   "official": "Epping Recreation Reserve"
   },
   {
    "ref": "osm:way/1103976617",
@@ -803,6 +819,38 @@
    },
    "park": "Homestead Run Reserve",
    "venue": null
+  },
+  {
+   "ref": "osm:way/1103976619",
+   "refs": [
+    "osm:way/1103976619",
+    "osm:way/971810915",
+    "osm:way/971810916",
+    "osm:way/971810917",
+    "osm:way/971810918"
+   ],
+   "name": "Brookside Recreation Reserve Tennis Courts",
+   "lat": -37.744279,
+   "lng": 144.737504,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.melton.vic.gov.au/Out-n-About/Leisure-Sport-Recreation/Sport-and-Recreation/Tennis-Courts"
+   ],
+   "attrs": {
+    "courts": 5,
+    "surface": "hard",
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "Brookside Recreation Reserve",
+   "venue": null,
+   "zone": {
+    "zone": "GRZ1",
+    "scheme": "MELTON"
+   },
+   "council": "MELTON",
+   "official": "Brookside"
   },
   {
    "ref": "osm:way/1108448636",
@@ -970,16 +1018,24 @@
    "name": "Donald McLean Reserve Tennis Courts",
    "lat": -37.827389,
    "lng": 144.885459,
-   "tier": "L",
+   "tier": "A",
    "why": [
-    "in_park",
-    "osm_lead"
+    "council_free",
+    "https://www.hobsonsbay.vic.gov.au/Community/Sport-and-recreation/How-to-book-a-tennis-court"
    ],
    "attrs": {
-    "courts": 3
+    "courts": 3,
+    "fee": "free",
+    "book": "walkin"
    },
    "park": "Donald McLean Reserve",
-   "venue": null
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "HOBSONS BAY"
+   },
+   "council": "HOBSONS BAY",
+   "official": "Donald McLean Reserve"
   },
   {
    "ref": "osm:way/1175506563",
@@ -1355,6 +1411,65 @@
    "venue": null
   },
   {
+   "ref": "osm:way/1278985106",
+   "refs": [
+    "osm:way/1278985106"
+   ],
+   "name": "H.V. Jones Park Tennis Court",
+   "lat": -37.889902,
+   "lng": 145.271352,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
+   ],
+   "attrs": {
+    "courts": 1,
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "H.V. Jones Park",
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "H.V. Jones Reserve"
+  },
+  {
+   "ref": "osm:way/1291942672",
+   "refs": [
+    "osm:way/1291942672",
+    "osm:way/1291942673",
+    "osm:way/1291942674",
+    "osm:way/1291942675",
+    "osm:way/1291942676",
+    "osm:way/1291942677"
+   ],
+   "name": "Alcock Road Reserve Tennis Courts",
+   "lat": -37.828659,
+   "lng": 144.720143,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.wyndham.vic.gov.au/node/10795"
+   ],
+   "attrs": {
+    "courts": 6,
+    "fee": "free",
+    "book": "book"
+   },
+   "park": "Alcock Road Reserve",
+   "venue": null,
+   "zone": {
+    "zone": "UGZ10",
+    "scheme": "WYNDHAM"
+   },
+   "council": "WYNDHAM",
+   "official": "Alcock Road Reserve"
+  },
+  {
    "ref": "osm:way/1295264185",
    "refs": [
     "osm:way/1295264185"
@@ -1560,6 +1675,38 @@
    "venue": null
   },
   {
+   "ref": "osm:way/1357909823",
+   "refs": [
+    "osm:way/1357909823",
+    "osm:way/1357909824",
+    "osm:way/1357909825",
+    "osm:way/1357909826",
+    "osm:way/1357909827",
+    "osm:way/1357909828"
+   ],
+   "name": "Williams Landing Boulevard Reserve Tennis Courts",
+   "lat": -37.861504,
+   "lng": 144.749063,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.wyndham.vic.gov.au/node/10795"
+   ],
+   "attrs": {
+    "courts": 6,
+    "fee": "free",
+    "book": "book"
+   },
+   "park": "Williams Landing Boulevard Reserve",
+   "venue": null,
+   "zone": {
+    "zone": "PDZ1",
+    "scheme": "WYNDHAM"
+   },
+   "council": "WYNDHAM",
+   "official": "Williams Landing Boulevard Reserve"
+  },
+  {
    "ref": "osm:way/1364927230",
    "refs": [
     "osm:way/1364927230",
@@ -1588,16 +1735,24 @@
    "name": "Chandella Reserve Tennis Courts",
    "lat": -37.861295,
    "lng": 145.253052,
-   "tier": "L",
+   "tier": "A",
    "why": [
-    "osm_public",
-    "osm_lead"
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
    ],
    "attrs": {
-    "courts": 2
+    "courts": 2,
+    "fee": "free",
+    "book": "walkin"
    },
    "park": "Chandella Reserve",
-   "venue": null
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "Chandella Reserve"
   },
   {
    "ref": "osm:way/138525206",
@@ -1667,16 +1822,24 @@
    "name": "Seasons Park Tennis Courts",
    "lat": -37.843518,
    "lng": 144.693114,
-   "tier": "L",
+   "tier": "A",
    "why": [
-    "in_park",
-    "osm_lead"
+    "council_free",
+    "https://www.wyndham.vic.gov.au/node/10795"
    ],
    "attrs": {
-    "courts": 2
+    "courts": 2,
+    "fee": "free",
+    "book": "walkin"
    },
    "park": "Seasons Park",
-   "venue": null
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "WYNDHAM"
+   },
+   "council": "WYNDHAM",
+   "official": "Seasons Park"
   },
   {
    "ref": "osm:way/1429431500",
@@ -1785,16 +1948,24 @@
    "name": "Oaktree Avenue Park Tennis Court",
    "lat": -37.88712,
    "lng": 144.619438,
-   "tier": "L",
+   "tier": "A",
    "why": [
-    "in_park",
-    "osm_lead"
+    "council_free",
+    "https://www.wyndham.vic.gov.au/node/10795"
    ],
    "attrs": {
-    "courts": 1
+    "courts": 1,
+    "fee": "free",
+    "book": "walkin"
    },
    "park": "Oaktree Avenue Park",
-   "venue": null
+   "venue": null,
+   "zone": {
+    "zone": "UFZ",
+    "scheme": "WYNDHAM"
+   },
+   "council": "WYNDHAM",
+   "official": "Oaktree Avenue"
   },
   {
    "ref": "osm:way/1509455104",
@@ -2514,17 +2685,25 @@
    "name": "Otway Street Reserve Tennis Court",
    "lat": -37.893873,
    "lng": 145.249302,
-   "tier": "L",
+   "tier": "A",
    "why": [
-    "osm_public",
-    "osm_lead"
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
    ],
    "attrs": {
     "courts": 1,
-    "surface": "hard"
+    "surface": "hard",
+    "fee": "free",
+    "book": "walkin"
    },
    "park": "Otway Street Reserve",
-   "venue": null
+   "venue": null,
+   "zone": {
+    "zone": "NRZ4",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "Otway Park Reserve"
   },
   {
    "ref": "osm:way/279487568",
@@ -2592,16 +2771,24 @@
    "name": "Flamingo Reserve Tennis Courts",
    "lat": -37.868606,
    "lng": 145.22286,
-   "tier": "L",
+   "tier": "A",
    "why": [
-    "in_park",
-    "osm_lead"
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
    ],
    "attrs": {
-    "courts": 2
+    "courts": 2,
+    "fee": "free",
+    "book": "walkin"
    },
    "park": "Flamingo Reserve",
-   "venue": null
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "Flamingo Reserve"
   },
   {
    "ref": "osm:way/288397236",
@@ -2633,16 +2820,24 @@
    "name": "Arnolds Creek Recreation Reserve Tennis Courts",
    "lat": -37.668097,
    "lng": 144.545767,
-   "tier": "L",
+   "tier": "A",
    "why": [
-    "in_park",
-    "osm_lead"
+    "council_free",
+    "https://www.melton.vic.gov.au/Out-n-About/Leisure-Sport-Recreation/Sport-and-Recreation/Tennis-Courts"
    ],
    "attrs": {
-    "courts": 4
+    "courts": 4,
+    "fee": "free",
+    "book": "walkin"
    },
    "park": "Arnolds Creek Recreation Reserve",
-   "venue": null
+   "venue": null,
+   "zone": {
+    "zone": "GRZ1",
+    "scheme": "MELTON"
+   },
+   "council": "MELTON",
+   "official": "Arnolds Creek"
   },
   {
    "ref": "osm:way/300926121",
@@ -2829,17 +3024,53 @@
    "name": "Park Ridge Reserve Tennis Courts",
    "lat": -37.915905,
    "lng": 145.265605,
-   "tier": "L",
+   "tier": "A",
    "why": [
-    "in_park",
-    "osm_lead"
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
    ],
    "attrs": {
     "courts": 2,
-    "surface": "hard"
+    "surface": "hard",
+    "fee": "free",
+    "book": "walkin"
    },
    "park": "Park Ridge Reserve",
-   "venue": null
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "Park Ridge Reserve"
+  },
+  {
+   "ref": "osm:way/414736013",
+   "refs": [
+    "osm:way/414736013"
+   ],
+   "name": "Talaskia Reserve Tennis Court",
+   "lat": -37.897658,
+   "lng": 145.314226,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
+   ],
+   "attrs": {
+    "courts": 1,
+    "surface": "hard",
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "Talaskia Reserve",
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "Talaskia Reserve"
   },
   {
    "ref": "osm:way/437901779",
@@ -2889,16 +3120,24 @@
    "name": "Melton Recreation Reserve Tennis Courts",
    "lat": -37.685164,
    "lng": 144.588517,
-   "tier": "L",
+   "tier": "A",
    "why": [
-    "in_park",
-    "osm_lead"
+    "council_free",
+    "https://www.melton.vic.gov.au/Out-n-About/Leisure-Sport-Recreation/Sport-and-Recreation/Tennis-Courts"
    ],
    "attrs": {
-    "courts": 2
+    "courts": 2,
+    "fee": "free",
+    "book": "walkin"
    },
    "park": "Melton Recreation Reserve",
-   "venue": null
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "MELTON"
+   },
+   "council": "MELTON",
+   "official": "Melton Recreation Reserve"
   },
   {
    "ref": "osm:way/45976143",
@@ -2948,16 +3187,24 @@
    "name": "Lakesfield Reserve Tennis Court",
    "lat": -37.913085,
    "lng": 145.278718,
-   "tier": "L",
+   "tier": "A",
    "why": [
-    "osm_public",
-    "osm_lead"
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
    ],
    "attrs": {
-    "courts": 1
+    "courts": 1,
+    "fee": "free",
+    "book": "walkin"
    },
    "park": "Lakesfield Reserve",
-   "venue": null
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "Lakesfield Reserve"
   },
   {
    "ref": "osm:way/47654402",
@@ -2967,18 +3214,26 @@
    "name": "Carlson Avenue Reserve Tennis Court",
    "lat": -37.904538,
    "lng": 145.124033,
-   "tier": "L",
+   "tier": "A",
    "why": [
-    "in_park",
-    "osm_lead"
+    "council_free",
+    "https://www.monash.vic.gov.au/Things-to-Do/Parks-Recreation/Carlson-Reserve"
    ],
    "attrs": {
     "light": "no",
     "courts": 1,
-    "surface": "hard"
+    "surface": "hard",
+    "fee": "free",
+    "book": "walkin"
    },
    "park": "Carlson Avenue Reserve",
-   "venue": null
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "MONASH"
+   },
+   "council": "MONASH",
+   "official": "Carlson Reserve"
   },
   {
    "ref": "osm:way/480772688",
@@ -2989,17 +3244,24 @@
    "name": "Price Reserve Tennis Courts",
    "lat": -37.973706,
    "lng": 144.691102,
-   "tier": "L",
+   "tier": "A",
    "why": [
-    "osm_public",
-    "osm_lead"
+    "council_free",
+    "https://www.wyndham.vic.gov.au/node/10795"
    ],
    "attrs": {
     "fee": "free",
-    "courts": 2
+    "courts": 2,
+    "book": "walkin"
    },
    "park": "Price Reserve",
-   "venue": null
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "WYNDHAM"
+   },
+   "council": "WYNDHAM",
+   "official": "Price Reserve"
   },
   {
    "ref": "osm:way/483574818",
@@ -3009,17 +3271,25 @@
    "name": "Altona Green Park Tennis Court",
    "lat": -37.887394,
    "lng": 144.78349,
-   "tier": "L",
+   "tier": "A",
    "why": [
-    "in_park",
-    "osm_lead"
+    "council_free",
+    "https://www.hobsonsbay.vic.gov.au/Community/Sport-and-recreation/How-to-book-a-tennis-court"
    ],
    "attrs": {
     "courts": 1,
-    "surface": "hard"
+    "surface": "hard",
+    "fee": "free",
+    "book": "walkin"
    },
    "park": "Altona Green Park",
-   "venue": null
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "HOBSONS BAY"
+   },
+   "council": "HOBSONS BAY",
+   "official": "Altona Green"
   },
   {
    "ref": "osm:way/487091246",
@@ -3287,16 +3557,24 @@
    "name": "Springlake Village Park Tennis Court",
    "lat": -37.752528,
    "lng": 144.736858,
-   "tier": "L",
+   "tier": "A",
    "why": [
-    "in_park",
-    "osm_lead"
+    "council_free",
+    "https://www.melton.vic.gov.au/Out-n-About/Leisure-Sport-Recreation/Sport-and-Recreation/Tennis-Courts"
    ],
    "attrs": {
-    "courts": 1
+    "courts": 1,
+    "fee": "free",
+    "book": "walkin"
    },
    "park": "Springlake Village Park",
-   "venue": null
+   "venue": null,
+   "zone": {
+    "zone": "GRZ1",
+    "scheme": "MELTON"
+   },
+   "council": "MELTON",
+   "official": "Springlake"
   },
   {
    "ref": "osm:way/56629154",
@@ -3538,6 +3816,33 @@
    },
    "park": "Beveridge Recreation Reserve",
    "venue": null
+  },
+  {
+   "ref": "osm:way/760003312",
+   "refs": [
+    "osm:way/760003312"
+   ],
+   "name": "Liberty Avenue Reserve Tennis Court",
+   "lat": -37.931184,
+   "lng": 145.242246,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
+   ],
+   "attrs": {
+    "courts": 1,
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "Liberty Avenue Reserve",
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "Liberty Avenue Reserve"
   },
   {
    "ref": "osm:way/802356291",
