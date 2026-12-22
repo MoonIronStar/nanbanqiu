@@ -24,6 +24,12 @@ function momShareView(){const c=document.querySelector('#momHist .bfx-c');if(!c)
 async function momSave(){const c=document.querySelector('#momHist .bfx-c'),cv=c&&c._cv;if(!cv)return;const name='南伴球-我的时刻.png';momTrack('moment_share',{action:'save'});
   const blob=await new Promise(r=>cv.toBlob(r,'image/png'));try{const f=new File([blob],name,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('图片已保存')}
+// 和手帐年度回顾合并：那一年有时刻就在「明年见」前面多一帧（最多 4 条标题）
+if(typeof grYearReview==='function'){const _momYr=grYearReview;grYearReview=function(ls,yr){const r=_momYr(ls,yr);if(!r||!NBQ_MOMENTS_ON)return r;
+    const t=momHistRows().filter(x=>String(x.m.happened_at).startsWith(String(yr))&&x.m.kind!=='recap').map(x=>x.v.t);
+    if(t.length)r.frames.splice(r.frames.length-1,0,{k:'moments',n:t.length,titles:t.slice(0,4)});return r};
+  const _momYf=szYvFrame;szYvFrame=function(f,yr,i,n){if(f.k!=='moments')return _momYf(f,yr,i,n);
+    return `<section class="sz-yf f5" data-k="moments"><div class="sz-yi"><small>这一年的时刻</small><p class="sz-yn"><b>${+f.n}</b>个</p>${f.titles.map(t=>`<p class="sz-yq">${esc(t)}</p>`).join('')}</div><span class="sz-yno">${szP2(i+1)} / ${szP2(n)}</span><span class="sz-ytg">南伴球 · 网球手帐</span></section>`}}
 const _momHistWall=bdgWall;bdgWall=function(s,uid,title){const h=_momHistWall(s,uid,title);return NBQ_MOMENTS_ON&&ME&&uid===ME.id?`<button class="momh-open" data-momh="open">我的时刻 ›</button>${h}`:h};
 const _momHistClear=momClear;momClear=function(){momHistClose();return _momHistClear()};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-momh]');if(!b)return;const k=b.dataset.momh;if(k==='bg'&&e.target!==b)return;e.stopPropagation();

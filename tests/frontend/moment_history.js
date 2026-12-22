@@ -26,13 +26,16 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       o.kind = (q('#momHist .momh-k') || {}).textContent || ''; o.chips = document.querySelectorAll('#momHist .momh-k span').length; o.busy = momBusy();
       q('#momHist [data-momh="share"]').click(); o.poster = !!q('#momHist img.bfx-img'); o.data = momPosterData(); o.others = Object.values(USERS).filter(u => u.id !== ME.id).some(u => JSON.stringify(o.data).includes(cardName(u)));
       o.stillOpen = !!q('#momHist'); q('#momHist .bfx-c').click(); o.stay = !!q('#momHist'); q('#momHist [data-momh="close"]').click(); o.closed = !q('#momHist');
-      MOM.list = []; MOM.net = { get: async () => ({ ok: false }) }; btn.click(); await sleep(50);
+      const yr = () => grYearReview([{ played_on: '2026-05-01', kind: 'play', notes: [] }], 2026);
+      const fr = yr().frames.map(f => f.k); o.frames = fr.slice(-2).join(); o.yf = szYvFrame(yr().frames.find(f => f.k === 'moments') || {}, 2026, 0, 1);
+      MOM.list = []; o.noFrame = !yr().frames.some(f => f.k === 'moments'); MOM.net = { get: async () => ({ ok: false }) }; btn.click(); await sleep(50);
       o.empty = !!q('#momHist .momh-e') && !q('#momHist .momh-k'); momClear(); o.cleared = !q('#momHist'); return o });
     if (on === '1') {
       T(`${tag} 只在自己的徽章墙给入口`, r.mine && !r.other, r);
       T(`${tag} 清单倒序、忽略不认识的类别、转义`, r.rows && r.rows.join('|') === '你们现在是球友了|因为你，这场球打成了' && !r.img, r);
       T(`${tag} 收下的好意：人数 + 认识的印象`, r.kind.includes('3 位球友') && r.chips === 1, r);
       T(`${tag} 分享图：生成、只有自己的名字和大于 0 的数字`, r.poster && r.stillOpen && !r.others && r.data.rows.every(x => x[0] > 0), r.data);
+      T(`${tag} 年度回顾多一帧（在结尾前）；没有时刻就不加`, r.frames === 'moments,bye' && r.yf.includes('因为你，这场球打成了') && r.noFrame, [r.frames, r.yf]);
       T(`${tag} 开着时算忙；点卡片里不关、点关闭才关`, r.busy && r.stay && r.closed, r);
       T(`${tag} 空清单有一句话、读不到好意就不出；退出清掉`, r.empty && r.cleared, r);
     } else T(`${tag} 没有入口`, !r.mine && !r.other, r);
