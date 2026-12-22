@@ -1,0 +1,7 @@
+/* 今晚去哪打电脑外壳：铺在顶部导航下面（同看球、地图）；正文限宽居中 */
+.tn-page{position:fixed;left:0;right:0;bottom:0;top:var(--nav);z-index:45}
+.tn-body{width:100%;max-width:640px;margin:0 auto}
+html.tn-on body{overflow:hidden}
+.tabs:has([data-tn-open].on) [data-tab].on{color:var(--mut)}
+.tabs:has([data-tn-open].on) [data-tab].on::after{display:none}
+@media (max-width:480px){.tabs:has([data-tn-open]) button{padding:0 5px;font-size:13px}}

@@ -1,0 +1,56 @@
+/* 今晚去哪打（ADR 0034 S3）：类名一律 tn- 开头；整页 = 顶栏 + 能滚的正文（列表 / 详情）。第一层信息是「能不能直接去」：品牌绿 = 可以直接去，其余灰 */
+.tn-page{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);overflow:hidden}
+.tn-page[hidden]{display:none}
+.tn-top{display:flex;align-items:center;gap:6px;padding:10px 8px;font-size:17px;background:var(--bg);border-bottom:1px solid var(--line)}
+.tn-top b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tn-back,.tn-share{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--g)}
+.tn-back svg,.tn-share svg{width:22px;height:22px}
+.tn-body{flex:1;overflow:auto;padding:12px 16px calc(24px + var(--hb,0px));-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.tn-lead{margin:0 0 12px;font-size:15px;color:var(--ink2);line-height:1.5}
+.tn-lead small{display:block;font-size:12px;color:var(--mut)}
+/* 日期条：7 天，和发现页同一种横滑 */
+.tn-days{display:flex;gap:8px;margin:0 -16px 14px;padding:2px 16px;overflow-x:auto;scrollbar-width:none}
+.tn-days::-webkit-scrollbar{display:none}
+.tn-day{position:relative;flex:none;min-width:56px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:2px}
+.tn-day b{font-size:15px}.tn-day small{font-size:12px;color:var(--mut)}
+.tn-day i{position:absolute;top:-6px;right:-4px;min-width:20px;padding:0 6px;border-radius:999px;background:var(--gs);color:var(--g2);font-size:12px;font-style:normal;font-weight:700;line-height:20px}
+.tn-day.on{background:var(--g);border-color:var(--g);color:#fff}.tn-day.on small{color:var(--gs)}
+.tn-day:focus-visible,.tn-card:focus-visible,.tn-more:focus-visible,.tn-entry:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.tn-h{margin:4px 0 10px;font-size:17px}
+.tn-h5{margin:18px 0 8px;font-size:15px;color:var(--ink2)}
+.tn-list{display:flex;flex-direction:column;gap:10px}
+.tn-list.rest{margin-top:10px}
+/* 活动卡：球场 / 时间 / 能不能直接去（第一层）/ 费用水平 / 核对日 */
+.tn-card{display:flex;flex-direction:column;gap:4px;width:100%;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-align:left;font-size:15px}
+.tn-ch{display:flex;align-items:baseline;gap:8px}.tn-ch b{flex:1;min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tn-ch small{flex:none;font-size:13px;color:var(--mut)}
+.tn-ct{display:flex;align-items:baseline;gap:8px;font-weight:600}.tn-ct small{font-size:13px;font-weight:400;color:var(--mut)}
+.tn-ct em{font-style:normal;font-size:12px;padding:0 6px;border-radius:999px;background:var(--amberbg);color:var(--amber)}
+.tn-cg{font-weight:700;color:var(--mut)}.tn-card.g-go .tn-cg{color:var(--g)}
+.tn-cm{font-size:13px;color:var(--ink2)}
+.tn-ck{font-size:12px;color:var(--mut)}.tn-ck.old{color:var(--amber)}
+.tn-card.g-no{background:var(--bg)}
+.tn-more{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:14px;padding:12px 14px;border-radius:12px;border:1px dashed var(--line);color:var(--ink2);font-size:15px}
+.tn-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:32px 12px;text-align:center;color:var(--mut);font-size:15px}
+.tn-empty b{color:var(--ink);font-size:17px}.tn-empty.sm{padding:20px 12px}
+.tn-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--g);font-size:15px;font-weight:600;text-decoration:none}
+.tn-btn.p{background:var(--g);border-color:var(--g);color:#fff}
+.tn-stale{margin:0 0 10px;font-size:13px;color:var(--amber)}
+.tn-skel{display:flex;flex-direction:column;gap:10px}.tn-skel i{display:block;height:96px;border-radius:16px;background:var(--line2)}
+/* 详情 */
+.tn-dh{display:flex;flex-direction:column;gap:2px}.tn-dh b{font-size:20px}.tn-dh small{font-size:13px;color:var(--mut)}.tn-dh .tn-en{color:var(--ink2)}
+.tn-dg{margin:12px 0 0;font-size:17px;font-weight:700;color:var(--ink2)}.tn-dg.g-go{color:var(--g)}
+.tn-note{margin:6px 0 0;font-size:13px;color:var(--amber)}
+.tn-next,.tn-cx,.tn-tips{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:15px}
+.tn-next li{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.tn-next li span{color:var(--ink2)}
+.tn-cx{margin-top:8px;font-size:13px;color:var(--amber)}
+.tn-none{margin:0;font-size:13px;color:var(--mut)}
+.tn-fx{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.tn-fx span{display:flex;flex-direction:column;gap:2px;padding:10px;border-radius:12px;background:var(--card);border:1px solid var(--line);min-width:0}
+.tn-fx small{font-size:12px;color:var(--mut)}.tn-fx b{font-size:15px}
+.tn-tips li{padding-left:14px;position:relative;color:var(--ink2)}.tn-tips li:before{content:'·';position:absolute;left:2px}
+.tn-acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}.tn-acts .tn-btn{flex:1}
+.tn-src{margin:18px 0 0;font-size:12px;color:var(--mut)}
+/* 入口（手机：发现页顶部一行） */
+.tn-entry{display:flex;align-items:center;gap:12px;width:100%;margin:8px 0 0;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-align:left;font-size:15px}
+.tn-entry span{flex:1;display:flex;flex-direction:column;gap:2px}.tn-entry small{font-size:13px;color:var(--mut)}.tn-entry i{font-style:normal;color:var(--g);font-size:20px}

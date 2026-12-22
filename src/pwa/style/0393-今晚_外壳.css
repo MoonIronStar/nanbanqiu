@@ -1,0 +1,2 @@
+/* 今晚去哪打手机外壳：整屏二级页盖住底栏（同看球、地图） */
+.tn-page{position:absolute;inset:0;z-index:60;padding-top:var(--sb)}
