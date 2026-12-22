@@ -9,7 +9,7 @@ const defs = read(f290).split('\n').filter(l => /^(const (ADM_TZ|admYMD|upDate)\
 const pure = read(f345).split("if(NBQ_MODE==='real')")[0];
 for (const tz of ['Australia/Melbourne', 'UTC', 'America/Los_Angeles']) {
   const X = vm.createContext({ Intl, Date }); process.env.TZ = tz;
-  vm.runInContext(defs + '\n' + pure + '\n;globalThis.x={admWindow,admWindowTxt}', X);
+  vm.runInContext(defs + '\n' + pure + '\n;globalThis.x={admWindow,admWindowTxt,admPrevWindow}', X);
   const w = (r, now) => X.x.admWindow(r, +new Date(now)), mel = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne', dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23' }).format(d);
   let a = w(1, '2026-12-22T10:30:00+11:00'); T(tz + '：今天 = 今天 0 点到此刻', mel(a.from) === '2026-12-22, 00:00:00' && +a.to === +new Date('2026-12-22T10:30:00+11:00') && a.days === 1, mel(a.from));
   a = w(30, '2026-12-22T00:05:00+11:00'); T(tz + '：30 天 = 含今天往前 30 个墨尔本日', mel(a.from) === '2026-11-23, 00:00:00', mel(a.from));
@@ -17,6 +17,9 @@ for (const tz of ['Australia/Melbourne', 'UTC', 'America/Los_Angeles']) {
   a = w(3, '2026-10-05T09:00:00+11:00'); T(tz + '：跨夏令时开始（10-04）仍从当地 0 点', mel(a.from) === '2026-10-03, 00:00:00', mel(a.from));
   a = w(2, '2027-04-04T09:00:00+10:00'); T(tz + '：夏令时结束当天 0 点', mel(a.from) === '2027-04-03, 00:00:00', mel(a.from));
   a = w(365, '2026-12-22T10:00:00+11:00'); T(tz + '：1 年不超过服务端 366 天上限', +a.to - +a.from < 366 * 864e5 && a.days === 365, (+a.to - +a.from) / 864e5);
+  // 对比用的上一段：同样长，往前挪 N 个墨尔本日；「今天」对比昨天同一时刻之前
+  let pv = X.x.admPrevWindow(1, +new Date('2026-12-22T10:30:00+11:00')); T(tz + '：今天 ↔ 昨天 0 点到同一时刻', mel(pv.from) === '2026-12-21, 00:00:00' && mel(pv.to) === '2026-12-21, 10:30:00', [mel(pv.from), mel(pv.to)]);
+  a = w(7, '2026-12-22T10:30:00+11:00'); pv = X.x.admPrevWindow(7, +new Date('2026-12-22T10:30:00+11:00')); T(tz + '：7 天 ↔ 再往前 7 天里同样长的一段（同长、紧挨着往前挪 7 天）', mel(pv.from) === '2026-12-09, 00:00:00' && Math.abs((+pv.to - +pv.from) - (+a.to - +a.from)) < 1, [mel(pv.from), mel(pv.to)]);
   T(tz + '：文案带墨尔本时间', /墨尔本/.test(X.x.admWindowTxt(w(30, '2026-12-22T10:00:00+11:00'))) && /墨尔本/.test(X.x.admWindowTxt(w(1, '2026-12-22T10:00:00+11:00'))));
 }
 // 守卫：统计页不许再有自己的范围状态 / 按钮（顶栏是唯一一套）；默认 30 天
@@ -26,4 +29,9 @@ T('球友统计页没有自己的 range 状态', !/BDS\.range|data-bds="range"/.
 T('真模式默认 30 天', /S\.range=30/.test(s345));
 T('顶栏范围含今天 / 7 / 30 / 90 / 1 年', /\[1,'今天'\],\[7,'7 天'\],\[30,'30 天'\],\[90,'90 天'\],\[365,'1 年'\]/.test(s345));
 T('统计请求用 admWindow', /admWindow\(S\.range\)/.test(s350) && /admWindow\(S\.range\)/.test(s375));
+// 对比文案（0350 stxCmp）：百分比 / 百分点 / 上一段为 0 / 两段都 0 不写 / 不是数字不写
+{ const lines = s350.split('\n').filter(l => /^const STX_PCT=|^function stxCmp\b|^  if\(STX_PCT|^  if\(pv===0\)/.test(l)).join('\n'); const C = vm.createContext({}); vm.runInContext(lines + '\n;globalThis.c=stxCmp', C); const c = C.c;
+  T('对比：+20%', c('users', 12, 10) === '较上一段 ▲ 20%', c('users', 12, 10)); T('对比：-50%', c('users', 5, 10) === '较上一段 ▼ 50%');
+  T('对比：持平', c('users', 10, 10) === '与上一段持平'); T('对比：上一段为 0', c('users', 3, 0) === '上一段为 0'); T('对比：两段都 0 不写', c('users', 0, 0) === '');
+  T('对比：占比用百分点（0.62 → 0.70 = ▲ 8 个百分点）', c('rate', 0.7, 0.62) === '较上一段 ▲ 8 个百分点', c('rate', 0.7, 0.62)); T('对比：不是数字不写', c('users', null, 3) === '' && c('users', 3, undefined) === ''); }
 console.log(`admin_range: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

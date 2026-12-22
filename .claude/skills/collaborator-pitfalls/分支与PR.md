@@ -18,7 +18,7 @@
 - **勾 PR 描述里的真机项**（所有者在对话里说「真机通过」后）：`gh api repos/MoonIronStar/nanbanqiu/pulls/<号> --jq .body | sed 's/- \[ \] 前台改动：真机/- [x] 前台改动：真机/'` 写临时文件，再 `gh api -X PATCH … -F body=@文件`。
 - **本地单跑测试**：`node -r ./tests/lib/preload.js tests/frontend/side_real.js`（要 `./`，否则缺 `pg.settle`）；全量 `node tests/run_all.mjs --changed=origin/main` 超 10 分钟会转后台，等通知再推。**全量里偶发红先单跑**：`node tests/run_all.mjs --grep=<测试名>`（`--only` 是按套件名，写测试名会跑 0 项还报「全部通过」）；单跑过 + CI 绿 = 并发偶发，同一个测试第二次再出才开提案（#504：`e2e_admin_ops`、`sb_login` 各一次，没开）。
 - **行尾 `//` 注释会吞掉同一行后面的代码**：#504 里 `pg.on('pageerror')` 被吞，「全程没有页面报错」成空测试；写完用 `node --check` 之外，凡改「监听 / 断言」顺手把它故意弄坏一次看测试会不会红。
-- **交接说「未开 PR」不等于没开**：先 `list_pull_requests head=<分支>`（#504 其实已有草稿 #506）；PR 描述门禁：较大风险的 PR 必须有「刷新后还在」「换设备登录还在」两项，纯动效写「不涉及用户数据」并勾上，别硬造真机步骤。
+- **交接说「未开 PR」不等于没开**：先 `list_pull_requests head=<分支>`（#504 其实已有草稿 #506）；PR 描述门禁：较大风险的 PR 必须有「持久化自动覆盖：场景名」或「刷新后还在」「换设备登录还在」两项，纯动效写「不涉及用户数据」并勾上，别硬造真机步骤。
 - **GitHub 工具别混用**：关 PR 用 `update_pull_request`，`issue_write update` 会覆盖**整个正文**（#504 误覆盖，靠正文右上角「Last edited by ▾」→ 最早一版找回；粘贴会带 `[+]` / `[/+]` diff 标记，要清掉）。动手前先 `get` 一次看它是 Issue 还是 PR；改正文前先把原文存到临时文件。
 - **动效 PR 必须出真实截图**：`overflow:hidden` 的 flex 子项被压扁、浅色主题下暖白不可见，计时和读代码都发现不了（见 `docs/design/列表入场编排.md` §七）。
 - **接到交接文档先对一遍 main 再动手**（11-21，#369 PR-D2）：交接写「PR-C 待做」其实早已合；写「删演示代码」实际牵连 App 演示模式、`PIC` 还渲染真照片；正式站开关默认值（如 `SB_PHOTO_POST`）是上线决定，没有所有者确认不替改——先在 Issue 开「提案」写默认方案，别空开分支。
@@ -36,8 +36,8 @@
 - **自助合并被权限分类器拒**：第一次拒了就停下，一行说清要做什么、给可复制命令；所有者在对话里明确说「你来做 / 授权」后再跑同一条，别换写法绕。
 
 ## 十六、带迁移的 PR 落地一次走完（12-09，#1123 / #1124 / #1127）
-- **所有者要做的一次问齐**：正式库迁移批准 + 无前台 PR 的真机两项（「刷新后还在 / 换设备还在」AI 不能自己勾，分类器会拦；描述里先写「无前台，以 `tests/pg/*` 读回替代，请所有者认可」，未勾）。两件放同一个问题里，省一个回合。
-- **批准后先实查再 land**：`gh api repos/MoonIronStar/nanbanqiu/actions/runs/<id> --jq .status` 是 `waiting` = 批准没生效；迁移跑完自动 db-parity。之后**分支再改 `schema.sql`（含合 main）就要补跑核对**：`gh workflow run db-parity.yml --ref main -f confirm=production`，不用重跑迁移。
+- **迁移和持久化两项先别问人**（12-22）：正式库迁移由 `land_pr.sh` 自动跑，只有撤不回的要所有者批；「刷新后还在 / 换设备还在」有全栈场景就写「持久化自动覆盖：场景名」。没有场景的（含无前台 PR）才请所有者认可，未勾，AI 不自己勾。
+- **撤不回迁移批准后先实查再 land**：`gh api repos/MoonIronStar/nanbanqiu/actions/runs/<id> --jq .status` 是 `waiting` = 批准没生效；迁移跑完自动 db-parity。之后**分支再改 `schema.sql`（含合 main）就要补跑核对**：`gh workflow run db-parity.yml --ref main -f confirm=production`，不用重跑迁移。
 - **合 main 用 `sync_main.sh`**，别手写替换去冲突标记（误删到别处，CI 白红一轮；`precommit.sh` 0b 已拦，#1127）。
 - **Mac 本机 `--changed` 不可能全绿**（基点有红、缺 Playwright）：纯函数 / 钩子 / 库 PR 直接 `NBQ_UNTESTED="原因" bash tools/land_pr.sh <号>`，别先白跑 10 分钟补测。
 - **新 shared 脚本**要同时进 `src/pwa.list` 和 `src/web.list`（build 报「没写进 list」）；**改钩子 / 技能的 PR** 描述第一行就 @ 人（否则转 Ready 被拦）。
@@ -79,7 +79,7 @@
 ## 二十一、PR 停在「等所有者回答」时被另一个会话接手（12-11，#1251）
 - **先查 PR 归哪个会话**（`list_sessions` 看 `prNumber`）。它停在提问框上时，发给它的消息要排队到提问框答完才处理：别指望转话能推动它；所有者说「你来接手」就进它的工作树做，在 PR 评论写明已接手，并告诉所有者那个提问框不用再答。
 - **合完查描述里的「依赖 PR」是否还开着**：它的改动常随本 PR 一起进了 main。`git merge-tree --write-tree origin/main origin/<分支>` 的输出等于 `git rev-parse origin/main^{tree}` = 已全部包含，可以关。
-- **较大风险 PR 描述删掉模板的「合并前」两项真机行，到合并当口才被拦**（同类多次，见本技能 `日常.md`）：开 PR 时就带上，请所有者真机看时把两项一起问掉。
+- **较大风险 PR 描述删掉模板的「合并前」两项真机行又没写「持久化自动覆盖」，到合并当口才被拦**（同类多次，见本技能 `日常.md`）：开 PR 时就二选一写好；要真机的请所有者看时一起问掉。
 
 ## 二十二、同改一个页面的几个小 PR 在慢机器上串着落地（12-11，#1290 → #1292 → #1293，2 核云机）
 - **时间账**：前台改动 `--changed` ≈ 287 项、45–60 分钟一次。下一个分支把上一个**合进来再跑**（上一个快进合并后树不变，戳还有效）；上一个等 CI 时跑下一个的本地测试（CI 在远端，不抢 CPU）。两套 `run_all` 别同时跑。
