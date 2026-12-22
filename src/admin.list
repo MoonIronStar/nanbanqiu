@@ -55,6 +55,7 @@ admin/script/0328-真数据_俱乐部活动核对.js
 admin/script/0330-真数据_管理员与日志.js
 admin/script/0340-真数据_城市.js
 admin/script/0350-真数据_统计页.js
+admin/script/0352-真数据_地图页.js
 admin/script/0360-真数据_场边配置.js
 admin/script/0365-真数据_开关.js
 admin/script/0366-真数据_内部账号.js

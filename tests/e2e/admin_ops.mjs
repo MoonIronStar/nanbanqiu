@@ -151,7 +151,7 @@ try {
     const { p, pe, ctx } = await session('ops@x.com'); await goPage(p, 'overview');
     T('6.1 概览：真数据卡片（活跃、人齐、今天、每天、最活跃的球友），新注册合计 9', await until(async () => { const t = await txt(p, '#page'); return /活跃球友/.test(t) && /开打时人齐/.test(t) && /今天还没开打/.test(t) && /最活跃的球友/.test(t) && /新注册\s*9\b/.test(t) && !/还没接真数据/.test(t) }));
     T('6.2 概览里出现前面几节建的真球友（最活跃的球友表）或「还没有数据」，没有「读不出来」', !/暂时读不出来|读不出来/.test(await txt(p, '#page')));
-    for (const k of ['cards', 'regions', 'traffic', 'growth', 'platform', 'env', 'life', 'after', 'grow', 'sb']) {
+    for (const k of ['cards', 'regions', 'traffic', 'growth', 'platform', 'env', 'life', 'after', 'grow', 'sb', 'map_wall', 'map_court']) {
       await p.evaluate(k => { S.page = k; render() }, k);
       const ok = await until(async () => { const t = await txt(p, '#page'); return !/读取中/.test(t) }); const t = await txt(p, '#page');
       T(`6.3 ${k}：读完、没有「暂时读不出来」的卡片`, ok && !/暂时读不出来/.test(t) && !/还没接真数据/.test(t), t.slice(0, 300));
