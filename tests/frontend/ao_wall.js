@@ -1,4 +1,4 @@
-// 现场墙（ADR 0035）：开关、版面四种宽度不撑宽、0/1/多张、转义、新照片只出胶囊且不挪位置、服务端关闭。接口一律 page.route 喂。
+// 现场墙（ADR 0035）：开关、版面四种宽度不撑宽、0/1/多张、转义、新照片只出胶囊且不挪位置、大图 / 放映、发布失败不丢字、服务端关闭。接口一律 page.route 喂。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..'), SHOT = process.env.AOW_SHOT;
 let pass = 0, fail = 0;
@@ -78,6 +78,23 @@ const json = (b, status) => ({ status: status || 200, contentType: 'application/
     const id = MANY[1].id;
     await p.goto('https://nanbanqiu.test/#/ao/i/' + id); await p.reload(); await p.settle(1500);
     T(f + ' 直接打开大图链接', !!(await p.$('#aowOv')), p.url());
+    await p.context().close();
+
+    p = await open(MANY.slice(0, 3));
+    await p.evaluate(() => { ME = { id: 'u1' } });
+    await p.click('#aoWall [data-ao="aowcam"]:visible'); await p.settle(300);
+    T(f + ' 发布弹层：没照片不能发', await p.$eval('.aow-form [data-aof="pub"]', e => e.disabled));
+    await p.fill('#aowText', '排队中');
+    await p.evaluate(() => { AOWF.items.push({ id: '1', st: 'ok', url: 'https://img.test/1', name: 'n1', w: 800, h: 1000 }); aowFormDraw(); aoApi = async (m, u, body) => { window.__sent = body; return { ok: false } } });
+    await p.click('.aow-form [data-aof="pub"]'); await p.settle(300);
+    const sent = await p.evaluate(() => window.__sent);
+    T(f + ' 发布带墙标记和图键，不带坐标', sent && sent.wall === true && sent.photos[0].key === 'sb/u1/n1.jpg' && !('lat' in sent), sent);
+    T(f + ' 发不出去：字和图都留着', (await p.inputValue('#aowText')) === '排队中' && !!(await p.$('.aow-picks img')) && /重试/.test(await p.innerText('.aow-form')));
+    if (SHOT) await p.screenshot({ path: `${SHOT}/${f}-pub.png` });
+    await p.click('.aow-form [data-aof="x"]'); await p.settle(200);
+    await p.route('**/api/watch/posts/' + p.list[0].id, r => r.fulfill(json({ post: { ...p.list[0], replies_open: true }, replies: [], profiles: PROFILES })));
+    await p.evaluate(id => { location.hash = '#/ao/t/' + id }, p.list[0].id); await p.settle(600);
+    T(f + ' 看球帖详情（回复通知落点）带照片', (await p.$$('#aoView .aow-ph img')).length === 1);
     await p.context().close();
 
     p = await open([], 0, { status: 403 });

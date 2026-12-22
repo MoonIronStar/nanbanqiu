@@ -18,7 +18,7 @@ function aoPostPage(){const p=AOV.post;
   if(p.meet&&typeof aoBuddyPage==='function'&&aoInGroup(p))return aoBuddyPage(p);
   return aoBar(p.meet?'约一起看':ses||(pl?pl.name:''),p.meet&&ses?ses:'','<button class="ao-back ao-more-b" data-ao="pmenu" aria-label="更多">⋯</button>')
     +`<article class="ao-art"><div class="ao-by">${av(u)}<div><b>${esc(u.name)}${p.meet?' 发起':''}</b><span>${aoInfo(u)}</span></div></div>
-  <h2 class="ao-title">${esc(p.body)}</h2><div class="ao-tags">${pl?`<button class="ao-pt who" style="--tone:${nbqColor(pl.color)}" data-ao="tagc" data-k="${esc(pl.key)}">${esc(pl.name)}</button>`:''}${ses?`<button class="ao-pt" data-ao="sess" data-s="${esc(p.session_key)}">${ses}</button>`:''}</div>${aoPostFacts(p)}
+  ${p.body?`<h2 class="ao-title">${esc(p.body)}</h2>`:''}${(p.photos||[]).length?`<div class="aow-ph">${p.photos.map(f=>`<img src="${esc(f.url||f.t||f.b||'')}" alt="${esc(p.body||'照片')}" loading="lazy">`).join('')}</div>`:''}<div class="ao-tags">${pl?`<button class="ao-pt who" style="--tone:${nbqColor(pl.color)}" data-ao="tagc" data-k="${esc(pl.key)}">${esc(pl.name)}</button>`:''}${ses?`<button class="ao-pt" data-ao="sess" data-s="${esc(p.session_key)}">${ses}</button>`:''}</div>${aoPostFacts(p)}
   <h5 class="ao-vh2">${p.meet?'留言':re.length?re.length+' 条回复':'还没有回复'}</h5><ul class="ao-res">${re.map(aoReplyRow).join('')}</ul>${p.meet?`<div class="ao-say ao-inline">${aoSayHTML(p,'问一句，或打个招呼')}</div>`:''}</article>
   ${p.meet?typeof aoJoinDock==='function'?aoJoinDock(p):'':`<div class="ao-dock ao-say">${aoSayHTML(p,'说点什么')}</div>`}`}
 /* 回复输入条：普通帖钉在底部；约看帖跟在留言下面（底部留给「加入」，#27） */
