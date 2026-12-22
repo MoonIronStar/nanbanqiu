@@ -23,6 +23,8 @@ try {
   const b = await login(password, recovery_codes[1]);
   const pw = (body, ck = a.ck) => call('POST', '/admin/api/password', { body, cookie: ck });
   r = await pw({ old: 'wrong password!!', new: 'a new long password' }); T('旧密码不对 → 422', r.s === 422, r);
+  const fw = [...password].map(c => String.fromCharCode(c.charCodeAt(0) + (c > ' ' && c <= '~' ? 0xfee0 : 0))).join('');
+  r = await pw({ old: password, new: fw }); T('全角写法的临时密码不算新密码 → 422', r.s === 422, r);
   r = await pw({ old: password, new: 'short' }); T('新密码太短 → 422', r.s === 422, r);
   r = await pw({ old: password, new: password }); T('新旧一样 → 422', r.s === 422, r);
   r = await pw({ old: password, new: 'a new long password' }); T('改密码成功', r.s === 200, r);
@@ -31,6 +33,10 @@ try {
   T('新密码能登录、临时密码不行', (await login('a new long password', recovery_codes[2])).s === 200 && (await login(password, recovery_codes[3])).s === 401);
   T('改密码留痕', !!(await one(`select 1 from admin_audit_log where action='password.change'`)));
   r = await call('POST', '/admin/api/password', { body: { old: PW, new: 'another long password' }, cookie: as.viewer }); T('只读也能改自己的密码', r.s === 200, r);
+  const guess = () => call('POST', '/admin/api/password', { body: { old: 'wrong password!!', new: 'yet another long one' }, cookie: as.viewer });
+  for (let i = 0; i < 4; i++) await guess();
+  r = await call('GET', '/admin/api/me', { cookie: as.viewer }); T('旧密码错 4 次：会话还在', r.s === 200, r);
+  await guess(); r = await call('GET', '/admin/api/me', { cookie: as.viewer }); T('第 5 次：会话全部撤销、账号锁定', r.s === 401 && !!(await one(`select 1 from admin_users where email='view@x.com' and locked_until > now()`)), r);
   await q(fs.readFileSync(path.join(K.dir, 'server/migrations/20270123_admin_web_add.sql'), 'utf8')); T('迁移可重复运行', true);
   await K.done();
 } catch (e) { await K.done(e) }

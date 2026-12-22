@@ -551,13 +551,18 @@ export const ROUTES = {
   } },
   // 本人改密码：核对旧密码；改完其它会话退出
   'POST /admin/api/password': { name: 'password', perm: 'page.view', body: true, mustChangeOk: true, run: (req, d, b, route) => {
-    if (!strIn(b.old, 256) || !strIn(b.new, 256) || b.new.length < 12 || b.new === b.old) return fail(bad(), 'password');
+    // 比较按 NFKC 之后的样子（和存哈希时一致），否则全角写法的临时密码能当「新密码」混过去
+    if (!strIn(b.old, 256) || !strIn(b.new, 256) || b.new.normalize('NFKC').length < 12 || b.new.normalize('NFKC') === b.old.normalize('NFKC')) return fail(bad(), 'password');
+    let wrong = false;
     return authed(req, d, route, async db => {
       const h = (await db.query('select admin_password_hash() h')).rows[0].h;
-      if (!h || !verifyPassword(b.old, h)) throw Object.assign(new Error('invalid'), { code: 'invalid' });
+      if (!h || !verifyPassword(b.old, h)) { wrong = true; throw Object.assign(new Error('invalid'), { code: 'invalid' }) }
       await db.query('select admin_password_change($1,$2)', [hashPassword(b.new), tokenHash(cookieToken(req))]);
       return { ok: true };
-    }, b);
+    }, b).then(async res => {   // 失败的事务会回滚，计数另开一个事务记
+      if (wrong) await authed(req, d, route, async db => { await db.query('select admin_password_fail()'); return {} }, b);
+      return res;
+    });
   } },
   // 改角色 / 停用 / 恢复：至少保留一位 owner、不能停用自己（库函数挡）；停用时撤销他的全部会话
   'POST /admin/api/admins/update': { name: 'admins_update', perm: 'admin.manage', body: true, run: (req, d, b, route) => {

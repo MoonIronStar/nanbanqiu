@@ -13706,11 +13706,23 @@ $$;
 create or replace function admin_password_change(p_hash text, p_keep_token_hash text) returns void language plpgsql security definer set search_path = public as $$
 declare a uuid := nbq_admin_id();
 begin
-  update admin_users set password_hash = p_hash, must_change_pw = false where id = a and not disabled;
+  update admin_users set password_hash = p_hash, must_change_pw = false, failed_logins = 0 where id = a and not disabled;
   if not found then perform nbq_err('admin_session_expired'); end if;
   update admin_sessions set revoked_at = now() where admin_id = a and revoked_at is null and token_hash <> p_keep_token_hash;
   insert into admin_audit_log(admin_id, action, ip) values (a, 'password.change', nullif(current_setting('nbq.admin_ip', true), '')::inet);
 end $$;
+-- 改密码时旧密码错：和登录失败一样计数；累计 5 次锁 15 分钟并撤销全部会话（偷到的会话不能无限猜旧密码）
+create or replace function admin_password_fail() returns void language plpgsql security definer set search_path = public as $$
+declare a uuid := nbq_admin_id(); n int;
+begin
+  update admin_users set failed_logins = failed_logins + 1,
+         locked_until = case when failed_logins + 1 >= 5 then now() + interval '15 minutes' else locked_until end where id = a returning failed_logins into n;
+  if not found then perform nbq_err('admin_session_expired'); end if;
+  if n >= 5 then update admin_sessions set revoked_at = now() where admin_id = a and revoked_at is null; end if;
+  insert into admin_audit_log(admin_id, action, ip) values (a, 'password.fail', nullif(current_setting('nbq.admin_ip', true), '')::inet);
+end $$;
+revoke execute on function admin_password_fail() from public, anon, authenticated, nbq_user, nbq_service, nbq_admin, nbq_viewer;
+grant execute on function admin_password_fail() to nbq_admin, nbq_viewer;
 revoke execute on function admin_add_web(text, text, text, text, text, text[], text), admin_password_hash(), admin_password_change(text, text) from public, anon, authenticated, nbq_user, nbq_service, nbq_admin, nbq_viewer;
 grant execute on function admin_add_web(text, text, text, text, text, text[], text) to nbq_admin;
 grant execute on function admin_password_hash(), admin_password_change(text, text) to nbq_admin, nbq_viewer;

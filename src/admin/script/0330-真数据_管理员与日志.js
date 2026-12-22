@@ -16,7 +16,7 @@ async function raPost(path,body,ok){if(RA.busy)return;RA.busy=true;render();cons
   if(r.status===401)return toLogin('登录已过期，请重新登录');
   if(!r.ok){admToast(r.error==='admin_last_owner'?'至少要保留一位超级管理员，也不能停用自己':r.error==='invalid'?'超级管理员不能限城市；城市必须是已有的':realErr(r));return render()}
   admToast(ok);RA.edit=null;RA.d=null;RA.log=null;raLoad();raLog(false)}
-const raAct=a=>{const p=ADMIN_PERMS.find(x=>x[0]===a);return p?p[1]:({login:'登录',logout:'退出','sideline.config':'场边配置','login.password':'密码验证（通行密钥）'})[a]||a};
+const raAct=a=>{const p=ADMIN_PERMS.find(x=>x[0]===a);return p?p[1]:({login:'登录',logout:'退出','sideline.config':'场边配置','password.fail':'改密码时旧密码错','password.change':'改密码','login.password':'密码验证（通行密钥）'})[a]||a};
 function raDetail(x){const d=x.detail||{},bits=[];
   for(const [k,l] of [['to','改为'],['status','状态'],['action','操作'],['what','重置'],['role','角色'],['days','天数'],['dataset','数据集']])if(d[k]!=null&&d[k]!=='')bits.push(l+' '+(k==='to'||k==='status'?(UST[d[k]]?UST[d[k]][0]:RK_ST[d[k]]||d[k]):k==='role'?(ROLE_NAME[d[k]]||d[k]):d[k]));
   if(d.disable!=null)bits.push(d.disable?'停用':'恢复');if(d.hide!=null)bits.push(d.hide?'隐藏':'恢复显示');if(d.cities!==undefined)bits.push('城市 '+(d.cities?d.cities.map(realCity).join('、'):'全部'));
