@@ -11,7 +11,7 @@ if(NBQ_WEEK_ON){
       const list=all.filter(c=>!c.past&&dOff(c.start)===o);if(!list.length)continue;
       const key='wk'+o,open=UI.exp.has(key),ranked=[...list].sort((x,y)=>rank(x)-rank(y)),byT=(x,y)=>x.start-y.start;
       const show=ranked.slice(0,WK_MAX).sort(byT),rest=ranked.slice(WK_MAX).sort(byT);
-      h+=`<div class="dayhead wk" data-wkd="${o}"><b>${wkTitle(o)}</b>${LIST_HIDDEN[o]?`<span>只显示最近的 ${DAY_CAP} 局</span>`:''}</div><div class="glist">${show.map(c=>grHTML(c)).join('')}`;
+      h+=`<div class="dayhead" data-wkd="${o}"><b>${wkTitle(o)}</b>${LIST_HIDDEN[o]?`<span>只显示最近的 ${DAY_CAP} 局</span>`:''}</div><div class="glist">${show.map(c=>grHTML(c)).join('')}`;
       if(rest.length)h+=(open?rest.map(c=>grHTML(c)).join('')+`<button class="morebtn" data-exp="${key}">收起</button>`
         :`<button class="morebtn" data-exp="${key}">另外 ${rest.length} 局<svg><use href="#i-down"/></svg></button>`);
       h+='</div>'}
