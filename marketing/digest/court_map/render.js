@@ -31,7 +31,7 @@ function vBase(SUB){
   const PW=920,PH=776,M=20,m=document.createElement('canvas');m.width=PW*D;m.height=PH*D;const q=m.getContext('2d');q.scale(D,D);
   q.fillStyle='#F6F0DE';q.fillRect(0,0,PW,PH);
   q.save();q.beginPath();q.rect(M,M,PW-2*M,PH-2*M);q.clip();q.fillStyle='#F1EAD3';q.fillRect(0,0,PW,PH);q.translate(PW/2,PH/2);
-  const SC=1145,G=(lng,lat)=>[(lng-144.966)*SC,(-37.846-lat)*SC/CS0];
+  const SC=1100,G=(lng,lat)=>[(lng-144.978)*SC,(-37.846-lat)*SC/CS0];
   mapDraw(q,G,{sea:'#A7CBD1',green:'rgba(146,178,108,.36)',road:'rgba(146,116,76,.20)',p:'rgba(146,116,76,.28)',t:'rgba(197,128,66,.42)',m:'rgba(208,126,62,.72)'});
   const pts=COURTS.map(c=>{const[a,b]=G(c.lng,c.lat);return{x:a,y:b,ox:a,oy:b}});
   for(let k=0;k<600;k++){for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const p=pts[i],r=pts[j],dx=r.x-p.x,dy=r.y-p.y,ux=58-Math.abs(dx),uy=38-Math.abs(dy);if(ux>0&&uy>0){if(ux/58<uy/38){const s=(dx<0?-1:1)*ux/2;p.x-=s;r.x+=s}else{const s=(dy<0?-1:1)*uy/2;p.y-=s;r.y+=s}}}for(const p of pts){p.x+=(p.ox-p.x)*.006;p.y+=(p.oy-p.y)*.006}}
@@ -46,24 +46,57 @@ function vBase(SUB){
   // 三折：逐竖条错位 + 明暗
   const key=[4,-3,3,-4],pw=PW/3,off=s=>{const i=Math.min(2,s/pw|0),t=s/pw-i;return key[i]+(key[i+1]-key[i])*t};
   const outline=()=>{x.beginPath();for(let i=0;i<=3;i++){const a=-PW/2+i*pw,b=-PH/2+key[i];i?x.lineTo(a,b):x.moveTo(a,b)}for(let i=3;i>=0;i--)x.lineTo(-PW/2+i*pw,PH/2+key[i]);x.closePath()};
-  x.save();x.translate(540,756);x.rotate(-.012);x.scale(.952,.952);
+  x.save();x.translate(540,779);x.rotate(-.012);x.scale(.944,.944);
   for(const[bl,a,ox,oy]of[[54,.30,0,26],[12,.20,0,6]]){x.save();x.shadowColor=`rgba(0,22,12,${a})`;x.shadowBlur=bl*D;x.shadowOffsetX=ox*D;x.shadowOffsetY=oy*D;x.fillStyle='#F6F0DE';outline();x.fill();x.restore()}
   for(let s=0;s<PW;s++)x.drawImage(m,s*D,0,Math.min(2,PW-s)*D,PH*D,-PW/2+s,-PH/2+off(s),Math.min(2,PW-s),PH);
   x.save();outline();x.clip();
   [['rgba(255,252,235,.20)','rgba(80,55,15,.05)'],['rgba(80,55,15,.12)','rgba(80,55,15,.02)'],['rgba(255,252,235,.14)','rgba(80,55,15,.08)']].forEach(([a,b],i)=>{const h=x.createLinearGradient(-PW/2+i*pw,0,-PW/2+(i+1)*pw,0);h.addColorStop(0,a);h.addColorStop(1,b);x.fillStyle=h;x.fillRect(-PW/2+i*pw,-PH/2,pw,PH)});
   const h=x.createLinearGradient(0,-30,0,30);h.addColorStop(0,'rgba(60,40,10,0)');h.addColorStop(.5,'rgba(60,40,10,.07)');h.addColorStop(.52,'rgba(255,255,255,.14)');h.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=h;x.fillRect(-PW/2,-30,PW,60);
   x.restore();x.restore();
-  {const T1='Open to everyone.';let fs=120;x.save();do{fs-=2;x.font=`400 ${fs}px "Baskerville",serif`}while(x.measureText(T1).width>880);x.restore();txt(x,T1,540,206,`400 ${fs}px "Baskerville",serif`,'#F8F3E4',{al:'center'})}
+  {const T1='Open to everyone.';let fs=120;x.save();do{fs-=2;x.font=`400 ${fs}px "Baskerville",serif`}while(x.measureText(T1).width>880);x.restore();txt(x,T1,540,196,`400 ${fs}px "Baskerville",serif`,'#F8F3E4',{al:'center'})}
   SUB();
   txt(x,`${N} 处 · ${NC} 片 · 免费 · 不用预约`,540,1262,`300 20px ${SAN}`,'rgba(248,243,228,.86)',{al:'center',ls:8});
   brand(540,1328,106);
   txt(x,'W W W  .  NANBANQIU  .  A P P',540,1388,`100 12px ${SAN}`,'rgba(243,236,221,.58)',{al:'center',ls:5});
   grain(2)};
+function vnoise(x,y,z){const h=(i,j,k)=>{let n=(i*374761393+j*668265263+k*1442695041)|0;n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967295};
+ const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z),s=t=>t*t*(3-2*t),u=s(x-i),v=s(y-j),w=s(z-k),l=(a,b,t)=>a+(b-a)*t;
+ return l(l(l(h(i,j,k),h(i+1,j,k),u),l(h(i,j+1,k),h(i+1,j+1,k),u),v),l(l(h(i,j,k+1),h(i+1,j,k+1),u),l(h(i,j+1,k+1),h(i+1,j+1,k+1),u),v),w)}
+// 网球：按真实缝线的球面曲线逐像素着色（绒面噪声 + 缝槽 + 毛边），光从左上，和纸地图投影一致
+function tennisBall(g,cx,cy,r,rot){
+ const a=.72,b=.28,c=2*Math.sqrt(a*b),seam=[];for(let i=0;i<900;i++){const t=i/900*2*Math.PI,p=[a*Math.cos(t)+b*Math.cos(3*t),a*Math.sin(t)-b*Math.sin(3*t),c*Math.sin(2*t)],n=Math.hypot(...p);seam.push([p[0]/n,p[1]/n,p[2]/n])}
+ const[rx,ry,rz]=rot,R=p=>{let[X,Y,Z]=p,t;t=Y*Math.cos(rx)-Z*Math.sin(rx);Z=Y*Math.sin(rx)+Z*Math.cos(rx);Y=t;t=X*Math.cos(ry)+Z*Math.sin(ry);Z=-X*Math.sin(ry)+Z*Math.cos(ry);X=t;t=X*Math.cos(rz)-Y*Math.sin(rz);Y=X*Math.sin(rz)+Y*Math.cos(rz);X=t;return[X,Y,Z]};
+ const sm=seam.map(R),P=r*D,pad=Math.ceil(P*.08),N=Math.ceil(2*(P+pad)),o=document.createElement('canvas');o.width=o.height=N;const q=o.getContext('2d'),im=q.createImageData(N,N),d=im.data;
+ const L=(()=>{const v=[-.52,-.62,.59],n=Math.hypot(...v);return v.map(t=>t/n)})(),f=P/88;
+ for(let py=0;py<N;py++)for(let px=0;px<N;px++){let u=(px-N/2)/P,v=(py-N/2)/P;
+  const fz=(vnoise(px*.7/f,py*.7/f,3)-.5)*.018+(vnoise(px*1.6/f,py*1.6/f,9)-.5)*.012,rr=Math.hypot(u,v)-fz,al=Math.min(1,Math.max(0,(1.012-rr)*P/1.6));if(!al)continue;
+  const m=Math.min(.999,Math.hypot(u,v)),k=Math.hypot(u,v)||1,nx=u/k*m,ny=v/k*m,nz=Math.sqrt(1-m*m);
+  let best=-1;for(const s of sm){const t=s[0]*nx+s[1]*ny+s[2]*nz;if(t>best)best=t}
+  let dist=Math.acos(Math.min(1,best));
+  const F=38,n1=vnoise(nx*F,ny*F,nz*F),n2=vnoise(nx*F*2.3+7,ny*F*2.3,nz*F*2.3),n3=vnoise(nx*7,ny*7+4,nz*7),felt=(n1-.5)*.07+(n2-.5)*.07;
+  dist+=(n2-.5)*.008;
+  let col=[216,241,62].map(t=>t*(1+felt));
+  const W=.072;const inS=Math.min(1,Math.max(0,(W-dist)/.018));
+  const white=[255,255,248].map(t=>t*(1+felt*.45));col=col.map((t,i)=>t+(white[i]-t)*inS);
+  const groove=Math.exp(-(((dist-W-.006)/.022)**2));col=col.map((t,i)=>t*(1-[.16,.12,.3][i]*groove));
+  const nd=nx*L[0]+ny*L[1]+nz*L[2],dif=Math.max(0,(nd+.7)/1.7);
+  let lit=.64+.44*dif;
+  col=col.map(t=>t*lit);
+  const bounce=Math.max(0,ny*.8+nx*.3)*(1-nz)*.55;col=[col[0]+10*bounce,col[1]+26*bounce,col[2]+22*bounce];
+  const sheen=Math.pow(1-nz,2.2)*Math.max(0,.35+dif)*.55;col=col.map((t,i)=>t+([250,255,196][i]-t)*sheen*.5);const hl=Math.pow(Math.max(0,nd),7)*.34;col=col.map((t,i)=>t+([255,255,224][i]-t)*hl);
+  const j=(py*N+px)*4;d[j]=col[0];d[j+1]=col[1];d[j+2]=col[2];d[j+3]=255*al}
+ q.putImageData(im,0,0);
+ // 毛边上的细绒
+ const h=q;h.lineCap='round';for(let i=0;i<380;i++){const t=rnd()*2*Math.PI,r0=P*(.975+rnd()*.025),len=P*(.018+rnd()*.022),t2=t+(rnd()-.5)*.9,up=Math.cos(t)*L[0]+Math.sin(t)*L[1];
+  const x0=N/2+Math.cos(t)*r0,y0=N/2+Math.sin(t)*r0;h.strokeStyle=up>.2?`rgba(240,255,150,${.4+rnd()*.3})`:`rgba(184,212,56,${.35+rnd()*.3})`;h.lineWidth=.8*f;h.beginPath();h.moveTo(x0,y0);h.lineTo(x0+Math.cos(t2)*len,y0+Math.sin(t2)*len);h.stroke()}
+ // 投影：远处一层软影 + 贴地一层接触影
+ g.save();for(const[dx,dy,sx,sy,al]of[[.3,.52,1.18,.9,.26],[.1,.84,.66,.26,.34]]){g.save();g.translate(cx+dx*r,cy+dy*r);g.scale(sx,sy);const s=g.createRadialGradient(0,0,0,0,0,r);s.addColorStop(0,`rgba(12,22,8,${al})`);s.addColorStop(.55,`rgba(12,22,8,${al*.7})`);s.addColorStop(1,'rgba(12,22,8,0)');g.fillStyle=s;g.beginPath();g.arc(0,0,r,0,7);g.fill();g.restore()}g.restore();
+ g.drawImage(o,cx-N/2/D,cy-N/2/D,N/D,N/D)}
 // 立体球场：从纸地图上弹起
 // false=绿场（定稿） true=米白
-function subCourt(cream){const base=292,parts=['墨尔本','公共网球场','地图 · 第一期上线'],F=[`300 25px ${SAN}`,`600 33px ${SAN}`,`300 25px ${SAN}`],ls=8,gap=18,CL=400,CH=80;
+function subCourt(cream){const base=284,parts=['墨尔本','公共网球场','地图'],F=[`300 25px ${SAN}`,`600 33px ${SAN}`,`300 25px ${SAN}`],ls=8,gap=18,CL=400,CH=80;
   const w=parts.map((t,i)=>{x.save();x.font=F[i];x.letterSpacing=ls+'px';const n=x.measureText(t).width-ls;x.restore();return n});
-  let a=540-(w[0]+w[2]+CL+2*gap)/2;const soft='rgba(248,243,228,.85)',kx=a+w[0]+gap,mx=kx+CL/2,cy=base-12,top=cy-CH/2,bg=cream?'#F8F3E4':'#1B5A41',ln=cream?'#1F6A4C':'#FBF8EC';
+  let a=540-CL/2-gap-w[0];const soft='rgba(248,243,228,.85)',kx=a+w[0]+gap,mx=kx+CL/2,cy=base-12,top=cy-CH/2,bg=cream?'#F8F3E4':'#1B5A41',ln=cream?'#1F6A4C':'#FBF8EC';
   x.save();x.shadowColor='rgba(0,26,16,.34)';x.shadowBlur=10*D;x.shadowOffsetY=5*D;x.fillStyle=bg;x.fillRect(kx,top,CL,CH);x.restore();
   // 场地颗粒
   x.save();x.beginPath();x.rect(kx,top,CL,CH);x.clip();for(let i=0;i<2600;i++){x.fillStyle=rnd()<.5?(cream?'rgba(120,96,50,.10)':'rgba(255,255,255,.08)'):(cream?'rgba(255,255,255,.5)':'rgba(0,0,0,.13)');x.fillRect(kx+rnd()*CL,top+rnd()*CH,1.1,1.1)}x.restore();
@@ -75,5 +108,9 @@ function subCourt(cream){const base=292,parts=['墨尔本','公共网球场','�
   x.fillStyle=cream?'#F8F3E4':'#FBF8EC';x.fillRect(mx-1.5,top-9,3,9);x.fillRect(mx-1.5,top+CH,3,9);
   x.fillStyle=ln;x.fillRect(mx-1.5,top,3,m+al);x.fillRect(mx-1.5,B-al,3,m+al);
   txt(x,parts[0],a,base-2,F[0],soft,{ls});txt(x,parts[1],mx,cy+12,F[1],cream?'#17503A':'#FBF8EC',{al:'center',ls});txt(x,parts[2],kx+CL+gap,base-2,F[2],soft,{ls})}
-vBase(()=>subCourt(false));
+vBase(()=>{subCourt(false);
+  // 第三行：第一期上线，两侧一对短细线
+  const T='第一期上线',F=`300 21px ${SAN}`,ls=10,y=372;x.save();x.font=F;x.letterSpacing=ls+'px';const w=x.measureText(T).width-ls;x.restore();
+  txt(x,T,540,y,F,'rgba(248,243,228,.82)',{al:'center',ls});x.fillStyle='rgba(248,243,228,.45)';for(const s of[-1,1])x.fillRect(540+s*(w/2+22)-(s<0?44:0),y-8,44,1.2)});
+tennisBall(x,968,1130,40,[.5,.5,.3]);
 const o=document.createElement('pre');o.id='out';o.textContent=cv.toDataURL('image/png').split(',')[1];document.body.appendChild(o);
