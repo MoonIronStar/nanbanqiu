@@ -13297,7 +13297,7 @@ alter table watch_post add column if not exists taken_early boolean;
 
 create or replace function watch_wall_gate() returns void language plpgsql stable security definer set search_path = public as $$
 begin
-  if exists (select 1 from app_switches where key = 'off_ao_wall' and is_on) then perform nbq_err('watch_off'); end if;
+  if exists (select 1 from app_switches where key in ('off_ao', 'off_ao_wall') and is_on) then perform nbq_err('watch_off'); end if;
 end $$;
 
 create or replace function api_watch_post(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
