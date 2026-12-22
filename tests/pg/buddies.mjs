@@ -126,6 +126,7 @@ try {
   loadSchema(c, 'nbq', path.join(DIR, 'server', 'migrations', '20261208_growth_logs.sql'));   // #992：手帐迁移又加了一行（nbq_growth_wipe）
   loadSchema(c, 'nbq', path.join(DIR, 'server', 'migrations', '20261209_growth_assess.sql'));   // #992 P1a-2：nbq_growth_wipe 又改了一次
   loadSchema(c, 'nbq', path.join(DIR, 'server', 'migrations', '20261218_watch_privacy.sql'));   // #21：job_anonymize_deleted 又加了看球三张表
+  loadSchema(c, 'nbq', path.join(DIR, 'server', 'migrations', '20261226_pref_v2.sql'));   // 球友偏好 S2：risk_values 的 less_marked 不计水平 / 打法
   for (const f of Object.keys(fnBefore)) T(`迁移里的 ${f} 与 schema.sql 一字不差`, (await src(f)) === fnBefore[f]);
   T('迁移后 risk_events 仍接受 buddy_ignored', (await q(`insert into risk_events(user_id,kind,ref) values ($1,'buddy_ignored','x') returning id`, [A])).rowCount === 1); T('迁移在已有库上再跑一遍无错误', !errs2.length, errs2.slice(0, 3));
   T('再跑一遍后数据还在', ids((await list(A)).buddies, 'user_id') === B && +(await q('select count(*) from buddies')).rows[0].count === 1);
