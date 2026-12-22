@@ -15,6 +15,14 @@
 .a2v-p svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .a2v-p b{display:block;font-size:15.5px;font-weight:600}
 .a2v-p span{display:block;margin-top:2px;font-size:13.5px;line-height:1.4;color:var(--ink2)}
+.a2o{width:100%;margin:20px 0 18px;padding:12px;border-radius:24px;background:var(--bg);display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.a2o-dots{width:44px;height:34px;border-radius:22px;background:#fff;box-shadow:0 0 0 2px var(--g);color:var(--g);font-weight:700;display:grid;place-items:center}
+.a2o .a2d-r{width:200px;height:44px;justify-content:center;font-size:15px}
+.a2v-more{width:100%}.a2v-more summary{list-style:none;cursor:pointer;min-height:44px;line-height:44px;font-size:14px;color:var(--mut)}.a2v-more summary::-webkit-details-marker{display:none}
+.a2v-more summary::after{content:" ›"}.a2v-more[open] summary::after{content:""}.a2v-more .pdsteps{text-align:left}.a2v.bm:has(.a2v-more[open]) .a2v-home{display:none}
+.a2v.bm .a2v-home{margin-bottom:4px}
+.a2v>.a2v-s:last-child{margin-bottom:18px}
+.pushcard b{text-wrap:balance}
 .a2v-s.tight{margin-top:6px;font-size:14.5px;color:var(--mut)}
 .a2v-l{display:block;margin:2px auto 0;height:44px;padding:0 16px;border:0;background:none;color:var(--ink2);font:inherit;font-size:15px;cursor:pointer;border-radius:12px}
 .a2v-fine{margin:12px 0 4px;text-align:center;font-size:12.5px;line-height:1.5;color:var(--mut)}
