@@ -2,6 +2,7 @@
 //   密码：scrypt（N=2^15, r=8, p=1, 32 字节盐）· 两步验证：TOTP（RFC 6238，SHA-1，30 秒，6 位，前后各容忍 1 步，同一步不能用两次）
 //   恢复码：10 个 xxxx-xxxx，只存 sha256，用一个少一个 · 会话：32 字节随机令牌放 httpOnly + Secure + SameSite=Strict Cookie，数据库只存 sha256
 import crypto from 'crypto';
+import { checkAssertion, challengeHash, newChallenge } from './passkey.mjs';
 
 const SCRYPT = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 export function hashPassword(pw) {
@@ -40,7 +41,8 @@ export function newRecoveryCodes(n = 10) {
   const codes = Array.from({ length: n }, () => { const x = crypto.randomBytes(4).toString('hex'); return x.slice(0, 4) + '-' + x.slice(4) });
   return { codes, hashes: codes.map(c => sha256(c.toLowerCase())) };
 }
-export const recoveryHash = code => sha256(String(code).trim().toLowerCase());
+// 抄写时常丢横线或多打空格（#46 评论，11-06 实测）：去掉空白和各种横线后，按 xxxx-xxxx 再比
+export const recoveryHash = code => { const s = String(code).replace(/[\s\-\u2010-\u2015\u2212]/g, '').toLowerCase(); return sha256(s.length === 8 ? s.slice(0, 4) + '-' + s.slice(4) : s) };
 export const newSessionToken = () => { const t = crypto.randomBytes(32).toString('base64url'); return { token: t, hash: sha256(t) } };
 export const tokenHash = t => sha256(String(t));
 export const COOKIE = token => `nbq_admin=${token}; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=${12 * 3600}`;
@@ -69,7 +71,7 @@ export async function adminAttemptNote(src, ip) {
 
 // 登录：{email, password, code（6 位两步验证码）| recovery（恢复码）} → {token} 或抛出错误码（admin_bad_login / admin_locked）
 //   不管哪一步错，对外都只说「邮箱、密码或验证码不对」，避免猜出哪个账号存在；邮箱不存在 / 已停用时也照样算一次 scrypt，耗时和密码错误差不多
-export async function adminLogin(src, { email, password, code, recovery, ip = null, ua = null, now = Date.now() }) {
+export async function adminLogin(src, { email, password, code, recovery, passkey, origin, rpId, ip = null, ua = null, now = Date.now() }) {
   const { db, release } = await acquire(src);
   try {
     await db.query('begin');
@@ -77,13 +79,37 @@ export async function adminLogin(src, { email, password, code, recovery, ip = nu
     try { a = (await db.query('select admin_login_begin($1) j', [email])).rows[0].j }
     catch (e) { if (e.message === 'admin_bad_login') verifyPassword(password, dummyHash()); throw e }
     let ok = verifyPassword(password, a.password_hash), step = null, rh = null;
-    if (ok && recovery) rh = recoveryHash(recovery);
+    if (ok && passkey) ok = await passkeyOk(db, a.id, passkey, { origin, rpId });
+    else if (ok && recovery) rh = recoveryHash(recovery);
     else if (ok) { step = verifyTotp(a.totp_secret, code, now, a.totp_last_step); ok = step != null }
     const s = ok ? newSessionToken() : null;
     const r = (await db.query('select admin_login_finish($1,$2,$3,$4,$5,$6,$7) j', [a.id, ok, ip, ua, s && s.hash, step, rh])).rows[0].j;
     await db.query('commit');
     if (!r.ok) { const e = new Error('admin_bad_login'); e.code = 'admin_bad_login'; throw e }
     return { token: s.token, role: a.role, cookie: COOKIE(s.token) };
+  } catch (e) { await db.query('rollback').catch(() => { }); throw codeOf(e) } finally { await release() }
+}
+async function passkeyOk(db, admin, p, site) {
+  const key = (await db.query('select admin_pk_keys($1) j', [admin])).rows[0].j.find(k => k.cred_id === p.id);
+  const v = key && checkAssertion(p, key, site);
+  if (!v || !(await db.query('select admin_pk_take($1,$2,$3) ok', [admin, 'auth', challengeHash(v.challenge)])).rows[0].ok) return false;
+  return (await db.query('select admin_pk_used($1,$2) ok', [key.id, v.count])).rows[0].ok;
+}
+// 通行密钥登录第一步：密码对了才给挑战和凭据编号（密码错和登录失败同样记次数，不泄露账号有没有通行密钥）
+export async function adminPasskeyStart(src, { email, password, ip = null }) {
+  const { db, release } = await acquire(src);
+  try {
+    await db.query('begin');
+    let a;
+    try { a = (await db.query('select admin_login_begin($1) j', [email])).rows[0].j }
+    catch (e) { if (e.message === 'admin_bad_login') verifyPassword(password, dummyHash()); throw e }
+    const keys = verifyPassword(password, a.password_hash) ? (await db.query('select admin_pk_keys($1) j', [a.id])).rows[0].j : null;
+    if (!keys) await db.query('select admin_login_finish($1,false,$2)', [a.id, ip]);
+    let challenge = null;
+    if (keys && keys.length) { challenge = newChallenge(); await db.query('select admin_pk_challenge($1,$2,$3)', [a.id, 'auth', challengeHash(challenge)]) }
+    await db.query('commit');
+    if (!keys) { const e = new Error('admin_bad_login'); e.code = 'admin_bad_login'; throw e }
+    return { challenge, ids: keys.map(k => k.cred_id) };
   } catch (e) { await db.query('rollback').catch(() => { }); throw codeOf(e) } finally { await release() }
 }
 // 每个后台请求：校验 Cookie 里的令牌 → 以对应数据库角色、带上管理员 id 开事务执行 fn(db, admin)

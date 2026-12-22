@@ -582,6 +582,7 @@
 
 ### 10.1 登录与会话（server/admin/auth.mjs）
 - POST /admin/api/login `{email, password, code | recovery}` → `adminLogin()`：`admin_login_begin` 查锁定 → scrypt 校验密码 → TOTP 校验（前后各容忍 30 秒；同一个码不能用两次）或一次性恢复码 → `admin_login_finish` 记结果、建会话。
+- 通行密钥（#46，迁移 20270122_admin_passkeys）：`POST /login/passkey {email,password}` → `{challenge, ids, rpId}`（没注册过 = 空；密码错照记失败次数）→ `POST /login {email,password,passkey:{id,clientData,authData,signature}}`。登录后 `GET /passkeys`、`POST /passkeys/challenge`、`POST /passkeys/add {name, passkey:{id,clientData,authData,publicKey}}`、`POST /passkeys/delete {id}`。只收 ES256；挑战 5 分钟、用一次；计数倒退拒绝（苹果恒为 0 放行）；rpId = 访问域名。TOTP 与恢复码照旧。
   - 任何一步不对都只回 401 `admin_bad_login`（不说是哪一步，避免猜账号）；连错 5 次锁 15 分钟 → 429 `admin_locked`（detail = 剩余秒数）。
   - 成功：Set-Cookie `nbq_admin=<令牌>`（HttpOnly、Secure、SameSite=Strict、Path=/admin），数据库只存令牌的 sha256。
 - 每个请求 → `adminRequest()`：`admin_session_check`（未撤销、12 小时内、闲置不超过 1 小时、管理员没被停用；否则 401 `admin_session_expired`）→ owner / operator 以 nbq_admin、viewer 以 nbq_viewer 开事务，`set_config('nbq.admin', 管理员 id)`、`nbq.admin_ip`。

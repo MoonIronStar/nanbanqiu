@@ -7,7 +7,8 @@
 //     · 只在登记过的域名上提供（ADMIN_HOSTS）：预览站根域名和正式站是同一个生产部署，但只有正式站前面有 Cloudflare Access → 没登记的域名一律 404；没配 = 全部 404
 //     · 登录失败按 IP 限流（含不存在的邮箱）；所有响应 no-store；错误体只有错误码，不带数据库原文；日志只记错误码，不记请求内容
 import { checkContent, diffContent, releaseProblems, hasNul } from '../watch/content.mjs';
-import { acquire, adminLogin, adminLogout, adminRequest, adminAttemptCheck, adminAttemptNote, COOKIE } from './auth.mjs';
+import { acquire, adminLogin, adminLogout, adminRequest, adminAttemptCheck, adminAttemptNote, adminPasskeyStart, COOKIE } from './auth.mjs';
+import { newChallenge, challengeHash, checkRegistration } from './passkey.mjs';
 
 export const ADMIN_BASE = '/admin/api';
 export const isAdminPath = p => p === ADMIN_BASE || p.startsWith(ADMIN_BASE + '/');
@@ -55,6 +56,9 @@ export const isIp = h => { if (typeof h !== 'string' || !h || h.length > 45) ret
   if (!/^[0-9a-fA-F:.]+$/.test(h) || !h.includes(':')) return false; try { return new URL(`http://[${h}]/`).hostname.length > 2 } catch (_) { return false } };
 const ipOf = req => { const h = (req.headers.get('CF-Connecting-IP') || '').trim(); return isIp(h) ? h : null };
 
+// 通行密钥绑定当前域名（rpId = 域名，pages.dev 每个子域名各自注册）
+const siteOf = req => { const u = new URL(req.url); return { origin: u.origin, rpId: u.hostname } };
+const pkIn = p => !!p && typeof p === 'object' && ['id', 'clientData', 'authData'].every(k => strIn(p[k], 2000));
 function fail(e, route) {
   const code = String(e && e.code || '');
   if (isDbDown(e)) { console.error('admin_api', route, 'db_down', code); return send(503, { error: 'db_unavailable' }) }
@@ -198,16 +202,47 @@ export const ROUTES = {
     if (!d.connect) return send(503, { error: 'db_unavailable' });
     if (!strIn(b.email, 254) || !strIn(b.password, 256)) return fail(bad(), 'login');
     const viaRecovery = b.recovery !== undefined && b.recovery !== null && b.recovery !== '';
-    if (viaRecovery ? !strIn(b.recovery, 32) : !(typeof b.code === 'string' && /^\d{6}$/.test(b.code))) return fail(bad(), 'login');
+    const viaKey = b.passkey !== undefined && b.passkey !== null;
+    if (viaKey ? !(pkIn(b.passkey) && strIn(b.passkey.signature, 2000)) : viaRecovery ? !strIn(b.recovery, 32) : !(typeof b.code === 'string' && /^\d{6}$/.test(b.code))) return fail(bad(), 'login');
     const ip = ipOf(req);
     try {
       await adminAttemptCheck(d.connect, ip);        // 先限流再算 scrypt
-      const r = await adminLogin(d.connect, { email: b.email, password: b.password, code: viaRecovery ? undefined : b.code, recovery: viaRecovery ? b.recovery : undefined, ip, ua: (req.headers.get('User-Agent') || '').slice(0, 200), now: d.now ? d.now() : Date.now() });
+      const r = await adminLogin(d.connect, { email: b.email, password: b.password, code: viaKey || viaRecovery ? undefined : b.code, recovery: !viaKey && viaRecovery ? b.recovery : undefined, passkey: viaKey ? b.passkey : undefined, ...siteOf(req), ip, ua: (req.headers.get('User-Agent') || '').slice(0, 200), now: d.now ? d.now() : Date.now() });
       return send(200, { ok: true, role: r.role }, { 'Set-Cookie': r.cookie });   // 令牌只在 Cookie 里，不放响应体
     } catch (e) {
       if (e.code === 'admin_bad_login' || e.code === 'admin_locked') await adminAttemptNote(d.connect, ip);
       return fail(e, 'login');
     }
+  } },
+  'POST /admin/api/login/passkey': { name: 'login_passkey', public: true, body: true, run: async (req, d, b) => {
+    if (!d.connect) return send(503, { error: 'db_unavailable' });
+    if (!strIn(b.email, 254) || !strIn(b.password, 256)) return fail(bad(), 'login_passkey');
+    const ip = ipOf(req);
+    try {
+      await adminAttemptCheck(d.connect, ip);
+      return send(200, { ...await adminPasskeyStart(d.connect, { email: b.email, password: b.password, ip }), rpId: siteOf(req).rpId });
+    } catch (e) {
+      if (e.code === 'admin_bad_login' || e.code === 'admin_locked') await adminAttemptNote(d.connect, ip);
+      return fail(e, 'login_passkey');
+    }
+  } },
+  'GET /admin/api/passkeys': { name: 'passkeys', perm: 'page.view', run: (req, d, b, route) => authed(req, d, route, async db => ({
+    passkeys: (await db.query('select id, name, cred_id, created_at, last_used_at from admin_pk_list()')).rows })) },
+  'POST /admin/api/passkeys/challenge': { name: 'passkeys_challenge', perm: 'page.view', body: true, run: (req, d, b, route) => authed(req, d, route, async (db, a) => {
+    const challenge = newChallenge(); await db.query('select admin_pk_challenge($1,$2,$3)', [a.id, 'reg', challengeHash(challenge)]);
+    return { challenge, rpId: siteOf(req).rpId, userId: Buffer.from(a.id).toString('base64url'), name: a.name };
+  }, b) },
+  'POST /admin/api/passkeys/add': { name: 'passkeys_add', perm: 'page.view', body: true, run: (req, d, b, route) => {
+    const r = pkIn(b.passkey) && strIn(b.passkey.publicKey, 600) && checkRegistration(b.passkey, siteOf(req));
+    if (!r || !strIn(b.name, 40) || !b.name.trim()) return fail(bad(), 'passkeys_add');
+    return authed(req, d, route, async (db, a) => {
+      if (!(await db.query('select admin_pk_take($1,$2,$3) ok', [a.id, 'reg', challengeHash(r.challenge)])).rows[0].ok) throw bad();
+      return { id: (await db.query('select admin_pk_add($1,$2,$3) id', [r.credId, r.publicKey, b.name])).rows[0].id };
+    }, b);
+  } },
+  'POST /admin/api/passkeys/delete': { name: 'passkeys_delete', perm: 'page.view', body: true, run: (req, d, b, route) => {
+    if (!UUID.test(b.id || '')) return fail(bad(), 'passkeys_delete');
+    return authed(req, d, route, async db => { await db.query('select admin_pk_delete($1::uuid)', [b.id]); return { ok: true } }, b);
   } },
   'POST /admin/api/logout': { name: 'logout', public: true, body: true, run: async (req, d) => {
     const t = cookieToken(req);
