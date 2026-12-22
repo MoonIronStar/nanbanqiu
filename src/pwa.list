@@ -79,6 +79,7 @@ shared/style/0380-看球.css
 pwa/style/0381-看球_外壳.css
 shared/style/0390-地图.css
 pwa/style/0391-地图_外壳.css
+pwa/style/0394-看澳网收行.css
 pwa/page/0020-页面.html
 shared/page/0010-页面.html
 shared/script/0010-开头.js
@@ -219,6 +220,7 @@ pwa/script/0270-事件.js
 pwa/script/0280-环境_演示.js
 pwa/script/0285-视口.js
 pwa/script/0286-键盘时间线.js
+pwa/script/0633-看澳网收行.js
 pwa/script/0290-启动.js
 pwa/page/0030-结尾.html
 shared/side/0010-开头.js
