@@ -16,9 +16,9 @@ const snShow=(x,today,now)=>!!x&&x.date===today&&x.fresh!=='stale'&&snPhase(x,no
 const snNum=(v,d)=>v==null||v===''||!isFinite(+v)?d:+v;
 const snSort=(a,b)=>snNum(snMin(a.start),9999)-snNum(snMin(b.start),9999)||snNum(a.km,9999)-snNum(b.km,9999)||(+a.no)-(+b.no);
 // 能直接去 = 门槛是 go 且写了开始时间；没写开始时间的不知道是不是今晚、几点，放进折叠区写「时间没写」（复核 7937728798：宁可少列，不能列错）
-const snGo=x=>snGroup(x)==='go'&&snMin(x.start)!=null;
+const snWalkIn=x=>snGroup(x)==='go'&&snMin(x.start)!=null;
 function snSplit(items,today,now){const xs=(Array.isArray(items)?items:[]).filter(x=>snShow(x,today,now)).sort(snSort);
-  return{go:xs.filter(snGo),rest:xs.filter(x=>!snGo(x))}}
+  return{go:xs.filter(snWalkIn),rest:xs.filter(x=>!snWalkIn(x))}}
 // 几家：同一家同一天几场算一家
 const snClubs=xs=>new Set((xs||[]).map(x=>(x.venue&&x.venue.id)||('n'+x.no))).size;
 // 今天还是今晚：能直接去的里面有下午 5 点前开始的就说「今天」，都在晚上就说「今晚」
@@ -28,7 +28,7 @@ function snEntry(items,today,now){const go=snSplit(items,today,now).go;if(!go.le
   const live=go.some(x=>snPhase(x,now)==='live'),n=snClubs(go);
   return{n,sessions:go.length,text:snWord(go)+' '+n+' 家能直接去 · '+(live?'正在打':go[0].start+' 起')}}
 // 今晚没有 / 都结束了：明天能直接去的前两家（一行「下一场」）
-const snNext=(items,tomorrow)=>(Array.isArray(items)?items:[]).filter(x=>x.date===tomorrow&&x.fresh!=='stale'&&snGo(x)).sort(snSort).slice(0,2);
+const snNext=(items,tomorrow)=>(Array.isArray(items)?items:[]).filter(x=>x.date===tomorrow&&x.fresh!=='stale'&&snWalkIn(x)).sort(snSort).slice(0,2);
 // 地图图钉：同一家同一晚几场合成一个，写最早那场的时间；有一场能直接去就算绿色
 function snPins(list){const m=new Map();(list||[]).forEach(x=>{const v=x.venue||{},k=v.id||('n'+x.no);if(!m.has(k))m.set(k,{key:k,venue:v,xs:[]});m.get(k).xs.push(x)});
   return Array.from(m.values()).map(p=>Object.assign(p,{go:p.xs.some(x=>snGroup(x)==='go'),start:p.xs[0].start}))}
