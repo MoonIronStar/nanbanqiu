@@ -29,5 +29,6 @@ try {
   await sw('off_ao_wall', true);
   T('开关开：列表与 head 403', (await call('GET', '/api/watch/wall', null)).s === 403 && (await call('GET', '/api/watch/wall/head', null)).s === 403);
   T('开关开：两个详情接口也读不到墙帖', (await call('GET', '/api/watch/posts/' + p1, null)).s === 403 && (await call('GET', '/api/sideline/posts/' + p1, null)).s === 403);
+  T('开关开：墙帖不能回复、不能送球', (await call('POST', '/api/sideline/posts/' + p1 + '/replies', B.tok, { body: 'x' })).s === 403 && (await call('PUT', '/api/sideline/posts/' + p1 + '/ball', B.tok)).s === 403);
 } catch (e) { T('异常 ' + (e.stack || e).toString().slice(0, 600), false) }
 await done('watch_wall_api');
