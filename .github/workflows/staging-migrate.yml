@@ -17,7 +17,12 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && format('staging-migrat
 #     update、delete、insert 覆盖 / do 块里改写数据 / 顶层 select、with，拿不准也算）→ 先过 approve 作业（production-migrate-manual 环境，
 #     设 SMG562 为必需审批人），批准后 apply 才执行；其余（建表、加列、替换函数、改策略和权限等，旧定义在 git 里能恢复）直接执行。
 #     12-19 收窄：原先用 --additive（纯新增），替换函数、改权限也要批，和所有者原话不符（#1580 的 21 处里 20 处能撤回）。
+#     12-22（所有者原话「后续全部授权，改为自动化流程，不需要人工批准」）：再收窄——update / insert … do update / 只改写的 do 块 = 「改写数据」，自动执行，
+#     只在运行页和 PR 评论里醒目列出；事件字典 event_definitions 的幂等 upsert 不算；只有丢数据（删表 / 删列 / 改列类型 / delete / truncate / 判断不了的顶层 select）仍走 approve。
 #     approve 会核对该环境真设了审批人：没设（GitHub 自动建的空环境）就停，不当成已批准。
+#     12-22 下午（所有者原话「不需要人工 approve，一定要做到自动化流程」）：取消 approve 作业。丢数据 / 改写数据的迁移改成执行前自动备份——
+#     apply 先用 staging_migrate_check --backup-plan 算出会动到的表（点不出名字就整个 public），由 tools/lib/migrate_backup.mjs 整表复制到正式库 nbq_backup
+#     （单独一个事务、先提交；保留 30 天；超过 2GB 就停、不执行），备份成功才执行迁移。恢复方法写在运行页。production-migrate-manual 环境不再使用。
 # 安全边界（所有者定的要求）：
 #   · 只在 main 上运行。真正的边界是 staging 环境的「只允许 main」+ 审批人（不能自己批自己）；下面的 GITHUB_REF 检查写在
 #     工作流文件里，从别的分支触发时会用那个分支的文件、可以被删掉，只算提示（#95 复核第 3 条）。工作流文件和检查脚本都来自 main。
@@ -224,7 +229,7 @@ jobs:
       full_sha: ${{ steps.p.outputs.full_sha }}
       digest: ${{ steps.p.outputs.digest }}
       n: ${{ steps.p.outputs.n }}
-      approval: ${{ steps.k.outputs.approval }}   # auto = 没有撤不回的；manual = 有撤不回的，要所有者批准
+      backup: ${{ steps.k.outputs.backup }}   # no = 不用备份；yes = 有撤不回 / 改写数据的语句，apply 执行前先自动备份涉及的表（12-22 取消人工批准）
     steps:
       - name: 只在 main 上运行，参数只许常见字符
         env: { REF: "${{ inputs.ref }}", SHA: "${{ inputs.sha }}" }
@@ -254,23 +259,24 @@ jobs:
           node tools/migration_audit.mjs
           sed 's|^|server/migrations/|' /tmp/files.txt | xargs node tools/staging_migrate_check.mjs \
             || { echo "::error::上面这些迁移超出了「改表结构」，不自动执行；请所有者看过后手动执行"; exit 1; }
-      - name: 撤不回判定（12-18 所有者定「撤不回的留人工批」：丢数据或改写数据就要所有者批准；判断不了也算要批）
+      - name: 撤不回判定（12-22 所有者「不需要人工 approve」：不再等人批，执行前自动备份涉及的表）
         id: k
         run: |
-          if sed 's|^|server/migrations/|' /tmp/files.txt | xargs node tools/staging_migrate_check.mjs --irreversible > /tmp/irreversible.txt 2>&1; then a=auto; else a=manual; fi
-          echo "approval=${a}" >> "$GITHUB_OUTPUT"
+          sed 's|^|server/migrations/|' /tmp/files.txt | xargs node tools/staging_migrate_check.mjs --irreversible > /tmp/irreversible.txt 2>&1 || true
+          plan=$(sed 's|^|server/migrations/|' /tmp/files.txt | xargs node tools/staging_migrate_check.mjs --backup-plan)
+          if [ "$plan" = '{"all":false,"tables":[]}' ]; then b=no; else b=yes; fi
+          echo "backup=${b}" >> "$GITHUB_OUTPUT"
           {
-            echo "### 撤不回判定：${a}"
-            if [ "$a" = auto ]; then echo "没有撤不回的语句（建表、加列、替换函数、改策略和权限等都能恢复），不用批准，直接执行。"
-            else echo "下面这些语句撤不回（删表 / 删列 / 改列类型 / 改写或删除数据等），按所有者 12-18 定的规则，要所有者在本运行页 Review deployments → production-migrate-manual 批准后才执行："; echo '```'; cat /tmp/irreversible.txt; echo '```'; fi
+            echo "### 撤不回判定：$([ "$b" = yes ] && echo '有丢数据 / 改写数据的语句 → 执行前自动备份' || echo '没有，直接执行')"
+            if [ "$b" = yes ]; then echo "备份计划：\`$plan\`（all=true 表示整个 public）。下面这些语句会丢数据或改写数据："; echo '```'; grep -v '^staging_migrate_check:' /tmp/irreversible.txt || true; echo '```'; fi
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "撤不回判定：${a}"
+          echo "撤不回判定：备份=${b} ${plan}"
       - name: 计划写进运行页（批准前请看这里）
         env: { REF: "${{ inputs.ref }}", FULL: "${{ steps.p.outputs.full_sha }}", DIGEST: "${{ steps.p.outputs.digest }}" }
         run: |
           {
             echo "## 正式库迁移计划：$REF @ ${FULL:0:7}"
-            echo "**批准前请看：下面每个文件的 SQL 全文。批准 = 在正式库执行这些文件（只执行这几个，指纹 \`${DIGEST:0:12}\`）。**"
+            echo "**下面每个文件的 SQL 全文。只执行这几个（指纹 \`${DIGEST:0:12}\`）。**"
             echo
             while read -r f; do
               echo "### $f"; echo '```'; sha256sum "server/migrations/$f"; echo '```'
@@ -278,31 +284,11 @@ jobs:
             done < /tmp/files.txt
             echo "已过：migration_audit（向后兼容）、staging_migrate_check（无角色 / 权限 / 外联 / 动态 SQL）。"
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "计划 $(wc -l < /tmp/files.txt) 个迁移，通过检查后执行（有撤不回的先等所有者在 production-migrate-manual 批准）"
-
-  approve:
-    # 12-18（所有者原话「撤不回的留人工批」）：plan 判定有撤不回的迁移 → 先在这个保留审批人的环境等所有者批准
-    needs: plan
-    if: needs.plan.outputs.approval == 'manual'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: production-migrate-manual   # 所有者在 GitHub 设置里给它加 SMG562 为必需审批人、只允许 main；不放任何连接串
-    permissions:
-      contents: read
-      actions: read   # 读环境设置，核对真设了审批人
-    steps:
-      - name: 确认这个环境真设了审批人（没设 = GitHub 自动建的空环境，不当成已批准）
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          u="repos/$GITHUB_REPOSITORY/environments/production-migrate-manual"
-          j=$(gh api "$u" 2>/dev/null || curl -fsS "https://api.github.com/$u" 2>/dev/null || echo '{}')
-          n=$(printf '%s' "$j" | jq '[.protection_rules[]?|select(.type=="required_reviewers")|(.reviewers|length)]|add // 0' 2>/dev/null || echo 0)
-          [ "${n:-0}" -gt 0 ] || { echo "::error::production-migrate-manual 环境没设必需审批人（或读不到设置），撤不回的迁移不执行；所有者在 Settings → Environments 给它加上自己即可"; exit 1; }
-          echo "撤不回的迁移已由审批人批准（触发：${GITHUB_TRIGGERING_ACTOR}）"
+          echo "计划 $(wc -l < /tmp/files.txt) 个迁移，通过检查后执行（有撤不回的先自动备份涉及的表）"
 
   apply:
-    needs: [plan, migrate, approve]   # 12-18：测试库这一步红了，正式库不执行；有撤不回的迁移要 approve 批准过
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.migrate.result == 'success' && ((needs.plan.outputs.approval == 'auto' && needs.approve.result == 'skipped') || needs.approve.result == 'success') }}
+    needs: [plan, migrate]   # 12-18：测试库这一步红了，正式库不执行（12-22 取消人工批准：撤不回的改成执行前自动备份）
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.migrate.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency: { group: migrate-production-db, cancel-in-progress: false }   # 同一时间只有一个在改正式库
@@ -339,6 +325,20 @@ jobs:
           while read -r f; do grep -qxF "${f%.sql}" /tmp/stg.txt || { echo "::error::$f 还没在测试库记录过：先在测试库跑（staging-migrate，ref=分支），再跑正式库"; exit 1; }; done < /tmp/todo.txt
           echo "正式库要执行 $(wc -l < /tmp/todo.txt) 个：$(tr '\n' ' ' < /tmp/todo.txt)"
           [ ! -s /tmp/todo.txt ] || sed 's|^|server/migrations/|' /tmp/todo.txt | xargs node tools/staging_migrate_check.mjs --overwrite --applied=/tmp/prod.txt   # 12-21：旧编号迁移不许盖掉新函数
+      - name: 执行前自动备份（12-22 取消人工批准：丢数据 / 改写数据的语句，先把涉及的表整表复制到正式库 nbq_backup，失败就不执行）
+        env: { PROD: "${{ secrets.NBQ_DB_URL_PROD }}" }
+        run: |
+          [ -s /tmp/todo.txt ] || { echo "没有要执行的，不用备份"; exit 0; }
+          plan=$(sed 's|^|server/migrations/|' /tmp/todo.txt | xargs node tools/staging_migrate_check.mjs --backup-plan)
+          node tools/lib/migrate_backup.mjs --run="$GITHUB_RUN_ID" --plan="$plan" --files="$(paste -sd, /tmp/todo.txt)" > /tmp/backup.sql || { echo "::error::生成备份 SQL 失败，迁移没有执行"; exit 1; }
+          if [ ! -s /tmp/backup.sql ]; then echo "不用备份（没有丢数据 / 改写数据的语句）"; exit 0; fi
+          psql "$PROD" -X -v ON_ERROR_STOP=1 -qAt -1 -f /tmp/backup.sql > /tmp/backup.log 2>&1 || { tail -n 20 /tmp/backup.log; echo "::error::执行前备份失败（或超过 2GB 上限），迁移没有执行"; exit 1; }
+          cat /tmp/backup.log
+          {
+            echo "### 执行前已自动备份（r${GITHUB_RUN_ID}，保留 30 天）"
+            echo "备份计划：\`$plan\`"; echo '```'; psql "$PROD" -X -qAt -c "select unnest(tables) from nbq_backup.runs where tag = 'r${GITHUB_RUN_ID}'"; echo '```'
+            echo "恢复（在 SQL Editor）：\`insert into public.<表> select * from nbq_backup.\"r${GITHUB_RUN_ID}__<表>\" on conflict do nothing;\`；整张表被删：\`create table public.<表> as table nbq_backup.\"r${GITHUB_RUN_ID}__<表>\";\`（再补约束 / 权限，按 schema.sql）"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: 执行到正式库
         env: { PROD: "${{ secrets.NBQ_DB_URL_PROD }}", REF: "${{ inputs.ref }}", FULL: "${{ needs.plan.outputs.full_sha }}", ACTOR: "${{ github.triggering_actor }}" }
         run: |
