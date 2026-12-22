@@ -4,7 +4,7 @@
  *   卡片种类：kpis（一行数字）· table · bars（条形图 + 折叠明细）· heat（星期 × 小时）· funnel · series（每日走势小图）。读不到的卡片单独显示原因，不影响其他卡片。
  *   第一版求「真、全、可读」：图表比原型朴素，口径一致；精细图表以后逐页替换（换的时候只改这页的配置或渲染，不改接口）。
  * ===================================================================== */
-const STX={cache:{},err:{},loading:{},gen:0};
+const STX={at:{},cache:{},err:{},loading:{},gen:0};
 const STX_LBL={users:'活跃球友',anon_visitors:'未登录访客',started:'到点的局',full_at_start:'开打时人齐',rate:'人齐率',left_n:'今天还没开打',filled_n:'已满员',short_n:'还缺人',soon_short:'2 小时内开打还缺人',cancelled_n:'今天取消',pending_n:'等确认的申请',expiring_n:'快过期的申请',unmet_n:'想打没打上',
   member_no:'编号',nickname:'球友',host_ok:'发起成局',played:'打上',apply:'申请',invite:'邀约',impression:'留印象',active_day:'活跃天数',no_show:'爽约',score:'活跃分',short_name:'球场',suburb:'区',games:'球局',applications:'申请',prev_games:'上期球局',full_games:'人齐的局',new_users:'新注册',
   cards:'被看的卡',views:'查看',from_outside:'站外来看',external_landings:'站外打开',kind:'类型',channel:'渠道',shares:'分享',opens:'打开',signups:'带来注册',device:'设备',screen:'页面',visitors:'人数',avg_seconds:'平均停留（秒）',entry:'入口',sessions:'次数',people:'人数',via:'从哪进',
@@ -37,7 +37,7 @@ async function stxLoad(page){const k=stxKey(page),g=STX.gen;if(STX.loading[k])re
   const fns=[...new Set(STP[page].map(c=>c[2]))],W=admWindow(S.range),to=W.to,from=W.from;
   const r=await admApi('GET',`/stats?fns=${fns.join(',')}&from=${from.toISOString()}&to=${to.toISOString()}`);STX.loading[k]=false;if(g!==STX.gen)return;
   if(r.status===401)return toLogin('登录已过期，请重新登录');
-  if(r.ok&&r.body&&r.body.data){STX.cache[k]=r.body.data;delete STX.err[k]}else STX.err[k]=realErr(r);
+  if(r.ok&&r.body&&r.body.data){STX.cache[k]=r.body.data;STX.at[k]=Date.now();delete STX.err[k]}else STX.err[k]=realErr(r);
   if(RL.me&&S.page===page)render();
   const cf=[...new Set(STP[page].filter(c=>c[0]==='kpis'&&!(c[3]&&c[3].noCmp)).map(c=>c[2]))];   // 一行数字的卡片对比上一段（读不到就不显示对比，不影响本段）
   if(cf.length&&STX.cache[k]){const P=admPrevWindow(S.range),r2=await admApi('GET',`/stats?fns=${cf.join(',')}&from=${P.from.toISOString()}&to=${P.to.toISOString()}`);
@@ -82,13 +82,13 @@ async function stxExport(fn,ids,reason){const W=admWindow(S.range),to=W.to,from=
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download=`${fn}_${S.range}d${ids?'_ids':''}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0);
   admToast(`已导出 ${rows.length} 行（已记进操作日志）`)}
 function realStatsPage(page){const k=stxKey(page),data=STX.cache[k];if(!data&&!STX.err[k])stxLoad(page);
-  return `<div class="rowacts" style="margin-bottom:12px;flex-wrap:wrap"><span class="cap" style="margin:0">时间范围在顶栏选 · ${esc(admWindowTxt(admWindow(S.range)))}${STX.cache[k+'#p']?` · 对比 ${esc(upDate(admPrevWindow(S.range).from))} – ${esc(upDate(admPrevWindow(S.range).to))}`:''}</span><button class="btn sm" data-stx="reload" style="margin-left:auto">刷新</button></div>
+  return `<div class="rowacts" style="margin-bottom:12px;flex-wrap:wrap"><span class="cap" style="margin:0">时间范围在顶栏选 · ${esc(admWindowTxt(admWindow(S.range)))}${STX.cache[k+'#p']?` · 对比 ${esc(upDate(admPrevWindow(S.range).from))} – ${esc(upDate(admPrevWindow(S.range).to))}`:''}</span><span class="cap" style="margin:0 0 0 auto">${STX.at[k]?'读取于 '+esc(admStamp(STX.at[k]).slice(5)):''}</span><button class="btn sm" data-stx="reload">刷新</button></div>
   ${STX.err[k]?`<div class="card nodata"><h2>读不出来</h2><p>${esc(STX.err[k])} <button class="btn sm" data-stx="reload">重试</button></p></div>`:''}
   <div class="grid g2">${STP[page].map(c=>stxCard(c,data,STX.cache[k+'#p'])).join('')}</div><p class="cap">数字来自数据库的统计函数（和「数据口径」页同一套定义）；按墨尔本时间。</p>`}
 // 数据口径页：事件定义（库里）+ 每张卡片的数据源和口径（CARDSRC，纯文字定义、没有数字）
 function stxCardSrc(){const T2=k=>TITLES[k]||k;return `<div class="card"><div class="ch"><b>每张卡片的口径</b><small>页面 → 卡片 → 数据源和定义</small></div>${Object.entries(typeof CARDSRC==='object'?CARDSRC:{}).map(([pg,cards])=>`<details><summary><b>${esc(T2(pg))}</b> <small style="color:var(--mut)">${Object.keys(cards).length} 张</small></summary><table><tbody>${Object.entries(cards).map(([t,[src,def]])=>`<tr><td>${esc(t)}</td><td class="mono"><small>${esc(src.join(' · '))}</small></td><td><small>${esc(def)}</small></td></tr>`).join('')}</tbody></table></details>`).join('')}</div>`}
 if(NBQ_MODE==='real'){for(const p of Object.keys(STP))REAL_PAGES[p]=()=>realStatsPage(p)+(p==='events'?stxCardSrc():'');
-  REAL_RESET.push(()=>{STX.cache={};STX.err={};STX.loading={};STX.gen++});
+  REAL_RESET.push(()=>{STX.cache={};STX.at={};STX.err={};STX.loading={};STX.gen++});
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-stx]');if(!b)return;
     if(b.dataset.stx==='export')return stxExport(b.dataset.fn,false);
     if(b.dataset.stx==='exportids')return admAskReason('导出含编号和昵称的数据（只有超级管理员）',reason=>stxExport(b.dataset.fn,true,reason));
