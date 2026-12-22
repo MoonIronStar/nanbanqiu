@@ -56,6 +56,10 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       T(`${tag} 退出清掉`, r.cleared);
       T(`${tag} 轻卡转义、点掉即走`, r.tip && r.tipGone, r);
       T(`${tag} 弹层开着时让路`, r.sheet);
+      const k = await pg.evaluate(() => ({ first: MOM_REG.kind_first({ data: {} }), n30: MOM_REG.kind_n({ data: { n: 30 } }), recap: MOM_REG.recap({ key: 'kind', data: { n: 4 } }).t, mixed: momPick([{ id: 1, kind: 'games', key: '10', data: { n: 10, mates: 2 }, happened_at: '2026-10-10' }, { id: 2, kind: 'kind_first', key: '', data: {}, happened_at: '2026-10-01' }]).m.id,
+        priv: (() => { const g = GAMES.find(x => x.status !== 'cancelled' && PARTS.some(p => p.game_id === x.id && p.user_id === ME.id && p.status === 'approved')); return g ? (rcHTML(g.id).match(/rc-priv">([^<]*)/) || [])[1] : '好印象会送给 TA' })() }));
+      T(`${tag} 善意：文案不署名、30 人覆盖好球友徽章、合集单独的话、优先于足迹`, k.first.th === 'kind' && k.n30.lv === 3 && k.n30.b[0] === 'kudos' && k.recap === '这段时间大家记住的你' && k.mixed === 2, k);
+      T(`${tag} 赛后卡说明好印象会送给对方`, /好印象会送给 TA/.test(k.priv), k.priv);
     } else T(`${tag} 不弹任何时刻、不发请求`, r.on === false && !r.shown && !r.tip && r.posted.length === 0, r);
     T(`${tag} 无脚本错误`, errs.length === 0, errs); await ctx.close();
   }

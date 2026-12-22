@@ -56,7 +56,7 @@ function rcHTML(gid){const g=GAMES.find(x=>x.id===gid),c=V(g),me=ME.id,a=AFTER[g
   return `<div class="uf rc" data-g="${gid}"><div class="rc-hero"><small>${relDay(c.start)} ${hm(c.start)} · ${esc(c.v.short)}</small><div class="rc-num">第 <b>${h.n}</b> 场</div><p>${h.hl}</p>${bdgRecapHTML()}</div>
     <div class="rc-q">以后想多遇到吗？</div><div class="rc-l">${os.map(u=>rcRow(gid,u)).join('')}</div>
     <div class="rc-q">这局对你来说</div><div class="rc-seg rc-feel">${[['hard','偏难'],['ok','刚好'],['easy','偏轻松']].map(([k,l])=>`<button data-rc="feel" data-g="${gid}" data-v="${k}" class="${a.feel===k?'on':''}">${l}</button>`).join('')}</div>
-    <p class="rc-priv">只影响你自己看到的推荐，对方不会知道，也不会收到任何通知</p>
+    <p class="rc-priv">${typeof NBQ_MOMENTS_ON!=='undefined'&&NBQ_MOMENTS_ON?'「多遇到 / 少遇到」只影响你自己看到的推荐，对方不会知道。好印象会送给 TA，不显示名字':'只影响你自己看到的推荐，对方不会知道，也不会收到任何通知'}</p>
     <button class="btn btn-p w100" data-rc="done" data-g="${gid}">好了</button></div>`}
 function rcOpen(gid){if(!ME)return;const g=GAMES.find(x=>x.id===gid);if(!rcEligible(g,ME.id)){toast('这局已经过了可以填写的时间');return}
   const k=gid+'|'+ME.id;(AFTER[k]=AFTER[k]||{}).seen=true;AFTER[k].notified=true;UF_OPEN(rcHTML(gid))}
