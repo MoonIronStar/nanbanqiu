@@ -57,6 +57,27 @@ const json = (b, status) => ({ status: status || 200, contentType: 'application/
     await p.evaluate(() => { document.getElementById('aoPage').scrollTop = 200; window.__y = document.getElementById('aoPage').scrollTop });
     p.list = [post(31), ...p.list]; p.ver = 3; await p.evaluate(() => aowPoll()); await p.settle(400);
     T(f + ' 新照片到了，正在看的位置不动', await p.evaluate(() => document.getElementById('aoPage').scrollTop === window.__y));
+    await p.click('#aoWall .aow-hero'); await p.settle(400);
+    T(f + ' 大图打开、地址带帖子号', !!(await p.$('#aowOv')) && /#\/ao\/i\//.test(p.url()), p.url());
+    if (SHOT) await p.screenshot({ path: `${SHOT}/${f}-view.png` });
+    const src = () => p.$eval('#aowOv .aow-stage img', e => e.src), s0 = await src();
+    await p.keyboard.press('ArrowRight'); await p.settle(200);
+    T(f + ' 方向键换下一张', await src() !== s0);
+    await p.keyboard.press('Escape'); await p.settle(400);
+    T(f + ' Esc 关掉、回到墙', !(await p.$('#aowOv')) && await p.isVisible('#aoWall'), p.url());
+    await p.click('#aoWall [data-ao="aowplay"]:visible'); await p.settle(400);
+    T(f + ' 放映有暂停', /#\/ao\/(play|screen)/.test(p.url()) && !!(await p.$('#aowOv')), p.url());
+    await p.click('#aowOv [data-aow="x"]'); await p.settle(400);
+
+    await p.evaluate(() => aowOpen('#/ao/i/' + AOW.posts[0].id)); await p.settle(300);
+    p.list = []; p.ver = 9; await p.evaluate(() => aowPoll()); await p.settle(600);
+    T(f + ' 正在看的照片被撤下：大图关掉', !(await p.$('#aowOv')));
+    await p.context().close();
+
+    p = await open(MANY.slice(0, 3));
+    const id = MANY[1].id;
+    await p.goto('https://nanbanqiu.test/#/ao/i/' + id); await p.reload(); await p.settle(1500);
+    T(f + ' 直接打开大图链接', !!(await p.$('#aowOv')), p.url());
     await p.context().close();
 
     p = await open([], 0, { status: 403 });
