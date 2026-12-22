@@ -23,6 +23,7 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
   const open = async ({ web = false, flag = '1', signIn = false, url = 'https://nanbanqiu.app/' } = {}) => {
     const ctx = await b.newContext(web ? { viewport: { width: 1360, height: 900 } } : { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     if (flag) await ctx.addInitScript(v => localStorage.setItem('nbq_ff_map', v), flag);
+    await ctx.addInitScript(() => { window.AN_LOG = [] });   // 埋点事件旁路（0210 anPush）：断言地图事件
     const pg = await ctx.newPage(); pg.on('pageerror', e => errs.push((web ? 'Web ' : 'PWA ') + e.message));
     await M.install(pg, { DIR, html: web ? '南伴球_Web.html' : '南伴球_PWA.html' });
     const S = { log: [], near: [], made: null };
@@ -55,6 +56,7 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
   const E = (pg, f, a) => pg.evaluate(f, a);
   const shown = pg => E(pg, () => { const e = document.getElementById('mpPage'); return !!(e && !e.hidden && e.offsetHeight > 200) });
   const wait = (pg, f, a) => pg.waitForFunction(f, a, { timeout: 8000, polling: 50 }).then(() => true, () => false);
+  const evs = (pg, n) => E(pg, n => (window.AN_LOG || []).filter(e => e.ev === n).map(e => ({ ...e.props, scr: e.scr })), n);
   const sheet = pg => E(pg, () => (document.getElementById('mpSheet') || {}).innerText || '');
 
   for (const web of [false, true]) {
@@ -69,6 +71,9 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     await wait(pg, () => document.querySelectorAll('#mpPage .mp-card').length >= 2);
     T(F + ' /melbourne/walls：换成站内地址 /melbourne/#/map/wall，地图页打开', (await shown(pg)) && await E(pg, () => location.pathname === '/melbourne/' && location.hash === '#/map/wall'), await E(pg, () => location.href));
     T(F + ' 标题 = 城市名 + 网球墙', await E(pg, () => document.getElementById('mpTitle').textContent === '墨尔本网球墙'));
+    { const o = await evs(pg, 'map_open'), pv = await evs(pg, 'page_view');
+      T(F + ' 埋点：对外链接进来 → map_open{layer:wall, via:share}，只记一次', o.length === 1 && o[0].layer === 'wall' && o[0].via === 'share', o);
+      T(F + ' 埋点：整个地图页的 page_view 记成 screen=map_wall（不混进 disc）', pv.some(x => x.screen === 'map_wall'), pv); }
     if (web) T(F + ' 宽屏版面：顶栏在最上面，地图在左、列表在右，地图有高度', await E(pg, () => { const g = id => document.querySelector(id).getBoundingClientRect(), t = g('#mpPage .mp-top'), m = g('#mpMap'), sh = g('#mpSheet'), pg0 = g('#mpPage');
       return Math.abs(t.top - pg0.top) < 2 && m.top >= t.bottom - 1 && m.height > 300 && m.width > 500 && sh.left >= m.right - 1 && Math.abs(sh.width - 400) < 2 && sh.top >= t.bottom - 1 }), await E(pg, () => ['#mpPage', '#mpPage .mp-top', '#mpMap', '#mpSheet'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] })));
     T(F + ' 没登录：只看到已验证的点，没有说明性的登录提示（点「标一个」才要登录）', await E(pg, () => document.querySelectorAll('#mpPage .mp-card').length === 2 && !document.querySelector('#mpPage [data-mp="login"]') && !/不用登录/.test(document.getElementById('mpSheet').innerText)));
@@ -85,6 +90,8 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     await E(pg, () => { MP.me = null; mpDraw() });
     await pg.click('#mpPage .mp-card[data-no="1"]'); await wait(pg, () => /早上七点前/.test(document.getElementById('mpSheet').innerText));
     T(F + ' 点卡片：进详情 #/map/wall/1，感受列表出来', await E(pg, () => location.hash === '#/map/wall/1') && /早上七点前基本没人/.test(await sheet(pg)) && /大家的感受 · 2/.test(await sheet(pg)), await E(pg, () => location.hash));
+    { const o = await evs(pg, 'map_pin_open');
+      T(F + ' 埋点：点卡片进详情 → map_pin_open{place_no:1, via:card}', o.length === 1 && o[0].place_no === 1 && o[0].via === 'card' && o[0].layer === 'wall', o); }
     T(F + ' 导航链接用坐标（Google 地图 daddr=纬度,经度）', await E(pg, () => { const a = [...document.querySelectorAll('#mpSheet a.mp-btn')].find(x => /导航/.test(x.textContent)); return !!a && a.href === 'https://maps.google.com/?daddr=' + encodeURIComponent('-37.783500,144.961500') && a.target === '_blank' }));
     T(F + ' 详情标题 = 点的名字', await E(pg, () => document.getElementById('mpTitle').textContent === 'Princes Park 练习墙'));
     await pg.click('#mpPage [data-mp="back"]'); await pg.settle(300);
@@ -107,6 +114,8 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     T(F + ' 场边首页有「墨尔本网球墙」入口', ent && await E(pg, () => /墨尔本网球墙/.test(document.querySelector('#sbHost').shadowRoot.querySelector('[data-mapopen]').textContent)));
     if (ent) await E(pg, () => document.querySelector('#sbHost').shadowRoot.querySelector('[data-mapopen]').click());
     T(F + ' 点场边入口：打开地图', await wait(pg, () => location.hash === '#/map/wall' && !document.getElementById('mpPage').hidden), await E(pg, () => location.hash));
+    { const o = await evs(pg, 'map_open');
+      T(F + ' 埋点：从场边入口点进来 → map_open via=sideline', o.length >= 1 && o[0].via === 'sideline' && o[0].layer === 'wall', o); }
     await E(pg, () => mpOpen()); await wait(pg, () => document.querySelectorAll('#mpPage .mp-card').length === 3);
     T(F + ' 登录后：自己在审核的点也在，写着待审核；没有登录提示', /待审核/.test(await sheet(pg)) && await E(pg, () => !document.querySelector('#mpPage [data-mp="login"]')));
     await wait(pg, () => document.querySelectorAll('#mpMap .mp-pin').length === 3);
@@ -141,6 +150,8 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     T(F + ' 提交：类型 / 名字 / 坐标 / 感受 / 照片为空，带幂等键', !!sub && sub.body.kind === 'spot' && sub.body.name === 'Fitzroy 停车场墙' && sub.body.body === '早上没人，回弹稳' && Array.isArray(sub.body.photos) && sub.body.photos.length === 0 && sub.body.lat === near.body.lat && !!sub.idk, sub);
     const sbGone = () => !document.querySelector('#sheet.show,#mbg.show');   // 手机底部弹层 / 电脑弹窗收起 = 去掉 show（节点留着）
     T(F + ' 提交后：弹层收起，跳到新点详情，标着待审核', await E(pg, sbGone) && /待审核/.test(await sheet(pg)), await sheet(pg));
+    { const st = await evs(pg, 'map_place_start'), sb = await evs(pg, 'map_place_submit');
+      T(F + ' 埋点：标点 → map_place_start、map_place_submit{ok:true}，不带位置和名字', st.length >= 1 && sb.length === 1 && sb[0].ok === true && sb[0].layer === 'wall' && !('lat' in sb[0]) && !('name' in sb[0]), [st, sb]); }
     T(F + ' 待审核详情：标题是用户起的名字，旁边标「待审核」', await E(pg, () => document.getElementById('mpTitle').textContent === 'Fitzroy 停车场墙' && [...document.querySelectorAll('#mpSheet .mp-chip')].some(x => x.textContent === '待审核')));
     // 附近已有同一个点 → 先问；选「是它」去它那里
     S.near = [{ ...P[1], m: 12 }]; await pg.click('#mpPage [data-mp="back"]'); await pg.settle(300);
@@ -154,6 +165,8 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     await pg.fill('#mpBody', '周末下午人多'); await pg.click('.mp-sheetbox [data-mp="submit"]'); await wait(pg, sbGone);
     const fe = S.log.find(x => x.m === 'POST' && x.p === '/api/map/place/1/feel');
     T(F + ' 写感受：发到这个点，带幂等键', !!fe && fe.body.body === '周末下午人多' && !!fe.idk && fe.body.photos.length === 0, fe);
+    { const fl = await evs(pg, 'map_feel_submit');
+      T(F + ' 埋点：写感受 → map_feel_submit{ok:true}，不带内容', fl.length === 1 && fl[0].ok === true && !('body' in fl[0]), fl); }
     // 审核结果通知
     const tx = await E(pg, () => [ntfText({ kind: 'map_ok' }), ntfText({ kind: 'map_no' })]);
     T(F + ' 通知文案：通过 / 没通过', tx[0][0] === '你标的网球墙通过审核了' && tx[1][0] === '你标的网球墙这次没通过', tx);
