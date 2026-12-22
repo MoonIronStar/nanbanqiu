@@ -207,7 +207,9 @@ T('apply：要批的必须 approve 成功；不要批的 approve 必须是跳过
 // —— 仓库里的真实迁移：被拦的只能是「角色 / 切换身份 / 权限」类（本来就该所有者手动执行）；断言规则，不写死文件名（#95 复核第 6 条）
 const MIG = path.join(DIR, 'server/migrations'), files = fs.readdirSync(MIG).filter(f => MIG_NAME.test(f));
 // —— 撤不回口径（12-19，所有者原话「撤不回的留人工批」）：丢数据 / 改写数据要批，能从 git 恢复的照常自动
-const irr = (n, sql) => T(`撤不回要批：${n}`, irreversibleIssues(sql).length > 0, irreversibleIssues(sql));
+const irr = (n, sql) => T(`撤不回要批：${n}`, irreversibleIssues(sql).some(x => !x.auto), irreversibleIssues(sql));
+// 12-22（所有者「后续全部授权，改为自动化流程，不需要人工批准」）：只改写、不丢数据 = 自动执行，但 issue 要在（运行页 / PR 评论里列出）
+const warn = (n, sql) => T(`改写数据自动执行（不要批、但要列出）：${n}`, irreversibleIssues(sql).length > 0 && irreversibleIssues(sql).every(x => x.auto), irreversibleIssues(sql));
 const rev = (n, sql) => T(`能撤回不批：${n}`, irreversibleIssues(sql).length === 0, irreversibleIssues(sql));
 rev('建表、加列、替换函数、删重建策略、grant / revoke、删函数、insert 不覆盖', `create table if not exists a (id int); alter table users add column if not exists b text;
 create or replace function old_f() returns int language sql as $$ select 2 $$; drop policy if exists p on users; create policy p on users to nbq_service using (true);
@@ -229,10 +231,14 @@ irr('删列（带 column）', 'alter table users drop column if exists b;');
 irr('删列（省略 column）', 'alter table users add column if not exists c text, drop b;');
 irr('改列类型', 'alter table users alter column b type int using b::int;');
 irr('改列类型（set data type）', 'alter table users alter b set data type int;');
-irr('update', `update users set b = 'x';`);
+warn('update', `update users set b = 'x';`);
 irr('delete', 'delete from users where false;');
-irr('insert 覆盖', 'insert into a(id) values (1) on conflict (id) do update set id = 2;');
-irr('do 块里 update', `do $$ begin if true then update users set b = 'x'; end if; end $$;`);
+warn('insert 覆盖', 'insert into a(id) values (1) on conflict (id) do update set id = 2;');
+rev('事件字典 event_definitions 幂等 upsert（map_events / map_stats / ao_events 那类）', `insert into event_definitions (name, label) values ('map_open', '打开地图') on conflict (name) do update set label = excluded.label;
+insert into public.event_definitions (name) select 'x' on conflict (name) do update set name = excluded.name;`);
+irr('别的表 upsert 带 delete 的 do 块', `do $$ begin delete from event_definitions; end $$;`);
+irr('事件字典之外 delete / truncate', `delete from event_definitions; truncate users;`);
+warn('do 块里 update', `do $$ begin if true then update users set b = 'x'; end if; end $$;`);
 irr('do 块里调用函数', `do $$ begin perform job_x(); end $$;`);
 irr('顶层 select 调函数', 'select job_x();');
 irr('with … delete', 'with d as (delete from users returning id) select count(*) from d;');
@@ -244,6 +250,9 @@ rev('函数体里写 delete / drop 不算（定义函数不执行）', `create o
   fs.writeFileSync(f('20261219_a.sql'), 'drop table if exists a;\n'); fs.writeFileSync(f('20261219_b.sql'), 'create or replace function old_f() returns int language sql as $$ select 2 $$;\n');
   const a = run('20261219_a.sql'), b = run('20261219_b.sql');
   T('命令行 --irreversible：删表退出 1 且写明要批；替换函数退出 0', a.status === 1 && /撤不回，要所有者批准/.test(a.stdout) && b.status === 0, [a.stdout, b.stdout]);
+  fs.writeFileSync(f('20261222_u.sql'), "update users set b = 'x';\ninsert into event_definitions (name) values ('a') on conflict (name) do update set name = excluded.name;\n");
+  const u = run('20261222_u.sql');
+  T('命令行 --irreversible：update 退出 0（自动执行）但输出里列出「改写数据」；事件字典 upsert 不出现', u.status === 0 && /改写数据（自动执行）/.test(u.stdout) && !/event_definitions/.test(u.stdout) && !/要所有者批准/.test(u.stdout), u.stdout);
   fs.writeFileSync(f('20261219_c.sql'), 'create or replace function map_import(a text, b text, c text, d jsonb) returns int language sql as $$ delete from users returning 1 $$;\n');
   fs.writeFileSync(f('20261219_d.sql'), "select map_import('a', 'b', 'c', '[]'::jsonb);\n");
   const both = spawnSync('node', [path.join(DIR, 'tools/staging_migrate_check.mjs'), '--irreversible', f('20261219_c.sql'), f('20261219_d.sql')], { encoding: 'utf8' });
