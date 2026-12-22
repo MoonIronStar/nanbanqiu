@@ -3,6 +3,7 @@ import { setup } from '../lib/watch_wall_lib.mjs';
 const { T, done, call, admin, token, sw, path: DIR, loadSchema, c } = await setup();
 try {
   const again = loadSchema(c, 'nbq', DIR + '/server/migrations/20270117_watch_wall.sql'); T('迁移可以重复运行', !again.length, again.slice(0, 3));
+  const again2 = loadSchema(c, 'nbq', DIR + '/server/migrations/20270127_wall_export.sql'); T('导出迁移可以重复运行', !again2.length, again2.slice(0, 3));
   const A = await token('a'), B = await token('b'), D = await token('d');
   const ph = (who, n) => [{ key: `sb/${who}/wallphoto${n}.jpg`, w: 1200, h: 1600 }];
   T('迁移后现场墙默认关着', (await call('POST', '/api/watch/posts', A.tok, { wall: true, text: '', photos: [{ key: `sb/${A.uid}/wallphoto0.jpg` }] })).j?.error === 'watch_off');
@@ -29,6 +30,9 @@ try {
   T('普通看球帖带图 422', (await call('POST', '/api/watch/posts', A.tok, { text: 'x', photos: ph(A.uid, 'a9') })).s === 422);
   T('别人的照片键 422', (await call('POST', '/api/watch/posts', A.tok, { wall: true, text: '', photos: ph(B.uid, 'x1') })).s === 422);
   T('位置类别不认识 422', (await post(A, 'a5', { spot: 'roof' })).s === 422);
+  const cl = await admin.connect(); let mine; try { await cl.query('begin'); await cl.query(`select set_config('nbq.uid', $1, true)`, [A.uid]); mine = (await cl.query('select api_export_me() v')).rows[0].v; await cl.query('rollback') } finally { cl.release() }
+  const ex = mine?.watch?.posts?.find(x => x.id === id2);
+  T('导出含墙帖照片与位置类别', ex?.wall === true && ex.spot === 'stand' && ex.onsite === true && ex.photos?.[0]?.startsWith(`sb/${A.uid}/`), mine?.watch);
   const report = t => call('POST', '/api/reports', t.tok, { target_type: 'sb_post', target_id: id2, reason: 'harass', via: 'sideline' });
   const status = async () => (await admin.query('select status from sb_posts where id=$1', [id2])).rows[0].status;
   r = await report(B); T('一个账号举报：还在', r.s === 200 && await status() === 'visible', [r, await status()]);
