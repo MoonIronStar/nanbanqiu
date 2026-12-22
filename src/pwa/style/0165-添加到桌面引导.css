@@ -15,9 +15,6 @@
 .a2v-p svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .a2v-p b{display:block;font-size:15.5px;font-weight:600}
 .a2v-p span{display:block;margin-top:2px;font-size:13.5px;line-height:1.4;color:var(--ink2)}
-.a2o{width:100%;margin:20px 0 18px;padding:12px;border-radius:24px;background:var(--bg);display:flex;flex-direction:column;align-items:flex-end;gap:10px}
-.a2o-dots{width:44px;height:34px;border-radius:22px;background:#fff;box-shadow:0 0 0 2px var(--g);color:var(--g);font-weight:700;display:grid;place-items:center}
-.a2o .a2d-r{width:200px;height:44px;justify-content:center;font-size:15px}
 .a2v-more{width:100%}.a2v-more summary{list-style:none;cursor:pointer;min-height:44px;line-height:44px;font-size:14px;color:var(--mut)}.a2v-more summary::-webkit-details-marker{display:none}
 .a2v-more summary::after{content:" ›"}.a2v-more[open] summary::after{content:""}.a2v-more .pdsteps{text-align:left}.a2v.bm:has(.a2v-more[open]) .a2v-home{display:none}
 .a2v.bm .a2v-home{margin-bottom:4px}
@@ -141,3 +138,20 @@
 .gd-t2{display:block;margin-top:10px;font-size:16px;font-weight:600;line-height:1.4}
 .gd.sm{margin:14px 6px 18px;gap:16px}.gd.sm .gd-t1{font-size:14.5px;line-height:1.45;margin-top:4px}.gd.sm li+li::before{top:-14px;height:12px}
 .a2v .pn-ban{margin-bottom:14px}
+
+/* 微信整屏引导（12-22「B1 留白」）：盖在 #wxg 的深色底上，分享引导仍用原样式 */
+.wxf{position:absolute;inset:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;background:#fff;color:var(--ink);text-align:center;padding:calc(var(--sb) + 112px) 32px calc(18px + env(safe-area-inset-bottom))}
+.wxf-ar{position:absolute;right:22px;top:calc(var(--sb) + 12px);width:24px;height:56px;fill:none;stroke:var(--g);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.wxf img{flex:none;width:72px;height:72px;border-radius:22.37%}
+.wxf h3{margin-top:28px;font-size:24px;font-weight:600}
+.wxf p{margin-top:10px;font-size:14px;color:var(--mut)}
+.wxg .wxf ol{width:100%;flex:none;margin:44px 0 24px;gap:0;text-align:left}
+.wxg .wxf ol:before{content:none}
+.wxg .wxf li{min-height:58px;gap:14px;font-size:16px;border-top:1px solid var(--line)}
+.wxg .wxf li:last-child{border-bottom:1px solid var(--line)}
+.wxg .wxf li i{width:16px;height:auto;border:0;background:none;color:var(--mut);font-weight:400;font-size:13px}
+.wxf li b{letter-spacing:1px}
+.wxf-ft{width:100%;margin-top:auto}
+.wxg .wxf .btn{margin:0;background:var(--g);color:#fff}
+.wxg .wxf .a2v-l{margin-top:4px;color:var(--mut)}
+@media (max-height:600px){.wxf{padding-top:calc(var(--sb) + 62px)}.wxf img{width:52px;height:52px}.wxf h3{margin-top:14px;font-size:21px}.wxg .wxf ol{margin:18px 0 12px}.wxg .wxf li{min-height:46px;font-size:15px}.wxg .wxf .a2v-l{height:34px;margin-top:0}}

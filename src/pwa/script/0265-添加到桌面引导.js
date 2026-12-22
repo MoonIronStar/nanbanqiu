@@ -30,12 +30,17 @@ function a2vHow(){return `<div class="a2v"><span class="a2v-app"><img class="a2v
 const a2vSteps=a=>`<ol class="pdsteps gd sm">${a.map((t,i)=>`<li><span class="gd-n">${i+1}</span><b class="gd-t1">${t}</b></li>`).join('')}</ol>`;
 const a2vAndroid=()=>/Android|HarmonyOS|OpenHarmony/i.test(navigator.userAgent||'');
 const a2vHome=()=>`<div class="a2v-home" aria-hidden="true"><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><span class="me"><img src="/icons/icon-180.png" alt=""></span><i class="a"></i><i class="a"></i><div class="a2v-dock"></div></div>`;
+// 微信内置浏览器：整屏，细箭头指右上角 ···（12-22 所有者选「B1 留白」；底部弹层指不到右上角）。later = 「暂不」的动作名；extra = 底部附加链接
+function wxFull(later,extra){const and=a2vAndroid(),to=and?'浏览器':' Safari ';
+  return `<div class="wxf"><svg class="wxf-ar" viewBox="0 0 24 56" aria-hidden="true"><path d="M12 54V3M4 11l8-8 8 8"/></svg>
+  <img src="/icons/icon-180.png" alt=""><h3>请在${to}中打开</h3><p>${and?'即':'添加到桌面后，'}可接收球局提醒</p>
+  <ol><li><i>1</i>点右上角 <b>···</b></li><li><i>2</i>选择「${and?'在浏览器打开':'在 Safari 中打开'}」</li></ol>
+  <div class="wxf-ft"><button class="btn btn-p" data-a="a2hsLink">复制链接</button><button class="a2v-l" data-a="${later}">暂不</button>${extra||''}</div></div>`}
 function a2vHtml(k){
-  if(k==='open'){const ua=navigator.userAgent||'',and=a2vAndroid(),wx=/MicroMessenger/i.test(ua),to=and?'浏览器':'Safari',sp=and?'':' ';   // 安卓的 App 内置浏览器走这里（11-27 起误写成「打开 Safari」，安卓没有 Safari）
-    // 微信能从右上角菜单直接换：画出菜单，不写步骤；别的浏览器只能复制链接：一句话
+  if(k==='open'){const and=a2vAndroid(),to=and?'浏览器':'Safari',sp=and?'':' ';   // 安卓的 App 内置浏览器走这里（11-27 起误写成「打开 Safari」，安卓没有 Safari）
+    // 微信不走这里（整屏指向右上角，见 wxFull）；别的浏览器只能复制链接：一句话
     return `<div class="a2v"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><h2 class="a2v-t sm">用${sp}${to}${sp}打开</h2>
-      <p class="a2v-s">${wx?'才能放到桌面':`复制链接，到${sp}${to}${sp}粘贴`}</p>
-      ${wx?`<div class="a2o"><span class="a2o-dots">···</span><div class="a2d-r hit"><span>${and?'在浏览器打开':'在 Safari 中打开'}</span></div></div>`:''}</div>
+      <p class="a2v-s">复制链接，到${sp}${to}${sp}粘贴</p></div>
       <button class="btn btn-p" data-a="a2hsLink">复制链接</button><button class="a2v-l" data-a="a2hsLater">以后再说</button>`}   // 只剩两个选项：「桌面上已经有了」不让用户自己选——有没有图标由系统判断（服务器确认从图标打开过就永久不再提示）
   if(k==='go'){const ho=typeof HO_READY!=='undefined'&&HO_READY;
     return `<div class="a2v"><h2 class="a2v-t sm">放好了吗？</h2><p class="a2v-s">${ho?'点桌面图标打开，自动登录':'点桌面图标打开，登录一次'}</p>${a2vHome()}</div>
@@ -53,7 +58,9 @@ const A2V_BM_STEPS=['长按图标，点「删除书签」','点「≡」→「�
 function a2hsBookmark(){openSheet(`<div class="a2v bm"><h2 class="a2v-t sm">从桌面图标打开</h2><p class="a2v-s">浏览器里收不到提醒</p>${a2vHome()}
   <details class="a2v-more"><summary>点开还有地址栏？</summary>${a2vSteps(A2V_BM_STEPS)}</details></div>
   <button class="btn btn-p" data-a="close">好的</button>`)}
-function a2hsScreen(k,gate){A2V.k=k;if(gate!==undefined)A2V.gate=gate;openSheet(a2vHtml(k));
+function a2hsScreen(k,gate){A2V.k=k;if(gate!==undefined)A2V.gate=gate;
+  if(k==='open'&&/MicroMessenger/i.test(navigator.userAgent||'')){closeSheet();$('#wxg').innerHTML=wxFull('a2hsLater');$('#wxg').hidden=false;return}
+  openSheet(a2vHtml(k));
   if(k==='how')UI.sheetBack=A2V.gate&&typeof authAnyway==='function'?authAnyway:a2hsDismiss;   // 演示屏没有「以后再说」按钮：下滑 / 点遮罩就是「以后再说」。登录前拦截里等于「先在浏览器里用」——直接接着进登录，不用用户再点一次登录
   else if(k==='and')UI.sheetBack=a2hsDismiss;
   else if(A2V.gate&&typeof gateDismiss==='function')UI.sheetBack=gateDismiss;   // 登录前拦截：openSheet 每次都会清掉 sheetBack，所以每换一屏（回来后自动换成「放好了吗」、点「再看一遍」）都要重新挂，否则划掉弹层就不记「以后再说」，下一次点登录又弹一遍

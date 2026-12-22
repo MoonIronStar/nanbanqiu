@@ -171,14 +171,12 @@ function openPoster(id){const c=api.get(id);return NbqShare.open({key:'game',met
   make:()=>posterBlob(c),preview:(k,M)=>M(POSTER_W),text:()=>xhsText(c),file:()=>`nanbanqiu-${id}.png`})}
 
 /* 微信 / 主屏幕 / 推送 */
-function openWxGuide(){const and=/Android|HarmonyOS|OpenHarmony/i.test(navigator.userAgent||''),to=and?'浏览器':' Safari ';   // to 带空格：中英之间
-  $('#wxg').hidden=false;$('#wxg').innerHTML=`<svg class="arrow" viewBox="0 0 100 100" fill="none" stroke="#C6EA3D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 92 C 30 52, 55 32, 84 14"/><path d="M67 11 L85 13 L80 30"/></svg>
-  ${a2n(`<h3>用 Safari 打开</h3><p class="lead">微信里收不到通知。换到 Safari，<em>不再弹提示</em>，有人申请时<em>第一时间</em>通知你</p>
+function openWxGuide(){
+  $('#wxg').hidden=false;$('#wxg').innerHTML=a2n(`<svg class="arrow" viewBox="0 0 100 100" fill="none" stroke="#C6EA3D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 92 C 30 52, 55 32, 84 14"/><path d="M67 11 L85 13 L80 30"/></svg>
+  <h3>用 Safari 打开</h3><p class="lead">微信里收不到通知。换到 Safari，<em>不再弹提示</em>，有人申请时<em>第一时间</em>通知你</p>
   <div class="ntf"><svg class="ic"><use href="#logo"/></svg><div><b>南伴球<small>现在</small></b><span>Grace 申请加入你周六 9:00 的球局</span></div></div>
-  <ol><li><i>1</i><div>点击右上角 <span class="kbd">···</span></div></li><li><i>2</i><div>选择「在 Safari 中打开」<small>Android 选「在浏览器打开」</small></div></li></ol><p class="lead" style="margin-top:10px">打开后按提示添加到主屏幕，在桌面图标里登录一次即可</p>`,`<h3>用${to}打开</h3><p class="lead">才能收到<em>回复提醒</em></p>
-  <div class="ntf"><svg class="ic"><use href="#logo"/></svg><div><b>南伴球<small>现在</small></b><span>Grace 申请加入你周六 9:00 的球局</span></div></div>
-  <ol><li><i>1</i><div>点右上角 <span class="kbd">···</span></div></li><li><i>2</i><div>选「${and?'在浏览器打开':'在 Safari 中打开'}」</div></li></ol>`)}
-  <button class="btn" data-a="wxclose">知道了</button>${a2pHaveBtn('a2v-l')}`}
+  <ol><li><i>1</i><div>点击右上角 <span class="kbd">···</span></div></li><li><i>2</i><div>选择「在 Safari 中打开」<small>Android 选「在浏览器打开」</small></div></li></ol><p class="lead" style="margin-top:10px">打开后按提示添加到主屏幕，在桌面图标里登录一次即可</p>
+  <button class="btn" data-a="wxclose">知道了</button>${a2pHaveBtn('a2v-l')}`,wxFull('wxclose',a2pHaveBtn('a2v-l')))}
 // 添加到主屏幕（10-29 重做）：按浏览器给最直白的步骤，每一步配和真实界面一致的图标；没有演示按钮
 // iOS Safari：底部工具栏的分享（新版 Safari 工具栏收起时，在地址栏的 ≡ / ⋯ 菜单里）→ 添加到主屏幕 → 添加
 // iOS 其他浏览器 / App 内置浏览器：先换到 Safari（复制链接）；安卓 Chrome：能一键就一键（beforeinstallprompt），否则 ⋮ 菜单

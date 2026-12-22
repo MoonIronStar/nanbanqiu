@@ -76,19 +76,23 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   await s.ctx.close();
 
   // ② 其他浏览器 / App 内置浏览器：先换 Safari
-  for (const [k, re] of [['ios_other', /复制链接，到 Safari 粘贴/], ['inapp', /才能放到桌面[\s\S]*在 Safari 中打开/]]) {
+  for (const [k, re] of [['ios_other', /复制链接，到 Safari 粘贴/]]) {
     s = await mk(UAS[k], true); await s.open(); t = await s.txt();
-    T(`② ${k}：「用 Safari 打开」+ 一句说明 / 菜单示意 + 复制链接，不进三步`, /用 Safari 打开/.test(t) && re.test(t) && await s.pg.evaluate(() => !!document.querySelector('[data-a="a2hsLink"]') && !!document.querySelector('#sheet [data-a="a2hsLater"]') && !document.querySelector('#sheet [data-a="a2hsHave"]') && !document.querySelector('.a2s')), t);
+    T(`② ${k}：「用 Safari 打开」+ 一句说明 + 复制链接，不进三步`, /用 Safari 打开/.test(t) && re.test(t) && await s.pg.evaluate(() => !!document.querySelector('[data-a="a2hsLink"]') && !!document.querySelector('#sheet [data-a="a2hsLater"]') && !document.querySelector('#sheet [data-a="a2hsHave"]') && !document.querySelector('.a2s')), t);
     T(`② ${k}：没有脚本错误`, s.errs.length === 0, s.errs); await s.ctx.close() }
 
-  // ②b 安卓的 App 内置浏览器（微信等）：说「浏览器」不说 Safari / iPhone；微信里画出「··· → 在浏览器打开」；其他给「复制链接 → 打开粘贴」
+  // ② / ②b 微信内置浏览器：整屏指向右上角（12-22「B1 留白」），两步 + 复制链接 / 暂不；安卓说「浏览器」不说 Safari
   const AWX = 'Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0 Mobile Safari/537.36 MicroMessenger/8.0.50';
-  s = await mk(AWX, true); await s.open(); t = await s.txt();
-  T('②b 安卓微信：画出菜单「··· → 在浏览器打开」，不提 Safari / iPhone', /用浏览器打开/.test(t) && /···/.test(t) && /在浏览器打开/.test(t) && !/Safari|iPhone/.test(t) && await s.pg.evaluate(() => !!document.querySelector('#sheet .a2o')), t); await s.ctx.close();
-  s = await mk(UAS.inapp, true); await s.open(); t = await s.txt();
-
+  for (const [k, ua, re, no] of [['② iPhone 微信', UAS.inapp, /请在 Safari 中打开[\s\S]*···[\s\S]*在 Safari 中打开/, /桌面上已经有了/], ['②b 安卓微信', AWX, /请在浏览器中打开[\s\S]*···[\s\S]*在浏览器打开/, /Safari|iPhone|桌面上已经有了/]]) {
+    s = await mk(ua, true); await s.open(); t = await s.pg.evaluate(() => document.querySelector('#wxg').innerText);
+    T(`${k}：整屏两步 + 复制链接 + 暂不，不开底部弹层`, re.test(t) && !no.test(t) && await s.pg.evaluate(() => !document.querySelector('#wxg').hidden && !!document.querySelector('#wxg [data-a="a2hsLink"]') && !document.querySelector('#sheet').classList.contains('show')), t);
+    await s.click('#wxg [data-a="a2hsLink"]'); await s.pg.settle(300);
+    T(`${k}：「已复制」提示盖在整屏上面`, await s.pg.evaluate(() => +getComputedStyle(document.querySelector('#toast')).zIndex > +getComputedStyle(document.querySelector('#wxg')).zIndex));
+    await s.click('#wxg [data-a="a2hsLater"]');
+    T(`${k}：「暂不」收起整屏`, await s.pg.evaluate(() => document.querySelector('#wxg').hidden));
+    T(`${k}：没有脚本错误`, s.errs.length === 0, s.errs); await s.ctx.close() }
   s = await mk(IOS + 'Mobile/15E148 xhsdiscover/8.0', true); await s.open(); t = await s.txt();
-  T('②c iPhone 内置浏览器（非微信）：一句「复制链接，到 Safari 粘贴」，没有菜单示意', /复制链接，到 Safari 粘贴/.test(t) && await s.pg.evaluate(() => !document.querySelector('#sheet .a2o')), t); await s.ctx.close();
+  T('②c iPhone 内置浏览器（非微信）：一句「复制链接，到 Safari 粘贴」，没有菜单示意', /复制链接，到 Safari 粘贴/.test(t) && await s.pg.evaluate(() => document.querySelector('#wxg').hidden), t); await s.ctx.close();
   // ②d 书签图标屏：三步用同一套序号样式，不再是一堵小字
   s = await mk(UAS.ios_safari, true); await s.pg.evaluate(() => a2hsBookmark()); await s.pg.settle(300); t = await s.txt();
   T('②d 书签图标屏：默认只说「从桌面图标打开」+ 桌面示意，重装三步收起', /从桌面图标打开/.test(t) && !/删除书签/.test(t) && await s.pg.evaluate(() => !!document.querySelector('#sheet .a2v-home') && !document.querySelector('#sheet details').open), t);
