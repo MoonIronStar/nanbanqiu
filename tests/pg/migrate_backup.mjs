@@ -116,6 +116,43 @@ try {
     T('级联删掉的子、孙表按备份逐行恢复', await snap() === before);
     await p3.end() }
 
+  // —— 恢复演练（复盘 S2）：每类「备份 → 迁移 → nbq_backup.restore → 逐行相等」——
+  c.createdb('nbq4');
+  { const p4 = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq4', max: 1 }), q4 = s => p4.query(s);
+    await q4(`create table par (id int primary key, note text);
+      create table t (id int generated always as identity primary key, par int references par(id) on delete cascade, n numeric, s text not null, up text generated always as (upper(s)) stored);
+      create table nopk (a int, b jsonb); create table fired (id int);
+      create function tg() returns trigger language plpgsql as $$ begin insert into fired values (1); return new; end $$;
+      insert into par values (1, 'x'), (2, 'y'); insert into t (par, n, s) values (1, 3, 'a'), (2, 4, 'b'), (null, 5, 'c');
+      insert into nopk values (1, '{"k":1}'), (2, '{"k":2}');
+      create trigger tg after insert or update on t for each row execute function tg();`);
+    const dump = async () => (await q4(`select (select jsonb_agg(x order by id) from par x) par, (select jsonb_agg(x order by id) from t x) t, (select jsonb_agg(x order by a) from nopk x) nopk`).catch(e => ({ rows: [e.code] }))).rows.map(r => JSON.stringify(r)).join();
+    const fired = async () => (await q4('select count(*)::int n from fired')).rows[0].n;
+    const before = await dump(); let n = 400;
+    for (const [name, mig, tables] of [
+      ['删行（父表级联子表）', 'delete from par where id = 1;', ['par', 't']],
+      ['删列', 'alter table par drop column note;', ['par']],
+      ['删表', 'drop table nopk;', ['nopk']],
+      ['改列类型', 'alter table t alter column n type int using n::int; update t set n = n * 10;', ['t']],
+      ['update', "update t set s = 'z', n = null; update par set note = 'gone';", ['t', 'par']],
+      ['truncate', 'truncate par cascade;', ['par', 't']],
+      ['没有主键的表删行', 'delete from nopk where a = 1;', ['nopk']],
+    ]) { const run = ++n;
+      await q4(backupSql({ run, plan: batchPlan([mig], irreversibleIssues(mig)) })); await q4(mig); const broke = await dump(), c0 = await fired();
+      let err = null; try { for (const tb of tables) await q4(`select nbq_backup.restore('r${run}', '${tb}')`) } catch (e) { err = e.message }
+      const after = await dump();
+      T('恢复演练：' + name, broke !== before && !err && after === before, err || after);
+      T('恢复演练：' + name + '：不触发业务触发器', await fired() === c0) }
+    await q4(backupSql({ run: 450, plan: { all: false, tables: ['t'] } })); await q4("update t set s = 'bad'"); await q4('update t set n = 99');
+    await q4(`select nbq_backup.restore('r450', 't', array['s'])`);
+    const two = (await q4('select s, n::int n from t order by id')).rows;
+    T('只撤回指定列，别的列保留迁移后的值', two.map(r => r.s).join() === 'a,b,c' && two.every(r => r.n === 99), two);
+    let e450 = null; try { await q4(`select nbq_backup.restore('r450', 'nope')`) } catch (e) { e450 = e.message }
+    T('没备份过的表：明确报错', /nbq_restore_no_backup/.test(e450 || ''), e450);
+    await q4('create role plain');
+    T('别的角色不能执行恢复函数', !(await q4(`select has_function_privilege('plain', 'nbq_backup.restore(text,text,text[])', 'execute') x`)).rows[0].x);
+    await p4.end() }
+
   // 不用备份的迁移（替换函数）→ 空 SQL
   T('替换函数：不用备份', backupSql({ run: 106, plan: backupPlan(irreversibleIssues('create or replace function f() returns int language sql as $$ select 1 $$;')) }) === '');
   T('表名不合法就拒绝生成', (() => { try { backupSql({ run: 1, plan: { all: false, tables: ['a; drop table x'] } }); return false } catch { return true } })());
