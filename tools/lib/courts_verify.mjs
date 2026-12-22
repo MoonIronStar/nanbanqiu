@@ -20,11 +20,12 @@ export function zoneVerdict(code, scheme) {
   if (/^(UGZ|CDZ|CCZ|PDZ|ACZ|DZ|ERZ|UFZ|PUZ\d)\d*$/.test(c)) return ['manual', 'zone_other_public_or_new'];   // 新区开发（公园还没改分区）、其他公共用地
   return ['manual', 'zone_rural_or_other'];
 }
-// GeoJSON（经度在前）点在面内：Polygon / MultiPolygon，只看外圈
+// GeoJSON（经度在前）点在面内：Polygon / MultiPolygon，在外圈里且不在任何洞里（12-22 试跑：道路分区 TRZ 是一张带几千个洞的大网，只看外圈会把公园里的点判成道路）
 const inRing = (lng, lat, r) => { let ok = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [x1, y1] = r[i], [x2, y2] = r[j];
   if ((y1 > lat) !== (y2 > lat) && lng < (x2 - x1) * (lat - y1) / (y2 - y1) + x1) ok = !ok } return ok };
-export const inGeo = (lat, lng, g) => !!g && (g.type === 'Polygon' ? inRing(lng, lat, g.coordinates[0])
-  : g.type === 'MultiPolygon' ? g.coordinates.some(p => inRing(lng, lat, p[0])) : false);
+const inPoly = (lng, lat, rings) => inRing(lng, lat, rings[0]) && !rings.slice(1).some(h => inRing(lng, lat, h));
+export const inGeo = (lat, lng, g) => !!g && (g.type === 'Polygon' ? inPoly(lng, lat, g.coordinates)
+  : g.type === 'MultiPolygon' ? g.coordinates.some(p => inPoly(lng, lat, p)) : false);
 // WFS 返回的分区要素 → 这个点所在那一块的分区代码和规划方案（字段名按名字找，Vicmap 改大小写也认）
 export function zoneOfFeatures(lat, lng, feats) {
   const f = (feats || []).find(x => inGeo(lat, lng, x.geometry)) || (feats || []).length === 1 && feats[0];

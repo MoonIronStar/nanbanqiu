@@ -12,6 +12,8 @@ T('都市区认大小写、连字符、后缀', isMetro('GLEN EIRA') && isMetro(
 T('Greater Bendigo / Greater Shepparton 不算都市区（不能因为含 Melbourne 之类的词误中）', !isMetro('Greater Bendigo') && !isMetro('Greater Shepparton') && !isMetro('Melbourne Airport'));
 const sq = (x, y, d) => ({ type: 'Polygon', coordinates: [[[x - d, y - d], [x + d, y - d], [x + d, y + d], [x - d, y + d], [x - d, y - d]]] });
 T('GeoJSON 点在面内（经度在前）', inGeo(-37.8, 145, sq(145, -37.8, 0.01)) && !inGeo(-37.8, 145.05, sq(145, -37.8, 0.01)));
+T('点在洞里不算在面内（道路分区那种带洞的大网）', !inGeo(-37.8, 145, { type: 'Polygon', coordinates: [sq(145, -37.8, 0.05).coordinates[0], sq(145, -37.8, 0.01).coordinates[0]] }) && inGeo(-37.8, 145.03, { type: 'Polygon', coordinates: [sq(145, -37.8, 0.05).coordinates[0], sq(145, -37.8, 0.01).coordinates[0]] }));
+T('带洞的道路网 + 公园两块要素：挑公园', zoneOfFeatures(-37.8, 145, [{ geometry: { type: 'Polygon', coordinates: [sq(145, -37.8, 0.05).coordinates[0], sq(145, -37.8, 0.01).coordinates[0]] }, properties: { zone_code: 'TRZ2', lga: 'CASEY' } }, { geometry: sq(145, -37.8, 0.01), properties: { zone_code: 'PPRZ', lga: 'CASEY' } }]).zone === 'PPRZ');
 T('MultiPolygon 任一块包含就算', inGeo(-37.9, 145.1, { type: 'MultiPolygon', coordinates: [sq(145, -37.8, 0.01).coordinates, sq(145.1, -37.9, 0.01).coordinates] }));
 const feats = [{ geometry: sq(145.002, -37.8, 0.001), properties: { ZONE_CODE: 'GRZ1', LGA: 'Casey' } }, { geometry: sq(145, -37.8, 0.001), properties: { zone_code: 'PPRZ', scheme_name: 'Casey' } }];
 T('分区要素：挑点所在那一块（边界旁两块时不拿错）', JSON.stringify(zoneOfFeatures(-37.8, 145, feats)) === '{"zone":"PPRZ","scheme":"Casey"}', zoneOfFeatures(-37.8, 145, feats));
