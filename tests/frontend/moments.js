@@ -58,6 +58,9 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       T(`${tag} 弹层开着时让路`, r.sheet);
       const k = await pg.evaluate(() => ({ first: MOM_REG.kind_first({ data: {} }), n30: MOM_REG.kind_n({ data: { n: 30 } }), recap: MOM_REG.recap({ key: 'kind', data: { n: 4 } }).t, mixed: momPick([{ id: 1, kind: 'games', key: '10', data: { n: 10, mates: 2 }, happened_at: '2026-10-10' }, { id: 2, kind: 'kind_first', key: '', data: {}, happened_at: '2026-10-01' }]).m.id,
         priv: (() => { const g = GAMES.find(x => x.status !== 'cancelled' && PARTS.some(p => p.game_id === x.id && p.user_id === ME.id && p.status === 'approved')); return g ? (rcHTML(g.id).match(/rc-priv">([^<]*)/) || [])[1] : '好印象会送给 TA' })() }));
+      const s = await pg.evaluate(() => ({ p3: MOM_REG.partner({ data: { n: 3, name: 'Amy' } }), p10: MOM_REG.partner({ data: { n: 10, name: 'Amy' } }), pin: MOM_REG.pin({ data: { layer: 'wall', suburb: 'X' } }), codes: ['first', 'ten', 'fifty', 'hundred', 'host10', 'night', 'early', 'surface', 'explorer', 'streak', 'kudos', 'partner'].filter(c => ![['first_game', {}], ['games', { n: 10 }], ['games', { n: 50 }], ['games', { n: 100 }], ['host10', {}], ['night', {}], ['early', {}], ['surface', {}], ['explorer', {}], ['streak', {}], ['kind_n', { n: 30 }], ['partner', { n: 10 }]].some(([k, d]) => (MOM_REG[k]({ key: '', data: d }).b || []).includes(c))) }));
+      T(`${tag} 相遇 / 贡献：第 3 场轻卡、第 10 场仪式、标墙的话`, s.p3.lv === 1 && s.p10.lv === 2 && s.p10.t === '和 Amy 的第 10 场' && s.pin.t.includes('这面墙'), s);
+      T(`${tag} 12 枚徽章都有对应时刻接管`, s.codes.length === 0, s.codes);
       T(`${tag} 善意：文案不署名、30 人覆盖好球友徽章、合集单独的话、优先于足迹`, k.first.th === 'kind' && k.n30.lv === 3 && k.n30.b[0] === 'kudos' && k.recap === '这段时间大家记住的你' && k.mixed === 2, k);
       T(`${tag} 赛后卡说明好印象会送给对方`, /好印象会送给 TA/.test(k.priv), k.priv);
     } else T(`${tag} 不弹任何时刻、不发请求`, r.on === false && !r.shown && !r.tip && r.posted.length === 0, r);
