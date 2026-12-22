@@ -201,6 +201,8 @@ const sbPage = (req, cur = 'before') => {   // 查询参数：before（游标）
 // 帖子的 photos（#393 P2，只加不改）：[{ idx, w, h, state, url?, t?, b? }]；url / t / b 是签名地址（photo_sign.mjs），缺省 = 不可见：
 //   ok 给 url（原图）/ t / b；blurred（打码）只给 b；removed（行级权限只让作者读到）一个都不给。没配密钥 = 都不给，只剩 state / 宽高。
 //   仅作者可见的帖子（public = false：过 24 小时 / 被后台隐藏）的地址带 p=1。只查有图的帖子（photo_count > 0），没图的一条都不多查。
+// 现场墙开关关着时，两个详情接口也读不到墙帖（迁移前没有 wall 列 = 不拦）
+const wallGate = async (q, id) => { if ((await one(q, "select (to_jsonb(w) ->> 'wall')::boolean as w from watch_post w where post_id = $1", [id]))?.w) await q('select watch_wall_gate()'); };
 async function sbPhotos(q, d, posts) {
   const withPh = posts.filter(x => x.photo_count > 0), by = new Map();
   if (withPh.length) {
@@ -644,6 +646,7 @@ const ROUTES = {
   // 帖子详情 + 回复（按时间正序，最多 200 条）；看不到的（过期别人的 / 被屏蔽 / 隐藏 / 已删）和不存在的一样 404
   'GET /api/sideline/posts/:id': (req, d, p) => act(req, d, p, async (q, b, x) => {
     const post = (await q(SB_POST_SQL, [x.id])).rows[0]; if (!post) throw Object.assign(new Error('not_found'), { code: 'P0001' });
+    await wallGate(q, x.id);
     const replies = (await q(SB_REPLIES_SQL, [x.id])).rows, uids = [...new Set([post.user_id, ...replies.flatMap(r => [r.user_id, r.to_user])].filter(Boolean))];
     const tid = post.topic_id ? (await q(SB_TOPICS_SQL, [[post.topic_id]])).rows : [];
     return { post: (await sbPhotos(q, d, [post]))[0], replies, topics: Object.fromEntries(tid.map(t => [t.id, t])),
@@ -688,6 +691,7 @@ const ROUTES = {
     const n = lim ?? 20, out = await sbPosts(q, d, (await q(WATCH_FEED_SQL, [session, player, kind, ts, id, n + 1, u.get('mine') === '1'])).rows, n); return watchMeets(q, out, out.posts, 3) }, { body: false, anon: true }),
   'GET /api/watch/posts/:id': (req, d, p) => act(req, d, p, async (q, b, x) => {
     const post = (await q(WATCH_POST_SQL, [x.id])).rows[0]; if (!post) throw Object.assign(new Error('not_found'), { code: 'P0001' });
+    await wallGate(q, x.id);
     const replies = (await q(SB_REPLIES_SQL, [x.id])).rows, uids = [...new Set([post.user_id, ...replies.flatMap(r => [r.user_id, r.to_user])].filter(Boolean))];
     const out = { post: (await sbPhotos(q, d, [post]))[0], replies, profiles: Object.fromEntries((await q(SB_PROFILES_SQL, [uids])).rows.map(r => [r.id, r])) };
     return watchMeets(q, out, [out.post]) }, { ids: ['id'], body: false, anon: true }),
