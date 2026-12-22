@@ -54,7 +54,8 @@ setInterval(anFlush,10000);
 function anPage(screen){if(!screen)return;const now=Date.now();if(AN.pv&&AN.pv.screen===screen)return;
   if(AN.pv)track('page_time',{screen:AN.pv.screen,ms:now-AN.pv.t});AN.pv={screen,t:now};track('page_view',{screen,entry:AN.entry})}
 function anBase(){if(typeof UI==='undefined')return'';if(AN_BUILD==='pwa')return UI.detail?'game_detail':UI.tab||'disc';return UI.landing?'landing':UI.sel?'game_detail':UI.tab||'disc'}
-function anOverlayOn(){const on=id=>{const x=document.getElementById(id);return !!(x&&x.classList.contains('show'))};return AN.overlay==='notif'?on('pop'):on('sbg')||on('mbg')}
+const anOvls=[];function anOverlayReg(re,fn){anOvls.push([re,fn])}   // 页面型覆盖层登记：[名字正则, 现在还开着吗]；没登记的名字走下面的弹层判断（地图页、看球页等整页覆盖层用）
+function anOverlayOn(){const o=AN.overlay&&anOvls.find(x=>x[0].test(AN.overlay));if(o){try{return !!o[1]()}catch(e){return false}}const on=id=>{const x=document.getElementById(id);return !!(x&&x.classList.contains('show'))};return AN.overlay==='notif'?on('pop'):on('sbg')||on('mbg')}
 function anSync(){if(AN.overlay&&!anOverlayOn())AN.overlay=null;anPage(AN.overlay||anBase())}
 function anOverlay(name){AN.overlay=name;anPage(name)}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(AN.pv){track('page_time',{screen:AN.pv.screen,ms:Date.now()-AN.pv.t});AN.pv.t=Date.now()}track('app_hide');anFlush()}
