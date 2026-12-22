@@ -94,9 +94,11 @@ begin
   if exists (select 1 from unnest(named) x join pg_class r on r.oid = to_regclass(format('public.%I', x)) where r.relkind in ('v', 'm')) then wide := true; end if;
   -- 点名表 + 沿外键引用它们的子 / 孙表（级联删除、置空、改键、truncate cascade 都会带到；不分动作，宁可多备）
   if not wide then
+    -- 分区表：外键可能直接指向某个分区，点名表和每个子表都连同各分区一起往下找
     ts := array(with recursive g(id) as (
-        select to_regclass(format('public.%I', x))::oid from unnest(named) x
-        union select c.conrelid from pg_constraint c join g on c.confrelid = g.id where c.contype = 'f')
+        select p.id from unnest(named) x, lateral (select to_regclass(format('public.%I', x))::oid as id union select relid::oid from pg_partition_tree(to_regclass(format('public.%I', x)))) p
+        union select p.id from pg_constraint c join g on c.confrelid = g.id,
+          lateral (select c.conrelid as id union select relid::oid from pg_partition_tree(c.conrelid)) p where c.contype = 'f')
       select distinct r.relname::text from g join pg_class r on r.oid = coalesce(pg_partition_root(g.id), g.id)
         join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' order by 1);
     -- 这些表上有用户触发器：触发器可能改别的表，静态看不出 → 整库
