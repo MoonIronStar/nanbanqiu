@@ -43,7 +43,8 @@ begin
     end if;
     -- 先审后发：注册不满 24 小时，或还没有过任何一张过审照片
     hold := exists (select 1 from users where id = u and created_at > now() - interval '24 hours')
-         or not exists (select 1 from sb_photos f join sb_posts q on q.id = f.post_id where q.user_id = u and q.deleted_at is null and f.review = 'ok');
+         or not exists (select 1 from sb_photos f join sb_posts q on q.id = f.post_id where q.user_id = u and q.deleted_at is null and f.review = 'ok' and f.reviewed_at is not null)
+         or exists (select 1 from sb_photos f join sb_posts q on q.id = f.post_id where q.user_id = u and f.review = 'removed');   -- 默认 ok 不算过审：要后台看过；被下架过照片的回到先审
   end if;
   if b ~* '(https?://|www\.|[a-z0-9-]+\.(com|net|org|au|cn|io|me|co)(\M|/))' then perform nbq_err('message_link'); end if;
   if b ~ '(转票|出票|加价|收票|转让.{0,3}票|票.{0,3}转让)' then perform nbq_err('watch_ticket_trade'); end if;
