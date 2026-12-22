@@ -134,4 +134,11 @@ T('拿不到场景清单 → 不放行', am(AUTO(SC[0]), { scenarios: null }).le
 T('自检场景和被后续撤销的场景不能拿来顶替', !SC.some(n => /只改内存|不再显示「已举报」/.test(n)));
 T('两行还在但没勾 + 有自动覆盖 → 过', am(AUTO(SC[0]) + R1 + R2).length === 0);
 T('没写值、或模板说明没删 → 照旧要求两项', ['', '（全栈测试覆盖了就写场景名）'].every(v => am(AUTO(v)).some(x => /缺真机项/.test(x))));
+// 复盘 A3：「入口清单：无」不要求两项持久化真机（#1647 因此停着）；登录 / 会话 / Service Worker 路径仍要求
+{ const NONE = '入口清单：无（只读统计页，不写用户数据）\n' + BIG, persist = r => r.some(x => /缺真机项|刷新后还在|换设备/.test(x));
+  for (const m of [false, true]) T(`无用户数据 + 较大风险 → 不要求持久化两项（merge=${m}）`, !persist(checkBody(NONE, SRC, { merge: m })) && !persist(checkBody(NONE + R1 + R2, SRC, { merge: m })), checkBody(NONE, SRC, { merge: m }));
+  for (const f of ['sw.js', 'docs/应急/sw_selfdestruct.js', 'functions/_middleware.js', 'server/admin/auth.mjs', 'server/api/auth.mjs', 'src/shared/script/0130-API.js', 'src/shared/script/0495-接口调用.js', 'src/shared/script/0200-登录.js', 'server/migrations/20261117_login_handoff.sql'])
+    T('无用户数据但改到登录 / 会话 / SW：仍要求 ' + f, persist(checkBody(NONE, [f])));
+  T('路径看不出、新增行里动令牌 → 仍要求', persist(checkBody(NONE, SRC, { src: { [SRC[0]]: ["localStorage.setItem('refresh_token', t)"] } })));
+  T('没写「无」→ 照旧要求', persist(checkBody(TBL + BIG, SRC))); }
 console.log(`\npr_body_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
