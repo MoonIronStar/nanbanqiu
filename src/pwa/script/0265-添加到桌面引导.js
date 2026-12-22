@@ -17,15 +17,15 @@ const A2V_SHARE=a2vSvg('<path d="M12 15V3.5M8 7l4-4 4 4"/><path d="M7 10H6a1.5 1
   A2V_MARK=a2vSvg('<path d="M6 4h12v17l-6-4-6 4z"/>'),A2V_FIND=a2vSvg('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/>'),
   A2V_PLUS=a2vSvg('<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7M8.5 12h7"/>');
 function a2vHow(){return `<div class="a2v"><span class="a2v-app"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><em aria-hidden="true">1</em></span><h2 class="a2v-t sm">放到桌面</h2><p class="a2v-s">球友回复，马上知道</p></div>
-  <div class="a2d" data-step="0" aria-hidden="true"><div class="a2d-pg"><i></i><i></i><i></i><i></i></div>
+  <div class="a2d" data-step="0" data-a="a2hsFlip" aria-hidden="true"><div class="a2d-pg"><i></i><i></i><i></i><i></i></div>
     <div class="a2d-bar"><span class="a2d-lp gl">${a2vSvg('<path d="m14.5 5.5-6 6.5 6 6.5"/>')}${a2vSvg('<path d="m9.5 5.5 6 6.5-6 6.5"/>')}</span>
       <span class="a2d-url gl"><span class="a2d-mb">${a2vSvg('<path d="M5 7.5h14M5 12h14M5 16.5h14"/>')}</span><em>nanbanqiu.app</em></span>
       <span class="a2d-rp gl">${a2vSvg('<rect x="4" y="6" width="12" height="12" rx="2.5"/><path d="M8 3h10a2 2 0 0 1 2 2v10"/>')}</span></div>
     <div class="a2d-pop gl"><div class="a2d-r hit"><span>分享</span>${A2V_SHARE}</div><div class="a2d-r f"><span>添加书签</span>${A2V_MARK}</div><div class="a2d-r f"><span>查找页面</span>${A2V_FIND}</div></div>
     <div class="a2d-shs gl"><div class="a2d-r f"><span>添加书签</span>${A2V_MARK}</div><div class="a2d-r hit"><span>添加到主屏幕</span>${A2V_PLUS}</div><div class="a2d-r f"><span>查找页面</span>${A2V_FIND}</div></div>
     </div>
-  <ol class="a2v-c">${A2V_STEPS.map((t,i)=>`<li class="${i?'':'cur'}" data-a="a2hsStep" data-i="${i}"><i><u>${i+1}</u>${i+1}</i><b>${t}${i===1&&a2vIos26()?'<small class="a2v-26">，「作为网页 App 打开」保持开着</small>':''}</b></li>`).join('')}</ol>
-  <p class="a2v-end"></p>${A2V.gate?'<button class="a2v-l" data-a="authAnyway">先在浏览器里登录</button>':''}`}   // 第一屏不放「以后再说」「桌面上已经有了」：要关就下滑 / 点遮罩（见 a2hsScreen 的 sheetBack）。例外（11-27 所有者反馈）：登录前拦截时底部放一行淡色文字链「先在浏览器里登录」——点遮罩外才能出去太隐蔽，用户以为只能添加
+  <ol class="a2v-c auto">${A2V_STEPS.map((t,i)=>`<li class="${i?'':'cur'}" data-a="a2hsStep" data-i="${i}"><i>${i+1}</i><b>${t}</b></li>`).join('')}</ol>
+  <p class="a2v-end">${a2vIos26()?'<small class="a2v-26">「作为网页 App 打开」保持开着</small>':''}</p>${A2V.gate?'<button class="a2v-l" data-a="authAnyway">先在浏览器里登录</button>':''}`}   // 第一屏不放「以后再说」「桌面上已经有了」：要关就下滑 / 点遮罩（见 a2hsScreen 的 sheetBack）。例外（11-27 所有者反馈）：登录前拦截时底部放一行淡色文字链「先在浏览器里登录」——点遮罩外才能出去太隐蔽，用户以为只能添加
 function a2vHtml(k){
   if(k==='open'){const inapp=a2hsKind()==='inapp';
     return `<div class="a2v"><img class="a2v-ic" src="/icons/icon-180.png" alt=""><h2 class="a2v-t">先用 Safari 打开</h2>
@@ -48,10 +48,12 @@ function a2hsScreen(k,gate){A2V.k=k;if(gate!==undefined)A2V.gate=gate;openSheet(
   if(k==='how')UI.sheetBack=A2V.gate&&typeof authAnyway==='function'?authAnyway:a2hsDismiss;   // 演示屏没有「以后再说」按钮：下滑 / 点遮罩就是「以后再说」。登录前拦截里等于「先在浏览器里用」——直接接着进登录，不用用户再点一次登录
   else if(A2V.gate&&typeof gateDismiss==='function')UI.sheetBack=gateDismiss;   // 登录前拦截：openSheet 每次都会清掉 sheetBack，所以每换一屏（回来后自动换成「放好了吗」、点「再看一遍」）都要重新挂，否则划掉弹层就不记「以后再说」，下一次点登录又弹一遍
   if(k==='go')try{track('a2hs_back',{via:A2V.gate?'gate':'other'})}catch(_){}}   // 「放好了吗」出现 = 用户添加完回到了页面（a2hs_back 埋点）。a2hs_go 11-27 起不再发：打开即演示，没有「点放到桌面」这一下，再发就等于 a2hs_open，漏斗是假的
-// 开了「减少动态效果」时演示不自动播放：点哪一条步骤，演示就停在哪一步（样式见 0165 的 reduced-motion 段；正常模式点了没有可见变化）
+// 演示、步骤条、补充说明只认 .a2d 上的 data-step（12-22）。自动轮播 = 当前步骤底下那条进度线走完换下一步；用户一点就停在他点的那步，不再自己跳。没有定时器：弹层收起 / 页面切走时动画暂停，轮播也跟着停
+function a2hsStep(i,auto){const d=document.querySelector('.a2d'),c=document.querySelector('.a2v-c');if(!d||!c)return;d.dataset.step=i;if(!auto)c.classList.remove('auto');c.querySelectorAll('li').forEach((x,k)=>x.classList.toggle('cur',k===i))}
+const a2hsFlip=()=>{const d=document.querySelector('.a2d');if(d)a2hsStep(1-d.dataset.step)};   // 点演示画面本身（很多人会去点画里的「≡」）：换到另一步
+document.addEventListener('animationend',e=>{if(e.animationName!=='a2prog')return;const d=document.querySelector('.a2d');if(d)a2hsStep(1-d.dataset.step,true)});
 // 下滑 / 点遮罩关掉演示屏 = 「以后再说」（记一次，策略据此退避）；不是登录前拦截时用
 function a2hsDismiss(){if(typeof a2pLater==='function')a2pLater();UI.sheetBack=null;closeSheet()}
-function a2hsStep(i){const d=document.querySelector('.a2d');if(!d)return;d.dataset.step=i;document.querySelectorAll('.a2v-c li').forEach((x,k)=>x.classList.toggle('cur',k===i))}
 // 「放好了吗」的「再看一遍」回到演示
 function a2hsNav(d){if(A2V.k==='go'&&d<0)a2hsScreen('how')}
 // 用户在演示那一屏离开页面（去分享、添加、被带回桌面），再回来：显示「放好了吗？」。只在「演示屏正在显示」时触发（离开前后各查一次，中间被换成别的弹层 / 关掉都不触发）；全局只挂一个监听
