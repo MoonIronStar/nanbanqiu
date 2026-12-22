@@ -81,6 +81,7 @@ shared/style/0371-手帐_封面.css
 shared/style/0380-看球.css
 web/style/0381-看球_外壳.css
 shared/style/0390-地图.css
+shared/style/0395-未登录球员卡.css
 web/style/0391-地图_外壳.css
 web/page/0020-页面.html
 shared/page/0010-页面.html
@@ -191,6 +192,7 @@ shared/script/0508-手帐_足迹.js
 shared/script/0509-我的页重排_开关.js
 shared/script/0510-我的页行清单.js
 shared/script/0511-我的页行画法.js
+shared/script/0512-未登录球员卡预览.js
 shared/script/0600-看球_规则.js
 shared/script/0601-看球_日期.js
 shared/script/0601-看球_页面.js
@@ -218,6 +220,7 @@ web/script/0221-我的页左卡右铺.js
 web/script/0260-分享球员卡.js
 web/script/0270-事件.js
 web/script/0280-演示.js
+web/script/0634-未登录球员卡_接线.js
 web/script/0290-路由.js
 web/page/0030-结尾.html
 shared/side/0010-开头.js
