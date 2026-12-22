@@ -40,7 +40,7 @@ if(NBQ_MODE==='real'){const _rv=REAL_PAGES.review;REAL_PAGES.review=()=>_rv()+mp
     if(k==='reload'){MPM.items=null;MPM.err=null;MPM.loading=false;render();return mpmLoad()}
     if(k==='find'){const s=document.getElementById('mpmQ');MPM.q=((s&&s.value)||'').trim();return render()}
     const x=MPM.items&&MPM.items[+b.dataset.i];if(!x)return;const nm=x.name||'#'+x.no;
-    if(k==='hide'){if(confirm(`把「${nm}」下线？地图上不再显示，以后可以在「已下线」里恢复。`))mpmAct(x,'hide',null,'已下线');return}
+    if(k==='hide'){if(confirm(`把「${nm}」下线？地图上不再显示，以后可以在「已下线」里恢复。`))mpmAct(x,'verify',null,'已下线');return}
     if(k==='verify')return mpmAct(x,'verify',null,'已重新上线');
-    if(k==='merge'){const s=document.querySelector(`[data-mpm-into="${+b.dataset.i}"]`),t=s&&s.selectedOptions[0];if(t&&confirm(`把「${nm}」合并到「${t.textContent}」？感受搬过去，旧链接跳过去。`))mpmAct(x,'merge',{into:s.value},'已合并')}});
+    if(k==='merge'){const s=document.querySelector(`[data-mpm-into="${+b.dataset.i}"]`),t=s&&s.selectedOptions[0];if(t&&confirm(`把「${nm}」合并到「${t.textContent}」？感受搬过去，旧链接跳过去。`))mpmAct(x,'merge',{into:x.id},'已合并')}});
   document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='mpmQ'){MPM.q=e.target.value.trim();render()}})}
