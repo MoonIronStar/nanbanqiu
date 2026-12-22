@@ -13,7 +13,8 @@ courts = [dict(n=p['name'].replace(' Public Tennis Court', '').replace(' Tennis 
                s=p.get('suburb') or 'Werribee', lng=float(p['lng']), lat=float(p['lat']), c=int((p.get('attrs') or {}).get('courts') or 1)) for p in places]
 js = open(HERE + '/render.js').read()
 if OUT.endswith('.webp'):
-    js = js.replace("toDataURL('image/png')", "toDataURL('image/webp',0.92)"); geo = open(S + '/melb_wide.json').read()
+    js = js.replace("toDataURL('image/png')", "toDataURL('image/webp',0.92)")
+geo = open(S + '/melb_wide.json').read()
 html = S + '/poster.html'
 open(html, 'w').write('<!doctype html><meta charset="utf-8"><canvas id="c" width="2160" height="2880"></canvas>'
                       f'<script>const GEO={geo},COURTS={json.dumps(courts)};\n{js}</script>')
