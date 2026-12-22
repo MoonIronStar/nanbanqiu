@@ -55,7 +55,7 @@ TESTS_RE='^(src/.*|.*\.(html|js|mjs|cjs|sql|py|json|jsonc|sh)|manifest\.webmanif
 DOCS_ONLY=0; [ -n "$CHG" ] && ! echo "$CHG" | grep -vE '^marketing/icons/' | grep -qE "$TESTS_RE" && DOCS_ONLY=1
 for W in tests-fast tests; do
   if [ "$DOCS_ONLY" = 1 ]; then yes "${W}：只改文档 / 图片等不触发测试的文件，不需要运行记录"; continue; fi
-  L=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=50" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\") \(.id)\"" 2>/dev/null)
+  L=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=100" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\") \(.id)\"" 2>/dev/null)
   # 11-05：最新提交只改文档时 tests-fast 的 paths 不触发，没有任何运行记录——自动手动触发一次并等它跑完（--check 只提示，不触发）
   # 没有运行记录时 jq 输出的是「null  null」（三个字段都是 null），不是「null」——11-05 因此从没自动触发过
   if [ "$W" = tests-fast ] && case "$L" in null*|"") true;; *) false;; esac; then
@@ -64,7 +64,7 @@ for W in tests-fast tests; do
       echo "ℹ️ tests-fast 没有运行记录（最新提交没碰它的 paths），手动触发 $HEAD 并等待…"
       gh api -X POST "repos/$R/actions/workflows/tests-fast.yml/dispatches" -f ref="$HEAD" >/dev/null 2>&1 || echo "  触发失败"
       for _ in $(seq 1 58); do sleep 10
-        L=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=50" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\") \(.id)\"" 2>/dev/null)
+        L=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=100" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\") \(.id)\"" 2>/dev/null)
         case "$L" in "completed "*) break;; esac
       done
     fi
@@ -113,7 +113,8 @@ case "$(echo "$CHG" | node tools/decision_card.mjs --level 2>/dev/null)" in
     if printf '%s\n' "$PASS" | grep -qx "${SHA:0:7}"; then yes "独立复核：已有「通过 ${SHA:0:7}」留言"
     elif CW=$(for o in $PASS; do r=$(node tools/review_carry.mjs "$o" "$SHA" origin/main 2>/dev/null) && { echo "沿用 $o 的复核——$r"; break; } || false; done) && [ -n "$CW" ]; then yes "独立复核：$CW"
     else no "需要独立复核：另开一个没看过本次过程的会话只读复核，在 PR 留言「独立复核：通过 ${SHA:0:7}」（写明看了什么、风险、怎么回退）"; fi ;;
-  *) yes "自助合并：无红线、无需复核" ;;
+  self) yes "自助合并：无红线、无需复核" ;;
+  *) no "判不出改动级别（node tools/decision_card.mjs --level 没给出 self / review / owner）：单独跑它看报错" ;;   # #1283：脚本崩了不能当自助合并放行
 esac
 DIRTY=$(git -c core.quotepath=off status --porcelain)   # 11-29：拦下时点名文件——有一次拦完重跑又干净了，事后查不出是什么
 [ -z "$DIRTY" ] && yes "本地工作区干净" || no "本地有没提交的改动：$(printf '%s' "$DIRTY" | head -5 | tr '\n' ' ')"
