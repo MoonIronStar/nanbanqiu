@@ -168,9 +168,16 @@ const inputKit = pg => {
       const dropSheet = async () => { await pg.evaluate(() => { sbaDropLayers() }); await pg.settle(500) };
       await tab('mine'); await dropSheet(); await tab('disc'); await dropSheet();
       await incoming('切页签时的新消息'); await tab('mine');
+      await pg.evaluate(t => { THREADS.find(x => x.id === t).tmp = true }, T1);   // 已有的会话立刻打开（盖住页签）；要等返回的只剩还没在服务器建好的
       await lateGet(() => start(T1), () => tab('disc'));
       T(tag('在别的页签点开会话、返回前切回首页：不盖上去、不标已读'), (await th()) === null && reads() === 0 && (await unread()) > 0, [await th(), S.log, await unread()]);
       await close(); await tab('disc');
+      // 先画后取（#1630 第 2 项）
+      { const go = hold('holdGet'); await start(T1); await until(() => th().then(x => x === T1));
+        T(tag('消息还没回来：弹层已打开，缓存里的消息可见'), /好的，我订场/.test(await msgsText()), await msgsText());
+        await typeIn('等的时候发'); await tapSend(); await until(() => pg.evaluate(() => MSGS.some(m => m.text === '等的时候发')));
+        S.msgs[T1].pop(); go(); await pg.settle(700);   // 这份返回里还没有刚发的那条
+        T(tag('读的途中发出的消息，不被旧返回盖掉'), /等的时候发/.test(await msgsText()), await msgsText()); await close() }
       await open(T1);
       T(tag('之后再点开：正常打开并标已读'), /点开时的新消息/.test(await msgsText()) && (await unread()) === 0, [await msgsText(), await unread()]);
     }
