@@ -81,6 +81,22 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
     T(`② ${k}：「先用 Safari 打开」+ 对应说明 + 复制链接，不进三步`, /先用 Safari 打开/.test(t) && re.test(t) && await s.pg.evaluate(() => !!document.querySelector('[data-a="a2hsLink"]') && !!document.querySelector('#sheet [data-a="a2hsLater"]') && !document.querySelector('#sheet [data-a="a2hsHave"]') && !document.querySelector('.a2s')), t);
     T(`② ${k}：没有脚本错误`, s.errs.length === 0, s.errs); await s.ctx.close() }
 
+  // ②b 安卓的 App 内置浏览器（微信等）：说「浏览器」不说 Safari / iPhone；微信里给两步「··· → 在浏览器打开」；其他给「复制链接 → 打开粘贴」
+  const AWX = 'Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0 Mobile Safari/537.36 MicroMessenger/8.0.50';
+  s = await mk(AWX, true); await s.open(); t = await s.txt();
+  T('②b 安卓微信：「先用浏览器打开」两步，不提 Safari / iPhone', /先用浏览器打开/.test(t) && /点右上角「···」/.test(t) && /在浏览器打开/.test(t) && !/Safari|iPhone/.test(t) && await s.pg.evaluate(() => document.querySelectorAll('#sheet .gd li').length === 2), t); await s.ctx.close();
+  s = await mk(UAS.inapp, true); await s.open(); t = await s.txt();
+
+  s = await mk(IOS + 'Mobile/15E148 xhsdiscover/8.0', true); await s.open(); t = await s.txt();
+  T('②c iPhone 内置浏览器（非微信）：两步「复制链接 → 打开 Safari 粘贴」', /点下面「复制链接」/.test(t) && /打开 Safari，粘贴到地址栏/.test(t), t); await s.ctx.close();
+  // ②d 书签图标屏：三步用同一套序号样式，不再是一堵小字
+  s = await mk(UAS.ios_safari, true); await s.pg.evaluate(() => a2hsBookmark()); await s.pg.settle(300); t = await s.txt();
+  T('②d 书签图标屏：三步序号列表（删书签 → 重新添加 → 打开作为网页 App）', /从桌面图标打开/.test(t) && /删除书签/.test(t) && /作为网页 App 打开/.test(t) && await s.pg.evaluate(() => document.querySelectorAll('#sheet .gd .gd-n').length === 3), t); await s.ctx.close();
+  // ②e 320 宽：步骤条两条都单行、「≡」的圈不压住网址
+  s = await mk(UAS.ios_safari, true, { width: 320, height: 568 }); await s.open();
+  const nar = await s.pg.evaluate(() => { const hs = [...document.querySelectorAll('.a2v-c b')].map(b => b.getClientRects().length && b.offsetHeight), ring = document.querySelector('.a2d-mb').getBoundingClientRect(), em = document.querySelector('.a2d-url em'), r = document.createRange(); r.selectNodeContents(em); const txt = r.getBoundingClientRect(); return { hs, gap: Math.round(txt.left - ring.right), cut: em.scrollWidth > em.clientWidth } });
+  T('②e 320 宽：两条步骤单行、网址不被圈压住也不截断', nar.hs.every(h => h <= 20) && nar.gap >= 1 && !nar.cut, nar); await s.ctx.close();
+
   // ④ 开关关 / 安卓：旧界面
   s = await mk(UAS.ios_safari, false); await s.open(); t = await s.txt();
   T('④ 开关关：iPhone Safari 仍是旧界面（三行步骤、「点屏幕底部的分享」）', await s.pg.evaluate(() => document.querySelectorAll('.a2s').length === 3 && !document.querySelector('.a2v')) && /点屏幕底部的「分享」/.test(t) && !/比下载 App 更简单/.test(t), t); await s.ctx.close();
