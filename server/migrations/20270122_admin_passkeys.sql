@@ -75,4 +75,31 @@ revoke execute on function admin_pk_challenge(uuid, text, text), admin_pk_take(u
 grant execute on function admin_pk_challenge(uuid, text, text), admin_pk_take(uuid, text, text), admin_pk_keys(uuid), admin_pk_used(uuid, bigint) to nbq_admin_api;
 grant execute on function admin_pk_challenge(uuid, text, text), admin_pk_take(uuid, text, text), admin_pk_list(), admin_pk_add(text, text, text), admin_pk_delete(uuid) to nbq_admin, nbq_viewer;
 
+-- 通行密钥第一步里密码验证通过也留痕（否则拿这个接口试密码只有失败有记录）
+create or replace function admin_pk_password_ok(p_admin uuid, p_ip inet default null) returns void language sql security definer set search_path = public as $$
+  insert into admin_audit_log(admin_id, action, detail, ip) values (p_admin, 'login.password', '{}', p_ip)
+$$;
+revoke execute on function admin_pk_password_ok(uuid, inet) from public, anon, authenticated, nbq_user, nbq_service, nbq_admin, nbq_viewer;
+grant execute on function admin_pk_password_ok(uuid, inet) to nbq_admin_api;
+
+-- 停用账号时一并删通行密钥和挑战（函数体同原版，只加末尾两条删除）
+create or replace function admin_update(p_admin uuid, p_role text, p_disable boolean, p_reason text) returns void language plpgsql security definer set search_path = public as $$
+declare me uuid; t admin_users; owners int;
+begin
+  select * into t from admin_users where id = p_admin for update;
+  if not found then perform nbq_err('not_found'); end if;
+  me := nbq_admin_act('admin.manage', t.email, p_reason, jsonb_build_object('role', p_role, 'disable', p_disable, 'was', t.role));
+  if p_admin = me and coalesce(p_disable, false) then perform nbq_err('admin_last_owner', 'self'); end if;
+  select count(*) into owners from admin_users where role = 'owner' and not disabled and id <> p_admin;
+  if t.role = 'owner' and (coalesce(p_disable, false) or coalesce(p_role, 'owner') <> 'owner') and owners = 0 then perform nbq_err('admin_last_owner'); end if;
+  update admin_users set role = coalesce(p_role, role),
+         disabled = coalesce(p_disable, disabled), disabled_at = case when p_disable then now() when p_disable is false then null else disabled_at end,
+         disabled_reason = case when p_disable then btrim(p_reason) when p_disable is false then null else disabled_reason end where id = p_admin;
+  if p_disable then update admin_sessions set revoked_at = now() where admin_id = p_admin and revoked_at is null; end if;
+  if p_disable then   -- 停用即删通行密钥和未用的挑战：恢复账号后要重新绑定，丢失 / 被盗设备上的密钥不会跟着复活
+    delete from admin_passkeys where admin_id = p_admin;
+    delete from admin_challenges where admin_id = p_admin;
+  end if;
+end $$;
+
 insert into schema_migrations(version) values ('20270122_admin_passkeys') on conflict do nothing;

@@ -4777,6 +4777,10 @@ begin
          disabled = coalesce(p_disable, disabled), disabled_at = case when p_disable then now() when p_disable is false then null else disabled_at end,
          disabled_reason = case when p_disable then btrim(p_reason) when p_disable is false then null else disabled_reason end where id = p_admin;
   if p_disable then update admin_sessions set revoked_at = now() where admin_id = p_admin and revoked_at is null; end if;
+  if p_disable then   -- 停用即删通行密钥和未用的挑战：恢复账号后要重新绑定，丢失 / 被盗设备上的密钥不会跟着复活
+    delete from admin_passkeys where admin_id = p_admin;
+    delete from admin_challenges where admin_id = p_admin;
+  end if;
 end $$;
 -- 管理员状况（后台「管理员」卡片）：owner 少于 2 位时提示
 create or replace view admin_health as
@@ -13658,5 +13662,12 @@ revoke execute on function admin_pk_challenge(uuid, text, text), admin_pk_take(u
   admin_pk_list(), admin_pk_add(text, text, text), admin_pk_delete(uuid) from public, anon, authenticated, nbq_user, nbq_service, nbq_admin, nbq_viewer;
 grant execute on function admin_pk_challenge(uuid, text, text), admin_pk_take(uuid, text, text), admin_pk_keys(uuid), admin_pk_used(uuid, bigint) to nbq_admin_api;
 grant execute on function admin_pk_challenge(uuid, text, text), admin_pk_take(uuid, text, text), admin_pk_list(), admin_pk_add(text, text, text), admin_pk_delete(uuid) to nbq_admin, nbq_viewer;
+
+-- 通行密钥第一步里密码验证通过也留痕（否则拿这个接口试密码只有失败有记录）
+create or replace function admin_pk_password_ok(p_admin uuid, p_ip inet default null) returns void language sql security definer set search_path = public as $$
+  insert into admin_audit_log(admin_id, action, detail, ip) values (p_admin, 'login.password', '{}', p_ip)
+$$;
+revoke execute on function admin_pk_password_ok(uuid, inet) from public, anon, authenticated, nbq_user, nbq_service, nbq_admin, nbq_viewer;
+grant execute on function admin_pk_password_ok(uuid, inet) to nbq_admin_api;
 
 insert into schema_migrations(version) values ('20270122_admin_passkeys') on conflict do nothing;
