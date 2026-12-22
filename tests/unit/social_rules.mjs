@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
-const ctx = vm.createContext({ Map, Array, isFinite, Object }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0630-社交夜_规则.js'), 'utf8') + ';Object.assign(this,{snMin,snGroup,snWalkIn,snClubs,snWord,snEnd,snPhase,snTag,snShow,snSplit,snEntry,snNext,snPins,snGate,snFee,snKm,SN_KIND,SN_ACC,SN_VIS,SN_LEVEL,SN_AUD,SN_INC})', ctx);   // const 不挂到沙盒上，手动露出
+const ctx = vm.createContext({ Map, Array, isFinite, Object }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0630-社交夜_规则.js'), 'utf8') + ';Object.assign(this,{snMin,snGroup,snWalkIn,snClubs,snWord,snWord2,snShown,snEnd,snPhase,snTag,snShow,snSplit,snEntry,snNext,snPins,snGate,snFee,snKm,SN_KIND,SN_ACC,SN_VIS,SN_LEVEL,SN_AUD,SN_INC})', ctx);   // const 不挂到沙盒上，手动露出
 const R = ctx, H = s => R.snMin(s), D = '2026-12-22', TM = '2026-12-23';
 const it = (no, o) => ({ no, date: D, start: '19:30', end: '21:30', access: 'drop_in', visitors: 'yes', fresh: 'fresh', km: 2, venue: { id: 'v' + no }, ...o });
 const M = it(1), P = it(2, { start: '19:00', end: null, km: 6 }), C = it(3, { access: 'booking', km: 22 }), A = it(4, { visitors: 'no', start: '17:30', end: '19:30', km: 18 });
@@ -31,6 +31,8 @@ T('有下午 5 点前开始的说「今天」，都在晚上说「今晚」', R.
 T('下一场：明天能直接去的前两家，按时间', R.snNext(ALL, TM).map(x => x.no).join() === '5,6' && R.snNext([], TM).length === 0);
 const pins = R.snPins([M, it(7, { venue: { id: 'v1' }, start: '21:00' }), C]);
 T('图钉：同一家两场合成一个，写最早时间；有能直接去的就是绿色', pins.length === 2 && pins[0].xs.length === 2 && pins[0].start === '19:30' && pins[0].go === true && pins[1].go === false);
+T('明天 / 明晚：下午 5 点前开始写明天', R.snWord2([it(1, { start: '09:00' })]) === '明天' && R.snWord2([M]) === '明晚');
+T('颜色：能直接去但没写时间按「要先确认」画，其余照旧', R.snShown(it(8, { start: null })) === 'ask' && R.snShown(M) === 'go' && R.snShown(A) === 'no' && R.snShown(C) === 'ask');
 T('图钉：能直接去但没写开始时间的不算绿（和列表「能直接去」同一条规则）', R.snPins([it(8, { start: null })])[0].go === false);
 // 词表对库：venue_sessions 每个检查约束里的值，前台都有一句话（库里加值、前台没跟上 → 红）
 const sch0 = fs.readFileSync(path.join(DIR, 'server/migrations/20261229_venue_social.sql'), 'utf8'), sch = sch0.slice(sch0.search(/create table[^\n]*venue_sessions\b/));

@@ -129,6 +129,10 @@ const H = 3600e3;
     await wait(pg, () => /今晚这场已结束/.test((document.getElementById('snDet') || {}).textContent || ''));
     T(F + ' 直接打开已经结束的那场：写「今晚这场已结束」和下一次', await E(pg, () => /今晚这场已结束[\s\S]*下一次：周三 10 月 21 日 19:30 – 21:30/.test(document.getElementById('snDet').textContent)), await E(pg, () => (document.getElementById('snDet') || {}).textContent.slice(0, 200)));
     await ctx.close();
+    ({ pg, ctx } = await open({ web, url: '/#/social/8' }));
+    await wait(pg, () => /No Time TC/.test((document.getElementById('snDet') || {}).textContent || ''));
+    T(F + ' 直接打开没写开始时间的那场：不画成「能直接去」的绿色，写「时间没写，去官网确认」', await E(pg, () => { const w = document.querySelector('#snDet .csn-when'); return !!w && !w.classList.contains('g-go') && /时间没写，去官网确认/.test(w.textContent) }), await E(pg, () => (document.querySelector('#snDet .csn-when') || {}).outerHTML));
+    await ctx.close();
 
     // ③' 场边入口（Shadow DOM 里，点到 document 时 target 是宿主，靠 composedPath）
     ({ pg, ctx } = await open({ web }));

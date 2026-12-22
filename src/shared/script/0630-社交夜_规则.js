@@ -23,6 +23,9 @@ function snSplit(items,today,now){const xs=(Array.isArray(items)?items:[]).filte
 const snClubs=xs=>new Set((xs||[]).map(x=>(x.venue&&x.venue.id)||('n'+x.no))).size;
 // 今天还是今晚：能直接去的里面有下午 5 点前开始的就说「今天」，都在晚上就说「今晚」
 const snWord=go=>(go||[]).some(x=>{const s=snMin(x.start);return s!=null&&s<17*60})?'今天':'今晚';
+const snWord2=go=>snWord(go).replace('今','明');   // 明天 / 明晚
+// 画成什么颜色：「能直接去」但没写开始时间的按「要先确认」画（和列表折叠区同一条规则）
+const snShown=x=>snGroup(x)==='go'&&!snWalkIn(x)?'ask':snGroup(x);
 // 入口卡：今晚还有没结束的「能直接去」才出现；数字和页面用同一个 snSplit，入口说 2 家、点进去也是 2 家
 function snEntry(items,today,now){const go=snSplit(items,today,now).go;if(!go.length)return null;
   const live=go.some(x=>snPhase(x,now)==='live'),n=snClubs(go);
