@@ -35,6 +35,7 @@ import { selectByChanged, matches, updateFailed, missingFrom, touchedNames, regr
 import { writeStamp, stampable, smokeStampable } from './lib/stamp.mjs';
 import { rerunChanged } from './lib/rerun.mjs';
 import { pgReady, splitNoDb } from './lib/nodb.mjs';
+import { warnIfBusy } from './lib/runlock.mjs';
 import browser from './lib/browser.js';
 // 11-10（环境假设第二次）：CI 两个工作流都设了 TZ=Australia/Melbourne，本地 / 云端会话却用机器时区（常是 UTC），
 //   同一个测试本地红、CI 绿（real_invite 在 Node 里造的 09:00 变 20:00，被误判成「本来就坏」）。本地也固定成和 CI 一样；NBQ_TZ 可改。
@@ -345,6 +346,7 @@ NODE_PATH = [NODE_PATH, path.join(CACHE, 'pg', 'node_modules')].join(path.delimi
 for (const f of ['南伴球_PWA.html', '南伴球_Web.html', '南伴球_后台.html', 'schema.sql']) need(fs.existsSync(path.join(DIR, f)), '被测目录里没有 ' + f + '（NBQ_DIR=' + DIR + '）');
 
 // ---------- 运行 ----------
+warnIfBusy({ args });
 fs.mkdirSync(LOGS, { recursive: true }); fs.mkdirSync(WORK, { recursive: true });
 const clean = s => s.split('\n').filter(l => !NOISE.test(l)).join('\n').trim();
 const norm = s => clean(s).replace(/\b\d{10,}\b/g, '<N>').replace(/[ \t]+$/gm, '');
