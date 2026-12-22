@@ -3,6 +3,7 @@
 //   现在：staging-migrate 的 apply 作业在执行前，把这批迁移会动到的表整表复制到正式库的 nbq_backup schema（staging_migrate_check --backup-plan 算出来；
 //   点不出表名的按整个 public 备份），备份成功（单独一个事务、先提交）才执行迁移；失败或超过体积上限就停，不执行。
 //   · 备份只在正式库里，不出库（不进 GitHub 产物、不经任何第三方）；nbq_backup 不给任何角色权限，前台 / 后台接口都读不到
+//   · 备份范围 = 点名表 + 外键引用它们的子孙表；范围里有用户触发器、或语句调了会改数据的函数 → 整个 public
 //   · 执行账号读不全的表（行级安全、又不是主人）就停：不留不全的备份
 //   · 表名 = <标签>__<原表名>，标签 = r<运行号>；nbq_backup.runs 记每次备份了什么；超过 keep 天的自动删掉
 //   · 恢复（所有者或会话在 SQL Editor）：insert into public.<表> select * from nbq_backup."r<运行号>__<表>" …（被删的表：create table public.<表> as table nbq_backup."…"）
@@ -12,16 +13,20 @@ import path from 'path';
 
 const IDENT = /^[a-z_][a-z0-9_]{0,62}$/;
 const lit = s => "'" + String(s).replace(/'/g, "''") + "'";
-export function backupSql({ run, plan, files = [], maxMb = 2048, keepDays = 30 }) {
+export function backupSql({ run, attempt = 1, plan, files = [], maxMb = 2048, keepDays = 30 }) {
   if (!/^[0-9]{1,20}$/.test(String(run))) throw new Error('run 要是数字（GitHub 运行号）');
+  if (!/^[0-9]{1,4}$/.test(String(attempt))) throw new Error('attempt 要是数字（GITHUB_RUN_ATTEMPT）');
   if (!plan || typeof plan.all !== 'boolean' || !Array.isArray(plan.tables)) throw new Error('plan 格式不对');
   const bad = plan.tables.filter(t => !IDENT.test(t)); if (bad.length) throw new Error('表名不合法：' + bad.join(','));
-  if (!plan.all && !plan.tables.length) return '';
+  const calls = plan.calls || [];
+  if (!Array.isArray(calls) || calls.some(f => !IDENT.test(f))) throw new Error('函数名不合法');
+  if (!plan.all && !plan.tables.length && !calls.length) return '';
   if (!(maxMb > 0 && maxMb <= 100000) || !(keepDays >= 1 && keepDays <= 365)) throw new Error('max-mb / keep-days 超出范围');
-  const tag = 'r' + run, arr = `array[${plan.tables.map(lit).join(', ')}]::text[]`;
+  // 点 Re-run 时运行号不变：标签带上第几次，否则会沿用上一次的旧备份（中间新写入的数据没备到）
+  const tag = 'r' + run + (+attempt > 1 ? 'a' + attempt : ''), textArr = a => `array[${a.map(lit).join(', ')}]::text[]`;
   return `-- nbq migrate backup ${tag}
 do $nbq_backup$
-declare v_tag text := ${lit(tag)}; ts text[]; t text; nm text; tot bigint; old text;
+declare v_tag text := ${lit(tag)}; ts text[]; named text[]; wide boolean := ${plan.all}; t text; nm text; tot bigint; old text;
 begin
   create schema if not exists nbq_backup;
   revoke all on schema nbq_backup from public;
@@ -35,10 +40,30 @@ begin
     delete from nbq_backup.runs where nbq_backup.runs.tag = old;
   end loop;
   if exists (select 1 from nbq_backup.runs r where r.tag = v_tag) then raise notice 'nbq_backup: % 已备份过，跳过', v_tag; return; end if;
-  ts := ${plan.all
-    ? `array(select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r','p','m') and not c.relispartition order by 1)`
-    : `array(select x from unnest(${arr}) x where to_regclass(format('public.%I', x)) is not null order by 1)`};
-  select coalesce(sum(pg_total_relation_size(format('public.%I', x)::regclass)), 0) into tot from unnest(ts) x;
+  named := array(select x from unnest(${textArr(plan.tables)}) x where to_regclass(format('public.%I', x)) is not null);
+  -- 语句里调了 public 里会改数据的函数（volatile，扩展自带的除外）：看不出它动哪些表 → 整库
+  if exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.provolatile = 'v' and p.proname = any(${textArr(calls)})
+             and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')) then wide := true; end if;
+  -- 经视图删改：看不出底表和级联 → 整库
+  if exists (select 1 from unnest(named) x join pg_class r on r.oid = to_regclass(format('public.%I', x)) where r.relkind in ('v', 'm')) then wide := true; end if;
+  -- 点名表 + 沿外键引用它们的子 / 孙表（级联删除、置空、改键、truncate cascade 都会带到；不分动作，宁可多备）
+  if not wide then
+    -- 分区表：外键可能直接指向某个分区，点名表和每个子表都连同各分区一起往下找
+    ts := array(with recursive g(id) as (
+        select p.id from unnest(named) x, lateral (select to_regclass(format('public.%I', x))::oid as id union select relid::oid from pg_partition_tree(to_regclass(format('public.%I', x)))) p
+        union select p.id from pg_constraint c join g on c.confrelid = g.id,
+          lateral (select c.conrelid as id union select relid::oid from pg_partition_tree(c.conrelid)) p where c.contype = 'f')
+      select distinct r.relname::text from g join pg_class r on r.oid = coalesce(pg_partition_root(g.id), g.id)
+        join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' order by 1);
+    -- 这些表上有用户触发器：触发器可能改别的表，静态看不出 → 整库
+    if exists (select 1 from unnest(ts) x, lateral (select to_regclass(format('public.%I', x))::oid as id) k
+        join pg_trigger tg on not tg.tgisinternal and (tg.tgrelid = k.id or tg.tgrelid in (select relid from pg_partition_tree(k.id)))) then wide := true; end if;
+  end if;
+  if wide then ts := array(select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r','p','m') and not c.relispartition order by 1); end if;
+  if coalesce(array_length(ts, 1), 0) = 0 then raise notice 'nbq_backup: 没有要备份的表'; return; end if;
+  -- 分区表的体积在各分区上，父表自己是 0
+  select coalesce(sum(pg_total_relation_size(format('public.%I', x)::regclass)
+      + coalesce((select sum(pg_total_relation_size(p.relid)) from pg_partition_tree(format('public.%I', x)::regclass) p where p.level > 0), 0)), 0) into tot from unnest(ts) x;
   if tot > ${maxMb}::bigint * 1024 * 1024 then raise exception 'nbq_backup_too_big: % 字节，超过 ${maxMb} MB 上限，迁移没有执行', tot; end if;
   -- 行级安全会让复制只拿到一部分行而不报错：执行账号既不能绕过 RLS、又不是表的主人（或表强制 RLS）就停，不留不全的备份
   if not (select r.rolsuper or r.rolbypassrls from pg_roles r where r.rolname = current_user) then
@@ -61,7 +86,7 @@ end $nbq_backup$;
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), val = k => args.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3);
   try {
-    const sql = backupSql({ run: val('run'), plan: JSON.parse(val('plan') || 'null'), files: (val('files') || '').split(',').filter(Boolean),
+    const sql = backupSql({ run: val('run'), attempt: val('attempt') || 1, plan: JSON.parse(val('plan') || 'null'), files: (val('files') || '').split(',').filter(Boolean),
       maxMb: +(val('max-mb') || 2048), keepDays: +(val('keep-days') || 30) });
     process.stdout.write(sql);
   } catch (e) { console.error('migrate_backup: ' + e.message); process.exit(2) }
