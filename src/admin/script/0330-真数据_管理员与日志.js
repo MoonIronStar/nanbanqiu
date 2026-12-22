@@ -43,7 +43,7 @@ function raListCard(){if(!realCan('admin.manage'))return `<div class="card"><div
   return `<div class="card"><div class="ch"><b>管理员</b><small>${h.active_admins} 位在用 · ${h.live_sessions} 个登录中的会话</small></div>
   ${warn.map(w=>`<p class="cap" style="color:var(--crit)">${esc(w)}</p>`).join('')}
   <table><thead><tr><th>管理员</th><th>角色</th><th>负责城市</th><th>最近登录</th><th></th></tr></thead><tbody>${RA.d.admins.map(row).join('')}</tbody></table>
-  <p class="cap">新增管理员：在你自己的电脑上运行 <span class="mono">node tools/admin_create.mjs --email=… --name=… --role=operator</span>，把打印的 SQL 在数据库里执行（密码由本人输入，不经过网络）。停用会立刻让他退出登录。</p></div>`}
+  ${raAddBox()}</div>`}
 function realAdminPage(){return raListCard()+raLogCard()}
 if(NBQ_MODE==='real'){REAL_PAGES.admin=()=>realAdminPage();REAL_RESET.push(()=>Object.assign(RA,{d:null,err:null,loading:false,busy:false,edit:null,log:null,lerr:null,lmore:false,lloading:false,act:''}));
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ra]');if(!b||b.disabled)return;const k=b.dataset.ra,id=b.dataset.id;

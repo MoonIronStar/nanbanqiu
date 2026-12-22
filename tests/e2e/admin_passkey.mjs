@@ -52,6 +52,17 @@ try {
   T('用过的时间记下了', !!(await su.query('select last_used_at from admin_passkeys')).rows[0].last_used_at);
   await until(() => vis('[data-pk="del"]')); await p.click('[data-pk="del"]');
   T('删除后列表清空', await until(async () => (await su.query('select count(*)::int n from admin_passkeys')).rows[0].n === 0 && /还没有。/.test(await text())), await text());
+  // ---- #195 网页新增管理员 → 新人首次登录被要求改密码 ----
+  await p.evaluate(() => { S.page = 'admin'; render() }); await until(() => vis('#adEmail'));
+  await p.fill('#adEmail', 'amy@x.com'); await p.fill('#adName', 'Amy'); await p.fill('#adWhy', '加一个运营'); await p.click('[data-ad="add"]');
+  T('新增后一次性显示临时密码和恢复码', await until(async () => /临时密码：/.test(await text())), await text());
+  const got = await text(), temp = got.match(/临时密码：(\S+)/)[1], rc = got.match(/[0-9a-f]{4}-[0-9a-f]{4}/)[0];
+  await p.click('[data-ad="done"]'); T('收起后页面上没有临时密码了', await until(async () => !(await text()).includes(temp)));
+  await p.evaluate(() => logout()); await until(() => vis('#lgKey'));
+  await p.fill('#lgEmail', 'amy@x.com'); await p.fill('#lgPw', temp); await p.click('#lgAlt'); await p.fill('#lgCode', rc); await p.click('.go');
+  T('新人用临时密码 + 恢复码进后台，只看到改密码', await until(async () => /改掉之后才能做别的/.test(await text()) && !/通行密钥/.test(await text())), await text());
+  await p.fill('#pwOld', temp); await p.fill('#pwNew', 'a brand new password'); await p.fill('#pwNew2', 'a brand new password'); await p.click('[data-ad="pw"]');
+  T('改完密码恢复正常的账号页', await until(async () => !/改掉之后才能做别的/.test(await text()) && /通行密钥/.test(await text())), await text());
   T('没有页面报错', !pe.length, pe);
 } catch (e) { fail++; console.log('FAIL 异常 ' + (e.stack || e).toString().slice(0, 800)) }
 finally { try { await br?.close() } catch (_) { } try { srv?.close() } catch (_) { } try { await su?.end() } catch (_) { } c.stop() }

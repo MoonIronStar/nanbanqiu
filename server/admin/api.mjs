@@ -7,7 +7,7 @@
 //     · 只在登记过的域名上提供（ADMIN_HOSTS）：预览站根域名和正式站是同一个生产部署，但只有正式站前面有 Cloudflare Access → 没登记的域名一律 404；没配 = 全部 404
 //     · 登录失败按 IP 限流（含不存在的邮箱）；所有响应 no-store；错误体只有错误码，不带数据库原文；日志只记错误码，不记请求内容
 import { checkContent, diffContent, releaseProblems, hasNul } from '../watch/content.mjs';
-import { acquire, adminLogin, adminLogout, adminRequest, adminAttemptCheck, adminAttemptNote, adminPasskeyStart, COOKIE } from './auth.mjs';
+import { acquire, adminLogin, adminLogout, adminRequest, adminAttemptCheck, adminAttemptNote, adminPasskeyStart, hashPassword, verifyPassword, newTotpSecret, totpURI, newRecoveryCodes, tokenHash, COOKIE } from './auth.mjs';
 import { newChallenge, challengeHash, checkRegistration } from './passkey.mjs';
 
 export const ADMIN_BASE = '/admin/api';
@@ -25,7 +25,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // 数据库抛出的错误码 → HTTP 状态。表里没有的一律当服务器错误（不把没见过的码原样交出去）；schema 里所有 admin_ 开头的码必须在这里（tests/static/admin_api_routes.mjs）
 export const ADMIN_STATUS = {
   admin_bad_login: 401, admin_session_expired: 401,
-  admin_forbidden: 403,
+  admin_forbidden: 403, admin_must_change_password: 403,
   admin_locked: 429, rate_limited: 429,
   admin_reason_required: 422, invalid: 422,
   not_found: 404,
@@ -178,6 +178,7 @@ export async function authed(req, d, route, fn, body) {
   if (!token) return send(401, { error: 'admin_session_expired' }, { 'Set-Cookie': CLEAR_COOKIE });
   try {
     const out = await adminRequest(d.connect, token, async (db, a) => {
+      if (a.must_change && !route.mustChangeOk) throw Object.assign(new Error('admin_must_change_password'), { code: 'admin_must_change_password' });   // 首次登录：改过密码才能做别的（#195）
       if (route.perm) {
         const p = (await db.query('select roles from admin_perms where action = $1', [route.perm])).rows[0];
         if (!p || !p.roles.includes(a.role)) throw Object.assign(new Error('admin_forbidden'), { code: 'admin_forbidden' });
@@ -250,8 +251,8 @@ export const ROUTES = {
     return send(200, { ok: true }, { 'Set-Cookie': CLEAR_COOKIE });
   } },
   // 需要登录
-  'GET /admin/api/me': { name: 'me', perm: 'page.view', run: (req, d, b, route) => authed(req, d, route, async (db, a) => ({
-    name: a.name, role: a.role, cities: a.cities ?? null,
+  'GET /admin/api/me': { name: 'me', perm: 'page.view', mustChangeOk: true, run: (req, d, b, route) => authed(req, d, route, async (db, a) => ({
+    name: a.name, role: a.role, cities: a.cities ?? null, must_change: !!a.must_change,
     perms: (await db.query('select action, label, need_reason from admin_perms where $1 = any(roles) order by action', [a.role])).rows,
   })) },
   // ---------- 举报队列（#27 第 2 步）----------
@@ -535,6 +536,26 @@ export const ROUTES = {
     health: (await db.query('select owners::int, active_admins::int, low_recovery::int, live_sessions::int from admin_health')).rows[0],
     cities: (await db.query('select key, name_zh from cities order by key')).rows,
   })) },
+  // 网页新增（#195）：临时密码和恢复码只在这次响应里出现一次；对方首次登录必须改密码
+  'POST /admin/api/admins/add': { name: 'admins_add', perm: 'admin.manage', body: true, run: (req, d, b, route) => {
+    const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '', name = typeof b.name === 'string' ? b.name.trim() : '';
+    if (!/^[^\s@]{1,100}@[^\s@]{1,150}\.[^\s@]{2,}$/.test(email) || !strIn(name, 40) || !['owner', 'operator', 'viewer'].includes(b.role) || !reasonOk(b.reason)) return fail(bad(), 'admins_add');
+    return authed(req, d, route, async db => {
+      const password = newChallenge().slice(0, 20), secret = newTotpSecret(), rc = newRecoveryCodes();
+      await db.query('select admin_add_web($1,$2,$3,$4,$5,$6,$7)', [email, name, b.role, hashPassword(password), secret, rc.hashes, b.reason]);
+      return { email, password, recovery_codes: rc.codes, totp_uri: totpURI(secret, email) };
+    }, b);
+  } },
+  // 本人改密码：核对旧密码；改完其它会话退出
+  'POST /admin/api/password': { name: 'password', perm: 'page.view', body: true, mustChangeOk: true, run: (req, d, b, route) => {
+    if (!strIn(b.old, 256) || !strIn(b.new, 256) || b.new.length < 12 || b.new === b.old) return fail(bad(), 'password');
+    return authed(req, d, route, async db => {
+      const h = (await db.query('select admin_password_hash() h')).rows[0].h;
+      if (!h || !verifyPassword(b.old, h)) throw Object.assign(new Error('invalid'), { code: 'invalid' });
+      await db.query('select admin_password_change($1,$2)', [hashPassword(b.new), tokenHash(cookieToken(req))]);
+      return { ok: true };
+    }, b);
+  } },
   // 改角色 / 停用 / 恢复：至少保留一位 owner、不能停用自己（库函数挡）；停用时撤销他的全部会话
   'POST /admin/api/admins/update': { name: 'admins_update', perm: 'admin.manage', body: true, run: (req, d, b, route) => {
     if (!UUID.test(b.id || '') || (b.role != null && !['owner', 'operator', 'viewer'].includes(b.role)) || (b.disable != null && typeof b.disable !== 'boolean') || (b.role == null && b.disable == null) || !reasonOk(b.reason)) return fail(bad(), 'admins_update');
