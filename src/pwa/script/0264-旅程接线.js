@@ -50,7 +50,7 @@ if(typeof pushNudgeHTML==='function'){const _pn=pushNudgeHTML;pushNudgeHTML=func
 // ---- 定位：不自动弹，发现页放一行，点「地图」时才问 ----
 const nbqJnGeoRowHTML=()=>NBQ_JOURNEY_ON&&nbqGeoRow({geo:JN.geo,source:LOC.source})?'<button class="jn-geo" data-a="jnGeo"><svg><use href="#i-nav"/></svg>用我的位置排序</button>':'';
 function nbqJnGeoAsk(){if(Date.now()-(JN.geoAt||0)<1500)return;JN.geoAt=Date.now();   // 连点不重复请求
-  nbqJnEvent('geo','shown');nbqJnTrack('geo','primary');toast('正在定位…');requestLocation()}
+  nbqJnEvent('geo','shown');nbqJnTrack('geo','shown');nbqJnTrack('geo','primary');toast('正在定位…');requestLocation()}
 function nbqJnGeoProbe(){const set=s=>{if(s===JN.geo)return;JN.geo=s;if(s==='granted')nbqJnEvent('geo','done');if(UI.tab==='disc')render()};
   try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'geolocation'}).then(p=>{set(p.state);p.onchange=()=>set(p.state)}).catch(()=>{})}catch(_){}}
 // 点「地图」：按距离看球场的时候问一次（每次打开最多一次；被拒过只给指引）
@@ -60,7 +60,10 @@ function nbqJnNearTap(){if(!NBQ_JOURNEY_ON||JN.asked||LOC.source==='gps')return;
   nbqJnEvent('geo','shown');nbqJnTrack('geo','shown');openLocSheet()}
 document.addEventListener('click',e=>{if(!NBQ_JOURNEY_ON||!e.target.closest)return;
   if(e.target.closest('[data-mode="map"]')){setTimeout(nbqJnNearTap,0);return}
-  if(e.target.closest('#sheet [data-a="enablePush"]')&&document.querySelector('#sheet [data-jn="push"]'))nbqJnTrack('push','primary')},true);
+  if(e.target.closest('#sheet [data-a="enablePush"]')&&document.querySelector('#sheet [data-jn="push"]'))nbqJnTrack('push','primary');
+  else if(e.target.closest('#sheet [data-a="locAllow"]')&&JN.asked)nbqJnTrack('geo','primary');
+  else if(e.target.closest('#sheet [data-a="a2hsGo"],#sheet [data-a="a2hsDone"]'))nbqJnTrack('install','primary');
+  else if(e.target.closest('#sheet [data-a="a2hsLater"]'))nbqJnTrack('install','dismiss')},true);
 // 文案：微信顶部黄条按系统说清去哪个浏览器（安卓没有 Safari），去掉装饰；图标预载，弹层出来时不闪
 function nbqJnCopy(){const and=/Android|HarmonyOS|OpenHarmony/i.test(navigator.userAgent||'');   // a2vAndroid 在后面的 0265 才定义，加载时不能取
   document.querySelectorAll('.wxtip').forEach(e=>{e.innerHTML='用'+(and?'浏览器':' Safari ')+'打开，能收到提醒<b>怎么打开 ›</b>'});

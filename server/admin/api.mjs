@@ -141,6 +141,8 @@ const STATS = {
   inapp_handoff_funnel: { sql: 'select * from inapp_handoff_funnel($1, $2)', args: R2 },
   less_effect_counts: { sql: 'select * from less_effect_counts($1, $2) order by n desc', args: R2 },
   xhs_funnel: { sql: 'select * from xhs_funnel($1, $2)', args: R2 },   // 小红书扫码 → 注册 / 申请 / 成局（ADR 0018 §4）
+  reach_segments: { sql: 'select * from reach_segments($1, $2)', args: R2 },   // 提醒 v2：人停在哪一步
+  reach_funnel: { sql: 'select * from reach_funnel($1, $2)', args: R2 },
   prompt_opens: { sql: 'select * from prompt_opens($1, $2)', args: R2 },   // 提示看板（T8 #1432）：一次打开出了几个提示
   prompt_by_id: { sql: 'select * from prompt_by_id($1, $2)', args: R2 },   // 每个提示出现 / 被挡次数和原因
   badge_rarity: { sql: 'select * from v_badge_rarity', args: () => [], max: 100 },

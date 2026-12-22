@@ -26,6 +26,7 @@ const STP={
   growth:[['table','分享带来的打开和注册','share_attribution',{w:2}],['table','小红书扫码 → 注册 → 申请 → 成局（扫码后 7 天内）','xhs_funnel',{w:2}],['funnel','从来访到打上球','visit_funnel']],
   platform:[['table','手机和电脑对比','device_compare',{w:2}],['funnel','添加到主屏幕','pwa_install_funnel']],
   env:[['table','打开方式','env_usage',{w:2}],['table','在微信 / 小红书里打开之后','inapp_handoff_funnel',{w:2}],
+    ['table','球友停在哪一步（提醒）','reach_segments',{w:2}],['table','提示的出现到完成','reach_funnel',{note:'提醒 v2 开着时才有数据',w:2}],
     ['table','一次打开出了几个提示','prompt_opens',{note:'提示协调器开着时才有数据',w:2}],['table','每个提示出现和被挡','prompt_by_id',{note:'提示协调器开着时才有数据',w:2}]],
   life:[['kpis','开打时人齐','fill_rate'],['bars','申请的结果','application_outcomes',{l:'outcome',v:'n',pct:true}],['heat','开打时间','start_heatmap',{v:'games',w:2}],['bars','球局详情从哪进','game_view_via',{l:'via',v:'views',by:'device'}]],
   after:[['bars','邀约的结果','invite_outcomes',{w:2,l:'status',v:'n',pct:true}],['table','「少看」的效果','less_effect_counts']],
