@@ -10,7 +10,9 @@ const SN={data:null,at:0,key:'',state:'idle',busy:null,stale:false,view:'list',s
   d:{no:null,state:'loading',s:null,v:null}};
 const SN_TTL=5*6e4,SN_KM=30;
 const snAt=()=>{const m=/^#\/social(?:\/(\d{1,9}))?\/?$/.exec(location.hash||'');return m?{no:m[1]?+m[1]:null}:null};
-const snReal=()=>typeof NBQ_REAL!=='undefined'&&NBQ_REAL&&typeof NBQ_NET!=='undefined'&&!!NBQ_NET;
+// 预览站真机看样子：?sndemo=1 用演示数据（测试库的活动还没核对上线时也能看）；正式站不认
+const snPrev=k=>(typeof NBQ_ENV==='undefined'||NBQ_ENV!=='prod')&&new RegExp('[?&]'+k+'=').test(location.search||'');
+const snReal=()=>typeof NBQ_REAL!=='undefined'&&NBQ_REAL&&typeof NBQ_NET!=='undefined'&&!!NBQ_NET&&!snPrev('sndemo');
 const snHere=()=>typeof LOC!=='undefined'&&LOC&&LOC.source&&LOC.source!=='default'&&isFinite(LOC.lat)&&isFinite(LOC.lng);
 // 城市时间：today / tomorrow（YYYY-MM-DD）、now（当天第几分钟）。预览站可以用 ?snnow=19:45 看不同时刻（正式站不认）
 const SN_WD=['周日','周一','周二','周三','周四','周五','周六'];

@@ -158,9 +158,12 @@ const H = 3600e3;
   let { pg, ctx } = await open({ host: 'snight.nanbanqiu-preview.pages.dev', url: '/?snnow=19:45#/social', flag: null });
   await wait(pg, () => document.querySelectorAll('#snBody .sn-card').length >= 2);
   T('预览站：开关默认开，?snnow=19:45 → 进行中', await E(pg, () => NBQ_ENV === 'staging' && NBQ_SOCIAL_ON) && (await cards(pg)).some(c => c.includes('进行中 · 到 21:30')), await cards(pg)); await ctx.close();
-  ({ pg, ctx } = await open({ url: '/?snnow=19:45#/social' }));
+  ({ pg, ctx } = await open({ host: 'snight.nanbanqiu-preview.pages.dev', url: '/?sndemo=1#/social', flag: null, api: { off: true } }));
+  await wait(pg, () => document.querySelectorAll('#snBody .sn-card').length >= 2);
+  T('预览站 ?sndemo=1：用演示数据，不发 social 请求（接口熄灭也照样有卡片）', /Mentone TC/.test((await cards(pg)).join()), await cards(pg)); await ctx.close();
+  ({ pg, ctx } = await open({ url: '/?snnow=19:45&sndemo=1#/social' }));
   await wait(pg, () => document.querySelectorAll('#snBody .sn-card').length >= 3);
-  T('正式站：不认 ?snnow=（还是傍晚 6 点的样子）', !(await cards(pg)).some(c => c.includes('进行中')) && (await cards(pg))[0].includes('1 小时后开始'), await cards(pg)); await ctx.close();
+  T('正式站：不认 ?snnow= 和 ?sndemo=（还是傍晚 6 点、真实数据）', !(await cards(pg)).some(c => c.includes('进行中')) && (await cards(pg))[0].includes('1 小时后开始'), await cards(pg)); await ctx.close();
   ({ pg, ctx } = await open({ flag: null, url: '/#/social' }));
   T('正式站默认：开关关', await E(pg, () => !NBQ_SOCIAL_ON && !document.getElementById('snPage'))); await ctx.close();
 
