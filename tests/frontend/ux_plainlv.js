@@ -21,6 +21,8 @@ const { openApp, counter } = require('./helpers/ux');
     } else {
       T(tag + '：原样', /^\d/.test(r.lvl) && /UTR \d/.test(r.share) && r.bands.length === 5 && /UTR \d/.test(r.form), [r.lvl, r.form]);
     }
+    const pre = await pg.evaluate(() => (document.body.textContent.match(/UTR\s*(刚入门|能对拉|能打比赛)/g) || []).length);
+    T(tag + '：页面上没有「UTR + 大白话」', pre === 0, pre);
     T(tag + '：链接卡片标题仍是数字', /UTR (\d|不限)/.test(r.og), r.og);
     // 打开筛选，标签跟着换
     const lab = await pg.evaluate(web => { if (web) return [...document.querySelectorAll('.flab')].map(e => e.textContent); openFilter(); return [...document.querySelectorAll('#sheet .lab')].map(e => e.textContent) }, web);
