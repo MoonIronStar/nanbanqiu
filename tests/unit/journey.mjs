@@ -1,0 +1,63 @@
+// 提醒系统 v2（方案 docs/design/提醒系统v2_方案.md §2 旅程表）：nbqJourney 表驱动。空沙盒载入，只给 nbqFF / localStorage 假件。
+import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
+const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
+const src = fs.readFileSync(path.join(DIR, 'src/shared/script/0495-旅程决定.js'), 'utf8');
+const load = (env, ls = {}) => { const c = vm.createContext({ nbqFF: (k, v) => v, NBQ_ENV: env, localStorage: { getItem: k => ls[k] ?? null } }); vm.runInContext(src, c); return c; };
+const c = load('prod'), J = (s, now = NOW) => c.nbqJourney(s, now), NOW = 1e12, D = 864e5, H = 36e5;
+const is = (n, s, step, surface, reason) => { const r = J(s); T(n, r.step === step && r.surface === surface && (!reason || r.reason === reason), r); };
+T('开关：正式站默认关、测试库默认开、本机键可强制', vm.runInContext('NBQ_JOURNEY_ON', c) === false && vm.runInContext('NBQ_JOURNEY_ON', load('staging')) === true
+  && vm.runInContext('NBQ_JOURNEY_ON', load('prod', { nbq_ff_journey: '1' })) === true && vm.runInContext('NBQ_JOURNEY_ON', load('staging', { nbq_ff_journey: '0' })) === false);
+const web = { env: 'safari', kind: 'ios_safari', installed: false, loggedIn: false, a2hsOk: true, opens: 3, moment: 'open' };
+const app = { env: 'pwa', kind: 'ios_safari', installed: true, loggedIn: true, push: 'ask', opens: 3, moment: 'open' };
+// ---- 微信 ----
+is('微信：打开不弹（横条常驻）', { ...web, env: 'wechat' }, 'none', 'none', 'wechat_wait');
+for (const m of ['need_login', 'applied', 'invited', 'published']) is('微信：' + m + ' → 换浏览器整屏', { ...web, env: 'wechat', moment: m }, 'browser_switch', 'full');
+is('微信：0262 说不出（封顶 / 已自述）→ 不出', { ...web, env: 'wechat', moment: 'applied', a2hsOk: false }, 'none', 'none', 'a2hs_blocked');
+// ---- 浏览器未装 ----
+is('未装浏览器：首访第 1 次打开不弹', { ...web, opens: 1 }, 'none', 'none', 'first_visit');
+is('未装浏览器：第 2 次打开 → 放到桌面', { ...web, opens: 2 }, 'install', 'sheet');
+is('未装浏览器：0262 挡着（退避 / 封顶）→ 不出', { ...web, a2hsOk: false }, 'none', 'none', 'a2hs_blocked');
+is('未装浏览器：申请后 → 卡片（页面内容，不算弹层）', { ...web, moment: 'applied' }, 'install', 'card');
+is('未装浏览器：登录前 → 放到桌面（拦截）', { ...web, moment: 'need_login' }, 'install', 'sheet');
+is('未装浏览器：登录前拦不动（已看过）→ 直接登录', { ...web, moment: 'need_login', a2hsOk: false }, 'login', 'full');
+is('安卓未装、没有安装事件（a2hsOk=false）→ 不主动出', { ...web, kind: 'android', a2hsOk: false }, 'none', 'none');
+is('电脑浏览器 → 从不提示放到桌面', { ...web, kind: 'desktop' }, 'none', 'none', 'desktop');
+is('深链进来：打开时不弹', { ...web, isDeepLink: true }, 'none', 'none', 'deeplink');
+is('正忙（打字 / 看详情 / 聊天）不弹', { ...web, busy: true }, 'none', 'none', 'busy');
+is('这次打开已放过一个 → 不弹第二个', { ...web, shownThisOpen: true }, 'none', 'none', 'session_budget');
+is('24 小时内主动弹过别的 → 让', { ...web, lastAutoAt: NOW - 23 * H }, 'none', 'none', 'gap');
+is('超过 24 小时 → 可以', { ...web, lastAutoAt: NOW - 25 * H }, 'install', 'sheet');
+// ---- 已装 ----
+is('已装未登录：打开什么都不出', { ...app, loggedIn: false }, 'none', 'none', 'not_logged_in');
+is('已装未登录：要登录的动作 → 只走登录', { ...app, loggedIn: false, moment: 'need_login' }, 'login', 'full');
+is('标签页里但服务器说装过（installed=true）→ 不再说放到桌面', { ...web, installed: true, loggedIn: true, push: 'installed' }, 'none', 'none', 'push_unavailable');
+is('已装已登录、通知没问过、第 2 次起打开 → 软提示', app, 'push', 'sheet');
+is('已装已登录、第 1 次打开 → 先看内容', { ...app, opens: 1 }, 'none', 'none', 'first_visit');
+for (const m of ['applied', 'invited', 'published']) is('已装：' + m + ' 后优先开通知（第 1 次打开也行）', { ...app, opens: 1, moment: m }, 'push', 'card');
+is('通知已开 → 什么都不出', { ...app, push: 'on' }, 'none', 'none', 'done');
+is('通知被系统拒绝：打开 / 申请后都不弹', { ...app, push: 'denied', moment: 'applied' }, 'none', 'none', 'push_denied');
+is('通知被系统拒绝：通知页常驻细条', { ...app, push: 'denied', moment: 'notif' }, 'push', 'chip');
+// ---- 频率 ----
+const h = (n, ago) => ({ shown_count: n, last_shown_at: NOW - ago * D });
+const due = (n, ago) => c.nbqJnPushDue(h(n, ago), NOW);
+T('退避 3 / 14 / 45 天：1 次后 2 天不问、3 天可问', !due(1, 2) && due(1, 3));
+T('退避：2 次后 13 天不问、14 天可问', !due(2, 13) && due(2, 14));
+T('终身 3 次：出过 3 次，100 天后也不问', !due(3, 100));
+T('「以后再说」比出现更近时按它起算', !c.nbqJnPushDue({ shown_count: 1, last_shown_at: NOW - 9 * D, last_dismissed_at: NOW - 2 * D }, NOW));
+is('名额用完时 → 不出', { ...app, pushHist: h(3, 100) }, 'none', 'none', 'push_budget');
+// ---- 定位 ----
+is('点附近 / 地图、没给过 → 问', { ...app, moment: 'near_tap', geo: 'prompt' }, 'geo', 'sheet', 'ok');
+is('点附近、已给 → 不问', { ...app, moment: 'near_tap', geo: 'granted' }, 'none', 'none', 'geo_ok');
+is('点附近、被拒 → 只给指引', { ...app, moment: 'near_tap', geo: 'denied' }, 'geo', 'sheet', 'geo_denied');
+is('点附近不受深链限制（用户自己点的）', { ...web, moment: 'near_tap', geo: 'prompt', isDeepLink: true }, 'geo', 'sheet');
+is('打开应用永远不自动问定位', { ...app, push: 'on', geo: 'prompt' }, 'none', 'none');
+T('发现页那一行：没给过 → 显示；已按定位排 / 给过 / 被拒 → 不显示', c.nbqGeoRow({ geo: 'prompt', source: 'manual' }) && c.nbqGeoRow({ geo: 'unknown' })
+  && !c.nbqGeoRow({ geo: 'prompt', source: 'gps' }) && !c.nbqGeoRow({ geo: 'granted' }) && !c.nbqGeoRow({ geo: 'denied' }));
+// ---- 账号级状态合并 ----
+const m = c.nbqJnMerge({ shown_count: 1, last_shown_at: NOW - 5 * D }, { shown_count: 2, dismiss_count: 1, last_shown_at: NOW - 9 * D }, NOW);
+T('合并取更多 / 更新，不回退', m.shown_count === 2 && m.dismiss_count === 1 && m.last_shown_at === NOW - 5 * D, m);
+T('脏数据 / 将来时间按现在算', c.nbqJnClean({ shown_count: 500, last_shown_at: NOW + 9 * D, done_at: 'x' }, NOW).last_shown_at === NOW && c.nbqJnClean({ shown_count: 500 }, NOW).shown_count === 99);
+const a = c.nbqJnApply(c.nbqJnApply({}, 'shown', NOW), 'dismiss', NOW + 1);
+T('事件：shown 加次数记时间、dismiss 单独记、done 记时间', a.shown_count === 1 && a.dismiss_count === 1 && c.nbqJnApply(a, 'done', NOW + 2).done_at === NOW + 2, a);
+console.log(`journey: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
