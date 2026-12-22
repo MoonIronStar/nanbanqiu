@@ -10,11 +10,11 @@ const V = (id, name, short_name, suburb, lat, lng) => ({ id, name, short_name, s
 const MEN = V('v1', 'Mentone Tennis Club', 'Mentone TC', 'Mentone', -37.9807, 145.0646), PAT = V('v2', 'Patterson Lakes Tennis Club', 'Patterson Lakes TC', 'Patterson Lakes', -38.0702, 145.1426),
   CAR = V('v3', 'Carlton Gardens Tennis Club', 'Carlton Gardens TC', 'Carlton', -37.8034, 144.9717), ALB = V('v4', 'Albert Park Lawn Tennis Club', 'Albert Park LTC', 'Albert Park', -37.8452, 144.9685),
   YAM = V('v5', 'Yamala Park Tennis Club', 'Yamala Park TC', 'Frankston South', -38.1655, 145.1266), OLD = V('v6', 'Old Data Tennis Club', 'Old Data TC', 'Somewhere', -37.9, 145.0),
-  LNG = V('v7', 'Very Long Name Tennis Club of the South Eastern Suburbs Incorporated', 'Very Long Name Tennis Club of the South Eastern Suburbs Inc', 'Mordialloc', -38.0, 145.09);
+  NOT = V('v8', 'No Time Tennis Club', 'No Time TC', 'Cheltenham', -37.96, 145.05), LNG = V('v7', 'Very Long Name Tennis Club of the South Eastern Suburbs Incorporated', 'Very Long Name Tennis Club of the South Eastern Suburbs Inc', 'Mordialloc', -38.0, 145.09);
 const IT = (no, venue, o) => ({ no, title: 'Social Tennis', title_zh: null, kind: 'social', access: 'drop_in', visitors: 'yes', audience: ['all'], level_band: 'all', fee_member: 5, fee_visitor: 10, first_free: false,
   verified_at: '2026-10-10', fresh: 'fresh', date: TODAY, start: '19:30', end: '21:30', change: null, venue, km: 5, ...o });
 const ITEMS = [IT(1, MEN, { km: 2.1 }), IT(2, PAT, { start: '19:00', end: null, km: 6.2, fee_visitor: null }), IT(3, CAR, { access: 'booking', km: 22 }), IT(4, ALB, { access: 'members', visitors: 'no', start: '17:30', end: '19:30', km: 18 }),
-  IT(5, YAM, { date: TOM, start: '19:00', end: '22:00', km: 24 }), IT(6, OLD, { start: '19:00', fresh: 'stale' }), IT(7, LNG, { start: '20:00', end: '21:00', km: 12 })];
+  IT(5, YAM, { date: TOM, start: '19:00', end: '22:00', km: 24 }), IT(6, OLD, { start: '19:00', fresh: 'stale' }), IT(7, LNG, { start: '20:00', end: '21:00', km: 12 }), IT(8, NOT, { start: null, end: null, km: 4 })];   // 8 没写开始时间：不算能直接去（复核 7937728798）
 const H = 3600e3;
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
@@ -70,8 +70,8 @@ const H = 3600e3;
     T(F + ' 18:00：三家能直接去，按开始时间排（19:00 → 19:30 → 20:00），stale 的不列', JSON.stringify((await cards(pg)).map(c => c.split('|')[1])) === '["19:00","19:30","20:00"]' && !(await cards(pg)).some(c => c.includes('Old Data')), await cards(pg));
     T(F + ' 18:00：标题「3 家俱乐部能直接去」，标签 1 小时 / 1.5 小时后开始', (await head(pg)) === '3 家俱乐部能直接去' && (await cards(pg))[0].includes('1 小时后开始') && (await cards(pg))[1].includes('1.5 小时后开始'), [await head(pg), await cards(pg)]);
     T(F + ' 没定位：位置行请开定位', await E(pg, () => !!document.querySelector('#snBody [data-csn="geo"]')));
-    T(F + ' 要报名 / 只给会员的折叠：「还有 2 家…」，点开两行', await E(pg, () => /还有 2 家要报名或只给会员/.test(document.querySelector('[data-csn="rest"]').textContent)) &&
-      await (async () => { await pg.click('[data-csn="rest"]'); await pg.settle(200); return E(pg, () => document.querySelectorAll('#snBody .csn-row').length === 2 && /只给会员/.test(document.querySelector('#snBody .csn-list.rest').textContent)) })());
+    T(F + ' 折叠：「还有 3 场要报名、只给会员或时间没写」，点开三行（没写时间的写「时间没写，去官网确认」）', await E(pg, () => /还有 3 场要报名、只给会员或时间没写/.test(document.querySelector('[data-csn="rest"]').textContent)) &&
+      await (async () => { await pg.click('[data-csn="rest"]'); await pg.settle(200); return E(pg, () => document.querySelectorAll('#snBody .csn-row').length === 3 && /只给会员/.test(document.querySelector('#snBody .csn-list.rest').textContent) && /No Time TC[\s\S]*时间没写，去官网确认/.test(document.querySelector('#snBody .csn-list.rest').textContent)) })());
     // 版面：不横向溢出；长名字省略不撑开
     T(F + ' 版面：页面不横向溢出' + (web ? '' : '，长俱乐部名在卡片里省略'), await E(pg, w => { const b = document.getElementById('snBody'), c = [...document.querySelectorAll('#snBody .csn-card')].find(x => /Very Long/.test(x.textContent)), n = c && c.querySelector('.csn-n b');
       return b.scrollWidth <= b.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1 && n && (w || n.scrollWidth > n.clientWidth) && c.scrollWidth <= c.clientWidth + 1 }, web));   // 电脑宽，长名字放得下，只查不溢出
@@ -79,7 +79,7 @@ const H = 3600e3;
     await later(pg, 105); await pg.settle(300);
     T(F + ' 19:45 切回前台：Patterson「已开始」、Mentone「进行中 · 到 21:30」、20:00 那家「15 分钟后开始」', await (async () => { const c = await cards(pg); return c[0].includes('已开始') && c[1].includes('进行中 · 到 21:30') && c[2].includes('15 分钟后开始') })(), await cards(pg));
     await later(pg, 106); await pg.settle(300);
-    T(F + ' 21:31：都结束了 → 「今晚附近没有能直接去的了」+ 下一场明晚 Yamala', (await head(pg)) === '今晚附近没有能直接去的了' && await E(pg, () => /下一场：明晚 19:00 Yamala Park TC/.test(document.getElementById('snBody').textContent) && !document.querySelector('#snBody .csn-card,[data-csn="rest"]')), await head(pg));
+    T(F + ' 21:31：都结束了 → 「今晚附近没有能直接去的了」+ 下一场明晚 Yamala', (await head(pg)) === '今晚附近没有能直接去的了' && await E(pg, () => /下一场：明晚 19:00 Yamala Park TC/.test(document.getElementById('snBody').textContent) && !document.querySelector('#snBody .csn-card')), await head(pg));
     await ctx.close();
 
     // ③ 入口：发现页（手机「今天」列表末尾 / 电脑左栏）和页面同数；点进去、返回回到发现
@@ -112,13 +112,21 @@ const H = 3600e3;
     // ④ 列表 | 地图
     await pg.click('[data-csn-slot] .csn-entry'); await wait(pg, () => document.querySelectorAll('#snBody .csn-card').length === 3);
     await pg.click('.csn-seg [data-v="map"]'); await wait(pg, () => document.querySelectorAll('#snMap .csn-pin').length >= 3);
-    T(F + ' 切到地图：分段「地图」选中，列表藏起；图钉 = 今晚没结束的 5 家（stale 不画）', await E(pg, () => document.querySelector('.csn-seg [data-v="map"]').classList.contains('on') && document.getElementById('snBody').hidden &&
-      document.querySelectorAll('#snMap .csn-pin').length === 5 && document.querySelectorAll('#snMap .csn-pin.go').length === 3), await E(pg, () => document.querySelectorAll('#snMap .csn-pin').length));
+    T(F + ' 切到地图：分段「地图」选中，列表藏起；图钉 = 今晚没结束的 6 家（stale 不画，绿的 3 家）', await E(pg, () => document.querySelector('.csn-seg [data-v="map"]').classList.contains('on') && document.getElementById('snBody').hidden &&
+      document.querySelectorAll('#snMap .csn-pin').length === 6 && document.querySelectorAll('#snMap .csn-pin.go').length === 3), await E(pg, () => document.querySelectorAll('#snMap .csn-pin').length));
     T(F + ' 地图：底部一张卡是最早那家（Patterson 19:00），点图钉换卡', await E(pg, () => /Patterson Lakes TC/.test(document.getElementById('snMC').textContent)) &&
       await (async () => { await E(pg, () => { const p = [...document.querySelectorAll('#snMap .csn-pin')].find(x => /^20:00/.test(x.textContent)); p.closest('.leaflet-marker-icon').click() }); await pg.settle(300);
         return E(pg, () => /Very Long/.test(document.getElementById('snMC').textContent) && document.querySelector('#snMap .csn-pin.sel').textContent.startsWith('20:00')) })());
     await pg.click('.csn-seg [data-v="list"]'); await pg.settle(200);
     T(F + ' 切回列表：卡片还在', (await cards(pg)).length === 3 && await E(pg, () => document.getElementById('snMapW').hidden));
+    // 每分钟那一下（不切前后台）：时间过了最后一场，入口卡自己消失
+    await E(pg, () => { const n = Date.now.bind(Date); Date.now = () => n() + 3.6 * 3600e3; snMinute() }); await pg.settle(200);
+    T(F + ' 每分钟重算：21:36 以后发现页入口卡自己消失', await E(pg, () => !document.querySelector('[data-csn-slot] .csn-entry')));
+    await ctx.close();
+    // 直接打开详情链接（像分享出去的），那场今晚已经结束
+    ({ pg, ctx } = await open({ web, at: '22:00', url: '/#/social/1' }));
+    await wait(pg, () => /今晚这场已结束/.test((document.getElementById('snDet') || {}).textContent || ''));
+    T(F + ' 直接打开已经结束的那场：写「今晚这场已结束」和下一次', await E(pg, () => /今晚这场已结束[\s\S]*下一次：周三 10 月 21 日 19:30 – 21:30/.test(document.getElementById('snDet').textContent)), await E(pg, () => (document.getElementById('snDet') || {}).textContent.slice(0, 200)));
     await ctx.close();
 
     // ③' 场边入口（Shadow DOM 里，点到 document 时 target 是宿主，靠 composedPath）
@@ -129,7 +137,10 @@ const H = 3600e3;
     T(F + ' 场边入口出现', sideOk);
     T(F + ' 场边入口：' + (web ? '右栏多列两三场' : '地图那一行上面一张卡'), web ? /Club Social Night[\s\S]*19:00[\s\S]*Patterson Lakes TC/.test(await inSide()) : /今晚 3 家能直接去 · 19:00 起/.test(await inSide()), await inSide());
     await E(pg, () => document.getElementById('sbHost').shadowRoot.querySelector('[data-csn-slot] [data-csn-open]').click()); await pg.settle(400);
-    T(F + ' 场边入口点进去：打开页面', await shown(pg));
+    T(F + ' 场边入口点进去：打开页面（列表，不是 1 号活动）', (await shown(pg)) && await E(pg, () => location.hash === '#/social'));
+    if (web) { await pg.goBack(); await pg.settle(400);
+      await E(pg, () => [...document.getElementById('sbHost').shadowRoot.querySelectorAll('.csn-rr')].find(b => /Mentone/.test(b.textContent)).click()); await pg.settle(400);
+      T('Web 场边右栏点 1 号活动（Mentone）：直接进它的详情', await E(pg, () => location.hash === '#/social/1'), await E(pg, () => location.hash)) }
     await ctx.close();
 
     // ⑥ 熄灭 / 失败重试 / 有定位

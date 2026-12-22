@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
-const ctx = vm.createContext({ Map, Array, isFinite, Object }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0630-社交夜_规则.js'), 'utf8') + ';Object.assign(this,{snMin,snGroup,snEnd,snPhase,snTag,snShow,snSplit,snEntry,snNext,snPins,snGate,snFee,snKm,SN_KIND,SN_ACC,SN_VIS,SN_LEVEL,SN_AUD,SN_INC})', ctx);   // const 不挂到沙盒上，手动露出
+const ctx = vm.createContext({ Map, Array, isFinite, Object }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0630-社交夜_规则.js'), 'utf8') + ';Object.assign(this,{snMin,snGroup,snGo,snClubs,snWord,snEnd,snPhase,snTag,snShow,snSplit,snEntry,snNext,snPins,snGate,snFee,snKm,SN_KIND,SN_ACC,SN_VIS,SN_LEVEL,SN_AUD,SN_INC})', ctx);   // const 不挂到沙盒上，手动露出
 const R = ctx, H = s => R.snMin(s), D = '2026-12-22', TM = '2026-12-23';
 const it = (no, o) => ({ no, date: D, start: '19:30', end: '21:30', access: 'drop_in', visitors: 'yes', fresh: 'fresh', km: 2, venue: { id: 'v' + no }, ...o });
 const M = it(1), P = it(2, { start: '19:00', end: null, km: 6 }), C = it(3, { access: 'booking', km: 22 }), A = it(4, { visitors: 'no', start: '17:30', end: '19:30', km: 18 });
@@ -17,15 +17,17 @@ T('进行中：写了结束 → 「进行中 · 到 21:30」；没写 → 「已
 T('结束就消失：21:30 那一刻 Mentone 不列了', !R.snSplit(ALL, D, H('21:30')).go.some(x => x.no === 1) && R.snSplit(ALL, D, H('21:29')).go.some(x => x.no === 1));
 T('没写结束：按开始后 2 小时算（19:00 开始，21:00 消失）', R.snPhase(P, H('20:59')) === 'live' && R.snPhase(P, H('21:00')) === 'over');
 T('过午夜的活动：23:00–01:00，23:30 进行中', R.snPhase(it(9, { start: '23:00', end: '01:00' }), H('23:30')) === 'live');
-T('没写开始时间：一直列着，不标签，排最后', R.snPhase(it(9, { start: null }), H('23:00')) === 'before' && R.snTag(it(9, { start: null }), H('19:00')) === '' &&
-  R.snSplit([it(9, { start: null }), M], D, H('18:00')).go.map(x => x.no).join() === '1,9');
+T('没写开始时间：不算能直接去、不计入入口，放折叠区写「时间没写」', R.snSplit([it(9, { start: null }), M], D, H('18:00')).go.map(x => x.no).join() === '1' &&
+  R.snSplit([it(9, { start: null }), M], D, H('18:00')).rest.map(x => x.no).join() === '9' && R.snEntry([it(9, { start: null })], D, H('20:30')) === null && R.snGate(it(9, { start: null })) === '时间没写，去官网确认');
 T('不是今天的不列（明天的、昨天的）', R.snSplit(ALL, D, H('18:00')).go.every(x => x.date === D) && R.snSplit(ALL, TM, H('18:00')).go.length === 2);
 T('核对太旧（stale）的不列，aging 照列', R.snSplit([it(9, { fresh: 'stale' }), it(10, { fresh: 'aging' })], D, H('18:00')).go.map(x => x.no).join() === '10');
 T('同一时间按距离排', R.snSplit([it(9, { km: 9 }), it(10, { km: 1 }), it(11, { km: null })], D, H('18:00')).go.map(x => x.no).join() === '10,9,11');
-T('入口：傍晚 6 点 = 「今晚 2 家能直接去 · 19:00 起」', JSON.stringify(R.snEntry(ALL, D, H('18:00'))) === JSON.stringify({ n: 2, text: '今晚 2 家能直接去 · 19:00 起' }));
+T('入口：傍晚 6 点 = 「今晚 2 家能直接去 · 19:00 起」', JSON.stringify(R.snEntry(ALL, D, H('18:00'))) === JSON.stringify({ n: 2, sessions: 2, text: '今晚 2 家能直接去 · 19:00 起' }));
 T('入口：有一家开始了 = 「正在打」', R.snEntry(ALL, D, H('19:45')).text === '今晚 2 家能直接去 · 正在打');
 T('入口：今晚都结束了 / 只有要报名的 / 没数据 → 不出', R.snEntry(ALL, D, H('22:30')) === null && R.snEntry([C, A], D, H('18:00')) === null && R.snEntry(null, D, 0) === null);
-T('入口和页面同数：每个时刻 n = 页面能直接去的家数', ['17:00', '18:00', '19:15', '20:00', '21:10'].every(t => { const e = R.snEntry(ALL, D, H(t)), n = R.snSplit(ALL, D, H(t)).go.length; return n ? e.n === n : e === null; }));
+T('入口和页面同数：每个时刻 n = 页面能直接去的家数', ['17:00', '18:00', '19:15', '20:00', '21:10'].every(t => { const e = R.snEntry(ALL, D, H(t)), g = R.snSplit(ALL, D, H(t)).go; return g.length ? e.n === R.snClubs(g) && e.sessions === g.length : e === null; }));
+T('同一家同一晚两场算一家：「今晚 1 家」', R.snEntry([M, it(8, { venue: { id: 'v1' }, start: '21:00', end: '22:00' })], D, H('18:00')).text === '今晚 1 家能直接去 · 19:30 起');
+T('有下午 5 点前开始的说「今天」，都在晚上说「今晚」', R.snWord([it(9, { start: '09:00' })]) === '今天' && R.snWord([M, P]) === '今晚' && R.snEntry([it(9, { start: '09:00', end: '11:00' })], D, H('07:30')).text.startsWith('今天 1 家'));
 T('下一场：明天能直接去的前两家，按时间', R.snNext(ALL, TM).map(x => x.no).join() === '5,6' && R.snNext([], TM).length === 0);
 const pins = R.snPins([M, it(7, { venue: { id: 'v1' }, start: '21:00' }), C]);
 T('图钉：同一家两场合成一个，写最早时间；有能直接去的就是绿色', pins.length === 2 && pins[0].xs.length === 2 && pins[0].start === '19:30' && pins[0].go === true && pins[1].go === false);

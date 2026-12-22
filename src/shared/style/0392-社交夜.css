@@ -1,4 +1,4 @@
-/* Club Social Night（ADR 0034 S3）：类名一律 sn- 开头。整页 = 顶栏（返回 · 标题 · 列表 | 地图）+ 正文（列表或地图）+ 详情（手机整页、电脑右边滑出，见外壳）。
+/* Club Social Night（ADR 0034 S3）：类名一律 csn- 开头（sn- 已被通知、分享图、球员卡占用）。整页 = 顶栏（返回 · 标题 · 列表 | 地图）+ 正文（列表或地图）+ 详情（手机整页、电脑右边滑出，见外壳）。
    第一层信息是开始时间；能直接去用品牌绿，要报名 / 只给会员的用虚线淡一档。荧光黄绿只放「多久后开始 / 进行中」一处。 */
 .csn-page{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);overflow:hidden}
 .csn-page[hidden],.csn-page [hidden]{display:none!important}

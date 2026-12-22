@@ -15,14 +15,20 @@ const snTag=(x,now)=>{const p=snPhase(x,now);if(p==='live')return x.end?'进行�
 const snShow=(x,today,now)=>!!x&&x.date===today&&x.fresh!=='stale'&&snPhase(x,now)!=='over';
 const snNum=(v,d)=>v==null||v===''||!isFinite(+v)?d:+v;
 const snSort=(a,b)=>snNum(snMin(a.start),9999)-snNum(snMin(b.start),9999)||snNum(a.km,9999)-snNum(b.km,9999)||(+a.no)-(+b.no);
+// 能直接去 = 门槛是 go 且写了开始时间；没写开始时间的不知道是不是今晚、几点，放进折叠区写「时间没写」（复核 7937728798：宁可少列，不能列错）
+const snGo=x=>snGroup(x)==='go'&&snMin(x.start)!=null;
 function snSplit(items,today,now){const xs=(Array.isArray(items)?items:[]).filter(x=>snShow(x,today,now)).sort(snSort);
-  return{go:xs.filter(x=>snGroup(x)==='go'),rest:xs.filter(x=>snGroup(x)!=='go')}}
+  return{go:xs.filter(snGo),rest:xs.filter(x=>!snGo(x))}}
+// 几家：同一家同一天几场算一家
+const snClubs=xs=>new Set((xs||[]).map(x=>(x.venue&&x.venue.id)||('n'+x.no))).size;
+// 今天还是今晚：能直接去的里面有下午 5 点前开始的就说「今天」，都在晚上就说「今晚」
+const snWord=go=>(go||[]).some(x=>{const s=snMin(x.start);return s!=null&&s<17*60})?'今天':'今晚';
 // 入口卡：今晚还有没结束的「能直接去」才出现；数字和页面用同一个 snSplit，入口说 2 家、点进去也是 2 家
 function snEntry(items,today,now){const go=snSplit(items,today,now).go;if(!go.length)return null;
-  const live=go.some(x=>snPhase(x,now)==='live'),first=go.map(x=>x.start).filter(Boolean)[0];
-  return{n:go.length,text:'今晚 '+go.length+' 家能直接去 · '+(live?'正在打':first?first+' 起':'时间看官网')}}
+  const live=go.some(x=>snPhase(x,now)==='live'),n=snClubs(go);
+  return{n,sessions:go.length,text:snWord(go)+' '+n+' 家能直接去 · '+(live?'正在打':go[0].start+' 起')}}
 // 今晚没有 / 都结束了：明天能直接去的前两家（一行「下一场」）
-const snNext=(items,tomorrow)=>(Array.isArray(items)?items:[]).filter(x=>x.date===tomorrow&&x.fresh!=='stale'&&snGroup(x)==='go').sort(snSort).slice(0,2);
+const snNext=(items,tomorrow)=>(Array.isArray(items)?items:[]).filter(x=>x.date===tomorrow&&x.fresh!=='stale'&&snGo(x)).sort(snSort).slice(0,2);
 // 地图图钉：同一家同一晚几场合成一个，写最早那场的时间；有一场能直接去就算绿色
 function snPins(list){const m=new Map();(list||[]).forEach(x=>{const v=x.venue||{},k=v.id||('n'+x.no);if(!m.has(k))m.set(k,{key:k,venue:v,xs:[]});m.get(k).xs.push(x)});
   return Array.from(m.values()).map(p=>Object.assign(p,{go:p.xs.some(x=>snGroup(x)==='go'),start:p.xs[0].start}))}
@@ -34,6 +40,6 @@ const SN_LEVEL={all:'所有水平',beginner:'新手',intermediate:'中级',advan
 const SN_AUD={all:'',women:'女士',men:'男士',seniors:'长者',juniors:'青少年',beginners:'新手'};
 const SN_INC={balls:'球',lights:'灯光',food:'吃的',drinks:'饮料',bar:'酒吧',coach:'有教练带'};
 // 门槛一句话（卡片和详情共用）：能直接去 / 要先报名 / 只给会员
-const snGate=x=>{const g=snGroup(x);return g==='go'?(x.visitors==='trial'?'可以先去体验':'可以直接去，不用报名'):g==='ask'?(SN_ACC[x.access]||'要先报名'):(x.visitors==='guest'?'要会员带着去':'只给会员')};
+const snGate=x=>{const g=snGroup(x);if(g==='go'&&snMin(x.start)==null)return '时间没写，去官网确认';return g==='go'?(x.visitors==='trial'?'可以先去体验':'可以直接去，不用报名'):g==='ask'?(SN_ACC[x.access]||'要先报名'):(x.visitors==='guest'?'要会员带着去':'只给会员')};
 const snFee=x=>x.first_free?'第一次免费':x.fee_visitor!=null&&x.fee_visitor!==''&&isFinite(+x.fee_visitor)?(+x.fee_visitor?'非会员 $'+(+x.fee_visitor):'免费'):'费用到场问';
 const snKm=k=>k==null||k===''||!isFinite(+k)?'':(+k<1?'1 公里内':(+k<10?(+k).toFixed(1):Math.round(+k))+' 公里');
