@@ -49,6 +49,8 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     { const o = await evs(p, 'ao_attend'); T(f + ' 我要去：ao_attend 带场次键 ok', o.length === 1 && o[0].session === '2027-01-18:d' && o[0].ok === true, o); }
     await p.evaluate(() => aoApi('POST', '/api/watch/posts', { text: '这是帖子正文不应出现', session: '2027-01-18:d', meet: { at: 1, place: 'x', capacity: 3 } })); await p.settle(200);
     { const o = await evs(p, 'ao_post_submit'); T(f + ' 发帖：只记 kind/where/ok，不含正文', o.length === 1 && o[0].kind === 'meet' && o[0].where === 'session' && !JSON.stringify(o).includes('正文'), o); }
+    await p.evaluate(() => aoApi('PUT', '/api/watch/vote', { poll: 'p1', choice: 2 })); await p.evaluate(() => aoApi('POST', '/api/watch/posts', { wall: true, text: '' })); await p.settle(200);
+    { const v = (await evs(p, 'ao_vote')).pop(), w = (await evs(p, 'ao_post_submit')).pop(); T(f + ' 投票不带选项；墙帖 kind=wall', v && v.poll === 'p1' && !('choice' in v) && w.kind === 'wall', [v, w]); }
     await p.evaluate(() => history.back()); await p.settle(400);
     await p.evaluate(() => aoDrop()); await p.settle(300);
     await p.evaluate(() => { location.hash = '#/ao'; aoSync() }); await p.settle(300);
