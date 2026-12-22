@@ -179,12 +179,11 @@ export function additiveIssues(sql, prior = '') {
   return issues;
 }
 
-// —— 正式库手动运行要不要所有者批准（12-19，所有者原话「撤不回的留人工批」）：只拦真正撤不回的，其余照常自动执行。
+// —— 撤不回 / 改写数据判定（执行前要备份什么就靠它；ADR 0012 补充 15：不人工批）：
 //   撤不回 = 丢数据或改坏数据：删表 / 删列 / 删 schema、类型、序列、物化视图，改列类型，update / delete、insert … do update，
-//   以及执行时能藏任何东西的 do 块、顶层 select / with（可能调用删数据的函数）。check() 拦下的一律算要批。
-//   能撤回的不拦：新建或替换函数 / 视图 / 策略 / 触发器、删函数 / 策略 / 索引 / 触发器 / 视图、grant / revoke、加列、建表、insert（旧定义都在 git 里，重跑即可恢复）。
-//   12-22（所有者「后续全部授权，改为自动化流程，不需要人工批准」）：只有「丢数据」（删表 / 删列 / 改列类型 / delete / truncate / 判断不了的调用）还留人工批；
-//   「改写数据」（update、insert … do update、do 块里只改写不删）自动执行，issue 带 auto:true，只在运行页 / PR 评论里醒目列出。事件字典 event_definitions 的幂等 upsert 不算（可重跑覆盖）。
+//   以及执行时能藏任何东西的 do 块、顶层 select / with（可能调用删数据的函数）。
+//   能撤回的不算：新建或替换函数 / 视图 / 策略 / 触发器、删函数 / 策略 / 索引 / 触发器 / 视图、grant / revoke、加列、建表、insert（旧定义都在 git 里，重跑即可恢复）。
+//   「改写数据」（update、insert … do update、do 块里只改写不删）issue 带 auto:true，只在运行页醒目列出；事件字典 event_definitions 的幂等 upsert 不算。
 const DO_RISK = /\b(update|delete|truncate|drop|execute|perform|call)\b|\bon conflict\b.*\bdo update\b|\btype\b/;
 const DROP_KEEP = /^drop (constraint|default|not null|identity|expression)\b/;   // alter table … drop 这几种不丢数据
 //   例外（12-22 所有者「这一类迁移一定要改成自动」）：数据导入 select map_import(…)，四个参数全是字面量。它只新增 / 更新没人动过的待审核点、不删数据，有 map_import_undo。
