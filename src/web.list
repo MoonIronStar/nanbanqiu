@@ -165,6 +165,7 @@ shared/script/0470-分享球员卡.js
 web/script/0250-分享球员卡.js
 shared/script/0480-分享球员卡.js
 shared/script/0490-Supabase登录.js
+shared/script/0492-体验开关.js
 shared/script/0493-保存反馈.js
 shared/script/0494-异步不抢画面.js
 shared/script/0494-通知状态表.js
