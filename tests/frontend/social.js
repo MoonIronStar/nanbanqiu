@@ -98,7 +98,11 @@ const H = 3600e3;
       /google\.[a-z.]+\/maps|maps\.apple|maps\.google/.test((d.querySelector('.csn-acts .p') || {}).href || '') && (d.querySelector('.csn-acts a:not(.p)') || {}).href === 'https://example.org/social' }),
       await E(pg, () => (document.getElementById('snDet') || {}).innerHTML.slice(0, 300)));
     if (web) {
-      await pg.keyboard.press('Escape'); await wait(pg, () => location.hash === '#/social');
+      await E(pg, () => { window.__k = []; const L = m => window.__k.push(m + ' ' + location.hash + ' pg=' + (document.getElementById('snPage') || {}).hidden + ' det=' + (document.getElementById('snDet') || {}).hidden);
+        addEventListener('hashchange', () => L('hc')); addEventListener('popstate', () => L('ps')); const b = history.back.bind(history); history.back = () => { L('back'); b() };
+        const r = history.replaceState.bind(history); history.replaceState = (a, c, u) => { L('rep ' + u); r(a, c, u) }; L('start') });
+      await pg.keyboard.press('Escape'); await wait(pg, () => location.hash === '#/social'); await pg.settle(300);
+      console.log('esc-trace', JSON.stringify(await E(pg, () => window.__k.concat('end ' + location.hash + ' pg=' + document.getElementById('snPage').hidden))));
       T('Web Esc：关掉详情，回到列表', await E(pg, () => document.getElementById('snDet').hidden && !document.getElementById('snPage').hidden), await E(pg, () => [location.hash, document.getElementById('snDet').hidden, !!document.querySelector('.mbg.on,.sheet.on') && [...document.querySelectorAll('.mbg.on,.sheet.on')].map(e => e.id || e.className).join(';'), (document.activeElement || {}).tagName]));
       await pg.click('#snBody .csn-card >> nth=0'); await wait(pg, () => location.hash === '#/social/2');
       await pg.mouse.click(200, 500); await wait(pg, () => location.hash === '#/social');   // 点左边的遮罩
