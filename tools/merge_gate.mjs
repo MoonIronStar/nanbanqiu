@@ -49,7 +49,7 @@ export function gather(N) {
   // 11-26：不只 *.md——没有任何文件命中 tests 的 paths（文档 + 图片等）也不需要运行记录；正则与 gate.sh 的 TESTS_RE 等价
   const TESTS_RE = /^(src\/.*|.*\.(html|js|mjs|cjs|sql|py|json|jsonc|sh)|manifest\.webmanifest|tests\/.*|\.github\/(workflows|actions)\/.*|\.githooks\/.*|\.gitattributes|vendor\/.*)$/;
   const docsOnly = files.length > 0 && !files.filter(x => !x.startsWith('marketing/icons/')).some(x => TESTS_RE.test(x));
-  const runs = JSON.parse(gh(`repos/${R}/actions/runs?head_sha=${sha}&per_page=50`)).workflow_runs;
+  const runs = JSON.parse(gh(`repos/${R}/actions/runs?head_sha=${sha}&per_page=100`)).workflow_runs;
   const ci = {};
   for (const w of ['tests-fast', 'tests']) {
     const x = runs.filter(y => y.path === `.github/workflows/${w}.yml` && !/visual-baseline|未测：草稿/.test(y.display_title || '')).sort((a, b) => a.created_at < b.created_at ? 1 : -1)[0];
