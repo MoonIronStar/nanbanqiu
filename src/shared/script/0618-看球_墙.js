@@ -1,7 +1,9 @@
 /* ===== 现场墙：墙面（ADR 0035，版面见 docs/design/原型_现场墙_v3.html）=====
  * 只有开关开着才出现。看球页顶上分段「现场｜赛程」，赛期默认现场。主角只有最新一张大图；网格等大；工具条一层。
  * 新照片只出胶囊，点了才插进来（正在看的东西不被推走）；被删 / 举报的下一次轮询就撤下。 */
-const AOW={tab:null,filter:'',posts:[],next:null,state:'loading',pend:[],v:null,today:0,seq:0,timer:0,errs:0,imgAt:0};
+const AOW={tab:null,filter:'',posts:[],next:null,state:'loading',pend:[],v:null,today:0,seq:0,timer:0,errs:0,imgAt:0,uid:undefined};
+/* 换账号 / 退出：墙上有按本人算的内容（自己待审的照片、不再碰面过滤），整份丢掉重拉；seq 加一让在路上的旧响应作废 */
+function aowOwner(){const u=aoUid()||null;if(AOW.uid===u)return;if(AOW.uid!==undefined)Object.assign(AOW,{state:'loading',posts:[],next:null,pend:[],v:null,today:0,seq:AOW.seq+1,errs:0,imgAt:0});AOW.uid=u}
 const aoWallTab=()=>AOW.tab||(aoEventDay(aoClock(Date.now()).day)?'live':'sched');
 const aoWallLive=()=>NBQ_AO_WALL_ON&&aoAt()&&aoWallTab()==='live';
 const aoWallSeg=()=>`<div class="aow-seg" role="tablist">${[['live','现场'],['sched','赛程']].map(([k,t])=>`<button role="tab" data-ao="aowtab" data-k="${k}" aria-selected="${aoWallTab()===k}" class="${aoWallTab()===k?'on':''}">${t}</button>`).join('')}</div>`;
@@ -9,7 +11,7 @@ aoParts.unshift(()=>NBQ_AO_WALL_ON?aoWallSeg():'');   // 赛程页顶上的分�
 /* aoDraw 里调：现场页签由这里画，返回 true；否则走赛程 */
 function aoWallDraw(m){const page=document.getElementById('aoPage');if(!page)return false;
   if(!aoWallLive()){delete page.dataset.sky;document.getElementById('aowPill')?.remove();return false}
-  m.innerHTML='<div id="aoWall" class="aow"></div>';aowPaint();if(AOW.state==='loading')aowLoad();aowTick(0);aoViewRoute();return true}
+  aowOwner();m.innerHTML='<div id="aoWall" class="aow"></div>';aowPaint();if(AOW.state==='loading')aowLoad();aowTick(0);aoViewRoute();return true}
 const aowUrl=(p,full)=>{const f=(p.photos||[])[0]||{};return{src:full?f.url||f.t||f.b||'':f.t||f.b||'',low:f.b||'',w:f.w,h:f.h,held:f.state==='blurred'}};
 const aowName=p=>aoUserOf(AOF.profiles,p.user_id).name;
 const aowMeta=(p,now)=>`${esc(aowName(p))} · ${aoAgo(Date.parse(p.publish_at),now)}${+p.balls?` · <i class="aow-b" aria-hidden="true"></i> ${+p.balls}`:''}`;

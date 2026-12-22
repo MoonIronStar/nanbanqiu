@@ -57,6 +57,8 @@ const json = (b, status) => ({ status: status || 200, contentType: 'application/
     await p.evaluate(() => { document.getElementById('aoPage').scrollTop = 200; window.__y = document.getElementById('aoPage').scrollTop });
     p.list = [post(31), ...p.list]; p.ver = 3; await p.evaluate(() => aowPoll()); await p.settle(400);
     T(f + ' 新照片到了，正在看的位置不动', await p.evaluate(() => document.getElementById('aoPage').scrollTop === window.__y));
+    const left = await p.evaluate(() => { AOW.posts = [{ id: 'x', publish_at: new Date().toISOString(), photos: [] }]; AOW.uid = 'someone-else'; aoDraw(); return AOW.posts.length });
+    T(f + ' 换账号后墙的缓存清掉重拉', left === 0, left); await p.settle(500);
     await p.context().close();
 
     p = await open([], 0, { status: 403 });
