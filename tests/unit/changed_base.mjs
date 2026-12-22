@@ -1,0 +1,21 @@
+// #1283：--changed=<ref> 在落后分支上不能把 ref 上别人的改动算进来；pr_merge / merge_gate 判不出改动级别时不放行
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+import { cleanGitEnv } from '../lib/git_env.mjs';
+import { evaluate } from '../../tools/merge_gate.mjs';
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-base-'));
+const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd: repo, encoding: 'utf8', env: cleanGitEnv() });
+const put = (f, s) => { fs.mkdirSync(path.join(repo, path.dirname(f)), { recursive: true }); fs.writeFileSync(path.join(repo, f), s) };
+git('init', '-q', '-b', 'main'); put('README.md', 'a'); git('add', '-A'); git('commit', '-qm', 'base');
+git('checkout', '-qb', 'feat'); put('docs/x.md', 'x'); git('add', '-A'); git('commit', '-qm', 'feat');
+git('checkout', '-q', 'main'); put('src/shared/script/0495-别人的.js', '1'); git('add', '-A'); git('commit', '-qm', 'other'); git('checkout', '-q', 'feat');
+const out = execFileSync(process.execPath, [path.join(ROOT, 'tests/run_all.mjs'), '--changed=main', '--list'], { env: { ...cleanGitEnv(), NBQ_DIR: repo }, encoding: 'utf8' });
+T('落后分支上只算本分支的 1 个文件', /1 个文件有改动/.test(out), out.slice(0, 200));
+fs.rmSync(repo, { recursive: true, force: true });
+const f = { state: 'open', base: 'main', sha: 'abcdef1234', ff: 'ff', docsOnly: false, ci: { 'tests-fast': 'success', tests: 'success' }, dbChanged: false, dbParity: false, bodyOk: true, me: 'SMG562', coOwners: [], reviewPass: [], carryWhy: null, clean: true };
+for (const level of ['', undefined, 'garbage']) T(`级别是 ${JSON.stringify(level) || '未定义'} → 不可合`, evaluate({ ...f, level }).pass === false);
+T('级别是 self → 可合', evaluate({ ...f, level: 'self' }).pass === true);
+const pm = fs.readFileSync(path.join(ROOT, 'tools/pr_merge.sh'), 'utf8');
+T('pr_merge.sh 只有明确的 self 走自助合并，其余判不过', /\n\s*self\) yes "自助合并/.test(pm) && /\n\s*\*\) no "判不出改动级别/.test(pm));
+console.log(`changed_base: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

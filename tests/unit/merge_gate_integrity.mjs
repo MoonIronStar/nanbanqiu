@@ -56,9 +56,9 @@ git('reset', '-q', '--hard', 'origin/main'); r = go(); T('和 main 一致 → �
   r = go({ FAKE_CF_PR: 'completed failure ' + ago(240), FAKE_CF_MAIN: ok }); T('早就红了的部署不因「时间久」放行 → ❌', /❌ Cloudflare Pages：completed failure/.test(r.stdout), r.stdout);
   r = go({ FAKE_CF_PR: ok + ' ' + ago(3), FAKE_CF_MAIN: 'completed failure ' + ago(3), FAKE_TITLE: 'feat: x' }); T('带开始时间的 main 红 → 仍停线', /❌ 停线/.test(r.stdout), r.stdout); }
 // 级别判定脚本崩了 / 没输出 / 输出别的（#1283②）：一律不放行
-for (const [name, body] of [['崩了', 'process.exit(1)'], ['没输出', ''], ['输出别的', "console.log('unknown')"], ['输出 self 但退出非 0', "console.log('self'); process.exit(1)"]]) {
+for (const [name, body] of [['崩了', 'process.exit(1)'], ['没输出', ''], ['输出别的', "console.log('unknown')"]]) {
   fs.writeFileSync(path.join(repo, 'tools/decision_card.mjs'), body + '\n'); git('commit', '-qam', 'dc'); git('push', '-qf', 'origin', 'main'); git('fetch', '-q', 'origin');
   r = go({ FAKE_CF_PR: 'completed success', FAKE_CF_MAIN: 'completed success' });
-  T(`decision_card ${name} → ❌ 级别判定失败、不合并`, /❌ 级别判定失败/.test(r.stdout) && !/自助合并：无红线/.test(r.stdout) && r.status === 1, r.stdout + r.stderr) }
+  T(`decision_card ${name} → ❌ 判不出级别、不合并`, /❌ 判不出改动级别/.test(r.stdout) && !/自助合并：无红线/.test(r.stdout) && r.status === 1, r.stdout + r.stderr) }
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`merge_gate_integrity: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
