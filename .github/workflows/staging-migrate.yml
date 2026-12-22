@@ -264,7 +264,7 @@ jobs:
         run: |
           sed 's|^|server/migrations/|' /tmp/files.txt | xargs node tools/staging_migrate_check.mjs --irreversible > /tmp/irreversible.txt 2>&1 || true
           plan=$(sed 's|^|server/migrations/|' /tmp/files.txt | xargs node tools/staging_migrate_check.mjs --backup-plan)
-          if [ "$plan" = '{"all":false,"tables":[]}' ]; then b=no; else b=yes; fi
+          case "$plan" in '{"all":false,"tables":[]'*) b=no;; *) b=yes;; esac
           echo "backup=${b}" >> "$GITHUB_OUTPUT"
           {
             echo "### 撤不回判定：$([ "$b" = yes ] && echo '有丢数据 / 改写数据的语句 → 执行前自动备份' || echo '没有，直接执行')"
@@ -334,6 +334,7 @@ jobs:
           if [ ! -s /tmp/backup.sql ]; then echo "不用备份（没有丢数据 / 改写数据的语句）"; exit 0; fi
           psql "$PROD" -X -v ON_ERROR_STOP=1 -qAt -1 -f /tmp/backup.sql > /tmp/backup.log 2>&1 || { tail -n 20 /tmp/backup.log; echo "::error::执行前备份失败（或超过 2GB 上限），迁移没有执行"; exit 1; }
           cat /tmp/backup.log
+          [ "$(psql "$PROD" -X -qAt -c "select count(*) from nbq_backup.runs where tag = 'r${GITHUB_RUN_ID}'")" != 0 ] || { echo "### 执行前核对过：没有要备份的表" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
           {
             echo "### 执行前已自动备份（r${GITHUB_RUN_ID}，保留 30 天）"
             echo "备份计划：\`$plan\`"; echo '```'; psql "$PROD" -X -qAt -c "select unnest(tables) from nbq_backup.runs where tag = 'r${GITHUB_RUN_ID}'"; echo '```'
