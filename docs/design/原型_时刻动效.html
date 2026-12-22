@@ -71,7 +71,7 @@ const nbqFx=(()=>{
       const k=clamp(t/.55),land=(t-.55)/.25,bounce=land>0&&land<1?Math.sin(land*Math.PI)*s*.03:0,y=cy-(1-k*k)*h*.62-bounce,r=s*.055;
       dot(c,cx,cy,r*.5*(.4+.6*k),'#000',.28);c.fillStyle=C.lime;c.beginPath();c.moveTo(cx,y);c.quadraticCurveTo(cx-r*1.35,y-r*1.5,cx-r,y-r*2.3);c.arc(cx,y-r*2.3,r,Math.PI,0);c.quadraticCurveTo(cx+r*1.35,y-r*1.5,cx,y);c.fill();dot(c,cx,y-r*2.3,r*.4,'#0F4A35')}};
   const frame=(theme,c,t,w,h,o)=>{c.clearRect(0,0,w,h);(draw[theme]||draw.trail)(c,t,w,h,o||{})};
-  const still=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still=()=>!!window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function play(theme,host,o={}){const cv=document.createElement('canvas');cv.className='nbqfx';cv.setAttribute('aria-hidden','true');host.prepend(cv);
     const w=host.clientWidth||320,h=host.clientHeight||320,dpr=Math.min(2,window.devicePixelRatio||1),c=cv.getContext('2d');cv.width=w*dpr;cv.height=h*dpr;cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';c.setTransform(dpr,0,0,dpr,0,0);
     const dur=(DUR[theme]||3)*(window.NBQ_FX_SPEED===0?0:1),end=()=>frame(theme,c,DUR[theme]||3,w,h,o);let raf=0,t0=null,done=false;
