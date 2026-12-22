@@ -9,6 +9,8 @@ const { openApp, counter } = require('./helpers/ux');
     await pg.settle(600);
     T(tag + '：格子', (await pg.$$('.want')).length === (on ? 1 : 0));
     if (on) {
+      // 库里的城市键是 melb，网址里的 melbourne 会被接口拒掉（测试站实测 422）
+      T(tag + '：接口传城市键', await pg.evaluate(() => CITY.key === 'melb' && !/city:\s*CITY\.slug/.test(String(wantLoad) + String(wantSave))));
       T(tag + '：3 行 × 7 天', (await pg.$$('.want-g button')).length === 21);
       T(tag + '：有人想打的格子是浅绿', (await pg.$$('.want-g button.has')).length === 2);
       T(tag + '：一开始没有保存按钮', (await pg.$$('[data-want-save]')).length === 0);
