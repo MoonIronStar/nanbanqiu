@@ -135,20 +135,31 @@ try {
     const dump = async () => (await q4(`select (select jsonb_agg(x order by id) from par x) par, (select jsonb_agg(x order by id) from t x) t, (select jsonb_agg(x order by a) from nopk x) nopk`).catch(e => ({ rows: [e.code] }))).rows.map(r => JSON.stringify(r)).join();
     const fired = async () => (await q4('select count(*)::int n from fired')).rows[0].n;
     const before = await dump(); let n = 400;
-    for (const [name, mig, tables] of [
+    for (const [name, mig, tables, args] of [
       ['删行（父表级联子表）', 'delete from par where id = 1;', ['par', 't']],
       ['删列', 'alter table par drop column note;', ['par']],
       ['删表', 'drop table nopk;', ['nopk']],
       ['改列类型', 'alter table t alter column n type int using n::int; update t set n = n * 10;', ['t']],
-      ['update', "update t set s = 'z', n = null; update par set note = 'gone';", ['t', 'par']],
+      ['update', "update t set s = 'z', n = null; update par set note = 'gone';", ['t', 'par'], 'null, true'],
       ['truncate', 'truncate par cascade;', ['par', 't']],
       ['没有主键的表删行', 'delete from nopk where a = 1;', ['nopk']],
     ]) { const run = ++n;
       await q4(backupSql({ run, plan: batchPlan([mig], irreversibleIssues(mig)) })); await q4(mig); const broke = await dump(), c0 = await fired();
-      let err = null; try { for (const tb of tables) await q4(`select nbq_backup.restore('r${run}', '${tb}')`) } catch (e) { err = e.message }
+      let err = null; try { for (const tb of tables) await q4(`select nbq_backup.restore('r${run}', '${tb}'${args ? ', ' + args : ''})`) } catch (e) { err = e.message }
       const after = await dump();
       T('恢复演练：' + name, broke !== before && !err && after === before, err || after);
       T('恢复演练：' + name + '：不触发业务触发器', await fired() === c0) }
+    // 默认只补不盖；generated always as identity 的非主键列（users.member_no）不能让恢复报错
+    await q4(`create table idt (id int primary key, no bigint generated always as identity unique, nick text); insert into idt(id, nick) values (1, 'a'), (2, 'b')`);
+    await q4(backupSql({ run: 460, plan: { all: false, tables: ['idt'] } }));
+    await q4("delete from idt where id = 1; update idt set nick = '后来改的' where id = 2");
+    const rs = async args => { try { await q4(`select nbq_backup.restore('r460', 'idt'${args})`) } catch (e) { return e.message } return (await q4('select nick, no::int no from idt order by id')).rows.map(r => r.nick + r.no).join() };
+    { const got = await rs(''); T('默认：补回删掉的行，不盖迁移后的新值', got === 'a1,后来改的2', got); }
+    { await q4('delete from idt where id = 1'); const got = await rs(", array['nick']"); T('点名列：只改这列、不补行', got === 'b2', got); }
+    { const got = await rs(", array['nikc']"); T('列名拼错：报错', /nbq_restore_no_col/.test(got), got); }
+    { const got = await rs(', null, true'); T('p_overwrite：盖回备份值', got === 'a1,b2', got); }
+    await q4(`create table np (a int, b text); insert into np values (1, 'x')`); await q4(backupSql({ run: 461, plan: { all: false, tables: ['np'] } })); await q4('alter table np drop column b');
+    { let e = null; try { await q4(`select nbq_backup.restore('r461', 'np')`) } catch (x) { e = x.message } T('没主键又删了列：报错、不插重复行', /nbq_restore_no_pk/.test(e || '') && (await q4('select count(*)::int n from np')).rows[0].n === 1, e); }
     await q4(backupSql({ run: 450, plan: { all: false, tables: ['t'] } })); await q4("update t set s = 'bad'"); await q4('update t set n = 99');
     await q4(`select nbq_backup.restore('r450', 't', array['s'])`);
     const two = (await q4('select s, n::int n from t order by id')).rows;
@@ -156,7 +167,7 @@ try {
     let e450 = null; try { await q4(`select nbq_backup.restore('r450', 'nope')`) } catch (e) { e450 = e.message }
     T('没备份过的表：明确报错', /nbq_restore_no_backup/.test(e450 || ''), e450);
     await q4('create role plain');
-    T('别的角色不能执行恢复函数', !(await q4(`select has_function_privilege('plain', 'nbq_backup.restore(text,text,text[])', 'execute') x`)).rows[0].x);
+    T('别的角色不能执行恢复函数', !(await q4(`select has_function_privilege('plain', 'nbq_backup.restore(text,text,text[],boolean)', 'execute') x`)).rows[0].x);
     await p4.end() }
 
   // 不用备份的迁移（替换函数）→ 空 SQL
