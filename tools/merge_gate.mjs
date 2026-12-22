@@ -28,7 +28,7 @@ export function evaluate(f) {
     r.push(who ? ok('level', `改了红线文件：${who} ${f.me} 合并`) : no('level', '改了红线文件：只有所有者，或 CODEOWNERS 对应行写了他的共同所有者能合'));
   } else if (f.level === 'review') {
     r.push((f.reviewPass || []).includes(s7) ? ok('level', `独立复核：已有「通过 ${s7}」留言`) : f.carryWhy ? ok('level', `独立复核：沿用——${f.carryWhy}`) : no('level', '需要独立复核'));
-  } else r.push(ok('level', '自助合并：无红线、无需复核'));
+  } else r.push(f.level === 'self' ? ok('level', '自助合并：无红线、无需复核') : no('level', `级别判不出（${f.level || '无输出'}）：看 node tools/decision_card.mjs --level 的报错`));
   r.push(f.clean ? ok('clean', '本地工作区干净') : no('clean', '本地有没提交的改动'));
   return { items: r, pass: r.every(x => x.ok) };
 }
@@ -49,7 +49,7 @@ export function gather(N) {
   // 11-26：不只 *.md——没有任何文件命中 tests 的 paths（文档 + 图片等）也不需要运行记录；正则与 gate.sh 的 TESTS_RE 等价
   const TESTS_RE = /^(src\/.*|.*\.(html|js|mjs|cjs|sql|py|json|jsonc|sh)|manifest\.webmanifest|tests\/.*|\.github\/(workflows|actions)\/.*|\.githooks\/.*|\.gitattributes|vendor\/.*)$/;
   const docsOnly = files.length > 0 && !files.filter(x => !x.startsWith('marketing/icons/')).some(x => TESTS_RE.test(x));
-  const runs = JSON.parse(gh(`repos/${R}/actions/runs?head_sha=${sha}&per_page=50`)).workflow_runs;
+  const runs = JSON.parse(gh(`repos/${R}/actions/runs?head_sha=${sha}&per_page=100`)).workflow_runs;
   const ci = {};
   for (const w of ['tests-fast', 'tests']) {
     const x = runs.filter(y => y.path === `.github/workflows/${w}.yml` && !/visual-baseline|未测：草稿/.test(y.display_title || '')).sort((a, b) => a.created_at < b.created_at ? 1 : -1)[0];
@@ -65,7 +65,7 @@ export function gather(N) {
   const otherFail = (JSON.parse(gh(`repos/${R}/actions/runs?head_sha=${sha}&event=pull_request&per_page=100`)).workflow_runs || []).filter(y => !/\/tests(-fast)?\.yml$/.test(y.path)).reduce((m, y) => { (!m[y.path] || m[y.path].created_at < y.created_at) && (m[y.path] = y); return m }, {});
   const otherFailNames = Object.values(otherFail).filter(y => y.conclusion === 'failure').map(y => y.name).join('、');
   const pb = sh('node', ['tools/pr_body_check.mjs', String(N), '--merge']);
-  const level = sh('node', ['tools/decision_card.mjs', '--level'], files.join('\n')).stdout.trim() || 'self';
+  const level = sh('node', ['tools/decision_card.mjs', '--level'], files.join('\n')).stdout.trim() || 'unknown';
   const me = (() => { try { return gh('user', '--jq', '.login').trim() } catch { return '' } })();
   const co = (git('show', 'origin/main:.github/CO_OWNERS').stdout || '').split('\n').map(x => x.trim()).filter(x => x && !x.startsWith('#'));
   const coPathOk = level === 'owner' && sh('node', ['tools/decision_card.mjs', '--co-ok', me], files.join('\n')).status === 0;
