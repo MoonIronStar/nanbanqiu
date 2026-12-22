@@ -1,0 +1,3 @@
+﻿session_key,repeat,dow,month_week,on_date,start_time,end_time,valid_from,valid_to,note
+E8-01,weekly,"{1,5,7}",,,,,,,上午
+E8-02,weekly,{1},,,19:00,21:00,,,

@@ -1,0 +1,2 @@
+/* 地图手机外壳：整屏二级页盖住底栏（同看球） */
+.mp-page{position:absolute;inset:0;z-index:60;padding-top:var(--sb)}

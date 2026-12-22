@@ -35,7 +35,7 @@ function App(el,init){
   const tpId=id=>id&&S.T[id]&&S.T[id].moved||id;   // 新话题换号后临时项留着：面板旧行、草稿、延迟回调手里还是临时编号，读的时候换算
   const fOk=x=>S.mineOnly&&S.homes.length?(S.homes.includes(x.w)&&!x.area):!S.f?true:S.f.k==='court'?(x.w===S.f.v&&!x.area):x.topic===S.f.v;
   const fbarHTML=n=>{if(!S.f)return '';const tp=S.f.k==='topic',lab=tp?'#'+esc(S.T[S.f.v].t):esc(COURTS[S.f.v].n);
-    return `<div class="fbar"><button class="fchip" data-fx>${lab}${ic('x')}</button><span data-fn>${cntTxt(n,homeKey())}</span>${tp?`<button class="fsh" data-tshare title="分享这个话题">${ic('share')}</button><span class="vw"><button data-vw="list" class="${S.vw!=='grid'?'on':''}" title="列表">${ic('i-list')}</button><button data-vw="grid" class="${S.vw==='grid'?'on':''}" title="照片墙">${ic('i-grid')}</button></span>`:''}</div>${tp?`<p class="fq">${esc(S.T[S.f.v].q)}</p>`:''}`};
+    return `<div class="fbar"><button class="fchip" data-fx>${lab}${ic('x')}</button><span data-fn>${cntTxt(n,homeKey())}</span>${tp?`<button class="fsh" data-tshare title="分享这个话题">${ic('share')}</button><span class="vw"><button data-vw="list" class="${S.vw!=='grid'?'on':''}" title="列表">${ic('i-list')}</button><button data-vw="grid" class="${S.vw==='grid'?'on':''}" title="照片墙">${ic('i-grid')}</button></span>`:''}</div>${tp?`<p class="fq">${esc(S.T[S.f.v].q)}</p>`:''}${tp&&sbMapTopic(S.f.v)?`<button class="fmap" data-mapopen="${SB_MAP_TOPICS[S.f.v]}">${ic('pin')}<span><b>打开${esc(sbMapName(SB_MAP_TOPICS[S.f.v]))}地图</b><small>看球友标的位置和感受，也可以标一个</small></span>${ic('chev')}</button>`:''}`};
   const gridHTML=L=>`<div class="it itg"><div class="wg">${L.map((x,i)=>`<div class="wt${x.pic?'':' tx2'}" data-ln="${x.id}"${x.pic?` style="aspect-ratio:${isPt(x.pic)?'4/5':'1/1'}"`:''}>${x.pic?PIC(x.pic,'hero',x.tone,{sz:'min(338px,calc((100vw - 36px)/2))',am:0,lazy:i>=4}):`<p>${esc(x.x)}</p>`}<span class="fl">${x.floor?'No.'+x.floor:''}</span></div>`).join('')}</div></div>`;
   // 手机：信息流里的引导
   const DAYN=()=>{const Cn={},Tn={};S.L.forEach(x=>{if(!recent(x))return;if(x.w&&!x.area&&COURTS[x.w])Cn[x.w]=(Cn[x.w]||0)+1;if(x.topic)Tn[x.topic]=(Tn[x.topic]||0)+1});return {Cn,Tn}};
@@ -86,7 +86,7 @@ function App(el,init){
     if(!fil&&!desk&&L.length){rows.splice(2,0,`<div class="it itc">${topicCard()}</div>`);if(rows.length>8)rows.splice(7,0,hotHTML());if(rows.length>14)rows.splice(13,0,talkHTML())}
     if(S.real&&!fil&&!L.length)rows.push(S.loaded?emptyCard():`<div class="empty">${S.loadErr?'没连上网络，稍后会自动重试':'正在读取场边…'}</div>`);
     if(fil&&!rows.length)rows.push(`<div class="empty">${mine?'你的球场还很安静':'这里还很安静'}</div>`);
-    list.innerHTML=fbarHTML(L.length)+rows.join('')+pgHTML(homeKey());pgWatch();list.classList.toggle('emp',!!(S.real&&S.loaded&&!fil&&!L.length));   // 一条都没有：只留一张邀请，居中（不再叠一张重复的「今日推荐」卡，11-24）
+    list.innerHTML=fbarHTML(L.length)+(!fil&&!desk?sbMapEntry():'')+rows.join('')+pgHTML(homeKey());pgWatch();list.classList.toggle('emp',!!(S.real&&S.loaded&&!fil&&!L.length));   // 一条都没有：只留一张邀请，居中（不再叠一张重复的「今日推荐」卡，11-24）
     {const sub=$('.hd .sub');if(sub)sub.classList.toggle('quiet',!S.L.filter(recent).length)}
     const mt=$('[data-mine]');if(mt){mt.classList.toggle('on',mine);mt.style.display=S.homes.length?'':'none'}
     pillSync();if(desk)drawRail()};
@@ -105,7 +105,7 @@ function App(el,init){
     const top=Object.entries(Cn).sort((a,b)=>b[1]-a[1]).slice(0,5),mx=top.length?top[0][1]:1,tags=Object.entries(Tn).filter(([k])=>k!==TODAY).sort((a,b)=>b[1]-a[1]);
     const on=(k,v)=>S.f&&S.f.k===k&&S.f.v===v?' on':'';
     const bare=S.real&&!S.L.filter(pass).length&&!S.f&&!S.mineOnly;el.classList.toggle('norail',bare);if(bare){r.innerHTML='';return}   // 一条都没有：右栏整个收起，空页面只留中间的邀请
-    r.innerHTML=`<div class="rs1">${topicCard()}</div>
+    r.innerHTML=`${sbMapEntry()}<div class="rs1">${topicCard()}</div>
       ${top.length?`<div class="rh2">此刻热闹的球场<small>今天</small></div>`:''}${top.map(([k,n])=>`<button class="rc${on('court',k)}" data-court="${k}"><span class="rn2">${S.homes.includes(k)?'<i class="mdot"></i>':''}${esc(COURTS[k].n)}</span><span class="rb2"><i style="width:${(n/mx*100).toFixed(0)}%"></i></span><b>${n}</b></button>`).join('')}
       ${tags.length?`<div class="rh2">大家在聊<small>今天</small></div>${tags.map(([k,n])=>`<button class="rt2${on('topic',k)}" data-topic="${k}"><span>#${esc(S.T[k].t)}</span><b>${n}</b></button>`).join('')}`:''}
       ${top.length||tags.length?`<p class="rf">点一个球场或话题，左边只看它；再点一次回到全部。</p>`:''}`};
@@ -529,7 +529,7 @@ function App(el,init){
   el.addEventListener('pointerdown',e=>{const r=e.target.closest('.lr');if(r){r.classList.add('tip');setTimeout(()=>r.classList.remove('tip'),1800)}});
   el.addEventListener('mousedown',e=>{if(e.target.closest&&e.target.closest('.compose .ctool button:not([data-cset]),.compose .cqk button'))e.preventDefault()});
   el.addEventListener('click',e=>{const vn=e.target.closest('[data-vnav]');if(vn){vGo(+vn.dataset.vnav);return}if(S.view&&e.target.classList&&e.target.classList.contains('img')&&e.target.closest('.viewer')){S.view=null;state();return}
-    const t=e.target.closest('[data-efill],[data-esay],[data-ball],[data-pic],[data-court],[data-ln],[data-send],[data-csend],[data-rsend],[data-place],[data-lq],[data-clocate],[data-qtx],[data-qx],[data-near],[data-cam],[data-open],[data-back],[data-close],[data-more],[data-cmore],[data-wmore],[data-shut],[data-menu],[data-act],[data-share],[data-tpl],[data-sx],[data-sv],[data-cx],[data-cgo],[data-pk],[data-pu],[data-pr],[data-prall],[data-tone],[data-cpl],[data-cpl2],[data-ql],[data-tg],[data-rp],[data-topic],[data-wback],[data-wshare],[data-wgo],[data-jie],[data-tp],[data-tnew],[data-tshare],[data-fill],[data-bell],[data-me],[data-aback],[data-user],[data-rto],[data-scok],[data-scno],[data-loc],[data-pkx],[data-rtox],[data-home2],[data-gohome],[data-myc],[data-mine],[data-fx],[data-vw],[data-cmt],[data-ctp],[data-cset],[data-cshx],[data-lib],[data-undo]');if(!t)return;const d=t.dataset;
+    const t=e.target.closest('[data-efill],[data-esay],[data-ball],[data-pic],[data-court],[data-ln],[data-send],[data-csend],[data-rsend],[data-place],[data-lq],[data-clocate],[data-qtx],[data-qx],[data-near],[data-cam],[data-open],[data-back],[data-close],[data-more],[data-cmore],[data-wmore],[data-shut],[data-menu],[data-act],[data-share],[data-tpl],[data-sx],[data-sv],[data-cx],[data-cgo],[data-pk],[data-pu],[data-pr],[data-prall],[data-tone],[data-cpl],[data-cpl2],[data-ql],[data-tg],[data-rp],[data-topic],[data-wback],[data-wshare],[data-wgo],[data-jie],[data-tp],[data-tnew],[data-tshare],[data-mapopen],[data-fill],[data-bell],[data-me],[data-aback],[data-user],[data-rto],[data-scok],[data-scno],[data-loc],[data-pkx],[data-rtox],[data-home2],[data-gohome],[data-myc],[data-mine],[data-fx],[data-vw],[data-cmt],[data-ctp],[data-cset],[data-cshx],[data-lib],[data-undo]');if(!t)return;const d=t.dataset;
     if(d.ball){e.stopPropagation();const id=d.ball;need('ball',()=>{const c=sbRate(S,'sb_ball');if(c)return say(c);tapBall(id);const x=find(id);track('sb_ball',{post_id:x.id,on:!!x.my,via:'tap'})});return}
     if(d.pic&&t.closest('.hero')){const k='p'+d.pic,now=Date.now();if(S._tap&&S._tap.k===k&&now-S._tap.t<300){clearTimeout(S._tap.h);S._tap=null;const h=t.closest('.hero'),id=d.pic;need('ball',()=>{const x=find(id),c=x&&!x.my&&sbRate(S,'sb_ball');if(c)return say(c);dbl(h,id,e)});return}const id=d.pic,pi=+d.pi||0;S._tap={k,t:now,h:setTimeout(()=>{S._tap=null;S.view=id;S.viewI=pi;drawViewer();state();track('sb_photo_view',{post_id:id})},280)};return}
     if(d.pic){S.view=d.pic;S.viewI=+((t.closest('[data-pi]')||{dataset:{}}).dataset.pi)||0;drawViewer();state();track('sb_photo_view',{post_id:d.pic});return}
@@ -581,6 +581,7 @@ function App(el,init){
     if('share' in d){S.share='photo';drawShare();state();return}
     if(d.tpl){S.share=d.tpl;const c=$('.sc');c.className='sc t-'+d.tpl;c.innerHTML=card(find(S.open),d.tpl);c.animate([{transform:'scale(.96)',opacity:.6},{transform:'none',opacity:1}],{duration:420,easing:'cubic-bezier(.3,1.3,.5,1)'});el.querySelectorAll('[data-tpl]').forEach(b=>b.classList.toggle('on',b===t));return}
     if('sx' in d){S.share=null;S.shTopic=null;state();return}
+    if('mapopen' in d){sbMapOpen(d.mapopen);return}
     if('tshare' in d){if(!S.f||S.f.k!=='topic')return;S.shTopic=S.f.v;S.share='wall';drawShare();state();return}
     if(d.sv){const w=S.share==='wall';track('sb_share',{post_id:w?null:S.open,topic:w?tcode(S.shTopic||S.wall):null,what:w?'topic':'photo',to:/相册/.test(d.sv)?'save':/Instagram/.test(d.sv)?'instagram':'xhs'});toast(d.sv);return}
     if('cx' in d){closeCmp();return}
@@ -824,6 +825,6 @@ function App(el,init){
 }
 
 return {App,CFG,pic:PIC,enter:{plan:sbEnterPlan,rev:sbRevealPlan,seen:SB_ENT},flags:{photos:SB_PHOTOS_ON,later:SB_LATER_ON,newTopic:SB_NEWTOPIC_ON},rules:{rate:sbRate,topic:sbTopicResolve,link:SB_LINK},today:sbToday,topics:()=>TOPICS,hints:sbHints,slot:()=>slotNow(),
-  photo:{env:sbPhEnv,run:sbPhRun,pick:sbPhPick,queue:sbPhQueue,draft:{get:sbPhDraftGet,set:sbPhDraftSet,clear:sbPhDraftClear},limits:SB_PH}};   // 照片管线（P3）：P4 发布页接线用；测试也从这里取
+  photo:{env:sbPhEnv,run:sbPhRun,pick:sbPhPick,queue:sbPhQueue,put:sbPhPutMake,thumb:sbPhThumb,draft:{get:sbPhDraftGet,set:sbPhDraftSet,clear:sbPhDraftClear},limits:SB_PH}};   // 照片管线（P3）：P4 发布页接线用；测试也从这里取
 })();
 

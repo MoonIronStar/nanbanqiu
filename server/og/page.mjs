@@ -9,6 +9,8 @@ export async function sharePage(kind, key, request, env, data, lookup) {
   const shell = chooserHTML();
   // 真实球局：先按分享码问接口（lookup 由 functions 入口给），查不到 / 出错再用演示快照，最后才是品牌通用卡片
   if (kind === 'g' && lookup) { try { const g = await lookup(key); if (g) data = { ...data, games: [g] } } catch (e) {} }
+  if (kind === 'w' && lookup) { try { const w = await lookup(key); if (w) data = { ...data, walls: [w] } } catch (e) {} }   // 地图地点（ADR 0033）：同样先问接口
+  if (kind === 'c' && lookup) { try { const c = await lookup(key); if (c) data = { ...data, courts: [c] } } catch (e) {} }   // 第二层公共球场
   // 排查用：打开 /g/码?og=debug 直接看服务端认出了什么（部署后 Safari 里打开，能看到文字就说明服务端在跑）
   if (url.searchParams.get('og') === 'debug') return new Response(JSON.stringify({ server: 'og', kind, key, asset, card: cardFor(kind, key, data, url.origin, url.pathname) }, null, 1), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
   const html = rewriteHead(shell, cardFor(kind, key, data, url.origin, url.pathname));

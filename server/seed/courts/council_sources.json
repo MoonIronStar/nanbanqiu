@@ -1,0 +1,279 @@
+{
+ "_说明": "区政府官网写明「免费 / 公共使用、不用付费」的网球场（12-22 逐页读过；只收区政府自己域名的页面）。收集器每次运行都会重新抓页面，名字不在页面上了就不导入。match = 在 OSM 名字 / 所在公园名里必须都出现的词；book = walkin（不用约）/ book（要在区政府系统免费预约）。quote = 页面上逐字核对过的免费原话（小写），每次跑都要在页面上找到这句才算（12-22：页面别处的 free 不算，比如「free barbecues」）。hold = 区政府写了免费、但这次不自动导入的原因（和俱乐部共用分不出哪几片、正在搬迁等），要人工；courts = 区政府写明的片数（OSM 把俱乐部场也算进去时用）。改这份要写明来源页。12-22 逐个人工核对见 truth.json。",
+ "sources": [
+  {
+   "council": "KNOX",
+   "url": "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts",
+   "quote": "free to use and no bookings are required",
+   "courts": [
+    {
+     "name": "Boronia Park",
+     "match": [
+      "boronia park"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Chandella Reserve",
+     "match": [
+      "chandella"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "H.V. Jones Reserve",
+     "match": [
+      "jones"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Otway Park Reserve",
+     "match": [
+      "otway"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Lakesfield Reserve",
+     "match": [
+      "lakesfield"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Liberty Avenue Reserve",
+     "match": [
+      "liberty"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Park Ridge Reserve",
+     "match": [
+      "park ridge"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Benedikt Reserve",
+     "match": [
+      "benedikt"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Talaskia Reserve",
+     "match": [
+      "talaskia"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Flamingo Reserve",
+     "match": [
+      "flamingo"
+     ],
+     "book": "walkin"
+    }
+   ]
+  },
+  {
+   "council": "HOBSONS BAY",
+   "url": "https://www.hobsonsbay.vic.gov.au/Community/Sport-and-recreation/How-to-book-a-tennis-court",
+   "quote": "free public access",
+   "courts": [
+    {
+     "name": "Altona Green",
+     "match": [
+      "altona green"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Donald McLean Reserve",
+     "match": [
+      "mclean"
+     ],
+     "book": "walkin",
+     "courts": 2
+    }
+   ]
+  },
+  {
+   "council": "MANNINGHAM",
+   "url": "https://www.manningham.vic.gov.au/parks/koonung-park",
+   "quote": "free for public recreational use",
+   "courts": [
+    {
+     "name": "Koonung Park",
+     "match": [
+      "koonung"
+     ],
+     "book": "walkin"
+    }
+   ]
+  },
+  {
+   "council": "MELTON",
+   "url": "https://www.melton.vic.gov.au/Out-n-About/Leisure-Sport-Recreation/Parks-and-Trails/Parks-Recreation/Springlake-Village-Park",
+   "quote": "a nearby free public tennis court",
+   "courts": [
+    {
+     "name": "Springlake",
+     "match": [
+      "springlake"
+     ],
+     "book": "walkin"
+    }
+   ]
+  },
+  {
+   "council": "MONASH",
+   "url": "https://www.monash.vic.gov.au/Things-to-Do/Parks-Recreation/Carlson-Reserve",
+   "quote": "free to use and open to the public",
+   "courts": [
+    {
+     "name": "Carlson Reserve",
+     "match": [
+      "carlson"
+     ],
+     "book": "walkin"
+    }
+   ]
+  },
+  {
+   "council": "WHITTLESEA",
+   "url": "https://whittlesea.vic.gov.au/Things-to-see-and-do/Sports-and-leisure/Sports-facilities/Tennis-courts-for-public-use",
+   "quote": "available to use for free",
+   "courts": [
+    {
+     "name": "Epping Recreation Reserve",
+     "match": [
+      "epping recreation"
+     ],
+     "book": "walkin",
+     "hold": "旁边 6 片是俱乐部场，查不到 OSM 这 2 片是不是公共那 2 片"
+    },
+    {
+     "name": "Prism Park",
+     "match": [
+      "prism"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Tuttle Recreation Reserve",
+     "match": [
+      "tuttle"
+     ],
+     "book": "walkin"
+    }
+   ]
+  },
+  {
+   "council": "WYNDHAM",
+   "url": "https://www.wyndham.vic.gov.au/node/10795",
+   "quote": "available for the community to use for free",
+   "courts": [
+    {
+     "name": "Alcock Road Reserve",
+     "match": [
+      "alcock"
+     ],
+     "book": "book",
+     "hold": "6 片里只有 5、6 号免费（要预约），其余是俱乐部场，OSM 分不出"
+    },
+    {
+     "name": "Cambridge Reserve",
+     "match": [
+      "cambridge"
+     ],
+     "book": "book",
+     "hold": "只有其中几片免费（要预约），其余是俱乐部 / 收费场，OSM 分不出"
+    },
+    {
+     "name": "Holyoake Parade Reserve",
+     "match": [
+      "holyoake"
+     ],
+     "book": "book"
+    },
+    {
+     "name": "Jamieson Way Reserve",
+     "match": [
+      "jamieson"
+     ],
+     "book": "book"
+    },
+    {
+     "name": "Polly Parade Reserve",
+     "match": [
+      "polly"
+     ],
+     "book": "book"
+    },
+    {
+     "name": "Wootten Road Reserve",
+     "match": [
+      "wootten"
+     ],
+     "book": "book",
+     "hold": "只有其中几片免费（要预约），其余是俱乐部 / 收费场，OSM 分不出"
+    },
+    {
+     "name": "Williams Landing Boulevard Reserve",
+     "match": [
+      "williams landing"
+     ],
+     "book": "book",
+     "hold": "6 片里只有 5、6 号免费（要预约），其余是俱乐部场，OSM 分不出"
+    },
+    {
+     "name": "Saltwater Reserve",
+     "match": [
+      "saltwater"
+     ],
+     "book": "book",
+     "hold": "只有其中几片免费（要预约），其余是俱乐部 / 收费场，OSM 分不出"
+    },
+    {
+     "name": "Webster St Reserve",
+     "match": [
+      "webster"
+     ],
+     "book": "book",
+     "hold": "只有其中几片免费（要预约），其余是俱乐部 / 收费场，OSM 分不出"
+    },
+    {
+     "name": "Seasons Park",
+     "match": [
+      "seasons"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Oaktree Avenue",
+     "match": [
+      "oaktree"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Spindrift Way Park",
+     "match": [
+      "spindrift"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Price Reserve",
+     "match": [
+      "price reserve"
+     ],
+     "book": "walkin"
+    }
+   ]
+  }
+ ]
+}
