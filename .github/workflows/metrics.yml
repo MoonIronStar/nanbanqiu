@@ -26,8 +26,7 @@ on:
       prefix: { description: '每日海报：R2 键前缀（测试库填 staging/，正式留空）', type: string, default: '' }
       watch: { description: '改为只跑「看球赛程自动发布」：dry = 只算不写库；write = 真的写库；off = 不跑', type: choice, options: [off, dry, write], default: off }
       ao: { description: '改为只跑「一月看球数据同步」（docs/design/ao2027/赛期同步.md）', type: boolean, default: false }
-      courts: { description: '改为只跑「免费公共网球场收集」（OpenStreetMap → 候选 + 报告，开数据 PR；handoff/public-courts-collector/方案.md）', type: boolean, default: false }
-      courts_raw: { description: '收集：用已有的 courts-raw/<日期>-<运行号> 分支里的 OSM 原始结果（不重拉 Overpass，调核验规则用）；留空 = 重拉', type: string, default: '' }
+      courts: { description: '改为只跑「免费公共网球场收集」（handoff/public-courts-collector/方案.md）：new = 重拉 OSM；courts-raw/<日期>-<运行号> = 沿用那次原始结果（调规则用）；留空 = 不跑', type: string, default: '' }
       archive: { description: '【所有者授权】手动清分支：逗号分隔的分支名，只处理 branch_prune 归为「需决定」的（先打 archive 标签再删）；平时留空', type: string, default: '' }
 
 permissions:
@@ -229,14 +228,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: 收集 + 整理 + 用地核验（Vicmap 规划分区）
-        env: { RAW: "${{ inputs.courts_raw }}" }
+        env: { RAW: "${{ inputs.courts != 'new' && inputs.courts || '' }}" }
         run: |
-          if [ -n "$RAW" ]; then [[ "$RAW" =~ ^courts-raw/[0-9-]+$ ]] || { echo "::error::courts_raw 只收 courts-raw/<日期>-<运行号>"; exit 1; }
+          if [ -n "$RAW" ]; then [[ "$RAW" =~ ^courts-raw/[0-9-]+$ ]] || { echo "::error::courts 只收 new 或 courts-raw/<日期>-<运行号>"; exit 1; }
             git fetch -q origin "$RAW" && git show FETCH_HEAD:tools/out/courts_osm.json.gz | gunzip > "$RUNNER_TEMP/osm.json" && node server/seed/courts/collect.mjs --raw="$RUNNER_TEMP/osm.json"
           else node server/seed/courts/collect.mjs --save="$RUNNER_TEMP/osm.json"; fi
           cat server/seed/courts/report.md >> "$GITHUB_STEP_SUMMARY"
       - name: 有变化就开数据 PR（先过单测）
-        env: { RAW: "${{ inputs.courts_raw }}" }
+        env: { RAW: "${{ inputs.courts != 'new' && inputs.courts || '' }}" }
         run: |
           d=$(TZ=Australia/Melbourne date +%F); b="courts-data/$d-$GITHUB_RUN_ID"
           git config user.name "nbq-courts"; git config user.email "actions@users.noreply.github.com"
