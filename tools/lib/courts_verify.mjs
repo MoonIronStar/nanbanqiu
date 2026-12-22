@@ -28,8 +28,9 @@ export const inGeo = (lat, lng, g) => !!g && (g.type === 'Polygon' ? inRing(lng,
 // WFS 返回的分区要素 → 这个点所在那一块的分区代码和规划方案（字段名按名字找，Vicmap 改大小写也认）
 export function zoneOfFeatures(lat, lng, feats) {
   const f = (feats || []).find(x => inGeo(lat, lng, x.geometry)) || (feats || []).length === 1 && feats[0];
-  if (!f) return null; const p = f.properties || {}, key = re => Object.keys(p).find(k => re.test(k));
-  return { zone: p[key(/^zone_?code$/i)] || p[key(/zone/i)] || null, scheme: p[key(/^lga|scheme_?name|lga_?name/i)] || p[key(/scheme/i)] || null };
+  if (!f) return null; const p = f.properties || {}, get = (...res) => { for (const re of res) { const k = Object.keys(p).find(x => re.test(x)); if (k && p[k] != null && p[k] !== '') return p[k] } return null };
+  // Vicmap 实际字段（12-22 试跑）：pfi, scheme_code, lga_code（数字）, lga（区政府名）, zone_code, zone_description…；先认 lga 本名，不能先撞上 lga_code
+  return { zone: get(/^zone_?code$/i), scheme: get(/^lga$/i, /^lga_?name$/i, /^scheme_?name$/i) };
 }
 // 准确率：truth = [{lat, lng, ok: true|false}]（ok = 核对过确实是免费公共场）；list = 要导入的点。150 米内算同一处
 const km = (a, b) => { const r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r; return Math.hypot(x, y) * 6371 };

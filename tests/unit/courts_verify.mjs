@@ -16,6 +16,7 @@ T('MultiPolygon 任一块包含就算', inGeo(-37.9, 145.1, { type: 'MultiPolygo
 const feats = [{ geometry: sq(145.002, -37.8, 0.001), properties: { ZONE_CODE: 'GRZ1', LGA: 'Casey' } }, { geometry: sq(145, -37.8, 0.001), properties: { zone_code: 'PPRZ', scheme_name: 'Casey' } }];
 T('分区要素：挑点所在那一块（边界旁两块时不拿错）', JSON.stringify(zoneOfFeatures(-37.8, 145, feats)) === '{"zone":"PPRZ","scheme":"Casey"}', zoneOfFeatures(-37.8, 145, feats));
 T('分区要素：字段名大写也认', zoneOfFeatures(-37.8, 145.002, feats).zone === 'GRZ1' && zoneOfFeatures(-37.8, 145.002, feats).scheme === 'Casey');
+T('分区要素：Vicmap 真实字段（lga_code 是数字、lga 才是区政府名）', JSON.stringify(zoneOfFeatures(-37.8, 145, [{ geometry: sq(145, -37.8, 0.001), properties: { pfi: 1, scheme_code: 'wyndham', lga_code: '359', lga: 'WYNDHAM', zone_num: 1, zone_code: 'PPRZ', zone_description: 'PUBLIC PARK AND RECREATION ZONE' } }])) === '{"zone":"PPRZ","scheme":"WYNDHAM"}');
 T('分区要素：一块都不包含、又不止一块 → null（不猜）', zoneOfFeatures(-37.9, 145.5, feats) === null);
 // 准确率：150 米内算同一处
 const truth = [{ lat: -37.8, lng: 145, ok: true }, { lat: -37.81, lng: 145, ok: true }, { lat: -37.82, lng: 145, ok: false, name: 'Private' }, { lat: -37.9, lng: 145, ok: true }];
