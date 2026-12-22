@@ -355,7 +355,7 @@ public_holidays（可选，第二期）
 | S1 | M1 + M2 + M3 + 测试（12-21 Liu 要加快，三个迁移都是能自动跑的，并成一个迁移 PR；HTTP 路由仍在 S2） | `pg/venue_social` 全绿，测试库跑过，db-parity 一致 |
 | S2a | 采集数据导入：`server/seed/social/`（E1–E11 批次 CSV + 名录）→ `server/seed/social_seed.mjs` → 迁移 `20270101_venue_social_seed_1`–`_3`（一份不超过 100KB，按球场整家切开；只 insert：来源、草稿活动、时间规则；球场档案每家一条 import 待审核修改）。网址里有 `.net.au` 等的 7 家，迁移检查按规则当成碰 Supabase 内部 schema，另出 `20270102_venue_social_seed_owner`（`--owner` 生成，单独 PR，等所有者） 同 PR 加 `admin_social_sessions(status, limit)`（迁移 `20270101_venue_social_admin_list`，后台「活动待核对」按状态列活动） | `pg/venue_social_seed`：跑两遍不重复、全草稿、每条档案改动都能生效、后台能按状态列 |
 | S2b | HTTP 路由 + 后台「social」栏 | 接口用例、后台能编辑和审核 |
-| S3 | 前台（产品方案） | Liu 手机看 |
+| S3 | 前台（`docs/design/ClubSocialNight_前台方案.md`） | Liu 手机看 |
 | S4 | 自动更新 | 30 家样本机器抽取和人工一致率 ≥ 90%，没有一条不经审核上线 |
 | S5（第二期） | 公共假日、日历导出、到场打卡、适合谁标签、俱乐部认领、统一出口 `/api/tonight` | 另定 |
 
