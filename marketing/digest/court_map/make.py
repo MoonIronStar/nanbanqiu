@@ -11,7 +11,9 @@ if not os.path.exists(S + '/court.json'):
 d = json.load(open(S + '/court.json')); places = d.get('places') or d['data']['places']
 courts = [dict(n=p['name'].replace(' Public Tennis Court', '').replace(' Tennis Courts', '').replace(' Tennis Court', ''),
                s=p.get('suburb') or 'Werribee', lng=float(p['lng']), lat=float(p['lat']), c=int((p.get('attrs') or {}).get('courts') or 1)) for p in places]
-js = open(HERE + '/render.js').read()
+sys.path.insert(0, HERE + '/../../assets')
+from newball import JS as BALL
+js = BALL + '\n' + open(HERE + '/render.js').read()
 if OUT.endswith('.webp'):
     js = js.replace("toDataURL('image/png')", "toDataURL('image/webp',0.92)")
 geo = open(S + '/melb_wide.json').read()
