@@ -1,4 +1,4 @@
-// 不再碰面 N1a（方案 docs/design/球友偏好方案.md §15.4，ADR 0031 补充 1，迁移 20270114_no_meet_games + 修订 20270115_no_meet_fix）：
+// 不再碰面 N1a（方案 docs/design/球友偏好方案.md §15.4，ADR 0031 补充 1，迁移 20270114_no_meet_games + 修订 20270115_no_meet_fix、20270116_no_meet_join_order）：
 //   局的双向不可见（发起人或已加入的人里有 TA → 公开局看不到），加入 / 申请 / 通过时按普通「满员」处理，对方看不出原因。
 //   以前台球友身份按 API 的写法调用（begin; set local role nbq_user; set_config('nbq.uid', …); select api_xxx(…); commit）。
 import { createRequire } from 'module'; import path from 'path'; import fs from 'fs'; import { fileURLToPath } from 'url';
@@ -92,12 +92,18 @@ try {
     await join(Gpv, U.B);
     r = await call(U.A, `select api_apply($1)`, [Gpv]); T('私人局（有 B）→ not_found，与没有 B 时相同', is(r, 'not_found'), r);
     const Gc = await game(U.H); await join(Gc, U.B); await q(`update games set status='cancelled' where id=$1`, [Gc]);
-    r = await call(U.A, `select api_apply($1)`, [Gc]); T('已取消（有 B）→ 不报满员', !is(r, 'game_full') && !r.ok, r);
+    r = await call(U.A, `select api_apply($1)`, [Gc]); T('已取消（有 B）→ not_found（这局对 A 本来就看不到）', is(r, 'not_found'), r);
+    const Gs = await game(U.H, 'approve', "now() - interval '10 minutes'"); await join(Gs, U.B);
+    r = await call(U.A, `select api_apply($1)`, [Gs]); T('已开打 30 分钟内（有 B）→ not_found，不报满员', is(r, 'not_found'), r);
     r = await call(U.A, `select nbq_nomeet_in_game($1,$2)`, [Gc, U.B]); T('前台角色不能直接调 nbq_nomeet_in_game', !r.ok, r); }
 
   // ---------- ⑤ 设之前已经一起在的局：双方照常可见（由前台提醒，N2） ----------
   const G5 = await game(U.H); await q(`delete from blocks`); await join(G5, U.A); await join(G5, U.B); await q(`insert into blocks(blocker_id, blocked_id) values ($1,$2)`, [U.A, U.B]);
   T('设之前已一起加入的局：A、B 都照常看得到', (await sees(U.A, G5)) && (await sees(U.B, G5)));
+  r = await call(U.A, `select api_apply($1)`, [G5]); T('已一起加入后 A 再申请 → already_applied（与没设时相同）', is(r, 'already_applied'), r);
+  r = await call(U.A, `select api_join($1)`, [G5]); T('已一起加入后 A 再直接加入 → already_applied', is(r, 'already_applied'), r);
+  { const G5p = await game(U.H); await q(`delete from blocks`); await join(G5p, U.A, 'pending'); await join(G5p, U.B, 'pending'); await q(`insert into blocks(blocker_id, blocked_id) values ($1,$2)`, [U.A, U.B]);
+    r = await call(U.A, `select api_apply($1)`, [G5p]); T('两人都待确认后 A 再申请 → already_applied', is(r, 'already_applied'), r); }
 
   // ---------- ⑥ 恢复：删掉 blocks 后一切回到原样 ----------
   await q(`delete from blocks`);
@@ -108,9 +114,10 @@ try {
   const src = async fn => (await one(`select prosrc from pg_proc where proname = $1`, [fn])).prosrc;
   const before = await Promise.all(['game_visible', 'nbq_join_checks', 'nbq_nomeet_in_game', 'nbq_nomeet_conflict', 'gp_nomeet_guard', 'gp_nomeet_after', 'api_leave'].map(src));
   const MIG14 = fs.readFileSync(path.join(DIR, 'server/migrations/20270114_no_meet_games.sql'), 'utf8');
-  const MIG = fs.readFileSync(path.join(DIR, 'server/migrations/20270115_no_meet_fix.sql'), 'utf8');
-  // 测试库的实际顺序：先旧版 20270114，再修订 20270115；修订版再跑一次也不报错
-  r = await q(MIG14).then(() => q(MIG)).then(() => q(MIG)).then(() => ({ ok: true }), e => ({ ok: false, err: e.message })); T('迁移连跑两次不报错', r.ok, r);
+  const MIG15 = fs.readFileSync(path.join(DIR, 'server/migrations/20270115_no_meet_fix.sql'), 'utf8');
+  const MIG = fs.readFileSync(path.join(DIR, 'server/migrations/20270116_no_meet_join_order.sql'), 'utf8');
+  // 测试库的实际顺序：20270114 → 20270115 → 20270116；最后一版再跑一次也不报错
+  r = await q(MIG14).then(() => q(MIG15)).then(() => q(MIG)).then(() => q(MIG)).then(() => ({ ok: true }), e => ({ ok: false, err: e.message })); T('迁移连跑两次不报错', r.ok, r);
   const after = await Promise.all(['game_visible', 'nbq_join_checks', 'nbq_nomeet_in_game', 'nbq_nomeet_conflict', 'gp_nomeet_guard', 'gp_nomeet_after', 'api_leave'].map(src));
   T('迁移里的函数与 schema.sql 一致', JSON.stringify(before) === JSON.stringify(after));
   const userCan = (await one(`select has_function_privilege('nbq_user', 'nbq_nomeet_in_game(uuid,uuid)', 'execute') as v`)).v;
