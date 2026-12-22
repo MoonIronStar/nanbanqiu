@@ -50,6 +50,7 @@ const H = 3600e3;
     return { pg, S, ctx } };
   const E = (pg, f, a) => pg.evaluate(f, a);
   const wait = (pg, f, a) => pg.waitForFunction(f, a, { timeout: 8000, polling: 50 }).then(() => true, () => false);
+  const closed = () => location.hash === '#/social' && document.getElementById('snDet').hidden && !document.getElementById('snPage').hidden;
   const shown = pg => E(pg, () => { const e = document.getElementById('snPage'); return !!(e && !e.hidden && e.offsetHeight > 200) });
   const cards = pg => E(pg, () => [...document.querySelectorAll('#snBody .csn-card')].map(c => c.querySelector('.csn-n b').textContent + '|' + c.querySelector('.csn-t b').textContent + '|' + [...c.querySelectorAll('.csn-chips i')].map(i => i.textContent).join(',')));
   const head = pg => E(pg, () => (document.querySelector('#snBody .csn-h') || {}).textContent || '');
@@ -98,17 +99,13 @@ const H = 3600e3;
       /google\.[a-z.]+\/maps|maps\.apple|maps\.google/.test((d.querySelector('.csn-acts .p') || {}).href || '') && (d.querySelector('.csn-acts a:not(.p)') || {}).href === 'https://example.org/social' }),
       await E(pg, () => (document.getElementById('snDet') || {}).innerHTML.slice(0, 300)));
     if (web) {
-      await E(pg, () => { window.__k = []; const L = m => window.__k.push(m + ' ' + location.hash + ' pg=' + (document.getElementById('snPage') || {}).hidden + ' det=' + (document.getElementById('snDet') || {}).hidden);
-        addEventListener('hashchange', () => L('hc')); addEventListener('popstate', () => L('ps')); const b = history.back.bind(history); history.back = () => { L('back'); b() };
-        const r = history.replaceState.bind(history); history.replaceState = (a, c, u) => { L('rep ' + u); r(a, c, u) }; L('start') });
-      await pg.keyboard.press('Escape'); await wait(pg, () => location.hash === '#/social'); await pg.settle(300);
-      T('临时：Esc 轨迹', false, await E(pg, () => window.__k.concat('end ' + location.hash + ' pg=' + document.getElementById('snPage').hidden)));
-      T('Web Esc：关掉详情，回到列表', await E(pg, () => document.getElementById('snDet').hidden && !document.getElementById('snPage').hidden), await E(pg, () => [location.hash, document.getElementById('snDet').hidden, !!document.querySelector('.mbg.on,.sheet.on') && [...document.querySelectorAll('.mbg.on,.sheet.on')].map(e => e.id || e.className).join(';'), (document.activeElement || {}).tagName]));
+      await pg.keyboard.press('Escape'); await wait(pg, closed);   // 等 hashchange 收起详情，不只等地址变（popstate 先于 hashchange）
+      T('Web Esc：关掉详情，回到列表', await E(pg, () => document.getElementById('snDet').hidden && !document.getElementById('snPage').hidden));
       await pg.click('#snBody .csn-card >> nth=0'); await wait(pg, () => location.hash === '#/social/2');
-      await pg.mouse.click(200, 500); await wait(pg, () => location.hash === '#/social');   // 点左边的遮罩
+      await pg.mouse.click(200, 500); await wait(pg, closed);   // 点左边的遮罩
       T('Web 点遮罩：也关掉详情（走同一个关闭）', await E(pg, () => document.getElementById('snDet').hidden && location.hash === '#/social'));
     } else {
-      await pg.goBack(); await wait(pg, () => location.hash === '#/social');
+      await pg.goBack(); await wait(pg, closed);
       T('PWA 返回键：详情 → 列表', await E(pg, () => document.getElementById('snDet').hidden && !document.getElementById('snPage').hidden));
     }
     await pg.goBack(); await wait(pg, () => location.hash !== '#/social');
