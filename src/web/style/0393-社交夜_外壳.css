@@ -6,7 +6,7 @@ html.csn-on body{overflow:hidden}
 .csn-page.map .csn-top{max-width:none}
 .csn-mapw{margin:0 20px 20px;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
 .csn-mc{left:20px;right:auto;bottom:20px;width:380px}
-.csn-mc .csn-card,.csn-mce{box-shadow:var(--sh)}
+.csn-mc .csn-row,.csn-mce{box-shadow:var(--sh)}
 .csn-page.detail .csn-scrim{display:block;position:absolute;inset:0;z-index:1;background:rgba(27,38,32,.18)}
 .csn-det{position:absolute;top:0;right:0;bottom:0;width:440px;z-index:1;border-left:1px solid var(--line);box-shadow:0 20px 50px -12px rgba(16,24,40,.3)}
 .csn-acts{padding:12px 24px 18px}

@@ -805,7 +805,7 @@ svg.i{width:18px;height:18px;flex:none}
 .csn-slot:empty{display:none}.csn-slot{margin:10px 20px 0}.rail .csn-slot{margin:0 0 12px}
 .csn-entry{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border-radius:12px;background:var(--sf);border:.5px solid var(--hair);text-align:left}
 .csn-ic{flex:none;width:40px;height:40px;border-radius:12px;overflow:hidden;background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(0,0,0,.3)),var(--acc)}
-.csn-ic svg{display:block;width:40px;height:40px}.csn-ic .m{fill:#fff;opacity:.92}.csn-ic .st{fill:#fff;opacity:.6}.csn-ic .b{fill:var(--lime)}.csn-ic .sm{fill:none;stroke:var(--acc);stroke-width:1.4;stroke-linecap:round;opacity:.7}
+.csn-ic svg{display:block;width:40px;height:40px}.csn-ic .m{fill:#fff;opacity:.92}.csn-ic .st{fill:#fff;opacity:.6}.csn-ic .b{fill:#fff}.csn-ic .sm{fill:none;stroke:var(--acc);stroke-width:1.4;stroke-linecap:round;opacity:.7}
 .csn-et{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.csn-et b{font-size:15px}.csn-et small{font-size:13px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .csn-ch{flex:none;width:18px;height:18px;fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round}
 .csn-rail{display:flex;flex-direction:column;padding:12px 6px 6px;border-radius:16px;background:var(--sf);border:.5px solid var(--hair)}

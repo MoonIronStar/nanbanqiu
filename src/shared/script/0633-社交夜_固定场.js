@@ -9,11 +9,9 @@ function snMineEntry(c){const x=snFixed(snMine(),snItems(),c.today,c.now).find(f
   return x?{text:snWord([x.next])+'你的固定场 '+(x.next.start||'')+' '+snName(x.next.venue)}:null}
 function snMineHTML(c){const m=snMine(),a=snAsk(m,c.today,c.now),fx=snFixed(m,snItems(),c.today,c.now);let h='';
   if(a)h+=`<div class="csn-ask" data-no="${a.no}"><small>${esc([a.go===c.today?'今天':a.wd,a.start,a.name].filter(Boolean).join(' · '))}</small><b>下周还去吗？</b><div><button class="csn-btn" data-csn="no" data-no="${a.no}">不去了</button><button class="csn-btn p" data-csn="yes" data-no="${a.no}">还去</button></div></div>`;
-  if(fx.length)h+=`<h3 class="csn-h3 top">我的固定场</h3><div class="csn-list fix">${fx.map(f=>{const x=f.next;
-    return `<button class="csn-row fix" data-csn="open" data-no="${f.no}"><b>${esc((x&&x.start)||f.start||'—')}</b><span><span>${esc(x?snName(x.venue):f.name)}</span><small>${esc(x?snDay(x.date,c,x)+(snKm(x.km)?' · '+snKm(x.km):''):'这几天没列出来，点开看下一次')}</small></span></button>`}).join('')}</div><p class="csn-only">记在这台手机上</p>`;
+  if(fx.length)h+=`<h3 class="csn-day">我的固定场<small>仅本机</small></h3><div class="csn-list fix">${fx.map(f=>{const x=f.next;
+    return x?snRow(x,c,{note:snDay(x.date,c,x)}):`<button class="csn-row" data-csn="open" data-no="${f.no}"><b class="csn-t">${esc(f.start||'—')}</b><span class="csn-m"><span class="csn-n"><b>${esc(f.name)}</b></span><span class="csn-s">下次时间待定</span></span></button>`}).join('')}</div>`;
   return h}
-function snWeekHTML(c){const w=snWeek(snItems(),c.today);if(!w.length)return '';
-  return `<h3 class="csn-h3">这周还有</h3>`+w.map(d=>`<h4 class="csn-day">${esc(snWdOf(d.date))} ${+d.date.slice(5,7)} 月 ${+d.date.slice(8)} 日</h4><div class="csn-list week">${d.xs.map(x=>`<button class="csn-row" data-csn="open" data-no="${+x.no}"><b>${esc(x.start)}</b><span><span>${esc(snName(x.venue))} <small>${esc(snKm(x.km))}</small></span><small>${esc([x.venue&&x.venue.suburb,snFee(x)].filter(Boolean).join(' · '))}</small></span></button>`).join('')}</div>`).join('')}
 // 这场最近的下一次（今天还没结束的优先）
 const snTarget=(c,tonight,nowT,up)=>{if(tonight&&snPhase(tonight,c.now)!=='over')return tonight;const n=nowT||up;return n?Object.assign({date:c.today},n):null};
 function snDetActs(x,c,tonight,nowT,up){const no=SN.d.no,m=snMine()[no],t=snTarget(c,tonight,nowT,up);if(!m&&!t)return '';
