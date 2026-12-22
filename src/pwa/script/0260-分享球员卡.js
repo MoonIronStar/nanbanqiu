@@ -70,7 +70,7 @@ function sbBody(){const q=SBS.q.trim();
     +`<div class="sbh">按首字母</div><div class="sbaz">${SB_AZ.map(l=>`<button data-sbl="${l}">${l}</button>`).join('')}</div>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sbl]');if(!b)return;e.stopPropagation();SBS.letter=b.dataset.sbl||null;const x=$('#sbBody');if(x){x.innerHTML=sbBody();const sh=$('#sheet'),q=$('#sbQ');if(sh&&q)sh.scrollTop=Math.max(0,q.offsetTop-80)}},true);
 function openFilter(){const draw=()=>openSheet(`<div class="sh-t">筛选</div>
-  <div class="lab">UTR</div><div class="opt eq" style="--n:5">${UB.map((b,i)=>`<button class="${F.levels.has(i)?'on':''}" data-flv="${i}">${b[2]}</button>`).join('')}</div>
+  <div class="lab">${LV_LAB}</div><div class="opt eq" style="--n:${UB.length}">${UB.map((b,i)=>`<button class="${F.levels.has(i)?'on':''}" data-flv="${i}">${b[2]}</button>`).join('')}</div>
   <div class="lab">玩法</div><div class="opt eq">${Object.entries(TYPE).map(([k,v])=>`<button class="${F.types.has(k)?'on':''}" data-fty="${k}">${v}</button>`).join('')}</div>
   ${tagFilterHTML(t=>`<div class="lab">${t}</div>`)}
   <div class="row2" style="margin-top:22px"><button class="btn btn-s" data-a="fReset">重置</button>${(()=>{const L=api.list().filter(c=>!c.past),n=L.filter(c=>dOff(c.start)===UI.day).length;if(n)return `<button class="btn btn-p" data-a="close">显示 ${n} 个球局</button>`;const nx=[1,2,3,4,5,6].map(k=>UI.day+k).find(o=>o<7&&L.some(c=>dOff(c.start)===o));if(nx==null)return `<button class="btn btn-p" data-a="close">没有符合的球局</button>`;const d=cwOf(dayAt(nx)),m=L.filter(c=>dOff(c.start)===nx).length;return `<button class="btn btn-p" data-fday="${nx}">${nx===1?'明天':WD[d.getDay()]} ${d.getMonth()+1}/${d.getDate()} 有 ${m} 局</button>`})()}</div>`);UI.redrawFilter=draw;draw()}
@@ -104,7 +104,7 @@ function npFinish(n,o){if(NBQ_NET){nbqNpDone(n,o);return}
 /* 申请 / 取消 */
 function openApply(id){APPLY_ETA=0;const c=api.get(id),h=c.host,gap=ME.ntrp<c.ntrp_min-.5||ME.ntrp>c.ntrp_max+1;
   openSheet(`<div class="sh-t">申请加入</div>
-  <div class="mini">${av(h)}<div style="flex:1;min-width:0"><b>${relDay(c.start)} ${hm(c.start)} · ${esc(c.v.short)}</b><span class="s">${TYPE[c.game_type]} · UTR ${lvl(c)} · 发起人 ${esc(h.name)}</span></div></div>
+  <div class="mini">${av(h)}<div style="flex:1;min-width:0"><b>${relDay(c.start)} ${hm(c.start)} · ${esc(c.v.short)}</b><span class="s">${TYPE[c.game_type]} · ${lvTag(c)} · 发起人 ${esc(h.name)}</span></div></div>
   <div class="lab">说一句 <span>选填</span></div><textarea class="inp" id="applyMsg" maxlength="140">你好，我 ${f1(ME.ntrp)} 左右，希望一起打！</textarea>
   <div class="qchips">${['可以带新球','时间可以灵活','住得很近'].map(q=>`<button data-q="${q}">+ ${q}</button>`).join('')}</div>
   ${etaChips(c)}
@@ -129,15 +129,15 @@ function openClubs(){CL=[...myClubIds()];CLQ='';openSheet(`<div class="sh-t">${t
   <div style="position:sticky;bottom:calc(-18px - var(--hb));margin:12px -20px calc(-18px - var(--hb));padding:12px 20px calc(18px + var(--hb));background:linear-gradient(to top,#fff 78%,rgba(255,255,255,0))"><button class="btn btn-p" data-a="saveClubs">完成${CL.length?`（${CL.length}）`:''}</button></div>`,true)}
 
 /* 分享 */
-const shareText=c=>`🎾 南伴球｜${xhsDate(c.start)} ${hm(c.start)} ${c.v.short}\n${TYPE[c.game_type]} · UTR ${lvl(c)} · ${gClosed(c)||(c.spots>0?'缺 '+c.spots+' 位':'已满')}\n👉 ${shareURL('https://nanbanqiu.app/g/'+c.share_code,'text')}`;
+const shareText=c=>`🎾 南伴球｜${xhsDate(c.start)} ${hm(c.start)} ${c.v.short}\n${TYPE[c.game_type]} · ${lvTag(c)} · ${gClosed(c)||(c.spots>0?'缺 '+c.spots+' 位':'已满')}\n👉 ${shareURL('https://nanbanqiu.app/g/'+c.share_code,'text')}`;
 // 链接卡片的标题 / 描述：和服务端 server/og/card.mjs 同一套文案（tests/frontend/og_parity 逐个核对）
-const ogTitle=c=>`${xhsDate(c.start)} ${hm(c.start)} · ${c.v.short} · ${gClosed(c)||(c.spots>0?`缺${c.spots}位球友 · UTR ${lvl(c)}`:'已满员')}`;
+const ogTitle=c=>`${xhsDate(c.start)} ${hm(c.start)} · ${c.v.short} · ${gClosed(c)||(c.spots>0?`缺${c.spots}位球友 · UTR ${lvlNum(c)}`:'已满员')}`;
 const ogDesc=c=>`${TYPE[c.game_type]}｜发起人 ${c.host.name}${c.host.ntrp==null?'':' UTR '+f1(c.host.ntrp)}`;
 // 缩略图 = 链接卡片上真实显示的那张（服务端 og:image = /icons/og-share.jpg（300×300、7KB：微信对缩略图有体积限制，原 512 图 190KB 加载不出）），预览和真实卡片一致
 const thumbHTML=c=>`<div class="thumb"><svg viewBox="0 0 100 100"><use href="#logo"/></svg></div>`;
 const wxPreviewHTML=c=>{const h=c.host;return `<div class="wxchat"><div class="wxmsg">${av(h)}<div class="wxcard"><b>${esc(ogTitle(c))}</b><div class="r"><p>${esc(ogDesc(c))}</p><div class="th">${thumbHTML(c)}</div></div><div class="src">南伴球</div></div></div></div>`};
 const ogAHTML=c=>`<div class="ogW">${ticketHTML(c)}</div>`;
-const ogLHTML=c=>`<div class="ogL"><div class="l"><svg viewBox="0 0 100 100"><use href="#ball"/></svg><b>南伴球<small>${esc(CITY.zh)}网球约球</small></b></div><div class="r"><div class="t">${xhsDate(c.start)} · ${hm(c.start)}</div><div class="p">${esc(c.v.short)}</div><div class="v">${esc(c.v.name)} · ${TYPE[c.game_type]} · UTR ${lvl(c)}</div><div class="n"><i></i>${gClosed(c)||(c.spots>0?`缺 ${c.spots} 位球友`:'已满员')}</div></div></div>`;
+const ogLHTML=c=>`<div class="ogL"><div class="l"><svg viewBox="0 0 100 100"><use href="#ball"/></svg><b>南伴球<small>${esc(CITY.zh)}网球约球</small></b></div><div class="r"><div class="t">${xhsDate(c.start)} · ${hm(c.start)}</div><div class="p">${esc(c.v.short)}</div><div class="v">${esc(c.v.name)} · ${TYPE[c.game_type]} · ${lvTag(c)}</div><div class="n"><i></i>${gClosed(c)||(c.spots>0?`缺 ${c.spots} 位球友`:'已满员')}</div></div></div>`;
 // 分享球局：打开渠道面板；选微信再发给朋友，对方收到的是链接卡片（标题 / 描述 / 缩略图来自服务端 og 标签，预览图就是它的样子）；
 // 微信里打开时没有系统面板，改成提示点右上角 ···；没有系统分享（电脑等）才退回复制文案
 function setOg(c){const m=(p,v)=>{let e=document.querySelector(`meta[property="${p}"]`);if(!e){e=document.createElement('meta');e.setAttribute('property',p);document.head.appendChild(e)}e.setAttribute('content',v)};

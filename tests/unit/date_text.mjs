@@ -45,7 +45,7 @@ for (const phone of ['Australia/Melbourne', 'Asia/Shanghai', 'America/Los_Angele
   for (const end of ['pwa', 'web']) {
     const L = f => rd(`src/${end}/script/${f}`), own = ['let NOW=', 'const WD=', 'const hm=', 'const mdText='].map(p => L('0030-工具.js').find(l => l.startsWith(p)));
     const share = ['const shareText=', 'const ogTitle='].map(p => one(`src/${end}/script/0260-分享球员卡.js`, p));
-    const code = [`const NBQ_CITYTZ_ON=true;const CITY={tz:'Australia/Melbourne'};const TYPE={singles:'单打'},gClosed=()=>'',lvl=()=>'4.0',shareURL=u=>u;`, core, ...own,
+    const code = [`const NBQ_CITYTZ_ON=true;const CITY={tz:'Australia/Melbourne'};const TYPE={singles:'单打'},gClosed=()=>'',lvl=()=>'4.0',lvlNum=lvl,lvTag=c=>'UTR '+lvl(c),shareURL=u=>u;`, core, ...own,
       one('src/shared/script/0180-固定球局_双打缺几人_常一起打_女生局_新手友好.js', 'const xhsDate='), ...share].join('\n').replace('NOW=new Date()', "NOW=new Date('2026-12-03T07:00:00+11:00')");
     const m = vm.runInNewContext(code + '\n;({xhsDate,shareText,ogTitle})', { Intl, Date, Math, String });
     const g = s => ({ start: at(s + '+11:00'), v: { short: 'Tennis World' }, spots: 1, game_type: 'singles', share_code: 'x' }), tag = n => `${end} ${phone} ${n}`;
