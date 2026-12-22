@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 import os from 'os';
 import { execFileSync, spawnSync } from 'child_process';
-import { check, checkFile, stripComments, lex, additiveIssues, irreversibleIssues, backupPlan, autoProdDecision, MIG_NAME, definedFunctions, overwriteIssues } from '../../tools/staging_migrate_check.mjs';
+import { check, checkFile, stripComments, lex, additiveIssues, irreversibleIssues, backupPlan, batchPlan, autoProdDecision, MIG_NAME, definedFunctions, overwriteIssues } from '../../tools/staging_migrate_check.mjs';
 import { cleanGitEnv } from '../lib/git_env.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x) : '')) };
 const DIR = process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -204,6 +204,27 @@ T('没有 approve 作业、不进 production-migrate-manual、apply 不等人批
   T('apply：执行前用 todo 里的文件算备份计划并备份，在「执行到正式库」之前', iB > 0 && iE > iB && /xargs node tools\/staging_migrate_check\.mjs --backup-plan/.test(apply2.slice(0, iE)) && /\/tmp\/todo\.txt/.test(apply2.slice(apply2.indexOf('执行前自动备份'), iE)));
   T('apply：备份失败就退出（迁移不执行）', /psql "\$PROD"[^\n]*-1 -f \/tmp\/backup\.sql[^\n]*\|\| \{[^}]*exit 1/.test(apply2) && /migrate_backup\.mjs[^\n]*\|\| \{[^}]*exit 1/.test(apply2)) }
 // 备份计划：点得出表名就只备份这些表，点不出就整个 public
+// —— 对抗用例（复盘 S3）：静态判定是执行前仅剩的闸门之一。want = 'block'（安全检查拦下）/ 'all'（整库备份）/ 表名 / 'none'（不用备份）/ '?f'（交给库里核对函数 f）
+{ const got = sql => { const c = check(sql); if (c.length) return 'block';
+    const p = batchPlan([sql], irreversibleIssues(sql)); return p.all ? 'all' : [p.tables.join(), ...(p.calls || []).filter(f => f === 'job').map(f => '?' + f)].filter(Boolean).join(' ') || 'none' };
+  for (const [sql, want] of [
+    ['DELETE FROM Users;', 'users'], ['delete/*x*/from/*y*/users;', 'users'], ['delete from\n-- c\nusers;', 'users'], ['del/**/ete from users;', 'block'],
+    ['delete from "users";', 'block'], ['Drop Table If Exists A, B Cascade;', 'a,b'], ['truncate a, public.b cascade;', 'block'], ['do $$ begin truncate a cascade; end $$;', 'a'],
+    ['do $tag$ begin delete from users; end $tag$;', 'users'], ['do $$ begin if job() then null; end if; end $$;', '?job'], ['do $$ declare v int; begin v := job(); end $$;', '?job'],
+    ['do $$ begin delete from o; merge into m using o on true when matched then delete; end $$;', 'all'],
+    ['do $$ begin merge into m using o on m.id = o.id when not matched then insert values (o.id); end $$;', 'all'],
+    ['merge into a using b on a.id = b.id when matched then delete;', 'block'],
+    ['create table t as with d as (delete from users returning *) select * from d;', 'all'], ['create table t as with d as (update users set a = 1 returning *) select * from d;', 'all'],
+    ['create table t as select job();', '?job'], ['insert into a(x) select x from job();', '?job'], ['create index i on a (job(x));', '?job'],
+    ['alter table a add column d int default job();', '?job'], ['update a set b = 1 where job();', 'a ?job'],
+    ["select setval('s', 1);", 'all'], ['with x as (select job()) select 1;', 'all'], ['drop sequence s cascade;', 'all'], ['alter type t drop attribute a;', 'all'],
+    ['alter table a rename column b to c;', 'none'], ['alter table a rename to b;', 'none'], ["alter type t rename value 'a' to 'b';", 'none'],
+    ['alter table a drop c;', 'a'], ['alter table if exists only a drop c cascade;', 'a'], ['alter table a drop column if exists c, add column d int;', 'a'],
+    ['alter table a alter c type int;', 'a'], ['alter table a alter column c set data type int;', 'a'], ['alter table a drop constraint pk cascade;', 'none'],
+    ['insert into a select 1; delete from b; drop view v;', 'b'], ['begin; delete from a; commit;', 'a'],
+    ['explain analyze delete from a;', 'block'], ['copy a from stdin;', 'block'], ['drop owned by x;', 'block'], ['values (job());', 'block'], ['call p();', 'block'], ['refresh materialized view m;', 'block'],
+  ]) { const g = got(sql); T('对抗：' + sql.replace(/\n/g, ' ').slice(0, 60) + ' → ' + want, g === want, g) } }
+
 { const bp = sql => backupPlan(irreversibleIssues(sql));
   T('备份计划：delete / 删列 / 删表 / update 点名', bp('delete from a where x; alter table b drop column c; drop table if exists d; update public.e set y = 1;').tables.join() === 'a,b,d,e');
   T('备份计划：insert … do update 只算目标表（不把 do update 的 set 当表）', bp('insert into a(id) values (1) on conflict (id) do update set id = 2;').tables.join() === 'a');
