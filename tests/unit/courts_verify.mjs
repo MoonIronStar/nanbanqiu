@@ -1,0 +1,34 @@
+// 免费公共网球场 · 自动核验（tools/lib/courts_verify.mjs + 生成器门槛 server/seed/courts/seed.mjs gate）：分区结论、都市区、点在面内、准确率、门槛。不联网。
+import { zoneVerdict, isMetro, inGeo, zoneOfFeatures, score, GATE } from '../../tools/lib/courts_verify.mjs';
+import { gate } from '../../server/seed/courts/seed.mjs';
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
+const V = (code, scheme, want, why) => { const r = zoneVerdict(code, scheme); T(`${code || '（空）'} @ ${scheme} → ${want}${why ? ' / ' + why : ''}`, r[0] === want && (!why || r[1] === why), r) };
+V('PPRZ', 'Wyndham', 'pass', 'zone_park'); V('PCRZ', 'Glen Eira', 'pass'); V('PUZ6', 'MERRI-BEK', 'pass');
+V('PUZ2', 'Monash', 'reject', 'zone_school'); V('SUZ3', 'Kingston', 'reject', 'zone_private_use'); V('C1Z', 'Yarra', 'reject'); V('IN1Z', 'Brimbank', 'reject'); V('CA', 'Melbourne', 'reject');
+V('GRZ1', 'Casey', 'manual', 'zone_residential'); V('NRZ2', 'Boroondara', 'manual'); V('UGZ1', 'Wyndham', 'manual', 'zone_other_public_or_new'); V('CDZ3', 'Melton', 'manual'); V('PUZ3', 'Knox', 'manual');
+V('GWZ', 'Nillumbik', 'manual', 'zone_rural_or_other'); V('', 'Casey', 'manual', 'zone_unknown'); V(null, null, 'manual', 'zone_unknown');
+V('PPRZ', 'Bass Coast', 'reject', 'out_of_metro'); V('PPRZ', 'Greater Geelong', 'reject', 'out_of_metro'); V('PPRZ', 'Macedon Ranges', 'reject', 'out_of_metro');
+T('都市区认大小写、连字符、后缀', isMetro('GLEN EIRA') && isMetro('Merri-bek') && isMetro('Moreland') && isMetro('Mornington Peninsula Planning Scheme') && isMetro('MELBOURNE'));
+T('Greater Bendigo / Greater Shepparton 不算都市区（不能因为含 Melbourne 之类的词误中）', !isMetro('Greater Bendigo') && !isMetro('Greater Shepparton') && !isMetro('Melbourne Airport'));
+const sq = (x, y, d) => ({ type: 'Polygon', coordinates: [[[x - d, y - d], [x + d, y - d], [x + d, y + d], [x - d, y + d], [x - d, y - d]]] });
+T('GeoJSON 点在面内（经度在前）', inGeo(-37.8, 145, sq(145, -37.8, 0.01)) && !inGeo(-37.8, 145.05, sq(145, -37.8, 0.01)));
+T('MultiPolygon 任一块包含就算', inGeo(-37.9, 145.1, { type: 'MultiPolygon', coordinates: [sq(145, -37.8, 0.01).coordinates, sq(145.1, -37.9, 0.01).coordinates] }));
+const feats = [{ geometry: sq(145.002, -37.8, 0.001), properties: { ZONE_CODE: 'GRZ1', LGA: 'Casey' } }, { geometry: sq(145, -37.8, 0.001), properties: { zone_code: 'PPRZ', scheme_name: 'Casey' } }];
+T('分区要素：挑点所在那一块（边界旁两块时不拿错）', JSON.stringify(zoneOfFeatures(-37.8, 145, feats)) === '{"zone":"PPRZ","scheme":"Casey"}', zoneOfFeatures(-37.8, 145, feats));
+T('分区要素：字段名大写也认', zoneOfFeatures(-37.8, 145.002, feats).zone === 'GRZ1' && zoneOfFeatures(-37.8, 145.002, feats).scheme === 'Casey');
+T('分区要素：一块都不包含、又不止一块 → null（不猜）', zoneOfFeatures(-37.9, 145.5, feats) === null);
+// 准确率：150 米内算同一处
+const truth = [{ lat: -37.8, lng: 145, ok: true }, { lat: -37.81, lng: 145, ok: true }, { lat: -37.82, lng: 145, ok: false, name: 'Private' }, { lat: -37.9, lng: 145, ok: true }];
+const sc = score([{ lat: -37.8005, lng: 145 }, { lat: -37.81, lng: 145.001 }, { lat: -37.82, lng: 145 }, { lat: -37.7, lng: 145 }], truth);
+T('准确率 = 核对过的导入点里真对的比例（没核对过的不算）', sc.judged === 3 && sc.good === 2 && Math.abs(sc.precision - 2 / 3) < 1e-9, sc);
+T('查全率 = 答案集里的免费场找到几处', sc.positives === 3 && sc.found === 2 && Math.abs(sc.recall - 2 / 3) < 1e-9);
+T('判错的点列出来', sc.wrong.length === 1 && sc.wrong[0].name === 'Private');
+T('门槛：至少 30 个、≥ 95%', GATE.judged === 30 && GATE.precision === 0.95);
+const mk = (n, bad) => { const items = [], t = []; for (let i = 0; i < n; i++) { const p = { lat: -37.8 - i * 0.01, lng: 145, tier: 'B' }; items.push(p); t.push({ ...p, ok: i >= bad }) } return [{ items }, { items: t }] };
+const thr = (f) => { try { f(); return null } catch (e) { return e.message } };
+T('生成器门槛：没有答案集 → 不出迁移', /没有答案集/.test(thr(() => gate({ items: [] }, null))));
+T('生成器门槛：核对过不到 30 个 → 不出迁移', /准确率没过门槛/.test(thr(() => gate(...mk(29, 0)))));
+T('生成器门槛：40 个错 3 个（92.5%）→ 不出迁移', /准确率没过门槛/.test(thr(() => gate(...mk(40, 3)))));
+T('生成器门槛：40 个错 2 个（95%）→ 放行', thr(() => gate(...mk(40, 2))) === null);
+T('生成器门槛：待人工（M）的点不算进导入名单', (() => { const [c, t] = mk(40, 0); c.items.push({ lat: -36, lng: 145, tier: 'M' }); t.items.push({ lat: -36, lng: 145, ok: false }); return thr(() => gate(c, t)) === null })());
+console.log(`\ncourts_verify: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

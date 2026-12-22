@@ -27,6 +27,7 @@ on:
       watch: { description: '改为只跑「看球赛程自动发布」：dry = 只算不写库；write = 真的写库；off = 不跑', type: choice, options: [off, dry, write], default: off }
       ao: { description: '改为只跑「一月看球数据同步」（docs/design/ao2027/赛期同步.md）', type: boolean, default: false }
       courts: { description: '改为只跑「免费公共网球场收集」（OpenStreetMap → 候选 + 报告，开数据 PR；handoff/public-courts-collector/方案.md）', type: boolean, default: false }
+      courts_raw: { description: '收集：用已有的 courts-raw/<日期>-<运行号> 分支里的 OSM 原始结果（不重拉 Overpass，调核验规则用）；留空 = 重拉', type: string, default: '' }
       archive: { description: '【所有者授权】手动清分支：逗号分隔的分支名，只处理 branch_prune 归为「需决定」的（先打 archive 标签再删）；平时留空', type: string, default: '' }
 
 permissions:
@@ -227,20 +228,24 @@ jobs:
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: 收集 + 整理
+      - name: 收集 + 整理 + 用地核验（Vicmap 规划分区）
+        env: { RAW: "${{ inputs.courts_raw }}" }
         run: |
-          node server/seed/courts/collect.mjs --save="$RUNNER_TEMP/osm.json"
+          if [ -n "$RAW" ]; then [[ "$RAW" =~ ^courts-raw/[0-9-]+$ ]] || { echo "::error::courts_raw 只收 courts-raw/<日期>-<运行号>"; exit 1; }
+            git fetch -q origin "$RAW" && git show FETCH_HEAD:tools/out/courts_osm.json.gz | gunzip > "$RUNNER_TEMP/osm.json" && node server/seed/courts/collect.mjs --raw="$RUNNER_TEMP/osm.json"
+          else node server/seed/courts/collect.mjs --save="$RUNNER_TEMP/osm.json"; fi
           cat server/seed/courts/report.md >> "$GITHUB_STEP_SUMMARY"
       - name: 有变化就开数据 PR（先过单测）
+        env: { RAW: "${{ inputs.courts_raw }}" }
         run: |
           d=$(TZ=Australia/Melbourne date +%F); b="courts-data/$d-$GITHUB_RUN_ID"
           git config user.name "nbq-courts"; git config user.email "actions@users.noreply.github.com"
           gzip -9c "$RUNNER_TEMP/osm.json" > "$RUNNER_TEMP/osm.json.gz"
-          git stash -q -u; git checkout -q -b "courts-raw/$d-$GITHUB_RUN_ID"; mkdir -p tools/out; cp "$RUNNER_TEMP/osm.json.gz" tools/out/courts_osm.json.gz
+          [ -n "$RAW" ] && echo "沿用 $RAW 的原始结果，不另存" || { git stash -q -u; git checkout -q -b "courts-raw/$d-$GITHUB_RUN_ID"; mkdir -p tools/out; cp "$RUNNER_TEMP/osm.json.gz" tools/out/courts_osm.json.gz
           git add -f tools/out/courts_osm.json.gz && git commit -q -m "chore(公共球场): OSM 原始结果 $d（只给调规则用，不合并）" && git push -q origin HEAD
-          git checkout -q - && git stash pop -q
+          git checkout -q - && git stash pop -q; }
           [ -n "$(git status --porcelain -- server/seed/courts)" ] || { echo "无变化"; exit 0; }
-          node tests/unit/courts_collect.mjs
+          node tests/unit/courts_collect.mjs && node tests/unit/courts_verify.mjs
           git checkout -q -b "$b" && git add server/seed/courts && git commit -q -m "data(公共球场): OpenStreetMap 候选 $d" && git push -q origin HEAD
           gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="data(公共球场): OpenStreetMap 候选 $d" -f head="$b" -f base=main -F draft=true \
             -f body="$(head -c 60000 server/seed/courts/report.md)"$'\n\n收集器自动开的数据 PR（metrics.yml courts）。合并前由所有者会话核对报告；入库走生成器迁移 + 后台审核。' --jq .html_url \

@@ -82,10 +82,11 @@ T('查询：按块的范围、带几何', /\(-38\.55,144\.4,-38\.2625,144\.775\)
 T('失败的块切成 4 小块、正好盖满原块', JSON.stringify(split([0, 0, 2, 4])) === '[[0,0,1,2],[0,2,1,4],[1,0,2,2],[1,2,2,4]]', split([0, 0, 2, 4]));
 T('切 16 块、拼起来正好盖满墨尔本范围', tiles().length === 16 && tiles()[15].join() === '-37.6875,145.525,-37.4,145.9', tiles()[15]);
 
-// 仓库里的候选和导入迁移一致（生成器 --check 同款）：改了 candidates.json 忘了重新生成迁移 → 红
+// 仓库里的候选和导入迁移一致（生成器 --check 同款）：改了 candidates.json 忘了重新生成迁移 → 红；没过准确率门槛时没有迁移
 { const cf = new URL('../../server/seed/courts/candidates.json', import.meta.url), md = new URL('../../server/migrations/', import.meta.url);
   if (fs.existsSync(cf)) { const cand = JSON.parse(fs.readFileSync(cf, 'utf8')), day = cand.osm_base.slice(0, 10).replace(/-/g, ''), f = fs.readdirSync(md).find(x => x.endsWith(`_courts_osm_${day}.sql`));
-    T('候选里只有 A / B 档', cand.items.every(x => x.tier === 'A' || x.tier === 'B'));
-    T('这份候选有对应的导入迁移、内容一致', !!f && fs.readFileSync(new URL(f, md), 'utf8') === sqlOf(cand, f.slice(0, 8)).sql, f) } }
+    T('候选里只有 A / B（导入）和 M（待人工）', cand.items.every(x => ['A', 'B', 'M'].includes(x.tier)));
+    // 12-22 起有准确率门槛：没过门槛就没有迁移（合法）；有迁移就必须和候选一致
+    T('这份候选若有导入迁移，内容和候选一致', !f || fs.readFileSync(new URL(f, md), 'utf8') === sqlOf(cand, f.slice(0, 8)).sql, f) } }
 
 console.log(`\ncourts_collect: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
