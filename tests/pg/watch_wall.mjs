@@ -5,6 +5,8 @@ try {
   const again = loadSchema(c, 'nbq', DIR + '/server/migrations/20270117_watch_wall.sql'); T('迁移可以重复运行', !again.length, again.slice(0, 3));
   const A = await token('a'), B = await token('b'), D = await token('d');
   const ph = (who, n) => [{ key: `sb/${who}/wallphoto${n}.jpg`, w: 1200, h: 1600 }];
+  T('迁移后现场墙默认关着', (await call('POST', '/api/watch/posts', A.tok, { wall: true, text: '', photos: [{ key: `sb/${A.uid}/wallphoto0.jpg` }] })).j?.error === 'watch_off');
+  await sw('off_ao_wall', false);
   const post = (t, who, body) => call('POST', '/api/watch/posts', t.tok, { wall: true, text: '', photos: ph(t.uid, who), ...body });
   let r = await post(A, 'a1');
   T('没过审过照片：发得出、标记审核中', r.s === 200 && r.j.held === true, r);

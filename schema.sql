@@ -13289,11 +13289,15 @@ insert into schema_migrations(version) values ('20270116_no_meet_join_order') on
 --   · watch_post 加 wall / spot / onsite / taken_early；onsite 只存是 / 否，不存坐标
 --   · api_watch_post：wall=true 带 1–3 张照片、文字可空；新号或没过审过照片 → 打码进审核队列；开关 off_ao_wall 拦写
 --   · reports_sideline：墙帖被两个账号举报 → 整条隐藏
+--   · off_ao_wall 默认开着（= 现场墙关闭），上线时所有者在后台关掉
 -- 回退：开 off_ao_wall；旧函数体见 20261221_watch_meet_create.sql（列留着无害）。
 alter table watch_post add column if not exists wall boolean not null default false;
 alter table watch_post add column if not exists spot text check (spot in ('stand','grounds','tv','other'));
 alter table watch_post add column if not exists onsite boolean;
 alter table watch_post add column if not exists taken_early boolean;
+
+-- 默认关着：正式上线那天由所有者在后台开关页关掉 off_ao_wall（重跑迁移不改他的选择）
+insert into app_switches(key, is_on) values ('off_ao_wall', true) on conflict (key) do nothing;
 
 create or replace function watch_wall_gate() returns void language plpgsql stable security definer set search_path = public as $$
 begin
