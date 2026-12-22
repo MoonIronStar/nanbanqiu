@@ -6,7 +6,7 @@
 |---|---|---|
 | 项目的底线 | `docs/constitution.md` | 所有者 |
 | 怎么开工 | `AGENTS.md` → `CLAUDE.md` | 所有者 |
-| 踩坑、前台状态、空状态文案 | `.claude/skills/` | 所有者 |
+| 踩坑、前台状态、空状态文案、事故复盘 | `.claude/skills/`、`docs/复盘/` | 所有者 |
 | 所有者审协作者 PR | `.claude/skills/review-collaborator-pr` | 所有者 |
 | 协作、评审、拆 PR、多会话分工 | `CONTRIBUTING.md`、`协作实践.md`、`docs/协作分工.md` | 所有者 |
 | 所有者不在时 | `docs/所有者不在时.md` | 所有者 |
