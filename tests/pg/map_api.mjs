@@ -9,7 +9,7 @@ const c = startCluster(); let pool;
 try {
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
-  const again = ['20261228_map_api', '20261229_map_rate_day', '20261230_map_court', '20261231_map_name_60', '20270106_map_import', '20270112_pref_export_v3'].flatMap(f => loadSchema(c, 'nbq', path.join(DIR, `server/migrations/${f}.sql`)));   // 按顺序重跑：后一个替换了前一个的函数
+  const again = ['20261228_map_api', '20261229_map_rate_day', '20261230_map_court', '20261231_map_name_60', '20270106_map_import', '20270111_map_admin_merge', '20270112_pref_export_v3'].flatMap(f => loadSchema(c, 'nbq', path.join(DIR, `server/migrations/${f}.sql`)));   // 按顺序重跑：后一个替换了前一个的函数
   T('迁移可以重复运行', !again.length, again.slice(0, 3));
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const one = async (s, p) => (await pool.query(s, p)).rows[0];
@@ -149,6 +149,43 @@ try {
   r = await rev(op, p1.id, 'hide');
   T('下线：地图上不再出现、打开 = 不存在', r.ok && (await list(anon)).r.places.length === 0 && err(await get(anon, p1.no), 'not_found'));
   T('下线后可以再通过（恢复）、不再发通知', (await rev(op, p1.id, 'verify')).ok && +(await one(`select count(*) n from notifications where kind='map_ok' and user_id=$1`, [A])).n === 1);
+
+  // ---- 已上线 / 已下线的点也能在后台直接合并（20270111，所有者 12-22：删一条数据不该走迁移、等批准）----
+  { const mk = async (lat, nm, st = 'verified') => one(`insert into map_places(layer, kind, name, location, city, status) select 'wall', 'wall', $3, st_setsrid(st_makepoint($2, $1), 4326)::geography, city, $4 from map_places where id = $5 returning id, no`, [lat, 144.9553, nm, st, p1.id]);
+    const q = await mk(-37.8479, '导入的重复墙'), old = await mk(-37.849, '更早并进来的', 'verified');   // q 离 p1 约 300 米
+    await pool.query(`update map_places set status = 'merged', merged_into = $1 where id = $2`, [q.id, old.id]);
+    await pool.query(`update map_places set submitted_by = $1 where id = $2`, [B, q.id]);   // 有提交人：合并已上线的点也不该再通知
+    await pool.query(`insert into map_place_sources(source, ref, place_id, tier) values ('osm', 'osm:way/1', $1, 'A')`, [q.id]);
+    const qp = (await one(`insert into sb_posts(user_id, city, body, topic_id, floor, forever, status) values ($1,'melb','重复点上的感受','walls',98,true,'visible') returning id`, [B])).id;
+    await pool.query(`insert into map_place_posts(post_id, place_id) values ($1,$2)`, [qp, q.id]);
+    await pool.query(`update map_places set cover_post_id = $1 where id = $2`, [qp, q.id]);
+    await pool.query(`update map_places set cover_post_id = null where id = $1`, [p1.id]);
+    let lv = await vw(`select admin_map_list('wall', 'verified') as r`);
+    T('已上线列表：新的在前', lv.ok && lv.r[0].id === q.id && lv.r.at(-1).id === p1.id, lv.ok && lv.r.map(x => x.name));
+    T('已上线列表：只取 1 条时取最新的', (await vw(`select admin_map_list('wall', 'verified', 1) as r`)).r[0].id === q.id);
+    T('已上线列表：附近放宽到 500 米（300 米外的 p1 也列出来）', lv.ok && lv.r[0].near.some(z => z.id === p1.id && z.m > 250), lv.ok && lv.r[0].near);
+    { const o1 = await mk(-37.80, '待审核旧', 'pending'), o2 = await mk(-37.79, '待审核新', 'pending');
+      await pool.query(`update map_places set created_at = now() - interval '9 days' where id = $1`, [o1.id]);
+      lv = await vw(`select admin_map_list('wall') as r`); const ids = lv.ok ? lv.r.map(x => x.id) : [];
+      T('待审核列表仍是旧的在前', ids.indexOf(o1.id) >= 0 && ids.indexOf(o1.id) < ids.indexOf(o2.id), lv.ok && lv.r.map(x => x.name));
+      await pool.query(`delete from map_places where id = any($1)`, [[o1.id, o2.id]]) }
+    const nOk = +(await one(`select count(*) n from notifications where kind='map_ok'`)).n;
+    T('已上线的点不能并进自己、不能并进已合并的点', err(await rev(op, q.id, 'merge', { into: q.id }), 'invalid') && err(await rev(op, q.id, 'merge', { into: old.id }), 'invalid'));
+    r = await rev(op, q.id, 'merge', { into: p1.id });
+    T('已上线的点合并：状态 merged、指向目标', r.ok && r.r.status === 'merged' && (await one(`select merged_into from map_places where id=$1`, [q.id])).merged_into === p1.id, r);
+    T('已上线的点合并：感受和封面搬到目标', (await one(`select place_id from map_place_posts where post_id=$1`, [qp])).place_id === p1.id && (await one(`select cover_post_id from map_places where id=$1`, [p1.id])).cover_post_id === qp);
+    T('已上线的点合并：来源编号留在被合并的点上（收集器重跑认得出、不再导入）', (await one(`select place_id from map_place_sources where ref='osm:way/1'`)).place_id === q.id);
+    T('以前并进它的点改指新目标', (await one(`select merged_into from map_places where id=$1`, [old.id])).merged_into === p1.id);
+    T('已上线的点合并：不再给提交人发通知', +(await one(`select count(*) n from notifications where kind='map_ok'`)).n === nOk);
+    r = await get(anon, q.no); T('打开被合并的已上线点 → 跳到目标', r.ok && r.r.moved_to === p1.no, r);
+    T('已合并的点不能再合并', err(await rev(op, q.id, 'merge', { into: p1.id }), 'state_changed'));
+    const h = await mk(-37.8461, '下线过的');
+    T('下线', (await rev(op, h.id, 'hide')).ok);
+    r = await rev(op, h.id, 'merge', { into: p1.id });
+    T('已下线的点也能合并', r.ok && r.r.status === 'merged', r);
+    await pool.query(`update map_places set cover_post_id = null where id = $1`, [p1.id]);
+    await pool.query(`delete from map_place_posts where post_id = $1`, [qp]); await pool.query(`delete from sb_posts where id = $1`, [qp]);
+  }
 
   // ---- 隐私导出 / 权限 ----
   r = await a(`select api_export_me() as r`);
