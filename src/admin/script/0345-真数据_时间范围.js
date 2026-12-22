@@ -10,6 +10,8 @@ const admMid=(y,m,d)=>{const u=new Date(Date.UTC(y,m-1,d)),Y=u.getUTCFullYear(),
 const ADM_RANGES=[[1,'今天'],[7,'7 天'],[30,'30 天'],[90,'90 天'],[365,'1 年']];
 function admWindow(range,now){now=now==null?Date.now():+now;const days=Math.max(1,Math.min(365,+range||30)),[y,m,d]=admYMD(now),from=admMid(y,m,d-(days-1));
   return {from:new Date(from),to:new Date(now),days}}
+// 对比用的上一段：同样长、往前挪 N 个墨尔本日（「今天」= 昨天同一时刻之前；「30 天」= 再往前 30 天里同样长的一段）
+function admPrevWindow(range,now){const w=admWindow(range,now),L=+w.to-+w.from,[y,m,d]=admYMD(+w.to),pf=admMid(y,m,d-(2*w.days-1));return {from:new Date(pf),to:new Date(pf+L),days:w.days}}
 function admWindowTxt(w){const f=upDate(w.from);return w.days===1?'今天 0 点 – 现在（墨尔本时间）':f+' – '+upDate(w.to)+'（墨尔本时间，含今天，今天只到此刻）'}
 if(NBQ_MODE==='real'){
   S.range=30;RANGES.length=0;ADM_RANGES.forEach(r=>RANGES.push(r));

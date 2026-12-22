@@ -37,7 +37,8 @@ async function swSends(n) {
     const open = async (url, S = {}) => {
       S.hold = S.hold || {}; S.api = [];
       const ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } }), pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-      await ctx.addInitScript(() => localStorage.setItem('nbq_ff_ao', '0')); await ctx.addInitScript(() => localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_at: 4e9, uid: 'sb-1', phone: '61412345678' })));
+      await ctx.addInitScript(() => { localStorage.setItem('nbq_ff_ao', '0'); localStorage.setItem('nbq_ff_intro', '1') });   // 引导条显式开：澳网期间默认关（到 2027-02-01），测试不随日期变
+       await ctx.addInitScript(() => localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_at: 4e9, uid: 'sb-1', phone: '61412345678' })));
       await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()), p = u.pathname; if (!p.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
         const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) }); S.api.push(p);
         if (S.hold[p]) await S.hold[p];
