@@ -517,6 +517,11 @@ const ROUTES = {
   'POST /api/me/badges': (req, d, p) => act(req, d, p, async (q, b) => {
     const c = b.codes; if (!Array.isArray(c) || c.length > 20 || !c.every(x => typeof x === 'string' && x.length <= 20)) throw bad();
     await q('select api_badges_claim($1::text[])', [c]); return { ok: true } }),
+  // 游戏化 P1b：时刻队列（规则全在 api_my_moments / api_moments_seen）；库还没跑迁移 20270123 时返回空
+  'GET /api/me/moments': (req, d, p) => act(req, d, p, async q => ({ moments: (await q(`select to_regprocedure('api_my_moments()') is not null as ok`)).rows[0].ok ? (await one(q, 'select api_my_moments() as v')).v : [] }), { body: false }),
+  'POST /api/me/moments/seen': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (!Array.isArray(b.ids) || b.ids.length > 100 || !b.ids.every(x => Number.isSafeInteger(x) && x > 0)) throw bad();
+    await q('select api_moments_seen($1::bigint[])', [b.ids]); return { ok: true } }),
   // 添加到桌面提示状态（#307）：只收白名单事件，时间用服务器的；返回最新状态（和 GET /api/me 的 a2hs 同形）
   'POST /api/me/a2hs': (req, d, p) => act(req, d, p, async (q, b) => {
     if (typeof b.event !== 'string' || b.event.length > 12) throw bad();
