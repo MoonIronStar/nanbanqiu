@@ -75,6 +75,11 @@ const inputKit = pg => {
     T(tag('点开：读到 2 条消息并显示'), /周六见/.test(await msgsText()) && /好的，我订场/.test(await msgsText()), await msgsText());
     T(tag('点开：POST read 标已读，未读清零'), S.log.includes('POST /api/threads/T1/read') && (await pg.evaluate(() => chatUnread())) === 0, S.log);
 
+    // #1630 第 3 项：开会话只刷红点和列表，不整页重画
+    { await pg.evaluate(() => { window.__n = 0; const r = render; render = function () { window.__n++; return r.apply(this, arguments) } });
+      await pg.evaluate(t => { LASTREAD[ME.id + '|' + t] = 0; if (typeof UI !== 'undefined') cxDraw(t) }, T1); await pg.settle(300);
+      T(tag('画会话：不整页 render()，红点清掉'), await pg.evaluate(() => window.__n === 0 && document.querySelector('#nBadge').hidden), await pg.evaluate(() => [window.__n, document.querySelector('#nBadge').textContent])) }
+
     // 发消息
     S.log.length = 0; await pg.fill('#cxIn', '我带球'); await pg.click('[data-cx="send"]'); await until(() => msgsText().then(t => /我带球/.test(t)));
     T(tag('发消息：POST，内容原样；成功后才显示，输入框清空'), S.log.join() === 'POST /api/threads/T1/messages' && S.bodies[`POST /api/threads/${T1}/messages`].body === '我带球' && /我带球/.test(await msgsText()) && (await pg.inputValue('#cxIn')) === '', [S.log, await msgsText()]);

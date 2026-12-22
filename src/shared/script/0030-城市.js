@@ -19,7 +19,8 @@ const COUNTRIES=[{code:'AU',zh:'澳大利亚',dial:'+61',re:'^\\+614[0-9]{8}$',h
 const phoneCountry=cc=>COUNTRIES.find(k=>k.dial===cc)||COUNTRIES[0];
 const phoneE164=(cc,raw)=>{const k=phoneCountry(cc),dd=k.dial.slice(1);let d=String(raw||'').replace(/\D/g,'');if(d.startsWith(dd)&&d.length>dd.length+8)d=d.slice(dd.length);const e='+'+dd+d.replace(/^0+/,'');return new RegExp(k.re).test(e)?e:null};
 // 手机时区和城市不同时，另标城市当地时间（例：人在墨尔本看珀斯的局 →「当地 07:30」）；同一时区什么都不加
-const cityOffset=(d,tz)=>{const p=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(d).reduce((o,x)=>(o[x.type]=x.value,o),{});return Math.round((Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute)-Math.floor(+d/6e4)*6e4)/6e4)};
+// 一次整页重画要问几千次偏移：格式器按时区只建一次（构造约 50µs），结果按 15 分钟记住（时区偏移只在整刻钟变）。别在渲染路径里 new Intl.*（tests/unit/city_clock 数着）
+const cityOffset=(()=>{const F={},M=new Map();return(d,tz)=>{const k=tz+'|'+Math.floor(+d/9e5);let v=M.get(k);if(v!==undefined)return v;const f=F[tz]||(F[tz]=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}));const p=f.formatToParts(d).reduce((o,x)=>(o[x.type]=x.value,o),{});v=Math.round((Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute)-Math.floor(+d/6e4)*6e4)/6e4);if(M.size>5000)M.clear();M.set(k,v);return v}})();
 const lt=d=>{d=new Date(d);if(-d.getTimezoneOffset()===cityOffset(d,CITY.tz))return '';if(NBQ_CITYTZ_ON)return `<span class="lt">${esc(CITY.zh)}时间</span>`;   // 主时间已是城市时间：只说明是哪里的时间
 const p=new Intl.DateTimeFormat('en-AU',{timeZone:CITY.tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d);return `<span class="lt">当地 ${p}</span>`};
 /* ---- 远程熄灭（ADR 0017，#514 T6 ②）：前台开关 = 本地值 AND 未被远程关 ----
