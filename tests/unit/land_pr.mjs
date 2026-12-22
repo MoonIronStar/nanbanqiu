@@ -124,12 +124,13 @@ later(() => draft({ listN: 100, smokeN: 0 }), r => T('冒烟选出 0 项 → 不
 later(() => draft({ stamped: true, pending: 15 }), r => T('CI 到第 16 次检查才跑完 → 仍然等到并合并', r.status === 0 && r.merged, r));
 // 12-18（ADR 0012 补充 10，所有者授权正式库迁移自动执行）：只差「正式库还没跑」→ land_pr 自己触发 target=production、等运行和 db-parity，再合并；
 //   别的检查还红 → 不碰正式库；自动执行失败 → @ 所有者、退出 2、不合并
-async function mig({ other = '', runc = 'completed success', existing = '' } = {}) {
+async function mig({ other = '', runc = 'completed success', existing = '', first = '', pending = [] } = {}) {
   const { d, w, log, fake, env, sha } = await copy('land_mig_', {
     'tools/pr_merge.sh': `echo "pr_merge $*" >> "$LOG"\nif [ "$1 $2" = "9 --check" ] && ! grep -qE '^(dispatch|ran)' "$LOG"; then echo "❌ 改了数据库：需要在库结构最后一次改动（2026-12-18）之后跑 db-parity 并通过（先在正式库跑迁移）。现在：没有"; [ -z "$OTHER_BAD" ] || echo "❌ $OTHER_BAD"; exit 1; fi\necho "✅ ok"\n`,
     'tools/pr_say.sh': 'echo "say $*" >> "$LOG"\n', 'tools/ci_wait.sh': 'true\n' }, ['server/migrations/20261218_x.sql', 'select 1;\n']);
-  env.OTHER_BAD = other;
-  fs.writeFileSync(path.join(fake, 'gh'), `#!/bin/sh\ncase "$*" in *dispatches*) echo "dispatch $*" >> "$LOG";; *'status!='*) echo "${existing}";; *files*) echo server/migrations/20261218_x.sql;; *staging-migrate.yml/runs*) echo 777;; *runs/777*) echo ran >> "$LOG"; echo "${runc}";; *db-parity.yml/runs*) echo "completed success";; *) echo "open false false feat ${sha}";; esac\n`, { mode: 0o755 });
+  env.OTHER_BAD = other; env.PEND = JSON.stringify(pending.map(([name, n]) => ({ environment: { name }, reviewers: Array(n).fill({ type: 'User' }) })));
+  env.FIRST = first;   // 第一次查运行状态回这个，之后回 runc
+  fs.writeFileSync(path.join(fake, 'gh'), `#!/bin/sh\ncase "$*" in *pending_deployments*) for f in "$@"; do :; done; printf '%s' "$PEND" | jq -r "$f";; *dispatches*) echo "dispatch $*" >> "$LOG";; *'status!='*) echo "${existing}";; *files*) echo server/migrations/20261218_x.sql;; *staging-migrate.yml/runs*) echo 777;; *runs/777*) if [ -n "$FIRST" ] && ! grep -q '^ran' "$LOG"; then echo "$FIRST"; else echo "${runc}"; fi; echo ran >> "$LOG";; *db-parity.yml/runs*) echo "completed success";; *) echo "open false false feat ${sha}";; esac\n`, { mode: 0o755 });
   const r = await sh('bash', ['tools/land_pr.sh', '9'], { cwd: w, env, timeout: 90e3 });
   const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
   const o = { status: r.status, dispatch: (calls.match(/^dispatch .*$/m) || [''])[0], merged: /^pr_merge 9$/m.test(calls), say: (calls.match(/^say .*$/m) || [''])[0], says: calls.match(/^say .*$/mg) || [], out: r.stdout + r.stderr };
@@ -139,7 +140,9 @@ later(() => mig(), r => T('只差正式库迁移 → 自动触发 target=product
 later(() => mig({ other: 'tests：completed failure' }), r => T('别的检查还红 → 不碰正式库、不合并', r.status !== 0 && !r.dispatch && !r.merged, r));
 later(() => mig({ runc: 'completed failure' }), r => T('正式库自动迁移失败 → @ 所有者、退出 2、不合并', r.status === 2 && !r.merged && /需要你操作/.test(r.say) && /@SMG562/.test(r.say) && /runs\/777/.test(r.say), r));
 // 12-22 起撤不回的迁移自动备份、不等人批；万一环境还设着审批人，运行会停在 waiting → 只 @ 一次、退出 2、不合并；再跑 land_pr 接着等同一个运行，不再触发第二个
-later(() => mig({ runc: 'waiting ' }), r => T('运行停在环境审批（12-22 起不该出现）→ @ 所有者一次（带运行链接和去掉审批人的步骤）、退出 2、不合并', r.status === 2 && !r.merged && r.says.filter(x => /需要你操作/.test(x)).length === 1 && /取消 Required reviewers/.test(r.say) && /@SMG562/.test(r.say) && /runs\/777/.test(r.say) && /停在环境审批/.test(r.out), r));
+later(() => mig({ runc: 'waiting ', pending: [['production-migrate', 1]] }), r => T('运行停在环境审批（12-22 起不该出现）→ @ 所有者一次（带运行链接和去掉审批人的步骤）、退出 2、不合并', r.status === 2 && !r.merged && r.says.filter(x => /需要你操作/.test(x)).length === 1 && /production-migrate → 取消 Required reviewers/.test(r.say) && /@SMG562/.test(r.say) && /runs\/777/.test(r.say) && /停在环境审批/.test(r.out), r));
+// 12-22（PR 1660 误报）：瞬时 waiting（没有待审批 / 列出的环境没设审批人）→ 不 @，等运行完照常合并
+for (const [name, pending] of [['pending_deployments 为空', []], ['列出的环境没有审批人', [['production-migrate', 0]]]]) later(() => mig({ first: 'waiting ', pending }), r => T(`瞬时 waiting、${name} → 不 @、完成后合并`, r.status === 0 && r.merged && !/需要你操作|@SMG562/.test(r.says.join()) && !/停在环境审批/.test(r.out), r));
 later(() => mig({ existing: '777' }), r => T('同一提交已有没跑完的运行 → 接着等它、不再触发，完成后合并', r.status === 0 && r.merged && !r.dispatch, r));
 // 最多 4 路同时跑；断言按登记顺序做
 let next = 0; const out = [];
