@@ -39,8 +39,10 @@ const H = 3600e3;
       const mm = p.match(/^\/api\/social\/(\d+)$/); if (mm) { const x = ITEMS.find(i => i.no === +mm[1]); if (!x) return J(404, { error: 'not_found' });
         return J(200, { session: { ...x, next: [{ date: TODAY, start: x.start, end: x.end }, { date: '2026-10-21', start: x.start, end: x.end }], cancelled: [], includes: ['lights', 'balls'], how_to_join: '到了去会所登记、付钱' }, venue_social: { website_url: 'https://example.org/social' } }) }
       return J(404, { error: 'not_found' }) };
+    for (const f of ['leaflet.css', 'leaflet.js']) await pg.route('https://nanbanqiu.app/vendor/leaflet/' + f, r => r.fulfill({ status: 200, contentType: f.endsWith('.css') ? 'text/css' : 'application/javascript', body: fs.readFileSync(path.join(DIR, 'vendor/leaflet', f)) }));   // 同 map.js：M.install 给 /vendor 空文件
     await pg.route('https://nanbanqiu.app/api/social**', social);
     if (host !== 'nanbanqiu.app') await pg.route('https://' + host + '/**', r => { const p = new URL(r.request().url()).pathname; if (p.startsWith('/api/social')) return social(r);
+      if (p.startsWith('/vendor/')) { const f = path.join(DIR, p); return r.fulfill({ status: 200, contentType: p.endsWith('.css') ? 'text/css' : 'application/javascript', body: fs.existsSync(f) ? fs.readFileSync(f) : '' }) }
       if (p.startsWith('/api/')) return r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' });
       return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, web ? '南伴球_Web.html' : '南伴球_PWA.html')) }) });
     await pg.goto('https://' + host + url); await pg.settle(900);
@@ -91,7 +93,7 @@ const H = 3600e3;
     await pg.click('[data-csn-slot] .csn-entry'); await wait(pg, () => document.querySelectorAll('#snBody .csn-card').length === 3);
     T(F + ' 点入口：打开页面，三张卡（和入口说的一样）', (await shown(pg)) && (await cards(pg)).length === 3 && await E(pg, () => location.hash === '#/social'));
     // ⑤ 详情
-    await pg.click('#snBody .csn-card >> nth=1'); await wait(pg, () => location.hash === '#/social/1' && /Mentone TC/.test((document.getElementById('snDet') || {}).textContent || ''));
+    await pg.click('#snBody .csn-card >> nth=1'); await wait(pg, () => location.hash === '#/social/1' && /到了去会所登记/.test((document.getElementById('snDet') || {}).textContent || ''));   // 等详情接口回来（先用列表里那条画）
     T(F + ' 点卡片：详情（Mentone TC，今晚 19:30 – 21:30，导航和官网）', await E(pg, () => { const d = document.getElementById('snDet'); return !d.hidden && /19:30 – 21:30/.test(d.textContent) && /到了去会所登记/.test(d.textContent) &&
       /google\.[a-z.]+\/maps|maps\.apple|maps\.google/.test((d.querySelector('.csn-acts .p') || {}).href || '') && (d.querySelector('.csn-acts a:not(.p)') || {}).href === 'https://example.org/social' }),
       await E(pg, () => (document.getElementById('snDet') || {}).innerHTML.slice(0, 300)));
@@ -135,10 +137,10 @@ const H = 3600e3;
     await wait(pg, () => /暂时关闭了/.test((document.getElementById('snBody') || {}).textContent || ''));
     T(F + ' 服务器熄灭（403 social_off）：页面写「暂时关闭了」，没有入口卡', await E(pg, () => /Club Social Night 暂时关闭了/.test(document.getElementById('snBody').textContent) && !document.querySelector('[data-csn-slot] .csn-entry')));
     await ctx.close();
-    ({ pg, ctx, S } = await open({ web, url: '/#/social', api: { fail: 1 } }));
+    ({ pg, ctx, S } = await open({ web, url: '/#/social', api: { fail: 99 } }));
     await wait(pg, () => !!document.querySelector('#snBody [data-csn="reload"]'));
     T(F + ' 加载失败：一句话 + 重试', await E(pg, () => /没加载出来|没有网络/.test(document.getElementById('snBody').textContent)));
-    await pg.click('#snBody [data-csn="reload"]'); await wait(pg, () => document.querySelectorAll('#snBody .csn-card').length === 3);
+    S.fail = 0; await pg.click('#snBody [data-csn="reload"]'); await wait(pg, () => document.querySelectorAll('#snBody .csn-card').length === 3);
     T(F + ' 重试成功：卡片出来', (await cards(pg)).length === 3);
     await ctx.close();
     ({ pg, ctx, S } = await open({ web, url: '/#/social', loc: { lat: -37.98, lng: 145.06, label: 'Mentone', source: 'gps' } }));
