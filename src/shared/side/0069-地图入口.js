@@ -8,3 +8,5 @@ const sbMapTopic=id=>!!SB_MAP_TOPICS[id]&&sbMapLayers().includes(SB_MAP_TOPICS[i
 const sbMapOpen=l=>{if(sbMapOn())mpOpen(null,MP_LAYERS[l]?l:'wall')};
 const sbMapName=l=>MP_LAYERS[l].title.replace(CITY.zh,'');
 const sbMapEntry=()=>{const ls=sbMapLayers();return ls.length?`<div class="fmap2">${ls.map(l=>`<button class="fmap fmap0" data-mapopen="${l}">${mpIcon('i mpi',l)}<span><b>${esc(MP_LAYERS[l].title)}</b></span></button>`).join('')}</div>`:''};
+// Club Social Night 入口（ADR 0034 S3，0631）：手机在地图那一行上面，电脑在右栏最上面；今晚没有能直接去的就是空的（slot 留着，数据回来 snFill 再画）
+const sbSnEntry=rail=>typeof snSlot==='function'&&typeof NBQ_SOCIAL_ON!=='undefined'&&NBQ_SOCIAL_ON?snSlot(rail?'rail':'side'):'';
