@@ -97,7 +97,7 @@ if [ -n "$(git diff --name-only origin/main "$SHA" -- schema.sql server/migratio
   DBPCMD="gh workflow run db-parity.yml --repo $R --ref main -f confirm=production${MVS:+ -f ref=$HEAD -f mine=$MVS}"
   if [ "${DS:-}" = changed ]; then no "迁移在正式库执行过以后又改了内容：${DID:-}。记过的版本不会再执行——改回执行时的内容，把新改动放进新的迁移文件"
   elif [ "${DS:-}" = ok ]; then yes "改了数据库：db-parity 在库结构最后一次改动（${DT:-}）之后通过（运行 ${DID:-}）"; else no "改了数据库：需要在库结构最后一次改动（${DT:-?}）之后跑 db-parity 并通过（先在正式库跑迁移）。现在：${DID:-没有}"
-    echo "    ① 正式库迁移（自动执行：先测试库、再正式库，结束自动跑 db-parity；撤不回的先等所有者批准）：$MIGCMD"; echo "    ② 迁移已执行过、只补跑核对：$DBPCMD"
+    echo "    ① 正式库迁移（自动执行：先测试库、再正式库，结束自动跑 db-parity；撤不回的语句执行前自动备份，不用人批）：$MIGCMD"; echo "    ② 迁移已执行过、只补跑核对：$DBPCMD"
   # 12-18（ADR 0012 补充 10）：正式库迁移已授权自动执行——这里不再 @ 所有者；land_pr.sh 在其余检查全绿后自己触发并等结果，只有自动执行失败才 @
     echo "    → 用  bash tools/land_pr.sh $N  收尾：其余检查全绿后会自动跑测试库 → 正式库 → db-parity，不用等所有者"; fi
 else yes "没改数据库结构，不需要 db-parity"; fi
