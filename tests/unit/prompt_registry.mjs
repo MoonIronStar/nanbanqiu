@@ -7,6 +7,7 @@ import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = path.resolve(process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..'));
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 800))); };
 const BASE = {   // 12-15 现状：文件 → setTimeout 里调登记过的 opener 的次数（T6 每接一片就把数字降下来）
+  'src/pwa/script/0264-旅程接线.js': 2,           // 提醒 v2：启动 5 秒后看一眼、读到最新数据前 3 秒重试；打开前已走 nbqPromptTake（jn_install / push_auto）
   'src/pwa/script/0120-渲染.js': 1,              // 发现页 300 毫秒问定位
   'src/shared/script/0496-推送引导.js': 2,       // 启动后 5 秒、N3 关时 15 秒重试
   'src/shared/script/0495-接口调用.js': 2,       // 验证码登录、新建账号后 600 毫秒

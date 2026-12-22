@@ -19,7 +19,7 @@
  ],
  "max": {
   "writes": 31,
-  "direct": 32,
+  "direct": 33,
   "texts": 10
  },
  "writes": [
@@ -371,6 +371,12 @@
    "ctx": "(async()=>{let r=null;try{r=await NBQ_NET.post(",
    "kind": "own-state",
    "why": "手帐第一次打开带入打过的球：页面自己显示「正在整理你打过的球…」，失败不弹提示、下次进页再试"
+  },
+  {
+   "file": "src/pwa/script/0264-旅程接线.js",
+   "ctx": "peof NBQ_NET!=='undefined'&&NBQ_NET)NBQ_NET.post(",
+   "kind": "silent",
+   "why": "提醒 v2 账号级次数（出现 / 暂不 / 已给定位），用户无感；失败时用本机记录兜底"
   },
   {
    "file": "src/pwa/script/0263-添加到桌面_入口接线.js",

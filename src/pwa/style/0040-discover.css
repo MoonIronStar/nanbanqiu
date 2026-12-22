@@ -47,3 +47,6 @@
 .dayhead b{font-size:20px;font-weight:700;letter-spacing:-.01em}
 .dayhead span{font-size:13px;color:var(--mut)}
 
+/* 提醒 v2：定位改为点了才问，发现页放一行（有定位 / 被拒后不出现） */
+.fb .jn-geo{display:flex;align-items:center;gap:5px;min-height:32px;margin:-2px 0 2px;padding:0;font-size:13px;font-weight:600;color:var(--g)}
+.fb .jn-geo svg{width:14px;height:14px}

@@ -1,6 +1,8 @@
 {
  "说明": "界面动作归类清单，由 tools/action_audit.mjs 核对。write:<测试> 会改数据且有「刷新后还在」测试；local/nav 只影响本机界面；baseline 是 11-04 之前未逐个归类的欠账（动到时顺手归类）。新动作不在这里 → 提交被拦。",
  "actions": {
+  "a:jnLater": "local",
+  "a:jnGeo": "local",
   "act:vok": "baseline",
   "act:vmerge": "baseline",
   "act:vno": "baseline",
