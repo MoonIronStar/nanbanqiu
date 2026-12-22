@@ -17,7 +17,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   T('规则：注销的人什么都不推', st('badge', { user: { status: 'deleted' } }) === 'user_gone' && st('account_status', { user: { status: 'deleted' } }) === 'user_gone');
   T('规则：封禁的人只收账号状态', st('chat', { user: { status: 'banned' } }) === 'user_gone' && st('account_status', { user: { status: 'banned' } }) === null);
   T('规则：暂停 / 审核中的人照常收', st('chat', { user: { status: 'suspended' } }) === null && st('soon', { user: { status: 'review' } }) === null);
-  T('规则：到期超过 24 小时不补推；账号状态 / 爽约反馈不受限', st('badge', {}, { created_at: new Date(now - 25 * 36e5) }) === 'too_old' && st('account_status', {}, { created_at: new Date(now - 72 * 36e5) }) === null && st('noshow', {}, { created_at: new Date(now - 72 * 36e5) }) === null);
+  T('规则：到期超过 24 小时不补推；账号状态 / 爽约反馈不受限', st('badge', {}, { created_at: new Date(now - 25 * 36e5) }) === 'too_old' && st('account_status', {}, { created_at: new Date(now - 72 * 36e5) }) === null && st('noshow', {}, { created_at: new Date(now - 72 * 36e5) }) === null && st('noshow_result', {}, { created_at: new Date(now - 72 * 36e5) }) === null);
   T('规则：夜间顺延过的按「顺延到的时间」算年龄，不按创建时间', st('badge', {}, { created_at: new Date(now - 14 * 36e5), send_after: new Date(now - 60e3) }) === null);
   T('规则：还缺人 → 已满 / 已不是招募中 不推', st('unfilled', { spotsLeft: 0 }) === 'full_or_joined' && R.staleReason(n('unfilled'), { game: { ...g, status: 'full' }, spotsLeft: 1, user: { status: 'active' } }, now) === 'full_or_joined' && st('unfilled') === null);
   T('规则：评价提醒只给还在名单里的人', st('recap', { myStatus: 'left' }) === 'not_in_game' && st('recap', { myStatus: null }) === 'not_in_game');

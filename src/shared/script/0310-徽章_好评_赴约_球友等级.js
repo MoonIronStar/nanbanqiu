@@ -122,6 +122,9 @@ function nsAppeal(gid){const g=GAMES.find(x=>x.id===gid),c=V(g),k=nsKey(gid,ME.i
   UF_OPEN(`<div class="uf"><div class="uf-h">有球友反馈你没到场</div><p class="uf-s">${relDay(c.start)} ${hm(c.start)} · ${esc(c.v.short)}。如果有误会，告诉我们发生了什么，核实期间不会计入爽约。</p>
     <div class="uf-l">${[['came','我到了','可能没碰上，或者对方记错了'],['told','我提前说过来不了','在聊天里或私下说过'],['other','其他原因','我们会联系你了解情况']].map(([v,t,d])=>`<button class="uf-r" data-nsa="${v}" data-g="${gid}"><b>${t}</b><small>${d}</small></button>`).join('')}
     <button class="uf-r" data-nsa="ok" data-g="${gid}"><b>没有误会</b><small>下次会提前说</small></button></div></div>`)}
+// 申诉结果（#195）：状态从 /api/me 的 appeals 来；还没拉到就刷新一次再说
+const nsResultText=gid=>{const s=(NS_APPEAL[nsKey(gid,ME.id)]||{}).status;return s==='upheld'?'申诉成立：这次不计爽约':s==='rejected'?'申诉未成立：这次仍计爽约':''};
+function nsResult(gid){(nbqOn()&&!nsResultText(gid)?Promise.resolve(nbqRefresh()):Promise.resolve()).then(()=>toast(nsResultText(gid)||'爽约申诉已处理'))}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-nsa]');if(!b||!ME)return;e.stopPropagation();const v=b.dataset.nsa,k=nsKey(b.dataset.g,ME.id);
   if(nbqOn()&&v!=='ok'){nbqNoshowAppeal(b.dataset.g,v).then(ok=>{if(ok)toast('已提交，核实期间不计入爽约');UF_CLOSE();UF_RENDER()});return}
   if(v!=='ok'){NS_APPEAL[k]={reason:v,at:Date.now(),status:'pending'};toast('已提交，核实期间不计入爽约')}else toast('好的，谢谢你');UF_CLOSE();UF_RENDER()},true);
@@ -142,9 +145,10 @@ const _grAuto=bdgAuto;bdgAuto=function(){if(!ME)return;if(bdgPending().filter(c=
 // ---------- 通知 ----------
 const _grRcTick=rcTick;rcTick=function(){const due=RCQ.filter(x=>x.kind==='levelup'&&x.at<=Date.now());due.forEach(x=>{RCQ.splice(RCQ.indexOf(x),1);const n={id:++NID,user_id:x.uid,kind:'levelup',game_id:null,from:x.uid,lv:+x.from,at:Date.now(),read:false};NOTIFS.unshift(n);
     nrDeliver(n)});return _grRcTick()};
-const _grNtf=ntfText;ntfText=function(n){if(n.kind==='levelup'){const j=JOURNEY[n.lv]||JOURNEY[0];return[`升级到 Lv${n.lv+1}「${j.n}」${j.e}`,`${j.d} ›`]}
+const _grNtf=ntfText;ntfText=function(n){if(n.kind==='noshow_result')return['爽约申诉有结果了',(nsResultText(n.game_id)||'点开查看')+' ›'];
+  if(n.kind==='levelup'){const j=JOURNEY[n.lv]||JOURNEY[0];return[`升级到 Lv${n.lv+1}「${j.n}」${j.e}`,`${j.d} ›`]}
   if(n.kind==='noshow'){const g=GAMES.find(x=>x.id===n.game_id),c=V(g),f=U(n.from)||{name:''};return[`有球友反馈你没到场`,`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · 可申诉 ›`]}return _grNtf(n)};
-if(typeof ntfOpen==='function'){const _grOpen=ntfOpen;ntfOpen=function(n){if(n.kind==='levelup'){n.read=true;if(LVREC[n.user_id])lvShow(n.user_id);return}if(n.kind==='noshow'){n.read=true;nsAppeal(n.game_id);return}return _grOpen(n)}}
+if(typeof ntfOpen==='function'){const _grOpen=ntfOpen;ntfOpen=function(n){if(n.kind==='levelup'){n.read=true;if(LVREC[n.user_id])lvShow(n.user_id);return}if(n.kind==='noshow'){n.read=true;nsAppeal(n.game_id);return}if(n.kind==='noshow_result'){n.read=true;nsResult(n.game_id);return}return _grOpen(n)}}
 document.addEventListener('click',e=>{const o=e.target.closest('[data-lvup],[data-nsap]');if(!o||!ME)return;e.stopPropagation();const pop=document.getElementById('pop');if(pop)pop.classList.remove('show');
   if(o.dataset.lvup!=null)lvShow(ME.id);else nsAppeal(o.dataset.nsap)},true);
 
