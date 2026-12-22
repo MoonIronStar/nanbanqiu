@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 一月看球投票卡与邀朋友（#1006 §9 #20）：没投不给比例、投了长柱子、改票、失败回滚、没登录去登录、深链直接打开、邀朋友复制场次链接。接口一律 page.route 喂。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');

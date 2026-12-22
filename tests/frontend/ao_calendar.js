@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 一月看球日期条 + 当天面板（#1006 §9 #8 前半）：默认选今天（按墨尔本，不读手机时区）、赛期外选首 / 末天、点选只换面板不重画整页、
 // 日 / 夜场块、对阵按球场顺序、改时间标出、没公布的写法、「当天还有」、大卡与球员弹层的「看赛程」落到对的日子、转义、窄屏。接口用 page.route 喂。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
