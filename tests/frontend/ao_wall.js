@@ -61,7 +61,7 @@ const json = (b, status) => ({ status: status || 200, contentType: 'application/
     T(f + ' 大图打开、地址带帖子号', !!(await p.$('#aowOv')) && /#\/ao\/i\//.test(p.url()), p.url());
     if (SHOT) await p.screenshot({ path: `${SHOT}/${f}-view.png` });
     const src = () => p.$eval('#aowOv .aow-stage img', e => e.src), s0 = await src();
-    await p.evaluate(() => { document.getElementById('sheet').innerHTML = '<div class="ao-sheet"></div>' });   // 弹层关掉后内容还留在 #sheet 里
+    await p.evaluate(() => { const d = document.createElement('div'); d.className = 'ao-sheet'; d.hidden = true; document.body.append(d) });   // 弹层关掉后内容还留在 #sheet 里
     await p.keyboard.press('ArrowRight'); await p.settle(200);
     T(f + ' 方向键换下一张', await src() !== s0);
     await p.keyboard.press('Escape'); await p.settle(400);
