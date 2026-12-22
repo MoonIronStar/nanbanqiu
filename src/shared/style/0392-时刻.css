@@ -7,3 +7,9 @@
 .bdz{margin:14px 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;color:#8A968E}
 .bg-i{display:block;margin:auto;width:56%;height:56%;color:currentColor}
 .bdgrid .hx .bg-i,.bfx-hx .bg-i{color:#fff}
+.momh-open{display:block;margin:0 0 4px auto;border:0;background:none;font:inherit;font-size:13px;font-weight:700;color:#14714F;cursor:pointer}
+.momh-s{max-height:56vh;overflow:auto;margin-top:12px;text-align:left}
+.momh-r{padding:10px 0;border-top:1px solid rgba(255,255,255,.12)}
+.momh-r i{font-style:normal;font-size:11px;color:rgba(255,255,255,.55)}.momh-r b{display:block;font-size:15px}.momh-r span,.momh-e{font-size:12.5px;color:rgba(255,255,255,.75)}
+.momh-k{padding:12px 14px;margin-bottom:10px;border-radius:14px;background:rgba(255,255,255,.1)}.momh-k p{margin:4px 0 8px;font-size:13px}
+.momh-k span{display:inline-block;margin:0 6px 6px 0;padding:3px 10px;border-radius:999px;font-size:12px;background:rgba(198,234,61,.16)}
