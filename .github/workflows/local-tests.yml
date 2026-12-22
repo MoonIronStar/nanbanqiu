@@ -134,7 +134,7 @@ jobs:
         run: |
           sel=(); [ -z "$GREP" ] || sel+=("--grep=$GREP"); [ -z "$ONLY" ] || sel+=("--only=$ONLY")
           if [ -n "$GREP$ONLY" ]; then env -u CI node tests/run_all.mjs "${sel[@]}" --jobs=2   # 选测：只跑点名的（不算本机测过）
-          elif [ "$SMOKE" = true ]; then env -u CI node tests/run_all.mjs --changed=origin/main --smoke --jobs=2   # 冒烟档：只算「转 Ready」，不算全量
+          elif [ "$SMOKE" = true ]; then env -u CI NBQ_NO_RETRY=1 node tests/run_all.mjs --changed=origin/main --smoke --jobs=2   # 冒烟档：只算「转 Ready」，不算全量
           else env -u CI node tests/run_all.mjs --changed=origin/main --shard="$SHARD" --jobs=2; fi
 
       - name: 摘要与注解

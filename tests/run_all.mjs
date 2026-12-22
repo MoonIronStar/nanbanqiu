@@ -410,7 +410,8 @@ async function check(t) {
   const order = new Map(LIST.map((t, i) => [t.id, i])); results.sort((a, b) => order.get(a.id) - order.get(b.id));
 }
 if (shouldRetry({ failed: results.filter(r => !r.ok).length, stampable: stampable(args) || smokeStampable(args) }))
-  await retryFailed({ results, list: LIST, check, file: path.join(HERE, 'reports', 'flaky.json'), stamp: STAMP });
+  await retryFailed({ results, list: LIST, check, file: path.join(HERE, 'reports', 'flaky.json'), stamp: STAMP,
+    keep: f => { const b = path.join(LOGS, f.id.replace(/\//g, '__')); try { fs.copyFileSync(b + '.log', b + '.first.log') } catch { } } });
 // #1212 B3：改过的浏览器测试再跑 2 次 + 对改动前的 src 跑 1 次（只在本机、跑的就是本仓库时；NBQ_RERUN=0 可关）
 let RERUN = [];
 if (CHG && !process.env.CI && process.env.NBQ_RERUN !== '0' && DIR === path.dirname(HERE)) {
