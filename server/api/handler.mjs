@@ -378,6 +378,10 @@ const ROUTES = {
   'POST /api/games/:id/change-ack': (req, d, p) => act(req, d, p, async (q, b, x) => ({ status: (await one(q, 'select api_change_ack($1, $2) as s', [x.id, typeof b.choice === 'string' ? b.choice : null])).s }), { ids: ['id'] }),
   // ---- 第 3 步（续）：邀约、赛后、球友偏好、聊天、举报、屏蔽、通知 ----
   'POST /api/invites': (req, d, p) => act(req, d, p, async (q, b) => ({ id: (await one(q, 'select api_invite($1::jsonb) as id', [JSON.stringify(b)])).id })),
+  // 「想打」时间格 + 撮合（Issue #1676）。GET 没登录也能看（只有「有没有人想打」）；位置由函数里取两位小数
+  'GET /api/want': (req, d, p) => act(req, d, p, async q => (await one(q, 'select api_want_state($1) as v', [new URL(req.url).searchParams.get('city') || 'melb'])).v, { body: false, anon: true }),
+  'PUT /api/want': (req, d, p) => act(req, d, p, async (q, b) => ({ matched: (await one(q, 'select api_want_set($1::jsonb, $2, $3, $4) as v', [JSON.stringify(b.slots ?? null), Number.isFinite(b.lat) ? b.lat : null, Number.isFinite(b.lng) ? b.lng : null, str(b.city) || 'melb'])).v })),
+  'POST /api/want/matches/:id/go': (req, d, p) => act(req, d, p, async (q, b, x) => ({ game_id: (await one(q, 'select api_want_go($1) as g', [x.id])).g }), { ids: ['id'], body: false }),
   'POST /api/invites/:id/accept': (req, d, p) => act(req, d, p, async (q, b, x) => ({ game_id: (await one(q, 'select api_invite_accept($1) as g', [x.id])).g }), { ids: ['id'], body: false }),
   'POST /api/invites/:id/counter': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_invite_counter($1, $2::jsonb)', [x.id, JSON.stringify(b)]); return { ok: true } }, { ids: ['id'] }),
   'POST /api/invites/:id/decline': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_invite_decline($1, $2, $3)', [x.id, str(b.reason), str(b.note)]); return { ok: true } }, { ids: ['id'] }),

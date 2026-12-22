@@ -1,0 +1,15 @@
+/* 「想打」时间格与撮合卡（NBQ_WANT_ON） */
+.want-host{margin:12px 0;max-width:640px}
+.want,.want-m{background:#fff;border:1px solid var(--line,#E5E8E5);border-radius:18px;padding:16px;margin-bottom:12px}
+.want-h b,.want-m-h b{display:block;font-size:18px;line-height:1.4}
+.want-h span,.want-m-h span,.want-m-v{display:block;font-size:13px;color:var(--mut,#5F6D66)}
+.want-g{display:grid;grid-template-columns:24px repeat(7,1fr);gap:5px;margin:12px 0 4px;align-items:center;text-align:center;font-size:12px;color:var(--mut,#5F6D66)}
+.want-g button{height:36px;border:0;border-radius:10px;background:var(--bg,#F2F4F2);padding:0;cursor:pointer}
+.want-g button.has{background:var(--gs,#E6F2EB)}
+.want-g button.on{background:var(--g,#176B4D)}
+.want-g button:disabled{opacity:.35;cursor:default}
+.want-ok{margin-top:10px;width:100%}
+.want-note{margin:8px 0 0;text-align:center;font-size:12px;color:var(--mut,#5F6D66)}
+.want-m{border-color:var(--g,#176B4D)}
+.want-m-v{margin:6px 0 12px}
+.want-m .btn{width:100%}
