@@ -338,7 +338,7 @@ select 'create function c3()';`);
 }
 
 // —— 过时的审批说法不许回来（复盘 A1；现状 = ADR 0012 补充 15：不人工批）。ADR、决定台账、历史归档记当时的事，不查
-{ const OLD = [/撤不回的?(迁移)?[^。\n]{0,6}(走|留)人工批/, /撤不回的[^。\n]{0,6}(先等|要|停在)[^。\n]{0,40}批/, /批准前请看/, /正式库由所有者跑/, /含数据库改动的 PR（先在正式库跑迁移/, /撤不回迁移批准后/];
+{ const OLD = [/撤不回的?(迁移)?[^。\n]{0,6}(走|留)人工批/, /撤不回的[^。\n]{0,6}(先等|要|停在)[^。\n]{0,40}批/, /批准前请看/, /正式库由所有者跑/, /含数据库改动的 PR（先在正式库跑迁移/, /撤不回迁移批准后/, /撤不回的[（(][^）)\n]*[）)][^。\n]{0,8}(等|要)[^。\n]{0,10}批/, /批准后才执行/];
   const files = execFileSync('git', ['-c', 'core.quotepath=off', 'ls-files', 'tools', '.github', '.claude/skills', 'docs', '*.md'], { cwd: DIR, encoding: 'utf8' }).split('\n')
     .filter(f => /\.(md|mjs|sh|yml)$/.test(f) && !/(^|\/)(adr|历史|复盘|owner_todos)\/|决定台账|_历史|逃逸缺陷|escapes/.test(f));
   const hits = files.flatMap(f => { const t = fs.readFileSync(path.join(DIR, f), 'utf8'); return OLD.filter(r => r.test(t)).map(r => f + ' ' + r.source) });

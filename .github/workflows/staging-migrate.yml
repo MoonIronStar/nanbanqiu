@@ -35,7 +35,7 @@ on:
         required: false
         default: main
       target:
-        description: 'staging = 测试库（默认）；production = 正式库（先出「计划」页让所有者看 SQL，批准后才执行，执行完自动跑 db-parity）；check = 只读核对正式库记没记过 sha 之后 main 上新增的迁移，不执行任何 SQL'
+        description: 'staging = 测试库（默认）；production = 正式库（先出「计划」页列 SQL，撤不回的执行前自动备份，执行完自动跑 db-parity）；check = 只读核对正式库记没记过 sha 之后 main 上新增的迁移，不执行任何 SQL'
         type: choice
         options: [staging, production, check]
         default: staging
