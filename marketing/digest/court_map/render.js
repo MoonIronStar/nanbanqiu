@@ -24,9 +24,10 @@ function brand(cx,cy,w){const k=w/356.8;x.save();x.translate(cx-w/2,cy-150.4*k/2
   x.fillStyle='#fff';for(const m of LOGO.matchAll(/translate\(([-\d.]+) 141\.30\) scale\([^)]*\)" d="([^"]+)"/g)){x.save();x.translate(+m[1],141.3);x.scale(.1,-.1);x.fill(new Path2D(m[2]));x.restore()}x.restore()}
 const N=COURTS.length,NC=COURTS.reduce((s,c)=>s+c.c,0);
 function vBase(SUB){
-  let g=x.createRadialGradient(300,260,80,540,760,1250);g.addColorStop(0,'#357A5C');g.addColorStop(1,'#1F5440');x.fillStyle=g;x.fillRect(0,0,W,H);
-  x.fillStyle='rgba(244,240,226,.5)';x.fillRect(0,1202,W,3);
-  for(let i=0;i<80000;i++){x.fillStyle=rnd()<.5?'rgba(255,255,255,.055)':'rgba(0,0,0,.08)';x.fillRect(rnd()*W,rnd()*H,1.3,1.3)}
+  // 干净的深绿：上亮下沉的柔和过渡，不做旧、不打光斑
+  let g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#2E7456');g.addColorStop(.55,'#27654B');g.addColorStop(1,'#1C4F3A');x.fillStyle=g;x.fillRect(0,0,W,H);
+  g=x.createRadialGradient(540,520,0,540,520,900);g.addColorStop(0,'rgba(190,236,205,.10)');g.addColorStop(1,'rgba(190,236,205,0)');x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.fillStyle='rgba(248,244,230,.55)';x.fillRect(46,0,2.5,1203);x.fillRect(1031.5,0,2.5,1203);x.fillRect(46,1201,988,3);x.fillRect(538.5,1188,3,13);
   const PW=920,PH=776,M=20,m=document.createElement('canvas');m.width=PW*D;m.height=PH*D;const q=m.getContext('2d');q.scale(D,D);
   q.fillStyle='#F6F0DE';q.fillRect(0,0,PW,PH);
   q.save();q.beginPath();q.rect(M,M,PW-2*M,PH-2*M);q.clip();q.fillStyle='#F1EAD3';q.fillRect(0,0,PW,PH);q.translate(PW/2,PH/2);
@@ -45,8 +46,8 @@ function vBase(SUB){
   // 三折：逐竖条错位 + 明暗
   const key=[4,-3,3,-4],pw=PW/3,off=s=>{const i=Math.min(2,s/pw|0),t=s/pw-i;return key[i]+(key[i+1]-key[i])*t};
   const outline=()=>{x.beginPath();for(let i=0;i<=3;i++){const a=-PW/2+i*pw,b=-PH/2+key[i];i?x.lineTo(a,b):x.moveTo(a,b)}for(let i=3;i>=0;i--)x.lineTo(-PW/2+i*pw,PH/2+key[i]);x.closePath()};
-  x.save();x.translate(540,744);x.rotate(-.012);
-  for(const[bl,a,ox,oy]of[[46,.42,22,30],[8,.3,5,7]]){x.save();x.shadowColor=`rgba(0,22,12,${a})`;x.shadowBlur=bl*D;x.shadowOffsetX=ox*D;x.shadowOffsetY=oy*D;x.fillStyle='#F6F0DE';outline();x.fill();x.restore()}
+  x.save();x.translate(540,756);x.rotate(-.012);x.scale(.952,.952);
+  for(const[bl,a,ox,oy]of[[54,.30,0,26],[12,.20,0,6]]){x.save();x.shadowColor=`rgba(0,22,12,${a})`;x.shadowBlur=bl*D;x.shadowOffsetX=ox*D;x.shadowOffsetY=oy*D;x.fillStyle='#F6F0DE';outline();x.fill();x.restore()}
   for(let s=0;s<PW;s++)x.drawImage(m,s*D,0,Math.min(2,PW-s)*D,PH*D,-PW/2+s,-PH/2+off(s),Math.min(2,PW-s),PH);
   x.save();outline();x.clip();
   [['rgba(255,252,235,.20)','rgba(80,55,15,.05)'],['rgba(80,55,15,.12)','rgba(80,55,15,.02)'],['rgba(255,252,235,.14)','rgba(80,55,15,.08)']].forEach(([a,b],i)=>{const h=x.createLinearGradient(-PW/2+i*pw,0,-PW/2+(i+1)*pw,0);h.addColorStop(0,a);h.addColorStop(1,b);x.fillStyle=h;x.fillRect(-PW/2+i*pw,-PH/2,pw,PH)});
@@ -54,10 +55,10 @@ function vBase(SUB){
   x.restore();x.restore();
   {const T1='Open to everyone.';let fs=120;x.save();do{fs-=2;x.font=`400 ${fs}px "Baskerville",serif`}while(x.measureText(T1).width>880);x.restore();txt(x,T1,540,206,`400 ${fs}px "Baskerville",serif`,'#F8F3E4',{al:'center'})}
   SUB();
-  txt(x,`${N} 处 · ${NC} 片 · 免费 · 不用预约`,540,1262,`300 20px ${SAN}`,'rgba(248,243,228,.72)',{al:'center',ls:8});
+  txt(x,`${N} 处 · ${NC} 片 · 免费 · 不用预约`,540,1262,`300 20px ${SAN}`,'rgba(248,243,228,.86)',{al:'center',ls:8});
   brand(540,1328,106);
-  txt(x,'WWW  .  NANBANQIU  .  APP',540,1388,`100 12px ${SAN}`,'rgba(243,236,221,.42)',{al:'center',ls:5});
-  grain(7)};
+  txt(x,'WWW  .  NANBANQIU  .  APP',540,1388,`100 12px ${SAN}`,'rgba(243,236,221,.58)',{al:'center',ls:5});
+  grain(2)};
 // 立体球场：从纸地图上弹起
 // false=绿场（定稿） true=米白
 function subCourt(cream){const base=292,parts=['墨尔本','公共网球场','地图 · 第一期上线'],F=[`300 25px ${SAN}`,`600 33px ${SAN}`,`300 25px ${SAN}`],ls=8,gap=18,CL=400,CH=80;
