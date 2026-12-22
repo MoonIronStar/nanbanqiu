@@ -24,7 +24,7 @@ function openUnfilled(id){const c=api.get(id);if(!c)return;const g=GAMES.find(x=
   const ns=new Date(+c.start+36e5),ne=new Date(+c.end+36e5),we=cwOf(ne),late=we.getHours()+we.getMinutes()/60>23||we.getHours()<6||we.getDate()!==cwOf(ns).getDate();
   UF_OPEN(`<div class="uf"><div class="uf-h">${c.start<=NOW?`还缺 ${c.spots} 位，已开打 · ${hm(new Date(+c.start+LATE_JOIN))} 前别人还能申请`:`还缺 ${c.spots} 位，${ufLeft(c)}后开打`}</div><p class="uf-s">${esc(relDay(c.start))} ${hm(c.start)} · ${esc(c.v.short)} · ${TYPE[c.game_type]}</p>
     <div class="uf-l">${c.start<=NOW?ufRow('closeFull',id,'人齐了，不再接受申请','现场已经凑齐了 / 不想再等'):''}${ufRow('share',id,'再分享一次','发到微信群，附近的球友更容易看到','p')}
-      ${wide?'':ufRow('widen',id,'放宽水平要求',`UTR ${f1(c.ntrp_min)}–${f1(c.ntrp_max)} → ${f1(nmn)}–${f1(nmx)}`)}
+      ${wide?'':ufRow('widen',id,'放宽水平要求',LV_LAB==='UTR'?`UTR ${f1(c.ntrp_min)}–${f1(c.ntrp_max)} → ${f1(nmn)}–${f1(nmx)}`:`${lvl(c)} → ${lvl({ntrp_min:nmn,ntrp_max:nmx})}`)}
       ${g.postponed||late||c.start<=NOW?'':ufRow('delay',id,'顺延 1 小时',`改到 ${hm(ns)}–${hm(ne)}${n?` · 已加入的 ${n} 位会收到通知`:''}`)}
       ${ufRow('cancel',id,'取消这局',n?`${n} 位球友会收到通知`:'还没有人加入','d')}</div></div>`)}
 function ufCloseConfirm(id){const c=api.get(id),n=c.pend.length;

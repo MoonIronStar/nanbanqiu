@@ -17,7 +17,7 @@ function renderDisc(){
 }
 /* 12-02 首页顶部（Issue 971 PR2）：定位行 + 一个筛选图标；有筛选时图标下一行是单色摘要。选项都在 openFilter 里，定位仍走 data-a="loc" */
 const DISC_SUM_MAX=3;
-function discSumItems(){const it=[];if(F.levels.size)it.push('UTR '+[...F.levels].sort().map(i=>UB[i][2]).join(' / '));[...F.types].forEach(t=>it.push(TYPE[t]));
+function discSumItems(){const it=[];if(F.levels.size)it.push((LV_LAB==='UTR'?'UTR ':'')+[...F.levels].sort().map(i=>UB[i][2]).join(' / '));[...F.types].forEach(t=>it.push(TYPE[t]));
   [['newbie','新手友好'],['women','女生局'],['match','认真比赛'],['relax','轻松随意']].forEach(([k,n])=>{if(F.tags&&F.tags.has(k))it.push(n)});return it}
 function discFilterIcon(on){const x1=on?18:8,x2=on?18:16;   // 已筛选：两个滑块推到右端、轨道变绿；滑块大小样式与未筛选完全一样（只改位置和颜色）
   return `<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path class="tr" d="M3 8h18M3 16h18"/><circle class="kb" cx="${x1}" cy="8" r="2.6"/><circle class="kb" cx="${x2}" cy="16" r="2.6"/></svg>`}
@@ -30,7 +30,7 @@ function grState0(c){const st=stateOf(c);return {st,cls:st==='host'||st==='appro
   tag:listSeatTag(c,st)||(st==='held'?'保留中':st==='invited'?'受邀':st==='pending'?'待确认':st==='full'?'已满':st==='rejected'?'没排上':st==='past'?'已结束':`缺${c.spots}`)}}
 function grHTML(c,row){const{cls,tag}=grState(c);
   return `<button class="gr ${cls}${row?' row':''}" data-open="${c.id}"><div class="gr-t"><b class="num">${hm(c.start)}</b>${lt(c.start)}${row?'':`<span>${c.duration_min/60}小时</span>`}</div>
-    <div class="gr-m"><b>${esc(c.v.short)}</b>${row?'':`<span>${TYPE[c.game_type]} · UTR ${lvl(c)}</span>`}</div>
+    <div class="gr-m"><b>${esc(c.v.short)}</b>${row?'':`<span>${TYPE[c.game_type]} · ${lvTag(c)}</span>`}</div>
     <div class="gr-r">${row?'':`<span class="dots">${listSeats(c)}</span>`}<span class="tagx">${tag}</span></div></button>`}
 function rank(c){const{st}=grState(c);const tier=st==='host'||st==='approved'?0:st==='pending'?1:st==='open'?2:3;const paceMiss=F.tags&&['match','relax'].some(t=>F.tags.has(t))&&!(c.tags||[]).some(t=>F.tags.has(t))?300:0;const fit=ME?Math.abs((c.ntrp_min+c.ntrp_max)/2-ME.ntrp):0;return tier*1000+paceMiss+fit*40+c.dist}
 function renderCal(items){
@@ -57,7 +57,7 @@ function renderMap(items){
   if(groups.length&&!groups.some(l=>l.some(c=>c.id===UI.sel)))UI.sel=groups[0][0].id;
   const el=$('#mapEl');
   $('#car').innerHTML=items.map(c=>`<div class="mcard" data-sel="${c.id}" data-open="${c.id}"><div class="mc-top"><span class="eyebrow">${relDay(c.start)} ${hm(c.start)}</span>${pill(c)}</div>
-    <b class="mc-t">${esc(c.v.short)}</b><div class="mc-s">${TYPE[c.game_type]} · UTR ${lvl(c)}</div>
+    <b class="mc-t">${esc(c.v.short)}</b><div class="mc-s">${TYPE[c.game_type]} · ${lvTag(c)}</div>
     <div class="mc-b"><span class="stack">${stackAv(c)}</span><svg class="mc-go"><use href="#i-ch"/></svg></div></div>`).join('')
     ||`<div class="mcard" style="text-align:center;color:var(--mut)">这天附近没有球局 · <b style="color:var(--g)" data-a="create">发起一局</b></div>`;
   // 同一球场多局 → 一个聚合标记
