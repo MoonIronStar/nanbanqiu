@@ -72,11 +72,18 @@ T('篮球场不算、tennis;basketball 算', r1.length === 2, r1.length);
 T('ref = 成员里最小的编号，refs 全列', r1.every(x => x.ref === x.refs[0] && x.refs.every(f => /^osm:way\/\d+$/.test(f))));
 
 // 报告
-const rep = report([a, b, { ...b, ref: 'osm:way/1', tier: 'C', why: ['in_school'] }], [{ ref: 'osm:way/999', tier: 'B', name: 'Old' }], '2026-12-21');
-T('报告：各档数量', /A 档 1、B 档 1.*C 档 1/.test(rep));
-T('报告：4 个例子逐个列出，找不到写「没找到」', /Carlson Reserve：.*B 档/.test(rep) && /Maidstone：A 档/.test(rep) && /Braybrook Park：\*\*没找到\*\*/.test(rep), rep.split('\n').slice(4, 10));
-T('报告：消失的列出来、不自动删', /来源里消失的/.test(rep) && /Old osm:way\/999/.test(rep));
+// 报告（12-22 起：A = 区政府确认导入，L = OSM 线索不导入）
+const URL1 = 'https://www.monash.vic.gov.au/x';
+const ca = { ...b, tier: 'A', why: ['council_free', URL1], attrs: { ...b.attrs, fee: 'free', book: 'walkin' } }, ma = { ...a, ref: 'osm:way/5', tier: 'L', why: ['osm_public', 'osm_lead'] };
+const cm = [{ council: 'MONASH', url: URL1, name: 'Carlson Reserve', status: 'match', ref: ca.ref }, { council: 'KNOX', url: URL1, name: 'Boronia Park', status: 'not_in_osm' }];
+const rep = report([ca, ma, { ...b, ref: 'osm:way/1', tier: 'C', why: ['in_school'] }], [{ ref: 'osm:way/999', tier: 'A', name: 'Old' }], '2026-12-22', null, cm);
+T('报告：官方几处、导入几处、线索几处', /官方网写明免费的球场 2 处，对上 OSM 位置的 1 处/.test(rep.replace('官网', '官方网')) && /另有 1 处像公共场/.test(rep), rep.split('\n').slice(0, 5));
+T('报告：4 个例子逐个列出，找不到写「没找到」', /Carlson Reserve：.*A 档/.test(rep) && /Maidstone：L 档/.test(rep) && /Braybrook Park：\*\*没找到\*\*/.test(rep));
+T('报告：导入的每行带区政府页面', rep.includes(`| MONASH | Carlson Reserve | Carlson Reserve Tennis Courts | 2 | 不用约 |`) && rep.includes(URL1));
+T('报告：没导入的官方球场写明原因', /KNOX · Boronia Park：OSM 里没找到/.test(rep));
+T('报告：消失的列出来、不自动删', /导入名单里消失的/.test(rep) && /Old osm:way\/999/.test(rep));
 T('报告：C 档原因用中文', /在学校里：1/.test(rep));
+T('报告：没有答案集写明不出迁移', /还没有答案集.*不出导入迁移/.test(rep));
 T('报告：注明 OSM 署名', /© OpenStreetMap contributors/.test(rep));
 T('查询：按块的范围、带几何', /\(-38\.55,144\.4,-38\.2625,144\.775\)/.test(query(tiles()[0])) && /out body geom/.test(query(tiles()[0])), query(tiles()[0]).slice(0, 120));
 T('失败的块切成 4 小块、正好盖满原块', JSON.stringify(split([0, 0, 2, 4])) === '[[0,0,1,2],[0,2,1,4],[1,0,2,2],[1,2,2,4]]', split([0, 0, 2, 4]));
@@ -84,8 +91,9 @@ T('切 16 块、拼起来正好盖满墨尔本范围', tiles().length === 16 && 
 
 // 仓库里的候选和导入迁移一致（生成器 --check 同款）：改了 candidates.json 忘了重新生成迁移 → 红；没过准确率门槛时没有迁移
 { const cf = new URL('../../server/seed/courts/candidates.json', import.meta.url), md = new URL('../../server/migrations/', import.meta.url);
-  if (fs.existsSync(cf)) { const cand = JSON.parse(fs.readFileSync(cf, 'utf8')), day = cand.osm_base.slice(0, 10).replace(/-/g, ''), f = fs.readdirSync(md).find(x => x.endsWith(`_courts_osm_${day}.sql`));
-    T('候选里只有 A / B（导入）和 M（待人工）', cand.items.every(x => ['A', 'B', 'M'].includes(x.tier)));
+  if (fs.existsSync(cf)) { const cand = JSON.parse(fs.readFileSync(cf, 'utf8')), day = cand.osm_base.slice(0, 10).replace(/-/g, ''), f = fs.readdirSync(md).find(x => x.endsWith(`_courts_council_${day}.sql`));
+    T('候选里只有 A（区政府确认、导入）和 L（OSM 线索）', cand.items.every(x => ['A', 'L'].includes(x.tier)));
+    T('A 档每处都带区政府页面网址、标免费', cand.items.filter(x => x.tier === 'A').every(x => x.why[0] === 'council_free' && /^https:\/\/[a-z0-9.-]+\.vic\.gov\.au\//.test(x.why[1]) && x.attrs.fee === 'free'));
     // 12-22 起有准确率门槛：没过门槛就没有迁移（合法）；有迁移就必须和候选一致
     T('这份候选若有导入迁移，内容和候选一致', !f || fs.readFileSync(new URL(f, md), 'utf8') === sqlOf(cand, f.slice(0, 8)).sql, f) } }
 

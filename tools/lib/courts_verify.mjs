@@ -41,4 +41,36 @@ export function score(list, truth, m = 0.15) {
   return { judged: judged.length, good, precision: judged.length ? good / judged.length : null, positives: pos.length, found: pos.filter(hit).length,
     recall: pos.length ? pos.filter(hit).length / pos.length : null, wrong: judged.filter(t => !t.ok) };
 }
-export const GATE = { precision: 0.95, judged: 30 };   // 至少核对过 30 个点、准确率 ≥ 95% 才出导入迁移
+export const GATE = { precision: 0.95, judged: 30 };   // 准确率 ≥ 95%，核对过的至少 min(30, 导入数) 个才出导入迁移（judgedNeed）
+export const judgedNeed = n => Math.min(GATE.judged, n);
+// ④ 区政府官方名单（12-22 抽查 45 个：只靠 OSM 准确率约 45%，错在俱乐部场和收费场）→ 只导入区政府官网写明免费 / 公共使用的球场，OSM 只管位置和片数。
+//   每处官方球场的结论 status：match（导入）/ page_down（页面打不开）/ page_no_free（页面上没有免费字样了）/ gone_from_page（名字不在页面上了）
+//   / not_in_osm（OSM 里没找到）/ osm_excluded（OSM 里找到的都是俱乐部 / 私人 / 收费 / 已收录）/ zone_reject（州政府分区是学校 / 商业）/ ambiguous（同一区里对上不止一处，不猜）
+export const pageText = html => String(html || '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ')
+  .replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&#8217;|&rsquo;/g, "'").replace(/\s+/g, ' ').toLowerCase();
+const FREE = /\bfree\b|no bookings? (are |is )?required|first come,? first serve|public use|community use|don'?t need to book/;
+const HARD = ['in_school', 'in_club', 'in_private', 'in_sports_centre', 'access_private', 'fee_yes', 'name_club', 'is_wall', 'venue_80m'];
+const sameLga = (a, b) => { const x = norm(a).replace(/^MORELAND$/, 'MERRIBEK'), y = norm(b).replace(/^MORELAND$/, 'MERRIBEK'); return !!x && x === y };
+// OSM 点的名字 / 所在公园名里 match 的词都在、not 的词都不在
+export const hits = (list, ct) => list.filter(x => { const t = ((x.name || '') + ' ' + (x.park || '')).toLowerCase();
+  return ct.match.every(w => t.includes(w)) && !(ct.not || []).some(w => t.includes(w)) });
+// sources：council_sources.json 的 sources；pages：{ 网址: 页面文字 | null }；zoneOf(x) → { zone, scheme } | null（州政府分区，scheme = 区政府名）
+export function councilMatch(list, sources, pages, zoneOf) {
+  const out = [];
+  for (const s of sources) for (const ct of s.courts) {
+    const r = { council: s.council, url: s.url, name: ct.name, book: ct.book }, text = pages[s.url];
+    if (text == null) { out.push({ ...r, status: 'page_down' }); continue }
+    if (!FREE.test(text)) { out.push({ ...r, status: 'page_no_free' }); continue }
+    if (!ct.match.every(w => text.includes(w))) { out.push({ ...r, status: 'gone_from_page' }); continue }
+    const h = hits(list, ct).filter(x => sameLga(zoneOf(x)?.scheme, s.council)), ok = h.filter(x => !x.why.some(w => HARD.includes(w)));
+    const z = ok.filter(x => zoneVerdict(zoneOf(x)?.zone, zoneOf(x)?.scheme)[0] !== 'reject');
+    if (!h.length) out.push({ ...r, status: 'not_in_osm' });
+    else if (!ok.length) out.push({ ...r, status: 'osm_excluded', refs: h.map(x => x.ref) });
+    else if (!z.length) out.push({ ...r, status: 'zone_reject', refs: ok.map(x => x.ref) });
+    else if (z.length > 1) out.push({ ...r, status: 'ambiguous', refs: z.map(x => x.ref) });
+    else out.push({ ...r, status: 'match', ref: z[0].ref });
+  }
+  const twice = out.filter(m => m.status === 'match' && out.filter(n => n.status === 'match' && n.ref === m.ref).length > 1);   // 同一处对上两个官方名字 → 都不认
+  twice.forEach(m => { m.status = 'ambiguous'; m.refs = [m.ref]; delete m.ref });
+  return out;
+}
