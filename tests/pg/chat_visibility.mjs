@@ -53,6 +53,10 @@ try {
   T('不带 sys=1（旧前台）：没有系统行，Tim 为空、发起人只有那一条', (await read('tim', false)).j.messages.length === 0 && lines(await read('han', false)).join() === '明天九点见');
   await pause(); r = await fn(ids.tim, `select api_message_send($1,'我周六可以')`, [TH_ID]); T('Tim 发消息', r.ok, r);
   T('Tim 之后的消息 Tim 看得到', lines(await read('tim')).join() === 'join:tim,我周六可以');
+  // 导出我的数据（#1625）：和聊天界面一致，通过之前的消息不导出
+  const exp = async k => { const x = await fn(ids[k], `select api_export_me()`); return x.ok ? x.v.messages.map(m => m.body).join() : x };
+  T('导出：Tim 只含通过之后的消息，没有上午那条', await exp('tim') === '我周六可以', await exp('tim'));
+  T('导出：发起人含全部真消息', await exp('han') === '明天九点见,我周六可以', await exp('han'));
   // 退出再加入：只看重新通过之后的，之前那一轮的消息不补给她
   await apply('lauren'); await pause(); await approve('lauren');
   T('Lauren 重新通过：看不到 Tim 的消息和自己上一轮的行，只有新的加入行', lines(await read('lauren')).join() === 'join:lauren', lines(await read('lauren')));

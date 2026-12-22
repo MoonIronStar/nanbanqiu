@@ -214,6 +214,15 @@ create or replace function old_f() returns int language sql as $$ select 2 $$; d
 grant select on users to nbq_service; revoke select on users from nbq_admin; drop function if exists g(int); drop index if exists i; drop trigger if exists tg on users;
 alter table users drop constraint if exists c, alter column b set default 'x', alter column b drop not null; insert into a(id) values (1) on conflict do nothing;`);
 rev('do 块只加约束（#1580 那种 if not exists 判断）', `do $$ begin if not exists (select 1 from pg_constraint where conname = 'c') then alter table users add constraint c check (true); end if; end $$;`);
+// 12-22（所有者原话「往后这一类迁移，一定要改成自动，不要手动批」）：球场这类导入迁移（只调 map_import、参数全是字面量）不用批
+const IMP = `select map_import('court', 'osm', 'osm 2026-12-21', '[{"refs":["osm:node/1"],"name":"O''Neil; delete"}]'::jsonb);`;
+rev('map_import 数据导入', `${IMP}\ninsert into schema_migrations(version) values ('20270107_x') on conflict do nothing;`);
+rev('真实的球场导入迁移', fs.readFileSync(path.join(DIR, 'server/migrations/20270107_courts_osm_20261221.sql'), 'utf8'));
+irr('map_import 参数里调别的函数', `select map_import('court', 'osm', 'x', wipe()::jsonb);`);
+irr('map_import 后面还带别的调用', `select map_import('court', 'osm', 'x', '[]'::jsonb), wipe();`);
+irr('撤回导入（删数据）', `select map_import_undo(1);`);
+irr('同一文件里改了 map_import 再调', `create or replace function map_import(a text, b text, c text, d jsonb) returns int language sql as $$ delete from users returning 1 $$;\n${IMP}`);
+irr('导入之外还删数据', `${IMP} delete from users;`);
 irr('删表', 'drop table if exists a;');
 for (const o of ['type t', 'domain d', 'sequence s', 'materialized view m', 'schema x', 'extension e']) irr(`删 ${o.split(' ')[0]}`, `drop ${o};`);
 irr('删列（带 column）', 'alter table users drop column if exists b;');
@@ -234,7 +243,11 @@ rev('函数体里写 delete / drop 不算（定义函数不执行）', `create o
 { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'irr-')), f = n => path.join(d, n), run = n => spawnSync('node', [path.join(DIR, 'tools/staging_migrate_check.mjs'), '--irreversible', f(n)], { encoding: 'utf8' });
   fs.writeFileSync(f('20261219_a.sql'), 'drop table if exists a;\n'); fs.writeFileSync(f('20261219_b.sql'), 'create or replace function old_f() returns int language sql as $$ select 2 $$;\n');
   const a = run('20261219_a.sql'), b = run('20261219_b.sql');
-  T('命令行 --irreversible：删表退出 1 且写明要批；替换函数退出 0', a.status === 1 && /撤不回，要所有者批准/.test(a.stdout) && b.status === 0, [a.stdout, b.stdout]) }
+  T('命令行 --irreversible：删表退出 1 且写明要批；替换函数退出 0', a.status === 1 && /撤不回，要所有者批准/.test(a.stdout) && b.status === 0, [a.stdout, b.stdout]);
+  fs.writeFileSync(f('20261219_c.sql'), 'create or replace function map_import(a text, b text, c text, d jsonb) returns int language sql as $$ delete from users returning 1 $$;\n');
+  fs.writeFileSync(f('20261219_d.sql'), "select map_import('a', 'b', 'c', '[]'::jsonb);\n");
+  const both = spawnSync('node', [path.join(DIR, 'tools/staging_migrate_check.mjs'), '--irreversible', f('20261219_c.sql'), f('20261219_d.sql')], { encoding: 'utf8' });
+  T('同一批里另一个文件改了 map_import → 调用它的要批', both.status === 1 && /20261219_d\.sql/.test(both.stdout), both.stdout) }
 
 const OWNER_ONLY = ['角色', '切换身份', '权限', '改 schema', '事务控制'];   // 事务控制：20261030 的 commit 后面还有语句，-1 下会留半截，再执行也必须手动
 const odd = files.map(f => [f, rules(fs.readFileSync(path.join(MIG, f), 'utf8')).filter(r => !OWNER_ONLY.includes(r))]).filter(([, r]) => r.length);
