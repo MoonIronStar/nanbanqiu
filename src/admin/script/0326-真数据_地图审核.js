@@ -10,8 +10,10 @@ const MPR_KIND={wall:'正式练习墙',spot:'适合对墙打',court:'公共球�
 // 两层一起审（网球墙、公共网球场）；公共球场多一行提交人填的客观信息（取值表同前台 MP_LAYERS.court.attrs）
 const MPR_LAYERS=['wall','court'],MPR_ATTR={fee:{free:'免费',paid:'收费'},book:{walkin:'不用约',book:'要预约'},light:{yes:'有灯',no:'没灯'},surface:{hard:'硬地',syn:'人造草',clay:'红土'}};
 // 自动收集导入的点（20270106_map_import）：来源、档、理由，OSM 编号可点开核对；通过前可改费用 / 预约 / 灯光（导入的多半只有片数）
-const MPR_SRC={osm:'OpenStreetMap'},MPR_WHY={osm_public:'标了免费 / 公开',in_park:'在公园里'};
-const mprSrc=s=>s?`<br><small style="color:var(--mut)">自动收集 · ${esc(MPR_SRC[s.source]||s.source)} · ${esc(s.tier)} 档（${esc((s.reasons||[]).map(w=>MPR_WHY[w]||w).join('、'))}）· ${(s.refs||[]).slice(0,4).map(r=>{const m=/^osm:(node|way|relation)\/(\d+)$/.exec(r);return m?`<a href="https://www.openstreetmap.org/${m[1]}/${m[2]}" target="_blank" rel="noopener">${esc(m[1]+' '+m[2])}</a>`:esc(r)}).join(' ')}</small>`:'';
+const MPR_SRC={osm:'OpenStreetMap'},MPR_WHY={osm_public:'标了免费 / 公开',in_park:'在公园里',council_free:'区政府官网写明免费'};
+// 理由里的网址 = 核验来源（区政府页面，只收 *.vic.gov.au），显示成可点的链接
+const mprWhy=w=>/^https:\/\/[a-z0-9.-]+\.vic\.gov\.au\//.test(w)?`<a href="${esc(w)}" target="_blank" rel="noopener">区政府页面</a>`:esc(MPR_WHY[w]||w);
+const mprSrc=s=>s?`<br><small style="color:var(--mut)">自动收集 · ${esc(MPR_SRC[s.source]||s.source)} · ${esc(s.tier)} 档（${(s.reasons||[]).map(mprWhy).join('、')}）· ${(s.refs||[]).slice(0,4).map(r=>{const m=/^osm:(node|way|relation)\/(\d+)$/.exec(r);return m?`<a href="https://www.openstreetmap.org/${m[1]}/${m[2]}" target="_blank" rel="noopener">${esc(m[1]+' '+m[2])}</a>`:esc(r)}).join(' ')}</small>`:'';
 const mprEdit=(x,i,b)=>x.layer!=='court'?'':['fee','book','light'].map(k=>`<select data-mpr-attr="${i}" data-k="${k}"${b} aria-label="${k}"><option value="">${({fee:'费用',book:'预约',light:'灯光'})[k]}？</option>${Object.entries(MPR_ATTR[k]).map(([v,t])=>`<option value="${v}"${(x.attrs||{})[k]===v?' selected':''}>${t}</option>`).join('')}</select>`).join('');
 const mprAttrsOut=(x,i)=>{const a=Object.assign({},x.attrs||{});document.querySelectorAll(`[data-mpr-attr="${i}"]`).forEach(s=>{if(s.value)a[s.dataset.k]=s.value;else delete a[s.dataset.k]});return a};
 const mprAttrs=a=>Object.entries(a||{}).map(([k,v])=>k==='courts'?(+v)+' 片':(MPR_ATTR[k]&&MPR_ATTR[k][v])||'').filter(Boolean).join(' · ');

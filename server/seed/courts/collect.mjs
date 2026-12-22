@@ -1,11 +1,11 @@
 // 墨尔本免费公共网球场收集器（方案 handoff/public-courts-collector/方案.md）：OpenStreetMap → server/seed/courts/candidates.json + report.md
 //   node server/seed/courts/collect.mjs              联网拉 Overpass（三个备用服务器），再整理；在 GitHub Actions 里跑（metrics.yml 的 courts 任务）
-//   node server/seed/courts/collect.mjs --raw=x.json 不联网，用存下的 Overpass 结果重新整理（调规则用）
+//   node server/seed/courts/collect.mjs --raw=x.json 用存下的 Overpass 结果重新整理（调规则用）；加 --no-net 连区政府页面和州政府分区也不查（全部不导入）
 // 只写候选和报告，不碰数据库；入库由生成器出迁移、后台审核。坐标只来自 OSM（ODbL，© OpenStreetMap contributors）。
 import fs from 'fs'; import vm from 'vm'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
-import { build } from '../../../tools/lib/courts.mjs'; import { zoneVerdict, zoneOfFeatures, score, GATE } from '../../../tools/lib/courts_verify.mjs'; import { CANONICAL_ORIGIN } from '../../site_route.mjs';
+import { build } from '../../../tools/lib/courts.mjs'; import { zoneOfFeatures, score, GATE, judgedNeed, councilMatch, hits, pageText } from '../../../tools/lib/courts_verify.mjs'; import { CANONICAL_ORIGIN } from '../../site_route.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../..'), OUT = path.join(ROOT, 'server/seed/courts');   // 和 ao2027/daily_sync 一样放在数据旁边（tools 脚本数有上限）
-const arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').slice(k.length + 3);
+const arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').slice(k.length + 3), flag = k => process.argv.includes('--' + k);
 const BB = [-38.55, 144.4, -37.4, 145.9];
 const ENC = ['["leisure"~"^(park|recreation_ground|garden|common|village_green|sports_centre|stadium|resort|marina)$"]', '["landuse"="recreation_ground"]',
   '["amenity"~"^(school|college|university|kindergarten|social_facility|hospital|prison)$"]', '["tourism"]', '["club"]', '["access"~"^(private|members|customers|no)$"]'];
@@ -57,6 +57,7 @@ async function zoneType() {
   if (!ZTYPE) throw new Error('Vicmap 服务里没找到规划分区图层'); console.log('Vicmap 分区图层：', ZTYPE); return ZTYPE;
 }
 export async function zoneAt(lat, lng) {
+  try { await zoneType() } catch (e) { console.log('  分区服务打不开：', e.message); return null }   // 查不到分区 = 对不上区政府 = 不导入
   const d = 0.0003, u = `${WFS}?service=WFS&version=1.0.0&request=GetFeature&typeName=${encodeURIComponent(await zoneType())}&outputFormat=application/json&srsName=EPSG:4326&bbox=${lng - d},${lat - d},${lng + d},${lat + d},EPSG:4326`;
   for (let i = 0; i < 3; i++) {
     try { const j = await (await fetch(u, { signal: AbortSignal.timeout(60000) })).json(); if (!ZKEYS && j.features?.[0]) console.log('分区字段：', ZKEYS = Object.keys(j.features[0].properties || {}).join(','));
@@ -64,45 +65,64 @@ export async function zoneAt(lat, lng) {
   }
   return null;
 }
+// 区政府页面：取文字（失败 = null，那个区的球场这次不导入）
+export async function pageAt(url) {
+  for (let i = 0; i < 3; i++) {
+    try { const r = await fetch(url, { signal: AbortSignal.timeout(60000), headers: { 'User-Agent': `nanbanqiu-courts/1.0 (+${CANONICAL_ORIGIN})`, Accept: 'text/html' } });
+      if (r.ok) return pageText(await r.text()); console.log('  页面', r.status, url) } catch (e) { console.log('  页面打不开，重试：', url, e.message) }
+    await sleep(5000 * (i + 1));
+  }
+  return null;
+}
 const WHY = { in_school: '在学校里', in_sports_centre: '在体育中心里', in_club: '在俱乐部里', in_private: '在私人场所里', access_private: '标了不对外', fee_yes: '标了收费',
-  name_club: '名字是俱乐部', club_80m: '80 米内有俱乐部', venue_80m: '80 米内是已收录球场', is_wall: '是练习墙', zone_park: '州政府分区是公园用地', zone_school: '州政府分区是学校', zone_private_use: '州政府分区是商业 / 工业 / 特殊用途', zone_residential: '州政府分区是住宅区（待人工）', zone_other_public_or_new: '州政府分区是新区或其他公共用地（待人工）', zone_rural_or_other: '州政府分区是乡村或其他（待人工）', zone_unknown: '没查到州政府分区（待人工）', out_of_metro: '不在墨尔本都市区 31 个区政府里', out_of_city: '离墨尔本市中心超过 70 公里', not_in_park: '不在公园里', many_courts: '5 片以上、没标公开', osm_public: 'OSM 标了免费 / 公开', in_park: '在公园里' };
+  name_club: '名字是俱乐部', club_80m: '80 米内有俱乐部', venue_80m: '80 米内是已收录球场', is_wall: '是练习墙', zone_park: '州政府分区是公园用地', zone_school: '州政府分区是学校', zone_private_use: '州政府分区是商业 / 工业 / 特殊用途', zone_residential: '州政府分区是住宅区（待人工）', zone_other_public_or_new: '州政府分区是新区或其他公共用地（待人工）', zone_rural_or_other: '州政府分区是乡村或其他（待人工）', zone_unknown: '没查到州政府分区（待人工）', out_of_metro: '不在墨尔本都市区 31 个区政府里', out_of_city: '离墨尔本市中心超过 70 公里', not_in_park: '不在公园里', many_courts: '5 片以上、没标公开', osm_public: 'OSM 标了免费 / 公开', in_park: '在公园里', council_free: '区政府官网写明免费 / 公共使用', osm_lead: 'OSM 线索（区政府没写明免费，不导入）' };
 // HAN 12-21 举的 4 个例子：每次都要在报告里看到它们在哪一档
 const EXAMPLES = [['Carlson Reserve', /carlson/i], ['Braybrook Park', /braybrook/i], ['Springlake Village Park', /springlake/i], ['Maidstone', /maidstone/i]];
 
-export function report(list, prev, when, sc = null) {
-  const n = t => list.filter(x => x.tier === t).length, old = new Set(prev.map(x => x.ref)), now = new Set(list.map(x => x.ref));
-  const ab = x => x.tier === 'A' || x.tier === 'B', add = list.filter(x => ab(x) && !old.has(x.ref)), gone = prev.filter(x => ab(x) && !now.has(x.ref));
+const ST = { page_down: '区政府页面打不开', page_no_free: '页面上找不到免费字样了', gone_from_page: '名字不在页面上了', not_in_osm: 'OSM 里没找到（要人工补位置）',
+  osm_excluded: 'OSM 里找到的是俱乐部 / 私人 / 收费 / 已收录的', zone_reject: '州政府分区是学校 / 商业', ambiguous: '同一区里对上不止一处，不猜' };
+export function report(list, prev, when, sc = null, cm = []) {
+  const n = t => list.filter(x => x.tier === t).length, old = new Set(prev.filter(x => x.tier === 'A').map(x => x.ref)), now = new Set(list.filter(x => x.tier === 'A').map(x => x.ref));
+  const add = list.filter(x => x.tier === 'A' && !old.has(x.ref)), gone = prev.filter(x => x.tier === 'A' && !now.has(x.ref));
   const tally = t => { const w = {}; list.filter(x => x.tier === t).forEach(x => x.why.forEach(k => w[k] = (w[k] || 0) + 1)); return Object.entries(w).sort((a, b) => b[1] - a[1]).map(([k, c]) => `- ${WHY[k] || k}：${c}`) };
-  const pct = v => v == null ? '—' : (v * 100).toFixed(1) + '%';
-  const gate = !sc ? ['- 还没有答案集（server/seed/courts/truth.json），**不出导入迁移**'] : [`- 答案集里核对过的导入点 ${sc.judged} 个，其中真是免费公共场 ${sc.good} 个：**准确率 ${pct(sc.precision)}**（门槛 ${GATE.precision * 100}%、至少 ${GATE.judged} 个）`,
-    `- 答案集里的免费公共场 ${sc.positives} 处，找到 ${sc.found} 处：查全率 ${pct(sc.recall)}`, `- 结论：${sc.judged >= GATE.judged && sc.precision >= GATE.precision ? '**过门槛，可以出导入迁移**' : '**没过门槛，不出导入迁移**'}`,
+  const pct = v => v == null ? '—' : (v * 100).toFixed(1) + '%', need = judgedNeed(n('A'));
+  const gate = !sc ? ['- 还没有答案集（server/seed/courts/truth.json），**不出导入迁移**'] : [`- 答案集里核对过的导入点 ${sc.judged} 个，其中真是免费公共场 ${sc.good} 个：**准确率 ${pct(sc.precision)}**（门槛 ${GATE.precision * 100}%、至少核对 ${need} 个）`,
+    `- 答案集里的免费公共场 ${sc.positives} 处，导入名单找到 ${sc.found} 处：查全率 ${pct(sc.recall)}`, `- 结论：${need > 0 && sc.judged >= need && sc.precision >= GATE.precision ? '**过门槛，可以出导入迁移**' : '**没过门槛，不出导入迁移**'}`,
     ...sc.wrong.map(t => `- 判错：${t.name || ''}（${t.lat}, ${t.lng}）${t.note || ''}`)];
   const ex = EXAMPLES.map(([t, re]) => { const h = list.filter(x => re.test(x.name || '') || re.test(x.park || ''));
     return `- ${t}：${h.length ? h.map(x => `${x.tier} 档 · ${x.name || '（无名）'} · ${x.attrs.courts} 片 · ${x.why.map(w => WHY[w] || w).join('、')}`).join('；') : '**没找到**'}` });
-  const row = x => `| ${x.tier} | ${x.name || '（无名）'}${x.zone?.zone ? ' · ' + x.zone.zone : ''} | ${x.attrs.courts} | ${['fee', 'book', 'light', 'surface'].map(k => x.attrs[k] || '').join(' / ')} | ${x.lat}, ${x.lng} | ${x.ref} |`;
-  return [`# 免费公共网球场候选（${when}，OpenStreetMap）`, '', `- 场地聚成 ${list.length} 个点：A 档 ${n('A')}、B 档 ${n('B')}（过了用地核验，会导入、进后台待审核），待人工 ${n('M')}（不导入），C 档 ${n('C')}（排除）`,
-    `- 和上次比：新增 ${add.length}、消失 ${gone.length}${gone.length ? '（消失的不会自动删，见下）' : ''}`, '', '## HAN 的 4 个例子', ...ex, '',
-    '## 准确率（自动核验）', ...gate, '', '## 待人工的原因（不导入）', ...tally('M'), '', '## C 档排除原因', ...tally('C'), '',
-    ...(gone.length ? ['## 来源里消失的（不自动删）', ...gone.map(x => `- ${x.name || '（无名）'} ${x.ref}`), ''] : []),
-    '## A / B 档清单', '| 档 | 名字 | 片 | 费用 / 预约 / 灯 / 地面 | 位置 | 来源 |', '|---|---|---|---|---|---|', ...list.filter(ab).map(row), '',
-    '## 待人工清单（不导入）', '| 档 | 名字 | 片 | 费用 / 预约 / 灯 / 地面 | 位置 | 来源 |', '|---|---|---|---|---|---|', ...list.filter(x => x.tier === 'M').map(x => row(x) + ' ' + x.why.slice(-1).map(w => WHY[w] || w)), '',
-    '位置信息 © OpenStreetMap contributors（ODbL）；规划分区 © State of Victoria（CC BY 4.0）。'].join('\n');
+  const byRef = new Map(list.map(x => [x.ref, x])), row = x => `| ${x.tier} | ${x.name || '（无名）'} | ${x.attrs.courts} | ${['fee', 'book', 'light', 'surface'].map(k => x.attrs[k] || '').join(' / ')} | ${x.lat}, ${x.lng} | ${x.ref} |`;
+  const okRow = m => { const x = byRef.get(m.ref); return `| ${m.council} | ${m.name} | ${x.name || '（无名）'} | ${x.attrs.courts} | ${x.attrs.book === 'book' ? '要在区政府系统免费预约' : '不用约'} | ${x.lat}, ${x.lng} | ${m.url} |` };
+  const miss = cm.filter(m => m.status !== 'match');
+  return [`# 免费公共网球场（${when}：区政府官方名单 × OpenStreetMap 位置）`, '',
+    `- 区政府官网写明免费的球场 ${cm.length} 处，对上 OSM 位置的 ${n('A')} 处（A 档，会导入、进后台待审核）；没对上 ${miss.length} 处（不导入，见下）`,
+    `- OSM 里另有 ${n('L')} 处像公共场、但区政府没写明免费（线索，不导入）；${n('C')} 处排除`,
+    `- 和上次比：导入名单新增 ${add.length}、消失 ${gone.length}${gone.length ? '（消失的不会自动删，见下）' : ''}`, '', '## HAN 的 4 个例子', ...ex, '',
+    '## 准确率（自动核验）', ...gate, '', '## 会导入：区政府确认 + OSM 位置', '| 区 | 官方名字 | OSM 名字 | 片 | 预约 | 位置 | 区政府页面 |', '|---|---|---|---|---|---|---|', ...cm.filter(m => m.status === 'match').map(okRow), '',
+    '## 区政府有、这次没导入', ...miss.map(m => `- ${m.council} · ${m.name}：${ST[m.status] || m.status}`), '',
+    ...(gone.length ? ['## 导入名单里消失的（不自动删）', ...gone.map(x => `- ${x.name || '（无名）'} ${x.ref}`), ''] : []),
+    '## C 档排除原因', ...tally('C'), '', '## OSM 线索（不导入，以后区政府确认了再说）', '| 档 | 名字 | 片 | 费用 / 预约 / 灯 / 地面 | 位置 | 来源 |', '|---|---|---|---|---|---|', ...list.filter(x => x.tier === 'L').map(row), '',
+    '位置信息 © OpenStreetMap contributors（ODbL）；规划分区 © State of Victoria（CC BY 4.0）；免费与否以各区政府官网为准。'].join('\n');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {   // 中文 / 空格路径也认（#1362）
   const raw = arg('raw') ? JSON.parse(fs.readFileSync(arg('raw'), 'utf8')) : await fetchOsm();
   if (arg('save')) fs.writeFileSync(arg('save'), JSON.stringify(raw));
   const list = build(raw.elements, venues()), cf = path.join(OUT, 'candidates.json'), tf = path.join(OUT, 'truth.json');
-  for (const x of list.filter(x => x.tier !== 'C')) {   // A / B 档逐个查州政府分区：过 = 保留；排除 = C；查不到 / 住宅 / 新区 = 待人工（M，不导入）
-    const z = arg('no-zone') ? null : await zoneAt(x.lat, x.lng), [v, why] = zoneVerdict(z?.zone, z?.scheme);
-    x.zone = z; x.why.push(why); if (v === 'reject') x.tier = 'C'; else if (v === 'manual') x.tier = 'M';
-  }
-  const truth = fs.existsSync(tf) ? JSON.parse(fs.readFileSync(tf, 'utf8')).items : null, sc = truth && score(list.filter(x => x.tier === 'A' || x.tier === 'B'), truth);
+  // 区政府官方名单：抓页面 → 名字和免费字样还在 → 在同一区（州政府分区的区政府名）里对上唯一一处 OSM 点 → A 档导入；其余像公共场的 → L（线索，不导入）
+  const src = JSON.parse(fs.readFileSync(path.join(OUT, 'council_sources.json'), 'utf8')).sources, pages = {}, zones = new Map();
+  for (const u of [...new Set(src.map(s => s.url))]) pages[u] = flag('no-net') ? null : await pageAt(u);
+  for (const x of new Set(src.flatMap(s => s.courts.flatMap(ct => hits(list, ct))))) zones.set(x.ref, flag('no-net') ? null : await zoneAt(x.lat, x.lng));
+  const cm = councilMatch(list, src, pages, x => zones.get(x.ref)), byRef = new Map(list.map(x => [x.ref, x]));
+  for (const x of list) if (x.tier !== 'C') { x.tier = 'L'; x.why = [...x.why, 'osm_lead'] }
+  for (const m of cm.filter(m => m.status === 'match')) { const x = byRef.get(m.ref);
+    Object.assign(x, { tier: 'A', why: ['council_free', m.url], zone: zones.get(x.ref) || null, council: m.council, official: m.name }); x.attrs = { ...x.attrs, fee: 'free', book: m.book } }
+  const truth = fs.existsSync(tf) ? JSON.parse(fs.readFileSync(tf, 'utf8')).items : null, sc = truth && score(list.filter(x => x.tier === 'A'), truth);
   const prev = fs.existsSync(cf) ? JSON.parse(fs.readFileSync(cf, 'utf8')).items : [];
   const when = new Date().toLocaleDateString('sv', { timeZone: 'Australia/Melbourne' });
   fs.mkdirSync(OUT, { recursive: true });
-  // 仓库里只存 A / B 档（会导入的）；C 档几千个只在报告里数原因，全量在 courts-raw/ 分支的原始 OSM 里能重算（--raw）
-  fs.writeFileSync(cf, JSON.stringify({ _说明: '免费公共网球场候选 A / B 档（过了用地核验）+ M（待人工，不导入）（server/seed/courts/collect.mjs 生成，请勿手改）。位置 © OpenStreetMap contributors，ODbL。', osm_base: raw.osm3s?.timestamp_osm_base || null, items: list.filter(x => x.tier !== 'C') }, null, 1) + '\n');
-  fs.writeFileSync(path.join(OUT, 'report.md'), report(list, prev, when, sc) + '\n');
-  console.log(`完成：${list.length} 个点（A ${list.filter(x => x.tier === 'A').length} · B ${list.filter(x => x.tier === 'B').length} · 待人工 ${list.filter(x => x.tier === 'M').length}）${sc ? ` 准确率 ${(sc.precision * 100).toFixed(1)}%（${sc.judged} 个）` : ''} → server/seed/courts/`);
+  // 仓库里只存 A（导入）和 L（线索）；C 档几千个只在报告里数原因，全量在 courts-raw/ 分支的原始 OSM 里能重算（--raw）
+  fs.writeFileSync(cf, JSON.stringify({ _说明: '免费公共网球场：A = 区政府官网写明免费、对上 OSM 位置（导入）；L = OSM 线索（不导入）（server/seed/courts/collect.mjs 生成，请勿手改）。位置 © OpenStreetMap contributors，ODbL。', osm_base: raw.osm3s?.timestamp_osm_base || null, items: list.filter(x => x.tier !== 'C') }, null, 1) + '\n');
+  fs.writeFileSync(path.join(OUT, 'report.md'), report(list, prev, when, sc, cm) + '\n');
+  console.log(`完成：${list.length} 个点（区政府确认导入 ${list.filter(x => x.tier === 'A').length}/${cm.length} · 线索 ${list.filter(x => x.tier === 'L').length}）${sc ? ` 准确率 ${(sc.precision * 100).toFixed(1)}%（${sc.judged} 个）` : ''} → server/seed/courts/`);
 }

@@ -25,6 +25,12 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       out.tMsgs = tMsgs(t).length; out.last = lastMsg(t).text; out.unread = cxUnread(t);
       part(me, 'player'); out.solo2 = cxSolo(t); out.html2 = threadHTML(t);
       out.btn = chatGameBtn({ id: gid, appr: [1] }, 'approved'); out.btnNone = chatGameBtn({ id: 'g_none', appr: [1] }, 'approved');
+      out.exp = myDataJSON().messages.map(m => m.body); out.expSys = out.exp.filter(b => b === '').length;
+      // 开着聊天室时成员减到 1 人：cxPatch 要返回 false（整块重画），输入框当场置灰
+      PARTS.splice(PARTS.findIndex(p => p.game_id === gid && p.user_id === me), 1);
+      cxDraw(t.id); part(me, 'player'); out.patch = cxPatch(t);
+      PARTS.splice(PARTS.findIndex(p => p.game_id === gid && p.user_id === me), 1); out.patchSolo = cxPatch(t); cxDraw(t.id);
+      out.domDisabled = !!document.querySelector('#cxIn')?.disabled;
       return out });
     T(tag('nbqFromMsg 认 sys_kind：无发送人、带 who'), r.sysRow.sys === 'join' && r.sysRow.who === 'u_me' && r.sysRow.from === null && r.sysRow.text === '', r.sysRow);
     T(tag('tMsgs / 最后一句 / 未读数不含系统行'), r.tMsgs === 1 && r.last === '周六见' && r.unread === 1, [r.tMsgs, r.last, r.unread]);
@@ -33,6 +39,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T(tag('只剩一人：cxSend 不发'), r.soloNoSend);
     T(tag('两人以上：输入框可用，有快捷短语'), !r.solo2 && r.html2.includes('data-cx="send"') && !/id="cxIn" disabled/.test(r.html2) && r.html2.includes('cx-quick'));
     T(tag('入口：聊天室存在（只有 1 人批准也显示）；没聊天室且不足 2 人不显示'), r.btn.includes('data-cx="game"') && r.btnNone === '', [r.btn.slice(0, 60), r.btnNone]);
+    T(tag('本机导出不含系统行（无空正文）'), r.expSys === 0 && r.exp.includes('周六见'), r.exp);
+    T(tag('开着的聊天室：只剩一人变化时 cxPatch 返回 false 并重画成置灰'), r.patch === false && r.domDisabled, [r.patch, r.patchSolo, r.domDisabled]);
   }
   T('无页面报错', errs.length === 0, errs); await b.close();
   console.log(`chat_sys: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
