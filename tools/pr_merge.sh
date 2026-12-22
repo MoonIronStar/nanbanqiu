@@ -103,7 +103,8 @@ if [ -n "$(git diff --name-only origin/main "$SHA" -- schema.sql server/migratio
 else yes "没改数据库结构，不需要 db-parity"; fi
 PB=$(node tools/pr_body_check.mjs "$N" --merge 2>&1) && yes "PR 描述：入口清单 + 真机两项核对通过" || { no "PR 描述核对没过："; echo "$PB" | sed 's/^/    /'; }
 ME=$(gh api user --jq .login 2>/dev/null || echo "")
-case "$(echo "$CHG" | node tools/decision_card.mjs --level 2>/dev/null)" in
+LEVEL=$(echo "$CHG" | node tools/decision_card.mjs --level 2>/dev/null) || LEVEL=""
+case "$LEVEL" in
   owner) if [ "$ME" = SMG562 ]; then yes "改了红线文件：所有者本人合并"
     elif git show origin/main:.github/CO_OWNERS 2>/dev/null | grep -v '^#' | grep -qxF "$ME"; then   # 名单只认 main 上的版本
       if BAD=$(echo "$CHG" | node tools/decision_card.mjs --co-ok "$ME"); then yes "改了红线文件：共同所有者 $ME 合并（这些路径的 CODEOWNERS 行都写了他）"
@@ -113,7 +114,8 @@ case "$(echo "$CHG" | node tools/decision_card.mjs --level 2>/dev/null)" in
     if printf '%s\n' "$PASS" | grep -qx "${SHA:0:7}"; then yes "独立复核：已有「通过 ${SHA:0:7}」留言"
     elif CW=$(for o in $PASS; do r=$(node tools/review_carry.mjs "$o" "$SHA" origin/main 2>/dev/null) && { echo "沿用 $o 的复核——$r"; break; } || false; done) && [ -n "$CW" ]; then yes "独立复核：$CW"
     else no "需要独立复核：另开一个没看过本次过程的会话只读复核，在 PR 留言「独立复核：通过 ${SHA:0:7}」（写明看了什么、风险、怎么回退）"; fi ;;
-  *) yes "自助合并：无红线、无需复核" ;;
+  self) yes "自助合并：无红线、无需复核" ;;
+  *) no "级别判定失败（decision_card 退出非 0 或没有输出 owner / review / self）：不放行（#1283②）" ;;
 esac
 DIRTY=$(git -c core.quotepath=off status --porcelain)   # 11-29：拦下时点名文件——有一次拦完重跑又干净了，事后查不出是什么
 [ -z "$DIRTY" ] && yes "本地工作区干净" || no "本地有没提交的改动：$(printf '%s' "$DIRTY" | head -5 | tr '\n' ' ')"
