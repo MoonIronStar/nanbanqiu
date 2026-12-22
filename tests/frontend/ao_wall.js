@@ -57,10 +57,15 @@ const json = (b, status) => ({ status: status || 200, contentType: 'application/
     await p.evaluate(() => { document.getElementById('aoPage').scrollTop = 200; window.__y = document.getElementById('aoPage').scrollTop });
     p.list = [post(31), ...p.list]; p.ver = 3; await p.evaluate(() => aowPoll()); await p.settle(400);
     T(f + ' 新照片到了，正在看的位置不动', await p.evaluate(() => document.getElementById('aoPage').scrollTop === window.__y));
+    const left = await p.evaluate(() => { AOW.posts = [{ id: 'x', publish_at: new Date().toISOString(), photos: [] }]; AOW.uid = 'someone-else'; aoDraw(); return AOW.posts.length });
+    T(f + ' 换账号后墙的缓存清掉重拉', left === 0, left); await p.settle(500);
+    const stay = await p.evaluate(async () => { AOW.posts = [{ id: 'y', publish_at: new Date().toISOString(), photos: [] }]; AOW.uid = 'someone-else'; aowTick(1); await new Promise(r => setTimeout(r, 300)); return AOW.posts.some(x => x.id === 'y') });
+    T(f + ' 停在墙页换账号：定时器里也清掉', !stay); await p.settle(500);
     await p.click('#aoWall .aow-hero'); await p.settle(400);
     T(f + ' 大图打开、地址带帖子号', !!(await p.$('#aowOv')) && /#\/ao\/i\//.test(p.url()), p.url());
     if (SHOT) await p.screenshot({ path: `${SHOT}/${f}-view.png` });
     const src = () => p.$eval('#aowOv .aow-stage img', e => e.src), s0 = await src();
+    await p.evaluate(() => { const d = document.createElement('div'); d.className = 'ao-sheet'; d.hidden = true; document.body.append(d) });   // 弹层关掉后内容还留在 #sheet 里
     await p.keyboard.press('ArrowRight'); await p.settle(200);
     T(f + ' 方向键换下一张', await src() !== s0);
     await p.keyboard.press('Escape'); await p.settle(400);
@@ -70,6 +75,7 @@ const json = (b, status) => ({ status: status || 200, contentType: 'application/
     await p.click('#aowOv [data-aow="x"]'); await p.settle(400);
 
     await p.evaluate(() => aowOpen('#/ao/i/' + AOW.posts[0].id)); await p.settle(300);
+    await p.evaluate(() => aowPoll());   // 换账号用例清过版本号，先记一次再改版本
     p.list = []; p.ver = 9; await p.evaluate(() => aowPoll()); await p.settle(600);
     T(f + ' 正在看的照片被撤下：大图关掉', !(await p.$('#aowOv')));
     await p.context().close();

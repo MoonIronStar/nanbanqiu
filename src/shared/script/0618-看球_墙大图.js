@@ -63,7 +63,7 @@ document.addEventListener('pointerup',e=>{if(AOV2.x===null)return;const d=e.clie
   if(Math.abs(d)>40){aowStep(d<0?1:-1);return}
   const n=Date.now();if(n-AOV2.last<300){AOV2.last=0;const p=aowCur();if(p&&!aowUrl(p).held&&AOV2.mode!=='screen')aowBall(p,e.clientX,e.clientY,true);return}
   AOV2.last=n;if(AOV2.mode==='play')setTimeout(()=>{if(AOV2.last===n&&AOV2.mode==='play'){AOV2.paused=!AOV2.paused;aowShow()}},310)});
-document.addEventListener('keydown',e=>{if(!AOV2.mode||document.querySelector('#sheet.show,.ao-sheet'))return;
+document.addEventListener('keydown',e=>{if(!AOV2.mode||document.querySelector('#sheet.show,#mbg.show'))return;
   if(e.key==='Escape'){e.preventDefault();aowShut()}else if(e.key==='ArrowRight')aowStep(1);else if(e.key==='ArrowLeft')aowStep(-1)});
 addEventListener('hashchange',aowRoute);
 aoClicks.aowopen=b=>aowOpen('#/ao/i/'+b.dataset.id);
