@@ -16,6 +16,20 @@ const s13 = d.sessions.find(s => s.key === '2027-01-13:d');
 T('13 日有 1 Point Slam，媒体转述的标待官方确认', s13.extra.some(x => /1 Point Slam/.test(x.title) && !/待官方确认/.test(x.title)) && s13.extra.some(x => /Showdown/.test(x.title) && /待官方确认/.test(x.title)), s13);
 T('多日活动每天都有；每天都有阶段', d.sessions.find(s => s.key === '2027-01-27:d').extra.some(x => /青少年/.test(x.title)) && d.sessions.every(s => s.stage), 0);
 T('标题去括号、不出半截词', shortTitle('资格赛开打 + 球员公开训练（Rod Laver Arena）') === '资格赛开打 + 球员公开训练' && shortTitle('AO Kids Tennis Day 儿童网球日') === 'AO Kids Tennis Day' && shortTitle('AO LIVE（Ground Pass 含）：TOPCOURT、Grand Slam Oval、Garden Square 音乐') === 'AO LIVE：TOPCOURT' && shortTitle('Evonne Goolagong Cawley Day（原住民艺术）') === 'Evonne Goolagong Cawley Day');
-const all = buildContent(undefined, undefined, '2026-12-17', 99).cards.slice(1);
+const all = d.cards.slice(1);
 T('活动卡过了当天就下首页，多日活动按最后一天', all.every(c => c.to > c.buttons[0].to.value + 'T23:59' && !c.from) && all.find(c => c.id === 'eow0111').to === '2027-01-12T00:00' && all.find(c => c.id === 'eowjuniors').to === '2027-02-01T00:00', all.map(c => [c.id, c.to]));
+// 赛期每天（墨尔本）首页都要有卡：用前台规则过一遍生成结果和仓库里的候选文件
+const vm = (await import('vm')).default, fs = (await import('fs')).default, box = vm.createContext({ CITIES: [{ zh: '墨尔本', tz: 'Australia/Melbourne' }] });
+vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0600-看球_规则.js'), 'utf8') + ';this.cards=aoCards', box);
+const saved = JSON.parse(fs.readFileSync(path.join(DIR, 'docs/design/ao2027/content_candidate.json'), 'utf8'));
+for (const [name, doc] of [['生成结果', d], ['content_candidate.json', saved]]) {
+  const empty = [];
+  for (let t = Date.parse('2027-01-10T00:00:00Z'); t <= Date.parse(doc.event.end + 'T00:00:00Z'); t += 864e5) {
+    const day = new Date(t).toISOString().slice(0, 10);
+    for (const hm of ['00:00', '23:59']) if (!box.cards(doc, `${day}T${hm}:00+11:00`).length) empty.push(day + ' ' + hm);
+  }
+  T(name + '：赛期每天首页都有大卡', !empty.length, empty);
+}
+const mid = buildContent(undefined, undefined, '2027-01-25').cards;
+T('赛期中途重新生成：进行中的多日活动还在', mid.some(c => c.id === 'eowjuniors'), mid.map(c => c.id));
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
