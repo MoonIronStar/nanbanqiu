@@ -1,6 +1,6 @@
 /* 带二维码的邀请图（NBQ_SHAREQR_ON）：固定 300×440，截图放大到 1080 宽 */
 .inv{width:300px;height:440px;box-sizing:border-box;padding:22px 24px;background:#123D2A;color:#fff;display:flex;flex-direction:column;text-align:left;margin:0 auto}
 .inv-b{display:flex;align-items:center;gap:7px;font-size:13px}.inv-b i{width:14px;height:14px;border-radius:50%;background:#C6EA3D;margin-top:2px}.inv-b span{margin-left:auto;color:#A9C3B4;font-size:11px}
-.inv-d{margin-top:24px;font-size:15px;color:#A9C3B4}.inv-t{font-size:46px;line-height:1.1;font-weight:700}.inv-v{font-size:17px;margin-top:4px;white-space:nowrap;overflow:hidden;line-height:1.5}
+.inv-d{margin-top:24px;font-size:15px;color:#A9C3B4}.inv-t{font-size:44px;line-height:1.1;font-weight:700}.inv-v{font-size:17px;margin-top:4px;white-space:nowrap;overflow:hidden;line-height:1.5}
 .inv-n{margin-top:18px;font-size:32px;line-height:1.25;font-weight:700;color:#C6EA3D}.inv-m{font-size:13px;color:#D7E4DC;margin-top:2px}
 .inv-q{margin-top:auto;display:flex;align-items:flex-end;gap:12px}.inv-q img{width:104px;height:104px;background:#fff;border-radius:10px;padding:6px;box-sizing:border-box}.inv-q p{margin:0 0 4px;font-size:12px;color:#A9C3B4}.inv-q b{display:block;color:#fff;font-size:14px}
