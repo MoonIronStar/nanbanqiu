@@ -164,6 +164,18 @@ export const WATCH_FEED_SQL = `select ${SB_POST_COLS}, w.player_key, w.session_k
      and (not $7::boolean or exists (select 1 from watch_member m where m.post_id = p.id and m.user_id = nbq_uid() and m.left_at is null))
    order by p.publish_at desc, p.id desc limit $6`;
 export const WATCH_POST_SQL = `select ${SB_POST_COLS}, p.status, sb_post_public(p.id, nbq_uid()) as public, w.player_key, w.session_key from sb_posts p join watch_post w on w.post_id = p.id where p.id = $1 and p.scene = 'ao27'`;
+// 现场墙（ADR 0035）：只出有过审照片的墙帖；自己还在审核的也给自己看。filter = on 只要「在现场」、off 只要场外
+const WALL_WHERE = `p.scene = 'ao27' and w.wall and p.status = 'visible' and p.deleted_at is null and p.publish_at <= now() and sb_post_public(p.id, nbq_uid())
+     and exists (select 1 from sb_photos f where f.post_id = p.id and (f.review = 'ok' or (f.review = 'blurred' and p.user_id = nbq_uid())))`;
+export const WALL_FEED_SQL = `select ${SB_POST_COLS}, w.spot, coalesce(w.onsite, false) as onsite, coalesce(w.taken_early, false) as taken_early, ${SB_CUR} as cur
+   from sb_posts p join watch_post w on w.post_id = p.id where ${WALL_WHERE}
+     and ($1::text is null or coalesce(w.onsite, false) = ($1 = 'on'))
+     and ($2::timestamptz is null or (p.publish_at, p.id) < ($2::timestamptz, $3::uuid))
+   order by p.publish_at desc, p.id desc limit $4`;
+export const WALL_HEAD_SQL = `select count(*)::int as n, coalesce(max(p.publish_at)::text, '') as latest,
+     count(*) filter (where p.publish_at >= date_trunc('day', now() at time zone 'Australia/Melbourne') at time zone 'Australia/Melbourne')::int as today
+   from sb_posts p join watch_post w on w.post_id = p.id where ${WALL_WHERE}`;
+const HEAD_MEMO = new WeakMap();   // 每个实例内缓存 10 秒：几百个页面同时轮询也只查约一次库（head 不含任何人的内容）
 export const SB_REPLIES_SQL = `select r.id::float8 as id, r.user_id, r.to_user, r.body, r.created_at, coalesce(r.user_id = nbq_uid(), false) as mine, (r.status = 'hidden') as hidden
    from sb_replies r where r.post_id = $1 and r.deleted_at is null and (r.status = 'visible' or r.user_id = nbq_uid()) order by r.created_at, r.id limit 200`;
 // 通知列表（12-12 起带场边三种：sb_ball / sb_reply / sb_reply_to）。场边的正文按「我现在看得到的」取（行级权限 + 没删没隐藏）：
@@ -654,6 +666,22 @@ const ROUTES = {
   'PUT /api/watch/vote': (req, d, p) => act(req, d, p, async (q, b) => {
     if (!Number.isInteger(b.choice)) throw bad();
     return (await one(q, `select api_watch_vote('ao27', $1, $2) as r`, [str(b.poll), b.choice])).r }),
+  'GET /api/watch/wall': (req, d, p) => act(req, d, p, async q => {
+    const { u, lim, ts, id } = sbPage(req, 'cursor'), filter = u.get('filter');
+    if (filter !== null && !['on', 'off'].includes(filter)) throw bad();
+    await q('select watch_wall_gate()');
+    const n = lim ?? 12, out = await sbPosts(q, d, (await q(WALL_FEED_SQL, [filter, ts, id, n + 1])).rows, n);
+    out.posts = out.posts.map(x => x.mine ? x : { ...x, photos: x.photos.filter(f => f.state === 'ok') });
+    return out }, { body: false, anon: true }),
+  'GET /api/watch/wall/head': async (req, d) => {
+    let m = HEAD_MEMO.get(d.db);
+    if (!m || Date.now() - m.at >= (d.headTtlMs ?? 10000)) {
+      const at = Date.now(), v = d.db.asUser(null, async q => { await q('select watch_wall_gate()'); const r = (await q(WALL_HEAD_SQL)).rows[0]; return { v: r.n + ':' + r.latest, today: r.today } });
+      m = { at, v }; HEAD_MEMO.set(d.db, m); v.catch(() => HEAD_MEMO.delete(d.db));
+    }
+    try { return send(200, await m.v, { 'Cache-Control': 'public, max-age=10' }) }
+    catch (e) { const r = dbError(e); if (r) return r; throw e }
+  },
   'GET /api/watch/posts': (req, d, p) => act(req, d, p, async q => {
     const { u, lim, ts, id } = sbPage(req, 'cursor'), session = u.get('session'), player = u.get('player'), kind = u.get('kind');
     if ((session !== null && !/^\d{4}-\d{2}-\d{2}:[dn]$/.test(session)) || (player !== null && !/^[a-z0-9_-]{1,40}$/.test(player)) || (kind !== null && !['player', 'session'].includes(kind))) throw bad();
