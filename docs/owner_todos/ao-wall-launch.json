@@ -1,0 +1,10 @@
+{
+ "id": "ao-wall-launch",
+ "title": "现场墙开放：正式后台关掉 off_ao_wall，并让会话把 NBQ_AO_WALL_ON 默认改开（一个小 PR）；不开就一直是关的，不影响其它功能",
+ "blocks": "现场墙开放（ADR 0035）",
+ "who": "owner",
+ "due": "2027-01-09",
+ "verify": {
+  "kind": "manual"
+ }
+}
