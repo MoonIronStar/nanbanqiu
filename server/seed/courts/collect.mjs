@@ -80,7 +80,7 @@ const WHY = { in_school: '在学校里', in_sports_centre: '在体育中心里',
 const EXAMPLES = [['Carlson Reserve', /carlson/i], ['Braybrook Park', /braybrook/i], ['Springlake Village Park', /springlake/i], ['Maidstone', /maidstone/i]];
 
 const ST = { page_down: '区政府页面打不开', page_no_free: '页面上找不到免费字样了', gone_from_page: '名字不在页面上了', not_in_osm: 'OSM 里没找到（要人工补位置）',
-  osm_excluded: 'OSM 里找到的是俱乐部 / 私人 / 收费 / 已收录的', zone_reject: '州政府分区是学校 / 商业', ambiguous: '同一区里对上不止一处，不猜' };
+  osm_excluded: 'OSM 里找到的是俱乐部 / 私人 / 收费 / 已收录的', zone_reject: '州政府分区是学校 / 商业', ambiguous: '同一区里对上不止一处，不猜', hold: '要人工' };
 export function report(list, prev, when, sc = null, cm = []) {
   const n = t => list.filter(x => x.tier === t).length, old = new Set(prev.filter(x => x.tier === 'A').map(x => x.ref)), now = new Set(list.filter(x => x.tier === 'A').map(x => x.ref));
   const add = list.filter(x => x.tier === 'A' && !old.has(x.ref)), gone = prev.filter(x => x.tier === 'A' && !now.has(x.ref));
@@ -99,7 +99,7 @@ export function report(list, prev, when, sc = null, cm = []) {
     `- OSM 里另有 ${n('L')} 处像公共场、但区政府没写明免费（线索，不导入）；${n('C')} 处排除`,
     `- 和上次比：导入名单新增 ${add.length}、消失 ${gone.length}${gone.length ? '（消失的不会自动删，见下）' : ''}`, '', '## HAN 的 4 个例子', ...ex, '',
     '## 准确率（自动核验）', ...gate, '', '## 会导入：区政府确认 + OSM 位置', '| 区 | 官方名字 | OSM 名字 | 片 | 预约 | 位置 | 区政府页面 |', '|---|---|---|---|---|---|---|', ...cm.filter(m => m.status === 'match').map(okRow), '',
-    '## 区政府有、这次没导入', ...miss.map(m => `- ${m.council} · ${m.name}：${ST[m.status] || m.status}`), '',
+    '## 区政府有、这次没导入', ...miss.map(m => `- ${m.council} · ${m.name}：${ST[m.status] || m.status}${m.note ? '（' + m.note + '）' : ''}`), '',
     ...(gone.length ? ['## 导入名单里消失的（不自动删）', ...gone.map(x => `- ${x.name || '（无名）'} ${x.ref}`), ''] : []),
     '## C 档排除原因', ...tally('C'), '', '## OSM 线索（不导入，以后区政府确认了再说）', '| 档 | 名字 | 片 | 费用 / 预约 / 灯 / 地面 | 位置 | 来源 |', '|---|---|---|---|---|---|', ...list.filter(x => x.tier === 'L').map(row), '',
     '位置信息 © OpenStreetMap contributors（ODbL）；规划分区 © State of Victoria（CC BY 4.0）；免费与否以各区政府官网为准。'].join('\n');
@@ -116,7 +116,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const cm = councilMatch(list, src, pages, x => zones.get(x.ref)), byRef = new Map(list.map(x => [x.ref, x]));
   for (const x of list) if (x.tier !== 'C') { x.tier = 'L'; x.why = [...x.why, 'osm_lead'] }
   for (const m of cm.filter(m => m.status === 'match')) { const x = byRef.get(m.ref);
-    Object.assign(x, { tier: 'A', why: ['council_free', m.url], zone: zones.get(x.ref) || null, council: m.council, official: m.name }); x.attrs = { ...x.attrs, fee: 'free', book: m.book } }
+    Object.assign(x, { tier: 'A', why: ['council_free', m.url], zone: zones.get(x.ref) || null, council: m.council, official: m.name }); x.attrs = { ...x.attrs, fee: 'free', book: m.book, ...(m.courts ? { courts: m.courts } : {}) } }
   const truth = fs.existsSync(tf) ? JSON.parse(fs.readFileSync(tf, 'utf8')).items : null, sc = truth && score(list.filter(x => x.tier === 'A'), truth);
   const prev = fs.existsSync(cf) ? JSON.parse(fs.readFileSync(cf, 'utf8')).items : [];
   const when = new Date().toLocaleDateString('sv', { timeZone: 'Australia/Melbourne' });
@@ -124,5 +124,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   // 仓库里只存 A（导入）和 L（线索）；C 档几千个只在报告里数原因，全量在 courts-raw/ 分支的原始 OSM 里能重算（--raw）
   fs.writeFileSync(cf, JSON.stringify({ _说明: '免费公共网球场：A = 区政府官网写明免费、对上 OSM 位置（导入）；L = OSM 线索（不导入）（server/seed/courts/collect.mjs 生成，请勿手改）。位置 © OpenStreetMap contributors，ODbL。', osm_base: raw.osm3s?.timestamp_osm_base || null, items: list.filter(x => x.tier !== 'C') }, null, 1) + '\n');
   fs.writeFileSync(path.join(OUT, 'report.md'), report(list, prev, when, sc, cm) + '\n');
-  console.log(`完成：${list.length} 个点（区政府确认导入 ${list.filter(x => x.tier === 'A').length}/${cm.length} · 线索 ${list.filter(x => x.tier === 'L').length}）${sc ? ` 准确率 ${(sc.precision * 100).toFixed(1)}%（${sc.judged} 个）` : ''} → server/seed/courts/`);
+  console.log(`完成：${list.length} 个点（区政府确认导入 ${list.filter(x => x.tier === 'A').length}/${cm.length} · 线索 ${list.filter(x => x.tier === 'L').length}）${sc ? ` 准确率 ${sc.precision == null ? "—" : (sc.precision * 100).toFixed(1) + "%"}（核对过 ${sc.judged} 个）` : ''} → server/seed/courts/`);
 }
