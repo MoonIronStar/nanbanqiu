@@ -84,6 +84,7 @@ const json = (b, status) => ({ status: status || 200, contentType: 'application/
     await p.evaluate(() => { ME = { id: 'u1' } });
     await p.click('#aoWall [data-ao="aowcam"]:visible'); await p.settle(300);
     T(f + ' 发布弹层：没照片不能发', await p.$eval('.aow-form [data-aof="pub"]', e => e.disabled));
+    if (f === 'Web') T(f + ' 发布弹层四边留白', await p.$eval('.aow-form h3', e => e.getBoundingClientRect().left - e.closest('.modal').getBoundingClientRect().left >= 16));
     await p.fill('#aowText', '排队中');
     await p.evaluate(() => { AOWF.items.push({ id: '1', st: 'ok', url: 'https://img.test/1', name: 'n1', w: 800, h: 1000 }); aowFormDraw(); aoApi = async (m, u, body) => { window.__sent = body; return { ok: false } } });
     await p.click('.aow-form [data-aof="pub"]'); await p.settle(300);

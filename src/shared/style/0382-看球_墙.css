@@ -92,6 +92,7 @@
 .aow-form .ao-chips+.ao-chips{margin-top:8px}
 .aow-now .aow-seg{margin:0 0 0 auto;align-self:center}
 .aow-form .ao-text{width:100%;box-sizing:border-box;font-size:16px}
+.ao-web .aow-form{padding:20px 22px 12px}
 .aow-err{margin:12px 0 0;padding:8px 12px;border-radius:12px;background:var(--amberbg);font-size:13px}
 .aow-tip{margin:8px 0;font-size:12px;color:var(--mut);text-align:center}
 .aow-ph{display:grid;gap:8px;margin:12px 0}
