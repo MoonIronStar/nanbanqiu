@@ -175,6 +175,7 @@ add('frontend', 'frontend/upgrade_chain', ['node', '-r', PRELOAD, path.join(HERE
 add('frontend', 'frontend/real_data', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/real_data.js')], { pass: [/real_data: \d+ 通过, 0 失败/], timeout: 600 });
 add('frontend', 'frontend/real_write', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/real_write.js')], { pass: [/real_write: \d+ 通过, 0 失败/], timeout: 600 });
 add('frontend', 'frontend/real_invite', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/real_invite.js')], { pass: [/real_invite: \d+ 通过, 0 失败/], timeout: 600 });
+add('frontend', 'frontend/chat_sys', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/chat_sys.js')], { pass: [/chat_sys: \d+ 通过, 0 失败/], timeout: 600 });
 add('frontend', 'frontend/real_chat', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/real_chat.js')], { pass: [/real_chat: \d+ 通过, 0 失败/], timeout: 600 });
 add('frontend', 'frontend/real_safety', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/real_safety.js')], { pass: [/real_safety: \d+ 通过, 0 失败/], timeout: 600 });
 add('frontend', 'frontend/real_after', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/real_after.js')], { pass: [/real_after: \d+ 通过, 0 失败/], timeout: 600 });
