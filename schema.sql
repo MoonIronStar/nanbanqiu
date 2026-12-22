@@ -12459,3 +12459,4 @@ end $$;
 insert into schema_migrations(version) values ('20270106_map_import') on conflict do nothing;
 insert into schema_migrations(version) values ('20270107_courts_osm_20261221') on conflict do nothing;   -- 免费公共网球场第一批导入（数据迁移，正文见 server/migrations/20270107_courts_osm_20261221.sql）
 insert into schema_migrations(version) values ('20270108_export_msg_visible') on conflict do nothing;
+insert into schema_migrations(version) values ('20270109_courts_council_20261221') on conflict do nothing;   -- 免费公共网球场：撤回只靠 OSM 的那批、改导入区政府确认的 16 处（数据迁移，正文见 server/migrations/20270109_courts_council_20261221.sql）
