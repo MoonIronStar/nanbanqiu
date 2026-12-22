@@ -287,6 +287,9 @@
 - 写入：gender_changes 记录；gender_m2f_at
 - 事件：gender_set（前端，不记值）
 
+### POST /api/me/prompts `{prompt, event}` · `api_me_prompt_put(prompt, event)`；GET /api/me 的 `prompts` · `api_me_prompts()`
+提醒系统 v2 的账号级次数（`user_prompt_state`）。`prompt` ∈ push / geo，`event` ∈ shown / dismiss / done（不在名单 422 invalid）；时间用服务器的；返回 `{push:{shown_count,dismiss_count,last_shown_at,last_dismissed_at,done_at}, geo:{…}}`（毫秒，没有的不带）。每小时 60 次（429 rate_limited）。
+
 ### POST /api/me/a2hs `{event}` · `api_me_a2hs_put(event)`；GET /api/me 的 `a2hs` · `api_me_a2hs()`
 - 读（随 /api/me）：`a2hs:{confirmed, claimed_at?, claim_ttl_days?, dismiss_count, last_dismissed_at?, passive_count, last_passive_at?}`，时间是毫秒；`confirmed` = 记过确认或有从主屏幕图标打开过的会话，只增不减
 - 写：event ∈ shown / dismiss / claim / ask_yes / ask_no / confirm，时间用服务器 now()，只改自己那一行；返回最新状态。event 不是文字 / 不在白名单 → 422 invalid；每小时 30 次，超了 429 `rate_limited`；没登录 → 401

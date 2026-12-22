@@ -60,6 +60,14 @@ try {
   r = await call('GET', '/api/me', tH); T('添加到桌面：opt-out 用户的 /api/me.a2hs.confirmed 读回 true', r.s === 200 && r.j.user.a2hs.confirmed === true, r.j);
   r = await call('POST', '/api/me/a2hs', tH, { event: 'confirm' }); T('添加到桌面：confirm 重复发幂等', r.s === 200 && r.j.confirmed === true, r);
   r = await call('PATCH', '/api/me', tH, { analytics_opt_out: false }); T('添加到桌面：还原 tH 的使用数据', r.s === 200, r);
+  // 提醒 v2：账号级提示状态（POST /api/me/prompts）：白名单、服务器时间、只改自己、没登录 401
+  r = await call('GET', '/api/me', tQ); T('提示状态：/api/me 带 prompts（新用户是空对象）', r.s === 200 && r.j.user.prompts && JSON.stringify(r.j.user.prompts) === '{}', r.j);
+  r = await call('POST', '/api/me/prompts', tQ, { prompt: 'push', event: 'shown' }); T('提示状态：shown 记一次、时间是服务器的', r.s === 200 && r.j.push.shown_count === 1 && typeof r.j.push.last_shown_at === 'number', r);
+  r = await call('POST', '/api/me/prompts', tQ, { prompt: 'push', event: 'dismiss' }); T('提示状态：dismiss 记数', r.s === 200 && r.j.push.dismiss_count === 1, r);
+  r = await call('POST', '/api/me/prompts', tQ, { prompt: 'hack', event: 'shown' }); T('提示状态：不认识的提示 → 422', r.s === 422 && r.j.error === 'invalid', r);
+  r = await call('POST', '/api/me/prompts', tQ, { prompt: 'push', event: 7 }); T('提示状态：事件不是文字 → 422', r.s === 422, r);
+  r = await call('POST', '/api/me/prompts', undefined, { prompt: 'push', event: 'shown' }); T('提示状态：没登录 → 401', r.s === 401, r);
+  r = await call('GET', '/api/me', tH); T('提示状态：别人的不串过来', r.s === 200 && JSON.stringify(r.j.user.prompts) === '{}', r.j);
   // 徽章（11-04）：获得记录和「已庆祝」存服务器
   r = await call('GET', '/api/me/badges', tQ); T('徽章：一开始没有', r.s === 200 && Array.isArray(r.j.badges) && r.j.badges.length === 0, r);
   r = await call('POST', '/api/me/badges', tQ, { codes: ['first', 'ten', 'bogus'] }); T('徽章：记录获得', r.s === 200 && r.j.ok === true, r);

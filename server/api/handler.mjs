@@ -21,7 +21,7 @@ const lessHostsOf = async (d, uid) => new Set((await d.db.asService(async q => (
 const asViewer = (rows, hosts) => { if (hosts.size) for (const g of rows) if (g && g.join_mode === 'instant' && hosts.has(g.host_id)) g.join_mode = 'approve'; return rows };
 const ME_COLS = 'id, nickname, last_initial, member_no, utr, utr_estimated, avatar_kind, avatar_animal, avatar_color, card_theme, created_at';
 // 「我」的完整资料：基本列 + 性别 + 常去球场（user_clubs）。注册返回、GET /api/me 都用这个
-const ME_SEL = `${ME_COLS}, seal_roll, wechat_id, invite_from, (email is not null) as mail_set, email_prefs as mail_prefs, gender, pact_accepted_at, api_me_installed() as installed, api_me_a2hs() as a2hs, coalesce((select array_agg(uc.venue_id order by uc.created_at) from user_clubs uc where uc.user_id = users.id), '{}') as club_ids`;
+const ME_SEL = `${ME_COLS}, seal_roll, wechat_id, invite_from, (email is not null) as mail_set, email_prefs as mail_prefs, gender, pact_accepted_at, api_me_installed() as installed, api_me_a2hs() as a2hs, api_me_prompts() as prompts, coalesce((select array_agg(uc.venue_id order by uc.created_at) from user_clubs uc where uc.user_id = users.id), '{}') as club_ids`;
 
 // 登录令牌 → 球友 id（没有对应的球友 = 还没注册，返回 null）
 async function whoIs(request, { verify, db, session }) {
@@ -531,6 +531,10 @@ const ROUTES = {
   'POST /api/me/a2hs': (req, d, p) => act(req, d, p, async (q, b) => {
     if (typeof b.event !== 'string' || b.event.length > 12) throw bad();
     return (await one(q, 'select api_me_a2hs_put($1) as a', [b.event])).a }),
+  // 提醒 v2：通知 / 定位软提示的账号级次数（user_prompt_state）；只收白名单，时间用服务器的，返回全部（和 GET /api/me 的 prompts 同形）
+  'POST /api/me/prompts': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (typeof b.prompt !== 'string' || b.prompt.length > 12 || typeof b.event !== 'string' || b.event.length > 12) throw bad();
+    return (await one(q, 'select api_me_prompt_put($1, $2) as a', [b.prompt, b.event])).a }),
   'POST /api/me/badges/seen': (req, d, p) => act(req, d, p, async (q, b) => {
     if (typeof b.code !== 'string' || b.code.length > 20) throw bad();
     await q('select api_badge_seen($1)', [b.code]); return { ok: true } }),

@@ -27,6 +27,7 @@
 | a2hs_ask | 安装 | C | 弹出「桌面上已经有南伴球了吗？」自述屏（每页面会话每入口一次） | entry |
 | prompt_shown | 提示 | C | 已接协调器的提示弹出（提示协调器开着时；每次弹出一条） | id(acct_block/geo_auto/push_auto/a2hs_gate/intro_bar/notif_card/push_nudge/a2hs_applied/a2hs_wxbar), level(0-3), open |
 | prompt_suppressed | 提示 | C | 已接协调器的提示被挡下（提示协调器开着时；同一次页面载入同一提示只记一次，取第一个原因） | id(同上), reason(held/busy/sys_budget/ctx_budget/outranked/bad), open |
+| prompt_action | 提示 | C | 提醒 v2 的提示出现、点了主按钮、点了「暂不」（开关开着时；关了使用数据的人不记） | id(push/geo/install), action(shown/primary/dismiss), open |
 | analytics_off | 隐私 | C | 关闭使用数据（发完这一条后停止） | — |
 | analytics_on | 隐私 | C | 重新打开使用数据 | — |
 | login_open | 登录 | C | 打开登录（含被动触发） | trigger(apply/create/invite/chat/manual/sideline/...), gate(skip) |

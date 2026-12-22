@@ -208,6 +208,7 @@
   "POST /api/invites/:id/decline",
   "POST /api/invites/:id/withdraw",
   "POST /api/me/a2hs",
+  "POST /api/me/prompts",
   "POST /api/me/badges",
   "POST /api/me/badges/seen",
   "POST /api/me/pact",
