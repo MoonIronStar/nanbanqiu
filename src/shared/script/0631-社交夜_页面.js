@@ -4,7 +4,7 @@
  * 只看今天：规则全在 0630（纯函数）。这里用城市时间（cwOf）算 today / now，页面开着每分钟重算一次（只在看得见时），切回前台立刻重算。
  * 数据：GET /api/social?days=2&all=1（不用登录；有定位另带 lat / lng / km=30）——今天 + 明天（明天只用来写「下一场」）；入口卡和页面共用这一份，带取到的时间，5 分钟内复用。
  *   GET /api/social/<编号> 取详情（下几次、怎么参加、官网）。演示模式用下面的演示数据，不发请求。出任何错只影响这一页和入口卡，不挡首页。
- * 入口：场边（0069 放 <div data-sn-slot>）、发现页（外壳放）。数据回来或时间变了，snFill() 把所有 slot 重画（场边在 Shadow DOM 里，也一起找）。 */
+ * 入口：场边（0069 放 <div data-csn-slot>）、发现页（外壳放）。数据回来或时间变了，snFill() 把所有 slot 重画（场边在 Shadow DOM 里，也一起找）。 */
 const NBQ_SOCIAL_ON=nbqFF('NBQ_SOCIAL_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_social');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'})());
 const SN={data:null,at:0,key:'',state:'idle',busy:null,stale:false,view:'list',sel:null,rest:false,pushed:false,lf:null,grp:null,fit:false,tick:null,
   d:{no:null,state:'loading',s:null,v:null}};
@@ -59,45 +59,45 @@ async function snLoadOne(no){const D=SN.d;D.no=no;D.state='loading';D.s=null;D.v
 // ---- 入口卡（场边、发现共用）：今晚还有能直接去的才有；数字和页面同一个 snSplit ----
 const SN_IC='<svg viewBox="0 0 40 40" aria-hidden="true"><path class="m" d="M14 8A6 6 0 1 0 19.6 16.2A5 5 0 0 1 14 8Z"/><circle class="st" cx="27" cy="9" r="1.1"/><circle class="st" cx="32" cy="14.5" r=".8"/><circle class="b" cx="25" cy="27" r="8.5"/><path class="sm" d="M17.6 23.6c3.1 1.3 4.8 4.5 4.1 7.8M32.4 30.4c-3.1-1.3-4.8-4.5-4.1-7.8"/></svg>';
 function snEntryHTML(){if(!NBQ_SOCIAL_ON||SN.state==='off')return '';const c=snClock(),e=snEntry(snItems(),c.today,c.now);if(!e)return '';
-  return `<button class="sn-entry" data-sn-open="1"><span class="sn-ic">${SN_IC}</span><span class="sn-et"><b>Club Social Night</b><small>${esc(e.text)}</small></span><svg class="sn-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`}
+  return `<button class="csn-entry" data-csn-open="1"><span class="csn-ic">${SN_IC}</span><span class="csn-et"><b>Club Social Night</b><small>${esc(e.text)}</small></span><svg class="csn-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`}
 // 电脑场边右栏：多列两三场
 function snRailHTML(){if(!NBQ_SOCIAL_ON||SN.state==='off')return '';const c=snClock(),go=snSplit(snItems(),c.today,c.now).go;if(!go.length)return '';
-  return `<div class="sn-rail"><button class="sn-rh" data-sn-open="1"><span class="sn-ic">${SN_IC}</span><span class="sn-et"><b>Club Social Night</b><small>今晚${snHere()?'附近':''}能直接去</small></span></button>${go.slice(0,3).map(x=>`<button class="sn-rr" data-sn-open="${+x.no}"><b>${esc(x.start||'')}</b><span>${esc(snName(x.venue))}</span><small>${esc(snKm(x.km))}</small></button>`).join('')}<button class="sn-rm" data-sn-open="1"><span>看列表和地图</span><span aria-hidden="true">›</span></button></div>`}
+  return `<div class="csn-rail"><button class="csn-rh" data-csn-open="1"><span class="csn-ic">${SN_IC}</span><span class="csn-et"><b>Club Social Night</b><small>今晚${snHere()?'附近':''}能直接去</small></span></button>${go.slice(0,3).map(x=>`<button class="csn-rr" data-csn-open="${+x.no}"><b>${esc(x.start||'')}</b><span>${esc(snName(x.venue))}</span><small>${esc(snKm(x.km))}</small></button>`).join('')}<button class="csn-rm" data-csn-open="1"><span>看列表和地图</span><span aria-hidden="true">›</span></button></div>`}
 const snRoots=()=>{const r=[document],h=document.getElementById('sbHost');if(h&&h.shadowRoot)r.push(h.shadowRoot);return r};
-function snFill(){try{snRoots().forEach(r=>r.querySelectorAll('[data-sn-slot]').forEach(s=>{const h=s.dataset.snSlot==='rail'?snRailHTML():snEntryHTML();if(s._h!==h){s._h=h;s.innerHTML=h}}))}catch(e){console.error(e)}}
+function snFill(){try{snRoots().forEach(r=>r.querySelectorAll('[data-csn-slot]').forEach(s=>{const h=s.dataset.csnSlot==='rail'?snRailHTML():snEntryHTML();if(s._h!==h){s._h=h;s.innerHTML=h}}))}catch(e){console.error(e)}}
 // 入口位置调用：先用手上的画，旧了在后台再取
-function snSlot(kind){if(!NBQ_SOCIAL_ON)return '';if(!SN.busy&&(!SN.data||Date.now()-SN.at>SN_TTL||SN.key!==snKey(snClock())))setTimeout(()=>snLoad(),0);return `<div class="sn-slot" data-sn-slot="${kind||'entry'}">${kind==='rail'?snRailHTML():snEntryHTML()}</div>`}
+function snSlot(kind){if(!NBQ_SOCIAL_ON)return '';if(!SN.busy&&(!SN.data||Date.now()-SN.at>SN_TTL||SN.key!==snKey(snClock())))setTimeout(()=>snLoad(),0);return `<div class="csn-slot" data-csn-slot="${kind||'entry'}">${kind==='rail'?snRailHTML():snEntryHTML()}</div>`}
 // ---- 页面 ----
-const snPageHTML=icon=>`<div class="sn-top"><button class="sn-back" data-sn="back" aria-label="返回"><svg><use href="#${icon}"/></svg></button>
-  <span class="sn-tt"><b>Club Social Night</b><small>俱乐部活动 · 今晚能直接去打的</small></span>
-  <div class="seg sn-seg" role="tablist" aria-label="列表或地图"><button role="tab" data-sn="view" data-v="list">列表</button><button role="tab" data-sn="view" data-v="map">地图</button></div></div>
-  <div class="sn-body" id="snBody"></div><div class="sn-mapw" id="snMapW" hidden><div class="sn-map" id="snMap"></div><button class="sn-me" data-sn="me" aria-label="回到我的位置"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button><div class="sn-mc" id="snMC"></div></div>
-  <div class="sn-scrim" data-sn="close"></div><div class="sn-det" id="snDet" role="dialog" aria-label="活动详情" hidden></div>`;
+const snPageHTML=icon=>`<div class="csn-top"><button class="csn-back" data-csn="back" aria-label="返回"><svg><use href="#${icon}"/></svg></button>
+  <span class="csn-tt"><b>Club Social Night</b><small>俱乐部活动 · 今晚能直接去打的</small></span>
+  <div class="seg csn-seg" role="tablist" aria-label="列表或地图"><button role="tab" data-csn="view" data-v="list">列表</button><button role="tab" data-csn="view" data-v="map">地图</button></div></div>
+  <div class="csn-body" id="snBody"></div><div class="csn-mapw" id="snMapW" hidden><div class="csn-map" id="snMap"></div><button class="csn-me" data-csn="me" aria-label="回到我的位置"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button><div class="csn-mc" id="snMC"></div></div>
+  <div class="csn-scrim" data-csn="close"></div><div class="csn-det" id="snDet" role="dialog" aria-label="活动详情" hidden></div>`;
 function snRedraw(){snDraw();snFill()}
 function snDraw(){const pg=document.getElementById('snPage');if(!pg||pg.hidden)return;const at=snAt();if(!at)return;
   try{const map=SN.view==='map';pg.classList.toggle('detail',!!at.no);pg.classList.toggle('map',map);
-    pg.querySelectorAll('.sn-seg [data-v]').forEach(b=>{const on=b.dataset.v===SN.view;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
+    pg.querySelectorAll('.csn-seg [data-v]').forEach(b=>{const on=b.dataset.v===SN.view;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
     document.getElementById('snBody').hidden=map;document.getElementById('snMapW').hidden=!map;
     if(map)snMapDraw();else document.getElementById('snBody').innerHTML=snListHTML();
     const det=document.getElementById('snDet');det.hidden=!at.no;if(at.no)det.innerHTML=snDetailHTML()}catch(e){console.error(e)}}
 const snCard=(x,c)=>{const tag=snTag(x,c.now);
-  return `<button class="sn-card" data-sn="open" data-no="${+x.no}"><span class="sn-t"><b>${esc(x.start||'—')}</b><small>${esc(x.start?(x.end?'到 '+x.end:'结束未写'):'时间看官网')}</small></span>
-    <span class="sn-m"><span class="sn-n"><b>${esc(snName(x.venue))}</b><small>${esc(snKm(x.km))}</small></span><span class="sn-s">${esc([x.venue&&x.venue.suburb,snTitle(x)].filter(Boolean).join(' · '))}</span>
-    <span class="sn-chips"><i class="go">直接去</i><i>${esc(snFee(x))}</i>${tag?`<i class="hot">${esc(tag)}</i>`:''}${x.change==='moved'?'<i class="amb">今晚改时间</i>':x.change==='extra'?'<i class="amb">今晚加场</i>':''}</span></span></button>`};
-const snRow=x=>`<button class="sn-row" data-sn="open" data-no="${+x.no}"><b>${esc(x.start||'—')}</b><span><span>${esc(snName(x.venue))} <small>${esc(snKm(x.km))}</small></span><small class="gate">${esc(snGate(x))}</small></span></button>`;
+  return `<button class="csn-card" data-csn="open" data-no="${+x.no}"><span class="csn-t"><b>${esc(x.start||'—')}</b><small>${esc(x.start?(x.end?'到 '+x.end:'结束未写'):'时间看官网')}</small></span>
+    <span class="csn-m"><span class="csn-n"><b>${esc(snName(x.venue))}</b><small>${esc(snKm(x.km))}</small></span><span class="csn-s">${esc([x.venue&&x.venue.suburb,snTitle(x)].filter(Boolean).join(' · '))}</span>
+    <span class="csn-chips"><i class="go">直接去</i><i>${esc(snFee(x))}</i>${tag?`<i class="hot">${esc(tag)}</i>`:''}${x.change==='moved'?'<i class="amb">今晚改时间</i>':x.change==='extra'?'<i class="amb">今晚加场</i>':''}</span></span></button>`};
+const snRow=x=>`<button class="csn-row" data-csn="open" data-no="${+x.no}"><b>${esc(x.start||'—')}</b><span><span>${esc(snName(x.venue))} <small>${esc(snKm(x.km))}</small></span><small class="gate">${esc(snGate(x))}</small></span></button>`;
 function snListHTML(){const c=snClock();
-  let h=`<p class="sn-k">今晚 · ${esc(c.wd)} ${esc(c.md)}</p>`;
-  const where=snHere()?`<p class="sn-loc">${esc(LOC.label||'你')}附近 ${SN_KM} 公里</p>`:`<p class="sn-loc">全${esc(CITY.zh||'')} · <button class="sn-link" data-sn="geo">打开定位，看离你多远</button></p>`;
-  if(SN.state==='loading'||SN.state==='idle')return h+'<h1 class="sn-h">正在找…</h1>'+where+'<div class="sn-skel" aria-busy="true"><i></i><i></i></div>';
-  if(SN.state==='off')return h+'<div class="sn-empty"><b>Club Social Night 暂时关闭了</b><span>过一会儿再来看看</span></div>';
-  if(SN.state==='fail')return h+`<div class="sn-empty"><b>${typeof navigator!=='undefined'&&navigator.onLine===false?'没有网络':'没加载出来'}</b><button class="sn-btn" data-sn="reload">重试</button></div>`;
+  let h=`<p class="csn-k">今晚 · ${esc(c.wd)} ${esc(c.md)}</p>`;
+  const where=snHere()?`<p class="csn-loc">${esc(LOC.label||'你')}附近 ${SN_KM} 公里</p>`:`<p class="csn-loc">全${esc(CITY.zh||'')} · <button class="csn-link" data-csn="geo">打开定位，看离你多远</button></p>`;
+  if(SN.state==='loading'||SN.state==='idle')return h+'<h1 class="csn-h">正在找…</h1>'+where+'<div class="csn-skel" aria-busy="true"><i></i><i></i></div>';
+  if(SN.state==='off')return h+'<div class="csn-empty"><b>Club Social Night 暂时关闭了</b><span>过一会儿再来看看</span></div>';
+  if(SN.state==='fail')return h+`<div class="csn-empty"><b>${typeof navigator!=='undefined'&&navigator.onLine===false?'没有网络':'没加载出来'}</b><button class="csn-btn" data-csn="reload">重试</button></div>`;
   const {go,rest}=snSplit(snItems(),c.today,c.now);
-  h+=`<h1 class="sn-h">${go.length?go.length+' 家俱乐部能直接去':'今晚附近没有能直接去的了'}</h1>`+where;
-  if(SN.stale)h+='<p class="sn-stale">没连上网络，显示的是刚才的内容</p>';
-  if(go.length)h+=`<div class="sn-list">${go.map(x=>snCard(x,c)).join('')}</div>`;
-  else{const nx=snNext(snItems(),c.tomorrow);h+=`<div class="sn-empty sm"><span>${nx.length?'下一场：明晚 '+nx.map(x=>esc(x.start||'')+' '+esc(snName(x.venue))).join('、'):'俱乐部的 social 多在周二到周四晚上'}</span></div>`}
-  if(rest.length)h+=`<button class="sn-more" data-sn="rest" aria-expanded="${SN.rest}"><span>${SN.rest?'收起':'还有 '+rest.length+' 家要报名或只给会员'}</span><span aria-hidden="true">${SN.rest?'︿':'›'}</span></button>`+(SN.rest?`<div class="sn-list rest">${rest.map(snRow).join('')}</div>`:'');
-  return h+'<p class="sn-foot">只列今晚还没结束的。每家都标了核对日期，非官方整理，以俱乐部为准。</p>'}
+  h+=`<h1 class="csn-h">${go.length?go.length+' 家俱乐部能直接去':'今晚附近没有能直接去的了'}</h1>`+where;
+  if(SN.stale)h+='<p class="csn-stale">没连上网络，显示的是刚才的内容</p>';
+  if(go.length)h+=`<div class="csn-list">${go.map(x=>snCard(x,c)).join('')}</div>`;
+  else{const nx=snNext(snItems(),c.tomorrow);h+=`<div class="csn-empty sm"><span>${nx.length?'下一场：明晚 '+nx.map(x=>esc(x.start||'')+' '+esc(snName(x.venue))).join('、'):'俱乐部的 social 多在周二到周四晚上'}</span></div>`}
+  if(rest.length)h+=`<button class="csn-more" data-csn="rest" aria-expanded="${SN.rest}"><span>${SN.rest?'收起':'还有 '+rest.length+' 家要报名或只给会员'}</span><span aria-hidden="true">${SN.rest?'︿':'›'}</span></button>`+(SN.rest?`<div class="csn-list rest">${rest.map(snRow).join('')}</div>`:'');
+  return h+'<p class="csn-foot">只列今晚还没结束的。每家都标了核对日期，非官方整理，以俱乐部为准。</p>'}
 // ---- 地图（Leaflet + CARTO，和网球墙地图同一套底图）；没有 Leaflet 时退回列表 ----
 function snMapDraw(){const el=document.getElementById('snMap'),c=snClock();if(!el)return;
   if(typeof L==='undefined'){SN.view='list';return snDraw()}
@@ -107,24 +107,24 @@ function snMapDraw(){const el=document.getElementById('snMap'),c=snClock();if(!e
   const {go,rest}=snSplit(snItems(),c.today,c.now),pins=snPins(go.concat(rest)).filter(p=>isFinite(p.venue.lat)&&isFinite(p.venue.lng));
   if(SN.sel&&!pins.some(p=>p.key===SN.sel))SN.sel=null;if(!SN.sel&&pins.length)SN.sel=pins[0].key;
   SN.grp.clearLayers();
-  if(snHere())L.marker([+LOC.lat,+LOC.lng],{interactive:false,icon:L.divIcon({className:'pinwrap',html:'<i class="sn-you"></i>',iconSize:[0,0]})}).addTo(SN.grp);
-  pins.forEach(p=>L.marker([+p.venue.lat,+p.venue.lng],{icon:L.divIcon({className:'pinwrap',html:`<div class="sn-pin${p.go?' go':''}${p.key===SN.sel?' sel':''}">${esc(p.start||'—')}${p.xs.length>1?`<small>${p.xs.length} 场</small>`:''}</div>`,iconSize:[0,0]})})
+  if(snHere())L.marker([+LOC.lat,+LOC.lng],{interactive:false,icon:L.divIcon({className:'pinwrap',html:'<i class="csn-you"></i>',iconSize:[0,0]})}).addTo(SN.grp);
+  pins.forEach(p=>L.marker([+p.venue.lat,+p.venue.lng],{icon:L.divIcon({className:'pinwrap',html:`<div class="csn-pin${p.go?' go':''}${p.key===SN.sel?' sel':''}">${esc(p.start||'—')}${p.xs.length>1?`<small>${p.xs.length} 场</small>`:''}</div>`,iconSize:[0,0]})})
     .on('click',()=>{SN.sel=p.key;snMapDraw()}).setZIndexOffset(p.key===SN.sel?1e3:p.go?500:0).addTo(SN.grp));   // Leaflet 自己吃掉图钉上的点击，事件挂在 marker 上
   const sp=pins.find(p=>p.key===SN.sel),mc=document.getElementById('snMC');
-  mc.innerHTML=sp?snMapCard(sp.xs[0],c):`<div class="sn-mce"><b>${go.length?'':'今晚附近没有能直接去的了'}</b>${(()=>{const nx=snNext(snItems(),c.tomorrow);return nx.length?`<span>下一场：明晚 ${nx.map(x=>esc(x.start||'')+' '+esc(snName(x.venue))).join('、')}</span>`:''})()}</div>`;
+  mc.innerHTML=sp?snMapCard(sp.xs[0],c):`<div class="csn-mce"><b>${go.length?'':'今晚附近没有能直接去的了'}</b>${(()=>{const nx=snNext(snItems(),c.tomorrow);return nx.length?`<span>下一场：明晚 ${nx.map(x=>esc(x.start||'')+' '+esc(snName(x.venue))).join('、')}</span>`:''})()}</div>`;
   setTimeout(()=>{if(!SN.lf)return;SN.lf.invalidateSize();if(!SN.fit){const pts=pins.map(p=>[+p.venue.lat,+p.venue.lng]);if(snHere())pts.push([+LOC.lat,+LOC.lng]);
     if(pts.length>1){SN.fit=true;SN.lf.fitBounds(L.latLngBounds(pts).pad(.25),{animate:false,maxZoom:13})}else if(pts.length===1){SN.fit=true;SN.lf.setView(pts[0],13,{animate:false})}}
     else if(sp)SN.lf.panTo([+sp.venue.lat,+sp.venue.lng])},30)}
 const snMapCard=(x,c)=>{const g=snGroup(x),tag=snTag(x,c.now);
-  return `<button class="sn-card mc" data-sn="open" data-no="${+x.no}"><span class="sn-t"><b>${esc(x.start||'—')}</b><small>${esc(x.end?'到 '+x.end:'')}</small></span>
-    <span class="sn-m"><span class="sn-n"><b>${esc(snName(x.venue))}</b><small>${esc(snKm(x.km))}</small></span><span class="sn-g${g==='go'?' go':''}">${esc(tag||snGate(x))}</span><span class="sn-s">${esc(g==='go'?snFee(x):(x.venue&&x.venue.suburb)||'')}</span></span></button>`};
+  return `<button class="csn-card mc" data-csn="open" data-no="${+x.no}"><span class="csn-t"><b>${esc(x.start||'—')}</b><small>${esc(x.end?'到 '+x.end:'')}</small></span>
+    <span class="csn-m"><span class="csn-n"><b>${esc(snName(x.venue))}</b><small>${esc(snKm(x.km))}</small></span><span class="csn-g${g==='go'?' go':''}">${esc(tag||snGate(x))}</span><span class="csn-s">${esc(g==='go'?snFee(x):(x.venue&&x.venue.suburb)||'')}</span></span></button>`};
 // ---- 详情：手机整页、电脑右边滑出 ----
 function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.no&&i.date===c.today)||snItems().find(i=>i.no===D.no);
-  const close=`<div class="sn-dt"><button class="sn-x" data-sn="close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
-  if(D.state==='off')return close+'<div class="sn-empty"><b>Club Social Night 暂时关闭了</b></div>';
-  if(D.state==='gone')return close+'<div class="sn-empty"><b>这场活动不在了</b><span>可能停办了，或者还在核对</span><button class="sn-btn" data-sn="close">看看别的</button></div>';
-  if(D.state==='fail'&&!x0)return close+'<div class="sn-empty"><b>没加载出来</b><button class="sn-btn" data-sn="reone">重试</button></div>';
-  const x=Object.assign({},x0||{},D.s||{});if(!x.venue)return close+'<div class="sn-skel big" aria-busy="true"><i></i><i></i></div>';
+  const close=`<div class="csn-dt"><button class="csn-x" data-csn="close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
+  if(D.state==='off')return close+'<div class="csn-empty"><b>Club Social Night 暂时关闭了</b></div>';
+  if(D.state==='gone')return close+'<div class="csn-empty"><b>这场活动不在了</b><span>可能停办了，或者还在核对</span><button class="csn-btn" data-csn="close">看看别的</button></div>';
+  if(D.state==='fail'&&!x0)return close+'<div class="csn-empty"><b>没加载出来</b><button class="csn-btn" data-csn="reone">重试</button></div>';
+  const x=Object.assign({},x0||{},D.s||{});if(!x.venue)return close+'<div class="csn-skel big" aria-busy="true"><i></i><i></i></div>';
   const v=x.venue||{},P=D.v||{},g=snGroup(x),site=[x.join_url,P.social_url,P.website_url].find(u=>typeof u==='string'&&/^https:\/\//.test(u))||'',
     nav=typeof venMapURL==='function'&&isFinite(v.lat)&&isFinite(v.lng)?venMapURL({name:v.name||snName(v),suburb:v.suburb,at:[+v.lat,+v.lng]}):'',
     next=(Array.isArray(x.next)?x.next:[]),cx=(Array.isArray(x.cancelled)?x.cancelled:[]),offToday=cx.some(k=>k.date===c.today);
@@ -136,18 +136,18 @@ function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.n
     aud=(Array.isArray(x.audience)?x.audience:[]).map(a=>SN_AUD[a]).filter(Boolean).join('、'),inc=(Array.isArray(x.includes)?x.includes:[]).map(i=>SN_INC[i]).filter(Boolean),
     tips=[x.how_to_join,x.trial_note,x.fee_note,inc.length?'含'+inc.join('、'):'',x.bring?'带上：'+x.bring:''].filter(t=>typeof t==='string'&&t),
     ago=x.verified_at?nbqAgo(x.verified_at):'',chk=ago?ago+'核对':'';
-  return close+`<div class="sn-dsc"><div class="sn-dh"><h2>${esc(snName(v))}</h2><p>${esc([v.name&&v.name!==snName(v)?v.name:'',v.suburb,snKm(x.km)].filter(Boolean).join(' · '))}</p></div>
-  <div class="sn-when g-${g}"><small>${esc([when.k,snTitle(x)].filter(Boolean).join(' · '))}</small><b>${esc(when.t)}</b>${when.s?`<span>${esc(when.s)}</span>`:''}</div>
-  ${x.fresh==='aging'?'<p class="sn-note">上次核对有一阵子了，可能有变，出发前看一眼官网</p>':''}${x.status==='paused'?'<p class="sn-note">这场活动暂停了</p>':x.status==='seasonal_off'?'<p class="sn-note">这个季节不办</p>':''}
-  <div class="sn-fx"><span><small>费用</small><b>${esc(fee[0]||'官网没写')}</b>${fee[1]?`<small>${esc(fee[1])}</small>`:''}</span><span><small>水平</small><b>${esc(SN_LEVEL[x.level_band]||'官网没写')}</b>${aud?`<small>${esc(aud)}</small>`:''}</span><span><small>非会员</small><b>${esc(SN_VIS[x.visitors]||'官网没写')}</b></span></div>
-  ${tips.length?`<h3 class="sn-h3">第一次去</h3><ol class="sn-tips">${tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>`:''}
-  ${next.length?`<h3 class="sn-h3">接下来</h3><ul class="sn-next">${next.slice(0,3).map(n=>`<li><span>${esc(snDay(n.date,c))}</span><span>${esc(snTime(n))}${n.change==='moved'?' · 改时间':n.change==='extra'?' · 加场':''}</span></li>`).join('')}</ul>`:''}
-  ${cx.length?`<ul class="sn-cx">${cx.slice(0,3).map(k=>`<li>${esc(snDay(k.date,c))} 停一次${k.note?'：'+esc(k.note):''}</li>`).join('')}</ul>`:''}
-  <p class="sn-src">${esc([chk,'来源：俱乐部官网','非官方整理，以俱乐部为准'].filter(Boolean).join(' · '))}</p></div>
-  <div class="sn-acts">${site?`<a class="sn-btn" href="${esc(site)}" target="_blank" rel="noopener noreferrer">去官网看看</a>`:''}${nav?`<a class="sn-btn p" href="${esc(nav)}" target="_blank" rel="noopener">导航过去</a>`:''}</div>`}
+  return close+`<div class="csn-dsc"><div class="csn-dh"><h2>${esc(snName(v))}</h2><p>${esc([v.name&&v.name!==snName(v)?v.name:'',v.suburb,snKm(x.km)].filter(Boolean).join(' · '))}</p></div>
+  <div class="csn-when g-${g}"><small>${esc([when.k,snTitle(x)].filter(Boolean).join(' · '))}</small><b>${esc(when.t)}</b>${when.s?`<span>${esc(when.s)}</span>`:''}</div>
+  ${x.fresh==='aging'?'<p class="csn-note">上次核对有一阵子了，可能有变，出发前看一眼官网</p>':''}${x.status==='paused'?'<p class="csn-note">这场活动暂停了</p>':x.status==='seasonal_off'?'<p class="csn-note">这个季节不办</p>':''}
+  <div class="csn-fx"><span><small>费用</small><b>${esc(fee[0]||'官网没写')}</b>${fee[1]?`<small>${esc(fee[1])}</small>`:''}</span><span><small>水平</small><b>${esc(SN_LEVEL[x.level_band]||'官网没写')}</b>${aud?`<small>${esc(aud)}</small>`:''}</span><span><small>非会员</small><b>${esc(SN_VIS[x.visitors]||'官网没写')}</b></span></div>
+  ${tips.length?`<h3 class="csn-h3">第一次去</h3><ol class="csn-tips">${tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>`:''}
+  ${next.length?`<h3 class="csn-h3">接下来</h3><ul class="csn-next">${next.slice(0,3).map(n=>`<li><span>${esc(snDay(n.date,c))}</span><span>${esc(snTime(n))}${n.change==='moved'?' · 改时间':n.change==='extra'?' · 加场':''}</span></li>`).join('')}</ul>`:''}
+  ${cx.length?`<ul class="csn-cx">${cx.slice(0,3).map(k=>`<li>${esc(snDay(k.date,c))} 停一次${k.note?'：'+esc(k.note):''}</li>`).join('')}</ul>`:''}
+  <p class="csn-src">${esc([chk,'来源：俱乐部官网','非官方整理，以俱乐部为准'].filter(Boolean).join(' · '))}</p></div>
+  <div class="csn-acts">${site?`<a class="csn-btn" href="${esc(site)}" target="_blank" rel="noopener noreferrer">去官网看看</a>`:''}${nav?`<a class="csn-btn p" href="${esc(nav)}" target="_blank" rel="noopener">导航过去</a>`:''}</div>`}
 // ---- 地址与进出 ----
 function snGo(no,replace){const h='#/social'+(no?'/'+no:'');if(replace)try{history.replaceState(null,'',h)}catch(_){location.hash=h}else location.hash=h;snSync()}
-function snSync(){const pg=document.getElementById('snPage');if(!pg)return;const at=snAt(),was=pg.hidden;pg.hidden=!at;document.documentElement.classList.toggle('sn-on',!!at);
+function snSync(){const pg=document.getElementById('snPage');if(!pg)return;const at=snAt(),was=pg.hidden;pg.hidden=!at;document.documentElement.classList.toggle('csn-on',!!at);
   if(!at){SN.pushed=false;snTick(false);return}
   if(was){const b=document.getElementById('snBody');if(b)b.scrollTop=0;snTick(true)}
   snLoad();if(at.no&&SN.d.no!==at.no)snLoadOne(at.no);else snDraw()}
@@ -159,8 +159,8 @@ function snOpen(no){if(!NBQ_SOCIAL_ON)return;if(!snAt())SN.pushed=true;SN.dPushe
 function snTick(on){clearInterval(SN.tick);SN.tick=null;if(on)SN.tick=setInterval(()=>{if(!document.hidden&&snAt())snRedraw()},6e4)}
 function snVis(){if(document.hidden)return;snFill();if(snAt()){snLoad();snDraw()}}
 // 场边在 Shadow DOM 里，点击到 document 时 target 已换成宿主，要从 composedPath 里找入口
-function snClick(e){const o=(e.composedPath?e.composedPath():[e.target]).find(n=>n&&n.dataset&&n.dataset.snOpen);if(o){e.preventDefault();return snOpen(+o.dataset.snOpen>1?+o.dataset.snOpen:null)}
-  const b=e.target.closest('[data-sn]');if(!b||!b.closest('#snPage'))return;const k=b.dataset.sn;
+function snClick(e){const o=(e.composedPath?e.composedPath():[e.target]).find(n=>n&&n.dataset&&n.dataset.csnOpen);if(o){e.preventDefault();return snOpen(+o.dataset.csnOpen>1?+o.dataset.csnOpen:null)}
+  const b=e.target.closest('[data-csn]');if(!b||!b.closest('#snPage'))return;const k=b.dataset.csn;
   if(k==='back'||k==='close')return snLeave();if(k==='reload')return snLoad(true);if(k==='reone')return snLoadOne(SN.d.no);
   if(k==='open'){SN.dPushed=true;return snGo(+b.dataset.no)}
   if(k==='view'){if(SN.view===b.dataset.v)return;SN.view=b.dataset.v==='map'?'map':'list';SN.fit=false;return snDraw()}
@@ -174,5 +174,5 @@ function snLocWatch(){if(typeof setLoc!=='function')return;const o=setLoc;setLoc
 function snKey2(e){if(e.key==='Escape'&&snAt()&&snAt().no&&!document.querySelector('.mbg.on,.sheet.on'))snLeave()}
 /* 外壳调用：host 挂载点、icon 返回图标。出错不能挡首页。 */
 function snStart(host,icon){if(!NBQ_SOCIAL_ON)return;
-  try{const p=document.createElement('div');p.id='snPage';p.className='sn-page';p.hidden=true;p.innerHTML=snPageHTML(icon);host.appendChild(p);
+  try{const p=document.createElement('div');p.id='snPage';p.className='csn-page';p.hidden=true;p.innerHTML=snPageHTML(icon);host.appendChild(p);
     document.addEventListener('click',snClick);addEventListener('hashchange',snSync);document.addEventListener('visibilitychange',snVis);document.addEventListener('keydown',snKey2);snLocWatch();snSync()}catch(e){console.error(e)}}
