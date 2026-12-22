@@ -168,7 +168,7 @@ export const SB_REPLIES_SQL = `select r.id::float8 as id, r.user_id, r.to_user, 
 // 通知列表（12-12 起带场边三种：sb_ball / sb_reply / sb_reply_to）。场边的正文按「我现在看得到的」取（行级权限 + 没删没隐藏）：
 //   看不到 = 正文为空、sb_gone = true（前台点开时显示「这条已经不在了」，不引用已删 / 被隐藏的内容）；profiles 只给场边通知里触发的人（名字 + 头像色）
 export const NOTIF_LIST_SQL = `select n.id::float8 as id, n.kind, n.game_id, n.invite_id, n.actor_id, n.read_at, n.created_at,
-   n.sb_post_id, n.sb_reply_id::float8 as sb_reply_id, n.sb_count, p.body as sb_post_body, p.photo_count as sb_photos, r.body as sb_reply_body,
+   n.sb_post_id, n.sb_reply_id::float8 as sb_reply_id, n.sb_count, p.body as sb_post_body, p.scene as sb_scene, p.photo_count as sb_photos, r.body as sb_reply_body,
    (n.sb_post_id is not null and (p.id is null or (n.kind <> 'sb_ball' and r.id is null))) as sb_gone
    from notifications n
    left join sb_posts p on p.id = n.sb_post_id and p.deleted_at is null and p.status = 'visible'
