@@ -23,17 +23,17 @@ const NR_A2HS={t:'放到桌面，才收得到球友消息',a:'a2hs'},NR_DENY={t:
 const NBQ_NOTIF_UI={
   on:{me:null,set:{t:'已开启',ok:1},nrmob:{t:'已开启'},card:null,applied:null},
   ask:{me:{t:'打开通知，不错过球友消息',a:'nrSet'},set:{t:'未开启'},nrmob:{t:'未开启',b:'开启',a:'enablePush'},
-    card:{t:'有人申请，马上知道',s:'申请、通过、开打前都会提醒你',b:'开启提醒',a:'enablePush',ic:'i-bell'},applied:{b:'开启通知',a:'enablePush'}},
+    card:{t:'有人申请，马上知道',b:'开启提醒',a:'enablePush',ic:'i-bell'},applied:{b:'开启通知',a:'enablePush'}},
   need_install:{me:NR_A2HS,set:{t:'浏览器里收不到，放到桌面后可开启'},nrmob:{t:'浏览器里收不到，放到桌面后可开启',b:'放到桌面',a:'enablePush'},
-    card:{t:'有人申请，马上知道',s:'放到桌面，球友回复马上知道',b:'放到桌面',a:'enablePush',ic:'i-plus',old:{t:'所有球局，一眼看到',s:'放到桌面，附近的球局一眼看到'}},
+    card:{t:'有人申请，马上知道',b:'放到桌面',a:'enablePush',ic:'i-plus',old:{t:'所有球局，一眼看到'}},
     applied:{b:'放到桌面，回复马上知道',a:'a2hs',old:{b:'放到桌面，所有球局一眼看到'}}},
   installed:{me:null,set:{t:'从桌面图标打开才收得到',ios26:{t:'浏览器里收不到'}},nrmob:{t:'浏览器里收不到，从桌面图标打开南伴球再开启',ios26:{b:'怎么开',a:'a2hsBm'}},card:null,
     applied:{p:'从桌面的南伴球图标打开，就能收到回复提醒',ios26:{b:'怎么收到回复提醒',a:'a2hsBm'}}},
   denied:{me:NR_DENY,set:{t:'系统设置里关了'},nrmob:{t:'系统设置里关了',b:'怎么开',a:'pushDenied'},
-    card:{t:'通知被关了',s:'到系统设置里打开，才收得到申请和回复',b:'怎么开',a:'pushDenied',ic:'i-bell'},applied:{b:'通知被关了，怎么打开',a:'pushDenied'}},
+    card:{t:'通知被关了',b:'怎么开',a:'pushDenied',ic:'i-bell'},applied:{b:'通知被关了，怎么打开',a:'pushDenied'}},
   wechat:{me:null,set:{t:'微信内不可用'},nrmob:{t:'微信里收不到，换到浏览器',b:'怎么换',a:'wxguide'},
-    card:{t:'换到浏览器，才收得到提醒',s:'微信里收不到申请和通过的通知',b:'怎么换',a:'wxguide',ic:'i-share'},
-    applied:{b:'在浏览器打开，接收通知',a:'wxguide',p:'微信内无法推送通知'}},
+    card:{t:'微信里收不到提醒',b:'怎么换',a:'wxguide',ic:'i-share'},
+    applied:{b:'在浏览器打开，接收通知',a:'wxguide'}},
   unsupported:{me:null,set:{t:'系统太旧，收不到'},nrmob:{t:'这台手机系统太旧，收不到通知'},card:null,applied:null}};   // 只在桌面 App 里出现（env=pwa 没有推送接口），用户不在浏览器里（#1369 第 3 条）
 // 查表：返回 null（不显示）或格子副本（带上 st，入口按 st 走各自的频率闸门）；o.oldIos / o.ios26 换上对应字段；不认识的状态 / 入口 → null（关闭失败）
 function nbqNotifCell(st,entry,o){const row=NBQ_NOTIF_UI[st],c=row&&row[entry];if(!c)return null;

@@ -6,7 +6,7 @@
 .banner .bt div{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mut)}
 .banner .bt b{display:block;font-size:14.5px;font-weight:600;color:#111;margin-top:1px}
 .banner .bt p{font-size:13.5px;color:#333}
-.toast{position:absolute;left:50%;bottom:calc(92px + var(--hb));transform:translate(-50%,10px);z-index:960;background:rgba(20,24,22,.92);color:#fff;font-size:13.5px;font-weight:500;padding:10px 16px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap}
+.toast{position:absolute;left:50%;bottom:calc(92px + var(--hb));transform:translate(-50%,10px);z-index:990;background:rgba(20,24,22,.92);color:#fff;font-size:13.5px;font-weight:500;padding:10px 16px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .nbq-st{z-index:960}   /* 保存反馈胶囊（shared 0345）：和 toast 同一层 */
 .wxg{position:absolute;inset:0;z-index:970;background:linear-gradient(180deg,rgba(9,22,16,.97),rgba(8,12,10,.97));backdrop-filter:blur(10px);color:#fff;padding:calc(var(--sb) + 96px) 26px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column}

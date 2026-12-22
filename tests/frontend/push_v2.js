@@ -28,7 +28,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await pg.evaluate(() => { closeSheet(); openPushDenied() }); await pg.settle(400);
     const d = await pg.evaluate(() => ({ t: (document.querySelector('#sheet') || document.body).innerText, n: document.querySelectorAll('.pdsteps li').length, r: !!document.querySelector('[data-a="pushRecheck"]') }));
     T(`开关${L}：被拒指引仍是 3 步 + 我已打开`, d.n === 3 && d.r, d);
-    T(`开关${L}：被拒指引${flag ? '是新版（标题 + 一句话，三步各有图标）' : '是旧文案'}`, flag ? /通知被关掉了/.test(d.t) && /去手机里打开，回来就好/.test(d.t) : /需要通知才能第一时间告诉你/.test(d.t), d.t);
+    T(`开关${L}：被拒指引${flag ? '是新版（标题 + 三步各有图标，没有说明段落）' : '是旧文案'}`, flag ? /通知被关掉了/.test(d.t) && !/去手机里打开/.test(d.t) : /需要通知才能第一时间告诉你/.test(d.t), d.t);
     // 11-27 复核：新开关下的闭环。关着时一字不变（旧规则：问一次就不再问；挡住 = 丢掉）
     const pol = await pg.evaluate(() => {
       const r = {}, set = (n, at) => { localStorage.setItem('nbq_push_asked', '1'); localStorage.setItem('nbq_push_ask', JSON.stringify({ n, at })) };

@@ -31,10 +31,10 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
       const day = 864e5; o.ok = {}; for (const d of [10, 20, 50]) { localStorage.setItem('nbq_a2hs_ok', String(Date.now() - d * day)); o.ok[d] = a2hsAdded() }
       return o });
     if (flag) {
-      T(`① ${L}：邀约 / 分享后的小卡片：「放到桌面」+「放到桌面，球友回复马上知道」`, /放到桌面，球友回复马上知道/.test(o.nudge) && /放到桌面/.test(o.nudge) && !/主屏幕/.test(o.nudge), o.nudge);
-      T(`② ${L}：通知页顶部卡片：「放到桌面，球友回复马上知道」+「放到桌面」`, /放到桌面，球友回复马上知道/.test(o.card) && /放到桌面/.test(o.card) && !/主屏幕/.test(o.card), o.card);
+      T(`① ${L}：邀约 / 分享后的小卡片：一句标题 +「放到桌面」按钮，不配副文案（12-23 浮层瘦身）`, /有人申请，马上知道/.test(o.nudge) && /放到桌面/.test(o.nudge) && !/主屏幕|球友回复/.test(o.nudge), o.nudge);
+      T(`② ${L}：通知页顶部卡片：一句标题 +「放到桌面」按钮，不配副文案`, /有人申请，马上知道/.test(o.card) && /放到桌面/.test(o.card) && !/主屏幕|球友回复/.test(o.card), o.card);
       T(`③ ${L}：「申请已发送」弹层的按钮：「放到桌面，回复马上知道」`, /放到桌面，回复马上知道/.test(o.applied) && !/添加到主屏幕，接收通知/.test(o.applied), o.applied);
-      T(`④ ${L}：微信遮罩：把南伴球放到桌面、从图标打开会自动登录，不再写「在桌面图标里登录一次」`, /把南伴球放到桌面/.test(o.wx) && /从图标打开会自动登录/.test(o.wx) && !/登录一次即可/.test(o.wx), o.wx);
+      T(`④ ${L}：微信遮罩：一句说明 + 两步换浏览器，不再讲登录`, /请在 Safari 中打开[\s\S]*可接收球局提醒/.test(o.wx) && /在 Safari 中打开/.test(o.wx) && !/登录|主屏幕|所有球局/.test(o.wx), o.wx);
       T(`⑥ ${L}：「我已添加」14 天内有效、20 天后失效`, o.ok[10] === true && o.ok[20] === false && o.ok[50] === false, o.ok);
     } else {
       T(`① ${L}：小卡片仍是旧说法`, /放到主屏幕后，才能像 App 一样收提醒/.test(o.nudge) && /放到主屏幕/.test(o.nudge), o.nudge);
