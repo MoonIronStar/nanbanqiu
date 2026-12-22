@@ -18,6 +18,10 @@ export const mdOwnerList = (md = {}) => Object.entries(md).filter(([f]) => /\.md
 export const NOTIF_ENTRY = /^src\/(shared|pwa|web)\/script\/(?![^/]*点通知去哪)[^/]*(推送|通知|添加到桌面|放到桌面|引导条)[^/]*\.js$/;   // 「点通知去哪」是点了系统通知后的跳转，不是提示入口
 export const envMatrixOk = b => { const m = /环境矩阵\s*[:：]\s*([^\n]*)/.exec(b || ''); if (!m) return false; const v = m[1].trim();
   if (/^无[（(][^）)]{4,}[）)]/.test(v)) return true; return v.length >= 12 && !/^[（(]改了提示/.test(v); };
+// 12-22（所有者「尽量减少各种人工批」，见 docs/决定台账.md）：「刷新后还在 / 换设备登录还在」两项可用自动测试顶替——
+//   描述写「持久化自动覆盖：场景名；场景名」，场景名要和 tests/e2e/fullstack.mjs 里的一字不差（那里每个场景都会刷新和换设备各查一遍）。
+export const fsScenarios = text => String(text || '').split('\n').filter(l => !/\b(lost|undone): true/.test(l)).map(l => (/^\s*\{ name: '([^']+)'/.exec(l) || [])[1]).filter(Boolean);
+export const autoNames = b => ((/^[ \t>*-]*持久化自动覆盖\s*[:：][ \t]*(.*)$/m.exec(b || '') || [])[1] || '').replace(/^\s*（.*）\s*$/, '').split(/[;；]/).map(s => s.trim()).filter(Boolean);   // 整段是括号 = 模板里的说明没删
 // md = { 文件名: 新增行（数组或文本） }；不传 = 不查（单测、没有 patch 时）
 // 12-15（省额度：键盘 / 弹层 / 表单改动等到全绿才看真机，多次整轮返工）：改了输入框、键盘、弹层、表单相关文件的 PR，开草稿就要有「真机清单」一节
 //   （≥1 条 `- [ ]` 编号项：在预览站点哪几下、看什么），合并时（--merge）全部已勾；确实不用真机写「真机清单：免（理由）」。
@@ -34,7 +38,7 @@ export const kbOnly = (f, src, srcDel) => { if (!/\.css$/.test(f) || !src || !sr
   const add = lines(src[f]); return add.length > 0 && add.every(l => KB_ONLY.test(l)) && lines(srcDel[f]).length === 0 };
 // 12-21（R029，#1564 `?locold=1` 预览调试开关坏了，差点先发真机清单）：真机清单 / 真机怎么测里点名的 `?xxx=` 开关，测试里必须有同名开关的用例
 export const deviceFlags = b => { const parts = [devSec(b), ...[...String(b || '').matchAll(/真机怎么测[^\n]*\n?([^\n]*)/g)].map(m => m[0])]; return [...new Set(parts.flatMap(t => [...t.matchAll(/[?&]([a-z][a-z0-9_]{2,})=/g)].map(m => m[1])))] };
-export function checkBody(body, files, { merge = false, created = '', md = null, src = null, srcDel = null, flagTest = null } = {}) {
+export function checkBody(body, files, { merge = false, created = '', md = null, src = null, srcDel = null, flagTest = null, scenarios = null } = {}) {
   const b = body || '', bad = [], code = (files || []).some(f => CODE.test(f)), front = (files || []).some(f => /^src\//.test(f));
   if (code) {
     const sec = /入口清单[^\n]*\n([\s\S]*?)(?=\n#{1,3} |\n## |$)/.exec(b), txt = sec ? sec[1] : '';
@@ -79,7 +83,9 @@ export function checkBody(body, files, { merge = false, created = '', md = null,
   const assetOnly = (files || []).length > 0 && (files || []).every(f => /^(marketing\/|docs\/|\.claude\/skills\/)|\.(md|svg|webp|png|jpe?g)$/.test(f));
   if (!assetOnly && !ticked(b, '(较大风险|小修小补)')) bad.push('风险类别没勾（较大风险 / 小修小补）');
   // 12-11（#1251 删掉模板「合并前」段，到合并当口才拦下）：两行在开 PR / 转 Ready 时就要在（不要求已勾）；勾没勾仍只在合并时查
-  if (ticked(b, '较大风险') && !(has(b, '刷新后还在') && has(b, '换设备'))) bad.push('较大风险的 PR 描述里缺真机项两行，照抄补上（现在可以不勾，合并前再勾）：`- [ ] 真机：刷新后还在`、`- [ ] 真机：换设备 / 换浏览器登录同一账号还在`');
+  const names = autoNames(b), unknown = scenarios ? names.filter(n => !scenarios.includes(n)) : names, auto = names.length > 0 && !unknown.length;
+  if (names.length && unknown.length) bad.push(`「持久化自动覆盖」里的场景在 tests/e2e/fullstack.mjs 找不到：${unknown.join('、')}（名字要一字不差；没覆盖到就先在那里加场景）`);
+  if (!auto && ticked(b, '较大风险') && !(has(b, '刷新后还在') && has(b, '换设备'))) bad.push('较大风险的 PR 描述里缺真机项两行，照抄补上（现在可以不勾，合并前再勾）：`- [ ] 真机：刷新后还在`、`- [ ] 真机：换设备 / 换浏览器登录同一账号还在`（自动测试覆盖了就改写一行「持久化自动覆盖：场景名」，不用真机）');
   if (flagTest && Date.parse(created) >= Date.parse('2026-12-21T00:00:00Z')) { const miss = deviceFlags(b).filter(f => !flagTest(f)); if (miss.length) bad.push(`真机清单里点名了预览开关 ${miss.map(f => '?' + f + '=').join('、')}，但 tests/ 里没有同名开关的用例：先补测试证明开关在预览上真的生效，再请人用手机看（R029）；不是开关就别写成 ?xx= 的样子`) }
   const ui = Date.parse(created) >= Date.parse('2026-12-15T00:00:00Z') ? uiFiles(files, src) : [];
   if (ui.length && !/真机清单\s*[:：]\s*免[（(][^）)]{4,}[）)]/.test(b)) {
@@ -88,8 +94,8 @@ export function checkBody(body, files, { merge = false, created = '', md = null,
     else if (merge && items.some(l => /- \[ \]/.test(l))) bad.push('「真机清单」还有没勾的项：真机看过再勾（看不了就写明原因并改成「免」）');
   }
   if (merge) {
-    if (ticked(b, '较大风险') && has(b, '刷新后还在') && !ticked(b, '刷新后还在')) bad.push('真机项「刷新后还在」没勾');
-    if (ticked(b, '较大风险') && has(b, '换设备') && !ticked(b, '换设备')) bad.push('真机项「换设备 / 换浏览器登录同一账号还在」没勾');
+    if (!auto && ticked(b, '较大风险') && has(b, '刷新后还在') && !ticked(b, '刷新后还在')) bad.push('真机项「刷新后还在」没勾');
+    if (!auto && ticked(b, '较大风险') && has(b, '换设备') && !ticked(b, '换设备')) bad.push('真机项「换设备 / 换浏览器登录同一账号还在」没勾');
     if (front && has(b, '前台改动：真机') && !ticked(b, '前台改动：真机')) bad.push('「前台改动：真机在预览站看过画面」没勾');
   }
   return bad;
@@ -104,7 +110,8 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
   const srcDel = Object.fromEntries(fl.filter(f => /^src\//.test(f.filename) && f.patch).map(f => [f.filename, removedLines(f.patch)]));
   const addedTests = fl.filter(f => /^tests\//.test(f.filename) && f.patch).flatMap(f => addedLines(f.patch)).join('\n');
   const flagTest = f => addedTests.includes(f) || spawnSync('git', ['grep', '-q', '-F', f, 'origin/main', '--', 'tests'], { stdio: 'ignore' }).status === 0;
-  const bad = checkBody(pr.body, files, { merge, created: pr.created_at, md, src, srcDel, flagTest });
+  const scenarios = autoNames(pr.body).length ? fsScenarios(Buffer.from(gh([`repos/${R}/contents/tests/e2e/fullstack.mjs?ref=${pr.head.sha}`]).content, 'base64').toString('utf8')) : null;   // 读 PR 头上的版本（工作流只稀疏检出 tools/）
+  const bad = checkBody(pr.body, files, { merge, created: pr.created_at, md, src, srcDel, flagTest, scenarios });
   bad.forEach(x => console.log('❌ ' + x)); if (!bad.length) console.log('✅ PR 描述核对通过' + (merge ? '（含真机项）' : ''));
   process.exit(bad.length ? 1 : 0);
 }
