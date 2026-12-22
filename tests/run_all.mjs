@@ -33,7 +33,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { selectByChanged, matches, updateFailed, missingFrom, touchedNames, regressionHits } from './lib/select.mjs';
 import { writeStamp, stampable, smokeStampable } from './lib/stamp.mjs';
-import { rerunChanged } from './lib/rerun.mjs';
+import { rerunChanged, retryFlaky } from './lib/rerun.mjs';
 import { pgReady, splitNoDb } from './lib/nodb.mjs';
 import browser from './lib/browser.js';
 // 11-10（环境假设第二次）：CI 两个工作流都设了 TZ=Australia/Melbourne，本地 / 云端会话却用机器时区（常是 UTC），
@@ -413,6 +413,13 @@ if (CHG && !process.env.CI && process.env.NBQ_RERUN !== '0' && DIR === path.dirn
   for (const n of RERUN) console.log('  ' + n);
 }
 
+// #1296：能盖戳的跑法，本机失败项自动重跑一次（CI 在 tests.yml 里自己做，这里不重复）
+let FLAKY = [];
+if (!process.env.CI && stampable(args)) {
+  FLAKY = await retryFlaky({ results, list: LIST, check });
+  for (const id of FLAKY) console.log(`  偶发：${id} 第一次失败、重跑通过（记到报告里；同一条反复出现按缺陷处理，ADR 0010）`);
+}
+
 // ---------- 报告 ----------
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, f))).digest('hex').slice(0, 16);
 const files = ['南伴球_PWA.html', '南伴球_Web.html', '南伴球_后台.html', 'schema.sql', 'sw.js', 'manifest.webmanifest'].filter(f => fs.existsSync(path.join(DIR, f)));
@@ -421,6 +428,7 @@ const md = [`# 南伴球测试报告 · ${STAMP}`, '', `模式：${QUICK ? '快�
   '## 被测文件', '', '| 文件 | sha256（前 16 位） |', '|---|---|', ...files.map(f => `| ${f} | \`${sha(f)}\` |`), '',
   '## 结果', '', '| 套件 | 测试 | 结果 | 用时 | 说明 |', '|---|---|---|---|---|',
   ...results.map(r => `| ${r.suite} | ${r.id} | ${r.ok ? '通过' : '**失败**'} | ${(r.ms / 1000).toFixed(0)}s | ${r.ok ? (r.note || r.summary.join(' · ').replace(/\|/g, '/')) : r.why.concat(r.fails.slice(0, 3)).join('；').replace(/\|/g, '/')} |`),
+  ...(FLAKY.length ? ['', '## 偶发（第一次失败、重跑通过）', '', ...FLAKY.map(n => '- ' + n)] : []),
   ...(RERUN.length ? ['', '## 改过的浏览器测试对旧 src', '', ...RERUN.map(n => '- ' + n)] : []),
   '', `日志：logs/ 目录；快照差异：logs/*.diff.txt`].join('\n');
 fs.writeFileSync(path.join(OUT, 'summary.md'), md + '\n');

@@ -1,6 +1,6 @@
 // #1212 B3：改过的浏览器测试多跑两次 + 对旧 src 跑一次（tests/lib/rerun.mjs）。
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
-import { pickChanged, addedAsserts, judgeOld, rerunChanged } from '../lib/rerun.mjs';
+import { pickChanged, addedAsserts, judgeOld, rerunChanged, retryFlaky } from '../lib/rerun.mjs';
 import { cleanGitEnv } from '../lib/git_env.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 
@@ -42,4 +42,17 @@ T('没提交的新测试文件整份算新增（不能报「都红了」）', /�
 T('临时 worktree 清掉了', git('worktree', 'list').trim().split('\n').length === 1 && ran.every(r => !r.dir || !fs.existsSync(r.dir)));
 fs.rmSync(repo, { recursive: true, force: true });
 T('run_all 末尾确实调用了它', /await rerunChanged\(\{[^}]*check, run \}\)/.test(fs.readFileSync(new URL('../run_all.mjs', import.meta.url), 'utf8')));
+// #1296：失败项重跑一次
+{
+  const mk = seq => { const results = [], list = Object.keys(seq).map(id => ({ id })), calls = [];
+    const check = async t => { calls.push(t.id); const ok = seq[t.id].shift(); results.push({ id: t.id, ok, why: ok ? [] : ['红'], fails: [], note: '' }) };
+    return { results, list, check, calls, first: async () => { for (const t of list) await check(t); calls.length = 0 } } };
+  let h = mk({ a: [true], b: [false, true], c: [false, false] }); await h.first();
+  let f = await retryFlaky(h);
+  T('只重跑失败的；重跑过 = 偶发并记录，两次都红仍是红', h.calls.join() === 'b,c' && f.join() === 'b' && h.results.map(r => r.id + r.ok).join() === 'atrue,btrue,cfalse' && /偶发/.test(h.results[1].note), { calls: h.calls, f, r: h.results });
+  h = mk(Object.fromEntries('abcdef'.split('').map(k => [k, [false, true]]))); await h.first();
+  f = await retryFlaky(h); T('一次红太多（>5）不重跑', !f.length && !h.calls.length && h.results.every(r => !r.ok), h.calls);
+  const ra = fs.readFileSync(new URL('../run_all.mjs', import.meta.url), 'utf8');
+  T('run_all 只在本机、能盖戳的跑法里重跑', /!process\.env\.CI && stampable\(args\)\) \{\s*FLAKY = await retryFlaky\(/.test(ra));
+}
 console.log(`\nrerun_changed: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -4,6 +4,23 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 import { cleanGitEnv } from './git_env.mjs';
 
+// #1296：本机跟 CI 一个口径（tests.yml「只重跑失败项一次，过了算偶发、不挡」，ADR 0010）。原来本机一条偶发红就盖不了戳，只能 NBQ_UNTESTED 跳过。
+//   一次红太多（> max）多半是真坏了，不重跑。results 就地改：重跑过的那条记 note；返回偶发清单。
+export async function retryFlaky({ results, list, check, max = 5 }) {
+  const bad = results.filter(r => !r.ok);
+  if (!bad.length || bad.length > max) return [];
+  const flaky = [];
+  for (const old of bad) {
+    const t = list.find(t => t.id === old.id); if (!t) continue;
+    const i = results.indexOf(old), n = results.length;
+    await check(t);
+    if (results.length === n) continue;   // 重跑没产出结果：保留原来的红
+    const [again] = results.splice(n, 1);
+    if (again.ok) { flaky.push(old.id); results[i] = { ...again, note: '偶发：第一次失败、重跑通过（' + (old.fails[0] || old.why[0] || '').slice(0, 200) + '）' } }
+  }
+  return flaky;
+}
+
 const BROWSER = /^tests\/(frontend|e2e)\//;
 export const pickChanged = (list, files, repo) => list.flatMap(t => {
   const file = files.find(f => BROWSER.test(f) && t.cmd.some(a => String(a) === path.join(repo, f)));
