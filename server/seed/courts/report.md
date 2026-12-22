@@ -1,6 +1,6 @@
 # 免费公共网球场（2026-12-22：区政府官方名单 × OpenStreetMap 位置）
 
-- 区政府官网写明免费的球场 34 处，对上 OSM 位置的 0 处（A 档，会导入、进后台待审核）；没对上 34 处（不导入，见下）
+- 区政府官网写明免费的球场 31 处，对上 OSM 位置的 0 处（A 档，会导入、进后台待审核）；没对上 31 处（不导入，见下）
 - OSM 里另有 202 处像公共场、但区政府没写明免费（线索，不导入）；4298 处排除
 - 和上次比：导入名单新增 0、消失 0
 
@@ -32,12 +32,9 @@
 - KNOX · Flamingo Reserve：区政府页面打不开
 - HOBSONS BAY · Altona Green：区政府页面打不开
 - HOBSONS BAY · Donald McLean Reserve：区政府页面打不开
-- MANNINGHAM · Sheahans Reserve：区政府页面打不开
 - MANNINGHAM · Koonung Park：区政府页面打不开
 - MELTON · Springlake：区政府页面打不开
-- MERRI-BEK · Gowanbrae：区政府页面打不开
 - MONASH · Carlson Reserve：区政府页面打不开
-- MOONEE VALLEY · Debneys Park：区政府页面打不开
 - WHITTLESEA · Epping Recreation Reserve：区政府页面打不开
 - WHITTLESEA · Prism Park：区政府页面打不开
 - WHITTLESEA · Tuttle Recreation Reserve：区政府页面打不开

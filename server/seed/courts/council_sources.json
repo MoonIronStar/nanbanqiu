@@ -1,10 +1,10 @@
 {
- "_说明": "区政府官网写明「免费 / 公共使用、不用付费」的网球场（12-22 逐页读过；只收区政府自己域名的页面）。收集器每次运行都会重新抓页面，名字不在页面上了就不导入。match = 在 OSM 名字 / 所在公园名里必须都出现的词；book = walkin（不用约）/ book（要在区政府系统免费预约）。页面上必须有 free 字样（「available for public use」「no booking」不算）。hold = 区政府写了免费、但这次不自动导入的原因（和俱乐部共用分不出哪几片、正在搬迁等），要人工；courts = 区政府写明的片数（OSM 把俱乐部场也算进去时用）。改这份要写明来源页。12-22 逐个人工核对见 truth.json。",
+ "_说明": "区政府官网写明「免费 / 公共使用、不用付费」的网球场（12-22 逐页读过；只收区政府自己域名的页面）。收集器每次运行都会重新抓页面，名字不在页面上了就不导入。match = 在 OSM 名字 / 所在公园名里必须都出现的词；book = walkin（不用约）/ book（要在区政府系统免费预约）。quote = 页面上逐字核对过的免费原话（小写），每次跑都要在页面上找到这句才算（12-22：页面别处的 free 不算，比如「free barbecues」）。hold = 区政府写了免费、但这次不自动导入的原因（和俱乐部共用分不出哪几片、正在搬迁等），要人工；courts = 区政府写明的片数（OSM 把俱乐部场也算进去时用）。改这份要写明来源页。12-22 逐个人工核对见 truth.json。",
  "sources": [
   {
    "council": "KNOX",
    "url": "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts",
-   "wording": "free to use and no bookings are required",
+   "quote": "free to use and no bookings are required",
    "courts": [
     {
      "name": "Boronia Park",
@@ -81,7 +81,7 @@
   {
    "council": "HOBSONS BAY",
    "url": "https://www.hobsonsbay.vic.gov.au/Community/Sport-and-recreation/How-to-book-a-tennis-court",
-   "wording": "free public access during the day for casual users",
+   "quote": "free public access",
    "courts": [
     {
      "name": "Altona Green",
@@ -102,22 +102,8 @@
   },
   {
    "council": "MANNINGHAM",
-   "url": "https://www.manningham.vic.gov.au/arts-venues-and-recreation/places-and-spaces/find-recreation-facility-or-leisure-centre",
-   "wording": "available for community use and no bookings are required",
-   "courts": [
-    {
-     "name": "Sheahans Reserve",
-     "match": [
-      "sheahans"
-     ],
-     "book": "walkin"
-    }
-   ]
-  },
-  {
-   "council": "MANNINGHAM",
    "url": "https://www.manningham.vic.gov.au/parks/koonung-park",
-   "wording": "community tennis courts that are free for public recreational use",
+   "quote": "free for public recreational use",
    "courts": [
     {
      "name": "Koonung Park",
@@ -131,7 +117,7 @@
   {
    "council": "MELTON",
    "url": "https://www.melton.vic.gov.au/Out-n-About/Leisure-Sport-Recreation/Parks-and-Trails/Parks-Recreation/Springlake-Village-Park",
-   "wording": "a nearby free public tennis court",
+   "quote": "a nearby free public tennis court",
    "courts": [
     {
      "name": "Springlake",
@@ -143,23 +129,9 @@
    ]
   },
   {
-   "council": "MERRI-BEK",
-   "url": "https://active.merri-bek.vic.gov.au/sportsgrounds-and-facilities/",
-   "wording": "open to the community, no booking",
-   "courts": [
-    {
-     "name": "Gowanbrae",
-     "match": [
-      "gowanbrae"
-     ],
-     "book": "walkin"
-    }
-   ]
-  },
-  {
    "council": "MONASH",
    "url": "https://www.monash.vic.gov.au/Things-to-Do/Parks-Recreation/Carlson-Reserve",
-   "wording": "free to use and open to the public",
+   "quote": "free to use and open to the public",
    "courts": [
     {
      "name": "Carlson Reserve",
@@ -171,23 +143,9 @@
    ]
   },
   {
-   "council": "MOONEE VALLEY",
-   "url": "https://mvcc.vic.gov.au/sportsparkplay/montgomery-park/",
-   "wording": "you don't need to book, first come first serve",
-   "courts": [
-    {
-     "name": "Debneys Park",
-     "match": [
-      "debney"
-     ],
-     "book": "walkin"
-    }
-   ]
-  },
-  {
    "council": "WHITTLESEA",
    "url": "https://whittlesea.vic.gov.au/Things-to-see-and-do/Sports-and-leisure/Sports-facilities/Tennis-courts-for-public-use",
-   "wording": "available to use for free",
+   "quote": "available to use for free",
    "courts": [
     {
      "name": "Epping Recreation Reserve",
@@ -216,7 +174,7 @@
   {
    "council": "WYNDHAM",
    "url": "https://www.wyndham.vic.gov.au/node/10795",
-   "wording": "residents can book and play for free / first come first served",
+   "quote": "available for the community to use for free",
    "courts": [
     {
      "name": "Alcock Road Reserve",
@@ -231,7 +189,8 @@
      "match": [
       "cambridge"
      ],
-     "book": "book"
+     "book": "book",
+     "hold": "只有其中几片免费（要预约），其余是俱乐部 / 收费场，OSM 分不出"
     },
     {
      "name": "Holyoake Parade Reserve",
@@ -259,7 +218,8 @@
      "match": [
       "wootten"
      ],
-     "book": "book"
+     "book": "book",
+     "hold": "只有其中几片免费（要预约），其余是俱乐部 / 收费场，OSM 分不出"
     },
     {
      "name": "Williams Landing Boulevard Reserve",
@@ -274,14 +234,16 @@
      "match": [
       "saltwater"
      ],
-     "book": "book"
+     "book": "book",
+     "hold": "只有其中几片免费（要预约），其余是俱乐部 / 收费场，OSM 分不出"
     },
     {
      "name": "Webster St Reserve",
      "match": [
       "webster"
      ],
-     "book": "book"
+     "book": "book",
+     "hold": "只有其中几片免费（要预约），其余是俱乐部 / 收费场，OSM 分不出"
     },
     {
      "name": "Seasons Park",
