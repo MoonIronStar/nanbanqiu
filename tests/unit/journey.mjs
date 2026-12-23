@@ -75,4 +75,21 @@ for (const [name, post] of [['接口拒绝（网络错）', () => Promise.reject
   T(name + '：次数仍记在本机和内存，不回退', h.shown_count === 1 && h.dismiss_count === 1 && me.shown_count === 1 && JSON.parse(store.nbq_jn_prompts).push.dismiss_count === 1, h);
   vm.runInContext('ME=null', w); T(name + '：账号读不到时用本机记录，不会又当首次', vm.runInContext("nbqJnPushDue(nbqJnHist('push'),Date.now())", w) === false);
 }
+// ---- 账号级读写（复核第 6 条）：写到服务器、读服务器记录、被拒不再催 ----
+{
+  const mkW = (me, post) => { const store = {}, ls = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v) } };
+    const w = vm.createContext({ nbqFF: () => true, NBQ_ENV: 'staging', localStorage: ls, sessionStorage: ls, navigator: { userAgent: 'iPhone' }, document: { addEventListener() { }, querySelectorAll: () => [], querySelector: () => null, documentElement: { classList: { add() { } } } }, Image: class { }, setTimeout: () => 0, ME: me, NBQ_NET: { post }, track: () => { }, NBQ_PROMPT_OPEN: 'o', AN_BUILD: 'pwa', pushState: () => w.__st });
+    vm.runInContext('var pushNudgeHTML=function(){return "<card>"}', w); vm.runInContext(src, w); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/pwa/script/0264-旅程接线.js'), 'utf8'), w); return w; };
+  const calls = []; let w = mkW({ id: 'u1' }, (u, b) => { calls.push([u, b]); return Promise.resolve({ ok: true, data: { push: { shown_count: 3, last_shown_at: Date.now() } } }) });
+  vm.runInContext("nbqJnEvent('push','shown')", w); await new Promise(r => setTimeout(r, 20));
+  T('每次记数都写到 /api/me/prompts', calls.length === 1 && calls[0][0] === '/api/me/prompts' && calls[0][1].prompt === 'push' && calls[0][1].event === 'shown', calls);
+  T('服务器回的账号记录盖回内存', vm.runInContext("nbqJnHist('push').shown_count", w) === 3);
+  w = mkW({ id: 'u1', prompts: { push: { shown_count: 3, last_shown_at: Date.now() - 90 * D } } }, () => Promise.resolve({ ok: true })); w.__st = 'ask';
+  T('换设备（本机空）：账号上问满 3 次就不再问', vm.runInContext("nbqJnPushDue(nbqJnHist('push'),Date.now())", w) === false && vm.runInContext("pushNudgeHTML('game')", w) === '');
+  w = mkW({ id: 'u1' }, () => Promise.resolve({ ok: true })); w.__st = 'ask';
+  T('对照：没有账号记录时卡片照出', vm.runInContext("pushNudgeHTML('game')", w) === '<card>');
+  w = mkW({ id: 'u1' }, () => Promise.resolve({ ok: true })); w.__st = 'denied';
+  T('系统拒绝过通知：卡片不再催', vm.runInContext("pushNudgeHTML('game')", w) === '');
+  T('/api/me 读回的 prompts 接到 ME 上', /,prompts:u\.prompts&&/.test(fs.readFileSync(path.join(DIR, 'src/shared/script/0495-接口调用.js'), 'utf8')));
+}
 console.log(`journey: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
