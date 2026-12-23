@@ -12361,7 +12361,8 @@ begin
         update map_places set name = nm, attrs = a, location = loc, suburb = sub, updated_at = now() where id = pid; n_upd := n_upd + 1;
       else n_same := n_same + 1; end if;
     else
-      select z.id into pid from map_places z where z.layer = p_layer and z.status = 'verified' and st_dwithin(z.location, loc, l.dup_m) order by z.location <-> loc limit 1;
+      -- 12-23（二期）：球友提交、还在待审核的点也认（12-22 Carlson 两个就是没认它）；系统导入的待审核点按来源编号认，不在这里
+      select z.id into pid from map_places z where z.layer = p_layer and (z.status = 'verified' or (z.status = 'pending' and z.submitted_by is not null)) and st_dwithin(z.location, loc, l.dup_m) order by z.location <-> loc limit 1;
       if pid is not null then n_link := n_link + 1;
       else
         insert into map_places(layer, kind, name, location, suburb, city, attrs) values (p_layer, (l.kinds->0)->>'k', nm, loc, sub, l.city, a) returning id into pid;
@@ -13681,6 +13682,7 @@ begin
 end $$;
 
 insert into schema_migrations(version) values ('20270130_map_admin_unmerge_edit') on conflict do nothing;
+insert into schema_migrations(version) values ('20270150_map_import_pending_dup') on conflict do nothing;
 
 -- 爽约申诉的补充说明（盘查 打完球之后 P1-5）：接口一直收 note，但函数只校验长度、没有存。加一列并存下来，后台申诉列表可看。
 --   只加列、整体替换一个函数（权限沿用）；可重复执行。回退：列留着无害，函数换回上一版即可。
