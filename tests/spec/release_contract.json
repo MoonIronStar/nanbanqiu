@@ -26,10 +26,11 @@
   "NBQ_MAP_ON": true,
   "NBQ_LOGINSAFE_ON": true,
   "NBQ_KBARIA_ON": true,
-  "NBQ_AOROW_ON": true, "NBQ_AODATE_ON": true
+  "NBQ_AOROW_ON": true, "NBQ_AODATE_ON": true, "NBQ_SBRATIO_ON": false
  },
  "flag_meta": {
   "NBQ_AOROW_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_aorow、后台清单）（Issue #1676）" },
+  "NBQ_SBRATIO_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "正式站打开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_sbratio、后台清单）（Issue #1676）" },
   "NBQ_AODATE_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_aodate、后台清单）（Issue #1676）" },
   "NBQ_PROMPT_COORD_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "T6（#1430）各片接完、真机核对通过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_prompt_coord、后台清单）" },
   "NBQ_SYS_BUDGET_ON": { "owner": "MDD1102", "review_by": "2027-01-13", "remove_when": "真机核对通过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
@@ -87,6 +88,7 @@
  ],
  "storage_known": [
     "nbq_ff_aorow",
+    "nbq_ff_sbratio",
     "nbq_ff_aodate",
     "nbq_avail",
     "nbq_ff_avail",
