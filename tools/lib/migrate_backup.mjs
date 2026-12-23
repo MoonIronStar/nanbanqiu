@@ -7,7 +7,7 @@
 //   · 执行账号读不全的表（行级安全、又不是主人）就停：不留不全的备份
 //   · 表名 = <标签>__<原表名>，标签 = r<运行号>；nbq_backup.runs 记每次备份了什么；超过 keep 天的自动删掉
 //   · 恢复（所有者或会话在 SQL Editor）：select nbq_backup.restore('r<运行号>', '<表>');（见下面 RESTORE_FN 的说明）
-// 用法：node tools/lib/migrate_backup.mjs --run=<运行号> --plan='<JSON>' --files=<逗号分隔> [--max-mb=2048] [--keep-days=30]   → 打印一段 SQL（psql -1 执行）
+// 用法：node tools/lib/migrate_backup.mjs --run=<运行号> --plan='<JSON>' --files=<逗号分隔> [--max-mb=2048] [--db-cap-mb=450] [--keep-days=30]   → 打印一段 SQL（psql -1 执行）
 // 演练（12-23，任务「演练迁移自动备份和恢复」；staging-migrate target=backup-drill / backup-rls 调这两个，连接串经环境变量 PGURL）：
 //   PGURL=<测试库> node tools/lib/migrate_backup.mjs --drill --run=<运行号>   只在测试库：建演练表 → 和 apply 同一套工具备份 → 执行「删一条数据」的演练迁移 → restore → 逐行核对 → 整库备份一次 → 全部清掉
 //   PGURL=<库> node tools/lib/migrate_backup.mjs --rls-check=<测试库|正式库>   只读事务：迁移账号能否读全行级安全的表、能否建 nbq_backup、public 多大。退出 1 = 备份会停
@@ -68,7 +68,9 @@ revoke all on function nbq_backup.restore(text, text, text[], boolean) from publ
 `;
 const IDENT = /^[a-z_][a-z0-9_]{0,62}$/;
 const lit = s => "'" + String(s).replace(/'/g, "''") + "'";
-export function backupSql({ run, attempt = 1, plan, files = [], maxMb = 2048, keepDays = 30 }) {
+// dbCapMb：备份后整个库的上限。12-23 演练查到正式库 public 196MB，整库备份一次就翻倍；正式库在免费档（库上限 500MB，超了 Supabase 把库改成只读，出事处理手册.md §3），
+//   所以默认 450MB 留余量：库现在的大小 + 这次备份 > 上限就停、迁移不执行（停下比把正式库挤成只读好）。升 Pro（8GB）后改大。
+export function backupSql({ run, attempt = 1, plan, files = [], maxMb = 2048, dbCapMb = 450, keepDays = 30 }) {
   if (!/^[0-9]{1,20}$/.test(String(run))) throw new Error('run 要是数字（GitHub 运行号）');
   if (!/^[0-9]{1,4}$/.test(String(attempt))) throw new Error('attempt 要是数字（GITHUB_RUN_ATTEMPT）');
   if (!plan || typeof plan.all !== 'boolean' || !Array.isArray(plan.tables)) throw new Error('plan 格式不对');
@@ -76,7 +78,7 @@ export function backupSql({ run, attempt = 1, plan, files = [], maxMb = 2048, ke
   const calls = plan.calls || [];
   if (!Array.isArray(calls) || calls.some(f => !IDENT.test(f))) throw new Error('函数名不合法');
   if (!plan.all && !plan.tables.length && !calls.length) return '';
-  if (!(maxMb > 0 && maxMb <= 100000) || !(keepDays >= 1 && keepDays <= 365)) throw new Error('max-mb / keep-days 超出范围');
+  if (!(maxMb > 0 && maxMb <= 100000) || !(dbCapMb > 0 && dbCapMb <= 1000000) || !(keepDays >= 1 && keepDays <= 365)) throw new Error('max-mb / db-cap-mb / keep-days 超出范围');
   // 点 Re-run 时运行号不变：标签带上第几次，否则会沿用上一次的旧备份（中间新写入的数据没备到）
   const tag = 'r' + run + (+attempt > 1 ? 'a' + attempt : ''), textArr = a => `array[${a.map(lit).join(', ')}]::text[]`;
   return `-- nbq migrate backup ${tag}
@@ -123,6 +125,8 @@ begin
   select coalesce(sum(pg_total_relation_size(format('public.%I', x)::regclass)
       + coalesce((select sum(pg_total_relation_size(p.relid)) from pg_partition_tree(format('public.%I', x)::regclass) p where p.level > 0), 0)), 0) into tot from unnest(ts) x;
   if tot > ${maxMb}::bigint * 1024 * 1024 then raise exception 'nbq_backup_too_big: % 字节，超过 ${maxMb} MB 上限，迁移没有执行', tot; end if;
+  if pg_database_size(current_database()) + tot > ${dbCapMb}::numeric * 1024 * 1024 then
+    raise exception 'nbq_backup_db_full: 库现在 % MB，这次备份 % MB，合计超过 ${dbCapMb} MB（免费档库上限 500MB，超了库会变只读），迁移没有执行', pg_database_size(current_database()) / 1048576, tot / 1048576; end if;
   -- 行级安全会让复制只拿到一部分行而不报错：执行账号既不能绕过 RLS、又不是表的主人（或表强制 RLS）就停，不留不全的备份
   if not (select r.rolsuper or r.rolbypassrls from pg_roles r where r.rolname = current_user) then
     select string_agg(c.relname, ',') into nm from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -155,6 +159,7 @@ export function rlsFacts(url) {
   const hasRuns = ro(`select to_regclass('nbq_backup.runs') is not null`) === 't';
   return { user, su: su === '1', bypass: bypass === '1', create: create === '1', blocked, rlsN: +ro(`select count(*) ${tbl}`),
     size: ro(`select pg_size_pretty(coalesce(sum(pg_total_relation_size(c.oid)), 0)) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'm')`),
+    dbMb: +ro(`select pg_database_size(current_database()) / 1048576`), publicMb: +ro(`select (coalesce(sum(pg_total_relation_size(c.oid)), 0) / 1048576)::bigint from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'm')`),
     hasSchema: ro(`select to_regnamespace('nbq_backup') is not null`) === 't',
     runs: hasRuns ? ro(`select count(*) || ' 次备份记录，最近 ' || coalesce(to_char(max(made_at) at time zone 'Australia/Melbourne', 'YYYY-MM-DD HH24:MI'), '无') from nbq_backup.runs`) : '还没有 nbq_backup' };
 }
@@ -165,7 +170,7 @@ export function rlsReport(label, f) {
   const lines = [`## ${label}迁移账号：\`${f.user}\``, `- 行级安全：${verdict}`,
     `- 建 nbq_backup（库上 CREATE 权限）：${f.create ? '能' : f.hasSchema ? '不能，但 nbq_backup 已经建好' : '**不能**，第一次备份会失败'}`,
     `- 恢复时关触发器 / 外键检查（要超级用户）：${f.su ? '能' : '不能，恢复时触发器照常触发（见 出事处理手册.md §3）'}`,
-    `- public 体积 ${f.size}（备份上限 2GB）；${f.runs}`];
+    `- public 体积 ${f.size}，整个库 ${f.dbMb} MB；整库备份后约 ${f.dbMb + f.publicMb} MB（备份后上限 450MB，${f.dbMb + f.publicMb > 450 ? '**整库备份会停**' : '整库备份放得下'}）；${f.runs}`];
   return { ok: full && (f.create || f.hasSchema), text: lines.join('\n') + '\n' };
 }
 
@@ -253,7 +258,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   try {
     const sql = backupSql({ run: val('run'), attempt: val('attempt') || 1, plan: JSON.parse(val('plan') || 'null'), files: (val('files') || '').split(',').filter(Boolean),
-      maxMb: +(val('max-mb') || 2048), keepDays: +(val('keep-days') || 30) });
+      maxMb: +(val('max-mb') || 2048), dbCapMb: +(val('db-cap-mb') || 450), keepDays: +(val('keep-days') || 30) });
     process.stdout.write(sql);
   } catch (e) { console.error('migrate_backup: ' + e.message); process.exit(2) }
 }
