@@ -80,7 +80,8 @@ try {
   // ---------- 聊天 ----------
   r = await call(U.A, `select api_thread_dm($1)`, [U.B]); const dm = r.v; T('打开私信', r.ok, r);
   r = await call(U.B, `select api_thread_dm($1)`, [U.A]); T('对方打开是同一个对话', r.ok && r.v === dm, r);
-  r = await call(U.C, `select api_thread_dm($1)`, [U.H]); T('屏蔽了我的人 → blocked', is(r, 'blocked'), r);
+  r = await call(U.C, `select api_thread_dm($1)`, [U.H]); T('设了不再碰面的人那边：照常打开对话（不露出）', r.ok, r);
+  r = await call(U.H, `select api_thread_dm($1)`, [U.C]); T('我设的 → blocked', is(r, 'blocked'), r);
   r = await call(U.A, `select api_message_send($1,'周六见')`, [dm]); T('发消息', r.ok, r);
   r = await call(U.A, `select api_message_send($1,'加我 www.example.com')`, [dm]); T('发链接 → message_link', is(r, 'message_link'), r);
   r = await call(U.A, `select api_message_send($1,'看这里 https://x.cn/a')`, [dm]); T('发 https 链接 → message_link', is(r, 'message_link'), r);

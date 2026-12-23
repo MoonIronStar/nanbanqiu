@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 import os from 'os';
 import { execFileSync, spawnSync } from 'child_process';
-import { check, checkFile, stripComments, lex, additiveIssues, irreversibleIssues, backupPlan, autoProdDecision, MIG_NAME, definedFunctions, overwriteIssues } from '../../tools/staging_migrate_check.mjs';
+import { check, checkFile, stripComments, lex, additiveIssues, irreversibleIssues, backupPlan, batchPlan, autoProdDecision, MIG_NAME, definedFunctions, overwriteIssues } from '../../tools/staging_migrate_check.mjs';
 import { cleanGitEnv } from '../lib/git_env.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x) : '')) };
 const DIR = process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -135,6 +135,14 @@ manual('删表', `drop table users;`);
 // 独立复核 0c19ff1 的反例
 manual('建表接 as select', `create table if not exists t(x) as select old_f();`);
 manual('建表接 with 删数据', `create table if not exists t(x) as with d as (delete from users returning id) select id from d;`);
+for (const [name, sql] of [['列清单', 'create table t2(id, nick) as with d as (delete from users returning *) select * from d;'],
+  ['with 选项', 'create table t3 with (fillfactor=70) as with d as (delete from users returning *) select * from d;'],
+  ['查询套括号', 'create table t4 (id) as (with d as (delete from users returning id) select id from d);'],
+  ['unlogged', 'create unlogged table t5 (id) as with d as (delete from users returning id) select id from d;']]) {
+  const issues = irreversibleIssues(sql), p = batchPlan([sql], issues);
+  T(`建表接删数据（${name}）→ 整库备份`, p.all === true, JSON.stringify(p)) }
+T('带列清单的建表里调函数也记进 calls', (batchPlan(['create table t(a) as select wipe()'], []).calls || []).includes('wipe'));
+T('生成列不算建表接查询', irreversibleIssues('create table g (a int, b int generated always as (a * 2) stored, c text default cast(1 as text));').length === 0);
 manual('inherits', `create table if not exists t (x int) inherits (users);`);
 manual('同名旧视图', `create table if not exists v_contacts(a int); grant select on v_contacts to nbq_user;`);
 manual('重载只收回一个', `create function n() returns int language sql security definer set search_path = public as $$ select 1 $$;
@@ -188,7 +196,12 @@ T('prod-check 在不要审批的 production 环境', /^    environment: producti
 T('prod-check 对库只有一条 select', chk.split('\n').filter(l => /\bpsql "/.test(l)).length === 1 && /-c "select version from schema_migrations"/.test(chk));
 T('auto-prod 只在 action=run 时跑', /if: github\.event_name == 'push' && needs\.prod-check\.outputs\.action == 'run'/.test(auto2) && /environment: production-migrate/.test(auto2));
 T('auto-prod 执行前 --final 再判一次', /--auto-prod --final/.test(auto2) && auto2.indexOf('--auto-prod') < auto2.indexOf('-- auto-prod: $f'));
-T('手动只读核对（target=check）：不跑测试库作业、不进要审批的环境', /options: \[staging, production, check\]/.test(YML) && /inputs\.target == 'staging'/.test(job('migrate')) && /inputs\.target == 'check'/.test(chk));
+T('手动只读核对（target=check）：不跑测试库作业、不进要审批的环境', /options: \[staging, production, check[,\]]/.test(YML) && /inputs\.target == 'staging'/.test(job('migrate')) && /inputs\.target == 'check'/.test(chk));
+// 12-23 执行前备份的演练（target=backup-drill / backup-rls）：演练只碰测试库；正式库只读事务，用 apply 同一个环境的账号
+{ const dr = job('backup-drill'), rl = job('backup-rls');
+  T('backup-drill 只在 target=backup-drill 跑、只进 staging 环境、不碰正式库连接串', /inputs\.target == 'backup-drill'/.test(dr) && /^    environment: staging$/m.test(dr) && !/NBQ_DB_URL_PROD/.test(dr) && /migrate_backup\.mjs --drill/.test(dr));
+  T('backup-rls 只跑 --rls-check（只读），正式库用 production-migrate 的账号', /inputs\.target == 'backup-rls'/.test(rl) && /env: production-migrate/.test(rl) && /--rls-check=/.test(rl) && !/--drill|psql "/.test(rl));
+  T('新增的两个 target 不会让 migrate / plan / prod-check 跑', !/backup-/.test(job('migrate').split('\n').find(l => /^    if:/.test(l)) || '') && !/backup-/.test(chk.split('\n').find(l => /^    if:/.test(l)) || '') && !/backup-/.test(job('plan').split('\n').find(l => /^    if:/.test(l)) || '')); }
 // #1264 独立复核补的两处（变异存活）：去掉任一保护，上面的断言原来都还是绿的
 T('auto-prod 执行每个文件前要求测试库已记录', /grep -qxF "\$\{f%\.sql\}" \/tmp\/stg\.txt \|\| \{[^}]*exit 1/.test(auto2));
 T('测试库迁移失败时 prod-check 仍要跑（好 @ 人）', /if: \$\{\{ !cancelled\(\) && /.test(chk));
@@ -204,6 +217,27 @@ T('没有 approve 作业、不进 production-migrate-manual、apply 不等人批
   T('apply：执行前用 todo 里的文件算备份计划并备份，在「执行到正式库」之前', iB > 0 && iE > iB && /xargs node tools\/staging_migrate_check\.mjs --backup-plan/.test(apply2.slice(0, iE)) && /\/tmp\/todo\.txt/.test(apply2.slice(apply2.indexOf('执行前自动备份'), iE)));
   T('apply：备份失败就退出（迁移不执行）', /psql "\$PROD"[^\n]*-1 -f \/tmp\/backup\.sql[^\n]*\|\| \{[^}]*exit 1/.test(apply2) && /migrate_backup\.mjs[^\n]*\|\| \{[^}]*exit 1/.test(apply2)) }
 // 备份计划：点得出表名就只备份这些表，点不出就整个 public
+// —— 对抗用例（复盘 S3）：静态判定是执行前仅剩的闸门之一。want = 'block'（安全检查拦下）/ 'all'（整库备份）/ 表名 / 'none'（不用备份）/ '?f'（交给库里核对函数 f）
+{ const got = sql => { const c = check(sql); if (c.length) return 'block';
+    const p = batchPlan([sql], irreversibleIssues(sql)); return p.all ? 'all' : [p.tables.join(), ...(p.calls || []).filter(f => f === 'job').map(f => '?' + f)].filter(Boolean).join(' ') || 'none' };
+  for (const [sql, want] of [
+    ['DELETE FROM Users;', 'users'], ['delete/*x*/from/*y*/users;', 'users'], ['delete from\n-- c\nusers;', 'users'], ['del/**/ete from users;', 'block'],
+    ['delete from "users";', 'block'], ['Drop Table If Exists A, B Cascade;', 'a,b'], ['truncate a, public.b cascade;', 'block'], ['do $$ begin truncate a cascade; end $$;', 'a'],
+    ['do $tag$ begin delete from users; end $tag$;', 'users'], ['do $$ begin if job() then null; end if; end $$;', '?job'], ['do $$ declare v int; begin v := job(); end $$;', '?job'],
+    ['do $$ begin delete from o; merge into m using o on true when matched then delete; end $$;', 'all'],
+    ['do $$ begin merge into m using o on m.id = o.id when not matched then insert values (o.id); end $$;', 'all'],
+    ['merge into a using b on a.id = b.id when matched then delete;', 'block'],
+    ['create table t as with d as (delete from users returning *) select * from d;', 'all'], ['create table t as with d as (update users set a = 1 returning *) select * from d;', 'all'],
+    ['create table t as select job();', '?job'], ['insert into a(x) select x from job();', '?job'], ['create index i on a (job(x));', '?job'],
+    ['alter table a add column d int default job();', '?job'], ['update a set b = 1 where job();', 'a ?job'],
+    ["select setval('s', 1);", 'all'], ['with x as (select job()) select 1;', 'all'], ['drop sequence s cascade;', 'all'], ['alter type t drop attribute a;', 'all'],
+    ['alter table a rename column b to c;', 'none'], ['alter table a rename to b;', 'none'], ["alter type t rename value 'a' to 'b';", 'none'],
+    ['alter table a drop c;', 'a'], ['alter table if exists only a drop c cascade;', 'a'], ['alter table a drop column if exists c, add column d int;', 'a'],
+    ['alter table a alter c type int;', 'a'], ['alter table a alter column c set data type int;', 'a'], ['alter table a drop constraint pk cascade;', 'none'],
+    ['insert into a select 1; delete from b; drop view v;', 'b'], ['begin; delete from a; commit;', 'a'],
+    ['explain analyze delete from a;', 'block'], ['copy a from stdin;', 'block'], ['drop owned by x;', 'block'], ['values (job());', 'block'], ['call p();', 'block'], ['refresh materialized view m;', 'block'],
+  ]) { const g = got(sql); T('对抗：' + sql.replace(/\n/g, ' ').slice(0, 60) + ' → ' + want, g === want, g) } }
+
 { const bp = sql => backupPlan(irreversibleIssues(sql));
   T('备份计划：delete / 删列 / 删表 / update 点名', bp('delete from a where x; alter table b drop column c; drop table if exists d; update public.e set y = 1;').tables.join() === 'a,b,d,e');
   T('备份计划：insert … do update 只算目标表（不把 do update 的 set 当表）', bp('insert into a(id) values (1) on conflict (id) do update set id = 2;').tables.join() === 'a');
@@ -229,6 +263,12 @@ rev('do 块只加约束（#1580 那种 if not exists 判断）', `do $$ begin if
 const IMP = `select map_import('court', 'osm', 'osm 2026-12-21', '[{"refs":["osm:node/1"],"name":"O''Neil; delete"}]'::jsonb);`;
 rev('map_import 数据导入', `${IMP}\ninsert into schema_migrations(version) values ('20270107_x') on conflict do nothing;`);
 rev('真实的球场导入迁移', fs.readFileSync(path.join(DIR, 'server/migrations/20270107_courts_osm_20261221.sql'), 'utf8'));
+// 12-23：球场名里的 Grant + 网址里的 to（J.K Grant Reserve … Things-to-do）曾被当成「grant … to」拦下（二期导入 #1801）
+const IMP2 = `select map_import('court', 'osm', 'council 2026-12-23', '[{"name":"J.K Grant Reserve Tennis Courts","why":["https://www.hume.vic.gov.au/Things-to-do/x"]}]'::jsonb);`;
+rev('map_import 数据里有 grant … to 字样（球场名 / 网址）', IMP2);
+irr('map_import 数据放行，但同一文件别处真的 grant 角色 to 角色照拦', `${IMP2}\ngrant nbq_admin to nbq_user;`);
+irr('不是 map_import 的 select，字符串里的 grant … to 照拦', `select other_fn('grant postgres to nbq_user');`);
+irr('同一文件改了 map_import 再调（数据里有 grant）照拦', `create or replace function map_import(a text, b text, c text, d jsonb) returns int language sql as $$ select 1 $$;\n${IMP2}`);
 irr('map_import 参数里调别的函数', `select map_import('court', 'osm', 'x', wipe()::jsonb);`);
 irr('map_import 后面还带别的调用', `select map_import('court', 'osm', 'x', '[]'::jsonb), wipe();`);
 irr('撤回导入（删数据）', `select map_import_undo(1);`);
@@ -308,5 +348,12 @@ select 'create function c3()';`);
   const bad = vs.flatMap((v, i) => overwriteIssues({ todo: [v + '.sql'], applied: new Set(vs.slice(0, i)), fileOf: real }).issues);
   T(`真实迁移（${vs.length} 个）按编号顺序执行：没有误拦`, bad.length === 0, bad);
 }
+
+// —— 过时的审批说法不许回来（复盘 A1；现状 = ADR 0012 补充 15：不人工批）。ADR、决定台账、历史归档记当时的事，不查
+{ const OLD = [/撤不回的?(迁移)?[^。\n]{0,6}(走|留)人工批/, /撤不回的[^。\n]{0,6}(先等|要|停在)[^。\n]{0,40}批/, /批准前请看/, /正式库由所有者跑/, /含数据库改动的 PR（先在正式库跑迁移/, /撤不回迁移批准后/, /撤不回的[（(][^）)\n]*[）)][^。\n]{0,8}(等|要)[^。\n]{0,10}批/, /批准后才执行/];
+  const files = execFileSync('git', ['-c', 'core.quotepath=off', 'ls-files', 'tools', '.github', '.claude/skills', 'docs', '*.md'], { cwd: DIR, encoding: 'utf8' }).split('\n')
+    .filter(f => /\.(md|mjs|sh|yml)$/.test(f) && !/(^|\/)(adr|历史|复盘|owner_todos)\/|决定台账|_历史|逃逸缺陷|escapes/.test(f));
+  const hits = files.flatMap(f => { const t = fs.readFileSync(path.join(DIR, f), 'utf8'); return OLD.filter(r => r.test(t)).map(r => f + ' ' + r.source) });
+  T('当前文档 / 提示里没有过时的「迁移要人批」说法', files.length > 50 && !hits.length, hits) }
 
 console.log(`staging_migrate_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
