@@ -19,8 +19,8 @@ export function sqlOf(cand, num) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('candidates.json 缺 osm_base（OSM 数据日期）');
   const items = cand.items.filter(x => x.tier === 'A' || x.tier === 'B')
     .map(x => ({ refs: x.refs, name: x.name, lat: x.lat, lng: x.lng, tier: x.tier, why: x.why, attrs: x.attrs }));
-  const ver = `${num}_courts_council_${day.replace(/-/g, '')}`, label = 'council ' + day;
-  const sql = [`-- 免费公共网球场自动导入（server/seed/courts/seed.mjs 生成，请勿手改）：区政府官网写明免费、对上 OpenStreetMap ${day} 位置的 ${items.length} 处，全部进后台待审核。`,
+  const ver = `${num}_courts_council_${day.replace(/-/g, '')}`, label = 'council ' + day, nb = items.filter(x => x.tier === 'B').length, nv = items.filter(x => /^vicmap:/.test(x.refs[0] || '')).length;
+  const sql = [`-- 免费公共网球场自动导入（server/seed/courts/seed.mjs 生成，请勿手改）：区政府官网写明免费、对上 OpenStreetMap ${day} 位置的 ${items.length} 处${nb ? `（其中 B 档 ${nb} 处：区政府只写公共球场，费用留空；位置来自 Vicmap 的 ${nv} 处）` : ''}，全部进后台待审核。`,
     '-- 先撤回 12-21 只靠 OSM 导入的批次（抽查准确率约 45%）：只删没人审过、没人发过帖的待审核点。',
     `select map_import_undo(id) from map_import_runs where layer = 'court' and source = 'osm' and label like 'osm %';`,
     '-- 可重复运行：map_import 按来源编号认点，没人动过的待审核点才会更新；已审核 / 驳回的不动。位置 © OpenStreetMap contributors（ODbL）。',
