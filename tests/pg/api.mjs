@@ -152,7 +152,7 @@ try {
   const IV = (to, extra = {}) => JSON.stringify({ to_user: to, starts_at: t18, ends_at: new Date(+new Date(t18) + 90 * 6e4).toISOString(), venue_id: V, game_type: 'singles', ...extra });
   r = await call(U.B, `select api_invite($1)`, [IV(U.B)]); T('不能约自己 → invite_self', is(r, 'invite_self'), r);
   r = await call(U.H, `select api_invite($1)`, [IV(U.C)]); T('屏蔽 → blocked', is(r, 'blocked'), r);
-  r = await call(U.C, `select api_invite($1)`, [IV(U.H)]); T('对方屏蔽了我 → blocked', is(r, 'blocked'), r);
+  r = await call(U.C, `select api_invite($1)`, [IV(U.H)]); T('对方设了不再碰面 → invite_closed（与对方关闭邀约相同，看不出来）', is(r, 'invite_closed'), r);
   r = await call(U.B, `select api_invite($1)`, [IV(U.P)]); T('对方不接受邀约 → invite_closed', is(r, 'invite_closed'), r);
   r = await call(U.B, `select api_invite($1)`, [IV(U.Q)]); T('对方只接受一起打过的人 → invite_played_only', is(r, 'invite_played_only'), r);
   r = await call(U.X, `select api_invite($1)`, [IV(U.H)]); T('对方对我「少遇到」→ invite_closed', is(r, 'invite_closed') && r.detail === 'less', r);
