@@ -51,8 +51,16 @@ function initScript({ ts, seed }) {
     const roots = () => [document, ...[...document.querySelectorAll('*')].filter(e => e.shadowRoot).map(e => e.shadowRoot)];
     // 进行中、会在 dl 之前结束的动画（无限循环的、dl 之后才结束的不算：原来的固定等待也等不到它们结束）
     const busy = (a, dl) => { if (a.playState !== 'running') return false; try { const t = a.effect.getComputedTiming(), left = (t.endTime - t.localTime) / (a.playbackRate || 1); return isFinite(left) && now() + left <= dl } catch (_) { return false } };
+    // 在途的接口请求（#1280）：发出不到 NET_YOUNG 毫秒的算「还没安静」；挂得更久的是测试故意扣住的响应，不等。埋点不算
+    const net = new Set(), of = window.fetch, NET_YOUNG = 2000;
+    if (of) window.fetch = function (i, ...a) {
+      let p = ''; try { p = new URL((i && i.url) || i, location.href).pathname } catch (_) {}
+      const r = of.call(this, i, ...a); if (!p.startsWith('/api/') || p === '/api/events') return r;
+      const e = { t: now() }; net.add(e); // 把结果 / 异常原样传下去：直接 r.then 会把失败标成「已处理」，页面漏接的 fetch 错误就不报 pageerror 了
+      return r.then(v => { net.delete(e); return v }, x => { net.delete(e); throw x }) };
+    window.__nbqNet = () => [...net].some(e => now() - e.t < NET_YOUNG);
     // dl = 这次最多等到什么时候（页面时间）；只看那之前会到期的
-    window.__nbqQuiet = dl => ![...pend.values()].some(d => d <= dl) && !roots().some(r => r.getAnimations().some(a => busy(a, dl)));
+    window.__nbqQuiet = dl => !window.__nbqNet() && ![...pend.values()].some(d => d <= dl) && !roots().some(r => r.getAnimations().some(a => busy(a, dl)));
     // 页面里用的版本（测试在 page.evaluate 里等）：自己用原始 setTimeout，不算进待执行
     window.__nbqSettle = cap => new Promise(res => { const dl = now() + cap; let q = 0; const tick = () => { if (now() >= dl) return res();
       if (window.__nbqQuiet(dl)) { if (++q >= 2) return res() } else q = 0; st.call(window, tick, 50) }; st.call(window, tick, 50) });
@@ -87,6 +95,11 @@ Module._load = function (request, parent, isMain) {
       try { await page.waitForFunction(([key, cap]) => { if (window.__nbqK !== key) { window.__nbqK = key; window.__nbqDL = performance.now() + cap; window.__nbqQ = 0 }
         if (!window.__nbqQuiet || !window.__nbqQuiet(window.__nbqDL)) { window.__nbqQ = 0; return false } return ++window.__nbqQ >= 2 }, [key, cap], { timeout: cap, polling: 50 }) }
       catch (e) { if (process.env.NBQ_SETTLE_DEBUG) console.log('[settle 等满]', JSON.stringify(await page.evaluate(() => window.__nbqWhy && window.__nbqWhy(window.__nbqDL + 1e9)).catch(() => 'nav'))); const left = cap - (Date.now() - t0); if (left > 0 && !page.isClosed()) await page.waitForTimeout(left) }   // 超时 = 等满；页面跳转等其他情况：把剩下的时间等完
+      // cap 到了接口还在路上（慢机器 / 短 cap）：等它回来，再给页面一次画出来的机会（#1280）
+      if (await page.evaluate(() => !!(window.__nbqNet && window.__nbqNet())).catch(() => false)) {
+        const back = await page.waitForFunction(() => !window.__nbqNet(), null, { timeout: 4000, polling: 50 }).catch(() => null);   // 4 秒还没回 = 不再等（settle 从不抛错）
+        if (back) await page.evaluate(() => window.__nbqSettle && window.__nbqSettle(500)).catch(() => {});
+      }
       SETTLE.n++; SETTLE.cap += cap; SETTLE.used += Date.now() - t0;
     };
     // 9. 等条件成立（11-10）：page.until(条件, 最多毫秒) 按真实时间等，每 100 毫秒查一次，成立返回 true、到时返回 false。
