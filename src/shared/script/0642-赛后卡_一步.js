@@ -64,6 +64,6 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   if(k==='next'){r1Invite(gid,uid);return}
   if(k==='close'){UF_CLOSE();UF_RENDER();return}
   if(k==='note'){UF_OPEN(rc2HTML(gid,'row'));return}
-  if(k==='feel'){const key=gid+'|'+ME.id,a=AFTER[key]=AFTER[key]||{},v=b.dataset.v,paint=()=>{const x=document.querySelector('.r1a');if(x)x.querySelectorAll('[data-r1="feel"]').forEach(n=>n.classList.toggle('on',n.dataset.v===a.feel))};
+  if(k==='feel'){const key=gid+'|'+ME.id,a=AFTER[key]=AFTER[key]||{},v=b.dataset.v,paint=()=>{const x=document.querySelector('.r1a'),now=(AFTER[key]||{}).feel;if(x)x.querySelectorAll('[data-r1="feel"]').forEach(n=>n.classList.toggle('on',n.dataset.v===now))   /* 读回会换掉 AFTER[key] 这个对象，不能读点击时抓的 a */};
     if(nbqOn()){if(a.feel!==v)nbqRecapFeel(gid,v).then(paint);return}
     a.feel=a.feel===v?null:v;paint()}},true);
