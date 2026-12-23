@@ -153,7 +153,7 @@ async function swSends(n) {
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
     // ⑩：正开着这个会话、输入框里打了一半，又点同一会话的推送：不收弹层、草稿还在（#1067 第 1 项）
     { const s = await open('', {}); T(tag('⑩ 前置：登录和会话读入'), await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1))); await idle();
-      await s.pg.evaluate(t => openThread(t), T1); const shown = await s.until(async () => (await s.at()).chat); T(tag('⑩ 前置：会话已打开'), shown, await s.at());
+      await s.pg.evaluate(t => openThread(t), T1); const shown = await s.until(async () => (await s.at()).chat && reads(s) === 1); T(tag('⑩ 前置：会话已打开'), shown, await s.at());
       await s.pg.fill('#cxIn', '写到一半的草稿'); s.S.api.length = 0; await s.swMsg(N_CHAT); T(tag('⑩ 开着同一会话点推送：标已读'), await s.until(async () => reads(s) === 1), s.S.api); await idle();
       const st = await s.pg.evaluate(() => ({ v: (document.querySelector('#cxIn') || {}).value, on: cxOn(UI.__t || CXCUR) }));
       T(tag('⑩ 开着同一会话点推送：草稿还在、会话没被收掉'), st.v === '写到一半的草稿' && st.on, st);
