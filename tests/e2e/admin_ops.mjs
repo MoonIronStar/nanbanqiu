@@ -162,6 +162,11 @@ try {
     T('3b.10 撤销合并：库里回到已上线、不再指向目标，来源编号还挂在它身上', await until(async () => { const r = await one(`select status, merged_into from map_places where id=$1`, [D.id]); return r.status === 'verified' && r.merged_into === null })
       && (await one(`select place_id from map_place_sources where ref='osm:way/9'`)).place_id === D.id);
     T('3b.11 撤销后「已合并」里没有了', await until(async () => /这里还没有地点/.test(await txt(p, '#page'))));
+    await reload(p); await goPage(p, 'review');
+    T('3b.11a 整页刷新后：改过的名字、费用还在，撤销合并的点回到已上线', await until(async () => { const t = await txt(p, '#page'); return /Princes Park 球场/.test(t) && /免费/.test(t) && /导入的 Carlson/.test(t) }));
+    { const o = await session('han@x.com'); await goPage(o.p, 'review');
+      T('3b.11b 换一个管理员账号、换一个浏览器登录：看到的也是改过的信息和撤销后的点', await until(async () => { const t = await txt(o.p, '#page'); return /Princes Park 球场/.test(t) && /4 片/.test(t) && /导入的 Carlson/.test(t) }));
+      T('3b.11c 换账号那边没有页面错误', !o.pe.length, o.pe); await o.ctx.close() }
     await p.click('[data-mpm="layer"][data-v="wall"]');
     T('3b.12 切到网球墙：重读、没有地点时说明', await until(async () => /这里还没有地点/.test(await txt(p, '#page'))));
     T('3b.13 没有页面错误', !pe.length, pe); await ctx.close();
