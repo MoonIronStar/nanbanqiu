@@ -1,5 +1,5 @@
 {
  "id": "after-game-land",
- "title": "「打完球之后」这批只差合并（自动模式 12-23 又拦了 land_pr.sh，拒绝原因：Destructive or Unwanted Actions）。顺序：#1771 #1768 #1770 #1766 #1764 #1668 #1772 #1778 #1779 #1767 #1712 #1765，再 #1784 #1785（先改指向 main）。另有只改测试的 #1788（随时可合）。#1764 #1668 已是 Ready；其余是草稿（非草稿每人限 2 个，合一个转一个，CI 那时才跑）。每个在电脑上：切到该 PR 分支并 git pull，NBQ_LOCAL_VIA_CI=1 bash tools/land_pr.sh <号>；带迁移的会自动跑正式库。或按 allow-land-pr-or-merge-flow-fix 第②项放行后让会话合",
+ "title": "「打完球之后」这批只差合并（自动模式 12-23 又拦了 land_pr.sh，拒绝原因：Destructive or Unwanted Actions）。顺序：#1771 #1768 #1770 #1766 #1764 #1668 #1772 #1778 #1779 #1767 #1712 #1765，再 #1784 #1785 #1792（依次先改指向 main）。另有只改测试的 #1788（随时可合）。#1764 #1668 已是 Ready；其余是草稿（非草稿每人限 2 个，合一个转一个，CI 那时才跑）。每个在电脑上：切到该 PR 分支并 git pull，NBQ_LOCAL_VIA_CI=1 bash tools/land_pr.sh <号>；带迁移的会自动跑正式库。或按 allow-land-pr-or-merge-flow-fix 第②项放行后让会话合",
  "blocks": "打完球之后这批进正式站"
 }
