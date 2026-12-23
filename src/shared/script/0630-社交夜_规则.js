@@ -51,8 +51,12 @@ const snKm=k=>k==null||k===''||!isFinite(+k)?'':(+k<1?'1 公里内':(+k<10?(+k).
 const snCan=x=>{const g=snGroup(x);if(g==='go')return x.visitors==='trial'?'可以先体验，不用报名':'能去，不用报名';
   if(g==='ask')return x.access==='booking'?'能去，要先订位':x.access==='season_team'?SN_ACC.season_team:'能去，要先报名';
   return x.visitors==='guest'?'要会员带着去':x.visitors==='sub_only'?'非会员只能当替补':x.visitors==='no'||x.access==='members'?'只给会员':'能不能去，官网没写'};
-// 详情底部的主按钮：nav 导航 / join 报名链接 / site 官网 / '' 不放。能直接去的就导航过去；要报名 / 订位的依次找报名链接、官网、导航；只给会员的只给官网
-const snAct=(x,has)=>{if(has.call&&snGroup(x)!=='no')return 'call';const g=snGroup(x),order=g==='go'?['nav','site']:g==='ask'?['join','site','nav']:['site'];return order.find(k=>has[k])||''};
+// 详情底部的主按钮（从上往下取第一个）：只给会员 / 能不能去没写 = 不放；公共假期且有电话 call；要订位 / 报名且有链接 join / site；其他不放。不放导航（12-23 所有者定）
+const snAct=(x,has)=>{const g=snGroup(x);if(g==='no')return '';if(has.call)return 'call';return g==='ask'?(has.join?'join':has.site?'site':''):''};
+// 详情的价格两栏：查到哪个放哪个，0 = 免费
+const snPrices=x=>[['会员',x.fee_member],['非会员',x.fee_visitor]].filter(r=>r[1]!=null&&r[1]!==''&&isFinite(+r[1])).map(r=>[r[0],+r[1]?'$'+(+r[1]):'免费']);
+// 能当「原网页」的链接：按顺序取第一个 https 的；总会网站首页和它的短链不算（点进去看不到这条信息）
+const snSite=list=>list.find(u=>{const m=/^https:\/\/([^/?#]+)(\/[^/?#]*)?(.*)$/.exec(typeof u==='string'?u:'');return !!m&&!(/^(www\.)?tennis\.com\.au$/i.test(m[1])&&!(m[3]&&m[3]!=='/'))})||'';
 /* ===== 假期：俱乐部在假期常停办或改时间。公共假期按维州规则现算（哪年都不用人维护）；只有墨尔本，悉尼上线时要按城市分 ===== */
 const snUTC=(y,m,d)=>new Date(Date.UTC(y,m-1,d)),snISO=u=>u.toISOString().slice(0,10);
 const snNth=(y,m,wd,n)=>snUTC(y,m,1+(wd-snUTC(y,m,1).getUTCDay()+7)%7+7*(n-1));
