@@ -8,7 +8,7 @@ const CASES = [
   ['request', 'han', 'game'], ['approved', 'jason', 'game'], ['rejected', 'jason', 'game'], ['expired', 'jason', 'game'], ['full', 'jason', 'game'],
   ['joined', 'han', 'game'], ['player_left', 'han', 'game'], ['game_cancelled', 'jason', 'game'], ['postponed', 'jason', 'game'], ['changed', 'jason', 'game'],
   ['reopen', 'jason', 'game'], ['follow_game', 'jason', 'game'],
-  ['soon', 'jason', 'sheet:分钟后开打'], ['soon_left', 'jason', 'game'], ['unfilled', 'han', 'sheet:还缺'], ['noshow', 'jason', 'sheet:没到场'],
+  ['soon', 'jason', 'sheet:分钟后开打'], ['soon_left', 'jason', 'game'], ['unfilled', 'han', 'sheet:还缺'], ['noshow', 'jason', 'sheet:你到了吗'],
   ['account_status', 'jason', 'me+sheet:账号暂停中'], ['account_status_stale', 'jason', 'me'], ['gone', 'jason', 'toast:已不存在'],
 ];
 (async () => {

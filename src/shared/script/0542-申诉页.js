@@ -1,7 +1,7 @@
 /* 打完之后 P1-5 / 已定 7：第一步只问「你到了吗」，后果点开才看；选原因、写一句说明、确认后提交；提交过的按状态显示结果。说明框放在第二步靠上（原因按钮下面的话键盘会挡住它）。
  * 后果按代码里实际执行的写（场次不计、赴约率、近 90 天次数对等级的上限）；暂停账号要后台人工处理，不在这里写。
- * 结果通知另做（#1712），这里不说「会通知你」。开关：预览站开、正式站关（本机 nbq_ff_appeal2=1 / 0；远程 off_appeal2）。 */
-const NBQ_APPEAL2_ON=nbqFF('NBQ_APPEAL2_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_appeal2');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
+ * 结果通知另做（#1712），这里不说「会通知你」。开关：默认开（本机 nbq_ff_appeal2=1 / 0；远程 off_appeal2）。 */
+const NBQ_APPEAL2_ON=nbqFF('NBQ_APPEAL2_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_appeal2');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
 const APL={gid:null,why:null,note:'',busy:false};
 const APL_WHY=[['came','我到了'],['told','我提前说过来不了'],['other','其他情况']];
 const APL_COST='这场不计入你的场次，球员卡上的赴约率会下降；近 90 天满 2 次，球友等级最高到 Lv3，满 4 次最高到 Lv2。';
@@ -23,6 +23,7 @@ const _aplOld=nsAppeal;nsAppeal=function(gid){return NBQ_APPEAL2_ON?aplOpen(gid)
 async function aplSend(){const gid=APL.gid,reason=APL.why,note=APL.note;
   if(nbqOn())return nbqNoshowAppeal(gid,reason,note);
   NS_APPEAL[nsKey(gid,ME.id)]={reason,note,at:Date.now(),status:'pending'};
+  track('noshow_appeal',{game_id:gid,reason});   // 演示模式和旧申诉页一样记埋点（真实模式在 nbqNoshowAppeal 里记）
   return true}
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-apl]');if(!b||!ME)return;e.stopPropagation();e.preventDefault();
   const k=b.dataset.apl,el=document.getElementById('aplNote');if(el)APL.note=el.value.trim().slice(0,200);
