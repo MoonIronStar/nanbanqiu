@@ -1,0 +1,5 @@
+{
+ "id": "after-game-device-check",
+ "title": "真机看预览站并在 PR 上勾：#1772 #1778（看过但没勾上）、#1765 #1767 #1712（还没看）、#1784 赛后卡一步版 #1785 到期时刻文案。预览：https://recap-deadlines.nanbanqiu-preview.pages.dev（分支预览连测试库；新迁移没确认在测试库跑过，没打成 / 申诉补充说明等依赖新库的动作可能报错）",
+ "blocks": "这几个 PR 合并（pr_merge 要求真机项已勾）"
+}
