@@ -35,9 +35,9 @@ on:
         required: false
         default: main
       target:
-        description: 'staging = 测试库（默认）；production = 正式库（先出「计划」页列 SQL，撤不回的执行前自动备份，执行完自动跑 db-parity）；check = 只读核对正式库记没记过 sha 之后 main 上新增的迁移，不执行任何 SQL'
+        description: 'staging = 测试库（默认）；production = 正式库（先出「计划」页列 SQL，撤不回的执行前自动备份，执行完自动跑 db-parity）；check = 只读核对正式库记没记过 sha 之后 main 上新增的迁移，不执行任何 SQL；backup-drill = 测试库演练执行前备份和恢复；backup-rls = 只读查两库迁移账号能否做完整备份（ref / sha 不用填）'
         type: choice
-        options: [staging, production, check]
+        options: [staging, production, check, backup-drill, backup-rls]
         default: staging
       sha:
         description: 'production 必填：分支头提交号（至少 7 位，和现在的头不一致就停）；check 必填：从 main 上哪个提交之后开始看'
@@ -355,3 +355,43 @@ jobs:
           mine=$(sed 's/\.sql$//' /tmp/files.txt | paste -sd, -)   # 本分支新增的迁移：db-parity 只核对它们（#1603）
           if [ -n "$mine" ]; then gh workflow run db-parity.yml --repo "$GITHUB_REPOSITORY" --ref main -f confirm=production -f ref="$REF" -f mine="$mine"
           else gh workflow run db-parity.yml --repo "$GITHUB_REPOSITORY" --ref main -f confirm=production; fi
+
+  # ---------- 执行前备份的演练和核对（12-23，任务「演练迁移自动备份和恢复」）----------
+  # backup-drill：只在测试库。和上面 apply 同一套工具（staging_migrate_check --backup-plan → migrate_backup.mjs → psql -1）备份 → 执行「删一条数据」的演练迁移
+  #   → nbq_backup.restore 恢复 → 逐行核对 → 整库备份一次（真表、真行级安全）→ 清掉演练表和两次备份。演练迁移只在临时目录，不进 server/migrations、不记 schema_migrations。
+  # backup-rls：测试库和正式库各一次只读事务（不写任何东西），查迁移账号能否读全行级安全的表、能否建 nbq_backup、public 多大。
+  #   正式库用 production-migrate 环境的 NBQ_DB_URL_PROD，就是 apply 真正执行迁移的账号。都不在正式库上删数据。
+  backup-drill:
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'backup-drill'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency: { group: migrate-staging-db, cancel-in-progress: false }   # 和测试库迁移同一把锁
+    environment: staging
+    steps:
+      - name: 只在 main 上运行
+        run: '[ "$GITHUB_REF" = "refs/heads/main" ] || { echo "::error::只能从 main 运行（现在是 $GITHUB_REF）"; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main, persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: 演练（测试库）
+        env: { PGURL: "${{ secrets.NBQ_DB_URL_STAGING }}" }
+        run: node tools/lib/migrate_backup.mjs --drill --run="$GITHUB_RUN_ID"
+
+  backup-rls:
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'backup-rls'
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [{ env: staging, label: 测试库 }, { env: production-migrate, label: 正式库 }]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ${{ matrix.db.env }}   # 正式库：apply 用的同一个连接串；这里只跑只读事务
+    steps:
+      - name: 只在 main 上运行
+        run: '[ "$GITHUB_REF" = "refs/heads/main" ] || { echo "::error::只能从 main 运行（现在是 $GITHUB_REF）"; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main, persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: 只读核对
+        env: { PGURL: "${{ matrix.db.env == 'staging' && secrets.NBQ_DB_URL_STAGING || secrets.NBQ_DB_URL_PROD }}", LABEL: "${{ matrix.db.label }}" }
+        run: node tools/lib/migrate_backup.mjs --rls-check="$LABEL"

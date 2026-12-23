@@ -205,7 +205,7 @@ export async function gather(R, now = Date.now()) {
     // 改动文件用 compare（main...提交，和 pr_merge.sh 看到的一致）；PR 的 files 接口在 main 前进后会滞后，把别人已合并的文件也算进来
     const [cmp, runs, comments, commits, mergeable] = await Promise.all([
       ghA(`repos/${R}/compare/main...${x.head.sha}`, '--jq', '{files:[.files[].filename],behind:.behind_by,ahead:.ahead_by}').then(JSON.parse),
-      ghA(`repos/${R}/actions/runs?head_sha=${x.head.sha}&per_page=50`).then(t => JSON.parse(t).workflow_runs),
+      ghA(`repos/${R}/actions/runs?head_sha=${x.head.sha}&per_page=100`).then(t => JSON.parse(t).workflow_runs),
       listA(`repos/${R}/issues/${x.number}/comments?per_page=100`),
       x.draft ? [] : listA(`repos/${R}/pulls/${x.number}/commits?per_page=100`),
       x.draft ? '' : ghA(`repos/${R}/pulls/${x.number}`, '--jq', '.mergeable_state').then(t => t.trim()),

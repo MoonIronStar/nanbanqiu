@@ -1,8 +1,8 @@
 // 正式库迁移执行前自动备份（tools/lib/migrate_backup.mjs，所有者 12-22「不需要人工 approve，一定要做到自动化流程」）：
 //   真库里跑生成的 SQL：只备份点名的表、整库模式备份 public 所有表、数据一致可恢复、重跑不重复、过期清理、超上限就报错不留半截、前台角色读不到。
-import path from 'path'; import { fileURLToPath } from 'url'; import { createRequire } from 'module';
+import path from 'path'; import { fileURLToPath } from 'url'; import { createRequire } from 'module'; import { execFileSync } from 'child_process';
 import { startCluster } from './cluster.mjs';
-import { backupSql } from '../../tools/lib/migrate_backup.mjs';
+import { backupSql, drill, rlsFacts, rlsReport } from '../../tools/lib/migrate_backup.mjs';
 import { irreversibleIssues, backupPlan, batchPlan } from '../../tools/staging_migrate_check.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
@@ -56,6 +56,10 @@ try {
   T('超过上限：报错，迁移不该执行', /nbq_backup_too_big/.test(e || ''), e);
   T('超过上限：没留半截备份', !(await bk()).some(t => t.startsWith('r105__')));
 
+  // 12-23 演练查到：整库备份让库体积翻倍，免费档 500MB 上限 → 库现在的大小 + 备份超过 dbCapMb 就停
+  let e9 = null; try { await q('begin'); await q(backupSql({ run: 109, plan: { all: true, tables: [] }, dbCapMb: 1 })); await q('commit') } catch (x) { e9 = x.message; await q('rollback') }
+  T('库 + 备份超过 db-cap：报 nbq_backup_db_full，迁移不该执行', /nbq_backup_db_full/.test(e9 || ''), e9);
+  T('库 + 备份超过 db-cap：没留半截备份', !(await bk()).some(t => t.startsWith('r109__')));
   // 执行账号读不全（表开了行级安全、账号不是主人也不能绕过）→ 报错，不留不全的备份
   c.createdb('nbq2');   // 另一个库：执行账号 mig 能建 schema（库的主人），但 secret 表的主人是 postgres、开了行级安全
   { const p2 = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq2', max: 1 });
@@ -169,6 +173,24 @@ try {
     await q4('create role plain');
     T('别的角色不能执行恢复函数', !(await q4(`select has_function_privilege('plain', 'nbq_backup.restore(text,text,text[],boolean)', 'execute') x`)).rows[0].x);
     await p4.end() }
+
+  // —— 演练（12-23，任务「演练迁移自动备份和恢复」：staging-migrate target=backup-drill / backup-rls）——
+  process.env.NBQ_PSQL = path.join(c.bin, 'psql');
+  { const url = db => `postgresql://${db === 'nbq2' ? 'mig' : 'postgres'}@/${db}?host=${encodeURIComponent(c.host)}&port=${c.port}`, cnt = async (db, sql) => {
+      const p5 = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: db, max: 1 }); try { return +(await p5.query(sql)).rows[0].n } finally { await p5.end() } };
+    const leftover = `select count(*) n from pg_class c join pg_namespace n on n.oid = c.relnamespace where (n.nspname = 'public' and c.relname like 'nbq\\_backup\\_drill%') or (n.nspname = 'nbq_backup' and c.relname like 'r900%')`;
+    const pre = (await bk()).join(), out = []; let e5 = null; try { drill({ url: url('nbq'), run: 900, say: s => out.push(s) }) } catch (x) { e5 = x.message }
+    T('演练（超级用户）：通过', e5 === null, e5 || out);
+    T('演练：点名备份带上级联子表、删一条再恢复逐行一致', out.some(s => /nbq_backup_drill,nbq_backup_drill_child/.test(s)) && out.some(s => /逐行和迁移前一致/.test(s)) && out.some(s => /整库备份.*通过/.test(s)), out);
+    T('演练：nbq_backup 原来就有 → 只删演练的表和记录，别的备份留着', await cnt('nbq', leftover) === 0 && (await bk()).join() === pre && +(await one(`select count(*) n from nbq_backup.runs where tag like 'r900%'`)).n === 0, await bk());
+    const out2 = []; let e6 = null; try { drill({ url: url('nbq2'), run: 901, say: s => out2.push(s) }) } catch (x) { e6 = x.message }
+    T('演练（读不全行级安全的账号）：点名那次通过、整库那次报 nbq_backup_rls', out2.some(s => /① 点名备份.*通过/.test(s)) && /整库备份失败：nbq_backup_rls: .*secret/.test(e6 || ''), e6 || out2);
+    T('演练失败也清干净（nbq_backup 是新建的，整个删掉）', await cnt('nbq2', `select count(*) n from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relname like 'nbq_backup_drill%' or n.nspname = 'nbq_backup'`) === 0);
+    const f1 = rlsReport('测试库', rlsFacts(url('nbq'))), f2 = rlsReport('测试库', rlsFacts(url('nbq2')));
+    T('只读核对：超级用户能读全', f1.ok && /能读全（超级用户）/.test(f1.text), f1.text);
+    T('只读核对：读不全的表点名报出来、判为不通过', !f2.ok && /读不全\*\*：secret\(主人 postgres\)/.test(f2.text), f2.text);
+    let ro = null; try { execFileSync(process.env.NBQ_PSQL, [url('nbq'), '-X', '-v', 'ON_ERROR_STOP=1', '-qAt', '-1', '-c', 'set transaction read only', '-c', 'create table nope (id int)'], { stdio: 'pipe' }) } catch (x) { ro = String(x.stderr) }
+    T('只读核对用的写法真是只读事务（写会被拒）', /read-only transaction/.test(ro || ''), ro); }
 
   // 不用备份的迁移（替换函数）→ 空 SQL
   T('替换函数：不用备份', backupSql({ run: 106, plan: backupPlan(irreversibleIssues('create or replace function f() returns int language sql as $$ select 1 $$;')) }) === '');
