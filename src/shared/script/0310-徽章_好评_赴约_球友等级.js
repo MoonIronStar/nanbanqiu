@@ -51,7 +51,7 @@ stats=function(uid,localOnly){const u=U(uid);const b=u.base||{},played=grPlayed(
   if(srv)srvFill(s,u,localOnly);
   journey(u,s);
   const rec=BDG[uid]||{};
-  s.badges=BADGES.map(x=>{const v=x[5](s,uid),cur=v>=x[4],r=rec[x[0]];return {code:x[0],name:x[1],desc:x[2],icon:x[3],glyph:bdgHex(x[3],cur||!!r),mini:bdgMini(x[3]),target:x[4],val:Math.min(x[4],v),cur,got:cur||!!r,at:r&&r.at||null}});
+  s.badges=BADGES.map(x=>{const v=x[5](s),cur=v>=x[4],r=rec[x[0]];return {code:x[0],name:x[1],desc:x[2],icon:x[3],glyph:bdgHex(x[3],cur||!!r),mini:bdgMini(x[3]),target:x[4],val:Math.min(x[4],v),cur,got:cur||!!r,at:r&&r.at||null}});
   return s};
 
 // 游戏化 P0b：本人的其余成就数字也用库里按全部历史算的（u.stats）；别人的只有卡片上的几项 + 卡片等级
