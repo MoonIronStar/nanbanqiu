@@ -433,6 +433,7 @@
 
 ### DELETE /api/games/:id/requests/me · `api_leave(game_id)`
 - 撤回申请（pending → withdrawn）或退出（approved → left），都写 left_at；发起人 → 409 `host_cannot_leave`
+- 已加入的人在开打满 30 分钟后（含结束后）不能退出 → 409 `game_started`（已取消的局不限）；待确认的申请照常能撤
 - 临时退出：开打前 24 小时内退出且不在通过后 10 分钟内 → 计一次（风险信号 late_leave、等级半次）；改时间后选择退出（change_ack = out）不算
 - 通知：已加入的退出 → 发起人 player_left；开打前 1 小时以上、非私人局 → 之前因满员没排上的人 reopen（一次）
 - 事件：apply_withdraw / game_leave（前端）
@@ -502,7 +503,7 @@
 ## 7. 打完之后
 
 ### PUT /api/games/:id/recap `{feel?: hard|ok|easy, prefs: {uid: more|ok|less}, impressions: {uid: [kind…]}, done}` · `api_recap(game_id, p)`
-- 谁：这局已加入、计入场次的人；结束后 7 天内，否则 409 `recap_closed`
+- 谁：这局已加入、计入场次的人；结束后 7 天内（请求里只有 `impressions` 时 14 天，同 `api_kudos`），否则 409 `recap_closed`
 - 写入：game_feel；player_prefs（随缘 = 删除这一行；少遇到同时写 player_pref_mutes）；impressions（给每位同场球友，可撤回）
 - 对方不收到任何通知；多遇到 / 少遇到只影响自己的推荐
 - 事件：feel_set / pref_set / impression_give / recap_done（前端）
