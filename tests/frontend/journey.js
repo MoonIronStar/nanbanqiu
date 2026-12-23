@@ -121,5 +121,27 @@ const UA = { ios: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', wx: IOS + 'Mo
   await s.pg.evaluate(() => openPushDenied()); await s.pg.settle(300);
   T('⑰ 开关开：被拒指引只有标题和三步，没有说明段落', /通知被关掉了/.test(await s.sheet()) && !/去手机里打开/.test(await s.sheet()), await s.sheet()); await s.done();
 
+  // 复核「不拦」4 条
+  const spy = () => s.pg.evaluate(() => { window.__t = []; const o = track; window.track = (n, p) => { if (n === 'prompt_action') window.__t.push(p.id + ':' + p.action); return o(n, p) } });
+  s = await mk({ name: '⑱' }); await spy();
+  await s.pg.evaluate(() => { navigator.geolocation.getCurrentPosition = ok => ok({ coords: { latitude: -37.8, longitude: 145, accuracy: 20 } }); document.querySelector('[data-a="jnGeo"]').click() }); await s.pg.settle(600);
+  T('⑱ 点了才问、定位成功：漏斗记到 done', await s.pg.evaluate(() => window.__t.filter(x => x === 'geo:done').length === 1), await s.pg.evaluate(() => window.__t)); await s.done();
+
+  s = await mk({ name: '⑲', app: true });
+  await s.pg.evaluate(() => { JN.geo = 'granted'; setWho('jason', true); nbqJnOpen() }); await s.pg.settle(300);
+  T('⑲ 启动时账号还没读到的「已授权」：读到账号后补记', await s.pg.evaluate(() => !!(ME.prompts && ME.prompts.geo && ME.prompts.geo.done_at)), await s.pg.evaluate(() => ME.prompts)); await s.done();
+
+  s = await mk({ name: '⑳' });
+  const sw = await s.pg.evaluate(() => { nbqJnEvent('push', 'dismiss'); setWho('jason', true); const carried = nbqJnHist('push').dismiss_count; nbqJnEvent('push', 'shown'); setWho('han', true); ME.prompts = {}; const other = nbqJnHist('push').shown_count || 0; nbqJnEvent('geo', 'shown'); const l = JSON.parse(localStorage.getItem('nbq_jn_prompts')); setWho(null, true); return { carried, other, leak: !!l.push } });
+  T('⑳ 本机次数分账号：匿名的带给首个登录账号，换账号不沿用', sw.carried === 1 && sw.other === 0 && !sw.leak, sw); await s.done();
+
+  for (const [n, how] of [['㉑下滑', 'swipe'], ['㉑按钮', 'later']]) {
+    s = await mk({ name: n, ua: how === 'swipe' ? UA.ios : UA.android, ls: { nbq_jn_opens: '3' } }); await spy();
+    if (how === 'later') await s.pg.evaluate(() => { A2HS_EV = { prompt() { }, userChoice: new Promise(() => { }) } });   // 安卓的「以后再说」按钮在有安装事件时才有
+    await s.later();
+    await s.pg.evaluate(h => h === 'swipe' ? UI.sheetBack() : document.querySelector('#sheet [data-a="a2hsLater"]').click(), how); await s.pg.settle(400);
+    T(n + '关「放到桌面」：漏斗记一次 dismiss', await s.pg.evaluate(() => window.__t.filter(x => x === 'install:dismiss').length === 1), await s.pg.evaluate(() => window.__t)); await s.done();
+  }
+
   await b.close(); console.log(`journey: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

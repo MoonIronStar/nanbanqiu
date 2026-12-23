@@ -52,8 +52,8 @@ is('点附近、已给 → 不问', { ...app, moment: 'near_tap', geo: 'granted'
 is('点附近、被拒 → 只给指引', { ...app, moment: 'near_tap', geo: 'denied' }, 'geo', 'sheet', 'geo_denied');
 is('点附近不受深链限制（用户自己点的）', { ...web, moment: 'near_tap', geo: 'prompt', isDeepLink: true }, 'geo', 'sheet');
 is('打开应用永远不自动问定位', { ...app, push: 'on', geo: 'prompt' }, 'none', 'none');
-T('发现页那一行：没给过 → 显示；已按定位排 / 给过 / 被拒 → 不显示', c.nbqGeoRow({ geo: 'prompt', source: 'manual' }) && c.nbqGeoRow({ geo: 'unknown' })
-  && !c.nbqGeoRow({ geo: 'prompt', source: 'gps' }) && !c.nbqGeoRow({ geo: 'granted' }) && !c.nbqGeoRow({ geo: 'denied' }));
+T('发现页那一行：没给过 / 给过但不是自己选的地点 → 显示；已按定位排 / 给过且手动选了地点 / 被拒 → 不显示', c.nbqGeoRow({ geo: 'prompt', source: 'manual' }) && c.nbqGeoRow({ geo: 'unknown' })
+  && !c.nbqGeoRow({ geo: 'prompt', source: 'gps' }) && c.nbqGeoRow({ geo: 'granted', source: 'default' }) && c.nbqGeoRow({ geo: 'granted', source: 'club' }) && !c.nbqGeoRow({ geo: 'granted', source: 'manual' }) && !c.nbqGeoRow({ geo: 'granted', source: 'gps' }) && !c.nbqGeoRow({ geo: 'denied' }));
 // ---- 账号级状态合并 ----
 const m = c.nbqJnMerge({ shown_count: 1, last_shown_at: NOW - 5 * D }, { shown_count: 2, dismiss_count: 1, last_shown_at: NOW - 9 * D }, NOW);
 T('合并取更多 / 更新，不回退', m.shown_count === 2 && m.dismiss_count === 1 && m.last_shown_at === NOW - 5 * D, m);
