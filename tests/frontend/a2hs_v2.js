@@ -3,7 +3,7 @@
 //   为什么：旧引导是三行文字，用户要自己把文字对到屏幕上；真机上第一次添加最容易卡在「分享按钮在哪」。
 //   查什么：① 开关开 + iPhone Safari：三屏能往前 / 往回走，文案是新的，没有旧的三行步骤  ② iPhone 其他浏览器 / App 内置浏览器：先让换 Safari（只有「复制链接」「以后再说」两个选项，没有「桌面上已经有了」）
 //           ③ 点「好的」才记「我已添加」，点「以后再说」不记  ④ 开关关 / 安卓：完全是旧界面  ⑤ 埋点 a2hs_open 只在打开时发一次，翻页不重复；hoGuide 照常调用
-//           ⑥ 演示真的在动（CSS 动画 9 秒一圈），开了「减少动态效果」就不动  ⑦ 小屏（320×568）不横向溢出  ⑧ 「好的」屏的文案随登录交接是否就绪变化
+//           ⑥ 演示自动轮播，点步骤 / 画面立即切换、之后不再自己跳，开了「减少动态效果」就不动  ⑦ 小屏（320×568）不横向溢出  ⑧ 「好的」屏的文案随登录交接是否就绪变化
 //   查不到什么：iOS 真机上 Safari 的实际样子、用户看懂没有（真机清单 + 之后的埋点漏斗）。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -32,9 +32,15 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   T('① 打开就是演示屏：标题「放到桌面」+ 一句好处，没有「比下载 App 更简单」、三条好处、「放到桌面」大按钮', /放到桌面/.test(t) && /球友回复，马上知道/.test(t) && !/比下载 App 更简单/.test(t) && !/不用下载|附近球局，一眼看到/.test(t) && await s.pg.evaluate(() => !document.querySelector('[data-a="a2hsNext"]')), t);
   T('① 两个短词步骤（点「≡」或「分享」/ 点「添加到主屏幕」；11-27 去掉多余的第三步「点添加」）、演示、真图标；没有任何按钮（以后再说 / 桌面上已经有了 / 先在浏览器里用 / 返回 / 我已添加）、没有「点上面的步骤」那行字', /点「≡」或「分享」/.test(t) && /点「添加到主屏幕」/.test(t) && !/以后再说|桌面上已经有了|先在浏览器里用|返回|我已添加|看不到|点上面的步骤/.test(t) && await s.pg.evaluate(() => !!document.querySelector('.a2d') && document.querySelectorAll('.a2v-c li').length === 2 && !document.querySelector('#sheet [data-a="a2hsLater"],#sheet [data-a="a2hsHave"],#sheet [data-a="authAnyway"],#sheet [data-a="a2hsBack"]') && !document.querySelector('.a2s') && document.querySelector('.a2v-ic').getAttribute('src') === '/icons/icon-180.png' && typeof UI.sheetBack === 'function'), t);
   T('⑤ 打开时埋点 a2hs_open 一次、hoGuide 调用一次；a2hs_go 不再发（打开即演示，没有点击，再发漏斗就是假的）；还没有 a2hs_back', await s.pg.evaluate(() => window.__tr.filter(x => x === 'a2hs_open').length === 1 && window.__hg === 1 && !window.__tr.includes('a2hs_go') && !window.__tr.includes('a2hs_back')), await s.pg.evaluate(() => [window.__tr, window.__hg]));
-  const an = await s.pg.evaluate(() => { const g = (q, k) => getComputedStyle(document.querySelector(q))[k]; return { shs: g('.a2d-shs', 'animationName'), dur: g('.a2d-shs', 'animationDuration'), cap1: g('.a2v-c li:nth-child(1)', 'animationName'), cap2: g('.a2v-c li:nth-child(2)', 'animationName'), dur2: g('.a2v-c li:nth-child(2)', 'animationDuration'), th: getComputedStyle(document.querySelector('.a2v-c'), '::before').animationName, u: g('.a2v-c u', 'animationName') } });
-  T('⑥ 演示在动：分享面板、说明条都是 9 秒一圈的 CSS 动画；第 1 条前 1/3 亮、第 2 条后 2/3 亮（用另一套关键帧，开头是暗的）', an.shs !== 'none' && an.dur === '9s' && an.dur2 === '9s' && an.cap1 === 'a2cap' && an.cap2 === 'a2cap2', an);
-  T('⑥ 高亮只用透明度叠层（iOS 上 background / color 的关键帧不可靠，真机截图里曾没高亮）', an.th === 'a2th' && an.u === 'a2hl' && !/background|color/.test(await s.pg.evaluate(() => [...document.styleSheets].flatMap(x => { try { return [...x.cssRules] } catch (_) { return [] } }).filter(r => ['a2cap', 'a2hl', 'a2th'].includes(r.name)).map(r => r.cssText).join(' '))), an);
+  const dm = () => s.pg.evaluate(() => { const o = q => getComputedStyle(document.querySelector(q)).opacity; return { step: document.querySelector('.a2d').dataset.step, auto: document.querySelector('.a2v-c').classList.contains('auto'), prog: getComputedStyle(document.querySelector('.a2v-c li.cur'), '::after').animationName, pop: o('.a2d-pop'), shs: o('.a2d-shs'), cur: [...document.querySelectorAll('.a2v-c li')].map(x => x.classList.contains('cur')).join() } });
+  const d0 = await dm();
+  T('⑥ 自动轮播：停在第一步、当前步骤底下走进度线', d0.step === '0' && d0.auto && d0.prog === 'a2prog' && d0.pop === '1' && d0.shs === '0' && d0.cur === 'true,false', d0);
+  await s.pg.evaluate(() => document.getAnimations().filter(a => a.animationName === 'a2prog').forEach(a => a.finish())); await s.pg.waitForTimeout(500); const d1 = await dm();
+  T('⑥ 进度线走完换到第二步，演示、步骤条一起换，继续轮播', d1.step === '1' && d1.auto && d1.pop === '0' && d1.shs === '1' && d1.cur === 'false,true', d1);
+  await s.click('.a2v-c li[data-i="0"]'); await s.pg.waitForTimeout(200); const d2 = await dm();
+  T('⑥ 正常模式点步骤立刻切过去，之后不再自动跳（12-22 所有者：点了不流畅 = 原来点了没反应）', d2.step === '0' && !d2.auto && d2.prog === 'none' && d2.pop === '1' && d2.shs === '0' && d2.cur === 'true,false', d2);
+  await s.click('.a2d'); await s.pg.waitForTimeout(200); const d3 = await dm();
+  T('⑥ 点演示画面本身也换步', d3.step === '1' && d3.shs === '1' && d3.cur === 'false,true', d3);
   // 离开页面（去分享、添加、被带回桌面）再回来 → 「放好了吗？」
   const vis = v => s.pg.evaluate(v => { Object.defineProperty(document, 'visibilityState', { get: () => v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }, v);
   await vis('hidden'); await vis('visible'); await s.pg.settle(300); t = await s.txt();
@@ -146,7 +152,7 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   // ⑬ 演示只有两屏（菜单 → 分享面板）：没有第三屏的「添加到主屏幕」确认页，也没有「作为网页 App 打开」开关（11-27 所有者：第三步多余）
   s = await mk(IOS + 'Version/26.0 Mobile/15E148 Safari/604.1', true); await s.open();
   T('⑬ iOS 26 也只有两屏：没有确认页 / 开关', await s.pg.evaluate(() => !document.querySelector('.a2d-dlg') && !document.querySelector('.a2d-wa') && document.querySelectorAll('.a2v-c li').length === 2));
-  T('⑬b iOS 26 第 2 步补半句「作为网页 App 打开」保持开着（关了只存成书签，#1375 第 2 条）', await s.pg.evaluate(() => /作为网页 App 打开/.test(document.querySelector('.a2v-c li[data-i="1"]').textContent) && !/作为网页 App 打开/.test(document.querySelector('.a2v-c li[data-i="0"]').textContent)), await s.txt());
+  T('⑬b iOS 26 第 2 步补半句「作为网页 App 打开」保持开着（关了只存成书签，#1375 第 2 条）', await s.pg.evaluate(() => { const n = document.querySelector('.a2v-26'), o = () => getComputedStyle(n).opacity; if (!n || !/作为网页 App 打开/.test(n.textContent)) return false; const a = o(); document.querySelector('.a2v-c li[data-i="1"]').click(); n.getAnimations().forEach(x => x.finish()); return a === '0' && o() === '1' }), await s.txt());
   await s.ctx.close();
 
   // ⑭ 多机型：常见 iPhone / 安卓尺寸下，引导各屏不横向溢出、各块不互相压住、按钮不大（≤ 48px）、「放好了吗」里南伴球图标完整露出（11-27 iPhone SE 真机：示意图被截断、和按钮挤在一起）

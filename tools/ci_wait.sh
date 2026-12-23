@@ -33,7 +33,7 @@ if [ "$SHOTS" = 1 ]; then
     [ -n "$ARG" ] || { echo "用法：bash tools/ci_wait.sh --shots <PR号>"; exit 2; }
     SHA=$(gh api "repos/$R/pulls/$ARG" --jq .head.sha) || exit 2
     [ "$SHA" = "$(git rev-parse HEAD)" ] || { echo "当前检出的不是 PR $ARG 的最新提交 ${SHA:0:7}：先切到那个分支并对齐"; exit 1; }
-    id=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=50" --jq '[.workflow_runs[]|select(.path==".github/workflows/tests.yml" and .conclusion=="failure")]|sort_by(.created_at)|last|.id // empty')
+    id=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=100" --jq '[.workflow_runs[]|select(.path==".github/workflows/tests.yml" and .conclusion=="failure")]|sort_by(.created_at)|last|.id // empty')
     [ -n "$id" ] || { echo "${SHA:0:7} 没有失败的 tests 运行"; exit 1; }
     FROM=$(mktemp -d); gh run download "$id" --repo "$R" -p 'reports-*' -D "$FROM" || exit 2
   fi
@@ -126,12 +126,12 @@ case "$ARG" in
      else SHA=$(gh api "repos/$R/pulls/$ARG" --jq .head.sha 2>/dev/null) || { echo "找不到 PR #$ARG"; exit 2; }; fi;;
 esac
 runs() {
-  local q="runs?head_sha=$SHA&per_page=30" f='.workflow_runs[]|'; [ -z "$RUN" ] || { q="runs/$RUN"; f=''; }
+  local q="runs?head_sha=$SHA&per_page=100" f='.workflow_runs[]|'; [ -z "$RUN" ] || { q="runs/$RUN"; f=''; }
   gh api "repos/$R/actions/$q" --jq "$f"'"\(.id) \(.status) \(.name)"' 2>/dev/null; }
 # 11-20：自动批准机器人截图基准提交的待批准运行（条件见文件头；每个提交只判断一次）
 ELIG_SHA=""; ELIG=0
 approve_bot() {
-  local pend; pend=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=30" --jq '.workflow_runs[]|select(.conclusion=="action_required" and .head_repository.full_name=="'"$R"'")|.id' 2>/dev/null)
+  local pend; pend=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=100" --jq '.workflow_runs[]|select(.conclusion=="action_required" and .head_repository.full_name=="'"$R"'")|.id' 2>/dev/null)
   [ -z "$RUN" ] || pend=$(printf '%s\n' "$pend" | grep -x "$RUN")
   [ -n "$pend" ] || return 0
   if [ "$ELIG_SHA" != "$SHA" ]; then ELIG_SHA="$SHA"
@@ -162,7 +162,7 @@ if RUN:
     one = gh(f'repos/{R}/actions/runs/{RUN}')
     if not one: print(f'读不到运行 {RUN}，结果未知：再调一次'); sys.exit(2)
     runs = [json.loads(one)]
-else: runs = json.loads(gh(f'repos/{R}/actions/runs?head_sha={SHA}&per_page=30') or '{"workflow_runs":[]}')['workflow_runs']
+else: runs = json.loads(gh(f'repos/{R}/actions/runs?head_sha={SHA}&per_page=100') or '{"workflow_runs":[]}')['workflow_runs']
 def jobs_of(r): return json.loads(gh(f"repos/{R}/actions/runs/{r['id']}/jobs?per_page=50") or '{"jobs":[]}')['jobs']
 def reused_run(jobs): return bool(jobs) and any(j['name'] == 'reuse' and j['conclusion'] == 'success' for j in jobs) and all(j['conclusion'] == 'skipped' for j in jobs if j['name'] != 'reuse')
 by = {}
