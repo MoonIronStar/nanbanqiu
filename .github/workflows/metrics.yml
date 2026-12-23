@@ -16,6 +16,7 @@ on:
     - cron: '0 13 * * *'       # 12-17 一月看球数据每日同步：UTC 13:00 = 墨尔本 00:00（夏令时）
     - cron: '0 7 * * *'        # 赛期（01-11 起）再加一次：UTC 07:00 = 墨尔本 18:00，官方傍晚公布次日出场顺序
     - cron: '35 12 * * *'      # UTC 12:35 = 墨尔本 22:35（冬令时）/ 23:35（夏令时，晚一小时补跑）
+    - cron: '17 20 1 * *'      # 12-23 公共球场二期：每月 1 号 UTC 20:17 = 墨尔本 2 号 07:17（夏令时）重跑收集器（方案_二期.md §8）
   workflow_dispatch:
     inputs:
       days: { description: '统计最近几天', type: number, default: 7 }
@@ -78,7 +79,7 @@ jobs:
 
   # 每日球局海报出图（ADR 0018 PR 5）
   digest:
-    if: ${{ !github.event.repository.fork && ((github.event_name == 'schedule' && github.event.schedule != '23 21 * * 0' && github.event.schedule != '0 13 * * *' && github.event.schedule != '0 7 * * *') || (github.event_name == 'workflow_dispatch' && inputs.digest)) }}
+    if: ${{ !github.event.repository.fork && ((github.event_name == 'schedule' && github.event.schedule != '23 21 * * 0' && github.event.schedule != '0 13 * * *' && github.event.schedule != '0 7 * * *' && github.event.schedule != '17 20 1 * *') || (github.event_name == 'workflow_dispatch' && inputs.digest)) }}
     concurrency: { group: 'daily-digest-${{ matrix.prefix }}', cancel-in-progress: false }
     # 定时：正式（空前缀）和测试库（staging/）各跑一遍，测试库的快照也自动出图（#567 验收「测试库连续 7 天」）；手动：只跑填的那个前缀
     strategy:
@@ -215,11 +216,11 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" -f 'labels[]=owner-attention' >/dev/null || gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" >/dev/null
           exit 1
 
-  # 12-21 免费公共网球场收集（所有者 12-21「按你认为的最佳方案来做」；方案 handoff/public-courts-collector/方案.md）：只手动跑、只在 main 上。
+  # 12-21 免费公共网球场收集（所有者 12-21「按你认为的最佳方案来做」；方案 handoff/public-courts-collector/方案.md）：手动跑 + 12-23 起每月 1 号定时（方案_二期.md §8）、只在 main 上。
   #   拉 OpenStreetMap（本仓库会话的网络连不上 Overpass，所以在这里跑）→ server/seed/courts/candidates.json + report.md；不碰数据库。
   #   有变化：先过单测 → 推到 courts-data/<日期>-<运行号> 并开草稿 PR（入库另由生成器出迁移、后台审核）；原始 OSM 结果推到 courts-raw/… 分支给调规则用（7 天后被 prune 收走）。
   courts:
-    if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.courts }}
+    if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.courts) || (github.event_name == 'schedule' && github.event.schedule == '17 20 1 * *')) }}
     concurrency: { group: courts-collect, cancel-in-progress: false }
     runs-on: ubuntu-24.04
     timeout-minutes: 90   # 16 块逐块查，服务器满载时要等、要切小块
