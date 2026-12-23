@@ -121,6 +121,7 @@ add('frontend', 'frontend/e2e_fullstack', ['node', path.join(HERE, 'e2e/fullstac
 add('frontend', 'frontend/e2e_admin_login', ['node', path.join(HERE, 'e2e/admin_login.mjs')], { db: true, pass: [/admin_login: \d+ 通过, 0 失败/], timeout: 600 });   // #27 B1 后台真登录 + 真模式外壳（真页面 ↔ 真 handleAdmin ↔ 真 PostgreSQL）；放 frontend 档：CI 的浏览器档才有 Chromium + PostgreSQL
 add('frontend', 'frontend/e2e_admin_ops', ['node', path.join(HERE, 'e2e/admin_ops.mjs')], { db: true, pass: [/admin_ops: \d+ 通过, 0 失败/], timeout: 600 });   // #27 第 4 步起：后台真数据页的处理操作（真页面 ↔ 真 handleAdmin ↔ 真 PostgreSQL）
 add('frontend', 'frontend/e2e_admin_passkey', ['node', path.join(HERE, 'e2e/admin_passkey.mjs')], { db: true, pass: [/admin_passkey_e2e: \d+ passed, 0 failed/], timeout: 600 });   // #46 通行密钥（Chrome 虚拟认证器）
+add('frontend', 'frontend/e2e_admin_social', ['node', path.join(HERE, 'e2e/admin_social.mjs')], { db: true, pass: [/admin_social: \d+ 通过, 0 失败/], timeout: 600 });   // #1621 上线的俱乐部活动能撤回
 add('frontend', 'frontend/e2e_growth', ['node', path.join(HERE, 'e2e/growth.mjs')], { db: true, pass: [/growth_e2e: \d+ 通过, 0 失败/], timeout: 600 });   // 我的网球手帐 #992 ADR 0025 端到端：赛后「好了」→ 第二步记下 → 库里有、顶部卡消失、详情行变
 add('frontend', 'frontend/e2e_sw_selfdestruct', ['node', path.join(HERE, 'e2e/sw_selfdestruct.mjs')], { pass: [/sw_selfdestruct: \d+ 通过, 0 失败/], timeout: 300 });   // #509 自毁 SW：真 Chromium 里换掉 /sw.js → 缓存清光、注销、只刷新一次、登录态保留、不死循环
 // 推送积压模拟（#136 第 5 步）：1000 条待发 → 每轮 200 条、一条不丢不重、不插队
@@ -151,7 +152,8 @@ add('frontend', 'frontend/late_join', ['node', '-r', PRELOAD, path.join(HERE, 'f
 add('frontend', 'frontend/citytz', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/citytz.js')], { pass: [/citytz: \d+ 通过, 0 失败/], timeout: 400 });   // 非墨尔本手机发 / 改 / 邀约 = 墨尔本时间（#997）
 add('frontend', 'frontend/layout_tz', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/layout_tz.js')], { pass: [/layout_tz: \d+ passed, 0 failed/], timeout: 400 });   // 排版守卫：非墨尔本时区 × 窄屏，卡片文字不压住（11-09 逃逸）
 add('frontend', 'frontend/layout_tz@citytz', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/layout_tz.js')], { env: { NBQ_CITYTZ: '1' }, pass: [/layout_tz: \d+ passed, 0 failed/], timeout: 400 });
-add('frontend', 'frontend/input_visible', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/input_visible.js')], { pass: [/input_visible: \d+ passed, 0 failed/], timeout: 900 });   // 键盘弹出时每个弹层输入框都看得见、点得到；12-15 600→900：#1379 三开关默认开后 CI 实测 585s，#1422 两次 600s 超时（拆分另议，R019 后续）
+add('frontend', 'frontend/input_visible', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/input_visible.js')], { pass: [/input_visible: \d+ passed, 0 failed/], timeout: 900, env: { NBQ_IV_PART: '1/2' } });   // 键盘弹出时每个弹层输入框都看得见、点得到；#1743 分两份并行（unit/input_visible_parts 守两份都在）
+add('frontend', 'frontend/input_visible_2', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/input_visible.js')], { pass: [/input_visible: \d+ passed, 0 failed/], timeout: 900, env: { NBQ_IV_PART: '2/2' } });
 add('frontend', 'frontend/paper_consistency', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/paper_consistency.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 默认印色纸白：各处真实渲染像素一致
 add('frontend', 'frontend/side_scroll', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_scroll.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 场边整页上移 / 卡顿回归
 add('frontend', 'frontend/kb_timeline', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_timeline.js')], { pass: [/kb_timeline: \d+ 通过, 0 失败/], timeout: 180 });   // 键盘逐帧时间线记录器 + iOS 键盘保真替身（Issue #951 P0，只测量）

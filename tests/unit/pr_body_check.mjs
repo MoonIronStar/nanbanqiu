@@ -1,5 +1,5 @@
 // PR 描述核对：入口清单必填、真机两项合并时必须已勾
-import fs from 'fs'; import { checkBody, addedLines, fsScenarios } from '../../tools/pr_body_check.mjs';
+import fs from 'fs'; import { checkBody, addedLines, fsScenarios, assertDelta, assertNote } from '../../tools/pr_body_check.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x ? ' ' + JSON.stringify(x) : '')) };
 const TBL = '## 入口清单\n| 入口 | 写服务器 | 读回 | 测试 |\n|---|---|---|---|\n| 球员卡点印象 | 是 PUT recap | /api/me/after | real_after |\n';
 const BIG = '- [x] 较大风险　- [ ] 小修小补\n', R1 = '- [ ] 真机：刷新后还在\n', R2 = '- [ ] 真机：换设备 / 换浏览器登录同一账号还在\n';
@@ -134,4 +134,17 @@ T('拿不到场景清单 → 不放行', am(AUTO(SC[0]), { scenarios: null }).le
 T('自检场景和被后续撤销的场景不能拿来顶替', !SC.some(n => /只改内存|不再显示「已举报」/.test(n)));
 T('两行还在但没勾 + 有自动覆盖 → 过', am(AUTO(SC[0]) + R1 + R2).length === 0);
 T('没写值、或模板说明没删 → 照旧要求两项', ['', '（全栈测试覆盖了就写场景名）'].every(v => am(AUTO(v)).some(x => /缺真机项/.test(x))));
+{ // #1334 断言数
+  const f = (filename, ...lines) => ({ filename, patch: lines.join('\n') });
+  const del = assertDelta([f('tests/unit/a.mjs', '-  T(\'x\', 1);', '-  T(\'y\', 2);', '+  T(\'x\', 1);')]);
+  T('删一个断言 → 点名文件和前后数', del.net === -1 && /减少 1.*tests\/unit\/a\.mjs（\+1 −2）/.test(assertNote(del)), assertNote(del));
+  const same = assertDelta([f('tests/frontend/b.js', '-  ok(a === 1);', '-  assert.equal(a, 1);', '+  T(\'a\', a === 1);', '+  expect(a).toBe(1);')]);
+  T('换写法、数量不减 → 不点名', same.net === 0 && /未减/.test(assertNote(same)), assertNote(same));
+  const moved = assertDelta([f('tests/unit/c.mjs', '-  T(1);'), f('tests/unit/d.mjs', '+  T(1);')]);
+  T('搬到别的测试文件：总数不减', moved.net === 0 && /未减/.test(assertNote(moved)));
+  T('注释掉的不算；非测试文件、没有 patch 的不数', assertDelta([f('tests/unit/e.mjs', '+  // T(1);', '-  T(1);')]).net === -1 && assertDelta([f('tools/x.mjs', '-  T(1);'), { filename: 'tests/unit/f.mjs' }]).touched === 0);
+  T('名字只是以 T / ok 结尾的调用不算', assertDelta([f('tests/unit/g.mjs', '+  sendT(1); a.look(2); pg.ok(3);')]).net === 0);
+  T('python 测试的 assert 语句也数', assertDelta([f('tests/pg/h.py', '-    assert x == 1')]).net === -1);
+  T('没改测试 → 不出话', assertNote(assertDelta([f('src/a.js', '-T(1)')])) === '');
+}
 console.log(`\npr_body_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -1,8 +1,8 @@
 // 正式库迁移执行前自动备份（tools/lib/migrate_backup.mjs，所有者 12-22「不需要人工 approve，一定要做到自动化流程」）：
 //   真库里跑生成的 SQL：只备份点名的表、整库模式备份 public 所有表、数据一致可恢复、重跑不重复、过期清理、超上限就报错不留半截、前台角色读不到。
-import path from 'path'; import { fileURLToPath } from 'url'; import { createRequire } from 'module';
+import path from 'path'; import { fileURLToPath } from 'url'; import { createRequire } from 'module'; import { execFileSync } from 'child_process';
 import { startCluster } from './cluster.mjs';
-import { backupSql } from '../../tools/lib/migrate_backup.mjs';
+import { backupSql, drill, rlsFacts, rlsReport } from '../../tools/lib/migrate_backup.mjs';
 import { irreversibleIssues, backupPlan, batchPlan } from '../../tools/staging_migrate_check.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
@@ -56,6 +56,10 @@ try {
   T('超过上限：报错，迁移不该执行', /nbq_backup_too_big/.test(e || ''), e);
   T('超过上限：没留半截备份', !(await bk()).some(t => t.startsWith('r105__')));
 
+  // 12-23 演练查到：整库备份让库体积翻倍，免费档 500MB 上限 → 库现在的大小 + 备份超过 dbCapMb 就停
+  let e9 = null; try { await q('begin'); await q(backupSql({ run: 109, plan: { all: true, tables: [] }, dbCapMb: 1 })); await q('commit') } catch (x) { e9 = x.message; await q('rollback') }
+  T('库 + 备份超过 db-cap：报 nbq_backup_db_full，迁移不该执行', /nbq_backup_db_full/.test(e9 || ''), e9);
+  T('库 + 备份超过 db-cap：没留半截备份', !(await bk()).some(t => t.startsWith('r109__')));
   // 执行账号读不全（表开了行级安全、账号不是主人也不能绕过）→ 报错，不留不全的备份
   c.createdb('nbq2');   // 另一个库：执行账号 mig 能建 schema（库的主人），但 secret 表的主人是 postgres、开了行级安全
   { const p2 = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq2', max: 1 });
@@ -121,6 +125,72 @@ try {
     await q3(`insert into users select * from nbq_backup.r299__users; insert into kid select * from nbq_backup.r299__kid; insert into grandkid select * from nbq_backup.r299__grandkid;`);
     T('级联删掉的子、孙表按备份逐行恢复', await snap() === before);
     await p3.end() }
+
+  // —— 恢复演练（复盘 S2）：每类「备份 → 迁移 → nbq_backup.restore → 逐行相等」——
+  c.createdb('nbq4');
+  { const p4 = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq4', max: 1 }), q4 = s => p4.query(s);
+    await q4(`create table par (id int primary key, note text);
+      create table t (id int generated always as identity primary key, par int references par(id) on delete cascade, n numeric, s text not null, up text generated always as (upper(s)) stored);
+      create table nopk (a int, b jsonb); create table fired (id int);
+      create function tg() returns trigger language plpgsql as $$ begin insert into fired values (1); return new; end $$;
+      insert into par values (1, 'x'), (2, 'y'); insert into t (par, n, s) values (1, 3, 'a'), (2, 4, 'b'), (null, 5, 'c');
+      insert into nopk values (1, '{"k":1}'), (2, '{"k":2}');
+      create trigger tg after insert or update on t for each row execute function tg();`);
+    const dump = async () => (await q4(`select (select jsonb_agg(x order by id) from par x) par, (select jsonb_agg(x order by id) from t x) t, (select jsonb_agg(x order by a) from nopk x) nopk`).catch(e => ({ rows: [e.code] }))).rows.map(r => JSON.stringify(r)).join();
+    const fired = async () => (await q4('select count(*)::int n from fired')).rows[0].n;
+    const before = await dump(); let n = 400;
+    for (const [name, mig, tables, args] of [
+      ['删行（父表级联子表）', 'delete from par where id = 1;', ['par', 't']],
+      ['删列', 'alter table par drop column note;', ['par']],
+      ['删表', 'drop table nopk;', ['nopk']],
+      ['改列类型', 'alter table t alter column n type int using n::int; update t set n = n * 10;', ['t']],
+      ['update', "update t set s = 'z', n = null; update par set note = 'gone';", ['t', 'par'], 'null, true'],
+      ['truncate', 'truncate par cascade;', ['par', 't']],
+      ['没有主键的表删行', 'delete from nopk where a = 1;', ['nopk']],
+    ]) { const run = ++n;
+      await q4(backupSql({ run, plan: batchPlan([mig], irreversibleIssues(mig)) })); await q4(mig); const broke = await dump(), c0 = await fired();
+      let err = null; try { for (const tb of tables) await q4(`select nbq_backup.restore('r${run}', '${tb}'${args ? ', ' + args : ''})`) } catch (e) { err = e.message }
+      const after = await dump();
+      T('恢复演练：' + name, broke !== before && !err && after === before, err || after);
+      T('恢复演练：' + name + '：不触发业务触发器', await fired() === c0) }
+    // 默认只补不盖；generated always as identity 的非主键列（users.member_no）不能让恢复报错
+    await q4(`create table idt (id int primary key, no bigint generated always as identity unique, nick text); insert into idt(id, nick) values (1, 'a'), (2, 'b')`);
+    await q4(backupSql({ run: 460, plan: { all: false, tables: ['idt'] } }));
+    await q4("delete from idt where id = 1; update idt set nick = '后来改的' where id = 2");
+    const rs = async args => { try { await q4(`select nbq_backup.restore('r460', 'idt'${args})`) } catch (e) { return e.message } return (await q4('select nick, no::int no from idt order by id')).rows.map(r => r.nick + r.no).join() };
+    { const got = await rs(''); T('默认：补回删掉的行，不盖迁移后的新值', got === 'a1,后来改的2', got); }
+    { await q4('delete from idt where id = 1'); const got = await rs(", array['nick']"); T('点名列：只改这列、不补行', got === 'b2', got); }
+    { const got = await rs(", array['nikc']"); T('列名拼错：报错', /nbq_restore_no_col/.test(got), got); }
+    { const got = await rs(', null, true'); T('p_overwrite：盖回备份值', got === 'a1,b2', got); }
+    await q4(`create table np (a int, b text); insert into np values (1, 'x')`); await q4(backupSql({ run: 461, plan: { all: false, tables: ['np'] } })); await q4('alter table np drop column b');
+    { let e = null; try { await q4(`select nbq_backup.restore('r461', 'np')`) } catch (x) { e = x.message } T('没主键又删了列：报错、不插重复行', /nbq_restore_no_pk/.test(e || '') && (await q4('select count(*)::int n from np')).rows[0].n === 1, e); }
+    await q4(backupSql({ run: 450, plan: { all: false, tables: ['t'] } })); await q4("update t set s = 'bad'"); await q4('update t set n = 99');
+    await q4(`select nbq_backup.restore('r450', 't', array['s'])`);
+    const two = (await q4('select s, n::int n from t order by id')).rows;
+    T('只撤回指定列，别的列保留迁移后的值', two.map(r => r.s).join() === 'a,b,c' && two.every(r => r.n === 99), two);
+    let e450 = null; try { await q4(`select nbq_backup.restore('r450', 'nope')`) } catch (e) { e450 = e.message }
+    T('没备份过的表：明确报错', /nbq_restore_no_backup/.test(e450 || ''), e450);
+    await q4('create role plain');
+    T('别的角色不能执行恢复函数', !(await q4(`select has_function_privilege('plain', 'nbq_backup.restore(text,text,text[],boolean)', 'execute') x`)).rows[0].x);
+    await p4.end() }
+
+  // —— 演练（12-23，任务「演练迁移自动备份和恢复」：staging-migrate target=backup-drill / backup-rls）——
+  process.env.NBQ_PSQL = path.join(c.bin, 'psql');
+  { const url = db => `postgresql://${db === 'nbq2' ? 'mig' : 'postgres'}@/${db}?host=${encodeURIComponent(c.host)}&port=${c.port}`, cnt = async (db, sql) => {
+      const p5 = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: db, max: 1 }); try { return +(await p5.query(sql)).rows[0].n } finally { await p5.end() } };
+    const leftover = `select count(*) n from pg_class c join pg_namespace n on n.oid = c.relnamespace where (n.nspname = 'public' and c.relname like 'nbq\\_backup\\_drill%') or (n.nspname = 'nbq_backup' and c.relname like 'r900%')`;
+    const pre = (await bk()).join(), out = []; let e5 = null; try { drill({ url: url('nbq'), run: 900, say: s => out.push(s) }) } catch (x) { e5 = x.message }
+    T('演练（超级用户）：通过', e5 === null, e5 || out);
+    T('演练：点名备份带上级联子表、删一条再恢复逐行一致', out.some(s => /nbq_backup_drill,nbq_backup_drill_child/.test(s)) && out.some(s => /逐行和迁移前一致/.test(s)) && out.some(s => /整库备份.*通过/.test(s)), out);
+    T('演练：nbq_backup 原来就有 → 只删演练的表和记录，别的备份留着', await cnt('nbq', leftover) === 0 && (await bk()).join() === pre && +(await one(`select count(*) n from nbq_backup.runs where tag like 'r900%'`)).n === 0, await bk());
+    const out2 = []; let e6 = null; try { drill({ url: url('nbq2'), run: 901, say: s => out2.push(s) }) } catch (x) { e6 = x.message }
+    T('演练（读不全行级安全的账号）：点名那次通过、整库那次报 nbq_backup_rls', out2.some(s => /① 点名备份.*通过/.test(s)) && /整库备份失败：nbq_backup_rls: .*secret/.test(e6 || ''), e6 || out2);
+    T('演练失败也清干净（nbq_backup 是新建的，整个删掉）', await cnt('nbq2', `select count(*) n from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relname like 'nbq_backup_drill%' or n.nspname = 'nbq_backup'`) === 0);
+    const f1 = rlsReport('测试库', rlsFacts(url('nbq'))), f2 = rlsReport('测试库', rlsFacts(url('nbq2')));
+    T('只读核对：超级用户能读全', f1.ok && /能读全（超级用户）/.test(f1.text), f1.text);
+    T('只读核对：读不全的表点名报出来、判为不通过', !f2.ok && /读不全\*\*：secret\(主人 postgres\)/.test(f2.text), f2.text);
+    let ro = null; try { execFileSync(process.env.NBQ_PSQL, [url('nbq'), '-X', '-v', 'ON_ERROR_STOP=1', '-qAt', '-1', '-c', 'set transaction read only', '-c', 'create table nope (id int)'], { stdio: 'pipe' }) } catch (x) { ro = String(x.stderr) }
+    T('只读核对用的写法真是只读事务（写会被拒）', /read-only transaction/.test(ro || ''), ro); }
 
   // 不用备份的迁移（替换函数）→ 空 SQL
   T('替换函数：不用备份', backupSql({ run: 106, plan: backupPlan(irreversibleIssues('create or replace function f() returns int language sql as $$ select 1 $$;')) }) === '');
