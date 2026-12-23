@@ -201,6 +201,7 @@ async function run(web) {
   await pg.evaluate(() => { typeof go === 'function' ? go('me') : (UI.tab = 'me'); render() }); await pg.settle(600);
   t('我的：有空时间入口', /有空时间/.test(await txt('.av-megroup') || ''), await txt('.av-megroup'));
   t('入口只有一个', await pg.evaluate(() => document.querySelectorAll('.av-megroup').length) === 1);
+  t('入口排在列表里面（不掉到别的栏）', await pg.evaluate(() => { const g = document.querySelector('.av-megroup'); return !document.querySelector('.me2') || !!g.closest('.me2') }));
   await pg.evaluate(() => { typeof go === 'function' ? go('disc') : (UI.tab = 'disc'); render() }); await pg.settle(300);
   await pg.evaluate(() => { const b = document.querySelector('[data-a="create"]'); b && b.click() }); await pg.settle(700);
   t('发起球局页顶部有入口', !!(await pg.$('.av-create')));

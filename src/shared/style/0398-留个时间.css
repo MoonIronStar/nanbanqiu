@@ -35,6 +35,7 @@
 .av-full{padding:14px 16px}
 .av-full .btn{margin-top:10px}
 .av-megroup{margin-bottom:12px}
+.av-megroup .me2-ico .av-ic{width:17px;height:17px}
 .av-megroup .v small{display:block;font-weight:400;font-size:12px;color:var(--mut,#667085)}
 .av-create{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;min-height:44px;margin:0 0 12px;padding:10px 14px;border:0;border-radius:14px;background:var(--gs,#e6f2eb);color:var(--g);font:600 13px/1.4 inherit;text-align:left;cursor:pointer}
 .av-create em{font-style:normal;font-size:18px}

@@ -43,10 +43,12 @@ function avPaint(){
   if(st){const before=avWebShell()?box.querySelector('.ctool'):null;before?before.insertAdjacentHTML('afterend',wrap(st)):box.insertAdjacentHTML('afterbegin',wrap(st))}
   if(!none&&!st&&AV.nudgeDay===o&&!AV.sel.size&&!avIntro())box.insertAdjacentHTML('beforeend',wrap(avNudgeHTML()));
 }
+// 「我的」里的入口：新版列表（.me2）里自成一组排第一，和别的行同一个样子；旧版列表沿用 .group
 function avPaintMe(){
-  const box=avWebShell()?(UI.tab==='me'?$('#colL'):null):$('#meBody');if(!box||!ME||!avReady())return;
-  const g=box.querySelector('.me2,.group');if(!g||box.querySelector('[data-av="edit"].li'))return;
-  g.insertAdjacentHTML('beforebegin',`<div class="group av-host av-megroup"><button type="button" class="li" data-av="edit" data-from="me"><span class="v">有空时间<small>${AV.sel.size?avChips():'还没标'}</small></span><svg class="ch"><use href="#i-ch"/></svg></button></div>`)}
+  const box=avWebShell()?(UI.tab==='me'?$('#colL'):null):$('#meBody');if(!box||!ME||!avReady()||box.querySelector('.av-megroup'))return;
+  const list=box.querySelector('.me2'),sub=AV.sel.size?avChips():'还没标';
+  if(list){list.insertAdjacentHTML('afterbegin',`<div class="me2-g av-host av-megroup"><button type="button" class="me2-row" data-av="edit" data-from="me"><span class="me2-ico">${avIc(AV_ICONS.clock)}</span><span class="me2-v"><b>有空时间</b><small>${sub}</small></span><svg class="ch"><use href="#i-ch"/></svg></button></div>`);return}
+  const g=box.querySelector('.group');if(g)g.insertAdjacentHTML('beforebegin',`<div class="group av-host av-megroup"><button type="button" class="li" data-av="edit" data-from="me"><span class="v">有空时间<small>${sub}</small></span><svg class="ch"><use href="#i-ch"/></svg></button></div>`)}
 function avPaintDetail(){
   if(!ME||!avReady())return;const web=avWebShell(),id=web?UI.sel:UI.detail,g=id&&GAMES.find(x=>x.id===id);if(!g)return;
   const c=V(g);if(stateOf(c)!=='full'||blockedPair(ME.id,c.host_id))return;
