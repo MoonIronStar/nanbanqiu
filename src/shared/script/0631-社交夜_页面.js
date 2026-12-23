@@ -65,15 +65,15 @@ async function snLoadOne(no){const D=SN.d;D.no=no;D.state='loading';D.s=null;D.v
   finally{if(D.no===no)snDraw()}}
 // ---- 发现页：当天的俱乐部场次（和球友局同一个列表、同一张地图） ----
 const snDateAt=(c,off)=>snYmdUTC(new Date(Date.parse(c.today+'T00:00:00Z')+off*864e5));
-const snFiltered=()=>!!(F.levels.size||F.types.size||(F.tags&&F.tags.size));   // 筛的是球友局：开着时俱乐部全收进折叠行
+const snFiltered=()=>!!(F.levels.size||F.types.size||(F.tags&&F.tags.size));   // 筛的是球友局：俱乐部不受影响，标题上说明
 // 第 off 天（0 = 今天）能去的场次：和球局同一个距离圈。手上的旧了在后台再取
 function snOn(off){if(!NBQ_SOCIAL_ON)return[];if(!SN.busy&&snStale())setTimeout(()=>snLoad(),0);if(SN.state!=='ok')return[];
   const c=snClock(),date=snDateAt(c,off);
   return snItems().filter(x=>x.date===date&&snListed(x,c.today,c.now)).map(x=>{const v=x.venue||{},at=isFinite(v.lat)&&isFinite(v.lng)&&v.lat!=null;
     return{x,c,dist:at&&typeof LOC!=='undefined'&&LOC?km({lat:+v.lat,lng:+v.lng},LOC):x.km==null?null:+x.km}}).filter(o=>o.dist==null||o.dist<=F.radius)}
-// 当天的 Club Social：标题一行，展开才有场次。手点过的按手点的（按天记），没点过按当天球友局多少
-function snGroupHTML(off,list,games,draw){const p=snPick(list,games,snFiltered()),key=snDateAt(snClock(),off),open=SN.fold.has(key)?SN.fold.get(key):p.open;
-  return `<button class="csn-fold" data-csn-fold="${key}" aria-expanded="${open}"><b>Club Social</b><span>${p.clubs} 家${snFiltered()?' · 不受筛选影响':''}</span><svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>${open?p.rows.map(draw).join(''):''}`}
+// 当天的 Club Social：标题 + 默认露出两场，其余收在「另外 N 家」里；点开过的按天记
+function snGroupHTML(off,list,draw){const p=snPick(list),key=snDateAt(snClock(),off),rest=p.rows.length-p.peek.length,open=!!SN.fold.get(key);
+  return `<div class="csn-hd"><b>Club Social</b><span>${p.clubs} 家${snFiltered()?' · 不受筛选影响':''}</span></div>${(open?p.rows:p.peek).map(draw).join('')}${rest?`<button class="morebtn csn-more" data-csn-fold="${key}" aria-expanded="${open}">${open?'收起':p.hidden?'另外 '+p.hidden+' 家':'另外 '+rest+' 场'}<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>`:''}`}
 // 一行 / 一张卡上的字：俱乐部名、第二行（快开始 · 距离 · 例外标签）、费用
 function snText(o){const{x,c}=o,v=x.venue||{},now=x.date===c.today?snTag(x,c.now):'';
   return{name:snName(v),now,fee:snGroup(x)!=='go'&&x.fee_visitor==null?'':snFee(x),

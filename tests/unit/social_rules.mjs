@@ -19,9 +19,11 @@ T('核对太旧（stale）的不列，aging 照列', !R.snListed(it(9, { fresh: 
 T('只给会员 / 能不能去没写 / 没写开始时间的不列；要报名的列', !R.snListed(A, D, H('12:00')) && !R.snListed(it(9, { visitors: 'unknown' }), D, H('12:00')) && !R.snListed(it(9, { start: null }), D, H('12:00')) && R.snListed(C, D, H('12:00')));
 const O = x => ({ x, dist: x.km }), nos = l => l.map(o => o.x.no).join();
 const BIG = [O(it(1, { km: 9 })), O(it(2, { km: 1, start: '20:00' })), O(it(3, { km: 2, access: 'booking', start: '18:00' })), O(it(4, { km: 3 })), O(it(5, { km: 4 })), O(it(6, { km: 30 }))];
-T('球友局没有或只有 1 局：Club Social 默认展开；2 局起默认收起', R.snPick(BIG, 0, false).open && R.snPick(BIG, 1, false).open && !R.snPick(BIG, 2, false).open);
-T('开着球局筛选：默认收起', !R.snPick(BIG, 0, true).open);
-T('组里全部按开始时间排；同一家两场算一家', (() => { const p = R.snPick([O(it(7, { venue: { id: 'v1' }, start: '21:00' })), O(M)], 0, false); return p.clubs === 1 && p.rows.length === 2 && p.rows[1].x.no === 7 })());
+const at = now => BIG.map(o => ({ ...o, c: { today: D, now: H(now) } }));
+T('默认露出 2 场，按时间排；其余几家记在 hidden', (() => { const p = R.snPick(at('12:00')); return p.rows.length === 6 && nos(p.peek) === '3,4' && p.hidden === 4 })(), nos(R.snPick(at('12:00')).peek));
+T('露出的优先没开始的，不够再补已开始的（仍按时间排）', nos(R.snPick(at('18:30')).peek) === '4,5' && nos(R.snPick(at('19:45')).peek) === '3,2', [nos(R.snPick(at('18:30')).peek), nos(R.snPick(at('19:45')).peek)]);
+T('总共不超过 3 场：全露，没有「另外」', (() => { const p = R.snPick(BIG.slice(0, 3)); return p.peek.length === 3 && p.hidden === 0 })());
+T('组里全部按开始时间排；同一家两场算一家', (() => { const p = R.snPick([O(it(7, { venue: { id: 'v1' }, start: '21:00' })), O(M)]); return p.clubs === 1 && p.rows.length === 2 && p.rows[1].x.no === 7 })());
 T('有下午 5 点前开始的说「今天」，都在晚上说「今晚」', R.snWord([it(9, { start: '09:00' })]) === '今天' && R.snWord([M, P]) === '今晚');
 const pins = R.snPins([M, it(7, { venue: { id: 'v1' }, start: '21:00' }), C]);
 T('图钉：同一家两场合成一个，写最早时间；有能直接去的就是绿色', pins.length === 2 && pins[0].xs.length === 2 && pins[0].start === '19:30' && pins[0].go === true && pins[1].go === false);

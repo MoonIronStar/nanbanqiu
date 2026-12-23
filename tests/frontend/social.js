@@ -1,6 +1,6 @@
 // Club Social Night（ADR 0034 S3，0630 规则 / 0631 页面 / 0632 外壳 / 场边 0069）：真实模式（nanbanqiu.app）+ 假接口，手机和电脑各走一遍。
 // 要证明的事（12-23 第二次改版：俱乐部场次和球友局同一个列表、同一张地图）：① 开关关 = 发现页和地图和没这功能时一字不差，没有详情页、不发请求；
-// ② 当天列表按时间混排，只给会员 / 没写时间 / 太旧 / 超出距离的不列，俱乐部单独一个可折叠的框（够 2 局默认收起）；③ 详情：返回、电脑 Esc / 遮罩都关，#/social 落到发现页；
+// ② 当天列表按时间混排，只给会员 / 没写时间 / 太旧 / 超出距离的不列，俱乐部单独一个框（默认露 2 场，其余「另外 N 家」）；③ 详情：返回、电脑 Esc / 遮罩都关，#/social 落到发现页；
 // ④ 地图同一天两类（图钉形状不同、叠住缩点、手机卡片横滑）；⑤ 熄灭 / 失败 / 定位带 lat lng km；⑥ 预览站 ?snnow= ?sndemo=，正式站不认；⑦ 没有脚本错误。
 const { chromium } = require('playwright'); const M = require('../lib/side_net_mock.js'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -66,7 +66,7 @@ const H = 3600e3;
     if (!web && band === undefined) els.push(document.querySelector('#calView .csn-box'));
     return els.filter(Boolean).flatMap(e => [...e.querySelectorAll(web ? '.gc' : '.gr')].map(r => r.querySelector('.num').textContent + ' ' + (r.querySelector(web ? '.gc-v' : '.gr-m b') || {}).textContent)) }, [web, band]);
   const clubRows = pg => E(pg, () => [...document.querySelectorAll('.row-csn')].filter(r => !r.closest('.ag-cell') || r.closest('.ag-cell.today')).map(r => r.textContent.replace(/\s+/g, ' ').trim()));
-  const fold = (pg, web) => txt(pg, view(web) + ' [data-csn-fold]');
+  const head = (pg, web) => txt(pg, view(web) + ' .csn-hd'), more = (pg, web) => txt(pg, view(web) + ' [data-csn-fold]');
   const unfold = async (pg, web) => { await pg.click(view(web) + ' [data-csn-fold][aria-expanded="false"] >> nth=0'); await pg.settle(300) };
   const txt = (pg, sel) => E(pg, s => [...document.querySelectorAll(s)].map(e => e.textContent).join(' | '), sel);
   const det = pg => E(pg, () => (document.getElementById('snDet') || {}).textContent || '');
@@ -93,8 +93,9 @@ const H = 3600e3;
     T(F + ' #/social 落到发现页：没有列表页，地址收掉', !(await shown(pg)) && await E(pg, () => !/social/.test(location.hash) && !document.querySelector('.csn-seg,.csn-title')), await E(pg, () => location.hash));
     T(F + ' 请求：取今天起 7 天、全部门槛；没定位不带坐标', S.log.some(x => x.p === '/api/social' && x.q.days === '7' && x.q.all === '1' && !('lat' in x.q)), S.log);
     const all = () => clubRows(pg), ex = () => E(pg, v => [...document.querySelectorAll(v + ' [data-csn-fold]')].map(b => b.getAttribute('aria-expanded'))[0], view(web));
-    T(F + ' 晚上有 2 局球友局：Club Social 默认收起成一行「Club Social 7 家」', (await all()).length === 0 && (await rows(pg, web)).length === 2 && /Club Social7 家/.test(await fold(pg, web)) && (await ex()) === 'false', [await fold(pg, web), await rows(pg, web)]);
+    T(F + ' 默认露出 2 家（时间最早的），其余「另外 5 家」', (await all()).length === 2 && (await rows(pg, web)).length === 4 && /Club Social7 家/.test(await head(pg, web)) && /另外 5 家/.test(await more(pg, web)) && (await ex()) === 'false', [await head(pg, web), await more(pg, web), await all()]);
     await unfold(pg, web);
+    T(F + ' 展开后按钮变「收起」', (await more(pg, web)) === '收起' && (await ex()) === 'true', await more(pg, web));
     let ev = await rows(pg, web);
     const clubsOnly = ev.filter(r => !/Courts/.test(r));
     T(F + ' 俱乐部单独一个框，里面没有球友局，时段卡里没有俱乐部', await E(pg, v => { const x = document.querySelector(v + ' .csn-box'); return !!x && x.querySelectorAll('.ag-cell').length ? x.querySelectorAll('.ag-cell.today .row-csn').length === 7 && !x.querySelector(':not(.row-csn):is(.gr, .gc)') : x.querySelectorAll('.row-csn').length === 7 && !x.querySelector(':not(.row-csn):is(.gr, .gc)') && document.querySelectorAll(v + ' .row-csn').length === x.querySelectorAll('.row-csn').length }, view(web)));
@@ -124,9 +125,9 @@ const H = 3600e3;
     ({ pg, ctx } = await open({ web, items: WEEK }));
     await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('.row-csn,.csn-fold'));
     await E(pg, () => { F.types.add('singles'); render() }); await pg.settle(300);
-    T(F + ' 开着球局筛选：默认收起并写「不受筛选影响」', (await clubRows(pg)).length === 0 && /7 家 · 不受筛选影响/.test(await fold(pg, web)), await fold(pg, web));
+    T(F + ' 开着球局筛选：照样露 2 家并写「不受筛选影响」', (await clubRows(pg)).length === 2 && /7 家 · 不受筛选影响/.test(await head(pg, web)), await head(pg, web));
     await E(pg, () => { F.types.clear() }); await disc(pg, { games: false });
-    T(F + ' 没有球友局：Club Social 默认展开', (await clubRows(pg)).length === 7 && !/这几天还没有球局|这天还没有球局/.test(await txt(pg, view(web))), await txt(pg, view(web)));
+    T(F + ' 没有球友局：也是露 2 家', (await clubRows(pg)).length === 2 && !/这几天还没有球局|这天还没有球局/.test(await txt(pg, view(web))), await txt(pg, view(web)));
     if (!web) {
       T('PWA 写一句「这天还没有球友局 · 发起一局」', /这天还没有球友局发起一局/.test(await txt(pg, '#calView .csn-nogame')), await txt(pg, '#calView'));
       T('PWA 日期条：只有俱乐部的日子是空心点', await E(pg, () => !!document.querySelector('#week .wd[data-day="0"] i .c') && !!document.querySelector('#week .wd[data-day="3"] i .c') && !document.querySelector('#week .wd[data-day="5"] i .c')));

@@ -5,9 +5,9 @@
 function snRow(o){const t=snText(o),x=o.x;
   return `<button class="gr row-csn" data-csn-open="${+x.no}"><div class="gr-t"><b class="num">${esc(x.start)}</b></div>
     <div class="gr-m"><b>${esc(t.name)}</b><span>${t.now?`<em>${esc(t.now)}</em> `:''}${esc(t.sub)}</span></div><div class="gr-r"><span class="csn-fee">${esc(t.fee)}</span></div></button>`}
-// 第 off 天：俱乐部单独一个框，不和球友局放一起。games = 当天还没结束的球友局数
+// 第 off 天：俱乐部单独一个框，不和球友局放一起
 function snBands(off){const list=snOn(off);if(!list.length)return null;
-  const out={box:games=>`<div class="glist csn-box">${snGroupHTML(off,list,games,snRow)}</div>`};
+  const out={box:()=>`<div class="glist csn-box">${snGroupHTML(off,list,snRow)}</div>`};
   const game=api.list().some(c=>dOff(c.start)===off&&!c.past);
   out.foot=(game?'':`<div class="csn-nogame"><span>${snFiltered()?'当前条件下，这天没有球友局':'这天还没有球友局'}</span><button class="csn-link" data-a="create">发起一局</button></div>`)+snDemoNote();
   return out}

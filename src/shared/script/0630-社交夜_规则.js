@@ -21,10 +21,13 @@ const snSort=(a,b)=>snNum(snMin(a.start),9999)-snNum(snMin(b.start),9999)||snNum
 const snWalkIn=x=>snGroup(x)==='go'&&snMin(x.start)!=null;
 // 进发现页和地图的：能去的（直接去 / 报名后能去）、写了开始时间、核对不太旧；今天的还没结束。只给会员的和能不能去没写的不列
 const snListed=(x,today,now)=>!!x&&snGroup(x)!=='no'&&snMin(x.start)!=null&&x.fresh!=='stale'&&(x.date>today||snShow(x,today,now));
-const SN_ENOUGH=2;   // 一个时段里球友局够这么多，Club Social 默认收起；没有或只有 1 局就默认展开
-// 一个时段的 Club Social 组（list = [{x, dist}]）：按时间排；clubs = 几家；open = 默认展开。开着球局筛选时默认收起（筛选筛不到它）
-function snPick(list,games,filtered){const rows=(list||[]).slice().sort((a,b)=>snSort(a.x,b.x));
-  return{rows,clubs:new Set(rows.map(o=>(o.x.venue&&o.x.venue.id)||('n'+o.x.no))).size,open:!filtered&&games<SN_ENOUGH}}
+const SN_PEEK=2;   // Club Social 默认露出几场；总数只多 1 场时全露（不出现「另外 1 家」）
+// 当天的 Club Social 组（list = [{x, c, dist}]）：rows 按时间排；peek = 默认露出的（没开始的优先，仍按时间排）；
+// clubs = 几家；hidden = 露出的之外还有几家（0 = 只剩同几家的别的场次）
+function snPick(list){const rows=(list||[]).slice().sort((a,b)=>snSort(a.x,b.x)),club=o=>(o.x.venue&&o.x.venue.id)||('n'+o.x.no);
+  const on=o=>!!o.c&&o.x.date===o.c.today&&snPhase(o.x,o.c.now)==='live';
+  const first=rows.filter(o=>!on(o)).concat(rows.filter(on)).slice(0,SN_PEEK),peek=rows.length>SN_PEEK+1?rows.filter(o=>first.includes(o)):rows;
+  const clubs=new Set(rows.map(club)).size;return{rows,peek,clubs,hidden:clubs-new Set(peek.map(club)).size}}
 // 今天还是今晚：能直接去的里面有下午 5 点前开始的就说「今天」，都在晚上就说「今晚」
 // 有下午 5 点前开始的、或这几场都没写开始时间 → 「今天」（不知道几点就不说晚上）
 const snWord=go=>{const xs=go||[],ss=xs.map(x=>snMin(x.start)).filter(s=>s!=null);return ss.some(s=>s<17*60)||(xs.length&&!ss.length)?'今天':'今晚'};

@@ -47,7 +47,7 @@ function renderCal(items){
     if(rest.length)h+=open?rest.map(c=>grHTML(c)).join('')+`<button class="morebtn" data-exp="${key}">收起</button>`
       :`<button class="morebtn" data-exp="${key}"><span class="stk">${rest.slice(0,4).map(()=>'<i></i>').join('')}</span>另外 ${rest.length} 局<svg><use href="#i-down"/></svg></button>`;
     h+='</div>'});
-  if(ex)h+=ex.foot+ex.box(items.filter(c=>!c.past).length);
+  if(ex)h+=ex.foot+ex.box();
   if(ended.length){const ek=UI.day+'-ended';h+=`<div class="glist gend">${UI.exp.has(ek)?ended.map(c=>grHTML(c)).join('')+`<button class="morebtn" data-exp="${ek}">收起</button>`:`<button class="morebtn" data-exp="${ek}">已结束 ${ended.length} 局<svg><use href="#i-down"/></svg></button>`}</div>`}
   $('#calView').innerHTML=h+commHTML();
   if(UI._scrollNow){UI._scrollNow=false;calScrollNow()}
