@@ -311,16 +311,20 @@ const { U, NOW } = M;
     await pg.addInitScript(() => { const o = Element.prototype.attachShadow; Element.prototype.attachShadow = function (i) { const r = o.call(this, i); if (this.id === 'sbHost') { const E = window.__ent = { go: 0, d: [], ld: [] }; new MutationObserver(ms => ms.forEach(m => { const t = m.target; if (t.classList.contains('it') && t.classList.contains('ent-go') && !t.__w) { t.__w = 1; E.go ||= performance.now(); E.d.push({ id: (t.querySelector('.ln') || {}).dataset?.ln, d: t.style.getPropertyValue('--d') }) } if (t.tagName === 'IMG' && t.classList.contains('ld') && !t.__w) { t.__w = 1; E.ld.push({ src: t.getAttribute('src'), at: performance.now() + (parseFloat(t.style.transitionDelay) || 0) }) } })).observe(r, { attributes: true, attributeFilter: ['class'], subtree: true }) } return r } });
     S.jpg = jpg; S.phMock = true; S.feedDown = false; S.phDelay = 0; S.posts = [mk(0, 0), mk(1, 1), mk(2, 0), mk(3, 1), mk(4, 0), mk(5, 0), mk(6, 0), mk(7, 0), mk(8, 0)];
     // 慢网乱序：第一张图（z1）900ms 才回来，第二张（z3）立刻到；显影仍要按上下，且都晚于自己的卡片
-    S.phDelayBy = { z1: 900 }; await open(); await pg.settle(2600);
+    // 6 秒兜底（×k）一到，所有图会一起显影。接口晚回时图也晚回（扫描下 900+900ms），k=.25 的 1.5s 装不下，这一段用 .5；也不让上一段的缓存 feed 提前开始计时（#1280）
+    await pg.addInitScript(() => { if (sessionStorage.nbqK) window.NBQ_SB_K = +sessionStorage.nbqK }); const K2 = 0.5;
+    await E(k => { sessionStorage.nbqK = k; localStorage.removeItem('nbq_sb_feed') }, K2);
+    S.phDelayBy = { z1: 900 }; await open(); await until(() => E(() => ['/z1-', '/z3-'].every(z => (window.__ent || { ld: [] }).ld.some(x => x.src.includes(z))))); await pg.settle(2600);
     const en = await pg.evaluate(() => window.__ent), d5 = en.d.filter(x => x.id && /^e1e1e1e1-0000-4000-8000-0000000005/.test(x.id) && parseFloat(x.d) !== 0), ds = d5.map(x => Math.round(parseFloat(x.d) - parseFloat(d5[0].d)) + 320),   // 网络读回重画时接着缓存那次的进度（负延迟），所以只比相对值
       seen = await pg.evaluate(() => [...SB.enter.seen].filter(x => /0000000005/.test(x)).length);
     T('#504 首屏卡片依次亮起：--d 从 320ms 起、严格递增、相邻差值落在节奏表 [300,240,200,200,220,260]', ds.length >= 3 && ds[0] === 320 && ds.every((d, i) => i === 0 || d - ds[i - 1] === GAP[Math.min(i - 1, GAP.length - 1)]), en.d);
     const l1 = en.ld.find(x => /z1-/.test(x.src)), l3 = en.ld.find(x => /z3-/.test(x.src));
-    T('#504 慢网乱序（第一张图晚到 900ms）：显影仍按上下，第二张不抢在第一张前面（至少隔 260ms×k）', !!l1 && !!l3 && l3.at - l1.at >= 260 * K - 5, [l1, l3]);
-    T('#504 图片显影晚于自己的卡片：显影起点 ≥ 卡片落稳（d + 1.5s×0.9 + 240ms）×k', !!l1 && !!l3 && l1.at - en.go >= (ds[1] + 1500 * 0.9 + 240) * K - 30 && l3.at - en.go >= (ds[3] + 1500 * 0.9 + 240) * K - 30, [l1, l3, en.go, ds]);
+    T('#504 慢网乱序（第一张图晚到 900ms）：显影仍按上下，第二张不抢在第一张前面（至少隔 260ms×k）', !!l1 && !!l3 && l3.at - l1.at >= 260 * K2 - 5, [l1, l3]);
+    T('#504 图片显影晚于自己的卡片：显影起点 ≥ 卡片落稳（d + 1.5s×0.9 + 240ms）×k', !!l1 && !!l3 && l1.at - en.go >= (ds[1] + 1500 * 0.9 + 240) * K2 - 30 && l3.at - en.go >= (ds[3] + 1500 * 0.9 + 240) * K2 - 30, [l1, l3, en.go, ds]);
     const pl = await pg.evaluate(() => { const d = SB.enter.plan(7), r = SB.enter.rev(d, [1, 0, 1, 1, 0, 1, 0]); return { d, r } });
     T('#504 编排表：起步 320、间隔照节奏表后沿用最后一个值；图片时刻单调且各晚于自己的卡片', pl.d.join() === '320,620,860,1060,1260,1480,1740' && pl.r.filter(x => x != null).every((x, i, a) => (i === 0 || x - a[i - 1] >= 260)) && pl.r[0] >= pl.d[0] + 1350 + 240, pl);
     T('#504 每条只入场一次：入场后记进「已入场」集合', seen >= 5, seen);
+    await E(() => sessionStorage.removeItem('nbqK'));
     // 入场结束后：切筛选再切回来（重画列表）不重演——没有任何卡片带 pre / go
     await pg.evaluate(() => document.querySelector('#sbHost').shadowRoot.querySelector('[data-topic="brain"]')?.click()); await pg.settle(500);
     const rd = await pg.evaluate(() => document.querySelector('#sbHost').shadowRoot.querySelectorAll('.it.pre,.it.ent-go,.it.lit').length);

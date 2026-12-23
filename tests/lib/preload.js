@@ -96,8 +96,8 @@ Module._load = function (request, parent, isMain) {
       catch (e) { if (process.env.NBQ_SETTLE_DEBUG) console.log('[settle 等满]', JSON.stringify(await page.evaluate(() => window.__nbqWhy && window.__nbqWhy(window.__nbqDL + 1e9)).catch(() => 'nav'))); const left = cap - (Date.now() - t0); if (left > 0 && !page.isClosed()) await page.waitForTimeout(left) }   // 超时 = 等满；页面跳转等其他情况：把剩下的时间等完
       // cap 到了接口还在路上（慢机器 / 短 cap）：等它回来，再给页面一次画出来的机会（#1280）
       if (await page.evaluate(() => !!(window.__nbqNet && window.__nbqNet())).catch(() => false)) {
-        await page.waitForFunction(() => !window.__nbqNet(), null, { timeout: 4000, polling: 50 }).catch(() => {});
-        await page.evaluate(() => window.__nbqSettle && window.__nbqSettle(500)).catch(() => {});
+        const back = await page.waitForFunction(() => !window.__nbqNet(), null, { timeout: 4000, polling: 50 }).catch(() => null);   // 4 秒还没回 = 不再等（settle 从不抛错）
+        if (back) await page.evaluate(() => window.__nbqSettle && window.__nbqSettle(500)).catch(() => {});
       }
       SETTLE.n++; SETTLE.cap += cap; SETTLE.used += Date.now() - t0;
     };
