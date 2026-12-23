@@ -28,11 +28,10 @@ const snTime=x=>x.start||'时间待定';
 const snItems=()=>(SN.data&&Array.isArray(SN.data.items))?SN.data.items:[];
 // ---- 数据 ----
 const snKey=c=>c.today+'|'+(snHere()?(+LOC.lat).toFixed(3)+','+(+LOC.lng).toFixed(3)+','+snKmAsk():'city');
-function snDemo(c){const v=(id,name,short_name,suburb,lat,lng)=>({id,name,short_name,suburb,lat,lng,surfaces:['synthetic'],courts:6,lights:true});
-  const M=v('d1','Mentone Tennis Club','Mentone TC','Mentone',-37.9807,145.0646),P=v('d2','Patterson Lakes Tennis Club','Patterson Lakes TC','Patterson Lakes',-38.0702,145.1426),
-    G=v('d3','Carlton Gardens Tennis Club','Carlton Gardens TC','Carlton',-37.8034,144.9717),A=v('d4','Albert Park Lawn Tennis Club','Albert Park LTC','Albert Park',-37.8452,144.9685),Y=v('d5','Yamala Park Tennis Club','Yamala Park TC','Frankston South',-38.1655,145.1266),
-    F=v('d6','Fawkner Park Tennis Club','Fawkner Park TC','South Yarra',-37.8421,144.9801),R=v('d7','Royal Park Tennis Club','Royal Park TC','Parkville',-37.7883,144.9532),
-    K=v('d8','Kew Tennis Club','Kew TC','Kew',-37.8065,145.0305),H=v('d9','Hawksburn Tennis Club','Hawksburn TC','South Yarra',-37.8482,145.0006);
+// 演示数据的俱乐部名是虚构的：不能配上真实俱乐部名，也不编官网、登记方式、带什么这类事实
+function snDemo(c){const v=(k,suburb,lat,lng)=>({id:'demo-'+k,name:'Demo '+k+' Tennis Club',short_name:'Demo '+k+' TC',suburb,lat,lng,surfaces:['synthetic'],courts:6,lights:true});
+  const M=v('A','Mentone',-37.9807,145.0646),P=v('B','Patterson Lakes',-38.0702,145.1426),G=v('C','Carlton',-37.8034,144.9717),A=v('D','Albert Park',-37.8452,144.9685),Y=v('E','Frankston South',-38.1655,145.1266),
+    F=v('F','South Yarra',-37.8421,144.9801),R=v('G','Parkville',-37.7883,144.9532),K=v('H','Kew',-37.8065,145.0305),H=v('J','South Yarra',-37.8482,145.0006);
   const it=(no,venue,date,start,end,km,o)=>Object.assign({no,title:'Social Tennis',title_zh:null,kind:'social',access:'drop_in',visitors:'yes',audience:['all'],level_band:'all',fee_member:5,fee_visitor:10,first_free:false,
     verified_at:c.today,fresh:'fresh',date,start,end,change:null,venue,km},o||{});
   const later=n=>snYmdUTC(new Date(Date.parse(c.today+'T00:00:00Z')+n*864e5));
@@ -57,7 +56,7 @@ function snLoad(force){const c=snClock(),key=snKey(c);if(!force&&!snStale())retu
     finally{if(SN.busy===job){SN.busy=null;snRedraw()}}})();
   return job.p}
 async function snLoadOne(no){const D=SN.d;D.no=no;D.state='loading';D.s=null;D.v=null;snDraw();
-  try{if(!snReal()){const x=snDemo(snClock()).items.find(i=>i.no===no);D.state=x?'ok':'gone';D.s=x?Object.assign({next:[{date:x.date,start:x.start,end:x.end}],cancelled:[],format:'doubles',bring:'球拍、网球鞋',includes:['lights','balls'],how_to_join:'到了去会所登记、付钱，按到场顺序排双打'},x):null;D.v=x?{website_url:'https://www.tennis.com.au/'}:null;return}
+  try{if(!snReal()){const x=snDemo(snClock()).items.find(i=>i.no===no);D.state=x?'ok':'gone';D.s=x?Object.assign({next:[{date:x.date,start:x.start,end:x.end}],cancelled:[]},x):null;D.v=x?{}:null;return}
     const r=await NBQ_NET.get('/api/social/'+no,null,{anon:true});if(D.no!==no)return;   // 等的时候换了别的活动：丢掉
     if(r&&r.ok&&r.data&&r.data.session){D.s=r.data.session;D.v=r.data.venue_social||{};D.state='ok'}
     else if(r&&r.code==='social_off')D.state='off';else if(r&&(r.status===404||r.code==='not_found'))D.state='gone';else D.state='fail'}
@@ -128,7 +127,7 @@ function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.n
   // 显示的这一场遇上假期：公共假期要电话确认（有号码时主按钮换成打电话，导航挪到地点旁）
   const hd=snHoliday(at.date||c.today),tel=String(P.contact_phone||'').replace(/[^+\d]/g,''),call=hd&&hd.pub&&tel?'tel:'+tel:'',
     act=D.s||(g==='go'&&!(hd&&hd.pub))?snAct(x,{nav,join,site,call}):'';
-  return bar(true)+`<div class="csn-dsc"><div class="csn-when"><h2>${when.k?`<small>${esc(when.k)}</small>`:''}${esc(when.t)}</h2>${when.s?`<span>${esc(when.s)}</span>`:''}</div>
+  return bar(true)+`<div class="csn-dsc">${snReal()?'':'<p class="csn-note">演示数据：这家俱乐部和这场活动是虚构的</p>'}<div class="csn-when"><h2>${when.k?`<small>${esc(when.k)}</small>`:''}${esc(when.t)}</h2>${when.s?`<span>${esc(when.s)}</span>`:''}</div>
   <div class="csn-club"><div><b>${esc(v.name||snName(v))}</b><small>${esc([v.suburb,snKm(x.km),x.kind&&x.kind!=='social'?snTitle(x):''].filter(Boolean).join(' · '))}</small></div>${nav&&act!=='nav'?`<a class="csn-nav" href="${esc(nav)}" target="_blank" rel="noopener">导航</a>`:''}</div>
   ${x.fresh==='aging'?'<p class="csn-note">信息有一阵没核对了，出发前看一下官网</p>':''}${x.status==='paused'?'<p class="csn-note">暂停中</p>':x.status==='seasonal_off'?'<p class="csn-note">这个季节不办</p>':''}
   ${hd?snHolNote(hd,at.date||c.today,c,call?P.contact_phone:'',call):''}
