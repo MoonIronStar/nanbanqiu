@@ -23,10 +23,13 @@ try {
   T('澳网取第一场、边界按当地日期', at === '01-17 00:30', at);
   T('第一次扫之后新出现的未看', r.every(x => !x.seen_at), r);
 
-  const codes = ['five', 'first_kind', 'newbie_friend', 'first_pin', 'nope'];
+  const codes = ['five', 'first_host', 'first_kind', 'warm', 'newbie_friend', 'first_pin', 'mapper', 'nope'];
   const c = await K.su.connect(); try { await c.query('begin'); await c.query('set local role nbq_user'); await c.query(`select set_config('nbq.uid',$1,true)`, [me]); await c.query('select api_badges_claim($1::text[])', [codes]); await c.query('commit') } finally { c.release() }
   const got = (await q('select code from user_badges where user_id=$1 order by code', [me])).rows.map(x => x.code).join();
-  T('4 枚新徽章可记、不认识的不收', got === 'first_kind,first_pin,five,newbie_friend', got);
+  T('7 枚新徽章可记、不认识的不收', got === 'first_host,first_kind,first_pin,five,mapper,newbie_friend,warm', got);
+
+  const c2 = await K.su.connect(); let out; try { await c2.query('begin'); await c2.query('set local role nbq_user'); await c2.query(`select set_config('nbq.uid',$1,true)`, [me]); out = (await c2.query('select api_export_me() as v')).rows[0].v; await c2.query('commit') } finally { c2.release() }
+  T('数据导出带上本人的时刻、不含内部标记', out.moments.length === 2 && out.moments.every(x => x.kind === 'surprise'), out.moments);
 
   const mig = fs.readFileSync(path.join(dir, 'server/migrations/20270160_moments_extra.sql'), 'utf8');
   await q(mig); await q(mig);

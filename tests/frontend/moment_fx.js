@@ -36,5 +36,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T(`${f} 减少动态效果：立刻就是最终画面`, still > 100, still);
     T(`${f} 无脚本错误`, errs.length === 0, errs); await ctx.close();
   }
+  // 原型页嵌的是正式版同一份代码：改了 0512 忘了同步原型就红
+  const src = fs.readFileSync(path.join(DIR, 'src/shared/script/0512-时刻动效.js'), 'utf8').trim();
+  T('原型页嵌的动效代码与正式版一致', fs.readFileSync(path.join(DIR, 'docs/design/原型_时刻动效.html'), 'utf8').includes(src));
   await b.close(); console.log(`moment_fx: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1) });

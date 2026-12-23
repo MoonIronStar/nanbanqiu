@@ -15,12 +15,12 @@ const MOM_REG={
   kind_first:()=>({lv:2,th:'kind',o:{n:1},t:'有球友说，和你打球很舒服',s:'这份好意不署名，是给你的',b:['first_kind']}),
   kind_batch:m=>({lv:1,th:'kind',t:`又有 ${m.data.n} 位球友记住了你的好`,s:'谢谢你让大家打得开心'}),
   kind_n:m=>{const n=+m.data.n;return{lv:n>=30?3:2,th:'kind',o:{n},t:`${n} 个人，记得你的好`,s:'和你打球，是件舒服的事',b:n===30?['kudos']:undefined}},
-  trait:m=>({lv:2,th:'kind',o:{n:5},t:m.key==='newbie'?'新朋友因为你没那么紧张':'大家都说你友善',s:'至少 5 位球友这么说',b:m.key==='newbie'?['newbie_friend']:undefined}),
+  trait:m=>({lv:2,th:'kind',o:{n:5},t:m.key==='newbie'?'新朋友因为你没那么紧张':'大家都说你友善',s:'至少 5 位球友这么说',b:[m.key==='newbie'?'newbie_friend':'warm']}),
   first_game:m=>({lv:2,th:'start',t:'你在南伴球的第一场',s:'欢迎，球场见'+momAt(m.data),b:['first']}),
   accepted:m=>({lv:1,th:'start',t:'有人在球场等你',s:'第一次被接受'+momAt(m.data)}),
   games:m=>{const n=+m.data.n||+m.key,size=n>=100?4:n>=50?3:n>=10?2:1;
     return{lv:n>=100?3:n===25?1:2,th:'trail',o:{size,n},t:n===100?'一百场':`第 ${n} 场`,s:n>=10?`这一路遇到了 ${m.data.mates} 位球友`:'球场开始认得你了',b:{5:['five'],10:['ten'],50:['fifty'],100:['hundred']}[n]}},
-  first_host:()=>({lv:2,th:'meet',t:'因为你，这场球打成了',s:'第一次组局成功'}),
+  first_host:()=>({lv:2,th:'meet',t:'因为你，这场球打成了',s:'第一次组局成功',b:['first_host']}),
   host10:()=>({lv:2,th:'give',t:'十次，是你先开口',s:'组织了 10 场球',b:['host10']}),
   night:()=>({lv:2,th:'trail',o:{size:1},t:'夜场常客',s:'灯亮起来的那几场，你都在',b:['night']}),
   early:()=>({lv:2,th:'trail',o:{size:1},t:'早场球友',s:'天还没亮透的那几场，你都在',b:['early']}),
@@ -30,7 +30,7 @@ const MOM_REG={
   partner:m=>{const n=+m.data.n;return{lv:n>=10?2:1,th:'meet',t:`和 ${m.data.name} 的第 ${n} 场`,s:n>=10?'有个固定的球伴了':'越打越熟了',b:n>=10?['partner']:undefined}},
   buddy:m=>({lv:2,th:'meet',t:'你们现在是球友了',s:`和 ${m.data.name}`}),
   pin:m=>({lv:2,th:'give',t:m.data.layer==='wall'?'你标的这面墙，上地图了':'你标的这处，上地图了',s:(m.data.name||m.data.suburb||'后来的球友能找到它'),b:['first_pin']}),
-  mapper:()=>({lv:2,th:'give',t:'这张地图，有一角是你画的',s:'你标的 5 个点都通过了'}),
+  mapper:()=>({lv:2,th:'give',t:'这张地图，有一角是你画的',s:'你标的 5 个点都通过了',b:['mapper']}),
   pin_post:m=>({lv:1,th:'give',t:'有球友在你标的点打过了',s:m.data.name||m.data.suburb||''}),
   anniv:m=>({lv:2,th:'trail',o:{size:2},t:`和南伴球一起 ${m.data.n} 年了`,s:+m.data.games?`打过 ${m.data.games} 场球，遇到了 ${m.data.mates} 位球友`:'球场一直给你留着位置'}),
   surprise:m=>String(m.key).startsWith('ao')?{lv:1,th:'start',t:'澳网那几天，你也在场上',s:'看球的日子里，自己也打了一场'+momAt(m.data)}
