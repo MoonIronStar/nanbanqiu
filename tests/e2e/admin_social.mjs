@@ -51,6 +51,9 @@ try {
   const V = (await one(`insert into venues(name, short_name, suburb, location, status, city) values ('Undo Test TC','Undo TC','Kew', st_setsrid(st_makepoint(145.03, -37.80), 4326)::geography, 'active', 'melb') returning id`)).id;
   const S = await one(`insert into venue_sessions(venue_id, title, kind, access, visitors) values ($1, 'Friday Night Social', 'social', 'drop_in', 'yes') returning id, no::int as no`, [V]);
   await q(`insert into venue_session_times(session_id, repeat, dow, start_time) values ($1, 'weekly', '{5}', '19:00')`, [S.id]);
+  await q(`update venue_sessions set source_id = null where id=$1`, [S.id]);
+  await q(`with x as (insert into venue_sources(venue_id, url, kind) values ($1, 'https://club.example.org/social', 'club_site') returning id)
+    update venue_sessions set source_id = x.id from x where venue_sessions.id = $2`, [V, S.id]);
   const st = async () => (await one(`select status from venue_sessions where id=$1`, [S.id])).status;
   const { p, pe, ctx } = await session('ops@x.com');
   let ask = '', yes = true; p.on('dialog', d => { ask = d.message(); return yes ? d.accept() : d.dismiss() });

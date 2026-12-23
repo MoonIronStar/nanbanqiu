@@ -44,6 +44,8 @@ try {
   await K.guards('GET', SS); await K.guards('POST', SV, { no: 1, status: 'active' });
   const D = await one(`insert into venue_sessions(venue_id, title, kind, access, visitors) values ($1, 'Friday Night Social', 'social', 'drop_in', 'yes') returning id, no::int as no`, [V]);
   const U = await one(`insert into venue_sessions(venue_id, title, kind, access, visitors) values ($1, 'Mystery Social', 'social', 'unknown', 'unknown') returning id, no::int as no`, [V]);
+  await q(`with x as (insert into venue_sources(venue_id, url, kind) values ($1, 'https://club.example.org/social', 'club_site') returning id)
+    update venue_sessions set source_id = x.id from x where venue_sessions.id in ($2, $3)`, [V, D.id, U.id]);
   await q(`insert into venue_session_times(session_id, repeat, dow, start_time, end_time) values ($1, 'weekly', '{5}', '19:00', '21:00'), ($2, 'weekly', '{3}', '18:00', null)`, [D.id, U.id]);
   r = await call('GET', SS, { cookie: as.operator });
   T('列草稿：总数、带时间规则', r.s === 200 && r.j.total >= 2 && r.j.items.some(x => x.no === D.no && x.times.length === 1 && x.venue.name === 'Queue Test TC'), r);
@@ -53,6 +55,12 @@ try {
   T('编号不是正整数 → 422', (await call('POST', SV, { body: { no: '1', status: 'active' }, cookie: as.operator })).s === 422);
   T('next 格式不对 → 422', (await call('POST', SV, { body: { no: D.no, status: 'active', next: 'soon' }, cookie: as.operator })).s === 422);
   T('不知道怎么参加的不能上线 → 422', (r = await call('POST', SV, { body: { no: U.no, status: 'active' }, cookie: as.operator })).s === 422 && r.j.error === 'invalid', r);
+  const SR = '/admin/api/social/source';
+  await K.guards('POST', SR, { no: 1, kind: 'phone' });
+  T('补来源：第三方网址 → 422', (await call('POST', SR, { body: { no: D.no, kind: 'club_site', url: 'https://www.playsport.com/x' }, cookie: as.operator })).s === 422);
+  T('补来源：参数不对 → 422', (await call('POST', SR, { body: { no: D.no, kind: 3 }, cookie: as.operator })).s === 422);
+  r = await call('POST', SR, { body: { no: D.no, kind: 'club_site', url: 'https://club.example.org/social' }, cookie: as.operator });
+  T('补来源 → 200', r.s === 200 && r.j.no === D.no && r.j.rev >= 2, r);
   r = await call('POST', SV, { body: { no: D.no, status: 'active' }, cookie: as.operator });
   T('上线 → 200，核对日今天、下次核对 90 天后', r.s === 200 && r.j.status === 'active' && +(await one(`select (next_check_at - verified_at)::int d from venue_sessions where id = $1`, [D.id])).d === 90, r);
   T('上线后球场结论跟着变成有、外人能去（官网没写 → has_open）', (await one(`select social_state from venues where id = $1`, [V])).social_state === 'has_open');
