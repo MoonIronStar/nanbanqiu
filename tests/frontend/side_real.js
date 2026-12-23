@@ -22,6 +22,8 @@ const { U, NOW } = M;
   const home = () => pg.evaluate(() => document.querySelector('#sbHost').shadowRoot.querySelector('[data-s="home"]').textContent.replace(/\s+/g, ' '));
   const toast = () => pg.evaluate(() => document.querySelector('#sbHost').shadowRoot.querySelector('.toast').textContent);
   const until = (fn, n = 20) => pg.until(fn, n * 300);
+  // 图片不是 fetch 请求，settle 看不见：读图片状态前等场边里的图（懒加载的除外）读完、显影动画结束（#1280）
+  const loaded = async () => { await until(() => pg.evaluate(() => { const i = [...document.querySelector('#sbHost').shadowRoot.querySelectorAll('img')].filter(x => x.loading !== 'lazy'); return i.length > 0 && i.every(x => x.complete && x.naturalWidth > 0) })); await pg.settle(1200) };
   const shot = async n => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await pg.settle(900); await pg.screenshot({ path: path.join(SHOTS, n + '.png') }) } };
 
   // v2 配置：从页面里的内置 v1 改出来（下线 ootd / pet / trip / sunset，周三 = 脑子会了身体没会）
@@ -253,6 +255,7 @@ const { U, NOW } = M;
   const fp = await pg.evaluate(() => { const r = document.querySelector('#sbHost').shadowRoot, i = r.querySelector('[data-s="home"] .ln.pc .bg img'); return { n: r.querySelectorAll('[data-s="home"] .ln').length, first: (r.querySelector('[data-s="home"] .ln')||{}).outerHTML && r.querySelector('[data-s="home"] .ln').outerHTML.slice(0, 200), src: i && i.getAttribute('src'), stack: r.querySelectorAll('[data-s="home"] .ln.pc .mst i').length, pt: !!r.querySelector('[data-s="home"] .ln.pc.pt'), ar: !!r.querySelector('[data-s="home"] .ln.pc.lnar') } });
   T('真照片帖（别人发的，2 张）：列表画成带图卡片，用原图档（#483：缩略图拉到大卡片会糊），不叠小图，竖图是 4:5 高卡片（设计稿）', /a-f/.test(fp.src || '') && fp.stack === 0 && fp.pt && !fp.ar, fp);
   // ---- #488 列表卡片图：srcset 两档 + sizes 不低估渲染宽 + 首屏 2 张之外懒加载 ----
+    await loaded();
   const im = await pg.evaluate(() => { const r = document.querySelector('#sbHost').shadowRoot, i = r.querySelector('[data-s="home"] .ln.pc .bg img'); return i && { srcset: i.getAttribute('srcset'), sizes: i.getAttribute('sizes'), loading: i.getAttribute('loading'), w: i.offsetWidth, vw: innerWidth, dpr: devicePixelRatio, cur: i.currentSrc } });
   T('#488 列表卡片图：srcset = 缩略 t（720w）+ 原图 u（1200w），竖图 1200×1600 按变体真实宽算', !!im && im.srcset === '/api/sideline/photo/u9/a-t?x=1 720w, /api/sideline/photo/u9/a-f?x=1 1200w', im);
   T('#488 sizes 不低估卡片渲染宽（写窄会选到小一档的图而发糊）：渲染宽 ≤ min(712, 视口 − 28)', !!im && im.sizes === 'min(712px,calc(100vw - 28px))' && im.w <= Math.min(712, im.vw - 28) + 0.5 && im.w > 300, im);
@@ -267,8 +270,9 @@ const { U, NOW } = M;
   { const ph = i => ({ id: 'e1e1e1e1-0000-4000-8000-0000000002' + String(i).padStart(2, '0'), user_id: JAY, city: 'melb', body: '', topic_id: null, floor: 0, venue_id: null, photo_count: 1, tone: '', replies_open: true, replies: 0, balls: 0, my_ball: false, mine: false, publish_at: new Date(Date.now() - (i + 1) * 6e4).toISOString(), photos: [{ idx: 0, w: 1200, h: 1600, state: 'ok', t: `/api/sideline/photo/u9/q${i}-t?x=old`, url: `/api/sideline/photo/u9/q${i}-f?x=old`, b: `/api/sideline/photo/u9/q${i}-b?x=old` }] });
     const open = async () => { await pg.reload(); await pg.settle(900); await until(() => E(() => !!document.querySelector('#tabbar [data-tab="side"]'))); await E(() => { LOC.asked = true; closeSheet() }).catch(() => { }); await pg.click('#tabbar [data-tab="side"]'); await pg.settle(2200) };
     const st = () => pg.evaluate(() => [...document.querySelector('#sbHost').shadowRoot.querySelectorAll('[data-s="home"] .ln.pc .bg img')].map(i => ({ s: i.getAttribute('src'), ss: i.getAttribute('srcset'), ok: i.complete && i.naturalWidth > 0 })));
-    S.jpg = jpg; S.phMock = true; S.freshPh = true; S.phGets = []; S.posts = [ph(0)]; S.detailGets = 0; await open();
-    const a = await st();
+    S.jpg = jpg; S.phMock = true; S.freshPh = true; S.phGets = []; S.posts = [ph(0)]; S.detailGets = 0; await pg.evaluate(() => localStorage.removeItem('nbq_sb_feed'));   // 不让缓存的旧地址先画一遍（慢网络下会多读几次新地址，下面要数恰好 1 次）
+    await open();
+    await loaded(); const a = await st();
     T('#488 地址过期（410）：读这一条的新地址，src / srcset 换成新的，图真的显示出来', a.length === 1 && /x=new/.test(a[0].s) && /x=new/.test(a[0].ss) && !/x=old/.test(a[0].ss) && a[0].ok && S.detailGets === 1, { a, gets: S.phGets, dg: S.detailGets });
     T('#488 过期恢复：先 410 再用新地址 200，各一次，不反复请求', S.phGets.filter(x => /-[tf]\?.*410$/.test(x)).length === 1 && S.phGets.filter(x => /-[tf]\?.*200$/.test(x)).length >= 1, S.phGets);
     S.freshPh = false; S.phGets = []; S.detailGets = 0; await open();
@@ -284,6 +288,7 @@ const { U, NOW } = M;
   { const mk = (i, w) => ({ id: 'e1e1e1e1-0000-4000-8000-0000000004' + String(i).padStart(2, '0'), user_id: JAY, city: 'melb', body: '', topic_id: null, floor: 0, venue_id: null, photo_count: 1, tone: '', replies_open: true, replies: 0, balls: 0, my_ball: false, mine: false, publish_at: new Date(Date.now() - (i + 1) * 6e4).toISOString(), photos: [{ idx: 0, w, h: Math.round(w * 4 / 3), state: 'ok', t: `/api/sideline/photo/u9/y${i}-t?x=1`, url: `/api/sideline/photo/u9/y${i}-f?x=1`, b: `/api/sideline/photo/u9/y${i}-b?x=1` }] });
     S.jpg = jpg; S.phMock = true; S.feedDown = false; S.posts = [mk(0, 1200), mk(1, 500)];
     await pg.reload(); await pg.settle(900); await until(() => E(() => !!document.querySelector('#tabbar [data-tab="side"]'))); await E(() => { LOC.asked = true; closeSheet() }).catch(() => { }); await pg.click('#tabbar [data-tab="side"]'); await pg.settle(1500);
+    await loaded();
     const v2 = await pg.evaluate(() => [...document.querySelector('#sbHost').shadowRoot.querySelectorAll('[data-s="home"] .ln.pc')].map(c => { const t = c.querySelector('.tn'), i = c.querySelector('img.mi'); return { am: t.classList.contains('am'), sm: t.classList.contains('sm'), amb: !!c.querySelector('.amb'), w: i.getBoundingClientRect().width, cw: c.getBoundingClientRect().width, op: getComputedStyle(i).opacity } }));
     T('#492 v2：列表卡片有氛围底；高清图（宽 1200）满铺，低清图（宽 500）摆成相框（渲染宽 < 卡片宽的 80%）', v2.length === 2 && v2.every(x => x.am && x.amb) && !v2[0].sm && v2[0].w > v2[0].cw * 0.95 && v2[1].sm && v2[1].w < v2[1].cw * 0.8, v2);
     T('#492 v2：主图加载后「显影」淡入到可见（opacity 1）', v2.every(x => +x.op > 0.9), v2);
@@ -366,6 +371,7 @@ const { U, NOW } = M;
     await pg.evaluate(() => document.querySelector('#sbHost').shadowRoot.querySelector('.hero .hp').click()); await pg.settle(900);
     const before = await pg.evaluate(() => { const i = document.querySelector('#sbHost').shadowRoot.querySelector('.viewer .img img'); return !!i });
     S.detailGets = 0; await pg.evaluate(() => { const i = document.querySelector('#sbHost').shadowRoot.querySelector('.viewer .img img'); i.removeAttribute('srcset'); i.src = i.src.replace('x=new', 'x=old') }); await pg.settle(2000);
+    await loaded();
     const v = await pg.evaluate(() => { const i = document.querySelector('#sbHost').shadowRoot.querySelector('.viewer .img img'); return i && { s: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 } });
     T('#492 ② 大图弹层图 410：读新地址重画，src 换新且图显示出来', before && v && /x=new/.test(v.s) && v.ok && S.detailGets === 1 && S.phGets.some(x => /v1-f\?x=old 410/.test(x)), { before, v, dg: S.detailGets, gets: S.phGets });
     S.phMock = false; S.freshPh = false; }
@@ -382,6 +388,7 @@ const { U, NOW } = M;
   { const mine = i => ({ id: 'e1e1e1e1-0000-4000-8000-0000000003' + String(i).padStart(2, '0'), user_id: ME, city: 'melb', body: '', topic_id: null, floor: 0, venue_id: null, photo_count: 1, tone: '', replies_open: true, replies: 0, balls: 0, my_ball: false, mine: true, status: 'visible', publish_at: new Date(Date.now() - (i + 40) * 36e5).toISOString(), photos: [{ idx: 0, w: 1200, h: 1600, state: 'ok', t: `/api/sideline/photo/u9/m${i}-t?x=1`, url: `/api/sideline/photo/u9/m${i}-f?x=1`, b: `/api/sideline/photo/u9/m${i}-b?x=1` }] });
     S.posts = []; S.mine = [0, 1, 2, 3].map(mine); await pg.reload(); await pg.settle(900); await until(() => E(() => !!document.querySelector('#tabbar [data-tab="side"]'))); await E(() => { LOC.asked = true; closeSheet() }).catch(() => { }); await pg.click('#tabbar [data-tab="side"]'); await pg.settle(1200);
     S.log.length = 0; await E(() => SBV.api.album()); await until(() => S.log.includes('GET /api/sideline/mine')); await pg.settle(1000);
+    await loaded();
     const al = await SRQ('.album', "[...r.querySelectorAll('.at img')].map(i => ({ ss: i.getAttribute('srcset'), sz: i.getAttribute('sizes'), lz: i.getAttribute('loading'), w: i.getBoundingClientRect().width, vw: innerWidth, dpr: devicePixelRatio, cur: i.currentSrc }))");
     T('#488 相册方格：4 张都带 srcset（t 720w + u 1200w）+ sizes + loading=lazy', al.length === 4 && al.every(x => /m\d-t\?x=1 720w, \S+m\d-f\?x=1 1200w/.test(x.ss || '') && x.sz === 'min(240px,calc((100vw - 34px)/3))' && x.lz === 'lazy'), al);
     T('#488 相册方格：sizes 不低估渲染宽（≤ (视口−34)/3 + 0.5）；DPR 1 选缩略档', al.length === 4 && al.every(x => x.w > 50 && x.w <= (x.vw - 34) / 3 + 0.5 && (x.dpr !== 1 || /-t\?/.test(x.cur))), al); }
