@@ -23,9 +23,11 @@ try {
 
   // ---- 新球友：注册时扫过一次，之后的都是真新的 ----
   const nu = await user('新球友'); T('新号第一次扫：什么都没有，也没有合集', (await moments(nu.id)).length === 0);
-  await game(pal.id, [nu.id], 0.5); m = await moments(nu.id);
+  await game(pal.id, [nu.id], 1); m = await moments(nu.id);
+  T('结束不满 48 小时：首场先不庆祝（被接受照常）', unseen(m) === 'accepted', unseen(m));
+  await q(`update games set starts_at = starts_at - interval '2 days' where host_id = $1`, [pal.id]); m = await moments(nu.id);
   T('首场 + 第一次被接受', unseen(m) === 'accepted,first_game', unseen(m));
-  for (let i = 0; i < 4; i++) await game(nu.id, [pal.id], 0.4 - i * .05);
+  for (let i = 0; i < 4; i++) await game(nu.id, [pal.id], 2.4 - i * .05);
   m = await moments(nu.id); const u5 = unseen(m).split(',').filter(x => !x.startsWith('partner')).join(); T('第 5 场、第一次组局', u5 === 'accepted,first_game,first_host,games:5', unseen(m));   // 搭档类时刻由 moments_social 测
   T('第 5 场带人数和球场', m.find(x => x.kind === 'games').data.mates === 1 && m.find(x => x.kind === 'games').data.venue === '场');
 
