@@ -28,7 +28,7 @@ export const ADMIN_STATUS = {
   admin_locked: 429, rate_limited: 429,
   admin_reason_required: 422, invalid: 422,
   not_found: 404,
-  state_changed: 409, admin_last_owner: 409, admin_city_not_ready: 409, admin_config_stale: 409,
+  state_changed: 409, admin_last_owner: 409, admin_city_not_ready: 409, admin_config_stale: 409, venue_stale: 409,
 };
 const DB_DOWN = new Set(['db_not_configured', '28P01', '28000', '3D000', '57P03', '53300']);
 const isDbDown = e => DB_DOWN.has(String(e && e.code || '')) || /^(ECONN|ENOTFOUND|ETIMEDOUT|EAI_|EHOSTUNREACH)/.test(String(e && e.code || '')) || /connection (terminated|timeout)|tenant or user not found/i.test(String(e && e.message || ''));
@@ -141,6 +141,8 @@ const STATS = {
   inapp_handoff_funnel: { sql: 'select * from inapp_handoff_funnel($1, $2)', args: R2 },
   less_effect_counts: { sql: 'select * from less_effect_counts($1, $2) order by n desc', args: R2 },
   xhs_funnel: { sql: 'select * from xhs_funnel($1, $2)', args: R2 },   // 小红书扫码 → 注册 / 申请 / 成局（ADR 0018 §4）
+  prompt_opens: { sql: 'select * from prompt_opens($1, $2)', args: R2 },   // 提示看板（T8 #1432）：一次打开出了几个提示
+  prompt_by_id: { sql: 'select * from prompt_by_id($1, $2)', args: R2 },   // 每个提示出现 / 被挡次数和原因
   badge_rarity: { sql: 'select * from v_badge_rarity', args: () => [], max: 100 },
   level_stuck: { sql: 'select * from v_level_stuck', args: () => [], max: 100 },
   invite_outcomes: { sql: `select status, count(*)::bigint as n, count(*) filter (where played_before)::bigint as played_before, round(avg(reply_minutes)::numeric, 1) as reply_minutes from v_invite_outcomes where created_at >= $1 and created_at < $2 group by 1 order by 2 desc`, args: R2 },
@@ -154,6 +156,9 @@ const STATS = {
   sb_negative: { sql: 'select * from sb_stat_negative($1, $2, $3)', args: C3, cityReq: true },
   sb_top_posts: { sql: 'select body, topic_id, venue, author, has_photo, views, balls, replies, shares, still_public, status from sb_stat_top_posts($1, $2, $3, 20)', args: C3, cityReq: true, personal: true },
 };
+// 地图统计（20270109_map_stats）：两层各一套，名字 map_<层>_<项>；层名是固定常量，不来自请求
+for (const l of ['wall', 'court']) for (const [k, max] of [['kpis', 1], ['funnel', 4], ['hot_places', 20], ['review', 1], ['days', 400]])
+  STATS[`map_${l}_${k}`] = { sql: `select * from map_stat_${k}('${l}', $1, $2)`, args: R2, max };
 export const STAT_NAMES = Object.keys(STATS);
 
 // 跑一个白名单统计：去掉值是 uuid 的列（按值判断，不按列名：from_user / to_user 这种也算），bigint / numeric 转成数字；noIds = 再去掉能认出人的列（导出不带用户 ID 时）
@@ -439,6 +444,55 @@ export const ROUTES = {
     const ks = sbPhotoKeys(key); let deleted = false;
     if (ks.length && d.photos) { try { await d.photos.del(ks); deleted = true } catch (_) { } }
     return send(200, { ok: true, files_deleted: deleted });
+  } },
+  // ---------- 地图审核（ADR 0033，网球墙是第一层）：规则（状态机、放出 / 改藏感受、通知、操作日志）全在 admin_map_* 里 ----------
+  'GET /admin/api/map/review': { name: 'map_review_list', perm: 'map.review', run: (req, d, b, route) => {
+    const sp = new URL(req.url).searchParams, layer = sp.get('layer') || 'wall', status = sp.get('status') || 'pending';
+    if (!/^[a-z][a-z0-9_]{1,23}$/.test(layer) || !['pending', 'verified', 'rejected', 'merged', 'hidden'].includes(status)) return fail(bad(), 'map_review_list');
+    return authed(req, d, route, async db => ({ items: (await db.query('select admin_map_list($1, $2) as r', [layer, status])).rows[0].r }));
+  } },
+  'POST /admin/api/map/review': { name: 'map_review', perm: 'map.review', body: true, run: (req, d, b, route) => {
+    const x = {}; for (const k of ['name', 'kind', 'into', 'reason']) if (b[k] !== undefined) { if (b[k] !== null && typeof b[k] !== 'string') return fail(bad(), 'map_review'); x[k] = b[k] }
+    if (b.attrs !== undefined) {   // 通过时补客观信息（20270106）：只收「键 → 文字」，取值由库里按图层配置检查
+      if (!b.attrs || typeof b.attrs !== 'object' || Array.isArray(b.attrs) || Object.values(b.attrs).some(v => typeof v !== 'string')) return fail(bad(), 'map_review'); x.attrs = b.attrs }
+    if (!UUID.test(b.id || '') || !['verify', 'merge', 'reject', 'hide'].includes(b.action)) return fail(bad(), 'map_review');
+    return authed(req, d, route, async db => ({ place: (await db.query('select admin_map_review($1::uuid, $2, $3::jsonb) as r', [b.id, b.action, JSON.stringify(x)])).rows[0].r }), b);
+  } },
+  // ---------- 球场 social 活动的修改队列（ADR 0034）：球友补充 / 纠错、导入的球场档案都在这里审；规则（版本冲突、回滚、生效后球场结论同步）全在 admin_social_* 里 ----------
+  'GET /admin/api/social/queue': { name: 'social_queue', perm: 'venue.review', run: (req, d, b, route) => {
+    const sp = new URL(req.url).searchParams, status = sp.get('status') || 'pending', venue = sp.get('venue') || null, lim = sp.get('limit') || '50';
+    if (!['pending', 'applied', 'rejected', 'duplicate', 'reverted'].includes(status) || (venue && !UUID.test(venue)) || !/^\d{1,3}$/.test(lim) || +lim < 1 || +lim > 200) return fail(bad(), 'social_queue');
+    return authed(req, d, route, async db => ({ items: (await db.query('select admin_social_queue($1, $2::uuid, $3) as r', [status, venue, +lim])).rows[0].r }));
+  } },
+  'POST /admin/api/social/review': { name: 'social_review', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    if (!UUID.test(b.id || '') || !['apply', 'reject', 'duplicate', 'revert'].includes(b.action)) return fail(bad(), 'social_review');
+    const x = {}; if (b.force === true) x.force = true; if (typeof b.reason === 'string') x.reason = b.reason;
+    if (b.changes !== undefined) { if (!b.changes || typeof b.changes !== 'object' || Array.isArray(b.changes)) return fail(bad(), 'social_review'); x.changes = b.changes }
+    return authed(req, d, route, async db => (await db.query('select admin_social_review($1::uuid, $2, $3::jsonb) as r', [b.id, b.action, JSON.stringify(x)])).rows[0].r, b);
+  } },
+  // 活动按状态列（草稿待核对）、核对一场活动（上线 / 暂停 / 季节停 / 结束）：上线要知道怎么参加、有时间规则（库里查），下次核对默认 90 天后
+  'GET /admin/api/social/sessions': { name: 'social_sessions', perm: 'venue.review', run: (req, d, b, route) => {
+    const sp = new URL(req.url).searchParams, status = sp.get('status') || 'draft', lim = sp.get('limit') || '50';
+    if (!['draft', 'active', 'paused', 'seasonal_off', 'ended'].includes(status) || !/^\d{1,3}$/.test(lim) || +lim < 1 || +lim > 200) return fail(bad(), 'social_sessions');
+    return authed(req, d, route, async db => (await db.query('select admin_social_sessions($1, $2) as r', [status, +lim])).rows[0].r);
+  } },
+  'POST /admin/api/social/verify': { name: 'social_verify', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    if (!Number.isInteger(b.no) || b.no < 1 || !['draft', 'active', 'paused', 'seasonal_off', 'ended'].includes(b.status) || (b.next != null && !/^\d{4}-\d{2}-\d{2}$/.test(b.next))) return fail(bad(), 'social_verify');
+    return authed(req, d, route, async db => (await db.query('select admin_social_verify($1::bigint, $2, $3::date) as r', [b.no, b.status, b.next ?? null])).rows[0].r, b);
+  } },
+  // 审核时看图：只给挂在地图点上的感受、没被拿掉的图，缩略档
+  'GET /admin/api/map/photo': { name: 'map_photo', perm: 'map.review', run: async (req, d, b, route) => {
+    const sp = new URL(req.url).searchParams, post = sp.get('post') || '', idx = /^[0-2]$/.test(sp.get('idx') || '') ? +sp.get('idx') : -1;
+    if (!UUID.test(post) || idx < 0) return fail(bad(), 'map_photo');
+    const r = await authed(req, d, route, async db => {
+      const k = (await db.query('select admin_map_photo_key($1::uuid, $2) as k', [post, idx])).rows[0]?.k;
+      if (!k) throw notFound(); return { key: k };
+    });
+    if (r.status !== 200) return r;
+    if (!d.photos) return send(503, { error: 'photos_unavailable' });
+    const v = sbPhotoKeys((await r.json()).key)[1], bytes = v && await d.photos.get(v);
+    if (!bytes) return send(404, { error: 'not_found' });
+    return new Response(bytes, { status: 200, headers: { ...BASE_H, 'Content-Type': 'image/jpeg', 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff' } });
   } },
   // ---------- 管理员与操作日志（#27 第 4 步）----------
   // 名单：只有 owner（admin.manage）。不返回密码哈希、两步验证密钥、恢复码（列权限本来就读不到），只给恢复码剩几个。

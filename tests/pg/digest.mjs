@@ -193,7 +193,8 @@ try {
   const w2 = await wk(NM);
   T('周快照冻结：新发的局不改快照，同一行同内容；换成周内另一天调也是同一行', w2.id === w.id && JSON.stringify(w2.snapshot) === JSON.stringify(w.snapshot) && (await wk(sun1)).id === w.id);
   T('周快照只有一行，且和日快照互不干扰（同 city 同 for_date 可各有一行）', await (async () => {
-    await q(`insert into digests(city,kind,for_date,snapshot) values ('melb','day',$1::date,'{}')`, [NM]);
+    // 周六（墨尔本）时前面「后天」的日快照就是下周一这一行，已经在了（12-19 周六整天 main 红）
+    await q(`insert into digests(city,kind,for_date,snapshot) values ('melb','day',$1::date,'{}') on conflict (city, kind, for_date) do nothing`, [NM]);
     const d = (await one(`select digest_get('melb', $1::date) g`, [NM])).g, wg = (await one(`select digest_get('melb', $1::date, 'week') g`, [NM])).g;
     return +(await one(`select count(*) n from digests where kind='week' and for_date=$1::date`, [NM])).n === 1 && d.kind === 'day' && d.id !== w.id && wg.id === w.id && await bad(`insert into digests(city,kind,for_date,snapshot) values ('melb','week',$1::date,'{}')`, [NM], /duplicate key/) })());
   T('日快照只认 day 行：同日期有周行时，digest_snapshot 不会把周行当日行', await (async () => { await q(`insert into digests(city,kind,for_date,snapshot) values ('melb','week',$1::date,$2)`, [tmr, JSON.stringify({ x: 1 })]);

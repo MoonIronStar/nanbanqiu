@@ -1,6 +1,6 @@
 // 测试入口的 --changed / --failed（tests/lib/select.mjs + run_all.mjs）：选择规则、失败名单更新、规则里的名字没有过期、端到端用临时 git 仓库走一遍
-import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawnSync } from 'child_process'; import { fileURLToPath } from 'url'; import { cleanGitEnv } from '../lib/git_env.mjs';
-import { BASE, RULES, selectByChanged, matches, updateFailed, missingFrom, touchedNames, regressionHits } from '../lib/select.mjs';
+import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawnSync } from 'child_process'; import { fileURLToPath } from 'url'; import { smokeStampable, stampable } from '../lib/stamp.mjs'; import { cleanGitEnv } from '../lib/git_env.mjs';
+import { BASE, RULES, SMOKE, selectByChanged, matches, updateFailed, missingFrom, touchedNames, regressionHits } from '../lib/select.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), TESTS = path.join(HERE, '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 600))) };
 const has = (r, t) => r.tokens.includes(t);
@@ -62,6 +62,21 @@ T('--list 能列出完整档的测试（100 项以上）', ids.length > 100, ids
 const tokens = [...new Set([...BASE, ...RULES.flatMap(x => x[1])])];
 const stale = tokens.filter(t => !ids.some(id => id.includes(t)));
 T('规则和基础项里的每个名字都至少匹配一个真实测试', !stale.length, stale);
+
+// ---- 冒烟档（#1572 C）：公共层兜底规则 --smoke 时只选冒烟集；有更具体规则的文件、非 --smoke 不受影响 ----
+{ const stale = SMOKE.filter(t => !ids.some(id => id.includes(t)));
+  T('冒烟集里的每个名字都至少匹配一个真实测试', SMOKE.length >= 5 && !stale.length, stale);
+  const pick = (f, smoke) => { const r = selectByChanged(f, { smoke }); return { r, n: ids.filter(id => matches(id, r.tokens)).length, fe: ids.filter(id => /^(frontend|visual)\//.test(id) && matches(id, r.tokens)) } };
+  const full = pick(['src/pwa/script/0100-x.js'], false), sm = pick(['src/pwa/script/0100-x.js'], true);
+  T('不带 --smoke：公共层兜底仍选整个 frontend/（原行为）', full.r.tokens.includes('frontend/') && !full.r.smoked && full.fe.length > 50, full.fe.length);
+  T('带 --smoke：兜底只选冒烟集（浏览器项 ≤ 30，且比全量少得多），标记 smoked', sm.r.smoked && !sm.r.tokens.includes('frontend/') && sm.fe.length > 0 && sm.fe.length <= 30 && sm.fe.length < full.fe.length / 3, { fe: sm.fe.length, full: full.fe.length });
+  T('--smoke 不削弱更具体的规则：改 0420 仍选 real_safety、改 side/ 仍选 side', pick(['src/shared/script/0420-x.js'], true).r.tokens.includes('frontend/real_safety') && pick(['src/shared/side/0099-x.js'], true).r.tokens.includes('side'));
+  T('--smoke 不影响 static / unit 基础项', ['static/', 'unit/'].every(t => sm.r.tokens.includes(t)));
+  T('改了测试入口 / 公共库（HARNESS）→ 照旧整个快速档，冒烟不缩小', selectByChanged(['tests/lib/select.mjs'], { smoke: true }).all === true);
+  T('run_all 接上冒烟：--smoke 传给选测、只盖 nbq_smoke_ok', /selectByChanged\(files, \{ smoke: !!args\.smoke \}\)/.test(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run_all.mjs'), 'utf8')) && /smokeStampable\(args\)\) writeStamp\(DIR, 'nbq_smoke_ok'\)/.test(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run_all.mjs'), 'utf8')));
+  const full0 = { changed: 'origin/main' };
+  T('冒烟戳：只有 --smoke 的跑法能盖，且不冒充全量戳', smokeStampable({ ...full0, smoke: true }) && !stampable({ ...full0, smoke: true }) && !smokeStampable(full0) && !smokeStampable({ ...full0, smoke: true, grep: 'x' }) && !smokeStampable({ ...full0, smoke: true, shard: '1/4' }));
+}
 
 // ---- 端到端：临时 git 仓库里走一遍 --changed / --failed ----
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-select-'));

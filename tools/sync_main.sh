@@ -47,4 +47,5 @@ git merge -q --no-edit -m "合并 origin/main，为快进合并做准备" origin
   else
     echo "❌ [nbq:block:sync_main] 合并冲突：$(echo "$U" | tr '\n' ' ')"; git merge --abort; echo "已 --abort，分支没变。"; exit 3
   fi; }
+node tests/lib/stamp.mjs restamp-merge 2>/dev/null || true   # 12-18（#1572 D）：文件不重叠、预演干净 → 沿用本机测试戳
 git push -q origin "HEAD:refs/heads/$RB" && echo "→ 已合并并推送 ${RB}。下一步：bash tools/ci_wait.sh"

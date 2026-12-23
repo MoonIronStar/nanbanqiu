@@ -1,0 +1,1 @@
+{"id":"watch-sync-admin","title":"看球赛程自动发布（#1419）：在仓库 Settings → Secrets and variables → Actions 设变量 NBQ_WATCH_ADMIN_STAGING / NBQ_WATCH_ADMIN_PROD（各库里一个有 watch.publish 权限的后台账号 id，非密钥；用自己的即可，审计里显示这个账号），并把 watch-sync-secret 的 Secret 名定为 NBQ_WATCH_DB_URL_PROD；设好后到 Actions → metrics → Run workflow 勾 watch（默认只算不写）看报告","blocks":"看球赛程自动发布到前台（#1419）","who":"owner"}

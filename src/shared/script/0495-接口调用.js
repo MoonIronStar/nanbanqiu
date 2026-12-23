@@ -98,7 +98,7 @@ function nbqInvVenues(VENS,invs,base){const put=id=>{if(id&&String(id).startsWit
 // 聊天（第 6 轮 6b）：会话列表一行 → 前台会话 + 一条「最后一句」占位消息（ph，点开会话才拉全部）；消息一行 → 前台消息
 function nbqFromThread(t,me){return{id:t.id,type:t.kind==='dm'?'dm':'game',game_id:t.game_id||null,...(t.kind==='dm'?{members:[me,t.other_id]}:{}),srv:true}}
 function nbqThreadLast(t,me){if(t.last_body==null||!t.last_at)return null;return{tid:t.id,from:t.last_sender||(t.unread?(t.other_id||''):me),text:t.last_body,at:nbqMs(t.last_at),ph:true}}
-function nbqFromMsg(m,tid){return{tid,from:m.sender_id,text:m.body,at:nbqMs(m.created_at),id:Number(m.id)}}
+function nbqFromMsg(m,tid){if(m.sys_kind)return{tid,from:null,sys:m.sys_kind,who:m.sys_user,text:'',at:nbqMs(m.created_at),id:Number(m.id)};return{tid,from:m.sender_id,text:m.body,at:nbqMs(m.created_at),id:Number(m.id)}}   // 系统行（加入 / 退出球局）没有发送人，不当聊天消息
 
 // 补全：别人的球局只有卡片，没有参与记录。给每局补上发起人（资料没有时用卡片上的昵称 / UTR）和发起人的参与行；
 // 其余已确认的人只知道人数，算进 filled（前台画成「已有球友」匿名头像），这样余位和接口的 spots_left 一致
@@ -113,10 +113,10 @@ async function nbqLoadAll(net){
   const [m,vs]=await Promise.all([net.get('/api/me'),net.get('/api/venues',null,{anon:true})]);
   if(!m.ok)return{ok:false,code:m.code};
   if(!m.data.registered)return{ok:true,registered:false,venues:vs.ok?(vs.data.venues||[]).map(nbqFromVenue):[]};
-  const [pub,mine,inv,blk,aft,bdg,rpt,rk,bd,gr]=await Promise.all([net.get('/api/games'),net.get('/api/games/mine'),net.get('/api/invites'),net.get('/api/blocks'),net.get('/api/me/after'),net.get('/api/me/badges'),net.get('/api/reports/mine'),typeof NBQ_RACKETS_ON!=='undefined'&&NBQ_RACKETS_ON?net.get('/api/me/rackets'):null,typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON?net.get('/api/buddies'):null,typeof NBQ_GROWTH_ON!=='undefined'&&NBQ_GROWTH_ON?net.get('/api/growth'):null]);   // 屏蔽名单 / 赛后记录读不到不算失败（按没有处理）
+  const [pub,mine,inv,blk,aft,bdg,rpt,rk,bd,gr]=await Promise.all([net.get('/api/games'),net.get('/api/games/mine'),net.get('/api/invites'),net.get('/api/blocks'),net.get('/api/me/after'),net.get('/api/me/badges'),net.get('/api/reports/mine'),net.get('/api/me/rackets'),typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON?net.get('/api/buddies'):null,typeof NBQ_GROWTH_ON!=='undefined'&&NBQ_GROWTH_ON?net.get('/api/growth'):null]);   // 屏蔽名单 / 赛后记录读不到不算失败（按没有处理）
   for(const r of [vs,pub,mine,inv])if(!r.ok)return{ok:false,code:r.code};
-  const users={},put=u=>{if(u&&u.id)users[u.id]=nbqFromUser(u)};
-  put(m.data.user);[mine.data.profiles,inv.data.profiles,blk.ok&&blk.data.profiles,bd&&bd.ok&&bd.data.profiles].forEach(o=>Object.values(o||{}).forEach(put));
+  const me=m.data.user,users={},put=u=>{if(u&&u.id)users[u.id]=nbqFromUser(u.id===me.id?{...u,...me}:u)};   // 我自己的名片不许盖掉 /api/me 才有的字段（性别、谁可以约我、微信号、邮件设置）
+  put(me);[mine.data.profiles,inv.data.profiles,blk.ok&&blk.data.profiles,bd&&bd.ok&&bd.data.profiles].forEach(o=>Object.values(o||{}).forEach(put));
   const blocked=blk.ok?(blk.data.blocks||[]).map(b=>b.user_id):[];blocked.forEach(id=>{if(!users[id])put({id,nickname:'已屏蔽的球友'})});   // 名片读不到时用占位，名单里不会缺人
   const gm={};[...(pub.data.games||[]),...(mine.data.games||[])].forEach(g=>{gm[g.id]=nbqFromGame(g)});   // 同一局两边都有时以「我的」为准（后写覆盖）
   const games=Object.values(gm),parts=(mine.data.participants||[]).map(nbqFromPart);
@@ -149,12 +149,13 @@ const NBQ_NTF_KINDS=new Set(['request','approved','rejected','full','player_left
 const NBQ_SB_KINDS=new Set(['sb_ball','sb_reply','sb_reply_to']);
 function nbqFromSbNotif(r,prof){const p=prof&&r.actor_id?prof[r.actor_id]:null,ok=p&&!p.gone;
   return{sb_post_id:r.sb_post_id,sb_reply_id:r.sb_reply_id==null?null:Number(r.sb_reply_id),sb_count:Math.max(1,Number(r.sb_count)||1),
-    an:ok?(p.nickname||'球友'):'一位球友',ac:ok?nbqColor(p.avatar_color):'#E6E3DC',pb:r.sb_post_body||'',ph:Number(r.sb_photos)||0,rb:r.sb_reply_body||'',sb_gone:!!r.sb_gone}}
+    an:ok?(p.nickname||'球友'):'一位球友',ac:ok?nbqColor(p.avatar_color):'#E6E3DC',pb:r.sb_post_body||'',sc:r.sb_scene||null,ph:Number(r.sb_photos)||0,rb:r.sb_reply_body||'',sb_gone:!!r.sb_gone}}
 function nbqFromNotif(r,me,prof){const n={id:Number(r.id),user_id:me,kind:r.kind,game_id:r.game_id||null,from:r.actor_id||null,at:nbqMs(r.created_at),invite_id:r.invite_id||null,read:!!r.read_at,srv:true,synced:!!r.read_at};
+  if(r.kind==='map_ok'||r.kind==='map_no')return Object.assign(n,{map_layer:r.map_layer||'wall',map_no:Number(r.map_no)||null});   // 地图审核结果（ADR 0033，0620 点开去那个点）
   return NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?Object.assign(n,nbqFromSbNotif(r,prof)):n}   // watch_join = 看球约看有人加入（0617）
 // 过滤 + 转换（球局不在内存里的先不显示：文案要用球局的时间地点）。返回新到的在前，与前台 unshift 的顺序一致
 // 邀约类通知要带 invite_id，且邀约已读入内存（invIds）；不传 invIds 就不显示邀约类
-const nbqNtfOk=(r,gameIds,invIds)=>NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?!!r.sb_post_id:NBQ_BUDDY_KINDS.has(r.kind)?!!(typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON&&r.actor_id):NBQ_INV_KINDS.has(r.kind)?!!(r.invite_id&&invIds&&invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&gameIds.has(r.game_id));
+const nbqNtfOk=(r,gameIds,invIds)=>r.kind==='map_ok'||r.kind==='map_no'?!!(typeof NBQ_MAP_ON!=='undefined'&&NBQ_MAP_ON&&r.map_no):NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?!!r.sb_post_id:NBQ_BUDDY_KINDS.has(r.kind)?!!(typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON&&r.actor_id):NBQ_INV_KINDS.has(r.kind)?!!(r.invite_id&&invIds&&invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&gameIds.has(r.game_id));
 function nbqNtfList(rows,me,gameIds,invIds,prof){return(rows||[]).filter(r=>nbqNtfOk(r,gameIds,invIds)).map(r=>nbqFromNotif(r,me,prof))}
 // 需要先补读球局的通知（球局不在内存里）
 const nbqNtfNeedGames=(rows,gameIds,invIds)=>(rows||[]).some(r=>NBQ_INV_KINDS.has(r.kind)?!!(invIds&&r.invite_id&&!invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&!gameIds.has(r.game_id)));
@@ -496,14 +497,21 @@ async function nbqPullThreads(){if(!NBQ_NET||!ME)return false;const ep=NBQ_EPOCH
     if(ph&&!MSGS.some(m=>m.tid===t.id&&!m.ph&&m.at>=ph.at)){MSGS.push(ph);if(CXCUR!==t.id)LASTREAD[me+'|'+t.id]=t.unread?ph.at-1:ph.at}});
   return before!==sig()}
 // 读一个会话的消息（最近 50 条），换掉占位；返回有没有新消息
-async function nbqLoadMsgs(t){const ep=NBQ_EPOCH,r=await NBQ_NET.get('/api/threads/'+t.id+'/messages');if(ep!==NBQ_EPOCH||!r.ok)return false;
-  const list=r.data.messages||[];await nbqMissingUsers(list.map(m=>m.sender_id));if(ep!==NBQ_EPOCH)return false;
+async function nbqLoadMsgs(t){const ep=NBQ_EPOCH,old=new Set(MSGS.filter(m=>m.tid===t.id).map(m=>m.id)),r=await NBQ_NET.get('/api/threads/'+t.id+'/messages?sys=1');if(ep!==NBQ_EPOCH||!r.ok)return false;
+  const list=r.data.messages||[];await nbqMissingUsers(list.flatMap(m=>[m.sender_id,m.sys_user]).filter(Boolean));if(ep!==NBQ_EPOCH)return false;
   const had=MSGS.filter(m=>m.tid===t.id&&!m.ph).length;
+  const sent=MSGS.filter(m=>m.tid===t.id&&m.id&&!old.has(m.id)&&!list.some(x=>x.id===m.id));   // 读的途中刚发出去的，这份返回里还没有
   for(let i=MSGS.length-1;i>=0;i--)if(MSGS[i].tid===t.id)MSGS.splice(i,1);
-  list.forEach(m=>MSGS.push(nbqFromMsg(m,t.id)));return list.length!==had}
-// 点开会话：本地临时会话先在服务器建好（私信 / 球局群聊），再读消息、标已读、画出来
+  list.forEach(m=>MSGS.push(nbqFromMsg(m,t.id)));MSGS.push(...sent);return list.length!==had}
+const nbqReadDraw=id=>{NBQ_NET.post('/api/threads/'+id+'/read');cxDraw(id)};
+// 先画后取（#1630 第 2 项）：用内存里的消息先开弹层，读回来原地补。读完前就离开的：仍算未读、不弹回
+async function nbqDrawThenLoad(t){const k=ME.id+'|'+t.id,prev=LASTREAD[k];cxDraw(t.id);await nbqLoadMsgs(t);if(!ME)return;
+  if(!cxOn(t.id)){LASTREAD[k]=prev;cxSync();return}
+  nbqReadDraw(t.id)}
+// 点开会话：服务器上已有的先画后取；本地临时会话先在服务器建好（私信 / 球局群聊），再读消息、标已读、画出来
 let NBQ_CX_N=0,NBQ_CX_W=null;   // 最后一次点开的是第几次；监视器只留一个（旧的那次本来就作废）
 async function nbqThreadOpen(tid){let t=THREADS.find(x=>x.id===tid);if(!t)return;
+  if(!t.tmp){++NBQ_CX_N;return nbqDrawThenLoad(t)}   // 同时作废还在建临时会话的那次
   // 等返回期间用户点了别的会话 / 关了弹层 / 换了页：不再画出来、不标已读（#1021）
   const n=++NBQ_CX_N,from=CXCUR,tab=UI.tab,up=()=>!!document.querySelector('#sbg.show,#mbg.show,#pop.show'),had=up(),w=NBQ_CX_W||(NBQ_CX_W=lateWatch());lateReset(w);
   if(t.tmp){const r=await NBQ_NET.post('/api/threads',t.type==='dm'?{user_id:cxOther(t)}:{game_id:t.game_id});
@@ -511,7 +519,7 @@ async function nbqThreadOpen(tid){let t=THREADS.find(x=>x.id===tid);if(!t)return
     const ex=THREADS.find(x=>x.id===r.data.id&&x!==t);if(ex){THREADS.splice(THREADS.indexOf(t),1);t=ex}else{t.id=r.data.id;delete t.tmp;t.srv=true}}
   await nbqLoadMsgs(t);if(!ME)return;
   if(n!==NBQ_CX_N||CXCUR!==from||UI.tab!==tab||(had&&!up())||lateBusy(w)){cxSync();return}   // 页签单独比：lateBusy 不把回首页算离开
-  NBQ_NET.post('/api/threads/'+t.id+'/read');cxDraw(t.id)}
+  nbqReadDraw(t.id)}
 async function nbqSendMsg(t,text,typed){const k='msg'+t.id;if(NBQ_BUSY.has(k))return;NBQ_BUSY.add(k);
   const b={body:text},ik=NBQ_IDEM.key(k,b);   // 断网后再点「发送」沿用同一个 key：不会发出两条（#276）
   try{const r=await NBQ_NET.post('/api/threads/'+t.id+'/messages',b,{idem:ik});NBQ_IDEM.done(k,r);
@@ -613,9 +621,11 @@ function nbqPushOwn(open){const w=NBQ_PUSH_W;if(!ME)return;if(w&&lateBusy(w)){la
 const nbqPushShut=()=>{try{closeSheet&&closeSheet()}catch(e){}try{UI.detail&&closeDetail&&closeDetail()}catch(e){}};
 // 打开推送指向的会话：先读会话列表（会话可能是刚建的）和消息，找不到就算了；w 不传 = 从现在算起
 async function nbqOpenThreadFromPush(tid,w){if(!NBQ_NET||!ME||!tid)return false;w=w||nbqPushLate(true);const tab=UI.tab;
-  if(!THREADS.some(t=>t.id===tid))await nbqPullThreads();
-  const t=THREADS.find(t=>t.id===tid);if(!t)return false;
-  await nbqLoadMsgs(t);if(!ME)return false;
+  let t=THREADS.find(t=>t.id===tid);
+  if(t&&!lateBusy(w)&&UI.tab===tab){if(!cxOn(tid))nbqPushShut();await nbqDrawThenLoad(t);return true}
+  if(t)await nbqLoadMsgs(t);else await Promise.all([nbqPullThreads(),nbqLoadMsgs({id:tid})]);   // 会话号已知：列表和消息一起读
+  t=THREADS.find(t=>t.id===tid);if(!ME)return false;
+  if(!t){toast('这条消息没读出来，到「消息」里看看');return false}   // 会话读不到（网络 / 接口失败）：点了推送不能毫无反应（#1067）
   if(lateBusy(w)||UI.tab!==tab)lateChip('新消息在这儿',()=>{sbaDropLayers();openThread(tid)});   // 页签单独比（lateBusy 不把回首页算离开）；点入口：弹层 / 弹窗 / 详情全收掉
   else{if(!cxOn(tid))nbqPushShut();NBQ_NET.post('/api/threads/'+tid+'/read');cxDraw(tid)}   // 正开着这个会话就别收弹层：打到一半的草稿会没（#1067）
   return true}

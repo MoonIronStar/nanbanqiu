@@ -15,6 +15,10 @@ const HARNESS = /^tests\/(run_all\.mjs|lib\/)/;
 const IGNORE = /(\.(md|png|webp|jpe?g|svg|zip)|^\.gitignore)$|^(marketing|icons|site|备份)\/|^(privacy|terms)\.html$|^\.github\/|^tests\/(snapshots|reports)\/|^wrangler\.jsonc$/;
 
 // 顺序无关：一个文件匹配多条就取并集
+// 12-18（#1572 C）：冒烟集——公共层兜底规则（改了 src/shared|pwa|web 下、又没有更具体规则的文件）在 --smoke 时只选这些，全量交 CI（tests.yml 分片并行）。
+//   选的是各条主路径的代表：DOM 完整性、分享浮层、加到桌面、整页流程、真实模式读写 / 聊天 / 邀请 / 安全、登录、会话丢失、键盘 aria 臂、网页登录版式。
+export const SMOKE = ['frontend/dom_integrity', 'frontend/share_sheet', 'frontend/a2hs', 'frontend/nbqflow', 'frontend/real_', 'frontend/sb_login', 'frontend/session_lost', 'frontend/kb_aria', 'frontend/web_login_layout'];
+
 export const RULES = [
   // 前台
   [/^(sw\.js|manifest\.webmanifest|tools\/site\.mjs|functions\/.*\.js|server\/og\/|icons\/)/, ['unit/static_refs']],   // 静态资源 404 守卫（C1）
@@ -28,14 +32,14 @@ export const RULES = [
   [/^src\/shared\/script\/0495/, ['frontend/e2e_fullstack', 'unit/nbq_net', 'frontend/real_data', 'frontend/real_write', 'frontend/real_invite', 'frontend/real_chat', 'frontend/real_safety', 'frontend/real_after', 'frontend/session_lost']],
   [/^src\/shared\/script\/0290/, ['frontend/real_after']],
   [/^src\/shared\/script\/0150/, ['frontend/real_invite']],
-  [/^src\/shared\/script\/0190/, ['frontend/real_chat', 'frontend/dom_integrity']],
+  [/^src\/shared\/script\/0190/, ['frontend/real_chat', 'frontend/chat_sys', 'frontend/dom_integrity']],
   [/^src\/shared\/script\/0(050|060)/, ['frontend/dom_integrity']],
   [/^src\/(shared|admin)\/script\/0(040|050|060|020)|^server\/migrations\/20261129_avatar_animal_trim/, ['unit/avatar_animals', 'pg/avatar_animal_trim']],   // 动物头像清单三处一致 + 缩减迁移
   [/^src\/(shared|pwa|web)\/style\//, ['frontend/dom_integrity']],
   [/^src\/shared\/script\/0420/, ['frontend/real_safety']],
   [/^src\/shared\/script\/0(310|465|470)|^src\/shared\/style\/0125|^src\/(pwa|web)\/script\/0240/, ['frontend/share_sheet', 'frontend/shot_fallback', 'static/share_sheet_guard']],   // 分享浮层（统一组件 NbqShare）
   [/^src\/(pwa|web)\/script\/0(260|270)/, ['frontend/real_safety']],
-  [/^src\/(shared|pwa|web)\//, ['frontend/', 'visual/']],
+  [/^src\/(shared|pwa|web)\//, ['frontend/', 'visual/'], SMOKE],   // 兜底：--smoke 时换成冒烟集（第三项）
   [/^南伴球_(PWA|Web)\.html$/, ['frontend/', 'visual/']],
   [/^南伴球_场边设计稿/, ['side_design']],
   // 后台
@@ -70,19 +74,19 @@ export const RULES = [
 // 测试文件本身：tests/<套件>/<名>.<后缀> → 同名的测试
 const TEST_FILE = /^tests\/([a-z_]+)\/([^/]+?)\.(?:mjs|js|cjs|py)$/;
 
-export function selectByChanged(files) {
+export function selectByChanged(files, { smoke = false } = {}) {
   const tokens = new Set(BASE), unmatched = [], ignored = [];
-  let all = false;
+  let all = false, smoked = false;
   for (const f of files) {
     if (HARNESS.test(f)) { all = true; continue }
     if (IGNORE.test(f)) { ignored.push(f); continue }
     let hit = false;
-    for (const [re, ts] of RULES) if (re.test(f)) { ts.forEach(t => tokens.add(t)); hit = true }
+    for (const [re, ts, sm] of RULES) if (re.test(f)) { (smoke && sm ? sm : ts).forEach(t => tokens.add(t)); if (smoke && sm) smoked = true; hit = true }
     const m = f.match(TEST_FILE);
     if (m) { tokens.add(m[1] + '/' + m[2]); hit = true }
     if (!hit) unmatched.push(f);
   }
-  return { all, tokens: [...tokens], unmatched, ignored };
+  return { all, tokens: [...tokens], unmatched, ignored, smoked };
 }
 
 // 这个测试名是否被选中

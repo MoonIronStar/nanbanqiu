@@ -1,0 +1,4221 @@
+{
+ "_说明": "免费公共网球场：A = 区政府官网写明免费、对上 OSM 位置（导入）；L = OSM 线索（不导入）（server/seed/courts/collect.mjs 生成，请勿手改）。位置 © OpenStreetMap contributors，ODbL。",
+ "osm_base": "2026-12-21T13:06:21Z",
+ "items": [
+  {
+   "ref": "osm:node/12308482011",
+   "refs": [
+    "osm:node/12308482011",
+    "osm:way/1330306516",
+    "osm:way/1330306522"
+   ],
+   "name": "Montrose Terrace",
+   "lat": -37.803236,
+   "lng": 145.353642,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3,
+    "surface": "clay"
+   },
+   "park": "Keith Hume Fraser Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:relation/17478404",
+   "refs": [
+    "osm:relation/17478404"
+   ],
+   "name": "Box Hill Gardens Tennis Court",
+   "lat": -37.815542,
+   "lng": 145.121263,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "light": "yes",
+    "courts": 1,
+    "surface": "hard"
+   },
+   "park": "Box Hill Gardens",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1000816018",
+   "refs": [
+    "osm:way/1000816018",
+    "osm:way/1000816019",
+    "osm:way/1000816020"
+   ],
+   "name": null,
+   "lat": -37.83326,
+   "lng": 145.056762,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1002576167",
+   "refs": [
+    "osm:way/1002576167"
+   ],
+   "name": "Berwick Springs Parkland Tennis Court",
+   "lat": -38.069253,
+   "lng": 145.326572,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Berwick Springs Parkland",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1003501536",
+   "refs": [
+    "osm:way/1003501536",
+    "osm:way/99673493"
+   ],
+   "name": "Chelsworth Park Tennis Courts",
+   "lat": -37.775107,
+   "lng": 145.049972,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "light": "yes",
+    "courts": 2,
+    "surface": "syn"
+   },
+   "park": "Chelsworth Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1005876720",
+   "refs": [
+    "osm:way/1005876720",
+    "osm:way/1005876721",
+    "osm:way/1005876722",
+    "osm:way/1005876723"
+   ],
+   "name": "Brooklyn Reserve Tennis Courts",
+   "lat": -37.822439,
+   "lng": 144.846396,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4
+   },
+   "park": "Brooklyn Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1009149574",
+   "refs": [
+    "osm:way/1009149574",
+    "osm:way/1009149575"
+   ],
+   "name": null,
+   "lat": -37.815563,
+   "lng": 144.883243,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1015920036",
+   "refs": [
+    "osm:way/1015920036",
+    "osm:way/1015920037",
+    "osm:way/1015920038",
+    "osm:way/1015920039"
+   ],
+   "name": null,
+   "lat": -37.691487,
+   "lng": 144.876721,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/102411517",
+   "refs": [
+    "osm:way/102411517"
+   ],
+   "name": null,
+   "lat": -37.902528,
+   "lng": 145.130687,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1024415996",
+   "refs": [
+    "osm:way/1024415996"
+   ],
+   "name": "Middlefield Drive Reserve Tennis Court",
+   "lat": -37.802196,
+   "lng": 145.150478,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Middlefield Drive Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1024415997",
+   "refs": [
+    "osm:way/1024415997"
+   ],
+   "name": "Eastern Freeway Linear Reserve Tennis Court",
+   "lat": -37.799098,
+   "lng": 145.143239,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Eastern Freeway Linear Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1028579482",
+   "refs": [
+    "osm:way/1028579482"
+   ],
+   "name": null,
+   "lat": -38.163216,
+   "lng": 145.15219,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1037927441",
+   "refs": [
+    "osm:way/1037927441"
+   ],
+   "name": "Werribee Park Tennis Court",
+   "lat": -37.932495,
+   "lng": 144.671464,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1,
+    "surface": "clay"
+   },
+   "park": "Werribee Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1038199862",
+   "refs": [
+    "osm:way/1038199862",
+    "osm:way/1232632197"
+   ],
+   "name": "Gillies Court Tennis Courts",
+   "lat": -37.945364,
+   "lng": 145.047025,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "light": "no",
+    "courts": 2,
+    "surface": "clay"
+   },
+   "park": "Gillies Court",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1039569840",
+   "refs": [
+    "osm:way/1039569840",
+    "osm:way/1232978015",
+    "osm:way/1232978016"
+   ],
+   "name": "Le Page Park Tennis Courts",
+   "lat": -37.958017,
+   "lng": 145.072082,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3
+   },
+   "park": "Le Page Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/104223520",
+   "refs": [
+    "osm:way/104223520"
+   ],
+   "name": "Queens Park Tennis Court",
+   "lat": -37.653483,
+   "lng": 145.521456,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Queens Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/104223547",
+   "refs": [
+    "osm:way/104223547"
+   ],
+   "name": "Queens Park Tennis Court",
+   "lat": -37.653774,
+   "lng": 145.522114,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Queens Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1042239558",
+   "refs": [
+    "osm:way/1042239558",
+    "osm:way/1042239559"
+   ],
+   "name": "Doreen Recreation Reserve Tennis Courts",
+   "lat": -37.604398,
+   "lng": 145.137992,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "Doreen Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1044097106",
+   "refs": [
+    "osm:way/1044097106"
+   ],
+   "name": "Woori Yallock Reserve Tennis Court",
+   "lat": -37.783024,
+   "lng": 145.533443,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Woori Yallock Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1053985949",
+   "refs": [
+    "osm:way/1053985949",
+    "osm:way/1053985952",
+    "osm:way/57006804"
+   ],
+   "name": "Johnson Reserve Public Tennis Courts (2)",
+   "lat": -37.792336,
+   "lng": 144.87547,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3
+   },
+   "park": "Johnson Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1053985990",
+   "refs": [
+    "osm:way/1053985990",
+    "osm:way/468563030"
+   ],
+   "name": "Maidstone Park Tennis Courts",
+   "lat": -37.788445,
+   "lng": 144.875776,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "Maidstone Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1055128010",
+   "refs": [
+    "osm:way/1055128010"
+   ],
+   "name": null,
+   "lat": -38.390049,
+   "lng": 145.148996,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1055128082",
+   "refs": [
+    "osm:way/1055128082"
+   ],
+   "name": "Somers Koala Reserve Tennis Court",
+   "lat": -38.390744,
+   "lng": 145.153217,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Somers Koala Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1055709017",
+   "refs": [
+    "osm:way/1055709017",
+    "osm:way/1055709018",
+    "osm:way/1055709019",
+    "osm:way/1055709020"
+   ],
+   "name": "Graham Myers Memorial Reserve Tennis Courts",
+   "lat": -38.339592,
+   "lng": 145.169155,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4
+   },
+   "park": "Graham Myers Memorial Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1058424519",
+   "refs": [
+    "osm:way/1058424519"
+   ],
+   "name": "Drummond Reserve Tennis Court",
+   "lat": -37.653931,
+   "lng": 144.890234,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1,
+    "surface": "hard"
+   },
+   "park": "Drummond Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1063430858",
+   "refs": [
+    "osm:way/1063430858",
+    "osm:way/1063430859",
+    "osm:way/1063430860",
+    "osm:way/1063430861"
+   ],
+   "name": "Kinglake Memorial Reserve Tennis Courts",
+   "lat": -37.508134,
+   "lng": 145.316471,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4,
+    "surface": "hard"
+   },
+   "park": "Kinglake Memorial Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1063430898",
+   "refs": [
+    "osm:way/1063430898",
+    "osm:way/1063430899",
+    "osm:way/1063430900",
+    "osm:way/1063430903"
+   ],
+   "name": "Hurstbridge Memorial Park Tennis Courts",
+   "lat": -37.641452,
+   "lng": 145.188752,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4,
+    "surface": "hard"
+   },
+   "park": "Hurstbridge Memorial Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1063430908",
+   "refs": [
+    "osm:way/1063430908",
+    "osm:way/995562932"
+   ],
+   "name": "Halley Supple Reserve Tennis Courts",
+   "lat": -37.729305,
+   "lng": 145.381433,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "light": "yes",
+    "courts": 2,
+    "surface": "syn"
+   },
+   "park": "Halley Supple Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1063460218",
+   "refs": [
+    "osm:way/1063460218",
+    "osm:way/1063460219",
+    "osm:way/1063460220",
+    "osm:way/528956210"
+   ],
+   "name": "Diggers Rest Recreation Reserve Tennis Courts",
+   "lat": -37.619926,
+   "lng": 144.707208,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4,
+    "surface": "hard"
+   },
+   "park": "Diggers Rest Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1066884624",
+   "refs": [
+    "osm:way/1066884624",
+    "osm:way/250937221"
+   ],
+   "name": "Golden Sun Moth Park Tennis Courts",
+   "lat": -37.57382,
+   "lng": 144.914661,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "Golden Sun Moth Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1067822068",
+   "refs": [
+    "osm:way/1067822068"
+   ],
+   "name": "Benedikt Reserve Tennis Court",
+   "lat": -37.892565,
+   "lng": 145.236308,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
+   ],
+   "attrs": {
+    "courts": 1,
+    "surface": "hard",
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "Benedikt Reserve",
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "Benedikt Reserve"
+  },
+  {
+   "ref": "osm:way/1068721993",
+   "refs": [
+    "osm:way/1068721993",
+    "osm:way/1068721994",
+    "osm:way/1068721995"
+   ],
+   "name": "Errington Reserve Tennis Courts",
+   "lat": -37.746295,
+   "lng": 144.803214,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3
+   },
+   "park": "Errington Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1075827926",
+   "refs": [
+    "osm:way/1075827926",
+    "osm:way/1075827927",
+    "osm:way/1075827928"
+   ],
+   "name": "Mullum Mullum Creek Linear Park Tennis Courts",
+   "lat": -37.786494,
+   "lng": 145.196762,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3
+   },
+   "park": "Mullum Mullum Creek Linear Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1075828012",
+   "refs": [
+    "osm:way/1075828012"
+   ],
+   "name": "Mullum Drive Reserve Tennis Court",
+   "lat": -37.779892,
+   "lng": 145.188908,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Mullum Drive Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1078263135",
+   "refs": [
+    "osm:way/1078263135"
+   ],
+   "name": null,
+   "lat": -38.055519,
+   "lng": 145.481814,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1087723021",
+   "refs": [
+    "osm:way/1087723021",
+    "osm:way/1087723022",
+    "osm:way/1087723023",
+    "osm:way/1087723024"
+   ],
+   "name": "Huskisson Recreation Reserve Tennis Courts",
+   "lat": -37.663591,
+   "lng": 145.007485,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4
+   },
+   "park": "Huskisson Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1089014219",
+   "refs": [
+    "osm:way/1089014219",
+    "osm:way/1089014220",
+    "osm:way/1089014221",
+    "osm:way/1089014222"
+   ],
+   "name": null,
+   "lat": -37.834799,
+   "lng": 144.979327,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1097513700",
+   "refs": [
+    "osm:way/1097513700",
+    "osm:way/1097513701"
+   ],
+   "name": "Epping Recreation Reserve Tennis Courts",
+   "lat": -37.638814,
+   "lng": 145.025887,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "Epping Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1103976617",
+   "refs": [
+    "osm:way/1103976617",
+    "osm:way/1103976618"
+   ],
+   "name": "Homestead Run Reserve Tennis Courts",
+   "lat": -37.88591,
+   "lng": 144.758391,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2,
+    "surface": "hard"
+   },
+   "park": "Homestead Run Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1108448636",
+   "refs": [
+    "osm:way/1108448636",
+    "osm:way/1108448637"
+   ],
+   "name": "A.E. Cracknell Recreation Reserve Tennis Courts",
+   "lat": -37.643515,
+   "lng": 145.240394,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "A.E. Cracknell Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1114900368",
+   "refs": [
+    "osm:way/1114900368",
+    "osm:way/1114900369"
+   ],
+   "name": "Albert Reserve Tennis Courts",
+   "lat": -37.845826,
+   "lng": 144.978468,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "Albert Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1116237315",
+   "refs": [
+    "osm:way/1116237315",
+    "osm:way/317644471"
+   ],
+   "name": null,
+   "lat": -37.593866,
+   "lng": 144.907329,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1123063185",
+   "refs": [
+    "osm:way/1123063185"
+   ],
+   "name": null,
+   "lat": -37.676889,
+   "lng": 145.122597,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1123063188",
+   "refs": [
+    "osm:way/1123063188"
+   ],
+   "name": null,
+   "lat": -37.677246,
+   "lng": 145.122359,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1148122795",
+   "refs": [
+    "osm:way/1148122795",
+    "osm:way/1148122796"
+   ],
+   "name": "Maryknoll Reserve Tennis Courts",
+   "lat": -38.037108,
+   "lng": 145.603982,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "Maryknoll Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1149353130",
+   "refs": [
+    "osm:way/1149353130"
+   ],
+   "name": "Candlebark Park Tennis Court",
+   "lat": -37.747522,
+   "lng": 145.140494,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Candlebark Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1153454186",
+   "refs": [
+    "osm:way/1153454186"
+   ],
+   "name": "Balliang East Tennis Courts",
+   "lat": -37.794413,
+   "lng": 144.413588,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1157352720",
+   "refs": [
+    "osm:way/1157352720",
+    "osm:way/1157352721",
+    "osm:way/738694327"
+   ],
+   "name": "Donald McLean Reserve Tennis Courts",
+   "lat": -37.827389,
+   "lng": 144.885459,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.hobsonsbay.vic.gov.au/Community/Sport-and-recreation/How-to-book-a-tennis-court"
+   ],
+   "attrs": {
+    "courts": 2,
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "Donald McLean Reserve",
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "HOBSONS BAY"
+   },
+   "council": "HOBSONS BAY",
+   "official": "Donald McLean Reserve"
+  },
+  {
+   "ref": "osm:way/1175506563",
+   "refs": [
+    "osm:way/1175506563"
+   ],
+   "name": null,
+   "lat": -37.526346,
+   "lng": 144.914061,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1182815925",
+   "refs": [
+    "osm:way/1182815925",
+    "osm:way/1182815926"
+   ],
+   "name": null,
+   "lat": -37.700727,
+   "lng": 145.104166,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1184433849",
+   "refs": [
+    "osm:way/1184433849"
+   ],
+   "name": null,
+   "lat": -37.962689,
+   "lng": 144.706801,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1190281968",
+   "refs": [
+    "osm:way/1190281968"
+   ],
+   "name": "Drysdale Recreation Reserve Tennis Court",
+   "lat": -38.174834,
+   "lng": 144.559912,
+   "tier": "L",
+   "why": [
+    "osm_public",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Drysdale Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1204367963",
+   "refs": [
+    "osm:way/1204367963"
+   ],
+   "name": "Gruyere Recreation Reserve Tennis Court",
+   "lat": -37.731732,
+   "lng": 145.445261,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Gruyere Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1207732968",
+   "refs": [
+    "osm:way/1207732968"
+   ],
+   "name": "Warringine Park Tennis Court",
+   "lat": -38.327279,
+   "lng": 145.17994,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Warringine Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1222461973",
+   "refs": [
+    "osm:way/1222461973"
+   ],
+   "name": null,
+   "lat": -37.789478,
+   "lng": 145.211471,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1224687656",
+   "refs": [
+    "osm:way/1224687656"
+   ],
+   "name": "The Greenway Reserve Tennis Court",
+   "lat": -37.607852,
+   "lng": 144.915813,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "The Greenway Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1230845269",
+   "refs": [
+    "osm:way/1230845269"
+   ],
+   "name": null,
+   "lat": -37.62945,
+   "lng": 145.08652,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1234992777",
+   "refs": [
+    "osm:way/1234992777",
+    "osm:way/1234992778",
+    "osm:way/1234992780",
+    "osm:way/1234992782"
+   ],
+   "name": null,
+   "lat": -37.925636,
+   "lng": 145.039006,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1239949236",
+   "refs": [
+    "osm:way/1239949236",
+    "osm:way/1239949237",
+    "osm:way/1239949238"
+   ],
+   "name": "Melbourne Park Tennis Courts",
+   "lat": -37.821915,
+   "lng": 144.981186,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3
+   },
+   "park": "Melbourne Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/124018282",
+   "refs": [
+    "osm:way/124018282"
+   ],
+   "name": "Toolern Vale Recreation Reserve Tennis Court",
+   "lat": -37.608028,
+   "lng": 144.596004,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1,
+    "surface": "hard"
+   },
+   "park": "Toolern Vale Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1245231899",
+   "refs": [
+    "osm:way/1245231899"
+   ],
+   "name": null,
+   "lat": -37.84676,
+   "lng": 145.110887,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1253472442",
+   "refs": [
+    "osm:way/1253472442",
+    "osm:way/1253472443",
+    "osm:way/838394893"
+   ],
+   "name": "Fritsch Holzer Park Tennis Courts",
+   "lat": -37.828831,
+   "lng": 145.052296,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3
+   },
+   "park": "Fritsch Holzer Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1259570851",
+   "refs": [
+    "osm:way/1259570851",
+    "osm:way/1259570852",
+    "osm:way/1259570853"
+   ],
+   "name": "Lyndal Reserve Tennis Courts",
+   "lat": -37.75505,
+   "lng": 145.176626,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3
+   },
+   "park": "Lyndal Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1261574880",
+   "refs": [
+    "osm:way/1261574880"
+   ],
+   "name": "Norm Talintyre Reserve Tennis Court",
+   "lat": -37.798764,
+   "lng": 144.812638,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1,
+    "surface": "hard"
+   },
+   "park": "Norm Talintyre Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/126844350",
+   "refs": [
+    "osm:way/126844350"
+   ],
+   "name": "Melbourne Park Tennis Court",
+   "lat": -37.820209,
+   "lng": 144.978207,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Melbourne Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/126844352",
+   "refs": [
+    "osm:way/126844352"
+   ],
+   "name": "Melbourne Park Tennis Court",
+   "lat": -37.820727,
+   "lng": 144.976992,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Melbourne Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1273004122",
+   "refs": [
+    "osm:way/1273004122"
+   ],
+   "name": "Truganina Progress Association Sports Ground Tennis Court",
+   "lat": -37.82317,
+   "lng": 144.721585,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Truganina Progress Association Sports Ground",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1278985106",
+   "refs": [
+    "osm:way/1278985106"
+   ],
+   "name": "H.V. Jones Park Tennis Court",
+   "lat": -37.889902,
+   "lng": 145.271352,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
+   ],
+   "attrs": {
+    "courts": 1,
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "H.V. Jones Park",
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "H.V. Jones Reserve"
+  },
+  {
+   "ref": "osm:way/1295264185",
+   "refs": [
+    "osm:way/1295264185"
+   ],
+   "name": "Mentone Racecourse Reserve Tennis Court",
+   "lat": -37.979231,
+   "lng": 145.078744,
+   "tier": "L",
+   "why": [
+    "osm_public",
+    "osm_lead"
+   ],
+   "attrs": {
+    "light": "no",
+    "courts": 1,
+    "surface": "hard"
+   },
+   "park": "Mentone Racecourse Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1304754401",
+   "refs": [
+    "osm:way/1304754401",
+    "osm:way/1304754402"
+   ],
+   "name": null,
+   "lat": -38.001451,
+   "lng": 145.212745,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1304776404",
+   "refs": [
+    "osm:way/1304776404"
+   ],
+   "name": "Hothlyn Reserve Tennis Court",
+   "lat": -37.610155,
+   "lng": 144.935455,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1,
+    "surface": "hard"
+   },
+   "park": "Hothlyn Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1311648877",
+   "refs": [
+    "osm:way/1311648877"
+   ],
+   "name": "Stratford Close Reserve Tennis Court",
+   "lat": -38.237053,
+   "lng": 145.170811,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Stratford Close Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1312411021",
+   "refs": [
+    "osm:way/1312411021",
+    "osm:way/1312411022"
+   ],
+   "name": "Barry J Powell Reserve Tennis Courts",
+   "lat": -37.954011,
+   "lng": 145.196091,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "Barry J Powell Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1323567894",
+   "refs": [
+    "osm:way/1323567894"
+   ],
+   "name": "Glen Park Tennis Court",
+   "lat": -37.834458,
+   "lng": 145.274697,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "light": "no",
+    "courts": 1,
+    "surface": "syn"
+   },
+   "park": "Glen Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1331861714",
+   "refs": [
+    "osm:way/1331861714"
+   ],
+   "name": null,
+   "lat": -37.809345,
+   "lng": 145.06211,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "light": "no",
+    "courts": 1,
+    "surface": "clay"
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1341977280",
+   "refs": [
+    "osm:way/1341977280"
+   ],
+   "name": "Greenvale Drive Reserve Tennis Court",
+   "lat": -37.641685,
+   "lng": 144.896373,
+   "tier": "L",
+   "why": [
+    "osm_public",
+    "osm_lead"
+   ],
+   "attrs": {
+    "fee": "free",
+    "courts": 1
+   },
+   "park": "Greenvale Drive Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1356299848",
+   "refs": [
+    "osm:way/1356299848",
+    "osm:way/1356299849",
+    "osm:way/345403322"
+   ],
+   "name": "Sandhurst Tennis Courts",
+   "lat": -38.078992,
+   "lng": 145.20966,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3
+   },
+   "park": "Sandhurst Tennis Courts",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1357702750",
+   "refs": [
+    "osm:way/1357702750",
+    "osm:way/1357702751",
+    "osm:way/1357702752",
+    "osm:way/1357702753"
+   ],
+   "name": null,
+   "lat": -37.873216,
+   "lng": 144.766109,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1364927230",
+   "refs": [
+    "osm:way/1364927230",
+    "osm:way/1364927231"
+   ],
+   "name": null,
+   "lat": -37.885423,
+   "lng": 144.751137,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1384823142",
+   "refs": [
+    "osm:way/1384823142",
+    "osm:way/27442853"
+   ],
+   "name": "Chandella Reserve Tennis Courts",
+   "lat": -37.861295,
+   "lng": 145.253052,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
+   ],
+   "attrs": {
+    "courts": 2,
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "Chandella Reserve",
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "Chandella Reserve"
+  },
+  {
+   "ref": "osm:way/138525206",
+   "refs": [
+    "osm:way/138525206",
+    "osm:way/1411873438",
+    "osm:way/1411873439"
+   ],
+   "name": null,
+   "lat": -37.756067,
+   "lng": 145.072413,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/139240647",
+   "refs": [
+    "osm:way/139240647"
+   ],
+   "name": "Stringer Road Reserve Tennis Court",
+   "lat": -38.361568,
+   "lng": 144.76505,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Stringer Road Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/142440370",
+   "refs": [
+    "osm:way/142440370"
+   ],
+   "name": "Vern Wright Reserve Tennis Court",
+   "lat": -38.373909,
+   "lng": 144.870672,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Vern Wright Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1427253494",
+   "refs": [
+    "osm:way/1427253494",
+    "osm:way/51655210"
+   ],
+   "name": "Seasons Park Tennis Courts",
+   "lat": -37.843518,
+   "lng": 144.693114,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.wyndham.vic.gov.au/node/10795"
+   ],
+   "attrs": {
+    "courts": 2,
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "Seasons Park",
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "WYNDHAM"
+   },
+   "council": "WYNDHAM",
+   "official": "Seasons Park"
+  },
+  {
+   "ref": "osm:way/1429431500",
+   "refs": [
+    "osm:way/1429431500"
+   ],
+   "name": "Hays Paddock Tennis Court",
+   "lat": -37.791318,
+   "lng": 145.057303,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "light": "no",
+    "courts": 1
+   },
+   "park": "Hays Paddock",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/143518069",
+   "refs": [
+    "osm:way/143518069"
+   ],
+   "name": "Crib Point Recreation Reserve Tennis Court",
+   "lat": -38.360063,
+   "lng": 145.205245,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Crib Point Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1466184050",
+   "refs": [
+    "osm:way/1466184050",
+    "osm:way/1466184051",
+    "osm:way/1466184052",
+    "osm:way/1466184053"
+   ],
+   "name": "Kalkallo Recreation Reserve Tennis Courts",
+   "lat": -37.531606,
+   "lng": 144.960973,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4
+   },
+   "park": "Kalkallo Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1469351735",
+   "refs": [
+    "osm:way/1469351735"
+   ],
+   "name": "Bacchus Marsh Racecourse and Recreation Reserve Tennis Court",
+   "lat": -37.696653,
+   "lng": 144.40758,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Bacchus Marsh Racecourse and Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/147611483",
+   "refs": [
+    "osm:way/147611483"
+   ],
+   "name": "David MacFarian Reserve Tennis Court",
+   "lat": -38.33823,
+   "lng": 144.736056,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "David MacFarian Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/148784795",
+   "refs": [
+    "osm:way/148784795"
+   ],
+   "name": "Oaktree Avenue Park Tennis Court",
+   "lat": -37.88712,
+   "lng": 144.619438,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.wyndham.vic.gov.au/node/10795"
+   ],
+   "attrs": {
+    "courts": 1,
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "Oaktree Avenue Park",
+   "venue": null,
+   "zone": {
+    "zone": "UFZ",
+    "scheme": "WYNDHAM"
+   },
+   "council": "WYNDHAM",
+   "official": "Oaktree Avenue"
+  },
+  {
+   "ref": "osm:way/1509455104",
+   "refs": [
+    "osm:way/1509455104"
+   ],
+   "name": "Canterbury Gardens Tennis Court",
+   "lat": -37.830775,
+   "lng": 145.293493,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1,
+    "surface": "syn"
+   },
+   "park": "Canterbury Gardens",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/150989449",
+   "refs": [
+    "osm:way/150989449"
+   ],
+   "name": "Koonung Reserve Tennis Court",
+   "lat": -37.809598,
+   "lng": 145.151082,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Koonung Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1512059842",
+   "refs": [
+    "osm:way/1512059842",
+    "osm:way/1512059843"
+   ],
+   "name": "J.K Grant Reserve Tennis Courts",
+   "lat": -37.862718,
+   "lng": 144.827076,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "J.K Grant Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1531807352",
+   "refs": [
+    "osm:way/1531807352"
+   ],
+   "name": null,
+   "lat": -37.696174,
+   "lng": 145.179004,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1531807353",
+   "refs": [
+    "osm:way/1531807353"
+   ],
+   "name": null,
+   "lat": -37.694631,
+   "lng": 145.178714,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1531812620",
+   "refs": [
+    "osm:way/1531812620"
+   ],
+   "name": null,
+   "lat": -37.697975,
+   "lng": 145.159811,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1531889544",
+   "refs": [
+    "osm:way/1531889544"
+   ],
+   "name": "Brighton Coastal Reserve Tennis Court",
+   "lat": -37.90486,
+   "lng": 144.984591,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Brighton Coastal Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1532141162",
+   "refs": [
+    "osm:way/1532141162",
+    "osm:way/1532141163",
+    "osm:way/287992849",
+    "osm:way/287992850"
+   ],
+   "name": "Keilor Park Recreational Reserve and Botanic Gardens Tennis",
+   "lat": -37.715547,
+   "lng": 144.855857,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4
+   },
+   "park": "Keilor Park Recreational Reserve and Botanic Gardens",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1534180101",
+   "refs": [
+    "osm:way/1534180101"
+   ],
+   "name": null,
+   "lat": -38.408953,
+   "lng": 144.858366,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1539067175",
+   "refs": [
+    "osm:way/1539067175",
+    "osm:way/1539067176"
+   ],
+   "name": "Bayles Recreation Reserve Tennis Courts",
+   "lat": -38.178552,
+   "lng": 145.571745,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "Bayles Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1545116991",
+   "refs": [
+    "osm:way/1545116991"
+   ],
+   "name": null,
+   "lat": -37.801707,
+   "lng": 145.295216,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/155269365",
+   "refs": [
+    "osm:way/155269365"
+   ],
+   "name": "Skye Reserve Tennis Court",
+   "lat": -38.119918,
+   "lng": 145.218394,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Skye Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1559082635",
+   "refs": [
+    "osm:way/1559082635",
+    "osm:way/1559082636"
+   ],
+   "name": "Debneys Park Tennis Courts",
+   "lat": -37.785568,
+   "lng": 144.938032,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "Debneys Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1559937414",
+   "refs": [
+    "osm:way/1559937414",
+    "osm:way/990215400"
+   ],
+   "name": "Montgomery Reserve Tennis Courts",
+   "lat": -37.756384,
+   "lng": 144.931653,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "Montgomery Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/1587309865",
+   "refs": [
+    "osm:way/1587309865",
+    "osm:way/26720977"
+   ],
+   "name": "Bradshaw Reserve Tennis Courts",
+   "lat": -37.752526,
+   "lng": 144.893883,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "light": "no",
+    "courts": 2,
+    "surface": "hard"
+   },
+   "park": "Bradshaw Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/169561474",
+   "refs": [
+    "osm:way/169561474"
+   ],
+   "name": "E. W. Jackson Reserve Tennis Court",
+   "lat": -37.850314,
+   "lng": 144.887725,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "E. W. Jackson Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/179139661",
+   "refs": [
+    "osm:way/179139661",
+    "osm:way/179139667"
+   ],
+   "name": "The Grange Reserve Tennis Courts",
+   "lat": -37.945509,
+   "lng": 145.134086,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "light": "no",
+    "courts": 2,
+    "surface": "hard"
+   },
+   "park": "The Grange Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/179749481",
+   "refs": [
+    "osm:way/179749481"
+   ],
+   "name": "Balwyn Community Centre Reserve Tennis Court",
+   "lat": -37.81406,
+   "lng": 145.088651,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "light": "no",
+    "courts": 1,
+    "surface": "clay"
+   },
+   "park": "Balwyn Community Centre Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/183137293",
+   "refs": [
+    "osm:way/183137293"
+   ],
+   "name": "Tuckey Track Reserve Tennis Court",
+   "lat": -38.350015,
+   "lng": 144.751783,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Tuckey Track Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/208046909",
+   "refs": [
+    "osm:way/208046909"
+   ],
+   "name": null,
+   "lat": -37.824269,
+   "lng": 145.068174,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/217704123",
+   "refs": [
+    "osm:way/217704123"
+   ],
+   "name": null,
+   "lat": -37.810934,
+   "lng": 145.011424,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1,
+    "surface": "hard"
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/219201162",
+   "refs": [
+    "osm:way/219201162"
+   ],
+   "name": null,
+   "lat": -37.754099,
+   "lng": 145.686859,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/220078723",
+   "refs": [
+    "osm:way/220078723"
+   ],
+   "name": "Healesville Showgrounds and Sporting Complex Tennis Court",
+   "lat": -37.670224,
+   "lng": 145.538116,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Healesville Showgrounds and Sporting Complex",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/220086121",
+   "refs": [
+    "osm:way/220086121"
+   ],
+   "name": "Yarra Junction Reserve Tennis Court",
+   "lat": -37.78031,
+   "lng": 145.611725,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Yarra Junction Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/229660063",
+   "refs": [
+    "osm:way/229660063"
+   ],
+   "name": "Walker Park Tennis Court",
+   "lat": -37.817187,
+   "lng": 145.183968,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Walker Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/230573771",
+   "refs": [
+    "osm:way/230573771",
+    "osm:way/996640983",
+    "osm:way/996640984",
+    "osm:way/996640985"
+   ],
+   "name": "Errington Reserve Tennis Courts",
+   "lat": -37.745372,
+   "lng": 144.804173,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4
+   },
+   "park": "Errington Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/240806278",
+   "refs": [
+    "osm:way/240806278"
+   ],
+   "name": "W.K. Larkins Reserve Tennis Court",
+   "lat": -37.730964,
+   "lng": 144.987067,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "W.K. Larkins Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/242805563",
+   "refs": [
+    "osm:way/242805563"
+   ],
+   "name": "Kalorama Memorial Reserve Tennis Court",
+   "lat": -37.817108,
+   "lng": 145.380239,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Kalorama Memorial Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/246313006",
+   "refs": [
+    "osm:way/246313006"
+   ],
+   "name": "Winchester Avenue Reserve Tennis Court",
+   "lat": -37.643431,
+   "lng": 145.044058,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Winchester Avenue Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/251425402",
+   "refs": [
+    "osm:way/251425402"
+   ],
+   "name": "Nunawading Reserve Tennis Court",
+   "lat": -37.820077,
+   "lng": 145.173355,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Nunawading Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/251872332",
+   "refs": [
+    "osm:way/251872332"
+   ],
+   "name": null,
+   "lat": -38.01299,
+   "lng": 145.512222,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/251905105",
+   "refs": [
+    "osm:way/251905105",
+    "osm:way/251905108",
+    "osm:way/251905111"
+   ],
+   "name": "Charlesworth Park Tennis Courts",
+   "lat": -37.851601,
+   "lng": 145.179609,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3
+   },
+   "park": "Charlesworth Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/265593675",
+   "refs": [
+    "osm:way/265593675",
+    "osm:way/265593676"
+   ],
+   "name": "Hansen Reserve Tennis Courts",
+   "lat": -37.723443,
+   "lng": 144.876049,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "Hansen Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/267201683",
+   "refs": [
+    "osm:way/267201683"
+   ],
+   "name": null,
+   "lat": -37.695803,
+   "lng": 144.975683,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/270264978",
+   "refs": [
+    "osm:way/270264978"
+   ],
+   "name": "Kingston Heath Reserve Tennis Court",
+   "lat": -37.967828,
+   "lng": 145.090103,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Kingston Heath Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/27530760",
+   "refs": [
+    "osm:way/27530760",
+    "osm:way/27530761"
+   ],
+   "name": "McDonell Park Tennis Courts",
+   "lat": -37.769731,
+   "lng": 145.013618,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "light": "yes",
+    "courts": 2,
+    "surface": "syn"
+   },
+   "park": "McDonell Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/27727511",
+   "refs": [
+    "osm:way/27727511"
+   ],
+   "name": "Otway Street Reserve Tennis Court",
+   "lat": -37.893873,
+   "lng": 145.249302,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
+   ],
+   "attrs": {
+    "courts": 1,
+    "surface": "hard",
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "Otway Street Reserve",
+   "venue": null,
+   "zone": {
+    "zone": "NRZ4",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "Otway Park Reserve"
+  },
+  {
+   "ref": "osm:way/279487568",
+   "refs": [
+    "osm:way/279487568"
+   ],
+   "name": "Hughes Park Tennis Court",
+   "lat": -37.766959,
+   "lng": 145.299068,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Hughes Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/279487570",
+   "refs": [
+    "osm:way/279487570"
+   ],
+   "name": "Hughes Park Tennis Court",
+   "lat": -37.767156,
+   "lng": 145.299736,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Hughes Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/280417234",
+   "refs": [
+    "osm:way/280417234"
+   ],
+   "name": "Strathewen Reserve Tennis Court",
+   "lat": -37.533359,
+   "lng": 145.268056,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Strathewen Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/28594622",
+   "refs": [
+    "osm:way/28594622",
+    "osm:way/28594624"
+   ],
+   "name": "Flamingo Reserve Tennis Courts",
+   "lat": -37.868606,
+   "lng": 145.22286,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
+   ],
+   "attrs": {
+    "courts": 2,
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "Flamingo Reserve",
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "Flamingo Reserve"
+  },
+  {
+   "ref": "osm:way/288397236",
+   "refs": [
+    "osm:way/288397236"
+   ],
+   "name": "Kurunjang Recreation Reserve Tennis Court",
+   "lat": -37.673993,
+   "lng": 144.584722,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Kurunjang Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/292182436",
+   "refs": [
+    "osm:way/292182436",
+    "osm:way/292182437",
+    "osm:way/292182438",
+    "osm:way/292182439"
+   ],
+   "name": "Arnolds Creek Recreation Reserve Tennis Courts",
+   "lat": -37.668097,
+   "lng": 144.545767,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4
+   },
+   "park": "Arnolds Creek Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/300926121",
+   "refs": [
+    "osm:way/300926121",
+    "osm:way/300926122"
+   ],
+   "name": null,
+   "lat": -37.483634,
+   "lng": 144.749168,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/321724236",
+   "refs": [
+    "osm:way/321724236"
+   ],
+   "name": "Cruden Farm Tennis Court",
+   "lat": -38.157079,
+   "lng": 145.17907,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Cruden Farm",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/323216964",
+   "refs": [
+    "osm:way/323216964"
+   ],
+   "name": "Gracedale Park Tennis Courts",
+   "lat": -37.821502,
+   "lng": 145.262365,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Gracedale Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/332219372",
+   "refs": [
+    "osm:way/332219372",
+    "osm:way/332219373",
+    "osm:way/332219375"
+   ],
+   "name": "Nar Nar Goon Recreation Reserve Tennis Courts",
+   "lat": -38.08309,
+   "lng": 145.572487,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3
+   },
+   "park": "Nar Nar Goon Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/354418517",
+   "refs": [
+    "osm:way/354418517",
+    "osm:way/354418520"
+   ],
+   "name": "David MacFarian Reserve Tennis Courts",
+   "lat": -38.33814,
+   "lng": 144.738003,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "David MacFarian Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/366105641",
+   "refs": [
+    "osm:way/366105641"
+   ],
+   "name": "Mount Waverley Reserve Tennis Court",
+   "lat": -37.871942,
+   "lng": 145.136242,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Mount Waverley Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/372560339",
+   "refs": [
+    "osm:way/372560339",
+    "osm:way/372560348"
+   ],
+   "name": null,
+   "lat": -37.937157,
+   "lng": 145.490196,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/377574054",
+   "refs": [
+    "osm:way/377574054"
+   ],
+   "name": "Belmont Park Tennis Court",
+   "lat": -37.81454,
+   "lng": 145.282344,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Belmont Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/402589212",
+   "refs": [
+    "osm:way/402589212"
+   ],
+   "name": "Sheahans Road Reserve Tennis Court",
+   "lat": -37.759601,
+   "lng": 145.093457,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Sheahans Road Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/414532214",
+   "refs": [
+    "osm:way/414532214",
+    "osm:way/414532232"
+   ],
+   "name": "Park Ridge Reserve Tennis Courts",
+   "lat": -37.915905,
+   "lng": 145.265605,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
+   ],
+   "attrs": {
+    "courts": 2,
+    "surface": "hard",
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "Park Ridge Reserve",
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "Park Ridge Reserve"
+  },
+  {
+   "ref": "osm:way/414736013",
+   "refs": [
+    "osm:way/414736013"
+   ],
+   "name": "Talaskia Reserve Tennis Court",
+   "lat": -37.897658,
+   "lng": 145.314226,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
+   ],
+   "attrs": {
+    "courts": 1,
+    "surface": "hard",
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "Talaskia Reserve",
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "Talaskia Reserve"
+  },
+  {
+   "ref": "osm:way/437901779",
+   "refs": [
+    "osm:way/437901779",
+    "osm:way/437901780"
+   ],
+   "name": "Gordons Road Reserve Tennis Courts",
+   "lat": -37.630589,
+   "lng": 145.079109,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "Gordons Road Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/444883309",
+   "refs": [
+    "osm:way/444883309"
+   ],
+   "name": "Yarrunga Reserve Tennis Court",
+   "lat": -37.774529,
+   "lng": 145.270672,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Yarrunga Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/447624151",
+   "refs": [
+    "osm:way/447624151",
+    "osm:way/447624153"
+   ],
+   "name": "Melton Recreation Reserve Tennis Courts",
+   "lat": -37.685164,
+   "lng": 144.588517,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "Melton Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/45976143",
+   "refs": [
+    "osm:way/45976143",
+    "osm:way/45976144",
+    "osm:way/45976145"
+   ],
+   "name": "Parkwood Green Reserve Tennis Courts",
+   "lat": -37.698499,
+   "lng": 144.746192,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3
+   },
+   "park": "Parkwood Green Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/46655976",
+   "refs": [
+    "osm:way/46655976"
+   ],
+   "name": "Caulfield Park Tennis Court",
+   "lat": -37.870678,
+   "lng": 145.030875,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Caulfield Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/474067284",
+   "refs": [
+    "osm:way/474067284"
+   ],
+   "name": "Lakesfield Reserve Tennis Court",
+   "lat": -37.913085,
+   "lng": 145.278718,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
+   ],
+   "attrs": {
+    "courts": 1,
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "Lakesfield Reserve",
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "Lakesfield Reserve"
+  },
+  {
+   "ref": "osm:way/47654402",
+   "refs": [
+    "osm:way/47654402"
+   ],
+   "name": "Carlson Avenue Reserve Tennis Court",
+   "lat": -37.904538,
+   "lng": 145.124033,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.monash.vic.gov.au/Things-to-Do/Parks-Recreation/Carlson-Reserve"
+   ],
+   "attrs": {
+    "light": "no",
+    "courts": 1,
+    "surface": "hard",
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "Carlson Avenue Reserve",
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "MONASH"
+   },
+   "council": "MONASH",
+   "official": "Carlson Reserve"
+  },
+  {
+   "ref": "osm:way/480772688",
+   "refs": [
+    "osm:way/480772688",
+    "osm:way/480772692"
+   ],
+   "name": "Price Reserve Tennis Courts",
+   "lat": -37.973706,
+   "lng": 144.691102,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.wyndham.vic.gov.au/node/10795"
+   ],
+   "attrs": {
+    "fee": "free",
+    "courts": 2,
+    "book": "walkin"
+   },
+   "park": "Price Reserve",
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "WYNDHAM"
+   },
+   "council": "WYNDHAM",
+   "official": "Price Reserve"
+  },
+  {
+   "ref": "osm:way/483574818",
+   "refs": [
+    "osm:way/483574818"
+   ],
+   "name": "Altona Green Park Tennis Court",
+   "lat": -37.887394,
+   "lng": 144.78349,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.hobsonsbay.vic.gov.au/Community/Sport-and-recreation/How-to-book-a-tennis-court"
+   ],
+   "attrs": {
+    "courts": 1,
+    "surface": "hard",
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "Altona Green Park",
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "HOBSONS BAY"
+   },
+   "council": "HOBSONS BAY",
+   "official": "Altona Green"
+  },
+  {
+   "ref": "osm:way/487091246",
+   "refs": [
+    "osm:way/487091246",
+    "osm:way/487091247"
+   ],
+   "name": "H. D. Graham Reserve Tennis Courts",
+   "lat": -37.876903,
+   "lng": 144.795124,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "H. D. Graham Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/488809471",
+   "refs": [
+    "osm:way/488809471",
+    "osm:way/488809472",
+    "osm:way/488809473"
+   ],
+   "name": "Cruickshank Park Tennis Courts",
+   "lat": -37.81802,
+   "lng": 144.87588,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3,
+    "surface": "hard"
+   },
+   "park": "Cruickshank Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/495977548",
+   "refs": [
+    "osm:way/495977548"
+   ],
+   "name": "Maddingley Park Tennis Court",
+   "lat": -37.684794,
+   "lng": 144.436845,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Maddingley Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/503287279",
+   "refs": [
+    "osm:way/503287279",
+    "osm:way/503287280",
+    "osm:way/503287282",
+    "osm:way/503287283"
+   ],
+   "name": null,
+   "lat": -37.896524,
+   "lng": 144.748476,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/51792740",
+   "refs": [
+    "osm:way/51792740"
+   ],
+   "name": "Greaves Road Reserve Tennis Court",
+   "lat": -38.058025,
+   "lng": 145.315078,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Greaves Road Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/531020350",
+   "refs": [
+    "osm:way/531020350"
+   ],
+   "name": "Charlie Grech Reserve Tennis Court",
+   "lat": -37.655074,
+   "lng": 144.89793,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Charlie Grech Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/541997487",
+   "refs": [
+    "osm:way/541997487"
+   ],
+   "name": "French Island Recreational Reserve Tennis Court",
+   "lat": -38.382624,
+   "lng": 145.296352,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "French Island Recreational Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/54356934",
+   "refs": [
+    "osm:way/54356934"
+   ],
+   "name": "Milgate Park Tennis Court",
+   "lat": -37.776719,
+   "lng": 145.170423,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Milgate Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/556979228",
+   "refs": [
+    "osm:way/556979228",
+    "osm:way/61455862"
+   ],
+   "name": "Little River Reserve Tennis Courts",
+   "lat": -37.96222,
+   "lng": 144.496862,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "Little River Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/560599769",
+   "refs": [
+    "osm:way/560599769",
+    "osm:way/949913245",
+    "osm:way/949913246"
+   ],
+   "name": null,
+   "lat": -37.65856,
+   "lng": 144.440506,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3,
+    "surface": "hard"
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/560602015",
+   "refs": [
+    "osm:way/560602015"
+   ],
+   "name": "Blackwood Drive Recreation Reserve Tennis Court",
+   "lat": -37.692435,
+   "lng": 144.573245,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Blackwood Drive Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/561655653",
+   "refs": [
+    "osm:way/561655653"
+   ],
+   "name": "West Melton Recreation Reserve Tennis Court",
+   "lat": -37.68234,
+   "lng": 144.56385,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "West Melton Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/561655654",
+   "refs": [
+    "osm:way/561655654"
+   ],
+   "name": "West Melton Recreation Reserve Tennis Court",
+   "lat": -37.681791,
+   "lng": 144.564235,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "West Melton Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/562583557",
+   "refs": [
+    "osm:way/562583557"
+   ],
+   "name": "Springlake Village Park Tennis Court",
+   "lat": -37.752528,
+   "lng": 144.736858,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.melton.vic.gov.au/Out-n-About/Leisure-Sport-Recreation/Parks-and-Trails/Parks-Recreation/Springlake-Village-Park"
+   ],
+   "attrs": {
+    "courts": 1,
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "Springlake Village Park",
+   "venue": null,
+   "zone": {
+    "zone": "GRZ1",
+    "scheme": "MELTON"
+   },
+   "council": "MELTON",
+   "official": "Springlake"
+  },
+  {
+   "ref": "osm:way/56629154",
+   "refs": [
+    "osm:way/56629154"
+   ],
+   "name": "Dennis Reserve Tennis Court",
+   "lat": -37.859205,
+   "lng": 144.895235,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Dennis Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/579228215",
+   "refs": [
+    "osm:way/579228215"
+   ],
+   "name": "Jolong Park Tennis Court",
+   "lat": -38.045509,
+   "lng": 145.151529,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Jolong Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/588155306",
+   "refs": [
+    "osm:way/588155306",
+    "osm:way/588155307",
+    "osm:way/588155308"
+   ],
+   "name": "Mentone Grammar School Keysborough Playing Fields Tennis Cou",
+   "lat": -37.998864,
+   "lng": 145.141975,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3
+   },
+   "park": "Mentone Grammar School Keysborough Playing Fields",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/60429953",
+   "refs": [
+    "osm:way/60429953"
+   ],
+   "name": "Glen Huntly Park Tennis Court",
+   "lat": -37.884682,
+   "lng": 145.038839,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "light": "yes",
+    "courts": 1,
+    "surface": "clay"
+   },
+   "park": "Glen Huntly Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/611798944",
+   "refs": [
+    "osm:way/611798944",
+    "osm:way/611798945",
+    "osm:way/611798946",
+    "osm:way/611798947"
+   ],
+   "name": "Civic Reserve Tennis Courts",
+   "lat": -38.236342,
+   "lng": 145.054061,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4
+   },
+   "park": "Civic Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/61860298",
+   "refs": [
+    "osm:way/61860298"
+   ],
+   "name": "Surrey Park Tennis Court",
+   "lat": -37.827134,
+   "lng": 145.117192,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "light": "yes",
+    "courts": 1,
+    "surface": "syn"
+   },
+   "park": "Surrey Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/636433240",
+   "refs": [
+    "osm:way/636433240"
+   ],
+   "name": "Wandin East Recreation Reserve Tennis Court",
+   "lat": -37.815152,
+   "lng": 145.458078,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Wandin East Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/663066427",
+   "refs": [
+    "osm:way/663066427",
+    "osm:way/663066429"
+   ],
+   "name": "Ryan's Reserve Tennis Courts",
+   "lat": -37.82726,
+   "lng": 145.00985,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "light": "yes",
+    "courts": 2,
+    "surface": "hard"
+   },
+   "park": "Ryan's Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/694435727",
+   "refs": [
+    "osm:way/694435727"
+   ],
+   "name": null,
+   "lat": -38.109913,
+   "lng": 145.33594,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/70258943",
+   "refs": [
+    "osm:way/70258943"
+   ],
+   "name": "Barwon Heads Community Park Tennis Court",
+   "lat": -38.274044,
+   "lng": 144.49079,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Barwon Heads Community Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/738882562",
+   "refs": [
+    "osm:way/738882562"
+   ],
+   "name": "Fitzwilliam Reserve Tennis Court",
+   "lat": -38.11498,
+   "lng": 145.332355,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Fitzwilliam Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/741167349",
+   "refs": [
+    "osm:way/741167349",
+    "osm:way/741167350"
+   ],
+   "name": "Beveridge Recreation Reserve Tennis Courts",
+   "lat": -37.475021,
+   "lng": 144.979932,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "Beveridge Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/760003312",
+   "refs": [
+    "osm:way/760003312"
+   ],
+   "name": "Liberty Avenue Reserve Tennis Court",
+   "lat": -37.931184,
+   "lng": 145.242246,
+   "tier": "A",
+   "why": [
+    "council_free",
+    "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts"
+   ],
+   "attrs": {
+    "courts": 1,
+    "fee": "free",
+    "book": "walkin"
+   },
+   "park": "Liberty Avenue Reserve",
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "KNOX"
+   },
+   "council": "KNOX",
+   "official": "Liberty Avenue Reserve"
+  },
+  {
+   "ref": "osm:way/802356291",
+   "refs": [
+    "osm:way/802356291"
+   ],
+   "name": "Centennial Park Drive Reserve Tennis Court",
+   "lat": -37.582915,
+   "lng": 144.918092,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Centennial Park Drive Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/808623448",
+   "refs": [
+    "osm:way/808623448"
+   ],
+   "name": "Greens Tennis Court",
+   "lat": -37.993795,
+   "lng": 145.15831,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Greens",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/825804824",
+   "refs": [
+    "osm:way/825804824"
+   ],
+   "name": "Botanica Springs Park Tennis Court",
+   "lat": -37.696848,
+   "lng": 144.549381,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Botanica Springs Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/847019298",
+   "refs": [
+    "osm:way/847019298"
+   ],
+   "name": "Annadale Community Park Tennis Court",
+   "lat": -37.538134,
+   "lng": 144.897601,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Annadale Community Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/868215375",
+   "refs": [
+    "osm:way/868215375",
+    "osm:way/868215376",
+    "osm:way/868215377",
+    "osm:way/868215378"
+   ],
+   "name": null,
+   "lat": -38.271966,
+   "lng": 144.657993,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/883987894",
+   "refs": [
+    "osm:way/883987894"
+   ],
+   "name": "Packer Park Tennis Court",
+   "lat": -37.900449,
+   "lng": 145.060256,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "light": "no",
+    "courts": 1,
+    "surface": "hard"
+   },
+   "park": "Packer Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/914413041",
+   "refs": [
+    "osm:way/914413041"
+   ],
+   "name": "Riddells Creek Recreation Reserve Tennis Court",
+   "lat": -37.461848,
+   "lng": 144.68224,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Riddells Creek Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/93287896",
+   "refs": [
+    "osm:way/93287896"
+   ],
+   "name": "Narre Warren East Football & Cricket Ground Tennis Court",
+   "lat": -37.964079,
+   "lng": 145.362306,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Narre Warren East Football & Cricket Ground",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/942495898",
+   "refs": [
+    "osm:way/942495898",
+    "osm:way/942495899",
+    "osm:way/942495900"
+   ],
+   "name": "Wathaurong Reserve Tennis Courts",
+   "lat": -38.169106,
+   "lng": 144.574053,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3
+   },
+   "park": "Wathaurong Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/942495901",
+   "refs": [
+    "osm:way/942495901",
+    "osm:way/942495902",
+    "osm:way/942495903"
+   ],
+   "name": "Wathaurong Reserve Tennis Courts",
+   "lat": -38.1686,
+   "lng": 144.5745,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3
+   },
+   "park": "Wathaurong Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/946742867",
+   "refs": [
+    "osm:way/946742867",
+    "osm:way/946742868"
+   ],
+   "name": null,
+   "lat": -37.792527,
+   "lng": 144.545692,
+   "tier": "L",
+   "why": [
+    "osm_public",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/949920806",
+   "refs": [
+    "osm:way/949920806",
+    "osm:way/949920807",
+    "osm:way/949920808",
+    "osm:way/949920809"
+   ],
+   "name": "Melton South Recreation Reserve Tennis Courts",
+   "lat": -37.70771,
+   "lng": 144.576166,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 4,
+    "surface": "hard"
+   },
+   "park": "Melton South Recreation Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/953083232",
+   "refs": [
+    "osm:way/953083232",
+    "osm:way/953083233",
+    "osm:way/953083234"
+   ],
+   "name": "Dalton Reserve Tennis Courts",
+   "lat": -38.002157,
+   "lng": 145.342585,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 3
+   },
+   "park": "Dalton Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/954603988",
+   "refs": [
+    "osm:way/954603988"
+   ],
+   "name": null,
+   "lat": -37.563716,
+   "lng": 144.735638,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/962234724",
+   "refs": [
+    "osm:way/962234724"
+   ],
+   "name": "Esplanade Park Tennis Court",
+   "lat": -37.719987,
+   "lng": 144.741681,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Esplanade Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/976552821",
+   "refs": [
+    "osm:way/976552821",
+    "osm:way/976552822"
+   ],
+   "name": "Braybrook Park Tennis Courts",
+   "lat": -37.786358,
+   "lng": 144.856483,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "Braybrook Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/982381534",
+   "refs": [
+    "osm:way/982381534"
+   ],
+   "name": "Colman Park Tennis Court",
+   "lat": -37.767005,
+   "lng": 145.239039,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Colman Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/983085502",
+   "refs": [
+    "osm:way/983085502"
+   ],
+   "name": "Delamere Drive Reserve Tennis Court",
+   "lat": -37.759396,
+   "lng": 145.304387,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Delamere Drive Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/986326726",
+   "refs": [
+    "osm:way/986326726"
+   ],
+   "name": "Sugar Gum Reserve Tennis Court",
+   "lat": -37.697618,
+   "lng": 144.735527,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Sugar Gum Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/986326730",
+   "refs": [
+    "osm:way/986326730"
+   ],
+   "name": "Stony Hill Creek Linear Reserve Tennis Court",
+   "lat": -37.693364,
+   "lng": 144.735845,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Stony Hill Creek Linear Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/98839937",
+   "refs": [
+    "osm:way/98839937"
+   ],
+   "name": null,
+   "lat": -38.050724,
+   "lng": 145.289622,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/98839954",
+   "refs": [
+    "osm:way/98839954"
+   ],
+   "name": null,
+   "lat": -38.051124,
+   "lng": 145.288639,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": null,
+   "venue": null
+  },
+  {
+   "ref": "osm:way/991043307",
+   "refs": [
+    "osm:way/991043307"
+   ],
+   "name": "Fawkner Park Tennis Court",
+   "lat": -37.840557,
+   "lng": 144.97854,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Fawkner Park",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/997369537",
+   "refs": [
+    "osm:way/997369537"
+   ],
+   "name": "Arch Brown Reserve Tennis Court",
+   "lat": -38.026677,
+   "lng": 145.356112,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 1
+   },
+   "park": "Arch Brown Reserve",
+   "venue": null
+  },
+  {
+   "ref": "osm:way/998090166",
+   "refs": [
+    "osm:way/998090166",
+    "osm:way/998090167"
+   ],
+   "name": "Cameron Way Reserve Tennis Courts",
+   "lat": -38.206113,
+   "lng": 145.083287,
+   "tier": "L",
+   "why": [
+    "in_park",
+    "osm_lead"
+   ],
+   "attrs": {
+    "courts": 2
+   },
+   "park": "Cameron Way Reserve",
+   "venue": null
+  }
+ ]
+}

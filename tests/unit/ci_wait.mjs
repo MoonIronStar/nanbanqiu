@@ -16,7 +16,7 @@ const mk = (id, conclusion, at, wf = 'tests', status = 'completed') => ({ id, st
 const GHLOG = path.join(bin, 'gh.log');
 function run(arg, runs, ...flags) {
   fs.writeFileSync(GHLOG, '');
-  const fix = { 'repos/o/r/pulls/9': { head: { sha: SHA, ref: 'feat' } }, [`repos/o/r/actions/runs?head_sha=${SHA}&per_page=30`]: { workflow_runs: runs },
+  const fix = { 'repos/o/r/pulls/9': { head: { sha: SHA, ref: 'feat' } }, [`repos/o/r/actions/runs?head_sha=${SHA}&per_page=100`]: { workflow_runs: runs },
     'repos/o/r/actions/workflows/local-tests.yml/runs?event=workflow_dispatch&per_page=50': { workflow_runs: runs.filter(r => r.display_title) } };
   for (const r of runs) {
     fix[`repos/o/r/actions/runs/${r.id}`] = r;
@@ -46,11 +46,17 @@ r = run('9', [fullRun, selRun], '--local');
 T('完整代跑：沿用以 @提交号 结尾的那次，不认选测运行', /沿用.*66666666/.test(r.out) && !r.calls && /只看运行 #66666666/.test(r.out), r);
 r = run('9', [fullRun], '--grep=side_notif'); T('--grep 不配 --local：退出 2', r.code === 2 && /只配 --local/.test(r.out), r);
 r = run('9', [fullRun], '--local', '--grep=a;rm'); T('选测入参有怪字符：退出 2，不触发', r.code === 2 && !r.calls, r);
+// 12-18（#1572 C）：--smoke 冒烟档：触发带 inputs[smoke]=true、等的是标题以 @提交号·冒烟 结尾的运行；不沿用完整代跑，完整代跑也不认冒烟运行
+const smokeRun = lt(88888888, `本机测试代跑 PR #9 @${SHA}·冒烟`, '2099-01-01T00:00:00Z');
+r = run('9', [fullRun, smokeRun], '--local', '--smoke'); T('冒烟：沿用同一提交已通过的冒烟运行，不认完整代跑当冒烟', /沿用.*88888888/.test(r.out) && !/66666666/.test(r.out) && !r.calls, r);
+T('冒烟：触发时带 inputs[smoke]=true', /\$\{SMOKE:\+-f "inputs\[smoke\]=true"\}/.test(fs.readFileSync(path.join(ROOT, 'tools/ci_wait.sh'), 'utf8')));
+r = run('9', [fullRun, smokeRun], '--local'); T('完整代跑：不把冒烟运行当完整代跑', /沿用.*66666666/.test(r.out) && !r.calls, r);
 // 验收②：pr_state.sh ready 认「本机测过」用的过滤原样拿来跑，选测运行（哪怕成功、从 main 触发）不会被认
 const ps = fs.readFileSync(path.join(ROOT, 'tools/pr_state.sh'), 'utf8').match(/local-tests\.yml\/runs[^"]*" --jq "((?:[^"\\]|\\.)*)"/);
 const jqr = ps && spawnSync('jq', ['-r', ps[1].replace(/\\"/g, '"').replace(/\$(?:FULL|1)/g, SHA)], { input: JSON.stringify({ workflow_runs: [{ ...selRun, html_url: 'u/sel' }, { ...fullRun, html_url: 'u/full' }] }), encoding: 'utf8' });
 T('pr_state.sh ready 的过滤：只认完整代跑，不认选测运行', jqr && jqr.status === 0 && /u\/full/.test(jqr.stdout) && !/u\/sel/.test(jqr.stdout), ps ? jqr.stdout + jqr.stderr : '没在 pr_state.sh 里找到 local-tests 的过滤');
 const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/local-tests.yml'), 'utf8');
 T('工作流标题后缀和 ci_wait 的写法一致（「（只跑 grep=… only=…）」）', wf.includes("format('（只跑{0}{1}）', inputs.grep && format(' grep={0}', inputs.grep) || '', inputs.only && format(' only={0}', inputs.only) || '')"));
+T('工作流标题带冒烟后缀（·冒烟），与 ci_wait / pr_state 的写法一致', wf.includes("inputs.smoke && '·冒烟' || ''") && /\$\{FULL\}·冒烟/.test(fs.readFileSync(path.join(ROOT, 'tools/pr_state.sh'), 'utf8')));
 fs.rmSync(bin, { recursive: true, force: true });
 console.log(`\nci_wait: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

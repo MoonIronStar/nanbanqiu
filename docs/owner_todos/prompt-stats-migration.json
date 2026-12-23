@@ -1,0 +1,1 @@
+{"seq":81,"id":"prompt-stats-migration","title":"正式库执行 20261224_prompt_stats.sql 和 20261225_prompt_stats_v2.sql（T8 #1432 提示看板：两个只读统计函数 prompt_opens / prompt_by_id，不改表；MDD1102（共同所有者）按 12-16 授权批准；Actions → staging-migrate 在分支上跑 production，审批后核 db-parity 再合并）","blocks":"T8 看板 PR 合并","verify":{"kind":"migration","file":"20261225_prompt_stats_v2.sql"}}

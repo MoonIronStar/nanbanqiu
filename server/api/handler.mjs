@@ -15,6 +15,10 @@ const GAME_COLS = 'g.id, g.share_code, g.host_id, g.host_nickname, g.host_utr, g
   + 'gg.join_mode, gg.city, gg.postponed_at, gg.original_start, gg.time_set_at, g.approved_count::int as approved_count, g.pending_count::int as pending_count, g.spots_left::int as spots_left';
 // api_game_cards 是早期建的视图，后来加的列（加入方式、城市、顺延时间…）不在里面，所以再关联 games 取（games 的行级权限同样生效）
 const GAME_FROM = 'api_game_cards g join games gg on gg.id = g.id';
+// 球友偏好 S1（ADR 0031 决定 2）：发起人对「我」设了少遇到时，他的直接加入局在我这里显示成「需要确认」——和普通的需要确认局一样，看不出被标。
+//   加入的拦截仍在数据库 api_join；这里只让前台不再出现「点了直接加入却被拒」。player_prefs 只有本人可读，所以用服务身份查「谁对我设了 less」，只取发起人 id
+const lessHostsOf = async (d, uid) => new Set((await d.db.asService(async q => (await q(`select user_id from player_prefs where target_id = $1 and pref = 'less'`, [uid])).rows)).map(r => r.user_id));
+const asViewer = (rows, hosts) => { if (hosts.size) for (const g of rows) if (g && g.join_mode === 'instant' && hosts.has(g.host_id)) g.join_mode = 'approve'; return rows };
 const ME_COLS = 'id, nickname, last_initial, member_no, utr, utr_estimated, avatar_kind, avatar_animal, avatar_color, card_theme, created_at';
 // 「我」的完整资料：基本列 + 性别 + 常去球场（user_clubs）。注册返回、GET /api/me 都用这个
 const ME_SEL = `${ME_COLS}, seal_roll, wechat_id, invite_from, (email is not null) as mail_set, email_prefs as mail_prefs, gender, pact_accepted_at, api_me_installed() as installed, api_me_a2hs() as a2hs, coalesce((select array_agg(uc.venue_id order by uc.created_at) from user_clubs uc where uc.user_id = users.id), '{}') as club_ids`;
@@ -43,15 +47,15 @@ const why = e => { const c = String(e && e.code || ''), m = String(e && e.messag
 // ---- 写操作（5g-3 第 3 步）：规则全在数据库的 api_ 函数里，这里只管登录、参数格式、错误码 → HTTP 状态 ----
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // 数据库错误（P0001，message = 错误码，见 tests/spec/api_spec.md §1）→ HTTP 状态；表里没有的按 409
-const ST403 = new Set(['forbidden', 'women_only', 'blocked', 'not_host', 'invite_closed', 'invite_played_only', 'invite_declined_twice', 'not_in_game', 'register_paused', 'watch_off', 'watch_cannot_join']);
-const ST422 = new Set(['invalid', 'watch_bad_key', 'watch_ticket_trade', 'watch_session_past', 'watch_poll_closed', 'postpone_too_late', 'invite_self', 'counter_same', 'time_past', 'time_out_of_range', 'report_note_required', 'message_link', 'nickname_not_allowed', 'adult_required', 'topic_too_generic', 'topic_name_not_allowed', 'buddy_self']);
+const ST403 = new Set(['forbidden', 'women_only', 'blocked', 'not_host', 'invite_closed', 'invite_played_only', 'invite_declined_twice', 'not_in_game', 'register_paused', 'watch_off', 'watch_cannot_join', 'map_off', 'map_new_account', 'social_off', 'venue_new_account']);
+const ST422 = new Set(['invalid', 'map_out_of_city', 'watch_bad_key', 'watch_ticket_trade', 'watch_session_past', 'watch_poll_closed', 'postpone_too_late', 'invite_self', 'counter_same', 'time_past', 'time_out_of_range', 'report_note_required', 'message_link', 'nickname_not_allowed', 'adult_required', 'topic_too_generic', 'topic_name_not_allowed', 'buddy_self']);
 export const statusOf = code => code === 'login_required' ? 401 : code === 'not_found' ? 404 : code === 'pact_required' ? 428 : code === 'restore_expired' ? 410
   : /^account_/.test(code) || ST403.has(code) ? 403 : ST422.has(code) ? 422
   : code !== 'game_open_limit' && /(_limit|_too_fast)$|^rate_limited$|^otp_/.test(code) ? 429 : 409;
 function dbError(e) {
   if (!e) return null;
   if (e.code === 'P0001' && /^[a-z][a-z_]{1,40}$/.test(e.message || '')) {
-    const st = statusOf(e.message), body = { error: e.message }, extra = {}, det = String(e.detail || '');
+    const st = statusOf(e.message), body = { error: e.message }, extra = {}, det = e.detail === 'less' ? '' : String(e.detail || '');   // 「少遇到」的拦截不外露原因（ADR 0031 决定 2）：与普通的需要确认 / 关闭邀约一样
     if (det) { body.detail = det; if (st === 429 && /^\d+$/.test(det)) { body.retry_after = +det; extra['Retry-After'] = det } }
     return send(st, body, extra);
   }
@@ -89,7 +93,16 @@ async function act(req, d, params, fn, { body = true, ids = [], nums = [], anon 
     catch (e) { if ((e.code === '40P01' || e.code === '40001') && i === 0) continue; if (e.code === '40P01' || e.code === '40001') return send(503, { error: 'busy_retry' }); throw e }
   }
 }
-const str = v => typeof v === 'string' ? v : null;   // 不是文字的字段一律当没填，让数据库的检查去报错
+const str = v => typeof v === 'string' ? v : null;
+// GET /api/social 的查询参数 → api_social_list 的参数：数字转数字、all 转布尔、access 逗号分开；格式不对 422 invalid，范围由数据库判
+const socialQuery = req => {
+  const sp = new URL(req.url).searchParams, o = {};
+  for (const k of ['city', 'date', 'audience']) { const v = sp.get(k); if (v !== null && v !== '') o[k] = v }
+  for (const k of ['days', 'lat', 'lng', 'km']) { const v = sp.get(k); if (v === null || v === '') continue; if (!/^-?\d{1,3}(\.\d{1,8})?$/.test(v)) throw bad(); o[k] = +v }
+  const all = sp.get('all'); if (all !== null && all !== '') { if (!['1', '0', 'true', 'false'].includes(all)) throw bad(); o.all = all === '1' || all === 'true' }
+  const acc = sp.get('access'); if (acc !== null && acc !== '') o.access = acc.split(',');
+  return o };
+   // 不是文字的字段一律当没填，让数据库的检查去报错
 const bad = () => Object.assign(new Error('invalid'), { code: '22023' });
 const ME_EDITABLE = new Set(['nickname', 'last_initial', 'avatar_kind', 'avatar_animal', 'seal_roll', 'avatar_color', 'card_theme', 'wechat_id', 'gender', 'main_club_id', 'invite_from', 'analytics_opt_out', 'email', 'email_prefs']);
 const one = async (q, sql, args) => (await q(sql, args)).rows[0];
@@ -144,23 +157,38 @@ export const SB_POST_SQL = `select ${SB_POST_COLS}, p.status, sb_post_public(p.i
 // 看球帖（#13，ADR 0028）：同一套行级权限（sb_post_public），只取 scene = 'ao27'；kind = player / session 只看带球员 / 带场次的
 export const WATCH_FEED_SQL = `select ${SB_POST_COLS}, w.player_key, w.session_key, ${SB_CUR} as cur from sb_posts p join watch_post w on w.post_id = p.id
    where p.scene = 'ao27' and p.status = 'visible' and p.deleted_at is null and p.publish_at <= now() and sb_post_public(p.id, nbq_uid())
+     and not coalesce((to_jsonb(w) ->> 'wall')::boolean, false)   -- 墙帖走 /api/watch/wall（ADR 0035；to_jsonb 写法 = 迁移还没跑的库也能读）
      and ($1::text is null or w.session_key = $1) and ($2::text is null or w.player_key = $2)
      and ($3::text is distinct from 'player' or w.player_key is not null) and ($3::text is distinct from 'session' or w.session_key is not null)
      and ($4::timestamptz is null or (p.publish_at, p.id) < ($4::timestamptz, $5::uuid))
      and (not $7::boolean or exists (select 1 from watch_member m where m.post_id = p.id and m.user_id = nbq_uid() and m.left_at is null))
    order by p.publish_at desc, p.id desc limit $6`;
 export const WATCH_POST_SQL = `select ${SB_POST_COLS}, p.status, sb_post_public(p.id, nbq_uid()) as public, w.player_key, w.session_key from sb_posts p join watch_post w on w.post_id = p.id where p.id = $1 and p.scene = 'ao27'`;
+// 现场墙（ADR 0035）：只出有过审照片的墙帖；自己还在审核的也给自己看。filter = on 只要「在现场」、off 只要场外
+const WALL_WHERE = `p.scene = 'ao27' and w.wall and p.status = 'visible' and p.deleted_at is null and p.publish_at <= now() and sb_post_public(p.id, nbq_uid())
+     and exists (select 1 from sb_photos f where f.post_id = p.id and (f.review = 'ok' or (f.review = 'blurred' and p.user_id = nbq_uid())))`;
+export const WALL_FEED_SQL = `select ${SB_POST_COLS}, w.spot, coalesce(w.onsite, false) as onsite, coalesce(w.taken_early, false) as taken_early, ${SB_CUR} as cur
+   from sb_posts p join watch_post w on w.post_id = p.id where ${WALL_WHERE}
+     and ($1::text is null or coalesce(w.onsite, false) = ($1 = 'on'))
+     and ($2::timestamptz is null or (p.publish_at, p.id) < ($2::timestamptz, $3::uuid))
+   order by p.publish_at desc, p.id desc limit $4`;
+export const WALL_HEAD_SQL = `select count(*)::int as n, coalesce(max(p.publish_at)::text, '') as latest,
+     count(*) filter (where p.publish_at >= date_trunc('day', now() at time zone 'Australia/Melbourne') at time zone 'Australia/Melbourne')::int as today
+   from sb_posts p join watch_post w on w.post_id = p.id where ${WALL_WHERE}`;
+const HEAD_MEMO = new WeakMap();   // 每个实例内缓存 10 秒：几百个页面同时轮询也只查约一次库（head 不含任何人的内容）
 export const SB_REPLIES_SQL = `select r.id::float8 as id, r.user_id, r.to_user, r.body, r.created_at, coalesce(r.user_id = nbq_uid(), false) as mine, (r.status = 'hidden') as hidden
    from sb_replies r where r.post_id = $1 and r.deleted_at is null and (r.status = 'visible' or r.user_id = nbq_uid()) order by r.created_at, r.id limit 200`;
 // 通知列表（12-12 起带场边三种：sb_ball / sb_reply / sb_reply_to）。场边的正文按「我现在看得到的」取（行级权限 + 没删没隐藏）：
 //   看不到 = 正文为空、sb_gone = true（前台点开时显示「这条已经不在了」，不引用已删 / 被隐藏的内容）；profiles 只给场边通知里触发的人（名字 + 头像色）
 export const NOTIF_LIST_SQL = `select n.id::float8 as id, n.kind, n.game_id, n.invite_id, n.actor_id, n.read_at, n.created_at,
-   n.sb_post_id, n.sb_reply_id::float8 as sb_reply_id, n.sb_count, p.body as sb_post_body, p.photo_count as sb_photos, r.body as sb_reply_body,
+   n.sb_post_id, n.sb_reply_id::float8 as sb_reply_id, n.sb_count, p.body as sb_post_body, p.scene as sb_scene, p.photo_count as sb_photos, r.body as sb_reply_body,
    (n.sb_post_id is not null and (p.id is null or (n.kind <> 'sb_ball' and r.id is null))) as sb_gone
    from notifications n
    left join sb_posts p on p.id = n.sb_post_id and p.deleted_at is null and p.status = 'visible'
    left join sb_replies r on r.id = n.sb_reply_id and r.deleted_at is null and r.status = 'visible'
    where n.user_id = nbq_uid() order by n.created_at desc limit 100`;
+const MAP_KINDS = new Set(['map_ok', 'map_no']);   // 与 notify/rules.mjs 同名集合一致（tests/pg/map_api 核对）
+export const MAP_NOTIF_SQL = `select mpp.post_id, mp.layer, mp.no::float8 as no from map_place_posts mpp join map_places mp on mp.id = mpp.place_id where mpp.post_id = any($1::uuid[])`;
 export const SB_TOPICS_SQL = `select id, title, kind from sb_topics where id = any($1::text[])`;
 export const SB_PROFILES_SQL = `select id, member_no, nickname, last_initial, avatar_kind, avatar_animal, avatar_color, seal_roll, card_theme, level, gone from public_profiles where id = any($1::uuid[])`;
 const SB_CURSOR = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
@@ -173,6 +201,8 @@ const sbPage = (req, cur = 'before') => {   // 查询参数：before（游标）
 // 帖子的 photos（#393 P2，只加不改）：[{ idx, w, h, state, url?, t?, b? }]；url / t / b 是签名地址（photo_sign.mjs），缺省 = 不可见：
 //   ok 给 url（原图）/ t / b；blurred（打码）只给 b；removed（行级权限只让作者读到）一个都不给。没配密钥 = 都不给，只剩 state / 宽高。
 //   仅作者可见的帖子（public = false：过 24 小时 / 被后台隐藏）的地址带 p=1。只查有图的帖子（photo_count > 0），没图的一条都不多查。
+// 现场墙开关关着时，两个详情接口也读不到墙帖（迁移前没有 wall 列 = 不拦）
+const wallGate = async (q, id) => { if ((await one(q, "select (to_jsonb(w) ->> 'wall')::boolean as w from watch_post w where post_id = $1", [id]))?.w) await q('select watch_wall_gate()'); };
 async function sbPhotos(q, d, posts) {
   const withPh = posts.filter(x => x.photo_count > 0), by = new Map();
   if (withPh.length) {
@@ -201,6 +231,15 @@ async function watchMeets(q, out, posts, people = null) {
   const uids = [...new Set(Object.values(meets).flatMap(m => m.people.map(x => x.id)))].filter(id => !out.profiles[id]);
   if (uids.length) for (const r of (await q(SB_PROFILES_SQL, [uids])).rows) out.profiles[r.id] = r;
   return out;
+}
+
+// 地图图层（ADR 0033）：一个点的封面 = 某条感受的第一张图，按场边同一套签名地址给（还在审核的点只给作者，地址带 p=1）
+const MAP_LAYER = /^[a-z][a-z0-9_]{1,23}$/;
+export const MAP_FEEL_SQL = `select ${SB_POST_COLS}, p.status, sb_post_public(p.id, nbq_uid()) as public, ${SB_CUR} as cur from sb_posts p where p.id = any($1::uuid[]) order by p.publish_at desc, p.id desc`;
+async function mapCovers(q, d, places) {
+  const cs = places.filter(x => x.cover).map(x => ({ id: x.cover.post_id, user_id: x.cover.user_id, photo_count: x.cover.photo_count, public: x.cover.public }));
+  const ph = new Map((await sbPhotos(q, d, cs)).map(x => [x.id, x.photos[0] || null]));
+  return places.map(({ cover, ...x }) => ({ ...x, cover: cover ? { post_id: cover.post_id, photo: ph.get(cover.post_id) } : null }));
 }
 
 const ROUTES = {
@@ -316,7 +355,7 @@ const ROUTES = {
     if (!req.headers.get('Authorization')) return send(200, { games: await anonGames(d, `g.status in ('open','full') and g.starts_at + interval '30 minutes' > now()`, [], 'order by g.starts_at limit 100'), anon: true });
     const w = await whoIs(req, d); if (w.err) return w.err; if (!w.uid) return send(403, { error: 'not_registered' });
     const rows = await d.db.asUser(w.uid, async q => (await q(`select ${GAME_COLS} from ${GAME_FROM} where g.status in ('open','full') and g.starts_at + interval '30 minutes' > now() order by g.starts_at limit 100`)).rows);
-    return send(200, { games: rows });
+    return send(200, { games: asViewer(rows, await lessHostsOf(d, w.uid)) });
   },
   // 单个球局（分享码），打开分享链接用；没登录也能看公开的
   'GET /api/game': async (req, d) => {
@@ -324,6 +363,7 @@ const ROUTES = {
     if (!req.headers.get('Authorization')) { const g = (await anonGames(d, 'g.share_code = $1', [code], 'limit 1'))[0]; return g ? send(200, { game: g, anon: true }) : send(404, { error: 'not_found' }) }
     const w = await whoIs(req, d); if (w.err) return w.err; if (!w.uid) return send(403, { error: 'not_registered' });
     const g = await d.db.asUser(w.uid, async q => (await q(`select ${GAME_COLS} from ${GAME_FROM} where g.share_code = $1`, [code])).rows[0] || null);
+    if (g) asViewer([g], await lessHostsOf(d, w.uid));
     return g ? send(200, { game: g }) : send(404, { error: 'not_found' });   // 看不见的球局（私人 / 被屏蔽）和不存在的一样返回 404
   },
   // 别人的资料：只给球员卡上本来就公开的列（public_profiles）
@@ -413,6 +453,10 @@ const ROUTES = {
     const w = await whoIs(req, d); if (w.err) return send(401, { error: 'login_required' }); if (!w.uid) return send(401, { error: 'login_required' });
     const out = await d.db.asUser(w.uid, async q => { const rows = (await q(NOTIF_LIST_SQL)).rows, sb = [...new Set(rows.filter(r => r.sb_post_id && r.actor_id).map(r => r.actor_id))];
       return { notifications: rows, profiles: Object.fromEntries((sb.length ? (await q(SB_PROFILES_SQL, [sb])).rows : []).map(x => [x.id, x])) } });
+    // 地图审核结果（ADR 0033）：带上地点编号（并到别的点的，是并入的那个点），点开直接去那个点。地图表前台角色读不到，用服务角色只按这几条帖子查
+    const mp = [...new Set(out.notifications.filter(r => MAP_KINDS.has(r.kind) && r.sb_post_id).map(r => r.sb_post_id))];
+    if (mp.length) { const at = new Map((await d.db.asService(async q => (await q(MAP_NOTIF_SQL, [mp])).rows)).map(r => [r.post_id, r]));
+      out.notifications = out.notifications.map(r => MAP_KINDS.has(r.kind) ? { ...r, map_layer: at.get(r.sb_post_id)?.layer ?? null, map_no: at.get(r.sb_post_id)?.no ?? null } : r) }
     return send(200, out) },
   // 推送自检：本人设备订阅状态 + 最近提醒的去向（11-03）。用 POST 是为了把本机的推送地址放进请求体、不进网址；只读
   'POST /api/me/push-diag': (req, d, p) => act(req, d, p, async (q, b) => {
@@ -550,14 +594,15 @@ const ROUTES = {
       select t.id, t.kind, t.game_id, ${w ? 'wp.post_id, ' : ''}case when t.kind = 'dm' then case when t.user_a = nbq_uid() then t.user_b else t.user_a end end as other_id,
              lm.body as last_body, lm.created_at as last_at, lm.sender_id as last_sender, coalesce(lm.sender_id <> nbq_uid() and (tr.last_read_at is null or lm.created_at > tr.last_read_at), false) as unread
         from threads t
-        left join lateral (select m.body, m.created_at, m.sender_id from messages m where m.thread_id = t.id and (not m.hidden or m.sender_id = nbq_uid()) order by m.id desc limit 1) lm on true
+        left join lateral (select m.body, m.created_at, m.sender_id from messages m where m.thread_id = t.id and m.sys_kind is null and (not m.hidden or m.sender_id = nbq_uid()) order by m.id desc limit 1) lm on true
         left join thread_reads tr on tr.thread_id = t.id and tr.user_id = nbq_uid()
         ${w ? 'left join watch_post wp on wp.thread_id = t.id' : ''}
        where ${w ? "t.kind <> 'watch' or sb_post_public(wp.post_id, nbq_uid())" : "t.kind <> 'watch'"}
        order by coalesce(lm.created_at, t.created_at) desc limit 100`)).rows } }, { body: false }),
   'GET /api/threads/:id/messages': (req, d, p) => act(req, d, p, async (q, b, x) => {
-    const before = new URL(req.url).searchParams.get('before'); if (before !== null && !/^\d{1,15}$/.test(before)) throw bad();
-    const rows = (await q(`select id::float8 as id, sender_id, body, created_at from messages where thread_id = $1 and (not hidden or sender_id = nbq_uid()) ${before ? 'and id < $2' : ''} order by id desc limit 50`, before ? [x.id, before] : [x.id])).rows;
+    const sp = new URL(req.url).searchParams, before = sp.get('before'); if (before !== null && !/^\d{1,15}$/.test(before)) throw bad();
+    // 成员变化的系统行（sys_kind 非空、sender_id 为空）只给带 ?sys=1 的新前台：旧前台不认空发送人。谁能看到哪些消息由行级策略 msg_read 管（新成员只看自己通过之后的）
+    const rows = (await q(`select id::float8 as id, sender_id, body, created_at, sys_kind, sys_user from messages where thread_id = $1 and (not hidden or sender_id = nbq_uid()) ${sp.get('sys') === '1' ? '' : 'and sys_kind is null'} ${before ? 'and id < $2' : ''} order by id desc limit 50`, before ? [x.id, before] : [x.id])).rows;
     return { messages: rows.reverse() } }, { ids: ['id'], body: false }),
   'POST /api/threads/:id/read': (req, d, p) => act(req, d, p, async (q, b, x) => {
     const t = await q('select 1 from threads where id = $1', [x.id]); if (!t.rowCount) throw Object.assign(new Error('not_found'), { code: 'P0001' });   // 行级权限：不在对话里 = 看不到 = 404
@@ -579,9 +624,10 @@ const ROUTES = {
     if (typeof b.replies_open !== 'boolean') throw bad(); await q('select api_sb_replies_open($1, $2)', [x.id, b.replies_open]); return { replies_open: b.replies_open } }, { ids: ['id'] }),
   'POST /api/sideline/posts/:id/replies': (req, d, p) => act(req, d, p, async (q, b, x) => {
     if (b.to != null && !UUID.test(str(b.to) || '')) throw bad();
+    await wallGate(q, x.id);
     return { id: Number((await one(q, 'select api_sb_reply($1, $2, $3) as r', [x.id, str(b.body), b.to ?? null])).r) } }, { ids: ['id'], idem: 'POST /api/sideline/posts/:id/replies' }),
   'DELETE /api/sideline/replies/:id': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_sb_reply_delete($1)', [x.id]); return { ok: true } }, { nums: ['id'], body: false }),
-  'PUT /api/sideline/posts/:id/ball': (req, d, p) => act(req, d, p, async (q, b, x) => ({ balls: (await one(q, 'select api_sb_ball($1) as n', [x.id])).n }), { ids: ['id'], body: false }),
+  'PUT /api/sideline/posts/:id/ball': (req, d, p) => act(req, d, p, async (q, b, x) => { await wallGate(q, x.id); return { balls: (await one(q, 'select api_sb_ball($1) as n', [x.id])).n } }, { ids: ['id'], body: false }),
   'DELETE /api/sideline/posts/:id/ball': (req, d, p) => act(req, d, p, async (q, b, x) => ({ balls: (await one(q, 'select api_sb_unball($1) as n', [x.id])).n }), { ids: ['id'], body: false }),
   'POST /api/sideline/posts/:id/hide': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_sb_hide($1, $2)', [x.id, b.reason == null ? 'none' : str(b.reason)]); return { ok: true } }, { ids: ['id'] }),
   // 没登录也能调：看和分享不算互动；匿名时靠 device（数据库里存哈希）
@@ -601,6 +647,7 @@ const ROUTES = {
   // 帖子详情 + 回复（按时间正序，最多 200 条）；看不到的（过期别人的 / 被屏蔽 / 隐藏 / 已删）和不存在的一样 404
   'GET /api/sideline/posts/:id': (req, d, p) => act(req, d, p, async (q, b, x) => {
     const post = (await q(SB_POST_SQL, [x.id])).rows[0]; if (!post) throw Object.assign(new Error('not_found'), { code: 'P0001' });
+    await wallGate(q, x.id);
     const replies = (await q(SB_REPLIES_SQL, [x.id])).rows, uids = [...new Set([post.user_id, ...replies.flatMap(r => [r.user_id, r.to_user])].filter(Boolean))];
     const tid = post.topic_id ? (await q(SB_TOPICS_SQL, [[post.topic_id]])).rows : [];
     return { post: (await sbPhotos(q, d, [post]))[0], replies, topics: Object.fromEntries(tid.map(t => [t.id, t])),
@@ -623,17 +670,34 @@ const ROUTES = {
   'PUT /api/watch/vote': (req, d, p) => act(req, d, p, async (q, b) => {
     if (!Number.isInteger(b.choice)) throw bad();
     return (await one(q, `select api_watch_vote('ao27', $1, $2) as r`, [str(b.poll), b.choice])).r }),
+  'GET /api/watch/wall': (req, d, p) => act(req, d, p, async q => {
+    const { u, lim, ts, id } = sbPage(req, 'cursor'), filter = u.get('filter');
+    if (filter !== null && !['on', 'off'].includes(filter)) throw bad();
+    await q('select watch_wall_gate()');
+    const n = lim ?? 12, out = await sbPosts(q, d, (await q(WALL_FEED_SQL, [filter, ts, id, n + 1])).rows, n);
+    out.posts = out.posts.map(x => x.mine ? x : { ...x, photos: x.photos.filter(f => f.state === 'ok') });
+    return out }, { body: false, anon: true }),
+  'GET /api/watch/wall/head': async (req, d) => {
+    let m = HEAD_MEMO.get(d.db);
+    if (!m || Date.now() - m.at >= (d.headTtlMs ?? 10000)) {
+      const at = Date.now(), v = d.db.asUser(null, async q => { await q('select watch_wall_gate()'); const r = (await q(WALL_HEAD_SQL)).rows[0]; return { v: r.n + ':' + r.latest, today: r.today } });
+      m = { at, v }; HEAD_MEMO.set(d.db, m); v.catch(() => HEAD_MEMO.delete(d.db));
+    }
+    try { return send(200, await m.v, { 'Cache-Control': 'public, max-age=10' }) }
+    catch (e) { const r = dbError(e); if (r) return r; throw e }
+  },
   'GET /api/watch/posts': (req, d, p) => act(req, d, p, async q => {
     const { u, lim, ts, id } = sbPage(req, 'cursor'), session = u.get('session'), player = u.get('player'), kind = u.get('kind');
     if ((session !== null && !/^\d{4}-\d{2}-\d{2}:[dn]$/.test(session)) || (player !== null && !/^[a-z0-9_-]{1,40}$/.test(player)) || (kind !== null && !['player', 'session'].includes(kind))) throw bad();
     const n = lim ?? 20, out = await sbPosts(q, d, (await q(WATCH_FEED_SQL, [session, player, kind, ts, id, n + 1, u.get('mine') === '1'])).rows, n); return watchMeets(q, out, out.posts, 3) }, { body: false, anon: true }),
   'GET /api/watch/posts/:id': (req, d, p) => act(req, d, p, async (q, b, x) => {
     const post = (await q(WATCH_POST_SQL, [x.id])).rows[0]; if (!post) throw Object.assign(new Error('not_found'), { code: 'P0001' });
+    await wallGate(q, x.id);
     const replies = (await q(SB_REPLIES_SQL, [x.id])).rows, uids = [...new Set([post.user_id, ...replies.flatMap(r => [r.user_id, r.to_user])].filter(Boolean))];
     const out = { post: (await sbPhotos(q, d, [post]))[0], replies, profiles: Object.fromEntries((await q(SB_PROFILES_SQL, [uids])).rows.map(r => [r.id, r])) };
     return watchMeets(q, out, [out.post]) }, { ids: ['id'], body: false, anon: true }),
   'POST /api/watch/posts': (req, d, p) => act(req, d, p, async (q, b) =>
-    (await one(q, 'select api_watch_post($1::jsonb) as r', [JSON.stringify({ text: b.text, player: b.player, session: b.session, ...(b.meet === undefined ? {} : { meet: b.meet }) })])).r, { idem: 'POST /api/watch/posts' }),
+    (await one(q, 'select api_watch_post($1::jsonb) as r', [JSON.stringify(Object.fromEntries(['text', 'player', 'session', 'meet', 'wall', 'photos', 'spot', 'lat', 'lng', 'taken_early'].filter(k => b[k] !== undefined).map(k => [k, b[k]])))])).r, { idem: 'POST /api/watch/posts' }),
   // 一月看球 #24（第三批）：约看加入 / 退出 / 移出 / 取消。规则（开关 off_ao_meet、锁父行、满员、屏蔽、被移出、限频）全在 api_watch_* 里；加入本身幂等，不另认 Idempotency-Key
   'POST /api/watch/posts/:id/join': (req, d, p) => act(req, d, p, async (q, b, x) => {
     if (b.hello != null && typeof b.hello !== 'string') throw bad();   // 招呼给了却不是文字：报 422，不能当没填就放行
@@ -643,6 +707,34 @@ const ROUTES = {
     if (!UUID.test(str(b.user) || '')) throw bad();
     return (await one(q, 'select api_watch_remove($1, $2) as r', [x.id, b.user])).r }, { ids: ['id'] }),
   'POST /api/watch/posts/:id/cancel': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_watch_cancel($1) as r', [x.id])).r, { ids: ['id'] }),
+  // 地图图层（ADR 0033，网球墙是第一层）：规则全在 api_map_* 里（开关、图层停收、新号、城市范围、限频、谁看得到什么）。读没登录也能看；
+  //   感受就是场边帖，按场边同一套行级权限取（sbPosts），作者自己看得到还在审核的那条
+  'GET /api/map/:layer': (req, d, p) => act(req, d, p, async (q, b, x) => {
+    if (!MAP_LAYER.test(x.layer)) throw bad();
+    const r = (await one(q, 'select api_map_list($1) as r', [x.layer])).r; r.places = await mapCovers(q, d, r.places); return r }, { body: false, anon: true }),
+  'GET /api/map/:layer/:no': (req, d, p) => act(req, d, p, async (q, b, x) => {
+    if (!MAP_LAYER.test(x.layer)) throw bad();
+    const { lim, ts, id } = sbPage(req), n = lim ?? 20;
+    const r = (await one(q, 'select api_map_get($1, $2::bigint, $3::timestamptz, $4::uuid, $5) as r', [x.layer, x.no, ts, id, n])).r;
+    if (r.moved_to) return { moved_to: r.moved_to };
+    const out = await sbPosts(q, d, r.feel_ids.length ? (await q(MAP_FEEL_SQL, [r.feel_ids])).rows : [], n);
+    return { place: (await mapCovers(q, d, [r.place]))[0], ...out } }, { nums: ['no'], body: false, anon: true }),
+  'POST /api/map/:layer/nearby': (req, d, p) => act(req, d, p, async (q, b, x) => {
+    if (!MAP_LAYER.test(x.layer) || typeof b.lat !== 'number' || typeof b.lng !== 'number') throw bad();
+    return { places: (await one(q, 'select api_map_nearby($1, $2, $3) as r', [x.layer, b.lat, b.lng])).r } }),
+  'POST /api/map/:layer': (req, d, p) => act(req, d, p, async (q, b, x) => {
+    if (!MAP_LAYER.test(x.layer)) throw bad();
+    return (await one(q, 'select api_map_submit($1::jsonb) as r', [JSON.stringify({ layer: x.layer, kind: b.kind, name: b.name ?? null, lat: b.lat, lng: b.lng, attrs: b.attrs ?? {}, body: b.body, photos: b.photos ?? [] })])).r }, { idem: 'POST /api/map/:layer' }),
+  'POST /api/map/place/:no/feel': (req, d, p) => act(req, d, p, async (q, b, x) =>
+    (await one(q, 'select api_map_feel($1::jsonb) as r', [JSON.stringify({ no: +x.no, body: b.body, photos: b.photos ?? [] })])).r, { nums: ['no'], idem: 'POST /api/map/place/:no/feel' }),
+  // 球场 social 活动（ADR 0034）：规则全在 api_social_* / api_venue_* 里（开关 off_social、只列上线的、默认只列外人能去的、新号、限频、字段名单、手机号不收）。
+  //   读没登录也能看；查询参数只做类型转换（数字 / 布尔 / 逗号列表），取值范围由数据库判
+  'GET /api/social': (req, d, p) => act(req, d, p, async q => (await one(q, 'select api_social_list($1::jsonb) as r', [JSON.stringify(socialQuery(req))])).r, { body: false, anon: true }),
+  'GET /api/social/:no': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_social_get($1::bigint) as r', [x.no])).r, { nums: ['no'], body: false, anon: true }),
+  'GET /api/venues/:id/social': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_venue_social($1::uuid) as r', [x.id])).r, { ids: ['id'], body: false, anon: true }),
+  'POST /api/venues/suggest': (req, d, p) => act(req, d, p, async (q, b) => {
+    const x = {}; for (const k of ['venue_id', 'target', 'op', 'session_no', 'changes', 'evidence']) if (b[k] !== undefined) x[k] = b[k];
+    return (await one(q, 'select api_venue_suggest($1::jsonb) as r', [JSON.stringify(x)])).r }, { idem: 'POST /api/venues/suggest' }),
   // 场边照片上传（#393 P1，ADR 0015）：路径 <名>-f|t|b（原图 / 缩略 / 极小图），带不带 <用户 id> 段都行，带了必须是本人。存储访问只经 d.photos（photo_store.mjs），没配桶 = 503
   // 读图（#393 P2）：不用登录、不查库，靠签名地址（photo_sign.mjs）；图在 R2，不暴露公共域名
   'GET /api/sideline/photo/:uid/:name': photoGet,
@@ -667,6 +759,7 @@ const ROUTES = {
   'GET /api/games/mine': (req, d, p) => act(req, d, p, async q => {
     const games = (await q(`select ${GAME_COLS} from ${GAME_FROM} where (g.host_id = nbq_uid() or exists (select 1 from game_participants x where x.game_id = g.id and x.user_id = nbq_uid()))
       and g.starts_at > now() - interval '60 days' order by g.starts_at desc limit 200`)).rows;
+    asViewer(games, await lessHostsOf(d, (await one(q, 'select nbq_uid() as u')).u));
     const ids = games.map(g => g.id), participants = ids.length ? (await q(PART_SQL, [ids])).rows : [];
     const profiles = await cardsOf(q, [...games.map(g => g.host_id), ...participants.map(x => x.user_id)]);
     return { games, participants, profiles } }, { body: false }),
