@@ -10,7 +10,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ
 // N-1 兼容（ADR 0013 / 0016）：NBQ_FRONT_DIR 指向「旧版本」已拼好页面的目录；前台页面取自那里，服务端处理程序和 schema 仍用当前代码 = 旧前台 × 新接口 × 新库
 const FRONT = process.env.NBQ_FRONT_DIR || DIR, N1 = FRONT !== DIR;
 const { handleApi } = await import(path.join(DIR, 'server/api/handler.mjs')), { makeVerifier } = await import(path.join(DIR, 'server/api/jwt.mjs')), { makeDb } = await import(path.join(DIR, 'server/api/db.mjs'));
-let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
+let pass = 0, fail = 0, lastT = ''; const T = (n, ok, x) => { lastT = n; ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
 // 点击：和用户点一样走前台真实的事件处理（这些入口正是 6d 漏掉的地方），不直接调函数
 const clickAttrs = (pg, a) => pg.evaluate(a => { const el = document.createElement('button'); Object.entries(a).forEach(([k, v]) => el.setAttribute(k, v)); (typeof DEV !== 'undefined' ? DEV : document.body).appendChild(el); el.click(); el.remove() }, a);
@@ -172,5 +172,5 @@ try {
     }
     T(`${f} 无脚本错误`, perr.length === 0, perr); await ctx.close();
   }
-} catch (e) { fail++; console.log('FAIL 异常 ' + String((e && (e.stack || e.message)) || JSON.stringify(e)).slice(0, 1500)) } finally { try { await br?.close() } catch (_) { } try { await admin?.end() } catch (_) { } c.stop() }
+} catch (e) { fail++; console.log('FAIL 异常 （上一条断言：' + lastT + '） ' + String((e && (e.stack || e.message)) || JSON.stringify(e)).slice(0, 1500)) } finally { try { await br?.close() } catch (_) { } try { await admin?.end() } catch (_) { } c.stop() }
 console.log(`\nfullstack: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
