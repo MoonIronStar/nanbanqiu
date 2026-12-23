@@ -13,6 +13,11 @@
  },
  "entries": [
   {
+   "file": "0641",
+   "store": "OPTOUT",
+   "why": "demo：演示模式分支；真实模式走 nbqWrite 写 /api/games/:id/optout，读回在 0495 nbqApplyAfter"
+  },
+  {
    "file": "0150",
    "store": "INVITES",
    "why": "demo：演示发邀约；真实模式走 nbqInvite*"
