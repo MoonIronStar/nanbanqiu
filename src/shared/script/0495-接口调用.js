@@ -246,6 +246,7 @@ function nbqApplyAfter(a,me){
   (a.impressions||[]).forEach(x=>{const ks=(x.kinds||[]).filter(Boolean);if(ks.length)KUDOS.set(me+'|'+x.to_id+'|'+x.game_id,ks)});
   // 我反馈过谁没来 / 我对爽约反馈的申诉：以服务器为准
   Object.keys(NS).forEach(k=>{if(NS[k])NS[k].delete(me)});Object.keys(NS_APPEAL).forEach(k=>{if(k.endsWith('|'+me))delete NS_APPEAL[k]});
+  Object.keys(OPTOUT).forEach(k=>{if(k.startsWith(me+'|'))delete OPTOUT[k]});(a.optouts||[]).forEach(x=>{OPTOUT[me+'|'+x.game_id]=x.kind});
   (a.noshows||[]).forEach(x=>{const k=x.game_id+'|'+x.target_id;(NS[k]=NS[k]||new Set()).add(me)});
   (a.appeals||[]).forEach(x=>{NS_APPEAL[x.game_id+'|'+me]={reason:x.reason,at:nbqMs(x.created_at)||0,status:x.status||'pending'}});
   Object.keys(AFTER).forEach(k=>{if(k.endsWith('|'+me))delete AFTER[k]});

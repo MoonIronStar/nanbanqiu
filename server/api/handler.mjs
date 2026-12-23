@@ -405,6 +405,8 @@ const ROUTES = {
   'DELETE /api/games/:id/noshow': (req, d, p) => act(req, d, p, async (q, b, x) => {
     if (!UUID.test(str(b.target_id) || '')) throw bad();
     await q('select api_noshow_undo($1, $2)', [x.id, b.target_id]); return { ok: true } }, { ids: ['id'] }),
+  'POST /api/games/:id/optout': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_game_optout($1, $2)', [x.id, str(b.kind)]); return { ok: true } }, { ids: ['id'] }),
+  'DELETE /api/games/:id/optout': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_game_optout_undo($1)', [x.id]); return { ok: true } }, { ids: ['id'], body: false }),
   'POST /api/games/:id/appeal': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_noshow_appeal($1, $2, $3)', [x.id, str(b.reason), str(b.note)]); return { ok: true } }, { ids: ['id'] }),
   'PUT /api/players/:id/pref': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_pref_set($1, $2)', [x.id, str(b.pref)]); return { ok: true } }, { ids: ['id'] }),
   'POST /api/players/:id/kudos': (req, d, p) => act(req, d, p, async (q, b, x) => {
@@ -448,7 +450,9 @@ const ROUTES = {
     const noshows = (await q(`select n.game_id, n.target_id from noshow_reports n join games g on g.id = n.game_id
                               where n.reporter_id = nbq_uid() and g.starts_at > now() - interval '15 days' limit 200`)).rows;
     const appeals = (await q(`select game_id, reason, status, created_at from noshow_appeals where user_id = nbq_uid() order by created_at desc limit 50`)).rows;
-    return { prefs, feels, impressions, noshows, appeals } }, { body: false }),
+    const optouts = (await q(`select p.game_id, p.optout as kind from game_participants p join games g on g.id = p.game_id
+                              where p.user_id = nbq_uid() and p.optout is not null order by g.starts_at desc limit 500`)).rows;
+    return { prefs, feels, impressions, noshows, appeals, optouts } }, { body: false }),
   'GET /api/notifications': async (req, d) => {
     const w = await whoIs(req, d); if (w.err) return send(401, { error: 'login_required' }); if (!w.uid) return send(401, { error: 'login_required' });
     const out = await d.db.asUser(w.uid, async q => { const rows = (await q(NOTIF_LIST_SQL)).rows, sb = [...new Set(rows.filter(r => r.sb_post_id && r.actor_id).map(r => r.actor_id))];
