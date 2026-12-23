@@ -151,7 +151,7 @@ const NBQ_NTF_KINDS=new Set(['request','approved','rejected','full','player_left
 const NBQ_SB_KINDS=new Set(['sb_ball','sb_reply','sb_reply_to']);
 function nbqFromSbNotif(r,prof){const p=prof&&r.actor_id?prof[r.actor_id]:null,ok=p&&!p.gone;
   return{sb_post_id:r.sb_post_id,sb_reply_id:r.sb_reply_id==null?null:Number(r.sb_reply_id),sb_count:Math.max(1,Number(r.sb_count)||1),
-    an:ok?(p.nickname||'球友'):'一位球友',ac:ok?nbqColor(p.avatar_color):'#E6E3DC',pb:r.sb_post_body||'',ph:Number(r.sb_photos)||0,rb:r.sb_reply_body||'',sb_gone:!!r.sb_gone}}
+    an:ok?(p.nickname||'球友'):'一位球友',ac:ok?nbqColor(p.avatar_color):'#E6E3DC',pb:r.sb_post_body||'',sc:r.sb_scene||null,ph:Number(r.sb_photos)||0,rb:r.sb_reply_body||'',sb_gone:!!r.sb_gone}}
 function nbqFromNotif(r,me,prof){const n={id:Number(r.id),user_id:me,kind:r.kind,game_id:r.game_id||null,from:r.actor_id||null,at:nbqMs(r.created_at),invite_id:r.invite_id||null,read:!!r.read_at,srv:true,synced:!!r.read_at};
   if(r.kind==='map_ok'||r.kind==='map_no')return Object.assign(n,{map_layer:r.map_layer||'wall',map_no:Number(r.map_no)||null});   // 地图审核结果（ADR 0033，0620 点开去那个点）
   return NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?Object.assign(n,nbqFromSbNotif(r,prof)):n}   // watch_join = 看球约看有人加入（0617）
@@ -626,7 +626,8 @@ async function nbqOpenThreadFromPush(tid,w){if(!NBQ_NET||!ME||!tid)return false;
   let t=THREADS.find(t=>t.id===tid);
   if(t&&!lateBusy(w)&&UI.tab===tab){if(!cxOn(tid))nbqPushShut();await nbqDrawThenLoad(t);return true}
   if(t)await nbqLoadMsgs(t);else await Promise.all([nbqPullThreads(),nbqLoadMsgs({id:tid})]);   // 会话号已知：列表和消息一起读
-  t=THREADS.find(t=>t.id===tid);if(!t||!ME)return false;
+  t=THREADS.find(t=>t.id===tid);if(!ME)return false;
+  if(!t){toast('这条消息没读出来，到「消息」里看看');return false}   // 会话读不到（网络 / 接口失败）：点了推送不能毫无反应（#1067）
   if(lateBusy(w)||UI.tab!==tab)lateChip('新消息在这儿',()=>{sbaDropLayers();openThread(tid)});   // 页签单独比（lateBusy 不把回首页算离开）；点入口：弹层 / 弹窗 / 详情全收掉
   else{if(!cxOn(tid))nbqPushShut();NBQ_NET.post('/api/threads/'+tid+'/read');cxDraw(tid)}   // 正开着这个会话就别收弹层：打到一半的草稿会没（#1067）
   return true}
