@@ -27,7 +27,7 @@ const snTime=x=>x.start||'时间待定';
 const snItems=()=>(SN.data&&Array.isArray(SN.data.items))?SN.data.items:[];
 // ---- 数据 ----
 const snKey=c=>c.today+'|'+(snHere()?(+LOC.lat).toFixed(3)+','+(+LOC.lng).toFixed(3):'city');
-function snDemo(c){const v=(id,name,short_name,suburb,lat,lng)=>({id,name,short_name,suburb,lat,lng});
+function snDemo(c){const v=(id,name,short_name,suburb,lat,lng)=>({id,name,short_name,suburb,lat,lng,surfaces:['synthetic'],courts:6,lights:true});
   const M=v('d1','Mentone Tennis Club','Mentone TC','Mentone',-37.9807,145.0646),P=v('d2','Patterson Lakes Tennis Club','Patterson Lakes TC','Patterson Lakes',-38.0702,145.1426),
     G=v('d3','Carlton Gardens Tennis Club','Carlton Gardens TC','Carlton',-37.8034,144.9717),A=v('d4','Albert Park Lawn Tennis Club','Albert Park LTC','Albert Park',-37.8452,144.9685),Y=v('d5','Yamala Park Tennis Club','Yamala Park TC','Frankston South',-38.1655,145.1266);
   const it=(no,venue,date,start,end,km,o)=>Object.assign({no,title:'Social Tennis',title_zh:null,kind:'social',access:'drop_in',visitors:'yes',audience:['all'],level_band:'all',fee_member:5,fee_visitor:10,first_free:false,
@@ -123,6 +123,8 @@ function snMapDraw(){const el=document.getElementById('snMap'),c=snClock();if(!e
     SN.panned=sp?sp.key:null;if(pts.length>1){SN.fit=true;SN.lf.fitBounds(L.latLngBounds(pts).pad(.25),{animate:false,maxZoom:13})}else if(pts.length===1){SN.fit=true;SN.lf.setView(pts[0],13,{animate:false})}}
     else if(sp&&SN.panned!==sp.key){SN.panned=sp.key;SN.lf.panTo([+sp.venue.lat,+sp.venue.lng])}},30)}
 // ---- 详情：手机整页、电脑右边滑出 ----
+// 场地一行：查不到的不写。lights 在库里默认 false，false = 不知道，所以从不写「没灯」
+const snCourt=v=>[(Array.isArray(v.surfaces)?v.surfaces:[]).map(k=>SURF[k]).filter(Boolean).join(' / '),+v.courts>0?(+v.courts)+' 片':'',v.lights===true?'有灯光':''].filter(Boolean).join(' · ');
 function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.no&&i.date===c.today)||snItems().find(i=>i.no===D.no);
   const bar=(share,fav)=>`<div class="csn-dt"><button class="csn-x" data-csn="close" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>${share?`<span><button class="csn-share" data-csn="fav" aria-pressed="${!!fav}">${fav?'已收藏':'收藏'}</button><button class="csn-share" data-csn="share">分享</button></span>`:''}</div>`,close=bar(false);
   if(D.state==='off')return close+'<div class="csn-empty"><b>Club Social Night 暂时关闭了</b></div>';
@@ -142,7 +144,7 @@ function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.n
     can=[snCan(x),...(Array.isArray(x.audience)?x.audience:[]).map(a=>SN_AUD[a]?'限'+SN_AUD[a]:'')].filter(Boolean).join(' · '),
     how=text([money(x.fee_member,'会员'),x.fee_note,x.trial_note,x.how_to_join]),
     utr=x.utr_min||x.utr_max?'UTR '+(x.utr_min&&x.utr_max?(+x.utr_min)+'–'+(+x.utr_max):x.utr_min?(+x.utr_min)+' 以上':(+x.utr_max)+' 以下'):'',
-    rows=[['水平',text([SN_LEVEL[x.level_band],utr,x.level_text]).join(' · ')],['打法',SN_FMT[x.format]||''],['带什么',x.bring||''],['提供',(Array.isArray(x.includes)?x.includes:[]).map(i=>SN_INC[i]).filter(Boolean).join('、')]].filter(r=>r[1]),
+    rows=[['水平',text([SN_LEVEL[x.level_band],utr,x.level_text]).join(' · ')],['打法',SN_FMT[x.format]||''],['场地',snCourt(v)],['带什么',x.bring||''],['提供',(Array.isArray(x.includes)?x.includes:[]).map(i=>SN_INC[i]).filter(Boolean).join('、')]].filter(r=>r[1]),
     ago=x.verified_at?nbqAgo(x.verified_at):'',chk=ago?ago+'核对':'';
   const later=next.filter(n=>n.date>c.today),t=snTarget(c,tonight,nowT,up),at=t||x;
   SN.d.pick={name:snName(v),start:at.start,end:at.end,wd:t?snWdOf(t.date):''};

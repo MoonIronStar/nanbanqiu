@@ -38,7 +38,7 @@ const H = 3600e3;
       if (S.fail > 0) { S.fail--; return J(500, { error: 'db_unavailable' }) }
       if (p === '/api/social') return J(200, { city: 'melb', from: TODAY, days: 7, items });
       const mm = p.match(/^\/api\/social\/(\d+)$/); if (mm) { const x = items.find(i => i.no === +mm[1]); if (!x) return J(404, { error: 'not_found' });
-        return J(200, { session: { ...x, format: 'doubles', bring: '球拍', join_url: x.no === 3 ? 'https://example.org/book' : null, next: [{ date: TODAY, start: x.start, end: x.end }, { date: '2026-10-21', start: x.start, end: x.end }], cancelled: [], includes: ['lights', 'balls'], how_to_join: '到了去会所登记、付钱' }, venue_social: { website_url: 'https://example.org/social', contact_email: x.no === 4 ? 'club@example.org' : null } }) }
+        return J(200, { session: { ...x, format: 'doubles', bring: '球拍', join_url: x.no === 3 ? 'https://example.org/book' : null, next: [{ date: TODAY, start: x.start, end: x.end }, { date: '2026-10-21', start: x.start, end: x.end }], cancelled: [], includes: ['lights', 'balls'], how_to_join: '到了去会所登记、付钱', venue: { ...x.venue, ...(x.no === 1 ? { surfaces: ['synthetic', 'clay'], courts: 6, lights: true } : { surfaces: [], courts: null, lights: false }) } }, venue_social: { website_url: 'https://example.org/social', contact_email: x.no === 4 ? 'club@example.org' : null } }) }
       return J(404, { error: 'not_found' }) };
     for (const f of ['leaflet.css', 'leaflet.js']) await pg.route('https://nanbanqiu.app/vendor/leaflet/' + f, r => r.fulfill({ status: 200, contentType: f.endsWith('.css') ? 'text/css' : 'application/javascript', body: fs.readFileSync(path.join(DIR, 'vendor/leaflet', f)) }));   // 同 map.js：M.install 给 /vendor 空文件
     await pg.route('https://nanbanqiu.app/api/social**', social);
@@ -96,7 +96,7 @@ const H = 3600e3;
     T(F + ' 点入口：打开页面，列表出现', (await shown(pg)) && (await cards(pg)).length === 5 && await E(pg, () => location.hash === '#/social'));
     // ⑤ 详情
     await pg.click('#snBody .csn-row[data-no="1"] >> nth=0'); await wait(pg, () => location.hash === '#/social/1' && /到了去会所登记/.test((document.getElementById('snDet') || {}).textContent || ''));   // 等详情接口回来（先用列表里那条画）
-    T(F + ' 点卡片：详情（Mentone TC，今晚 19:30，不写结束时间；能直接去 = 主按钮导航，没有第二个导航；官网进来源行）', await E(pg, () => { const d = document.getElementById('snDet'); return !d.hidden && /19:30/.test(d.textContent) && !/21:30/.test(d.textContent) && /到了去会所登记/.test(d.textContent) && !/第一次去|叫上球友|我要去/.test(d.textContent) && !d.querySelector('.csn-nav') && /能去，不用报名非会员 \$10/.test(d.querySelector('.csn-sum').textContent) && /打法双打带什么球拍提供灯光、球/.test(d.querySelector('.csn-kv').textContent) &&
+    T(F + ' 点卡片：详情（Mentone TC，今晚 19:30，不写结束时间；能直接去 = 主按钮导航，没有第二个导航；官网进来源行）', await E(pg, () => { const d = document.getElementById('snDet'); return !d.hidden && /19:30/.test(d.textContent) && !/21:30/.test(d.textContent) && /到了去会所登记/.test(d.textContent) && !/第一次去|叫上球友|我要去/.test(d.textContent) && !d.querySelector('.csn-nav') && /能去，不用报名非会员 \$10/.test(d.querySelector('.csn-sum').textContent) && /打法双打场地人造草 \/ 红土 · 6 片 · 有灯光带什么球拍提供灯光、球/.test(d.querySelector('.csn-kv').textContent) &&
       /google\.[a-z.]+\/maps|maps\.apple|maps\.google/.test((d.querySelector('.csn-bar [data-act="nav"]') || {}).href || '') && (d.querySelector('.csn-site') || {}).href === 'https://example.org/social' }),
       await E(pg, () => (document.getElementById('snDet') || {}).innerHTML.slice(0, 300)));
     if (web) {
@@ -133,6 +133,7 @@ const H = 3600e3;
     ({ pg, ctx } = await open({ web, url: '/#/social/8' }));
     await wait(pg, () => /No Time TC/.test((document.getElementById('snDet') || {}).textContent || ''));
     T(F + ' 直接打开没写开始时间的那场：写「时间待定」', await E(pg, () => /时间待定/.test((document.querySelector('#snDet .csn-when') || {}).textContent || '')), await E(pg, () => (document.querySelector('#snDet .csn-when') || {}).outerHTML));
+    T(F + ' 场地信息查不到（lights = false 也算不知道）：不显示「场地」，不写没灯', await E(pg, () => !/场地|没灯|无灯/.test(document.getElementById('snDet').textContent)), await E(pg, () => document.getElementById('snDet').textContent.slice(0, 300)));
     await ctx.close();
 
     // ③' 当天有球局：收成一行，点开 / 收起；展开里点一场直接进详情。网页在日程格子最下面

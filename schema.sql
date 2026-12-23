@@ -11580,7 +11580,8 @@ create or replace function venue_session_times_json(p_session uuid) returns json
 create or replace function venue_social_brief(v venues) returns jsonb language plpgsql stable security definer set search_path = public as $$
 begin
   return jsonb_build_object('id', v.id, 'name', v.name, 'short_name', v.short_name, 'suburb', v.suburb,
-    'lat', round(st_y(v.location::geometry)::numeric, 6), 'lng', round(st_x(v.location::geometry)::numeric, 6));
+    'lat', round(st_y(v.location::geometry)::numeric, 6), 'lng', round(st_x(v.location::geometry)::numeric, 6),
+    'surfaces', to_jsonb(v.surfaces), 'courts', v.courts, 'lights', v.lights);   -- 场地信息（#1776）；lights 默认 false = 不知道
 end $$;
 
 -- 一场活动给前台的样子（详情、球场页同一份）：p_admin = 后台看，多给备注、来源、把握、下次核对
@@ -12461,3 +12462,4 @@ insert into schema_migrations(version) values ('20270107_courts_osm_20261221') o
 insert into schema_migrations(version) values ('20270108_export_msg_visible') on conflict do nothing;
 insert into schema_migrations(version) values ('20270109_courts_council_20261221') on conflict do nothing;   -- 免费公共网球场：撤回只靠 OSM 的那批、改导入区政府确认的 16 处（数据迁移，正文见 server/migrations/20270109_courts_council_20261221.sql）
 insert into schema_migrations(version) values ('20270110_courts_carlson_dup') on conflict do nothing;   -- 公共球场：导入的 Carlson 和球友提交的重复，导入那个标为已合并（数据迁移，正文见 server/migrations/20270110_courts_carlson_dup.sql）
+insert into schema_migrations(version) values ('20270141_venue_social_brief_court') on conflict do nothing;   -- 活动卡的球场简要加场地材质 / 片数 / 灯光（#1776）
