@@ -37,9 +37,10 @@ async function avLoad(force){
   avTake(r.data);AV.peers=p.ok?avKeys(p.data.peers):new Set();
   if(AV.sheet==='intro'&&!avIntro())avOpenSheet('gone');   // 打开着的引荐没了：换成「这次没约上」
   avPaint();return true}
-function avTake(d){AV.st=d;AV.sel=avKeys(d.slots);
-  if(d.intro&&d.intro.other&&!USERS[d.intro.other.id]&&typeof nbqFromUser==='function')USERS[d.intro.other.id]=nbqFromUser(d.intro.other)}
-const avIntro=()=>AV.st&&AV.st.intro||null;
+function avTake(d){AV.st=d;AV.sel=avKeys(d.slots);avIntro()}
+// 取引荐时顺手把对方资料放回 USERS：整页刷新数据会把 USERS 换成服务器那一批人，还没打过球的引荐对象不在里面
+function avIntro(){const i=AV.st&&AV.st.intro||null,o=i&&i.other;
+  if(o&&!USERS[o.id]&&typeof nbqFromUser==='function')USERS[o.id]=nbqFromUser(o);return i}
 const avSlots=set=>[...set].map(nbqAvailUnkey);
 // 保存整组时间。返回 true = 存上了。登录、球友约定、失败保留所选都在这里
 async function avPut(set,from){

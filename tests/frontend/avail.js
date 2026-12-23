@@ -107,6 +107,13 @@ async function run(web) {
   await pg.evaluate(() => { avClose(); FAKE.state.intro = null }); await pg.evaluate(i => nrOpen({ kind: 'avail_intro', from: i.other.id }), intro); await pg.settle(800);
   t('引荐没了：这次没约上', /这次没约上/.test(await txt('.av-sheet') || ''), await txt('.av-sheet'));
 
+  // —— 整页数据刷新会把 USERS 换成服务器那一批人，引荐对象（还没打过球）不在里面：资料要补回来 ——
+  await reset();
+  await pg.evaluate(i => { FAKE.state.intro = { ...i, mine: null, other: { id: 'av-stranger', nickname: '阿明', utr: 5.5 } } }, intro); await load();
+  await pg.evaluate(() => { delete USERS['av-stranger']; render() }); await pg.settle(300); await click('[data-av="intro"]');
+  t('刷新数据后：引荐弹层还有头像', !!(await pg.$('.av-sheet .av-who > :first-child:not(div)')) && await pg.evaluate(() => U('av-stranger')?.name === '阿明'));
+  t('刷新数据后：通知文字还有名字', await pg.evaluate(() => { avClose(); delete USERS['av-stranger']; return /阿明也能打/.test(ntfText({ kind: 'avail_intro', from: 'av-stranger' }).join(' ')) }));
+
   // —— 没约上 / 没配上 / 事后 ——
   await reset(); await pg.evaluate(() => { FAKE.state.gone = { id: 'g9' } }); await load();
   t('首页：这次没约上', /这次没约上/.test(await txt('.av-moment') || ''));

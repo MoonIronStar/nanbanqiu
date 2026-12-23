@@ -103,7 +103,7 @@ if(NBQ_AVAIL_ON){
   after('drawCreate',()=>{const box=document.querySelector(avWebShell()?'#mbg.show .m-b,#mbg.show .modal':'#sheet');if(!box||box.querySelector('.av-create'))return;
     const at=box.querySelector('.grab');(at||box).insertAdjacentHTML(at?'afterend':'afterbegin','<button type="button" class="av-create" data-av="pick" data-from="create"><span>不想自己开局？留个时间，帮你找球友</span><em>›</em></button>')});
   {const _t=ntfText;ntfText=function(n){if(!n||!/^avail_/.test(n.kind))return _t.apply(this,arguments);
-    const u=U(n.from),who=u&&u.name?u.name:'球友',g=n.game_id&&GAMES.find(x=>x.id===n.game_id),c=g&&V(g),when=c?`${relDay(c.start)} ${hm(c.start)}`:'',i=avIntro();
+    const i=avIntro(),u=U(n.from),who=u&&u.name?u.name:'球友',g=n.game_id&&GAMES.find(x=>x.id===n.game_id),c=g&&V(g),when=c?`${relDay(c.start)} ${hm(c.start)}`:'';
     if(n.kind==='avail_intro'){const same=i&&i.other.id===n.from;return[same?`${avWhen(i)}，想打吗？`:'有人那个时间也能打',same?`${who}也能打 · ${avLv(i.other)}`:'点开看看']}
     if(n.kind==='avail_game')return[when?`约好了：${when}`:'约好了',`和${who}单打，还差一个球场`];
     return['你留的时间有一局',c?`${when} · ${c.v.short}`:'点开看看']}}

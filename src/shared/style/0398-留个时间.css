@@ -31,6 +31,7 @@
 .av-empty b{font-size:16px}
 .av-empty small,.av-empty p{font-size:13px;color:var(--mut,#667085);margin:6px 0 18px}
 .av-empty .none-alt{margin-top:6px}
+.av-empty .btn{display:flex;justify-content:center;max-width:320px;margin-left:auto;margin-right:auto}
 .av-full{padding:14px 16px}
 .av-full .btn{margin-top:10px}
 .av-megroup{margin-bottom:12px}
