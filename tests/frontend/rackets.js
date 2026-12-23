@@ -209,7 +209,7 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
 
     // —— 刷新：先画快照里的（服务器慢也不闪空槽），读完以服务器为准
     await pg.settle(1200); S.slowMe = 2500; S.rk = [{ brand: 'Yonex', series: 'EZONE' }, { brand: 'Head', series: 'Speed' }, { brand: 'Dunlop', series: 'CX' }];
-    await pg.reload(); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 5000 }).catch(e => { throw new Error('登录后等 ME 就绪超时（不吞超时，R003）：' + e.message) }); await toMe(); await pg.settle(150);
+    await pg.reload(); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 5000 }).catch(e => { throw new Error('登录后等 ME 就绪超时（不吞超时，R003）：' + e.message) }); await toMe(); await pg.waitForTimeout(150);   // 要看「数据还没回来」的画面：不能用 settle（会等在途请求）
     T(tag('刷新：还没读回来时先画快照里的球拍（不闪空槽）'), await tiles() === keep, await tiles());
     await until(async () => (await tiles()).includes('Dunlop'), 40);
     T(tag('刷新：读回来后换成服务器上的（换设备改过的也在），满 3 把没有空槽'), await tiles() === '*EZONE/Yonex Speed/Head CX/Dunlop', await tiles()); S.slowMe = 0;

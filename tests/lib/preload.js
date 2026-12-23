@@ -56,7 +56,8 @@ function initScript({ ts, seed }) {
     if (of) window.fetch = function (i, ...a) {
       let p = ''; try { p = new URL((i && i.url) || i, location.href).pathname } catch (_) {}
       const r = of.call(this, i, ...a); if (!p.startsWith('/api/') || p === '/api/events') return r;
-      const e = { t: now() }; net.add(e); const done = () => net.delete(e); r.then(done, done); return r };
+      const e = { t: now() }; net.add(e); // 把结果 / 异常原样传下去：直接 r.then 会把失败标成「已处理」，页面漏接的 fetch 错误就不报 pageerror 了
+      return r.then(v => { net.delete(e); return v }, x => { net.delete(e); throw x }) };
     window.__nbqNet = () => [...net].some(e => now() - e.t < NET_YOUNG);
     // dl = 这次最多等到什么时候（页面时间）；只看那之前会到期的
     window.__nbqQuiet = dl => !window.__nbqNet() && ![...pend.values()].some(d => d <= dl) && !roots().some(r => r.getAnimations().some(a => busy(a, dl)));
