@@ -32,7 +32,7 @@ function nbqPromptTake(cands,o){const list=Array.isArray(cands)?cands:[cands],fi
 // T8 埋点（#1432，事件字典 server/migrations/20261216_prompt_events.sql）：只在协调器开着时、只报字典里的提示编号；open = 本次页面载入的标识（载入时生成，不写存储）。
 //   prompt_shown {id, level, open}：Take 放行（接线规则：放行后同步 openSheet）· prompt_suppressed {id, reason, open}：每个提示每次打开只记第一个落选原因（和 NBQ_PROMPT.why 同一处去重）。
 //   用户关了统计（AN.off）track 自己不发；没有 track 的环境（单测沙盒）什么也不做。
-const NBQ_PROMPT_EV_IDS=['acct_block','geo_auto','push_auto','a2hs_gate','intro_bar','notif_card','push_nudge','a2hs_applied','a2hs_wxbar'];
+const NBQ_PROMPT_EV_IDS=['acct_block','geo_auto','push_auto','a2hs_gate','intro_bar','notif_card','push_nudge','a2hs_applied','a2hs_wxbar','avail_nudge'];
 const NBQ_PROMPT_OPEN='o_'+Math.random().toString(36).slice(2,12);
 function nbqPromptEv(shown,id,x){if(!NBQ_PROMPT_EV_IDS.includes(id)||typeof track!=='function')return;
   try{if(shown)track('prompt_shown',{id,level:x,open:NBQ_PROMPT_OPEN});else track('prompt_suppressed',{id,reason:x,open:NBQ_PROMPT_OPEN})}catch(_){}}

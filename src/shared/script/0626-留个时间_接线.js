@@ -73,6 +73,7 @@ const AV_ACT={
   pickDay:b=>{const d=avDay(+b.dataset.day);avPick('empty',NBQ_AVAIL_PARTS.map((_,p)=>nbqAvailKey(d,p)))},
   edit:b=>avPick(b.dataset.from||'status'),
   dismiss:()=>{const m=avMem();m.nudge=nbqAvailNudgeNext(m.nudge,'dismiss',avToday());avMemSave(m);avEv('avail_nudge',{act:'dismiss'});AV.nudgeDay=-1;avPaint();toast('好的。入口在“我的”里')},
+  notify:()=>avNotify(),
   save:()=>avPut(new Set(AV.draft),'pick'),
   clear:()=>avPut(new Set(),'pick'),
   take:b=>avTakeSlot(b.dataset.k,b.dataset.from),
@@ -100,7 +101,7 @@ if(NBQ_AVAIL_ON){
   after('openDetail',()=>{AV.opened=true});after('select',()=>{AV.opened=true});
   after('cxDraw',avPaintChat);after('cxPatch',t=>avPaintChat(t&&t.id));
   // 发起球局页顶部固定一个入口（不受提示条静默影响）
-  after('drawCreate',()=>{const box=document.querySelector(avWebShell()?'#mbg.show .m-b,#mbg.show .modal':'#sheet');if(!box||box.querySelector('.av-create'))return;
+  after('drawCreate',()=>{if(AV.st&&AV.st.off)return;const box=document.querySelector(avWebShell()?'#mbg.show .m-b,#mbg.show .modal':'#sheet');if(!box||box.querySelector('.av-create'))return;
     const at=box.querySelector('.grab');(at||box).insertAdjacentHTML(at?'afterend':'afterbegin','<button type="button" class="av-create" data-av="pick" data-from="create"><span>不想自己开局？留个时间，帮你找球友</span><em>›</em></button>')});
   {const _t=ntfText;ntfText=function(n){if(!n||!/^avail_/.test(n.kind))return _t.apply(this,arguments);
     const i=avIntro(),u=U(n.from),who=u&&u.name?u.name:'球友',g=n.game_id&&GAMES.find(x=>x.id===n.game_id),c=g&&V(g),when=c?`${relDay(c.start)} ${hm(c.start)}`:'';

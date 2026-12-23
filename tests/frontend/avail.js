@@ -25,7 +25,7 @@ const fake = () => {
       if (body.answer === 'yes') i.mine = 'yes'; else { FAKE.state.intro = null }
       return { ok: true, data: body.answer === 'yes' ? { game_id: null } : {} };
     },
-    put: async (p, body) => { FAKE.log.push(['put', p, body]); if (FAKE.fail) return { ok: false, status: 500, code: 'server' }; FAKE.state.slots = body.slots; return { ok: true, data: { matched: 0 } } },
+    put: async (p, body) => { FAKE.log.push(['put', p, body]); if (p === '/api/avail/notify') { if (FAKE.fail) return { ok: false, status: 500, code: 'server' }; FAKE.state.notify = body.on; return { ok: true, data: { notify: body.on } } } if (FAKE.fail) return { ok: false, status: 500, code: 'server' }; FAKE.state.slots = body.slots; return { ok: true, data: { matched: 0 } } },
   };
 };
 
@@ -127,9 +127,49 @@ async function run(web) {
   await click('.av-moment [data-av="take"]');
   t('帮我找 → 存上这个时间', await pg.evaluate(() => FAKE.log.some(x => x[0] === 'put' && x[2].slots.length === 1 && x[2].slots[0].part === 2)));
 
+  // —— 推荐提醒开关 ——
+  await reset(); await pg.evaluate(() => { api.list = L; FAKE.state.slots = [{ day: avDay(2), part: 1 }]; FAKE.state.notify = true }); await load();
+  await click('[data-av="edit"].av-card');
+  const sw = () => pg.evaluate(() => { const e = document.querySelector('.av-switch'); return e && e.getAttribute('aria-checked') });
+  t('提醒开关默认开', await sw() === 'true');
+  await click('.av-switch'); t('点一下关掉并写给服务器', await sw() === 'false' && await pg.evaluate(() => FAKE.state.notify === false), await sw());
+  t('关开关不动已选的时间', await pg.evaluate(() => AV.draft.size) === 1);
+  await pg.evaluate(() => { FAKE.fail = true }); await click('.av-switch');
+  t('没改成：开关弹回原样', await sw() === 'false');
+  await pg.evaluate(() => { FAKE.fail = false; avClose() }); await reset(); await load(); await pg.evaluate(() => avPick('status')); await pg.settle(400);
+  t('服务器没给 notify（旧接口）：不显示开关', !!(await pg.$('.av-sheet .av-grid')) && !(await pg.$('.av-switch')));
+  await pg.evaluate(() => avClose()); await pg.settle(300);
+
+  // —— 记下了之后：按打开方式给下一步 ——
+  if (!web) for (const [st, label] of [['ask', '打开通知'], ['need_install', '放到桌面'], ['wechat', '换到浏览器'], ['denied', '怎么打开'], ['subscribed', '']]) {
+    await reset(); await pg.evaluate(s => { window.PST = window.PST || pushState; pushState = () => s }, st); await load();
+    await pg.evaluate(async () => { await avPut(new Set([nbqAvailKey(avDay(2), 0)]), 'pick') }); await pg.settle(500);
+    const h = await txt('.av-sheet') || '';
+    t(`记下了（${st}）`, /好的，记下了/.test(h) && (label ? h.includes(label) : !(await pg.$('.av-sheet [data-av="allow"]'))), h);
+    await pg.evaluate(() => { avClose(); pushState = PST }); await pg.settle(300);
+  }
+
+  // —— 没登录：先选时间，保存时才要登录，选的不丢 ——
+  await reset(); await load();
+  await pg.evaluate(() => { window.WHO = ME; window.OA = openAuth; openAuth = (cb, why) => { window.AVAUTH = { cb, why } }; ME = null; AV.draft = new Set([nbqAvailKey(avDay(2), 3)]) });
+  await pg.evaluate(() => avPut(new Set(AV.draft), 'pick'));
+  t('未登录保存：弹登录、没写服务器', await pg.evaluate(() => !!window.AVAUTH && /记下/.test(AVAUTH.why) && !FAKE.log.some(x => x[0] === 'put')));
+  await pg.evaluate(async () => { ME = WHO; openAuth = OA; await AVAUTH.cb() }); await pg.settle(600);
+  t('登录后接着存，时段没丢', await pg.evaluate(() => FAKE.log.some(x => x[0] === 'put' && x[2].slots.length === 1 && x[2].slots[0].part === 3)));
+  await pg.evaluate(() => avClose()); await pg.settle(300);
+
+  // —— 读失败：页面安静 ——
+  await reset(); await pg.evaluate(() => { window.G0 = AV.net.get; AV.net.get = async () => ({ ok: false, status: 503, code: 'db_unavailable' }); avReset(); api.list = () => [] });
+  await load();
+  t('读不到：没有任何卡片', !(await pg.$('.av-card')));
+  await pg.evaluate(() => { AV.net.get = G0; api.list = L; render() });
+
   // —— 熄灭 ——
   await reset(); await pg.evaluate(() => { FAKE.state.off = true; api.list = () => [] }); await load();
   t('后台熄灭：首页没有任何卡片', !(await pg.$('.av-card')));
+  await pg.evaluate(() => { const b = document.querySelector('[data-a="create"]'); b && b.click() }); await pg.settle(700);
+  t('后台熄灭：发起球局页顶部入口也没有', !(await pg.$('.av-create')));
+  await pg.evaluate(() => { avClose(); typeof closeSheet === 'function' && closeSheet() }); await pg.settle(400);
 
   // —— 提示条 ——
   await reset(); await pg.evaluate(() => { api.list = L }); await games('!(c.isHost||c.mine)');
@@ -144,7 +184,14 @@ async function run(web) {
     const info = await pg.evaluate(() => ({ intro: typeof nbqIntroShowing === 'function' && nbqIntroShowing(), has: avHasGame(), seen: AV.seen.size, mem: avMem().nudge }));
     info.mine = await pg.evaluate(() => GAMES.map(V).filter(c => !c.past && c.status !== 'cancelled' && (c.isHost || c.mine) && dOff(c.start) < 7).map(c => [c.id, c.isHost, c.mine]));
     t('看过几天没约上：出提示条', !!shown || info.intro, info);
-    if (shown) { await click('[data-av="dismiss"]'); t('关掉就没了', !(await pg.$('.av-nudge'))); t('静默记下了', await pg.evaluate(() => avMem().nudge.quietUntil > avToday())) }
+    if (shown) {
+      for (const [why, set, unset] of [['从链接 / 推送进来', 'NBQ_INTRO.deep = true', 'NBQ_INTRO.deep = false'], ['这次点开过球局', 'AV.opened = true', 'AV.opened = false'], ['出过别的提示', 'NBQ_PROMPT.any = true', 'NBQ_PROMPT.any = false']]) {
+        await pg.evaluate(([s, o]) => { localStorage.removeItem('nbq_avail'); eval(s); AV.nudgeDay = null; if (avWebShell()) UI.page = o; else UI.day = o; render() }, [set, day]); await pg.settle(300);
+        t('提示条不出：' + why, !(await pg.$('.av-nudge')));
+        await pg.evaluate(s => eval(s), unset);
+      }
+      await pg.evaluate(o => { localStorage.removeItem('nbq_avail'); AV.nudgeDay = null; if (avWebShell()) UI.page = o; else UI.day = o; render() }, day); await pg.settle(300);
+      await click('[data-av="dismiss"]'); t('关掉就没了', !(await pg.$('.av-nudge'))); t('静默记下了', await pg.evaluate(() => avMem().nudge.quietUntil > avToday())) }
   }
 
   await pg.evaluate(() => { PARTS.length = 0; PARTS.push(...PS) });

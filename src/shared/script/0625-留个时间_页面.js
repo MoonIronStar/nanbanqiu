@@ -28,7 +28,7 @@ const avName=o=>esc(o.nickname||'球友');
 const avLv=o=>o.utr!=null?'UTR '+f1(+o.utr):'';
 function avSheetHTML(){
   const n=AV.sheet,i=avIntro();
-  if(n==='pick')return `<div class="sh-t">哪些时间有空？</div>${avGrid()}<p class="av-lock">${avIc(AV_ICONS.lock)}时间表仅自己可见，配对时对方看到昵称和水平</p>${AV.fail?'<p class="av-err">没保存上，选的时间还在</p>':''}<button type="button" class="btn btn-p w100" data-av="save"${avCanSave()?'':' disabled'}>${AV.fail?'重试':avSaveLabel()}</button>${AV.sel.size?'<button type="button" class="btn btn-link w100" data-av="clear">全部清除</button>':''}`;
+  if(n==='pick')return `<div class="sh-t">哪些时间有空？</div>${avGrid()}<p class="av-lock">${avIc(AV_ICONS.lock)}时间表仅自己可见，配对时对方看到昵称和水平</p>${ME&&AV.st&&AV.st.notify!==undefined?`<button type="button" class="em-t av-switch${AV.st.notify?' on':''}" data-av="notify" role="switch" aria-checked="${!!AV.st.notify}"><span>有合适的，提醒我</span><i></i></button>`:''}${AV.fail?'<p class="av-err">没保存上，选的时间还在</p>':''}<button type="button" class="btn btn-p w100" data-av="save"${avCanSave()?'':' disabled'}>${AV.fail?'重试':avSaveLabel()}</button>${AV.sel.size?'<button type="button" class="btn btn-link w100" data-av="clear">全部清除</button>':''}`;
   if(n==='saved'){const st=typeof pushState==='function'&&typeof AN_BUILD!=='undefined'&&AN_BUILD==='pwa'?pushState():'unsupported',ask=['ask','need_install','wechat','denied'].includes(st),
       sub={ask:'有合适的球友，马上告诉你',need_install:'放到桌面，才收得到消息',wechat:'微信里收不到提醒，换到浏览器',denied:'通知是关着的，打开才收得到'}[st]||'下次打开时，在首页告诉你',
       go={ask:'打开通知',need_install:'放到桌面',wechat:'换到浏览器',denied:'怎么打开'}[st];

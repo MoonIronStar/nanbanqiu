@@ -54,6 +54,7 @@
 .av-cell.busy{background:var(--gs,#e6f2eb);color:var(--g);font-size:10px;cursor:default}
 .av-lock{display:flex;justify-content:center;align-items:center;gap:6px;margin:8px 0 12px;font-size:12px;color:var(--mut,#667085);text-align:center}
 .av-lock .av-ic{width:14px;height:14px}
+.av-switch{margin-bottom:8px}
 .av-err{margin-bottom:8px;font-size:12px;text-align:center;color:#a4432b}
 .av-ok{width:40px;height:40px;border-radius:50%;background:var(--gs,#e6f2eb);color:var(--g);display:flex;align-items:center;justify-content:center;margin:2px 0 10px}
 .av-sheet>.sh-s{margin-bottom:16px}
