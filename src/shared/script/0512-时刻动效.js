@@ -1,7 +1,7 @@
 /* ===================== 时刻动效：5 套（docs/design/美好时刻_游戏化方案.md §4.2）=====================
  * 起步 start 蹦球 · 足迹 trail 彩带 · 相遇 meet 双球相碰 · 善意 kind 升起的光点 · 贡献 give 落针涟漪。
  * 每一套都是「给定时间 t 画一帧」的纯函数（逐帧可定格、可测），只用一张 canvas，粒子 ≤ 60，不引第三方库，没有声音。
- *   nbqFx.play(主题, 容器, {size, n}) → {stop}   size = 量级 1–4（足迹用），n = 几位球友（善意用）
+ *   nbqFx.play(主题, 容器, {size, n}) → {stop}   size = 量级 1–4（足迹用），n = 几位球友（善意用）/ 第几场（足迹用）
  *   nbqFx.frame(主题, ctx, t秒, w, h, {size, n})     画任意一帧
  * 减少动态效果 / 页面不可见：直接给最终画面。原型页 docs/design/原型_时刻动效.html 嵌的是这同一份代码。 */
 const nbqFx=(()=>{
@@ -32,7 +32,11 @@ const nbqFx=(()=>{
         let x,y;if(side){const k=t1;x=w/2+side*(w*.52)-side*k*w*(.22+.28*a);y=h*.5-k*h*(.45+.35*b)+k*k*h*.34}
         else{x=w*(size===1?.3+.4*a:a)+Math.sin(t1*3+e*7)*10;y=-14+t1*h*(.34+.22*b)}
         if(y>h+10&&!(i%4===0&&t1>1.9))continue;const rest=i%4===0,stay=rest&&t1>1.9;if(stay){x=w*(.08+.84*a);y=h*(.84+.12*b)}
-        c.save();c.translate(x,y);c.rotate(e*6+(stay?0:t1*(a-.5)*9));c.globalAlpha=stay?clamp((t1-1.9)/.5)*.7:clamp(1-(t1-1.9)/.7);c.fillStyle=col[i%3];c.fillRect(-3,-6,6,12*(.35+.65*Math.abs(Math.cos(t1*5+a*6))));c.restore()}c.globalAlpha=1},
+        c.save();c.translate(x,y);c.rotate(e*6+(stay?0:t1*(a-.5)*9));c.globalAlpha=stay?clamp((t1-1.9)/.5)*.7:clamp(1-(t1-1.9)/.7);c.fillStyle=col[i%3];c.fillRect(-3,-6,6,12*(.35+.65*Math.abs(Math.cos(t1*5+a*6))));c.restore()}c.globalAlpha=1;
+      // 彩带落下后画面中间不能空着：有场次就亮出数字，没有就落一颗球
+      const m=ease((t-1.7)/.7);if(m<=0)return;const s=Math.min(w,h);
+      if(o.n){c.globalAlpha=m;c.fillStyle=C.lime;c.font=`900 ${Math.round(s*.42*(.85+.15*m))}px system-ui,sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText(String(o.n),w/2,h*.46);c.globalAlpha=1}
+      else{c.globalAlpha=m;dot(c,w/2,h*.62,s*.1*m,'#000',.2*m);ball(c,w/2,h*.46-(1-m)*h*.3,s*.12);c.globalAlpha=1}},
     // 双球相碰：两侧抛来轻轻一碰，两道弧线交成结，两个头像靠在一起
     meet(c,t,w,h){const r=Math.min(w,h)*.07,cx=w/2,cy=h*.46,k=inOut(t/1.15),back=ease((t-1.15)/.5);
       for(const s of[-1,1]){const sx=cx+s*w*.46,sy=h*.2,qx=cx+s*w*.16,qy=h*.04,pts=[];

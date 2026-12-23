@@ -12,14 +12,14 @@ const momAt=d=>d&&d.venue?' · '+d.venue:'';
 const MOM_REG={
   recap:m=>m.key==='kind'?{lv:2,th:'kind',o:{n:m.data.n},t:'这段时间大家记住的你',s:`${m.data.n} 位球友给你留过好印象`}
     :{lv:2,th:'trail',o:{size:2},t:'一路走来',s:`打过 ${m.data.games} 场球，遇到了 ${m.data.mates} 位球友`},
-  kind_first:()=>({lv:2,th:'kind',o:{n:1},t:'有球友说，和你打球很舒服',s:'这份好意不署名，是给你的'}),
+  kind_first:()=>({lv:2,th:'kind',o:{n:1},t:'有球友说，和你打球很舒服',s:'这份好意不署名，是给你的',b:['first_kind']}),
   kind_batch:m=>({lv:1,th:'kind',t:`又有 ${m.data.n} 位球友记住了你的好`,s:'谢谢你让大家打得开心'}),
   kind_n:m=>{const n=+m.data.n;return{lv:n>=30?3:2,th:'kind',o:{n},t:`${n} 个人，记得你的好`,s:'和你打球，是件舒服的事',b:n===30?['kudos']:undefined}},
-  trait:m=>({lv:2,th:'kind',o:{n:5},t:m.key==='newbie'?'新朋友因为你没那么紧张':'大家都说你友善',s:'至少 5 位球友这么说'}),
+  trait:m=>({lv:2,th:'kind',o:{n:5},t:m.key==='newbie'?'新朋友因为你没那么紧张':'大家都说你友善',s:'至少 5 位球友这么说',b:m.key==='newbie'?['newbie_friend']:undefined}),
   first_game:m=>({lv:2,th:'start',t:'你在南伴球的第一场',s:'欢迎，球场见'+momAt(m.data),b:['first']}),
   accepted:m=>({lv:1,th:'start',t:'有人在球场等你',s:'第一次被接受'+momAt(m.data)}),
   games:m=>{const n=+m.data.n||+m.key,size=n>=100?4:n>=50?3:n>=10?2:1;
-    return{lv:n>=100?3:n===25?1:2,th:'trail',o:{size},t:n===100?'一百场':`第 ${n} 场`,s:n>=10?`这一路遇到了 ${m.data.mates} 位球友`:'球场开始认得你了',b:{10:['ten'],50:['fifty'],100:['hundred']}[n]}},
+    return{lv:n>=100?3:n===25?1:2,th:'trail',o:{size,n},t:n===100?'一百场':`第 ${n} 场`,s:n>=10?`这一路遇到了 ${m.data.mates} 位球友`:'球场开始认得你了',b:{5:['five'],10:['ten'],50:['fifty'],100:['hundred']}[n]}},
   first_host:()=>({lv:2,th:'meet',t:'因为你，这场球打成了',s:'第一次组局成功'}),
   host10:()=>({lv:2,th:'give',t:'十次，是你先开口',s:'组织了 10 场球',b:['host10']}),
   night:()=>({lv:2,th:'trail',o:{size:1},t:'夜场常客',s:'灯亮起来的那几场，你都在',b:['night']}),
@@ -29,10 +29,12 @@ const MOM_REG={
   streak:()=>({lv:2,th:'trail',o:{size:1},t:'连着四周见到你',s:'球场记得这个月的你',b:['streak']}),
   partner:m=>{const n=+m.data.n;return{lv:n>=10?2:1,th:'meet',t:`和 ${m.data.name} 的第 ${n} 场`,s:n>=10?'有个固定的球伴了':'越打越熟了',b:n>=10?['partner']:undefined}},
   buddy:m=>({lv:2,th:'meet',t:'你们现在是球友了',s:`和 ${m.data.name}`}),
-  pin:m=>({lv:2,th:'give',t:m.data.layer==='wall'?'你标的这面墙，上地图了':'你标的这处，上地图了',s:(m.data.name||m.data.suburb||'后来的球友能找到它')}),
+  pin:m=>({lv:2,th:'give',t:m.data.layer==='wall'?'你标的这面墙，上地图了':'你标的这处，上地图了',s:(m.data.name||m.data.suburb||'后来的球友能找到它'),b:['first_pin']}),
   mapper:()=>({lv:2,th:'give',t:'这张地图，有一角是你画的',s:'你标的 5 个点都通过了'}),
   pin_post:m=>({lv:1,th:'give',t:'有球友在你标的点打过了',s:m.data.name||m.data.suburb||''}),
   anniv:m=>({lv:2,th:'trail',o:{size:2},t:`和南伴球一起 ${m.data.n} 年了`,s:+m.data.games?`打过 ${m.data.games} 场球，遇到了 ${m.data.mates} 位球友`:'球场一直给你留着位置'}),
+  surprise:m=>String(m.key).startsWith('ao')?{lv:1,th:'start',t:'澳网那几天，你也在场上',s:'看球的日子里，自己也打了一场'+momAt(m.data)}
+    :{lv:1,th:'start',t:'新年第一场',s:'新的一年，从球场开始'+momAt(m.data)},
   level:m=>{const i=Math.max(0,Math.min(JOURNEY.length-1,(+m.data.level||1)-1)),j=JOURNEY[i];return{lv:i>=4?3:2,th:'trail',o:{size:i>=4?4:2},t:`Lv${i+1} ${j.n}`,s:j.d}}};
 const momKey=()=>'nbq_mom_seen_'+(ME?ME.id:'');
 function momPending(){try{const a=JSON.parse(localStorage.getItem(momKey())||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}}
@@ -47,7 +49,15 @@ function momPick(list,skip=[]){const c=list.filter(m=>!m.seen_at&&!skip.includes
   if(!big.length){const s=c.sort((a,b)=>rank(a)-rank(b))[0];return{...s,more:[]}}
   const top=big[0];return{...top,more:c.filter(x=>x!==top&&day(x)===day(top))}}
 const momTrack=(ev,p)=>{typeof track==='function'&&track(ev,p)};
-function momClose(){const e=document.getElementById('momFx');if(e){e._fx&&e._fx.stop();e.remove()}const t=document.getElementById('momTip');t&&t.remove()}
+/* L0 第一次发出申请 / 加入 / 发起球局：原地一颗小球跳一下（方案 §5，不挡操作、0.8 秒内走完），一生一次（本机记）。
+   判断在写服务器之前做：库里没有算数的场次、本机也没有任何我的报名记录。 */
+const momFirstKey=()=>'nbq_mom_first_'+(ME?ME.id:'');
+function momIsFirst(){if(!NBQ_MOMENTS_ON||!ME)return false;try{if(localStorage.getItem(momFirstKey()))return false}catch(_){return false}
+  return !PARTS.some(p=>p.user_id===ME.id)&&!GAMES.some(g=>g.host_id===ME.id)&&!stats(ME.id).played}
+function momFirst(){try{localStorage.setItem(momFirstKey(),'1')}catch(_){}
+  document.body.insertAdjacentHTML('beforeend','<div class="momfirst" id="momFirst" aria-live="polite"><i></i>迈出来了</div>');const e=document.body.lastElementChild;setTimeout(()=>e.remove(),800)}
+const _momWrite=nbqWrite;nbqWrite=async function(key,call,opt){const first=/^(apply|join|create)/.test(key)&&momIsFirst();const d=await _momWrite(key,call,opt);if(first&&d)momFirst();return d};
+function momClose(){const e=document.getElementById('momFx');if(e){e._fx&&e._fx.stop();e.remove()}const t=document.getElementById('momTip');t&&t.remove();const f=document.getElementById('momFirst');f&&f.remove()}
 function momShow(p){momClose();const v=p.v;MOM.at=Date.now();momTrack('moment_show',{kind:p.m.kind,lv:v.lv});
   if(v.lv<2){document.body.insertAdjacentHTML('beforeend',`<button id="momTip" class="momtip" data-mom="tip"><b>${esc(v.t)}</b><span>${esc(v.s)}</span></button>`);setTimeout(()=>{const t=document.getElementById('momTip');t&&t.remove()},3200);return}
   document.body.insertAdjacentHTML('beforeend',`<div id="momFx" class="bfx mom" data-mom="bg" role="dialog" aria-label="${esc(v.t)}"><div class="bfx-c"><div class="mom-stage"></div>

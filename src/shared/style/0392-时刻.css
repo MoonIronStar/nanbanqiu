@@ -4,6 +4,10 @@
 .momtip b{display:block;font-size:15px;color:#C6EA3D}.momtip span{display:block;font-size:12.5px;color:rgba(255,255,255,.82)}
 @keyframes momTip{from{opacity:0;transform:translate(-50%,-10px)}}
 @media (prefers-reduced-motion:reduce){.momtip{animation:none}}
+.momfirst{position:fixed;z-index:2000;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;font-size:14px;font-weight:700;color:#C6EA3D;background:#0F4A35;pointer-events:none;white-space:nowrap}
+.momfirst i{width:12px;height:12px;border-radius:50%;background:#C6EA3D;animation:momHop .7s cubic-bezier(.3,0,.6,1)}
+@keyframes momHop{25%{transform:translateY(-10px)}50%{transform:translateY(0)}72%{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.momfirst i{animation:none}}
 .bdz{margin:14px 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;color:#8A968E}
 .bg-i{display:block;margin:auto;width:56%;height:56%;color:currentColor}
 .bdgrid .hx .bg-i,.bfx-hx .bg-i{color:#fff}
