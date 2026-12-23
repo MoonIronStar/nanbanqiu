@@ -119,6 +119,9 @@
 | badge_share | 成长 | C | 徽章分享 | code, to(moments/xhs), action(save/copy) |
 | level_view | 成长 | C | 看到升级庆祝 | lv |
 | level_info_open | 成长 | C | 打开等级说明 | — |
+| moment_show | 成长 | C | 时刻仪式卡 / 轻卡出现 | kind, lv |
+| moment_close | 成长 | C | 关掉时刻 | kind, ms |
+| moment_share | 成长 | C | 把「我的时刻」做成图片 | action(make/save) |
 | notif_open | 通知 | C | 点开一条通知 | kind, from(push/list/banner), notif_id |
 | notif_settings_open | 通知 | C | 打开提醒方式 | — |
 | push_enable | 通知 | C | 申请推送权限的结果 | result(granted/denied/unsupported), env |

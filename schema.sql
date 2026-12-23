@@ -13683,6 +13683,486 @@ begin
 end $$;
 
 insert into schema_migrations(version) values ('20270130_map_admin_unmerge_edit') on conflict do nothing;
+
+
+-- ============ 游戏化 P0b：成就数字与等级只在库里算（迁移 20270122_user_stats，内容与迁移文件一致） ============
+-- 游戏化 P0b（docs/design/美好时刻_游戏化方案.md §8.2）：成就数字和球友等级只在数据库算一处。
+--   nbq_user_stats(uid) = 全部历史的场次 / 早晚场 / 场地 / 球场 / 固定搭子 / 连续周 / 好评人数 / 爽约，加现行 v3 等级（1–5，和前台 JOURNEY 同口径）；
+--   api_my_stats()      = 只给本人：返回上面的结果，并把 users.level 写成当前值、user_level_log 记首次达到（回落不记不通知）。
+--   只加不改，可重复执行，不改任何已有数据结构。
+
+create or replace function nbq_user_stats(p_uid uuid) returns jsonb language sql stable security definer set search_path = public as $$
+  with c as (
+    select v.game_id, v.role, v.venue_id, v.starts_at, v.starts_at at time zone city_tz(ve.city) as wall, coalesce(ve.surfaces[1]::text, 'hard') as surface
+    from v_counted_games v join venues ve on ve.id = v.venue_id where v.user_id = p_uid),
+  co as (
+    select p.user_id, count(*) as n from c join game_participants p on p.game_id = c.game_id and p.user_id <> p_uid and p.status = 'approved' group by p.user_id),
+  wk as (select distinct date_trunc('week', wall)::date as w from c),
+  now_wk as (select date_trunc('week', now() at time zone city_tz((select home_city from users where id = p_uid)))::date as w),
+  -- 本周还没打不算中断：从本周或上周往前数连续的周
+  top as (select case when exists (select 1 from wk, now_wk where wk.w = now_wk.w) then (select w from now_wk) else (select w - 7 from now_wk) end as w),
+  streak as (select count(*) as n from (select wk.w, row_number() over (order by wk.w desc) as rn from wk, top where wk.w <= top.w) x, top where x.w = top.w - (x.rn::int - 1) * 7),
+  ns as (select count(*) as n, count(*) filter (where starts_at > now() - interval '90 days') as recent from v_confirmed_noshow where user_id = p_uid),
+  late as (select count(*) as n from game_participants p join games g on g.id = p.game_id
+           where p.user_id = p_uid and p.status = 'left' and p.left_at > g.starts_at - interval '24 hours' and p.left_at <= g.starts_at),
+  s as (
+    select (select count(*) from c)::int as played,
+           (select count(*) from c where role = 'host')::int as hosted,
+           (select count(*) from c where extract(hour from wall) * 60 + extract(minute from wall) >= 19 * 60)::int as night,
+           (select count(*) from c where extract(hour from wall) * 60 + extract(minute from wall) <= 8 * 60)::int as early,
+           (select count(distinct surface) from c where surface <> 'synthetic')::int as surfaces,
+           (select count(distinct venue_id) from c)::int as clubs,
+           (select venue_id from c group by venue_id order by count(*) desc, max(starts_at) desc limit 1) as top_venue_id,
+           coalesce((select max(n) from co), 0)::int as partner,
+           (select count(*) from co)::int as mates,
+           (select n from streak)::int as streak,
+           (select count(distinct from_id) from impressions where to_id = p_uid)::int as kudos,
+           (select n from ns)::int as noshow,
+           (select recent from ns)::int as noshow_recent,
+           (select n from late)::int as late,
+           exists (select 1 from reports where target_type = 'user' and target_id = p_uid::text and status = 'actioned' and created_at > now() - interval '180 days') as reported),
+  r as (
+    select s.*,
+           case when s.played = 0 then 1.0 else s.played::numeric / (s.played + s.noshow + 0.5 * s.late) end as att,
+           (s.kudos + 1)::numeric / (greatest(s.mates, s.kudos) + 4) as rate
+    from s),
+  -- 逐级满足：第一个不达标的门槛之前的最高级
+  lv as (
+    select case
+      when not (r.played >= 20) then 1
+      when not (r.played >= 50 and r.att >= 0.90 and r.rate >= 0.30 and r.kudos >= 10) then 2
+      when not (r.played >= 100 and r.att >= 0.95 and r.rate >= 0.40 and r.kudos >= 25) then 3
+      when not (r.played >= 200 and r.att >= 0.98 and r.rate >= 0.50 and r.kudos >= 50 and not r.reported) then 4
+      else 5 end as n
+    from r)
+  select (to_jsonb(r) - 'att' - 'rate' - 'reported')
+         || jsonb_build_object('level', least(lv.n, case when r.noshow_recent >= 4 then 2 when r.noshow_recent >= 2 then 3 else 5 end))
+  from r, lv
+$$;
+revoke execute on function nbq_user_stats(uuid) from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant execute on function nbq_user_stats(uuid) to nbq_service;
+
+create or replace function api_my_stats() returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_uid(); st jsonb; lv smallint;
+begin
+  if u is null or not exists (select 1 from users where id = u) then return null; end if;
+  st := nbq_user_stats(u); lv := (st->>'level')::smallint;
+  update users set level = lv where id = u and level is distinct from lv;
+  if lv > 1 then insert into user_level_log (user_id, level) values (u, lv) on conflict do nothing; end if;
+  return st;
+end $$;
+revoke execute on function api_my_stats() from public, anon, authenticated, nbq_viewer, nbq_admin;
+grant execute on function api_my_stats() to nbq_user, nbq_service;
+
+insert into schema_migrations(version) values ('20270122_user_stats') on conflict do nothing;
+
+-- ============ 游戏化 P1b：时刻队列（迁移 20270123_user_moments，内容与迁移文件一致） ============
+-- 游戏化 P1b（docs/design/美好时刻_游戏化方案.md §8.2）：「时刻」= 待呈现队列。服务器判定、前台只管呈现。
+--   user_moments：同一人同一件事只有一行（unique），seen_at 在服务器（换端不重放）；本人只读，写全走函数。
+--   打开时现扫（api_my_moments），不用定时任务：重复跑结果一样。第一次扫某一类时，两天前的历史静默记为已看（不砸老球友），另给一条「一路走来」合集。
+--   超过 14 天没看的静默归档。只加不改，可重复执行。
+
+create table if not exists user_moments (
+  id          bigint generated by default as identity primary key,
+  user_id     uuid not null references users(id) on delete cascade,
+  kind        text not null check (kind ~ '^[a-z][a-z0-9_]{0,23}$'),
+  key         text not null default '' check (char_length(key) <= 60),
+  data        jsonb not null default '{}',
+  happened_at timestamptz not null default now(),
+  created_at  timestamptz not null default now(),
+  seen_at     timestamptz,
+  unique (user_id, kind, key)
+);
+create index if not exists user_moments_mine on user_moments (user_id, happened_at desc);
+alter table user_moments enable row level security;
+drop policy if exists svc_all on user_moments; create policy svc_all on user_moments to nbq_service using (true) with check (true);
+drop policy if exists own_read on user_moments; create policy own_read on user_moments for select to nbq_user using (user_id = nbq_uid());
+revoke all on user_moments from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+grant select on user_moments to nbq_user;
+grant all on user_moments to nbq_service;
+
+create or replace function nbq_moment_put(p_uid uuid, p_kind text, p_key text, p_data jsonb, p_at timestamptz, p_silent boolean) returns void language sql security definer set search_path = public as $$
+  insert into user_moments (user_id, kind, key, data, happened_at, seen_at)
+  values (p_uid, p_kind, p_key, coalesce(p_data, '{}'), coalesce(p_at, now()), case when p_silent then now() end)
+  on conflict (user_id, kind, key) do nothing
+$$;
+revoke execute on function nbq_moment_put(uuid, text, text, jsonb, timestamptz, boolean) from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+
+-- 起步 + 足迹：首场、被接受、第一次组局、5/10/25/50/100/200 场、组局 10 场、早晚场 / 场地 / 球场 / 连续周徽章、等级
+create or replace function nbq_scan_play(p_uid uuid) returns void language plpgsql security definer set search_path = public as $$
+declare first_run boolean := not exists (select 1 from user_moments where user_id = p_uid and kind = 'init' and key = 'play');
+        old timestamptz := now() - interval '2 days'; st jsonb := nbq_user_stats(p_uid); r record; n_quiet int := 0; fresh boolean;
+begin
+  -- 结束不满 48 小时的场次先不庆祝（这期间还能反馈没来 / 撤场，和 NBQ_CEL48_ON 同口径）；由全部场次推出的徽章和等级也等它过了再算
+  fresh := exists (select 1 from v_counted_games v join games g on g.id = v.game_id where v.user_id = p_uid and g.starts_at + make_interval(mins => g.duration_min) > now() - interval '48 hours');
+  for r in
+    with c as (
+      select v.game_id, v.role, v.venue_id, ve.short_name as venue, v.starts_at, v.starts_at at time zone city_tz(ve.city) as wall,
+             row_number() over (order by v.starts_at, v.game_id) as n,
+             row_number() over (partition by v.role = 'host' order by v.starts_at, v.game_id) as nh
+      from v_counted_games v join venues ve on ve.id = v.venue_id join games g on g.id = v.game_id
+      where v.user_id = p_uid and g.starts_at + make_interval(mins => g.duration_min) <= now() - interval '48 hours'),
+    night as (select starts_at, row_number() over (order by starts_at) as i from c where extract(hour from wall) * 60 + extract(minute from wall) >= 19 * 60),
+    early as (select starts_at, row_number() over (order by starts_at) as i from c where extract(hour from wall) * 60 + extract(minute from wall) <= 8 * 60),
+    last as (select max(starts_at) as at from c)
+    select 'first_game' as kind, '' as key, jsonb_build_object('venue', venue) as data, starts_at as at from c where n = 1
+    union all select 'games', c.n::text, jsonb_build_object('n', c.n, 'venue', venue, 'mates',
+             (select count(distinct p.user_id) from c c2 join game_participants p on p.game_id = c2.game_id and p.user_id <> p_uid and p.status = 'approved' where c2.n <= c.n)), starts_at
+      from c where c.n in (5, 10, 25, 50, 100, 200, 300, 400, 500)
+    union all select 'first_host', '', jsonb_build_object('venue', venue), starts_at from c where role = 'host' and nh = 1
+    union all select 'host10', '', '{}', starts_at from c where role = 'host' and nh = 10
+    union all select 'night', '', '{}', starts_at from night where i = 5
+    union all select 'early', '', '{}', starts_at from early where i = 5
+    union all select 'surface', '', '{}', at from last where (st->>'surfaces')::int >= 3 and (first_run or not fresh)
+    union all select 'explorer', '', '{}', at from last where (st->>'clubs')::int >= 5 and (first_run or not fresh)
+    union all select 'streak', '', '{}', at from last where (st->>'streak')::int >= 4 and (first_run or not fresh)
+    union all select 'accepted', '', jsonb_build_object('venue', ve.short_name), x.approved_at
+      from (select game_id, approved_at from game_participants where user_id = p_uid and role = 'player' and status = 'approved' and approved_at is not null order by approved_at limit 1) x
+      join games g on g.id = x.game_id join venues ve on ve.id = g.venue_id
+  loop
+    if not exists (select 1 from user_moments where user_id = p_uid and kind = r.kind and key = r.key) then
+      perform nbq_moment_put(p_uid, r.kind, r.key, r.data, r.at, first_run and r.at < old);
+      if first_run and r.at < old then n_quiet := n_quiet + 1; end if;
+    end if;
+  end loop;
+  -- 等级：第一次扫时库里刚算出来的级别是历史，静默
+  for r in select level, reached_at from user_level_log where user_id = p_uid and level > 1 and (first_run or not fresh) loop
+    perform nbq_moment_put(p_uid, 'level', r.level::text, jsonb_build_object('level', r.level), r.reached_at, first_run);
+  end loop;
+  if first_run then
+    if n_quiet > 0 then perform nbq_moment_put(p_uid, 'recap', 'play', jsonb_build_object('games', st->'played', 'mates', st->'mates', 'clubs', st->'clubs'), now(), false); end if;
+    perform nbq_moment_put(p_uid, 'init', 'play', '{}', now(), true);
+  end if;
+end $$;
+revoke execute on function nbq_scan_play(uuid) from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+
+-- 本人打开时调：扫一遍 → 归档过期 → 返回（未看的全部 + 看过的最近 200 条，「我的时刻」回看用）
+create or replace function api_my_moments() returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_uid();
+begin
+  if u is null or not exists (select 1 from users where id = u and status = 'active') then return '[]'::jsonb; end if;
+  perform nbq_scan_play(u);
+  update user_moments set seen_at = now() where user_id = u and seen_at is null and created_at < now() - interval '14 days';
+  return coalesce((select jsonb_agg(to_jsonb(x) - 'user_id' order by x.happened_at desc) from (
+    (select * from user_moments where user_id = u and kind <> 'init' and seen_at is null)
+    union all
+    (select * from user_moments where user_id = u and kind <> 'init' and seen_at is not null order by happened_at desc limit 200)) x), '[]'::jsonb);
+end $$;
+create or replace function api_moments_seen(p_ids bigint[]) returns void language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me();
+begin
+  if p_ids is null or coalesce(array_length(p_ids, 1), 0) > 100 then perform nbq_err('invalid', 'ids'); end if;
+  update user_moments set seen_at = coalesce(seen_at, now()) where user_id = u and id = any(p_ids);
+end $$;
+revoke execute on function api_my_moments(), api_moments_seen(bigint[]) from public, anon, authenticated, nbq_viewer, nbq_admin;
+grant execute on function api_my_moments(), api_moments_seen(bigint[]) to nbq_user, nbq_service;
+
+insert into schema_migrations(version) values ('20270123_user_moments') on conflict do nothing;
+
+-- ============ 游戏化 P2：善意送达（迁移 20270124_moments_kind，内容与迁移文件一致） ============
+-- 游戏化 P2（方案 §6）：善意送达。只送正向的好印象；不署名；次日上午 9 点（本人城市时间）合并送到；有屏蔽关系的不计。
+--   api_my_moments 增加「善意」一类；api_my_kindness = 「收下的好意」按印象聚合。只加不改，可重复执行。
+
+-- 现在能送达的好印象：当地最近一个 09:00 之前「那一天 0 点」以前给出的
+create or replace function nbq_kind_cutoff(p_uid uuid) returns timestamptz language sql stable security definer set search_path = public as $$
+  select (date_trunc('day', (now() at time zone tz) - interval '9 hours')) at time zone tz
+  from (select city_tz((select home_city from users where id = p_uid)) as tz) x
+$$;
+create or replace function nbq_kind_rows(p_uid uuid, p_before timestamptz) returns table(from_id uuid, kinds impression_kind[], created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select m.from_id, m.kinds, m.created_at from impressions m
+  where m.to_id = p_uid and m.created_at < p_before
+    and not exists (select 1 from blocks b where (b.blocker_id = p_uid and b.blocked_id = m.from_id) or (b.blocker_id = m.from_id and b.blocked_id = p_uid))
+$$;
+revoke execute on function nbq_kind_cutoff(uuid), nbq_kind_rows(uuid, timestamptz) from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+
+create or replace function nbq_scan_kind(p_uid uuid) returns void language plpgsql security definer set search_path = public as $$
+declare first_run boolean := not exists (select 1 from user_moments where user_id = p_uid and kind = 'init' and key = 'kind');
+        cut timestamptz := nbq_kind_cutoff(p_uid); n int; fresh int; prev timestamptz; r record; newly boolean := false;
+begin
+  select count(distinct from_id) into n from nbq_kind_rows(p_uid, cut);
+  if first_run then
+    -- 上线前已有的好评不逐条补弹：只做一张合集（只有人数，不带日期和场次）
+    if n > 0 then
+      perform nbq_moment_put(p_uid, 'recap', 'kind', jsonb_build_object('n', n), now(), false);
+      perform nbq_moment_put(p_uid, 'kind_first', '', '{}', now(), true);
+      foreach fresh in array array[3, 10, 30] loop if n >= fresh then perform nbq_moment_put(p_uid, 'kind_n', fresh::text, jsonb_build_object('n', fresh), now(), true); end if; end loop;
+      for r in select k from nbq_kind_rows(p_uid, cut) x cross join unnest(x.kinds) k where k::text in ('kind', 'newbie') group by k having count(distinct x.from_id) >= 5 loop
+        perform nbq_moment_put(p_uid, 'trait', r.k::text, '{}', now(), true);
+      end loop;
+    end if;
+    perform nbq_moment_put(p_uid, 'init', 'kind', jsonb_build_object('at', cut), now(), true);
+    return;
+  end if;
+  if n = 0 then return; end if;
+  if not exists (select 1 from user_moments where user_id = p_uid and kind = 'kind_first') then
+    perform nbq_moment_put(p_uid, 'kind_first', '', '{}', now(), false); newly := true;
+  end if;
+  -- 这一批：上次送达之后第一次给好评的球友
+  select (data->>'at')::timestamptz into prev from user_moments where user_id = p_uid and kind = 'init' and key = 'kind';
+  if cut > prev then
+    select count(*) into fresh from (select from_id from nbq_kind_rows(p_uid, cut) group by from_id having min(created_at) >= prev) x;
+    if fresh > 0 and not newly then
+      perform nbq_moment_put(p_uid, 'kind_batch', to_char(cut, 'YYYYMMDD'), jsonb_build_object('n', fresh), now(), false);
+    end if;
+    update user_moments set data = jsonb_build_object('at', cut) where user_id = p_uid and kind = 'init' and key = 'kind';
+  end if;
+  foreach fresh in array array[3, 10, 30] loop
+    if n >= fresh then perform nbq_moment_put(p_uid, 'kind_n', fresh::text, jsonb_build_object('n', fresh), now(), false); end if;
+  end loop;
+  for r in select k from nbq_kind_rows(p_uid, cut) x cross join unnest(x.kinds) k where k::text in ('kind', 'newbie') group by k having count(distinct x.from_id) >= 5 loop
+    perform nbq_moment_put(p_uid, 'trait', r.k::text, '{}', now(), false);
+  end loop;
+end $$;
+revoke execute on function nbq_scan_kind(uuid) from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+
+create or replace function api_my_moments() returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_uid();
+begin
+  if u is null or not exists (select 1 from users where id = u and status = 'active') then return '[]'::jsonb; end if;
+  perform nbq_scan_play(u);
+  perform nbq_scan_kind(u);
+  update user_moments set seen_at = now() where user_id = u and seen_at is null and created_at < now() - interval '14 days';
+  return coalesce((select jsonb_agg(to_jsonb(x) - 'user_id' order by x.happened_at desc) from (
+    (select * from user_moments where user_id = u and kind <> 'init' and seen_at is null)
+    union all
+    (select * from user_moments where user_id = u and kind <> 'init' and seen_at is not null order by happened_at desc limit 200)) x), '[]'::jsonb);
+end $$;
+
+create or replace function api_my_kindness() returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'people', (select count(distinct from_id) from nbq_kind_rows(nbq_uid(), nbq_kind_cutoff(nbq_uid()))),
+    'kinds', coalesce((select jsonb_agg(jsonb_build_object('k', k, 'n', n) order by n desc, k) from (
+      select k::text as k, count(distinct x.from_id) as n from nbq_kind_rows(nbq_uid(), nbq_kind_cutoff(nbq_uid())) x cross join unnest(x.kinds) k group by k) y), '[]'::jsonb))
+$$;
+revoke execute on function api_my_kindness() from public, anon, authenticated, nbq_viewer, nbq_admin;
+grant execute on function api_my_kindness() to nbq_user, nbq_service;
+
+insert into schema_migrations(version) values ('20270124_moments_kind') on conflict do nothing;
+
+-- ============ 游戏化 P3：相遇与贡献（迁移 20270125_moments_social，内容与迁移文件一致） ============
+-- 游戏化 P3（方案 §5）：相遇与贡献时刻。成为球友、同一人第 3 / 10 场、标点通过、通过 5 个、你标的点有人写感受。
+--   屏蔽过、设过「少遇到」的人不进任何庆祝面。只加不改，可重复执行。
+create or replace function nbq_scan_social(p_uid uuid) returns void language plpgsql security definer set search_path = public as $$
+declare first_run boolean := not exists (select 1 from user_moments where user_id = p_uid and kind = 'init' and key = 'social');
+        old timestamptz := now() - interval '2 days'; r record;
+begin
+  for r in
+    with skip as (
+      select blocked_id as id from blocks where blocker_id = p_uid
+      union select blocker_id from blocks where blocked_id = p_uid
+      union select target_id from player_prefs where user_id = p_uid and pref = 'less'),
+    co as (
+      select p.user_id as other, v.starts_at, ve.short_name as venue, row_number() over (partition by p.user_id order by v.starts_at, v.game_id) as n
+      from v_counted_games v join game_participants p on p.game_id = v.game_id and p.user_id <> p_uid and p.status = 'approved'
+      left join venues ve on ve.id = v.venue_id where v.user_id = p_uid),
+    pins as (
+      select id, layer, name, suburb, coalesce(reviewed_at, created_at) as at, row_number() over (order by coalesce(reviewed_at, created_at), id) as n
+      from map_places where submitted_by = p_uid and status = 'verified')
+    select 'partner' as kind, c.other::text || ':' || c.n as key, jsonb_build_object('n', c.n, 'name', u.nickname, 'venue', c.venue) as data, c.starts_at as at
+      from co c join users u on u.id = c.other where c.n in (3, 10) and u.status = 'active' and c.other not in (select id from skip)
+    union all select 'buddy', u.id::text, jsonb_build_object('name', u.nickname), b.created_at
+      from buddies b join users u on u.id = case when b.user_a = p_uid then b.user_b else b.user_a end
+      where p_uid in (b.user_a, b.user_b) and u.status = 'active' and u.id not in (select id from skip)
+    union all select 'pin', id::text, jsonb_build_object('name', name, 'suburb', suburb, 'layer', layer), at from pins
+    union all select 'mapper', '', '{}', at from pins where n = 5
+    union all select 'pin_post', pl.id::text, jsonb_build_object('name', pl.name, 'suburb', pl.suburb, 'layer', pl.layer), min(s.publish_at)
+      from pins pl join map_place_posts mp on mp.place_id = pl.id join sb_posts s on s.id = mp.post_id
+      where s.user_id <> p_uid and s.status = 'visible' and s.deleted_at is null and s.publish_at <= now() and s.user_id not in (select id from skip)
+      group by pl.id, pl.name, pl.suburb, pl.layer
+  loop
+    perform nbq_moment_put(p_uid, r.kind, r.key, r.data, r.at, first_run and r.at < old);
+  end loop;
+  if first_run then perform nbq_moment_put(p_uid, 'init', 'social', '{}', now(), true); end if;
+end $$;
+revoke execute on function nbq_scan_social(uuid) from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+
+create or replace function api_my_moments() returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_uid();
+begin
+  if u is null or not exists (select 1 from users where id = u and status = 'active') then return '[]'::jsonb; end if;
+  perform nbq_scan_play(u);
+  perform nbq_scan_kind(u);
+  perform nbq_scan_social(u);
+  update user_moments set seen_at = now() where user_id = u and seen_at is null and created_at < now() - interval '14 days';
+  return coalesce((select jsonb_agg(to_jsonb(x) - 'user_id' order by x.happened_at desc) from (
+    (select * from user_moments where user_id = u and kind <> 'init' and seen_at is null)
+    union all
+    (select * from user_moments where user_id = u and kind <> 'init' and seen_at is not null order by happened_at desc limit 200)) x), '[]'::jsonb);
+end $$;
+
+insert into schema_migrations(version) values ('20270125_moments_social') on conflict do nothing;
+
+-- 游戏化 P4：周年时刻 + 时刻埋点登记。只加不改，可重复执行。
+create or replace function nbq_scan_anniv(p_uid uuid) returns void language plpgsql security definer set search_path = public as $$
+declare r record; st jsonb; at timestamptz;
+begin
+  select created_at, date_part('year', age(now(), created_at))::int as years into r from users where id = p_uid;
+  if coalesce(r.years, 0) < 1 then return; end if;
+  if exists (select 1 from user_moments where user_id = p_uid and kind = 'anniv' and key = r.years::text) then return; end if;
+  st := nbq_user_stats(p_uid); at := r.created_at + make_interval(years => r.years);
+  -- 只认当年这一个；过了 14 天才第一次来的不补弹
+  perform nbq_moment_put(p_uid, 'anniv', r.years::text, jsonb_build_object('n', r.years, 'games', st->'played', 'mates', st->'mates'), at, at < now() - interval '14 days');
+end $$;
+revoke execute on function nbq_scan_anniv(uuid) from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+
+create or replace function api_my_moments() returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_uid();
+begin
+  if u is null or not exists (select 1 from users where id = u and status = 'active') then return '[]'::jsonb; end if;
+  perform nbq_scan_play(u);
+  perform nbq_scan_kind(u);
+  perform nbq_scan_social(u);
+  perform nbq_scan_anniv(u);
+  update user_moments set seen_at = now() where user_id = u and seen_at is null and created_at < now() - interval '14 days';
+  return coalesce((select jsonb_agg(to_jsonb(x) - 'user_id' order by x.happened_at desc) from (
+    (select * from user_moments where user_id = u and kind <> 'init' and seen_at is null)
+    union all
+    (select * from user_moments where user_id = u and kind <> 'init' and seen_at is not null order by happened_at desc limit 200)) x), '[]'::jsonb);
+end $$;
+
+insert into event_definitions (event, category, description, props, source, status, replaced_by) values
+  ('moment_show','成长','时刻仪式卡 / 轻卡出现','kind, lv','client','active',null),
+  ('moment_close','成长','关掉时刻','kind, ms','client','active',null),
+  ('moment_share','成长','把「我的时刻」做成图片','action(make/save)','client','active',null)
+on conflict (event) do nothing;
+
+insert into schema_migrations(version) values ('20270126_moments_anniv') on conflict do nothing;
+
+-- 游戏化收尾（docs/design/美好时刻_游戏化方案.md §7）：① 徽章白名单加 five / first_host / first_kind / warm / newbie_friend / first_pin / mapper；
+--   ② 不预告的小惊喜：新年第一天打的一场、澳网正赛期间打的一场（墨尔本 / 悉尼按各自当地日期）；
+--   ③ 数据导出带上本人的时刻记录（方案 §8.2）。只加不改，可重复执行。
+create or replace function api_badges_claim(p_codes text[]) returns void language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me();
+begin
+  if p_codes is null or coalesce(array_length(p_codes, 1), 0) > 20 then perform nbq_err('invalid', 'codes'); end if;
+  insert into user_badges (user_id, code)
+    select distinct u, c from unnest(p_codes) c
+    where c = any (array['first','ten','fifty','hundred','host10','night','early','surface','explorer','streak','kudos','partner','five','first_kind','newbie_friend','first_pin','first_host','warm','mapper'])
+  on conflict (user_id, code) do nothing;
+end $$;
+
+-- 和足迹同口径：结束满 48 小时才算；第一次扫时两天前的静默记为已看。每种每年一次
+create or replace function nbq_scan_surprise(p_uid uuid) returns void language plpgsql security definer set search_path = public as $$
+declare first_run boolean := not exists (select 1 from user_moments where user_id = p_uid and kind = 'init' and key = 'surprise');
+        old timestamptz := now() - interval '2 days'; r record;
+begin
+  for r in
+    with c as (
+      select ve.short_name as venue, v.starts_at, (v.starts_at at time zone city_tz(ve.city))::date as d
+      from v_counted_games v join venues ve on ve.id = v.venue_id join games g on g.id = v.game_id
+      where v.user_id = p_uid and g.starts_at + make_interval(mins => g.duration_min) <= now() - interval '48 hours'),
+    hit as (
+      select 'newyear:' || extract(year from d)::int as key, venue, starts_at from c where extract(month from d) = 1 and extract(day from d) = 1 and d >= date '2027-01-01'
+      union all
+      -- 澳网正赛日期按年登记（官网公布后加一行）
+      select 'ao:' || a.y, c.venue, c.starts_at from c join (values (2027, date '2027-01-17', date '2027-01-31')) a(y, d0, d1) on c.d between a.d0 and a.d1)
+    select distinct on (key) key, venue, starts_at from hit order by key, starts_at
+  loop
+    perform nbq_moment_put(p_uid, 'surprise', r.key, jsonb_build_object('venue', r.venue), r.starts_at, first_run and r.starts_at < old);
+  end loop;
+  if first_run then perform nbq_moment_put(p_uid, 'init', 'surprise', '{}', now(), true); end if;
+end $$;
+revoke execute on function nbq_scan_surprise(uuid) from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
+
+create or replace function api_my_moments() returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_uid();
+begin
+  if u is null or not exists (select 1 from users where id = u and status = 'active') then return '[]'::jsonb; end if;
+  perform nbq_scan_play(u);
+  perform nbq_scan_kind(u);
+  perform nbq_scan_social(u);
+  perform nbq_scan_anniv(u);
+  perform nbq_scan_surprise(u);
+  update user_moments set seen_at = now() where user_id = u and seen_at is null and created_at < now() - interval '14 days';
+  return coalesce((select jsonb_agg(to_jsonb(x) - 'user_id' order by x.happened_at desc) from (
+    (select * from user_moments where user_id = u and kind <> 'init' and seen_at is null)
+    union all
+    (select * from user_moments where user_id = u and kind <> 'init' and seen_at is not null order by happened_at desc limit 200)) x), '[]'::jsonb);
+end $$;
+
+create or replace function api_export_me() returns jsonb language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); out jsonb;
+begin
+  perform nbq_rate(u::text, 'export');
+  select jsonb_build_object(
+    'exported_at', now(),
+    'about', '这是南伴球保存的你的个人信息（隐私政策第 6 条）。不含别人对你的私下评价和举报人身份；有疑问请写信给 privacy@nanbanqiu.app。',
+    'profile', (select to_jsonb(x) - 'auth_id' - 'email_unsub_token' from users x where x.id = u),
+    'clubs', (select coalesce(jsonb_agg(jsonb_build_object('venue', v.name, 'since', c.created_at)), '[]') from user_clubs c join venues v on v.id = c.venue_id where c.user_id = u),
+    'suburb_picks', (select coalesce(jsonb_agg(to_jsonb(s) - 'user_id'), '[]') from user_suburb_picks s where s.user_id = u),
+    'games_hosted', (select coalesce(jsonb_agg(jsonb_build_object('share_code', g.share_code, 'starts_at', g.starts_at, 'venue', v.name, 'type', g.game_type, 'status', g.status, 'note', g.note) order by g.starts_at), '[]')
+                      from games g join venues v on v.id = g.venue_id where g.host_id = u),
+    'games_joined', (select coalesce(jsonb_agg(jsonb_build_object('share_code', g.share_code, 'starts_at', g.starts_at, 'venue', v.name, 'status', p.status, 'message', p.message,
+                       'applied_at', p.created_at, 'decided_at', p.decided_at, 'left_at', p.left_at, 'attendance', p.attendance) order by g.starts_at), '[]')
+                      from game_participants p join games g on g.id = p.game_id join venues v on v.id = g.venue_id where p.user_id = u and p.role = 'player'),
+    'invites', (select coalesce(jsonb_agg(jsonb_build_object('direction', case when i.from_user = u then 'sent' else 'received' end, 'other', o.nickname,
+                       'starts_at', i.starts_at, 'status', i.status, 'note', i.note, 'created_at', i.created_at) order by i.created_at), '[]')
+                 from invites i join users o on o.id = case when i.from_user = u then i.to_user else i.from_user end where u in (i.from_user, i.to_user)),
+    'messages', (select coalesce(jsonb_agg(jsonb_build_object('thread', m.thread_id, 'from', case when m.sender_id = u then '我' else s.nickname end, 'body', m.body, 'at', m.created_at) order by m.created_at), '[]')
+                  from messages m join users s on s.id = m.sender_id where thread_member(m.thread_id, u) and msg_visible(m.thread_id, u, m.created_at) and (m.sender_id = u or not m.hidden)),
+    'my_preferences', (select coalesce(jsonb_agg(jsonb_build_object('player', o.nickname, 'pref', p.pref, 'reason', p.reason, 'mute_dm', p.mute_dm, 'updated_at', p.updated_at)), '[]') from player_prefs p join users o on o.id = p.target_id where p.user_id = u),
+    'impressions_given', (select coalesce(jsonb_agg(jsonb_build_object('player', o.nickname, 'kinds', i.kinds, 'at', i.created_at)), '[]') from impressions i join users o on o.id = i.to_id where i.from_id = u),
+    'impressions_received_count', (select count(*) from impressions i where i.to_id = u),
+    'kudos_received_count', (select count(*) from kudos k where k.to_id = u),
+    'moments', (select coalesce(jsonb_agg(jsonb_build_object('kind', m.kind, 'key', m.key, 'data', m.data, 'at', m.happened_at, 'seen_at', m.seen_at) order by m.happened_at), '[]') from user_moments m where m.user_id = u and m.kind <> 'init'),
+    'noshow_against_me', (select coalesce(jsonb_agg(jsonb_build_object('game', g.share_code, 'starts_at', g.starts_at)), '[]') from v_confirmed_noshow n join games g on g.id = n.game_id where n.user_id = u),
+    'appeals', (select coalesce(jsonb_agg(to_jsonb(a) - 'user_id'), '[]') from noshow_appeals a where a.user_id = u),
+    'reports_made', (select coalesce(jsonb_agg(jsonb_build_object('target_type', r.target_type, 'reason', r.reason, 'note', r.note, 'status', r.status, 'at', r.created_at)), '[]') from reports r where r.reporter_id = u),
+    'blocked', (select coalesce(jsonb_agg(jsonb_build_object('player', o.nickname, 'at', b.created_at)), '[]') from blocks b join users o on o.id = b.blocked_id where b.blocker_id = u),
+    -- 球拍 / UTR / 球友（#71，11-10）：自己填的 UTR 主页编号和确认时间已在 profile 里（users 整行）；这里补改动历史、球拍、球友关系和申请
+    --   球友申请：我发出的被「忽略」时导出里不显示被忽略（和界面一致，发起人永远不知道）：24 小时内算「等待中」，过期算「已失效」
+    'utr_history', (select coalesce(jsonb_agg(jsonb_build_object('at', c.at, 'old_utr', c.old_utr, 'new_utr', c.new_utr, 'old_estimated', c.old_est, 'new_estimated', c.new_est) order by c.at), '[]') from utr_changes c where c.user_id = u),
+    'rackets', (select coalesce(jsonb_agg(jsonb_build_object('slot', r.slot, 'brand', r.brand, 'series', r.series, 'added_at', r.created_at, 'updated_at', r.updated_at, 'brand_id', r.brand_id, 'series_id', r.series_id, 'other_text', r.other_text, 'other_brand_text', r.other_brand_text, 'nickname', r.nickname) order by r.slot), '[]') from user_rackets r where r.user_id = u),
+    'catalogue_submissions', (select coalesce(jsonb_agg(jsonb_build_object('text', t.text, 'created_at', t.created_at) order by t.created_at), '[]') from catalogue_submissions t where t.user_id = u),
+    'buddies', (select coalesce(jsonb_agg(jsonb_build_object('player', o.nickname, 'since', b.created_at) order by b.created_at), '[]') from buddies b join users o on o.id = case when b.user_a = u then b.user_b else b.user_a end where u in (b.user_a, b.user_b)),
+    'buddy_requests', (select coalesce(jsonb_agg(jsonb_build_object('direction', case when r.from_user = u then 'sent' else 'received' end, 'player', o.nickname, 'source', r.source, 'created_at', r.created_at,
+                         'status', case when r.from_user = u and r.status = 'ignored' then (case when r.expires_at > now() then 'pending' else 'expired' end) else r.status end,
+                         'responded_at', case when r.from_user = u and r.status = 'ignored' then null else r.responded_at end) order by r.created_at), '[]')
+                  from buddy_requests r join users o on o.id = case when r.from_user = u then r.to_user else r.from_user end where u in (r.from_user, r.to_user)),
+    -- 场边（第七批 S2c，表在 ㉕）：自己的发布（含后台隐藏的、过了 24 小时在相册里的；删了的不含）、回复、点过的网球、不感兴趣、发起的话题、浏览数
+    --   不含：后台隐藏原因、照片识别标签和审核结果（和前台一样拿不到）；别人给我的网球只有数量（在发布里）
+    'sideline', jsonb_build_object(
+      'posts', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'at', p.created_at, 'publish_at', p.publish_at, 'city', p.city, 'body', p.body,
+                   'topic', t.title, 'floor', p.floor, 'venue', v.name, 'tone', p.tone, 'replies_open', p.replies_open,
+                   'photos', (select coalesce(jsonb_agg(ph.storage_key order by ph.idx), '[]') from sb_photos ph where ph.post_id = p.id),
+                   'balls', p.balls, 'replies', p.replies, 'views', p.views, 'shares', p.shares) order by p.created_at), '[]')
+                from sb_posts p left join sb_topics t on t.id = p.topic_id left join venues v on v.id = p.venue_id where p.user_id = u and p.deleted_at is null and p.scene is null),
+      'replies', (select coalesce(jsonb_agg(jsonb_build_object('post', r.post_id, 'to', o.nickname, 'body', r.body, 'at', r.created_at) order by r.created_at), '[]')
+                  from sb_replies r left join users o on o.id = r.to_user where r.user_id = u and r.deleted_at is null),
+      'balls_given', (select coalesce(jsonb_agg(jsonb_build_object('post', b.post_id, 'at', b.created_at) order by b.created_at), '[]') from sb_balls b where b.user_id = u),
+      'not_interested', (select coalesce(jsonb_agg(jsonb_build_object('post', h.post_id, 'reason', h.reason, 'at', h.created_at) order by h.created_at), '[]') from sb_hides h where h.user_id = u),
+      'topics_started', (select coalesce(jsonb_agg(jsonb_build_object('title', t.title, 'at', t.created_at) order by t.created_at), '[]') from sb_topics t where t.created_by = u),
+      'viewed_count', (select count(*) from sb_views w where w.viewer = u::text)),
+    -- 一月看球（#1006 #21，方案 §4.5）：我的帖子（含球员 / 场次标签）、关注、我要去、投票；回复、网球仍在上面的 sideline 里
+    'watch', jsonb_build_object(
+      'posts', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'at', p.created_at, 'publish_at', p.publish_at, 'text', p.body, 'event', w.event_id, 'player', w.player_key, 'session', w.session_key,
+                   'balls', p.balls, 'replies', p.replies, 'views', p.views, 'shares', p.shares,
+                   'wall', w.wall, 'spot', w.spot, 'onsite', w.onsite, 'taken_early', w.taken_early,   -- 现场墙（ADR 0035）
+                   'photos', (select coalesce(jsonb_agg(ph.storage_key order by ph.idx), '[]') from sb_photos ph where ph.post_id = p.id)) order by p.created_at), '[]')
+                from sb_posts p join watch_post w on w.post_id = p.id where p.user_id = u and p.deleted_at is null),
+      'follows', (select coalesce(jsonb_agg(jsonb_build_object('event', f.event_id, 'player', f.player_key, 'at', f.created_at) order by f.created_at), '[]') from watch_follow f where f.user_id = u),
+      'attends', (select coalesce(jsonb_agg(jsonb_build_object('event', a.event_id, 'session', a.session_key, 'at', a.created_at) order by a.created_at), '[]') from watch_attend a where a.user_id = u),
+      'votes', (select coalesce(jsonb_agg(jsonb_build_object('event', v.event_id, 'poll', v.poll_id, 'choice', v.choice, 'at', v.updated_at) order by v.updated_at), '[]') from watch_vote v where v.user_id = u)),
+    -- 地图图层（ADR 0033）：我标记的点（位置、名字、状态）；我在点上写的感受已在上面 sideline 里
+    'map', jsonb_build_object(
+      'places', (select coalesce(jsonb_agg(jsonb_build_object('layer', pl.layer, 'no', pl.no, 'kind', pl.kind, 'name', pl.name, 'suburb', pl.suburb,
+                   'lat', round(st_y(pl.location::geometry)::numeric, 6), 'lng', round(st_x(pl.location::geometry)::numeric, 6), 'status', pl.status, 'at', pl.created_at) order by pl.created_at), '[]')
+                from map_places pl where pl.submitted_by = u)),
+    'account_status_history', (select coalesce(jsonb_agg(jsonb_build_object('from', l.from_status, 'to', l.to_status, 'reason', l.reason, 'at', l.created_at) order by l.created_at), '[]') from user_status_log l where l.user_id = u),
+    'notifications', (select coalesce(jsonb_agg(jsonb_build_object('kind', n.kind, 'at', n.created_at, 'read_at', n.read_at) order by n.created_at), '[]') from notifications n where n.user_id = u),
+    'devices', (select coalesce(jsonb_agg(jsonb_build_object('platform', d.platform, 'push_on', d.push_endpoint is not null, 'last_active_at', d.last_active_at, 'created_at', d.created_at)), '[]') from user_devices d where d.user_id = u),
+    'emails_sent', (select coalesce(jsonb_agg(jsonb_build_object('subject', e.subject, 'status', e.status, 'sent_at', e.sent_at)), '[]') from email_outbox e where e.user_id = u),
+    'growth', nbq_growth_export(u),   -- 我的网球手帐（#992）
+    'usage_events', (select coalesce(jsonb_agg(jsonb_build_object('event', e.event, 'screen', e.screen, 'at', e.occurred_at) order by e.occurred_at), '[]') from events e where e.user_id = u),
+    -- 服务端事件（球友偏好 S2）：只有记在我名下的；不带别人的 id（follow_notify 的 host_id 去掉）
+    'server_events', (select coalesce(jsonb_agg(jsonb_build_object('event', e.event, 'props', e.props - 'host_id', 'at', e.occurred_at) order by e.occurred_at), '[]') from server_events e where e.user_id = u)
+  ) into out;
+  return out;
+end $$;
+
+insert into schema_migrations(version) values ('20270160_moments_extra') on conflict do nothing;
+
 insert into schema_migrations(version) values ('20270150_map_import_pending_dup') on conflict do nothing;
 
 -- ============ 不再碰面 N1b（迁移 20270117_no_meet_dm，内容与迁移文件一致） ============

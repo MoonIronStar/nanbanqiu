@@ -17,7 +17,7 @@ function openCard(uid){
   openModal(`<div class="split card-left"><div class="side">${flipCard(uid)}${cthHTML()}${persHTML()}<div class="row2" style="width:300px"><button class="btn btn-p btn-sm" data-a="saveCard" data-u="${uid}"><svg><use href="#i-share"/></svg>分享球员卡</button></div></div>
     <div class="m-b">${journeyHTML(U(uid),s)}
       <div class="sec-t" style="margin-top:22px">徽章 · ${s.badges.filter(b=>b.got).length}/${s.badges.length}</div>
-      <div class="bdgrid">${s.badges.map(b=>`<div class="bd${b.got?'':' lock'}" title="${esc(b.desc)}" data-bdgd="${b.code}" data-u="${uid}"><div class="hx">${b.glyph}</div><b>${b.name}</b><span>${b.got?b.desc:b.val+'/'+b.target}</span>${b.got?'':`<div class="pg"><i style="width:${b.val/b.target*100}%"></i></div>`}</div>`).join('')}</div>
+      ${bdgWall(s,uid,true)}
       ${JOURNEY_RULES}</div></div>`,'lg');
 }
 // 朋友圈分享图保留正反面和二维码；小红书只生成正面竖版图。
