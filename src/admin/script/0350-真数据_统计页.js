@@ -5,7 +5,7 @@
  *   第一版求「真、全、可读」：图表比原型朴素，口径一致；精细图表以后逐页替换（换的时候只改这页的配置或渲染，不改接口）。
  * ===================================================================== */
 const STX={at:{},cache:{},err:{},loading:{},gen:0};
-const STX_LBL={users:'活跃球友',anon_visitors:'未登录访客',started:'到点的局',full_at_start:'开打时人齐',rate:'人齐率',left_n:'今天还没开打',filled_n:'已满员',short_n:'还缺人',soon_short:'2 小时内开打还缺人',cancelled_n:'今天取消',pending_n:'等确认的申请',expiring_n:'快过期的申请',unmet_n:'想打没打上',
+const STX_LBL={segment:'停在哪一步',primary_tap:'点了主按钮',dismissed:'点了暂不',done:'真正完成',users:'活跃球友',anon_visitors:'未登录访客',started:'到点的局',full_at_start:'开打时人齐',rate:'人齐率',left_n:'今天还没开打',filled_n:'已满员',short_n:'还缺人',soon_short:'2 小时内开打还缺人',cancelled_n:'今天取消',pending_n:'等确认的申请',expiring_n:'快过期的申请',unmet_n:'想打没打上',
   member_no:'编号',nickname:'球友',host_ok:'发起成局',played:'打上',apply:'申请',invite:'邀约',impression:'留印象',active_day:'活跃天数',no_show:'爽约',score:'活跃分',short_name:'球场',suburb:'区',games:'球局',applications:'申请',prev_games:'上期球局',full_games:'人齐的局',new_users:'新注册',
   cards:'被看的卡',views:'查看',from_outside:'站外来看',external_landings:'站外打开',kind:'类型',channel:'渠道',shares:'分享',opens:'打开',signups:'带来注册',device:'设备',screen:'页面',visitors:'人数',avg_seconds:'平均停留（秒）',entry:'入口',sessions:'次数',people:'人数',via:'从哪进',
   active_people:'活跃人数',fill_rate:'人齐率',env:'打开方式',inapp_users:'在 App 内打开的人',moved:'换到浏览器',acted:'之后有操作',outcome:'结果',n:'次数',type:'类型',step:'步',name:'步骤',
