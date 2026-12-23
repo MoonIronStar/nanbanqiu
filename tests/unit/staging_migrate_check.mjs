@@ -196,7 +196,12 @@ T('prod-check 在不要审批的 production 环境', /^    environment: producti
 T('prod-check 对库只有一条 select', chk.split('\n').filter(l => /\bpsql "/.test(l)).length === 1 && /-c "select version from schema_migrations"/.test(chk));
 T('auto-prod 只在 action=run 时跑', /if: github\.event_name == 'push' && needs\.prod-check\.outputs\.action == 'run'/.test(auto2) && /environment: production-migrate/.test(auto2));
 T('auto-prod 执行前 --final 再判一次', /--auto-prod --final/.test(auto2) && auto2.indexOf('--auto-prod') < auto2.indexOf('-- auto-prod: $f'));
-T('手动只读核对（target=check）：不跑测试库作业、不进要审批的环境', /options: \[staging, production, check\]/.test(YML) && /inputs\.target == 'staging'/.test(job('migrate')) && /inputs\.target == 'check'/.test(chk));
+T('手动只读核对（target=check）：不跑测试库作业、不进要审批的环境', /options: \[staging, production, check[,\]]/.test(YML) && /inputs\.target == 'staging'/.test(job('migrate')) && /inputs\.target == 'check'/.test(chk));
+// 12-23 执行前备份的演练（target=backup-drill / backup-rls）：演练只碰测试库；正式库只读事务，用 apply 同一个环境的账号
+{ const dr = job('backup-drill'), rl = job('backup-rls');
+  T('backup-drill 只在 target=backup-drill 跑、只进 staging 环境、不碰正式库连接串', /inputs\.target == 'backup-drill'/.test(dr) && /^    environment: staging$/m.test(dr) && !/NBQ_DB_URL_PROD/.test(dr) && /migrate_backup\.mjs --drill/.test(dr));
+  T('backup-rls 只跑 --rls-check（只读），正式库用 production-migrate 的账号', /inputs\.target == 'backup-rls'/.test(rl) && /env: production-migrate/.test(rl) && /--rls-check=/.test(rl) && !/--drill|psql "/.test(rl));
+  T('新增的两个 target 不会让 migrate / plan / prod-check 跑', !/backup-/.test(job('migrate').split('\n').find(l => /^    if:/.test(l)) || '') && !/backup-/.test(chk.split('\n').find(l => /^    if:/.test(l)) || '') && !/backup-/.test(job('plan').split('\n').find(l => /^    if:/.test(l)) || '')); }
 // #1264 独立复核补的两处（变异存活）：去掉任一保护，上面的断言原来都还是绿的
 T('auto-prod 执行每个文件前要求测试库已记录', /grep -qxF "\$\{f%\.sql\}" \/tmp\/stg\.txt \|\| \{[^}]*exit 1/.test(auto2));
 T('测试库迁移失败时 prod-check 仍要跑（好 @ 人）', /if: \$\{\{ !cancelled\(\) && /.test(chk));
