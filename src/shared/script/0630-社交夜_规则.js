@@ -21,14 +21,10 @@ const snSort=(a,b)=>snNum(snMin(a.start),9999)-snNum(snMin(b.start),9999)||snNum
 const snWalkIn=x=>snGroup(x)==='go'&&snMin(x.start)!=null;
 // 进发现页和地图的：能去的（直接去 / 报名后能去）、写了开始时间、核对不太旧；今天的还没结束。只给会员的和能不能去没写的不列
 const snListed=(x,today,now)=>!!x&&snGroup(x)!=='no'&&snMin(x.start)!=null&&x.fresh!=='stale'&&(x.date>today||snShow(x,today,now));
-const SN_SHOW=3;   // 每个时段先露几家，别的折叠，不淹没球友局
-// 一个时段里怎么放（list = [{x, fav, dist}]）：收藏的排最前；其余能直接去的、近的先露 SN_SHOW 家，剩下折叠。filtered = 开着球局筛选，全折叠
-function snPick(list,filtered){const key=o=>(o.x.venue&&o.x.venue.id)||('n'+o.x.no),m=new Map();
-  (list||[]).forEach(o=>{const k=key(o);if(!m.has(k))m.set(k,[]);m.get(k).push(o)});
-  const clubs=Array.from(m.values()),isFav=g=>g.some(o=>o.fav),go=g=>g.some(o=>snWalkIn(o.x))?0:1,near=g=>snNum(g[0].dist,9999),
-    others=clubs.filter(g=>!isFav(g)).sort((a,b)=>go(a)-go(b)||near(a)-near(b)||snSort(a[0].x,b[0].x)),n=filtered?0:SN_SHOW,
-    flat=gs=>[].concat(...gs).sort((a,b)=>snSort(a.x,b.x));
-  return{top:flat(clubs.filter(isFav)),show:flat(others.slice(0,n)),rest:flat(others.slice(n)),more:Math.max(0,others.length-n)}}
+const SN_ENOUGH=2;   // 一个时段里球友局够这么多，Club Social 默认收起；没有或只有 1 局就默认展开
+// 一个时段的 Club Social 组（list = [{x, dist}]）：按时间排；clubs = 几家；open = 默认展开。开着球局筛选时默认收起（筛选筛不到它）
+function snPick(list,games,filtered){const rows=(list||[]).slice().sort((a,b)=>snSort(a.x,b.x));
+  return{rows,clubs:new Set(rows.map(o=>(o.x.venue&&o.x.venue.id)||('n'+o.x.no))).size,open:!filtered&&games<SN_ENOUGH}}
 // 今天还是今晚：能直接去的里面有下午 5 点前开始的就说「今天」，都在晚上就说「今晚」
 // 有下午 5 点前开始的、或这几场都没写开始时间 → 「今天」（不知道几点就不说晚上）
 const snWord=go=>{const xs=go||[],ss=xs.map(x=>snMin(x.start)).filter(s=>s!=null);return ss.some(s=>s<17*60)||(xs.length&&!ss.length)?'今天':'今晚'};
@@ -56,7 +52,3 @@ const snCan=x=>{const g=snGroup(x);if(g==='go')return x.visitors==='trial'?'可�
   return x.visitors==='guest'?'要会员带着去':x.visitors==='sub_only'?'非会员只能当替补':x.visitors==='no'||x.access==='members'?'只给会员':'能不能去，官网没写'};
 // 详情底部的主按钮：nav 导航 / join 报名链接 / site 官网 / '' 不放。能直接去的就导航过去；要报名 / 订位的依次找报名链接、官网、导航；只给会员的只给官网
 const snAct=(x,has)=>{const g=snGroup(x),order=g==='go'?['nav','site']:g==='ask'?['join','site','nav']:['site'];return order.find(k=>has[k])||''};
-// ---- 固定场（方案 俱乐部主页与点评_产品方案.md §2；界面叫「收藏」）：本机记录 mine = { 场次号: {name, start, end, wd, fixed:true} } ----
-// 本机存的东西可能是坏的 / 旧的：只认形状对的
-function snCleanMine(o){const out={};if(!o||typeof o!=='object')return out;Object.keys(o).forEach(k=>{const m=o[k];if(!/^\d{1,9}$/.test(k)||!m||typeof m!=='object'||m.fixed!==true)return;
-  out[k]={name:String(m.name||'').slice(0,80),start:snMin(m.start)==null?null:m.start,end:snMin(m.end)==null?null:m.end,wd:/^周[日一二三四五六]$/.test(m.wd||'')?m.wd:'',fixed:true}});return out}

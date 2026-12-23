@@ -1,6 +1,6 @@
 // Club Social Night（ADR 0034 S3，0630 规则 / 0631 页面 / 0632 外壳 / 场边 0069）：真实模式（nanbanqiu.app）+ 假接口，手机和电脑各走一遍。
 // 要证明的事（12-23 第二次改版：俱乐部场次和球友局同一个列表、同一张地图）：① 开关关 = 发现页和地图和没这功能时一字不差，没有详情页、不发请求；
-// ② 当天列表按时间混排，只给会员 / 没写时间 / 太旧 / 超出距离的不列，每段先露 3 家、其余折叠，收藏的排段首；③ 详情：返回、电脑 Esc / 遮罩都关，#/social 落到发现页；
+// ② 当天列表按时间混排，只给会员 / 没写时间 / 太旧 / 超出距离的不列，球友局在前、俱乐部收成可折叠的一组（够 2 局默认收起）；③ 详情：返回、电脑 Esc / 遮罩都关，#/social 落到发现页；
 // ④ 地图同一天两类（图钉形状不同、叠住缩点、手机卡片横滑）；⑤ 熄灭 / 失败 / 定位带 lat lng km；⑥ 预览站 ?snnow= ?sndemo=，正式站不认；⑦ 没有脚本错误。
 const { chromium } = require('playwright'); const M = require('../lib/side_net_mock.js'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -20,13 +20,12 @@ const H = 3600e3;
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const errs = [];
   // at = 把页面时钟拨到当天几点（相对测试时钟 15:10）；host = 换域名（预览站）
-  const open = async ({ web = false, flag = '1', at = '18:00', url = '/#/', host = 'nanbanqiu.app', api = {}, loc = null, items = ITEMS, mine = null } = {}) => {
+  const open = async ({ web = false, flag = '1', at = '18:00', url = '/#/', host = 'nanbanqiu.app', api = {}, loc = null, items = ITEMS } = {}) => {
     const ctx = await b.newContext(web ? { viewport: { width: 1440, height: 900 } } : { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     if (flag !== null) await ctx.addInitScript(v => localStorage.setItem('nbq_ff_social', v), flag);
     if (loc) await ctx.addInitScript(l => localStorage.setItem('nbq_loc', JSON.stringify({ city: 'melbourne', ...l, t: Date.now(), acc: 30 })), loc);
     const [h, m] = at.split(':').map(Number), off = (h * 60 + m - (15 * 60 + 10)) * 6e4;
     await ctx.addInitScript(o => { const D = Date, n = D.now.bind(D); class FD extends D { constructor(...a) { a.length ? super(...a) : super(n() + o) } static now() { return n() + o } } window.Date = FD }, off);
-    if (mine !== null) await ctx.addInitScript(v => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('nbq_sn_mine', v) } }, typeof mine === 'string' ? mine : JSON.stringify(mine));
     const pg = await ctx.newPage(); pg.on('pageerror', e => errs.push((web ? 'Web ' : 'PWA ') + e.message + ' ' + String(e.stack).split('\n').slice(1, 4).join(' ')));
     await M.install(pg, { DIR, html: web ? '南伴球_Web.html' : '南伴球_PWA.html' });
     const S = { log: [], fail: api.fail || 0, off: !!api.off, delay: api.delay || 0 };
@@ -66,7 +65,8 @@ const H = 3600e3;
     if (band !== undefined) els = [els[band]];
     return els.filter(Boolean).flatMap(e => [...e.querySelectorAll(web ? '.gc' : '.gr')].map(r => r.querySelector('.num').textContent + ' ' + (r.querySelector(web ? '.gc-v' : '.gr-m b') || {}).textContent)) }, [web, band]);
   const clubRows = pg => E(pg, () => [...document.querySelectorAll('.row-csn')].filter(r => !r.closest('.ag-cell') || r.closest('.ag-cell.today')).map(r => r.textContent.replace(/\s+/g, ' ').trim()));
-  const stored = pg => E(pg, () => JSON.parse(localStorage.getItem('nbq_sn_mine') || '{}'));
+  const fold = (pg, web) => txt(pg, view(web) + ' [data-csn-fold$="-ev"]');
+  const unfold = async (pg, web) => { await pg.click(view(web) + ' [data-csn-fold$="-ev"][aria-expanded="false"] >> nth=0'); await pg.settle(300) };
   const txt = (pg, sel) => E(pg, s => [...document.querySelectorAll(s)].map(e => e.textContent).join(' | '), sel);
   const det = pg => E(pg, () => (document.getElementById('snDet') || {}).textContent || '');
   // 画面指纹：日程 / 地图容器里的文字结构（去掉地图瓦片自己生成的部分）
@@ -88,44 +88,43 @@ const H = 3600e3;
 
     // ② 当天列表：混排、过滤、折叠
     let { pg, ctx, S } = await open({ web, items: WEEK, url: '/#/social' });
-    await disc(pg); await wait(pg, () => !!document.querySelector('.row-csn'));
+    await disc(pg); await wait(pg, () => !!document.querySelector('.row-csn,.csn-fold'));
     T(F + ' #/social 落到发现页：没有列表页，地址收掉', !(await shown(pg)) && await E(pg, () => !/social/.test(location.hash) && !document.querySelector('.csn-seg,.csn-title')), await E(pg, () => location.hash));
     T(F + ' 请求：取今天起 7 天、全部门槛；没定位不带坐标', S.log.some(x => x.p === '/api/social' && x.q.days === '7' && x.q.all === '1' && !('lat' in x.q)), S.log);
+    const all = () => clubRows(pg), ex = () => E(pg, v => [...document.querySelectorAll(v + ' [data-csn-fold$="-ev"]')].map(b => b.getAttribute('aria-expanded'))[0], view(web));
+    T(F + ' 晚上有 2 局球友局：Club Social 默认收起成一行「Club Social 7 家」', (await all()).length === 0 && (await rows(pg, web)).length === 2 && /Club Social7 家/.test(await fold(pg, web)) && (await ex()) === 'false', [await fold(pg, web), await rows(pg, web)]);
+    await unfold(pg, web);
     let ev = await rows(pg, web);
-    T(F + ' 晚上这一段按时间混排：球局和俱乐部在一起，先露 3 家能直接去、近的', ev.filter(r => /Courts/.test(r)).length === 2 && ev.filter(r => / TC/.test(r)).length === 3 && JSON.stringify(ev) === JSON.stringify([...ev].sort()), ev);
-    const all = () => clubRows(pg);
+    const clubsOnly = ev.filter(r => !/Courts/.test(r));
+    T(F + ' 点开：球友局在前，俱乐部 7 家跟在后面、按时间排', /Courts/.test(ev[0]) && /Courts/.test(ev[1]) && clubsOnly.length === 7 && JSON.stringify(clubsOnly.map(r => r.slice(0, 5))) === JSON.stringify(clubsOnly.map(r => r.slice(0, 5)).sort()), ev);
     T(F + ' 只给会员的、没写时间的、太旧的不列', !(await all()).some(r => /Albert|No Time|Old Data/.test(r)), await all());
-    T(F + ' 俱乐部行：有「俱乐部」标记和费用，不写缺几人；费用没写 =「费用待定」', (await all()).every(r => /俱乐部/.test(r) && /\$\d+|费用待定|免费/.test(r) && !/缺\d/.test(r)), await all());
-    T(F + ' 其余折叠成一行「另外 N 家俱乐部」', /另外 4 家俱乐部/.test(await txt(pg, view(web) + ' [data-exp*="-csn-"]')), await txt(pg, view(web) + ' [data-exp*="-csn-"]'));
-    await pg.click(view(web) + ' [data-exp="0-csn-ev"]'); await pg.settle(300);
+    T(F + ' 俱乐部行：有费用，不写缺几人；费用没写 =「费用待定」', (await all()).every(r => /\$\d+|费用待定|免费/.test(r) && !/缺\d|收藏/.test(r)), await all());
     const c6 = await all();
-    T(F + ' 点开：7 家都在；要报名的标「需预订」，能直接去的不打标签', c6.length === 7 && /需预订/.test(c6.find(r => /Carlton/.test(r))) && !/需/.test(c6.find(r => /Mentone/.test(r))), c6);
+    T(F + ' 要报名的标「需预订」，能直接去的不打标签', /需预订/.test(c6.find(r => /Carlton/.test(r))) && !/需/.test(c6.find(r => /Mentone/.test(r))), c6);
     T(F + ' 快开始的写「N 分钟 / 小时后开始」', /1 小时后开始/.test(c6.find(r => /Patterson/.test(r))), c6);
     T(F + ' 版面不横向溢出，长俱乐部名省略不撑开', await E(pg, () => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('.row-csn')].every(c => c.scrollWidth <= c.clientWidth + 1)));
+    await E(pg, () => snRedraw()); await pg.settle(300);
+    T(F + ' 重画以后还是展开的', (await ex()) === 'true' && (await all()).length === 7);
     // 每分钟 / 切回前台：开始了写「已开始」，都结束了就没了
     await later(pg, 105); await pg.settle(300);
     T(F + ' 19:45 切回前台：开始了的写「已开始」', /已开始/.test((await all()).find(r => /Mentone/.test(r)) || ''), await all());
     await later(pg, 106); await pg.settle(300);
     T(F + ' 21:31：今天的俱乐部都结束了，从列表消失', (await all()).length === 0, await all()); await ctx.close();
 
-    // ②' 距离：和球局同一个圈；收藏的不受距离限制、排段首
-    const fx = { name: 'Patterson Lakes TC', start: '19:00', end: null, wd: '周三', fixed: true };
-    ({ pg, ctx } = await open({ web, items: WEEK, mine: { 7: { ...fx, name: 'Very Long', start: '20:00' }, 2: fx } }));
-    await disc(pg, { radius: 2 }); await wait(pg, () => !!document.querySelector('.row-csn'));
+    // ②' 距离：和球局同一个圈
+    ({ pg, ctx } = await open({ web, items: WEEK }));
+    await disc(pg, { radius: 2, games: false }); await wait(pg, () => !!document.querySelector('.row-csn,.csn-fold'));
     const near = await clubRows(pg);
-    T(F + ' 距离 2 km：圈内的 Carlton + 圈外收藏的两场', near.length === 3 && near.filter(r => /已收藏/.test(r)).length === 2 && near.some(r => /Carlton/.test(r)), near);
-    await disc(pg); await pg.settle(200);
-    T(F + ' 收藏的排当段最前（在更早的球局和俱乐部前面）', /Patterson/.test((await rows(pg, web))[0]) && /Very Long/.test((await rows(pg, web))[1]), await rows(pg, web));
-    await E(pg, () => sbaLogout()); await pg.settle(300);
-    T(F + ' 退出登录：收藏清掉', !(await E(pg, () => localStorage.getItem('nbq_sn_mine')))); await ctx.close();
+    T(F + ' 距离 2 km：只剩圈内的 Carlton', near.length === 1 && /Carlton/.test(near[0]), near);
+    await ctx.close();
 
     // ②'' 筛选、没有球局的日子
     ({ pg, ctx } = await open({ web, items: WEEK }));
-    await disc(pg); await wait(pg, () => !!document.querySelector('.row-csn'));
+    await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('.row-csn,.csn-fold'));
     await E(pg, () => { F.types.add('singles'); render() }); await pg.settle(300);
-    T(F + ' 开着球局筛选：俱乐部全收进折叠行', (await clubRows(pg)).length === 0 && /另外 7 家俱乐部/.test(await txt(pg, view(web) + ' [data-exp="0-csn-ev"]')), await clubRows(pg));
+    T(F + ' 开着球局筛选：默认收起并写「不受筛选影响」', (await clubRows(pg)).length === 0 && /7 家 · 不受筛选影响/.test(await fold(pg, web)), await fold(pg, web));
     await E(pg, () => { F.types.clear() }); await disc(pg, { games: false });
-    T(F + ' 没有球友局：俱乐部照列', (await clubRows(pg)).length === 3 && !/这几天还没有球局|这天还没有球局/.test(await txt(pg, view(web))), await txt(pg, view(web)));
+    T(F + ' 没有球友局：Club Social 默认展开', (await clubRows(pg)).length === 7 && !/这几天还没有球局|这天还没有球局/.test(await txt(pg, view(web))), await txt(pg, view(web)));
     if (!web) {
       T('PWA 写一句「这天还没有球友局 · 发起一局」', /这天还没有球友局发起一局/.test(await txt(pg, '#calView .csn-nogame')), await txt(pg, '#calView'));
       T('PWA 日期条：只有俱乐部的日子是空心点', await E(pg, () => !!document.querySelector('#week .wd[data-day="0"] i .c') && !!document.querySelector('#week .wd[data-day="3"] i .c') && !document.querySelector('#week .wd[data-day="5"] i .c')));
@@ -136,7 +135,7 @@ const H = 3600e3;
 
     // ③ 详情
     ({ pg, ctx, S } = await open({ web }));
-    await disc(pg); await wait(pg, () => !!document.querySelector('.row-csn'));
+    await disc(pg); await wait(pg, () => !!document.querySelector('.row-csn,.csn-fold')); await unfold(pg, web);
     await pg.click(view(web) + ' [data-csn-open="1"] >> nth=0'); await wait(pg, () => location.hash === '#/social/1' && /到了去会所登记/.test((document.getElementById('snDet') || {}).textContent || ''));
     T(F + ' 点一下直接进详情（今晚 19:30，不写结束时间；能直接去 = 主按钮导航；官网进来源行）', (await shown(pg)) && await E(pg, () => { const d = document.getElementById('snDet'); return /19:30/.test(d.textContent) && !/21:30/.test(d.textContent) && !d.querySelector('.csn-nav') && /能去，不用报名非会员 \$10/.test(d.querySelector('.csn-sum').textContent) && /打法双打场地人造草 \/ 红土 · 6 片 · 有灯光带什么球拍提供灯光、球/.test(d.querySelector('.csn-kv').textContent) &&
       /google\.[a-z.]+\/maps|maps\.apple|maps\.google/.test((d.querySelector('.csn-bar [data-act="nav"]') || {}).href || '') && (d.querySelector('.csn-site') || {}).href === 'https://example.org/social' }), await det(pg));
@@ -161,17 +160,14 @@ const H = 3600e3;
     T(F + ' 直接打开没写开始时间的那场：写「时间待定」', await E(pg, () => /时间待定/.test((document.querySelector('#snDet .csn-when') || {}).textContent || '')));
     T(F + ' 场地信息查不到：不显示「场地」，不写没灯', !/场地|没灯|无灯/.test(await det(pg)), await det(pg)); await ctx.close();
 
-    // 分享、收藏、主按钮
+    // 分享、主按钮
     ({ pg, ctx } = await open({ web }));
-    await disc(pg); await wait(pg, () => !!document.querySelector('.row-csn'));
+    await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('.row-csn,.csn-fold'));
     await E(pg, () => { window.__sh = []; Object.defineProperty(navigator, 'share', { configurable: true, value: d => { window.__sh.push(d); return Promise.resolve() } }) });
-    await pg.click(view(web) + ' [data-csn-open="1"] >> nth=0'); await wait(pg, () => !!document.querySelector('#snDet [data-csn="fav"]'));
+    await pg.click(view(web) + ' [data-csn-open="1"] >> nth=0'); await wait(pg, () => !!document.querySelector('#snDet [data-csn="share"]'));
     await pg.click('#snDet [data-csn="share"]'); await pg.settle(200);
     T(F + ' 分享：带时间、俱乐部和这场的链接', await E(pg, () => { const d = window.__sh[0]; return !!d && /周三 19:30 Mentone TC/.test(d.title) && /#\/social\/1$/.test(d.url) }), await E(pg, () => window.__sh));
-    await pg.click('#snDet [data-csn="fav"]'); await pg.settle(300);
-    T(F + ' 收藏：变「已收藏」、记在本机，发现页那行排最前', (await txt(pg, '#snDet [data-csn="fav"]')) === '已收藏' && (await stored(pg))['1'].fixed === true && /Mentone/.test((await rows(pg, web))[0]), await rows(pg, web));
-    await pg.click('#snDet [data-csn="fav"]'); await pg.settle(200);
-    T(F + ' 再点一下：取消收藏', (await txt(pg, '#snDet [data-csn="fav"]')) === '收藏' && !(await stored(pg))['1']);
+    T(F + ' 详情没有收藏按钮', await E(pg, () => !document.querySelector('#snDet [data-csn="fav"]') && !/收藏/.test(document.getElementById('snDet').textContent)));
     await ctx.close();
     for (const [no, act, label, href] of [[3, 'join', '去官网预订', /^https:\/\/example\.org\/book$/], [4, 'site', '看俱乐部官网', /^https:\/\/example\.org\/social$/]]) {
       ({ pg, ctx } = await open({ web, url: '/#/social/' + no, items: WEEK }));
@@ -180,22 +176,15 @@ const H = 3600e3;
       T(F + ' ' + no + ' 号的主按钮：' + label + '，只有一个，导航在地点旁', a.n === 1 && a.t === label && href.test(a.h) && a.nav, a);
       T(F + ' ' + no + ' 号：接口给了邮箱也没有邮件入口', await E(pg, () => !document.querySelector('#snDet a[href^="mailto:"]') && !/邮件/.test(document.getElementById('snDet').textContent))); await ctx.close();
     }
-    ({ pg, ctx } = await open({ web, url: '/#/social/99', items: WEEK, mine: { 99: fx } }));
-    await wait(pg, () => !!document.querySelector('#snDet [data-csn="unfix"]'));
-    await pg.click('#snDet [data-csn="unfix"]'); await pg.settle(300);
-    T(F + ' 收藏的那场已经下线：详情里能移掉', !(await stored(pg))['99'] && /不在了/.test(await det(pg))); await ctx.close();
-    ({ pg, ctx } = await open({ web, items: WEEK, mine: '{坏的' })); await disc(pg); await wait(pg, () => !!document.querySelector('.row-csn'));
-    T(F + ' 本机记录是坏的：列表照常', (await clubRows(pg)).length === 3 && !(await clubRows(pg)).some(r => /已收藏/.test(r))); await ctx.close();
-
     // ④ 地图：同一天两类
     ({ pg, ctx } = await open({ web, items: WEEK }));
-    await disc(pg); await wait(pg, () => !!document.querySelector('.row-csn')); await toMap(pg, web);
+    await disc(pg); await wait(pg, () => !!document.querySelector('.row-csn,.csn-fold')); await toMap(pg, web);
     await wait(pg, () => document.querySelectorAll('#mapEl .csn-pin').length >= 3);
     const pins = await E(pg, () => ({ club: [...document.querySelectorAll('#mapEl .csn-pin')].map(p => p.textContent), game: document.querySelectorAll('#mapEl .pin').length, round: getComputedStyle(document.querySelector('#mapEl .csn-pin')).borderTopLeftRadius }));
     T(F + ' 地图：球局和当天俱乐部都在（俱乐部 7 家全画，不受每段 3 家限制），胶囊形图钉', pins.club.length === 7 && pins.game >= 1 && parseFloat(pins.round) > 100 && pins.club.some(t => /Mentone TC19:30/.test(t)), pins);
     T(F + ' 只给会员的不上地图', !pins.club.some(t => /Albert/.test(t)));
     if (web) {
-      T('Web 图例多一项「俱乐部」', /俱乐部/.test(await txt(pg, '.mapleg')));
+      T('Web 图例多一项「Club Social」', /Club Social/.test(await txt(pg, '.mapleg')));
       await E(pg, () => [...document.querySelectorAll('#mapEl .csn-pin')].find(p => /20:00/.test(p.textContent)).closest('.leaflet-marker-icon').click()); await wait(pg, () => location.hash === '#/social/7');
       T('Web 点俱乐部图钉：右边滑出详情', (await shown(pg)) && /Very Long/.test(await det(pg)));
       await E(pg, () => snLeave()); await pg.settle(600); await E(pg, () => MAP.lf.setZoom(9, { animate: false })); await pg.settle(600);
@@ -234,7 +223,7 @@ const H = 3600e3;
     T(F + ' 服务器熄灭（403 social_off）：发现页只有球局', (await clubRows(pg)).length === 0 && (await rows(pg, web)).length === 2); await ctx.close();
     ({ pg, ctx } = await open({ web, api: { fail: 99 } })); await disc(pg); await pg.settle(500);
     T(F + ' 接口失败：不挡首页', (await clubRows(pg)).length === 0 && (await rows(pg, web)).length === 2); await ctx.close();
-    ({ pg, ctx, S } = await open({ web, loc: { lat: -37.98, lng: 145.06, label: 'Mentone', source: 'gps' } })); await disc(pg, { radius: 20 }); await wait(pg, () => !!document.querySelector('.row-csn'));
+    ({ pg, ctx, S } = await open({ web, loc: { lat: -37.98, lng: 145.06, label: 'Mentone', source: 'gps' } })); await disc(pg, { radius: 20 }); await wait(pg, () => !!document.querySelector('.row-csn,.csn-fold'));
     T(F + ' 有定位：请求带 lat / lng / km=30', S.log.some(x => x.p === '/api/social' && x.q.lat === '-37.98000' && x.q.lng === '145.06000' && x.q.km === '30'), S.log);
     await E(pg, () => { F.radius = 50; setLoc(-37.81, 144.96, 'Carlton', 'gps', 30) }); await pg.settle(600);
     T(F + ' 换位置 / 放大距离：按新位置重取，km 跟着放大', (l => l.q.lat === '-37.81000' && l.q.km === '50')(S.log.filter(x => x.p === '/api/social').slice(-1)[0]), S.log.slice(-1));
@@ -243,11 +232,11 @@ const H = 3600e3;
   const clubs = pg => E(pg, () => [...document.querySelectorAll('.row-csn')].map(r => r.textContent));
   const who = (cs, n) => cs.find(c => c.includes(n)) || '';
   // ⑥ 预览站 ?snnow= 调时间（给真机看晚上的样子）；正式站不认
-  let { pg, ctx } = await open({ host: 'snight.nanbanqiu-preview.pages.dev', url: '/?snnow=19:45#/', flag: null }); await disc(pg); await wait(pg, () => !!document.querySelector('.row-csn'));
+  let { pg, ctx } = await open({ host: 'snight.nanbanqiu-preview.pages.dev', url: '/?snnow=19:45#/', flag: null }); await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('.row-csn,.csn-fold'));
   T('预览站：开关默认开，?snnow=19:45 → 已开始', await E(pg, () => NBQ_ENV === 'staging' && NBQ_SOCIAL_ON) && (await clubs(pg)).some(c => c.includes('已开始')), await clubs(pg)); await ctx.close();
-  ({ pg, ctx } = await open({ host: 'snight.nanbanqiu-preview.pages.dev', url: '/?sndemo=1#/', flag: null, api: { off: true } })); await disc(pg, { radius: 20 }); await wait(pg, () => !!document.querySelector('.row-csn'));
-  T('预览站 ?sndemo=1：用演示数据（默认 20 km 里也够看到折叠），不发 social 请求', /演示数据/.test(await txt(pg, '#calView')) && /另外 \d 家俱乐部/.test(await txt(pg, '#calView')), await txt(pg, '#calView')); await ctx.close();
-  ({ pg, ctx } = await open({ url: '/?snnow=19:45&sndemo=1#/' })); await disc(pg); await wait(pg, () => !!document.querySelector('.row-csn'));
+  ({ pg, ctx } = await open({ host: 'snight.nanbanqiu-preview.pages.dev', url: '/?sndemo=1#/', flag: null, api: { off: true } })); await disc(pg, { radius: 20, games: false }); await wait(pg, () => !!document.querySelector('.row-csn,.csn-fold'));
+  T('预览站 ?sndemo=1：用演示数据（默认 20 km 里也有），不发 social 请求', /演示数据/.test(await txt(pg, '#calView')) && /Club Social\d 家/.test(await txt(pg, '#calView')), await txt(pg, '#calView')); await ctx.close();
+  ({ pg, ctx } = await open({ url: '/?snnow=19:45&sndemo=1#/' })); await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('.row-csn,.csn-fold'));
   T('正式站：不认 ?snnow= 和 ?sndemo=（还是傍晚 6 点、真实数据）', !who(await clubs(pg), 'Patterson').includes('已开始') && who(await clubs(pg), 'Patterson').includes('1 小时后开始'), await clubs(pg)); await ctx.close();
   ({ pg, ctx } = await open({ flag: null, url: '/#/social' }));
   T('正式站默认：开关关', await E(pg, () => !NBQ_SOCIAL_ON && !document.getElementById('snPage'))); await ctx.close();

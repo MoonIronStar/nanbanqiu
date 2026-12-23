@@ -3,15 +3,12 @@
 // 直接打开 #/social 链接：这次不弹位置授权，免得盖住页面（同地图）
 {const _r=anRoute;anRoute=function(){if(NBQ_SOCIAL_ON&&snAt())LOC.asked=true;return _r.apply(this,arguments)}}
 function snRow(o){const t=snText(o),x=o.x;
-  return `<button class="gr row-csn${o.fav?' fav':''}" data-csn-open="${+x.no}"><div class="gr-t"><b class="num">${esc(x.start)}</b></div>
-    <div class="gr-m"><b>${esc(t.name)}</b><span>${snMark(o)}${t.now?`<em>${esc(t.now)}</em> `:''}${esc(t.sub)}</span></div><div class="gr-r"><span class="csn-fee">${esc(t.fee)}</span></div></button>`}
-// 第 off 天各时段：mix(球局, 画法) = 收藏的场在最前，其余和球局按开始时间混排；more = 另外几家俱乐部
+  return `<button class="gr row-csn" data-csn-open="${+x.no}"><div class="gr-t"><b class="num">${esc(x.start)}</b></div>
+    <div class="gr-m"><b>${esc(t.name)}</b><span>${t.now?`<em>${esc(t.now)}</em> `:''}${esc(t.sub)}</span></div><div class="gr-r"><span class="csn-fee">${esc(t.fee)}</span></div></button>`}
+// 第 off 天各时段：球友局在前，Club Social 收成一组跟在后面
 function snBands(off){const all=snOn(off);if(!all.length)return null;const out={};
   BANDS.forEach(b=>{const list=all.filter(o=>{const h=Math.floor(snMin(o.x.start)/60);return h>=b[3]&&h<b[4]});if(!list.length)return;
-    const p=snPick(list,snFiltered()),key=off+'-csn-'+b[0],open=UI.exp.has(key),min=c=>cwOf(c.start).getHours()*60+cwOf(c.start).getMinutes();
-    out[b[0]]={mix:(games,draw)=>p.top.map(snRow).join('')+games.map(c=>({t:min(c),h:draw(c)})).concat(p.show.map(o=>({t:snMin(o.x.start),h:snRow(o)}))).sort((a,b)=>a.t-b.t).map(r=>r.h).join(''),
-      more:p.more?(open?p.rest.map(snRow).join('')+`<button class="morebtn" data-exp="${key}">收起俱乐部</button>`
-        :`<button class="morebtn" data-exp="${key}">另外 ${p.more} 家俱乐部<svg><use href="#i-down"/></svg></button>`):''}});
+    out[b[0]]={mix:(games,draw)=>games.map(draw).join(''),more:n=>snGroupHTML(off,b[0],list,n,snRow)}});
   const game=api.list().some(c=>dOff(c.start)===off&&!c.past);
   out.foot=(game?'':`<div class="csn-nogame"><span>${snFiltered()?'当前条件下，这天没有球友局':'这天还没有球友局'}</span><button class="csn-link" data-a="create">发起一局</button></div>`)+snDemoNote();
   return out}
@@ -24,7 +21,7 @@ function snMapMix(games){const list=snOn(UI.day).filter(o=>!o.x.venue||o.x.venue
   const min=c=>cwOf(c.start).getHours()*60+cwOf(c.start).getMinutes(),cards=Array.from(car.children);
   pins.slice().sort((a,b)=>snMin(a.start)-snMin(b.start)).forEach(p=>{const o=list.find(o=>o.x===p.xs[0]),t=snText(o),el=document.createElement('div');
     el.className='mcard csn-mcard';el.dataset.sel='sn:'+p.key;el.dataset.csnOpen=o.x.no;el.dataset.t=snMin(p.start);
-    el.innerHTML=`<div class="mc-top"><span class="eyebrow">${esc(snDay(o.x.date,o.c,o.x))} ${esc(p.start)}</span><span class="csn-fee">${esc(t.fee)}</span></div><b class="mc-t">${esc(t.name)}</b><div class="mc-s">${snMark(o)}${t.now?`<em>${esc(t.now)}</em> `:''}${esc(t.sub)}</div>${p.xs.length>1?`<div class="mc-s">这天还有 ${p.xs.length-1} 场</div>`:''}`;
+    el.innerHTML=`<div class="mc-top"><span class="eyebrow">Club Social · ${esc(snDay(o.x.date,o.c,o.x))} ${esc(p.start)}</span><span class="csn-fee">${esc(t.fee)}</span></div><b class="mc-t">${esc(t.name)}</b><div class="mc-s">${t.now?`<em>${esc(t.now)}</em> `:''}${esc(t.sub)}</div>${p.xs.length>1?`<div class="mc-s">这天还有 ${p.xs.length-1} 场</div>`:''}`;
     const next=cards.find(c=>{const g=c.dataset.sel&&!c.dataset.t&&api.get(c.dataset.sel);return g?min(g)>+el.dataset.t:+c.dataset.t>+el.dataset.t});car.insertBefore(el,next||null)});
   if(!snSelKey()||!pins.some(p=>p.key===snSelKey())){if(games.length){if(snSelKey())UI.sel=games[0].id;return}UI.sel='sn:'+pins[0].key}
   snSelect(UI.sel,false);const el=Array.from(car.children).find(c=>c.dataset.sel===UI.sel);if(el)car.scrollLeft+=el.getBoundingClientRect().left-car.getBoundingClientRect().left-16}

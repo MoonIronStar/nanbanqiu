@@ -34,10 +34,11 @@
 @media (prefers-reduced-motion:reduce){.csn-det{transition:none!important}}
 /* 发现页里的俱乐部行 / 卡：底色浅一档、虚一点的左边，费用代替缺几人 */
 .row-csn{border:1px solid var(--line)}
-.row-csn.fav{border-color:var(--g)}
 .row-csn em,.csn-mcard em{font-style:normal;font-weight:600;color:var(--g)}
-.csn-mark{display:inline-block;margin-right:6px;padding:0 5px;border-radius:5px;background:var(--line2);color:var(--ink2);font-size:11px;font-style:normal;font-weight:600;line-height:16px}
-.csn-mark.fav{background:var(--g);color:#fff}
+.csn-group{display:flex;flex-direction:column;gap:inherit}
+.csn-fold{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:0 4px;text-align:left;color:var(--ink2);font-size:13px}
+.csn-fold b{color:var(--g);font-size:14px}.csn-fold span{color:var(--mut)}.csn-fold svg{margin-left:auto;flex:none;transition:transform .15s}
+.csn-fold[aria-expanded="true"] svg{transform:rotate(180deg)}.csn-fold:focus-visible{outline:2px solid var(--g)}
 .csn-fee{font-size:14px;font-weight:600;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .csn-nogame{display:flex;align-items:center;justify-content:center;gap:12px;margin:16px 4px 4px;font-size:13px;color:var(--mut)}
 .csn-link{padding:8px 4px;color:var(--g);font-weight:600;font-size:13px}.csn-link:focus-visible{outline:2px solid var(--g)}

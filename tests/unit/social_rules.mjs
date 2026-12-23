@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
-const ctx = vm.createContext({ Map, Array, isFinite, Object, Date, Math, String }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0630-社交夜_规则.js'), 'utf8') + ';Object.assign(this,{snCleanMine,snCan,snAct,SN_FMT,snListed,snPick,snTags,snMin,snGroup,snWalkIn,snWord,snWord2,snEnd,snPhase,snTag,snLeft,snShow,snPins,snFee,snKm,SN_KIND,SN_ACC,SN_VIS,SN_LEVEL,SN_AUD,SN_INC})', ctx);   // const 不挂到沙盒上，手动露出
+const ctx = vm.createContext({ Map, Array, isFinite, Object, Date, Math, String }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0630-社交夜_规则.js'), 'utf8') + ';Object.assign(this,{snCan,snAct,SN_FMT,snListed,snPick,snTags,snMin,snGroup,snWalkIn,snWord,snWord2,snEnd,snPhase,snTag,snLeft,snShow,snPins,snFee,snKm,SN_KIND,SN_ACC,SN_VIS,SN_LEVEL,SN_AUD,SN_INC})', ctx);   // const 不挂到沙盒上，手动露出
 const R = ctx, H = s => R.snMin(s), D = '2026-12-22', TM = '2026-12-23';
 const it = (no, o) => ({ no, date: D, start: '19:30', end: '21:30', access: 'drop_in', visitors: 'yes', fresh: 'fresh', km: 2, venue: { id: 'v' + no }, ...o });
 const M = it(1), P = it(2, { start: '19:00', end: null, km: 6 }), C = it(3, { access: 'booking', km: 22 }), A = it(4, { visitors: 'no', start: '17:30', end: '19:30', km: 18 });
@@ -17,11 +17,11 @@ T('过午夜的活动：23:00–01:00，23:30 进行中', R.snPhase(it(9, { star
 T('过去日子的不列；明天的照列（不看现在几点）', !R.snListed(M, TM, H('18:00')) && R.snListed(it(5, { date: TM, start: '09:00' }), D, H('18:00')));
 T('核对太旧（stale）的不列，aging 照列', !R.snListed(it(9, { fresh: 'stale' }), D, H('18:00')) && R.snListed(it(10, { fresh: 'aging' }), D, H('18:00')));
 T('只给会员 / 能不能去没写 / 没写开始时间的不列；要报名的列', !R.snListed(A, D, H('12:00')) && !R.snListed(it(9, { visitors: 'unknown' }), D, H('12:00')) && !R.snListed(it(9, { start: null }), D, H('12:00')) && R.snListed(C, D, H('12:00')));
-const O = (x, fav = false) => ({ x, fav, dist: x.km }), nos = l => l.map(o => o.x.no).join();
-const BIG = [O(it(1, { km: 9 })), O(it(2, { km: 1, start: '20:00' })), O(it(3, { km: 2, access: 'booking', start: '18:00' })), O(it(4, { km: 3 })), O(it(5, { km: 4 })), O(it(6, { km: 30 }), true)];
-T('一个时段：收藏的排最前；能直接去、近的先露 3 家（按时间排），其余折叠', (() => { const p = R.snPick(BIG, false); return nos(p.top) === '6' && nos(p.show) === '4,5,2' && nos(p.rest) === '3,1' && p.more === 2 })(), R.snPick(BIG, false));
-T('开着球局筛选：俱乐部全折叠（收藏的仍露出）', (() => { const p = R.snPick(BIG, true); return nos(p.top) === '6' && p.show.length === 0 && p.more === 5 })());
-T('同一家两场算一家', (() => { const p = R.snPick([O(M), O(it(7, { venue: { id: 'v1' }, start: '21:00' }))], false); return p.show.length === 2 && p.more === 0 })());
+const O = x => ({ x, dist: x.km }), nos = l => l.map(o => o.x.no).join();
+const BIG = [O(it(1, { km: 9 })), O(it(2, { km: 1, start: '20:00' })), O(it(3, { km: 2, access: 'booking', start: '18:00' })), O(it(4, { km: 3 })), O(it(5, { km: 4 })), O(it(6, { km: 30 }))];
+T('球友局没有或只有 1 局：Club Social 默认展开；2 局起默认收起', R.snPick(BIG, 0, false).open && R.snPick(BIG, 1, false).open && !R.snPick(BIG, 2, false).open);
+T('开着球局筛选：默认收起', !R.snPick(BIG, 0, true).open);
+T('组里全部按开始时间排；同一家两场算一家', (() => { const p = R.snPick([O(it(7, { venue: { id: 'v1' }, start: '21:00' })), O(M)], 0, false); return p.clubs === 1 && p.rows.length === 2 && p.rows[1].x.no === 7 })());
 T('有下午 5 点前开始的说「今天」，都在晚上说「今晚」', R.snWord([it(9, { start: '09:00' })]) === '今天' && R.snWord([M, P]) === '今晚');
 const pins = R.snPins([M, it(7, { venue: { id: 'v1' }, start: '21:00' }), C]);
 T('图钉：同一家两场合成一个，写最早时间；有能直接去的就是绿色', pins.length === 2 && pins[0].xs.length === 2 && pins[0].start === '19:30' && pins[0].go === true && pins[1].go === false);
@@ -35,8 +35,6 @@ for (const [col, map] of [['kind', R.SN_KIND], ['access', R.SN_ACC], ['visitors'
   const v = vals(col); T('词表齐全：' + col, v && v.length > 1 && v.every(k => k in map), { col, v, have: Object.keys(map) });
 }
 T('距离：0.4 → 1 公里内，2.14 → 2.1 公里，24.6 → 25 公里，没有 → 空', R.snKm(0.4) === '1 公里内' && R.snKm(2.14) === '2.1 公里' && R.snKm(24.6) === '25 公里' && R.snKm(null) === '');
-const Mi = o => ({ name: 'A', start: '19:30', end: '21:30', wd: '周二', fixed: true, ...o });
-T('本机记录：坏形状、坏键、没收藏的丢掉', JSON.stringify(Object.keys(R.snCleanMine({ 1: Mi(), x: Mi(), 2: null, 3: Mi({ fixed: false }), 4: Mi({ start: 'x' }) }))) === '["1","4"]' && JSON.stringify(R.snCleanMine('x')) === '{}');
 T('能不能去那一句', R.snCan(M) === '能去，不用报名' && R.snCan(C) === '能去，要先订位' && R.snCan(A) === '只给会员' && R.snCan(it(9, { visitors: 'guest' })) === '要会员带着去' && R.snCan(it(9, { visitors: 'unknown' })) === '能不能去，官网没写');
 const all = { nav: 'n', join: 'j', site: 's' };
 T('主按钮：能直接去 = 导航；要先订位 = 报名链接 → 官网 → 导航；只给会员 = 官网 → 不放；不发邮件（12-23 所有者定）', R.snAct(M, all) === 'nav' && R.snAct(C, all) === 'join' && R.snAct(C, { ...all, join: '' }) === 'site' &&

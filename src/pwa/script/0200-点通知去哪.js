@@ -46,7 +46,7 @@ function renderCal(items){
     h+=`<div class="band" data-b="${b[0]}">${b[1]}</div><div class="glist">${e?e.mix(show,grHTML):show.map(c=>grHTML(c)).join('')}`;
     if(rest.length)h+=open?rest.map(c=>grHTML(c)).join('')+`<button class="morebtn" data-exp="${key}">收起</button>`
       :`<button class="morebtn" data-exp="${key}"><span class="stk">${rest.slice(0,4).map(()=>'<i></i>').join('')}</span>另外 ${rest.length} 局<svg><use href="#i-down"/></svg></button>`;
-    h+=(e?e.more:'')+'</div>'});
+    h+=(e?e.more(list.length):'')+'</div>'});
   if(ex)h+=ex.foot;
   if(ended.length){const ek=UI.day+'-ended';h+=`<div class="glist gend">${UI.exp.has(ek)?ended.map(c=>grHTML(c)).join('')+`<button class="morebtn" data-exp="${ek}">收起</button>`:`<button class="morebtn" data-exp="${ek}">已结束 ${ended.length} 局<svg><use href="#i-down"/></svg></button>`}</div>`}
   $('#calView').innerHTML=h+commHTML();

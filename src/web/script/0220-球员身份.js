@@ -103,12 +103,12 @@ function agendaHTML(all){
   bands.forEach(b=>{h+=`<div class="ag-band${b===nowBand?' now':''}">${b[1]}</div>`;
     days.forEach(o=>{const items=vis.filter(c=>dOff(c.start)===o&&cwOf(c.start).getHours()>=b[3]&&cwOf(c.start).getHours()<b[4]).sort((x,y)=>rank(x)-rank(y));
       const key=o+'-'+b[0],open=UI.exp.has(key),e=ex[o-days[0]]&&ex[o-days[0]][b[0]];let inner='';
-      if(!items.length)inner=e?e.mix([],gcHTML)+e.more:'<div class="ag-empty">·</div>';
+      if(!items.length)inner=e?e.more(0):'<div class="ag-empty">·</div>';
       else{const show=items.slice(0,CELL_MAX),rest=items.slice(CELL_MAX);
         show.sort((x,y)=>x.start-y.start);inner=e?e.mix(show,gcHTML):show.map(gcHTML).join('');
         if(rest.length)inner+=open?rest.sort((x,y)=>x.start-y.start).map(gcHTML).join('')+`<button class="morebtn" data-exp="${key}">收起</button>`
           :`<button class="morebtn" data-exp="${key}"><span class="stk">${rest.slice(0,4).map(()=>'<i></i>').join('')}</span>另外 ${rest.length} 局<svg width="14" height="14"><use href="#i-down"/></svg></button>`
-        if(e)inner+=e.more}
+        if(e)inner+=e.more(items.length)}
       h+=`<div class="ag-cell${o===0?' today':''}">${inner}</div>`})});
   return h+`</div></div><div class="legend"><span><i style="background:#fff;border:1px solid var(--line);box-shadow:inset 3px 0 0 var(--g)"></i>可申请</span><span><i style="width:16px;height:16px;border-radius:50%;background:var(--g);color:#fff;font:600 10px/16px sans-serif;text-align:center;font-style:normal">我</i>我在这局</span><span><i style="background:var(--gss);border:1px solid var(--gs);box-shadow:inset 3px 0 0 var(--g)"></i>等待确认</span><span><i style="background:#ECEFEC"></i>已满 / 已结束</span><span style="margin-left:auto">每格最多显示 ${CELL_MAX} 局，按与你的匹配度排序</span></div>`;
 }

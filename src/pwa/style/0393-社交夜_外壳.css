@@ -3,4 +3,5 @@
 .csn-det{position:absolute;inset:0;padding-top:var(--sb);z-index:1}
 /* 俱乐部行不填白，和球友局拉开 */
 .glist .gr.row-csn{border:0;background:#F6F8F6}
-.glist .gr.row-csn.fav{background:var(--gss)}
+.glist .csn-fold{padding:0 18px;border-top:1px solid var(--line2)}
+.glist>.csn-group:first-child .csn-fold{border-top:0}
