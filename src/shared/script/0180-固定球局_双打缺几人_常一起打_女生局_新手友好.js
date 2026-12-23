@@ -210,10 +210,10 @@ const vpFmt=d=>d<1?Math.max(10,Math.round(d*100)*10)+' m':d.toFixed(1)+' km';
 //   超时（3）自动用更长的时限重试一次；回调只处理第一个结果；浏览器一直不回调（如 Firefox 关掉授权框）60 秒后报 unavailable，之后真来了结果仍照常交给 ok。
 //   ok 多给第 4 个参数 accuracy（米，可能是 undefined）：IP / Wi‑Fi 粗定位常差几公里，调用方据此提示可手选区。
 const GEO_T1=10000,GEO_T2=25000,GEO_DOG=60000,GEO_COARSE=5000;
-function nbqGeoFix(ok,fail){if(!navigator.geolocation)return fail('nogeo');
+function nbqGeoFix(ok,fail){const f0=fail;fail=r=>{GEO_LAST=r;f0(r)};if(!navigator.geolocation)return fail('nogeo');
   let done=false,told=false,dog=0;const stop=()=>{done=true;clearTimeout(dog)};
   const good=p=>{if(done)return;stop();GEO_RUN_OK=true;const{latitude:lat,longitude:lng,accuracy}=p.coords;if(km({lat,lng},CITY)>CITY.km+5)return fail('far');
-    const b=sbGpsNear({lat,lng})||SUBURBS[0];ok(lat,lng,b,accuracy)};
+    GEO_LAST='';const b=sbGpsNear({lat,lng})||SUBURBS[0];ok(lat,lng,b,accuracy)};
   const go=(o,retry)=>navigator.geolocation.getCurrentPosition(good,e=>{if(done)return;const c=e&&e.code;
     if(c===3&&retry)return go({timeout:GEO_T2,maximumAge:6e5},false);stop();const r=c===1?'denied':'unavailable';if(r==='denied'||!told)fail(r)},o);
   dog=setTimeout(()=>{if(!done){told=true;fail('unavailable')}},GEO_DOG);go({timeout:GEO_T1,maximumAge:6e5},true)}
@@ -224,10 +224,10 @@ const geoCoarse=a=>a>GEO_COARSE?'（定位较粗略，约 '+Math.round(a/1000)+'
 function locNoFix(msg){toast(msg+(vpHere()?'，仍按「'+LOC.label+'」附近排':''))}
 // 选球场里的「使用当前位置」：和 requestLocation 同一套语义（setLoc 落地 + 重绘、成功提示、粗定位提示）；失败不改 LOC，文案走 locNoFix（只有已有真实位置才写「仍按…」）。方案 11-30 P2
 function vpLocate(done){
-  nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps',acc);toast('已定位到 '+b.name+geoCoarse(acc));done(true)},
+  nbqGeoFix((lat,lng,b,acc)=>{if(setLoc(lat,lng,b.name,'gps',acc)!==false)toast('已定位到 '+b.name+geoCoarse(acc));done(true)},
     r=>{locNoFix(geoWhy(r));done(false)})}
 // 两端共用（原 PWA / Web 各一份逐字相同，P6 纯搬迁）：setLoc / fallbackLoc / nbqLocQuiet / clubRows；requestLocation 两端只差关层函数，仍各留一份
-function setLoc(lat,lng,label,source,acc){LOC={...LOC,lat,lng,label,source,asked:true,t:Date.now(),acc:acc!=null&&isFinite(acc)?Math.round(acc):null};nbqLocSave();if(MAP.lf)MAP.lf.setView([lat,lng],12);render()}
+function setLoc(lat,lng,label,source,acc){if(source==='gps'&&nbqLocWorse(acc)){toast('这次定位较粗略，仍按「'+LOC.label+'」附近排');return false}LOC={...LOC,lat,lng,label,source,asked:true,t:Date.now(),acc:acc!=null&&isFinite(acc)?Math.round(acc):null};nbqLocSave();if(MAP.lf)MAP.lf.setView([lat,lng],12);render()}
 // 取位置失败的回退：已有真实位置（定位 / 手选 / 主 Club）就保留，只提示；还没有才回到「我的 Club 或城市中心」（11-26：以前一律覆盖，手选的位置也被盖成 CBD）
 function fallbackLoc(msg){if(vpHere()){LOC={...LOC,asked:true};nbqLocSave();toast(msg+'，仍按「'+LOC.label+'」附近排');render();return}
   const v=ME&&myClubIds().length?VEN[myClubIds()[0]]:null;if(v){setLoc(v.lat,v.lng,v.short,'club');toast(msg+'，以 '+v.short+' 为中心')}else{setLoc(CITY.lat,CITY.lng,CITY.center,'default');toast(msg+'，以 '+CITY.center+' 为中心')}}

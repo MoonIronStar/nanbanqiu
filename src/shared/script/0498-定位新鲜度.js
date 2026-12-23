@@ -7,6 +7,7 @@
  *      → 悄悄重取（不会弹系统窗）；否则不调定位（iPhone 桌面 App 会弹授权，11-03 的决定不变）。
  *   ③ 超过 LOC_OLD_MS 还没重取上：首页位置条标「N 天前」+「更新」，选球场 / 场边重新露出「使用当前位置」。点了才去定位。
  *   手选区 / 主 Club（manual / club）是用户自己定的，不过期、不提示。
+ *   ⑤ 精度与失败（S3）：更粗的定位（差 5 倍以上且超过 1 公里）不覆盖 3 小时内更准的；位置条标「约 N km」，离城 / 取不到写明原因。
  *   ④ 隐私（S2，#1563）：存本机只到 3 位小数（约 100 米）；定位来的位置超过 30 天，读回时只留区；退出登录清掉（不分开关）。 */
 const NBQ_LOCFRESH_ON=nbqFF('NBQ_LOCFRESH_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_locfresh');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
 const LOC_FRESH_MS=30*6e4,LOC_OLD_MS=3*36e5;
@@ -20,7 +21,7 @@ function nbqLocPerm(){try{return navigator.permissions&&navigator.permissions.qu
 function nbqLocFresh(){if(!nbqLocStale()||!navigator.geolocation||Date.now()-LOC_BUSY<6e4)return;
   const hint=()=>{if(nbqLocOld()&&!LOC_HINTED){LOC_HINTED=true;render()}};
   const run=()=>{LOC_BUSY=Date.now();const was=LOC.label;
-    nbqGeoFix((lat,lng,b,acc)=>{LOC_BUSY=0;LOC_HINTED=false;setLoc(lat,lng,b.name,'gps',acc);if(b.name!==was)toast('位置已更新到 '+b.name+geoCoarse(acc))},()=>{LOC_BUSY=0;hint()})};
+    nbqGeoFix((lat,lng,b,acc)=>{LOC_BUSY=0;LOC_HINTED=false;if(setLoc(lat,lng,b.name,'gps',acc)!==false&&b.name!==was)toast('位置已更新到 '+b.name+geoCoarse(acc))},()=>{LOC_BUSY=0;hint()})};
   if(GEO_RUN_OK)return run();
   nbqLocPerm().then(st=>{if(st==='granted')run();else hint()})}
 if(typeof document!=='undefined'){document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')nbqLocFresh()});addEventListener('pageshow',e=>{if(e.persisted)nbqLocFresh()})}
@@ -32,3 +33,11 @@ const LOC_DROP_MS=30*864e5;
 const nbqLocDp=v=>NBQ_LOCFRESH_ON&&LOC.source==='gps'?Math.round(v*1000)/1000:v;   // 只管落盘；内存里刚取到的仍用原值算距离
 function nbqLocExpire(){if(!nbqLocStale(LOC_DROP_MS))return;const s=SUBURBS.find(x=>x.name===LOC.label)||CITY;LOC={...LOC,lat:s.lat,lng:s.lng,acc:null};nbqLocSave()}
 function nbqLocClear(){try{localStorage.removeItem('nbq_loc')}catch(e){}LOC={label:CITY.center,lat:CITY.lat,lng:CITY.lng,source:'default',asked:LOC.asked}}   // 共用手机：下一个人看不到上一个人常在哪；asked 保留，当场不再弹定位
+
+// 精度与失败（S3，方案 §5）。1 公里下限：5 米换成 60 米也是「差 5 倍以上」，但人可能已经换了地方，不能拦
+let GEO_LAST='';   // 最近一次取位置失败的原因（0180 nbqGeoFix 记），成功清空
+const nbqLocWorse=acc=>!!(NBQ_LOCFRESH_ON&&LOC.source==='gps'&&LOC.acc!=null&&!nbqLocOld()&&acc>1000&&acc>5*LOC.acc);
+function nbqLocNote(){if(!NBQ_LOCFRESH_ON||LOC.source!=='gps')return '';   // 位置条「区 · N km」后面那一小段
+  if(GEO_LAST==='far')return '不在'+CITY.zh+'附近';
+  if(nbqLocOld())return nbqLocAgeTxt()+(GEO_LAST==='unavailable'?' · 取不到':'');
+  return LOC.acc>GEO_COARSE?'约 '+Math.round(LOC.acc/1000)+' km':''}
