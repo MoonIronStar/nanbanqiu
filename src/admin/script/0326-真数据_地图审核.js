@@ -10,9 +10,10 @@ const MPR_KIND={wall:'正式练习墙',spot:'适合对墙打',court:'公共球�
 // 两层一起审（网球墙、公共网球场）；公共球场多一行提交人填的客观信息（取值表同前台 MP_LAYERS.court.attrs）
 const MPR_LAYERS=['wall','court'],MPR_ATTR={fee:{free:'免费',paid:'收费'},book:{walkin:'不用约',book:'要预约'},light:{yes:'有灯',no:'没灯'},surface:{hard:'硬地',syn:'人造草',clay:'红土'}};
 // 自动收集导入的点（20270106_map_import）：来源、档、理由，OSM 编号可点开核对；通过前可改费用 / 预约 / 灯光（导入的多半只有片数）
-const MPR_SRC={osm:'OpenStreetMap'},MPR_WHY={osm_public:'标了免费 / 公开',in_park:'在公园里',council_free:'区政府官网写明免费'};
+// 12-23 公共球场二期：Vicmap 来源、B 档、交叉验证把握、人工核对日期（方案 handoff/public-courts-collector/方案_二期.md §11）
+const MPR_SRC={osm:'OpenStreetMap',vicmap:'Vicmap（州政府）'},MPR_WHY={osm_public:'标了免费 / 公开',in_park:'在公园里',council_free:'区政府官网写明免费',council_public:'区政府写明公共球场（没写免费，费用留空）','check:high':'交叉验证：高（区政府 + OSM + Vicmap）','check:mid':'交叉验证：中（区政府 + 一个位置来源）'};
 // 理由里的网址 = 核验来源（区政府页面，只收 *.vic.gov.au），显示成可点的链接
-const mprWhy=w=>/^https:\/\/[a-z0-9.-]+\.vic\.gov\.au\//.test(w)?`<a href="${esc(w)}" target="_blank" rel="noopener">区政府页面</a>`:esc(MPR_WHY[w]||w);
+const mprWhy=w=>/^https:\/\/[a-z0-9.-]+\.vic\.gov\.au\//.test(w)?`<a href="${esc(w)}" target="_blank" rel="noopener">区政府页面</a>`:/^manual:\d{4}-\d{2}-\d{2}$/.test(w)?esc('人工逐字核对 '+w.slice(7)):esc(MPR_WHY[w]||w);
 const mprSrc=s=>s?`<br><small style="color:var(--mut)">自动收集 · ${esc(MPR_SRC[s.source]||s.source)} · ${esc(s.tier)} 档（${(s.reasons||[]).map(mprWhy).join('、')}）· ${(s.refs||[]).slice(0,4).map(r=>{const m=/^osm:(node|way|relation)\/(\d+)$/.exec(r);return m?`<a href="https://www.openstreetmap.org/${m[1]}/${m[2]}" target="_blank" rel="noopener">${esc(m[1]+' '+m[2])}</a>`:esc(r)}).join(' ')}</small>`:'';
 const mprEdit=(x,i,b)=>x.layer!=='court'?'':['fee','book','light'].map(k=>`<select data-mpr-attr="${i}" data-k="${k}"${b} aria-label="${k}"><option value="">${({fee:'费用',book:'预约',light:'灯光'})[k]}？</option>${Object.entries(MPR_ATTR[k]).map(([v,t])=>`<option value="${v}"${(x.attrs||{})[k]===v?' selected':''}>${t}</option>`).join('')}</select>`).join('');
 const mprAttrsOut=(x,i)=>{const a=Object.assign({},x.attrs||{});document.querySelectorAll(`[data-mpr-attr="${i}"]`).forEach(s=>{if(s.value)a[s.dataset.k]=s.value;else delete a[s.dataset.k]});return a};
@@ -32,9 +33,9 @@ function mprRow(x,i,can){const b=MPR.busy.has(x.id)?' disabled':'',a=`data-i="${
   const feel=(x.posts||[]).map(p=>esc(p.body)).join('<br>')||'（没写感受）';
   const near=(x.near||[]).filter(z=>z.status==='verified');
   const by=x.by?`${esc(x.by.nickname||'已注销')} · 标过 ${+x.by.places} 个，被驳回 ${+x.by.rejected} 个`:'提交人已注销';
-  const map=`https://www.google.com/maps/search/?api=1&query=${+x.lat},${+x.lng}`;
+  const map=`https://www.google.com/maps/search/?api=1&query=${+x.lat},${+x.lng}`,sat=`https://www.google.com/maps/@?api=1&map_action=map&center=${+x.lat},${+x.lng}&zoom=19&basemap=satellite`;   // 卫星图只打开看（交叉验证第 ⑤ 项，审核时人工看球场线），不存数据
   return `<tr><td>${ph||'<small style="color:var(--mut)">没附照片</small>'}</td>
-    <td><b>${esc(x.name||'（没起名字）')}</b> · ${esc(MPR_KIND[x.kind]||x.kind)}${mprAttrs(x.attrs)?`<br><small>${esc(mprAttrs(x.attrs))}</small>`:''}<br><small style="color:var(--mut)">${esc(x.suburb||'')} · <a href="${esc(map)}" target="_blank" rel="noopener">在谷歌地图看位置</a></small>
+    <td><b>${esc(x.name||'（没起名字）')}</b> · ${esc(MPR_KIND[x.kind]||x.kind)}${mprAttrs(x.attrs)?`<br><small>${esc(mprAttrs(x.attrs))}</small>`:''}<br><small style="color:var(--mut)">${esc(x.suburb||'')} · <a href="${esc(map)}" target="_blank" rel="noopener">在谷歌地图看位置</a> · <a href="${esc(sat)}" target="_blank" rel="noopener">看卫星图</a></small>
       ${mprSrc(x.src)}<br>${feel}<br><small style="color:var(--mut)">${x.src&&!x.by?'系统导入，没有提交人':by}</small>
       ${near.length?`<br><small style="color:var(--warn)">附近已有：${near.map(z=>`${esc(z.name||'#'+z.no)}（${+z.m} 米）`).join('、')}</small>`:''}</td>
     <td><div class="rowacts">${mprEdit(x,i,b)}<button class="btn sm p" data-mpr="verify" ${a}>通过</button>
