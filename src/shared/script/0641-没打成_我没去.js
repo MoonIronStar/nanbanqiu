@@ -16,16 +16,18 @@ async function coSave(gid,kind){
   else delete OPTOUT[ME.id+'|'+gid];
   return true}
 const coBtn=(k,label,gid,cls,v='')=>`<button class="${cls}" data-co="${k}" data-g="${gid}"${v?` data-v="${v}"`:''}>${label}</button>`;
+const coTicket=g=>aplCard(g,rcOthers(g,ME.id)[0]);
+const coUntil=g=>{const d=new Date(rcEnd(g)+GR.NS_WIN);return `${relDay(d)} ${hm(d)} 前能撤销`};
 const coSheet=h=>UF_OPEN(`<div class="softno pv-sheet">${h}</div>`);
 function coAsk(gid,kind){const g=GAMES.find(x=>x.id===gid);if(!coOpen(g)||!coMine(g)){toast('只能在开打后到结束 48 小时内说');return}
   const host=g.host_id===ME.id;
-  if(kind==='rain')return coSheet(`<div class="sn-h">这场没打成</div><p class="sn-p">下雨、场地问题、临时作罢。不记任何人爽约。</p>
+  if(kind==='rain')return coSheet(`<div class="sn-h">这场没打成</div>${coTicket(g)}<p class="sn-p">下雨、场地问题、临时作罢。不记任何人爽约。</p>
     <div class="pv-btns">${coBtn('do','我这场没打成（只从我的记录里拿掉）',gid,'btn btn-p w100','rain')}${host?coBtn('do','全场没打成（告诉同局的人）',gid,'btn btn-s w100','off'):''}${coBtn('close','算了',gid,'btn btn-s w100')}</div>`);
-  coSheet(`<div class="sn-h">我没去</div><p class="sn-p">这场不记进你的场次，按临时退出算，不算爽约。</p>
+  coSheet(`<div class="sn-h">我没去</div>${coTicket(g)}<p class="sn-p">这场不记进你的场次，按临时退出算，不算爽约。</p>
     <div class="pv-btns">${coBtn('do','确定',gid,'btn btn-p w100','me')}${coBtn('close','算了',gid,'btn btn-s w100')}</div>`)}
 async function coDo(gid,kind){if(!await coSave(gid,kind)||!ME)return;
-  const t={rain:['这场从你的记录里拿掉了','不影响任何人，也没有人记爽约。'],off:['这场记为没打成','同局的人会收到通知，没有人记爽约。'],me:['好的，这场不记进你的场次','按临时退出算，不算爽约。跟球友说一声吧。']}[kind];
-  coSheet(`<div class="sn-h">${t[0]}</div><p class="sn-p">${t[1]}</p><div class="pv-btns">${coBtn('close','好的',gid,'btn btn-p w100')}${coBtn('undo','撤销',gid,'btn btn-s w100')}</div>`);render()}
+  const t={rain:['这场从你的记录里拿掉了','不影响任何人，也没有人记爽约。'],off:['这场记为没打成','同局的人会收到通知，没有人记爽约。'],me:['好的，这场不记进你的场次','按临时退出算，不算爽约。跟球友说一声吧。']}[kind],g=GAMES.find(x=>x.id===gid);
+  coSheet(`<div class="sn-h">${t[0]}</div>${coTicket(g)}<p class="sn-p">${t[1]}${coUntil(g)}。</p><div class="pv-btns">${coBtn('close','好的',gid,'btn btn-p w100')}${coBtn('undo','撤销',gid,'btn btn-s w100')}</div>`);render()}
 
 NBQ_CALLOFF=NBQ_CALLOFF_ON?{open:coAsk,state:gid=>ME?coOf(gid,ME.id):null}:NBQ_CALLOFF;
 
