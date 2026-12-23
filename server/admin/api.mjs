@@ -489,9 +489,9 @@ export const ROUTES = {
   } },
   'POST /admin/api/map/review': { name: 'map_review', perm: 'map.review', body: true, run: (req, d, b, route) => {
     const x = {}; for (const k of ['name', 'kind', 'into', 'reason']) if (b[k] !== undefined) { if (b[k] !== null && typeof b[k] !== 'string') return fail(bad(), 'map_review'); x[k] = b[k] }
-    if (b.attrs !== undefined) {   // 通过时补客观信息（20270106）：只收「键 → 文字」，取值由库里按图层配置检查
+    if (b.attrs !== undefined) {   // 通过 / 改信息时补客观信息（20270106、20270130）：只收「键 → 文字」，取值由库里按图层配置检查
       if (!b.attrs || typeof b.attrs !== 'object' || Array.isArray(b.attrs) || Object.values(b.attrs).some(v => typeof v !== 'string')) return fail(bad(), 'map_review'); x.attrs = b.attrs }
-    if (!UUID.test(b.id || '') || !['verify', 'merge', 'reject', 'hide'].includes(b.action)) return fail(bad(), 'map_review');
+    if (!UUID.test(b.id || '') || !['verify', 'merge', 'reject', 'hide', 'unmerge', 'edit'].includes(b.action)) return fail(bad(), 'map_review');
     return authed(req, d, route, async db => ({ place: (await db.query('select admin_map_review($1::uuid, $2, $3::jsonb) as r', [b.id, b.action, JSON.stringify(x)])).rows[0].r }), b);
   } },
   // ---------- 球场 social 活动的修改队列（ADR 0034）：球友补充 / 纠错、导入的球场档案都在这里审；规则（版本冲突、回滚、生效后球场结论同步）全在 admin_social_* 里 ----------
