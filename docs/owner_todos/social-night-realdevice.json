@@ -1,1 +1,1 @@
-{"id":"social-night-realdevice","title":"手机看 Club Social Night 预览并在 PR #1777 描述里勾「真机清单」和「合并前」的 3 个真机项；勾完在对话里说一声，AI 跑 land_pr 合并（正式站开关仍关着）","blocks":"Club Social Night 合进 main（#1777）","who":"owner"}
+{"id":"social-night-realdevice","title":"手机看 #1808 预览（含 #1777 全部内容）并勾 #1808 描述里「真机清单」2 项和「合并前」真机项；另看 #1777 描述里那 4 项。勾完在对话里说一声，AI 跑 land_pr 合并并自动跑两个正式库迁移（正式站开关仍关着）","blocks":"Club Social 合进 main（#1808）","who":"owner"}
