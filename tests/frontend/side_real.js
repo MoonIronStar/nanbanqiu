@@ -363,7 +363,7 @@ const { U, NOW } = M;
     // 换账号 / 重画：列表一重画，强调类、分隔线、腾位置的包裹层都跟着清掉
     S.pendingNew = mkN(3); await poll(); await sr('[data-more]').click(); await pg.settle(400);
     await pg.evaluate(() => document.querySelector('#sbHost').shadowRoot.querySelector('[data-topic="brain"]')?.click()); await pg.settle(500);
-    const g5 = await pg.evaluate(() => { const r = document.querySelector('#sbHost').shadowRoot; return r.querySelectorAll('.it.fresh,.nwdiv,[data-s="home"]>.slot').length });
+    const g5 = await pg.evaluate(() => { const r = document.querySelector('#sbHost').shadowRoot; return r.querySelector('[data-sc="home"]').querySelectorAll('.it.fresh,.nwdiv,[data-s="home"]>.slot').length });   // 只数活着的列表：切筛选的淡出克隆（.xfade，没有 data-sc）机器忙时还没撤
     T('#504 重画列表（换筛选 / 换账号同路径）：强调类、分隔线、包裹层一并清理', g5 === 0, g5);
     await pg.emulateMedia({ reducedMotion: 'no-preference' }); S.phDelayBy = null; S.phMock = false }
   // ---- #492 ② 大图弹层里的图过期（410）：读新地址后整格重画，图真的显示 ----
