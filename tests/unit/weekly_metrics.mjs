@@ -1,5 +1,5 @@
 // tools/weekly_metrics.mjs：每周研发指标的计算与告警（11-07）。
-import { compute, render, ledger, fetchAnnots, WIP_LIMIT, isMergeMain, drillDays, DRILL_MAX_DAYS, flagDue } from '../../tools/weekly_metrics.mjs';
+import { compute, render, ledger, fetchAnnots, WIP_LIMIT, isMergeMain, drillDays, DRILL_MAX_DAYS, flagDue, cycle, fetchFirstCommits } from '../../tools/weekly_metrics.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x ? ' ' + JSON.stringify(x) : '')) };
 const now = '2026-11-08T00:00:00Z', at = (h, m = 0) => new Date(Date.parse(now) - h * 3600e3 + m * 60e3).toISOString();
 const run = (o) => ({ path: '.github/workflows/tests.yml', event: 'push', head_branch: 'main', head_sha: 'a', status: 'completed', conclusion: 'success', created_at: at(10), run_started_at: at(10), updated_at: at(10, 10), ...o });
@@ -78,4 +78,21 @@ T('没有问题时写「无」', render(compute({ runs: [], pulls: [], now })).i
   const md3 = render(compute({ runs: [], pulls: [], now: '2026-12-09T22:00:00Z', flagMeta: FM }));
   T('周报提醒写负责人、天数、删除条件', /开关复查：NBQ_A_ON（@u1，已过 8 天；删除条件：开满 4 周）/.test(md3) && /NBQ_B_ON（@u2，6 天后到期/.test(md3) && !/NBQ_C_ON/.test(md3), md3.slice(0, 900));
   T('没传 flagMeta → 不提醒', !/开关复查/.test(render(compute({ runs: [], pulls: [], now: '2026-12-09T22:00:00Z' })))); }
+{ // #1332 真实周期 + 每个 PR 的 CI / 代跑次数
+  const pr = (number, firstH, mergedH) => ({ number, state: 'closed', created_at: at(mergedH + 1), merged_at: at(mergedH), updated_at: at(mergedH), ...(firstH ? { first_commit_at: at(firstH) } : {}) });
+  const P = [pr(1, 12, 2), pr(2, 32, 2), pr(3, 0, 2)];
+  const R = [run({ pull_requests: [{ number: 1 }] }), run({ path: '.github/workflows/tests-fast.yml', pull_requests: [], display_title: 'PR #1 fix' }), run({ pull_requests: [{ number: 2 }] }),
+    run({ pull_requests: [{ number: 2 }], conclusion: 'skipped' }), run({ path: '.github/workflows/local-tests.yml', event: 'workflow_dispatch', display_title: '本机测试代跑 PR #2 @abc', conclusion: 'failure' }),
+    run({ path: '.github/workflows/local-tests.yml', event: 'workflow_dispatch', display_title: '本机测试代跑 PR #2 @def' }), run({ path: '.github/workflows/smoke.yml', display_title: 'PR #2' })];
+  const c = cycle(R, P);
+  T('第一个提交 → 合并：中位 / p90；没取到首个提交的不算', c.n === 2 && c.med === 20 && c.p90 === 30, c);
+  T('每个 PR 的 CI 次数：按 pull_requests 或标题归属；跳过和 smoke 不算', c.ciPrs === 2 && c.ciMed === 1.5 && c.ciMax === 2, c);
+  T('代跑次数和失败次数', c.localPrs === 1 && c.localRuns === 2 && c.localFail === 1, c);
+  const txt = render(compute({ runs: R, pulls: P, now }));
+  T('周报三项都出现', /第一个提交 → 合并 \| 中位 20h \/ p90 30h/.test(txt) && /每个 PR 的 CI 次数 \| 中位 1.5（最多 2）/.test(txt) && /本机测试代跑 \| 2 次（失败 1）/.test(txt), txt.slice(0, 900));
+  T('没有数据时显示 —，不报错', /第一个提交 → 合并 \| 中位 —h/.test(render(compute({ runs: [], pulls: [], now }))));
+  const Q = [pr(1, 0, 2), pr(2, 0, 2), pr(3, 0, 24 * 9)], seen = [];
+  await fetchFirstCommits('o/r', 't', Q, now, 7, async u => { seen.push(u); if (/pulls\/2\//.test(u)) throw new Error('404'); return [{ commit: { author: { date: at(5) } } }] });
+  T('只取窗口内合并的 PR；读不到的跳过', Q[0].first_commit_at === at(5) && !Q[1].first_commit_at && seen.length === 2, seen);
+}
 console.log(`\nweekly_metrics: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
