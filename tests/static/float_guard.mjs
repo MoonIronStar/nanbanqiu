@@ -18,7 +18,7 @@ const BODY = {
   'shared/script/0495-接口调用.js': [2, '版本更新条、维护页：和登录无关'],
   'shared/script/0504-手帐_演示.js': [1, '演示环境角标'],
   'shared/script/0508-手帐_足迹.js': [1, '收：szYvX（年度回顾）'],
-  'shared/script/0513-时刻.js': [2, '收：momClose（时刻卡与顶部提示条）'],
+  'shared/script/0513-时刻.js': [3, '收：momClose（时刻卡、顶部提示条、第一次的小动作）'],
   'shared/script/0515-时刻回看.js': [2, '收：momHistClose；另一处是下载链接'],
   'pwa/script/0260-分享球员卡.js': [3, '离屏画图，当场移除'],
   'pwa/script/0261-NbqFlow.js': [1, '收：closeSheet → NbqFlow.close'],
