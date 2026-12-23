@@ -699,8 +699,9 @@ export const ROUTES = {
     if (!['pending', 'done'].includes(view)) return fail(bad(), 'appeals');
     return authed(req, d, route, async db => ({ appeals: (await db.query(`
       select g.share_code, g.starts_at, g.game_type::text as game_type, g.capacity, coalesce(v.name, g.venue_name) as venue, h.nickname as host,
-             u.member_no::int as member_no, u.nickname, a.reason, a.status, a.created_at, a.decided_at, a.admin_note, ad.name as decided_by_name,
+             u.member_no::int as member_no, u.nickname, a.reason, a.note, a.status, a.created_at, a.decided_at, a.admin_note, ad.name as decided_by_name,
              exists (select 1 from game_participants p where p.game_id = a.game_id and p.user_id = a.user_id and p.attendance = 'no_show') as host_marked,
+             (g.capacity = 2 and exists (select 1 from noshow_reports m where m.game_id = a.game_id and m.reporter_id = a.user_id)) as mutual,
              coalesce((select jsonb_agg(jsonb_build_object('name', ru.nickname, 'is_host', n.reporter_id = g.host_id) order by n.created_at) from noshow_reports n join users ru on ru.id = n.reporter_id
                         where n.game_id = a.game_id and n.target_id = a.user_id), '[]'::jsonb) as reporters,
              (select count(*)::int from v_confirmed_noshow c where c.user_id = a.user_id and c.game_id <> a.game_id and c.starts_at > now() - interval '90 days') as other_noshows_90d
