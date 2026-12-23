@@ -87,4 +87,4 @@ end $$;
 revoke execute on function api_game_optout(uuid, text), api_game_optout_undo(uuid) from public, anon, authenticated, nbq_viewer;
 grant execute on function api_game_optout(uuid, text), api_game_optout_undo(uuid) to nbq_user, nbq_service;
 
-insert into schema_migrations(version) values ('20270131_game_optout') on conflict do nothing;
+insert into schema_migrations(version) values ('20270132_game_optout') on conflict do nothing;

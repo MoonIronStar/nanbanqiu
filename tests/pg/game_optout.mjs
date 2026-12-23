@@ -63,8 +63,8 @@ try {
   const rained = +(await q(`select count(*) from notifications where kind='recap' and game_id=$1 and user_id=$2`, [running, P])).rows[0].count;
   T('说过没打成的人不收赛后提醒', rained === 0, { recap, rained });
 
-  await q(`delete from schema_migrations where version='20270131_game_optout'`);
-  const again = loadSchema(c, 'nbq', path.join(DIR, 'server', 'migrations', '20270131_game_optout.sql'));
+  await q(`delete from schema_migrations where version='20270132_game_optout'`);
+  const again = loadSchema(c, 'nbq', path.join(DIR, 'server', 'migrations', '20270132_game_optout.sql'));
   T('迁移可重复执行', !again.length, again.slice(0, 3));
 } finally { if (pool) await pool.end(); c.stop() }
 console.log(`game_optout: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
