@@ -58,10 +58,10 @@
 .csn-club{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .csn-club>div{min-width:0}.csn-club b,.csn-club small{display:block}.csn-club b{font-size:18px;line-height:1.35}.csn-club small{font-size:13px;color:var(--mut)}
 .csn-nav{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--g);font-size:14px;font-weight:600;text-decoration:none}
-.csn-sum b,.csn-sum small{display:block}.csn-sum b{font-size:17px}.csn-sum small{margin-top:4px;font-size:14px;color:var(--mut)}
+.csn-sum b,.csn-sum small{display:block}.csn-sum b{font-size:17px;line-height:1.5}.csn-sum small{margin-top:4px;font-size:14px;line-height:1.5;color:var(--mut)}
+.csn-kv{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0;font-size:15px;line-height:1.5}.csn-kv dt{color:var(--mut)}.csn-kv dd{margin:0;min-width:0}
 .csn-note{margin:0;font-size:13px;color:var(--amber)}
 .csn-h3{margin:0;font-size:15px;font-weight:700}
-.csn-tips{margin:-10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.6;color:var(--ink2)}
 .csn-next,.csn-cx{margin:-10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:15px}
 .csn-next li{display:flex;justify-content:space-between;gap:12px}
 .csn-next li span:last-child{color:var(--ink2);font-variant-numeric:tabular-nums}
@@ -71,9 +71,6 @@
 .csn-bar{flex:none;display:flex;flex-direction:column;gap:10px;padding:12px 16px calc(16px + var(--hb,0px));border-top:1px solid var(--line);background:var(--bg)}
 .csn-bar .csn-btn{min-height:52px;font-size:16px}
 .csn-hint{margin:-2px 0 0;text-align:center;font-size:12px;color:var(--mut)}.csn-hint .csn-link{font-size:12px}
-.csn-ok{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:17px}
-.csn-undo{min-width:44px;min-height:32px;text-align:right;font-size:13px;color:var(--mut)}
-.csn-two{display:flex;gap:10px}.csn-two .csn-btn{flex:1}
 .csn-scrim{display:none}
 /* 入口卡（发现页；场边那份在场边自己的样式里 0010，长得一样） */
 .csn-slot:empty,.csn-day:has(+.csn-slot:empty){display:none}
@@ -87,9 +84,5 @@
 .csn-et{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .csn-et b{font-size:15px}.csn-et small{font-size:13px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .csn-ch{flex:none;width:18px;height:18px;fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round}
-.csn-row:focus-visible,.csn-entry:focus-visible,.csn-btn:focus-visible,.csn-x:focus-visible,.csn-share:focus-visible,.csn-nav:focus-visible,.csn-undo:focus-visible,.csn-link:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.csn-row:focus-visible,.csn-entry:focus-visible,.csn-btn:focus-visible,.csn-x:focus-visible,.csn-share:focus-visible,.csn-nav:focus-visible,.csn-link:focus-visible{outline:2px solid var(--g);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.csn-det{transition:none!important}}
-/* 固定场：问一句、固定场行、这周按天 */
-.csn-ask{display:flex;flex-direction:column;gap:6px;margin:0 0 14px;padding:16px;border-radius:16px;border:2px solid var(--g);background:var(--card)}
-.csn-ask small{font-size:13px;color:var(--mut)}.csn-ask>b{font-size:20px;font-weight:700}
-.csn-ask>div{display:flex;gap:8px}.csn-ask>div .csn-btn{flex:1;min-height:44px}.csn-ask>div .p{flex:2}

@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
-const ctx = vm.createContext({ Map, Array, isFinite, Object, Date, Math, String }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0630-社交夜_规则.js'), 'utf8') + ';Object.assign(this,{snCleanMine,snGone,snAsk,snFixed,snDays,snTags,snMin,snGroup,snWalkIn,snClubs,snWord,snWord2,snEnd,snPhase,snTag,snLeft,snShow,snSplit,snLine,snNext,snPins,snFee,snKm,SN_KIND,SN_ACC,SN_VIS,SN_LEVEL,SN_AUD,SN_INC})', ctx);   // const 不挂到沙盒上，手动露出
+const ctx = vm.createContext({ Map, Array, isFinite, Object, Date, Math, String }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0630-社交夜_规则.js'), 'utf8') + ';Object.assign(this,{snCleanMine,snCan,snAct,SN_FMT,snFixed,snDays,snTags,snMin,snGroup,snWalkIn,snClubs,snWord,snWord2,snEnd,snPhase,snTag,snLeft,snShow,snSplit,snLine,snNext,snPins,snFee,snKm,SN_KIND,SN_ACC,SN_VIS,SN_LEVEL,SN_AUD,SN_INC})', ctx);   // const 不挂到沙盒上，手动露出
 const R = ctx, H = s => R.snMin(s), D = '2026-12-22', TM = '2026-12-23';
 const it = (no, o) => ({ no, date: D, start: '19:30', end: '21:30', access: 'drop_in', visitors: 'yes', fresh: 'fresh', km: 2, venue: { id: 'v' + no }, ...o });
 const M = it(1), P = it(2, { start: '19:00', end: null, km: 6 }), C = it(3, { access: 'booking', km: 22 }), A = it(4, { visitors: 'no', start: '17:30', end: '19:30', km: 18 });
@@ -34,16 +34,18 @@ T('图钉：能直接去但没写开始时间的不算绿（和列表「能直�
 // 词表对库：venue_sessions 每个检查约束里的值，前台都有一句话（库里加值、前台没跟上 → 红）
 const sch0 = fs.readFileSync(path.join(DIR, 'server/migrations/20261229_venue_social.sql'), 'utf8'), sch = sch0.slice(sch0.search(/create table[^\n]*venue_sessions\b/));
 const vals = col => { const m = new RegExp('\\n\\s*' + col + '\\s[^\\n]*check \\(' + col + ' (?:in|<@ array)\\s*[\\[(]([^\\])]*)').exec(sch); return m ? [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]) : null; };
-for (const [col, map] of [['kind', R.SN_KIND], ['access', R.SN_ACC], ['visitors', R.SN_VIS], ['level_band', R.SN_LEVEL], ['audience', R.SN_AUD], ['includes', R.SN_INC]]) {
+for (const [col, map] of [['kind', R.SN_KIND], ['access', R.SN_ACC], ['visitors', R.SN_VIS], ['level_band', R.SN_LEVEL], ['audience', R.SN_AUD], ['includes', R.SN_INC], ['format', R.SN_FMT]]) {
   const v = vals(col); T('词表齐全：' + col, v && v.length > 1 && v.every(k => k in map), { col, v, have: Object.keys(map) });
 }
 T('距离：0.4 → 1 公里内，2.14 → 2.1 公里，24.6 → 25 公里，没有 → 空', R.snKm(0.4) === '1 公里内' && R.snKm(2.14) === '2.1 公里' && R.snKm(24.6) === '25 公里' && R.snKm(null) === '');
-const Mi = o => ({ name: 'A', start: '19:30', end: '21:30', wd: '周二', go: D, fixed: false, ...o });
-T('本机记录：坏形状、坏键、空记录丢掉', JSON.stringify(Object.keys(R.snCleanMine({ 1: Mi(), x: Mi(), 2: null, 3: Mi({ go: 'x' }), 4: Mi({ go: null, fixed: true }) }))) === '["1","4"]' && JSON.stringify(R.snCleanMine('x')) === '{}');
-T('问一句：今天那场结束了才问；没写开始时间的第二天再问', R.snAsk({ 1: Mi() }, D, H('21:29')) === null && R.snAsk({ 1: Mi() }, D, H('21:30')).no === 1 && R.snAsk({ 1: Mi({ start: null, end: null }) }, D, H('23:59')) === null && R.snAsk({ 1: Mi({ start: null }) }, TM, 0).no === 1);
-T('问一句：固定场不问、超过 14 天不问、最早的先问', R.snAsk({ 1: Mi({ fixed: true }) }, TM, 0) === null && R.snAsk({ 1: Mi({ go: '2026-12-01' }) }, D, 0) === null && R.snAsk({ 2: Mi({ go: '2026-12-21' }), 1: Mi({ go: '2026-12-20' }) }, D, 0).no === 1);
-T('固定场：配上最近一场，今晚结束了跳到下一场，列表没有 = null', (() => { const xs = [it(1), it(1, { date: '2026-12-29' })], m = { 1: Mi({ fixed: true, go: null }), 9: Mi({ fixed: true, go: null }) };
+const Mi = o => ({ name: 'A', start: '19:30', end: '21:30', wd: '周二', fixed: true, ...o });
+T('本机记录：坏形状、坏键、没收藏的丢掉', JSON.stringify(Object.keys(R.snCleanMine({ 1: Mi(), x: Mi(), 2: null, 3: Mi({ fixed: false }), 4: Mi({ start: 'x' }) }))) === '["1","4"]' && JSON.stringify(R.snCleanMine('x')) === '{}');
+T('收藏：配上最近一场，今晚结束了跳到下一场，列表没有 = null', (() => { const xs = [it(1), it(1, { date: '2026-12-29' })], m = { 1: Mi(), 9: Mi() };
   const a = R.snFixed(m, xs, D, H('18:00')), b = R.snFixed(m, xs, D, H('22:00')); return a[0].next.date === D && b[0].next.date === '2026-12-29' && a[1].no === 9 && a[1].next === null; })());
+T('能不能去那一句', R.snCan(M) === '能去，不用报名' && R.snCan(C) === '能去，要先订位' && R.snCan(A) === '只给会员' && R.snCan(it(9, { visitors: 'guest' })) === '要会员带着去' && R.snCan(it(9, { visitors: 'unknown' })) === '能不能去，官网没写');
+const all = { nav: 'n', join: 'j', mail: 'm', site: 's' };
+T('主按钮：能直接去 = 导航；要先订位 = 报名链接 → 邮件 → 官网 → 导航；只给会员 = 邮件 → 官网 → 不放', R.snAct(M, all) === 'nav' && R.snAct(C, all) === 'join' && R.snAct(C, { ...all, join: '' }) === 'mail' &&
+  R.snAct(C, { nav: 'n', site: 's' }) === 'site' && R.snAct(C, { nav: 'n' }) === 'nav' && R.snAct(A, all) === 'mail' && R.snAct(A, { nav: 'n', join: 'j' }) === '');
 // 所有者 12-23：只写开始时间；能直接去不打标签、只标例外；费用没写 =「费用待定」；所有场次一个列表
 T('详情倒计时：几小时几分都说，开始后「已开始」', R.snLeft(M, H('18:00')) === '还有 1 小时 30 分钟开始' && R.snLeft(M, H('19:00')) === '还有 30 分钟开始' && R.snLeft(M, H('17:30')) === '还有 2 小时开始' && R.snLeft(M, H('19:45')) === '已开始');
 T('开始后只说「已开始」，不写几点结束', R.snTag(M, H('19:45')) === '已开始' && R.snTag(P, H('19:45')) === '已开始');

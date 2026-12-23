@@ -39,6 +39,7 @@ const SN_KIND={social:'Social',social_comp:'Social 比赛',cardio:'Cardio 网球
 const SN_ACC={drop_in:'直接去，不用报名',weekly_signup:'要先报名',season_team:'赛季队内赛，要入队',booking:'要先订位',members:'只给会员',members_guest:'会员带着才能去',unknown:'官网没写怎么参加'};
 const SN_VIS={yes:'可以',trial:'可以先体验',guest:'要会员带',sub_only:'只能当替补',no:'只给会员',unknown:'官网没写'};
 const SN_LEVEL={all:'所有水平',beginner:'新手',intermediate:'中级',advanced:'高级',mixed:'水平不限',unknown:''};
+const SN_FMT={doubles:'双打',singles:'单打',mixed_doubles:'混双',varies:'单双打都有'};
 const SN_AUD={all:'',women:'女士',men:'男士',seniors:'长者',juniors:'青少年',beginners:'新手'};
 const SN_INC={balls:'球',lights:'灯光',food:'吃的',drinks:'饮料',bar:'酒吧',coach:'有教练带'};
 // 列表只标「例外」：能直接去的不打标签；要报名 / 订位 / 只给会员 / 限某类人的才写
@@ -50,18 +51,16 @@ const snFee=x=>x.first_free?'首次免费':x.fee_visitor!=null&&x.fee_visitor!==
 function snDays(items,today,now){const m=new Map();(items||[]).filter(x=>snMin(x.start)!=null&&x.fresh!=='stale'&&(x.date>today||snShow(x,today,now)))
   .sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(snGroup(a)==='no')-(snGroup(b)==='no')||snSort(a,b)).forEach(x=>{if(!m.has(x.date))m.set(x.date,[]);m.get(x.date).push(x)});return Array.from(m,([date,xs])=>({date,xs}))}
 const snKm=k=>k==null||k===''||!isFinite(+k)?'':(+k<1?'1 公里内':(+k<10?(+k).toFixed(1):Math.round(+k))+' 公里');
-// ---- 固定场（方案 俱乐部主页与点评_产品方案.md §2）：本机记录 mine = { 场次号: {name, start, end, wd, go:'YYYY-MM-DD'|null, fixed} } ----
-const SN_ASK_DAYS=14;   // 过了两周还没答的不再问
-const snDayNum=ymd=>Math.round(Date.parse(ymd+'T00:00:00Z')/864e5);
+// 详情「能不能去」那一句
+const snCan=x=>{const g=snGroup(x);if(g==='go')return x.visitors==='trial'?'可以先体验，不用报名':'能去，不用报名';
+  if(g==='ask')return x.access==='booking'?'能去，要先订位':x.access==='season_team'?SN_ACC.season_team:'能去，要先报名';
+  return x.visitors==='guest'?'要会员带着去':x.visitors==='sub_only'?'非会员只能当替补':x.visitors==='no'||x.access==='members'?'只给会员':'能不能去，官网没写'};
+// 详情底部的主按钮：nav 导航 / join 报名链接 / mail 英文邮件 / site 官网 / '' 不放。能直接去的就导航过去；要先联系的依次找报名链接、邮箱、官网
+const snAct=(x,has)=>{const g=snGroup(x),order=g==='go'?['nav','site']:g==='ask'?['join','mail','site','nav']:['mail','site'];return order.find(k=>has[k])||''};
+// ---- 固定场（方案 俱乐部主页与点评_产品方案.md §2；界面叫「收藏」）：本机记录 mine = { 场次号: {name, start, end, wd, fixed:true} } ----
 // 本机存的东西可能是坏的 / 旧的：只认形状对的
-function snCleanMine(o){const out={};if(!o||typeof o!=='object')return out;Object.keys(o).forEach(k=>{const m=o[k];if(!/^\d{1,9}$/.test(k)||!m||typeof m!=='object')return;
-  const go=/^\d{4}-\d{2}-\d{2}$/.test(m.go||'')?m.go:null,fixed=m.fixed===true;if(!go&&!fixed)return;
-  out[k]={name:String(m.name||'').slice(0,80),start:snMin(m.start)==null?null:m.start,end:snMin(m.end)==null?null:m.end,wd:/^周[日一二三四五六]$/.test(m.wd||'')?m.wd:'',go,fixed}});return out}
-// 说过要去的那一场结束了没有
-const snGone=(m,today,now)=>!!m.go&&(m.go<today||(m.go===today&&snPhase({start:m.start,end:m.end},now)==='over'&&m.start!=null));
-// 该问「下周还去吗」的那一条（最早的先问）；固定场已经答过，不再每周问
-function snAsk(mine,today,now){const xs=Object.keys(mine).map(k=>Object.assign({no:+k},mine[k])).filter(m=>!m.fixed&&snGone(m,today,now)&&snDayNum(today)-snDayNum(m.go)<=SN_ASK_DAYS);
-  return xs.sort((a,b)=>a.go<b.go?-1:a.go>b.go?1:a.no-b.no)[0]||null}
+function snCleanMine(o){const out={};if(!o||typeof o!=='object')return out;Object.keys(o).forEach(k=>{const m=o[k];if(!/^\d{1,9}$/.test(k)||!m||typeof m!=='object'||m.fixed!==true)return;
+  out[k]={name:String(m.name||'').slice(0,80),start:snMin(m.start)==null?null:m.start,end:snMin(m.end)==null?null:m.end,wd:/^周[日一二三四五六]$/.test(m.wd||'')?m.wd:'',fixed:true}});return out}
 // 固定场：每条配上接下来最近的一场（列表里没有 = null：停办、这周没有、或太远）
-function snFixed(mine,items,today,now){return Object.keys(mine).filter(k=>mine[k].fixed).map(k=>{const no=+k,next=(items||[]).filter(x=>x.no===no&&x.fresh!=='stale'&&x.date>=today&&!(x.date===today&&snPhase(x,now)==='over')).sort((a,b)=>a.date<b.date?-1:1)[0]||null;
+function snFixed(mine,items,today,now){return Object.keys(mine).map(k=>{const no=+k,next=(items||[]).filter(x=>x.no===no&&x.fresh!=='stale'&&x.date>=today&&!(x.date===today&&snPhase(x,now)==='over')).sort((a,b)=>a.date<b.date?-1:1)[0]||null;
   return Object.assign({no,next},mine[k])}).sort((a,b)=>((a.next&&a.next.date)||'9')<((b.next&&b.next.date)||'9')?-1:((a.next&&a.next.date)||'9')>((b.next&&b.next.date)||'9')?1:snSort(a,b))}
