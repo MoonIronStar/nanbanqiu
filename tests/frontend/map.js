@@ -80,7 +80,7 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     T(F + ' 卡片：没名字的点显示类型，没感受写「还没有人写感受」', /适合对墙打/.test(await sheet(pg)) && /还没有人写感受/.test(await sheet(pg)) && /墙很宽/.test(await sheet(pg)));
     T(F + ' 地图上有图钉（Leaflet 画出来）', await wait(pg, () => document.querySelectorAll('#mpMap .mp-pin').length === 2));
     // 图钉：Leaflet 自己处理图钉上的点击（不冒泡到页面），点击挂在 marker 上；这里直接让 marker 收到点击
-    await E(pg, () => MP.grp.eachLayer(m => { if (Math.abs(m.getLatLng().lat + 37.799) < 1e-6) m.fire('click') })); await pg.settle(300);
+    await pg.settle(2000); await E(pg, () => MP.grp.eachLayer(m => { if (Math.abs(m.getLatLng().lat + 37.799) < 1e-6) m.fire('click') })); await pg.settle(300);
     T(F + ' 点图钉：选中那个点（不进详情）', await E(pg, () => MP.sel === 2 && location.hash === '#/map/wall'), await E(pg, () => [MP.sel, location.hash]));
     // 12-19 HAN 选的方向一：图钉只露砖墙图标、选中才出名字；没照片的卡片用砖墙占位；选中只加品牌绿描边，不用深色底；有位置就写距离并按远近排
     T(F + ' 图钉：都有砖墙图标，只有选中的露名字', await E(pg, () => { const v = n => { const b = document.querySelector('#mpMap .mp-pin[data-no="' + n + '"] b'); return !!b && getComputedStyle(b).display !== 'none' }; return document.querySelectorAll('#mpMap .mp-pin svg.mp-ic').length === 2 && v(2) && !v(1) }));
@@ -149,7 +149,7 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     const sub = S.log.find(x => x.m === 'POST' && x.p === '/api/map/wall');
     T(F + ' 提交：类型 / 名字 / 坐标 / 感受 / 照片为空，带幂等键', !!sub && sub.body.kind === 'spot' && sub.body.name === 'Fitzroy 停车场墙' && sub.body.body === '早上没人，回弹稳' && Array.isArray(sub.body.photos) && sub.body.photos.length === 0 && sub.body.lat === near.body.lat && !!sub.idk, sub);
     const sbGone = () => !document.querySelector('#sheet.show,#mbg.show');   // 手机底部弹层 / 电脑弹窗收起 = 去掉 show（节点留着）
-    T(F + ' 提交后：弹层收起，跳到新点详情，标着待审核', await E(pg, sbGone) && /待审核/.test(await sheet(pg)), await sheet(pg));
+    T(F + ' 提交后：弹层收起，跳到新点详情，标着待审核', (await pg.settle(3000), await E(pg, sbGone)) && /待审核/.test(await sheet(pg)), await sheet(pg));
     { const st = await evs(pg, 'map_place_start'), sb = await evs(pg, 'map_place_submit');
       T(F + ' 埋点：标点 → map_place_start、map_place_submit{ok:true}，不带位置和名字', st.length >= 1 && sb.length === 1 && sb[0].ok === true && sb[0].layer === 'wall' && !('lat' in sb[0]) && !('name' in sb[0]), [st, sb]); }
     T(F + ' 待审核详情：标题是用户起的名字，旁边标「待审核」', await E(pg, () => document.getElementById('mpTitle').textContent === 'Fitzroy 停车场墙' && [...document.querySelectorAll('#mpSheet .mp-chip')].some(x => x.textContent === '待审核')));
