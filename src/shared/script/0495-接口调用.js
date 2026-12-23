@@ -240,7 +240,7 @@ async function nbqReportsPull(){if(!NBQ_NET||!ME)return false;const r=await NBQ_
 function nbqApplyAfter(a,me){
   Object.keys(OPIN).forEach(k=>delete OPIN[k]);Object.keys(LESS_IV).forEach(k=>delete LESS_IV[k]);
   (a.prefs||[]).forEach(x=>{if(x.pref!=='more'&&x.pref!=='less')return;const k=me+'>'+x.target_id,at=nbqMs(x.updated_at)||Date.now();
-    OPIN[k]={v:x.pref,at,gid:x.game_id||null};if(x.pref==='less')LESS_IV[k]=[[at,Infinity]]});
+    OPIN[k]={v:x.pref,at,gid:x.game_id||null,reason:x.reason||null,mute:x.pref==='less'&&x.mute_dm!==false};if(OPIN[k].mute)LESS_IV[k]=[[at,Infinity]]});
   // 我给别人留的印象（守时 / 友善…）：以服务器为准，刷新后还在
   [...KUDOS.keys()].forEach(k=>{if(k.startsWith(me+'|'))KUDOS.delete(k)});
   (a.impressions||[]).forEach(x=>{const ks=(x.kinds||[]).filter(Boolean);if(ks.length)KUDOS.set(me+'|'+x.to_id+'|'+x.game_id,ks)});
@@ -468,7 +468,7 @@ async function nbqNoshow(gid,uid,on){const d=await nbqWrite('ns'+gid+uid,n=>on?n
   if(d)track(on?'noshow_report':'noshow_undo',{game_id:gid,target_uid:uid});return d}
 async function nbqNoshowAppeal(gid,reason,note){const d=await nbqWrite('nsa'+gid,n=>n.post('/api/games/'+gid+'/appeal',{reason,note}));if(d)track('noshow_appeal',{game_id:gid,reason});return !!d}
 async function nbqRecapDone(gid){return !!(await nbqRecap(gid,{done:true},gid+'done'))}
-async function nbqPrefSet(uid,v){const d=await nbqWrite('pref'+uid,n=>n.put('/api/players/'+uid+'/pref',{pref:v}));return !!d}
+async function nbqPrefSet(uid,v,opt){const d=await nbqWrite('pref'+uid,n=>n.put('/api/players/'+uid+'/pref',{pref:v,...opt}));return !!d}
 
 
 /* ---- 屏蔽 / 举报（第 6 轮 6c）：先调接口，成功才改页面；屏蔽名单登录时读入，刷新不丢 ---- */

@@ -6,7 +6,10 @@ const pv2Name=uid=>esc(((U(uid)||{}).name||'').split(' ')[0]);
 var PV_MENU=null,PV_ODD=null;   // 展开着的「···」菜单（球友 id 或 球局|球友）、「这场有情况？」（球局 id）
 
 // ---------- 存取 ----------
-function pv2Save(uid,v,gid){if(nbqOn())return gid?nbqRecapPref(gid,uid,v):nbqPrefSet(uid,v);setOpin(ME.id,uid,v,gid||null);return Promise.resolve(true)}
+/* opt = {reason,mute}，只有少遇到带；不带 = 旧写法（服务端按少遇到即静音处理） */
+function pv2Save(uid,v,gid,opt){if(nbqOn())return gid?nbqRecapPref(gid,uid,opt?{pref:v,...opt}:v):nbqPrefSet(uid,v,opt);setOpin(ME.id,uid,v,gid||null,opt);return Promise.resolve(true)}
+const PV_WHY=[['level','水平不太合'],['style','打法不合拍'],['reliability','不守时或不守约'],['uncomfortable','让我不舒服']];
+const pv2Why=uid=>((PV_WHY.find(x=>x[0]===(OPIN[ME.id+'>'+uid]||{}).reason))||[])[1]||'';
 function pv2Block(uid,on){if(nbqOn())return nbqBlock(uid,on);api[on?'block':'unblock'](uid);return Promise.resolve(true)}
 // 已经一起报名、还没开打、且不是我发起的局
 const pv2Future=uid=>GAMES.filter(g=>g.status!=='cancelled'&&+new Date(g.starts_at)>Date.now()&&g.host_id!==ME.id&&[ME.id,uid].every(u=>PARTS.some(p=>p.game_id===g.id&&p.user_id===u&&p.status==='approved')));
@@ -24,14 +27,19 @@ async function pv2NoMeet(uid,gid){const fut=pv2Future(uid);PV_MENU=null;
     <p class="sn-p">遇到让你不安的事？${pv2Btn('tell','告诉我们',uid,null,'pv-link')}</p>`)}
 
 // ---------- 少遇到 ----------
-function pv2LessPanel(uid,gid){const n=pv2Name(uid);PV_MENU=null;
+function pv2LessPanel(uid,gid){const n=pv2Name(uid),cur=OPIN[ME.id+'>'+uid]||{},was=cur.v==='less',why=was?cur.reason:null,mute=was&&cur.mute!==false;PV_MENU=null;
   pv2Sheet(`<div class="sn-h">少遇到 ${n}</div><p class="sn-p">只有你知道。${n} 不会收到通知，看到的页面也和平时一样。</p><p class="sn-p">以后会这样</p>
-    <ul class="pv-ul"><li>${n} 想加入你发的局，要先经过你同意</li><li>${n} 不能约你打球</li><li>${n} 发的局排在后面</li><li>${n} 的私信不再提醒你（同一局开打前后照常提醒）</li></ul>
+    <ul class="pv-ul"><li>${n} 想加入你发的局，要先经过你同意</li><li>${n} 不能约你打球</li><li>${n} 发的局排在后面</li><li>${n} 在一场局里时，你会先看到提示</li></ul>
+    ${pv2Btn('mute',`<span>${n} 的私信也不提醒我<small>同一局开打前后照常提醒</small></span>`,uid,gid,'pv-mute'+(mute?' on':''),` aria-pressed="${mute}"`)}
+    <p class="sn-p">为什么？（选填，只有你看到）</p><div class="pv-why">${PV_WHY.map(([k,l])=>pv2Btn('why',l,uid,gid,why===k?'on':'',` data-v="${k}" aria-pressed="${why===k}"`)).join('')}</div>
+    <div class="pv-hurt"${why==='uncomfortable'?'':' hidden'}><p class="sn-p">遇到让你不安的事，可以不再碰面，或告诉我们。</p>${pv2Btn('nomeet','不再碰面',uid,gid,'btn btn-s w100')}${pv2Btn('tell','告诉我们',uid,null,'btn btn-s w100')}</div>
     <div class="pv-btns">${pv2Btn('lessok','确定少遇到',uid,gid,'btn btn-p w100')}${pv2Btn('back','取消',null,gid,'btn btn-s w100')}</div>`)}
-async function pv2Less(uid,gid){const prev=opinOf(ME.id,uid);if(!await pv2Save(uid,'less',gid)||!ME)return;
+var PV_PREV=null;   // 撤销用：改之前的值、原因、是否静音
+async function pv2Less(uid,gid,opt){const c=OPIN[ME.id+'>'+uid]||{},prev=c.v||'ok';PV_PREV={v:prev,opt:prev==='less'?{reason:c.reason||null,mute:c.mute!==false}:null};
+  if(!await pv2Save(uid,'less',gid,opt)||!ME)return;
   if(prev!=='less')track('pref_set',{target_uid:uid,value:'less',prev,via:gid?'recap':'card'});
   pv2Sheet(`<div class="sn-h">已设为少遇到</div><p class="sn-p">只有你知道。随时可以在球员卡上改回来。</p>
-    <div class="pv-btns">${pv2Btn('back','好的',null,gid,'btn btn-p w100')}${pv2Btn('undo','撤销',uid,gid,'btn btn-s w100',` data-v="${prev}"`)}</div>`)}
+    <div class="pv-btns">${pv2Btn('back','好的',null,gid,'btn btn-p w100')}${pv2Btn('undo','撤销',uid,gid,'btn btn-s w100')}</div>`)}
 
 // ---------- 「···」菜单 ----------
 function pv2Items(uid,gid){return `<div class="pv-menu">${pv2Btn('nomeet','<b>不再碰面</b><small>往后互相看不到，对方看不出来</small>',uid,gid)}${lessHas(ME.id,uid)?pv2Btn('ok','<b>取消少遇到</b><small>改回原来的样子</small>',uid,gid):pv2Btn('less','<b>少遇到…</b><small>对方进你的局要你同意</small>',uid,gid)}${pv2Btn('tell','<b>告诉我们</b><small>让你不舒服的事</small>',uid,gid)}</div>`}
@@ -73,7 +81,7 @@ const _pvPc=pcPrivHTML;pcPrivHTML=function(uid){if(!NBQ_PREF_V2_ON)return _pvPc(
 
 // ---------- 申请卡 ----------
 const _pvRqTags=rqTags;rqTags=function(u){if(!NBQ_PREF_V2_ON)return _pvRqTags(u);
-  const h=_pvRqTags(u).replace('你设过多遇到','你想再约'),more=pv2Btn('sheet','···',u.id,null,'pv-dots',' aria-label="更多"');
+  const why=lessHas(ME.id,u.id)&&pv2Why(u.id),h=_pvRqTags(u).replace('你设过多遇到','你想再约').replace('你设过少遇到',why?'你设过少遇到 · '+why:'你设过少遇到'),more=pv2Btn('sheet','···',u.id,null,'pv-dots',' aria-label="更多"');
   return h?h.replace(/<\/div>$/,more+'</div>'):`<div class="rq-ts">${more}</div>`};
 function pv2MenuSheet(uid){pv2Sheet(`<div class="sn-h">${esc((U(uid)||{}).name||'')}</div>${pv2Items(uid,null)}`)}
 
@@ -83,7 +91,7 @@ const _pvPass=passHTML;passHTML=function(c){const h=_pvPass(c);if(!NBQ_PREF_V2_O
 
 // ---------- 球友偏好页（我的 › 设置） ----------
 function pv2Prefs(){const rows=v=>Object.keys(OPIN).filter(k=>k.startsWith(ME.id+'>')&&OPIN[k].v===v).map(k=>k.split('>')[1]).filter(u=>U(u)&&!blockedPair(ME.id,u));
-  const grp=(v,title,btn)=>{const l=rows(v);return `<p class="sn-p"><b>${title}（${l.length}）</b></p>${l.map(u=>`<div class="pv-pr">${av(U(u))}<b>${esc(U(u).name)}</b>${pv2Btn('unset',btn,u,null,'pv-link')}</div>`).join('')||'<p class="sn-p">打完球后可以在这里看到你的选择。</p>'}`};
+  const grp=(v,title,btn)=>{const l=rows(v);return `<p class="sn-p"><b>${title}（${l.length}）</b></p>${l.map(u=>`<div class="pv-pr">${av(U(u))}<b>${esc(U(u).name)}${v==='less'&&pv2Why(u)?`<small>${pv2Why(u)}</small>`:''}</b>${pv2Btn('unset',btn,u,null,'pv-link')}</div>`).join('')||'<p class="sn-p">打完球后可以在这里看到你的选择。</p>'}`};
   pv2Sheet(`<div class="sn-h">球友偏好</div><p class="sn-p">这些设置只有你知道，对方不会收到通知。</p>${grp('more','想再一起打','取消')}${grp('less','少遇到','改回随缘')}`)}
 function pv2SetEntry(cls){return ME&&NBQ_PREF_V2_ON?`<button class="${cls}" data-pv="prefs"><span class="ico" style="background:#2F8F5B"><svg><use href="#i-cal"/></svg></span><span class="v">球友偏好<small>想再约、少遇到</small></span></button>`:''}
 
@@ -111,9 +119,12 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   if(k==='prefs'){pv2Prefs();return}
   if(k==='nomeet'){pv2NoMeet(uid,gid);return}
   if(k==='less'){pv2LessPanel(uid,gid);return}
-  if(k==='lessok'){pv2Less(uid,gid);return}
+  if(k==='lessok'){const s=b.closest('.pv-sheet'),w=s.querySelector('.pv-why .on');pv2Less(uid,gid,{reason:w?w.dataset.v:null,mute:!!s.querySelector('.pv-mute.on')});return}
+  if(k==='mute'){b.setAttribute('aria-pressed',b.classList.toggle('on'));return}
+  if(k==='why'){const s=b.closest('.pv-sheet'),on=!b.classList.contains('on');s.querySelectorAll('.pv-why button').forEach(x=>{x.classList.toggle('on',on&&x===b);x.setAttribute('aria-pressed',on&&x===b)});
+    s.querySelector('.pv-hurt').hidden=!(on&&b.dataset.v==='uncomfortable');return}
   if(k==='ok'){PV_MENU=null;pv2Save(uid,'ok',gid).then(()=>{if(!ME)return;if(b.closest('.pv-sheet'))pv2Back(gid);else redraw()});return}
-  if(k==='undo'){pv2Save(uid,b.dataset.v||'ok',gid).then(ok=>{if(ok&&ME){pv2Back(gid);toast('已撤销')}});return}
+  if(k==='undo'){const q=PV_PREV||{v:'ok'};pv2Save(uid,q.v,gid,q.opt).then(ok=>{if(ok&&ME){pv2Back(gid);toast('已撤销')}});return}
   if(k==='unset'){pv2Save(uid,'ok',null).then(ok=>{if(ok&&ME)pv2Prefs()});return}
   if(k==='back'){pv2Back(gid);return}
   if(k==='close'){UF_CLOSE();UF_RENDER();return}
