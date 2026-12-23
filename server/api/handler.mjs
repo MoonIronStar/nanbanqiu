@@ -747,6 +747,14 @@ const ROUTES = {
   'DELETE /api/me': (req, d, p) => act(req, d, p, async q => (await one(q, 'select api_account_delete() as r')).r, { body: false }),
   'POST /api/me/restore': (req, d, p) => act(req, d, p, async q => { await q('select api_account_restore()'); return { ok: true } }, { body: false }),
   // 推送的公钥（VAPID_PUBLIC，本来就是公开的）：前台订阅推送时要用；没配 = 404，前台安静跳过。不需要登录
+  // 设备收到 / 点开推送的回执（触达监控）：Service Worker 没有登录令牌，凭订阅地址认设备；对不上一律静默（不告诉对方哪条存在）
+  'POST /api/push/ack': async (req, d) => {
+    const t = await req.text(); if (t.length > 2048) return send(413, { error: 'too_large' });
+    let b; try { b = JSON.parse(t) } catch (_) { return send(400, { error: 'bad_json' }) }
+    const nid = Number(b && b.notif_id), ep = b && typeof b.endpoint === 'string' && b.endpoint.length <= 1000 ? b.endpoint : '';
+    if (Number.isSafeInteger(nid) && nid > 0 && ep && (b.event === 'shown' || b.event === 'click')) await d.db.asService(q => q('select api_push_ack($1::bigint, $2, $3)', [nid, ep, b.event])).catch(() => { });
+    return send(200, { ok: true });
+  },
   'GET /api/push/key': async (req, d) => d.vapid ? send(200, { key: d.vapid }, { 'Cache-Control': 'public, max-age=3600' }) : send(404, { error: 'push_unavailable' }),
   // 推送订阅写在 user_devices（发送程序读这里）：同一个 endpoint 更新密钥；否则占用这一端（手机 / 电脑）还没开推送的设备行；再没有就新建
   'POST /api/push/subscriptions': (req, d, p) => act(req, d, p, async (q, b) => {
@@ -855,7 +863,7 @@ const pathExists = path => Object.keys(ROUTES).some(k => k.endsWith(' ' + path))
 // 最低前端版本（ADR 0013，#63 第 3 件）：deps.minBuild = 环境变量 NBQ_MIN_BUILD（构建号或其前面的秒数），不设 = 不启用。
 //   启用后，请求头 X-NBQ-Build 的秒数低于它、或没带 → 426 client_outdated，前台显示「有新版本 · 点一下刷新」。
 //   不拦：健康检查 / 版本 / 页面报错上报（旧页面的报错也要收）/ 埋点（sendBeacon 带不了请求头）、Service Worker 自己续订推送（它不知道页面的构建号）。
-const BUILD_FREE = new Set(['GET /api/manifest', 'POST /api/session/redeem', 'POST /api/session/refresh', 'POST /api/session/logout', 'GET /api/health', 'HEAD /api/health', 'GET /api/version', 'POST /api/client-errors', 'POST /api/events', 'POST /api/push/subscriptions']);
+const BUILD_FREE = new Set(['GET /api/manifest', 'POST /api/session/redeem', 'POST /api/session/refresh', 'POST /api/session/logout', 'GET /api/health', 'HEAD /api/health', 'GET /api/version', 'POST /api/client-errors', 'POST /api/events', 'POST /api/push/subscriptions', 'POST /api/push/ack']);
 const buildSec = v => { const m = String(v || '').match(/^(\d{9,12})(?:-|$)/); return m ? +m[1] : 0 };
 export function outdated(key, header, minBuild) {
   const min = buildSec(minBuild); if (!min || BUILD_FREE.has(key)) return false;

@@ -14,6 +14,12 @@ const STX_LBL={segment:'停在哪一步',primary_tap:'点了主按钮',dismissed
 Object.assign(STX_LBL,{prompts:'这次打开出了几个提示',shown:'出现',prompt:'提示',suppressed:'被挡',held:'别的提示正开着',busy:'正在打字或看详情',sys_budget:'这次已问过系统权限',ctx_budget:'这次已出过情境提示',outranked:'让给更要紧的',other:'其他原因'});
 Object.assign(STX_LBL,{campaign:'小红书海报（xhs_月日）',applicants:'申请的人',joined:'成局（被接受）的人'});
 const STX_SCR={map_wall:'网球墙地图',map_court:'公共网球场地图'};   // 前台新页面（0210 覆盖层登记）的显示名；老页面名走 SCREENS
+// 触达监控三张表的列名（只用在这一页，不动别页同名列）
+const REACH_LBL={touch:'编号',label:'名称',env:'打开方式',blocked:'该出没出（人）',shown:'出现（人）',primary_tap:'点了主按钮',dismissed:'点了暂不',ignored:'没理会',already:'出现前就已达成',achieved:'真正达成',rate:'达成率',lost:'达成后又失效',reason:'没出的原因',people:'人数',
+  kind:'通知类型',created:'应该通知（条）',pushed:'推送已发出',in_app:'只在应用内',emailed:'发了邮件',not_sent:'没发出去',not_sent_why:'没发的原因',acked:'手机确认弹出',clicked:'点了推送',seen:'应用内看过',acted:'做了对应的事',stuck:'卡住没处理',rule:'应发规则',expected:'应该发（条）',missing:'漏发（条）'};
+const STX_LEVEL={ok:['正常','var(--g)'],warn:['注意','#b7791f'],crit:['有问题','#c53030']};
+// 监控自检：红 / 黄排前面
+function stxHealth(rows){const ord={crit:0,warn:1,ok:2};return `<table><thead><tr><th>结果</th><th>检查项</th><th>数值</th><th>说明</th></tr></thead><tbody>${[...rows].sort((a,b)=>ord[a.level]-ord[b.level]).map(r=>{const l=STX_LEVEL[r.level]||[r.level,'var(--mut)'];return `<tr data-level="${esc(r.level)}"><td><b style="color:${l[1]}">${esc(l[0])}</b></td><td>${esc(r.label)}</td><td class="mono">${esc(stxFmt('value',r.value))}</td><td><small>${esc(r.note||'')}</small></td></tr>`}).join('')}</tbody></table>`}
 const STX_PCT=new Set(['rate','fill_rate','with_photo','with_topic','with_venue','later','replies_closed']);
 const stxFmt=(k,v)=>v==null?'—':typeof v==='boolean'?(v?'是':'否'):STX_PCT.has(k)&&typeof v==='number'?(v<=1?Math.round(v*100):Math.round(v))+'%':typeof v==='number'?(Number.isInteger(v)?v.toLocaleString('zh-CN'):(+v.toFixed(1)).toLocaleString('zh-CN')):String(v);
 // 每页的卡片：[种类, 标题, 数据源, 选项]；选项 cols = 只显示这些列（顺序），w = 占几栏（共 2 栏）
@@ -28,6 +34,11 @@ const STP={
   env:[['table','打开方式','env_usage',{w:2}],['table','在微信 / 小红书里打开之后','inapp_handoff_funnel',{w:2}],
     ['table','球友停在哪一步（提醒）','reach_segments',{w:2}],['table','提示的出现到完成','reach_funnel',{note:'提醒 v2 开着时才有数据',w:2}],
     ['table','一次打开出了几个提示','prompt_opens',{note:'提示协调器开着时才有数据',w:2}],['table','每个提示出现和被挡','prompt_by_id',{note:'提示协调器开着时才有数据',w:2}]],
+  reach:[['health','监控自检','reach_health',{w:2,note:'红项会发告警邮件给超级管理员'}],
+    ['table','浮层 / 条 / 卡：该出没出 → 出现 → 点了 → 真正达成','reach_touch_report',{lbl:REACH_LBL,w:2,note:'达成看权限、订阅、桌面打开、业务动作，不看有没有点按钮'}],
+    ['table','该出现但没出现（按原因）','reach_blocked',{lbl:REACH_LBL,w:2}],
+    ['table','通知：应发 → 发出 → 弹到手机 → 点开 → 做了事','reach_notif_report',{lbl:REACH_LBL,w:2}],
+    ['table','按业务规则应该发、却没有生成通知','reach_missing',{lbl:REACH_LBL,w:2}]],
   life:[['kpis','开打时人齐','fill_rate'],['bars','申请的结果','application_outcomes',{l:'outcome',v:'n',pct:true}],['heat','开打时间','start_heatmap',{v:'games',w:2}],['bars','球局详情从哪进','game_view_via',{l:'via',v:'views',by:'device'}]],
   after:[['bars','邀约的结果','invite_outcomes',{w:2,l:'status',v:'n',pct:true}],['table','「少看」的效果','less_effect_counts']],
   grow:[['table','新用户留存（按注册周）','retention',{w:2}],['table','徽章稀有度','badge_rarity'],['table','升级卡住的人','level_stuck']],
@@ -72,7 +83,7 @@ function stxCard([kind,title,fn,o={}],data,prev){const v=data&&data[fn];let body
   if(!data)body='<p class="cap">读取中…</p>';
   else if(!v||v.error)body=`<p class="cap">${v&&v.error==='admin_forbidden'?'你的角色看不到这一项（含昵称或个人内容）':'这一项暂时读不出来'}</p>`;
   else if(!v.length||(kind==='kpis'&&!Object.keys(v[0]||{}).length))body='<div class="empty">这段时间还没有数据</div>';
-  else body=kind==='kpis'?stxKpis(v,prev&&prev[fn]):kind==='funnel'?stxFunnel(v):kind==='heat'?stxHeat(v,o):kind==='series'?(stxSeries(v)||'<div class="empty">这段时间还没有数据</div>'):kind==='bars'?stxBars(v,o):stxTable(v,o);
+  else body=kind==='kpis'?stxKpis(v,prev&&prev[fn]):kind==='health'?stxHealth(v):kind==='funnel'?stxFunnel(v):kind==='heat'?stxHeat(v,o):kind==='series'?(stxSeries(v)||'<div class="empty">这段时间还没有数据</div>'):kind==='bars'?stxBars(v,o):stxTable(v,o);
   const ex=(kind==='table'||kind==='bars')&&!o.noExport&&Array.isArray(v)&&v.length&&realCan('data.export')?`<button class="btn sm" data-stx="export" data-fn="${esc(fn)}">导出</button>${realCan('data.export_ids')&&v.some(r=>'member_no' in r||'nickname' in r||'author' in r)?`<button class="btn sm" data-stx="exportids" data-fn="${esc(fn)}">含编号昵称导出</button>`:''}`:'';
   return `<div class="card" style="${o.w===2?'grid-column:1/-1':''}"><div class="ch"><b>${esc(title)}</b>${o.note?`<small>${esc(o.note)}</small>`:''}<small class="mono" title="数据源" style="margin-left:auto">${esc(fn)}</small>${ex}</div>${body}</div>`}
 // 导出：服务端先记日志（谁、哪个数据集、带不带编号），再给数据；这里转成 CSV 下载（Excel 能直接打开中文）

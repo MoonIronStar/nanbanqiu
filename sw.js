@@ -4,7 +4,7 @@
  *       → POST /push/subscriptions  { endpoint, keys: { p256dh, auth } }
  * iOS：只有“添加到主屏幕”后从主屏幕打开（iOS 16.4+），并由用户点击触发授权，才能订阅推送。
  */
-const VERSION = 'nbq-v8';   // R3-2：每个城市一个网址（/melbourne/ …），离线壳按城市缓存；换版本让旧缓存失效
+const VERSION = 'nbq-v9';   // R3-2：每个城市一个网址（/melbourne/ …），离线壳按城市缓存；换版本让旧缓存失效
 const SHELL = ['/melbourne/', '/icons/icon-192.png', '/icons/icon-180.png'];   // 180：登录前「添加到桌面」拦截弹层和通知示例卡用它，弱网不再先空一下（#829 第 3 项）
 const PAGE_WAIT = 3500;   // 整页等网络最多这么久（毫秒），超过就先用缓存
 const PAGES = ['/pwa.html', '/web.html'];   // 整页：城市壳（选排版页）用 fetch 把其中一个载进来
@@ -69,15 +69,24 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data && e.data.text() }; }
   const x = Object.assign({}, d, d.data && typeof d.data === 'object' ? d.data : {});   // 服务器把 kind / notif_id / url 放在 data 里；老格式放在最外层，两种都认
-  e.waitUntil(self.registration.showNotification(d.title || '南伴球', {
+  e.waitUntil(Promise.all([ack(x.notif_id != null ? x.notif_id : x.id, 'shown'), self.registration.showNotification(d.title || '南伴球', {
     body: d.body || '',
     tag: d.tag || ((x.kind || 'n') + '-' + (x.game_id || x.url || '')),
     renotify: ['soon', 'game_cancelled', 'changed', 'postponed'].includes(x.kind),
     icon: '/icons/icon-192.png',
     badge: '/icons/badge-72.png',
     data: { url: x.url || '/', kind: x.kind || null, notif_id: x.notif_id != null ? x.notif_id : (x.id != null ? x.id : null) }
-  }));
+  })]));
 });
+
+// 回执（触达监控）：这台设备收到了 / 点开了哪条通知。凭订阅地址认设备；没订阅、没网、接口出错都静默，不能影响弹通知
+async function ack(nid, event) {
+  if (nid == null) return;
+  try {
+    const sub = await self.registration.pushManager.getSubscription();
+    if (sub) await fetch('/api/push/ack', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ notif_id: Number(nid), endpoint: sub.endpoint, event }) });
+  } catch (_) { }   // 回执只是监控：拿不到订阅、发不出去都不影响通知本身
+}
 
 // 推送打开的地址：在原 url 上追加 n=<notif_id>&k=<kind>（URL 对象会把参数放在 # 之前，hash 路由不受影响）
 function pushTarget(data) {
@@ -93,6 +102,7 @@ function pushTarget(data) {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const target = pushTarget(e.notification.data || {});
+  e.waitUntil(ack((e.notification.data || {}).notif_id, 'click'));
   e.waitUntil((async () => {
     const wins = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const w of wins) {

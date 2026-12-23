@@ -221,6 +221,7 @@ pwa/script/0270-事件.js
 pwa/script/0280-环境_演示.js
 pwa/script/0285-视口.js
 pwa/script/0286-键盘时间线.js
+shared/script/0650-触达监控.js
 pwa/script/0290-启动.js
 pwa/page/0030-结尾.html
 shared/side/0010-开头.js

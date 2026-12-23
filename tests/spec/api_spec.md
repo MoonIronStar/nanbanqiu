@@ -340,6 +340,9 @@
 - 写入：user_clubs（整组替换）· user_suburb_picks
 - 事件：home_clubs_save / loc_suburb_pick（前端）
 
+### POST /api/push/ack `{notif_id, endpoint, event: shown|click}`
+设备回执（触达监控）。不需要登录、不带版本头：凭订阅地址认设备，只更新这台设备那条送达记录；对不上一律 200（不透露任何东西）。每个订阅地址每小时 120 次。由 `sw.js` 在收到 / 点开推送时发。
+
 ### POST /api/push/subscriptions `{endpoint, keys, platform}` · DELETE /api/push/subscriptions
 - 写入：user_devices 推送字段；推送服务返回 404 / 410 时由发送任务清空
 - 事件：push_enable {result}（前端）
@@ -667,7 +670,7 @@
 ## 11. 定时任务（schema ⑫，4g）
 都是 `job_` 函数，nbq_service 运行，可重复执行，每次运行记 job_runs；装了 pg_cron 时自动登记。
 - 每分钟：job_expire_applications（申请失效）· job_start_checks（开打时人数检查、没凑齐 unfilled_end、结束的局标 completed）· job_soon_reminders（开打前 30 分钟）
-- 每 5 分钟：job_unfilled_reminders（开打前 2 小时还缺人）· job_monitor（16 项检查与报警，5d，见 §13）
+- 每 5 分钟：job_unfilled_reminders（开打前 2 小时还缺人）· job_monitor（17 项检查与报警，5d，见 §13）
 - 每 10 分钟：job_recap_notices（赛后提醒，22:00–08:00 顺延到 8 点，超过 24 小时不发）· job_restore_suspended（暂停到期恢复）
 - 每 15 分钟：job_expire_invites（邀约失效）
 - 每小时（第 7 分钟）：job_risk_scores（风险分与风险提醒，5a-2）
@@ -696,8 +699,8 @@
 
 ## 13. 上线后盯什么（schema ⑱，5d；处理办法见 出事处理手册.md）
 
-- **16 项检查** `monitor_checks()`（阈值在 `monitor_thresholds`，改数值只改表）：
-  - 系统：定时任务没在跑 · 提醒积压 · 发送程序没在跑 · 推送失败率 · 邮件退信率 · 邮件发送失败 · 验证码输错激增 · 频率限制触发激增 · 页面报错 · 数据库连接数 · 慢查询 · 恢复演练
+- **17 项检查** `monitor_checks()`（阈值在 `monitor_thresholds`，改数值只改表）：
+  - 系统：定时任务没在跑 · 提醒积压 · 发送程序没在跑 · 推送失败率 · 邮件退信率 · 邮件发送失败 · 验证码输错激增 · 频率限制触发激增 · 页面报错 · 数据库连接数 · 慢查询 · 恢复演练 · 触达监控有红项（`reach_red`，数 `reach_health()` 里标红的项）
   - 业务：人齐率骤降 · 新注册骤降 · 举报激增 · 申请失效率
   - 数据量不够时（如推送尝试 < 20 次）不判断，避免夜里误报。
   - **业务类按城市**（R2）：每个正式开放（on）的城市各算一行（球局按球场城市，注册、举报按本人常用城市），`monitor_checks()` 多返回 city / city_name；试运行（beta）的城市不报警。

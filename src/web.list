@@ -218,6 +218,7 @@ web/script/0221-我的页左卡右铺.js
 web/script/0260-分享球员卡.js
 web/script/0270-事件.js
 web/script/0280-演示.js
+shared/script/0650-触达监控.js
 web/script/0290-路由.js
 web/page/0030-结尾.html
 shared/side/0010-开头.js
