@@ -102,7 +102,7 @@ function snDraw(){const pg=document.getElementById('snPage');if(!pg||pg.hidden)r
 const snCourt=v=>[(Array.isArray(v.surfaces)?v.surfaces:[]).map(k=>SURF[k]).filter(Boolean).join(' / '),+v.courts>0?(+v.courts)+' 片':'',v.lights===true?'有灯光':''].filter(Boolean).join(' · ');
 function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.no&&i.date===c.today)||snItems().find(i=>i.no===D.no);
   const bar=share=>`<div class="csn-dt"><button class="csn-x" data-csn="close" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>${share?'<button class="csn-share" data-csn="share">分享</button>':''}</div>`,close=bar(false);
-  if(D.state==='off')return close+'<div class="csn-empty"><b>Club Social Night 暂时关闭了</b></div>';
+  if(D.state==='off')return close+'<div class="csn-empty"><b>Club Social 暂时关闭了</b></div>';
   if(D.state==='gone')return close+'<div class="csn-empty"><b>这场活动不在了</b><span>可能停办了，或者还在核对</span><button class="csn-btn" data-csn="close">看看别的</button></div>';
   if(D.state==='fail'&&!x0)return close+'<div class="csn-empty"><b>没加载出来</b><button class="csn-btn" data-csn="reone">重试</button></div>';
   const x=Object.assign({},x0||{},D.s||{});if(!x.venue)return close+'<div class="csn-skel big" aria-busy="true"><i></i><i></i></div>';
@@ -136,7 +136,7 @@ function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.n
   ${rows.length?`<dl class="csn-kv">${rows.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>`:''}
   ${later.length?`<h3 class="csn-h3">接下来</h3><ul class="csn-next">${later.slice(0,3).map(n=>`<li><span>${esc(snDay(n.date,c,n))}</span><span>${esc(snTime(n))}${n.change==='moved'?' · 改时间':n.change==='extra'?' · 加场':''}${snPublicHoliday(n.date)?' · 公共假期':''}</span></li>`).join('')}</ul>`:''}
   ${cx.length?`<ul class="csn-cx">${cx.slice(0,3).map(k=>`<li>${esc(snDay(k.date,c,x))} 停一次${k.note?'：'+esc(k.note):''}</li>`).join('')}</ul>`:''}
-  <p class="csn-src">${esc([chk,'以俱乐部公布为准'].filter(Boolean).join(' · '))}${site&&act!=='site'?` · <a class="csn-site" href="${esc(site)}" target="_blank" rel="noopener noreferrer">俱乐部官网</a>`:''}</p></div>
+  <p class="csn-src">${esc([chk,'以俱乐部公布为准'].filter(Boolean).join(' · '))}${site&&act!=='site'?` · <a class="csn-site" href="${esc(site)}" target="_blank" rel="noopener noreferrer">俱乐部官网</a>`:''} · <button class="csn-link csn-wrong" data-csn="wrong">信息不对？</button></p></div>
   ${snDetActs(x,act,{nav,join,site,call})}`}
 function snHolNote(h,date,c,phone,href){if(!h.pub)return '<p class="csn-stale csn-hol">学校假期期间，场次可能有变，出发前建议确认</p>';
   const day=date===c.today?'今天':'这天';
@@ -159,7 +159,8 @@ function snClick(e){const o=e.target.closest('[data-csn-open]');if(o){e.preventD
   const f=e.target.closest('[data-csn-fold]');if(f){SN.fold.set(f.dataset.csnFold,f.getAttribute('aria-expanded')!=='true');return snRedraw()}
   const b=e.target.closest('[data-csn]');if(!b||!b.closest('#snPage'))return;const k=b.dataset.csn;
   if(k==='close')return snLeave();if(k==='reone')return snLoadOne(SN.d.no);
-  if(k==='share')snShare()}
+  if(k==='share')return snShare();
+  if(k==='wrong'&&typeof openContact==='function')openContact()}
 // 位置变了（定位 / 手选区都走 setLoc）：作废缓存、按新位置重取。照埋点 0400 的做法包一层，调用方都按全局名调，没有事先存的旧引用
 function snLocWatch(){if(typeof setLoc!=='function')return;const o=setLoc;setLoc=function(){const r=o.apply(this,arguments);try{SN.at=0;if(snAt()||SN.data)snLoad(true)}catch(e){console.error(e)}return r}}
 function snKey2(e){if(e.key==='Escape'&&snAt()&&!document.querySelector('.mbg.on,.sheet.on'))snLeave()}

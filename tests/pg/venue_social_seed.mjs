@@ -1,6 +1,6 @@
 // 球场 social 采集数据导入（迁移 20270101_venue_social_seed_1–3 / 20270102_venue_social_seed_owner，server/seed/social_seed.mjs 生成）+ 后台按状态列活动（20270101_venue_social_admin_list）：
 //   生成器和迁移一致；在种子球场上跑两遍不出错、不重复；活动全是草稿；时间规则都挂上；球场档案全进待审核队列且每条都能通过约束生效
-import fs from 'fs'; import { createRequire } from 'module'; import path from 'path'; import { fileURLToPath } from 'url'; import { execFileSync } from 'child_process';
+import fs from 'fs'; import { createRequire } from 'module'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url'; import { execFileSync } from 'child_process';
 import { startCluster, loadSchema } from './cluster.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
@@ -55,6 +55,12 @@ try {
   T('后台列活动：前台角色不能调', !(await asRole('nbq_user', `select admin_social_sessions('draft', 5)`)).ok);
   T('不存个人手机：备注、费用说明、参加方式里没有 04 开头的号码',
     +(await one(`select count(*)::int n from venue_sessions where concat_ws(' ', note, fee_note, how_to_join, trial_note) ~ '(\\+?61 ?|(^|[^0-9])0)4[0-9]{2}[ -]?[0-9]{3}[ -]?[0-9]{3}'`)).n === 0);
+  // 运行时导入（新批次走这条路）：拿 E1–E11 整个再跑一遍（事务里试完回滚）。种子迁移没带的只有 --owner 那几家（网址触发迁移检查），其余一条不新建
+  const seedMod = await import(pathToFileURL(path.join(DIR, 'server/seed/social_seed.mjs')).href), data = seedMod.build();
+  const own = seedMod.plan(data).at(-1).part, cl2 = await pool.connect(); let ir, ir2;
+  try { await cl2.query('begin'); ir = await seedMod.importBatches(cl2, data); ir2 = await seedMod.importBatches(cl2, data); await cl2.query('rollback') } finally { cl2.release() }
+  T('运行时导入：参数库里认、球场都找得到、只补种子迁移没带的那几家', ir.created === own.ses.length && ir.sources === own.src.length && ir.updated === sum(2) && !ir.missing.length, [ir, own.ses.length, own.src.length]);
+  T('运行时导入可重复跑：第二遍什么都不新建', ir2.created === 0 && ir2.sources === 0 && ir2.suggested === 0, ir2);
 } catch (e) { T('运行', false, e.stack) }
 finally { if (pool) await pool.end(); c.stop() }
 console.log(`venue_social_seed: ${pass} 通过, ${fail} 失败`);

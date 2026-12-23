@@ -180,12 +180,25 @@ const H = 3600e3;
       T(F + ' ' + no + ' 号：接口给了邮箱也没有邮件入口', await E(pg, () => !document.querySelector('#snDet a[href^="mailto:"]') && !/邮件/.test(document.getElementById('snDet').textContent))); await ctx.close();
     }
     // ③' 假期提醒：公共假期请电话确认、主按钮换成打电话；学校假期轻一句；平常日子不写
-    for (const [date, phone, re, call, name] of [['2026-11-03', '03 9555 0101', /公共假期（墨尔本杯）.*电话确认后再去.*03 9555 0101/, true, '公共假期有电话'], ['2026-11-03', null, /公共假期（墨尔本杯）.*先向俱乐部确认/, false, '公共假期没电话'], ['2026-12-21', null, /学校假期/, false, '学校假期'], ['2026-10-20', '03 9555 0101', null, false, '平常日子']]) {
+    for (const [date, phone, re, call, name] of [['2026-11-03', '03 9555 0101', /公共假期（赛马节）.*电话确认后再去.*03 9555 0101/, true, '公共假期有电话'], ['2026-11-03', null, /公共假期（赛马节）.*先向俱乐部确认/, false, '公共假期没电话'], ['2026-12-21', null, /学校假期/, false, '学校假期'], ['2026-10-20', '03 9555 0101', null, false, '平常日子']]) {
       const item = { ...ITEMS[0], no: 1, date, phone, nx: [{ date, start: ITEMS[0].start, end: ITEMS[0].end }] };
       ({ pg, ctx } = await open({ web, url: '/#/social/1', items: [item] }));
       await wait(pg, () => !!document.querySelector('#snDet .csn-src'));
       const h = await E(pg, () => ({ note: (document.querySelector('#snDet .csn-hol') || {}).textContent || '', btn: (document.querySelector('#snDet .csn-bar a') || {}).textContent || '', href: (document.querySelector('#snDet .csn-bar a') || { getAttribute: () => '' }).getAttribute('href') }));
       T(F + ' ' + name + '：详情提醒和主按钮', (re ? re.test(h.note) : h.note === '') && (call ? h.btn === '打电话确认' && h.href === 'tel:0395550101' : h.btn !== '打电话确认'), h); await ctx.close();
+    }
+    // ③″ 「信息不对？」打开现有的联系我们（盖在详情上面、点得到）
+    ({ pg, ctx } = await open({ web, url: '/#/social/1' }));
+    await wait(pg, () => !!document.querySelector('#snDet [data-csn="wrong"]'));
+    await pg.click('#snDet [data-csn="wrong"]'); await pg.settle(500);
+    T(F + ' 详情「信息不对？」→ 联系我们，在最上层', await E(pg, () => { const h = [...document.querySelectorAll('.sh-t,.m-t')].find(e => e.textContent === '联系我们'); if (!h) return false; const r = h.getBoundingClientRect(); return h.contains(document.elementFromPoint(r.left + 4, r.top + r.height / 2)) })); await ctx.close();
+    // ③‴ 空日子点「发起一局」带上那一天（手机端有这个入口）
+    if (!web) {
+      ({ pg, ctx } = await open({ web, items: WEEK })); await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('.csn-nogame'));
+      await E(pg, () => { if (!ME) ME = { id: 'me', nickname: '我', ntrp: 3.5, gender: 'm', home_club_ids: [] }; window.acctGuard = () => false; window.openCreate = d => { ngInit(d) }; UI.day = 3; render() }); await pg.settle(400);
+      const sel = await E(pg, () => (document.querySelector('#calView [data-a="create"]') || {}).outerHTML || '');
+      await pg.click('#calView [data-a="create"] >> nth=0'); await pg.settle(600);
+      T('PWA 空日子「发起一局」：表单里选中的是那一天', /data-ngday="3"/.test(sel) && await E(pg, () => !!NG && NG.o === 3), { sel, o: await E(pg, () => NG && NG.o) }); await ctx.close();
     }
     // ④ 地图：同一天两类
     ({ pg, ctx } = await open({ web, items: WEEK }));

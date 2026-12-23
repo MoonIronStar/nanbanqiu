@@ -37,7 +37,7 @@ function scrRow(x,i,can){const b=SCR.busy.has(x.id)||SCR.bulk?' disabled':'',a=`
   const ev=x.evidence||{},evs=[ev.url?scrVal('url',ev.url):'',ev.note?esc(ev.note):'',ev.address?esc(ev.address):'',ev.batch?'批次 '+esc(ev.batch):''].filter(Boolean).join(' · ');
   const who=x.user?`${esc(x.user.nickname||'已注销')} · 提过 ${+x.user.suggested} 条，通过 ${+x.user.applied} 条`:esc(SCR_ORIGIN[x.origin]||x.origin);
   const what=x.session?`活动 #${+x.session.no}「${esc(x.session.title)}」`:'球场档案';
-  return `<tr><td><b>${esc(x.venue&&x.venue.name||'')}</b><br><small style="color:var(--mut)">${esc(x.venue&&x.venue.suburb||'')} · ${what} · ${esc(SCR_OP[x.op]||x.op)}</small>
+  return `<tr><td><b>${esc(x.venue&&x.venue.name||'')}</b><br><small style="color:var(--mut)">${esc(x.venue&&x.venue.suburb||'')} · ${what} · ${esc(x.origin==='machine'&&x.op==='flag'?'页面有变化 / 打不开':SCR_OP[x.op]||x.op)}</small>
       ${x.stale?'<br><small style="color:var(--warn)">提交以后活动又被改过</small>':''}<br><small style="color:var(--mut)">${who}</small></td>
     <td>${ch?`<table style="font-size:12px;margin:0 0 4px">${ch}</table>`:'<small style="color:var(--mut)">没有字段改动</small>'}${evs?`<small style="color:var(--mut)">依据：${evs}</small>`:''}</td>
     <td><div class="rowacts"><button class="btn sm p" data-scr="apply" ${a}>通过</button><button class="btn sm" data-scr="duplicate" ${a}>重复</button>

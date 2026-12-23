@@ -60,5 +60,21 @@ try {
   T('结束 → 200', (await call('POST', SV, { body: { no: U.no, status: 'ended' }, cookie: as.operator })).s === 200);
   T('只读管理员不能核对 → 403', (await call('POST', SV, { body: { no: D.no, status: 'paused' }, cookie: as.viewer })).s === 403);
   T('编号不存在 → 404', (await call('POST', SV, { body: { no: 999999, status: 'active' }, cookie: as.operator })).s === 404);
+
+  // ---- 保鲜与维护（ADR 0036）：停一次、改球场档案、该复核了、质量指标 ----
+  const SD = '/admin/api/social/date', SP = '/admin/api/social/venue', SH = '/admin/api/social/health';
+  await K.guards('POST', SD, { no: D.no, date: '2030-01-01', change: 'cancel' }); await K.guards('POST', SP, { venue_id: V, changes: { contact_phone: '03 9000 1111' } }); await K.guards('GET', SH);
+  const today = (await one(`select mel_today()::text d`)).d;
+  T('停一次 → 200', (r = await call('POST', SD, { body: { no: D.no, date: today, change: 'cancel', note: '下雨' }, cookie: as.operator })).s === 200 && +(await one(`select count(*)::int n from venue_session_dates where session_id = $1`, [D.id])).n === 1, r);
+  T('撤掉 → 200', (await call('POST', SD, { body: { no: D.no, date: today, change: 'remove' }, cookie: as.operator })).s === 200);
+  T('日期格式 / 类型 / 备注类型不对 → 422', (await call('POST', SD, { body: { no: D.no, date: 'x', change: 'cancel' }, cookie: as.operator })).s === 422
+    && (await call('POST', SD, { body: { no: D.no, date: today, change: 'drop' }, cookie: as.operator })).s === 422 && (await call('POST', SD, { body: { no: D.no, date: today, change: 'cancel', note: 5 }, cookie: as.operator })).s === 422);
+  T('只读管理员不能停 → 403', (await call('POST', SD, { body: { no: D.no, date: today, change: 'cancel' }, cookie: as.viewer })).s === 403);
+  r = await call('POST', SP, { body: { venue_id: V, changes: { contact_phone: '03 9000 1111' } }, cookie: as.operator });
+  T('改球场电话 → 200、生效', r.s === 200 && r.j.status === 'applied' && (await one(`select contact_phone from venues where id = $1`, [V])).contact_phone === '03 9000 1111', r);
+  T('手机号 → 422', (await call('POST', SP, { body: { venue_id: V, changes: { contact_phone: '0412 345 678' } }, cookie: as.operator })).s === 422);
+  T('球场编号不对 → 422', (await call('POST', SP, { body: { venue_id: 'x', changes: {} }, cookie: as.operator })).s === 422);
+  T('该复核了 → 200', (r = await call('GET', SS + '?status=due', { cookie: as.operator })).s === 200 && Array.isArray(r.j.items), r);
+  T('质量指标 → 200', (r = await call('GET', SH, { cookie: as.operator })).s === 200 && r.j.sessions && typeof r.j.pending === 'number', r);
 } catch (e) { await K.done(e) }
 await K.done();

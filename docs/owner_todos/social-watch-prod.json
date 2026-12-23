@@ -1,0 +1,1 @@
+{"id":"social-watch-prod","title":"流水线合并后打开正式库定期抓取：仓库变量 NBQ_SOCIAL_WATCH_PROD=1（先看一次 social-dry 报告，步骤见 docs/design/ClubSocial_数据流水线.md）","blocks":"正式库俱乐部页面变化自动提醒","needs":["social-pipeline-migration","social-pipeline-acceptance"]}

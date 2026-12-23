@@ -1,0 +1,65 @@
+// Club Social 来源定期检查（ADR 0036，metrics.yml social-watch）：问库里哪些网址到期 → 抓 → 抽事实 → 上报。
+// 只上报：有变化进后台审核队列、把复核日提前；任何对外的值都不在这里改。
+//   环境变量：NBQ_DB_URL（必填）· NBQ_SOCIAL_DRY（只抓只看、不写库）· NBQ_SOCIAL_REPORT（摘要写到这个文件）· GITHUB_OUTPUT（写 alert=1）
+//   退出码：0 跑完 · 1 出错，或抓了 4 个以上、过半都是 error
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { facts, factsHash, landline } from './extract.mjs';
+import { createFetcher } from './fetch.mjs';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+export async function run(db, { page = createFetcher(), dry = false, gap = 3000, limit = 200, wait = sleep } = {}) {
+  const call = async (sql, p) => (await db.query(sql, p)).rows[0].r;
+  const due = await call('select svc_social_watch_due($1) as r', [limit]);
+  const out = { due: due.length, ok: 0, gone: 0, blocked: 0, error: 0, empty: 0, changed: [], failed: [] }, hit = new Map();
+  for (const s of due) {
+    let host = ''; try { host = new URL(s.url).host } catch { /* 抓取时记 error */ }
+    if (hit.has(host)) await wait(gap);
+    hit.set(host, true);
+    const r = await page(s.url), rep = { id: s.id, status: r.status };
+    out[r.status]++;
+    if (r.status === 'ok') {
+      const f = facts(r.html), ph = landline(r.html);
+      if (!f.length) out.empty++;
+      Object.assign(rep, { facts: f }, f.length ? { hash: factsHash(f) } : {}, ph ? { phone: ph } : {});
+      if (dry && s.hash && rep.hash && s.hash !== rep.hash) out.changed.push(s.venue);
+    } else out.failed.push(`${s.venue}（${r.status}）`);
+    if (!dry && (await call('select svc_social_watch_report($1::jsonb) as r', [JSON.stringify(rep)])).changed) out.changed.push(s.venue);
+  }
+  return out;
+}
+
+export function summary(out, h, dry) {
+  const alerts = [];
+  if (h.overdue > 0) alerts.push(`${h.overdue} 场过期超过 14 天没复核`);
+  if (h.pending_oldest_days > 7) alerts.push(`待审队列最老的一条放了 ${h.pending_oldest_days} 天`);
+  if (h.problems.active_without_times || h.problems.active_on_closed_venue) alerts.push(`上线数据有问题：没有时间规则 ${h.problems.active_without_times} 场、挂在停用球场 ${h.problems.active_on_closed_venue} 场`);
+  const s = h.sessions;
+  const lines = [
+    `## Club Social 来源检查${dry ? '（试跑，没写库）' : ''}`,
+    `- 抓取：到期 ${out.due} 个，读到 ${out.ok}（其中读不出事实 ${out.empty}）、打不开 ${out.gone}、不让抓 ${out.blocked}、出错 ${out.error}`,
+    `- 页面有变化：${out.changed.length ? [...new Set(out.changed)].join('、') : '无'}`,
+    out.failed.length ? `- 没抓到：${out.failed.slice(0, 20).join('、')}` : '',
+    `- 活动：上线 ${s.active}（新鲜 ${h.fresh.fresh}、偏旧 ${h.fresh.aging}、过期不列 ${h.fresh.stale}）· 草稿 ${s.draft} · 暂停 ${s.paused} · 季节停 ${s.seasonal_off}`,
+    `- 待办：14 天内要复核 ${h.due} 场 · 待审 ${h.pending} 条 · 上线球场缺电话 ${h.venues_without_phone} 家`,
+    alerts.length ? `\n**要人处理**：${alerts.join('；')}。后台「待审核」页。` : '',
+  ].filter(Boolean);
+  return { text: lines.join('\n'), alerts };
+}
+export const broken = out => out.due >= 4 && out.error * 2 > out.due;
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const out = (code, text) => { console.log(text); if (process.env.NBQ_SOCIAL_REPORT) fs.writeFileSync(process.env.NBQ_SOCIAL_REPORT, text + '\n'); process.exit(code) };
+  try {
+    const { default: pg } = await import('pg'), db = new pg.Client({ connectionString: process.env.NBQ_DB_URL });
+    await db.connect();
+    try {
+      if ((await db.query("select to_regprocedure('svc_social_watch_due(integer)') is null as x")).rows[0].x) out(0, '这个库还没执行迁移 20270151，跳过');
+      const dry = !!process.env.NBQ_SOCIAL_DRY, r = await run(db, { dry });
+      const h = (await db.query('select svc_social_health() as r')).rows[0].r, s = summary(r, h, dry);
+      if (s.alerts.length && !dry && process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'alert=1\n');
+      await db.end();
+      out(broken(r) ? 1 : 0, s.text + (broken(r) ? '\n\n❌ 过半来源抓取出错，先看网络和脚本' : ''));
+    } finally { await db.end().catch(() => {}) }
+  } catch (e) { out(1, `❌ Club Social 来源检查出错：${e.message}`) }
+}

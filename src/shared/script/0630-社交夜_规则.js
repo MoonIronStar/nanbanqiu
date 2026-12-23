@@ -65,7 +65,7 @@ function snPubMap(y){const out=new Map(),add=(u,n)=>out.set(snISO(u),n),wkd=u=>u
   const ny=snUTC(y,1,1);add(ny,'元旦');if(wkd(ny)===6)add(snUTC(y,1,3),'元旦补假');if(wkd(ny)===0)add(snUTC(y,1,2),'元旦补假');
   const au=snUTC(y,1,26);add(wkd(au)===6?snUTC(y,1,28):wkd(au)===0?snUTC(y,1,27):au,'澳洲国庆日');
   add(snNth(y,3,1,2),'劳动节');add(ea(-2),'耶稣受难日');add(ea(-1),'复活节星期六');add(ea(0),'复活节');add(ea(1),'复活节星期一');
-  add(snUTC(y,4,25),'澳新军团日');add(snNth(y,6,1,2),'国王生日');add(snNth(y,11,2,1),'墨尔本杯');
+  add(snUTC(y,4,25),'澳新军团日');add(snNth(y,6,1,2),'国王生日');add(snNth(y,11,2,1),'赛马节');
   const xm=snUTC(y,12,25),bx=snUTC(y,12,26);add(xm,'圣诞节');add(bx,'节礼日');
   if(wkd(xm)===6||wkd(xm)===0)add(snUTC(y,12,27),'圣诞节补假');if(wkd(bx)===6||wkd(bx)===0)add(snUTC(y,12,28),'节礼日补假');
   if(SN_AFL[y])out.set(SN_AFL[y],'AFL 决赛前周五');return out}

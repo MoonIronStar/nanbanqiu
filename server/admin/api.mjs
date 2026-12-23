@@ -473,13 +473,25 @@ export const ROUTES = {
   // 活动按状态列（草稿待核对）、核对一场活动（上线 / 暂停 / 季节停 / 结束）：上线要知道怎么参加、有时间规则（库里查），下次核对默认 90 天后
   'GET /admin/api/social/sessions': { name: 'social_sessions', perm: 'venue.review', run: (req, d, b, route) => {
     const sp = new URL(req.url).searchParams, status = sp.get('status') || 'draft', lim = sp.get('limit') || '50';
-    if (!['draft', 'active', 'paused', 'seasonal_off', 'ended'].includes(status) || !/^\d{1,3}$/.test(lim) || +lim < 1 || +lim > 200) return fail(bad(), 'social_sessions');
+    if (!['draft', 'active', 'paused', 'seasonal_off', 'ended', 'due'].includes(status) || !/^\d{1,3}$/.test(lim) || +lim < 1 || +lim > 200) return fail(bad(), 'social_sessions');
     return authed(req, d, route, async db => (await db.query('select admin_social_sessions($1, $2) as r', [status, +lim])).rows[0].r);
   } },
   'POST /admin/api/social/verify': { name: 'social_verify', perm: 'venue.review', body: true, run: (req, d, b, route) => {
     if (!Number.isInteger(b.no) || b.no < 1 || !['draft', 'active', 'paused', 'seasonal_off', 'ended'].includes(b.status) || (b.next != null && !/^\d{4}-\d{2}-\d{2}$/.test(b.next))) return fail(bad(), 'social_verify');
     return authed(req, d, route, async db => (await db.query('select admin_social_verify($1::bigint, $2, $3::date) as r', [b.no, b.status, b.next ?? null])).rows[0].r, b);
   } },
+  // 保鲜（ADR 0036）：停一次 / 改时间 / 加场、直接改球场档案（走审核队列、可撤回）、质量指标
+  'POST /admin/api/social/date': { name: 'social_date', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    if (!Number.isInteger(b.no) || b.no < 1 || !/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') || !['cancel', 'moved', 'extra', 'remove'].includes(b.change)) return fail(bad(), 'social_date');
+    const x = {}; for (const k of ['start', 'end', 'note']) if (b[k] !== undefined) { if (typeof b[k] !== 'string') return fail(bad(), 'social_date'); x[k] = b[k] }
+    return authed(req, d, route, async db => (await db.query('select admin_social_date($1::bigint, $2::date, $3, $4::jsonb) as r', [b.no, b.date, b.change, JSON.stringify(x)])).rows[0].r, b);
+  } },
+  'POST /admin/api/social/venue': { name: 'social_venue_set', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    if (!UUID.test(b.venue_id || '') || !b.changes || typeof b.changes !== 'object' || Array.isArray(b.changes)) return fail(bad(), 'social_venue_set');
+    return authed(req, d, route, async db => (await db.query('select admin_social_venue_set($1::uuid, $2::jsonb) as r', [b.venue_id, JSON.stringify(b.changes)])).rows[0].r, b);
+  } },
+  'GET /admin/api/social/health': { name: 'social_health', perm: 'venue.review', run: (req, d, b, route) =>
+    authed(req, d, route, async db => (await db.query('select admin_social_health() as r')).rows[0].r) },
   // 审核时看图：只给挂在地图点上的感受、没被拿掉的图，缩略档
   'GET /admin/api/map/photo': { name: 'map_photo', perm: 'map.review', run: async (req, d, b, route) => {
     const sp = new URL(req.url).searchParams, post = sp.get('post') || '', idx = /^[0-2]$/.test(sp.get('idx') || '') ? +sp.get('idx') : -1;
