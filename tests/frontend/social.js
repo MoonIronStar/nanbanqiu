@@ -199,11 +199,32 @@ const H = 3600e3;
     const lab = await E(pg, () => { const c = snClock(), x = d => snText({ x: { ...snItems()[0], date: d, change: null }, c, dist: 1 }).sub, off = d => Math.round((Date.parse(d) - Date.parse(c.today)) / 864e5),
       head = d => snGroupHTML(off(d), [{ x: { ...snItems()[0], date: d }, c, dist: 1 }], () => '').replace(/<[^>]+>/g, ''); return [x('2026-12-25'), x('2026-12-30'), head('2026-12-30'), head('2027-01-28'), head('2026-12-25')] });
     T(F + ' 列表：公共假期当天每行标「公共假期」；学校假期在标题下说一条，不逐行', /公共假期/.test(lab[0]) && !/假期/.test(lab[1]) && /学校假期到 1 月 27 日/.test(lab[2]) && !/假期/.test(lab[3]) && !/学校假期/.test(lab[4]), lab); await ctx.close();
-    // ③″ 「信息不对？」打开现有的联系我们（盖在详情上面、点得到）
-    ({ pg, ctx } = await open({ web, url: '/#/social/1' }));
+    // ③″ 纠错表单（方案 §5.2–5.4）
+    ({ pg, ctx, S } = await open({ web, url: '/#/social/1' }));
     await wait(pg, () => !!document.querySelector('#snDet [data-csn="wrong"]'));
-    await pg.click('#snDet [data-csn="wrong"]'); await pg.settle(500);
-    T(F + ' 详情「有信息要更新？」→ 联系我们，在最上层', await E(pg, () => { const h = [...document.querySelectorAll('.sh-t,.m-t')].find(e => e.textContent === '联系我们'); if (!h) return false; const r = h.getBoundingClientRect(); return h.contains(document.elementFromPoint(r.left + 4, r.top + r.height / 2)) })); await ctx.close();
+    await pg.click('#snDet [data-csn="wrong"]'); await wait(pg, () => !!document.querySelector('#snForm .csn-form'));
+    T(F + ' 表单：标题、四行现值、没改不能提交', await E(pg, () => { const f = document.getElementById('snForm'); return location.hash === '#/social/1/fix' && f.querySelector('h2').textContent === '哪些信息要更新一下？' && f.querySelectorAll('.csn-fr').length === 4 && f.querySelector('[data-fixa="send"]').disabled && /会员 \$5，非会员 \$10/.test(f.textContent) }), await txt(pg, '#snForm'));
+    await pg.click('#snForm [data-fixa="edit"][data-k="fee"]'); await pg.fill('#csn_fee_visitor', '12');
+    await E(pg, () => { window.__n = 0; snRedraw(); snVis() });
+    T(F + ' 详情重画、切回前台不丢填写', await E(pg, () => document.getElementById('csn_fee_visitor').value === '12' && !document.querySelector('#snForm [data-fixa="send"]').disabled));
+    pg.once('dialog', d => d.dismiss()); await E(pg, () => history.back()); await pg.settle(600);
+    T(F + ' 有改动时返回先问，取消 = 留在表单', await E(pg, () => location.hash === '#/social/1/fix' && !document.getElementById('snForm').hidden && document.getElementById('csn_fee_visitor').value === '12'), await E(pg, () => location.hash));
+    await E(pg, () => { ME = null; window.__why = ''; openAuth = (n, w) => { window.__why = w; window.__next = n } });
+    await pg.click('#snForm [data-fixa="send"]');
+    T(F + ' 未登录：点提交才要登录，内容还在', await E(pg, () => { window.__next(); return /登录后提交/.test(window.__why) && document.getElementById('csn_fee_visitor').value === '12' }));
+    const posts = [];
+    await E(pg, () => { ME = { id: 'me' }; window.__posts = []; window.__r = { ok: false, code: 'venue_suggest_limit', status: 429 }; NBQ_NET.post = async (p, b, o) => { window.__posts.push({ p, b, idem: o && o.idem }); await new Promise(r => setTimeout(r, 150)); return window.__r } });
+    const send = () => E(pg, () => { const b = document.querySelector('#snForm [data-fixa="send"]'); b.click(); const c = document.querySelector('#snForm [data-fixa="send"]'); c.click() });
+    for (const [r, re, name] of [[{ ok: false, code: 'venue_suggest_limit', status: 429 }, /过几天再来/, '限频'], [{ ok: false, code: 'venue_new_account', status: 403 }, /24 小时/, '新号'], [{ ok: false, code: 'social_off', status: 403 }, /暂时关闭/, '开关关'], [{ ok: false, code: 'invalid', detail: 'note_contact', status: 422 }, /手机号/, '备注带联系方式'], [{ ok: false, code: 'network', status: 0 }, /内容还在/, '断网']]) {
+      await E(pg, x => { window.__r = x; window.__posts = [] }, r); await send(); await pg.settle(500);
+      const g = await E(pg, () => ({ err: document.querySelector('#snForm .csn-ferr').textContent, v: document.getElementById('csn_fee_visitor').value, n: window.__posts.length, k: window.__posts[0] && window.__posts[0].idem }));
+      posts.push(g.k); T(F + ' ' + name + '：写明原因、内容保留、连点只发一条', re.test(g.err) && g.v === '12' && g.n === 1, g);
+    }
+    await E(pg, () => { window.__r = { ok: true, data: {} }; window.__posts = [] }); await send(); await pg.settle(500);
+    const sent = await E(pg, () => window.__posts);
+    T(F + ' 提交成功：一条请求、改费用是 update、带幂等键；感谢页', sent.length === 1 && sent[0].p === '/api/venues/suggest' && sent[0].b.op === 'update' && sent[0].b.changes.fee_visitor === 12 && sent[0].b.session_no === 1 && !!sent[0].idem && /收到了，谢谢你/.test(await txt(pg, '#snForm')), sent);
+    await pg.click('#snForm .csn-empty [data-fixa="back"]'); await pg.settle(500);
+    T(F + ' 好的 → 回详情', await E(pg, () => location.hash === '#/social/1' && document.getElementById('snForm').hidden)); await ctx.close();
     // ③‴ 空日子点「发起一局」带上那一天（手机端有这个入口）
     if (!web) {
       ({ pg, ctx } = await open({ web, items: WEEK })); await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('.csn-nogame'));

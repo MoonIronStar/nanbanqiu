@@ -10,7 +10,7 @@ const SN={fold:new Map(),data:null,at:0,key:'',state:'idle',busy:null,stale:fals
   d:{no:null,state:'loading',s:null,v:null}};
 const SN_TTL=5*6e4,SN_KM=30;
 const snKmAsk=()=>Math.max(SN_KM,typeof F!=='undefined'&&F.radius||0);
-const snAt=()=>{const m=/^#\/social(?:\/(\d{1,9}))?\/?$/.exec(location.hash||'');return m?{no:m[1]?+m[1]:null}:null};
+const snAt=()=>{const m=/^#\/social(?:\/(\d{1,9})(\/fix)?)?\/?$/.exec(location.hash||'');return m?{no:m[1]?+m[1]:null,fix:!!m[2]}:null};
 // 预览站真机看样子：?sndemo=1 用演示数据（测试库的活动还没核对上线时也能看）；正式站不认
 const snPrev=k=>(typeof NBQ_ENV==='undefined'||NBQ_ENV!=='prod')&&new RegExp('[?&]'+k+'=').test(location.search||'');
 const snReal=()=>typeof NBQ_REAL!=='undefined'&&NBQ_REAL&&typeof NBQ_NET!=='undefined'&&!!NBQ_NET&&!snPrev('sndemo');
@@ -137,7 +137,7 @@ function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.n
   ${later.length?`<h3 class="csn-h3">接下来</h3><ul class="csn-next">${later.slice(0,3).map(n=>`<li><span>${esc(snDay(n.date,c,n))}</span><span>${esc(snTime(n))}${n.change==='moved'?' · 改时间':n.change==='extra'?' · 加场':''}${snPublicHoliday(n.date)?' · 公共假期':''}</span></li>`).join('')}</ul>`:''}
   ${cx.length?`<ul class="csn-cx">${cx.slice(0,3).map(k=>`<li>${esc(snDay(k.date,c,x))} 停一次${k.note?'：'+esc(k.note):''}</li>`).join('')}</ul>`:''}
   <p class="csn-src">${esc([chk,'以俱乐部公布为准'].filter(Boolean).join(' · '))}${link?` · <a class="csn-site" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${src?'原网页':'俱乐部官网'}</a>`:''}</p>
-  <button class="csn-fix csn-wrong" data-csn="wrong"><b>有信息要更新？</b><span>告诉我们，核对后更新</span></button></div>
+  ${D.s&&snFixOn()?'<button class="csn-fix csn-wrong" data-csn="wrong"><b>有信息要更新？</b><span>告诉我们，核对后更新</span></button>':''}</div>
   ${snDetActs(x,act,{join,site,call})}`}
 const snMD=ymd=>{const [,m,d]=String(ymd).split('-').map(Number);return m+' 月 '+d+' 日'};
 const SN_HOLIC='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 3 2 20h20L12 3Zm0 7v4m0 3v.01"/></svg>';
@@ -150,8 +150,8 @@ const snOffNote=(date,note)=>`<div class="csn-hol off">${SN_HOLIC}<p><b>${snMD(d
 function snSync(){const pg=document.getElementById('snPage');if(!pg)return;let at=snAt();
   if(at&&!at.no){try{history.replaceState(null,'',location.pathname+location.search+'#/')}catch(_){}at=null}   // #/social = 发现页
   pg.hidden=!at;document.documentElement.classList.toggle('csn-on',!!at);
-  if(!at){SN.pushed=false;return}
-  snLoad();if(SN.d.no!==at.no)snLoadOne(at.no);else snDraw()}
+  if(!at){SN.pushed=false;snFixSync();return}
+  snLoad();if(SN.d.no!==at.no)snLoadOne(at.no);else snDraw();snFixSync()}
 function snDrop(){try{history.replaceState(null,'',location.pathname+location.search+'#/')}catch(_){}snSync()}
 function snLeave(){if(SN.pushed){SN.pushed=false;history.back()}else snDrop()}
 function snOpen(no){if(!NBQ_SOCIAL_ON||!no)return;if(!snAt())SN.pushed=true;location.hash='#/social/'+no;snSync()}
@@ -165,11 +165,11 @@ function snClick(e){const o=e.target.closest('[data-csn-open]');if(o){e.preventD
   const b=e.target.closest('[data-csn]');if(!b||!b.closest('#snPage'))return;const k=b.dataset.csn;
   if(k==='close')return snLeave();if(k==='reone')return snLoadOne(SN.d.no);
   if(k==='share')return snShare();
-  if(k==='wrong'&&typeof openContact==='function')openContact()}
+  if(k==='wrong')snFixOpen()}
 // 位置变了（定位 / 手选区都走 setLoc）：作废缓存、按新位置重取。照埋点 0400 的做法包一层，调用方都按全局名调，没有事先存的旧引用
 function snLocWatch(){if(typeof setLoc!=='function')return;const o=setLoc;setLoc=function(){const r=o.apply(this,arguments);try{SN.at=0;if(snAt()||SN.data)snLoad(true)}catch(e){console.error(e)}return r}}
-function snKey2(e){if(e.key==='Escape'&&snAt()&&!document.querySelector('.mbg.on,.sheet.on'))snLeave()}
+function snKey2(e){if(e.key==='Escape'&&snAt()&&!document.querySelector('.mbg.on,.sheet.on')){if(snAt().fix)history.back();else snLeave()}}
 /* 外壳调用：host 挂载点。出错不能挡首页。 */
 function snStart(host){if(!NBQ_SOCIAL_ON)return;
-  try{const p=document.createElement('div');p.id='snPage';p.className='csn-page';p.hidden=true;p.innerHTML='<div class="csn-scrim" data-csn="close"></div><div class="csn-det" id="snDet" role="dialog" aria-label="活动详情" hidden></div>';host.appendChild(p);
+  try{const p=document.createElement('div');p.id='snPage';p.className='csn-page';p.hidden=true;p.innerHTML='<div class="csn-scrim" data-csn="close"></div><div class="csn-det" id="snDet" role="dialog" aria-label="活动详情" hidden></div>';host.appendChild(p);snFixStart(p);
     document.addEventListener('click',snClick);addEventListener('hashchange',snSync);document.addEventListener('visibilitychange',snVis);document.addEventListener('keydown',snKey2);snLocWatch();snTick();snSync()}catch(e){console.error(e)}}
