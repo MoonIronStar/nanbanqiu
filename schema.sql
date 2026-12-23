@@ -11586,7 +11586,8 @@ create or replace function venue_session_times_json(p_session uuid) returns json
 create or replace function venue_social_brief(v venues) returns jsonb language plpgsql stable security definer set search_path = public as $$
 begin
   return jsonb_build_object('id', v.id, 'name', v.name, 'short_name', v.short_name, 'suburb', v.suburb,
-    'lat', round(st_y(v.location::geometry)::numeric, 6), 'lng', round(st_x(v.location::geometry)::numeric, 6));
+    'lat', round(st_y(v.location::geometry)::numeric, 6), 'lng', round(st_x(v.location::geometry)::numeric, 6),
+    'surfaces', to_jsonb(v.surfaces), 'courts', v.courts, 'lights', v.lights);   -- 场地信息（#1776）；lights 默认 false = 不知道
 end $$;
 
 -- 一场活动给前台的样子（详情、球场页同一份）：p_admin = 后台看，多给备注、来源、把握、下次核对
@@ -13681,3 +13682,5 @@ begin
 end $$;
 
 insert into schema_migrations(version) values ('20270130_map_admin_unmerge_edit') on conflict do nothing;
+
+insert into schema_migrations(version) values ('20270141_venue_social_brief_court') on conflict do nothing;   -- 活动卡的球场简要加场地材质 / 片数 / 灯光（#1776）
