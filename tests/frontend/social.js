@@ -104,7 +104,7 @@ const H = 3600e3;
     T(F + ' 俱乐部行：有费用，不写缺几人；费用没写 =「费用待定」', (await all()).every(r => /\$\d+|费用待定|免费/.test(r) && !/缺\d|收藏/.test(r)), await all());
     const c6 = await all();
     T(F + ' 要报名的标「需预订」，能直接去的不打标签', /需预订/.test(c6.find(r => /Carlton/.test(r))) && !/需/.test(c6.find(r => /Mentone/.test(r))), c6);
-    T(F + ' 快开始的写「N 分钟 / 小时后开始」', /1 小时后开始/.test(c6.find(r => /Patterson/.test(r))), c6);
+    T(F + ' 开始前不倒计时，只写时间', !c6.some(r => /后开始/.test(r)), c6);
     T(F + ' 版面不横向溢出，长俱乐部名省略不撑开', await E(pg, () => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('.row-csn')].every(c => c.scrollWidth <= c.clientWidth + 1)));
     await E(pg, () => snRedraw()); await pg.settle(300);
     T(F + ' 重画以后还是展开的', (await ex()) === 'true' && (await all()).length === 7);
@@ -240,7 +240,7 @@ const H = 3600e3;
   ({ pg, ctx } = await open({ host: 'snight.nanbanqiu-preview.pages.dev', url: '/?sndemo=1#/', flag: null, api: { off: true } })); await disc(pg, { radius: 20, games: false }); await wait(pg, () => !!document.querySelector('.row-csn,.csn-fold'));
   T('预览站 ?sndemo=1：用演示数据（默认 20 km 里也有），不发 social 请求', /演示数据/.test(await txt(pg, '#calView')) && /Club Social\d 家/.test(await txt(pg, '#calView')), await txt(pg, '#calView')); await ctx.close();
   ({ pg, ctx } = await open({ url: '/?snnow=19:45&sndemo=1#/' })); await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('.row-csn,.csn-fold'));
-  T('正式站：不认 ?snnow= 和 ?sndemo=（还是傍晚 6 点、真实数据）', !who(await clubs(pg), 'Patterson').includes('已开始') && who(await clubs(pg), 'Patterson').includes('1 小时后开始'), await clubs(pg)); await ctx.close();
+  T('正式站：不认 ?snnow= 和 ?sndemo=（还是傍晚 6 点、真实数据）', !who(await clubs(pg), 'Patterson').includes('已开始') , await clubs(pg)); await ctx.close();
   ({ pg, ctx } = await open({ flag: null, url: '/#/social' }));
   T('正式站默认：开关关', await E(pg, () => !NBQ_SOCIAL_ON && !document.getElementById('snPage'))); await ctx.close();
 

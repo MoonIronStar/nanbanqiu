@@ -2,15 +2,14 @@
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
-const ctx = vm.createContext({ Map, Array, isFinite, Object, Date, Math, String }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0630-社交夜_规则.js'), 'utf8') + ';Object.assign(this,{snCan,snAct,SN_FMT,snListed,snPick,snTags,snMin,snGroup,snWalkIn,snWord,snWord2,snEnd,snPhase,snTag,snLeft,snShow,snPins,snFee,snKm,SN_KIND,SN_ACC,SN_VIS,SN_LEVEL,SN_AUD,SN_INC})', ctx);   // const 不挂到沙盒上，手动露出
+const ctx = vm.createContext({ Map, Array, isFinite, Object, Date, Math, String }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0630-社交夜_规则.js'), 'utf8') + ';Object.assign(this,{snCan,snAct,SN_FMT,snListed,snPick,snTags,snMin,snGroup,snWalkIn,snWord,snWord2,snEnd,snPhase,snTag,snShow,snPins,snFee,snKm,SN_KIND,SN_ACC,SN_VIS,SN_LEVEL,SN_AUD,SN_INC})', ctx);   // const 不挂到沙盒上，手动露出
 const R = ctx, H = s => R.snMin(s), D = '2026-12-22', TM = '2026-12-23';
 const it = (no, o) => ({ no, date: D, start: '19:30', end: '21:30', access: 'drop_in', visitors: 'yes', fresh: 'fresh', km: 2, venue: { id: 'v' + no }, ...o });
 const M = it(1), P = it(2, { start: '19:00', end: null, km: 6 }), C = it(3, { access: 'booking', km: 22 }), A = it(4, { visitors: 'no', start: '17:30', end: '19:30', km: 18 });
 const ALL = [M, P, C, A, it(5, { date: TM, start: '19:00', km: 24 }), it(6, { date: TM, start: '19:30', km: 9 })];
 T('分钟：19:30 = 1170，乱写 = null', H('19:30') === 1170 && H('7pm') === null && H(null) === null);
 T('分组：直接去 / 要报名 / 只给会员 / 可以先体验算直接去', R.snGroup(M) === 'go' && R.snGroup(C) === 'ask' && R.snGroup(A) === 'no' && R.snGroup(it(9, { visitors: 'trial' })) === 'go' && R.snGroup(it(9, { visitors: 'unknown' })) === 'no');
-T('标签：差 60 分钟 = 1 小时，差 90 = 1.5 小时，差 45 = 45 分钟，差 2 小时不标',
-  R.snTag(P, H('18:00')) === '1 小时后开始' && R.snTag(M, H('18:00')) === '1.5 小时后开始' && R.snTag(M, H('18:45')) === '45 分钟后开始' && R.snTag(M, H('17:30')) === '');
+T('开始前不倒计时（和球友局一样只写时间）', R.snTag(P, H('18:00')) === '' && R.snTag(M, H('18:45')) === '' && R.snTag(M, H('17:30')) === '');
 T('结束就消失：21:30 那一刻 Mentone 不列了', !R.snListed(M, D, H('21:30')) && R.snListed(M, D, H('21:29')));
 T('没写结束：按开始后 2 小时算（19:00 开始，21:00 消失）', R.snPhase(P, H('20:59')) === 'live' && R.snPhase(P, H('21:00')) === 'over');
 T('过午夜的活动：23:00–01:00，23:30 进行中', R.snPhase(it(9, { start: '23:00', end: '01:00' }), H('23:30')) === 'live');
@@ -42,7 +41,6 @@ const all = { nav: 'n', join: 'j', site: 's' };
 T('主按钮：能直接去 = 导航；要先订位 = 报名链接 → 官网 → 导航；只给会员 = 官网 → 不放；不发邮件（12-23 所有者定）', R.snAct(M, all) === 'nav' && R.snAct(C, all) === 'join' && R.snAct(C, { ...all, join: '' }) === 'site' &&
   R.snAct(C, { nav: 'n' }) === 'nav' && R.snAct(A, all) === 'site' && R.snAct(A, { nav: 'n', join: 'j' }) === '' && R.snAct(C, { mail: 'm', nav: 'n' }) === 'nav');
 // 所有者 12-23：只写开始时间；能直接去不打标签、只标例外；费用没写 =「费用待定」；所有场次一个列表
-T('详情倒计时：几小时几分都说，开始后「已开始」', R.snLeft(M, H('18:00')) === '还有 1 小时 30 分钟开始' && R.snLeft(M, H('19:00')) === '还有 30 分钟开始' && R.snLeft(M, H('17:30')) === '还有 2 小时开始' && R.snLeft(M, H('19:45')) === '已开始');
 T('开始后只说「已开始」，不写几点结束', R.snTag(M, H('19:45')) === '已开始' && R.snTag(P, H('19:45')) === '已开始');
 T('标签只标例外', R.snTags(M).length === 0 && R.snTags(it(9, { visitors: 'trial' })).length === 0 && R.snTags(C).join() === '需预订' && R.snTags(A).join() === '限会员' && R.snTags(it(9, { access: 'weekly_signup' })).join() === '需报名' && R.snTags(it(9, { audience: ['women'] })).join() === '限女士');
 T('费用：$10 / 首次免费 / 免费 / 费用待定', R.snFee({ fee_visitor: 10 }) === '$10' && R.snFee({ first_free: true, fee_visitor: 10 }) === '首次免费' && R.snFee({ fee_visitor: 0 }) === '免费' && R.snFee({}) === '费用待定');

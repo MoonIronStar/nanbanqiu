@@ -2,17 +2,15 @@
  * 调用方传城市时间：today = 城市日期 'YYYY-MM-DD'，now = 城市时间当天第几分钟（0–1439）。tests/unit/social_rules.mjs 在空沙盒里载入。
  * 一场活动的样子 = GET /api/social 的 items[]：{no, date, start 'HH:MM'|null, end, access, visitors, fresh, km, venue:{id,…}}。 */
 const SN_LONG=120;     // 官网没写结束时间：按开始后 2 小时算结束（方案 §4.4，草案）
-const SN_SOON=90;      // 开始前 90 分钟内标「N 分钟 / N 小时后开始」
 const snMin=s=>{const m=/^(\d{1,2}):(\d{2})$/.exec(s||'');return m?(+m[1])*60+(+m[2]):null};
 // 能不能直接去：go = 非会员能去、不用报名；ask = 非会员能去但要先报名 / 订位；no = 只给会员或官网没写
 const snGroup=x=>(x.visitors==='yes'||x.visitors==='trial')?(x.access==='drop_in'?'go':'ask'):'no';
 // 结束（分钟）：结束早于开始 = 过了午夜；没写结束 = 开始 + 2 小时；没写开始 = 不知道
 const snEnd=x=>{const s=snMin(x.start);if(s==null)return null;let e=snMin(x.end);if(e==null)return s+SN_LONG;if(e<=s)e+=1440;return e};
-// 阶段：before / soon / live / over；没写开始时间的一直算 before（卡片上写「时间看官网」）
-const snPhase=(x,now)=>{const s=snMin(x.start);if(s==null)return 'before';if(now>=snEnd(x))return 'over';if(now>=s)return 'live';return s-now<=SN_SOON?'soon':'before'};
-const snTag=(x,now)=>{const p=snPhase(x,now);if(p==='live')return '已开始';if(p!=='soon')return '';const d=snMin(x.start)-now;return d<60?d+' 分钟后开始':(Math.round(d/30)/2)+' 小时后开始'};
-// 详情大标题下面那行：今天这场还有多久开始（列表只在快开始时标，详情一直说）
-const snLeft=(x,now)=>{const s=snMin(x.start);if(s==null||now>=snEnd(x))return '';if(now>=s)return '已开始';const d=s-now,h=Math.floor(d/60),m=d%60;return '还有 '+(h?h+' 小时'+(m?' ':''):'')+(m?m+' 分钟':'')+'开始'};
+// 阶段：before / live / over；没写开始时间的一直算 before（卡片上写「时间看官网」）
+const snPhase=(x,now)=>{const s=snMin(x.start);if(s==null)return 'before';if(now>=snEnd(x))return 'over';return now>=s?'live':'before'};
+// 开始前不倒计时（球友局也不写）；只在开始后标一句
+const snTag=(x,now)=>snPhase(x,now)==='live'?'已开始':'';
 // 今天要列的：是今天的、核对不算太旧（stale = 超过 120 天，接口还没过滤，前台先挡）、还没结束
 const snShow=(x,today,now)=>!!x&&x.date===today&&x.fresh!=='stale'&&snPhase(x,now)!=='over';
 const snNum=(v,d)=>v==null||v===''||!isFinite(+v)?d:+v;

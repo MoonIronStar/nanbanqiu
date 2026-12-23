@@ -112,7 +112,7 @@ function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.n
   // 时间块：今晚这场还没结束 / 已经结束 / 今晚取消了 / 下一次
   const tonight=x0&&x0.date===c.today?x0:null,ph=tonight?snPhase(tonight,c.now):null,up=next.find(n=>n.date>c.today||(n.date===c.today&&!offToday&&snPhase(n,c.now)!=='over'));
   const nowT=!tonight&&next.find(n=>n.date===c.today&&!offToday&&snPhase(n,c.now)!=='over');   // 直接打开详情、列表里没有这条（分享链接）：今天这一场还没结束
-  const tw=snWord([tonight||nowT||x]),big=(n,day)=>({k:day,t:snTime(n),s:day===tw?snLeft(n,c.now):''}),
+  const tw=snWord([tonight||nowT||x]),big=(n,day)=>({k:day,t:snTime(n),s:day===tw?snTag(n,c.now):''}),
     later1=up?'下一次：'+snDay(up.date,c,up)+' '+snTime(up):'',
     when=offToday?{k:'',t:tw+'取消了',s:later1}:tonight&&ph!=='over'?big(tonight,tw):tonight?{k:'',t:tw+'这场已结束',s:later1}:nowT?big(nowT,tw):up?big(up,snDay(up.date,c,up)):{k:'',t:'日期待定',s:''};
   const g=snGroup(x),money=(v,p)=>v!=null&&v!==''?(+v?p+' $'+(+v):p+'免费'):'',text=a=>a.filter(t=>typeof t==='string'&&t),
@@ -143,7 +143,7 @@ function snSync(){const pg=document.getElementById('snPage');if(!pg)return;let a
 function snDrop(){try{history.replaceState(null,'',location.pathname+location.search+'#/')}catch(_){}snSync()}
 function snLeave(){if(SN.pushed){SN.pushed=false;history.back()}else snDrop()}
 function snOpen(no){if(!NBQ_SOCIAL_ON||!no)return;if(!snAt())SN.pushed=true;location.hash='#/social/'+no;snSync()}
-// 每分钟：发现页和详情里「多久后开始 / 进行中 / 结束」跟着变。只在标签页在前台时；内容没变就不重画（详情读到一半不跳顶）
+// 每分钟：发现页和详情里「已开始 / 结束」跟着变。只在标签页在前台时；内容没变就不重画（详情读到一半不跳顶）
 const snSig=()=>{const c=snClock();return SN.state!=='ok'?SN.state:[c.today,...snItems().filter(x=>x.date===c.today&&snListed(x,c.today,c.now)).map(x=>x.no+snTag(x,c.now))].join(',')};
 function snMinute(){if(document.hidden)return;const g=snSig();if(g===SN.sig)return;SN.sig=g;snKeepScroll(snRedraw)}
 function snTick(){if(!SN.tick)SN.tick=setInterval(snMinute,6e4)}
