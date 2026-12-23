@@ -24,10 +24,12 @@ async function run(web, flag) {
   if (flag) {
     const want = { square: 1, four3: 1.33, wide: 1.78, tooWide: 1.91, none: 1.33 };
     if (!web) want.portrait = .8;
-    else {   // 电脑端：最高 560，偏高的整张缩进去不裁
-      const desk = await pg.evaluate(() => [...document.querySelector('#sbHost').shadowRoot.querySelectorAll('.ln.pc')].filter(e => e.offsetWidth).map(e => ({ t: e.textContent.slice(0, 60), h: e.offsetHeight, fit: e.querySelector('img.mi') && getComputedStyle(e.querySelector('img.mi')).objectFit })));
+    else {   // 电脑端：最高 560，偏高的整张缩进去不裁（方图也会被限高，比例不再是 1）
+      delete want.square;
+      const desk = await pg.evaluate(() => [...document.querySelector('#sbHost').shadowRoot.querySelectorAll('.ln.pc')].filter(e => e.offsetWidth).map(e => ({ t: e.textContent.slice(0, 60), h: e.offsetHeight, w: e.offsetWidth, fit: e.querySelector('img.mi') && getComputedStyle(e.querySelector('img.mi')).objectFit })));
       const d = k => desk.find(x => x.t.includes('ratio-' + k));
       T(E + ' 没有一张超过 560 高', desk.every(x => x.h <= 561), desk);
+      T(E + ' 限高后卡片仍和别的一样宽', new Set(desk.map(x => x.w)).size === 1, desk);
       T(E + ' 竖图和方图整张缩放、横图照旧铺满', d('portrait')?.fit === 'contain' && d('square')?.fit === 'contain' && d('wide')?.fit === 'cover', desk);
     }
     for (const [k, r] of Object.entries(want)) T(`${E} ${k}：框 ${r}`, !!by(k) && Math.abs(by(k).r - r) < .03, by(k) || got);

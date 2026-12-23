@@ -705,8 +705,8 @@ svg.i{width:18px;height:18px;flex:none}
 .desk .scrim{display:block;background:rgba(14,15,15,.14)}
 .desk .home .ln.pc.pt{height:460px}
 /* 电脑端按比例出框（开关开时）：最高 560，偏高的照片整张缩进框里（两侧是虚化底），不裁 */
-.desk .home .ln.pc.sbr{aspect-ratio:var(--ar);height:auto;max-height:560px}
-.desk .hero.sbt,.desk .hero.arx{max-height:560px}
+.desk .home .ln.pc.sbr{aspect-ratio:var(--ar);width:100%;height:auto;min-height:0;max-height:560px}
+.desk .hero.sbt,.desk .hero.arx{max-height:560px;width:calc(100% + 12px)}
 .desk .ln.pc.sbr.sbt .mi,.desk .hero.sbt .mi{object-fit:contain!important}
 /* ===== v17 ===== */
 .beat{position:relative;height:58px;margin:26px 8px 0;border-top:1.5px solid var(--hair)}
