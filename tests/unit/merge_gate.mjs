@@ -23,4 +23,14 @@ T('多项同时不满足：全部列出', fails({ state: 'closed', ci: { 'tests-
 // 与 pr_merge.sh 的对应：每个核对项在两边都存在（以后给 pr_merge.sh 加了新核对项、这里忘了加，测试变红）
 const pm = fs.readFileSync(path.join(ROOT, 'tools/pr_merge.sh'), 'utf8');
 T('pr_merge.sh 的核对项 merge-gate 都有：快进 / tests-fast+tests / db-parity / 描述 / 级别 / 复核 / 干净', ['merge_drift.sh', 'pr_body_check.mjs', 'decision_card.mjs', 'review_state.mjs', 'review_carry.mjs', 'db-parity', 'porcelain'].every(k => pm.includes(k) && fs.readFileSync(path.join(ROOT, 'tools/merge_gate.mjs'), 'utf8').includes(k)));
+// #1283②：级别判不出（脚本崩了 / 没输出 / 认不得的值）不许按「自助合并」放行
+T('级别判不出 → 不可合（不按自助放行）', ['', 'unknown', undefined, 'Self'].every(l => fails({ level: l }).join() === 'level'));
+{
+  const { execFileSync } = await import('node:child_process'), fs = await import('node:fs');
+  const sh = fs.readFileSync(new URL('../../tools/pr_merge.sh', import.meta.url), 'utf8');
+  const block = sh.slice(sh.indexOf('case "$(echo "$CHG" | node tools/decision_card.mjs --level'), sh.indexOf('\nDIRTY=$('));
+  const run = lvl => execFileSync('bash', ['-c', `yes(){ echo "YES $*"; }; no(){ echo "NO $*"; }; node(){ printf %s "$FAKE"; }; CHG=; ME=x; R=r; N=1; SHA=abcdef1234\n${block}`], { encoding: 'utf8', env: { ...process.env, FAKE: lvl } });
+  T('pr_merge.sh：只有 self 走自助合并', /^YES 自助合并/.test(run('self')), run('self'));
+  T('pr_merge.sh：级别没输出 / 认不得 → 判不过', ['', 'boom', 'self\nowner'].every(l => /^NO /.test(run(l))), [run(''), run('boom')]);
+}
 console.log(`merge_gate: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
