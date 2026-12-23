@@ -16,7 +16,7 @@ try {
   const push = async (u, ep, ago) => { const r = await one(`insert into user_devices(user_id, platform, push_endpoint, push_p256dh, push_auth) values ($1, 'mobile', $2, 'k', 'a') returning id`, [u.id, ep]);
     if (ago) await q(`update reach_state_log set at = now() - $2::interval where device_id = $1 and is_on`, [r.id, ago]); return r.id };
 
-  T('没数据：每个页面触达一行合计、全 0', (await touches()).filter(x => x.env === '全部').length === 15 && (await touches()).every(x => x.shown === 0 && x.achieved === 0 && x.blocked === 0));
+  T('没数据：每个页面触达一行合计、全 0', (await touches()).filter(x => x.env === '全部').length === 16 && (await touches()).every(x => x.shown === 0 && x.achieved === 0 && x.blocked === 0));
 
   // ---- 归因 ----
   const [a, b, c, d, e, f, g] = [await U('a'), await U('b'), await U('c'), await U('d'), await U('e'), await U('f'), await U('g')];

@@ -15,8 +15,9 @@ const mapSrc = /const PROMPT=\{([^}]*)\}/.exec(js)[1];
 const map = Object.fromEntries([...mapSrc.matchAll(/(\w+):'(\w+)'/g)].map(m => [m[1], m[2]]));
 const reg = JSON.parse(read('tests/spec/prompts.json'));
 const sql = read('schema.sql');
-const defs = [...sql.slice(sql.lastIndexOf('insert into reach_touch_defs'), sql.indexOf('on conflict (id) do update set kind', sql.lastIndexOf('insert into reach_touch_defs'))).matchAll(/\('(\w+)','(surface|notif)','[^']*','(\w+)',(\d+),(\d+)\)/g)].map(m => ({ id: m[1], kind: m[2], goal: m[3] }));
-const dsurf = defs.filter(d => d.kind === 'surface').map(d => d.id), dnotif = defs.filter(d => d.kind === 'notif').map(d => d.id);
+const inserts = [...sql.matchAll(/insert into reach_touch_defs[\s\S]*?on conflict \(id\) do update set kind/g)].map(m => m[0]).join('\n');
+const defs = [...inserts.matchAll(/\('(\w+)','(surface|notif)','[^']*','(\w+)',(\d+),(\d+)\)/g)].map(m => ({ id: m[1], kind: m[2], goal: m[3] }));
+const uniq = a => [...new Set(a)], dsurf = uniq(defs.filter(d => d.kind === 'surface').map(d => d.id)), dnotif = uniq(defs.filter(d => d.kind === 'notif').map(d => d.id));
 const enums = [...new Set([...[.../create type notif_kind\s+as enum \(([^)]*)\)/.exec(sql)[1].matchAll(/'(\w+)'/g)].map(m => m[1]), ...[...sql.matchAll(/alter type notif_kind add value (?:if not exists )?'(\w+)'/g)].map(m => m[1])])];
 
 T('解析到了清单（防空跑）', surfaces.length >= 15 && dsurf.length >= 15 && enums.length >= 30, [surfaces.length, dsurf.length, enums.length]);
@@ -27,5 +28,9 @@ const ex = reg.excluded.map(e => e.id);
 T('排除清单里的每一项：要么在监控里，要么写明为什么不用', ex.every(id => surfaces.includes(id) || EXEMPT[id]), ex.filter(id => !surfaces.includes(id) && !EXEMPT[id]));
 T('每个通知种类都登记了目标（新增 notif_kind 要同时加 reach_touch_defs）', !diff(enums, dnotif).length, diff(enums, dnotif));
 T('登记表里没有已经不存在的通知种类', !diff(dnotif, enums).length, diff(dnotif, enums));
+// 「应发没发」：每一类通知要么有反推规则，要么在结果里写明推不出的原因
+const missFn = sql.slice(sql.lastIndexOf('create or replace function reach_missing'), sql.indexOf('$$;', sql.lastIndexOf('create or replace function reach_missing')));
+const unchecked = dnotif.filter(k => !missFn.includes(`n.kind = '${k}'`)), why = { badge: '新徽章（不能反推', levelup: '等级提升（不能反推' };
+T('每个通知种类都有「应发没发」核对，推不出的写了原因', unchecked.every(k => why[k] && missFn.includes(why[k])), unchecked);
 for (const l of ['pwa', 'web']) T(`${l}.list 拼进了监控脚本`, read(`src/${l}.list`).split('\n').includes('shared/script/0650-触达监控.js'));
 console.log(`reach_registry: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

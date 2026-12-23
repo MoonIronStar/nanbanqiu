@@ -15,15 +15,16 @@ const NBQ_REACH_SURFACES=[
   {id:'push_sheet',sheet:1,find:s=>!NBQ_REACH.applied&&[...s.querySelectorAll('[data-a="enablePush"]')].find(b=>!b.closest('.pushcard')),primary:'[data-a="enablePush"]',dismiss:'[data-a="jnLater"],[data-a="close"]'},
   {id:'a2hs_gate',sheet:1,find:s=>NBQ_REACH.gate&&s.querySelector(NBQ_REACH_SHEET_A2HS),primary:'[data-a="a2hsGo"],[data-a="a2hsDone"],[data-a="a2hsLink"]',dismiss:'[data-a="a2hsLater"],[data-a="authAnyway"],[data-a="close"]'},
   {id:'a2hs_sheet',sheet:1,find:s=>!NBQ_REACH.gate&&s.querySelector(NBQ_REACH_SHEET_A2HS),primary:'[data-a="a2hsGo"],[data-a="a2hsDone"],[data-a="a2hsLink"]',dismiss:'[data-a="a2hsLater"],[data-a="close"]'},
+  {id:'web_phone_card',sel:'.pushcard[class~="nrw"]'},
   {id:'push_nudge',sel:'.pushcard[class~="pnudge"]',primary:'[class~="pc-go"]'},
   {id:'notif_card',sel:'#notifBody .pushcard:not([class~="pnudge"])',primary:'[class~="pc-go"]'},
   {id:'me_strip',sel:'.me2-strip',primary:'.me2-sb'},
-  {id:'geo_row',sel:'.jn-geo',primary:'.jn-geo'},
+  {id:'geo_row',sel:'.jn-geo,.locprompt',primary:'.jn-geo,.locprompt [data-a="locAllow"]',dismiss:'.locprompt [data-a="locDismiss"]'},
   {id:'a2hs_wxbar',sel:'.wxtip',primary:'.wxtip'},
-  {id:'wx_guide',sel:'#wxg:not([hidden])',primary:'[data-a="a2hsHave"]',dismiss:'[data-a="wxclose"]'},
+  {id:'wx_guide',sel:'#wxg:not([hidden])',skip:()=>NBQ_REACH.share,primary:'[data-a="a2hsHave"]',dismiss:'[data-a="wxclose"]'},
   {id:'intro_bar',sel:'#nbqIntro',dismiss:'[data-a="introX"]'},
   {id:'acct_block',sel:'.acsh',dismiss:'[data-ac="close"]'}];
-const NBQ_REACH={open:{},once:{},blocked:{},applied:false,gate:false,cause:'',geo:'',t:0};
+const NBQ_REACH={open:{},once:{},blocked:{},applied:false,gate:false,share:false,cause:'',geo:'',t:0};
 const nbqReachId=()=>'i_'+Math.random().toString(36).slice(2,12);
 function nbqReachSend(props){try{track('touch',props)}catch(_){}}
 function nbqReachBlocked(t,r){if(!NBQ_REACH_ON||!t||!r)return;const k=t+'|'+r;if(NBQ_REACH.blocked[k]||NBQ_REACH.once[t]||NBQ_REACH.open[t])return;NBQ_REACH.blocked[k]=1;nbqReachSend({t,s:'blocked',r:String(r).slice(0,32)})}
@@ -35,7 +36,7 @@ function nbqReachLayer(){const s=document.getElementById('sheet');if(s&&s.classL
 function nbqReachPresent(){const out={},sheet=nbqReachLayer();
   for(const d of NBQ_REACH_SURFACES){
     if(d.sheet){if(sheet&&!Object.keys(out).some(k=>out[k]===sheet)&&d.find(sheet))out[d.id]=sheet;continue}
-    const el=[...document.querySelectorAll(d.sel)].find(nbqReachSeen);if(el)out[d.id]=el}
+    const el=!(d.skip&&d.skip())&&[...document.querySelectorAll(d.sel)].find(nbqReachSeen);if(el)out[d.id]=el}
   return out}
 const nbqReachAct=el=>{const b=el.querySelector&&el.querySelector('[class~="pc-go"],[data-a="enablePush"],[data-a="a2hs"],[data-a="wxguide"]');return b?b.dataset.a:undefined};
 function nbqReachScan(){NBQ_REACH.t=0;if(!NBQ_REACH_ON)return;try{
@@ -82,11 +83,21 @@ function nbqReachHook(){
   wrap('openGeoDenied',o=>function(){NBQ_REACH.geo='denied';return o.apply(this,arguments)});
   wrap('nbqJnOpen',o=>function(){NBQ_REACH.cause='auto';try{return o.apply(this,arguments)}finally{NBQ_REACH.cause=''}});
   // 「该出没出」的原因：旅程决定、协调器、放到桌面的频率规则、老的通知询问次数
+  wrap('openWxShareGuide',o=>function(){NBQ_REACH.share=true;return o.apply(this,arguments)});
+  // 叫它打开了、1.5 秒后屏上还没有（被别的层盖住 / 没画出来）= 该出没出。「被拒指引」这类是点出来的，没有频率规则，只会这样漏
+  const due=t=>setTimeout(()=>{nbqReachScan();nbqReachBlocked(t,'not_visible')},1500);
+  for(const[name,t]of[['openGeoDenied','geo_denied'],['openPushDenied','push_denied'],['openLocSheet','geo_sheet']])wrap(name,o=>function(){const r=o.apply(this,arguments);due(t);return r});
+  wrap('openWxGuide',o=>function(){NBQ_REACH.share=false;const r=o.apply(this,arguments);due('wx_guide');return r});
+  // 页面里的行 / 卡：画的时候决定不放，记原因（目标已经达成的不算「该出没出」）
+  wrap('nbqGeoRow',o=>function(s){const v=o.apply(this,arguments);if(!v&&s&&s.source!=='gps')nbqReachBlocked('geo_row',s.geo==='denied'?'geo_denied':'manual_place');return v});
+  wrap('me2Strip',o=>function(){const h=o.apply(this,arguments);if(!h){const why=typeof me2NrHidden==='function'&&me2NrHidden()?'closed_7d':typeof nbqNotifSnap==='function'&&nbqNotifSnap().env==='wechat'?'wechat':'';if(why&&!(typeof pushState==='function'&&pushState()==='on'))nbqReachBlocked('me_strip',why)}return h});
+  wrap('pushNudgeHTML',o=>function(){const h=o.apply(this,arguments);if(!h){const st=typeof pushState==='function'?pushState():'';if(st==='denied')nbqReachBlocked('push_nudge','push_denied');else if(st==='ask')nbqReachBlocked('push_nudge','push_budget')}return h});
   const PROMPT={geo_auto:'geo_sheet',push_auto:'push_sheet',a2hs_gate:'a2hs_gate',intro_bar:'intro_bar',notif_card:'notif_card',push_nudge:'push_nudge',a2hs_applied:'applied_cta',a2hs_wxbar:'a2hs_wxbar',acct_block:'acct_block',jn_install:'a2hs_sheet'};
   wrap('nbqPromptEv',o=>function(shown,id,x){if(!shown)nbqReachBlocked(PROMPT[id],x);return o.apply(this,arguments)});
   const ENTRY={gate:'a2hs_gate',card:'push_nudge',invite:'push_nudge',notif:'notif_card',applied:'applied_cta',wx:'push_nudge',wxbar:'a2hs_wxbar'};
   wrap('a2pSuppressed',o=>function(entry,reason){if(!['in_app','desktop','bad_entry','ok'].includes(reason))nbqReachBlocked(ENTRY[entry],reason);return o.apply(this,arguments)});
   wrap('nbqJourney',o=>function(s,now){const d=o.apply(this,arguments);
+    if(d.step==='none'&&s&&s.moment==='near_tap'&&d.reason!=='geo_ok'&&d.reason!=='explicit')nbqReachBlocked('geo_sheet',d.reason);
     if(d.step==='none'&&s&&(!s.moment||s.moment==='open')&&!['done','not_logged_in','desktop','explicit','wechat_wait','ok'].includes(d.reason)){
       const install=!s.installed,t=d.reason==='a2hs_blocked'?'a2hs_sheet':/^push_/.test(d.reason)?'push_sheet':install?'a2hs_sheet':'push_sheet';nbqReachBlocked(t,d.reason)}
     return d});

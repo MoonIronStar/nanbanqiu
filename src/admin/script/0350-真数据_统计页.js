@@ -17,6 +17,10 @@ const STX_SCR={map_wall:'网球墙地图',map_court:'公共网球场地图'};   
 // 触达监控三张表的列名（只用在这一页，不动别页同名列）
 const REACH_LBL={touch:'编号',label:'名称',env:'打开方式',blocked:'该出没出（人）',shown:'出现（人）',primary_tap:'点了主按钮',dismissed:'点了暂不',ignored:'没理会',already:'出现前就已达成',achieved:'真正达成',rate:'达成率',lost:'达成后又失效',reason:'没出的原因',people:'人数',
   kind:'通知类型',created:'应该通知（条）',pushed:'推送已发出',in_app:'只在应用内',emailed:'发了邮件',not_sent:'没发出去',not_sent_why:'没发的原因',acked:'手机确认弹出',clicked:'点了推送',seen:'应用内看过',acted:'做了对应的事',stuck:'卡住没处理',rule:'应发规则',expected:'应该发（条）',missing:'漏发（条）'};
+// 「没出的原因」代号 → 人话
+const REACH_WHY={gap:'离上次自动弹不到 24 小时',busy:'正在打字 / 看详情',held:'别的提示正开着',sys_budget:'这次已问过系统权限',ctx_budget:'这次已出过情境提示',outranked:'让给更要紧的',other:'其他原因',off:'开关关着',
+  deeplink:'从链接 / 通知进来，不打扰',session_budget:'这次打开已经出过一个',first_visit:'第一次来，先不问',push_budget:'已到次数上限或还在冷却',budget:'已到次数上限或还在冷却',push_denied:'系统里拒绝了通知',push_unavailable:'这个环境开不了通知',a2hs_blocked:'放到桌面的频率规则拦下',moment_none:'这个时机不出',
+  geo_denied:'系统里拒绝了定位',manual_place:'自己手动选了地点',closed_7d:'点过关闭，7 天内不再出',wechat:'在微信里',not_visible:'叫它打开了，但屏上没出现'};
 const STX_LEVEL={ok:['正常','var(--g)'],warn:['注意','#b7791f'],crit:['有问题','#c53030']};
 // 监控自检：红 / 黄排前面
 function stxHealth(rows){const ord={crit:0,warn:1,ok:2};return `<table><thead><tr><th>结果</th><th>检查项</th><th>数值</th><th>说明</th></tr></thead><tbody>${[...rows].sort((a,b)=>ord[a.level]-ord[b.level]).map(r=>{const l=STX_LEVEL[r.level]||[r.level,'var(--mut)'];return `<tr data-level="${esc(r.level)}"><td><b style="color:${l[1]}">${esc(l[0])}</b></td><td>${esc(r.label)}</td><td class="mono">${esc(stxFmt('value',r.value))}</td><td><small>${esc(r.note||'')}</small></td></tr>`}).join('')}</tbody></table>`}
@@ -37,8 +41,8 @@ const STP={
   reach:[['health','监控自检','reach_health',{w:2,note:'红项会发告警邮件给超级管理员'}],
     ['table','浮层 / 条 / 卡：该出没出 → 出现 → 点了 → 真正达成','reach_touch_report',{lbl:REACH_LBL,w:2,note:'达成看权限、订阅、桌面打开、业务动作，不看有没有点按钮'}],
     ['table','该出现但没出现（按原因）','reach_blocked',{lbl:REACH_LBL,w:2}],
-    ['table','通知：应发 → 发出 → 弹到手机 → 点开 → 做了事','reach_notif_report',{lbl:REACH_LBL,w:2}],
-    ['table','按业务规则应该发、却没有生成通知','reach_missing',{lbl:REACH_LBL,w:2}]],
+    ['table','通知：应发 → 发出 → 弹到手机 → 点开 → 做了事','reach_notif_report',{lbl:REACH_LBL,w:2,note:'名称后「看过」= 只能按看过 / 点开算达成；「做事」= 按业务动作算'}],
+    ['table','按业务规则应该发、却没有生成通知','reach_missing',{lbl:REACH_LBL,w:2,note:'从业务表反推应有几条；推不出的种类单独写原因'}]],
   life:[['kpis','开打时人齐','fill_rate'],['bars','申请的结果','application_outcomes',{l:'outcome',v:'n',pct:true}],['heat','开打时间','start_heatmap',{v:'games',w:2}],['bars','球局详情从哪进','game_view_via',{l:'via',v:'views',by:'device'}]],
   after:[['bars','邀约的结果','invite_outcomes',{w:2,l:'status',v:'n',pct:true}],['table','「少看」的效果','less_effect_counts']],
   grow:[['table','新用户留存（按注册周）','retention',{w:2}],['table','徽章稀有度','badge_rarity'],['table','升级卡住的人','level_stuck']],
@@ -55,8 +59,9 @@ async function stxLoad(page){const k=stxKey(page),g=STX.gen;if(STX.loading[k])re
   const cf=[...new Set(STP[page].filter(c=>c[0]==='kpis'&&!(c[3]&&c[3].noCmp)).map(c=>c[2]))];   // 一行数字的卡片对比上一段（读不到就不显示对比，不影响本段）
   if(cf.length&&STX.cache[k]){const P=admPrevWindow(S.range),r2=await admApi('GET',`/stats?fns=${cf.join(',')}&from=${P.from.toISOString()}&to=${P.to.toISOString()}`);
     if(g===STX.gen&&r2.ok&&r2.body&&r2.body.data){STX.cache[k+'#p']=r2.body.data;if(RL.me&&S.page===page&&stxKey(page)===k)render()}}}
-function stxTable(rows,o){const cols=(o&&o.cols)||Object.keys(rows[0]||{});
-  return `<table><thead><tr>${cols.map(c=>`<th>${esc((o&&o.lbl&&o.lbl[c])||STX_LBL[c]||c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td${typeof r[c]==='number'?' class="mono"':''}>${esc(c==='member_no'&&r[c]!=null?'#'+String(r[c]).padStart(4,'0'):c==='screen'&&(STX_SCR[r[c]]||typeof SCREENS!=='undefined'&&(SCREENS.find(s=>s[0]===r[c])||[])[1])||stxFmt(c,r[c]))}</td>`).join('')}</tr>`).join('')}</tbody></table>`}
+function stxTableRaw(rows,o){const cols=(o&&o.cols)||Object.keys(rows[0]||{});
+  return `<table><thead><tr>${cols.map(c=>`<th>${esc((o&&o.lbl&&o.lbl[c])||STX_LBL[c]||c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td${typeof r[c]==='number'?' class="mono"':''}${o&&o.lbl===REACH_LBL&&c==='label'?' style="white-space:nowrap"':''}>${esc(c==='member_no'&&r[c]!=null?'#'+String(r[c]).padStart(4,'0'):c==='screen'&&(STX_SCR[r[c]]||typeof SCREENS!=='undefined'&&(SCREENS.find(s=>s[0]===r[c])||[])[1])||o&&o.lbl===REACH_LBL&&c==='reason'&&REACH_WHY[r[c]]||stxFmt(c,r[c]))}</td>`).join('')}</tr>`).join('')}</tbody></table>`}
+function stxTable(rows,o){const h=stxTableRaw(rows,o);return o&&o.lbl===REACH_LBL?`<div style="overflow-x:auto">${h}</div>`:h}
 // 条形图（排名 / 构成）：l = 名字列、v = 数值列、by = 先按这一列合并（比如按设备分开的行合成一条）、n = 最多几条、pct = 显示占比；明细表折叠在下面（导出也用它）
 const STX_OUT={approved:'通过',declined:'婉拒',rejected:'婉拒',full_auto:'满员自动结束',blocked:'被「少遇到」拦下',withdrawn:'自己撤回',expired:'过期没处理',left:'通过后退出',pending:'还在等'};
 function stxBars(rows,o){let rs=rows;if(o.by){const m=new Map();rows.forEach(r=>m.set(r[o.l],(m.get(r[o.l])||0)+(+r[o.v]||0)));rs=[...m].map(([k,v])=>({[o.l]:k,[o.v]:v}))}
@@ -90,8 +95,8 @@ function stxCard([kind,title,fn,o={}],data,prev){const v=data&&data[fn];let body
 async function stxExport(fn,ids,reason){const W=admWindow(S.range),to=W.to,from=W.from;
   const r=await admApi('POST','/export',{dataset:fn,with_ids:ids,reason:reason||undefined,from:from.toISOString(),to:to.toISOString()});
   if(r.status===401)return toLogin('登录已过期，请重新登录');if(!r.ok||!r.body||!Array.isArray(r.body.rows))return admToast(realErr(r));
-  const rows=r.body.rows,cols=Object.keys(rows[0]||{}),cell=v=>{const x=v==null?'':typeof v==='object'?JSON.stringify(v):String(v);return /[",\n]|^[=+\-@]/.test(x)?'"'+x.replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"':x};
-  const csv=[cols.map(c=>cell(STX_LBL[c]||c)).join(','),...rows.map(x=>cols.map(c=>cell(x[c])).join(','))].join('\n');
+  const rows=r.body.rows,cols=Object.keys(rows[0]||{}),lbl=String(fn).startsWith('reach_')?{...STX_LBL,...REACH_LBL}:STX_LBL,why=(c,v)=>lbl!==STX_LBL&&c==='reason'&&REACH_WHY[v]||v,cell=v=>{const x=v==null?'':typeof v==='object'?JSON.stringify(v):String(v);return /[",\n]|^[=+\-@]/.test(x)?'"'+x.replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"':x};
+  const csv=[cols.map(c=>cell(lbl[c]||c)).join(','),...rows.map(x=>cols.map(c=>cell(why(c,x[c]))).join(','))].join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download=`${fn}_${S.range}d${ids?'_ids':''}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0);
   admToast(`已导出 ${rows.length} 行（已记进操作日志）`)}
 function realStatsPage(page){const k=stxKey(page),data=STX.cache[k];if(!data&&!STX.err[k])stxLoad(page);

@@ -166,6 +166,13 @@ try {
     // 从界面点：点导航里的占位页
     await pg.click('#nav [data-pg="review"]'); T('7.3 点导航「待审核」：是举报队列（没有数据时说「还没有举报」），并如实写明场边举报在下面、球场审核在「球场」页', await until(async () => /还没有举报/.test(await pg.evaluate(() => document.getElementById('page').innerText))) && /场边举报在下面一张卡片；球场审核在「球场」页/.test(await pg.evaluate(() => document.getElementById('page').innerText)));
     T('7.4 占位页的导航项带「待接入」标记，已接真数据的没有', await pg.evaluate(REAL => [...document.querySelectorAll('#nav [data-pg]')].every(b => REAL.includes(b.dataset.pg) ? !b.querySelector('.soon') : !!b.querySelector('.soon')), REAL));
+    // 触达监控的导出：列名和「没出的原因」都是中文（原来是英文代号）
+    await pg.evaluate(() => { S.page = 'reach'; render() });
+    const sel = '[data-stx="export"][data-fn="reach_missing"]';
+    T('7.6a 触达监控页有「应发没发」的导出按钮', await until(() => vis(pg, sel)));
+    const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 8000 }), pg.click(sel)]);
+    const csv = fs.readFileSync(await dl.path(), 'utf8');
+    T('7.6b 导出的 CSV 表头是中文', csv.replace(/^\uFEFF/, '').split('\n')[0] === '应发规则,应该发（条）,漏发（条）', csv.slice(0, 200));
     T('7.5 没有页面报错', !pe.length, pe); await ctx.close();
   }
 

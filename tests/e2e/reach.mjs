@@ -37,10 +37,10 @@ try {
 
   const exe = [process.env.NBQ_CHROMIUM, '/opt/pw-browsers/chromium'].find(x => x && fs.existsSync(x));
   br = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
-  const HTML = fs.readFileSync(path.join(DIR, '南伴球_PWA.html'));
+  const HTML = fs.readFileSync(path.join(DIR, '南伴球_PWA.html')), WEB = fs.readFileSync(path.join(DIR, '南伴球_Web.html'));
   // o: user（要登录的账号）, ua, app（桌面图标打开）, ls, geo（授予定位）
   const open = async (o = {}) => {
-    const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, userAgent: o.ua || UA.ios, hasTouch: true, isMobile: true, ...(o.geo ? { permissions: ['geolocation'], geolocation: { latitude: -37.86, longitude: 145.05 } } : {}) });
+    const ctx = await br.newContext({ ...(o.web ? { viewport: { width: 1440, height: 900 } } : { viewport: { width: 390, height: 844 }, userAgent: o.ua || UA.ios, hasTouch: true, isMobile: true }), ...(o.geo ? { permissions: ['geolocation'], geolocation: { latitude: -37.86, longitude: 145.05 } } : {}) });
     await ctx.addInitScript(([ls, app]) => {
       try { if (!sessionStorage.getItem('t_init')) { sessionStorage.setItem('t_init', '1'); for (const [k, v] of Object.entries({ nbq_ff_reach: '1', ...ls })) localStorage.setItem(k, v) } } catch (_) { }
       if (app) Object.defineProperty(navigator, 'standalone', { get: () => true });
@@ -57,7 +57,7 @@ try {
     await pg.route(url => !/^https:\/\/(nanbanqiu\.app|xosrdkrkfxkdrwldfhac\.supabase\.co)\//.test(url.toString()), r => r.abort());
     await pg.route('https://nanbanqiu.app/**', async r => { const rq = r.request(), url = new URL(rq.url());
       if (url.pathname.startsWith('/vendor/')) return r.abort();
-      if (!url.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML });
+      if (!url.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: o.web ? WEB : HTML });
       const init = { method: rq.method(), headers: rq.headers() }, pd = rq.postData(); if (pd) init.body = pd;
       const res = await handleApi(new Request(url.toString(), init), deps), body = Buffer.from(await res.arrayBuffer());
       r.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body }) });
@@ -66,7 +66,7 @@ try {
     await pg.goto('https://nanbanqiu.app/'); await pg.waitForFunction(() => typeof openAuth === 'function' && typeof nbqApply === 'function', null, { timeout: 30000 });
     if (u) {
       for (let i = 0; i < 10; i++) {
-        try { await pg.evaluate(() => { closeSheet(); openAuth(null) }); await pg.fill('#ph', '0412 345 678', { timeout: 3000 }); await pg.click('[data-a="sendCode"]', { timeout: 3000 }); await pg.waitForFunction(() => { const o = document.getElementById('otp'); return !!o && typeof o.oninput === 'function' }, null, { timeout: 5000 }); await pg.fill('#otp', '123456', { timeout: 3000 }); break } catch (_) { await sleep(300) }
+        try { await pg.evaluate(() => { (typeof closeSheet === 'function' ? closeSheet : closeModal)(); openAuth(null) }); await pg.fill('#ph', '0412 345 678', { timeout: 3000 }); await pg.click('[data-a="sendCode"]', { timeout: 3000 }); await pg.waitForFunction(() => { const o = document.getElementById('otp'); return !!o && typeof o.oninput === 'function' }, null, { timeout: 5000 }); await pg.fill('#otp', '123456', { timeout: 3000 }); break } catch (_) { await sleep(300) }
       }
       T('登录', await until(() => pg.evaluate(() => !!ME && !(typeof NBQ_STALE !== 'undefined' && NBQ_STALE) && Object.keys(VEN).length > 0), 160));
     }
@@ -182,6 +182,36 @@ try {
   await s.pg.evaluate(() => nbqPromptEv(false, 'push_auto', 'busy'));
   T('该出没出带原因入库', await s.has('push_sheet', 'blocked'), await s.got('push_sheet', 'blocked'));
   T('看板「该出现但没出现」看得到', (await admin.query(`select * from reach_blocked(now() - interval '1 day', now() + interval '1 minute')`)).rows.some(r => r.reason === 'busy'));
+  await s.done();
+
+  // ⑬b 页面里的行 / 卡画的时候决定不放：原因入库
+  const why = async (s2, t, r) => until(async () => (await s2.got(t, 'blocked')).some(p => p.r === r), 16);
+  u = await newUser(); s = await open({ user: u, app: true, ls: { nbq_ff_journey: '1' } });
+  await s.pg.evaluate(() => { closeSheet(); delete NBQ_REACH.once.geo_row; delete NBQ_REACH.open.geo_row; nbqGeoRow({ geo: 'denied', source: 'default' }) });   // 本次打开里没出现过的情形
+  T('定位行没放（系统拒绝过定位）记原因', await why(s, 'geo_row', 'geo_denied'), await s.got('geo_row', 'blocked'));
+  await s.pg.evaluate(() => { localStorage.setItem('nbq_me2_nr_x', String(Date.now())); me2Strip() });
+  T('「我的」细条没放（点过关闭）记原因', await why(s, 'me_strip', 'closed_7d'), await s.got('me_strip', 'blocked'));
+  await s.pg.evaluate(() => { localStorage.setItem('t_perm', 'denied'); pushNudgeHTML('apply') });
+  T('提醒卡没嵌进去（通知被系统拒绝）记原因', await why(s, 'push_nudge', 'push_denied'), await s.got('push_nudge', 'blocked'));
+  await s.pg.evaluate(() => { const o = window.openSheet; window.openSheet = () => { }; openPushDenied(); window.openSheet = o });   // 叫它打开了，弹层没画出来
+  T('叫它打开却没出现 → not_visible', await why(s, 'push_denied', 'not_visible'), await s.got('push_denied', 'blocked'));
+  await s.pg.evaluate(() => openGeoDenied()); await s.has('geo_denied', 'shown'); await sleep(1800); await s.flush();
+  T('正常出现的不记 not_visible', !(await s.got('geo_denied', 'blocked')).length, await s.got('geo_denied', 'blocked'));
+  await s.done();
+
+  // ⑬c 微信里的分享引导借用同一个整屏层：不算「换浏览器」
+  s = await open({ ua: UA.wx });
+  await s.pg.evaluate(() => { closeSheet(); openWxShareGuide() }); await sleep(900); await s.flush();
+  T('分享引导不记成换浏览器整屏', !(await s.got('wx_guide', 'shown')).length, await s.got('wx_guide', 'shown'));
+  await s.pg.evaluate(() => { document.getElementById('wxg').hidden = true }); await sleep(400);
+  await appear(s, 'wx_guide', () => s.pg.evaluate(() => openWxGuide()), '之后打开换浏览器整屏照常记');
+  await s.done();
+
+  // ⑬d 电脑网页端：定位提示卡、「在手机上接收提醒」卡
+  u = await newUser(); s = await open({ user: u, web: true });
+  await appear(s, 'geo_row', () => s.pg.evaluate(() => { closeModal(); LOC.asked = false; UI.tab = 'disc'; render() }), '电脑端定位提示卡');
+  await s.click('.locprompt [data-a="locDismiss"]'); T('电脑端定位提示卡点「暂不」入库', await s.has('geo_row', 'dismiss'));
+  await appear(s, 'web_phone_card', () => s.pg.evaluate(g => openApplied(g), GAME), '电脑端申请后的手机提醒卡');
   await s.done();
 
   // ⑭ 关了「使用数据」：一条都不记

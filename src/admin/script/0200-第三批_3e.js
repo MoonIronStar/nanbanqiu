@@ -59,7 +59,7 @@ const CARDSRC={
   '浮层 / 条 / 卡：该出没出 → 出现 → 点了 → 真正达成':[['reach_touch_report()','events'],'按每一次出现计；达成 = 出现之后在观察期内目标状态真的变了（通知权限 / 订阅、定位权限、桌面图标打开、业务动作），同一目标只归给最后一次出现；内部账号和关了使用数据的人不计'],
   '该出现但没出现（按原因）':[['reach_blocked()','events'],'每个原因按人去重'],
   '通知：应发 → 发出 → 弹到手机 → 点开 → 做了事':[['reach_notif_report()','notifications'],'以通知表为准；弹到手机 = Service Worker 回执'],
-  '按业务规则应该发、却没有生成通知':[['reach_missing()','notifications'],'申请、通过、取消、快开打四类，从业务表反推应发条数再和通知表对']},
+  '按业务规则应该发、却没有生成通知':[['reach_missing()','notifications'],'每种提醒从业务表反推应发条数再和通知表对；推不出的种类单独一行写原因']},
  life:{
   '新球局':[['games'],'按发起时间'],'开打时人齐':[['v_game_fill','fill_rate()'],'全站同一个算法'],'开打时还缺人':[['v_game_fill'],'到了开打时间、没取消、人不够的局；照常打了 = 至少 2 人打完'],'开打前取消':[['games'],'cancelled_at 在开打前'],
   '值得关注':[['v_game_fill','games','game_participants'],'只列有明显差异的'],'一局球的去向':[['v_game_fill'],'按开打时间'],'从开打到打完':[['v_game_fill','v_counted_games','game_feel'],'每一步都是上一步里的局'],
