@@ -297,6 +297,7 @@ try {
   const NL = async (u, k, p) => (await call(u, NOTIF_LIST_SQL)).rows.filter(x => x.kind === k && x.sb_post_id === p);
   let lb = await NL(A2, 'sb_ball', PN);
   T('通知列表：网球带发布 id、人数、发布正文，没删 = sb_gone false', lb.length === 2 && lb.every(x => x.sb_post_body === '通知用' && x.sb_photos === 0 && x.sb_gone === false && x.sb_reply_id === null && x.sb_count >= 1 && x.actor_id), lb);
+  T('通知列表：场边帖 sb_scene 为空（看球帖才是 ao27，前台据此决定点开去哪）', lb.every(x => x.sb_scene === null), lb);
   let lr = await NL(A2, 'sb_reply', PN3);
   T('通知列表：回复带回复 id（数字）和最近那条回复的正文', lr.length === 2 && lr.every(x => typeof x.sb_reply_id === 'number' && x.sb_gone === false) && lr.some(x => x.sb_reply_body === '回 B'), lr.map(x => [x.sb_reply_id, x.sb_reply_body]));
   T('通知列表：回复某人 → 被回复的人看到 sb_reply_to 和内容', (await NL(B2, 'sb_reply_to', PN3)).map(x => x.sb_reply_body).join() === '回 B');
