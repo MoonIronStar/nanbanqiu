@@ -195,7 +195,7 @@ const H = 3600e3;
     // ③‴ 空日子点「发起一局」带上那一天（手机端有这个入口）
     if (!web) {
       ({ pg, ctx } = await open({ web, items: WEEK })); await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('.csn-nogame'));
-      await E(pg, () => { if (!ME) ME = { id: 'me', nickname: '我', ntrp: 3.5, gender: 'm', home_club_ids: [] }; window.acctGuard = () => false; window.openCreate = d => { ngInit(d) }; UI.day = 3; render() }); await pg.settle(400);
+      await E(pg, () => { if (!ME) ME = { id: 'me', nickname: '我', ntrp: 3.5, gender: 'm', home_club_ids: [] }; ME.pact_at = ME.pact_at || '2026-01-01'; window.acctGuard = () => false; UI.day = 3; render() }); await pg.settle(400);
       const sel = await E(pg, () => (document.querySelector('#calView [data-a="create"]') || {}).outerHTML || '');
       await pg.click('#calView [data-a="create"] >> nth=0'); await pg.settle(600);
       T('PWA 空日子「发起一局」：表单里选中的是那一天', /data-ngday="3"/.test(sel) && await E(pg, () => !!NG && NG.o === 3), { sel, o: await E(pg, () => NG && NG.o) }); await ctx.close();

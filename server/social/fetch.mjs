@@ -51,7 +51,15 @@ export function createFetcher({ fetchImpl = fetch, resolve = lookup, timeout = 1
   async function rules(x) {
     if (!robots.has(x.origin)) {
       let t = '';
-      try { const r = await get(x.origin + '/robots.txt'); if (r.ok) t = await readText(r) } catch { /* 读不到 robots = 没有限制 */ }
+      try {
+        let u = await safeUrl(x.origin + '/robots.txt', resolve);
+        for (let hop = 0; u && hop <= HOPS; hop++) {
+          const r = await get(u.href);
+          if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { u = await safeUrl(new URL(r.headers.get('location'), u).href, resolve); continue }
+          if (r.ok) t = await readText(r);
+          break;
+        }
+      } catch { /* 读不到 robots = 没有限制 */ }
       robots.set(x.origin, t);
     }
     return robots.get(x.origin);
@@ -69,6 +77,6 @@ export function createFetcher({ fetchImpl = fetch, resolve = lookup, timeout = 1
         return { status: 'ok', html: await readText(r) };
       }
       return { status: 'error' };
-    } catch { return { status: 'error' } }
+    } catch (e) { return { status: e?.cause?.code === 'ENOTFOUND' ? 'gone' : 'error' } }   // 域名没了算打不开，会提醒后台
   };
 }

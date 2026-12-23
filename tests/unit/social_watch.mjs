@@ -45,6 +45,10 @@ T('跳转正常跟、超过 3 次放弃', await st({ 'https://a.example.org/s': 
   && await st({ 'https://a.example.org/s': () => res(302, '', { location: '/s' }) }) === 'error');
 T('网络异常 = error', (await createFetcher({ fetchImpl: async () => { throw new Error('boom') }, resolve: pub })('https://a.example.org/s')).status === 'error');
 
+T('robots.txt 跳转了也照样守', await st({ 'https://a.example.org/robots.txt': res(301, '', { location: 'https://www.a.example.org/robots.txt' }), 'https://www.a.example.org/robots.txt': res(200, 'User-agent: *\nDisallow: /s', { 'content-type': 'text/plain' }), 'https://a.example.org/s': res(200, HTML) }) === 'blocked');
+const dns = Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } });
+T('域名没了 = gone（连续 3 次会提醒后台）', (await createFetcher({ fetchImpl: async () => { throw dns }, resolve: pub })('https://a.example.org/s')).status === 'gone');
+
 const fakeDb = (due, changed = false) => { const sent = []; return { sent, query: async (sql, p) => { if (sql.includes('watch_due')) return { rows: [{ r: due }] }; sent.push(JSON.parse(p[0])); return { rows: [{ r: { changed } }] } } } };
 const due = [{ id: 'i1', url: 'https://a.example.org/s', venue: 'Alpha', hash: null }, { id: 'i2', url: 'https://a.example.org/gone', venue: 'Beta', hash: 'x' }];
 const page = async u => u.endsWith('/s') ? { status: 'ok', html: HTML } : { status: 'gone' };
@@ -54,8 +58,12 @@ T('同一主机两次之间等一下', waits === 1);
 T('结果计数和变化名单', o.ok === 1 && o.gone === 1 && o.changed.includes('Alpha') && o.failed[0].startsWith('Beta'), o);
 db = fakeDb([{ ...due[0], hash: 'f'.repeat(64) }]); o = await run(db, { page, dry: true, wait: async () => {} });
 T('试跑：不写库，但报出哪家变了', db.sent.length === 0 && o.changed.join() === 'Alpha', o);
+const bad = { sent: [], query: async (sql, p) => { if (sql.includes('watch_due')) return { rows: [{ r: due }] }; const x = JSON.parse(p[0]); if (x.id === 'i1') throw new Error('invalid'); bad.sent.push(x); return { rows: [{ r: { changed: false } }] } } };
+o = await run(bad, { page, wait: async () => {} }).catch(e => ({ threw: e.message }));
+T('一家上报失败：记 error，其余照常', !o.threw && bad.sent.length === 1 && o.error === 1 && o.ok === 0 && o.failed.some(x => x.startsWith('Alpha')), o);
+o = { due: 2, ok: 1, gone: 1, blocked: 0, error: 0, empty: 0, changed: ['Alpha'], failed: ['Beta（gone）'] };
 const H = { sessions: { active: 3, draft: 5, paused: 0, seasonal_off: 0, ended: 0 }, fresh: { fresh: 3, aging: 0, stale: 0 }, due: 1, overdue: 0, pending: 2, pending_oldest_days: 1, venues_without_phone: 3, problems: { active_without_times: 0, active_on_closed_venue: 0 } };
 T('摘要：一切正常没有告警', summary(o, H, false).alerts.length === 0);
 T('摘要：过期、积压、数据问题各算一条', summary(o, { ...H, overdue: 2, pending_oldest_days: 9, problems: { active_without_times: 1, active_on_closed_venue: 0 } }, false).alerts.length === 3);
-T('过半出错才算坏（4 个以上）', broken({ due: 4, error: 3 }) && !broken({ due: 3, error: 3 }) && !broken({ due: 10, error: 5 }));
+T('过半出错才算坏（4 个以上）', broken({ due: 4, error: 3, gone: 0 }) && !broken({ due: 3, error: 3, gone: 0 }) && !broken({ due: 10, error: 5, gone: 0 }) && broken({ due: 10, error: 2, gone: 4 }));
 console.log(`social_watch: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

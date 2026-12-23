@@ -1,7 +1,7 @@
 // Club Social 来源定期检查（ADR 0036，metrics.yml social-watch）：问库里哪些网址到期 → 抓 → 抽事实 → 上报。
 // 只上报：有变化进后台审核队列、把复核日提前；任何对外的值都不在这里改。
 //   环境变量：NBQ_DB_URL（必填）· NBQ_SOCIAL_DRY（只抓只看、不写库）· NBQ_SOCIAL_REPORT（摘要写到这个文件）· GITHUB_OUTPUT（写 alert=1）
-//   退出码：0 跑完 · 1 出错，或抓了 4 个以上、过半都是 error
+//   退出码：0 跑完 · 1 出错，或抓了 4 个以上、过半是 error / gone
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { facts, factsHash, landline } from './extract.mjs';
@@ -24,7 +24,9 @@ export async function run(db, { page = createFetcher(), dry = false, gap = 3000,
       Object.assign(rep, { facts: f }, f.length ? { hash: factsHash(f) } : {}, ph ? { phone: ph } : {});
       if (dry && s.hash && rep.hash && s.hash !== rep.hash) out.changed.push(s.venue);
     } else out.failed.push(`${s.venue}（${r.status}）`);
-    if (!dry && (await call('select svc_social_watch_report($1::jsonb) as r', [JSON.stringify(rep)])).changed) out.changed.push(s.venue);
+    if (dry) continue;
+    try { if ((await call('select svc_social_watch_report($1::jsonb) as r', [JSON.stringify(rep)])).changed) out.changed.push(s.venue) }
+    catch (e) { out[r.status]--; out.error++; out.failed.push(`${s.venue}（上报失败：${String(e.message).slice(0, 60)}）`) }   // 一家出错不拖垮整轮
   }
   return out;
 }
@@ -46,7 +48,7 @@ export function summary(out, h, dry) {
   ].filter(Boolean);
   return { text: lines.join('\n'), alerts };
 }
-export const broken = out => out.due >= 4 && out.error * 2 > out.due;
+export const broken = out => out.due >= 4 && (out.error + out.gone) * 2 > out.due;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = (code, text) => { console.log(text); if (process.env.NBQ_SOCIAL_REPORT) fs.writeFileSync(process.env.NBQ_SOCIAL_REPORT, text + '\n'); process.exit(code) };
