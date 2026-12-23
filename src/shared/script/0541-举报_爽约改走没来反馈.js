@@ -1,7 +1,7 @@
 /* 盘查 P1-3：举报原因里的「爽约」只进举报队列、不记爽约，和「TA 没来？」两条路分不清。
  * 和这个人有一场结束不到 48 小时、还没反馈过的球 → 改走没来反馈（仍可「照常举报」）；过了 48 小时照旧走举报。
- * 开关：预览站开、正式站关（本机 nbq_ff_nsreport=1 / 0 强制开关；远程 off_nsreport）。 */
-const NBQ_NSREPORT_ON=nbqFF('NBQ_NSREPORT_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_nsreport');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
+ * 开关：默认开（本机 nbq_ff_nsreport=1 / 0 强制开关；远程 off_nsreport）。 */
+const NBQ_NSREPORT_ON=nbqFF('NBQ_NSREPORT_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_nsreport');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
 let NSR=null;
 function nsrHit(c){if(!c||c.type!=='user'||!ME)return null;const now=Date.now();
   const g=GAMES.filter(g=>g.status!=='cancelled'&&rcEnd(g)<=now&&now-rcEnd(g)<GR.NS_WIN&&!(NS[nsKey(g.id,c.id)]||new Set()).has(ME.id)
