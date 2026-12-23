@@ -74,6 +74,8 @@ shared/style/0350-微信群入口开关.css
 shared/style/0360-迟到入口.css
 shared/style/0370-手帐.css
 shared/style/0371-手帐_封面.css
+shared/style/0373-没打成.css
+shared/style/0374-赛后一步.css
 shared/style/0372-球友偏好v2.css
 pwa/style/0372-手帐_书写页.css
 shared/style/0380-看球.css
@@ -216,7 +218,9 @@ pwa/script/0602-看球_外壳.js
 shared/script/0620-地图_页面.js
 shared/script/0621-地图_标点.js
 shared/script/0629-地图_埋点.js
+shared/script/0641-没打成_我没去.js
 shared/script/0640-球友偏好_赛后卡v2.js
+shared/script/0642-赛后卡_一步.js
 pwa/script/0622-地图_外壳.js
 pwa/script/0260-分享球员卡.js
 pwa/script/0262-添加到桌面_提示规则.js

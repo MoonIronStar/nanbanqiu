@@ -155,7 +155,7 @@ function nbqFromNotif(r,me,prof){const n={id:Number(r.id),user_id:me,kind:r.kind
   return NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?Object.assign(n,nbqFromSbNotif(r,prof)):n}   // watch_join = 看球约看有人加入（0617）
 // 过滤 + 转换（球局不在内存里的先不显示：文案要用球局的时间地点）。返回新到的在前，与前台 unshift 的顺序一致
 // 邀约类通知要带 invite_id，且邀约已读入内存（invIds）；不传 invIds 就不显示邀约类
-const nbqNtfOk=(r,gameIds,invIds)=>r.kind==='map_ok'||r.kind==='map_no'?!!(typeof NBQ_MAP_ON!=='undefined'&&NBQ_MAP_ON&&r.map_no):NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?!!r.sb_post_id:NBQ_BUDDY_KINDS.has(r.kind)?!!(typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON&&r.actor_id):NBQ_INV_KINDS.has(r.kind)?!!(r.invite_id&&invIds&&invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&gameIds.has(r.game_id));
+const nbqNtfOk=(r,gameIds,invIds)=>r.kind==='noshow_result'?!!r.game_id:r.kind==='map_ok'||r.kind==='map_no'?!!(typeof NBQ_MAP_ON!=='undefined'&&NBQ_MAP_ON&&r.map_no):NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?!!r.sb_post_id:NBQ_BUDDY_KINDS.has(r.kind)?!!(typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON&&r.actor_id):NBQ_INV_KINDS.has(r.kind)?!!(r.invite_id&&invIds&&invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&gameIds.has(r.game_id));
 function nbqNtfList(rows,me,gameIds,invIds,prof){return(rows||[]).filter(r=>nbqNtfOk(r,gameIds,invIds)).map(r=>nbqFromNotif(r,me,prof))}
 // 需要先补读球局的通知（球局不在内存里）
 const nbqNtfNeedGames=(rows,gameIds,invIds)=>(rows||[]).some(r=>NBQ_INV_KINDS.has(r.kind)?!!(invIds&&r.invite_id&&!invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&!gameIds.has(r.game_id)));
@@ -246,6 +246,7 @@ function nbqApplyAfter(a,me){
   (a.impressions||[]).forEach(x=>{const ks=(x.kinds||[]).filter(Boolean);if(ks.length)KUDOS.set(me+'|'+x.to_id+'|'+x.game_id,ks)});
   // 我反馈过谁没来 / 我对爽约反馈的申诉：以服务器为准
   Object.keys(NS).forEach(k=>{if(NS[k])NS[k].delete(me)});Object.keys(NS_APPEAL).forEach(k=>{if(k.endsWith('|'+me))delete NS_APPEAL[k]});
+  Object.keys(OPTOUT).forEach(k=>{if(k.startsWith(me+'|'))delete OPTOUT[k]});(a.optouts||[]).forEach(x=>{OPTOUT[me+'|'+x.game_id]=x.kind});
   (a.noshows||[]).forEach(x=>{const k=x.game_id+'|'+x.target_id;(NS[k]=NS[k]||new Set()).add(me)});
   (a.appeals||[]).forEach(x=>{NS_APPEAL[x.game_id+'|'+me]={reason:x.reason,at:nbqMs(x.created_at)||0,status:x.status||'pending'}});
   Object.keys(AFTER).forEach(k=>{if(k.endsWith('|'+me))delete AFTER[k]});

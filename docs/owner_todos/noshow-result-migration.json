@@ -1,0 +1,1 @@
+{"id":"noshow-result-migration","title":"正式库执行 20270121_noshow_result.sql（爽约申诉结果通知本人；新增通知类型 + 替换一个函数、可重复运行；合并后 staging-migrate / production-migrate 按现行流程执行）","blocks":"#195 申诉处理后本人收到通知","verify":{"kind":"migration","file":"20270121_noshow_result.sql"}}
