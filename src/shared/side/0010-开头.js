@@ -258,6 +258,7 @@ svg.i{width:18px;height:18px;flex:none}
 .t-dawn{filter:brightness(1.08) saturate(.82) hue-rotate(-8deg) contrast(.94)}
 /* 竖图：4:5，不裁 */
 .ln.pc.pt{aspect-ratio:4/5;min-height:0}
+.ln.pc.sbr{aspect-ratio:var(--ar);min-height:min-content}
 .pn{position:absolute;top:12px;right:12px;height:20px;padding:0 8px;border-radius:10px;font-size:10.5px;font-weight:600;line-height:20px;color:#fff;background:rgba(20,22,22,.32);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .sig{font-weight:500;letter-spacing:.01em}
 .sig2{color:var(--ink2);font-weight:500}

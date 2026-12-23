@@ -1,6 +1,8 @@
 /* ===== 照片：只画真照片 <img>；字符串键（旧示意图）不再内置，画空占位（#369 D2b） ===== */
 // 竖图（设计稿 v35：竖拍的照片在列表 / 详情是 4:5 的高卡片，不压成扁条）：按真实宽高认
 const isPt=p=>!!(p&&p.ph&&p.w>0&&p.h>p.w*1.05);
+// 框的宽高比 = 照片宽高比，限在 4:5 到 1.91:1，超出才裁；缺宽高按 4:3。开关关 = ''（各处沿用原来的规则）
+const sbRatio=p=>{if(typeof NBQ_SBRATIO_ON==='undefined'||!NBQ_SBRATIO_ON||!(p&&p.ph))return '';return Math.min(1.91,Math.max(.8,+p.w>0&&+p.h>0?p.w/p.h:4/3)).toFixed(3)};
 // 真照片（#450）：n 是 {ph:1,t,u,b} 对象时画 <img>（band 列表行用缩略 t；hero 详情和 full 大图用 u（1600 边，缩略放大会糊）；打码的只有 b）；字符串键仍走内置插画
 // 地址只认 blob: / https: / 站内 /api/（接口签名地址、本地缩略图），其余一律不画（xss_static 白名单：phSrc）
 const phOk=u=>{u=String(u||'');return /^(blob:|https:\/\/|\/api\/)/.test(u)?esc(u):''};
