@@ -35,7 +35,6 @@
 /* 发现页里的俱乐部行 / 卡：底色浅一档、虚一点的左边，费用代替缺几人 */
 .row-csn{border:1px solid var(--line)}
 .row-csn em,.csn-mcard em{font-style:normal;font-weight:600;color:var(--g)}
-.csn-group{display:flex;flex-direction:column;gap:inherit}
 .csn-fold{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:0 4px;text-align:left;color:var(--ink2);font-size:13px}
 .csn-fold b{color:var(--g);font-size:14px}.csn-fold span{color:var(--mut)}.csn-fold svg{margin-left:auto;flex:none;transition:transform .15s}
 .csn-fold[aria-expanded="true"] svg{transform:rotate(180deg)}.csn-fold:focus-visible{outline:2px solid var(--g)}

@@ -7,3 +7,4 @@ html.csn-on body{overflow:hidden}
 .gc.row-csn{background:var(--bg);border:1px solid var(--line);cursor:pointer;box-shadow:none}
 .gc.row-csn::before{display:none}
 .gc.row-csn .gc-m{white-space:normal}
+.card.ag.csn-box{margin-top:12px}

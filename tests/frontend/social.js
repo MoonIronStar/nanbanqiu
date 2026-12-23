@@ -1,6 +1,6 @@
 // Club Social Night（ADR 0034 S3，0630 规则 / 0631 页面 / 0632 外壳 / 场边 0069）：真实模式（nanbanqiu.app）+ 假接口，手机和电脑各走一遍。
 // 要证明的事（12-23 第二次改版：俱乐部场次和球友局同一个列表、同一张地图）：① 开关关 = 发现页和地图和没这功能时一字不差，没有详情页、不发请求；
-// ② 当天列表按时间混排，只给会员 / 没写时间 / 太旧 / 超出距离的不列，球友局在前、俱乐部收成可折叠的一组（够 2 局默认收起）；③ 详情：返回、电脑 Esc / 遮罩都关，#/social 落到发现页；
+// ② 当天列表按时间混排，只给会员 / 没写时间 / 太旧 / 超出距离的不列，俱乐部单独一个可折叠的框（够 2 局默认收起）；③ 详情：返回、电脑 Esc / 遮罩都关，#/social 落到发现页；
 // ④ 地图同一天两类（图钉形状不同、叠住缩点、手机卡片横滑）；⑤ 熄灭 / 失败 / 定位带 lat lng km；⑥ 预览站 ?snnow= ?sndemo=，正式站不认；⑦ 没有脚本错误。
 const { chromium } = require('playwright'); const M = require('../lib/side_net_mock.js'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -63,10 +63,11 @@ const H = 3600e3;
   const rows = (pg, web, band) => E(pg, a => { const [web, band] = a, sel = web ? '.ag-cell.today' : '.band[data-b] + .glist';
     let els = web ? [...document.querySelectorAll('.ag-cell.today')] : [...document.querySelectorAll('#calView .band[data-b]')].map(b => b.nextElementSibling);
     if (band !== undefined) els = [els[band]];
+    if (!web && band === undefined) els.push(document.querySelector('#calView .csn-box'));
     return els.filter(Boolean).flatMap(e => [...e.querySelectorAll(web ? '.gc' : '.gr')].map(r => r.querySelector('.num').textContent + ' ' + (r.querySelector(web ? '.gc-v' : '.gr-m b') || {}).textContent)) }, [web, band]);
   const clubRows = pg => E(pg, () => [...document.querySelectorAll('.row-csn')].filter(r => !r.closest('.ag-cell') || r.closest('.ag-cell.today')).map(r => r.textContent.replace(/\s+/g, ' ').trim()));
-  const fold = (pg, web) => txt(pg, view(web) + ' [data-csn-fold$="-ev"]');
-  const unfold = async (pg, web) => { await pg.click(view(web) + ' [data-csn-fold$="-ev"][aria-expanded="false"] >> nth=0'); await pg.settle(300) };
+  const fold = (pg, web) => txt(pg, view(web) + ' [data-csn-fold]');
+  const unfold = async (pg, web) => { await pg.click(view(web) + ' [data-csn-fold][aria-expanded="false"] >> nth=0'); await pg.settle(300) };
   const txt = (pg, sel) => E(pg, s => [...document.querySelectorAll(s)].map(e => e.textContent).join(' | '), sel);
   const det = pg => E(pg, () => (document.getElementById('snDet') || {}).textContent || '');
   // 画面指纹：日程 / 地图容器里的文字结构（去掉地图瓦片自己生成的部分）
@@ -91,11 +92,12 @@ const H = 3600e3;
     await disc(pg); await wait(pg, () => !!document.querySelector('.row-csn,.csn-fold'));
     T(F + ' #/social 落到发现页：没有列表页，地址收掉', !(await shown(pg)) && await E(pg, () => !/social/.test(location.hash) && !document.querySelector('.csn-seg,.csn-title')), await E(pg, () => location.hash));
     T(F + ' 请求：取今天起 7 天、全部门槛；没定位不带坐标', S.log.some(x => x.p === '/api/social' && x.q.days === '7' && x.q.all === '1' && !('lat' in x.q)), S.log);
-    const all = () => clubRows(pg), ex = () => E(pg, v => [...document.querySelectorAll(v + ' [data-csn-fold$="-ev"]')].map(b => b.getAttribute('aria-expanded'))[0], view(web));
+    const all = () => clubRows(pg), ex = () => E(pg, v => [...document.querySelectorAll(v + ' [data-csn-fold]')].map(b => b.getAttribute('aria-expanded'))[0], view(web));
     T(F + ' 晚上有 2 局球友局：Club Social 默认收起成一行「Club Social 7 家」', (await all()).length === 0 && (await rows(pg, web)).length === 2 && /Club Social7 家/.test(await fold(pg, web)) && (await ex()) === 'false', [await fold(pg, web), await rows(pg, web)]);
     await unfold(pg, web);
     let ev = await rows(pg, web);
     const clubsOnly = ev.filter(r => !/Courts/.test(r));
+    T(F + ' 俱乐部单独一个框，里面没有球友局，时段卡里没有俱乐部', await E(pg, v => { const x = document.querySelector(v + ' .csn-box'); return !!x && x.querySelectorAll('.ag-cell').length ? x.querySelectorAll('.ag-cell.today .row-csn').length === 7 && !x.querySelector(':not(.row-csn):is(.gr, .gc)') : x.querySelectorAll('.row-csn').length === 7 && !x.querySelector(':not(.row-csn):is(.gr, .gc)') && document.querySelectorAll(v + ' .row-csn').length === x.querySelectorAll('.row-csn').length }, view(web)));
     T(F + ' 点开：球友局在前，俱乐部 7 家跟在后面、按时间排', /Courts/.test(ev[0]) && /Courts/.test(ev[1]) && clubsOnly.length === 7 && JSON.stringify(clubsOnly.map(r => r.slice(0, 5))) === JSON.stringify(clubsOnly.map(r => r.slice(0, 5)).sort()), ev);
     T(F + ' 只给会员的、没写时间的、太旧的不列', !(await all()).some(r => /Albert|No Time|Old Data/.test(r)), await all());
     T(F + ' 俱乐部行：有费用，不写缺几人；费用没写 =「费用待定」', (await all()).every(r => /\$\d+|费用待定|免费/.test(r) && !/缺\d|收藏/.test(r)), await all());
