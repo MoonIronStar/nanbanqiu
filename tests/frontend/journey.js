@@ -91,5 +91,12 @@ const UA = { ios: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', wx: IOS + 'Mo
     T(n + ' 「知道了」能关', await s.pg.evaluate(() => document.querySelector('#wxg').hidden)); await s.done();
   }
 
+  s = await mk({ name: '⑬' });
+  const eq = await s.pg.evaluate(() => { const all = () => JSON.stringify(Object.keys(USERS).map(u => { const x = stats(u); return [u, x.played, x.hosted, x.partner, x.streak, x.topClub] }));
+    const plain = all(), parts = new Map(); PARTS.forEach(p => { if (p.status === 'approved') parts.set(p.game_id, [...(parts.get(p.game_id) || []), p]) });
+    GR_PASS = { parts, played: new Map() }; const cached = all(), again = all(); GR_PASS = null; return { same: plain === cached && plain === again, n: Object.keys(USERS).length, played: /,[1-9]/.test(plain) } });
+  T('⑬ 徽章统计：一趟内复用名单分组，结果和现算一字不差', eq.same && eq.played && eq.n > 3, eq);
+  await s.pg.evaluate(() => { bdgCheck(true) }); T('⑬ 一趟结束后不留缓存', await s.pg.evaluate(() => GR_PASS === null)); await s.done();
+
   await b.close(); console.log(`journey: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();
