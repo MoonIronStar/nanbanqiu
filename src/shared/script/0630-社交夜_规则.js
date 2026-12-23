@@ -52,4 +52,25 @@ const snCan=x=>{const g=snGroup(x);if(g==='go')return x.visitors==='trial'?'可�
   if(g==='ask')return x.access==='booking'?'能去，要先订位':x.access==='season_team'?SN_ACC.season_team:'能去，要先报名';
   return x.visitors==='guest'?'要会员带着去':x.visitors==='sub_only'?'非会员只能当替补':x.visitors==='no'||x.access==='members'?'只给会员':'能不能去，官网没写'};
 // 详情底部的主按钮：nav 导航 / join 报名链接 / site 官网 / '' 不放。能直接去的就导航过去；要报名 / 订位的依次找报名链接、官网、导航；只给会员的只给官网
-const snAct=(x,has)=>{const g=snGroup(x),order=g==='go'?['nav','site']:g==='ask'?['join','site','nav']:['site'];return order.find(k=>has[k])||''};
+const snAct=(x,has)=>{if(has.call&&snGroup(x)!=='no')return 'call';const g=snGroup(x),order=g==='go'?['nav','site']:g==='ask'?['join','site','nav']:['site'];return order.find(k=>has[k])||''};
+/* ===== 假期：俱乐部在假期常停办或改时间。公共假期按维州规则现算（哪年都不用人维护）；只有墨尔本，悉尼上线时要按城市分 ===== */
+const snUTC=(y,m,d)=>new Date(Date.UTC(y,m-1,d)),snISO=u=>u.toISOString().slice(0,10);
+const snNth=(y,m,wd,n)=>snUTC(y,m,1+(wd-snUTC(y,m,1).getUTCDay()+7)%7+7*(n-1));
+// 复活节星期日（公历通用算法）
+function snEaster(y){const a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-Math.floor(b/4)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30,
+  l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return snUTC(y,Math.floor(n/31),n%31+1)}
+// AFL 总决赛前的周五：每年公布，公布了在这里补一行（没公布不猜）
+const SN_AFL={};
+function snPubMap(y){const out=new Map(),add=(u,n)=>out.set(snISO(u),n),wkd=u=>u.getUTCDay(),e=snEaster(y),ea=k=>new Date(+e+k*864e5);
+  const ny=snUTC(y,1,1);add(ny,'元旦');if(wkd(ny)===6)add(snUTC(y,1,3),'元旦补假');if(wkd(ny)===0)add(snUTC(y,1,2),'元旦补假');
+  const au=snUTC(y,1,26);add(wkd(au)===6?snUTC(y,1,28):wkd(au)===0?snUTC(y,1,27):au,'澳洲国庆日');
+  add(snNth(y,3,1,2),'劳动节');add(ea(-2),'耶稣受难日');add(ea(-1),'复活节星期六');add(ea(0),'复活节');add(ea(1),'复活节星期一');
+  add(snUTC(y,4,25),'澳新军团日');add(snNth(y,6,1,2),'国王生日');add(snNth(y,11,2,1),'墨尔本杯');
+  const xm=snUTC(y,12,25),bx=snUTC(y,12,26);add(xm,'圣诞节');add(bx,'节礼日');
+  if(wkd(xm)===6||wkd(xm)===0)add(snUTC(y,12,27),'圣诞节补假');if(wkd(bx)===6||wkd(bx)===0)add(snUTC(y,12,28),'节礼日补假');
+  if(SN_AFL[y])out.set(SN_AFL[y],'AFL 决赛前周五');return out}
+const snPublicHoliday=ymd=>snPubMap(+String(ymd).slice(0,4)).get(ymd)||'';
+// 学校假期（首尾都算）：维州教育部学期表 vic.gov.au/school-term-dates-and-holidays-victoria；快用完时单测会红
+const SN_SCHOOL=[['2026-12-19','2027-01-27'],['2027-03-26','2027-04-11'],['2027-06-26','2027-07-11'],['2027-09-18','2027-10-03'],['2027-12-18','2028-01-27'],
+  ['2028-04-01','2028-04-17'],['2028-07-01','2028-07-16'],['2028-09-23','2028-10-08'],['2028-12-22','2028-12-31']];
+function snHoliday(ymd){const pub=snPublicHoliday(ymd);if(pub)return{pub};return SN_SCHOOL.some(r=>ymd>=r[0]&&ymd<=r[1])?{school:true}:null}

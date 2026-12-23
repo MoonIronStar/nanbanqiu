@@ -124,16 +124,23 @@ function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.n
   const later=next.filter(n=>n.date>c.today),t=snTarget(c,tonight,nowT,up),at=t||x;
   SN.d.pick={name:snName(v),start:at.start,end:at.end,wd:t?snWdOf(t.date):''};
   // 没拿到详情前只有「导航」是定的；要联系俱乐部的等接口回来再放按钮，免得中途换一个
-  const join=/^https:\/\//.test(x.join_url||'')?x.join_url:'',act=D.s||g==='go'?snAct(x,{nav,join,site}):'';
+  const join=/^https:\/\//.test(x.join_url||'')?x.join_url:'';
+  // 显示的这一场遇上假期：公共假期要电话确认（有号码时主按钮换成打电话，导航挪到地点旁）
+  const hd=snHoliday(at.date||c.today),tel=String(P.contact_phone||'').replace(/[^+\d]/g,''),call=hd&&hd.pub&&tel?'tel:'+tel:'',
+    act=D.s||(g==='go'&&!(hd&&hd.pub))?snAct(x,{nav,join,site,call}):'';
   return bar(true)+`<div class="csn-dsc"><div class="csn-when"><h2>${when.k?`<small>${esc(when.k)}</small>`:''}${esc(when.t)}</h2>${when.s?`<span>${esc(when.s)}</span>`:''}</div>
   <div class="csn-club"><div><b>${esc(v.name||snName(v))}</b><small>${esc([v.suburb,snKm(x.km),x.kind&&x.kind!=='social'?snTitle(x):''].filter(Boolean).join(' · '))}</small></div>${nav&&act!=='nav'?`<a class="csn-nav" href="${esc(nav)}" target="_blank" rel="noopener">导航</a>`:''}</div>
   ${x.fresh==='aging'?'<p class="csn-note">信息有一阵没核对了，出发前看一下官网</p>':''}${x.status==='paused'?'<p class="csn-note">暂停中</p>':x.status==='seasonal_off'?'<p class="csn-note">这个季节不办</p>':''}
+  ${hd?snHolNote(hd,at.date||c.today,c,call?P.contact_phone:'',call):''}
   <div class="csn-sum"><b>${esc(can)}</b>${g==='no'?'':`<b>${esc(snFee(x).replace(/^\$/,'非会员 $'))}</b>`}${how.map(h=>`<small>${esc(h)}</small>`).join('')}</div>
   ${rows.length?`<dl class="csn-kv">${rows.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>`:''}
-  ${later.length?`<h3 class="csn-h3">接下来</h3><ul class="csn-next">${later.slice(0,3).map(n=>`<li><span>${esc(snDay(n.date,c,n))}</span><span>${esc(snTime(n))}${n.change==='moved'?' · 改时间':n.change==='extra'?' · 加场':''}</span></li>`).join('')}</ul>`:''}
+  ${later.length?`<h3 class="csn-h3">接下来</h3><ul class="csn-next">${later.slice(0,3).map(n=>`<li><span>${esc(snDay(n.date,c,n))}</span><span>${esc(snTime(n))}${n.change==='moved'?' · 改时间':n.change==='extra'?' · 加场':''}${snPublicHoliday(n.date)?' · 公共假期':''}</span></li>`).join('')}</ul>`:''}
   ${cx.length?`<ul class="csn-cx">${cx.slice(0,3).map(k=>`<li>${esc(snDay(k.date,c,x))} 停一次${k.note?'：'+esc(k.note):''}</li>`).join('')}</ul>`:''}
   <p class="csn-src">${esc([chk,'以俱乐部公布为准'].filter(Boolean).join(' · '))}${site&&act!=='site'?` · <a class="csn-site" href="${esc(site)}" target="_blank" rel="noopener noreferrer">俱乐部官网</a>`:''}</p></div>
-  ${snDetActs(x,act,{nav,join,site})}`}
+  ${snDetActs(x,act,{nav,join,site,call})}`}
+function snHolNote(h,date,c,phone,href){if(!h.pub)return '<p class="csn-stale csn-hol">学校假期期间，场次可能有变，出发前建议确认</p>';
+  const day=date===c.today?'今天':'这天';
+  return `<p class="csn-note csn-hol">${day}是公共假期（${esc(h.pub)}），场次可能取消或改时间，${href?`请电话确认后再去：<a href="${esc(href)}">${esc(phone)}</a>`:'请先向俱乐部确认再去'}</p>`}
 // ---- 地址与进出 ----
 function snSync(){const pg=document.getElementById('snPage');if(!pg)return;let at=snAt();
   if(at&&!at.no){try{history.replaceState(null,'',location.pathname+location.search+'#/')}catch(_){}at=null}   // #/social = 发现页

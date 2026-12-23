@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
-const ctx = vm.createContext({ Map, Array, isFinite, Object, Date, Math, String }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0630-社交夜_规则.js'), 'utf8') + ';Object.assign(this,{snCan,snAct,SN_FMT,snListed,snPick,snTags,snMin,snGroup,snWalkIn,snWord,snWord2,snEnd,snPhase,snTag,snShow,snPins,snFee,snKm,SN_KIND,SN_ACC,SN_VIS,SN_LEVEL,SN_AUD,SN_INC})', ctx);   // const 不挂到沙盒上，手动露出
+const ctx = vm.createContext({ Map, Array, isFinite, Object, Date, Math, String }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0630-社交夜_规则.js'), 'utf8') + ';Object.assign(this,{snCan,snAct,snPublicHoliday,snHoliday,SN_SCHOOL,SN_AFL,SN_FMT,snListed,snPick,snTags,snMin,snGroup,snWalkIn,snWord,snWord2,snEnd,snPhase,snTag,snShow,snPins,snFee,snKm,SN_KIND,SN_ACC,SN_VIS,SN_LEVEL,SN_AUD,SN_INC})', ctx);   // const 不挂到沙盒上，手动露出
 const R = ctx, H = s => R.snMin(s), D = '2026-12-22', TM = '2026-12-23';
 const it = (no, o) => ({ no, date: D, start: '19:30', end: '21:30', access: 'drop_in', visitors: 'yes', fresh: 'fresh', km: 2, venue: { id: 'v' + no }, ...o });
 const M = it(1), P = it(2, { start: '19:00', end: null, km: 6 }), C = it(3, { access: 'booking', km: 22 }), A = it(4, { visitors: 'no', start: '17:30', end: '19:30', km: 18 });
@@ -43,5 +43,12 @@ T('主按钮：能直接去 = 导航；要先订位 = 报名链接 → 官网 �
 // 所有者 12-23：只写开始时间；能直接去不打标签、只标例外；费用没写 =「费用待定」；所有场次一个列表
 T('开始后只说「已开始」，不写几点结束', R.snTag(M, H('19:45')) === '已开始' && R.snTag(P, H('19:45')) === '已开始');
 T('标签只标例外', R.snTags(M).length === 0 && R.snTags(it(9, { visitors: 'trial' })).length === 0 && R.snTags(C).join() === '需预订' && R.snTags(A).join() === '限会员' && R.snTags(it(9, { access: 'weekly_signup' })).join() === '需报名' && R.snTags(it(9, { audience: ['women'] })).join() === '限女士');
+// 假期（12-23 所有者：公共假期提醒电话确认）。2027 对 Business Victoria 公布的清单
+const Y27 = ['01-01', '01-26', '03-08', '03-26', '03-27', '03-28', '03-29', '04-25', '06-14', '11-02', '12-25', '12-26', '12-27', '12-28'].map(d => '2027-' + d);
+const got = []; for (let t = Date.UTC(2027, 0, 1); t < Date.UTC(2028, 0, 1); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (R.snPublicHoliday(d)) got.push(d) }
+T('2027 公共假期和官方清单一致（AFL 决赛前周五未公布，不猜）', got.join() === Y27.join());
+T('补假：2026 节礼日逢周六 → 12-28；2028 元旦逢周六 → 1-3；国庆日逢周末只算周一', R.snPublicHoliday('2026-12-28') === '节礼日补假' && R.snPublicHoliday('2028-01-03') === '元旦补假' && R.snPublicHoliday('2030-01-28') === '澳洲国庆日' && R.snPublicHoliday('2030-01-26') === '');
+T('公共假期优先于学校假期；学校假期首尾两天都算；平常日子没有', R.snHoliday('2026-12-25').pub === '圣诞节' && R.snHoliday('2027-01-27').school === true && R.snHoliday('2027-01-28') === null && R.snHoliday('2027-02-10') === null);
+T('学校假期数据还够用 90 天以上（不够就照维州教育部学期表补 SN_SCHOOL）', Date.parse(R.SN_SCHOOL[R.SN_SCHOOL.length - 1][1]) > Date.now() + 90 * 864e5);
 T('费用：$10 / 首次免费 / 免费 / 费用待定', R.snFee({ fee_visitor: 10 }) === '$10' && R.snFee({ first_free: true, fee_visitor: 10 }) === '首次免费' && R.snFee({ fee_visitor: 0 }) === '免费' && R.snFee({}) === '费用待定');
 console.log(`\nsocial_rules: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

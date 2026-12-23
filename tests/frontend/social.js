@@ -37,7 +37,7 @@ const H = 3600e3;
       if (S.fail > 0) { S.fail--; return J(500, { error: 'db_unavailable' }) }
       if (p === '/api/social') return J(200, { city: 'melb', from: TODAY, days: 7, items });
       const mm = p.match(/^\/api\/social\/(\d+)$/); if (mm) { const x = items.find(i => i.no === +mm[1]); if (!x) return J(404, { error: 'not_found' });
-        return J(200, { session: { ...x, format: 'doubles', bring: '球拍', join_url: x.no === 3 ? 'https://example.org/book' : null, next: [{ date: TODAY, start: x.start, end: x.end }, { date: '2026-10-21', start: x.start, end: x.end }], cancelled: [], includes: ['lights', 'balls'], how_to_join: '到了去会所登记、付钱', venue: { ...x.venue, ...(x.no === 1 ? { surfaces: ['synthetic', 'clay'], courts: 6, lights: true } : { surfaces: [], courts: null, lights: false }) } }, venue_social: { website_url: 'https://example.org/social', contact_email: 'club@example.org' } }) }
+        return J(200, { session: { ...x, format: 'doubles', bring: '球拍', join_url: x.no === 3 ? 'https://example.org/book' : null, next: x.nx || [{ date: TODAY, start: x.start, end: x.end }, { date: '2026-10-21', start: x.start, end: x.end }], cancelled: [], includes: ['lights', 'balls'], how_to_join: '到了去会所登记、付钱', venue: { ...x.venue, ...(x.no === 1 ? { surfaces: ['synthetic', 'clay'], courts: 6, lights: true } : { surfaces: [], courts: null, lights: false }) } }, venue_social: { contact_phone: x.phone || null, website_url: 'https://example.org/social', contact_email: 'club@example.org' } }) }
       return J(404, { error: 'not_found' }) };
     for (const f of ['leaflet.css', 'leaflet.js']) await pg.route('https://nanbanqiu.app/vendor/leaflet/' + f, r => r.fulfill({ status: 200, contentType: f.endsWith('.css') ? 'text/css' : 'application/javascript', body: fs.readFileSync(path.join(DIR, 'vendor/leaflet', f)) }));   // 同 map.js：M.install 给 /vendor 空文件
     await pg.route('https://nanbanqiu.app/api/social**', social);
@@ -178,6 +178,14 @@ const H = 3600e3;
       const a = await E(pg, () => { const b = document.querySelectorAll('#snDet .csn-bar a'); return { n: b.length, t: b[0] && b[0].textContent, h: b[0] && b[0].getAttribute('href'), nav: !!document.querySelector('#snDet .csn-nav') } });
       T(F + ' ' + no + ' 号的主按钮：' + label + '，只有一个，导航在地点旁', a.n === 1 && a.t === label && href.test(a.h) && a.nav, a);
       T(F + ' ' + no + ' 号：接口给了邮箱也没有邮件入口', await E(pg, () => !document.querySelector('#snDet a[href^="mailto:"]') && !/邮件/.test(document.getElementById('snDet').textContent))); await ctx.close();
+    }
+    // ③' 假期提醒：公共假期请电话确认、主按钮换成打电话；学校假期轻一句；平常日子不写
+    for (const [date, phone, re, call, name] of [['2026-11-03', '03 9555 0101', /公共假期（墨尔本杯）.*电话确认后再去.*03 9555 0101/, true, '公共假期有电话'], ['2026-11-03', null, /公共假期（墨尔本杯）.*先向俱乐部确认/, false, '公共假期没电话'], ['2026-12-21', null, /学校假期/, false, '学校假期'], ['2026-10-20', '03 9555 0101', null, false, '平常日子']]) {
+      const item = { ...ITEMS[0], no: 1, date, phone, nx: [{ date, start: ITEMS[0].start, end: ITEMS[0].end }] };
+      ({ pg, ctx } = await open({ web, url: '/#/social/1', items: [item] }));
+      await wait(pg, () => !!document.querySelector('#snDet .csn-src'));
+      const h = await E(pg, () => ({ note: (document.querySelector('#snDet .csn-hol') || {}).textContent || '', btn: (document.querySelector('#snDet .csn-bar a') || {}).textContent || '', href: (document.querySelector('#snDet .csn-bar a') || { getAttribute: () => '' }).getAttribute('href') }));
+      T(F + ' ' + name + '：详情提醒和主按钮', (re ? re.test(h.note) : h.note === '') && (call ? h.btn === '打电话确认' && h.href === 'tel:0395550101' : h.btn !== '打电话确认'), h); await ctx.close();
     }
     // ④ 地图：同一天两类
     ({ pg, ctx } = await open({ web, items: WEEK }));
