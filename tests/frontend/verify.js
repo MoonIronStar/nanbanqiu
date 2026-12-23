@@ -147,7 +147,7 @@ async function run(b,plat){const W=plat==='Web',ctx=await ctxFor(b,plat),pg=awai
   await S('recap_done',[['recap_done',{game_id:gr,n_set:2}]],()=>click('[data-rc="done"]'),{only:true});
   await who(ru);await goTab('notif');await wait(400);const nn=await js(g=>{const n=NOTIFS.find(n=>n.game_id===g&&n.kind==='noshow'&&n.user_id===ME.id);return n&&n.id},gr);
   await S('noshow_notif',[['notif_open',{kind:'noshow',from:'list',notif_id:nn}]],()=>click(W?`#pop [data-wn="${nn}"]`:`[data-ntfo="${nn}"]`),{only:true});
-  await S('appeal',[['noshow_appeal',{game_id:gr,reason:'came'}]],()=>click('[data-nsa="came"]'),{only:true});
+  await S('appeal',[['noshow_appeal',{game_id:gr,reason:'came'}]],async()=>{await click('[data-apl="why"][data-v="came"]');await click('[data-apl="send"]')},{only:true});   // 申诉页两步：选原因 → 提交（开关 NBQ_APPEAL2_ON 默认开）
   await who('han');await openGame(gr);await wait(300);await ev();
   // 手帐开着（默认）：反馈填过、这场没记 → 详情行是「趁热复盘一下」，撤回走「反馈已保存 · 修改」回第一步（ADR 0025 D10）
   await S('noshow_undo',[['noshow_undo',{game_id:gr,target_uid:ru}]],async()=>{await click(`${W?'#colR':'#dBody'} [data-z2="go"]`);await click('.rc2 [data-z2="back"]');await click(`[data-rcx="nsundo"][data-u="${ru}"]`)},{only:true});
