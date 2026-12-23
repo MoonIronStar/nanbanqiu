@@ -116,5 +116,10 @@ const UA = { ios: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', wx: IOS + 'Mo
   T('⑬ 徽章统计：一趟内复用名单分组，结果和现算一字不差', eq.same && eq.played && eq.n > 3, eq);
   await s.pg.evaluate(() => { bdgCheck(true) }); T('⑬ 一趟结束后不留缓存', await s.pg.evaluate(() => GR_PASS === null)); await s.done();
 
+  s = await mk({ name: '⑰', ua: UA.wx });
+  T('⑰ 开关开：提示条新文案', await s.pg.evaluate(() => /能收到提醒/.test(document.querySelector('.wxtip').textContent)));
+  await s.pg.evaluate(() => openPushDenied()); await s.pg.settle(300);
+  T('⑰ 开关开：被拒指引只有标题和三步，没有说明段落', /通知被关掉了/.test(await s.sheet()) && !/去手机里打开/.test(await s.sheet()), await s.sheet()); await s.done();
+
   await b.close(); console.log(`journey: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

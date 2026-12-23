@@ -72,7 +72,7 @@ const a1=await al();
 T('开关开：「我发布的场边」没内容时说明这里会放什么（有内容时不说）',a1.n?a1.t==='你发的每一条都在这里。':a1.t==='你发过的场边，会收在这里',a1);
 T('开关开：没有页面报错',e2.length===0,e2);await c2.close()}
 // ---- 开关 NBQ_NR_ENV_ON（12-12 真机反馈：Safari 标签里写「打开通知」「开启」，点了却是放到桌面）：浏览器标签里如实说；开关关由上面的断言守（逐字不变）----
-{const c3=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});await c3.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','1');localStorage.setItem('nbq_ff_nr_env','1');localStorage.setItem('nbq_ff_envdiag','1');localStorage.setItem('nbq_ff_a2hs_policy','0');localStorage.removeItem('nbq_a2hs_ok')}catch(_){}});
+{const c3=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});await c3.addInitScript(()=>{try{localStorage.setItem('nbq_ff_journey','1');localStorage.setItem('nbq_ff_me2','1');localStorage.setItem('nbq_ff_nr_env','1');localStorage.setItem('nbq_ff_envdiag','1');localStorage.setItem('nbq_ff_a2hs_policy','0');localStorage.removeItem('nbq_a2hs_ok')}catch(_){}});
 const p3=await c3.newPage();const e3=[];p3.on('pageerror',x=>e3.push(x.message));
 await p3.goto('file:///mnt/user-data/outputs/南伴球_PWA.html');await p3.settle(800);
 await p3.evaluate(()=>{closeSheet();setWho('jason',true);closeSheet();localStorage.removeItem('nbq_me2_nr_x');PUSH.enabled=false;ME.installed=false;setEnv('safari');go('me');renderMe()});await p3.settle(300);
