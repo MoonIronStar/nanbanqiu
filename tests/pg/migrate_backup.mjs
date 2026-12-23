@@ -56,6 +56,10 @@ try {
   T('超过上限：报错，迁移不该执行', /nbq_backup_too_big/.test(e || ''), e);
   T('超过上限：没留半截备份', !(await bk()).some(t => t.startsWith('r105__')));
 
+  // 12-23 演练查到：整库备份让库体积翻倍，免费档 500MB 上限 → 库现在的大小 + 备份超过 dbCapMb 就停
+  let e9 = null; try { await q('begin'); await q(backupSql({ run: 109, plan: { all: true, tables: [] }, dbCapMb: 1 })); await q('commit') } catch (x) { e9 = x.message; await q('rollback') }
+  T('库 + 备份超过 db-cap：报 nbq_backup_db_full，迁移不该执行', /nbq_backup_db_full/.test(e9 || ''), e9);
+  T('库 + 备份超过 db-cap：没留半截备份', !(await bk()).some(t => t.startsWith('r109__')));
   // 执行账号读不全（表开了行级安全、账号不是主人也不能绕过）→ 报错，不留不全的备份
   c.createdb('nbq2');   // 另一个库：执行账号 mig 能建 schema（库的主人），但 secret 表的主人是 postgres、开了行级安全
   { const p2 = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq2', max: 1 });
