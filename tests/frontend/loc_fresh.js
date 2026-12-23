@@ -112,6 +112,24 @@ const toFront = pg => pg.evaluate(() => document.dispatchEvent(new Event('visibi
     await pg.evaluate(() => sbaLogout()); s = await state(pg);
     T(name + ' G 退出登录：本机位置清掉、回到城市默认', s.saved === null && s.src === 'default', s);
     T(name + ' G 无脚本错误', errs.length === 0, errs); await ctx.close();
+
+    // H：精度与失败（S3）——更粗的不覆盖近期更准的；几十米的波动照常覆盖；离城、粗定位写在位置条上
+    ({ ctx, pg, errs } = await open(b, name, file, { ff: '1', perm: 'prompt', loc: { ...old, age: 5 * 6e4 } }));
+    const note = () => pg.evaluate(() => { render(); return (document.querySelector('.lage') || {}).textContent || '' });
+    const coarse = await pg.evaluate(() => [setLoc(-37.9, 145.2, 'Dandenong', 'gps', 6000), LOC.label]);
+    T(name + ' H 6 km 的粗定位不覆盖 20 m 的', coarse[0] === false && coarse[1] === 'Malvern', coarse);
+    const near = await pg.evaluate(() => [setLoc(-37.88, 145.16, 'Glen Waverley', 'gps', 150), LOC.label]);
+    T(name + ' H 150 m（未超过 1 公里下限）照常覆盖', near[0] !== false && near[1] === 'Glen Waverley', near);
+    await pg.evaluate(() => { LOC.t = Date.now() - 4 * 36e5; setLoc(-37.9, 145.2, 'Dandenong', 'gps', 8000) });
+    T(name + ' H 现有位置已旧：粗的也收，位置条标约 8 km', await pg.evaluate(() => LOC.label) === 'Dandenong' && (name !== 'pwa' || /约 8 km/.test(await note())), await note());
+    await pg.evaluate(() => { GEO_LAST = ''; navigator.geolocation.getCurrentPosition = ok => ok({ coords: { latitude: -33.87, longitude: 151.21, accuracy: 30 } }); vpLocate(() => {}) });
+    const far = await pg.evaluate(() => [LOC.label, GEO_LAST]);
+    T(name + ' H 离城：保留原位置并记下原因', far[0] === 'Dandenong' && far[1] === 'far', far);
+    if (name === 'pwa') {
+      const w = await pg.evaluate(() => { render(); const f = document.querySelector('.locrow .fic').getBoundingClientRect(); return [(document.querySelector('.lage') || {}).textContent || '', Math.round(f.right), innerWidth] });
+      T(name + ' H 位置条写「不在墨尔本附近」、筛选钮仍在屏内', /不在墨尔本附近/.test(w[0]) && w[1] > 0 && w[1] <= w[2], w);
+    }
+    T(name + ' H 无脚本错误', errs.length === 0, errs); await ctx.close();
   }
   await b.close();
   console.log(`loc_fresh: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
