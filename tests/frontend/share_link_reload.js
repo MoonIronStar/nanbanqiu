@@ -81,7 +81,7 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
     // ② / ③：已登录、画面停在这一局时手动刷新
     for (const gone of [false, true]) { const s = await open({});
       await s.login(); await s.must(async () => await s.shown() === G3);
-      await s.must(async () => await s.pg.evaluate(id => (localStorage.getItem('nbq_snap') || '').includes(id), G3));
+      await s.must(async () => await s.pg.evaluate(async id => { const has = () => (localStorage.getItem('nbq_snap') || '').includes(id); if (!has()) await nbqRefresh(); return has() }, G3));   // 单独取的那局可能晚于整页读取回来：再读一遍让它进快照
       const release = hold(s.S, '/api/game'); s.S.gone = gone; await s.pg.reload(); await s.pg.settle(600);
       if (!gone) await check('② 手动刷新', s, release);
       else { await s.must(async () => await s.pg.evaluate(() => !NBQ_STALE)); await idle(); release();

@@ -629,7 +629,8 @@ async function nbqOpenThreadFromPush(tid,w){if(!NBQ_NET||!ME||!tid)return false;
   let t=THREADS.find(t=>t.id===tid);
   if(t&&!lateBusy(w)&&UI.tab===tab){if(!cxOn(tid))nbqPushShut();await nbqDrawThenLoad(t);return true}
   if(t)await nbqLoadMsgs(t);else await Promise.all([nbqPullThreads(),nbqLoadMsgs({id:tid})]);   // 会话号已知：列表和消息一起读
-  t=THREADS.find(t=>t.id===tid);if(!t||!ME)return false;
+  t=THREADS.find(t=>t.id===tid);if(!ME)return false;
+  if(!t){toast('这条消息没读出来，到「消息」里看看');return false}   // 会话读不到（网络 / 接口失败）：点了推送不能毫无反应（#1067）
   if(lateBusy(w)||UI.tab!==tab)lateChip('新消息在这儿',()=>{sbaDropLayers();openThread(tid)});   // 页签单独比（lateBusy 不把回首页算离开）；点入口：弹层 / 弹窗 / 详情全收掉
   else{if(!cxOn(tid))nbqPushShut();NBQ_NET.post('/api/threads/'+tid+'/read');cxDraw(tid)}   // 正开着这个会话就别收弹层：打到一半的草稿会没（#1067）
   return true}
