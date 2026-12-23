@@ -24,7 +24,7 @@ function discFilterIcon(on){const x1=on?18:8,x2=on?18:16;   // 已筛选：两�
 function discTopHTML(){const old=nbqLocOld(),it=discSumItems(),on=it.length>0,   // old：定位过期还没刷新上 → 位置条标「N 天前」+「更新」（0498，NBQ_LOCFRESH_ON）
   shown=it.slice(0,DISC_SUM_MAX).map(esc).join('<i class="sp">·</i>');
   return `<div class="locrow"><button class="locb" data-a="loc"><svg class="lp"><use href="#i-pin"/></svg><span class="lt1">${esc(LOC.label)} · ${F.radius} km</span>${old?`<span class="lage">· ${nbqLocAgeTxt()}</span>`:''}<svg class="dn"><use href="#i-down"/></svg></button>
-    ${old?'<button class="locup" data-a="locAllow" aria-label="用当前位置更新">更新</button>':''}<button class="fic${on?' on':''}" data-a="filter" aria-label="${on?'筛选（已选 '+it.length+' 项）':'筛选'}">${discFilterIcon(on)}</button></div>${on?`<div class="fsum" data-a="filter"><button class="fs-t" data-a="filter">${shown}${it.length>DISC_SUM_MAX?'<i class="sp">·</i><span class="mdot"><i></i><i></i><i></i></span>':''}</button><button class="fx" data-a="fClear">× 清除</button></div>`:''}`}
+    ${old?'<button class="locup" data-a="locAllow" aria-label="用当前位置更新">更新</button>':''}<button class="fic${on?' on':''}" data-a="filter" aria-label="${on?'筛选（已选 '+it.length+' 项）':'筛选'}">${discFilterIcon(on)}</button></div>${on?`<div class="fsum" data-a="filter"><button class="fs-t" data-a="filter">${shown}${it.length>DISC_SUM_MAX?'<i class="sp">·</i><span class="mdot"><i></i><i></i><i></i></span>':''}</button><button class="fx" data-a="fClear">× 清除</button></div>`:''}${nbqJnGeoRowHTML()}`}
 function grState(c){const r=grState0(c);if(!c.past&&c.start<=NOW){const j=c.lateOpen&&c.spots>0&&!c.isHost&&!c.mine;r.cls=j?r.cls:(r.cls==='mine'?'mine':'past')+' live';r.tag=j?'已开打':'进行中'}return r}
 function grState0(c){const st=stateOf(c);return {st,cls:st==='host'||st==='approved'?'mine':st==='pending'||st==='held'||st==='invited'?'pending':st==='full'||st==='rejected'?'full':st==='past'?'past':c.spots===1?'hot':'',
   tag:listSeatTag(c,st)||(st==='held'?'保留中':st==='invited'?'受邀':st==='pending'?'待确认':st==='full'?'已满':st==='rejected'?'没排上':st==='past'?'已结束':`缺${c.spots}`)}}
@@ -128,9 +128,9 @@ function pushCardHTML(){const v=nrView('card');   // 开关 NBQ_NR_ENV_ON 开：
   if(PUSH.enabled)return'';
   if((ENV==='safari'||ENV==='wechat')&&typeof a2pGate==='function'&&!a2pGate(ENV==='wechat'?'wx':'notif'))return'';
   // 先让人看到「会收到什么」（App 图标上的红点），再告诉 TA 一步怎么做
-  const t=ENV==='wechat'?['换到浏览器，才收得到提醒','微信里收不到申请和通过的通知','怎么换','i-share']:ENV==='safari'?[pnV2()&&!iosPushOk()?'所有球局，一眼看到':'有人申请，马上知道',a2n('放到主屏幕，像 App 一样收提醒',pnV2()&&!iosPushOk()?'放到桌面，附近的球局一眼看到':'放到桌面，球友回复马上知道'),a2n('放到主屏幕','放到桌面'),'i-plus']:['有人申请，马上知道','申请、通过、开打前都会提醒你','开启提醒','i-bell'];
+  const t=ENV==='wechat'?[jnT('换到浏览器，才收得到提醒',a2n('换到浏览器，才收得到提醒','微信里收不到提醒')),jnT('微信里收不到申请和通过的通知',a2n('微信里收不到申请和通过的通知','')),'怎么换','i-share']:ENV==='safari'?[pnV2()&&!iosPushOk()?'所有球局，一眼看到':'有人申请，马上知道',jnT(a2n('放到主屏幕，像 App 一样收提醒',pnV2()&&!iosPushOk()?'放到桌面，附近的球局一眼看到':'放到桌面，球友回复马上知道'),a2n('放到主屏幕，像 App 一样收提醒','')),a2n('放到主屏幕','放到桌面'),'i-plus']:['有人申请，马上知道',jnT('申请、通过、开打前都会提醒你',a2n('申请、通过、开打前都会提醒你','')),'开启提醒','i-bell'];
   return pushCardBox(t,'enablePush')}
-const pushCardBox=(t,a)=>`<div class="pushcard"><span class="pc-ic"><svg viewBox="0 0 100 100"><use href="#logo"/></svg><i>1</i></span><div><b>${t[0]}</b><p>${t[1]}</p></div><button class="pc-go" data-a="${a}"><svg><use href="#${t[3]}"/></svg>${t[2]}</button></div>`;
+const pushCardBox=(t,a)=>`<div class="pushcard"><span class="pc-ic"><svg viewBox="0 0 100 100"><use href="#logo"/></svg><i>1</i></span><div><b>${t[0]}</b>${t[1]?`<p>${t[1]}</p>`:''}</div><button class="pc-go" data-a="${a}"><svg><use href="#${t[3]}"/></svg>${t[2]}</button></div>`;
 function renderNotif(){
   if(!ME){$('#notifBody').innerHTML=authView({out:()=>`<div class="pad">${loginCTA('登录后接收通知','i-bell')}</div>`});return}
   UI.msgTab=UI.msgTab||(chatUnread()?'chat':'ntf');const cu=chatUnread(),nu=nrBadgeN();

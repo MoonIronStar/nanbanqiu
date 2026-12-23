@@ -22,9 +22,9 @@ T('后台页面 ADMIN_ERR 与规格逐字相同', JSON.stringify(FERR) === JSON.
 const used = new Set([...sql.matchAll(/nbq_err\('(admin_[a-z_]+)'/g)].map(m => m[1]));
 T('数据库用到的后台错误码都在规格里', [...used].every(c => c in SPA), [...used].filter(c => !(c in SPA)));
 // 5d：系统状态卡片 = monitor_thresholds（代码、区域、名称、警告、严重）
-const MC = grab('MON_CHECKS'), mb = sql.slice(sql.indexOf('insert into monitor_thresholds('), sql.indexOf('on conflict (code) do update set area'));
+const MC = grab('MON_CHECKS'), mb = [...sql.matchAll(/insert into monitor_thresholds\([\s\S]*?on conflict \(code\) do update set area/g)].map(m => m[0]).join('\n');   // 后加的项目另起一段 insert
 const MD = [...mb.matchAll(/\('([a-z_]+)',\s*'(系统|业务)',\s*'([^']+)',\s*([0-9.]+),\s*([0-9.]+|null),/g)].map(m => [m[1], m[2], m[3], +m[4], m[5] === 'null' ? null : +m[5]]);
-T(`系统状态 16 项与数据库 monitor_thresholds 逐条相同`, MD.length === 16 && JSON.stringify(MC) === JSON.stringify(MD), { 页面: MC && MC.length, 数据库: MD.length });
+T(`系统状态 17 项与数据库 monitor_thresholds 逐条相同`, MD.length === 17 && JSON.stringify(MC) === JSON.stringify(MD), { 页面: MC && MC.length, 数据库: MD.length });
 const pf = fs.readFileSync(path.join(DIR, 'privacy.html'), 'utf8');
 T('隐私政策写了页面报错的上报', /页面出错/.test(pf));
 for (const f of ['南伴球_PWA.html', '南伴球_Web.html', '南伴球_后台.html']) { const x = fs.readFileSync(path.join(DIR, f), 'utf8'); T(`${f}：有页面报错上报，只报信息和位置`, /window\.NBQ_ERRS=\[\]/.test(x) && /\/api\/client-errors/.test(x) && x.indexOf('NBQ_ERRS') < x.indexOf('<script>') + 400) }

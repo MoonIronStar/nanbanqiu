@@ -36,6 +36,8 @@ DEV.addEventListener('click',e=>{
     case'fReset':F.levels.clear();F.types.clear();F.utr=null;F.tags&&F.tags.clear();F.radius=RADIUS_DEFAULT;render();UI.redrawFilter();break;
     case'loc':case'locPick':openSuburbPicker();break;
     case'locAllow':requestLocation();break;
+    case'jnGeo':nbqJnGeoAsk();break;
+    case'jnLater':nbqJnLater();break;
     case'geoRecheck':geoRecheck();break;
     case'commClose':UI.comm=false;render();toast('可在「我的 → 微信约球群」再次找到');break;
     case'community':openCommunity();break;
@@ -88,16 +90,16 @@ DEV.addEventListener('click',e=>{
     case'wxguide':closeSheet();openWxGuide();break;
     case'wxclose':$('#wxg').hidden=true;break;
     case'a2hs':openA2HS();break;
-    case'a2hsLater':a2pLater();closeSheet();break;
+    case'a2hsLater':if(UI.sheetBack&&(UI.sheetBack===a2hsDismiss||UI.sheetBack===gateDismiss))UI.sheetBack();else{a2pLater();closeSheet()}$('#wxg').hidden=true;break;   // 划掉的处理函数本身就记一次，别记两次
     case'a2hsDone':a2hsPut('nbq_a2hs_ok',String(Date.now()));if(a2pOn())a2pEvent('claim');UI.sheetBack=null;closeSheet();   // 登录前拦截的弹层挂着「划掉=以后再说」：点「好的」是确认，不能再被记成一次「以后再说」
     toast('好的，以后从桌面的南伴球图标打开',typeof pnV2==='function'&&pnV2()?{ms:4000}:undefined);render();break;   // 新引导：这句是用户刚从桌面回来看到的第一句话，2.3 秒读不完就没了，留 4 秒
-    case'a2hsGo':if(A2HS_EV){const ev=A2HS_EV;ev.prompt();ev.userChoice.then(r=>{A2HS_EV=null;closeSheet();if(r&&r.outcome==='accepted'){a2pAndroidInstalled();toast('已添加到主屏幕')}},()=>{})}break;
+    case'a2hsGo':if(A2HS_EV){const ev=A2HS_EV;ev.prompt();ev.userChoice.then(r=>{A2HS_EV=null;if(r&&r.outcome==='accepted')UI.sheetBack=null;closeSheet();if(r&&r.outcome==='accepted'){a2pAndroidInstalled();toast('已添加到主屏幕')}},()=>{})}break;
     case'a2hsHave':a2pHave();break;
     case'a2hsBm':a2hsBookmark();break;
     case'a2hsBack':a2hsNav(-1);break;
     case'a2hsStep':a2hsStep(+a.dataset.i);break;
     case'a2hsFlip':a2hsFlip();break;
-    case'a2hsLink':copy(location.href.split('#')[0],'链接已复制，到 Safari 粘贴打开');break;
+    case'a2hsLink':copy(location.href.split('#')[0],NBQ_JOURNEY_ON&&a2vAndroid()?'链接已复制，到浏览器粘贴打开':'链接已复制，到 Safari 粘贴打开');break;
     case'logout':sbaLogout();ME=null;toast('已退出登录');render();break;
     case'create':closeDetail();openCreate();break;
   }

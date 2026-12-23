@@ -54,6 +54,12 @@ const CARDSRC={
   '开打时人齐':[['v_game_fill','fill_rate()'],'全站同一个算法'],'全部区域':[['suburb_activity()'],'按球场所在区；新注册按球友填的所在区'],
   '服务范围':[['service_areas'],'仅展示：写在前台代码里'],'推荐的区':[['suburbs'],'仅展示'],'中文别名':[['suburb_aliases'],'仅展示'],'服务范围以外的需求':[['area_demand'],'未上线：前台还没有区外留资'],
  },
+ reach:{
+  '监控自检':[['reach_health()','events'],'数据库里现算：事件有没有断、回执有没有断、该发没发、卡住、编号对不上、点了没出现记录等；红项同时进「监控告警」'],
+  '浮层 / 条 / 卡：该出没出 → 出现 → 点了 → 真正达成':[['reach_touch_report()','events'],'按每一次出现计；达成 = 出现之后在观察期内目标状态真的变了（通知权限 / 订阅、定位权限、桌面图标打开、业务动作），同一目标只归给最后一次出现；内部账号和关了使用数据的人不计'],
+  '该出现但没出现（按原因）':[['reach_blocked()','events'],'每个原因按人去重'],
+  '通知：应发 → 发出 → 弹到手机 → 点开 → 做了事':[['reach_notif_report()','notifications'],'以通知表为准；弹到手机 = Service Worker 回执'],
+  '按业务规则应该发、却没有生成通知':[['reach_missing()','notifications'],'每种提醒从业务表反推应发条数再和通知表对；推不出的种类单独一行写原因']},
  life:{
   '新球局':[['games'],'按发起时间'],'开打时人齐':[['v_game_fill','fill_rate()'],'全站同一个算法'],'开打时还缺人':[['v_game_fill'],'到了开打时间、没取消、人不够的局；照常打了 = 至少 2 人打完'],'开打前取消':[['games'],'cancelled_at 在开打前'],
   '值得关注':[['v_game_fill','games','game_participants'],'只列有明显差异的'],'一局球的去向':[['v_game_fill'],'按开打时间'],'从开打到打完':[['v_game_fill','v_counted_games','game_feel'],'每一步都是上一步里的局'],
@@ -98,6 +104,7 @@ const CARDSRC={
   '已添加到主屏幕':[['pwa_install_funnel()','users'],'pwa_first_launch / pwa_installed，按人去重'],'微信内打开':[['env_usage()'],'占手机会话'],'小红书内打开':[['env_usage()'],'占手机会话'],'推送 / 通知开启':[['push_subscriptions','users'],'手机为系统推送，电脑为浏览器通知'],
   '会话从哪打开':[['env_usage()'],'按环境分组'],'各环境每日会话':[['env_usage()'],'已过完的整天'],'每种环境':[['env_usage()','v_env_30d'],'看球局 → 申请、次日还来、推送按在这个环境里出现过的球友'],
   '添加到主屏幕':[['pwa_install_funnel()'],'在手机浏览器里用过的球友'],'微信 / 小红书里的球友去哪了':[['inapp_handoff_funnel()'],'按登录后的用户 ID 串起不同环境'],
+  '球友停在哪一步（提醒）':[['reach_segments()','users'],'区间内活跃的登录用户，互斥分组，内部账号不算'],'提示的出现到完成':[['reach_funnel()','events'],'prompt_action 按人去重；完成 = 订阅 / 定位记录 / 从桌面图标打开过'],
   '一次打开出了几个提示':[['prompt_opens()','events'],'prompt_shown / prompt_suppressed 按设备 + 本次打开标识（open）分组，数出过的不同提示个数；只被挡没出提示的算 0 个；没带 open 的事件不计（所以和下一张的次数对不上）；协调器开着时才有'],'每个提示出现和被挡':[['prompt_by_id()','events'],'prompt_shown / prompt_suppressed 按提示编号计事件条数（含没带 open 的），被挡按原因码分列；9 个提示总在，没出现过的为 0'],
   '系统':[['env_usage()'],'按会话'],'主屏幕用户 vs 手机浏览器用户':[['env_usage()','v_counted_games'],''],'电脑':[['env_usage()'],'浏览器，按会话'],
  },

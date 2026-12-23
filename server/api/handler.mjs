@@ -21,7 +21,7 @@ const lessHostsOf = async (d, uid) => new Set((await d.db.asService(async q => (
 const asViewer = (rows, hosts) => { if (hosts.size) for (const g of rows) if (g && g.join_mode === 'instant' && hosts.has(g.host_id)) g.join_mode = 'approve'; return rows };
 const ME_COLS = 'id, nickname, last_initial, member_no, utr, utr_estimated, avatar_kind, avatar_animal, avatar_color, card_theme, created_at';
 // 「我」的完整资料：基本列 + 性别 + 常去球场（user_clubs）。注册返回、GET /api/me 都用这个
-const ME_SEL = `${ME_COLS}, seal_roll, wechat_id, invite_from, (email is not null) as mail_set, email_prefs as mail_prefs, gender, pact_accepted_at, api_me_installed() as installed, api_me_a2hs() as a2hs, coalesce((select array_agg(uc.venue_id order by uc.created_at) from user_clubs uc where uc.user_id = users.id), '{}') as club_ids`;
+const ME_SEL = `${ME_COLS}, seal_roll, wechat_id, invite_from, (email is not null) as mail_set, email_prefs as mail_prefs, gender, pact_accepted_at, api_me_installed() as installed, api_me_a2hs() as a2hs, api_me_prompts() as prompts, coalesce((select array_agg(uc.venue_id order by uc.created_at) from user_clubs uc where uc.user_id = users.id), '{}') as club_ids`;
 
 // 登录令牌 → 球友 id（没有对应的球友 = 还没注册，返回 null）
 async function whoIs(request, { verify, db, session }) {
@@ -531,6 +531,10 @@ const ROUTES = {
   'POST /api/me/a2hs': (req, d, p) => act(req, d, p, async (q, b) => {
     if (typeof b.event !== 'string' || b.event.length > 12) throw bad();
     return (await one(q, 'select api_me_a2hs_put($1) as a', [b.event])).a }),
+  // 提醒 v2：通知 / 定位软提示的账号级次数（user_prompt_state）；只收白名单，时间用服务器的，返回全部（和 GET /api/me 的 prompts 同形）
+  'POST /api/me/prompts': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (typeof b.prompt !== 'string' || b.prompt.length > 12 || typeof b.event !== 'string' || b.event.length > 12) throw bad();
+    return (await one(q, 'select api_me_prompt_put($1, $2) as a', [b.prompt, b.event])).a }),
   'POST /api/me/badges/seen': (req, d, p) => act(req, d, p, async (q, b) => {
     if (typeof b.code !== 'string' || b.code.length > 20) throw bad();
     await q('select api_badge_seen($1)', [b.code]); return { ok: true } }),
@@ -743,6 +747,14 @@ const ROUTES = {
   'DELETE /api/me': (req, d, p) => act(req, d, p, async q => (await one(q, 'select api_account_delete() as r')).r, { body: false }),
   'POST /api/me/restore': (req, d, p) => act(req, d, p, async q => { await q('select api_account_restore()'); return { ok: true } }, { body: false }),
   // 推送的公钥（VAPID_PUBLIC，本来就是公开的）：前台订阅推送时要用；没配 = 404，前台安静跳过。不需要登录
+  // 设备收到 / 点开推送的回执（触达监控）：Service Worker 没有登录令牌，凭订阅地址认设备；对不上一律静默（不告诉对方哪条存在）
+  'POST /api/push/ack': async (req, d) => {
+    const t = await req.text(); if (t.length > 2048) return send(413, { error: 'too_large' });
+    let b; try { b = JSON.parse(t) } catch (_) { return send(400, { error: 'bad_json' }) }
+    const nid = Number(b && b.notif_id), ep = b && typeof b.endpoint === 'string' && b.endpoint.length <= 1000 ? b.endpoint : '';
+    if (Number.isSafeInteger(nid) && nid > 0 && ep && (b.event === 'shown' || b.event === 'click')) await d.db.asService(q => q('select api_push_ack($1::bigint, $2, $3)', [nid, ep, b.event])).catch(() => { });
+    return send(200, { ok: true });
+  },
   'GET /api/push/key': async (req, d) => d.vapid ? send(200, { key: d.vapid }, { 'Cache-Control': 'public, max-age=3600' }) : send(404, { error: 'push_unavailable' }),
   // 推送订阅写在 user_devices（发送程序读这里）：同一个 endpoint 更新密钥；否则占用这一端（手机 / 电脑）还没开推送的设备行；再没有就新建
   'POST /api/push/subscriptions': (req, d, p) => act(req, d, p, async (q, b) => {
@@ -851,7 +863,7 @@ const pathExists = path => Object.keys(ROUTES).some(k => k.endsWith(' ' + path))
 // 最低前端版本（ADR 0013，#63 第 3 件）：deps.minBuild = 环境变量 NBQ_MIN_BUILD（构建号或其前面的秒数），不设 = 不启用。
 //   启用后，请求头 X-NBQ-Build 的秒数低于它、或没带 → 426 client_outdated，前台显示「有新版本 · 点一下刷新」。
 //   不拦：健康检查 / 版本 / 页面报错上报（旧页面的报错也要收）/ 埋点（sendBeacon 带不了请求头）、Service Worker 自己续订推送（它不知道页面的构建号）。
-const BUILD_FREE = new Set(['GET /api/manifest', 'POST /api/session/redeem', 'POST /api/session/refresh', 'POST /api/session/logout', 'GET /api/health', 'HEAD /api/health', 'GET /api/version', 'POST /api/client-errors', 'POST /api/events', 'POST /api/push/subscriptions']);
+const BUILD_FREE = new Set(['GET /api/manifest', 'POST /api/session/redeem', 'POST /api/session/refresh', 'POST /api/session/logout', 'GET /api/health', 'HEAD /api/health', 'GET /api/version', 'POST /api/client-errors', 'POST /api/events', 'POST /api/push/subscriptions', 'POST /api/push/ack']);
 const buildSec = v => { const m = String(v || '').match(/^(\d{9,12})(?:-|$)/); return m ? +m[1] : 0 };
 export function outdated(key, header, minBuild) {
   const min = buildSec(minBuild); if (!min || BUILD_FREE.has(key)) return false;

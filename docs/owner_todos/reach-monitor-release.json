@@ -1,0 +1,1 @@
+{"id":"reach-monitor-release","title":"触达全链路监控上线拍板：① 正式库先依次跑 20270131_reach_monitor、20270151_reach_monitor_gaps（可重复执行）再合前端 ② 正式站何时把 NBQ_REACH_ON 改默认开（默认关，开了才采页面触达事件；订阅变化、推送回执不受开关影响）③ 告警项 reach_red 是否保留发邮件","blocks":"触达监控上线","who":"owner"}

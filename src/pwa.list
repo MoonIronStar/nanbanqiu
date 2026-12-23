@@ -168,6 +168,7 @@ shared/script/0493-保存反馈.js
 shared/script/0494-异步不抢画面.js
 shared/script/0494-通知状态表.js
 shared/script/0495-提示协调器.js
+shared/script/0495-旅程决定.js
 shared/script/0495-接口调用.js
 shared/script/0496-新用户资料页_v3共用.js
 shared/script/0496-推送引导.js
@@ -216,12 +217,14 @@ pwa/script/0622-地图_外壳.js
 pwa/script/0260-分享球员卡.js
 pwa/script/0262-添加到桌面_提示规则.js
 pwa/script/0263-添加到桌面_入口接线.js
+pwa/script/0264-旅程接线.js
 pwa/script/0265-添加到桌面引导.js
 pwa/script/0261-NbqFlow.js
 pwa/script/0270-事件.js
 pwa/script/0280-环境_演示.js
 pwa/script/0285-视口.js
 pwa/script/0286-键盘时间线.js
+shared/script/0650-触达监控.js
 pwa/script/0633-看澳网收行.js
 pwa/script/0290-启动.js
 pwa/page/0030-结尾.html

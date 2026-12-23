@@ -287,6 +287,9 @@
 - 写入：gender_changes 记录；gender_m2f_at
 - 事件：gender_set（前端，不记值）
 
+### POST /api/me/prompts `{prompt, event}` · `api_me_prompt_put(prompt, event)`；GET /api/me 的 `prompts` · `api_me_prompts()`
+提醒系统 v2 的账号级次数（`user_prompt_state`）。`prompt` ∈ push / geo，`event` ∈ shown / dismiss / done（不在名单 422 invalid）；时间用服务器的；返回 `{push:{shown_count,dismiss_count,last_shown_at,last_dismissed_at,done_at}, geo:{…}}`（毫秒，没有的不带）。每小时 60 次（429 rate_limited）。
+
 ### POST /api/me/a2hs `{event}` · `api_me_a2hs_put(event)`；GET /api/me 的 `a2hs` · `api_me_a2hs()`
 - 读（随 /api/me）：`a2hs:{confirmed, claimed_at?, claim_ttl_days?, dismiss_count, last_dismissed_at?, passive_count, last_passive_at?}`，时间是毫秒；`confirmed` = 记过确认或有从主屏幕图标打开过的会话，只增不减
 - 写：event ∈ shown / dismiss / claim / ask_yes / ask_no / confirm，时间用服务器 now()，只改自己那一行；返回最新状态。event 不是文字 / 不在白名单 → 422 invalid；每小时 30 次，超了 429 `rate_limited`；没登录 → 401
@@ -336,6 +339,9 @@
 ### PUT /api/me/clubs `{venue_ids[] ≤ 3}` · PUT /api/me/suburb `{suburb, postcode}`
 - 写入：user_clubs（整组替换）· user_suburb_picks
 - 事件：home_clubs_save / loc_suburb_pick（前端）
+
+### POST /api/push/ack `{notif_id, endpoint, event: shown|click}`
+设备回执（触达监控）。不需要登录、不带版本头：凭订阅地址认设备，只更新这台设备那条送达记录；对不上一律 200（不透露任何东西）。每个订阅地址每小时 120 次。由 `sw.js` 在收到 / 点开推送时发。
 
 ### POST /api/push/subscriptions `{endpoint, keys, platform}` · DELETE /api/push/subscriptions
 - 写入：user_devices 推送字段；推送服务返回 404 / 410 时由发送任务清空
@@ -664,7 +670,7 @@
 ## 11. 定时任务（schema ⑫，4g）
 都是 `job_` 函数，nbq_service 运行，可重复执行，每次运行记 job_runs；装了 pg_cron 时自动登记。
 - 每分钟：job_expire_applications（申请失效）· job_start_checks（开打时人数检查、没凑齐 unfilled_end、结束的局标 completed）· job_soon_reminders（开打前 30 分钟）
-- 每 5 分钟：job_unfilled_reminders（开打前 2 小时还缺人）· job_monitor（16 项检查与报警，5d，见 §13）
+- 每 5 分钟：job_unfilled_reminders（开打前 2 小时还缺人）· job_monitor（17 项检查与报警，5d，见 §13）
 - 每 10 分钟：job_recap_notices（赛后提醒，22:00–08:00 顺延到 8 点，超过 24 小时不发）· job_restore_suspended（暂停到期恢复）
 - 每 15 分钟：job_expire_invites（邀约失效）
 - 每小时（第 7 分钟）：job_risk_scores（风险分与风险提醒，5a-2）
@@ -693,8 +699,8 @@
 
 ## 13. 上线后盯什么（schema ⑱，5d；处理办法见 出事处理手册.md）
 
-- **16 项检查** `monitor_checks()`（阈值在 `monitor_thresholds`，改数值只改表）：
-  - 系统：定时任务没在跑 · 提醒积压 · 发送程序没在跑 · 推送失败率 · 邮件退信率 · 邮件发送失败 · 验证码输错激增 · 频率限制触发激增 · 页面报错 · 数据库连接数 · 慢查询 · 恢复演练
+- **17 项检查** `monitor_checks()`（阈值在 `monitor_thresholds`，改数值只改表）：
+  - 系统：定时任务没在跑 · 提醒积压 · 发送程序没在跑 · 推送失败率 · 邮件退信率 · 邮件发送失败 · 验证码输错激增 · 频率限制触发激增 · 页面报错 · 数据库连接数 · 慢查询 · 恢复演练 · 触达监控有红项（`reach_red`，数 `reach_health()` 里标红的项）
   - 业务：人齐率骤降 · 新注册骤降 · 举报激增 · 申请失效率
   - 数据量不够时（如推送尝试 < 20 次）不判断，避免夜里误报。
   - **业务类按城市**（R2）：每个正式开放（on）的城市各算一行（球局按球场城市，注册、举报按本人常用城市），`monitor_checks()` 多返回 city / city_name；试运行（beta）的城市不报警。

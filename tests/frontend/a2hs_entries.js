@@ -18,7 +18,7 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
   for (const flag of [true, false]) {
     const L = flag ? '开关开' : '开关关';
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });   // 演示数据只在非 iPhone UA 下加载（和 push_onboarding 一样）；这里只看各入口的文案，不看 UA
-    await ctx.addInitScript(v => { try { localStorage.setItem('nbq_ff_a2hs2', v); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }, flag ? '1' : '0');   // 2026-11-27 起正式站默认开：「开关关」要显式写 0
+    await ctx.addInitScript(v => { try { localStorage.setItem('nbq_ff_a2hs2', v); localStorage.setItem('nbq_ff_journey', v); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }, flag ? '1' : '0');   // 2026-11-27 起正式站默认开：「开关关」要显式写 0
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
@@ -31,10 +31,10 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
       const day = 864e5; o.ok = {}; for (const d of [10, 20, 50]) { localStorage.setItem('nbq_a2hs_ok', String(Date.now() - d * day)); o.ok[d] = a2hsAdded() }
       return o });
     if (flag) {
-      T(`① ${L}：邀约 / 分享后的小卡片：「放到桌面」+「放到桌面，球友回复马上知道」`, /放到桌面，球友回复马上知道/.test(o.nudge) && /放到桌面/.test(o.nudge) && !/主屏幕/.test(o.nudge), o.nudge);
-      T(`② ${L}：通知页顶部卡片：「放到桌面，球友回复马上知道」+「放到桌面」`, /放到桌面，球友回复马上知道/.test(o.card) && /放到桌面/.test(o.card) && !/主屏幕/.test(o.card), o.card);
+      T(`① ${L}：邀约 / 分享后的小卡片：一句标题 +「放到桌面」按钮，不配副文案（12-23 浮层瘦身）`, /有人申请，马上知道/.test(o.nudge) && /放到桌面/.test(o.nudge) && !/主屏幕|球友回复/.test(o.nudge), o.nudge);
+      T(`② ${L}：通知页顶部卡片：一句标题 +「放到桌面」按钮，不配副文案`, /有人申请，马上知道/.test(o.card) && /放到桌面/.test(o.card) && !/主屏幕|球友回复/.test(o.card), o.card);
       T(`③ ${L}：「申请已发送」弹层的按钮：「放到桌面，回复马上知道」`, /放到桌面，回复马上知道/.test(o.applied) && !/添加到主屏幕，接收通知/.test(o.applied), o.applied);
-      T(`④ ${L}：微信遮罩：把南伴球放到桌面、从图标打开会自动登录，不再写「在桌面图标里登录一次」`, /把南伴球放到桌面/.test(o.wx) && /从图标打开会自动登录/.test(o.wx) && !/登录一次即可/.test(o.wx), o.wx);
+      T(`④ ${L}：微信遮罩：一句说明 + 两步换浏览器，不再讲登录`, /请在 Safari 中打开[\s\S]*可接收球局提醒/.test(o.wx) && /在 Safari 中打开/.test(o.wx) && !/登录|主屏幕|所有球局/.test(o.wx), o.wx);
       T(`⑥ ${L}：「我已添加」14 天内有效、20 天后失效`, o.ok[10] === true && o.ok[20] === false && o.ok[50] === false, o.ok);
     } else {
       T(`① ${L}：小卡片仍是旧说法`, /放到主屏幕后，才能像 App 一样收提醒/.test(o.nudge) && /放到主屏幕/.test(o.nudge), o.nudge);
@@ -50,7 +50,7 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
   for (const flag of [true, false]) {
     const L = flag ? '开关开' : '开关关';
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: IOS, hasTouch: true, isMobile: true });
-    await ctx.addInitScript(v => { try { localStorage.setItem('nbq_ff_a2hs2', v); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }, flag ? '1' : '0');   // 2026-11-27 起正式站默认开：「开关关」要显式写 0
+    await ctx.addInitScript(v => { try { localStorage.setItem('nbq_ff_a2hs2', v); localStorage.setItem('nbq_ff_journey', v); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }, flag ? '1' : '0');   // 2026-11-27 起正式站默认开：「开关关」要显式写 0
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.app/**', r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) });
       if (u.pathname === '/api/me') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ registered: false }) });
@@ -80,7 +80,7 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
   // ---------- 登录前拦截：每换一屏都要重新挂「划掉 = 以后再说」（openSheet 每次清掉 sheetBack；11-27 复核补）----------
   {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: IOS, hasTouch: true, isMobile: true });
-    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_journey', '1'); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.app/**', r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) });
       if (u.pathname === '/api/me') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ registered: false }) });
@@ -111,7 +111,7 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
   // ---------- 登录前拦截：登录整页（nbq_ff_flow=1）开在 #sheet 上面：点「先在浏览器里登录」后下面的引导弹层必须收起，登录整页关掉后不能再露出来（11-27 真机）----------
   {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: IOS, hasTouch: true, isMobile: true });
-    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_flow', '1'); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_journey', '1'); localStorage.setItem('nbq_ff_flow', '1'); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.app/**', r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) });
       if (u.pathname === '/api/me') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ registered: false }) });

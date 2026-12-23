@@ -43,7 +43,7 @@ try {
   const checks = async () => Object.fromEntries((await q(`select * from monitor_checks()`)).rows.map(r => [r.code, r]));
   const lv = async code => (await checks())[code].level;
   const fresh = () => q(`insert into job_runs(job, started_at, finished_at, rows, ok) select j, now(), now(), 0, true from unnest(array['expire_applications','start_checks','soon_reminders','unfilled_reminders','recap_notices','restore_suspended','expire_invites','risk_scores','sb_hourly','nightly']) j`);
-  T('阈值表 16 项', +(await one(`select count(*) from monitor_thresholds`)).count === 16);
+  T('阈值表 17 项', +(await one(`select count(*) from monitor_thresholds`)).count === 17);
 
   // ---------- 基线：都正常 ----------
   let ck = await checks();
@@ -174,7 +174,7 @@ try {
   const asUser = async sql => { const cl = await pool.connect(); try { await cl.query('begin'); await cl.query('set local role nbq_user'); await cl.query(sql); await cl.query('rollback'); return 'ok' } catch (e) { await cl.query('rollback'); return e.message } finally { cl.release() } };
   T('前台不能看检查、不能写页面报错（要经后端）、不能跑报警', /permission denied/.test(await asUser(`select * from monitor_checks()`)) && /permission denied/.test(await asUser(`select client_error_log('pwa','mobile','x')`)) && /permission denied/.test(await asUser(`select job_monitor()`)));
   const asAdm = async sql => { const cl = await pool.connect(); try { await cl.query('begin'); await cl.query('set local role nbq_admin'); const r = await cl.query(sql); await cl.query('rollback'); return r.rows.length } catch (e) { await cl.query('rollback'); return e.message } finally { cl.release() } };
-  T('后台能看系统状态（检查、报警、演练）', await asAdm(`select * from monitor_checks()`) === 16 && typeof await asAdm(`select * from monitor_alerts`) === 'number' && typeof await asAdm(`select * from ops_drills`) === 'number');
+  T('后台能看系统状态（检查、报警、演练）', await asAdm(`select * from monitor_checks()`) === 17 && typeof await asAdm(`select * from monitor_alerts`) === 'number' && typeof await asAdm(`select * from ops_drills`) === 'number');
 } catch (e) { fail++; console.log('FAIL 异常 ' + (e.stack || e)) }
 finally { if (pool) await pool.end().catch(() => { }); c.stop(); fs.rmSync(tmpd, { recursive: true, force: true }) }
 console.log(`ops: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

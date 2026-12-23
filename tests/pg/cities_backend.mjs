@@ -124,10 +124,10 @@ try {
   await q(`update cities set status='off' where key in ('per','adl','bne')`);
   const rows = async () => (await q(`select * from monitor_checks()`)).rows;
   let ck = await rows();
-  T('只有墨尔本正式开放：16 行，业务类带城市、系统类不带', ck.length === 16 && ck.filter(x => x.area === '业务').every(x => x.city === 'melb' && x.city_name === '墨尔本') && ck.filter(x => x.area === '系统').every(x => x.city === null), ck.map(x => x.code + ':' + x.city));
+  T('只有墨尔本正式开放：17 行，业务类带城市、系统类不带', ck.length === 17 && ck.filter(x => x.area === '业务').every(x => x.city === 'melb' && x.city_name === '墨尔本') && ck.filter(x => x.area === '系统').every(x => x.city === null), ck.map(x => x.code + ':' + x.city));
   await q(`update cities set status='on' where key='syd'`);
-  ck = await rows(); T('悉尼正式开放 → 20 行（业务类每个城市一行）', ck.length === 20 && ck.filter(x => x.city === 'syd').length === 4);
-  await q(`update cities set status='beta' where key='per'`); T('试运行的城市不算', (await rows()).length === 20);
+  ck = await rows(); T('悉尼正式开放 → 21 行（业务类每个城市一行）', ck.length === 21 && ck.filter(x => x.city === 'syd').length === 4);
+  await q(`update cities set status='beta' where key='per'`); T('试运行的城市不算', (await rows()).length === 21);
   const signups = (city, n, ago) => q(`insert into users(phone_e164,nickname,utr,home_city,created_at) select '+6147'||lpad((nextval('users_seq_t'))::text,7,'0'),'S',5,$1,now()-$3::interval from generate_series(1,$2)`, [city, n, ago]);
   await q(`create sequence users_seq_t`);
   for (const w of [1, 2, 3, 4]) { await signups('syd', 12, `${7 * w} days 1 hour`); await signups('melb', 12, `${7 * w} days 1 hour`) }
@@ -147,7 +147,7 @@ try {
   T('墨尔本也出现 → 同一项两个城市各一条报警', a.some(x => x.code === 'signup_drop' && x.city === 'melb' && x.kind === 'new') && +(await one(`select count(*) from monitor_alerts where code='signup_drop' and resolved_at is null`)).count === 2);
   a = (await svc(`select job_monitor() j`)).v; T('没变化 → 不重复通知', !a.some(x => x.code === 'signup_drop'));
   await q(`update cities set status='beta' where key='syd'`); a = (await svc(`select job_monitor() j`)).v;
-  T('悉尼退回试运行 → 悉尼的报警自动关掉，墨尔本的还在', !(await one(`select 1 x from monitor_alerts where city='syd' and resolved_at is null`)) && !!(await one(`select 1 x from monitor_alerts where city='melb' and code='signup_drop' and resolved_at is null`)) && (await rows()).length === 16);
+  T('悉尼退回试运行 → 悉尼的报警自动关掉，墨尔本的还在', !(await one(`select 1 x from monitor_alerts where city='syd' and resolved_at is null`)) && !!(await one(`select 1 x from monitor_alerts where city='melb' and code='signup_drop' and resolved_at is null`)) && (await rows()).length === 17);
   const MON = await import(pathToFileURL(path.join(DIR, 'server/ops/monitor.mjs')));
   T('报警邮件标题带城市', MON.alertMail([sa]).subject === '[南伴球] 严重：新注册骤降 · 悉尼');
 

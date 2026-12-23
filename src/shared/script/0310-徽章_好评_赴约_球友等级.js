@@ -17,9 +17,14 @@ const nsKey=(g,t)=>g+'|'+t;
 function nsConfirmed(gid,t){const k=nsKey(gid,t),r=NS[k];if(!r||!r.size||NS_APPEAL[k])return false;const g=GAMES.find(x=>x.id===gid);if(!g)return false;
   if(r.has(g.host_id)&&t!==g.host_id)return true;if(r.size>=2)return true;
   return PARTS.filter(p=>p.game_id===gid&&p.status==='approved'&&p.user_id!==t).length<=1}
-function grPlayed(uid,now=Date.now()){return GAMES.filter(g=>{if(g.status==='cancelled'||rcEnd(g)>now)return false;
-  const ap=PARTS.filter(p=>p.game_id===g.id&&p.status==='approved');if(!ap.some(p=>p.user_id===uid))return false;
-  if(ap.length+(g.filled||0)<2)return false;return !nsConfirmed(g.id,uid)})}
+// 一趟 bdgCheck 要给每个球友算一遍统计：名单按球局先分好组、打过的场次记下来，这一趟内复用（切页长任务的主要来源：原来每场球每人扫两遍全部名单）。趟外照旧现算
+let GR_PASS=null;
+const grApproved=gid=>GR_PASS?GR_PASS.parts.get(gid)||[]:PARTS.filter(p=>p.game_id===gid&&p.status==='approved');
+function grPlayed(uid,now=Date.now()){const hit=GR_PASS&&GR_PASS.played.get(uid);if(hit)return hit;
+  const r=GAMES.filter(g=>{if(g.status==='cancelled'||rcEnd(g)>now)return false;
+    const ap=grApproved(g.id);if(!ap.some(p=>p.user_id===uid))return false;
+    if(ap.length+(g.filled||0)<2)return false;return !nsConfirmed(g.id,uid)});
+  if(GR_PASS)GR_PASS.played.set(uid,r);return r}
 function grNoshow(uid){const b=(U(uid)||{}).base||{},now=Date.now();let all=b.noshow||0,recent=b.noshow||0;
   Object.keys(NS).forEach(k=>{const[g,t]=k.split('|');if(t!==uid||!nsConfirmed(g,t))return;all++;const G=GAMES.find(x=>x.id===g);if(G&&now-rcEnd(G)<90*864e5)recent++});return {all,recent}}
 function grKudos(uid){const b=(U(uid)||{}).base||{};let n=0;const from=new Set();
@@ -43,7 +48,7 @@ stats=function(uid){const u=U(uid);const b=u.base||{},played=grPlayed(uid),hoste
     night:(b.night||0)+played.filter(g=>grMin(new Date(g.starts_at))>=GR.NIGHT).length,early:(b.early||0)+played.filter(g=>grMin(new Date(g.starts_at))<=GR.EARLY).length,
     surfaces:Math.max(b.surfaces||0,new Set(played.map(g=>VEN[g.venue_id].surface).filter(x=>x!=='synthetic')).size),clubs:Math.max(b.clubs||0,new Set(played.map(g=>g.venue_id)).size)};
   const vc={};played.forEach(g=>vc[g.venue_id]=(vc[g.venue_id]||0)+1);s.topClub=Object.keys(vc).sort((a,c)=>vc[c]-vc[a])[0]||null;
-  {const pc={};played.forEach(g=>PARTS.filter(p=>p.game_id===g.id&&p.status==='approved'&&p.user_id!==uid).forEach(p=>pc[p.user_id]=(pc[p.user_id]||0)+1));s.partner=Math.max(b.partner||0,...Object.values(pc),0)}
+  {const pc={};played.forEach(g=>grApproved(g.id).forEach(p=>{if(p.user_id!==uid)pc[p.user_id]=(pc[p.user_id]||0)+1}));s.partner=Math.max(b.partner||0,...Object.values(pc),0)}
   s.noshow=ns.all;s.noshowRecent=ns.recent;s.late=b.late||0;s.att=s.played+s.noshow?s.played/(s.played+s.noshow):1;
   journey(u,s);
   const rec=BDG[uid]||{};
@@ -131,6 +136,9 @@ function lvInit(){LVREC={};Object.keys(USERS).forEach(u=>LVREC[u]={lv:stats(u).l
 const _grSeed=seed;seed=function(){const r=_grSeed.apply(this,arguments);lvInit();return r};
 const _grCheck=bdgCheck;bdgCheck=function(force){const t0=BDG_T;_grCheck(force);if(BDG_T===t0&&!force)return;
   Object.keys(USERS).forEach(uid=>{const s=stats(uid),r=LVREC[uid]||(LVREC[uid]={lv:s.lv,seen:true});if(s.lv>r.lv){r.lv=s.lv;r.seen=false;r.at=Date.now();rcQueue(uid,'levelup',null,String(s.lv),Date.now())}})};
+const _grPass=bdgCheck;bdgCheck=function(force){if(GR_PASS||(!force&&Date.now()-BDG_T<2000))return _grPass(force);
+  const parts=new Map();PARTS.forEach(p=>{if(p.status!=='approved')return;const l=parts.get(p.game_id);l?l.push(p):parts.set(p.game_id,[p])});
+  GR_PASS={parts,played:new Map()};try{return _grPass(force)}finally{GR_PASS=null}};
 function lvShow(uid){const r=LVREC[uid],j=JOURNEY[r.lv],s=stats(uid),nx=JOURNEY[r.lv+1];r.seen=true;bdgClose(true);
   document.body.insertAdjacentHTML('beforeend',`<div id="bdgFx" class="bfx new" data-bfx="bg"><div class="bfx-c"><div class="bfx-cf">${Array.from({length:14},(_,i)=>`<i style="--x:${(i*53)%100}%;--d:${(i%5)*.12}s;--r:${(i*47)%360}deg"></i>`).join('')}</div>
     <div class="bfx-k">球友等级提升</div><div class="lvx"><span>${j.e}</span></div><div class="bfx-n">Lv${r.lv+1} ${j.n}</div><div class="bfx-d">${j.d}</div>

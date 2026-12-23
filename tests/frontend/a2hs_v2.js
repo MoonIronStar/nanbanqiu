@@ -15,7 +15,7 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const mk = async (ua, flag, size = { width: 390, height: 844 }, reduce = false) => {
     const ctx = await b.newContext({ viewport: size, userAgent: ua, hasTouch: true, isMobile: true, reducedMotion: reduce ? 'reduce' : 'no-preference' });
-    await ctx.addInitScript(v => { try { localStorage.setItem('nbq_ff_a2hs2', v); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }, flag ? '1' : '0');   // 2026-11-27 起正式站默认开：「开关关」要显式写 0
+    await ctx.addInitScript(v => { try { localStorage.setItem('nbq_ff_a2hs2', v); localStorage.setItem('nbq_ff_journey', v); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }, flag ? '1' : '0');   // 2026-11-27 起正式站默认开：「开关关」要显式写 0
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
@@ -46,10 +46,10 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   await vis('hidden'); await vis('visible'); await s.pg.settle(300); t = await s.txt();
   T('⑤ 「放好了吗」出现时发 a2hs_back 一次', await s.pg.evaluate(() => window.__tr.filter(x => x === 'a2hs_back').length === 1), await s.pg.evaluate(() => window.__tr));
   T('⑨ /api/me 说从桌面图标打开过：永久算已添加（不看 14 天）；没说 / 说 false 仍走 14 天', await s.pg.evaluate(() => { const k = 'nbq_a2hs_ok'; try { localStorage.removeItem(k) } catch (_) { } const m = ME; ME = { installed: true }; const a = a2hsAdded(); ME = { installed: false }; const b = a2hsAdded(); ME = m; return a === true && b === false }));
-  T('① 在演示屏离开页面再回来：显示「放好了吗？」，有桌面示意和「好的」', /放好了吗/.test(t) && /回到桌面，点南伴球/.test(t) && /好的/.test(t) && await s.pg.evaluate(() => !!document.querySelector('.a2v-home .me img')), t);
-  T('⑧ 登录交接没就绪：写「登录一次就好」', /登录一次就好/.test(t) && !/自动登录/.test(t), t);
+  T('① 在演示屏离开页面再回来：显示「放好了吗？」，有桌面示意和「好的」', /放好了吗/.test(t) && /点桌面图标打开/.test(t) && /好的/.test(t) && await s.pg.evaluate(() => !!document.querySelector('.a2v-home .me img')), t);
+  T('⑧ 登录交接没就绪：写「登录一次」', /点桌面图标打开，登录一次/.test(t) && !/自动登录/.test(t), t);
   await s.pg.evaluate(() => { HO_READY = true; a2hsScreen('go') }); await s.pg.settle(300); t = await s.txt();
-  T('⑧ 登录交接就绪：写「从图标打开，自动登录」', /从图标打开，自动登录/.test(t), t);
+  T('⑧ 登录交接就绪：写「自动登录」', /点桌面图标打开，自动登录/.test(t), t);
   await s.click('[data-a="a2hsBack"]'); t = await s.txt();
   T('① 在「放好了吗」点「还没添加？再看一遍」：回到演示屏', /点「添加到主屏幕」/.test(t) && !/放好了吗/.test(t));
   // 弹层已关：离开再回来不弹「放好了吗」
@@ -76,16 +76,41 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   await s.ctx.close();
 
   // ② 其他浏览器 / App 内置浏览器：先换 Safari
-  for (const [k, re] of [['ios_other', /只有 Safari 能把网页放到 iPhone 桌面/], ['inapp', /微信等 App 里不能放到桌面/]]) {
+  for (const [k, re] of [['ios_other', /复制链接，到 Safari 粘贴/]]) {
     s = await mk(UAS[k], true); await s.open(); t = await s.txt();
-    T(`② ${k}：「先用 Safari 打开」+ 对应说明 + 复制链接，不进三步`, /先用 Safari 打开/.test(t) && re.test(t) && await s.pg.evaluate(() => !!document.querySelector('[data-a="a2hsLink"]') && !!document.querySelector('#sheet [data-a="a2hsLater"]') && !document.querySelector('#sheet [data-a="a2hsHave"]') && !document.querySelector('.a2s')), t);
+    T(`② ${k}：「用 Safari 打开」+ 一句说明 + 复制链接，不进三步`, /用 Safari 打开/.test(t) && re.test(t) && await s.pg.evaluate(() => !!document.querySelector('[data-a="a2hsLink"]') && !!document.querySelector('#sheet [data-a="a2hsLater"]') && !document.querySelector('#sheet [data-a="a2hsHave"]') && !document.querySelector('.a2s')), t);
     T(`② ${k}：没有脚本错误`, s.errs.length === 0, s.errs); await s.ctx.close() }
+
+  // ② / ②b 微信内置浏览器：整屏指向右上角（12-22「B1 留白」），两步 + 复制链接 / 暂不；安卓说「浏览器」不说 Safari
+  const AWX = 'Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0 Mobile Safari/537.36 MicroMessenger/8.0.50';
+  for (const [k, ua, re, no] of [['② iPhone 微信', UAS.inapp, /请在 Safari 中打开[\s\S]*···[\s\S]*在 Safari 中打开/, /桌面上已经有了/], ['②b 安卓微信', AWX, /请在浏览器中打开[\s\S]*···[\s\S]*在浏览器打开/, /Safari|iPhone|桌面上已经有了/]]) {
+    s = await mk(ua, true); await s.open(); t = await s.pg.evaluate(() => document.querySelector('#wxg').innerText);
+    T(`${k}：整屏两步 + 复制链接 + 暂不，不开底部弹层`, re.test(t) && !no.test(t) && await s.pg.evaluate(() => !document.querySelector('#wxg').hidden && !!document.querySelector('#wxg [data-a="a2hsLink"]') && !document.querySelector('#sheet').classList.contains('show')), t);
+    await s.click('#wxg [data-a="a2hsLink"]'); await s.pg.settle(300);
+    T(`${k}：「已复制」提示盖在整屏上面`, await s.pg.evaluate(() => +getComputedStyle(document.querySelector('#toast')).zIndex > +getComputedStyle(document.querySelector('#wxg')).zIndex));
+    await s.click('#wxg [data-a="a2hsLater"]');
+    T(`${k}：「暂不」收起整屏`, await s.pg.evaluate(() => document.querySelector('#wxg').hidden));
+    T(`${k}：没有脚本错误`, s.errs.length === 0, s.errs); await s.ctx.close() }
+  s = await mk(IOS + 'Mobile/15E148 xhsdiscover/8.0', true); await s.open(); t = await s.txt();
+  T('②c iPhone 内置浏览器（非微信）：一句「复制链接，到 Safari 粘贴」，没有菜单示意', /复制链接，到 Safari 粘贴/.test(t) && await s.pg.evaluate(() => document.querySelector('#wxg').hidden), t); await s.ctx.close();
+  // ②d 书签图标屏：三步用同一套序号样式，不再是一堵小字
+  s = await mk(UAS.ios_safari, true); await s.pg.evaluate(() => a2hsBookmark()); await s.pg.settle(300); t = await s.txt();
+  T('②d 书签图标屏：默认只说「从桌面图标打开」+ 桌面示意，重装三步收起', /从桌面图标打开/.test(t) && !/删除书签/.test(t) && await s.pg.evaluate(() => !!document.querySelector('#sheet .a2v-home') && !document.querySelector('#sheet details').open), t);
+  await s.click('#sheet summary'); t = await s.txt();
+  T('②d 点开后三步序号（删书签 → 重新添加 → 打开作为网页 App），桌面示意让位', /删除书签/.test(t) && /作为网页 App 打开/.test(t) && await s.pg.evaluate(() => document.querySelectorAll('#sheet .gd .gd-n').length === 3 && !document.querySelector('#sheet .a2v-home').offsetParent), t); await s.ctx.close();
+  // ②e 320 宽：步骤条两条都单行、「≡」的圈不压住网址
+  s = await mk(UAS.ios_safari, true, { width: 320, height: 568 }); await s.open();
+  const nar = await s.pg.evaluate(() => { const hs = [...document.querySelectorAll('.a2v-c b')].map(b => b.getClientRects().length && b.offsetHeight), ring = document.querySelector('.a2d-mb').getBoundingClientRect(), em = document.querySelector('.a2d-url em'), r = document.createRange(); r.selectNodeContents(em); const txt = r.getBoundingClientRect(); return { hs, gap: Math.round(txt.left - ring.right), cut: em.scrollWidth > em.clientWidth } });
+  T('②e 320 宽：两条步骤单行、网址不被圈压住也不截断', nar.hs.every(h => h <= 20) && nar.gap >= 1 && !nar.cut, nar); await s.ctx.close();
 
   // ④ 开关关 / 安卓：旧界面
   s = await mk(UAS.ios_safari, false); await s.open(); t = await s.txt();
   T('④ 开关关：iPhone Safari 仍是旧界面（三行步骤、「点屏幕底部的分享」）', await s.pg.evaluate(() => document.querySelectorAll('.a2s').length === 3 && !document.querySelector('.a2v')) && /点屏幕底部的「分享」/.test(t) && !/比下载 App 更简单/.test(t), t); await s.ctx.close();
   s = await mk(UAS.android, true); await s.open(); t = await s.txt();
-  T('④ 开关开：安卓仍是旧界面（⋮ 菜单三步）', await s.pg.evaluate(() => document.querySelectorAll('.a2s').length === 3 && !document.querySelector('.a2v')) && /⋮/.test(t), t); await s.ctx.close();
+  T('④ 安卓（开关开）：同一套新样式——放到桌面 + 三步序号（⋮ → 添加到主屏幕 / 安装应用 → 添加），没有旧三行卡片', await s.pg.evaluate(() => document.querySelectorAll('.a2s').length === 0 && document.querySelectorAll('#sheet .gd li').length === 3 && !!document.querySelector('#sheet .a2v-app em')) && /放到桌面/.test(t) && /⋮/.test(t) && /安装应用/.test(t) && !/登录/.test(t), t);
+  await s.pg.evaluate(() => { closeSheet(); A2HS_EV = { prompt() { window.__p = 1 }, userChoice: Promise.resolve({ outcome: 'accepted' }) }; openA2HS() }); await s.pg.settle(400);
+  T('④ 安卓有安装事件：一个「放到桌面」按钮 +「以后再说」，没有步骤', await s.pg.evaluate(() => !!document.querySelector('#sheet [data-a="a2hsGo"]') && !!document.querySelector('#sheet [data-a="a2hsLater"]') && !document.querySelector('#sheet .gd')), await s.txt());
+  await s.click('#sheet [data-a="a2hsGo"]'); T('④ 点「放到桌面」触发系统安装框', await s.pg.evaluate(() => window.__p === 1)); await s.ctx.close();
 
   // ⑥ 减少动态效果：演示不动
   s = await mk(UAS.ios_safari, true, { width: 390, height: 844 }, true); await s.open();
