@@ -27,10 +27,8 @@ const snClubs=xs=>new Set((xs||[]).map(x=>(x.venue&&x.venue.id)||('n'+x.no))).si
 // 有下午 5 点前开始的、或这几场都没写开始时间 → 「今天」（不知道几点就不说晚上）
 const snWord=go=>{const xs=go||[],ss=xs.map(x=>snMin(x.start)).filter(s=>s!=null);return ss.some(s=>s<17*60)||(xs.length&&!ss.length)?'今天':'今晚'};
 const snWord2=go=>snWord(go).replace('今','明');   // 明天 / 明晚
-// 入口卡：今晚还有没结束的「能直接去」才出现；数字和页面用同一个 snSplit，入口说 2 家、点进去也是 2 家
-function snEntry(items,today,now){const go=snSplit(items,today,now).go;if(!go.length)return null;
-  const live=go.some(x=>snPhase(x,now)==='live'),n=snClubs(go);
-  return{n,sessions:go.length,text:live?snWord(go)+' · 已开始':snWord(go)+' '+go[0].start+' 起'}}
+// 发现页那一行：几家 · 几点起（当天有能直接去的已经开始了说「已开始」）。now 只在「今天」传。xs 来自 snDays，和展开列出的是同一批
+const snLine=(xs,now)=>snClubs(xs)+' 家 · '+(now!=null&&xs.some(x=>snWalkIn(x)&&snPhase(x,now)==='live')?'已开始':(xs.some(x=>snGroup(x)!=='no')?xs.filter(x=>snGroup(x)!=='no'):xs).map(x=>x.start).sort((a,b)=>snMin(a)-snMin(b))[0]+' 起');
 // 今晚没有 / 都结束了：明天能直接去的前两家（一行「下一场」）
 const snNext=(items,tomorrow)=>(Array.isArray(items)?items:[]).filter(x=>x.date===tomorrow&&x.fresh!=='stale'&&snWalkIn(x)).sort(snSort).slice(0,2);
 // 地图图钉：同一家同一晚几场合成一个，写最早那场的时间；有一场能直接去就算绿色

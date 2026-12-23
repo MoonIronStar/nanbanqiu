@@ -76,7 +76,11 @@
 .csn-two{display:flex;gap:10px}.csn-two .csn-btn{flex:1}
 .csn-scrim{display:none}
 /* 入口卡（发现页；场边那份在场边自己的样式里 0010，长得一样） */
-.csn-slot:empty{display:none}
+.csn-slot:empty,.csn-day:has(+.csn-slot:empty){display:none}
+.csn-slot>.csn-list{margin-top:8px}.csn-slot>.csn-link{margin-top:8px}
+.ag-grid:not(:has(.csn-entry)) :is(.csn-band,.csn-bc){display:none}
+.csn-cell .csn-entry{gap:4px;padding:8px}.csn-cell .csn-et b{font-size:13px}.csn-cell .csn-et small{font-size:12px;white-space:normal}
+.csn-mini{display:block;width:100%;margin-top:6px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .csn-entry{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-align:left}
 .csn-ic{flex:none;width:40px;height:40px;border-radius:12px;overflow:hidden;background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(0,0,0,.3)),var(--g)}
 .csn-ic svg{display:block;width:40px;height:40px}.csn-ic .m{fill:#fff;opacity:.92}.csn-ic .st{fill:#fff;opacity:.6}.csn-ic .b{fill:#fff}.csn-ic .sm{fill:none;stroke:var(--g2);stroke-width:1.4;stroke-linecap:round;opacity:.55}
