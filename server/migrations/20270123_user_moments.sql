@@ -32,14 +32,17 @@ revoke execute on function nbq_moment_put(uuid, text, text, jsonb, timestamptz, 
 -- 起步 + 足迹：首场、被接受、第一次组局、5/10/25/50/100/200 场、组局 10 场、早晚场 / 场地 / 球场 / 连续周徽章、等级
 create or replace function nbq_scan_play(p_uid uuid) returns void language plpgsql security definer set search_path = public as $$
 declare first_run boolean := not exists (select 1 from user_moments where user_id = p_uid and kind = 'init' and key = 'play');
-        old timestamptz := now() - interval '2 days'; st jsonb := nbq_user_stats(p_uid); r record; n_quiet int := 0;
+        old timestamptz := now() - interval '2 days'; st jsonb := nbq_user_stats(p_uid); r record; n_quiet int := 0; fresh boolean;
 begin
+  -- 结束不满 48 小时的场次先不庆祝（这期间还能反馈没来 / 撤场，和 NBQ_CEL48_ON 同口径）；由全部场次推出的徽章和等级也等它过了再算
+  fresh := exists (select 1 from v_counted_games v join games g on g.id = v.game_id where v.user_id = p_uid and g.starts_at + make_interval(mins => g.duration_min) > now() - interval '48 hours');
   for r in
     with c as (
       select v.game_id, v.role, v.venue_id, ve.short_name as venue, v.starts_at, v.starts_at at time zone city_tz(ve.city) as wall,
              row_number() over (order by v.starts_at, v.game_id) as n,
              row_number() over (partition by v.role = 'host' order by v.starts_at, v.game_id) as nh
-      from v_counted_games v join venues ve on ve.id = v.venue_id where v.user_id = p_uid),
+      from v_counted_games v join venues ve on ve.id = v.venue_id join games g on g.id = v.game_id
+      where v.user_id = p_uid and g.starts_at + make_interval(mins => g.duration_min) <= now() - interval '48 hours'),
     night as (select starts_at, row_number() over (order by starts_at) as i from c where extract(hour from wall) * 60 + extract(minute from wall) >= 19 * 60),
     early as (select starts_at, row_number() over (order by starts_at) as i from c where extract(hour from wall) * 60 + extract(minute from wall) <= 8 * 60),
     last as (select max(starts_at) as at from c)
@@ -51,9 +54,9 @@ begin
     union all select 'host10', '', '{}', starts_at from c where role = 'host' and nh = 10
     union all select 'night', '', '{}', starts_at from night where i = 5
     union all select 'early', '', '{}', starts_at from early where i = 5
-    union all select 'surface', '', '{}', at from last where (st->>'surfaces')::int >= 3
-    union all select 'explorer', '', '{}', at from last where (st->>'clubs')::int >= 5
-    union all select 'streak', '', '{}', at from last where (st->>'streak')::int >= 4
+    union all select 'surface', '', '{}', at from last where (st->>'surfaces')::int >= 3 and (first_run or not fresh)
+    union all select 'explorer', '', '{}', at from last where (st->>'clubs')::int >= 5 and (first_run or not fresh)
+    union all select 'streak', '', '{}', at from last where (st->>'streak')::int >= 4 and (first_run or not fresh)
     union all select 'accepted', '', jsonb_build_object('venue', ve.short_name), x.approved_at
       from (select game_id, approved_at from game_participants where user_id = p_uid and role = 'player' and status = 'approved' and approved_at is not null order by approved_at limit 1) x
       join games g on g.id = x.game_id join venues ve on ve.id = g.venue_id
@@ -64,7 +67,7 @@ begin
     end if;
   end loop;
   -- 等级：第一次扫时库里刚算出来的级别是历史，静默
-  for r in select level, reached_at from user_level_log where user_id = p_uid and level > 1 loop
+  for r in select level, reached_at from user_level_log where user_id = p_uid and level > 1 and (first_run or not fresh) loop
     perform nbq_moment_put(p_uid, 'level', r.level::text, jsonb_build_object('level', r.level), r.reached_at, first_run);
   end loop;
   if first_run then
