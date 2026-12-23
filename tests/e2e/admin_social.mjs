@@ -72,6 +72,27 @@ try {
   T('刷新页面后回到草稿页、它还在', await until(() => has(btn('active'))));
   await p.click(btn('ended')); await until(async () => await st() === 'ended');
   T('「已结束」页能改回草稿', await tab('ended') && await has(btn('draft')));
+  // 下面四条是 #1674 复核点名「没有测试守着」的行为
+  const mkS = async (title, access) => one(`insert into venue_sessions(venue_id, title, kind, access, visitors) values ($1, $2, 'social', $3, 'yes') returning id, no::int as no`, [V, title, access]);
+  const S2 = await mkS('Sunday Social', 'drop_in'), S3 = await mkS('资料不全的一场', 'unknown');
+  await q(`insert into venue_session_times(session_id, repeat, dow, start_time) values ($1, 'weekly', '{7}', '10:00')`, [S2.id]);
+  const stOf = async x => (await one(`select status from venue_sessions where id=$1`, [x.id])).status;
+  const btnOf = (x, k) => `[data-svr="${k}"][data-no="${x.no}"]`;
+  await p.click('[data-svr="tab"][data-st="draft"]'); await p.click('[data-svr="reload"]');
+  T('两场新草稿列出来', await until(() => has(btnOf(S2, 'active')) && has(btnOf(S3, 'active'))));
+  T('资料不全的一场「上线」点不了，齐的能点', await p.locator(btnOf(S3, 'active')).isDisabled() && !(await p.locator(btnOf(S2, 'active')).isDisabled()));
+  // 读列表的请求先扣住：看切页瞬间有没有还挂着旧行，以及读途中再换页会不会用错结果
+  const held = []; await p.route('**/admin/api/social/sessions?*', r => { held.push(r) });
+  const reqSt = r => new URL(r.request().url()).searchParams.get('status');
+  await p.click('[data-svr="tab"][data-st="paused"]');
+  T('换状态页：旧列表立刻清掉（读取中）', await until(() => held.length === 1) && !(await has(`[data-no="${S2.no}"]`)) && /读取中/.test(await txt(p, '#view, #app')));
+  await p.click('[data-svr="tab"][data-st="draft"]'); await sleep(200);
+  await held.shift().continue();   // 「暂停」的结果此时回来：已经不在那一页
+  T('读途中换页：旧结果丢掉、按当前页重读', await until(() => held.length === 1) && reqSt(held[0]) === 'draft' && !(await has(`[data-no="${S.no}"]`)), held.map(reqSt));
+  await held.shift().continue(); await p.unroute('**/admin/api/social/sessions?*');
+  T('重读后是草稿页的内容', await until(() => has(btnOf(S2, 'active'))) && await has(btnOf(S3, 'active')));
+  await p.click(btnOf(S2, 'active'));
+  T('按编号取行：只上线点的那一场', await until(async () => await stOf(S2) === 'active') && await stOf(S3) === 'draft' && await st() === 'ended', [await stOf(S2), await stOf(S3), await st()]);
   T('全程没有页面错误', !pe.length, pe); await ctx.close();
 } catch (e) { fail++; console.log('FAIL 异常 ' + (e.stack || e).toString().slice(0, 800)) }
 finally { try { await br?.close() } catch (_) { } try { srv?.close() } catch (_) { } try { await su?.end() } catch (_) { } c.stop() }
