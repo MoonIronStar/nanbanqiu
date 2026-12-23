@@ -228,7 +228,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
       // 提示条出现时胶囊让位（成功的 toast 紧跟在写入结束后，胶囊还在最短停留里）
       S.my1 = null; await pg.evaluate(() => nbqRefresh()); await pg.settle(300);
       S.fail = 'game_full'; await go("g => nbqApplyReq(g, 'x')", G1); await until(async () => (await cap()) === '发送中…');
-      await pg.evaluate(() => toast('试一条提示')); await pg.settle(250);
+      await pg.evaluate(() => toast('试一条提示')); await pg.waitForTimeout(250);   // 要看请求还在路上的画面，不能用 settle（它会等请求回来）
       const hid = !(await capSeen()), still = await cap(); T(tag('保存反馈：提示条显示时胶囊还在进行中、但不叠在提示条上面'), hid && still === '发送中…', [hid, still]); await gone(); S.fail = null; S.slow = 0 }
     T(tag('全程没有页面报错'), errs.length === 0, errs);
     await ctx.close();
