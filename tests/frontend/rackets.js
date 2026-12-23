@@ -169,8 +169,9 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
     await tap('.rk [data-a="rkSlot"][data-i="2"]'); await pg.settle(200); await tap('[data-a="rkDel"]'); await pg.settle(200);
     S.putFail = 'invalid'; await tap('[data-a="rkDelOk"]'); await pg.settle(900);
     T(tag('保存失败：发了请求、页面不变、有提示'), putN() === n2 + 1 && (await tiles()).includes('Pro Staff 98') && await pg.evaluate(() => { const t = document.querySelector('#toast'); return !!t && t.textContent.trim().length > 0 }), await tiles());
+    await until(() => pg.evaluate(() => !NBQ_BUSY.has('rackets')));   // 失败后还要重读一遍才解除忙碌；太早点第二次会被挡掉（#1280）
     S.putFail = null; await tap('[data-a="rkDelOk"]'); await until(async () => !(await tiles()).includes('Pro Staff 98'));
-    T(tag('确认删除：PUT 少一把'), lastPut().rackets.length === 2, lastPut());
+    T(tag('确认删除：PUT 少一把'), putN() === n2 + 2 && lastPut().rackets.length === 2, [putN() - n2, lastPut()]);
     T(tag('删除：清空内存 → 重读 → 还在'), await reread() === '*Speed/Head Blade/Wilson +', await tiles());
 
     // —— 其他品牌：一个输入框，发旧形状 {brand:null, series}
@@ -209,7 +210,7 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
 
     // —— 刷新：先画快照里的（服务器慢也不闪空槽），读完以服务器为准
     await pg.settle(1200); S.slowMe = 2500; S.rk = [{ brand: 'Yonex', series: 'EZONE' }, { brand: 'Head', series: 'Speed' }, { brand: 'Dunlop', series: 'CX' }];
-    await pg.reload(); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 5000 }).catch(e => { throw new Error('登录后等 ME 就绪超时（不吞超时，R003）：' + e.message) }); await toMe(); await pg.settle(150);
+    await pg.reload(); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 5000 }).catch(e => { throw new Error('登录后等 ME 就绪超时（不吞超时，R003）：' + e.message) }); await toMe(); await pg.waitForTimeout(150);   // 要看「数据还没回来」的画面：不能用 settle（会等在途请求）
     T(tag('刷新：还没读回来时先画快照里的球拍（不闪空槽）'), await tiles() === keep, await tiles());
     await until(async () => (await tiles()).includes('Dunlop'), 40);
     T(tag('刷新：读回来后换成服务器上的（换设备改过的也在），满 3 把没有空槽'), await tiles() === '*EZONE/Yonex Speed/Head CX/Dunlop', await tiles()); S.slowMe = 0;

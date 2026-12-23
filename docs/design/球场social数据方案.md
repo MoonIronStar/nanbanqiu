@@ -30,7 +30,7 @@
 | 方面 | 现有做法 |
 |---|---|
 | 单一来源 | `schema.sql` 全貌 + 每次一份可重复跑的迁移（结尾记 `schema_migrations`、更新 `_bundle.sql`） |
-| 迁移 | 只往前、先加后删；纯新增自动上正式库，丢数据 / 改写数据的人工批；迁移单独小 PR，正式库跑完 + `db-parity` 一致再合 |
+| 迁移 | 只往前、先加后删；纯新增自动上正式库，丢数据 / 改写数据的执行前自动备份、不等人批；迁移单独小 PR，正式库跑完 + `db-parity` 一致再合 |
 | 接口 | 只加不改（ADR 0013）；`handler.mjs` 的 `ROUTES` → `whoIs` + `db.asUser` → `api_*` 函数；只回错误码 |
 | 权限（新做法） | 表开 RLS、只给 `nbq_service` 一条策略、对前台后台角色 `revoke all`，读写全走 `security definer` 函数（场边、看球、`venue_aliases`、`map_*`） |
 | 后台 | 一律经 `nbq_admin_act` → 查 `admin_perms` → 写 `admin_audit_log`；限城市的管理员只能动本城 |

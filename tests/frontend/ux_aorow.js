@@ -12,5 +12,11 @@ const { openApp, counter } = require('./helpers/ux.js');
     T('没有页面报错', errs.length === 0, errs);
     await b.close();
   }
+  // 后台开关：远程熄灭（nbq_off）回到大卡，恢复后又是一行
+  for (const [off, row] of [['["off_aorow"]', false], ['[]', true]]) {
+    const { b, pg } = await openApp({ storage: { nbq_off: off } });
+    T('后台' + (row ? '恢复：默认一行' : '关掉：回到大卡'), await pg.evaluate(() => document.querySelector('.ao-entry').classList.contains('ao-row')) === row);
+    await b.close();
+  }
   done();
 })();

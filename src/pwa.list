@@ -200,6 +200,7 @@ shared/script/0509-我的页重排_开关.js
 shared/script/0510-我的页行清单.js
 shared/script/0511-我的页行画法.js
 shared/script/0512-未登录球员卡预览.js
+shared/script/0541-举报_爽约改走没来反馈.js
 shared/script/0600-看球_规则.js
 shared/script/0601-看球_日期.js
 shared/script/0601-看球_页面.js
@@ -236,10 +237,10 @@ pwa/script/0280-环境_演示.js
 pwa/script/0285-视口.js
 pwa/script/0286-键盘时间线.js
 pwa/script/0631-按周球局.js
-pwa/script/0633-看澳网收行.js
 pwa/script/0634-未登录球员卡_接线.js
 pwa/script/0635-定位延后.js
 pwa/script/0636-邀请分享图_接线.js
+pwa/script/0633-看澳网收行.js
 pwa/script/0290-启动.js
 pwa/page/0030-结尾.html
 shared/side/0010-开头.js
