@@ -192,12 +192,19 @@ const H = 3600e3;
     await disc(pg); await wait(pg, () => !!document.querySelector('.row-csn')); await toMap(pg, web);
     await wait(pg, () => document.querySelectorAll('#mapEl .csn-pin').length >= 3);
     const pins = await E(pg, () => ({ club: [...document.querySelectorAll('#mapEl .csn-pin')].map(p => p.textContent), game: document.querySelectorAll('#mapEl .pin').length, round: getComputedStyle(document.querySelector('#mapEl .csn-pin')).borderTopLeftRadius }));
-    T(F + ' 地图：球局和当天俱乐部都在（俱乐部 7 家全画，不受每段 3 家限制），胶囊形图钉', pins.club.length === 7 && pins.game >= 1 && parseFloat(pins.round) > 100 && pins.club.some(t => /Mentone19:30/.test(t)), pins);
+    T(F + ' 地图：球局和当天俱乐部都在（俱乐部 7 家全画，不受每段 3 家限制），胶囊形图钉', pins.club.length === 7 && pins.game >= 1 && parseFloat(pins.round) > 100 && pins.club.some(t => /Mentone TC19:30/.test(t)), pins);
     T(F + ' 只给会员的不上地图', !pins.club.some(t => /Albert/.test(t)));
     if (web) {
       T('Web 图例多一项「俱乐部」', /俱乐部/.test(await txt(pg, '.mapleg')));
       await E(pg, () => [...document.querySelectorAll('#mapEl .csn-pin')].find(p => /20:00/.test(p.textContent)).closest('.leaflet-marker-icon').click()); await wait(pg, () => location.hash === '#/social/7');
       T('Web 点俱乐部图钉：右边滑出详情', (await shown(pg)) && /Very Long/.test(await det(pg)));
+      await E(pg, () => snLeave()); await pg.settle(600); await E(pg, () => MAP.lf.setZoom(9, { animate: false })); await pg.settle(600);
+      const full = await E(pg, () => document.querySelectorAll('#mapEl .csn-pin:not(.dot)').length), total = await E(pg, () => document.querySelectorAll('#mapEl .csn-pin').length);
+      await E(pg, () => { window.__full = []; const f = () => { window.__full.push(document.querySelectorAll('#mapEl .csn-pin:not(.dot)').length); if (window.__full.length < 30) requestAnimationFrame(f) }; requestAnimationFrame(f);
+        document.querySelector('#mapEl .csn-pin:not(.dot)').closest('.leaflet-marker-icon').click() });
+      await wait(pg, () => window.__full.length >= 30);
+      const seen = await E(pg, () => Math.max(...window.__full));
+      T('Web 缩小后点胶囊：重画时不闪出其他胶囊', full < total && seen <= full + 1, { full, total, seen });
     } else {
       const car = () => E(pg, () => [...document.querySelectorAll('#car .mcard')].map(c => c.dataset.sel));
       T('PWA 底部卡片：两类混在一起横滑（2 局 + 7 家）', (await car()).length === 9 && (await car()).filter(x => /^sn:/.test(x)).length === 7, await car());

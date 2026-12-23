@@ -77,15 +77,13 @@ function snText(o){const{x,c}=o,v=x.venue||{},now=x.date===c.today?snTag(x,c.now
     sub:[x.kind&&x.kind!=='social'?SN_KIND[x.kind]:'',snKm(o.dist),...snTags(x),x.change==='moved'?'改时间':x.change==='extra'?'加场':''].filter(Boolean).join(' · ')}}
 const snMark=o=>`<i class="csn-mark">俱乐部</i>${o.fav?'<i class="csn-mark fav">已收藏</i>':''}`;
 const snDemoNote=()=>snReal()?'':'<p class="csn-stale">俱乐部是演示数据</p>';
-// 图钉上的名字：去掉结尾的 TC / Tennis Club，省地方
-const snPinName=v=>snName(v).replace(/\s+(Lawn\s+)?(L?TC|Tennis Club)( Inc(orporated)?)?$/i,'');
 // 地图上画俱乐部图钉（胶囊形，和球局的带尾巴方块分得开）。sel = 选中的那家，onPick 点图钉
 function snPinsDraw(map,layer,list,sel,onPick){const pins=snPins(list.map(o=>o.x)).filter(p=>p.venue.lat!=null&&isFinite(p.venue.lat)&&isFinite(p.venue.lng));
   SN.pins=pins;SN.pinMap=map;if(!map)return pins;
-  pins.forEach(p=>{p.m=L.marker([+p.venue.lat,+p.venue.lng],{title:snName(p.venue)+' '+p.start,icon:L.divIcon({className:'pinwrap',html:`<div class="csn-pin${p.key===sel?' sel':''}"><b>${esc(snPinName(p.venue))}</b><span>${esc(p.start)}${p.xs.length>1?' +'+(p.xs.length-1):''}</span></div>`,iconSize:[0,0]})})
+  pins.forEach(p=>{p.m=L.marker([+p.venue.lat,+p.venue.lng],{title:snName(p.venue)+' '+p.start,icon:L.divIcon({className:'pinwrap',html:`<div class="csn-pin${p.key===sel?' sel':''}"><b>${esc(snName(p.venue))}</b><span>${esc(p.start)}${p.xs.length>1?' +'+(p.xs.length-1):''}</span></div>`,iconSize:[0,0]})})
     .on('click',()=>onPick(p)).addTo(layer)});   // Leaflet 自己吃掉图钉上的点击，事件挂在 marker 上
   if(!map._csnZoom){map._csnZoom=true;map.on('zoomend',()=>snPinLayout())}
-  snPinSel=sel;setTimeout(()=>snPinLayout(),90);return pins}
+  snPinSel=sel;snPinLayout();setTimeout(()=>snPinLayout(),90);return pins}   // 当帧先避让：等到下一拍才排，重画时会闪出全部胶囊
 let snPinSel=null;
 // 图钉叠在一起就缩成圆点：球局图钉和选中的那家优先
 function snPinLayout(sel){const map=SN.pinMap;if(sel!==undefined)snPinSel=sel;if(!map||!SN.pins)return;
