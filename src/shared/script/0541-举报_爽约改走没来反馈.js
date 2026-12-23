@@ -8,9 +8,9 @@ function nsrHit(c){if(!c||c.type!=='user'||!ME)return null;const now=Date.now();
     &&[ME.id,c.id].every(u=>PARTS.some(p=>p.game_id===g.id&&p.user_id===u&&p.status==='approved'))).sort((a,b)=>rcEnd(b)-rcEnd(a))[0];
   return g?{gid:g.id,uid:c.id}:null}
 function nsrAsk(hit,note){const g=GAMES.find(x=>x.id===hit.gid),u=U(hit.uid),who=esc(u.name.split(' ')[0]);NSR=hit;
-  const counts=g.host_id===ME.id||g.capacity===2;
+  const counts=g.host_id===ME.id||g.capacity===2,d=new Date(rcEnd(g)+GR.NS_WIN),until=`${relDay(d)} ${hm(d)} 前`;
   UF_OPEN(`<div class="uf nsr"><div class="uf-h">${who} 这场没来？</div>${aplCard(g,hit.uid)}
-    <button class="btn btn-p w100" data-nsr="yes">记为没来</button><p class="uf-n">${counts?'TA 会收到通知、可以申诉':'还需要发起人或另一位球友确认才算数'}<br>48 小时内你可以撤回${note?'<br>你写的补充说明不会随这条发出':''}</p>
+    <button class="btn btn-p w100" data-nsr="yes">记为没来</button><p class="uf-n">${counts?'TA 会收到通知、可以申诉':'现在还不算数，要发起人或另一位球友也确认'}<br>${until}你可以撤回${note?'<br>你写的补充说明不会随这条发出':''}</p>
     <button class="uf-q" data-nsr="report">不是这场，照常举报</button></div>`)}
 function nsrMark(gid,uid){if(nbqOn())return nbqNoshow(gid,uid,true);
   const k=nsKey(gid,uid),was=nsConfirmed(gid,uid);(NS[k]=NS[k]||new Set()).add(ME.id);

@@ -21,6 +21,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     const sheet = () => pg.evaluate(() => [...document.querySelectorAll('.pv-sheet')].pop().textContent.replace(/\s+/g, ' '));
     T(P + '发起人有两个选项', /我这场没打成/.test(await sheet()) && /全场没打成/.test(await sheet()) && /不记任何人爽约/.test(await sheet()));
     await pg.locator('.pv-sheet [data-co="do"][data-v="rain"]').first().click(); await pg.settle(400);
+    T(P + '回执带球局票根、写明撤销到期时刻', /前能撤销/.test(await sheet()) && await pg.evaluate(() => !!document.querySelector('.pv-sheet .uf-g')));
     T(P + '回执带撤销', /从你的记录里拿掉了/.test(await sheet()) && /撤销/.test(await sheet()));
     T(P + '场次不算、不再请你评', (await stat()).n === n0 - 1 && await pg.evaluate(i => !rcEligible(GAMES.find(x => x.id === i), 'han'), id));
     await pg.locator('.pv-sheet [data-co="undo"]').first().click(); await pg.settle(400);
