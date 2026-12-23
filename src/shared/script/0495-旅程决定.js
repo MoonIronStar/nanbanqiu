@@ -49,7 +49,7 @@ function nbqJourney(s,now){s=s||{};now=+now||0;
 function nbqGeoRow(s){s=s||{};return s.geo!=='granted'&&s.geo!=='denied'&&s.source!=='gps'}
 
 /* 环境 × 步骤的统一文案表（方案 §5）：放到桌面、换浏览器（微信整屏 / 其他内置浏览器 / 顶部黄条）、分享引导、通知与定位的软提示和被拒指引，标题与按钮只在这里写。
- * 版式统一为 .a2v（底部弹层）和 .wxf（整屏指向右上角）两种。ios / android = 系统；安卓没有 Safari。 */
+ * 版式统一为两种：底部弹层、整屏指向右上角。ios / android = 系统；安卓没有 Safari。 */
 const NBQ_JN_COPY={
   install:{t:'放到桌面',s:'球友回复，马上知道'},
   wx:{ios:{t:'请在 Safari 中打开',s:'添加到桌面后，可接收球局提醒',step2:'选择「在 Safari 中打开」'},android:{t:'请在浏览器中打开',s:'即可接收球局提醒',step2:'选择「在浏览器打开」'}},
