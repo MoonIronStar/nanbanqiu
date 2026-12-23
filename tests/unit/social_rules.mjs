@@ -43,9 +43,9 @@ T('本机记录：坏形状、坏键、没收藏的丢掉', JSON.stringify(Objec
 T('收藏：配上最近一场，今晚结束了跳到下一场，列表没有 = null', (() => { const xs = [it(1), it(1, { date: '2026-12-29' })], m = { 1: Mi(), 9: Mi() };
   const a = R.snFixed(m, xs, D, H('18:00')), b = R.snFixed(m, xs, D, H('22:00')); return a[0].next.date === D && b[0].next.date === '2026-12-29' && a[1].no === 9 && a[1].next === null; })());
 T('能不能去那一句', R.snCan(M) === '能去，不用报名' && R.snCan(C) === '能去，要先订位' && R.snCan(A) === '只给会员' && R.snCan(it(9, { visitors: 'guest' })) === '要会员带着去' && R.snCan(it(9, { visitors: 'unknown' })) === '能不能去，官网没写');
-const all = { nav: 'n', join: 'j', mail: 'm', site: 's' };
-T('主按钮：能直接去 = 导航；要先订位 = 报名链接 → 邮件 → 官网 → 导航；只给会员 = 邮件 → 官网 → 不放', R.snAct(M, all) === 'nav' && R.snAct(C, all) === 'join' && R.snAct(C, { ...all, join: '' }) === 'mail' &&
-  R.snAct(C, { nav: 'n', site: 's' }) === 'site' && R.snAct(C, { nav: 'n' }) === 'nav' && R.snAct(A, all) === 'mail' && R.snAct(A, { nav: 'n', join: 'j' }) === '');
+const all = { nav: 'n', join: 'j', site: 's' };
+T('主按钮：能直接去 = 导航；要先订位 = 报名链接 → 官网 → 导航；只给会员 = 官网 → 不放；不发邮件（12-23 所有者定）', R.snAct(M, all) === 'nav' && R.snAct(C, all) === 'join' && R.snAct(C, { ...all, join: '' }) === 'site' &&
+  R.snAct(C, { nav: 'n' }) === 'nav' && R.snAct(A, all) === 'site' && R.snAct(A, { nav: 'n', join: 'j' }) === '' && R.snAct(C, { mail: 'm', nav: 'n' }) === 'nav');
 // 所有者 12-23：只写开始时间；能直接去不打标签、只标例外；费用没写 =「费用待定」；所有场次一个列表
 T('详情倒计时：几小时几分都说，开始后「已开始」', R.snLeft(M, H('18:00')) === '还有 1 小时 30 分钟开始' && R.snLeft(M, H('19:00')) === '还有 30 分钟开始' && R.snLeft(M, H('17:30')) === '还有 2 小时开始' && R.snLeft(M, H('19:45')) === '已开始');
 T('开始后只说「已开始」，不写几点结束', R.snTag(M, H('19:45')) === '已开始' && R.snTag(P, H('19:45')) === '已开始');

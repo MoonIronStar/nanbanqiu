@@ -2,4 +2,4 @@
 .csn-page{position:absolute;inset:0;z-index:60;padding-top:var(--sb)}
 .csn-det{position:absolute;inset:0;padding-top:var(--sb);z-index:1}
 #calView .csn-slot{margin:14px 0 6px}
-.csn-mc .csn-row,.csn-mce{box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.csn-card,.csn-mce{box-shadow:0 8px 24px rgba(0,0,0,.12)}

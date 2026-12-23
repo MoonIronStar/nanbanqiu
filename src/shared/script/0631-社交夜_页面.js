@@ -53,7 +53,7 @@ function snLoad(force){const c=snClock(),key=snKey(c);if(!force&&!snStale())retu
     finally{if(SN.busy===job){SN.busy=null;snRedraw()}}})();
   return job.p}
 async function snLoadOne(no){const D=SN.d;D.no=no;D.state='loading';D.s=null;D.v=null;snDraw();
-  try{if(!snReal()){const x=snDemo(snClock()).items.find(i=>i.no===no);D.state=x?'ok':'gone';D.s=x?Object.assign({next:[{date:x.date,start:x.start,end:x.end}],cancelled:[],format:'doubles',bring:'球拍、网球鞋',includes:['lights','balls'],how_to_join:'到了去会所登记、付钱，按到场顺序排双打'},x):null;D.v=x?{website_url:'https://www.tennis.com.au/',contact_email:'social@example.org'}:null;return}
+  try{if(!snReal()){const x=snDemo(snClock()).items.find(i=>i.no===no);D.state=x?'ok':'gone';D.s=x?Object.assign({next:[{date:x.date,start:x.start,end:x.end}],cancelled:[],format:'doubles',bring:'球拍、网球鞋',includes:['lights','balls'],how_to_join:'到了去会所登记、付钱，按到场顺序排双打'},x):null;D.v=x?{website_url:'https://www.tennis.com.au/'}:null;return}
     const r=await NBQ_NET.get('/api/social/'+no,null,{anon:true});if(D.no!==no)return;   // 等的时候换了别的活动：丢掉
     if(r&&r.ok&&r.data&&r.data.session){D.s=r.data.session;D.v=r.data.venue_social||{};D.state='ok'}
     else if(r&&r.code==='social_off')D.state='off';else if(r&&(r.status===404||r.code==='not_found'))D.state='gone';else D.state='fail'}
@@ -110,18 +110,43 @@ function snMapDraw(){const el=document.getElementById('snMap'),c=snClock();if(!e
   if(typeof L==='undefined'){SN.view='list';return snDraw()}
   if(!SN.lf){SN.lf=L.map(el,{zoomControl:false,attributionControl:false}).setView([CITY.lat,CITY.lng],11);
     const tl=L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_4wk5_1_309fd2f059d35610107a84a1',{maxZoom:19});if(typeof tileRetry==='function')tileRetry(tl);tl.addTo(SN.lf);
-    L.control.attribution({position:'bottomleft',prefix:false}).addAttribution('© OpenStreetMap © CARTO').addTo(SN.lf);SN.grp=L.layerGroup().addTo(SN.lf);SN.fit=false}
-  const {go,rest}=snSplit(snItems(),c.today,c.now),pins=snPins(go.concat(rest).filter(x=>snMin(x.start)!=null)).filter(p=>isFinite(p.venue.lat)&&isFinite(p.venue.lng));
-  if(SN.sel&&!pins.some(p=>p.key===SN.sel))SN.sel=null;if(!SN.sel&&pins.length)SN.sel=pins[0].key;
-  SN.grp.clearLayers();
+    L.control.attribution({position:'topleft',prefix:false}).addAttribution('© OpenStreetMap © CARTO').addTo(SN.lf);SN.grp=L.layerGroup().addTo(SN.lf);SN.lf.on('zoomend',snPinLayout);SN.fit=false}
+  // 画的是列表里的第一天（今天还有就是今天，没有了就是最近有的那天），和列表同一个 snDays；底部卡片和图钉一一对应
+  const day=SN.state==='ok'?snDays(snItems(),c.today,c.now)[0]:null,pins=day?snPins(day.xs).filter(p=>isFinite(p.venue.lat)&&isFinite(p.venue.lng)):[];   // 顺序同列表：默认选中的是最早能去的那家，不是限会员的
+  if(!pins.some(p=>p.key===SN.sel))SN.sel=pins.length?pins[0].key:null;
+  SN.grp.clearLayers();SN.pins=pins;
   if(snHere())L.marker([+LOC.lat,+LOC.lng],{interactive:false,icon:L.divIcon({className:'pinwrap',html:'<i class="csn-you"></i>',iconSize:[0,0]})}).addTo(SN.grp);
-  pins.forEach(p=>L.marker([+p.venue.lat,+p.venue.lng],{icon:L.divIcon({className:'pinwrap',html:`<div class="csn-pin${p.go?' go':''}${p.key===SN.sel?' sel':''}">${esc(p.start||'—')}${p.xs.length>1?`<small>${p.xs.length} 场</small>`:''}</div>`,iconSize:[0,0]})})
-    .on('click',()=>{SN.sel=p.key;snMapDraw()}).setZIndexOffset(p.key===SN.sel?1e3:p.go?500:0).addTo(SN.grp));   // Leaflet 自己吃掉图钉上的点击，事件挂在 marker 上
-  const sp=pins.find(p=>p.key===SN.sel),mc=document.getElementById('snMC');
-  mc.innerHTML=sp?snRow(sp.xs[0],c):`<div class="csn-mce"><b>${go.length?'':'今晚没有了'}</b>${(()=>{const nx=snNext(snItems(),c.tomorrow);return nx.length?`<span>下一场：${snWord2(nx)} ${nx.map(x=>esc(x.start||'')+' '+esc(snName(x.venue))).join('、')}</span>`:''})()}</div>`;
-  setTimeout(()=>{if(!SN.lf)return;SN.lf.invalidateSize();if(!SN.fit){const pts=pins.map(p=>[+p.venue.lat,+p.venue.lng]);if(snHere())pts.push([+LOC.lat,+LOC.lng]);
-    SN.panned=sp?sp.key:null;if(pts.length>1){SN.fit=true;SN.lf.fitBounds(L.latLngBounds(pts).pad(.25),{animate:false,maxZoom:13})}else if(pts.length===1){SN.fit=true;SN.lf.setView(pts[0],13,{animate:false})}}
-    else if(sp&&SN.panned!==sp.key){SN.panned=sp.key;SN.lf.panTo([+sp.venue.lat,+sp.venue.lng])}},30)}
+  pins.forEach(p=>{p.m=L.marker([+p.venue.lat,+p.venue.lng],{title:snName(p.venue)+' '+p.start,icon:L.divIcon({className:'pinwrap',html:`<div class="csn-pin${p.go?' go':''}${p.key===SN.sel?' sel':''}"><b>${esc(snPinName(p.venue))}</b><span>${esc(p.start)}${p.xs.length>1?' +'+(p.xs.length-1):''}</span></div>`,iconSize:[0,0]})})
+    .on('click',()=>snMapSel(p.key,true)).addTo(SN.grp)});   // Leaflet 自己吃掉图钉上的点击，事件挂在 marker 上
+  snMapCards(day,c);
+  setTimeout(()=>{if(!SN.lf)return;SN.lf.invalidateSize();const pad=snMapPad();
+    if(!SN.fit){const pts=pins.map(p=>[+p.venue.lat,+p.venue.lng]);if(snHere())pts.push([+LOC.lat,+LOC.lng]);
+      SN.panned=SN.sel;if(pts.length>1){SN.fit=true;SN.lf.fitBounds(L.latLngBounds(pts),Object.assign({animate:false,maxZoom:13},pad))}else if(pts.length===1){SN.fit=true;SN.lf.setView(pts[0],13,{animate:false})}}
+    else snMapPan();
+    snPinLayout()},30)}
+// 图钉上的名字：去掉结尾的 TC / Tennis Club，省地方
+const snPinName=v=>snName(v).replace(/\s+(Lawn\s+)?(L?TC|Tennis Club)( Inc(orporated)?)?$/i,'');
+// 底部卡片：一家一张，横着滑（电脑上是左下角一列）。还没有可画的：按状态说一句
+function snMapCards(day,c){const mc=document.getElementById('snMC'),pins=SN.pins;if(!mc)return;
+  if(!pins.length){const s=SN.state;mc.innerHTML=s==='loading'||s==='idle'?'<div class="csn-mce csn-skel" aria-busy="true"><i></i></div>':`<div class="csn-mce"><b>${s==='off'?'暂时关闭了':s==='fail'?'没加载出来':day?'这几场没有位置，看列表':'这几天暂时没有'}</b>${s==='fail'?'<button class="csn-link" data-csn="reload">重试</button>':''}</div>`;return}
+  mc.innerHTML=(day.date===c.today?'':`<p class="csn-mday">${esc('今天没有了 · 下面是'+snDayHead(day,c))}</p>`)+`<div class="csn-strip">${pins.map(p=>`<div class="csn-card" data-key="${esc(p.key)}">${snRow(p.xs[0],c,p.xs.length>1?{note:'这天还有 '+(p.xs.length-1)+' 场'}:null)}</div>`).join('')}</div>`;
+  const st=mc.querySelector('.csn-strip');snStripTo(st);
+  st.addEventListener('scroll',()=>{clearTimeout(SN.st);SN.st=setTimeout(()=>{if(st.scrollWidth<=st.clientWidth+4)return;   // 竖排（电脑）滚动不改选中
+    const mid=st.getBoundingClientRect().left+st.clientWidth/2,d=e=>{const r=e.getBoundingClientRect();return Math.abs(r.left+r.width/2-mid)},near=Array.from(st.children).sort((a,b)=>d(a)-d(b))[0];
+    if(near&&near.dataset.key!==SN.sel)snMapSel(near.dataset.key,false)},120)},{passive:true})}
+function snStripTo(st){const el=st&&Array.from(st.children).find(e=>e.dataset.key===SN.sel);if(!el)return;const r=el.getBoundingClientRect(),s=st.getBoundingClientRect();
+  st.scrollLeft+=r.left-s.left-(s.width-r.width)/2;if(st.scrollHeight>st.clientHeight+4)st.scrollTop+=r.top-s.top}
+// 选中一家（点图钉 / 滑卡片）：只改选中，不重画卡片，滑到一半不跳
+function snMapSel(key,fromPin){SN.sel=key;if(fromPin)snStripTo(document.querySelector('#snMC .csn-strip'));snMapPan();snPinLayout()}
+// 底部卡片盖住的那块不算可见区；电脑卡片在左边
+function snMapPad(){const mc=document.getElementById('snMC'),w=innerWidth>=900;return{paddingTopLeft:[w?(mc?mc.offsetWidth+80:460):70,60],paddingBottomRight:[70,w?40:(mc?mc.offsetHeight:100)+40]}}
+function snMapPan(){const p=(SN.pins||[]).find(p=>p.key===SN.sel);if(!SN.lf||!p||SN.panned===p.key)return;SN.panned=p.key;SN.lf.panInside([+p.venue.lat,+p.venue.lng],snMapPad())}
+// 图钉叠在一起就缩成圆点：选中的最优先，其次能直接去的、开始早的；缩放后重算
+function snPinLayout(){if(!SN.lf||!SN.pins)return;const kept=[];
+  SN.pins.slice().sort((a,b)=>(b.key===SN.sel)-(a.key===SN.sel)||b.go-a.go||snSort(a.xs[0],b.xs[0])).forEach(p=>{const el=p.m&&p.m.getElement()&&p.m.getElement().querySelector('.csn-pin');if(!el)return;
+    el.classList.remove('dot');el.classList.toggle('sel',p.key===SN.sel);const at=SN.lf.latLngToContainerPoint(p.m.getLatLng()),w=el.offsetWidth,h=el.offsetHeight,r={l:at.x-w/2-2,r:at.x+w/2+2,t:at.y-h-2,b:at.y+2};
+    const hit=p.key!==SN.sel&&kept.some(k=>r.l<k.r&&r.r>k.l&&r.t<k.b&&r.b>k.t);if(hit)el.classList.add('dot');else kept.push(r);
+    p.m.setZIndexOffset(p.key===SN.sel?1000:hit?0:p.go?500:200)})}
 // ---- 详情：手机整页、电脑右边滑出 ----
 // 场地一行：查不到的不写。lights 在库里默认 false，false = 不知道，所以从不写「没灯」
 const snCourt=v=>[(Array.isArray(v.surfaces)?v.surfaces:[]).map(k=>SURF[k]).filter(Boolean).join(' / '),+v.courts>0?(+v.courts)+' 片':'',v.lights===true?'有灯光':''].filter(Boolean).join(' · ');
@@ -149,7 +174,7 @@ function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.n
   const later=next.filter(n=>n.date>c.today),t=snTarget(c,tonight,nowT,up),at=t||x;
   SN.d.pick={name:snName(v),start:at.start,end:at.end,wd:t?snWdOf(t.date):''};
   // 没拿到详情前只有「导航」是定的；要联系俱乐部的等接口回来再放按钮，免得中途换一个
-  const join=/^https:\/\//.test(x.join_url||'')?x.join_url:'',mail=snMail(x,v,t,P.contact_email),act=D.s||g==='go'?snAct(x,{nav,join,mail,site}):'';
+  const join=/^https:\/\//.test(x.join_url||'')?x.join_url:'',act=D.s||g==='go'?snAct(x,{nav,join,site}):'';
   return bar(true,snMine()[D.no])+`<div class="csn-dsc"><div class="csn-when"><h2>${when.k?`<small>${esc(when.k)}</small>`:''}${esc(when.t)}</h2>${when.s?`<span>${esc(when.s)}</span>`:''}</div>
   <div class="csn-club"><div><b>${esc(v.name||snName(v))}</b><small>${esc([v.suburb,snKm(x.km),x.kind&&x.kind!=='social'?snTitle(x):''].filter(Boolean).join(' · '))}</small></div>${nav&&act!=='nav'?`<a class="csn-nav" href="${esc(nav)}" target="_blank" rel="noopener">导航</a>`:''}</div>
   ${x.fresh==='aging'?'<p class="csn-note">信息有一阵没核对了，出发前看一下官网</p>':''}${x.status==='paused'?'<p class="csn-note">暂停中</p>':x.status==='seasonal_off'?'<p class="csn-note">这个季节不办</p>':''}
@@ -158,7 +183,7 @@ function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.n
   ${later.length?`<h3 class="csn-h3">接下来</h3><ul class="csn-next">${later.slice(0,3).map(n=>`<li><span>${esc(snDay(n.date,c,n))}</span><span>${esc(snTime(n))}${n.change==='moved'?' · 改时间':n.change==='extra'?' · 加场':''}</span></li>`).join('')}</ul>`:''}
   ${cx.length?`<ul class="csn-cx">${cx.slice(0,3).map(k=>`<li>${esc(snDay(k.date,c,x))} 停一次${k.note?'：'+esc(k.note):''}</li>`).join('')}</ul>`:''}
   <p class="csn-src">${esc([chk,'以俱乐部公布为准'].filter(Boolean).join(' · '))}${site&&act!=='site'?` · <a class="csn-site" href="${esc(site)}" target="_blank" rel="noopener noreferrer">俱乐部官网</a>`:''}</p></div>
-  ${snDetActs(x,act,{nav,join,mail,site})}`}
+  ${snDetActs(x,act,{nav,join,site})}`}
 // ---- 地址与进出 ----
 function snGo(no,replace){const h='#/social'+(no?'/'+no:'');if(replace)try{history.replaceState(null,'',h)}catch(_){location.hash=h}else location.hash=h;snSync()}
 function snSync(){const pg=document.getElementById('snPage');if(!pg)return;const at=snAt(),was=pg.hidden;pg.hidden=!at;document.documentElement.classList.toggle('csn-on',!!at);

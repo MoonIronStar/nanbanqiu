@@ -55,8 +55,8 @@ const snKm=k=>k==null||k===''||!isFinite(+k)?'':(+k<1?'1 公里内':(+k<10?(+k).
 const snCan=x=>{const g=snGroup(x);if(g==='go')return x.visitors==='trial'?'可以先体验，不用报名':'能去，不用报名';
   if(g==='ask')return x.access==='booking'?'能去，要先订位':x.access==='season_team'?SN_ACC.season_team:'能去，要先报名';
   return x.visitors==='guest'?'要会员带着去':x.visitors==='sub_only'?'非会员只能当替补':x.visitors==='no'||x.access==='members'?'只给会员':'能不能去，官网没写'};
-// 详情底部的主按钮：nav 导航 / join 报名链接 / mail 英文邮件 / site 官网 / '' 不放。能直接去的就导航过去；要先联系的依次找报名链接、邮箱、官网
-const snAct=(x,has)=>{const g=snGroup(x),order=g==='go'?['nav','site']:g==='ask'?['join','mail','site','nav']:['mail','site'];return order.find(k=>has[k])||''};
+// 详情底部的主按钮：nav 导航 / join 报名链接 / site 官网 / '' 不放。能直接去的就导航过去；要报名 / 订位的依次找报名链接、官网、导航；只给会员的只给官网
+const snAct=(x,has)=>{const g=snGroup(x),order=g==='go'?['nav','site']:g==='ask'?['join','site','nav']:['site'];return order.find(k=>has[k])||''};
 // ---- 固定场（方案 俱乐部主页与点评_产品方案.md §2；界面叫「收藏」）：本机记录 mine = { 场次号: {name, start, end, wd, fixed:true} } ----
 // 本机存的东西可能是坏的 / 旧的：只认形状对的
 function snCleanMine(o){const out={};if(!o||typeof o!=='object')return out;Object.keys(o).forEach(k=>{const m=o[k];if(!/^\d{1,9}$/.test(k)||!m||typeof m!=='object'||m.fixed!==true)return;

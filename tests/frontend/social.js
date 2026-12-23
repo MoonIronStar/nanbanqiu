@@ -38,7 +38,7 @@ const H = 3600e3;
       if (S.fail > 0) { S.fail--; return J(500, { error: 'db_unavailable' }) }
       if (p === '/api/social') return J(200, { city: 'melb', from: TODAY, days: 7, items });
       const mm = p.match(/^\/api\/social\/(\d+)$/); if (mm) { const x = items.find(i => i.no === +mm[1]); if (!x) return J(404, { error: 'not_found' });
-        return J(200, { session: { ...x, format: 'doubles', bring: '球拍', join_url: x.no === 3 ? 'https://example.org/book' : null, next: [{ date: TODAY, start: x.start, end: x.end }, { date: '2026-10-21', start: x.start, end: x.end }], cancelled: [], includes: ['lights', 'balls'], how_to_join: '到了去会所登记、付钱', venue: { ...x.venue, ...(x.no === 1 ? { surfaces: ['synthetic', 'clay'], courts: 6, lights: true } : { surfaces: [], courts: null, lights: false }) } }, venue_social: { website_url: 'https://example.org/social', contact_email: x.no === 4 ? 'club@example.org' : null } }) }
+        return J(200, { session: { ...x, format: 'doubles', bring: '球拍', join_url: x.no === 3 ? 'https://example.org/book' : null, next: [{ date: TODAY, start: x.start, end: x.end }, { date: '2026-10-21', start: x.start, end: x.end }], cancelled: [], includes: ['lights', 'balls'], how_to_join: '到了去会所登记、付钱', venue: { ...x.venue, ...(x.no === 1 ? { surfaces: ['synthetic', 'clay'], courts: 6, lights: true } : { surfaces: [], courts: null, lights: false }) } }, venue_social: { website_url: 'https://example.org/social', contact_email: 'club@example.org' } }) }
       return J(404, { error: 'not_found' }) };
     for (const f of ['leaflet.css', 'leaflet.js']) await pg.route('https://nanbanqiu.app/vendor/leaflet/' + f, r => r.fulfill({ status: 200, contentType: f.endsWith('.css') ? 'text/css' : 'application/javascript', body: fs.readFileSync(path.join(DIR, 'vendor/leaflet', f)) }));   // 同 map.js：M.install 给 /vendor 空文件
     await pg.route('https://nanbanqiu.app/api/social**', social);
@@ -116,9 +116,26 @@ const H = 3600e3;
     await pg.click('.csn-seg [data-v="map"]'); await wait(pg, () => document.querySelectorAll('#snMap .csn-pin').length >= 3);
     T(F + ' 切到地图：分段「地图」选中，列表藏起；图钉 = 今晚没结束、有开始时间的 5 家（stale 不画，绿的 3 家）', await E(pg, () => document.querySelector('.csn-seg [data-v="map"]').classList.contains('on') && document.getElementById('snBody').hidden &&
       document.querySelectorAll('#snMap .csn-pin').length === 5 && document.querySelectorAll('#snMap .csn-pin.go').length === 3), await E(pg, () => document.querySelectorAll('#snMap .csn-pin').length));
-    T(F + ' 地图：底部一张卡是最早那家（Patterson 19:00），点图钉换卡', await E(pg, () => /Patterson Lakes TC/.test(document.getElementById('snMC').textContent)) &&
-      await (async () => { await E(pg, () => { const p = [...document.querySelectorAll('#snMap .csn-pin')].find(x => /^20:00/.test(x.textContent)); p.closest('.leaflet-marker-icon').click() }); await pg.settle(300);
-        return E(pg, () => /Very Long/.test(document.getElementById('snMC').textContent) && document.querySelector('#snMap .csn-pin.sel').textContent.startsWith('20:00')) })());
+    T(F + ' 图钉写俱乐部名 + 时间', await E(pg, () => [...document.querySelectorAll('#snMap .csn-pin')].some(p => p.querySelector('b').textContent === 'Mentone' && p.querySelector('span').textContent === '19:30')), await E(pg, () => [...document.querySelectorAll('#snMap .csn-pin')].map(p => p.textContent)));
+    const mapNow = () => E(pg, () => { const mc = document.getElementById('snMC'), cs = [...mc.querySelectorAll('.csn-card')], sel = document.querySelector('#snMap .csn-pin.sel');
+      return { n: cs.length, first: cs[0] && cs[0].textContent, sel: sel && sel.textContent, dot: sel && sel.classList.contains('dot') } });
+    T(F + ' 底部一家一张卡、顺序同列表；默认选中最早能去的那家（Patterson 19:00），不是限会员的', await (async () => { const m = await mapNow(); return m.n === 5 && /Patterson Lakes TC/.test(m.first) && /Patterson Lakes19:00/.test(m.sel) && !m.dot })(), await mapNow());
+    await E(pg, () => { const p = [...document.querySelectorAll('#snMap .csn-pin')].find(x => /20:00/.test(x.textContent)); p.closest('.leaflet-marker-icon').click() }); await pg.settle(400);
+    T(F + ' 点图钉：那家选中（写全名字时间，不缩点）', await (async () => { const m = await mapNow(); return /20:00/.test(m.sel) && !m.dot })(), await mapNow());
+    if (!web) {
+      await pg.settle(400);
+      T('PWA 点图钉：卡片滑到那一家', await E(pg, () => { const s = document.querySelector('.csn-strip').getBoundingClientRect(), c = [...document.querySelectorAll('.csn-card')].find(c => /Very Long/.test(c.textContent)).getBoundingClientRect(); return c.left >= s.left - 2 && c.right <= s.right + 2 }));
+      await E(pg, () => { const s = document.querySelector('.csn-strip'); s.scrollLeft = 0 }); await pg.waitForTimeout(400); await pg.settle(200);
+      T('PWA 横滑卡片：图钉选中跟着换', /Patterson/.test((await mapNow()).sel), await mapNow());
+    }
+    await E(pg, () => SN.lf.setZoom(8, { animate: false })); await pg.settle(400);
+    T(F + ' 缩小到叠在一起：有的缩成圆点，选中的那个不缩；写字的之间不重叠', await E(pg, () => { const all = [...document.querySelectorAll('#snMap .csn-pin')], full = all.filter(p => !p.classList.contains('dot')).map(p => p.getBoundingClientRect());
+      return all.some(p => p.classList.contains('dot')) && !document.querySelector('#snMap .csn-pin.sel').classList.contains('dot') && full.every((a, i) => full.every((b, j) => i >= j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)) }),
+      await E(pg, () => [...document.querySelectorAll('#snMap .csn-pin')].map(p => p.className)));
+    await E(pg, () => document.querySelector('.csn-card .csn-row').click()); await wait(pg, () => /#\/social\/\d/.test(location.hash));
+    T(F + ' 点卡片进详情，返回还在地图', /#\/social\/\d/.test(await E(pg, () => location.hash)));
+    await E(pg, () => snLeave()); await wait(pg, closed); await pg.settle(300);
+    T(F + ' 返回地图：卡片还在', (await E(pg, () => !document.getElementById('snMapW').hidden && document.querySelectorAll('.csn-card').length)) === 5);
     await pg.click('.csn-seg [data-v="list"]'); await pg.settle(200);
     T(F + ' 切回列表：卡片还在', (await cards(pg)).length === 5 && await E(pg, () => document.getElementById('snMapW').hidden));
     // 每分钟那一下（不切前后台）：时间过了最后一场，当天那一行自己消失
@@ -181,6 +198,15 @@ const H = 3600e3;
     T(F + ' 请求晚回来：已经离开了，页面不再出现', !(await shown(pg)) && !/social/.test(await E(pg, () => location.hash)));
     await ctx.close();
   }
+  // 地图：今天的都结束了画最近有的那天（和列表同一天）；加载失败在地图上也说、能重试
+  { let { pg, ctx, S } = await open({ at: '22:30', url: '/#/social' });
+    await wait(pg, () => !!document.querySelector('#snBody .csn-day')); await pg.click('.csn-seg [data-v="map"]'); await wait(pg, () => !!document.querySelector('#snMap .csn-pin'));
+    T('PWA 今天结束后切地图：写「今天没有了」，画明天那家', await E(pg, () => /今天没有了/.test(document.getElementById('snMC').textContent) && /Yamala Park19:00/.test(document.querySelector('#snMap .csn-pin').textContent)), await E(pg, () => document.getElementById('snMC').textContent)); await ctx.close();
+    ({ pg, ctx, S } = await open({ url: '/#/social', api: { fail: 1 } }));
+    await wait(pg, () => !!document.querySelector('#snBody [data-csn="reload"]')); await pg.click('.csn-seg [data-v="map"]'); await pg.settle(400);
+    T('PWA 地图上加载失败：说「没加载出来」，不说今晚没有', await E(pg, () => /没加载出来/.test(document.getElementById('snMC').textContent)), await E(pg, () => document.getElementById('snMC').textContent));
+    await pg.click('#snMC [data-csn="reload"]'); await wait(pg, () => !!document.querySelector('#snMap .csn-pin'));
+    T('PWA 地图上重试成功：图钉出来', await E(pg, () => document.querySelectorAll('.csn-card').length === 5)); await ctx.close(); }
   // ⑧ 预览站 ?snnow= 调时间（给真机看晚上的样子）；正式站不认
   let { pg, ctx } = await open({ host: 'snight.nanbanqiu-preview.pages.dev', url: '/?snnow=19:45#/social', flag: null });
   await wait(pg, () => document.querySelectorAll('#snBody .csn-row').length >= 2);
@@ -194,7 +220,7 @@ const H = 3600e3;
   ({ pg, ctx } = await open({ flag: null, url: '/#/social' }));
   T('正式站默认：开关关', await E(pg, () => !NBQ_SOCIAL_ON && !document.getElementById('snPage'))); await ctx.close();
 
-  // ⑩ 收藏与主按钮（0633）：分享、收藏进「我的收藏」、要订位的去官网、只给会员的写好英文邮件、退出登录清掉
+  // ⑩ 收藏与主按钮（0633）：分享、收藏进「我的收藏」、要订位的去官网、只给会员的看官网（不发邮件）、退出登录清掉
   const WEEK = ITEMS.concat([IT(1, MEN, { date: '2026-10-17', start: '09:00', end: '11:00' }), IT(2, PAT, { date: '2026-10-20', start: '19:00' }), IT(3, CAR, { date: '2026-10-17', access: 'booking' })]);
   const stored = pg => E(pg, () => JSON.parse(localStorage.getItem('nbq_sn_mine') || '{}'));
   const txt = (pg, sel) => E(pg, s => [...document.querySelectorAll(s)].map(e => e.textContent).join(' | '), sel);
@@ -215,11 +241,12 @@ const H = 3600e3;
     await pg.click('#snDet [data-csn="fav"]'); await pg.settle(200); await pg.reload(); await wait(pg, () => !!document.querySelector('.csn-list.fix'));
     T(F + ' 刷新后收藏还在', (await E(pg, () => document.querySelectorAll('.csn-list.fix .csn-row').length)) === 1);
     await ctx.close();
-    for (const [no, act, label, href] of [[3, 'join', '去官网预订', /^https:\/\/example\.org\/book$/], [4, 'mail', '写邮件问俱乐部', /^mailto:club@example\.org\?subject=Joining%20your%20Wednesday%205%3A30pm%20social%20tennis&body=Hi.*non-member/]]) {
+    for (const [no, act, label, href] of [[3, 'join', '去官网预订', /^https:\/\/example\.org\/book$/], [4, 'site', '看俱乐部官网', /^https:\/\/example\.org\/social$/]]) {
       ({ pg, ctx } = await open({ web, url: '/#/social/' + no, items: WEEK }));
       await wait(pg, a => !!document.querySelector('#snDet [data-act="' + a + '"]'), act);
       const a = await E(pg, () => { const b = document.querySelectorAll('#snDet .csn-bar a'); return { n: b.length, t: b[0] && b[0].textContent, h: b[0] && b[0].getAttribute('href'), nav: !!document.querySelector('#snDet .csn-nav') } });
-      T(F + ' ' + no + ' 号的主按钮：' + label + '，只有一个，导航在地点旁', a.n === 1 && a.t === label && href.test(a.h) && a.nav, a); await ctx.close();
+      T(F + ' ' + no + ' 号的主按钮：' + label + '，只有一个，导航在地点旁', a.n === 1 && a.t === label && href.test(a.h) && a.nav, a);
+      T(F + ' ' + no + ' 号：接口给了邮箱也没有邮件入口', await E(pg, () => !document.querySelector('#snDet a[href^="mailto:"]') && !/邮件/.test(document.getElementById('snDet').textContent))); await ctx.close();
     }
 
     const fx = { name: 'Mentone TC', start: '19:30', end: '21:30', wd: '周三', fixed: true };
