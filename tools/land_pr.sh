@@ -86,6 +86,11 @@ migrate_prod() {   # 返回 0 = 完成；1 = 失败（已 @ 所有者）；3 = �
   done
   echo "ℹ️ db-parity：${st:-还没出结果}（正式库完成于 ${t1}）"
 }
+# 12-22 复盘 A4（escapes 12-21）：停下时顺手打印相关待办，别把登记过的事当新问题
+todo_hint() {
+  local h; h=$(node tools/lib/owner_todo.mjs --brief --grep '审批|环境|密钥|Secret|迁移|migrat|权限|真机' 2>/dev/null | grep '⏳' | head -5 | cut -c1-200)
+  [ -z "$h" ] || printf 'ℹ️ 相关的未完成待办（先看是不是卡在这里；全文 owner_todo.mjs --grep）：\n%s\n' "$h"
+}
 MAX_WAITS=20   # 每次 120 秒；连同首次 420 秒共约 47 分钟，tests.yml 一轮 23–25 分钟（12-17：原 8 次约 23 分钟，CI 没跑完就退出）
 main() {
 read -r ST MG DR REF SHA < <(gh api "repos/$R/pulls/$N" --jq '[.state,(.merged|tostring),(.draft|tostring),.head.ref,.head.sha]|join(" ")') || { echo "❌ 读不到 PR #$N"; exit 1; }
@@ -110,7 +115,7 @@ if [ "$DRY" = 1 ]; then   # 只检查：全程只读（fetch + 在最新 main �
   echo "🔎 --dry：只检查，不会合并 #$N"
   git fetch -q origin main; at origin/main
   OUT=$(bash tools/pr_merge.sh "$N" --check 2>&1); back; printf '%s\n' "$OUT" | tail -15
-  if printf '%s\n' "$OUT" | grep -q '^❌'; then echo "→ 现在不会合并（见上面的 ❌）"; exit 1; fi
+  if printf '%s\n' "$OUT" | grep -q '^❌'; then echo "→ 现在不会合并（见上面的 ❌）"; todo_hint; exit 1; fi
   echo "→ 检查全绿：去掉 --dry 再跑就会真合并"; exit 0
 fi
 echo "▶ 将合并 #$N （真落地，全绿就合；只想看检查用 --dry）"
@@ -139,7 +144,7 @@ while :; do
     SYNCS=$((SYNCS + 1)); git fetch -q origin main; sync_pr; bash tools/ci_wait.sh "$N" --timeout=420 | tail -4; continue
   fi
   if [ "$MIGRATED" = 0 ] && printf '%s' "$BAD" | grep -q '改了数据库：需要' && [ -z "$(printf '%s\n' "$BAD" | grep -v '改了数据库：需要')" ]; then
-    MIGRATED=1; migrate_prod; mrc=$?; [ "$mrc" = 0 ] || { back; [ "$mrc" = 3 ] && echo "→ 正式库迁移停在环境审批（已 @），处理后再跑 land_pr.sh $N" || echo "→ 正式库迁移没完成，已在 PR 上 @ 所有者（见上）"; exit 2; }; continue
+    MIGRATED=1; migrate_prod; mrc=$?; [ "$mrc" = 0 ] || { back; [ "$mrc" = 3 ] && echo "→ 正式库迁移停在环境审批（已 @），处理后再跑 land_pr.sh $N" || echo "→ 正式库迁移没完成，已在 PR 上 @ 所有者（见上）"; todo_hint; exit 2; }; continue
   fi
   printf '%s' "$BAD" | grep -qE '还没有运行记录|in_progress|queued|pending|waiting' && [ "$WAITS" -lt "$MAX_WAITS" ] || break
   WAITS=$((WAITS + 1)); bash tools/ci_wait.sh "$N" --timeout=120 >/dev/null 2>&1
@@ -153,8 +158,8 @@ back; printf '%s\n' "$BAD"
 if printf '%s' "$BAD" | grep -qE '改了红线文件|需要独立复核'; then
   OWN="@SMG562$(git show origin/main:.github/CO_OWNERS 2>/dev/null | grep -vE '^#|^$' | sed 's/^/ @/' | tr -d '\n')"
   bash tools/pr_say.sh "$N" 交接 "${SHA:0:7}" "$OWN 待你们：$(printf '%s' "$BAD" | head -2 | tr '\n' ' ')。其余检查已绿；你们点头后会话用 land_pr.sh 合并。" | tail -1
-  echo "→ 红线 / 需复核：已自动发交接，等所有者；其余不用再通知"; exit 2
+  echo "→ 红线 / 需复核：已自动发交接，等所有者；其余不用再通知"; todo_hint; exit 2
 fi
-echo "→ 不是所有者的事（CI 红 / 描述没过 / 不能快进等）：按上面原因修，推新提交后再跑 land_pr.sh（PR #$N 分支：${REF}）"; exit 1
+todo_hint; echo "→ 不是所有者的事（CI 红 / 描述没过 / 不能快进等）：按上面原因修，推新提交后再跑 land_pr.sh（PR #$N 分支：${REF}）"; exit 1
 }
 main "$@"
