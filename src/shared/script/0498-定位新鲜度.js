@@ -6,7 +6,8 @@
  *   ② 只管「定位来的位置」（source=gps）：超过 LOC_FRESH_MS 算过期。切回前台 / 从缓存恢复时，权限已允许、或本次打开已成功定位过
  *      → 悄悄重取（不会弹系统窗）；否则不调定位（iPhone 桌面 App 会弹授权，11-03 的决定不变）。
  *   ③ 超过 LOC_OLD_MS 还没重取上：首页位置条标「N 天前」+「更新」，选球场 / 场边重新露出「使用当前位置」。点了才去定位。
- *   手选区 / 主 Club（manual / club）是用户自己定的，不过期、不提示。 */
+ *   手选区 / 主 Club（manual / club）是用户自己定的，不过期、不提示。
+ *   ④ 隐私（S2，#1563）：存本机只到 3 位小数（约 100 米）；定位来的位置超过 30 天，读回时只留区；退出登录清掉（不分开关）。 */
 const NBQ_LOCFRESH_ON=nbqFF('NBQ_LOCFRESH_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_locfresh');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
 const LOC_FRESH_MS=30*6e4,LOC_OLD_MS=3*36e5;
 let GEO_RUN_OK=false,LOC_BUSY=0,LOC_HINTED=false;   // GEO_RUN_OK：本次打开成功定位过（0180 nbqGeoFix 置位）；再取不会弹授权
@@ -26,3 +27,8 @@ if(typeof document!=='undefined'){document.addEventListener('visibilitychange',(
 // 预览站真机核对用：地址带 ?locold=1 → 把定位来的位置当成两天前取的（只在测试环境生效，正式站忽略）
 // 由两端 0080 seed() 读回 nbq_loc 之后调用：本文件加载时 LOC 还没赋值（复核 12-18 抓到：放在顶层永远不生效）
 function nbqLocTestAge(){try{if(NBQ_ENV==='staging'&&/[?&]locold=1\b/.test(location.search)&&LOC&&LOC.source==='gps')LOC.t=Date.now()-2*864e5}catch(e){}}
+
+const LOC_DROP_MS=30*864e5;
+const nbqLocDp=v=>NBQ_LOCFRESH_ON&&LOC.source==='gps'?Math.round(v*1000)/1000:v;   // 只管落盘；内存里刚取到的仍用原值算距离
+function nbqLocExpire(){if(!nbqLocStale(LOC_DROP_MS))return;const s=SUBURBS.find(x=>x.name===LOC.label)||CITY;LOC={...LOC,lat:s.lat,lng:s.lng,acc:null};nbqLocSave()}
+function nbqLocClear(){try{localStorage.removeItem('nbq_loc')}catch(e){}LOC={label:CITY.center,lat:CITY.lat,lng:CITY.lng,source:'default',asked:LOC.asked}}   // 共用手机：下一个人看不到上一个人常在哪；asked 保留，当场不再弹定位

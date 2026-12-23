@@ -101,6 +101,17 @@ const toFront = pg => pg.evaluate(() => document.dispatchEvent(new Event('visibi
     s = await state(pg);
     T(name + ' F 非预览站 ?locold=1 不生效', s.old === false && !s.up && s.now - s.t < 6 * 6e4, s);
     await ctx.close();
+
+    // G：隐私（S2）——超过 30 天只留区；存本机只到 3 位小数；退出登录清掉本机位置
+    ({ ctx, pg, errs } = await open(b, name, file, { ff: '1', perm: 'prompt', loc: { ...old, lat: -37.85612, lng: 145.04231, age: 40 * DAY } }));
+    s = await state(pg);
+    const ll = await pg.evaluate(() => [LOC.lat, LOC.lng, ...(x => [x.lat, x.lng])(SUBURBS.find(x => x.name === 'Malvern'))]);
+    T(name + ' G 超过 30 天：内存和本机都只剩区中心', ll[0] === ll[2] && ll[1] === ll[3] && s.saved.lat === Math.round(ll[2] * 1000) / 1000 && s.label === 'Malvern', { ll, saved: s.saved });
+    const kept = await pg.evaluate(() => { setLoc(-37.878312, 145.164789, 'Glen Waverley', 'gps', 30); return [LOC.lat, JSON.parse(localStorage.getItem('nbq_loc'))] });
+    T(name + ' G 落盘 3 位小数、内存原值', kept[0] === -37.878312 && kept[1].lat === -37.878 && kept[1].lng === 145.165, kept);
+    await pg.evaluate(() => sbaLogout()); s = await state(pg);
+    T(name + ' G 退出登录：本机位置清掉、回到城市默认', s.saved === null && s.src === 'default', s);
+    T(name + ' G 无脚本错误', errs.length === 0, errs); await ctx.close();
   }
   await b.close();
   console.log(`loc_fresh: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
