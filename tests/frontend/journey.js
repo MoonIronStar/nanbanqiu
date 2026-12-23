@@ -69,6 +69,24 @@ const UA = { ios: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', wx: IOS + 'Mo
   await s.pg.evaluate(() => nbqJnOpen()); await s.pg.settle(300);
   T('⑧ 同一次打开不再弹第二个', await s.sheet() === '', await s.sheet()); await s.done();
 
+  s = await mk({ name: '⑭', app: true, ls: { nbq_jn_opens: '3' } });
+  await s.pg.evaluate(() => setWho('jason', true)); await s.later();
+  await s.pg.evaluate(() => document.querySelector('#sheet [data-a="enablePush"]').click()); await s.pg.settle(500);
+  T('⑭ 通知软提示点「开启通知」：不记「暂不」', await s.pg.evaluate(() => !ME.prompts.push.dismiss_count), await s.pg.evaluate(() => ME.prompts.push)); await s.done();
+
+  s = await mk({ name: '⑮', app: true, ls: { nbq_jn_opens: '3', nbq_push_ask: JSON.stringify({ n: 3, at: Date.now() - 864e5 }) } });
+  await s.pg.evaluate(() => setWho('jason', true)); await s.later();
+  T('⑮ 开关打开前本机已问满 3 次：不再弹', await s.sheet() === '', await s.sheet()); await s.done();
+
+  for (const [n, how] of [['⑯按钮', 'later'], ['⑯接受安装', 'accept']]) {
+    s = await mk({ name: n, ua: UA.android, ls: { nbq_jn_opens: '3', nbq_ff_prompt_coord: '1' } });
+    await s.pg.evaluate(() => {
+      A2HS_EV = { prompt() { }, userChoice: Promise.resolve({ outcome: 'accepted' }) }; nbqPromptTake({ id: 'jn_install', level: 3 }); openA2HS(); if (!UI.sheetBack) UI.sheetBack = a2hsDismiss }); await s.pg.settle(400);
+    await s.pg.evaluate(a => document.querySelector('#sheet [data-a="' + a + '"]').click(), how === 'later' ? 'a2hsLater' : 'a2hsGo'); await s.pg.settle(500);
+    T(n + '：「以后再说」记一次；接受安装一次都不记', await s.pg.evaluate(() => (a2pState().dismiss_count || 0)) === (how === 'later' ? 1 : 0), await s.pg.evaluate(() => a2pState()));
+    T(n + '：关掉后让出协调器名额', await s.pg.evaluate(() => NBQ_PROMPT.held !== 'jn_install'), await s.pg.evaluate(() => NBQ_PROMPT.held)); await s.done();
+  }
+
   s = await mk({ name: '⑨', ls: { nbq_jn_prompts: '{坏的', nbq_a2hs_v2: '{坏的', nbq_jn_opens: 'x' } }); await s.later();
   T('⑨ 本机记录读坏了：按首访处理（不弹、不报错）', await s.sheet() === '', await s.sheet()); await s.done();
 

@@ -7,7 +7,9 @@ function nbqJnOpens(){if(JN.opens)return JN.opens;let n=0;try{n=+localStorage.ge
     if(!sessionStorage.getItem('nbq_jn_open')){n++;localStorage.setItem('nbq_jn_opens',String(n));sessionStorage.setItem('nbq_jn_open','1')}}catch(_){n=1}   // 同一个标签页里刷新不算第二次打开
   return JN.opens=n||1}
 const nbqJnLocal=()=>{try{const v=JSON.parse(localStorage.getItem('nbq_jn_prompts')||'null');return v&&typeof v==='object'?v:{}}catch(_){return{}}};
-const nbqJnHist=id=>nbqJnMerge(nbqJnLocal()[id],typeof ME!=='undefined'&&ME&&ME.prompts?ME.prompts[id]:null,Date.now());
+// 开关打开前本机问过几次通知（nbq_push_ask）并进来：问满的人不重新问
+const nbqJnOld=id=>{if(id!=='push'||typeof pnAskState!=='function')return null;const s=pnAskState();return{shown_count:s.n,last_shown_at:s.at||null}};
+const nbqJnHist=id=>nbqJnMerge(nbqJnMerge(nbqJnLocal()[id],nbqJnOld(id),Date.now()),typeof ME!=='undefined'&&ME&&ME.prompts?ME.prompts[id]:null,Date.now());
 // 记一次：id = push / geo；先写本机和 ME（乐观），登录用户再报服务器，用返回值覆盖
 function nbqJnEvent(id,ev){const now=Date.now(),next=nbqJnApply(nbqJnHist(id),ev,now);
   try{const l=nbqJnLocal();l[id]=next;localStorage.setItem('nbq_jn_prompts',JSON.stringify(l))}catch(_){}
@@ -61,7 +63,7 @@ function nbqJnNearTap(){if(!NBQ_JOURNEY_ON||JN.asked||LOC.source==='gps')return;
   nbqJnEvent('geo','shown');nbqJnTrack('geo','shown');openLocSheet()}
 document.addEventListener('click',e=>{if(!NBQ_JOURNEY_ON||!e.target.closest)return;
   if(e.target.closest('[data-mode="map"]')){setTimeout(nbqJnNearTap,0);return}
-  if(e.target.closest('#sheet [data-a="enablePush"]')&&document.querySelector('#sheet [data-jn="push"]'))nbqJnTrack('push','primary');
+  if(e.target.closest('#sheet [data-a="enablePush"]')&&document.querySelector('#sheet [data-jn="push"]')){UI.sheetBack=null;nbqJnTrack('push','primary')}   // 开启通知不是「暂不」：收弹层时别走 nbqJnLater
   else if(e.target.closest('#sheet [data-a="locAllow"]')&&JN.asked)nbqJnTrack('geo','primary');
   else if(e.target.closest('#sheet [data-a="a2hsGo"],#sheet [data-a="a2hsDone"]'))nbqJnTrack('install','primary');
   else if(e.target.closest('#sheet [data-a="a2hsLater"]'))nbqJnTrack('install','dismiss')},true);
