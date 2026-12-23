@@ -3,7 +3,6 @@
  * 「不再碰面」就是屏蔽（blocks）：一次点击生效，回执说清后果并可撤销。原因和「私信单独静音」要等 S2 迁移，这里不做。 */
 const NBQ_PREF_V2_ON=nbqFF('NBQ_PREF_V2_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_prefv2');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
 const pv2Name=uid=>esc(((U(uid)||{}).name||'').split(' ')[0]);
-var NBQ_CALLOFF;   // 「这场没打成 / 我没去」的实现挂在这里（有定义才出这两项）
 var PV_MENU=null,PV_ODD=null;   // 展开着的「···」菜单（球友 id 或 球局|球友）、「这场有情况？」（球局 id）
 
 // ---------- 存取 ----------
@@ -49,7 +48,8 @@ function pv2Row(gid,uid,solo){const u=U(uid),a=pv2Acts(uid,gid,'data-rc'),k=ME.i
     :solo?chips:`<div class="rc-x"><button class="rc-xl${got.length?' on':''}" data-rcx="imp" data-g="${gid}" data-u="${uid}">${got.length?`已留 ${got.length} 个好印象`:'＋ 留个好印象'}</button></div>${open?chips:''}`;
   return `<div class="rc-p"><div class="rc-u">${av(u)}<div><b>${esc(u.name)}</b><small>UTR ${f1(u.ntrp)}</small></div>${a.head}</div>${a.menu}${body}</div>`}
 function pv2OddHTML(g,os){const open=pv2NsOpen(g),gid=g.id;let h='';
-  if(typeof NBQ_CALLOFF==='object'&&NBQ_CALLOFF)h+=pv2Btn('callrain','<b>这场没打成</b><small>下雨、场地问题、临时作罢</small>',null,gid)+pv2Btn('callme','<b>我没去</b>',null,gid);
+  /* 「这场没打成 / 我没去」的实现挂在 window.NBQ_CALLOFF（0641 里定义），有定义才出这两项；本文件不声明，避免重复声明 */
+  if(window.NBQ_CALLOFF)h+=pv2Btn('callrain','<b>这场没打成</b><small>下雨、场地问题、临时作罢</small>',null,gid)+pv2Btn('callme','<b>我没去</b>',null,gid);
   h+=os.map(u=>{if(pv2NsOn(gid,u))return '';if(!open)return '';const n=pv2Name(u),k=ME.id+'|'+u+'|'+gid;
     if(RC_NSASK===k){const sure=g.capacity===2||g.host_id===ME.id;return `<div class="rc-ns"><p>确认 ${n} 没有到场？${sure?`${n} 会收到通知，可以申诉。通知不显示名字。`:'还需要发起人或另一位球友确认才算数。'}</p><div><button data-rcx="nsok" data-g="${gid}" data-u="${u}">确认没来</button><button data-rcx="nsno" data-g="${gid}" data-u="${u}">算了</button></div></div>`}
     return `<button data-rcx="ns" data-g="${gid}" data-u="${u}"><b>${n} 没来</b><small>结束后 48 小时内可反馈</small></button>`}).join('');
@@ -120,5 +120,5 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   if(k==='unblock'){pv2Block(uid,false).then(ok=>{if(ok&&ME){pv2Back(gid);toast('已撤销')}});return}
   if(k==='leave'){(async()=>{if(nbqOn()){if(!await nbqLeave(gid))return}else api.leave(gid);const p=b.closest('.pv-fut');if(p)p.textContent='已退出这场';render()})();return}
   if(k==='tell'){PV_MENU=null;repOpen('user',uid,'card');return}
-  if(k==='callrain'){NBQ_CALLOFF.open(gid,'rain');return}
-  if(k==='callme'){NBQ_CALLOFF.open(gid,'me')}},true);
+  if(k==='callrain'){window.NBQ_CALLOFF.open(gid,'rain');return}
+  if(k==='callme'){window.NBQ_CALLOFF.open(gid,'me')}},true);
