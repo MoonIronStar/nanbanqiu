@@ -128,7 +128,7 @@ function pushCardHTML(){const v=nrView('card');   // 开关 NBQ_NR_ENV_ON 开：
   if(PUSH.enabled)return'';
   if((ENV==='safari'||ENV==='wechat')&&typeof a2pGate==='function'&&!a2pGate(ENV==='wechat'?'wx':'notif'))return'';
   // 先让人看到「会收到什么」（App 图标上的红点），再告诉 TA 一步怎么做
-  const t=NBQ_JOURNEY_ON?ENV==='wechat'?[a2n('换到浏览器，才收得到提醒','微信里收不到提醒'),a2n('微信里收不到申请和通过的通知',''),'怎么换','i-share']:ENV==='safari'?[pnV2()&&!iosPushOk()?'所有球局，一眼看到':'有人申请，马上知道',a2n('放到主屏幕，像 App 一样收提醒',''),a2n('放到主屏幕','放到桌面'),'i-plus']:['有人申请，马上知道',a2n('申请、通过、开打前都会提醒你',''),'开启提醒','i-bell']:ENV==='wechat'?['换到浏览器，才收得到提醒','微信里收不到申请和通过的通知','怎么换','i-share']:ENV==='safari'?[pnV2()&&!iosPushOk()?'所有球局，一眼看到':'有人申请，马上知道',a2n('放到主屏幕，像 App 一样收提醒',pnV2()&&!iosPushOk()?'放到桌面，附近的球局一眼看到':'放到桌面，球友回复马上知道'),a2n('放到主屏幕','放到桌面'),'i-plus']:['有人申请，马上知道','申请、通过、开打前都会提醒你','开启提醒','i-bell'];
+  const t=ENV==='wechat'?[jnT('换到浏览器，才收得到提醒',a2n('换到浏览器，才收得到提醒','微信里收不到提醒')),jnT('微信里收不到申请和通过的通知',a2n('微信里收不到申请和通过的通知','')),'怎么换','i-share']:ENV==='safari'?[pnV2()&&!iosPushOk()?'所有球局，一眼看到':'有人申请，马上知道',jnT(a2n('放到主屏幕，像 App 一样收提醒',pnV2()&&!iosPushOk()?'放到桌面，附近的球局一眼看到':'放到桌面，球友回复马上知道'),a2n('放到主屏幕，像 App 一样收提醒','')),a2n('放到主屏幕','放到桌面'),'i-plus']:['有人申请，马上知道',jnT('申请、通过、开打前都会提醒你',a2n('申请、通过、开打前都会提醒你','')),'开启提醒','i-bell'];
   return pushCardBox(t,'enablePush')}
 const pushCardBox=(t,a)=>`<div class="pushcard"><span class="pc-ic"><svg viewBox="0 0 100 100"><use href="#logo"/></svg><i>1</i></span><div><b>${t[0]}</b>${t[1]?`<p>${t[1]}</p>`:''}</div><button class="pc-go" data-a="${a}"><svg><use href="#${t[3]}"/></svg>${t[2]}</button></div>`;
 function renderNotif(){

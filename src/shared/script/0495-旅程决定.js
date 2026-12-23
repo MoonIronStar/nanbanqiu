@@ -48,6 +48,7 @@ function nbqJourney(s,now){s=s||{};now=+now||0;
 // 发现页那一行「用我的位置排序」（常驻内容，不算打扰）：没给过、没被拒、现在也不是按真实定位排的
 function nbqGeoRow(s){s=s||{};return s.geo!=='granted'&&s.geo!=='denied'&&s.source!=='gps'}
 
+const jnT=(o,n)=>NBQ_JOURNEY_ON?n:o;   // 界面文字按开关二选一：关 = 原样
 /* 环境 × 步骤的统一文案表（方案 §5）：放到桌面、换浏览器（微信整屏 / 其他内置浏览器 / 顶部黄条）、分享引导、通知与定位的软提示和被拒指引，标题与按钮只在这里写。
  * 版式统一为两种：底部弹层、整屏指向右上角。ios / android = 系统；安卓没有 Safari。 */
 const NBQ_JN_COPY={
