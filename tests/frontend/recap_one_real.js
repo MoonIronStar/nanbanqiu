@@ -39,7 +39,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
       if (S.fail) return J(409, { error: S.fail });
       if (p === `/api/games/${G1}/optout`) return J(200, { ok: true });
       if (p === '/api/players/' + TWO + '/pref') { S.prefs = S.prefs.filter(x => x.target_id !== TWO); if (body.pref !== 'ok') S.prefs.push({ target_id: TWO, pref: body.pref, game_id: null, updated_at: new Date().toISOString() }); return J(200, { ok: true }) }
-      if (p === `/api/games/${G1}/recap`) { if (body.prefs) Object.entries(body.prefs).forEach(([k, v]) => { S.prefs = S.prefs.filter(x => x.target_id !== k); if (v !== 'ok') S.prefs.push({ target_id: k, pref: v, game_id: G1, updated_at: new Date().toISOString() }) });
+      if (p === `/api/games/${G1}/recap`) { if (body.prefs) Object.entries(body.prefs).forEach(([k, v]) => { const o = typeof v === 'string' ? { pref: v, mute: true } : v; S.prefs = S.prefs.filter(x => x.target_id !== k); if (o.pref !== 'ok') S.prefs.push({ target_id: k, pref: o.pref, reason: o.reason || null, mute_dm: o.pref === 'less' && !!o.mute, game_id: G1, updated_at: new Date().toISOString() }) });
         if (body.impressions) Object.entries(body.impressions).forEach(([k, v]) => { S.imps = S.imps.filter(x => x.to !== k); if (v.length) S.imps.push({ to: k, kinds: v }) });
         if (body.feel) S.feel = body.feel; if (body.done) S.closed = new Date().toISOString(); return J(200, { ok: true }) }
       if (p === `/api/games/${G1}/noshow`) { if (S.fail) return J(409, { error: S.fail }); if (m === 'POST') S.ns = [...new Set([...S.ns, body.target_id])]; else S.ns = S.ns.filter(x => x !== body.target_id); return J(200, { ok: true, confirmed: S.confirmed }) }
@@ -86,9 +86,24 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     // 少遇到：有件不舒服的事 → 和谁有关
     await open(); if (!await count('.pv-oddl')) await tap('.rc.r1 [data-pv="odd"]');
     await tap('.rc.r1 [data-r1="upset"]'); await tap(`.rc.r1 [data-r1="who"][data-u="${TWO}"]`);
-    await tap('.pv-sheet [data-pv="less"]'); S.log.length = 0; await tap('.pv-sheet [data-pv="lessok"]');
-    T(tag('少遇到写服务器'), (await op(TWO)) === 'less', [S.log, await op(TWO)]);
+    await tap('.pv-sheet [data-pv="less"]');
+    T(tag('面板：私信静音默认不勾、不舒服的入口收着'), await count('.pv-sheet .pv-mute.on') === 0 && await count('.pv-sheet .pv-hurt[hidden]') === 1, await text('.pv-sheet'));
+    await tap('.pv-sheet [data-pv="why"][data-v="uncomfortable"]');
+    T(tag('选「让我不舒服」：出现不再碰面和告诉我们'), await count('.pv-sheet .pv-hurt:not([hidden]) [data-pv="nomeet"]') === 1 && await count('.pv-sheet .pv-hurt:not([hidden]) [data-pv="tell"]') === 1, await text('.pv-sheet'));
+    await tap('.pv-sheet [data-pv="why"][data-v="level"]');
+    T(tag('改选水平：单选，不舒服入口收回'), await count('.pv-sheet .pv-why .on') === 1 && await count('.pv-sheet .pv-hurt[hidden]') === 1);
+    S.log.length = 0; await tap('.pv-sheet [data-pv="lessok"]');
+    T(tag('少遇到写服务器：带原因、不静音'), JSON.stringify(last('PUT /api/games/G1/recap').prefs[TWO]) === '{"pref":"less","reason":"level","mute":false}', last('PUT /api/games/G1/recap'));
+    T(tag('读回：不静音就不记私信静音时段'), (await op(TWO)) === 'less' && await pg.evaluate(([a, t]) => !(LESS_IV[a + '>' + t] || []).length && OPIN[a + '>' + t].reason === 'level', [ME, TWO]), await pg.evaluate(() => [OPIN, LESS_IV]));
+    T(tag('旧数据（服务端说静音）读回仍静音'), await pg.evaluate(([a, o]) => (LESS_IV[a + '>' + o] || []).length === 1, [ME, OLD]));
     await tap('.pv-sheet [data-pv="back"]');
+    await tap(`.rc.r1 .pv-less[data-u="${TWO}"]`);
+    T(tag('改：面板带出上次的原因和勾选'), await count('.pv-sheet [data-pv="why"][data-v="level"].on') === 1 && await count('.pv-sheet .pv-mute.on') === 0, await text('.pv-sheet'));
+    await tap('.pv-sheet [data-pv="mute"]'); S.log.length = 0; await tap('.pv-sheet [data-pv="lessok"]');
+    T(tag('勾上私信静音：带 mute=true，读回记时段'), last('PUT /api/games/G1/recap').prefs[TWO].mute === true && await pg.evaluate(([a, t]) => (LESS_IV[a + '>' + t] || []).length === 1, [ME, TWO]), last('PUT /api/games/G1/recap'));
+    S.log.length = 0; await tap('.pv-sheet [data-pv="undo"]');
+    T(tag('撤销：回到改之前（原因还在、不静音）'), JSON.stringify(last('PUT /api/games/G1/recap').prefs[TWO]) === '{"pref":"less","reason":"level","mute":false}', last('PUT /api/games/G1/recap'));
+    if (await count('.pv-sheet')) await tap('.pv-sheet [data-pv="back"]');
     T(tag('返回赛后卡：那一行显示「少遇到」，没有想再约'), await count('.rc.r1 .pv-less') === 1 && await count(`.rc.r1 .pv-again[data-rc="more"][data-u="${TWO}"]`) === 0, await text('.rc.r1'));
     // 想再约 + 完成 → 下周同一时间
     await tap(`.rc.r1 [data-rc="more"][data-u="${HOST}"]`);
