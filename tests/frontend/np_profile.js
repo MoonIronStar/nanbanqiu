@@ -15,7 +15,6 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     const ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
     await pinOldProfile(ctx);
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-    pg.settle = ms => new Promise(r => setTimeout(r, ms));
     const S = { registered: false, regs: [], failNext: null, me: null };
     const J = (r, s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
     await pg.route('https://nanbanqiu.app/**', r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
