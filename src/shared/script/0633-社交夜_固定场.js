@@ -5,8 +5,6 @@ const SN_MINE='nbq_sn_mine';let SN_MEM={};
 function snMine(){try{return snCleanMine(JSON.parse(localStorage.getItem(SN_MINE)||'{}'))}catch(_){return SN_MEM}}
 function snMineSave(m){SN_MEM=snCleanMine(m);try{localStorage.setItem(SN_MINE,JSON.stringify(SN_MEM));return true}catch(_){return false}}   // 存不下（无痕 / 满了）：这次打开期间还在
 const snWdOf=ymd=>SN_WD[new Date(Date.parse(ymd+'T00:00:00Z')).getUTCDay()];
-function snMineEntry(c){const x=snFixed(snMine(),snItems(),c.today,c.now).find(f=>f.next&&f.next.date===c.today);
-  return x?{text:snWord([x.next])+'你的固定场 '+(x.next.start||'')+' '+snName(x.next.venue)}:null}
 function snMineHTML(c){const m=snMine(),a=snAsk(m,c.today,c.now),fx=snFixed(m,snItems(),c.today,c.now);let h='';
   if(a)h+=`<div class="csn-ask" data-no="${a.no}"><small>${esc([a.go===c.today?'今天':a.wd,a.start,a.name].filter(Boolean).join(' · '))}</small><b>下周还去吗？</b><div><button class="csn-btn" data-csn="no" data-no="${a.no}">不去了</button><button class="csn-btn p" data-csn="yes" data-no="${a.no}">还去</button></div></div>`;
   if(fx.length)h+=`<h3 class="csn-day">我的固定场<small>仅本机</small></h3><div class="csn-list fix">${fx.map(f=>{const x=f.next;

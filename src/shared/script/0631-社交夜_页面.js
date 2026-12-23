@@ -4,7 +4,7 @@
  * 今天在前、这周在后；固定场记在本机（0633）。规则全在 0630（纯函数）。这里用城市时间（cwOf）算 today / now，页面开着每分钟重算一次（只在看得见时），切回前台立刻重算。
  * 数据：GET /api/social?days=7&all=1（不用登录；有定位另带 lat / lng / km=30）——今天起 7 天；入口卡和页面共用这一份，带取到的时间，5 分钟内复用。
  *   GET /api/social/<编号> 取详情（下几次、怎么参加、官网）。演示模式用下面的演示数据，不发请求。出任何错只影响这一页和入口卡，不挡首页。
- * 入口：场边（0069 放 <div data-csn-slot>）、发现页（外壳放）。数据回来或时间变了，snFill() 把所有 slot 重画（场边在 Shadow DOM 里，也一起找）。 */
+ * 入口：发现页按天列表（外壳放 <div data-csn-slot>）。数据回来或时间变了，snFill() 把所有 slot 重画。 */
 const NBQ_SOCIAL_ON=nbqFF('NBQ_SOCIAL_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_social');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'})());
 const SN={data:null,at:0,key:'',state:'idle',busy:null,stale:false,view:'list',sel:null,pushed:false,lf:null,grp:null,fit:false,tick:null,
   d:{no:null,state:'loading',s:null,v:null}};
@@ -59,17 +59,20 @@ async function snLoadOne(no){const D=SN.d;D.no=no;D.state='loading';D.s=null;D.v
     else if(r&&r.code==='social_off')D.state='off';else if(r&&(r.status===404||r.code==='not_found'))D.state='gone';else D.state='fail'}
   catch(e){console.error(e);if(D.no===no)D.state='fail'}
   finally{if(D.no===no)snDraw()}}
-// ---- 入口卡（场边、发现共用）：今晚还有能直接去的才有；数字和页面同一个 snSplit ----
+// ---- 入口（发现页按天列表里的一行，12-23 所有者定 A）：收起是「几家 · 几点起」，点开列出当天各场；当天没球局直接展开。数字和页面同一个 snDays ----
 const SN_IC='<svg viewBox="0 0 40 40" aria-hidden="true"><path class="m" d="M14 8A6 6 0 1 0 19.6 16.2A5 5 0 0 1 14 8Z"/><circle class="st" cx="27" cy="9" r="1.1"/><circle class="st" cx="32" cy="14.5" r=".8"/><circle class="b" cx="25" cy="27" r="8.5"/><path class="sm" d="M17.6 23.6c3.1 1.3 4.8 4.5 4.1 7.8M32.4 30.4c-3.1-1.3-4.8-4.5-4.1-7.8"/></svg>';
-function snEntryHTML(){if(!NBQ_SOCIAL_ON||SN.state==='off')return '';const c=snClock(),e=snMineEntry(c)||snEntry(snItems(),c.today,c.now);if(!e)return '';
-  return `<button class="csn-entry" data-csn-open="list"><span class="csn-ic">${SN_IC}</span><span class="csn-et"><b>附近的 Club Social Night</b><small>${esc(e.text)}</small></span><svg class="csn-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`}
-// 电脑场边右栏：多列两三场
-function snRailHTML(){if(!NBQ_SOCIAL_ON||SN.state==='off')return '';const c=snClock(),go=snSplit(snItems(),c.today,c.now).go;if(!go.length)return '';
-  return `<div class="csn-rail"><button class="csn-rh" data-csn-open="list"><span class="csn-ic">${SN_IC}</span><span class="csn-et"><b>附近的 Club Social Night</b><small>${snWord(go)}</small></span></button>${go.slice(0,3).map(x=>`<button class="csn-rr" data-csn-open="${+x.no}"><b>${esc(x.start||'')}</b><span>${esc(snName(x.venue))}</span><small>${esc(snKm(x.km))}</small></button>`).join('')}<button class="csn-rm" data-csn-open="list"><span>查看全部</span><span aria-hidden="true">›</span></button></div>`}
-const snRoots=()=>{const r=[document],h=document.getElementById('sbHost');if(h&&h.shadowRoot)r.push(h.shadowRoot);return r};
-function snFill(){try{snRoots().forEach(r=>r.querySelectorAll('[data-csn-slot]').forEach(s=>{const h=s.dataset.csnSlot==='rail'?snRailHTML():snEntryHTML();if(s._h!==h){s._h=h;s.innerHTML=h}}))}catch(e){console.error(e)}}
+const snDateAt=(c,off)=>snYmdUTC(new Date(Date.parse(c.today+'T00:00:00Z')+off*864e5));
+// kind：day = 手机按天列表（网页这几天都没球局时也用），cell = 网页日程格子
+function snDayHTML(kind,off,empty){if(!NBQ_SOCIAL_ON||SN.state==='off')return '';const c=snClock(),date=snDateAt(c,off),d=snDays(snItems(),c.today,c.now).find(x=>x.date===date);if(!d)return '';
+  const cell=kind==='cell',key=off+'-csn',open=empty||UI.exp.has(key),mine=snFixed(snMine(),snItems(),c.today,c.now).find(f=>f.next&&f.next.date===date),
+    text=mine?'你的固定场 '+(mine.next.start||'')+' '+snName(mine.next.venue):snLine(d.xs,date===c.today?c.now:null),
+    head=`<button class="csn-entry" ${empty?'data-csn-open="list"':`data-exp="${key}" aria-expanded="${open}"`}>${cell?'':`<span class="csn-ic">${SN_IC}</span>`}<span class="csn-et"><b>${cell?'Social Night':'Club Social Night'}</b><small>${esc(text)}</small></span><svg class="csn-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="${empty?'M9 6l6 6-6 6':open?'M6 15l6-6 6 6':'M6 9l6 6 6-6'}"/></svg></button>`;
+  if(!open)return head;
+  if(cell)return head+d.xs.map(x=>`<button class="csn-mini" data-csn-open="${+x.no}"><b>${esc(x.start||'')}</b> ${esc(snName(x.venue))}</button>`).join('');
+  return head+`<div class="csn-list">${d.xs.map(x=>snRow(x,c,{open:true})).join('')}</div>${empty?'':'<button class="csn-link" data-csn-open="list">列表和地图 ›</button>'}`}
+function snFill(){try{document.querySelectorAll('[data-csn-slot]').forEach(s=>{const h=snDayHTML(s.dataset.csnSlot,+s.dataset.off,s.dataset.empty==='1');if(s._h!==h){s._h=h;s.innerHTML=h}})}catch(e){console.error(e)}}
 // 入口位置调用：先用手上的画，旧了在后台再取
-function snSlot(kind){if(!NBQ_SOCIAL_ON)return '';if(!SN.busy&&snStale())setTimeout(()=>snLoad(),0);return `<div class="csn-slot" data-csn-slot="${kind||'entry'}">${kind==='rail'?snRailHTML():snEntryHTML()}</div>`}
+function snSlot(kind,off,empty){if(!NBQ_SOCIAL_ON)return '';if(!SN.busy&&snStale())setTimeout(()=>snLoad(),0);return `<div class="csn-slot${kind==='cell'?' csn-cell':''}" data-csn-slot="${kind}" data-off="${+off}" data-empty="${empty?1:0}">${snDayHTML(kind,+off,empty)}</div>`}
 // ---- 页面 ----
 const snPageHTML=icon=>`<div class="csn-top"><button class="csn-back" data-csn="back" aria-label="返回"><svg><use href="#${icon}"/></svg></button>
   <div class="seg csn-seg" role="tablist" aria-label="列表或地图"><button role="tab" data-csn="view" data-v="list">列表</button><button role="tab" data-csn="view" data-v="map">地图</button></div></div>
@@ -87,7 +90,7 @@ function snDraw(){const pg=document.getElementById('snPage');if(!pg||pg.hidden)r
 function snRow(x,c,o){const v=x.venue||{},name=snName(v),now=x.date===c.today?snTag(x,c.now):'',need=snGroup(x)!=='go',
   place=[v.suburb&&!name.includes(v.suburb)?v.suburb:'',snKm(x.km),x.kind&&x.kind!=='social'?SN_KIND[x.kind]:''].filter(Boolean).join(' · '),
   tags=[...snTags(x).map(t=>`<i>${esc(t)}</i>`),x.change==='moved'?'<i class="amb">改时间</i>':x.change==='extra'?'<i class="amb">加场</i>':''].join('');
-  return `<button class="csn-row${need?' need':''}" data-csn="open" data-no="${+x.no}"><b class="csn-t">${esc(x.start||'—')}</b><span class="csn-m"><span class="csn-n"><b>${esc(name)}</b><small>${esc(snGroup(x)==='no'||(need&&x.fee_visitor==null)?'':snFee(x))}</small></span>
+  return `<button class="csn-row${need?' need':''}" ${o&&o.open?`data-csn-open="${+x.no}"`:`data-csn="open" data-no="${+x.no}"`}><b class="csn-t">${esc(x.start||'—')}</b><span class="csn-m"><span class="csn-n"><b>${esc(name)}</b><small>${esc(snGroup(x)==='no'||(need&&x.fee_visitor==null)?'':snFee(x))}</small></span>
     ${now||place?`<span class="csn-s">${now?`<em>${esc(now)}</em>`:''}${esc((now&&place?' · ':'')+place)}</span>`:''}${o&&o.note?`<span class="csn-s">${esc(o.note)}</span>`:''}${tags?`<span class="csn-chips">${tags}</span>`:''}</span></button>`}
 function snListHTML(){const c=snClock();
   let h=!snReal()?'<p class="csn-stale">演示数据</p>':'';
@@ -169,8 +172,7 @@ function snMinute(){if(document.hidden)return;const g=snSig();if(g===SN.sig)retu
   const d2=document.querySelector('#snDet .csn-dsc');if(b)b.scrollTop=bt;if(d2)d2.scrollTop=dt}
 function snTick(){if(!SN.tick)SN.tick=setInterval(snMinute,6e4)}
 function snVis(){if(document.hidden)return;SN.sig=null;snFill();if(snAt()){snLoad();snDraw()}}
-// 场边在 Shadow DOM 里，点击到 document 时 target 已换成宿主，要从 composedPath 里找入口
-function snClick(e){const o=(e.composedPath?e.composedPath():[e.target]).find(n=>n&&n.dataset&&n.dataset.csnOpen);if(o){e.preventDefault();return snOpen(o.dataset.csnOpen==='list'?null:+o.dataset.csnOpen||null)}
+function snClick(e){const o=e.target.closest('[data-csn-open]');if(o){e.preventDefault();return snOpen(o.dataset.csnOpen==='list'?null:+o.dataset.csnOpen||null)}
   const b=e.target.closest('[data-csn]');if(!b||!b.closest('#snPage'))return;const k=b.dataset.csn;
   if(k==='back'||k==='close')return snLeave();if(k==='reload')return snLoad(true);if(k==='reone')return snLoadOne(SN.d.no);
   if(k==='open'){SN.dPushed=true;return snGo(+b.dataset.no)}
