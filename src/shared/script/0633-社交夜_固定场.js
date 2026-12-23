@@ -1,13 +1,10 @@
 /* ===== 收藏的场（代码里沿用固定场的名字）+ 详情底部的主按钮 =====
  * 收藏只记在本机（nbq_sn_mine），不通知任何人、不写服务器、不用登录；主动退出登录时清掉（同一台手机换人不带过去）。
- * 规则纯函数在 0630；页面在 0631，这里管本机记录、收藏列表、分享和主按钮。 */
+ * 规则纯函数在 0630；页面在 0631，这里管本机记录、分享和主按钮（收藏的在发现页当段排最前）。 */
 const SN_MINE='nbq_sn_mine';let SN_MEM={};
 function snMine(){try{return snCleanMine(JSON.parse(localStorage.getItem(SN_MINE)||'{}'))}catch(_){return SN_MEM}}
 function snMineSave(m){SN_MEM=snCleanMine(m);try{localStorage.setItem(SN_MINE,JSON.stringify(SN_MEM));return true}catch(_){return false}}   // 存不下（无痕 / 满了）：这次打开期间还在
 const snWdOf=ymd=>SN_WD[new Date(Date.parse(ymd+'T00:00:00Z')).getUTCDay()];
-function snMineHTML(c){const fx=snFixed(snMine(),snItems(),c.today,c.now);if(!fx.length)return '';
-  return `<h3 class="csn-day">我的收藏<small>仅本机</small></h3><div class="csn-list fix">${fx.map(f=>{const x=f.next;
-    return x?snRow(x,c,{note:snDay(x.date,c,x)}):`<button class="csn-row" data-csn="open" data-no="${f.no}"><b class="csn-t">${esc(f.start||'—')}</b><span class="csn-m"><span class="csn-n"><b>${esc(f.name)}</b></span><span class="csn-s">下次时间待定</span></span></button>`}).join('')}</div>`}
 // 这场最近的下一次（今天还没结束的优先）
 const snTarget=(c,tonight,nowT,up)=>{if(tonight&&snPhase(tonight,c.now)!=='over')return tonight;const n=nowT||up;return n?Object.assign({date:c.today},n):null};
 // 底部只有一个主按钮

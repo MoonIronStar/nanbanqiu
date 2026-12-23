@@ -1,5 +1,6 @@
-/* Club Social Night 手机外壳：整屏二级页盖住底栏（同地图、看球）；详情整页盖在列表上面 */
-.csn-page{position:absolute;inset:0;z-index:60;padding-top:var(--sb)}
+/* Club Social Night 手机外壳：详情整屏盖住底栏（同地图、看球） */
+.csn-page{position:absolute;inset:0;z-index:60}
 .csn-det{position:absolute;inset:0;padding-top:var(--sb);z-index:1}
-#calView .csn-slot{margin:14px 0 6px}
-.csn-card,.csn-mce{box-shadow:0 8px 24px rgba(0,0,0,.12)}
+/* 俱乐部行不填白，和球友局拉开 */
+.glist .gr.row-csn{border:0;background:#F6F8F6}
+.glist .gr.row-csn.fav{background:var(--gss)}
