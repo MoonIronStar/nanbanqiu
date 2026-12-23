@@ -23,6 +23,7 @@ const BODY = {
   'pwa/script/0285-视口.js': [1, '?dbg 调试读数'],
   'pwa/script/0286-键盘时间线.js': [2, '键盘实验开关的调试条'],
   'web/script/0260-分享球员卡.js': [1, '离屏画图，当场移除'],
+  'shared/script/0602-邀请分享图.js': [1, '离屏画邀请图，画完当场移除'],
 };
 const ATTACH = /body\)?\s*\.\s*(?:appendChild|append|prepend|insertBefore|insertAdjacentHTML|insertAdjacentElement)\s*\(/g;
 const got = Object.fromEntries(files.filter(f => !f.rel.startsWith('admin/')).map(f => [f.rel, (f.s.match(ATTACH) || []).length]).filter(x => x[1]));
