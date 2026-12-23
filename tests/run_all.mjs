@@ -77,6 +77,7 @@ add('static', 'static/txpool_guard', ['node', path.join(HERE, 'static/txpool_gua
 add('static', 'static/legal_pages', ['node', path.join(HERE, 'static/legal_pages.mjs'), DIR], { pass: [/legal_pages: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/sb_topics_v2', ['node', path.join(HERE, 'static/sb_topics_v2.mjs'), DIR], { pass: [/sb_topics_v2: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/notif_kind_cover', ['node', path.join(HERE, 'static/notif_kind_cover.mjs'), DIR], { pass: [/notif_kind_cover: \d+ passed, 0 failed/], timeout: 60 });
+add('static', 'static/settle_guard', ['node', path.join(HERE, 'static/settle_guard.mjs'), DIR], { pass: [/settle_guard: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/domain_origin', ['node', path.join(HERE, 'static/domain_origin.mjs'), DIR], { pass: [/domain_origin: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/admin_perms', ['node', path.join(HERE, 'static/admin_perms.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/qr_encode', ['node', path.join(HERE, 'static/qr_encode.mjs'), DIR], { pass: [/qr_encode: \d+ 通过, 0 失败/], timeout: 60 });
@@ -151,7 +152,8 @@ add('frontend', 'frontend/late_join', ['node', '-r', PRELOAD, path.join(HERE, 'f
 add('frontend', 'frontend/citytz', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/citytz.js')], { pass: [/citytz: \d+ 通过, 0 失败/], timeout: 400 });   // 非墨尔本手机发 / 改 / 邀约 = 墨尔本时间（#997）
 add('frontend', 'frontend/layout_tz', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/layout_tz.js')], { pass: [/layout_tz: \d+ passed, 0 failed/], timeout: 400 });   // 排版守卫：非墨尔本时区 × 窄屏，卡片文字不压住（11-09 逃逸）
 add('frontend', 'frontend/layout_tz@citytz', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/layout_tz.js')], { env: { NBQ_CITYTZ: '1' }, pass: [/layout_tz: \d+ passed, 0 failed/], timeout: 400 });
-add('frontend', 'frontend/input_visible', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/input_visible.js')], { pass: [/input_visible: \d+ passed, 0 failed/], timeout: 900 });   // 键盘弹出时每个弹层输入框都看得见、点得到；12-15 600→900：#1379 三开关默认开后 CI 实测 585s，#1422 两次 600s 超时（拆分另议，R019 后续）
+add('frontend', 'frontend/input_visible', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/input_visible.js')], { pass: [/input_visible: \d+ passed, 0 failed/], timeout: 900, env: { NBQ_IV_PART: '1/2' } });   // 键盘弹出时每个弹层输入框都看得见、点得到；#1743 分两份并行（unit/input_visible_parts 守两份都在）
+add('frontend', 'frontend/input_visible_2', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/input_visible.js')], { pass: [/input_visible: \d+ passed, 0 failed/], timeout: 900, env: { NBQ_IV_PART: '2/2' } });
 add('frontend', 'frontend/paper_consistency', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/paper_consistency.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 默认印色纸白：各处真实渲染像素一致
 add('frontend', 'frontend/side_scroll', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_scroll.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 场边整页上移 / 卡顿回归
 add('frontend', 'frontend/kb_timeline', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_timeline.js')], { pass: [/kb_timeline: \d+ 通过, 0 失败/], timeout: 180 });   // 键盘逐帧时间线记录器 + iOS 键盘保真替身（Issue #951 P0，只测量）

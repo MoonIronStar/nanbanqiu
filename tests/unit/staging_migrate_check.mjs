@@ -196,7 +196,12 @@ T('prod-check 在不要审批的 production 环境', /^    environment: producti
 T('prod-check 对库只有一条 select', chk.split('\n').filter(l => /\bpsql "/.test(l)).length === 1 && /-c "select version from schema_migrations"/.test(chk));
 T('auto-prod 只在 action=run 时跑', /if: github\.event_name == 'push' && needs\.prod-check\.outputs\.action == 'run'/.test(auto2) && /environment: production-migrate/.test(auto2));
 T('auto-prod 执行前 --final 再判一次', /--auto-prod --final/.test(auto2) && auto2.indexOf('--auto-prod') < auto2.indexOf('-- auto-prod: $f'));
-T('手动只读核对（target=check）：不跑测试库作业、不进要审批的环境', /options: \[staging, production, check\]/.test(YML) && /inputs\.target == 'staging'/.test(job('migrate')) && /inputs\.target == 'check'/.test(chk));
+T('手动只读核对（target=check）：不跑测试库作业、不进要审批的环境', /options: \[staging, production, check[,\]]/.test(YML) && /inputs\.target == 'staging'/.test(job('migrate')) && /inputs\.target == 'check'/.test(chk));
+// 12-23 执行前备份的演练（target=backup-drill / backup-rls）：演练只碰测试库；正式库只读事务，用 apply 同一个环境的账号
+{ const dr = job('backup-drill'), rl = job('backup-rls');
+  T('backup-drill 只在 target=backup-drill 跑、只进 staging 环境、不碰正式库连接串', /inputs\.target == 'backup-drill'/.test(dr) && /^    environment: staging$/m.test(dr) && !/NBQ_DB_URL_PROD/.test(dr) && /migrate_backup\.mjs --drill/.test(dr));
+  T('backup-rls 只跑 --rls-check（只读），正式库用 production-migrate 的账号', /inputs\.target == 'backup-rls'/.test(rl) && /env: production-migrate/.test(rl) && /--rls-check=/.test(rl) && !/--drill|psql "/.test(rl));
+  T('新增的两个 target 不会让 migrate / plan / prod-check 跑', !/backup-/.test(job('migrate').split('\n').find(l => /^    if:/.test(l)) || '') && !/backup-/.test(chk.split('\n').find(l => /^    if:/.test(l)) || '') && !/backup-/.test(job('plan').split('\n').find(l => /^    if:/.test(l)) || '')); }
 // #1264 独立复核补的两处（变异存活）：去掉任一保护，上面的断言原来都还是绿的
 T('auto-prod 执行每个文件前要求测试库已记录', /grep -qxF "\$\{f%\.sql\}" \/tmp\/stg\.txt \|\| \{[^}]*exit 1/.test(auto2));
 T('测试库迁移失败时 prod-check 仍要跑（好 @ 人）', /if: \$\{\{ !cancelled\(\) && /.test(chk));
@@ -337,5 +342,12 @@ select 'create function c3()';`);
   const bad = vs.flatMap((v, i) => overwriteIssues({ todo: [v + '.sql'], applied: new Set(vs.slice(0, i)), fileOf: real }).issues);
   T(`真实迁移（${vs.length} 个）按编号顺序执行：没有误拦`, bad.length === 0, bad);
 }
+
+// —— 过时的审批说法不许回来（复盘 A1；现状 = ADR 0012 补充 15：不人工批）。ADR、决定台账、历史归档记当时的事，不查
+{ const OLD = [/撤不回的?(迁移)?[^。\n]{0,6}(走|留)人工批/, /撤不回的[^。\n]{0,6}(先等|要|停在)[^。\n]{0,40}批/, /批准前请看/, /正式库由所有者跑/, /含数据库改动的 PR（先在正式库跑迁移/, /撤不回迁移批准后/, /撤不回的[（(][^）)\n]*[）)][^。\n]{0,8}(等|要)[^。\n]{0,10}批/, /批准后才执行/];
+  const files = execFileSync('git', ['-c', 'core.quotepath=off', 'ls-files', 'tools', '.github', '.claude/skills', 'docs', '*.md'], { cwd: DIR, encoding: 'utf8' }).split('\n')
+    .filter(f => /\.(md|mjs|sh|yml)$/.test(f) && !/(^|\/)(adr|历史|复盘|owner_todos)\/|决定台账|_历史|逃逸缺陷|escapes/.test(f));
+  const hits = files.flatMap(f => { const t = fs.readFileSync(path.join(DIR, f), 'utf8'); return OLD.filter(r => r.test(t)).map(r => f + ' ' + r.source) });
+  T('当前文档 / 提示里没有过时的「迁移要人批」说法', files.length > 50 && !hits.length, hits) }
 
 console.log(`staging_migrate_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

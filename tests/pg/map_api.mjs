@@ -9,7 +9,7 @@ const c = startCluster(); let pool;
 try {
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
-  const again = ['20261228_map_api', '20261229_map_rate_day', '20261230_map_court', '20261231_map_name_60', '20270106_map_import', '20270111_map_admin_merge', '20270112_pref_export_v3'].flatMap(f => loadSchema(c, 'nbq', path.join(DIR, `server/migrations/${f}.sql`)));   // 按顺序重跑：后一个替换了前一个的函数
+  const again = ['20261228_map_api', '20261229_map_rate_day', '20261230_map_court', '20261231_map_name_60', '20270106_map_import', '20270111_map_admin_merge', '20270112_pref_export_v3', '20270130_map_admin_unmerge_edit'].flatMap(f => loadSchema(c, 'nbq', path.join(DIR, `server/migrations/${f}.sql`)));   // 按顺序重跑：后一个替换了前一个的函数
   T('迁移可以重复运行', !again.length, again.slice(0, 3));
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const one = async (s, p) => (await pool.query(s, p)).rows[0];
@@ -156,7 +156,7 @@ try {
     await pool.query(`update map_places set status = 'merged', merged_into = $1 where id = $2`, [q.id, old.id]);
     await pool.query(`update map_places set submitted_by = $1 where id = $2`, [B, q.id]);   // 有提交人：合并已上线的点也不该再通知
     await pool.query(`insert into map_place_sources(source, ref, place_id, tier) values ('osm', 'osm:way/1', $1, 'A')`, [q.id]);
-    const qp = (await one(`insert into sb_posts(user_id, city, body, topic_id, floor, forever, status) values ($1,'melb','重复点上的感受','walls',98,true,'visible') returning id`, [B])).id;
+    const qp = (await one(`insert into sb_posts(user_id, city, body, topic_id, floor, forever, status, photo_count) values ($1,'melb','重复点上的感受','walls',98,true,'visible',1) returning id`, [B])).id;
     await pool.query(`insert into map_place_posts(post_id, place_id) values ($1,$2)`, [qp, q.id]);
     await pool.query(`update map_places set cover_post_id = $1 where id = $2`, [qp, q.id]);
     await pool.query(`update map_places set cover_post_id = null where id = $1`, [p1.id]);
@@ -183,7 +183,35 @@ try {
     T('下线', (await rev(op, h.id, 'hide')).ok);
     r = await rev(op, h.id, 'merge', { into: p1.id });
     T('已下线的点也能合并', r.ok && r.r.status === 'merged', r);
-    await pool.query(`update map_places set cover_post_id = null where id = $1`, [p1.id]);
+    // ---- 撤销合并、改信息（20270130，所有者 12-23：合错了不用写 SQL 改回，已上线的点改名字 / 费用 / 灯光不用写迁移）----
+    lv = await vw(`select admin_map_list('wall', 'merged') as r`);
+    { const x = lv.ok && lv.r.find(z => z.id === q.id), y = lv.ok && lv.r.find(z => z.id === old.id);
+      T('已合并列表：带合并目标、能搬回几条感受', x && +x.into.no === +p1.no && x.into.id === p1.id && x.moved === 1 && y && y.into.id === p1.id && y.moved === 0, lv.ok ? lv.r : lv) }
+    T('撤销合并：只对已合并的点', err(await rev(op, p1.id, 'unmerge'), 'state_changed'));
+    const nN = +(await one(`select count(*) n from notifications`)).n;
+    r = await rev(op, q.id, 'unmerge');
+    T('撤销合并：回到已上线、不再指向目标', r.ok && r.r.status === 'verified' && (await one(`select merged_into from map_places where id=$1`, [q.id])).merged_into === null, r);
+    T('撤销合并：合并时搬走的感受搬回来', (await one(`select place_id, moved_from from map_place_posts where post_id=$1`, [qp])).place_id === q.id
+      && (await one(`select moved_from from map_place_posts where post_id=$1`, [qp])).moved_from === null);
+    T('撤销合并：封面跟着照片回来，目标不再用它当封面', (await one(`select cover_post_id from map_places where id=$1`, [q.id])).cover_post_id === qp
+      && (await one(`select cover_post_id from map_places where id=$1`, [p1.id])).cover_post_id !== qp);
+    T('撤销合并：来源编号还在它身上（收集器重跑认得出、不会再导入）', (await one(`select place_id from map_place_sources where ref='osm:way/1'`)).place_id === q.id);
+    T('撤销合并：别的点不受影响（更早并进来的仍并在目标上）、不发通知', (await one(`select merged_into from map_places where id=$1`, [old.id])).merged_into === p1.id
+      && +(await one(`select count(*) n from notifications`)).n === nN);
+    r = await get(anon, q.no); T('撤销后打开它：是它自己，不再跳走', r.ok && !r.r.moved_to && +r.r.place.no === +q.no, r);
+    T('撤销后可以再合并（又记下感受来处）', (await rev(op, q.id, 'merge', { into: p1.id })).ok && (await one(`select moved_from from map_place_posts where post_id=$1`, [qp])).moved_from === q.id
+      && (await rev(op, q.id, 'unmerge')).ok);
+    r = await rev(op, q.id, 'edit', { name: '改过的名字', kind: 'spot' });
+    T('改信息：名字、类型直接改，状态不动', r.ok && r.r.status === 'verified' && (await one(`select name, kind from map_places where id=$1`, [q.id])).name === '改过的名字'
+      && (await one(`select kind from map_places where id=$1`, [q.id])).kind === 'spot', r);
+    T('改信息：名字最多 60 字、类型必须是本层的、取值不对的客观信息被挡', err(await rev(op, q.id, 'edit', { name: '墙'.repeat(61) }), 'invalid')
+      && err(await rev(op, q.id, 'edit', { kind: 'court' }), 'invalid') && err(await rev(op, q.id, 'edit', { attrs: { fee: 'free' } }), 'invalid'));
+    T('改信息：名字清空 = 按区和类型显示', (await rev(op, q.id, 'edit', { name: '' })).ok && (await one(`select name from map_places where id=$1`, [q.id])).name === null);
+    T('改信息：只对已上线 / 已下线的点（已合并、待审核的不行）', err(await rev(op, old.id, 'edit', { name: 'x' }), 'state_changed'));
+    T('改信息：已下线的点也能改，仍是已下线', (await rev(op, q.id, 'hide')).ok && (await rev(op, q.id, 'edit', { name: '下线时改' })).ok
+      && (await one(`select status, name from map_places where id=$1`, [q.id])).status === 'hidden');
+    T('改信息：没有地图权限的后台账号不能改', !(await vwAsAdmin(`select admin_map_review('${q.id}', 'edit', '{"name":"y"}')`)).ok && (await one(`select name from map_places where id=$1`, [q.id])).name === '下线时改');
+    await pool.query(`update map_places set cover_post_id = null where id = any($1)`, [[p1.id, q.id]]);
     await pool.query(`delete from map_place_posts where post_id = $1`, [qp]); await pool.query(`delete from sb_posts where id = $1`, [qp]);
   }
 
