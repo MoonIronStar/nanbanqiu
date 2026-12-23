@@ -1,0 +1,1 @@
+{"id": "avail-sender-deploy", "title": "开「留个时间」正式开关前，部署一次发送程序（新增引荐 / 约好了 / 有一局三种推送文字与发送前作废，代码在 server/notify/）；步骤见 开发规矩.md，需带 --expect=指纹", "blocks": "正式站打开 NBQ_AVAIL_ON（#1676）"}
