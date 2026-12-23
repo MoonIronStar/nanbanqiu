@@ -13,6 +13,8 @@ SHA=$(git rev-parse --verify -q "$REF^{commit}") || { git fetch -q origin main 2
 changed() {
   if git rev-parse -q --verify "$SHA^2" >/dev/null; then
     local B=; git merge-base --is-ancestor "$SHA" origin/main 2>/dev/null || B=$(git merge-base "$SHA" origin/main 2>/dev/null)
+    # 12-22：sync_main 的「合并 origin/main，为快进合并做准备」提交快进进 main 后，^2 是旧 main：和 ^2 比才是 PR 自己的改动（对 ^1 比得到的是 main 带来的，smoke 误报 ❌）
+    [ -z "$B" ] && git log -1 --format=%s "$SHA" | grep -q '^合并 origin/main' && B="$SHA^2"
     git -c core.quotepath=off diff --name-only "${B:-$SHA^1}" "$SHA"
   else git -c core.quotepath=off diff-tree --no-commit-id --name-only -r --root "$SHA"; fi 2>/dev/null
 }

@@ -71,6 +71,7 @@ add('static', 'static/check', ['node', path.join(HERE, 'static/check.mjs'), DIR]
 add('static', 'static/api_err', ['node', path.join(HERE, 'static/api_err.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/worker_runtime_guard', ['node', path.join(HERE, 'static/worker_runtime_guard.mjs'), DIR], { pass: [/worker_runtime_guard: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/xss_static', ['node', path.join(HERE, 'static/xss_static.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
+add('static', 'static/float_guard', ['node', path.join(HERE, 'static/float_guard.mjs'), DIR], { pass: [/float_guard: \d+ passed, 0 failed/], timeout: 60 });
 // 事务池守卫（#136）：server/ 里不许出现会话级 SET / LISTEN / 会话级 advisory lock / 命名预处理语句
 add('static', 'static/txpool_guard', ['node', path.join(HERE, 'static/txpool_guard.mjs'), DIR], { pass: [/txpool_guard: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/legal_pages', ['node', path.join(HERE, 'static/legal_pages.mjs'), DIR], { pass: [/legal_pages: \d+ passed, 0 failed/], timeout: 60 });
@@ -119,6 +120,7 @@ add('pg', 'pg/jobs', ['node', path.join(HERE, 'pg/jobs.mjs')], { pass: [/\d+ pas
 add('frontend', 'frontend/e2e_fullstack', ['node', path.join(HERE, 'e2e/fullstack.mjs')], { db: true, pass: [/fullstack: \d+ 通过, 0 失败/], timeout: 600 });
 add('frontend', 'frontend/e2e_admin_login', ['node', path.join(HERE, 'e2e/admin_login.mjs')], { db: true, pass: [/admin_login: \d+ 通过, 0 失败/], timeout: 600 });   // #27 B1 后台真登录 + 真模式外壳（真页面 ↔ 真 handleAdmin ↔ 真 PostgreSQL）；放 frontend 档：CI 的浏览器档才有 Chromium + PostgreSQL
 add('frontend', 'frontend/e2e_admin_ops', ['node', path.join(HERE, 'e2e/admin_ops.mjs')], { db: true, pass: [/admin_ops: \d+ 通过, 0 失败/], timeout: 600 });   // #27 第 4 步起：后台真数据页的处理操作（真页面 ↔ 真 handleAdmin ↔ 真 PostgreSQL）
+add('frontend', 'frontend/e2e_admin_social', ['node', path.join(HERE, 'e2e/admin_social.mjs')], { db: true, pass: [/admin_social: \d+ 通过, 0 失败/], timeout: 600 });   // #1621 上线的俱乐部活动能撤回
 add('frontend', 'frontend/e2e_growth', ['node', path.join(HERE, 'e2e/growth.mjs')], { db: true, pass: [/growth_e2e: \d+ 通过, 0 失败/], timeout: 600 });   // 我的网球手帐 #992 ADR 0025 端到端：赛后「好了」→ 第二步记下 → 库里有、顶部卡消失、详情行变
 add('frontend', 'frontend/e2e_sw_selfdestruct', ['node', path.join(HERE, 'e2e/sw_selfdestruct.mjs')], { pass: [/sw_selfdestruct: \d+ 通过, 0 失败/], timeout: 300 });   // #509 自毁 SW：真 Chromium 里换掉 /sw.js → 缓存清光、注销、只刷新一次、登录态保留、不死循环
 // 推送积压模拟（#136 第 5 步）：1000 条待发 → 每轮 200 条、一条不丢不重、不插队
@@ -149,7 +151,8 @@ add('frontend', 'frontend/late_join', ['node', '-r', PRELOAD, path.join(HERE, 'f
 add('frontend', 'frontend/citytz', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/citytz.js')], { pass: [/citytz: \d+ 通过, 0 失败/], timeout: 400 });   // 非墨尔本手机发 / 改 / 邀约 = 墨尔本时间（#997）
 add('frontend', 'frontend/layout_tz', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/layout_tz.js')], { pass: [/layout_tz: \d+ passed, 0 failed/], timeout: 400 });   // 排版守卫：非墨尔本时区 × 窄屏，卡片文字不压住（11-09 逃逸）
 add('frontend', 'frontend/layout_tz@citytz', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/layout_tz.js')], { env: { NBQ_CITYTZ: '1' }, pass: [/layout_tz: \d+ passed, 0 failed/], timeout: 400 });
-add('frontend', 'frontend/input_visible', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/input_visible.js')], { pass: [/input_visible: \d+ passed, 0 failed/], timeout: 900 });   // 键盘弹出时每个弹层输入框都看得见、点得到；12-15 600→900：#1379 三开关默认开后 CI 实测 585s，#1422 两次 600s 超时（拆分另议，R019 后续）
+add('frontend', 'frontend/input_visible', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/input_visible.js')], { pass: [/input_visible: \d+ passed, 0 failed/], timeout: 900, env: { NBQ_IV_PART: '1/2' } });   // 键盘弹出时每个弹层输入框都看得见、点得到；#1743 分两份并行（unit/input_visible_parts 守两份都在）
+add('frontend', 'frontend/input_visible_2', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/input_visible.js')], { pass: [/input_visible: \d+ passed, 0 failed/], timeout: 900, env: { NBQ_IV_PART: '2/2' } });
 add('frontend', 'frontend/paper_consistency', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/paper_consistency.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 默认印色纸白：各处真实渲染像素一致
 add('frontend', 'frontend/side_scroll', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side_scroll.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 场边整页上移 / 卡顿回归
 add('frontend', 'frontend/kb_timeline', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_timeline.js')], { pass: [/kb_timeline: \d+ 通过, 0 失败/], timeout: 180 });   // 键盘逐帧时间线记录器 + iOS 键盘保真替身（Issue #951 P0，只测量）
@@ -229,15 +232,17 @@ if (args.changed) {
   const ref = args.changed === true ? '' : String(args.changed);
   if (ref && !/^[\w.\/~^@-]+$/.test(ref)) { console.error('--changed=<ref> 的 ref 不合法：' + ref); process.exit(2) }
   const git = c => execSync('git -c core.quotePath=false ' + c, { cwd: DIR, encoding: 'utf8' }).split('\n').filter(Boolean);
+  // #1283：和分叉点比，不和 ref 直接比——分支落后时 ref 上别人的改动会被算成「我改的」，整套浏览器测试白跑（仍含未提交改动）
+  let from = ref; if (ref) { try { from = execFileSync('git', ['merge-base', ref, 'HEAD'], { cwd: DIR, encoding: 'utf8', env: cleanGitEnv(), stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { /* 浅克隆没有共同祖先：直接用 ref */ } }
   let files;
-  try { files = ref ? git('diff --name-only ' + ref) : [...new Set([...git('diff --name-only HEAD'), ...git('ls-files -o --exclude-standard')])] }
+  try { files = ref ? git('diff --name-only ' + from) : [...new Set([...git('diff --name-only HEAD'), ...git('ls-files -o --exclude-standard')])] }
   catch (e) { console.error('--changed 读不到 git 改动：' + String(e.message).split('\n')[0]); process.exit(2) }
   if (!files.length) { console.log('--changed：没有改动。' + (args.failed ? '' : '没有要跑的测试。')); if (!args.failed) process.exit(0) }
   else {
     CHG = selectByChanged(files, { smoke: !!args.smoke }); CHG.n = files.length; CHG.files = files;
     // 回归测试也按改动挑（11-04，规则见 select.mjs 末尾）：改到的函数 / id 被哪个回归测试用到，就在快速档里也跑它
     try {
-      const diff = execSync('git -c core.quotePath=false diff -U3 ' + (ref || 'HEAD') + ' -- src server', { cwd: DIR, encoding: 'utf8', maxBuffer: 1 << 28 });
+      const diff = execSync('git -c core.quotePath=false diff -U3 ' + (from || 'HEAD') + ' -- src server', { cwd: DIR, encoding: 'utf8', maxBuffer: 1 << 28 });
       const rd = path.join(HERE, 'regression'), srcs = Object.fromEntries(fs.readdirSync(rd).filter(f => f.endsWith('.js')).map(f => ['regression/' + f.replace(/\.js$/, ''), fs.readFileSync(path.join(rd, f), 'utf8')]));
       CHG.reg = regressionHits(touchedNames(diff), srcs);
     } catch { CHG.reg = [] }
