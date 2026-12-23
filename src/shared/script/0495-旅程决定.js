@@ -58,3 +58,7 @@ const NBQ_JN_COPY={
   share:{t:'发给微信好友或群',s:'对方收到的是这场球局的卡片',steps:['点右上角 <b>···</b>','选「发送给朋友」或「分享到群聊」'],btn:'知道了'},
   push:{soft:{t:'球友回复，马上知道',btn:'开启通知',later:'暂不'},denied:{t:'通知被关掉了',btn:'我已打开',later:'稍后'}},
   geo:{soft:{t:'发现附近的球局',btn:'使用我的位置',later:'手动选择'},denied:{t:'打开位置'}}};
+// 开关开：通知入口的短版文字（标题 + 按钮就说完了）。关着时状态表一字不动
+if(NBQ_JOURNEY_ON&&typeof NBQ_NOTIF_UI!=='undefined'){const U=NBQ_NOTIF_UI;
+  delete U.ask.card.s;delete U.need_install.card.s;delete U.need_install.card.old.s;delete U.denied.card.s;delete U.wechat.applied.p;
+  U.wechat.card={t:'微信里收不到提醒',b:'怎么换',a:'wxguide',ic:'i-share'}}

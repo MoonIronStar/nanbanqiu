@@ -68,7 +68,7 @@ T('文案表：放到桌面 / 分享 / 通知 / 定位都有标题', [CP.install
 // ---- 服务器写失败 / 读不到账号记录：接线文件放进假环境跑 ----
 for (const [name, post] of [['接口拒绝（网络错）', () => Promise.reject(new Error('x'))], ['接口回失败', () => Promise.resolve({ ok: false, status: 500 })]]) {
   const store = {}, ls = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v) } };
-  const w = vm.createContext({ nbqFF: () => true, NBQ_ENV: 'staging', localStorage: ls, sessionStorage: ls, navigator: { userAgent: 'iPhone' }, document: { addEventListener() { }, querySelectorAll: () => [], querySelector: () => null }, Image: class { }, setTimeout: () => 0, ME: { id: 'u1' }, NBQ_NET: { post }, track: () => { }, NBQ_PROMPT_OPEN: 'o' });
+  const w = vm.createContext({ nbqFF: () => true, NBQ_ENV: 'staging', localStorage: ls, sessionStorage: ls, navigator: { userAgent: 'iPhone' }, document: { addEventListener() { }, querySelectorAll: () => [], querySelector: () => null, documentElement: { classList: { add() { } } } }, Image: class { }, setTimeout: () => 0, ME: { id: 'u1' }, NBQ_NET: { post }, track: () => { }, NBQ_PROMPT_OPEN: 'o' });
   vm.runInContext(src, w); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/pwa/script/0264-旅程接线.js'), 'utf8'), w);
   vm.runInContext("nbqJnEvent('push','shown');nbqJnEvent('push','dismiss')", w); await new Promise(r => setTimeout(r, 20));
   const h = vm.runInContext("nbqJnHist('push')", w), me = vm.runInContext('ME.prompts.push', w);

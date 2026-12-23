@@ -15,15 +15,13 @@
 .a2v-p svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .a2v-p b{display:block;font-size:15.5px;font-weight:600}
 .a2v-p span{display:block;margin-top:2px;font-size:13.5px;line-height:1.4;color:var(--ink2)}
-.a2v-more{width:100%}.a2v-more summary{list-style:none;cursor:pointer;min-height:44px;line-height:44px;font-size:14px;color:var(--mut)}.a2v-more summary::-webkit-details-marker{display:none}
-.a2v-more summary::after{content:" ›"}.a2v-more[open] summary::after{content:""}.a2v-more .pdsteps{text-align:left}.a2v.bm:has(.a2v-more[open]) .a2v-home{display:none}
-.a2v.bm .a2v-home{margin-bottom:4px}
-.a2v>.a2v-s:last-child{margin-bottom:18px}
-.pushcard b{text-wrap:balance}
 .a2v-s.tight{margin-top:6px;font-size:14.5px;color:var(--mut)}
 .a2v-l{display:block;margin:2px auto 0;height:44px;padding:0 16px;border:0;background:none;color:var(--ink2);font:inherit;font-size:15px;cursor:pointer;border-radius:12px}
-.a2v-fine{margin:12px 0 4px;text-align:center;font-size:12.5px;line-height:1.5;color:var(--mut)}
-.a2v-q{margin:16px 6px 0;font-size:14px;font-weight:600;color:var(--ink)}
+.a2v-fine{margin:12px 0 4px;font-size:12.5px;line-height:1.5;color:var(--mut)}
+.a2v-card{width:100%;margin-top:20px;padding:14px 16px;border-radius:16px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);display:flex;gap:14px;align-items:center;text-align:left}
+.a2v-card img{width:46px;height:46px;border-radius:22.37%;flex:none}
+.a2v-card b{display:block;font-size:15.5px}.a2v-card span{font-size:13px;color:var(--mut)}
+
 /* 演示：iPhone Safari 最下面那一排。简化画法，不用真实截图（iOS 版本一变就过时） */
 .a2d{position:relative;width:100%;height:204px;margin-top:14px;border-radius:22px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden;text-align:left;cursor:pointer;touch-action:manipulation}
 .a2d-pg{position:absolute;inset:0;padding:20px 18px}
@@ -84,7 +82,7 @@
 #sheet .a2v-end~.a2v-l{margin-top:10px;height:44px;font-size:14px;color:var(--mut)}#sheet .a2v-end~.a2v-l::after{content:" ›"}   /* 登录前拦截的出口：次要文字链（比步骤卡弱一档），尾巴一个「›」表示会往前走，不是说明文字 */
 .pd-tg.on::before{animation:none;opacity:1}.pd-tg.on i{animation:none;transform:translateX(18px)}
 @media (max-height:760px){.a2d{height:188px}.a2v-app em{top:-5px}.a2v-c{margin-top:8px}.a2v-home{height:auto;padding:14px}.a2v-home .a:nth-child(-n+4){display:none}.a2v-dock{display:none}   /* 矮屏（iPhone SE 等）：只留一排图标，南伴球图标完整露出；之前固定高度 150px 把第二排图标切掉半截，还和下面的按钮挤在一起（11-27 真机） */.a2v-ic{width:68px;height:68px}.a2v-ic.sm{width:48px;height:48px}.a2v-t{margin-top:12px}.a2v-t.sm{margin-top:8px}}
-@media (max-width:350px){.a2v-c b{font-size:11.5px}.a2v-c li{gap:4px;padding:0}.a2v-c i{width:16px;height:16px;font-size:10px}.a2d-lp{width:56px;gap:2px}.a2d-rp{width:36px}.a2d-bar{gap:5px}.a2d-url{padding-right:6px}.a2d-url em{font-size:12px}}   /* 320 宽（旧 SE）：步骤条两条都单行，地址栏不被「≡」的圈压住（12-22） */
+@media (max-width:350px){.a2v-c{grid-template-columns:repeat(2,minmax(0,1fr))}.a2v-c b{font-size:12px;white-space:normal;text-wrap:balance}.a2v-c li{gap:4px}}
 @media (prefers-reduced-motion:reduce){   /* 不自动播放：点哪一条步骤，演示就停在哪一步；切换不带过渡 */
   .a2d *,.a2d *::after,.a2v-c::before,.a2v-c li,.a2v-c li::after,.a2v-c i,.a2v-26,.a2v-app em,.a2v-home .me{animation:none!important;transition:none!important}}
 /* 通知引导：锁屏通知预览（一层暗示还有更多）+ 被关掉后的三步图标 */
@@ -136,9 +134,17 @@
 .gd-path span{background:var(--bg);color:var(--ink);border-radius:12px;padding:0 12px;font-size:14.5px;font-weight:600;line-height:30px}
 .gd-path i{font-style:normal;color:var(--dim);font-size:15px}
 .gd-t2{display:block;margin-top:10px;font-size:16px;font-weight:600;line-height:1.4}
+/* ---- 提醒系统 v2（开关开时 <html> 带 jn-on）：新元素直接写；改到原有元素的挂在 .jn-on 下，开关关时样式不变 ---- */
+.a2v-more{width:100%}.a2v-more summary{list-style:none;cursor:pointer;min-height:44px;line-height:44px;font-size:14px;color:var(--mut)}.a2v-more summary::-webkit-details-marker{display:none}
+.a2v-more summary::after{content:" ›"}.a2v-more[open] summary::after{content:""}.a2v-more .pdsteps{text-align:left}.a2v.bm:has(.a2v-more[open]) .a2v-home{display:none}
+.a2v.bm .a2v-home{margin-bottom:4px}
+.a2v-q{margin:16px 6px 0;font-size:14px;font-weight:600;color:var(--ink)}
 .gd.sm{margin:14px 6px 18px;gap:16px}.gd.sm .gd-t1{font-size:14.5px;line-height:1.45;margin-top:4px}.gd.sm li+li::before{top:-14px;height:12px}
-.a2v .pn-ban{margin-bottom:14px}
-
+.jn-on .a2v>.a2v-s:last-child{margin-bottom:18px}
+.jn-on .pushcard b{text-wrap:balance}
+.jn-on .a2v .pn-ban{margin-bottom:14px}
+.jn-on .a2v-fine{text-align:center}
+@media (max-width:350px){.jn-on .a2v-c{grid-template-columns:repeat(2,1fr)}.jn-on .a2v-c b{white-space:nowrap}.jn-on .a2v-c b{font-size:11.5px}.jn-on .a2v-c li{gap:4px;padding:0}.jn-on .a2v-c i{width:16px;height:16px;font-size:10px}.jn-on .a2d-lp{width:56px;gap:2px}.jn-on .a2d-rp{width:36px}.jn-on .a2d-bar{gap:5px}.jn-on .a2d-url{padding-right:6px}.jn-on .a2d-url em{font-size:12px}}
 /* 微信整屏引导（12-22「B1 留白」）：盖在 #wxg 的深色底上，分享引导仍用原样式 */
 .wxf{position:absolute;inset:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;background:#fff;color:var(--ink);text-align:center;padding:calc(var(--sb) + 112px) 32px calc(18px + env(safe-area-inset-bottom))}
 .wxf-ar{position:absolute;right:22px;top:calc(var(--sb) + 12px);width:24px;height:56px;fill:none;stroke:var(--g);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}

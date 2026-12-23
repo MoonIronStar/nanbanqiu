@@ -68,7 +68,8 @@ document.addEventListener('click',e=>{if(!NBQ_JOURNEY_ON||!e.target.closest)retu
   else if(e.target.closest('#sheet [data-a="a2hsGo"],#sheet [data-a="a2hsDone"]'))nbqJnTrack('install','primary');
   else if(e.target.closest('#sheet [data-a="a2hsLater"]'))nbqJnTrack('install','dismiss')},true);
 // 文案：微信顶部黄条按系统说清去哪个浏览器（安卓没有 Safari），去掉装饰；图标预载，弹层出来时不闪
-function nbqJnCopy(){const and=/Android|HarmonyOS|OpenHarmony/i.test(navigator.userAgent||'');   // a2vAndroid 在后面的 0265 才定义，加载时不能取
+function nbqJnCopy(){document.documentElement.classList.add('jn-on');
+  const and=/Android|HarmonyOS|OpenHarmony/i.test(navigator.userAgent||'');   // a2vAndroid 在后面的 0265 才定义，加载时不能取
   document.querySelectorAll('.wxtip').forEach(e=>{e.innerHTML=NBQ_JN_COPY.wxbar[and?'android':'ios']+'<b>怎么打开 ›</b>'});
   ['/icons/icon-180.png'].forEach(u=>{const i=new Image();i.src=u})}
 if(NBQ_JOURNEY_ON){nbqJnCopy();nbqJnOpens();setTimeout(nbqJnGeoProbe,0);setTimeout(nbqJnOpen,5000)}

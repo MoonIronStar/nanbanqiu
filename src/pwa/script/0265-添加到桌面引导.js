@@ -37,6 +37,7 @@ function wxFull(later,extra){const and=a2vAndroid(),C=NBQ_JN_COPY.wx[and?'androi
   <ol><li><i>1</i>点右上角 <b>···</b></li><li><i>2</i>${C.step2}</li></ol>
   <div class="wxf-ft"><button class="btn btn-p" data-a="a2hsLink">复制链接</button><button class="a2v-l" data-a="${later}">暂不</button>${extra||''}</div></div>`}
 function a2vHtml(k){
+  if(!NBQ_JOURNEY_ON){const h=a2vHtmlOld(k);if(h!==null)return h}
   if(k==='open'){const C=NBQ_JN_COPY.inapp[a2vAndroid()?'android':'ios'];   // 安卓的 App 内置浏览器走这里（11-27 起误写成「打开 Safari」，安卓没有 Safari）
     // 微信不走这里（整屏指向右上角，见 wxFull）；别的浏览器只能复制链接：一句话
     return `<div class="a2v"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><h2 class="a2v-t sm">${C.t}</h2>
@@ -55,11 +56,28 @@ function a2vAndroidHtml(){const top=`<div class="a2v"><span class="a2v-app"><img
 //   iOS 26 以前没有这个开关，「已放到桌面却在 Safari 里」只是没从图标打开，入口不给这个按钮（0494 的 ios26 字段）
 const A2V_BM_STEPS=['长按图标，点「删除书签」','点「≡」→「添加到主屏幕」','打开「作为网页 App 打开」'];
 // 默认只说一件事（去点桌面图标）；「点开还是网页」的少数人点开才看重装步骤（原生 details，不用脚本；展开后桌面示意让位）
-function a2hsBookmark(){openSheet(`<div class="a2v bm"><h2 class="a2v-t sm">从桌面图标打开</h2><p class="a2v-s">浏览器里收不到提醒</p>${a2vHome()}
+function a2hsBookmark(){if(!NBQ_JOURNEY_ON)return a2hsBookmarkOld();openSheet(`<div class="a2v bm"><h2 class="a2v-t sm">从桌面图标打开</h2><p class="a2v-s">浏览器里收不到提醒</p>${a2vHome()}
   <details class="a2v-more"><summary>点开还有地址栏？</summary>${a2vSteps(A2V_BM_STEPS)}</details></div>
   <button class="btn btn-p" data-a="close">好的</button>`)}
+const A2V_BM_STEPS_OLD=['长按桌面上的南伴球图标，点「删除书签」','回到这里，点「≡」或「分享」，再点「添加到主屏幕」','打开「作为网页 App 打开」，再点「添加」'];
+function a2hsBookmarkOld(){openSheet(`<div class="a2v"><h2 class="a2v-t sm">从桌面图标打开</h2><p class="a2v-s">浏览器里收不到提醒。回到桌面点南伴球，在那里开启</p></div>
+  <div class="sh-t" style="font-size:15px;margin-top:6px">图标点开还是网页？</div><p class="fine" style="margin:4px 0 0">添加时没打开「作为网页 App 打开」，存的只是书签，点开还在 Safari 里。重新添加一次：</p>
+  <ol class="pdsteps">${A2V_BM_STEPS_OLD.map(t=>`<li>${t}</li>`).join('')}</ol><p class="fine" style="margin:0 0 10px">新图标点开没有地址栏就对了，在那里登录、开启提醒</p>
+  <button class="btn btn-p" data-a="close">好的</button>`)}
+// 开关 NBQ_JOURNEY_ON 关时的「换浏览器」「放好了吗」两屏（原样保留，开关正式打开后删）
+function a2vHtmlOld(k){
+  if(k==='open'){const inapp=a2hsKind()==='inapp';
+    return `<div class="a2v"><img class="a2v-ic" src="/icons/icon-180.png" alt=""><h2 class="a2v-t">先用 Safari 打开</h2>
+      <p class="a2v-s">${inapp?'微信等 App 里不能放到桌面。':'只有 Safari 能把网页放到 iPhone 桌面。'}</p>
+      <div class="a2v-card"><img src="/icons/icon-180.png" alt=""><div><b>南伴球</b><span>${esc(location.host)}</span></div></div></div>
+      <div style="height:18px"></div><button class="btn btn-p" data-a="a2hsLink">复制链接</button><button class="a2v-l" data-a="a2hsLater">以后再说</button>`}   // 只剩两个选项：「桌面上已经有了」不让用户自己选——有没有图标由系统判断（服务器确认从图标打开过就永久不再提示）
+  if(k==='go'){const ho=typeof HO_READY!=='undefined'&&HO_READY;
+    return `<div class="a2v"><h2 class="a2v-t sm">放好了吗？</h2><p class="a2v-s">回到桌面，点南伴球。<br>${ho?'从图标打开，自动登录':'从图标打开，登录一次就好'}</p>
+      <div class="a2v-home" aria-hidden="true"><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><span class="me"><img src="/icons/icon-180.png" alt=""></span><i class="a"></i><i class="a"></i><div class="a2v-dock"></div></div></div>
+      <button class="btn btn-p" data-a="a2hsDone">好的</button><button class="a2v-l" data-a="a2hsBack">还没添加？再看一遍</button>${A2V.gate?'<button class="a2v-l" data-a="authAnyway">先在浏览器里登录</button>':''}`}
+  return null}
 function a2hsScreen(k,gate){A2V.k=k;if(gate!==undefined)A2V.gate=gate;
-  if(k==='open'&&/MicroMessenger/i.test(navigator.userAgent||'')){closeSheet();$('#wxg').innerHTML=wxFull('a2hsLater');$('#wxg').hidden=false;return}
+  if(NBQ_JOURNEY_ON&&k==='open'&&/MicroMessenger/i.test(navigator.userAgent||'')){closeSheet();$('#wxg').innerHTML=wxFull('a2hsLater');$('#wxg').hidden=false;return}
   openSheet(a2vHtml(k));
   if(k==='how')UI.sheetBack=A2V.gate&&typeof authAnyway==='function'?authAnyway:a2hsDismiss;   // 演示屏没有「以后再说」按钮：下滑 / 点遮罩就是「以后再说」。登录前拦截里等于「先在浏览器里用」——直接接着进登录，不用用户再点一次登录
   else if(k==='and')UI.sheetBack=a2hsDismiss;

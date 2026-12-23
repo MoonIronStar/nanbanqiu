@@ -13,7 +13,7 @@
 .ti-rail::before{content:"";position:absolute;left:13px;top:0;bottom:0;width:2px;background:#DDE2DD}
 .ti-rail i{position:absolute;left:8px;top:20px;width:12px;height:12px;border-radius:50%;background:#fff;border:2.5px solid var(--g)}
 /* 打过的球局多时切到「球局」页要排一千多个节点：屏幕外的过去场次等滚到再排版（高度先按一张卡估，看过一次记住实际高） */
-.ti.past{content-visibility:auto;contain-intrinsic-size:auto 108px}
+.jn-on .ti.past{content-visibility:auto;contain-intrinsic-size:auto 108px}
 .ti.past .ti-rail i{border-color:#B5BCB5}
 .ti.pending .ti-rail i{border-color:#E0A100}
 .ti-card{flex:1;background:#fff;border-radius:18px;padding:12px 14px;margin:4px 0 8px;text-align:left;min-width:0}

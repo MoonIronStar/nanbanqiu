@@ -99,7 +99,7 @@ DEV.addEventListener('click',e=>{
     case'a2hsBack':a2hsNav(-1);break;
     case'a2hsStep':a2hsStep(+a.dataset.i);break;
     case'a2hsFlip':a2hsFlip();break;
-    case'a2hsLink':copy(location.href.split('#')[0],a2vAndroid()?'链接已复制，到浏览器粘贴打开':'链接已复制，到 Safari 粘贴打开');break;
+    case'a2hsLink':copy(location.href.split('#')[0],NBQ_JOURNEY_ON&&a2vAndroid()?'链接已复制，到浏览器粘贴打开':'链接已复制，到 Safari 粘贴打开');break;
     case'logout':sbaLogout();ME=null;toast('已退出登录');render();break;
     case'create':closeDetail();openCreate();break;
   }
