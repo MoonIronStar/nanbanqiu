@@ -69,6 +69,7 @@ try {
     { name: '赛后卡片 · 印象标签（守时）', act: (pg, x) => clickAttrs(pg, { 'data-rcx': 'tag', 'data-g': x.GF, 'data-u': x.P, 'data-v': 'ontime' }), check: (pg, x) => pg.evaluate(([me, p, g]) => (KUDOS.get(me + '|' + p + '|' + g) || []).includes('ontime'), [x.H, x.P, x.GF]) },
     { name: '球员卡 · 给 TA 留个印象（友善）', act: (pg, x) => clickAttrs(pg, { 'data-sx': 'impPick', 'data-u': x.P, 'data-g': x.GF, 'data-v': 'kind' }), check: (pg, x) => pg.evaluate(([me, p, g]) => { const k = KUDOS.get(me + '|' + p + '|' + g) || []; return k.includes('kind') && k.includes('ontime') }, [x.H, x.P, x.GF]) },
     { name: '赛后卡片 · 确认没来', act: (pg, x) => clickAttrs(pg, { 'data-rcx': 'nsok', 'data-g': x.GF, 'data-u': x.P }), check: (pg, x) => pg.evaluate(([me, p, g]) => !!(NS[g + '|' + p] && NS[g + '|' + p].has(me)), [x.H, x.P, x.GF]) },
+    { name: '爽约申诉的补充说明存进库', pre: () => admin.query('delete from noshow_appeals where game_id = $1', [ctx0.GF]), act: async (pg, x) => { await admin.query(`insert into noshow_reports(game_id, reporter_id, target_id) values ($1,$2,$3) on conflict do nothing`, [x.GF, x.P, x.H]); await pg.evaluate(g => NBQ_NET.call('POST', '/api/games/' + g + '/appeal', { body: { reason: 'came', note: 'e2e 说明' } }), x.GF) }, check: async (pg, x) => ((await admin.query('select note from noshow_appeals where game_id = $1 and user_id = $2', [x.GF, x.H])).rows[0] || {}).note === 'e2e 说明' },
     { name: '徽章 · 已庆祝（百场）', act: pg => pg.evaluate(() => { bdgSync(['hundred'], ['hundred']) }), check: pg => pg.evaluate(async () => { const r = await NBQ_NET.get('/api/me/badges'); return !!(r.ok && (r.data.badges || []).some(b => b.code === 'hundred' && b.seen_at)) }) },
     { name: '赛后卡片 · 感受（偏难）', act: (pg, x) => clickAttrs(pg, { 'data-rc': 'feel', 'data-g': x.GF, 'data-v': 'hard' }), check: (pg, x) => pg.evaluate(([me, g]) => (AFTER[g + '|' + me] || {}).feel === 'hard', [x.H, x.GF]) },
     // ---- 举报（11-05 已举报标记刷新后丢）：走前台真实入口——球员卡「举报」打开面板 → 点原因提交；刷新后必须仍认得出「已举报」----
@@ -149,6 +150,7 @@ try {
     };
     const { pg, perr, dbg, loggedIn } = await open(ctx);
     for (const s of SCENARIOS) {
+      if (s.pre) await s.pre();   // 手机端那一遍写过的行还在库里，网页端开做前清掉
       T(`${f} ${s.name}：做之前不成立`, !(await s.check(pg, ctx0)));
       await s.act(pg, ctx0);
       T(`${f} ${s.name}：做完立刻成立`, await until(() => s.check(pg, ctx0)), await dbg());
