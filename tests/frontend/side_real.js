@@ -231,7 +231,7 @@ const { U, NOW } = M;
   // ---- #372 二期 P4c 乐观图块：失败回滚 / 换账号（成功路径上面已测）----
   { const OPT = "(() => { const r = document.querySelector('#sbHost').shadowRoot; return { tmp: SBV.L.filter(x => x.tmp).length, imgs: r.querySelectorAll('[data-s=home] .ln img').length } })()";
     const pubPhoto = async () => { await dc('[data-cx]'); await pg.settle(600); await dc('[data-cam]'); await pg.settle(800); await pg.setInputFiles('#sbHost >> [data-cfile]', [{ name: 'f.jpg', mimeType: 'image/jpeg', buffer: jpg }]); await pg.settle(3000); await sr('[data-cgo]').click() };
-    const base = await pg.evaluate(OPT); S.failPost = 'sb_post_hourly_limit'; S.postDelay = 1500; await pubPhoto(); await pg.settle(700);
+    const base = await pg.evaluate(OPT); S.failPost = 'sb_post_hourly_limit'; S.postDelay = 1500; await pubPhoto(); await pg.waitForTimeout(700);
     const mid = await pg.evaluate(OPT); await pg.settle(2800); const aft = await pg.evaluate(OPT); S.failPost = null; S.postDelay = 0;
     T('乐观图块：请求还在路上时流顶已有带本地图的临时块', mid.tmp === 1 && mid.imgs > base.imgs, [base, mid]);
     T('乐观图块：发布被拒 → 临时块撤掉（不留空壳 / 假图）', aft.tmp === 0 && aft.imgs === base.imgs, [base, mid, aft]);
