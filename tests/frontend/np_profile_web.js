@@ -16,7 +16,6 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } });
     await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_intro', '1') } catch (_) {} });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-    pg.settle = ms => new Promise(r => setTimeout(r, ms));
 
     const S = { registered: false, regs: [], failNext: null, me: null };
     const J = (r, s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
@@ -120,7 +119,6 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
   }
   {   // 演示模式（NBQ_NET 为空）：走 npDone 的本地建号路径，并记球友约定
     const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }), pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-    pg.settle = ms => new Promise(r => setTimeout(r, ms));
     await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_intro', '1') } catch (_) {} });
     await pg.route('https://nanbanqiu.test/**', r => { const u = new URL(r.request().url()); if (u.pathname.startsWith('/vendor/')) return r.fulfill({ status: 200, contentType: u.pathname.endsWith('.css') ? 'text/css' : 'application/javascript', body: '' }); r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_Web.html')) }) });
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
