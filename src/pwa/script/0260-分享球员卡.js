@@ -33,8 +33,8 @@ function locPreviewHTML(){
     <g fill="#1F7A45" stroke="#fff" stroke-width="2"><circle class="lc-d" cx="203" cy="52" r="5"/><circle class="lc-d" cx="92" cy="104" r="5"/><circle class="lc-d" cx="226" cy="100" r="5"/></g></svg>
     <span style="left:66%;top:36%">Hawthorn TC · <b>2 局</b></span><span style="left:33%;top:76%">NTC · <b>1 局</b></span><span style="left:74%;top:73%">Glenvale TC · <b>3 局</b></span></div>`}
 function openLocSheet(){LOC.asked=true;nbqLocSave();
-  openSheet(`<div class="a2v"><h2 class="a2v-t sm">发现附近的球局</h2>${locPreviewHTML()}<p class="lc-priv">位置只用来排序，不公开</p></div>
-  <button class="btn btn-p" data-a="locAllow">使用我的位置</button><button class="lc-skip" data-a="locPick">手动选择</button>`)}
+  openSheet(`<div class="a2v"><h2 class="a2v-t sm">${NBQ_JN_COPY.geo.soft.t}</h2>${locPreviewHTML()}<p class="lc-priv">位置只用来排序，不公开</p></div>
+  <button class="btn btn-p" data-a="locAllow">${NBQ_JN_COPY.geo.soft.btn}</button><button class="lc-skip" data-a="locPick">${NBQ_JN_COPY.geo.soft.later}</button>`)}
 const nbqLocSave=()=>{try{localStorage.setItem('nbq_loc',JSON.stringify({city:CITY.slug,lat:LOC.lat,lng:LOC.lng,label:LOC.label,source:LOC.source,t:LOC.t||0,acc:LOC.acc==null?null:LOC.acc}))}catch(e){}};
 function requestLocation(){closeSheet();nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps',acc);toast('已定位到 '+b.name+geoCoarse(acc))},r=>{r==='unavailable'?locNoFix(geoWhy(r)):fallbackLoc(geoWhy(r));if(r==='denied')openGeoDenied()})}
 // 被拒绝后：页面不能再弹系统窗口，只能指引去设置（Issue #981，和通知的 openPushDenied 同一家族）；本次打开 App 只弹一次
@@ -42,7 +42,7 @@ let GEO_DENIED_SHOWN=false;
 function openGeoDenied(){if(GEO_DENIED_SHOWN)return;GEO_DENIED_SHOWN=true;const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1);
   // 两步：序号 + 竖线串起；第一步一行字，第二步「路径标签 + 一行动作」（Issue #981，设计稿 A）
   const s1=ios?'打开「设置」':'长按南伴球图标，点「应用信息」',path=ios?['隐私与安全','定位服务']:['权限'],s2=ios?'找到「南伴球」':'找到「位置」';
-  openSheet(`<div class="a2v"><h2 class="a2v-t sm">打开位置</h2></div>
+  openSheet(`<div class="a2v"><h2 class="a2v-t sm">${NBQ_JN_COPY.geo.denied.t}</h2></div>
   <ol class="pdsteps gd"><li><span class="gd-n">1</span><b class="gd-t1">${s1}</b></li>
   <li><span class="gd-n">2</span><div class="gd-x"><div class="gd-path">${path.map((t,k)=>(k?'<i>›</i>':'')+'<span>'+t+'</span>').join('')}</div><b class="gd-t2">${s2}</b></div></li></ol>
   <button class="btn btn-p" data-a="geoRecheck">我已打开</button><button class="lc-skip" data-a="locPick">手动选择</button>`)}
@@ -152,7 +152,11 @@ function wxShare(id){const c=api.get(id);setOg(c);
   try{history.replaceState(history.state,'','/g/'+c.share_code+'?s=wx')}catch(_){}
   // 标签页标题要先生效（Safari 读的是它，不是 document.title 的瞬时值）：等 350ms 再弹面板，仍在点击后的有效时间内
   if(navigator.share)setTimeout(()=>navigator.share({title:ogTitle(c),url:shareURL('https://nanbanqiu.app/g/'+c.share_code,'wx')}).catch(e=>{if(!e||e.name!=='AbortError')fb()}).finally(back),350);else{back();fb()}}
-function openWxShareGuide(){$('#wxg').hidden=false;$('#wxg').innerHTML=`<svg class="arrow" viewBox="0 0 100 100" fill="none" stroke="#C6EA3D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 92 C 30 52, 55 32, 84 14"/><path d="M67 11 L85 13 L80 30"/></svg>
+// 提醒系统 v2 开着：和微信「换浏览器」同一张整屏版式（.wxf），箭头指右上角
+function openWxShareGuide(){$('#wxg').hidden=false;if(typeof NBQ_JOURNEY_ON!=='undefined'&&NBQ_JOURNEY_ON){const C=NBQ_JN_COPY.share;
+    $('#wxg').innerHTML=`<div class="wxf" data-jn="share"><svg class="wxf-ar" viewBox="0 0 24 56" aria-hidden="true"><path d="M12 54V3M4 11l8-8 8 8"/></svg><img src="/icons/icon-180.png" alt=""><h3>${C.t}</h3><p>${C.s}</p>
+    <ol>${C.steps.map((t,i)=>`<li><i>${i+1}</i>${t}</li>`).join('')}</ol><div class="wxf-ft"><button class="btn btn-p" data-a="wxclose">${C.btn}</button></div></div>`;return}
+  $('#wxg').innerHTML=`<svg class="arrow" viewBox="0 0 100 100" fill="none" stroke="#C6EA3D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 92 C 30 52, 55 32, 84 14"/><path d="M67 11 L85 13 L80 30"/></svg>
   <h3>发给微信好友或群</h3><p class="lead">点右上角 <em>···</em>，选「发送给朋友」或「分享到群聊」</p><button class="btn" data-a="wxclose">知道了</button>`}
 function openShare(id){const c=api.get(id);
   openSheet(`<div class="sh-t">分享球局</div>${wxPreviewHTML(c)}

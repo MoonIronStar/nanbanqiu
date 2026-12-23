@@ -72,5 +72,24 @@ const UA = { ios: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', wx: IOS + 'Mo
   s = await mk({ name: '⑨', ls: { nbq_jn_prompts: '{坏的', nbq_a2hs_v2: '{坏的', nbq_jn_opens: 'x' } }); await s.later();
   T('⑨ 本机记录读坏了：按首访处理（不弹、不报错）', await s.sheet() === '', await s.sheet()); await s.done();
 
+  s = await mk({ name: '⑩', app: true, ls: { nbq_jn_opens: '3' } });
+  await s.pg.evaluate(() => setWho('jason', true)); await s.ctx.setOffline(true); await s.later();
+  T('⑩ 离线：不弹通知软提示、不记次数', await s.sheet() === '' && await s.pg.evaluate(() => !localStorage.getItem('nbq_jn_prompts')), await s.sheet());
+  await s.ctx.setOffline(false); await s.done();
+
+  s = await mk({ name: '⑪', app: true, ls: { nbq_jn_opens: '3' } });
+  await s.pg.evaluate(() => { setWho('jason', true); NBQ_STALE = true }); await s.pg.waitForTimeout(15500); await s.pg.settle(300);
+  T('⑪ 服务器数据一直读不回来（还是旧快照）：重试几次后放弃，不弹', await s.sheet() === '' && await s.pg.evaluate(() => !localStorage.getItem('nbq_jn_prompts') && JN.tries >= 3), await s.pg.evaluate(() => [JN.tries, NBQ_STALE, localStorage.getItem('nbq_jn_prompts')]));
+  await s.done();
+
+  for (const [n, flag] of [['⑫', true], ['⑫关', false]]) {
+    s = await mk({ name: n, ua: UA.wx, flag });
+    await s.pg.evaluate(() => openWxShareGuide()); await s.pg.settle(300);
+    const g = await s.pg.evaluate(() => ({ wxf: !!document.querySelector('#wxg .wxf'), t: document.querySelector('#wxg').innerText }));
+    T(n + ' 分享引导：' + (flag ? '整屏白底版式' : '原样') + '，写明发给朋友', g.wxf === flag && /发送给朋友/.test(g.t) && /知道了/.test(g.t), g);
+    await s.pg.evaluate(() => document.querySelector('#wxg [data-a="wxclose"]').click()); await s.pg.settle(300);
+    T(n + ' 「知道了」能关', await s.pg.evaluate(() => document.querySelector('#wxg').hidden)); await s.done();
+  }
+
   await b.close(); console.log(`journey: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

@@ -46,9 +46,9 @@ function openPushDenied(){const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod
   const steps=ios?['打开 iPhone「设置」','点「通知」→「南伴球」','打开「允许通知」']:['长按桌面上的南伴球图标，点「应用信息」','点「通知」','打开「允许通知」'];
   if(pnV2()){   // 新版：三步各配一个图标，最后一步画出「开关打开」的样子；用户从设置回来时自动检测（见下面的 visibilitychange），不用再点按钮
     const ic=[ios?'<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>':'<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M11 18h2"/>','<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>','<rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="16" cy="12" r="2.4"/>'];
-    openSheet(`<div class="a2v"><h2 class="a2v-t sm">通知被关掉了</h2></div>
+    openSheet(`<div class="a2v"><h2 class="a2v-t sm">${NBQ_JN_COPY.push.denied.t}</h2></div>
     <ol class="pdsteps pd2">${steps.map((t,k)=>`<li><span class="g"><svg viewBox="0 0 24 24">${ic[k]}</svg></span><b>${t}</b>${k===2?'<span class="pd-tg" aria-hidden="true"><i></i></span>':''}</li>`).join('')}</ol>
-    <button class="btn btn-p" data-a="pushRecheck">我已打开</button><button class="a2v-l" data-a="close">稍后</button><p class="a2v-fine">没反应？完全关闭南伴球，重新打开</p>`);return}
+    <button class="btn btn-p" data-a="pushRecheck">${NBQ_JN_COPY.push.denied.btn}</button><button class="a2v-l" data-a="close">${NBQ_JN_COPY.push.denied.later}</button><p class="a2v-fine">没反应？完全关闭南伴球，重新打开</p>`);return}
   openSheet(`<div class="center"><div class="sh-t">通知现在是关闭的</div><p class="sh-s">需要通知才能第一时间告诉你。请在手机「设置」里打开：</p></div>
   <ol class="pdsteps">${steps.map(s=>`<li>${s}</li>`).join('')}</ol>
   <button class="btn btn-p" data-a="pushRecheck">我已打开</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">稍后</button>`)}

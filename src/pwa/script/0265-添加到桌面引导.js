@@ -16,7 +16,7 @@ const a2vSvg=d=>`<svg viewBox="0 0 24 24">${d}</svg>`;
 const A2V_SHARE=a2vSvg('<path d="M12 15V3.5M8 7l4-4 4 4"/><path d="M7 10H6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18 10h-1"/>'),
   A2V_MARK=a2vSvg('<path d="M6 4h12v17l-6-4-6 4z"/>'),A2V_FIND=a2vSvg('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/>'),
   A2V_PLUS=a2vSvg('<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7M8.5 12h7"/>');
-function a2vHow(){return `<div class="a2v"><span class="a2v-app"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><em aria-hidden="true">1</em></span><h2 class="a2v-t sm">放到桌面</h2><p class="a2v-s">球友回复，马上知道</p></div>
+function a2vHow(){return `<div class="a2v"><span class="a2v-app"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><em aria-hidden="true">1</em></span><h2 class="a2v-t sm">${NBQ_JN_COPY.install.t}</h2><p class="a2v-s">${NBQ_JN_COPY.install.s}</p></div>
   <div class="a2d" data-step="0" data-a="a2hsFlip" aria-hidden="true"><div class="a2d-pg"><i></i><i></i><i></i><i></i></div>
     <div class="a2d-bar"><span class="a2d-lp gl">${a2vSvg('<path d="m14.5 5.5-6 6.5 6 6.5"/>')}${a2vSvg('<path d="m9.5 5.5 6 6.5-6 6.5"/>')}</span>
       <span class="a2d-url gl"><span class="a2d-mb">${a2vSvg('<path d="M5 7.5h14M5 12h14M5 16.5h14"/>')}</span><em>nanbanqiu.app</em></span>
@@ -31,16 +31,16 @@ const a2vSteps=a=>`<ol class="pdsteps gd sm">${a.map((t,i)=>`<li><span class="gd
 const a2vAndroid=()=>/Android|HarmonyOS|OpenHarmony/i.test(navigator.userAgent||'');
 const a2vHome=()=>`<div class="a2v-home" aria-hidden="true"><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><span class="me"><img src="/icons/icon-180.png" alt=""></span><i class="a"></i><i class="a"></i><div class="a2v-dock"></div></div>`;
 // 微信内置浏览器：整屏，细箭头指右上角 ···（12-22 所有者选「B1 留白」；底部弹层指不到右上角）。later = 「暂不」的动作名；extra = 底部附加链接
-function wxFull(later,extra){const and=a2vAndroid(),to=and?'浏览器':' Safari ';
+function wxFull(later,extra){const and=a2vAndroid(),C=NBQ_JN_COPY.wx[and?'android':'ios'];
   return `<div class="wxf"><svg class="wxf-ar" viewBox="0 0 24 56" aria-hidden="true"><path d="M12 54V3M4 11l8-8 8 8"/></svg>
-  <img src="/icons/icon-180.png" alt=""><h3>请在${to}中打开</h3><p>${and?'即':'添加到桌面后，'}可接收球局提醒</p>
-  <ol><li><i>1</i>点右上角 <b>···</b></li><li><i>2</i>选择「${and?'在浏览器打开':'在 Safari 中打开'}」</li></ol>
+  <img src="/icons/icon-180.png" alt=""><h3>${C.t}</h3><p>${C.s}</p>
+  <ol><li><i>1</i>点右上角 <b>···</b></li><li><i>2</i>${C.step2}</li></ol>
   <div class="wxf-ft"><button class="btn btn-p" data-a="a2hsLink">复制链接</button><button class="a2v-l" data-a="${later}">暂不</button>${extra||''}</div></div>`}
 function a2vHtml(k){
-  if(k==='open'){const and=a2vAndroid(),to=and?'浏览器':'Safari',sp=and?'':' ';   // 安卓的 App 内置浏览器走这里（11-27 起误写成「打开 Safari」，安卓没有 Safari）
+  if(k==='open'){const C=NBQ_JN_COPY.inapp[a2vAndroid()?'android':'ios'];   // 安卓的 App 内置浏览器走这里（11-27 起误写成「打开 Safari」，安卓没有 Safari）
     // 微信不走这里（整屏指向右上角，见 wxFull）；别的浏览器只能复制链接：一句话
-    return `<div class="a2v"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><h2 class="a2v-t sm">用${sp}${to}${sp}打开</h2>
-      <p class="a2v-s">复制链接，到${sp}${to}${sp}粘贴</p></div>
+    return `<div class="a2v"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><h2 class="a2v-t sm">${C.t}</h2>
+      <p class="a2v-s">${C.s}</p></div>
       <button class="btn btn-p" data-a="a2hsLink">复制链接</button><button class="a2v-l" data-a="a2hsLater">以后再说</button>`}   // 只剩两个选项：「桌面上已经有了」不让用户自己选——有没有图标由系统判断（服务器确认从图标打开过就永久不再提示）
   if(k==='go'){const ho=typeof HO_READY!=='undefined'&&HO_READY;
     return `<div class="a2v"><h2 class="a2v-t sm">放好了吗？</h2><p class="a2v-s">${ho?'点桌面图标打开，自动登录':'点桌面图标打开，登录一次'}</p>${a2vHome()}</div>
@@ -48,7 +48,7 @@ function a2vHtml(k){
   if(k==='and')return a2vAndroidHtml();
   return a2vHow()}
 // 安卓（12-22）：和 iPhone 同一套头部与说法。能一键装（beforeinstallprompt）就一个按钮；不能就三步菜单。浏览器和桌面图标共用登录，所以不讲登录
-function a2vAndroidHtml(){const top=`<div class="a2v"><span class="a2v-app"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><em aria-hidden="true">1</em></span><h2 class="a2v-t sm">放到桌面</h2><p class="a2v-s">球友回复，马上知道</p></div>`;
+function a2vAndroidHtml(){const top=`<div class="a2v"><span class="a2v-app"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><em aria-hidden="true">1</em></span><h2 class="a2v-t sm">${NBQ_JN_COPY.install.t}</h2><p class="a2v-s">${NBQ_JN_COPY.install.s}</p></div>`;
   if(A2HS_EV)return top+`<button class="btn btn-p" data-a="a2hsGo">放到桌面</button><button class="a2v-l" data-a="a2hsLater">以后再说</button>`;
   return top+a2vSteps(['点右上角「⋮」','点「添加到主屏幕」或「安装应用」','从桌面图标打开'])+`<button class="btn btn-p" data-a="a2hsDone">放好了</button><button class="a2v-l" data-a="a2hsLater">以后再说</button>`}
 // 书签图标（12-13，「打开通知」横幅分析报告第 4 步）：已放到桌面却在 Safari 标签里（通知状态 installed）、iOS 26 时，通知入口给「怎么开」→ 这里先说从桌面图标打开，再教书签图标：删掉、重新添加并打开「作为网页 App 打开」。

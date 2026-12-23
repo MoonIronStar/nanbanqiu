@@ -60,4 +60,19 @@ T('合并取更多 / 更新，不回退', m.shown_count === 2 && m.dismiss_count
 T('脏数据 / 将来时间按现在算', c.nbqJnClean({ shown_count: 500, last_shown_at: NOW + 9 * D, done_at: 'x' }, NOW).last_shown_at === NOW && c.nbqJnClean({ shown_count: 500 }, NOW).shown_count === 99);
 const a = c.nbqJnApply(c.nbqJnApply({}, 'shown', NOW), 'dismiss', NOW + 1);
 T('事件：shown 加次数记时间、dismiss 单独记、done 记时间', a.shown_count === 1 && a.dismiss_count === 1 && c.nbqJnApply(a, 'done', NOW + 2).done_at === NOW + 2, a);
+// ---- 统一文案表（环境 × 步骤）----
+const CP = vm.runInContext('NBQ_JN_COPY', c), keys = o => Object.keys(o).sort().join();
+T('文案表：分 iOS / 安卓的几项两边字段一致', ['wx', 'inapp'].every(k => keys(CP[k].ios) === keys(CP[k].android)) && !!CP.wxbar.ios && !!CP.wxbar.android);
+T('文案表：安卓的话里没有 Safari', !/Safari/.test(JSON.stringify([CP.wx.android, CP.inapp.android, CP.wxbar.android])));
+T('文案表：放到桌面 / 分享 / 通知 / 定位都有标题', [CP.install, CP.share, CP.push.soft, CP.push.denied, CP.geo.soft, CP.geo.denied].every(x => x.t));
+// ---- 服务器写失败 / 读不到账号记录：接线文件放进假环境跑 ----
+for (const [name, post] of [['接口拒绝（网络错）', () => Promise.reject(new Error('x'))], ['接口回失败', () => Promise.resolve({ ok: false, status: 500 })]]) {
+  const store = {}, ls = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v) } };
+  const w = vm.createContext({ nbqFF: () => true, NBQ_ENV: 'staging', localStorage: ls, sessionStorage: ls, navigator: { userAgent: 'iPhone' }, document: { addEventListener() { }, querySelectorAll: () => [], querySelector: () => null }, Image: class { }, setTimeout: () => 0, ME: { id: 'u1' }, NBQ_NET: { post }, track: () => { }, NBQ_PROMPT_OPEN: 'o' });
+  vm.runInContext(src, w); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/pwa/script/0264-旅程接线.js'), 'utf8'), w);
+  vm.runInContext("nbqJnEvent('push','shown');nbqJnEvent('push','dismiss')", w); await new Promise(r => setTimeout(r, 20));
+  const h = vm.runInContext("nbqJnHist('push')", w), me = vm.runInContext('ME.prompts.push', w);
+  T(name + '：次数仍记在本机和内存，不回退', h.shown_count === 1 && h.dismiss_count === 1 && me.shown_count === 1 && JSON.parse(store.nbq_jn_prompts).push.dismiss_count === 1, h);
+  vm.runInContext('ME=null', w); T(name + '：账号读不到时用本机记录，不会又当首次', vm.runInContext("nbqJnPushDue(nbqJnHist('push'),Date.now())", w) === false);
+}
 console.log(`journey: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

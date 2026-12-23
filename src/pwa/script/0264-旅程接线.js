@@ -23,8 +23,8 @@ function nbqJnState(moment){const env=ENV,kind=typeof a2hsKind==='function'?a2hs
     busy:nbqJnBusy(),a2hsOk:!a2pOn()||a2pDecide('card').show,pushHist:nbqJnHist('push'),lastAutoAt:nbqJnAutoAt(),shownThisOpen:JN.shown}}
 const nbqJnMarkAuto=()=>{JN.shown=true;try{localStorage.setItem('nbq_jn_auto',String(Date.now()))}catch(_){}};
 function nbqJnPushSheet(){window.PUSH_FROM='login';
-  openSheet(`<div class="a2v" data-jn="push"><h2 class="a2v-t sm">球友回复，马上知道</h2>${pnSampleHTML()}</div>
-  <button class="btn btn-p" data-a="enablePush">开启通知</button><button class="a2v-l" data-a="jnLater">暂不</button>`);
+  openSheet(`<div class="a2v" data-jn="push"><h2 class="a2v-t sm">${NBQ_JN_COPY.push.soft.t}</h2>${pnSampleHTML()}</div>
+  <button class="btn btn-p" data-a="enablePush">${NBQ_JN_COPY.push.soft.btn}</button><button class="a2v-l" data-a="jnLater">${NBQ_JN_COPY.push.soft.later}</button>`);
   UI.sheetBack=nbqJnLater}
 // 「暂不」、下滑、点遮罩：记一次
 function nbqJnLater(){nbqJnEvent('push','dismiss');nbqJnTrack('push','dismiss');UI.sheetBack=null;closeSheet()}
@@ -32,6 +32,7 @@ function nbqJnLater(){nbqJnEvent('push','dismiss');nbqJnTrack('push','dismiss');
 function nbqJnOpen(){
   if(!NBQ_JOURNEY_ON||JN.shown||typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa')return;
   if(typeof NBQ_STALE!=='undefined'&&NBQ_STALE){if(JN.tries++<3)setTimeout(nbqJnOpen,3000);return}   // 还在用快照里的旧数据：等读回最新的
+  if(navigator.onLine===false)return;   // 离线：账号级次数读写都不成，少打扰
   const d=nbqJourney(nbqJnState('open'),Date.now());
   if(d.surface!=='sheet'||(d.step!=='install'&&d.step!=='push'))return;
   if(d.step==='push'&&nbqNotifSnap().perm==='granted')return;   // 已经允许过：订阅交给静默补订阅
@@ -66,6 +67,6 @@ document.addEventListener('click',e=>{if(!NBQ_JOURNEY_ON||!e.target.closest)retu
   else if(e.target.closest('#sheet [data-a="a2hsLater"]'))nbqJnTrack('install','dismiss')},true);
 // 文案：微信顶部黄条按系统说清去哪个浏览器（安卓没有 Safari），去掉装饰；图标预载，弹层出来时不闪
 function nbqJnCopy(){const and=/Android|HarmonyOS|OpenHarmony/i.test(navigator.userAgent||'');   // a2vAndroid 在后面的 0265 才定义，加载时不能取
-  document.querySelectorAll('.wxtip').forEach(e=>{e.innerHTML='用'+(and?'浏览器':' Safari ')+'打开，能收到提醒<b>怎么打开 ›</b>'});
+  document.querySelectorAll('.wxtip').forEach(e=>{e.innerHTML=NBQ_JN_COPY.wxbar[and?'android':'ios']+'<b>怎么打开 ›</b>'});
   ['/icons/icon-180.png'].forEach(u=>{const i=new Image();i.src=u})}
 if(NBQ_JOURNEY_ON){nbqJnCopy();nbqJnOpens();setTimeout(nbqJnGeoProbe,0);setTimeout(nbqJnOpen,5000)}

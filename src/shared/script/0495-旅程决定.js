@@ -47,3 +47,14 @@ function nbqJourney(s,now){s=s||{};now=+now||0;
   return go('push','card')}
 // 发现页那一行「用我的位置排序」（常驻内容，不算打扰）：没给过、没被拒、现在也不是按真实定位排的
 function nbqGeoRow(s){s=s||{};return s.geo!=='granted'&&s.geo!=='denied'&&s.source!=='gps'}
+
+/* 环境 × 步骤的统一文案表（方案 §5）：放到桌面、换浏览器（微信整屏 / 其他内置浏览器 / 顶部黄条）、分享引导、通知与定位的软提示和被拒指引，标题与按钮只在这里写。
+ * 版式统一为 .a2v（底部弹层）和 .wxf（整屏指向右上角）两种。ios / android = 系统；安卓没有 Safari。 */
+const NBQ_JN_COPY={
+  install:{t:'放到桌面',s:'球友回复，马上知道'},
+  wx:{ios:{t:'请在 Safari 中打开',s:'添加到桌面后，可接收球局提醒',step2:'选择「在 Safari 中打开」'},android:{t:'请在浏览器中打开',s:'即可接收球局提醒',step2:'选择「在浏览器打开」'}},
+  inapp:{ios:{t:'用 Safari 打开',s:'复制链接，到 Safari 粘贴'},android:{t:'用浏览器打开',s:'复制链接，到浏览器粘贴'}},
+  wxbar:{ios:'用 Safari 打开，能收到提醒',android:'用浏览器打开，能收到提醒'},
+  share:{t:'发给微信好友或群',s:'对方收到的是这场球局的卡片',steps:['点右上角 <b>···</b>','选「发送给朋友」或「分享到群聊」'],btn:'知道了'},
+  push:{soft:{t:'球友回复，马上知道',btn:'开启通知',later:'暂不'},denied:{t:'通知被关掉了',btn:'我已打开',later:'稍后'}},
+  geo:{soft:{t:'发现附近的球局',btn:'使用我的位置',later:'手动选择'},denied:{t:'打开位置'}}};
