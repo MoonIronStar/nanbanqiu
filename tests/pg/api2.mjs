@@ -68,6 +68,10 @@ try {
   r = await call(U.A, `select api_noshow_undo($1,$2)`, [GC, U.B]); T('撤回自己的反馈', r.ok, r);
   r = await call(U.A, `select api_noshow_undo($1,$2)`, [GC, U.B]); T('重复撤回 → state_changed', is(r, 'state_changed'), r);
   r = await call(U.A, `select api_noshow_report($1,$2)`, [GV, U.B]); T('结束超过 48 小时 → noshow_window_closed', is(r, 'noshow_window_closed'), r);
+  // 「两人局」= 球局名额为 2（不是实到人数）：双打只来了两个人，另一位（非发起人）一个人反馈不算确认
+  const G2P = await game('g2p', U.H, "now()-interval '5 hours'", [[U.A, 'approved']]);
+  await q(`update game_participants set status='left' where game_id=$1 and user_id<>all($2)`, [G2P, [U.H, U.A]]);
+  r = await call(U.A, `select api_noshow_report($1,$2)`, [G2P, U.H]); T('双打只来两人：一方反馈发起人，不算确认', r.ok && r.v === false, r);
   r = await call(U.A, `select api_noshow_report($1,$2)`, [GC, U.X]); T('反馈不在这局的人 → not_in_game', is(r, 'not_in_game'), r);
   r = await call(U.A, `select api_noshow_appeal($1,'came')`, [GC]); T('没被确认爽约不能申诉 → forbidden', is(r, 'forbidden'), r);
   r = await call(U.B, `select api_noshow_appeal($1,'sorry')`, [GC]); T('申诉理由不对 → invalid', is(r, 'invalid'), r);
