@@ -51,7 +51,7 @@ const Y27 = ['01-01', '01-26', '03-08', '03-26', '03-27', '03-28', '03-29', '04-
 const got = []; for (let t = Date.UTC(2027, 0, 1); t < Date.UTC(2028, 0, 1); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (R.snPublicHoliday(d)) got.push(d) }
 T('2027 公共假期和官方清单一致（AFL 决赛前周五未公布，不猜）', got.join() === Y27.join());
 T('补假：2026 节礼日逢周六 → 12-28；2028 元旦逢周六 → 1-3；国庆日逢周末只算周一', R.snPublicHoliday('2026-12-28') === '节礼日补假' && R.snPublicHoliday('2028-01-03') === '元旦补假' && R.snPublicHoliday('2030-01-28') === '澳洲国庆日' && R.snPublicHoliday('2030-01-26') === '');
-T('公共假期优先于学校假期；学校假期首尾两天都算；平常日子没有', R.snHoliday('2026-12-25').pub === '圣诞节' && R.snHoliday('2027-01-27').school === true && R.snHoliday('2027-01-28') === null && R.snHoliday('2027-02-10') === null);
+T('公共假期优先于学校假期；学校假期首尾两天都算；平常日子没有', R.snHoliday('2026-12-25').pub === '圣诞节' && R.snHoliday('2027-01-27').school === '2027-01-27' && R.snHoliday('2026-12-30').school === '2027-01-27' && R.snHoliday('2027-01-28') === null && R.snHoliday('2027-01-26').pub === '澳洲国庆日' && R.snHoliday('2027-01-28') === null && R.snHoliday('2027-02-10') === null);
 T('学校假期数据还够用 90 天以上（不够就照维州教育部学期表补 SN_SCHOOL）', Date.parse(R.SN_SCHOOL[R.SN_SCHOOL.length - 1][1]) > Date.now() + 90 * 864e5);
 T('费用：$10 / 首次免费 / 免费 / 费用待定', R.snFee({ fee_visitor: 10 }) === '$10' && R.snFee({ first_free: true, fee_visitor: 10 }) === '首次免费' && R.snFee({ fee_visitor: 0 }) === '免费' && R.snFee({}) === '费用待定');
 console.log(`\nsocial_rules: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -77,4 +77,4 @@ const snPublicHoliday=ymd=>snPubMap(+String(ymd).slice(0,4)).get(ymd)||'';
 // 学校假期（首尾都算）：维州教育部学期表 vic.gov.au/school-term-dates-and-holidays-victoria；快用完时单测会红
 const SN_SCHOOL=[['2026-12-19','2027-01-27'],['2027-03-26','2027-04-11'],['2027-06-26','2027-07-11'],['2027-09-18','2027-10-03'],['2027-12-18','2028-01-27'],
   ['2028-04-01','2028-04-17'],['2028-07-01','2028-07-16'],['2028-09-23','2028-10-08'],['2028-12-22','2028-12-31']];
-function snHoliday(ymd){const pub=snPublicHoliday(ymd);if(pub)return{pub};return SN_SCHOOL.some(r=>ymd>=r[0]&&ymd<=r[1])?{school:true}:null}
+function snHoliday(ymd){const pub=snPublicHoliday(ymd);if(pub)return{pub};const r=SN_SCHOOL.find(r=>ymd>=r[0]&&ymd<=r[1]);return r?{school:r[1]}:null}

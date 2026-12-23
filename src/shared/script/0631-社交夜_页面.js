@@ -72,11 +72,12 @@ function snOn(off){if(!NBQ_SOCIAL_ON)return[];if(!SN.busy&&snStale())setTimeout(
     return{x,c,dist:at&&typeof LOC!=='undefined'&&LOC?km({lat:+v.lat,lng:+v.lng},LOC):x.km==null?null:+x.km}}).filter(o=>o.dist==null||o.dist<=F.radius)}
 // 当天的 Club Social：标题 + 默认露出两场，其余收在「另外 N 家」里；点开过的按天记
 function snGroupHTML(off,list,draw){const p=snPick(list),key=snDateAt(snClock(),off),rest=p.rows.length-p.peek.length,open=!!SN.fold.get(key);
-  return `<div class="csn-hd"><b>Club Social</b><span>${p.clubs} 家${snFiltered()?' · 不受筛选影响':''}</span></div>${(open?p.rows:p.peek).map(draw).join('')}${rest?`<button class="morebtn csn-more" data-csn-fold="${key}" aria-expanded="${open}">${open?'收起':p.hidden?'另外 '+p.hidden+' 家':'另外 '+rest+' 场'}<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>`:''}`}
+  const hd=snHoliday(key);
+  return `<div class="csn-hd"><b>Club Social</b><span>${p.clubs} 家${snFiltered()?' · 不受筛选影响':''}</span></div>${hd&&hd.school?`<div class="csn-hol school">${SN_HOLIC}<p><b>学校假期到 ${snMD(hd.school)}</b>场次可能有变</p></div>`:''}${(open?p.rows:p.peek).map(draw).join('')}${rest?`<button class="morebtn csn-more" data-csn-fold="${key}" aria-expanded="${open}">${open?'收起':p.hidden?'另外 '+p.hidden+' 家':'另外 '+rest+' 场'}<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>`:''}`}
 // 一行 / 一张卡上的字：俱乐部名、第二行（快开始 · 距离 · 例外标签）、费用
 function snText(o){const{x,c}=o,v=x.venue||{},now=x.date===c.today?snTag(x,c.now):'';
   return{name:snName(v),now,fee:snGroup(x)!=='go'&&x.fee_visitor==null?'':snFee(x),
-    sub:[x.kind&&x.kind!=='social'?SN_KIND[x.kind]:'',snKm(o.dist),...snTags(x),x.change==='moved'?'改时间':x.change==='extra'?'加场':''].filter(Boolean).join(' · ')}}
+    sub:[x.change?'':snPublicHoliday(x.date)?'公共假期':'',x.kind&&x.kind!=='social'?SN_KIND[x.kind]:'',snKm(o.dist),...snTags(x),x.change==='moved'?'改时间':x.change==='extra'?'加场':''].filter(Boolean).join(' · ')}}
 const snDemoNote=()=>snReal()?'':'<p class="csn-stale">Club Social 是演示数据</p>';
 // 地图上画俱乐部图钉（胶囊形，和球局的带尾巴方块分得开）。sel = 选中的那家，onPick 点图钉
 function snPinsDraw(map,layer,list,sel,onPick){const pins=snPins(list.map(o=>o.x)).filter(p=>p.venue.lat!=null&&isFinite(p.venue.lat)&&isFinite(p.venue.lng));
@@ -127,7 +128,7 @@ function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.n
   const hd=snHoliday(at.date||c.today),tel=String(P.contact_phone||'').replace(/[^+\d]/g,''),call=hd&&hd.pub&&tel?'tel:'+tel:'',
     act=D.s?snAct(x,{join,site,call}):'',link=act==='site'?'':site;
   return bar(true)+`<div class="csn-dsc">${snReal()?'':'<p class="csn-note">演示数据：这家俱乐部和这场活动是虚构的</p>'}<div class="csn-when"><h2>${when.k?`<small>${esc(when.k)}</small>`:''}${esc(when.t)}</h2>${when.s?`<span>${esc(when.s)}</span>`:''}</div>
-  ${hd?snHolNote(hd,at.date||c.today,c,call?P.contact_phone:'',call):''}
+  ${offToday?snOffNote(c.today,(cx.find(k=>k.date===c.today)||{}).note):hd&&!at.change?snHolNote(hd,at.date||c.today,call?P.contact_phone:'',call):''}
   ${x.fresh==='aging'?'<p class="csn-note">信息有一阵没核对了，出发前看一下俱乐部公布的时间</p>':''}${x.status==='paused'?'<p class="csn-note">暂停中</p>':x.status==='seasonal_off'?'<p class="csn-note">这个季节不办</p>':''}
   <div class="csn-club"><div><b>${esc(v.name||snName(v))}</b><small>${esc([v.suburb,snKm(x.km),x.kind&&x.kind!=='social'?snTitle(x):''].filter(Boolean).join(' · '))}</small></div></div>
   <div class="csn-price">${prices.length?prices.map(r=>`<div><small>${r[0]}</small><b>${esc(r[1])}</b></div>`).join(''):'<p>费用：俱乐部没公布</p>'}</div>
@@ -138,9 +139,13 @@ function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.n
   <p class="csn-src">${esc([chk,'以俱乐部公布为准'].filter(Boolean).join(' · '))}${link?` · <a class="csn-site" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${src?'原网页':'俱乐部官网'}</a>`:''}</p>
   <button class="csn-fix csn-wrong" data-csn="wrong"><b>有信息要更新？</b><span>告诉我们，核对后更新</span></button></div>
   ${snDetActs(x,act,{join,site,call})}`}
-function snHolNote(h,date,c,phone,href){if(!h.pub)return '<p class="csn-stale csn-hol">学校假期期间，场次可能有变，出发前建议确认</p>';
-  const day=date===c.today?'今天':'这天';
-  return `<p class="csn-note csn-hol">${day}是公共假期（${esc(h.pub)}），场次可能取消或改时间，${href?`请电话确认后再去：<a href="${esc(href)}">${esc(phone)}</a>`:'请先向俱乐部确认再去'}</p>`}
+const snMD=ymd=>{const [,m,d]=String(ymd).split('-').map(Number);return m+' 月 '+d+' 日'};
+const SN_HOLIC='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 3 2 20h20L12 3Zm0 7v4m0 3v.01"/></svg>';
+// 假期横幅：公共假期橙色粗框（日期 + 节日名），学校假期浅黄（到哪天）。图标和文字之外才是颜色
+function snHolNote(h,date,phone,href){if(!h.pub)return `<div class="csn-hol school">${SN_HOLIC}<p><b>学校假期到 ${snMD(h.school)}</b>场次可能有变，出发前建议确认</p></div>`;
+  return `<div class="csn-hol pub">${SN_HOLIC}<p><b>${snMD(date)}是公共假期（${esc(h.pub)}）</b>场次可能取消或改时间，${href?`请电话确认后再去：<a href="${esc(href)}">${esc(phone)}</a>`:'请先向俱乐部确认再去'}</p></div>`}
+// 有单场记录时以它为准：停办写「这天停办」，不再写「可能」
+const snOffNote=(date,note)=>`<div class="csn-hol off">${SN_HOLIC}<p><b>${snMD(date)}这天停办</b>${note?esc(note):''}</p></div>`;
 // ---- 地址与进出 ----
 function snSync(){const pg=document.getElementById('snPage');if(!pg)return;let at=snAt();
   if(at&&!at.no){try{history.replaceState(null,'',location.pathname+location.search+'#/')}catch(_){}at=null}   // #/social = 发现页
