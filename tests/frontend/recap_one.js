@@ -41,7 +41,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       await click(pg, '.pv-sheet [data-pv="back"]');
       T(P + '返回到赛后卡', await count(pg, '.rc.r1') === 1);
       await click(pg, '.rc.r1 [data-rcx="ns"]');
-      T(P + '没来确认写明到期时刻', /前能撤回/.test(await text(pg, '.rc.r1 .rc-ns')));
+      T(P + '没来确认写明到期时刻', /前能撤回（发出的通知收不回）/.test(await text(pg, '.rc.r1 .rc-ns')));
       await click(pg, '.rc.r1 [data-rcx="nsno"]');
       await click(pg, '.rc.r1 [data-rcx="tag"]');
       await click(pg, '.rc.r1 [data-rc="done"]');
@@ -55,6 +55,12 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       T(P + '邀约表单按下周同一时间填好', iv && iv.to === u && iv.t === iv.want && iv.o === iv.wo && iv.v && iv.on && iv.n <= 7, iv);
       await shot(pg, '4_邀约已填好');
       T(P + '无页面错误', pg.errs.length === 0, pg.errs);
+      await ctx.close(); }
+
+    { const { pg, ctx, id } = await page(true);
+      await pg.evaluate(i => { GAMES.find(x => x.id === i).starts_at = new Date(Date.now() - 60 * 36e5).toISOString(); rcRedraw(i) }, id); await pg.settle(300);
+      await click(pg, '.rc.r1 [data-pv="odd"]');
+      T(P + '过了 48 小时：没有「没来」按钮，写一句已经过了', await count(pg, '.rc.r1 [data-rcx="ns"]') === 0 && /48 小时内反馈，现在已经过了/.test(await text(pg, '.rc.r1 .pv-oddl')), await text(pg, '.rc.r1 .pv-oddl'));
       await ctx.close(); }
 
     { const { pg, ctx } = await page(true);
