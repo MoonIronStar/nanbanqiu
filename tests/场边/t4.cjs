@@ -3,7 +3,7 @@ const {open,ok,lab,W,done}=require('./lib.cjs');
 const E='#d3';
 const ev=(fn,arg)=>pg.evaluate(fn,arg);
 // 打开 / 关闭
-let r=await ev(async E=>{const el=document.querySelector(E);const ln=[...el.querySelectorAll('.ln:not(.pc)')].find(l=>l.querySelector('.cnt'));   /* 真实模式列表只有回复数（.cnt），回复内容打开详情才读，没有旁注 .rp */el.querySelector('[data-sc="home"]').scrollTop=ln.closest('.it').offsetTop-80;await new Promise(r=>setTimeout(r,100));ln.click();await new Promise(r=>setTimeout(r,700));const o=el.classList.contains('sheeting');const t=el.querySelector('.sheet .sh-t').textContent,lt=ln.querySelector('.tx').textContent;return {o,same:t===lt,id:ln.dataset.ln,n:el.querySelectorAll('.sheet .rr').length,rh:el.querySelector('.sheet [data-rh]').textContent}},E);
+let r=await ev(async E=>{const el=document.querySelector(E);const ln=[...el.querySelectorAll('.ln:not(.pc)')].find(l=>l.querySelector('.cnt'));   /* 真实模式列表只有回复数（.cnt），回复内容打开详情才读，没有旁注 .rp */el.querySelector('[data-sc="home"]').scrollTop=ln.closest('.it').offsetTop-80;await new Promise(r=>setTimeout(r,100));ln.click();await new Promise(r=>setTimeout(r,700));await window.__nbqSettle(3000);const o=el.classList.contains('sheeting');const t=el.querySelector('.sheet .sh-t').textContent,lt=ln.querySelector('.tx').textContent;return {o,same:t===lt,id:ln.dataset.ln,n:el.querySelectorAll('.sheet .rr').length,rh:el.querySelector('.sheet [data-rh]').textContent}},E);
 ok(r.o&&r.same,'点一条打开详情，内容对得上');ok(r.n>0,'详情里有回复',r.rh);
 // 回复某人
 r=await ev(async E=>{const el=document.querySelector(E);const rr=[...el.querySelectorAll('.sheet .rr')].find(x=>x.dataset.rto);if(!rr)return {none:true};const n=rr.dataset.rto;rr.click();await new Promise(r=>setTimeout(r,300));const a={n,hint:el.querySelector('.sheet .hint').textContent,tgt:rr.classList.contains('tgt'),focus:document.activeElement===el.querySelector('[data-rin]')};
@@ -30,8 +30,8 @@ r=await ev(async([E,MEN])=>{const el=document.querySelector(E);const mine=[...el
  const a={seen:!!el.querySelector('.sheet .seen'),keep:!!el.querySelector('.sheet [data-keep]')};
  if(a.keep){const k=el.querySelector('.sheet [data-keep]');const on0=k.querySelector('.tg').classList.contains('on');k.click();await new Promise(r=>setTimeout(r,600));a.keepFlip=el.querySelector('.sheet [data-keep] .tg').classList.contains('on')!==on0}
  el.querySelector('.sheet [data-menu]').click();await new Promise(r=>setTimeout(r,300));a.items=[...el.querySelectorAll('.acts .g button')].map(b=>b.dataset.act);
- el.querySelector('[data-act="mute"]').click();await new Promise(r=>setTimeout(r,500));a.closed=!el.querySelector('.sheet [data-rin]');
- el.querySelector('.sheet [data-menu]').click();await new Promise(r=>setTimeout(r,300));el.querySelector('[data-act="mute"]').click();await new Promise(r=>setTimeout(r,500));a.reopen=!!el.querySelector('.sheet [data-rin]');
+ await window.__nbqSettle(3000);el.querySelector('[data-act="mute"]').click();await new Promise(r=>setTimeout(r,500));await window.__nbqSettle(3000);a.closed=!el.querySelector('.sheet [data-rin]');
+ el.querySelector('.sheet [data-menu]').click();await new Promise(r=>setTimeout(r,300));el.querySelector('[data-act="mute"]').click();await new Promise(r=>setTimeout(r,500));await window.__nbqSettle(3000);a.reopen=!!el.querySelector('.sheet [data-rin]');
  el.querySelector('.sheet [data-menu]').click();await new Promise(r=>setTimeout(r,300));el.querySelector('[data-act="del"]').click();await new Promise(r=>setTimeout(r,800));a.del=!el.querySelector(`[data-s="home"] .ln[data-ln="${id}"]`)&&!el.classList.contains('sheeting');return a},[E,MEN]);
 ok(!r.none,'找到自己发的');ok(r.seen===false,'真实模式：自己发的不显示「多少人看过」（接口没有浏览数，只有演示数据有）');ok(r.keep===false||r.keepFlip,'「留给自己」开关能切换');ok(r.items&&r.items.includes('del')&&r.items.includes('mute'),'自己发的菜单：关闭回复、删除',r.items&&r.items.join(','));ok(r.closed&&r.reopen,'关闭回复后输入框消失，再打开恢复');ok(r.del,'删除：列表里消失、详情关闭');
 // 分享图
