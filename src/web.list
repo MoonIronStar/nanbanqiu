@@ -78,6 +78,7 @@ shared/style/0350-微信群入口开关.css
 shared/style/0360-迟到入口.css
 shared/style/0370-手帐.css
 shared/style/0371-手帐_封面.css
+shared/style/0372-球友偏好v2.css
 shared/style/0380-看球.css
 web/style/0381-看球_外壳.css
 shared/style/0390-地图.css
@@ -217,6 +218,7 @@ web/script/0602-看球_外壳.js
 shared/script/0620-地图_页面.js
 shared/script/0621-地图_标点.js
 shared/script/0629-地图_埋点.js
+shared/script/0640-球友偏好_赛后卡v2.js
 web/script/0622-地图_外壳.js
 web/script/0221-我的页左卡右铺.js
 web/script/0260-分享球员卡.js
