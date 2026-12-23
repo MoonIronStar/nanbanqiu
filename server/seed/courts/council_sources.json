@@ -4,7 +4,7 @@
   {
    "council": "KNOX",
    "url": "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts",
-   "quote": "free to use and no bookings are required",
+   "quote": "these tennis courts are free to use and no bookings are required",
    "courts": [
     {
      "name": "Boronia Park",
@@ -76,7 +76,10 @@
      ],
      "book": "walkin"
     }
-   ]
+   ],
+   "verify": "manual",
+   "checked": "2026-12-23",
+   "note": "12-23 起 Actions 抓这页被 403（区政府挡了 GitHub 的机房地址）；会话逐字核对原话「These tennis courts are free to use and no bookings are required.」和 10 处名单"
   },
   {
    "council": "HOBSONS BAY",
@@ -175,7 +178,8 @@
      "match": [
       "tuttle"
      ],
-     "book": "walkin"
+     "book": "walkin",
+     "courts": 2
     }
    ]
   },
@@ -552,7 +556,8 @@
      "match": [
       "brookside"
      ],
-     "book": "walkin"
+     "book": "walkin",
+     "hold": "OSM 有 5 片、公园里有体育俱乐部，区政府没写几片是公共的——等人工核对再导"
     },
     {
      "name": "Eynesbury Tennis Courts",
@@ -566,7 +571,8 @@
      "match": [
       "arnolds creek"
      ],
-     "book": "walkin"
+     "book": "walkin",
+     "hold": "OSM 有 4 片、公园里有体育俱乐部，区政府没写几片是公共的——等人工核对再导"
     },
     {
      "name": "Banchory Ave Tennis Courts",
@@ -596,7 +602,7 @@
    "tier": "B",
    "url": "https://www.merri-bek.vic.gov.au/exploring-merri-bek/parks-and-gardens/find-a-park/elms-court-reserve/",
    "quote": "a large park with public tennis and netball court",
-   "note": "开灯要买代币（$6 / 小时）",
+   "note": "原话在页面描述（meta）里，正文没有，收集器抓不到；会话逐字核对。开灯要买代币（$6 / 小时）",
    "courts": [
     {
      "name": "Elms Court Reserve",
@@ -606,7 +612,9 @@
      "book": "walkin",
      "light": "yes"
     }
-   ]
+   ],
+   "verify": "manual",
+   "checked": "2026-12-23"
   },
   {
    "council": "GREATER DANDENONG",
