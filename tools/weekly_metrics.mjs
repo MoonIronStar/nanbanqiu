@@ -26,6 +26,22 @@ export function flagDue(meta, now) {
 const flagLine = x => `${x.k}（@${x.owner}，${x.left < 0 ? `已过 ${-x.left} 天` : x.left === 0 ? '今天到期' : `${x.left} 天后到期`}；删除条件：${x.remove_when}）`;
 export const isMergeMain = msg => /^(合并 origin\/main|Merge (remote-tracking )?branch '?(origin\/)?main(?=['\s]|$)|Merge branch 'main'(?=\s|$))/.test(String(msg).split('\n')[0]); 
 
+// #1332：PR 常是做完才开，「开 PR → 合并」看不出真实周期；token 浪费的直接代理 = 每个 PR 跑了几次 CI / 几次本机测试代跑。
+//   运行归属哪个 PR：先看 pull_requests，代跑（workflow_dispatch）和取不到时看标题里的「PR #N」。
+const prOf = r => r.pull_requests?.[0]?.number ?? (+(/PR #(\d+)/.exec(r.display_title || '')?.[1] || 0) || null);
+export function cycle(runs, merged) {
+  const h = merged.filter(p => p.first_commit_at).map(p => (Date.parse(p.merged_at) - Date.parse(p.first_commit_at)) / H);
+  const ci = {}, local = {};
+  for (const r of runs) {
+    const n = prOf(r), w = wf(r); if (!n || r.conclusion === 'skipped') continue;
+    if (w === 'tests' || w === 'tests-fast') ci[n] = (ci[n] || 0) + 1;
+    else if (w === 'local-tests') { const x = (local[n] ??= { n: 0, fail: 0 }); x.n++; if (r.conclusion === 'failure') x.fail++ }
+  }
+  const c = Object.values(ci), l = Object.values(local);
+  return { n: h.length, med: median(h), p90: pct(h, 0.9), ciPrs: c.length, ciMed: median(c), ciMax: c.length ? Math.max(...c) : null,
+    localPrs: l.length, localRuns: l.reduce((a, x) => a + x.n, 0), localFail: l.reduce((a, x) => a + x.fail, 0) };
+}
+
 // 影子捕获账（#522 待办 1，12-06）：每个测试 × 红了几次（几个不同运行）× 耗时。只记账不改闸门，攒 4 周数据再定「PR 迭代期选测 / 零捕获慢项降定时」。
 //   数据来自 tests.yml「结果注解」写的注解：failure 注解 title = 测试 id（红）；notice「用时最长」= 每次运行最慢的前 15 项（所以耗时只覆盖「进过前 15」的项）。
 //   annots：[{ run_id, level, title, message }]，由 fetchAnnots 取；离线的 --from 里直接给。
@@ -71,7 +87,7 @@ export function compute({ runs, pulls, now, days = 7, commits, drillText, annots
   // 并行 PR：现在开着、非草稿的
   const wipPulls = pulls.filter(p => p.state === 'open' && !p.draft && !/\[bot\]$/.test(p.user?.login ?? '')), wip = wipPulls.map(p => p.number), wipBy = {};
   for (const p of wipPulls) { const a = p.user?.login ?? '?'; wipBy[a] = (wipBy[a] || 0) + 1 }
-  return { days, deploys, merged: merged.length, lead, leadBy, mergeMain, cfr, smokeN: smokePush.length, mttr: median(mttr), total, cancelled, byWf, heavyPr, flaky, wip, wipBy, drill: drillText == null ? null : drillDays(drillText, now), ledger: annots ? ledger(annots, annotRuns) : null, flags: flagMeta ? flagDue(flagMeta, now) : [] };
+  return { days, cycle: cycle(runs, merged), deploys, merged: merged.length, lead, leadBy, mergeMain, cfr, smokeN: smokePush.length, mttr: median(mttr), total, cancelled, byWf, heavyPr, flaky, wip, wipBy, drill: drillText == null ? null : drillDays(drillText, now), ledger: annots ? ledger(annots, annotRuns) : null, flags: flagMeta ? flagDue(flagMeta, now) : [] };
 }
 
 const f1 = x => x == null ? '—' : (Math.round(x * 10) / 10).toString();
@@ -95,6 +111,9 @@ export function render(m) {
 |---|---|---|
 | 部署频率 | ${m.deploys} 次 | 推到 main 的不同提交 |
 | 变更前置时间 | ${f1(m.lead)} 小时 | 开 PR → 合并的中位数（${m.merged} 个 PR） |
+| 第一个提交 → 合并 | 中位 ${f1(m.cycle.med)}h / p90 ${f1(m.cycle.p90)}h | 真实周期（${m.cycle.n} 个 PR） |
+| 每个 PR 的 CI 次数 | 中位 ${f1(m.cycle.ciMed)}（最多 ${m.cycle.ciMax ?? '—'}） | tests + tests-fast，${m.cycle.ciPrs} 个 PR |
+| 本机测试代跑 | ${m.cycle.localRuns} 次（失败 ${m.cycle.localFail}） | ${m.cycle.localPrs} 个 PR |
 | 变更失败率 | ${m.cfr == null ? '—' : Math.round(m.cfr * 100) + '%'} | 推 main 后 smoke 失败的比例（${m.smokeN} 次） |
 | 恢复时间 | ${f1(m.mttr)} 小时 | smoke 从失败到再次通过的中位数 |
 | 前置时间按作者 | ${m.leadBy.map(x => `${x.u} ${f1(x.med)}h（p90 ${f1(x.p90)}h，${x.n} 个）`).join('；') || '—'} | 阶段 0 目标：中位 ≤ ${LEAD_MED_H}h、p90 ≤ ${LEAD_P90_H}h |
@@ -143,7 +162,16 @@ async function fetchAll(repo, token, days, now) {
   for (let p = 1; p <= 20; p++) { const j = await gh(`repos/${repo}/actions/runs?created=>=${since}&per_page=100&page=${p}`, token); runs.push(...j.workflow_runs); if (j.workflow_runs.length < 100) break }
   for (let p = 1; p <= 5; p++) { const j = await gh(`repos/${repo}/pulls?state=all&sort=updated&direction=desc&per_page=100&page=${p}`, token); pulls.push(...j); if (j.length < 100 || Date.parse(j.at(-1).updated_at) < Date.parse(since)) break }
   const commits = []; for (let p = 1; p <= 10; p++) { const j = await gh(`repos/${repo}/commits?sha=main&since=${since}T00:00:00Z&per_page=100&page=${p}`, token); commits.push(...j); if (j.length < 100) break }
+  await fetchFirstCommits(repo, token, pulls, now, days);
   return { runs, pulls, commits };
+}
+
+// 窗口内合并的 PR 各取第一个提交的时间（接口按时间正序，取第一条即可；上限 150 个，读不到的跳过不挡周报）
+export async function fetchFirstCommits(repo, token, pulls, now, days, get = gh) {
+  const t0 = Date.parse(now) - days * 24 * H;
+  for (const p of pulls.filter(p => p.merged_at && Date.parse(p.merged_at) >= t0).slice(0, 150)) {
+    try { const c = (await get(`repos/${repo}/pulls/${p.number}/commits?per_page=1`, token))[0]; if (c) p.first_commit_at = c.commit.author.date } catch { /* 跳过 */ }
+  }
 }
 
 // 取测试运行的注解（上限 60 次运行、最新优先，避免 API 调用过多）；取不到的运行跳过，不挡周报
