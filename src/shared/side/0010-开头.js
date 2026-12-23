@@ -259,6 +259,7 @@ svg.i{width:18px;height:18px;flex:none}
 /* 竖图：4:5，不裁 */
 .ln.pc.pt{aspect-ratio:4/5;min-height:0}
 .ln.pc.sbr{aspect-ratio:var(--ar);min-height:min-content}
+.hp.fit .mi{object-fit:contain!important}
 .pn{position:absolute;top:12px;right:12px;height:20px;padding:0 8px;border-radius:10px;font-size:10.5px;font-weight:600;line-height:20px;color:#fff;background:rgba(20,22,22,.32);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .sig{font-weight:500;letter-spacing:.01em}
 .sig2{color:var(--ink2);font-weight:500}
@@ -703,6 +704,10 @@ svg.i{width:18px;height:18px;flex:none}
 .desk [data-s="home"],.desk .home .hd,.desk .home .box{max-width:680px}
 .desk .scrim{display:block;background:rgba(14,15,15,.14)}
 .desk .home .ln.pc.pt{height:460px}
+/* 电脑端按比例出框（开关开时）：最高 560，偏高的照片整张缩进框里（两侧是虚化底），不裁 */
+.desk .home .ln.pc.sbr{aspect-ratio:var(--ar);height:auto;max-height:560px}
+.desk .hero.sbt,.desk .hero.arx{max-height:560px}
+.desk .ln.pc.sbr.sbt .mi,.desk .hero.sbt .mi{object-fit:contain!important}
 /* ===== v17 ===== */
 .beat{position:relative;height:58px;margin:26px 8px 0;border-top:1.5px solid var(--hair)}
 .beat div{position:absolute;top:10px;transform:translateX(-50%);font-size:12px;color:var(--ink2);white-space:nowrap;text-align:center}

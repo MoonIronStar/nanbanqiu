@@ -3,6 +3,12 @@
 const isPt=p=>!!(p&&p.ph&&p.w>0&&p.h>p.w*1.05);
 // 框的宽高比 = 照片宽高比，限在 4:5 到 1.91:1，超出才裁；缺宽高按 4:3。开关关 = ''（各处沿用原来的规则）
 const sbRatio=p=>{if(typeof NBQ_SBRATIO_ON==='undefined'||!NBQ_SBRATIO_ON||!(p&&p.ph))return '';return Math.min(1.91,Math.max(.8,+p.w>0&&+p.h>0?p.w/p.h:4/3)).toFixed(3)};
+// 框的附加标记（开关开时）：sbt = 偏高的框，电脑端限高后整张缩进去不裁；arx = 缺宽高，载入后按真实尺寸校正（sbFix）
+const sbBox=(p,sr)=>!sr?'':(+sr<1.2?' sbt':'')+(+p.w>0&&+p.h>0?'':' arx');
+const sbFix=img=>{const box=img.closest('.arx'),w=img.naturalWidth,h=img.naturalHeight;if(!box||!(w>0&&h>0))return;const hp=img.closest('.hp');if(hp&&hp.previousElementSibling)return;
+  const r=sbRatio({ph:1,w,h});if(!r)return;box.classList.remove('arx');box.classList.toggle('sbt',+r<1.2);if(box.classList.contains('hero'))box.style.aspectRatio=r;else box.style.setProperty('--ar',r)};
+// 左右滑的后几张：比例和首图（= 框）差得多的，整张显示不裁
+const sbFit=(p,first)=>{const a=sbRatio(first);if(!a||p===first)return '';return +p.w>0&&+p.h>0&&Math.abs(p.w/p.h/a-1)<.04?'':' fit'};
 // 真照片（#450）：n 是 {ph:1,t,u,b} 对象时画 <img>（band 列表行用缩略 t；hero 详情和 full 大图用 u（1600 边，缩略放大会糊）；打码的只有 b）；字符串键仍走内置插画
 // 地址只认 blob: / https: / 站内 /api/（接口签名地址、本地缩略图），其余一律不画（xss_static 白名单：phSrc）
 const phOk=u=>{u=String(u||'');return /^(blob:|https:\/\/|\/api\/)/.test(u)?esc(u):''};
