@@ -44,7 +44,7 @@ const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n
     T(f + ' 这场反馈过了：照常举报', r.again.panel === '' && r.again.n === 1, r.again);
     T(f + ' 「照常举报」保留原因和说明', r.fallback && r.fallback.r === 'no_show' && r.fallback.note === '上周那次', r.fallback);
     T(f + ' 超过 48 小时：走举报', r.old.panel === '' && r.old.n === 1, r.old);
-    T(f + ' 双打非发起人：说明还需要另一人确认', /还需要发起人或另一位球友确认/.test(r.doubles) && !/会收到通知/.test(r.doubles), r.doubles);
+    T(f + ' 双打非发起人：说明现在还不算数、要另一人确认、写明能撤回到什么时候', /现在还不算数，要发起人或另一位球友也确认/.test(r.doubles) && /\d\d:\d\d 前你可以撤回/.test(r.doubles) && !/会收到通知/.test(r.doubles), r.doubles);
     T(f + ' 没有页面错误', errs.length === 0, errs);
     const off = await run(false);
     T(f + ' 开关关：和原来一样直接举报', off.r.panel === '' && off.r.reports === 1, off.r);
