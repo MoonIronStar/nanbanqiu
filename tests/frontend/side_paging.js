@@ -13,10 +13,10 @@ const base = M.fixtureToApi(SB_FIXTURE_JS), venues = [{ id: V1, name: 'Kooyong L
   const open = async (n, size, mk = post) => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), pg = await ctx.newPage(); pg.on('pageerror', e => errs.push(e.message));
     const { S } = await M.install(pg, { DIR, data: { posts: Array.from({ length: n }, (_, i) => mk(i + 1)), replies: {}, venues, profiles: base.profiles } }); S.pageSize = size;
-    await M.signIn(pg); await pg.click('#tabbar [data-tab="side"]'); await pg.waitForTimeout(2500);
+    await M.signIn(pg); await pg.click('#tabbar [data-tab="side"]'); await pg.settle(2500);
     const q = f => pg.evaluate(new Function(`const r=document.querySelector('#sbHost').shadowRoot;return (${f})(r)`));
     const ids = () => q(`r=>[...r.querySelectorAll('.home [data-s] [data-ln], .home .scroll > div [data-ln]')].map(e=>e.dataset.ln)`);
-    const bottom = async () => { await q(`r=>{const s=r.querySelector('.home .scroll');s.scrollTop=s.scrollHeight}`); await pg.waitForTimeout(900) };
+    const bottom = async () => { await q(`r=>{const s=r.querySelector('.home .scroll');s.scrollTop=s.scrollHeight}`); await pg.settle(900) };
     const foot = () => q(`r=>{const e=r.querySelector('.home .sbpg');return e?e.textContent:null}`);
     return { ctx, pg, S, q, ids, bottom, foot };
   };
@@ -31,7 +31,7 @@ const base = M.fixtureToApi(SB_FIXTURE_JS), venues = [{ id: V1, name: 'Kooyong L
   T('读下一页失败：底部给重试，已有的还在', (await a.foot() || '').includes('重试') && (await a.ids()).length === 100, await a.foot());
   const n0 = a.S.feedQ.length; await a.pg.waitForTimeout(1200);
   T('失败后不自己反复打接口', a.S.feedQ.length === n0, [n0, a.S.feedQ.length]);
-  a.S.failMore = false; await a.q(`r=>r.querySelector('.home [data-pgre]').click()`); await a.pg.waitForTimeout(900);
+  a.S.failMore = false; await a.q(`r=>r.querySelector('.home [data-pgre]').click()`); await a.pg.settle(900);
   let now = await a.ids();
   T('重试后接上第 6 页，前 100 条原样原位', now.length === 120 && JSON.stringify(now.slice(0, 100)) === JSON.stringify(first), now.length);
   await a.bottom(); now = await a.ids();
@@ -40,10 +40,10 @@ const base = M.fixtureToApi(SB_FIXTURE_JS), venues = [{ id: V1, name: 'Kooyong L
   T('轮询最新一页后，翻出来的老帖还在', (await a.ids()).length === 130, (await a.ids()).length); await a.ctx.close();
 
   a = await open(130, 20);
-  await a.q(`r=>r.querySelector('.home [data-court]').click()`); await a.pg.waitForTimeout(1800);
+  await a.q(`r=>r.querySelector('.home [data-court]').click()`); await a.pg.settle(1800);
   now = await a.ids();
   T('按球场看：首页还没翻到的第 125、128 条也出来了（带 venue 参数）', JSON.stringify(now) === JSON.stringify([u(3), u(125), u(128)]) && a.S.feedQ.some(s => s.includes('venue=')), [now, a.S.feedQ.slice(5)]);
-  await a.q(`r=>r.querySelector('.home [data-fx]').click()`); await a.pg.waitForTimeout(1000);
+  await a.q(`r=>r.querySelector('.home [data-fx]').click()`); await a.pg.settle(1000);
   now = await a.ids();
   T('回到首页：单独取来的老帖不插进首页顺序', now.length === 100 && !now.includes(u(125)), [now.length, now.includes(u(125))]);
   await a.bottom(); await a.bottom(); now = await a.ids();
