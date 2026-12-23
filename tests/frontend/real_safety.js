@@ -4,49 +4,36 @@
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
-const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
-const U = c => `${c.repeat(8)}-${c.repeat(4)}-4${c.repeat(3)}-8${c.repeat(3)}-${c.repeat(12)}`;
-const V1 = U('1'), ME = U('a'), HOST = U('b'), OLD = U('d');
-const card = (id, n, no) => ({ id, member_no: no, nickname: n, last_initial: 'W', utr: 5.5, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', seal_roll: 3, card_theme: 'court', played: 4, hosted: 1, kudos: 2, level: 'fresh', gone: false });
-const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', suburb: 'Malvern', surfaces: ['hard'], courts: 4, lights: true, indoor: false, booking_url: null, lat: -37.86, lng: 145.03 }];
+const net = require('../lib/net_mock.js'); const { U, card } = net;
+const ME = U('a'), HOST = U('b'), OLD = U('d');
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     const W = f.includes('Web'), ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
     const tag = s => `${f} ${s}`;
-    const S = { me: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date().toISOString(), gender: null, club_ids: [], pact_accepted_at: new Date().toISOString() },
-      blocks: [OLD], reports: [], fail: null, log: [], bodies: {}, blockGets: 0 };
-    await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
-      const m = r.request().method(), p = u.pathname, pd = r.request().postData(), body = pd ? JSON.parse(pd) : null; const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
-      if (m !== 'GET' && p !== '/api/events') { S.log.push(m + ' ' + p.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, x => ({ [HOST]: 'HOST', [OLD]: 'OLD' })[x] || x)); S.bodies[m + ' ' + p] = body }   // 埋点由定时器批量发，不是写操作，不进日志（unit/reqlog_events_guard 守着）
+    const S = { blocks: [OLD], reports: [], fail: null, log: [], bodies: {}, blockGets: 0 };
+    // 只写本测试关心的接口（屏蔽 / 举报 / 名片）；登录、球场、通知等通用接口由 net_mock 给
+    await net.install(pg, { DIR, html: f, state: S, handlers: [c => {
+      const { m, p, J } = c;
+      if (m !== 'GET' && p !== '/api/events') { const k = m + ' ' + p.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, x => ({ [HOST]: 'HOST', [OLD]: 'OLD' })[x] || x); S.log.push(k); S.bodies[m + ' ' + p] = c.body }   // 埋点由定时器批量发，不是写操作，不进日志（unit/reqlog_events_guard 守着）
       if (m === 'GET') {
-        if (p === '/api/venues') return J(200, { venues: VENUES });
-        if (p === '/api/me') return J(200, { registered: true, user: S.me });
-        if (p === '/api/games') return J(200, { games: [] });
         if (p === '/api/games/mine') return J(200, { games: [], participants: [], profiles: { [HOST]: card(HOST, 'Host', 1200) } });
-        if (p === '/api/invites') return J(200, { invites: [], profiles: {} });
-        if (p === '/api/notifications') return J(200, { notifications: [] });
         if (p === '/api/threads') return J(200, { threads: [] });
         if (p === '/api/profiles') return J(200, { profiles: { [HOST]: card(HOST, 'Host', 1200) } });
         if (p === '/api/reports/mine') return J(200, { reports: S.reports });
         if (p === '/api/blocks') { S.blockGets++; return J(200, { blocks: S.blocks.map(id => ({ user_id: id, created_at: new Date().toISOString() })), profiles: { [OLD]: card(OLD, 'Olga', 1100) } }) }
-        return J(404, { error: 'not_found' }) }
-      if (p === '/api/me/pact') return J(200, { ok: true });
-      if (p === '/api/blocks') { if (S.fail) return J(500, { error: 'server_error' }); S.blocks.push(body.user_id); return J(200, { ok: true }) }
+        return }
+      if (p === '/api/blocks') { if (S.fail) return J(500, { error: 'server_error' }); S.blocks.push(c.body.user_id); return J(200, { ok: true }) }
       if (p === `/api/blocks/${OLD}` && m === 'DELETE') { S.blocks = S.blocks.filter(x => x !== OLD); return J(200, { ok: true }) }
-      if (p === '/api/reports') { if (S.fail) return J(409, { error: S.fail }); S.reports.push({ target_type: body.target_type, target_id: body.target_id, reason: body.reason, created_at: new Date().toISOString() }); return J(200, { ok: true }) }
-      return J(404, { error: 'not_found' }) });
-    await pg.route(SB + '/**', r => { const u = r.request().url(); const v = u.includes('/verify');
-      r.fulfill({ status: v ? 200 : 204, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: v ? JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_in: 3600, user: { id: 'sb-1', phone: '61412345678' } }) : '' }) });
-    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+      if (p === '/api/reports') { if (S.fail) return J(409, { error: S.fail }); S.reports.push({ target_type: c.body.target_type, target_id: c.body.target_id, reason: c.body.reason, created_at: new Date().toISOString() }); return J(200, { ok: true }) }
+    }] });
     const toasts = () => pg.evaluate(() => document.querySelector('#toast') && document.querySelector('#toast').textContent);
     const until = fn => pg.until(fn, 20 * 300);   // 按真实时间等（pg.until，tests/lib/preload 第 9 条）
     const bl = () => pg.evaluate(() => [...ME.blocked].join());
     const click = async (attrs) => { await pg.evaluate(a => { const el = document.createElement('button'); Object.entries(a).forEach(([k, v]) => el.setAttribute(k, v)); (typeof DEV !== 'undefined' ? DEV : document.body).appendChild(el); el.click(); el.remove() }, attrs); await pg.settle(700) };
 
-    await pg.goto('https://nanbanqiu.app/'); await pg.settle(600);
-    await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456');
+    await net.signIn(pg);
     await until(() => pg.evaluate(() => ME && ME.blocked.size === 1));
     T(tag('登录后读入屏蔽名单（刷新不丢），名片读到的显示名字'), (await bl()) === OLD && (await pg.evaluate(o => U(o).name, OLD)) === 'Olga', await bl());
     await pg.evaluate(() => openBlocklist()); await pg.settle(400);
