@@ -203,4 +203,4 @@ try {
   T('注销后时间和没成局的引荐都删掉', (await q('select (select count(*) from avail_slots where user_id=$1)::int s, (select count(*) from avail_intros where $1 in (user_a,user_b))::int i', [who.B]))[0].s === 0 && !(await state('A')).intro);
 } catch (e) { fail++; console.log('FAIL 测试脚本异常', e.stack) }
 finally { await admin?.end().catch(() => { }); c.stop() }
-console.log(`avail.mjs: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
+console.log(`avail: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
