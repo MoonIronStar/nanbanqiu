@@ -38,5 +38,5 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   T('回顶途中切到别的球场：这条没有球场，不许插进球场列表', r.ok && r.from > 100 && r.f === 'court' && r.n === 0, r);
 
   T('没有页面报错', errs.length === 0, errs);
-  console.log(`\n${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
+  console.log(`\nside_flush_switch: ${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })();
