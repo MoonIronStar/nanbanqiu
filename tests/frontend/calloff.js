@@ -32,6 +32,9 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T(P + '我没去：场次不算，详情里可撤销', (await stat()).n === n0 - 1 && /你说过这场没去/.test(await pass_()));
     await pg.evaluate(i => { const g = GAMES.find(x => x.id === i); g.starts_at = new Date(Date.now() - 80 * 36e5).toISOString() }, id);
     T(P + '48 小时后没有入口', !/这场没打成 ·|data-co="rain"/.test(await pass_()));
+    const ntf = await pg.evaluate(async i => { const g = GAMES.find(x => x.id === i), other = PARTS.find(p => p.game_id === i && p.user_id !== ME.id && p.status === 'approved').user_id;
+      const n = { kind: 'game_cancelled', game_id: i, from: other }, before = ntfText(n)[0]; OPTOUT[ME.id + '|' + i] = 'off'; const after = ntfText(n)[0]; delete OPTOUT[ME.id + '|' + i]; return { before, after } }, id);
+    T(P + '全场没打成的通知不说「取消了球局」，真取消的照旧', /取消了球局$/.test(ntf.before) && /说这场没打成$/.test(ntf.after), ntf);
     T(P + '无页面错误', !errs.length, errs);
     await ctx.close();
     const c2 = await b.newContext(); await c2.addInitScript(() => localStorage.setItem('nbq_ff_calloff', '0'));
