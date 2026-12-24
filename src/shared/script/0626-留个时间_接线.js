@@ -59,9 +59,11 @@ function avPaintBooked(c,web){
   at.insertAdjacentHTML('afterend',`<div class="av-host av-booked"><button type="button" class="av-go" data-av="booked" data-g="${esc(c.id)}">订的就是 ${esc(VEN[c.venue_id].short)}</button></div>`)}
 function avPaintDetail(){
   if(!ME||!avReady())return;const web=avWebShell(),id=web?UI.sel:UI.detail,g=id&&GAMES.find(x=>x.id===id);if(!g)return;
-  const c=V(g);avPaintBooked(c,web);if(stateOf(c)!=='full'||blockedPair(ME.id,c.host_id))return;
+  const c=V(g),st=stateOf(c);avPaintBooked(c,web);if(blockedPair(ME.id,c.host_id))return;
+  const missed=!c.isHost&&(st==='rejected'||st==='cancelled'&&(c.mine==='approved'||c.mine==='pending'));
+  if(st!=='full'&&!missed)return;
   const host=web?document.querySelector('#colR .dp-b'):$('#dBody');if(!host||host.querySelector('.av-full,.av-booked'))return;
-  const h=avFullHTML(c);if(h)host.insertAdjacentHTML('afterbegin',`<div class="av-host">${h}</div>`)}
+  const h=missed?avMissedHTML(c):avFullHTML(c);if(h)host.insertAdjacentHTML('afterbegin',`<div class="av-host">${h}</div>`)}
 /* 场地还没订时，聊天开头一行背景提示：怎么订、发起人在哪改；附两个近的球场，只是参考，不能点 */
 function avPaintChat(tid){
   const t=THREADS.find(x=>x.id===tid),i=avIntro();if(!t||!i||t.game_id!==i.game_id)return;
@@ -81,15 +83,17 @@ async function avFromNotif(n){
   const i=avIntro();if(i&&!i.game_id){avEv('avail_intro',{});avOpenSheet(i.mine?'wait':'intro')}else if(i)avOpenChat(i.game_id)}
 const AV_ACT={
   pick:b=>{if(b.dataset.from==='nudge'){const m=avMem();m.nudge=nbqAvailNudgeNext(m.nudge,'tap',avToday());avMemSave(m);avEv('avail_nudge',{act:'tap'})}avPick(b.dataset.from||'status',[],b.dataset.pre)},
-  pickDay:b=>{const d=avDay(+b.dataset.day);avPick('empty',NBQ_AVAIL_PARTS.map((_,p)=>nbqAvailKey(d,p)),b.dataset.pre)},
+  pickDay:b=>{const o=+b.dataset.day,d=avDay(o);avPick('empty',NBQ_AVAIL_PARTS.map((_,p)=>nbqAvailKey(d,p)),b.dataset.pre,o)},
+  part:b=>{avToggle(b,!b.classList.contains('on'))},
+  more:()=>{AV.from='empty_more';avOpenSheet('pick')},
   edit:b=>avPick(b.dataset.from||'status'),
   dismiss:()=>{const m=avMem();m.nudge=nbqAvailNudgeNext(m.nudge,'dismiss',avToday());avMemSave(m);avEv('avail_nudge',{act:'dismiss'});AV.nudgeDay=-1;avPaint();toast('好的。入口在“我的”里')},
   notify:()=>avNotify(),
-  save:()=>avPut(new Set(AV.draft)),
-  clear:()=>avPut(new Set()),
-  take:b=>avTakeSlot(b.dataset.k),
+  save:()=>avPut(new Set(AV.draft),AV.from),
+  clear:()=>avPut(new Set(),AV.from),
+  take:b=>avTakeSlot(b.dataset.k,b.dataset.from),
   notNow:()=>{const m=avMem();if(AV.moment)m.quiet[AV.moment.ev]=avToday()+30;avMemSave(m);AV.moment=null;avPaint();toast('好的')},
-  again:()=>{const next=new Set(AV.sel);avNextWeek().forEach(k=>next.add(k));if(next.size===AV.sel.size){avPick('status');return}avPut(next)},
+  again:()=>{const next=new Set(AV.sel);avNextWeek().forEach(k=>next.add(k));if(next.size===AV.sel.size){avPick('status');return}avPut(next,'again')},
   same:b=>{avNextWeek().forEach(k=>{const el=document.querySelector(`.av-sheet .av-cell[data-k="${k}"]`);if(el&&!el.classList.contains('on'))avToggle(el,true)});b.remove()},
   notNext:()=>{const m=avMem(),l=AV.st.last||[];if(l.length)m.done.push('lapse:'+l[l.length-1].day);m.nudge.quietUntil=avToday()+30;avMemSave(m);avPaint();toast('好的。入口在“我的”里')},
   close:()=>avClose(),
