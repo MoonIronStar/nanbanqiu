@@ -19,8 +19,9 @@ function r1Row(g,uid,solo){const gid=g.id,u=U(uid),got=r1Given(gid,uid),v=opinOf
 function r1Odd(g,os){const gid=g.id,win=pv2NsOpen(g);let h='';
   if(window.NBQ_CALLOFF)h+=pv2Btn('callrain','<b>这场没打成</b>',null,gid)+pv2Btn('callme','<b>我没去</b>',null,gid);
   h+=os.map(u=>{if(!win||pv2NsOn(gid,u))return '';const n=pv2Name(u);
-    if(RC_NSASK===ME.id+'|'+u+'|'+gid){const sure=g.capacity===2||g.host_id===ME.id;return `<div class="rc-ns"><p>确认 ${n} 没有到场？${sure?`${n} 会收到通知，可以申诉。通知不显示名字。`:'现在还不算数，要发起人或另一位球友也确认。'}${r1Until(g)}能撤回。</p><div><button data-rcx="nsok" data-g="${gid}" data-u="${u}">确认没来</button><button data-rcx="nsno" data-g="${gid}" data-u="${u}">算了</button></div></div>`}
+    if(RC_NSASK===ME.id+'|'+u+'|'+gid){const sure=g.capacity===2||g.host_id===ME.id;return `<div class="rc-ns"><p>确认 ${n} 没有到场？${sure?`${n} 会收到通知，可以申诉。通知不显示名字。`:'现在还不算数，要发起人或另一位球友也确认。'}${r1Until(g)}能撤回${sure?'（发出的通知收不回）':''}。</p><div><button data-rcx="nsok" data-g="${gid}" data-u="${u}">确认没来</button><button data-rcx="nsno" data-g="${gid}" data-u="${u}">算了</button></div></div>`}
     return `<button data-rcx="ns" data-g="${gid}" data-u="${u}"><b>${n} 没来</b></button>`}).join('');
+  if(!win)h+='<p class="sn-p">「没来」只能在结束后 48 小时内反馈，现在已经过了。</p>';
   h+=`<button data-r1="upset" data-g="${gid}"><b>有件不舒服的事</b></button>`;
   if(R1_UPSET===gid)h+=os.map(u=>`<button data-r1="who" data-g="${gid}" data-u="${u}">和 ${pv2Name(u)} 有关</button>`).join('');
   return `<div class="pv-menu pv-oddl">${h}</div>`}
@@ -64,6 +65,6 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   if(k==='next'){r1Invite(gid,uid);return}
   if(k==='close'){UF_CLOSE();UF_RENDER();return}
   if(k==='note'){UF_OPEN(rc2HTML(gid,'row'));return}
-  if(k==='feel'){const key=gid+'|'+ME.id,a=AFTER[key]=AFTER[key]||{},v=b.dataset.v,paint=()=>{const x=document.querySelector('.r1a');if(x)x.querySelectorAll('[data-r1="feel"]').forEach(n=>n.classList.toggle('on',n.dataset.v===a.feel))};
+  if(k==='feel'){const key=gid+'|'+ME.id,a=AFTER[key]=AFTER[key]||{},v=b.dataset.v,paint=()=>{const x=document.querySelector('.r1a'),now=(AFTER[key]||{}).feel;if(x)x.querySelectorAll('[data-r1="feel"]').forEach(n=>n.classList.toggle('on',n.dataset.v===now))   /* 读回会换掉 AFTER[key] 这个对象，不能读点击时抓的 a */};
     if(nbqOn()){if(a.feel!==v)nbqRecapFeel(gid,v).then(paint);return}
     a.feel=a.feel===v?null:v;paint()}},true);
