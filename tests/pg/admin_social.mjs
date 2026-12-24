@@ -60,5 +60,11 @@ try {
   T('结束 → 200', (await call('POST', SV, { body: { no: U.no, status: 'ended' }, cookie: as.operator })).s === 200);
   T('只读管理员不能核对 → 403', (await call('POST', SV, { body: { no: D.no, status: 'paused' }, cookie: as.viewer })).s === 403);
   T('编号不存在 → 404', (await call('POST', SV, { body: { no: 999999, status: 'active' }, cookie: as.operator })).s === 404);
+
+  // ---- 保鲜与维护（ADR 0036）：该复核了、质量指标（停一次 / 改档案的接口随后台页面走，见 pg/venue_social_pipeline 的库函数测试） ----
+  const SH = '/admin/api/social/health';
+  await K.guards('GET', SH);
+  T('该复核了 → 200', (r = await call('GET', SS + '?status=due', { cookie: as.operator })).s === 200 && Array.isArray(r.j.items), r);
+  T('质量指标 → 200', (r = await call('GET', SH, { cookie: as.operator })).s === 200 && r.j.sessions && typeof r.j.pending === 'number', r);
 } catch (e) { await K.done(e) }
 await K.done();

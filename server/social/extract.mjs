@@ -1,0 +1,47 @@
+// 从俱乐部网页抽「和 social 有关的事实」（ADR 0036）：星期、时间、价格、取消字样的短行，加页面上的座机。
+// 纯函数，不联网、不读时钟。只用来发现「变了没有、大概变了什么」，判断和改数据都交给后台的人。
+import { createHash } from 'node:crypto';
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', middot: '·' };
+const decode = s => s.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e) => {
+  if (e[0] !== '#') return ENT[e.toLowerCase()] ?? m;
+  const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : +e.slice(1);
+  return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
+});
+export const textLines = html => decode(String(html)
+  .replace(/<!--[\s\S]*?-->/g, ' ')
+  .replace(/<(script|style|noscript|svg|template|head)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+  .replace(/<\/?(p|div|li|ul|ol|tr|table|h[1-6]|br|section|article|header|footer|nav|dt|dd|blockquote)\b[^>]*>/gi, '\n')
+  .replace(/<[^>]*>/g, ' '))
+  .split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+
+const TOPIC = /\b(social|cardio|round[\s-]?robin|come\s*(&|and)\s*(try|play)|drop[\s-]?in|open day|club (night|day)|ladies|mens?['’]? (night|morning))\b/i;
+const DAY = /\b(mon|tues?|wed(nes)?|thur?s?|fri|satur|sat|sun)(day)?s?\b/i;
+const TIME = /\b\d{1,2}([:.]\d{2})?\s?(am|pm)\b|\b([01]?\d|2[0-3]):[0-5]\d\b|\bnoon\b/i;
+const PRICE = /\$\s?\d{1,3}(\.\d{2})?/;
+const STOP = /\b(cancell?ed|no social|not running|suspended|on hold|in recess|resumes?|closed|finished for)\b/i;
+const NOISE = /©|copyright|all rights reserved|cookie|privacy policy|last (updated|modified)/i;
+const MOBILE = /(\+?61[\s-]?|\b0)4\d{2}[\s-]?\d{3}[\s-]?\d{3}/g;
+const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
+
+// 话题词前后 2 行内、带星期 / 时间 / 价格 / 停办字样的行（手机号、邮箱抹掉再存）
+export function facts(html) {
+  const ls = textLines(html), near = new Set(), out = [], seen = new Set();
+  ls.forEach((l, i) => { if (TOPIC.test(l)) for (let j = Math.max(0, i - 2); j <= Math.min(ls.length - 1, i + 3); j++) near.add(j) });
+  for (const i of [...near].sort((a, b) => a - b)) {
+    const l = ls[i];
+    if (NOISE.test(l) || !(DAY.test(l) || TIME.test(l) || PRICE.test(l) || STOP.test(l))) continue;
+    const t = [...l.replace(MOBILE, '…').replace(EMAIL, '…')].slice(0, 120).join(''), k = t.toLowerCase();
+    if (!seen.has(k)) { seen.add(k); out.push(t) }
+    if (out.length === 40) break;
+  }
+  return out;
+}
+export const factsHash = f => f.length ? createHash('sha256').update(f.map(x => x.toLowerCase()).join('\n')).digest('hex') : null;
+
+// 页面上的座机 / 1300 / 1800：只有恰好一个不同的号才认（几个号说不清哪个是俱乐部的）；手机号从不认
+const LAND = /(?<![\d+])(\(0[2378]\)[\s-]?\d{4}[\s-]?\d{4}|\+61[\s-]?[2378][\s-]?\d{4}[\s-]?\d{4}|0[2378][\s-]?\d{4}[\s-]?\d{4}|1[38]00[\s-]?\d{3}[\s-]?\d{3})(?!\d)/g;
+export function landline(html) {
+  const all = new Map();
+  for (const l of textLines(html)) for (const m of l.replace(/\bfax\b[\s:.]*\(?\+?[\d() -]{6,}/gi, ' ').matchAll(LAND)) all.set(m[0].replace(/\D/g, '').replace(/^61/, '0'), m[0].trim());
+  return all.size === 1 ? [...all.values()][0] : null;
+}
