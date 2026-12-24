@@ -17,7 +17,7 @@ try {
   admin = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = async (s, p) => (await admin.query(s, p)).rows;
   await q(`create role nbq_api login in role nbq_user, nbq_service`);
-  for (const f of ['20270201_avail_kinds', '20270202_avail', '20270203_avail_export', '20270204_avail_events', '20270205_avail_followup', '20270206_avail_hardening', '20270207_avail_venue_tbd', '20270209_avail_review']) {
+  for (const f of ['20270201_avail_kinds', '20270202_avail', '20270203_avail_export', '20270204_avail_events', '20270205_avail_followup', '20270206_avail_hardening', '20270207_avail_venue_tbd', '20270209_avail_review', '20270210_avail_review2']) {
     let ok = true; try { await admin.query(fs.readFileSync(path.join(DIR, `server/migrations/${f}.sql`), 'utf8')) } catch (e) { ok = e.message }
     T(`迁移 ${f} 再跑一遍不报错`, ok === true, ok);
   }
@@ -280,6 +280,34 @@ try {
   T('能配时不作废', (await staleNow()) === false);
   await q(`insert into player_prefs(user_id, target_id, pref) values ($1,$2,'less')`, [who.B, who.A]); T('对方设了少遇到：提醒作废', (await staleNow()) === true); await q('delete from player_prefs');
   await q(`update users set invite_from='none' where id=$1`, [who.B]); T('对方关了邀约：提醒作废', (await staleNow()) === true); await q(`update users set invite_from='all'`);
+  // —— 第二轮复核（20270210） ——
+  // 局里有「不再碰面」的人还在待确认：提醒了也加不进去（加入检查用 nbq_nomeet_conflict），就别提醒
+  await wipe(); await q('delete from games'); await q('delete from blocks'); await q('delete from player_prefs');
+  await set('A', [S(d5, 2)]);
+  await q('insert into blocks(blocker_id, blocked_id) values ($1,$2)', [who.A, who.D]);
+  const pend = await newGame('pnd001', { vis: 'private' });
+  await q(`insert into game_participants(game_id, user_id, role, status, via) values ($1,$2,'player','pending','request')`, [pend, who.D]);
+  await q(`update games set visibility='public', status='full' where id=$1`, [pend]); await q(`update games set status='open' where id=$1`, [pend]);
+  T('待确认申请里有不再碰面的人：不提醒', !(await kinds('A')).length, await kinds('A'));
+  await q('delete from blocks'); await q('delete from game_participants; delete from games');
+  // 两个并发事务各建一场撞上的局：也只提醒一次
+  await wipe(); await set('A', [S(d5, 2)]);
+  const conn = async () => { const cl = new pg.Client({ host: c.host, port: c.port, user: 'postgres', database: 'nbq' }); await cl.connect(); return cl };
+  const c1 = await conn(), c2 = await conn();
+  const ins = (cl, code) => cl.query(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ($1,$2,$3,($4::date + time '14:00') at time zone 'Australia/Melbourne',90,'singles',2,4,6,'public')`, [code, who.H, V1, d5]);
+  await c1.query('begin'); await ins(c1, 'par001'); await c2.query('begin');
+  const second = ins(c2, 'par002');
+  await new Promise(res => setTimeout(res, 300)); await c1.query('commit'); await second; await c2.query('commit');
+  await c1.end(); await c2.end();
+  T('并发建两场撞上的局：只提醒一次', (await kinds('A')).join() === 'avail_hit', await kinds('A'));
+  await q('delete from games');
+  // 一方改掉时间：另一方还有空，当场跟别人重新配
+  await wipe(); await set('A', [S(d2, 2)]); await set('D', [S(d2, 2)]); await set('B', [S(d2, 2)]);
+  const first = (await state('D')).intro?.other.id, keep = first === who.A ? 'D' : 'A', drop = keep === 'D' ? 'A' : 'D';
+  const third = (await state('B')).intro ? null : 'B';
+  T('前提：A、D 配上，B 落单', !!first && third === 'B', [first, (await state('B')).intro]);
+  await set(drop, []);
+  T('对方改时间后，留着时间的一方重新配上', (await state(keep)).intro?.other.id === who.B, (await state(keep)).intro);
   // 过期数据清理
   await wipe();
   await q(`insert into avail_slots(user_id, city, day, part) values ($1,'melb',current_date - 20,1), ($1,'melb',current_date - 5,1)`, [who.A]);
