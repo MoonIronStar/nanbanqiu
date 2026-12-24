@@ -6,7 +6,9 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = path.resolve(process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..'));
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 800))); };
-const BASE = {   // 12-15 现状：文件 → setTimeout 里调登记过的 opener 的次数（T6 每接一片就把数字降下来）
+const BASE = {
+  'src/pwa/script/0635-定位延后.js': 1,   // #1676：点「地图」后等视图切好再问定位，是用户点出来的，不是打开就弹
+    // 12-15 现状：文件 → setTimeout 里调登记过的 opener 的次数（T6 每接一片就把数字降下来）
   'src/pwa/script/0120-渲染.js': 1,              // 发现页 300 毫秒问定位
   'src/shared/script/0496-推送引导.js': 2,       // 启动后 5 秒、N3 关时 15 秒重试
   'src/shared/script/0495-接口调用.js': 2,       // 验证码登录、新建账号后 600 毫秒
