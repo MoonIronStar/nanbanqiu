@@ -74,10 +74,14 @@ try {
     body: JSON.stringify({ text: 'e2e 约看', session: AOS2, meet: { at: '10:45', place: 'Garden Square 入口', capacity: 4 } }) }), deps), j = await r.json().catch(() => null); T('P 发起约看（真实接口）', r.status === 200 && !!j?.id, j); return j?.id };
   // 看球页里的真实按钮：先等按钮出来，点下去，等这次写入的响应回来（不然刷新会把请求掐掉）
   const aoHash = (pg, h) => pg.evaluate(h => { if (location.hash !== h) location.hash = h }, h);
-  const aoTap = async (pg, sel, m, re) => { await pg.waitForSelector(sel, { timeout: 15000 }); const r = pg.waitForResponse(x => x.request().method() === m && re.test(new URL(x.url()).pathname), { timeout: 15000 }).catch(e => ({ err: e.message }));
-    await pg.click(sel, { timeout: 10000 }).catch(e => { console.log('点不到 ' + sel + ' ' + e.message.split('\n').slice(0, 6).join(' | ')) }); const x = await r;
-    if (x.err) T('看球按钮点下去发出了写入 ' + sel, false, await pg.evaluate(s => { const b = document.querySelector(s), q = b && b.getBoundingClientRect(), top = q && document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2);
-      return { hash: location.hash, btn: !!b, dis: b && b.disabled, top: top && (top.id || top.className || top.tagName), toast: (document.querySelector('#toast') || {}).textContent, draft: typeof AOV !== 'undefined' && AOV.draft, st: typeof AOV !== 'undefined' && AOV.state } }, sel)) };
+  // 徽章庆祝（#bdgFx）随时可能盖满屏：和用户一样先点「收下了」再点下面的按钮
+  const aoClear = async pg => { for (let i = 0; i < 3 && await pg.$('#bdgFx'); i++) { await pg.click('#bdgFx [data-bfx="close"]', { timeout: 3000 }).catch(() => { }); await pg.waitForSelector('#bdgFx', { state: 'detached', timeout: 3000 }).catch(() => { }) } };
+  const aoSeen = pg => pg.evaluate(() => ({ hash: location.hash, top: (document.elementFromPoint(innerWidth / 2, innerHeight - 30) || {}).id || '', toast: (document.querySelector('#toast') || {}).textContent, st: typeof AOV !== 'undefined' && AOV.state,
+    meet: typeof AOV !== 'undefined' && AOV.post && AOV.post.meet, view: ((document.getElementById('aoView') || {}).innerText || '').slice(0, 300) }));
+  const aoWait = async (pg, sel) => { try { await pg.waitForSelector(sel, { timeout: 15000 }); return true } catch (_) { T('看球页出现 ' + sel, false, await aoSeen(pg)); return false } };
+  const aoTap = async (pg, sel, m, re) => { if (!await aoWait(pg, sel)) return; const r = pg.waitForResponse(x => x.request().method() === m && re.test(new URL(x.url()).pathname), { timeout: 15000 }).catch(e => ({ err: e.message }));
+    for (let i = 0; i < 3; i++) { await aoClear(pg); if (await pg.click(sel, { timeout: 4000 }).then(() => true, () => false)) break }
+    if ((await r).err) T('看球按钮点下去发出了写入 ' + sel, false, await aoSeen(pg)) };
 
   // ---- 场景：做一次 → 刷新（重新加载 + 重新登录读回）→ 页面状态还在 ----
   const SCENARIOS = [
@@ -129,15 +133,15 @@ try {
     // 一起看澳网（C1）：都点看球页里的真按钮 / 输入框；读回用页面自己的读法（aoMine / aoRead / aoApi），换设备那一遍是全新登录读回
     { name: '看球 · 关注球员', act: async pg => { await aoHash(pg, '#/ao/c/zqw'); await aoTap(pg, '#aoView .ao-follow[data-k="zqw"]', 'PUT', /\/api\/watch\/follow$/) }, check: pg => pg.evaluate(async () => { await aoMine(); return AOM.follows.includes('zqw') }) },
     { name: '看球 · 我要去这场', act: async pg => { await aoHash(pg, '#/ao/s/' + AOS1); await aoTap(pg, '#aoView [data-ao="attend"]', 'PUT', /\/api\/watch\/attend$/) }, check: pg => pg.evaluate(async k => { await aoMine(); return AOM.attend.includes(k) }, AOS1) },
-    { name: '看球 · 发帖并回复', act: async (pg, x) => { await aoHash(pg, '#/ao/s/' + AOS1); await pg.waitForSelector('#aoView [data-ao="compose"]', { timeout: 15000 }); await pg.click('#aoView [data-ao="compose"]');
+    { name: '看球 · 发帖并回复', act: async (pg, x) => { await aoHash(pg, '#/ao/s/' + AOS1); await aoWait(pg, '#aoView [data-ao="compose"]'); await aoClear(pg); await pg.click('#aoView [data-ao="compose"]');
         await pg.fill('#aoText', 'e2e 看球帖'); await aoTap(pg, '[data-aop="pub"]:not([disabled])', 'POST', /^\/api\/watch\/posts$/);
         const id = (await admin.query(`select id from sb_posts where user_id = $1 and body = 'e2e 看球帖'`, [x.H])).rows[0]?.id; await aoHash(pg, '#/ao/t/' + id);
-        await pg.waitForSelector('#aoSayIn', { timeout: 15000 }); await pg.fill('#aoSayIn', 'e2e 看球回复'); await aoTap(pg, '#aoView [data-ao-say] button:not([disabled])', 'POST', /\/replies$/) },
+        await aoWait(pg, '#aoSayIn'); await pg.fill('#aoSayIn', 'e2e 看球回复'); await aoTap(pg, '#aoView [data-ao-say] button:not([disabled])', 'POST', /\/replies$/) },
       check: pg => pg.evaluate(async () => { const l = await aoRead('/api/watch/posts', { limit: 50 }), p = l.ok && (l.data.posts || []).find(q => q.body === 'e2e 看球帖' && q.user_id === ME.id); if (!p) return false;
         const d = await aoRead('/api/watch/posts/' + p.id, {}); return !!(d.ok && (d.data.replies || []).some(r => r.body === 'e2e 看球回复' && r.mine)) }) },
-    { name: '看球 · 加入约看', act: async (pg, x) => { await aoHash(pg, '#/ao/t/' + x.MP); await pg.waitForSelector('#aoView [data-ao="join"]:not([disabled])', { timeout: 15000 }); await pg.click('#aoView [data-ao="join"]'); await aoTap(pg, '[data-aoj="do"]', 'POST', /\/join$/) },
+    { name: '看球 · 加入约看', act: async (pg, x) => { await aoHash(pg, '#/ao/t/' + x.MP); await aoWait(pg, '#aoView [data-ao="join"]:not([disabled])'); await aoClear(pg); await pg.click('#aoView [data-ao="join"]'); await aoTap(pg, '[data-aoj="do"]', 'POST', /\/join$/) },
       check: (pg, x) => pg.evaluate(async id => { const d = await aoRead('/api/watch/posts/' + id, {}); return !!(d.ok && d.data.post && d.data.post.meet && d.data.post.meet.joined) }, x.MP) },
-    { name: '看球 · 搭子组聊天发一句', act: async (pg, x) => { await aoHash(pg, '#/ao/t/' + x.MP); await pg.waitForSelector('#aoChatIn', { timeout: 15000 }); await pg.fill('#aoChatIn', 'e2e 搭子组一句');
+    { name: '看球 · 搭子组聊天发一句', act: async (pg, x) => { await aoHash(pg, '#/ao/t/' + x.MP); if (!await aoWait(pg, '#aoChatIn')) return; await pg.fill('#aoChatIn', 'e2e 搭子组一句');
         await aoTap(pg, '[data-ao-chat] button:not([disabled])', 'POST', /^\/api\/threads\/[^/]+\/messages$/); await aoHash(pg, '#/') },   // 回首页：后面的场景不在看球页上做
       check: (pg, x) => pg.evaluate(async id => { const d = await aoRead('/api/watch/posts/' + id, {}), t = d.ok && d.data.post && d.data.post.meet && d.data.post.meet.thread; if (!t) return false;
         const r = await aoApi('GET', '/api/threads/' + t + '/messages'); return !!(r.ok && ((r.data && r.data.messages) || []).some(m => m.body === 'e2e 搭子组一句' && m.sender_id === ME.id)) }, x.MP) },
