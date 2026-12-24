@@ -130,6 +130,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (!rh) for (const f of ['matches.json', 'courts.json']) fs.copyFileSync(path.join(AO, f), path.join(tmp, f));   // 演练：往年数据输出到空目录
     const r = spawnSync(process.execPath, [path.join(AO, 'sync_matches.mjs'), rh ? rh.year : '2027', tmp], { encoding: 'utf8' });
     if (r.status !== 0) out(2, `❌ 官方场次接口读取失败：${(r.stderr || r.stdout).trim().split('\n').slice(-2).join(' / ')}`);
+    if (rh && !fs.existsSync(path.join(tmp, 'matches.json'))) out(2, `❌ 演练：${rh.year} 年官方接口没给场次，没法演练（接口输出：${r.stdout.trim().split('\n').slice(-3).join(' / ').slice(0, 300)}）`);
     const official = rh ? rehearseShift(rd(tmp, 'matches.json'), sched.main_draw_start) : rd(tmp, 'matches.json'), courts = rd(tmp, 'courts.json').courts || [];
     if (rh) say.push(`- 平移 ${official.days} 天，${official.matches.length} 场`);
     const { verifyMatches } = await import(pathToFileURL(path.join(AO, 'daily_sync.mjs')).href), v = verifyMatches(rd(AO, 'matches.json'), official, sched);
