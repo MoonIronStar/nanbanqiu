@@ -66,12 +66,14 @@ try {
   const socialReset = async () => { await admin.query(`delete from venue_suggestions`); await admin.query(`update venue_sessions set status = 'draft', fee_visitor = 10, verified_at = null where no = $1`, [SN]);
     const r = await aCall('POST', '/admin/api/social/verify', { no: SN, status: 'active' }, await adminLogin()); T('后台把活动上线', r.s === 200, r.j) };
   const ctx0 = { H, P, V, V2, G, GF, SN, adminHandleReport, adminLogin, aCall };
-  // ---- 一起看澳网（C1，#216）：一份已发布的看球内容（场次在 2099 年 = 永远没过去）；约看由 P 走真实接口发起（每个页面文件重发一次）----
+  // ---- 一起看澳网（C1，#216）：一份已发布的看球内容（场次在 2099 年 = 永远没过去）；约看由第三个人 Quinn 走真实接口发起（每个页面文件重发一次）----
   const AOS1 = '2099-01-18:d', AOS2 = '2099-01-19:d';
+  const AQ = '33333333-cccc-4ccc-8ccc-cccccccccccc';   // 约看发起人用第三个人：后面「屏蔽一位球友」屏蔽的是 P，换设备读回时 P 的帖子就看不到了
+  await admin.query(`insert into users(auth_id, phone_e164, nickname, last_initial, utr, pact_accepted_at) values ($1,'+61400000003','Quinn','Q',5.5, now())`, [AQ]);
   await admin.query(`insert into watch_content(event_id, version, doc, note) values ('ao27', 1, $1, 'e2e')`, [{ event: { id: 'ao27', start: '2099-01-11', mainStart: '2099-01-17', end: '2099-01-31' }, players: [{ key: 'zqw', name: '郑钦文', short: '郑', color: '#B4472F' }],
     sessions: [{ key: AOS1, dayTime: '11:00' }, { key: AOS2, dayTime: '11:00' }], slots: [{ player: 'zqw', sure: 'likely', dates: ['2099-01-19'] }] }]);
-  const aoMeetByP = async () => { const r = await handleApi(new Request('https://nanbanqiu.app/api/watch/posts', { method: 'POST', headers: { Authorization: 'Bearer ' + await token(AP), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: 'e2e 约看', session: AOS2, meet: { at: '10:45', place: 'Garden Square 入口', capacity: 4 } }) }), deps), j = await r.json().catch(() => null); T('P 发起约看（真实接口）', r.status === 200 && !!j?.id, j); return j?.id };
+  const aoMeetByQ = async () => { const r = await handleApi(new Request('https://nanbanqiu.app/api/watch/posts', { method: 'POST', headers: { Authorization: 'Bearer ' + await token(AQ), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: 'e2e 约看', session: AOS2, meet: { at: '10:45', place: 'Garden Square 入口', capacity: 4 } }) }), deps), j = await r.json().catch(() => null); T('Quinn 发起约看（真实接口）', r.status === 200 && !!j?.id, j); return j?.id };
   // 看球页里的真实按钮：先等按钮出来，点下去，等这次写入的响应回来（不然刷新会把请求掐掉）
   const aoHash = (pg, h) => pg.evaluate(h => { if (location.hash !== h) location.hash = h }, h);
   // 徽章庆祝（#bdgFx）随时可能盖满屏：和用户一样先点「收下了」再点下面的按钮
@@ -166,7 +168,7 @@ try {
     await admin.query('delete from blocks'); await admin.query('delete from user_clubs'); for (const t of ['impressions', 'noshow_reports', 'game_feel', 'player_prefs', 'player_pref_mutes', 'user_badges', 'reports']) await admin.query(`delete from ${t}`); await admin.query('delete from game_participants where user_id = $1 and game_id = $2', [H, G]);   // 两个文件各自从干净状态开始
     await admin.query('delete from user_rackets'); await admin.query('delete from invites'); await admin.query('delete from games where id <> all($1)', [[G, GF]]); await admin.query(`update users set gender = null, invite_from = 'all', wechat_id = null, email = null where id = $1`, [H]); await admin.query(`delete from events where event like 'racket_%'`);
     await admin.query(`delete from sb_posts where scene = 'ao27'`); await admin.query(`update app_switches set is_on = false where key = 'off_ao_wall'`); await admin.query('delete from rate_hits'); await socialReset();
-    await admin.query('delete from watch_follow'); await admin.query('delete from watch_attend'); ctx0.MP = await aoMeetByP();   // 看球：从没关注 / 没要去开始，P 新发一个约看
+    await admin.query('delete from watch_follow'); await admin.query('delete from watch_attend'); ctx0.MP = await aoMeetByQ();   // 看球：从没关注 / 没要去开始，Quinn 新发一个约看
     const W = f.includes('Web'), ctx = await br.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
     const open = async ctx => {
     const pg = await ctx.newPage(), perr = []; pg.on('pageerror', e => perr.push(e.message));
