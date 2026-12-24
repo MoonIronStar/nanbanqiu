@@ -187,13 +187,18 @@ const H = 3600e3;
     await wait(pg, () => !!document.querySelector('#snDet .csn-src'));
     T(F + ' 两种价格都没查到：一行「费用：俱乐部没公布」', await E(pg, () => document.querySelector('#snDet .csn-price').textContent === '费用：俱乐部没公布')); await ctx.close();
     // ③' 假期提醒：公共假期请电话确认、主按钮换成打电话；学校假期轻一句；平常日子不写
-    for (const [date, phone, re, call, name] of [['2026-11-03', '03 9555 0101', /公共假期（赛马节）.*电话确认后再去.*03 9555 0101/, true, '公共假期有电话'], ['2026-11-03', null, /公共假期（赛马节）.*先向俱乐部确认/, false, '公共假期没电话'], ['2026-12-21', null, /学校假期/, false, '学校假期'], ['2026-10-20', '03 9555 0101', null, false, '平常日子']]) {
+    for (const [date, phone, re, call, name] of [['2026-11-03', '03 9555 0101', /公共假期（赛马节）.*电话确认后再去.*03 9555 0101/, true, '公共假期有电话'], ['2026-11-03', null, /公共假期（赛马节）.*先向俱乐部确认/, false, '公共假期没电话'], ['2026-12-21', null, /学校假期/, false, '学校假期'], ['2026-12-25', null, /12 月 25 日是公共假期（圣诞节）/, false, '圣诞节'], ['2026-12-30', null, /学校假期到 1 月 27 日/, false, '年末学校假期'], ['2027-01-27', null, /学校假期到 1 月 27 日/, false, '假期最后一天'], ['2027-01-28', null, null, false, '开学第一天'], ['2026-10-20', '03 9555 0101', null, false, '平常日子']]) {
       const item = { ...ITEMS[0], no: 1, date, phone, nx: [{ date, start: ITEMS[0].start, end: ITEMS[0].end }] };
       ({ pg, ctx } = await open({ web, url: '/#/social/1', items: [item] }));
       await wait(pg, () => !!document.querySelector('#snDet .csn-src'));
       const h = await E(pg, () => ({ note: (document.querySelector('#snDet .csn-hol') || {}).textContent || '', btn: (document.querySelector('#snDet .csn-bar a') || {}).textContent || '', href: (document.querySelector('#snDet .csn-bar a') || { getAttribute: () => '' }).getAttribute('href') }));
       T(F + ' ' + name + '：详情提醒和主按钮', (re ? re.test(h.note) : h.note === '') && (call ? h.btn === '打电话确认' && h.href === 'tel:0395550101' : h.btn !== '打电话确认'), h); await ctx.close();
     }
+    ({ pg, ctx } = await open({ web }));
+    await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('.row-csn,.csn-fold'));
+    const lab = await E(pg, () => { const c = snClock(), x = d => snText({ x: { ...snItems()[0], date: d, change: null }, c, dist: 1 }).sub, off = d => Math.round((Date.parse(d) - Date.parse(c.today)) / 864e5),
+      head = d => snGroupHTML(off(d), [{ x: { ...snItems()[0], date: d }, c, dist: 1 }], () => '').replace(/<[^>]+>/g, ''); return [x('2026-12-25'), x('2026-12-30'), head('2026-12-30'), head('2027-01-28'), head('2026-12-25')] });
+    T(F + ' 列表：公共假期当天每行标「公共假期」；学校假期在标题下说一条，不逐行', /公共假期/.test(lab[0]) && !/假期/.test(lab[1]) && /学校假期到 1 月 27 日/.test(lab[2]) && !/假期/.test(lab[3]) && !/学校假期/.test(lab[4]), lab); await ctx.close();
     // ③″ 「信息不对？」打开现有的联系我们（盖在详情上面、点得到）
     ({ pg, ctx } = await open({ web, url: '/#/social/1' }));
     await wait(pg, () => !!document.querySelector('#snDet [data-csn="wrong"]'));
