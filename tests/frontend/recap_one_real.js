@@ -110,12 +110,14 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     T(tag('想再约读回后亮着'), await count('.rc.r1 .pv-again.on') === 1, await text('.rc.r1'));
     S.log.length = 0; await tap('.rc.r1 [data-rc="done"]'); await until(() => count('.r1a'));
     T(tag('完成：PUT done → 下周同一时间，约的是想再约的人'), last('PUT /api/games/G1/recap').done === true && await pg.evaluate(h => (document.querySelector('.r1a') || { dataset: {} }).dataset.u === h, HOST), [S.log, await text('.r1a')]);
-    S.log.length = 0; await tap('.r1a [data-r1="feel"][data-v="easy"]'); await until(() => count('.r1a [data-r1="feel"].on'));
-    T(tag('难易写服务器、读回后亮着'), last('PUT /api/games/G1/recap').feel === 'easy' && await count('.r1a [data-r1="feel"][data-v="easy"].on') === 1, S.bodies);
-    S.log.length = 0; await tap('.r1a [data-r1="feel"][data-v="easy"]');
+    T(tag('完成后只有约下次'), await count('.r1a [data-r1="feel"], .r1a [data-r1="note"]') === 0, await text('.r1a'));
+    await open();
+    S.log.length = 0; await tap('.rc.r1 [data-r1="feel"][data-v="easy"]'); await until(() => count('.rc.r1 [data-r1="feel"].on'));
+    T(tag('重开赛后卡补难易：写服务器、读回后亮着'), last('PUT /api/games/G1/recap').feel === 'easy' && await count('.rc.r1 [data-r1="feel"][data-v="easy"].on') === 1, S.bodies);
+    S.log.length = 0; await tap('.rc.r1 [data-r1="feel"][data-v="easy"]');
     T(tag('再点同一个难易：不重复写'), S.log.length === 0, S.log);
-    if (await count('.r1a [data-r1="note"]')) { await tap('.r1a [data-r1="note"]'); T(tag('手帐开：记一笔打开手帐卡'), await count('.rc2,.rc') > 0 && await count('.r1a') === 0, await text('#sheet, #mbg')) }
-    else T(tag('手帐开：下周卡上有「记一笔手帐」'), false, await text('.r1a'));
+    if (await count('.rc.r1 [data-r1="note"]')) { await tap('.rc.r1 [data-r1="note"]'); T(tag('手帐开：记一笔打开手帐卡'), await count('.rc2') > 0, await text('#sheet, #mbg')) }
+    else T(tag('手帐开：重开的卡上有「记一笔手帐」'), false, await text('.rc.r1'));
     await open(); await tap('.rc.r1 [data-rc="done"]'); await until(() => count('.r1a'));
     await tap('.r1a [data-r1="next"]');
     T(tag('约 TA：邀约表单打开、对象是那位'), await pg.evaluate(h => !!IVF && IVF.to === h, HOST), await pg.evaluate(() => IVF && { to: IVF.to, t: IVF.t, o: IVF.o }));

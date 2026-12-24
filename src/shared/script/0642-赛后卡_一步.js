@@ -1,7 +1,7 @@
 /* ===================== 赛后卡一步版（打完之后体验优化 1·2·4·6）· 开关后 =====================
  * 默认一切顺利，只求一件事：好印象 / 想再约，点「完成」就结束；难易放到之后、可不答。
  * 异常只有一个入口「这场有情况？」；少遇到、不再碰面只在「有件不舒服的事」里出现。
- * 完成后给过好印象或点过想再约 → 问「下周同一时间？」（走约 TA 邀约表单）。开关关时一切照旧；要球友偏好 v2 同开。 */
+ * 完成后给过好印象或点过想再约 → 只问「下周同一时间？」（难易、手帐、徽章庆祝都不在这条链上）（走约 TA 邀约表单）。开关关时一切照旧；要球友偏好 v2 同开。 */
 const NBQ_RECAP1_ON=nbqFF('NBQ_RECAP1_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_recap1');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
 const r1On=()=>NBQ_RECAP1_ON&&NBQ_PREF_V2_ON;
 var R1_UPSET=null;   // 展开了「有件不舒服的事」的球局
@@ -28,12 +28,16 @@ function r1Odd(g,os){const gid=g.id,win=pv2NsOpen(g);let h='';
   if(R1_UPSET===gid)h+=os.map(u=>`<button data-r1="who" data-g="${gid}" data-u="${u}">和 ${pv2Name(u)} 有关</button>`).join('');
   return `<div class="pv-menu pv-oddl">${h}</div>`}
 
+// 难易、手帐不主动问（方案 v3 U1）：只有填完后从球局详情重开这张卡时才出现
+function r1Later(gid){const a=AFTER[gid+'|'+ME.id]||{};if(!a.closed)return '';
+  return `<p class="r1-feel">这局打起来（可不答）</p><div class="rc-seg rc-feel">${[['hard','偏难'],['ok','刚好'],['easy','偏轻松']].map(([k,l])=>`<button data-r1="feel" data-g="${gid}" data-v="${k}" class="${a.feel===k?'on':''}">${l}</button>`).join('')}</div>
+    ${rcGr(gid)===''?`<button class="pv-link" data-r1="note" data-g="${gid}">记一笔手帐</button>`:''}`}
 function r1Card(gid){const g=GAMES.find(x=>x.id===gid),os=rcOthers(g,ME.id),h=rcHero(g,ME.id),solo=os.length===1,all=!solo&&os.every(u=>(KUDOS.get(ME.id+'|'+u+'|'+gid)||[]).length);
-  return `<div class="uf rc pv r1" data-g="${gid}"><div class="rc-hero"><div class="rc-num">第 <b>${h.n}</b> 场</div><p>${h.hl}</p>${bdgRecapHTML()}</div>${aplCard(g,os[0])}
+  return `<div class="uf rc pv r1" data-g="${gid}"><div class="rc-hero"><div class="rc-num">第 <b>${h.n}</b> 场</div><p>${h.hl}</p></div>${aplCard(g,os[0])}
     <div class="rc-q rc-q2"><span>${solo?`给 ${pv2Name(os[0])} 留个好印象`:'想再一起打吗？'}</span>${solo?'':`<button data-rcx="all" data-g="${gid}" class="${all?'on':''}">${all?'已给大家点赞':'👍 都点个赞'}</button>`}</div>
     <div class="rc-l">${os.map(u=>r1Row(g,u,solo)).join('')}</div>
     <p class="rc-priv">好印象记在对方的球员卡上，不显示名字</p>
-    <button class="btn btn-p w100" data-rc="done" data-g="${gid}">完成</button>
+    ${r1Later(gid)}<button class="btn btn-p w100" data-rc="done" data-g="${gid}">完成</button>
     <div class="pv-oddw">${pv2Btn('odd','这场有情况？',null,gid,'pv-link')}</div>${PV_ODD===gid?r1Odd(g,os):''}</div>`}
 const _r1HTML=rcHTML;rcHTML=function(gid){return r1On()?r1Card(gid):_r1HTML(gid)};
 
@@ -43,16 +47,15 @@ document.addEventListener('click',e=>{const b=r1On()&&e.target.closest&&e.target
 const r1NextAt=g=>{let t=+new Date(g.starts_at)+7*864e5;while(t<=Date.now())t+=7*864e5;return new Date(t)};
 function r1Pick(g){const os=rcOthers(g,ME.id).filter(u=>!pv2NsOn(g.id,u)&&!canInvite(u)&&!lessHas(ME.id,u));
   return os.find(u=>followHas(ME.id,u))||os.find(u=>r1Given(g.id,u).length)}
-function r1After(gid,uid){const g=GAMES.find(x=>x.id===gid),s=r1NextAt(g),sent=rcOthers(g,ME.id).some(u=>r1Given(gid,u).length),a=AFTER[gid+'|'+ME.id]||{};
+function r1After(gid,uid){const g=GAMES.find(x=>x.id===gid),s=r1NextAt(g),sent=rcOthers(g,ME.id).some(u=>r1Given(gid,u).length);
   return `<div class="uf r1a" data-g="${gid}" data-u="${uid}">${sent?'<div class="r1-fly" aria-hidden="true">🎾</div>':''}<div class="uf-h">${sent?'好印象送出去了':'记下了'}</div>
     <p class="uf-s">下周同一时间？</p><div class="uf-g"><b>${hm(s).slice(0,3)+(+hm(s).slice(3)<30?'00':'30')}</b><div><strong>${esc(V(g).v.short)}</strong><small>${relDay(s)} · 和 ${pv2Name(uid)}</small></div></div>
     <button class="btn btn-p w100" data-r1="next" data-g="${gid}" data-u="${uid}">约 ${pv2Name(uid)}</button>
     <button class="uf-q" data-r1="close">这次不约</button>
-    <p class="r1-feel">这局打起来（可不答）</p><div class="rc-seg rc-feel">${[['hard','偏难'],['ok','刚好'],['easy','偏轻松']].map(([k,l])=>`<button data-r1="feel" data-g="${gid}" data-v="${k}" class="${a.feel===k?'on':''}">${l}</button>`).join('')}</div>
-    ${rcGr(gid)===''?`<button class="pv-link" data-r1="note" data-g="${gid}">记一笔手帐</button>`:''}</div>`}
+    </div>`}
 function r1Next(gid){const g=GAMES.find(x=>x.id===gid),uid=g&&r1Pick(g);if(!uid)return false;UF_OPEN(r1After(gid,uid));UF_RENDER();return true}
 // 「完成」仍走原来的保存和埋点，只换掉保存之后这一步（原来是手帐第二步 / 直接关）
-const _r1Step2=rcStep2;rcStep2=function(gid){return r1On()&&r1Next(gid)?true:_r1Step2(gid)};
+const _r1Step2=rcStep2;rcStep2=function(gid){return r1On()?r1Next(gid):_r1Step2(gid)};   // 一步版不接「趁热复盘」
 /* 邀约表单按「那场 + 7 天」填好：原有的「按上一场预填」在当天打完当天填卡时找不到下一个同星期的日子 */
 function r1Invite(gid,uid){const g=GAMES.find(x=>x.id===gid);newInvite(uid);if(!g||!IVF||IVF.to!==uid)return;
   const s=r1NextAt(g),h=hm(s),t=h.slice(0,3)+(+h.slice(3)<30?'00':'30'),o=dOff(s);if(perOf(t)<0||o<0||o>7)return;
@@ -67,6 +70,6 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   if(k==='next'){r1Invite(gid,uid);return}
   if(k==='close'){UF_CLOSE();UF_RENDER();return}
   if(k==='note'){UF_OPEN(rc2HTML(gid,'row'));return}
-  if(k==='feel'){const key=gid+'|'+ME.id,a=AFTER[key]=AFTER[key]||{},v=b.dataset.v,paint=()=>{const x=document.querySelector('.r1a'),now=(AFTER[key]||{}).feel;if(x)x.querySelectorAll('[data-r1="feel"]').forEach(n=>n.classList.toggle('on',n.dataset.v===now))   /* 读回会换掉 AFTER[key] 这个对象，不能读点击时抓的 a */};
+  if(k==='feel'){const key=gid+'|'+ME.id,a=AFTER[key]=AFTER[key]||{},v=b.dataset.v,paint=()=>{const x=document.querySelector('.rc.r1'),now=(AFTER[key]||{}).feel;if(x)x.querySelectorAll('[data-r1="feel"]').forEach(n=>n.classList.toggle('on',n.dataset.v===now))   /* 读回会换掉 AFTER[key] 这个对象，不能读点击时抓的 a */};
     if(nbqOn()){if(a.feel!==v)nbqRecapFeel(gid,v).then(paint);return}
     a.feel=a.feel===v?null:v;paint()}},true);
