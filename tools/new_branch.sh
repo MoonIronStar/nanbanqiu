@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 开新分支（11-04）：从最新 origin/main 出发，本地名 = 远端名，立刻推上去并设好跟踪。
-#   bash tools/new_branch.sh <分支名>
+#   bash tools/new_branch.sh <分支名> [关键词…]   关键词用来查「有没有人在做」（中文标题词最准，如：留个时间 赛后卡）
 # 为什么：本地名和远端名不同 / 没设跟踪，会让「有未推送提交」的检查反复误报；从旧分支叠出来的分支，预览站里会缺别的修复。
 set -eu
 B="${1:?用法：bash tools/new_branch.sh <分支名>}"; cd "$(dirname "$0")/.."
@@ -19,7 +19,7 @@ fi
 # 11-19（#410 试点 ⑥）：脚本 / 工作流件数余量（满了就要并入现有文件，别等 doc_budget 在提交时才报错）
 node tools/doc_budget.mjs --counts 2>/dev/null | grep "^余量" || true
 # 11-17：开工前自动查「这件事有人做过 / 在做吗」（省 token：重复劳动是最大的浪费；不拦，只摆出来）
-node tools/overlap_check.mjs --dup "$B" 2>/dev/null || true
+node tools/overlap_check.mjs --dup "$B" "${@:2}" 2>/dev/null || true   # 12-24（L7）：分支名后面可以再写几个关键词，按标题查重（分支名常是随机名）
 git checkout -q --no-track -b "$B" origin/main   # --no-track：不让它先跟踪 origin/main（push.default=upstream 时一推就进 main，#1166）
 git push -q -u origin "$B:refs/heads/$B"   # 写全目标：push.default=upstream 时只写分支名也会推到上游
 # 12-09（#1166 第 1 条）：核对上游 = 同名远端分支（读配置不读远端引用：这里 push 不更新本地远端引用；worktree 共用 .git/config，同样适用）。不对就修正，修不好就报错
