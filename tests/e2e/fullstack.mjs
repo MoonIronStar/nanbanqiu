@@ -159,6 +159,10 @@ try {
     { name: '时刻卡看过后记在账号上', pre: () => admin.query(`insert into user_moments(user_id, kind, key) values ($1,'first_game','e2e') on conflict do nothing`, [ctx0.H]).then(() => admin.query(`update user_moments set seen_at = null where user_id = $1 and key = 'e2e'`, [ctx0.H])),
       act: async (pg, x) => { const id = +(await admin.query(`select id from user_moments where user_id = $1 and key = 'e2e'`, [x.H])).rows[0].id; await pg.evaluate(i => momSeen([i]), id) },
       check: async (pg, x) => !!(await admin.query(`select 1 from user_moments where user_id = $1 and key = 'e2e' and seen_at is not null`, [x.H])).rows.length && pg.evaluate(async () => { const r = await NBQ_NET.get('/api/me/moments'); return !!r.ok && !(r.data.moments || []).some(m => m.key === 'e2e' && !m.seen_at) && momPending().length === 0 }) },
+    { name: '赛后「我没去」', act: async (pg, x) => { const id = (await admin.query(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, join_mode, visibility) values ('e2e005',$1,$2, now()-interval '3 hours', 90,'singles',2,3,8,'approve','public') returning id`, [x.P, x.V])).rows[0].id;
+        await admin.query(`insert into game_participants(game_id, user_id, role, status) values ($1,$2,'host','approved'), ($1,$3,'player','approved') on conflict (game_id, user_id) do update set status = 'approved'`, [id, x.P, x.H]); x.OG = id;
+        await pg.reload(); await until(() => pg.evaluate(g => GAMES.some(z => z.id === g), id), 160); await pg.evaluate(g => coSave(g, 'me'), id) },
+      check: (pg, x) => pg.evaluate(([g, me]) => !!g && coOf(g, me) === 'me', [x.OG || null, x.H]) },
     // 屏蔽放最后：屏蔽后和对方的球局、赛后都不再可见
     { name: '屏蔽一位球友', act: (pg, x) => pg.evaluate(p => nbqBlock(p, true), x.P), check: (pg, x) => pg.evaluate(p => !!ME.blocked && ME.blocked.has(p), x.P) },
     // 自检：只改内存的动作，刷新后必须「丢」——证明这套检查真能发现「没写服务器」
