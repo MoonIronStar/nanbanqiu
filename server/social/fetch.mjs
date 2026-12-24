@@ -60,6 +60,7 @@ export function createFetcher({ fetchImpl = fetch, resolve = lookup, timeout = 1
       try {
         let u = await safeUrl(x.origin + '/robots.txt', resolve);
         for (let hop = 0; u && hop <= HOPS; hop++) {
+          if (denied(u.href)) { t = null; break }   // robots.txt 跳到禁抓站：不请求，也不抓这一页
           const r = await get(u.href);
           if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { u = await safeUrl(new URL(r.headers.get('location'), u).href, resolve); continue }
           if (r.status >= 500 || r.status === 429) t = null;   // 暂时读不到 = 这次不抓（RFC 9309）；4xx = 没有限制
@@ -75,7 +76,7 @@ export function createFetcher({ fetchImpl = fetch, resolve = lookup, timeout = 1
     try {
       let x = await safeUrl(url, resolve);
       for (let hop = 0; x && hop <= HOPS; hop++) {
-        if (denied(x.href)) return { status: 'excluded' };
+        if (denied(x.href)) return { status: hop ? 'blocked' : 'excluded' };   // 原网址就在禁抓站 = 跳过；后来跳过去的 = 要提醒后台换网址
         const rb = await rules(x);
         if (rb === null) return { status: 'error' };
         if (!allowed(rb, x.pathname + x.search)) return { status: 'blocked' };
