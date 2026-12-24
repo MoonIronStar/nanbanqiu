@@ -2,7 +2,7 @@
  * 只走 /api/avail*（库函数见迁移 20270202_avail）。没有接口（演示页 / 本地文件）= 整个功能不出现，不造假数据。
  * 正式站默认关、测试环境开；本机 nbq_ff_avail=1|0 强制；后台 off_avail 远程熄灭（库里同时停撮合和推送）。 */
 const NBQ_AVAIL_ON=nbqFF('NBQ_AVAIL_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_avail');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'})());
-const AV={net:typeof NBQ_NET!=='undefined'?NBQ_NET:null,key:'',at:0,st:null,peers:new Set(),sel:new Set(),draft:new Set(),sheet:null,hl:new Set(),saving:false,fail:false,
+const AV={net:typeof NBQ_NET!=='undefined'?NBQ_NET:null,key:'',at:0,st:null,peers:new Set(),sel:new Set(),draft:new Set(),sheet:null,seq:0,hl:new Set(),saving:false,fail:false,
   nudgeDay:null,from:'',quickDay:undefined,seen:new Set(),opened:false,asked:false,moment:null,found:null,takeFrom:''};
 const avOn=()=>NBQ_AVAIL_ON&&!!AV.net;
 const avP2=n=>String(n).padStart(2,'0');
@@ -29,10 +29,10 @@ function avReset(){AV.st=null;AV.peers=new Set();AV.sel=new Set();AV.nudgeDay=nu
 async function avLoad(force){
   if(!avOn())return false;const key=avUserKey();
   if(AV.key!==key){AV.key=key;avReset()}
-  if(!force&&Date.now()-AV.at<60e3)return false;AV.at=Date.now();
+  if(!force&&Date.now()-AV.at<60e3)return false;AV.at=Date.now();const seq=++AV.seq;
   if(!ME){AV.st={off:false,slots:[],last:[],intro:null,gone:null};avPaint();return true}
   const[r,p]=await Promise.all([AV.net.get('/api/avail',{city:CITY.key}),AV.net.post('/api/avail/peers',{city:CITY.key,...avLoc()})]);
-  if(AV.key!==key||avUserKey()!==key)return false;   // 期间换了人：这次的结果不要
+  if(AV.key!==key||avUserKey()!==key||seq!==AV.seq)return false;   // 期间换了人、或又发起了更新的读：这次的结果不要
   if(!r.ok){AV.at=0;return false}
   avTake(r.data);AV.peers=p.ok?avKeys(p.data.peers):new Set();
   if((AV.sheet==='intro'||AV.sheet==='wait')&&!avIntro())avClose();   // 打开着的引荐没了：关掉，首页回到匹配中，不另说
