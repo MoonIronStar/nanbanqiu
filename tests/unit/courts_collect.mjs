@@ -85,6 +85,9 @@ T('报告：消失的列出来、不自动删', /导入名单里消失的/.test(
 T('报告：C 档原因用中文', /在学校里：1/.test(rep));
 T('报告：没有答案集写明不出迁移', /还没有答案集.*不出导入迁移/.test(rep));
 T('报告：注明 OSM 署名', /© OpenStreetMap contributors/.test(rep));
+T('地图页署名：导入点里有 Vicmap 来源时，地图右下角要写 Vicmap（CC BY 4.0）', (() => { const c = JSON.parse(fs.readFileSync(new URL('../../server/seed/courts/candidates.json', import.meta.url), 'utf8'));
+  const v = c.items.some(x => ['A', 'B'].includes(x.tier) && (x.refs || []).some(r => r.startsWith('vicmap:')));
+  return !v || /addAttribution\('[^']*Vicmap © State of Victoria/.test(fs.readFileSync(new URL('../../src/shared/script/0620-地图_页面.js', import.meta.url), 'utf8')) })());
 T('查询：按块的范围、带几何', /\(-38\.55,144\.4,-38\.2625,144\.775\)/.test(query(tiles()[0])) && /out body geom/.test(query(tiles()[0])), query(tiles()[0]).slice(0, 120));
 T('失败的块切成 4 小块、正好盖满原块', JSON.stringify(split([0, 0, 2, 4])) === '[[0,0,1,2],[0,2,1,4],[1,0,2,2],[1,2,2,4]]', split([0, 0, 2, 4]));
 T('切 16 块、拼起来正好盖满墨尔本范围', tiles().length === 16 && tiles()[15].join() === '-37.6875,145.525,-37.4,145.9', tiles()[15]);
@@ -92,7 +95,7 @@ T('切 16 块、拼起来正好盖满墨尔本范围', tiles().length === 16 && 
 // 仓库里的候选和导入迁移一致（生成器 --check 同款）：改了 candidates.json 忘了重新生成迁移 → 红；没过准确率门槛时没有迁移
 { const cf = new URL('../../server/seed/courts/candidates.json', import.meta.url), md = new URL('../../server/migrations/', import.meta.url);
   if (fs.existsSync(cf)) { const cand = JSON.parse(fs.readFileSync(cf, 'utf8')), day = cand.osm_base.slice(0, 10).replace(/-/g, ''), f = fs.readdirSync(md).find(x => x.endsWith(`_courts_council_${day}.sql`));
-    T('候选里只有 A（区政府确认、导入）和 L（OSM 线索）', cand.items.every(x => ['A', 'L'].includes(x.tier)));
+    T('候选里只有 A（区政府写明免费、导入）、B（区政府写明公共、费用留空、导入）和 L（OSM 线索）', cand.items.every(x => ['A', 'B', 'L'].includes(x.tier)) && cand.items.filter(x => x.tier === 'B').every(x => !x.attrs.fee));
     T('A 档每处都带区政府页面网址、标免费', cand.items.filter(x => x.tier === 'A').every(x => x.why[0] === 'council_free' && /^https:\/\/[a-z0-9.-]+\.vic\.gov\.au\//.test(x.why[1]) && x.attrs.fee === 'free'));
     // 12-22 起有准确率门槛：没过门槛就没有迁移（合法）；有迁移就必须和候选一致
     T('这份候选若有导入迁移，内容和候选一致', !f || fs.readFileSync(new URL(f, md), 'utf8') === sqlOf(cand, f.slice(0, 8)).sql, f) } }
