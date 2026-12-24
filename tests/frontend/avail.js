@@ -1,6 +1,7 @@
 // 「留个时间」前台（Issue #1676，NBQ_AVAIL_ON）：两端各走一遍。接口用假的（AV.net 换掉），只验页面行为；
 //   撮合和权限在 tests/pg/avail，展示时机的规则在 tests/unit/avail_rules。查不到：真机触摸手感、iOS 键盘、真推送。
 const { chromium } = require('playwright');
+const { openSeeded } = require('../lib/real_seeded.js');
 let pass = 0, fail = 0;
 const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 
@@ -9,9 +10,9 @@ async function open(web, flag) {
   const ctx = await b.newContext({ viewport: web ? { width: 1440, height: 900 } : { width: 390, height: 844 }, hasTouch: !web, isMobile: !web });
   await ctx.addInitScript(f => { localStorage.setItem('nbq_ff_avail', f); localStorage.setItem('nbq_ff_a2hs_policy', '0') /* 放到桌面的频率规则另有测试；这里的 UA 是电脑，开着会一律判成桌面 */ }, flag ? '1' : '0');
   const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-  await pg.goto('file:///mnt/user-data/outputs/' + (web ? '南伴球_Web.html' : '南伴球_PWA.html')); await pg.settle(800);
-  await pg.evaluate(() => { typeof closeSheet === 'function' && closeSheet(); setWho('jason', true); typeof closeSheet === 'function' && closeSheet() });
-  await pg.settle(400);
+  await openSeeded(pg, web);
+  // 球局聊天：演示会话在真实模式下是「本地临时会话」，点开要先在服务器建好
+  await pg.route('https://nanbanqiu.app/api/threads**', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r.request().method() === 'POST' ? { id: 'srv-th' } : { threads: [], messages: [] }) }));
   return { b, pg, errs };
 }
 // 页面里装假接口：FAKE.state 就是 GET /api/avail 的返回；FAKE.log 记下写请求
@@ -39,7 +40,8 @@ async function run(web) {
   await b.close();
 
   ({ b, pg, errs } = await open(web, true));
-  t('开着但没有接口：不出现', !(await pg.$('.av-card')));
+  await pg.evaluate(async () => { avReset(); await avLoad(true); render() }); await pg.settle(400);   // 假网络没有 /api/avail（404）
+  t('开着但接口读不到：不出现', !(await pg.$('.av-card')));
   await pg.evaluate(fake);
   const load = async () => { await pg.evaluate(async () => { await avLoad(true); render() }); await pg.settle(400) };
   const click = async sel => { await pg.evaluate(s => { const e = document.querySelector(s); if (!e) throw new Error('没有 ' + s); e.click() }, sel); await pg.settle(500) };
@@ -379,7 +381,12 @@ async function run(web) {
   const place = await pg.evaluate(() => { const e = document.querySelector(avWebShell() ? '#colR .pass-place' : '#dBody .pass-place'); return e && { t: e.textContent, href: e.getAttribute('href') } });
   t('详情：场地待定、没有地图链接', !!place && /场地待定.*还没订场/.test(place.t) && !place.href, place);
   t('详情：发起人有「确认场地：…」', /确认场地：/.test(await txt('.av-booked') || ''), await txt('.av-booked'));
+  const edits = [];   // 改球局走服务器：记下发了什么；写完的重读在这里当作「服务器已改好」
+  await pg.route('https://nanbanqiu.app/api/games/*', r => { edits.push([r.request().method(), r.request().url().split('/').pop(), r.request().postDataJSON()]); return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }) });
+  await pg.evaluate(g => { nbqRefresh = async () => { GAMES.find(x => x.id === g).note = ''; return true } }, hid);
   await click('.av-booked [data-av="booked"]'); await pg.settle(600);
+  t('确认场地：发给服务器的是清掉占位说明', JSON.stringify(edits) === JSON.stringify([['PATCH', hid, { note: '' }]]), edits);
+  await pg.evaluate(() => { nbqRefresh = async () => false });
   t('确认后场名回来', await pg.evaluate(g => { const c = V(GAMES.find(x => x.id === g)); return !c.v.tbd && c.v.short !== '场地待定' }, hid));
   t('确认后按钮消失', !(await pg.$('.av-booked')));
   await pg.evaluate(() => { TBDG.host_id = H0; typeof closeDetail === 'function' && UI.detail && closeDetail() }); await pg.settle(300);
