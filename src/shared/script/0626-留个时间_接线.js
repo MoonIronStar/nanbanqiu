@@ -48,7 +48,7 @@ function avPaint(){
 // 「我的」里的入口：新版列表（.me2）里自成一组排第一，和别的行同一个样子；旧版列表沿用 .group
 function avPaintMe(){
   const box=avWebShell()?(UI.tab==='me'?$('#colL'):null):$('#meBody');if(!box||!ME||!avReady()||box.querySelector('.av-megroup'))return;
-  const list=box.querySelector('.me2'),sub=AV.sel.size?avChips():'还没标';
+  const list=box.querySelector('.me2'),sub=AV.sel.size?avChips():'还没选';
   const row=`<div class="me2-g av-host av-megroup"><button type="button" class="me2-row" data-av="edit" data-from="me"><span class="me2-ico">${avIc(AV_ICONS.clock)}</span><span class="me2-v"><b>有空时间</b><small>${sub}</small></span><svg class="ch"><use href="#i-ch"/></svg></button></div>`;
   if(list){list.insertAdjacentHTML('afterbegin',row);return}
   const g=box.querySelector('.group');if(g)g.insertAdjacentHTML('beforebegin',row)}   // 旧版「我的」（NBQ_ME2_ON 关）沿用同一行样式
@@ -75,7 +75,7 @@ async function avFromNotif(n){
   const i=avIntro();if(i&&!i.game_id){avEv('avail_intro',{});avOpenSheet(i.mine?'wait':'intro')}else if(i)avOpenChat(i.game_id);else avOpenSheet('gone')}
 const AV_ACT={
   pick:b=>{if(b.dataset.from==='nudge'){const m=avMem();m.nudge=nbqAvailNudgeNext(m.nudge,'tap',avToday());avMemSave(m);avEv('avail_nudge',{act:'tap'})}avPick(b.dataset.from||'status',[],b.dataset.pre)},
-  pickDay:b=>{const d=avDay(+b.dataset.day);avPick('empty',NBQ_AVAIL_PARTS.map((_,p)=>nbqAvailKey(d,p)))},
+  pickDay:b=>{const d=avDay(+b.dataset.day);avPick('empty',NBQ_AVAIL_PARTS.map((_,p)=>nbqAvailKey(d,p)),b.dataset.pre)},
   edit:b=>avPick(b.dataset.from||'status'),
   dismiss:()=>{const m=avMem();m.nudge=nbqAvailNudgeNext(m.nudge,'dismiss',avToday());avMemSave(m);avEv('avail_nudge',{act:'dismiss'});AV.nudgeDay=-1;avPaint();toast('好的。入口在“我的”里')},
   notify:()=>avNotify(),
@@ -107,7 +107,8 @@ if(NBQ_AVAIL_ON){
   after('cxDraw',avPaintChat);after('cxPatch',t=>avPaintChat(t&&t.id));
   // 发起球局页顶部固定一个入口（不受提示条静默影响）
   after('drawCreate',()=>{if(AV.st&&AV.st.off)return;const box=document.querySelector(avWebShell()?'#mbg.show .m-b,#mbg.show .modal':'#sheet');if(!box||box.querySelector('.av-create'))return;
-    const at=box.querySelector('.grab');(at||box).insertAdjacentHTML(at?'afterend':'afterbegin','<button type="button" class="av-create" data-av="pick" data-from="create"><span>不想自己开局？留个时间，帮你找球友</span><em>›</em></button>')});
+    // 放在标题行下面、表单上面：先看到「发起球局」是什么页，再看到另一条路
+    const form=box.querySelector('.ngf'),at=form||box.querySelector('.grab');(at||box).insertAdjacentHTML(form?'beforebegin':at?'afterend':'afterbegin','<button type="button" class="av-create" data-av="pick" data-from="create"><span>不想自己开局？选个有空时间就行</span><em>›</em></button>')});
   {const _t=ntfText;ntfText=function(n){if(!n||!/^avail_/.test(n.kind))return _t.apply(this,arguments);
     const i=avIntro(),u=U(n.from),who=u&&u.name?u.name:'球友',g=n.game_id&&GAMES.find(x=>x.id===n.game_id),c=g&&V(g),when=c?`${relDay(c.start)} ${hm(c.start)}`:'';
     if(n.kind==='avail_intro'){const same=i&&i.other.id===n.from;return[same?`${avWhen(i)}，想打吗？`:'有人那个时间也能打',same?`${who}也能打 · ${avLv(i.other)}`:'点开看看']}

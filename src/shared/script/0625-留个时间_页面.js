@@ -21,7 +21,7 @@ function avGrid(){
       h+=`<button type="button" class="av-cell ${cls}" data-k="${k}"${!open||b?' disabled':''} aria-pressed="${on}" aria-label="${avDayName(d)}${name}${b?'，你有球局':''}">${!open?'–':b?'你有<br>球局':''}</button>`})});
   return h+'</div>';
 }
-const avSaveLabel=()=>AV.draft.size?`保存 · ${AV.draft.size} 个时间`:AV.sel.size?'保存（不再匹配）':'保存';
+const avSaveLabel=()=>AV.draft.size?`保存 · ${AV.draft.size} 个时间`:AV.sel.size?'保存（不再匹配）':'先选时间';
 const avCanSave=()=>!AV.saving&&!!(AV.draft.size||AV.sel.size);
 const avFacts=i=>`<div class="av-facts"><div>${avIc(AV_ICONS.clock)}${avDate(new Date(i.starts_at))} ${hm(new Date(i.starts_at))}–${hm(new Date(+new Date(i.starts_at)+36e5))}</div><div>${avIc(AV_ICONS.ball)}单打</div><div>${avIc(AV_ICONS.pin)}${i.area?esc(i.area)+' 一带，场地两人定':'场地两人定'}</div></div>`;
 const avName=o=>esc(o.nickname||'球友');
@@ -39,7 +39,7 @@ function avSheetHTML(){
     return `<div class="sh-t">${avName(o)}${avWhen(i)}也能打</div><div class="av-who">${u?av(u):''}<div><b>${avName(o)}</b><small>${avLv(o)}</small></div><button type="button" class="av-go" data-av="card" data-u="${esc(o.id)}">资料</button></div>${avFacts(i)}
       <button type="button" class="btn btn-p w100" data-av="yes">想打</button><button type="button" class="btn btn-link w100" data-av="no">这次算了</button><p class="av-lock">${avIc(AV_ICONS.lock)}两个人都想打，才算约上</p>`}
   if(n==='wait'&&i)return `<div class="sh-t">记下了</div><p class="sh-s">对方也想打的话，会告诉你</p>${avFacts(i)}<button type="button" class="btn btn-s w100" data-av="close">好</button><button type="button" class="btn btn-link w100" data-av="withdraw">撤回</button>`;
-  if(n==='gone')return `<div class="sh-t">这次没约上</div><p class="sh-s">${AV.sel.size?'时间还留着，接着帮你找':'再留个时间，接着帮你找'}</p><button type="button" class="btn btn-s w100" data-av="close">好</button>`;
+  if(n==='gone')return `<div class="sh-t">这次没约上</div><p class="sh-s">${AV.sel.size?'时间还留着，接着帮你留意':'再选个时间，接着帮你留意'}</p><button type="button" class="btn btn-s w100" data-av="close">好</button>`;
   return'';
 }
 function avShowing(){return document.querySelector('#sheet.show .av-sheet,#mbg.show .av-sheet')}
@@ -64,32 +64,33 @@ function avGridWire(){const g=document.querySelector('.av-sheet .av-grid');if(!g
 
 /* ---------- 首页卡片 ---------- */
 const avRow=(act,title,sub,right,extra='')=>`<button type="button" class="av-card av-row" data-av="${act}"${extra}><div><b>${title}</b><small>${sub}</small></div><span class="av-go">${right}</span></button>`;
-const AV_MOMENT={declined:k=>[`${avDayName(nbqAvailUnkey(k).day)}这局没排上`,`帮你再找找${avSlotName(k)}`,'帮我找'],
-  cancelled:k=>[`${avDayName(nbqAvailUnkey(k).day)}的局取消了`,`帮你再找找${avSlotName(k)}`,'帮我找'],
-  played:k=>{const s=nbqAvailUnkey(k);return[`下${avDayName(s.day)}${NBQ_AVAIL_PARTS[s.part][0]}，还打吗？`,'上次那场之后','帮我留着']}};
+const AV_MOMENT={declined:k=>[`${avDayName(nbqAvailUnkey(k).day)}这局没排上`,`${avSlotName(k)}还有空？帮你留意`,'我有空'],
+  cancelled:k=>[`${avDayName(nbqAvailUnkey(k).day)}的局取消了`,`${avSlotName(k)}还有空？帮你留意`,'我有空'],
+  played:k=>{const s=nbqAvailUnkey(k);return[`下${avDayName(s.day)}${NBQ_AVAIL_PARTS[s.part][0]}，还打吗？`,'有合适的球友会告诉你','我有空']}};
 // 同一时刻只放一张：引荐 > 事后卡片 > 在找 > 这周没配上
 function avStatusHTML(){
   const s=AV.st;if(!s||s.off)return'';const i=s.intro;
   if(i&&i.game_id){const d=new Date(i.starts_at);return avRow('chat',`${avDayName(i.day)} ${hm(d)} · ${avName(i.other)}`,'差一个球场','定场地',` data-g="${esc(i.game_id)}"`)}
   if(i&&i.mine==='yes')return avRow('wait',`${avWhen(i)} · 记下了`,'对方也想打的话，会告诉你','›');
   if(i)return avRow('intro',`${avName(i.other)}${avWhen(i)}也能打`,`单打 · ${avLv(i.other)}`,'看看');
-  if(s.gone&&!avMem().done.includes('gone:'+s.gone.id))return `<div class="av-card av-moment"><div><b>这次没约上</b><small>${AV.sel.size?'时间还留着，接着帮你找':'再留个时间，接着帮你找'}</small></div><button type="button" class="av-x" data-av="goneOk" data-id="${esc(s.gone.id)}" aria-label="知道了">×</button></div>`;
+  if(s.gone&&!avMem().done.includes('gone:'+s.gone.id))return `<div class="av-card av-moment"><div><b>这次没约上</b><small>${AV.sel.size?'时间还留着，接着帮你留意':'再选个时间，接着帮你留意'}</small></div><button type="button" class="av-x" data-av="goneOk" data-id="${esc(s.gone.id)}" aria-label="知道了">×</button></div>`;
   const m=AV.moment;
   if(m){const[t,sub,go]=AV_MOMENT[m.ev](m.key);return `<div class="av-card av-moment"><div><b>${t}</b><small>${sub}</small></div><button type="button" class="av-pill" data-av="take" data-k="${m.key}" data-from="moment">${go}</button><button type="button" class="av-x" data-av="notNow" aria-label="不用">×</button></div>`}
   if(AV.sel.size){const last=[...AV.sel].sort().pop().split('|')[0];
-    return `<button type="button" class="av-card av-row" data-av="edit"><div><span class="av-live">正在找球友 · 到${avDayName(last)}</span>${avChips()}</div><span class="av-go">改</span></button>`}
+    return `<button type="button" class="av-card av-row" data-av="edit"><div><span class="av-live">帮你留意着 · 到${avDayName(last)}</span>${avChips()}</div><span class="av-go">改</span></button>`}
   if(s.last&&s.last.length&&!avMem().done.includes('lapse:'+s.last[s.last.length-1].day))
-    return `<div class="av-card av-lapse"><b>这周还没找到合适的</b><small>时间、水平、距离没对上</small><div><button type="button" class="av-go" data-av="again">下周照旧</button><button type="button" class="av-go" data-a="create">自己开一局</button><button type="button" data-av="notNext">先不用</button></div></div>`;
+    return `<div class="av-card av-lapse"><b>这周还没找到合适的</b><small>时间、水平、距离还没对上</small><div><button type="button" class="av-go" data-av="again">下周照旧</button><button type="button" class="av-go" data-a="create">自己开一局</button><button type="button" data-av="notNext">先不用</button></div></div>`;
   return'';
 }
 function avNudgeHTML(){const d=avDay(AV.nudgeDay),p=avPeerOf(d),k=p?nbqAvailKey(p.day,p.part):'';
-  return `<div class="av-card av-nudge"><button type="button" class="av-hit" data-av="pick" data-from="nudge"${k?` data-pre="${k}"`:''}>${avGlyph(p?[p.part*7+AV.nudgeDay%7]:[3,11,12])}<span><b>${p?avSlotName(k)+'，有人也想打':'没找到合适的局？'}</b><small>${p?'水平跟你差不多':'留个时间，帮你找合适的球友'}</small></span></button><button type="button" class="av-x" data-av="dismiss" aria-label="不再提示">×</button></div>`}
+  return `<div class="av-card av-nudge"><button type="button" class="av-hit" data-av="pick" data-from="nudge"${k?` data-pre="${k}"`:''}>${avGlyph(p?[p.part*7+AV.nudgeDay%7]:[3,11,12])}<span><b>${p?avSlotName(k)+'，有人也想打':'没找到合适的局？'}</b><small>${p?'水平跟你差不多':'选个有空时间，有合适的告诉你'}</small></span></button><button type="button" class="av-x" data-av="dismiss" aria-label="不再提示">×</button></div>`}
 // 这天一局都没有：人自己点来的，直接给办法
 function avEmptyHTML(o,keep){const d=avDay(o),mine=[...AV.sel].map(nbqAvailUnkey).filter(s=>s.day===d).map(s=>NBQ_AVAIL_PARTS[s.part][0]),p=mine.length?null:avPeerOf(d),
     title=p?avSlotName(nbqAvailKey(p.day,p.part))+'，有人也想打':`${o===0?'今天':o===1?'明天':avDayName(d)}还没有局`,
-    sub=mine.length?`你${mine.join('、')}有空，正在帮你找球友`:p?'水平跟你差不多':'留个时间，帮你找合适的球友';
-  return `<div class="av-card av-empty">${avGlyph([o%7,o%7+14])}<b>${title}</b><p>${sub}</p><button type="button" class="btn ${mine.length?'btn-s':'btn-p'} w100" data-av="pickDay" data-day="${o}">${mine.length?'改时间':AV.sel.size?'加上这天':'帮我找球友'}</button><button type="button" class="btn btn-link w100" data-a="create">发起球局</button>${keep||''}</div>`}
-// 点开满员的局：这个时间帮我找
+    sub=mine.length?`你${mine.join('、')}有空，有合适的会告诉你`:p?'水平跟你差不多':'选好有空时间，有合适的球友就告诉你',
+    go=mine.length?'改时间':p?'我也有空':AV.sel.size?'加上这天':'选我有空的时间';
+  return `<div class="av-card av-empty">${avGlyph([o%7,o%7+14])}<b>${title}</b><p>${sub}</p><button type="button" class="btn ${mine.length?'btn-s':'btn-p'}" data-av="pickDay" data-day="${o}"${p?` data-pre="${nbqAvailKey(p.day,p.part)}"`:''}>${go}</button><button type="button" class="btn btn-link av-alt" data-a="create">发起球局</button>${keep||''}</div>`}
+// 点开满员的局：这个时间我有空（页面上主按钮是「看看附近其他球局」，这里只用次要样式）
 function avFullHTML(c){const o=avOff(avIso(c.start)),p=nbqAvailPartOf(avHour(c.start));if(o<0||p===null||!avSlotOpen(o,p))return'';
   const k=nbqAvailKey(avIso(c.start),p),has=AV.sel.has(k);
-  return `<div class="av-card av-full"><b>这场满了</b><small>${has?'有空位或合适的球友，会告诉你':'帮你找这个时间的球友'}</small>${has?'':`<button type="button" class="btn btn-p w100" data-av="take" data-k="${k}" data-from="full">${avSlotName(k)}，帮我找</button><button type="button" class="btn btn-link w100" data-av="pick" data-from="full" data-pre="${k}">改时间</button>`}</div>`}
+  return `<div class="av-card av-full"><b>这场满了</b><small>${has?'有空位或合适的球友，会告诉你':'同一时间打得了的话，有合适的会告诉你'}</small>${has?'':`<div><button type="button" class="av-pill soft" data-av="take" data-k="${k}" data-from="full">${avSlotName(k)}我有空</button><button type="button" class="av-go" data-av="pick" data-from="full" data-pre="${k}">选其他时间</button></div>`}</div>`}

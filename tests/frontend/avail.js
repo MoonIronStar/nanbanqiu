@@ -50,7 +50,11 @@ async function run(web) {
   const games = fn => pg.evaluate(f => { const test = new Function('g', 'c', 'return ' + f); GAMES.forEach(g => { g.__at = g.__at || g.starts_at; g.starts_at = g.__at; if (!test(g, V(g))) g.starts_at = new Date(+new Date(g.__at) + 60 * 864e5).toISOString() }); render() }, fn);
   // —— 这天没局 ——
   await pg.evaluate(() => { window.L = api.list; api.list = () => [] }); await load();
-  t('没局日：给「帮我找球友」', /帮我找球友/.test(await txt('.av-empty') || ''), await txt('.av-empty'));
+  t('没局日：给「选我有空的时间」', /选我有空的时间/.test(await txt('.av-empty') || ''), await txt('.av-empty'));
+  t('没局日：标题上方的点阵图标保留', !!(await pg.$('.av-empty > .av-glyph')));
+  t('没局日：文案不说「找球友」', !/帮我找|正在找|找球友/.test(await txt('.av-empty') || ''), await txt('.av-empty'));
+  const bt = await pg.evaluate(() => { const c = document.querySelector('.av-empty').getBoundingClientRect(), r = e => document.querySelector(e).getBoundingClientRect(), p = r('.av-empty [data-av="pickDay"]'), a = r('.av-empty .av-alt'); return { card: c.width, pw: p.width, ph: p.height, ah: a.height } });
+  t('没局日：主按钮随字宽不撑满，两个按钮点按高度 ≥ 44', bt.pw < bt.card * .8 && bt.ph >= 44 && bt.ah >= 44, bt);
   t('没局日：原来的空状态收起', await pg.evaluate(() => [...document.querySelectorAll('.none')].every(e => e.classList.contains('av-hidden'))));
   await click('.av-empty [data-av="pickDay"]');
   t('选时间弹层：7 天 × 5 段', await pg.evaluate(() => document.querySelectorAll('.av-sheet .av-cell').length) === 35);
@@ -70,7 +74,7 @@ async function run(web) {
   t('第一次保存 → 「记下了」', /好的，记下了/.test(await txt('.av-sheet') || ''), await txt('.av-sheet'));
   t('请求里是 3 个时段', await pg.evaluate(() => FAKE.log.filter(x => x[0] === 'put').pop()[2].slots.length) === 3);
   await click('.av-sheet [data-av="close"]');
-  t('首页：正在找球友', /正在找球友/.test(await txt('[data-av="edit"].av-card') || ''), await txt('.av-host'));
+  t('首页：帮你留意着', /帮你留意着/.test(await txt('[data-av="edit"].av-card') || ''), await txt('.av-host'));
   await click('[data-av="edit"].av-card');
   t('点开能改，带「全部清除」', !!(await pg.$('.av-sheet [data-av="clear"]')));
   await click('.av-sheet [data-av="clear"]');
@@ -79,6 +83,9 @@ async function run(web) {
   // —— 有人也想打 ——
   await reset(); await pg.evaluate(() => { FAKE.peers = [{ day: avDay(avHomeDay()), part: 4 }] }); await load();
   t('没局日且有人想打：标题说出来，不给人数和是谁', /有人也想打/.test(await txt('.av-empty') || '') && !/\d 人/.test(await txt('.av-empty')), await txt('.av-empty'));
+  await click('.av-empty [data-av="pickDay"]');
+  t('「我也有空」：那个时段已经选上，一下就能存', await pg.evaluate(() => AV.draft.size === 1 && !document.querySelector('[data-av="save"]').disabled));
+  await pg.evaluate(() => avClose()); await pg.settle(300);
 
   // —— 引荐：看 → 想打 → 撤回 ——
   await reset(); await pg.evaluate(() => { api.list = L; render() });
@@ -125,7 +132,7 @@ async function run(web) {
   await reset(); await load(); await pg.evaluate(() => { AV.moment = { ev: 'cancelled', key: nbqAvailKey(avDay(2), 2) }; render() }); await pg.settle(300);
   t('局取消卡', /取消了/.test(await txt('.av-moment') || ''), await txt('.av-host'));
   await click('.av-moment [data-av="take"]');
-  t('帮我找 → 存上这个时间', await pg.evaluate(() => FAKE.log.some(x => x[0] === 'put' && x[2].slots.length === 1 && x[2].slots[0].part === 2)));
+  t('我有空 → 存上这个时间', await pg.evaluate(() => FAKE.log.some(x => x[0] === 'put' && x[2].slots.length === 1 && x[2].slots[0].part === 2)));
 
   // —— 下周照旧：上一次没配上的时间，挪到下一个同一天 ——
   await reset(); await pg.evaluate(() => { FAKE.state.last = [{ day: avDay(-1), part: 2 }] }); await load();
@@ -239,7 +246,7 @@ async function run(web) {
   const full = await pg.evaluate(() => { const c = GAMES.map(V).find(c => stateOf(c) === 'full' && avOff(avIso(c.start)) >= 0 && nbqAvailPartOf(avHour(c.start)) !== null && avSlotOpen(avOff(avIso(c.start)), nbqAvailPartOf(avHour(c.start))) && !c.isHost && !c.mine && !blockedPair(ME.id, c.host_id)); return c ? c.id : null });
   if (full) {
     await pg.evaluate(id => avOpenGame(id), full); await pg.settle(900);
-    t('满员局详情：帮我找', /这场满了/.test(await txt('.av-full') || ''), await txt('.av-full'));
+    t('满员局详情：我有空', /这场满了.*我有空/.test(await txt('.av-full') || ''), await txt('.av-full'));
     await click('.av-full [data-av="take"]');
     t('点了就存上', await pg.evaluate(() => FAKE.log.some(x => x[0] === 'put' && x[2].slots.length === 1)));
     await pg.evaluate(() => { avClose(); typeof closeDetail === 'function' && closeDetail() }); await pg.settle(500);
