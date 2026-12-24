@@ -114,6 +114,8 @@ read -r ST MG DR REF SHA < <(gh api "repos/$R/pulls/$N" --jq '[.state,(.merged|t
 [ "$MG" = true ] && { echo "✅ #$N 已合并，无事可做"; exit 0; }
 [ "$ST" = open ] || { echo "❌ #$N 已关闭，没合并"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "❌ 工作区有没提交的改动，先处理"; exit 1; }
+# 12-25：最便宜的检查放最前——缺 @ / 风险类别 / 真机清单这类，原来要等补测或整轮 CI 之后才报
+[ "$DRY" = 1 ] || [ -n "${NBQ_PR_OVERRIDE:-}" ] || [ ! -f tools/pr_body_check.mjs ] || node tools/pr_body_check.mjs "$N" || { echo "❌ PR 描述没过核对（见上），先改描述再跑；模板 .github/pull_request_template.md"; exit 1; }
 START=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD); SYNCED=""   # 原来就是游离 HEAD 的，记提交号
 back() {
   git checkout -q "$START" 2>/dev/null || return 0
