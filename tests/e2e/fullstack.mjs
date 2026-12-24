@@ -74,7 +74,10 @@ try {
     body: JSON.stringify({ text: 'e2e 约看', session: AOS2, meet: { at: '10:45', place: 'Garden Square 入口', capacity: 4 } }) }), deps), j = await r.json().catch(() => null); T('P 发起约看（真实接口）', r.status === 200 && !!j?.id, j); return j?.id };
   // 看球页里的真实按钮：先等按钮出来，点下去，等这次写入的响应回来（不然刷新会把请求掐掉）
   const aoHash = (pg, h) => pg.evaluate(h => { if (location.hash !== h) location.hash = h }, h);
-  const aoTap = async (pg, sel, m, re) => { await pg.waitForSelector(sel, { timeout: 15000 }); const r = pg.waitForResponse(x => x.request().method() === m && re.test(new URL(x.url()).pathname), { timeout: 15000 }); await pg.click(sel); return r };
+  const aoTap = async (pg, sel, m, re) => { await pg.waitForSelector(sel, { timeout: 15000 }); const r = pg.waitForResponse(x => x.request().method() === m && re.test(new URL(x.url()).pathname), { timeout: 15000 }).catch(e => ({ err: e.message }));
+    await pg.click(sel, { timeout: 10000 }).catch(e => { console.log('点不到 ' + sel + ' ' + e.message.split('\n').slice(0, 6).join(' | ')) }); const x = await r;
+    if (x.err) T('看球按钮点下去发出了写入 ' + sel, false, await pg.evaluate(s => { const b = document.querySelector(s), q = b && b.getBoundingClientRect(), top = q && document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2);
+      return { hash: location.hash, btn: !!b, dis: b && b.disabled, top: top && (top.id || top.className || top.tagName), toast: (document.querySelector('#toast') || {}).textContent, draft: typeof AOV !== 'undefined' && AOV.draft, st: typeof AOV !== 'undefined' && AOV.state } }, sel)) };
 
   // ---- 场景：做一次 → 刷新（重新加载 + 重新登录读回）→ 页面状态还在 ----
   const SCENARIOS = [
