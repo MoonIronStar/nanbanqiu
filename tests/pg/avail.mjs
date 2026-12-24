@@ -17,7 +17,7 @@ try {
   admin = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = async (s, p) => (await admin.query(s, p)).rows;
   await q(`create role nbq_api login in role nbq_user, nbq_service`);
-  for (const f of ['20270201_avail_kinds', '20270202_avail', '20270203_avail_export', '20270204_avail_events', '20270205_avail_followup', '20270206_avail_hardening', '20270207_avail_venue_tbd']) {
+  for (const f of ['20270201_avail_kinds', '20270202_avail', '20270203_avail_export', '20270204_avail_events', '20270205_avail_followup', '20270206_avail_hardening', '20270207_avail_venue_tbd', '20270209_avail_review']) {
     let ok = true; try { await admin.query(fs.readFileSync(path.join(DIR, `server/migrations/${f}.sql`), 'utf8')) } catch (e) { ok = e.message }
     T(`迁移 ${f} 再跑一遍不报错`, ok === true, ok);
   }
@@ -107,6 +107,7 @@ try {
   await q('delete from game_changes'); await q(`update games set venue_id=$2, duration_min=60 where id=$1`, [gid, V1]);
   await q(`update game_participants set status='left', left_at=now() where game_id=$1 and user_id=$2`, [gid, who.B]);
   T('退出后首页卡片消失', !(await state('B')).intro);
+  T('对方退出后，发起人首页也不再写「碰上了」', !(await state('A')).intro, (await state('A')).intro);
   await q('delete from game_participants where game_id=$1', [gid]); await q('update avail_intros set game_id=null, ended_at=now()'); await q('delete from games where id=$1', [gid]);
 
   // —— 不能配的情况（每条一个反例）——
@@ -273,6 +274,12 @@ try {
   r = await set('A', []); T('熄灭期间能清空自己的时间', r.s === 200 && !(await q('select count(*)::int n from avail_slots where user_id=$1', [who.A]))[0].n, r);
   await q(`update app_switches set is_on = false where key = 'off_avail'`);
   T('没熄灭、没关提醒 → 不停发', (await q(`select nbq_avail_notif($1,$2) r`, [who.A, who.B]))[0].r.muted === false);
+  // 引荐开着、但两人已经不能配了（少遇到 / 改了邀约设置）：排着队的提醒也不发
+  await wipe(); await set('A', [S(d2, 1)]); await set('B', [S(d2, 1)]);
+  const staleNow = async () => (await q(`select nbq_avail_notif($1,$2) r`, [who.A, who.B]))[0].r.stale;
+  T('能配时不作废', (await staleNow()) === false);
+  await q(`insert into player_prefs(user_id, target_id, pref) values ($1,$2,'less')`, [who.B, who.A]); T('对方设了少遇到：提醒作废', (await staleNow()) === true); await q('delete from player_prefs');
+  await q(`update users set invite_from='none' where id=$1`, [who.B]); T('对方关了邀约：提醒作废', (await staleNow()) === true); await q(`update users set invite_from='all'`);
   // 过期数据清理
   await wipe();
   await q(`insert into avail_slots(user_id, city, day, part) values ($1,'melb',current_date - 20,1), ($1,'melb',current_date - 5,1)`, [who.A]);
