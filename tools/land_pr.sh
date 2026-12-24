@@ -20,15 +20,19 @@ if [ "$STACK" = 1 ]; then
   pp=$(for pg in 1 2 3 4 5; do gh api "repos/$R/pulls?state=open&per_page=100&page=$pg" 2>/dev/null || printf '[]'; echo; done)
   chain=$(printf '%s' "$pp" | node tools/lib/wip_stale.mjs --chain "$N" 2>/dev/null); [ -n "$chain" ] || chain="$N"
   echo "🚆 合并列车：$(printf '#%s ' $chain)（从底层往上）"
-  for n in $chain; do if gh api "repos/$R/pulls/$n/files?per_page=100" --jq '.[].filename' 2>/dev/null | grep -qE '^(schema\.sql|server/migrations/)'; then
-    echo "❌ #$n 改了库结构 / 迁移：列车不开，含迁移的 PR 单独 bash tools/land_pr.sh $n"; exit 1; fi; done
+  # 12-25（§11.7 子任务建议）：原来链上任一层改迁移就整条不开——两条长链（13、12 层）都有迁移层，列车一层也合不了。
+  #   改成走到第一个改库结构 / 迁移的层前停下：下面的照常合；迁移层单独 land_pr（自动走测试库 → 正式库 → db-parity，一次只走一个），合了再从它上一层接着 --stack
+  keep="" mig=""; for n in $chain; do if gh api "repos/$R/pulls/$n/files?per_page=100" --jq '.[].filename' 2>/dev/null | grep -qE '^(schema\.sql|server/migrations/)'; then mig="$n"; break; fi; keep="$keep $n"; done
+  keep="${keep# }"; after=""; [ -z "$mig" ] || after=$(printf '%s\n' $chain | awk -v m="$mig" 'f{print; exit} $0==m{f=1}')
+  if [ -n "$mig" ] && [ -z "$keep" ]; then echo "❌ 底层 #${mig} 改了库结构 / 迁移：先单独 bash tools/land_pr.sh ${mig}${after:+，合了再 bash tools/land_pr.sh $after --stack}"; exit 1; fi
+  if [ -n "$mig" ]; then echo "ℹ️ #${mig} 改了库结构 / 迁移：列车只合它下面的 $(printf '#%s ' $keep)；之后单独 bash tools/land_pr.sh ${mig}${after:+，再 bash tools/land_pr.sh $after --stack}"; chain="$keep"; fi
   if [ "$DRY" = 1 ]; then bash tools/land_pr.sh "${chain%% *}" --dry; exit $?; fi
   for n in $chain; do
     b=$(gh api "repos/$R/pulls/$n" --jq .base.ref 2>/dev/null || echo "")
     if [ -n "$b" ] && [ "$b" != main ] && [ "$n" != "${chain%% *}" ]; then gh api -X PATCH "repos/$R/pulls/$n" -f base=main >/dev/null && echo "▶ #$n 的基改成 main（原来是 ${b}）"; fi
     bash tools/land_pr.sh "$n" || { echo "❌ 列车停在 #${n}：上面的 PR 没动；修好后 bash tools/land_pr.sh $n --stack 接着走"; exit 1; }
   done
-  echo "✅ 列车全部合并：$(printf '#%s ' $chain)"; exit 0
+  echo "✅ 列车合并：$(printf '#%s ' $chain)${mig:+；下一步单独 bash tools/land_pr.sh $mig}"; exit 0
 fi
 # 整个脚本包进函数：中途 checkout 到别的分支会换掉本文件，bash 是边读边执行的，不包起来会读到新文件的内容
 cloud() {   # 12-12：本机起不了浏览器（云会话）→ 在 GitHub 上代跑同一条命令（.github/workflows/local-tests.yml），绿了 pr_state 认
@@ -41,16 +45,34 @@ preview() {
   [ "$(git rev-parse HEAD 2>/dev/null)" = "$SHA" ] || { echo "ℹ️ 预告：本地不在 PR 头，数不了项数"; return 0; }
   git fetch -q origin main 2>/dev/null || true
   local n j=${NBQ_LAND_JOBS:-2}; [ -z "${CLAUDE_CODE_REMOTE:-}" ] || j=1   # 云沙箱串行
-  n=$(node tests/run_all.mjs --changed=origin/main --list 2>/dev/null | grep -v '^-' | grep -c . || true)
-  echo "ℹ️ 预告：补跑选了 ${n:-0} 项，本机约 $(( ${n:-0} * ${NBQ_EST_SEC:-25} / j / 60 )) 分钟；云端代跑（4 机并行）约 20 分钟"
+  local lst br; lst=$(node tests/run_all.mjs --changed=origin/main --list 2>/dev/null | grep -v '^-' || true)
+  n=$(printf '%s\n' "$lst" | grep -c . || true)
+  br=$(printf '%s\n' "$lst" | awk '$1 ~ /^(frontend|visual|regression)(\/|$)/' | grep -c . || true)   # 要浏览器的套件
+  # 12-25（复盘 12-24 §11.7，提速）：选到的全是不要浏览器的（static / unit / pg / admin / schema）且不超过 400 项 → 云会话也直接本机跑。
+  #   12-25 实测：只改脚本选 194 项（static 31 + unit 162），沙箱串行 251 秒；云端代跑约 20 分钟。要浏览器、或项数多，照旧云端代跑（4 机并行）
+  if [ "${br:-0}" = 0 ] && [ "${n:-0}" -gt 0 ] && [ "${n:-0}" -le "${NBQ_LOCAL_MAX:-400}" ] && [ "$START" = "$REF" ]; then LOCALOK=1
+    echo "ℹ️ 预告：补跑选了 ${n} 项，都不要浏览器 → 本机直接跑（约 $(( n * ${NBQ_EST_SEC_NB:-2} / 60 + 1 )) 分钟，比云端代跑约 20 分钟快）；要强制云端设 NBQ_LOCAL_VIA_CI=1"
+  else
+    echo "ℹ️ 预告：补跑选了 ${n:-0} 项，本机约 $(( ${n:-0} * ${NBQ_EST_SEC:-25} / j / 60 )) 分钟（要浏览器的 ${br:-0} 项）；云端代跑（4 机并行）约 20 分钟"
+  fi
   # 12-18（#1572 C，ADR 0032）：公共层兜底命中时冒烟集明显更少 → 转 Ready 只补冒烟（全量交 tests.yml，合并前仍须全绿）；NBQ_SMOKE=0 = 仍补全量
   SMK=""; if [ "${NBQ_SMOKE:-}" != 0 ]; then local m; m=$(node tests/run_all.mjs --changed=origin/main --smoke --list 2>/dev/null | grep -v '^-' | grep -c . || true)
     if [ "${m:-0}" -gt 0 ] && [ "${m:-0}" -lt "${n:-0}" ]; then SMK=1; echo "ℹ️ 公共层兜底命中：只补冒烟集 ${m} 项（全量交 CI）；要补全量设 NBQ_SMOKE=0"; fi; fi
 }
+review_early() {   # 12-25（复盘 12-24 §11.7，提速）：要独立复核的 PR，开头就说并在 PR 留一句——看板据此在 CI 跑的时候就把球给复核，复核和测试同时跑（#1885 等测试绿了才发现要复核，多等一轮）
+  local files lv pass
+  files=$(gh api "repos/$R/pulls/$N/files" --paginate --jq '.[].filename' 2>/dev/null) || return 0
+  lv=$(printf '%s\n' "$files" | node tools/decision_card.mjs --level 2>/dev/null) || return 0
+  [ "$lv" = review ] || return 0
+  pass=$(gh api "repos/$R/issues/$N/comments" --paginate --jq '[.[]|select(.user.type!="Bot")|.body]' 2>/dev/null | node tools/review_state.mjs pass 2>/dev/null || true)
+  printf '%s\n' "$pass" | grep -qx "${SHA:0:7}" && return 0
+  echo "⚠️ 这个 PR 要独立复核（改了公共层 / 接口 / 迁移 / 测试入口）：现在就派复核会话，和测试同时跑，别等测试绿了再派"
+  bash tools/pr_say.sh "$N" 请复核 "${SHA:0:7}" "这个 PR 要独立复核，测试已经开始跑。请现在就另开一个没看过过程的会话只读复核，不用等测试；通过就在 PR 留言，第一行写「独立复核：通过 <提交号前 7 位>」。" >/dev/null 2>&1 || true
+}
 supplement() {   # 只在「本地 = PR 头」时补跑（工作区干净前面已查）；任何一步不成立都停，PR 留在草稿。NBQ_LOCAL_VIA_CI=1 = 直接云端代跑
   preview
   # 12-18（#1572 A）：云会话（CLAUDE_CODE_REMOTE）默认直接云端代跑，不在沙箱串行补跑；NBQ_LOCAL_VIA_CI=0 回退本地补跑
-  if [ "${NBQ_LOCAL_VIA_CI:-}" = 1 ] || { [ -n "${CLAUDE_CODE_REMOTE:-}" ] && [ "${NBQ_LOCAL_VIA_CI:-}" != 0 ]; }; then cloud; return 0; fi
+  if [ "${NBQ_LOCAL_VIA_CI:-}" = 1 ] || { [ -n "${CLAUDE_CODE_REMOTE:-}" ] && [ "${NBQ_LOCAL_VIA_CI:-}" != 0 ] && [ "$LOCALOK" != 1 ]; }; then cloud; return 0; fi
   [ "$START" = "$REF" ] || { echo "❌ 不能自动补测：当前分支 ${START} 不是 PR 分支 ${REF}"; exit 1; }
   [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "❌ 不能自动补测：本地 HEAD $(git rev-parse --short HEAD) 不是 PR 头 ${SHA:0:7}（先推送或拉取）"; exit 1; }
   git fetch -q origin main || { echo "❌ 不能自动补测：拉不到 origin/main"; exit 1; }
@@ -67,6 +89,7 @@ supplement() {   # 只在「本地 = PR 头」时补跑（工作区干净前面�
 #   （同一次运行先跑本分支的测试库，绿了才执行正式库，结束自动跑 db-parity），等两者出结果再回到复查；失败才 @ 所有者。不等 CI 绿就不跑（迁移后又改 = 不许合）
 MIGRATED=0
 SMK=""   # 补测是否只补冒烟集（supplement/preview 里定）
+LOCALOK=0   # 12-25：选到的都不要浏览器 → 云会话也本机补跑（preview 里定）
 migrate_prod() {   # 返回 0 = 完成；1 = 失败（已 @ 所有者）；3 = 运行停在环境审批（12-22 起不该出现；已 @，处理后再跑 land_pr 会接着等同一个运行）
   local t0 t1 run="" st="" i url asked="" envs=""
   local title="staging-migrate production $REF@${SHA:0:7}"
@@ -136,6 +159,7 @@ if [ "$DRY" = 1 ]; then   # 只检查：全程只读（fetch + 在最新 main �
   echo "→ 检查全绿：去掉 --dry 再跑就会真合并"; exit 0
 fi
 echo "▶ 将合并 #$N （真落地，全绿就合；只想看检查用 --dry）"
+review_early   # 12-25：要独立复核就开头说、留一句，复核和测试同时跑
 if [ "$DR" = true ]; then
   bash tools/pr_state.sh "$N" ready; rc=$?
   # 12-06：只缺「相关测试全绿」戳（退出 5）→ 在这里补跑一次再重试；判戳口径只在 pr_state，不另抄。绝不设 NBQ_UNTESTED
