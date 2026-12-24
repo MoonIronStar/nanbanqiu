@@ -85,6 +85,9 @@ T('报告：消失的列出来、不自动删', /导入名单里消失的/.test(
 T('报告：C 档原因用中文', /在学校里：1/.test(rep));
 T('报告：没有答案集写明不出迁移', /还没有答案集.*不出导入迁移/.test(rep));
 T('报告：注明 OSM 署名', /© OpenStreetMap contributors/.test(rep));
+T('地图页署名：导入点里有 Vicmap 来源时，地图右下角要写 Vicmap（CC BY 4.0）', (() => { const c = JSON.parse(fs.readFileSync(new URL('../../server/seed/courts/candidates.json', import.meta.url), 'utf8'));
+  const v = c.items.some(x => ['A', 'B'].includes(x.tier) && (x.refs || []).some(r => r.startsWith('vicmap:')));
+  return !v || /addAttribution\('[^']*Vicmap © State of Victoria/.test(fs.readFileSync(new URL('../../src/shared/script/0620-地图_页面.js', import.meta.url), 'utf8')) })());
 T('查询：按块的范围、带几何', /\(-38\.55,144\.4,-38\.2625,144\.775\)/.test(query(tiles()[0])) && /out body geom/.test(query(tiles()[0])), query(tiles()[0]).slice(0, 120));
 T('失败的块切成 4 小块、正好盖满原块', JSON.stringify(split([0, 0, 2, 4])) === '[[0,0,1,2],[0,2,1,4],[1,0,2,2],[1,2,2,4]]', split([0, 0, 2, 4]));
 T('切 16 块、拼起来正好盖满墨尔本范围', tiles().length === 16 && tiles()[15].join() === '-37.6875,145.525,-37.4,145.9', tiles()[15]);
