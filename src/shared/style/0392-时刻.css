@@ -8,7 +8,7 @@
 .momfirst i{width:12px;height:12px;border-radius:50%;background:#C6EA3D;animation:momHop .7s cubic-bezier(.3,0,.6,1)}
 @keyframes momHop{25%{transform:translateY(-10px)}50%{transform:translateY(0)}72%{transform:translateY(-4px)}}
 @media (prefers-reduced-motion:reduce){.momfirst i{animation:none}}
-.bdz{margin:14px 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;color:#8A968E}
+.bdz{margin:14px 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;color:#8C948F}
 .bg-i{display:block;margin:auto;width:56%;height:56%;color:currentColor}
 .bdgrid .hx .bg-i,.bfx-hx .bg-i{color:#fff}
 .momh-open{display:block;margin:0 0 4px auto;border:0;background:none;font:inherit;font-size:13px;font-weight:700;color:#14714F;cursor:pointer}
