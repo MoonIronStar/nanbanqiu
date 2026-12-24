@@ -14,9 +14,9 @@ const GR={EARLY:8*60,NIGHT:19*60,PR:.25,PN:10,NS_WIN:48*36e5};
 const grMin=d=>{const w=cwOf(d);return w.getHours()*60+w.getMinutes()};
 var NS={},NS_APPEAL={},NS_TOLD=new Set(),LVREC={},RC_IMP=new Set(),RC_NSASK=null;
 const nsKey=(g,t)=>g+'|'+t;
-function nsConfirmed(gid,t){const k=nsKey(gid,t),r=NS[k];if(!r||!r.size||NS_APPEAL[k])return false;const g=GAMES.find(x=>x.id===gid);if(!g)return false;
+function nsConfirmed(gid,t){const k=nsKey(gid,t),r=NS[k],a=NS_APPEAL[k];if(!r||!r.size||(a&&a.status!=='rejected'))return false;const g=GAMES.find(x=>x.id===gid);if(!g)return false;
   if(r.has(g.host_id)&&t!==g.host_id)return true;if(r.size>=2)return true;
-  return PARTS.filter(p=>p.game_id===gid&&p.status==='approved'&&p.user_id!==t).length<=1}
+  return g.capacity===2}   // 两人局 = 球局名额为 2（和 v_confirmed_noshow 一致），不按实到人数
 function grPlayed(uid,now=Date.now()){return GAMES.filter(g=>{if(g.status==='cancelled'||rcEnd(g)>now)return false;
   const ap=PARTS.filter(p=>p.game_id===g.id&&p.status==='approved');if(!ap.some(p=>p.user_id===uid))return false;
   if(ap.length+(g.filled||0)<2)return false;return !nsConfirmed(g.id,uid)})}
