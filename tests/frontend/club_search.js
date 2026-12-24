@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // Home Club 列表加搜索（#335 C，11-17）：只加搜索框，列表仍按拼音字母排序、不显示距离（loc_persist 守着 11-03 那两条）。
 // 搜索：按名称 / 区 / 邮编过滤；无结果「未搜到球场，换一个试试」；过滤时已选的不丢；清空回到完整字母序；键盘升起时搜索框在可视区。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');

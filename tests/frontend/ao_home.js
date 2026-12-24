@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 一月看球数据层 + 大卡（#1006 §9 #6）：四态（加载中 / 有 / 空 / 失败，失败分有无缓存）、缓存带版本号、大卡按墨尔本时间过滤与倒计时、
 // 按钮只画做好了去向的、页签跟着滑、标题转义、窄屏不变宽。接口一律 page.route 喂，不连服务器。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
