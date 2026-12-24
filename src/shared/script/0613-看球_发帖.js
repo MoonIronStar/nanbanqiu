@@ -1,6 +1,10 @@
 /* ===== 一月看球：发帖弹层（#1006 §9 #18）=====
  * 场次页（我要去之后）和球员圈底部「发帖 / 约一起看」→ 底部弹层：一句话（≤60 字）→ POST /api/watch/posts {text, session?, player?}（幂等）。
  * 失败：提示、弹层和字都留着。场次页里「N 位球友要去」点开可以「不去了」。约一起看（#26）同一个弹层多选场次（球员圈）、时间、地点、人数，发成功直接进详情。 */
+/* B2（梳理 v2 §4.2，开关 NBQ_AO_LOGIN_ON：正式站默认关、测试库默认开）：没登录点发帖 / 约一起看 / 加入，直接去登录并写清「不登录也能看」，登录完接着开弹层 */
+const NBQ_AO_LOGIN_ON=nbqFF('NBQ_AO_LOGIN_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_ao_login');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'})());
+const AO_LOGIN_TIP='不登录也能看；发帖、约看要用澳洲手机号登录';
+const aoNeedLogin=next=>{if(!NBQ_AO_LOGIN_ON||aoUid())return false;openAuth(()=>{if(aoUid())next()},AO_LOGIN_TIP);return true};
 let AO_NF=null;   // 正在写的帖子 {session?, player?, text, sending, meet?:{at,place,max}, days?}
 const aoComposeDock=w=>{const a=w.session?` data-s="${esc(w.session)}"`:` data-p="${esc(w.player)}"`;
   return `<div class="ao-dock ao-acts"><button class="ao-cta ao-line" data-ao="compose"${a}>发帖</button><button class="ao-cta" data-ao="yue"${a}>约一起看</button></div>`};
@@ -29,7 +33,7 @@ function aoOptPick(b){const m=AO_NF&&AO_NF.meet;if(!m)return;const key=b.dataset
   b.parentNode.querySelectorAll('button').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)})}
 function aoComposeClose(){AO_NF=null;aoSheetClose()}
 async function aoPublish(){const f=AO_NF,text=f&&f.text.trim();if(!text||f.sending)return;
-  if(!aoUid()){aoComposeClose();openAuth(()=>{},'登录后可以发帖');return}
+  if(!aoUid()){aoComposeClose();openAuth(()=>{},NBQ_AO_LOGIN_ON?AO_LOGIN_TIP:'登录后可以发帖');return}
   const btn=document.querySelector('[data-aop="pub"]'),set=v=>{f.sending=v;if(btn)btn.disabled=v||!f.text.trim()};set(true);
   const m=f.meet,ses=m?m.k:f.session,b={text,...(ses?{session:ses}:{}),...(f.player?{player:f.player}:{}),...(m?{meet:{at:m.at,place:m.place,capacity:+m.max||null}}:{})},k='ao-post',r=await aoApi('POST','/api/watch/posts',b,NBQ_IDEM.key(k,b));NBQ_IDEM.done(k,r);
   if(AO_NF!==f)return;set(false);
@@ -38,8 +42,8 @@ async function aoPublish(){const f=AO_NF,text=f&&f.text.trim();if(!text||f.sendi
 addEventListener('input',e=>{if(!AO_NF||e.target.id!=='aoText')return;AO_NF.text=e.target.value;const b=document.querySelector('[data-aop="pub"]');if(b)b.disabled=!AO_NF.text.trim()||AO_NF.sending});
 addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-aop]');if(!b||b.disabled)return;
   if(b.dataset.aop==='opt')aoOptPick(b);else if(b.dataset.aop==='pub')aoPublish();else if(b.dataset.aop==='x')aoComposeClose();else{aoSheetClose();aoAttend(b.dataset.s,false)}});
-aoClicks.compose=b=>aoCompose(b.dataset.s?{session:b.dataset.s}:{player:b.dataset.p});
-aoClicks.yue=b=>aoCompose(b.dataset.s?{session:b.dataset.s}:{player:b.dataset.p},true);
+aoClicks.compose=b=>{const w=b.dataset.s?{session:b.dataset.s}:{player:b.dataset.p};if(!aoNeedLogin(()=>aoCompose(w)))aoCompose(w)};
+aoClicks.yue=b=>{const w=b.dataset.s?{session:b.dataset.s}:{player:b.dataset.p};if(!aoNeedLogin(()=>aoCompose(w,true)))aoCompose(w,true)};
 aoClicks.going=b=>{const k=b.dataset.s,g=aoGoers(k),rest=g.n-g.ids.length;
   const cell=(face,name)=>`<span>${face}<small>${name}</small></span>`;
   aoSheet(`<div class="ao-ps"><h3>${aoSesShort(k)}</h3><p class="ao-lat">${g.n} 位球友要去</p><div class="ao-mem">${g.ids.map(id=>cell(aoFace(id,g.me),id===g.me?'我':esc(aoUserOf(AOF.profiles,id).name))).join('')}${rest?cell(`<i>+${rest}</i>`,'其他'):''}</div>

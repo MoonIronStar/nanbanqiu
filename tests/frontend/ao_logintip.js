@@ -1,4 +1,4 @@
-// 一月看球：没登录点发帖 / 约一起看 / 加入，先说清「不登录也能看；发帖、约看要用澳洲手机号登录」（梳理 v2 §4.2 B2，开关 NBQ_AOLOGIN_ON，正式站默认关）。
+// 一月看球：没登录点发帖 / 约一起看 / 加入，先说清「不登录也能看；发帖、约看要用澳洲手机号登录」（梳理 v2 §4.2 B2，开关 NBQ_AO_LOGIN_ON，正式站默认关）。
 // 开：不弹发帖弹层、直接去登录并写这句；登录完接着打开刚才的弹层。关 / 后台熄灭：和原来一样（没登录也能打开发帖弹层，发布时才去登录）。接口一律 page.route 喂。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -12,7 +12,7 @@ const P = { id: 'm1', user_id: 'u2', body: '一起进场', session_key: '2027-01
   for (const f of ['PWA', 'Web']) for (const mode of ['on', 'off', 'remote-off']) {
     const HTML = fs.readFileSync(path.join(DIR, '南伴球_' + f + '.html'));
     const ctx = await b.newContext({ viewport: { width: f === 'Web' ? 1360 : 390, height: 800 } });
-    await ctx.addInitScript(m => { localStorage.setItem('nbq_ff_ao', '1'); localStorage.setItem('nbq_ff_aologin', m === 'off' ? '0' : '1'); if (m === 'remote-off') localStorage.setItem('nbq_off', '["off_aologin"]') }, mode);
+    await ctx.addInitScript(m => { localStorage.setItem('nbq_ff_ao', '1'); localStorage.setItem('nbq_ff_ao_login', m === 'off' ? '0' : '1'); if (m === 'remote-off') localStorage.setItem('nbq_off', '["off_ao_login"]') }, mode);
     const p = await ctx.newPage(); p.on('pageerror', x => errs.push(f + ' ' + x.message));
     await p.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML }));
     for (const h of ['cdnjs.cloudflare.com', 'basemaps.cartocdn.com', '*.supabase.co']) await p.route('https://' + h + '/**', r => r.abort());
