@@ -24,7 +24,7 @@ async function aoMeetAct(p,act,body,done){if(AO_J.busy)return;AO_J.busy=true;con
   if(!r.ok){toast(r.code==='login_required'?'登录已失效，请重新登录':apiErrText(r.code),{kind:'err'});return}
   done(r.data||{});aoFeedLoad();if(seq===AOV.seq)aoPostLoad(p.id,seq)}
 function aoJoinDo(){const p=AO_J.post;if(!p)return;const t=AO_J.hello.trim();
-  aoMeetAct(p,'joinz',t?{hello:t}:{},d=>{aoJoinClose();AO_J.fresh={id:p.id,n:+d.members||0}})}
+  aoMeetAct(p,'join',t?{hello:t}:{},d=>{aoJoinClose();AO_J.fresh={id:p.id,n:+d.members||0}})}
 /* 组页上半（聊天区见 0617） */
 function aoBuddyPage(p){const m=p.meet,left=aoLeft(m),n=+m.members||0,fresh=AO_J.fresh&&AO_J.fresh.id===p.id&&AO_J.fresh.n;
   const head=m.cancelled?'这个约看取消了':fresh?`欢迎加入，你是第 ${fresh} 位`:left===0?'人齐了':p.mine&&n===1?'已发起，等人加入':n+' 个人一起看';
