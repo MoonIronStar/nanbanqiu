@@ -35,11 +35,13 @@ import { selectByChanged, matches, updateFailed, missingFrom, touchedNames, regr
 import { writeStamp, stampable, smokeStampable } from './lib/stamp.mjs';
 import { rerunChanged } from './lib/rerun.mjs';
 import { pgReady, splitNoDb } from './lib/nodb.mjs';
-import { warnIfBusy } from './lib/runlock.mjs';
+import { waitTurn } from './lib/runlock.mjs';
+import { guardEnv, envHint, ENV_ERR } from './lib/env_error.mjs';
 import browser from './lib/browser.js';
 // 11-10（环境假设第二次）：CI 两个工作流都设了 TZ=Australia/Melbourne，本地 / 云端会话却用机器时区（常是 UTC），
 //   同一个测试本地红、CI 绿（real_invite 在 Node 里造的 09:00 变 20:00，被误判成「本来就坏」）。本地也固定成和 CI 一样；NBQ_TZ 可改。
 process.env.TZ = process.env.NBQ_TZ || 'Australia/Melbourne';
+guardEnv();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DIR = path.resolve(process.env.NBQ_DIR || path.join(HERE, '..'));
@@ -354,7 +356,7 @@ NODE_PATH = [NODE_PATH, path.join(CACHE, 'pg', 'node_modules')].join(path.delimi
 for (const f of ['南伴球_PWA.html', '南伴球_Web.html', '南伴球_后台.html', 'schema.sql']) need(fs.existsSync(path.join(DIR, f)), '被测目录里没有 ' + f + '（NBQ_DIR=' + DIR + '）');
 
 // ---------- 运行 ----------
-warnIfBusy({ args });
+if (!(await waitTurn({ args, list: LIST }))) process.exit(2);
 fs.mkdirSync(LOGS, { recursive: true }); fs.mkdirSync(WORK, { recursive: true });
 const clean = s => s.split('\n').filter(l => !NOISE.test(l)).join('\n').trim();
 const norm = s => clean(s).replace(/\b\d{10,}\b/g, '<N>').replace(/[ \t]+$/gm, '');
@@ -405,7 +407,7 @@ async function check(t) {
   // 失败时：具体哪几条 FAIL / 报错（CI 注解和 summary.md 用，不用再下日志或本地复现）；没有 FAIL 行（崩溃、超时）就取输出最后几行
   const fl = ok ? [] : (body.match(/^.*(FAIL|Error|[1-9]\d* failed).*$/gm) || []).map(l => l.trim().slice(0, 400));
   const fails = ok ? [] : fl.length ? fl.slice(0, 8) : body.split('\n').filter(l => l.trim()).slice(-6).map(l => l.trim().slice(0, 300));
-  results.push({ suite: t.suite, id: t.id, ok, ms: r.ms, exit: r.code, why, fails, note: snap, summary: (body.match(/^.*(passed|PASS|issues=|RESULT|runs \d+).*$/gm) || []).slice(-3) });
+  results.push({ env: ok ? '' : ENV_ERR.exec(body)?.[0] || '', suite: t.suite, id: t.id, ok, ms: r.ms, exit: r.code, why, fails, note: snap, summary: (body.match(/^.*(passed|PASS|issues=|RESULT|runs \d+).*$/gm) || []).slice(-3) });
   console.log(`${t.id.padEnd(40)} ${ok ? '通过' : '失败'}  ${(r.ms / 1000).toFixed(0)}s${snap ? '  · ' + snap : ''}${ok ? '' : '\n    ' + why.join('\n    ')}${(r.out.match(/^\[slow-action\].*$/gm) || []).map(l => '\n    ' + l).join('')}`);
 }
 {
@@ -443,4 +445,7 @@ try {
   if (!nFail && smokeStampable(args)) writeStamp(DIR, 'nbq_smoke_ok');   // 12-18（#1572 C）：冒烟档只盖冒烟戳，不冒充全量
 } catch (e) { /* 盖不了戳 = 推送时会要求重跑，不影响测试结果 */ }
 console.log(`\n${nFail ? '有 ' + nFail + ' 项失败' : '全部通过'} · 报告：${path.relative(process.cwd(), path.join(OUT, 'summary.md'))}`);
-process.exit(nFail ? 1 : 0);
+// 失败项全是资源耗尽 → 退出 2（环境），调用方不当成测试红。只在本机：CI 按原样
+const envRed = !process.env.CI && nFail && results.every(r => r.ok || r.env);
+if (envRed) console.log(envHint(results.find(r => r.env).env));
+process.exit(envRed ? 2 : nFail ? 1 : 0);
