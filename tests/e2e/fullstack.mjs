@@ -10,7 +10,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ
 // N-1 兼容（ADR 0013 / 0016）：NBQ_FRONT_DIR 指向「旧版本」已拼好页面的目录；前台页面取自那里，服务端处理程序和 schema 仍用当前代码 = 旧前台 × 新接口 × 新库
 const FRONT = process.env.NBQ_FRONT_DIR || DIR, N1 = FRONT !== DIR;
 const { handleApi } = await import(path.join(DIR, 'server/api/handler.mjs')), { makeVerifier } = await import(path.join(DIR, 'server/api/jwt.mjs')), { makeDb } = await import(path.join(DIR, 'server/api/db.mjs'));
-let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
+let pass = 0, fail = 0, lastT = ''; const T = (n, ok, x) => { lastT = n; ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
 // 点击：和用户点一样走前台真实的事件处理（这些入口正是 6d 漏掉的地方），不直接调函数
 const clickAttrs = (pg, a) => pg.evaluate(a => { const el = document.createElement('button'); Object.entries(a).forEach(([k, v]) => el.setAttribute(k, v)); (typeof DEV !== 'undefined' ? DEV : document.body).appendChild(el); el.click(); el.remove() }, a);
@@ -184,7 +184,8 @@ try {
     await pg.route(SB + '/**', r => { const v = r.request().url().includes('/verify');
       r.fulfill({ status: v ? 200 : 204, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: v ? JSON.stringify({ access_token: AT, refresh_token: 'RT', expires_in: 3000, user: { id: AH, phone: '61412345678' } }) : '' }) });
     await pg.route(url => !/^https:\/\/(nanbanqiu\.app|xosrdkrkfxkdrwldfhac\.supabase\.co)\//.test(url.toString()), r => r.abort());
-    const dbg = () => pg.evaluate(() => ({ me: !!ME, stale: typeof NBQ_STALE !== 'undefined' && NBQ_STALE, games: GAMES.length, toast: (document.querySelector('#toast') || {}).textContent, url: location.href }));
+    const dbg = () => pg.evaluate(() => ({ me: !!ME, stale: typeof NBQ_STALE !== 'undefined' && NBQ_STALE, games: GAMES.length, toast: (document.querySelector('#toast') || {}).textContent, url: location.href,
+      reports: typeof REPORTS !== 'undefined' && REPORTS.map(r => `${r.id} ${r.target_type} ${r.status}`), sheet: !!document.querySelector('[data-rp]') }));   // #1676：举报场景偶发红，失败时留下本机举报记录和面板在不在
     const loggedIn = () => pg.evaluate(() => !!ME && !(typeof NBQ_STALE !== 'undefined' && NBQ_STALE) && Object.keys(VEN).length > 0);
     // 11-05（#40）：固定 sleep 换成条件重试——页面脚本就绪后，开登录框 → 填手机号 → 发码 → 等验证码框（#otp 在发送成功后才画出来，输入监听再过 350ms 才挂上，所以等 oninput 就绪）；
     //   页面启动完成时会重画登录框（原来靠 sleep(600) 躲过），重画把元素换掉就整段重来，最多 10 次，不再靠猜时间
@@ -205,7 +206,7 @@ try {
       T(`${f} ${s.name}：做完立刻成立`, await until(() => s.check(pg, ctx0)), await dbg());
       await pg.reload(); T(`${f} ${s.name}：刷新后重新读入`, await until(loggedIn, 160), await dbg());
       if (s.lost) T(`${f} ${s.name}：刷新后丢失（检查能发现没写服务器）`, !(await s.check(pg, ctx0)));
-      else T(`${f} ${s.name}：刷新后还在`, await until(() => s.check(pg, ctx0)), await s.check(pg, ctx0));
+      else T(`${f} ${s.name}：刷新后还在`, await until(() => s.check(pg, ctx0)), await dbg());
     }
     // 换设备：全新的浏览器环境（没有任何本机数据）重新登录，上面每一项仍要在（顶替真机「换设备登录还在」，见 tools/pr_body_check.mjs）
     const ctx2 = await br.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
@@ -222,5 +223,5 @@ try {
     }
     T(`${f} 无脚本错误`, perr.length === 0, perr); await ctx.close();
   }
-} catch (e) { fail++; console.log('FAIL 异常 ' + String((e && (e.stack || e.message)) || JSON.stringify(e)).slice(0, 1500)) } finally { try { await br?.close() } catch (_) { } try { await admin?.end() } catch (_) { } c.stop() }
+} catch (e) { fail++; console.log('FAIL 异常 （上一条断言：' + lastT + '） ' + String((e && (e.stack || e.message)) || JSON.stringify(e)).slice(0, 1500)) } finally { try { await br?.close() } catch (_) { } try { await admin?.end() } catch (_) { } c.stop() }
 console.log(`\nfullstack: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
