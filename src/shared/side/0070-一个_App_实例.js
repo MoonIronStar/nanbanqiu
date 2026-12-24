@@ -368,7 +368,9 @@ function App(el,init){
       <div class="wg">${P.map(x=>`<div class="wt${x.ed?' ed tx2':x.pic?'':' tx2'}"${x.ed?'':` data-ln="${x.id}"`}${x.pic?` style="aspect-ratio:${isPt(x.pic)?'4/5':'1/1'}"`:''}>${x.pic?PIC(x.pic,'hero',x.tone):`<p>${esc(x.x)}</p>`}<span class="fl">${x.ed?'No.1 · 场边出题':'No.'+x.floor}</span></div>`).join('')}</div>${pgHTML('t:'+S.wall)}</div>
       <button class="wfab" data-wgo>${ic('cam')}我也发一张</button><button class="more" data-wmore></button>`;
     v.querySelector('.scroll').scrollTop=top;wpillSync();pgWatch()};
-  const render=()=>{drawHome();drawComposer();if(S.court)drawCourt();if(S.open)drawSheet();if(S.view)drawViewer();if(S.wall)drawWall();if(S.album)drawAlbum();if(S.cmp)drawCompose();if(S.share)drawShare();state()};
+  // 重画开着的详情时带上没发出去的回复（换账号 / 登录失效重读首页、读回详情都会走到，#906）
+  const redrawSheet=()=>{const ri=$('[data-rin]'),v=ri&&ri.value;drawSheet();const n=v&&$('[data-rin]');if(n){n.value=v;if(n.oninput)n.oninput()}};
+  const render=()=>{drawHome();drawComposer();if(S.court)drawCourt();if(S.open)redrawSheet();if(S.view)drawViewer();if(S.wall)drawWall();if(S.album)drawAlbum();if(S.cmp)drawCompose();if(S.share)drawShare();state()};
 
   // 滚动状态：手指在屏幕上，或 250ms 内还在滚（惯性）
   // 把攒着的新动态放进列表：只在用户点了「↑ N 条新动态」胶囊时（#344：新动态一律先攒着，不自己冒出来）。
@@ -568,7 +570,7 @@ function App(el,init){
     if('place' in d){S.lpOn?closeLp():openLp();return}
     if('clocate' in d){vpLocate(locRefresh);return}
     if(d.lq!==undefined){const k=d.lq==='none'?'':d.lq;el.querySelectorAll('[data-lq]').forEach(b=>b.classList.toggle('on',b===t));setTimeout(()=>{closeLp();setLoc(k)},140);return}
-    if('open' in d){closeLp();fromBar();return}   // 首页输入框不再弹键盘：点一下直接进写动态页（带着当前提示的话题），和点相机一样
+    if('open' in d){closeLp();const v=inp.value.trim(),q=S.hq||{};if(v){inp.value='';drawComposer();openCompose({ph:q.t,sc:q.sc,...S.back,text:v})}else fromBar();S.back=null;return}   // 首页输入框不再弹键盘：点一下直接进写动态页（带着当前提示的话题），和点相机一样；里面还有发失败放回来的草稿就带进去（#906）
     if('cam' in d){closeLp();if(el.classList.contains('qing')||inp.value.trim()){const q=S.qhq||S.hq||{},v=inp.value.trim();inp.value='';drawComposer();qClose();inp.blur();openCompose({text:v,ph:q.t,topic:S.qtp,sc:q.sc,lib:!phReal()})}else fromBar({lib:!phReal()});if(phReal()){const cf=$('[data-cfile]');if(cf)cf.click()}return}
     if('more' in d){flushNew();return}
     if('cmore' in d){flushCourt();return}
@@ -606,7 +608,7 @@ function App(el,init){
       {const nt=C.topic&&S.T[C.topic]&&S.T[C.topic].fresh,c=SB_LINK.test(C.text)?'message_link':(nt&&sbRate(S,'sb_topic',true))||sbRate(S,'sb_post',true);if(c){say(c);return}sbRate(S,'sb_post');if(nt){sbRate(S,'sb_topic');S.T[C.topic].fresh=0}}
       const lk=C.loc,redo=C.redo,after=()=>{if(redo)redoDel(redo)};if(redo&&!S.real)redoDel(redo);S.cmp=null;sbPhDraftClear();state();const pid=S.real?'t'+(++UID):++UID,txt=C.text.trim();subEv(pid,C.pics.length+np,tk,lk,C.later,'compose');
       if(C.later){if(S.real)realSend(null,realBody(txt,C.topic,lk,{later:true,closed:!C.replyOn,tone:C.tone,ups:C.ups}),()=>{},after);toast('好的，2 小时后公开');return}
-      sc.scrollTop=0;const co={tone:C.tone,closed:!C.replyOn,ups:C.ups};setTimeout(()=>{const tp=tpId(C.topic),nx=norm([{id:pid,t:Date.now(),x:C.text.trim()||'（一张照片）',w:lk,km:lk?(KM[lk]??null):null,b:0,r:[],pics:C.pics.length?C.pics.slice():undefined,tone:C.tone,area:false,anon:C.anon,mine:true,views:0,closed:!C.replyOn,topic:tp||undefined,keep:C.keep,...(S.real?{u:meUser(),real:1,tmp:1,pics:co.ups.length?co.ups.map(u=>({ph:1,t:u.url,u:u.fu||u.url,w:u.w,h:u.h})):undefined,pic:undefined}:{})}])[0];insertPost(nx,true);if(S.real)realSend(nx,realBody(txt,tp,lk,co),()=>{inp.value=txt;drawComposer()},after)},420);
+      sc.scrollTop=0;const co={tone:C.tone,closed:!C.replyOn,ups:C.ups};setTimeout(()=>{const tp=tpId(C.topic),nx=norm([{id:pid,t:Date.now(),x:C.text.trim()||'（一张照片）',w:lk,km:lk?(KM[lk]??null):null,b:0,r:[],pics:C.pics.length?C.pics.slice():undefined,tone:C.tone,area:false,anon:C.anon,mine:true,views:0,closed:!C.replyOn,topic:tp||undefined,keep:C.keep,...(S.real?{u:meUser(),real:1,tmp:1,pics:co.ups.length?co.ups.map(u=>({ph:1,t:u.url,u:u.fu||u.url,w:u.w,h:u.h})):undefined,pic:undefined}:{})}])[0];insertPost(nx,true);if(S.real)realSend(nx,realBody(txt,tp,lk,co),()=>{inp.value=txt;drawComposer();S.back={topic:C.topic,loc:lk,replyOn:C.replyOn}},after)},420);
       inp.value='';drawComposer();const tn=C.topic&&S.T[C.topic];setTimeout(()=>showUndo(tn?`已发布 · No.${tn.n}`:'已发布'),480);return}
     if(d.user){const u=UREG[d.user];if(!u)return;$('.acts .g').innerHTML=`<div class="uc">${av(u,56)}<b>${esc(u.n)}</b><p>${u.me?'这是你':u.real?'':`水平 ${u.lv} · 常在 ${esc(u.area)} 一带 · 打过 ${u.g} 场球局`}</p><small>场边没有私信。想一起打，可以在「球局」里约。</small></div>${u.me?'':`<button data-act="block" data-un="${esc(u.n)}">屏蔽 ${esc(u.n)}<small>互相看不到对方发的内容</small></button><button class="warn" data-act="report">举报</button>`}`;el.classList.add('acting');return}
     if(d.rto!==undefined&&t.matches('.rr')){if(!d.rto)return;if(S.rto===d.rto){clearRto();return}setRto(d.rto,t);return}
@@ -720,7 +722,7 @@ function App(el,init){
     x.r=srv.concat(x.r.filter(q=>q.tmp&&!(q.sent&&mineN.get(q.x)>0&&(mineN.set(q.x,mineN.get(q.x)-1),1))));x.rl=1;x.rn=x.r.length;
     if(!x._bn){x.b=Math.max(0,(+d.post.balls||0)-(d.post.my_ball?1:0));x.my=!!d.post.my_ball}
     x.closed=d.post.replies_open===false;refreshRow(x);paintBall(x);
-    if(String(S.open)===String(x.id)){const ri=$('[data-rin]'),v=ri&&ri.value;drawSheet();if(v){const n=$('[data-rin]');if(n){n.value=v;if(n.oninput)n.oninput()}}}};
+    if(String(S.open)===String(x.id))redrawSheet()};
   // 发布：topic_title = 大家发起的新话题（临时编号只在本机，不发给服务器）
   const realBody=(v,tp,lk,o={})=>{const b={body:v,forever:true};   // 界面已说明长期保留的版本才带（旧版页面发的仍 24 小时）
     tp=tpId(tp);if(tp){const T=S.T[tp];if(T&&T.nw)b.topic_title=T.t;else b.topic_id=tp}const c=lk&&COURTS[lk];if(c&&c.vid&&!(VEN[c.vid]&&VEN[c.vid].custom))b.venue_id=c.vid;   // 本机球场不发给服务器（同 nbqNoCustom）

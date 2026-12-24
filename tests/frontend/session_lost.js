@@ -7,6 +7,7 @@
 //   PR 891 复核后续：⑧ 续期不经接口层被拒也立即回到未登录；调用方跟着弹错误提示时，「登录已失效」仍留在最后
 //     ⑨ 操作进行中失效（点开聊天、赛后点选、发消息、发邀约……）不报脚本错误  ⑩ 挂在 body 上的浮层一起收起
 //     ⑪ 登录记录凭空消失仍记 partial_clear；别的标签主动退出（标记一起清了）不记
+//   #906：⑫ 网页端场边发帖 / 回复时撤销：发布框、帖子弹层保留，草稿还在，再点弹登录层；重复举报（另一台设备举过）及其读回途中失效
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
@@ -28,7 +29,13 @@ const LOST = '登录已失效，请重新登录';
       const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
       if (S.hold === m + ' ' + p) { S.hold = null; await new Promise(res => { S.release = res }) }
       if (S.leave401 && m === 'DELETE') return J(401, { error: 'session_revoked' });
+      if (S.sideFail && m === 'POST' && p.startsWith('/api/sideline/')) return J(S.sideFail, { error: S.sideFail === 401 ? 'session_revoked' : 'rate_limited' });
+      if (m === 'POST' && p.startsWith('/api/sideline/')) (S.sent ||= []).push(r.request().postDataJSON().body);
+      if (S.dup && m === 'POST' && p === '/api/reports') return J(409, { error: 'report_duplicate' });
       if (m !== 'GET') return J(200, { ok: true, id: 'srv-1' });
+      const post = { id: G1, user_id: HOST, city: 'melb', body: '有人打夜场吗', photos: [], replies_open: true, publish_at: new Date(S.now - 6e4).toISOString(), balls: 0, replies: 0 }, profiles = { [HOST]: { nickname: 'Host' } };
+      if (p === '/api/sideline/feed') return J(200, { posts: [post], next: null, topics: {}, profiles });
+      if (p === '/api/sideline/posts/' + G1) return J(200, { post, replies: [], topics: {}, profiles });
       if (p === '/api/me' && !r.request().headers().authorization) return J(401, { error: 'login_required' });
       if (p === '/api/venues') return J(200, { venues: VENUES });
       if (p === '/api/me') return J(200, { registered: true, user: USER });
@@ -123,6 +130,7 @@ const LOST = '登录已失效，请重新登录';
       { n: '发消息', hold: 'POST /api/threads/T1/messages', go: run(th + "CXCUR='T1';nbqSendMsg(THREADS[THREADS.length-1],'hi')") },
       { n: '发邀约', hold: 'POST /api/invites', go: run(ids + `nbqInviteSend({to:H,o:1,t:'18:00',e:'20:00',venue_id:'${V1}',game_type:'singles',note:''},'ok')`) },
       { n: '提交举报', hold: 'POST /api/reports', go: run(ids + "repPanel('user',H,'card');repSubmit('harass')") },
+      { n: '重复举报读回', hold: 'GET /api/reports/mine', go: run(ids + "repPanel('user',H,'card');repSubmit('harass')"), setup: () => { S.dup = true } },
       { n: '重查举报', hold: 'GET /api/reports/mine', go: run(ids + "REPORTS.push({reporter_id:ME.id,target_type:'user',target_id:H,status:'open'});repOpen('user',H,'card')") },
       { n: '同意球友约定', setup: run('ME.pact_at=null;pactGate(()=>{})'), hold: 'POST /api/me/pact', go: click('[data-pact="ok"]') },
       { n: '加球友', hold: 'POST /api/buddies/requests', go: run(ids + 'bdAdd(H)') },
@@ -133,6 +141,44 @@ const LOST = '登录已失效，请重新登录';
       if (c.hold) { await expire(); S.refresh = 400; await pg.evaluate(() => nbqFresh(true)); await pg.settle(600); if (S.release) S.release() } else await c.go();
       await pg.settle(1200); s = await st();
       T(tag(`${c.n}时登录失效：不报脚本错误，停在未登录，提示是「登录已失效」`), errs.length === n0 && !s.me && s.toast.includes(LOST), [errs.slice(n0), s.toast]);
+    }
+
+    S.dup = false;
+    // 重复举报（服务器上已有处理中的一条，读回拿不到也要认得出）：关面板、给提示、本机记下
+    S.refresh = 'ok'; await login(); await clearToast(); S.dup = true; await run(ids + "REPORTS.length=0;repPanel('user',H,'card')")(); await pg.settle(600); await run(ids + "repSubmit('harass')")(); await pg.settle(900); S.dup = false;   // 等面板打开完再提交（真人点不到没出现的按钮）
+    s = await pg.evaluate(([w, h]) => ({ open: document.getElementById(w ? 'mbg' : 'sheet').classList.contains('show'), known: !!repOpenOf('user', h), toast: document.getElementById('toast').textContent }), [W, HOST]);
+    T(tag('重复举报：面板关掉，提示已举报过，本机认得出这条'), !s.open && s.known && s.toast.includes('你已经举报过'), s);
+
+    // ⑫ 网页端场边：发帖 / 回复时撤销
+    if (W) {
+      const sb = x => pg.locator('#sbHost').locator(x), revoke = async () => { await expire(); S.refresh = 400; await pg.evaluate(() => nbqFresh(true)); await pg.settle(900) };
+      const enter = async () => { S.refresh = 'ok'; await login(); await pg.evaluate(() => sbGo()); await sb('[data-s="home"] .ln').first().waitFor(); await pg.waitForTimeout(3500) };   // 场边每 3 秒查一次换账号，先让它认到已登录
+      const gate = why => pg.evaluate(w => !ME && document.getElementById('mbg').classList.contains('show') && document.getElementById('modal').textContent.includes(w), why);
+      const closeGate = async () => { await pg.evaluate(() => closeModal()); await pg.settle(500) };
+      // 在弹出的登录层里重新登录，然后接着发（没自动发出去就再点一次），同一句只发出去一遍
+      const resend = async (btn, text) => { S.refresh = 'ok'; S.sent = []; await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.waitForFunction(() => typeof (document.getElementById('otp') || {}).oninput === 'function'); await pg.fill('#otp', '123456'); await pg.waitForFunction(() => !!ME); await pg.waitForTimeout(3500);
+        if (!S.sent.length) await sb(btn).click(); await pg.settle(1500); T(tag(`重登后接着发：「${text}」发出去一次`), S.sent.join() === text, S.sent) };
+
+      await enter(); await sb('[data-open]').click(); await sb('[data-ctext]').fill('撤销时的草稿'); await revoke();
+      T(tag('场边发布框开着时撤销：框保留，草稿还在'), await sb('[data-ctext]').isVisible() && await sb('[data-ctext]').inputValue() === '撤销时的草稿');
+      await sb('[data-cgo]').click(); await pg.settle(600);
+      T(tag('撤销后点发布：弹登录层，草稿还在'), await gate('发布前') && await sb('[data-ctext]').inputValue() === '撤销时的草稿');
+      await resend('[data-cgo]', '撤销时的草稿');
+
+      await enter(); await sb('[data-open]').click(); await sb('[data-ctext]').fill('发出去才发现撤销'); S.sideFail = 401; await sb('[data-cgo]').click(); await pg.settle(1500); S.sideFail = 0;
+      T(tag('场边发帖请求回 401：回到未登录，草稿放回输入框'), await pg.evaluate(() => !ME) && await sb('[data-in]').inputValue() === '发出去才发现撤销', await sb('[data-in]').inputValue());
+      await sb('[data-open]').click(); await pg.settle(600); await sb('[data-cgo]').click(); await pg.settle(600);
+      T(tag('发帖 401 后再发：弹登录层，草稿还在'), await gate('发布前') && await sb('[data-ctext]').inputValue() === '发出去才发现撤销');
+      await resend('[data-cgo]', '发出去才发现撤销');
+      await enter(); await sb('[data-open]').click(); await sb('[data-ctext]').fill('太频繁的草稿'); S.sideFail = 429; await sb('[data-cgo]').click(); await pg.settle(1500); S.sideFail = 0; await sb('[data-open]').click(); await pg.settle(600);
+      T(tag('场边发帖回 429：点输入框，草稿还在'), await sb('[data-ctext]').inputValue() === '太频繁的草稿', await sb('[data-ctext]').inputValue());
+      await sb('[data-cx]').first().click(); await pg.settle(500);
+
+      await enter(); await sb(`[data-s="home"] [data-ln="${G1}"]`).click(); await sb('[data-rin]').fill('回复草稿'); S.sideFail = 401; await sb('[data-rsend]').click(); await pg.waitForTimeout(4500); S.sideFail = 0;   // 过一个换账号检查，首页重读、详情重画
+      T(tag('场边回复请求回 401：帖子弹层保留，草稿还在'), await pg.evaluate(() => !ME) && await sb('[data-rin]').isVisible() && await sb('[data-rin]').inputValue() === '回复草稿');
+      await sb('[data-rsend]').click(); await pg.settle(600);
+      T(tag('回复 401 后再发：弹登录层，草稿还在'), await gate('回复前') && await sb('[data-rin]').inputValue() === '回复草稿');
+      await resend('[data-rsend]', '回复草稿'); await pg.evaluate(() => sbGo());
     }
 
     // ⑩ 挂在 body 上的浮层
