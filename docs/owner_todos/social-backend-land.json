@@ -1,0 +1,1 @@
+{"id":"social-backend-land","title":"批准或自己运行 bash tools/land_pr.sh 1827（合并 Club Social 后端，并在测试库、正式库执行 20270141 / 20270151 / 20270161）：会话里被 auto mode 拦下","blocks":"Club Social 后端进 main","who":"owner","verify":{"kind":"pr_merged","pr":1827}}
