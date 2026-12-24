@@ -26,10 +26,11 @@ const PLAY = ['#szPlace', '#szDur', '#szPartner', '#szOpp', '#szScore', '.sz-sh 
         if (from === '底') sh.scrollTop = 1e5; else if (from === '贴下沿') sh.scrollTop += el.getBoundingClientRect().bottom - sh.getBoundingClientRect().bottom; else sh.scrollTop = 0;
         el.focus({ preventScroll: true }); return true }, [kind, sel, from]);
       await kbd(vis); await pg.waitForTimeout(260);
-      const r = await pg.evaluate(([sel, vis]) => { const el = document.querySelector(sel); if (!el) return null; const c = el.getBoundingClientRect(), s = document.querySelector('#sheet').getBoundingClientRect(),
+      let r; const look = async () => r = await pg.evaluate(([sel, vis]) => { const el = document.querySelector(sel); if (!el) return null; const c = el.getBoundingClientRect(), s = document.querySelector('#sheet').getBoundingClientRect(),
         hit = document.elementFromPoint(c.left + 4, c.top + 4), low = document.elementFromPoint(c.left + 4, c.bottom - 4);
         return { top: Math.round(c.top), bottom: Math.round(c.bottom), sheet: [Math.round(s.top), Math.round(s.bottom)], vis, kb: document.querySelector('.device').classList.contains('kb'), focus: document.activeElement === el,
           seen: c.top >= s.top - 1 && c.bottom <= Math.min(s.bottom, vis) + 1 && hit === el && low === el } }, [sel, vis]);
+      await look(); for (let w = 0; w < 20 && !(r && r.kb && r.seen); w++) { await pg.waitForTimeout(100); await look() }   // #1676：慢机器上 260ms 不够；最多再等 2s，真看不见照样红
       T(`${full}→${vis} ${kind} ${sel} 从${from}：键盘弹出后整个看得见`, ok && r && r.kb && r.focus && r.seen, r);
     }
   }
