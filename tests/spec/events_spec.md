@@ -59,6 +59,10 @@
 | map_place_submit | 地图 | C | 提交标点的结果（不记位置和名字） | layer, ok, reason(失败时的服务器错误码), photo(成功时有没有图) |
 | map_feel_submit | 地图 | C | 给一个点写感受的结果（不记内容） | layer, ok, reason(失败时的服务器错误码), photo(成功时有没有图) |
 | map_share | 地图 | C | 分享地图或一个点 | layer, kind(place/layer) |
+| social_list | 发现 | C | 看到发现页的俱乐部场次（每次打开页面每个日期一次） | off, n |
+| social_open | 发现 | C | 打开俱乐部场次详情 | no, via(app/link) |
+| social_act | 发现 | C | 在详情里点了下一步（打电话 / 报名 / 官网 / 分享 / 纠错） | no, act(call/join/site/link/share/fix) |
+| social_feedback | 发现 | C | 去过之后回答「和写的一样吗」 | no, ans(same/time/price/closed/nogo) |
 | game_select | 球局 | C | 列表里选中（未进详情，PWA 预览） | game_id |
 | game_view | 球局 | C | 打开球局详情（每次打开只记一次） | game_id, venue_id, type, utr, via(list/map/chat/notif/card/mine/detail/link/share_link) |
 | women_lock_view | 球局 | C | 看到女生局锁定页 | game_id, logged_in |

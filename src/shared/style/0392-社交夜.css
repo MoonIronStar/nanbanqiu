@@ -67,3 +67,6 @@
 .csn-trow,.csn-frow{display:flex;gap:8px;margin:6px 0}.csn-trow>*,.csn-frow>*{flex:1;min-width:0}
 .csn-radios,.csn-ck{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px}.csn-radios label,.csn-ck{display:inline-flex;align-items:center;gap:6px;min-height:44px}
 .csn-bad{margin:0;font-size:13px;color:var(--red)}.csn-bad:empty{display:none}.csn-ferr{margin-top:4px}.csn-bar .csn-btn:disabled{opacity:.45}
+.csn-ask{margin:12px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.csn-ask p{margin:0 0 8px;font-size:14px;color:var(--ink)}
+.csn-ask>div{display:flex;flex-wrap:wrap;gap:8px}.csn-ask .csn-btn{padding:0 12px;font-size:14px}

@@ -122,7 +122,7 @@ function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.n
     rows=[['能不能去',can],['怎么参加',x.how_to_join||''],['水平',text([SN_LEVEL[x.level_band],utr,x.level_text]).join(' · ')],['打法',SN_FMT[x.format]||''],['场地',snCourt(v)],['带什么',x.bring||''],['提供',(Array.isArray(x.includes)?x.includes:[]).map(i=>SN_INC[i]).filter(Boolean).join('、')]].filter(r=>r[1]),
     ago=x.verified_at?nbqAgo(x.verified_at):'',chk=ago?ago+'核对':'';
   const later=next.filter(n=>n.date>c.today),t=snTarget(c,tonight,nowT,up),at=t||x;
-  SN.d.pick={name:snName(v),start:at.start,end:at.end,wd:t?snWdOf(t.date):''};
+  SN.d.pick={name:snName(v),date:t?t.date:'',start:at.start,end:at.end,wd:t?snWdOf(t.date):''};
   // 要联系俱乐部的按钮等详情接口回来再放，免得中途换一个
   const join=/^https:\/\//.test(x.join_url||'')?x.join_url:'';
   // 显示的这一场遇上假期：公共假期要电话确认（有号码时放打电话）

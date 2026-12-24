@@ -4,7 +4,7 @@ function snCard(o){const t=snText(o),x=o.x;
   return `<button class="gc row-csn" data-csn-open="${+x.no}"><div class="gc-r1"><b class="num">${esc(x.start)}</b><span class="gc-d csn-fee">${esc(t.fee)}</span></div>
     <div class="gc-v">${esc(t.name)}</div><div class="gc-m">${t.now?`<em>${esc(t.now)}</em> `:''}${esc(t.sub)}</div></button>`}
 // 第 off 天：俱乐部单独一个框（日程卡下面，按天对齐），不和球友局放一起。返回这一天那一列内容的生成函数
-function snBands(off){const list=snOn(off);return list.length?()=>snGroupHTML(off,list,snCard):null}
+function snBands(off){const list=snOn(off),ask=off===0&&list.length?snAskDue(snClock().today):null;return list.length?()=>(ask?snAskHTML(ask):'')+snGroupHTML(off,list,snCard):null}
 function snMapMix(){const off=UI.page+UI.mapDay,list=snOn(off),box=$('#mapEl')&&$('#mapEl').parentNode;if(!box)return;
   const pins=snPinsDraw(window.L?MAP.lf:null,window.L&&MAP.lf?MAP.layer:null,list,null,p=>snOpen(p.xs[0].no));
   if(!pins.length||!SN.pinMap)return;   // 没有 Leaflet 的示意图不画俱乐部，也就不加图例

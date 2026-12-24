@@ -294,6 +294,32 @@ const H = 3600e3;
     T(F + ' 换位置 / 放大距离：按新位置重取，km 跟着放大', (l => l.q.lat === '-37.81000' && l.q.km === '50')(S.log.filter(x => x.p === '/api/social').slice(-1)[0]), S.log.slice(-1));
     await ctx.close();
   }
+  // ⑧ 埋点与「和写的一样吗」（手机和电脑各一遍）
+  for (const web of [false, true]) {
+    const F = web ? 'Web' : 'PWA';
+    let { pg, ctx } = await open({ web });
+    await E(pg, () => { window.AN_LOG = []; AN.off = false });
+    await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('[data-csn-fold]'));
+    await E(pg, () => { SN_SEEN.clear(); render() }); await pg.settle(300);   // 打开页面时记过一次，接好记录器后重来
+    const ev = () => E(pg, () => window.AN_LOG.filter(e => /^social_/.test(e.ev)).map(e => [e.ev, e.props]));
+    await pg.click(view(web) + ' [data-csn-open="3"] >> nth=0').catch(async () => { await unfold(pg, web); await pg.click(view(web) + ' [data-csn-open="3"] >> nth=0') });
+    await wait(pg, () => !!document.querySelector('#snDet a[data-act]'));
+    T(F + ' 记了看到列表、打开详情（从列表进）', (await ev()).some(e => e[0] === 'social_list' && e[1].n > 0) && (await ev()).some(e => e[0] === 'social_open' && e[1].no === 3 && e[1].via === 'app'), await ev());
+    await E(pg, () => document.querySelector('#snDet a[data-act]').addEventListener('click', e => e.preventDefault()));
+    await pg.click('#snDet a[data-act]');
+    const saved = await E(pg, () => JSON.parse(localStorage.getItem('nbq_sn_ask') || 'null'));
+    T(F + ' 点报名：记一条事件，本机记下那场（编号、日期、名字）', (await ev()).some(e => e[0] === 'social_act' && e[1].act === 'join') && saved && saved.no === 3 && saved.date === TODAY && /Carlton/.test(saved.name), [saved, await ev()]);
+    await E(pg, () => snLeave()); await pg.settle(300);
+    T(F + ' 当天不问', await E(pg, () => !document.querySelector('.csn-ask')));
+    await E(pg, () => { const a = JSON.parse(localStorage.getItem('nbq_sn_ask')); a.date = '2026-10-13'; localStorage.setItem('nbq_sn_ask', JSON.stringify(a)); render() }); await pg.settle(300);
+    T(F + ' 过了那一天：列表上方问一次，只问一处', await E(pg, () => document.querySelectorAll('.csn-ask').length === 1) && /和这里写的一样吗/.test(await txt(pg, '.csn-ask')), await txt(pg, view(web)));
+    await pg.click('.csn-ask [data-csn-ask="time"]'); await pg.settle(600);
+    T(F + ' 答「时间不对」：记事件、打开那场详情、以后不再问', (await ev()).some(e => e[0] === 'social_feedback' && e[1].ans === 'time' && e[1].no === 3) && await E(pg, () => location.hash === '#/social/3' && !document.querySelector('.csn-ask') && !localStorage.getItem('nbq_sn_ask')), await ev());
+    await E(pg, () => snLeave()); await pg.settle(300);
+    T(F + ' 太久的（超过 14 天）直接丢掉', await E(pg, () => { localStorage.setItem('nbq_sn_ask', JSON.stringify({ no: 3, date: '2026-09-01', name: 'x' })); render(); return !document.querySelector('.csn-ask') && !localStorage.getItem('nbq_sn_ask') }));
+    await ctx.close();
+  }
+
   const clubs = pg => E(pg, () => [...document.querySelectorAll('.row-csn')].map(r => r.textContent));
   const who = (cs, n) => cs.find(c => c.includes(n)) || '';
   // ⑥ 预览站 ?snnow= 调时间（给真机看晚上的样子）；正式站不认
