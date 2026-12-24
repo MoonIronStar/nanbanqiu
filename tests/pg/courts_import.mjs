@@ -1,4 +1,4 @@
-// 免费公共网球场自动收集 · 入库（迁移 20270106_map_import，方案 handoff/public-courts-collector/方案.md §6）：map_import 幂等、只建待审核、不动已审核的点、撤回、后台带来源。
+// 免费公共网球场自动收集 · 入库（迁移 20270106_map_import，方案 handoff/public-courts-collector/方案.md §6）：map_import 幂等、只建待审核、查重认球友待审核点（20270150）、不动已审核的点、撤回、后台带来源。
 import { createRequire } from 'module'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 import { startCluster, loadSchema } from './cluster.mjs'; import { sqlOf } from '../../server/seed/courts/seed.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
@@ -9,6 +9,7 @@ try {
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
   const again = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270106_map_import.sql')); T('迁移可以重复运行', !again.length, again.slice(0, 3));
+  const again2 = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270150_map_import_pending_dup.sql')); T('20270150 迁移可以重复运行', !again2.length, again2.slice(0, 3));
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const one = async (s, p) => (await pool.query(s, p)).rows[0];
   const ok = async (sql, p) => pool.query(sql, p).then(() => true, e => e.message);
@@ -72,7 +73,8 @@ try {
   // 生成器（server/seed/courts/seed.mjs，12-22 起）：只导 A 档（区政府确认）、先撤回只靠 OSM 的旧批次（标签 osm …）、名字里的单引号转义、跑两遍条数不变
   T('生成器：没有 OSM 数据日期就报错', (() => { try { sqlOf({ items: [] }, '20270107'); return false } catch (e) { return true } })());
   const CA = { ...I1, tier: 'A', why: ['council_free', 'https://www.monash.vic.gov.au/x'], attrs: { fee: 'free', book: 'walkin', courts: 2 } };
-  const g = sqlOf({ osm_base: '2027-04-01T03:00:00Z', items: [{ ...CA, refs: ['osm:way/71'], name: "O'Brien Park Tennis Court", lat: -37.75 }, { ...I1, refs: ['osm:way/72'], tier: 'L', why: ['in_park', 'osm_lead'], lat: -37.76 }] }, '20270107');
+  const g = sqlOf({ osm_base: '2027-04-01T03:00:00Z', items: [{ ...CA, refs: ['osm:way/71'], name: "O'Brien Park Tennis Court", lat: -37.75 }, { ...I1, refs: ['osm:way/72'], tier: 'L', why: ['in_park', 'osm_lead'], lat: -37.76 }] }, '20270107', { undoOsm: true });
+  T('生成器：默认不带撤回旧 OSM 批次那句（12-23 起，免得正式库自动迁移整库备份）', !sqlOf({ osm_base: '2027-04-01T03:00:00Z', items: [CA] }, '20270108').sql.includes('map_import_undo(id)'));
   T('生成器：版本号 = 编号 + council + OSM 日期、只含 A', g.ver === '20270107_courts_council_20270401' && g.n === 1 && !g.sql.includes('osm:way/72'), g);
   await imp([{ ...I5, refs: ['osm:way/81'], name: 'Old OSM Only', lat: -37.72 }], 'osm 2027-03-30');   // 12-21 那种只靠 OSM 的批次，没人审过
   const old = +(await one(`select count(*) n from map_places pl where pl.status = 'pending' and pl.reviewed_at is null and exists (select 1 from map_place_sources s join map_import_runs r on r.id = s.run_id where s.place_id = pl.id and r.label like 'osm %')
@@ -81,6 +83,15 @@ try {
   T('生成的迁移：撤回旧 OSM 批次里没人审过的点、审过的留着', old > 0 && await n() === b0 - old + 1 && !(await place('osm:way/81')) && !!(await place('osm:way/61')), { old, b0, now: await n() });
   const b1 = await n(); await pool.query(g.sql);
   T('生成的迁移跑两遍：条数不变、名字带单引号原样、线索不入库', await n() === b1 && (await place('osm:way/71')).name === "O'Brien Park Tennis Court" && !(await place('osm:way/72')));
+  // 20270150（二期）：100 米内有球友提交、还在待审核的点 → 只挂编号、不新建（12-22 Carlson 两个的原因）；远处的照常新建
+  { const u5 = (await one(`insert into users(phone_e164,nickname,utr,gender,pact_accepted_at) values ('+61429990005','球友五',5,'m',now()) returning id`)).id;
+    const pend = (await one(`insert into map_places(layer, kind, name, location, city, status, submitted_by) values ('court', 'court', 'Merrilands Public Court', 'SRID=4326;POINT(145.0102 -37.7101)', 'melb', 'pending', $1) returning id`, [u5])).id;
+    const before = await n(), r5 = await imp([{ refs: ['osm:way/151'], name: 'Merrilands Reserve Tennis Court', lat: -37.7102, lng: 145.0103, tier: 'A', why: ['council_free'], attrs: { fee: 'free', courts: 1 } }], 'council 2027-01-01');
+    T('100 米内有球友待审核的点：只挂编号、不新建、不改球友的', r5.linked === 1 && r5.new === 0 && await n() === before && (await place('osm:way/151')).id === pend && (await place('osm:way/151')).name === 'Merrilands Public Court', r5);
+    await pool.query(`insert into map_places(layer, kind, name, location, city, status) values ('court', 'court', 'System Pending', 'SRID=4326;POINT(145.3001 -37.8001)', 'melb', 'pending')`);
+    const r6 = await imp([{ refs: ['osm:way/152'], name: 'Next To System', lat: -37.8002, lng: 145.3002, tier: 'A', why: ['council_free'], attrs: { courts: 1 } }], 'council 2027-01-01');
+    T('系统导入的待审核点不按距离认（按来源编号认）：新建', r6.new === 1 && r6.linked === 0, r6) }
+
   T('导入的点带区政府页面（后台理由里能点开）', (await one(`select reasons from map_place_sources where ref = 'osm:way/71'`)).reasons[1] === 'https://www.monash.vic.gov.au/x');
   T('生成的迁移记了版本', !!(await one(`select 1 x from schema_migrations where version = '20270107_courts_council_20270401'`)));
 

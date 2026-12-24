@@ -1,11 +1,11 @@
 // 球场 social 活动（ADR 0034，方案 docs/design/球场social数据方案.md）：表约束、权限、时间规则展开、导入草稿、读接口、补充 / 纠错队列、后台审核
-// 迁移 20261229_venue_social / 20261230_venue_suggestions_v2 / 20261231_venue_social_api；接口层（handler）的用例随 S2 加
+// 迁移 20261229_venue_social / 20261230_venue_suggestions_v2 / 20261231_venue_social_api / 20270141_venue_social_brief_court；接口层（handler）的用例随 S2 加
 import { createRequire } from 'module'; import path from 'path'; import { fileURLToPath } from 'url';
 import { startCluster, loadSchema } from './cluster.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
-const MIGS = ['20261229_venue_social', '20261230_venue_suggestions_v2', '20261231_venue_social_api'];
+const MIGS = ['20261229_venue_social', '20261230_venue_suggestions_v2', '20261231_venue_social_api', '20270141_venue_social_brief_court'];
 const c = startCluster(); let pool;
 try {
   c.createdb('nbq');
@@ -128,6 +128,10 @@ try {
 
   r = await list(anon);
   T('上线后：今天的列表里有它，带球场、时间、新鲜度', r.ok && r.r.items.length === 1 && r.r.items[0].no === SOC.no && r.r.items[0].start === '18:00' && r.r.items[0].fresh === 'fresh' && r.r.items[0].venue.name === 'East Burwood TC', r.r);
+  const bv = async () => (await list(anon)).r.items[0].venue;
+  let vb = await bv(); T('球场简要带场地：材质有、片数没填 = null、灯光默认 false', JSON.stringify(vb.surfaces) === '["hard"]' && vb.courts === null && vb.lights === false, vb);
+  await q(`update venues set surfaces='{clay,hard}', courts=6, lights=true where id=$1`, [V1]);
+  vb = await bv(); T('球场简要带场地：填了就带出来', JSON.stringify(vb.surfaces) === '["clay","hard"]' && vb.courts === 6 && vb.lights === true, vb);
   r = await list(anon, { days: 7 }); T('一周：7 次', r.ok && r.r.items.length === 7, r.r?.items?.length);
   r = await list(anon, { lat: -37.85, lng: 145.15, km: 5 }); T('按距离：5 公里内有、带公里数', r.ok && r.r.items.length === 1 && r.r.items[0].km === 0, r.r);
   r = await list(anon, { lat: -38.5, lng: 146.5, km: 5 }); T('按距离：太远就没有', r.ok && r.r.items.length === 0);
