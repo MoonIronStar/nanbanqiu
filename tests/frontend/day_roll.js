@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 跨天刷新（#997 / 时间显示方案 §6 第 5 项）：页面开着过了零点再回前台，「今天」、日期条、开着的发局表单、邀约都跟着走，指向的日期不变。
 const { chromium } = require('playwright'); const path = require('path');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');

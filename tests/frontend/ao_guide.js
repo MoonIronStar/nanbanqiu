@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 一月看球全部场次页、现场指南、页脚（#1006 §9 #8 后半）：#/ao/schedule 压一层历史、返回键与左上角返回只退一层、直接打开链接、
 // 打开时其余区块藏起来、「看这天」落到日历、三段指南可折叠、页脚官方链接、窄屏。接口用 page.route 喂。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
