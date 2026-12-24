@@ -32,9 +32,9 @@ function r1Odd(g,os){const gid=g.id,win=pv2NsOpen(g);let h='';
 function r1Later(gid){const a=AFTER[gid+'|'+ME.id]||{};if(!a.closed)return '';
   return `<p class="r1-feel">这局打起来（可不答）</p><div class="rc-seg rc-feel">${[['hard','偏难'],['ok','刚好'],['easy','偏轻松']].map(([k,l])=>`<button data-r1="feel" data-g="${gid}" data-v="${k}" class="${a.feel===k?'on':''}">${l}</button>`).join('')}</div>
     ${rcGr(gid)===''?`<button class="pv-link" data-r1="note" data-g="${gid}">记一笔手帐</button>`:''}`}
-function r1Card(gid){const g=GAMES.find(x=>x.id===gid),os=rcOthers(g,ME.id),h=rcHero(g,ME.id),solo=os.length===1,all=!solo&&os.every(u=>(KUDOS.get(ME.id+'|'+u+'|'+gid)||[]).length);
+function r1Card(gid){const g=GAMES.find(x=>x.id===gid),os=rcOthers(g,ME.id),h=rcHero(g,ME.id),solo=os.length===1;
   return `<div class="uf rc pv r1" data-g="${gid}"><div class="rc-hero"><div class="rc-num">第 <b>${h.n}</b> 场</div><p>${h.hl}</p></div>${aplCard(g,os[0])}
-    <div class="rc-q rc-q2"><span>${solo?`给 ${pv2Name(os[0])} 留个好印象`:'想再一起打吗？'}</span>${solo?'':`<button data-rcx="all" data-g="${gid}" class="${all?'on':''}">${all?'已给大家点赞':'👍 都点个赞'}</button>`}</div>
+    <div class="rc-q"><span>${solo?`给 ${pv2Name(os[0])} 留个好印象`:'想再一起打吗？'}</span></div>
     <div class="rc-l">${os.map(u=>r1Row(g,u,solo)).join('')}</div>
     <p class="rc-priv">好印象记在对方的球员卡上，不显示名字</p>
     ${r1Later(gid)}<button class="btn btn-p w100" data-rc="done" data-g="${gid}">完成</button>

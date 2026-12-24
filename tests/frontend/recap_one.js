@@ -72,6 +72,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
         Object.keys(USERS).filter(u => !have.has(u)).slice(0, 2).forEach(u => PARTS.push({ game_id: i, user_id: u, role: 'player', status: 'approved' }));
         Object.assign(GAMES.find(x => x.id === i), { game_type: 'doubles', capacity: 4 }); rcRedraw(i) }, id); await pg.settle(400);
       T(P + '双打：三个人各一行，标签默认不摊开', await count(pg, '.rc.r1 .rc-p') === 3 && await count(pg, '.rc.r1 .rc-imp') === 0 && await count(pg, '.rc.r1 .rc-xl') === 0);
+      T(P + '方案 v3 U5：没有「都点个赞」，正向手势只有好印象和想再约', await count(pg, '.rc.r1 [data-rcx="all"]') === 0 && !/点赞|点个赞/.test(await text(pg, '.rc.r1')));
       const onScreen = await pg.evaluate(() => { const b = document.querySelector('.rc.r1 [data-rc="done"]'), r = b.getBoundingClientRect(), h = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.bottom <= innerHeight && !!h && b.contains(h) });
       T(P + '双打：不滚动就点得到「完成」', onScreen);
       await shot(pg, '5_双打');
