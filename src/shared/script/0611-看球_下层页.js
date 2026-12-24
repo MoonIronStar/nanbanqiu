@@ -16,7 +16,7 @@ function aoGoers(k){const me=AOM.attend.includes(k)?aoUid():null,n=Math.max(+AOV
 const aoFace=(id,me)=>av(id===me?ME:aoUserOf(AOF.profiles,id));
 function aoSessPage(doc,k){const s=(doc.sessions||[]).find(x=>x&&x.key===k);if(!s)return '';const p=aoSessionParts(k),tm=p.night?s.nightTime:s.dayTime,on=AOM.attend.includes(k),past=aoPast(k);
   return aoBar(aoSesShort(k),aoDayText(p.day)+(tm?' · '+tm+' 开场':''),on&&!past?`<button class="ao-inv" data-ao="invite" data-s="${esc(k)}">邀朋友</button>`:'')
-    +aoWhoRow(k)+`${aoFeedBody()}
+    +aoWhoRow(k)+(typeof aoCalRow==='function'?aoCalRow(k,null,tm?tm+' 开场，提前 2 小时提醒':'开场时间还没公布，先记下这天'):'')+`${aoFeedBody()}
   ${on&&!past?aoComposeDock({session:k}):`<div class="ao-dock"><button class="ao-cta" data-ao="attend" data-s="${esc(k)}" aria-pressed="false"${past?' disabled':''}>${past?'已结束':'我要去这场'}</button></div>`}`}
 function aoWhoRow(k){const g=aoGoers(k);
   return `<button class="ao-who" data-ao="going" data-s="${esc(k)}"${g.n?'':' disabled'}>${g.ids.length?`<span class="ao-faces">${g.ids.slice(0,3).map(id=>aoFace(id,g.me)).join('')}</span>`:''}<span>${g.n?g.n+' 位球友要去':'还没有人'}</span>${g.n?'<i aria-hidden="true">›</i>':''}</button>`}
@@ -25,11 +25,14 @@ function aoNextDay(doc,k){const today=aoClock(Date.now()).day,sure={};
   (doc.slots||[]).filter(s=>s.player===k).forEach(s=>(s.dates||[]).forEach(d=>{sure[d]=sure[d]||s.sure==='confirmed'}));
   (doc.matches||[]).filter(m=>m.a===k||m.b===k).forEach(m=>{sure[aoSessionParts(m.session).day]=true});
   const d=Object.keys(sure).sort().find(x=>x>=today);return d?{d,sure:sure[d]}:null}
+/* 那天这位球员在哪一场：有对阵看对阵，没有按日场；内容里没有这一场就不给加日历 */
+function aoNextSes(doc,k,d){const m=(doc.matches||[]).find(x=>x&&(x.a===k||x.b===k)&&aoSessionParts(x.session).day===d),key=m?m.session:aoSessionKey(d,false);
+  return (doc.sessions||[]).some(s=>s&&s.key===key)?key:null}
 function aoNextText(doc,k,d){const r=aoRanges(doc,k).find(x=>x.from<=d&&d<=x.to);return r&&r.from!==r.to?+d.slice(8)+'–'+ +r.to.slice(8)+' 日':aoDayText(d)}
 function aoCirclePage(doc,k){const c=aoPlayer(doc,k);if(!c)return '';const n=AOV.fans[k],nx=aoNextDay(doc,k);
   return aoBar(c.name,n?n+' 位球友关注':'',aoFollowBtn(k))
     +`<div class="ao-stars ao-vstars">${(doc.players||[]).filter(x=>x&&x.key).map(x=>`<button data-ao="swap" data-k="${esc(x.key)}" class="${x.key===k?'on':''}"><i style="--tone:${nbqColor(x.color)}">${aoInit(x)}</i><span>${esc(x.name)}</span></button>`).join('')}</div>`
-    +(nx?`<button class="ao-next" data-ao="vday" data-d="${nx.d}"><b>下一场</b><span>${aoNextText(doc,k,nx.d)} · ${nx.sure?'确定出场':'可能出场'}</span><i aria-hidden="true">›</i></button>`:'')+aoFeedBody()+aoComposeDock({player:k})}
+    +(nx?`<button class="ao-next" data-ao="vday" data-d="${nx.d}"><b>下一场</b><span>${aoNextText(doc,k,nx.d)} · ${nx.sure?'确定出场':'可能出场'}</span><i aria-hidden="true">›</i></button>`:'')+(nx&&typeof aoCalRow==='function'?aoCalRow(aoNextSes(doc,k,nx.d),k,'记下这一场'):'')+aoFeedBody()+aoComposeDock({player:k})}
 function aoViewDraw(){const v=document.getElementById('aoView'),at=aoViewAt();if(!v||!at||!AO.doc)return;
   const x=v.querySelector('.ao-vstars'),left=x?x.scrollLeft:0;v.innerHTML=at.t==='s'?aoSessPage(AO.doc,at.k):at.t==='c'?aoCirclePage(AO.doc,at.k):aoPostPage(AO.doc);
   const y=v.querySelector('.ao-vstars');if(y)y.scrollLeft=left}
