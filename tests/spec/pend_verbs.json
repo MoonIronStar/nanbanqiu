@@ -246,7 +246,7 @@
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
-   "ctx": "ion nbqPrefSet(uid,v){const d=await nbqWrite(",
+   "ctx": "nbqPrefSet(uid,v,opt){const d=await nbqWrite(",
    "name": "pref",
    "key": "'pref'+uid",
    "verb": "设置中…",
