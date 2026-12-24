@@ -27,9 +27,9 @@ function nrView(entry){if(!NBQ_NR_ENV_ON||typeof AN_BUILD==='undefined'||AN_BUIL
 const a2n=(o,n)=>(typeof NBQ_A2HS2_ON!=='undefined'&&NBQ_A2HS2_ON)?n:o;
 // iOS 16.4 以下的 iPhone 收不到网页推送：新引导（开关 NBQ_A2HS2_ON）的入口不承诺「马上提醒」。版本从 UA 读，读不到按支持处理
 function iosPushOk(ua){ua=ua===undefined?(navigator.userAgent||''):ua;const m=/(?:iPhone|iPad|iPod).*? OS (\d+)_(\d+)/.exec(ua);return!m||+m[1]>16||(+m[1]===16&&+m[2]>=4)}
-const PN_TXT={game:['有人申请，第一时间知道','不开着南伴球，也会提醒你'],invite:['对方回复，不错过','接受、回复或换时间，都会提醒你'],avail:['球友回复时提醒你'],applied:['发起人回复时提醒你']};
+const PN_TXT={game:['有人申请，第一时间知道','不开着南伴球，也会提醒你'],invite:['对方回复，不错过','接受、回复或换时间，都会提醒你'],avail:['开启匹配提醒'],applied:['发起人回复时提醒你']};
 const PN_V2_T={game:'有人申请，马上知道',invite:'对方回复，马上知道',applied:'发起人回复，马上知道'};
-const PN_AVAIL_SUB={ask:'开启通知后，碰上了会告诉你',need_install:'放到桌面后可开启通知',denied:'通知是关着的，打开后才收得到',wechat:'微信里收不到提醒，换到浏览器'};
+const PN_AVAIL_SUB={ask:'开启通知，匹配成功时提醒你',need_install:'添加到主屏幕后可开启通知',denied:'通知已关闭，开启后可收到提醒',wechat:'微信内无法提醒，请用浏览器打开'};
 const PN_BTN={ask:['开启提醒','enablePush','i-bell'],need_install:['放到主屏幕','a2hs','i-plus'],denied:['怎么开','pushDenied','i-bell'],wechat:['怎么换','wxguide','i-share']};
 // 一处决定「要不要出、出哪种」：返回 null 或 {st, t, sub, b}。场景只报 why，画成卡片（pushNudgeHTML）还是底部条（pnBar）由这里的调用方定
 function pnNudge(why){

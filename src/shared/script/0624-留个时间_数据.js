@@ -44,7 +44,7 @@ function avIntro(){const i=AV.st&&AV.st.intro||null,o=i&&i.other;
 const avSlots=set=>[...set].map(nbqAvailUnkey);
 // 保存整组时间。返回 true = 存上了。登录、球友约定、失败保留所选都在这里
 async function avPut(set,from){
-  if(!ME){openAuth(()=>avPut(set,from),'登录后帮你记下这几个时间');return false}
+  if(!ME){openAuth(()=>avPut(set,from),'登录后保存这些时间');return false}
   return new Promise(done=>{const run=async()=>{
     if(AV.saving)return done(false);AV.saving=true;AV.fail=false;avRedraw();
     const end=typeof nbqPend!=='undefined'?nbqPend.begin('avail',{verb:NBQ_PEND_V.save,done:null}):null;
@@ -61,7 +61,7 @@ function avSaved(set,matched,before){
   const g=nbqAvailFit(GAMES.map(V),new Set([...set].filter(k=>!before.has(k))),ME,+NOW,avIso,avHour);
   const i=matched&&avIntro();
   if(g){AV.found=g.id;avEv('avail_found',{act:'shown'});avOpenSheet('found')}else if(i&&!i.game_id&&!i.mine){avEv('avail_intro',{});avOpenSheet('intro')}
-  else{avClose();toast('已保存有空时间');if(typeof pnBar==='function')pnBar('avail')}
+  else{avClose();toast('已保存');if(typeof pnBar==='function')pnBar('avail')}
   avPaint()}
 // 推荐提醒单独开关（关了首页照样看得到，只是不发通知）：先改画面，没存上再改回来
 async function avNotify(){if(!ME||!AV.st||AV.st.notify===undefined||AV.noting)return;const on=!AV.st.notify;AV.noting=true;AV.st.notify=on;avRedraw();
@@ -74,9 +74,9 @@ async function avAnswer(a){const i=avIntro();if(!i||AV.saving)return;
   const send=async()=>{if(AV.saving)return;AV.saving=true;const r=await AV.net.post('/api/avail/intros/'+i.id,{answer:a});AV.saving=false;
     if(!r.ok){toast(apiErrText(r.code));return}
     avEv('avail_answer',{a,made:r.data.game_id?1:0});AV.at=0;
-    if(r.data.gone){avClose();await avLoad(true);toast('继续随缘匹配中');return}
+    if(r.data.gone){avClose();await avLoad(true);toast('继续匹配中');return}
     avClose();if(r.data.game_id){if(typeof nbqRefresh==='function')await nbqRefresh();await avLoad(true);avOpenChat(r.data.game_id);return}
     await avLoad(true);
-    toast(a==='yes'?'已发送：想打':a==='no'?'已略过，对方不会知道':'已撤回回复');
+    toast(a==='yes'?'已回复':a==='no'?'已略过':'已撤回');
     if(a==='yes'&&typeof pnBar==='function')pnBar('avail')};
   a==='yes'?pactGate(send):send()}
