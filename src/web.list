@@ -79,6 +79,7 @@ shared/style/0360-迟到入口.css
 shared/style/0370-手帐.css
 shared/style/0371-手帐_封面.css
 shared/style/0380-看球.css
+shared/style/0382-看球_墙.css
 web/style/0381-看球_外壳.css
 shared/style/0390-地图.css
 web/style/0391-地图_外壳.css
@@ -191,6 +192,8 @@ shared/script/0508-手帐_足迹.js
 shared/script/0509-我的页重排_开关.js
 shared/script/0510-我的页行清单.js
 shared/script/0511-我的页行画法.js
+shared/script/0544-庆祝延后48小时.js
+shared/script/0543-赛后过期提示.js
 shared/script/0541-举报_爽约改走没来反馈.js
 shared/script/0600-看球_规则.js
 shared/script/0601-看球_日期.js
@@ -210,10 +213,14 @@ shared/script/0614-看球_菜单.js
 shared/script/0615-看球_投票.js
 shared/script/0616-看球_搭子组.js
 shared/script/0617-看球_组聊天.js
+shared/script/0618-看球_墙规则.js
+shared/script/0618-看球_墙.js
+shared/script/0618-看球_墙大图.js
 web/script/0602-看球_外壳.js
 shared/script/0620-地图_页面.js
 shared/script/0621-地图_标点.js
 shared/script/0629-地图_埋点.js
+shared/script/0646-打完编排.js
 web/script/0622-地图_外壳.js
 web/script/0221-我的页左卡右铺.js
 web/script/0260-分享球员卡.js

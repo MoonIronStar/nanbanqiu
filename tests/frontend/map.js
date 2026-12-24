@@ -82,6 +82,13 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     // 图钉：Leaflet 自己处理图钉上的点击（不冒泡到页面），点击挂在 marker 上；这里直接让 marker 收到点击
     await pg.settle(2000); await E(pg, () => MP.grp.eachLayer(m => { if (Math.abs(m.getLatLng().lat + 37.799) < 1e-6) m.fire('click') })); await pg.settle(300);
     T(F + ' 点图钉：选中那个点（不进详情）', await E(pg, () => MP.sel === 2 && location.hash === '#/map/wall'), await E(pg, () => [MP.sel, location.hash]));
+    // #1280：点图钉后卡片平滑滚过去；机器卡时滚动中途停顿超过 120ms，滑动选中不能把选中改回别的卡
+    if (!web) { await E(pg, () => { const c = document.getElementById('mpCar'); mpSelect(1, false); c.scrollLeft = 0; window._siv = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = () => {}; mpSelect(2, true); c.dispatchEvent(new Event('scroll')) });
+      await pg.waitForTimeout(400);
+      T(F + ' 点图钉后滚动半路停住：选中仍是点的那个', await E(pg, () => MP.sel === 2), await E(pg, () => MP.sel));
+      await E(pg, () => { const c = document.getElementById('mpCar'); c.dispatchEvent(new Event('pointerdown')); c.dispatchEvent(new Event('scroll')) }); await pg.waitForTimeout(400);
+      T(F + ' 手指一碰就恢复「滑到哪张选哪张」', await E(pg, () => MP.sel === 1), await E(pg, () => MP.sel));
+      await E(pg, () => { Element.prototype.scrollIntoView = window._siv; mpSelect(2, false) }) }
     // 12-19 HAN 选的方向一：图钉只露砖墙图标、选中才出名字；没照片的卡片用砖墙占位；选中只加品牌绿描边，不用深色底；有位置就写距离并按远近排
     T(F + ' 图钉：都有砖墙图标，只有选中的露名字', await E(pg, () => { const v = n => { const b = document.querySelector('#mpMap .mp-pin[data-no="' + n + '"] b'); return !!b && getComputedStyle(b).display !== 'none' }; return document.querySelectorAll('#mpMap .mp-pin svg.mp-ic').length === 2 && v(2) && !v(1) }));
     T(F + ' 卡片：没照片用砖墙占位；列表头有「＋ 标一个」；选中的图钉不是深色底', await E(pg, () => !!document.querySelector('#mpSheet .mp-card .mp-ph.none svg') && !!document.querySelector('#mpSheet .mp-lh [data-mp="add"]') && getComputedStyle(document.querySelector('#mpMap .mp-pin.sel')).backgroundColor === getComputedStyle(document.querySelector('#mpMap .mp-pin:not(.sel)')).backgroundColor));
