@@ -77,8 +77,8 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     T(tag('想再约失败：不亮、提示原因'), await count(`.rc.r1 .pv-again.on`) === 0 && !!(await toasts()), await toasts());
     // 没来：确认 → 写服务器 → 撤回
     await tap('.rc.r1 [data-pv="odd"]'); await tap(`.rc.r1 [data-rcx="ns"][data-u="${HOST}"]`);
-    T(tag('发起人确认没来：写明会通知、到期时刻'), /会收到通知/.test(await text('.rc-ns')) && /\d\d:\d\d 前能撤回/.test(await text('.rc-ns')), await text('.rc-ns'));
-    S.confirmed = true; S.log.length = 0; await tap('.rc.r1 [data-rcx="nsok"]');
+    T(tag('发起人确认没来：写明会通知、到期时刻'), /会收到通知/.test(await text('.pv-sheet')) && /\d\d:\d\d 前能撤回/.test(await text('.pv-sheet')), await text('.pv-sheet'));
+    S.confirmed = true; S.log.length = 0; await tap('.pv-sheet [data-rcx="nsok"]');
     T(tag('确认没来：POST noshow，行上写明撤回时刻'), S.log.includes('POST /api/games/G1/noshow') && /已反馈没来 · .*\d\d:\d\d 前能撤回/.test(await text('.rc.r1')), [S.log, await text('.rc.r1')]);
     T(tag('已反馈没来的人不再出现在「没来」里'), await count(`.rc.r1 .pv-oddl [data-rcx="ns"][data-u="${HOST}"]`) === 0, await text('.pv-oddl'));
     await tap(`.rc.r1 [data-rcx="nsundo"][data-u="${HOST}"]`);

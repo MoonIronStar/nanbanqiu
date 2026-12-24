@@ -19,14 +19,23 @@ function r1Row(g,uid,solo){const gid=g.id,u=U(uid),got=r1Given(gid,uid),v=opinOf
   return `<div class="rc-p"><div class="rc-u">${head}<div class="pv-a">${again}</div></div>${body}</div>`}
 
 function r1Odd(g,os){const gid=g.id,win=pv2NsOpen(g);let h='';
+  // 两组（方案 v3 U6）：场次的事、让人不舒服的事
+  h+='<p class="sn-p r1-grp">没打成 / 没来</p>';
   if(window.NBQ_CALLOFF)h+=pv2Btn('callrain','<b>这场没打成</b>',null,gid)+pv2Btn('callme','<b>我没去</b>',null,gid);
-  h+=os.map(u=>{if(!win||pv2NsOn(gid,u))return '';const n=pv2Name(u);
-    if(RC_NSASK===ME.id+'|'+u+'|'+gid){const sure=g.capacity===2||g.host_id===ME.id;return `<div class="rc-ns"><p>确认 ${n} 没有到场？${sure?`${n} 会收到通知，可以申诉。通知不显示名字。`:'现在还不算数，要发起人或另一位球友也确认。'}${r1Until(g)}能撤回${sure?'（发出的通知收不回）':''}。</p><div><button data-rcx="nsok" data-g="${gid}" data-u="${u}">确认没来</button><button data-rcx="nsno" data-g="${gid}" data-u="${u}">算了</button></div></div>`}
-    return `<button data-rcx="ns" data-g="${gid}" data-u="${u}"><b>${n} 没来</b></button>`}).join('');
+  h+=os.map(u=>!win||pv2NsOn(gid,u)?'':`<button data-rcx="ns" data-g="${gid}" data-u="${u}"><b>${pv2Name(u)} 没来</b></button>`).join('');
   if(!win)h+='<p class="sn-p">「没来」只能在结束后 48 小时内反馈，现在已经过了。</p>';
-  h+=`<button data-r1="upset" data-g="${gid}"><b>有件不舒服的事</b></button>`;
+  h+=`<p class="sn-p r1-grp">让我不舒服</p><button data-r1="upset" data-g="${gid}"><b>有件不舒服的事</b></button>`;
   if(R1_UPSET===gid)h+=os.map(u=>`<button data-r1="who" data-g="${gid}" data-u="${u}">和 ${pv2Name(u)} 有关</button>`).join('');
   return `<div class="pv-menu pv-oddl">${h}</div>`}
+// 「没来」单独一页确认（方案 v3 U8）：球局票根 + 两句后果 + 按钮写全
+function r1NsSheet(gid,uid){const g=GAMES.find(x=>x.id===gid),c=V(g),n=pv2Name(uid),sure=g.capacity===2||g.host_id===ME.id;RC_NSASK=null;
+  pv2Sheet(`<div class="sn-h">记 ${n} 没来？</div><div class="uf-g"><b>${hm(c.start)}</b><div><strong>${esc(c.v.short)}</strong><small>${relDay(c.start)}</small></div></div>
+    <p class="sn-p">${sure?`${n} 会收到通知，可以申诉。通知不显示名字。`:'现在还不算数，要发起人或另一位球友也确认。'}</p><p class="sn-p">${r1Until(g)}能撤回${sure?'（发出的通知收不回）':''}。</p>
+    <div class="pv-btns"><button class="btn btn-p w100" data-rcx="nsok" data-g="${gid}" data-u="${uid}">记 ${n} 没来</button><button class="btn btn-s w100" data-rcx="nsno" data-g="${gid}" data-u="${uid}">算了</button></div>`)}
+// 捕获阶段接：「没来」不再交给 0310（它只会内嵌展开确认）；确认 / 算了照旧由 0310 记，记完回到赛后卡
+document.addEventListener('click',e=>{const b=r1On()&&ME&&e.target.closest&&e.target.closest('[data-rcx]');if(!b)return;const k=b.dataset.rcx,gid=b.dataset.g;
+  if(k==='ns'&&b.closest('.rc.r1')){e.stopPropagation();r1NsSheet(gid,b.dataset.u)}
+  else if((k==='nsok'||k==='nsno')&&b.closest('.pv-sheet'))setTimeout(()=>pv2Back(gid),0)},true);
 
 // 难易、手帐不主动问（方案 v3 U1）：只有填完后从球局详情重开这张卡时才出现
 function r1Later(gid){const a=AFTER[gid+'|'+ME.id]||{};if(!a.closed)return '';
@@ -42,7 +51,7 @@ function r1Card(gid){const g=GAMES.find(x=>x.id===gid),os=rcOthers(g,ME.id),h=rc
 const _r1HTML=rcHTML;rcHTML=function(gid){return r1On()?r1Card(gid):_r1HTML(gid)};
 
 // 展开的东西在屏幕外时滚进来
-document.addEventListener('click',e=>{const b=r1On()&&e.target.closest&&e.target.closest('.rc.r1 [data-pv="odd"],.rc.r1 [data-rcx="ns"]');if(b)setTimeout(()=>{const x=document.querySelector('.rc.r1 .pv-oddl');if(x)x.scrollIntoView({block:'nearest'})},0)},true);
+document.addEventListener('click',e=>{const b=r1On()&&e.target.closest&&e.target.closest('.rc.r1 [data-pv="odd"]');if(b)setTimeout(()=>{const x=document.querySelector('.rc.r1 .pv-oddl');if(x)x.scrollIntoView({block:'nearest'})},0)},true);
 // ---------- 完成之后：下周同一时间？ ----------
 const r1NextAt=g=>{let t=+new Date(g.starts_at)+7*864e5;while(t<=Date.now())t+=7*864e5;return new Date(t)};
 function r1Pick(g){const os=rcOthers(g,ME.id).filter(u=>!pv2NsOn(g.id,u)&&!canInvite(u)&&!lessHas(ME.id,u));

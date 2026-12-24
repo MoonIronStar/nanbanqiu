@@ -13,3 +13,4 @@
 /* 弹层开着时轻提示挪到顶部，不盖弹层里的按钮（方案 v3 U4） */
 body:has(#sheet.show .uf.rc.pv,#sheet.show .pv-sheet,#mbg.show .uf.rc.pv,#mbg.show .pv-sheet) .toast:not(.late-chip){top:calc(env(safe-area-inset-top,0px) + 12px);bottom:auto}
 .rc.r1 .rc-u .pv-a{flex:none;margin-left:auto}
+.rc.r1 .r1-grp{margin:10px 0 4px;text-align:left}
