@@ -38,6 +38,7 @@ node tests/run_all.mjs --jobs=2 --list --update-snapshots
 ## 3. 可重复性（同样的代码，每次结果一样）
 所有浏览器测试经 `lib/preload.js` 启动（`node -r lib/preload.js 脚本`），脚本本身不用改：
 - **固定时钟**：页面时间从 `NBQ_TS` 起（默认 2026-10-14 15:10 墨尔本）；**固定时区**墨尔本（`NBQ_TZ`），与机器无关。「几天前」之类断言按页面时间算（`pg.evaluate(() => Date.now())`）。
+- **本机浏览器卡住自动重开**：Mac 上偶发 `launch` 成功但第一个 `newContext` 永远不回（`lib/launch_retry.js`：探一次，10 秒没回就换一个，最多 3 次；CI 不探）。
 - **固定随机数**：`Math.random` 换成带种子的伪随机（`NBQ_SEED`），快照才可比。
 - **断网**：外网请求一律拦掉，结果不受网络影响（第三方库已由 `vendor/` 本站托管，`frontend/vendor_load` 盯着）。
 - **文件位置**：脚本里写死的 `/mnt/user-data/outputs/` 自动改到 `NBQ_DIR`。
