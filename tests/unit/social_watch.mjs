@@ -66,4 +66,18 @@ const H = { sessions: { active: 3, draft: 5, paused: 0, seasonal_off: 0, ended: 
 T('摘要：一切正常没有告警', summary(o, H, false).alerts.length === 0);
 T('摘要：过期、积压、数据问题各算一条', summary(o, { ...H, overdue: 2, pending_oldest_days: 9, problems: { active_without_times: 1, active_on_closed_venue: 0 } }, false).alerts.length === 3);
 T('过半出错才算坏（4 个以上）', broken({ due: 4, error: 3, gone: 0 }) && !broken({ due: 3, error: 3, gone: 0 }) && !broken({ due: 10, error: 5, gone: 0 }) && broken({ due: 10, error: 2, gone: 4 }));
+// 独立复核（#1827）找到的三处
+T('手机号各种分隔写法都抹掉', ['0412.345.678', '04 1234 5678', '(0412) 345 678', '+61 (0) 412 345 678', '+61412345678'].every(m => !/\d{3}/.test(facts(`<p>social Monday call ${m}</p>`)[0].replace('social Monday call', ''))), ['0412.345.678', '04 1234 5678', '(0412) 345 678', '+61 (0) 412 345 678'].map(m => facts(`<p>social Monday call ${m}</p>`)[0]));
+T('robots：同名的几个组合并看', !allowed('User-agent: *\nDisallow: /a\n\nUser-agent: *\nDisallow: /club', '/club'));
+T('robots：别人的组（bot、空名）不算针对我们', !allowed('User-agent: bot\nAllow: /\n\nUser-agent:\nAllow: /\n\nUser-agent: *\nDisallow: /', '/x'));
+const page200 = res(200, HTML);
+T('robots 读不到（500 / 503 / 429）= 不抓页面', (await Promise.all([500, 503, 429].map(async c => { const m = net_({ 'https://a.example.org/robots.txt': res(c), 'https://a.example.org/s': res(200, HTML) }); const r = await createFetcher({ fetchImpl: m, resolve: pub })('https://a.example.org/s'); return r.status === 'error' && !m.seen.includes('https://a.example.org/s') }))).every(Boolean));
+// 告警步骤：GitHub 默认 bash -e，只有测试库摘要时也要能拼出正文
+const { execFileSync } = await import('child_process'); const os = await import('os');
+const yml = fs.readFileSync(path.join(DIR, '.github/workflows/metrics.yml'), 'utf8'), job = yml.slice(yml.indexOf('\n  social-watch:'), yml.indexOf('免费公共网球场收集（所有者'));
+const line = job.split('\n').find(l => l.trim().startsWith('body="$(for f in stg prod')).trim();
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-')); fs.writeFileSync(path.join(tmp, 'stg.md'), '测试库摘要');
+let out = ''; try { out = execFileSync('bash', ['-e', '-c', line + '; printf %s "$body"'], { env: { ...process.env, RUNNER_TEMP: tmp, GITHUB_SERVER_URL: 'u', GITHUB_REPOSITORY: 'r', GITHUB_RUN_ID: '1' } }).toString() } catch (e) { out = 'EXIT ' + e.status }
+T('告警正文：只有一份摘要时不中途退出', out.includes('测试库摘要'), out);
+T('抓取出错时摘要仍写进运行页', !/watch\.mjs; rc=\$\?/.test(job) && (job.match(/watch\.mjs \|\| rc=\$\?/g) || []).length === 2);
 console.log(`social_watch: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
