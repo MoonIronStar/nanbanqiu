@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 账号状态（第二批第 1 轮）：两端的权限矩阵、拦截提示、连带处理、注销 / 恢复、封禁不能登录、我的页提示、通知、事件。
 // 规则来源：进度记录.md §3「账号状态」；与后台 UST、schema users.status / can_act() 同一套。
 const { chromium } = require('playwright');

@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 添加到桌面治理 PR-3（#307，开关 NBQ_A2HS_POLICY_ON）：入口统一走 nbqA2hsDecide（规则本身在 tests/unit/a2hs_decide.mjs）。
 //   为什么：各入口各自判断，才会重复提醒、发版后又出来、清了 Safari 缓存就忘了。
 //   查什么：① 开关关：行为和原来一样，不写 nbq_a2hs_v2  ② 开关开：小卡片出现记一次 shown，重画不重复记；同一页面会话里别的入口被预算挡掉
