@@ -51,6 +51,9 @@ try {
   const V = (await one(`insert into venues(name, short_name, suburb, location, status, city) values ('Undo Test TC','Undo TC','Kew', st_setsrid(st_makepoint(145.03, -37.80), 4326)::geography, 'active', 'melb') returning id`)).id;
   const S = await one(`insert into venue_sessions(venue_id, title, kind, access, visitors) values ($1, 'Friday Night Social', 'social', 'drop_in', 'yes') returning id, no::int as no`, [V]);
   await q(`insert into venue_session_times(session_id, repeat, dow, start_time) values ($1, 'weekly', '{5}', '19:00')`, [S.id]);
+  await q(`update venue_sessions set source_id = null where id=$1`, [S.id]);
+  await q(`with x as (insert into venue_sources(venue_id, url, kind) values ($1, 'https://club.example.org/social', 'club_site') returning id)
+    update venue_sessions set source_id = x.id from x where venue_sessions.id = $2`, [V, S.id]);
   const st = async () => (await one(`select status from venue_sessions where id=$1`, [S.id])).status;
   const { p, pe, ctx } = await session('ops@x.com');
   let ask = '', yes = true; p.on('dialog', d => { ask = d.message(); return yes ? d.accept() : d.dismiss() });
@@ -72,6 +75,41 @@ try {
   T('刷新页面后回到草稿页、它还在', await until(() => has(btn('active'))));
   await p.click(btn('ended')); await until(async () => await st() === 'ended');
   T('「已结束」页能改回草稿', await tab('ended') && await has(btn('draft')));
+  // 保鲜（ADR 0036）：该复核了、停一次、改电话、指标行、机器提醒
+  const answers = []; p.removeAllListeners('dialog'); p.on('dialog', d => { ask = d.message(); return d.accept(d.type() === 'prompt' ? answers.shift() ?? '' : undefined) });
+  await p.click(btn('draft')); await until(async () => await st() === 'draft');
+  await reload(p); await goPage(p, 'review'); await until(() => has(btn('active'))); await p.click(btn('active')); await until(async () => await st() === 'active');
+  await q(`update venue_sessions set next_check_at = mel_today() + 3 where id=$1`, [S.id]);
+  T('「该复核了」列出快到期的', await tab('due') && await has(btn('active')));
+  T('指标行在', await until(async () => /14 天内要复核 1/.test(await txt(p, '#page'))), (await txt(p, '#page')).slice(0, 300));
+  const today = (await one(`select mel_today()::text d`)).d;
+  answers.push(today, ''); await p.click(btn('date'));
+  T('停一次 → 库里记了取消、页面写出来', await until(async () => +(await one(`select count(*)::int n from venue_session_dates where change='cancel'`)).n === 1) && await until(async () => new RegExp(today + ' 停办').test(await txt(p, '#page'))));
+  answers.push('03 9123 4567'); await p.click(btn('phone'));
+  T('补电话 → 球场有了、行里显示', await until(async () => (await one(`select contact_phone from venues where id=$1`, [V])).contact_phone === '03 9123 4567') && await until(async () => /电话：03 9123 4567/.test(await txt(p, '#page'))));
+  await p.click(btn('active'));
+  T('复核过：离开「该复核了」', await until(async () => !(await has(btn('active')))));
+  await q(`insert into venue_suggestions(venue_id, payload, origin, target, target_id, op, changes, evidence) values ($1, '{"v":2}', 'machine', 'venue', $1, 'flag', '{}', '{"url":"https://a.example.org","note":"页面有变化：周五 7pm"}')`, [V]);
+  await reload(p); await goPage(p, 'review');
+  T('机器提醒在待审核里，标「页面有变化」并带读到的字', await until(async () => /页面有变化[\s\S]*周五 7pm/.test(await txt(p, '#page'))));
+  // 审核球友提交：改一改再通过、停这一次
+  const U = await user('阿甲'), sid = (await one(`select id from venue_sessions where no=$1`, [S.no])).id;
+  const sugg = (op, changes, ev, ago) => one(`insert into venue_suggestions(venue_id, user_id, payload, origin, target, target_id, op, changes, evidence, base_rev, created_at)
+    values ($1, $2, '{"v":2}', 'user', 'session', $3, $4, $5, $6, (select rev from venue_sessions where id=$3), now() - $7::interval) returning id`, [V, U.id, sid, op, JSON.stringify(changes), JSON.stringify(ev), ago]);
+  const g1 = await sugg('update', { fee_visitor: { old: null, new: 12 }, level_text: { old: null, new: '中级以上' } }, { kind: 'club_confirmed', note: '门口贴的价目' }, '8 days');
+  await reload(p); await goPage(p, 'review');
+  T('球友提交带「称已向俱乐部确认」、超 7 天标红、备注可见', await until(async () => { const t = await txt(p, '#page'); return /称已向俱乐部确认/.test(t) && /超过 7 天没处理/.test(t) && /门口贴的价目/.test(t) }), (await txt(p, '#page')).slice(0, 600));
+  await p.click('[data-scr="edit"] >> nth=0');
+  T('展开编辑表单：预填建议值和当前时间', await until(() => has('[data-scr-f="fee_visitor"]')) && await p.inputValue('[data-scr-f="fee_visitor"]') === '12' && await p.inputValue('[data-scr-f="start"]') === '19:00');
+  await p.fill('[data-scr-f="fee_visitor"]', '15'); await p.fill('[data-scr-f="start"]', '19:30'); await p.check('[data-scr-f="verified"]');
+  await p.click('[data-scr="save"]');
+  const now = () => one(`select s.fee_visitor::float as fee, s.verified_at = mel_today() as today, to_char(t.start_time, 'HH24:MI') as start from venue_sessions s join venue_session_times t on t.session_id = s.id where s.id=$1`, [sid]);
+  T('改后通过：费用、时间、核对日都写进活动', await until(async () => { const x = await now(); return x.fee === 15 && x.start === '19:30' && x.today }), await now());
+  T('表单里没有的建议字段照样写进去', (await one(`select level_text from venue_sessions where id=$1`, [sid])).level_text === '中级以上');
+  const g2 = await sugg('flag', {}, { kind: 'other', note: '时间：停这次 ' + today }, '1 hour');
+  await q(`delete from venue_session_dates`); await reload(p); await goPage(p, 'review');
+  await until(() => has('[data-scr="stop"]')); answers.length = 0; answers.push(today); await p.click('[data-scr="stop"] >> nth=0');
+  T('停这一次：记单场停办，这条提交标成处理过', await until(async () => +(await one(`select count(*)::int n from venue_session_dates where change='cancel'`)).n === 1 && (await one(`select status from venue_suggestions where id=$1`, [g2.id])).status === 'applied'));
   T('全程没有页面错误', !pe.length, pe); await ctx.close();
 } catch (e) { fail++; console.log('FAIL 异常 ' + (e.stack || e).toString().slice(0, 800)) }
 finally { try { await br?.close() } catch (_) { } try { srv?.close() } catch (_) { } try { await su?.end() } catch (_) { } c.stop() }
