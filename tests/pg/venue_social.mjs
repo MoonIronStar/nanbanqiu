@@ -5,7 +5,7 @@ import { startCluster, loadSchema } from './cluster.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
-const MIGS = ['20261229_venue_social', '20261230_venue_suggestions_v2', '20261231_venue_social_api', '20270141_venue_social_brief_court', '20270171_venue_social_gate'];
+const MIGS = ['20261229_venue_social', '20261230_venue_suggestions_v2', '20261231_venue_social_api', '20270141_venue_social_brief_court', '20270171_venue_social_gate', '20270174_venue_social_gate_db'];
 const c = startCluster(); let pool;
 try {
   c.createdb('nbq');
@@ -142,6 +142,19 @@ try {
   const near = (await list(anon, { lat: -37.8, lng: 145.1, km: 60 })).r?.items?.[0];
   T('坐标只是区中心：不给坐标、不算距离', !!near && near.km === null && near.venue.lat === null && near.venue.lng === null, near);
   await q(`update venues set geo_source = 'google' where id=$1`, [V1]);
+
+  // ---- 发布闸门挪到库里（20270174）：绕开「核对过，上线」也拦得住 ----
+  const gate = async (sql, p) => { try { await q(sql, p); return 'ok' } catch (e) { return `${e.message}:${e.detail || ''}` } };
+  T('直接写表：没来源的草稿不能变上线', await gate(`update venue_sessions set status='active', verified_at=current_date, access='drop_in' where id=$1`, [LAD.id]) === 'invalid:source');
+  T('已上线的：把来源拿掉 → 拦', await gate(`update venue_sessions set source_id=null where id=$1`, [SOC.id]) === 'invalid:source');
+  T('已上线的：参加方式改回不清楚 → 拦（约束或闸门）', await gate(`update venue_sessions set access='unknown' where id=$1`, [SOC.id]) !== 'ok');
+  T('已上线的：把开始时间抹掉 → 拦', await gate(`update venue_session_times set start_time=null, end_time=null where session_id=$1`, [SOC.id]) === 'invalid:start');
+  T('已上线的：时间规则删光 → 拦', await gate(`delete from venue_session_times where session_id=$1`, [SOC.id]) === 'invalid:access');
+  T('已上线的：换一套带开始时间的时间规则照常（先插新的再删旧的）', await gate(`select venue_session_times_set($1, '[{"repeat":"weekly","dow":[1,2,3,4,5,6,7],"start":"18:00","end":"20:00"}]'::jsonb)`, [SOC.id]) === 'ok');
+  T('已上线的：改别的字段不受影响', await gate(`update venue_sessions set next_check_at=next_check_at where id=$1`, [SOC.id]) === 'ok');
+  const nil = (await one(`insert into venue_sessions(venue_id, title, kind, access) values ($1, '直接插上线', 'social', 'drop_in') returning id`, [V1])).id;
+  T('直接插一条上线的也拦', await gate(`insert into venue_sessions(venue_id, title, kind, access, status, verified_at) values ($1, '直插', 'social', 'drop_in', 'active', current_date)`, [V1]) !== 'ok');
+  await q(`delete from venue_sessions where id=$1`, [nil]);
 
   r = await list(anon);
   T('上线后：今天的列表里有它，带球场、时间、新鲜度', r.ok && r.r.items.length === 1 && r.r.items[0].no === SOC.no && r.r.items[0].start === '18:00' && r.r.items[0].fresh === 'fresh' && r.r.items[0].venue.name === 'East Burwood TC', r.r);
