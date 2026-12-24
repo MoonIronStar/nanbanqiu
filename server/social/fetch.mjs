@@ -4,6 +4,10 @@ import net from 'node:net';
 export const UA = 'NanbanqiuBot/1.0 (club session checker)';
 const MAX = 1_500_000, HOPS = 3;
 
+// Tennis Australia 平台拒绝自动访问、条款限制复制建库：不抓、不绕（跳转过去的也不抓）。拿到书面许可才从这里移除
+export const DENY_HOSTS = ['tennis.com.au', 'clubspark.net', 'clubspark.co.uk', 'clubspark.lta.org.uk'];
+export const denied = u => { try { const h = new URL(u).hostname.toLowerCase().replace(/\.$/, ''); return DENY_HOSTS.some(d => h === d || h.endsWith('.' + d)) } catch { return false } };
+
 export function privateIp(ip) {
   if (net.isIPv4(ip)) { const [a, b] = ip.split('.').map(Number); return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)) }
   const s = ip.toLowerCase(), v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(s);
@@ -56,13 +60,14 @@ export function createFetcher({ fetchImpl = fetch, resolve = lookup, timeout = 1
       try {
         let u = await safeUrl(x.origin + '/robots.txt', resolve);
         for (let hop = 0; u && hop <= HOPS; hop++) {
+          if (denied(u.href)) { t = null; break }   // robots.txt 跳到禁抓站：不请求，也不抓这一页
           const r = await get(u.href);
           if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { u = await safeUrl(new URL(r.headers.get('location'), u).href, resolve); continue }
           if (r.status >= 500 || r.status === 429) t = null;   // 暂时读不到 = 这次不抓（RFC 9309）；4xx = 没有限制
           else if (r.ok) t = await readText(r);
           break;
         }
-      } catch { /* 连不上：页面请求自己会分类（域名没了 = gone） */ }
+      } catch (e) { if (e?.cause?.code !== 'ENOTFOUND') t = null }   // 超时 / 断线 = 这次不抓；域名没了交给页面请求归类 gone
       robots.set(x.origin, t);
     }
     return robots.get(x.origin);
@@ -71,6 +76,7 @@ export function createFetcher({ fetchImpl = fetch, resolve = lookup, timeout = 1
     try {
       let x = await safeUrl(url, resolve);
       for (let hop = 0; x && hop <= HOPS; hop++) {
+        if (denied(x.href)) return { status: hop ? 'blocked' : 'excluded' };   // 原网址就在禁抓站 = 跳过；后来跳过去的 = 要提醒后台换网址
         const rb = await rules(x);
         if (rb === null) return { status: 'error' };
         if (!allowed(rb, x.pathname + x.search)) return { status: 'blocked' };
