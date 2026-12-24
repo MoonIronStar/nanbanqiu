@@ -235,7 +235,7 @@ jobs:
         env: { NBQ_DB_URL: '${{ secrets.NBQ_DB_URL_STAGING }}', NBQ_SOCIAL_REPORT: '${{ runner.temp }}/stg.md' }
         run: |
           [ -n "$NBQ_DB_URL" ] || { echo "::notice::测试库连接串没设，跳过"; exit 0; }
-          node server/social/watch.mjs; rc=$?; cat "$NBQ_SOCIAL_REPORT" >> "$GITHUB_STEP_SUMMARY"; exit $rc
+          rc=0; node server/social/watch.mjs || rc=$?; cat "$NBQ_SOCIAL_REPORT" >> "$GITHUB_STEP_SUMMARY"; exit $rc
       - name: 正式库（设了变量和 Secret 才跑）
         id: prod
         if: vars.NBQ_SOCIAL_WATCH_PROD == '1'
@@ -243,16 +243,16 @@ jobs:
         env: { NBQ_DB_URL: '${{ secrets.NBQ_WATCH_DB_URL_PROD }}', NBQ_SOCIAL_REPORT: '${{ runner.temp }}/prod.md' }
         run: |
           [ -n "$NBQ_DB_URL" ] || { echo "::error::设了 NBQ_SOCIAL_WATCH_PROD 但没有 NBQ_WATCH_DB_URL_PROD"; exit 1; }
-          node server/social/watch.mjs; rc=$?; cat "$NBQ_SOCIAL_REPORT" >> "$GITHUB_STEP_SUMMARY"; exit $rc
+          rc=0; node server/social/watch.mjs || rc=$?; cat "$NBQ_SOCIAL_REPORT" >> "$GITHUB_STEP_SUMMARY"; exit $rc
       - name: 出错或要人复核 → 开 Issue（同一周不重复）
         if: ${{ !cancelled() && !env.NBQ_SOCIAL_DRY }}
-        env: { BAD: "${{ steps.stg.outcome == 'failure' || steps.prod.outcome == 'failure' }}", ALERT: "${{ steps.prod.outputs.alert || steps.stg.outputs.alert || '' }}" }
+        env: { BAD: "${{ steps.stg.outcome == 'failure' || steps.prod.outcome == 'failure' }}", ALERT: "${{ (steps.prod.outcome == 'skipped' && steps.stg.outputs.alert) || steps.prod.outputs.alert || '' }}" }
         run: |
           w=$(TZ=Australia/Melbourne date +%G-W%V)
           if [ "$BAD" = true ]; then t="Club Social 来源检查出错 $w"; elif [ "$ALERT" = 1 ]; then t="Club Social 需要复核 $w"; else exit 0; fi
           n=$(gh api -X GET search/issues -f q="repo:$GITHUB_REPOSITORY is:issue is:open in:title \"$t\"" --jq .total_count)
           [ "$n" = 0 ] || { echo "本周已开过"; [ "$BAD" != true ]; exit; }
-          body="$(for f in stg prod; do [ -f "$RUNNER_TEMP/$f.md" ] && printf '### %s\n%s\n' "$f" "$(cat "$RUNNER_TEMP/$f.md")"; done)"$'\n\n运行：'"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"$'\n\n处理办法见 docs/design/ClubSocial_数据流水线.md「运维手册」。@SMG562'
+          body="$(for f in stg prod; do if [ -f "$RUNNER_TEMP/$f.md" ]; then printf '### %s\n%s\n' "$f" "$(cat "$RUNNER_TEMP/$f.md")"; fi; done)"$'\n\n运行：'"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"$'\n\n处理办法见 docs/design/ClubSocial_数据流水线.md「运维手册」。@SMG562'
           gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" -f 'labels[]=owner-attention' >/dev/null || gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" >/dev/null
           [ "$BAD" != true ]
 
