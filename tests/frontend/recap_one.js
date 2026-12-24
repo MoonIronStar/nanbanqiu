@@ -46,10 +46,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       await click(pg, '.rc.r1 [data-rcx="tag"]');
       await click(pg, '.rc.r1 [data-rc="done"]');
       T(P + '给过好印象：问下周同一时间', await count(pg, '.r1a') === 1 && /下周同一时间/.test(await text(pg, '.r1a')) && await count(pg, '.r1a .r1-fly') === 1);
-      T(P + '难易放在之后、可不答', await count(pg, '.r1a [data-r1="feel"]') === 3);
+      T(P + '完成后只有一件事：约下次（不问难易、手帐）', await count(pg, '.r1a [data-r1="feel"]') === 0 && await count(pg, '.r1a [data-r1="note"]') === 0 && await count(pg, '.r1a .btn-p') === 1 && await count(pg, '.rc2') === 0);
       await shot(pg, '3_下周同一时间');
-      await click(pg, '.r1a [data-r1="feel"][data-v="ok"]');
-      T(P + '难易：点了记下、不跳走', await pg.evaluate(i => AFTER[i + '|han'].feel === 'ok', id) && await count(pg, '.r1a [data-r1="feel"].on') === 1);
       await click(pg, '.r1a [data-r1="next"]');
       const iv = await pg.evaluate(([i]) => { const g = GAMES.find(x => x.id === i); return IVF && { to: IVF.to, t: IVF.t, want: hm(g.starts_at).slice(0, 3) + (+hm(g.starts_at).slice(3) < 30 ? '00' : '30'), n: document.querySelectorAll('.iv-days button').length, o: IVF.o, wo: dOff(r1NextAt(g)), v: IVF.venue_id === g.venue_id, on: !!document.querySelector('.iv-days .on') } }, [id]);
       T(P + '邀约表单按下周同一时间填好', iv && iv.to === u && iv.t === iv.want && iv.o === iv.wo && iv.v && iv.on && iv.n <= 7, iv);
@@ -65,7 +63,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
 
     { const { pg, ctx } = await page(true);
       await click(pg, '.rc.r1 [data-rc="done"]');
-      T(P + '什么都没点：直接完成，不追问', await count(pg, '.r1a') === 0 && await count(pg, '.rc') === 0);
+      T(P + '什么都没点：直接完成，不追问（也不接「趁热复盘」）', await count(pg, '.r1a') === 0 && await count(pg, '.rc2') === 0 && await count(pg, '#sheet.show, #mbg.show') === 0);
       await ctx.close(); }
 
     /* 方案 v3 U3 + U4：双打每人一行、点名字才展开标签、「完成」固定在底部；弹层开着时轻提示不盖按钮 */
@@ -86,6 +84,19 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
         return [...document.querySelectorAll('.rc.r1 button')].filter(b => { const r = b.getBoundingClientRect(); return r.width && r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top }).map(b => b.textContent.trim().slice(0, 12)) });
       T(P + '弹层开着时轻提示不盖任何按钮', hit.length === 0, hit);
       T(P + '双打：无页面错误', pg.errs.length === 0, pg.errs);
+      await ctx.close(); }
+
+    /* 方案 v3 U1 + U2：难易和手帐收进「重开赛后卡」（球局详情入口），赛后卡里不庆祝徽章 */
+    { const { pg, ctx, id } = await page(true);
+      await pg.evaluate(i => { BDG.han = { ten: { at: Date.now(), seen: false } }; rcRedraw(i) }, id); await pg.settle(300);
+      T(P + '赛后卡里不庆祝徽章', await count(pg, '.rc.r1 .rc-hero button, .rc.r1 .rc-hero .rc-bdg') === 0 && !/徽章/.test(await text(pg, '.rc.r1 .rc-hero')), await text(pg, '.rc.r1 .rc-hero'));
+      T(P + '第一次填：没有难易', await count(pg, '.rc.r1 [data-r1="feel"]') === 0);
+      await click(pg, '.rc.r1 [data-rc="done"]');
+      await pg.evaluate(i => rcOpen(i), id); await pg.settle(400);
+      T(P + '填完再打开：可以补难易和手帐', await count(pg, '.rc.r1 [data-r1="feel"]') === 3);
+      await click(pg, '.rc.r1 [data-r1="feel"][data-v="ok"]');
+      T(P + '难易：点了记下、不跳走', await pg.evaluate(i => AFTER[i + '|han'].feel === 'ok', id) && await count(pg, '.rc.r1 [data-r1="feel"].on') === 1);
+      T(P + '重开：无页面错误', pg.errs.length === 0, pg.errs);
       await ctx.close(); }
   }
   await b.close();
