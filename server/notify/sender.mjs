@@ -4,7 +4,7 @@
 //   推送服务和邮件服务从外面传进来（adapters.mjs 是真实的 Web Push / Resend；测试用假的）：
 //     push.send({endpoint, p256dh, auth, platform}, payload) → {status}（201 成功；404 / 410 订阅失效；其他 = 失败）
 //     mail.send({to, subject, text, unsubscribe}) → {id}；onEmailEvent() 处理退信 / 投诉回调
-import { RETRY_WINDOW_MS, RETRY_GAP_MS, transientStatus, priority, quietUntil, staleReason, pickChannels, emailPlan, pushText, emailSubject, EMAIL_RANK, EMAIL_MERGE_MS, EMAIL_DAILY_CAP, MERGE_REQ_MS, localDay, MAP_KINDS } from './rules.mjs';
+import { RETRY_WINDOW_MS, RETRY_GAP_MS, transientStatus, priority, quietUntil, staleReason, pickChannels, emailPlan, pushText, emailSubject, EMAIL_RANK, EMAIL_MERGE_MS, EMAIL_DAILY_CAP, MERGE_REQ_MS, localDay, MAP_KINDS, availWhen } from './rules.mjs';
 import { CANONICAL_ORIGIN } from '../site_route.mjs';
 
 const ts = t => new Date(t).toISOString();
@@ -42,6 +42,8 @@ async function loadCtx(db, n) {
   // 看球约看组（#25）：收件人（聊天）/ 加入的人（watch_join）已退组、被移出就不推。只在这两种情况查看球表
   if (ctx.chat?.kind === 'watch') ctx.chat.left = !(await db.query(`select 1 from watch_post w join watch_member m on m.post_id=w.post_id where w.thread_id=$1 and m.user_id=$2 and m.left_at is null`, [n.thread_id, n.user_id])).rows.length;
   if (n.kind === 'watch_join') ctx.joinerLeft = !(await db.query(`select 1 from watch_member where post_id=$1 and user_id=$2 and left_at is null`, [n.sb_post_id, n.actor_id])).rows.length;
+  if (n.kind === 'avail_intro') { const a = (await db.query(`select nbq_avail_notif($1, $2) as r`, [n.user_id, n.actor_id])).rows[0].r;   // 留个时间（#1676）：引荐还在不在、是哪个时间
+    ctx.avail = { stale: a.stale, utr: a.utr ?? null, when: a.day ? availWhen(a.day, a.part) : null } }
   if (n.invite_id) ctx.invite = (await db.query(`select status::text, expires_at from invites where id=$1`, [n.invite_id])).rows[0];
   if (n.sb_post_id && !MAP_KINDS.has(n.kind)) ctx.sb = (await db.query(`select p.body post_body, p.photo_count photos, r.body reply_body, sb_notif_stale($1) stale
       from sb_posts p left join sb_replies r on r.id=$3 where p.id=$2`, [n.id, n.sb_post_id, n.sb_reply_id])).rows[0] || { stale: 'removed' };   // 场边（第七批 S2b+）

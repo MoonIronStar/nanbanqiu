@@ -203,6 +203,7 @@
 | map_out_of_city | 422 | 这个位置不在城市服务范围内 | 数据库 api_map_submit |
 | map_closed | 409 | 这张地图暂时不收新地点和感受 | 数据库 api_map_submit / api_map_feel（图层停收） |
 | map_feel_once | 409 | 你 30 天内已经写过这里的感受了 | 数据库 api_map_feel |
+| avail_off | 403 | 这个功能暂时关闭了 | 数据库 api_avail_set / api_avail_answer（开关 off_avail；#1676） |
 | map_place_limit | 429 | 今天已经标了 10 个，明天再来吧 | 数据库 nbq_rate（每天 10 个，墨尔本自然日 0 点清零） |
 | map_feel_limit | 429 | 今天已经写了 10 条，明天再来吧 | 数据库 nbq_rate（每天 10 条，墨尔本自然日 0 点清零） |
 | apply_daily_limit | 429 | 今天已经申请了 15 次，明天再来吧 | 数据库 nbq_rate |
