@@ -237,7 +237,7 @@ if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.rea
     Object.assign(data, await fetchAnnots(REPO, token, data.runs, now, days));
   }
   let drillText = null; try { drillText = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', '演练记录.md'), 'utf8') } catch {}
-  let flagMeta = null; try { flagMeta = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'tests', 'spec', 'release_contract.json'), 'utf8')).flag_meta } catch {}
+  let flagMeta = null; try { flagMeta = (await import('../tests/lib/release_contract.mjs')).loadReleaseContract().flag_meta } catch {}   // 12-25（T4）：含 release_contract.d/
   if (process.argv.includes('--drill')) {   // 给 handoff_check --brief 用：只在超期时打一行，离线、不要 token
     const d = drillText == null ? null : drillDays(drillText, new Date().toISOString());
     if (d != null && d > DRILL_MAX_DAYS) console.log(`⚠ 距上次回滚 / 恢复演练已 ${d} 天（上限 ${DRILL_MAX_DAYS}）：下周先还债，见 docs/演练记录.md`);
