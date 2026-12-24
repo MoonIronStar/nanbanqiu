@@ -1,5 +1,5 @@
--- 「留个时间」（Issue #1676）第 3 步：「下载我的数据」补上自己留的时间和自己的回答。20270127_wall_export 为底，只加两个键，其余逐字不变。
--- 可重复执行；回退 = 再执行 20270127_wall_export 里的函数定义。
+-- 「留个时间」（Issue #1676）第 3 步：「下载我的数据」补上自己留的时间和自己的回答。20270161_venue_social_corrections 为底，只加两个键，其余逐字不变。
+-- 可重复执行；回退 = 再执行 20270161_venue_social_corrections 里的函数定义。
 create or replace function api_export_me() returns jsonb language plpgsql security definer set search_path = public as $$
 declare u uuid := nbq_me(); out jsonb;
 begin
@@ -40,6 +40,8 @@ begin
                   from buddy_requests r join users o on o.id = case when r.from_user = u then r.to_user else r.from_user end where u in (r.from_user, r.to_user)),
     -- 场边（第七批 S2c，表在 ㉕）：自己的发布（含后台隐藏的、过了 24 小时在相册里的；删了的不含）、回复、点过的网球、不感兴趣、发起的话题、浏览数
     --   不含：后台隐藏原因、照片识别标签和审核结果（和前台一样拿不到）；别人给我的网球只有数量（在发布里）
+    'venue_suggestions', (select coalesce(jsonb_agg(jsonb_build_object('venue', v.name, 'target', g.target, 'op', g.op, 'changes', g.changes, 'note', g.evidence->>'note', 'status', g.status, 'at', g.created_at) order by g.created_at), '[]')
+      from venue_suggestions g join venues v on v.id = g.venue_id where g.user_id = u),
     'sideline', jsonb_build_object(
       'posts', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'at', p.created_at, 'publish_at', p.publish_at, 'city', p.city, 'body', p.body,
                    'topic', t.title, 'floor', p.floor, 'venue', v.name, 'tone', p.tone, 'replies_open', p.replies_open,
