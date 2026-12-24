@@ -105,7 +105,7 @@ jobs:
           git update-ref refs/remotes/origin/main "$BASE_SHA"   # 所有分片用同一个 origin/main
 
       # 下面三步和 tests.yml 的 shard 任务同一套（同名缓存，main 上存过的 PR 都能用）
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - name: 系统依赖（PostgreSQL 16 + PostGIS、中文字体、Playwright 系统库；pglast）
