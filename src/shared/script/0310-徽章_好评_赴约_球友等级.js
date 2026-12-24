@@ -40,23 +40,33 @@ const BDG_UNIT2={kudos:'次好评'};
 // ---------- 统计（替换原来的 stats）----------
 // 真实模式（游戏化 P0a）：场次 / 组局 / 好评人数用服务器按全部历史算的数（本机只读近 60 天、收不到别人给的好评）；读入之后才结束的球局在上面加。
 //   localOnly = 只按本机数据算（0300 用它分清「历史上早就达成」和「刚达成」）。演示数据没有这些字段，走原来的算法
+//   判断庆祝时 grPlayed 可能被外层截短（打完满 48 小时才庆祝）：服务器数里含、但本机此刻不算的场次要扣掉。grPlayedAll = 没被外层改过的原函数
+const grPlayedAll=grPlayed;
 stats=function(uid,localOnly){const u=U(uid);const b=u.base||{},played=grPlayed(uid),hosted=played.filter(g=>g.host_id===uid),srv=!localOnly&&Number.isFinite(u.played),k=srv?{n:u.kudos||0,from:u.kudos||0}:grKudos(uid),ns=grNoshow(uid);
-  const later=srv?played.filter(g=>rcEnd(g)>u.stats_at):[];
-  const s={srv,played:srv?u.played+later.length:(b.played||0)+played.length,hosted:srv?(u.hosted||0)+later.filter(g=>g.host_id===uid).length:(b.hosted||0)+hosted.length,kudos:k.n,kudosFrom:k.from,streak:Math.max(b.streak||0,bdgStreak(uid)),invites:b.invites||0,
+  const later=srv?played.filter(g=>rcEnd(g)>u.stats_at):[],now=new Set(played),held=srv?grPlayedAll(uid,u.stats_at).filter(g=>!now.has(g)):[];
+  const hostN=list=>list.filter(g=>g.host_id===uid).length;
+  const s={srv,played:srv?Math.max(0,u.played+later.length-held.length):(b.played||0)+played.length,hosted:srv?Math.max(0,(u.hosted||0)+hostN(later)-hostN(held)):(b.hosted||0)+hosted.length,kudos:k.n,kudosFrom:k.from,streak:Math.max(b.streak||0,bdgStreak(uid)),invites:b.invites||0,
     night:(b.night||0)+played.filter(g=>grMin(new Date(g.starts_at))>=GR.NIGHT).length,early:(b.early||0)+played.filter(g=>grMin(new Date(g.starts_at))<=GR.EARLY).length,
     surfaces:Math.max(b.surfaces||0,new Set(played.map(g=>VEN[g.venue_id].surface).filter(x=>x!=='synthetic')).size),clubs:Math.max(b.clubs||0,new Set(played.map(g=>g.venue_id)).size)};
   const vc={};played.forEach(g=>vc[g.venue_id]=(vc[g.venue_id]||0)+1);s.topClub=Object.keys(vc).sort((a,c)=>vc[c]-vc[a])[0]||null;
   {const pc={};played.forEach(g=>PARTS.filter(p=>p.game_id===g.id&&p.status==='approved'&&p.user_id!==uid).forEach(p=>pc[p.user_id]=(pc[p.user_id]||0)+1));s.partner=Math.max(b.partner||0,...Object.values(pc),0)}
   s.noshow=ns.all;s.noshowRecent=ns.recent;s.late=b.late||0;s.att=s.played+s.noshow?s.played/(s.played+s.noshow):1;
-  if(srv)srvFill(s,u,localOnly);
+  s.held=held.length;
+  if(srv)srvFill(s,u,heldPart(held,played,uid));
   journey(u,s);
   const rec=BDG[uid]||{};
   s.badges=BADGES.map(x=>{const v=x[5](s,uid),cur=v>=x[4],r=rec[x[0]];return {code:x[0],name:x[1],desc:x[2],icon:x[3],glyph:bdgHex(x[3],cur||!!r),mini:bdgMini(x[3]),target:x[4],val:Math.min(x[4],v),cur,got:cur||!!r,at:r&&r.at||null}});
   return s};
 
+// 判断庆祝时，库里的数含 held 这几场（还没满 48 小时），按同一口径算出它们贡献了多少；拿不准就多扣（晚两天弹），不提前弹。平时 held 为空，全是 0
+function heldPart(held,seen,uid){const mon=g=>{const t=new Date(g.starts_at);return +cwDayStart(t,-((cwOf(t).getDay()+6)%7))},surf=g=>VEN[g.venue_id]&&VEN[g.venue_id].surface;
+  const fresh=key=>{const old=new Set(seen.map(key));return new Set(held.map(key).filter(x=>x!==undefined&&x!=='synthetic'&&!old.has(x))).size},pc={};
+  held.forEach(g=>PARTS.filter(p=>p.game_id===g.id&&p.status==='approved'&&p.user_id!==uid).forEach(p=>pc[p.user_id]=(pc[p.user_id]||0)+1));
+  return {night:held.filter(g=>grMin(new Date(g.starts_at))>=GR.NIGHT).length,early:held.filter(g=>grMin(new Date(g.starts_at))<=GR.EARLY).length,
+    surfaces:fresh(surf),clubs:fresh(g=>g.venue_id),partner:Math.max(0,...Object.values(pc)),streak:fresh(mon)}}
 // 游戏化 P0b：本人的其余成就数字也用库里按全部历史算的（u.stats）；别人的只有卡片上的几项 + 卡片等级
-function srvFill(s,u){const t=u.stats;s.srvLv=Number.isFinite(u.level)?u.level-1:null;s.srvStats=!!t;if(!t)return;
-  ['night','early','surfaces','clubs','partner','streak'].forEach(k=>{if(Number.isFinite(t[k]))s[k]=Math.max(s[k]||0,t[k])});
+function srvFill(s,u,cut){const t=u.stats;s.srvLv=Number.isFinite(u.level)?u.level-1:null;s.srvStats=!!t;if(!t)return;
+  ['night','early','surfaces','clubs','partner','streak'].forEach(k=>{if(Number.isFinite(t[k]))s[k]=Math.max(s[k]||0,t[k]-cut[k])});
   if(t.top_venue_id&&VEN[t.top_venue_id])s.topClub=t.top_venue_id;s.noshow=t.noshow||0;s.noshowRecent=t.noshow_recent||0;s.late=t.late||0;s.mates=t.mates||0}
 
 // ---------- 球友等级 ----------
@@ -185,6 +195,7 @@ const _grJ1=journey;journey=function(u,s){s.mates=Math.max(s.srvStats?s.mates:gr
   for(let k=1;k<JOURNEY.length;k++){const j=JOURNEY[k];if(s.played>=j.games&&s.attEff>=j.att&&s.kindRate>=j.rate&&s.kudosFrom>=j.from&&(!j.clean||!s.reports))i=k;else break}
   if(s.noshowRecent>=2)i=Math.min(i,2);if(s.noshowRecent>=4)i=Math.min(i,1);
   if(s.srv)i=Number.isFinite(s.srvLv)?Math.max(0,Math.min(JOURNEY.length-1,s.srvLv)):Math.min(i,1);   // 真实模式：等级以库里算的为准（P0b）；拿不到时最高 Lv2，不给虚高的级别
+  if(s.held)while(i>0&&s.played<JOURNEY[i].games)i--;   // 判断庆祝时库里的等级也含没满 48 小时的球：场次不够这一级就先不算
   s.lv=i;s.next=LV[i+1];s.req=[];s.kind=Math.round(s.kindRate*100);
   s.points=Math.round(LV[i][0]+(LV[i+1]?Math.min(.95,s.played/JOURNEY[i+1].games)*(LV[i+1][0]-LV[i][0]):0));s.cs=s.points;
   s.hint=i===JOURNEY.length-1?'谢谢你让这里变得更好':''};               // 不显示「还差几场」之类的提示
