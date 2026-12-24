@@ -10,7 +10,12 @@ const MOM_THEME={kind:['善意',0],meet:['相遇',1],start:['起步',2],give:['�
 const momAt=d=>d&&d.venue?' · '+d.venue:'';
 // kind → (m) => {lv, th, o, t 大字, s 一句话, b 覆盖的徽章}
 const MOM_REG={
-  recap:m=>({lv:2,th:'trail',o:{size:2},t:'一路走来',s:`打过 ${m.data.games} 场球，遇到了 ${m.data.mates} 位球友`}),
+  recap:m=>m.key==='kind'?{lv:2,th:'kind',o:{n:m.data.n},t:'这段时间大家记住的你',s:`${m.data.n} 位球友给你留过好印象`}
+    :{lv:2,th:'trail',o:{size:2},t:'一路走来',s:`打过 ${m.data.games} 场球，遇到了 ${m.data.mates} 位球友`},
+  kind_first:()=>({lv:2,th:'kind',o:{n:1},t:'有球友说，和你打球很舒服',s:'这份好意不署名，是给你的'}),
+  kind_batch:m=>({lv:1,th:'kind',t:`又有 ${m.data.n} 位球友记住了你的好`,s:'谢谢你让大家打得开心'}),
+  kind_n:m=>{const n=+m.data.n;return{lv:n>=30?3:2,th:'kind',o:{n},t:`${n} 个人，记得你的好`,s:'和你打球，是件舒服的事',b:n===30?['kudos']:undefined}},
+  trait:m=>({lv:2,th:'kind',o:{n:5},t:m.key==='newbie'?'新朋友因为你没那么紧张':'大家都说你友善',s:'至少 5 位球友这么说'}),
   first_game:m=>({lv:2,th:'start',t:'你在南伴球的第一场',s:'欢迎，球场见'+momAt(m.data),b:['first']}),
   accepted:m=>({lv:1,th:'start',t:'有人在球场等你',s:'第一次被接受'+momAt(m.data)}),
   games:m=>{const n=+m.data.n||+m.key,size=n>=100?4:n>=50?3:n>=10?2:1;

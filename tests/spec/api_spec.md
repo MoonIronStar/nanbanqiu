@@ -305,6 +305,9 @@
 ### GET /api/me/moments · POST /api/me/moments/seen `{ids[] ≤ 100}`（游戏化 P1b，`api_my_moments()` / `api_moments_seen(p_ids)`，迁移 20270123）
 打开时现扫，返回未看的全部 + 看过的最近 200 条；库没跑迁移时返回空。
 
+### GET /api/me/kindness · `api_my_kindness()`（游戏化 P2，迁移 20270124）
+「收下的好意」：`{people, kinds:[{k,n}]}`，只有人数和印象名，不含任何人；次日 9 点口径、屏蔽不计。
+
 ### GET /api/me/badges · POST /api/me/badges `{codes[] ≤ 20}` · POST /api/me/badges/seen `{code}`
 - 读：`{badges:[{code, earned_at, seen_at}]}`，只有自己的（RLS）
 - 写：`api_badges_claim` 只收白名单 12 个 code（first / ten / fifty / hundred / host10 / night / early / surface / explorer / streak / kudos / partner），已有的不改；`api_badge_seen` 只记一次 seen_at
