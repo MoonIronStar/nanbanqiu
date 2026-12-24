@@ -18,8 +18,8 @@ function bdgSync(claim,seen){if(!bdgOn()||!BDG_SRV)return;
   (seen||[]).forEach(c=>{BDG_Q=BDG_Q.then(()=>nbqBadgeSeen(c)).catch(()=>{})})}
 const bdgSeenKey=uid=>'nbq_bdg_seen_'+uid;
 // 每台设备每个账号做一次「历史达成静默记为已看」（游戏化 P0a 起场次 / 组局 / 好评改用服务器全部历史，会一次多出好几枚）
-const bdgBaseKey=uid=>'nbq_bdg_srvbase_'+uid;
-function bdgBased(uid){try{return !!localStorage.getItem(bdgBaseKey(uid))}catch(_){return false}}
+const bdgBaseKey=(uid,full)=>'nbq_bdg_srvbase'+(full?'2':'')+'_'+uid;   // 2 = 库里算全量成就之后（P0b 又会多出几枚）
+function bdgBased(uid,full){try{return !!localStorage.getItem(bdgBaseKey(uid,full))}catch(_){return false}}
 function bdgSeenList(uid){try{const a=JSON.parse(localStorage.getItem(bdgSeenKey(uid))||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}}
 const bdgSeenHas=(uid,code)=>bdgSeenList(uid).includes(code);
 function bdgSeenAdd(uid,code){try{const a=bdgSeenList(uid);if(!a.includes(code)){a.push(code);localStorage.setItem(bdgSeenKey(uid),JSON.stringify(a))}}catch(_){}}
@@ -40,12 +40,12 @@ function bdgCheck(force){const now=Date.now();if(!force&&now-BDG_T<2000)return;B
       if(!BDG_SRV&&!BDG_FAIL)return}   // 还没读到服务器上的记录：先不判断，否则会把「早就庆祝过」的当成新获得
     const claim=[],seen=[];
     // 只有服务器数字才达到、本机数据达不到的 = 早就达成：不庆祝。本机也达到的照常（新球友的第一场不能被吞）
-    const base=bdgOn()&&s.srv&&!bdgBased(uid),local=base?new Set(stats(uid,true).badges.filter(b=>b.cur).map(b=>b.code)):null;
+    const base=bdgOn()&&s.srv&&!bdgBased(uid,s.srvStats),local=base?new Set(stats(uid,true).badges.filter(b=>b.cur).map(b=>b.code)):null;
     s.badges.filter(b=>b.cur&&!r[b.code]).forEach(b=>{
       if(bdgOn()&&bdgSeenHas(uid,b.code)){r[b.code]={at:null,seen:true};claim.push(b.code);seen.push(b.code);return}   // 这台设备以前庆祝过（服务器还没有记录）：补记
       if(base&&!local.has(b.code)){r[b.code]={at:null,seen:true};if(BDG_SRV){bdgSeenAdd(uid,b.code);claim.push(b.code);seen.push(b.code)}return}
       r[b.code]={at:now,seen:false};if(bdgOn())claim.push(b.code);rcQueue(uid,'badge',null,b.code,now)});
-    if(base&&BDG_SRV)try{localStorage.setItem(bdgBaseKey(uid),'1')}catch(_){}
+    if(base&&BDG_SRV)try{localStorage.setItem(bdgBaseKey(uid,s.srvStats),'1')}catch(_){}
     if(claim.length)bdgSync(claim,seen)})}
 function bdgNotify(uid,code){const b=BADGES.find(x=>x[0]===code);if(!b)return;const n={id:++NID,user_id:uid,kind:'badge',game_id:null,from:uid,badge:code,at:Date.now(),read:false};NOTIFS.unshift(n);
   nrDeliver(n)}
