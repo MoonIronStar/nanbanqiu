@@ -35,7 +35,7 @@ async function avLoad(force){
   if(AV.key!==key||avUserKey()!==key||seq!==AV.seq)return false;   // 期间换了人、或又发起了更新的读：这次的结果不要
   if(!r.ok){AV.at=0;return false}
   avTake(r.data);AV.peers=p.ok?avKeys(p.data.peers):new Set();
-  if(AV.sheet==='intro'&&!avIntro())avOpenSheet('gone');   // 打开着的引荐没了：换成「这次没约上」
+  if((AV.sheet==='intro'||AV.sheet==='wait')&&!avIntro())avClose();   // 打开着的引荐没了：关掉，首页回到匹配中，不另说
   avPaint();return true}
 function avTake(d){AV.st=d;AV.sel=avKeys(d.slots);avIntro()}
 // 取引荐时顺手把对方资料放回 USERS：整页刷新数据会把 USERS 换成服务器那一批人，还没打过球的引荐对象不在里面
@@ -74,7 +74,7 @@ async function avAnswer(a){const i=avIntro();if(!i||AV.saving)return;
   const send=async()=>{if(AV.saving)return;AV.saving=true;const r=await AV.net.post('/api/avail/intros/'+i.id,{answer:a});AV.saving=false;
     if(!r.ok){toast(apiErrText(r.code));return}
     avEv('avail_answer',{a,made:r.data.game_id?1:0});AV.at=0;
-    if(r.data.gone){await avLoad(true);avOpenSheet('gone');return}
+    if(r.data.gone){avClose();await avLoad(true);toast('继续随缘匹配中');return}
     avClose();if(r.data.game_id){if(typeof nbqRefresh==='function')await nbqRefresh();await avLoad(true);avOpenChat(r.data.game_id);return}
     await avLoad(true);
     toast(a==='yes'?'已发送：想打':a==='no'?'已略过，对方不会知道':'已撤回回复');

@@ -237,7 +237,7 @@ try {
   const noon = (await q(`select (extract(epoch from (city_today('melb') + time '12:00') at time zone 'Australia/Melbourne') * 1000)::float8 t`))[0].t;
   await q(`update notifications set created_at = to_timestamp($1::float8 / 1000), send_after = null`, [noon]);
   await dispatch(pool, { push: { send: async (sub, p) => { sent.push([sub.endpoint, p]); return { status: 201 } } }, now: noon, maxAgeMs: 1e12 });
-  T('没答的人收到推送', sent.length === 1 && sent[0][0].endsWith('/a') && /想打吗/.test(sent[0][1].title) && /球友B也能打/.test(sent[0][1].body), sent);
+  T('没答的人收到推送', sent.length === 1 && sent[0][0].endsWith('/a') && /碰到一位球友/.test(sent[0][1].title) && /球友B也能打/.test(sent[0][1].body), sent);
   T('已经答过的人不再推', (await q(`select reason from notification_deliveries d join notifications n on n.id=d.notification_id where n.user_id=$1`, [who.B])).some(x => x.reason === 'stale:intro_ended'));
 
   // —— 上线前加固（20270206） ——
