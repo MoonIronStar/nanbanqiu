@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 保存图多级降级（#161 第 4 项，11-11）：iPhone Safari 的 insecure / 手机内存不够时，球员卡 scBlob 和海报 nbqShot 都要逐级降级，仍出图；
 //   朋友圈球员卡保留二维码（换成 PNG）；小红书球员卡只输出竖版正面且无二维码；海报截图流程保持可降级。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');

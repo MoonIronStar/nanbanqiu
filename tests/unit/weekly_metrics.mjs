@@ -78,6 +78,22 @@ T('没有问题时写「无」', render(compute({ runs: [], pulls: [], now })).i
   const md3 = render(compute({ runs: [], pulls: [], now: '2026-12-09T22:00:00Z', flagMeta: FM }));
   T('周报提醒写负责人、天数、删除条件', /开关复查：NBQ_A_ON（@u1，已过 8 天；删除条件：开满 4 周）/.test(md3) && /NBQ_B_ON（@u2，6 天后到期/.test(md3) && !/NBQ_C_ON/.test(md3), md3.slice(0, 900));
   T('没传 flagMeta → 不提醒', !/开关复查/.test(render(compute({ runs: [], pulls: [], now: '2026-12-09T22:00:00Z' })))); }
+{ // 12-25（#1885 复核 ②）：登记表读不到时周报写一行原因，不悄悄跳过
+  const W = await import('../../tools/weekly_metrics.mjs');
+  const md4 = render(compute({ runs: [], pulls: [], now: '2026-12-09T22:00:00Z', flagErr: 'release_contract.d/X.json：JSON 格式错' }));
+  T('登记表读不到 → 「要处理」写原因', /开关登记读不到：release_contract\.d\/X\.json：JSON 格式错/.test(md4), md4.slice(0, 600));
+  T('读得到 → 不写这一行', !/开关登记读不到/.test(render(compute({ runs: [], pulls: [], now: '2026-12-09T22:00:00Z', flagMeta: {} }))));
+  T('loadFlagMeta 导出', typeof W.loadFlagMeta === 'function');
+  if (typeof W.loadFlagMeta === 'function') {
+    const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'wm_')); fs.mkdirSync(path.join(d, 'tests/spec/release_contract.d'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'tests/spec/release_contract.json'), JSON.stringify({ flags: {}, flag_meta: { A_ON: { owner: 'o', review_by: '2026-12-01' } } }));
+    const ok = await W.loadFlagMeta(d);
+    T('loadFlagMeta 读得到：给 meta，不给 err', ok.meta?.A_ON?.owner === 'o' && ok.err == null, ok);
+    fs.writeFileSync(path.join(d, 'tests/spec/release_contract.d/BAD.json'), '{nope');
+    const bad = await W.loadFlagMeta(d);
+    T('loadFlagMeta 读坏：meta 为 null，err 带文件名', bad.meta == null && /BAD\.json/.test(bad.err || ''), bad);
+    fs.rmSync(d, { recursive: true }); } }
 { // #1332 真实周期 + 每个 PR 的 CI / 代跑次数
   const pr = (number, firstH, mergedH) => ({ number, state: 'closed', created_at: at(mergedH + 1), merged_at: at(mergedH), updated_at: at(mergedH), ...(firstH ? { first_commit_at: at(firstH) } : {}) });
   const P = [pr(1, 12, 2), pr(2, 32, 2), pr(3, 0, 2)];
