@@ -1,5 +1,5 @@
 // tools/weekly_metrics.mjs：每周研发指标的计算与告警（11-07）。
-import { compute, render, ledger, fetchAnnots, WIP_LIMIT, isMergeMain, drillDays, DRILL_MAX_DAYS, flagDue, cycle, fetchFirstCommits } from '../../tools/weekly_metrics.mjs';
+import { compute, render, ledger, fetchAnnots, WIP_LIMIT, isMergeMain, drillDays, DRILL_MAX_DAYS, flagDue, cycle, fetchFirstCommits, portfolio, boardMainPerDay, ledgerStats, OPEN_MAX } from '../../tools/weekly_metrics.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x ? ' ' + JSON.stringify(x) : '')) };
 const now = '2026-11-08T00:00:00Z', at = (h, m = 0) => new Date(Date.parse(now) - h * 3600e3 + m * 60e3).toISOString();
 const run = (o) => ({ path: '.github/workflows/tests.yml', event: 'push', head_branch: 'main', head_sha: 'a', status: 'completed', conclusion: 'success', created_at: at(10), run_started_at: at(10), updated_at: at(10, 10), ...o });
@@ -94,5 +94,27 @@ T('没有问题时写「无」', render(compute({ runs: [], pulls: [], now })).i
   const Q = [pr(1, 0, 2), pr(2, 0, 2), pr(3, 0, 24 * 9)], seen = [];
   await fetchFirstCommits('o/r', 't', Q, now, 7, async u => { seen.push(u); if (/pulls\/2\//.test(u)) throw new Error('404'); return [{ commit: { author: { date: at(5) } } }] });
   T('只取窗口内合并的 PR；读不到的跳过', Q[0].first_commit_at === at(5) && !Q[1].first_commit_at && seen.length === 2, seen);
+}
+// 组合层面（复盘 12-24 §11 T3）：开着的 PR 连草稿、叠层、看板噪音、会话用量台账
+{
+  const op = (n, login, draft, head, base = 'main') => ({ number: n, draft, state: 'open', user: { login }, head: { ref: head }, base: { ref: base } });
+  const open = [op(1, 'a', true, 'h1'), op(2, 'a', true, 'h2', 'h1'), op(3, 'a', true, 'h3', 'h2'), op(4, 'a', true, 'h4', 'h3'), op(5, 'a', true, 'h5', 'h4'), op(6, 'b', false, 'x'), op(7, 'dependabot[bot]', false, 'd')];
+  const pf = portfolio(open);
+  T('组合：开着 6 个（机器人不算）、草稿 5、按人分', pf.open === 6 && pf.drafts === 5 && pf.by.a.n === 5 && pf.by.a.draft === 5 && pf.by.b.n === 1, pf);
+  T('组合：最深 4 层，超过 3 层的 1 个', pf.maxDepth === 4 && pf.deep === 1, pf);
+  T('组合：读不到开着的 PR → null', portfolio(undefined) === null);
+  const cm = (body, issue = 1, h = 5) => ({ body, issue_url: 'https://api.github.com/repos/o/r/issues/' + issue, created_at: at(h) });
+  const cs = [cm('<!-- nbq-main:aaa -->\n@a main 有新提交'), cm('<!-- nbq-main:bbb -->\nx'), cm('普通评论'), cm('<!-- nbq-ball:x -->')];
+  T('看板噪音：只数「main 有新提交」那种', boardMainPerDay(cs, 2) === 1, boardMainPerDay(cs, 2));
+  const L = l => cm(l, 349);
+  const st = ledgerStats([L('NBQ-LEDGER v1 | a | 2026-11-07 | human=2 notif=1 | readPerHuman=100 | notifShare=50 | ctxMax=100K | ctx0=80K | callsPerHuman=3 | asks=0 | hits=- | blocks=-'), L('NBQ-LEDGER v1 | b | 2026-11-07 | human=1 notif=0 | readPerHuman=200 | notifShare=0 | ctxMax=90K | ctx0=90K | callsPerHuman=3 | asks=0 | hits=- | blocks=-'), L('别的评论')]);
+  T('台账：会话数、开场中位、通知回合按读入加权', st.sessions === 2 && st.ctx0 === 85 && Math.round(st.notifShare) === 25, st);   // a 读 200×50%、b 读 200×0% → 25%
+  T('台账：没有行 → 0 个会话', ledgerStats([cm('x')]).sessions === 0);
+  const m = compute({ runs, pulls, now, openPulls: Array.from({ length: OPEN_MAX + 1 }, (_, i) => op(100 + i, 'a', true, 'z' + i)), comments: [...Array(30)].map(() => cm('<!-- nbq-main:c -->', 1, 2)).concat([L('NBQ-LEDGER v1 | a | x | human=1 notif=1 | readPerHuman=10 | notifShare=40 | ctxMax=1K | ctx0=1K | a=0')]) });
+  const md = render(m);
+  T('周报有「开着的 PR（含草稿）」「叠层」「看板」「会话用量」四行', /开着的 PR（含草稿） \| 31 个（草稿 31）/.test(md) && /\| 叠层 \| 最深 0 层/.test(md) && /4\.3 条\/天/.test(md) && /1 个会话，开场中位 1K，通知回合 40%/.test(md), md.slice(0, 2000));
+  T('超目标进「要处理」：开着太多、看板太吵、通知回合太高', /开着 31 个 PR/.test(md) && /每天 4\.3 条/.test(md) === false && /通知回合/.test(md) && /发生在被通知叫醒的回合/.test(md), md);
+  T('窗口外的评论不算', compute({ runs, pulls, now, comments: [cm('<!-- nbq-main:o -->', 1, 24 * 9)] }).boardPerDay === 0);
+  T('没给开着的 PR / 评论 → 四行写「—」', /开着的 PR（含草稿） \| — /.test(render(compute({ runs, pulls, now }))));
 }
 console.log(`\nweekly_metrics: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
