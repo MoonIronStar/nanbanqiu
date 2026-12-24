@@ -166,7 +166,11 @@ const B1_EVENTS=[   // 与 events_spec.md v2 逐条一致（名称、分类、�
  ["level_up", "成长", "等级提升", "from, to", "server"],
  ["notif_deliver", "通知", "一条提醒的去向", "kind, channel(in_app/push_mobile/push_desktop/email/none), reason", "server"],
  ["women_apply_blocked", "安全", "非女生请求女生局被 API 拒绝", "game_id", "server"],
- ["account_status_change", "账号", "账号状态变化（后台处理、暂停到期自动恢复、本人注销 / 恢复）", "from, to, reason", "server"]
+ ["account_status_change", "账号", "账号状态变化（后台处理、暂停到期自动恢复、本人注销 / 恢复）", "from, to, reason", "server"],
+ ["social_list", "发现", "看到发现页的俱乐部场次（每次打开页面每个日期一次）", "off, n", "client"],
+ ["social_open", "发现", "打开俱乐部场次详情", "no, via(app/link)", "client"],
+ ["social_act", "发现", "在详情里点了下一步（打电话 / 报名 / 官网 / 分享 / 纠错）", "no, act(call/join/site/link/share/fix)", "client"],
+ ["social_feedback", "发现", "去过之后回答「和写的一样吗」", "no, ans(same/time/price/closed/nogo)", "client"]
 ];
 EVDEF.length=0;B1_EVENTS.forEach(e=>EVDEF.push(e));
 // 页面清单（page_view.screen）：两端各自的屏幕。Web 没有独立的「我的」页；Web 的通知是弹层（打开时也记 page_view screen=notif）
