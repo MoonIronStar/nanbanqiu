@@ -44,7 +44,7 @@ async function run(web) {
   const load = async () => { await pg.evaluate(async () => { await avLoad(true); render() }); await pg.settle(400) };
   const click = async sel => { await pg.evaluate(s => { const e = document.querySelector(s); if (!e) throw new Error('没有 ' + s); e.click() }, sel); await pg.settle(500) };
   const txt = sel => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null }, sel);
-  const reset = () => pg.evaluate(() => { localStorage.removeItem('nbq_avail'); AV.moment = null; AV.nudgeDay = null; AV.seen = new Set(); AV.opened = false; FAKE.log.length = 0; FAKE.peers = []; FAKE.state = { off: false, slots: [], last: [], intro: null, gone: null }; avClose() });
+  const reset = () => pg.evaluate(() => { localStorage.setItem('nbq_avail', JSON.stringify({ done: GAMES.map(V).filter(c => c.end < NOW).map(c => 'played:' + c.id) }));   /* 演示数据里前两天打过的局不在各条用例里问「还打吗」 */ AV.moment = null; AV.nudgeDay = null; AV.seen = new Set(); AV.opened = false; FAKE.log.length = 0; FAKE.peers = []; FAKE.state = { off: false, slots: [], last: [], intro: null, gone: null }; avClose() });
   const keep = await pg.evaluate(() => { window.ALL = GAMES.slice(); return ALL.length });
   // 不删球局（演示数据别处按 id 引用）：不要的挪到 60 天后
   const games = fn => pg.evaluate(f => { const test = new Function('g', 'c', 'return ' + f); GAMES.forEach(g => { g.__at = g.__at || g.starts_at; g.starts_at = g.__at; if (!test(g, V(g))) g.starts_at = new Date(+new Date(g.__at) + 60 * 864e5).toISOString() }); render() }, fn);
@@ -97,6 +97,8 @@ async function run(web) {
   const sheet = await txt('.av-sheet') || '';
   t('引荐弹层：时间、单打、区、两个按钮', /9:00|09:00/.test(sheet) && /单打/.test(sheet) && /Glen Iris/.test(sheet) && /想打，约这场/.test(sheet) && /略过/.test(sheet) && /查看资料/.test(sheet), sheet);
   t('引荐弹层：写明到几点有效、略过对方不知道', /不方便就略过，对方不会知道 · .*07:00 前有效/.test(sheet), sheet);
+  t('引荐弹层：开始时间可商量', /开始时间可在约上后商量/.test(sheet), sheet);
+  t('引荐弹层：一行见面理由（打过优先，没打过看水平差）', await pg.evaluate(() => { const w = document.querySelectorAll('.av-sheet .av-why'); return w.length <= 1 && avWhy({ id: 'nobody', utr: ME.ntrp + 0.3 }) === '水平跟你差不多' && avWhy({ id: 'nobody', utr: ME.ntrp + 1.2 }) === '' }));
   t('引荐弹层：不给距离公里数', !/km|公里/.test(sheet), sheet);
   await click('.av-sheet [data-av="yes"]');
   if (await pg.$('#sheet.show .pactsh,#mbg.show .pactsh')) t('球友约定弹层（演示账号）', false);
@@ -146,6 +148,28 @@ async function run(web) {
   await click('[data-av="again"]');
   t('沿用到下周 → 存上下一个同一天同一段', await pg.evaluate(() => { const p = FAKE.log.filter(x => x[0] === 'put').pop(); return !!p && JSON.stringify(p[2].slots) === JSON.stringify([{ day: avDay(6), part: 2 }]) }), await pg.evaluate(() => FAKE.log));
   await pg.evaluate(() => avClose()); await pg.settle(300);
+
+  // —— 和上次一样：只填进格子，不自动存 ——
+  await reset(); await pg.evaluate(() => { FAKE.state.last = [{ day: avDay(-1), part: 2 }] }); await load(); await pg.evaluate(() => avPick('status')); await pg.settle(400);
+  t('格子上方：和上次一样 · 周几哪段', /和上次一样 · .+下午/.test(await txt('.av-again') || ''), await txt('.av-sheet'));
+  await click('.av-again');
+  t('点了只填进格子，不写服务器', await pg.evaluate(() => AV.draft.size === 1 && !FAKE.log.some(x => x[0] === 'put')) && !(await pg.$('.av-again')));
+  await pg.evaluate(() => avClose()); await pg.settle(300);
+  await reset(); await pg.evaluate(() => { FAKE.state.slots = [{ day: avDay(3), part: 1 }]; FAKE.state.last = [{ day: avDay(-1), part: 2 }] }); await load(); await pg.evaluate(() => avPick('status')); await pg.settle(400);
+  t('已经有留着的时间：不出「和上次一样」', !(await pg.$('.av-again')));
+  await pg.evaluate(() => avClose()); await pg.settle(300);
+  // —— 打完两天内都问，第三天不问 ——
+  for (const [ago, want] of [[-2, 'played'], [-3, null]]) {
+    await reset(); await load();
+    const got = await pg.evaluate(a => { const PS = PARTS.slice(), GS = GAMES.map(g => ({ ...g }));
+      for (let i = PARTS.length - 1; i >= 0; i--) if (PARTS[i].user_id === ME.id) PARTS.splice(i, 1);
+      GAMES.forEach(g => { g.starts_at = new Date(+new Date(g.starts_at) + 60 * 864e5).toISOString() });
+      const g = GAMES.find(x => x.host_id !== ME.id && x.status === 'open'); g.starts_at = new Date(+dayAt(a, '14:00')).toISOString();
+      PARTS.push({ game_id: g.id, user_id: ME.id, status: 'approved', role: 'player' }); if (!PARTS.some(p => p.game_id === g.id && p.user_id === g.host_id && p.status === 'approved')) PARTS.push({ game_id: g.id, user_id: g.host_id, status: 'approved', role: 'host' });
+      localStorage.removeItem('nbq_avail'); AV.moment = null; NBQ_PROMPT.any = false; render(); const ev = AV.moment && AV.moment.ev;
+      PARTS.length = 0; PARTS.push(...PS); GAMES.forEach((x, i) => Object.assign(x, GS[i])); AV.moment = null; render(); return ev }, ago);
+    t(`打完 ${-ago} 天：${want ? '还问' : '不问了'}`, got === want, got);
+  }
 
   // —— 事后问一次：按球局现状自己算出来（申请没排上 / 局取消 / 昨天打完）；本次出过别的提示就不问 ——
   for (const [name, ev, set] of [['申请没排上', 'declined', 'rejected'], ['局取消', 'cancelled', 'cancelled'], ['昨天打完', 'played', 'played']]) {

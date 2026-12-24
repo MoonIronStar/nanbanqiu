@@ -10,13 +10,13 @@ const avBusyAt=k=>{const s=nbqAvailUnkey(k);return !!ME&&GAMES.map(V).some(c=>!c
 const avReady=()=>!!(AV.st&&!AV.st.off&&AV.key===avUserKey());
 // 本次打开出过别的提示 / 引导条正开着：留个时间的卡片和提示条都让路
 const avOtherPrompt=()=>!!((typeof nbqIntroShowing==='function'&&nbqIntroShowing())||(typeof NBQ_PROMPT!=='undefined'&&(NBQ_PROMPT.held||NBQ_PROMPT.any)));
-/* 事后问一次：申请没排上 / 局取消 / 昨天打完。同一件事只问一次（记在本机） */
+/* 事后问一次：申请没排上 / 局取消 / 打完两天内。同一件事只问一次（记在本机） */
 function avMoment(){
   if(AV.moment||!ME||!avReady())return;const mem=avMem();
   for(const c of GAMES.map(V)){let ev=null,at=c.start;
     if(c.mine==='rejected'&&c.status!=='cancelled')ev='declined';
     else if(c.status==='cancelled'&&!c.isHost&&(c.mine==='approved'||c.mine==='pending'))ev='cancelled';
-    else if(c.status!=='cancelled'&&(c.isHost||c.mine==='approved')&&c.end<NOW&&dOff(c.start)===-1&&c.appr.length>1){ev='played';at=new Date(+c.start+7*864e5)}
+    else if(c.status!=='cancelled'&&(c.isHost||c.mine==='approved')&&c.end<NOW&&(dOff(c.start)===-1||dOff(c.start)===-2)&&c.appr.length>1){ev='played';at=new Date(+c.start+7*864e5)}
     if(!ev||mem.done.includes(ev+':'+c.id))continue;
     const day=avIso(at),part=nbqAvailPartOf(avHour(at)),o=avOff(day);if(part===null)continue;const key=nbqAvailKey(day,part);
     if(nbqAvailAfter({on:true,ready:true,ev,attended:true,slotPassed:o<0||!avSlotOpen(o,part),marked:AV.sel.has(key),hasGame:avBusyAt(key),otherPrompt:avOtherPrompt(),today:avToday(),quietUntil:mem.quiet[ev]||0})!=='show')continue;
@@ -89,8 +89,8 @@ const AV_ACT={
   clear:()=>avPut(new Set()),
   take:b=>avTakeSlot(b.dataset.k),
   notNow:()=>{const m=avMem();if(AV.moment)m.quiet[AV.moment.ev]=avToday()+30;avMemSave(m);AV.moment=null;avPaint();toast('好的')},
-  again:()=>{const next=new Set(AV.sel);(AV.st.last||[]).forEach(s=>{const[y,m,d]=s.day.split('-').map(Number),day=new Date(Date.UTC(y,m-1,d+7)).toISOString().slice(0,10),o=avOff(day);if(o>=0&&avSlotOpen(o,s.part))next.add(nbqAvailKey(day,s.part))});
-    if(next.size===AV.sel.size){avPick('status');return}avPut(next)},
+  again:()=>{const next=new Set(AV.sel);avNextWeek().forEach(k=>next.add(k));if(next.size===AV.sel.size){avPick('status');return}avPut(next)},
+  same:b=>{avNextWeek().forEach(k=>{const el=document.querySelector(`.av-sheet .av-cell[data-k="${k}"]`);if(el&&!el.classList.contains('on'))avToggle(el,true)});b.remove()},
   notNext:()=>{const m=avMem(),l=AV.st.last||[];if(l.length)m.done.push('lapse:'+l[l.length-1].day);m.nudge.quietUntil=avToday()+30;avMemSave(m);avPaint();toast('好的。入口在“我的”里')},
   close:()=>avClose(),
   view:b=>{avEv('avail_found',{act:'view'});AV.sheet=null;INV_CLOSE();avOpenGame(b.dataset.g)},
