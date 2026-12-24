@@ -1,6 +1,9 @@
 /* ===== 一月看球：场次页、球员圈（#1006 §9 #16）=====
  * 整页下层：#/ao/s/<场次键>、#/ao/c/<球员键>（压一层历史，返回键 / 左上角退回）。画在 #aoView 里，打开时把首页内容藏起来，关上回到原来的滚动位置。
  * 底部「发帖」在 0613，「约一起看」在 #26。要去 / 关注人数读 GET /api/watch/summary（不用登录）。 */
+/* E2（梳理 v2 §4.2，开关 NBQ_AO_PLAY_ON：正式站默认关、测试库默认开）：场次页、搭子组页「看完约一场」→ 关掉看球页、打开发起球局（没登录先登录，openCreate 自己管） */
+const NBQ_AO_PLAY_ON=nbqFF('NBQ_AO_PLAY_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_ao_play');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'})());
+const aoPlayRow=()=>NBQ_AO_PLAY_ON&&typeof openCreate==='function'?'<button class="ao-next" data-ao="play"><b>看完约一场</b><span>发起球局，约球友打一场</span><i aria-hidden="true">›</i></button>':'';
 const AOV={key:null,state:'loading',posts:[],going:{},fans:{},y:0,depth:0,seq:0,post:null,to:null,draft:'',sending:false};
 const aoViewAt=()=>{const m=/^#\/ao\/([sct])\/([0-9a-z:_-]+)$/.exec(location.hash||'');return m?{t:m[1],k:m[2]}:null};
 const aoBar=(title,sub,right)=>`<div class="ao-gh"><button class="ao-back" data-ao="vback" aria-label="返回">‹</button><div><b>${esc(title)}</b>${sub?`<span>${esc(sub)}</span>`:''}</div>${right||''}</div>`;
@@ -16,7 +19,7 @@ function aoGoers(k){const me=AOM.attend.includes(k)?aoUid():null,n=Math.max(+AOV
 const aoFace=(id,me)=>av(id===me?ME:aoUserOf(AOF.profiles,id));
 function aoSessPage(doc,k){const s=(doc.sessions||[]).find(x=>x&&x.key===k);if(!s)return '';const p=aoSessionParts(k),tm=p.night?s.nightTime:s.dayTime,on=AOM.attend.includes(k),past=aoPast(k);
   return aoBar(aoSesShort(k),aoDayText(p.day)+(tm?' · '+tm+' 开场':''),on&&!past?`<button class="ao-inv" data-ao="invite" data-s="${esc(k)}">邀朋友</button>`:'')
-    +aoWhoRow(k)+(typeof aoCalRow==='function'?aoCalRow(k,null,tm?tm+' 开场，提前 2 小时提醒':'开场时间还没公布，先记下这天'):'')+`${aoFeedBody()}
+    +aoWhoRow(k)+aoPlayRow()+(typeof aoCalRow==='function'?aoCalRow(k,null,tm?tm+' 开场，提前 2 小时提醒':'开场时间还没公布，先记下这天'):'')+`${aoFeedBody()}
   ${on&&!past?aoComposeDock({session:k}):`<div class="ao-dock"><button class="ao-cta" data-ao="attend" data-s="${esc(k)}" aria-pressed="false"${past?' disabled':''}>${past?'已结束':'我要去这场'}</button></div>`}`}
 function aoWhoRow(k){const g=aoGoers(k);
   return `<button class="ao-who" data-ao="going" data-s="${esc(k)}"${g.n?'':' disabled'}>${g.ids.length?`<span class="ao-faces">${g.ids.slice(0,3).map(id=>aoFace(id,g.me)).join('')}</span>`:''}<span>${g.n?g.n+' 位球友要去':'还没有人'}</span>${g.n?'<i aria-hidden="true">›</i>':''}</button>`}
@@ -58,5 +61,6 @@ aoClicks.sess=b=>aoViewOpen('s',b.dataset.s);
 aoClicks.circle=b=>{const k=b.dataset.k;if(AO_SHEET_PUSHED)history.back();else{try{history.replaceState(null,'','#/ao')}catch(_){}aoSheetRoute()}setTimeout(()=>aoViewOpen('c',k),50)};
 aoClicks.swap=b=>{try{history.replaceState(null,'','#/ao/c/'+b.dataset.k)}catch(_){}aoViewRoute()};   // 换球员不多压一层历史
 aoClicks.vback=()=>aoViewClose();
+aoClicks.play=()=>{aoDrop();aoViewRoute();setTimeout(openCreate,80)};
 aoClicks.vreload=()=>{AOV.state='loading';aoViewDraw();aoViewLoad()};
 aoClicks.vday=b=>{const d=b.dataset.d;try{history.replaceState(null,'','#/ao')}catch(_){}aoViewRoute();setTimeout(()=>AO_TO.day(d),50)};
