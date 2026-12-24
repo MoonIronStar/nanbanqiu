@@ -48,7 +48,9 @@ function scrDraft(x){const cur=x.session.current,d={},at=k=>x.changes&&x.changes
 function scrChanges(x,d){const cur=x.session.current,ch={};for(const[k,v]of Object.entries(x.changes||{}))if(!SCR_EDIT.includes(k)&&!(k==='times'&&d.dow))ch[k]=v&&v.new;
   for(const k of SCR_EDIT){const was=cur[k]==null?'':String(cur[k]),v=String(d[k]==null?'':d[k]).trim();if(v===was)continue;
     ch[k]=v===''?(k==='access'||k==='visitors'?'unknown':null):k.startsWith('fee_')&&k!=='fee_note'?Number(v):v}
-  const r=scrSimple(cur.times);if(r&&d.dow&&(d.dow!==String(r.dow[0])||d.start!==(r.start||'')||d.end!==(r.end||'')))ch.times=[Object.assign({},r,{dow:[+d.dow],start:d.start||null,end:d.end||null})];return ch}
+  // 建议里带时间就以建议那条规则为底（起止日期、备注不丢）
+  const r=scrSimple(cur.times),sg=x.changes&&x.changes.times&&scrSimple(x.changes.times.new);
+  if(r&&d.dow&&(sg||d.dow!==String(r.dow[0])||d.start!==(r.start||'')||d.end!==(r.end||'')))ch.times=[Object.assign({},sg||r,{dow:[+d.dow],start:d.start||null,end:d.end||null})];return ch}
 function scrForm(x){const d=SCR.draft,f=(k,label,type)=>`<label style="display:block;margin:4px 0"><small>${label}</small> <input data-scr-f="${k}" type="${type||'text'}" value="${esc(d[k]||'')}"${type==='number'?' min="0" max="500" step="0.5"':''}></label>`,
     sel=(k,label,map)=>`<label style="display:block;margin:4px 0"><small>${label}</small> <select data-scr-f="${k}">${Object.entries(map).map(([v,t])=>`<option value="${v}"${String(d[k])===v?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
   return `<tr><td colspan="3">${d.dow?sel('dow','星期',Object.fromEntries(SCR_DOW.map((t,i)=>[String(i+1),'周'+t])))+f('start','开始','time')+f('end','结束','time'):'<p class="cap">时间规则：'+esc(scrTimes(x.session.current.times)||'没有')+'（多条规则在下面「俱乐部活动待核对」里处理）</p>'}
@@ -61,7 +63,10 @@ async function scrSave(){const x=(SCR.items||[]).find(k=>k.id===SCR.edit);if(!x|
 // 停这一次：写一条单场停办记录，再把这条提交标成处理过
 async function scrStop(x){const m=/\d{4}-\d{2}-\d{2}/.exec((x.evidence||{}).note||''),date=prompt('停哪一天（年-月-日）？',m?m[0]:'');if(!date)return;
   const r=await admApi('POST','/social/date',{no:x.session.no,date:date.trim(),change:'cancel'});if(r.status===401)return toLogin('登录已过期，请重新登录');
-  if(!r.ok)return admToast('没记上：'+realErr(r));await scrReview(x,'apply')}
+  if(!r.ok)return admToast('没记上：'+realErr(r));
+  if(x.op==='flag')return scrReview(x,'apply');
+  // 「说不办了」或带改动的提交不能跟着停场一起通过（通过 = 结束整场活动 / 改费用），留在队列里另外处理
+  admToast('这一次停办已记下；这条提交里还有别的内容，请另外通过或驳回');await scrLoad()}
 // 球友提交排最前，同一场的几条并排
 const scrOrder=xs=>{const key=x=>x.session?'s'+x.session.no:'v'+(x.venue&&x.venue.id),first=new Map();
   xs.slice().sort((a,b)=>(a.origin!=='user')-(b.origin!=='user')||String(a.created_at).localeCompare(String(b.created_at))).forEach(x=>{if(!first.has(key(x)))first.set(key(x),first.size)});
@@ -75,7 +80,7 @@ function scrRow(x,i,can){const b=SCR.busy.has(x.id)||SCR.bulk?' disabled':'',a=`
   return `<tr><td><b>${esc(x.venue&&x.venue.name||'')}</b><br><small style="color:var(--mut)">${esc(x.venue&&x.venue.suburb||'')} · ${what} · ${esc(x.origin==='machine'&&x.op==='flag'?'页面有变化 / 打不开':SCR_OP[x.op]||x.op)}</small>
       ${x.stale?'<br><small style="color:var(--warn)">提交以后活动又被改过</small>':''}${ev.kind==='club_confirmed'?'<br><small style="color:var(--g)">称已向俱乐部确认</small>':''}${old7?'<br><small style="color:var(--crit)">超过 7 天没处理</small>':''}<br><small style="color:var(--mut)">${who}</small></td>
     <td>${ch?`<table style="font-size:12px;margin:0 0 4px">${ch}</table>`:'<small style="color:var(--mut)">没有字段改动</small>'}${evs?`<small style="color:var(--mut)">依据：${evs}</small>`:''}</td>
-    <td><div class="rowacts"><button class="btn sm p" data-scr="apply" ${a}>通过</button>${cur?`<button class="btn sm" data-scr="edit" ${a}>改一改再通过</button><button class="btn sm" data-scr="stop" ${a}>停这一次</button>`:''}<button class="btn sm" data-scr="duplicate" ${a}>重复</button>
+    <td><div class="rowacts"><button class="btn sm p" data-scr="apply" ${a}>通过</button>${cur?`${x.op==='close'?'':`<button class="btn sm" data-scr="edit" ${a}>改一改再通过</button>`}<button class="btn sm" data-scr="stop" ${a}>停这一次</button>`:''}<button class="btn sm" data-scr="duplicate" ${a}>重复</button>
       <select data-scr-reason="${i}"${b}>${SCR_REASON.map(([k,t])=>`<option value="${k}">${esc(t)}</option>`).join('')}</select><button class="btn sm" data-scr="reject" ${a}>驳回</button></div></td></tr>`+(SCR.edit===x.id&&cur?scrForm(x):'')}
 function scrCard(){if(SCR.items===null&&!SCR.err&&!SCR.loading)scrLoad();else if(!SCR.loading&&!SCR.bulk&&!SCR.edit&&Date.now()-SCR.loadedAt>30000)scrLoad();
   const imp=(SCR.items||[]).filter(x=>x.origin==='import').length,can=realCan('venue.review');

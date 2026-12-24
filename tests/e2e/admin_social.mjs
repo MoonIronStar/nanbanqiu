@@ -110,6 +110,14 @@ try {
   await q(`delete from venue_session_dates`); await reload(p); await goPage(p, 'review');
   await until(() => has('[data-scr="stop"]')); answers.length = 0; answers.push(today); await p.click('[data-scr="stop"] >> nth=0');
   T('停这一次：记单场停办，这条提交标成处理过', await until(async () => +(await one(`select count(*)::int n from venue_session_dates where change='cancel'`)).n === 1 && (await one(`select status from venue_suggestions where id=$1`, [g2.id])).status === 'applied'));
+  const g3 = await sugg('close', {}, { kind: 'other', note: '停办' }, '1 hour');
+  await q(`delete from venue_session_dates`); await reload(p); await goPage(p, 'review');
+  await until(() => has('[data-scr="stop"]'));
+  T('「说不办了」的提交不给「改一改」', !(await has('[data-scr="edit"]')));
+  answers.length = 0; answers.push(today); await p.click('[data-scr="stop"] >> nth=0');
+  T('对「说不办了」点停这一次：只记单场，活动不结束、提交还在队列', await until(async () => +(await one(`select count(*)::int n from venue_session_dates where change='cancel'`)).n === 1)
+    && (await p.waitForTimeout(600), (await one(`select status from venue_sessions where id=$1`, [sid])).status !== 'ended') && (await one(`select status from venue_suggestions where id=$1`, [g3.id])).status === 'pending');
+  T('补来源按网址认种类', await p.evaluate(() => ['https://www.facebook.com/x', 'https://instagram.com/x', 'https://play.tennis.com.au/x', 'https://a.org/t.pdf', 'https://www.monash.vic.gov.au/x', 'https://notfacebook.com/', 'https://club.org.au/'].map(svrKind).join()) === 'facebook,instagram,clubspark,pdf,council,club_site,club_site');
   T('全程没有页面错误', !pe.length, pe); await ctx.close();
 } catch (e) { fail++; console.log('FAIL 异常 ' + (e.stack || e).toString().slice(0, 800)) }
 finally { try { await br?.close() } catch (_) { } try { srv?.close() } catch (_) { } try { await su?.end() } catch (_) { } c.stop() }
