@@ -24,6 +24,23 @@ export function wipLine(prs, now = Date.now()) {
   return `${people}；⚠ 草稿超 ${STALE_DAYS} 天 ${stale.length} 个，最老：${list}（合掉 / 关掉 / 在 PR 写清在等什么${adr}）`;
 }
 
+// ③ 开新分支前的在制品闸门（复盘 12-24 L1，台账 R034）：草稿也算；叠层按 base → head 链算深度（直接基于 main 是 0 层）。
+//   12-21 至 12-24 开着 114 个（草稿 111），叠层最深 12：上限只数非草稿时看不出来。默认只提示；NBQ_WIP_MODE=block 才拦（数字等 owner-todo session-budget-rules）。
+export const WIP_MAX = 8, STACK_MAX = 3;
+export function stackDepths(prs) {
+  const base = new Map(); for (const p of prs || []) if (p?.head?.ref) base.set(p.head.ref, { b: p.base?.ref, n: p.number });
+  const depth = (ref, seen = new Set()) => { const x = base.get(ref); if (!x || !x.b || x.b === 'main' || seen.has(ref)) return 0; seen.add(ref); return 1 + depth(x.b, seen); };
+  return new Map([...base].map(([ref, x]) => [x.n, depth(ref)]));
+}
+export function wipGate(prs, me, { max = WIP_MAX, stack = STACK_MAX } = {}) {
+  if (!Array.isArray(prs) || !me) return { over: false, lines: [] };
+  const mine = prs.filter(p => p?.user?.login === me), d = stackDepths(prs), lines = [];
+  const deep = mine.map(p => [p.number, d.get(p.number) || 0]).filter(([, k]) => k > stack).sort((a, b) => b[1] - a[1]);
+  if (mine.length >= max) lines.push(`⚠️ 你开着 ${mine.length} 个 PR（含草稿 ${mine.filter(p => p.draft).length} 个，上限 ${max}）：先合掉 / 关掉旧的再开新的（复盘 12-24 L1）`);
+  if (deep.length) lines.push(`⚠️ 你有 ${deep.length} 个 PR 叠得超过 ${stack} 层（最深 #${deep[0][0]} 第 ${deep[0][1]} 层）：先从底层往上合，别再往上叠`);
+  return { over: lines.length > 0, lines };
+}
+
 // 墨尔本今天的年月日（排期按墨尔本日期，和 handoff_check 的上线倒计时一致）
 const melDate = now => { const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now)).split('-').map(Number); return Date.UTC(y, m - 1, d); };
 
@@ -44,10 +61,16 @@ export function weekLine(body, now = Date.now()) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {   // 路径带中文（如「文稿/南伴球」）时 import.meta.url 是转义过的，不能手拼 file://
   const arg = process.argv[2];
-  if (arg !== '--wip' && arg !== '--week') { console.log('用法：… | node tools/lib/wip_stale.mjs --wip|--week'); process.exit(2); }
+  if (arg !== '--wip' && arg !== '--week' && arg !== '--gate') { console.log('用法：… | node tools/lib/wip_stale.mjs --wip|--week|--gate <账号>'); process.exit(2); }
   let input = ''; for await (const c of process.stdin) input += c;
   const now = process.env.NBQ_NOW ? Date.parse(process.env.NBQ_NOW) : Date.now();
   let out = '';
+  if (arg === '--gate') {   // new_branch.sh 用：输入是多页 pulls 拼成的数组；超限只提示，NBQ_WIP_MODE=block 且没写 NBQ_WIP_OVER 才退出 3
+    let g = { over: false, lines: [] }; try { g = wipGate(JSON.parse(input), process.argv[3]); } catch { }
+    g.lines.forEach(l => console.log(l));
+    if (g.over && process.env.NBQ_WIP_OVER) console.log(`ℹ️ 超限放行：${process.env.NBQ_WIP_OVER}（写进 PR 描述）`);
+    process.exit(g.over && process.env.NBQ_WIP_MODE === 'block' && !process.env.NBQ_WIP_OVER ? 3 : 0);
+  }
   if (arg === '--week') out = weekLine(input, now);
   else { try { out = wipLine(JSON.parse(input), now); } catch { out = ''; } }
   if (out) console.log(out);
