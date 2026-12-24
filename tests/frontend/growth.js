@@ -78,7 +78,7 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       const n0 = await pg.evaluate(() => Date.now()), g0 = { id: id(905), share_code: 'G5', starts_at: new Date(n0 - 3 * 36e5).toISOString(), duration_min: 90, venue_id: VENUES[0].id, game_type: 'doubles', capacity: 4, host_id: ME, status: 'open', utr_min: 4, utr_max: 5 };
       S.games = [g0]; S.parts = [{ game_id: g0.id, user_id: ME, role: 'host', status: 'approved' }, { game_id: g0.id, user_id: KEN, role: 'player', status: 'approved' }]; await pg.evaluate(() => nbqRefresh()); await pg.waitForTimeout(300);
       const r0 = await row(g0.id); await done(g0.id);
-      T(tag('D10 开关关：详情行与「好了」照旧（关卡、无第二步），行变「你的赛后记录」'), /^第 \d+ 场打完啦 顺手记一下 · 只有你知道$/.test(r0) && (await layer()) === '' && !(await pg.evaluate(() => !!document.querySelector('.rc2'))) && (await row(g0.id)) === '你的赛后记录 已保存 · 7 天内可以修改', [r0, await layer(), await row(g0.id)]);
+      T(tag('D10 开关关：详情行与「好了」照旧（关卡、无第二步），行变「你的赛后记录」'), /^第 \d+ 场打完啦 顺手记一下 · 打完 7 天内可填$/.test(r0) && (await layer()) === '' && !(await pg.evaluate(() => !!document.querySelector('.rc2'))) && (await row(g0.id)) === '你的赛后记录 已保存 · 7 天内可以修改', [r0, await layer(), await row(g0.id)]);
       T(tag('不读 /api/growth'), S.gets === 0, S.log);
       T(tag('没有入口'), await pg.evaluate(W => W ? !document.querySelector('#tabs [data-tab="growth"]') : (go('me'), !document.querySelector('[data-a="szGo"]')), W));
       T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close(); continue }
