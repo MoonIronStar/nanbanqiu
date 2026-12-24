@@ -31,6 +31,9 @@ T('钩子：PreToolUse gh pr view → deny JSON', /"deny"/.test(run(JSON.stringi
 T('钩子：垃圾输入 → 退出 0 无输出', (r => r.status === 0 && !r.stdout)(run('{bad')));
 // 查重
 const items = [{ tag: '开着 #281', text: 'ci_wait 提示 修复 fix-ci-wait' }, { tag: 'main abc1234', text: '头像上传' }];
+T('12-24 L7：分支名前缀（claude、feat…）不算关键词', O.dupHits(['claude', 'feat'], [{ tag: 'x', text: 'claude/abc feat(x)' }]).length === 0 && O.dupHits(['claude', '引导条'], [{ tag: 'x', text: 'claude/a 首页引导条' }]).length === 1);
+{ const now = Date.parse('2026-12-24T00:00:00Z'), ago = d => new Date(now - d * 864e5).toISOString();
+  T('12-24 L7：草稿等了几天写进标签', /草稿·3 天没动/.test(O.dupTag({ number: 1591, draft: true, updated_at: ago(3) }, now)) && O.dupTag({ number: 2, draft: true, updated_at: ago(0.2) }, now) === '开着 #2[草稿]' && O.dupTag({ number: 3, draft: false, updated_at: ago(9) }, now) === '开着 #3'); }
 T('--dup 按关键词命中（不分大小写、短词忽略）', O.dupHits(['CI_WAIT'], items).length === 1 && O.dupHits(['x'], items).length === 0 && O.dupHits(['头像'], items)[0].tag.startsWith('main'));
 // 用量统计（自动出 §十 第 1 步的数）+ 按上下文大小提醒
 const R = await import(pathToFileURL(path.join(DIR, 'tools/lib/token_report.mjs')));
