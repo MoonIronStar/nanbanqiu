@@ -35,6 +35,7 @@ permissions:
   actions: read
   checks: read             # 12-06（#522）：周报「影子捕获账」读测试任务的注解
   pull-requests: read
+  issues: read             # 12-25（复盘 12-24 §11 T3）：周报读看板评论和 #349 会话用量台账
 
 jobs:
   report:
@@ -47,6 +48,7 @@ jobs:
           sparse-checkout: |
             tools/weekly_metrics.mjs
             tools/lib/repo.mjs
+            tools/lib/wip_stale.mjs
             docs/演练记录.md
             tests/spec/release_contract.json
           sparse-checkout-cone-mode: false
