@@ -27,6 +27,11 @@ const MOM_REG={
   surface:()=>({lv:2,th:'trail',o:{size:1},t:'三种场地',s:'硬地、红土、草地都有你的脚印',b:['surface']}),
   explorer:()=>({lv:2,th:'trail',o:{size:1},t:'探了 5 个球场',s:'这座城市的球场，你认得越来越多',b:['explorer']}),
   streak:()=>({lv:2,th:'trail',o:{size:1},t:'连着四周见到你',s:'球场记得这个月的你',b:['streak']}),
+  partner:m=>{const n=+m.data.n;return{lv:n>=10?2:1,th:'meet',t:`和 ${m.data.name} 的第 ${n} 场`,s:n>=10?'有个固定的球伴了':'越打越熟了',b:n>=10?['partner']:undefined}},
+  buddy:m=>({lv:2,th:'meet',t:'你们现在是球友了',s:`和 ${m.data.name}`}),
+  pin:m=>({lv:2,th:'give',t:m.data.layer==='wall'?'你标的这面墙，上地图了':'你标的这处，上地图了',s:(m.data.name||m.data.suburb||'后来的球友能找到它')}),
+  mapper:()=>({lv:2,th:'give',t:'这张地图，有一角是你画的',s:'你标的 5 个点都通过了'}),
+  pin_post:m=>({lv:1,th:'give',t:'有球友在你标的点打过了',s:m.data.name||m.data.suburb||''}),
   level:m=>{const i=Math.max(0,Math.min(JOURNEY.length-1,(+m.data.level||1)-1)),j=JOURNEY[i];return{lv:i>=4?3:2,th:'trail',o:{size:i>=4?4:2},t:`Lv${i+1} ${j.n}`,s:j.d}}};
 const momKey=()=>'nbq_mom_seen_'+(ME?ME.id:'');
 function momPending(){try{const a=JSON.parse(localStorage.getItem(momKey())||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}}
