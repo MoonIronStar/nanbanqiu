@@ -114,6 +114,7 @@ T('通知：爽约申诉结果不要求球局已读入（#195）', X.nbqNtfList(
 let nl = X.nbqNtfList(NR, 'me', new Set(['g1']));
 T('通知：只留有球局文案的种类，邀约 / 徽章 / 赛后（第 6 轮）和球局不在内存里的先不显示', nl.map(n => n.id).join() === '7,6', nl);
 T('通知：字段对上前台（from = 触发的人，at 毫秒，read 看 read_at，id 是数字）', nl[0].from === 'u2' && nl[0].user_id === 'me' && nl[0].at === Date.parse('2026-10-30T01:00:00Z') && nl[0].read === false && nl[1].read === true && typeof nl[0].id === 'number', nl);
+T('通知：有球友反馈你没到场要进通知列表（不然没开推送的人无从申诉）；球局没读入时先补读', X.nbqNtfList([{ id: '91', kind: 'noshow', game_id: 'g1', created_at: '2027-01-01T00:00:00Z' }], 'me', new Set(['g1'])).length === 1 && X.nbqNtfNeedGames([{ id: '91', kind: 'noshow', game_id: 'g9' }], new Set(['g1'])) === true);
 T('通知：服务器给的已读不用再同步，未读的本地点开后才要同步', X.nbqUnsyncedReads(nl).length === 0 && X.nbqUnsyncedReads([{ ...nl[0], read: true }, nl[1]]).join() === '7');
 T('通知：本地自造的（没有 srv）不参与同步', X.nbqUnsyncedReads([{ id: 101, read: true }]).length === 0);
 T('通知：有指向内存里没有的球局的 → 需要先补读球局；邀约 / 徽章不算', X.nbqNtfNeedGames(NR, new Set(['g1'])) === true && X.nbqNtfNeedGames(NR.slice(0, 5), new Set(['g1'])) === false);
