@@ -206,6 +206,12 @@ try {
   r = await call('GET', '/api/me/after', tH); T('赛后读回：别人的偏好看不到（只返回自己的）', r.s === 200 && !r.j.prefs.some(x => x.target_id === H), r.j);
   r = await call('GET', '/api/me/after', null); T('赛后读回：没登录 → 401', r.s === 401, r);
   r = await call('PUT', `/api/players/${H}/pref`, tP, { pref: 'love' }); T('偏好：值不对 → 422 invalid', r.s === 422 && r.j.error === 'invalid', r);
+  const mine = async () => (await call('GET', '/api/me/after', tP)).j.prefs.find(x => x.target_id === H);
+  r = await call('PUT', `/api/players/${H}/pref`, tP, { pref: 'less', reason: 'level', mute: false }); let got = await mine(); T('偏好：少遇到带原因、不静音 → 读回', r.s === 200 && got.reason === 'level' && got.mute_dm === false, [r, got]);
+  r = await call('PUT', `/api/players/${H}/pref`, tP, { pref: 'less', mute: true }); got = await mine(); T('偏好：勾静音、没选原因', r.s === 200 && got.reason === null && got.mute_dm === true, [r, got]);
+  r = await call('PUT', `/api/players/${H}/pref`, tP, { pref: 'less' }); got = await mine(); T('偏好：旧写法（不带 mute）少遇到仍静音', r.s === 200 && got.mute_dm === true, [r, got]);
+  r = await call('PUT', `/api/players/${H}/pref`, tP, { pref: 'less', reason: 'bogus', mute: false }); T('偏好：原因不对 → 422', r.s === 422 && r.j.error === 'invalid', r);
+  r = await call('PUT', `/api/players/${H}/pref`, tP, { pref: 'more' });
   r = await call('PUT', `/api/players/${P}/pref`, tP, { pref: 'more' }); T('偏好：对自己 → 422 invalid', r.s === 422, r);
   r = await call('POST', `/api/players/${H}/kudos`, tP, { game_id: G }); T('好评：没一起打过 → 4xx（不是 200）', r.s >= 400 && r.s < 500, r);
   r = await call('POST', `/api/players/${H}/kudos`, tP, {}); T('好评：缺 game_id → 422', r.s === 422);

@@ -18,11 +18,12 @@
   "optimistic"
  ],
  "max": {
-  "writes": 31,
+  "writes": 32,
   "direct": 32,
   "texts": 10
  },
  "writes": [
+  {"file": "src/shared/script/0641-没打成_我没去.js", "ctx": ",kind){ if(nbqOn()){const d=await nbqWrite(", "name": "coSave", "key": "'co'+gid", "verb": null, "mode": "pending", "silent": true, "why": "确认弹层里点一次即写，成败都有回执或提示；开关后功能，本轮不接状态胶囊", "wave": "never"},
   {
    "file": "src/shared/script/0495-接口调用.js",
    "ctx": "per'}; const nbqPatchMe=(key,body)=>nbqWrite(",
@@ -234,7 +235,7 @@
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
-   "ctx": "howAppeal(gid,reason){const d=await nbqWrite(",
+   "ctx": "peal(gid,reason,note){const d=await nbqWrite(",
    "name": "nsa",
    "key": "'nsa'+gid",
    "verb": "发送中…",
@@ -245,7 +246,7 @@
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
-   "ctx": "ion nbqPrefSet(uid,v){const d=await nbqWrite(",
+   "ctx": "nbqPrefSet(uid,v,opt){const d=await nbqWrite(",
    "name": "pref",
    "key": "'pref'+uid",
    "verb": "设置中…",

@@ -35,7 +35,9 @@ try {
   T('申诉成立 → 200；这次爽约不再计入', r.s === 200 && !(await counted(G1, A.id)), r);
   T('记了处理人、时间、备注', !!(await one(`select 1 from noshow_appeals a join admin_users d on d.id=a.decided_by where a.game_id=$1 and a.user_id=$2 and a.status='upheld' and a.decided_at is not null and a.admin_note='聊天记录显示到了' and d.email='ops@x.com'`, [G1, A.id])));
   T('留痕：report.handle noshow:…', !!(await one(`select 1 from admin_audit_log where action='report.handle' and target=$1 and detail->>'status'='upheld'`, ['noshow:' + G1 + ':' + A.id])));
+  T('结果通知本人一条（#195），带球局', (await q(`select 1 from notifications where user_id=$1 and kind='noshow_result' and game_id=$2`, [A.id, G1])).rowCount === 1);
   r = await h({ game: await code(G1), no: A.no, status: 'rejected' }); T('重复处理 → 409', r.s === 409 && r.j.error === 'state_changed', r);
+  T('重复处理没有再发通知', (await q(`select 1 from notifications where user_id=$1 and kind='noshow_result'`, [A.id])).rowCount === 1);
   r = await h({ game: await code(G2), no: B.no, status: 'rejected' }); T('申诉不成立 → 200；重新计入', r.s === 200 && await counted(G2, B.id), r);
   r = await call('GET', '/admin/api/appeals?view=done', { cookie: as.operator });
   T('最近处理：2 条，带处理人名字', r.j.appeals.length === 2 && r.j.appeals.every(x => x.decided_by_name === 'ops'), r.j);
@@ -46,5 +48,15 @@ try {
   r = await h({ game: await code(G2), no: B.no, status: 'upheld' }, as.viewer); T('只读处理 → 403', r.s === 403, r);
   for (const b of [{ game: 'AP001', no: '1', status: 'upheld' }, { game: 'AP001', no: A.no, status: 'pending' }, { game: '', no: A.no, status: 'upheld' }, { game: 'AP001', no: A.no, status: 'upheld', note: 'x'.repeat(201) }])
     { r = await h(b); T('参数不合法 → 422 ' + JSON.stringify(b).slice(0, 60), r.s === 422, r) }
+  // 打完之后 P1-5 / 场景 8（迁移 20270137）：补充说明要存下来给运营看；两人局双方互相标了没来要提示
+  const G5 = (await one(`insert into games(share_code,host_id,venue_id,starts_at,duration_min,game_type,capacity,utr_min,utr_max,status,visibility) values ('AP005',$1,$2,now()-interval '2 days',90,'singles',2,3,6,'open','public') returning id`, [H.id, V])).id;
+  for (const u of [H, B]) await q(`insert into game_participants(game_id,user_id,role,status,decided_at) values ($1,$2,$3,'approved',now()-interval '3 days') on conflict do nothing`, [G5, u.id, u === H ? 'host' : 'player']);
+  await q(`insert into noshow_reports(game_id,target_id,reporter_id) values ($1,$2,$3),($1,$3,$2)`, [G5, B.id, H.id]);
+  await q(`with s as materialized (select set_config('nbq.uid',$1,true) x) select api_noshow_appeal($2::uuid,'other','  路上出了车祸  ') from s`, [B.id, G5]);
+  r = await call('GET', '/admin/api/appeals', { cookie: as.operator });
+  const mine = r.j.appeals.find(x => x.share_code === 'AP005');
+  T('申诉的补充说明存下来、后台看得到（去掉首尾空格）', mine && mine.note === '路上出了车祸', mine);
+  T('两人局互标：列表标出来', mine && mine.mutual === true, mine);
+  T('双打里的反馈不算互标', (await call('GET', '/admin/api/appeals?view=done', { cookie: as.operator })).j.appeals.every(x => x.mutual === false));
   await K.done();
 } catch (e) { await K.done(e) }

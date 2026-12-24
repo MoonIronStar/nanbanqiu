@@ -13,9 +13,9 @@
 const NR_PLAT=typeof renderPop==='function'?'desktop':'mobile',NR_OTHER=NR_PLAT==='mobile'?'desktop':'mobile';
 var NR_LOG=[],NR_Q=[],NR_AWAY=false,NR_EXTRA=null;
 const NR_URGENT=new Set(['soon','game_cancelled','changed','postponed','unfilled','unfilled_end']);
-const NR_LOW=new Set(['recap','follow_game','badge','levelup','reopen','invite_expired','noshow']);
+const NR_LOW=new Set(['recap','follow_game','badge','levelup','reopen','invite_expired','noshow','noshow_result']);
 const NR_GO=new Set(['soon','game_cancelled','changed','postponed']);
-const NR_SYS=new Set(['soon','noshow','badge','levelup','unfilled','unfilled_end']);
+const NR_SYS=new Set(['soon','noshow','noshow_result','badge','levelup','unfilled','unfilled_end']);
 function nrDev(u){if(!u)return{mobile:{},desktop:{}};u.dev=u.dev||{mobile:{push:!!u.pushOK,active:false},desktop:{push:false,active:false}};
   if(u!==ME){u.dev.mobile.push=!!u.pushOK;u.dev.desktop.push=false;u.dev.mobile.active=u.dev.desktop.active=false}if(u===ME){const d=u.dev[NR_PLAT];d.push=!!PUSH.enabled&&!(typeof ENV!=='undefined'&&ENV==='wechat');d.active=document.visibilityState==='visible'&&!NR_AWAY}return u.dev}
 // 城市当地时间的小时（CITY.tz）
@@ -27,7 +27,7 @@ function nrPri(n){if(NR_URGENT.has(n.kind))return 0;if(NR_LOW.has(n.kind))return
 function nrStale(n){if(n.read)return'已经看过';const g=nrGame(n),now=Date.now();
   if(n.from&&n.user_id&&blockedPair(n.user_id,n.from))return'有屏蔽关系';
   if(g){if(g.status==='cancelled'&&n.kind!=='game_cancelled')return'球局已取消';
-    const st=+new Date(g.starts_at);if(st<=now&&!(LATE_KINDS.includes(n.kind)&&now<st+LATE_JOIN)&&!['unfilled_end','recap','noshow','game_cancelled','badge','levelup'].includes(n.kind))return'已经开打';
+    const st=+new Date(g.starts_at);if(st<=now&&!(LATE_KINDS.includes(n.kind)&&now<st+LATE_JOIN)&&!['unfilled_end','recap','noshow','noshow_result','game_cancelled','badge','levelup'].includes(n.kind))return'已经开打';
     if(n.kind==='request'&&!PARTS.some(p=>p.game_id===g.id&&p.user_id===n.from&&p.status==='pending'))return'申请已处理';
     if(n.kind==='soon'&&!PARTS.some(p=>p.game_id===g.id&&p.user_id===n.user_id&&p.status==='approved'))return'已不在这局';
     if(n.kind==='reopen'&&(V(g).spots<=0||PARTS.some(p=>p.game_id===g.id&&p.user_id===n.user_id&&['pending','approved'].includes(p.status))))return'已经没有空位或已报名';
