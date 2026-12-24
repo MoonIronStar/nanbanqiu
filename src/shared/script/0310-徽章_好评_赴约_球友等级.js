@@ -40,9 +40,12 @@ const BDG_UNIT2={kudos:'次好评'};
 // ---------- 统计（替换原来的 stats）----------
 // 真实模式（游戏化 P0a）：场次 / 组局 / 好评人数用服务器按全部历史算的数（本机只读近 60 天、收不到别人给的好评）；读入之后才结束的球局在上面加。
 //   localOnly = 只按本机数据算（0300 用它分清「历史上早就达成」和「刚达成」）。演示数据没有这些字段，走原来的算法
+//   判断庆祝时 grPlayed 可能被外层截短（打完满 48 小时才庆祝）：服务器数里含、但本机此刻不算的场次要扣掉。grPlayedAll = 没被外层改过的原函数
+const grPlayedAll=grPlayed;
 stats=function(uid,localOnly){const u=U(uid);const b=u.base||{},played=grPlayed(uid),hosted=played.filter(g=>g.host_id===uid),srv=!localOnly&&Number.isFinite(u.played),k=srv?{n:u.kudos||0,from:u.kudos||0}:grKudos(uid),ns=grNoshow(uid);
-  const later=srv?played.filter(g=>rcEnd(g)>u.stats_at):[];
-  const s={srv,played:srv?u.played+later.length:(b.played||0)+played.length,hosted:srv?(u.hosted||0)+later.filter(g=>g.host_id===uid).length:(b.hosted||0)+hosted.length,kudos:k.n,kudosFrom:k.from,streak:Math.max(b.streak||0,bdgStreak(uid)),invites:b.invites||0,
+  const later=srv?played.filter(g=>rcEnd(g)>u.stats_at):[],now=new Set(played),held=srv?grPlayedAll(uid,u.stats_at).filter(g=>!now.has(g)):[];
+  const hostN=list=>list.filter(g=>g.host_id===uid).length;
+  const s={srv,played:srv?Math.max(0,u.played+later.length-held.length):(b.played||0)+played.length,hosted:srv?Math.max(0,(u.hosted||0)+hostN(later)-hostN(held)):(b.hosted||0)+hosted.length,kudos:k.n,kudosFrom:k.from,streak:Math.max(b.streak||0,bdgStreak(uid)),invites:b.invites||0,
     night:(b.night||0)+played.filter(g=>grMin(new Date(g.starts_at))>=GR.NIGHT).length,early:(b.early||0)+played.filter(g=>grMin(new Date(g.starts_at))<=GR.EARLY).length,
     surfaces:Math.max(b.surfaces||0,new Set(played.map(g=>VEN[g.venue_id].surface).filter(x=>x!=='synthetic')).size),clubs:Math.max(b.clubs||0,new Set(played.map(g=>g.venue_id)).size)};
   const vc={};played.forEach(g=>vc[g.venue_id]=(vc[g.venue_id]||0)+1);s.topClub=Object.keys(vc).sort((a,c)=>vc[c]-vc[a])[0]||null;
