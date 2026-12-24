@@ -7,6 +7,10 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 const MIGS = fs.readdirSync(path.join(DIR, 'server/migrations')).filter(f => /^2027010[12]_venue_social_seed(_\d+|_owner)\.sql$/.test(f)).map(f => f.slice(0, -4)).sort();
 let gen = '';
+const { checkVerified } = await import(pathToFileURL(path.join(DIR, 'server/seed/social_seed.mjs')));
+{ const v = r => checkVerified([{ key: 'E12-01', source_url: 'https://club.example.org/social', ...r }]);
+  T('核对批次：官方来源过', !v({}).length && !v({ source_url: 'https://play.tennis.com.au/x/SocialTennis' }).length);
+  T('核对批次：第三方站、总会首页和短链、会所、没有来源都报错', [{ source_url: 'https://www.melbourneplaygrounds.com.au/x' }, { source_url: 'https://playsport.com/x' }, { join_url: 'https://www.tennis.com.au/' }, { source_url: 'https://tennis.com.au/sometc' }, { how_to_join: '到会所登记' }, { source_url: '' }].every(r => v(r).length === 1)); }
 try { gen = execFileSync('node', [path.join(DIR, 'server/seed/social_seed.mjs'), '--check'], { encoding: 'utf8' }); T('生成器校验：数据 0 问题、迁移和数据一致', true) }
 catch (e) { T('生成器校验：数据 0 问题、迁移和数据一致', false, (e.stdout || '') + (e.stderr || '')) }
 const want = {}; for (const m of gen.matchAll(/一致 · (\d{8}_\w+)：球场 (\d+)、来源 (\d+)、活动 (\d+)、时间 (\d+)/g)) want[m[1]] = m.slice(2).map(Number);
