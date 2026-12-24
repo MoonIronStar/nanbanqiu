@@ -89,7 +89,7 @@ function avEmptyHTML(o,keep){const d=avDay(o),mine=[...AV.sel].map(nbqAvailUnkey
     title=p?avSlotName(nbqAvailKey(p.day,p.part))+'，有人也想打':`${o===0?'今天':o===1?'明天':avDayName(d)}还没有局`,
     sub=mine.length?`你${mine.join('、')}有空，有合适的会告诉你`:p?'水平跟你差不多':'选好有空时间，有合适的球友就告诉你',
     go=mine.length?'改时间':p?'我也有空':AV.sel.size?'加上这天':'选我有空的时间';
-  return `<div class="av-card av-empty"><b>${title}</b><p>${sub}</p><button type="button" class="btn ${mine.length?'btn-s':'btn-p'}" data-av="pickDay" data-day="${o}"${p?` data-pre="${nbqAvailKey(p.day,p.part)}"`:''}>${go}</button><button type="button" class="btn btn-link av-alt" data-a="create">发起球局</button>${keep||''}</div>`}
+  return `<div class="av-card av-empty">${avGlyph([o%7,o%7+14])}<b>${title}</b><p>${sub}</p><button type="button" class="btn ${mine.length?'btn-s':'btn-p'}" data-av="pickDay" data-day="${o}"${p?` data-pre="${nbqAvailKey(p.day,p.part)}"`:''}>${go}</button><button type="button" class="btn btn-link av-alt" data-a="create">发起球局</button>${keep||''}</div>`}
 // 点开满员的局：这个时间我有空（页面上主按钮是「看看附近其他球局」，这里只用次要样式）
 function avFullHTML(c){const o=avOff(avIso(c.start)),p=nbqAvailPartOf(avHour(c.start));if(o<0||p===null||!avSlotOpen(o,p))return'';
   const k=nbqAvailKey(avIso(c.start),p),has=AV.sel.has(k);

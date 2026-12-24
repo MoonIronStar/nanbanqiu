@@ -29,7 +29,8 @@
 .av-glyph{display:grid;grid-template-columns:repeat(7,5px);gap:3px;flex:none}
 .av-glyph i{width:5px;height:5px;border-radius:50%;background:var(--line)}
 .av-glyph i.a{background:var(--g)}
-.av-empty{text-align:center;padding:40px 20px 12px}
+.av-empty{text-align:center;padding:30px 20px 12px}
+.av-empty .av-glyph{justify-content:center;margin-bottom:16px}
 .av-empty b{font-size:17px}
 .av-empty p{font-size:13px;line-height:1.6;color:var(--mut,#667085);margin:8px 0 20px}
 /* 空日的主按钮跟站里别处空状态（.none-go）一个样子：随字宽的圆角药丸，不撑满整卡 */
