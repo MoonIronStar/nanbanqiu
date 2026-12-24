@@ -17,6 +17,7 @@ T('没给 PR 号 → 退出 2 并给用法', r2.status === 2 && /用法/.test(r2
 T('两个 PR 号 → 退出 2', r3.status === 2 && /多余参数/.test(r3.stdout), r3.stdout);
 for (const f of ['--dry', '--check']) { const r = await run('9', f); T(`${f} 被认（已合并的 PR → 退出 0，无事可做）`, r.status === 0 && /已合并/.test(r.stdout), r.stdout + r.stderr) }
 T('旗标可放在 PR 号前', (await run('--dry', '9')).status === 0);
+{ const r = await run('9', '--stack', '--dry'); T('12-25 --stack 被认：--dry 只列链、只检查底层（已合并 → 退出 0）', r.status === 0 && /合并列车/.test(r.stdout) && /已合并/.test(r.stdout), r.stdout + r.stderr); }
 const src = fs.readFileSync(SH, 'utf8'), at = re => src.search(re);
 const dry = at(/if \[ "\$DRY" = 1 \]/), hdr = at(/将合并 #\$N/), ready = at(/pr_state\.sh "\$N" ready/), push = at(/else sync_pr; fi/), merge = at(/bash tools\/pr_merge\.sh "\$N"; rc/);
 T('--dry 分支在转 Ready / 推 / 合并之前', dry > 0 && dry < ready && dry < push && dry < merge, { dry, ready, push, merge });
@@ -161,4 +162,8 @@ await Promise.all([0, 1, 2, 3].map(async () => { while (next < Q.length) { const
 Q.forEach((c, i) => c.check(out[i]));
 for (const p of Object.values(SEEDS)) fs.rmSync((await p).d, { recursive: true, force: true });
 fs.rmSync(bin, { recursive: true, force: true });
+{ const st = src.slice(src.indexOf('if [ "$STACK" = 1 ]'), src.indexOf('echo "✅ 列车全部合并'));
+  T('12-25 列车：改迁移的 PR 整条不开，检查在任何落地之前', /server\/migrations/.test(st) && st.indexOf('server/migrations') < st.indexOf('bash tools/land_pr.sh "$n" ||'), st.slice(0, 300));
+  T('12-25 列车：某层没过就停（exit 1），不往上走', /bash tools\/land_pr\.sh "\$n" \|\| \{[^\n]*exit 1; \}/.test(st));
+  T('12-25 列车：在 --dry 分支和真落地之前判断（列车分支在主流程之前）', src.indexOf('if [ "$STACK" = 1 ]') > 0 && src.indexOf('if [ "$STACK" = 1 ]') < src.indexOf('main() {')); }
 console.log(`\nland_pr: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
