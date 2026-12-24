@@ -67,6 +67,26 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       await click(pg, '.rc.r1 [data-rc="done"]');
       T(P + '什么都没点：直接完成，不追问', await count(pg, '.r1a') === 0 && await count(pg, '.rc') === 0);
       await ctx.close(); }
+
+    /* 方案 v3 U3 + U4：双打每人一行、点名字才展开标签、「完成」固定在底部；弹层开着时轻提示不盖按钮 */
+    { const { pg, ctx, id } = await page(true);
+      await pg.evaluate(i => { const have = new Set(PARTS.filter(p => p.game_id === i).map(p => p.user_id));
+        Object.keys(USERS).filter(u => !have.has(u)).slice(0, 2).forEach(u => PARTS.push({ game_id: i, user_id: u, role: 'player', status: 'approved' }));
+        Object.assign(GAMES.find(x => x.id === i), { game_type: 'doubles', capacity: 4 }); rcRedraw(i) }, id); await pg.settle(400);
+      T(P + '双打：三个人各一行，标签默认不摊开', await count(pg, '.rc.r1 .rc-p') === 3 && await count(pg, '.rc.r1 .rc-imp') === 0 && await count(pg, '.rc.r1 .rc-xl') === 0);
+      const onScreen = await pg.evaluate(() => { const b = document.querySelector('.rc.r1 [data-rc="done"]'), r = b.getBoundingClientRect(), h = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.bottom <= innerHeight && !!h && b.contains(h) });
+      T(P + '双打：不滚动就点得到「完成」', onScreen);
+      await shot(pg, '5_双打');
+      await click(pg, '.rc.r1 .r1-who');
+      T(P + '点名字展开那一个人的标签', await count(pg, '.rc.r1 .rc-imp') === 1 && await count(pg, '.rc.r1 .r1-who[aria-expanded="true"]') === 1);
+      await click(pg, '.rc.r1 .rc-imp [data-rcx="tag"]');
+      T(P + '留过的在名字下写明个数', /已留 1 个好印象/.test(await pg.locator('.rc.r1 .r1-who').first().textContent()));
+      await pg.evaluate(() => toast('没有保存上，请再点一次')); await pg.settle(400);
+      const hit = await pg.evaluate(() => { const t = document.querySelector('#toast').getBoundingClientRect();
+        return [...document.querySelectorAll('.rc.r1 button')].filter(b => { const r = b.getBoundingClientRect(); return r.width && r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top }).map(b => b.textContent.trim().slice(0, 12)) });
+      T(P + '弹层开着时轻提示不盖任何按钮', hit.length === 0, hit);
+      T(P + '双打：无页面错误', pg.errs.length === 0, pg.errs);
+      await ctx.close(); }
   }
   await b.close();
   console.log(`recap_one: ${pass} 通过, ${fail} 失败`);

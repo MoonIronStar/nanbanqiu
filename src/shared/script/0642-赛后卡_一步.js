@@ -12,9 +12,11 @@ function r1Row(g,uid,solo){const gid=g.id,u=U(uid),got=r1Given(gid,uid),v=opinOf
   const again=v==='less'?pv2Btn('less','少遇到 · 改',uid,gid,'pv-less')
     :`<button class="pv-again${more?' on':''}" data-rc="${more?'ok':'more'}" data-u="${uid}" data-g="${gid}">${more?'♥':'♡'} 想再约</button>`;
   const chips=`<div class="rc-imp">${IMP.map(x=>`<button data-rcx="tag" data-g="${gid}" data-u="${uid}" data-v="${x[0]}" class="${got.includes(x[0])?'on':''}">${x[1]} ${x[2]}</button>`).join('')}</div>`;
-  const body=pv2NsOn(gid,uid)?`<div class="rc-x"><span class="pv-mut">已反馈没来 · ${r1Until(g)}能撤回</span><button class="rc-xr" data-rcx="nsundo" data-g="${gid}" data-u="${uid}">撤回</button></div>`
-    :solo?chips:`<div class="rc-x"><button class="rc-xl${got.length?' on':''}" data-rcx="imp" data-g="${gid}" data-u="${uid}">${got.length?`已留 ${got.length} 个好印象`:'＋ 留个好印象'}</button></div>${open?chips:''}`;
-  return `<div class="rc-p"><div class="rc-u">${av(u)}<div><b>${esc(u.name)}</b></div><div class="pv-a">${again}</div></div>${body}</div>`}
+  // 一人一行：双打点名字才展开标签（方案 v3 U3）；单打标签直接摊开
+  const ns=pv2NsOn(gid,uid),who=`${av(u)}<div><b>${esc(u.name)}</b>${solo||ns?'':`<small>${got.length?`已留 ${got.length} 个好印象`:'点名字留好印象'}</small>`}</div>`;
+  const head=solo||ns?who:`<button class="r1-who" data-rcx="imp" data-g="${gid}" data-u="${uid}" aria-expanded="${open}">${who}</button>`;
+  const body=ns?`<div class="rc-x"><span class="pv-mut">已反馈没来 · ${r1Until(g)}能撤回</span><button class="rc-xr" data-rcx="nsundo" data-g="${gid}" data-u="${uid}">撤回</button></div>`:open?chips:'';
+  return `<div class="rc-p"><div class="rc-u">${head}<div class="pv-a">${again}</div></div>${body}</div>`}
 
 function r1Odd(g,os){const gid=g.id,win=pv2NsOpen(g);let h='';
   if(window.NBQ_CALLOFF)h+=pv2Btn('callrain','<b>这场没打成</b>',null,gid)+pv2Btn('callme','<b>我没去</b>',null,gid);
