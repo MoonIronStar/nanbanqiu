@@ -72,9 +72,23 @@ export function planSync(live, official, courts = [], { today = '', max = DOC_MA
   return stop.length ? { stop, doc, lines } : { doc, lines, note: `自动同步 ${today}`.slice(0, NOTE_MAX), moved };
 }
 
-// ---------- 命令行（watch-sync.yml 每天跑）----------
+// ---------- 跳过要看得见（A4）----------
+// 赛期窗口：开赛日到决赛次日（墨尔本日期，和 metrics.yml「今天要不要跑」一致）
+export const inWindow = (today, sched) => today >= sched.start && today <= new Date(Date.parse(sched.end + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
+// 这个库缺没缺配置 → null（不缺）| { fail, line }：line 是报告第一行；赛期内跳过算失败（工作流标红并开 Issue），赛期外只提示。
+const DB = { staging: ['测试库', 'NBQ_DB_URL_STAGING', 'NBQ_WATCH_ADMIN_STAGING'], prod: ['正式库', 'NBQ_WATCH_DB_URL_PROD', 'NBQ_WATCH_ADMIN_PROD'] };
+export function configGap(env, which, inSeason) {
+  const d = DB[which];
+  if (!d) return { fail: true, line: `❌ 没说是哪个库（NBQ_WATCH_DB=${which || '空'}，应为 staging / prod），不跑` };
+  const miss = [!env.NBQ_DB_URL && `Secret ${d[1]}`, !env.NBQ_WATCH_ADMIN && `仓库变量 ${d[2]}`].filter(Boolean);
+  if (!miss.length) return null;
+  return { fail: !!inSeason, line: `${inSeason ? '❌' : '⏭️'} 跳过${d[0]}：没设 ${miss.join('、')}${inSeason ? '（赛期内跳过算失败）' : '（不在赛期，不算失败）'}` };
+}
+
+// ---------- 命令行（metrics.yml 的 watch-sync 每天跑）----------
 // 环境变量：NBQ_DB_URL（库连接串，Secret）· NBQ_WATCH_ADMIN（后台账号 id，需有 watch.publish 权限，留审计）· NBQ_WATCH_REPORT（报告文件）· NBQ_WATCH_DRY=1（只算不写）
-// 退出码：0 = 发布了 / 没变化 / 不在赛期 / 暂停中；2 = 护栏没过或后台有未发布草稿，需要人工；其余 = 脚本出错
+// NBQ_WATCH_DB=staging | prod（是哪个库，报告第一行用）
+// 退出码：0 = 发布了 / 没变化 / 不在赛期 / 暂停中 / 赛期外缺配置；2 = 护栏没过或后台有未发布草稿，需要人工；3 = 赛期内缺配置（跳过算失败）；其余 = 脚本出错
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { spawnSync } from 'node:child_process';
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const HERE = path.dirname(fileURLToPath(import.meta.url)), AO = path.join(HERE, '../../docs/design/ao2027'), say = [];
@@ -82,7 +96,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const rd = (d, f) => JSON.parse(fs.readFileSync(path.join(d, f), 'utf8'));
   try {
     const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Australia/Melbourne' }), sched = rd(AO, 'daily_schedule.json');
-    if (today < sched.start || today > new Date(Date.parse(sched.end + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10)) out(0, `不在赛期（${sched.start}–${sched.end}），不同步`);
+    const gap = configGap(process.env, process.env.NBQ_WATCH_DB, inWindow(today, sched));
+    if (gap) out(gap.fail ? 3 : 0, gap.line);
+    if (!inWindow(today, sched)) out(0, `不在赛期（${sched.start}–${sched.end}），不同步`);
     const hold = await (await import(pathToFileURL(path.join(HERE, '../../tools/lib/release_hold.mjs')).href)).readHold();
     if (hold.state === 'on') out(0, '发布暂停中（off_release_hold），不自动发布');
     // 1. 官方接口 → 临时目录，过和每日数据同步一样的核对
