@@ -1,7 +1,7 @@
 /* ===== 一月看球：发帖弹层（#1006 §9 #18）=====
  * 场次页（我要去之后）和球员圈底部「发帖 / 约一起看」→ 底部弹层：一句话（≤60 字）→ POST /api/watch/posts {text, session?, player?}（幂等）。
  * 失败：提示、弹层和字都留着。场次页里「N 位球友要去」点开可以「不去了」。约一起看（#26）同一个弹层多选场次（球员圈）、时间、地点、人数，发成功直接进详情。 */
-/* B2（梳理 v2 §4.2，开关 NBQ_AO_LOGIN_ON：正式站默认关、测试库默认开）：没登录点发帖 / 约一起看 / 加入，直接去登录并写清「不登录也能看」，登录完接着开弹层 */
+/* B2 登录说明（开关 NBQ_AO_LOGIN_ON，正式站默认关）：没登录点发帖 / 约看直接去登录，登录完接着开弹层 */
 const NBQ_AO_LOGIN_ON=nbqFF('NBQ_AO_LOGIN_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_ao_login');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'})());
 const AO_LOGIN_TIP='不登录也能看；发帖、约看要用澳洲手机号登录';
 const aoNeedLogin=next=>{if(!NBQ_AO_LOGIN_ON||aoUid())return false;openAuth(()=>{if(aoUid())next()},AO_LOGIN_TIP);return true};

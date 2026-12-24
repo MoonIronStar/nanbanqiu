@@ -1,6 +1,6 @@
 // 一月看球：没登录点发帖 / 约一起看 / 加入，先说清「不登录也能看；发帖、约看要用澳洲手机号登录」（梳理 v2 §4.2 B2，开关 NBQ_AO_LOGIN_ON，正式站默认关）。
-// 开：不弹发帖弹层、直接去登录并写这句；登录完接着打开刚才的弹层。关 / 后台熄灭：和原来一样（没登录也能打开发帖弹层，发布时才去登录）。接口一律 page.route 喂。
-const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+// 开：不弹发帖弹层、直接去登录并写这句；登录完接着打开刚才的弹层。关 / 后台熄灭：和原来一样（没登录也能打开发帖弹层，发布时才去登录）。真实模式（net_mock：页面开在 nanbanqiu.app，假 /api/watch/*）。
+const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs'); const net = require('../lib/net_mock.js');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
 const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
@@ -10,18 +10,12 @@ const P = { id: 'm1', user_id: 'u2', body: '一起进场', session_key: '2027-01
 (async () => {
   const b = await chromium.launch({}), errs = [];
   for (const f of ['PWA', 'Web']) for (const mode of ['on', 'off', 'remote-off']) {
-    const HTML = fs.readFileSync(path.join(DIR, '南伴球_' + f + '.html'));
-    const ctx = await b.newContext({ viewport: { width: f === 'Web' ? 1360 : 390, height: 800 } });
+    const ctx = await b.newContext(f === 'Web' ? { viewport: { width: 1360, height: 900 } } : { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await ctx.addInitScript(m => { localStorage.setItem('nbq_ff_ao', '1'); localStorage.setItem('nbq_ff_ao_login', m === 'off' ? '0' : '1'); if (m === 'remote-off') localStorage.setItem('nbq_off', '["off_ao_login"]') }, mode);
     const p = await ctx.newPage(); p.on('pageerror', x => errs.push(f + ' ' + x.message));
-    await p.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML }));
-    for (const h of ['cdnjs.cloudflare.com', 'basemaps.cartocdn.com', '*.supabase.co']) await p.route('https://' + h + '/**', r => r.abort());
-    const json = o => r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
-    await p.route('**/api/watch/content*', json({ version: 1, doc: DOC }));
-    await p.route('**/api/watch/posts*', json({ posts: [], next: null, profiles: {} }));
-    await p.route('**/api/watch/posts/m1', json({ post: P, replies: [], profiles: { u2: { id: 'u2', nickname: 'Mia', avatar_kind: 'letter', avatar_color: 'paper' } } }));
-    await p.route('**/api/watch/summary*', json({ going: {}, fans: {} }));
-    await p.goto('https://nanbanqiu.test/#/ao'); await p.settle(900);
+    const W = c => { const { p, J } = c; if (p === '/api/watch/posts/m1') return J(200, { post: P, replies: [], profiles: { u2: { id: 'u2', nickname: 'Mia', avatar_kind: 'letter', avatar_color: 'paper' } } }); if (p === '/api/watch/content') return J(200, { version: 1, doc: DOC }); if (p === '/api/watch/summary') return J(200, { going: {}, fans: {} }); if (p === '/api/watch/posts') return J(200, { posts: [], next: null, profiles: {} }); };
+    await net.install(p, { DIR, html: '南伴球_' + f + '.html', handlers: [W] });
+    await p.goto('https://nanbanqiu.app/#/ao'); await p.settle(900);
     const shut = () => p.evaluate(() => { if (typeof NbqFlow !== 'undefined' && NbqFlow.isOpen()) NbqFlow.close(true); typeof closeSheet === 'function' && closeSheet(); typeof closeModal === 'function' && closeModal(); typeof aoSheetClose === 'function' && aoSheetClose(); AO_NF = null; AUTH.next = null });
     const st = () => p.evaluate(tip => ({ compose: !!document.getElementById('aoText'), hello: !!document.getElementById('aoHello'), tip: document.body.innerText.includes(tip), next: typeof AUTH.next === 'function' }), TIP);
     await p.evaluate(() => { ME = null; AOM.uid = null; location.hash = '#/ao/c/zqw' }); await p.settle(600);

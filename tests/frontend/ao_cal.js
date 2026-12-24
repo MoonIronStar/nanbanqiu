@@ -1,6 +1,6 @@
 // 一月看球：场次、球员的那一场加到手机日历（梳理 v2 §4.2 E1，开关 NBQ_AO_CAL_ON，正式站默认关）。
 // .ics 内容：墨尔本时间换成 UTC、有时间带提前 2 小时提醒、没公布时间写成全天、地点逗号转义、UID 固定；按钮：场次页 / 球员圈下一场下面，点了下载 .ics；过去的场次、开关关、后台熄灭都不画。
-const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs'); const net = require('../lib/net_mock.js');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
 const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
@@ -11,17 +11,12 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
 (async () => {
   const b = await chromium.launch({}), errs = [];
   for (const f of ['PWA', 'Web']) for (const mode of ['on', 'off', 'remote-off']) {
-    const HTML = fs.readFileSync(path.join(DIR, '南伴球_' + f + '.html'));
-    const ctx = await b.newContext({ viewport: { width: f === 'Web' ? 1360 : 390, height: 800 }, acceptDownloads: true });
+    const ctx = await b.newContext(f === 'Web' ? { viewport: { width: 1360, height: 900 }, acceptDownloads: true } : { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, acceptDownloads: true });
     await ctx.addInitScript(m => { localStorage.setItem('nbq_ff_ao', '1'); localStorage.setItem('nbq_ff_ao_cal', m === 'off' ? '0' : '1'); if (m === 'remote-off') localStorage.setItem('nbq_off', '["off_ao_cal"]') }, mode);
     const p = await ctx.newPage(); p.on('pageerror', x => errs.push(f + ' ' + x.message));
-    await p.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML }));
-    for (const h of ['cdnjs.cloudflare.com', 'basemaps.cartocdn.com', '*.supabase.co']) await p.route('https://' + h + '/**', r => r.abort());
-    const json = o => r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
-    await p.route('**/api/watch/content*', json({ version: 1, doc: DOC }));
-    await p.route('**/api/watch/posts*', json({ posts: [], next: null, profiles: {} }));
-    await p.route('**/api/watch/summary*', json({ going: {}, fans: {} }));
-    await p.goto('https://nanbanqiu.test/#/ao'); await p.settle(900);
+    const W = c => { const { p, J } = c; if (p === '/api/watch/content') return J(200, { version: 1, doc: DOC }); if (p === '/api/watch/summary') return J(200, { going: {}, fans: {} }); if (p === '/api/watch/posts') return J(200, { posts: [], next: null, profiles: {} }); };
+    await net.install(p, { DIR, html: '南伴球_' + f + '.html', handlers: [W] });
+    await p.goto('https://nanbanqiu.app/#/ao'); await p.settle(900);
     const tag = f + ' ' + mode + '：';
     if (mode === 'on') {
       const r = await p.evaluate(now => ({ day: aoIcs(AO.doc, '2027-01-18:d', null, now), m: aoIcs(AO.doc, '2027-01-19:n', 'zqw', now), all: aoIcs(AO.doc, '2027-01-20:n', null, now), none: aoIcs(AO.doc, '2027-02-30:d'), jul: aoUtc('2027-07-01', '10:00') === Date.UTC(2027, 6, 1, 0, 0), jan: aoUtc('2027-01-18', '11:00') === Date.UTC(2027, 0, 18, 0, 0) }), Date.UTC(2027, 0, 1));

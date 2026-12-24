@@ -1,7 +1,7 @@
 /* ===== 一月看球：场次页、球员圈（#1006 §9 #16）=====
  * 整页下层：#/ao/s/<场次键>、#/ao/c/<球员键>（压一层历史，返回键 / 左上角退回）。画在 #aoView 里，打开时把首页内容藏起来，关上回到原来的滚动位置。
  * 底部「发帖」在 0613，「约一起看」在 #26。要去 / 关注人数读 GET /api/watch/summary（不用登录）。 */
-/* E2（梳理 v2 §4.2，开关 NBQ_AO_PLAY_ON：正式站默认关、测试库默认开）：场次页、搭子组页「看完约一场」→ 关掉看球页、打开发起球局（没登录先登录，openCreate 自己管） */
+/* E2 看完约一场（开关 NBQ_AO_PLAY_ON，正式站默认关）→ 关看球页、开发起球局 */
 const NBQ_AO_PLAY_ON=nbqFF('NBQ_AO_PLAY_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_ao_play');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'})());
 const aoPlayRow=()=>NBQ_AO_PLAY_ON&&typeof openCreate==='function'?'<button class="ao-next" data-ao="play"><b>看完约一场</b><span>发起球局，约球友打一场</span><i aria-hidden="true">›</i></button>':'';
 const AOV={key:null,state:'loading',posts:[],going:{},fans:{},y:0,depth:0,seq:0,post:null,to:null,draft:'',sending:false};
@@ -28,7 +28,6 @@ function aoNextDay(doc,k){const today=aoClock(Date.now()).day,sure={};
   (doc.slots||[]).filter(s=>s.player===k).forEach(s=>(s.dates||[]).forEach(d=>{sure[d]=sure[d]||s.sure==='confirmed'}));
   (doc.matches||[]).filter(m=>m.a===k||m.b===k).forEach(m=>{sure[aoSessionParts(m.session).day]=true});
   const d=Object.keys(sure).sort().find(x=>x>=today);return d?{d,sure:sure[d]}:null}
-/* 那天这位球员在哪一场：有对阵看对阵，没有按日场；内容里没有这一场就不给加日历 */
 function aoNextSes(doc,k,d){const m=(doc.matches||[]).find(x=>x&&(x.a===k||x.b===k)&&aoSessionParts(x.session).day===d),key=m?m.session:aoSessionKey(d,false);
   return (doc.sessions||[]).some(s=>s&&s.key===key)?key:null}
 function aoNextText(doc,k,d){const r=aoRanges(doc,k).find(x=>x.from<=d&&d<=x.to);return r&&r.from!==r.to?+d.slice(8)+'–'+ +r.to.slice(8)+' 日':aoDayText(d)}
