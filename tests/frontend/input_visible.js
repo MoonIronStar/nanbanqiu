@@ -125,7 +125,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       await kbd(vis); await p4.waitForTimeout(280);
       // E 类（页内输入，app 不接管露出）：键盘弹出后 iOS 自己把页面滚到框露出，这里照做一次；之后测 app 管得着的：没被浮层 / 底栏盖住、焦点没丢、输入两行仍看得见
       if (c.cat === 'E') { await p4.evaluate(sel => { const a = document.activeElement; if (a && a.matches(sel)) a.scrollIntoView({ block: 'nearest' }) }, c.sel); await p4.waitForTimeout(80) }
-      const r = await seen(c.sel, vis); await p4.evaluate(() => document.execCommand('insertText', false, '第一行\n第二行')); await p4.waitForTimeout(150); const r2 = await seen(c.sel, vis);
+      let r = await seen(c.sel, vis); for (let w = 0; w < 20 && !r.ok; w++) { await p4.waitForTimeout(100); r = await seen(c.sel, vis) }   // #1676：CI 上 280ms 时 .kb 偶尔还没挂上；最多再等 2s，真看不见照样红
+      await p4.evaluate(() => document.execCommand('insertText', false, '第一行\n第二行')); await p4.waitForTimeout(150); const r2 = await seen(c.sel, vis);
       gen++; tested++; const vok = r.ok && r2.ok; if (!vok) visBad++;
       if (!VIS_BASELINE.includes(c.k)) T(`登记 ${c.k}#${i} ${full}→${vis} 从${from}：键盘弹出后看得见、输入两行后仍看得见`, vok, [r, r2]);
       if (from === '框贴底' && r.ok) {   // R019 ③：接着同一次聚焦，像点键盘上的 ✓：失焦 → 键盘收起
