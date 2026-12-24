@@ -1,25 +1,13 @@
 -- 公共球场二期：5 处从 B 档（只写公共、费用留空）改成 A 档免费（所有者 12-24「标成免费」）。
---   Hobsons Bay 4 处：区政府网球需求评估终报附录 1「Public court hire / access … Free public access」（1–2 片公共场一栏）；
---   Greater Dandenong Fotheringham：区政府 Tennis Plan 2015 §3.7 公共场标牌写明「free to access」。
---   来源条目已在 council_sources.json 改成 A 档，以后收集器重跑也会带 fee=free，不会改回去。
--- 只动系统导入、没有提交人的点（待审核或已审核通过的都改；球友提交的不碰）；可重复运行。
--- 回退：update map_places set attrs = attrs - 'fee', updated_at = now() where id in (select place_id from map_place_sources where ref in (下面 5 组编号))；
---       update map_place_sources set tier = 'B', reasons = array_replace(reasons, 'council_free', 'council_public') where ref in (同上)。
-with r(ref) as (values
-  ('osm:way/1103976617'), ('osm:way/1103976618'),            -- Homestead Run Reserve
-  ('osm:way/1512059842'), ('osm:way/1512059843'),            -- J.K Grant Reserve
-  ('osm:way/487091246'), ('osm:way/487091247'),              -- H. D. Graham Reserve
-  ('vicmap:foi/78121606'),                                   -- Bruce Comben Reserve
-  ('vicmap:foi/62463137')                                    -- Fotheringham Reserve
-), p as (
-  select distinct s.place_id from map_place_sources s join r on r.ref = s.ref
-)
-update map_places pl set attrs = pl.attrs || '{"fee":"free"}'::jsonb, updated_at = now()
-  from p where pl.id = p.place_id and pl.status in ('pending', 'verified') and pl.submitted_by is null and pl.attrs->>'fee' is distinct from 'free';
+--   Hobsons Bay 4 处（Homestead Run、J.K Grant、H. D. Graham、Bruce Comben）：区政府网球需求评估终报附录 1「Public court hire / access … Free public access」（1–2 片公共场一栏）；
+--   Greater Dandenong Fotheringham：区政府 Tennis Plan 2015 §3.7 公共场标牌写明「free to access」（同文件里的 Lois Twohig 后来改收费，审核时留意）。
+--   来源条目已在 council_sources.json 改成 A 档，以后收集器每月重跑也会带 fee=free，不会改回去。
+-- 做法：用和 20270151 一样的 map_import 再导一次这 5 处（同编号、同名字、同位置，只是 tier A、attrs 多 fee=free、原因 council_free）：
+--   map_import 按来源编号认点，只更新系统导入、还在待审核的点；已审核通过的、球友提交的不动。可重复运行（第二次 same=5）。
+--   （不写成 update map_places：map_places 上有触发器，迁移前自动备份会按整库备份，超免费档上限。）
+-- 回退：重新执行 20270151 里这 5 处的原始条目（tier B、没有 fee），或后台逐个改费用。
+select map_import('court', 'osm', 'council 2026-12-24 fee', '[{"refs":["osm:way/1103976617","osm:way/1103976618"],"name":"Homestead Run Reserve Tennis Courts","lat":-37.88591,"lng":144.758391,"tier":"A","why":["council_free","https://www.hobsonsbay.vic.gov.au/files/assets/public/v/5/documents/community/sports-and-recreation/policies-and-strategies/tennis-needs-assessment-final-report.pdf","manual:2026-12-24","check:high"],"attrs":{"courts":2,"surface":"hard","book":"walkin","fee":"free"}},{"refs":["osm:way/1512059842","osm:way/1512059843"],"name":"J.K Grant Reserve Tennis Courts","lat":-37.862718,"lng":144.827076,"tier":"A","why":["council_free","https://www.hobsonsbay.vic.gov.au/files/assets/public/v/5/documents/community/sports-and-recreation/policies-and-strategies/tennis-needs-assessment-final-report.pdf","manual:2026-12-24","check:high"],"attrs":{"courts":2,"book":"walkin","fee":"free"}},{"refs":["osm:way/487091246","osm:way/487091247"],"name":"H. D. Graham Reserve Tennis Courts","lat":-37.876903,"lng":144.795124,"tier":"A","why":["council_free","https://www.hobsonsbay.vic.gov.au/files/assets/public/v/5/documents/community/sports-and-recreation/policies-and-strategies/tennis-needs-assessment-final-report.pdf","manual:2026-12-24","check:high"],"attrs":{"courts":2,"book":"walkin","fee":"free"}}]'::jsonb);
 
-update map_place_sources s set tier = 'A', reasons = array_replace(s.reasons, 'council_public', 'council_free')
- where s.ref in ('osm:way/1103976617', 'osm:way/1103976618', 'osm:way/1512059842', 'osm:way/1512059843',
-                 'osm:way/487091246', 'osm:way/487091247', 'vicmap:foi/78121606', 'vicmap:foi/62463137')
-   and s.tier = 'B';
+select map_import('court', 'vicmap', 'council 2026-12-24 fee', '[{"refs":["vicmap:foi/78121606"],"name":"Bruce Comben Reserve Tennis Court","lat":-37.873387,"lng":144.766054,"tier":"A","why":["council_free","https://www.hobsonsbay.vic.gov.au/files/assets/public/v/5/documents/community/sports-and-recreation/policies-and-strategies/tennis-needs-assessment-final-report.pdf","manual:2026-12-24","check:high"],"attrs":{"courts":1,"book":"walkin","fee":"free"}},{"refs":["vicmap:foi/62463137"],"name":"Fotheringham Reserve Tennis Courts","lat":-37.972188,"lng":145.195564,"tier":"A","why":["council_free","https://greaterdandenong.vic.gov.au/_flysystem/filerepo/A3746075","manual:2026-12-24","check:high"],"attrs":{"courts":2,"book":"walkin","light":"no","fee":"free"}}]'::jsonb);
 
 insert into schema_migrations(version) values ('20270162_courts_fee_free_5') on conflict do nothing;
