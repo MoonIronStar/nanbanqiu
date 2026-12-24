@@ -27,6 +27,7 @@ const B1_EVENTS=[   // 与 events_spec.md v2 逐条一致（名称、分类、�
  ["avail_nudge", "留个时间", "首页提示条：出现 / 点开 / 关掉", "act(shown/tap/dismiss)", "client"],
  ["avail_intro", "留个时间", "打开引荐弹层", "", "client"],
  ["avail_answer", "留个时间", "回答引荐", "a(yes/no/withdraw), made(0/1)", "client"],
+ ["avail_found", "留个时间", "保存后「正好有一场」弹层：出现 / 点看看", "act(shown/view)", "client"],
  ["avail_notify", "留个时间", "开 / 关推荐提醒", "on(0/1)", "client"],
  ["analytics_off", "隐私", "关闭使用数据（发完这一条后停止）", "", "client"],
  ["analytics_on", "隐私", "重新打开使用数据", "", "client"],
