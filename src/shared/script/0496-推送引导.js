@@ -27,8 +27,8 @@ function nrView(entry){if(!NBQ_NR_ENV_ON||typeof AN_BUILD==='undefined'||AN_BUIL
 const a2n=(o,n)=>(typeof NBQ_A2HS2_ON!=='undefined'&&NBQ_A2HS2_ON)?n:o;
 // iOS 16.4 以下的 iPhone 收不到网页推送：新引导（开关 NBQ_A2HS2_ON）的入口不承诺「马上提醒」。版本从 UA 读，读不到按支持处理
 function iosPushOk(ua){ua=ua===undefined?(navigator.userAgent||''):ua;const m=/(?:iPhone|iPad|iPod).*? OS (\d+)_(\d+)/.exec(ua);return!m||+m[1]>16||(+m[1]===16&&+m[2]>=4)}
-const PN_TXT={game:['有人申请，第一时间知道','不开着南伴球，也会提醒你'],invite:['对方回复，不错过','接受、回复或换时间，都会提醒你'],avail:['球友回复时提醒你']};
-const PN_V2_T={game:'有人申请，马上知道',invite:'对方回复，马上知道'};
+const PN_TXT={game:['有人申请，第一时间知道','不开着南伴球，也会提醒你'],invite:['对方回复，不错过','接受、回复或换时间，都会提醒你'],avail:['球友回复时提醒你'],applied:['发起人回复时提醒你']};
+const PN_V2_T={game:'有人申请，马上知道',invite:'对方回复，马上知道',applied:'发起人回复，马上知道'};
 const PN_AVAIL_SUB={ask:'开启通知后，碰上了会告诉你',need_install:'放到桌面后可开启通知',denied:'通知是关着的，打开后才收得到',wechat:'微信里收不到提醒，换到浏览器'};
 const PN_BTN={ask:['开启提醒','enablePush','i-bell'],need_install:['放到主屏幕','a2hs','i-plus'],denied:['怎么开','pushDenied','i-bell'],wechat:['怎么换','wxguide','i-share']};
 // 一处决定「要不要出、出哪种」：返回 null 或 {st, t, sub, b}。场景只报 why，画成卡片（pushNudgeHTML）还是底部条（pnBar）由这里的调用方定
@@ -36,13 +36,17 @@ function pnNudge(why){
   if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME)return null;   // 电脑端不推送（11-03 你定的），只有手机端引导
   const st=pushState();if(st==='on'||st==='subscribed'||st==='unsupported'||st==='installed'||(st==='need_install'&&typeof a2hsRecent==='function'&&a2hsRecent()))return null;
   if(!PN_BTN[st])return null;
-  if(!nbqPromptCtx('push_nudge',()=>!((st==='need_install'||st==='wechat')&&typeof a2pGate==='function'&&!a2pGate(why==='invite'?'invite':st==='wechat'?'wx':'card'))))return null;   // 开关 NBQ_A2HS_POLICY_ON：被动入口只问 0262 的决策；T6 情境片：协调器开时先问它（一次打开最多 1 个情境提示），关时只看这个 gate
+  if(!nbqPromptCtx('push_nudge',()=>!((st==='need_install'||st==='wechat')&&typeof a2pGate==='function'&&!a2pGate(why==='invite'||why==='applied'?why:st==='wechat'?'wx':'card'))))return null;   // 开关 NBQ_A2HS_POLICY_ON：被动入口只问 0262 的决策；T6 情境片：协调器开时先问它（一次打开最多 1 个情境提示），关时只看这个 gate
   const t=(PN_TXT[why]||PN_TXT.game).slice(),b=PN_BTN[st].slice();if(st==='need_install')b[0]=a2n(b[0],'放到桌面');   // 文案开关在用到时才取：NBQ_A2HS2_ON 在后面的 pwa/0265 才定义，加载时取会撞上还没初始化的 const
   if(pnV2()&&PN_V2_T[why||'game'])t[0]=PN_V2_T[why||'game'];   // 全站同一句：有人回复 / 申请，「马上知道」（旧：第一时间知道 / 不错过 混着用）
   const oldIos=st==='need_install'&&pnV2()&&!iosPushOk();if(oldIos)t[0]='所有球局，一眼看到';
   const sub=st==='need_install'?a2n('放到主屏幕后，才能像 App 一样收提醒',oldIos?'放到桌面，附近的球局一眼看到':'放到桌面，球友回复马上知道'):st==='denied'?'':st==='wechat'?'微信里收不到提醒，换到浏览器':'';
   return{st,t:t[0],sub:why==='avail'?PN_AVAIL_SUB[st]:sub,b}}
-function pushNudgeHTML(why){const n=pnNudge(why);if(!n)return'';const{t,sub,b}=n;
+// 开关 NBQ_PN_BAR_ON：申请 / 邀约 / 分享这些业务浮层里不放引导按钮，只留一个记号；浮层关掉时出底部条。测试环境开、正式站默认关；本机 nbq_ff_pn_bar=1 / 0
+const NBQ_PN_BAR_ON=nbqFF('NBQ_PN_BAR_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_pn_bar');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'})());
+const pnLaterHTML=why=>`<span data-pnlater="${why}" hidden></span>`;
+if(NBQ_PN_BAR_ON){const _o=window.closeSheet;if(typeof _o==='function')window.closeSheet=function(){const m=document.querySelector('#sheet [data-pnlater]'),open=m&&document.getElementById('sheet').classList.contains('show'),r=_o.apply(this,arguments);if(open)pnBar(m.dataset.pnlater);return r}}
+function pushNudgeHTML(why){if(NBQ_PN_BAR_ON)return pnLaterHTML(why);const n=pnNudge(why);if(!n)return'';const{t,sub,b}=n;
   return `<div class="pushcard pnudge" data-pn="${why}"><span class="pc-ic"><svg viewBox="0 0 100 100"><use href="#logo"/></svg><i>1</i></span><div><b>${t}</b>${sub?`<p>${sub}</p>`:''}</div><button class="pc-go" data-a="${b[1]}" data-pf="${why}"><svg><use href="#${b[2]}"/></svg>${b[0]}</button></div>`}
 // 底部可关的提示条（业务浮层关掉以后出，不嵌进业务浮层）。一次打开最多一次；点 × 静默 30 天
 const PN_BAR_KEY='nbq_pnbar';
