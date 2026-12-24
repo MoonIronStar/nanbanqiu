@@ -1,0 +1,145 @@
+// Club Social 数据流水线（ADR 0036，迁移 20270151_venue_social_pipeline）：抓取排期与上报、变化检测进审核队列、座机补全、
+// 过期不列、停一次 / 改时间 / 加场、后台改球场档案、「该复核了」清单、质量指标
+import { createRequire } from 'module'; import path from 'path'; import { fileURLToPath } from 'url';
+import { startCluster, loadSchema } from './cluster.mjs';
+const require = createRequire(import.meta.url); const pg = require('pg');
+const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
+const c = startCluster(); let pool;
+try {
+  c.createdb('nbq');
+  const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
+  for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270151_venue_social_pipeline.sql')); T(`迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
+  pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
+  const q = (s, p) => pool.query(s, p), one = async (s, p) => (await q(s, p)).rows[0];
+  const as = (role, uid, adm) => async (sql, params) => { const cl = await pool.connect();
+    try { await cl.query('begin'); await cl.query(`set local role ${role}`); if (uid) await cl.query(`select set_config('nbq.uid', $1, true)`, [uid]);
+      if (adm) await cl.query(`select set_config('nbq.admin', $1, true)`, [adm]);
+      const r = await cl.query(sql, params); await cl.query('commit'); return { ok: true, r: r.rows[0] && Object.values(r.rows[0])[0] } }
+    catch (e) { await cl.query('rollback').catch(() => { }); return { ok: false, err: e.message, detail: e.detail } } finally { cl.release() } };
+  const err = (r, code) => !r.ok && r.err === code;
+  const mkAdmin = async role => (await one(`insert into admin_users(email, name, role, password_hash, totp_secret) values ($1, $1, $1, 'x', 'x') returning id`, [role])).id;
+  const OP = await mkAdmin('operator'), VW = await mkAdmin('viewer');
+  const op = as('nbq_admin', null, OP), vw = as('nbq_viewer', null, VW), vwA = as('nbq_admin', null, VW), svc = as('nbq_service'), anon = as('nbq_user', null);
+  const mkVenue = async name => (await one(`insert into venues(name, short_name, suburb, location, surfaces, status, city)
+      values ($1, $1, 'Testville', st_setsrid(st_makepoint(145.1, -37.8), 4326)::geography, '{hard}', 'active', 'melb') returning id`, [name])).id;
+  const V1 = await mkVenue('Alpha TC'), V2 = await mkVenue('No Sessions TC');
+  const ALL = [{ repeat: 'weekly', dow: [1, 2, 3, 4, 5, 6, 7], start: '18:00', end: '20:00' }];
+  const imp = async (v, x) => svc(`select svc_social_import($1::jsonb)`, [JSON.stringify({ venue_id: v, ...x })]);
+  const URL1 = 'https://alpha.example.org/social';
+  await imp(V1, { sources: [{ url: URL1, kind: 'club_site' }, { url: 'https://facebook.com/alpha', kind: 'facebook' }],
+    sessions: [{ title: 'Social', kind: 'social', access: 'drop_in', visitors: 'yes', source_url: URL1, times: ALL }] });
+  await imp(V2, { sources: [{ url: 'https://idle.example.org', kind: 'club_site' }] });
+  const no = +(await one(`select no from venue_sessions`)).no;
+  await op(`select admin_social_verify($1, 'active')`, [no]);
+
+  // ---- 抓取排期 ----
+  let r = await svc(`select svc_social_watch_due(10)`);
+  T('只排有未结束活动的球场、且是能抓的来源类型', r.ok && r.r.length === 1 && r.r[0].url === URL1 && r.r[0].hash === null && r.r[0].venue === 'Alpha TC', r);
+  const SID = r.r[0].id;
+  const rep = x => svc(`select svc_social_watch_report($1::jsonb)`, [JSON.stringify({ id: SID, ...x })]);
+  const H = c => c.repeat(64);
+  const pend = async () => (await q(`select * from venue_suggestions where origin='machine' and status='pending' order by created_at`)).rows;
+
+  // ---- 变化检测 ----
+  r = await rep({ status: 'ok', hash: H('a'), facts: ['Wednesday 7pm social $10'] });
+  T('第一次只记基线，不打扰审核', r.ok && r.r.changed === false && (await pend()).length === 0, r);
+  T('抓过之后 6 天内不再排', (await svc(`select svc_social_watch_due(10)`)).r.length === 0);
+  T('记了指纹、事实、状态、看过时间', (await one(`select content_hash, facts, fetch_status, last_seen_at from venue_sources where id=$1`, [SID])).facts.length === 1);
+  r = await rep({ status: 'ok', hash: H('a'), facts: ['Wednesday 7pm social $10'] });
+  T('没变：不进队列', r.ok && !r.r.changed && (await pend()).length === 0);
+  await q(`update venue_sessions set next_check_at = mel_today() + 80`);
+  r = await rep({ status: 'ok', hash: H('b'), facts: ['Thursday 7pm social $12'] });
+  let p = await pend();
+  T('变了：队列里一条「机器 · 页面有变化」，带来源和读到的字', r.ok && r.r.changed && p.length === 1 && p[0].op === 'flag' && p[0].target === 'venue' && p[0].venue_id === V1 && p[0].evidence.url === URL1 && p[0].evidence.note.includes('Thursday'), p);
+  T('变了：这家的活动下次核对日提到今天', (await one(`select next_check_at = mel_today() x from venue_sessions`)).x);
+  T('对外的值一个没动', (await one(`select status, rev from venue_sessions`)).status === 'active' && (await anon(`select api_social_list('{}'::jsonb)`)).r.items[0].start === '18:00');
+  await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'] }); p = await pend();
+  T('又变了：还是一条，内容换新的', p.length === 1 && p[0].evidence.note.includes('Friday'), p);
+  r = await op(`select admin_social_review($1, 'apply')`, [p[0].id]);
+  T('后台「看过了」能关掉这条', r.ok && (await pend()).length === 0, r);
+  r = await rep({ status: 'ok', hash: H('d'), facts: [] });
+  T('页面读不出事实：不当成变化（可能只是改版），指纹不覆盖', r.ok && !r.r.changed && (await one(`select content_hash from venue_sources where id=$1`, [SID])).content_hash === H('c'), r);
+
+  // ---- 打不开 ----
+  await rep({ status: 'gone' }); await rep({ status: 'gone' });
+  T('打不开两次：先不提醒', (await pend()).length === 0);
+  await rep({ status: 'gone' }); await rep({ status: 'gone' }); p = await pend();
+  T('连续 3 次打不开：提醒一次（第 4 次不重复）', p.length === 1 && p[0].op === 'flag' && /打不开/.test(p[0].evidence.note), p);
+  await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'] });
+  T('又打开了：失败计数清零', +(await one(`select fail_count from venue_sources where id=$1`, [SID])).fail_count === 0);
+  await q(`delete from venue_suggestions where origin='machine'`);
+
+  // ---- 座机补全 ----
+  r = await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'], phone: '0412 345 678' });
+  T('手机号一律不要', r.ok && (await pend()).length === 0, await pend());
+  await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'], phone: '(03) 9888 1234' }); p = await pend();
+  T('球场没电话时提一条座机修改（不直接写）', p.length === 1 && p[0].op === 'update' && p[0].changes.contact_phone.new === '(03) 9888 1234' && (await one(`select contact_phone from venues where id=$1`, [V1])).contact_phone === null, p);
+  await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'], phone: '(03) 9888 1234' });
+  T('同一个号不重复提', (await pend()).length === 1);
+  await op(`select admin_social_review($1, 'reject', '{"reason":"wrong"}')`, [p[0].id]);
+  await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'], phone: '(03) 9888 1234' });
+  T('驳回过的号不再提', (await pend()).length === 0);
+  T('上报参数不对被拦', err(await rep({ status: 'maybe' }), 'invalid') && err(await rep({ status: 'ok', hash: 'xx' }), 'invalid') && err(await rep({ status: 'ok', hash: H('a'), facts: 'x' }), 'invalid'));
+  T('事实条数和长度有上限', err(await rep({ status: 'ok', hash: H('a'), facts: Array(41).fill('x') }), 'invalid') && err(await rep({ status: 'ok', hash: H('a'), facts: ['x'.repeat(121)] }), 'invalid'));
+
+  // ---- 过期不列 ----
+  const listN = async () => (await anon(`select api_social_list('{}'::jsonb)`)).r.items.length;
+  await q(`update venue_sessions set verified_at = mel_today() - 120`);
+  T('核对 120 天内照列', await listN() === 1);
+  await q(`update venue_sessions set verified_at = mel_today() - 121`);
+  T('超过 120 天接口就不列', await listN() === 0);
+  await q(`update venue_sessions set verified_at = mel_today()`);
+
+  // ---- 停一次 / 改时间 / 加场 ----
+  const today = (await one(`select mel_today()::text d`)).d, plus = async n => (await one(`select (mel_today() + $1::int)::text d`, [n])).d;
+  const date = (f, d, ch, x = {}) => f(`select admin_social_date($1, $2::date, $3, $4::jsonb)`, [no, d, ch, JSON.stringify(x)]);
+  T('只读管理员不能改', !(await date(vwA, today, 'cancel')).ok);
+  r = await date(op, today, 'cancel', { note: '圣诞停' });
+  T('停一次：当天不列了，版本 +1', r.ok && await listN() === 0 && r.r.rev > 1, r);
+  r = await date(op, today, 'moved', { start: '17:00', end: '19:00' });
+  T('改时间：同一天换成新时间', r.ok && (await anon(`select api_social_list('{}'::jsonb)`)).r.items[0].start === '17:00', r);
+  r = await date(op, today, 'remove');
+  T('撤掉例外：回到平时的时间', r.ok && (await anon(`select api_social_list('{}'::jsonb)`)).r.items[0].start === '18:00', r);
+  T('改时间没给开始时间被拦', err(await date(op, today, 'moved'), 'invalid'));
+  T('过去的日子、太远的日子被拦', err(await date(op, await plus(-1), 'cancel'), 'invalid') && err(await date(op, await plus(200), 'cancel'), 'invalid'));
+  T('类型只收三种加撤销', err(await date(op, today, 'gone'), 'invalid'));
+  T('留了操作记录', +(await one(`select count(*) n from admin_audit_log where detail->>'action'='social_date'`)).n >= 3);
+
+  // ---- 后台改球场档案 ----
+  const vset = (f, ch) => f(`select admin_social_venue_set($1, $2::jsonb)`, [V1, JSON.stringify(ch)]);
+  T('只读管理员不能改档案', !(await vset(vwA, { contact_phone: '03 9000 0000' })).ok);
+  r = await vset(op, { contact_phone: '03 9000 0000' });
+  const g = await one(`select * from venue_suggestions where origin='admin' order by created_at desc limit 1`);
+  T('后台改电话：走队列、直接生效、能撤回', r.ok && g.status === 'applied' && (await one(`select contact_phone from venues where id=$1`, [V1])).contact_phone === '03 9000 0000', r);
+  r = await op(`select admin_social_review($1, 'revert')`, [g.id]);
+  T('撤回后电话回到原值', r.ok && (await one(`select contact_phone from venues where id=$1`, [V1])).contact_phone === null, r);
+  T('手机号、词表外字段、坏网址被拦', err(await vset(op, { contact_phone: '0412 345 678' }), 'invalid') && err(await vset(op, { social_checked_at: today }), 'invalid') && err(await vset(op, { website_url: 'ftp://x' }), 'invalid'));
+  T('后台活动列表带球场电话', 'phone' in (await vw(`select admin_social_sessions('active', 5)`)).r.items[0]);
+
+  // ---- 该复核了 ----
+  await q(`update venue_sessions set next_check_at = mel_today() + 15`);
+  T('15 天后到期的还不算', (await vw(`select admin_social_sessions('due', 10)`)).r.total === 0);
+  await q(`update venue_sessions set next_check_at = mel_today() + 14`);
+  r = await vw(`select admin_social_sessions('due', 10)`);
+  T('14 天内到期进「该复核了」', r.ok && r.r.total === 1 && r.r.items[0].no === no, r);
+
+  // ---- 质量指标 ----
+  await q(`update venue_sessions set next_check_at = mel_today() - 20, verified_at = mel_today() - 70`);
+  await q(`insert into venue_suggestions(venue_id, payload, origin, op, created_at) values ($1, '{"v":2}', 'machine', 'flag', now() - interval '9 days')`, [V1]);
+  r = await vw(`select admin_social_health()`);
+  T('指标：场数、新鲜度、过期未核、待审最老天数、来源失败、缺电话、数据问题', r.ok && r.r.sessions.active === 1 && r.r.fresh.aging === 1 && r.r.overdue === 1 && r.r.pending === 1 && r.r.pending_oldest_days >= 8
+    && r.r.sources.watched >= 1 && r.r.sources.failing === 0 && r.r.venues_without_phone === 1 && r.r.problems.active_without_times === 0, r);
+  await q(`delete from venue_session_times`);
+  T('指标：上线却没有时间规则的算数据问题', (await svc(`select svc_social_health()`)).r.problems.active_without_times === 1);
+
+  // ---- 权限 ----
+  const priv = async (role, fn) => (await one(`select has_function_privilege($1, $2, 'execute') b`, [role, fn])).b;
+  for (const fn of ['svc_social_watch_due(integer)', 'svc_social_watch_report(jsonb)', 'svc_social_health()'])
+    T(`${fn}：只给服务角色`, await priv('nbq_service', fn) && !(await priv('nbq_user', fn)) && !(await priv('nbq_admin', fn)) && !(await priv('anon', fn)));
+  for (const fn of ['admin_social_date(bigint, date, text, jsonb)', 'admin_social_venue_set(uuid, jsonb)'])
+    T(`${fn}：只给 nbq_admin`, await priv('nbq_admin', fn) && !(await priv('nbq_viewer', fn)) && !(await priv('nbq_user', fn)));
+  T('指标：后台角色能看、前台不能', await priv('nbq_viewer', 'admin_social_health()') && !(await priv('nbq_user', 'admin_social_health()')));
+} catch (e) { fail++; console.log('FAIL 异常 ' + (e.stack || e).toString().slice(0, 800)) }
+finally { if (pool) await pool.end(); c.stop() }
+console.log(`venue_social_pipeline: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

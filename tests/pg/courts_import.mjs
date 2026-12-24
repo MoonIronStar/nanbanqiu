@@ -73,7 +73,8 @@ try {
   // 生成器（server/seed/courts/seed.mjs，12-22 起）：只导 A 档（区政府确认）、先撤回只靠 OSM 的旧批次（标签 osm …）、名字里的单引号转义、跑两遍条数不变
   T('生成器：没有 OSM 数据日期就报错', (() => { try { sqlOf({ items: [] }, '20270107'); return false } catch (e) { return true } })());
   const CA = { ...I1, tier: 'A', why: ['council_free', 'https://www.monash.vic.gov.au/x'], attrs: { fee: 'free', book: 'walkin', courts: 2 } };
-  const g = sqlOf({ osm_base: '2027-04-01T03:00:00Z', items: [{ ...CA, refs: ['osm:way/71'], name: "O'Brien Park Tennis Court", lat: -37.75 }, { ...I1, refs: ['osm:way/72'], tier: 'L', why: ['in_park', 'osm_lead'], lat: -37.76 }] }, '20270107');
+  const g = sqlOf({ osm_base: '2027-04-01T03:00:00Z', items: [{ ...CA, refs: ['osm:way/71'], name: "O'Brien Park Tennis Court", lat: -37.75 }, { ...I1, refs: ['osm:way/72'], tier: 'L', why: ['in_park', 'osm_lead'], lat: -37.76 }] }, '20270107', { undoOsm: true });
+  T('生成器：默认不带撤回旧 OSM 批次那句（12-23 起，免得正式库自动迁移整库备份）', !sqlOf({ osm_base: '2027-04-01T03:00:00Z', items: [CA] }, '20270108').sql.includes('map_import_undo(id)'));
   T('生成器：版本号 = 编号 + council + OSM 日期、只含 A', g.ver === '20270107_courts_council_20270401' && g.n === 1 && !g.sql.includes('osm:way/72'), g);
   await imp([{ ...I5, refs: ['osm:way/81'], name: 'Old OSM Only', lat: -37.72 }], 'osm 2027-03-30');   // 12-21 那种只靠 OSM 的批次，没人审过
   const old = +(await one(`select count(*) n from map_places pl where pl.status = 'pending' and pl.reviewed_at is null and exists (select 1 from map_place_sources s join map_import_runs r on r.id = s.run_id where s.place_id = pl.id and r.label like 'osm %')

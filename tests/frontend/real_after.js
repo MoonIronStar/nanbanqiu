@@ -16,7 +16,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
     const tag = s => `${f} ${s}`, G1 = U('7'), now = +new Date(process.env.NBQ_TS || '2026-10-14T15:10:00+11:00');   // 页面时钟固定（tests/lib/preload.js），球局时间也按它算
     const S = { me: { id: ME, member_no: 1, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date().toISOString(), gender: null, club_ids: [], pact_accepted_at: new Date().toISOString() },
-      prefs: [{ target_id: OLD, pref: 'less', game_id: null, updated_at: new Date(now - 864e5).toISOString() }], feel: null, closed: null, imps: [], ns: [], appeals: [], fail: null, log: [], bodies: {} };
+      prefs: [{ target_id: OLD, pref: 'less', game_id: null, updated_at: new Date(now - 864e5).toISOString() }], feel: null, closed: null, imps: [], ns: [], appeals: [], confirmed: false, fail: null, log: [], bodies: {} };
     const game = { id: G1, share_code: 'ABC123', host_id: ME, venue_id: V1, venue_name: null, starts_at: new Date(now - 3 * 36e5).toISOString(), duration_min: 90, game_type: 'singles', capacity: 2, utr_min: 3, utr_max: 7, status: 'open', visibility: 'public', join_mode: 'approval', note: '', tags: [], approved_count: 2, filled: 2 };
     const parts = [{ game_id: G1, user_id: ME, role: 'host', status: 'approved', message: '', created_at: new Date(now - 864e5).toISOString() }, { game_id: G1, user_id: HOST, role: 'player', status: 'approved', message: '', created_at: new Date(now - 864e5).toISOString() }];
     await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
@@ -40,7 +40,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
       if (p === `/api/games/${G1}/recap`) { if (body.prefs) Object.entries(body.prefs).forEach(([k, v]) => { S.prefs = S.prefs.filter(x => x.target_id !== k); if (v !== 'ok') S.prefs.push({ target_id: k, pref: v, game_id: G1, updated_at: new Date().toISOString() }) });
         if (body.impressions) Object.entries(body.impressions).forEach(([k, v]) => { S.imps = S.imps.filter(x => x.to !== k); if (v.length) S.imps.push({ to: k, kinds: v }) });
         if (body.feel) S.feel = body.feel; if (body.done) S.closed = new Date().toISOString(); return J(200, { ok: true }) }
-      if (p === `/api/games/${G1}/noshow`) { if (S.fail) return J(409, { error: S.fail }); if (m === 'POST') S.ns = [...new Set([...S.ns, body.target_id])]; else S.ns = S.ns.filter(x => x !== body.target_id); return J(200, { ok: true, confirmed: false }) }
+      if (p === `/api/games/${G1}/noshow`) { if (S.fail) return J(409, { error: S.fail }); if (m === 'POST') S.ns = [...new Set([...S.ns, body.target_id])]; else S.ns = S.ns.filter(x => x !== body.target_id); return J(200, { ok: true, confirmed: S.confirmed }) }
       if (p === `/api/games/${G1}/appeal`) { S.appeals = [{ game_id: G1, reason: body.reason, status: 'pending', created_at: new Date().toISOString() }]; return J(200, { ok: true }) }
       if (p === `/api/players/${HOST}/kudos`) { if (!S.imps.some(x => x.to === HOST)) S.imps.push({ to: HOST, kinds: ['kind'] }); return J(200, { kudos: 1 }) }
       if (p === `/api/players/${HOST}/pref`) { S.prefs = S.prefs.filter(x => x.target_id !== HOST); if (body.pref !== 'ok') S.prefs.push({ target_id: HOST, pref: body.pref, game_id: null, updated_at: new Date().toISOString() }); return J(200, { ok: true }) }
@@ -51,9 +51,10 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     const toasts = () => pg.evaluate(() => document.querySelector('#toast') && document.querySelector('#toast').textContent);
     const until = fn => pg.until(fn, 20 * 300);   // 按真实时间等（pg.until，tests/lib/preload 第 9 条）
     const op = u => pg.evaluate(([a, b]) => opinOf(a, b), [ME, u]);
+    const actionsOf = `window.actionsOf=g=>{if(typeof openDetail==='function'){openDetail(g);return document.querySelector('#dAct').innerHTML}return actionsHTML(api.get(g))}`;
     const click = async (attrs) => { await pg.evaluate(a => { const el = document.createElement('button'); Object.entries(a).forEach(([k, v]) => el.setAttribute(k, v)); (typeof DEV !== 'undefined' ? DEV : document.body).appendChild(el); el.click(); el.remove() }, attrs); await pg.settle(700) };
 
-    await pg.goto('https://nanbanqiu.app/'); await pg.settle(600);
+    await pg.goto('https://nanbanqiu.app/'); await pg.settle(600); await pg.evaluate(actionsOf);
     await pg.evaluate(() => { openAuth(null) }); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456');
     await until(() => pg.evaluate(() => !!ME && GAMES.length === 1));
     T(tag('登录后读入少遇到（刷新不丢）'), (await op(OLD)) === 'less' && (await op(HOST)) === 'ok', [await op(OLD), await op(HOST)]);
@@ -72,6 +73,13 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     T(tag('接口失败：仍是多遇到，并提示原因'), (await op(HOST)) === 'more' && !!(await toasts()), [await op(HOST), await toasts()]);
     S.log.length = 0; await pg.click('.rc [data-rc="done"]'); await until(() => pg.evaluate(g => (AFTER[g + '|' + ME.id] || {}).closed, G1));
     T(tag('点「好了」：PUT recap done，读回后记为已保存'), S.bodies['PUT /api/games/G1/recap'].done === true && await pg.evaluate(g => !!AFTER[g + '|' + ME.id].closed, G1), S.bodies);
+
+    // 盘查 P0-1：隐私说明只管多遇到 / 少遇到；好印象写清去向
+    const txt = s => pg.evaluate(x => [...document.querySelectorAll(x)].map(e => e.textContent).join(' '), s);
+    await pg.evaluate(g => rcOpen(g), G1); await pg.settle(400);
+    T(tag('赛后卡：隐私说明点名是哪几项，不再说「不会收到任何通知」'), /多遇到 \/ 少遇到/.test(await txt('.rc .rc-priv')) && !/任何通知/.test(await txt('.rc')), await txt('.rc .rc-priv'));
+    await click({ 'data-rcx': 'imp', 'data-g': G1, 'data-u': HOST });
+    T(tag('好印象展开：写明记在球员卡、不显示名字'), /球员卡.*不显示名字/.test(await txt('.rc .rc-imp')), await txt('.rc .rc-imp'));
 
     // 给球友留印象：写服务器、读回后还在
     const kd = () => pg.evaluate(([h, g]) => (KUDOS.get(ME.id + '|' + h + '|' + g) || []).join(), [HOST, G1]);
@@ -103,6 +111,32 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     T(tag('接口失败：不记录，并提示原因'), !(await nsOn()) && !!(await toasts()), await toasts());
     await click({ 'data-nsa': 'came', 'data-g': G1 }); await until(() => pg.evaluate(([g, me]) => !!NS_APPEAL[g + '|' + me], [G1, ME]));
     T(tag('申诉：POST appeal 带 reason，读回后是待核实'), S.bodies['POST /api/games/G1/appeal'].reason === 'came' && await pg.evaluate(([g, me]) => NS_APPEAL[g + '|' + me].status === 'pending', [G1, ME]), S.bodies);
+
+    // P0-2：按局型写确认语，提交后按 confirmed 给回执
+    const ask = async () => { await click({ 'data-rcx': 'ns', 'data-g': G1, 'data-u': HOST }); const t = await txt('.rc .rc-ns p'); await click({ 'data-rcx': 'nsno', 'data-g': G1, 'data-u': HOST }); return t };
+    const report = async confirmed => { S.confirmed = confirmed; S.ns = []; await pg.evaluate(() => nbqRefresh()); await pg.settle(300); await click({ 'data-rcx': 'nsok', 'data-g': G1, 'data-u': HOST }); await until(nsOn); await pg.settle(200); return toasts() };
+    await pg.evaluate(g => rcOpen(g), G1); await pg.settle(400);
+    let t = await ask(); T(tag('两人局：确认语直接说 TA 会收到通知'), /TA 会收到通知/.test(t) && !/才算数/.test(t), t);
+    t = await report(true); T(tag('confirmed=true：回执说 TA 会收到通知、48 小时内能撤回'), /TA 会收到通知.*撤回/.test(t), t);
+    Object.assign(game, { host_id: HOST, capacity: 4 }); S.ns = []; await pg.evaluate(() => nbqRefresh()); await pg.settle(400); await pg.evaluate(g => rcOpen(g), G1); await pg.settle(400);
+    t = await ask(); T(tag('双打非发起人：确认语说还需要别人也反馈才算数'), /发起人或另一位球友.*才算数/.test(t), t);
+    t = await report(false); T(tag('confirmed=false：回执不说已通知'), /还需要发起人或另一位球友确认/.test(t) && !/会收到通知/.test(t), t);
+    Object.assign(game, { host_id: ME, capacity: 2 });
+
+    // P0-5：没有可评的人（旧通知点开）不说「已过时间」
+    const keep = parts.splice(1, 1); await pg.evaluate(() => nbqRefresh()); await pg.settle(400); await pg.evaluate(() => UF_CLOSE());
+    await pg.evaluate(g => rcOpen(g), G1); await pg.settle(300);
+    T(tag('只剩自己一个：提示「没有需要你填写的」'), /这场没有需要你填写的了/.test(await toasts()), await toasts());
+    parts.push(...keep);
+
+    // P0-3：开打 30 分钟后，参加者没有「取消参加」
+    const start0 = game.starts_at; Object.assign(game, { host_id: HOST }); parts[0].role = 'player'; parts[1].role = 'host';
+    for (const [min, has] of [[10, true], [40, false]]) {
+      game.starts_at = new Date(now - min * 6e4).toISOString(); await pg.evaluate(() => nbqRefresh()); await pg.settle(400);
+      const h = await pg.evaluate(g => actionsOf(g), G1);
+      T(tag(`开打 ${min} 分钟：「取消参加」${has ? '还在' : '收起'}`), h.includes('取消参加') === has && h.includes('导航'), h.slice(0, 300)) }
+    Object.assign(game, { host_id: ME, starts_at: start0 }); parts[0].role = 'host'; parts[1].role = 'player';
+    await pg.evaluate(() => nbqRefresh()); await pg.settle(400);
 
     // 球员卡上改
     S.log.length = 0; await pg.evaluate(h => { UF_CLOSE && UF_CLOSE() }, HOST); await click({ 'data-pcp': 'less', 'data-u': HOST }); await until(async () => (await op(HOST)) === 'less');
