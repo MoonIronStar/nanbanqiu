@@ -148,7 +148,9 @@ try {
     await p.click('[data-mpm="verify"]');
     T('3b.7 重新上线：库里回到已上线', await until(async () => (await one(`select status from map_places where id=$1`, [H.id])).status === 'verified'));
     // 12-23（20270130）：改信息、撤销合并，点了直接生效
+    await p.route(/admin\/api\/map\/review\?.*status=verified/, async r => { await sleep(1500); await r.continue() });
     await p.click('[data-mpm="status"][data-v="verified"]');
+    await until(async () => /球友标的 Carlson/.test(await txt(p, '#page')));   // 等「已上线」列表读回：旧列表里也有这一行，晚回来的重画会清掉刚填的表单
     const erow = async nm => p.evaluate(nm => { const tr = [...document.querySelectorAll('[data-mpm="edit"]')].map(b => b.closest('tr')).find(tr => tr.innerText.includes(nm)); return tr ? +tr.querySelector('[data-mpm="edit"]').dataset.i : -1 }, nm);
     await until(async () => (await erow('要下线的球场')) >= 0); i = await erow('要下线的球场'); await p.click(`[data-mpm="edit"][data-i="${i}"]`);
     await p.fill(`[data-mpm-form="${i}"] [data-mpm-f="name"]`, 'Princes Park 球场'); await p.selectOption(`[data-mpm-form="${i}"] [data-mpm-f="fee"]`, 'free');
