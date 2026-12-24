@@ -14579,8 +14579,8 @@ insert into schema_migrations(version) values ('20270161_venue_social_correction
 
 -- 第三方汇总站和总会网站首页 / 短链不算来源（与 server/seed/social_seed.mjs 的 checkVerified 同口径）
 create or replace function social_url_official(p text) returns boolean language sql immutable set search_path = public as $$
-  select p ~* '^https?://[^/]+' and p !~* '^https?://([^/]*\.)?(melbourneplaygrounds\.com\.au|playsport\.com)([/?#]|$)'
-     and p !~* '^https?://(www\.)?tennis\.com\.au(/[^/?#]*)?/?$'
+  select p ~* '^https?://[^/]+' and p !~* '^https?://([^/?#]*\.)?(melbourneplaygrounds\.com\.au|playsport\.com)\.?(:[0-9]+)?([/?#]|$)'
+     and p !~* '^https?://(www\.)?tennis\.com\.au\.?(:[0-9]+)?(/[^/?#]*)?/?([?#].*)?$'
 $$;
 create or replace function social_source_ok(p uuid) returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from venue_sources x where x.id = p
@@ -14693,7 +14693,7 @@ end $$;
 -- 定期抓取范围：Tennis Australia 平台（tennis.com.au / play.tennis.com.au / clubspark）拒绝自动访问、条款限制复制，不抓（server/social/fetch.mjs 同一口径）
 create or replace function social_watchable(x venue_sources) returns boolean language sql stable security definer set search_path = public as $$
   select x.url is not null and x.kind in ('club_site', 'council', 'other')
-     and x.url !~* '^https?://([^/?#]*\.)?(tennis\.com\.au|clubspark\.net|clubspark\.co\.uk|clubspark\.lta\.org\.uk)\.?(:[0-9]+)?([/?#]|$)'
+     and x.url !~* '^https?://([^/?#]*\.)?(tennis\.com\.au|clubspark\.net|clubspark\.co\.uk|clubspark\.lta\.org\.uk|facebook\.com|instagram\.com)\.?(:[0-9]+)?([/?#]|$)'
      and exists (select 1 from venues v where v.id = x.venue_id and v.status = 'active')
      and (x.watch or exists (select 1 from venue_sessions s where s.venue_id = x.venue_id and s.status <> 'ended')) $$;
 
