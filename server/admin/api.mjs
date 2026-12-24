@@ -481,7 +481,20 @@ export const ROUTES = {
     if (!Number.isInteger(b.no) || b.no < 1 || !['draft', 'active', 'paused', 'seasonal_off', 'ended'].includes(b.status) || (b.next != null && !/^\d{4}-\d{2}-\d{2}$/.test(b.next))) return fail(bad(), 'social_verify');
     return authed(req, d, route, async db => (await db.query('select admin_social_verify($1::bigint, $2, $3::date) as r', [b.no, b.status, b.next ?? null])).rows[0].r, b);
   } },
-  // 保鲜（ADR 0036）：质量指标（停一次 / 改档案的接口和后台页面一起在 #1808）
+  'POST /admin/api/social/source': { name: 'social_source', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    if (!Number.isInteger(b.no) || b.no < 1 || typeof b.kind !== 'string' || (b.url != null && typeof b.url !== 'string')) return fail(bad(), 'social_source');
+    return authed(req, d, route, async db => (await db.query('select admin_social_source($1::bigint, $2, $3) as r', [b.no, b.kind, b.url ?? null])).rows[0].r, b);
+  } },
+  // 保鲜（ADR 0036）：停一次 / 改时间 / 加场、直接改球场档案（走审核队列、可撤回）、质量指标
+  'POST /admin/api/social/date': { name: 'social_date', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    if (!Number.isInteger(b.no) || b.no < 1 || !/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') || !['cancel', 'moved', 'extra', 'remove'].includes(b.change)) return fail(bad(), 'social_date');
+    const x = {}; for (const k of ['start', 'end', 'note']) if (b[k] !== undefined) { if (typeof b[k] !== 'string') return fail(bad(), 'social_date'); x[k] = b[k] }
+    return authed(req, d, route, async db => (await db.query('select admin_social_date($1::bigint, $2::date, $3, $4::jsonb) as r', [b.no, b.date, b.change, JSON.stringify(x)])).rows[0].r, b);
+  } },
+  'POST /admin/api/social/venue': { name: 'social_venue_set', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    if (!UUID.test(b.venue_id || '') || !b.changes || typeof b.changes !== 'object' || Array.isArray(b.changes)) return fail(bad(), 'social_venue_set');
+    return authed(req, d, route, async db => (await db.query('select admin_social_venue_set($1::uuid, $2::jsonb) as r', [b.venue_id, JSON.stringify(b.changes)])).rows[0].r, b);
+  } },
   'GET /admin/api/social/health': { name: 'social_health', perm: 'venue.review', run: (req, d, b, route) =>
     authed(req, d, route, async db => (await db.query('select admin_social_health() as r')).rows[0].r) },
   // 审核时看图：只给挂在地图点上的感受、没被拿掉的图，缩略档
