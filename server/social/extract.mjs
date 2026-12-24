@@ -20,7 +20,7 @@ const TIME = /\b\d{1,2}([:.]\d{2})?\s?(am|pm)\b|\b([01]?\d|2[0-3]):[0-5]\d\b|\bn
 const PRICE = /\$\s?\d{1,3}(\.\d{2})?/;
 const STOP = /\b(cancell?ed|no social|not running|suspended|on hold|in recess|resumes?|closed|finished for)\b/i;
 const NOISE = /©|copyright|all rights reserved|cookie|privacy policy|last (updated|modified)/i;
-const MOBILE = /(\+?61[\s-]?|\b0)4\d{2}[\s-]?\d{3}[\s-]?\d{3}/g;
+const MOBILE = /(?:\+?61[\s.()-]*(?:0[\s.()-]*)?|(?<!\d)0[\s.()-]*)4(?:[\s.()-]*\d){8}(?!\d)/g;
 const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
 
 // 话题词前后 2 行内、带星期 / 时间 / 价格 / 停办字样的行（手机号、邮箱抹掉再存）
