@@ -26,15 +26,9 @@
   "NBQ_LOGINSAFE_ON": true,
   "NBQ_KBARIA_ON": true,
   "NBQ_AOROW_ON": true, "NBQ_AODATE_ON": true,
-  "NBQ_AO_WALL_ON": false,
-  "NBQ_AO_LOGIN_ON": false,
-  "NBQ_AO_CAL_ON": false,
-  "NBQ_AO_PLAY_ON": false
+  "NBQ_AO_WALL_ON": false
  },
  "flag_meta": {
-  "NBQ_AO_LOGIN_ON": { "owner": "SMG562", "review_by": "2027-02-15", "remove_when": "所有者在预览站看过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_ao_login、后台清单）；澳网后看球不再用就连同看球代码删" },
-  "NBQ_AO_PLAY_ON": { "owner": "SMG562", "review_by": "2027-02-15", "remove_when": "所有者在预览站看过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_ao_play、后台清单）；澳网后看球不再用就连同看球代码删" },
-  "NBQ_AO_CAL_ON": { "owner": "SMG562", "review_by": "2027-02-15", "remove_when": "所有者在预览站看过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_ao_cal、后台清单）；澳网后看球不再用就连同看球代码删" },
   "NBQ_AOROW_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_aorow、后台清单）（Issue #1676）" },
   "NBQ_AODATE_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_aodate、后台清单）（Issue #1676）" },
   "NBQ_AO_WALL_ON": {"owner": "SMG562", "review_by": "2027-02-15", "remove_when": "澳网结束后决定现场墙去留：保留就改默认开并删开关和关闭分支（含 nbq_ff_ao_wall、后台 off_ao_wall），不保留就整块删掉"},
@@ -94,9 +88,6 @@
  "storage_known": [
   "nbq_ff_aorow",
   "nbq_ff_aodate",
-  "nbq_ff_ao_login",
-  "nbq_ff_ao_cal",
-  "nbq_ff_ao_play",
   "nbq_kbmode",
   "nbq_kbmode_at",
   "nbq_a2hs_first",
