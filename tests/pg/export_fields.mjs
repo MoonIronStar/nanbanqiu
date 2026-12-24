@@ -30,5 +30,13 @@ try {
     out = await call();
   }
   T('有留个时间的表时带上这两段', AVAIL.every(k => Array.isArray(out[k])), Object.keys(out));
+  // 「没打成 / 我没去」的标记：列由另一条链加，有就带、没有就照常
+  const col = (await one(`select 1 as v from information_schema.columns where table_name = 'game_participants' and column_name = 'optout'`));
+  if (!col) {
+    T('没有 optout 列时不带 optouts', !('optouts' in out));
+    await q('alter table game_participants add column optout text, add column optout_at timestamptz');
+    out = await call();
+  }
+  T('有 optout 列时带上 optouts', Array.isArray(out.optouts), Object.keys(out));
   await K.done();
 } catch (e) { await K.done(e) }
