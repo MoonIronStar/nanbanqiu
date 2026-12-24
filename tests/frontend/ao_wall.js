@@ -80,10 +80,10 @@ const json = (b, status) => ({ status: status || 200, contentType: 'application/
     T(f + ' 正在看的照片被撤下：大图关掉', !(await p.$('#aowOv')));
     await p.context().close();
 
-    p = await open(MANY.slice(0, 3));
+    p = await open(MANY.slice(0, 3), 0, { url: true });   // 和真机清单一样只靠预览地址 ?aowall=1 打开开关
     const id = MANY[1].id;
-    await p.goto('https://nanbanqiu.test/#/ao/i/' + id); await p.reload(); await p.settle(1500);
-    T(f + ' 直接打开大图链接', !!(await p.$('#aowOv')), p.url());
+    await p.goto('https://nanbanqiu.test/?aowall=1#/ao/i/' + id); await p.reload(); await p.settle(1500);
+    T(f + ' 直接打开大图链接（预览地址 ?aowall=1）', !!(await p.$('#aowOv')), p.url());
     await p.context().close();
 
     p = await open(MANY.slice(0, 3));
