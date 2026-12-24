@@ -10,7 +10,7 @@ function szWrTitle(from,src){const g=from==='card'?SZ.pg:from==='rc'?rcGame(src.
   if(g)return grMd(g.on)+(g.place?' · '+g.place:'');return h?h.querySelector('h3').textContent:''}
 function szWrOpen(src){if(SZW)return;const key=src.dataset.nb,from=src.closest('.sz-cd')?'card':src.closest('.rc2')?'rc':'sheet',n=szNbOf(key),el=document.createElement('div');
   n.t=src.querySelector('.sz-ci').value||n.t||'';n.e=-1;el.className='sz-wp';
-  el.innerHTML=`<div class="sz-wh"><button type="button" data-zw="back">取消</button><b>${esc(szWrTitle(from,src))}</b><button type="button" class="sz-wok" data-zw="ok">${from==='sheet'?'好了':'记下'}</button></div><div class="sz-wb">${szNbox(key)}</div>`;
+  el.innerHTML=`<div class="sz-wh"><button type="button" data-zw="back">取消</button><b>${esc(szWrTitle(from,src))}</b><button type="button" class="sz-wok" data-zw="ok">${from==='sheet'?'好了':'记下'}</button></div><div class="sz-wb" data-kb-scroller>${szNbox(key)}</div>`;
   const box=el.querySelector('.sz-nb'),ta=box.querySelector('.sz-ci');box.classList.remove('sz-went');ta.removeAttribute('readonly');ta.value=n.t;
   ta.insertAdjacentHTML('afterend','<div class="sz-wx"><span class="sz-wc"></span><button type="button" data-zw="next">下一条</button></div>');
   el.addEventListener('mousedown',e=>{if(e.target.closest('.sz-wb button'))e.preventDefault()});   // 点标签 / 下一条不抢焦点，键盘不收
