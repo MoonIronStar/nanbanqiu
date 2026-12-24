@@ -40,9 +40,14 @@ async function svrPhone(x){const v=prompt(`${x.venue.name} 的俱乐部电话（
   const r=await admApi('POST','/social/venue',{venue_id:x.venue.id,changes:{contact_phone:v.trim()||null}});
   if(r.status===401)return toLogin('登录已过期，请重新登录');admToast(r.ok?'电话改好了':r.error==='invalid'?'只收座机或 1300 号':realErr(r));await svrLoad()}
 function svrDates(x){return(x.dates||[]).map(k=>`<br><small style="color:var(--warn)">${esc(k.date)} ${k.change==='cancel'?'停办':(k.change==='extra'?'加场 ':'改到 ')+esc(k.start||'')}${k.note?'：'+esc(k.note):''}</small>`).join('')}
+// 补来源：填俱乐部自己的网页；电话 / 邮件 / 实地问到的填那个词
+async function svrSource(x){const v=prompt('来源网址（俱乐部或市政自己的页面）；电话 / 邮件 / 实地问到的就填「电话」「邮件」「实地」',x.source&&x.source.url||'');if(v===null)return;
+  const t=v.trim(),k={'电话':'phone','邮件':'email','实地':'visit'}[t];
+  const r=await admApi('POST','/social/source',k?{no:+x.no,kind:k}:{no:+x.no,kind:'club_site',url:t});
+  if(r.status===401)return toLogin('登录已过期，请重新登录');admToast(r.ok?'来源记下了':r.error==='invalid'?'要俱乐部自己的网址（第三方网站、总会首页不算）':realErr(r));await svrLoad()}
 async function svrVerify(x,status){if(SVR.busy.has(x.no))return;SVR.busy.add(x.no);render();
   const r=await admApi('POST','/social/verify',{no:+x.no,status});SVR.busy.delete(x.no);if(r.status===401)return toLogin('登录已过期，请重新登录');
-  admToast(r.ok?SVR_DONE[status]:r.error==='invalid'?'上线前要知道怎么参加、有时间规则':realErr(r));await svrLoad()}
+  admToast(r.ok?SVR_DONE[status]:r.error==='invalid'?'上线前要知道怎么参加、有写了开始时间的规则、有俱乐部自己的来源':realErr(r));await svrLoad()}
 function svrRow(x,can){const b=SVR.busy.has(x.no)?' disabled':'',a=`data-no="${+x.no}"${b}${can?'':' disabled title="需要'+esc(admNeed('venue.review'))+'"'}`;
   const live=x.access!=='unknown'&&(x.times||[]).length>0,src=x.source&&x.source.url;
   return `<tr><td><b>${esc(x.venue&&x.venue.name||'')}</b><br><small style="color:var(--mut)">${esc(x.venue&&x.venue.suburb||'')} · #${+x.no} · ${esc(SVR_CONF[x.confidence]||'')}</small></td>
@@ -51,7 +56,7 @@ function svrRow(x,can){const b=SVR.busy.has(x.no)?' disabled':'',a=`data-no="${+
       ${svrDates(x)}${x.phone?`<br><small style="color:var(--mut)">电话：${esc(x.phone)}</small>`:''}
       ${x.how_to_join?`<br><small style="color:var(--mut)">怎么报名：${esc(x.how_to_join)}</small>`:''}${x.note?`<br><small style="color:var(--mut)">备注：${esc(x.note)}</small>`:''}
       ${src?`<br><small><a href="${esc(src)}" target="_blank" rel="noopener noreferrer">打开来源核对</a></small>`:''}</td>
-    <td><div class="rowacts">${SVR_ACT[SVR.st].map(([to,label],n)=>`<button class="btn sm${to==='active'&&!n?' p':''}" data-svr="${to}" ${a}${to!=='active'||live?'':' disabled title="先补怎么参加和时间规则"'}>${label}</button>`).join('')}${SVR.st==='ended'||SVR.st==='draft'?'':`<button class="btn sm" data-svr="date" ${a}>停一次 / 改时间</button>`}<button class="btn sm" data-svr="phone" ${a}>${x.phone?'改':'补'}电话</button></div></td></tr>`}
+    <td><div class="rowacts">${SVR_ACT[SVR.st].map(([to,label],n)=>`<button class="btn sm${to==='active'&&!n?' p':''}" data-svr="${to}" ${a}${to!=='active'||live?'':' disabled title="先补怎么参加和时间规则"'}>${label}</button>`).join('')}${SVR.st==='ended'||SVR.st==='draft'?'':`<button class="btn sm" data-svr="date" ${a}>停一次 / 改时间</button>`}<button class="btn sm" data-svr="source" ${a}>补来源</button><button class="btn sm" data-svr="phone" ${a}>${x.phone?'改':'补'}电话</button></div></td></tr>`}
 function svrCard(){if(SVR.items===null&&!SVR.err&&!SVR.loading)svrLoad();else if(!SVR.loading&&Date.now()-SVR.loadedAt>30000)svrLoad();
   const can=realCan('venue.review');
   const head=`<div class="ch"><b>俱乐部活动待核对</b><small>${SVR.items?`${SVR_ST[SVR.st]} ${SVR.total} 场${SVR.total>SVR.items.length?`，这里先列 ${SVR.items.length} 场`:''}`:''}</small><button class="btn sm" data-svr="reload" style="margin-left:auto">刷新</button></div>
@@ -65,6 +70,6 @@ if(NBQ_MODE==='real'){const _rv=REAL_PAGES.review;REAL_PAGES.review=()=>_rv()+sv
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-svr]');if(!b||b.disabled)return;const k=b.dataset.svr;
     if(k==='reload'){SVR.items=null;SVR.err=null;render();return svrLoad()}
     if(k==='tab'){if(b.dataset.st!==SVR.st){SVR.st=b.dataset.st;SVR.items=null;SVR.err=null;render();svrLoad()}return}
-    const x=SVR.items&&SVR.items.find(y=>+y.no===+b.dataset.no);if(x&&k==='date')return svrDate(x);if(x&&k==='phone')return svrPhone(x);
+    const x=SVR.items&&SVR.items.find(y=>+y.no===+b.dataset.no);if(x&&k==='date')return svrDate(x);if(x&&k==='phone')return svrPhone(x);if(x&&k==='source')return svrSource(x);
     const act=x&&SVR_ACT[SVR.st].find(z=>z[0]===k);
     if(act&&(!act[2]||confirm(act[2])))return svrVerify(x,k)})}

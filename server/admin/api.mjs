@@ -480,6 +480,10 @@ export const ROUTES = {
     if (!Number.isInteger(b.no) || b.no < 1 || !['draft', 'active', 'paused', 'seasonal_off', 'ended'].includes(b.status) || (b.next != null && !/^\d{4}-\d{2}-\d{2}$/.test(b.next))) return fail(bad(), 'social_verify');
     return authed(req, d, route, async db => (await db.query('select admin_social_verify($1::bigint, $2, $3::date) as r', [b.no, b.status, b.next ?? null])).rows[0].r, b);
   } },
+  'POST /admin/api/social/source': { name: 'social_source', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    if (!Number.isInteger(b.no) || b.no < 1 || typeof b.kind !== 'string' || (b.url != null && typeof b.url !== 'string')) return fail(bad(), 'social_source');
+    return authed(req, d, route, async db => (await db.query('select admin_social_source($1::bigint, $2, $3) as r', [b.no, b.kind, b.url ?? null])).rows[0].r, b);
+  } },
   // 保鲜（ADR 0036）：停一次 / 改时间 / 加场、直接改球场档案（走审核队列、可撤回）、质量指标
   'POST /admin/api/social/date': { name: 'social_date', perm: 'venue.review', body: true, run: (req, d, b, route) => {
     if (!Number.isInteger(b.no) || b.no < 1 || !/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') || !['cancel', 'moved', 'extra', 'remove'].includes(b.change)) return fail(bad(), 'social_date');
