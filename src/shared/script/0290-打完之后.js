@@ -56,9 +56,9 @@ function rcHTML(gid){const g=GAMES.find(x=>x.id===gid),c=V(g),me=ME.id,a=AFTER[g
   return `<div class="uf rc" data-g="${gid}"><div class="rc-hero"><small>${relDay(c.start)} ${hm(c.start)} · ${esc(c.v.short)}</small><div class="rc-num">第 <b>${h.n}</b> 场</div><p>${h.hl}</p>${bdgRecapHTML()}</div>
     <div class="rc-q">以后想多遇到吗？</div><div class="rc-l">${os.map(u=>rcRow(gid,u)).join('')}</div>
     <div class="rc-q">这局对你来说</div><div class="rc-seg rc-feel">${[['hard','偏难'],['ok','刚好'],['easy','偏轻松']].map(([k,l])=>`<button data-rc="feel" data-g="${gid}" data-v="${k}" class="${a.feel===k?'on':''}">${l}</button>`).join('')}</div>
-    <p class="rc-priv">${typeof NBQ_MOMENTS_ON!=='undefined'&&NBQ_MOMENTS_ON?'「多遇到 / 少遇到」只影响你自己看到的推荐，对方不会知道。好印象会送给 TA，不显示名字':'只影响你自己看到的推荐，对方不会知道，也不会收到任何通知'}</p>
+    <p class="rc-priv">${typeof NBQ_MOMENTS_ON!=='undefined'&&NBQ_MOMENTS_ON?'多遇到 / 少遇到和难易只影响你自己看到的推荐，对方不会知道。好印象会送给 TA，不显示名字':'多遇到 / 少遇到和难易只影响你自己看到的推荐，对方不会知道'}</p>
     <button class="btn btn-p w100" data-rc="done" data-g="${gid}">好了</button></div>`}
-function rcOpen(gid){if(!ME)return;const g=GAMES.find(x=>x.id===gid);if(!rcEligible(g,ME.id)){toast('这局已经过了可以填写的时间');return}
+function rcOpen(gid){if(!ME)return;const g=GAMES.find(x=>x.id===gid);if(!rcEligible(g,ME.id)){const inWin=g&&rcEnd(g)<=Date.now()&&Date.now()-rcEnd(g)<=RC_WINDOW;toast(inWin?'这场没有需要你填写的了':'这局已经过了可以填写的时间');return}
   const k=gid+'|'+ME.id;(AFTER[k]=AFTER[k]||{}).seen=true;AFTER[k].notified=true;UF_OPEN(rcHTML(gid))}
 function rcRedraw(gid){if(!ME)return;const el=document.querySelector('.rc');if(el)el.outerHTML=rcHTML(gid)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rc]');if(!b||!ME)return;e.stopPropagation();const k=b.dataset.rc,gid=b.dataset.g,uid=b.dataset.u,me=ME.id;
@@ -67,12 +67,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-rc]');if(!
   if(k==='more'||k==='ok'||k==='less'){if(nbqOn()){nbqRecapPref(gid,uid,k).then(()=>rcRedraw(gid));return}setOpin(me,uid,k,gid);rcRedraw(gid);return}
   if(k==='feel'){if(nbqOn()){if(a.feel!==b.dataset.v)nbqRecapFeel(gid,b.dataset.v).then(()=>rcRedraw(gid));return}a.feel=a.feel===b.dataset.v?null:b.dataset.v;rcRedraw(gid);return}
   // 「好了」之后：手帐开关开、这场还没记时同卡翻到第二步（rcStep2 在 0507，ADR 0025 D10）；否则照旧关卡
-  if(k==='done'){const fin=()=>{if(typeof rcStep2==='function'&&rcStep2(gid))return;UF_CLOSE();toast('已保存，只有你知道');UF_RENDER()};
+  if(k==='done'){const fin=()=>{if(typeof rcStep2==='function'&&rcStep2(gid))return;UF_CLOSE();toast('已保存');UF_RENDER()};
     if(nbqOn()){nbqRecapDone(gid).then(ok=>{if(ok)fin()});return}a.closed=true;a.at=Date.now();fin();return}},true);
 
 // ---------- 球局详情里的入口（结束后 7 天内） ----------
 function rcEntryHTML(c){if(!ME)return'';const g=GAMES.find(x=>x.id===c.id);if(!rcEligible(g,ME.id))return'';const a=AFTER[c.id+'|'+ME.id]||{};
-  return `<button class="rc-entry" data-rc="open" data-g="${c.id}"><span><b>${a.closed?'你的赛后记录':`第 ${rcHero(g,ME.id).n} 场打完啦`}</b><small>${a.closed?'已保存 · 7 天内可以修改':'顺手记一下 · 只有你知道'}</small></span><svg><use href="#i-r"/></svg></button>`}
+  return `<button class="rc-entry" data-rc="open" data-g="${c.id}"><span><b>${a.closed?'你的赛后记录':`第 ${rcHero(g,ME.id).n} 场打完啦`}</b><small>${a.closed?'已保存 · 7 天内可以修改':'顺手记一下 · 打完 7 天内可填'}</small></span><svg><use href="#i-r"/></svg></button>`}
 const _rcPass=passHTML;passHTML=function(c){return _rcPass(c)+rcEntryHTML(c)};
 
 // ---------- 球员卡：一起打过的人，随时改 ----------

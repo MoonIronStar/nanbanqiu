@@ -21,6 +21,11 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     const o = await frames();
     T(`${f} 每一套中途和结束都有画面`, Object.values(o).every(([m, e]) => m > 20 && e > 20), o);
     T(`${f} 量级越大彩带越多；善意几位就几颗`, o.trail4[0] > o.trail1[0] * 2 && o.kind7[1] > o.kind1[1] * 3, o);
+    // 彩带落完后中间不能空着：有数字 / 没数字两种结束画面的中间区域都有东西
+    const mid = await pg.evaluate(() => { const cv = document.createElement('canvas'); cv.width = 320; cv.height = 210; const c = cv.getContext('2d');
+      return [{ size: 2, n: 10 }, { size: 1 }, { size: 4, n: 100 }].map(op => { nbqFx.frame('trail', c, nbqFx.DUR.trail, 320, 210, op);
+        const d = c.getImageData(110, 60, 100, 75).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 120) n++; return n }) });
+    T(`${f} 彩带结束画面中间有数字或球`, mid.every(n => n > 200), mid);
     const p = await pg.evaluate(async () => { const h = document.createElement('div'); h.style.cssText = 'position:relative;width:300px;height:280px'; document.body.appendChild(h);
       const fx = nbqFx.play('meet', h, {}); const added = h.querySelectorAll('canvas.nbqfx').length; fx.stop(); const left = h.querySelectorAll('canvas').length;
       nbqFx.play('nope', h, {}).stop(); return { added, left, pe: getComputedStyle(fx.canvas).pointerEvents } });
@@ -31,5 +36,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T(`${f} 减少动态效果：立刻就是最终画面`, still > 100, still);
     T(`${f} 无脚本错误`, errs.length === 0, errs); await ctx.close();
   }
+  // 原型页嵌的是正式版同一份代码：改了 0512 忘了同步原型就红
+  const src = fs.readFileSync(path.join(DIR, 'src/shared/script/0512-时刻动效.js'), 'utf8').trim();
+  T('原型页嵌的动效代码与正式版一致', fs.readFileSync(path.join(DIR, 'docs/design/原型_时刻动效.html'), 'utf8').includes(src));
   await b.close(); console.log(`moment_fx: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1) });

@@ -14,7 +14,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     const r = await pg.evaluate(() => { const uid = (ME || Object.values(USERS)[0]).id, d = document.createElement('div'); d.innerHTML = bdgWall(stats(uid), uid);
       return { zones: [...d.querySelectorAll('.bdz')].map(x => x.textContent).join(), cells: d.querySelectorAll('.bd').length, pg: d.querySelectorAll('.pg').length, svg: d.querySelectorAll('.bg-i').length, emoji: d.querySelectorAll('.bg-e').length, locked: d.querySelectorAll('.bd.lock').length, streak: d.textContent.includes('连着四周见到你') } });
     const tag = `${f}${on === '1' ? '' : ' 开关关'}`;
-    if (on === '1') T(`${tag} 5 个主题分区、12 枚都在、无进度条、自绘图标`, r.zones === '起步,足迹,相遇,善意,贡献' && r.cells === 12 && r.pg === 0 && r.svg === 8 && r.emoji === 0 && r.streak, r);
+    if (on === '1') T(`${tag} 5 个主题分区、19 枚都在、无进度条、自绘图标`, r.zones === '起步,足迹,相遇,善意,贡献' && r.cells === 19 && r.pg === 0 && r.svg === 14 && r.emoji === 0 && r.streak, r);
     else T(`${tag} 和原来一样：不分区、有进度条、emoji`, r.zones === '' && r.cells === 12 && r.pg === r.locked && r.emoji === 7 && r.svg === 0 && !r.streak, r);
     T(`${tag} 无脚本错误`, errs.length === 0, errs); await ctx.close();
   }

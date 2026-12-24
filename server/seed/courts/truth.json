@@ -1,5 +1,5 @@
 {
- "_说明": "答案集：人工逐个核对过的点（ok = 确实是免费公共场）。生成器用它量导入名单的准确率，核对过的至少 min(30, 导入数) 处、准确率 ≥ 95% 才出导入迁移。只记核对结论，不抄第三方名单。",
+ "_说明": "答案集：人工逐个核对过的点（ok = 确实是免费公共场）。生成器用它量导入名单的准确率，核对过的至少 min(30, 导入数) 处、准确率 ≥ 95% 才出导入迁移。只记核对结论，不抄第三方名单。 12-23 二期：B 档的 ok = 确认是区政府指定的公共场（区政府没写免费，费用留空）；和俱乐部共用、区政府写明免费场号的，名字带场号后算对（点在整片场上，到场认场号）。每条写明交叉验证把握；卫星图只能审核时人工看。",
  "items": [
   {
    "name": "Benedikt Reserve · Benedikt Reserve Tennis Court",
@@ -29,22 +29,22 @@
    "checked": "2026-12-22 区政府页面 + 位置核对"
   },
   {
-   "name": "Alcock Road Reserve · Alcock Road Reserve Tennis Courts",
+   "name": "Alcock Road Reserve · Alcock Road Reserve（5、6 号场免费）",
    "lat": -37.828659,
    "lng": 144.720143,
-   "ok": false,
-   "note": "6 片场是 Truganina 网球俱乐部的，只有 5、6 号免费（要预约）；OSM 一个点盖了整个场",
+   "ok": true,
+   "note": "WYNDHAM：区政府写明免费（网页原话）；位置对上 Alcock Road Reserve（5、6 号场免费），交叉验证中（区政府 + 一个位置来源）；卫星图审核时人工看；点在整片球场上，名字写明哪几号场免费（区政府原话），到场认场号",
    "source": "https://www.wyndham.vic.gov.au/node/10795",
-   "checked": "2026-12-22 区政府页面 + 位置核对"
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
   },
   {
-   "name": "Williams Landing Boulevard Reserve · Williams Landing Boulevard Reserve Tennis Courts",
+   "name": "Williams Landing Boulevard Reserve · Williams Landing Boulevard Reserve（5、6 号场免费）",
    "lat": -37.861504,
    "lng": 144.749063,
-   "ok": false,
-   "note": "6 片场是 Williams Landing 网球俱乐部的，只有 5、6 号免费（要预约）；OSM 一个点盖了整个场",
+   "ok": true,
+   "note": "WYNDHAM：区政府写明免费（网页原话）；位置对上 Williams Landing Boulevard Reserve（5、6 号场免费），交叉验证中（区政府 + 一个位置来源）；卫星图审核时人工看；点在整片球场上，名字写明哪几号场免费（区政府原话），到场认场号",
    "source": "https://www.wyndham.vic.gov.au/node/10795",
-   "checked": "2026-12-22 区政府页面 + 位置核对"
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
   },
   {
    "name": "Chandella Reserve · Chandella Reserve Tennis Courts",
@@ -395,6 +395,222 @@
    "ok": false,
    "note": "抽查：不是免费公共场（俱乐部 / 收费 / 私人）",
    "checked": "2026-12-21 只靠 OSM 名单随机抽 45 个人工核对"
+  },
+  {
+   "name": "Koonung Park · Koonung Reserve Tennis Courts",
+   "lat": -37.778207,
+   "lng": 145.088719,
+   "ok": true,
+   "note": "MANNINGHAM：区政府写明免费（人工逐字核对 2026-12-23）；位置对上 Koonung Reserve Tennis Courts，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
+   "source": "https://www.manningham.vic.gov.au/parks/koonung-park",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Epping Recreation Reserve · Epping Recreation Reserve Tennis Courts",
+   "lat": -37.638814,
+   "lng": 145.025887,
+   "ok": true,
+   "note": "WHITTLESEA：区政府写明免费（网页原话）；位置对上 Epping Recreation Reserve Tennis Courts，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
+   "source": "https://whittlesea.vic.gov.au/Things-to-see-and-do/Sports-and-leisure/Sports-facilities/Tennis-courts-for-public-use",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Seth Raistrick Reserve · Seth Raistrick Reserve Tennis Courts",
+   "lat": -37.677047,
+   "lng": 144.956871,
+   "ok": true,
+   "note": "HUME：区政府写明免费（网页原话）；位置对上 Seth Raistrick Reserve Tennis Courts，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
+   "source": "https://www.hume.vic.gov.au/Things-to-do/Leisure-and-Open-Space/Sport-and-Recreation/Public-Recreation-Facilities",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Greenway Reserve · The Greenway Reserve Tennis Court",
+   "lat": -37.607852,
+   "lng": 144.915813,
+   "ok": true,
+   "note": "HUME：区政府写明免费（网页原话）；位置对上 The Greenway Reserve Tennis Court，交叉验证中（区政府 + 一个位置来源）；卫星图审核时人工看",
+   "source": "https://www.hume.vic.gov.au/Things-to-do/Leisure-and-Open-Space/Sport-and-Recreation/Public-Recreation-Facilities",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Greenvale Reserve · Greenvale Drive Reserve Tennis Court",
+   "lat": -37.641685,
+   "lng": 144.896373,
+   "ok": true,
+   "note": "HUME：区政府写明免费（网页原话）；位置对上 Greenvale Drive Reserve Tennis Court，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
+   "source": "https://www.hume.vic.gov.au/Things-to-do/Leisure-and-Open-Space/Sport-and-Recreation/Public-Recreation-Facilities",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Stringer Road Reserve · Stringer Road Reserve Tennis Court",
+   "lat": -38.361568,
+   "lng": 144.76505,
+   "ok": true,
+   "note": "MORNINGTON PENINSULA：区政府写明公共球场（B 档，没写免费，费用留空；ok = 确认是区政府指定的公共场）（网页原话）；位置对上 Stringer Road Reserve Tennis Court，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
+   "source": "https://www.mornpen.vic.gov.au/Things-to-do/Parks-and-reserves/Stringer-Road-Reserve",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Cambridge Reserve · Cambridge Reserve（3、4 号场免费）",
+   "lat": -37.871116,
+   "lng": 144.675021,
+   "ok": true,
+   "note": "WYNDHAM：区政府写明免费（网页原话）；位置对上 Cambridge Reserve（3、4 号场免费），交叉验证中（区政府 + 一个位置来源）；卫星图审核时人工看；点在整片球场上，名字写明哪几号场免费（区政府原话），到场认场号",
+   "source": "https://www.wyndham.vic.gov.au/node/10795",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Canterbury Gardens · Canterbury Gardens Tennis Court",
+   "lat": -37.830775,
+   "lng": 145.293493,
+   "ok": true,
+   "note": "MAROONDAH：区政府写明免费（人工逐字核对 2026-12-23）；位置对上 Canterbury Gardens Tennis Court，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
+   "source": "https://www.maroondah.vic.gov.au/files/assets/public/v/1/documents/about-council/strategies-and-plans/maroondah-tennis-strategy-endorsed-march-2023.pdf",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "JK Grant Reserve · J.K Grant Reserve Tennis Courts",
+   "lat": -37.862718,
+   "lng": 144.827076,
+   "ok": true,
+   "note": "HOBSONS BAY：区政府文件写明公共场免费使用（A 档，所有者 12-24 标成免费；原 B 档）（人工逐字核对 2026-12-24）；位置对上 J.K Grant Reserve Tennis Courts，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
+   "source": "https://www.hobsonsbay.vic.gov.au/files/assets/public/documents/community/sport-and-recreation/policies-and-strategies/tennis-needs-assessment-summary.pdf",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Mount Waverley Reserve · Mount Waverley Reserve Tennis Court",
+   "lat": -37.871942,
+   "lng": 145.136242,
+   "ok": true,
+   "note": "MONASH：区政府写明免费（人工逐字核对 2026-12-23）；位置对上 Mount Waverley Reserve Tennis Court，交叉验证中（区政府 + 一个位置来源）；卫星图审核时人工看",
+   "source": "https://www.monash.vic.gov.au/files/assets/public/v/1/edms/things-to-do/sport-recreation/active-recreation-opportunities-strategy.pdf",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Yarrunga Reserve · Yarrunga Reserve Tennis Court",
+   "lat": -37.774529,
+   "lng": 145.270672,
+   "ok": true,
+   "note": "MAROONDAH：区政府写明免费（人工逐字核对 2026-12-23）；位置对上 Yarrunga Reserve Tennis Court，交叉验证中（区政府 + 一个位置来源）；卫星图审核时人工看",
+   "source": "https://www.maroondah.vic.gov.au/files/assets/public/v/1/documents/about-council/strategies-and-plans/maroondah-tennis-strategy-endorsed-march-2023.pdf",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Cruikshank Park Tennis Courts · Cruickshank Park Tennis Courts",
+   "lat": -37.81802,
+   "lng": 144.87588,
+   "ok": true,
+   "note": "MARIBYRNONG：区政府写明公共球场（B 档，没写免费，费用留空；ok = 确认是区政府指定的公共场）（人工逐字核对 2026-12-23）；位置对上 Cruickshank Park Tennis Courts，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
+   "source": "https://maribyrnong.vic.gov.au/files/assets/public/v/3/community-services-documents/sports-and-recreation/active-maribyrnong-guide.pdf",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Centennial Park Drive Reserve · Centennial Park Drive Reserve Tennis Court",
+   "lat": -37.582915,
+   "lng": 144.918092,
+   "ok": true,
+   "note": "HUME：区政府写明免费（网页原话）；位置对上 Centennial Park Drive Reserve Tennis Court，交叉验证中（区政府 + 一个位置来源）；卫星图审核时人工看",
+   "source": "https://www.hume.vic.gov.au/Things-to-do/Leisure-and-Open-Space/Sport-and-Recreation/Public-Recreation-Facilities",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Annadale Estate Reserve · Annadale Community Park Tennis Court",
+   "lat": -37.538134,
+   "lng": 144.897601,
+   "ok": true,
+   "note": "HUME：区政府写明免费（网页原话）；位置对上 Annadale Community Park Tennis Court，交叉验证中（区政府 + 一个位置来源）；卫星图审核时人工看",
+   "source": "https://www.hume.vic.gov.au/Things-to-do/Leisure-and-Open-Space/Sport-and-Recreation/Public-Recreation-Facilities",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Braybrook Park Public Tennis Courts · Braybrook Park Tennis Courts",
+   "lat": -37.786358,
+   "lng": 144.856483,
+   "ok": true,
+   "note": "MARIBYRNONG：区政府写明公共球场（B 档，没写免费，费用留空；ok = 确认是区政府指定的公共场）（人工逐字核对 2026-12-23）；位置对上 Braybrook Park Tennis Courts，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
+   "source": "https://maribyrnong.vic.gov.au/files/assets/public/v/3/community-services-documents/sports-and-recreation/active-maribyrnong-guide.pdf",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Tuttle Recreation Reserve · Tuttle Recreation Reserve Tennis Court",
+   "lat": -37.591335,
+   "lng": 145.03282,
+   "ok": true,
+   "note": "WHITTLESEA：区政府写明免费（网页原话）；位置对上 Tuttle Recreation Reserve Tennis Court，交叉验证中（区政府 + 一个位置来源）；卫星图审核时人工看",
+   "source": "https://whittlesea.vic.gov.au/Things-to-see-and-do/Sports-and-leisure/Sports-facilities/Tennis-courts-for-public-use",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Jamieson Way Reserve · Jamieson Way Reserve Tennis Court",
+   "lat": -37.896617,
+   "lng": 144.748536,
+   "ok": true,
+   "note": "WYNDHAM：区政府写明免费（网页原话）；位置对上 Jamieson Way Reserve Tennis Court，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
+   "source": "https://www.wyndham.vic.gov.au/node/10795",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Wootten Road Reserve · Wootten Road Reserve（7–9 号场免费）",
+   "lat": -37.857631,
+   "lng": 144.659606,
+   "ok": true,
+   "note": "WYNDHAM：区政府写明免费（网页原话）；位置对上 Wootten Road Reserve（7–9 号场免费），交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看；点在整片球场上，名字写明哪几号场免费（区政府原话），到场认场号",
+   "source": "https://www.wyndham.vic.gov.au/node/10795",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Bruce Comben Reserve · Bruce Comben Reserve Tennis Court",
+   "lat": -37.873387,
+   "lng": 144.766054,
+   "ok": true,
+   "note": "HOBSONS BAY：区政府文件写明公共场免费使用（A 档，所有者 12-24 标成免费；原 B 档）（人工逐字核对 2026-12-24）；位置对上 Bruce Comben Reserve Tennis Court，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
+   "source": "https://www.hobsonsbay.vic.gov.au/files/assets/public/documents/community/sport-and-recreation/policies-and-strategies/tennis-needs-assessment-summary.pdf",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Yarraville Oval Tennis Courts · Yarraville Oval Tennis Courts",
+   "lat": -37.815511,
+   "lng": 144.883245,
+   "ok": true,
+   "note": "MARIBYRNONG：区政府写明公共球场（B 档，没写免费，费用留空；ok = 确认是区政府指定的公共场）（人工逐字核对 2026-12-23）；位置对上 Yarraville Oval Tennis Courts，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
+   "source": "https://maribyrnong.vic.gov.au/files/assets/public/v/3/community-services-documents/sports-and-recreation/active-maribyrnong-guide.pdf",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Henry Turner South Reserve Public Tennis Courts · Henry Turner South Reserve Public Tennis Courts",
+   "lat": -37.792097,
+   "lng": 144.900605,
+   "ok": true,
+   "note": "MARIBYRNONG：区政府写明公共球场（B 档，没写免费，费用留空；ok = 确认是区政府指定的公共场）（人工逐字核对 2026-12-23）；位置对上 Henry Turner South Reserve Public Tennis Courts，交叉验证中（区政府 + 一个位置来源）；卫星图审核时人工看",
+   "source": "https://maribyrnong.vic.gov.au/files/assets/public/v/3/community-services-documents/sports-and-recreation/active-maribyrnong-guide.pdf",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Banchory Ave Tennis Courts · Banchory Ave Tennis Courts",
+   "lat": -37.688307,
+   "lng": 144.748722,
+   "ok": true,
+   "note": "MELTON：区政府写明公共球场（B 档，没写免费，费用留空；ok = 确认是区政府指定的公共场）（网页原话）；位置对上 Banchory Ave Tennis Courts，交叉验证中（区政府 + 一个位置来源）；卫星图审核时人工看",
+   "source": "https://www.melton.vic.gov.au/Out-n-About/Leisure-Sport-Recreation/Sport-and-Recreation/Tennis-Courts",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Taylors Hill Tennis Courts (North Terrace Reserve) · Taylors Hill Tennis Courts (North Terrace Reserve)",
+   "lat": -37.71997,
+   "lng": 144.741681,
+   "ok": true,
+   "note": "MELTON：区政府写明公共球场（B 档，没写免费，费用留空；ok = 确认是区政府指定的公共场）（网页原话）；位置对上 Taylors Hill Tennis Courts (North Terrace Reserve)，交叉验证中（区政府 + 一个位置来源）；卫星图审核时人工看",
+   "source": "https://www.melton.vic.gov.au/Out-n-About/Leisure-Sport-Recreation/Sport-and-Recreation/Tennis-Courts",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
+  },
+  {
+   "name": "Fotheringham Reserve Tennis Courts · Fotheringham Reserve Tennis Courts",
+   "lat": -37.972188,
+   "lng": 145.195564,
+   "ok": true,
+   "note": "GREATER DANDENONG：区政府文件写明公共场免费使用（A 档，所有者 12-24 标成免费；原 B 档）（人工逐字核对 2026-12-24）；位置对上 Fotheringham Reserve Tennis Courts，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
+   "source": "https://greaterdandenong.vic.gov.au/_flysystem/filerepo/A3746075",
+   "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
   }
  ]
 }

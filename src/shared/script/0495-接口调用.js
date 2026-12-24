@@ -289,7 +289,9 @@ async function nbqBoot(){if(!NBQ_NET)return;nbqLinkWatch();nbqPushWatch();nbqCle
 //   公开列表里没有的（超过 100 场 / 开打超过 30 分钟）按分享码单独取；单独取来的那一局记在 NBQ_LINK.g，之后重读球局（nbqApply 整个替换）时补回去。
 //   未登录时取不到（女生局、私人局要登录才看得到）：先不算完，登录读入后再试一次
 //   读回来之前用户已经去别处：不盖上去，给可点的入口；看到过又自己关掉的：不再打开（0494，11-29）
-const NBQ_LINK={done:false,g:null,asked:false,w:null,old:false};
+const NBQ_LINK={done:false,g:null,asked:false,w:null,old:false,retry:false};
+// 按分享码取失败（断网 / 服务器忙）→ 记下，下次重读球局成功后再试（#1067：原来只有整页刷新才会再取）
+function nbqLinkRetry(){if(!NBQ_LINK.retry||NBQ_LINK.done)return;NBQ_LINK.retry=false;nbqLinkOpen()}
 const nbqLinkCode=()=>{if(typeof location==='undefined')return null;const m=location.hash.match(/#\/g\/(\w+)/)||location.pathname.match(/\/g\/(\w+)/);return m?m[1]:null};
 // 启动时就开始盯着用户去了哪；own / showing = 链接里这一局自己的画面
 function nbqLinkWatch(){const code=nbqLinkCode();if(!code||NBQ_LINK.w)return;const web=AN_BUILD!=='pwa',id=()=>(GAMES.find(x=>x.share_code===code)||{}).id;
@@ -300,17 +302,20 @@ function nbqLinkHold(next){if(NBQ_LINK.done||NBQ_LINK.g)return;
   const code=nbqLinkCode(),o=code&&GAMES.find(x=>x.share_code===code);
   if(o&&!next.some(x=>x.id===o.id)){NBQ_LINK.g={...o,filled:(o.filled||0)-(o.unknown_n||0)};NBQ_LINK.old=true}}
 async function nbqLinkFresh(){const o=NBQ_LINK.g,ep=NBQ_EPOCH,r=await NBQ_NET.get('/api/game',{code:o.share_code},ME?undefined:{noauth:true});
-  if(ep!==NBQ_EPOCH||!NBQ_LINK.old||(!r.ok&&r.status!==404))return;   // 断网 / 服务器忙：旧的先留着，下次读完再试
+  if(ep!==NBQ_EPOCH||!NBQ_LINK.old)return;
+  if(!r.ok&&r.status!==404){NBQ_LINK.retry=true;return}   // 断网 / 服务器忙：旧的先留着，下次读完再试
   NBQ_LINK.old=false;NBQ_LINK.done=true;NBQ_LINK.g=r.ok&&r.data.game?nbqFromGame(r.data.game):null;
+  if(NBQ_LINK.g&&ME&&PARTS.some(p=>p.game_id===o.id&&p.user_id===ME.id)){nbqRenderSoon();return}   // 取回途中我提交了申请：列表里已是服务器的最新一份，别连我的记录一起换掉（#1067）
   [GAMES,PARTS].forEach(l=>{for(let i=l.length;i--;)if((l===GAMES?l[i].id:l[i].game_id)===o.id)l.splice(i,1)});
   if(NBQ_LINK.g){nbqLinkKeep();nbqRenderSoon();return}
+  if(document.querySelector(`#sheet.show [data-g="${o.id}"],#mbg.show [data-g="${o.id}"]`))typeof closeSheet==='function'?closeSheet():closeModal();   // 开着的是这一局的弹层（申请加入…）：收掉，不然点提交报错
   if(UI.sel===o.id)UI.sel=null;if(UI.landing===o.share_code)UI.landing=null;if(UI.detail===o.id)closeDetail();else nbqRenderSoon();toast('这场球局已结束或不公开')}
 async function nbqLinkOpen(){if(!NBQ_NET||NBQ_LINK.done||typeof location==='undefined')return;
   if(NBQ_LINK.old)return nbqLinkFresh();
   const code=nbqLinkCode();if(!code){NBQ_LINK.done=true;return}
   nbqLinkWatch();const w=NBQ_LINK.w,anon=!ME;let g=GAMES.find(x=>x.share_code===code);
   if(!g){const r=await NBQ_NET.get('/api/game',{code},anon?{noauth:true}:undefined);
-    if(NBQ_LINK.done||(!r.ok&&r.status!==404))return;   // 断网 / 服务器忙：留到下次读完再试
+    if(NBQ_LINK.done)return;if(!r.ok&&r.status!==404){NBQ_LINK.retry=true;return}   // 断网 / 服务器忙：留到下次读完再试
     if(r.ok&&r.data.game){NBQ_LINK.g=nbqFromGame(r.data.game);nbqLinkKeep();g=GAMES.find(x=>x.id===NBQ_LINK.g.id)}}
   if(!g){if(!anon){NBQ_LINK.done=true;toast('这场球局已结束或不公开');return}
     if(!NBQ_LINK.asked&&typeof openAuth==='function'){NBQ_LINK.asked=true;
@@ -356,7 +361,7 @@ async function nbqNpDone(n,o){   // o.pact：整页 v3 小字里给用户看过�
 
 /* ---- 球局写操作（4b）：先调接口，成功后重新读入「我的球局 + 公开球局」，以服务器为准；失败提示错误码并同步一次 ---- */
 // 重新读入（保持登录；读不到就保留现有数据）
-async function nbqRefresh(){const ep=NBQ_EPOCH,r=await nbqLoadAll(NBQ_NET);if(ep!==NBQ_EPOCH)return false;if(r.ok&&r.registered){NBQ_STALE=false;NBQ_FRESH_AT=Date.now();nbqApply(r);return true}return false}
+async function nbqRefresh(){const ep=NBQ_EPOCH,r=await nbqLoadAll(NBQ_NET);if(ep!==NBQ_EPOCH)return false;if(r.ok&&r.registered){NBQ_STALE=false;NBQ_FRESH_AT=Date.now();nbqApply(r);nbqLinkRetry();return true}return false}
 // 球局列表保持新鲜（11-14 真机反馈）：放到主屏幕的 App 从后台回来不会重新载入页面，以前只在「有新通知」时才重读球局，
 //   别人新发布的球局要手动刷新才看得到。现在回到前台 / 网络恢复 / 每 2 分钟重读一次（距上次不到 1 分钟就不读）；未登录读公开球局。正在输入时不重画
 let NBQ_FRESH_AT=Date.now();
@@ -364,7 +369,7 @@ async function nbqFresh(force){if(!NBQ_NET||typeof document==='undefined'||docum
   if(!force&&Date.now()-NBQ_FRESH_AT<60000)return false;NBQ_FRESH_AT=Date.now();
   if(ME)return nbqRefresh();
   const ep=NBQ_EPOCH,pub=await nbqLoadPublic(NBQ_NET);if(ep!==NBQ_EPOCH||ME||!pub.ok)return false;
-  GAMES.length=0;PARTS.length=0;Object.assign(USERS,pub.users);pub.games.forEach(g=>GAMES.push(g));pub.parts.forEach(p=>PARTS.push(p));nbqLinkKeep();nbqRenderSoon();return true}
+  GAMES.length=0;PARTS.length=0;Object.assign(USERS,pub.users);pub.games.forEach(g=>GAMES.push(g));pub.parts.forEach(p=>PARTS.push(p));nbqLinkKeep();nbqRenderSoon();nbqLinkRetry();return true}
 if(typeof document!=='undefined'&&NBQ_NET){document.addEventListener('visibilitychange',()=>{nbqFresh()});addEventListener('pageshow',()=>{nbqFresh()});addEventListener('online',()=>{nbqFresh()});setInterval(()=>{nbqFresh()},120000)}
 /* 跨天刷新（#997）：主屏 App 从后台回来不会重新载入，NOW / T0 要跟着走。界面里存的「距今天几天」（日期条、发局 / 邀约表单、邀约）一起挪，指向的日期不变；
    挪成负数 = 已过期，提交时照常提示「这个时间已经过了」。正在输入时只更新 NOW，T0、偏移和画面整体推迟到下一次检查（只挪数不重画，点日期按钮会差一天） */
@@ -467,7 +472,7 @@ async function nbqKudosAll(gid,uids){if(NBQ_STALE){toast('正在更新数据，�
   try{for(const u of uids){const r=await NBQ_NET.post('/api/players/'+u+'/kudos',{game_id:gid});if(!r.ok&&r.code!=='login_required'){toast(apiErrText(r.code));break}}await nbqRefresh();return true}finally{NBQ_BUSY.delete(k)}}
 // 反馈「TA 没来」（可撤回）/ 被反馈后申诉：先调接口，成功后重读；对方是否收到通知由服务器按规则决定，前台不再本地造通知
 async function nbqNoshow(gid,uid,on){const d=await nbqWrite('ns'+gid+uid,n=>on?n.post('/api/games/'+gid+'/noshow',{target_id:uid}):n.del('/api/games/'+gid+'/noshow',{target_id:uid}));
-  if(d)track(on?'noshow_report':'noshow_undo',{game_id:gid,target_uid:uid});return !!d}
+  if(d)track(on?'noshow_report':'noshow_undo',{game_id:gid,target_uid:uid});return d}
 async function nbqNoshowAppeal(gid,reason){const d=await nbqWrite('nsa'+gid,n=>n.post('/api/games/'+gid+'/appeal',{reason}));if(d)track('noshow_appeal',{game_id:gid,reason});return !!d}
 async function nbqRecapDone(gid){return !!(await nbqRecap(gid,{done:true},gid+'done'))}
 async function nbqPrefSet(uid,v){const d=await nbqWrite('pref'+uid,n=>n.put('/api/players/'+uid+'/pref',{pref:v}));return !!d}

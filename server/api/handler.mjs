@@ -608,7 +608,9 @@ const ROUTES = {
         left join lateral (select m.body, m.created_at, m.sender_id from messages m where m.thread_id = t.id and m.sys_kind is null and (not m.hidden or m.sender_id = nbq_uid()) order by m.id desc limit 1) lm on true
         left join thread_reads tr on tr.thread_id = t.id and tr.user_id = nbq_uid()
         ${w ? 'left join watch_post wp on wp.thread_id = t.id' : ''}
-       where ${w ? "t.kind <> 'watch' or sb_post_public(wp.post_id, nbq_uid())" : "t.kind <> 'watch'"}
+       where (${w ? "t.kind <> 'watch' or sb_post_public(wp.post_id, nbq_uid())" : "t.kind <> 'watch'"})
+         -- 不再碰面（方案 §15.4）：对方设之后才开的私信，我这边没有能看的消息，就不出现在会话列表
+         and not (t.kind = 'dm' and lm.created_at is null and exists (select 1 from blocks k where k.blocker_id = nbq_uid() and k.blocked_id = case when t.user_a = nbq_uid() then t.user_b else t.user_a end))
        order by coalesce(lm.created_at, t.created_at) desc limit 100`)).rows } }, { body: false }),
   'GET /api/threads/:id/messages': (req, d, p) => act(req, d, p, async (q, b, x) => {
     const sp = new URL(req.url).searchParams, before = sp.get('before'); if (before !== null && !/^\d{1,15}$/.test(before)) throw bad();
