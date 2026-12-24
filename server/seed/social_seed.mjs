@@ -9,6 +9,8 @@
 //     后台在审核队列里通过才生效；同球场已有待审核的导入就跳过
 //   用法：node server/seed/social_seed.mjs          生成迁移（--owner 连 B 一起写）
 //         node server/seed/social_seed.mjs --check  只校验（测试用，不写文件）
+//   新批次（E12 起，ADR 0036）不再生成迁移：种子迁移固定是 E1–E11（已执行过，内容不能跟着 CSV 变），新数据走运行时导入
+//         node server/seed/social_seed.mjs --import E12 [E13…]     环境变量 NBQ_DB_URL；加 --dry 只校验、不写（svc_social_import：只填空着的，已上线的进审核队列）
 //   迁移文件头写的「tools/social_seed.mjs 生成」是本脚本原来的位置：那几份迁移已在测试库、正式库执行，原文不改（tools 脚本数有上限，12-21 搬到这里）
 import fs from 'node:fs';
 import path from 'node:path';
@@ -67,12 +69,30 @@ const LEN = { title: 80, title_zh: 30, level_text: 60, fee_note: 80, trial_note:
 // 个人手机（澳洲 04 / +614 开头）一律不进库，备注里也不能有
 const MOBILE = /(\+?61\s?|\b0)4\d{2}[\s-]?\d{3}[\s-]?\d{3}/;
 
-export function build() {
+// 核对批次（E12 起）的来源门槛：第三方聚合站、总会网站首页和短链不算来源；一律写「俱乐部」。E1–E11 是未核对的草稿，不追溯
+const THIRD = /^https?:\/\/([^/]*\.)?(melbourneplaygrounds\.com\.au|playsport\.com)([/?#]|$)/i;
+const PEAK = /^https?:\/\/(www\.)?tennis\.com\.au(\/[^/?#]*)?\/?$/i;
+export function checkVerified(rows) {
+  const out = [];
+  for (const r of rows) {
+    const id = r.key || r.venue_no;
+    if ('key' in r && !r.source_url) out.push(`${id}: 没有来源网址`);
+    for (const k of ['source_url', 'join_url', 'website_url', 'social_url']) {
+      if (THIRD.test(r[k] || '')) out.push(`${id}: ${k} 是第三方网站`);
+      else if (PEAK.test(r[k] || '')) out.push(`${id}: ${k} 是总会网站首页 / 短链`);
+    }
+    if (/会所/.test(Object.values(r).join(' '))) out.push(`${id}: 写「俱乐部」，不写「会所」`);
+  }
+  return out;
+}
+
+export const SEEDED = 11;   // 种子迁移里的批次：E1–E11
+export function build(pick = b => +b.slice(1) <= SEEDED) {
   const errs = [];
   const err = (w, m) => errs.push(`${w}: ${m}`);
   const files = fs.readdirSync(DIR);
   const batches = files.map(f => f.match(/^(E\d+)_球场补充列\.csv$/)?.[1]).filter(Boolean)
-    .sort((a, b) => +a.slice(1) - +b.slice(1));
+    .sort((a, b) => +a.slice(1) - +b.slice(1)).filter(pick);
   // 名录：编号 → 球场名；种子：球场名 → 区（venues 按 name + suburb 找，和 venues_seed.sql 一致）
   const cat = Object.fromEntries(read('俱乐部总表.csv').map(r => [r['编号'], r['俱乐部']]));
   const seed = fs.readFileSync(path.join(ROOT, 'server/seed/venues_seed.sql'), 'utf8');
@@ -88,6 +108,7 @@ export function build() {
   }
   const all = JSON.stringify([V, S, T]);
   if (MOBILE.test(all)) err('全部', '出现个人手机号（不存）');
+  errs.push(...checkVerified([...V, ...S].filter(r => +r.b.slice(1) > SEEDED)));
 
   const seenV = new Set(), src = new Map(), sug = [];
   const addSrc = (loc, url, kind, note) => {
@@ -103,6 +124,7 @@ export function build() {
     if (!VOC.platform.includes(r.platform)) err(r.venue_no, `platform ${r.platform}`);
     if (!VOC.social_state.includes(r.social_state)) err(r.venue_no, `social_state ${r.social_state}`);
     if (r.platform_slug && !/^[A-Za-z0-9_()-]{2,80}$/.test(r.platform_slug)) err(r.venue_no, `platform_slug ${r.platform_slug}`);
+    if (r.contact_phone && !/^(\+?61|0)[2378]\d{8}$|^1[38]00\d{6}$/.test(r.contact_phone.replace(/[ ()-]/g, ''))) err(r.venue_no, 'contact_phone（只收座机 / 1300 / 1800）');
     if (r.contact_email && !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(r.contact_email)) err(r.venue_no, 'contact_email');
     for (const k of ['website_url', 'social_url', 'contact_form_url']) if (r[k] && !/^https?:\/\//.test(r[k])) err(r.venue_no, k);
     for (const k of ['parking_note', 'transport_note', 'note']) if ([...r[k]].length > 120) err(r.venue_no, `${k} 超过 120 字`);
@@ -111,6 +133,7 @@ export function build() {
     const ch = {};
     for (const k of ['website_url', 'platform', 'platform_slug', 'social_url', 'contact_email', 'contact_form_url', 'parking_note', 'transport_note', 'social_state', 'social_checked_at'])
       if (r[k]) ch[k] = { old: null, new: r[k] };
+    if (r.contact_phone) ch.contact_phone = { old: null, new: r.contact_phone };
     const ev = { kind: VOC.source_kind.includes(r.source_kind) ? r.source_kind : 'other', batch: r.b };
     if (r.source_url) ev.url = r.source_url;
     if (r.note) ev.note = r.note;
@@ -243,9 +266,54 @@ export function plan(d) {
   return out;
 }
 
+// 运行时导入：按球场整理成 svc_social_import 的参数（空值不带，让库里用默认值 / 保留原值）
+const arr = s => String(s || '').replace(/[{}\s]/g, '').split(',').filter(Boolean);
+export function payloads(d) {
+  const by = new Map(), at = r => { const k = `${r.name}\u0000${r.suburb}`; if (!by.has(k)) by.set(k, { name: r.name, suburb: r.suburb, venue: {}, sources: [], sessions: [] }); return by.get(k) };
+  for (const r of d.sug) at(r).venue = Object.fromEntries(Object.entries(r.changes).map(([k, v]) => [k, v.new]));
+  for (const r of d.src) at(r).sources.push({ url: r.url, kind: r.kind, note: r.note });
+  for (const r of d.ses) {
+    const times = d.T.filter(t => t.session_key === r.key).map(t => Object.fromEntries(Object.entries({ repeat: t.repeat,
+      dow: t.dow ? arr(t.dow).map(Number) : '', month_week: t.month_week ? arr(t.month_week).map(Number) : '', on_date: t.on_date,
+      start: t.start_time.slice(0, 5), end: t.end_time.slice(0, 5), valid_from: t.valid_from, valid_to: t.valid_to, note: t.note }).filter(([, v]) => v !== '')));
+    const x = Object.fromEntries(['title', 'title_zh', 'kind', 'access', 'visitors', 'level_band', 'level_text', 'format', 'fee_note', 'trial_note', 'how_to_join',
+      'join_url', 'organizer_name', 'confidence', 'note', 'source_url'].filter(k => r[k]).map(k => [k, r[k]]));
+    for (const k of ['utr_min', 'utr_max', 'fee_member', 'fee_visitor']) if (r[k]) x[k] = +r[k];
+    x.audience = arr(r.audience); x.includes = r.includes; x.first_free = r.first_free === 'true';
+    if (times.length) x.times = times;
+    at(r).sessions.push(x);
+  }
+  return [...by.values()];
+}
+
+// db = 已连接的 pg 客户端（迁移账号或 nbq_service）。找不到球场的列出来，不猜
+export async function importBatches(db, d) {
+  const out = { venues: 0, created: 0, updated: 0, suggested: 0, sources: 0, missing: [] };
+  for (const { name, suburb, ...p } of payloads(d)) {
+    const v = (await db.query('select id from venues where name = $1 and suburb = $2', [name, suburb])).rows[0];
+    if (!v) { out.missing.push(`${name}（${suburb}）`); continue }
+    const r = (await db.query('select svc_social_import($1::jsonb) as r', [JSON.stringify({ venue_id: v.id, ...p })])).rows[0].r;
+    out.venues++; for (const k of ['created', 'updated', 'suggested', 'sources']) out[k] += r[k];
+  }
+  return out;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
-  const d = build();
+  const imp = process.argv.indexOf('--import'), want = imp < 0 ? [] : process.argv.slice(imp + 1).filter(a => /^E\d+$/.test(a));
+  if (imp >= 0 && !want.length) { console.error('social_seed: --import 后面要跟批次号，如 E12'); process.exit(1); }
+  const d = imp < 0 ? build() : build(b => want.includes(b));
   if (d.errs.length) { console.error(d.errs.join('\n')); console.error(`social_seed: ${d.errs.length} 个问题`); process.exit(1); }
+  if (imp >= 0) {
+    const lost = want.filter(b => !d.batches.includes(b));
+    if (lost.length) { console.error(`social_seed: 没有这些批次的 CSV：${lost.join('、')}`); process.exit(1); }
+    console.log(`social_seed: ${d.batches.join('、')} 校验通过 · 球场 ${d.sug.length}、活动 ${d.ses.length}`);
+    if (process.argv.includes('--dry')) process.exit(0);
+    const { default: pg } = await import('pg'), db = new pg.Client({ connectionString: process.env.NBQ_DB_URL });
+    await db.connect();
+    try { await db.query('begin'); const r = await importBatches(db, d); await db.query('commit'); console.log('social_seed: 导入完成', JSON.stringify(r)); }
+    finally { await db.end(); }
+    process.exit(0);
+  }
   let bad = 0;
   // B 单独开 PR（等所有者在 #1421 点头再跑正式库），默认不写；--owner 才写。--check 只核已经在仓库里的文件
   for (const { part: p, m, owner } of plan(d)) {
