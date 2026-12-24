@@ -520,6 +520,12 @@
 - 14 天内一起打过、每场每人一次 → 写 impressions（印象记为「友善」）；一键「都点个赞」= 不传 user_id，对同局每人各一次
 - 事件：impression_give（前端）
 
+### POST /api/games/:id/optout `{kind}` · DELETE（撤销）· `api_game_optout(game_id, kind)` / `api_game_optout_undo(game_id)`
+开打后到结束 48 小时内。`rain` 我这场没打成；`me` 我没去（按临时退出记）；`off` 发起人说全场没打成（同局收到 `game_cancelled` 通知）。读回在 `GET /api/me/after` 的 `optouts`。
+
+### DELETE /api/games/:id/optout · `api_game_optout_undo(game_id)`
+撤销上面那一次；全场的撤销只有发起人能做。
+
 ### POST /api/games/:id/noshow `{target_id}` · DELETE（撤回）· `api_noshow_report(game_id, target_id)` / `api_noshow_undo(…)`
 - 谁：同局已加入的人；结束后 48 小时内，否则 409 `noshow_window_closed`
 - 写入：noshow_reports；达到确认条件（发起人反馈 / 两人局另一位 / ≥2 人）→ 被反馈人收到 noshow 通知（不显示是谁）

@@ -39,7 +39,7 @@ function threadHTML(t){const ms=tRows(t),closed=gameClosed(t),solo=!closed&&cxSo
     <div class="cx-msgs" id="cxMsgs">${h||`<div class="cx-ts">${t.type==='game'?'和同局球友打个招呼吧':'说点什么吧'}</div>`}</div>
     ${closed?`<div class="cx-closed">球局已结束，聊天已关闭</div>`:`${solo?`<div class="cx-in"><input id="cxIn" disabled placeholder="现在群里只有你一个人，有人加入后再聊。" autocomplete="off"><button disabled>发送</button></div>`:`<div class="cx-quick">${QUICK.map(q=>`<button data-cx="quick" data-v="${q}">${q}</button>`).join('')}</div>
     <div class="cx-in"><input id="cxIn" enterkeyhint="send" maxlength="200" placeholder="开始聊天" autocomplete="off"><button data-cx="send">发送</button></div>`}
-    <div class="cx-foot">不会显示你的手机号 · 只能发文字 · <a data-cx="report">举报</a></div>`}</div>`}
+    <div class="cx-foot">不会显示你的手机号 · 只能发文字 · <a data-cx="report">举报</a>${pv2ChatLink(t)}</div>`}</div>`}
 function openThread(tid){if(NBQ_NET){nbqThreadOpen(tid);return}cxDraw(tid)}   // 真实模式：先在服务器建会话、读消息，再画
 // 开着的就是这个会话、关闭状态没变：只换标题行、消息区、网页端左侧列表。#cxIn 节点不能动——重建会丢焦点、收键盘、打断拼音（#1013）
 function cxPatch(t){const th=document.querySelector('#sheet.show .cx-th,#mbg.show .cx-th');
