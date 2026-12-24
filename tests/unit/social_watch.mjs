@@ -92,6 +92,16 @@ const slow = net_({ 'https://a.example.org/robots.txt': () => { throw new DOMExc
 T('robots 超时 = 不抓页面', (await createFetcher({ fetchImpl: slow, resolve: pub })('https://a.example.org/s')).status === 'error' && !slow.seen.includes('https://a.example.org/s'), slow.seen);
 // 用环境级 Secret 的作业必须声明环境，读不到连接串要失败
 const jobs = yml.split(/\n(?=  [\w-]+:\n)/).filter(j => j.includes('secrets.NBQ_DB_URL_STAGING'));
-T('用测试库连接串的作业都声明 environment: staging，缺连接串就失败', jobs.length === 2 && jobs.every(j => /\n    environment: staging/.test(j) && /::error::读不到 NBQ_DB_URL_STAGING[^\n]*exit 1/.test(j)), jobs.map(j => j.split(':')[0]));
+T('用测试库连接串的作业都声明 environment: staging，缺连接串就失败', jobs.length === 3 && jobs.every(j => /\n    environment: staging/.test(j) && /::error::读不到 NBQ_DB_URL_STAGING[^\n]*exit 1/.test(j)), jobs.map(j => j.split(':')[0]));
+
+// 熔断与每日检查
+const many = n => Array.from({ length: 10 }, (_, i) => ({ id: 'm' + i, url: `https://a.example.org/s${i}`, venue: 'M' + i, hash: i < n ? 'f'.repeat(64) : factsHash(facts(HTML)) }));
+db = fakeDb(many(3)); o = await run(db, { page: async () => ({ status: 'ok', html: HTML }), wait: async () => {} });
+T('超过两成同时变了：熔断，变化的那几条不带指纹上报，运行算失败', o.tripped === 3 && broken(o) && db.sent.filter(x => !x.hash && !x.facts && !x.phone).length === 3 && db.sent.length === 10, o);
+db = fakeDb(many(2)); o = await run(db, { page: async () => ({ status: 'ok', html: HTML }), wait: async () => {} });
+T('两成以内照常入队', o.tripped === 0 && db.sent.every(x => x.hash) && !broken(o), o);
+const { judge } = await mod('check.mjs');
+T('每日检查：正常 / 有问题 / 心跳超期 / 从没跑过', !judge({ live: 1, problems: {}, watch_age_days: 8 }).bad.length && judge({ live: 1, problems: { no_start: [3] }, watch_age_days: 0 }).bad[0].includes('编号 3')
+  && judge({ live: 0, problems: {}, watch_age_days: 9 }).bad.length === 1 && judge({ live: 0, problems: {}, watch_age_days: null }).bad.length === 1);
 
 console.log(`social_watch: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
