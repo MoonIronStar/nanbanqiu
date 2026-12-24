@@ -20,6 +20,7 @@ const BODY = {
   'shared/script/0508-手帐_足迹.js': [1, '收：szYvX（年度回顾）'],
   'shared/script/0513-时刻.js': [3, '收：momClose（时刻卡、顶部提示条、第一次的小动作）'],
   'shared/script/0515-时刻回看.js': [2, '收：momHistClose；另一处是下载链接'],
+  'shared/script/0618-看球_墙大图.js': [1, '现场墙送球的小动画，动画放完当场移除'],
   'pwa/script/0260-分享球员卡.js': [3, '离屏画图，当场移除'],
   'pwa/script/0261-NbqFlow.js': [1, '收：closeSheet → NbqFlow.close'],
   'pwa/script/0285-视口.js': [1, '?dbg 调试读数'],
