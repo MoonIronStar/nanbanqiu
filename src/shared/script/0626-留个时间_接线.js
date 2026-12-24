@@ -71,7 +71,7 @@ async function avFromNotif(n){
   if(!avWebShell()){closeSheet();if(UI.detail)closeDetail();go('disc')}else{$('#pop')&&$('#pop').classList.remove('show');UI.tab='disc';UI.mode='agenda';render()}
   await avLoad(true);
   if(n.kind==='avail_game'){avOpenChat(n.game_id);return}
-  const i=avIntro();if(i&&!i.game_id){avEv('avail_intro',{});avOpenSheet(i.mine?'wait':'intro')}else if(i)avOpenChat(i.game_id);else avOpenSheet('gone')}
+  const i=avIntro();if(i&&!i.game_id){avEv('avail_intro',{});avOpenSheet(i.mine?'wait':'intro')}else if(i)avOpenChat(i.game_id)}
 const AV_ACT={
   pick:b=>{if(b.dataset.from==='nudge'){const m=avMem();m.nudge=nbqAvailNudgeNext(m.nudge,'tap',avToday());avMemSave(m);avEv('avail_nudge',{act:'tap'})}avPick(b.dataset.from||'status',[],b.dataset.pre)},
   pickDay:b=>{const d=avDay(+b.dataset.day);avPick('empty',NBQ_AVAIL_PARTS.map((_,p)=>nbqAvailKey(d,p)),b.dataset.pre)},
@@ -82,7 +82,6 @@ const AV_ACT={
   clear:()=>avPut(new Set()),
   take:b=>avTakeSlot(b.dataset.k),
   notNow:()=>{const m=avMem();if(AV.moment)m.quiet[AV.moment.ev]=avToday()+30;avMemSave(m);AV.moment=null;avPaint();toast('好的')},
-  goneOk:b=>{const m=avMem();m.done.push('gone:'+b.dataset.id);avMemSave(m);avPaint()},
   again:()=>{const next=new Set(AV.sel);(AV.st.last||[]).forEach(s=>{const[y,m,d]=s.day.split('-').map(Number),day=new Date(Date.UTC(y,m-1,d+7)).toISOString().slice(0,10),o=avOff(day);if(o>=0&&avSlotOpen(o,s.part))next.add(nbqAvailKey(day,s.part))});
     if(next.size===AV.sel.size){avPick('status');return}avPut(next)},
   notNext:()=>{const m=avMem(),l=AV.st.last||[];if(l.length)m.done.push('lapse:'+l[l.length-1].day);m.nudge.quietUntil=avToday()+30;avMemSave(m);avPaint();toast('好的。入口在“我的”里')},
@@ -108,8 +107,8 @@ if(NBQ_AVAIL_ON){
     const form=box.querySelector('.ngf'),at=form||box.querySelector('.grab');(at||box).insertAdjacentHTML(form?'beforebegin':at?'afterend':'afterbegin','<button type="button" class="av-create" data-av="pick" data-from="create"><span>不想自己开局？选个有空时间就行</span><em>›</em></button>')});
   {const _t=ntfText;ntfText=function(n){if(!n||!/^avail_/.test(n.kind))return _t.apply(this,arguments);
     const i=avIntro(),u=U(n.from),who=u&&u.name?u.name:'球友',g=n.game_id&&GAMES.find(x=>x.id===n.game_id),c=g&&V(g),when=c?`${relDay(c.start)} ${hm(c.start)}`:'';
-    if(n.kind==='avail_intro'){const same=i&&i.other.id===n.from;return[same?`${avWhen(i)}，想打吗？`:'有人那个时间也能打',same?`${who}也能打 · ${avLv(i.other)}`:'点开看看']}
-    if(n.kind==='avail_game')return[when?`约好了：${when}`:'约好了',`和${who}单打，还差一个球场`];
+    if(n.kind==='avail_intro'){const same=i&&i.other.id===n.from;return[same?`碰到一位球友 · ${avWhen(i)}`:'碰到一位球友',same?`${who}也能打 · ${avLv(i.other)}`:'点开看看']}
+    if(n.kind==='avail_game')return[when?`碰上了：${when}`:'碰上了',`和${who}单打，还差一个球场`];
     return['你留的时间有一局',c?`${when} · ${c.v.short}`:'点开看看']}}
   {const _o=nrOpen;nrOpen=function(n){if(n&&/^avail_/.test(n.kind)){avFromNotif(n);return}return _o.apply(this,arguments)}}
   // 点推送：直接到对应的引荐 / 球局 / 聊天，不先停在通知页
