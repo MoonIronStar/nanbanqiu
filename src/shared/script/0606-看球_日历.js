@@ -6,6 +6,8 @@ function aoDays(ev){const a=[];if(!ev||!ev.start||!ev.end)return a;for(let d=ev.
 let AO_DAY=null;
 function aoDayPick(doc){const days=aoDays(doc.event),t=aoClock(Date.now()).day;if(!days.length)return null;
   return days.includes(AO_DAY)?AO_DAY:days.includes(t)?t:t<days[0]?days[0]:days[days.length-1]}
+/* 场次开场时间：官方没公布（夜场预置、资格赛日）写「待官方公布」；已过去的场次不再写（资格赛日始终不会有时间） */
+const aoTmText=(k,tm)=>tm||(aoPast(k)?'':'待官方公布');
 const aoWho=(doc,k)=>(aoPlayer(doc,k)||{}).name||k||'待定';
 /* 对阵一行（原型 v36）：时间 | 球员色圆（点开球员）+ 两个名字 / 球场 | 一起去看。按时间排，没写「不早于」的按开场时间算。 */
 function aoMatchRow(doc,m,tm,stage){const solo=!m.b||m.b==='待定';   // 对手没定：只写这一位（原型）
@@ -18,7 +20,7 @@ function aoWhoInner(k){const ok=typeof AOF!=='undefined'&&AOF.state==='ok',ps=ok
   return `${ids.length?`<span class="ao-faces">${ids.slice(0,3).map(id=>av(aoUserOf(AOF.profiles,id))).join('')}</span>`:''}<span><b>${known?aoCountText(n,'要去'):'看看谁去'}</b>${top?`<em>${esc(top.body)}</em>`:''}</span><i aria-hidden="true">›</i>`}
 function aoSessionBlock(doc,s){const night=aoSessionParts(s.key).night,tm=night?s.nightTime:s.dayTime,
   ms=(doc.matches||[]).filter(m=>m.session===s.key).sort((a,b)=>String(a.notBefore||tm||'').localeCompare(String(b.notBefore||tm||''))||String(a.court||'').localeCompare(String(b.court||''))||(a.order||0)-(b.order||0));
-  return `<div class="ao-sess" data-s="${esc(s.key)}"><div class="ao-sh2"><div><h4><button class="ao-sh" data-ao="sess" data-s="${esc(s.key)}">${night?'夜场':'日场'}</button>${tm?`<time>${esc(tm)}</time>`:''}</h4>${s.stage?`<p>${esc(s.stage)}</p>`:''}</div>${aoGoHTML(s.key)}</div>
+  return `<div class="ao-sess" data-s="${esc(s.key)}"><div class="ao-sh2"><div><h4><button class="ao-sh" data-ao="sess" data-s="${esc(s.key)}">${night?'夜场':'日场'}</button>${aoTmText(s.key,tm)?`<time>${esc(aoTmText(s.key,tm))}</time>`:''}</h4>${s.stage?`<p>${esc(s.stage)}</p>`:''}</div>${aoGoHTML(s.key)}</div>
   ${ms.length?`<ul>${ms.map(m=>aoMatchRow(doc,m,tm,s.stage)).join('')}</ul>${ms.length>5?`<button class="ao-allm" data-ao="allm">看全部 ${ms.length} 场</button>`:''}`:'<p class="ao-none">对阵还没公布</p>'}
   <button class="ao-whor" data-ao="sess" data-s="${esc(s.key)}" data-who="${esc(s.key)}">${aoWhoInner(s.key)}</button></div>`}
 function aoDayHTML(doc,d){const ss=(doc.sessions||[]).filter(s=>s&&aoSessionParts(s.key).day===d).sort((a,b)=>String(a.key).localeCompare(String(b.key)));

@@ -1,0 +1,73 @@
+// 现场墙（ADR 0035）：开关、版面四种宽度不撑宽、0/1/多张、转义、新照片只出胶囊且不挪位置、服务端关闭。接口一律 page.route 喂。
+const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..'), SHOT = process.env.AOW_SHOT;
+let pass = 0, fail = 0;
+const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
+const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17', end: '2027-01-31' }, players: [], sessions: [{ key: '2027-01-18:d', dayTime: '11:00' }], slots: [], matches: [], polls: [], places: [], guide: [], cards: [] };
+const svg = c => `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000"><rect width="800" height="1000" fill="${c}"/><circle cx="400" cy="420" r="180" fill="#ffffff55"/></svg>`;
+const COL = ['#2F6F8F', '#B4472F', '#3E7B4F', '#8A5A1E', '#5B4B8A', '#1F5C5C'];
+const post = (i, o) => ({ id: '00000000-0000-4000-8000-' + String(i).padStart(12, '0'), user_id: 'u' + (i % 2 + 1), body: i % 3 ? '' : '看台的风很舒服', balls: i % 4, replies: 0, spot: 'stand', onsite: i === 1, publish_at: new Date(Date.now() - i * 9 * 60e3).toISOString(), photos: [{ t: 'https://img.test/' + (i % 6), url: 'https://img.test/' + (i % 6), w: 800, h: 1000 }], ...o });
+const PROFILES = { u1: { id: 'u1', nickname: '小林', avatar_kind: 'letter', avatar_color: 'paper' }, u2: { id: 'u2', nickname: 'Mia', avatar_kind: 'letter', avatar_color: 'red' } };
+const json = (b, status) => ({ status: status || 200, contentType: 'application/json', body: JSON.stringify(b) });
+(async () => {
+  const b = await chromium.launch({}), errs = [];
+  for (const f of ['PWA', 'Web']) {
+    const HTML = fs.readFileSync(path.join(DIR, '南伴球_' + f + '.html'));
+    const open = async (list, width, o = {}) => {
+      const ctx = await b.newContext({ viewport: { width: width || (f === 'Web' ? 1280 : 375), height: 800 }, deviceScaleFactor: SHOT ? 2 : 1 });
+      await ctx.addInitScript(w => { localStorage.setItem('nbq_ff_ao', '1'); if (w) localStorage.setItem('nbq_ff_ao_wall', '1') }, !o.off && !o.url);
+      const p = await ctx.newPage(); p.on('pageerror', x => errs.push(f + ' ' + x.message)); p.list = list; p.ver = 1;
+      await p.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML }));
+      for (const h of ['cdnjs.cloudflare.com', 'basemaps.cartocdn.com', '*.supabase.co']) await p.route('https://' + h + '/**', r => r.abort());
+      await p.route('https://img.test/**', r => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg(COL[+r.request().url().slice(-1)] || COL[0]) }));
+      await p.route('**/api/watch/content*', r => r.fulfill(json({ version: 1, doc: DOC })));
+      await p.route('**/api/watch/posts*', r => r.fulfill(json({ posts: [], next: null, topics: {}, profiles: {} })));
+      await p.route('**/api/watch/summary*', r => r.fulfill(json({ going: {}, fans: {} })));
+      await p.route('**/api/watch/wall**', r => r.request().url().includes('/head') ? r.fulfill(json({ v: String(p.ver), today: p.list.length }, o.status)) : r.fulfill(json({ posts: p.list, next: null, profiles: PROFILES }, o.status)));
+      await p.goto('https://nanbanqiu.test/' + (o.url ? '?aowall=1' : '') + '#/ao'); await p.settle(900);
+      if (!o.off) { await p.click('#aoMain .aow-seg [data-k="live"], .aow-seg [data-k="live"]').catch(() => {}); await p.settle(500) }
+      return p };
+    const wide = p => p.evaluate(() => { const e = document.getElementById('aoPage'); return e.scrollWidth - e.clientWidth });
+    const MANY = Array.from({ length: 30 }, (_, i) => post(i + 1));
+
+    const u = await open(MANY.slice(0, 2), 0, { url: true });
+    T(f + ' 预览地址带 ?aowall=1：出现分段和墙', !!(await u.$('.aow-seg')) && !!(await u.$('#aoWall')));
+    await u.context().close();
+
+    let p = await open(MANY, 0, { off: true });
+    T(f + ' 开关关着：没有分段、没有墙', !(await p.$('.aow-seg')) && !(await p.$('#aoWall')));
+    await p.context().close();
+
+    for (const w of f === 'Web' ? [1280, 1440] : [320, 375]) for (const n of [0, 1, 30]) {
+      p = await open(MANY.slice(0, n), w);
+      T(`${f} ${w}px ${n} 张：不撑宽`, await wide(p) <= 0, await wide(p));
+      T(`${f} ${w}px ${n} 张：主角唯一`, (await p.$$('#aoWall .aow-hero')).length === (n ? 1 : 0) && (await p.$$('#aoWall .aow-t')).length === Math.max(0, n - 1));
+      if (!n) T(f + ' 空态有话说', /第一张，等你/.test(await p.innerText('#aoWall')));
+      if (SHOT) await p.screenshot({ path: `${SHOT}/${f}-${w}-${n}.png` });
+      await p.context().close();
+    }
+
+    p = await open([post(1, { body: '<img src=x onerror=window.__x=1>' }), post(2), post(3)]);
+    T(f + ' 文字转义不执行', /<img/.test(await p.innerText('#aoWall')) && !(await p.evaluate(() => window.__x)));
+    await p.evaluate(() => aowPoll()); p.list = [post(0), ...p.list]; p.ver = 2;
+    await p.evaluate(() => { aowPoll() }); await p.settle(600);
+    T(f + ' 新照片只出胶囊，不插队', /1 张新的/.test(await p.innerText('#aowPill').catch(() => '')) && (await p.$$('#aoWall .aow-t')).length === 2);
+    await p.click('#aowPill'); await p.settle(300);
+    T(f + ' 点胶囊才插进来', !(await p.$('#aowPill')) && (await p.$$('#aoWall .aow-t')).length === 3);
+    await p.evaluate(() => { document.getElementById('aoPage').scrollTop = 200; window.__y = document.getElementById('aoPage').scrollTop });
+    p.list = [post(31), ...p.list]; p.ver = 3; await p.evaluate(() => aowPoll()); await p.settle(400);
+    T(f + ' 新照片到了，正在看的位置不动', await p.evaluate(() => document.getElementById('aoPage').scrollTop === window.__y));
+    const left = await p.evaluate(() => { AOW.posts = [{ id: 'x', publish_at: new Date().toISOString(), photos: [] }]; AOW.uid = 'someone-else'; aoDraw(); return AOW.posts.length });
+    T(f + ' 换账号后墙的缓存清掉重拉', left === 0, left); await p.settle(500);
+    const stay = await p.evaluate(async () => { AOW.posts = [{ id: 'y', publish_at: new Date().toISOString(), photos: [] }]; AOW.uid = 'someone-else'; aowTick(1); await new Promise(r => setTimeout(r, 300)); return AOW.posts.some(x => x.id === 'y') });
+    T(f + ' 停在墙页换账号：定时器里也清掉', !stay); await p.settle(500);
+    await p.context().close();
+
+    p = await open([], 0, { status: 403 });
+    T(f + ' 服务端关着：说明白、赛程照常', /暂时关闭/.test(await p.innerText('#aoWall')));
+    await p.context().close();
+  }
+  T('页面没有脚本错误', !errs.length, errs.slice(0, 3));
+  await b.close();
+  console.log(`ao_wall: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+})();
