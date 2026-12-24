@@ -98,6 +98,7 @@ try {
   await p.click(btnOf(S2, 'active'));
   T('按编号取行：只上线点的那一场', await until(async () => await stOf(S2) === 'active') && await stOf(S3) === 'draft' && await st() === 'ended', [await stOf(S2), await stOf(S3), await st()]);
   // 上面造的两场只为本段用，清掉，免得影响下面的指标与队列计数
+  await q(`update venue_sessions set status = 'draft' where id = any($1::uuid[])`, [[S2.id, S3.id]]);   // 库里的发布闸门不让删「上线」场次的唯一时间（#1877）
   await q(`delete from venue_session_times where session_id = any($1::uuid[])`, [[S2.id, S3.id]]);
   await q(`delete from venue_sessions where id = any($1::uuid[])`, [[S2.id, S3.id]]);
   await p.click('[data-svr="tab"][data-st="ended"]'); await until(() => has(btn('draft')));
