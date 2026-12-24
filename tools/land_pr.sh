@@ -8,11 +8,28 @@
 # 只有红线 / 要独立复核 / 4 类单向门（ADR 0012）才停下：自动发「交接」@ 所有者（写明卡在哪），不用另发；CI 红 / 描述没过 → 打印原因，退出 1，自己修了再跑。
 # 为什么在最新 main 上跑 pr_merge.sh：旧分支上的旧脚本会把文档 PR 判成要跑测试，白烧 Actions（逃逸缺陷 11-09）。
 # 切到最新 main / PR 提交一律用游离 HEAD，不建、不挪任何本地分支（11-30，#909：各 worktree 共用 landing 分支会互相挪动、报假的脏工作区）。
-set -u; N=""; DRY=0
+set -u; N=""; DRY=0; STACK=0
 export NBQ_REPUSH="${NBQ_REPUSH:-land_pr 合并 main 以便快进}"   # 这里的推送是为了合并，本就要重跑 tests（pre-push 否则会拦）
-for a in "$@"; do case "$a" in --dry|--check) DRY=1;; -*) echo "❌ 不认识的旗标：${a}（只有 --dry / --check：只检查不合并）"; exit 2;; *) [ -z "$N" ] && N="$a" || { echo "❌ 多余参数：$a"; exit 2; };; esac; done
-[ -n "$N" ] || { echo "用法：bash tools/land_pr.sh <PR 号> [--dry]"; exit 2; }
+for a in "$@"; do case "$a" in --dry|--check) DRY=1;; --stack) STACK=1;; -*) echo "❌ 不认识的旗标：${a}（只有 --dry / --check：只检查不合并）"; exit 2;; *) [ -z "$N" ] && N="$a" || { echo "❌ 多余参数：$a"; exit 2; };; esac; done
+[ -n "$N" ] || { echo "用法：bash tools/land_pr.sh <PR 号> [--dry] [--stack]"; exit 2; }
 R=$(node "$(dirname "$0")/lib/repo.mjs"); cd "$(dirname "$0")/.."
+# 12-25（复盘 12-24 §11 T6，R043）：合并列车 --stack <底层 PR>：从底层起顺着「基 = 下层分支」往上找成一条链，一个一个落地；
+#   每合一层，上一层的基若没被 GitHub 自动改成 main 就改（PATCH base=main），再对它跑一次普通 land_pr（它会并 main、等 CI、过闸门再合）。
+#   任一层没过就停，上面的不动。链里有 PR 改了库结构 / 迁移 → 整条不开（迁移的 PR 单独落地，正式库迁移一次只走一个）。--dry 只列链、只检查底层。
+if [ "$STACK" = 1 ]; then
+  pp=$(for pg in 1 2 3 4 5; do gh api "repos/$R/pulls?state=open&per_page=100&page=$pg" 2>/dev/null || printf '[]'; echo; done)
+  chain=$(printf '%s' "$pp" | node tools/lib/wip_stale.mjs --chain "$N" 2>/dev/null); [ -n "$chain" ] || chain="$N"
+  echo "🚆 合并列车：$(printf '#%s ' $chain)（从底层往上）"
+  for n in $chain; do if gh api "repos/$R/pulls/$n/files?per_page=100" --jq '.[].filename' 2>/dev/null | grep -qE '^(schema\.sql|server/migrations/)'; then
+    echo "❌ #$n 改了库结构 / 迁移：列车不开，含迁移的 PR 单独 bash tools/land_pr.sh $n"; exit 1; fi; done
+  if [ "$DRY" = 1 ]; then bash tools/land_pr.sh "${chain%% *}" --dry; exit $?; fi
+  for n in $chain; do
+    b=$(gh api "repos/$R/pulls/$n" --jq .base.ref 2>/dev/null || echo "")
+    if [ -n "$b" ] && [ "$b" != main ] && [ "$n" != "${chain%% *}" ]; then gh api -X PATCH "repos/$R/pulls/$n" -f base=main >/dev/null && echo "▶ #$n 的基改成 main（原来是 ${b}）"; fi
+    bash tools/land_pr.sh "$n" || { echo "❌ 列车停在 #${n}：上面的 PR 没动；修好后 bash tools/land_pr.sh $n --stack 接着走"; exit 1; }
+  done
+  echo "✅ 列车全部合并：$(printf '#%s ' $chain)"; exit 0
+fi
 # 整个脚本包进函数：中途 checkout 到别的分支会换掉本文件，bash 是边读边执行的，不包起来会读到新文件的内容
 cloud() {   # 12-12：本机起不了浏览器（云会话）→ 在 GitHub 上代跑同一条命令（.github/workflows/local-tests.yml），绿了 pr_state 认
   echo "▶ 改在 GitHub 上代跑本机测试（测 PR 头 ${SHA:0:7}；不占本机）"

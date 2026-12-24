@@ -115,6 +115,12 @@ T('卡住提醒：带去重标记 / 作者 / 提交号 / 草稿说明', (m => m.
   T('提到：提交信息里 #97 → 发', r.length === 1 && /提到你：「接着 #97 做」/.test(r[0].body), r);
   r = mainNotices([pr(201, ['a', 'b'])], [cm('d1', ['a']), cm('d2', ['b']), cm('d3', ['z'])]);
   T('一次运行同一个 PR 只发一条，汇总相关提交（无关的不列），每个提交都留标记', r.length === 1 && /main 有 2 个新提交/.test(r[0].body) && r[0].body.includes(`<!-- ${mainKey('d1')} -->`) && r[0].body.includes(`<!-- ${mainKey('d2')} -->`) && !r[0].body.includes(mainKey('d3')), r);
+  r = mainNotices([pr(201, ['tools/a.mjs'], { draft: true })], [cm('dr1', ['tools/a.mjs'])]);
+  T('12-24 L4：草稿只同改 → 不发（不叫醒草稿的会话）', r.length === 0, r);
+  r = mainNotices([pr(201, ['tools/a.mjs'], { draft: true })], [cm('dr2', ['tools/a.mjs'], { message: '顺手修 #201 的边角' })]);
+  T('12-24 L4：草稿被提到 → 照发，只写「提到你」不写同改', r.length === 1 && /提到你：「顺手修 #201 的边角」/.test(r[0].body) && !/同改 `/.test(r[0].body), r);
+  r = mainNotices([pr(201, ['tools/a.mjs'], { draft: false })], [cm('dr3', ['tools/a.mjs'])]);
+  T('12-24 L4：Ready 的 PR 同改照发', r.length === 1 && /同改 `tools\/a\.mjs`/.test(r[0].body), r);
   r = mainNotices([pr(201, ['a'], { author: 'dependabot[bot]' })], [cm('e1', ['a'])]);
   T('机器人的 PR 不发', r.length === 0, r);
   r = mainNotices([pr(201, ['schema.sql'])], [{ ...cm('m1', ['schema.sql'], { message: '合并 origin/main，为快进合并做准备' }), parents: 2 }]);
@@ -209,4 +215,14 @@ T('depsOf：「依赖 PR：无」/ 没写 / 空 → 没有依赖；多个去重'
   T('拆分提示：每 PR 一个去重键、@作者、写明默认方案', (b => b.includes('<!-- ' + splitKey(P()) + ' -->') && b.includes('@MDD1102') && /默认方案/.test(b))(splitText(P({ ahead: 9 }), ['9 个提交（> 8）'])) && /本周内合掉/.test(splitText(P(), ['已存活 30 小时（> 24）'])));
   const row = (p) => ({ p, c: classify(p, NOW) });
   T('看板：该拆的 PR 在原因格里标 ✂️，机器人的 PR 不标', /✂️该拆：9 个提交/.test(render([row(P({ ahead: 9 }))], NOW)) && !/✂️/.test(render([row(P({ ahead: 9, author: 'dependabot[bot]' }))], NOW)) && !/✂️/.test(render([row(P())], NOW))); }
+// 12-25 合并机器人（复盘 §11 T1）：先演练；真合并要仓库变量 + 人的令牌两样都在；GITHUB_TOKEN 不给 contents 写；合并前必过 pr_merge.sh --check
+{ const wf = fs.readFileSync(new URL('../../.github/workflows/collab-board.yml', import.meta.url), 'utf8');
+  const a = wf.indexOf('\n  automerge:'), job = a > 0 ? wf.slice(a, wf.indexOf('\n  # ', a + 5)) : '';
+  T('合并机器人：作业存在，只在 tests 成功或手动时跑', /workflow_run\.name == 'tests' && github\.event\.workflow_run\.conclusion == 'success'/.test(job));
+  T('合并机器人：GITHUB_TOKEN 只读代码（contents: read，不给 write）', /contents: read/.test(job) && !/contents: write/.test(job));
+  T('合并机器人：只认带「自动合并」标签、非草稿的 PR', /draft==false/.test(job) && /自动合并/.test(job));
+  T('合并机器人：先 pr_merge.sh --check，没过就跳过', job.indexOf('pr_merge.sh "$n" --check') > 0 && job.indexOf('pr_merge.sh "$n" --check') < job.indexOf('GH_TOKEN="$MERGE_TOKEN" bash tools/pr_merge.sh "$n"'));
+  T('合并机器人：真合并要 NBQ_AUTOMERGE=on 且有 NBQ_MERGE_TOKEN，否则只演练回帖', /\[ "\$AUTOMERGE" = on \] && \[ -n "\$MERGE_TOKEN" \]/.test(job) && /演练/.test(job));
+  T('合并机器人：只看这次 tests 测的提交（头提交对不上就跳过）', /\[ "\$sha" = "\$RUN_SHA" \]/.test(job));
+  T('合并机器人：不检出 PR 代码（checkout 不带 ref）', !/ref:/.test(job)); }
 console.log(`collab_board: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

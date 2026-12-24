@@ -201,6 +201,8 @@ shared/script/0509-我的页重排_开关.js
 shared/script/0510-我的页行清单.js
 shared/script/0511-我的页行画法.js
 shared/script/0512-未登录球员卡预览.js
+shared/script/0544-庆祝延后48小时.js
+shared/script/0543-赛后过期提示.js
 shared/script/0541-举报_爽约改走没来反馈.js
 shared/script/0600-看球_规则.js
 shared/script/0601-看球_日期.js
@@ -222,10 +224,12 @@ shared/script/0616-看球_搭子组.js
 shared/script/0617-看球_组聊天.js
 shared/script/0618-看球_墙规则.js
 shared/script/0618-看球_墙.js
+shared/script/0618-看球_墙大图.js
 pwa/script/0602-看球_外壳.js
 shared/script/0620-地图_页面.js
 shared/script/0621-地图_标点.js
 shared/script/0629-地图_埋点.js
+shared/script/0646-打完编排.js
 pwa/script/0622-地图_外壳.js
 shared/script/0630-社交夜_规则.js
 shared/script/0631-社交夜_页面.js
