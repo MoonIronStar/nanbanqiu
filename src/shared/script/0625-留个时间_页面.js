@@ -76,8 +76,8 @@ function avLiveHTML(){const near=avNear();
 // 同一时刻只放一张：引荐 > 事后卡片 > 在找 > 这周没碰上
 function avStatusHTML(){
   const s=AV.st;if(!s||s.off)return'';const i=s.intro;
-  if(i&&i.game_id){const d=new Date(i.starts_at),seen=avTalked(i.game_id);   // 进过聊天就不再催「定场地」
-    return avRow('chat',`碰上了 · ${avDayName(i.day)} ${hm(d)} · ${avName(i.other)}`,seen?'单打':'差一个球场',seen?'进聊天':'定场地',` data-g="${esc(i.game_id)}"`)}
+  if(i&&i.game_id){const d=new Date(i.starts_at),g=GAMES.find(x=>x.id===i.game_id),tbd=!g||g.note===GAME_TBD,seen=avTalked(i.game_id);   // 进过聊天就不再催
+    return avRow('chat',`碰上了 · ${avDayName(i.day)} ${hm(d)} · ${avName(i.other)}`,!tbd?`单打 · ${esc(V(g).v.short)}`:seen?'单打 · 场地待定':'场地还没订，聊一句谁来订',tbd&&!seen?'去聊':'进聊天',` data-g="${esc(i.game_id)}"`)}
   if(i&&i.mine==='yes')return avRow('wait',`${avWhen(i)} · 已回复想打`,'双方都愿意就约上','详情');
   if(i)return avRow('intro',`碰到一位球友 · ${avWhen(i)}`,`单打 · ${avLv(i.other)}`,'查看');
   const m=AV.moment;
