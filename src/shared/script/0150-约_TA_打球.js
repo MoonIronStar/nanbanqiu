@@ -82,7 +82,7 @@ const ivScroller=()=>{let e=document.querySelector('.iv');while(e&&e!==document.
 const IV_QP_PLAYED=['上次打得很开心，再来一局','这周有空吗？','想再切磋一下'],IV_QP_NEW=['想认识一下，一起练练','水平差不多，来一场吧','周末有空一起打吗？'];
 function drawInviteForm(){_drawInviteForm()}
 function _drawInviteForm(){const f=IVF,u=U(f.to),counter=f.kind==='counter',mine=ME.home_club_ids||[];if(!f.search&&!venueChoices().length)f.search=true;   // 同发球局：没有芯片时直接展开搜索
-  const d0=firstFree(0)?0:1,days=Array.from({length:7-d0},(_,k)=>d0+k);   // 今天还来得及就从今天起，否则从明天起，共 7 天
+  const d0=firstFree(0)?0:1,s0=Math.max(d0,f.o-6),days=Array.from({length:Math.max(7,f.o+1)-s0},(_,k)=>s0+k);   // 今天还来得及就从今天起，否则从明天起，共 7 天
   const P=PERIODS[f.per],slots=[];for(let m=P[1];m<=P[2];m+=30)slots.push(fromMin(m));
   const tag=v=>counter&&v===f.orig?'原地点':VEN[v]&&VEN[v].custom?'自己填写':VEN[v]?surfTxt(VEN[v]):'';
   INV_OPEN(`<div class="iv${f.compact?' compact':''}">

@@ -393,7 +393,8 @@ function App(el,init){
     if(S.f&&S.f.k==='topic'&&S.vw==='grid'){drawHome();return}
     const xs=q?q.filter(x=>S.L.includes(x)&&pass(x)&&fOk(x)).sort((a,b)=>b.t-a.t):[];   // 最新的在最上
     if(xs.length&&homeStale()){drawHome();sc.scrollTop=0;return}   // 空首页点胶囊：整页重画，邀请去掉
-    entTop(()=>entNew(xs))};
+    // 回顶最长约 1s：这期间可能切了话题 / 球场（整页重画，S.pend 已空，这几条可能已经画出来了）→ 放进去之前按现在的筛选再挑一遍（#1280）
+    entTop(()=>entNew(xs.filter(x=>S.L.includes(x)&&pass(x)&&fOk(x)&&!held(x)&&!list.querySelector(`[data-ln="${x.id}"]`))))};
   // 球场页 / 话题墙的胶囊：点了才放进来，直接放、不做增高动画，回顶、收起
   const flushCourt=()=>{const q=S.cpend;S.cpend=null;const cl=$('[data-s="court"]');
     if(cl&&q&&q.length){cl.querySelector('.empty')?.remove();q.filter(x=>S.L.includes(x)&&x.w===S.court&&!x.area).sort((a,b)=>a.t-b.t).forEach(x=>cl.insertAdjacentHTML('afterbegin',LH(x,{court:1})));$('[data-ccnt]').textContent=cntTxt(courtRows().length,courtKey(S.court))}

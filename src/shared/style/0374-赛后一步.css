@@ -1,0 +1,9 @@
+/* 赛后卡一步版 */
+.rc.r1 .rc-hero{padding-top:12px;padding-bottom:12px}
+.rc.r1 .uf-g{margin-top:10px;text-align:left}
+.rc.r1 .rc-priv{margin:10px 0}
+.r1a{text-align:center}.r1a .uf-g{text-align:left}
+.r1-feel{margin:16px 0 6px;font-size:13px;color:var(--mut)}
+.r1-fly{font-size:34px;animation:r1fly .7s cubic-bezier(.2,.8,.3,1) both}
+@keyframes r1fly{from{transform:translate(-90px,36px) rotate(-220deg);opacity:0}60%{opacity:1}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.r1-fly{animation:none}}
