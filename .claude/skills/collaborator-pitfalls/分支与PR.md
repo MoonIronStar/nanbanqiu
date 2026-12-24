@@ -36,8 +36,8 @@
 - **自助合并被权限分类器拒**：第一次拒了就停下，一行说清要做什么、给可复制命令；所有者在对话里明确说「你来做 / 授权」后再跑同一条，别换写法绕。
 
 ## 十六、带迁移的 PR 落地一次走完（12-09，#1123 / #1124 / #1127）
-- **迁移和持久化两项先别问人**（12-22）：正式库迁移由 `land_pr.sh` 自动跑，只有撤不回的要所有者批；「刷新后还在 / 换设备还在」有全栈场景就写「持久化自动覆盖：场景名」。没有场景的（含无前台 PR）才请所有者认可，未勾，AI 不自己勾。
-- **撤不回迁移批准后先实查再 land**：`gh api repos/MoonIronStar/nanbanqiu/actions/runs/<id> --jq .status` 是 `waiting` = 批准没生效；迁移跑完自动 db-parity。之后**分支再改 `schema.sql`（含合 main）就要补跑核对**：`gh workflow run db-parity.yml --ref main -f confirm=production`，不用重跑迁移。
+- **迁移和持久化两项先别问人**（12-22）：正式库迁移由 `land_pr.sh` 自动跑，不用人批（撤不回的语句执行前自动备份）；「刷新后还在 / 换设备还在」有全栈场景就写「持久化自动覆盖：场景名」。没有场景的（含无前台 PR）才请所有者认可，未勾，AI 不自己勾。
+- **迁移跑过之后分支再改 `schema.sql`（含合 main）就要补跑核对**：`gh workflow run db-parity.yml --ref main -f confirm=production`，不用重跑迁移。
 - **合 main 用 `sync_main.sh`**，别手写替换去冲突标记（误删到别处，CI 白红一轮；`precommit.sh` 0b 已拦，#1127）。
 - **Mac 本机 `--changed` 不可能全绿**（基点有红、缺 Playwright）：纯函数 / 钩子 / 库 PR 直接 `NBQ_UNTESTED="原因" bash tools/land_pr.sh <号>`，别先白跑 10 分钟补测。
 - **新 shared 脚本**要同时进 `src/pwa.list` 和 `src/web.list`（build 报「没写进 list」）；**改钩子 / 技能的 PR** 描述第一行就 @ 人（否则转 Ready 被拦）。

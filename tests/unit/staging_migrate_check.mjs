@@ -263,6 +263,12 @@ rev('do 块只加约束（#1580 那种 if not exists 判断）', `do $$ begin if
 const IMP = `select map_import('court', 'osm', 'osm 2026-12-21', '[{"refs":["osm:node/1"],"name":"O''Neil; delete"}]'::jsonb);`;
 rev('map_import 数据导入', `${IMP}\ninsert into schema_migrations(version) values ('20270107_x') on conflict do nothing;`);
 rev('真实的球场导入迁移', fs.readFileSync(path.join(DIR, 'server/migrations/20270107_courts_osm_20261221.sql'), 'utf8'));
+// 12-23：球场名里的 Grant + 网址里的 to（J.K Grant Reserve … Things-to-do）曾被当成「grant … to」拦下（二期导入 #1801）
+const IMP2 = `select map_import('court', 'osm', 'council 2026-12-23', '[{"name":"J.K Grant Reserve Tennis Courts","why":["https://www.hume.vic.gov.au/Things-to-do/x"]}]'::jsonb);`;
+rev('map_import 数据里有 grant … to 字样（球场名 / 网址）', IMP2);
+irr('map_import 数据放行，但同一文件别处真的 grant 角色 to 角色照拦', `${IMP2}\ngrant nbq_admin to nbq_user;`);
+irr('不是 map_import 的 select，字符串里的 grant … to 照拦', `select other_fn('grant postgres to nbq_user');`);
+irr('同一文件改了 map_import 再调（数据里有 grant）照拦', `create or replace function map_import(a text, b text, c text, d jsonb) returns int language sql as $$ select 1 $$;\n${IMP2}`);
 irr('map_import 参数里调别的函数', `select map_import('court', 'osm', 'x', wipe()::jsonb);`);
 irr('map_import 后面还带别的调用', `select map_import('court', 'osm', 'x', '[]'::jsonb), wipe();`);
 irr('撤回导入（删数据）', `select map_import_undo(1);`);
@@ -342,5 +348,12 @@ select 'create function c3()';`);
   const bad = vs.flatMap((v, i) => overwriteIssues({ todo: [v + '.sql'], applied: new Set(vs.slice(0, i)), fileOf: real }).issues);
   T(`真实迁移（${vs.length} 个）按编号顺序执行：没有误拦`, bad.length === 0, bad);
 }
+
+// —— 过时的审批说法不许回来（复盘 A1；现状 = ADR 0012 补充 15：不人工批）。ADR、决定台账、历史归档记当时的事，不查
+{ const OLD = [/撤不回的?(迁移)?[^。\n]{0,6}(走|留)人工批/, /撤不回的[^。\n]{0,6}(先等|要|停在)[^。\n]{0,40}批/, /批准前请看/, /正式库由所有者跑/, /含数据库改动的 PR（先在正式库跑迁移/, /撤不回迁移批准后/, /撤不回的[（(][^）)\n]*[）)][^。\n]{0,8}(等|要)[^。\n]{0,10}批/, /批准后才执行/];
+  const files = execFileSync('git', ['-c', 'core.quotepath=off', 'ls-files', 'tools', '.github', '.claude/skills', 'docs', '*.md'], { cwd: DIR, encoding: 'utf8' }).split('\n')
+    .filter(f => /\.(md|mjs|sh|yml)$/.test(f) && !/(^|\/)(adr|历史|复盘|owner_todos)\/|决定台账|_历史|逃逸缺陷|escapes/.test(f));
+  const hits = files.flatMap(f => { const t = fs.readFileSync(path.join(DIR, f), 'utf8'); return OLD.filter(r => r.test(t)).map(r => f + ' ' + r.source) });
+  T('当前文档 / 提示里没有过时的「迁移要人批」说法', files.length > 50 && !hits.length, hits) }
 
 console.log(`staging_migrate_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
