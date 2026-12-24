@@ -76,6 +76,7 @@ shared/style/0370-手帐.css
 shared/style/0371-手帐_封面.css
 pwa/style/0372-手帐_书写页.css
 shared/style/0380-看球.css
+shared/style/0382-看球_墙.css
 pwa/style/0381-看球_外壳.css
 shared/style/0390-地图.css
 pwa/style/0391-地图_外壳.css
@@ -208,6 +209,8 @@ shared/script/0614-看球_菜单.js
 shared/script/0615-看球_投票.js
 shared/script/0616-看球_搭子组.js
 shared/script/0617-看球_组聊天.js
+shared/script/0618-看球_墙规则.js
+shared/script/0618-看球_墙.js
 pwa/script/0602-看球_外壳.js
 shared/script/0620-地图_页面.js
 shared/script/0621-地图_标点.js

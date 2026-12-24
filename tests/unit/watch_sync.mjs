@@ -40,4 +40,13 @@ T('文档过大 → 停', run(live(), many(10), { max: 500 }).stop?.some(x => x.
 const keep = structuredClone(base); keep.sessions.push({ key: '2027-01-12:d', stage: '资格赛', extra: [{ type: 'x', title: '附加活动' }] });
 p = run(keep, many(10).concat(M('MS300', { order: 20 })));
 T('已有场次（含附加活动）不被删、不被改', p.doc.sessions.some(s => s.key === '2027-01-12:d' && s.extra?.length === 1 && s.stage === '资格赛'), p.doc?.sessions);
+// A1：配置里先放了没时间的夜场（候选文件生成，前台写「待官方公布」），官方公布后按同一个键合并：补上时间、阶段和人工字段不动、不出第二个
+const pre = live(); pre.sessions = [{ key: '2027-01-18:d', stage: '正赛 · 预计R1 第一轮', extra: [{ kind: '活动', title: '球迷日' }] }, { key: '2027-01-18:n', stage: '正赛 · 预计R1 第一轮' }, { key: '2027-01-19:n', stage: '正赛 · 预计R1 第一轮' }];
+const nightM = M('WS201', { session: 'Night session', session_start_iso: '2027-01-18T19:00:00+11:00', event: "Women's Singles" });
+p = run(pre, [M('MS101'), nightM]);
+const keys = (p.doc?.sessions || []).map(s => s.key), n18 = p.doc?.sessions.find(s => s.key === '2027-01-18:n');
+T(':n 合并：每个键只有一个，没公布的 19 日夜场原样留着', !p.stop && keys.join() === '2027-01-18:d,2027-01-18:n,2027-01-19:n' && JSON.stringify(p.doc.sessions[2]) === JSON.stringify(pre.sessions[2]), p.stop || keys);
+T(':n 合并：补上夜场时间，阶段、附加活动不被官方覆盖', n18?.nightTime === '19:00' && n18.stage === '正赛 · 预计R1 第一轮' && p.doc.sessions[0].dayTime === '11:00' && p.doc.sessions[0].extra?.length === 1 && p.doc.matches.find(m => m.id === 'ws201')?.session === '2027-01-18:n', p.doc?.sessions);
+T(':n 合并：再跑一次 → 没有变化、不重复发布', run(p.doc, [M('MS101'), nightM]).skip === '没有变化');
+T(':n 合并：只有日场比赛 → 预置夜场不动、不补时间', run(pre, [M('MS101')]).doc?.sessions.find(s => s.key === '2027-01-18:n')?.nightTime === undefined);
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
