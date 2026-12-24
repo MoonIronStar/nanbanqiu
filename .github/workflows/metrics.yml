@@ -51,6 +51,8 @@ jobs:
             tools/lib/wip_stale.mjs
             docs/演练记录.md
             tests/spec/release_contract.json
+            tests/spec/release_contract.d/
+            tests/lib/release_contract.mjs
           sparse-checkout-cone-mode: false
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: node tools/weekly_metrics.mjs --days=${{ inputs.days || 7 }}
@@ -129,6 +131,7 @@ jobs:
   #   每天墨尔本 00:00（UTC 13:00 = cron '0 13 * * *'）；只在赛期（01-11 至 02-01）跑，平时自动跳过；可手动触发（dispatch 不受赛期限制，用来演练）。
   #   先对测试库跑；正式库只在设了 Secret NBQ_WATCH_DB_URL_PROD 之后才跑（#1419 第 5 条单向门，待办 watch-sync-secret / watch-sync-admin，所有者在仓库 Settings 里自己设）。
   #   护栏没过 / 后台有未发布草稿 / 出错 = 不发布 + 开 Issue 告警（同一天不重复）。暂停：开后台开关 off_release_hold，或 Disable 这个工作流。
+  #   候选内容新增的预置场次（如夜场）自动补进线上版：赛期内每天顺手补，赛期外手动触发 write 只做这一件（不抓官方），不用后台粘贴。
   #   跳过要看得见（A4）：赛期内哪个库没设 Secret / 变量 = 那一步红 + 开 Issue；手动触发的运行摘要第一行写明跳过了哪一库、缺什么。
   #   Secret：NBQ_DB_URL_STAGING（已有）· NBQ_WATCH_DB_URL_PROD · 后台账号 id（有 watch.publish 权限的 admin_users.id，非密钥）放在仓库变量 NBQ_WATCH_ADMIN_STAGING / NBQ_WATCH_ADMIN_PROD。
 

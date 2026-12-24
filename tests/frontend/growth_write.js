@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // #1223 第 3–4 步：整屏书写页（开关 NBQ_GRWRITE_ON）。三个入口（弹层 / 顶部卡 / 赛后第二步）、键盘开着时全看得见、下一条、草稿不丢、开关关着照旧。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
