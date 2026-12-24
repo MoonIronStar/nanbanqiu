@@ -28,7 +28,7 @@
 | prompt_shown | 提示 | C | 已接协调器的提示弹出（提示协调器开着时；每次弹出一条） | id(acct_block/geo_auto/push_auto/a2hs_gate/intro_bar/notif_card/push_nudge/a2hs_applied/a2hs_wxbar/avail_nudge), level(0-3), open |
 | prompt_suppressed | 提示 | C | 已接协调器的提示被挡下（提示协调器开着时；同一次页面载入同一提示只记一次，取第一个原因） | id(同上), reason(held/busy/sys_budget/ctx_budget/outranked/bad), open |
 | avail_open | 留个时间 | C | 打开选时间的弹层 | from(empty/nudge/full/me/status/create/moment) |
-| avail_save | 留个时间 | C | 保存时间（n = 0 表示全部清掉） | n, matched(0/1) |
+| avail_save | 留个时间 | C | 保存时间（n = 0 表示全部清掉） | n, matched(0/1), from |
 | avail_nudge | 留个时间 | C | 首页提示条：出现 / 点开 / 关掉 | act(shown/tap/dismiss) |
 | avail_intro | 留个时间 | C | 打开引荐弹层 | |
 | avail_answer | 留个时间 | C | 回答引荐 | a(yes/no/withdraw), made(0/1) |

@@ -57,6 +57,13 @@ async function run(web) {
   t('没局日：主按钮随字宽不撑满，两个按钮点按高度 ≥ 44', bt.pw < bt.card * .8 && bt.ph >= 44 && bt.ah >= 44, bt);
   t('没局日：原来的空状态收起', await pg.evaluate(() => [...document.querySelectorAll('.none')].every(e => e.classList.contains('av-hidden'))));
   await click('.av-empty [data-av="pickDay"]');
+  t('从空日卡片进来只问这一天：5 段一排', await pg.evaluate(() => document.querySelectorAll('.av-sheet .av-part').length === 5 && !document.querySelector('.av-sheet .av-grid')) && /今天什么时间有空？/.test(await txt('.av-sheet') || ''), await txt('.av-sheet'));
+  t('还没选：主按钮灰着', await pg.evaluate(() => document.querySelector('[data-av="save"]').disabled));
+  await pg.evaluate(() => [...document.querySelectorAll('.av-part:not([disabled])')].pop().click()); await pg.settle(200);
+  t('点一段 → 按钮写明留下哪段', /留下今天晚上/.test(await txt('[data-av="save"]') || ''), await txt('[data-av="save"]'));
+  await click('.av-sheet [data-av="more"]');
+  t('选择其他日期：展开整张格子，已选的带过去', await pg.evaluate(() => !!document.querySelector('.av-sheet .av-grid') && AV.draft.size === 1));
+  await pg.evaluate(() => { document.querySelector('.av-cell.on').click() }); await pg.settle(200);
   t('选时间弹层：7 天 × 5 段', await pg.evaluate(() => document.querySelectorAll('.av-sheet .av-cell').length) === 35);
   t('还没选：保存按钮灰着', await pg.evaluate(() => document.querySelector('[data-av="save"]').disabled));
   const cells = await pg.$$('.av-sheet .av-cell:not([disabled])');
@@ -79,6 +86,12 @@ async function run(web) {
   t('点开能改：主按钮「保存修改」，次按钮「停止匹配」', /保存修改/.test(await txt('[data-av="save"]')) && /停止匹配/.test(await txt('.av-sheet [data-av="clear"]') || ''), await txt('.av-sheet'));
   await click('.av-sheet [data-av="clear"]');
   t('清除后卡片消失', !(await pg.$('.av-status')));
+
+  // —— 只问一天：和别的天已留的时间合并，不覆盖 ——
+  await reset(); await pg.evaluate(() => { api.list = () => []; FAKE.state.slots = [{ day: avDay(3), part: 1 }] }); await load();
+  await click('.av-empty [data-av="pickDay"]');
+  await pg.evaluate(() => [...document.querySelectorAll('.av-part:not([disabled])')].pop().click()); await click('.av-sheet [data-av="save"]');
+  t('只问一天的保存：别的天的时间还在', await pg.evaluate(() => { const p = FAKE.log.filter(x => x[0] === 'put').pop()[2].slots; return p.length === 2 && p.some(s => s.day === avDay(3) && s.part === 1) && p.some(s => s.day === avDay(0) && s.part === 4) }), await pg.evaluate(() => FAKE.log));
 
   // —— 有人也想打 ——
   await reset(); await pg.evaluate(() => { FAKE.peers = [{ day: avDay(avHomeDay()), part: 4 }] }); await load();
@@ -326,6 +339,21 @@ async function run(web) {
     await click('.av-full [data-av="take"]');
     t('点了就存上', await pg.evaluate(() => FAKE.log.some(x => x[0] === 'put' && x[2].slots.length === 1)));
     await pg.evaluate(() => { avClose(); typeof closeDetail === 'function' && closeDetail() }); await pg.settle(500);
+  }
+
+  // —— 局取消 / 没排上：详情里当场记一下 ——
+  for (const [st, word] of [['cancelled', '这局取消了'], ['rejected', '这局没排上'], ['host', '']]) {
+    await reset(); await load();
+    await pg.evaluate(k => { window.PS = PARTS.slice(); window.GS = GAMES.map(g => ({ ...g }));
+      for (let i = PARTS.length - 1; i >= 0; i--) if (PARTS[i].user_id === ME.id) PARTS.splice(i, 1);
+      GAMES.forEach(g => { g.starts_at = new Date(+new Date(g.starts_at) + 60 * 864e5).toISOString() });
+      const g = GAMES.find(x => x.host_id !== ME.id && x.status === 'open'); g.starts_at = new Date(+dayAt(2, '14:00')).toISOString();
+      if (k === 'rejected') PARTS.push({ game_id: g.id, user_id: ME.id, status: 'rejected', role: 'player' }); else { g.status = 'cancelled'; if (k === 'host') g.host_id = ME.id; else PARTS.push({ game_id: g.id, user_id: ME.id, status: 'approved', role: 'player' }) }
+      NBQ_PROMPT.any = true; render(); avOpenGame(g.id) }, st); await pg.settle(900);
+    const h = await txt('.av-full');
+    t(`详情当场记：${word || '自己取消的局不出'}`, word ? !!h && h.includes(word) && /下午我有空.*选其他时间/.test(h) : !h, h);
+    if (word) { await click('.av-full [data-av="take"]'); t(`${word}：点一下就存上`, await pg.evaluate(() => FAKE.log.some(x => x[0] === 'put' && x[2].slots.length === 1 && x[2].slots[0].part === 2))) }
+    await pg.evaluate(() => { avClose(); typeof closeDetail === 'function' && UI.detail && closeDetail(); if (avWebShell()) UI.sel = null; PARTS.length = 0; PARTS.push(...PS); GAMES.forEach((x, i) => Object.assign(x, GS[i])); NBQ_PROMPT.any = false; render() }); await pg.settle(400);
   }
 
   // —— 约好了：聊天里两个球场 ——

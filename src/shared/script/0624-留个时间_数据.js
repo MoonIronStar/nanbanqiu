@@ -3,7 +3,7 @@
  * 正式站默认关、测试环境开；本机 nbq_ff_avail=1|0 强制；后台 off_avail 远程熄灭（库里同时停撮合和推送）。 */
 const NBQ_AVAIL_ON=nbqFF('NBQ_AVAIL_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_avail');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'})());
 const AV={net:typeof NBQ_NET!=='undefined'?NBQ_NET:null,key:'',at:0,st:null,peers:new Set(),sel:new Set(),draft:new Set(),sheet:null,seq:0,hl:new Set(),saving:false,fail:false,
-  nudgeDay:null,seen:new Set(),opened:false,asked:false,moment:null,found:null,takeFrom:''};
+  nudgeDay:null,from:'',quickDay:undefined,seen:new Set(),opened:false,asked:false,moment:null,found:null,takeFrom:''};
 const avOn=()=>NBQ_AVAIL_ON&&!!AV.net;
 const avP2=n=>String(n).padStart(2,'0');
 const avIso=d=>`${cwOf(d).getFullYear()}-${avP2(cwOf(d).getMonth()+1)}-${avP2(cwOf(d).getDate())}`;
@@ -43,15 +43,15 @@ function avIntro(){const i=AV.st&&AV.st.intro||null,o=i&&i.other;
   if(o&&!USERS[o.id]&&typeof nbqFromUser==='function')USERS[o.id]=nbqFromUser(o);return i}
 const avSlots=set=>[...set].map(nbqAvailUnkey);
 // 保存整组时间。返回 true = 存上了。登录、球友约定、失败保留所选都在这里
-async function avPut(set){
-  if(!ME){openAuth(()=>avPut(set),'登录后帮你记下这几个时间');return false}
+async function avPut(set,from){
+  if(!ME){openAuth(()=>avPut(set,from),'登录后帮你记下这几个时间');return false}
   return new Promise(done=>{const run=async()=>{
     if(AV.saving)return done(false);AV.saving=true;AV.fail=false;avRedraw();
     const end=typeof nbqPend!=='undefined'?nbqPend.begin('avail',{verb:NBQ_PEND_V.save,done:null}):null;
     const before=new Set(AV.sel),r=await AV.net.put('/api/avail',{city:CITY.key,slots:avSlots(set),...avLoc()});
     AV.saving=false;if(end)end(r.ok);
-    if(!r.ok){AV.fail=true;avRedraw();if(AV.sheet!=='pick')toast(apiErrText(r.code));return done(false)}
-    AV.sel=new Set(set);avEv('avail_save',{n:set.size,matched:r.data.matched?1:0});
+    if(!r.ok){AV.fail=true;avRedraw();if(AV.sheet!=='pick'&&AV.sheet!=='quick')toast(apiErrText(r.code));return done(false)}
+    AV.sel=new Set(set);avEv('avail_save',{n:set.size,matched:r.data.matched?1:0,from:from||''});
     AV.at=0;await avLoad(true);done(true);avSaved(set,!!r.data.matched,before)};
     set.size?pactGate(run):run()})}
 // 存完给什么：现成局优先 → 当场配上了直接给引荐 → 其余不弹层，轻提示一句，状态落在首页卡
@@ -69,7 +69,7 @@ async function avNotify(){if(!ME||!AV.st||AV.st.notify===undefined||AV.noting)re
   if(!r.ok){if(AV.st)AV.st.notify=!on;avRedraw();toast(apiErrText(r.code));return}
   avEv('avail_notify',{on:on?1:0})}
 // 在现有时间上加一个（事后卡片 / 满员局）
-const avTakeSlot=k=>avPut(new Set([...AV.sel,k]));
+const avTakeSlot=(k,from)=>avPut(new Set([...AV.sel,k]),from);
 async function avAnswer(a){const i=avIntro();if(!i||AV.saving)return;
   const send=async()=>{if(AV.saving)return;AV.saving=true;const r=await AV.net.post('/api/avail/intros/'+i.id,{answer:a});AV.saving=false;
     if(!r.ok){toast(apiErrText(r.code));return}

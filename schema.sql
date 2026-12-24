@@ -15625,6 +15625,12 @@ update games g set note = null
    and exists (select 1 from game_changes c where c.game_id = g.id and c.fields ? 'venue_id');
 
 insert into schema_migrations(version) values ('20270207_avail_venue_tbd') on conflict do nothing;
+
+-- 「留个时间」（Issue #1676）第 8 步：保存事件带上来源（只问一天那种弹层要看保存比例和人均时段数）。只改字典里一行说明，可重复执行。
+--   回滚：重跑 20270204_avail_events。
+update event_definitions set props = 'n, matched(0/1), from' where event = 'avail_save';
+
+insert into schema_migrations(version) values ('20270208_avail_save_from') on conflict do nothing;
 -- 「留个时间」（Issue #1676）复核修订：只换两个函数，不改表、不改数据，可重复执行。
 --   ① 约成后对方退出 / 被移出：另一人首页不再写「碰上了 · 某某」（原来只看本人退没退）。
 --   ② 引荐还开着、但两人已经不能配了（少遇到 / 改了邀约设置 / 账号受限）：排着队的提醒也作废，和首页看到的一致。
