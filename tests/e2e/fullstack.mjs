@@ -66,6 +66,24 @@ try {
   const socialReset = async () => { await admin.query(`delete from venue_suggestions`); await admin.query(`update venue_sessions set status = 'draft', fee_visitor = 10, verified_at = null where no = $1`, [SN]);
     const r = await aCall('POST', '/admin/api/social/verify', { no: SN, status: 'active' }, await adminLogin()); T('后台把活动上线', r.s === 200, r.j) };
   const ctx0 = { H, P, V, V2, G, GF, SN, adminHandleReport, adminLogin, aCall };
+  // ---- 一起看澳网（C1，#216）：一份已发布的看球内容（场次在 2099 年 = 永远没过去）；约看由第三个人 Quinn 走真实接口发起（每个页面文件重发一次）----
+  const AOS1 = '2099-01-18:d', AOS2 = '2099-01-19:d';
+  const AQ = '33333333-cccc-4ccc-8ccc-cccccccccccc';   // 约看发起人用第三个人：后面「屏蔽一位球友」屏蔽的是 P，换设备读回时 P 的帖子就看不到了
+  await admin.query(`insert into users(auth_id, phone_e164, nickname, last_initial, utr, pact_accepted_at) values ($1,'+61400000003','Quinn','Q',5.5, now())`, [AQ]);
+  await admin.query(`insert into watch_content(event_id, version, doc, note) values ('ao27', 1, $1, 'e2e')`, [{ event: { id: 'ao27', start: '2099-01-11', mainStart: '2099-01-17', end: '2099-01-31' }, players: [{ key: 'zqw', name: '郑钦文', short: '郑', color: '#B4472F' }],
+    sessions: [{ key: AOS1, dayTime: '11:00' }, { key: AOS2, dayTime: '11:00' }], slots: [{ player: 'zqw', sure: 'likely', dates: ['2099-01-19'] }] }]);
+  const aoMeetByQ = async () => { const r = await handleApi(new Request('https://nanbanqiu.app/api/watch/posts', { method: 'POST', headers: { Authorization: 'Bearer ' + await token(AQ), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: 'e2e 约看', session: AOS2, meet: { at: '10:45', place: 'Garden Square 入口', capacity: 4 } }) }), deps), j = await r.json().catch(() => null); T('Quinn 发起约看（真实接口）', r.status === 200 && !!j?.id, j); return j?.id };
+  // 看球页里的真实按钮：先等按钮出来，点下去，等这次写入的响应回来（不然刷新会把请求掐掉）
+  const aoHash = (pg, h) => pg.evaluate(h => { if (location.hash !== h) location.hash = h }, h);
+  // 徽章庆祝（#bdgFx）随时可能盖满屏：和用户一样先点「收下了」再点下面的按钮
+  const aoClear = async pg => { for (let i = 0; i < 3 && await pg.$('#bdgFx'); i++) { await pg.evaluate(() => { const b = document.querySelector('#bdgFx [data-bfx="close"]'); if (b) b.click() }); await until(async () => !(await pg.$('#bdgFx')), 12) } };
+  const aoSeen = pg => pg.evaluate(() => ({ hash: location.hash, top: (document.elementFromPoint(innerWidth / 2, innerHeight - 30) || {}).id || '', toast: (document.querySelector('#toast') || {}).textContent, st: typeof AOV !== 'undefined' && AOV.state,
+    meet: typeof AOV !== 'undefined' && AOV.post && AOV.post.meet, view: ((document.getElementById('aoView') || {}).innerText || '').slice(0, 300) }));
+  const aoWait = async (pg, sel) => { try { await pg.waitForSelector(sel, { timeout: 15000 }); return true } catch (_) { T('看球页出现 ' + sel, false, await aoSeen(pg)); return false } };
+  const aoTap = async (pg, sel, m, re) => { if (!await aoWait(pg, sel)) return; const r = pg.waitForResponse(x => x.request().method() === m && re.test(new URL(x.url()).pathname), { timeout: 15000 }).catch(e => ({ err: e.message }));
+    for (let i = 0; i < 3; i++) { await aoClear(pg); if (await pg.click(sel, { timeout: 4000 }).then(() => true, () => false)) break }
+    if ((await r).err) T('看球按钮点下去发出了写入 ' + sel, false, await aoSeen(pg)) };
 
   // ---- 场景：做一次 → 刷新（重新加载 + 重新登录读回）→ 页面状态还在 ----
   const SCENARIOS = [
@@ -154,6 +172,21 @@ try {
           T('发起人页面无脚本错误', !p.perr.length, p.perr) } finally { await p.close() } },
       check: async (pg, x) => !!x.avGame && (await admin.query('select status from game_participants where game_id = $1 and user_id = $2', [x.avGame, x.H])).rows[0]?.status !== 'approved'
         && pg.evaluate(async g => { await avLoad(true); const y = GAMES.find(z => z.id === g); return !(AV.st.intro && AV.st.intro.game_id === g) && (!y || y.note !== GAME_TBD) }, x.avGame) },
+    // 一起看澳网（C1）：都点看球页里的真按钮 / 输入框；读回用页面自己的读法（aoMine / aoRead / aoApi），换设备那一遍是全新登录读回
+    { name: '看球 · 关注球员', act: async pg => { await aoHash(pg, '#/ao/c/zqw'); await aoTap(pg, '#aoView .ao-follow[data-k="zqw"]', 'PUT', /\/api\/watch\/follow$/) }, check: pg => pg.evaluate(async () => { await aoMine(); return AOM.follows.includes('zqw') }) },
+    { name: '看球 · 我要去这场', act: async pg => { await aoHash(pg, '#/ao/s/' + AOS1); await aoTap(pg, '#aoView [data-ao="attend"]', 'PUT', /\/api\/watch\/attend$/) }, check: pg => pg.evaluate(async k => { await aoMine(); return AOM.attend.includes(k) }, AOS1) },
+    { name: '看球 · 发帖并回复', act: async (pg, x) => { await aoHash(pg, '#/ao/s/' + AOS1); if (!await aoWait(pg, '#aoView [data-ao="compose"]')) return; await aoClear(pg); await pg.click('#aoView [data-ao="compose"]');
+        if (!await aoWait(pg, '#aoText')) return; await pg.fill('#aoText', 'e2e 看球帖'); await aoTap(pg, '[data-aop="pub"]:not([disabled])', 'POST', /^\/api\/watch\/posts$/);
+        const id = (await admin.query(`select id from sb_posts where user_id = $1 and body = 'e2e 看球帖'`, [x.H])).rows[0]?.id; await aoHash(pg, '#/ao/t/' + id);
+        if (!await aoWait(pg, '#aoSayIn')) return; await pg.fill('#aoSayIn', 'e2e 看球回复'); await aoTap(pg, '#aoView [data-ao-say] button:not([disabled])', 'POST', /\/replies$/) },
+      check: pg => pg.evaluate(async () => { const l = await aoRead('/api/watch/posts', { limit: 50 }), p = l.ok && (l.data.posts || []).find(q => q.body === 'e2e 看球帖' && q.user_id === ME.id); if (!p) return false;
+        const d = await aoRead('/api/watch/posts/' + p.id, {}); return !!(d.ok && (d.data.replies || []).some(r => r.body === 'e2e 看球回复' && r.mine)) }) },
+    { name: '看球 · 加入约看', act: async (pg, x) => { await aoHash(pg, '#/ao/t/' + x.MP); if (!await aoWait(pg, '#aoView [data-ao="join"]:not([disabled])')) return; await aoClear(pg); await pg.click('#aoView [data-ao="join"]'); await aoTap(pg, '[data-aoj="do"]', 'POST', /\/join$/) },
+      check: (pg, x) => pg.evaluate(async id => { const d = await aoRead('/api/watch/posts/' + id, {}); return !!(d.ok && d.data.post && d.data.post.meet && d.data.post.meet.joined) }, x.MP) },
+    { name: '看球 · 搭子组聊天发一句', act: async (pg, x) => { await aoHash(pg, '#/ao/t/' + x.MP); if (!await aoWait(pg, '#aoChatIn')) return; await pg.fill('#aoChatIn', 'e2e 搭子组一句');
+        await aoTap(pg, '[data-ao-chat] button:not([disabled])', 'POST', /^\/api\/threads\/[^/]+\/messages$/); await aoHash(pg, '#/') },   // 回首页：后面的场景不在看球页上做
+      check: (pg, x) => pg.evaluate(async id => { const d = await aoRead('/api/watch/posts/' + id, {}), t = d.ok && d.data.post && d.data.post.meet && d.data.post.meet.thread; if (!t) return false;
+        const r = await aoApi('GET', '/api/threads/' + t + '/messages'); return !!(r.ok && ((r.data && r.data.messages) || []).some(m => m.body === 'e2e 搭子组一句' && m.sender_id === ME.id)) }, x.MP) },
     // ---- 球场 social 的更正（持久化：提交进审核队列；后台改过再通过后，任何设备读到新值）。前台表单还没接，直接走页面里的接口层 ----
     { name: '球场活动：提交一条更正', act: async (pg, x) => { await admin.query(`update users set created_at = now() - interval '3 days' where id = $1`, [x.H]);   // 注册 24 小时内不收更正
         const r = await pg.evaluate(([v, no]) => NBQ_NET.call('POST', '/api/venues/suggest', { body: { venue_id: v, target: 'session', op: 'flag', session_no: no, changes: {}, evidence: { kind: 'club_confirmed', note: 'e2e 非会员现在 12 元' } } }), [x.V, x.SN]); T('更正提交成功', r.ok, r) },
@@ -175,6 +208,7 @@ try {
     await admin.query('delete from blocks'); await admin.query('delete from user_clubs'); for (const t of ['impressions', 'noshow_reports', 'game_feel', 'player_prefs', 'player_pref_mutes', 'user_badges', 'reports']) await admin.query(`delete from ${t}`); await admin.query('delete from game_participants where user_id = $1 and game_id = $2', [H, G]);   // 两个文件各自从干净状态开始
     await admin.query('delete from user_rackets'); await admin.query('delete from invites'); await admin.query('delete from games where id <> all($1)', [[G, GF]]); await admin.query(`update users set gender = null, invite_from = 'all', wechat_id = null, email = null where id = $1`, [H]); await admin.query(`delete from events where event like 'racket_%'`);
     await admin.query(`delete from sb_posts where scene = 'ao27'`); await admin.query(`update app_switches set is_on = false where key = 'off_ao_wall'`); await admin.query('delete from rate_hits'); await socialReset(); await admin.query('delete from avail_intros'); await admin.query('delete from avail_slots'); delete ctx0.av; delete ctx0.avGame;
+    await admin.query('delete from watch_follow'); await admin.query('delete from watch_attend'); ctx0.MP = await aoMeetByQ();   // 看球：从没关注 / 没要去开始，Quinn 新发一个约看
     const W = f.includes('Web'), ctx = await br.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
     const open = async (ctx, who = { sub: AH, e164: '61412345678', local: '0412 345 678' }) => {
     await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_avail', '1') } catch (_) { } });   // 「留个时间」的本机开关：页面脚本加载前就要在
