@@ -44,7 +44,7 @@
 .csn-nogame{display:flex;align-items:center;justify-content:center;gap:12px;margin:16px 4px 4px;font-size:13px;color:var(--mut)}
 .csn-hol{display:flex;gap:10px;align-items:flex-start;margin:0;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.5;color:var(--amber);background:var(--amberbg)}
 .csn-hol svg{flex:none;margin-top:1px}.csn-hol p{margin:0}.csn-hol b{display:block;font-size:15px}
-.csn-hol.pub{border:2px solid #C2600A;background:#FFF0E0;color:#7A3A00}.csn-hol.off{border:2px solid var(--red);background:var(--redbg);color:var(--red)}
+.csn-hol.pub{border:2px solid var(--amber);background:var(--amberbg);color:var(--amber)}.csn-hol.off{border:2px solid var(--red);background:var(--redbg);color:var(--red)}
 .csn-holline{display:flex;gap:6px;align-items:center;margin:0 0 8px;padding:0 4px;font-size:13px;line-height:1.5;color:var(--mut)}.csn-holline svg{flex:none;width:14px;height:14px;color:var(--amber)}
 .csn-hol a{color:inherit;font-weight:700;text-decoration:underline}
 .csn-link{padding:8px 4px;color:var(--g);font-weight:600;font-size:13px}.csn-link:focus-visible{outline:2px solid var(--g)}
