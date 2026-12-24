@@ -116,6 +116,7 @@ T('通知：字段对上前台（from = 触发的人，at 毫秒，read 看 read
 T('通知：服务器给的已读不用再同步，未读的本地点开后才要同步', X.nbqUnsyncedReads(nl).length === 0 && X.nbqUnsyncedReads([{ ...nl[0], read: true }, nl[1]]).join() === '7');
 T('通知：本地自造的（没有 srv）不参与同步', X.nbqUnsyncedReads([{ id: 101, read: true }]).length === 0);
 T('通知：有指向内存里没有的球局的 → 需要先补读球局；邀约 / 徽章不算', X.nbqNtfNeedGames(NR, new Set(['g1'])) === true && X.nbqNtfNeedGames(NR.slice(0, 5), new Set(['g1'])) === false);
+T('通知（留个时间）：成局 / 有现成的局指向内存里没有的球局 → 需要先补读；已在内存里、引荐提醒不用', ['avail_game', 'avail_hit'].every(kind => X.nbqNtfNeedGames([{ kind, game_id: 'g9' }], new Set(['g1']), new Set()) === true && X.nbqNtfNeedGames([{ kind, game_id: 'g1' }], new Set(['g1']), new Set()) === false) && X.nbqNtfNeedGames([{ kind: 'avail_intro', actor_id: 'u2' }], new Set(), new Set()) === false);
 T('推送公钥 base64url → 字节', Array.from(X.nbqKeyBytes('AQID')).join() === '1,2,3' && Array.from(X.nbqKeyBytes('-_8')).join() === '251,255');
 
 
