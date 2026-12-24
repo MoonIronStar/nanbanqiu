@@ -84,10 +84,10 @@ export function checkBody(body, files, { merge = false, created = '', md = null,
   //   原型 v68 没有键盘开着这个状态，对照不出东西。要有 patch 才认（src = 新增行、srcDel = 删除行；不传 = 照旧要求）
   const hz = (files || []).filter(f => /^src\/.*手帐.*\.(js|css)$/.test(f)).filter(f => !kbOnly(f, src, srcDel));
   if (hz.length) {
-    if (!/已对照/.test(b)) bad.push('改了手帐页面 / 样式：描述要写「已对照」（V68 与正式页同状态并排截图 ×2 + `node tools/proto/proto.mjs diff` 结果，ADR 0025 D9）');
+    if (!/已对照/.test(b)) bad.push('改了手帐页面 / 样式：描述要写「已对照」（基准 = 改动前的正式页：改前 / 改后同状态并排截图 ×2 + `node tools/proto/proto.mjs diff` 结果；照新原型做页面时才比那版原型，ADR 0025 D9）');
     else {
       if (!/proto[ -]?diff|0\s*处不同|已知差异/.test(b)) bad.push('「已对照」要附 proto diff 结果（`0 处不同` 或 `已知差异：…`）');
-      if ((b.match(/!\[[^\]]*\]\(|<img\s/g) || []).length < 2) bad.push('「已对照」要贴至少 2 张并排截图（原型 / 正式页）');
+      if ((b.match(/!\[[^\]]*\]\(|<img\s/g) || []).length < 2) bad.push('「已对照」要贴至少 2 张并排截图（改前 / 改后；照新原型做时为原型 / 正式页）');
     }
   }
   // 12-15（#1359 第 3 条、§13 T3a）：改了通知 / 放到桌面 / 首页引导条入口文件的 PR，描述要有「环境矩阵：」一行（真机清单.md §5d 四种环境各一句），
