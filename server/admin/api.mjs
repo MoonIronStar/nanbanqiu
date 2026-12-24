@@ -466,7 +466,7 @@ export const ROUTES = {
   } },
   'POST /admin/api/social/review': { name: 'social_review', perm: 'venue.review', body: true, run: (req, d, b, route) => {
     if (!UUID.test(b.id || '') || !['apply', 'reject', 'duplicate', 'revert'].includes(b.action)) return fail(bad(), 'social_review');
-    const x = {}; if (b.force === true) x.force = true; if (typeof b.reason === 'string') x.reason = b.reason;
+    const x = {}; if (b.force === true) x.force = true; if (b.verified === true) x.verified = true; if (typeof b.reason === 'string') x.reason = b.reason;
     if (b.changes !== undefined) { if (!b.changes || typeof b.changes !== 'object' || Array.isArray(b.changes)) return fail(bad(), 'social_review'); x.changes = b.changes }
     return authed(req, d, route, async db => (await db.query('select admin_social_review($1::uuid, $2, $3::jsonb) as r', [b.id, b.action, JSON.stringify(x)])).rows[0].r, b);
   } },
