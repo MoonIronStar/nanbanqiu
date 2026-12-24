@@ -876,11 +876,12 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - `GET /api/social/:no`（没登录也能看）→ `api_social_get`；草稿 / 已结束 / 不存在 404。
 - `GET /api/venues/:id/social`（没登录也能看）→ `api_venue_social`；球场不存在 404。
 - `POST /api/venues/suggest {venue_id, target?, op?, session_no?, changes?, evidence?}`（登录 · 幂等，`Idempotency-Key`）→ `{id, status:'pending'}`；别的字段不传给数据库。
-- 后台（权限 `venue.review`，待审核页「俱乐部活动信息待审核」）：`GET /admin/api/social/queue?status=&venue=&limit=1–200` → `{items}`（`admin_social_queue`）；`POST /admin/api/social/review {id, action: apply|reject|duplicate|revert, reason?, force?, changes?}` → `admin_social_review` 的结果；版本冲突 409 `venue_stale`（页面确认后带 `force` 再提交）。导入的球场档案可在页面上「这一页导入的全部通过」（逐条调同一接口）。
+- 后台（权限 `venue.review`，待审核页「俱乐部活动信息待审核」）：`GET /admin/api/social/queue?status=&venue=&limit=1–200` → `{items}`（`admin_social_queue`）；`POST /admin/api/social/review {id, action: apply|reject|duplicate|revert, reason?, force?, changes?, verified?}` → `admin_social_review` 的结果；版本冲突 409 `venue_stale`（页面确认后带 `force` 再提交）。导入的球场档案可在页面上「这一页导入的全部通过」（逐条调同一接口）。
 - 后台「俱乐部活动待核对」：`GET /admin/api/social/sessions?status=draft|active|paused|seasonal_off|ended&limit=1–200` → `{total, items}`（`admin_social_sessions`，带球场、时间规则、来源、把握、备注；权限 `venue.review`）；`POST /admin/api/social/verify {no, status, next?: YYYY-MM-DD}` → `{no, status, rev}`（`admin_social_verify`）：上线要知道怎么参加、有时间规则，否则 422 `invalid`；下次核对默认 90 天后。
-- 读（没登录也能看）：`api_social_list({city?, date?, days? 1–14, lat?, lng?, km? 1–60, all?, access?, audience?})` → `{city, from, days, items:[{no, title, kind, access, visitors, audience, fee_*, fresh, date, start, end, change, venue, km}]}`：只列上线的活动，默认只列外人能去的（`visitors` = yes / trial），按日期、开始时间、距离排；`api_social_get(no)` → `{session, venue_social}`（上线 / 暂停 / 季节停的能打开，草稿和已结束 = 404）；`api_venue_social(venue_id)` → 球场档案 + 对外的活动。
+- 保鲜与维护（迁移 `20270151_venue_social_pipeline`，ADR 0036）：`GET /admin/api/social/sessions?status=due` 列 14 天内该复核的；库函数 `admin_social_date`（今天起 180 天内停一次 / 改时间 / 加场）、`admin_social_venue_set`（走审核队列、可撤回）的接口随后台页面一起上；`GET /admin/api/social/health` → `admin_social_health` 质量指标。公开列表超过 120 天没核对的活动不列；`/api/social/:no` 仍能打开。
+- 读（没登录也能看）：`api_social_list({city?, date?, days? 1–14, lat?, lng?, km? 1–60, all?, access?, audience?})` → `{city, from, days, items:[{no, title, kind, access, visitors, audience, fee_*, fresh, date, start, end, change, venue, km}]}`：只列上线的活动，默认只列外人能去的（`visitors` = yes / trial），按日期、开始时间、距离排；三个读接口里的 `venue` = `{id, name, short_name, suburb, lat, lng, surfaces, courts, lights}`（后三项迁移 `20270141_venue_social_brief_court`；`courts` 没填 = null，`lights:false` = 不知道，不等于没灯）；`api_social_get(no)` → `{session, venue_social}`（上线 / 暂停 / 季节停的能打开，草稿和已结束 = 404）；`api_venue_social(venue_id)` → 球场档案 + 对外的活动。
 - 写（登录）：`api_venue_suggest({venue_id, target: venue|session, op, session_no?, changes?, evidence?})` → `{id, status:'pending'}`：一律进 `venue_suggestions` 待审核。注册不到 24 小时 403 `venue_new_account`；字段不在名单 / 类型不对 / 网址不是 https / 手机号 → 422 `invalid`；文字带链接 422 `message_link`。限频：每天 5 条、同一球场或活动 30 天 3 条（`venue_suggest_limit`），报「信息不对 / 不办了」每天 10 次（`venue_flag_limit`）。
-- 后台（权限 `venue.review`）：`admin_social_queue(status, venue?, limit)`、`admin_social_venue(venue_id)`（只读管理员也能看）；`admin_social_review(id, apply|reject|duplicate|revert, {changes?, force?, reason?})`：提交时的版本和现在不一样 409 `venue_stale`（detail = 现在的版本，确认后带 `force`）；`admin_social_verify(no, status, next?)`：上线必须知道怎么参加、有时间规则。
+- 后台（权限 `venue.review`）：`admin_social_queue(status, venue?, limit)`、`admin_social_venue(venue_id)`（只读管理员也能看）；`admin_social_review(id, apply|reject|duplicate|revert, {changes?, force?, reason?, verified?})`（迁移 `20270161_venue_social_corrections`：flag 带 changes 通过即写入、可撤回；verified = 记今天核对、90 天后再看；备注上限 300 字，含手机号 / 邮箱 422 `invalid` detail `note_contact`；依据类型多 `club_confirmed`）：提交时的版本和现在不一样 409 `venue_stale`（detail = 现在的版本，确认后带 `force`）；`admin_social_verify(no, status, next?)`：上线必须知道怎么参加、有时间规则。
 - 导入（只给服务角色）：`svc_social_import({venue_id, venue?, sources?, sessions?})`：球场字段只补空的；活动没有就建草稿、还是草稿就更新、已上线的改成一条 import 待审核修改；可重复跑。
 
 | 错误码 | HTTP | 给用户看的话 | 出处 |
@@ -934,7 +935,7 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - 只读（409 `chat_closed`）：约看取消、帖子删除 / 隐藏、场次结束 48 小时后。`off_ao` / `off_ao_meet`：发 403 `watch_off`，读为空。
 - 取消、删帖、隐藏时组里自动发「这个约看取消了」；退组 / 被移出的人不再收到推送。
 
-## 留个时间（#1676，ADR 0036，`pg/avail`）
+## 留个时间（#1676，ADR 0037，`pg/avail`）
 时段 `part`：0 清早 6–9 · 1 上午 9–12 · 2 下午 12–17 · 3 傍晚 17–19 · 4 晚上 19–22（球局城市当地时间）。返回里**永远没有**别人的时间表、经纬度、回答。
 - `GET /api/avail?city=`（登录）· `api_avail_state` → `{off, slots[{day,part}], last[{day,part}], intro|null, gone|null}`。`intro` = `{id, day, part, starts_at, game_id, mine:'yes'|null, area, courts[], other{球员卡字段}}`；`gone` = 我答过「想打」、48 小时内没约上的那条（不说原因）。`off_avail` 开着 → `off:true`、其余为空。
 - `POST /api/avail/peers {city, lat?, lng?}`（登录）· `api_avail_peers` → `{peers:[{day,part}]}`：水平、距离过关的人也想打的时段；不给人数和是谁。位置不落库，查询时粗到一位小数（约 10 公里）；每小时 240 次（429 `rate_limited`）。
