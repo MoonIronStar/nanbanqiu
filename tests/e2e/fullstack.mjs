@@ -156,6 +156,10 @@ try {
     { name: '球场活动：后台改过再通过后费用更新', act: async (pg, x) => { const id = (await admin.query(`select id from venue_suggestions where user_id = $1 and status = 'pending'`, [x.H])).rows[0]?.id;
         const r = await x.aCall('POST', '/admin/api/social/review', { id, action: 'apply', changes: { fee_visitor: 12 }, verified: true }, await x.adminLogin()); T('后台改后通过', r.s === 200, r.j) },
       check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social/' + no); return !!(r.ok && +r.data.session?.fee_visitor === 12) }, x.SN) },
+    { name: '赛后「我没去」', act: async (pg, x) => { const id = (await admin.query(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, join_mode, visibility) values ('e2e005',$1,$2, now()-interval '3 hours', 90,'singles',2,3,8,'approve','public') returning id`, [x.P, x.V])).rows[0].id;
+        await admin.query(`insert into game_participants(game_id, user_id, role, status) values ($1,$2,'host','approved'), ($1,$3,'player','approved') on conflict (game_id, user_id) do update set status = 'approved'`, [id, x.P, x.H]); x.OG = id;
+        await pg.reload(); await until(() => pg.evaluate(g => GAMES.some(z => z.id === g), id), 160); await pg.evaluate(g => coSave(g, 'me'), id) },
+      check: (pg, x) => pg.evaluate(([g, me]) => !!g && coOf(g, me) === 'me', [x.OG || null, x.H]) },
     // 屏蔽放最后：屏蔽后和对方的球局、赛后都不再可见
     { name: '屏蔽一位球友', act: (pg, x) => pg.evaluate(p => nbqBlock(p, true), x.P), check: (pg, x) => pg.evaluate(p => !!ME.blocked && ME.blocked.has(p), x.P) },
     // 自检：只改内存的动作，刷新后必须「丢」——证明这套检查真能发现「没写服务器」
@@ -163,7 +167,7 @@ try {
     { name: '（自检）只改内存的动作', lost: true, act: pg => pg.evaluate(() => { window.__e2eMem = 1; localStorage.removeItem('e2e_mem') }), check: pg => pg.evaluate(() => window.__e2eMem === 1) },
   ];
 
-  if (N1) for (let i = SCENARIOS.length - 1; i >= 0; i--) if (SCENARIOS[i].name.startsWith('我的球拍')) SCENARIOS.splice(i, 1);   // N-1 模式：旧版可能没有这个功能，不算不兼容
+  if (N1) for (let i = SCENARIOS.length - 1; i >= 0; i--) if (/^(我的球拍|时刻卡|赛后「我没去」)/.test(SCENARIOS[i].name)) SCENARIOS.splice(i, 1);   // N-1 模式：旧版可能没有这个功能，不算不兼容
   const exe = [process.env.NBQ_CHROMIUM, '/opt/pw-browsers/chromium'].find(x => x && fs.existsSync(x));   // 本机有固定路径就用，CI 里用 playwright 自带的
   br = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
