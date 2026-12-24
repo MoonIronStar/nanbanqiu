@@ -58,7 +58,14 @@ try {
     const id = (await admin.query(`select id from reports where reporter_id=$1 and target_id=$2 and status='open'`, [reporter, String(target)])).rows[0]?.id;
     const h = id ? await aCall('POST', '/admin/api/reports/handle', { id, action }, ck) : { s: 0 };
     return { listed: !!row, handled: h.s === 200 } };
-  const ctx0 = { H, P, V, V2, G, GF, adminHandleReport };
+  // ---- 球场 social 活动（ADR 0034）：一场上线的活动；后台用真实的 /admin/api/social/* 处理前台提交的更正 ----
+  await admin.query(`select svc_social_import($1::jsonb)`, [JSON.stringify({ venue_id: V, sources: [{ url: 'https://e2e.example.org/social', kind: 'club_site' }],
+    sessions: [{ title: 'E2E Social', kind: 'social', access: 'drop_in', visitors: 'yes', fee_visitor: 10, source_url: 'https://e2e.example.org/social', times: [{ repeat: 'weekly', dow: [3], start: '19:00', end: '21:00' }] }] })]);
+  const SN = +(await admin.query(`select no from venue_sessions where title = 'E2E Social'`)).rows[0].no;
+  const adminLogin = async () => { aClock += 30e3; const lg = await aCall('POST', '/admin/api/login', { email: 'ops@e2e.test', password: APW, code: AU.totp(ASEC, aClock) }); return 'nbq_admin=' + ((lg.ck || '').match(/nbq_admin=([^;]+)/) || [])[1] };
+  const socialReset = async () => { await admin.query(`delete from venue_suggestions`); await admin.query(`update venue_sessions set status = 'draft', fee_visitor = 10, verified_at = null where no = $1`, [SN]);
+    const r = await aCall('POST', '/admin/api/social/verify', { no: SN, status: 'active' }, await adminLogin()); T('后台把活动上线', r.s === 200, r.j) };
+  const ctx0 = { H, P, V, V2, G, GF, SN, adminHandleReport, adminLogin, aCall };
 
   // ---- 场景：做一次 → 刷新（重新加载 + 重新登录读回）→ 页面状态还在 ----
   const SCENARIOS = [
@@ -107,6 +114,13 @@ try {
     { name: '给球友发邀约', act: (pg, x) => pg.evaluate(([p, v]) => nbqInviteSend({ to: p, o: 5, t: '09:00', e: '10:30', venue_id: v, game_type: 'singles', note: 'e2e 邀约' }, ''), [x.P, x.V]), check: (pg, x) => pg.evaluate(p => INVITES.some(i => i.to === p && i.note === 'e2e 邀约'), x.P) },
     // 现场墙（ADR 0035）：前台界面还没接，直接走页面里的接口层发一张，再用同一接口层读回（换设备 = 全新登录读回）
     { name: '现场墙发一张照片', act: (pg, x) => pg.evaluate(u => NBQ_NET.call('POST', '/api/watch/posts', { body: { wall: true, text: 'e2e 墙帖', photos: [{ key: `sb/${u}/wallphoto0.jpg`, w: 900, h: 1200 }] } }), x.H), check: async (pg, x) => { const id = (await admin.query(`select id from sb_posts where user_id = $1 and body = 'e2e 墙帖'`, [x.H])).rows[0]?.id; return !!id && pg.evaluate(async i => { const r = await NBQ_NET.get('/api/watch/posts/' + i); return !!(r.ok && r.data.post && r.data.post.mine && (r.data.post.photos || []).length === 1) }, id) } },
+    // ---- 球场 social 的更正（持久化：提交进审核队列；后台改过再通过后，任何设备读到新值）。前台表单还没接，直接走页面里的接口层 ----
+    { name: '球场活动：提交一条更正', act: async (pg, x) => { await admin.query(`update users set created_at = now() - interval '3 days' where id = $1`, [x.H]);   // 注册 24 小时内不收更正
+        const r = await pg.evaluate(([v, no]) => NBQ_NET.call('POST', '/api/venues/suggest', { body: { venue_id: v, target: 'session', op: 'flag', session_no: no, changes: {}, evidence: { kind: 'club_confirmed', note: 'e2e 非会员现在 12 元' } } }), [x.V, x.SN]); T('更正提交成功', r.ok, r) },
+      check: async (pg, x) => { const l = await x.aCall('GET', '/admin/api/social/queue', null, await x.adminLogin()); return (l.j?.items || []).some(i => i.evidence?.note === 'e2e 非会员现在 12 元' && i.evidence?.kind === 'club_confirmed') }, undone: true },   // 下一个场景会处理掉它
+    { name: '球场活动：后台改过再通过后费用更新', act: async (pg, x) => { const id = (await admin.query(`select id from venue_suggestions where user_id = $1 and status = 'pending'`, [x.H])).rows[0]?.id;
+        const r = await x.aCall('POST', '/admin/api/social/review', { id, action: 'apply', changes: { fee_visitor: 12 }, verified: true }, await x.adminLogin()); T('后台改后通过', r.s === 200, r.j) },
+      check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social/' + no); return !!(r.ok && +r.data.session?.fee_visitor === 12) }, x.SN) },
     // 屏蔽放最后：屏蔽后和对方的球局、赛后都不再可见
     { name: '屏蔽一位球友', act: (pg, x) => pg.evaluate(p => nbqBlock(p, true), x.P), check: (pg, x) => pg.evaluate(p => !!ME.blocked && ME.blocked.has(p), x.P) },
     // 自检：只改内存的动作，刷新后必须「丢」——证明这套检查真能发现「没写服务器」
@@ -120,7 +134,7 @@ try {
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     await admin.query('delete from blocks'); await admin.query('delete from user_clubs'); for (const t of ['impressions', 'noshow_reports', 'game_feel', 'player_prefs', 'player_pref_mutes', 'user_badges', 'reports']) await admin.query(`delete from ${t}`); await admin.query('delete from game_participants where user_id = $1 and game_id = $2', [H, G]);   // 两个文件各自从干净状态开始
     await admin.query('delete from user_rackets'); await admin.query('delete from invites'); await admin.query('delete from games where id <> all($1)', [[G, GF]]); await admin.query(`update users set gender = null, invite_from = 'all', wechat_id = null, email = null where id = $1`, [H]); await admin.query(`delete from events where event like 'racket_%'`);
-    await admin.query(`delete from sb_posts where scene = 'ao27'`); await admin.query(`update app_switches set is_on = false where key = 'off_ao_wall'`); await admin.query('delete from rate_hits');
+    await admin.query(`delete from sb_posts where scene = 'ao27'`); await admin.query(`update app_switches set is_on = false where key = 'off_ao_wall'`); await admin.query('delete from rate_hits'); await socialReset();
     const W = f.includes('Web'), ctx = await br.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
     const open = async ctx => {
     const pg = await ctx.newPage(), perr = []; pg.on('pageerror', e => perr.push(e.message));
