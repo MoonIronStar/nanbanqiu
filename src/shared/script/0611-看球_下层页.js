@@ -19,7 +19,7 @@ function aoGoers(k){const me=AOM.attend.includes(k)?aoUid():null,n=Math.max(+AOV
 const aoFace=(id,me)=>av(id===me?ME:aoUserOf(AOF.profiles,id));
 function aoSessPage(doc,k){const s=(doc.sessions||[]).find(x=>x&&x.key===k);if(!s)return '';const p=aoSessionParts(k),tm=p.night?s.nightTime:s.dayTime,on=AOM.attend.includes(k),past=aoPast(k);
   return aoBar(aoSesShort(k),aoDayText(p.day)+(tm?' · '+tm+' 开场':''),on&&!past?`<button class="ao-inv" data-ao="invite" data-s="${esc(k)}">邀朋友</button>`:'')
-    +aoWhoRow(k)+aoPlayRow()+(typeof aoCalRow==='function'?aoCalRow(k,null,tm?tm+' 开场，提前 2 小时提醒':'开场时间还没公布，先记下这天'):'')+`${aoFeedBody()}
+    +aoWhoRow(k)+(typeof aoCalRow==='function'?aoCalRow(k,null,tm?tm+' 开场，提前 2 小时提醒':'开场时间还没公布，先记下这天'):'')+aoPlayRow()+`${aoFeedBody()}
   ${on&&!past?aoComposeDock({session:k}):`<div class="ao-dock"><button class="ao-cta" data-ao="attend" data-s="${esc(k)}" aria-pressed="false"${past?' disabled':''}>${past?'已结束':'我要去这场'}</button></div>`}`}
 function aoWhoRow(k){const g=aoGoers(k);
   return `<button class="ao-who" data-ao="going" data-s="${esc(k)}"${g.n?'':' disabled'}>${g.ids.length?`<span class="ao-faces">${g.ids.slice(0,3).map(id=>aoFace(id,g.me)).join('')}</span>`:''}<span>${g.n?g.n+' 位球友要去':'还没有人'}</span>${g.n?'<i aria-hidden="true">›</i>':''}</button>`}
