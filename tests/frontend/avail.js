@@ -255,6 +255,8 @@ async function run(web) {
     info.mine = await pg.evaluate(() => GAMES.map(V).filter(c => !c.past && c.status !== 'cancelled' && (c.isHost || c.mine) && dOff(c.start) < 7).map(c => [c.id, c.isHost, c.mine]));
     t('看过几天没约上：出提示条', !!shown || info.intro, info);
     if (shown) {
+      const fl = await pg.evaluate(() => { const e = document.querySelector('.av-float'); if (!e) return null; const r = e.getBoundingClientRect(), bar = document.getElementById('tabbar'), top = bar ? bar.getBoundingClientRect().top : innerHeight; return { pos: getComputedStyle(e).position, on: r.height > 0 && r.top >= 0 && r.bottom <= top + 1, r: [r.top, r.bottom], top } });
+      t('提示条浮在首页底部：不用滚到列表末尾就看得见，不压底栏', !!fl && fl.pos === 'sticky' && fl.on, fl);
       for (const [why, set, unset] of [['从链接 / 推送进来', 'NBQ_INTRO.deep = true', 'NBQ_INTRO.deep = false'], ['这次点开过球局', 'AV.opened = true', 'AV.opened = false'], ['出过别的提示', 'NBQ_PROMPT.any = true', 'NBQ_PROMPT.any = false']]) {
         await pg.evaluate(([s, o]) => { localStorage.removeItem('nbq_avail'); eval(s); AV.nudgeDay = null; if (avWebShell()) UI.page = o; else UI.day = o; render() }, [set, day]); await pg.settle(300);
         t('提示条不出：' + why, !(await pg.$('.av-nudge')));
@@ -297,10 +299,10 @@ async function run(web) {
     await pg.evaluate(([i, g]) => { FAKE.state.intro = { ...i, game_id: g, courts: ['甲球场', '乙球场'] } }, [intro, gid]); await load();
     t('首页：定场地', /差一个球场/.test(await txt('[data-av="chat"]') || ''), await txt('.av-host'));
     await click('[data-av="chat"]'); await pg.settle(900);
-    const has = await pg.$('.av-courts button');
+    const has = await pg.$('.cx-msgs .av-courts');
     if (!has) console.log('chat', JSON.stringify(await pg.evaluate(g => ({ th: !!document.querySelector('.cx-th'), btn: !!document.querySelector(`[data-cx="game"][data-g="${g}"]`), i: avIntro() && [avIntro().game_id, avIntro().courts], mine: THREADS.filter(t => t.game_id === g).map(t => tMsgs(t).filter(m => m.from === ME.id).length) }), gid)));
-    t('聊天里给两个球场', !!has, await txt('.av-courts'));
-    if (has) { await click('.av-courts button'); t('点球场只预填，不发送', await pg.evaluate(() => (document.getElementById('cxIn') || {}).value) === '场地定 甲球场，可以吗？') }
+    t('聊天里提一句附近球场', !!has, await txt('.av-courts'));
+    if (has) { t('球场只是背景提示：没有按钮，输入框不预填', await pg.evaluate(() => !document.querySelector('.av-courts button, .av-courts [data-av]') && (document.getElementById('cxIn') || {}).value === '')); t('两个球场都写出来', /甲球场.*乙球场/.test(await txt('.av-courts') || '')) }
   }
   t('球局数据没少', await pg.evaluate(() => GAMES.length) >= keep);
   t('页面没有报错', !errs.length, errs.slice(0, 4));
