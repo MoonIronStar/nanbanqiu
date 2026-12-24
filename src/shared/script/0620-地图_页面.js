@@ -126,10 +126,11 @@ function mpMapDraw(){const el=document.getElementById('mpMap');if(!el||typeof L=
   ps.forEach(pin);setTimeout(()=>{MP.lf.invalidateSize();if(!MP.fit&&ps.length&&!MP.pick){MP.fit=true;MP.lf.fitBounds(L.latLngBounds(ps.map(p=>[+p.lat,+p.lng])).pad(.2),{animate:false,maxZoom:14})}},30)}
 // 卡片横滑：停下时选中中间那张、地图跟过去
 function mpCarWire(){const c=document.getElementById('mpCar');if(!c||c._w)return;c._w=1;c.addEventListener('scroll',()=>{clearTimeout(c._t);c._t=setTimeout(()=>{const mid=c.scrollLeft+c.clientWidth/2;let best=null,bd=1e9;
-  c.querySelectorAll('.mp-card').forEach(x=>{const d=Math.abs(x.offsetLeft+x.clientWidth/2-mid);if(d<bd){bd=d;best=x}});if(best)mpSelect(+best.dataset.no,false)},120)},{passive:true})}
+  c.querySelectorAll('.mp-card').forEach(x=>{const d=Math.abs(x.offsetLeft+x.clientWidth/2-mid);if(d<bd){bd=d;best=x}});if(!best)return;if(c._to){if(+best.dataset.no===c._to)c._to=0;return}mpSelect(+best.dataset.no,false)},120)},{passive:true});
+  ['pointerdown','touchstart','wheel'].forEach(k=>c.addEventListener(k,()=>{c._to=0},{passive:true}))}   // _to：代码正在把卡片滚过去，机器卡时中途停住也不改选中（#1280）；手一碰就恢复
 function mpSelect(no,scroll){MP.sel=no;const p=((MP.data&&MP.data.places)||[]).find(x=>x.no===no);if(!p)return;
   document.querySelectorAll('#mpPage .mp-pin').forEach(x=>x.classList.toggle('sel',+x.dataset.no===no));if(MP.grp)MP.grp.eachLayer(m=>{const e=m.getElement&&m.getElement(),d=e&&e.querySelector('.mp-pin');if(d)m.setZIndexOffset(+d.dataset.no===no?1e3:0)});if(MP.lf)MP.lf.panTo([+p.lat,+p.lng]);
-  if(scroll){const el=document.querySelector(`#mpPage .mp-card[data-no="${no}"]`);el&&el.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})}}
+  if(scroll){const el=document.querySelector(`#mpPage .mp-card[data-no="${no}"]`);if(el){const c=document.getElementById('mpCar');if(c&&c.contains(el))c._to=no;el.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})}}}
 // ---- 地址与进出 ----
 function mpGo(no,replace){const h='#/map/'+MP.layer+(no?'/'+no:'');if(replace)try{history.replaceState(null,'',h)}catch(_){location.hash=h}else location.hash=h;mpSync()}
 function mpSync(){const pg=document.getElementById('mpPage');if(!pg)return;const at=mpAt(),was=pg.hidden;pg.hidden=!at;document.documentElement.classList.toggle('mp-on',!!at);
