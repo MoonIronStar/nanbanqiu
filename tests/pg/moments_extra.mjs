@@ -1,4 +1,4 @@
-// 游戏化收尾：新徽章白名单、不预告的小惊喜（迁移 20270160_moments_extra）。
+// 游戏化收尾：新徽章白名单、不预告的小惊喜（迁移 20270210_moments_extra）。
 import fs from 'fs'; import path from 'path';
 import { adminKit } from './admin_kit.mjs';
 const K = await adminKit('moments_extra'), { T, one, q, user, dir } = K;
@@ -31,8 +31,8 @@ try {
   const c2 = await K.su.connect(); let out; try { await c2.query('begin'); await c2.query('set local role nbq_user'); await c2.query(`select set_config('nbq.uid',$1,true)`, [me]); out = (await c2.query('select api_export_me() as v')).rows[0].v; await c2.query('commit') } finally { c2.release() }
   T('数据导出带上本人的时刻、不含内部标记', out.moments.length === 2 && out.moments.every(x => x.kind === 'surprise'), out.moments);
 
-  const mig = fs.readFileSync(path.join(dir, 'server/migrations/20270160_moments_extra.sql'), 'utf8');
+  const mig = fs.readFileSync(path.join(dir, 'server/migrations/20270210_moments_extra.sql'), 'utf8');
   await q(mig); await q(mig);
-  T('迁移可重复执行、只登记一行', (await one(`select count(*)::int n from schema_migrations where version='20270160_moments_extra'`)).n === 1);
+  T('迁移可重复执行、只登记一行', (await one(`select count(*)::int n from schema_migrations where version='20270210_moments_extra'`)).n === 1);
   await K.done();
 } catch (e) { await K.done(e) }

@@ -91,6 +91,8 @@ begin
                   from buddy_requests r join users o on o.id = case when r.from_user = u then r.to_user else r.from_user end where u in (r.from_user, r.to_user)),
     -- 场边（第七批 S2c，表在 ㉕）：自己的发布（含后台隐藏的、过了 24 小时在相册里的；删了的不含）、回复、点过的网球、不感兴趣、发起的话题、浏览数
     --   不含：后台隐藏原因、照片识别标签和审核结果（和前台一样拿不到）；别人给我的网球只有数量（在发布里）
+    'venue_suggestions', (select coalesce(jsonb_agg(jsonb_build_object('venue', v.name, 'target', g.target, 'op', g.op, 'changes', g.changes, 'note', g.evidence->>'note', 'status', g.status, 'at', g.created_at) order by g.created_at), '[]')
+      from venue_suggestions g join venues v on v.id = g.venue_id where g.user_id = u),
     'sideline', jsonb_build_object(
       'posts', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'at', p.created_at, 'publish_at', p.publish_at, 'city', p.city, 'body', p.body,
                    'topic', t.title, 'floor', p.floor, 'venue', v.name, 'tone', p.tone, 'replies_open', p.replies_open,
@@ -127,7 +129,16 @@ begin
     -- 服务端事件（球友偏好 S2）：只有记在我名下的；不带别人的 id（follow_notify 的 host_id 去掉）
     'server_events', (select coalesce(jsonb_agg(jsonb_build_object('event', e.event, 'props', e.props - 'host_id', 'at', e.occurred_at) order by e.occurred_at), '[]') from server_events e where e.user_id = u)
   ) into out;
+  -- 留个时间（#1676，迁移 20270202）：我留的时间、给过我的引荐和我自己的回答；不含对方的回答和时间表。
+  --   表由另一条链建：还没有这两张表的库跳过（plpgsql 到执行时才解析表名），所以两边谁先合都不会报错。
+  if to_regclass('public.avail_intros') is not null then
+    out := out || jsonb_build_object(
+      'avail_slots', (select coalesce(jsonb_agg(jsonb_build_object('day', s.day, 'part', s.part, 'city', s.city, 'lat', s.lat, 'lng', s.lng, 'at', s.created_at) order by s.day, s.part), '[]') from avail_slots s where s.user_id = u),
+      'avail_intros', (select coalesce(jsonb_agg(jsonb_build_object('day', i.day, 'part', i.part, 'at', i.created_at,
+                         'my_answer', case when i.user_a = u then i.a_answer else i.b_answer end, 'made_game', i.game_id is not null) order by i.created_at), '[]')
+                       from avail_intros i where u in (i.user_a, i.user_b)));
+  end if;
   return out;
 end $$;
 
-insert into schema_migrations(version) values ('20270160_moments_extra') on conflict do nothing;
+insert into schema_migrations(version) values ('20270210_moments_extra') on conflict do nothing;

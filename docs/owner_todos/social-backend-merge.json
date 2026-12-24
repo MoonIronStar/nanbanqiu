@@ -1,1 +1,1 @@
-{"id":"social-backend-merge","title":"合并 #1827（Club Social 纯后端）：勾描述里「刷新后还在」「换设备还在」两项（本 PR 没有页面改动），并让另一个没做过拆分的会话做独立复核，再照常收尾合并（三个正式库迁移随合并自动执行）","blocks":"迁移 20270141 / 20270151 / 20270161 与抓取脚本进 main","who":"owner"}
+{"id":"social-backend-merge","title":"合并 #1827（Club Social 纯后端；持久化两项用全栈场景顶替，独立复核后合，三个正式库迁移随合并执行）","blocks":"迁移 20270141 / 20270151 / 20270161 与抓取脚本进 main","who":"ai","verify":{"kind":"pr_merged","pr":1827}}
