@@ -5,18 +5,24 @@ import fs from 'fs'; import os from 'os'; import path from 'path';
 export const LOCK = path.join(os.homedir(), '.cache', 'nbq-tests', 'run_all.lock');
 const STALE_MS = 15 * 60e3, LIGHT = ['static', 'unit', 'schema'];
 const alive = pid => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } };
-// 返回正在跑的另一个进程 { pid, at }（没有 = null），并在没人时占锁
+// 返回正在跑的另一个进程 { pid, at }（没有 = null），并在没人时占锁。
+//   资源耗尽时看不清锁的状态 → 按「还有人在跑」返回（继续排队），绝不删锁、绝不当成拿到了（复核 3b87ba9）。
+const UNSURE = { pid: '?', at: '?' };
 export function acquire(file = LOCK, { pid = process.pid, now = Date.now(), isAlive = alive } = {}) {
-  const tmp = `${file}.${pid}`;
+  const tmp = `${file}.${pid}`, short = e => /^(ENFILE|EMFILE|ENOSPC)$/.test(e.code);
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(tmp, JSON.stringify({ pid, at: new Date(now).toISOString() }));
     for (let i = 0; i < 3; i++) {
-      try { fs.linkSync(tmp, file); return null } catch (e) { if (e.code !== 'EEXIST') return null }
-      try { const o = JSON.parse(fs.readFileSync(file, 'utf8')); if (o.pid === pid) return null; if (o.pid > 0 && isAlive(o.pid) && now - fs.statSync(file).mtimeMs < STALE_MS) return o } catch { /* 锁坏了 */ }
+      try { fs.linkSync(tmp, file); return null } catch (e) { if (e.code !== 'EEXIST') throw e }
+      let o = null, age = 0;
+      try { const text = fs.readFileSync(file, 'utf8'); age = now - fs.statSync(file).mtimeMs; try { o = JSON.parse(text) } catch { /* 锁坏了 */ } }
+      catch (e) { if (e.code === 'ENOENT') continue; return UNSURE }
+      if (o?.pid === pid) return null;
+      if (o?.pid > 0 && isAlive(o.pid) && age < STALE_MS) return o;
       fs.rmSync(file, { force: true });
     }
-    return null;
-  } catch { return null /* 写不了不影响测试 */ } finally { try { fs.rmSync(tmp, { force: true }) } catch { } }
+    return UNSURE;
+  } catch (e) { return short(e) ? UNSURE : null /* 这台机器写不了锁 → 不挡测试 */ } finally { try { fs.rmSync(tmp, { force: true }) } catch { } }
 }
 export function release(file = LOCK, pid = process.pid) { try { if (JSON.parse(fs.readFileSync(file, 'utf8')).pid === pid) fs.rmSync(file) } catch { } }
 function hold(file) {

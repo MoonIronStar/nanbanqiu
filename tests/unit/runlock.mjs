@@ -1,6 +1,7 @@
 // tests/lib/runlock.mjs（复盘 E1，#1346）：有活着的 run_all → 提示；进程已死 / 锁坏了 → 忽略并占锁；CI / --list / 嵌套不管
 import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawn, spawnSync } from 'child_process'; import { fileURLToPath, pathToFileURL } from 'url';
 import { acquire, release, waitTurn } from '../lib/runlock.mjs';
+import { syncBuiltinESMExports } from 'module'; import { writeStamp } from '../lib/stamp.mjs'; import { cleanGitEnv } from '../lib/git_env.mjs'; import { envIn } from '../lib/env_error.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x ? ' ' + JSON.stringify(x) : '')) };
 const d = fs.mkdtempSync(path.join(os.tmpdir(), 'runlock-')), f = path.join(d, 'l');
 const other = spawn(process.execPath, ['-e', 'setTimeout(()=>{}, 60000)']);
@@ -30,6 +31,25 @@ fs.rmSync(f);
 const lib = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'runlock.mjs')).href;
 const child = spawnSync(process.execPath, ['--input-type=module', '-e', `import { waitTurn } from ${JSON.stringify(lib)}; import fs from 'fs'; await waitTurn({ args: {}, env: {}, file: ${JSON.stringify(f)} }); process.stdout.write(String(fs.existsSync(${JSON.stringify(f)})))`], { encoding: 'utf8' });
 T('进程退出时释放自己的锁', child.status === 0 && child.stdout === 'true' && !fs.existsSync(f), [child.status, child.stdout, child.stderr]);
+// 复核 1：拿锁时报资源耗尽 → 不能当成「没人持锁」，也不能删别人的锁
+fs.writeFileSync(f, JSON.stringify({ pid: other.pid, at: 'x' }));
+const flaky = (name, test) => { const real = fs[name]; fs[name] = (p, ...a) => { if (test(String(p))) throw Object.assign(new Error('boom'), { code: 'ENFILE' }); return real(p, ...a) }; syncBuiltinESMExports(); try { return acquire(f) } finally { fs[name] = real; syncBuiltinESMExports() } };
+const held = () => JSON.parse(fs.readFileSync(f, 'utf8')).pid === other.pid;
+T('写临时文件 ENFILE → 当作仍有人在跑', !!flaky('writeFileSync', p => p.startsWith(f + '.')) && held());
+T('读锁 ENFILE → 不删活人的锁', !!flaky('readFileSync', p => p === f) && held());
+T('接链接 ENOSPC 之类 → 同样当作仍有人在跑', !!flaky('linkSync', () => true) && held());
+fs.rmSync(f);
+// 复核 2：排队期间又提交了 → 测的不是这个内容，不盖戳
+const repo = path.join(d, 'repo'); fs.mkdirSync(repo);
+const g = (...a) => spawnSync('git', a, { cwd: repo, encoding: 'utf8', env: { ...cleanGitEnv(), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).stdout.trim();
+g('init', '-q'); g('commit', '-qm', 'a', '--allow-empty'); const tree = g('rev-parse', 'HEAD^{tree}');
+T('开跑时的树没变 → 盖戳', writeStamp(repo, 'nbq_changed_ok', tree) === true);
+fs.writeFileSync(path.join(repo, 'x'), '1'); g('add', 'x'); g('commit', '-qm', 'b');
+T('开跑后又提交过 → 不盖戳', writeStamp(repo, 'nbq_changed_ok', tree) === false);
+T('run_all 盖戳带开跑时的树', (src.match(/writeStamp\(DIR, '[\w]+', START_TREE\)/g) || []).length === 2 && src.indexOf('const START_TREE') < src.indexOf("'build.mjs'"));
+// 复核 3、4
+T('只认报错行里的资源耗尽，断言名里的不算', envIn('FAIL ENFILE → 退出 2\nPASS EMFILE') === '' && envIn("x\nError: ENFILE: file table overflow") === 'ENFILE');
+T('spawn 没给出 stdout（资源耗尽）→ 走 error 事件，不抛 TypeError', /if \(!p\.stdout\) return p\.once\('error'/.test(src));
 // 资源耗尽 = 环境问题（退出 2），别的崩溃照旧 1
 const lib2 = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'env_error.mjs')).href;
 const crash = code => spawnSync(process.execPath, ['--input-type=module', '-e', `import { guardEnv } from ${JSON.stringify(lib2)}; guardEnv(); await new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('boom'), { code: ${JSON.stringify(code)} })), 5))`], { encoding: 'utf8' });
