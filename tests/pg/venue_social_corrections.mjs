@@ -39,6 +39,7 @@ try {
   let r = await op(`select admin_social_queue()`);
   const it = r.ok && r.r.find(x => x.id === s1.r.id);
   T('队列带当前全部字段和时间规则、原网页', !!it && it.session.current.fee_visitor === 10 && it.session.current.times.length === 1 && it.session.current.source.url.includes('alpha') && it.stale === false, it);
+  await q(`update venue_sessions set verified_at = mel_today() - 40, next_check_at = mel_today() - 1 where no = $1`, [no]);   // 不先拨旧，「记今天」删掉了也看不出来
   r = await op(`select admin_social_review($1, 'apply', $2::jsonb)`, [s1.r.id, JSON.stringify({ changes: { fee_visitor: 12 }, verified: true })]);
   const after = () => one(`select fee_visitor, rev, verified_at = mel_today() as today, next_check_at = mel_today() + 90 as next90 from venue_sessions where no = $1`, [no]);
   let x = await after();

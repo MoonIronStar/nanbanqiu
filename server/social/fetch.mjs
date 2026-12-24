@@ -30,9 +30,11 @@ export function allowed(robots, path) {
     inAgents = false;
     if (cur && (k === 'allow' || k === 'disallow') && v) cur.rules.push([k === 'allow', v]);
   }
-  const mine = groups.find(g => g.ua.some(a => a !== '*' && 'nanbanqiubot'.includes(a))) || groups.find(g => g.ua.includes('*'));
+  // 同一个名字的几个组合并看（RFC 9309）；点名我们的优先于 *
+  const named = groups.filter(g => g.ua.some(a => a.split('/')[0] === 'nanbanqiubot'));
+  const mine = (named.length ? named : groups.filter(g => g.ua.includes('*'))).flatMap(g => g.rules);
   let best = null;
-  for (const [ok, pat] of mine?.rules ?? []) {
+  for (const [ok, pat] of mine) {
     const re = new RegExp('^' + pat.split('*').map(s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*').replace(/\\\$$/, '$'));
     if (re.test(path) && (!best || pat.length > best[1].length || (pat.length === best[1].length && ok))) best = [ok, pat];
   }
@@ -56,10 +58,11 @@ export function createFetcher({ fetchImpl = fetch, resolve = lookup, timeout = 1
         for (let hop = 0; u && hop <= HOPS; hop++) {
           const r = await get(u.href);
           if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { u = await safeUrl(new URL(r.headers.get('location'), u).href, resolve); continue }
-          if (r.ok) t = await readText(r);
+          if (r.status >= 500 || r.status === 429) t = null;   // 暂时读不到 = 这次不抓（RFC 9309）；4xx = 没有限制
+          else if (r.ok) t = await readText(r);
           break;
         }
-      } catch { /* 读不到 robots = 没有限制 */ }
+      } catch { /* 连不上：页面请求自己会分类（域名没了 = gone） */ }
       robots.set(x.origin, t);
     }
     return robots.get(x.origin);
@@ -68,7 +71,9 @@ export function createFetcher({ fetchImpl = fetch, resolve = lookup, timeout = 1
     try {
       let x = await safeUrl(url, resolve);
       for (let hop = 0; x && hop <= HOPS; hop++) {
-        if (!allowed(await rules(x), x.pathname + x.search)) return { status: 'blocked' };
+        const rb = await rules(x);
+        if (rb === null) return { status: 'error' };
+        if (!allowed(rb, x.pathname + x.search)) return { status: 'blocked' };
         const r = await get(x.href);
         if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { x = await safeUrl(new URL(r.headers.get('location'), x).href, resolve); continue }
         if (r.status === 404 || r.status === 410) return { status: 'gone' };
