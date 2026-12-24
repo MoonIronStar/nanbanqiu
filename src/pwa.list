@@ -226,6 +226,7 @@ shared/script/0629-地图_埋点.js
 shared/script/0641-没打成_我没去.js
 shared/script/0640-球友偏好_赛后卡v2.js
 shared/script/0642-赛后卡_一步.js
+shared/script/0646-打完编排.js
 pwa/script/0622-地图_外壳.js
 pwa/script/0260-分享球员卡.js
 pwa/script/0262-添加到桌面_提示规则.js
