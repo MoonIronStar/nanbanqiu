@@ -7,7 +7,10 @@ const etaChips=c=>c.start<=NOW?`<div class="lab">我大概多久能到 <span>必
 const etaLine=p=>p&&p.eta_min?`<div class="pm eta">🚶 预计 ${p.eta_min} 分钟到（约 ${hm(new Date(p.created_at+p.eta_min*6e4))}）</div>`:'';
 const etaOf=n=>{const p=PARTS.find(x=>x.game_id===n.game_id&&x.user_id===n.from);return p&&p.eta_min?` · 预计 ${p.eta_min} 分钟到`:''};
 const lateNote=c=>c.lateOpen&&!c.isHost&&!c.mine?`<div class="cap" style="text-align:center;margin-bottom:8px">已开打 · ${hm(new Date(+c.start+LATE_JOIN))} 前还能申请加入</div>`:'';
-function V(g){const v=VEN[g.venue_id],start=new Date(g.starts_at),end=new Date(+start+g.duration_min*6e4),ps=PARTS.filter(p=>p.game_id===g.id);
+// 「留个时间」约成的局，球场还没订时（说明仍是这句占位话，改了球场库里自动清掉）：各处场名显示「场地待定」
+const GAME_TBD='场地两人商量着定';
+const gameVen=g=>g.note===GAME_TBD&&VEN[g.venue_id]?{...VEN[g.venue_id],short:'场地待定',name:'场地待定',suburb:'还没订场',address:'',tbd:true}:VEN[g.venue_id];
+function V(g){const v=gameVen(g),start=new Date(g.starts_at),end=new Date(+start+g.duration_min*6e4),ps=PARTS.filter(p=>p.game_id===g.id);
   const appr=ps.filter(p=>p.status==='approved').sort((a,b)=>(a.role==='host'?-1:0)-(b.role==='host'?-1:0)),pend=ps.filter(p=>p.status==='pending'&&!blockedPair(g.host_id,p.user_id)),mineP=ME?ps.find(p=>p.user_id===ME.id&&p.status!=='withdrawn'&&p.status!=='left'):null;
   return {...g,v,start,end,appr,pend,hold:Array(g.filled||0).fill(0),spots:g.capacity-appr.length-(g.filled||0),dist:km(LOC,v),mine:mineP?mineP.status:null,mineP,isHost:!!ME&&g.host_id===ME.id,host:U(g.host_id),past:end<NOW,lateOpen:start<=NOW&&+start+LATE_JOIN>NOW&&end>=NOW}}
 // 分享文案用：已取消 / 已结束的局不再写「缺 N 位」（#316）

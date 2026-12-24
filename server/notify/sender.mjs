@@ -30,7 +30,7 @@ async function loadCtx(db, n) {
     ctx.blocked = (await db.query(`select is_blocked($1,$2) b`, [n.user_id, n.actor_id])).rows[0].b;
   }
   if (n.game_id) {
-    ctx.game = (await db.query(`select g.id, g.status::text, g.starts_at, g.capacity, g.filled, v.short_name venue, ct.tz,
+    ctx.game = (await db.query(`select g.id, g.status::text, g.starts_at, g.capacity, g.filled, case when g.note = '场地两人商量着定' then '场地待定' else v.short_name end venue, ct.tz,
         (select count(*)::int from game_participants p where p.game_id=g.id and p.status='approved') ap from games g left join venues v on v.id=g.venue_id left join cities ct on ct.key=g.city where g.id=$1`, [n.game_id])).rows[0];
     if (ctx.game) {
       ctx.spotsLeft = ctx.game.capacity - ctx.game.ap - ctx.game.filled;
@@ -166,7 +166,7 @@ export async function flushEmail(pool, { mail, now = Date.now(), baseUrl = CANON
       if ((await db.query(`select 1 from notification_deliveries where notification_id = any($1) and channel in ('push_mobile','in_app') limit 1`, [m.notification_ids])).rows.length) { await skip('pushed'); continue }
       const open = ns.filter(n => !n.read_at); if (!open.length) { await skip('seen'); continue }
       // 过时：申请 / 结果类的球局已开打；球局已取消（取消通知本身除外）；申请已被处理
-      const g = m.game_id && (await db.query(`select g.status::text, g.starts_at, (select short_name from venues where id=g.venue_id) venue, ct.tz from games g left join cities ct on ct.key=g.city where g.id=$1`, [m.game_id])).rows[0];
+      const g = m.game_id && (await db.query(`select g.status::text, g.starts_at, case when g.note='场地两人商量着定' then '场地待定' else (select short_name from venues where id=g.venue_id) end venue, ct.tz from games g left join cities ct on ct.key=g.city where g.id=$1`, [m.game_id])).rows[0];
       if (g && m.kind !== 'change' && +new Date(g.starts_at) <= now) { await skip('stale'); continue }
       if (g && g.status === 'cancelled' && !ns.some(n => n.kind === 'game_cancelled')) { await skip('stale'); continue }
       let live = open;

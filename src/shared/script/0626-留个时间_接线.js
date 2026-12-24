@@ -52,16 +52,23 @@ function avPaintMe(){
   const row=`<div class="me2-g av-host av-megroup"><button type="button" class="me2-row" data-av="edit" data-from="me"><span class="me2-ico">${avIc(AV_ICONS.clock)}</span><span class="me2-v"><b>有空时间</b><small>${sub}</small></span><svg class="ch"><use href="#i-ch"/></svg></button></div>`;
   if(list){list.insertAdjacentHTML('afterbegin',row);return}
   const g=box.querySelector('.group');if(g)g.insertAdjacentHTML('beforebegin',row)}   // 旧版「我的」（NBQ_ME2_ON 关）沿用同一行样式
+// 发起人订到的正好是建局时填的那个场：不用换场地，点一下就当订好了（清掉占位说明）
+function avPaintBooked(c,web){
+  if(!c.v.tbd||!c.isHost||c.past||c.status==='cancelled')return;
+  const at=(web?document.querySelector('#colR'):$('#dBody'))?.querySelector('.pass-place');if(!at||!VEN[c.venue_id])return;
+  at.insertAdjacentHTML('afterend',`<div class="av-host av-booked"><button type="button" class="av-go" data-av="booked" data-g="${esc(c.id)}">订的就是 ${esc(VEN[c.venue_id].short)}</button></div>`)}
 function avPaintDetail(){
   if(!ME||!avReady())return;const web=avWebShell(),id=web?UI.sel:UI.detail,g=id&&GAMES.find(x=>x.id===id);if(!g)return;
-  const c=V(g);if(stateOf(c)!=='full'||blockedPair(ME.id,c.host_id))return;
-  const host=web?document.querySelector('#colR .dp-b'):$('#dBody');if(!host||host.querySelector('.av-full'))return;
+  const c=V(g);avPaintBooked(c,web);if(stateOf(c)!=='full'||blockedPair(ME.id,c.host_id))return;
+  const host=web?document.querySelector('#colR .dp-b'):$('#dBody');if(!host||host.querySelector('.av-full,.av-booked'))return;
   const h=avFullHTML(c);if(h)host.insertAdjacentHTML('afterbegin',`<div class="av-host">${h}</div>`)}
-/* 约好以后：聊天开头一行背景提示，列出离两人都近的球场；只是参考，不能点 */
+/* 场地还没订时，聊天开头一行背景提示：怎么订、发起人在哪改；附两个近的球场，只是参考，不能点 */
 function avPaintChat(tid){
-  const t=THREADS.find(x=>x.id===tid),i=avIntro();if(!t||!i||t.game_id!==i.game_id||!i.courts||!i.courts.length)return;
+  const t=THREADS.find(x=>x.id===tid),i=avIntro();if(!t||!i||t.game_id!==i.game_id)return;
+  const g=GAMES.find(x=>x.id===t.game_id);if(!g||g.note!==GAME_TBD)return;
   const list=document.querySelector(`.cx-th[data-t="${tid}"] .cx-msgs`);if(!list||list.querySelector('.av-courts'))return;
-  list.insertAdjacentHTML('afterbegin',`<div class="cx-sys av-courts">离你俩都近：${i.courts.map(esc).join('、')}</div>`)}
+  const who=ME&&g.host_id===ME.id?'你':`让${avName(i.other)}`,near=i.courts&&i.courts.length?`<br>离你俩都近（仅供参考）：${i.courts.map(esc).join('、')}`:'';
+  list.insertAdjacentHTML('afterbegin',`<div class="cx-sys av-courts">场地还没订，聊一下谁来订。订好后，${who}在球局里改成那个球场。${near}</div>`)}
 function avOpenGame(gid){if(!GAMES.some(g=>g.id===gid)){toast('这场球局已结束或不公开');return false}avWebShell()?select(gid):openDetail(gid);return true}
 function avOpenChat(gid){if(!avOpenGame(gid))return;const m=avMem();if(!m.done.includes('chat:'+gid)){m.done.push('chat:'+gid);avMemSave(m)}setTimeout(()=>{const b=document.querySelector(`[data-cx="game"][data-g="${gid}"]`);if(b)b.click()},350)}
 /* 从通知点进来 */
@@ -91,7 +98,10 @@ const AV_ACT={
   wait:()=>avOpenSheet('wait'),
   card:b=>{AV.sheet=null;openCard(b.dataset.u)},
   yes:()=>avAnswer('yes'),no:()=>avAnswer('no'),withdraw:()=>avAnswer('withdraw'),
-  chat:b=>avOpenChat(b.dataset.g)
+  chat:b=>avOpenChat(b.dataset.g),
+  booked:async b=>{const g=GAMES.find(x=>x.id===b.dataset.g);if(!g)return;
+    if(typeof NBQ_NET!=='undefined'&&NBQ_NET){if(!await nbqEdit(g.id,{note:''}))return}else g.note='';
+    toast('已更新场地');render();avWebShell()?select(g.id):renderDetail()}
 };
 if(NBQ_AVAIL_ON){
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-av]');if(!b||b.disabled||!avOn())return;const f=AV_ACT[b.dataset.av];if(f){e.preventDefault();f(b)}});

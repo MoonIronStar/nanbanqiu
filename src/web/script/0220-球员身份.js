@@ -181,7 +181,7 @@ function passHTML0(c){const st=stateOf(c);
   const people=seatsHTML(c,st);
   return `<div class="pass">${BAND?`<div class="pass-band ${BAND[0]}">${BAND[1]?`<svg><use href="#${BAND[1]}"/></svg>`:''}${esc(BAND[2])}</div>`:''}
     <div class="pass-main"><div class="pass-day">${dateLine(c.start)}</div><div class="pass-time num"><b>${hm(c.start)}</b><span>– ${hm(c.end)}</span>${lt(c.start)}</div>
-      <a class="pass-place" href="${venMapURL(c.v,'pin')}" target="_blank" rel="noopener"><span class="pi"><svg><use href="#i-pin"/></svg></span><span><b>${esc(c.v.name)}</b><small>${esc(c.v.suburb)} · ${c.dist.toFixed(1)} km</small></span></a>
+      <a class="pass-place"${c.v.tbd?'':` href="${venMapURL(c.v,'pin')}" target="_blank" rel="noopener"`}><span class="pi"><svg><use href="#i-pin"/></svg></span><span><b>${esc(c.v.name)}</b><small>${esc(c.v.suburb)}${c.v.tbd?'':` · ${c.dist.toFixed(1)} km`}</small></span></a>
       <div class="pass-meta"><div><small>玩法</small><b>${TYPE[c.game_type]}</b></div><div><small>水平</small><b>${lvl(c)}</b></div><div><small>场地</small><b>${surfTxt(c.v)}</b></div></div>
       ${gxHTML(c)}${c.note?`<div class="note">${esc(c.note)}</div>`:''}</div>
     ${privHTML(c)}
@@ -192,7 +192,7 @@ function actionsHTML(c){const st=stateOf(c),nav=venMapURL(c.v,'dir'),safe='<div 
   if(ME&&blockedPair(ME.id,c.host_id))return `<div class="cap">你与发起人之间存在屏蔽关系，无法申请</div>`;
   return {open:`${lateNote(c)}<button class="btn btn-p w100" data-a="apply" data-g="${c.id}">申请加入</button>`,
   pending:`<button class="btn btn-o w100" data-a="leave" data-g="${c.id}">撤回申请</button>${safe}`,
-  approved:`<div class="row2"><button class="btn btn-o" data-a="ics" data-g="${c.id}"><svg><use href="#i-cal"/></svg>加入日历</button><a class="btn btn-p" href="${nav}" target="_blank" rel="noopener"><svg><use href="#i-dir"/></svg>导航</a></div>${+c.start+LATE_JOIN>NOW?`<button class="btn btn-link red" data-a="leave" data-g="${c.id}">取消参加</button>`:''}${safe}`,
+  approved:`<div class="row2"><button class="btn btn-o" data-a="ics" data-g="${c.id}"><svg><use href="#i-cal"/></svg>加入日历</button>${c.v.tbd?'':`<a class="btn btn-p" href="${nav}" target="_blank" rel="noopener"><svg><use href="#i-dir"/></svg>导航</a>`}</div>${+c.start+LATE_JOIN>NOW?`<button class="btn btn-link red" data-a="leave" data-g="${c.id}">取消参加</button>`:''}${safe}`,
   host:`<button class="btn btn-p w100" data-a="share" data-g="${c.id}"><svg><use href="#i-share"/></svg>分享球局</button><div class="hostlinks">${c.start>NOW?`<button class="btn btn-link" data-ge="edit" data-g="${c.id}">修改球局</button><i></i>`:''}<button class="btn btn-link red" data-a="cancelGame" data-g="${c.id}">取消球局</button></div>`,
   full:`<button class="btn btn-p w100" data-a="explore">看看附近其他球局</button><button class="btn btn-link" data-a="create">自己发起一局</button>`,
   rejected:`<button class="btn btn-p w100" data-a="explore">看看附近其他球局</button>`,cancelled:`<button class="btn btn-p w100" data-a="explore">看看附近其他球局</button>`,
