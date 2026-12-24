@@ -143,6 +143,7 @@ const GUIDE = `**怎么用**：每个 PR 的「球」由机器从 CI、冲突、
 //   规则：每个提交在 PR 评论里留标记 nbq-main:<提交号前 7 位>，重复运行不重发；一次运行一个 PR 最多一条（汇总这次的所有相关提交）；
 //   机器人的 PR 不发；一律 @ PR 作者（提交作者是会话署名，对不上 PR 作者，不按它判断）；跳过合并提交（「合并 origin/main」的改动文件是另一条线的全部改动，
 //   会把没改的文件说成同改；那些改动的原始提交本身也在时间窗里）。纯函数，网络在 main() 里。
+//   12-24（复盘 12-24 L4）：草稿 PR 只发「提到你」，不发「同改」（等人时不动底座，Ready 前只同步一次；草稿的同改提醒只会叫醒会话、诱导反复并 main）。
 export const MAIN_WINDOW_H = 12;                                  // 看板每 6 小时兜底跑一次：看最近 12 小时，漏一次也补得上（评论按提交去重）
 export const mainKey = sha => `nbq-main:${sha.slice(0, 7)}`;
 const mentionRe = n => new RegExp(`(^|[^\\w&/#])#${n}(?!\\d)`);
@@ -153,7 +154,7 @@ export function mainNotices(prs, commits) {
     const re = mentionRe(pr.number), mine = new Set(pr.files || []), hits = [];
     for (const c of commits) {
       if (c.parents > 1 || already(pr.comments || [], mainKey(c.sha))) continue;
-      const same = c.files.map(f => f.filename).filter(f => mine.has(f));
+      const same = pr.draft ? [] : c.files.map(f => f.filename).filter(f => mine.has(f));   // 12-24（复盘 L4，R038）：草稿不报「同改」——三天半 903 条、111 个草稿每次都被叫醒；转 Ready 时 land_pr / sync_main 会一次并好。「提到你」照发
       const lines = [...String(c.message || '').split('\n'), ...c.files.flatMap(f => String(f.patch || '').split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')).map(l => l.slice(1)))];
       const said = lines.find(l => re.test(l));
       if (same.length || said) hits.push({ c, same, said });
