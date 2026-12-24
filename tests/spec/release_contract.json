@@ -43,7 +43,7 @@
   "NBQ_INSTALLED_ON": { "owner": "MDD1102", "review_by": "2027-01-13", "remove_when": "真机核对通过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
   "NBQ_A2HS2_ON": { "owner": "MDD1102", "review_by": "2026-12-27", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
   "NBQ_A2HS_POLICY_ON": { "owner": "SMG562", "review_by": "2027-01-08", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
-  "NBQ_INTRO_ON": { "owner": "MDD1102", "review_by": "2026-12-23", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
+  "NBQ_INTRO_ON": { "owner": "MDD1102", "review_by": "2027-03-03", "remove_when": "澳网暂停到 2027-02-01，恢复后正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
   "NBQ_FLOW_LOGIN_ON": { "owner": "SMG562", "review_by": "2027-01-08", "remove_when": "所有者拍板：上线（改默认开，转上一条）或砍掉功能连同开关" },
   "NBQ_FLOW_PROFILE_ON": { "owner": "SMG562", "review_by": "2027-01-08", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
   "NBQ_RK_TOP_ON": { "owner": "SMG562", "review_by": "2027-01-08", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
