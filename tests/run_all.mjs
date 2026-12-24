@@ -35,6 +35,7 @@ import { selectByChanged, matches, updateFailed, missingFrom, touchedNames, regr
 import { writeStamp, stampable, smokeStampable } from './lib/stamp.mjs';
 import { rerunChanged } from './lib/rerun.mjs';
 import { pgReady, splitNoDb } from './lib/nodb.mjs';
+import { warnIfBusy } from './lib/runlock.mjs';
 import browser from './lib/browser.js';
 // 11-10（环境假设第二次）：CI 两个工作流都设了 TZ=Australia/Melbourne，本地 / 云端会话却用机器时区（常是 UTC），
 //   同一个测试本地红、CI 绿（real_invite 在 Node 里造的 09:00 变 20:00，被误判成「本来就坏」）。本地也固定成和 CI 一样；NBQ_TZ 可改。
@@ -77,6 +78,7 @@ add('static', 'static/txpool_guard', ['node', path.join(HERE, 'static/txpool_gua
 add('static', 'static/legal_pages', ['node', path.join(HERE, 'static/legal_pages.mjs'), DIR], { pass: [/legal_pages: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/sb_topics_v2', ['node', path.join(HERE, 'static/sb_topics_v2.mjs'), DIR], { pass: [/sb_topics_v2: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/notif_kind_cover', ['node', path.join(HERE, 'static/notif_kind_cover.mjs'), DIR], { pass: [/notif_kind_cover: \d+ passed, 0 failed/], timeout: 60 });
+add('static', 'static/settle_guard', ['node', path.join(HERE, 'static/settle_guard.mjs'), DIR], { pass: [/settle_guard: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/domain_origin', ['node', path.join(HERE, 'static/domain_origin.mjs'), DIR], { pass: [/domain_origin: \d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/admin_perms', ['node', path.join(HERE, 'static/admin_perms.mjs'), DIR], { pass: [/\d+ passed, 0 failed/], timeout: 60 });
 add('static', 'static/qr_encode', ['node', path.join(HERE, 'static/qr_encode.mjs'), DIR], { pass: [/qr_encode: \d+ 通过, 0 失败/], timeout: 60 });
@@ -194,10 +196,12 @@ add('frontend', 'frontend/invite_form', ['node', '-r', PRELOAD, path.join(HERE, 
 add('frontend', 'frontend/kb_aria', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/kb_aria.js')], { pass: [/kb_aria: \d+ 通过, 0 失败/], timeout: 300 });   // ?kbmode=aria1|2|3 借鉴成熟库三步（同步聚焦离屏 / 实测 inset / 滚动锁与再点叫回），H8 替身对照（Issue #951）
 // 11-11（#172 第 5 项）：tests/frontend/*.js 上面没登记的自动加入——新测试不用改这个文件。默认：输出有「<名>: N passed/通过, 0 failed/失败」或「PASS <名>」、超时 300 秒。
 //   要别的判定 / 超时 / 环境变量 / 拆成几项的，照旧在上面写 add()（写了就不再自动加）。tests/unit/shard ⑥ 守着：每个文件都有一项在跑。
+// #1280：本来就慢的几项单独放宽（单跑 140–200 秒，接口晚回 900ms 时 180–400 秒，300 秒会误杀）。只改超时，判定不变。
+const FRONTEND_SLOW = { growth: 900, handoff: 600, push_open_late: 600, session_lost: 600, share_link_late: 600 };
 { const used = new Set(T.flatMap(t => t.cmd).filter(c => typeof c === 'string' && path.dirname(c) === path.join(HERE, 'frontend')));
   for (const f of fs.readdirSync(path.join(HERE, 'frontend')).filter(f => f.endsWith('.js')).sort()) if (!used.has(path.join(HERE, 'frontend', f))) {
     const n = f.slice(0, -3), e = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    add('frontend', 'frontend/' + n, ['node', '-r', PRELOAD, path.join(HERE, 'frontend', f)], { pass: [new RegExp(`(^|\\n)(${e}: \\d+ (passed, 0 failed|通过, 0 失败)|PASS ${e})(?!\\w)`)], timeout: 300 }) } }
+    add('frontend', 'frontend/' + n, ['node', '-r', PRELOAD, path.join(HERE, 'frontend', f)], { pass: [new RegExp(`(^|\\n)(${e}: \\d+ (passed, 0 failed|通过, 0 失败)|PASS ${e})(?!\\w)`)], timeout: FRONTEND_SLOW[n] || 300 }) } }
 // 截图对比（T4）：三个页面的关键画面逐像素对 tests/visual/baseline/；界面改动是预期的 → 重拍基准（README §截图对比）
 add('visual', 'visual/shots', ['node', '-r', PRELOAD, path.join(HERE, 'visual/shots.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });
 add('admin', 'admin/data', ['node', '-r', PRELOAD, path.join(HERE, 'admin/data.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300, solo: true });   // 里面量生成用时（< 1.5 秒），和别的测试同时跑会被拖慢：单独跑
@@ -350,6 +354,7 @@ NODE_PATH = [NODE_PATH, path.join(CACHE, 'pg', 'node_modules')].join(path.delimi
 for (const f of ['南伴球_PWA.html', '南伴球_Web.html', '南伴球_后台.html', 'schema.sql']) need(fs.existsSync(path.join(DIR, f)), '被测目录里没有 ' + f + '（NBQ_DIR=' + DIR + '）');
 
 // ---------- 运行 ----------
+warnIfBusy({ args });
 fs.mkdirSync(LOGS, { recursive: true }); fs.mkdirSync(WORK, { recursive: true });
 const clean = s => s.split('\n').filter(l => !NOISE.test(l)).join('\n').trim();
 const norm = s => clean(s).replace(/\b\d{10,}\b/g, '<N>').replace(/[ \t]+$/gm, '');

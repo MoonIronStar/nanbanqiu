@@ -76,6 +76,17 @@ later(() => behind('src/b.txt', true), x => {
   T('两个 worktree 交错跑 --dry：两边都在游离 HEAD 上检查并通过', x.status === 0 && /inner rc=0/.test(x.calls) && (x.calls.match(/^pr_merge 9 --check @游离$/gm) || []).length === 2, x);
   T('交错跑完：两边回到各自分支、工作区干净、没有多出本地分支', x.here.join() === 'feat,' && x.there.join() === 'other,' && x.branches === 'feat\nmain\nother', x);
 });
+// 复盘 A4：停下时打印相关待办
+async function stopped(red) {
+  const c = await copy('land_hint_', { 'tools/pr_merge.sh': 'printf "%s\\n" "$RED"\n', 'tools/ci_wait.sh': 'true\n', 'tools/pr_say.sh': 'true\n', 'tools/pr_state.sh': 'true\n',
+    'tools/lib/owner_todo.mjs': "console.log('  ⏳ stub-todo：卡在环境审批 ' + process.argv.slice(2).join(' '))\n" }, ['src/a.txt', 'x\n']);
+  fs.writeFileSync(path.join(c.fake, 'gh'), `#!/bin/sh\ncase "$*" in *files*) echo src/a.txt;; *) echo "open false false feat ${c.sha}";; esac\n`, { mode: 0o755 });
+  const r = await sh('bash', ['tools/land_pr.sh', '9'], { cwd: c.w, env: { ...c.env, RED: red } });
+  fs.rmSync(c.d, { recursive: true, force: true }); return { status: r.status, out: r.stdout + r.stderr };
+}
+for (const [name, red, code] of [['CI 红', '❌ tests：completed failure', 1], ['红线 / 要复核', '❌ 需要独立复核', 2]])
+  later(() => stopped(red), r => T(`停下（${name}）→ 打印相关待办，退出码 ${code}`, r.status === code && /相关的未完成待办[\s\S]*stub-todo/.test(r.out) && /--brief --grep/.test(r.out), r));
+later(() => stopped('✅ ok'), r => T('正常合并 → 不打印待办', r.status === 0 && !/stub-todo/.test(r.out), r));
 // 12-06：草稿 PR 缺测试戳（pr_state ready 退出 5）→ 自动补跑一次；任何一步不成立都停在草稿
 async function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extra = false, readyExit = 5, ci = '', pending = 0, cloud = '', via = '', listN = 0, smokeN = 0, smoke = '' } = {}) {
   const { d, w, log, fake, env, git, put, sha } = await copy('land_draft_', {
