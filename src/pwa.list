@@ -190,6 +190,8 @@ shared/script/0508-手帐_足迹.js
 shared/script/0509-我的页重排_开关.js
 shared/script/0510-我的页行清单.js
 shared/script/0511-我的页行画法.js
+shared/script/0544-庆祝延后48小时.js
+shared/script/0543-赛后过期提示.js
 shared/script/0541-举报_爽约改走没来反馈.js
 shared/script/0600-看球_规则.js
 shared/script/0601-看球_日期.js
@@ -217,6 +219,7 @@ pwa/script/0602-看球_外壳.js
 shared/script/0620-地图_页面.js
 shared/script/0621-地图_标点.js
 shared/script/0629-地图_埋点.js
+shared/script/0646-打完编排.js
 pwa/script/0622-地图_外壳.js
 pwa/script/0260-分享球员卡.js
 pwa/script/0262-添加到桌面_提示规则.js

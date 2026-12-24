@@ -1,6 +1,6 @@
 // 一月看球守卫（#1006 §9 #6 补项 ⑤）：①体积预算 ②CSS 选择器 / 脚本全局名都带 ao 前缀（别污染全站）③缓存键带格式版本并登记 ④页面写明「非官方」。
 // 只读源文件，不需要浏览器。预算与前缀只许减不许增：要放宽先在 #1006 说。
-import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import { loadReleaseContract } from '../lib/release_contract.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : (fail++, console.log('✗ ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : ''))) };
 const SD = path.join(ROOT, 'src/shared/script'), CSS = path.join(ROOT, 'src/shared/style/0380-看球.css');
@@ -40,7 +40,7 @@ T('脚本：顶层名字都以 ao / AO 开头（别和全站撞名）', gl.lengt
 const data = read(path.join(SD, js.find(f => /数据/.test(f))));
 T('缓存：写入带 sv', /JSON\.stringify\(\{sv:AO_SV,/.test(data));
 T('缓存：读取要求 sv 一致', /o\.sv===AO_SV/.test(data));
-const C = JSON.parse(read(path.join(ROOT, 'tests/spec/release_contract.json')));
+const C = loadReleaseContract(ROOT);   // 12-25（T4）：主文件 + release_contract.d/
 T('缓存键 nbq_ao_doc 登记在 storage_known', C.storage_known.includes('nbq_ao_doc'));
 T('缓存键名没有改过（改名 = 老缓存悬空）', /AO_LS='nbq_ao_doc'/.test(data));
 
