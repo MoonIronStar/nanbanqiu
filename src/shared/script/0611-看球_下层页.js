@@ -63,4 +63,4 @@ let AO_WHO=aoUid();
 function aoReWho(){const u=aoUid();if(u===AO_WHO)return;AO_WHO=u;if(!aoAt()||!AO.doc)return;   // 看球页没开：下次打开时 aoDraw 会按当时身份读
   aoMine().catch(e=>console.error(e));aoFeedLoad().catch(e=>console.error(e));if(aoViewAt())aoViewLoad().catch(e=>console.error(e))}
 if(typeof nbqApply==='function'){const _aoAp=nbqApply;nbqApply=function(){const r=_aoAp.apply(this,arguments);return r}}
-if(typeof nbqClear==='function'){const _aoCl=nbqClear;nbqClear=function(){const r=_aoCl.apply(this,arguments);setTimeout(aoReWho,0);return r}}
+if(typeof nbqClear==='function'){const _aoCl=nbqClear;nbqClear=function(){const r=_aoCl.apply(this,arguments);return r}}
