@@ -26,8 +26,7 @@ function aoMine(){const u=aoUid();if(u===AOM.uid)return AO_MP||Promise.resolve()
 async function aoPut(kind,k,on){const[ls,fld]=AO_PUT[kind];if(!aoUid()){openAuth(()=>aoPut(kind,k,on).then(r=>r&&aoAfterPut(kind,k,on)),'登录后可以'+(kind==='follow'?'关注球员':'标记要去的场次'));return null}
   await aoMine();if(AOM.busy.has(kind+k))return null;AOM.busy.add(kind+k);const was=AOM[ls].includes(k),u=aoUid();
   AOM[ls]=AOM[ls].filter(x=>x!==k);if(on)AOM[ls].push(k);aoMarks();
-  const r={ok:true};   // 变异：只改本机、不写服务器
-AOM.busy.delete(kind+k);if(aoUid()!==u)return null;
+  const r=await aoApi('PUT','/api/watch/'+kind,{[fld]:k,on});AOM.busy.delete(kind+k);if(aoUid()!==u)return null;
   if(!r.ok){AOM[ls]=AOM[ls].filter(x=>x!==k);if(was)AOM[ls].push(k);aoMarks();toast(r.code==='watch_session_past'?'这一场已经过去了':r.code==='login_required'?'登录已失效，请重新登录':'没成功，请再试一次',{kind:'err'});return false}
   return true}
 const aoName=k=>{const p=AO.doc&&aoPlayer(AO.doc,k);return p?p.name:''};
