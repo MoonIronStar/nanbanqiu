@@ -135,13 +135,13 @@ try {
     // 一起看澳网（C1）：都点看球页里的真按钮 / 输入框；读回用页面自己的读法（aoMine / aoRead / aoApi），换设备那一遍是全新登录读回
     { name: '看球 · 关注球员', act: async pg => { await aoHash(pg, '#/ao/c/zqw'); await aoTap(pg, '#aoView .ao-follow[data-k="zqw"]', 'PUT', /\/api\/watch\/follow$/) }, check: pg => pg.evaluate(async () => { await aoMine(); return AOM.follows.includes('zqw') }) },
     { name: '看球 · 我要去这场', act: async pg => { await aoHash(pg, '#/ao/s/' + AOS1); await aoTap(pg, '#aoView [data-ao="attend"]', 'PUT', /\/api\/watch\/attend$/) }, check: pg => pg.evaluate(async k => { await aoMine(); return AOM.attend.includes(k) }, AOS1) },
-    { name: '看球 · 发帖并回复', act: async (pg, x) => { await aoHash(pg, '#/ao/s/' + AOS1); await aoWait(pg, '#aoView [data-ao="compose"]'); await aoClear(pg); await pg.click('#aoView [data-ao="compose"]');
-        await pg.fill('#aoText', 'e2e 看球帖'); await aoTap(pg, '[data-aop="pub"]:not([disabled])', 'POST', /^\/api\/watch\/posts$/);
+    { name: '看球 · 发帖并回复', act: async (pg, x) => { await aoHash(pg, '#/ao/s/' + AOS1); if (!await aoWait(pg, '#aoView [data-ao="compose"]')) return; await aoClear(pg); await pg.click('#aoView [data-ao="compose"]');
+        if (!await aoWait(pg, '#aoText')) return; await pg.fill('#aoText', 'e2e 看球帖'); await aoTap(pg, '[data-aop="pub"]:not([disabled])', 'POST', /^\/api\/watch\/posts$/);
         const id = (await admin.query(`select id from sb_posts where user_id = $1 and body = 'e2e 看球帖'`, [x.H])).rows[0]?.id; await aoHash(pg, '#/ao/t/' + id);
-        await aoWait(pg, '#aoSayIn'); await pg.fill('#aoSayIn', 'e2e 看球回复'); await aoTap(pg, '#aoView [data-ao-say] button:not([disabled])', 'POST', /\/replies$/) },
+        if (!await aoWait(pg, '#aoSayIn')) return; await pg.fill('#aoSayIn', 'e2e 看球回复'); await aoTap(pg, '#aoView [data-ao-say] button:not([disabled])', 'POST', /\/replies$/) },
       check: pg => pg.evaluate(async () => { const l = await aoRead('/api/watch/posts', { limit: 50 }), p = l.ok && (l.data.posts || []).find(q => q.body === 'e2e 看球帖' && q.user_id === ME.id); if (!p) return false;
         const d = await aoRead('/api/watch/posts/' + p.id, {}); return !!(d.ok && (d.data.replies || []).some(r => r.body === 'e2e 看球回复' && r.mine)) }) },
-    { name: '看球 · 加入约看', act: async (pg, x) => { await aoHash(pg, '#/ao/t/' + x.MP); await aoWait(pg, '#aoView [data-ao="join"]:not([disabled])'); await aoClear(pg); await pg.click('#aoView [data-ao="join"]'); await aoTap(pg, '[data-aoj="do"]', 'POST', /\/join$/) },
+    { name: '看球 · 加入约看', act: async (pg, x) => { await aoHash(pg, '#/ao/t/' + x.MP); if (!await aoWait(pg, '#aoView [data-ao="join"]:not([disabled])')) return; await aoClear(pg); await pg.click('#aoView [data-ao="join"]'); await aoTap(pg, '[data-aoj="do"]', 'POST', /\/join$/) },
       check: (pg, x) => pg.evaluate(async id => { const d = await aoRead('/api/watch/posts/' + id, {}); return !!(d.ok && d.data.post && d.data.post.meet && d.data.post.meet.joined) }, x.MP) },
     { name: '看球 · 搭子组聊天发一句', act: async (pg, x) => { await aoHash(pg, '#/ao/t/' + x.MP); if (!await aoWait(pg, '#aoChatIn')) return; await pg.fill('#aoChatIn', 'e2e 搭子组一句');
         await aoTap(pg, '[data-ao-chat] button:not([disabled])', 'POST', /^\/api\/threads\/[^/]+\/messages$/); await aoHash(pg, '#/') },   // 回首页：后面的场景不在看球页上做
