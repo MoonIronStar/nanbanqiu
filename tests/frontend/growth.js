@@ -58,16 +58,16 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: !!ime, keyCode: ime ? 229 : 13 })) }, [txt, ime]);
     const lines = () => pg.evaluate(() => [...document.querySelectorAll('.sz-sh .sz-nl')].map(e => e.innerText.replace(/\s+/g, ' ')));
     const shut = () => pg.evaluate(() => { try { closeSheet() } catch (_) { } try { closeModal() } catch (_) { } });
-    const openPage = async () => { await shut(); if (W) await tap('#tabs [data-tab="growth"]'); else { await pg.evaluate(() => go('me')); await pg.waitForTimeout(200); await tap('[data-a="szGo"]') } await pg.waitForTimeout(250) };
-    const reread = async () => { await pg.evaluate(async () => { GROWTH = { ok: false, logs: [], assess: [], skips: [] }; await nbqRefresh() }); await pg.waitForTimeout(300); await openPage(); return ents() };
+    const openPage = async () => { await shut(); if (W) await tap('#tabs [data-tab="growth"]'); else { await pg.evaluate(() => go('me')); await pg.settle(200); await tap('[data-a="szGo"]') } await pg.settle(250) };
+    const reread = async () => { await pg.evaluate(async () => { GROWTH = { ok: false, logs: [], assess: [], skips: [] }; await nbqRefresh() }); await pg.settle(300); await openPage(); return ents() };
     // 赛后卡片（ADR 0025 D10）：详情行 = rcEntryHTML 画进页面再点；弹层开着 = #sheet.show / #mbg.show
     const row = g => pg.evaluate(g => { const o = document.getElementById('rowT'); if (o) o.remove(); const d = document.createElement('div'); d.id = 'rowT'; d.innerHTML = rcEntryHTML(V(GAMES.find(x => x.id === g))); document.body.appendChild(d); return d.innerText.replace(/\s+/g, ' ').trim() }, g);
     const layer = () => pg.evaluate(() => { const l = document.querySelector('#sheet.show,#mbg.show'); return l ? (l.querySelector('.rc2') ? 'rc2|' : l.querySelector('.rc') ? 'rc|' : '?|') + (l.querySelector('.rc2,.rc') || l).innerText.replace(/\s+/g, ' ').trim() : '' });
-    const done = async g => { const n = S.recaps.length; await pg.evaluate(g => rcOpen(g), g); await pg.waitForTimeout(250); await tap('.rc [data-rc="done"]'); await until(() => S.recaps.length > n, 20); await pg.waitForTimeout(400) };
+    const done = async g => { const n = S.recaps.length; await pg.evaluate(g => rcOpen(g), g); await pg.settle(250); await tap('.rc [data-rc="done"]'); await until(() => S.recaps.length > n, 20); await pg.settle(400) };
     const login = async () => { await pg.evaluate(() => { openAuth(null) }); await pg.waitForTimeout(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.waitForTimeout(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function'); await pg.fill('#otp', '123456');
       T(tag('登录成功'), await until(() => pg.evaluate(() => typeof ME !== 'undefined' && !!ME && ME.name === 'Sam'), 50)); await pg.waitForTimeout(300) };
 
-    await pg.goto('https://nanbanqiu.app/'); await pg.waitForTimeout(600);
+    await pg.goto('https://nanbanqiu.app/'); await pg.settle(600);
     const today = await pg.evaluate(() => szToday()), d3 = new Date(Date.parse(today) - 3 * 864e5).toISOString().slice(0, 10); S.today = today;
     const lv2 = { serve: 2, forehand: 2, backhand: 2, volley: 2, footwork: 2, mental: 2 }; S.assess = [{ assessed_on: new Date(Date.parse(today) - 200 * 864e5).toISOString().slice(0, 10), ...lv2, mental: null }];
     S.logs = [{ id: id(1), game_id: null, played_on: d3, kind: 'play', fmt: 'double', venue_id: null, place: 'Royal Park', partners: ['Ken'], opponents: ['Emma', 'Leo'], score: '6:4 3:6 10:8', coach: null, lesson_kind: null, fee: null, dur_h: 1.5,
@@ -78,7 +78,7 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       const n0 = await pg.evaluate(() => Date.now()), g0 = { id: id(905), share_code: 'G5', starts_at: new Date(n0 - 3 * 36e5).toISOString(), duration_min: 90, venue_id: VENUES[0].id, game_type: 'doubles', capacity: 4, host_id: ME, status: 'open', utr_min: 4, utr_max: 5 };
       S.games = [g0]; S.parts = [{ game_id: g0.id, user_id: ME, role: 'host', status: 'approved' }, { game_id: g0.id, user_id: KEN, role: 'player', status: 'approved' }]; await pg.evaluate(() => nbqRefresh()); await pg.waitForTimeout(300);
       const r0 = await row(g0.id); await done(g0.id);
-      T(tag('D10 开关关：详情行与「好了」照旧（关卡、无第二步），行变「你的赛后记录」'), /^第 \d+ 场打完啦 顺手记一下 · 只有你知道$/.test(r0) && (await layer()) === '' && !(await pg.evaluate(() => !!document.querySelector('.rc2'))) && (await row(g0.id)) === '你的赛后记录 已保存 · 7 天内可以修改', [r0, await layer(), await row(g0.id)]);
+      T(tag('D10 开关关：详情行与「好了」照旧（关卡、无第二步），行变「你的赛后记录」'), /^第 \d+ 场打完啦 顺手记一下 · 打完 7 天内可填$/.test(r0) && (await layer()) === '' && !(await pg.evaluate(() => !!document.querySelector('.rc2'))) && (await row(g0.id)) === '你的赛后记录 已保存 · 7 天内可以修改', [r0, await layer(), await row(g0.id)]);
       T(tag('不读 /api/growth'), S.gets === 0, S.log);
       T(tag('没有入口'), await pg.evaluate(W => W ? !document.querySelector('#tabs [data-tab="growth"]') : (go('me'), !document.querySelector('[data-a="szGo"]')), W));
       T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close(); continue }
@@ -231,10 +231,10 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     T(tag('清空内存 → 重读：记下的这场在、先不写的那场和记下的都不再出卡'), (await reread()).includes('Test Tennis Club') && (await card()) === '' && S.skips.includes(id(901)), [await ents(), await card()]);
     // —— 赛后卡片第二步 + 详情行三态（ADR 0025 D10，P1e）：G5 / G6 今天刚打完、没记
     S.games.push(G(5, 0), G(6, 0)); S.parts.push(...[id(905), id(906)].flatMap(g => [{ game_id: g, user_id: ME, role: 'host', status: 'approved' }, { game_id: g, user_id: KEN, role: 'player', status: 'approved' }]));
-    await pg.evaluate(() => nbqRefresh()); await pg.waitForTimeout(300);
+    await pg.evaluate(() => nbqRefresh()); await pg.settle(300);
     S.getFail = true; await pg.evaluate(() => { GROWTH = { ...GROWTH, ok: false } }); await done(id(905)); S.getFail = false;
     T(tag('D10 手帐数据没读到：「好了」照旧关卡、不出第二步'), (await layer()) === '' && !!S.closed[id(905)], await layer());
-    await pg.evaluate(() => nbqRefresh()); await pg.waitForTimeout(300); await done(id(902)); const l2 = await layer(); await done(id(901));
+    await pg.evaluate(() => nbqRefresh()); await pg.settle(300); await done(id(902)); const l2 = await layer(); await done(id(901));
     T(tag('D10 已记 / 已先不写的局：「好了」照旧关卡、不出第二步'), l2 === '' && (await layer()) === '', [l2, await layer()]);
     await done(id(906)); const s2 = await layer();
     T(tag('D10 「好了」后同卡翻到第二步：✓ 反馈已保存 · 趁热复盘一下？· 理由句，无自动带入行、不自动聚焦'), /^rc2\|✓ ?反馈已保存 趁热复盘一下？ 今天悟到的，下次上场就用得上。/.test(s2) && !/Test Tennis Club|Ken|双打|小时/.test(s2) && await pg.evaluate(() => !document.activeElement.matches('.rc2 .sz-ci')), s2);
@@ -363,11 +363,11 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       T(tag('快速记录：今天 / 昨天 / 上周六（至少两天前的最近一个周六）/ 选日期，点击区 ≥ 44px'), chips.length === 4 && chips[0].d === today && new Date(sat.d).getUTCDay() === 6 && back >= 2 && back <= 8 && /^上周六 \d+\/\d+$/.test(sat.t) && chips.every(c => c.h >= 44), chips);
       await tap('[data-a="szQkDay"][data-k="yday"]'); await tap('[data-a="szQkVen"][data-k="0"]');
       T(tag('快速记录：选了日期「记下」可点'), (await saveBtn()) === false);
-      const np = S.posts.length; S.postFail = 'invalid'; await tap('[data-a="szQkSave"]'); await until(() => S.posts.length > np, 20); await pg.waitForTimeout(300);
+      const np = S.posts.length; S.postFail = 'invalid'; await tap('[data-a="szQkSave"]'); await until(async () => S.posts.length > np && !(await pg.$('.nbq-st.show')), 30); await pg.settle(300);
       T(tag('快速记录失败：选择还在'), await pg.evaluate(() => document.querySelectorAll('[data-card="quick"] .on').length === 2)); S.postFail = null;
       await pg.evaluate(() => szPaint(1));
       T(tag('快速记录：重画后选择还在'), (await saveBtn()) === false && await pg.evaluate(() => document.querySelectorAll('[data-card="quick"] .on').length === 2));
-      await tap('[data-a="szQkSave"]'); await until(() => S.posts.length > np + 1, 20); await pg.waitForTimeout(400);
+      await tap('[data-a="szQkSave"]'); await until(() => S.posts.length > np + 1, 20); await pg.settle(400);
       const q = S.posts[S.posts.length - 1], yday = new Date(Date.parse(today) - 864e5).toISOString().slice(0, 10);
       T(tag('快速记录：POST 只有日期和球场，单双打留空'), q.played_on === yday && q.kind === 'play' && q.fmt === null && q.place === 'Test Tennis Club' && q.notes.length === 0 && !('game_id' in q), q);
       T(tag('快速记录后：清内存重读还在，换回正常版面'), (await reread()).join() === 'Test Tennis Club' && !(await st()).quick && (await st()).tabs);
@@ -416,15 +416,15 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       const meta = await pg.evaluate(() => (document.querySelector('[data-card="pending"] .sz-pm') || {}).textContent || '');
       T(tag('带入的记录不算记过：最近一场照常问，一行按带入记录写'), /双打 · 带入球场 · Emma/.test(meta), meta);
       T(tag('带入的记录不算记过：赛后详情行与第二步照常'), await pg.evaluate(gid => rcGr(gid) === '', id(991)), await row(id(991)));
-      await tap('[data-a="szPenMeta"]'); await pg.waitForTimeout(250);
+      await tap('[data-a="szPenMeta"]'); await pg.settle(250);
       T(tag('带入场次点开补全：按带入记录预填'), await pg.evaluate(() => document.getElementById('szPlace').value === '带入球场' && document.getElementById('szOpp').value === 'Emma' && document.getElementById('szDur').value === '2'));
-      await setIn('szScore', '6:3'); await shut(); await openPage(); await tap('[data-a="szPenMeta"]'); await pg.waitForTimeout(250);   // #1222：带记录 id 的这张，关掉再开字也要在
+      await setIn('szScore', '6:3'); await shut(); await openPage(); await tap('[data-a="szPenMeta"]'); await pg.settle(250);   // #1222：带记录 id 的这张，关掉再开字也要在
       T(tag('带入场次弹层关掉再开：刚填的比分还在'), await pg.evaluate(() => document.getElementById('szScore').value === '6:3'));
-      const n1 = S.posts.length; await tap('[data-a="szSave"]'); await until(() => S.posts.length > n1, 20); await pg.waitForTimeout(300);
+      const n1 = S.posts.length; await tap('[data-a="szSave"]'); await until(() => S.posts.length > n1, 20); await pg.settle(300);
       const p1 = S.posts[n1] || {}; T(tag('带入场次弹层保存：带记录 id，不另建'), p1.id === id(802) && p1.game_id === id(992) && S.logs.length === 2, p1);
       T(tag('带入场次记下后草稿清掉'), await pg.evaluate(gid => !SZ.nd[gid], id(992)), await pg.evaluate(() => Object.keys(SZ.nd)));
-      await openPage(); await pg.evaluate(() => { const ta = document.querySelector('.sz-cd .sz-ci'); ta.value = '补一句'; ta.dispatchEvent(new Event('input', { bubbles: true })) });
-      const n2 = S.posts.length; await tap('[data-a="szPenSave"]'); await until(() => S.posts.length > n2, 20); await pg.waitForTimeout(300);
+      await openPage(); await pg.settle(300); await pg.evaluate(() => { const ta = document.querySelector('.sz-cd .sz-ci'); ta.value = '补一句'; ta.dispatchEvent(new Event('input', { bubbles: true })) });
+      const n2 = S.posts.length; await tap('[data-a="szPenSave"]'); await until(() => S.posts.length > n2, 20); await pg.settle(300);
       const p2 = S.posts[n2] || {}; T(tag('带入场次卡里记下：带记录 id，对手用带入记录里的（不用球局名单）'), p2.id === id(801) && JSON.stringify(p2.opponents) === '["Emma"]' && p2.place === '带入球场' && p2.dur_h === 2 && p2.notes.length === 1, p2);
       T(tag('记过之后：不再问，赛后详情行是已记'), await pg.evaluate(gid => rcGr(gid) === 'log', id(991)));
       S.opened = true; await load(); await openPage(); T(tag('以后打开：没有来源提示'), !/已放入/.test(await text()));
