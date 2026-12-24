@@ -9,7 +9,13 @@ const read = f => fs.readFileSync(f, 'utf8');
 const BUDGET = 113 * 1024;   // 2026-12-17 所有者会话拍板 90 → 110（对原型 v36 补齐高项）；12-18 入口改版（倒计时 + 阶段文案）110 → 113
 
 // ① 体积：看球脚本 + 样式（源码字节）≤ 113KB
-const total = js.reduce((n, f) => n + Buffer.byteLength(read(path.join(SD, f))), 0) + Buffer.byteLength(read(CSS));
+const WALL = /看球_墙/, WCSS = path.join(ROOT, 'src/shared/style/0382-看球_墙.css');   // 现场墙（ADR 0035）单独记一笔预算（12-22，说明见 #1006）
+const size = l => l.reduce((n, f) => n + Buffer.byteLength(read(f)), 0);
+const EV = /看球_埋点/;   // 埋点（#1646）不画界面，单独记一笔 ≤ 4KB（12-24），免得和界面抢 113KB
+const total = size([...js.filter(f => !WALL.test(f) && !EV.test(f)).map(f => path.join(SD, f)), CSS]);
+const wall = size([...js.filter(f => WALL.test(f)).map(f => path.join(SD, f)), WCSS]), ev = size(js.filter(f => EV.test(f)).map(f => path.join(SD, f)));
+T('体积：现场墙脚本 + 样式 ≤ 40KB（现 ' + (wall / 1024).toFixed(1) + 'KB）', wall <= 40 * 1024, wall);
+T('体积：看球埋点脚本 ≤ 4KB（现 ' + (ev / 1024).toFixed(1) + 'KB）', ev > 0 && ev <= 4 * 1024, ev);
 T('体积：看球脚本 + 样式 ≤ 113KB（现 ' + (total / 1024).toFixed(1) + 'KB）', total <= BUDGET, total);
 T('体积：脚本文件找得到（防正则失效）', js.length >= 7, js);
 
@@ -18,7 +24,9 @@ const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
 const css = strip(read(CSS)).replace(/@media[^{]*\{/g, ''), bad = [];   // @media 头不是选择器，里面的规则照查
 for (const m of css.matchAll(/([^{}@;]+)\{/g)) { const sel = m[1].trim(); if (!sel || /^\d+%$|^(from|to)$/.test(sel)) continue;
   for (const one of sel.split(',')) { const s = one.trim(); if (s && !/^(\.ao-|#ao)/.test(s)) bad.push(s) } }
-T('CSS：选择器全部以 .ao- / #ao 开头（裸标签会污染全站）', bad.length === 0, bad);
+for (const m of strip(read(WCSS)).replace(/@media[^{]*\{/g, '').matchAll(/([^{}@;]+)\{/g)) { const sel = m[1].trim(); if (!sel || /^\d+%$|^(from|to)$/.test(sel)) continue;
+  for (const one of sel.split(/,(?![^()]*\))/)) { const s = one.trim(); if (s && !/^(\.ao|#ao|keyframes aow)/.test(s)) bad.push(s) } }
+T('CSS：选择器全部以 .ao- / .aow / #ao 开头（裸标签会污染全站）', bad.length === 0, bad);
 T('CSS：不往 :root 加变量', !/:root/.test(css));
 // 自测：规则能抓到坏选择器
 { const b2 = []; for (const m of 'h2{x:1} .ao-a, header{y:2}'.matchAll(/([^{}@;]+)\{/g)) for (const one of m[1].split(',')) { const s = one.trim(); if (s && !/^(\.ao-|#ao)/.test(s)) b2.push(s) } T('自测：裸 h2 / header 被抓到', b2.join() === 'h2,header', b2) }

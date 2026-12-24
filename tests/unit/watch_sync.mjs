@@ -1,7 +1,7 @@
 // 官方场次 → 看球配置的 sessions / matches（server/watch/sync_schedule.mjs，#1419）：每条都是「坏输入红、好输入绿」。
 import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || path.join(HERE, '..', '..');
-const { planSync, sessionKey, matchId } = await import(pathToFileURL(path.join(DIR, 'server/watch/sync_schedule.mjs')).href);
+const { planSync, sessionKey, matchId, configGap, inWindow } = await import(pathToFileURL(path.join(DIR, 'server/watch/sync_schedule.mjs')).href);
 const { checkContent } = await import(pathToFileURL(path.join(DIR, 'server/watch/content.mjs')).href);
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const live = () => ({ event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17', end: '2027-01-31' }, players: [{ key: 'sinner', name: '辛纳', latin: 'Sinner' }, { key: 'zheng', name: '郑钦文', latin: 'Zheng' }],
@@ -40,4 +40,23 @@ T('文档过大 → 停', run(live(), many(10), { max: 500 }).stop?.some(x => x.
 const keep = structuredClone(base); keep.sessions.push({ key: '2027-01-12:d', stage: '资格赛', extra: [{ type: 'x', title: '附加活动' }] });
 p = run(keep, many(10).concat(M('MS300', { order: 20 })));
 T('已有场次（含附加活动）不被删、不被改', p.doc.sessions.some(s => s.key === '2027-01-12:d' && s.extra?.length === 1 && s.stage === '资格赛'), p.doc?.sessions);
+// A1：配置里先放了没时间的夜场（候选文件生成，前台写「待官方公布」），官方公布后按同一个键合并：补上时间、阶段和人工字段不动、不出第二个
+const pre = live(); pre.sessions = [{ key: '2027-01-18:d', stage: '正赛 · 预计R1 第一轮', extra: [{ kind: '活动', title: '球迷日' }] }, { key: '2027-01-18:n', stage: '正赛 · 预计R1 第一轮' }, { key: '2027-01-19:n', stage: '正赛 · 预计R1 第一轮' }];
+const nightM = M('WS201', { session: 'Night session', session_start_iso: '2027-01-18T19:00:00+11:00', event: "Women's Singles" });
+p = run(pre, [M('MS101'), nightM]);
+const keys = (p.doc?.sessions || []).map(s => s.key), n18 = p.doc?.sessions.find(s => s.key === '2027-01-18:n');
+T(':n 合并：每个键只有一个，没公布的 19 日夜场原样留着', !p.stop && keys.join() === '2027-01-18:d,2027-01-18:n,2027-01-19:n' && JSON.stringify(p.doc.sessions[2]) === JSON.stringify(pre.sessions[2]), p.stop || keys);
+T(':n 合并：补上夜场时间，阶段、附加活动不被官方覆盖', n18?.nightTime === '19:00' && n18.stage === '正赛 · 预计R1 第一轮' && p.doc.sessions[0].dayTime === '11:00' && p.doc.sessions[0].extra?.length === 1 && p.doc.matches.find(m => m.id === 'ws201')?.session === '2027-01-18:n', p.doc?.sessions);
+T(':n 合并：再跑一次 → 没有变化、不重复发布', run(p.doc, [M('MS101'), nightM]).skip === '没有变化');
+T(':n 合并：只有日场比赛 → 预置夜场不动、不补时间', run(pre, [M('MS101')]).doc?.sessions.find(s => s.key === '2027-01-18:n')?.nightTime === undefined);
+// A4：跳过要看得见。哪个库没设变量 → 报告第一行写明跳过了哪一库、缺什么；赛期内算失败（工作流标红 + 开 Issue），赛期外只是提示
+const sched = { start: '2027-01-10', end: '2027-01-31' };
+T('赛期窗口：01-10 到决赛次日 02-01', !inWindow('2027-01-09', sched) && inWindow('2027-01-10', sched) && inWindow('2027-02-01', sched) && !inWindow('2027-02-02', sched) && !inWindow('2026-12-24', sched));
+T('都设了 → 不跳过', configGap({ NBQ_DB_URL: 'postgres://x', NBQ_WATCH_ADMIN: '7' }, 'prod', true) === null);
+let g = configGap({ NBQ_DB_URL: '', NBQ_WATCH_ADMIN: '' }, 'prod', true);
+T('赛期内正式库两样都没设 → 失败，写明库名和两个变量名', g?.fail === true && /^❌ 跳过正式库：没设 Secret NBQ_WATCH_DB_URL_PROD、仓库变量 NBQ_WATCH_ADMIN_PROD/.test(g.line) && /赛期内/.test(g.line), g);
+g = configGap({ NBQ_DB_URL: 'postgres://x' }, 'staging', false);
+T('赛期外测试库没设后台账号 → 不算失败，照样写明', g?.fail === false && /^⏭️ 跳过测试库：没设 仓库变量 NBQ_WATCH_ADMIN_STAGING/.test(g.line) && !/NBQ_DB_URL/.test(g.line), g);
+T('只缺连接串 → 只点名连接串', /^❌ 跳过测试库：没设 Secret NBQ_DB_URL_STAGING（/.test(configGap({ NBQ_WATCH_ADMIN: '7' }, 'staging', true)?.line || ''));
+T('认不出是哪个库 → 当失败，不静默跑', configGap({ NBQ_DB_URL: 'x', NBQ_WATCH_ADMIN: '7' }, '', false)?.fail === true);
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -1,0 +1,1 @@
+{"id":"social-court-migration","title":"正式库执行 20270141_venue_social_brief_court.sql（#1776，只换一个函数；Actions → staging-migrate：target=production、ref=claude/social-court-info；先它、后合并前端）","blocks":"详情页「场地」一行上线（claude/social-court-info）","verify":{"kind":"migration","file":"20270141_venue_social_brief_court.sql"}}
