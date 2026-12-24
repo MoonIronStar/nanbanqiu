@@ -203,6 +203,7 @@
 | map_out_of_city | 422 | 这个位置不在城市服务范围内 | 数据库 api_map_submit |
 | map_closed | 409 | 这张地图暂时不收新地点和感受 | 数据库 api_map_submit / api_map_feel（图层停收） |
 | map_feel_once | 409 | 你 30 天内已经写过这里的感受了 | 数据库 api_map_feel |
+| avail_off | 403 | 这个功能暂时关闭了 | 数据库 api_avail_set / api_avail_answer（开关 off_avail；#1676） |
 | map_place_limit | 429 | 今天已经标了 10 个，明天再来吧 | 数据库 nbq_rate（每天 10 个，墨尔本自然日 0 点清零） |
 | map_feel_limit | 429 | 今天已经写了 10 条，明天再来吧 | 数据库 nbq_rate（每天 10 条，墨尔本自然日 0 点清零） |
 | apply_daily_limit | 429 | 今天已经申请了 15 次，明天再来吧 | 数据库 nbq_rate |
@@ -932,3 +933,12 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - `GET /api/threads` 默认不含 `watch`；`?watch=1` 才含，每行多 `post_id`。
 - 只读（409 `chat_closed`）：约看取消、帖子删除 / 隐藏、场次结束 48 小时后。`off_ao` / `off_ao_meet`：发 403 `watch_off`，读为空。
 - 取消、删帖、隐藏时组里自动发「这个约看取消了」；退组 / 被移出的人不再收到推送。
+
+## 留个时间（#1676，ADR 0036，`pg/avail`）
+时段 `part`：0 清早 6–9 · 1 上午 9–12 · 2 下午 12–17 · 3 傍晚 17–19 · 4 晚上 19–22（球局城市当地时间）。返回里**永远没有**别人的时间表、经纬度、回答。
+- `GET /api/avail?city=`（登录）· `api_avail_state` → `{off, slots[{day,part}], last[{day,part}], intro|null, gone|null}`。`intro` = `{id, day, part, starts_at, game_id, mine:'yes'|null, area, courts[], other{球员卡字段}}`；`gone` = 我答过「想打」、48 小时内没约上的那条（不说原因）。`off_avail` 开着 → `off:true`、其余为空。
+- `POST /api/avail/peers {city, lat?, lng?}`（登录）· `api_avail_peers` → `{peers:[{day,part}]}`：水平、距离过关的人也想打的时段；不给人数和是谁。位置不落库。
+- `PUT /api/avail {city, slots:[{day, part}] ≤ 35, lat?, lng?}`（登录）· `api_avail_set` → `{matched: 0|1}`：整组替换接下来 7 天，随即撮合。非空保存要先同意球友约定（428 `pact_required`）；`off_avail` → 403 `avail_off`；每小时 60 次（429 `rate_limited`）。
+- `PUT /api/avail/notify {on}`（登录）· `api_avail_notify` → `{notify}`：「有合适的，提醒我」开关，关掉后撮合仍记录、不发推送；默认开。
+- `POST /api/avail/intros/:id {answer: yes|no|withdraw}`（登录）· `api_avail_answer` → `{game_id|null}` 或 `{gone:true}`。两人都 `yes` 才建私人单打局；别人的引荐 404。
+

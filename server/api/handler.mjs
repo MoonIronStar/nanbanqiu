@@ -47,7 +47,7 @@ const why = e => { const c = String(e && e.code || ''), m = String(e && e.messag
 // ---- 写操作（5g-3 第 3 步）：规则全在数据库的 api_ 函数里，这里只管登录、参数格式、错误码 → HTTP 状态 ----
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // 数据库错误（P0001，message = 错误码，见 tests/spec/api_spec.md §1）→ HTTP 状态；表里没有的按 409
-const ST403 = new Set(['forbidden', 'women_only', 'blocked', 'not_host', 'invite_closed', 'invite_played_only', 'invite_declined_twice', 'not_in_game', 'register_paused', 'watch_off', 'watch_cannot_join', 'map_off', 'map_new_account', 'social_off', 'venue_new_account']);
+const ST403 = new Set(['forbidden', 'women_only', 'blocked', 'not_host', 'invite_closed', 'invite_played_only', 'invite_declined_twice', 'not_in_game', 'register_paused', 'watch_off', 'watch_cannot_join', 'map_off', 'map_new_account', 'social_off', 'venue_new_account', 'avail_off']);
 const ST422 = new Set(['invalid', 'map_out_of_city', 'watch_bad_key', 'watch_ticket_trade', 'watch_session_past', 'watch_poll_closed', 'postpone_too_late', 'invite_self', 'counter_same', 'time_past', 'time_out_of_range', 'report_note_required', 'message_link', 'nickname_not_allowed', 'adult_required', 'topic_too_generic', 'topic_name_not_allowed', 'buddy_self']);
 export const statusOf = code => code === 'login_required' ? 401 : code === 'not_found' ? 404 : code === 'pact_required' ? 428 : code === 'restore_expired' ? 410
   : /^account_/.test(code) || ST403.has(code) ? 403 : ST422.has(code) ? 422
@@ -391,6 +391,12 @@ const ROUTES = {
     await q('select api_decline($1, $2, $3, $4)', [x.id, x.uid, typeof b.reason === 'string' ? b.reason : null, typeof b.note === 'string' ? b.note : null]); return { ok: true } }, { ids: ['id', 'uid'] }),
   'DELETE /api/games/:id/requests/me': (req, d, p) => act(req, d, p, async (q, b, x) => ({ status: (await one(q, 'select api_leave($1) as s', [x.id])).s }), { ids: ['id'], body: false }),
   'POST /api/games/:id/change-ack': (req, d, p) => act(req, d, p, async (q, b, x) => ({ status: (await one(q, 'select api_change_ack($1, $2) as s', [x.id, typeof b.choice === 'string' ? b.choice : null])).s }), { ids: ['id'] }),
+  // ---- 「留个时间」（#1676，迁移 20270202_avail / 20270205）：规则全在库函数里。位置放请求体里（不进网址）；返回里没有别人的时间表、经纬度和回答 ----
+  'GET /api/avail': (req, d, p) => act(req, d, p, async q => (await one(q, 'select api_avail_state($1) as r', [new URL(req.url).searchParams.get('city') || 'melb'])).r, { body: false }),
+  'POST /api/avail/peers': (req, d, p) => act(req, d, p, async (q, b) => ({ peers: (await one(q, 'select api_avail_peers($1, $2, $3) as r', [str(b.city) || 'melb', typeof b.lat === 'number' ? b.lat : null, typeof b.lng === 'number' ? b.lng : null])).r })),
+  'PUT /api/avail': (req, d, p) => act(req, d, p, async (q, b) => (await one(q, 'select api_avail_set($1::jsonb, $2, $3, $4) as r', [JSON.stringify(b.slots ?? null), typeof b.lat === 'number' ? b.lat : null, typeof b.lng === 'number' ? b.lng : null, str(b.city) || 'melb'])).r),
+  'PUT /api/avail/notify': (req, d, p) => act(req, d, p, async (q, b) => (await one(q, 'select api_avail_notify($1) as r', [typeof b.on === 'boolean' ? b.on : null])).r),
+  'POST /api/avail/intros/:id': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_avail_answer($1, $2) as r', [x.id, str(b.answer)])).r, { ids: ['id'] }),
   // ---- 第 3 步（续）：邀约、赛后、球友偏好、聊天、举报、屏蔽、通知 ----
   'POST /api/invites': (req, d, p) => act(req, d, p, async (q, b) => ({ id: (await one(q, 'select api_invite($1::jsonb) as id', [JSON.stringify(b)])).id })),
   'POST /api/invites/:id/accept': (req, d, p) => act(req, d, p, async (q, b, x) => ({ game_id: (await one(q, 'select api_invite_accept($1) as g', [x.id])).g }), { ids: ['id'], body: false }),

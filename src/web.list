@@ -81,6 +81,7 @@ shared/style/0371-手帐_封面.css
 shared/style/0380-看球.css
 web/style/0381-看球_外壳.css
 shared/style/0390-地图.css
+shared/style/0398-留个时间.css
 web/style/0391-地图_外壳.css
 web/page/0020-页面.html
 shared/page/0010-页面.html
@@ -214,6 +215,10 @@ web/script/0602-看球_外壳.js
 shared/script/0620-地图_页面.js
 shared/script/0621-地图_标点.js
 shared/script/0629-地图_埋点.js
+shared/script/0623-留个时间_规则.js
+shared/script/0624-留个时间_数据.js
+shared/script/0625-留个时间_页面.js
+shared/script/0626-留个时间_接线.js
 web/script/0622-地图_外壳.js
 web/script/0221-我的页左卡右铺.js
 web/script/0260-分享球员卡.js
