@@ -35,21 +35,29 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       await click(pg, '.rc.r1 [data-pv="odd"]');
       const odd = await text(pg, '.rc.r1 .pv-oddl');
       T(P + '一个入口四种情况', /这场没打成/.test(odd) && /我没去/.test(odd) && /没来/.test(odd) && /不舒服/.test(odd), odd);
+      T(P + '方案 v3 U6：分成两组', String(await pg.evaluate(() => [...document.querySelectorAll('.rc.r1 .pv-oddl .r1-grp')].map(x => x.textContent))) === '没打成 / 没来,让我不舒服');
       await shot(pg, '2_这场有情况');
       await click(pg, '.rc.r1 [data-r1="upset"]');
       T(P + '少遇到 / 不再碰面只在不舒服里', /不再碰面/.test(await text(pg, '.pv-sheet')) && /少遇到/.test(await text(pg, '.pv-sheet')));
       await click(pg, '.pv-sheet [data-pv="back"]');
       T(P + '返回到赛后卡', await count(pg, '.rc.r1') === 1);
       await click(pg, '.rc.r1 [data-rcx="ns"]');
-      T(P + '没来确认写明到期时刻', /前能撤回（发出的通知收不回）/.test(await text(pg, '.rc.r1 .rc-ns')));
-      await click(pg, '.rc.r1 [data-rcx="nsno"]');
+      T(P + '方案 v3 U8：没来确认是独立一页（票根、后果、写全的按钮），列表里不内嵌', await count(pg, '.pv-sheet .uf-g') === 1 && await count(pg, '.rc.r1 .rc-ns') === 0 && /记 .+ 没来/.test(await text(pg, '.pv-sheet [data-rcx="nsok"]')), await text(pg, '.pv-sheet'));
+      T(P + '没来确认写明到期时刻', /前能撤回（发出的通知收不回）/.test(await text(pg, '.pv-sheet')));
+      await shot(pg, '2b_确认没来');
+      await click(pg, '.pv-sheet [data-rcx="nsno"]');
+      T(P + '算了：回到赛后卡、什么都没记', await count(pg, '#sheet.show .rc.r1, #mbg.show .rc.r1') === 1 && await pg.evaluate(([i, x]) => !(NS[nsKey(i, x)] || new Set()).has('han'), [id, u]));
+      await click(pg, '.rc.r1 [data-pv="odd"]').catch(() => {});
+      if (!await count(pg, '.rc.r1 .pv-oddl')) await click(pg, '.rc.r1 [data-pv="odd"]');
+      await click(pg, '.rc.r1 [data-rcx="ns"]');
+      await click(pg, '.pv-sheet [data-rcx="nsok"]');
+      T(P + '确认：记下、回到赛后卡那一行可撤回', await pg.evaluate(([i, x]) => (NS[nsKey(i, x)] || new Set()).has('han'), [id, u]) && await count(pg, '#sheet.show .rc.r1 [data-rcx="nsundo"], #mbg.show .rc.r1 [data-rcx="nsundo"]') === 1);
+      await click(pg, '.rc.r1 [data-rcx="nsundo"]');
       await click(pg, '.rc.r1 [data-rcx="tag"]');
       await click(pg, '.rc.r1 [data-rc="done"]');
       T(P + '给过好印象：问下周同一时间', await count(pg, '.r1a') === 1 && /下周同一时间/.test(await text(pg, '.r1a')) && await count(pg, '.r1a .r1-fly') === 1);
-      T(P + '难易放在之后、可不答', await count(pg, '.r1a [data-r1="feel"]') === 3);
+      T(P + '完成后只有一件事：约下次（不问难易、手帐）', await count(pg, '.r1a [data-r1="feel"]') === 0 && await count(pg, '.r1a [data-r1="note"]') === 0 && await count(pg, '.r1a .btn-p') === 1 && await count(pg, '.rc2') === 0);
       await shot(pg, '3_下周同一时间');
-      await click(pg, '.r1a [data-r1="feel"][data-v="ok"]');
-      T(P + '难易：点了记下、不跳走', await pg.evaluate(i => AFTER[i + '|han'].feel === 'ok', id) && await count(pg, '.r1a [data-r1="feel"].on') === 1);
       await click(pg, '.r1a [data-r1="next"]');
       const iv = await pg.evaluate(([i]) => { const g = GAMES.find(x => x.id === i); return IVF && { to: IVF.to, t: IVF.t, want: hm(g.starts_at).slice(0, 3) + (+hm(g.starts_at).slice(3) < 30 ? '00' : '30'), n: document.querySelectorAll('.iv-days button').length, o: IVF.o, wo: dOff(r1NextAt(g)), v: IVF.venue_id === g.venue_id, on: !!document.querySelector('.iv-days .on') } }, [id]);
       T(P + '邀约表单按下周同一时间填好', iv && iv.to === u && iv.t === iv.want && iv.o === iv.wo && iv.v && iv.on && iv.n <= 7, iv);
@@ -65,7 +73,41 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
 
     { const { pg, ctx } = await page(true);
       await click(pg, '.rc.r1 [data-rc="done"]');
-      T(P + '什么都没点：直接完成，不追问', await count(pg, '.r1a') === 0 && await count(pg, '.rc') === 0);
+      T(P + '什么都没点：直接完成，不追问（也不接「趁热复盘」）', await count(pg, '.r1a') === 0 && await count(pg, '.rc2') === 0 && await count(pg, '#sheet.show, #mbg.show') === 0);
+      await ctx.close(); }
+
+    /* 方案 v3 U3 + U4：双打每人一行、点名字才展开标签、「完成」固定在底部；弹层开着时轻提示不盖按钮 */
+    { const { pg, ctx, id } = await page(true);
+      await pg.evaluate(i => { const have = new Set(PARTS.filter(p => p.game_id === i).map(p => p.user_id));
+        Object.keys(USERS).filter(u => !have.has(u)).slice(0, 2).forEach(u => PARTS.push({ game_id: i, user_id: u, role: 'player', status: 'approved' }));
+        Object.assign(GAMES.find(x => x.id === i), { game_type: 'doubles', capacity: 4 }); rcRedraw(i) }, id); await pg.settle(400);
+      T(P + '双打：三个人各一行，标签默认不摊开', await count(pg, '.rc.r1 .rc-p') === 3 && await count(pg, '.rc.r1 .rc-imp') === 0 && await count(pg, '.rc.r1 .rc-xl') === 0);
+      T(P + '方案 v3 U5：没有「都点个赞」，正向手势只有好印象和想再约', await count(pg, '.rc.r1 [data-rcx="all"]') === 0 && !/点赞|点个赞/.test(await text(pg, '.rc.r1')));
+      const onScreen = await pg.evaluate(() => { const b = document.querySelector('.rc.r1 [data-rc="done"]'), r = b.getBoundingClientRect(), h = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.bottom <= innerHeight && !!h && b.contains(h) });
+      T(P + '双打：不滚动就点得到「完成」', onScreen);
+      await shot(pg, '5_双打');
+      await click(pg, '.rc.r1 .r1-who');
+      T(P + '点名字展开那一个人的标签', await count(pg, '.rc.r1 .rc-imp') === 1 && await count(pg, '.rc.r1 .r1-who[aria-expanded="true"]') === 1);
+      await click(pg, '.rc.r1 .rc-imp [data-rcx="tag"]');
+      T(P + '留过的在名字下写明个数', /已留 1 个好印象/.test(await pg.locator('.rc.r1 .r1-who').first().textContent()));
+      await pg.evaluate(() => toast('没有保存上，请再点一次')); await pg.settle(400);
+      const hit = await pg.evaluate(() => { const t = document.querySelector('#toast').getBoundingClientRect();
+        return [...document.querySelectorAll('.rc.r1 button')].filter(b => { const r = b.getBoundingClientRect(); return r.width && r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top }).map(b => b.textContent.trim().slice(0, 12)) });
+      T(P + '弹层开着时轻提示不盖任何按钮', hit.length === 0, hit);
+      T(P + '双打：无页面错误', pg.errs.length === 0, pg.errs);
+      await ctx.close(); }
+
+    /* 方案 v3 U1 + U2：难易和手帐收进「重开赛后卡」（球局详情入口），赛后卡里不庆祝徽章 */
+    { const { pg, ctx, id } = await page(true);
+      await pg.evaluate(i => { BDG.han = { ten: { at: Date.now(), seen: false } }; rcRedraw(i) }, id); await pg.settle(300);
+      T(P + '赛后卡里不庆祝徽章', await count(pg, '.rc.r1 .rc-hero button, .rc.r1 .rc-hero .rc-bdg') === 0 && !/徽章/.test(await text(pg, '.rc.r1 .rc-hero')), await text(pg, '.rc.r1 .rc-hero'));
+      T(P + '第一次填：没有难易', await count(pg, '.rc.r1 [data-r1="feel"]') === 0);
+      await click(pg, '.rc.r1 [data-rc="done"]');
+      await pg.evaluate(i => rcOpen(i), id); await pg.settle(400);
+      T(P + '填完再打开：可以补难易和手帐', await count(pg, '.rc.r1 [data-r1="feel"]') === 3);
+      await click(pg, '.rc.r1 [data-r1="feel"][data-v="ok"]');
+      T(P + '难易：点了记下、不跳走', await pg.evaluate(i => AFTER[i + '|han'].feel === 'ok', id) && await count(pg, '.rc.r1 [data-r1="feel"].on') === 1);
+      T(P + '重开：无页面错误', pg.errs.length === 0, pg.errs);
       await ctx.close(); }
   }
   await b.close();

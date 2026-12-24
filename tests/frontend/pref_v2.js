@@ -42,9 +42,12 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await click(pg, '.rc.pv .pv-dots');
     T(P + '菜单：不再碰面排第一', (await text(pg, '.rc.pv .pv-menu')).trim().startsWith('不再碰面'));
     await click(pg, '.rc.pv [data-pv="less"]');
-    T(P + '少遇到：先出说明，未生效', await opin(pg, u) === 'ok' && /要先经过你同意/.test(await text(pg, '.pv-sheet')));
-    await click(pg, '[data-pv="lessok"]');
-    T(P + '少遇到：确认后生效并有回执', await opin(pg, u) === 'less' && /已设为少遇到/.test(await text(pg, '.pv-sheet')));
+    T(P + '方案 v3 U7：少遇到一键生效，回执给撤销和说说原因，没有确认步骤', await opin(pg, u) === 'less' && /已设为少遇到/.test(await text(pg, '.pv-sheet')) && await count(pg, '.pv-sheet [data-pv="undo"]') === 1 && await count(pg, '.pv-sheet [data-pv="lesswhy"]') === 1 && await count(pg, '.pv-sheet [data-pv="lessok"]') === 0, await text(pg, '.pv-sheet'));
+    await click(pg, '.pv-sheet [data-pv="lesswhy"]');
+    T(P + '说说原因：后果收在「了解会怎样」里，有取消少遇到', await count(pg, '.pv-sheet details:not([open])') === 1 && /要先经过你同意/.test(await text(pg, '.pv-sheet details')) && await count(pg, '.pv-sheet [data-pv="ok"]') === 1, await text(pg, '.pv-sheet'));
+    await click(pg, '.pv-sheet [data-pv="ok"]');
+    T(P + '取消少遇到：改回原样', await opin(pg, u) === 'ok' && await count(pg, '.rc.pv') === 1);
+    await click(pg, '.rc.pv .pv-dots'); await click(pg, '.rc.pv [data-pv="less"]');
     await click(pg, '[data-pv="undo"]');
     T(P + '少遇到：撤销回原样，回到赛后卡', await opin(pg, u) === 'ok' && await count(pg, '.rc.pv') === 1);
 
