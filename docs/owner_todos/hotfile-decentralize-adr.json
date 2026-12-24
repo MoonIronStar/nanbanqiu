@@ -1,0 +1,1 @@
+{"id":"hotfile-decentralize-adr","title":"决定是否做热点文件去中心化（复盘 12-24 L5 / 台账 R036）：schema.sql 改由迁移自动生成、CI 核对一致，PR 不再手改；release_contract.json 拆成每个开关一个文件；迁移编号在合并时分配。依据：12-24 开着的 PR 33 个改 schema.sql、28 个改 release_contract.json，三天半并 main 提交 516 个。默认方案：同意，协作者先写 ADR 提案，影子比对一周再切；回「不做」则只做迁移编号查重（L2a）","blocks":"热点文件撞车与反复并 main（复盘 12-24 L5）","who":"owner"}
