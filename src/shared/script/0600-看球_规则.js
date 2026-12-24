@@ -37,10 +37,10 @@ function aoBig(card,today,counts){const b=card.big||{};
   if(b.kind==='countdown'){const n=aoDaysTo(b.value,today);return n>0?{text:String(n),unit:'天后'}:n===0?{text:'今天',unit:''}:null}
   if(b.kind==='sessionGoing'||b.kind==='playerFans'){const n=((counts||{})[b.kind]||{})[b.value];return{text:n>=AO_FEW?String(n):'',unit:card.unit||''}}
   return{text:String(b.value||''),unit:card.unit||''}}
-/* 跨多天的活动进行中（卡还没下架、「看这天」却指向过去）：按钮改指今天，大字写「进行中」，开始日期挪到眉题 */
-function aoOngoing(card,today){const days=(card.buttons||[]).filter(b=>b&&b.to&&b.to.kind==='day'&&b.to.value<today);if(!days.length||!(card.to>today))return card;
-  const from=days[0].to.value.slice(5),big=card.big||{};
-  return{...card,...(big.kind==='text'&&big.value===from?{eyebrow:from+' 起',big:{kind:'text',value:'进行中'}}:{}),buttons:card.buttons.map(b=>days.includes(b)?{...b,to:{kind:'day',value:today}}:b)}}
+/* 进行中 */
+function aoOngoing(c,today){const past=b=>b?.to?.kind==='day'&&b.to.value<today,old=(c.buttons||[]).find(past);if(!old||!(c.to>today))return c;
+  const at=old.to.value.slice(5),big=c.big||{};
+  return{...c,...(big.kind==='text'&&big.value===at?{eyebrow:at+' 起',big:{kind:'text',value:'进行中'}}:{}),buttons:c.buttons.map(b=>past(b)?{...b,to:{kind:'day',value:today}}:b)}}
 /* 要显示的大卡：按开始 / 结束过滤、按 order 排、限张数。一张都没有就退回「正赛开打」倒计时（开打后没有）。 */
 function aoCards(doc,now,counts){const c=aoClock(now),ev=doc.event||{};
   const list=(doc.cards||[]).filter(x=>(!x.from||c.at>=x.from)&&(!x.to||c.at<x.to)).sort((a,b)=>(a.order||0)-(b.order||0))
