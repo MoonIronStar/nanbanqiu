@@ -45,3 +45,6 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   if(k==='do'){coDo(gid,b.dataset.v);return}
   if(k==='close'){UF_CLOSE();UF_RENDER();return}
   if(k==='undo'){coSave(gid,null).then(ok=>{if(ok&&ME){UF_CLOSE();UF_RENDER();toast('已撤销')}})}},true);
+/* 全场没打成发的也是 game_cancelled：通知列表里按「我这场是 off」改口，不说「取消了球局」（推送和邮件在 server/notify/rules.mjs） */
+if(typeof ntfText==='function'){const _coNtf=ntfText;ntfText=function(n){const r=_coNtf.apply(this,arguments);
+  if(NBQ_CALLOFF_ON&&n&&n.kind==='game_cancelled'&&ME&&coOf(n.game_id,ME.id)==='off')return[`${(U(n.from)||{name:'发起人'}).name} 说这场没打成`,r[1]];return r}}
