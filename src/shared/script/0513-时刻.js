@@ -53,7 +53,7 @@ function momShow(p){momClose();const v=p.v;
     ${p.more.length?`<div class="bfx-m">还有：${p.more.map(x=>esc(x.v.t)).join(' · ')}</div>`:''}
     <div class="bfx-b"><button class="bfx-p" data-mom="close">收下了</button></div></div></div>`);
   const e=document.getElementById('momFx');requestAnimationFrame(()=>e.classList.add('on'));e._fx=nbqFx.play(v.th,e.querySelector('.mom-stage'),v.o||{})}
-const momBusy=()=>bdgBusy()||!!document.getElementById('momFx')||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'');
+const momBusy=()=>bdgBusy()||!!document.querySelector('#momFx,#momHist')||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'');
 function momAuto(){if(!NBQ_MOMENTS_ON||!MOM.ok||!ME||MOM.done||momBusy()||!momPick(MOM.list,momPending()))return;
   clearTimeout(MOM.t);MOM.t=setTimeout(()=>{if(!ME||MOM.done||momBusy())return;const p=momPick(MOM.list,momPending());if(!p)return;MOM.done=true;momShow(p);
     if(p.v.lv<2)momSeen([p.m.id])},700)}
