@@ -1,0 +1,1 @@
+{"id":"ao-uptime-probes","title":"UptimeRobot 加两条看球关键字探测：/api/watch/content 关键字 {\"doc\": 、/api/watch/summary 关键字 \"event\":\"ao27\"，都选「关键字不存在时报警」；步骤见 docs/design/ao2027/赛期手册/C2_外部探测.md，02-02 赛后删掉","blocks":"赛期看球接口出错有人知道","who":"owner","due":"2027-01-08"}
