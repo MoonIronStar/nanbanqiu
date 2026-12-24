@@ -38,8 +38,8 @@ const P = { id: 'm1', user_id: 'u2', body: '一起进场', session_key: '2027-01
     const j = await st();
     T(tag + '没登录点加入：不开招呼弹层、去登录' + (mode === 'on' ? '、写清楚' : '、照旧的说法'), !j.hello && j.tip === (mode === 'on'), j);
     await shut();
-    if (mode === 'on') {
-      await p.evaluate(() => { ME = { id: 'u1' }; AOM.uid = 'u1'; location.hash = '#/ao/c/zqw' }); await p.settle(600);
+    if (mode === 'on') {   // 真登录（假 Supabase）后再点：直接开弹层
+      await net.signIn(p, 'https://nanbanqiu.app/#/ao/c/zqw'); await p.evaluate(() => { try { closeModal() } catch (_) { } location.hash = '#/ao/c/zqw' }); await p.settle(700);
       await p.click('#aoView [data-ao="compose"]'); await p.settle(400);
       T(tag + '登录了点发帖：直接开弹层', (await st()).compose);
       await shut();
