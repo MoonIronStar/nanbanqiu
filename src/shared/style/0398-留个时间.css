@@ -35,7 +35,7 @@
 .av-full{padding:14px 16px}
 .av-full .btn{margin-top:10px}
 .av-megroup{margin-bottom:12px}
-.av-megroup .v small{display:block;font-weight:400;font-size:12px;color:var(--mut,#667085)}
+.av-megroup .me2-ico .av-ic{width:17px;height:17px}
 .av-create{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;min-height:44px;margin:0 0 12px;padding:10px 14px;border:0;border-radius:14px;background:var(--gs,#e6f2eb);color:var(--g);font:600 13px/1.4 inherit;text-align:left;cursor:pointer}
 .av-create em{font-style:normal;font-size:18px}
 
@@ -54,6 +54,7 @@
 .av-cell.busy{background:var(--gs,#e6f2eb);color:var(--g);font-size:10px;cursor:default}
 .av-lock{display:flex;justify-content:center;align-items:center;gap:6px;margin:8px 0 12px;font-size:12px;color:var(--mut,#667085);text-align:center}
 .av-lock .av-ic{width:14px;height:14px}
+.av-switch{margin-bottom:8px}
 .av-err{margin-bottom:8px;font-size:12px;text-align:center;color:#a4432b}
 .av-ok{width:40px;height:40px;border-radius:50%;background:var(--gs,#e6f2eb);color:var(--g);display:flex;align-items:center;justify-content:center;margin:2px 0 10px}
 .av-sheet>.sh-s{margin-bottom:16px}

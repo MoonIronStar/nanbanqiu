@@ -55,6 +55,7 @@ const CARDSRC={
   '服务范围':[['service_areas'],'仅展示：写在前台代码里'],'推荐的区':[['suburbs'],'仅展示'],'中文别名':[['suburb_aliases'],'仅展示'],'服务范围以外的需求':[['area_demand'],'未上线：前台还没有区外留资'],
  },
  life:{
+  '留个时间':[['avail_stats()','events','avail_intros'],'提示条、保存来自前台埋点；引荐来自库里记录；只有次数'],
   '新球局':[['games'],'按发起时间'],'开打时人齐':[['v_game_fill','fill_rate()'],'全站同一个算法'],'开打时还缺人':[['v_game_fill'],'到了开打时间、没取消、人不够的局；照常打了 = 至少 2 人打完'],'开打前取消':[['games'],'cancelled_at 在开打前'],
   '值得关注':[['v_game_fill','games','game_participants'],'只列有明显差异的'],'一局球的去向':[['v_game_fill'],'按开打时间'],'从开打到打完':[['v_game_fill','v_counted_games','game_feel'],'每一步都是上一步里的局'],
   '开打时段':[['v_game_fill'],'按开打时间所在时段'],'星期几':[['games'],'到了开打时间的球局'],

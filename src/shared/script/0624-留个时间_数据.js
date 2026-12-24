@@ -60,6 +60,11 @@ function avSaved(set,before,from){
   const g=nbqAvailFit(GAMES.map(V),new Set([...set].filter(k=>!before.has(k))),ME,+NOW,avIso,avHour);
   if(g){AV.found=g.id;avOpenSheet('found')}else if(!before.size)avOpenSheet('saved');else{avClose();toast(from==='pick'?'已保存':'记下了')}
   avPaint()}
+// 推荐提醒单独开关（关了首页照样看得到，只是不发通知）：先改画面，没存上再改回来
+async function avNotify(){if(!ME||!AV.st||AV.st.notify===undefined||AV.noting)return;const on=!AV.st.notify;AV.noting=true;AV.st.notify=on;avRedraw();
+  const r=await AV.net.put('/api/avail/notify',{on});AV.noting=false;
+  if(!r.ok){if(AV.st)AV.st.notify=!on;avRedraw();toast(apiErrText(r.code));return}
+  avEv('avail_notify',{on:on?1:0})}
 // 在现有时间上加一个（事后卡片 / 满员局）
 const avTakeSlot=(k,from)=>avPut(new Set([...AV.sel,k]),from);
 async function avAnswer(a){const i=avIntro();if(!i||AV.saving)return;

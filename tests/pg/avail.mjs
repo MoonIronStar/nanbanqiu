@@ -1,4 +1,4 @@
-// 「留个时间」（Issue #1676，迁移 20270201–04）：真实 PostgreSQL 上走接口层。
+// 「留个时间」（Issue #1676，迁移 20270201–05）：真实 PostgreSQL 上走接口层。
 //   为什么：撮合、两人各自回答、隐私（别人的时间表 / 经纬度 / 回答永远不返回）、熄灭开关全在库函数里，只有真库能证明。
 //   查什么：迁移可重复执行、越权读写被拒、非法时段、每条配对条件各一个反例、单方同意看不出、都同意才建局、并发只出一条引荐 / 一个局、
 //   取消 / 撤回 / 过期、推荐类提醒每天 1 条、「有现成的局」触发器、发送前作废、注销与导出。查不到：真推送到手机、页面长相。
@@ -17,7 +17,7 @@ try {
   admin = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = async (s, p) => (await admin.query(s, p)).rows;
   await q(`create role nbq_api login in role nbq_user, nbq_service`);
-  for (const f of ['20270201_avail_kinds', '20270202_avail', '20270203_avail_export', '20270204_avail_events']) {
+  for (const f of ['20270201_avail_kinds', '20270202_avail', '20270203_avail_export', '20270204_avail_events', '20270205_avail_followup']) {
     let ok = true; try { await admin.query(fs.readFileSync(path.join(DIR, `server/migrations/${f}.sql`), 'utf8')) } catch (e) { ok = e.message }
     T(`迁移 ${f} 再跑一遍不报错`, ok === true, ok);
   }
@@ -181,6 +181,48 @@ try {
   }
   const f = await deps.db.asUser(who.A, async qq => qq(`select nbq_avail_ok($1, $2)`, [who.B, who.C])).then(() => 'ok', e => e.code);
   T('内部函数前台调不了', f === '42501', f);
+
+  // —— 推荐提醒单独关（20270205） ——
+  await wipe(); await q('delete from games'); await q(`update users set status='active' where id=$1`, [who.C]);
+  T('默认开着', (await state('A')).notify === true);
+  r = await call('PUT', '/api/avail/notify', null, { on: false }); T('没登录不能改', r.s === 401, r);
+  r = await call('PUT', '/api/avail/notify', tk.A, { on: 'no' }); T('不是真假值 → invalid', r.j.error === 'invalid', r);
+  r = await call('PUT', '/api/avail/notify', tk.A, { on: false }); T('能关', r.s === 200 && r.j.notify === false && (await state('A')).notify === false, r);
+  await set('A', [S(d2, 1)]); await set('B', [S(d2, 1)]);
+  T('关了的人不提醒，另一个照提醒', !(await kinds('A')).length && (await kinds('B')).join() === 'avail_intro', [await kinds('A'), await kinds('B')]);
+  T('关了的人首页照样看得到引荐', !!(await state('A')).intro);
+  await newGame('mut001', { day: d2 }); T('「有现成的局」同样不提醒', !(await kinds('A')).length);
+  await call('PUT', '/api/avail/notify', tk.A, { on: true }); T('能再打开', (await state('A')).notify === true);
+  await q('delete from games');
+
+  // —— 时段被别的局占用 → 引荐结束 ——
+  const at = async (d, t) => (await q(`select (($1::date + $2::time) at time zone 'Australia/Melbourne') x`, [d, t]))[0].x;
+  const busyGame = async (host, d, t, code) => (await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ($1,$2,$3,$4,90,'singles',2,1,16.5,'private') returning id`, [code, host, V1, await at(d, t)]))[0].id;
+  await wipe(); await set('A', [S(d2, 2)]); await set('B', [S(d2, 2)]); i = (await state('A')).intro; await answer('A', i.id, 'yes');
+  await busyGame(who.B, d3, '13:00', 'tkn000'); T('别的天发局：引荐还在', !!(await state('A')).intro);
+  await busyGame(who.B, d2, '13:00', 'tkn001');
+  a = await state('A'); T('对方那个时段发了局 → 结束，只看到「这次没约上」', !a.intro && a.gone?.id === i.id, a);
+  await q('delete from games');
+  await wipe(); await set('A', [S(d2, 2)]); await set('B', [S(d2, 2)]); await add('J', 5.0);
+  const jg = await busyGame(who.J, d2, '13:00', 'tkn002');
+  await q(`insert into game_participants(game_id, user_id, role, status, via) values ($1,$2,'player','pending','request')`, [jg, who.A]);
+  T('只是申请：引荐还在', !!(await state('B')).intro);
+  await q(`update game_participants set status='approved', approved_at=now() where game_id=$1 and user_id=$2`, [jg, who.A]);
+  T('加入通过 → 结束', !(await state('B')).intro && (await q('select ended_why from avail_intros'))[0].ended_why === 'conflict');
+  await q(`delete from game_participants; delete from games`);
+
+  // —— 后台四个数 ——
+  await wipe(); await q('delete from events');
+  await q(`insert into events(event, occurred_at, anon_id, session_id, build, props) select e, now(), gen_random_uuid()::text, 's-1', 'pwa', p::jsonb from (values
+    ('avail_nudge','{"act":"shown"}'),('avail_nudge','{"act":"shown"}'),('avail_nudge','{"act":"tap"}'),('avail_nudge','{"act":"dismiss"}'),
+    ('avail_open','{}'),('avail_open','{}'),('avail_save','{"n":2}'),('avail_save','{"n":0}')) v(e,p)`);
+  await set('A', [S(d2, 2)]); await set('B', [S(d2, 2)]); i = (await state('A')).intro; await answer('A', i.id, 'yes'); await answer('B', i.id, 'yes');
+  const stats = Object.fromEntries((await q(`select * from avail_stats(now() - interval '1 day', now() + interval '1 day')`)).map(x => [x.step, [Number(x.n), x.rate === null ? null : Number(x.rate)]]));
+  T('提示条与保存的比例', JSON.stringify([stats['提示条出现'], stats['提示条点开'], stats['提示条关掉'], stats['打开选时间'], stats['保存了时间']]) === JSON.stringify([[2, null], [1, 0.5], [1, 0.5], [2, null], [1, 0.5]]), stats);
+  T('引荐到两人同意', JSON.stringify([stats['发出引荐'], stats['两人都想打']]) === JSON.stringify([[1, null], [1, 1]]), stats);
+  const sf = await deps.db.asUser(who.A, async qq => qq(`select * from avail_stats(now(), now())`)).then(() => 'ok', e => e.code);
+  T('统计函数前台调不了', sf === '42501', sf);
+  await q(`delete from game_participants; delete from games`);
 
   // —— 发送前作废与文字 ——
   await wipe(); await q('delete from games'); await set('A', [S(d2, 1)]); await set('B', [S(d2, 1)]);

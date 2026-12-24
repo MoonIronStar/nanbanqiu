@@ -253,6 +253,7 @@
   "POST /api/threads/:id/messages",
   "POST /api/threads/:id/read",
   "PUT /api/avail",
+  "PUT /api/avail/notify",
   "PUT /api/games/:id/recap",
   "PUT /api/me/clubs",
   "PUT /api/me/rackets",

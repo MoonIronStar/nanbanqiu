@@ -391,10 +391,11 @@ const ROUTES = {
     await q('select api_decline($1, $2, $3, $4)', [x.id, x.uid, typeof b.reason === 'string' ? b.reason : null, typeof b.note === 'string' ? b.note : null]); return { ok: true } }, { ids: ['id', 'uid'] }),
   'DELETE /api/games/:id/requests/me': (req, d, p) => act(req, d, p, async (q, b, x) => ({ status: (await one(q, 'select api_leave($1) as s', [x.id])).s }), { ids: ['id'], body: false }),
   'POST /api/games/:id/change-ack': (req, d, p) => act(req, d, p, async (q, b, x) => ({ status: (await one(q, 'select api_change_ack($1, $2) as s', [x.id, typeof b.choice === 'string' ? b.choice : null])).s }), { ids: ['id'] }),
-  // ---- 「留个时间」（#1676，迁移 20270202_avail）：规则全在库函数里。位置放请求体里（不进网址）；返回里没有别人的时间表、经纬度和回答 ----
+  // ---- 「留个时间」（#1676，迁移 20270202_avail / 20270205）：规则全在库函数里。位置放请求体里（不进网址）；返回里没有别人的时间表、经纬度和回答 ----
   'GET /api/avail': (req, d, p) => act(req, d, p, async q => (await one(q, 'select api_avail_state($1) as r', [new URL(req.url).searchParams.get('city') || 'melb'])).r, { body: false }),
   'POST /api/avail/peers': (req, d, p) => act(req, d, p, async (q, b) => ({ peers: (await one(q, 'select api_avail_peers($1, $2, $3) as r', [str(b.city) || 'melb', typeof b.lat === 'number' ? b.lat : null, typeof b.lng === 'number' ? b.lng : null])).r })),
   'PUT /api/avail': (req, d, p) => act(req, d, p, async (q, b) => (await one(q, 'select api_avail_set($1::jsonb, $2, $3, $4) as r', [JSON.stringify(b.slots ?? null), typeof b.lat === 'number' ? b.lat : null, typeof b.lng === 'number' ? b.lng : null, str(b.city) || 'melb'])).r),
+  'PUT /api/avail/notify': (req, d, p) => act(req, d, p, async (q, b) => (await one(q, 'select api_avail_notify($1) as r', [typeof b.on === 'boolean' ? b.on : null])).r),
   'POST /api/avail/intros/:id': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_avail_answer($1, $2) as r', [x.id, str(b.answer)])).r, { ids: ['id'] }),
   // ---- 第 3 步（续）：邀约、赛后、球友偏好、聊天、举报、屏蔽、通知 ----
   'POST /api/invites': (req, d, p) => act(req, d, p, async (q, b) => ({ id: (await one(q, 'select api_invite($1::jsonb) as id', [JSON.stringify(b)])).id })),

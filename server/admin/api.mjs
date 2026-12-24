@@ -143,6 +143,7 @@ const STATS = {
   xhs_funnel: { sql: 'select * from xhs_funnel($1, $2)', args: R2 },   // 小红书扫码 → 注册 / 申请 / 成局（ADR 0018 §4）
   prompt_opens: { sql: 'select * from prompt_opens($1, $2)', args: R2 },   // 提示看板（T8 #1432）：一次打开出了几个提示
   prompt_by_id: { sql: 'select * from prompt_by_id($1, $2)', args: R2 },   // 每个提示出现 / 被挡次数和原因
+  avail_stats: { sql: 'select * from avail_stats($1, $2)', args: R2 },   // 「留个时间」的几个数（#1676）：只有次数和比例
   badge_rarity: { sql: 'select * from v_badge_rarity', args: () => [], max: 100 },
   level_stuck: { sql: 'select * from v_level_stuck', args: () => [], max: 100 },
   invite_outcomes: { sql: `select status, count(*)::bigint as n, count(*) filter (where played_before)::bigint as played_before, round(avg(reply_minutes)::numeric, 1) as reply_minutes from v_invite_outcomes where created_at >= $1 and created_at < $2 group by 1 order by 2 desc`, args: R2 },
