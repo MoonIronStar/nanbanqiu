@@ -140,8 +140,9 @@ const H = 3600e3;
     ({ pg, ctx, S } = await open({ web }));
     await disc(pg); await wait(pg, () => !!document.querySelector('.row-csn,.csn-fold')); await unfold(pg, web);
     await pg.click(view(web) + ' [data-csn-open="1"] >> nth=0'); await wait(pg, () => location.hash === '#/social/1' && /到了去会所登记/.test((document.getElementById('snDet') || {}).textContent || ''));
-    T(F + ' 点一下直接进详情（今晚 19:30，不写结束时间；能直接去 = 主按钮导航；官网进来源行）', (await shown(pg)) && await E(pg, () => { const d = document.getElementById('snDet'); return /19:30/.test(d.textContent) && !/21:30/.test(d.textContent) && !d.querySelector('.csn-nav') && /能去，不用报名非会员 \$10/.test(d.querySelector('.csn-sum').textContent) && /打法双打场地人造草 \/ 红土 · 6 片 · 有灯光带什么球拍提供灯光、球/.test(d.querySelector('.csn-kv').textContent) &&
-      /google\.[a-z.]+\/maps|maps\.apple|maps\.google/.test((d.querySelector('.csn-bar [data-act="nav"]') || {}).href || '') && (d.querySelector('.csn-site') || {}).href === 'https://example.org/social' }), await det(pg));
+    T(F + ' 点一下直接进详情（今晚 19:30）：会员和非会员价并排同级；能直接去 = 底部不放按钮、没有导航', (await shown(pg)) && await E(pg, () => { const d = document.getElementById('snDet'), p = [...d.querySelectorAll('.csn-price>div')].map(e => e.textContent), f = [...d.querySelectorAll('.csn-price b')].map(e => getComputedStyle(e).fontSize);
+      return /19:30/.test(d.textContent) && !/21:30/.test(d.textContent) && p.join() === '会员$5,非会员$10' && f[0] === f[1] && /能不能去能去，不用报名怎么参加到了去会所登记、付钱水平所有水平打法双打场地人造草 \/ 红土 · 6 片 · 有灯光带什么球拍提供灯光、球/.test(d.querySelector('.csn-kv').textContent) &&
+      !d.querySelector('.csn-bar') && !/导航/.test(d.textContent) && !d.querySelector('a[href*="maps"]') && (d.querySelector('.csn-site') || {}).href === 'https://example.org/social' && /有信息要更新？/.test(d.textContent) }), await det(pg));
     if (web) {
       await pg.keyboard.press('Escape'); await wait(pg, () => document.getElementById('snPage').hidden);
       T('Web Esc：关掉详情，回到发现', !(await shown(pg)) && !/social/.test(await E(pg, () => location.hash)));
@@ -172,13 +173,19 @@ const H = 3600e3;
     T(F + ' 分享：带时间、俱乐部和这场的链接', await E(pg, () => { const d = window.__sh[0]; return !!d && /周三 19:30 Mentone TC/.test(d.title) && /#\/social\/1$/.test(d.url) }), await E(pg, () => window.__sh));
     T(F + ' 详情没有收藏按钮', await E(pg, () => !document.querySelector('#snDet [data-csn="fav"]') && !/收藏/.test(document.getElementById('snDet').textContent)));
     await ctx.close();
-    for (const [no, act, label, href] of [[3, 'join', '去官网预订', /^https:\/\/example\.org\/book$/], [4, 'site', '看俱乐部官网', /^https:\/\/example\.org\/social$/]]) {
+    for (const [no, act, label, href] of [[3, 'join', '去官网预订', /^https:\/\/example\.org\/book$/]]) {
       ({ pg, ctx } = await open({ web, url: '/#/social/' + no, items: WEEK }));
       await wait(pg, a => !!document.querySelector('#snDet [data-act="' + a + '"]'), act);
       const a = await E(pg, () => { const b = document.querySelectorAll('#snDet .csn-bar a'); return { n: b.length, t: b[0] && b[0].textContent, h: b[0] && b[0].getAttribute('href'), nav: !!document.querySelector('#snDet .csn-nav') } });
-      T(F + ' ' + no + ' 号的主按钮：' + label + '，只有一个，导航在地点旁', a.n === 1 && a.t === label && href.test(a.h) && a.nav, a);
+      T(F + ' ' + no + ' 号的主按钮：' + label + '，只有一个，没有导航', a.n === 1 && a.t === label && href.test(a.h) && !a.nav, a);
       T(F + ' ' + no + ' 号：接口给了邮箱也没有邮件入口', await E(pg, () => !document.querySelector('#snDet a[href^="mailto:"]') && !/邮件/.test(document.getElementById('snDet').textContent))); await ctx.close();
     }
+    ({ pg, ctx } = await open({ web, url: '/#/social/4', items: WEEK }));
+    await wait(pg, () => !!document.querySelector('#snDet .csn-src'));
+    T(F + ' 只给会员的那场：底部不放按钮', await E(pg, () => !document.querySelector('#snDet .csn-bar'))); await ctx.close();
+    ({ pg, ctx } = await open({ web, url: '/#/social/1', items: [{ ...ITEMS[0], no: 1, fee_member: null, fee_visitor: null }] }));
+    await wait(pg, () => !!document.querySelector('#snDet .csn-src'));
+    T(F + ' 两种价格都没查到：一行「费用：俱乐部没公布」', await E(pg, () => document.querySelector('#snDet .csn-price').textContent === '费用：俱乐部没公布')); await ctx.close();
     // ③' 假期提醒：公共假期请电话确认、主按钮换成打电话；学校假期轻一句；平常日子不写
     for (const [date, phone, re, call, name] of [['2026-11-03', '03 9555 0101', /公共假期（赛马节）.*电话确认后再去.*03 9555 0101/, true, '公共假期有电话'], ['2026-11-03', null, /公共假期（赛马节）.*先向俱乐部确认/, false, '公共假期没电话'], ['2026-12-21', null, /学校假期/, false, '学校假期'], ['2026-10-20', '03 9555 0101', null, false, '平常日子']]) {
       const item = { ...ITEMS[0], no: 1, date, phone, nx: [{ date, start: ITEMS[0].start, end: ITEMS[0].end }] };
@@ -191,7 +198,7 @@ const H = 3600e3;
     ({ pg, ctx } = await open({ web, url: '/#/social/1' }));
     await wait(pg, () => !!document.querySelector('#snDet [data-csn="wrong"]'));
     await pg.click('#snDet [data-csn="wrong"]'); await pg.settle(500);
-    T(F + ' 详情「信息不对？」→ 联系我们，在最上层', await E(pg, () => { const h = [...document.querySelectorAll('.sh-t,.m-t')].find(e => e.textContent === '联系我们'); if (!h) return false; const r = h.getBoundingClientRect(); return h.contains(document.elementFromPoint(r.left + 4, r.top + r.height / 2)) })); await ctx.close();
+    T(F + ' 详情「有信息要更新？」→ 联系我们，在最上层', await E(pg, () => { const h = [...document.querySelectorAll('.sh-t,.m-t')].find(e => e.textContent === '联系我们'); if (!h) return false; const r = h.getBoundingClientRect(); return h.contains(document.elementFromPoint(r.left + 4, r.top + r.height / 2)) })); await ctx.close();
     // ③‴ 空日子点「发起一局」带上那一天（手机端有这个入口）
     if (!web) {
       ({ pg, ctx } = await open({ web, items: WEEK })); await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('.csn-nogame'));
