@@ -45,7 +45,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
       if (p === `/api/games/${G1}/join`) return (S.my1 = 'approved', J(200, { status: 'approved' }));
       if (p === `/api/games/${G1}/requests/me`) return (S.my1 = null, J(200, { status: 'withdrawn' }));
       if (p === `/api/games/${G2}/requests/${REQ}/approve`) return (S.reqStatus = 'approved', J(200, { status: 'approved' }));
-      if (p === `/api/games/${G2}/requests/${REQ}/decline`) return (S.reqStatus = 'rejected', J(200, { ok: true }));
+      if (p === `/api/games/${G2}/requests/${REQ}/decline`) return S.fail ? J(503, { error: S.fail }) : (S.reqStatus = 'rejected', J(200, { ok: true }));
       if (p === `/api/games/${G3}` && m === 'PATCH') return S.fail ? J(409, { error: S.fail }) : J(200, { changes: { note: ['', body.note] } });
       if (p === `/api/games/${G3}/postpone`) return J(200, { starts_at: iso(34) });
       if (p === `/api/games/${G1}/change-ack`) { S.ack1 = body.choice; if (body.choice === 'out') S.my1 = null; return J(200, { status: body.choice }) }
@@ -95,6 +95,28 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     S.reqStatus = 'pending'; await pg.evaluate(() => nbqRefresh()); S.log.length = 0; await click({ 'data-a': 'reject', 'data-g': G2, 'data-u': REQ }); await until(() => S.log.length > 0);
     T(tag('婉拒（直接）：POST decline，原因 pass'), S.log.join() === 'POST /api/games/G2/requests/REQ/decline' && S.bodies[`POST /api/games/${G2}/requests/${REQ}/decline`].reason === 'pass', [S.log, S.bodies]);
     T(tag('婉拒原因映射：full / friends → known，level → level，其他 → pass'), await pg.evaluate(() => [nbqReason('full'), nbqReason('friends'), nbqReason('level'), nbqReason('next'), nbqReason(undefined)].join()) === 'known,known,level,pass,pass');
+    // 婉拒弹层（12-24 用户真机：自己写的话发不出去；点理由约 1 秒没反应就直接发）：先选再发 · 自己写一句能发 · 发送中锁住 · 失败留着、写的话不丢
+    { S.reqStatus = 'pending'; await pg.evaluate(() => nbqRefresh()); await pg.settle(300); S.log.length = 0;
+      await pg.evaluate(([g, u]) => SOFT_OPEN(softNoHTML(g, u)), [G2, REQ]); await pg.settle(300);
+      const box = () => pg.evaluate(() => { const b = document.querySelector('.softno'); if (!b) return null; const go = b.querySelector('.sn-go'), pv = b.querySelector('.sn-pv');
+        return { busy: b.classList.contains('busy'), dis: go.getAttribute('aria-disabled'), hard: go.disabled, pv: pv.textContent, bad: pv.classList.contains('bad'), note: document.getElementById('snNote').value, checked: [...b.querySelectorAll('[aria-checked="true"]')].map(x => x.dataset.v).join() } });
+      const shown = () => pg.evaluate(() => (typeof openSheet === 'function' ? document.querySelector('#sheet') : document.querySelector('#mbg')).classList.contains('show'));
+      await pg.click('.softno .sn-go'); await pg.settle(200); let x = await box();
+      T(tag('婉拒弹层：没选就点「发给 TA」→ 不发请求，按钮上方说明'), S.log.length === 0 && x && x.bad && /先选一个理由/.test(x.pv), [S.log, x]);
+      await pg.click('[data-sx="softNoPick"][data-v="level"]'); await pg.settle(200); x = await box();
+      T(tag('婉拒弹层：点理由只是选中（打勾、预览那句话），不发请求'), S.log.length === 0 && x.checked === 'level' && x.dis === 'false' && !x.bad && /水平更接近/.test(x.pv), [S.log, x]);
+      await pg.click('[data-sx="softNoPick"][data-v="own"]'); await pg.settle(200); x = await box(); const foc = await pg.evaluate(() => document.activeElement && document.activeElement.id);
+      T(tag('婉拒弹层：选「自己写一句」→ 输入框聚焦，没写字时按钮是灰的'), x.checked === 'own' && foc === 'snNote' && x.dis === 'true', [x, foc]);
+      await pg.click('.softno .sn-go'); await pg.settle(200); x = await box();
+      T(tag('婉拒弹层：自己写却没写就点 → 不发、提示写一句'), S.log.length === 0 && x.bad && /写一句/.test(x.pv), [S.log, x]);
+      await pg.fill('#snNote', '这局人齐了，下周六再约'); await pg.settle(100); x = await box();
+      T(tag('婉拒弹层：写了字 → 按钮可点，预览带上这句话'), x.dis === 'false' && !x.bad && /下周六再约/.test(x.pv), x);
+      S.fail = 'busy_retry'; await pg.click('.softno .sn-go'); await until(async () => S.log.length > 0 && !(await box()).busy); x = await box();
+      T(tag('婉拒弹层·发送失败：弹层留着，写的话还在，可以再点'), S.log.join() === 'POST /api/games/G2/requests/REQ/decline' && await shown() && !x.hard && x.note === '这局人齐了，下周六再约' && x.checked === 'own', [S.log, x]);
+      S.fail = null; S.slow = 600; S.log.length = 0; await pg.click('.softno .sn-go'); await pg.waitForTimeout(150); x = await box();   // 要看请求还在路上的画面，不能用 settle
+      T(tag('婉拒弹层·发送中：整张锁住，按钮不能再点'), x && x.busy && x.hard, x);
+      await until(async () => !(await shown())); S.slow = 0; const bd = S.bodies[`POST /api/games/${G2}/requests/${REQ}/decline`] || {};
+      T(tag('婉拒弹层·成功：只发一次，自己写一句按 pass + 原话发，成功才关弹层'), S.log.join() === 'POST /api/games/G2/requests/REQ/decline' && bd.reason === 'pass' && bd.note === '这局人齐了，下周六再约' && /已婉拒/.test(await toasts()), [S.log, bd, await toasts()]) }
     // 取消
     S.log.length = 0; await click({ 'data-a': 'doCancelGame', 'data-g': G2 }); await until(async () => (await st(G2)) === 'cancelled');
     T(tag('取消球局：POST cancel，读入后状态是已取消'), S.log.join() === 'POST /api/games/G2/cancel' && await st(G2) === 'cancelled', [S.log, await st(G2)]);
