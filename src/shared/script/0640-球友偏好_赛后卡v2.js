@@ -65,10 +65,10 @@ function pv2OddHTML(g,os){const open=pv2NsOpen(g),gid=g.id;let h='';
   h+=os.length===1?pv2Btn('tell','<b>有让我不舒服的事</b>',os[0],gid):'<p class="sn-p">想告诉我们某位球友的事，点那个人右边的「···」。</p>';
   return `<div class="pv-menu pv-oddl">${h}</div>`}
 const _pvRcHTML=rcHTML;rcHTML=function(gid){if(!NBQ_PREF_V2_ON)return _pvRcHTML(gid);
-  const g=GAMES.find(x=>x.id===gid),c=V(g),me=ME.id,a=AFTER[gid+'|'+me]||{},os=rcOthers(g,me),h=rcHero(g,me),solo=os.length===1,all=!solo&&os.every(u=>(KUDOS.get(me+'|'+u+'|'+gid)||[]).length);
+  const g=GAMES.find(x=>x.id===gid),c=V(g),me=ME.id,a=AFTER[gid+'|'+me]||{},os=rcOthers(g,me),h=rcHero(g,me),solo=os.length===1;
   const q=solo?`给 ${pv2Name(os[0])} 留个好印象`:'想再一起打吗？';
   return `<div class="uf rc pv" data-g="${gid}"><div class="rc-hero"><small>${relDay(c.start)} ${hm(c.start)} · ${esc(c.v.short)}</small><div class="rc-num">第 <b>${h.n}</b> 场</div><p>${h.hl}</p>${bdgRecapHTML()}</div>
-    <div class="rc-q rc-q2"><span>${q}</span>${solo?'':`<button data-rcx="all" data-g="${gid}" class="${all?'on':''}">${all?'已给大家点赞':'👍 都点个赞'}</button>`}</div>
+    <div class="rc-q"><span>${q}</span></div>
     <div class="rc-l">${os.map(u=>pv2Row(gid,u,solo)).join('')}</div>
     <div class="rc-q">这局对你来说</div><div class="rc-seg rc-feel">${[['hard','偏难'],['ok','刚好'],['easy','偏轻松']].map(([k,l])=>`<button data-rc="feel" data-g="${gid}" data-v="${k}" class="${a.feel===k?'on':''}">${l}</button>`).join('')}</div>
     <p class="rc-priv">想再约、少遇到只有你知道。好印象会记在对方的球员卡上，不显示名字。<br>点过的都已保存，7 天内能改。</p>

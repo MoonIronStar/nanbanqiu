@@ -68,7 +68,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     const open = async () => { await pg.evaluate(g => { UF_CLOSE(); rcOpen(g) }, G1); await pg.settle(400) };
     const last = k => S.bodies[k];
     await open();
-    T(tag('三人局：两行球友、一个主按钮、有「都点个赞」'), await count('.rc.r1 .rc-p') === 2 && await count('.rc.r1 .btn-p') === 1 && await count('.rc.r1 [data-rcx="all"]') === 1, await text('.rc.r1'));
+    T(tag('三人局：两行球友、一个主按钮、没有「都点个赞」'), await count('.rc.r1 .rc-p') === 2 && await count('.rc.r1 .btn-p') === 1 && await count('.rc.r1 [data-rcx="all"]') === 0, await text('.rc.r1'));
     // 展开一位的好印象
     await tap(`.rc.r1 [data-rcx="imp"][data-u="${TWO}"]`);
     S.log.length = 0; await tap(`.rc.r1 [data-rcx="tag"][data-u="${TWO}"][data-v="ontime"]`);
