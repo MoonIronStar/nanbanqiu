@@ -29,13 +29,13 @@ function szQkSync(){const q=szQk(),c=document.querySelector('.sz-qk');if(!c)retu
   c.querySelector('#szQkDate').parentNode.hidden=q.k!=='pick';c.querySelector('#szQkPlace').parentNode.hidden=!(q.v==='else'||!c.querySelector('[data-a="szQkVen"]'));
   c.querySelector('.sz-qs').disabled=!szQkDate()}
 const szQkPlaceOf=()=>{const q=szQk(),V=szUsual();return q.v==='else'||!V.length?q.other.trim():V[q.v]||''};
-async function szQkSave(){const d=szQkDate();if(!d)return;if(!szReady()){toast('加载中，请稍后');return}
+async function szQkSave(){const d=szQkDate();if(!d)return;if(!szReady()){toast('手帐还没读到，稍等一下再试');return}
   if(d>szToday()||d<'1990-01-01'){toast(d>szToday()?'日期不能晚于今天':'日期太早了');return}
   const l=await szPost({played_on:d,kind:'play',fmt:null,place:szQkPlaceOf()||null,partners:[],opponents:[],score:null,dur_h:null,notes:[]},'记下了');if(!l)return;
   SZ.qk=null;SZ.hl=l.id;if(SZ.yr!=='all'&&!String(l.played_on).startsWith(String(SZ.yr)))SZ.yr='all';szPaint(1)}
 function szQkAct(a){const d=a.dataset,q=szQk();
   if(d.a==='szQkSave'){szQkSave();return}
-  if(d.a==='szQkMore'){if(!szReady()){toast('加载中，请稍后');return}const on=szQkDate(),pl=szQkPlaceOf();SZ.last='play';szOpenSheet(null);
+  if(d.a==='szQkMore'){if(!szReady()){toast('手帐还没读到，稍等一下再试');return}const on=szQkDate(),pl=szQkPlaceOf();SZ.last='play';szOpenSheet(null);
     if(on){SZ.S.date=on;const e=document.getElementById('szDate');if(e)e.value=on;const h=document.querySelector('.sz-sh .sz-st');if(h)h.textContent=grMd(on)+' '+grWd(on)}
     const p=document.getElementById('szPlace');if(p&&pl)p.value=pl;return}
   if(d.a==='szQkDay')q.k=d.k;else q.v=q.v===d.k?'':d.k;szQkSync()}
