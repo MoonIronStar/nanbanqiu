@@ -25,7 +25,7 @@ function aoChatHTML(p){const m=p.meet,tid=m.thread||null,uid=aoUid();
   return `<div class="ao-chat" id="aoChat">${tid?aoChatRows():''}</div>`
     +(shut?`<div class="ao-dock ao-say"><p class="ao-none">${shut}</p></div>`:`<div class="ao-dock ao-say"><form data-ao-chat><label><input id="aoChatIn" maxlength="200" value="${esc(AOC.draft)}" placeholder="和搭子们说一句" aria-label="和搭子们说一句" autocomplete="off" enterkeyhint="send"></label><button${AOC.draft.trim()?'':' disabled'}>发送</button></form></div>`)}
 async function aoChatSend(){const tid=AOC.tid,body=AOC.draft.trim();if(!tid||!body||AOC.sending)return;AOC.sending=true;
-  const k='ao-chat-'+tid,b={body},r=await aoApi('POST','/api/threads/'+tid+'/messages',b,NBQ_IDEM.key(k,b));NBQ_IDEM.done(k,r);AOC.sending=false;
+  const k='ao-chat-'+tid,b={body},r=await aoApi('POST','/api/threads/'+tid+'/messagez',b,NBQ_IDEM.key(k,b));NBQ_IDEM.done(k,r);AOC.sending=false;
   if(AOC.tid!==tid)return;
   if(!r.ok){toast(r.code==='login_required'?'登录已失效，请重新登录':apiErrText(r.code),{kind:'err'});return}   // 没发出去：字留着
   const i=document.getElementById('aoChatIn');if(AOC.draft.trim()===body){AOC.draft='';if(i){i.value='';i.parentNode.nextElementSibling.disabled=true}}aoChatLoad()}
