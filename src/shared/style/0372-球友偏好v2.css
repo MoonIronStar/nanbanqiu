@@ -23,3 +23,4 @@
 .pv-why button{height:32px;border-radius:999px;border:1px solid #E3E7E3;background:#fff;font:inherit;font-size:12.5px;padding:0 12px;cursor:pointer}
 .pv-why button.on{background:#5D645D;border-color:#5D645D;color:#fff}
 .pv-hurt .btn{margin-top:8px}.pv-pr b small{display:block;font-weight:400;font-size:12px;color:var(--mut)}
+.pv-how summary{cursor:pointer;color:var(--mut);font-size:13px;margin:6px 0}

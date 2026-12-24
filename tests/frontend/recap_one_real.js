@@ -86,7 +86,9 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     // 少遇到：有件不舒服的事 → 和谁有关
     await open(); if (!await count('.pv-oddl')) await tap('.rc.r1 [data-pv="odd"]');
     await tap('.rc.r1 [data-r1="upset"]'); await tap(`.rc.r1 [data-r1="who"][data-u="${TWO}"]`);
-    await tap('.pv-sheet [data-pv="less"]');
+    S.log.length = 0; await tap('.pv-sheet [data-pv="less"]');
+    T(tag('少遇到一键写服务器：没原因、不静音'), JSON.stringify(last('PUT /api/games/G1/recap').prefs[TWO]) === '{"pref":"less","reason":null,"mute":false}', last('PUT /api/games/G1/recap'));
+    await tap('.pv-sheet [data-pv="lesswhy"]');
     T(tag('面板：私信静音默认不勾、不舒服的入口收着'), await count('.pv-sheet .pv-mute.on') === 0 && await count('.pv-sheet .pv-hurt[hidden]') === 1, await text('.pv-sheet'));
     await tap('.pv-sheet [data-pv="why"][data-v="uncomfortable"]');
     T(tag('选「让我不舒服」：出现不再碰面和告诉我们'), await count('.pv-sheet .pv-hurt:not([hidden]) [data-pv="nomeet"]') === 1 && await count('.pv-sheet .pv-hurt:not([hidden]) [data-pv="tell"]') === 1, await text('.pv-sheet'));
