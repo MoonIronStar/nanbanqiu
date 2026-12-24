@@ -77,7 +77,7 @@ try {
   // 看球页里的真实按钮：先等按钮出来，点下去，等这次写入的响应回来（不然刷新会把请求掐掉）
   const aoHash = (pg, h) => pg.evaluate(h => { if (location.hash !== h) location.hash = h }, h);
   // 徽章庆祝（#bdgFx）随时可能盖满屏：和用户一样先点「收下了」再点下面的按钮
-  const aoClear = async pg => { for (let i = 0; i < 3 && await pg.$('#bdgFx'); i++) { await pg.click('#bdgFx [data-bfx="close"]', { timeout: 3000 }).catch(() => { }); await pg.waitForSelector('#bdgFx', { state: 'detached', timeout: 3000 }).catch(() => { }) } };
+  const aoClear = async pg => { for (let i = 0; i < 3 && await pg.$('#bdgFx'); i++) { await pg.evaluate(() => { const b = document.querySelector('#bdgFx [data-bfx="close"]'); if (b) b.click() }); await until(async () => !(await pg.$('#bdgFx')), 12) } };
   const aoSeen = pg => pg.evaluate(() => ({ hash: location.hash, top: (document.elementFromPoint(innerWidth / 2, innerHeight - 30) || {}).id || '', toast: (document.querySelector('#toast') || {}).textContent, st: typeof AOV !== 'undefined' && AOV.state,
     meet: typeof AOV !== 'undefined' && AOV.post && AOV.post.meet, view: ((document.getElementById('aoView') || {}).innerText || '').slice(0, 300) }));
   const aoWait = async (pg, sel) => { try { await pg.waitForSelector(sel, { timeout: 15000 }); return true } catch (_) { T('看球页出现 ' + sel, false, await aoSeen(pg)); return false } };
