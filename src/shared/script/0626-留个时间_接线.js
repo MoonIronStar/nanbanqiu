@@ -101,7 +101,7 @@ const AV_ACT={
   chat:b=>avOpenChat(b.dataset.g),
   booked:async b=>{const g=GAMES.find(x=>x.id===b.dataset.g);if(!g)return;
     if(typeof NBQ_NET!=='undefined'&&NBQ_NET){if(!await nbqEdit(g.id,{note:''}))return}else g.note='';
-    toast('已更新场地');render();avWebShell()?select(g.id):renderDetail()}
+    toast('已更新场地');render();if(!avWebShell()&&UI.detail)renderDetail()}
 };
 if(NBQ_AVAIL_ON){
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-av]');if(!b||b.disabled||!avOn())return;const f=AV_ACT[b.dataset.av];if(f){e.preventDefault();f(b)}});
