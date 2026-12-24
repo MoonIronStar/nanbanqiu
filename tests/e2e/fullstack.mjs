@@ -122,7 +122,7 @@ try {
       check: (pg, x) => pg.evaluate(keys => !!keys && keys.every(k => AV.sel.has(k)), x.av || null) },
     // 留个时间双人撮合：两个浏览器、两个账号各走自己的页面——我留时间 → 对方留同一个时间（配上）→ 对方在首页卡片点「想打」→ 我也点「想打」→ 建出私人单打局
     // 选第 6 天：第 3 天上午会被「退出已通过的球局」插的局（现在 +3 天、对方发起）占住，墨尔本 9–12 点跑必红
-    { name: '留个时间：双人撮合约成一局', act: async (pg, x) => {
+    { name: '留个时间：双人撮合约成一局', undone: true, act: async (pg, x) => {
         const save = async q => { await q.evaluate(() => avPick('status')); await q.waitForSelector('.av-sheet [data-av="save"]', { state: 'attached', timeout: 15000 })
           await q.evaluate(k => { const c = document.querySelector(`.av-sheet .av-cell[data-k="${k}"]`); if (!c.classList.contains('on')) c.click(); document.querySelector('.av-sheet [data-av="save"]').click() }, await q.evaluate(() => nbqAvailKey(avDay(6), 1)))
           await q.waitForFunction(() => !AV.saving && AV.sel.has(nbqAvailKey(avDay(6), 1)), null, { timeout: 15000 }) }
@@ -139,6 +139,21 @@ try {
           T('对方刷新后也看到约好的这一局', await until(() => p.pg.evaluate(async () => { await avLoad(true); return !!(AV.st.intro && AV.st.intro.game_id) })))
           T('对方页面无脚本错误', !p.perr.length, p.perr) } finally { await p.close(); await admin.query(`update users set invite_from = 'played' where id = $1`, [x.H]) } },
       check: (pg, x) => pg.evaluate(async () => { await avLoad(true); const i = AV.st && AV.st.intro; return !!(i && i.game_id) }) },
+    // 接上一条：发起人（先点想打的对方）订到原场 → 参加的人看到真实场名 → 参加的人退出 → 发起人首页不再写「碰上了」
+    { name: '留个时间：定场地后一人退出', act: async (pg, x) => {
+        x.avGame = await pg.evaluate(async () => { await nbqRefresh(); await avLoad(true); return AV.st.intro.game_id })
+        const tbd = q => q.evaluate(g => V(GAMES.find(x => x.id === g)).v.tbd === true, x.avGame)
+        T('定场地前两边都是「场地待定」', await tbd(pg))
+        const p = await x.partner(); try {
+          await p.pg.evaluate(async g => { await avLoad(true); avOpenGame(g) }, x.avGame)
+          await p.pg.waitForFunction(() => { const b = document.querySelector('[data-av="booked"]'); if (b) b.click(); return !!b }, null, { timeout: 15000 })
+          T('发起人点「订的就是」后库里不再是占位说明', await until(async () => (await admin.query('select note from games where id = $1', [x.avGame])).rows[0].note === null))
+          await pg.evaluate(() => nbqRefresh()); T('参加的人刷新后看到真实场名', !(await tbd(pg)))
+          await pg.evaluate(g => nbqLeave(g), x.avGame)
+          T('对方退出后发起人首页不再写「碰上了」', await until(() => p.pg.evaluate(async () => { await nbqRefresh(); await avLoad(true); return !AV.st.intro })))
+          T('发起人页面无脚本错误', !p.perr.length, p.perr) } finally { await p.close() } },
+      check: async (pg, x) => !!x.avGame && (await admin.query('select status from game_participants where game_id = $1 and user_id = $2', [x.avGame, x.H])).rows[0]?.status !== 'approved'
+        && pg.evaluate(async g => { await avLoad(true); const y = GAMES.find(z => z.id === g); return !(AV.st.intro && AV.st.intro.game_id === g) && (!y || y.note !== GAME_TBD) }, x.avGame) },
     // ---- 球场 social 的更正（持久化：提交进审核队列；后台改过再通过后，任何设备读到新值）。前台表单还没接，直接走页面里的接口层 ----
     { name: '球场活动：提交一条更正', act: async (pg, x) => { await admin.query(`update users set created_at = now() - interval '3 days' where id = $1`, [x.H]);   // 注册 24 小时内不收更正
         const r = await pg.evaluate(([v, no]) => NBQ_NET.call('POST', '/api/venues/suggest', { body: { venue_id: v, target: 'session', op: 'flag', session_no: no, changes: {}, evidence: { kind: 'club_confirmed', note: 'e2e 非会员现在 12 元' } } }), [x.V, x.SN]); T('更正提交成功', r.ok, r) },
@@ -159,7 +174,7 @@ try {
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     await admin.query('delete from blocks'); await admin.query('delete from user_clubs'); for (const t of ['impressions', 'noshow_reports', 'game_feel', 'player_prefs', 'player_pref_mutes', 'user_badges', 'reports']) await admin.query(`delete from ${t}`); await admin.query('delete from game_participants where user_id = $1 and game_id = $2', [H, G]);   // 两个文件各自从干净状态开始
     await admin.query('delete from user_rackets'); await admin.query('delete from invites'); await admin.query('delete from games where id <> all($1)', [[G, GF]]); await admin.query(`update users set gender = null, invite_from = 'all', wechat_id = null, email = null where id = $1`, [H]); await admin.query(`delete from events where event like 'racket_%'`);
-    await admin.query(`delete from sb_posts where scene = 'ao27'`); await admin.query(`update app_switches set is_on = false where key = 'off_ao_wall'`); await admin.query('delete from rate_hits'); await socialReset(); await admin.query('delete from avail_intros'); await admin.query('delete from avail_slots'); delete ctx0.av;
+    await admin.query(`delete from sb_posts where scene = 'ao27'`); await admin.query(`update app_switches set is_on = false where key = 'off_ao_wall'`); await admin.query('delete from rate_hits'); await socialReset(); await admin.query('delete from avail_intros'); await admin.query('delete from avail_slots'); delete ctx0.av; delete ctx0.avGame;
     const W = f.includes('Web'), ctx = await br.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
     const open = async (ctx, who = { sub: AH, e164: '61412345678', local: '0412 345 678' }) => {
     await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_avail', '1') } catch (_) { } });   // 「留个时间」的本机开关：页面脚本加载前就要在
