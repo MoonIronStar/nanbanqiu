@@ -79,6 +79,47 @@ jobs:
             echo "shadow #$n: $out"
           done
 
+  # 合并机器人（12-25，复盘 12-24 §11 T1，R042）：PR 带「自动合并」标签、不是草稿、tests 对它的头提交跑绿 → 用默认分支上的 pr_merge.sh --check 核对全部闸门；
+  #   全过才动。真合并要两样都在：仓库变量 NBQ_AUTOMERGE=on + 密钥 NBQ_MERGE_TOKEN（人的令牌；用 GITHUB_TOKEN 合并不会触发 main 上的 tests / smoke / 部署通知，所以不用它合）。
+  #   缺任一样 = 演练：只在 PR 上回一条「这个提交可以自动合并」（同一提交只回一次），不合并。红线 / 要独立复核 / 迁移没跑 / 描述没过，pr_merge.sh --check 本来就不过。
+  #   本作业的 GITHUB_TOKEN 只有读 + 写评论；不检出、不执行 PR 的代码（只 fetch 比对，和 shadow 作业一样）。
+  automerge:
+    if: (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'tests' && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency: { group: collab-board-automerge, cancel-in-progress: false }
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: 带「自动合并」标签且全绿的 PR → 合并（或演练）
+        env:
+          GH_TOKEN: '${{ github.token }}'
+          MERGE_TOKEN: '${{ secrets.NBQ_MERGE_TOKEN }}'
+          AUTOMERGE: '${{ vars.NBQ_AUTOMERGE }}'
+          RUN_SHA: '${{ github.event.workflow_run.head_sha }}'
+          REPO: '${{ github.repository }}'
+        run: |
+          set -u
+          git config user.email automerge@invalid && git config user.name automerge
+          for n in $(gh api "repos/$REPO/pulls?state=open&per_page=100" --jq '.[]|select(.draft==false and ([.labels[].name]|index("自动合并")))|.number'); do
+            sha=$(gh api "repos/$REPO/pulls/$n" --jq .head.sha) || continue
+            [ -z "$RUN_SHA" ] || [ "$sha" = "$RUN_SHA" ] || continue        # workflow_run：只看这次 tests 测的那个提交
+            if ! out=$(bash tools/pr_merge.sh "$n" --check 2>&1); then echo "#$n ${sha:0:7} 还不能合：$(echo "$out" | grep -m3 '❌' | tr '\n' ' ')"; continue; fi
+            if [ "$AUTOMERGE" = on ] && [ -n "$MERGE_TOKEN" ]; then
+              GH_TOKEN="$MERGE_TOKEN" bash tools/pr_merge.sh "$n" 2>&1 | tail -5
+            else
+              mark="<!-- nbq-automerge-dry:${sha:0:7} -->"
+              gh api "repos/$REPO/issues/$n/comments?per_page=100" --jq '.[].body' | grep -qF "$mark" && continue
+              gh api "repos/$REPO/issues/$n/comments" -f body="$mark
+          合并机器人（演练）：提交 ${sha:0:7} 的合并闸门全部通过，开了真合并就会自动压缩合并。现在是演练，没有合并，照常 bash tools/land_pr.sh $n。" >/dev/null && echo "#$n ${sha:0:7} 演练：可以合并"
+            fi
+          done
+
   # 主干动态（12-15，tools/lib/collab_feed.mjs）：做完的事自动在 #216 @ 对方——合进 main 的提交、正式发送程序部署、正式库迁移。
   #   看板只看开着的 PR，这些「已经做完」的事以前没人说，协作者会重复做或撞文件。只读事件载荷，不执行任何内容。
   feed:
