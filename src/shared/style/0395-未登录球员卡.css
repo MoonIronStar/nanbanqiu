@@ -1,0 +1,4 @@
+/* 未登录「我的」示例球员卡（NBQ_MEPV_ON）：淡、不可点 */
+.me-pv{opacity:.45;pointer-events:none;filter:saturate(.7);margin:12px auto 0;max-width:300px}
+.me-pv-t{margin:8px 0 4px;text-align:center;font-size:12px;color:var(--mut)}
+.me-pv .pc-no{visibility:hidden}
