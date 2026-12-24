@@ -81,7 +81,7 @@ function gcState0(c){const st=stateOf(c);return {st,cls:st==='host'||st==='appro
   tag:listSeatTag(c,st)||(st==='held'?'保留中':st==='invited'?'受邀':st==='pending'?'待确认':st==='full'?'已满':st==='rejected'?'没排上':st==='past'?'已结束':`缺${c.spots}`)}}
 function gcHTML(c){const{cls,tag}=gcState(c);
   return `<button class="gc ${cls}${UI.sel===c.id?' sel':''}" data-sel="${c.id}"><div class="gc-r1"><b class="num">${hm(c.start)}</b>${lt(c.start)}<span class="gc-d">${c.duration_min/60} 小时</span></div>
-    <div class="gc-v">${esc(c.v.short)}</div><div class="gc-m">${TYPE[c.game_type]} · <i class="gc-u">UTR </i>${lvl(c)}</div>
+    <div class="gc-v">${esc(c.v.short)}</div><div class="gc-m">${TYPE[c.game_type]} · ${LV_LAB==='UTR'?'<i class="gc-u">UTR </i>':''}${lvl(c)}</div>
     <div class="gc-f"><span class="dots">${listSeats(c)}</span><span class="tagx">${tag}</span></div></button>`}
 function gcRow(c){const{cls,tag}=gcState(c);return `<button class="gc row ${cls}${UI.sel===c.id?' sel':''}" data-sel="${c.id}"><b class="num">${hm(c.start)}</b>${lt(c.start)}<span class="v">${esc(c.v.short)}</span>${(m=>m?`<span class="dots">${m[0]}</span>`:'')(listSeats(c).match(/<i class="me[^"]*"><span>我<\/span><\/i>/))}<span class="l">${tag}</span></button>`}
 /* 同一格排序：我的 → 待确认 → 可申请（水平越接近、距离越近越靠前） → 已满 / 已结束 */

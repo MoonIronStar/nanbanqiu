@@ -99,7 +99,7 @@ const _rcRank=rank;rank=function(c){if(!ME)return _rcRank(c);return _rcRank(c)+(
 // ---------- 通知 ----------
 const _rcNtf=ntfText;ntfText=function(n){const g=GAMES.find(x=>x.id===n.game_id),f=U(n.from)||{name:''};
   if(n.kind==='recap'){const c=V(g),os=rcOthers(g,n.user_id),h=rcHero(g,n.user_id);const hl=h.hl.replace(/<[^>]+>/g,''),who=`和 ${os.slice(0,3).map(u=>U(u).name.split(' ')[0]).join('、')}`;return[`第 ${h.n} 场打完啦 🎾`,`${/ 月的第 /.test(hl)?who:hl} · ${c.v.short} ›`]}
-  if(n.kind==='follow_game'){const c=V(g),k=playedCount(n.user_id,n.from);return[`${f.name.split(' ')[0]} 发了一场新球局`,`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · UTR ${lvl(c)}${k?` · 一起打过 ${k} 场`:''} ›`]}
+  if(n.kind==='follow_game'){const c=V(g),k=playedCount(n.user_id,n.from);return[`${f.name.split(' ')[0]} 发了一场新球局`,`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · ${lvTag(c)}${k?` · 一起打过 ${k} 场`:''} ›`]}
   return _rcNtf(n)};
 if(typeof ntfOpen==='function'){const _rcOpen=ntfOpen;ntfOpen=function(n){if(n.kind==='recap'){n.read=true;rcOpen(n.game_id);return}return _rcOpen(n)}}
 const _rcUf=ufKeep;ufKeep=function(){_rcUf();rcTick()};

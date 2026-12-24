@@ -30,7 +30,7 @@ function filtersHTML(){
     <div class="lrow"><div class="sbx"><svg class="sbx-i"><use href="#i-pin"/></svg><input class="inp" id="fSub" value="${esc(LOC.label)}" placeholder="区名、邮编或中文名" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list"><div class="sbx-dd" id="fSubDD" hidden></div></div><button class="sqbtn" data-a="locAllow" title="使用当前位置"><svg><use href="#i-nav"/></svg></button></div>
     <div class="flab" style="margin-top:12px">距离 <b>${F.radius} km 内</b></div>
     <div class="opt eq" style="--n:5">${RADII.map(r=>`<button class="${F.radius===r?'on':''}" data-radius="${r}">${r}</button>`).join('')}</div></div></div>
-  <div class="fsec"><div class="flab">UTR</div><div class="opt eq" style="--n:5">${UB.map((b,i)=>`<button class="${F.levels.has(i)?'on':''}" data-flv="${i}">${b[2]}</button>`).join('')}</div></div>
+  <div class="fsec"><div class="flab">${LV_LAB}</div><div class="opt eq" style="--n:${UB.length}">${UB.map((b,i)=>`<button class="${F.levels.has(i)?'on':''}" data-flv="${i}">${b[2]}</button>`).join('')}</div></div>
   <div class="fsec"><div class="flab">玩法</div><div class="opt eq">${Object.entries(TYPE).map(([k,v])=>`<button class="${F.types.has(k)?'on':''}" data-fty="${k}">${v}</button>`).join('')}</div></div>
   <div class="fsec">${tagFilterHTML(t=>`<div class="flab">${t}</div>`)}</div>
   <div class="fres"><b>${list.length}</b>局 · ${list.reduce((s,c)=>s+Math.max(0,c.spots),0)} 个空位</div></div>`;
