@@ -12471,6 +12471,7 @@ insert into schema_migrations(version) values ('20270108_export_msg_visible') on
 insert into schema_migrations(version) values ('20270109_courts_council_20261221') on conflict do nothing;   -- 免费公共网球场：撤回只靠 OSM 的那批、改导入区政府确认的 16 处（数据迁移，正文见 server/migrations/20270109_courts_council_20261221.sql）
 insert into schema_migrations(version) values ('20270110_courts_carlson_dup') on conflict do nothing;   -- 公共球场：导入的 Carlson 和球友提交的重复，导入那个标为已合并（数据迁移，正文见 server/migrations/20270110_courts_carlson_dup.sql）
 insert into schema_migrations(version) values ('20270151_courts_council_20261223') on conflict do nothing;   -- 公共球场二期：区政府确认的 48 处（A 34 + B 14，数据迁移，正文见 server/migrations/20270151_courts_council_20261223.sql）
+insert into schema_migrations(version) values ('20270162_courts_fee_free_5') on conflict do nothing;   -- 公共球场二期：Hobsons Bay 4 处 + Fotheringham 改成免费（数据迁移，正文见 server/migrations/20270162_courts_fee_free_5.sql）
 
 -- 后台一键修地图单条数据（所有者 12-22：「只是删一条数据，需要这么多步骤……不需要人工 approve，一定要做到自动化流程」）：
 --   以前只有「待审核」的点能合并，已上线的重复点（如 20270110 的 Carlson）得写迁移、跑测试、等批准。现在后台直接点：
