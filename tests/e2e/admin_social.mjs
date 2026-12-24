@@ -96,7 +96,7 @@ try {
   const U = await user('阿甲'), sid = (await one(`select id from venue_sessions where no=$1`, [S.no])).id;
   const sugg = (op, changes, ev, ago) => one(`insert into venue_suggestions(venue_id, user_id, payload, origin, target, target_id, op, changes, evidence, base_rev, created_at)
     values ($1, $2, '{"v":2}', 'user', 'session', $3, $4, $5, $6, (select rev from venue_sessions where id=$3), now() - $7::interval) returning id`, [V, U.id, sid, op, JSON.stringify(changes), JSON.stringify(ev), ago]);
-  const g1 = await sugg('update', { fee_visitor: { old: null, new: 12 } }, { kind: 'club_confirmed', note: '门口贴的价目' }, '8 days');
+  const g1 = await sugg('update', { fee_visitor: { old: null, new: 12 }, level_text: { old: null, new: '中级以上' } }, { kind: 'club_confirmed', note: '门口贴的价目' }, '8 days');
   await reload(p); await goPage(p, 'review');
   T('球友提交带「称已向俱乐部确认」、超 7 天标红、备注可见', await until(async () => { const t = await txt(p, '#page'); return /称已向俱乐部确认/.test(t) && /超过 7 天没处理/.test(t) && /门口贴的价目/.test(t) }), (await txt(p, '#page')).slice(0, 600));
   await p.click('[data-scr="edit"] >> nth=0');
@@ -105,6 +105,7 @@ try {
   await p.click('[data-scr="save"]');
   const now = () => one(`select s.fee_visitor::float as fee, s.verified_at = mel_today() as today, to_char(t.start_time, 'HH24:MI') as start from venue_sessions s join venue_session_times t on t.session_id = s.id where s.id=$1`, [sid]);
   T('改后通过：费用、时间、核对日都写进活动', await until(async () => { const x = await now(); return x.fee === 15 && x.start === '19:30' && x.today }), await now());
+  T('表单里没有的建议字段照样写进去', (await one(`select level_text from venue_sessions where id=$1`, [sid])).level_text === '中级以上');
   const g2 = await sugg('flag', {}, { kind: 'other', note: '时间：停这次 ' + today }, '1 hour');
   await q(`delete from venue_session_dates`); await reload(p); await goPage(p, 'review');
   await until(() => has('[data-scr="stop"]')); answers.length = 0; answers.push(today); await p.click('[data-scr="stop"] >> nth=0');
