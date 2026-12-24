@@ -105,7 +105,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
       await pg.click('.softno .sn-go', { force: true }); await pg.settle(200); let x = await box();
       T(tag('婉拒弹层：没选就点「发给 TA」→ 不发请求，按钮上方说明'), S.log.length === 0 && x && x.bad && /先选一个理由/.test(x.pv), [S.log, x]);
       await pg.click('[data-sx="softNoPick"][data-v="level"]'); await pg.settle(200); x = await box();
-      T(tag('婉拒弹层：点理由只是选中（打勾、预览那句话），不发请求'), S.log.length === 0 && x.checked === 'level' && x.dis === 'false' && !x.bad && /水平更接近/.test(x.pv), [S.log, x]);
+      T(tag('婉拒弹层：点理由只是选中（打勾、按钮变可点），不发请求；没写话时不重复预览'), S.log.length === 0 && x.checked === 'level' && x.dis === 'false' && !x.bad && x.pv === '', [S.log, x]);
       await pg.click('[data-sx="softNoPick"][data-v="own"]'); await pg.settle(200); x = await box(); const foc = await pg.evaluate(() => document.activeElement && document.activeElement.id);
       T(tag('婉拒弹层：选「自己写一句」→ 输入框聚焦，没写字时按钮是灰的'), x.checked === 'own' && foc === 'snNote' && x.dis === 'true', [x, foc]);
       await pg.click('.softno .sn-go', { force: true }); await pg.settle(200); x = await box();

@@ -9,7 +9,7 @@ const SOFTNO_OLD={full:'known',friends:'known',next:'pass'};
 /* 12-24（用户真机反馈）：原来顶上一个输入框 + 三张「点了就发」的卡片——自己写的话没有发送入口；点卡片要等服务器回话加整页重读约 1 秒，期间没有任何反应，也没有确认。
  * 现在分两步：先选（四张单选卡，第四张「自己写一句」），下面一直有「发给 TA」按钮；没选、或选了自己写却没写，点按钮就在按钮上方说明，不再没反应。
  * 发送中：整张弹层变灰锁住、收键盘，250ms 后浮「发送中…」胶囊（ADR 0024，按钮上不写字）；成功才关弹层；失败留着，已写的话不丢，可以再点。
- * 后端只有 known | level | pass：「自己写一句」按 pass 发，写的话放 note（≤30）；按钮上方预览 TA 实际会看到的那句话（和 rejText 同一个拼法）。 */
+ * 后端只有 known | level | pass：「自己写一句」按 pass 发，写的话放 note（≤30）；写了话时按钮上方预览 TA 实际会看到的整句（和 rejText 同一个拼法）。 */
 const SN_OWN='own';
 const snOpt=(k,a,s)=>`<button role="radio" aria-checked="false" data-sx="softNoPick" data-v="${k}"><b>${a}</b><small>${s}</small></button>`;
 softNoHTML=function(g,uid){const u=U(uid),n=esc(u.name.split(' ')[0]);
@@ -28,7 +28,7 @@ function snSync(box,hint){const {f,nt,k}=snState(box),own=k===SN_OWN,ok=!!k&&(!o
   if(c)c.textContent=`${f?f.value.length:0}/30`;if(b)b.setAttribute('aria-disabled',String(!ok));
   if(!pv)return;pv.classList.toggle('bad',!!hint);
   if(hint){pv.textContent=hint;return}
-  if(!ok){pv.textContent='';return}
+  if(!ok||!nt){pv.textContent='';return}   // 只选了预设：卡片上已经写着 TA 会看到的话，不重复
   const x=SOFTNO.find(x=>x[0]===(own?'pass':k))||SOFTNO[SOFTNO.length-1];
   pv.textContent=`TA 会看到：「${x[2]}」${nt?` · ${snFirst(ME&&U(ME.id))}：「${nt}」`:''}`}
 function snPick(el){const box=el.closest('.softno');if(!box||box.classList.contains('busy'))return;box.dataset.k=el.dataset.v;
