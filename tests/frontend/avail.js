@@ -184,6 +184,11 @@ async function run(web) {
     t('聊天里给两个球场', !!has, await txt('.av-courts'));
     if (has) { await click('.av-courts button'); t('点球场只预填，不发送', await pg.evaluate(() => (document.getElementById('cxIn') || {}).value) === '场地定 甲球场，可以吗？') }
   }
+  // —— 两次读交错：先发的后到，不能盖掉后发的结果 ——
+  await reset();
+  t('旧的读晚到不盖新的', await pg.evaluate(async () => { const get = AV.net.get, old = { day: avDay(2), part: 2 }; let release;
+    AV.net.get = () => new Promise(r => { release = () => r({ ok: true, data: { off: false, slots: [old], last: [], intro: null, gone: null } }) });
+    const first = avLoad(true); AV.net.get = get; FAKE.state.slots = []; await avLoad(true); release(); await first; return AV.sel.size === 0 }));
   t('球局数据没少', await pg.evaluate(() => GAMES.length) >= keep);
   t('页面没有报错', !errs.length, errs.slice(0, 4));
   await b.close();
