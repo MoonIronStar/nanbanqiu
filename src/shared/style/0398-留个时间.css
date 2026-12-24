@@ -59,6 +59,7 @@
 .av-cell.off{background:none;cursor:default;opacity:.5}
 .av-cell.busy{background:var(--gs,#e6f2eb);color:var(--g);font-size:10px;cursor:default}
 .av-sheet .btn-link{height:44px;min-height:44px}
+.av-sheet .btn-p+.btn-s{margin-top:10px}
 .av-sheet .btn-p:disabled{background:var(--bg,#f2f4f2);color:var(--mut,#667085);cursor:default}
 .av-lock{display:flex;justify-content:center;align-items:center;gap:6px;margin:8px 0 12px;font-size:12px;color:var(--mut,#667085);text-align:center}
 .av-lock .av-ic{width:14px;height:14px}

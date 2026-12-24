@@ -194,6 +194,7 @@ async function run(web) {
     await pg.evaluate(i => { FAKE.state.intro = { ...i, mine: null } }, intro); await load();
     await click('[data-av="intro"]'); await click('.av-sheet [data-av="yes"]');
     const h = await txt('.av-sheet') || '', has = !!(await pg.$('.av-sheet [data-av="allow"]'));
+    if (st === 'ask') t('两个按钮之间留缝，不会误点', await pg.evaluate(() => document.querySelector('.av-sheet .btn-s').getBoundingClientRect().top - document.querySelector('.av-sheet [data-av="allow"]').getBoundingClientRect().bottom >= 8));
     if (st === 'ask' || st === 'need_install') t(`想打之后（${st}）：停在「记下了」给按钮`, /记下了/.test(h) && has, h);
     else t(`想打之后（${st}）：不多弹`, !(await pg.$('#sheet.show .av-sheet,#mbg.show .av-sheet')), h);
     if (web) { await click('[data-av="wait"]'); t('电脑端：说清楚回音在哪看', /首页/.test(await txt('.av-sheet') || ''), await txt('.av-sheet')) }
