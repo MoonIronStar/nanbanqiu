@@ -11,6 +11,11 @@ me=$(gh api user --jq .login 2>/dev/null || echo "")
 nd=$(gh api "repos/$(node tools/lib/repo.mjs)/pulls?state=open&per_page=100" --jq "[.[]|select(.draft==false and .user.login==\"$me\")]|length" 2>/dev/null || echo "?")
 [ -n "$me" ] || nd="?"
 [ "$nd" = "?" ] || [ "$nd" -lt 2 ] || echo "⚠️ 你已有 $nd 个非草稿 PR（每人上限 2）：先合并 / 转草稿 / 关掉旧的，再开新的"
+# 12-24（复盘 L1，台账 R034）：草稿也算在制品，叠层看深度。开着的 PR 超过 100 个时一页取不全，按页取（不用 --paginate：会静默只取第一页）
+if [ -n "$me" ]; then
+  pp=$(for pg in 1 2 3 4 5; do gh api "repos/$(node tools/lib/repo.mjs)/pulls?state=open&per_page=100&page=$pg" 2>/dev/null || printf '[]'; echo; done | node -e 'let t="";process.stdin.on("data",d=>t+=d).on("end",()=>{const a=[];for(const m of t.split(/\n(?=\[)/))try{a.push(...JSON.parse(m))}catch{};console.log(JSON.stringify(a))})')
+  printf '%s' "$pp" | node tools/lib/wip_stale.mjs --gate "$me" || { echo "❌ 在制品超限（NBQ_WIP_MODE=block）：先收尾；确需开新的写 NBQ_WIP_OVER=\"原因\" 再跑"; exit 3; }
+fi
 # 11-19（#410 试点 ⑥）：脚本 / 工作流件数余量（满了就要并入现有文件，别等 doc_budget 在提交时才报错）
 node tools/doc_budget.mjs --counts 2>/dev/null | grep "^余量" || true
 # 11-17：开工前自动查「这件事有人做过 / 在做吗」（省 token：重复劳动是最大的浪费；不拦，只摆出来）
