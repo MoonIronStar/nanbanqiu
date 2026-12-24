@@ -32,6 +32,7 @@
 | avail_nudge | 留个时间 | C | 首页提示条：出现 / 点开 / 关掉 | act(shown/tap/dismiss) |
 | avail_intro | 留个时间 | C | 打开引荐弹层 | |
 | avail_answer | 留个时间 | C | 回答引荐 | a(yes/no/withdraw), made(0/1) |
+| avail_found | 留个时间 | C | 保存后「正好有一场」弹层：出现 / 点看看 | act(shown/view) |
 | avail_notify | 留个时间 | C | 开 / 关推荐提醒 | on(0/1) |
 | analytics_off | 隐私 | C | 关闭使用数据（发完这一条后停止） | — |
 | analytics_on | 隐私 | C | 重新打开使用数据 | — |

@@ -12,7 +12,7 @@ export const ANYTIME = new Set(['request', 'approved', 'rejected', 'full', 'play
 export const LOW = new Set(['recap', 'follow_game', 'badge', 'levelup', 'reopen', 'invite_expired', 'noshow', 'account_status', 'sb_ball', 'sb_reply', 'sb_reply_to', 'map_ok', 'map_no', 'avail_hit', 'avail_intro']);   // 场边互动（第七批 S2b+）、地图审核结果（ADR 0033）：夜里顺延到 8 点
 export const GO = new Set(['soon', 'game_cancelled', 'changed', 'postponed']);
 // 邮件只发三类
-export const EMAIL_KIND = { request: 'request', approved: 'result', rejected: 'result', full: 'result', expired: 'result', changed: 'change', game_cancelled: 'change', postponed: 'change' };
+export const EMAIL_KIND = { request: 'request', avail_game: 'result', approved: 'result', rejected: 'result', full: 'result', expired: 'result', changed: 'change', game_cancelled: 'change', postponed: 'change' };
 export const EMAIL_RANK = { change: 0, result: 1, request: 2 };
 // 推送服务那边攒着的最长时间（秒）：手机关机 / 没信号时，推送服务会等设备上线再投；过了这个时间就别再送了（「30 分钟后开打」第二天才响就是笑话）
 export const TTL_DEFAULT = 6 * 3600, TTL_BY_KIND = { soon: 25 * 60, unfilled: 3600 };
@@ -66,6 +66,7 @@ export function staleReason(n, ctx, now) {
   if (ctx.blocked) return 'blocked';
   if (ctx.chat?.left || (n.kind === 'watch_join' && ctx.joinerLeft)) return 'left_group';   // 看球约看组：已退组 / 被移出
   if (ctx.sb && ctx.sb.stale) return ctx.sb.stale;   // 场边：发布 / 回复被删或被隐藏（数据库 sb_notif_stale）
+  if (ctx.avail && ctx.avail.muted) return 'avail_off';   // 熄灭了 / 本人关了推荐提醒：排着队的也不推
   if (n.kind === 'avail_intro' && ctx.avail && ctx.avail.stale) return 'intro_ended';
   const g = ctx.game;
   if (g) {
@@ -141,6 +142,7 @@ export function pushText(n, ctx) {
 export function emailSubject(kind, items, ctx) {
   const w = when(ctx.game, ctx.userTz), n = items.length;
   if (kind === 'request') return n > 1 ? `又有 ${n} 位球友申请加入你 ${w} 的球局` : `${ctx.actorName || '有球友'} 申请加入你 ${w} 的球局`;
+  if (kind === 'result' && items.some(x => x.kind === 'avail_game')) return `约好了：${w}`;
   if (kind === 'result') return items.some(x => x.kind === 'approved') ? `你的申请通过了：${w}` : `这局没排上：${w}`;
   return items.some(x => x.kind === 'game_cancelled') ? `球局取消了：${w}` : items.some(x => x.kind === 'postponed') ? `球局顺延了 1 小时：${w}` : `球局有改动：${w}`;
 }
