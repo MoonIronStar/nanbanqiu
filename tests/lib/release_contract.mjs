@@ -19,9 +19,16 @@ export function mergeContract(base, parts) {
   if (errs.length) throw new Error('release_contract.d 登记冲突：\n' + errs.join('\n'));
   return out;
 }
+// 12-25（#1885 复核 ①）：哪个文件 JSON 写坏、顶层不是对象，报错直接写出文件名（原来只有一句 JSON 报错，不知道是哪个小文件）
+const kind = v => v === null ? 'null' : Array.isArray(v) ? '数组' : typeof v;
+function readPart(file, label) {
+  let v; try { v = JSON.parse(fs.readFileSync(file, 'utf8')) } catch (e) { throw new Error(`${label}：JSON 格式错（${e.message}）`) }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error(`${label}：顶层不是对象（是${kind(v)}），要写成 {"flags":{…}} 这样`);
+  return v;
+}
 export function loadReleaseContract(root = ROOT) {
   const spec = path.join(root, 'tests', 'spec'), dir = path.join(spec, 'release_contract.d');
-  const base = JSON.parse(fs.readFileSync(path.join(spec, 'release_contract.json'), 'utf8'));
+  const base = readPart(path.join(spec, 'release_contract.json'), 'tests/spec/release_contract.json');
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.json')).sort() : [];
-  return mergeContract(base, files.map(f => [f, JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))]));
+  return mergeContract(base, files.map(f => [f, readPart(path.join(dir, f), `tests/spec/release_contract.d/${f}`)]));
 }
