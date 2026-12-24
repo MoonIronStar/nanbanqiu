@@ -25,7 +25,7 @@ const fake = () => {
       if (body.answer === 'yes') i.mine = 'yes'; else { FAKE.state.intro = null }
       return { ok: true, data: body.answer === 'yes' ? { game_id: null } : {} };
     },
-    put: async (p, body) => { FAKE.log.push(['put', p, body]); if (p === '/api/avail/notify') { if (FAKE.fail) return { ok: false, status: 500, code: 'server' }; FAKE.state.notify = body.on; return { ok: true, data: { notify: body.on } } } if (FAKE.fail) return { ok: false, status: 500, code: 'server' }; FAKE.state.slots = body.slots; return { ok: true, data: { matched: 0 } } },
+    put: async (p, body) => { FAKE.log.push(['put', p, body]); if (p === '/api/avail/notify') { if (FAKE.fail) return { ok: false, status: 500, code: 'server' }; FAKE.state.notify = body.on; return { ok: true, data: { notify: body.on } } } if (FAKE.fail) return { ok: false, status: 500, code: 'server' }; FAKE.state.slots = body.slots; if (FAKE.match) { FAKE.state.intro = FAKE.match; return { ok: true, data: { matched: 1 } } } return { ok: true, data: { matched: 0 } } },
   };
 };
 
@@ -181,6 +181,42 @@ async function run(web) {
     t(`记下了（${st}）`, /好的，记下了/.test(h) && (label ? h.includes(label) : !(await pg.$('.av-sheet [data-av="allow"]'))), h);
     await pg.evaluate(() => { avClose(); pushState = PST }); await pg.settle(300);
   }
+
+  // —— 当场配上：直接给引荐，不说「有合适的告诉你」 ——
+  await reset(); await pg.evaluate(() => { api.list = L }); await load();
+  await pg.evaluate(async i => { FAKE.match = { ...i, mine: null }; await avPut(new Set([nbqAvailKey(i.day, i.part)]), 'pick') }, intro); await pg.settle(600);
+  let m = await txt('.av-sheet') || '';
+  t('存完当场配上：直接打开引荐', /也能打/.test(m) && /想打/.test(m) && !/记下了/.test(m), m);
+  await pg.evaluate(() => { avClose(); FAKE.match = null }); await pg.settle(300);
+  // —— 点了想打还收不到推送：给开通知的办法；开着的只弹一句 ——
+  for (const st of web ? ['unsupported'] : ['ask', 'need_install', 'subscribed']) {
+    await reset(); await pg.evaluate(s => { window.PST = window.PST || pushState; pushState = () => s }, st);
+    await pg.evaluate(i => { FAKE.state.intro = { ...i, mine: null } }, intro); await load();
+    await click('[data-av="intro"]'); await click('.av-sheet [data-av="yes"]');
+    const h = await txt('.av-sheet') || '', has = !!(await pg.$('.av-sheet [data-av="allow"]'));
+    if (st === 'ask' || st === 'need_install') t(`想打之后（${st}）：停在「记下了」给按钮`, /记下了/.test(h) && has, h);
+    else t(`想打之后（${st}）：不多弹`, !(await pg.$('#sheet.show .av-sheet,#mbg.show .av-sheet')), h);
+    if (web) { await click('[data-av="wait"]'); t('电脑端：说清楚回音在哪看', /首页/.test(await txt('.av-sheet') || ''), await txt('.av-sheet')) }
+    await pg.evaluate(() => { avClose(); pushState = PST }); await pg.settle(300);
+  }
+  // —— 现成局优先：记下出现和点看看 ——
+  await reset(); await load();
+  const ev = await pg.evaluate(async () => { const got = []; const T0 = track; track = (n, p) => got.push(n + ':' + (p && p.act || '')); const F0 = nbqAvailFit; nbqAvailFit = () => GAMES[0];
+    await avPut(new Set([nbqAvailKey(avDay(3), 2)]), 'pick'); document.querySelector('.av-sheet [data-av="view"]').click(); track = T0; nbqAvailFit = F0; return got });
+  t('现成局弹层：出现和点看看都记', ev.includes('avail_found:shown') && ev.includes('avail_found:view'), ev);
+  await pg.evaluate(() => { avClose(); typeof closeDetail === 'function' && UI.detail && closeDetail() }); await pg.settle(400);
+  // —— 点推送直达：不停在通知页 ——
+  if (!web) {
+    await reset(); await pg.evaluate(i => { FAKE.state.intro = { ...i, mine: null } }, intro); await load();
+    await pg.evaluate(i => { NOTIFS.unshift({ id: 9901, user_id: ME.id, kind: 'avail_intro', from: i.other.id, at: Date.now() }); go('me'); nbqOpenFromPush(true, null, 9901) }, intro); await pg.settle(900);
+    t('点推送：直接打开引荐', /也能打/.test(await txt('.av-sheet') || '') && await pg.evaluate(() => UI.tab === 'disc'), await txt('.av-sheet'));
+    await pg.evaluate(() => { avClose(); NOTIFS.splice(NOTIFS.findIndex(n => n.id === 9901), 1) }); await pg.settle(300);
+  }
+  // —— 约好以后：进过聊天就不再催 ——
+  await reset(); await pg.evaluate(i => { FAKE.state.intro = { ...i, mine: 'yes', game_id: GAMES[0].id } }, intro); await load();
+  t('约好了：先提定场地', /定场地/.test(await txt('[data-av="chat"].av-card') || ''), await txt('.av-host'));
+  await click('[data-av="chat"].av-card'); await pg.evaluate(() => { typeof closeSheet === 'function' && closeSheet(); UI.detail && closeDetail(); render() }); await load();
+  t('进过聊天：只说进聊天', /进聊天/.test(await txt('[data-av="chat"].av-card') || '') && !/差一个球场|定场地/.test(await txt('[data-av="chat"].av-card') || ''), await txt('.av-host'));
 
   // —— 没登录：先选时间，保存时才要登录，选的不丢 ——
   await reset(); await load();

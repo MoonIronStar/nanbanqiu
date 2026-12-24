@@ -52,13 +52,16 @@ async function avPut(set,from){
     AV.saving=false;if(end)end(r.ok);
     if(!r.ok){AV.fail=true;avRedraw();if(AV.sheet!=='pick')toast(apiErrText(r.code));return done(false)}
     AV.sel=new Set(set);avEv('avail_save',{n:set.size,matched:r.data.matched?1:0});
-    AV.at=0;await avLoad(true);done(true);avSaved(set,before,from)};
+    AV.at=0;await avLoad(true);done(true);avSaved(set,before,from,!!r.data.matched)};
     set.size?pactGate(run):run()})}
-function avSaved(set,before,from){
+// 存完给什么：现成局优先 → 当场配上了直接给引荐 → 第一次给「记下了」→ 其余只提示一句
+function avSaved(set,before,from,matched){
   AV.nudgeDay=null;AV.moment=null;
   if(!set.size){avClose();toast('已清除');avPaint();return}
   const g=nbqAvailFit(GAMES.map(V),new Set([...set].filter(k=>!before.has(k))),ME,+NOW,avIso,avHour);
-  if(g){AV.found=g.id;avOpenSheet('found')}else if(!before.size)avOpenSheet('saved');else{avClose();toast(from==='pick'?'已保存':'记下了')}
+  const i=matched&&avIntro();
+  if(g){AV.found=g.id;avEv('avail_found',{act:'shown'});avOpenSheet('found')}else if(i&&!i.game_id&&!i.mine){avEv('avail_intro',{});avOpenSheet('intro')}
+  else if(!before.size)avOpenSheet('saved');else{avClose();toast(from==='pick'?'已保存':'记下了')}
   avPaint()}
 // 推荐提醒单独开关（关了首页照样看得到，只是不发通知）：先改画面，没存上再改回来
 async function avNotify(){if(!ME||!AV.st||AV.st.notify===undefined||AV.noting)return;const on=!AV.st.notify;AV.noting=true;AV.st.notify=on;avRedraw();
@@ -73,5 +76,7 @@ async function avAnswer(a){const i=avIntro();if(!i||AV.saving)return;
     avEv('avail_answer',{a,made:r.data.game_id?1:0});AV.at=0;
     if(r.data.gone){await avLoad(true);avOpenSheet('gone');return}
     avClose();if(r.data.game_id){if(typeof nbqRefresh==='function')await nbqRefresh();await avLoad(true);avOpenChat(r.data.game_id);return}
-    await avLoad(true);toast(a==='yes'?'记下了':a==='no'?'好，对方不会知道':'已撤回')};
+    await avLoad(true);
+    if(a==='yes'&&avAsk()){avOpenSheet('wait');return}   // 收不到回音的人：这时候给开通知的办法
+    toast(a==='yes'?'记下了':a==='no'?'好，对方不会知道':'已撤回')};
   a==='yes'?pactGate(send):send()}
