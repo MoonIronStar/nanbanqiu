@@ -122,6 +122,19 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       fresh(); apply({ played: 19, hosted: 0, kudos: 33 }); RCQ.length = 0;
       apply({ played: 20, hosted: 1, kudos: 33 }, 3); o.lvSoon = lvQ();
       apply({ played: 20, hosted: 1, kudos: 33 }, 50); o.lvLater = lvQ();
+      // 库里算好的其余数字（P0b 的 u.stats）和等级同口径：含 48 小时内的球，也要扣掉再判断
+      const v2 = Object.values(VEN).find(v => v.surface !== 'synthetic').id;
+      const full = (played, level, n) => ({ played, hosted: 0, kudos: 33, level, stats: { played, hosted: 0, kudos: 33, level, night: n - 5, early: n - 5, surfaces: n - 7, clubs: n - 5, partner: n, streak: n - 6, noshow: 0, noshow_recent: 0, late: 0, mates: 20, top_venue_id: v2 } });
+      const applyG = (meSt, ago) => { nbqClear();
+        const games = ago.map((h, i) => nbqFromGame({ id: 'k' + i, host_id: 'pal', venue_id: v2, starts_at: Date.now() - h * 36e5, duration_min: 60, status: 'open', game_type: 'singles', capacity: 2, utr_min: 4, utr_max: 6 }));
+        const parts = ago.flatMap((h, i) => ['me', 'pal'].map(u => nbqFromPart({ game_id: 'k' + i, user_id: u, role: u === 'pal' ? 'host' : 'player', status: 'approved' })));
+        nbqApply({ ok: true, registered: true, me: 'me', users: { me: card('me', meSt), pal: card('pal', { played: 40, hosted: 3, kudos: 7 }) }, venues: Object.values(VEN), games, parts, badges: [], invites: [], blocked: [] });
+        BDG_T = 0; bdgCheck(true) };
+      const EXTRA = ['night', 'early', 'surface', 'explorer', 'partner', 'streak'], extra = () => EXTRA.filter(c => bdgPending().includes(c));
+      fresh(); applyG(full(18, 1, 9), []); RCQ.length = 0;
+      applyG(full(20, 2, 10), [20, 32]); o.exSoon = [extra(), lvQ(), EXTRA.filter(got)];   // 20 小时前 = 晚场，32 小时前 = 早场
+      o.exShown = [stats('me').night, stats('me').streak, stats('me').lv];
+      applyG(full(20, 2, 10), [68, 80]); o.exLater = [extra(), lvQ()];
       BDG_PERSIST = false; return o });
     T(`${f} cel48：刚打完不按服务器数字弹徽章`, r.base.length === 0 && r.soon.length === 0, [r.base, r.soon]);
     T(`${f} cel48：显示的场次照常`, String(r.shown) === '10,10', r.shown);
@@ -130,6 +143,9 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T(`${f} cel48：基线那次的第一场满 48 小时后照常庆祝`, r.firstLater.includes('first'), r.firstLater);
     T(`${f} cel48：基线那次老成就仍静默`, r.old[0].length === 0 && r.old[1] && r.old[2], r.old);
     T(`${f} cel48：等级庆祝也延后`, r.lvSoon.length === 0 && String(r.lvLater) === '1', [r.lvSoon, r.lvLater]);
+    T(`${f} cel48：库里的连续周、晚场等六项和等级，48 小时内的球不算`, r.exSoon.every(x => x.length === 0), r.exSoon);
+    T(`${f} cel48：上面这些的显示数字照常`, String(r.exShown) === '5,4,1', r.exShown);
+    T(`${f} cel48：满 48 小时后六项和等级照常庆祝`, r.exLater[0].length === 6 && String(r.exLater[1]) === '1', r.exLater);
     T(`${f} cel48：无脚本错误`, errs.length === 0, errs); await ctx.close();
   }
   await b.close(); console.log(`server_stats: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
