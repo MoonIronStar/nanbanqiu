@@ -9,7 +9,7 @@ function bdgWall(s,uid,title){const tip=b=>title?` title="${esc(b.desc)}"`:'';
   if(!(typeof NBQ_MOMENTS_ON!=='undefined'&&NBQ_MOMENTS_ON))return `<div class="bdgrid">${s.badges.map(b=>`${bdgCell(b,uid,tip(b))}<span>${b.got?b.desc:b.val+'/'+b.target}</span>${b.got?'':`<div class="pg"><i style="width:${b.val/b.target*100}%"></i></div>`}</div>`).join('')}</div>`;
   return BDG_ZONES.map(([z,codes])=>`<div class="bdz">${z}</div><div class="bdgrid">${codes.map(c=>s.badges.find(b=>b.code===c)).filter(Boolean).map(b=>`${bdgCell(b,uid,tip(b))}<span>${b.desc}</span></div>`).join('')}</div>`).join('')}
 if(typeof NBQ_MOMENTS_ON!=='undefined'&&NBQ_MOMENTS_ON){const k=BADGES.find(x=>x[0]==='streak');if(k){k[1]='连着四周见到你';k[2]='连续 4 周都在球场'}}
-// 方案 §7 新增的 7 枚（迁移 20270160 放进 api_badges_claim 白名单）。仪式由时刻卡负责，这里只静默记录：老球友一次多出几枚也不补弹
+// 方案 §7 新增的 7 枚（迁移 20270210 放进 api_badges_claim 白名单）。仪式由时刻卡负责，这里只静默记录：老球友一次多出几枚也不补弹
 const BDG_NEW=['five','first_host','first_kind','warm','newbie_friend','first_pin','mapper'];
 if(typeof NBQ_MOMENTS_ON!=='undefined'&&NBQ_MOMENTS_ON){
   const mine=(uid,f)=>!!ME&&uid===ME.id&&MOM.list.some(f)?1:0;   // 后四枚只认服务器给本人的时刻
