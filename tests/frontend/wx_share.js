@@ -56,7 +56,7 @@ const FAKE = '2026-10-14T13:10:00+11:00';
     T(`${name}：${wantBar ? '演示里的模拟微信顶栏照常显示' : '没有第二层 ✕ / ··· 顶栏，也没给它留位置'}`, wantBar ? (x.env === 'wechat' && x.bar !== 'none' && x.wx === '44px') : (x.env === 'wechat' && x.bar === 'none' && x.wx === '0px'), x);
     if (!wantBar) { T('微信手机：顶部提示条仍在，引导去 Safari', x.tip, x);
       const tx = await pg.evaluate(() => ({ tip: document.querySelector('.wxtip').textContent }));
-      T('提示条文案：用 Safari 打开 / 不再弹提示', /Safari/.test(tx.tip) && /不再弹提示/.test(tx.tip), tx) }
+      T('提示条文案：用 Safari 打开 / 可接收通知', /Safari/.test(tx.tip) && /可接收通知/.test(tx.tip), tx) }
     await ctx.close();
   }
   // 分享页载入应用后，标题 / og 不能被应用改回通用的（会执行脚本的抓取方先看到球局标题、随后被覆盖）

@@ -18,7 +18,7 @@ const NBQ_ENV=nbqEnvOf(typeof location!=='undefined'?location.hostname:'');
 const SB_CFG=NBQ_ENV==='staging'?SB_STAGING:NBQ_ENV==='none'?{url:'',key:''}:SB_REAL;
 const SB_ERR_MAP={over_sms_send_rate_limit:'otp_too_fast',over_request_rate_limit:'rate_limited',otp_expired:'otp_wrong',otp_disabled:'sms_failed',sms_send_failed:'sms_failed',phone_provider_disabled:'sms_failed',validation_failed:'otp_wrong',invalid_credentials:'otp_wrong',user_banned:'account_banned'};
 // 只有登录这一步用得到的提示（不在后端接口的错误码表里）；其余沿用 apiErrText
-const SB_TXT={sms_paused:'短信验证码暂时停发，请稍后再试',otp_wrong:'验证码不对或已过期，请重新输入',sms_failed:'短信暂时发不出去，请稍后再试',sms_quota:'验证码发送人数较多，暂时发不出去，请过一会儿再试',network:'网络不通，请检查后再试'};
+const SB_TXT={sms_paused:'短信验证码暂时停发，请稍后再试',otp_wrong:'验证码不对或已过期，请重新输入',sms_failed:'短信发送失败，请稍后再试',sms_quota:'短信发送失败，请稍后再试',network:'无网络连接，请检查后重试'};
 const SB_PROF_KEYS=['name','last','ntrp','home_club_ids','gender','adult_confirmed_at','terms_version','privacy_version'];
 function sbAuthMake(cfg,io){
   const K='nbq_sb',base=()=>String(cfg.url||'').replace(/\/+$/,'');
@@ -149,7 +149,7 @@ function sbaWaiting(){return SBA_WAIT&&!ME&&typeof NBQ_NET!=='undefined'&&!!NBQ_
 function sbaHandoff(){if(!SBA_HO||SBA_HO_BUSY||!SBA.on())return false;if(SBA.session()){SBA_HO=null;return false}
   SBA_HO_BUSY=true;const code=SBA_HO;
   SBA.redeem(code).then(r=>{SBA_HO_BUSY=false;if(r.ok||r.code==='handoff_invalid'||r.code==='has_session'){SBA_HO=null;try{localStorage.setItem('nbq_ho_done',code)}catch(_){}}   // 有了确定的结果（成功 / 码不对 / 用过 / 过期）才记下这个码、以后不再试；没连上、限次、服务器忙、版本太旧（426）这些不算——码还没用掉，留着回到前台时再试，不能白白烧掉（11-14 独立复核）
-    if(!r.ok&&r.code==='handoff_invalid'&&typeof toast==='function')toast('这次没能自动登录，请登录一次');
+    if(!r.ok&&r.code==='handoff_invalid'&&typeof toast==='function')toast('自动登录失败，请重新登录');
     if(r.ok){SBA_TRY=0;SBA_HO_OK=true;sbaRestore()}else if(typeof render==='function')render()});
   return true}
 function sbaWaitHTML(){return '<div class="empty"><b>正在恢复登录…</b></div>'}   // 恢复中各处「需要登录」的区域画这个，不要画登录按钮

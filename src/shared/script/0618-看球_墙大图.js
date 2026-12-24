@@ -47,7 +47,7 @@ async function aowDo(b){const k=b.dataset.do,p=AOW.posts.find(x=>x.id===b.datase
   const r=k==='del'?await aoApi('DELETE','/api/sideline/posts/'+p.id):k==='report'?await aoApi('POST','/api/reports',{target_type:'sb_post',target_id:p.id,reason:'photo',via:'sideline'})
     :k==='hide'?await aoApi('POST','/api/sideline/posts/'+p.id+'/hide',{reason:'none'}):await aoApi('POST','/api/blocks',{user_id:p.user_id});
   if(!r.ok&&r.code!=='report_duplicate'){toast(apiErrText(r.code),{kind:'err'});return}
-  toast(k==='del'?'已删除':k==='report'?'已收到，照片先收起来':'好的，不再给你看');
+  toast(k==='del'?'已删除':k==='report'?'已收到，照片已隐藏':'已隐藏');
   AOW.posts=AOW.posts.filter(x=>k==='block'?x.user_id!==p.user_id:x.id!==p.id);AOW.pend=AOW.pend.filter(x=>k==='block'?x.user_id!==p.user_id:x.id!==p.id);AOW.v=null;aowShut();aowPaint();aowTick(500)}
 function aowAct(k,el){const p=aowCur();
   if(k==='x')aowShut();else if(k==='more')aowMenu(p);else if(k==='pause'){AOV2.paused=!AOV2.paused;aowShow()}

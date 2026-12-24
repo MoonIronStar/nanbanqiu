@@ -13,7 +13,7 @@ function openSafety(){openSheet(`<div class="center"><div class="bigic" style="b
   ${pactHTML(false)}<div class="pact-t2">见面安全</div><ul class="tips"><li><i>🏟</i><div>在公开球场见面<small>第一次约球选白天或灯光充足的时段，不去私人住所</small></div></li>
     <li><i>📍</i><div>把球局链接发给朋友或家人<small>让他们知道你在哪、和谁打球</small></div></li>
     <li><i>🔒</i><div>保护个人信息<small>不需要提前转账，不透露住址、证件等信息</small></div></li>
-    <li><i>🚪</i><div>感觉不对，随时离开<small>取消参加不需要理由，也不会被记录</small></div></li>
+    <li><i>🚪</i><div>如感不适可随时离开<small>取消参加不需要理由，也不会被记录</small></div></li>
     <li><i>🚫</i><div>遇到骚扰或不当行为<small>点对方头像 → 屏蔽或举报，我们会在 24 小时内处理</small></div></li>
     <li><i>🆘</i><div>紧急情况请拨打 000<small>澳大利亚报警 / 救护 / 消防</small></div></li></ul>
   <a class="btn btn-s" href="${reportMail()}"><svg><use href="#i-mail"/></svg>举报邮箱 safety@nanbanqiu.app</a>`,true)}
@@ -42,7 +42,7 @@ let GEO_DENIED_SHOWN=false;
 function openGeoDenied(){if(GEO_DENIED_SHOWN)return;GEO_DENIED_SHOWN=true;const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1);
   // 两步：序号 + 竖线串起；第一步一行字，第二步「路径标签 + 一行动作」（Issue #981，设计稿 A）
   const s1=ios?'打开「设置」':'长按南伴球图标，点「应用信息」',path=ios?['隐私与安全','定位服务']:['权限'],s2=ios?'找到「南伴球」':'找到「位置」';
-  openSheet(`<div class="a2v"><h2 class="a2v-t sm">打开位置</h2><p class="a2v-s">两步就好，回来自动找附近球局</p></div>
+  openSheet(`<div class="a2v"><h2 class="a2v-t sm">打开位置</h2><p class="a2v-s">两步开启定位，回来自动找附近球局</p></div>
   <ol class="pdsteps gd"><li><span class="gd-n">1</span><b class="gd-t1">${s1}</b></li>
   <li><span class="gd-n">2</span><div class="gd-x"><div class="gd-path">${path.map((t,k)=>(k?'<i>›</i>':'')+'<span>'+t+'</span>').join('')}</div><b class="gd-t2">${s2}</b></div></li></ol>
   <button class="btn btn-p" data-a="geoRecheck">我已打开</button><button class="lc-skip" data-a="locPick">手动选择</button>`)}
@@ -62,7 +62,7 @@ const sbRow=(s,q)=>`<button class="sbr${LOC.label===s.name?' on':''}" data-subur
 const SB_AZ=[...new Set(SUBURBS.map(s=>s.name[0].toUpperCase()))].sort();
 // 区域：搜索 + 最近 + 常用 + 按首字母。每一行右边统一是邮编
 function sbBody(){const q=SBS.q.trim();
-  if(q){const m=sbSearch(q,12);return m.length?`<div class="sbl">${m.map(s=>sbRow(s,q)).join('')}</div>`:`<div class="sbno">没有找到「${esc(q)}」，试试邮编</div>`}
+  if(q){const m=sbSearch(q,12);return m.length?`<div class="sbl">${m.map(s=>sbRow(s,q)).join('')}</div>`:`<div class="sbno">未找到「${esc(q)}」，可输入邮编搜索</div>`}
   if(SBS.letter){const list=SUBURBS.filter(s=>s.name[0].toUpperCase()===SBS.letter);return `<button class="sbback" data-sbl="">‹ ${SBS.letter}<span>${list.length} 个区</span></button><div class="sbl">${list.map(s=>sbRow(s)).join('')}</div>`}
   const chip=s=>`<button data-suburb="${esc(s.name)}" class="${LOC.label===s.name?'on':''}">${esc(s.name)}</button>`;
   const RL=sbRecentList(),rec=RL.map(n=>SUBURBS.find(s=>s.name===n)).filter(Boolean),hot=sbHot(6+RL.length).map(x=>x.s).filter(s=>!RL.includes(s.name)).slice(0,6);
@@ -113,7 +113,7 @@ function openApply(id){APPLY_ETA=0;const c=api.get(id),h=c.host,gap=ME.ntrp<c.nt
 function openApplied(id){const c=api.get(id),v=nrView('applied'),gate=()=>nbqPromptCtx('a2hs_applied',()=>a2pGate('applied'));   // T6 情境片：「放到桌面」先问协调器（关开关 = 只问 a2pGate）   // 开关 NBQ_NR_ENV_ON 开：照 0494 的表（列 applied）；还要放到桌面 / 在微信里时照旧过 a2pGate('applied')
   const card=v!==undefined?(!v||(v.st==='need_install'||v.st==='wechat')&&!gate()?'':(v.b?`<button class="btn btn-p" data-a="${v.a}">${v.b}</button>`:'')+(v.p?`<p class="fine" style="margin:6px 0 4px">${v.p}</p>`:''))
     :ENV==='wechat'?(!gate()?'':`<button class="btn btn-p" data-a="wxguide">在浏览器打开，接收通知</button><p class="fine" style="margin:6px 0 4px">微信内无法推送通知</p>`)
-    :ENV==='safari'?(a2hsAdded()?`<p class="fine" style="margin:6px 0 4px">从桌面的南伴球图标打开，就能收到回复提醒</p>`:!gate()?'':`<button class="btn btn-p" data-a="a2hs">${a2n('添加到主屏幕，接收通知',iosPushOk()?'放到桌面，回复马上知道':'放到桌面，所有球局一眼看到')}</button>`):PUSH.enabled?'':`<button class="btn btn-p" data-a="enablePush">开启通知</button>`;
+    :ENV==='safari'?(a2hsAdded()?`<p class="fine" style="margin:6px 0 4px">从桌面图标打开后可接收回复提醒</p>`:!gate()?'':`<button class="btn btn-p" data-a="a2hs">${a2n('添加到主屏幕，接收通知',iosPushOk()?'放到桌面，回复马上知道':'放到桌面，所有球局一眼看到')}</button>`):PUSH.enabled?'':`<button class="btn btn-p" data-a="enablePush">开启通知</button>`;
   openSheet(`<div class="center"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-check"/></svg></div><div class="sh-t">申请已发送</div><p class="sh-s">${esc(c.host.name)} 确认后${NOTIFY_WHERE()}</p></div>${card}${emAskHTML(false)}<div style="height:8px"></div><button class="btn ${/btn-p/.test(card)?'btn-link w100':'btn-p'}" data-a="close">好的</button>`)}
 function openLeave(id){const c=api.get(id),appr=c.mine==='approved';
   openSheet(`<div class="sh-t">${appr?'取消参加？':'撤回申请？'}</div><p class="sh-s">${appr?`${esc(c.host.name)} 会收到通知，名额会重新开放。${ugLeaveTxt(c)}`:'撤回后可以重新申请。'}</p>

@@ -28,7 +28,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await pg.evaluate(() => { closeSheet(); openPushDenied() }); await pg.settle(400);
     const d = await pg.evaluate(() => ({ t: (document.querySelector('#sheet') || document.body).innerText, n: document.querySelectorAll('.pdsteps li').length, r: !!document.querySelector('[data-a="pushRecheck"]') }));
     T(`开关${L}：被拒指引仍是 3 步 + 我已打开`, d.n === 3 && d.r, d);
-    T(`开关${L}：被拒指引${flag ? '是新版（标题 + 一句话，三步各有图标）' : '是旧文案'}`, flag ? /通知被关掉了/.test(d.t) && /去手机里打开，回来就好/.test(d.t) : /需要通知才能第一时间告诉你/.test(d.t), d.t);
+    T(`开关${L}：被拒指引${flag ? '是新版（标题 + 一句话，三步各有图标）' : '是旧文案'}`, flag ? /通知已关闭/.test(d.t) && /在手机设置中开启后/.test(d.t) : /需要通知才能第一时间告诉你/.test(d.t), d.t);
     // 11-27 复核：新开关下的闭环。关着时一字不变（旧规则：问一次就不再问；挡住 = 丢掉）
     const pol = await pg.evaluate(() => {
       const r = {}, set = (n, at) => { localStorage.setItem('nbq_push_asked', '1'); localStorage.setItem('nbq_push_ask', JSON.stringify({ n, at })) };
@@ -77,7 +77,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
     await pg.goto('https://nanbanqiu.test/'); await pg.settle(500);
     const w = await pg.evaluate(() => ({ a: pnWhyText('subscribe'), b: pnWhyText('api:500'), c: pnWhyText('sw'), d: pnWhyText('unsupported'), t: NBQ_NOTIF_UI.unsupported.nrmob.t }));
-    T('开通知没成功：话术不含内部原因（subscribe / api / sw），说清「已允许但没连上，再点一次」', ['a', 'b', 'c'].every(k => /还没连上/.test(w[k]) && !/subscribe|api|sw/.test(w[k])) && w.d === w.t && /系统太旧/.test(w.d), w);
+    T('开通知没成功：话术不含内部原因（subscribe / api / sw），说清「暂未开启成功」', ['a', 'b', 'c'].every(k => /暂未开启成功/.test(w[k]) && !/subscribe|api|sw/.test(w[k])) && w.d === w.t && /系统太旧/.test(w.d), w);
     await pg.evaluate(() => { openSheet(pnSampleHTML()); openSheet('<div class="a2v">' + pnSampleHTML() + '</div>') }); await pg.settle(300);
     const rm = await pg.evaluate(() => ({ ban: getComputedStyle(document.querySelector('.pn-b1')).animationName, hasIcon: document.querySelector('.pn-b1 img').getAttribute('src') === '/icons/icon-180.png', txt: document.querySelector('.pn-b1').innerText }));
     await pg.evaluate(() => { closeSheet(); openPushDenied() }); await pg.settle(300);

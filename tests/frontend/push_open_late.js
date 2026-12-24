@@ -125,7 +125,7 @@ async function swSends(n) {
     // ⑭ 点聊天推送、本地没有这个会话、读会话列表失败：要给一句话，不能没反应（#1067）
     { const name = '⑭ 读会话失败要有提示', S = {}, s = await open('', S); if (!await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1))) throw new Error(tag(name) + '：没等到登录和会话读入'); await idle();
       await s.pg.evaluate(() => THREADS.splice(0)); S.threadsFail = true; await s.swMsg(N_CHAT);
-      T(tag(name), await s.until(async () => /没读出来/.test(await s.pg.evaluate(() => document.body.innerText))), await s.pg.evaluate(() => document.body.innerText.slice(-200)));
+      T(tag(name), await s.until(async () => /消息加载失败/.test(await s.pg.evaluate(() => document.body.innerText))), await s.pg.evaluate(() => document.body.innerText.slice(-200)));
       T(tag(name + '：页面没报错'), !s.errs.length, s.errs); await s.ctx.close(); }
     // ⑬ 先画后取（#1630 第 2 项）：已有的会话不等消息就打开，读回来才标已读；本地没有的，列表和消息一起读
     { const name = '⑬ 先画后取', s = await open('', {}); if (!await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1))) throw new Error(tag(name) + '：没等到登录和会话读入'); await idle();

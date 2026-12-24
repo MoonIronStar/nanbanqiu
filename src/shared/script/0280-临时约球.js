@@ -61,14 +61,14 @@ const _ugHost=ufHostCard;ufHostCard=function(c){if(!c.isHost)return'';const now=
 
 // ---------- 申请人：申请弹窗、等待中的提示 ----------
 const ugApplyNote=c=>{const now=ugNow();if(c.start-now>UG_SOON)return'';const dl=ugDeadline({created_at:now},c);
-  return dl>=+c.start?`<div class="ugn">离开打不到 15 分钟，${esc(c.host.name.split(' ')[0])} 可能来不及确认</div>`:`<div class="ugn">${esc(c.host.name.split(' ')[0])} ${ugClock(dl)} 前没确认，申请会自动失效，你可以再找别的局</div>`};
+  return dl>=+c.start?`<div class="ugn">距开打不足 15 分钟，发起人可能无法确认</div>`:`<div class="ugn">${esc(c.host.name.split(' ')[0])} ${ugClock(dl)} 前没确认，申请会自动失效，你可以再找别的局</div>`};
 const _ugApply=openApply;openApply=function(id){ugExpire();const c=api.get(id);if(!c)return;
   if(ugInstant(c)&&ugFits(c,ME)){ugOpenJoin(id);return}
   _ugApply(id);const b=document.querySelector('[data-a="doApply"]');if(!b)return;
   const note=ugApplyNote(c)+(c.join_mode==='instant'&&ugInstant(c)&&!ugLvFit(c,ME)?`<div class="ugn">你的水平不在 ${lvl(c)} 内，需要 ${esc(c.host.name.split(' ')[0])} 确认</div>`:'');
   if(note)b.insertAdjacentHTML('beforebegin',note)};
 function ugOpenJoin(id){const c=api.get(id),h=c.host;
-  UF_OPEN(`<div class="uf ugj"><div class="uf-h">加入这局</div><p class="uf-s">${esc(h.name.split(' ')[0])} 设置了不用确认，加入后就定了</p>
+  UF_OPEN(`<div class="uf ugj"><div class="uf-h">加入这局</div><p class="uf-s">加入后即确认，无需发起人审核</p>
     <div class="mini">${av(h)}<div style="flex:1;min-width:0"><b>${relDay(c.start)} ${hm(c.start)} · ${esc(c.v.short)}</b><span class="s">${TYPE[c.game_type]} · UTR ${lvl(c)} · 发起人 ${esc(h.name)}</span></div></div>
     <p class="ugf">加入后 10 分钟内可以退出，不算临时退出</p>
     <button class="btn btn-p w100" data-ug="join" data-g="${id}">确认加入</button></div>`)}

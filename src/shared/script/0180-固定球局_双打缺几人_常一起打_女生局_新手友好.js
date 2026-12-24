@@ -73,7 +73,7 @@ function journeyHTML(u,s){const self=ME&&u.id===ME.id,J=JOURNEY[s.lv];
 const JOURNEY_RULES='';
 const LV_REQ=['刚来到南伴球','完成 3 场球，球友觉得你友善','完成 10 场，赴约率 90% 以上，大家普遍觉得你友善','完成 30 场，赴约率 97% 以上，收到 25 次球友印象，友善度很高','完成 60 场，从不爽约，收到 60 次球友印象，友善度极高，零举报'];
 function lvInfoHTML(){const s=ME?stats(ME.id):null;
-  return `<div class="lvinfo"><div class="lvi-h">球友等级</div><p class="lvi-p">等级不看球技，也不看谁打得最多。<br><b>每一级都必须先满足「友善」</b>——打得再多，球友不觉得你友善，也不会升级。</p>
+  return `<div class="lvinfo"><div class="lvi-h">球友等级</div><p class="lvi-p">升级需先满足友善要求，与球技和场次无关。</p>
     <div class="lvi-list">${JOURNEY.map((j,i)=>`<div class="lvi-row${s&&s.lv===i?' on':''}"><span class="lvi-e">${j.e}</span><div><b>Lv${i+1} ${j.n}${s&&s.lv===i?'<em>你在这里</em>':''}</b><p>${j.d}</p><small>${LV_REQ[i]}</small></div></div>`).join('')}</div>
     <div class="lvi-sec"><b>友善从哪里来</b><p>打完球后，球友给你留下的印象：守时、友善、好搭子、新手友好……收到得越多、越稳定，友善度越高。被核实的辱骂、骚扰会直接扣除。</p></div>
     <div class="lvi-sec"><b>什么会让等级下降</b><p>放鸽子、开打前 24 小时内退出、被核实的辱骂或骚扰。改正之后，等级会慢慢回来。</p></div>
@@ -343,11 +343,11 @@ document.addEventListener('click',e=>{const p=e.target.closest('[data-vc]');if(p
   const r=e.target.closest('[data-vgo],.vcs [data-sel]');if(r){e.stopPropagation();VC_GO(r.dataset.vgo||r.dataset.sel)}},true);
 
 /* ---------- 婉拒：不说「拒绝」，选一句轻松的理由，让对方一笑而过 ---------- */
-const SOFTNO=[['full','人已经约满了','这局已经凑齐了'],['friends','这局是熟人局','这局是老球友的固定局，下次一起'],['level','想找水平更接近的','这局水平和你不太对路，帮你找了更合适的'],['next','这次先不了','这次先不了，下次一起打']];
+const SOFTNO=[['full','人已经约满了','球局人数已满'],['friends','这局是熟人局','本场为固定球友局'],['level','想找水平更接近的','这局不太合适，推荐以下球局'],['next','这次先不了','这次先不了，下次一起打']];
 function softNoHTML(g,uid){const u=U(uid);
   return `<div class="softno"><div class="sn-h">婉拒 ${esc(u.name.split(' ')[0])} 的申请</div>
     <input class="sn-note" id="snNote" maxlength="30" placeholder="想对 TA 说一句？（可选）比如：下周六还有一局"><div class="sn-list">${SOFTNO.map(([k,a,b])=>`<button data-sx="softNoGo" data-g="${g}" data-u="${uid}" data-v="${k}"><b>${a}</b><small>TA 会看到：「${b}」</small></button>`).join('')}</div></div>`}
-function rejText(n){const p=PARTS.find(p=>p.game_id===n.game_id&&p.user_id===n.user_id),x=SOFTNO.find(x=>p&&x[0]===p.reason);const host=(()=>{const g=GAMES.find(g=>g.id===n.game_id);return g?U(g.host_id):null})();return (x?x[2]:'这局人已经凑齐了')+(p&&p.note?` · ${host?host.name.split(' ')[0]:'发起人'}：「${p.note}」`:'')}
+function rejText(n){const p=PARTS.find(p=>p.game_id===n.game_id&&p.user_id===n.user_id),x=SOFTNO.find(x=>p&&x[0]===p.reason);const host=(()=>{const g=GAMES.find(g=>g.id===n.game_id);return g?U(g.host_id):null})();return (x?x[2]:'球局人数已满')+(p&&p.note?` · ${host?host.name.split(' ')[0]:'发起人'}：「${p.note}」`:'')}
 /* 座位（12-01 方案定稿）：我在的局（发起 / 已加入）第一个座位是深绿底「我」，申请中是浅绿底「我」（占一个空位）；别人实心圆点，保留的座位 .h，空位空心圈。总数 = 容量 */
 function listSeats(c){const id=ME&&ME.id,inN=c.appr.some(p=>p.user_id===id),pd=!inN&&c.mine==='pending',oth=c.appr.length-(inN?1:0),n=c.capacity-(inN||pd?1:0);
   let h=inN?'<i class="me"><span>我</span></i>':pd?'<i class="me p"><span>我</span></i>':'';

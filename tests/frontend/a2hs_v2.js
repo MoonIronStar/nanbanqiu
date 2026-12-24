@@ -47,7 +47,7 @@ const UAS = { ios_safari: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', ios_o
   T('⑤ 「放好了吗」出现时发 a2hs_back 一次', await s.pg.evaluate(() => window.__tr.filter(x => x === 'a2hs_back').length === 1), await s.pg.evaluate(() => window.__tr));
   T('⑨ /api/me 说从桌面图标打开过：永久算已添加（不看 14 天）；没说 / 说 false 仍走 14 天', await s.pg.evaluate(() => { const k = 'nbq_a2hs_ok'; try { localStorage.removeItem(k) } catch (_) { } const m = ME; ME = { installed: true }; const a = a2hsAdded(); ME = { installed: false }; const b = a2hsAdded(); ME = m; return a === true && b === false }));
   T('① 在演示屏离开页面再回来：显示「放好了吗？」，有桌面示意和「好的」', /放好了吗/.test(t) && /回到桌面，点南伴球/.test(t) && /好的/.test(t) && await s.pg.evaluate(() => !!document.querySelector('.a2v-home .me img')), t);
-  T('⑧ 登录交接没就绪：写「登录一次就好」', /登录一次就好/.test(t) && !/自动登录/.test(t), t);
+  T('⑧ 登录交接没就绪：写「登录一次」', /登录一次/.test(t) && !/自动登录/.test(t), t);
   await s.pg.evaluate(() => { HO_READY = true; a2hsScreen('go') }); await s.pg.settle(300); t = await s.txt();
   T('⑧ 登录交接就绪：写「从图标打开，自动登录」', /从图标打开，自动登录/.test(t), t);
   await s.click('[data-a="a2hsBack"]'); t = await s.txt();

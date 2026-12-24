@@ -192,7 +192,7 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     T(tag('教练课 POST：coach / lesson_kind / fee，要点两条小领悟，没有比分对手'), p3.kind === 'lesson' && p3.coach === 'Tim' && p3.lesson_kind === 'private' && p3.fee === 90 && !('fmt' in p3) && p3.opponents.length === 0 && JSON.stringify(p3.notes) === JSON.stringify([{ kind: 'idea', skill: null, body: '拍面要稳' }, { kind: 'idea', skill: null, body: '先转肩' }]), p3);
     // —— 删除：要再点一次
     await until(() => pg.evaluate(() => !document.querySelector('.sz-sh')), 20); await tap(`.sz-ent[data-id="${id(1)}"]`); await pg.waitForTimeout(250); await tap('[data-a="szDel"]');
-    T(tag('删除先变确认，不发请求'), S.dels.length === 0 && await pg.evaluate(() => /再点一次/.test(document.querySelector('.sz-del').textContent)));
+    T(tag('删除先变确认，不发请求'), S.dels.length === 0 && await pg.evaluate(() => /再次点击确认/.test(document.querySelector('.sz-del').textContent)));
     await tap('.sz-del'); await until(() => S.dels.length === 1, 20); await until(() => pg.evaluate(() => !document.querySelector('.sz-sh')), 20);
     T(tag('DELETE /api/growth/:id → 重读后没了'), S.dels[0] === id(1) && !(await reread()).includes('Royal Park'), await ents());
     // —— 复核 b：教练课删掉中间一行要点，留下的按正文认回原 id（不按行号错位）

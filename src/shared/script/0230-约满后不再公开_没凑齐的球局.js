@@ -60,7 +60,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-uf]');if(!
   }},true);
 // 发起人在球局详情里看到的提示
 function ufHostCard(c){if(!c.isHost)return'';let h='';
-  if(ufCan(c)&&c.start>NOW&&c.start-NOW<=3*36e5)h+=`<div class="ufc"><div><b>还缺 ${c.spots} 位 · ${ufLeft(c)}后开打</b><small>${c.postponed?'已顺延 1 小时 · 可以再分享一次，或者放宽水平':'再分享一次、放宽水平，或者顺延 1 小时'}</small></div><button data-uf="open" data-g="${c.id}">看看办法</button></div>`;
+  if(ufCan(c)&&c.start>NOW&&c.start-NOW<=3*36e5)h+=`<div class="ufc"><div><b>还缺 ${c.spots} 位 · ${ufLeft(c)}后开打</b><small>${c.postponed?'已顺延 1 小时 · 可再次分享或放宽水平':'可再次分享、放宽水平或顺延 1 小时'}</small></div><button data-uf="open" data-g="${c.id}">看看办法</button></div>`;
   if(ufCan(c)&&c.lateOpen)h+=`<div class="ufc"><div><b>已开打 · 还缺 ${c.spots} 位</b><small>${hm(new Date(+c.start+LATE_JOIN))} 前别人还能申请，申请来了可以直接处理</small></div><button data-uf="closeFull" data-g="${c.id}">人齐了</button></div>`;
   if(c.hide_done)h+=hideDoneNote();return h}
 // 「约满或开打后不再公开」提示：发起球局页与球局详情共用一处

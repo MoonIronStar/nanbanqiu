@@ -38,13 +38,13 @@ const SB = 'https://abc.supabase.co';
     await open(); await cfg(); R.otp = { s: 500, d: { error_code: 'sms_send_failed' } }; await pg.evaluate(() => { openAuth(null) }); await pg.settle(500); await pg.fill('#ph', '0412 345 678');
     await pg.evaluate(() => { document.querySelector('#ph').focus(); document.querySelector('[data-a="sendCode"]').click() }); await sbDone(); await pg.settle(300);
     const act = () => pg.evaluate(() => { const a = document.activeElement; return a ? a.tagName : '' });
-    T(tag('旧弹层：发码被拒 → 提示可见（短信发不出去）且键盘已收起（焦点不在输入框）'), /短信暂时发不出去/.test(await pg.evaluate(() => (document.querySelector('#toast') || {}).textContent || '')) && !/^(INPUT|TEXTAREA|SELECT)$/.test(await act()), { act: await act() });
+    T(tag('旧弹层：发码被拒 → 提示可见（短信发送失败）且键盘已收起（焦点不在输入框）'), /短信发送失败/.test(await pg.evaluate(() => (document.querySelector('#toast') || {}).textContent || '')) && !/^(INPUT|TEXTAREA|SELECT)$/.test(await act()), { act: await act() });
     if (!W) {   // 整页登录流程（PWA；预览站默认开，正式站开关 nbq_ff_flow）：错误要写在页内（#nfErr），按钮恢复，键盘收起
       await pg.evaluate(() => localStorage.setItem('nbq_ff_flow', '1')); await open(); await cfg();
       await pg.evaluate(() => { openAuth(null) }); await pg.settle(500); await pg.fill('#ph', '0412 345 678');
       await pg.evaluate(() => { document.querySelector('#ph').focus(); document.querySelector('[data-nf="cta"]').click() }); await sbDone(); await pg.settle(300);
       const fl = await pg.evaluate(() => ({ err: (document.querySelector('#nfErr') || {}).textContent || '', dis: !!(document.querySelector('.nf-cta') || {}).disabled, otp: !!document.querySelector('#otp'), act: document.activeElement ? document.activeElement.tagName : '' }));
-      T(tag('整页流程：发码被拒 → 页内红字、按钮恢复可再点、没进验证码页、键盘已收起'), /短信暂时发不出去/.test(fl.err) && !fl.dis && !fl.otp && !/^(INPUT|TEXTAREA|SELECT)$/.test(fl.act), fl);
+      T(tag('整页流程：发码被拒 → 页内红字、按钮恢复可再点、没进验证码页、键盘已收起'), /短信发送失败/.test(fl.err) && !fl.dis && !fl.otp && !/^(INPUT|TEXTAREA|SELECT)$/.test(fl.act), fl);
       R.otp = { s: 200, d: {} }; await pg.evaluate(() => { document.querySelector('[data-nf="cta"]').click() }); await sbDone(); await pg.settle(900);
       T(tag('整页流程：重试成功 → 进验证码页'), await pg.$('#otp') !== null);
       await pg.evaluate(() => localStorage.removeItem('nbq_ff_flow')) }
@@ -52,7 +52,7 @@ const SB = 'https://abc.supabase.co';
     await open(); await cfg(); R.otp = { s: 429, d: { error_code: 'over_sms_send_rate_limit', msg: 'SMS rate limit exceeded' } }; await pg.evaluate(() => { openAuth(null) }); await pg.settle(500); await pg.fill('#ph', '0412 345 678');
     await pg.evaluate(() => { document.querySelector('#ph').focus(); document.querySelector('[data-a="sendCode"]').click() }); await sbDone(); await pg.settle(300);
     const qt = await pg.evaluate(() => (document.querySelector('#toast') || {}).textContent || '');
-    T(tag('短信额度用完：提示「暂时发不出去」，不写「60 秒后」，留在手机号页'), /暂时发不出去/.test(qt) && !/60 秒/.test(qt) && await pg.$('#otp') === null && await pg.$('#ph') !== null, qt);
+    T(tag('短信额度用完：提示「发送失败」，不写「60 秒后」，留在手机号页'), /短信发送失败/.test(qt) && !/60 秒/.test(qt) && await pg.$('#otp') === null && await pg.$('#ph') !== null, qt);
     // ② 配置后：发码失败
     await open(); await cfg(); await pg.evaluate(() => { window.AN_LOG = [] }); R.otp = { s: 429, d: { error_code: 'over_sms_send_rate_limit', msg: 'For security purposes, you can only request this after 48 seconds.' } };
     await startLogin(); T(tag('同号 60 秒冷却：留在手机号页，有提示'), await pg.$('#otp') === null && await pg.$('#ph') !== null && /60 秒/.test(await pg.evaluate(() => document.body.innerText)));

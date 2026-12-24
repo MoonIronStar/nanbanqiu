@@ -152,7 +152,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
       T(tag('点提示 → 重新载入成新版，仍是登录状态（页面也是已登录样子），提示消失'), s.me === 'Sam' && await pg.evaluate(() => NBQ_BUILD) === S.build && await bar() === null && await uiOK(true), [s, await bar()]);
       S.force426 = true; const r426 = await pg.evaluate(async () => { const r = await NBQ_NET.get('/api/games/mine'); return { code: r.code, me: !!ME, tk: !!localStorage.getItem('nbq_sb') } }); await pg.settle(300);
       T(tag('接口回 426 client_outdated：显示同一条新版本提示，不退出登录'), r426.code === 'client_outdated' && r426.me && r426.tk && await bar() === '有新版本 · 点一下刷新', [r426, await bar()]);
-      T(tag('client_outdated 有中文提示（不落到「出了点问题」）'), await pg.evaluate(() => apiErrText('client_outdated')) === '有新版本 · 点一下刷新');
+      T(tag('client_outdated 有中文提示（不落到「操作失败」）'), await pg.evaluate(() => apiErrText('client_outdated')) === '有新版本 · 点一下刷新');
       S.force426 = false; S.build = S.remote = null; await pg.reload(); await pg.settle(1200);
       T(tag('本地 / 测试拼的页面（没有构建号）：不带 X-NBQ-Build、回到前台也不检查'), await pg.evaluate(() => NBQ_BUILD) === '' && (S.bj = 0, await back(11 * 60e3), await pg.settle(300), S.bj === 0), S.bj); }
     // ⑤b 令牌过期后重新打开（手机桌面应用隔一阵再开）
