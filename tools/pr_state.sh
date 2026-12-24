@@ -102,5 +102,13 @@ case "$ACT" in
   draft) [ "$DRAFT" = false ] || { echo "已经是草稿"; exit 0; }; P=convert_to_draft ;;
   *) echo "动作只能是 status|ready|draft"; exit 1 ;;
 esac
-gh api -X POST "repos/$R/pulls/$PR/ccr/$P" >/dev/null 2>&1 || { [ "$ACT" = ready ] && gh pr ready "$PR" -R "$R" || { echo "改状态失败（CCR 路由和 gh 都不通）"; exit 1; }; }
+# 12-25：gh 偶发 Abort trap: 6 让整个落地中止 → 最多 3 次；崩了但其实已经改成功的（草稿位已对）直接认
+flip() { gh api -X POST "repos/$R/pulls/$PR/ccr/$P" >/dev/null 2>&1 || { [ "$ACT" = ready ] && gh pr ready "$PR" -R "$R"; }; }
+WANT=$([ "$ACT" = ready ] && echo false || echo true)
+for i in 1 2 3; do
+  flip && break
+  [ "$(gh api "repos/$R/pulls/$PR" --jq .draft 2>/dev/null)" != "$WANT" ] || break
+  [ "$i" -lt 3 ] || { echo "改状态失败（CCR 路由和 gh 都不通，试了 3 次）"; exit 1; }
+  echo "ℹ️ 改状态没成功，重试 $i/2"; sleep "${NBQ_RETRY_SLEEP:-5}"
+done
 echo "✅ PR #$PR → $ACT"
