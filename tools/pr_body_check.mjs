@@ -43,6 +43,9 @@ export const deviceFlags = b => { const parts = [devSec(b), ...[...String(b || '
 export const LOGIN_PATH = /^(sw\.js$|docs\/应急\/sw|functions\/|worker\/|server\/site_route|server\/admin\/auth|server\/api\/[^/]*(auth|login|session|handoff|handler|jwt)|src\/[^/]+\/page\/[^/]*开头|server\/migrations\/[^/]*(auth|login|session)|src\/[^/]+\/script\/[^/]*(登录|账号|会话|启动|-API\.|接口调用))/i;
 export const LOGIN_ADD = /refresh_?token|access_?token|serviceWorker|nbq\w*(session|token|auth)|nbq_sb|\bsba[A-Z]\w*\(|localStorage\.clear|whoIs|makeSession|makeVerifier/i;
 export const needsPersist = (b, files = [], src = {}, srcDel = {}) => !/入口清单\s*[:：]\s*无[（(][^）)]{4,}[）)]/.test(b) || files.some(f => LOGIN_PATH.test(f) || (/^src\//.test(f) && [...(src?.[f] || []), ...(srcDel?.[f] || [])].some(l => LOGIN_ADD.test(l))));
+// 12-25（#510 第 4 项）：改了库结构的 PR 要写一行「旧前端兼容：…」——迁移先跑、前端后发，中间老页面还在用新库。模板占位不算。
+export const DB_PATH = /^(schema\.sql$|server\/migrations\/)/;
+export const oldFrontOk = b => { const v = (/^[ \t>*-]*旧前端兼容\s*[:：][ \t]*(.*)$/m.exec(b || '') || [])[1]?.trim() || ''; return v.length >= 6 && !/^[（(]改了库/.test(v); };
 // 测试类改动的断言数（#1334）：只提示、不拦。按 diff 的增删行数断言调用（T( / ok( / check( / expect( / assert），换写法而数量不减的不点名。
 export const ASSERT_RE = /(?<![\w.])(?:T|ok|check|expect|assert(?:\.\w+)?)\(|^\s*assert\s/g;
 const nAssert = lines => lines.reduce((a, l) => a + (/^\s*(\/\/|#|--)/.test(l) ? 0 : (l.match(ASSERT_RE) || []).length), 0);
@@ -93,6 +96,8 @@ export function checkBody(body, files, { merge = false, created = '', md = null,
   // 12-15（#1359 第 3 条、§13 T3a）：改了通知 / 放到桌面 / 首页引导条入口文件的 PR，描述要有「环境矩阵：」一行（真机清单.md §5d 四种环境各一句），
   //   模板里的占位说明不算；确实不改显示（纯重构）写「环境矩阵：无（理由）」。只管 12-16 起开的 PR，在途的不卡
   if ((files || []).some(f => NOTIF_ENTRY.test(f)) && Date.parse(created) >= Date.parse('2026-12-16T00:00:00Z') && !envMatrixOk(b)) bad.push('改了通知 / 放到桌面 / 引导条入口：描述要写「环境矩阵：」一行——Safari 标签 · iOS 26 书签图标 · 桌面 App · 微信 各一句结果（怎么认环境见 真机清单.md §5d）；确实不改显示写「环境矩阵：无（理由）」');
+  // 只管 12-26 起开的 PR，在途的不卡
+  if ((files || []).some(f => DB_PATH.test(f)) && Date.parse(created) >= Date.parse('2026-12-26T00:00:00Z') && !oldFrontOk(b)) bad.push('改了库结构 / 迁移：描述要写一行「旧前端兼容：…」——迁移跑完、新前端还没发布时，老页面读写会不会出错（如「只加列且有默认值，老页面不读不写」）；不兼容就写清怎么分两次发');
   // 11-26（#799 复盘）：只改素材 / 文档（marketing/、docs/、.md、图片）的 PR 没有可勾的运行风险，不要求勾风险类别；代码 / 工具 / 工作流 / 库照旧
   const assetOnly = (files || []).length > 0 && (files || []).every(f => /^(marketing\/|docs\/|\.claude\/skills\/)|\.(md|svg|webp|png|jpe?g)$/.test(f));
   if (!assetOnly && !ticked(b, '(较大风险|小修小补)')) bad.push('风险类别没勾（较大风险 / 小修小补）');
