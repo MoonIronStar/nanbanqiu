@@ -43,7 +43,7 @@ function avPaint(){
     const alt=none.querySelector('.none-alt');none.classList.add('av-hidden');none.insertAdjacentHTML('afterend',wrap(avEmptyHTML(o,alt?alt.outerHTML:'')))}
   const st=avStatusHTML();
   if(st){const before=avWebShell()?box.querySelector('.ctool'):null;before?before.insertAdjacentHTML('afterend',wrap(st)):box.insertAdjacentHTML('afterbegin',wrap(st))}
-  if(!none&&!st&&AV.nudgeDay===o&&!AV.sel.size&&!avIntro())box.insertAdjacentHTML('beforeend',`<div class="av-host av-float">${avNudgeHTML()}</div>`);
+  if(!none&&!st&&!document.getElementById('pnbar')&&AV.nudgeDay===o&&!AV.sel.size&&!avIntro())box.insertAdjacentHTML('beforeend',`<div class="av-host av-float">${avNudgeHTML()}</div>`);
 }
 // 「我的」里的入口：新版列表（.me2）里自成一组排第一，和别的行同一个样子；旧版列表沿用 .group
 function avPaintMe(){
@@ -78,15 +78,14 @@ const AV_ACT={
   edit:b=>avPick(b.dataset.from||'status'),
   dismiss:()=>{const m=avMem();m.nudge=nbqAvailNudgeNext(m.nudge,'dismiss',avToday());avMemSave(m);avEv('avail_nudge',{act:'dismiss'});AV.nudgeDay=-1;avPaint();toast('好的。入口在“我的”里')},
   notify:()=>avNotify(),
-  save:()=>avPut(new Set(AV.draft),'pick'),
-  clear:()=>avPut(new Set(),'pick'),
-  take:b=>avTakeSlot(b.dataset.k,b.dataset.from),
-  notNow:()=>{const m=avMem();if(AV.moment)m.quiet[AV.moment.ev]=avToday()+30;avMemSave(m);AV.moment=null;avPaint();toast('好')},
+  save:()=>avPut(new Set(AV.draft)),
+  clear:()=>avPut(new Set()),
+  take:b=>avTakeSlot(b.dataset.k),
+  notNow:()=>{const m=avMem();if(AV.moment)m.quiet[AV.moment.ev]=avToday()+30;avMemSave(m);AV.moment=null;avPaint();toast('好的')},
   goneOk:b=>{const m=avMem();m.done.push('gone:'+b.dataset.id);avMemSave(m);avPaint()},
   again:()=>{const next=new Set(AV.sel);(AV.st.last||[]).forEach(s=>{const[y,m,d]=s.day.split('-').map(Number),day=new Date(Date.UTC(y,m-1,d+7)).toISOString().slice(0,10),o=avOff(day);if(o>=0&&avSlotOpen(o,s.part))next.add(nbqAvailKey(day,s.part))});
-    if(next.size===AV.sel.size){avPick('status');return}avPut(next,'again')},
+    if(next.size===AV.sel.size){avPick('status');return}avPut(next)},
   notNext:()=>{const m=avMem(),l=AV.st.last||[];if(l.length)m.done.push('lapse:'+l[l.length-1].day);m.nudge.quietUntil=avToday()+30;avMemSave(m);avPaint();toast('好的。入口在“我的”里')},
-  allow:()=>{const st=pushState();avClose();if(st==='wechat'){openWxGuide();return}if(st==='need_install'){openA2HS();return}if(st==='denied'){openPushDenied();return}enablePush()},
   close:()=>avClose(),
   view:b=>{avEv('avail_found',{act:'view'});AV.sheet=null;INV_CLOSE();avOpenGame(b.dataset.g)},
   intro:()=>{avEv('avail_intro',{});avOpenSheet('intro')},

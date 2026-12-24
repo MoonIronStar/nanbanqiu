@@ -63,13 +63,22 @@
 .av-cell.off{background:none;cursor:default;opacity:.5}
 .av-cell.busy{background:var(--gs,#e6f2eb);color:var(--g);font-size:10px;cursor:default}
 .av-sheet .btn-link{height:44px;min-height:44px}
+.av-sheet{position:relative}
+.av-close{position:absolute;right:-6px;top:-10px}
+/* 全站引导的底部条（0496 pnBar）：和业务浮层分开，弹层层级盖在它上面 */
+.pnbar{position:absolute;left:12px;right:12px;bottom:calc(80px + var(--hb,0px));z-index:200;display:flex;align-items:center;gap:10px;padding:10px 8px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.pnbar>div{margin-left:6px;flex:1;min-width:0;font-size:13px;line-height:1.45}
+.pnbar b{display:block;font-size:14px}
+.pnbar span{color:var(--mut,#667085)}
+.pnbar .pc-go{flex:none;min-height:36px;border:0;border-radius:18px;background:var(--gs,#e6f2eb);color:var(--g);font:600 13px/1.4 inherit;padding:8px 14px;cursor:pointer}
+.pnbar-x{flex:none;width:44px;height:44px;border:0;background:none;font-size:20px;color:var(--mut,#667085);cursor:pointer}
+.pnbar~.toast{bottom:calc(160px + var(--hb,0px))}
 .av-sheet .btn-p+.btn-s{margin-top:10px}
 .av-sheet .btn-p:disabled{background:var(--bg,#f2f4f2);color:var(--mut,#667085);cursor:default}
 .av-lock{display:flex;justify-content:center;align-items:center;gap:6px;margin:8px 0 12px;font-size:12px;color:var(--mut,#667085);text-align:center}
 .av-lock .av-ic{width:14px;height:14px}
 .av-switch{margin-bottom:8px}
 .av-err{margin-bottom:8px;font-size:12px;text-align:center;color:#a4432b}
-.av-ok{width:40px;height:40px;border-radius:50%;background:var(--gs,#e6f2eb);color:var(--g);display:flex;align-items:center;justify-content:center;margin:2px 0 10px}
 .av-sheet>.sh-s{margin-bottom:16px}
 .av-game{display:flex;gap:14px;align-items:center;margin:14px 0;padding:12px 16px;border:1px solid var(--line);border-radius:18px;text-align:left}
 .av-game div{flex:1;min-width:0}

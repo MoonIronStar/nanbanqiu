@@ -7,7 +7,7 @@ const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n
 async function open(web, flag) {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: web ? { width: 1440, height: 900 } : { width: 390, height: 844 }, hasTouch: !web, isMobile: !web });
-  await ctx.addInitScript(f => { localStorage.setItem('nbq_ff_avail', f) }, flag ? '1' : '0');
+  await ctx.addInitScript(f => { localStorage.setItem('nbq_ff_avail', f); localStorage.setItem('nbq_ff_a2hs_policy', '0') /* 放到桌面的频率规则另有测试；这里的 UA 是电脑，开着会一律判成桌面 */ }, flag ? '1' : '0');
   const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto('file:///mnt/user-data/outputs/' + (web ? '南伴球_Web.html' : '南伴球_PWA.html')); await pg.settle(800);
   await pg.evaluate(() => { typeof closeSheet === 'function' && closeSheet(); setWho('jason', true); typeof closeSheet === 'function' && closeSheet() });
@@ -71,12 +71,11 @@ async function run(web) {
   await pg.evaluate(() => { FAKE.fail = true }); await click('[data-av="save"]');
   t('没保存上：选的还在、按钮变重试', /重试/.test(await txt('[data-av="save"]') || '') && await pg.evaluate(() => AV.draft.size) === 3);
   await pg.evaluate(() => { FAKE.fail = false }); await click('[data-av="save"]');
-  t('第一次保存 → 「记下了」', /好的，记下了/.test(await txt('.av-sheet') || ''), await txt('.av-sheet'));
+  t('保存后不弹浮层，轻提示', !(await pg.$('#sheet.show .av-sheet,#mbg.show .av-sheet')) && /已保存有空时间/.test(await txt('#toast') || ''), await txt('#toast'));
   t('请求里是 3 个时段', await pg.evaluate(() => FAKE.log.filter(x => x[0] === 'put').pop()[2].slots.length) === 3);
-  await click('.av-sheet [data-av="close"]');
   t('首页：帮你留意着', /帮你留意着/.test(await txt('[data-av="edit"].av-card') || ''), await txt('.av-host'));
   await click('[data-av="edit"].av-card');
-  t('点开能改，带「全部清除」', !!(await pg.$('.av-sheet [data-av="clear"]')));
+  t('点开能改：主按钮「保存修改」，次按钮「停止匹配」', /保存修改/.test(await txt('[data-av="save"]')) && /停止匹配/.test(await txt('.av-sheet [data-av="clear"]') || ''), await txt('.av-sheet'));
   await click('.av-sheet [data-av="clear"]');
   t('清除后卡片消失', !(await pg.$('[data-av="edit"].av-card')));
 
@@ -95,13 +94,16 @@ async function run(web) {
   t('首页：某某也能打', /阿明.*也能打/.test(await txt('[data-av="intro"]') || ''), await txt('.av-host'));
   await click('[data-av="intro"]');
   const sheet = await txt('.av-sheet') || '';
-  t('引荐弹层：时间、单打、区、两个按钮', /9:00|09:00/.test(sheet) && /单打/.test(sheet) && /Glen Iris/.test(sheet) && /想打/.test(sheet) && /这次算了/.test(sheet), sheet);
+  t('引荐弹层：时间、单打、区、两个按钮', /9:00|09:00/.test(sheet) && /单打/.test(sheet) && /Glen Iris/.test(sheet) && /想打，约这场/.test(sheet) && /略过/.test(sheet) && /查看资料/.test(sheet), sheet);
   t('引荐弹层：不给距离公里数', !/km|公里/.test(sheet), sheet);
   await click('.av-sheet [data-av="yes"]');
   if (await pg.$('#sheet.show .pactsh,#mbg.show .pactsh')) t('球友约定弹层（演示账号）', false);
   t('想打 → 发出 yes', await pg.evaluate(() => FAKE.log.some(x => x[0] === 'post' && x[2].answer === 'yes')));
-  t('卡片变「记下了」', /记下了/.test(await txt('[data-av="wait"]') || ''), await txt('.av-host'));
-  await click('[data-av="wait"]'); await click('.av-sheet [data-av="withdraw"]');
+  t('回复后不弹层，首页卡「已回复想打」', !(await pg.$('#sheet.show .av-sheet,#mbg.show .av-sheet')) && /已回复想打.*详情/.test(await txt('[data-av="wait"]') || ''), await txt('.av-host'));
+  await click('[data-av="wait"]');
+  t('详情里只有撤回（外加右上角关闭）', await pg.evaluate(() => [...document.querySelectorAll('.av-sheet button:not(.av-x)')].map(b => b.dataset.av).join()) === 'withdraw');
+  t('业务浮层里没有装桌面 / 开通知按钮', !(await pg.$('.av-sheet [data-a="a2hs"],.av-sheet [data-a="enablePush"],.av-sheet .pnudge')));
+  await click('.av-sheet [data-av="withdraw"]');
   t('撤回后卡片没了', !(await pg.$('[data-av="wait"],[data-av="intro"]')));
 
   // —— 通知文字与点进来 ——
@@ -173,37 +175,39 @@ async function run(web) {
   t('服务器没给 notify（旧接口）：不显示开关', !!(await pg.$('.av-sheet .av-grid')) && !(await pg.$('.av-switch')));
   await pg.evaluate(() => avClose()); await pg.settle(300);
 
-  // —— 记下了之后：按打开方式给下一步 ——
-  if (!web) for (const [st, label] of [['ask', '打开通知'], ['need_install', '放到桌面'], ['wechat', '换到浏览器'], ['denied', '怎么打开'], ['subscribed', '']]) {
-    await reset(); await pg.evaluate(s => { window.PST = window.PST || pushState; pushState = () => s }, st); await load();
-    await pg.evaluate(async () => { await avPut(new Set([nbqAvailKey(avDay(2), 0)]), 'pick') }); await pg.settle(500);
-    const h = await txt('.av-sheet') || '';
-    t(`记下了（${st}）`, /好的，记下了/.test(h) && (label ? h.includes(label) : !(await pg.$('.av-sheet [data-av="allow"]'))), h);
-    await pg.evaluate(() => { avClose(); pushState = PST }); await pg.settle(300);
+  // —— 开通知 / 放到桌面归全站引导模块：存完出底部条，和业务内容分开 ——
+  for (const [st, label] of [['ask', '开启提醒'], ['need_install', '放到'], ['wechat', '怎么换'], ['denied', '怎么开'], ['subscribed', '']]) {
+    await reset(); await pg.evaluate(s => { window.PST = window.PST || pushState; pushState = () => s; PN_BAR_SHOWN = false; pnBarClose(); localStorage.removeItem('nbq_pnbar'); localStorage.removeItem('nbq_a2hs_v2'); localStorage.removeItem('nbq_a2hs_at'); if (typeof A2P !== 'undefined') { A2P.grant = {}; A2P.session = false; if (ME) ME.a2hs = null } NBQ_PROMPT.ctxUsed = false; NBQ_PROMPT_CTX = null }, st); await load();
+    await pg.evaluate(async () => { await avPut(new Set([nbqAvailKey(avDay(2), 0)])) }); await pg.settle(500);
+    const bar = await txt('#pnbar');
+    t(`存完（${st}）：${web || !label ? '不出引导条' : '出引导条'}`, web || !label ? !bar : !!bar && bar.includes(label), bar);
+    t(`存完（${st}）：没有浮层`, !(await pg.$('#sheet.show .av-sheet,#mbg.show .av-sheet')));
+    await pg.evaluate(() => { pnBarClose(); pushState = PST }); await pg.settle(200);
+  }
+  if (!web) {
+    await reset(); await pg.evaluate(() => { window.PST = pushState; pushState = () => 'ask'; PN_BAR_SHOWN = false; NBQ_PROMPT.ctxUsed = false; NBQ_PROMPT_CTX = null }); await load();
+    await pg.evaluate(() => pnBar('avail')); await click('#pnbar .pnbar-x');
+    t('引导条点 × 关掉并静默', !(await pg.$('#pnbar')) && await pg.evaluate(() => { PN_BAR_SHOWN = false; return pnBar('avail') === false }));
+    await pg.evaluate(() => { localStorage.removeItem('nbq_pnbar'); pushState = PST });
   }
 
   // —— 当场配上：直接给引荐，不说「有合适的告诉你」 ——
   await reset(); await pg.evaluate(() => { api.list = L }); await load();
-  await pg.evaluate(async i => { FAKE.match = { ...i, mine: null }; await avPut(new Set([nbqAvailKey(i.day, i.part)]), 'pick') }, intro); await pg.settle(600);
+  await pg.evaluate(async i => { FAKE.match = { ...i, mine: null }; await avPut(new Set([nbqAvailKey(i.day, i.part)])) }, intro); await pg.settle(600);
   let m = await txt('.av-sheet') || '';
-  t('存完当场配上：直接打开引荐', /也能打/.test(m) && /想打/.test(m) && !/记下了/.test(m), m);
+  t('存完当场配上：直接打开引荐', /也能打/.test(m) && /想打/.test(m), m);
   await pg.evaluate(() => { avClose(); FAKE.match = null }); await pg.settle(300);
-  // —— 点了想打还收不到推送：给开通知的办法；开着的只弹一句 ——
-  for (const st of web ? ['unsupported'] : ['ask', 'need_install', 'subscribed']) {
-    await reset(); await pg.evaluate(s => { window.PST = window.PST || pushState; pushState = () => s }, st);
-    await pg.evaluate(i => { FAKE.state.intro = { ...i, mine: null } }, intro); await load();
-    await click('[data-av="intro"]'); await click('.av-sheet [data-av="yes"]');
-    const h = await txt('.av-sheet') || '', has = !!(await pg.$('.av-sheet [data-av="allow"]'));
-    if (st === 'ask') t('两个按钮之间留缝，不会误点', await pg.evaluate(() => document.querySelector('.av-sheet .btn-s').getBoundingClientRect().top - document.querySelector('.av-sheet [data-av="allow"]').getBoundingClientRect().bottom >= 8));
-    if (st === 'ask' || st === 'need_install') t(`想打之后（${st}）：停在「记下了」给按钮`, /记下了/.test(h) && has, h);
-    else t(`想打之后（${st}）：不多弹`, !(await pg.$('#sheet.show .av-sheet,#mbg.show .av-sheet')), h);
-    if (web) { await click('[data-av="wait"]'); t('电脑端：说清楚回音在哪看', /首页/.test(await txt('.av-sheet') || ''), await txt('.av-sheet')) }
-    await pg.evaluate(() => { avClose(); pushState = PST }); await pg.settle(300);
-  }
+  // —— 点了想打：浮层关掉，引导条另出 ——
+  await reset(); await pg.evaluate(() => { window.PST = window.PST || pushState; pushState = () => 'ask'; PN_BAR_SHOWN = false; NBQ_PROMPT.ctxUsed = false; NBQ_PROMPT_CTX = null; localStorage.removeItem('nbq_pnbar') });
+  await pg.evaluate(i => { FAKE.state.intro = { ...i, mine: null } }, intro); await load();
+  await click('[data-av="intro"]'); await click('.av-sheet [data-av="yes"]');
+  t('想打之后：浮层关掉', !(await pg.$('#sheet.show .av-sheet,#mbg.show .av-sheet')));
+  t(`想打之后：${web ? '电脑端不出引导条' : '引导条另出'}`, web ? !(await pg.$('#pnbar')) : !!(await pg.$('#pnbar [data-a="enablePush"]')), await txt('#pnbar'));
+  await pg.evaluate(() => { pnBarClose(); pushState = PST }); await pg.settle(300);
   // —— 现成局优先：记下出现和点看看 ——
   await reset(); await load();
   const ev = await pg.evaluate(async () => { const got = []; const T0 = track; track = (n, p) => got.push(n + ':' + (p && p.act || '')); const F0 = nbqAvailFit; nbqAvailFit = () => GAMES[0];
-    await avPut(new Set([nbqAvailKey(avDay(3), 2)]), 'pick'); document.querySelector('.av-sheet [data-av="view"]').click(); track = T0; nbqAvailFit = F0; return got });
+    await avPut(new Set([nbqAvailKey(avDay(3), 2)])); document.querySelector('.av-sheet [data-av="view"]').click(); track = T0; nbqAvailFit = F0; return got });
   t('现成局弹层：出现和点看看都记', ev.includes('avail_found:shown') && ev.includes('avail_found:view'), ev);
   await pg.evaluate(() => { avClose(); typeof closeDetail === 'function' && UI.detail && closeDetail() }); await pg.settle(400);
   // —— 点推送直达：不停在通知页 ——
@@ -222,7 +226,7 @@ async function run(web) {
   // —— 没登录：先选时间，保存时才要登录，选的不丢 ——
   await reset(); await load();
   await pg.evaluate(() => { window.WHO = ME; window.OA = openAuth; openAuth = (cb, why) => { window.AVAUTH = { cb, why } }; ME = null; AV.draft = new Set([nbqAvailKey(avDay(2), 3)]) });
-  await pg.evaluate(() => avPut(new Set(AV.draft), 'pick'));
+  await pg.evaluate(() => avPut(new Set(AV.draft)));
   t('未登录保存：弹登录、没写服务器', await pg.evaluate(() => !!window.AVAUTH && /记下/.test(AVAUTH.why) && !FAKE.log.some(x => x[0] === 'put')));
   await pg.evaluate(async () => { ME = WHO; openAuth = OA; await AVAUTH.cb() }); await pg.settle(600);
   t('登录后接着存，时段没丢', await pg.evaluate(() => FAKE.log.some(x => x[0] === 'put' && x[2].slots.length === 1 && x[2].slots[0].part === 3)));

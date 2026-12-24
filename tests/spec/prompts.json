@@ -28,7 +28,7 @@
     "hooks": [{ "file": "src/pwa/script/0200-点通知去哪.js", "has": "function pushCardHTML(" }] },
   { "id": "push_nudge", "level": 1, "kind": "inline", "sys": false,
     "trigger": "申请已发送 / 邀约已发送后的提醒卡（开启提醒 / 放到桌面）", "budget": "通知状态决定内容；放到桌面那一格问 nbqA2hsDecide 入口 card / invite / wx；协调器开时先问 nbqPromptCtx（1 级，一次打开最多 1 个情境提示，拿到立刻让出，同一张卡重画照放；T6 情境片 #1430）", "state": "按 pushState；本机 nbq_a2hs_v2 + 服务器 ME.a2hs", "builds": ["pwa"], "envs": ["pwa", "safari", "wechat"], "coord": true,
-    "hooks": [{ "file": "src/shared/script/0496-推送引导.js", "has": "function pushNudgeHTML(" }, { "file": "src/shared/script/0496-推送引导.js", "has": "nbqPromptCtx('push_nudge'" }] },
+    "hooks": [{ "file": "src/shared/script/0496-推送引导.js", "has": "function pushNudgeHTML(" }, { "file": "src/shared/script/0496-推送引导.js", "has": "nbqPromptCtx('push_nudge'" }, { "file": "src/shared/script/0496-推送引导.js", "has": "function pnBar(" }] },
   { "id": "a2hs_applied", "level": 1, "kind": "inline", "sys": false,
     "trigger": "申请已发送结果页里的「放到桌面」", "budget": "nbqA2hsDecide 入口 applied（微信里用完终身次数后 30 天 1 次）；协调器开时先问 nbqPromptCtx（1 级，和 push_nudge 共用一次打开 1 个情境提示名额；T6 情境片 #1430）", "state": "本机 nbq_a2hs_v2 + 服务器 ME.a2hs", "builds": ["pwa"], "envs": ["safari", "wechat"], "coord": true,
     "hooks": [{ "file": "src/pwa/script/0260-分享球员卡.js", "has": "a2pGate('applied')" }, { "file": "src/pwa/script/0260-分享球员卡.js", "has": "nbqPromptCtx('a2hs_applied'" }] },
