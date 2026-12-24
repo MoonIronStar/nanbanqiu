@@ -3,16 +3,18 @@
  *   一行 = 一场草稿活动（多是批量导入的）：球场、名称、怎么参加、外人能不能去、费用、时间规则、来源链接、把握和备注。
  *   打开来源核对后：上线（下次核对 90 天后）/ 季节停 / 结束。不知道怎么参加或没有时间规则的不能上线（库里也挡）。
  *   上线错了能撤回（#1621）：切到「上线 / 暂停 / 季节停 / 已结束」，改回草稿、暂停或结束。
- *   规则全在 admin_social_verify 里；权限 venue.review。
+ *   保鲜（ADR 0036）：「该复核了」列 14 天内到期的；上线后的可以停一次 / 改时间（admin_social_date）、改球场电话（走审核队列、可撤回）；顶上一行质量指标。
+ *   规则全在 admin_social_* 里；权限 venue.review。
  * ===================================================================== */
-const SVR={st:'draft',items:null,total:0,err:null,loading:false,loadedAt:0,busy:new Set()};
+const SVR={st:'draft',items:null,total:0,err:null,loading:false,loadedAt:0,busy:new Set(),health:null};
 const SVR_ACCESS={drop_in:'直接来',weekly_signup:'每周报名',season_team:'报名赛季',booking:'要预约',members:'只给会员',members_guest:'会员带客',unknown:'不知道怎么参加'};
 const SVR_VIS={yes:'外人能来',trial:'外人能试打',guest:'会员带才行',sub_only:'只能替补',no:'外人不能来',unknown:'没写外人能不能来'};
-const SVR_ST={draft:'草稿',active:'上线',paused:'暂停',seasonal_off:'季节停',ended:'已结束'};
+const SVR_ST={draft:'草稿',due:'该复核了',active:'上线',paused:'暂停',seasonal_off:'季节停',ended:'已结束'};
 // 每种状态下能点什么：[改成的状态, 按钮字, 点之前要确认的话（空 = 直接改）]
 const SVR_END=['ended','结束','标成结束？这场活动不再出现。'],SVR_BACK=['draft','改回草稿','改回草稿？球友立刻看不到这场活动。'];
 const SVR_ACT={draft:[['active','核对过，上线',''],['seasonal_off','季节停','标成季节停？前台会显示这段时间不办。'],SVR_END],
   active:[SVR_BACK,['paused','暂停','暂停？球友立刻看不到这场活动。'],['seasonal_off','季节停','标成季节停？前台会显示这段时间不办。'],SVR_END],
+  due:[['active','核对过，还是这样',''],SVR_BACK,['paused','暂停','暂停？球友立刻看不到这场活动。'],SVR_END],
   paused:[['active','恢复上线',''],SVR_BACK,SVR_END],seasonal_off:[['active','恢复上线',''],SVR_BACK,SVR_END],ended:[SVR_BACK]};
 const SVR_DONE={draft:'已改回草稿',active:'已上线，90 天后提醒再核对',paused:'已暂停',seasonal_off:'已标成季节停',ended:'已标成结束'};
 const SVR_DOW=['','一','二','三','四','五','六','日'],SVR_CONF={high:'把握高',medium:'把握中',low:'把握低'};
@@ -26,7 +28,18 @@ async function svrLoad(){if(SVR.loading)return;SVR.loading=true;const st=SVR.st,
   SVR.loadedAt=Date.now();
   if(r.status===401)return toLogin('登录已过期，请重新登录');
   if(r.ok&&r.body&&Array.isArray(r.body.items)){SVR.items=r.body.items;SVR.total=+r.body.total||0;SVR.err=null}else SVR.err=r.status===403?'你的角色不能核对俱乐部活动':realErr(r);
-  if(RL.me&&S.page==='review')render()}
+  if(RL.me&&S.page==='review')render();
+  const h=await admApi('GET','/social/health');if(h.ok&&h.body&&h.body.sessions){SVR.health=h.body;if(RL.me&&S.page==='review')render()}}
+function svrHealth(){const h=SVR.health;if(!h)return '';const p=h.problems||{},bad=(p.active_without_times||0)+(p.active_on_closed_venue||0);
+  return `<p class="cap">上线 ${+h.sessions.active} 场（新鲜 ${+h.fresh.fresh}、偏旧 ${+h.fresh.aging}、过期不列 ${+h.fresh.stale}） · 14 天内要复核 ${+h.due} · 过期超两周 ${+h.overdue} · 待审 ${+h.pending} 条（最久 ${+h.pending_oldest_days} 天） · 抓取来源 ${+h.sources.watched} 个、连续打不开 ${+h.sources.failing} · 缺电话 ${+h.venues_without_phone} 家${bad?` · <b style="color:var(--warn)">数据问题 ${bad}</b>`:''}</p>`}
+// 停一次 / 改时间：先问日期，再问几点（留空 = 停这一次；写「撤」= 撤掉这天的例外）
+async function svrDate(x){const d=prompt('哪一天？（如 2027-01-13）');if(!d)return;const t=prompt('这天改成几点开始？（如 18:00）\n留空 = 这天停办；填「撤」= 撤掉这天的改动');if(t===null)return;
+  const v=t.trim(),r=await admApi('POST','/social/date',Object.assign({no:+x.no,date:d.trim(),change:v==='撤'?'remove':v?'moved':'cancel'},v&&v!=='撤'?{start:v}:{}));
+  if(r.status===401)return toLogin('登录已过期，请重新登录');admToast(r.ok?'记下了':r.error==='invalid'?'日期或时间写得不对（日期要是今天起半年内）':realErr(r));await svrLoad()}
+async function svrPhone(x){const v=prompt(`${x.venue.name} 的俱乐部电话（座机或 1300；手机号不收；留空 = 清掉）`,x.phone||'');if(v===null)return;
+  const r=await admApi('POST','/social/venue',{venue_id:x.venue.id,changes:{contact_phone:v.trim()||null}});
+  if(r.status===401)return toLogin('登录已过期，请重新登录');admToast(r.ok?'电话改好了':r.error==='invalid'?'只收座机或 1300 号':realErr(r));await svrLoad()}
+function svrDates(x){return(x.dates||[]).map(k=>`<br><small style="color:var(--warn)">${esc(k.date)} ${k.change==='cancel'?'停办':(k.change==='extra'?'加场 ':'改到 ')+esc(k.start||'')}${k.note?'：'+esc(k.note):''}</small>`).join('')}
 async function svrVerify(x,status){if(SVR.busy.has(x.no))return;SVR.busy.add(x.no);render();
   const r=await admApi('POST','/social/verify',{no:+x.no,status});SVR.busy.delete(x.no);if(r.status===401)return toLogin('登录已过期，请重新登录');
   admToast(r.ok?SVR_DONE[status]:r.error==='invalid'?'上线前要知道怎么参加、有时间规则':realErr(r));await svrLoad()}
@@ -35,21 +48,23 @@ function svrRow(x,can){const b=SVR.busy.has(x.no)?' disabled':'',a=`data-no="${+
   return `<tr><td><b>${esc(x.venue&&x.venue.name||'')}</b><br><small style="color:var(--mut)">${esc(x.venue&&x.venue.suburb||'')} · #${+x.no} · ${esc(SVR_CONF[x.confidence]||'')}</small></td>
     <td><b>${esc(x.title)}</b>${x.title_zh?` · ${esc(x.title_zh)}`:''}<br>${esc(SVR_ACCESS[x.access]||x.access)} · ${esc(SVR_VIS[x.visitors]||x.visitors)} · ${svrFee(x)}
       <br><small>${(x.times||[]).map(svrTime).join('<br>')||'<span style="color:var(--warn)">没有时间规则</span>'}</small>
+      ${svrDates(x)}${x.phone?`<br><small style="color:var(--mut)">电话：${esc(x.phone)}</small>`:''}
       ${x.how_to_join?`<br><small style="color:var(--mut)">怎么报名：${esc(x.how_to_join)}</small>`:''}${x.note?`<br><small style="color:var(--mut)">备注：${esc(x.note)}</small>`:''}
       ${src?`<br><small><a href="${esc(src)}" target="_blank" rel="noopener noreferrer">打开来源核对</a></small>`:''}</td>
-    <td><div class="rowacts">${SVR_ACT[SVR.st].map(([to,label],n)=>`<button class="btn sm${to==='active'&&!n?' p':''}" data-svr="${to}" ${a}${to!=='active'||live?'':' disabled title="先补怎么参加和时间规则"'}>${label}</button>`).join('')}</div></td></tr>`}
+    <td><div class="rowacts">${SVR_ACT[SVR.st].map(([to,label],n)=>`<button class="btn sm${to==='active'&&!n?' p':''}" data-svr="${to}" ${a}${to!=='active'||live?'':' disabled title="先补怎么参加和时间规则"'}>${label}</button>`).join('')}${SVR.st==='ended'||SVR.st==='draft'?'':`<button class="btn sm" data-svr="date" ${a}>停一次 / 改时间</button>`}<button class="btn sm" data-svr="phone" ${a}>${x.phone?'改':'补'}电话</button></div></td></tr>`}
 function svrCard(){if(SVR.items===null&&!SVR.err&&!SVR.loading)svrLoad();else if(!SVR.loading&&Date.now()-SVR.loadedAt>30000)svrLoad();
   const can=realCan('venue.review');
   const head=`<div class="ch"><b>俱乐部活动待核对</b><small>${SVR.items?`${SVR_ST[SVR.st]} ${SVR.total} 场${SVR.total>SVR.items.length?`，这里先列 ${SVR.items.length} 场`:''}`:''}</small><button class="btn sm" data-svr="reload" style="margin-left:auto">刷新</button></div>
     <div class="rowacts">${Object.entries(SVR_ST).map(([k,v])=>`<button class="btn sm${k===SVR.st?' p':''}" data-svr="tab" data-st="${k}" aria-pressed="${k===SVR.st}">${v}</button>`).join('')}</div>`;
   if(SVR.items===null)return `<div class="card">${head}<p class="cap">${SVR.err?esc(SVR.err)+' <button class="btn sm" data-svr="reload">重试</button>':'读取中…'}</p></div>`;
-  return `<div class="card">${head}${SVR.err?`<p class="cap" style="color:var(--crit)">${esc(SVR.err)}（下面是上次读到的）</p>`:''}
+  return `<div class="card">${head}${svrHealth()}${SVR.err?`<p class="cap" style="color:var(--crit)">${esc(SVR.err)}（下面是上次读到的）</p>`:''}
   ${SVR.items.length?`<table><thead><tr><th>球场</th><th>活动</th><th></th></tr></thead><tbody>${SVR.items.map(x=>svrRow(x,can)).join('')}</tbody></table>`:`<div class="empty">${SVR.st==='draft'?'没有待核对的俱乐部活动 ✓':`没有${SVR_ST[SVR.st]}的活动`}</div>`}
   <p class="cap">打开来源确认时间、费用、外人能不能去都对，再点「核对过，上线」；上线后球友在「今晚去哪打」能看到。把握高的排在前面。</p></div>`}
 if(NBQ_MODE==='real'){const _rv=REAL_PAGES.review;REAL_PAGES.review=()=>_rv()+svrCard();
-  REAL_RESET.push(()=>{Object.assign(SVR,{st:'draft',items:null,total:0,err:null,loading:false,loadedAt:0});SVR.busy.clear()});
+  REAL_RESET.push(()=>{Object.assign(SVR,{st:'draft',items:null,total:0,err:null,loading:false,loadedAt:0,health:null});SVR.busy.clear()});
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-svr]');if(!b||b.disabled)return;const k=b.dataset.svr;
     if(k==='reload'){SVR.items=null;SVR.err=null;render();return svrLoad()}
     if(k==='tab'){if(b.dataset.st!==SVR.st){SVR.st=b.dataset.st;SVR.items=null;SVR.err=null;render();svrLoad()}return}
-    const x=SVR.items&&SVR.items.find(y=>+y.no===+b.dataset.no),act=x&&SVR_ACT[SVR.st].find(z=>z[0]===k);
+    const x=SVR.items&&SVR.items.find(y=>+y.no===+b.dataset.no);if(x&&k==='date')return svrDate(x);if(x&&k==='phone')return svrPhone(x);
+    const act=x&&SVR_ACT[SVR.st].find(z=>z[0]===k);
     if(act&&(!act[2]||confirm(act[2])))return svrVerify(x,k)})}

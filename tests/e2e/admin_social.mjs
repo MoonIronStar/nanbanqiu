@@ -72,6 +72,23 @@ try {
   T('刷新页面后回到草稿页、它还在', await until(() => has(btn('active'))));
   await p.click(btn('ended')); await until(async () => await st() === 'ended');
   T('「已结束」页能改回草稿', await tab('ended') && await has(btn('draft')));
+  // 保鲜（ADR 0036）：该复核了、停一次、改电话、指标行、机器提醒
+  const answers = []; p.removeAllListeners('dialog'); p.on('dialog', d => { ask = d.message(); return d.accept(d.type() === 'prompt' ? answers.shift() ?? '' : undefined) });
+  await p.click(btn('draft')); await until(async () => await st() === 'draft');
+  await reload(p); await goPage(p, 'review'); await until(() => has(btn('active'))); await p.click(btn('active')); await until(async () => await st() === 'active');
+  await q(`update venue_sessions set next_check_at = mel_today() + 3 where id=$1`, [S.id]);
+  T('「该复核了」列出快到期的', await tab('due') && await has(btn('active')));
+  T('指标行在', await until(async () => /14 天内要复核 1/.test(await txt(p, '#page'))), (await txt(p, '#page')).slice(0, 300));
+  const today = (await one(`select mel_today()::text d`)).d;
+  answers.push(today, ''); await p.click(btn('date'));
+  T('停一次 → 库里记了取消、页面写出来', await until(async () => +(await one(`select count(*)::int n from venue_session_dates where change='cancel'`)).n === 1) && await until(async () => new RegExp(today + ' 停办').test(await txt(p, '#page'))));
+  answers.push('03 9123 4567'); await p.click(btn('phone'));
+  T('补电话 → 球场有了、行里显示', await until(async () => (await one(`select contact_phone from venues where id=$1`, [V])).contact_phone === '03 9123 4567') && await until(async () => /电话：03 9123 4567/.test(await txt(p, '#page'))));
+  await p.click(btn('active'));
+  T('复核过：离开「该复核了」', await until(async () => !(await has(btn('active')))));
+  await q(`insert into venue_suggestions(venue_id, payload, origin, target, target_id, op, changes, evidence) values ($1, '{"v":2}', 'machine', 'venue', $1, 'flag', '{}', '{"url":"https://a.example.org","note":"页面有变化：周五 7pm"}')`, [V]);
+  await reload(p); await goPage(p, 'review');
+  T('机器提醒在待审核里，标「页面有变化」并带读到的字', await until(async () => /页面有变化[\s\S]*周五 7pm/.test(await txt(p, '#page'))));
   T('全程没有页面错误', !pe.length, pe); await ctx.close();
 } catch (e) { fail++; console.log('FAIL 异常 ' + (e.stack || e).toString().slice(0, 800)) }
 finally { try { await br?.close() } catch (_) { } try { srv?.close() } catch (_) { } try { await su?.end() } catch (_) { } c.stop() }
