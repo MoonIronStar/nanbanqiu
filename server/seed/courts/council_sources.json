@@ -1,10 +1,10 @@
 {
- "_说明": "区政府官网写明「免费 / 公共使用、不用付费」的网球场（12-22 逐页读过；只收区政府自己域名的页面）。收集器每次运行都会重新抓页面，名字不在页面上了就不导入。match = 在 OSM 名字 / 所在公园名里必须都出现的词；book = walkin（不用约）/ book（要在区政府系统免费预约）。quote = 页面上逐字核对过的免费原话（小写），每次跑都要在页面上找到这句才算（12-22：页面别处的 free 不算，比如「free barbecues」）。hold = 区政府写了免费、但这次不自动导入的原因（和俱乐部共用分不出哪几片、正在搬迁等），要人工；courts = 区政府写明的片数（OSM 把俱乐部场也算进去时用）。改这份要写明来源页。12-22 逐个人工核对见 truth.json。",
+ "_说明": "区政府官网写明「免费 / 公共使用、不用付费」的网球场（12-22 逐页读过；只收区政府自己域名的页面）。收集器每次运行都会重新抓页面，名字不在页面上了就不导入。match = 在 OSM 名字 / 所在公园名里必须都出现的词；book = walkin（不用约）/ book（要在区政府系统免费预约）。quote = 页面上逐字核对过的免费原话（小写），每次跑都要在页面上找到这句才算（12-22：页面别处的 free 不算，比如「free barbecues」）。hold = 区政府写了免费、但这次不自动导入的原因（和俱乐部共用分不出哪几片、正在搬迁等），要人工；courts = 区政府写明的片数（OSM 把俱乐部场也算进去时用）。改这份要写明来源页。12-22 逐个人工核对见 truth.json。 12-23 二期（方案_二期.md）：verify=manual + checked = 人工逐字核对过的 PDF / Actions 打不开的页面（不抓，超过 180 天没复核就不导入）；free_courts = 和俱乐部共用时区政府写明的免费场号（名字带上，俱乐部类排除原因放行）；exact = OSM 片数必须等于 courts（在俱乐部旁认公共那几片）；light = 区政府写的灯；exclude = 区政府写明已拆 / 停用 / 收费，OSM 线索里也划掉。OSM 没找到的再用 Vicmap 网球场面按公园名找。 tier=B（所有者 12-23「导入，费用留空」）= 区政府自己的页面 / 文件写明公共球场（原话要有 public）但没写免费：导入、费用留空。只写「社区使用 / 先到先得」、只有第三方说、学校管的都不收（理由见 handoff/public-courts-collector/方案_二期.md §6）。",
  "sources": [
   {
    "council": "KNOX",
    "url": "https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts",
-   "quote": "free to use and no bookings are required",
+   "quote": "these tennis courts are free to use and no bookings are required",
    "courts": [
     {
      "name": "Boronia Park",
@@ -76,7 +76,10 @@
      ],
      "book": "walkin"
     }
-   ]
+   ],
+   "verify": "manual",
+   "checked": "2026-12-23",
+   "note": "12-23 起 Actions 抓这页被 403（区政府挡了 GitHub 的机房地址）；会话逐字核对原话「These tennis courts are free to use and no bookings are required.」和 10 处名单"
   },
   {
    "council": "HOBSONS BAY",
@@ -110,9 +113,14 @@
      "match": [
       "koonung"
      ],
-     "book": "walkin"
+     "book": "book",
+     "courts": 2,
+     "light": "yes"
     }
-   ]
+   ],
+   "verify": "manual",
+   "checked": "2026-12-23",
+   "note": "Actions 打不开这页（12-22），12-23 人工逐字核对；白天免费，要在区政府系统预约，晚上开灯 $10/小时"
   },
   {
    "council": "MELTON",
@@ -138,7 +146,9 @@
      "match": [
       "carlson"
      ],
-     "book": "walkin"
+     "book": "walkin",
+     "light": "yes",
+     "courts": 2
     }
    ]
   },
@@ -153,7 +163,8 @@
       "epping recreation"
      ],
      "book": "walkin",
-     "hold": "旁边 6 片是俱乐部场，查不到 OSM 这 2 片是不是公共那 2 片"
+     "courts": 2,
+     "exact": true
     },
     {
      "name": "Prism Park",
@@ -167,7 +178,8 @@
      "match": [
       "tuttle"
      ],
-     "book": "walkin"
+     "book": "walkin",
+     "courts": 2
     }
    ]
   },
@@ -182,7 +194,8 @@
       "alcock"
      ],
      "book": "book",
-     "hold": "6 片里只有 5、6 号免费（要预约），其余是俱乐部场，OSM 分不出"
+     "free_courts": "5、6",
+     "courts": 2
     },
     {
      "name": "Cambridge Reserve",
@@ -190,7 +203,8 @@
       "cambridge"
      ],
      "book": "book",
-     "hold": "只有其中几片免费（要预约），其余是俱乐部 / 收费场，OSM 分不出"
+     "free_courts": "3、4",
+     "courts": 2
     },
     {
      "name": "Holyoake Parade Reserve",
@@ -219,7 +233,8 @@
       "wootten"
      ],
      "book": "book",
-     "hold": "只有其中几片免费（要预约），其余是俱乐部 / 收费场，OSM 分不出"
+     "free_courts": "7–9",
+     "courts": 3
     },
     {
      "name": "Williams Landing Boulevard Reserve",
@@ -227,7 +242,8 @@
       "williams landing"
      ],
      "book": "book",
-     "hold": "6 片里只有 5、6 号免费（要预约），其余是俱乐部场，OSM 分不出"
+     "free_courts": "5、6",
+     "courts": 2
     },
     {
      "name": "Saltwater Reserve",
@@ -235,7 +251,7 @@
       "saltwater"
      ],
      "book": "book",
-     "hold": "只有其中几片免费（要预约），其余是俱乐部 / 收费场，OSM 分不出"
+     "hold": "区政府页面这处没写 free（只算「公共」，B 档）"
     },
     {
      "name": "Webster St Reserve",
@@ -243,7 +259,8 @@
       "webster"
      ],
      "book": "book",
-     "hold": "只有其中几片免费（要预约），其余是俱乐部 / 收费场，OSM 分不出"
+     "free_courts": "6、7",
+     "courts": 2
     },
     {
      "name": "Seasons Park",
@@ -274,6 +291,435 @@
      "book": "walkin"
     }
    ]
+  },
+  {
+   "council": "HUME",
+   "url": "https://www.hume.vic.gov.au/Things-to-do/Leisure-and-Open-Space/Sport-and-Recreation/Public-Recreation-Facilities",
+   "quote": "find your nearest free outdoor facility",
+   "note": "单页名单「Tennis Courts (public)」；页尾 All the above facilities are available in daylight hours, no bookings necessary.（12-23 读）",
+   "courts": [
+    {
+     "name": "Seth Raistrick Reserve",
+     "match": [
+      "raistrick"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Centennial Park Drive Reserve",
+     "match": [
+      "centennial park"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Greenway Reserve",
+     "match": [
+      "greenway"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Malcolm Creek South",
+     "match": [
+      "malcolm creek"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Treehouse Park",
+     "match": [
+      "treehouse"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Swallow Street",
+     "match": [
+      "swallow"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Greenvale Reserve",
+     "match": [
+      "greenvale drive"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Normanby Drive Reserve",
+     "match": [
+      "normanby"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Annadale Estate Reserve",
+     "match": [
+      "annadale"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Tullamarine Tennis Courts (Derby Street)",
+     "match": [
+      "derby"
+     ],
+     "book": "walkin"
+    }
+   ]
+  },
+  {
+   "council": "DAREBIN",
+   "url": "https://www.darebin.vic.gov.au/Events-and-facilities/Parks-and-playgrounds-directory/Merrilands-reserve",
+   "quote": "there is a free tennis court by the playground for all to enjoy",
+   "courts": [
+    {
+     "name": "Merrilands Reserve",
+     "match": [
+      "merrilands"
+     ],
+     "book": "walkin",
+     "courts": 1
+    }
+   ]
+  },
+  {
+   "council": "MAROONDAH",
+   "url": "https://maroondah.vic.gov.au/Explore/Parks-and-playgrounds/Parks-and-Facilities/Glen-Park",
+   "quote": "free tennis and basketball courts",
+   "courts": [
+    {
+     "name": "Glen Park",
+     "match": [
+      "glen park"
+     ],
+     "book": "walkin",
+     "courts": 1,
+     "light": "no"
+    }
+   ]
+  },
+  {
+   "council": "MAROONDAH",
+   "url": "https://www.maroondah.vic.gov.au/files/assets/public/v/1/documents/about-council/strategies-and-plans/maroondah-tennis-strategy-endorsed-march-2023.pdf",
+   "quote": "free public access",
+   "verify": "manual",
+   "checked": "2026-12-23",
+   "note": "区政府网球战略 2022–2032（2023-03 通过）第 10 页场地表 Venue Type「Free Public Access」：Belmont Park 1、Glen Park 1、Yarrunga Reserve 2、Canterbury Gardens 2，Floodlit 全 0；「Free public access Open courts provided and maintained by Council」",
+   "courts": [
+    {
+     "name": "Canterbury Gardens",
+     "match": [
+      "canterbury gardens"
+     ],
+     "book": "walkin",
+     "courts": 2,
+     "light": "no"
+    },
+    {
+     "name": "Yarrunga Reserve",
+     "match": [
+      "yarrunga"
+     ],
+     "book": "walkin",
+     "courts": 2,
+     "light": "no"
+    },
+    {
+     "name": "Belmont Park",
+     "match": [
+      "belmont park"
+     ],
+     "book": "walkin",
+     "courts": 1,
+     "light": "no"
+    }
+   ]
+  },
+  {
+   "council": "MONASH",
+   "url": "https://www.monash.vic.gov.au/files/assets/public/v/1/edms/things-to-do/sport-recreation/active-recreation-opportunities-strategy.pdf",
+   "quote": "public (free) courts",
+   "verify": "manual",
+   "checked": "2026-12-23",
+   "note": "Active Recreation Opportunities Strategy 脚注「* Refers to public (free) courts only」，第 37–38 页清单 Mount Waverley Reserve 公共网球场 1；总规写「a public tennis court and hit-up wall in the north-east corner of the reserve」。同一保留地有 Mount Waverley Tennis Club 4 片 → 只认 1 片那处（exact）",
+   "courts": [
+    {
+     "name": "Mount Waverley Reserve",
+     "match": [
+      "mount waverley reserve"
+     ],
+     "book": "walkin",
+     "courts": 1,
+     "exact": true
+    }
+   ]
+  },
+  {
+   "council": "HOBSONS BAY",
+   "tier": "B",
+   "verify": "manual",
+   "checked": "2026-12-23",
+   "url": "https://www.hobsonsbay.vic.gov.au/files/assets/public/documents/community/sport-and-recreation/policies-and-strategies/tennis-needs-assessment-summary.pdf",
+   "quote": "(public access)",
+   "note": "区政府网球需求评估摘要：JK Grant Reserve / Bruce Comben Reserve / HD Graham Reserve / Homestead Run Reserve 各标「(public access)」；没写免费 → B 档、费用留空",
+   "courts": [
+    {
+     "name": "JK Grant Reserve",
+     "match": [
+      "grant reserve"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Bruce Comben Reserve",
+     "match": [
+      "comben"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "HD Graham Reserve",
+     "match": [
+      "graham reserve"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Homestead Run Reserve",
+     "match": [
+      "homestead run"
+     ],
+     "book": "walkin"
+    }
+   ]
+  },
+  {
+   "council": "MARIBYRNONG",
+   "tier": "B",
+   "verify": "manual",
+   "checked": "2026-12-23",
+   "url": "https://maribyrnong.vic.gov.au/files/assets/public/v/3/community-services-documents/sports-and-recreation/active-maribyrnong-guide.pdf",
+   "quote": "public tennis courts",
+   "note": "区政府 Active Maribyrnong Guide「Sporting infrastructure」小标题「Public Tennis Courts」下列出；Maidstone 和俱乐部相邻、分不清，不列",
+   "courts": [
+    {
+     "name": "Braybrook Park Public Tennis Courts",
+     "match": [
+      "braybrook"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Cruikshank Park Tennis Courts",
+     "match": [
+      "cruickshank"
+     ],
+     "book": "walkin",
+     "note": "OSM / 公园页拼作 Cruickshank"
+    },
+    {
+     "name": "Yarraville Oval Tennis Courts",
+     "match": [
+      "yarraville oval"
+     ],
+     "book": "walkin",
+     "courts": 2
+    },
+    {
+     "name": "Henry Turner South Reserve Public Tennis Courts",
+     "match": [
+      "henry turner"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Johnson Reserve Tennis Courts",
+     "match": [
+      "johnson reserve"
+     ],
+     "book": "walkin"
+    }
+   ]
+  },
+  {
+   "council": "MELTON",
+   "tier": "B",
+   "url": "https://www.melton.vic.gov.au/Out-n-About/Leisure-Sport-Recreation/Sport-and-Recreation/Tennis-Courts",
+   "quote": "public tennis courts",
+   "note": "区政府 Tennis Courts 页「Public tennis courts」名单（整页没写免费）；Springlake 已在 A 档（Springlake Village Park）不重复列；Caroline Springs Regional 收费、Aintree 俱乐部、Melton Recreation Reserve 在搬迁，都不列",
+   "courts": [
+    {
+     "name": "Brookside Tennis Courts",
+     "match": [
+      "brookside"
+     ],
+     "book": "walkin",
+     "hold": "OSM 有 5 片、公园里有体育俱乐部，区政府没写几片是公共的——等人工核对再导"
+    },
+    {
+     "name": "Eynesbury Tennis Courts",
+     "match": [
+      "eynesbury"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Arnolds Creek Tennis Courts",
+     "match": [
+      "arnolds creek"
+     ],
+     "book": "walkin",
+     "hold": "OSM 有 4 片、公园里有体育俱乐部，区政府没写几片是公共的——等人工核对再导"
+    },
+    {
+     "name": "Banchory Ave Tennis Courts",
+     "match": [
+      "banchory"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Sugargum Drive Tennis Courts",
+     "match": [
+      "sugargum"
+     ],
+     "book": "walkin"
+    },
+    {
+     "name": "Taylors Hill Tennis Courts (North Terrace Reserve)",
+     "match": [
+      "north terrace"
+     ],
+     "book": "walkin"
+    }
+   ]
+  },
+  {
+   "council": "MERRI-BEK",
+   "tier": "B",
+   "url": "https://www.merri-bek.vic.gov.au/exploring-merri-bek/parks-and-gardens/find-a-park/elms-court-reserve/",
+   "quote": "a large park with public tennis and netball court",
+   "note": "原话在页面描述（meta）里，正文没有，收集器抓不到；会话逐字核对。开灯要买代币（$6 / 小时）",
+   "courts": [
+    {
+     "name": "Elms Court Reserve",
+     "match": [
+      "elms court"
+     ],
+     "book": "walkin",
+     "light": "yes"
+    }
+   ],
+   "verify": "manual",
+   "checked": "2026-12-23"
+  },
+  {
+   "council": "GREATER DANDENONG",
+   "tier": "B",
+   "verify": "manual",
+   "checked": "2026-12-23",
+   "url": "https://greaterdandenong.vic.gov.au/_flysystem/filerepo/A3746075",
+   "quote": "public access tennis courts",
+   "note": "区政府 Tennis Plan 2015：「Council provides well for non-organised tennis with public access tennis courts being provided in three locations」——Fotheringham 2、George Andrews 2（在足球场围栏内）、Lois Twohig 4（现已在线付费，排除）",
+   "courts": [
+    {
+     "name": "Fotheringham Reserve Tennis Courts",
+     "match": [
+      "fotheringham"
+     ],
+     "book": "walkin",
+     "courts": 2,
+     "light": "no"
+    },
+    {
+     "name": "George Andrews Reserve Tennis Courts",
+     "match": [
+      "george andrews"
+     ],
+     "book": "walkin",
+     "courts": 2,
+     "light": "no"
+    }
+   ]
+  },
+  {
+   "council": "MORNINGTON PENINSULA",
+   "tier": "B",
+   "url": "https://www.mornpen.vic.gov.au/Things-to-do/Parks-and-reserves/Stringer-Road-Reserve",
+   "quote": "two public tennis courts",
+   "courts": [
+    {
+     "name": "Stringer Road Reserve",
+     "match": [
+      "stringer road"
+     ],
+     "book": "walkin",
+     "courts": 2
+    }
+   ]
+  },
+  {
+   "council": "MORNINGTON PENINSULA",
+   "tier": "B",
+   "url": "https://www.mornpen.vic.gov.au/Things-to-do/Parks-and-reserves/Portsea-Recreation-Reserve",
+   "quote": "two public tennis/pickleball courts",
+   "courts": [
+    {
+     "name": "Portsea Recreation Reserve",
+     "match": [
+      "portsea"
+     ],
+     "book": "walkin",
+     "courts": 2
+    }
+   ]
+  }
+ ],
+ "exclude": [
+  {
+   "name": "Doreen Recreation Reserve",
+   "match": [
+    "doreen recreation"
+   ],
+   "why": "Whittlesea 写明 2 片已停用、不再恢复"
+  },
+  {
+   "name": "Flagstaff Gardens",
+   "match": [
+    "flagstaff"
+   ],
+   "why": "City of Melbourne 委托 YMCA 收费预约"
+  },
+  {
+   "name": "Hughes Park",
+   "match": [
+    "hughes park"
+   ],
+   "why": "Maroondah 多用途场，区政府没写公共 / 免费"
+  },
+  {
+   "name": "Kingston Heath Multi-Sports Area",
+   "match": [
+    "kingston heath"
+   ],
+   "why": "Kingston 写明已改成篮球 / 匹克球"
+  },
+  {
+   "name": "Lois Twohig Reserve",
+   "match": [
+    "lois twohig"
+   ],
+   "why": "Greater Dandenong 现在在线付费预约"
+  },
+  {
+   "name": "Brooklyn Avenue (Glen Eira)",
+   "match": [
+    "brooklyn avenue"
+   ],
+   "why": "Glen Eira 公共场按小时收费"
   }
  ]
 }
