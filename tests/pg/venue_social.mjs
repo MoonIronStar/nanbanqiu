@@ -123,7 +123,7 @@ try {
   const SRC = (f, no, kind, url = null) => f(`select admin_social_source($1, $2, $3) as r`, [no, kind, url]);
   await q(`update venue_sessions set source_id = null where id=$1`, [SOC.id]);
   T('没有来源不能上线', err(await verify(op, SOC.no, 'active'), 'invalid', 'source'));
-  for (const u of ['https://melbourneplaygrounds.com.au/x', 'https://www.playsport.com/a', 'https://www.tennis.com.au/', 'ftp://x', '']) T(`这种网址不算来源：${u || '空'}`, err(await SRC(op, SOC.no, 'club_site', u), 'invalid', 'url'));
+  for (const u of ['https://melbourneplaygrounds.com.au/x', 'https://www.playsport.com/a', 'https://www.tennis.com.au/', 'https://www.tennis.com.au:443/', 'https://tennis.com.au/?a=1', 'https://playsport.com:443/x', 'https://playsport.com./x', 'ftp://x', '']) T(`这种网址不算来源：${u || '空'}`, err(await SRC(op, SOC.no, 'club_site', u), 'invalid', 'url'));
   T('只读管理员不能补来源', !(await SRC(vw, SOC.no, 'phone')).ok);
   T('电话问到的可以没有网址', (await SRC(op, SOC.no, 'phone')).ok);
   const was = await one(`select start_time, end_time from venue_session_times where session_id=$1 limit 1`, [SOC.id]);
@@ -135,7 +135,7 @@ try {
   T('核对上线：版本 +1', r.ok && r.r.status === 'active' && r.r.rev >= 2, r);
   const s1 = await one(`select verified_at, next_check_at, rev from venue_sessions where id=$1`, [SOC.id]);
   T('核对日 = 今天、下次核对按编号错开在 75–105 天', +s1.next_check_at - +s1.verified_at === (75 + SOC.no % 31) * 86400000, s1);
-  T('TA 平台和 clubspark 来源不定期抓，自有网站照抓', (await q(`select x.u, social_watchable(row(gen_random_uuid(), $1::uuid, x.u, x.k, true, null, null, null, null, null, now(), '[]'::jsonb, 0, null)::venue_sources) as w from (values (1,'https://play.tennis.com.au/a','other'),(2,'https://tennis.com.au/a','club_site'),(3,'https://c.clubspark.net/a','other'),(4,'https://club.example.org/a','clubspark'),(5,'https://club.example.org/a','club_site'),(6,'https://nottennis.com.au/a','club_site')) x(i,u,k) order by i`, [V1])).rows.map(r => +r.w).join('') === '000011');
+  T('TA 平台和 clubspark 来源不定期抓，自有网站照抓', (await q(`select x.u, social_watchable(row(gen_random_uuid(), $1::uuid, x.u, x.k, true, null, null, null, null, null, now(), '[]'::jsonb, 0, null)::venue_sources) as w from (values (1,'https://play.tennis.com.au/a','other'),(2,'https://tennis.com.au/a','club_site'),(3,'https://c.clubspark.net/a','other'),(4,'https://club.example.org/a','clubspark'),(5,'https://club.example.org/a','club_site'),(6,'https://nottennis.com.au/a','club_site'),(7,'https://www.facebook.com/a','club_site')) x(i,u,k) order by i`, [V1])).rows.map(r => +r.w).join('') === '0000110');
   T('球场结论跟着变成 has_open、核对日同步', (await one(`select social_state, social_checked_at from venues where id=$1`, [V1])).social_state === 'has_open');
   T('后台留了操作记录', +(await one(`select count(*) n from admin_audit_log where action='venue.review' and detail->>'action'='social_verify'`)).n === 1);
   await q(`update venues set geo_source = 'suburb_centroid' where id=$1`, [V1]);
