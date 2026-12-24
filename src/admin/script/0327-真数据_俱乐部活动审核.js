@@ -44,7 +44,9 @@ const SCR_EDIT=['fee_member','fee_visitor','access','visitors','fee_note','trial
 const scrSimple=t=>Array.isArray(t)&&t.length===1&&t[0].repeat==='weekly'&&(t[0].dow||[]).length===1?t[0]:null;
 function scrDraft(x){const cur=x.session.current,d={},at=k=>x.changes&&x.changes[k]?x.changes[k].new:cur[k];SCR_EDIT.forEach(k=>{const v=at(k);d[k]=v==null?'':String(v)});
   const r=scrSimple(at('times'));if(r&&scrSimple(cur.times))Object.assign(d,{dow:String(r.dow[0]),start:r.start||'',end:r.end||''});d.verified=false;return d}
-function scrChanges(x,d){const cur=x.session.current,ch={};for(const k of SCR_EDIT){const was=cur[k]==null?'':String(cur[k]),v=String(d[k]==null?'':d[k]).trim();if(v===was)continue;
+// 服务器拿 changes 整个替换建议：表单里没有的建议字段要原样带上，否则「改一改」等于悄悄丢掉
+function scrChanges(x,d){const cur=x.session.current,ch={};for(const[k,v]of Object.entries(x.changes||{}))if(!SCR_EDIT.includes(k)&&!(k==='times'&&d.dow))ch[k]=v&&v.new;
+  for(const k of SCR_EDIT){const was=cur[k]==null?'':String(cur[k]),v=String(d[k]==null?'':d[k]).trim();if(v===was)continue;
     ch[k]=v===''?(k==='access'||k==='visitors'?'unknown':null):k.startsWith('fee_')&&k!=='fee_note'?Number(v):v}
   const r=scrSimple(cur.times);if(r&&d.dow&&(d.dow!==String(r.dow[0])||d.start!==(r.start||'')||d.end!==(r.end||'')))ch.times=[Object.assign({},r,{dow:[+d.dow],start:d.start||null,end:d.end||null})];return ch}
 function scrForm(x){const d=SCR.draft,f=(k,label,type)=>`<label style="display:block;margin:4px 0"><small>${label}</small> <input data-scr-f="${k}" type="${type||'text'}" value="${esc(d[k]||'')}"${type==='number'?' min="0" max="500" step="0.5"':''}></label>`,
