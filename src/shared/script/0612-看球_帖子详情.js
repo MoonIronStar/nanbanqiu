@@ -27,7 +27,7 @@ function aoSayHTML(p,ph){const to=AOV.to;if(p.replies_open===false&&!p.mine)retu
 async function aoReply(){const p=AOV.post,body=AOV.draft.trim();if(!p||!body||AOV.sending)return;
   if(!aoUid()){openAuth(()=>{},'登录后可以回复');return}
   const seq=AOV.seq,to=AOV.to;AOV.sending=true;aoViewDraw();
-  const k='ao-reply-'+p.id,b={body,to:to?to.u:null},r=await aoApi('POST','/api/sideline/posts/'+p.id+'/repliez',b,NBQ_IDEM.key(k,b));NBQ_IDEM.done(k,r);AOV.sending=false;
+  const k='ao-reply-'+p.id,b={body,to:to?to.u:null},r=await aoApi('POST','/api/sideline/posts/'+p.id+'/replies',b,NBQ_IDEM.key(k,b));NBQ_IDEM.done(k,r);AOV.sending=false;
   if(seq!==AOV.seq)return;
   if(!r.ok){toast(r.code==='login_required'?'登录已失效，请重新登录':apiErrText(r.code),{kind:'err'});aoViewDraw();return}
   AOV.draft='';AOV.to=null;aoViewDraw();aoPostLoad(p.id,seq)}
