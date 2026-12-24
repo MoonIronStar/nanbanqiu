@@ -13,7 +13,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
 export const BASELINE = {
   'mt-sec': '', 'vp-map': '', 'cxbtn': '', 'pactsh': '', 'ibell': '', 'nrw': '', 'nrl': '', 'ch-h': '',
   'rk-acts': '外层容器标记，样式挂在 .ut-opts / .ut-opt 上', 'rk-act': '同上，样式挂在 .ut-opt 上', 'bd-ls': '', 'bd-wait': '与 .invbtn.wait 并用的状态标记',
-  'pnudge': '', 'pc-ic': '', 'pc-go': '', 'pdsteps': '', 'a2v': '', 'a2v-t': '', 'a2v-s': '', 'pn-ban': '手机端专有（样式在 pwa 的 0165），电脑端不走通知引导', 'pn-b1': '同上', 'pd2': '同上', 'pd-tg': '同上', 
+  'pnudge': '', 'pc-ic': '', 'pdsteps': '', 'a2v': '', 'a2v-t': '', 'a2v-s': '', 'pn-ban': '手机端专有（样式在 pwa 的 0165），电脑端不走通知引导', 'pn-b1': '同上', 'pd2': '同上', 'pd-tg': '同上', 
   'sz-wh': '手机端专有（书写页样式在 pwa 的 0372；网页端没有 .device，书写页不会打开）', 'sz-wok': '同上', 'sz-wx': '同上',
   'role-sel': '后台演示身份下拉，沿用 select 默认样式', 'tbl': '',
 };
