@@ -39,8 +39,15 @@
 | 事 | 怎么做 |
 |---|---|
 | 手动跑一次抓取 | Actions → metrics → Run workflow → watch 选 `social-dry`（只看不写）或 `social-write`。只能从 main 跑 |
-| 正式库开启抓取 | 仓库变量 `NBQ_SOCIAL_WATCH_PROD=1`（另需已有的 `NBQ_WATCH_DB_URL_PROD`）。没设 = 只跑测试库 |
+| 正式库开启抓取 | 仓库变量 `NBQ_SOCIAL_WATCH_PROD=1`（另需已有的 `NBQ_SOCIAL_DB_URL_PROD`）。没设 = 只跑测试库 |
 | 某来源不想再抓 | `update venue_sources set next_fetch_at='9999-01-01' where id=…` |
 | 一批通过错了 | 待审核页「已通过」里撤回；活动上线错了用「改回草稿」 |
 | 整个功能出事 | 后台开关 `off_social`（读写都停） |
 | 回退本次迁移 | 新列、新函数可留着不用；`api_social_list` / `venue_session_json` / `admin_social_sessions` 换回上一版迁移里的定义 |
+
+## 正式库账号（所有者做一次）
+
+1. Supabase 正式项目 `nanbanqiu-au` → SQL Editor，运行（密码自己生成，不发给任何人）：`create role nbq_collector_login login password '…' in role nbq_collector;`
+2. 连接串照 `DB_URL` 的主机，用户名换成 `nbq_collector_login.<项目编号>`。
+3. GitHub 仓库 → Settings → Secrets and variables → Actions：新建 Secret `NBQ_SOCIAL_DB_URL_PROD` 填连接串（和看球用的那个分开）。
+4. 先手动运行 Actions → metrics → `watch: social-dry` 看报告，没问题再加变量 `NBQ_SOCIAL_WATCH_PROD=1`。
