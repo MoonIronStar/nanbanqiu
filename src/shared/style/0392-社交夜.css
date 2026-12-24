@@ -1,0 +1,69 @@
+/* Club Social Night（ADR 0034 S3）：类名一律 csn- 开头（sn- 已被通知、分享图、球员卡占用）。
+   俱乐部场次在发现页和球局同一个列表 / 地图里：靠「俱乐部」小标记、费用（不是缺几人）、胶囊形图钉区分。下面先是详情页。 */
+.csn-page{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);overflow:hidden}
+.csn-page[hidden],.csn-page [hidden]{display:none!important}
+.csn-skel{display:flex;flex-direction:column;gap:10px}.csn-skel i{display:block;height:92px;border-radius:16px;background:var(--line2)}.csn-skel.big i:first-child{height:120px}
+.csn-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 16px;border-radius:16px;border:1px solid var(--line);background:var(--card);text-align:center;font-size:15px;color:var(--mut)}
+.csn-empty b{color:var(--ink);font-size:17px}
+.csn-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--g);font-size:15px;font-weight:600;text-decoration:none}
+.csn-btn.p{background:var(--g);border-color:var(--g);color:#fff}
+/* 详情 */
+.csn-det{display:flex;flex-direction:column;background:var(--bg)}
+.csn-dt{flex:none;display:flex;align-items:center;justify-content:space-between;padding:8px 8px 0}
+.csn-x{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--ink2)}.csn-x svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.csn-share{min-width:44px;height:44px;padding:0 10px;color:var(--g);font-size:15px;font-weight:600}
+.csn-dsc{flex:1;overflow:auto;padding:4px 20px 24px;display:flex;flex-direction:column;gap:18px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.csn-when h2{margin:0;font-size:34px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}.csn-when h2 small{margin-right:10px;font-size:22px}
+.csn-when span{display:block;margin-top:2px;font-size:15px;font-weight:600;color:var(--g)}
+.csn-club{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.csn-club>div{min-width:0}.csn-club b,.csn-club small{display:block}.csn-club b{font-size:18px;line-height:1.35}.csn-club small{font-size:13px;color:var(--mut)}
+.csn-price{display:grid;grid-template-columns:1fr 1fr;gap:10px}.csn-price>div{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.csn-price small{display:block;font-size:13px;color:var(--mut)}.csn-price b{display:block;font-size:22px;line-height:1.4}.csn-price>p{grid-column:1/-1;margin:0;font-size:15px}
+.csn-pnote{margin:0;font-size:14px;line-height:1.5;color:var(--mut)}
+.csn-fix{align-self:flex-start;min-height:32px;padding:0;border:0;background:none;text-align:left;font-size:13px;color:var(--g);text-decoration:underline;text-underline-offset:3px}.csn-fix:focus-visible{outline:2px solid var(--g)}
+.csn-kv{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0;font-size:15px;line-height:1.5}.csn-kv dt{color:var(--mut)}.csn-kv dd{margin:0;min-width:0}
+.csn-note{margin:0;font-size:13px;color:var(--amber)}
+.csn-h3{margin:0;font-size:15px;font-weight:700}
+.csn-next,.csn-cx{margin:-10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:15px}
+.csn-next li{display:flex;justify-content:space-between;gap:12px}
+.csn-next li span:last-child{color:var(--ink2);font-variant-numeric:tabular-nums}
+.csn-cx{font-size:13px;color:var(--amber)}
+.csn-src{margin:0;font-size:13px;line-height:1.5;color:var(--mut)}.csn-site{color:var(--g)}
+/* 底部：一个主动作 */
+.csn-bar{flex:none;display:flex;flex-direction:column;gap:10px;padding:12px 16px calc(16px + var(--hb,0px));border-top:1px solid var(--line);background:var(--bg)}
+.csn-bar .csn-btn{min-height:52px;font-size:16px}
+.csn-scrim{display:none}
+@media (prefers-reduced-motion:reduce){.csn-det{transition:none!important}}
+/* 发现页里的俱乐部行 / 卡：底色浅一档、虚一点的左边，费用代替缺几人 */
+.row-csn{border:1px solid var(--line)}
+.row-csn em,.csn-mcard em{font-style:normal;font-weight:600;color:var(--g)}
+.csn-hd{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 4px;color:var(--ink2);font-size:13px}
+.csn-hd b{color:var(--g);font-size:14px}.csn-hd span{color:var(--mut)}
+.csn-more[aria-expanded="true"] svg{transform:rotate(180deg)}.csn-more:focus-visible{outline:2px solid var(--g)}
+.csn-fee{font-size:14px;font-weight:600;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.csn-nogame{display:flex;align-items:center;justify-content:center;gap:12px;margin:16px 4px 4px;font-size:13px;color:var(--mut)}
+.csn-hol{display:flex;gap:10px;align-items:flex-start;margin:0;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.5;color:var(--amber);background:var(--amberbg)}
+.csn-hol svg{flex:none;margin-top:1px}.csn-hol p{margin:0}.csn-hol b{display:block;font-size:15px}
+.csn-hol.pub{border:2px solid #C2600A;background:#FFF0E0;color:#7A3A00}.csn-hol.off{border:2px solid var(--red);background:var(--redbg);color:var(--red)}
+.csn-holline{display:flex;gap:6px;align-items:center;margin:0 0 8px;padding:0 4px;font-size:13px;line-height:1.5;color:var(--mut)}.csn-holline svg{flex:none;width:14px;height:14px;color:var(--amber)}
+.csn-hol a{color:inherit;font-weight:700;text-decoration:underline}
+.csn-link{padding:8px 4px;color:var(--g);font-weight:600;font-size:13px}.csn-link:focus-visible{outline:2px solid var(--g)}
+.csn-stale{margin:8px 4px;text-align:center;font-size:12px;color:var(--mut)}
+.wd i span.c{opacity:.4}
+.wd i span.e{visibility:hidden}
+/* 图钉：胶囊 + 绿边（球局是带尾巴的方块）；选中深绿；叠在一起缩成圆点 */
+.csn-pin{position:relative;transform:translate(-50%,-100%);display:inline-flex;align-items:baseline;gap:5px;padding:4px 10px;border:2px solid var(--g);border-radius:999px;background:var(--card);color:var(--ink);font-size:12px;line-height:16px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.2);font-variant-numeric:tabular-nums;cursor:pointer}
+.csn-pin b{max-width:170px;overflow:hidden;text-overflow:ellipsis;font-weight:600}.csn-pin span{font-weight:700;color:var(--g)}
+.csn-pin.sel{background:var(--g2);border-color:var(--g2);color:#fff;font-size:13px;padding:6px 12px}.csn-pin.sel span{color:#fff}
+.csn-pin.dot{transform:translate(-50%,-50%);width:14px;height:14px;padding:0;background:var(--card);border-width:4px}
+.csn-pin.dot b,.csn-pin.dot span{display:none}.csn-pin.dot::after{content:"";position:absolute;inset:-10px}
+.csn-leg{background:var(--card);border:2px solid var(--g);border-radius:999px}
+/* 纠错表单：盖在详情上，手机整页、电脑右侧（沿用 .csn-det 的位置） */
+.csn-formbox{z-index:2}.csn-formbox[hidden]{display:none}.csn-form h2{margin:0;font-size:22px;line-height:1.35}
+.csn-fr{border-bottom:1px solid var(--line);padding:4px 0}.csn-fh{display:flex;align-items:center;gap:10px;min-height:44px}.csn-fh span{flex:none;width:36px;color:var(--mut);font-size:14px}
+.csn-fh b{flex:1;min-width:0;font-size:15px}.csn-fh b.old{text-decoration:line-through;color:var(--mut)}.csn-fh button{flex:none;min-height:44px;padding:0 8px;color:var(--g);font-weight:600;font-size:14px}
+.csn-fl{display:block;margin:6px 0}.csn-fl>span{display:block;margin-bottom:4px;font-size:13px;color:var(--mut)}
+.csn-form input:not([type=checkbox]):not([type=radio]),.csn-form select,.csn-form textarea{width:100%;min-width:0;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:16px;font-family:inherit}
+.csn-trow,.csn-frow{display:flex;gap:8px;margin:6px 0}.csn-trow>*,.csn-frow>*{flex:1;min-width:0}
+.csn-radios,.csn-ck{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px}.csn-radios label,.csn-ck{display:inline-flex;align-items:center;gap:6px;min-height:44px}
+.csn-bad{margin:0;font-size:13px;color:var(--red)}.csn-bad:empty{display:none}.csn-ferr{margin-top:4px}.csn-bar .csn-btn:disabled{opacity:.45}
