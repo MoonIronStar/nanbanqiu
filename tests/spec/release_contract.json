@@ -1,6 +1,7 @@
 {
  "说明": "发布安全网登记表（棘轮，tests/unit/release_safety.mjs 读）。flags=正式站默认值（true 开 / false 关；改它必须有所有者决定并写进 PR）；flag_meta=每个开关的负责人（GitHub 账号）、复查日 review_by、删除条件 remove_when（#1166 第 6 条：开关是债，新开关同时登记；到期 / 过期由周报和 handoff_check --brief 提醒，复查后改日期或删开关）；switches=后台止血开关；process_switches=流程闸门开关（只给 pr_merge / pre-push / handoff_check 读，前台不读、不是功能开关，ADR 0016 修订 2）；storage_protected=登录 / 交接相关，改名或格式不兼容会让全员掉登录；storage_known=其余已登记存储键；api_routes=前台接口清单，只增不减（ADR 0013）。重新生成：NBQ_SNAPSHOT=1 node tests/unit/release_safety.mjs",
  "flags": {
+    "NBQ_WEEK_ON": false, "NBQ_SBBELOW_ON": false, "NBQ_MEPV_ON": false, "NBQ_LOCLATER_ON": false, "NBQ_SHAREQR_ON": false, "NBQ_GUESTJOIN_ON": false, "NBQ_PLAINLV_ON": false, "NBQ_NEXTWK_ON": false, "NBQ_WANT_ON": false,
   "NBQ_A2HS2_ON": true, "NBQ_PN_NORETRY_ON": true, "NBQ_NR_ENV_ON": false, "NBQ_ENVDIAG_ON": false, "NBQ_NSREPORT_ON": false, "NBQ_SYS_BUDGET_ON": true, "NBQ_A2HS_POLICY_ON": true, "NBQ_INSTALLED_ON": false, "NBQ_INTRO_ON": true,
   "NBQ_PROMPT_COORD_ON": false,
   "NBQ_LOCFRESH_ON": false,
@@ -29,6 +30,15 @@
     "NBQ_AO_WALL_ON": false
  },
  "flag_meta": {
+    "NBQ_WEEK_ON": {"owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "决定上线后正式站默认开并开着满 4 周、期间没关过 → 删开关与关闭分支；决定不上 → 连功能一起删（Issue #1676）"},
+    "NBQ_SBBELOW_ON": {"owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "决定上线后正式站默认开并开着满 4 周、期间没关过 → 删开关与关闭分支；决定不上 → 连功能一起删（Issue #1676）"},
+    "NBQ_MEPV_ON": {"owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "决定上线后正式站默认开并开着满 4 周、期间没关过 → 删开关与关闭分支；决定不上 → 连功能一起删（Issue #1676）"},
+    "NBQ_LOCLATER_ON": {"owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "决定上线后正式站默认开并开着满 4 周、期间没关过 → 删开关与关闭分支；决定不上 → 连功能一起删（Issue #1676）"},
+    "NBQ_SHAREQR_ON": {"owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "决定上线后正式站默认开并开着满 4 周、期间没关过 → 删开关与关闭分支；决定不上 → 连功能一起删（Issue #1676）"},
+    "NBQ_GUESTJOIN_ON": {"owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "决定上线后正式站默认开并开着满 4 周、期间没关过 → 删开关与关闭分支；决定不上 → 连功能一起删（Issue #1676）"},
+    "NBQ_PLAINLV_ON": {"owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "决定上线后正式站默认开并开着满 4 周、期间没关过 → 删开关与关闭分支；决定不上 → 连功能一起删（Issue #1676）"},
+    "NBQ_NEXTWK_ON": {"owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "决定上线后正式站默认开并开着满 4 周、期间没关过 → 删开关与关闭分支；决定不上 → 连功能一起删（Issue #1676）"},
+    "NBQ_WANT_ON": {"owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "决定上线后正式站默认开并开着满 4 周、期间没关过 → 删开关与关闭分支；决定不上 → 连功能一起删（Issue #1676）"},
     "NBQ_AO_WALL_ON": {"owner": "SMG562", "review_by": "2027-02-15", "remove_when": "澳网结束后决定现场墙去留：保留就改默认开并删开关和关闭分支（含 nbq_ff_ao_wall、后台 off_ao_wall），不保留就整块删掉"},
    "NBQ_AOROW_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_aorow、后台清单）（Issue #1676）" },
    "NBQ_AODATE_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_aodate、后台清单）（Issue #1676）" },
@@ -85,6 +95,15 @@
   "nbq_snap"
  ],
  "storage_known": [
+    "nbq_ff_week",
+    "nbq_ff_sbbelow",
+    "nbq_ff_mepv",
+    "nbq_ff_loclater",
+    "nbq_ff_shareqr",
+    "nbq_ff_guestjoin",
+    "nbq_ff_plainlv",
+    "nbq_ff_nextwk",
+    "nbq_ff_want",
   "nbq_ff_aorow",
   "nbq_ff_aodate",
   "nbq_kbmode",
