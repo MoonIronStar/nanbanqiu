@@ -74,7 +74,26 @@ function snPubMap(y){const out=new Map(),add=(u,n)=>out.set(snISO(u),n),wkd=u=>u
   if(wkd(xm)===6||wkd(xm)===0)add(snUTC(y,12,27),'圣诞节补假');if(wkd(bx)===6||wkd(bx)===0)add(snUTC(y,12,28),'节礼日补假');
   if(SN_AFL[y])out.set(SN_AFL[y],'AFL 决赛前周五');return out}
 const snPublicHoliday=ymd=>snPubMap(+String(ymd).slice(0,4)).get(ymd)||'';
+// 日期条要不要点亮（list = 当天能列出的 [{x}]）：公共假期当天的场次可能取消，只有确认过改时间 / 加场的才算
+const snDotDay=list=>(list||[]).some(o=>o.x.change||!snPublicHoliday(o.x.date));
 // 学校假期（首尾都算）：维州教育部学期表 vic.gov.au/school-term-dates-and-holidays-victoria；快用完时单测会红
 const SN_SCHOOL=[['2026-12-19','2027-01-27'],['2027-03-26','2027-04-11'],['2027-06-26','2027-07-11'],['2027-09-18','2027-10-03'],['2027-12-18','2028-01-27'],
   ['2028-04-01','2028-04-17'],['2028-07-01','2028-07-16'],['2028-09-23','2028-10-08'],['2028-12-22','2028-12-31']];
 function snHoliday(ymd){const pub=snPublicHoliday(ymd);if(pub)return{pub};const r=SN_SCHOOL.find(r=>ymd>=r[0]&&ymd<=r[1]);return r?{school:r[1]}:null}
+/* ===== 球友纠错（方案 §5.3）：表单状态 + 当前活动 → 一条请求。没有任何改动 = null ===== */
+const SN_JOIN={go:{access:'drop_in',visitors:'yes'},ask:{access:'weekly_signup',visitors:'yes'},members:{access:'members',visitors:'no'}};
+const snJoinNow=s=>{const g=snGroup(s);return g==='go'?'go':g==='ask'?'ask':s.access==='members'||s.visitors==='no'?'members':''};
+// 只有一条每周规则、且只有一个星期几时，时间能结构化改（times 是整组替换）
+const snOneRule=s=>Array.isArray(s.times)&&s.times.length===1&&s.times[0].repeat==='weekly'&&(s.times[0].dow||[]).length===1?s.times[0]:null;
+function snFixBody(f,s){const note=String(f.note||'').trim(),base={venue_id:s.venue&&s.venue.id,target:'session',session_no:+s.no};
+  const out=(op,changes,text)=>Object.assign(base,{op},changes?{changes}:{},{evidence:Object.assign({kind:f.confirmed?'club_confirmed':'other'},text?{note:text}:{})});
+  if(f.stop==='forever')return out('close',null,note);
+  const ch={},r=snOneRule(s),t=f.time,num=v=>String(v==null?'':v).trim()===''?null:Number(v);
+  for(const k of ['fee_member','fee_visitor']){const v=num(f[k]);if(v!==null&&v>=0&&v<=500&&v!==(s[k]==null?null:+s[k]))ch[k]=v}
+  if(f.join&&f.join!==snJoinNow(s))Object.assign(ch,SN_JOIN[f.join]);
+  if(r&&t&&t.dow&&t.start&&(+t.dow!==r.dow[0]||t.start!==(r.start||'')||(t.end||'')!==(r.end||'')))ch.times=[Object.assign({},r,{dow:[+t.dow],start:t.start,end:t.end||null})];
+  const words=[['地点',f.place],['时间',r?'':f.when],['停办',f.stop==='once'&&f.stopDate?'停这次 '+f.stopDate:''],['补充',note]].filter(p=>String(p[1]||'').trim()).map(p=>p[0]+'：'+String(p[1]).trim()).join('｜');
+  if(Object.keys(ch).length)return out('update',ch,words);
+  return words?out('flag',null,words):null}
+// 网址、手机号、邮箱：服务器会拒，框下先提醒（不清空）
+const snBadText=v=>/(https?:\/\/|www\.|[a-z0-9-]+\.(com|net|org|au|cn|io|me|co)(\b|\/))/i.test(v)?'文字里不要带网址':/(^|\D)((\+?61|0)4\d{8}|1[3-9]\d{9})($|\D)|\S+@\S+\.\w/.test(String(v).replace(/[ ().-]/g,''))?'不要写手机号或邮箱':'';
