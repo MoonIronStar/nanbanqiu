@@ -114,10 +114,11 @@ try {
         await pg.evaluate(keys => { keys.forEach(k => document.querySelector(`.av-sheet .av-cell[data-k="${k}"]`).click()); document.querySelector('.av-sheet [data-av="save"]').click() }, x.av) },
       check: (pg, x) => pg.evaluate(keys => !!keys && keys.every(k => AV.sel.has(k)), x.av || null) },
     // 留个时间双人撮合：两个浏览器、两个账号各走自己的页面——我留时间 → 对方留同一个时间（配上）→ 对方在首页卡片点「想打」→ 我也点「想打」→ 建出私人单打局
+    // 选第 6 天：第 3 天上午会被「退出已通过的球局」插的局（现在 +3 天、对方发起）占住，墨尔本 9–12 点跑必红
     { name: '留个时间：双人撮合约成一局', act: async (pg, x) => {
         const save = async q => { await q.evaluate(() => avPick('status')); await q.waitForSelector('.av-sheet [data-av="save"]', { state: 'attached', timeout: 15000 })
-          await q.evaluate(k => { const c = document.querySelector(`.av-sheet .av-cell[data-k="${k}"]`); if (!c.classList.contains('on')) c.click(); document.querySelector('.av-sheet [data-av="save"]').click() }, await q.evaluate(() => nbqAvailKey(avDay(3), 1)))
-          await q.waitForFunction(() => !AV.saving && AV.sel.has(nbqAvailKey(avDay(3), 1)), null, { timeout: 15000 }) }
+          await q.evaluate(k => { const c = document.querySelector(`.av-sheet .av-cell[data-k="${k}"]`); if (!c.classList.contains('on')) c.click(); document.querySelector('.av-sheet [data-av="save"]').click() }, await q.evaluate(() => nbqAvailKey(avDay(6), 1)))
+          await q.waitForFunction(() => !AV.saving && AV.sel.has(nbqAvailKey(avDay(6), 1)), null, { timeout: 15000 }) }
         // 首页会随读入重画：找到按钮和点它放在同一次页面执行里
         const tap = (q, sel) => q.waitForFunction(s => { const b = document.querySelector(s); if (b) b.click(); return !!b }, sel, { timeout: 15000 })
         const yes = async q => { await q.evaluate(() => { avClose(); return avLoad(true) }); await tap(q, '.av-host [data-av="intro"]'); await tap(q, '.av-sheet [data-av="yes"]') }
