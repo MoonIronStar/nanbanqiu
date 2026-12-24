@@ -71,7 +71,7 @@ try {
     T(tag('登录（真实接口读入，含手帐）'), otpOk && await until(ready, 160), await page.evaluate(() => ({ me: !!ME, growth: typeof GROWTH !== 'undefined' && GROWTH.ok, games: GAMES.length })));
 
     // 做之前：详情行请填反馈、手帐顶部卡是这场
-    T(tag('做之前：详情行「第 N 场打完啦 · 顺手记一下」、手帐顶部卡是这场'), /打完啦/.test(await row()) && (await topCard()) === GF, [await row(), await topCard()]);
+    T(tag('做之前：详情行「第 N 场打完啦 · 顺手记一下」、手帐顶部卡是这场'), await until(async () => /打完啦/.test(await row()) && (await topCard()) === GF), [await row(), await topCard()]);   // 手帐页第一次打开要现画，固定等 300ms 本机偶发读到空
 
     // 打完一场 → 赛后卡片「好了」→ 第二步
     await shut(); await page.evaluate(g => rcOpen(g), GF); await page.waitForSelector('.rc [data-rc="done"]', { state: 'attached', timeout: 15000 }); await tap('.rc [data-rc="done"]');
