@@ -83,11 +83,13 @@ T('抓取出错时摘要仍写进运行页', !/watch\.mjs; rc=\$\?/.test(job) &&
 // 止血（ClubSocial_数据与运营方案 §1）
 const TA = ['https://play.tennis.com.au/x', 'https://www.tennis.com.au/y', 'https://TENNIS.com.au./z', 'https://clubspark.net/a'];
 const denyNet = net_({ 'https://a.example.org/s': res(302, '', { location: 'https://play.tennis.com.au/x' }) }), denyPage = createFetcher({ fetchImpl: denyNet, resolve: pub });
-T('禁抓站点：直接和跳转过去都不请求', (await Promise.all([...TA, 'https://a.example.org/s'].map(u => denyPage(u)))).every(x => x.status === 'excluded') && !denyNet.seen.some(u => /tennis\.com\.au|clubspark/.test(u)), denyNet.seen);
+T('禁抓站点：直接和跳转过去都不请求；跳过去的算不让抓（会提醒后台）', (await Promise.all(TA.map(u => denyPage(u)))).every(x => x.status === 'excluded') && (await denyPage('https://a.example.org/s')).status === 'blocked' && !denyNet.seen.some(u => /tennis\.com\.au|clubspark/.test(u)), denyNet.seen);
 T('名字像但不是的站照常抓', (await st({ 'https://nottennis.com.au/s': res(200, HTML) }, 'https://nottennis.com.au/s')) === 'ok');
 db = fakeDb([{ id: 'i9', url: TA[0], venue: 'Ta', hash: null }]); o = await run(db, { page: createFetcher({ fetchImpl: denyNet, resolve: pub }), wait: async () => {} });
 T('禁抓站点：不上报、单独计数、不算失败', db.sent.length === 0 && o.excluded === 1 && !broken(o), o);
 T('全部被拒算失败；过半被拒也算', broken({ due: 1, error: 0, gone: 0, blocked: 1 }) && broken({ due: 4, error: 0, gone: 0, blocked: 3 }) && !broken({ due: 4, error: 0, gone: 0, blocked: 1 }));
+const rn = net_({ 'https://a.example.org/robots.txt': res(301, '', { location: 'https://play.tennis.com.au/robots.txt' }), 'https://a.example.org/s': res(200, HTML) });
+T('robots.txt 跳到禁抓站：不请求那边，也不抓', (await createFetcher({ fetchImpl: rn, resolve: pub })('https://a.example.org/s')).status === 'error' && rn.seen.length === 1, rn.seen);
 const slow = net_({ 'https://a.example.org/robots.txt': () => { throw new DOMException('timeout', 'TimeoutError') }, 'https://a.example.org/s': res(200, HTML) });
 T('robots 超时 = 不抓页面', (await createFetcher({ fetchImpl: slow, resolve: pub })('https://a.example.org/s')).status === 'error' && !slow.seen.includes('https://a.example.org/s'), slow.seen);
 // 用环境级 Secret 的作业必须声明环境，读不到连接串要失败
