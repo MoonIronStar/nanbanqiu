@@ -60,7 +60,7 @@ const _rqNotify=notify;notify=function(uid,kind,gid,from){
   if(kind==='request'&&ME&&uid===ME.id){const now=Date.now(),b=RQ_BN[gid];
     if(b&&now-b.at<6e5){RQ_MUTE=true;try{return _rqNotify(uid,kind,gid,from)}finally{RQ_MUTE=false}}
     RQ_BN[gid]={at:now};const g=GAMES.find(x=>x.id===gid),c=g&&V(g),pend=c?c.pend.length:0;
-    if(pend>=2){const f=U(from);RQ_TITLE=[`${f.name.split(' ')[0]} 等 ${pend} 人在等你确认`,`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · 还差 ${c.spots} 位`]}}
+    if(pend>=2){const f=U(from);RQ_TITLE=[`${f.name.split(' ')[0]} 等 ${pend} 人待你确认`,`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · 还差 ${c.spots} 位`]}}
   try{return _rqNotify(uid,kind,gid,from)}finally{RQ_TITLE=null}};
 if(typeof pushBanner==='function'){const _rqBan=pushBanner;pushBanner=function(t,b,f){if(RQ_MUTE)return;if(RQ_TITLE){[t,b]=RQ_TITLE}return _rqBan(t,b,f)}}
 if(typeof deskNotify==='function'){const _rqDesk=deskNotify;deskNotify=function(t,b,f){if(RQ_MUTE)return;if(RQ_TITLE){[t,b]=RQ_TITLE}return _rqDesk(t,b,f)}}

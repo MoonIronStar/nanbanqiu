@@ -176,7 +176,7 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
       T(F + ' 埋点：写感受 → map_feel_submit{ok:true}，不带内容', fl.length === 1 && fl[0].ok === true && !('body' in fl[0]), fl); }
     // 审核结果通知
     const tx = await E(pg, () => [ntfText({ kind: 'map_ok' }), ntfText({ kind: 'map_no' })]);
-    T(F + ' 通知文案：通过 / 没通过', tx[0][0] === '你标的网球墙通过审核了' && tx[1][0] === '你标的网球墙这次没通过', tx);
+    T(F + ' 通知文案：通过 / 没通过', tx[0][0] === '你标的网球墙通过审核了' && tx[1][0] === '你标的网球墙未通过审核', tx);
     await E(pg, () => { mpDrop(); nrOpen({ id: 99, kind: 'map_no', map_layer: 'wall', map_no: 3, read: false, at: Date.now() }) });
     T(F + ' 点开没通过的通知：去那个点（自己看得到）', await wait(pg, () => location.hash === '#/map/wall/3' && !document.getElementById('mpPage').hidden), await E(pg, () => [location.hash, document.getElementById('mpPage').hidden, JSON.stringify(mpAt()), document.querySelectorAll('#mpPage').length, (document.getElementById('mpSheet') || {}).innerText.slice(0, 60)]));
     await ctx.close();

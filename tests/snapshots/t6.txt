@@ -22,7 +22,7 @@
  },
  "p_quiet": "08:00 / day+1",
  "p_noshow": "noshow from=null av=sys 有球友反馈你没到场",
- "p_invexp": "Jason 没来得及回复你的邀约 | 周六 10/17 09:00–10:30 · 邀约已失效，可以换个时间再约 › to=han",
+ "p_invexp": "Jason 未回复你的邀约 | 周六 10/17 09:00–10:30 · 邀约已失效，可更换时间重新邀约 › to=han",
  "w_soon": "30 分钟后开打 🎾 | 15:39 · Camberwell Junction TC · 和 Tom、Grace › ROUTE desktop-app",
  "w_pact": true,
  "w_pact_after": {
@@ -46,6 +46,6 @@
  },
  "w_quiet": "08:00 / day+1",
  "w_noshow": "noshow from=null av=sys 有球友反馈你没到场",
- "w_invexp": "Jason 没来得及回复你的邀约 | 周六 10/17 09:00–10:30 · 邀约已失效，可以换个时间再约 › to=han"
+ "w_invexp": "Jason 未回复你的邀约 | 周六 10/17 09:00–10:30 · 邀约已失效，可更换时间重新邀约 › to=han"
 }
 []

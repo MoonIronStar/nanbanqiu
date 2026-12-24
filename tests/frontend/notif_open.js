@@ -65,7 +65,7 @@ const CASES = [
     }
     // 这几种点开是球局详情，文案里要写清是哪一局（时间 · 球场）
     for (const k of ['rejected', 'expired', 'full']) T(`${f} ${k} 文案里有时间和球场`, /\d{1,2}:\d{2} · /.test(out[f][k].text) && !/附近还有别的局/.test(out[f][k].text), out[f][k].text);
-    T(`${f} rejected 文案不重复「没排上」`, (out[f].rejected.text.match(/没排上/g) || []).length === 1, out[f].rejected.text);
+    T(`${f} rejected 文案不重复「未能加入」`, (out[f].rejected.text.match(/没排上|未能加入/g) || []).length === 1, out[f].rejected.text);
     // 详情里的「看看附近其他球局」→ 这局那天的发现页
     await p.goto('file:///mnt/user-data/outputs/南伴球_' + f + '.html'); await p.settle(700);
     const ex = await p.evaluate(async () => {
