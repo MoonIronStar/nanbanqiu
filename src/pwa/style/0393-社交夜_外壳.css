@@ -6,4 +6,4 @@
 .glist.csn-box{margin-top:14px}
 .glist .csn-hd,.glist .csn-holline{padding:0 18px}
 .device.kba.kb .csn-form{padding-bottom:calc(var(--kbest,360px) + 24px)}   /* aria 键盘开着：表单底部留出键盘高，补充框才滚得到键盘上方（同 0030） */
-.glist .csn-hd+.csn-more{border-top:0}
+.glist .csn-hd+.csn-more{background:none}
