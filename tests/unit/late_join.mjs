@@ -18,6 +18,9 @@ T('申请已被处理 → 仍判已处理', stale('request', 5, { applicantStatu
 const A = R.pushText({ kind: 'request' }, { actorName: 'Han', applicantEta: 15, game: { starts_at: at(1), tz: 'Australia/Melbourne', venue: 'TW' }, now });
 T('开打后的申请推送：标题带预计到场分钟', A.title === 'Han 想加入，预计 15 分钟到', A.title);
 T('开打前的申请推送：不带预计分钟（保持原样）', R.pushText({ kind: 'request' }, { actorName: 'Han', applicantEta: 15, game: { starts_at: at(-60), tz: 'Australia/Melbourne' }, now }).title === 'Han 申请加入你的球局');
+const C = { actorName: 'Han', userId: 'u1', game: { starts_at: at(-60), tz: 'Australia/Melbourne', called_off_at: at(0) } };
+T('全场没打成：推送和邮件主题不说「取消」', R.pushText({ kind: 'game_cancelled' }, C).title === 'Han 说这场没打成' && R.emailSubject('change', [{ kind: 'game_cancelled' }], C).startsWith('这场没打成'));
+T('真取消：文案照旧', R.pushText({ kind: 'game_cancelled' }, { ...C, game: { ...C.game, called_off_at: null } }).title === 'Han 取消了球局');
 T('申请超时的推送文案不再写「失效」', !R.pushText({ kind: 'expired' }, { game: { starts_at: at(1), tz: 'Australia/Melbourne' } }).title.includes('失效'));
 // 和数据库 / 前台写同一个数
 const sql = rd('server/migrations/20261104_late_join.sql'), schema = rd('schema.sql');

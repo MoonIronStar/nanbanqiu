@@ -30,7 +30,7 @@ async function loadCtx(db, n) {
     ctx.blocked = (await db.query(`select is_blocked($1,$2) b`, [n.user_id, n.actor_id])).rows[0].b;
   }
   if (n.game_id) {
-    ctx.game = (await db.query(`select g.id, g.status::text, g.starts_at, g.capacity, g.filled, v.short_name venue, ct.tz,
+    ctx.game = (await db.query(`select g.id, g.status::text, to_jsonb(g)->>'called_off_at' called_off_at, g.starts_at, g.capacity, g.filled, v.short_name venue, ct.tz,
         (select count(*)::int from game_participants p where p.game_id=g.id and p.status='approved') ap from games g left join venues v on v.id=g.venue_id left join cities ct on ct.key=g.city where g.id=$1`, [n.game_id])).rows[0];
     if (ctx.game) {
       ctx.spotsLeft = ctx.game.capacity - ctx.game.ap - ctx.game.filled;
