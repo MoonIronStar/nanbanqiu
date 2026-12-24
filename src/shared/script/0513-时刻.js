@@ -32,6 +32,7 @@ const MOM_REG={
   pin:m=>({lv:2,th:'give',t:m.data.layer==='wall'?'你标的这面墙，上地图了':'你标的这处，上地图了',s:(m.data.name||m.data.suburb||'后来的球友能找到它')}),
   mapper:()=>({lv:2,th:'give',t:'这张地图，有一角是你画的',s:'你标的 5 个点都通过了'}),
   pin_post:m=>({lv:1,th:'give',t:'有球友在你标的点打过了',s:m.data.name||m.data.suburb||''}),
+  anniv:m=>({lv:2,th:'trail',o:{size:2},t:`和南伴球一起 ${m.data.n} 年了`,s:+m.data.games?`打过 ${m.data.games} 场球，遇到了 ${m.data.mates} 位球友`:'球场一直给你留着位置'}),
   level:m=>{const i=Math.max(0,Math.min(JOURNEY.length-1,(+m.data.level||1)-1)),j=JOURNEY[i];return{lv:i>=4?3:2,th:'trail',o:{size:i>=4?4:2},t:`Lv${i+1} ${j.n}`,s:j.d}}};
 const momKey=()=>'nbq_mom_seen_'+(ME?ME.id:'');
 function momPending(){try{const a=JSON.parse(localStorage.getItem(momKey())||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}}
@@ -45,8 +46,9 @@ function momPick(list,skip=[]){const c=list.filter(m=>!m.seen_at&&!skip.includes
   const big=c.filter(x=>x.v.lv>=2).sort((a,b)=>rank(a)-rank(b)||b.v.lv-a.v.lv||String(b.m.happened_at).localeCompare(String(a.m.happened_at)));
   if(!big.length){const s=c.sort((a,b)=>rank(a)-rank(b))[0];return{...s,more:[]}}
   const top=big[0];return{...top,more:c.filter(x=>x!==top&&day(x)===day(top))}}
+const momTrack=(ev,p)=>{typeof track==='function'&&track(ev,p)};
 function momClose(){const e=document.getElementById('momFx');if(e){e._fx&&e._fx.stop();e.remove()}const t=document.getElementById('momTip');t&&t.remove()}
-function momShow(p){momClose();const v=p.v;
+function momShow(p){momClose();const v=p.v;MOM.at=Date.now();momTrack('moment_show',{kind:p.m.kind,lv:v.lv});
   if(v.lv<2){document.body.insertAdjacentHTML('beforeend',`<button id="momTip" class="momtip" data-mom="tip"><b>${esc(v.t)}</b><span>${esc(v.s)}</span></button>`);setTimeout(()=>{const t=document.getElementById('momTip');t&&t.remove()},3200);return}
   document.body.insertAdjacentHTML('beforeend',`<div id="momFx" class="bfx mom" data-mom="bg" role="dialog" aria-label="${esc(v.t)}"><div class="bfx-c"><div class="mom-stage"></div>
     <div class="bfx-k">${MOM_THEME[v.th][0]}</div><div class="bfx-n">${esc(v.t)}</div><div class="bfx-d">${esc(v.s)}</div>
@@ -67,4 +69,4 @@ const _momBdgAuto=bdgAuto;bdgAuto=function(){if(!NBQ_MOMENTS_ON||!MOM.ok||!ME)re
   if(momPick(MOM.list,momPending())&&!MOM.done)return momAuto();return _momBdgAuto()};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mom]');if(!b)return;const k=b.dataset.mom;if(k==='bg'&&e.target!==b)return;e.stopPropagation();
   if(k==='tip'){b.remove();return}
-  const p=momPick(MOM.list,momPending());momClose();if(p)momSeen([p.m.id,...p.more.map(x=>x.m.id)])},true);
+  const p=momPick(MOM.list,momPending());momClose();if(p)momTrack('moment_close',{kind:p.m.kind,ms:Date.now()-(MOM.at||Date.now())});if(p)momSeen([p.m.id,...p.more.map(x=>x.m.id)])},true);
