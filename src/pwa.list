@@ -239,7 +239,9 @@ shared/side/0066-场边接口.js
 shared/side/0068-照片管线.js
 shared/side/0069-地图入口.js
 shared/side/0070-一个_App_实例.js
+shared/side/0071-照片文字下移.js
 pwa/side/0080-场边页.js
+shared/side/0091-照片文字下移_接线.js
 shared/side/0085-场边通知规则.js
 shared/side/0090-场边通知.js
 pwa/page/0040-结尾.html
