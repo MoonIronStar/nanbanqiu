@@ -225,4 +225,10 @@ T('depsOf：「依赖 PR：无」/ 没写 / 空 → 没有依赖；多个去重'
   T('合并机器人：真合并要 NBQ_AUTOMERGE=on 且有 NBQ_MERGE_TOKEN，否则只演练回帖', /\[ "\$AUTOMERGE" = on \] && \[ -n "\$MERGE_TOKEN" \]/.test(job) && /演练/.test(job));
   T('合并机器人：只看这次 tests 测的提交（头提交对不上就跳过）', /\[ "\$sha" = "\$RUN_SHA" \]/.test(job));
   T('合并机器人：不检出 PR 代码（checkout 不带 ref）', !/ref:/.test(job)); }
+// 12-25（§11.7）：要复核的 PR，CI 在跑时球就给复核（和 CI 同时做）；不要复核的照旧「CI 在跑」；复核已过 / 要改的照旧
+{ const pend = { tests: 'pending', fast: 'ok' };
+  T('12-25 要复核 + CI 在跑 → 球在复核，写明可以同时做', (c => c.ball === 'review' && /CI 在跑，复核可以同时做/.test(c.reason))(classify(base({ level: 'review', ci: pend }), NOW)));
+  T('12-25 不要复核 + CI 在跑 → 照旧等 CI', classify(base({ level: 'self', ci: pend }), NOW).ball === 'ci');
+  T('12-25 复核已过 + CI 在跑 → 等 CI', classify(base({ level: 'review', review: 'pass', ci: pend }), NOW).ball === 'ci');
+  T('12-25 草稿要复核 → 仍是作者（草稿不派复核）', classify(base({ level: 'review', ci: pend, draft: true }), NOW).ball === 'author'); }
 console.log(`collab_board: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
