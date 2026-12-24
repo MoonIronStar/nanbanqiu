@@ -70,10 +70,11 @@ function snOn(off){if(!NBQ_SOCIAL_ON)return[];if(!SN.busy&&snStale())setTimeout(
   const c=snClock(),date=snDateAt(c,off);
   return snItems().filter(x=>x.date===date&&snListed(x,c.today,c.now)).map(x=>{const v=x.venue||{},at=isFinite(v.lat)&&isFinite(v.lng)&&v.lat!=null;
     return{x,c,dist:at&&typeof LOC!=='undefined'&&LOC?km({lat:+v.lat,lng:+v.lng},LOC):x.km==null?null:+x.km}}).filter(o=>o.dist==null||o.dist<=F.radius)}
-// 当天的 Club Social：标题 + 默认露出两场，其余收在「另外 N 家」里；点开过的按天记
-function snGroupHTML(off,list,draw){const p=snPick(list),key=snDateAt(snClock(),off),rest=p.rows.length-p.peek.length,open=!!SN.fold.get(key);
-  const hd=snHoliday(key);
-  return `<div class="csn-hd"><b>Club Social</b><span>${p.clubs} 家${snFiltered()?' · 不受筛选影响':''}</span></div>${hd&&hd.school?`<div class="csn-hol school">${SN_HOLIC}<p><b>学校假期到 ${snMD(hd.school)}</b>场次可能有变</p></div>`:''}${(open?p.rows:p.peek).map(draw).join('')}${rest?`<button class="morebtn csn-more" data-csn-fold="${key}" aria-expanded="${open}">${open?'收起':p.hidden?'另外 '+p.hidden+' 家':'另外 '+rest+' 场'}<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>`:''}`}
+// 当天的 Club Social。默认：这天没有球友局才露两场，有球友局只留标题；「收起」= 一场都不露；手动展开 / 收起按天记
+function snGroupHTML(off,list,draw){const p=snPick(list),key=snDateAt(snClock(),off),set=SN.fold.get(key);
+  const busy=api.list().some(c=>dOff(c.start)===off&&!c.past),shown=set===true?p.rows:set===false||busy?[]:p.peek,all=shown.length===p.rows.length;
+  const hd=shown.length?snHoliday(key):null,label=all?'收起':shown.length?(p.hidden?'另外 '+p.hidden+' 家':'另外 '+(p.rows.length-shown.length)+' 场'):'展开';
+  return `<div class="csn-hd"><b>Club Social</b><span>${p.clubs} 家${snFiltered()?' · 不受筛选影响':''}</span></div>${hd&&hd.school?`<p class="csn-holline">${SN_HOLIC}<span>学校假期到 ${snMD(hd.school)}，场次可能有变</span></p>`:''}${shown.map(draw).join('')}<button class="morebtn csn-more" data-csn-fold="${key}" aria-expanded="${all}">${label}<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>`}
 // 一行 / 一张卡上的字：俱乐部名、第二行（快开始 · 距离 · 例外标签）、费用
 function snText(o){const{x,c}=o,v=x.venue||{},now=x.date===c.today?snTag(x,c.now):'';
   return{name:snName(v),now,fee:snGroup(x)!=='go'&&x.fee_visitor==null?'':snFee(x),
@@ -137,7 +138,7 @@ function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.n
   ${later.length?`<h3 class="csn-h3">接下来</h3><ul class="csn-next">${later.slice(0,3).map(n=>`<li><span>${esc(snDay(n.date,c,n))}</span><span>${esc(snTime(n))}${n.change==='moved'?' · 改时间':n.change==='extra'?' · 加场':''}${snPublicHoliday(n.date)?' · 公共假期':''}</span></li>`).join('')}</ul>`:''}
   ${cx.length?`<ul class="csn-cx">${cx.slice(0,3).map(k=>`<li>${esc(snDay(k.date,c,x))} 停一次${k.note?'：'+esc(k.note):''}</li>`).join('')}</ul>`:''}
   <p class="csn-src">${esc([chk,'以俱乐部公布为准'].filter(Boolean).join(' · '))}${link?` · <a class="csn-site" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${src?'原网页':'俱乐部官网'}</a>`:''}</p>
-  ${D.s&&snFixOn()?'<button class="csn-fix csn-wrong" data-csn="wrong"><b>有信息要更新？</b><span>告诉我们，核对后更新</span></button>':''}</div>
+  ${D.s&&snFixOn()?'<button class="csn-fix" data-csn="wrong">有信息要更新？告诉我们</button>':''}</div>
   ${snDetActs(x,act,{join,site,call})}`}
 const snMD=ymd=>{const [,m,d]=String(ymd).split('-').map(Number);return m+' 月 '+d+' 日'};
 const SN_HOLIC='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 3 2 20h20L12 3Zm0 7v4m0 3v.01"/></svg>';

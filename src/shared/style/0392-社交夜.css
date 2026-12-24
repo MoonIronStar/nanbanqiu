@@ -20,8 +20,7 @@
 .csn-price{display:grid;grid-template-columns:1fr 1fr;gap:10px}.csn-price>div{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
 .csn-price small{display:block;font-size:13px;color:var(--mut)}.csn-price b{display:block;font-size:22px;line-height:1.4}.csn-price>p{grid-column:1/-1;margin:0;font-size:15px}
 .csn-pnote{margin:0;font-size:14px;line-height:1.5;color:var(--mut)}
-.csn-fix{display:block;width:100%;min-height:56px;padding:10px 14px;text-align:left;border-radius:12px;border:1px solid var(--line);background:var(--card)}
-.csn-fix b{display:block;font-size:15px;color:var(--g)}.csn-fix span{display:block;font-size:13px;color:var(--mut)}.csn-fix:focus-visible{outline:2px solid var(--g)}
+.csn-fix{align-self:flex-start;min-height:32px;padding:0;border:0;background:none;text-align:left;font-size:13px;color:var(--g);text-decoration:underline;text-underline-offset:3px}.csn-fix:focus-visible{outline:2px solid var(--g)}
 .csn-kv{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0;font-size:15px;line-height:1.5}.csn-kv dt{color:var(--mut)}.csn-kv dd{margin:0;min-width:0}
 .csn-note{margin:0;font-size:13px;color:var(--amber)}
 .csn-h3{margin:0;font-size:15px;font-weight:700}
@@ -46,13 +45,12 @@
 .csn-hol{display:flex;gap:10px;align-items:flex-start;margin:0;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.5;color:var(--amber);background:var(--amberbg)}
 .csn-hol svg{flex:none;margin-top:1px}.csn-hol p{margin:0}.csn-hol b{display:block;font-size:15px}
 .csn-hol.pub{border:2px solid #C2600A;background:#FFF0E0;color:#7A3A00}.csn-hol.off{border:2px solid var(--red);background:var(--redbg);color:var(--red)}
-.csn-hd+.csn-hol{margin:0 0 8px}
+.csn-holline{display:flex;gap:6px;align-items:center;margin:0 0 8px;padding:0 4px;font-size:13px;line-height:1.5;color:var(--mut)}.csn-holline svg{flex:none;width:14px;height:14px;color:var(--amber)}
 .csn-hol a{color:inherit;font-weight:700;text-decoration:underline}
-.csn-wrong{padding:0;font-size:inherit;vertical-align:baseline}
 .csn-link{padding:8px 4px;color:var(--g);font-weight:600;font-size:13px}.csn-link:focus-visible{outline:2px solid var(--g)}
 .csn-stale{margin:8px 4px;text-align:center;font-size:12px;color:var(--mut)}
-.wd i span.c{background:none;border:1.5px solid var(--g)}
-.wd.on i span.c{border-color:currentColor}
+.wd i span.c{opacity:.4}
+.wd i span.e{visibility:hidden}
 /* 图钉：胶囊 + 绿边（球局是带尾巴的方块）；选中深绿；叠在一起缩成圆点 */
 .csn-pin{position:relative;transform:translate(-50%,-100%);display:inline-flex;align-items:baseline;gap:5px;padding:4px 10px;border:2px solid var(--g);border-radius:999px;background:var(--card);color:var(--ink);font-size:12px;line-height:16px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.2);font-variant-numeric:tabular-nums;cursor:pointer}
 .csn-pin b{max-width:170px;overflow:hidden;text-overflow:ellipsis;font-weight:600}.csn-pin span{font-weight:700;color:var(--g)}
