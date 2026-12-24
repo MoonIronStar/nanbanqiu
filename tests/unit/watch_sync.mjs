@@ -1,7 +1,7 @@
 // 官方场次 → 看球配置的 sessions / matches（server/watch/sync_schedule.mjs，#1419）：每条都是「坏输入红、好输入绿」。
 import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || path.join(HERE, '..', '..');
-const { planSync, sessionKey, matchId, configGap, inWindow } = await import(pathToFileURL(path.join(DIR, 'server/watch/sync_schedule.mjs')).href);
+const { planSync, sessionKey, matchId, configGap, inWindow, rehearseGate, rehearseShift } = await import(pathToFileURL(path.join(DIR, 'server/watch/sync_schedule.mjs')).href);
 const { checkContent } = await import(pathToFileURL(path.join(DIR, 'server/watch/content.mjs')).href);
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const live = () => ({ event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17', end: '2027-01-31' }, players: [{ key: 'sinner', name: '辛纳', latin: 'Sinner' }, { key: 'zheng', name: '郑钦文', latin: 'Zheng' }],
@@ -59,4 +59,17 @@ g = configGap({ NBQ_DB_URL: 'postgres://x' }, 'staging', false);
 T('赛期外测试库没设后台账号 → 不算失败，照样写明', g?.fail === false && /^⏭️ 跳过测试库：没设 仓库变量 NBQ_WATCH_ADMIN_STAGING/.test(g.line) && !/NBQ_DB_URL/.test(g.line), g);
 T('只缺连接串 → 只点名连接串', /^❌ 跳过测试库：没设 Secret NBQ_DB_URL_STAGING（/.test(configGap({ NBQ_WATCH_ADMIN: '7' }, 'staging', true)?.line || ''));
 T('认不出是哪个库 → 当失败，不静默跑', configGap({ NBQ_DB_URL: 'x', NBQ_WATCH_ADMIN: '7' }, '', false)?.fail === true);
+// A3：演练参数（NBQ_WATCH_REHEARSE=往年年份）——只对测试库生效：把往年官方真数据平移到今年日期写测试库，量文档大小与用时
+T('没设演练 → 照常', rehearseGate({ NBQ_WATCH_DB: 'staging' }) === null && rehearseGate({ NBQ_WATCH_DB: 'prod' }) === null);
+T('测试库 + 2026 → 演练 2026', rehearseGate({ NBQ_WATCH_DB: 'staging', NBQ_WATCH_REHEARSE: '2026' })?.year === '2026');
+g = rehearseGate({ NBQ_WATCH_DB: 'prod', NBQ_WATCH_REHEARSE: '2026' });
+T('正式库带演练参数 → 整个跳过、不碰正式库，第一行写明', g?.skip === true && !g.year && /^⏭️ 跳过正式库：演练.*只对测试库/.test(g.line), g);
+T('没说是哪个库也不演练', rehearseGate({ NBQ_WATCH_REHEARSE: '2026' })?.skip === true && !rehearseGate({ NBQ_WATCH_REHEARSE: '2026' }).year);
+T('年份不对 → 报错不跑', rehearseGate({ NBQ_WATCH_DB: 'staging', NBQ_WATCH_REHEARSE: '2027; drop' })?.error && rehearseGate({ NBQ_WATCH_DB: 'staging', NBQ_WATCH_REHEARSE: '1' })?.error);
+const y26 = { matches: [{ match_id: 'q1', period: 'Q', date: '2026-01-12', session_start_iso: '2026-01-12T10:00:00+11:00' }, { match_id: 'a', period: 'MD', date: '2026-01-18', session_start_iso: '2026-01-18T19:00:00+11:00' },
+  { match_id: 'f', period: 'MD', date: '2026-02-01', session_start_iso: '2026-02-01T19:30:00+11:00' }, { match_id: 'n', period: 'MD', date: '2026-01-19', session_start_iso: null }] };
+const sh = rehearseShift(y26, '2027-01-17');
+T('平移：往年正赛首日对到今年正赛首日（同为周日），时间不变、日期跨月也对', sh.days === 364 && sh.matches.map(m => m.date).join() === '2027-01-11,2027-01-17,2027-01-31,2027-01-18' && sh.matches[1].session_start_iso === '2027-01-17T19:00:00+11:00' && sh.matches[2].session_start_iso === '2027-01-31T19:30:00+11:00' && sh.matches[3].session_start_iso === null, sh);
+T('平移不改原数据', y26.matches[0].date === '2026-01-12');
+T('往年没有正赛数据 → 报错', (() => { try { rehearseShift({ matches: [y26.matches[0]] }, '2027-01-17'); return false } catch { return true } })());
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
