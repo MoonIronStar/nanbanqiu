@@ -19,6 +19,8 @@ export const TTL_DEFAULT = 6 * 3600, TTL_BY_KIND = { soon: 25 * 60, unfilled: 36
 export const ttlFor = kind => TTL_BY_KIND[kind] || TTL_DEFAULT;
 // 发送程序停摆 / 积压后恢复：到期时间已过这么久的提醒不再推（收件箱照常保留）。账号状态、爽约反馈这类「有后果」的不受限
 // 表态：这些通知种类除通用规则（注销/封禁 user_gone、超 24 小时 too_old、球局取消 / 已开打）外没有按状态作废的规则（事实陈述，过了就过了）。新增种类必须进 staleReason、这里或 STALE_BY_CTX（tests/static/notif_kind_cover 会拦）
+// 应用自己想叫你回来的几种（不是别人对你做了什么、也不是球局有变）：可设每人每天推送上限（发送端默认不限）
+export const PROACTIVE = new Set(['recap', 'follow_game', 'badge', 'levelup', 'reopen']);
 export const NO_STATE_STALE = new Set(['invite_accepted', 'invite_declined', 'invite_expired', 'postponed', 'buddy_request', 'buddy_accepted', 'map_ok', 'map_no', 'noshow_result']);
 // 地图审核结果（ADR 0033）：sb_post_id 只是「点开去哪」，不按那条感受的状态作废（驳回时感受本来就藏着），发送端不查场边上下文
 export const MAP_KINDS = new Set(['map_ok', 'map_no']);

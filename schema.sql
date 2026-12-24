@@ -14772,6 +14772,78 @@ grant execute on function svc_social_watch_due(int), svc_social_watch_report(jso
 
 insert into schema_migrations(version) values ('20270172_venue_social_monitor') on conflict do nothing;
 
+-- 爽约申诉的补充说明（盘查 打完球之后 P1-5）：接口一直收 note，但函数只校验长度、没有存。加一列并存下来，后台申诉列表可看。
+--   只加列、整体替换一个函数（权限沿用）；可重复执行。回退：列留着无害，函数换回上一版即可。
+alter table noshow_appeals add column if not exists note text check (char_length(note) <= 200);
+create or replace function api_noshow_appeal(p_game uuid, p_reason text, p_note text default null) returns void language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me();
+begin
+  if not exists (select 1 from v_confirmed_noshow where game_id = p_game and user_id = u) then perform nbq_err('forbidden'); end if;
+  if p_reason not in ('came','told','other') then perform nbq_err('invalid', 'reason'); end if;
+  if char_length(coalesce(p_note, '')) > 200 then perform nbq_err('invalid', 'note'); end if;
+  insert into noshow_appeals(game_id, user_id, reason, note) values (p_game, u, p_reason, nullif(btrim(p_note), '')) on conflict do nothing;
+  if not found then perform nbq_err('state_changed'); end if;
+end $$;
+insert into schema_migrations(version) values ('20270137_noshow_note') on conflict do nothing;
+-- ================= 俱乐部活动发布闸门挪到库里（迁移 20270174_venue_social_gate_db）=================
+-- 20270174 俱乐部活动：发布闸门挪到库里统一拦（原来只有 admin_social_verify「核对过，上线」一条路查，改来源 / 改时间 / 直接写表能绕过）
+-- 规则与 20270171 同：怎么参加写清楚、有能回头查的来源、时间规则里写了几点开始。
+-- 只在「变成上线」或「上线的活动改了来源 / 参加方式 / 时间规则」时查；已上线的改别的不受影响。直接插一条「上线」会被拦（此时还没有时间规则）：先建草稿。
+-- venue_session_times_set 改成先插新的、再删旧的，这样普通触发器就能查（中间不会出现「一条时间都没有」）。
+-- 可重复运行；不改任何已有数据。回退：drop trigger venue_sessions_gate on venue_sessions; drop trigger venue_session_times_gate on venue_session_times;
+
+create or replace function social_gate_check(p_session uuid, p_source boolean, p_access boolean, p_times boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare s venue_sessions;
+begin
+  select * into s from venue_sessions where id = p_session;
+  if not found or s.status <> 'active' then return; end if;
+  if (p_access and s.access = 'unknown') or (p_times and not exists (select 1 from venue_session_times t where t.session_id = s.id)) then perform nbq_err('invalid', 'access'); end if;
+  if p_source and not social_source_ok(s.source_id) then perform nbq_err('invalid', 'source'); end if;
+  if p_times and not exists (select 1 from venue_session_times t where t.session_id = s.id and t.start_time is not null) then perform nbq_err('invalid', 'start'); end if;
+end $$;
+
+create or replace function social_gate_session() returns trigger language plpgsql security definer set search_path = public as $$
+declare up boolean := tg_op = 'INSERT';   -- 变成上线：三项全查
+begin
+  if not up then up := old.status is distinct from 'active'; end if;
+  if up then perform social_gate_check(new.id, true, true, true);
+  else perform social_gate_check(new.id, old.source_id is distinct from new.source_id, old.access is distinct from new.access, false); end if;
+  return null;
+end $$;
+
+create or replace function social_gate_times() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  perform social_gate_check(old.session_id, false, false, true);
+  return null;
+end $$;
+
+create or replace function venue_session_times_set(p_session uuid, t jsonb) returns void language plpgsql security definer set search_path = public as $$
+declare e jsonb; stale uuid[] := array(select id from venue_session_times where session_id = p_session);
+begin
+  for e in select * from jsonb_array_elements(t) loop
+    insert into venue_session_times(session_id, repeat, dow, month_week, on_date, start_time, end_time, valid_from, valid_to, note)
+    values (p_session, e->>'repeat',
+      case when jsonb_typeof(e->'dow') = 'array' then (select array_agg(y::smallint) from jsonb_array_elements_text(e->'dow') y) end,
+      case when jsonb_typeof(e->'month_week') = 'array' then (select array_agg(y::smallint) from jsonb_array_elements_text(e->'month_week') y) end,
+      nullif(e->>'on_date', '')::date, nullif(e->>'start', '')::time, nullif(e->>'end', '')::time,
+      nullif(e->>'valid_from', '')::date, nullif(e->>'valid_to', '')::date, nullif(e->>'note', ''));
+  end loop;
+  delete from venue_session_times where id = any(stale);
+end $$;
+
+drop trigger if exists venue_sessions_gate on venue_sessions;
+create trigger venue_sessions_gate after insert or update of status, source_id, access on venue_sessions
+  for each row execute function social_gate_session();
+drop trigger if exists venue_session_times_gate on venue_session_times;
+create trigger venue_session_times_gate after update or delete on venue_session_times
+  for each row execute function social_gate_times();
+
+revoke execute on function social_gate_check(uuid, boolean, boolean, boolean), social_gate_session(), social_gate_times() from public, anon, authenticated, nbq_viewer, nbq_user, nbq_admin;
+grant execute on function social_gate_check(uuid, boolean, boolean, boolean), social_gate_session(), social_gate_times() to nbq_service;
+
+insert into schema_migrations(version) values ('20270174_venue_social_gate_db') on conflict do nothing;
+
 -- 「这场没打成 / 我没去」（打完球之后盘查 P0-4、P1-4，已定事项 1、2）：只加列、换视图和函数，可重复执行。
 --   optout：rain = 我这场没打成（只撤我自己的场次）；me = 我没去（按临时退出记，不算爽约）；off = 发起人说全场没打成。
 alter table game_participants add column if not exists optout text check (optout in ('rain','me','off'));
