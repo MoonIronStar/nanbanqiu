@@ -47,7 +47,7 @@ function impressionsHTML(u,title){const e=Object.entries(impOf(u)).filter(x=>x[1
 function kudosTarget(uid){return gamesTogether(ME.id,uid).filter(g=>{const end=+new Date(g.starts_at)+g.duration_min*6e4;return end<+NOW&&+NOW-end<14*864e5}).sort((a,b)=>new Date(b.starts_at)-new Date(a.starts_at))[0]}
 function kudosHTML(uid){if(!ME||uid===ME.id||blockedPair(ME.id,uid))return'';const g=kudosTarget(uid);if(!g)return'';const k=ME.id+'|'+uid+'|'+g.id,given=KUDOS.get(k)||[],d=cwOf(g.starts_at);
   const when=`${d.getMonth()+1}/${d.getDate()} ${WD[d.getDay()]} · ${venTxt(g.venue_id)}`;
-  return `<div class="impg"><div class="impg-t">给 TA 留个印象<small>${esc(when)} 一起打过 · 点一下就送出，再点一下撤回</small></div>
+  return `<div class="impg"><div class="impg-t">给 TA 留个印象<small>${esc(when)} 一起打过 · 记在 TA 的球员卡上，不显示名字；再点一下撤回</small></div>
     <div class="impg-c">${IMP.map(x=>`<button data-sx="impPick" data-u="${uid}" data-g="${g.id}" data-v="${x[0]}" class="${given.includes(x[0])?'on':''}">${x[1]} ${x[2]}</button>`).join('')}</div></div>`}
 
 /* ---------- 球友等级：四个隐藏分（参与 · 可信 · 友善 · 贡献）→ 社区分 → Lv1–5。用户只看到等级，看不到分数 ---------- */
