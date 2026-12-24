@@ -69,6 +69,23 @@ const LEN = { title: 80, title_zh: 30, level_text: 60, fee_note: 80, trial_note:
 // 个人手机（澳洲 04 / +614 开头）一律不进库，备注里也不能有
 const MOBILE = /(\+?61\s?|\b0)4\d{2}[\s-]?\d{3}[\s-]?\d{3}/;
 
+// 核对批次（E12 起）的来源门槛：第三方聚合站、总会网站首页和短链不算来源；一律写「俱乐部」。E1–E11 是未核对的草稿，不追溯
+const THIRD = /^https?:\/\/([^/]*\.)?(melbourneplaygrounds\.com\.au|playsport\.com)([/?#]|$)/i;
+const PEAK = /^https?:\/\/(www\.)?tennis\.com\.au(\/[^/?#]*)?\/?$/i;
+export function checkVerified(rows) {
+  const out = [];
+  for (const r of rows) {
+    const id = r.key || r.venue_no;
+    if ('key' in r && !r.source_url) out.push(`${id}: 没有来源网址`);
+    for (const k of ['source_url', 'join_url', 'website_url', 'social_url']) {
+      if (THIRD.test(r[k] || '')) out.push(`${id}: ${k} 是第三方网站`);
+      else if (PEAK.test(r[k] || '')) out.push(`${id}: ${k} 是总会网站首页 / 短链`);
+    }
+    if (/会所/.test(Object.values(r).join(' '))) out.push(`${id}: 写「俱乐部」，不写「会所」`);
+  }
+  return out;
+}
+
 export const SEEDED = 11;   // 种子迁移里的批次：E1–E11
 export function build(pick = b => +b.slice(1) <= SEEDED) {
   const errs = [];
@@ -91,6 +108,7 @@ export function build(pick = b => +b.slice(1) <= SEEDED) {
   }
   const all = JSON.stringify([V, S, T]);
   if (MOBILE.test(all)) err('全部', '出现个人手机号（不存）');
+  errs.push(...checkVerified([...V, ...S].filter(r => +r.b.slice(1) > SEEDED)));
 
   const seenV = new Set(), src = new Map(), sug = [];
   const addSrc = (loc, url, kind, note) => {
