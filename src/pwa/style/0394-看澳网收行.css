@@ -1,0 +1,4 @@
+/* 看澳网收成一行（NBQ_AOROW_ON） */
+.ao-entry.ao-row{display:flex;justify-content:space-between;align-items:center;margin:8px 0 0;padding:9px 14px;border-radius:12px;background:var(--gs);color:var(--gd,#0F5A3F);font-size:13.5px;box-shadow:none}
+.ao-entry.ao-row b{font-weight:700}
+.ao-entry.ao-row span{font-weight:600}
