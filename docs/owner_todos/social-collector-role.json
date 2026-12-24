@@ -1,0 +1,1 @@
+{"id":"social-collector-role","title":"正式库建采集专用登录账号并设 Secret NBQ_SOCIAL_DB_URL_PROD、仓库变量 NBQ_SOCIAL_WATCH_PROD=1（步骤见 docs/design/ClubSocial_数据流水线.md「正式库账号」；先合 #1844）","blocks":"正式库的每周来源检查和每日数据检查"}

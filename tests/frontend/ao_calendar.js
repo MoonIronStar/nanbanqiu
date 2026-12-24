@@ -8,7 +8,8 @@ const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n
 const NOW = new Date('2027-01-05T10:00:00+11:00');
 const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17', end: '2027-01-31' },
   players: [{ key: 'zhe', name: '郑钦文', short: '郑' }, { key: 'sin', name: '辛纳<b>x</b>', short: '辛' }, { key: 'alc', name: '阿尔卡拉斯', short: '阿' }],
-  sessions: [{ key: '2027-01-18:d', stage: '第一轮', dayTime: '11:00' }, { key: '2027-01-18:n', stage: '第一轮', nightTime: '19:00', extra: [{ kind: '活动', title: '球迷日<i>' }] }, { key: '2027-01-19:d', stage: '第二轮', dayTime: '11:00' }],
+  sessions: [{ key: '2027-01-18:d', stage: '第一轮', dayTime: '11:00' }, { key: '2027-01-18:n', stage: '第一轮', nightTime: '19:00', extra: [{ kind: '活动', title: '球迷日<i>' }] }, { key: '2027-01-19:d', stage: '第二轮', dayTime: '11:00' },
+    { key: '2027-01-21:d', stage: '正赛 · 预计R2 第二轮' }, { key: '2027-01-21:n', stage: '正赛 · 预计R2 第二轮' }],   // A1：官方没公布时间的日场 / 夜场
   slots: [{ player: 'zhe', sure: 'confirmed', dates: ['2027-01-18'] }],
   matches: [{ id: 'm2', session: '2027-01-18:d', court: 'Margaret Court Arena', order: 1, round: '第一轮', a: 'alc', b: 'sin', status: 'set' },
     { id: 'm1', session: '2027-01-18:d', court: 'Rod Laver Arena', order: 2, notBefore: '13:00', round: '第一轮', a: 'sin', b: 'zhe', status: 'moved', was: '1月18日 夜场' },
@@ -49,6 +50,12 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     T(f + ' 点选只换面板：大卡节点没被重画', await p.evaluate(() => document.getElementById('aoCards').dataset.keep === '1'));
     await p.click('#aoDay [data-d="2027-01-20"]'); await p.settle(200);
     T(f + ' 没有场次的一天写「还没公布」', /这天的赛程还没公布/.test(await panel(p)));
+    await p.click('#aoDay [data-d="2027-01-21"]'); await p.settle(200); tx = await panel(p);
+    T(f + ' 没公布时间的日场 / 夜场写「待官方公布」，不出 undefined', /日场\s*待官方公布/.test(tx) && /夜场\s*待官方公布/.test(tx) && !/undefined|null/.test(tx), tx);
+    await p.evaluate(() => { location.hash = '#/ao/s/2027-01-21:n' }); await p.settle(500);
+    tx = await p.innerText('#aoView');
+    T(f + ' 场次页顶栏：21 日夜场 · 开场时间待官方公布，能点「我要去这场」', /21 日夜场/.test(tx) && /开场时间待官方公布/.test(tx) && !/undefined/.test(tx) && /我要去这场/.test(tx), tx);
+    await p.evaluate(() => { history.back() }); await p.settle(500);
     await p.click('#aoCards [data-ao="go"]:not(.pri)'); await p.settle(500);
     T(f + ' 大卡「去夜场」：选到 18 日并高亮夜场块', (await on(p)) === '2027-01-18' && (await p.$eval('#aoDayP .ao-sess.hl', e => e.dataset.s)) === '2027-01-18:n');
     await p.click('#aoCards [data-ao="go"].pri'); await p.settle(500);
@@ -58,7 +65,9 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     p = await open({ now: new Date('2027-01-05T10:00:00+11:00') });
     T(f + ' 开赛前：选第一天（11 日）', (await on(p)) === '2027-01-11', await on(p)); await close(p);
     p = await open({ now: new Date('2027-02-10T10:00:00+11:00') });
-    T(f + ' 赛后：选最后一天（31 日）', (await on(p)) === '2027-01-31', await on(p)); await close(p);
+    T(f + ' 赛后：选最后一天（31 日）', (await on(p)) === '2027-01-31', await on(p));
+    await p.click('#aoDay [data-d="2027-01-21"]'); await p.settle(200);
+    T(f + ' 赛后：过去的场次没时间就不写「待官方公布」', !/待官方公布/.test(await panel(p)) && /夜场/.test(await panel(p)), await panel(p)); await close(p);
 
     p = await open({ hash: '#/ao/p/zhe', now: new Date('2027-01-10T10:00:00+11:00') });
     T(f + ' 球员弹层有「看赛程」', /看赛程/.test(await p.innerText(SH)));
