@@ -181,6 +181,7 @@ async function run(web) {
     await pg.evaluate(async () => { await avPut(new Set([nbqAvailKey(avDay(2), 0)])) }); await pg.settle(500);
     const bar = await txt('#pnbar');
     t(`存完（${st}）：${web || !label ? '不出引导条' : '出引导条'}`, web || !label ? !bar : !!bar && bar.includes(label), bar);
+    if (bar) t(`存完（${st}）：轻提示不压引导条`, await pg.evaluate(() => { const a = document.querySelector('#toast').getBoundingClientRect(), b = document.querySelector('#pnbar').getBoundingClientRect(); return a.bottom <= b.top + 1 || a.top >= b.bottom - 1 }));
     t(`存完（${st}）：没有浮层`, !(await pg.$('#sheet.show .av-sheet,#mbg.show .av-sheet')));
     await pg.evaluate(() => { pnBarClose(); pushState = PST }); await pg.settle(200);
   }
