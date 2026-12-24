@@ -8,9 +8,11 @@ import { facts, factsHash, landline } from './extract.mjs';
 import { createFetcher } from './fetch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 心跳：坏了，或试过的一个都没读到 = 这次不算成功
+export const beat = out => broken(out) || (out.due > (out.excluded || 0) && out.ok === 0) ? 'failed' : 'ok';
 // 熔断：比得出变化的来源里超过两成「变了」（至少 10 个）= 多半是改版或解析坏了，这一批的变化整批不入队
 export const TRIP_MIN = 10, TRIP_RATE = 0.2;
-export async function run(db, { page = createFetcher(), dry = false, gap = 3000, limit = 200, wait = sleep } = {}) {
+export async function run(db, { page = createFetcher(), dry = false, accept = false, gap = 3000, limit = 200, wait = sleep } = {}) {
   const call = async (sql, p) => (await db.query(sql, p)).rows[0].r;
   const due = await call('select svc_social_watch_due($1) as r', [limit]);
   const out = { due: due.length, ok: 0, gone: 0, blocked: 0, error: 0, empty: 0, excluded: 0, changed: [], failed: [] }, hit = new Map();
@@ -30,7 +32,7 @@ export async function run(db, { page = createFetcher(), dry = false, gap = 3000,
     reps.push({ s, rep });
   }
   const compared = reps.filter(x => x.s.hash && x.rep.hash), differs = compared.filter(x => x.s.hash !== x.rep.hash);
-  out.tripped = compared.length >= TRIP_MIN && differs.length > compared.length * TRIP_RATE ? differs.length : 0;
+  out.tripped = !accept && compared.length >= TRIP_MIN && differs.length > compared.length * TRIP_RATE ? differs.length : 0;
   if (out.tripped) for (const x of differs) { delete x.rep.hash; delete x.rep.facts; delete x.rep.phone }   // 旧指纹留着，下次照样能认出来
   else if (dry) out.changed.push(...differs.map(x => x.s.venue));
   for (const { s, rep } of dry ? [] : reps) {
@@ -50,7 +52,7 @@ export function summary(out, h, dry) {
     `## Club Social 来源检查${dry ? '（试跑，没写库）' : ''}`,
     `- 抓取：到期 ${out.due} 个，读到 ${out.ok}（其中读不出事实 ${out.empty}）、打不开 ${out.gone}、不让抓 ${out.blocked}、出错 ${out.error}、禁抓站点跳过 ${out.excluded || 0}`,
     `- 页面有变化：${out.changed.length ? [...new Set(out.changed)].join('、') : '无'}`,
-    out.tripped ? `- ❌ 熔断：${out.tripped} 个来源同时「变了」，超过两成，整批没有入队（先看是不是网站改版或解析坏了）` : '',
+    out.tripped ? `- ❌ 熔断：${out.tripped} 个来源同时「变了」，超过两成，整批没有入队（先看是不是网站改版或解析坏了；确认是真的批量改动，手动运行 watch 选 social-accept 放行）` : '',
     out.failed.length ? `- 没抓到：${out.failed.slice(0, 20).join('、')}` : '',
     `- 活动：上线 ${s.active}（新鲜 ${h.fresh.fresh}、偏旧 ${h.fresh.aging}、过期不列 ${h.fresh.stale}）· 草稿 ${s.draft} · 暂停 ${s.paused} · 季节停 ${s.seasonal_off}`,
     `- 待办：14 天内要复核 ${h.due} 场 · 待审 ${h.pending} 条 · 上线球场缺电话 ${h.venues_without_phone} 家`,
@@ -68,13 +70,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     await db.connect();
     try {
       if ((await db.query("select to_regprocedure('svc_social_watch_due(integer)') is null as x")).rows[0].x) out(0, '这个库还没执行迁移 20270151，跳过');
-      const dry = !!process.env.NBQ_SOCIAL_DRY, r = await run(db, { dry });
+      const dry = !!process.env.NBQ_SOCIAL_DRY, r = await run(db, { dry, accept: !!process.env.NBQ_SOCIAL_ACCEPT });
       const h = (await db.query('select svc_social_health() as r')).rows[0].r, s = summary(r, h, dry);
       if (!dry && !(await db.query("select to_regprocedure('svc_collector_run(jsonb)') is null as x")).rows[0].x)   // 记账 = 心跳；迁移 20270172 没跑的库跳过
-        await db.query('select svc_collector_run($1::jsonb)', [JSON.stringify({ collector: 'social_watch', status: broken(r) ? 'failed' : 'ok', counts: { due: r.due, ok: r.ok, gone: r.gone, blocked: r.blocked, error: r.error, excluded: r.excluded, changed: r.changed.length, tripped: r.tripped } })]);
+        await db.query('select svc_collector_run($1::jsonb)', [JSON.stringify({ collector: 'social_watch', status: beat(r), counts: { due: r.due, ok: r.ok, gone: r.gone, blocked: r.blocked, error: r.error, excluded: r.excluded, changed: r.changed.length, tripped: r.tripped } })]);
       if (s.alerts.length && !dry && process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'alert=1\n');
       await db.end();
-      out(broken(r) ? 1 : 0, s.text + (broken(r) ? '\n\n❌ 过半来源抓取出错，先看网络和脚本' : ''));
+      out(broken(r) ? 1 : 0, s.text + (broken(r) && !r.tripped ? '\n\n❌ 过半来源没读到或全部被拒，先看网络、网址和脚本' : ''));
     } finally { await db.end().catch(() => {}) }
   } catch (e) { out(1, `❌ Club Social 来源检查出错：${e.message}`) }
 }
