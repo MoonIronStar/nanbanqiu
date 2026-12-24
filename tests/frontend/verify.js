@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 埋点 v2 端到端验证：两端用真实界面操作走一遍，检查每个动作的事件「只发一次、props 齐全、两端一致、都在字典里」
 // 运行：NODE_PATH=$(npm root -g) node verify.js
 const {chromium}=require('playwright');const {fillProfile}=require('../lib/np_profile.js');const fs=require('fs');

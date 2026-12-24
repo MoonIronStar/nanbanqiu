@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 一月看球外壳（#1006 §9 #5）：开关默认关时两端没有任何看球节点、#/ao 不起作用；开关开时有入口、能进空页、返回键能退出、直接打开链接能进。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
