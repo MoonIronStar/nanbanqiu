@@ -26,7 +26,8 @@
   "NBQ_MAP_ON": true,
   "NBQ_LOGINSAFE_ON": true,
   "NBQ_KBARIA_ON": true,
-  "NBQ_AOROW_ON": true, "NBQ_AODATE_ON": true
+  "NBQ_AOROW_ON": true, "NBQ_AODATE_ON": true,
+    "NBQ_AO_WALL_ON": false
  },
  "flag_meta": {
     "NBQ_WEEK_ON": {"owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "决定上线后正式站默认开并开着满 4 周、期间没关过 → 删开关与关闭分支；决定不上 → 连功能一起删（Issue #1676）"},
@@ -38,8 +39,9 @@
     "NBQ_PLAINLV_ON": {"owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "决定上线后正式站默认开并开着满 4 周、期间没关过 → 删开关与关闭分支；决定不上 → 连功能一起删（Issue #1676）"},
     "NBQ_NEXTWK_ON": {"owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "决定上线后正式站默认开并开着满 4 周、期间没关过 → 删开关与关闭分支；决定不上 → 连功能一起删（Issue #1676）"},
     "NBQ_WANT_ON": {"owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "决定上线后正式站默认开并开着满 4 周、期间没关过 → 删开关与关闭分支；决定不上 → 连功能一起删（Issue #1676）"},
-  "NBQ_AOROW_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_aorow、后台清单）（Issue #1676）" },
-  "NBQ_AODATE_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_aodate、后台清单）（Issue #1676）" },
+    "NBQ_AO_WALL_ON": {"owner": "SMG562", "review_by": "2027-02-15", "remove_when": "澳网结束后决定现场墙去留：保留就改默认开并删开关和关闭分支（含 nbq_ff_ao_wall、后台 off_ao_wall），不保留就整块删掉"},
+   "NBQ_AOROW_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_aorow、后台清单）（Issue #1676）" },
+   "NBQ_AODATE_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_aodate、后台清单）（Issue #1676）" },
   "NBQ_PROMPT_COORD_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "T6（#1430）各片接完、真机核对通过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_prompt_coord、后台清单）" },
   "NBQ_SYS_BUDGET_ON": { "owner": "MDD1102", "review_by": "2027-01-13", "remove_when": "真机核对通过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
   "NBQ_NR_ENV_ON": { "owner": "MDD1102", "review_by": "2027-01-15", "remove_when": "真机核对通过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_nr_env、后台清单）" },
@@ -82,8 +84,7 @@
  ],
  "server_switches": [
   "off_ao_social",
-  "off_ao_meet",
-  "off_ao_wall"
+  "off_ao_meet"
  ],
  "process_switches": [
   "off_release_hold"
@@ -138,7 +139,7 @@
   "nbq_ff_growth",
   "nbq_ff_grwrite",
   "nbq_ff_me2",
-  "nbq_ff_ao",
+  "nbq_ff_ao", "nbq_ff_ao_wall",
   "nbq_ao_doc",
   "nbq_ao_fake",
   "nbq_me2_nr_x",
