@@ -1,5 +1,6 @@
 // 游戏化 P0a：真实模式的场次 / 组局 / 好评人数用服务器的数（超过 60 天的历史也算），别人的球员卡 = 服务器；
 //   数字变大后一次解锁的老徽章、老等级静默记为已看（不弹仪式、不发通知）；真正新达成的照常庆祝；稀有度只在演示模式显示。
+//   和「庆祝延后 48 小时」（0544，nbq_ff_cel48=1）一起：服务器数里含的 48 小时内场次不算进庆祝判断，也不能记成已看。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 700) : '')) };
@@ -68,6 +69,56 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T(`${f} 旧快照之后读到最新：不补弹`, r.afterSnap.pending.length === 0 && r.afterSnap.lvQ.length === 0, r.afterSnap);
     T(`${f} 接口没带字段：按本地算`, String(r.noField) === '1,1,0', r.noField);
     T(`${f} 无脚本错误`, errs.length === 0, errs); await ctx.close();
+  }
+  // 开着 nbq_ff_cel48=1（PR #1713 复核：服务器的数含刚结束的球局）
+  for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
+    const W = f.includes('Web'), ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_cel48', '1') } catch (_) { } });
+    const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) }));
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    await pg.goto('https://nanbanqiu.test/'); await pg.settle(500);
+    const r = await pg.evaluate(async () => {
+      // 页面里还没有 0544（它在另一个 PR）时，装一份同样的 48 小时截断；合并后用的是真的
+      if (typeof NBQ_CEL48_ON === 'undefined') { let cut = 0;
+        const p0 = grPlayed; grPlayed = (uid, now) => p0(uid, cut || now);
+        const c0 = bdgCheck; bdgCheck = force => { cut = Date.now() - GR.NS_WIN; try { return c0(force) } finally { cut = 0 } } }
+      const o = {};
+      nbqBadgeClaim = async () => { }; nbqBadgeSeen = async () => { };
+      const vid = Object.values(VEN)[0].id;
+      const card = (id, st) => nbqFromUser({ id, member_no: 9, nickname: id, utr: 5, club_ids: [], ...st });
+      const apply = (meSt, hoursAgo) => { nbqClear();
+        const g = hoursAgo === undefined ? [] : [nbqFromGame({ id: 'g1', host_id: 'me', venue_id: vid, starts_at: Date.now() - hoursAgo * 36e5, duration_min: 60, status: 'open', game_type: 'singles', capacity: 2, utr_min: 4, utr_max: 6 })];
+        const p = g.length ? ['me', 'pal'].map(u => nbqFromPart({ game_id: 'g1', user_id: u, role: u === 'me' ? 'host' : 'player', status: 'approved' })) : [];
+        nbqApply({ ok: true, registered: true, me: 'me', users: { me: card('me', meSt), pal: card('pal', { played: 40, hosted: 3, kudos: 7 }) }, venues: Object.values(VEN), games: g, parts: p, badges: [], invites: [], blocked: [] });
+        BDG_T = 0; bdgCheck(true) };
+      const fresh = () => { localStorage.clear(); BDG = {}; BDG_SRV = false; BDG_FAIL = false; BDG_T = 0; BDG_SHOWN = new Set(); LVREC = {}; RCQ.length = 0; bdgClose(true) };
+      const got = c => !!(BDG.me && BDG.me[c]);
+      const lvQ = () => RCQ.filter(x => x.uid === 'me' && x.kind === 'levelup').map(x => x.from);
+      BDG_PERSIST = true; renderPanel = () => { };
+
+      // 静默基线已做过，之后刚打完第 10 场：先不庆祝，满 48 小时再弹
+      fresh(); apply({ played: 9, hosted: 9, kudos: 0 }); o.base = bdgPending();
+      apply({ played: 10, hosted: 10, kudos: 0 }, 3); o.soon = bdgPending(); o.shown = [stats('me').played, stats('me').hosted];
+      apply({ played: 10, hosted: 10, kudos: 0 }, 50); o.later = bdgPending();
+      // 静默基线那一次，刚结束第一场：不能记成已看
+      fresh(); apply({ played: 1, hosted: 1, kudos: 0 }, 3); o.firstSoon = [got('first'), bdgPending()];
+      apply({ played: 1, hosted: 1, kudos: 0 }, 50); o.firstLater = bdgPending();
+      // 基线那一次：早就达成的照常静默
+      fresh(); apply({ played: 57, hosted: 12, kudos: 33 }, 3); o.old = [bdgPending(), got('fifty'), got('host10')];
+      // 球友等级同口径
+      fresh(); apply({ played: 19, hosted: 0, kudos: 33 }); RCQ.length = 0;
+      apply({ played: 20, hosted: 1, kudos: 33 }, 3); o.lvSoon = lvQ();
+      apply({ played: 20, hosted: 1, kudos: 33 }, 50); o.lvLater = lvQ();
+      BDG_PERSIST = false; return o });
+    T(`${f} cel48：刚打完不按服务器数字弹徽章`, r.base.length === 0 && r.soon.length === 0, [r.base, r.soon]);
+    T(`${f} cel48：显示的场次照常`, String(r.shown) === '10,10', r.shown);
+    T(`${f} cel48：满 48 小时后庆祝`, r.later.includes('ten') && r.later.includes('host10'), r.later);
+    T(`${f} cel48：基线那次 48 小时内的不记为已看`, !r.firstSoon[0] && r.firstSoon[1].length === 0, r.firstSoon);
+    T(`${f} cel48：基线那次的第一场满 48 小时后照常庆祝`, r.firstLater.includes('first'), r.firstLater);
+    T(`${f} cel48：基线那次老成就仍静默`, r.old[0].length === 0 && r.old[1] && r.old[2], r.old);
+    T(`${f} cel48：等级庆祝也延后`, r.lvSoon.length === 0 && String(r.lvLater) === '1', [r.lvSoon, r.lvLater]);
+    T(`${f} cel48：无脚本错误`, errs.length === 0, errs); await ctx.close();
   }
   await b.close(); console.log(`server_stats: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1) });
