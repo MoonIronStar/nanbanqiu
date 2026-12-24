@@ -86,7 +86,7 @@ const json = (b, status) => ({ status: status || 200, contentType: 'application/
     T(f + ' 直接打开大图链接（预览地址 ?aowall=1）', !!(await p.$('#aowOv')), p.url());
     await p.context().close();
 
-    p = await open(MANY.slice(0, 3));
+    p = await open(MANY.slice(0, 3), 0, { url: true });   // 和真机清单一样从预览地址 ?aowall=1 进来发照片
     await p.evaluate(() => { ME = { id: 'u1' } });
     await p.click('#aoWall [data-ao="aowcam"]:visible'); await p.settle(300);
     T(f + ' 发布弹层：没照片不能发', await p.$eval('.aow-form [data-aof="pub"]', e => e.disabled));
