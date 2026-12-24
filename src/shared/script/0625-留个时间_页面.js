@@ -26,19 +26,22 @@ const avCanSave=()=>!AV.saving&&!!(AV.draft.size||AV.sel.size);
 const avFacts=i=>`<div class="av-facts"><div>${avIc(AV_ICONS.clock)}${avDate(new Date(i.starts_at))} ${hm(new Date(i.starts_at))}–${hm(new Date(+new Date(i.starts_at)+36e5))}</div><div>${avIc(AV_ICONS.ball)}单打</div><div>${avIc(AV_ICONS.pin)}${i.area?esc(i.area)+' 一带，场地两人定':'场地两人定'}</div></div>`;
 const avName=o=>esc(o.nickname||'球友');
 const avLv=o=>o.utr!=null?'UTR '+f1(+o.utr):'';
+// 收不到推送时的下一步：null = 不用（已经开着）或没法开（电脑端）
+const avPush=()=>typeof pushState==='function'&&typeof AN_BUILD!=='undefined'&&AN_BUILD==='pwa'?pushState():'unsupported';
+function avAsk(){const st=avPush(),go={ask:'打开通知',need_install:'放到桌面',wechat:'换到浏览器',denied:'怎么打开'}[st];
+  return go?{go,sub:{ask:'打开通知，马上知道回音',need_install:'放到桌面，才收得到消息',wechat:'微信里收不到提醒，换到浏览器',denied:'通知是关着的，打开才收得到'}[st]}:null}
 function avSheetHTML(){
   const n=AV.sheet,i=avIntro();
   if(n==='pick')return `<div class="sh-t">哪些时间有空？</div>${avGrid()}<p class="av-lock">${avIc(AV_ICONS.lock)}时间表仅自己可见，配对时对方看到昵称和水平</p>${ME&&AV.st&&AV.st.notify!==undefined?`<button type="button" class="em-t av-switch${AV.st.notify?' on':''}" data-av="notify" role="switch" aria-checked="${!!AV.st.notify}"><span>有合适的，提醒我</span><i></i></button>`:''}${AV.fail?'<p class="av-err">没保存上，选的时间还在</p>':''}<button type="button" class="btn btn-p w100" data-av="save"${avCanSave()?'':' disabled'}>${AV.fail?'重试':avSaveLabel()}</button>${AV.sel.size?'<button type="button" class="btn btn-link w100" data-av="clear">全部清除</button>':''}`;
-  if(n==='saved'){const st=typeof pushState==='function'&&typeof AN_BUILD!=='undefined'&&AN_BUILD==='pwa'?pushState():'unsupported',ask=['ask','need_install','wechat','denied'].includes(st),
-      sub={ask:'有合适的球友，马上告诉你',need_install:'放到桌面，才收得到消息',wechat:'微信里收不到提醒，换到浏览器',denied:'通知是关着的，打开才收得到'}[st]||'下次打开时，在首页告诉你',
-      go={ask:'打开通知',need_install:'放到桌面',wechat:'换到浏览器',denied:'怎么打开'}[st];
-    return `<div class="av-ok">${avIc(AV_ICONS.check)}</div><div class="sh-t">好的，记下了</div>${avChips()}<p class="sh-s">${sub}</p>${ask?`<button type="button" class="btn btn-p w100" data-av="allow">${go}</button><button type="button" class="btn btn-link w100" data-av="close">暂时不用</button>`:'<button type="button" class="btn btn-p w100" data-av="close">好</button>'}`}
+  if(n==='saved'){const ask=avAsk(),sub=ask?(avPush()==='ask'?'有合适的球友，马上告诉你':ask.sub):'下次打开时，在首页告诉你';
+    return `<div class="av-ok">${avIc(AV_ICONS.check)}</div><div class="sh-t">好的，记下了</div>${avChips()}<p class="sh-s">${sub}</p>${ask?`<button type="button" class="btn btn-p w100" data-av="allow">${ask.go}</button><button type="button" class="btn btn-link w100" data-av="close">暂时不用</button>`:'<button type="button" class="btn btn-p w100" data-av="close">好</button>'}`}
   if(n==='found'){const g=GAMES.find(x=>x.id===AV.found);if(!g)return'';const c=V(g);
     return `<div class="sh-t">${avDayName(avIso(c.start))}${NBQ_AVAIL_PARTS[nbqAvailPartOf(avHour(c.start))||0][0]}正好有一场</div><div class="av-game"><b class="num">${hm(c.start)}</b><div><b>${esc(c.v.short)}</b><span>${TYPE[c.game_type]} · UTR ${lvl(c)}</span></div><em>缺${c.spots}</em></div><button type="button" class="btn btn-p w100" data-av="view" data-g="${esc(c.id)}">看看</button><button type="button" class="btn btn-link w100" data-av="close">不合适</button>`}
   if(n==='intro'&&i){const o=i.other,u=U(o.id);
     return `<div class="sh-t">${avName(o)}${avWhen(i)}也能打</div><div class="av-who">${u?av(u):''}<div><b>${avName(o)}</b><small>${avLv(o)}</small></div><button type="button" class="av-go" data-av="card" data-u="${esc(o.id)}">资料</button></div>${avFacts(i)}
       <button type="button" class="btn btn-p w100" data-av="yes">想打</button><button type="button" class="btn btn-link w100" data-av="no">这次算了</button><p class="av-lock">${avIc(AV_ICONS.lock)}两个人都想打，才算约上</p>`}
-  if(n==='wait'&&i)return `<div class="sh-t">记下了</div><p class="sh-s">对方也想打的话，会告诉你</p>${avFacts(i)}<button type="button" class="btn btn-s w100" data-av="close">好</button><button type="button" class="btn btn-link w100" data-av="withdraw">撤回</button>`;
+  if(n==='wait'&&i){const ask=avAsk(),sub=ask?ask.sub:avPush()==='subscribed'&&!(AV.st&&AV.st.notify===false)?'对方也想打的话，会告诉你':'对方也想打的话，首页会显示';
+    return `<div class="sh-t">记下了</div><p class="sh-s">${sub}</p>${avFacts(i)}${ask?`<button type="button" class="btn btn-p w100" data-av="allow">${ask.go}</button>`:''}<button type="button" class="btn btn-s w100" data-av="close">好</button><button type="button" class="btn btn-link w100" data-av="withdraw">撤回</button>`}
   if(n==='gone')return `<div class="sh-t">这次没约上</div><p class="sh-s">${AV.sel.size?'时间还留着，接着帮你留意':'再选个时间，接着帮你留意'}</p><button type="button" class="btn btn-s w100" data-av="close">好</button>`;
   return'';
 }
@@ -67,10 +70,12 @@ const avRow=(act,title,sub,right,extra='')=>`<button type="button" class="av-car
 const AV_MOMENT={declined:k=>[`${avDayName(nbqAvailUnkey(k).day)}这局没排上`,`${avSlotName(k)}还有空？帮你留意`,'我有空'],
   cancelled:k=>[`${avDayName(nbqAvailUnkey(k).day)}的局取消了`,`${avSlotName(k)}还有空？帮你留意`,'我有空'],
   played:k=>{const s=nbqAvailUnkey(k);return[`下${avDayName(s.day)}${NBQ_AVAIL_PARTS[s.part][0]}，还打吗？`,'有合适的球友会告诉你','我有空']}};
+const avTalked=gid=>{if(avMem().done.includes('chat:'+gid))return true;const t=THREADS.find(x=>x.game_id===gid);return !!(t&&ME&&tMsgs(t).some(m=>m.from===ME.id))};
 // 同一时刻只放一张：引荐 > 事后卡片 > 在找 > 这周没配上
 function avStatusHTML(){
   const s=AV.st;if(!s||s.off)return'';const i=s.intro;
-  if(i&&i.game_id){const d=new Date(i.starts_at);return avRow('chat',`${avDayName(i.day)} ${hm(d)} · ${avName(i.other)}`,'差一个球场','定场地',` data-g="${esc(i.game_id)}"`)}
+  if(i&&i.game_id){const d=new Date(i.starts_at),seen=avTalked(i.game_id);   // 进过聊天就不再催「定场地」
+    return avRow('chat',`${avDayName(i.day)} ${hm(d)} · ${avName(i.other)}`,seen?'单打':'差一个球场',seen?'进聊天':'定场地',` data-g="${esc(i.game_id)}"`)}
   if(i&&i.mine==='yes')return avRow('wait',`${avWhen(i)} · 记下了`,'对方也想打的话，会告诉你','›');
   if(i)return avRow('intro',`${avName(i.other)}${avWhen(i)}也能打`,`单打 · ${avLv(i.other)}`,'看看');
   if(s.gone&&!avMem().done.includes('gone:'+s.gone.id))return `<div class="av-card av-moment"><div><b>这次没约上</b><small>${AV.sel.size?'时间还留着，接着帮你留意':'再选个时间，接着帮你留意'}</small></div><button type="button" class="av-x" data-av="goneOk" data-id="${esc(s.gone.id)}" aria-label="知道了">×</button></div>`;

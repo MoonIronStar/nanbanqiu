@@ -25,6 +25,10 @@
 .av-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .av-chips i{font-style:normal;font-size:12px;font-weight:600;background:var(--gs,#e6f2eb);color:var(--g);border-radius:9px;padding:4px 9px}
 .av-nudge{display:flex;align-items:center;gap:4px;padding:0 4px 0 16px}
+/* 提示条浮在首页底部：放在列表末尾、吸底，滚到哪都看得见；切走这一页自然跟着消失 */
+.av-float{position:sticky;bottom:calc(66px + var(--hb,0px));z-index:3;padding:0 2px}
+.av-float .av-card{box-shadow:0 8px 24px rgba(0,0,0,.12)}
+#colC .av-float{bottom:12px}
 .av-hit{flex:1;min-width:0;display:flex;align-items:center;gap:14px;min-height:62px;padding:10px 0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .av-glyph{display:grid;grid-template-columns:repeat(7,5px);gap:3px;flex:none}
 .av-glyph i{width:5px;height:5px;border-radius:50%;background:var(--line)}
@@ -59,6 +63,7 @@
 .av-cell.off{background:none;cursor:default;opacity:.5}
 .av-cell.busy{background:var(--gs,#e6f2eb);color:var(--g);font-size:10px;cursor:default}
 .av-sheet .btn-link{height:44px;min-height:44px}
+.av-sheet .btn-p+.btn-s{margin-top:10px}
 .av-sheet .btn-p:disabled{background:var(--bg,#f2f4f2);color:var(--mut,#667085);cursor:default}
 .av-lock{display:flex;justify-content:center;align-items:center;gap:6px;margin:8px 0 12px;font-size:12px;color:var(--mut,#667085);text-align:center}
 .av-lock .av-ic{width:14px;height:14px}
@@ -77,8 +82,4 @@
 .av-facts{margin:16px 0;border-top:1px solid var(--line);text-align:left}
 .av-facts div{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
 .av-facts .av-ic{color:var(--mut,#667085)}
-.av-courts{padding:0 14px 8px;text-align:left}
-.av-courts small{display:block;font-size:12px;color:var(--mut,#667085)}
-.av-courts button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:6px;padding:8px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card,#fff);font:inherit;font-size:14px;color:inherit;text-align:left;cursor:pointer}
-.av-courts .av-ic{color:var(--g)}
 .modal>.av-create{width:calc(100% - 88px);margin:14px 0 0 24px}

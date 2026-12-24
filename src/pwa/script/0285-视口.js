@@ -97,7 +97,8 @@
       if(AL>=3){
         addEventListener('scroll',()=>{if((scrollX||scrollY)&&(d.classList.contains('kb')||typing()))scrollTo(0,0)},{passive:true});
         const scrollable=el=>{for(;el&&el!==document.body;el=el.parentElement){const c=getComputedStyle(el).overflowY;if((c==='auto'||c==='scroll')&&el.scrollHeight>el.clientHeight)return true}return false};
-        addEventListener('touchmove',e=>{if(e.cancelable&&typing()&&e.touches.length===1&&!scrollable(e.target))e.preventDefault()},{passive:false})}}
+        const caret=el=>el===document.activeElement&&!!el.value;   // 正在打字的框里有字：手指拖是在挪光标 / 看后面的字，放行
+        addEventListener('touchmove',e=>{if(e.cancelable&&typing()&&e.touches.length===1&&!caret(e.target)&&!scrollable(e.target))e.preventDefault()},{passive:false})}}
     return}
   vv.addEventListener('resize',ask);vv.addEventListener('scroll',ask);
   addEventListener('scroll',()=>{if(!kb)reset()},{passive:true});
