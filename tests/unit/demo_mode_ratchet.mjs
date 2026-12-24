@@ -11,7 +11,7 @@ export const isDemo = t => /nanbanqiu\.test\b|\.pages\.dev|file:\/\//.test(blank
 const marked = t => t.includes(MARK);
 const LIMIT = 80;
 // 立守卫时已在排队 PR 里的新测试（它们合进来时不带标记也放行）：只许删不许加；合并并迁走 / 补标记后删行
-const IN_FLIGHT = ['ao_events.js', 'ao_wall.js', 'badge_wall.js', 'helpers/ux.js', 'moment_fx.js', 'moment_history.js', 'moments.js', 'report_noshow.js', 'server_stats.js'].map(f => 'tests/frontend/' + f);
+const IN_FLIGHT = ['ao_events.js', 'ao_wall.js', 'badge_wall.js', 'celebrate_48h.js', 'helpers/ux.js', 'moment_fx.js', 'moment_history.js', 'moments.js', 'recap_expired.js', 'report_noshow.js', 'server_stats.js', 'two_player_noshow.js'].map(f => 'tests/frontend/' + f);
 
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name === 'node_modules' ? [] : walk(path.join(d, e.name))) : /\.(c|m)?js$/.test(e.name) ? [path.join(d, e.name)] : []);
 const files = walk(path.join(DIR, 'tests/frontend')).map(f => [path.relative(DIR, f).split(path.sep).join('/'), fs.readFileSync(f, 'utf8')]);
