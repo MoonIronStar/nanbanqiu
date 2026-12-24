@@ -74,6 +74,8 @@ function snPubMap(y){const out=new Map(),add=(u,n)=>out.set(snISO(u),n),wkd=u=>u
   if(wkd(xm)===6||wkd(xm)===0)add(snUTC(y,12,27),'圣诞节补假');if(wkd(bx)===6||wkd(bx)===0)add(snUTC(y,12,28),'节礼日补假');
   if(SN_AFL[y])out.set(SN_AFL[y],'AFL 决赛前周五');return out}
 const snPublicHoliday=ymd=>snPubMap(+String(ymd).slice(0,4)).get(ymd)||'';
+// 日期条要不要点亮（list = 当天能列出的 [{x}]）：公共假期当天的场次可能取消，只有确认过改时间 / 加场的才算
+const snDotDay=list=>(list||[]).some(o=>o.x.change||!snPublicHoliday(o.x.date));
 // 学校假期（首尾都算）：维州教育部学期表 vic.gov.au/school-term-dates-and-holidays-victoria；快用完时单测会红
 const SN_SCHOOL=[['2026-12-19','2027-01-27'],['2027-03-26','2027-04-11'],['2027-06-26','2027-07-11'],['2027-09-18','2027-10-03'],['2027-12-18','2028-01-27'],
   ['2028-04-01','2028-04-17'],['2028-07-01','2028-07-16'],['2028-09-23','2028-10-08'],['2028-12-22','2028-12-31']];

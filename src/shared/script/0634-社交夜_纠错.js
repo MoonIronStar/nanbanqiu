@@ -19,7 +19,7 @@ function snFixEdit(k){const f=SNF.f,r=snOneRule(SNF.s);
   if(k==='fee')return `<div class="csn-frow">${snInp('fee_member','会员',f.fee_member,'type="number" inputmode="decimal" min="0" max="500"')}${snInp('fee_visitor','非会员',f.fee_visitor,'type="number" inputmode="decimal" min="0" max="500"')}</div>`;
   return `<div class="csn-radios" role="radiogroup">${Object.entries(SN_JOINW).map(([v,t])=>`<label><input type="radio" name="csnJoin" data-fix="join" value="${v}"${f.join===v?' checked':''}>${t}</label>`).join('')}</div>`}
 function snFixHTML(){const top=`<div class="csn-dt"><button class="csn-x" data-fixa="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button></div>`;
-  if(SNF.done)return top+`<div class="csn-empty"><b>收到了，谢谢你</b><span>${SNF.done==='demo'?'这是演示数据，没有真的提交':'我们核对后会更新这一页，让下一位球友少跑冤枉路。'}</span><button class="csn-btn p" data-fixa="back">好的</button></div>`;
+  if(SNF.done)return top+`<div class="csn-empty"><b>收到了，谢谢你</b><span>${SNF.done==='demo'?'这是演示数据，没有真的提交':'我们核对后会更新这一页，让下一位球友少跑冤枉路。'}</span></div>`;
   const f=SNF.f,now=snFixNow(),all=f.stop==='forever',c=snClock(),x=snItems().find(i=>i.no===SNF.no&&i.date>=c.today),next=((SNF.s.next||[]).find(n=>n.date>=c.today)||x||{}).date;
   const rows=[['time','时间'],['place','地点'],['fee','费用'],['join','参加']].map(([k,t])=>{const on=SNF.open[k],v=now[k];
     return `<div class="csn-fr"><div class="csn-fh"><span>${t}</span><b class="${on&&v?'old':''}">${esc(v||'还没有')}</b><button data-fixa="edit" data-k="${k}">${on?'撤销':v?'改正':'补充'}</button></div>${on?snFixEdit(k):''}</div>`}).join('');

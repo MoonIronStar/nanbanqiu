@@ -27,8 +27,8 @@ function snMapMix(games){const list=snOn(UI.day).filter(o=>!o.x.venue||o.x.venue
 function snSelect(id,scroll){UI.sel=id;const p=(SN.pins||[]).find(p=>'sn:'+p.key===id);$$('.pin').forEach(e=>e.classList.remove('sel'));snPinLayout(p?p.key:null);
   if(p&&MAP.lf)MAP.lf.panTo([p.venue.lat-0.012,p.venue.lng]);
   if(scroll){const el=$$('#car .mcard').find(c=>c.dataset.sel===id);el&&el.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})}}
-// 日期条：那天没有球局但有俱乐部 = 空心点（不是灰点）
-function snWeekDots(){$$('#week .wd').forEach(w=>{const z=w.querySelector('i .z');if(z&&snOn(+w.dataset.day).length)z.className='c'})}
+// 日期条：深点 = 有球友局；浅点 = 只有 Club Social 可去（公共假期没确认的不算）；都没有 = 不画点
+function snWeekDots(){if(!snItems().length)return;$$('#week .wd').forEach(w=>{const z=w.querySelector('i .z');if(z)z.className=snDotDay(snOn(+w.dataset.day))?'c':'e'})}
 if(NBQ_SOCIAL_ON){DISC_EXTRA=snBands;
   const _m=renderMap;renderMap=function(items){const keep=snSelKey()&&UI.sel;const r=_m.apply(this,arguments);try{if(keep)UI.sel=keep;snMapMix(items.filter(c=>!c.past))}catch(e){console.error(e)}return r};
   const _s=selectGame;selectGame=function(id,scroll){if(String(id).startsWith('sn:'))return snSelect(id,scroll);const r=_s.apply(this,arguments);snPinLayout(null);return r};
