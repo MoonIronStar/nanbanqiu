@@ -2,11 +2,11 @@
  * 实测（12-24，Playwright 1.63）：系统 Chrome 159 与自带 Chromium 1243 都会；卡住的浏览器再开 context 也不回、close 也不回；重新 launch 就好。
  * 做法：launch 后探一次 newContext（开完就关），超时就丢掉换一个，最多 3 次。CI / Linux 没见过，不探。 */
 const needsProbe = (env = process.env, platform = process.platform) => platform === 'darwin' && !env.CI;
-async function launchAlive(launch, { timeout = 10000, tries = 3, warn = m => console.error(m) } = {}) {
+async function launchAlive(launch, { timeout = 10000, tries = 3, warn = m => console.error(m), watch = p => p } = {}) {
   for (let i = 1; ; i++) {
     const br = await launch();
     let timer;
-    const probe = br.newContext().then(async c => { if (c && c.close) await c.close(); return true });
+    const probe = watch(br.newContext()).then(async c => { if (c && c.close) await c.close(); return true });
     const alive = await Promise.race([probe, new Promise(r => { timer = setTimeout(() => r(false), timeout) })]).finally(() => clearTimeout(timer));
     if (alive) return br;
     probe.catch(() => { });

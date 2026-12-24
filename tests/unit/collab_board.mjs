@@ -115,6 +115,12 @@ T('卡住提醒：带去重标记 / 作者 / 提交号 / 草稿说明', (m => m.
   T('提到：提交信息里 #97 → 发', r.length === 1 && /提到你：「接着 #97 做」/.test(r[0].body), r);
   r = mainNotices([pr(201, ['a', 'b'])], [cm('d1', ['a']), cm('d2', ['b']), cm('d3', ['z'])]);
   T('一次运行同一个 PR 只发一条，汇总相关提交（无关的不列），每个提交都留标记', r.length === 1 && /main 有 2 个新提交/.test(r[0].body) && r[0].body.includes(`<!-- ${mainKey('d1')} -->`) && r[0].body.includes(`<!-- ${mainKey('d2')} -->`) && !r[0].body.includes(mainKey('d3')), r);
+  r = mainNotices([pr(201, ['tools/a.mjs'], { draft: true })], [cm('dr1', ['tools/a.mjs'])]);
+  T('12-24 L4：草稿只同改 → 不发（不叫醒草稿的会话）', r.length === 0, r);
+  r = mainNotices([pr(201, ['tools/a.mjs'], { draft: true })], [cm('dr2', ['tools/a.mjs'], { message: '顺手修 #201 的边角' })]);
+  T('12-24 L4：草稿被提到 → 照发，只写「提到你」不写同改', r.length === 1 && /提到你：「顺手修 #201 的边角」/.test(r[0].body) && !/同改 `/.test(r[0].body), r);
+  r = mainNotices([pr(201, ['tools/a.mjs'], { draft: false })], [cm('dr3', ['tools/a.mjs'])]);
+  T('12-24 L4：Ready 的 PR 同改照发', r.length === 1 && /同改 `tools\/a\.mjs`/.test(r[0].body), r);
   r = mainNotices([pr(201, ['a'], { author: 'dependabot[bot]' })], [cm('e1', ['a'])]);
   T('机器人的 PR 不发', r.length === 0, r);
   r = mainNotices([pr(201, ['schema.sql'])], [{ ...cm('m1', ['schema.sql'], { message: '合并 origin/main，为快进合并做准备' }), parents: 2 }]);
