@@ -79,6 +79,8 @@ shared/style/0380-看球.css
 pwa/style/0381-看球_外壳.css
 shared/style/0390-地图.css
 pwa/style/0391-地图_外壳.css
+shared/style/0392-社交夜.css
+pwa/style/0393-社交夜_外壳.css
 pwa/style/0394-看澳网收行.css
 pwa/page/0020-页面.html
 shared/page/0010-页面.html
@@ -213,6 +215,9 @@ shared/script/0620-地图_页面.js
 shared/script/0621-地图_标点.js
 shared/script/0629-地图_埋点.js
 pwa/script/0622-地图_外壳.js
+shared/script/0630-社交夜_规则.js
+shared/script/0631-社交夜_页面.js
+pwa/script/0632-社交夜_外壳.js
 pwa/script/0260-分享球员卡.js
 pwa/script/0262-添加到桌面_提示规则.js
 pwa/script/0263-添加到桌面_入口接线.js

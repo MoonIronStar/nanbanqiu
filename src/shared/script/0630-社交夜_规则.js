@@ -1,0 +1,49 @@
+/* ===== Club Social Night 规则（ADR 0034 S3）：纯函数，不碰页面、不读时钟、不读手机时区 =====
+ * 调用方传城市时间：today = 城市日期 'YYYY-MM-DD'，now = 城市时间当天第几分钟（0–1439）。tests/unit/social_rules.mjs 在空沙盒里载入。
+ * 一场活动的样子 = GET /api/social 的 items[]：{no, date, start 'HH:MM'|null, end, access, visitors, fresh, km, venue:{id,…}}。 */
+const SN_LONG=120;     // 官网没写结束时间：按开始后 2 小时算结束（方案 §4.4，草案）
+const SN_SOON=90;      // 开始前 90 分钟内标「N 分钟 / N 小时后开始」
+const snMin=s=>{const m=/^(\d{1,2}):(\d{2})$/.exec(s||'');return m?(+m[1])*60+(+m[2]):null};
+// 能不能直接去：go = 非会员能去、不用报名；ask = 非会员能去但要先报名 / 订位；no = 只给会员或官网没写
+const snGroup=x=>(x.visitors==='yes'||x.visitors==='trial')?(x.access==='drop_in'?'go':'ask'):'no';
+// 结束（分钟）：结束早于开始 = 过了午夜；没写结束 = 开始 + 2 小时；没写开始 = 不知道
+const snEnd=x=>{const s=snMin(x.start);if(s==null)return null;let e=snMin(x.end);if(e==null)return s+SN_LONG;if(e<=s)e+=1440;return e};
+// 阶段：before / soon / live / over；没写开始时间的一直算 before（卡片上写「时间看官网」）
+const snPhase=(x,now)=>{const s=snMin(x.start);if(s==null)return 'before';if(now>=snEnd(x))return 'over';if(now>=s)return 'live';return s-now<=SN_SOON?'soon':'before'};
+const snTag=(x,now)=>{const p=snPhase(x,now);if(p==='live')return x.end?'进行中 · 到 '+x.end:'已开始';if(p!=='soon')return '';const d=snMin(x.start)-now;return d<60?d+' 分钟后开始':(Math.round(d/30)/2)+' 小时后开始'};
+// 今天要列的：是今天的、核对不算太旧（stale = 超过 120 天，接口还没过滤，前台先挡）、还没结束
+const snShow=(x,today,now)=>!!x&&x.date===today&&x.fresh!=='stale'&&snPhase(x,now)!=='over';
+const snNum=(v,d)=>v==null||v===''||!isFinite(+v)?d:+v;
+const snSort=(a,b)=>snNum(snMin(a.start),9999)-snNum(snMin(b.start),9999)||snNum(a.km,9999)-snNum(b.km,9999)||(+a.no)-(+b.no);
+// 能直接去 = 门槛是 go 且写了开始时间；没写开始时间的不知道是不是今晚、几点，放进折叠区写「时间没写」（复核 7937728798：宁可少列，不能列错）
+const snWalkIn=x=>snGroup(x)==='go'&&snMin(x.start)!=null;
+function snSplit(items,today,now){const xs=(Array.isArray(items)?items:[]).filter(x=>snShow(x,today,now)).sort(snSort);
+  return{go:xs.filter(snWalkIn),rest:xs.filter(x=>!snWalkIn(x))}}
+// 几家：同一家同一天几场算一家
+const snClubs=xs=>new Set((xs||[]).map(x=>(x.venue&&x.venue.id)||('n'+x.no))).size;
+// 今天还是今晚：能直接去的里面有下午 5 点前开始的就说「今天」，都在晚上就说「今晚」
+// 有下午 5 点前开始的、或这几场都没写开始时间 → 「今天」（不知道几点就不说晚上）
+const snWord=go=>{const xs=go||[],ss=xs.map(x=>snMin(x.start)).filter(s=>s!=null);return ss.some(s=>s<17*60)||(xs.length&&!ss.length)?'今天':'今晚'};
+const snWord2=go=>snWord(go).replace('今','明');   // 明天 / 明晚
+// 画成什么颜色：「能直接去」但没写开始时间的按「要先确认」画（和列表折叠区同一条规则）
+const snShown=x=>snGroup(x)==='go'&&!snWalkIn(x)?'ask':snGroup(x);
+// 入口卡：今晚还有没结束的「能直接去」才出现；数字和页面用同一个 snSplit，入口说 2 家、点进去也是 2 家
+function snEntry(items,today,now){const go=snSplit(items,today,now).go;if(!go.length)return null;
+  const live=go.some(x=>snPhase(x,now)==='live'),n=snClubs(go);
+  return{n,sessions:go.length,text:snWord(go)+' '+n+' 家能直接去 · '+(live?'正在打':go[0].start+' 起')}}
+// 今晚没有 / 都结束了：明天能直接去的前两家（一行「下一场」）
+const snNext=(items,tomorrow)=>(Array.isArray(items)?items:[]).filter(x=>x.date===tomorrow&&x.fresh!=='stale'&&snWalkIn(x)).sort(snSort).slice(0,2);
+// 地图图钉：同一家同一晚几场合成一个，写最早那场的时间；有一场能直接去就算绿色
+function snPins(list){const m=new Map();(list||[]).forEach(x=>{const v=x.venue||{},k=v.id||('n'+x.no);if(!m.has(k))m.set(k,{key:k,venue:v,xs:[]});m.get(k).xs.push(x)});
+  return Array.from(m.values()).map(p=>Object.assign(p,{go:p.xs.some(snWalkIn),start:p.xs[0].start}))}
+// 词表：和 venue_sessions 的取值一一对应（tests/unit/social_rules.mjs 对 schema.sql 核对，库里加值前台少值会先红）；不认识的值不显示
+const SN_KIND={social:'Social',social_comp:'Social 比赛',cardio:'Cardio 网球',round_robin:'循环赛',open_day:'开放日',come_try:'体验课'};
+const SN_ACC={drop_in:'直接去，不用报名',weekly_signup:'要先报名',season_team:'赛季队内赛，要入队',booking:'要先订位',members:'只给会员',members_guest:'会员带着才能去',unknown:'官网没写怎么参加'};
+const SN_VIS={yes:'可以',trial:'可以先体验',guest:'要会员带',sub_only:'只能当替补',no:'只给会员',unknown:'官网没写'};
+const SN_LEVEL={all:'所有水平',beginner:'新手',intermediate:'中级',advanced:'高级',mixed:'水平不限',unknown:''};
+const SN_AUD={all:'',women:'女士',men:'男士',seniors:'长者',juniors:'青少年',beginners:'新手'};
+const SN_INC={balls:'球',lights:'灯光',food:'吃的',drinks:'饮料',bar:'酒吧',coach:'有教练带'};
+// 门槛一句话（卡片和详情共用）：能直接去 / 要先报名 / 只给会员
+const snGate=x=>{const g=snGroup(x);if(g==='go'&&snMin(x.start)==null)return '时间没写，去官网确认';return g==='go'?(x.visitors==='trial'?'可以先去体验':'可以直接去，不用报名'):g==='ask'?(SN_ACC[x.access]||'要先报名'):(x.visitors==='guest'?'要会员带着去':'只给会员')};
+const snFee=x=>x.first_free?'第一次免费':x.fee_visitor!=null&&x.fee_visitor!==''&&isFinite(+x.fee_visitor)?(+x.fee_visitor?'非会员 $'+(+x.fee_visitor):'免费'):'费用到场问';
+const snKm=k=>k==null||k===''||!isFinite(+k)?'':(+k<1?'1 公里内':(+k<10?(+k).toFixed(1):Math.round(+k))+' 公里');

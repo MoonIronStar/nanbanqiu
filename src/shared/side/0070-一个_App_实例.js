@@ -86,7 +86,7 @@ function App(el,init){
     if(!fil&&!desk&&L.length){rows.splice(2,0,`<div class="it itc">${topicCard()}</div>`);if(rows.length>8)rows.splice(7,0,hotHTML());if(rows.length>14)rows.splice(13,0,talkHTML())}
     if(S.real&&!fil&&!L.length)rows.push(S.loaded?emptyCard():`<div class="empty">${S.loadErr?'没连上网络，稍后会自动重试':'正在读取场边…'}</div>`);
     if(fil&&!rows.length)rows.push(`<div class="empty">${mine?'你的球场还很安静':'这里还很安静'}</div>`);
-    list.innerHTML=fbarHTML(L.length)+(!fil&&!desk?sbMapEntry():'')+rows.join('')+pgHTML(homeKey());pgWatch();list.classList.toggle('emp',!!(S.real&&S.loaded&&!fil&&!L.length));   // 一条都没有：只留一张邀请，居中（不再叠一张重复的「今日推荐」卡，11-24）
+    list.innerHTML=fbarHTML(L.length)+(!fil&&!desk?sbSnEntry()+sbMapEntry():'')+rows.join('')+pgHTML(homeKey());pgWatch();list.classList.toggle('emp',!!(S.real&&S.loaded&&!fil&&!L.length));   // 一条都没有：只留一张邀请，居中（不再叠一张重复的「今日推荐」卡，11-24）
     {const sub=$('.hd .sub');if(sub)sub.classList.toggle('quiet',!S.L.filter(recent).length)}
     const mt=$('[data-mine]');if(mt){mt.classList.toggle('on',mine);mt.style.display=S.homes.length?'':'none'}
     pillSync();if(desk)drawRail()};
@@ -105,7 +105,7 @@ function App(el,init){
     const top=Object.entries(Cn).sort((a,b)=>b[1]-a[1]).slice(0,5),mx=top.length?top[0][1]:1,tags=Object.entries(Tn).filter(([k])=>k!==TODAY).sort((a,b)=>b[1]-a[1]);
     const on=(k,v)=>S.f&&S.f.k===k&&S.f.v===v?' on':'';
     const bare=S.real&&!S.L.filter(pass).length&&!S.f&&!S.mineOnly;el.classList.toggle('norail',bare);if(bare){r.innerHTML='';return}   // 一条都没有：右栏整个收起，空页面只留中间的邀请
-    r.innerHTML=`${sbMapEntry()}<div class="rs1">${topicCard()}</div>
+    r.innerHTML=`${sbSnEntry(true)}${sbMapEntry()}<div class="rs1">${topicCard()}</div>
       ${top.length?`<div class="rh2">此刻热闹的球场<small>今天</small></div>`:''}${top.map(([k,n])=>`<button class="rc${on('court',k)}" data-court="${k}"><span class="rn2">${S.homes.includes(k)?'<i class="mdot"></i>':''}${esc(COURTS[k].n)}</span><span class="rb2"><i style="width:${(n/mx*100).toFixed(0)}%"></i></span><b>${n}</b></button>`).join('')}
       ${tags.length?`<div class="rh2">大家在聊<small>今天</small></div>${tags.map(([k,n])=>`<button class="rt2${on('topic',k)}" data-topic="${k}"><span>#${esc(S.T[k].t)}</span><b>${n}</b></button>`).join('')}`:''}
       ${top.length||tags.length?`<p class="rf">点一个球场或话题，左边只看它；再点一次回到全部。</p>`:''}`};
