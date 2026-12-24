@@ -127,6 +127,7 @@ jobs:
   #   每天墨尔本 00:00（UTC 13:00 = cron '0 13 * * *'）；只在赛期（01-11 至 02-01）跑，平时自动跳过；可手动触发（dispatch 不受赛期限制，用来演练）。
   #   先对测试库跑；正式库只在设了 Secret NBQ_WATCH_DB_URL_PROD 之后才跑（#1419 第 5 条单向门，待办 watch-sync-secret / watch-sync-admin，所有者在仓库 Settings 里自己设）。
   #   护栏没过 / 后台有未发布草稿 / 出错 = 不发布 + 开 Issue 告警（同一天不重复）。暂停：开后台开关 off_release_hold，或 Disable 这个工作流。
+  #   跳过要看得见（A4）：赛期内哪个库没设 Secret / 变量 = 那一步红 + 开 Issue；手动触发的运行摘要第一行写明跳过了哪一库、缺什么。
   #   Secret：NBQ_DB_URL_STAGING（已有）· NBQ_WATCH_DB_URL_PROD · 后台账号 id（有 watch.publish 权限的 admin_users.id，非密钥）放在仓库变量 NBQ_WATCH_ADMIN_STAGING / NBQ_WATCH_ADMIN_PROD。
 
   # 12-17 一月看球（澳网 2027）数据每日同步（#1419；流程、核对规则、失败处理见 docs/design/ao2027/赛期同步.md）
@@ -195,19 +196,23 @@ jobs:
         id: stg
         if: steps.when.outputs.go
         continue-on-error: true
-        env: { NBQ_DB_URL: '${{ secrets.NBQ_DB_URL_STAGING }}', NBQ_WATCH_ADMIN: '${{ vars.NBQ_WATCH_ADMIN_STAGING }}', NBQ_WATCH_REPORT: '${{ runner.temp }}/stg.md', NBQ_WATCH_DRY: '${{ env.DRY }}' }
-        run: |
-          [ -n "$NBQ_DB_URL" ] || { echo "::error::读不到 NBQ_DB_URL_STAGING（staging 环境）"; exit 1; }
-          [ -n "$NBQ_WATCH_ADMIN" ] || { echo "::notice::测试库后台账号没设，跳过"; exit 0; }
+        env: { NBQ_WATCH_DB: staging, NBQ_DB_URL: '${{ secrets.NBQ_DB_URL_STAGING }}', NBQ_WATCH_ADMIN: '${{ vars.NBQ_WATCH_ADMIN_STAGING }}', NBQ_WATCH_REPORT: '${{ runner.temp }}/stg.md', NBQ_WATCH_DRY: '${{ env.DRY }}' }
+        run: |   # 缺后台账号变量：赛期内退出 3（标红 + 下面开 Issue），赛期外只写进报告第一行（A4）。连接串在 staging 环境里一直有，读不到 = 环境没声明，任何时候都算失败
+          [ -n "$NBQ_DB_URL" ] || { echo "❌ 跳过测试库：读不到 Secret NBQ_DB_URL_STAGING（staging 环境）" > "$NBQ_WATCH_REPORT"; echo "::error::读不到 NBQ_DB_URL_STAGING（staging 环境）"; exit 1; }
           node server/watch/sync_schedule.mjs
-      - name: 正式库（设了 Secret 才跑）
+      - name: 正式库
         id: prod
         if: steps.when.outputs.go
         continue-on-error: true
-        env: { NBQ_DB_URL: '${{ secrets.NBQ_WATCH_DB_URL_PROD }}', NBQ_WATCH_ADMIN: '${{ vars.NBQ_WATCH_ADMIN_PROD }}', NBQ_WATCH_REPORT: '${{ runner.temp }}/prod.md', NBQ_WATCH_DRY: '${{ env.DRY }}' }
+        env: { NBQ_WATCH_DB: prod, NBQ_DB_URL: '${{ secrets.NBQ_WATCH_DB_URL_PROD }}', NBQ_WATCH_ADMIN: '${{ vars.NBQ_WATCH_ADMIN_PROD }}', NBQ_WATCH_REPORT: '${{ runner.temp }}/prod.md', NBQ_WATCH_DRY: '${{ env.DRY }}' }
+        run: node server/watch/sync_schedule.mjs
+      - name: 报告（第一行：哪一库跳过了、为什么）
+        if: ${{ !cancelled() && steps.when.outputs.go }}
         run: |
-          [ -n "$NBQ_DB_URL" ] && [ -n "$NBQ_WATCH_ADMIN" ] || { echo "::notice::正式库 Secret / 后台账号没设，只对测试库跑"; exit 0; }
-          node server/watch/sync_schedule.mjs
+          first() { head -1 "$RUNNER_TEMP/$1.md" 2>/dev/null || echo '没有报告（这一步异常退出，见日志）'; }
+          line="测试库：$(first stg)；正式库：$(first prod)"
+          { echo "$line"; echo; for f in stg prod; do printf '### %s\n%s\n\n' "$f" "$(cat "$RUNNER_TEMP/$f.md" 2>/dev/null)"; done; } >> "$GITHUB_STEP_SUMMARY"
+          case "$line" in *跳过*|*没说是哪个库*) echo "::warning::$line";; esac
       - name: 没过 → 开 Issue 告警
         if: ${{ !cancelled() && steps.when.outputs.go && (steps.stg.outcome == 'failure' || steps.prod.outcome == 'failure') && !env.DRY }}
         run: |
