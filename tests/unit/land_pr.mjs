@@ -166,7 +166,9 @@ Q.forEach((c, i) => c.check(out[i]));
 for (const p of Object.values(SEEDS)) fs.rmSync((await p).d, { recursive: true, force: true });
 fs.rmSync(bin, { recursive: true, force: true });
 { const st = src.slice(src.indexOf('if [ "$STACK" = 1 ]'), src.indexOf('echo "✅ 列车全部合并'));
-  T('12-25 列车：改迁移的 PR 整条不开，检查在任何落地之前', /server\/migrations/.test(st) && st.indexOf('server/migrations') < st.indexOf('bash tools/land_pr.sh "$n" ||'), st.slice(0, 300));
+  T('12-25 列车：迁移检查在任何落地之前', /server\/migrations/.test(st) && st.indexOf('server/migrations') < st.indexOf('bash tools/land_pr.sh "$n" ||'), st.slice(0, 300));
+  T('12-25 列车：走到第一个迁移层前停下，只合下面的（chain 换成 keep）', /mig="\$n"; break/.test(st) && /chain="\$keep"/.test(st));
+  T('12-25 列车：底层就改迁移 → 退出 1，告诉先单独落地迁移层', /\[ -n "\$mig" \] && \[ -z "\$keep" \]; then echo "❌ 底层/.test(st) && /exit 1; fi/.test(st));
   T('12-25 列车：某层没过就停（exit 1），不往上走', /bash tools\/land_pr\.sh "\$n" \|\| \{[^\n]*exit 1; \}/.test(st));
   T('12-25 列车：在 --dry 分支和真落地之前判断（列车分支在主流程之前）', src.indexOf('if [ "$STACK" = 1 ]') > 0 && src.indexOf('if [ "$STACK" = 1 ]') < src.indexOf('main() {')); }
 { // 12-25（复盘 §11.7）：选到的都不要浏览器 → 云会话也本机补跑，不去云端代跑等 20 分钟
@@ -187,4 +189,20 @@ fs.rmSync(bin, { recursive: true, force: true });
   T('12-25 复核前置：用 pr_say 去重留言，失败不挡落地', /pr_say\.sh "\$N" 请复核/.test(re) && /\|\| true\n\}/.test(re));
   T('12-25 复核前置：在转 Ready / 补跑测试之前调用', src.indexOf('\nreview_early') > 0 && src.indexOf('\nreview_early') < src.indexOf('bash tools/pr_state.sh "$N" ready; rc=$?'));
   T('12-25 复核前置：留言里不出现带真提交号的「独立复核：通过」（免得被当成复核结论）', !/独立复核：通过 \$\{SHA/.test(re)); }
+{ // 12-25：列车在第一个迁移层前停——用假 gh 真跑一遍（链 1→2→3，#2 改迁移 → 只合 #1，提示单独落地 #2、再从 #3 接着走）
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'land_train_')), b2 = path.join(d, 'bin'); fs.mkdirSync(b2);
+  fs.writeFileSync(path.join(b2, 'gh'), `#!/bin/sh
+case "$*" in
+  *"pulls?state=open"*"&page=1") echo '[{"number":1,"head":{"ref":"a"},"base":{"ref":"main"}},{"number":2,"head":{"ref":"b"},"base":{"ref":"a"}},{"number":3,"head":{"ref":"c"},"base":{"ref":"b"}}]';;
+  *"pulls?state=open"*) echo '[]';;
+  *pulls/2/files*) echo 'server/migrations/20270101_x.sql';;
+  *pulls/*/files*) echo 'src/a.js';;
+  *) echo "closed true false some-branch abc1234";;
+esac
+`, { mode: 0o755 });
+  const r = await sh('bash', [SH, '1', '--stack', '--dry'], { env: { ...process.env, PATH: b2 + ':' + process.env.PATH, NBQ_REPO: 'o/r' } });
+  T('12-25 列车真跑：#2 改迁移 → 只走 #1，提示单独 land_pr 2、再从 3 接着 --stack', r.status === 0 && /#2 改了库结构/.test(r.stdout) && /只合它下面的 #1 /.test(r.stdout) && /land_pr\.sh 3 --stack/.test(r.stdout), r.stdout + r.stderr);
+  fs.writeFileSync(path.join(b2, 'gh'), fs.readFileSync(path.join(b2, 'gh'), 'utf8').replace('*pulls/2/files*', '*pulls/1/files*'), { mode: 0o755 });
+  const r2 = await sh('bash', [SH, '1', '--stack', '--dry'], { env: { ...process.env, PATH: b2 + ':' + process.env.PATH, NBQ_REPO: 'o/r' } });
+  T('12-25 列车真跑：底层 #1 就改迁移 → 退出 1，提示先单独落地 #1、再从 #2 接着走', r2.status === 1 && /底层 #1 改了库结构/.test(r2.stdout) && /land_pr\.sh 2 --stack/.test(r2.stdout), r2.stdout + r2.stderr); }
 console.log(`\nland_pr: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
