@@ -5,7 +5,7 @@ const ROOT = process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 const LIB = path.join(ROOT, 'tools/lib/wip_stale.mjs');
 let M = {}; try { M = await import(pathToFileURL(LIB).href); } catch (e) { T('tools/lib/wip_stale.mjs 能载入', false, String(e).slice(0, 200)); }
-const { wipLine = () => '', weekLine = () => '', STALE_DAYS } = M;
+const { wipLine = () => '', weekLine = () => '', STALE_DAYS, wipGate = () => ({ over: false, lines: [] }), stackDepths = () => new Map(), stackChain = () => [], WIP_MAX, STACK_MAX } = M;
 const NOW = Date.parse('2026-12-12T00:00:00Z'), ago = d => new Date(NOW - d * 864e5).toISOString();
 const pr = (number, login, draft, created, updated = created) => ({ number, draft, user: { login }, created_at: ago(created), updated_at: ago(updated) });
 
@@ -50,4 +50,42 @@ r = cli('--week', body('11-18')); T('CLI --week：读正文打提示', r.status 
 r = cli('--week', body('12-08')); T('CLI --week：新鲜 → 不出声', r.status === 0 && r.stdout === '', r);
 r = cli('--x', ''); T('CLI 未知参数 → 退出码 2', r.status === 2, r);
 
+// 4. 开新分支前的在制品闸门（复盘 12-24 L1）：草稿也算；叠层按 base → head 链算
+{
+  const g = (n, login, draft, head, base = 'main') => ({ number: n, draft, user: { login }, head: { ref: head }, base: { ref: base } });
+  T('默认上限：每人 8 个（含草稿）、叠层 3 层', WIP_MAX === 8 && STACK_MAX === 3, [WIP_MAX, STACK_MAX]);
+  const chain = [g(1, 'a', true, 'h1'), g(2, 'a', true, 'h2', 'h1'), g(3, 'a', true, 'h3', 'h2'), g(4, 'a', true, 'h4', 'h3'), g(5, 'a', true, 'h5', 'h4'), g(9, 'b', true, 'x', 'gone')];
+  const d = stackDepths(chain);
+  T('叠层深度：基于 main 是 0，往上每层 +1', d.get(1) === 0 && d.get(2) === 1 && d.get(5) === 4, [...d]);
+  T('基在已合并 / 不在列表里的分支上算 1 层', d.get(9) === 1, [...d]);
+  const loop = stackDepths([g(1, 'a', true, 'p', 'q'), g(2, 'a', true, 'q', 'p')]);
+  T('互为基底（坏数据）不死循环', loop.size === 2, [...loop]);
+  let r2 = wipGate(chain, 'a');
+  T('叠 4 层（超过 3）→ 提示，点名最深的 PR', r2.over && r2.lines.some(l => /#5 第 4 层/.test(l)), r2);
+  T('5 个没到 8 个 → 不提在制品数', !r2.lines.some(l => /开着/.test(l)), r2);
+  const many = Array.from({ length: 8 }, (_, i) => g(100 + i, 'a', i > 0, 'm' + i));
+  r2 = wipGate(many, 'a');
+  T('8 个（7 个草稿）→ 草稿也算，提示在制品数', r2.over && r2.lines.some(l => /开着 8 个 PR（含草稿 7 个/.test(l)), r2);
+  T('别人的 PR 不算我的', !wipGate(many, 'b').over);
+  T('没登录 / 坏输入 → 不出声', !wipGate(null, 'a').over && !wipGate(many, '').over);
+  const env = { ...process.env, NBQ_WIP_MODE: '', NBQ_WIP_OVER: '' };
+  const run = (e) => spawnSync(process.execPath, [LIB, '--gate', 'a'], { input: JSON.stringify(many), encoding: 'utf8', env: { ...env, ...e } });
+  let c = run({}); T('CLI --gate：默认只提示、退出 0', c.status === 0 && /开着 8 个/.test(c.stdout), c);
+  c = run({ NBQ_WIP_MODE: 'block' }); T('CLI --gate：NBQ_WIP_MODE=block 超限退出 3', c.status === 3, c);
+  c = run({ NBQ_WIP_MODE: 'block', NBQ_WIP_OVER: '修 main 红' }); T('CLI --gate：写了 NBQ_WIP_OVER 放行并留痕', c.status === 0 && /超限放行：修 main 红/.test(c.stdout), c);
+  c = spawnSync(process.execPath, [LIB, '--gate', 'a'], { input: 'not json', encoding: 'utf8', env: { ...env, NBQ_WIP_MODE: 'block' } }); T('CLI --gate：读不到数据不拦（不打断开分支）', c.status === 0, c);
+}
+
+// 5. 合并列车的链（land_pr.sh --stack，复盘 §11 T6）
+{
+  const g = (n, head, base = 'main') => ({ number: n, head: { ref: head }, base: { ref: base } });
+  const prs = [g(3, 'c', 'b'), g(1, 'a'), g(2, 'b', 'a'), g(4, 'd', 'c'), g(9, 'z')];
+  T('列车：从底层顺着往上，按层排', JSON.stringify(stackChain(prs, 1)) === '[1,2,3,4]', stackChain(prs, 1));
+  T('列车：从中间层起只往上', JSON.stringify(stackChain(prs, 3)) === '[3,4]', stackChain(prs, 3));
+  T('列车：分叉（两个上层）停在分叉那层', JSON.stringify(stackChain([...prs, g(5, 'e', 'b')], 1)) === '[1,2]');
+  T('列车：找不到底层 → 空', stackChain(prs, 77).length === 0);
+  T('列车：成环不死循环', stackChain([g(1, 'p', 'q'), g(2, 'q', 'p')], 1).length === 2);
+  const c = spawnSync(process.execPath, [LIB, '--chain', '1'], { input: JSON.stringify(prs.slice(0, 2)) + '\n' + JSON.stringify(prs.slice(2)), encoding: 'utf8' });
+  T('CLI --chain：多页输入（每页一行），输出空格分隔', c.status === 0 && c.stdout.trim() === '1 2 3 4', c);
+}
 console.log(`\nwip_stale: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

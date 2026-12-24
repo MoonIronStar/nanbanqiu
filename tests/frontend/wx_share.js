@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 微信分享：① 前台卡片文案 = 服务端卡片文案（所有演示球局逐个核对，两端）② 手机端「发到微信群」走系统分享（只带标题 + 链接，对方收到的是卡片）
 //   ③ 预览图 = 真实卡片 ④ 微信内置浏览器给提示、没有系统分享才复制文案、用户取消不复制
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');

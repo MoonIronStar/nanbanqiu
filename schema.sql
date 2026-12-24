@@ -725,6 +725,16 @@ insert into event_definitions (event,category,description,props,source,status,re
  ('a2hs_ask','安装','弹出「桌面上已经有南伴球了吗？」自述屏（每页面会话每入口一次）','entry','client','active',null),
  ('prompt_shown','提示','已接协调器的提示弹出（提示协调器开着时；每次弹出一条）','id(acct_block/geo_auto/push_auto/a2hs_gate/intro_bar/notif_card/push_nudge/a2hs_applied/a2hs_wxbar), level(0-3), open','client','active',null),
  ('prompt_suppressed','提示','已接协调器的提示被挡下（提示协调器开着时；同一次页面载入同一提示只记一次，取第一个原因）','id(同上), reason(held/busy/sys_budget/ctx_budget/outranked/bad), open','client','active',null),
+ ('ao_open','看球','打开「一起看澳网」页（从没显示变成显示）','via(link/entry/notif/other)','client','active',null),
+ ('ao_view','看球','看球页里换到一个位置（首页 / 全部场次 / 场次页 / 球员页 / 帖子页）','page(home/schedule/session/player/post), key(场次键或球员键；只有 session、player 带)','client','active',null),
+ ('ao_follow','看球','关注 / 取消关注球员的结果','player, on, ok, reason(失败时的错误码)','client','active',null),
+ ('ao_attend','看球','「我要去」某一场 / 取消的结果','session, on, ok, reason(失败时的错误码)','client','active',null),
+ ('ao_vote','看球','投票的结果（只记投了哪个议题，不记选了哪项）','poll, ok, reason(失败时的错误码)','client','active',null),
+ ('ao_post_submit','看球','发帖的结果（不记内容）','kind(meet/chat/wall), where(session/player/none), ok, reason(失败时的错误码)','client','active',null),
+ ('ao_group','看球','搭子组操作的结果（加入 / 退出 / 取消 / 移出）','act(join/leave/cancel/kick/other), ok, reason(失败时的错误码)','client','active',null),
+ ('ao_chat_send','看球','组聊天发消息的结果（不记内容）','ok, reason(失败时的错误码)','client','active',null),
+ ('ao_reply_submit','看球','给帖子写回复的结果（不记内容）','ok, reason(失败时的错误码)','client','active',null),
+ ('ao_invite','看球','点「邀朋友」复制场次链接','session','client','active',null),
  ('analytics_off','隐私','关闭使用数据（发完这一条后停止）','','client','active',null),
  ('analytics_on','隐私','重新打开使用数据','','client','active',null),
  ('login_open','登录','打开登录（含被动触发）','trigger(apply/create/invite/chat/manual/sideline/...), gate(skip)','client','active',null),
@@ -884,7 +894,7 @@ on conflict (event) do update set status='deprecated', replaced_by=excluded.repl
 -- 其余不在 spec 里的旧名：标记废弃（新库里不会有这些行；老库迁移时生效）
 update event_definitions set status='deprecated'
  where status='active' and event <> all (array[
-   'session_start', 'page_view', 'page_time', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back', 'a2hs_suppressed', 'a2hs_ask', 'prompt_shown', 'prompt_suppressed',
+   'session_start', 'page_view', 'page_time', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back', 'a2hs_suppressed', 'a2hs_ask', 'prompt_shown', 'prompt_suppressed', 'ao_open', 'ao_view', 'ao_follow', 'ao_attend', 'ao_vote', 'ao_post_submit', 'ao_group', 'ao_chat_send', 'ao_reply_submit', 'ao_invite',
    'analytics_off', 'analytics_on', 'login_open', 'login_send_code', 'login_resend', 'login_verify', 'login_abandon', 'login_lost', 'login_success', 'signup_complete', 'logout', 'account_blocked', 'account_delete', 'account_restore', 'filter_open',
    'filter_reset', 'filter_utr_band', 'filter_type', 'filter_tag', 'filter_radius', 'day_select', 'view_mode', 'loc_suburb_pick', 'location_allow',
    'map_day', 'map_cluster_open', 'map_open', 'map_pin_open', 'map_place_start', 'map_place_submit', 'map_feel_submit', 'map_share', 'game_select', 'game_view', 'women_lock_view', 'game_create_start', 'game_create_submit', 'game_edit',
@@ -14703,3 +14713,132 @@ grant execute on function social_url_official(text), social_source_ok(uuid) to n
 grant execute on function admin_social_source(bigint, text, text) to nbq_admin;
 
 insert into schema_migrations(version) values ('20270171_venue_social_gate') on conflict do nothing;
+
+-- 20270172 俱乐部活动：采集运行记账（心跳）、数据不变量、最小权限采集角色（ClubSocial_数据与运营方案 §4、§7）
+-- 可重复运行；纯新增（一张表、两个函数、一个角色）。回退：不调用即可，留着无害。
+
+create table if not exists collector_runs (
+  id          bigint generated always as identity primary key,
+  collector   text not null check (collector ~ '^[a-z_]{1,30}$'),
+  finished_at timestamptz not null default now(),
+  status      text not null check (status in ('ok', 'failed')),
+  counts      jsonb not null default '{}' check (jsonb_typeof(counts) = 'object')
+);
+create index if not exists collector_runs_last on collector_runs (collector, finished_at desc);
+alter table collector_runs enable row level security;
+drop policy if exists svc_all on collector_runs;
+create policy svc_all on collector_runs to nbq_service using (true) with check (true);
+grant all on collector_runs to nbq_service;
+-- 装上当天记一条占位：第一次定时运行之前不报「心跳超期」
+insert into collector_runs(collector, status, counts) select 'social_watch', 'ok', '{"seed": true}' where not exists (select 1 from collector_runs where collector = 'social_watch');
+
+create or replace function svc_collector_run(p jsonb) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if jsonb_typeof(p) is distinct from 'object' or coalesce(p->>'collector', '') !~ '^[a-z_]{1,30}$' then perform nbq_err('invalid', 'collector'); end if;
+  if coalesce(p->>'status', '') not in ('ok', 'failed') then perform nbq_err('invalid', 'status'); end if;
+  if jsonb_typeof(coalesce(p->'counts', '{}'::jsonb)) <> 'object' or length(coalesce(p->'counts', '{}'::jsonb)::text) > 2000 then perform nbq_err('invalid', 'counts'); end if;
+  insert into collector_runs(collector, status, counts) values (p->>'collector', p->>'status', coalesce(p->'counts', '{}'::jsonb));
+end $$;
+
+-- 每天查一次：任何一项不为 0 就要人看。只返回数量和活动编号，不含个人信息
+create or replace function svc_social_invariants() returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  return (
+  with live as (select s.*, v.location, v.geo_source, coalesce(v.city, 'melb') as city from venue_sessions s join venues v on v.id = s.venue_id where s.status = 'active'),
+  bad as (
+    select 'no_source' as k, no from live s where not exists (select 1 from venue_sources x where x.id = s.source_id)
+    union all select 'no_start', no from live s where not exists (select 1 from venue_session_times t where t.session_id = s.id and t.start_time is not null)
+    union all select 'stale', no from live where verified_at is null or verified_at < mel_today() - 120
+    union all select 'outside_city', no from live where city = 'melb' and not (st_y(location::geometry) between -38.6 and -37.4 and st_x(location::geometry) between 144.3 and 145.9)
+    union all select 'duplicate', a.no from live a where exists (select 1 from live b join venue_session_times tb on tb.session_id = b.id join venue_session_times ta on ta.session_id = a.id
+       where b.venue_id = a.venue_id and b.id < a.id and b.audience = a.audience and ta.dow = tb.dow and ta.start_time is not distinct from tb.start_time))
+  select jsonb_build_object(
+    'live', (select count(*) from live),
+    'problems', coalesce((select jsonb_object_agg(k, nos) from (select k, jsonb_agg(distinct no) as nos from bad group by k) z), '{}'::jsonb),
+    'watch_age_days', (select floor(extract(epoch from now() - max(finished_at)) / 86400)::int from collector_runs where collector = 'social_watch' and status = 'ok')));
+end $$;
+
+-- 正式库定期任务用的最小权限角色：只能调这几个函数，读不到任何表。登录账号和密码由所有者建（不进仓库）
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'nbq_collector') then create role nbq_collector nologin; end if;
+end $$;
+grant usage on schema public to nbq_collector;
+revoke execute on function svc_collector_run(jsonb), svc_social_invariants() from public, anon, authenticated, nbq_viewer, nbq_user, nbq_admin;
+grant execute on function svc_collector_run(jsonb), svc_social_invariants() to nbq_service, nbq_collector;
+grant execute on function svc_social_watch_due(int), svc_social_watch_report(jsonb), svc_social_health() to nbq_collector;
+
+insert into schema_migrations(version) values ('20270172_venue_social_monitor') on conflict do nothing;
+
+-- 爽约申诉的补充说明（盘查 打完球之后 P1-5）：接口一直收 note，但函数只校验长度、没有存。加一列并存下来，后台申诉列表可看。
+--   只加列、整体替换一个函数（权限沿用）；可重复执行。回退：列留着无害，函数换回上一版即可。
+alter table noshow_appeals add column if not exists note text check (char_length(note) <= 200);
+create or replace function api_noshow_appeal(p_game uuid, p_reason text, p_note text default null) returns void language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me();
+begin
+  if not exists (select 1 from v_confirmed_noshow where game_id = p_game and user_id = u) then perform nbq_err('forbidden'); end if;
+  if p_reason not in ('came','told','other') then perform nbq_err('invalid', 'reason'); end if;
+  if char_length(coalesce(p_note, '')) > 200 then perform nbq_err('invalid', 'note'); end if;
+  insert into noshow_appeals(game_id, user_id, reason, note) values (p_game, u, p_reason, nullif(btrim(p_note), '')) on conflict do nothing;
+  if not found then perform nbq_err('state_changed'); end if;
+end $$;
+insert into schema_migrations(version) values ('20270137_noshow_note') on conflict do nothing;
+-- ================= 俱乐部活动发布闸门挪到库里（迁移 20270174_venue_social_gate_db）=================
+-- 20270174 俱乐部活动：发布闸门挪到库里统一拦（原来只有 admin_social_verify「核对过，上线」一条路查，改来源 / 改时间 / 直接写表能绕过）
+-- 规则与 20270171 同：怎么参加写清楚、有能回头查的来源、时间规则里写了几点开始。
+-- 只在「变成上线」或「上线的活动改了来源 / 参加方式 / 时间规则」时查；已上线的改别的不受影响。直接插一条「上线」会被拦（此时还没有时间规则）：先建草稿。
+-- venue_session_times_set 改成先插新的、再删旧的，这样普通触发器就能查（中间不会出现「一条时间都没有」）。
+-- 可重复运行；不改任何已有数据。回退：drop trigger venue_sessions_gate on venue_sessions; drop trigger venue_session_times_gate on venue_session_times;
+
+create or replace function social_gate_check(p_session uuid, p_source boolean, p_access boolean, p_times boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare s venue_sessions;
+begin
+  select * into s from venue_sessions where id = p_session;
+  if not found or s.status <> 'active' then return; end if;
+  if (p_access and s.access = 'unknown') or (p_times and not exists (select 1 from venue_session_times t where t.session_id = s.id)) then perform nbq_err('invalid', 'access'); end if;
+  if p_source and not social_source_ok(s.source_id) then perform nbq_err('invalid', 'source'); end if;
+  if p_times and not exists (select 1 from venue_session_times t where t.session_id = s.id and t.start_time is not null) then perform nbq_err('invalid', 'start'); end if;
+end $$;
+
+create or replace function social_gate_session() returns trigger language plpgsql security definer set search_path = public as $$
+declare up boolean := tg_op = 'INSERT';   -- 变成上线：三项全查
+begin
+  if not up then up := old.status is distinct from 'active'; end if;
+  if up then perform social_gate_check(new.id, true, true, true);
+  else perform social_gate_check(new.id, old.source_id is distinct from new.source_id, old.access is distinct from new.access, false); end if;
+  return null;
+end $$;
+
+create or replace function social_gate_times() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  perform social_gate_check(old.session_id, false, false, true);
+  return null;
+end $$;
+
+create or replace function venue_session_times_set(p_session uuid, t jsonb) returns void language plpgsql security definer set search_path = public as $$
+declare e jsonb; stale uuid[] := array(select id from venue_session_times where session_id = p_session);
+begin
+  for e in select * from jsonb_array_elements(t) loop
+    insert into venue_session_times(session_id, repeat, dow, month_week, on_date, start_time, end_time, valid_from, valid_to, note)
+    values (p_session, e->>'repeat',
+      case when jsonb_typeof(e->'dow') = 'array' then (select array_agg(y::smallint) from jsonb_array_elements_text(e->'dow') y) end,
+      case when jsonb_typeof(e->'month_week') = 'array' then (select array_agg(y::smallint) from jsonb_array_elements_text(e->'month_week') y) end,
+      nullif(e->>'on_date', '')::date, nullif(e->>'start', '')::time, nullif(e->>'end', '')::time,
+      nullif(e->>'valid_from', '')::date, nullif(e->>'valid_to', '')::date, nullif(e->>'note', ''));
+  end loop;
+  delete from venue_session_times where id = any(stale);
+end $$;
+
+drop trigger if exists venue_sessions_gate on venue_sessions;
+create trigger venue_sessions_gate after insert or update of status, source_id, access on venue_sessions
+  for each row execute function social_gate_session();
+drop trigger if exists venue_session_times_gate on venue_session_times;
+create trigger venue_session_times_gate after update or delete on venue_session_times
+  for each row execute function social_gate_times();
+
+revoke execute on function social_gate_check(uuid, boolean, boolean, boolean), social_gate_session(), social_gate_times() from public, anon, authenticated, nbq_viewer, nbq_user, nbq_admin;
+grant execute on function social_gate_check(uuid, boolean, boolean, boolean), social_gate_session(), social_gate_times() to nbq_service;
+
+insert into schema_migrations(version) values ('20270174_venue_social_gate_db') on conflict do nothing;
+
+insert into schema_migrations(version) values ('20270110_ao_events') on conflict do nothing;

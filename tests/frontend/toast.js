@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 提示条 toast（两端共用一份）：无障碍角色、停留时长、重复触发只留一条、构建产物里只有一份定义
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});let bad=0;const T=(n,ok,x)=>{if(!ok){bad++;console.log('FAIL',n,x===undefined?'':JSON.stringify(x))}};

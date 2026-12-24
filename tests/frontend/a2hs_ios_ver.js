@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 添加到桌面引导 v2：iOS 16.4 以下收不到网页推送，三个入口（小卡片 / 通知页卡片 / 申请已发送按钮）不承诺「马上提醒」。
 //   查什么：UA 为 iOS 16.0 / 16.4 / 18 / 读不到版本；开关开时文案按版本切换；开关关时一个字都不变。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
