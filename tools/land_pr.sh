@@ -20,15 +20,19 @@ if [ "$STACK" = 1 ]; then
   pp=$(for pg in 1 2 3 4 5; do gh api "repos/$R/pulls?state=open&per_page=100&page=$pg" 2>/dev/null || printf '[]'; echo; done)
   chain=$(printf '%s' "$pp" | node tools/lib/wip_stale.mjs --chain "$N" 2>/dev/null); [ -n "$chain" ] || chain="$N"
   echo "🚆 合并列车：$(printf '#%s ' $chain)（从底层往上）"
-  for n in $chain; do if gh api "repos/$R/pulls/$n/files?per_page=100" --jq '.[].filename' 2>/dev/null | grep -qE '^(schema\.sql|server/migrations/)'; then
-    echo "❌ #$n 改了库结构 / 迁移：列车不开，含迁移的 PR 单独 bash tools/land_pr.sh $n"; exit 1; fi; done
+  # 12-25（§11.7 子任务建议）：原来链上任一层改迁移就整条不开——两条长链（13、12 层）都有迁移层，列车一层也合不了。
+  #   改成走到第一个改库结构 / 迁移的层前停下：下面的照常合；迁移层单独 land_pr（自动走测试库 → 正式库 → db-parity，一次只走一个），合了再从它上一层接着 --stack
+  keep="" mig=""; for n in $chain; do if gh api "repos/$R/pulls/$n/files?per_page=100" --jq '.[].filename' 2>/dev/null | grep -qE '^(schema\.sql|server/migrations/)'; then mig="$n"; break; fi; keep="$keep $n"; done
+  keep="${keep# }"; after=""; [ -z "$mig" ] || after=$(printf '%s\n' $chain | awk -v m="$mig" 'f{print; exit} $0==m{f=1}')
+  if [ -n "$mig" ] && [ -z "$keep" ]; then echo "❌ 底层 #${mig} 改了库结构 / 迁移：先单独 bash tools/land_pr.sh ${mig}${after:+，合了再 bash tools/land_pr.sh $after --stack}"; exit 1; fi
+  if [ -n "$mig" ]; then echo "ℹ️ #${mig} 改了库结构 / 迁移：列车只合它下面的 $(printf '#%s ' $keep)；之后单独 bash tools/land_pr.sh ${mig}${after:+，再 bash tools/land_pr.sh $after --stack}"; chain="$keep"; fi
   if [ "$DRY" = 1 ]; then bash tools/land_pr.sh "${chain%% *}" --dry; exit $?; fi
   for n in $chain; do
     b=$(gh api "repos/$R/pulls/$n" --jq .base.ref 2>/dev/null || echo "")
     if [ -n "$b" ] && [ "$b" != main ] && [ "$n" != "${chain%% *}" ]; then gh api -X PATCH "repos/$R/pulls/$n" -f base=main >/dev/null && echo "▶ #$n 的基改成 main（原来是 ${b}）"; fi
     bash tools/land_pr.sh "$n" || { echo "❌ 列车停在 #${n}：上面的 PR 没动；修好后 bash tools/land_pr.sh $n --stack 接着走"; exit 1; }
   done
-  echo "✅ 列车全部合并：$(printf '#%s ' $chain)"; exit 0
+  echo "✅ 列车合并：$(printf '#%s ' $chain)${mig:+；下一步单独 bash tools/land_pr.sh $mig}"; exit 0
 fi
 # 整个脚本包进函数：中途 checkout 到别的分支会换掉本文件，bash 是边读边执行的，不包起来会读到新文件的内容
 cloud() {   # 12-12：本机起不了浏览器（云会话）→ 在 GitHub 上代跑同一条命令（.github/workflows/local-tests.yml），绿了 pr_state 认
@@ -133,6 +137,8 @@ read -r ST MG DR REF SHA < <(gh api "repos/$R/pulls/$N" --jq '[.state,(.merged|t
 [ "$MG" = true ] && { echo "✅ #$N 已合并，无事可做"; exit 0; }
 [ "$ST" = open ] || { echo "❌ #$N 已关闭，没合并"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "❌ 工作区有没提交的改动，先处理"; exit 1; }
+# 12-25：最便宜的检查放最前——缺 @ / 风险类别 / 真机清单这类，原来要等补测或整轮 CI 之后才报
+[ "$DRY" = 1 ] || [ -n "${NBQ_PR_OVERRIDE:-}" ] || [ ! -f tools/pr_body_check.mjs ] || node tools/pr_body_check.mjs "$N" || { echo "❌ PR 描述没过核对（见上），先改描述再跑；模板 .github/pull_request_template.md"; exit 1; }
 START=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD); SYNCED=""   # 原来就是游离 HEAD 的，记提交号
 back() {
   git checkout -q "$START" 2>/dev/null || return 0
