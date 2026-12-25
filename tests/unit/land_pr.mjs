@@ -89,14 +89,14 @@ for (const [name, red, code] of [['CI 红', '❌ tests：completed failure', 1],
   later(() => stopped(red), r => T(`停下（${name}）→ 打印相关待办，退出码 ${code}`, r.status === code && /相关的未完成待办[\s\S]*stub-todo/.test(r.out) && /--brief --grep/.test(r.out), r));
 later(() => stopped('✅ ok'), r => T('正常合并 → 不打印待办', r.status === 0 && !/stub-todo/.test(r.out), r));
 // 12-06：草稿 PR 缺测试戳（pr_state ready 退出 5）→ 自动补跑一次；任何一步不成立都停在草稿
-async function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extra = false, readyExit = 5, ci = '', pending = 0, cloud = '', via = '', listN = 0, smokeN = 0, smoke = '' } = {}) {
+async function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extra = false, readyExit = 5, ci = '', pending = 0, cloud = '', via = '', listN = 0, smokeN = 0, smoke = '', listU = false } = {}) {
   const { d, w, log, fake, env, git, put, sha } = await copy('land_draft_', {
     'tools/pr_merge.sh': `echo "pr_merge $*" >> "$LOG"\n[ "$(grep -c -- '--check$' "$LOG")" -gt "$PENDING" ] || { echo "❌ tests：in_progress"; exit 1; }\necho "✅ ok"\n`,
     'tools/pr_say.sh': 'true\n', 'tools/ci_wait.sh': 'echo "ci_wait $*" >> "$LOG"\ncase "$*" in *--local*) git rev-parse HEAD^{tree} > .git/nbq_changed_ok;; esac\n',   // 假云端代跑：--local 绿了 = 盖上戳
     'tools/pr_state.sh': `echo "ready untested=\${NBQ_UNTESTED:-}" >> "$LOG"\n[ "$(cat .git/nbq_changed_ok 2>/dev/null)" = "$(git rev-parse HEAD^{tree})" ] || exit "$READY_EXIT"\n`,
-    'tests/run_all.mjs': `import fs from 'fs'; import { execSync } from 'child_process';\nfs.appendFileSync(process.env.LOG, 'run_all ' + process.argv.slice(2).join(' ') + '\\n');\nif (process.argv.includes('--list') && +process.env.LISTN) console.log('frontend/x\\n'.repeat(process.argv.includes('--smoke') ? +process.env.SMOKEN : +process.env.LISTN).trim());\nif (process.env.WRITES) fs.writeFileSync('.git/nbq_changed_ok', execSync('git rev-parse HEAD^{tree}'));\nprocess.exit(+process.env.TEXIT);\n` }, ['src/a.txt', 'a\n']);
+    'tests/run_all.mjs': `import fs from 'fs'; import { execSync } from 'child_process';\nfs.appendFileSync(process.env.LOG, 'run_all ' + process.argv.slice(2).join(' ') + '\\n');\nif (process.argv.includes('--list') && +process.env.LISTN) console.log((process.env.LISTU ? 'unit/x\\n' : 'frontend/x\\n').repeat(process.argv.includes('--smoke') ? +process.env.SMOKEN : +process.env.LISTN).trim());\nif (process.env.WRITES) fs.writeFileSync('.git/nbq_changed_ok', execSync('git rev-parse HEAD^{tree}'));\nprocess.exit(+process.env.TEXIT);\n` }, ['src/a.txt', 'a\n']);
   delete env.NBQ_UNTESTED; delete env.NBQ_LAND_JOBS; delete env.NBQ_SMOKE; delete env.CI;
-  Object.assign(env, { LISTN: String(listN), SMOKEN: String(smokeN), PENDING: String(pending), READY_EXIT: String(readyExit), TEXIT: String(testExit), WRITES: writes ? '1' : '' });
+  if (listU) env.LISTU = '1'; Object.assign(env, { LISTN: String(listN), SMOKEN: String(smokeN), PENDING: String(pending), READY_EXIT: String(readyExit), TEXIT: String(testExit), WRITES: writes ? '1' : '' });
   if (smoke) env.NBQ_SMOKE = smoke; if (cloud) env.CLAUDE_CODE_REMOTE = cloud; if (via) env.NBQ_LOCAL_VIA_CI = via; if (ci) env.CI = ci;
   if (stamped) fs.writeFileSync(path.join(w, '.git/nbq_changed_ok'), await git('rev-parse', 'HEAD^{tree}'));
   if (extra) { put('src/b.txt', 'b\n'); await git('add', '-A'); await git('commit', '-qm', 'unpushed') }
@@ -125,6 +125,9 @@ later(() => draft(), r => T('非云会话缺戳 → 仍本地补跑（原行为�
 later(() => draft({ cloud: 'true' }), r => T('补跑前先预告项数和估时（先打预告、后云端代跑）', /预告：补跑选了 \d+ 项，本机约 \d+ 分钟/.test(r.out) && r.out.indexOf('预告') < r.out.indexOf('云端代跑'), r));
 later(() => draft({ extra: true }), r => T('本地不在 PR 头 → 预告说数不了项数，不崩', /预告：本地不在 PR 头/.test(r.out) || /不是 PR 头/.test(r.out), r));
 // 12-18（#1572 C，ADR 0032）：公共层兜底命中（冒烟集明显更少）→ 转 Ready 只补冒烟；NBQ_SMOKE=0 / 冒烟不比全量少 → 仍补全量
+later(() => draft({ cloud: 'true', listN: 50, listU: true }), r => T('12-25 云会话 + 选到的都不要浏览器 → 本机补跑，不去云端代跑', r.status === 0 && r.cloudRuns === 0 && r.runs === 1 && /都不要浏览器/.test(r.out) && r.merged, r));
+later(() => draft({ cloud: 'true', listN: 50, listU: true, via: '1' }), r => T('12-25 选到的都不要浏览器但 NBQ_LOCAL_VIA_CI=1 → 仍云端代跑', r.status === 0 && r.cloudRuns === 1 && r.runs === 0, r));
+later(() => draft({ cloud: 'true', listN: 500, listU: true }), r => T('12-25 不要浏览器但超过 400 项 → 照旧云端代跑', r.status === 0 && r.cloudRuns === 1 && r.runs === 0, r));
 later(() => draft({ cloud: 'true', listN: 100, smokeN: 10 }), r => T('云会话 + 冒烟更少：云端代跑带 --smoke，并说明全量交 CI', r.status === 0 && r.smokeCloud === 1 && r.merged && /只补冒烟集 10 项/.test(r.out), r));
 later(() => draft({ listN: 100, smokeN: 10 }), r => T('本机补跑 + 冒烟更少：run_all 带 --smoke（不带 --smoke 的全量不跑）', r.status === 0 && r.args === '--changed=origin/main --smoke --jobs=2' && r.merged, r));
 later(() => draft({ cloud: 'true', listN: 100, smokeN: 10, smoke: '0' }), r => T('NBQ_SMOKE=0 → 仍补全量（云端代跑不带 --smoke）', r.status === 0 && r.cloudRuns === 1 && r.smokeCloud === 0 && !/只补冒烟/.test(r.out), r));
@@ -163,7 +166,43 @@ Q.forEach((c, i) => c.check(out[i]));
 for (const p of Object.values(SEEDS)) fs.rmSync((await p).d, { recursive: true, force: true });
 fs.rmSync(bin, { recursive: true, force: true });
 { const st = src.slice(src.indexOf('if [ "$STACK" = 1 ]'), src.indexOf('echo "✅ 列车全部合并'));
-  T('12-25 列车：改迁移的 PR 整条不开，检查在任何落地之前', /server\/migrations/.test(st) && st.indexOf('server/migrations') < st.indexOf('bash tools/land_pr.sh "$n" ||'), st.slice(0, 300));
+  T('12-25 列车：迁移检查在任何落地之前', /server\/migrations/.test(st) && st.indexOf('server/migrations') < st.indexOf('bash tools/land_pr.sh "$n" ||'), st.slice(0, 300));
+  T('12-25 列车：走到第一个迁移层前停下，只合下面的（chain 换成 keep）', /mig="\$n"; break/.test(st) && /chain="\$keep"/.test(st));
+  T('12-25 列车：底层就改迁移 → 退出 1，告诉先单独落地迁移层', /\[ -n "\$mig" \] && \[ -z "\$keep" \]; then echo "❌ 底层/.test(st) && /exit 1; fi/.test(st));
   T('12-25 列车：某层没过就停（exit 1），不往上走', /bash tools\/land_pr\.sh "\$n" \|\| \{[^\n]*exit 1; \}/.test(st));
   T('12-25 列车：在 --dry 分支和真落地之前判断（列车分支在主流程之前）', src.indexOf('if [ "$STACK" = 1 ]') > 0 && src.indexOf('if [ "$STACK" = 1 ]') < src.indexOf('main() {')); }
+{ // 12-25（复盘 §11.7）：选到的都不要浏览器 → 云会话也本机补跑，不去云端代跑等 20 分钟
+  const pv = src.slice(src.indexOf('preview() {'), src.indexOf('supplement() {')), sp = src.slice(src.indexOf('supplement() {'), src.indexOf('supplement() {') + 900);
+  T('12-25 本机补跑：按套件数要浏览器的（frontend / visual / regression）', /frontend\|visual\|regression/.test(pv));
+  T('12-25 本机补跑：只在 0 个浏览器项、不超过上限、且停在 PR 分支时才开', /\[ "\$\{br:-0\}" = 0 \]/.test(pv) && /NBQ_LOCAL_MAX:-400/.test(pv) && /\[ "\$START" = "\$REF" \]; then LOCALOK=1/.test(pv));
+  T('12-25 本机补跑：云会话只在 LOCALOK 不是 1 时才去云端代跑；NBQ_LOCAL_VIA_CI=1 仍强制云端', (l => l && l.indexOf('NBQ_LOCAL_VIA_CI:-}" = 1 ]') >= 0 && l.indexOf('NBQ_LOCAL_VIA_CI:-}" = 1 ]') < l.indexOf('CLAUDE_CODE_REMOTE') && /"\$LOCALOK" != 1 \]; \}; then cloud; return 0; fi/.test(l))(sp.split('\n').find(l => /then cloud; return 0/.test(l))));
+  T('12-25 本机补跑：LOCALOK 默认 0（预告没算出来就照旧云端）', /^LOCALOK=0/m.test(src));
+  const awk = src.match(/awk '(\$1 ~ [^']+)'/)?.[1];
+  const rows = 'frontend/y\nstatic      static/a\nunit        unit/b\nfrontend    frontend/c\nvisual      visual/d\nregression  regression/r1\npg          pg/api\n';
+  const { execFileSync: ex } = await import('child_process');
+  const got = awk ? ex('awk', [awk], { input: rows, encoding: 'utf8' }).trim().split('\n').length : -1;
+  T('12-25 本机补跑：筛浏览器项的 awk 真跑一遍只数出 4 项（两种列表格式都认）', got === 4, { awk, got }); }
+{ // 12-25（§11.7）：要独立复核 → 开头就说、在 PR 留一句，复核和测试同时跑
+  const re = src.slice(src.indexOf('review_early() {'), src.indexOf('supplement() {'));
+  T('12-25 复核前置：按 decision_card --level 判，只有 review 级才说', /decision_card\.mjs --level/.test(re) && /\[ "\$lv" = review \] \|\| return 0/.test(re));
+  T('12-25 复核前置：当前提交已有「通过」就不说', /review_state\.mjs pass/.test(re) && /grep -qx "\$\{SHA:0:7\}" && return 0/.test(re));
+  T('12-25 复核前置：用 pr_say 去重留言，失败不挡落地', /pr_say\.sh "\$N" 请复核/.test(re) && /\|\| true\n\}/.test(re));
+  T('12-25 复核前置：在转 Ready / 补跑测试之前调用', src.indexOf('\nreview_early') > 0 && src.indexOf('\nreview_early') < src.indexOf('bash tools/pr_state.sh "$N" ready; rc=$?'));
+  T('12-25 复核前置：留言里不出现带真提交号的「独立复核：通过」（免得被当成复核结论）', !/独立复核：通过 \$\{SHA/.test(re)); }
+{ // 12-25：列车在第一个迁移层前停——用假 gh 真跑一遍（链 1→2→3，#2 改迁移 → 只合 #1，提示单独落地 #2、再从 #3 接着走）
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'land_train_')), b2 = path.join(d, 'bin'); fs.mkdirSync(b2);
+  fs.writeFileSync(path.join(b2, 'gh'), `#!/bin/sh
+case "$*" in
+  *"pulls?state=open"*"&page=1") echo '[{"number":1,"head":{"ref":"a"},"base":{"ref":"main"}},{"number":2,"head":{"ref":"b"},"base":{"ref":"a"}},{"number":3,"head":{"ref":"c"},"base":{"ref":"b"}}]';;
+  *"pulls?state=open"*) echo '[]';;
+  *pulls/2/files*) echo 'server/migrations/20270101_x.sql';;
+  *pulls/*/files*) echo 'src/a.js';;
+  *) echo "closed true false some-branch abc1234";;
+esac
+`, { mode: 0o755 });
+  const r = await sh('bash', [SH, '1', '--stack', '--dry'], { env: { ...process.env, PATH: b2 + ':' + process.env.PATH, NBQ_REPO: 'o/r' } });
+  T('12-25 列车真跑：#2 改迁移 → 只走 #1，提示单独 land_pr 2、再从 3 接着 --stack', r.status === 0 && /#2 改了库结构/.test(r.stdout) && /只合它下面的 #1 /.test(r.stdout) && /land_pr\.sh 3 --stack/.test(r.stdout), r.stdout + r.stderr);
+  fs.writeFileSync(path.join(b2, 'gh'), fs.readFileSync(path.join(b2, 'gh'), 'utf8').replace('*pulls/2/files*', '*pulls/1/files*'), { mode: 0o755 });
+  const r2 = await sh('bash', [SH, '1', '--stack', '--dry'], { env: { ...process.env, PATH: b2 + ':' + process.env.PATH, NBQ_REPO: 'o/r' } });
+  T('12-25 列车真跑：底层 #1 就改迁移 → 退出 1，提示先单独落地 #1、再从 #2 接着走', r2.status === 1 && /底层 #1 改了库结构/.test(r2.stdout) && /land_pr\.sh 2 --stack/.test(r2.stdout), r2.stdout + r2.stderr); }
 console.log(`\nland_pr: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
