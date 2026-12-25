@@ -78,7 +78,7 @@ esac
   const full = { changed: 'origin/main' };
   T('完整相关测试（可跳 visual / pg）能盖戳', stampable(full) && stampable({ ...full, skip: 'pg,visual' }));
   T('缩小过的跑法不盖戳', [{ changed: 'HEAD~1' }, { changed: true }, { ...full, grep: 'x' }, { ...full, only: 'unit' }, { ...full, shard: '1/4' }, { ...full, fast: true }, { ...full, skip: 'frontend' }, {}].every(a => !stampable(a)));
-  T('run_all 真的接了盖戳', /if \(!nFail && stampable\(args\)\) writeStamp\(DIR\)/.test(fs.readFileSync(path.join(ROOT, 'tests/run_all.mjs'), 'utf8')));
+  T('run_all 真的接了盖戳', /if \(!nFail && stampable\(args\)\) writeStamp\(DIR, 'nbq_changed_ok', START_TREE\)/.test(fs.readFileSync(path.join(ROOT, 'tests/run_all.mjs'), 'utf8')));
   const L = [{ id: 'pg/a', suite: 'pg' }, { id: 'frontend/e2e', suite: 'frontend', db: true }, { id: 'unit/a', suite: 'unit' }];
   const split = (o = {}) => splitNoDb(L, { args: full, ci: false, ready: false, ...o });
   T('本机无数据库：--changed 只跳要数据库的项', split().run.map(t => t.id).join() === 'unit/a' && split().skipped.join() === 'pg/a,frontend/e2e', split());
