@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 一月看球关注 + 日历橙点（#1006 §9 #14）：关注 / 取消 / 撤销、橙点实心空心、刷新后还在、没登录先登录、失败回滚且有提示、切账号不串。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');

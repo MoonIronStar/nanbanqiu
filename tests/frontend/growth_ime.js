@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 手帐书写区的中文输入法回车（#992 移交 PR-7，ADR 0025 D9）。用 CDP 的 Input.imeSetComposition / insertText 驱动 Chromium 真组字，两端各一遍。
 // 守三件事：组字中回车不成条；iOS 的顺序（compositionend 之后紧跟一个 isComposing=false 的回车）也不成条；书写区重画不打断组字。
 // 三种地方：手机弹层、网页弹层、手机整屏书写页（开关 nbq_ff_grwrite）。
