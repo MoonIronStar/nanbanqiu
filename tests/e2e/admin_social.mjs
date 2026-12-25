@@ -56,7 +56,7 @@ try {
     update venue_sessions set source_id = x.id from x where venue_sessions.id = $2`, [V, S.id]);
   const st = async () => (await one(`select status from venue_sessions where id=$1`, [S.id])).status;
   const { p, pe, ctx } = await session('ops@x.com');
-  let ask = '', yes = true; p.on('dialog', d => { ask = d.message(); return yes ? d.accept() : d.dismiss() });
+  let ask = '', yes = true, stale = true; p.on('dialog', d => { ask = d.message(); return (/别人改过/.test(ask) ? stale : yes) ? d.accept() : d.dismiss() });
   const btn = k => `[data-svr="${k}"][data-no="${S.no}"]`, has = s => p.evaluate(s => !!document.querySelector(s), s);
   const tab = async k => { await p.click(`[data-svr="tab"][data-st="${k}"]`); return until(() => has(`[data-no="${S.no}"]`)) };
   await goPage(p, 'review');
@@ -77,10 +77,10 @@ try {
   T('「已结束」页能改回草稿', await tab('ended') && await has(btn('draft')));
   // 版本保护（#1621 第 2 条）：页面读到之后别人改过 → 先问，点取消不改、点确定才改（最后停在草稿，接下面的保鲜流程）
   await q(`update venue_sessions set rev = rev + 1 where id=$1`, [S.id]);
-  yes = false; await p.click(btn('draft')); await sleep(600);
+  stale = false; await p.click(btn('draft')); await sleep(600);
   T('别人改过：弹确认，点取消不改', /别人改过/.test(ask) && await st() === 'ended', ask);
   await until(() => has(btn('draft'))); await q(`update venue_sessions set rev = rev + 1 where id=$1`, [S.id]);
-  yes = true; await p.click(btn('draft'));
+  stale = true; await p.click(btn('draft'));
   T('点确定：按我的改', await until(async () => await st() === 'draft'));
   // 保鲜（ADR 0036）：该复核了、停一次、改电话、指标行、机器提醒
   const answers = []; p.removeAllListeners('dialog'); p.on('dialog', d => { ask = d.message(); return d.accept(d.type() === 'prompt' ? answers.shift() ?? '' : undefined) });
