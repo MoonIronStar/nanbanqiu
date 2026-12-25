@@ -725,6 +725,16 @@ insert into event_definitions (event,category,description,props,source,status,re
  ('a2hs_ask','安装','弹出「桌面上已经有南伴球了吗？」自述屏（每页面会话每入口一次）','entry','client','active',null),
  ('prompt_shown','提示','已接协调器的提示弹出（提示协调器开着时；每次弹出一条）','id(acct_block/geo_auto/push_auto/a2hs_gate/intro_bar/notif_card/push_nudge/a2hs_applied/a2hs_wxbar), level(0-3), open','client','active',null),
  ('prompt_suppressed','提示','已接协调器的提示被挡下（提示协调器开着时；同一次页面载入同一提示只记一次，取第一个原因）','id(同上), reason(held/busy/sys_budget/ctx_budget/outranked/bad), open','client','active',null),
+ ('ao_open','看球','打开「一起看澳网」页（从没显示变成显示）','via(link/entry/notif/other)','client','active',null),
+ ('ao_view','看球','看球页里换到一个位置（首页 / 全部场次 / 场次页 / 球员页 / 帖子页）','page(home/schedule/session/player/post), key(场次键或球员键；只有 session、player 带)','client','active',null),
+ ('ao_follow','看球','关注 / 取消关注球员的结果','player, on, ok, reason(失败时的错误码)','client','active',null),
+ ('ao_attend','看球','「我要去」某一场 / 取消的结果','session, on, ok, reason(失败时的错误码)','client','active',null),
+ ('ao_vote','看球','投票的结果（只记投了哪个议题，不记选了哪项）','poll, ok, reason(失败时的错误码)','client','active',null),
+ ('ao_post_submit','看球','发帖的结果（不记内容）','kind(meet/chat/wall), where(session/player/none), ok, reason(失败时的错误码)','client','active',null),
+ ('ao_group','看球','搭子组操作的结果（加入 / 退出 / 取消 / 移出）','act(join/leave/cancel/kick/other), ok, reason(失败时的错误码)','client','active',null),
+ ('ao_chat_send','看球','组聊天发消息的结果（不记内容）','ok, reason(失败时的错误码)','client','active',null),
+ ('ao_reply_submit','看球','给帖子写回复的结果（不记内容）','ok, reason(失败时的错误码)','client','active',null),
+ ('ao_invite','看球','点「邀朋友」复制场次链接','session','client','active',null),
  ('analytics_off','隐私','关闭使用数据（发完这一条后停止）','','client','active',null),
  ('analytics_on','隐私','重新打开使用数据','','client','active',null),
  ('login_open','登录','打开登录（含被动触发）','trigger(apply/create/invite/chat/manual/sideline/...), gate(skip)','client','active',null),
@@ -884,10 +894,10 @@ on conflict (event) do update set status='deprecated', replaced_by=excluded.repl
 -- 其余不在 spec 里的旧名：标记废弃（新库里不会有这些行；老库迁移时生效）
 update event_definitions set status='deprecated'
  where status='active' and event <> all (array[
-   'session_start', 'page_view', 'page_time', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back', 'a2hs_suppressed', 'a2hs_ask', 'prompt_shown', 'prompt_suppressed',
+   'session_start', 'page_view', 'page_time', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back', 'a2hs_suppressed', 'a2hs_ask', 'prompt_shown', 'prompt_suppressed', 'ao_open', 'ao_view', 'ao_follow', 'ao_attend', 'ao_vote', 'ao_post_submit', 'ao_group', 'ao_chat_send', 'ao_reply_submit', 'ao_invite',
    'analytics_off', 'analytics_on', 'login_open', 'login_send_code', 'login_resend', 'login_verify', 'login_abandon', 'login_lost', 'login_success', 'signup_complete', 'logout', 'account_blocked', 'account_delete', 'account_restore', 'filter_open',
    'filter_reset', 'filter_utr_band', 'filter_type', 'filter_tag', 'filter_radius', 'day_select', 'view_mode', 'loc_suburb_pick', 'location_allow',
-   'map_day', 'map_cluster_open', 'map_open', 'map_pin_open', 'map_place_start', 'map_place_submit', 'map_feel_submit', 'map_share', 'game_select', 'game_view', 'women_lock_view', 'game_create_start', 'game_create_submit', 'game_edit',
+   'map_day', 'map_cluster_open', 'social_list', 'social_open', 'social_act', 'social_feedback', 'map_open', 'map_pin_open', 'map_place_start', 'map_place_submit', 'map_feel_submit', 'map_share', 'game_select', 'game_view', 'women_lock_view', 'game_create_start', 'game_create_submit', 'game_edit',
    'game_postpone', 'unfilled_action', 'game_cancel_open', 'game_cancel', 'game_apply_open', 'game_apply_submit', 'game_join_instant',
    'apply_withdraw', 'game_leave_open', 'game_leave', 'host_decide', 'host_decline_open', 'req_sort', 'req_expand', 'game_share_open',
    'share_copy_link', 'share_copy_text', 'share_system', 'poster_open', 'poster_download', 'share_xhs_copy', 'calendar_add', 'card_view',
@@ -14772,6 +14782,15 @@ begin
   if not found then perform nbq_err('state_changed'); end if;
 end $$;
 insert into schema_migrations(version) values ('20270137_noshow_note') on conflict do nothing;
+-- 20270173 俱乐部场次埋点的事件字典（可重复执行，内容与 schema.sql 同名行一致）。只往字典加事件名；不改表结构和函数。
+-- 回滚：update event_definitions set status='deprecated' where event in ('social_list', 'social_open', 'social_act', 'social_feedback');（只往前，不删行）
+insert into event_definitions(event, category, description, props, source, status, replaced_by) values
+ ('social_list','发现','看到发现页的俱乐部场次（每次打开页面每个日期一次）','off, n','client','active',null),
+ ('social_open','发现','打开俱乐部场次详情','no, via(app/link)','client','active',null),
+ ('social_act','发现','在详情里点了下一步（打电话 / 报名 / 官网 / 分享 / 纠错）','no, act(call/join/site/link/share/fix)','client','active',null),
+ ('social_feedback','发现','去过之后回答「和写的一样吗」','no, ans(same/time/price/closed/nogo)','client','active',null)
+on conflict (event) do update set status='active', description=excluded.description, props=excluded.props, category=excluded.category;
+insert into schema_migrations(version) values ('20270173_social_events') on conflict do nothing;
 -- ================= 俱乐部活动发布闸门挪到库里（迁移 20270174_venue_social_gate_db）=================
 -- 20270174 俱乐部活动：发布闸门挪到库里统一拦（原来只有 admin_social_verify「核对过，上线」一条路查，改来源 / 改时间 / 直接写表能绕过）
 -- 规则与 20270171 同：怎么参加写清楚、有能回头查的来源、时间规则里写了几点开始。
@@ -14830,3 +14849,47 @@ revoke execute on function social_gate_check(uuid, boolean, boolean, boolean), s
 grant execute on function social_gate_check(uuid, boolean, boolean, boolean), social_gate_session(), social_gate_times() to nbq_service;
 
 insert into schema_migrations(version) values ('20270174_venue_social_gate_db') on conflict do nothing;
+
+insert into schema_migrations(version) values ('20270110_ao_events') on conflict do nothing;
+
+-- ============ 场边举报按内容城市（迁移 20270120_report_content_city，内容与迁移文件一致） ============
+-- 场边举报按内容所在城市判断权限（#195，迁移 20270120_report_content_city）：原来按举报人城市，跨城举报时限城市的运营处理自己城市的内容会被整笔拒绝。
+--   只替换 nbq_admin_act（其余逻辑一字不改），不改表、不改数据，可重复运行。
+
+create or replace function nbq_admin_act(p_action text, p_target text default null, p_reason text default null, p_detail jsonb default '{}') returns uuid
+language plpgsql security definer set search_path = public as $$
+declare a admin_users; p admin_perms; c text; uid uuid;
+begin
+  select * into a from admin_users where id = nbq_admin_id();
+  if not found or a.disabled then perform nbq_err('admin_session_expired'); end if;
+  select * into p from admin_perms where action = p_action;
+  if not found or not (a.role = any(p.roles)) then perform nbq_err('admin_forbidden', p_action); end if;
+  if a.cities is not null then
+    if p_action in ('data.export','data.export_ids','rules.edit','admin.manage') then perform nbq_err('admin_forbidden', 'city'); end if;
+    uid := case when p_target ~ '^[0-9a-f-]{36}$' then p_target::uuid end;
+    c := case
+      when p_action in ('user.status','user.ban','user.reset','user.gender','user.notify','phone.reveal') then (select home_city from users where id = uid)
+      when p_action in ('report.handle','message.hide') and p_target ~ '^sb(post|photo):' then (select sp.city from sb_posts sp where sp.id::text = split_part(p_target, ':', 2))   -- 场边：按发布所在城市
+      when p_action = 'message.hide' and p_target ~ '^sbreply:' then (select sp.city from sb_replies sr join sb_posts sp on sp.id = sr.post_id where sr.id::text = split_part(p_target, ':', 2))
+      -- 场边内容的举报按内容发布所在城市（#195）；内容找不到、或别的举报，按举报人常用城市
+      when p_action in ('report.handle','message.read') then (select coalesce(
+          case r.target_type
+            when 'sb_post' then (select sp.city from sb_posts sp where sp.id::text = r.target_id)
+            when 'sb_reply' then (select sp.city from sb_replies sr join sb_posts sp on sp.id = sr.post_id where sr.id::text = r.target_id)
+          end, u.home_city)
+        from reports r join users u on u.id = r.reporter_id where r.id = uid)
+      when p_action = 'message.hide' and p_target ~ '^[0-9]{1,18}$' then (select u.home_city from messages m join users u on u.id = m.sender_id where m.id = p_target::bigint)
+      when p_action = 'venue.review' then (select v.city from venues v where v.id = uid)
+      when p_action = 'risk.handle' and p_target ~ '^[0-9]{1,18}$' then (select u.home_city from risk_alerts x join users u on u.id = x.user_id where x.id = p_target::bigint)
+      when p_action like 'city.%' then p_target
+    end;
+    if c is not null and not (c = any(a.cities)) then perform nbq_err('admin_forbidden', 'city'); end if;
+  end if;
+  if p.need_reason and char_length(btrim(coalesce(p_reason, ''))) < 4 then perform nbq_err('admin_reason_required', p_action); end if;
+  insert into admin_audit_log(admin_id, action, target, detail, ip)
+  values (a.id, p_action, p_target, coalesce(p_detail, '{}') || case when p_reason is null then '{}' else jsonb_build_object('reason', btrim(p_reason)) end,
+          nullif(current_setting('nbq.admin_ip', true), '')::inet);
+  return a.id;
+end $$;
+
+insert into schema_migrations(version) values ('20270120_report_content_city') on conflict do nothing;
