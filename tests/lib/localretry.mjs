@@ -11,6 +11,7 @@ export async function retryFailed({ results, list, check, log = console.log, fil
     const t = list.find(x => x.id === f.id); if (!t) continue;
     const at = results.indexOf(f); keep(f); await check(t);   // keep：重跑会盖掉首跑日志
     const again = results.pop(); results[at] = again;
+    if (!again.ok && !f.env) again.env = '';   // 首跑是代码红、重跑碰上资源耗尽：仍按代码红算，不让整批退出 2 报成环境问题（#1695 独立复核）
     if (again.ok) { again.note = `偶发：首跑失败、重跑通过（首跑：${f.why.join('；').slice(0, 200)}）`; flaky.push({ id: f.id, at: stamp, why: f.why, fails: f.fails || [] }) }
   }
   if (flaky.length) {

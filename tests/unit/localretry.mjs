@@ -13,6 +13,9 @@ T('只重跑失败项、各一次', ran.join() === 'b,c', ran);
 T('顺序和条数不变；红→绿算通过并标注', results.map(r => r.id).join() === 'a,b,c,d' && results[1].ok && /偶发/.test(results[1].note), results);
 T('两次都红仍红', !results[2].ok);
 T('偶发清单只记红→绿的', flaky.map(x => x.id).join() === 'b' && JSON.parse(fs.readFileSync(file, 'utf8')).length === 1);
+{ const r2 = [{ id: 'e', ok: false, env: '', why: ['断言'] }];   // 首跑代码红、重跑撞 EMFILE → 仍是代码红（不被 run_all 判成整批环境问题、退出 2）
+  await retryFailed({ results: r2, list: [{ id: 'e' }], file, stamp: 's', log: () => {}, check: async () => { r2.push({ id: 'e', ok: false, env: 'EMFILE', why: ['EMFILE'] }) } });
+  T('首跑代码红、重跑资源耗尽：不标成环境问题', !r2[0].ok && !r2[0].env, r2); }
 const src = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run_all.mjs'), 'utf8');
 T('run_all 在盖戳之前重跑', src.indexOf('await retryFailed(') > 0 && src.indexOf('await retryFailed(') < src.indexOf('writeStamp(DIR,'));
 fs.rmSync(d, { recursive: true, force: true });
