@@ -18,7 +18,7 @@ function aoTrackSync(){try{const on=aoAt()&&!!document.getElementById('aoPage')&
   AOA.first=false}catch(_){}}
 {const _s=aoSync;aoSync=function(){const r=_s.apply(this,arguments);aoTrackSync();return r}}
 addEventListener('hashchange',()=>setTimeout(aoTrackSync,0));
-aoAfter.push(()=>aoTrackSync());   // 「现场｜赛程」切换只重画、不改地址
+{const _d=aoDraw;aoDraw=function(){const r=_d.apply(this,arguments);aoTrackSync();return r}}   // 「现场｜赛程」切换只重画、不改地址（现场页签不走 aoAfter）
 const AO_WRITES=[['PUT',/^\/api\/watch\/follow$/,'ao_follow',b=>({player:String(b&&b.player||'').slice(0,40),on:!!(b&&b.on)})],
   ['PUT',/^\/api\/watch\/attend$/,'ao_attend',b=>({session:String(b&&b.session||'').slice(0,40),on:!!(b&&b.on)})],
   ['PUT',/^\/api\/watch\/vote$/,'ao_vote',b=>({poll:String(b&&b.poll||'').slice(0,40)})],
