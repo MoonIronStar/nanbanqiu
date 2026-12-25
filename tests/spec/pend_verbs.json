@@ -19,7 +19,7 @@
  ],
  "max": {
   "writes": 31,
-  "direct": 32,
+  "direct": 33,
   "texts": 10
  },
  "writes": [
@@ -366,6 +366,7 @@
   }
  ],
  "direct": [
+    {"file": "src/shared/script/0634-社交夜_纠错.js", "ctx": "st k=NBQ_IDEM.key(key,body);r=await NBQ_NET.post(", "kind": "own-state", "why": "Club Social 纠错表单：按错误码在表单里写明原因、内容保留（nbqWrite 只会弹通用提示）；进行中用公共胶囊 nbqPend"},
   {
    "file": "src/shared/script/0507-手帐_起步.js",
    "ctx": "(async()=>{let r=null;try{r=await NBQ_NET.post(",

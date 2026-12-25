@@ -217,5 +217,5 @@ function enablePush(){if(ENV==='wechat'){closeSheet();openWxGuide();return}if(EN
 
 /* 发起球局 */
 let NG={type:'singles',dur:90};
-function openCreate(){if(!ME){openAuth(openCreate,'登录后即可发起球局');return}ngInit();drawCreate()}
+function openCreate(day){if(!ME){openAuth(()=>openCreate(day),'登录后即可发起球局');return}ngInit(day);drawCreate()}
 

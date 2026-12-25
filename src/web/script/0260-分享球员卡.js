@@ -90,7 +90,7 @@ function openShare(id){const c=api.get(id),h=c.host,url=shareURL('https://nanban
             <div class="shr-a"><button class="btn btn-o btn-sm" data-sx="dlPoster" data-g="${id}">保存图片</button><button class="btn btn-o btn-sm" data-sx="xhsCopy" data-g="${id}">复制文案</button></div></section>
     </div></div>`,'lg');qr($('#sqr1'),url)}
 let NG={type:'singles',dur:90};
-function openCreate(){if(!ME){openAuth(openCreate,'登录后即可发起球局');return}ngInit();drawCreate()}
+function openCreate(day){if(!ME){openAuth(()=>openCreate(day),'登录后即可发起球局');return}ngInit(day);drawCreate()}
 
 /* 通知 / 用户菜单 */
 /* 右上角只有一个铃铛：弹层里分「消息 / 通知」两个标签（红点 = 两边未读之和）。默认进有未读的那个，两边都有未读先看通知 */
