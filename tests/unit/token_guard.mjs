@@ -16,6 +16,8 @@ T('自己处理 --help 的脚本 / 没传 --help / 文件不存在 → 放行', 
 process.env.CLAUDE_PROJECT_DIR = DIR;
 T('preDecision：Bash 里无 --help 脚本传 --help → deny 并带 [nbq:poll] 标签（沿用 poll 计数，不改台账行格式）', JSON.stringify(G.preDecision({ tool_name: 'Bash', tool_input: { command: 'node tools/lib/actions_usage.mjs --help' } }) || {}).includes('[nbq:poll]'));
 T('非 Bash 工具不管；Bash 命中给 deny', G.preDecision({ tool_name: 'Read', tool_input: {} }) === null && G.preDecision({ tool_name: 'Bash', tool_input: { command: 'gh pr view 1' } }).hookSpecificOutput.permissionDecision === 'deny');
+// 12-25：硬线以上的会话里跑落地 → 提示交给小会话
+T('≥160K 跑 land_pr 提示；小会话 / --dry / 只是提到 → 不提示', !!G.landNote('NBQ_LOCAL_VIA_CI=1 bash tools/land_pr.sh 12 > log', 170000) && !G.landNote('bash tools/land_pr.sh 12', 90000) && !G.landNote('bash tools/land_pr.sh 12 --dry', 170000) && !G.landNote('grep -n x tools/land_pr.sh', 170000));
 // 同一文件反复改
 const ev = (f, n) => Array.from({ length: n }, () => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Edit', input: { file_path: f } }] } })).join('\n');
 const jl = ev('/x/a.css', 4) + '\n' + ev('/x/b.js', 2) + '\nnot json "tool_use"\n';
@@ -31,6 +33,9 @@ T('钩子：PreToolUse gh pr view → deny JSON', /"deny"/.test(run(JSON.stringi
 T('钩子：垃圾输入 → 退出 0 无输出', (r => r.status === 0 && !r.stdout)(run('{bad')));
 // 查重
 const items = [{ tag: '开着 #281', text: 'ci_wait 提示 修复 fix-ci-wait' }, { tag: 'main abc1234', text: '头像上传' }];
+T('12-24 L7：分支名前缀（claude、feat…）不算关键词', O.dupHits(['claude', 'feat'], [{ tag: 'x', text: 'claude/abc feat(x)' }]).length === 0 && O.dupHits(['claude', '引导条'], [{ tag: 'x', text: 'claude/a 首页引导条' }]).length === 1);
+{ const now = Date.parse('2026-12-24T00:00:00Z'), ago = d => new Date(now - d * 864e5).toISOString();
+  T('12-24 L7：草稿等了几天写进标签', /草稿·3 天没动/.test(O.dupTag({ number: 1591, draft: true, updated_at: ago(3) }, now)) && O.dupTag({ number: 2, draft: true, updated_at: ago(0.2) }, now) === '开着 #2[草稿]' && O.dupTag({ number: 3, draft: false, updated_at: ago(9) }, now) === '开着 #3'); }
 T('--dup 按关键词命中（不分大小写、短词忽略）', O.dupHits(['CI_WAIT'], items).length === 1 && O.dupHits(['x'], items).length === 0 && O.dupHits(['头像'], items)[0].tag.startsWith('main'));
 // 用量统计（自动出 §十 第 1 步的数）+ 按上下文大小提醒
 const R = await import(pathToFileURL(path.join(DIR, 'tools/lib/token_report.mjs')));

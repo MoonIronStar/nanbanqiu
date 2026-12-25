@@ -19,7 +19,7 @@
  ],
  "max": {
   "writes": 31,
-  "direct": 32,
+  "direct": 33,
   "texts": 10
  },
  "writes": [
@@ -105,11 +105,11 @@
    "ctx": "st nbqDecline=(id,uid,reason,note)=>nbqWrite(",
    "name": "nbqDecline",
    "key": "'dec'+id+uid",
-   "verb": "处理中…",
+   "verb": "发送中…",
    "mode": "pending",
    "silent": false,
-   "why": "房主婉拒",
-   "wave": "N2c"
+   "why": "房主婉拒：浮「发送中…」，婉拒弹层（0330）成功才关（12-24 用户真机：点了约 1 秒没反应、没有状态）",
+   "wave": "done"
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
@@ -366,6 +366,7 @@
   }
  ],
  "direct": [
+    {"file": "src/shared/script/0634-社交夜_纠错.js", "ctx": "st k=NBQ_IDEM.key(key,body);r=await NBQ_NET.post(", "kind": "own-state", "why": "Club Social 纠错表单：按错误码在表单里写明原因、内容保留（nbqWrite 只会弹通用提示）；进行中用公共胶囊 nbqPend"},
   {
    "file": "src/shared/script/0507-手帐_起步.js",
    "ctx": "(async()=>{let r=null;try{r=await NBQ_NET.post(",

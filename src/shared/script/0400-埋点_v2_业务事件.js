@@ -279,7 +279,7 @@ const AN_MAP={
      login:null,sendCode:null,npDone:null,logout:null,enablePush:null,create:null,publish:null,safety:null,contact:null,community:null,commOpen:null,doBlock:null,unblock:null,
      saveClubs:null,addClub:null,nrSet:null,prev:null,next:null,today:null,notif:null,a2hs:null,wxguide:null,locAllow:null,geoRecheck:null},
   sx:{softNo:d=>['host_decline_open',{game_id:d.g,target_uid:d.u}],lvinfo:'level_info_open',xhsCopy:d=>['share_xhs_copy',G(d)],dlPoster:d=>['poster_download',G(d)],
-      endSeries:d=>['series_end',G(d)],gender:d=>me()?['gender_open']:null,softNoGo:null,impPick:null,gConfirm:null,ftag:null},
+      endSeries:d=>['series_end',G(d)],gender:d=>me()?['gender_open']:null,softNoGo:null,softNoPick:null,impPick:null,gConfirm:null,ftag:null},
   iv:{new:null,send:null,accept:null,noGo:null,sendCounter:null,withdraw:null},
   ng:{publish:null},
   cx:{send:null,quick:null,dm:null,game:null,open:null,report:()=>{const t=THREADS.find(x=>x.id===CXCUR);return t?['report_open',{target_type:t.type==='dm'?'user':'game',via:'chat'}]:null}},
