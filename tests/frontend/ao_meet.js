@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 一月看球约一起看表单（#1006 §9 #26）：场次页 / 球员圈入口、默认值、内容配置优先、发出去的形状、成功进详情、失败留字。接口一律 page.route 喂。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -140,7 +141,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     const chip = () => w.evaluate(() => document.getElementById('lateChip')?.textContent || '');
     await w.goto('https://nanbanqiu.app/#/ao'); await w.settle(1200);
     await push(); await w.settle(900);
-    T(f + ' 推送点开：到搭子组页、读到消息', w.url().endsWith('#/ao/t/m1') && /推送里那句/.test(await w.innerText('#aoChat')), w.url());
+    T(f + ' 推送点开：到搭子组页、读到消息', await w.until(async () => w.url().endsWith('#/ao/t/m1') && /推送里那句/.test(await w.innerText('#aoChat'))), w.url());
     await w.click('#aoView [data-ao="ginfo"]'); await w.settle(400); await push(); await w.settle(700);
     T(f + ' 正看着这个组页再点推送：开着的弹层不收', !!(await w.$('.ao-ps')) && !(await chip()));
     await home(); let open; gate = new Promise(res => open = res); const k0 = asked;

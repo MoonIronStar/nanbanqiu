@@ -119,16 +119,18 @@ function mpFeelHTML(x,pr){const u=mpUser(pr,x.user_id),ph=(x.photos||[]).find(q=
 function mpMapDraw(){const el=document.getElementById('mpMap');if(!el||typeof L==='undefined')return;const ps=(MP.data&&MP.data.places)||[],at=mpAt();
   if(!MP.lf){MP.lf=L.map(el,{zoomControl:false,attributionControl:false}).setView([CITY.lat,CITY.lng],12);
     const tl=L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_4wk5_1_309fd2f059d35610107a84a1',{maxZoom:19});if(typeof tileRetry==='function')tileRetry(tl);tl.addTo(MP.lf);
-    L.control.attribution({position:'bottomleft',prefix:false}).addAttribution('© OpenStreetMap © CARTO').addTo(MP.lf);MP.grp=L.layerGroup().addTo(MP.lf);MP.fit=false}
+    // 12-23 公共球场二期：有些点的位置来自州政府 Vicmap（CC BY 4.0，要署名）；tests/unit/courts_collect.mjs 守着
+    L.control.attribution({position:'bottomleft',prefix:false}).addAttribution('© OpenStreetMap © CARTO · Vicmap © State of Victoria').addTo(MP.lf);MP.grp=L.layerGroup().addTo(MP.lf);MP.fit=false}
   MP.grp.clearLayers();const pin=p=>L.marker([+p.lat,+p.lng],{icon:L.divIcon({className:'pinwrap',html:mpPin(p),iconSize:[0,0]})}).on('click',()=>{const a=mpAt();if(a&&!a.no)mpSelect(p.no,true)}).setZIndexOffset(MP.sel===p.no?1e3:0).addTo(MP.grp);   // Leaflet 自己吃掉图钉上的点击，事件要挂在 marker 上
   const dp=at&&at.no&&MP.d.place;if(dp){pin(dp);setTimeout(()=>{MP.lf.invalidateSize();MP.lf.setView([+dp.lat,+dp.lng],15,{animate:false})},30);return}
   ps.forEach(pin);setTimeout(()=>{MP.lf.invalidateSize();if(!MP.fit&&ps.length&&!MP.pick){MP.fit=true;MP.lf.fitBounds(L.latLngBounds(ps.map(p=>[+p.lat,+p.lng])).pad(.2),{animate:false,maxZoom:14})}},30)}
 // 卡片横滑：停下时选中中间那张、地图跟过去
 function mpCarWire(){const c=document.getElementById('mpCar');if(!c||c._w)return;c._w=1;c.addEventListener('scroll',()=>{clearTimeout(c._t);c._t=setTimeout(()=>{const mid=c.scrollLeft+c.clientWidth/2;let best=null,bd=1e9;
-  c.querySelectorAll('.mp-card').forEach(x=>{const d=Math.abs(x.offsetLeft+x.clientWidth/2-mid);if(d<bd){bd=d;best=x}});if(best)mpSelect(+best.dataset.no,false)},120)},{passive:true})}
+  c.querySelectorAll('.mp-card').forEach(x=>{const d=Math.abs(x.offsetLeft+x.clientWidth/2-mid);if(d<bd){bd=d;best=x}});if(!best)return;if(c._to){if(+best.dataset.no===c._to)c._to=0;return}mpSelect(+best.dataset.no,false)},120)},{passive:true});
+  ['pointerdown','touchstart','wheel'].forEach(k=>c.addEventListener(k,()=>{c._to=0},{passive:true}))}   // _to：代码正在把卡片滚过去，机器卡时中途停住也不改选中（#1280）；手一碰就恢复
 function mpSelect(no,scroll){MP.sel=no;const p=((MP.data&&MP.data.places)||[]).find(x=>x.no===no);if(!p)return;
   document.querySelectorAll('#mpPage .mp-pin').forEach(x=>x.classList.toggle('sel',+x.dataset.no===no));if(MP.grp)MP.grp.eachLayer(m=>{const e=m.getElement&&m.getElement(),d=e&&e.querySelector('.mp-pin');if(d)m.setZIndexOffset(+d.dataset.no===no?1e3:0)});if(MP.lf)MP.lf.panTo([+p.lat,+p.lng]);
-  if(scroll){const el=document.querySelector(`#mpPage .mp-card[data-no="${no}"]`);el&&el.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})}}
+  if(scroll){const el=document.querySelector(`#mpPage .mp-card[data-no="${no}"]`);if(el){const c=document.getElementById('mpCar');if(c&&c.contains(el))c._to=no;el.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})}}}
 // ---- 地址与进出 ----
 function mpGo(no,replace){const h='#/map/'+MP.layer+(no?'/'+no:'');if(replace)try{history.replaceState(null,'',h)}catch(_){location.hash=h}else location.hash=h;mpSync()}
 function mpSync(){const pg=document.getElementById('mpPage');if(!pg)return;const at=mpAt(),was=pg.hidden;pg.hidden=!at;document.documentElement.classList.toggle('mp-on',!!at);

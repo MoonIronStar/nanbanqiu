@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 网页端新用户资料 v3（#778 网页端；开关 NBQ_FLOW_PROFILE_ON 与手机端共用，档位 NP_LV 共用）。
 //   开关关（nbq_ff_profile=0）：仍是旧弹层（18 岁复选框 + Home Club / 性别 / UTR，不带 pact）——旧路径行为守卫。
 //   开关开（正式站默认）：居中弹窗里换成 v3 内容，与手机端整页同字段 / 同档位 / 同提交：昵称 + 姓 + 三档水平 + 「开始约球」，
@@ -16,7 +17,6 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } });
     await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_intro', '1') } catch (_) {} });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-    pg.settle = ms => new Promise(r => setTimeout(r, ms));
 
     const S = { registered: false, regs: [], failNext: null, me: null };
     const J = (r, s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
@@ -120,7 +120,6 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
   }
   {   // 演示模式（NBQ_NET 为空）：走 npDone 的本地建号路径，并记球友约定
     const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }), pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-    pg.settle = ms => new Promise(r => setTimeout(r, ms));
     await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_intro', '1') } catch (_) {} });
     await pg.route('https://nanbanqiu.test/**', r => { const u = new URL(r.request().url()); if (u.pathname.startsWith('/vendor/')) return r.fulfill({ status: 200, contentType: u.pathname.endsWith('.css') ? 'text/css' : 'application/javascript', body: '' }); r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_Web.html')) }) });
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());

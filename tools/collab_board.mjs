@@ -76,6 +76,8 @@ export function classify(p, now = Date.now()) {
   const bad = Object.keys(NAME).filter(k => p.ci[k] === 'failure');
   if (bad.length) return R('author', `CI 红（${bad.map(k => NAME[k]).join('、')}）`, '看注解修；偶发失败先只重跑失败项一次');
   if (Object.keys(NAME).some(k => p.ci[k] === 'stuck')) return R('author', `CI 卡在排队超过 ${STUCK_MIN} 分钟（多半是 GitHub 平台故障）`, stuckNext);
+  // 12-25（复盘 12-24 §11.7，提速）：要独立复核的 PR，CI 还在跑时就把球给复核——复核和 CI 同时进行，不再等 CI 绿了才喊（#1885 因此多等一轮）
+  if (Object.keys(NAME).some(k => p.ci[k] === 'pending') && p.level === 'review' && !['pass', 'fix'].includes(p.review)) return R('review', p.review === 'rereview' ? '改动后需要重新复核（CI 在跑，复核可以同时做）' : '需要独立复核（CI 在跑，复核可以同时做）', '现在就另开一个没看过过程的会话只读复核，不用等 CI；在 PR 留言复核结论（通过就写「独立复核：通过 <提交号前7位>」）');
   if (Object.keys(NAME).some(k => p.ci[k] === 'pending')) return R('ci', 'CI 在跑', '等待，无需操作');
   if ([p.ci.tests, p.ci.fast].filter(v => v === 'none').length === 1) return R('author', 'CI 没有对这个提交跑完（转 Ready 没触发 / 被取消）', '转回草稿再转 Ready，或推一个小提交');
   if (p.level === 'review' && p.review !== 'pass') {
@@ -133,7 +135,7 @@ export const ownerKey = rows => rows.filter(r => r.c.ball === 'owner').map(r => 
 
 const GUIDE = `**怎么用**：每个 PR 的「球」由机器从 CI、冲突、复核留言、红线级别自动推出；球换手时机器人会在 PR 上 @ 对应的人并给出下一步命令，所以**不用另外汇报进度**。
 - 标签 \`球在作者 / 球在复核 / 球在所有者 / 等CI / 可合并\` 随状态自动更新，可直接按标签筛选。
-- **所有者只处理四类事**：红线 PR（当场点头）、含数据库改动的 PR（先在正式库跑迁移，再跑 db-parity；PR 上会直接 @ 你并每天提醒，最多 3 次）、每日真机、每周一周报；需要你处理的 PR 集合变化时这里会 @ 一次。
+- **所有者只处理四类事**：红线 PR（当场点头）、迁移被安全检查拦下的 PR（手动执行；正常的库改动由 land_pr.sh 自动跑，不用管）、每日真机、每周一周报；需要你处理的 PR 集合变化时这里会 @ 一次。
 - 提问格式固定「默认方案 + 一句理由 + 不回复就按它做」，24 小时无异议即生效（#87）；协作者在 Issue 里只回「N 做完 / N 不做 + 理由 / N 卡住 + 在哪」。
 - **这套通知本身也能改**：哪类消息漏了 / 太吵 / 写得不清，在 #216 回「通知：想改什么 + 理由」，两边都能提 PR（说明见 docs/协作分工.md §6）；改了会自动通知对方。
 - 在制品（非草稿 PR）上限：**每个作者 ${WIP_LIMIT} 个**（#229，11-13：两人都能合并后不再全仓共 ${WIP_LIMIT} 个）。`;
@@ -143,6 +145,7 @@ const GUIDE = `**怎么用**：每个 PR 的「球」由机器从 CI、冲突、
 //   规则：每个提交在 PR 评论里留标记 nbq-main:<提交号前 7 位>，重复运行不重发；一次运行一个 PR 最多一条（汇总这次的所有相关提交）；
 //   机器人的 PR 不发；一律 @ PR 作者（提交作者是会话署名，对不上 PR 作者，不按它判断）；跳过合并提交（「合并 origin/main」的改动文件是另一条线的全部改动，
 //   会把没改的文件说成同改；那些改动的原始提交本身也在时间窗里）。纯函数，网络在 main() 里。
+//   12-24（复盘 12-24 L4）：草稿 PR 只发「提到你」，不发「同改」（等人时不动底座，Ready 前只同步一次；草稿的同改提醒只会叫醒会话、诱导反复并 main）。
 export const MAIN_WINDOW_H = 12;                                  // 看板每 6 小时兜底跑一次：看最近 12 小时，漏一次也补得上（评论按提交去重）
 export const mainKey = sha => `nbq-main:${sha.slice(0, 7)}`;
 const mentionRe = n => new RegExp(`(^|[^\\w&/#])#${n}(?!\\d)`);
@@ -153,7 +156,7 @@ export function mainNotices(prs, commits) {
     const re = mentionRe(pr.number), mine = new Set(pr.files || []), hits = [];
     for (const c of commits) {
       if (c.parents > 1 || already(pr.comments || [], mainKey(c.sha))) continue;
-      const same = c.files.map(f => f.filename).filter(f => mine.has(f));
+      const same = pr.draft ? [] : c.files.map(f => f.filename).filter(f => mine.has(f));   // 12-24（复盘 L4，R038）：草稿不报「同改」——三天半 903 条、111 个草稿每次都被叫醒；转 Ready 时 land_pr / sync_main 会一次并好。「提到你」照发
       const lines = [...String(c.message || '').split('\n'), ...c.files.flatMap(f => String(f.patch || '').split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')).map(l => l.slice(1)))];
       const said = lines.find(l => re.test(l));
       if (same.length || said) hits.push({ c, same, said });

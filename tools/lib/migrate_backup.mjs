@@ -1,5 +1,5 @@
 // 正式库迁移执行前的自动备份（所有者 12-22：「不需要人工 approve，一定要做到自动化流程」）。
-//   以前：删表 / 删列 / 改列类型 / delete 这类撤不回的迁移要所有者在 production-migrate-manual 点批准。
+//   以前：删表 / 删列 / 改列类型 / delete 这类迁移要所有者点批准（ADR 0012 补充 11–14）。
 //   现在：staging-migrate 的 apply 作业在执行前，把这批迁移会动到的表整表复制到正式库的 nbq_backup schema（staging_migrate_check --backup-plan 算出来；
 //   点不出表名的按整个 public 备份），备份成功（单独一个事务、先提交）才执行迁移；失败或超过体积上限就停，不执行。
 //   · 备份只在正式库里，不出库（不进 GitHub 产物、不经任何第三方）；nbq_backup 不给任何角色权限，前台 / 后台接口都读不到

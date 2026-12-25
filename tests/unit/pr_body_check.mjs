@@ -74,6 +74,7 @@ T('不传 md = 不查', !checkBody(SM, ['docs/x.md'], { created: NEW24 }).some(x
 T('addedLines 只取新增行、去掉 +++ 头', JSON.stringify(addedLines('--- a\n+++ b\n@@\n-旧\n+新\n 上下文')) === '["新"]');
 const GZ = ['src/shared/style/0370-手帐.css'], IMG = '![原型](a.png) ![正式](b.png)';
 T('改手帐样式、没写已对照 → 不过', checkBody(TBL + RISK, GZ).some(x => /已对照/.test(x)));
+T('提示写明基准 = 改动前的正式页', checkBody(TBL + RISK, GZ).some(x => /基准 = 改动前的正式页/.test(x)));
 T('已对照但没 diff 结果 → 不过', checkBody('已对照 ' + IMG + TBL + RISK, GZ).some(x => /proto diff/.test(x)));
 T('已对照但图不足 2 张 → 不过', checkBody('已对照 proto diff 0 处不同 ![a](a.png)' + TBL + RISK, GZ).some(x => /截图/.test(x)));
 T('已对照 + diff + 2 图 → 过', !checkBody('已对照 proto diff 0 处不同 ' + IMG + TBL + RISK, GZ).some(x => /已对照|截图|proto diff/.test(x)));
@@ -115,6 +116,7 @@ T('模板占位「1. （…）」没填 → 不算', noDev(TBL + RISK + '## 真�
 T('inputs.json 改了也算', noDev(TBL + RISK, ['tests/spec/inputs.json']));
 T('只改文档 → 不要求', !noDev('x', ['docs/a.md', '.claude/skills/x/SKILL.md']));
 // 12-21（R029）：真机清单点名的 ?xxx= 开关，tests/ 里必须有同名用例
+import { needsPersist } from '../../tools/pr_body_check.mjs';
 import { deviceFlags } from '../../tools/pr_body_check.mjs';
 const D21 = { created: '2026-12-21T01:00:00Z' }, FB = '## 真机清单\n- [ ] 1. 预览站打开 /?locold=1，位置条显示「N 天前」\n', fb = (flagTest, o = D21) => checkBody(TBL + RISK + FB, SRC, { ...o, flagTest }).some(x => /预览开关/.test(x));
 T('抽出 ?xxx= 开关名（清单和「真机怎么测」都认）', JSON.stringify(deviceFlags(FB + '真机怎么测：打开 /?a_b=1&nbqx=2\n')) === JSON.stringify(['locold', 'a_b', 'nbqx']), deviceFlags(FB + '真机怎么测：打开 /?a_b=1&nbqx=2\n'));
@@ -134,6 +136,21 @@ T('拿不到场景清单 → 不放行', am(AUTO(SC[0]), { scenarios: null }).le
 T('自检场景和被后续撤销的场景不能拿来顶替', !SC.some(n => /只改内存|不再显示「已举报」/.test(n)));
 T('两行还在但没勾 + 有自动覆盖 → 过', am(AUTO(SC[0]) + R1 + R2).length === 0);
 T('没写值、或模板说明没删 → 照旧要求两项', ['', '（全栈测试覆盖了就写场景名）'].every(v => am(AUTO(v)).some(x => /缺真机项/.test(x))));
+// 复盘 A3：「入口清单：无」不要求两项持久化真机（#1647 因此停着）；登录 / 会话 / Service Worker 路径仍要求
+{ const NONE = '入口清单：无（只读统计页，不写用户数据）\n' + BIG, persist = r => r.some(x => /缺真机项|刷新后还在|换设备/.test(x));
+  for (const m of [false, true]) T(`无用户数据 + 较大风险 → 不要求持久化两项（merge=${m}）`, !persist(checkBody(NONE, SRC, { merge: m })) && !persist(checkBody(NONE + R1 + R2, SRC, { merge: m })), checkBody(NONE, SRC, { merge: m }));
+  for (const f of ['sw.js', 'docs/应急/sw_selfdestruct.js', 'functions/_middleware.js', 'server/admin/auth.mjs', 'server/api/auth.mjs', 'src/shared/script/0130-API.js', 'src/shared/script/0495-接口调用.js', 'src/shared/script/0200-登录.js', 'server/migrations/20261117_login_handoff.sql'])
+    T('无用户数据但改到登录 / 会话 / SW：仍要求 ' + f, persist(checkBody(NONE, [f])));
+  T('路径看不出、新增行里动令牌 → 仍要求', persist(checkBody(NONE, SRC, { src: { [SRC[0]]: ["localStorage.setItem('refresh_token', t)"] } })));
+  T('没写「无」→ 照旧要求', persist(checkBody(TBL + BIG, SRC))); }
+// 独立复核列的漏网：声明「入口清单：无」但改了鉴权 / 登录存储，仍要持久化真机项
+{ const b = '入口清单：无（只改内部实现）';
+  const must = [['server/api/handler.mjs'], ['server/api/jwt.mjs'], ['worker/index.mjs'], ['server/site_route.mjs'], ['src/pwa/page/0010-开头.html'],
+    ['src/pwa/script/0270-事件.js', 'sbaLogout();localStorage.clear()'], ['src/pwa/script/0285-视口.js', "localStorage.removeItem('nbq_sb')"]];
+  for (const [f, line] of must) {
+    T(`仍要求：${f} 新增`, needsPersist(b, [f], line ? { [f]: [line] } : {}) === true);
+    if (line) T(`仍要求：${f} 删除行`, needsPersist(b, [f], { [f]: [] }, { [f]: [line] }) === true) }
+  T('纯样式不要求', needsPersist(b, ['src/pwa/style/a.css'], { 'src/pwa/style/a.css': ['.sbar{color:red}'] }) === false) }
 { // #1334 断言数
   const f = (filename, ...lines) => ({ filename, patch: lines.join('\n') });
   const del = assertDelta([f('tests/unit/a.mjs', '-  T(\'x\', 1);', '-  T(\'y\', 2);', '+  T(\'x\', 1);')]);

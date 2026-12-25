@@ -38,6 +38,11 @@ export const kbOnly = (f, src, srcDel) => { if (!/\.css$/.test(f) || !src || !sr
   const add = lines(src[f]); return add.length > 0 && add.every(l => KB_ONLY.test(l)) && lines(srcDel[f]).length === 0 };
 // 12-21（R029，#1564 `?locold=1` 预览调试开关坏了，差点先发真机清单）：真机清单 / 真机怎么测里点名的 `?xxx=` 开关，测试里必须有同名开关的用例
 export const deviceFlags = b => { const parts = [devSec(b), ...[...String(b || '').matchAll(/真机怎么测[^\n]*\n?([^\n]*)/g)].map(m => m[0])]; return [...new Set(parts.flatMap(t => [...t.matchAll(/[?&]([a-z][a-z0-9_]{2,})=/g)].map(m => m[1])))] };
+// 复盘 12-22 A3：模板写「两项持久化真机只对改了用户可改数据的 PR」→ 声明「入口清单：无（理由）」就不要求；
+//   但改到登录 / 会话 / Service Worker 的照样要（这类「无用户数据」也会让人掉登录、看到旧页面）。
+export const LOGIN_PATH = /^(sw\.js$|docs\/应急\/sw|functions\/|worker\/|server\/site_route|server\/admin\/auth|server\/api\/[^/]*(auth|login|session|handoff|handler|jwt)|src\/[^/]+\/page\/[^/]*开头|server\/migrations\/[^/]*(auth|login|session)|src\/[^/]+\/script\/[^/]*(登录|账号|会话|启动|-API\.|接口调用))/i;
+export const LOGIN_ADD = /refresh_?token|access_?token|serviceWorker|nbq\w*(session|token|auth)|nbq_sb|\bsba[A-Z]\w*\(|localStorage\.clear|whoIs|makeSession|makeVerifier/i;
+export const needsPersist = (b, files = [], src = {}, srcDel = {}) => !/入口清单\s*[:：]\s*无[（(][^）)]{4,}[）)]/.test(b) || files.some(f => LOGIN_PATH.test(f) || (/^src\//.test(f) && [...(src?.[f] || []), ...(srcDel?.[f] || [])].some(l => LOGIN_ADD.test(l))));
 // 测试类改动的断言数（#1334）：只提示、不拦。按 diff 的增删行数断言调用（T( / ok( / check( / expect( / assert），换写法而数量不减的不点名。
 export const ASSERT_RE = /(?<![\w.])(?:T|ok|check|expect|assert(?:\.\w+)?)\(|^\s*assert\s/g;
 const nAssert = lines => lines.reduce((a, l) => a + (/^\s*(\/\/|#|--)/.test(l) ? 0 : (l.match(ASSERT_RE) || []).length), 0);
@@ -79,10 +84,10 @@ export function checkBody(body, files, { merge = false, created = '', md = null,
   //   原型 v68 没有键盘开着这个状态，对照不出东西。要有 patch 才认（src = 新增行、srcDel = 删除行；不传 = 照旧要求）
   const hz = (files || []).filter(f => /^src\/.*手帐.*\.(js|css)$/.test(f)).filter(f => !kbOnly(f, src, srcDel));
   if (hz.length) {
-    if (!/已对照/.test(b)) bad.push('改了手帐页面 / 样式：描述要写「已对照」（V68 与正式页同状态并排截图 ×2 + `node tools/proto/proto.mjs diff` 结果，ADR 0025 D9）');
+    if (!/已对照/.test(b)) bad.push('改了手帐页面 / 样式：描述要写「已对照」（基准 = 改动前的正式页：改前 / 改后同状态并排截图 ×2 + `node tools/proto/proto.mjs diff` 结果；照新原型做页面时才比那版原型，ADR 0025 D9）');
     else {
       if (!/proto[ -]?diff|0\s*处不同|已知差异/.test(b)) bad.push('「已对照」要附 proto diff 结果（`0 处不同` 或 `已知差异：…`）');
-      if ((b.match(/!\[[^\]]*\]\(|<img\s/g) || []).length < 2) bad.push('「已对照」要贴至少 2 张并排截图（原型 / 正式页）');
+      if ((b.match(/!\[[^\]]*\]\(|<img\s/g) || []).length < 2) bad.push('「已对照」要贴至少 2 张并排截图（改前 / 改后；照新原型做时为原型 / 正式页）');
     }
   }
   // 12-15（#1359 第 3 条、§13 T3a）：改了通知 / 放到桌面 / 首页引导条入口文件的 PR，描述要有「环境矩阵：」一行（真机清单.md §5d 四种环境各一句），
@@ -94,17 +99,18 @@ export function checkBody(body, files, { merge = false, created = '', md = null,
   // 12-11（#1251 删掉模板「合并前」段，到合并当口才拦下）：两行在开 PR / 转 Ready 时就要在（不要求已勾）；勾没勾仍只在合并时查
   const names = autoNames(b), unknown = scenarios ? names.filter(n => !scenarios.includes(n)) : names, auto = names.length > 0 && !unknown.length;
   if (names.length && unknown.length) bad.push(`「持久化自动覆盖」里的场景在 tests/e2e/fullstack.mjs 找不到：${unknown.join('、')}（名字要一字不差；没覆盖到就先在那里加场景）`);
-  if (!auto && ticked(b, '较大风险') && !(has(b, '刷新后还在') && has(b, '换设备'))) bad.push('较大风险的 PR 描述里缺真机项两行，照抄补上（现在可以不勾，合并前再勾）：`- [ ] 真机：刷新后还在`、`- [ ] 真机：换设备 / 换浏览器登录同一账号还在`（自动测试覆盖了就改写一行「持久化自动覆盖：场景名」，不用真机）');
+  const persist = !auto && ticked(b, '较大风险') && needsPersist(b, files || [], src, srcDel);
+  if (persist && !(has(b, '刷新后还在') && has(b, '换设备'))) bad.push('较大风险的 PR 描述里缺真机项两行，照抄补上（现在可以不勾，合并前再勾）：`- [ ] 真机：刷新后还在`、`- [ ] 真机：换设备 / 换浏览器登录同一账号还在`（自动测试覆盖了就改写一行「持久化自动覆盖：场景名」，不用真机）');
   if (flagTest && Date.parse(created) >= Date.parse('2026-12-21T00:00:00Z')) { const miss = deviceFlags(b).filter(f => !flagTest(f)); if (miss.length) bad.push(`真机清单里点名了预览开关 ${miss.map(f => '?' + f + '=').join('、')}，但 tests/ 里没有同名开关的用例：先补测试证明开关在预览上真的生效，再请人用手机看（R029）；不是开关就别写成 ?xx= 的样子`) }
   const ui = Date.parse(created) >= Date.parse('2026-12-15T00:00:00Z') ? uiFiles(files, src) : [];
   if (ui.length && !/真机清单\s*[:：]\s*免[（(][^）)]{4,}[）)]/.test(b)) {
     const items = devSec(b).split('\n').filter(l => /^\s*- \[[ xX]\]\s*\S/.test(l) && !/\]\s*(\d+\.\s*)?[（(]/.test(l));   // 模板占位「1. （…）」不算
     if (!items.length) bad.push(`改了输入框 / 键盘 / 弹层 / 表单（${ui.slice(0, 3).join('、')}${ui.length > 3 ? ' 等' : ''}）：描述要有「## 真机清单」一节，至少一条 \`- [ ] 1. 预览站点哪几下、期望看到什么\`，开草稿就请人用手机看，不等全绿；确实不用真机写「真机清单：免（理由）」`);
-    else if (merge && items.some(l => /- \[ \]/.test(l))) bad.push('「真机清单」还有没勾的项：真机看过再勾（看不了就写明原因并改成「免」）');
+    else if (merge && items.some(l => /- \[ \]/.test(l))) bad.push('「真机清单」还有没勾的项：拿手机看过的人回话后由 PR 主人勾（不替人勾）；暂时没人能看就登记 docs/owner_todos/<id>.json（预览地址 + 编号步骤）并结束本轮；确实不用看才改成「免（理由）」');
   }
   if (merge) {
-    if (!auto && ticked(b, '较大风险') && has(b, '刷新后还在') && !ticked(b, '刷新后还在')) bad.push('真机项「刷新后还在」没勾');
-    if (!auto && ticked(b, '较大风险') && has(b, '换设备') && !ticked(b, '换设备')) bad.push('真机项「换设备 / 换浏览器登录同一账号还在」没勾');
+    if (persist && has(b, '刷新后还在') && !ticked(b, '刷新后还在')) bad.push('真机项「刷新后还在」没勾');
+    if (persist && has(b, '换设备') && !ticked(b, '换设备')) bad.push('真机项「换设备 / 换浏览器登录同一账号还在」没勾');
     if (front && has(b, '前台改动：真机') && !ticked(b, '前台改动：真机')) bad.push('「前台改动：真机在预览站看过画面」没勾');
   }
   return bad;

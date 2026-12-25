@@ -54,23 +54,47 @@ const sameLga = (a, b) => { const x = norm(a).replace(/^MORELAND$/, 'MERRIBEK'),
 export const hits = (list, ct) => list.filter(x => { const t = ((x.name || '') + ' ' + (x.park || '')).toLowerCase();
   return ct.match.every(w => t.includes(w)) && !(ct.not || []).some(w => t.includes(w)) });
 // sources：council_sources.json 的 sources；pages：{ 网址: 页面文字 | null }；zoneOf(x) → { zone, scheme } | null（州政府分区，scheme = 区政府名）
-export function councilMatch(list, sources, pages, zoneOf) {
+// 二期（方案_二期.md §3–§4）：opt.alt = Vicmap 网球场面（OSM 里没找到才用）；opt.today = 今天（人工证据超过 180 天没复核就不导入）
+//   区政府条目新键：verify:'manual' + checked（PDF / Actions 打不开的页面，人工逐字核对过，不抓）；free_courts（和俱乐部共用、区政府写明哪几号场免费，俱乐部类排除原因放行）；
+//   exact（OSM 片数必须等于区政府写的 courts，用来在俱乐部旁边认出公共那几片）；light（区政府写的灯）
+//   来源 tier:'B'（所有者 12-23「导入，费用留空」）：区政府只写「公共球场」没写免费——原话要有 public，导入但费用留空
+export const MANUAL_DAYS = 180;
+export const stale = (checked, today) => !checked || !today || !(Date.parse(today) - Date.parse(checked) <= MANUAL_DAYS * 864e5);
+export function councilMatch(list, sources, pages, zoneOf, { alt = [], today = null } = {}) {
   const out = [];
   for (const s of sources) for (const ct of s.courts) {
-    const r = { council: s.council, url: s.url, name: ct.name, book: ct.book, ...(ct.courts ? { courts: ct.courts } : {}) }, text = pages[s.url];
-    if (text == null) { out.push({ ...r, status: 'page_down' }); continue }
-    if (!s.quote || !/\bfree\b/.test(s.quote) || !text.includes(s.quote)) { out.push({ ...r, status: 'page_no_free' }); continue }   // 逐字核对过的免费原话还在页面上（12-22：页面别处的 free 不算，如 free barbecues）
-    if (!ct.match.every(w => text.includes(w))) { out.push({ ...r, status: 'gone_from_page' }); continue }
-    if (ct.hold) { out.push({ ...r, status: 'hold', note: ct.hold }); continue }   // 区政府写了免费，但有不自动导入的原因（和俱乐部共用分不出哪几片等）
-    const h = hits(list, ct).filter(x => sameLga(zoneOf(x)?.scheme, s.council)), ok = h.filter(x => !x.why.some(w => HARD.includes(w)));
-    const z = ok.filter(x => zoneVerdict(zoneOf(x)?.zone, zoneOf(x)?.scheme)[0] !== 'reject');
-    if (!h.length) out.push({ ...r, status: 'not_in_osm' });
-    else if (!ok.length) out.push({ ...r, status: 'osm_excluded', refs: h.map(x => x.ref) });
-    else if (!z.length) out.push({ ...r, status: 'zone_reject', refs: ok.map(x => x.ref) });
-    else if (z.length > 1) out.push({ ...r, status: 'ambiguous', refs: z.map(x => x.ref) });
-    else out.push({ ...r, status: 'match', ref: z[0].ref });
+    const man = s.verify === 'manual', text = pages[s.url];
+    const r = { council: s.council, url: s.url, name: ct.name, book: ct.book, ...(ct.courts ? { courts: ct.courts } : {}), ...(ct.light ? { light: ct.light } : {}),
+      ...(ct.free_courts ? { free_courts: ct.free_courts } : {}), ...(man ? { manual: s.checked } : {}), tier: s.tier === 'B' ? 'B' : 'A' };
+    if (man) { if (stale(s.checked, today) || !s.quote) { out.push({ ...r, status: 'manual_stale' }); continue } }
+    else {
+      if (text == null) { out.push({ ...r, status: 'page_down' }); continue }
+      if (!s.quote || !(s.tier === 'B' ? /\bpublic\b/ : /\bfree\b/).test(s.quote) || !text.includes(s.quote)) { out.push({ ...r, status: 'page_no_free' }); continue }   // 逐字核对过的免费原话还在页面上（12-22：页面别处的 free 不算，如 free barbecues）
+      if (!ct.match.every(w => text.includes(w))) { out.push({ ...r, status: 'gone_from_page' }); continue }
+    }
+    if (ct.hold) { out.push({ ...r, status: 'hold', note: ct.hold }); continue }   // 区政府写了免费，但有不自动导入的原因
+    const hard = ct.free_courts ? HARD.filter(w => !/club|venue/.test(w)) : HARD;   // 区政府写明和俱乐部共用的几号场：俱乐部 / 已收录球场不算排除
+    const pick = L => { const h = hits(L, ct).filter(x => sameLga(zoneOf(x)?.scheme, s.council)), ok = h.filter(x => !x.why.some(w => hard.includes(w)));
+      const z = ok.filter(x => zoneVerdict(zoneOf(x)?.zone, zoneOf(x)?.scheme)[0] !== 'reject');
+      return { h, ok, z, n: ct.exact ? z.filter(x => +x.attrs.courts === +ct.courts) : z } };
+    let p = pick(list), from = 'osm'; if (!p.h.length && alt.length) { p = pick(alt); from = 'vicmap' }
+    if (!p.h.length) out.push({ ...r, status: 'not_in_osm' });
+    else if (!p.ok.length) out.push({ ...r, status: 'osm_excluded', refs: p.h.map(x => x.ref) });
+    else if (!p.z.length) out.push({ ...r, status: 'zone_reject', refs: p.ok.map(x => x.ref) });
+    else if (!p.n.length) out.push({ ...r, status: 'count_mismatch', refs: p.z.map(x => x.ref) });
+    else if (p.n.length > 1) out.push({ ...r, status: 'ambiguous', refs: p.n.map(x => x.ref) });
+    else out.push({ ...r, status: 'match', ref: p.n[0].ref, from });
   }
   const twice = out.filter(m => m.status === 'match' && out.filter(n => n.status === 'match' && n.ref === m.ref).length > 1);   // 同一处对上两个官方名字 → 都不认
   twice.forEach(m => { m.status = 'ambiguous'; m.refs = [m.ref]; delete m.ref });
   return out;
+}
+
+// ⑤ 交叉验证（所有者 12-23「有没有办法 double check…交叉验证」）：每处导入点数一数有几个独立来源对得上
+//   区政府页面（已核）+ OSM 球场 + Vicmap 网球场面（80 米内）+ 州政府分区是公园。高 = 区政府 + 两个位置来源 + 公园分区；中 = 区政府 + 一个位置来源；分区判成学校 / 商业 = 冲突
+export function crossCheck(x, osm, alt, zone) {
+  const near = L => (L || []).some(y => y.ref !== x.ref && km(y, x) < 0.08), src = String(x.ref || '');
+  const c = { osm: src.startsWith('osm:') || near(osm), vicmap: src.startsWith('vicmap:') || near(alt), zone: zoneVerdict(zone?.zone, zone?.scheme)[0] };
+  const n = (c.osm ? 1 : 0) + (c.vicmap ? 1 : 0);
+  return { ...c, level: c.zone === 'reject' ? 'conflict' : n >= 2 && c.zone === 'pass' ? 'high' : n >= 1 ? 'mid' : 'low' };
 }

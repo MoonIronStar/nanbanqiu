@@ -14,9 +14,9 @@ const GR={EARLY:8*60,NIGHT:19*60,PR:.25,PN:10,NS_WIN:48*36e5};
 const grMin=d=>{const w=cwOf(d);return w.getHours()*60+w.getMinutes()};
 var NS={},NS_APPEAL={},NS_TOLD=new Set(),LVREC={},RC_IMP=new Set(),RC_NSASK=null;
 const nsKey=(g,t)=>g+'|'+t;
-function nsConfirmed(gid,t){const k=nsKey(gid,t),r=NS[k];if(!r||!r.size||NS_APPEAL[k])return false;const g=GAMES.find(x=>x.id===gid);if(!g)return false;
+function nsConfirmed(gid,t){const k=nsKey(gid,t),r=NS[k],a=NS_APPEAL[k];if(!r||!r.size||(a&&a.status!=='rejected'))return false;const g=GAMES.find(x=>x.id===gid);if(!g)return false;
   if(r.has(g.host_id)&&t!==g.host_id)return true;if(r.size>=2)return true;
-  return PARTS.filter(p=>p.game_id===gid&&p.status==='approved'&&p.user_id!==t).length<=1}
+  return g.capacity===2}   // 两人局 = 球局名额为 2（和 v_confirmed_noshow 一致），不按实到人数
 function grPlayed(uid,now=Date.now()){return GAMES.filter(g=>{if(g.status==='cancelled'||rcEnd(g)>now)return false;
   const ap=PARTS.filter(p=>p.game_id===g.id&&p.status==='approved');if(!ap.some(p=>p.user_id===uid))return false;
   if(ap.length+(g.filled||0)<2)return false;return !nsConfirmed(g.id,uid)})}
@@ -97,23 +97,26 @@ function clubLabel(name,max=246){CL_CV=CL_CV||document.createElement('canvas').g
 const clubLabelHTML=name=>`${CLUB_ICON}<span>${esc(clubLabel(name))}</span>`;
 
 // ---------- 赛后卡片：留个好印象 · TA 没来 ----------
+// 我一个人的反馈算不算数（同 v_confirmed_noshow：发起人，或两人局）；回执以服务器返回的 confirmed 为准
+const rcNsDirect=g=>g.capacity===2||g.host_id===ME.id;
+const rcNsReceipt=(gid,confirmed)=>confirmed?'已记下。TA 会收到通知，可以申诉；48 小时内你能撤回':rcNsDirect(GAMES.find(x=>x.id===gid))?'已记下。48 小时内你能撤回':'已记下。还需要发起人或另一位球友确认才算数';
 rcRow=function(gid,uid){const u=U(uid),k=ME.id+'|'+uid+'|'+gid,given=KUDOS.get(k)||[],open=RC_IMP.has(k),g=GAMES.find(x=>x.id===gid),nsOn=(NS[nsKey(gid,uid)]||new Set()).has(ME.id),canNs=Date.now()-rcEnd(g)<GR.NS_WIN;
   const ask=RC_NSASK===k;
   return `<div class="rc-p"><div class="rc-u">${av(u)}<div><b>${esc(u.name)}</b><small>UTR ${f1(u.ntrp)}</small></div></div>${rcSeg('data-rc',uid,opinOf(ME.id,uid),` data-g="${gid}"`)}
     <div class="rc-x"><button class="rc-xl${given.filter(t=>t!=='like').length?' on':''}" data-rcx="imp" data-g="${gid}" data-u="${uid}">${given.filter(t=>t!=='like').length?`已留 ${given.filter(t=>t!=='like').length} 个好印象`:'＋ 留个好印象'}</button>
       ${canNs?(nsOn?`<button class="rc-xr" data-rcx="nsundo" data-g="${gid}" data-u="${uid}">已反馈没来 · 撤回</button>`:ask?'':`<button class="rc-xr" data-rcx="ns" data-g="${gid}" data-u="${uid}">TA 没来？</button>`):''}</div>
-    ${open?`<div class="rc-imp">${IMP.map(x=>`<button data-rcx="tag" data-g="${gid}" data-u="${uid}" data-v="${x[0]}" class="${given.includes(x[0])?'on':''}">${x[1]} ${x[2]}</button>`).join('')}</div>`:''}
-    ${ask?`<div class="rc-ns"><p>确认 ${esc(u.name.split(' ')[0])} 没有到场？TA 会收到通知，可以申诉。</p><div><button data-rcx="nsok" data-g="${gid}" data-u="${uid}">确认没来</button><button data-rcx="nsno" data-g="${gid}" data-u="${uid}">算了</button></div></div>`:''}</div>`};
+    ${open?`<div class="rc-imp">${IMP.map(x=>`<button data-rcx="tag" data-g="${gid}" data-u="${uid}" data-v="${x[0]}" class="${given.includes(x[0])?'on':''}">${x[1]} ${x[2]}</button>`).join('')}<p class="rc-lh">会记在 TA 的球员卡上，不显示名字</p></div>`:''}
+    ${ask?`<div class="rc-ns"><p>确认 ${esc(u.name.split(' ')[0])} 没有到场？${rcNsDirect(g)?'TA 会收到通知，可以申诉。':'还需要发起人或另一位球友也反馈才算数，算数后 TA 会收到通知。'}</p><div><button data-rcx="nsok" data-g="${gid}" data-u="${uid}">确认没来</button><button data-rcx="nsno" data-g="${gid}" data-u="${uid}">算了</button></div></div>`:''}</div>`};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rcx]');if(!b||!ME)return;e.stopPropagation();const k=b.dataset.rcx,gid=b.dataset.g,uid=b.dataset.u,key=ME.id+'|'+uid+'|'+gid,nk=nsKey(gid,uid);
   if(k==='imp'){RC_IMP.has(key)?RC_IMP.delete(key):RC_IMP.add(key)}
   if(k==='tag'&&nbqOn()){const g=(KUDOS.get(key)||[]).filter(y=>y!=='like'),v=b.dataset.v,nx=g.includes(v)?g.filter(y=>y!==v):[...g,v];nbqRecapImp(gid,uid,nx).then(()=>rcRedraw(gid));return}   // 真实模式：先写服务器
   if(k==='tag'){const u=U(uid),imp=impOf(u),g=KUDOS.get(key)||[],v=b.dataset.v;if(g.includes(v)){KUDOS.set(key,g.filter(y=>y!==v));imp[v]=Math.max(0,(imp[v]||1)-1)}else{KUDOS.set(key,[...g.filter(y=>y!=='like'),v]);imp[v]=(imp[v]||0)+1}}
   if(k==='ns'){RC_NSASK=key}
   if(k==='nsno'){RC_NSASK=null}
-  if(nbqOn()&&(k==='nsok'||k==='nsundo')){RC_NSASK=null;nbqNoshow(gid,uid,k==='nsok').then(ok=>{if(ok)toast(k==='nsok'?'已记录，谢谢反馈':'已撤回');rcRedraw(gid)});return}   // 真实模式：先写服务器
+  if(nbqOn()&&(k==='nsok'||k==='nsundo')){RC_NSASK=null;nbqNoshow(gid,uid,k==='nsok').then(d=>{if(d)toast(k==='nsok'?rcNsReceipt(gid,d.confirmed):'已撤回');rcRedraw(gid)});return}   // 真实模式：先写服务器
   if(k==='nsok'){RC_NSASK=null;const was=nsConfirmed(gid,uid);(NS[nk]=NS[nk]||new Set()).add(ME.id);
     if(!was&&nsConfirmed(gid,uid)&&!NS_TOLD.has(nk)){NS_TOLD.add(nk);const G=GAMES.find(x=>x.id===gid);notify(uid,'noshow',gid,null)}
-    toast('已记录，谢谢反馈')}
+    toast(rcNsReceipt(gid,nsConfirmed(gid,uid)))}
   if(k==='nsundo'){const s=NS[nk];if(s)s.delete(ME.id);toast('已撤回')}
   rcRedraw(gid)},true);
 
