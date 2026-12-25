@@ -141,6 +141,16 @@ for (const [name, sql] of [['列清单', 'create table t2(id, nick) as with d as
   ['unlogged', 'create unlogged table t5 (id) as with d as (delete from users returning id) select id from d;']]) {
   const issues = irreversibleIssues(sql), p = batchPlan([sql], issues);
   T(`建表接删数据（${name}）→ 整库备份`, p.all === true, JSON.stringify(p)) }
+{ // 12-24：参数全字面量的 map_import 导入不触发整库备份（二期 5 处改免费卡在整库备份 196MB）；重定义 map_import、或混了别的调用仍照旧
+  const imp = `select map_import('court', 'osm', 'council 2026-12-24 fee', '[{"refs":["osm:way/1"],"name":"J.K Grant Reserve","why":["https://x.vic.gov.au/Things-to-do"],"tier":"A","attrs":{"fee":"free"}}]'::jsonb);\ninsert into schema_migrations(version) values ('20270162_x') on conflict do nothing;`;
+  const p1 = batchPlan([imp], irreversibleIssues(imp));
+  T('字面量 map_import 导入：不备份（不记 calls、不点表）', !p1.all && !p1.tables.length && !(p1.calls || []).includes('map_import'), JSON.stringify(p1));
+  const redef = 'create or replace function map_import(a text, b text, c text, d jsonb) returns jsonb language sql security definer set search_path = public as $$ select 1 $$;\nrevoke all on function map_import(text, text, text, jsonb) from public;\n' + imp;
+  T('本批重定义 map_import → 照旧要备份（整库或库端核对）', (p => p.all || (p.calls || []).includes('map_import'))(batchPlan([redef], irreversibleIssues(redef))));
+  const mixed = `select map_import('court', 'osm', 'x', '[]'::jsonb), wipe();`;
+  T('map_import 和别的函数写在一句 → 照旧要备份（整库或库端核对）', (p => p.all || (p.calls || []).includes('map_import'))(batchPlan([mixed], irreversibleIssues(mixed))));
+  const dyn = `select map_import('court', 'osm', 'x', (select jsonb_agg(x) from t)::jsonb);`;
+  T('参数不是字面量的 map_import → 照旧要备份（整库或库端核对）', (p => p.all || (p.calls || []).includes('map_import'))(batchPlan([dyn], irreversibleIssues(dyn)))) }
 T('带列清单的建表里调函数也记进 calls', (batchPlan(['create table t(a) as select wipe()'], []).calls || []).includes('wipe'));
 T('生成列不算建表接查询', irreversibleIssues('create table g (a int, b int generated always as (a * 2) stored, c text default cast(1 as text));').length === 0);
 manual('inherits', `create table if not exists t (x int) inherits (users);`);
@@ -263,6 +273,12 @@ rev('do 块只加约束（#1580 那种 if not exists 判断）', `do $$ begin if
 const IMP = `select map_import('court', 'osm', 'osm 2026-12-21', '[{"refs":["osm:node/1"],"name":"O''Neil; delete"}]'::jsonb);`;
 rev('map_import 数据导入', `${IMP}\ninsert into schema_migrations(version) values ('20270107_x') on conflict do nothing;`);
 rev('真实的球场导入迁移', fs.readFileSync(path.join(DIR, 'server/migrations/20270107_courts_osm_20261221.sql'), 'utf8'));
+// 12-23：球场名里的 Grant + 网址里的 to（J.K Grant Reserve … Things-to-do）曾被当成「grant … to」拦下（二期导入 #1801）
+const IMP2 = `select map_import('court', 'osm', 'council 2026-12-23', '[{"name":"J.K Grant Reserve Tennis Courts","why":["https://www.hume.vic.gov.au/Things-to-do/x"]}]'::jsonb);`;
+rev('map_import 数据里有 grant … to 字样（球场名 / 网址）', IMP2);
+irr('map_import 数据放行，但同一文件别处真的 grant 角色 to 角色照拦', `${IMP2}\ngrant nbq_admin to nbq_user;`);
+irr('不是 map_import 的 select，字符串里的 grant … to 照拦', `select other_fn('grant postgres to nbq_user');`);
+irr('同一文件改了 map_import 再调（数据里有 grant）照拦', `create or replace function map_import(a text, b text, c text, d jsonb) returns int language sql as $$ select 1 $$;\n${IMP2}`);
 irr('map_import 参数里调别的函数', `select map_import('court', 'osm', 'x', wipe()::jsonb);`);
 irr('map_import 后面还带别的调用', `select map_import('court', 'osm', 'x', '[]'::jsonb), wipe();`);
 irr('撤回导入（删数据）', `select map_import_undo(1);`);
@@ -342,5 +358,12 @@ select 'create function c3()';`);
   const bad = vs.flatMap((v, i) => overwriteIssues({ todo: [v + '.sql'], applied: new Set(vs.slice(0, i)), fileOf: real }).issues);
   T(`真实迁移（${vs.length} 个）按编号顺序执行：没有误拦`, bad.length === 0, bad);
 }
+
+// —— 过时的审批说法不许回来（复盘 A1；现状 = ADR 0012 补充 15：不人工批）。ADR、决定台账、历史归档记当时的事，不查
+{ const OLD = [/撤不回的?(迁移)?[^。\n]{0,6}(走|留)人工批/, /撤不回的[^。\n]{0,6}(先等|要|停在)[^。\n]{0,40}批/, /批准前请看/, /正式库由所有者跑/, /含数据库改动的 PR（先在正式库跑迁移/, /撤不回迁移批准后/, /撤不回的[（(][^）)\n]*[）)][^。\n]{0,8}(等|要)[^。\n]{0,10}批/, /批准后才执行/];
+  const files = execFileSync('git', ['-c', 'core.quotepath=off', 'ls-files', 'tools', '.github', '.claude/skills', 'docs', '*.md'], { cwd: DIR, encoding: 'utf8' }).split('\n')
+    .filter(f => /\.(md|mjs|sh|yml)$/.test(f) && !/(^|\/)(adr|历史|复盘|owner_todos)\/|决定台账|_历史|逃逸缺陷|escapes/.test(f));
+  const hits = files.flatMap(f => { const t = fs.readFileSync(path.join(DIR, f), 'utf8'); return OLD.filter(r => r.test(t)).map(r => f + ' ' + r.source) });
+  T('当前文档 / 提示里没有过时的「迁移要人批」说法', files.length > 50 && !hits.length, hits) }
 
 console.log(`staging_migrate_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

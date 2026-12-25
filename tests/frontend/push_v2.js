@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 开启提醒页 / 被拒后指引的新风格（开关 NBQ_A2HS2_ON，11-15）。查：开关开 = 通知样例「Sam 同意了一起打球，周六 9:00 见」+ 开启通知 / 以后再说，只问一次；
 //   被拒指引多一句「为什么要开」且仍是 3 步 + 我已打开；开关关 = 完全是旧文案。查不到：iOS 真机上的实际样子。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');

@@ -324,6 +324,25 @@ try {
   }
   const bT = callsTo('poisB').length; await run(Zp + 4 * M);
   T('暂时性错误过去后：下一轮照常推出', !!(await pushedAt(nT)) && callsTo('poisB').length === bT + 1, [callsTo('poisB').length, bT]);
+  // ---- 主动类推送每人每天上限（方案 v3 U10，默认不限）----
+  {
+    const Zd = 3 * 24 * H, uc = await user('Cap'), uo = await user('NoCap'); await dev(uc, 'mobile', { ep: 'capC' }); await dev(uo, 'mobile', { ep: 'capO' });
+    const uf = await user('Free'); await dev(uf, 'mobile', { ep: 'capF' });
+    const gX = await game(2 * 24 * H), gY = await game(10 * 24 * H), capRun = (d, cap) => dispatch(pool, { push, now: T0 + d, maxAgeMs: Infinity, proactiveCap: cap });
+    for (const u of [uc, uo, uf]) await apply(gX, u, 'approved');   // gX 在 Zd 时已打完；gY 还没开打
+    const mk = (u, kind, i) => one(`insert into notifications(user_id, kind, game_id, created_at) values ($1,$2,$3,$4) returning id`, [u, kind, kind === 'approved' ? gY : gX, at(Zd - M + i * 1000)]).then(r => r.id);
+    const ids = []; for (const [i, k] of ['recap', 'badge', 'levelup', 'approved'].entries()) ids.push(await mk(uc, k, i));
+    for (const [i, k] of ['recap', 'badge', 'levelup'].entries()) await mk(uo, k, i);
+    await capRun(Zd, 2);
+    T('上限 2：第三条主动类不推、记 daily_cap、算处理完', callsTo('capC').length === 4 - 1 && /^none\/daily_cap$/.test(await D(ids[2])) && !!(await NR(ids[2])).pushed_at, [callsTo('capC').length, await D(ids[2])]);
+    T('上限不管事务类：通过照推', /^push/.test(await D(ids[3])), await D(ids[3]));
+    const n5 = await mk(uc, 'recap', 24 * 3600); await capRun(Zd + 24 * H, 2);
+    T('第二天重新计数', /^push/.test(await D(n5)), await D(n5));
+    T('同一批里另一个人单独计数', callsTo('capO').length === 2, callsTo('capO').length);
+    for (const [i, k] of ['recap', 'badge', 'levelup'].entries()) await mk(uf, k, i);
+    await capRun(Zd + 25 * H);
+    T('没配上限：照旧全推', callsTo('capF').length === 3, callsTo('capF').length);
+  }
 } catch (e) { fail++; console.log('FAIL 异常 ' + (e.stack || e)) }
 finally { if (pool) await pool.end().catch(() => { }); c.stop() }
 console.log(`notify: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

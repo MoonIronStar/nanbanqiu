@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 新用户资料页 v3 整页（#778 步骤 3，开关 NBQ_FLOW_PROFILE_ON；只有 PWA 端有 NbqFlow）。
 //   开关关：仍是旧弹层（有 18 岁复选框、不带 pact）——旧路径一个字节不变的行为守卫。
 //   开关开：整页（标题「欢迎来到南伴球 👋」、昵称 + 姓 + 三档水平、按钮「开始约球」、18 岁 / 条款 / 球友约定改小字紧跟按钮）；
@@ -17,7 +18,6 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     const tag = s => `${on ? '开' : '关'}${H === 844 ? '' : '·' + H + '高'} ${s}`;
     const ctx = await b.newContext({ viewport: { width: 390, height: H }});   // 不用 iOS UA：Safari 浏览器里登录前会先弹「添加到主屏幕」（a2hs 闸），和资料页无关
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-    pg.settle = ms => new Promise(r => setTimeout(r, ms));
     if (!on) await pinOldProfile(ctx);   // 开 = 不设任何本地值，测正式站默认；关 = 显式钉旧弹层（nbq_ff_profile=0）
     const S = { registered: false, regs: [], failNext: null, me: null };
     const J = (r, s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
@@ -158,7 +158,6 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
   }
   {   // 演示模式（NBQ_NET 为空，没连真实数据）：整页走 npFinish 的本地建号路径，参数和旧弹层一致，并记球友约定
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }), pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-    pg.settle = ms => new Promise(r => setTimeout(r, ms));
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
     await pg.goto('https://nanbanqiu.test/'); await pg.settle(800);

@@ -1,0 +1,113 @@
+// Club Social 来源检查（ADR 0036）：抽事实、座机、robots、内网地址拦截、抓取结果分类、上报流程和摘要。全部用夹具和假的网络 / 假库，不联网。
+import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
+const mod = f => import(pathToFileURL(path.join(DIR, 'server/social', f)).href);
+const { facts, factsHash, landline, textLines } = await mod('extract.mjs'), { privateIp, safeUrl, allowed, createFetcher } = await mod('fetch.mjs'), { run, summary, broken } = await mod('watch.mjs');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
+const HTML = fs.readFileSync(path.join(DIR, 'tests/fixtures/social/club.html'), 'utf8');
+
+const f = facts(HTML);
+T('抽到星期时间、价格、停办三类行', f.some(x => /Wednesday nights 7:00pm – 9:00pm/.test(x)) && f.some(x => /\$10/.test(x)) && f.some(x => /No social/.test(x)), f);
+T('脚本、样式、head、页脚版权里的字不算', !f.some(x => /\$99|\$5|founded|©/.test(x)), f);
+T('手机号和邮箱抹掉再存', f.some(x => /Ladies morning/.test(x)) && !f.some(x => /0412|example\.org/.test(x)), f);
+T('和 social 无关的段落不收', !textLines(HTML).filter(x => /sponsors/.test(x)).some(x => f.includes(x)));
+T('指纹：同样内容同指纹，时间变了指纹变', factsHash(f) === factsHash(facts(HTML)) && factsHash(f) !== factsHash(facts(HTML.replace('7:00pm &ndash;', '7:30pm &ndash;'))) && /^[0-9a-f]{64}$/.test(factsHash(f)));
+T('页面别处的改动不影响指纹', factsHash(facts(HTML.replace('founded in 1958', 'founded in 1960'))) === factsHash(f));
+T('读不出事实 = 没有指纹', factsHash(facts('<p>Welcome</p>')) === null);
+T('条数和长度有上限', facts('<p>social</p>' + Array.from({ length: 80 }, (_, i) => `<p>social Monday ${i} ${'x'.repeat(200)}</p>`).join('')).length === 40 && facts(`<p>social Monday ${'长'.repeat(200)}</p>`)[0].length === 120);
+T('座机：唯一的一个才认，传真不算', landline(HTML) === '(03) 9555 1234', landline(HTML));
+T('座机：两个不同号说不清 → 不认；手机号从不认', landline('<p>03 9111 1111</p><p>03 9222 2222</p>') === null && landline('<p>Call 0412 345 678</p>') === null);
+T('座机：同一个号两种写法算一个；1300 认', landline('<p>(03) 9111 1111</p><p>+61 3 9111 1111</p>') !== null && landline('<p>1300 123 456</p>') === '1300 123 456');
+
+T('内网地址认得出', ['127.0.0.1', '10.1.2.3', '192.168.0.1', '169.254.169.254', '172.16.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1'].every(privateIp) && !privateIp('8.8.8.8') && !privateIp('2606:4700::1111'));
+const pub = async () => [{ address: '93.184.216.34' }], priv = async () => [{ address: '10.0.0.1' }];
+T('网址检查：只收公网 http(s)', !!(await safeUrl('https://club.example.org/a', pub)) && !(await safeUrl('ftp://club.example.org', pub)) && !(await safeUrl('http://localhost/x', pub))
+  && !(await safeUrl('http://169.254.169.254/', pub)) && !(await safeUrl('https://club.example.org', priv)) && !(await safeUrl('https://u:p@club.example.org', pub)) && !(await safeUrl('https://club.example.org:8080', pub)));
+
+const R = 'User-agent: *\nDisallow: /private\nAllow: /private/social\n\nUser-agent: BadBot\nDisallow: /';
+T('robots：最长匹配', allowed(R, '/social') && !allowed(R, '/private/x') && allowed(R, '/private/social') && allowed('', '/x'));
+T('robots：点名我们的那组优先', !allowed('User-agent: NanbanqiuBot\nDisallow: /\n\nUser-agent: *\nDisallow:', '/x'));
+T('robots：通配和结尾', !allowed('User-agent: *\nDisallow: /*.pdf$', '/a/b.pdf') && allowed('User-agent: *\nDisallow: /*.pdf$', '/a/b.pdfx'));
+
+const res = (status, body = '', h = {}) => ({ status, ok: status >= 200 && status < 300, headers: new Headers({ 'content-type': 'text/html', ...h }), body: (async function* () { yield Buffer.from(body) })() });
+const net_ = map => { const seen = []; const fn = async u => { seen.push(u); const v = map[u] ?? (u.endsWith('/robots.txt') ? res(404) : res(404)); return typeof v === 'function' ? v() : v }; fn.seen = seen; return fn };
+let n = net_({ 'https://a.example.org/s': res(200, HTML) });
+let r = await createFetcher({ fetchImpl: n, resolve: pub })('https://a.example.org/s');
+T('抓到页面', r.status === 'ok' && r.html.includes('Social Tennis'), r.status);
+const st = async (map, url = 'https://a.example.org/s') => (await createFetcher({ fetchImpl: net_(map), resolve: async h => h === 'evil.example.org' ? priv() : pub() })(url)).status;
+T('404 = gone，403 / 429 = blocked，500 = error，PDF = error', await st({}) === 'gone' && await st({ 'https://a.example.org/s': res(403) }) === 'blocked' && await st({ 'https://a.example.org/s': res(429) }) === 'blocked'
+  && await st({ 'https://a.example.org/s': res(500) }) === 'error' && await st({ 'https://a.example.org/s': res(200, 'x', { 'content-type': 'application/pdf' }) }) === 'error');
+T('robots 不让抓 = blocked', await st({ 'https://a.example.org/robots.txt': res(200, 'User-agent: *\nDisallow: /s', { 'content-type': 'text/plain' }), 'https://a.example.org/s': res(200, HTML) }) === 'blocked');
+n = net_({ 'https://a.example.org/s': res(301, '', { location: 'http://evil.example.org/x' }) });
+r = await createFetcher({ fetchImpl: n, resolve: async h => h === 'evil.example.org' ? priv() : pub() })('https://a.example.org/s');
+T('跳到内网地址：不跟', r.status === 'error' && !n.seen.some(u => u.includes('evil') && !u.endsWith('robots.txt')), n.seen);
+T('跳转正常跟、超过 3 次放弃', await st({ 'https://a.example.org/s': res(302, '', { location: '/t' }), 'https://a.example.org/t': res(200, HTML) }) === 'ok'
+  && await st({ 'https://a.example.org/s': () => res(302, '', { location: '/s' }) }) === 'error');
+T('网络异常 = error', (await createFetcher({ fetchImpl: async () => { throw new Error('boom') }, resolve: pub })('https://a.example.org/s')).status === 'error');
+
+T('robots.txt 跳转了也照样守', await st({ 'https://a.example.org/robots.txt': res(301, '', { location: 'https://www.a.example.org/robots.txt' }), 'https://www.a.example.org/robots.txt': res(200, 'User-agent: *\nDisallow: /s', { 'content-type': 'text/plain' }), 'https://a.example.org/s': res(200, HTML) }) === 'blocked');
+const dns = Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } });
+T('域名没了 = gone（连续 3 次会提醒后台）', (await createFetcher({ fetchImpl: async () => { throw dns }, resolve: pub })('https://a.example.org/s')).status === 'gone');
+
+const fakeDb = (due, changed = false) => { const sent = []; return { sent, query: async (sql, p) => { if (sql.includes('watch_due')) return { rows: [{ r: due }] }; sent.push(JSON.parse(p[0])); return { rows: [{ r: { changed } }] } } } };
+const due = [{ id: 'i1', url: 'https://a.example.org/s', venue: 'Alpha', hash: null }, { id: 'i2', url: 'https://a.example.org/gone', venue: 'Beta', hash: 'x' }];
+const page = async u => u.endsWith('/s') ? { status: 'ok', html: HTML } : { status: 'gone' };
+let waits = 0, db = fakeDb(due, true), o = await run(db, { page, wait: async () => { waits++ } });
+T('逐个上报：读到的带事实、指纹、座机，打不开的只带状态', db.sent.length === 2 && db.sent[0].facts.length > 0 && db.sent[0].hash && db.sent[0].phone === '(03) 9555 1234' && db.sent[1].status === 'gone' && !db.sent[1].facts, db.sent);
+T('同一主机两次之间等一下', waits === 1);
+T('结果计数和变化名单', o.ok === 1 && o.gone === 1 && o.changed.includes('Alpha') && o.failed[0].startsWith('Beta'), o);
+db = fakeDb([{ ...due[0], hash: 'f'.repeat(64) }]); o = await run(db, { page, dry: true, wait: async () => {} });
+T('试跑：不写库，但报出哪家变了', db.sent.length === 0 && o.changed.join() === 'Alpha', o);
+const bad = { sent: [], query: async (sql, p) => { if (sql.includes('watch_due')) return { rows: [{ r: due }] }; const x = JSON.parse(p[0]); if (x.id === 'i1') throw new Error('invalid'); bad.sent.push(x); return { rows: [{ r: { changed: false } }] } } };
+o = await run(bad, { page, wait: async () => {} }).catch(e => ({ threw: e.message }));
+T('一家上报失败：记 error，其余照常', !o.threw && bad.sent.length === 1 && o.error === 1 && o.ok === 0 && o.failed.some(x => x.startsWith('Alpha')), o);
+o = { due: 2, ok: 1, gone: 1, blocked: 0, error: 0, empty: 0, changed: ['Alpha'], failed: ['Beta（gone）'] };
+const H = { sessions: { active: 3, draft: 5, paused: 0, seasonal_off: 0, ended: 0 }, fresh: { fresh: 3, aging: 0, stale: 0 }, due: 1, overdue: 0, pending: 2, pending_oldest_days: 1, venues_without_phone: 3, problems: { active_without_times: 0, active_on_closed_venue: 0 } };
+T('摘要：一切正常没有告警', summary(o, H, false).alerts.length === 0);
+T('摘要：过期、积压、数据问题各算一条', summary(o, { ...H, overdue: 2, pending_oldest_days: 9, problems: { active_without_times: 1, active_on_closed_venue: 0 } }, false).alerts.length === 3);
+T('过半出错才算坏（4 个以上）', broken({ due: 4, error: 3, gone: 0 }) && !broken({ due: 3, error: 3, gone: 0 }) && !broken({ due: 10, error: 5, gone: 0 }) && broken({ due: 10, error: 2, gone: 4 }));
+// 独立复核（#1827）找到的三处
+T('手机号各种分隔写法都抹掉', ['0412.345.678', '04 1234 5678', '(0412) 345 678', '+61 (0) 412 345 678', '+61412345678'].every(m => !/\d{3}/.test(facts(`<p>social Monday call ${m}</p>`)[0].replace('social Monday call', ''))), ['0412.345.678', '04 1234 5678', '(0412) 345 678', '+61 (0) 412 345 678'].map(m => facts(`<p>social Monday call ${m}</p>`)[0]));
+T('robots：同名的几个组合并看', !allowed('User-agent: *\nDisallow: /a\n\nUser-agent: *\nDisallow: /club', '/club'));
+T('robots：别人的组（bot、空名）不算针对我们', !allowed('User-agent: bot\nAllow: /\n\nUser-agent:\nAllow: /\n\nUser-agent: *\nDisallow: /', '/x'));
+const page200 = res(200, HTML);
+T('robots 读不到（500 / 503 / 429）= 不抓页面', (await Promise.all([500, 503, 429].map(async c => { const m = net_({ 'https://a.example.org/robots.txt': res(c), 'https://a.example.org/s': res(200, HTML) }); const r = await createFetcher({ fetchImpl: m, resolve: pub })('https://a.example.org/s'); return r.status === 'error' && !m.seen.includes('https://a.example.org/s') }))).every(Boolean));
+// 告警步骤：GitHub 默认 bash -e，只有测试库摘要时也要能拼出正文
+const { execFileSync } = await import('child_process'); const os = await import('os');
+const yml = fs.readFileSync(path.join(DIR, '.github/workflows/metrics.yml'), 'utf8'), job = yml.slice(yml.indexOf('\n  social-watch:'), yml.indexOf('免费公共网球场收集（所有者'));
+const line = job.split('\n').find(l => l.trim().startsWith('body="$(for f in stg prod')).trim();
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-')); fs.writeFileSync(path.join(tmp, 'stg.md'), '测试库摘要');
+let out = ''; try { out = execFileSync('bash', ['-e', '-c', line + '; printf %s "$body"'], { env: { ...process.env, RUNNER_TEMP: tmp, GITHUB_SERVER_URL: 'u', GITHUB_REPOSITORY: 'r', GITHUB_RUN_ID: '1' } }).toString() } catch (e) { out = 'EXIT ' + e.status }
+T('告警正文：只有一份摘要时不中途退出', out.includes('测试库摘要'), out);
+T('抓取出错时摘要仍写进运行页', !/watch\.mjs; rc=\$\?/.test(job) && (job.match(/watch\.mjs \|\| rc=\$\?/g) || []).length === 2);
+// 止血（ClubSocial_数据与运营方案 §1）
+const TA = ['https://play.tennis.com.au/x', 'https://www.tennis.com.au/y', 'https://TENNIS.com.au./z', 'https://clubspark.net/a'];
+const denyNet = net_({ 'https://a.example.org/s': res(302, '', { location: 'https://play.tennis.com.au/x' }) }), denyPage = createFetcher({ fetchImpl: denyNet, resolve: pub });
+T('禁抓站点：直接和跳转过去都不请求；跳过去的算不让抓（会提醒后台）', (await Promise.all(TA.map(u => denyPage(u)))).every(x => x.status === 'excluded') && (await denyPage('https://a.example.org/s')).status === 'blocked' && !denyNet.seen.some(u => /tennis\.com\.au|clubspark/.test(u)), denyNet.seen);
+T('名字像但不是的站照常抓', (await st({ 'https://nottennis.com.au/s': res(200, HTML) }, 'https://nottennis.com.au/s')) === 'ok');
+db = fakeDb([{ id: 'i9', url: TA[0], venue: 'Ta', hash: null }]); o = await run(db, { page: createFetcher({ fetchImpl: denyNet, resolve: pub }), wait: async () => {} });
+T('禁抓站点：不上报、单独计数、不算失败', db.sent.length === 0 && o.excluded === 1 && !broken(o), o);
+T('全部被拒算失败；过半被拒也算', broken({ due: 1, error: 0, gone: 0, blocked: 1 }) && broken({ due: 4, error: 0, gone: 0, blocked: 3 }) && !broken({ due: 4, error: 0, gone: 0, blocked: 1 }));
+const rn = net_({ 'https://a.example.org/robots.txt': res(301, '', { location: 'https://play.tennis.com.au/robots.txt' }), 'https://a.example.org/s': res(200, HTML) });
+T('robots.txt 跳到禁抓站：不请求那边，也不抓', (await createFetcher({ fetchImpl: rn, resolve: pub })('https://a.example.org/s')).status === 'error' && rn.seen.length === 1, rn.seen);
+const slow = net_({ 'https://a.example.org/robots.txt': () => { throw new DOMException('timeout', 'TimeoutError') }, 'https://a.example.org/s': res(200, HTML) });
+T('robots 超时 = 不抓页面', (await createFetcher({ fetchImpl: slow, resolve: pub })('https://a.example.org/s')).status === 'error' && !slow.seen.includes('https://a.example.org/s'), slow.seen);
+// 用环境级 Secret 的作业必须声明环境，读不到连接串要失败
+const jobs = yml.split(/\n(?=  [\w-]+:\n)/).filter(j => j.includes('secrets.NBQ_DB_URL_STAGING'));
+T('用测试库连接串的作业都声明 environment: staging，缺连接串就失败', jobs.length === 3 && jobs.every(j => /\n    environment: staging/.test(j) && /::error::读不到 NBQ_DB_URL_STAGING[^\n]*exit 1/.test(j)), jobs.map(j => j.split(':')[0]));
+
+// 熔断与每日检查
+const many = n => Array.from({ length: 10 }, (_, i) => ({ id: 'm' + i, url: `https://a.example.org/s${i}`, venue: 'M' + i, hash: i < n ? 'f'.repeat(64) : factsHash(facts(HTML)) }));
+db = fakeDb(many(3)); o = await run(db, { page: async () => ({ status: 'ok', html: HTML }), wait: async () => {} });
+T('超过两成同时变了：熔断，变化的那几条不带指纹上报，运行算失败', o.tripped === 3 && broken(o) && db.sent.filter(x => !x.hash && !x.facts && !x.phone).length === 3 && db.sent.length === 10, o);
+db = fakeDb(many(2)); o = await run(db, { page: async () => ({ status: 'ok', html: HTML }), wait: async () => {} });
+T('两成以内照常入队', o.tripped === 0 && db.sent.every(x => x.hash) && !broken(o), o);
+db = fakeDb(many(3)); o = await run(db, { page: async () => ({ status: 'ok', html: HTML }), wait: async () => {}, accept: true });
+T('人工放行：同一批照常入队', o.tripped === 0 && db.sent.every(x => x.hash), o);
+const { beat } = await mod('watch.mjs');
+T('一个都没读到不算心跳；没有到期的算正常', beat({ due: 3, ok: 0, error: 3, gone: 0, blocked: 0 }) === 'failed' && beat({ due: 0, ok: 0, error: 0, gone: 0, blocked: 0 }) === 'ok' && beat({ due: 2, ok: 0, excluded: 2, error: 0, gone: 0, blocked: 0 }) === 'ok');
+const { judge } = await mod('check.mjs');
+T('每日检查：正常 / 有问题 / 心跳超期 / 从没跑过', !judge({ live: 1, problems: {}, watch_age_days: 8 }).bad.length && judge({ live: 1, problems: { no_start: [3] }, watch_age_days: 0 }).bad[0].includes('编号 3')
+  && judge({ live: 0, problems: {}, watch_age_days: 9 }).bad.length === 1 && judge({ live: 0, problems: {}, watch_age_days: null }).bad.length === 1);
+
+console.log(`social_watch: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
