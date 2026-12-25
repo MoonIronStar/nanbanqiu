@@ -74,6 +74,10 @@
 .pnbar .pc-go{flex:none;min-height:36px;border:0;border-radius:18px;background:var(--gs,#e6f2eb);color:var(--g);font:600 13px/1.4 inherit;padding:8px 14px;cursor:pointer}
 .pnbar-x{flex:none;width:44px;height:44px;border:0;background:none;font-size:20px;color:var(--mut,#667085);cursor:pointer}
 body:has(#pnbar) .toast{bottom:calc(160px + var(--hb,0px))}
+/* 球局详情打开时：提示条抬到底部操作区上面，详情正文多留一条的高度，不压按钮（#1676） */
+body:has(#detail.show) .pnbar{bottom:calc(var(--dact-h,calc(80px + var(--hb,0px))) + 8px)}
+body:has(#pnbar) #detail .pscroll{padding-bottom:calc(var(--act-h,calc(134px + var(--hb,0px))) + 100px)}
+body:has(#pnbar):has(#detail.show) .toast{bottom:calc(var(--dact-h,calc(80px + var(--hb,0px))) + 90px)}
 .av-sheet .btn-p+.btn-s{margin-top:10px}
 .av-sheet .btn-p:disabled{background:var(--bg,#f2f4f2);color:var(--mut,#667085);cursor:default}
 .av-lock{display:flex;justify-content:center;align-items:center;gap:6px;margin:8px 0 12px;font-size:12px;color:var(--mut,#667085);text-align:center}
