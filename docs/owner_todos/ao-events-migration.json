@@ -1,0 +1,1 @@
+{"seq":84,"id":"ao-events-migration","title":"正式库执行 20270110_ao_events.sql（一起看澳网埋点：事件字典加 10 个 ao_* 事件；纯新增、可重复运行；没执行前这些事件只被服务端丢弃，不报错）","blocks":"后台「一起看澳网」统计页的使用数据","verify":{"kind":"migration","file":"20270110_ao_events.sql"}}

@@ -1,0 +1,10 @@
+/* Club Social Night 电脑外壳：详情从右边滑出 440 宽（铺在顶部导航下面），背后一层淡遮罩，点遮罩 / × / Esc 都关 */
+.csn-page{position:fixed;left:0;right:0;bottom:0;top:var(--nav);z-index:45;background:transparent}
+html.csn-on body{overflow:hidden}
+.csn-scrim{display:block;position:absolute;inset:0;z-index:1;background:rgba(27,38,32,.18)}
+.csn-det{position:absolute;top:0;right:0;bottom:0;width:440px;z-index:1;border-left:1px solid var(--line);box-shadow:0 20px 50px -12px rgba(16,24,40,.3)}
+.csn-bar{padding:12px 24px 18px}
+.gc.row-csn{background:var(--bg);border:1px solid var(--line);cursor:pointer;box-shadow:none}
+.gc.row-csn::before{display:none}
+.gc.row-csn .gc-m{white-space:normal}
+.card.ag.csn-box{margin-top:12px}

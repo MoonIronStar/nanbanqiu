@@ -143,7 +143,7 @@ async function nbqLoadPublic(net){
 const NBQ_INV_KINDS=new Set(['invite','invite_counter','invite_accepted','invite_declined','invite_expired']);
 // 球友（#110）：不带球局；开关开着才收（关着时这两种通知不显示）
 const NBQ_BUDDY_KINDS=new Set(['buddy_request','buddy_accepted']);
-const NBQ_NTF_KINDS=new Set(['request','approved','rejected','full','player_left','game_cancelled','joined','expired','unfilled','unfilled_end','postponed','changed','soon','reopen']);
+const NBQ_NTF_KINDS=new Set(['request','approved','rejected','full','player_left','game_cancelled','joined','expired','unfilled','unfilled_end','postponed','changed','soon','reopen','noshow']);
 // 场边三种（12-12 起服务器列表也给）：合并在数据库里做好了（人数、最近的人），前台只换成 0090-场边通知 用的字段；
 //   an / ac = 触发的人的场边名字和头像色（注销了 / 没给名片 = 一位球友），pb / ph / rb = 发布正文 / 照片数 / 回复正文（看不到的为空），sb_gone = 服务器判的已不在
 const NBQ_SB_KINDS=new Set(['sb_ball','sb_reply','sb_reply_to']);
@@ -420,7 +420,8 @@ const nbqCancel=id=>nbqWrite('cancel'+id,n=>n.post('/api/games/'+id+'/cancel'),n
 const nbqApprove=(id,uid)=>nbqWrite('dec'+id+uid,n=>n.post('/api/games/'+id+'/requests/'+uid+'/approve'));
 // 婉拒原因：前台的 full / friends → known，level → level，next / 其他 → pass（后端只有 known | level | pass）
 const nbqReason=r=>({full:'known',friends:'known',known:'known',level:'level'})[r]||'pass';
-const nbqDecline=(id,uid,reason,note)=>nbqWrite('dec'+id+uid,n=>n.post('/api/games/'+id+'/requests/'+uid+'/decline',{reason:nbqReason(reason),note:(note||'').slice(0,30)}));
+// 12-24：要等服务器回话加整页重读，浮「发送中…」胶囊（婉拒弹层 0330 成功才关；用户真机：原来约 1 秒没反应）
+const nbqDecline=(id,uid,reason,note)=>nbqWrite('dec'+id+uid,n=>n.post('/api/games/'+id+'/requests/'+uid+'/decline',{reason:nbqReason(reason),note:(note||'').slice(0,30)}),nbqSay('apply'));
 // 发局：前台表单 → 接口参数。每周重复（rep）和「约满后不再公开」（hide）后端还没有，真实模式先不带
 function nbqCreateBody(f){return{venue_id:f.venue_id,starts_at:dayAt(f.o,f.t).toISOString(),duration_min:f.dur,game_type:f.type,utr_min:f.mn,utr_max:f.mx,
   note:(f.note||'').trim().slice(0,60),tags:[...f.tags],join_mode:ugMode(f),filled:f.type==='doubles'?3-f.miss:0}}

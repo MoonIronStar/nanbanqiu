@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 默认印色（纸白）全站一致（11-03）：头像在每个出现的地方（右上角 / 个人页 / 球员卡 / 色板第一格 / 通用头像函数 av()），
 // 用真实渲染出来的像素取色，都必须是色板第一格（ZAVC[0]）的颜色，手机端和网页端一样。起因：用户反复指出「头像底色应是球员卡印章底色的第一个颜色纸白，全站一致」。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs'); const zlib = require('zlib');

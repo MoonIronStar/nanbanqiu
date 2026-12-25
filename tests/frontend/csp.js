@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 第五批 5a-3：安全响应头草稿（server/headers.mjs）不会把页面弄坏：三个页面带上这些头打开、点完全部演示（后台跑每一页），
 // 没有被内容安全策略拦下的脚本 / 样式 / 图片，也没有报错。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
