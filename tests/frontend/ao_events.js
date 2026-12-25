@@ -62,11 +62,12 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await ctx.route('https://img.test/**', r => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="10"/>' }));
     const q = await open();
     await q.click('.aow-seg [data-k="live"]'); await q.settle(600);
-    { const v = (await evs(q, 'ao_view')).pop(); T(f + ' 现场墙：切到「现场」记 ao_view page=wall', v && v.page === 'wall', v); }
+    const vw = async () => ({ all: (await evs(q, 'ao_view')).map(e => e.page), hash: await q.evaluate(() => location.hash), tab: await q.evaluate(() => AOW.tab) });
+    { const v = (await evs(q, 'ao_view')).pop(); T(f + ' 现场墙：切到「现场」记 ao_view page=wall', v && v.page === 'wall', await vw()); }
     await q.evaluate(id => aowOpen('#/ao/i/' + id), WP.id); await q.settle(500);
-    { const v = (await evs(q, 'ao_view')).pop(); T(f + ' 现场墙：开大图记 page=wall_photo', v && v.page === 'wall_photo', v); }
+    { const v = (await evs(q, 'ao_view')).pop(); T(f + ' 现场墙：开大图记 page=wall_photo', v && v.page === 'wall_photo', await vw()); }
     await q.evaluate(() => { location.hash = '#/ao/play' }); await q.settle(500);
-    { const v = (await evs(q, 'ao_view')).pop(); T(f + ' 现场墙：放映记 page=wall_play', v && v.page === 'wall_play', v); }
+    { const v = (await evs(q, 'ao_view')).pop(); T(f + ' 现场墙：放映记 page=wall_play', v && v.page === 'wall_play', await vw()); }
     await q.evaluate(id => { aoApi = async (m, pa, b) => { const r = { ok: true, data: {} }; aoTrackWrite(m, pa, b, r); return r }; return aoApi('PUT', '/api/sideline/posts/' + id + '/ball') }, WP.id); await q.settle(200);
     { const o = await evs(q, 'ao_wall_ball'); T(f + ' 送球：ao_wall_ball on=true ok，不带照片号', o.length === 1 && o[0].on === true && o[0].ok === true && !JSON.stringify(o).includes(WP.id), o); }
     await ctx.close();
