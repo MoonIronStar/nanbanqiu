@@ -1,6 +1,6 @@
 // 一月看球守卫（#1006 §9 #6 补项 ⑤）：①体积预算 ②CSS 选择器 / 脚本全局名都带 ao 前缀（别污染全站）③缓存键带格式版本并登记 ④页面写明「非官方」。
 // 只读源文件，不需要浏览器。预算与前缀只许减不许增：要放宽先在 #1006 说。
-import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import { loadReleaseContract } from '../lib/release_contract.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : (fail++, console.log('✗ ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : ''))) };
 const SD = path.join(ROOT, 'src/shared/script'), CSS = path.join(ROOT, 'src/shared/style/0380-看球.css');
@@ -11,9 +11,11 @@ const BUDGET = 113 * 1024;   // 2026-12-17 所有者会话拍板 90 → 110（�
 // ① 体积：看球脚本 + 样式（源码字节）≤ 113KB
 const WALL = /看球_墙/, WCSS = path.join(ROOT, 'src/shared/style/0382-看球_墙.css');   // 现场墙（ADR 0035）单独记一笔预算（12-22，说明见 #1006）
 const size = l => l.reduce((n, f) => n + Buffer.byteLength(read(f)), 0);
-const total = size([...js.filter(f => !WALL.test(f)).map(f => path.join(SD, f)), CSS]);
-const wall = size([...js.filter(f => WALL.test(f)).map(f => path.join(SD, f)), WCSS]);
+const EV = /看球_埋点/;   // 埋点（#1646）不画界面，单独记一笔 ≤ 4KB（12-24），免得和界面抢 113KB
+const total = size([...js.filter(f => !WALL.test(f) && !EV.test(f)).map(f => path.join(SD, f)), CSS]);
+const wall = size([...js.filter(f => WALL.test(f)).map(f => path.join(SD, f)), WCSS]), ev = size(js.filter(f => EV.test(f)).map(f => path.join(SD, f)));
 T('体积：现场墙脚本 + 样式 ≤ 40KB（现 ' + (wall / 1024).toFixed(1) + 'KB）', wall <= 40 * 1024, wall);
+T('体积：看球埋点脚本 ≤ 4KB（现 ' + (ev / 1024).toFixed(1) + 'KB）', ev > 0 && ev <= 4 * 1024, ev);
 T('体积：看球脚本 + 样式 ≤ 113KB（现 ' + (total / 1024).toFixed(1) + 'KB）', total <= BUDGET, total);
 T('体积：脚本文件找得到（防正则失效）', js.length >= 7, js);
 
@@ -38,7 +40,7 @@ T('脚本：顶层名字都以 ao / AO 开头（别和全站撞名）', gl.lengt
 const data = read(path.join(SD, js.find(f => /数据/.test(f))));
 T('缓存：写入带 sv', /JSON\.stringify\(\{sv:AO_SV,/.test(data));
 T('缓存：读取要求 sv 一致', /o\.sv===AO_SV/.test(data));
-const C = JSON.parse(read(path.join(ROOT, 'tests/spec/release_contract.json')));
+const C = loadReleaseContract(ROOT);   // 12-25（T4）：主文件 + release_contract.d/
 T('缓存键 nbq_ao_doc 登记在 storage_known', C.storage_known.includes('nbq_ao_doc'));
 T('缓存键名没有改过（改名 = 老缓存悬空）', /AO_LS='nbq_ao_doc'/.test(data));
 
