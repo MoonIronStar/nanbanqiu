@@ -14,6 +14,6 @@ T('顺序和条数不变；红→绿算通过并标注', results.map(r => r.id).
 T('两次都红仍红', !results[2].ok);
 T('偶发清单只记红→绿的', flaky.map(x => x.id).join() === 'b' && JSON.parse(fs.readFileSync(file, 'utf8')).length === 1);
 const src = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run_all.mjs'), 'utf8');
-T('run_all 在盖戳之前重跑', src.indexOf('await retryFailed(') > 0 && src.indexOf('await retryFailed(') < src.indexOf('writeStamp(DIR)'));
+T('run_all 在盖戳之前重跑', src.indexOf('await retryFailed(') > 0 && src.indexOf('await retryFailed(') < src.indexOf('writeStamp(DIR,'));
 fs.rmSync(d, { recursive: true, force: true });
 console.log(`localretry: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

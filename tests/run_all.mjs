@@ -35,7 +35,6 @@ import { selectByChanged, matches, updateFailed, missingFrom, touchedNames, regr
 import { writeStamp, stampable, smokeStampable } from './lib/stamp.mjs';
 import { rerunChanged } from './lib/rerun.mjs';
 import { pgReady, splitNoDb } from './lib/nodb.mjs';
-import { warnIfBusy } from './lib/runlock.mjs';
 import { shouldRetry, retryFailed } from './lib/localretry.mjs';
 import { waitTurn } from './lib/runlock.mjs';
 import { guardEnv, envHint, envIn } from './lib/env_error.mjs';
