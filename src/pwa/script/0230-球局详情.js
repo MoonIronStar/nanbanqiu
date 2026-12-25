@@ -40,7 +40,7 @@ function renderDetail(){
 // 量它的真实高度写进 --act-h，.pscroll 底部留白跟着走，最后一个申请行才不会被盖住（12-18 逃逸缺陷，tests/frontend/dact_overlap.js）
 (function(){const bar=document.getElementById('dAct'),box=document.getElementById('detail');if(!bar||!box)return;
   // --dact-h 写在外层：底部提示条（#pnbar）是详情页的兄弟节点，读不到 --act-h
-  const set=()=>{const h=Math.ceil(bar.getBoundingClientRect().height);for(const[e,k]of[[box,'--act-h'],[box.parentNode,'--dact-h']])if(h>0)e.style.setProperty(k,h+'px');else e.style.removeProperty(k)};
+  const set=()=>{const h=Math.ceil(bar.getBoundingClientRect().height),out=box.parentNode.style;if(h>0){box.style.setProperty('--act-h',h+'px');out.setProperty('--dact-h',h+'px')}else{box.style.removeProperty('--act-h');out.removeProperty('--dact-h')}};
   if(typeof ResizeObserver==='function')new ResizeObserver(set).observe(bar);
   if(typeof MutationObserver==='function')new MutationObserver(set).observe(bar,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
   set()})();
