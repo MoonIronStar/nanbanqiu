@@ -32,6 +32,12 @@ export function stackDepths(prs) {
   const depth = (ref, seen = new Set()) => { const x = base.get(ref); if (!x || !x.b || x.b === 'main' || seen.has(ref)) return 0; seen.add(ref); return 1 + depth(x.b, seen); };
   return new Map([...base].map(([ref, x]) => [x.n, depth(ref)]));
 }
+// 合并列车（land_pr.sh --stack，复盘 §11 T6）：从底层 PR 起，顺着「别的 PR 的基 = 这个 PR 的分支」往上找；某层有两个以上上层（分叉）就停在那层
+export function stackChain(prs, bottom) {
+  const byNum = new Map((prs || []).map(p => [p.number, p])), all = [...byNum.values()], out = []; let cur = byNum.get(+bottom); const seen = new Set();   // 按号去重：分页重叠时同一个 PR 出现两次不算分叉
+  while (cur && !seen.has(cur.number)) { seen.add(cur.number); out.push(cur.number); const up = all.filter(p => p.base?.ref === cur.head?.ref); if (up.length !== 1) break; cur = up[0] }
+  return out;
+}
 export function wipGate(prs, me, { max = WIP_MAX, stack = STACK_MAX } = {}) {
   if (!Array.isArray(prs) || !me) return { over: false, lines: [] };
   const mine = prs.filter(p => p?.user?.login === me), d = stackDepths(prs), lines = [];
@@ -61,10 +67,14 @@ export function weekLine(body, now = Date.now()) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {   // 路径带中文（如「文稿/南伴球」）时 import.meta.url 是转义过的，不能手拼 file://
   const arg = process.argv[2];
-  if (arg !== '--wip' && arg !== '--week' && arg !== '--gate') { console.log('用法：… | node tools/lib/wip_stale.mjs --wip|--week|--gate <账号>'); process.exit(2); }
+  if (arg !== '--wip' && arg !== '--week' && arg !== '--gate' && arg !== '--chain') { console.log('用法：… | node tools/lib/wip_stale.mjs --wip|--week|--gate <账号>|--chain <底层 PR 号>'); process.exit(2); }
   let input = ''; for await (const c of process.stdin) input += c;
   const now = process.env.NBQ_NOW ? Date.parse(process.env.NBQ_NOW) : Date.now();
   let out = '';
+  if (arg === '--chain') {   // land_pr.sh --stack 用：输入是多页 pulls（每页一行）；输出从底层往上的 PR 号，空格分隔
+    const a = []; for (const m of input.split(/\n(?=\[)/)) { try { a.push(...JSON.parse(m)) } catch { } }
+    console.log(stackChain(a, process.argv[3]).join(' ')); process.exit(0);
+  }
   if (arg === '--gate') {   // new_branch.sh 用：输入是多页 pulls 拼成的数组；超限只提示，NBQ_WIP_MODE=block 且没写 NBQ_WIP_OVER 才退出 3
     let g = { over: false, lines: [] }; try { g = wipGate(JSON.parse(input), process.argv[3]); } catch { }
     g.lines.forEach(l => console.log(l));

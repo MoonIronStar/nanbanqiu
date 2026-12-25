@@ -5,7 +5,7 @@ const ROOT = process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 const LIB = path.join(ROOT, 'tools/lib/wip_stale.mjs');
 let M = {}; try { M = await import(pathToFileURL(LIB).href); } catch (e) { T('tools/lib/wip_stale.mjs 能载入', false, String(e).slice(0, 200)); }
-const { wipLine = () => '', weekLine = () => '', STALE_DAYS, wipGate = () => ({ over: false, lines: [] }), stackDepths = () => new Map(), WIP_MAX, STACK_MAX } = M;
+const { wipLine = () => '', weekLine = () => '', STALE_DAYS, wipGate = () => ({ over: false, lines: [] }), stackDepths = () => new Map(), stackChain = () => [], WIP_MAX, STACK_MAX } = M;
 const NOW = Date.parse('2026-12-12T00:00:00Z'), ago = d => new Date(NOW - d * 864e5).toISOString();
 const pr = (number, login, draft, created, updated = created) => ({ number, draft, user: { login }, created_at: ago(created), updated_at: ago(updated) });
 
@@ -76,4 +76,17 @@ r = cli('--x', ''); T('CLI 未知参数 → 退出码 2', r.status === 2, r);
   c = spawnSync(process.execPath, [LIB, '--gate', 'a'], { input: 'not json', encoding: 'utf8', env: { ...env, NBQ_WIP_MODE: 'block' } }); T('CLI --gate：读不到数据不拦（不打断开分支）', c.status === 0, c);
 }
 
+// 5. 合并列车的链（land_pr.sh --stack，复盘 §11 T6）
+{
+  const g = (n, head, base = 'main') => ({ number: n, head: { ref: head }, base: { ref: base } });
+  const prs = [g(3, 'c', 'b'), g(1, 'a'), g(2, 'b', 'a'), g(4, 'd', 'c'), g(9, 'z')];
+  T('列车：从底层顺着往上，按层排', JSON.stringify(stackChain(prs, 1)) === '[1,2,3,4]', stackChain(prs, 1));
+  T('列车：从中间层起只往上', JSON.stringify(stackChain(prs, 3)) === '[3,4]', stackChain(prs, 3));
+  T('列车：分叉（两个上层）停在分叉那层', JSON.stringify(stackChain([...prs, g(5, 'e', 'b')], 1)) === '[1,2]');
+  T('列车：找不到底层 → 空', stackChain(prs, 77).length === 0);
+  T('列车：分页重叠（同一个 PR 出现两次）不算分叉', JSON.stringify(stackChain([...prs, ...prs], 1)) === '[1,2,3,4]');
+  T('列车：成环不死循环', stackChain([g(1, 'p', 'q'), g(2, 'q', 'p')], 1).length === 2);
+  const c = spawnSync(process.execPath, [LIB, '--chain', '1'], { input: JSON.stringify(prs.slice(0, 2)) + '\n' + JSON.stringify(prs.slice(2)), encoding: 'utf8' });
+  T('CLI --chain：多页输入（每页一行），输出空格分隔', c.status === 0 && c.stdout.trim() === '1 2 3 4', c);
+}
 console.log(`\nwip_stale: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
