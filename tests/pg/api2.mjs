@@ -55,6 +55,24 @@ try {
   r = await call(U.A, `select api_recap($1,$2)`, [GC, JSON.stringify({ prefs: { [U.A]: 'more' } })]); T('不能给自己设 → invalid', is(r, 'invalid'), r);
   r = await call(U.A, `select api_recap($1,$2)`, [GC, JSON.stringify({ prefs: { [U.X]: 'more' } })]); T('不在这局的人 → invalid', is(r, 'invalid'), r);
   r = await call(U.A, `select api_recap($1,'{"feel":"great"}')`, [GC]); T('感受取值不对 → invalid', is(r, 'invalid'), r);
+  // 好印象 14 天（和球员卡点赞同一口径）；感受 / 多遇到仍 7 天
+  const GO2 = await game('go2', U.H, "now()-interval '15 days'", [[U.A, 'approved'], [U.B, 'approved']]);
+  const imp = JSON.stringify({ impressions: { [U.B]: ['kind'] } });
+  r = await call(U.A, `select api_recap($1,$2)`, [GO, imp]); T('结束第 8 天：只留好印象可以写', r.ok, r);
+  r = await call(U.A, `select api_recap($1,$2)`, [GO, JSON.stringify({ impressions: { [U.B]: ['kind'] }, feel: 'ok' })]); T('结束第 8 天：带上感受 → recap_closed', is(r, 'recap_closed'), r);
+  r = await call(U.A, `select api_recap($1,$2)`, [GO, JSON.stringify({ impressions: { [U.B]: ['kind'] }, prefs: { [U.B]: 'more' } })]); T('结束第 8 天：带上多遇到 → recap_closed', is(r, 'recap_closed'), r);
+  r = await call(U.A, `select api_recap($1,$2)`, [GO2, imp]); T('结束第 15 天：好印象也关了', is(r, 'recap_closed'), r);
+
+  // 开打 30 分钟后不能退出（没到场的人先退出会躲掉爽约反馈）
+  const GL = await game('gl', U.H, "now()-interval '31 minutes'", [[U.A, 'approved'], [U.B, 'pending']]);
+  const GE = await game('ge', U.H, "now()-interval '10 minutes'", [[U.A, 'approved']]);
+  const GX = await game('gx', U.H, "now()-interval '2 hours'", [[U.A, 'approved']]);
+  await q(`update games set status='cancelled' where id=$1`, [GX]);
+  r = await call(U.A, `select api_leave($1)`, [GL]); T('开打 31 分钟：已加入的人不能退出 → game_started', is(r, 'game_started'), r);
+  r = await call(U.B, `select api_leave($1)`, [GL]); T('开打 31 分钟：待确认的申请仍可撤回', r.ok && r.v === 'withdrawn', r);
+  r = await call(U.A, `select api_leave($1)`, [GE]); T('开打 10 分钟：还能退出', r.ok && r.v === 'left', r);
+  r = await call(U.A, `select api_leave($1)`, [GX]); T('已取消的局不受限制', r.ok && r.v === 'left', r);
+
   r = await call(U.A, `select api_pref_set($1,'more')`, [U.X]); T('球员卡上设多遇到（没一起打过也可以）', r.ok, r);
   r = await call(U.A, `select api_pref_set($1,'more')`, [U.A]); T('不能给自己设 → invalid', is(r, 'invalid'), r);
   r = await call(U.A, `select api_kudos($1)`, [GC]); T('一键给同局球友点赞（2 位）', r.ok && r.v === 2, r);
@@ -68,6 +86,10 @@ try {
   r = await call(U.A, `select api_noshow_undo($1,$2)`, [GC, U.B]); T('撤回自己的反馈', r.ok, r);
   r = await call(U.A, `select api_noshow_undo($1,$2)`, [GC, U.B]); T('重复撤回 → state_changed', is(r, 'state_changed'), r);
   r = await call(U.A, `select api_noshow_report($1,$2)`, [GV, U.B]); T('结束超过 48 小时 → noshow_window_closed', is(r, 'noshow_window_closed'), r);
+  // 「两人局」= 球局名额为 2（不是实到人数）：双打只来了两个人，另一位（非发起人）一个人反馈不算确认
+  const G2P = await game('g2p', U.H, "now()-interval '5 hours'", [[U.A, 'approved']]);
+  await q(`update game_participants set status='left' where game_id=$1 and user_id<>all($2)`, [G2P, [U.H, U.A]]);
+  r = await call(U.A, `select api_noshow_report($1,$2)`, [G2P, U.H]); T('双打只来两人：一方反馈发起人，不算确认', r.ok && r.v === false, r);
   r = await call(U.A, `select api_noshow_report($1,$2)`, [GC, U.X]); T('反馈不在这局的人 → not_in_game', is(r, 'not_in_game'), r);
   r = await call(U.A, `select api_noshow_appeal($1,'came')`, [GC]); T('没被确认爽约不能申诉 → forbidden', is(r, 'forbidden'), r);
   r = await call(U.B, `select api_noshow_appeal($1,'sorry')`, [GC]); T('申诉理由不对 → invalid', is(r, 'invalid'), r);

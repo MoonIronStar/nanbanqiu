@@ -1,1 +1,5 @@
-{"id":"allow-land-pr-or-merge-flow-fix","title":"会话里的 land_pr 被自动模式拦下（12-23 又拦一次，#1692）。已解冲突 / 复核、只差合并：#1691 #1692 #1696 #1693 #1694 #1695 #1758 #1750（#1755 同样可合）。二选一：①本人电脑 cd ~/nanbanqiu-git 后逐个：切到该 PR 分支并 git pull，再 NBQ_LOCAL_VIA_CI=1 bash tools/land_pr.sh <号>；②本人在 .claude/settings.json 的 permissions.allow 加 \"Bash(bash tools/land_pr.sh:*)\" 再让会话合（AI 不改自己的权限）","blocks":"流程缺陷修复进 main（含迁移备份漏级联子表这个安全缺口）"}
+{
+ "id": "allow-land-pr-or-merge-flow-fix",
+ "title": "会话里的合并被自动模式拦下（12-24；12-25 接力会话跑 land_pr.sh 1780 又被拒）。待合队列按序：#1780 #1695 #1887 #1888 #1681（含正式库迁移 20270120，land_pr 自动跑）#1870 #1886，另有 #1755 #1781。二选一：①本人电脑 cd ~/nanbanqiu-git 后逐个：切到该 PR 分支并 git pull，再 NBQ_LOCAL_VIA_CI=1 bash tools/land_pr.sh <号>；②本人在 .claude/settings.json 的 permissions.allow 加 \"Bash(bash tools/land_pr.sh:*)\" 再让会话合（AI 不改自己的权限）",
+ "blocks": "已测好的修复和测试进 main"
+}
