@@ -1,6 +1,8 @@
 /* ===== 现场墙：发照片（ADR 0035）=====
  * 复用场边照片管线（0068：去 EXIF、三档尺寸、上传队列）。系统拍照或相册 ≤3 张 → 一句话（可空 ≤60）+ 在哪看（可不选）→ 发布。
  * 「在现场」要用户自己点定位确认；坐标只发给服务器算一次，不存。发不出去：图和字都留着。关掉弹层 = 放弃这次（不承诺后台补发）。 */
+/* 看球帖详情的标题和照片（0612 调用；放在现场墙这份，算现场墙的体积预算）：墙帖可以没有字 */
+const aoPostHead=p=>(p.body?`<h2 class="ao-title">${esc(p.body)}</h2>`:'')+((p.photos||[]).length?`<div class="aow-ph">${p.photos.map(f=>`<img src="${esc(f.url||f.t||f.b||'')}" alt="${esc(p.body||'照片')}" loading="lazy">`).join('')}</div>`:'');
 let AOWF=null;
 const AOW_SPOTS=[['stand','看台'],['grounds','园区'],['tv','电视前'],['other','别处']];
 const aowReady=f=>f.items.length>0&&f.items.every(u=>u.st==='ok')&&!f.sending;
