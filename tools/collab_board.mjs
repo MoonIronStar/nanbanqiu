@@ -76,6 +76,8 @@ export function classify(p, now = Date.now()) {
   const bad = Object.keys(NAME).filter(k => p.ci[k] === 'failure');
   if (bad.length) return R('author', `CI 红（${bad.map(k => NAME[k]).join('、')}）`, '看注解修；偶发失败先只重跑失败项一次');
   if (Object.keys(NAME).some(k => p.ci[k] === 'stuck')) return R('author', `CI 卡在排队超过 ${STUCK_MIN} 分钟（多半是 GitHub 平台故障）`, stuckNext);
+  // 12-25（复盘 12-24 §11.7，提速）：要独立复核的 PR，CI 还在跑时就把球给复核——复核和 CI 同时进行，不再等 CI 绿了才喊（#1885 因此多等一轮）
+  if (Object.keys(NAME).some(k => p.ci[k] === 'pending') && p.level === 'review' && !['pass', 'fix'].includes(p.review)) return R('review', p.review === 'rereview' ? '改动后需要重新复核（CI 在跑，复核可以同时做）' : '需要独立复核（CI 在跑，复核可以同时做）', '现在就另开一个没看过过程的会话只读复核，不用等 CI；在 PR 留言复核结论（通过就写「独立复核：通过 <提交号前7位>」）');
   if (Object.keys(NAME).some(k => p.ci[k] === 'pending')) return R('ci', 'CI 在跑', '等待，无需操作');
   if ([p.ci.tests, p.ci.fast].filter(v => v === 'none').length === 1) return R('author', 'CI 没有对这个提交跑完（转 Ready 没触发 / 被取消）', '转回草稿再转 Ready，或推一个小提交');
   if (p.level === 'review' && p.review !== 'pass') {

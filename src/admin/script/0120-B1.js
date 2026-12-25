@@ -22,6 +22,16 @@ const B1_EVENTS=[   // 与 events_spec.md v2 逐条一致（名称、分类、�
  ["a2hs_ask", "安装", "弹出「桌面上已经有南伴球了吗？」自述屏（每页面会话每入口一次）", "entry", "client"],
  ["prompt_shown", "提示", "已接协调器的提示弹出（提示协调器开着时；每次弹出一条）", "id(acct_block/geo_auto/push_auto/a2hs_gate/intro_bar/notif_card/push_nudge/a2hs_applied/a2hs_wxbar), level(0-3), open", "client"],
  ["prompt_suppressed", "提示", "已接协调器的提示被挡下（提示协调器开着时；同一次页面载入同一提示只记一次，取第一个原因）", "id(同上), reason(held/busy/sys_budget/ctx_budget/outranked/bad), open", "client"],
+ ["ao_open", "看球", "打开「一起看澳网」页（从没显示变成显示）", "via(link/entry/notif/other)", "client"],
+ ["ao_view", "看球", "看球页里换到一个位置（首页 / 全部场次 / 场次页 / 球员页 / 帖子页）", "page(home/schedule/session/player/post), key(场次键或球员键；只有 session、player 带)", "client"],
+ ["ao_follow", "看球", "关注 / 取消关注球员的结果", "player, on, ok, reason(失败时的错误码)", "client"],
+ ["ao_attend", "看球", "「我要去」某一场 / 取消的结果", "session, on, ok, reason(失败时的错误码)", "client"],
+ ["ao_vote", "看球", "投票的结果（只记投了哪个议题，不记选了哪项）", "poll, ok, reason(失败时的错误码)", "client"],
+ ["ao_post_submit", "看球", "发帖的结果（不记内容）", "kind(meet/chat/wall), where(session/player/none), ok, reason(失败时的错误码)", "client"],
+ ["ao_group", "看球", "搭子组操作的结果（加入 / 退出 / 取消 / 移出）", "act(join/leave/cancel/kick/other), ok, reason(失败时的错误码)", "client"],
+ ["ao_chat_send", "看球", "组聊天发消息的结果（不记内容）", "ok, reason(失败时的错误码)", "client"],
+ ["ao_reply_submit", "看球", "给帖子写回复的结果（不记内容）", "ok, reason(失败时的错误码)", "client"],
+ ["ao_invite", "看球", "点「邀朋友」复制场次链接", "session", "client"],
  ["analytics_off", "隐私", "关闭使用数据（发完这一条后停止）", "", "client"],
  ["analytics_on", "隐私", "重新打开使用数据", "", "client"],
  ["login_open", "登录", "打开登录（含被动触发）", "trigger(apply/create/invite/chat/manual/sideline/...), gate(skip)", "client"],
@@ -169,7 +179,11 @@ const B1_EVENTS=[   // 与 events_spec.md v2 逐条一致（名称、分类、�
  ["level_up", "成长", "等级提升", "from, to", "server"],
  ["notif_deliver", "通知", "一条提醒的去向", "kind, channel(in_app/push_mobile/push_desktop/email/none), reason", "server"],
  ["women_apply_blocked", "安全", "非女生请求女生局被 API 拒绝", "game_id", "server"],
- ["account_status_change", "账号", "账号状态变化（后台处理、暂停到期自动恢复、本人注销 / 恢复）", "from, to, reason", "server"]
+ ["account_status_change", "账号", "账号状态变化（后台处理、暂停到期自动恢复、本人注销 / 恢复）", "from, to, reason", "server"],
+ ["social_list", "发现", "看到发现页的俱乐部场次（每次打开页面每个日期一次）", "off, n", "client"],
+ ["social_open", "发现", "打开俱乐部场次详情", "no, via(app/link)", "client"],
+ ["social_act", "发现", "在详情里点了下一步（打电话 / 报名 / 官网 / 分享 / 纠错）", "no, act(call/join/site/link/share/fix)", "client"],
+ ["social_feedback", "发现", "去过之后回答「和写的一样吗」", "no, ans(same/time/price/closed/nogo)", "client"]
 ];
 EVDEF.length=0;B1_EVENTS.forEach(e=>EVDEF.push(e));
 // 页面清单（page_view.screen）：两端各自的屏幕。Web 没有独立的「我的」页；Web 的通知是弹层（打开时也记 page_view screen=notif）

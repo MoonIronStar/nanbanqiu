@@ -2,10 +2,11 @@
 # PR 状态（草稿 / Ready）只由「PR 所属分支上的会话」改（11-12，#185 事故：同账号两个会话 22 秒内 Ready→草稿）。
 #   bash tools/pr_state.sh <PR号> status|mine|ready|draft
 #   mine = 被 PR 事件叫醒后的第一步（唤醒闸门）：是我的 PR → 退出码 0；不是 → 退出码 3，并告诉你该做什么。
+#   take "原因" = 接手别的会话的 PR（同账号；原工作区干净且已推完）
 # 规矩：一个会话 = 一个 Issue = 一个分支 = 这个分支上的 PR；当前检出的分支 ≠ PR 的分支 → 拒绝（别的会话只许留言）。
 # 例外只有 NBQ_PR_OVERRIDE="原因"（所有者当场点头的），原因会写进 PR 留言留痕。
 set -eu
-PR="${1:?用法：bash tools/pr_state.sh <PR号> status|ready|draft}"; ACT="${2:-status}"; R=$(node "$(dirname "$0")/lib/repo.mjs")
+PR="${1:?用法：bash tools/pr_state.sh <PR号> status|mine|take|ready|draft}"; ACT="${2:-status}"; R=$(node "$(dirname "$0")/lib/repo.mjs")
 read -r HEAD DRAFT STATE MERGED SHA < <(gh api "repos/$R/pulls/$PR" --jq '[.head.ref,.draft,.state,.merged,.head.sha]|@tsv')
 FULL="$SHA"; SHA="${SHA:0:7}"
 if gh api "repos/$R/git/ref/heads/$HEAD" --silent 2>/dev/null; then BR=在; else BR=已不在; fi
@@ -18,15 +19,30 @@ if [ "$STATE" = open ]; then
 fi
 # 向人汇报 PR / 分支现状（在不在、合没合、最新提交号）之前跑 status，数字从这里抄，不凭记忆、不转述别的脚本的提示（11-12：误报「分支没删掉」「最新提交 616ae0b」两次都是没核对）
 [ "$ACT" = status ] && exit 0
+# 12-25：接手别的会话的 PR（原会话已结束 / 批量收尾）。只接同一账号开的；原工作区要干净、没有没推的提交；留言【接手 PR】后本工作区检出该分支
+if [ "$ACT" = take ]; then
+  why="${3:?用法：pr_state.sh <PR号> take \"原因\"}"
+  [ "$(gh api "repos/$R/pulls/$PR" --jq .user.login)" = "$(gh api user --jq .login)" ] || { echo "⛔ 别人账号开的 PR 不接手：用 pr_say.sh 留言请对方处理"; exit 2; }
+  [ -z "$(git status --porcelain)" ] || { echo "⛔ 本工作区有没提交的改动"; exit 2; }
+  git fetch -q origin "$HEAD"
+  old=$(git -c core.quotepath=off worktree list --porcelain | awk -v b="branch refs/heads/$HEAD" '/^worktree /{w=substr($0,10)} $0==b{print w}')
+  [ -z "$old" ] || [ -z "$(git -C "$old" status --porcelain)" ] || { echo "⛔ 原工作区 $old 有没提交的改动：让那边先提交推送"; exit 2; }
+  ! git rev-parse -q --verify "refs/heads/$HEAD" >/dev/null || git merge-base --is-ancestor "refs/heads/$HEAD" FETCH_HEAD || { echo "⛔ 本地分支 $HEAD 有没推的提交：让原会话先推"; exit 2; }
+  bash tools/pr_say.sh "$PR" "接手 PR" "$SHA" "${why}（原会话不要再改状态或推送）"
+  if git rev-parse -q --verify "refs/heads/$HEAD" >/dev/null; then git checkout -q --ignore-other-worktrees "$HEAD"; git merge -q --ff-only FETCH_HEAD
+  else git checkout -q -b "$HEAD" "origin/$HEAD"; fi
+  echo "✅ 已接手 #${PR}（分支 ${HEAD}）${old:+；原工作区 $old 别再动}"; exit 0
+fi
 if [ "$ACT" = mine ]; then
   [ "$(git rev-parse --abbrev-ref HEAD)" = "$HEAD" ] && { echo "✅ 是我的 PR（分支 ${HEAD}）"; exit 0; }
-  echo "⛔ 不是我的 PR（它属于分支 ${HEAD}）：不改状态、不推提交、不回机器人评论；有话用 bash tools/pr_say.sh 留一条带标签的评论；然后取消订阅这个 PR 的活动。"; exit 3
+  echo "⛔ 不是我的 PR（它属于分支 ${HEAD}）：要接手（原会话已结束 / 批量收尾）bash tools/pr_state.sh $PR take \"原因\"；否则不改状态、不推提交、不回机器人评论；有话用 bash tools/pr_say.sh 留一条带标签的评论；然后取消订阅这个 PR 的活动。"; exit 3
 fi
 [ "$STATE" = open ] || { echo "PR 不是 open，不改状态"; exit 1; }
 if [ "$(git rev-parse --abbrev-ref HEAD)" != "$HEAD" ]; then
   if [ -z "${NBQ_PR_OVERRIDE:-}" ]; then
     echo "⛔ 这个 PR 属于分支 $HEAD 的会话。你不在这个分支上：不要改它的草稿 / Ready 状态。"
     echo "   要它改：在 PR 上留言【请转草稿】/【请转 Ready】+ 理由，由所属会话自己改（见 docs/协作分工.md §1b）。"
+    echo "   要接手（原会话已结束 / 批量收尾）：bash tools/pr_state.sh $PR take \"原因\""
     echo "   如果这个 PR 就是你这个会话开的：先 git checkout -B $HEAD origin/${HEAD}（浅克隆先 git fetch --depth=50 origin +refs/heads/$HEAD:refs/remotes/origin/${HEAD}），再重跑本命令。[nbq:block:pr_state_branch]"
     exit 2
   fi
@@ -86,5 +102,13 @@ case "$ACT" in
   draft) [ "$DRAFT" = false ] || { echo "已经是草稿"; exit 0; }; P=convert_to_draft ;;
   *) echo "动作只能是 status|ready|draft"; exit 1 ;;
 esac
-gh api -X POST "repos/$R/pulls/$PR/ccr/$P" >/dev/null 2>&1 || { [ "$ACT" = ready ] && gh pr ready "$PR" -R "$R" || { echo "改状态失败（CCR 路由和 gh 都不通）"; exit 1; }; }
+# 12-25：gh 偶发 Abort trap: 6 让整个落地中止 → 最多 3 次；崩了但其实已经改成功的（草稿位已对）直接认
+flip() { gh api -X POST "repos/$R/pulls/$PR/ccr/$P" >/dev/null 2>&1 || { [ "$ACT" = ready ] && gh pr ready "$PR" -R "$R"; }; }
+WANT=$([ "$ACT" = ready ] && echo false || echo true)
+for i in 1 2 3; do
+  flip && break
+  [ "$(gh api "repos/$R/pulls/$PR" --jq .draft 2>/dev/null)" != "$WANT" ] || break
+  [ "$i" -lt 3 ] || { echo "改状态失败（CCR 路由和 gh 都不通，试了 3 次）"; exit 1; }
+  echo "ℹ️ 改状态没成功，重试 $i/2"; sleep "${NBQ_RETRY_SLEEP:-5}"
+done
 echo "✅ PR #$PR → $ACT"
