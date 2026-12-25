@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 通知权限多路核对（11-30 真机：设置里「允许通知」是开的，页面却弹「通知被关掉了」、点「我已打开」提示「还没检测到」）
 //   页面里 Notification.permission 读到 denied，但 permissions.query / pushManager.permissionState 说 granted：
 //   以「任一路说 granted」为准，不再弹被拒指引；真的都不是 granted 才弹，且指引里要提示「完全关闭再重新打开」。

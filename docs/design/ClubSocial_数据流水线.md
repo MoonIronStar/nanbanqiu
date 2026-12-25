@@ -50,4 +50,5 @@
 1. Supabase 正式项目 `nanbanqiu-au` → SQL Editor，运行（密码自己生成，不发给任何人）：`create role nbq_collector_login login password '…' in role nbq_collector;`
 2. 连接串照 `DB_URL` 的主机，用户名换成 `nbq_collector_login.<项目编号>`。
 3. GitHub 仓库 → Settings → Secrets and variables → Actions：新建 Secret `NBQ_SOCIAL_DB_URL_PROD` 填连接串（和看球用的那个分开）。
-4. 先手动运行 Actions → metrics → `watch: social-dry` 看报告，没问题再加变量 `NBQ_SOCIAL_WATCH_PROD=1`。
+4. Settings → Secrets and variables → Actions → Variables：新建 `NBQ_SOCIAL_WATCH_PROD`，值 `1`（正式库那一步只在有这个变量时跑，不加就试不到正式库连接串）。
+5. 立刻手动运行 Actions → metrics → `watch: social-dry`（只看不写）看报告；有问题就删掉变量。

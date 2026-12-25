@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 球局群聊可见范围·前台（#1616）：系统行（加入 / 退出）只在聊天室里画，不进最后一句 / 未读数；只剩一人输入框置灰且发不出；
 // 入口按聊天室存在显示；nbqFromMsg 认 sys_kind；读消息带 ?sys=1。直接调页面里的函数（demo 数据 + 手动塞 MSGS / PARTS），两端各跑一遍。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
