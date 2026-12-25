@@ -15,7 +15,7 @@ function aoGoers(k){const me=AOM.attend.includes(k)?aoUid():null,n=Math.max(+AOV
   return{n,ids,me}}
 const aoFace=(id,me)=>av(id===me?ME:aoUserOf(AOF.profiles,id));
 function aoSessPage(doc,k){const s=(doc.sessions||[]).find(x=>x&&x.key===k);if(!s)return '';const p=aoSessionParts(k),tm=p.night?s.nightTime:s.dayTime,on=AOM.attend.includes(k),past=aoPast(k);
-  return aoBar(aoSesShort(k),aoDayText(p.day)+(tm?' · '+tm+' 开场':''),on&&!past?`<button class="ao-inv" data-ao="invite" data-s="${esc(k)}">邀朋友</button>`:'')
+  return aoBar(aoSesShort(k),aoDayText(p.day)+(tm?' · '+tm+' 开场':past?'':' · 开场时间待官方公布'),on&&!past?`<button class="ao-inv" data-ao="invite" data-s="${esc(k)}">邀朋友</button>`:'')
     +aoWhoRow(k)+`${aoFeedBody()}
   ${on&&!past?aoComposeDock({session:k}):`<div class="ao-dock"><button class="ao-cta" data-ao="attend" data-s="${esc(k)}" aria-pressed="false"${past?' disabled':''}>${past?'已结束':'我要去这场'}</button></div>`}`}
 function aoWhoRow(k){const g=aoGoers(k);
@@ -57,3 +57,10 @@ aoClicks.swap=b=>{try{history.replaceState(null,'','#/ao/c/'+b.dataset.k)}catch(
 aoClicks.vback=()=>aoViewClose();
 aoClicks.vreload=()=>{AOV.state='loading';aoViewDraw();aoViewLoad()};
 aoClicks.vday=b=>{const d=b.dataset.d;try{history.replaceState(null,'','#/ao')}catch(_){}aoViewRoute();setTimeout(()=>AO_TO.day(d),50)};
+/* 登录 / 退出 / 换号之后：看球页开着就按新身份重读（#1854）。看球页比登录先画好（刷新、点链接进来），原来读的是未登录的样子就一直停着：
+ * 组页刷新后又显示「加入」、没有聊天，关注 / 我要去也不标。登录读入走 nbqApply，退出走 nbqClear，两处之后都核对一次身份。 */
+let AO_WHO=aoUid();
+function aoReWho(){const u=aoUid();if(u===AO_WHO)return;AO_WHO=u;if(!aoAt()||!AO.doc)return;   // 看球页没开：下次打开时 aoDraw 会按当时身份读
+  aoMine().catch(e=>console.error(e));aoFeedLoad().catch(e=>console.error(e));if(aoViewAt())aoViewLoad().catch(e=>console.error(e))}
+if(typeof nbqApply==='function'){const _aoAp=nbqApply;nbqApply=function(){const r=_aoAp.apply(this,arguments);setTimeout(aoReWho,0);return r}}
+if(typeof nbqClear==='function'){const _aoCl=nbqClear;nbqClear=function(){const r=_aoCl.apply(this,arguments);setTimeout(aoReWho,0);return r}}

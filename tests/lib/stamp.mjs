@@ -9,9 +9,10 @@ export function stampable(args) {
 }
 // 冒烟戳（#1572 C）：--smoke --changed=origin/main 全绿才盖，口径同 stampable 但只许 --smoke；只在「全量交 CI」的条件下被 pr_state 认（见 ADR）
 export const smokeStampable = args => !!args.smoke && stampable({ ...args, smoke: false });
-export function writeStamp(dir, name = 'nbq_changed_ok') {
+// expectTree = 开跑时的树：跑的过程中（含排队）又提交过 → 测的不是这个内容，不盖
+export function writeStamp(dir, name = 'nbq_changed_ok', expectTree = '') {
   const git = (...a) => execFileSync('git', a, { cwd: dir, encoding: 'utf8', env: cleanGitEnv() }).trim();
-  if (git('status', '--porcelain')) return false;
+  if (git('status', '--porcelain') || (expectTree && git('rev-parse', 'HEAD^{tree}') !== expectTree)) return false;
   fs.writeFileSync(path.resolve(dir, git('rev-parse', '--git-dir'), name), git('rev-parse', 'HEAD^{tree}') + '\n');
   return true;
 }

@@ -72,7 +72,7 @@ function initScript({ ts, seed }) {
 // settle 的统计：退出时打印一行（等了多少 / 原来要等多少），用来量 E2 省了多少
 const SETTLE = { n: 0, cap: 0, used: 0 };
 process.on('exit', () => { if (SETTLE.n) console.log(`[settle] ${SETTLE.n} 次，等了 ${(SETTLE.used / 1000).toFixed(1)}s（原来固定等 ${(SETTLE.cap / 1000).toFixed(1)}s）`) });
-const { watchSlow } = require('./slow_action.js');   // #1212 B2：记超过 5 秒的动作
+const { watchSlow, watchHang } = require('./slow_action.js');   // #1212 B2：记超过 5 秒的动作
 const ACTS = ['click', 'dblclick', 'tap', 'fill', 'type', 'press', 'check', 'uncheck', 'hover', 'focus', 'selectOption', 'setInputFiles', 'waitFor', 'waitForSelector', 'waitForFunction', 'textContent', 'innerText', 'getAttribute', 'inputValue', 'clear', 'dispatchEvent', 'scrollIntoViewIfNeeded', 'boundingBox'];
 const origLoad = Module._load;
 let patched = null;
@@ -121,13 +121,13 @@ Module._load = function (request, parent, isMain) {
     ctx.route(/^https?:\/\//, r => { if (process.env.NBQ_NET_TRACE) { try { const q = r.request(), u = new URL(q.url()); fs.appendFileSync(process.env.NBQ_NET_TRACE, [path.relative(NBQ_DIR, process.argv[1] || ''), q.method(), u.host, u.pathname].join('\t') + '\n') } catch (_) {} } r.abort() }).catch(() => {});
     noVendor(ctx);
     const np = ctx.newPage.bind(ctx);
-    ctx.newPage = async (...a) => { const p = wrapPage(await np(...a)); if (process.env.NBQ_KBARM === 'aria') kbArmCheck(p); return p };
+    ctx.newPage = async (...a) => { const p = wrapPage(await watchHang('context.newPage', np(...a))); if (process.env.NBQ_KBARM === 'aria') kbArmCheck(p); return p };
     return ctx;
   };
   const wrapBrowser = br => {
     const nc = br.newContext.bind(br), npg = br.newPage.bind(br);
     // 页面一律按墨尔本时区运行（和用户手机一致），不依赖跑测试那台机器的时区；脚本自己指定 timezoneId 时以脚本为准
-    br.newContext = async (o = {}, ...r) => wrapCtx(await nc({ timezoneId: process.env.NBQ_TZ || 'Australia/Melbourne', ...o }, ...r));
+    br.newContext = async (o = {}, ...r) => wrapCtx(await watchHang('browser.newContext', nc({ timezoneId: process.env.NBQ_TZ || 'Australia/Melbourne', ...o }, ...r)));
     br.newPage = async (opts = {}) => { const ctx = await br.newContext(opts); const p = await ctx.newPage(); return p };
     return br;
   };
@@ -135,7 +135,7 @@ Module._load = function (request, parent, isMain) {
   chromium.launch = async (opts = {}) => {
     const o = { ...opts };
     if (fs.existsSync(CHROMIUM)) o.executablePath = CHROMIUM; else delete o.executablePath;
-    return wrapBrowser(await m.chromium.launch(o));
+    return wrapBrowser(await watchHang('chromium.launch', m.chromium.launch(o)));
   };
   patched = Object.assign(Object.create(m), { chromium, devices: m.devices });
   return patched;
