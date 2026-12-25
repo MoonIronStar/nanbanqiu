@@ -616,7 +616,7 @@
 - **已实现的写法（11-12 起）**：对象 id 放在 JSON 里，不放路径（路由表是「方法 路径」精确匹配）；球友一律用会员编号 `no`，不暴露内部 id。下面是最初的规划写法，实现以 `server/admin/api.mjs` 的 ROUTES 为准。
 - 已实现 · 球友（#27 第 4 步）：GET /users/detail?no= · POST /users/status `{no,status,reason_code,reason,days?}` · POST /users/reset `{no,what,reason}` · POST /users/gender `{no,action,reason}` · POST /users/phone `{no,reason}`（编号→id 在后台角色的行级安全下查：限城市的管理员查不到别的城市 → 404）
 - 已实现 · 风险（#27 第 4 步）：GET /risk?view=open|watching|done · POST /risk/handle `{id,status,note?,watch_days?}` · GET /rules · POST /rules/set `{kind: risk|rate, rule, patch, reason}`（rate 的时间窗用秒 win_s）
-- 已实现 · 场边举报（#27 第 4 步）：GET /sideline/reports（按内容合并）· POST /sideline/hide `{kind: post|reply, id, hide, reason}`（隐藏时同事务把该内容的未处理举报标成已处理）· POST /sideline/dismiss `{kind,id}`；GET /reports 不再含场边举报。限城市：库函数按举报人城市判断举报、按发布城市判断内容，跨城时整笔 403 回滚
+- 已实现 · 场边举报（#27 第 4 步）：GET /sideline/reports（按内容合并）· POST /sideline/hide `{kind: post|reply, id, hide, reason}`（隐藏时同事务把该内容的未处理举报标成已处理）· POST /sideline/dismiss `{kind,id}`；GET /reports 不再含场边举报。限城市：场边内容和它的举报都按发布所在城市判断（#195，迁移 20270120）
 - 已实现 · 后台看球帖管理（一月看球 #1006 #22）：GET /admin/api/watch/posts?status=all|visible|hidden&session=&cursor=（report.handle；只列 scene 非空且未删除的帖子，每页 30，`next` 为下一页游标；限城市）。隐藏 / 恢复复用 POST /sideline/hide；GET /sideline/reports 每行多返 `scene`（看球帖 'ao27'、场边为 null），用于「看球」标
 - 已实现 · 管理员（#27 第 4 步）：GET /admins（owner）· POST /admins/update `{id, role?, disable?, reason}` · POST /admins/cities `{id, cities|null, reason}` · GET /audit?action=&before=（owner、运营；action 不带点 = 按类别）。新增管理员仍用 tools/admin_create.mjs（需迁移 20261114_admin_step4 补列读权限）
 - 已实现 · 城市（#27 第 4 步）：GET /cities（page.view）· POST /cities/status · POST /cities/set `{city, patch:{community_url|hashtag|center_label}, reason}`（city.manage）· POST /cities/waitlist（→ emails）· POST /cities/waitlist/done（city.waitlist）
@@ -651,7 +651,7 @@
 ### 10.5 城市（schema ㉔，地区扩展 R4）
 - **按城市授权**：`admin_users.cities`（空 = 全部城市；超级管理员一律全部）。会话 `admin_session_check` 返回 `cities`，后台页面据此默认筛选。
   - 读：球友、球局、球场三张表只显示负责的城市；统计函数（经过 `stat_cities`）只算负责的城市，给了不负责的城市返回空。其余明细表和汇总视图不按城市隔离。
-  - 写：处理类操作按对象的城市检查（球友 = 常用城市、举报 = 举报人、消息 = 发送人、球场、风险提醒 = 那位球友、城市本身），不负责 → 403 `admin_forbidden` detail=city；导出、改规则、管理管理员只有「全部城市」的人能做。
+  - 写：处理类操作按对象的城市检查（球友 = 常用城市、举报 = 举报人（场边内容的举报 = 内容发布城市）、消息 = 发送人、球场、风险提醒 = 那位球友、城市本身），不负责 → 403 `admin_forbidden` detail=city；导出、改规则、管理管理员只有「全部城市」的人能做。
   - 越权请求进审计（#45，迁移 20270119_admin_denied）：403 `admin_forbidden` 时接口层另开事务调 `admin_denied_note`，审计记 `denied`（权限名、接口名、IP）；同一人同一接口同一权限 1 分钟只记一条；记不上不影响返回。
 - GET /admin/api/cities → `admin_city_overview()`：每个城市的状态、试运行 / 正式开放时间、区、球场、球友、近 30 天球局、开放时通知我（登记 / 待通知）、检查清单。
 - **检查清单** `city_checklist(city)`：区 ≥ 20（试运行前）· 球场 ≥ 10（试运行前）· 时区 / 中心 / 网址 / 默认位置 / 话题（筹备前）· 当地社群链接（正式前）· 试运行满 14 天（正式前）。
