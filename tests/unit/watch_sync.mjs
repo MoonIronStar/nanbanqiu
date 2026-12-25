@@ -1,7 +1,7 @@
 // 官方场次 → 看球配置的 sessions / matches（server/watch/sync_schedule.mjs，#1419）：每条都是「坏输入红、好输入绿」。
 import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || path.join(HERE, '..', '..');
-const { planSync, sessionKey, matchId, configGap, inWindow, rehearseGate, rehearseShift } = await import(pathToFileURL(path.join(DIR, 'server/watch/sync_schedule.mjs')).href);
+const { planSync, sessionKey, matchId, configGap, inWindow, rehearseGate, rehearseShift, withPreset } = await import(pathToFileURL(path.join(DIR, 'server/watch/sync_schedule.mjs')).href);
 const { checkContent } = await import(pathToFileURL(path.join(DIR, 'server/watch/content.mjs')).href);
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const live = () => ({ event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17', end: '2027-01-31' }, players: [{ key: 'sinner', name: '辛纳', latin: 'Sinner' }, { key: 'zheng', name: '郑钦文', latin: 'Zheng' }],
@@ -72,4 +72,13 @@ const sh = rehearseShift(y26, '2027-01-17');
 T('平移：往年正赛首日对到今年正赛首日（同为周日），时间不变、日期跨月也对', sh.days === 364 && sh.matches.map(m => m.date).join() === '2027-01-11,2027-01-17,2027-01-31,2027-01-18' && sh.matches[1].session_start_iso === '2027-01-17T19:00:00+11:00' && sh.matches[2].session_start_iso === '2027-01-31T19:30:00+11:00' && sh.matches[3].session_start_iso === null, sh);
 T('平移不改原数据', y26.matches[0].date === '2026-01-12');
 T('往年没有正赛数据 → 报错', (() => { try { rehearseShift({ matches: [y26.matches[0]] }, '2027-01-17'); return false } catch { return true } })());
+// 预置场次自动补进线上版（夜场不用再人手粘贴）：只加线上没有的键，已有场次一个字不动，赛期外的不加，补完能过发布校验、再补一次没有变化
+const { buildSessions } = await import(pathToFileURL(path.join(DIR, 'docs/design/ao2027/to_content.mjs')).href);
+const preset = buildSessions(), onlineDay = live(); onlineDay.sessions = preset.filter(x => x.key.endsWith(':d') && x.key >= '2027-01-11').map(x => ({ ...x, dayTime: x.key === '2027-01-18:d' ? '11:00' : undefined }));
+onlineDay.sessions[8].stage = '手改阶段';
+const wp = withPreset(onlineDay, preset.concat({ key: '2027-02-05:n', stage: 'x' }));
+T('预置：补上线上缺的 15 个夜场，赛期外的不加', wp.added.length === 15 && wp.added.every(k => k.endsWith(':n')) && !wp.added.includes('2027-02-05:n'), wp.added);
+T('预置：已有场次原样（手改的阶段、时间不动），按键排序，能过发布校验', wp.doc.sessions.find(x => x.key === onlineDay.sessions[8].key).stage === '手改阶段' && wp.doc.sessions.find(x => x.key === '2027-01-18:d').dayTime === '11:00' && wp.doc.sessions.map(x => x.key).join() === [...wp.doc.sessions.map(x => x.key)].sort().join() && checkContent(wp.doc).length === 0, checkContent(wp.doc));
+T('预置：不改原文档；再补一次 → 没有要加的', onlineDay.sessions.length === 21 && withPreset(wp.doc, preset).added.length === 0 && withPreset(wp.doc, preset).doc === wp.doc);
+T('预置：补完再走官方同步，夜场按键合并补时间', run(wp.doc, [M('MS101'), M('WS201', { session: 'Night session', session_start_iso: '2027-01-18T19:00:00+11:00' })]).doc?.sessions.filter(x => x.key === '2027-01-18:n').map(x => x.nightTime).join() === '19:00');
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
