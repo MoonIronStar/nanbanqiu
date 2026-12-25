@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
-const ctx = vm.createContext({ Map, Array, isFinite, Object, Date, Math, String }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0630-社交夜_规则.js'), 'utf8') + ';Object.assign(this,{snCan,snAct,snPrices,snSite,snFixBody,snBadText,snPublicHoliday,snDotDay,snHoliday,SN_SCHOOL,SN_AFL,SN_FMT,snListed,snPick,snTags,snMin,snGroup,snWalkIn,snWord,snWord2,snEnd,snPhase,snTag,snShow,snPins,snFee,snKm,SN_KIND,SN_ACC,SN_VIS,SN_LEVEL,SN_AUD,SN_INC})', ctx);   // const 不挂到沙盒上，手动露出
+const ctx = vm.createContext({ Map, Array, isFinite, Object, Date, Math, String }); vm.runInContext(fs.readFileSync(path.join(DIR, 'src/shared/script/0630-社交夜_规则.js'), 'utf8') + ';Object.assign(this,{snCan,snAct,snPrices,snSite,snFixBody,snBadText,snPublicHoliday,snDotDay,snHoliday,SN_SCHOOL,SN_AFL,SN_FMT,snListed,snPickRows,snTags,snMin,snGroup,snWalkIn,snWord,snWord2,snEnd,snPhase,snTag,snShow,snPins,snFee,snKm,SN_KIND,SN_ACC,SN_VIS,SN_LEVEL,SN_AUD,SN_INC})', ctx);   // const 不挂到沙盒上，手动露出
 const R = ctx, H = s => R.snMin(s), D = '2026-12-22', TM = '2026-12-23';
 const it = (no, o) => ({ no, date: D, start: '19:30', end: '21:30', access: 'drop_in', visitors: 'yes', fresh: 'fresh', km: 2, venue: { id: 'v' + no }, ...o });
 const M = it(1), P = it(2, { start: '19:00', end: null, km: 6 }), C = it(3, { access: 'booking', km: 22 }), A = it(4, { visitors: 'no', start: '17:30', end: '19:30', km: 18 });
@@ -19,10 +19,10 @@ T('只给会员 / 能不能去没写 / 没写开始时间的不列；要报名�
 const O = x => ({ x, dist: x.km }), nos = l => l.map(o => o.x.no).join();
 const BIG = [O(it(1, { km: 9 })), O(it(2, { km: 1, start: '20:00' })), O(it(3, { km: 2, access: 'booking', start: '18:00' })), O(it(4, { km: 3 })), O(it(5, { km: 4 })), O(it(6, { km: 30 }))];
 const at = now => BIG.map(o => ({ ...o, c: { today: D, now: H(now) } }));
-T('默认露出 2 场，按时间排；其余几家记在 hidden', (() => { const p = R.snPick(at('12:00')); return p.rows.length === 6 && nos(p.peek) === '3,4' && p.hidden === 4 })(), nos(R.snPick(at('12:00')).peek));
-T('露出的优先没开始的，不够再补已开始的（仍按时间排）', nos(R.snPick(at('18:30')).peek) === '4,5' && nos(R.snPick(at('19:45')).peek) === '3,2', [nos(R.snPick(at('18:30')).peek), nos(R.snPick(at('19:45')).peek)]);
-T('总共不超过 3 场：全露，没有「另外」', (() => { const p = R.snPick(BIG.slice(0, 3)); return p.peek.length === 3 && p.hidden === 0 })());
-T('组里全部按开始时间排；同一家两场算一家', (() => { const p = R.snPick([O(it(7, { venue: { id: 'v1' }, start: '21:00' })), O(M)]); return p.clubs === 1 && p.rows.length === 2 && p.rows[1].x.no === 7 })());
+T('默认露出 2 场，按时间排；其余几家记在 hidden', (() => { const p = R.snPickRows(at('12:00')); return p.rows.length === 6 && nos(p.peek) === '3,4' && p.hidden === 4 })(), nos(R.snPickRows(at('12:00')).peek));
+T('露出的优先没开始的，不够再补已开始的（仍按时间排）', nos(R.snPickRows(at('18:30')).peek) === '4,5' && nos(R.snPickRows(at('19:45')).peek) === '3,2', [nos(R.snPickRows(at('18:30')).peek), nos(R.snPickRows(at('19:45')).peek)]);
+T('总共不超过 3 场：全露，没有「另外」', (() => { const p = R.snPickRows(BIG.slice(0, 3)); return p.peek.length === 3 && p.hidden === 0 })());
+T('组里全部按开始时间排；同一家两场算一家', (() => { const p = R.snPickRows([O(it(7, { venue: { id: 'v1' }, start: '21:00' })), O(M)]); return p.clubs === 1 && p.rows.length === 2 && p.rows[1].x.no === 7 })());
 T('有下午 5 点前开始的说「今天」，都在晚上说「今晚」', R.snWord([it(9, { start: '09:00' })]) === '今天' && R.snWord([M, P]) === '今晚');
 const pins = R.snPins([M, it(7, { venue: { id: 'v1' }, start: '21:00' }), C]);
 T('图钉：同一家两场合成一个，写最早时间；有能直接去的就是绿色', pins.length === 2 && pins[0].xs.length === 2 && pins[0].start === '19:30' && pins[0].go === true && pins[1].go === false);

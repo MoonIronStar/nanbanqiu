@@ -7,7 +7,7 @@ const snFixDirty=()=>!!SNF.s&&!SNF.done&&!!snFixBody(SNF.f,SNF.s);
 const SN_ERR={venue_suggest_limit:'你最近提得有点多（同一场 30 天 3 次、每天 5 次），过几天再来。',venue_flag_limit:'今天报得有点多，明天再来。',venue_new_account:'新注册 24 小时内还不能提更正，明天再来。',
   social_off:'更正功能暂时关闭了，稍后再试。',message_link:'文字里不要带网址。',note_contact:'不要写手机号或邮箱。',network:'没发出去，网络不太好。内容还在，再点一次。'};
 const SN_JOINW={go:'直接去',ask:'要先报名',members:'只给会员'};
-function snFixOpen(){const D=SN.d,s=D.s;if(!s||!s.venue)return;if(SNF.no!==D.no||SNF.done)Object.assign(SNF,{no:D.no,f:snFixBlank(),open:{},err:'',done:false});SNF.s=Object.assign({},s,{no:D.no});SNF.pushed=true;location.hash='#/social/'+D.no+'/fix';snSync()}
+function snFixOpen(){const D=SN.d,s=D.s;if(!s||!s.venue)return;if(SNF.no!==D.no||SNF.done)Object.assign(SNF,{no:D.no,f:snFixBlank(),open:{},err:'',done:false});SNF.s=Object.assign({},s,{no:D.no});SNF.pushed=true;location.hash='#/social/'+D.no+'/fix';snRouteSync()}
 function snFixNow(){const s=SNF.s,r=snOneRule(s),p=snPrices(s).map(x=>x[0]+' '+x[1]).join('，');
   return{time:(s.times||[]).map(t=>(t.repeat==='weekly'?'每周'+(t.dow||[]).map(d=>'一二三四五六日'[d-1]).join('、'):t.on_date||'每月')+' '+[t.start,t.end].filter(Boolean).join('–')).join('；'),
     place:[s.venue.name,s.venue.suburb].filter(Boolean).join('，'),fee:p,join:SN_JOINW[snJoinNow(s)]||''}}
@@ -34,7 +34,7 @@ const snFixCan=()=>!SNF.busy&&snFixDirty()&&!['place','when','note'].some(k=>snB
 function snFixDraw(){const el=document.getElementById('snForm');if(!el)return;const q=el.querySelector('.csn-form'),top=q?q.scrollTop:0;el.innerHTML=snFixHTML();const n=el.querySelector('.csn-form');if(n)n.scrollTop=top}
 // 地址变了：进 / 出表单。有改动时返回先问
 function snFixSync(){const el=document.getElementById('snForm'),at=snAt();if(!el)return;
-  if(at&&at.fix){if(SNF.no!==at.no||!SNF.s){history.replaceState(null,'',location.pathname+location.search+'#/social/'+at.no);return snSync()}if(el.hidden){el.hidden=false;snFixDraw()}return}
+  if(at&&at.fix){if(SNF.no!==at.no||!SNF.s){history.replaceState(null,'',location.pathname+location.search+'#/social/'+at.no);return snRouteSync()}if(el.hidden){el.hidden=false;snFixDraw()}return}
   if(el.hidden)return;if(SNF.pushed&&at&&at.no===SNF.no&&snFixDirty()&&!SNF.leaving&&!confirm('放弃这次填写？'))return history.forward();
   if(at&&snFixDirty())Object.assign(SNF,{f:snFixBlank(),open:{},err:''});SNF.leaving=false;SNF.pushed=false;el.hidden=true;el.innerHTML=''}
 function snFixInput(e){const t=e.target.closest&&e.target.closest('#snForm [data-fix]');if(!t||!SNF.f)return;const f=SNF.f,k=t.dataset.fix;

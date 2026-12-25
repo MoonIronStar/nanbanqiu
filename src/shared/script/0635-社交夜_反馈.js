@@ -23,4 +23,4 @@ const SN_SEEN=new Set();let snSeenNo=null;
 if(NBQ_SOCIAL_ON){
   addEventListener('click',snTrackClick,true);
   const _g=snGroupHTML;snGroupHTML=function(off,list){const k=snDateAt(snClock(),off);if(!SN_SEEN.has(k)){SN_SEEN.add(k);snTrk('social_list',{off,n:list.length})}return _g.apply(this,arguments)};
-  const _s=snSync;snSync=function(){const r=_s.apply(this,arguments),at=snAt(),no=at&&at.no;if(no&&no!==snSeenNo)snTrk('social_open',{no,via:SN.pushed?'app':'link'});snSeenNo=no||null;return r}}
+  const _s=snRouteSync;snRouteSync=function(){const r=_s.apply(this,arguments),at=snAt(),no=at&&at.no;if(no&&no!==snSeenNo)snTrk('social_open',{no,via:SN.pushed?'app':'link'});snSeenNo=no||null;return r}}

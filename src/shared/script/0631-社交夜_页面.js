@@ -71,7 +71,7 @@ function snOn(off){if(!NBQ_SOCIAL_ON)return[];if(!SN.busy&&snStale())setTimeout(
   return snItems().filter(x=>x.date===date&&snListed(x,c.today,c.now)).map(x=>{const v=x.venue||{},at=isFinite(v.lat)&&isFinite(v.lng)&&v.lat!=null;
     return{x,c,dist:at&&typeof LOC!=='undefined'&&LOC?km({lat:+v.lat,lng:+v.lng},LOC):x.km==null?null:+x.km}}).filter(o=>o.dist==null||o.dist<=F.radius)}
 // 当天的 Club Social。默认：这天没有球友局才露两场，有球友局只留标题；「收起」= 一场都不露；手动展开 / 收起按天记
-function snGroupHTML(off,list,draw){const p=snPick(list),key=snDateAt(snClock(),off),set=SN.fold.get(key);
+function snGroupHTML(off,list,draw){const p=snPickRows(list),key=snDateAt(snClock(),off),set=SN.fold.get(key);
   const busy=api.list().some(c=>dOff(c.start)===off&&!c.past),shown=set===true?p.rows:set===false||busy?[]:p.peek,all=shown.length===p.rows.length;
   const hd=shown.length?snHoliday(key):null,label=all?'收起':shown.length?(p.hidden?'另外 '+p.hidden+' 家':'另外 '+(p.rows.length-shown.length)+' 场'):'展开';
   return `<div class="csn-hd"><b>Club Social</b><span>${p.clubs} 家${snFiltered()?' · 不受筛选影响':''}</span></div>${hd&&hd.school?`<p class="csn-holline">${SN_HOLIC}<span>学校假期到 ${snMD(hd.school)}，场次可能有变</span></p>`:''}${shown.map(draw).join('')}<button class="morebtn csn-more" data-csn-fold="${key}" aria-expanded="${all}">${label}<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>`}
@@ -148,14 +148,14 @@ function snHolNote(h,date,phone,href){if(!h.pub)return `<div class="csn-hol scho
 // 有单场记录时以它为准：停办写「这天停办」，不再写「可能」
 const snOffNote=(date,note)=>`<div class="csn-hol off">${SN_HOLIC}<p><b>${snMD(date)}这天停办</b>${note?esc(note):''}</p></div>`;
 // ---- 地址与进出 ----
-function snSync(){const pg=document.getElementById('snPage');if(!pg)return;let at=snAt();
+function snRouteSync(){const pg=document.getElementById('snPage');if(!pg)return;let at=snAt();
   if(at&&!at.no){try{history.replaceState(null,'',location.pathname+location.search+'#/')}catch(_){}at=null}   // #/social = 发现页
   pg.hidden=!at;document.documentElement.classList.toggle('csn-on',!!at);
   if(!at){SN.pushed=false;snFixSync();return}
   snLoad();if(SN.d.no!==at.no)snLoadOne(at.no);else snDraw();snFixSync()}
-function snDrop(){try{history.replaceState(null,'',location.pathname+location.search+'#/')}catch(_){}snSync()}
+function snDrop(){try{history.replaceState(null,'',location.pathname+location.search+'#/')}catch(_){}snRouteSync()}
 function snLeave(){if(SN.pushed){SN.pushed=false;history.back()}else snDrop()}
-function snOpen(no){if(!NBQ_SOCIAL_ON||!no)return;if(!snAt())SN.pushed=true;location.hash='#/social/'+no;snSync()}
+function snOpen(no){if(!NBQ_SOCIAL_ON||!no)return;if(!snAt())SN.pushed=true;location.hash='#/social/'+no;snRouteSync()}
 // 每分钟：发现页和详情里「已开始 / 结束」跟着变。只在标签页在前台时；内容没变就不重画（详情读到一半不跳顶）
 const snSig=()=>{const c=snClock();return SN.state!=='ok'?SN.state:[c.today,...snItems().filter(x=>x.date===c.today&&snListed(x,c.today,c.now)).map(x=>x.no+snTag(x,c.now))].join(',')};
 function snMinute(){if(document.hidden)return;const g=snSig();if(g===SN.sig)return;SN.sig=g;snKeepScroll(snRedraw)}
@@ -173,4 +173,4 @@ function snKey2(e){if(e.key==='Escape'&&snAt()&&!document.querySelector('.mbg.on
 /* 外壳调用：host 挂载点。出错不能挡首页。 */
 function snStart(host){if(!NBQ_SOCIAL_ON)return;
   try{const p=document.createElement('div');p.id='snPage';p.className='csn-page';p.hidden=true;p.innerHTML='<div class="csn-scrim" data-csn="close"></div><div class="csn-det" id="snDet" role="dialog" aria-label="活动详情" hidden></div>';host.appendChild(p);snFixStart(p);
-    document.addEventListener('click',snClick);addEventListener('hashchange',snSync);document.addEventListener('visibilitychange',snVis);document.addEventListener('keydown',snKey2);snLocWatch();snTick();snSync()}catch(e){console.error(e)}}
+    document.addEventListener('click',snClick);addEventListener('hashchange',snRouteSync);document.addEventListener('visibilitychange',snVis);document.addEventListener('keydown',snKey2);snLocWatch();snTick();snRouteSync()}catch(e){console.error(e)}}

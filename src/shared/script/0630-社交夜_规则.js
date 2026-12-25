@@ -22,7 +22,7 @@ const snListed=(x,today,now)=>!!x&&snGroup(x)!=='no'&&snMin(x.start)!=null&&x.fr
 const SN_PEEK=2;   // Club Social 默认露出几场；总数只多 1 场时全露（不出现「另外 1 家」）
 // 当天的 Club Social 组（list = [{x, c, dist}]）：rows 按时间排；peek = 默认露出的（没开始的优先，仍按时间排）；
 // clubs = 几家；hidden = 露出的之外还有几家（0 = 只剩同几家的别的场次）
-function snPick(list){const rows=(list||[]).slice().sort((a,b)=>snSort(a.x,b.x)),club=o=>(o.x.venue&&o.x.venue.id)||('n'+o.x.no);
+function snPickRows(list){const rows=(list||[]).slice().sort((a,b)=>snSort(a.x,b.x)),club=o=>(o.x.venue&&o.x.venue.id)||('n'+o.x.no);
   const on=o=>!!o.c&&o.x.date===o.c.today&&snPhase(o.x,o.c.now)==='live';
   const first=rows.filter(o=>!on(o)).concat(rows.filter(on)).slice(0,SN_PEEK),peek=rows.length>SN_PEEK+1?rows.filter(o=>first.includes(o)):rows;
   const clubs=new Set(rows.map(club)).size;return{rows,peek,clubs,hidden:clubs-new Set(peek.map(club)).size}}
