@@ -22,7 +22,8 @@ case "$*" in
   *"/local-tests.yml/runs"*) echo "lookup $*" >> "$LOG"; if [ -n "$RUNS_FOR" ]; then case "$*" in *"@$RUNS_FOR\\""*) ;; *) exit 0;; esac; fi; printf '%b' "$RUNS";;
   *"/files"*) [ "$FILES" = fail ] && exit 1; printf '%s\\n' $FILES;;
   *"/comments"*) echo "comment $*" >> "$LOG";;
-  *"/ccr/"*) echo ready >> "$LOG";;
+  *"/ccr/"*) [ -z "$FLAKY" ] || exit 1; echo ready >> "$LOG";;
+  "pr ready"*) echo try >> "$LOG"; [ "$(grep -c '^try$' "$LOG")" -gt "$FLAKY" ] || kill -ABRT $$; echo ready >> "$LOG";;
   *"/git/ref/"*|*"/compare/"*) echo 0;;
   *) printf 'feat\\ttrue\\topen\\tfalse\\t%s\\n' "$SHA";;
 esac
@@ -53,6 +54,10 @@ esac
   fs.rmSync(path.join(wt, 'dirty'));
   T('worktree 里能盖戳', writeStamp(wt) === true && fs.existsSync(stamp));
   r = ready(); T('有当前提交的戳：放行', passed(r) && !/comment/.test(r.log), r);
+  // 12-25：gh pr ready 偶发 Abort trap: 6，整个落地中止 → 有界重试
+  const tries = r => (r.log.match(/^try$/mg) || []).length;
+  r = ready({ FLAKY: '1', NBQ_RETRY_SLEEP: '0' }); T('改状态崩一次 → 重试后放行', passed(r) && tries(r) === 2, r);
+  r = ready({ FLAKY: '9', NBQ_RETRY_SLEEP: '0' }); T('一直崩 → 试 3 次后停，说改状态失败', r.st !== 0 && tries(r) === 3 && /改状态失败/.test(r.out), r);
   // 12-15（#1407 反复落后 main）：头提交是「干净合并 main」→ 沿用第一父提交的绿色代跑；main 这侧同改了本分支的文件 / 不是合并 main 就不认
   const C = Array.from({ length: 10 }, (_, i) => 'l' + i).join('\n') + '\n';
   put('src/c.js', C); git(w, 'add', '-A'); git(w, 'commit', '-qm', 'c'); git(wt, 'merge', '-q', '--no-edit', 'main');
@@ -73,7 +78,7 @@ esac
   const full = { changed: 'origin/main' };
   T('完整相关测试（可跳 visual / pg）能盖戳', stampable(full) && stampable({ ...full, skip: 'pg,visual' }));
   T('缩小过的跑法不盖戳', [{ changed: 'HEAD~1' }, { changed: true }, { ...full, grep: 'x' }, { ...full, only: 'unit' }, { ...full, shard: '1/4' }, { ...full, fast: true }, { ...full, skip: 'frontend' }, {}].every(a => !stampable(a)));
-  T('run_all 真的接了盖戳', /if \(!nFail && stampable\(args\)\) writeStamp\(DIR\)/.test(fs.readFileSync(path.join(ROOT, 'tests/run_all.mjs'), 'utf8')));
+  T('run_all 真的接了盖戳', /if \(!nFail && stampable\(args\)\) writeStamp\(DIR, 'nbq_changed_ok', START_TREE\)/.test(fs.readFileSync(path.join(ROOT, 'tests/run_all.mjs'), 'utf8')));
   const L = [{ id: 'pg/a', suite: 'pg' }, { id: 'frontend/e2e', suite: 'frontend', db: true }, { id: 'unit/a', suite: 'unit' }];
   const split = (o = {}) => splitNoDb(L, { args: full, ci: false, ready: false, ...o });
   T('本机无数据库：--changed 只跳要数据库的项', split().run.map(t => t.id).join() === 'unit/a' && split().skipped.join() === 'pg/a,frontend/e2e', split());

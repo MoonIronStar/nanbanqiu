@@ -4,7 +4,7 @@
 //   推送服务和邮件服务从外面传进来（adapters.mjs 是真实的 Web Push / Resend；测试用假的）：
 //     push.send({endpoint, p256dh, auth, platform}, payload) → {status}（201 成功；404 / 410 订阅失效；其他 = 失败）
 //     mail.send({to, subject, text, unsubscribe}) → {id}；onEmailEvent() 处理退信 / 投诉回调
-import { RETRY_WINDOW_MS, RETRY_GAP_MS, transientStatus, priority, quietUntil, staleReason, pickChannels, emailPlan, pushText, emailSubject, EMAIL_RANK, EMAIL_MERGE_MS, EMAIL_DAILY_CAP, MERGE_REQ_MS, localDay, MAP_KINDS } from './rules.mjs';
+import { RETRY_WINDOW_MS, PROACTIVE, RETRY_GAP_MS, transientStatus, priority, quietUntil, staleReason, pickChannels, emailPlan, pushText, emailSubject, EMAIL_RANK, EMAIL_MERGE_MS, EMAIL_DAILY_CAP, MERGE_REQ_MS, localDay, MAP_KINDS } from './rules.mjs';
 import { CANONICAL_ORIGIN } from '../site_route.mjs';
 
 const ts = t => new Date(t).toISOString();
@@ -73,7 +73,7 @@ async function queueEmail(db, n, ctx, plan, now) {
 }
 
 // 处理到期的通知
-export async function dispatch(pool, { push, now = Date.now(), limit = 200, version = null, maxAgeMs } = {}) {   // maxAgeMs：只给测试用（模拟时钟和数据库真时钟对不上时放开「过久不补推」）
+export async function dispatch(pool, { push, now = Date.now(), limit = 200, version = null, maxAgeMs, proactiveCap = 0 } = {}) {   // maxAgeMs：只给测试用（模拟时钟和数据库真时钟对不上时放开「过久不补推」）
   const db = await pool.connect(); const stats = { delivered: 0, deferred: 0, stale: 0, merged: 0, emailQueued: 0, errors: 0, retried: 0 };
   try {
     await db.query('begin'); await db.query('set local role nbq_service');
@@ -92,6 +92,12 @@ export async function dispatch(pool, { push, now = Date.now(), limit = 200, vers
       // ⑥ 过时的不提醒（收件箱照常保留）
       const st = staleReason(n, ctx, now);
       if (st) { await deliver(db, n.id, 'none', 'stale:' + st, null, now); await done(n, now); stats.stale++; return }
+      // 主动类每人每天上限（收件人常用城市的自然日，只数推到设备上的）：超了只进消息列表
+      if (proactiveCap > 0 && PROACTIVE.has(n.kind)) {
+        const sent = (await db.query(`select distinct x.id, d.at from notifications x join notification_deliveries d on d.notification_id=x.id
+            where x.user_id=$1 and x.kind::text = any($2) and d.channel::text like 'push%' and d.at > $3`, [n.user_id, [...PROACTIVE], ts(now - 36 * 36e5)])).rows.filter(r => localDay(+r.at, ctx.userTz) === localDay(now, ctx.userTz));
+        if (new Set(sent.map(r => String(r.id))).size >= proactiveCap) { await deliver(db, n.id, 'none', 'daily_cap', null, now); await done(n, now); stats.stale++; return }
+      }
       // ⑦ 同一局的申请 10 分钟内只推一次
       if (n.kind === 'request') {
         const recent = (await db.query(`select 1 from notifications x join notification_deliveries d on d.notification_id=x.id
