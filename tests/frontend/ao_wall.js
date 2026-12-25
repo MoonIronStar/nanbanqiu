@@ -90,6 +90,33 @@ const json = (b, status) => ({ status: status || 200, contentType: 'application/
     T(f + ' 服务端关着：说明白、赛程照常', /暂时关闭/.test(await p.innerText('#aoWall')));
     await p.context().close();
   }
+  // 发现页看球大入口的现场小图（只有手机端有入口卡）：赛期、开关开、今天有照片 → 最新 3 张，打码的不上；开关关 / 读失败 → 什么都不加
+  {
+    const HTML = fs.readFileSync(path.join(DIR, '南伴球_PWA.html')), NOW = new Date('2027-01-20T14:00:00+11:00').getTime();
+    const home = async (wall, o = {}) => {
+      const ctx = await b.newContext({ viewport: { width: 375, height: 800 } });
+      await ctx.addInitScript(([t, w]) => { const D = Date.now; const d0 = D(); Date.now = () => t + (D() - d0); localStorage.setItem('nbq_ff_ao', '1'); if (w) localStorage.setItem('nbq_ff_ao_wall', '1') }, [NOW, wall]);
+      const p = await ctx.newPage(); p.on('pageerror', x => errs.push('entry ' + x.message)); p.walls = 0;
+      await p.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML }));
+      for (const h of ['cdnjs.cloudflare.com', 'basemaps.cartocdn.com', '*.supabase.co']) await p.route('https://' + h + '/**', r => r.abort());
+      await p.route('https://img.test/**', r => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg(COL[0]) }));
+      const list = [post(1, { photos: [{ t: 'https://img.test/1', w: 800, h: 1000, state: 'blurred' }] }), post(2), post(3), post(4), post(5)];
+      await p.route('**/api/watch/wall**', r => { p.walls++; return r.request().url().includes('/head') ? r.fulfill(json({ v: '1', today: 5 }, o.status)) : r.fulfill(json({ posts: list, next: null, profiles: PROFILES }, o.status)) });
+      await p.goto('https://nanbanqiu.test/'); await p.settle(1500); return p };
+    let p = await home(true);
+    const th = await p.$$eval('.ao-entry .ao-th img', l => l.map(e => e.getAttribute('src')));
+    T('发现页入口：赛期有照片 → 3 张小图、跳过打码的', th.length === 3 && !th.includes('https://img.test/1'), th);
+    T('发现页入口：写明今天张数', /现场今天 5 张/.test(await p.innerText('.ao-entry')));
+    T('发现页入口：小图不撑宽', await p.$eval('.ao-entry', e => e.scrollWidth <= e.clientWidth + 1));
+    if (SHOT) await p.screenshot({ path: `${SHOT}/entry-thumbs.png`, clip: { x: 0, y: 0, width: 375, height: 260 } });
+    await p.context().close();
+    p = await home(false);
+    T('发现页入口：开关关 → 不加小图、不读墙', !(await p.$('.ao-entry .ao-th')) && p.walls === 0, p.walls);
+    await p.context().close();
+    p = await home(true, { status: 403 });
+    T('发现页入口：服务端关着 → 不加小图、入口照常', !(await p.$('.ao-entry .ao-th')) && !!(await p.$('.ao-entry')));
+    await p.context().close();
+  }
   T('页面没有脚本错误', !errs.length, errs.slice(0, 3));
   await b.close();
   console.log(`ao_wall: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
