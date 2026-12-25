@@ -215,4 +215,20 @@ T('depsOf：「依赖 PR：无」/ 没写 / 空 → 没有依赖；多个去重'
   T('拆分提示：每 PR 一个去重键、@作者、写明默认方案', (b => b.includes('<!-- ' + splitKey(P()) + ' -->') && b.includes('@MDD1102') && /默认方案/.test(b))(splitText(P({ ahead: 9 }), ['9 个提交（> 8）'])) && /本周内合掉/.test(splitText(P(), ['已存活 30 小时（> 24）'])));
   const row = (p) => ({ p, c: classify(p, NOW) });
   T('看板：该拆的 PR 在原因格里标 ✂️，机器人的 PR 不标', /✂️该拆：9 个提交/.test(render([row(P({ ahead: 9 }))], NOW)) && !/✂️/.test(render([row(P({ ahead: 9, author: 'dependabot[bot]' }))], NOW)) && !/✂️/.test(render([row(P())], NOW))); }
+// 12-25 合并机器人（复盘 §11 T1）：先演练；真合并要仓库变量 + 人的令牌两样都在；GITHUB_TOKEN 不给 contents 写；合并前必过 pr_merge.sh --check
+{ const wf = fs.readFileSync(new URL('../../.github/workflows/collab-board.yml', import.meta.url), 'utf8');
+  const a = wf.indexOf('\n  automerge:'), job = a > 0 ? wf.slice(a, wf.indexOf('\n  # ', a + 5)) : '';
+  T('合并机器人：作业存在，只在 tests 成功或手动时跑', /workflow_run\.name == 'tests' && github\.event\.workflow_run\.conclusion == 'success'/.test(job));
+  T('合并机器人：GITHUB_TOKEN 只读代码（contents: read，不给 write）', /contents: read/.test(job) && !/contents: write/.test(job));
+  T('合并机器人：只认带「自动合并」标签、非草稿的 PR', /draft==false/.test(job) && /自动合并/.test(job));
+  T('合并机器人：先 pr_merge.sh --check，没过就跳过', job.indexOf('pr_merge.sh "$n" --check') > 0 && job.indexOf('pr_merge.sh "$n" --check') < job.indexOf('GH_TOKEN="$MERGE_TOKEN" bash tools/pr_merge.sh "$n"'));
+  T('合并机器人：真合并要 NBQ_AUTOMERGE=on 且有 NBQ_MERGE_TOKEN，否则只演练回帖', /\[ "\$AUTOMERGE" = on \] && \[ -n "\$MERGE_TOKEN" \]/.test(job) && /演练/.test(job));
+  T('合并机器人：只看这次 tests 测的提交（头提交对不上就跳过）', /\[ "\$sha" = "\$RUN_SHA" \]/.test(job));
+  T('合并机器人：不检出 PR 代码（checkout 不带 ref）', !/ref:/.test(job)); }
+// 12-25（§11.7）：要复核的 PR，CI 在跑时球就给复核（和 CI 同时做）；不要复核的照旧「CI 在跑」；复核已过 / 要改的照旧
+{ const pend = { tests: 'pending', fast: 'ok' };
+  T('12-25 要复核 + CI 在跑 → 球在复核，写明可以同时做', (c => c.ball === 'review' && /CI 在跑，复核可以同时做/.test(c.reason))(classify(base({ level: 'review', ci: pend }), NOW)));
+  T('12-25 不要复核 + CI 在跑 → 照旧等 CI', classify(base({ level: 'self', ci: pend }), NOW).ball === 'ci');
+  T('12-25 复核已过 + CI 在跑 → 等 CI', classify(base({ level: 'review', review: 'pass', ci: pend }), NOW).ball === 'ci');
+  T('12-25 草稿要复核 → 仍是作者（草稿不派复核）', classify(base({ level: 'review', ci: pend, draft: true }), NOW).ball === 'author'); }
 console.log(`collab_board: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
