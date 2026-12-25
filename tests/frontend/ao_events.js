@@ -55,6 +55,20 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await p.evaluate(() => aoDrop()); await p.settle(300);
     await p.evaluate(() => { location.hash = '#/ao'; aoSync() }); await p.settle(300);
     { const o = await evs(p, 'ao_open'); T(f + ' 退出后再进：再记一次 ao_open', o.length === 2, o); }
+    // 现场墙（开关打开时）：切到「现场」记 page=wall，大图 / 放映各记一次；送球记 ao_wall_ball，不带照片号
+    await ctx.addInitScript(() => localStorage.setItem('nbq_ff_ao_wall', '1'));
+    const WP = { id: '00000000-0000-4000-8000-000000000001', user_id: 'u2', body: '', balls: 0, replies: 0, publish_at: new Date(NOW.getTime() - 60e3).toISOString(), photos: [{ t: 'https://img.test/1', url: 'https://img.test/1', w: 800, h: 1000 }] };
+    await ctx.route('**/api/watch/wall**', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r.request().url().includes('/head') ? { v: '1', today: 1 } : { posts: [WP], next: null, profiles: {} }) }));
+    await ctx.route('https://img.test/**', r => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="10"/>' }));
+    const q = await open();
+    await q.click('.aow-seg [data-k="live"]'); await q.settle(600);
+    { const v = (await evs(q, 'ao_view')).pop(); T(f + ' 现场墙：切到「现场」记 ao_view page=wall', v && v.page === 'wall', v); }
+    await q.evaluate(id => aowOpen('#/ao/i/' + id), WP.id); await q.settle(500);
+    { const v = (await evs(q, 'ao_view')).pop(); T(f + ' 现场墙：开大图记 page=wall_photo', v && v.page === 'wall_photo', v); }
+    await q.evaluate(() => { location.hash = '#/ao/play' }); await q.settle(500);
+    { const v = (await evs(q, 'ao_view')).pop(); T(f + ' 现场墙：放映记 page=wall_play', v && v.page === 'wall_play', v); }
+    await q.evaluate(id => { aoApi = async (m, pa, b) => { const r = { ok: true, data: {} }; aoTrackWrite(m, pa, b, r); return r }; return aoApi('PUT', '/api/sideline/posts/' + id + '/ball') }, WP.id); await q.settle(200);
+    { const o = await evs(q, 'ao_wall_ball'); T(f + ' 送球：ao_wall_ball on=true ok，不带照片号', o.length === 1 && o[0].on === true && o[0].ok === true && !JSON.stringify(o).includes(WP.id), o); }
     await ctx.close();
   }
   T('没有页面报错', !errs.length, errs);
