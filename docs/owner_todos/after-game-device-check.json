@@ -1,0 +1,5 @@
+{
+ "id": "after-game-device-check",
+ "title": "真机看预览站并在 PR 上勾：#1772 #1778（看过但没勾上）、#1765 #1767 #1712（还没看）、#1784 赛后卡一步版、#1785 到期时刻文案与过 48 小时说明（双打、「没来」确认也看一眼）、#1792 少遇到面板（原因 + 私信单独静音，预览 https://less-reason-mute.nanbanqiu-preview.pages.dev）。预览：https://recap-deadlines.nanbanqiu-preview.pages.dev（分支预览连测试库；测试库 4 个迁移 12-23 已补跑）。机器已验：双账号走查手机版、网页版各 24/24（12-23），整批合一树相关测试 12-24 全过；只剩真机（走查单 d2-d4 与上面各 PR 的真机项）",
+ "blocks": "这几个 PR 合并（pr_merge 要求真机项已勾）"
+}
