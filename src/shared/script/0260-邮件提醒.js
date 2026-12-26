@@ -53,6 +53,6 @@ function emSubject(m,ns,g){if(m.kind==='invite')return invText(ns[ns.length-1])[
 const _notifyEm=notify;notify=function(uid,kind,gid,from){_notifyEm(uid,kind,gid,from);const n=NOTIFS.find(x=>x.user_id===uid&&x.kind===kind&&x.game_id===gid);emQueue(uid,kind,gid,n&&n.id)};
 // 发起人：刚发布、分享面板里顺手问一次
 const _openShareEm=openShare;openShare=function(id){_openShareEm(id);if(UI._justMade!==id)return;UI._justMade=null;const h=emAskHTML(true);if(!h)return;
-  const box=document.getElementById(typeof openSheet==='function'?'sheet':'modal');if(box)box.insertAdjacentHTML('beforeend',`<div class="emk-wrap">${h}</div>`)};
+  const box=nbqLayer.root();if(box)box.insertAdjacentHTML('beforeend',`<div class="emk-wrap">${h}</div>`)};
 
 
