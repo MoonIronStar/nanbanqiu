@@ -10,7 +10,8 @@ let pass = 0, fail = 0;
 const ok = (cond, name) => { cond ? pass++ : fail++; console.log((cond ? 'PASS ' : 'FAIL ') + name) };
 const dirs = () => fs.readdirSync(base).filter(n => n.startsWith('nbq-pg-')).map(n => path.join(base, n));
 const pidOf = dir => { try { return Number(fs.readFileSync(path.join(dir, 'data/postmaster.pid'), 'utf8').split('\n')[0]) } catch (_) { return 0 } };
-const up = pid => { if (!(pid > 0)) return false; try { process.kill(pid, 0); return true } catch (_) { return false } };
+const { alive, pgBin, reapOrphans } = await import(MOD);
+const up = pid => pid > 0 && alive(pid);
 const until = async f => { for (let i = 0; i < 100 && !f(); i++) await sleep(200); return f() };
 
 // 起一个子进程当「测试」：开库后打印 READY，再按 then 退出或挂着
@@ -49,6 +50,17 @@ try {
   ok(up(a.pid) && fs.existsSync(a.dir), '主人还在的实例没被动');
   ok(fs.existsSync(unmarked), '没有归属记录的目录没被动');
   live.p.kill('SIGKILL'); await live.done; await until(() => !fs.existsSync(a.dir));
+
+  // 主人是僵尸（父进程不回收，如云端沙箱的 PID 1）：也算没了。sh 换成 sleep 后没人 wait 它的子进程
+  const holder = spawn('sh', ['-c', 'sleep 0 & echo $!; exec sleep 30']);
+  const z = await new Promise(r => holder.stdout.once('data', d => r(Number(d))));
+  const stat = () => spawnSync('ps', ['-o', 'stat=', '-p', String(z)], { encoding: 'utf8' }).stdout.trim();
+  ok(await until(() => stat().startsWith('Z')), '造出僵尸进程');
+  const zdir = path.join(base, 'nbq-pg-zombie'); fs.mkdirSync(zdir);
+  fs.writeFileSync(path.join(zdir, 'owner.json'), JSON.stringify({ pid: z }));
+  reapOrphans(pgBin(), base);
+  ok(!fs.existsSync(zdir), '主人是僵尸的实例被回收');
+  holder.kill('SIGKILL');
 } catch (e) { fail++; console.log('FAIL 异常', e.stack || e.message) }
 finally {
   for (const d of dirs()) if (up(pidOf(d))) try { process.kill(pidOf(d), 'SIGQUIT') } catch (_) { }   // 只清自己 TMPDIR 里的

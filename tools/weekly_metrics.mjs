@@ -4,7 +4,7 @@
 //   node tools/weekly_metrics.mjs --from=<json>     离线：{ runs, pulls, now } （测试用）
 // 输出 Markdown；在 Actions 里同时写进 $GITHUB_STEP_SUMMARY。时长按运行的开始→结束算（≈计费分钟，多任务并行时偏小）。
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
-import { REPO } from './lib/repo.mjs'; import { stackDepths } from './lib/wip_stale.mjs';
+import { REPO } from './lib/repo.mjs'; import { stackDepths } from './lib/wip_stale.mjs'; import { parseNotice } from './lib/fail_class.mjs';
 
 const H = 3600e3, mins = r => Math.max(0, (Date.parse(r.updated_at) - Date.parse(r.run_started_at || r.created_at)) / 60e3);
 const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 };
@@ -53,11 +53,24 @@ export function cycle(runs, merged) {
 export function ledger(annots, runsSeen) {
   const T = {}, get = id => (T[id] ??= { id, red: new Set(), slow: 0, sec: 0, max: 0 });
   for (const a of annots || []) {
+    if (a.wf && a.wf !== 'tests') continue;   // 12-25（T7）：annots 也带 tests-fast / 本机测试代跑的，这本账只记 tests
     if (a.title === '用时最长') for (const m of String(a.message).split('；')[0].split('、')) { const x = /^(.+?) (\d+)s$/.exec(m.trim()); if (x) { const t = get(x[1]); t.slow++; t.sec += +x[2]; t.max = Math.max(t.max, +x[2]) } }
     else if (a.level === 'failure' && a.title && !['测试没跑起来', '偶发失败（重跑通过）'].includes(a.title)) get(a.title).red.add(a.run_id);
   }
   const rows = Object.values(T).map(t => ({ id: t.id, red: t.red.size, slow: t.slow, avg: t.slow ? Math.round(t.sec / t.slow) : 0, max: t.max }));
   return { runs: runsSeen ?? 0, rows: rows.sort((a, b) => b.red - a.red || b.avg * b.slow - a.avg * a.slow) };
+}
+
+// 测试失败按原因归类（复盘 12-24 §11 T7，台账 R041）：读各测试工作流写的「失败分类」注解（tools/lib/fail_class.mjs），加上 tests.yml 重跑通过的「偶发失败」警告
+export function failClasses(annots) {
+  if (!annots) return null;
+  const t = { env: 0, flaky: 0, real: 0, runs: new Set(), byWf: {} };
+  for (const a of annots) {
+    const c = a.title === '失败分类' ? parseNotice(a.message) : a.title === '偶发失败（重跑通过）' ? { env: 0, flaky: 1, real: 0 } : null;
+    if (!c) continue; t.runs.add(a.run_id); const w = (t.byWf[a.wf || 'tests'] ??= { env: 0, flaky: 0, real: 0 });
+    for (const k of ['env', 'flaky', 'real']) { t[k] += c[k]; w[k] += c[k] }
+  }
+  return { env: t.env, flaky: t.flaky, real: t.real, runs: t.runs.size, byWf: t.byWf };
 }
 
 // 组合层面（复盘 12-24 §7 / §11 T3，台账 R042）：开着的 PR 连草稿、叠层深度、看板「main 有新提交」评论、会话用量台账（#349）。
@@ -118,7 +131,7 @@ export function compute({ runs, pulls, now, days = 7, commits, drillText, annots
   const wipPulls = pulls.filter(p => p.state === 'open' && !p.draft && !/\[bot\]$/.test(p.user?.login ?? '')), wip = wipPulls.map(p => p.number), wipBy = {};
   for (const p of wipPulls) { const a = p.user?.login ?? '?'; wipBy[a] = (wipBy[a] || 0) + 1 }
   const inC = Array.isArray(comments) ? comments.filter(c => inWin(c.created_at)) : null;
-  return { pf: portfolio(openPulls), boardPerDay: inC ? boardMainPerDay(inC, days) : null, tok: inC ? ledgerStats(inC.filter(c => /\/issues\/349$/.test(c.issue_url || ''))) : null, days, cycle: cycle(runs, merged), deploys, merged: merged.length, lead, leadBy, mergeMain, cfr, smokeN: smokePush.length, mttr: median(mttr), total, cancelled, byWf, heavyPr, flaky, wip, wipBy, drill: drillText == null ? null : drillDays(drillText, now), ledger: annots ? ledger(annots, annotRuns) : null, flags: flagMeta ? flagDue(flagMeta, now) : [], flagErr: flagErr || null };
+  return { pf: portfolio(openPulls), boardPerDay: inC ? boardMainPerDay(inC, days) : null, tok: inC ? ledgerStats(inC.filter(c => /\/issues\/349$/.test(c.issue_url || ''))) : null, days, cycle: cycle(runs, merged), deploys, merged: merged.length, lead, leadBy, mergeMain, cfr, smokeN: smokePush.length, mttr: median(mttr), total, cancelled, byWf, heavyPr, flaky, wip, wipBy, drill: drillText == null ? null : drillDays(drillText, now), ledger: annots ? ledger(annots, annotRuns) : null, fc: failClasses(annots), flags: flagMeta ? flagDue(flagMeta, now) : [], flagErr: flagErr || null };
 }
 
 const f1 = x => x == null ? '—' : (Math.round(x * 10) / 10).toString();
@@ -160,6 +173,7 @@ export function render(m) {
 | 开着的 PR（含草稿） | ${m.pf ? `${m.pf.open} 个（草稿 ${m.pf.drafts}）` : '—'} | ${m.pf ? Object.entries(m.pf.by).map(([a, x]) => `${a} ${x.n}（草稿 ${x.draft}）`).join('、') : '—'}；目标 ≤ ${OPEN_MAX} / ${DRAFT_MAX} |
 | 叠层 | ${m.pf ? `最深 ${m.pf.maxDepth} 层` : '—'} | 超过 ${STACK_MAX} 层的 ${m.pf ? m.pf.deep : '—'} 个 |
 | 看板「main 有新提交」 | ${m.boardPerDay == null ? '—' : f1(m.boardPerDay) + ' 条/天'} | 目标 ≤ ${BOARD_PER_DAY_MAX} |
+| 测试失败分类 | ${m.fc && m.fc.runs ? `环境 ${m.fc.env} · 偶发 ${m.fc.flaky} · 真红 ${m.fc.real}` : '—'} | ${m.fc && m.fc.runs ? Object.entries(m.fc.byWf).map(([w, x]) => `${w} 环境 ${x.env} / 偶发 ${x.flaky} / 真红 ${x.real}`).join('；') : '还没有归类注解'}；环境多 → 修环境，偶发多 → 修不稳定的测试 |
 | 会话用量（#349） | ${m.tok ? `${m.tok.sessions} 个会话，开场中位 ${m.tok.ctx0 ?? '—'}K，通知回合 ${f1(m.tok.notifShare)}%` : '—'} | 通知回合目标 ≤ ${NOTIF_SHARE_MAX}% |
 
 ${warn.length ? '### 要处理\n' + warn.map(w => '- ' + w).join('\n') : '### 要处理\n- 无'}
@@ -218,12 +232,14 @@ export async function fetchFirstCommits(repo, token, pulls, now, days, get = gh)
 
 // 取测试运行的注解（上限 60 次运行、最新优先，避免 API 调用过多）；取不到的运行跳过，不挡周报
 export async function fetchAnnots(repo, token, runs, now, days, get = gh) {
-  const t0 = Date.parse(now) - days * 24 * H, picks = runs.filter(r => wf(r) === 'tests' && ['success', 'failure'].includes(r.conclusion) && Date.parse(r.created_at) >= t0).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 60), annots = []; let ok = 0;
+  const t0 = Date.parse(now) - days * 24 * H, ok2 = r => ['success', 'failure'].includes(r.conclusion) && Date.parse(r.created_at) >= t0, newest = (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
+    // 12-25（T7）：tests 照旧最多 60 次；另取 tests-fast / 本机测试代跑最多 60 次，只为「失败分类」注解
+    picks = [...runs.filter(r => wf(r) === 'tests' && ok2(r)).sort(newest).slice(0, 60), ...runs.filter(r => ['tests-fast', 'local-tests'].includes(wf(r)) && ok2(r)).sort(newest).slice(0, 60)], annots = []; let ok = 0;
   for (const r of picks) {
     try {
-      const jobs = (await get(`repos/${repo}/actions/runs/${r.id}/jobs?per_page=100`, token)).jobs.filter(j => /^test \(/.test(j.name));
-      for (const j of jobs) for (const a of await get(`repos/${repo}/check-runs/${j.id}/annotations?per_page=100`, token)) annots.push({ run_id: r.id, level: a.annotation_level, title: a.title, message: a.message });
-      ok++;
+      const jobs = (await get(`repos/${repo}/actions/runs/${r.id}/jobs?per_page=100`, token)).jobs.filter(j => /^test \(|^fast$|^本机测试/.test(j.name));
+      for (const j of jobs) for (const a of await get(`repos/${repo}/check-runs/${j.id}/annotations?per_page=100`, token)) annots.push({ run_id: r.id, wf: wf(r), level: a.annotation_level, title: a.title, message: a.message });
+      if (wf(r) === 'tests') ok++;   // 影子捕获账的「统计了几次」只算 tests
     } catch { /* 过期 / 无权限：跳过这次运行 */ }
   }
   return { annots, annotRuns: ok };
