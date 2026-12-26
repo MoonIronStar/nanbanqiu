@@ -90,6 +90,15 @@ try {
     T('用户角色不能调产生函数', denied);
   } finally { await ucl.query('rollback').catch(() => { }); ucl.release() }
 
+  // 前台消息列表（GET /api/notifications 的 NOTIF_LIST_SQL）：watch_player 带 ao_players（球员键 · 名字 · 场次），只看得到自己的；别的种类这一列为空
+  { const { NOTIF_LIST_SQL } = await import(pathToFileURL(path.join(DIR, 'server/api/handler.mjs')));
+    const as = async (u, sql) => { const cl = await api.connect(); try { await cl.query('begin'); await cl.query('set local role nbq_user'); await cl.query(`select set_config('nbq.uid', $1, true)`, [u]); return (await cl.query(sql)).rows } finally { await cl.query('rollback').catch(() => { }); cl.release() } };
+    await q(`insert into notifications(user_id, kind) values ($1, 'badge')`, [U4]);
+    const rows = await as(U4, NOTIF_LIST_SQL), wp = rows.filter(x => x.kind === 'watch_player');
+    T('消息列表：watch_player 带 ao_players，按场次排', wp.length === 2 && wp.every(x => Array.isArray(x.ao_players)) && JSON.stringify(wp.map(x => x.ao_players[0])).includes('"k":"zqw","n":"郑钦文","s":"2027-01-20:d"'), wp);
+    T('消息列表：别的种类没有 ao_players', rows.filter(x => x.kind === 'badge').every(x => x.ao_players === null));
+    T('明细表：用户只读得到自己的行', (await as(U4, `select distinct user_id from watch_player_notice`)).map(x => x.user_id).join() === U4) }
+
   // 发送程序变量：AO_PLAYER_PUSH=1 才写
   const U8 = await user('U8'); await follow(U8, 'djo');
   const connect = async () => { const cl = new pg.Client({ host: c.host, port: c.port, user: 'nbq_api', database: 'nbq' }); await cl.connect(); return cl };

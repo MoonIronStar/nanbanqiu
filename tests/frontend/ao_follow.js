@@ -63,6 +63,11 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await p.evaluate(() => { aoApi = async () => ({ ok: false, code: 'db_unavailable' }) });
     await p.click(SH + ' .ao-follow'); await p.settle(300);
     T(f + ' 接口失败：回滚（仍已关注）+ 有提示', (await btn(p)) === '已关注郑钦文true' && (await dot(p, '2027-01-18')) === 'ao-dot sure' && /没成功/.test(await p.innerText('#toast')), await btn(p));
+    const wn = await p.evaluate(() => { const r = { id: 7, kind: 'watch_player', created_at: '2027-01-17T08:00:00Z', ao_players: [{ k: 'zhe', n: '郑钦文', s: '2027-01-18:d' }, { k: 'sin', n: '辛纳', s: '2027-01-18:n' }, { k: 'x', n: '阿尔卡拉斯', s: '2027-01-18:n' }] };
+      const n = nbqFromNotif(r, 'u1', {}); window.__wn = n; return { ok: nbqNtfOk(r, new Set()), none: nbqNtfOk({ ...r, ao_players: [] }, new Set()), text: ntfText(n) } });
+    T(f + ' 关注球员有比赛的通知（E4）：收下、几位合成一句、写日期，不分性别；没有球员的不收', wn.ok && !wn.none && wn.text[0] === '郑钦文、辛纳 等 3 位 1月18日有比赛' && !/[他她]/.test(wn.text.join('')), wn);
+    await shut(p).catch(() => { }); await p.evaluate(() => nrOpen(window.__wn)); await p.settle(500);
+    T(f + ' 点这条通知：标已读、到那一场的场次页', p.url().endsWith('#/ao/s/2027-01-18:d') && await p.isVisible('#aoView') && await p.evaluate(() => window.__wn.read === true), p.url());
     await ctx.close();
   }
   T('没有页面报错', !errs.length, errs);
