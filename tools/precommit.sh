@@ -43,6 +43,10 @@ if echo "$staged" | grep -qE '^(src/|tools/|tests/(static|spec|lint|unit)/|南�
   node tools/build.mjs >/dev/null || { node tools/build.mjs | tail -5; echo "提交前检查：src 拼不出 HTML（上面是原因，多半是新文件没写进 list）"; fail=1; }   # ADR 0011：HTML 不入库，这里只验证能拼
   out=$(node tests/run_all.mjs --grep=static/check,static/build,static/lint,static/persist_audit,static/action_audit,static/input_audit,static/migration_audit,static/doc_budget,unit/ 2>&1)
   echo "$out" | grep -qE '全部通过' || { echo "$out" | grep -vE '^\s*$' | tail -15; echo "提交前检查：静态检查没过（报告见上）"; fail=1; }
+elif [ -n "$(git diff --cached --name-only --diff-filter=A)" ]; then
+  # 12-27（#1813）：docs/ 等处新增的文件类型不在上面的范围，「要么触发测试、要么登记不测」到云端才红——新增文件就先跑这一项（约 2 秒）
+  out=$(node tests/run_all.mjs --grep=unit/ci_paths 2>&1)
+  echo "$out" | grep -qE '全部通过' || { echo "$out" | grep -vE '^\s*$' | tail -15; echo "提交前检查：新增文件没过 unit/ci_paths（报告见上）"; fail=1; }
 fi
 
 # 2b. 核心文档体量预算（ADR 0020：分档，只拦「比 origin/main 变大」且越线；超线搬不删：--spill-plan）
