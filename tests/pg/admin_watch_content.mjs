@@ -15,7 +15,7 @@ try {
   const { makeDb } = await import(pathToFileURL(path.join(K.dir, 'server/api/db.mjs')));
   const { host, port } = (await q(`select current_setting('unix_socket_directories') as host, current_setting('port')::int as port`)).rows[0];
   const db = makeDb(async () => { const cl = new pg.Client({ host: host.split(',')[0], port, user: 'nbq_api', database: 'nbq' }); await cl.connect(); return cl });
-  const pub = async (qs = '') => { const r = await handleApi(new Request('https://x.test/api/watch/content' + qs), { db }); return { s: r.status, j: await r.json() } };
+  const pub = async (qs = '') => { const r = await handleApi(new Request('https://x.test/api/watch/content' + qs), { db, contentTtlMs: 0 }); return { s: r.status, j: await r.json() } };   // 关掉实例内缓存（C5），发布后立刻读到；缓存本身在文件末尾单测
 
   const doc = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17', end: '2027-01-31' }, players: [{ key: 'zhe', name: '郑钦文' }], sessions: [], slots: [], matches: [], cards: [], polls: [], places: [] };
   let r = await pub(); T('还没发布：没登录能读，版本 0', r.s === 200 && r.j.version === 0, r);
@@ -43,5 +43,20 @@ try {
   for (const [op, b] of [['save', { doc }], ['publish', { note: '超界' }], ['rollback', { version: 1 }]]) {
     r = await P(op, { ...b, base: 2 ** 31 }); T('版本号超出数据库整数范围 → 422 ' + op, r.s === 422, r);
   }
+  // C5 内容接口短时缓存：内容人人一样，实例内按 ?v= 缓存；同一份 db 在缓存期内只查一次库，过期才读到新版本；出错不缓存
+  let hits = 0, fail = false; const cdb = { asUser: (u, fn) => { hits++; if (fail) return Promise.reject(Object.assign(new Error('x'), { code: 'ECONNREFUSED' })); return db.asUser(u, fn) } };
+  const cget = async (qs = '', ttl = 60000) => { const r = await handleApi(new Request('https://x.test/api/watch/content' + qs), { db: cdb, contentTtlMs: ttl }); return { s: r.status, j: await r.json(), cc: r.headers.get('cache-control') } };
+  const v0 = (await pub()).j.version;
+  r = await cget(); const r2 = await cget();
+  T('缓存：连读两次只查一次库，内容一样，可以被浏览器缓存', hits === 1 && r.j.version === v0 && r2.j.version === v0 && /public, max-age=60/.test(r.cc), { hits, cc: r.cc });
+  await cget('?v=' + v0); T('缓存：?v= 不同的值分开缓存', hits === 2 && (await cget('?v=' + v0)).j.same === true && hits === 2, hits);
+  T('缓存：?v= 不合法仍是 422、不查库', (await cget('?v=abc')).s === 422 && hits === 2, hits);
+  await P('save', { doc, base: v0 }); await P('publish', { note: '缓存测试', base: v0 });
+  T('缓存期内：仍是旧版本（不查库）', (await cget()).j.version === v0 && hits === 2, hits);
+  await new Promise(x => setTimeout(x, 30));
+  r = await cget('', 20); T('过期后：读到新版本', r.j.version === v0 + 1 && hits === 3 && /max-age=1\b/.test(r.cc), { v: r.j.version, hits, cc: r.cc });
+  fail = true; await new Promise(x => setTimeout(x, 30)); r = await cget('', 20); fail = false;
+  T('库出错：503，不把错误缓存下来', r.s === 503 && (await cget('', 20)).j.version === v0 + 1, r);
+  T('关掉缓存（ttl 0）：每次查库、不带 public', await (async () => { const h = hits; const x = await cget('', 0); await cget('', 0); return hits === h + 2 && !/public/.test(x.cc) })());
   await K.done();
 } catch (e) { await K.done(e) }
