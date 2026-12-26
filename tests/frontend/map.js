@@ -135,6 +135,13 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
     T(F + ' 就是这里：先问服务器附近（地图中心的坐标）', !!near && Number.isFinite(near.body.lat) && Number.isFinite(near.body.lng) && near.auth, near);
     T(F + ' 弹层：类型二选一、名字最多 60 字（12-21 所有者：翻倍）、感受字数上限 = 场边配置', await E(pg, () => document.querySelectorAll('.mp-sheetbox [data-mp="kind"]').length === 2 && document.getElementById('mpName').maxLength === 60 && document.getElementById('mpBody').maxLength === (+SB.CFG.settings.post_max_len || 60)));
     T(F + ' 照片是可选的（写着「可选」）', await E(pg, () => /可选/.test((document.querySelector('.mp-sheetbox .mp-phadd') || {}).textContent || '')));
+    // 照片入口走 nbqPick（0161，ADR 0037）：点了弹系统选图；选好一张就交给场边照片管线（这里只断言交过去了，管线本身见 side_photo）
+    { await E(pg, () => { window.__mpPick = []; window.__mpPhOrig = mpPhPick; mpPhPick = f => { window.__mpPick.push(f.name) } });
+      const fc = pg.waitForEvent('filechooser', { timeout: 5000 }); await pg.click('.mp-sheetbox [data-mp="photo"]'); const ch = await fc;
+      T(F + ' 照片：点了弹系统选图（只要图片、单张）', !ch.isMultiple() && await E(pg, () => { const i = document.querySelector('input[data-nbqpick]'); return !!i && i.accept === 'image/*' }));
+      await ch.setFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) }); await pg.settle(200);
+      T(F + ' 照片：选好的文件交给照片管线，一次性 input 已摘掉', await E(pg, () => window.__mpPick.join() === 'a.jpg' && !document.querySelector('input[data-nbqpick]')), await E(pg, () => window.__mpPick));
+      await E(pg, () => { mpPhPick = window.__mpPhOrig }) }
     // 名字框用中文输入法：拼写中的按键（keyCode 229 / isComposing）不能被当成回车把框收掉（12-19 真机：中文打不进去）
     await pg.click('#mpName');
     const ime = await E(pg, () => { const el = document.getElementById('mpName'); let bad = 0; for (const k of ['n', 'i', ' ']) { const ev = new KeyboardEvent('keydown', { key: 'Process', code: 'Key' + k.toUpperCase(), keyCode: 229, isComposing: true, bubbles: true, cancelable: true }); el.dispatchEvent(ev); if (ev.defaultPrevented) bad++ } return { focus: document.activeElement === el, bad } });
