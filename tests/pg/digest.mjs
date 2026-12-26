@@ -197,13 +197,18 @@ try {
     await q(`insert into digests(city,kind,for_date,snapshot) values ('melb','day',$1::date,'{}') on conflict (city, kind, for_date) do nothing`, [NM]);
     const d = (await one(`select digest_get('melb', $1::date) g`, [NM])).g, wg = (await one(`select digest_get('melb', $1::date, 'week') g`, [NM])).g;
     return +(await one(`select count(*) n from digests where kind='week' and for_date=$1::date`, [NM])).n === 1 && d.kind === 'day' && d.id !== w.id && wg.id === w.id && await bad(`insert into digests(city,kind,for_date,snapshot) values ('melb','week',$1::date,'{}')`, [NM], /duplicate key/) })());
-  T('日快照只认 day 行：同日期有周行时，digest_snapshot 不会把周行当日行', await (async () => { await q(`insert into digests(city,kind,for_date,snapshot) values ('melb','week',$1::date,$2)`, [tmr, JSON.stringify({ x: 1 })]);
+  T('日快照只认 day 行：同日期有周行时，digest_snapshot 不会把周行当日行', await (async () => {
+    // 周日（墨尔本）时「明天」就是下周一，上面的周快照已经占了这一行（12-27 周日整天 main 红；12-19 周六同类）
+    await q(`insert into digests(city,kind,for_date,snapshot) values ('melb','week',$1::date,$2) on conflict (city, kind, for_date) do nothing`, [tmr, JSON.stringify({ x: 1 })]);
     const s = (await one(`select digest_snapshot('melb', $1::date) s`, [tmr])).s; return s.kind === 'day' && s.id === snap.id })());
   T('本周（不给日期）：for_date = 当地本周周一；上周 / 下下周 / 未知城市 / 日期乱给：invalid', (await wk()).for_date === mons.this_mon && await bad(`select digest_week_snapshot('melb', $1::date)`, [mon0], /date/) && await bad(`select digest_week_snapshot('melb', $1::date)`, [mons.mon2], /date/)
     && await bad(`select digest_week_snapshot('xxx')`, [], /city_or_date/) && await bad(`select digest_games_range('melb', $1::date, $1::date, now())`, [NM], /city_or_date/) && await bad(`select digest_games_range('melb', $2::date, $1::date, now())`, [NM, mon2d], /city_or_date/));
   T('digest_get 的 kind：不给日期按 kind 取最早未出图的；kind 乱给 invalid', (await one(`select digest_get('melb', null, 'week') g`)).g.kind === 'week' && await bad(`select digest_get('melb', null, 'month')`, [], /kind/) && await bad(`select digest_set_result('melb', '${NM}', 'failed', null, 'x', 'month')`, [], /kind/));
+  // 周日时下周一的日行就是前面已出过图的「明天」那行，所以比对调用前后，不写死状态
+  const dayRow = async () => JSON.stringify(await one(`select * from digests where kind='day' and city='melb' and for_date=$1::date`, [NM]));
+  const dayBefore = await dayRow();
   await q(`select digest_set_result('melb', $1::date, 'rendered', '["posters/melb/week-${NM}/a.jpg"]', null, 'week')`, [NM]);
-  T('digest_set_result 带 week：只改周行，日行不动', (await one(`select status from digests where kind='week' and city='melb' and for_date=$1::date`, [NM])).status === 'rendered' && (await one(`select status from digests where kind='day' and city='melb' and for_date=$1::date`, [NM])).status === 'snapshot');
+  T('digest_set_result 带 week：只改周行，日行不动', (await one(`select status from digests where kind='week' and city='melb' and for_date=$1::date`, [NM])).status === 'rendered' && await dayRow() === dayBefore);
   T('digest_set_result 不带 kind = 日行（老调用兼容）；周行日期对不上日行 → not_found', await bad(`select digest_set_result('melb', '${mons.this_mon}', 'failed', null, 'x')`, [], /not_found/));
   // 周窗口 × 夏令时：开始周（2026-09-28 ~ 10-04，一周 167 小时）、结束周（2027-03-29 ~ 04-04，一周 169 小时）
   const wide = async (city, f, t) => (await one(`select digest_games_range($1, $2::date, $3::date, timestamptz '2026-01-01 00:00:00+11') g`, [city, f, t])).g;
