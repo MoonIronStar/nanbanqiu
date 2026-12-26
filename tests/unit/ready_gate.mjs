@@ -11,7 +11,7 @@ try {
   const git = (cwd, ...a) => { const r = spawnSync('git', a, { cwd, env, encoding: 'utf8' }); if (r.status !== 0) throw new Error('git ' + a.join(' ') + ': ' + r.stderr); return r.stdout.trim() };
   const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(w, f)), { recursive: true }); fs.writeFileSync(path.join(w, f), t) };
   fs.mkdirSync(w); fs.mkdirSync(bin); git(w, 'init', '-q', '-b', 'main');
-  for (const f of ['tools/pr_state.sh', 'tools/lib/repo.mjs']) put(f, fs.readFileSync(path.join(ROOT, f), 'utf8'));
+  for (const f of ['tools/pr_state.sh', 'tools/lib/repo.mjs', 'tools/lib/gh_read.sh']) put(f, fs.readFileSync(path.join(ROOT, f), 'utf8'));
   for (const f of ['tools/pr_body_check.mjs', 'tools/overlap_check.mjs', 'tools/lib/behind_main.mjs']) put(f, '');
   put('src/a.js', '1'); git(w, 'add', '-A'); git(w, 'commit', '-qm', 'base');
   git(w, 'worktree', 'add', '-q', '-b', 'feat', wt); fs.writeFileSync(path.join(wt, 'src/a.js'), '2'); git(wt, 'commit', '-qam', 'feat');
@@ -41,7 +41,8 @@ esac
   r = ready(); T('戳对的是别的内容（改完没重跑）：拦下', blocked(r), r);
   r = ready({ NBQ_UNTESTED: '云会话跑不了浏览器测试' }); T('带原因：放行，并在 PR 上留言记原因', passed(r) && /comment .*云会话跑不了浏览器测试/s.test(r.log), r);
   r = ready({ FILES: 'docs/a.md marketing/x.js shot.png' }); T('只改文档 / 宣传图：不要戳', passed(r), r);
-  r = ready({ FILES: 'fail' }); T('读不到改动文件：拦下（可带原因跳过）', blocked(r), r);
+  r = ready({ FILES: 'fail' }); T('读不到改动文件：报环境问题、结果未知并停下（退出 7），不当成没测', r.st === 7 && /结果未知/.test(r.out) && !/ready_untested/.test(r.out), r);
+  r = ready({ FILES: 'fail', NBQ_UNTESTED: '限流时所有者让先转' }); T('读不到改动文件 + 明说原因：照旧放行', passed(r), r);
   r = ready({ SHA: '0'.repeat(40) }); T('本地没有 PR 头提交：拦下', blocked(r), r);
   // 12-18（#1572 C，ADR 0032）：公共层兜底只要冒烟——本机冒烟戳（当前树）/ 云端冒烟代跑（标题 @提交号·冒烟）也能转 Ready；对不上当前树的、别的提交的不认
   const sm = path.join(path.dirname(stamp), 'nbq_smoke_ok');

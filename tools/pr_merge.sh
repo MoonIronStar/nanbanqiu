@@ -16,8 +16,9 @@
 set -u
 R=$(node "$(dirname "$0")/lib/repo.mjs"); N="${1:?用法：bash tools/pr_merge.sh <PR 号> [--check]}"; CHECK="${2:-}"
 cd "$(dirname "$0")/.."
-CI_IDS=""; bad=0; no() { echo "❌ $*"; bad=1; }; yes() { echo "✅ $*"; }
-P=$(gh api "repos/$R/pulls/$N" --jq '[.state, .base.ref, .head.ref, .head.sha, (.merged|tostring), (.head.repo.full_name // "-"), .title]|join(" ")') || { echo "读不到 PR #$N"; exit 2; }
+. tools/lib/gh_read.sh
+CI_IDS=""; bad=0; no() { gh_stop; echo "❌ $*"; bad=1; }; yes() { gh_stop; echo "✅ $*"; }   # 下结论前先看读接口有没有失败
+P=$(gh api "repos/$R/pulls/$N" --jq '[.state, .base.ref, .head.ref, .head.sha, (.merged|tostring), (.head.repo.full_name // "-"), .title]|join(" ")') || { gh_stop; echo "读不到 PR #$N"; exit 2; }
 read -r STATE BASE HEAD SHA MERGED HREPO TITLE <<<"$P"
 # 11-10（#158）：合并后删 head 分支——不留已合并分支。跳过：fork 的分支、main/staging、叠加 PR 的目标（删了会关掉上面的 PR）、合并后又有人推过的
 drop_branch() {
@@ -41,7 +42,7 @@ git fetch -q origin main "$HEAD" 2>/dev/null; git fetch -q --unshallow 2>/dev/nu
 git cat-file -e "$SHA^{commit}" 2>/dev/null || git fetch -q origin "$SHA" 2>/dev/null
 # 11-12：闸门只认 main 上的版本。本脚本和它执行的检查在工作区里跑，分支上改过（哪怕没提交）就可能被放宽；
 #   .claude/settings.json 免确认放行本脚本的前提就是这一条（tests/unit/merge_gate_integrity 守着：执行到的脚本都要在名单里）
-GATE="tools/pr_merge.sh tools/lib/repo.mjs tools/lib/release_hold.mjs tools/pr_say.sh tools/merge_drift.sh tools/pr_body_check.mjs tools/decision_card.mjs tools/review_state.mjs tools/review_carry.mjs .github/CODEOWNERS"
+GATE="tools/pr_merge.sh tools/lib/repo.mjs tools/lib/gh_read.sh tools/lib/release_hold.mjs tools/pr_say.sh tools/merge_drift.sh tools/pr_body_check.mjs tools/decision_card.mjs tools/review_state.mjs tools/review_carry.mjs .github/CODEOWNERS"
 GD=$(git diff --name-only origin/main -- $GATE 2>&1) && [ -z "$GD" ] || { echo "❌ 合并检查脚本和 origin/main 不一致（${GD:-读不到 origin/main}）：在最新 main 上跑  git checkout --detach origin/main && bash tools/pr_merge.sh $N"; exit 2; }
 # 11-11（#125，所有者定）：main 前进了不一定要重合 main——只多文档、或文件完全不重叠且合并预演干净，就认 PR 上已测结果（tools/merge_drift.sh；库结构 / 闸门 / CI 永远严格）
 RELAXED=0
@@ -101,7 +102,8 @@ if [ -n "$(git diff --name-only origin/main "$SHA" -- schema.sql server/migratio
   # 12-18（ADR 0012 补充 10）：正式库迁移已授权自动执行——这里不再 @ 所有者；land_pr.sh 在其余检查全绿后自己触发并等结果，只有自动执行失败才 @
     echo "    → 用  bash tools/land_pr.sh $N  收尾：其余检查全绿后会自动跑测试库 → 正式库 → db-parity，不用等所有者"; fi
 else yes "没改数据库结构，不需要 db-parity"; fi
-PB=$(node tools/pr_body_check.mjs "$N" --merge 2>&1) && yes "PR 描述：入口清单 + 真机两项核对通过" || { no "PR 描述核对没过："; echo "$PB" | sed 's/^/    /'; }
+PB=$(node tools/pr_body_check.mjs "$N" --merge 2>&1); PRC=$?; [ "$PRC" != 3 ] || { echo "$PB"; exit 7; }
+[ "$PRC" = 0 ] && yes "PR 描述：入口清单 + 真机两项核对通过" || { no "PR 描述核对没过："; echo "$PB" | sed 's/^/    /'; }
 ME=$(gh api user --jq .login 2>/dev/null || echo "")
 case "$(echo "$CHG" | node tools/decision_card.mjs --level 2>/dev/null)" in
   owner) if [ "$ME" = SMG562 ]; then yes "改了红线文件：所有者本人合并"
@@ -127,6 +129,7 @@ else echo "ℹ️ ${HM:-未能核对暂停标记}"
   [ "$CHECK" = "--check" ] || ! printf '%s' "$HM" | grep -q 'NBQ_HOLD_OVERRIDE' || bash tools/pr_say.sh "$N" 暂停放行 "${SHA:0:7}" "$HM" >/dev/null 2>&1 || true; fi
 # 11-19：有运行在等审批 / 排队就顺带列出（只提示不拦；留言 @ 审批人由定时的 queue-watch 工作流发）
 bash tools/ci_wait.sh --stuck --min=5 2>/dev/null | grep -E '^(⏸|⏳)' | head -3 | sed 's/^/ℹ️ /' || true
+gh_stop
 [ $bad = 0 ] || { echo "→ 有没满足的项，没有合并。$([ "$CHECK" = "--check" ] || echo " [nbq:block:pr_merge]")"; exit 1; }   # 只给真合并记账，--check 等 CI 是常态不算
 [ "$CHECK" = "--check" ] && { echo "→ 全部满足（--check 只核对，没有推）。"; exit 0; }
 # 11-05：pre-push 闸门要本地「相关测试全绿」戳；经 PR 合并的提交已在 GitHub 对同一提交号跑过 tests-fast + tests 且 completed success（上面 ③ 已核对，走到这里即满足），
