@@ -1,0 +1,15 @@
+/* 确认框与操作菜单（0158 nbqConfirm / nbqActions，ADR 0037）：按钮沿用各端的 .btn；手机端竖排整宽（操作在上），网页端横排靠右（取消在左）。
+   只用标尺值：字号 13 / 15 / 17，间距 4 / 8 / 12 / 16 / 20，圆角 12；不新增颜色。 */
+.nbq-cf{padding:4px 4px 8px}
+.nbq-cf-t{display:block;font-size:17px;font-weight:600;line-height:1.4;color:var(--ink)}
+.nbq-cf-p{margin:8px 0 0;font-size:15px;line-height:1.6;color:var(--ink2)}
+.nbq-cf-bt{display:flex;flex-direction:column;gap:8px;margin-top:20px}
+.nbq-cf-row .nbq-cf-bt{flex-direction:row;justify-content:flex-end}
+.nbq-cf-row .nbq-cf-bt .btn{min-width:96px}
+.nbq-ac{display:flex;flex-direction:column;padding:0 4px 8px}
+.nbq-ac-t{margin:0 0 8px;font-size:13px;line-height:1.5;color:var(--mut);text-align:center}
+.nbq-ac-i,.nbq-ac-x{min-height:48px;padding:12px 16px;border:0;border-top:1px solid var(--line2);background:none;font:inherit;font-size:17px;color:var(--ink);text-align:center;cursor:pointer}
+.nbq-ac-i:first-of-type{border-top:0}
+.nbq-ac-i.d{color:var(--red)}
+.nbq-ac-x{margin-top:8px;border-top:0;border-radius:12px;background:var(--bg);font-weight:600}
+.nbq-ac-i:focus-visible,.nbq-ac-x:focus-visible{outline:2px solid var(--g);outline-offset:-2px}
