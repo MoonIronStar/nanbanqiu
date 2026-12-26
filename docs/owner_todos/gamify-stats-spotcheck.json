@@ -1,0 +1,1 @@
+{"id":"gamify-stats-spotcheck","title":"游戏化 P0a 上线后在正式库只读抽 3 个账号核对（场次 / 组局 / 好评人数 = 前台显示）：select member_no, played, hosted, kudos from player_cards where member_no in (<三个会员号>);"}

@@ -1,0 +1,19 @@
+/* 时刻仪式卡（0513）：沿用徽章卡 .bfx 的底子，上面一块留给动效 */
+.bfx.mom .mom-stage{position:relative;height:210px;margin:-14px -12px 8px}
+.momtip{position:fixed;z-index:2000;left:50%;top:calc(env(safe-area-inset-top,0px) + 12px);transform:translateX(-50%);width:max-content;max-width:min(340px,92vw);border:0;border-radius:16px;padding:10px 18px;text-align:center;font:inherit;color:#fff;background:#0F4A35;box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:pointer;animation:momTip .35s ease-out}
+.momtip b{display:block;font-size:15px;color:#C6EA3D}.momtip span{display:block;font-size:12.5px;color:rgba(255,255,255,.82)}
+@keyframes momTip{from{opacity:0;transform:translate(-50%,-10px)}}
+@media (prefers-reduced-motion:reduce){.momtip{animation:none}}
+.momfirst{position:fixed;z-index:2000;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;font-size:14px;font-weight:700;color:#C6EA3D;background:#0F4A35;pointer-events:none;white-space:nowrap}
+.momfirst i{width:12px;height:12px;border-radius:50%;background:#C6EA3D;animation:momHop .7s cubic-bezier(.3,0,.6,1)}
+@keyframes momHop{25%{transform:translateY(-10px)}50%{transform:translateY(0)}72%{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.momfirst i{animation:none}}
+.bdz{margin:14px 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;color:#8C948F}
+.bg-i{display:block;margin:auto;width:56%;height:56%;color:currentColor}
+.bdgrid .hx .bg-i,.bfx-hx .bg-i{color:#fff}
+.momh-open{display:block;margin:0 0 4px auto;border:0;background:none;font:inherit;font-size:13px;font-weight:700;color:#14714F;cursor:pointer}
+.momh-s{max-height:56vh;overflow:auto;margin-top:12px;text-align:left}
+.momh-r{padding:10px 0;border-top:1px solid rgba(255,255,255,.12)}
+.momh-r i{font-style:normal;font-size:11px;color:rgba(255,255,255,.55)}.momh-r b{display:block;font-size:15px}.momh-r span,.momh-e{font-size:12.5px;color:rgba(255,255,255,.75)}
+.momh-k{padding:12px 14px;margin-bottom:10px;border-radius:14px;background:rgba(255,255,255,.1)}.momh-k p{margin:4px 0 8px;font-size:13px}
+.momh-k span{display:inline-block;margin:0 6px 6px 0;padding:3px 10px;border-radius:999px;font-size:12px;background:rgba(198,234,61,.16)}

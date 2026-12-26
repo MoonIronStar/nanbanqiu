@@ -14,7 +14,8 @@ const ALLOW = [
   ["admin/script/0030-\u7b2c\u4e8c\u671f.js", "${s.name}", 2, "图表系列名，代码里写死"],
   ["admin/script/0220-\u7b2c\u4e94\u6279_5c.js", "${u.name}", 1, "后台记操作日志的文字，不拼进页面"],
   ["pwa/script/0220-\u7403\u5458\u8eab\u4efd.js", "${b.name}", 1, "内置常量（品牌 / 流程步骤 / 颜色 / 文案），不是用户输入"],
-  ["pwa/script/0240-Sheets.js", "${b.name}", 2, "内置常量（品牌 / 流程步骤 / 颜色 / 文案），不是用户输入"],
+  ["pwa/script/0240-Sheets.js", "${b.name}", 1, "内置常量（品牌 / 流程步骤 / 颜色 / 文案），不是用户输入"],
+  ["shared/script/0514-\u5fbd\u7ae0\u5899.js", "${b.name}", 1, "内置常量（徽章目录里的名字），不是用户输入"],
   ["pwa/script/0260-\u5206\u4eab\u7403\u5458\u5361.js", "${sbHL(s.name,q)}", 1, "函数返回值，函数内自己转义"],
   ["pwa/script/0261-NbqFlow.js", "${s.note}", 1, "内置常量（品牌 / 流程步骤 / 颜色 / 文案），不是用户输入"],
   ["pwa/script/0261-NbqFlow.js", "${s.title}", 1, "内置常量（品牌 / 流程步骤 / 颜色 / 文案），不是用户输入"],
@@ -29,7 +30,7 @@ const ALLOW = [
   ["shared/side/0070-\u4e00\u4e2a_App_\u5b9e\u4f8b.js", "${pgHTML(courtKey(S.court))}", 1, "函数返回值，函数内自己转义"],
   ["web/script/0220-\u7403\u5458\u8eab\u4efd.js", "${b.name}", 1, "内置常量（品牌 / 流程步骤 / 颜色 / 文案），不是用户输入"],
   ["web/script/0220-\u7403\u5458\u8eab\u4efd.js", "${sbHL(s.name,q)}", 1, "函数返回值，函数内自己转义"],
-  ["web/script/0240-\u5f39\u7a97.js", "${b.name}", 2, "内置常量（品牌 / 流程步骤 / 颜色 / 文案），不是用户输入"],
+  ["web/script/0240-\u5f39\u7a97.js", "${b.name}", 1, "内置常量（品牌 / 流程步骤 / 颜色 / 文案），不是用户输入"],
 ];
 
 // 守卫自测：规则写错（永远绿）比没有规则更糟
