@@ -1,0 +1,20 @@
+// 本机浏览器偶发「launch 成功、第一个 newContext 永远不回」（tests/lib/launch_retry.js）：探一下，卡住就换一个浏览器。用假浏览器，不开真的。
+import launch from '../lib/launch_retry.js';
+const { launchAlive, needsProbe } = launch;
+let ok = 0, bad = 0; const T = (n, c, x) => { c ? ok++ : (bad++, console.log('❌ ' + n + (x !== undefined ? ' ' + JSON.stringify(x) : ''))) };
+const never = () => new Promise(() => { });
+const fake = hangs => { const made = []; return { made, launch: async () => { const i = made.length, st = { i, probeClosed: 0, closed: 0 }; made.push(st);
+  return { st, newContext: i < hangs ? never : async () => ({ close: async () => { st.probeClosed++ } }), close: i < hangs ? () => { st.closed++; return never() } : async () => { st.closed++ } } } } };
+let f = fake(0), b = await launchAlive(f.launch, { timeout: 50 });
+T('正常：第一个就用，探测用的 context 关掉', b.st.i === 0 && f.made.length === 1 && b.st.probeClosed === 1 && b.st.closed === 0, f.made);
+f = fake(1); const warns = []; b = await launchAlive(f.launch, { timeout: 50, warn: m => warns.push(m) });
+T('第一个卡住 → 换一个新的', b.st.i === 1 && f.made.length === 2, f.made);
+T('卡住的那个发了关闭（不等它回）', f.made[0].closed === 1, f.made);
+T('换过浏览器要留一行记录', warns.length === 1 && /newContext/.test(warns[0]), warns);
+f = fake(9); const e = await launchAlive(f.launch, { timeout: 50, warn: () => { } }).then(() => null, x => x.message);
+T('连着 3 个都卡住 → 明确报错，不无限重试', /newContext/.test(e || '') && f.made.length === 3, [e, f.made.length]);
+const err = await launchAlive(async () => ({ newContext: async () => { throw new Error('boom') }, close: async () => { } }), { timeout: 50 }).then(() => null, x => x.message);
+T('newContext 直接报错（不是卡住）→ 原样抛出', err === 'boom', err);
+T('只在本机 Mac 上探测', needsProbe({}, 'darwin') && !needsProbe({ CI: 'true' }, 'darwin') && !needsProbe({}, 'linux'));
+console.log(`${ok} passed, ${bad} failed`);
+process.exit(bad ? 1 : 0);

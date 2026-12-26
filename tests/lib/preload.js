@@ -17,6 +17,7 @@
 const path = require('path');
 const fs = require('fs');
 const Module = require('module');
+const { launchAlive, needsProbe } = require('./launch_retry.js');
 
 // 测试脚本自己（Node 这一侧）也按页面同一时区算时间，和 CI（TZ=Australia/Melbourne）一致；直接 node -r preload 跑时同样生效
 process.env.TZ = process.env.NBQ_TZ || 'Australia/Melbourne';
@@ -135,7 +136,8 @@ Module._load = function (request, parent, isMain) {
   chromium.launch = async (opts = {}) => {
     const o = { ...opts };
     if (fs.existsSync(CHROMIUM)) o.executablePath = CHROMIUM; else delete o.executablePath;
-    return wrapBrowser(await watchHang('chromium.launch', m.chromium.launch(o)));
+    const once = () => watchHang('chromium.launch', m.chromium.launch(o));
+    return wrapBrowser(needsProbe() ? await launchAlive(once, { watch: p => watchHang('browser.newContext', p) }) : await once());
   };
   patched = Object.assign(Object.create(m), { chromium, devices: m.devices });
   return patched;
