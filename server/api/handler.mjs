@@ -405,8 +405,14 @@ const ROUTES = {
   'DELETE /api/games/:id/noshow': (req, d, p) => act(req, d, p, async (q, b, x) => {
     if (!UUID.test(str(b.target_id) || '')) throw bad();
     await q('select api_noshow_undo($1, $2)', [x.id, b.target_id]); return { ok: true } }, { ids: ['id'] }),
+  'POST /api/games/:id/optout': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_game_optout($1, $2)', [x.id, str(b.kind)]); return { ok: true } }, { ids: ['id'] }),
+  'DELETE /api/games/:id/optout': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_game_optout_undo($1)', [x.id]); return { ok: true } }, { ids: ['id'], body: false }),
   'POST /api/games/:id/appeal': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_noshow_appeal($1, $2, $3)', [x.id, str(b.reason), str(b.note)]); return { ok: true } }, { ids: ['id'] }),
-  'PUT /api/players/:id/pref': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_pref_set($1, $2)', [x.id, str(b.pref)]); return { ok: true } }, { ids: ['id'] }),
+  'PUT /api/players/:id/pref': (req, d, p) => act(req, d, p, async (q, b, x) => {
+    // 带 mute = 新写法（少遇到原因 + 私信单独静音）；不带 = 旧前台，少遇到即静音
+    if ('mute' in b) await q('select api_pref_set($1, $2, $3, $4)', [x.id, str(b.pref), str(b.reason), b.mute === true]);
+    else await q('select api_pref_set($1, $2)', [x.id, str(b.pref)]);
+    return { ok: true } }, { ids: ['id'] }),
   'POST /api/players/:id/kudos': (req, d, p) => act(req, d, p, async (q, b, x) => {
     if (!UUID.test(str(b.game_id) || '')) throw bad();
     return { kudos: (await one(q, 'select api_kudos($1, $2) as n', [b.game_id, x.id])).n } }, { ids: ['id'] }),
@@ -440,7 +446,7 @@ const ROUTES = {
   'DELETE /api/buddies/:id': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_buddy_remove($1)', [x.id]); return { ok: true } }, { ids: ['id'], body: false }),
   // 赛后读回（11-04 第 6 轮 6d）：我的多遇到 / 少遇到、近 7 天的赛后感受、我给的印象、我的没到场反馈、我的申诉。全部是我自己的数据（RLS）
   'GET /api/me/after': (req, d, p) => act(req, d, p, async q => {
-    const prefs = (await q(`select target_id, pref, game_id, updated_at from player_prefs where user_id = nbq_uid() order by updated_at desc limit 500`)).rows;
+    const prefs = (await q(`select target_id, pref, reason, mute_dm, game_id, updated_at from player_prefs where user_id = nbq_uid() order by updated_at desc limit 500`)).rows;
     const feels = (await q(`select f.game_id, f.feel, f.closed_at from game_feel f join games g on g.id = f.game_id
                             where f.user_id = nbq_uid() and g.starts_at + make_interval(mins => g.duration_min) > now() - interval '8 days' order by f.game_id limit 200`)).rows;
     const impressions = (await q(`select i.game_id, i.to_id, i.kinds::text[] as kinds from impressions i join games g on g.id = i.game_id
@@ -448,7 +454,9 @@ const ROUTES = {
     const noshows = (await q(`select n.game_id, n.target_id from noshow_reports n join games g on g.id = n.game_id
                               where n.reporter_id = nbq_uid() and g.starts_at > now() - interval '15 days' limit 200`)).rows;
     const appeals = (await q(`select game_id, reason, status, created_at from noshow_appeals where user_id = nbq_uid() order by created_at desc limit 50`)).rows;
-    return { prefs, feels, impressions, noshows, appeals } }, { body: false }),
+    const optouts = (await q(`select p.game_id, p.optout as kind from game_participants p join games g on g.id = p.game_id
+                              where p.user_id = nbq_uid() and p.optout is not null order by g.starts_at desc limit 500`)).rows;
+    return { prefs, feels, impressions, noshows, appeals, optouts } }, { body: false }),
   'GET /api/notifications': async (req, d) => {
     const w = await whoIs(req, d); if (w.err) return send(401, { error: 'login_required' }); if (!w.uid) return send(401, { error: 'login_required' });
     const out = await d.db.asUser(w.uid, async q => { const rows = (await q(NOTIF_LIST_SQL)).rows, sb = [...new Set(rows.filter(r => r.sb_post_id && r.actor_id).map(r => r.actor_id))];

@@ -9,7 +9,7 @@ export const LATE_KINDS = new Set(['request', 'joined', 'approved', 'rejected', 
 export const URGENT = new Set(['soon', 'game_cancelled', 'changed', 'postponed', 'unfilled', 'unfilled_end']);   // 推送的 Urgency: high（Web Push 头）+ 夜里照常发
 // 11-02 你定的：像短信一样，申请 / 同意 / 婉拒 / 邀约这类人对人的提醒夜里也立刻推（但不算 Urgency high）；只有 LOW（赛后回顾、徽章、等级…）夜里才顺延到 8 点
 export const ANYTIME = new Set(['request', 'approved', 'rejected', 'full', 'player_left', 'joined', 'expired', 'invite', 'invite_counter', 'invite_accepted', 'invite_declined', 'chat', 'buddy_request', 'buddy_accepted', 'watch_join']);   // chat = 新消息：像短信一样夜里也立刻推（11-04 你定的：消息要及时推送）
-export const LOW = new Set(['recap', 'follow_game', 'badge', 'levelup', 'reopen', 'invite_expired', 'noshow', 'account_status', 'sb_ball', 'sb_reply', 'sb_reply_to', 'map_ok', 'map_no']);   // 场边互动（第七批 S2b+）、地图审核结果（ADR 0033）：夜里顺延到 8 点
+export const LOW = new Set(['recap', 'follow_game', 'badge', 'levelup', 'reopen', 'invite_expired', 'noshow', 'noshow_result', 'account_status', 'sb_ball', 'sb_reply', 'sb_reply_to', 'map_ok', 'map_no']);   // 场边互动（第七批 S2b+）、地图审核结果（ADR 0033）：夜里顺延到 8 点
 export const GO = new Set(['soon', 'game_cancelled', 'changed', 'postponed']);
 // 邮件只发三类
 export const EMAIL_KIND = { request: 'request', approved: 'result', rejected: 'result', full: 'result', expired: 'result', changed: 'change', game_cancelled: 'change', postponed: 'change' };
@@ -21,12 +21,12 @@ export const ttlFor = kind => TTL_BY_KIND[kind] || TTL_DEFAULT;
 // 表态：这些通知种类除通用规则（注销/封禁 user_gone、超 24 小时 too_old、球局取消 / 已开打）外没有按状态作废的规则（事实陈述，过了就过了）。新增种类必须进 staleReason、这里或 STALE_BY_CTX（tests/static/notif_kind_cover 会拦）
 // 应用自己想叫你回来的几种（不是别人对你做了什么、也不是球局有变）：可设每人每天推送上限（发送端默认不限）
 export const PROACTIVE = new Set(['recap', 'follow_game', 'badge', 'levelup', 'reopen']);
-export const NO_STATE_STALE = new Set(['invite_accepted', 'invite_declined', 'invite_expired', 'postponed', 'buddy_request', 'buddy_accepted', 'map_ok', 'map_no']);
+export const NO_STATE_STALE = new Set(['invite_accepted', 'invite_declined', 'invite_expired', 'postponed', 'buddy_request', 'buddy_accepted', 'map_ok', 'map_no', 'noshow_result']);
 // 地图审核结果（ADR 0033）：sb_post_id 只是「点开去哪」，不按那条感受的状态作废（驳回时感受本来就藏着），发送端不查场边上下文
 export const MAP_KINDS = new Set(['map_ok', 'map_no']);
 // 按 ctx 里的状态作废、但 staleReason 不按种类名判：场边三种由数据库 sb_notif_stale（发布 / 回复被删或隐藏）经 ctx.sb.stale 作废
 export const STALE_BY_CTX = new Set(['sb_ball', 'sb_reply', 'sb_reply_to']);
-export const MAX_AGE_MS = 24 * 36e5, NO_AGE_CAP = new Set(['account_status', 'noshow']);
+export const MAX_AGE_MS = 24 * 36e5, NO_AGE_CAP = new Set(['account_status', 'noshow', 'noshow_result']);
 // 推送服务临时故障（5xx / 429 / 网络）：10 分钟内每分钟重试一次，之后放弃（改走邮件 / 只进消息列表）
 export const RETRY_WINDOW_MS = 10 * 60e3, RETRY_GAP_MS = 60e3;
 export const transientStatus = s => s === 0 || s === 408 || s === 429 || (s >= 500 && s < 600);
@@ -72,7 +72,7 @@ export function staleReason(n, ctx, now) {
     if (g.status === 'cancelled' && n.kind !== 'game_cancelled') return 'cancelled';
     // 开打后 30 分钟内仍可申请（11-04）：申请 / 加入 / 处理结果这几类照常推，别因为「已开打」被吞掉
     const lateOk = LATE_KINDS.has(n.kind) && now < +new Date(g.starts_at) + LATE_JOIN_MS;
-    if (+new Date(g.starts_at) <= now && !lateOk && !['unfilled_end', 'recap', 'noshow', 'game_cancelled', 'badge', 'levelup'].includes(n.kind)) return 'started';
+    if (+new Date(g.starts_at) <= now && !lateOk && !['unfilled_end', 'recap', 'noshow', 'noshow_result', 'game_cancelled', 'badge', 'levelup'].includes(n.kind)) return 'started';
     if (n.kind === 'request' && ctx.applicantStatus !== 'pending') return 'handled';
     // 推送前才发现已经凑齐 / 不再招人了：别再喊「还缺人」
     if (n.kind === 'unfilled' && (g.status !== 'open' || ctx.spotsLeft <= 0)) return 'full_or_joined';
@@ -117,12 +117,12 @@ export function pushText(n, ctx) {
   const a = ctx.actorName || '球友', w = when(ctx.game, ctx.userTz), sb = ctx.sb || {}, k = n.sb_count || 1;
   const T = {
     request: [ctx.applicantEta && ctx.game && +new Date(ctx.game.starts_at) <= (ctx.now || Date.now()) ? `${a} 想加入，预计 ${ctx.applicantEta} 分钟到` : `${a} 申请加入你的球局`, w], joined: [`${a} 加入了你的球局`, w], approved: [`${a} 接受了你的申请 🎾`, w], rejected: ['这局没排上', w], full: ['这局已经满员啦', w],
-    expired: ['发起人没来得及确认', w], player_left: [`${a} 取消了参加`, `${w} · 名额已重新开放`], game_cancelled: [n.actor_id && n.actor_id === n.user_id ? '你的球局被平台取消了' : `${a} 取消了球局`, w],   // 后台取消时发起人自己也收一条（actor = 发起人本人）：不能写成「自己取消了球局」
+    expired: ['发起人没来得及确认', w], player_left: [`${a} 取消了参加`, `${w} · 名额已重新开放`], game_cancelled: [n.actor_id && n.actor_id === n.user_id ? '你的球局被平台取消了' : ctx.game?.called_off_at ? `${a} 说这场没打成` : `${a} 取消了球局`, w],   // 后台取消时发起人自己也收一条（actor = 发起人本人）：不能写成「自己取消了球局」
      changed: ['球局有改动', w], postponed: ['球局顺延了 1 小时', w],
     soon: ['30 分钟后开打', w], unfilled: ['还缺人', w], unfilled_end: ['这局没有凑齐', w], reopen: ['又有空位了', w], follow_game: [`${a} 发了新球局`, w], recap: ['打得怎么样？', w],
     invite: [`${a} 约你打球`, ''], invite_counter: [`${a} 想换个时间`, ''], invite_accepted: [`${a} 接受了你的邀约`, w], invite_declined: [`${a} 这次不方便`, ''], invite_expired: ['邀约已失效', ''],
     buddy_request: [`${a} 想加你为球友`, '点开确认'], buddy_accepted: [`你和 ${a} 成为球友了`, ''], watch_join: [`${a} 加入了你的约看`, '点开看搭子组'],   // 球友（#110）：当面扫码，像邀约一样立刻推
-    noshow: ['有球友反馈你没到场', '可以申诉'], badge: ['获得新徽章', ''], levelup: ['等级提升', ''], account_status: ['账号状态有变化', '点开查看'],
+    noshow: ['有球友反馈你没到场', '可以申诉'], noshow_result: ['爽约申诉有结果了', '点开查看'], badge: ['获得新徽章', ''], levelup: ['等级提升', ''], account_status: ['账号状态有变化', '点开查看'],
     // 新消息（11-04，用户要求）：不写发送人和内容，文字直接说清楚是什么消息、去哪看
     chat: [ctx.chat?.kind === 'watch' ? '约看搭子组有新消息' : ctx.chat?.kind === 'game' ? '球局群聊有新消息' : '你收到一条新私信', ''],   // 正文留空：iOS 会在标题下自动加一行「from 南伴球」，有正文就变三行（11-04 用户嫌啰嗦）
     // 场边（第七批 S2b+）：网球合并「Coco 和另外 4 人」；回复带内容，10 分钟内合并「Coco 等 3 人」
@@ -138,5 +138,5 @@ export function emailSubject(kind, items, ctx) {
   const w = when(ctx.game, ctx.userTz), n = items.length;
   if (kind === 'request') return n > 1 ? `又有 ${n} 位球友申请加入你 ${w} 的球局` : `${ctx.actorName || '有球友'} 申请加入你 ${w} 的球局`;
   if (kind === 'result') return items.some(x => x.kind === 'approved') ? `你的申请通过了：${w}` : `这局没排上：${w}`;
-  return items.some(x => x.kind === 'game_cancelled') ? `球局取消了：${w}` : items.some(x => x.kind === 'postponed') ? `球局顺延了 1 小时：${w}` : `球局有改动：${w}`;
+  return items.some(x => x.kind === 'game_cancelled') ? `${ctx.game?.called_off_at ? '这场没打成' : '球局取消了'}：${w}` : items.some(x => x.kind === 'postponed') ? `球局顺延了 1 小时：${w}` : `球局有改动：${w}`;
 }

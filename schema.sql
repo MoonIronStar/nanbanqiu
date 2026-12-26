@@ -13942,6 +13942,19 @@ begin
 end $$;
 
 insert into schema_migrations(version) values ('20270118_no_meet_dm_fix') on conflict do nothing;
+-- 爽约申诉的补充说明（盘查 打完球之后 P1-5）：接口一直收 note，但函数只校验长度、没有存。加一列并存下来，后台申诉列表可看。
+--   只加列、整体替换一个函数（权限沿用）；可重复执行。回退：列留着无害，函数换回上一版即可。
+alter table noshow_appeals add column if not exists note text check (char_length(note) <= 200);
+create or replace function api_noshow_appeal(p_game uuid, p_reason text, p_note text default null) returns void language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me();
+begin
+  if not exists (select 1 from v_confirmed_noshow where game_id = p_game and user_id = u) then perform nbq_err('forbidden'); end if;
+  if p_reason not in ('came','told','other') then perform nbq_err('invalid', 'reason'); end if;
+  if char_length(coalesce(p_note, '')) > 200 then perform nbq_err('invalid', 'note'); end if;
+  insert into noshow_appeals(game_id, user_id, reason, note) values (p_game, u, p_reason, nullif(btrim(p_note), '')) on conflict do nothing;
+  if not found then perform nbq_err('state_changed'); end if;
+end $$;
+insert into schema_migrations(version) values ('20270137_noshow_note') on conflict do nothing;
 -- 打完球之后盘查 P0（docs/design/盘查_打完球之后，MDD1102 12-23「都按建议」）：
 --   P0-3 开打 30 分钟后禁止退出（api_leave）· P0-5 没有可评的人不发「打完啦」（job_recap_notices）· P0-6 好印象统一 14 天（api_recap）。
 --   只替换这三个函数，不动表、不改数据；可重复执行；权限沿用原函数。旧前台在新函数上照常可用。
@@ -14893,3 +14906,113 @@ begin
 end $$;
 
 insert into schema_migrations(version) values ('20270120_report_content_city') on conflict do nothing;
+
+
+-- 「这场没打成 / 我没去」（打完球之后盘查 P0-4、P1-4，已定事项 1、2）：只加列、换视图和函数，可重复执行。
+--   optout：rain = 我这场没打成（只撤我自己的场次）；me = 我没去（按临时退出记，不算爽约）；off = 发起人说全场没打成。
+alter table game_participants add column if not exists optout text check (optout in ('rain','me','off'));
+alter table game_participants add column if not exists optout_at timestamptz;
+alter table games add column if not exists called_off_at timestamptz;
+
+create or replace view v_confirmed_noshow as
+with r as (
+  select p.game_id, p.user_id from game_participants p where p.attendance = 'no_show'
+  union
+  select n.game_id, n.target_id
+  from noshow_reports n join games g on g.id=n.game_id
+  group by n.game_id, n.target_id, g.host_id, g.capacity
+  having bool_or(n.reporter_id = g.host_id) or count(*) >= 2 or g.capacity = 2
+)
+select r.game_id, r.user_id, g.starts_at
+from r join games g on g.id=r.game_id
+where not exists (select 1 from game_participants o where o.game_id=r.game_id and o.user_id=r.user_id and o.optout in ('me','off'))
+  and not exists (select 1 from noshow_appeals a where a.game_id=r.game_id and a.user_id=r.user_id and a.status in ('pending','upheld'));
+
+create or replace view v_counted_games as
+select p.user_id, p.game_id, p.role, g.starts_at, g.venue_id, g.host_id
+from game_participants p join games g on g.id=p.game_id
+where p.status = 'approved' and g.status <> 'cancelled' and p.optout is null
+  and g.starts_at + make_interval(mins => g.duration_min) <= now()
+  and (g.filled > 0 or exists (select 1 from game_participants o where o.game_id=p.game_id and o.user_id<>p.user_id and o.status='approved'))
+  and not ((p.attendance is not distinct from 'no_show'
+            or exists (select 1 from noshow_reports n where n.game_id = p.game_id and n.target_id = p.user_id and (n.reporter_id = g.host_id or g.capacity = 2))
+            or (select count(*) from noshow_reports n where n.game_id = p.game_id and n.target_id = p.user_id) >= 2)
+           and not exists (select 1 from noshow_appeals a where a.game_id = p.game_id and a.user_id = p.user_id and a.status in ('pending','upheld')));
+
+create or replace function api_noshow_report(p_game uuid, p_target uuid) returns boolean language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); e timestamptz := nbq_played_in(p_game, u); confirmed boolean;
+begin
+  if p_target = u or not exists (select 1 from game_participants where game_id = p_game and user_id = p_target and status = 'approved') then perform nbq_err('not_in_game'); end if;
+  if e < now() - interval '48 hours' then perform nbq_err('noshow_window_closed'); end if;
+  if exists (select 1 from game_participants where game_id = p_game and user_id = p_target and optout in ('me','off')) then perform nbq_err('state_changed'); end if;
+  insert into noshow_reports(game_id, target_id, reporter_id) values (p_game, p_target, u) on conflict do nothing;
+  confirmed := exists (select 1 from v_confirmed_noshow where game_id = p_game and user_id = p_target);
+  if confirmed and not exists (select 1 from notifications where user_id = p_target and kind = 'noshow' and game_id = p_game) then
+    perform nbq_notify(p_target, 'noshow', p_game, null);
+  end if;
+  return confirmed;
+end $$;
+
+-- 开打后到结束后 48 小时内
+create or replace function api_game_optout(p_game uuid, p_kind text) returns void language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); g games; me_row game_participants; r record;
+begin
+  if p_kind is null or p_kind not in ('rain','me','off') then perform nbq_err('invalid', 'kind'); end if;
+  select * into g from games where id = p_game for update;
+  select * into me_row from game_participants where game_id = p_game and user_id = u and status = 'approved';
+  if g.id is null or me_row.user_id is null or g.status = 'cancelled' then perform nbq_err('not_in_game'); end if;
+  if now() < g.starts_at or now() > g.starts_at + make_interval(mins => g.duration_min) + interval '48 hours' then perform nbq_err('state_changed'); end if;
+  if g.called_off_at is not null then perform nbq_err('state_changed'); end if;
+  if p_kind = 'off' then
+    -- 有人已经反馈发起人没来时，发起人不能靠「全场没打成」把反馈抹掉
+    if g.host_id <> u or exists (select 1 from noshow_reports where game_id = p_game and target_id = u) then perform nbq_err('state_changed'); end if;
+    update games set called_off_at = now() where id = p_game;
+    update game_participants set optout = 'off', optout_at = now() where game_id = p_game and status = 'approved';
+    for r in select user_id from game_participants where game_id = p_game and status = 'approved' and user_id <> u loop
+      if not exists (select 1 from notifications where user_id = r.user_id and kind = 'game_cancelled' and game_id = p_game) then
+        perform nbq_notify(r.user_id, 'game_cancelled', p_game, u);
+      end if;
+    end loop;
+  else
+    update game_participants set optout = p_kind, optout_at = now() where game_id = p_game and user_id = u;
+  end if;
+end $$;
+
+create or replace function api_game_optout_undo(p_game uuid) returns void language plpgsql security definer set search_path = public as $$
+declare u uuid := nbq_me(); g games; mine text;
+begin
+  select * into g from games where id = p_game for update;
+  select optout into mine from game_participants where game_id = p_game and user_id = u and status = 'approved';
+  if mine is null then perform nbq_err('state_changed'); end if;
+  if now() > g.starts_at + make_interval(mins => g.duration_min) + interval '48 hours' then perform nbq_err('state_changed'); end if;
+  if mine = 'off' then
+    if g.host_id <> u then perform nbq_err('state_changed'); end if;
+    update games set called_off_at = null where id = p_game;
+    update game_participants set optout = null, optout_at = null where game_id = p_game and optout = 'off';
+  else
+    update game_participants set optout = null, optout_at = null where game_id = p_game and user_id = u;
+  end if;
+end $$;
+
+revoke execute on function api_game_optout(uuid, text), api_game_optout_undo(uuid) from public, anon, authenticated, nbq_viewer;
+grant execute on function api_game_optout(uuid, text), api_game_optout_undo(uuid) to nbq_user, nbq_service;
+
+insert into schema_migrations(version) values ('20270132_game_optout') on conflict do nothing;
+-- ============ 爽约申诉结果通知本人（迁移 20270121_noshow_result，内容与迁移文件一致） ============
+-- 爽约申诉结果通知本人（#195，迁移 20270121_noshow_result）：通知类型加 noshow_result，admin_noshow_appeal 处理成功后发一条。
+--   纯新增类型 + 替换一个函数，不改表、不改数据，可重复运行。
+alter type notif_kind add value if not exists 'noshow_result';
+
+create or replace function admin_noshow_appeal(p_game uuid, p_user uuid, p_status text, p_note text default null) returns void language plpgsql security definer set search_path = public as $$
+declare adm uuid;
+begin
+  if p_status not in ('upheld','rejected') then perform nbq_err('invalid', 'status'); end if;
+  if not exists (select 1 from noshow_appeals where game_id = p_game and user_id = p_user) then perform nbq_err('not_found'); end if;
+  adm := nbq_admin_act('report.handle', 'noshow:' || p_game || ':' || p_user, p_note, jsonb_build_object('status', p_status));
+  update noshow_appeals set status = p_status, decided_by = adm, decided_at = now(), admin_note = nullif(btrim(coalesce(p_note, '')), '')
+   where game_id = p_game and user_id = p_user and status = 'pending';
+  if not found then perform nbq_err('state_changed'); end if;
+  perform nbq_notify(p_user, 'noshow_result', p_game, null);   -- 结果通知本人（#195）
+end $$;
+
+insert into schema_migrations(version) values ('20270121_noshow_result') on conflict do nothing;
