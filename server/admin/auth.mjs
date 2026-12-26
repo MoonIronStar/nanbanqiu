@@ -87,16 +87,27 @@ export async function adminLogin(src, { email, password, code, recovery, ip = nu
   } catch (e) { await db.query('rollback').catch(() => { }); throw codeOf(e) } finally { await release() }
 }
 // 每个后台请求：校验 Cookie 里的令牌 → 以对应数据库角色、带上管理员 id 开事务执行 fn(db, admin)
-export async function adminRequest(src, token, fn, { ip = null } = {}) {
+export async function adminRequest(src, token, fn, { ip = null, route = null, perm = null } = {}) {
   const { db, release } = await acquire(src);
+  let admin = null;
   try {
     await db.query('begin');
     const a = (await db.query('select admin_session_check($1) j', [tokenHash(token || '')])).rows[0].j;
     await db.query('commit');
+    admin = a.id;
     await db.query('begin'); await db.query(`set local role ${a.db_role === 'nbq_viewer' ? 'nbq_viewer' : 'nbq_admin'}`);
     await db.query(`select set_config('nbq.admin', $1, true), set_config('nbq.admin_ip', $2, true)`, [a.id, ip || '']);
     const out = await fn(db, a); await db.query('commit'); return out;
-  } catch (e) { await db.query('rollback').catch(() => { }); throw codeOf(e) } finally { await release() }
+  } catch (e) {
+    await db.query('rollback').catch(() => { });
+    const err = codeOf(e);
+    // 越权要留痕（#45）：原事务已回滚，另开一个事务写；记不上（比如库还没迁移）不改变给对方的回应
+    if (admin && err.code === 'admin_forbidden') {
+      try { await db.query('begin'); await db.query('select admin_denied_note($1,$2,$3,$4)', [admin, err.detail || perm, route, ip]); await db.query('commit') }
+      catch (_) { await db.query('rollback').catch(() => { }) }
+    }
+    throw err;
+  } finally { await release() }
 }
 export async function adminLogout(src, token) {
   const { db, release } = await acquire(src);

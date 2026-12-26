@@ -652,6 +652,7 @@
 - **按城市授权**：`admin_users.cities`（空 = 全部城市；超级管理员一律全部）。会话 `admin_session_check` 返回 `cities`，后台页面据此默认筛选。
   - 读：球友、球局、球场三张表只显示负责的城市；统计函数（经过 `stat_cities`）只算负责的城市，给了不负责的城市返回空。其余明细表和汇总视图不按城市隔离。
   - 写：处理类操作按对象的城市检查（球友 = 常用城市、举报 = 举报人（场边内容的举报 = 内容发布城市）、消息 = 发送人、球场、风险提醒 = 那位球友、城市本身），不负责 → 403 `admin_forbidden` detail=city；导出、改规则、管理管理员只有「全部城市」的人能做。
+  - 越权请求进审计（#45，迁移 20270119_admin_denied）：403 `admin_forbidden` 时接口层另开事务调 `admin_denied_note`，审计记 `denied`（权限名、接口名、IP）；同一人同一接口同一权限 1 分钟只记一条；记不上不影响返回。
 - GET /admin/api/cities → `admin_city_overview()`：每个城市的状态、试运行 / 正式开放时间、区、球场、球友、近 30 天球局、开放时通知我（登记 / 待通知）、检查清单。
 - **检查清单** `city_checklist(city)`：区 ≥ 20（试运行前）· 球场 ≥ 10（试运行前）· 时区 / 中心 / 网址 / 默认位置 / 话题（筹备前）· 当地社群链接（正式前）· 试运行满 14 天（正式前）。
 - POST /admin/api/cities/:city/status `{status, reason}` → `admin_city_status`（`city.manage`，超级管理员，要理由）：off → prep → beta → on，往前要过对应的检查项（否则 409 `admin_city_not_ready`，detail = 没过的项，逗号分隔），往回不检查；进入试运行记 beta_at，第一次正式开放记 launched_at。
