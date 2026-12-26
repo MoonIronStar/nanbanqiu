@@ -43,7 +43,7 @@ if(typeof NBQ_NET!=='undefined'&&NBQ_NET&&typeof nbqOpenThreadFromPush==='functi
     const r=await NBQ_NET.get('/api/threads',{watch:1}),t=r.ok&&((r.data&&r.data.threads)||[]).find(x=>x.id===tid);
     if(t&&t.post_id){if(!ME)return false;const id=t.post_id;
       if(location.hash==='#/ao/t/'+id&&!UI.detail)aoChatLoad();
-      else if(lateBusy(w)||UI.tab!==tab||location.hash!==at)lateChip('新消息在这儿',()=>{sbaDropLayers();aoGoPost(id)});
+      else if(lateBusy(w)||UI.tab!==tab||location.hash!==at)lateChip('新消息',()=>{sbaDropLayers();aoGoPost(id)});
       else aoGoPost(id);
       return true}}
   return _aoPt.call(this,tid,w)}}

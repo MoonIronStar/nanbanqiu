@@ -54,7 +54,7 @@ function rkRow(r,i){const sub=rkBr(r);
 const rkAddRow=n=>`<button class="rk-row rk-add" data-a="rkSlot" data-i="${n}"><span class="rk-plus" aria-hidden="true"></span><span class="v"><b class="rk-se">添加球拍</b></span></button>`;   // 前面一个浅绿圆 + 加号；右侧不放东西（箭头那一列只给已有的球拍）
 // 个人页的一节：pwa = 分组标题 + 分组；web = 一张卡片。标题右侧「2/3」= 已放几把（读到了才显示）
 function rkSectionHTML(kind){if(!ME)return '';
-  const L=rkList(),rows=L===null?`<div class="rk-off">断线了。球拍等会儿再看。</div>`:L.map(rkRow).join('')+(L.length<RK_MAX?rkAddRow(L.length):'');
+  const L=rkList(),rows=L===null?`<div class="rk-off">球拍加载失败，请稍后重试</div>`:L.map(rkRow).join('')+(L.length<RK_MAX?rkAddRow(L.length):'');
   const h=`<span class="rk-h">${RK_ICO}我的球拍</span>`+(L?`<span class="rk-n">${L.length}/${RK_MAX}</span>`:'');
   return kind==='web'?`<div class="card rk-card"><div class="ch-h">${h}</div><div class="rk">${rows}</div></div>`
     :`<div class="sec-t">${h}</div><div class="rk rk-pwa">${rows}</div>`}
@@ -148,7 +148,7 @@ function rkWire(r){const n=r.nickname?{nickname:r.nickname}:{};
   return{brand:rkBr(r)||null,series:r.series,...n}}
 // ev = {action, source}：服务器保存成功后才发 racket_save
 async function rkCommit(next,done,btn,ev){const L=rkList();
-  if(L===null){toast('球拍还没读到，稍等一下再试');return false}
+  if(L===null){toast('加载中，请稍后');return false}
   const keep=next.slice(0,RK_MAX),pk=document.querySelector('.rk-pk');if(pk)pk.classList.add('busy');if(btn)btn.classList.add('busy');
   /* 保存要等服务器：状态胶囊交给公共的 nbqPend（0493，ADR 0024）：挂进弹层里（host），文案按操作；已有 toast 确认，不加 ✓。不写在按钮上（所有者 12-02）。 */
   const st=({add:'添加中…',swap:'保存中…',main:'设置中…',remove:'删除中…'})[ev&&ev.action]||'保存中…';if(btn)btn.setAttribute('aria-busy','true');
@@ -182,7 +182,7 @@ function rkSubmit(btn,other){const e=$('#rkErr');let err=null;
 // 事件（两端 0270 的 switch 转过来）
 function rkAct(a){const d=a.dataset,L=rkList();
   switch(d.a){
-    case'rkSlot':{if(L===null){toast('球拍还没读到，稍等一下再试');return}const i=+d.i||0;
+    case'rkSlot':{if(L===null){toast('加载中，请稍后');return}const i=+d.i||0;
       if(L[i]){RK.i=i;rkSlotSheet(i);return}
       Object.assign(RK,{i:L.length,mode:'add',brand:null,ser:null,q:'',other:'',view:'brand',touched:false,keepNick:null,curKey:null});rkLibLoad();rkRender();track('racket_picker_open',{mode:'add',slot:RK.i+1});return}
     case'rkEdit':{const r=L&&L[RK.i];if(!r)return;Object.assign(RK,{mode:'swap',brand:null,ser:null,q:'',other:'',touched:false,keepNick:r.nickname||null,curKey:rkKey({brand:rkBr(r),series:r.series})});rkEnter();rkLibLoad();track('racket_picker_open',{mode:'swap',slot:RK.i+1});return}

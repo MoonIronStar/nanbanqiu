@@ -28,7 +28,7 @@ const NBQ_NOTIF_UI={
     card:{t:'有人申请，马上知道',s:'放到桌面，球友回复马上知道',b:'放到桌面',a:'enablePush',ic:'i-plus',old:{t:'所有球局，一眼看到',s:'放到桌面，附近的球局一眼看到'}},
     applied:{b:'放到桌面，回复马上知道',a:'a2hs',old:{b:'放到桌面，所有球局一眼看到'}}},
   installed:{me:null,set:{t:'从桌面图标打开才收得到',ios26:{t:'浏览器里收不到'}},nrmob:{t:'浏览器里收不到，从桌面图标打开南伴球再开启',ios26:{b:'怎么开',a:'a2hsBm'}},card:null,
-    applied:{p:'从桌面的南伴球图标打开，就能收到回复提醒',ios26:{b:'怎么收到回复提醒',a:'a2hsBm'}}},
+    applied:{p:'从桌面图标打开后可接收回复提醒',ios26:{b:'怎么收到回复提醒',a:'a2hsBm'}}},
   denied:{me:NR_DENY,set:{t:'系统设置里关了'},nrmob:{t:'系统设置里关了',b:'怎么开',a:'pushDenied'},
     card:{t:'通知被关了',s:'到系统设置里打开，才收得到申请和回复',b:'怎么开',a:'pushDenied',ic:'i-bell'},applied:{b:'通知被关了，怎么打开',a:'pushDenied'}},
   wechat:{me:null,set:{t:'微信内不可用'},nrmob:{t:'微信里收不到，换到浏览器',b:'怎么换',a:'wxguide'},

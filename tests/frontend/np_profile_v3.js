@@ -130,7 +130,7 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     await toProfile(); S.failNext = 'invalid';
     await pg.fill('#npName', 'Retry'); await pg.fill('#npLast', 'Li'); await pg.click('.nf-cta'); await pg.settle(900);
     const f1 = await pg.evaluate(() => ({ err: document.querySelector('#nfErr').textContent, dis: document.querySelector('.nf-cta').disabled, ro: document.querySelector('#npName').readOnly, name: document.querySelector('#npName').value, last: document.querySelector('#npLast').value, cta: document.querySelector('.nf-cta').textContent, flow: !!document.querySelector('#nbqflow') }));
-    T(tag('服务端 422 → 人话提示（不是笼统的「出了点问题」）、整页还在'), f1.err !== '' && !f1.err.includes('出了点问题') && f1.flow, f1);
+    T(tag('服务端 422 → 人话提示（不是笼统的「操作失败」）、整页还在'), f1.err !== '' && !f1.err.includes('操作失败') && f1.flow, f1);
     T(tag('失败后：按钮恢复可点、文字还是「开始约球」、输入框可改、昵称与姓不丢'), !f1.dis && !f1.ro && f1.cta === '开始约球' && f1.name === 'Retry' && f1.last === 'Li', f1);
     await pg.click('.nf-cta'); await pg.click('.nf-cta', { force: true }).catch(() => {}); await pg.settle(900);
     T(tag('失败后再点：注册成功；连点不重复提交（本轮共 2 次请求：1 失败 + 1 成功）'), S.registered === true && S.regs.length === 2, S.regs.length);

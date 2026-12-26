@@ -111,7 +111,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     await toProfile(); S.failNext = 'invalid';
     await pg.fill('#npName', 'Retry'); await pg.fill('#npLast', 'Li'); await pg.click('#modal [data-a="npDone"]'); await pg.settle(900);
     const f1 = await pg.evaluate(() => ({ err: document.querySelector('#npErr').textContent, dis: document.querySelector('#modal [data-v3]').disabled, name: document.querySelector('#npName').value, last: document.querySelector('#npLast').value, cta: document.querySelector('#modal [data-v3]').textContent }));
-    T(tag('服务端 422 → 人话提示（不是笼统的「出了点问题」）'), f1.err !== '' && !f1.err.includes('出了点问题'), f1);
+    T(tag('服务端 422 → 人话提示（不是笼统的「操作失败」）'), f1.err !== '' && !f1.err.includes('操作失败'), f1);
     T(tag('失败后：按钮恢复可点、文字还是「开始约球」、昵称与姓不丢'), !f1.dis && f1.cta === '开始约球' && f1.name === 'Retry' && f1.last === 'Li', f1);
     await pg.click('#modal [data-a="npDone"]'); await pg.settle(900);
     T(tag('失败后再点：注册成功（本轮共 2 次请求：1 失败 + 1 成功）'), S.registered === true && S.regs.length === 2, S.regs.length);
