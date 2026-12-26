@@ -1,17 +1,70 @@
 # PR 描述核对（11-04）：改了前台 / 接口 / 库的 PR，描述里要有「入口清单」；几秒出结果，不跑浏览器。
 #   合并时的真机两项由 tools/pr_merge.sh 核对（--merge）。
+# 12-27（ADR 0038 阶段 1）：加 required 作业，给 PR 头提交写两个提交状态 ci-ok、nbq-gate（tools/lib/ci_ok.mjs）。
+#   只记录、不是必过检查（main 规则集没设；设之前要和 pr_merge.sh 对照 ≥ 1 周且 ≥ 30 个 PR）。
+#   用 pull_request_target / issue_comment / workflow_run：工作流和脚本都取自 main，只读 PR 的元数据和 git 对象，不执行 PR 里的任何代码。
 name: pr-checklist
 on:
   pull_request:
     types: [ready_for_review]   # 11-28：只在转 Ready 时跑一次（11 月 opened / edited 共 389 次，每次空开机器按 1 分钟计）；草稿阶段描述没写完本来就不该拦；转 Ready（pr_state.sh）和合并（pr_merge.sh --merge）时脚本仍各核对一次同一份 tools/pr_body_check.mjs
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
+  pull_request_review:
+    types: [submitted, dismissed]
+  issue_comment:
+    types: [created, edited, deleted]
+  workflow_run:
+    workflows: [tests, tests-fast, db-parity]
+    types: [completed]
 permissions:
   contents: read
   pull-requests: read
-concurrency:
-  group: pr-checklist-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
 jobs:
+  required:
+    if: >-
+      github.event_name == 'pull_request_target'
+      || github.event_name == 'pull_request_review'
+      || (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.type != 'Bot')
+      || (github.event_name == 'workflow_run' && github.event.workflow_run.event != 'schedule' && github.event.workflow_run.event != 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      actions: read
+      checks: read
+      statuses: write
+    concurrency:        # 同一个 PR / 提交只留最新一次判定
+      group: required-${{ github.event.pull_request.number || github.event.issue.number || github.event.workflow_run.head_sha }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 写 ci-ok / nbq-gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_NAME: ${{ github.event.workflow_run.name }}
+        run: |
+          open_prs() { gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" --jq "$1"; }
+          if [ -n "$PR" ]; then list="$PR"
+          elif [ "$RUN_NAME" = db-parity ]; then   # 它在 main 上跑，对不上某个 PR：重判开着的、改了库结构的 PR
+            list=""; for n in $(open_prs '.[]|select(.draft|not)|.number'); do
+              if gh api "repos/$GITHUB_REPOSITORY/pulls/$n/files?per_page=100" --jq '.[].filename' | grep -qE '^(schema\.sql|server/migrations/)'; then list="$list $n"; fi
+            done
+          else list=$(open_prs ".[]|select(.head.sha==\"$RUN_SHA\")|.number"); fi
+          rc=0; for n in $list; do node tools/lib/ci_ok.mjs "$n" --gate --post || rc=1; done; exit $rc
   check:
+    if: github.event_name == 'pull_request'
+    concurrency:
+      group: pr-checklist-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
