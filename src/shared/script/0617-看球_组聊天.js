@@ -39,11 +39,11 @@ if(typeof nrOpen==='function'){const _aoNo=nrOpen;nrOpen=function(n){if(n&&n.kin
 if(typeof ntfText==='function'){const _aoNt=ntfText;ntfText=function(n){return n&&n.kind==='watch_join'?[(n.an||'一位球友')+' 加入了你的约看','看看搭子组 ›']:_aoNt.apply(this,arguments)}}
 /* 推送点开（0494 / #1067）：正看着就只重读；读会话期间去了别处给入口 */
 if(typeof NBQ_NET!=='undefined'&&NBQ_NET&&typeof nbqOpenThreadFromPush==='function'){const _aoPt=nbqOpenThreadFromPush;nbqOpenThreadFromPush=async function(tid,w){
-  if(typeof NBQ_AO_ON!=='undefined'&&NBQ_AO_ON&&ME&&tid&&!THREADS.some(t=>t.id===tid)){w=w||nbqPushLate(true);const tab=UI.tab,at=location.hash;
+  if(typeof NBQ_AO_ON!=='undefined'&&NBQ_AO_ON&&ME&&tid&&!THREADS.some(t=>t.id===tid)){w=w||nbqPushLate(true);const at=location.hash;
     const r=await NBQ_NET.get('/api/threads',{watch:1}),t=r.ok&&((r.data&&r.data.threads)||[]).find(x=>x.id===tid);
     if(t&&t.post_id){if(!ME)return false;const id=t.post_id;
       if(location.hash==='#/ao/t/'+id&&!UI.detail)aoChatLoad();
-      else if(lateBusy(w)||UI.tab!==tab||location.hash!==at)lateChip('新消息在这儿',()=>{sbaDropLayers();aoGoPost(id)});
+      else if(lateBusy(w)||location.hash!==at)lateChip('新消息在这儿',()=>{sbaDropLayers();aoGoPost(id)});
       else aoGoPost(id);
       return true}}
   return _aoPt.call(this,tid,w)}}
