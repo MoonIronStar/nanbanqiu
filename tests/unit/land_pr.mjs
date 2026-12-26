@@ -89,7 +89,7 @@ for (const [name, red, code] of [['CI 红', '❌ tests：completed failure', 1],
   later(() => stopped(red), r => T(`停下（${name}）→ 打印相关待办，退出码 ${code}`, r.status === code && /相关的未完成待办[\s\S]*stub-todo/.test(r.out) && /--brief --grep/.test(r.out), r));
 later(() => stopped('✅ ok'), r => T('正常合并 → 不打印待办', r.status === 0 && !/stub-todo/.test(r.out), r));
 // 12-06：草稿 PR 缺测试戳（pr_state ready 退出 5）→ 自动补跑一次；任何一步不成立都停在草稿
-async function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extra = false, readyExit = 5, ci = '', pending = 0, cloud = '', via = '', listN = 0, smokeN = 0, smoke = '', listU = false } = {}) {
+async function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extra = false, readyExit = 5, ci = '', pending = 0, cloud = '', via = '', listN = 0, smokeN = 0, smoke = '', listU = false, moved = false } = {}) {
   const { d, w, log, fake, env, git, put, sha } = await copy('land_draft_', {
     'tools/pr_merge.sh': `echo "pr_merge $*" >> "$LOG"\n[ "$(grep -c -- '--check$' "$LOG")" -gt "$PENDING" ] || { echo "❌ tests：in_progress"; exit 1; }\necho "✅ ok"\n`,
     'tools/pr_say.sh': 'true\n', 'tools/ci_wait.sh': 'echo "ci_wait $*" >> "$LOG"\ncase "$*" in *--local*) git rev-parse HEAD^{tree} > .git/nbq_changed_ok;; esac\n',   // 假云端代跑：--local 绿了 = 盖上戳
@@ -101,13 +101,16 @@ async function draft({ stamped = false, testExit = 0, writes = true, on = 'feat'
   if (stamped) fs.writeFileSync(path.join(w, '.git/nbq_changed_ok'), await git('rev-parse', 'HEAD^{tree}'));
   if (extra) { put('src/b.txt', 'b\n'); await git('add', '-A'); await git('commit', '-qm', 'unpushed') }
   if (on !== 'feat') await git('checkout', '-q', on);
+  if (moved) { await git('checkout', '-q', 'main'); put('src/m.txt', 'm\n'); await git('add', '-A'); await git('commit', '-qm', 'main moved'); await git('push', '-q', 'origin', 'main'); await git('checkout', '-q', 'feat') }
   fs.writeFileSync(path.join(fake, 'gh'), `#!/bin/sh\ncase "$*" in *files*) echo src/a.txt;; *) echo "open false true feat ${sha}";; esac\n`, { mode: 0o755 });
   const r = await sh('bash', ['tools/land_pr.sh', '9'], { cwd: w, env });
   const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
-  const o = { status: r.status, cloudRuns: (calls.match(/^ci_wait --local 9( --smoke)?$/mg) || []).length, smokeCloud: (calls.match(/^ci_wait --local 9 --smoke$/mg) || []).length, runs: (calls.match(/^run_all --changed=origin\/main( --jobs=\d+)?$/mg) || []).length, args: (calls.match(/^run_all (?!.*--list)(.*)$/m) || [])[1], readies: (calls.match(/^ready /mg) || []).length, untested: /untested=./.test(calls), merged: /^pr_merge 9$/m.test(calls), out: r.stdout + r.stderr };
+  const o = { status: r.status, cloudRuns: (calls.match(/^ci_wait --local 9( --smoke)?$/mg) || []).length, smokeCloud: (calls.match(/^ci_wait --local 9 --smoke$/mg) || []).length, runs: (calls.match(/^run_all --changed=origin\/main( --jobs=\d+)?$/mg) || []).length, args: (calls.match(/^run_all (?!.*--list)(.*)$/m) || [])[1], readies: (calls.match(/^ready /mg) || []).length, untested: /untested=./.test(calls), merged: /^pr_merge 9$/m.test(calls), synced: (await git('ls-remote', 'origin', 'refs/heads/feat')).split('\t')[0] !== sha, out: r.stdout + r.stderr };
   fs.rmSync(d, { recursive: true, force: true }); return o;
 }
 later(() => draft(), r => T('缺戳 → 补跑一次、重试转 Ready、合并', r.status === 0 && r.runs === 1 && r.readies === 2 && r.merged && !r.untested, r));
+later(() => draft({ moved: true }), r => T('缺戳且落后 main → 先合 main 推上去，再补测、合并', r.status === 0 && r.synced && r.runs === 1 && r.merged && r.out.indexOf('先合最新 main') >= 0 && r.out.indexOf('先合最新 main') < r.out.indexOf('补跑相关测试'), r));
+later(() => draft({ moved: true, stamped: true }), r => T('已有戳 → 不提前合 main', !/先合最新 main/.test(r.out) && r.runs === 0, r));
 // 12-09（#1155）：本机补测限 2 路并发（Mac 上默认 4 路超时）；CI 上不带 --jobs，行为不变
 later(() => draft(), r => T('本机（无 CI 变量）补测带 --jobs=2', r.args === '--changed=origin/main --jobs=2', r));
 later(() => draft({ ci: 'true' }), r => T('CI 上补测不带 --jobs（行为不变）', r.status === 0 && r.args === '--changed=origin/main', r));

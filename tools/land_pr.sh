@@ -153,6 +153,12 @@ sync_pr() {   # 在 PR 提交上合最新 main 并推回 PR 分支，然后回�
   SHA=$(git rev-parse HEAD); [ "$START" != "$REF" ] || SYNCED="$SHA"
   sleep 4; at origin/main   # 等 GitHub 更新 PR 的头提交
 }
+presync() {   # 12-27（#1813）：反正要补测，落后 main 就先合再测——旧分支撞上 main 已修的红，整轮白跑。已有测试戳的不走这里
+  [ "$START" = "$REF" ] && [ "$(git rev-parse HEAD)" = "$SHA" ] || return 0
+  git fetch -q origin main || return 0
+  git merge-base --is-ancestor origin/main "$SHA" && return 0
+  echo "▶ 要补测且落后 main：先合最新 main 再测"; sync_pr; back
+}
 if [ "$DRY" = 1 ]; then   # 只检查：全程只读（fetch + 在最新 main 上跑 pr_merge --check），不转 Ready、不推、不合并
   echo "🔎 --dry：只检查，不会合并 #$N"
   git fetch -q origin main; at origin/main
@@ -165,7 +171,7 @@ review_early   # 12-25：要独立复核就开头说、留一句，复核和测�
 if [ "$DR" = true ]; then
   bash tools/pr_state.sh "$N" ready; rc=$?
   # 12-06：只缺「相关测试全绿」戳（退出 5）→ 在这里补跑一次再重试；判戳口径只在 pr_state，不另抄。绝不设 NBQ_UNTESTED
-  if [ "$rc" = 5 ]; then supplement; bash tools/pr_state.sh "$N" ready; rc=$?; fi
+  if [ "$rc" = 5 ]; then presync; supplement; bash tools/pr_state.sh "$N" ready; rc=$?; fi
   [ "$rc" = 0 ] || { echo "❌ 转 Ready 没过（见上），修好再跑"; exit 1; }
 fi
 NON=$(gh api "repos/$R/pulls/$N/files" --paginate --jq '.[].filename' | grep -v '\.md$' || true)
