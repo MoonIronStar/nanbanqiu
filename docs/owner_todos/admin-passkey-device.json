@@ -1,0 +1,1 @@
+{"id":"admin-passkey-device","title":"通行密钥真机验证（#46 完成标准）：迁移执行、PR 合并后，在 Mac 上用 Touch ID 登录测试环境和正式后台各一次（先验证码登录 → 我的账号 → 给这台设备注册 → 退出 → 登录页点「用 Touch ID / Face ID 登录」）；做完在对话里说一声","blocks":"#46 关闭","needs":["admin-passkeys-migration"]}
