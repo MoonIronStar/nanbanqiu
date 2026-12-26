@@ -40,7 +40,7 @@ function bdSectionHTML(){if(!ME)return'';const L=bdAll(),inc=bdIn();if(!L.length
   return SX_SEC('我的球友','仅你可见',`<div class="bd">${inc.map(bdReqHTML).join('')}${L.length?`<div class="pals">${pals}</div>`:''}${L.length>BD_SHOW?`<button class="bd-all" data-act="bdList">全部 ${L.length} 位 ›</button>`:''}</div>`)}
 {const _pals=partnersHTML;partnersHTML=function(){return NBQ_BUDDIES_ON?bdSectionHTML():_pals()}}
 // 弹层：手机端底部弹层，网页端居中小弹窗
-const bdShow=html=>{html=`<div class="bd-pk">${html}</div>`;if(typeof openSheet==='function')openSheet(html);else openModal(`<div class="m-b">${html}</div>`,'sm')};
+const bdShow=html=>nbqLayer.open(html,{cls:'bd-pk'});   // 两端弹层走 0158（ADR 0037）
 const bdClose=()=>{try{if(typeof closeSheet==='function')closeSheet();else closeModal()}catch(_){}};
 function bdConfirmHTML(r){const u=U(r.from),k=playedCount(ME.id,r.from);
   return `<div class="bd-cf">${av(u)}<b class="bd-nm">${esc(u.name)}</b><p>${esc(ago(r.at))}扫了你的码，想加你为球友${k?` · 你们一起打过 ${k} 场`:''}</p>
@@ -125,7 +125,7 @@ function bdDelAsk(uid){const u=U(uid);if(!u)return;
     <div class="bd-bt"><button class="${SX_BTN.s}" data-act="bdDelNo" data-u="${uid}">先不删</button><button class="${SX_BTN.p}" data-act="bdDelYes" data-u="${uid}">删除</button></div></div>`)}
 async function bdDel(uid){const d=await nbqWrite('bddel:'+uid,net=>net.del('/api/buddies/'+encodeURIComponent(uid)));if(d===null)return;
   track('buddy_remove',{target_uid:uid,played_together:!!(ME&&playedTogether(ME.id,uid))});toast('已删除，TA 不会收到通知');
-  if(U(uid))openCard(uid);else typeof closeSheet==='function'?closeSheet():closeModal()}   // 重读会重建 USERS：没一起打过、又不是这次扫码进来的人删完就不在了 → 关掉弹层（独立复核 4e9866e：openCard 在 stats() 报错、确认层关不掉）
+  if(U(uid))openCard(uid);else nbqLayer.close()}   // 重读会重建 USERS：没一起打过、又不是这次扫码进来的人删完就不在了 → 关掉弹层（独立复核 4e9866e：openCard 在 stats() 报错、确认层关不掉）
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act="bdAdd"],[data-act="bdDel"],[data-act="bdDelYes"],[data-act="bdDelNo"]');if(!b||!ME)return;
   e.stopPropagation();e.preventDefault();const k=b.dataset.act,uid=b.dataset.u;
   if(k==='bdAdd')bdAdd(uid);else if(k==='bdDel')bdDelAsk(uid);else if(k==='bdDelYes')bdDel(uid);else openCard(uid)},true);
