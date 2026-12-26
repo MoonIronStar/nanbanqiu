@@ -80,6 +80,11 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     T(f + ' 组页读到消息（转义）', /我穿绿色 <b>/.test(await p.innerText('#aoChat')));
     await p.fill('#aoChatIn', '马上到'); await p.press('#aoChatIn', 'Enter'); await p.settle(300);
     T(f + ' 发送失败：提示、字留着', (await p.inputValue('#aoChatIn')) === '马上到' && (await p.evaluate(() => window.__sent.at(-1)[0])) === '/api/threads/t1/messages');
+    // 输入法回车（ADR 0037、方案 §2.2，iOS Safari 顺序）→ 不发送（12-27：迁 nbqComposer 前这条红）
+    { const cdp = await p.context().newCDPSession(p); await p.fill('#aoChatIn', ''); await p.focus('#aoChatIn'); const n0 = await p.evaluate(() => window.__sent.length);
+      await p.press('#aoChatIn', 'End'); await cdp.send('Input.imeSetComposition', { text: 'ma', selectionStart: 2, selectionEnd: 2 }); await cdp.send('Input.insertText', { text: '马上到' }); await p.keyboard.press('Enter'); await p.settle(300);
+      T(f + ' 组聊天：确认拼音的回车不发送（Safari 顺序）', (await p.evaluate(() => window.__sent.length)) === n0 && (await p.inputValue('#aoChatIn')) === '马上到');
+      await p.waitForTimeout(450) }
     await p.evaluate(() => { window.__res = { ok: true, data: { id: 2 } }; window.__msgs.push({ id: 2, sender_id: 'u1', body: '马上到' }) });
     await p.press('#aoChatIn', 'Enter'); await p.settle(400);
     T(f + ' 发成功：清空、读出新消息、标已读', (await p.inputValue('#aoChatIn')) === '' && /马上到/.test(await p.innerText('#aoChat')) && (await p.evaluate(() => window.__sent.some(x => x[0] === '/api/threads/t1/read'))));
@@ -99,7 +104,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     const polls = await p.evaluate(() => { window.__polls.forEach(x => x()); return window.__polls.length }); await p.settle(300);
     T(f + ' 轮询读到新消息并滚到最新', polls === 1 && /轮询来的/.test(await chat()) && await bottom(), polls);
     await p.evaluate(() => { window.__sent = []; const real = aoApi; aoApi = (m, path, b) => m === 'POST' && /messages$/.test(path) ? new Promise(r => { window.__sent.push([path, b]); window.__done = r }) : real(m, path, b) });
-    await p.fill('#aoChatIn', '只发一次'); await p.press('#aoChatIn', 'Enter'); await p.press('#aoChatIn', 'Enter'); await p.click('#aoView [data-ao-chat] button'); await p.settle(200);
+    await p.fill('#aoChatIn', '只发一次'); await p.press('#aoChatIn', 'Enter'); await p.press('#aoChatIn', 'Enter'); await p.click('#aoView [data-ao-chat] button', { force: true }); await p.settle(200);   // 12-27 起发送中按钮禁用（nbqComposer），force = 照样戳一下
     T(f + ' 发送中连按只发一次', (await p.evaluate(() => window.__sent.length)) === 1);
     await p.evaluate(() => window.__done({ ok: true, data: { id: 91 } })); await p.settle(300);
     await p.fill('#aoChatIn', '旧账号没发完的字');

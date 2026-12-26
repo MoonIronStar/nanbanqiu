@@ -73,6 +73,11 @@ const PROFILES = { u1: { id: 'u1', nickname: '小林', avatar_kind: 'animal', av
     await p.press('#aoView .ao-say input', 'Enter'); await p.settle(300);
     sent = await p.evaluate(() => window.__sent[0]);
     T(f + ' 发送带指名；失败保留字', sent[1] === '/api/sideline/posts/p3/replies' && sent[2].to === 'u1' && (await p.inputValue('#aoView .ao-say input')) === '我也想问', sent);
+    // 输入法回车（ADR 0037、方案 §2.2，按 iOS Safari 的顺序：组字结束后紧跟一个 isComposing=false 的真回车）→ 不发送、字还在（12-27：迁 nbqComposer 前这条红）
+    { const cdp = await p.context().newCDPSession(p); await p.focus('#aoView .ao-say input'); await p.evaluate(() => { window.__sent = [] });
+      await p.press('#aoView .ao-say input', 'End'); await cdp.send('Input.imeSetComposition', { text: 'ni', selectionStart: 2, selectionEnd: 2 }); await cdp.send('Input.insertText', { text: '你' }); await p.keyboard.press('Enter'); await p.settle(300);
+      T(f + ' 确认拼音的回车不发送（Safari 顺序）', (await p.evaluate(() => window.__sent.length)) === 0 && (await p.inputValue('#aoView .ao-say input')) === '我也想问你', await p.evaluate(() => window.__sent));
+      await p.waitForTimeout(450) }
     await p.evaluate(() => { aoApi = async () => ({ ok: true, data: { id: 3 } }) });
     await p.press('#aoView .ao-say input', 'Enter'); await p.settle(400);
     T(f + ' 发成功后清空、不再指名', (await p.inputValue('#aoView .ao-say input')) === '' && !(await p.$('#aoView .ao-chip')));
