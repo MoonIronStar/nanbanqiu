@@ -26,12 +26,15 @@ function a2vHow(){return `<div class="a2v"><span class="a2v-app"><img class="a2v
     </div>
   <ol class="a2v-c auto">${A2V_STEPS.map((t,i)=>`<li class="${i?'':'cur'}" data-a="a2hsStep" data-i="${i}"><i>${i+1}</i><b>${t}</b></li>`).join('')}</ol>
   <p class="a2v-end">${a2vIos26()?'<small class="a2v-26">「作为网页 App 打开」保持开着</small>':''}</p>${A2V.gate?'<button class="a2v-l" data-a="authAnyway">先在浏览器里登录</button>':''}`}   // 第一屏不放「以后再说」「桌面上已经有了」：要关就下滑 / 点遮罩（见 a2hsScreen 的 sheetBack）。例外（11-27 所有者反馈）：登录前拦截时底部放一行淡色文字链「先在浏览器里登录」——点遮罩外才能出去太隐蔽，用户以为只能添加
+// 序号 + 竖线的步骤（同「定位被拒绝」指引），给「不在 Safari 里」和「重新添加」两屏用
+const a2vSteps=a=>`<ol class="pdsteps gd sm">${a.map((t,i)=>`<li><span class="gd-n">${i+1}</span><b class="gd-t1">${t}</b></li>`).join('')}</ol>`;
+const a2vAndroid=()=>/Android|HarmonyOS|OpenHarmony/i.test(navigator.userAgent||'');
 function a2vHtml(k){
-  if(k==='open'){const inapp=a2hsKind()==='inapp';
-    return `<div class="a2v"><img class="a2v-ic" src="/icons/icon-180.png" alt=""><h2 class="a2v-t">先用 Safari 打开</h2>
-      <p class="a2v-s">${inapp?'微信等 App 里不能放到桌面。':'只有 Safari 能把网页放到 iPhone 桌面。'}</p>
-      <div class="a2v-card"><img src="/icons/icon-180.png" alt=""><div><b>南伴球</b><span>${esc(location.host)}</span></div></div></div>
-      <div style="height:18px"></div><button class="btn btn-p" data-a="a2hsLink">复制链接</button><button class="a2v-l" data-a="a2hsLater">以后再说</button>`}   // 只剩两个选项：「桌面上已经有了」不让用户自己选——有没有图标由系统判断（服务器确认从图标打开过就永久不再提示）
+  if(k==='open'){const ua=navigator.userAgent||'',inapp=a2hsKind()==='inapp',and=a2vAndroid(),wx=/MicroMessenger/i.test(ua),to=and?'浏览器':'Safari';   // 安卓的 App 内置浏览器走这里（11-27 起误写成「打开 Safari」，安卓没有 Safari）
+    const steps=wx?['点右上角「···」',and?'选「在浏览器打开」':'选「在 Safari 中打开」']:['点下面「复制链接」',`打开 ${to}，粘贴到地址栏`];
+    return `<div class="a2v"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><h2 class="a2v-t sm">先用${and?"":" "}${to}${and?"":" "}打开</h2>
+      <p class="a2v-s">${inapp?'微信等 App 里不能放到桌面。':'只有 Safari 能把网页放到 iPhone 桌面。'}</p></div>
+      ${a2vSteps(steps)}<button class="btn btn-p" data-a="a2hsLink">复制链接</button><button class="a2v-l" data-a="a2hsLater">以后再说</button>`}   // 只剩两个选项：「桌面上已经有了」不让用户自己选——有没有图标由系统判断（服务器确认从图标打开过就永久不再提示）
   if(k==='go'){const ho=typeof HO_READY!=='undefined'&&HO_READY;
     return `<div class="a2v"><h2 class="a2v-t sm">放好了吗？</h2><p class="a2v-s">回到桌面，点南伴球。<br>${ho?'从图标打开，自动登录':'从图标打开，登录一次就好'}</p>
       <div class="a2v-home" aria-hidden="true"><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><span class="me"><img src="/icons/icon-180.png" alt=""></span><i class="a"></i><i class="a"></i><div class="a2v-dock"></div></div></div>
@@ -41,8 +44,7 @@ function a2vHtml(k){
 //   iOS 26 以前没有这个开关，「已放到桌面却在 Safari 里」只是没从图标打开，入口不给这个按钮（0494 的 ios26 字段）
 const A2V_BM_STEPS=['长按桌面上的南伴球图标，点「删除书签」','回到这里，点「≡」或「分享」，再点「添加到主屏幕」','打开「作为网页 App 打开」，再点「添加」'];
 function a2hsBookmark(){openSheet(`<div class="a2v"><h2 class="a2v-t sm">从桌面图标打开</h2><p class="a2v-s">浏览器里收不到提醒。回到桌面点南伴球，在那里开启</p></div>
-  <div class="sh-t" style="font-size:15px;margin-top:6px">图标点开还是网页？</div><p class="fine" style="margin:4px 0 0">添加时没打开「作为网页 App 打开」，存的只是书签，点开还在 Safari 里。重新添加一次：</p>
-  <ol class="pdsteps">${A2V_BM_STEPS.map(t=>`<li>${t}</li>`).join('')}</ol><p class="fine" style="margin:0 0 10px">新图标点开没有地址栏就对了，在那里登录、开启提醒</p>
+  <p class="a2v-q">点开还是网页、有地址栏？重新添加一次：</p>${a2vSteps(A2V_BM_STEPS)}<p class="a2v-fine">新图标点开没有地址栏就对了，在那里登录、开启提醒</p>
   <button class="btn btn-p" data-a="close">好的</button>`)}
 function a2hsScreen(k,gate){A2V.k=k;if(gate!==undefined)A2V.gate=gate;openSheet(a2vHtml(k));
   if(k==='how')UI.sheetBack=A2V.gate&&typeof authAnyway==='function'?authAnyway:a2hsDismiss;   // 演示屏没有「以后再说」按钮：下滑 / 点遮罩就是「以后再说」。登录前拦截里等于「先在浏览器里用」——直接接着进登录，不用用户再点一次登录
