@@ -1,4 +1,4 @@
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { cleanGitEnv } from '../lib/git_env.mjs';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync, spawnSync } from 'node:child_process'; import { cleanGitEnv } from '../lib/git_env.mjs';
 // 协作看板（tools/collab_board.mjs，11-11）：「球在谁手里」的判定、复核留言解析、提醒去重和标签。纯函数，不碰网络。
 import { splitOf, splitKey, splitText, SPLIT_COMMITS, SPLIT_HOURS, runState, coOwns, pool, mainNotices, mainKey, MAIN_WINDOW_H, SYNC_LOOP, syncsOf, syncText, stuckKey, stuckText, STUCK_MIN, flapOf, flapText, classify, dbFacts, runMergeDrift, dbFiles, ownerActPost, ownerActKey, OWNER_REMIND_H, OWNER_REMIND_MAX, OWNER, reviewState, pingKey, pingText, idleText, already, labelsFor, ownerKey, render, isoWeek, BALL, depsOf, depKey, depText, depNotices } from '../../tools/collab_board.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
@@ -218,13 +218,39 @@ T('depsOf：「依赖 PR：无」/ 没写 / 空 → 没有依赖；多个去重'
 // 12-25 合并机器人（复盘 §11 T1）：先演练；真合并要仓库变量 + 人的令牌两样都在；GITHUB_TOKEN 不给 contents 写；合并前必过 pr_merge.sh --check
 { const wf = fs.readFileSync(new URL('../../.github/workflows/collab-board.yml', import.meta.url), 'utf8');
   const a = wf.indexOf('\n  automerge:'), job = a > 0 ? wf.slice(a, wf.indexOf('\n  # ', a + 5)) : '';
-  T('合并机器人：作业存在，只在 tests 成功或手动时跑', /workflow_run\.name == 'tests' && github\.event\.workflow_run\.conclusion == 'success'/.test(job));
+  T('合并机器人：作业存在，只在 tests 成功、main 前进或手动时跑', /workflow_run\.name == 'tests' && github\.event\.workflow_run\.conclusion == 'success'/.test(job) && /github\.event_name == 'push'/.test(job));
   T('合并机器人：GITHUB_TOKEN 只读代码（contents: read，不给 write）', /contents: read/.test(job) && !/contents: write/.test(job));
   T('合并机器人：只认带「自动合并」标签、非草稿的 PR', /draft==false/.test(job) && /自动合并/.test(job));
   T('合并机器人：先 pr_merge.sh --check，没过就跳过', job.indexOf('pr_merge.sh "$n" --check') > 0 && job.indexOf('pr_merge.sh "$n" --check') < job.indexOf('GH_TOKEN="$MERGE_TOKEN" bash tools/pr_merge.sh "$n"'));
   T('合并机器人：真合并要 NBQ_AUTOMERGE=on 且有 NBQ_MERGE_TOKEN，否则只演练回帖', /\[ "\$AUTOMERGE" = on \] && \[ -n "\$MERGE_TOKEN" \]/.test(job) && /演练/.test(job));
   T('合并机器人：只看这次 tests 测的提交（头提交对不上就跳过）', /\[ "\$sha" = "\$RUN_SHA" \]/.test(job));
-  T('合并机器人：不检出 PR 代码（checkout 不带 ref）', !/ref:/.test(job)); }
+  T('合并机器人：不检出 PR 代码（checkout 不带 ref）', !/ref:/.test(job));
+  // 落后 main 自动同步（12-26）：把工作流里的脚本原样拿出来跑，gh / git / pr_merge.sh 用替身，记下发出的请求
+  const sh = job.slice(job.indexOf('        run: |\n') + 15).replace(/^ {10}/gm, '');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-am-')); fs.mkdirSync(path.join(dir, 'tools'));
+  const W = (f, s) => fs.writeFileSync(path.join(dir, f), '#!/usr/bin/env bash\n' + s + '\n', { mode: 0o755 });
+  W('gh', `case "$*" in
+  *update-branch*) echo "SYNC $GH_TOKEN $*" >>log; [ -z "$FAIL" ] || { echo "HTTP 422: merge conflict"; exit 1; } ;;
+  *comments*-f*) printf 'SAY %s\\n' "$*" >>log ;;
+  *comments*) printf '%s\\n' "$OLD" ;;
+  *"pulls?"*) printf '1\\n2\\n' ;;
+  *pulls/*) echo "aaaaaaa1111 dev \${HREPO:-o/r}" ;;
+esac`);
+  W('git', 'case "$1" in merge-tree) exit ${CONFLICT:-0};; esac');
+  W('tools/pr_merge.sh', `[ -n "$OUT" ] || { [ "$2" = --check ] || echo "MERGE $1" >>log; exit 0; }; printf '%b\\n' "$OUT"; exit 1`);
+  const go = (env = {}) => { fs.rmSync(path.join(dir, 'log'), { force: true });
+    spawnSync('bash', ['-c', sh], { cwd: dir, encoding: 'utf8', env: { PATH: dir + ':' + process.env.PATH, REPO: 'o/r', AUTOMERGE: 'on', MERGE_TOKEN: 'pat', RUN_SHA: '', OUT: '✅ x\\n❌ 不能快进：main 有新提交', ...env } });
+    try { return fs.readFileSync(path.join(dir, 'log'), 'utf8') } catch { return '' } };
+  const n = (s, re) => (s.match(re) || []).length;
+  let l = go(); T('同步：只差落后 main → 用人的令牌 update-branch（带 expected_head_sha），每次运行只同步 1 个', n(l, /^SYNC pat .*pulls\/1\/update-branch -f expected_head_sha=aaaaaaa1111/gm) === 1 && n(l, /^SYNC/gm) === 1 && /git pull/.test(l), l);
+  for (const env of [{ AUTOMERGE: '' }, { MERGE_TOKEN: '' }]) { l = go(env); T(`同步：缺 ${Object.keys(env)[0]} → 只演练回帖，不动分支`, !/^SYNC/m.test(l) && n(l, /^SAY/gm) === 1 && /演练/.test(l), l); }
+  l = go({ CONFLICT: '1' }); T('同步：有冲突 → 每个 PR 回帖 @ 作者，不动分支', !/^SYNC/m.test(l) && n(l, /@dev .*冲突/g) === 2, l);
+  l = go({ CONFLICT: '128' }); T('同步：预演本身跑不了 → 不回帖、不动分支', l === '', l);
+  l = go({ FAIL: '1' }); T('同步：GitHub 拒绝 → 回帖 @ 作者带原因，接着试下一个', n(l, /^SYNC/gm) === 2 && n(l, /@dev 没能.*422/g) === 2, l);
+  l = go({ OUT: '❌ 不能快进：x\\n❌ tests：failure' }); T('同步：还有别的项没过 → 什么都不做', l === '', l);
+  l = go({ HREPO: 'fork/r' }); T('同步：fork 的分支不动', l === '', l);
+  l = go({ OLD: '<!-- nbq-automerge-conflict:aaaaaaa -->', CONFLICT: '1' }); T('同步：同一提交已回过帖 → 不重复', l === '', l);
+  fs.rmSync(dir, { recursive: true, force: true }); }
 // 12-25（§11.7）：要复核的 PR，CI 在跑时球就给复核（和 CI 同时做）；不要复核的照旧「CI 在跑」；复核已过 / 要改的照旧
 { const pend = { tests: 'pending', fast: 'ok' };
   T('12-25 要复核 + CI 在跑 → 球在复核，写明可以同时做', (c => c.ball === 'review' && /CI 在跑，复核可以同时做/.test(c.reason))(classify(base({ level: 'review', ci: pend }), NOW)));
