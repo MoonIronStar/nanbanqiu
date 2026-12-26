@@ -87,11 +87,13 @@ function gcRow(c){const{cls,tag}=gcState(c);return `<button class="gc row ${cls}
 /* 同一格排序：我的 → 待确认 → 可申请（水平越接近、距离越近越靠前） → 已满 / 已结束 */
 function rank(c){const{st}=gcState(c);const tier=st==='host'||st==='approved'?0:st==='pending'?1:st==='open'?2:3;const paceMiss=F.tags&&['match','relax'].some(t=>F.tags.has(t))&&!(c.tags||[]).some(t=>F.tags.has(t))?300:0;
   const fit=ME?Math.abs((c.ntrp_min+c.ntrp_max)/2-ME.ntrp):0;return tier*1000+paceMiss+fit*40+c.dist}
+let DISC_EXTRA=null;   // 俱乐部场次插进日程格子和地图（0632 社交夜外壳在开关开着时赋值；null = 和没有它时一模一样）
 function agendaHTML(all){
   const days=[0,1,2,3,4].map(i=>UI.page+i);
   const vis=all;
-  const bands=BANDS.filter(b=>vis.some(c=>days.includes(dOff(c.start))&&cwOf(c.start).getHours()>=b[3]&&cwOf(c.start).getHours()<b[4]));
-  if(!bands.length)return (F.levels.size||F.types.size||(F.tags&&F.tags.size))?`<div class="card none"><p>当前条件下没有球局</p><button class="none-go" data-a="create">发起一局</button><button class="none-alt" data-a="fReset">查看全部球局 ›</button></div>`:`<div class="card none"><p>这几天还没有球局</p><button class="none-go" data-a="create">发起一局</button></div>`;
+  const ex=DISC_EXTRA?days.map(o=>DISC_EXTRA(o)):[];
+  const bands=BANDS.filter(b=>vis.some(c=>days.includes(dOff(c.start))&&cwOf(c.start).getHours()>=b[3]&&cwOf(c.start).getHours()<b[4])),club=ex.some(Boolean);
+  if(!bands.length&&!club)return (F.levels.size||F.types.size||(F.tags&&F.tags.size))?`<div class="card none"><p>当前条件下没有球局</p><button class="none-go" data-a="create">发起一局</button><button class="none-alt" data-a="fReset">查看全部球局 ›</button></div>`:`<div class="card none"><p>这几天还没有球局</p><button class="none-go" data-a="create">发起一局</button></div>`;
   let h=`<div class="card ag"><div class="ag-grid"><div class="ag-h"></div>`;
   days.forEach(o=>{const d=cwOf(dayAt(o)),n=all.filter(c=>dOff(c.start)===o&&!c.past).length;
     h+=`<div class="ag-h${o===0?' today':''}"><small>${dayName(o)}${o<2?' · '+WD[d.getDay()]:''}</small><div class="d"><b>${d.getDate()}</b></div></div>`});
@@ -103,11 +105,12 @@ function agendaHTML(all){
       const key=o+'-'+b[0],open=UI.exp.has(key);let inner='';
       if(!items.length)inner='<div class="ag-empty">·</div>';
       else{const show=items.slice(0,CELL_MAX),rest=items.slice(CELL_MAX);
-        inner=show.sort((x,y)=>x.start-y.start).map(gcHTML).join('');
+        show.sort((x,y)=>x.start-y.start);inner=show.map(gcHTML).join('');
         if(rest.length)inner+=open?rest.sort((x,y)=>x.start-y.start).map(gcHTML).join('')+`<button class="morebtn" data-exp="${key}">收起</button>`
           :`<button class="morebtn" data-exp="${key}"><span class="stk">${rest.slice(0,4).map(()=>'<i></i>').join('')}</span>另外 ${rest.length} 局<svg width="14" height="14"><use href="#i-down"/></svg></button>`}
       h+=`<div class="ag-cell${o===0?' today':''}">${inner}</div>`})});
-  return h+`</div></div><div class="legend"><span><i style="background:#fff;border:1px solid var(--line);box-shadow:inset 3px 0 0 var(--g)"></i>可申请</span><span><i style="width:16px;height:16px;border-radius:50%;background:var(--g);color:#fff;font:600 10px/16px sans-serif;text-align:center;font-style:normal">我</i>我在这局</span><span><i style="background:var(--gss);border:1px solid var(--gs);box-shadow:inset 3px 0 0 var(--g)"></i>等待确认</span><span><i style="background:#ECEFEC"></i>已满 / 已结束</span><span style="margin-left:auto">每格最多显示 ${CELL_MAX} 局，按与你的匹配度排序</span></div>`;
+  const box=club?`<div class="card ag csn-box"><div class="ag-grid"><div class="ag-band"></div>${days.map((o,i)=>`<div class="ag-cell${o===0?' today':''}">${ex[i]?ex[i]():'<div class="ag-empty">·</div>'}</div>`).join('')}</div></div>`:'';
+  return h+`</div></div>${box}<div class="legend"><span><i style="background:#fff;border:1px solid var(--line);box-shadow:inset 3px 0 0 var(--g)"></i>可申请</span><span><i style="width:16px;height:16px;border-radius:50%;background:var(--g);color:#fff;font:600 10px/16px sans-serif;text-align:center;font-style:normal">我</i>我在这局</span><span><i style="background:var(--gss);border:1px solid var(--gs);box-shadow:inset 3px 0 0 var(--g)"></i>等待确认</span><span><i style="background:#ECEFEC"></i>已满 / 已结束</span><span style="margin-left:auto">每格最多显示 ${CELL_MAX} 局，按与你的匹配度排序</span></div>`;
 }
 function renderMap(all){
   const items=all.filter(c=>!c.past&&dOff(c.start)>=UI.page&&dOff(c.start)<UI.page+5&&dOff(c.start)===UI.page+UI.mapDay),el=$('#mapEl');
@@ -192,7 +195,7 @@ function actionsHTML(c){const st=stateOf(c),nav=venMapURL(c.v,'dir'),safe='<div 
   if(ME&&blockedPair(ME.id,c.host_id))return `<div class="cap">你与发起人之间存在屏蔽关系，无法申请</div>`;
   return {open:`${lateNote(c)}<button class="btn btn-p w100" data-a="apply" data-g="${c.id}">申请加入</button>`,
   pending:`<button class="btn btn-o w100" data-a="leave" data-g="${c.id}">撤回申请</button>${safe}`,
-  approved:`<div class="row2"><button class="btn btn-o" data-a="ics" data-g="${c.id}"><svg><use href="#i-cal"/></svg>加入日历</button><a class="btn btn-p" href="${nav}" target="_blank" rel="noopener"><svg><use href="#i-dir"/></svg>导航</a></div><button class="btn btn-link red" data-a="leave" data-g="${c.id}">取消参加</button>${safe}`,
+  approved:`<div class="row2"><button class="btn btn-o" data-a="ics" data-g="${c.id}"><svg><use href="#i-cal"/></svg>加入日历</button><a class="btn btn-p" href="${nav}" target="_blank" rel="noopener"><svg><use href="#i-dir"/></svg>导航</a></div>${+c.start+LATE_JOIN>NOW?`<button class="btn btn-link red" data-a="leave" data-g="${c.id}">取消参加</button>`:''}${safe}`,
   host:`<button class="btn btn-p w100" data-a="share" data-g="${c.id}"><svg><use href="#i-share"/></svg>分享球局</button><div class="hostlinks">${c.start>NOW?`<button class="btn btn-link" data-ge="edit" data-g="${c.id}">修改球局</button><i></i>`:''}<button class="btn btn-link red" data-a="cancelGame" data-g="${c.id}">取消球局</button></div>`,
   full:`<button class="btn btn-p w100" data-a="explore">看看附近其他球局</button><button class="btn btn-link" data-a="create">自己发起一局</button>`,
   rejected:`<button class="btn btn-p w100" data-a="explore">看看附近其他球局</button>`,cancelled:`<button class="btn btn-p w100" data-a="explore">看看附近其他球局</button>`,

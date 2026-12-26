@@ -26,7 +26,7 @@ function renderDetail(){
   $('#dAct').innerHTML={
     open:`${lateNote(c)}<button class="btn btn-p" data-a="apply">申请加入</button>`,
     pending:`<button class="btn btn-s" data-a="leave">撤回申请</button>${safe}`,
-    approved:`<div class="row2"><button class="btn btn-s" data-a="ics"><svg><use href="#i-cal"/></svg>加入日历</button><a class="btn btn-p" href="${nav}" target="_blank" rel="noopener"><svg><use href="#i-dir"/></svg>导航</a></div><button class="btn btn-link red" data-a="leave">取消参加</button>${safe}`,
+    approved:`<div class="row2"><button class="btn btn-s" data-a="ics"><svg><use href="#i-cal"/></svg>加入日历</button><a class="btn btn-p" href="${nav}" target="_blank" rel="noopener"><svg><use href="#i-dir"/></svg>导航</a></div>${+c.start+LATE_JOIN>NOW?'<button class="btn btn-link red" data-a="leave">取消参加</button>':''}${safe}`,
     host:`<button class="btn btn-p" data-a="share"><svg><use href="#i-share"/></svg>分享球局</button><div class="hostlinks">${c.start>NOW?`<button class="btn btn-link" data-ge="edit" data-g="${c.id}">修改球局</button><i></i>`:''}<button class="btn btn-link red" data-a="cancelGame">取消球局</button></div>`,
     full:`<button class="btn btn-p" data-a="explore">看看附近其他球局</button><button class="btn btn-link" data-a="create">自己发起一局</button>`,
     rejected:`<button class="btn btn-p" data-a="explore">看看附近其他球局</button>`,cancelled:`<button class="btn btn-p" data-a="explore">看看附近其他球局</button>`,

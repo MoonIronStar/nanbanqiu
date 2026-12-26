@@ -1,7 +1,7 @@
 {
  "说明": "发布安全网登记表（棘轮，tests/unit/release_safety.mjs 读）。flags=正式站默认值（true 开 / false 关；改它必须有所有者决定并写进 PR）；flag_meta=每个开关的负责人（GitHub 账号）、复查日 review_by、删除条件 remove_when（#1166 第 6 条：开关是债，新开关同时登记；到期 / 过期由周报和 handoff_check --brief 提醒，复查后改日期或删开关）；switches=后台止血开关；process_switches=流程闸门开关（只给 pr_merge / pre-push / handoff_check 读，前台不读、不是功能开关，ADR 0016 修订 2）；storage_protected=登录 / 交接相关，改名或格式不兼容会让全员掉登录；storage_known=其余已登记存储键；api_routes=前台接口清单，只增不减（ADR 0013）。重新生成：NBQ_SNAPSHOT=1 node tests/unit/release_safety.mjs",
  "flags": {
-  "NBQ_A2HS2_ON": true, "NBQ_PN_NORETRY_ON": true, "NBQ_NR_ENV_ON": false, "NBQ_ENVDIAG_ON": false, "NBQ_NSREPORT_ON": false, "NBQ_SYS_BUDGET_ON": true, "NBQ_A2HS_POLICY_ON": true, "NBQ_INSTALLED_ON": false, "NBQ_INTRO_ON": true,
+  "NBQ_A2HS2_ON": true, "NBQ_PN_NORETRY_ON": true, "NBQ_NR_ENV_ON": false, "NBQ_ENVDIAG_ON": false, "NBQ_CEL48_ON": false, "NBQ_NSREPORT_ON": false, "NBQ_SYS_BUDGET_ON": true, "NBQ_A2HS_POLICY_ON": true, "NBQ_INSTALLED_ON": false, "NBQ_INTRO_ON": true,
   "NBQ_PROMPT_COORD_ON": false,
   "NBQ_LOCFRESH_ON": false,
   "NBQ_FLOW_LOGIN_ON": false,
@@ -23,24 +23,28 @@
   "NBQ_ME2_ON": true,
   "NBQ_AO_ON": true,
   "NBQ_MAP_ON": true,
+  "NBQ_SOCIAL_ON": false,
   "NBQ_LOGINSAFE_ON": true,
   "NBQ_KBARIA_ON": true,
-  "NBQ_AOROW_ON": true, "NBQ_AODATE_ON": true
+  "NBQ_AOROW_ON": true, "NBQ_AODATE_ON": true,
+    "NBQ_AO_WALL_ON": false
  },
  "flag_meta": {
-  "NBQ_AOROW_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_aorow、后台清单）（Issue #1676）" },
-  "NBQ_AODATE_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_aodate、后台清单）（Issue #1676）" },
+    "NBQ_AO_WALL_ON": {"owner": "SMG562", "review_by": "2027-02-15", "remove_when": "澳网结束后决定现场墙去留：保留就改默认开并删开关和关闭分支（含 nbq_ff_ao_wall、后台 off_ao_wall），不保留就整块删掉"},
+   "NBQ_AOROW_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_aorow、后台清单）（Issue #1676）" },
+   "NBQ_AODATE_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_aodate、后台清单）（Issue #1676）" },
   "NBQ_PROMPT_COORD_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "T6（#1430）各片接完、真机核对通过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_prompt_coord、后台清单）" },
   "NBQ_SYS_BUDGET_ON": { "owner": "MDD1102", "review_by": "2027-01-13", "remove_when": "真机核对通过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
   "NBQ_NR_ENV_ON": { "owner": "MDD1102", "review_by": "2027-01-15", "remove_when": "真机核对通过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_nr_env、后台清单）" },
   "NBQ_LOCFRESH_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "预览站真机看过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_locfresh、后台清单）" },
   "NBQ_NSREPORT_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "预览站真机看过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_nsreport）" },
+  "NBQ_CEL48_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "预览站看过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_cel48）" },
   "NBQ_ENVDIAG_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "预览站真机看过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_envdiag、后台清单）" },
   "NBQ_PN_NORETRY_ON": { "owner": "MDD1102", "review_by": "2027-01-13", "remove_when": "真机核对通过、正式站改默认开并开着满 4 周、期间没关过 → 删开关、pnRetry 及 PN_RT 全部删除（含 nbq_ff_* 键）" },
   "NBQ_INSTALLED_ON": { "owner": "MDD1102", "review_by": "2027-01-13", "remove_when": "真机核对通过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
   "NBQ_A2HS2_ON": { "owner": "MDD1102", "review_by": "2026-12-27", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
   "NBQ_A2HS_POLICY_ON": { "owner": "SMG562", "review_by": "2027-01-08", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
-  "NBQ_INTRO_ON": { "owner": "MDD1102", "review_by": "2026-12-23", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
+  "NBQ_INTRO_ON": { "owner": "MDD1102", "review_by": "2027-03-03", "remove_when": "澳网暂停到 2027-02-01，恢复后正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
   "NBQ_FLOW_LOGIN_ON": { "owner": "SMG562", "review_by": "2027-01-08", "remove_when": "所有者拍板：上线（改默认开，转上一条）或砍掉功能连同开关" },
   "NBQ_FLOW_PROFILE_ON": { "owner": "SMG562", "review_by": "2027-01-08", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
   "NBQ_RK_TOP_ON": { "owner": "SMG562", "review_by": "2027-01-08", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
@@ -60,6 +64,7 @@
   "NBQ_GRWRITE_ON": { "owner": "SMG562", "review_by": "2027-01-31", "remove_when": "12-11 已默认开；正式站开满 4 周 → 删开关和卡片内直接写的旧路径" },
   "NBQ_ME2_ON": { "owner": "SMG562", "review_by": "2027-01-31", "remove_when": "ADR 0027 P4 清理时：「我的」页重排在正式站开满 4 周 → 删开关和旧布局（含 nbq_ff_me2、后台清单）" },
   "NBQ_MAP_ON": { "owner": "SMG562", "review_by": "2027-02-28", "remove_when": "网球墙地图（ADR 0033）真机通过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_map、后台清单；服务器 off_map 远程熄灭保留）" },
+  "NBQ_SOCIAL_ON": { "owner": "MDD1102", "review_by": "2027-02-28", "remove_when": "Club Social Night（ADR 0034 S3）Liu 真机通过、至少 30 场核对上线、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_social、后台清单；服务器 off_social 远程熄灭保留）" },
   "NBQ_AO_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "赛后复盘定下一站做不做：不做 → 删开关和看球代码" },
   "NBQ_LOGINSAFE_ON": { "owner": "SMG562", "review_by": "2027-01-08", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_* 键、后台清单）" },
   "NBQ_KBARIA_ON": { "owner": "SMG562", "review_by": "2027-02-28", "remove_when": "ADR 0030 S5（K7）：正式站默认开满 14 天、熄灭开关没用过、所有者点头 → 删 js / native / lift / aria1–3 分支连同本开关、nbq_ff_kbaria 键和后台清单；最晚 2027-02-28" }
@@ -72,8 +77,7 @@
  ],
  "server_switches": [
   "off_ao_social",
-  "off_ao_meet",
-  "off_ao_wall"
+  "off_ao_meet"
  ],
  "process_switches": [
   "off_release_hold"
@@ -98,11 +102,14 @@
   "nbq_ff_nr_env",
   "nbq_ff_envdiag",
   "nbq_ff_nsreport",
+  "nbq_ff_cel48",
   "nbq_ff_locfresh",
   "nbq_ff_sys_budget",
   "nbq_ff_installed",
   "nbq_ff_prompt_coord",
   "nbq_ff_map",
+  "nbq_ff_social",
+  "nbq_sn_ask",
   "nbq_seen_app",
     "nbq_ff_citytz",
     "nbq_ff_kbaria",
@@ -119,7 +126,7 @@
   "nbq_ff_growth",
   "nbq_ff_grwrite",
   "nbq_ff_me2",
-  "nbq_ff_ao",
+  "nbq_ff_ao", "nbq_ff_ao_wall",
   "nbq_ao_doc",
   "nbq_ao_fake",
   "nbq_me2_nr_x",
