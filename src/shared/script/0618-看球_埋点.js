@@ -5,7 +5,9 @@ const AOA={on:false,loc:null,first:true};   // first：页面刚打开还没经�
 anOverlayReg(/^ao_/,()=>{const p=document.getElementById('aoPage');return !!p&&!p.hidden});
 function aoLoc(){const v=aoViewAt();
   if(v)return v.t==='s'?{page:'session',key:v.k}:v.t==='c'?{page:'player',key:v.k}:{page:'post'};
-  return aoSchedAt()?{page:'schedule'}:{page:'home'}}
+  if(aoSchedAt())return{page:'schedule'};
+  try{if(aoWallLive()){const m=/^#\/ao\/(i|play|screen)\b/.exec(location.hash||'');return{page:m?{i:'wall_photo',play:'wall_play',screen:'wall_screen'}[m[1]]:'wall'}}}catch(_){}   // 现场墙（开关关着时 aoWallLive 恒为假）
+  return{page:'home'}}
 function aoVia(){if(AOA.first&&!AO_PUSHED)return 'link';const el=Date.now()-(AN.clickT||0)<5000?AN.clickEl:null;
   if(AN.ctx==='notif'&&el&&el.closest&&el.closest('#scr-notif,#pop,.ntf'))return 'notif';if(el&&el.closest&&el.closest('[data-ao="open"]'))return 'entry';return 'other'}
 function aoTrackSync(){try{const on=aoAt()&&!!document.getElementById('aoPage')&&!document.getElementById('aoPage').hidden;
@@ -16,11 +18,13 @@ function aoTrackSync(){try{const on=aoAt()&&!!document.getElementById('aoPage')&
   AOA.first=false}catch(_){}}
 {const _s=aoSync;aoSync=function(){const r=_s.apply(this,arguments);aoTrackSync();return r}}
 addEventListener('hashchange',()=>setTimeout(aoTrackSync,0));
+{const _d=aoDraw;aoDraw=function(){const r=_d.apply(this,arguments);aoTrackSync();return r}}   // 「现场｜赛程」切换只重画、不改地址（现场页签不走 aoAfter）
 const AO_WRITES=[['PUT',/^\/api\/watch\/follow$/,'ao_follow',b=>({player:String(b&&b.player||'').slice(0,40),on:!!(b&&b.on)})],
   ['PUT',/^\/api\/watch\/attend$/,'ao_attend',b=>({session:String(b&&b.session||'').slice(0,40),on:!!(b&&b.on)})],
   ['PUT',/^\/api\/watch\/vote$/,'ao_vote',b=>({poll:String(b&&b.poll||'').slice(0,40)})],
   ['POST',/^\/api\/watch\/posts$/,'ao_post_submit',b=>({kind:b&&b.wall?'wall':b&&b.meet?'meet':'chat',where:b&&b.session?'session':b&&b.player?'player':'none'})],
   ['POST',/^\/api\/watch\/posts\/[^/]+\/([a-z_]+)$/,'ao_group',(b,m)=>({act:['join','leave','cancel','kick'].includes(m[1])?m[1]:'other'})],
+  ['PUT',/^\/api\/sideline\/posts\/[^/]+\/ball$/,'ao_wall_ball',()=>({on:true})],['DELETE',/^\/api\/sideline\/posts\/[^/]+\/ball$/,'ao_wall_ball',()=>({on:false})],
   ['POST',/^\/api\/threads\/[^/]+\/messages$/,'ao_chat_send',()=>({})],['POST',/^\/api\/sideline\/posts\/[^/]+\/replies$/,'ao_reply_submit',()=>({})]];
 function aoTrackWrite(m,path,b,r){try{if(!r||r.code==='offline'||(r.code==='login_required'&&!r.status&&!r.ok&&aoUid()==null))return;const w=AO_WRITES.find(x=>x[0]===m&&x[1].test(path));
   if(w){const p=w[3](b,w[1].exec(path));p.ok=!!r.ok;if(!p.ok)p.reason=aoRsn(r);aoTr(w[2],p)}}catch(_){}}
