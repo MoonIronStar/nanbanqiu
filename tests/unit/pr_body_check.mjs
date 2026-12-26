@@ -164,4 +164,12 @@ T('没写值、或模板说明没删 → 照旧要求两项', ['', '（全栈测
   T('python 测试的 assert 语句也数', assertDelta([f('tests/pg/h.py', '-    assert x == 1')]).net === -1);
   T('没改测试 → 不出话', assertNote(assertDelta([f('src/a.js', '-T(1)')])) === '');
 }
+{ // #510 第 4 项：改库结构要写「旧前端兼容」
+  const at = { created: '2026-12-26T01:00:00Z' }, hit = (b, f, o = at) => checkBody(b, f, o).some(x => /旧前端兼容/.test(x));
+  for (const f of ['schema.sql', 'server/migrations/20270901_x.sql']) T('改了 ' + f + ' 没写 → 不过', hit(SM, [f]));
+  T('写了说明 → 过', !hit(SM + '旧前端兼容：只加带默认值的列，老页面不读不写\n', ['schema.sql']));
+  T('模板占位原样留着 → 不过', hit(SM + '旧前端兼容：（改了库结构 / 迁移才填，否则删掉这行）\n', ['schema.sql']));
+  T('空着 → 不过', hit(SM + '旧前端兼容：\n真机怎么测：无\n', ['schema.sql']));
+  T('没改库 / 在途 PR → 不要求', !hit(SM, SRC) && !hit(SM, ['schema.sql'], { created: '2026-12-25T23:00:00Z' }));
+}
 console.log(`\npr_body_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
