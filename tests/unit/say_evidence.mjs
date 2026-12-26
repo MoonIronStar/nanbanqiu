@@ -1,6 +1,7 @@
 // #1398 ⑤：交接 / 回帖附证据（tools/lib/say_evidence.mjs 的纯函数 annotate + 两个调用点）
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { annotate } from '../../tools/lib/say_evidence.mjs';
+import { annotate, isOwnerAsk, relatedTodos, todoLine, urlCheck } from '../../tools/lib/say_evidence.mjs';
+import { loadRegistry } from '../../tools/lib/owner_todo.mjs'; import { HOST, DEMO_HOST_NOTE, aliasOf } from '../../tools/preview_url.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '' : ' ' + JSON.stringify(x))) };
 const DB = { 1383: { title: '场边照片上传', state: 'open' }, 1397: { title: '照片 JPEG 校验在 Pages 打包环境启动即崩', state: 'merged' } };
@@ -15,4 +16,36 @@ T('提到「部署」也附', /线上证据/.test(annotate('部署失败了', { 
 const say = fs.readFileSync(path.join(ROOT, 'tools/pr_say.sh'), 'utf8');
 T('pr_say：去重哈希在补证据之前算，补完才发', say.indexOf('KEY="nbq-say') < say.indexOf('say_evidence.mjs') && say.indexOf('say_evidence.mjs') < say.indexOf('gh api -X POST'));
 T('handoff_check --draft 整段过 say_evidence', /\} \| node tools\/lib\/say_evidence\.mjs\n  exit 0/.test(fs.readFileSync(path.join(ROOT, 'tools/handoff_check.sh'), 'utf8')));
+// ③ 12-26 没查待办（escapes 12-21 第 14 次）：问所有者 → 自动按关键词查登记表
+T('问所有者才查：@SMG562 + 问句算；纯通知不算', isOwnerAsk('@SMG562 环境要你批一下吗？') && isOwnerAsk('需要所有者在后台操作') && !isOwnerAsk('所有者：已合并，无需操作。') && !isOwnerAsk('@MDD1102 能合吗？'));
+const ITEMS = loadRegistry().items, ids = t => relatedTodos(t, ITEMS, 6).map(i => i.id);
+T('12-21 原样：#1580 卡审批 → 查得到 prod-migrate-manual-env', ids('@SMG562 #1580 迁移停在审批，production-migrate-manual 环境要你批一下吗？').includes('prod-migrate-manual-env'), ids('@SMG562 #1580 迁移停在审批，production-migrate-manual 环境要你批一下吗？'));
+T('稀有词命中：Vonage 发件人 → vonage-sender-id；只写 id 也命中', ids('@SMG562 Vonage 发件人名称你那边设好了吗？')[0] === 'vonage-sender-id' && ids('@SMG562 automerge-token 做了吗？')[0] === 'automerge-token');
+T('泛泛一句不乱配；网址里的词不算', !ids('@SMG562 这个 PR 能合吗？').length && !ids('@SMG562 能看下吗？ https://x.nanbanqiu-preview.pages.dev').length);
+const judge = st => c => c.map(i => ({ id: i.id, title: i.title, state: st[i.id] || 'done', basis: st[i.id] === 'done' ? '回执' : '只能所有者做' }));
+let L = todoLine('@SMG562 Vonage 发件人名称你那边设好了吗？', { items: ITEMS, judge: judge({ 'vonage-sender-id': 'open' }) });
+T('有未完成的相关项 → 列出 id 和状态，已做完的不列', /^已查待办（机器，发出前）：⏳vonage-sender-id（[^；]*）——/.test(L), L);
+L = todoLine('@SMG562 Vonage 发件人名称你那边设好了吗？', { items: ITEMS, judge: judge({}) });
+T('相关项都做完 → 说「没有未完成的」并点名已做完的', String(L).includes('没有相关的未完成项') && String(L).includes('vonage-sender-id'), L);
+T('不是问所有者 → 不查', todoLine('已合并 #12', { items: ITEMS, judge: judge({}) }) === null);
+T('annotate 把「已查待办」放在末尾', /\n\n已查待办：x$/.test(annotate('@SMG562 好了吗？', { lookup, live, todos: () => '已查待办：x' })));
+
+// ④ 12-26 地址没核对（escapes 12-15 第 3 次）：发出前逐个核对
+const heads = [{ name: 'ao-wall-thumbs', sha: 'd2ab18d0000000', alias: aliasOf('ao-wall-thumbs') }, { name: 'claude/fix-it', sha: 'abc12340000', alias: aliasOf('claude/fix-it') }];
+const ok = sha => sha.startsWith('d2ab') ? { ok: true, url: `https://ao-wall-thumbs.${HOST}` } : { ok: false, url: '' };
+const U = (t, o = {}) => urlCheck(t, { heads, deploy: ok, probe: () => 200, host: HOST, demoNote: DEMO_HOST_NOTE, ...o });
+let R = U(`预览站后台 https://${HOST}/admin`);
+T('12-15 原样：主干地址当后台发 → 自动补「演示站」说明', R.notes[0] === DEMO_HOST_NOTE && !R.block.length, R);
+T('正文已说「演示」就不重复补', !U(`演示站 https://${HOST}`).notes.length);
+R = U(`看 https://ao-wall-thumbs.${HOST}，再看 https://claude-fix-it.${HOST}。`);
+T('分支预览写明「分支 @ 提交、部署成没成」，标点留在后面', R.text.includes(`https://ao-wall-thumbs.${HOST}（预览 = 分支 ao-wall-thumbs @ d2ab18d，部署成功），`) && R.text.includes(`https://claude-fix-it.${HOST}（⚠ 预览 = 分支 claude/fix-it @ abc1234，这个提交的 Cloudflare Pages 部署没成功 / 还在部署）。`), R.text);
+R = U(`https://claude-fix-iy.${HOST}`);
+T('拼错的预览地址（对不上远端分支）→ ⛔ 并进 block', R.block.length === 1 && R.text.includes('⛔ 对不上任何远端分支'), R);
+T('读不到 Cloudflare 检查 → 写明「部署没核对」，不说成功', U(`https://ao-wall-thumbs.${HOST}`, { deploy: () => null }).text.includes('部署没核对'));
+T('单次部署地址（8 位十六进制）不当分支查', U(`https://39fbb4b5.${HOST}`).text.includes('单次部署') && !U(`https://39fbb4b5.${HOST}`).block.length);
+R = U('https://example.com/a 和 https://example.com/b', { probe: u => u.endsWith('/a') ? 404 : 'ERR' });
+T('其他地址真打开：404 → ⛔ 进 block；打不开 → 写明没核对', R.block.length === 1 && R.text.includes('/a（⛔ 打开是 404）') && R.text.includes('/b（发出前没能打开核对：ERR）'), R.text);
+T('打得开的不加字；已带括号说明的不重复核', U('https://example.com/ok').text === 'https://example.com/ok' && U('https://example.com/x（已核对）', { probe: () => 404 }).block.length === 0);
+T('pr_say 带 --strict，退出 3（地址核对没过）就不发', /say_evidence\.mjs" --strict\)/.test(say) && /\[ "\$rc" != 3 \] \|\| exit 3/.test(say) && say.indexOf('exit 3') < say.indexOf('gh api -X POST'));
+T('聊天里给地址前有同一核对的入口：preview_url --check', /realChecks\(\{ HOST, aliasOf, DEMO_HOST_NOTE \}\)\)\.urls\(/.test(fs.readFileSync(path.join(ROOT, 'tools/preview_url.mjs'), 'utf8')));
 console.log(`say_evidence: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
