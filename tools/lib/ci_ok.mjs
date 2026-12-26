@@ -2,11 +2,12 @@
 // ci-ok（ADR 0038 §2 必过检查 1，阶段 1：先只记录、不设必过）：把一个 PR 头提交上 tests-fast / tests 的结论汇总成一个提交状态。
 //   node tools/lib/ci_ok.mjs <PR号>          打印结论
 //   node tools/lib/ci_ok.mjs <PR号> --post   同时写 commit status「ci-ok」（要 statuses: write）
+//   加 --gate：再判「nbq-gate」（tools/merge_gate.mjs 的 CI 版：描述 / 级别与复核 / db-parity / 发布暂停 / main 部署停线）
 // 为什么是状态而不是 needs 汇总作业：两套测试在两个工作流里、各带 paths 过滤，跨不了 needs；在作业里干等又占并发。
 // 所以由 .github/workflows/pr-checklist.yml 在 PR 事件和两套测试跑完时各判一次。判不出来一律不是 success。
 import { execFileSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { REPO } from './repo.mjs';
-import { isDocsOnly } from '../merge_gate.mjs';
+import { isDocsOnly, gather, evaluateCi } from '../merge_gate.mjs';
 export const WORKFLOWS = ['tests-fast', 'tests'];
 const NOT_RUN = /visual-baseline|未测：草稿/;
 
@@ -46,5 +47,15 @@ if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.rea
   const runs = JSON.parse(ghApi(`repos/${REPO}/actions/runs?head_sha=${pr.head.sha}&per_page=100`)).workflow_runs;
   const v = verdict({ draft: pr.draft, files, runs });
   console.log(`ci-ok PR #${N} @${pr.head.sha.slice(0, 7)}：${v.state} — ${v.why}`);
-  if (process.argv.includes('--post')) postStatus(pr.head.sha, 'ci-ok', v.state, v.why);
+  const post = process.argv.includes('--post');
+  if (post) postStatus(pr.head.sha, 'ci-ok', v.state, v.why);
+  if (process.argv.includes('--gate')) {
+    let state = 'error', why = '判不出来';
+    try { const g = evaluateCi(gather(N, { ci: true }));
+      for (const x of g.items) console.log(`${x.ok ? '✅' : '❌'} ${x.msg}`);
+      state = g.pass ? 'success' : 'failure'; why = g.pass ? '可以合' : g.items.filter(x => !x.ok).map(x => x.msg).join('；');
+    } catch (e) { why = `判不出来：${String(e.message).split('\n')[0]}` }
+    console.log(`nbq-gate PR #${N}：${state} — ${why}`);
+    if (post) postStatus(pr.head.sha, 'nbq-gate', state, why);
+  }
 }
