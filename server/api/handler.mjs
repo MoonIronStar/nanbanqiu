@@ -175,6 +175,7 @@ export const WALL_FEED_SQL = `select ${SB_POST_COLS}, w.spot, coalesce(w.onsite,
 export const WALL_HEAD_SQL = `select count(*)::int as n, coalesce(max(p.publish_at)::text, '') as latest,
      count(*) filter (where p.publish_at >= date_trunc('day', now() at time zone 'Australia/Melbourne') at time zone 'Australia/Melbourne')::int as today
    from sb_posts p join watch_post w on w.post_id = p.id where ${WALL_WHERE}`;
+const CONTENT_MEMO = new WeakMap();   // 看球配置（C5）：内容人人一样、不看登录，每个实例内按 ?v= 缓存 15 秒；开赛日几千人同时打开也只查约一次库
 const HEAD_MEMO = new WeakMap();   // 每个实例内缓存 10 秒：几百个页面同时轮询也只查约一次库（head 不含任何人的内容）
 export const SB_REPLIES_SQL = `select r.id::float8 as id, r.user_id, r.to_user, r.body, r.created_at, coalesce(r.user_id = nbq_uid(), false) as mine, (r.status = 'hidden') as hidden
    from sb_replies r where r.post_id = $1 and r.deleted_at is null and (r.status = 'visible' or r.user_id = nbq_uid()) order by r.created_at, r.id limit 200`;
@@ -658,9 +659,17 @@ const ROUTES = {
     const v = new URL(req.url).searchParams.get('v'); if (v !== null && !/^\d{1,9}$/.test(v)) throw bad();
     return (await one(q, 'select sb_config($1::int) as c', [v === null ? null : +v])).c }, { body: false, anon: true }),
   // 一月看球配置（赛程、球员、大卡，ADR 0028）：没登录也能读；?v= 手上的版本没变只回 {version, same}；还没发布过回 {version: 0}
-  'GET /api/watch/content': (req, d, p) => act(req, d, p, async q => {
+  'GET /api/watch/content': async (req, d) => {
     const v = new URL(req.url).searchParams.get('v'); if (v !== null && !/^\d{1,9}$/.test(v)) throw bad();
-    return (await one(q, `select watch_content_public('ao27', $1::int) as c`, [v === null ? null : +v])).c ?? { version: 0 } }, { body: false, anon: true }),
+    const ttl = d.contentTtlMs ?? 15000, read = () => d.db.asUser(null, async q => (await one(q, `select watch_content_public('ao27', $1::int) as c`, [v === null ? null : +v])).c ?? { version: 0 });
+    if (!(ttl > 0)) return send(200, await read());
+    let memo = CONTENT_MEMO.get(d.db); if (!memo) CONTENT_MEMO.set(d.db, memo = new Map());
+    let m = memo.get(v ?? '');
+    if (!m || Date.now() - m.at >= ttl) {
+      if (memo.size >= 16) memo.clear();   // ?v= 乱填的值不会把缓存撑大
+      const k = v ?? '', p = read(); m = { at: Date.now(), p }; memo.set(k, m); p.catch(() => { if (memo.get(k) === m) memo.delete(k) });   // 出错不缓存，下一次重查
+    }
+    return send(200, await m.p, { 'Cache-Control': `public, max-age=${Math.ceil(ttl / 1000)}` }) },
   // 一月看球 #12（ADR 0028）：关注 / 我要去 / 投票都写「目标状态」不是切换，重试安全；规则（开关、键在已发布配置里、场次没结束、限频）全在 api_watch_* 里
   'GET /api/watch/summary': (req, d, p) => act(req, d, p, async q => (await one(q, `select api_watch_summary('ao27') as s`)).s, { body: false, anon: true }),
   'PUT /api/watch/follow': (req, d, p) => act(req, d, p, async (q, b) => {
