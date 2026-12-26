@@ -40,6 +40,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await p.evaluate(() => { ME = { id: 'u1' } });
     await p.click(SH + ' .ao-follow'); await p.settle(300);
     T(f + ' 登录后关注：按钮变「已关注」', (await btn(p)) === '已关注郑钦文true', await btn(p));
+    T(f + ' 关注提示不分性别（不写「他 / 她」）', /有比赛的日子会标橙点/.test(await p.innerText('#toast')) && !/[他她]/.test(await p.innerText('#toast')), await p.innerText('#toast'));
     T(f + ' 确定出场的那天是实心橙点', (await dot(p, '2027-01-18')) === 'ao-dot sure', await dot(p, '2027-01-18'));
     T(f + ' 没关注的球员那天没有点', (await dot(p, '2027-01-19')) === null);
     await shut(p); await p.click('#aoDay [data-d="2027-01-18"]'); await p.settle(200);
