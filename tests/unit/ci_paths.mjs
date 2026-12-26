@@ -57,6 +57,7 @@ const NO_TEST = [
   [/^\.github\/zizmor\.yml$/, 'zizmor 例外清单：只被 workflow-lint 读取，改动由它自己在 PR 上跑出结果'],
   [/^\.claude\/(?!.*\.json$)/, '助手说明文档（.claude 里的 json 配置仍会触发）'],
   [/^server\/seed\/social\/[^/]+\.csv$/, '球场 social 采集数据（ADR 0034）：只给 server/seed/social_seed.mjs 生成导入迁移；改数据要重新生成迁移（.sql 会触发），pg/venue_social_seed 用 --check 核对数据和迁移一致'],
+  [/^docs\/design\/[^/]+\.csv$/, '给人工核对用的清单快照（Club Social 核对清单）：没有代码读它'],
 ];
 const unclassified = FILES.filter(f => !triggers(FAST, f) && !NO_TEST.some(([r]) => r.test(f)));
 T('每个已跟踪文件要么触发测试、要么在不测名单里（新目录 / 新类型：加进 paths，或在本文件 NO_TEST 写明理由）', unclassified.length === 0, { 数量: unclassified.length, 例: unclassified.slice(0, 12) });

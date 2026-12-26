@@ -49,6 +49,7 @@ jobs:
             tools/weekly_metrics.mjs
             tools/lib/repo.mjs
             tools/lib/wip_stale.mjs
+            tools/lib/fail_class.mjs
             docs/演练记录.md
             tests/spec/release_contract.json
             tests/spec/release_contract.d/
