@@ -14911,7 +14911,7 @@ create or replace function social_health_data() returns jsonb language sql stabl
     'verified_45d', (select count(*) from s where status = 'active' and verified_at >= mel_today() - 45),
     'fixes', jsonb_build_object('total', (select count(*) from u), 'applied', (select count(*) from u where status = 'applied'),
       'rejected', (select count(*) from u where status = 'rejected'),
-      'median_hours', (select round((percentile_cont(0.5) within group (order by extract(epoch from reviewed_at - created_at) / 3600))::numeric, 1) from u where reviewed_at is not null)),
+      'median_hours', (select round((percentile_cont(0.5) within group (order by extract(epoch from reviewed_at - created_at) / 3600))::numeric, 1) from u where status in ('applied', 'rejected', 'duplicate') and reviewed_at is not null)),
     'due', (select count(*) from live where next_check_at <= mel_today() + 14),
     'overdue', (select count(*) from live where next_check_at < mel_today() - 14),
     'pending', (select count(*) from g),
