@@ -54,6 +54,12 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T(`${tag}：结算后调用方同步开了新弹层 → 不关`, (await res()) === true && await pg.settle(400).then(() => pg.evaluate(() => nbqLayer.isOpen() && !!document.getElementById('after'))));
     await clean();
 
+    T(`${tag}：prev：点取消回到上一屏（同步重开，不关）；点遮罩直接关`, await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
+      nbqLayer.open('<div id="prev1">上一屏</div>'); await w(30); const p1 = nbqConfirm({ title: 'x', ok: '删除', prev: () => nbqLayer.open('<div id="prev1">上一屏</div>') }); await w(30);
+      document.querySelector('.nbq-cf [data-nbqcf="0"]').click(); const v1 = await p1; await w(60); const back = nbqLayer.isOpen() && !!document.getElementById('prev1');
+      let hit = 0; const p2 = nbqConfirm({ title: 'y', ok: '删除', prev: () => { hit++ } }); await w(30); nbqLayer.close(); const v2 = await p2; await w(60);
+      return v1 === false && back && v2 === false && hit === 0 && !nbqLayer.isOpen() }));
+    await clean();
     T(`${tag}：重复点也只结算一次`, await pg.evaluate(async () => { let n = 0; const p = nbqConfirm({ title: 'x', ok: '删除' }).then(() => n++); await new Promise(r => requestAnimationFrame(r));
       const ok = document.querySelector('.nbq-cf [data-nbqcf="1"]'); ok.click(); ok.click(); await p; await new Promise(r => setTimeout(r, 50)); return n === 1 }));
     await clean();
