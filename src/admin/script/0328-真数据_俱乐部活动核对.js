@@ -31,7 +31,8 @@ async function svrLoad(){if(SVR.loading)return;SVR.loading=true;const st=SVR.st,
   if(RL.me&&S.page==='review')render();
   const h=await admApi('GET','/social/health');if(h.ok&&h.body&&h.body.sessions){SVR.health=h.body;if(RL.me&&S.page==='review')render()}}
 function svrHealth(){const h=SVR.health;if(!h)return '';const p=h.problems||{},bad=(p.active_without_times||0)+(p.active_on_closed_venue||0);
-  return `<p class="cap">上线 ${+h.sessions.active} 场（新鲜 ${+h.fresh.fresh}、偏旧 ${+h.fresh.aging}、过期不列 ${+h.fresh.stale}） · 14 天内要复核 ${+h.due} · 过期超两周 ${+h.overdue} · 待审 ${+h.pending} 条（最久 ${+h.pending_oldest_days} 天） · 抓取来源 ${+h.sources.watched} 个、连续打不开 ${+h.sources.failing} · 缺电话 ${+h.venues_without_phone} 家${bad?` · <b style="color:var(--warn)">数据问题 ${bad}</b>`:''}</p>`}
+  const f=h.fixes,pct=(a,b)=>b?Math.round(a*100/b)+'%':'—';
+  return `<p class="cap">上线 ${+h.sessions.active} 场（${h.verified_45d==null?'':`45 天内核对过 ${pct(+h.verified_45d,+h.sessions.active)}；`}新鲜 ${+h.fresh.fresh}、偏旧 ${+h.fresh.aging}、过期不列 ${+h.fresh.stale}） · 14 天内要复核 ${+h.due} · 过期超两周 ${+h.overdue} · 待审 ${+h.pending} 条（最久 ${+h.pending_oldest_days} 天） · 抓取来源 ${+h.sources.watched} 个、连续打不开 ${+h.sources.failing} · 缺电话 ${+h.venues_without_phone} 家${f?` · 近 90 天球友更正 ${+f.total} 条（通过 ${+f.applied}、驳回 ${+f.rejected}，通过率 ${pct(+f.applied,+f.applied+ +f.rejected)}${f.median_hours==null?'':`，处理中位 ${+f.median_hours} 小时`}）`:''}${bad?` · <b style="color:var(--warn)">数据问题 ${bad}</b>`:''}</p>`}
 // 停一次 / 改时间：先问日期，再问几点（留空 = 停这一次；写「撤」= 撤掉这天的例外）
 async function svrDate(x){const d=prompt('哪一天？（如 2027-01-13）');if(!d)return;const t=prompt('这天改成几点开始？（如 18:00）\n留空 = 这天停办；填「撤」= 撤掉这天的改动');if(t===null)return;
   const v=t.trim(),r=await admApi('POST','/social/date',Object.assign({no:+x.no,date:d.trim(),change:v==='撤'?'remove':v?'moved':'cancel'},v&&v!=='撤'?{start:v}:{}));
