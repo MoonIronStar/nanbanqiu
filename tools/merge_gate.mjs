@@ -8,6 +8,9 @@
 import { execFileSync, spawnSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { REPO } from './lib/repo.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), R = REPO;
+// 「没有任何文件命中 tests 的 paths」（和 gate.sh 的 TESTS_RE 等价）；ci-ok（tools/lib/ci_ok.mjs）共用
+const TESTS_RE = /^(src\/.*|.*\.(html|js|mjs|cjs|sql|py|json|jsonc|sh)|manifest\.webmanifest|tests\/.*|\.github\/(workflows|actions)\/.*|\.githooks\/.*|\.gitattributes|vendor\/.*)$/;
+export const isDocsOnly = files => files.length > 0 && !files.filter(x => !x.startsWith('marketing/icons/')).some(x => TESTS_RE.test(x));
 const ok = (id, msg) => ({ id, ok: true, msg }), no = (id, msg) => ({ id, ok: false, msg });
 
 // facts: { state, base, sha, ff:'ff'|'relaxed'|'no', ffWhy, docsOnly, ci:{'tests-fast','tests'}: 'success'|<其它描述>|null,
@@ -47,8 +50,7 @@ export function gather(N) {
   const base = git('merge-base', 'origin/main', sha).stdout.trim() || 'origin/main';
   const files = git('diff', '--name-only', base, sha).stdout.split('\n').filter(Boolean);
   // 11-26：不只 *.md——没有任何文件命中 tests 的 paths（文档 + 图片等）也不需要运行记录；正则与 gate.sh 的 TESTS_RE 等价
-  const TESTS_RE = /^(src\/.*|.*\.(html|js|mjs|cjs|sql|py|json|jsonc|sh)|manifest\.webmanifest|tests\/.*|\.github\/(workflows|actions)\/.*|\.githooks\/.*|\.gitattributes|vendor\/.*)$/;
-  const docsOnly = files.length > 0 && !files.filter(x => !x.startsWith('marketing/icons/')).some(x => TESTS_RE.test(x));
+  const docsOnly = isDocsOnly(files);
   const runs = JSON.parse(gh(`repos/${R}/actions/runs?head_sha=${sha}&per_page=100`)).workflow_runs;
   const ci = {};
   for (const w of ['tests-fast', 'tests']) {
