@@ -10,6 +10,7 @@ try {
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
   for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270151_venue_social_pipeline.sql')); T(`迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
+  for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270181_venue_social_metrics.sql')); T(`指标迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = (s, p) => pool.query(s, p), one = async (s, p) => (await q(s, p)).rows[0];
   const as = (role, uid, adm) => async (sql, params) => { const cl = await pool.connect();
@@ -130,6 +131,16 @@ try {
   r = await vw(`select admin_social_health()`);
   T('指标：场数、新鲜度、过期未核、待审最老天数、来源失败、缺电话、数据问题', r.ok && r.r.sessions.active === 1 && r.r.fresh.aging === 1 && r.r.overdue === 1 && r.r.pending === 1 && r.r.pending_oldest_days >= 8
     && r.r.sources.watched >= 1 && r.r.sources.failing === 0 && r.r.venues_without_phone === 1 && r.r.problems.active_without_times === 0, r);
+  T('指标：45 天外核对的不算进 verified_45d；还没有球友更正时都是 0', r.r.verified_45d === 0 && r.r.fixes.total === 0 && r.r.fixes.median_hours === null, r);
+  const U = (await one(`insert into users(phone_e164, nickname, utr, gender, pact_accepted_at, home_city) values ('+61420000999', 'fixer', 5, 'm', now(), 'melb') returning id`)).id;
+  await q(`insert into venue_suggestions(venue_id, user_id, payload, origin, op, status, created_at, reviewed_at) values
+    ($1, $2, '{"v":2}', 'user', 'flag', 'applied', now() - interval '6 hours', now() - interval '2 hours'), ($1, $2, '{"v":2}', 'user', 'flag', 'rejected', now() - interval '3 hours', now() - interval '1 hour'),
+    ($1, $2, '{"v":2}', 'user', 'flag', 'applied', now() - interval '100 days', now() - interval '99 days')`, [V1, U]);
+  await q(`update venue_sessions set verified_at = mel_today() - 45 where status = 'active'`);
+  const m = (await vw(`select admin_social_health()`)).r;
+  T('指标：球友更正只算 90 天内的（通过、驳回、处理中位小时）；正好 45 天的算核对过', m.fixes.total === 2 && m.fixes.applied === 1 && m.fixes.rejected === 1 && +m.fixes.median_hours === 3 && m.verified_45d === 1, m);
+  await q(`delete from venue_suggestions where origin = 'user'`);
+  await q(`update venue_sessions set verified_at = mel_today() - 70`);
   T('库里闸门（20270174）不许把上线活动的时间删光', await q(`delete from venue_session_times`).then(() => false, e => e.message === 'invalid'));
   await q(`alter table venue_session_times disable trigger venue_session_times_gate`);   // 指标是兜底：模拟闸门之前留下的坏数据
   await q(`delete from venue_session_times`);
