@@ -1,0 +1,1 @@
+{"id":"gamify-p1b-migration","title":"正式库执行 20270123_user_moments.sql（游戏化 P1b：时刻队列表和函数，只加；先 20270122），staging-migrate 先 staging 再 production、db-parity，才合并对应前端 PR","verify":{"kind":"migration","file":"20270123_user_moments.sql"},"needs":["gamify-p0b-migration"]}

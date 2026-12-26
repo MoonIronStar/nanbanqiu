@@ -1,0 +1,1 @@
+{"id":"gamify-p5-migration","title":"正式库执行 20270160_moments_extra.sql（游戏化收尾：7 枚新徽章白名单、不预告的小惊喜、数据导出带时刻记录；只重定义函数，不删数据；在 20270126 之后），staging-migrate 先 staging 再 production、db-parity，才合并 #1807","blocks":"#1807","verify":{"kind":"migration","file":"20270160_moments_extra.sql"},"needs":["gamify-p4-migration"]}

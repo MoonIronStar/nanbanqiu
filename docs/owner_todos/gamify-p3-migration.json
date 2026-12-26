@@ -1,0 +1,1 @@
+{"id":"gamify-p3-migration","title":"正式库执行 20270125_moments_social.sql（游戏化 P3 相遇与贡献，只加；在 20270124 之后）","verify":{"kind":"migration","file":"20270125_moments_social.sql"},"needs":["gamify-p2-migration"]}
