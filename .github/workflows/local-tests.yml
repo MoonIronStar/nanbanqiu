@@ -171,6 +171,7 @@ jobs:
               msg = '；'.join(head)[:2500] + ('　｜日志尾巴：' + ' ⏎ '.join(tail) if tail else '')
               print(f"::error title={r['id']}::" + msg.replace('\n', ' ').replace('\r', ' ').replace('%', '%25')[:6000])
           PY
+          [ -z "$R" ] || node tools/lib/fail_class.mjs "$R" || true   # 12-25（复盘 §11 T7）：失败按 环境 / 偶发 / 真红 归类，写一条注解（周报汇总）
           if [ -s "$NBQ_NET_TRACE" ]; then   # #1572 E：被拦外网请求清单（主机 路径 × 次数 · 涉及几个测试脚本），先量再决定桩 / 跳过
             python3 - "$NBQ_NET_TRACE" "$SHARD" <<'PY'
           import sys, collections

@@ -147,6 +147,7 @@ jobs:
               msg = '；'.join(r.get('why', []) + r.get('fails', [])).replace('\n', ' ')[:3000]   # fails = 具体的 FAIL / 报错行（run_all 记的）
               print(f"::error title={r['id']}::{msg}")
           PY
+          node tools/lib/fail_class.mjs "$R" || true   # 12-25（复盘 §11 T7）：失败按 环境 / 偶发 / 真红 归类，写一条注解（周报汇总）
 
       - name: 上传报告
         if: always() && env.NBQ_SKIP != '1'
