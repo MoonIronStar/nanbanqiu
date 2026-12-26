@@ -1,0 +1,77 @@
+# 合并队列阶段 0 试验（docs/adr/0038 §3–4）。只放在 mq-pilot 分支，试验完随分支删除，不进 main。
+name: mq-pilot
+on:
+  pull_request:
+    branches: [mq-pilot]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  merge_group:
+  push:
+    branches: [mq-pilot]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      needs: ${{ steps.s.outputs.needs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: s
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          echo "事件 $GITHUB_EVENT_NAME · ref $GITHUB_REF · sha $GITHUB_SHA · actor $GITHUB_ACTOR" | tee -a "$GITHUB_STEP_SUMMARY"
+          if files=$(git diff --name-only "$BASE...HEAD"); then
+            if [ -n "$files" ] && ! grep -qvE '^(docs/|marketing/)|\.md$' <<<"$files"; then n=false; else n=true; fi
+          else n=true; fi
+          echo "$files"; echo "needs=$n" >> "$GITHUB_OUTPUT"
+  shard:
+    needs: scope
+    if: needs.scope.outputs.needs == 'true' && !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { n: [1, 2] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: |
+          node --test mq-pilot/ci_ok.test.mjs
+          sleep 120
+          if [ "${{ matrix.n }}" = 1 ]; then
+            [ ! -e mq-pilot/break/pr ] || { echo "故意失败（PR 级和队列级）"; exit 1; }
+            [ ! -e mq-pilot/break/queue ] || [ "$GITHUB_EVENT_NAME" != merge_group ] || { echo "故意失败（只在队列里）"; exit 1; }
+          fi
+  ci-ok:
+    needs: [scope, shard]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - env:
+          DRAFT: ${{ github.event.pull_request.draft }}
+          SCOPE: ${{ needs.scope.result }}
+          NEEDS: ${{ needs.scope.outputs.needs }}
+          SHARD: ${{ needs.shard.result }}
+        run: node mq-pilot/ci_ok.mjs
+  nbq-gate:
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+        run: node mq-pilot/gate.mjs
