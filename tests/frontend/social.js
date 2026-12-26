@@ -227,8 +227,12 @@ const H = 3600e3;
       const g = await E(pg, () => ({ err: document.querySelector('#snForm .csn-ferr').textContent, v: document.getElementById('csn_fee_visitor').value, n: window.__posts.length, k: window.__posts[0] && window.__posts[0].idem }));
       posts.push(g.k); T(F + ' ' + name + '：写明原因、内容保留、连点只发一条', re.test(g.err) && g.v === '12' && g.n === 1, g);
     }
+    await E(pg, () => { window.__trk = []; window.__snTrk0 = track; track = (ev, p) => window.__trk.push([ev, p]) });
+    await E(pg, () => { window.__r = { ok: false, code: 'venue_suggest_limit', status: 429 } }); await send(); await pg.settle(500);
     await E(pg, () => { window.__r = { ok: true, data: {} }; window.__posts = [] }); await send(); await pg.settle(500);
     const sent = await E(pg, () => window.__posts);
+    const trk = await E(pg, () => window.__trk.filter(t => t[0] === 'social_act').map(t => t[1])); await E(pg, () => { track = window.__snTrk0 });
+    T(F + ' 埋点：提交失败带原因码、成功记一次（提交漏斗）', trk.some(t => t.act === 'send_fail' && t.code === 'venue_suggest_limit' && t.no === 1) && trk.filter(t => t.act === 'sent').length === 1, trk);
     T(F + ' 提交成功：一条请求、改费用是 update、带幂等键；感谢页', sent.length === 1 && sent[0].p === '/api/venues/suggest' && sent[0].b.op === 'update' && sent[0].b.changes.fee_visitor === 12 && sent[0].b.session_no === 1 && !!sent[0].idem && /收到了，谢谢你/.test(await txt(pg, '#snForm')), sent);
     const noOk = await E(pg, () => !document.querySelector('#snForm .csn-empty button'));
     await pg.click('#snForm [data-fixa="back"]'); await pg.settle(500);
