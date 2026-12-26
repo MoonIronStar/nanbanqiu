@@ -77,7 +77,8 @@
  ],
  "server_switches": [
   "off_ao_social",
-  "off_ao_meet"
+  "off_ao_meet",
+  "off_social_write"
  ],
  "process_switches": [
   "off_release_hold"
