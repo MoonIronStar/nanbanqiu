@@ -1,0 +1,1 @@
+{"id":"admin-web-add-migration","title":"正式库执行 20270123_admin_web_add.sql（网页新增管理员 + 首次登录改密码；加一列和几个函数、可重复运行；含权限授予，若自动迁移拦下需所有者当场批；先迁移再合并）","blocks":"#195 网页新增管理员","verify":{"kind":"migration","file":"20270123_admin_web_add.sql"}}
