@@ -2,9 +2,9 @@
 //   锁在固定位置（各工作区、各会话共用同一把；不放 os.tmpdir()，会话沙箱的 TMPDIR 可能不同）。持锁者每 30 秒续一次；进程没了或 15 分钟没续 = 作废。
 //   要浏览器 / 数据库的项 ≥ NBQ_QUEUE_MIN（默认 8）才排队，小批照旧只提示。NBQ_QUEUE=0 不排；NBQ_QUEUE_MAX_SEC 默认 5400。CI、--list、嵌套的 run_all 不管。
 import fs from 'fs'; import os from 'os'; import path from 'path';
+import { alive } from './alive.mjs';
 export const LOCK = path.join(os.homedir(), '.cache', 'nbq-tests', 'run_all.lock');
 const STALE_MS = 15 * 60e3, LIGHT = ['static', 'unit', 'schema'];
-const alive = pid => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } };
 // 返回正在跑的另一个进程 { pid, at }（没有 = null），并在没人时占锁。
 //   资源耗尽时看不清锁的状态 → 按「还有人在跑」返回（继续排队），绝不删锁、绝不当成拿到了（复核 3b87ba9）。
 const UNSURE = { pid: '?', at: '?' };

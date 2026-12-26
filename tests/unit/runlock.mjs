@@ -28,6 +28,11 @@ T('run_all 开跑前排队（注释掉不算）', /^[^\n\/]*\bawait waitTurn\(\{
 const gone = spawnSync(process.execPath, ['-e', '']).pid;   // 已退出的真进程：不给 isAlive，验默认判活
 fs.writeFileSync(f, JSON.stringify({ pid: gone, at: 'x' })); T('默认判活认得出死进程', acquire(f) === null);
 fs.rmSync(f);
+const holder = spawn('sh', ['-c', 'sleep 0 & echo $!; exec sleep 30']);   // 换成 sleep 后没人 wait 子进程 → 僵尸
+const z = await new Promise(r => holder.stdout.once('data', x => r(Number(x))));
+for (let i = 0; i < 50 && !spawnSync('ps', ['-o', 'stat=', '-p', String(z)], { encoding: 'utf8' }).stdout.trim().startsWith('Z'); i++) await new Promise(r => setTimeout(r, 100));
+fs.writeFileSync(f, JSON.stringify({ pid: z, at: 'x' })); T('持锁进程成了僵尸 → 作废', acquire(f) === null);
+holder.kill(); fs.rmSync(f);
 const lib = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'runlock.mjs')).href;
 const child = spawnSync(process.execPath, ['--input-type=module', '-e', `import { waitTurn } from ${JSON.stringify(lib)}; import fs from 'fs'; await waitTurn({ args: {}, env: {}, file: ${JSON.stringify(f)} }); process.stdout.write(String(fs.existsSync(${JSON.stringify(f)})))`], { encoding: 'utf8' });
 T('进程退出时释放自己的锁', child.status === 0 && child.stdout === 'true' && !fs.existsSync(f), [child.status, child.stdout, child.stderr]);
