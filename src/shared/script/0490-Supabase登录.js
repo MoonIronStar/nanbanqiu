@@ -131,7 +131,7 @@ function sbaOtpDone(code){
     const nx=AUTH.next;AUTH.next=null;typeof closeSheet==='function'?closeSheet():closeModal();render();if(nx)setTimeout(nx,380)})}
 // 资料填完后记下，下次直接进（接真后端后这份资料由数据库给）
 function sbaSaveProf(){const s=SBA.on()&&SBA.session();if(s&&ME)SBA.setProf(s.uid,ME)}
-function sbaLogout(){try{localStorage.removeItem(NBQ_HAD)}catch(_){}if(typeof hoClear==='function')hoClear();if(typeof nbqSnapClear==='function')nbqSnapClear();NBQ_STALE=false;if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqPushOff();if(SBA.on())SBA.logout();if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqBoot()}   // 真实模式：清掉我的数据，重新读公开球局
+function sbaLogout(){try{localStorage.removeItem(NBQ_HAD)}catch(_){}if(typeof hoClear==='function')hoClear();if(typeof nbqSnapClear==='function')nbqSnapClear();NBQ_STALE=false;if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqPushOff();if(SBA.on())SBA.logout();if(typeof nbqLocClear==='function')nbqLocClear();if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqBoot()}   // 真实模式：清掉我的数据，重新读公开球局
 // 登录在使用途中失效（续期被服务端撤销、接口回 401、别的标签清掉了登录）：和主动退出走同一条路回到未登录，开着的详情 / 弹层一起收起。
 //   断网 / 429 / 5xx 时 nbq_sb 还在，不走这里。提示晚一拍弹：同时失败的请求各自会弹错误提示，这一句要留在最后
 function sbaDropLayers(){UI.sheetBack=UI.modalBack=null;UI.detail=UI.sel=null;UI.landing=false;
