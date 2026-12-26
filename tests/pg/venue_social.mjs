@@ -5,7 +5,7 @@ import { startCluster, loadSchema } from './cluster.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
-const MIGS = ['20261229_venue_social', '20261230_venue_suggestions_v2', '20261231_venue_social_api', '20270141_venue_social_brief_court', '20270171_venue_social_gate', '20270174_venue_social_gate_db'];
+const MIGS = ['20261229_venue_social', '20261230_venue_suggestions_v2', '20261231_venue_social_api', '20270141_venue_social_brief_court', '20270171_venue_social_gate', '20270174_venue_social_gate_db', '20270180_social_verify_rev'];
 const c = startCluster(); let pool;
 try {
   c.createdb('nbq');
@@ -263,6 +263,15 @@ try {
   T('内部函数只给服务角色', !(await priv('nbq_user', 'venue_session_write(uuid, uuid, jsonb)')) && !(await priv('nbq_admin', 'venue_social_write(uuid, jsonb)')) && !(await priv('nbq_user', 'venue_social_sync(uuid)')));
   T('审核函数只给 nbq_admin', await priv('nbq_admin', 'admin_social_review(uuid, text, jsonb)') && !(await priv('nbq_viewer', 'admin_social_review(uuid, text, jsonb)')) && await priv('nbq_viewer', 'admin_social_queue(text, uuid, integer)') && !(await priv('nbq_user', 'admin_social_queue(text, uuid, integer)')));
   T('导入只给服务角色', await priv('nbq_service', 'svc_social_import(jsonb)') && !(await priv('nbq_admin', 'svc_social_import(jsonb)')));
+  // 版本保护（#1621 第 2 条）
+  const vr = (no, st, rev, force = false) => op(`select admin_social_verify($1, $2, null, $3, $4) as r`, [no, st, rev, force]);
+  const { rev: rv, status: cur } = await one(`select rev, status from venue_sessions where id=$1`, [SOC.id]);
+  T('版本对不上 → venue_stale（带当前版本），不改', err(await vr(SOC.no, 'ended', rv - 1), 'venue_stale', String(rv)) && (await one(`select status from venue_sessions where id=$1`, [SOC.id])).status === cur);
+  T('带 force 照改', (await vr(SOC.no, 'paused', rv - 1, true)).ok);
+  T('版本对得上直接改', (await vr(SOC.no, 'paused', rv + 1)).ok);
+  T('版本对得上也照样过发布闸门（没来源不能上线）', await (async () => { const { rev } = await one(`select rev from venue_sessions where id=$1`, [SOC.id]); const sid = (await one(`select source_id from venue_sessions where id=$1`, [SOC.id])).source_id;
+    await q(`update venue_sessions set source_id = null where id=$1`, [SOC.id]); const r = await vr(SOC.no, 'active', rev); await q(`update venue_sessions set source_id = $2 where id=$1`, [SOC.id, sid]); return err(r, 'invalid', 'source') })());
+  T('旧三参还在、新五参另立（先加后删）', +(await one(`select count(*) n from pg_proc where proname='admin_social_verify'`)).n === 2);
 } catch (e) { fail++; console.log('FAIL 异常 ' + (e.stack || e).toString().slice(0, 800)) }
 finally { if (pool) await pool.end(); c.stop() }
 console.log(`venue_social: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
