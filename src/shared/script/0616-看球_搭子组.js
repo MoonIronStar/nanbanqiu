@@ -16,7 +16,7 @@ function aoJoinHTML(){const p=AO_J.post,m=p.meet;
   <button class="ao-cta ao-pub" data-aoj="do">加入搭子组</button><button class="ao-quiet" data-aoj="x">再看看</button></div>`}
 function aoJoinClose(){AO_J.post=null;aoSheetClose()}
 function aoJoinOpen(){const p=AOV.post;if(!p||!p.meet)return;
-  if(!aoUid()){openAuth(()=>{},'登录后可以加入');return}
+  if(!aoUid()){openAuth(()=>{},NBQ_AO_LOGIN_ON?AO_LOGIN_TIP:'登录后可以加入');return}
   AO_J.post=p;AO_J.hello=AO_HELLO[0];aoSheet(aoJoinHTML(),aoJoinClose)}
 /* 加入 / 退出 / 取消 / 移出共用：成功后重读详情、首页 */
 async function aoMeetAct(p,act,body,done){if(AO_J.busy)return;AO_J.busy=true;const seq=AOV.seq;
@@ -30,7 +30,7 @@ function aoBuddyPage(p){const m=p.meet,left=aoLeft(m),n=+m.members||0,fresh=AO_J
   const head=m.cancelled?'这个约看取消了':fresh?`欢迎加入，你是第 ${fresh} 位`:left===0?'人齐了':p.mine&&n===1?'已发起，等人加入':n+' 个人一起看';
   return aoBar('搭子组',p.session_key?aoSesShort(p.session_key):'','<button class="ao-inv ao-ghi" data-ao="ginfo">详情</button>')+AO_SAFE
     +`<section class="ao-crewbox"><div class="ao-crew">${(m.people||[]).map(x=>{const u=aoUserOf(AOF.profiles,x.id);return `<span>${av(u)}<small>${x.id===aoUid()?'我':esc(u.name)}</small></span>`}).join('')}${!m.cancelled&&left?'<span class="vac"><i></i><small>空位</small></span>'.repeat(Math.min(left,3)):''}</div><b>${head}</b><span>${esc(p.body)}</span></section>
-  <div class="ao-plan"><b>${esc(aoWhen(p))}</b><span>${esc(m.place)}</span></div>${typeof aoChatHTML==='function'?aoChatHTML(p):''}`}
+  <div class="ao-plan"><b>${esc(aoWhen(p))}</b><span>${esc(m.place)}</span></div>${aoPlayRow()}${typeof aoChatHTML==='function'?aoChatHTML(p):''}`}
 function aoInfoHTML(p,sure){const m=p.meet;
   if(sure)return `<div class="ao-ps"><h3>${sure.act==='cancel'?'取消这个约看？':'把 '+esc(sure.name)+' 移出？'}</h3><button class="ao-opt" data-aoj="${sure.act}"${sure.user?` data-u="${esc(sure.user)}"`:''}>确定</button><button class="ao-quiet" data-aoj="x">不了</button></div>`;
   return `<div class="ao-ps"><h3>${esc(p.body)}</h3><p class="ao-lat">${esc(aoWhen(p)+' · '+m.place)}</p><ul class="ao-people">${(m.people||[]).map(x=>{const u=aoUserOf(AOF.profiles,x.id);

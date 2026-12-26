@@ -1,0 +1,15 @@
+{
+ "flags": {
+  "NBQ_AO_CAL_ON": false
+ },
+ "flag_meta": {
+  "NBQ_AO_CAL_ON": {
+   "owner": "SMG562",
+   "review_by": "2027-02-15",
+   "remove_when": "所有者在预览站看过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_ao_cal、后台清单）；澳网后看球不再用就连同看球代码删"
+  }
+ },
+ "storage_known": [
+  "nbq_ff_ao_cal"
+ ]
+}

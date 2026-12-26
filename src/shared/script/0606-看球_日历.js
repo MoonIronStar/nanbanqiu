@@ -56,3 +56,22 @@ function aoPick(d,key,scroll=true){const doc=AO.doc;if(!doc)return;const days=ao
 AO_TO.day=v=>aoPick(v);
 AO_TO.session=v=>aoPick(aoSessionParts(v).day,v);
 aoClicks.day=b=>aoPick(b.dataset.d,null,false);
+/* E1 加到日历（开关 NBQ_AO_CAL_ON，正式站默认关）：同球局 .ics 写法；墨尔本时间换 UTC，没时间写全天，UID 固定 */
+const NBQ_AO_CAL_ON=nbqFF('NBQ_AO_CAL_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_ao_cal');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'})());
+function aoUtc(day,hm){const[y,mo,d]=day.split('-').map(Number),[h,mi]=hm.split(':').map(Number),want=Date.UTC(y,mo-1,d,h,mi);let t=want;
+  for(let i=0;i<3;i++)t+=want-Date.parse(aoClock(t).at+':00Z');return t}
+const aoIcsEsc=s=>String(s).replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+function aoIcs(doc,k,pk,now){const s=(doc.sessions||[]).find(x=>x&&x.key===k);if(!s)return null;const p=aoSessionParts(k),pl=pk?aoPlayer(doc,pk):null,
+  m=pl&&(doc.matches||[]).find(x=>x&&x.session===k&&(x.a===pk||x.b===pk)),tm=(m&&m.notBefore)||(p.night?s.nightTime:s.dayTime),hm=/^\d\d:\d\d$/.test(tm||'')?tm:null,
+  f=t=>new Date(t).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,''),dd=d=>d.replace(/-/g,''),
+  name=m?aoWho(doc,m.a)+(m.b&&m.b!=='待定'?' 对 '+aoWho(doc,m.b):''):pl?pl.name:'',start=hm&&aoUtc(p.day,hm),
+  when=hm?['DTSTART:'+f(start),'DTEND:'+f(start+(m?3:6)*36e5)]:['DTSTART;VALUE=DATE:'+dd(p.day),'DTEND;VALUE=DATE:'+dd(aoAddDay(p.day,1))],
+  url=typeof nbqLinkFor==='function'?nbqLinkFor('https://nanbanqiu.app/#/ao/s/'+k,location.hostname):'https://nanbanqiu.app/#/ao/s/'+k,
+  note=(m&&m.notBefore?'不早于 '+m.notBefore+' 开打':hm?hm+' 开场':'开场时间还没公布')+'。南伴球 · 一起看澳网 '+url;
+  return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//nanbanqiu//CN','BEGIN:VEVENT','UID:ao-'+k.replace(':','-')+(pl?'-'+pk:'')+'@nanbanqiu.app','DTSTAMP:'+f(now||Date.now()),...when,
+    'SUMMARY:'+aoIcsEsc('🎾 澳网 · '+(name?name+' · ':'')+aoSesShort(k)),'LOCATION:'+aoIcsEsc((m&&m.court?m.court+', ':'')+'Melbourne Park'),'DESCRIPTION:'+aoIcsEsc(note),'URL:'+url,
+    ...(hm?['BEGIN:VALARM','TRIGGER:-PT2H','ACTION:DISPLAY','DESCRIPTION:2 小时后开场','END:VALARM']:[]),'END:VEVENT','END:VCALENDAR'].join('\r\n')}
+const aoCalRow=(k,pk,sub)=>NBQ_AO_CAL_ON&&k&&!aoPast(k)?`<button class="ao-next" data-ao="cal" data-s="${esc(k)}"${pk?` data-k="${esc(pk)}"`:''}><b>加到日历</b><span>${esc(sub)}</span><i aria-hidden="true">›</i></button>`:'';
+aoClicks.cal=b=>{const t=AO.doc&&aoIcs(AO.doc,b.dataset.s,b.dataset.k);if(!t)return;const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([t],{type:'text/calendar'}));a.download='nanbanqiu-ao-'+b.dataset.s.replace(':','-')+(b.dataset.k?'-'+b.dataset.k:'')+'.ics';a.click();
+  toast(/TRIGGER/.test(t)?'已加到日历（提前 2 小时提醒）':'已加到日历（开场时间公布后再加一次）')};
