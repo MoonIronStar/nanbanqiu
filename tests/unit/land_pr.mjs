@@ -39,7 +39,7 @@ async function build(prefix, stubs, feat) {   // main 一个提交 + feat 一个
   fs.mkdirSync(s.fake); fs.mkdirSync(s.w); await sh('git', ['init', '-q', '--bare', '--template=', '-b', 'main', path.join(s.d, 'o.git')], { env: s.env });
   fs.writeFileSync(path.join(s.fake, 'sleep'), '#!/bin/sh\n', { mode: 0o755 });
   await s.git('init', '-q', '--template=', '-b', 'main'); await s.git('remote', 'add', 'origin', path.join(s.d, 'o.git'));
-  for (const f of ['tools/land_pr.sh', 'tools/merge_drift.sh', 'tools/lib/repo.mjs']) s.put(f, fs.readFileSync(path.join(ROOT, f), 'utf8'));
+  for (const f of ['tools/land_pr.sh', 'tools/merge_drift.sh', 'tools/lib/repo.mjs', 'tools/lib/gh_read.sh']) s.put(f, fs.readFileSync(path.join(ROOT, f), 'utf8'));
   for (const [f, t] of Object.entries(stubs)) s.put(f, t);
   await s.git('add', '-A'); await s.git('commit', '-qm', 'base'); await s.git('push', '-q', 'origin', 'main');
   await s.git('checkout', '-q', '-b', 'feat'); s.put(...feat); await s.git('add', '-A'); await s.git('commit', '-qm', 'feat'); await s.git('push', '-q', 'origin', 'feat');

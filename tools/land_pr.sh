@@ -13,17 +13,19 @@ export NBQ_REPUSH="${NBQ_REPUSH:-land_pr 合并 main 以便快进}"   # 这里�
 for a in "$@"; do case "$a" in --dry|--check) DRY=1;; --stack) STACK=1;; -*) echo "❌ 不认识的旗标：${a}（只有 --dry / --check：只检查不合并）"; exit 2;; *) [ -z "$N" ] && N="$a" || { echo "❌ 多余参数：$a"; exit 2; };; esac; done
 [ -n "$N" ] || { echo "用法：bash tools/land_pr.sh <PR 号> [--dry] [--stack]"; exit 2; }
 R=$(node "$(dirname "$0")/lib/repo.mjs"); cd "$(dirname "$0")/.."
+. tools/lib/gh_read.sh
 # 12-25（复盘 12-24 §11 T6，R043）：合并列车 --stack <底层 PR>：从底层起顺着「基 = 下层分支」往上找成一条链，一个一个落地；
 #   每合一层，上一层的基若没被 GitHub 自动改成 main 就改（PATCH base=main），再对它跑一次普通 land_pr（它会并 main、等 CI、过闸门再合）。
 #   任一层没过就停，上面的不动。链里有 PR 改了库结构 / 迁移 → 整条不开（迁移的 PR 单独落地，正式库迁移一次只走一个）。--dry 只列链、只检查底层。
 if [ "$STACK" = 1 ]; then
   pp=$(for pg in 1 2 3 4 5; do gh api "repos/$R/pulls?state=open&per_page=100&page=$pg" 2>/dev/null || printf '[]'; echo; done)
   chain=$(printf '%s' "$pp" | node tools/lib/wip_stale.mjs --chain "$N" 2>/dev/null); [ -n "$chain" ] || chain="$N"
+  gh_stop
   echo "🚆 合并列车：$(printf '#%s ' $chain)（从底层往上）"
   # 12-25（§11.7 子任务建议）：原来链上任一层改迁移就整条不开——两条长链（13、12 层）都有迁移层，列车一层也合不了。
   #   改成走到第一个改库结构 / 迁移的层前停下：下面的照常合；迁移层单独 land_pr（自动走测试库 → 正式库 → db-parity，一次只走一个），合了再从它上一层接着 --stack
   keep="" mig=""; for n in $chain; do if gh api "repos/$R/pulls/$n/files?per_page=100" --jq '.[].filename' 2>/dev/null | grep -qE '^(schema\.sql|server/migrations/)'; then mig="$n"; break; fi; keep="$keep $n"; done
-  keep="${keep# }"; after=""; [ -z "$mig" ] || after=$(printf '%s\n' $chain | awk -v m="$mig" 'f{print; exit} $0==m{f=1}')
+  gh_stop; keep="${keep# }"; after=""; [ -z "$mig" ] || after=$(printf '%s\n' $chain | awk -v m="$mig" 'f{print; exit} $0==m{f=1}')
   if [ -n "$mig" ] && [ -z "$keep" ]; then echo "❌ 底层 #${mig} 改了库结构 / 迁移：先单独 bash tools/land_pr.sh ${mig}${after:+，合了再 bash tools/land_pr.sh $after --stack}"; exit 1; fi
   if [ -n "$mig" ]; then echo "ℹ️ #${mig} 改了库结构 / 迁移：列车只合它下面的 $(printf '#%s ' $keep)；之后单独 bash tools/land_pr.sh ${mig}${after:+，再 bash tools/land_pr.sh $after --stack}"; chain="$keep"; fi
   if [ "$DRY" = 1 ]; then bash tools/land_pr.sh "${chain%% *}" --dry; exit $?; fi
@@ -65,6 +67,7 @@ review_early() {   # 12-25（复盘 12-24 §11.7，提速）：要独立复核�
   lv=$(printf '%s\n' "$files" | node tools/decision_card.mjs --level 2>/dev/null) || return 0
   [ "$lv" = review ] || return 0
   pass=$(gh api "repos/$R/issues/$N/comments" --paginate --jq '[.[]|select(.user.type!="Bot")|.body]' 2>/dev/null | node tools/review_state.mjs pass 2>/dev/null || true)
+  [ ! -s "$NBQ_GH_FAIL" ] || return 0   # 读不到就别发「请复核」
   printf '%s\n' "$pass" | grep -qx "${SHA:0:7}" && return 0
   echo "⚠️ 这个 PR 要独立复核（改了公共层 / 接口 / 迁移 / 测试入口）：现在就派复核会话，和测试同时跑，别等测试绿了再派"
   bash tools/pr_say.sh "$N" 请复核 "${SHA:0:7}" "这个 PR 要独立复核，测试已经开始跑。请现在就另开一个没看过过程的会话只读复核，不用等测试；通过就在 PR 留言，第一行写「独立复核：通过 <提交号前 7 位>」。" >/dev/null 2>&1 || true
@@ -96,6 +99,7 @@ migrate_prod() {   # 返回 0 = 完成；1 = 失败（已 @ 所有者）；3 = �
   t0=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   # 12-18：同一个提交已有没跑完的运行（比如在等所有者批准）就接着等它，不再触发第二个
   run=$(gh api "repos/$R/actions/workflows/staging-migrate.yml/runs?event=workflow_dispatch&per_page=30" --jq "[.workflow_runs[]|select(.display_title==\"$title\" and .status!=\"completed\")]|sort_by(.created_at)|last|.id // empty" 2>/dev/null || true)
+  env_stop   # 查不到有没有在跑的运行 → 别再触发一个
   if [ -n "$run" ]; then echo "▶ 正式库迁移：接着等已有的运行 ${run}（${title}）"
   else
     echo "▶ 正式库迁移（所有者已授权自动执行）：触发 staging-migrate target=production ref=$REF sha=${SHA:0:7}（先测试库、再正式库、再 db-parity；撤不回的先自动备份涉及的表）"
@@ -103,6 +107,7 @@ migrate_prod() {   # 返回 0 = 完成；1 = 失败（已 @ 所有者）；3 = �
       || { echo "❌ 触发正式库迁移失败（权限或参数）"; return 1; }
   fi
   for i in $(seq 1 120); do sleep 15   # 最多约 30 分钟
+    rm -f "$NBQ_GH_FAIL"   # 中途一次读失败下一轮重读
     [ -n "$run" ] || run=$(gh api "repos/$R/actions/workflows/staging-migrate.yml/runs?event=workflow_dispatch&per_page=20" --jq "[.workflow_runs[]|select(.display_title==\"$title\" and .created_at>=\"$t0\")]|sort_by(.created_at)|last|.id // empty" 2>/dev/null)
     [ -n "$run" ] || continue
     st=$(gh api "repos/$R/actions/runs/$run" --jq '"\(.status) \(.conclusion // "")"' 2>/dev/null); case "$st" in completed*) break;; esac
@@ -112,6 +117,7 @@ migrate_prod() {   # 返回 0 = 完成；1 = 失败（已 @ 所有者）；3 = �
       bash tools/pr_say.sh "$N" 需要你操作 "${SHA:0:7}" "@SMG562 正式库迁移运行停在 GitHub 环境审批：https://github.com/$R/actions/runs/$run 。12-22 起迁移不用人批（撤不回的改成执行前自动备份），出现这个说明 $envs 环境还设着审批人：Settings → Environments → $envs → 取消 Required reviewers 保存即可；这次可先在运行页 Approve。合并由会话接着做。" >/dev/null 2>&1 || true
       echo "⏸ 运行停在环境审批，已在 PR 上 @ 所有者：https://github.com/$R/actions/runs/$run"; }; };; esac
   done
+  case "$st" in completed*) ;; *) env_stop;; esac   # 读不到结果 ≠ 迁移失败：不 @ 人
   url="https://github.com/$R/actions/runs/${run:-?}"
   case "$asked:$st" in *":completed success") echo "✅ 正式库迁移完成：$url";;
     1:waiting*) echo "⏸ 还停在环境审批：${url}（处理后再跑一次 land_pr，会接着等这个运行）"; return 3;;
@@ -133,18 +139,20 @@ todo_hint() {
 }
 MAX_WAITS=20   # 每次 120 秒；连同首次 420 秒共约 47 分钟，tests.yml 一轮 23–25 分钟（12-17：原 8 次约 23 分钟，CI 没跑完就退出）
 main() {
-read -r ST MG DR REF SHA < <(gh api "repos/$R/pulls/$N" --jq '[.state,(.merged|tostring),(.draft|tostring),.head.ref,.head.sha]|join(" ")') || { echo "❌ 读不到 PR #$N"; exit 1; }
+P=$(gh api "repos/$R/pulls/$N" --jq '[.state,(.merged|tostring),(.draft|tostring),.head.ref,.head.sha]|join(" ")') || { gh_stop; echo "❌ 读不到 PR #$N"; exit 1; }
+read -r ST MG DR REF SHA <<<"$P"
 [ "$MG" = true ] && { echo "✅ #$N 已合并，无事可做"; exit 0; }
 [ "$ST" = open ] || { echo "❌ #$N 已关闭，没合并"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "❌ 工作区有没提交的改动，先处理"; exit 1; }
 # 12-25：最便宜的检查放最前——缺 @ / 风险类别 / 真机清单这类，原来要等补测或整轮 CI 之后才报
-[ "$DRY" = 1 ] || [ -n "${NBQ_PR_OVERRIDE:-}" ] || [ ! -f tools/pr_body_check.mjs ] || node tools/pr_body_check.mjs "$N" || { echo "❌ PR 描述没过核对（见上），先改描述再跑；模板 .github/pull_request_template.md"; exit 1; }
+[ "$DRY" = 1 ] || [ -n "${NBQ_PR_OVERRIDE:-}" ] || [ ! -f tools/pr_body_check.mjs ] || node tools/pr_body_check.mjs "$N" || { [ $? != 3 ] || exit 7; echo "❌ PR 描述没过核对（见上），先改描述再跑；模板 .github/pull_request_template.md"; exit 1; }
 START=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD); SYNCED=""   # 原来就是游离 HEAD 的，记提交号
 back() {
   git checkout -q "$START" 2>/dev/null || return 0
   [ -z "$SYNCED" ] || git merge -q --ff-only "$SYNCED" 2>/dev/null || echo "ℹ️ 本地 $START 没快进（有没推的提交？），远端已是 ${SYNCED:0:7}"
 }
 at() { git checkout -q --detach "$1" || { back; echo "❌ 切不到 $1，没合并"; exit 1; }; }
+env_stop() { [ ! -s "$NBQ_GH_FAIL" ] || back; gh_stop; }   # 读接口失败 → 切回原分支再停，不往下判、不发评论
 sync_pr() {   # 在 PR 提交上合最新 main 并推回 PR 分支，然后回到最新 main
   at "$SHA"
   git merge -q --no-edit -m "合并 origin/main，为快进合并做准备" origin/main || { git merge --abort; back; echo "❌ 合并冲突：#$N 要作者处理"; exit 3; }
@@ -156,19 +164,20 @@ sync_pr() {   # 在 PR 提交上合最新 main 并推回 PR 分支，然后回�
 if [ "$DRY" = 1 ]; then   # 只检查：全程只读（fetch + 在最新 main 上跑 pr_merge --check），不转 Ready、不推、不合并
   echo "🔎 --dry：只检查，不会合并 #$N"
   git fetch -q origin main; at origin/main
-  OUT=$(bash tools/pr_merge.sh "$N" --check 2>&1); back; printf '%s\n' "$OUT" | tail -15
+  OUT=$(bash tools/pr_merge.sh "$N" --check 2>&1); rc=$?; back; [ "$rc" != 7 ] || { printf '%s\n' "$OUT" | grep '环境问题'; exit 7; }; gh_stop; printf '%s\n' "$OUT" | tail -15
   if printf '%s\n' "$OUT" | grep -q '^❌'; then echo "→ 现在不会合并（见上面的 ❌）"; todo_hint; exit 1; fi
   echo "→ 检查全绿：去掉 --dry 再跑就会真合并"; exit 0
 fi
 echo "▶ 将合并 #$N （真落地，全绿就合；只想看检查用 --dry）"
 review_early   # 12-25：要独立复核就开头说、留一句，复核和测试同时跑
 if [ "$DR" = true ]; then
-  bash tools/pr_state.sh "$N" ready; rc=$?
+  bash tools/pr_state.sh "$N" ready; rc=$?; [ "$rc" != 7 ] || exit 7
   # 12-06：只缺「相关测试全绿」戳（退出 5）→ 在这里补跑一次再重试；判戳口径只在 pr_state，不另抄。绝不设 NBQ_UNTESTED
-  if [ "$rc" = 5 ]; then supplement; bash tools/pr_state.sh "$N" ready; rc=$?; fi
+  if [ "$rc" = 5 ]; then supplement; bash tools/pr_state.sh "$N" ready; rc=$?; [ "$rc" != 7 ] || exit 7; fi
   [ "$rc" = 0 ] || { echo "❌ 转 Ready 没过（见上），修好再跑"; exit 1; }
 fi
 NON=$(gh api "repos/$R/pulls/$N/files" --paginate --jq '.[].filename' | grep -v '\.md$' || true)
+gh_stop
 git fetch -q origin main "$SHA"
 at origin/main   # 最新 main 上的 merge_drift.sh / pr_merge.sh
 if ! git merge-base --is-ancestor origin/main "$SHA" && { [ -z "$NON" ] || [ "$START" = "$REF" ]; }; then
@@ -181,7 +190,8 @@ fi
 BAD=""; WAITS=0; SYNCS=0
 while :; do
   git fetch -q origin main; at origin/main   # 等 CI 期间 main 会前进，每轮都换到最新，否则 pr_merge 会报「检查脚本和 origin/main 不一致」
-  OUT=$(bash tools/pr_merge.sh "$N" --check 2>&1); BAD=$(printf '%s\n' "$OUT" | grep '^❌' || true)
+  rm -f "$NBQ_GH_FAIL"; OUT=$(bash tools/pr_merge.sh "$N" --check 2>&1); rc=$?; [ "$rc" != 7 ] || { back; printf '%s\n' "$OUT" | grep '环境问题'; exit 7; }; env_stop
+  BAD=$(printf '%s\n' "$OUT" | grep '^❌' || true)
   [ -z "$BAD" ] && break
   if printf '%s' "$BAD" | grep -q '不能快进' && [ "$SYNCS" -lt 2 ] && { [ -z "$NON" ] || [ "$START" = "$REF" ]; }; then
     SYNCS=$((SYNCS + 1)); git fetch -q origin main; sync_pr; bash tools/ci_wait.sh "$N" --timeout=420 | tail -4; continue

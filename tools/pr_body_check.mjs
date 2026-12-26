@@ -118,7 +118,10 @@ export function checkBody(body, files, { merge = false, created = '', md = null,
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const n = process.argv[2], merge = process.argv.includes('--merge'), R = REPO;
   if (!n) { console.error('用法：node tools/pr_body_check.mjs <PR号> [--merge]'); process.exit(2) }
-  const gh = a => JSON.parse(execFileSync('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 1 << 26 }));
+  // 读接口失败（404 除外）≠ 描述没过：退出码 3 = 环境问题，结果未知
+  const gh = a => { try { return JSON.parse(execFileSync('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] })) } catch (e) {
+    const why = String(e.stderr || e.message).split('\n')[0].slice(0, 120); if (/HTTP 404/.test(why)) throw e;
+    console.log(`⚠️ 环境问题（限流 / 网络），结果未知：读接口失败（${why}）。没判红，过一会重跑。`); process.exit(3) } };
   const pr = gh([`repos/${R}/pulls/${n}`]), fl = gh(['--paginate', `repos/${R}/pulls/${n}/files?per_page=100`]), files = fl.map(f => f.filename);
   const md = Object.fromEntries(fl.filter(f => /\.md$/.test(f.filename) && f.patch).map(f => [f.filename, addedLines(f.patch)]));   // 没有 patch（过大 / 二进制）的跳过
   const src = Object.fromEntries(fl.filter(f => /^src\//.test(f.filename) && f.patch).map(f => [f.filename, addedLines(f.patch)]));

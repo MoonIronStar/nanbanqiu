@@ -10,7 +10,7 @@ try {
   const git = (cwd, ...a) => { const r = spawnSync('git', a, { cwd, env, encoding: 'utf8' }); if (r.status !== 0) throw new Error('git ' + a.join(' ') + ': ' + r.stderr); return r.stdout.trim() };
   const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(w, f)), { recursive: true }); fs.writeFileSync(path.join(w, f), t) };
   fs.mkdirSync(w); fs.mkdirSync(bin); git(tmp, 'init', '-q', '--bare', '-b', 'main', o); git(w, 'init', '-q', '-b', 'main'); git(w, 'remote', 'add', 'origin', o);
-  for (const f of ['tools/pr_state.sh', 'tools/lib/repo.mjs']) put(f, fs.readFileSync(path.join(ROOT, f), 'utf8'));
+  for (const f of ['tools/pr_state.sh', 'tools/lib/repo.mjs', 'tools/lib/gh_read.sh']) put(f, fs.readFileSync(path.join(ROOT, f), 'utf8'));
   put('tools/pr_say.sh', 'echo "say $*" >> "$LOG"\n'); put('tools/lib/behind_main.mjs', ''); put('a', '1');
   git(w, 'add', '-A'); git(w, 'commit', '-qm', 'base'); git(w, 'push', '-q', 'origin', 'main');
   git(w, 'worktree', 'add', '-q', '-b', 'feat', old); git(old, 'commit', '-qm', 'feat', '--allow-empty'); git(old, 'push', '-q', 'origin', 'feat');
