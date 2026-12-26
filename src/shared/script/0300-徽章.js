@@ -17,6 +17,9 @@ function bdgSync(claim,seen){if(!bdgOn()||!BDG_SRV)return;
   if(claim&&claim.length)BDG_Q=BDG_Q.then(()=>nbqBadgeClaim(claim)).catch(()=>{});
   (seen||[]).forEach(c=>{BDG_Q=BDG_Q.then(()=>nbqBadgeSeen(c)).catch(()=>{})})}
 const bdgSeenKey=uid=>'nbq_bdg_seen_'+uid;
+// 每台设备每个账号做一次「历史达成静默记为已看」（游戏化 P0a 起场次 / 组局 / 好评改用服务器全部历史，会一次多出好几枚）
+const bdgBaseKey=uid=>'nbq_bdg_srvbase_'+uid;
+function bdgBased(uid){try{return !!localStorage.getItem(bdgBaseKey(uid))}catch(_){return false}}
 function bdgSeenList(uid){try{const a=JSON.parse(localStorage.getItem(bdgSeenKey(uid))||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}}
 const bdgSeenHas=(uid,code)=>bdgSeenList(uid).includes(code);
 function bdgSeenAdd(uid,code){try{const a=bdgSeenList(uid);if(!a.includes(code)){a.push(code);localStorage.setItem(bdgSeenKey(uid),JSON.stringify(a))}}catch(_){}}
@@ -36,16 +39,21 @@ function bdgCheck(force){const now=Date.now();if(!force&&now-BDG_T<2000)return;B
       if(!ME||uid!==ME.id){s.badges.filter(b=>b.cur&&!r[b.code]).forEach(b=>{r[b.code]={at:null,seen:true}});return}   // 真实模式：别人的徽章只用来显示，不庆祝、不记录
       if(!BDG_SRV&&!BDG_FAIL)return}   // 还没读到服务器上的记录：先不判断，否则会把「早就庆祝过」的当成新获得
     const claim=[],seen=[];
+    // 只有服务器数字才达到、本机数据达不到的 = 早就达成：不庆祝。本机也达到的照常（新球友的第一场不能被吞）
+    const base=bdgOn()&&s.srv&&!bdgBased(uid),local=base?new Set(stats(uid,true).badges.filter(b=>b.cur).map(b=>b.code)):null;
     s.badges.filter(b=>b.cur&&!r[b.code]).forEach(b=>{
       if(bdgOn()&&bdgSeenHas(uid,b.code)){r[b.code]={at:null,seen:true};claim.push(b.code);seen.push(b.code);return}   // 这台设备以前庆祝过（服务器还没有记录）：补记
+      if(base&&!local.has(b.code)){r[b.code]={at:null,seen:true};if(BDG_SRV){bdgSeenAdd(uid,b.code);claim.push(b.code);seen.push(b.code)}return}
       r[b.code]={at:now,seen:false};if(bdgOn())claim.push(b.code);rcQueue(uid,'badge',null,b.code,now)});
+    if(base&&BDG_SRV)try{localStorage.setItem(bdgBaseKey(uid),'1')}catch(_){}
     if(claim.length)bdgSync(claim,seen)})}
 function bdgNotify(uid,code){const b=BADGES.find(x=>x[0]===code);if(!b)return;const n={id:++NID,user_id:uid,kind:'badge',game_id:null,from:uid,badge:code,at:Date.now(),read:false};NOTIFS.unshift(n);
   nrDeliver(n)}
 const bdgPending=()=>ME?Object.entries(BDG[ME.id]||{}).filter(([c,r])=>!r.seen).map(x=>x[0]):[];
 let BDG_RARE={t:0,m:{}};
 // 稀有度 = 拥有的人 ÷ 打过至少 1 场的人（和后台、schema 同一口径）
-function bdgRarity(code){if(Date.now()-BDG_RARE.t>6e4){const m={};let n=0;Object.keys(USERS).forEach(u=>{const s=stats(u);if(s.played<1)return;n++;s.badges.forEach(b=>{if(b.got)m[b.code]=(m[b.code]||0)+1})});BDG_RARE={t:Date.now(),m,n}}
+function bdgRarity(code){if(bdgOn())return 100;   // 真实模式只装得下一部分人，算出来不是真的：返回 100 = 各处都不显示
+  if(Date.now()-BDG_RARE.t>6e4){const m={};let n=0;Object.keys(USERS).forEach(u=>{const s=stats(u);if(s.played<1)return;n++;s.badges.forEach(b=>{if(b.got)m[b.code]=(m[b.code]||0)+1})});BDG_RARE={t:Date.now(),m,n}}
   return Math.max(1,Math.round((BDG_RARE.m[code]||0)/Math.max(1,BDG_RARE.n)*100))}
 function bdgNext(s,code){const ch=BDG_CHAIN.find(c=>c.includes(code));if(!ch)return null;const i=ch.indexOf(code);const nx=s.badges.find(b=>b.code===ch[i+1]);return nx&&!nx.got?nx:null}
 const bdgDate=t=>{const d=cwOf(t);return `${d.getFullYear()} 年 ${d.getMonth()+1} 月 ${d.getDate()} 日`};

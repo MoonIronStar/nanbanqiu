@@ -395,7 +395,7 @@ METRIC_DEFS.length=0;[
  ['等级门槛（v3）','Lv2 相伴：20 场；Lv3 常伴：50 场 · 赴约率 90% · 好评率 30% · 好评人数 ≥10；Lv4 挚友：100 场 · 95% · 40% · ≥25；Lv5 南伴之光：200 场 · 98% · 50% · ≥50 · 半年内零举报。逐级满足','user_level_log'],
  ['等级回落','近 90 天确认爽约 ≥2 次，等级最高 Lv3；≥4 次，最高 Lv2','v_confirmed_noshow'],
  ['好评率（等级）','（给过好评的不同球友 + 1）÷（max(一起打过的不同球友, 给过好评的人) + 4）','user_kudos_v2 · impressions'],
- ['徽章稀有度','拥有的人 ÷ 打过至少 1 场（计入场次）的人；≤50% 时前台显示「只有 x% 的球友有」','v_badge_rarity'],
+ ['徽章稀有度','拥有的人 ÷ 打过至少 1 场（计入场次）的人；前台真实模式不显示（只装得下一部分人，算不准）','v_badge_rarity'],
  ['女生局占比','game_create_submit(women=true) ÷ 全部新球局','games'],
  ['球员卡被查看','card_view(own=false)','card_views(from,to)'],
  ['站外打开球员卡','card_view(via=link)：从 /p/{no} 分享页打开','card_views(from,to)'],

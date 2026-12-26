@@ -38,8 +38,14 @@ bdgStreak=function(uid){const W=7*864e5,mon=t=>+cwDayStart(t,-((cwOf(t).getDay()
 const BDG_UNIT2={kudos:'次好评'};
 
 // ---------- 统计（替换原来的 stats）----------
-stats=function(uid){const u=U(uid);const b=u.base||{},played=grPlayed(uid),hosted=played.filter(g=>g.host_id===uid),k=grKudos(uid),ns=grNoshow(uid);
-  const s={played:(b.played||0)+played.length,hosted:(b.hosted||0)+hosted.length,kudos:k.n,kudosFrom:k.from,streak:Math.max(b.streak||0,bdgStreak(uid)),invites:b.invites||0,
+// 真实模式（游戏化 P0a）：场次 / 组局 / 好评人数用服务器按全部历史算的数（本机只读近 60 天、收不到别人给的好评）；读入之后才结束的球局在上面加。
+//   localOnly = 只按本机数据算（0300 用它分清「历史上早就达成」和「刚达成」）。演示数据没有这些字段，走原来的算法
+//   判断庆祝时 grPlayed 可能被外层截短（打完满 48 小时才庆祝）：服务器数里含、但本机此刻不算的场次要扣掉。grPlayedAll = 没被外层改过的原函数
+const grPlayedAll=grPlayed;
+stats=function(uid,localOnly){const u=U(uid);const b=u.base||{},played=grPlayed(uid),hosted=played.filter(g=>g.host_id===uid),srv=!localOnly&&Number.isFinite(u.played),k=srv?{n:u.kudos||0,from:u.kudos||0}:grKudos(uid),ns=grNoshow(uid);
+  const later=srv?played.filter(g=>rcEnd(g)>u.stats_at):[],now=new Set(played),held=srv?grPlayedAll(uid,u.stats_at).filter(g=>!now.has(g)):[];
+  const hostN=list=>list.filter(g=>g.host_id===uid).length;
+  const s={srv,played:srv?Math.max(0,u.played+later.length-held.length):(b.played||0)+played.length,hosted:srv?Math.max(0,(u.hosted||0)+hostN(later)-hostN(held)):(b.hosted||0)+hosted.length,kudos:k.n,kudosFrom:k.from,streak:Math.max(b.streak||0,bdgStreak(uid)),invites:b.invites||0,
     night:(b.night||0)+played.filter(g=>grMin(new Date(g.starts_at))>=GR.NIGHT).length,early:(b.early||0)+played.filter(g=>grMin(new Date(g.starts_at))<=GR.EARLY).length,
     surfaces:Math.max(b.surfaces||0,new Set(played.map(g=>VEN[g.venue_id].surface).filter(x=>x!=='synthetic')).size),clubs:Math.max(b.clubs||0,new Set(played.map(g=>g.venue_id)).size)};
   const vc={};played.forEach(g=>vc[g.venue_id]=(vc[g.venue_id]||0)+1);s.topClub=Object.keys(vc).sort((a,c)=>vc[c]-vc[a])[0]||null;
@@ -130,10 +136,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-nsa]');if(
   if(v!=='ok'){NS_APPEAL[k]={reason:v,at:Date.now(),status:'pending'};toast('已提交，核实期间不计入爽约')}else toast('好的，谢谢你');UF_CLOSE();UF_RENDER()},true);
 
 // ---------- 等级提升：通知一次 + 获得动画；等级回落不打扰 ----------
-function lvInit(){LVREC={};Object.keys(USERS).forEach(u=>LVREC[u]={lv:stats(u).lv,seen:true})}
+function lvInit(){LVREC={};Object.keys(USERS).forEach(u=>{const s=stats(u);LVREC[u]={lv:s.lv,srv:s.srv,seen:true}})}
 const _grSeed=seed;seed=function(){const r=_grSeed.apply(this,arguments);lvInit();return r};
 const _grCheck=bdgCheck;bdgCheck=function(force){const t0=BDG_T;_grCheck(force);if(BDG_T===t0&&!force)return;
-  Object.keys(USERS).forEach(uid=>{const s=stats(uid),r=LVREC[uid]||(LVREC[uid]={lv:s.lv,seen:true});if(s.lv>r.lv){r.lv=s.lv;r.seen=false;r.at=Date.now();rcQueue(uid,'levelup',null,String(s.lv),Date.now())}})};
+  Object.keys(USERS).forEach(uid=>{const s=stats(uid),r=LVREC[uid]||(LVREC[uid]={lv:s.lv,srv:s.srv,seen:true});
+    if(!!r.srv!==s.srv){r.lv=s.lv;r.srv=s.srv;r.seen=true;return}   // 数字来源变了（旧快照 → 服务器）：跳级是历史，静默记下
+    if(s.lv>r.lv){r.lv=s.lv;r.seen=false;r.at=Date.now();rcQueue(uid,'levelup',null,String(s.lv),Date.now())}})};
 function lvShow(uid){const r=LVREC[uid],j=JOURNEY[r.lv],s=stats(uid),nx=JOURNEY[r.lv+1];r.seen=true;bdgClose(true);
   document.body.insertAdjacentHTML('beforeend',`<div id="bdgFx" class="bfx new" data-bfx="bg"><div class="bfx-c"><div class="bfx-cf">${Array.from({length:14},(_,i)=>`<i style="--x:${(i*53)%100}%;--d:${(i%5)*.12}s;--r:${(i*47)%360}deg"></i>`).join('')}</div>
     <div class="bfx-k">球友等级提升</div><div class="lvx"><span>${j.e}</span></div><div class="bfx-n">Lv${r.lv+1} ${j.n}</div><div class="bfx-d">${j.d}</div>
@@ -175,6 +183,7 @@ const _grJ1=journey;journey=function(u,s){s.mates=Math.max(grMates(u.id),s.kudos
   s.kindRate=(s.kudosFrom+1)/(s.mates+4);let i=0;
   for(let k=1;k<JOURNEY.length;k++){const j=JOURNEY[k];if(s.played>=j.games&&s.attEff>=j.att&&s.kindRate>=j.rate&&s.kudosFrom>=j.from&&(!j.clean||!s.reports))i=k;else break}
   if(s.noshowRecent>=2)i=Math.min(i,2);if(s.noshowRecent>=4)i=Math.min(i,1);
+  if(s.srv)i=Math.min(i,1);   // 真实模式还拿不到「一起打过多少位球友」，好评率算不准：等服务器算等级（P0b）之前最高 Lv2，和原来一样，不给虚高的级别
   s.lv=i;s.next=LV[i+1];s.req=[];s.kind=Math.round(s.kindRate*100);
   s.points=Math.round(LV[i][0]+(LV[i+1]?Math.min(.95,s.played/JOURNEY[i+1].games)*(LV[i+1][0]-LV[i][0]):0));s.cs=s.points;
   s.hint=i===JOURNEY.length-1?'谢谢你让这里变得更好':''};               // 不显示「还差几场」之类的提示
