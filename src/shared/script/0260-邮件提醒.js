@@ -48,8 +48,8 @@ function emFlush(now=Date.now()){const due=EMAIL_OUTBOX.filter(x=>x.status==='qu
     m.status='sent';m.sent=now;m.count=open.length;m.last=sentToday+1===EM_CAP;m.subject=emSubject(m,open,g)})}
 function emSubject(m,ns,g){if(m.kind==='invite')return invText(ns[ns.length-1])[0];const c=g?V(g):null,when=c?`${relDay(c.start)} ${hm(c.start)}`:'',f=U(ns[0].from)||{name:'球友'};
   if(m.kind==='request')return m.merged?`又有 ${ns.length} 位球友申请加入你${when} 的球局`:ns.length>1?`${ns.length} 位球友申请加入你${when} 的球局`:`${f.name} 申请加入你${when} 的球局`;
-  if(m.kind==='result'){const k=ns[ns.length-1].kind;return k==='approved'?`你的申请通过了 · ${when} ${c?c.v.short:''}`:`${when} 的球局没排上，附近还有别的局`}
-  {const k=ns[ns.length-1].kind;if(m.kind==='invite')return invText(ns[ns.length-1])[0];if(k==='game_cancelled')return `球局已取消 · ${when}`;if(k==='postponed')return `球局顺延了 1 小时 · ${when}`;if(k==='unfilled')return `你的球局还缺人 · ${when}`}return `你参加的球局有改动 · ${when}`}
+  if(m.kind==='result'){const k=ns[ns.length-1].kind;return k==='approved'?`你的申请通过了 · ${when} ${c?c.v.short:''}`:`本次未能加入 · ${when}`}
+  {const k=ns[ns.length-1].kind;if(m.kind==='invite')return invText(ns[ns.length-1])[0];if(k==='game_cancelled')return `球局已取消 · ${when}`;if(k==='postponed')return `球局顺延了 1 小时 · ${when}`;if(k==='unfilled')return `球局尚缺球友 · ${when}`}return `你参加的球局有改动 · ${when}`}
 const _notifyEm=notify;notify=function(uid,kind,gid,from){_notifyEm(uid,kind,gid,from);const n=NOTIFS.find(x=>x.user_id===uid&&x.kind===kind&&x.game_id===gid);emQueue(uid,kind,gid,n&&n.id)};
 // 发起人：刚发布、分享面板里顺手问一次
 const _openShareEm=openShare;openShare=function(id){_openShareEm(id);if(UI._justMade!==id)return;UI._justMade=null;const h=emAskHTML(true);if(!h)return;

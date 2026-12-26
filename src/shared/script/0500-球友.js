@@ -66,7 +66,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 
 /* ---- 通知：文案（纯文字，列表自己转义）、待处理、点开去哪 ---- */
 {const _t=ntfText;ntfText=function(n){if(n&&(n.kind==='buddy_request'||n.kind==='buddy_accepted')){const u=U(n.from),nm=u?u.name:'一位球友';
-  return n.kind==='buddy_request'?[`${nm} 想加你为球友`,'当面扫了你的码 · 点开确认 ›']:[`你和 ${nm} 成为球友了`,'以后想约，在「我的球友」里找 TA ›']}return _t.apply(this,arguments)}}
+  return n.kind==='buddy_request'?[`${nm} 想加你为球友`,'当面扫了你的码 · 待你确认 ›']:[`你和 ${nm} 成为球友了`,'以后想约，在「我的球友」里找 TA ›']}return _t.apply(this,arguments)}}
 {const _td=nrTodo;nrTodo=function(n){if(n&&n.kind==='buddy_request')return bdIn().some(r=>r.from===n.from);return _td.apply(this,arguments)}}
 {const _o=nrOpen;nrOpen=function(n){if(!n||(n.kind!=='buddy_request'&&n.kind!=='buddy_accepted'))return _o.apply(this,arguments);
   const push=typeof AN!=='undefined'&&AN.qp&&AN.qp.n!=null&&String(AN.qp.n)===String(n.id);

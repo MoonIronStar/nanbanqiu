@@ -101,7 +101,7 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
 
     // —— 通知：文案、待处理时保持未读、点开 = 确认页
     const nt = await pg.evaluate(() => NOTIFS.filter(n => /^buddy_/.test(n.kind)).map(n => n.kind + ':' + nrText(n)[0] + '|' + nrText(n)[1]));
-    T(tag('通知文案：想加你为球友 / 成为球友了'), nt.length === 2 && nt.some(x => /^buddy_request:.*Xin 想加你为球友\|当面扫了你的码 · 点开确认 ›$/.test(x)) && nt.some(x => x === 'buddy_accepted:你和 Zoe 成为球友了|以后想约，在「我的球友」里找 TA ›'), nt);
+    T(tag('通知文案：想加你为球友 / 成为球友了'), nt.length === 2 && nt.some(x => /^buddy_request:.*Xin 想加你为球友\|当面扫了你的码 · 待你确认 ›$/.test(x)) && nt.some(x => x === 'buddy_accepted:你和 Zoe 成为球友了|以后想约，在「我的球友」里找 TA ›'), nt);
     T(tag('buddy_request 处理前算待处理（nrTodo）'), await pg.evaluate(() => nrTodo(NOTIFS.find(n => n.kind === 'buddy_request'))));
     await pg.evaluate(() => nrOpen(NOTIFS.find(n => n.kind === 'buddy_accepted'))); await pg.settle(300);
     T(tag('点开「成为球友了」→ Zoe 的球员卡，标为已读'), await pg.evaluate(W => { const el = W ? document.querySelector('#modal') : document.querySelector('#sheet'); return /Zoe/.test(el.textContent) && NOTIFS.find(n => n.kind === 'buddy_accepted').read }, W));

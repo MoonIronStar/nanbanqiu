@@ -116,20 +116,20 @@ const cut = (t, k = 24) => { const a = [...String(t || '').trim()]; return a.len
 export function pushText(n, ctx) {
   const a = ctx.actorName || '球友', w = when(ctx.game, ctx.userTz), sb = ctx.sb || {}, k = n.sb_count || 1;
   const T = {
-    request: [ctx.applicantEta && ctx.game && +new Date(ctx.game.starts_at) <= (ctx.now || Date.now()) ? `${a} 想加入，预计 ${ctx.applicantEta} 分钟到` : `${a} 申请加入你的球局`, w], joined: [`${a} 加入了你的球局`, w], approved: [`${a} 接受了你的申请 🎾`, w], rejected: ['这局没排上', w], full: ['这局已经满员啦', w],
-    expired: ['发起人没来得及确认', w], player_left: [`${a} 取消了参加`, `${w} · 名额已重新开放`], game_cancelled: [n.actor_id && n.actor_id === n.user_id ? '你的球局被平台取消了' : `${a} 取消了球局`, w],   // 后台取消时发起人自己也收一条（actor = 发起人本人）：不能写成「自己取消了球局」
+    request: [ctx.applicantEta && ctx.game && +new Date(ctx.game.starts_at) <= (ctx.now || Date.now()) ? `${a} 想加入，预计 ${ctx.applicantEta} 分钟到` : `${a} 申请加入你的球局`, w], joined: [`${a} 加入了你的球局`, w], approved: [`${a} 接受了你的申请 🎾`, w], rejected: ['本次未能加入', w], full: ['球局已满员', w],
+    expired: ['发起人未确认，申请已失效', w], player_left: [`${a} 取消了参加`, `${w} · 名额已重新开放`], game_cancelled: [n.actor_id && n.actor_id === n.user_id ? '你的球局被平台取消了' : `${a} 取消了球局`, w],   // 后台取消时发起人自己也收一条（actor = 发起人本人）：不能写成「自己取消了球局」
      changed: ['球局有改动', w], postponed: ['球局顺延了 1 小时', w],
-    soon: ['30 分钟后开打', w], unfilled: ['还缺人', w], unfilled_end: ['这局没有凑齐', w], reopen: ['又有空位了', w], follow_game: [`${a} 发了新球局`, w], recap: ['打得怎么样？', w],
-    invite: [`${a} 约你打球`, ''], invite_counter: [`${a} 想换个时间`, ''], invite_accepted: [`${a} 接受了你的邀约`, w], invite_declined: [`${a} 这次不方便`, ''], invite_expired: ['邀约已失效', ''],
-    buddy_request: [`${a} 想加你为球友`, '点开确认'], buddy_accepted: [`你和 ${a} 成为球友了`, ''], watch_join: [`${a} 加入了你的约看`, '点开看搭子组'],   // 球友（#110）：当面扫码，像邀约一样立刻推
-    noshow: ['有球友反馈你没到场', '可以申诉'], badge: ['获得新徽章', ''], levelup: ['等级提升', ''], account_status: ['账号状态有变化', '点开查看'],
+    soon: ['30 分钟后开打', w], unfilled: ['球局尚缺球友', w], unfilled_end: ['这局没有凑齐', w], reopen: ['球局有新空位', w], follow_game: [`${a} 发了新球局`, w], recap: ['打得怎么样？', w],
+    invite: [`${a} 约你打球`, ''], invite_counter: [`${a} 想换个时间`, ''], invite_accepted: [`${a} 接受了你的邀约`, w], invite_declined: [`${a} 婉拒了你的邀约`, ''], invite_expired: ['邀约已失效', ''],
+    buddy_request: [`${a} 想加你为球友`, '待你确认'], buddy_accepted: [`你和 ${a} 成为球友了`, ''], watch_join: [`${a} 加入了你的约看`, '查看搭子组'],   // 球友（#110）：当面扫码，像邀约一样立刻推
+    noshow: ['有球友反馈你没到场', '可以申诉'], badge: ['获得新徽章', ''], levelup: ['等级提升', ''], account_status: ['账号状态有变化', '查看详情'],
     // 新消息（11-04，用户要求）：不写发送人和内容，文字直接说清楚是什么消息、去哪看
     chat: [ctx.chat?.kind === 'watch' ? '约看搭子组有新消息' : ctx.chat?.kind === 'game' ? '球局群聊有新消息' : '你收到一条新私信', ''],   // 正文留空：iOS 会在标题下自动加一行「from 南伴球」，有正文就变三行（11-04 用户嫌啰嗦）
     // 场边（第七批 S2b+）：网球合并「Coco 和另外 4 人」；回复带内容，10 分钟内合并「Coco 等 3 人」
     sb_ball: [k > 1 ? `${a} 和另外 ${k - 1} 人给你点了赞` : `${a} 给你点了赞`, sb.post_body ? `「${cut(sb.post_body)}」` : sb.photos ? '你的照片' : ''],
     sb_reply: [k > 1 ? `${a} 等 ${k} 人回复了你` : `${a} 回复了你`, cut(sb.reply_body, 40)],
     sb_reply_to: [`${a} 回复了你`, cut(sb.reply_body, 40)],
-    map_ok: ['你标的地点通过审核了', '已经在地图上，点开看看'], map_no: ['你标的地点这次没通过', '点开看原因'],   // 地图审核结果（ADR 0033）
+    map_ok: ['你标的地点通过审核了', '已显示在地图上'], map_no: ['你标的地点未通过审核', '点开看原因'],   // 地图审核结果（ADR 0033）
   };
   const [title, body] = T[n.kind] || ['南伴球', ''];
   return { title, body, data: { notif_id: String(n.id), kind: n.kind, game_id: n.game_id, invite_id: n.invite_id, ...(n.thread_id ? { thread_id: n.thread_id } : {}) } };
@@ -137,6 +137,6 @@ export function pushText(n, ctx) {
 export function emailSubject(kind, items, ctx) {
   const w = when(ctx.game, ctx.userTz), n = items.length;
   if (kind === 'request') return n > 1 ? `又有 ${n} 位球友申请加入你 ${w} 的球局` : `${ctx.actorName || '有球友'} 申请加入你 ${w} 的球局`;
-  if (kind === 'result') return items.some(x => x.kind === 'approved') ? `你的申请通过了：${w}` : `这局没排上：${w}`;
+  if (kind === 'result') return items.some(x => x.kind === 'approved') ? `你的申请通过了：${w}` : `本次未能加入：${w}`;
   return items.some(x => x.kind === 'game_cancelled') ? `球局取消了：${w}` : items.some(x => x.kind === 'postponed') ? `球局顺延了 1 小时：${w}` : `球局有改动：${w}`;
 }
