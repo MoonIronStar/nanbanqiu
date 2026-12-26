@@ -9,7 +9,11 @@ import { fileURLToPath } from 'url';
 const SELF = fileURLToPath(import.meta.url), PREFIX = 'nbq-pg-';
 const root = () => process.getuid && process.getuid() === 0;   // initdb 不能用 root 跑：容器里换成 postgres 用户
 const sh = cmd => execSync(root() ? `su postgres -s /bin/sh -c ${JSON.stringify(cmd)}` : cmd, { stdio: 'pipe' }).toString();
-const alive = pid => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } };
+// 僵尸（Z）算已退出：父进程不回收时（云端沙箱的 PID 1），kill(pid, 0) 仍然成功
+export const alive = pid => {
+  try { process.kill(pid, 0) } catch (e) { if (e.code !== 'EPERM') return false }
+  return !ps(pid, 'stat').startsWith('Z');
+};
 // TZ / LC_ALL 固定：不同会话的时区不一样时，同一个进程的启动时间也要读出同一个字符串
 const ps = (pid, col) => { try { return execFileSync('ps', ['-ww', '-o', col + '=', '-p', String(pid)], { env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' }, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() } catch (_) { return '' } };
 // 进程号被别人复用（启动时间对不上）也算主人没了；查不到启动时间就当还在
