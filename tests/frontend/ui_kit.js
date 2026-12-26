@@ -1,8 +1,10 @@
-// 前端统一模块（ADR 0037，src/shared/script/0158）：nbqLayer 两端分派、nbqConfirm / nbqActions 只结算一次、按端版式、焦点、关闭路径。
+// 前端统一模块（ADR 0037，src/shared/script/0158、0159）：nbqLayer 两端分派、nbqConfirm / nbqActions 只结算一次、按端版式、焦点、关闭路径；
+//   nbqLen 按码点计数；nbqComposer 发送输入条（空 / 超长 / 发送中禁用、输入法回车不发、失败后恢复、字数提示、多行框回车换行）。
 // 真实模式（net_mock，页面开在 nanbanqiu.app），手机端 PWA 与网页端 Web 各跑一遍。
-// 变异验证（12-27 手动做过）：去掉 MutationObserver → 「被别的弹层顶掉」一条超时红；按钮顺序两端互换 → 版式一条红；去掉 setTimeout 里的「节点还在才关」→ 「同步开了新弹层不关」一条红。
+// 变异验证（12-27 手动做过）：去掉 0159 的「nbqImeEnter → preventDefault」→ Safari 顺序一条红；去掉发送后的再刷 → 失败后恢复一条红；去掉 MutationObserver → 「被别的弹层顶掉」一条超时红；按钮顺序两端互换 → 版式一条红；去掉 setTimeout 里的「节点还在才关」→ 「同步开了新弹层不关」一条红。
 const { chromium } = require('playwright'); const net = require('../lib/net_mock.js'); const path = require('path');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
+const nbqLenOf = s => [...s].length;
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
@@ -66,6 +68,35 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await pg.click('.nbq-ac [data-nbqac=""]'); T(`${tag}：操作菜单点取消 → null`, (await res()) === null); await pg.settle(400);
 
     T(`${tag}：nbqLayer.open 的 back 接管用户关闭`, await pg.evaluate(async () => { let hit = 0; nbqLayer.open('<p>x</p>', { back: () => { hit++; nbqLayer.dismiss() } }); await new Promise(r => setTimeout(r, 50)); nbqLayer.close(); await new Promise(r => setTimeout(r, 50)); return hit === 1 && !nbqLayer.isOpen() }));
+    if (!web) {   // 发送输入条（0159）与外壳无关：手机端跑一遍
+      T('nbqLen / nbqCut 按码点（表情算 1，和库 char_length 一致）', await pg.evaluate(() => nbqLen('a😀') === 2 && nbqLen('') === 0 && nbqLen(null) === 0 && nbqCut('😀😀😀', 2) === '😀😀' && nbqCut('ab', -1) === ''));
+      await clean();
+      await pg.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<form id="cf"><input id="cfi"><button>发送</button></form><form id="cft"><textarea id="cfa"></textarea><button>发送</button></form>'; document.body.appendChild(d);
+        window.__S = []; window.__B = false; window.__F = null;
+        nbqComposer.bind('#cf', { max: 10, busy: () => __B, send: t => { __S.push(t); return __F && __F() } }); nbqComposer.bind('#cft', { max: 50, send: t => __S.push('多行:' + t) }) });
+      const C = () => pg.evaluate(() => ({ sent: __S.slice(), dis: document.querySelector('#cf button').disabled, busy: document.querySelector('#cf button').getAttribute('aria-busy'), cnt: (document.querySelector('#cf .nbq-cnt') || {}).textContent || '', over: !!document.querySelector('#cf .nbq-cnt.over') }));
+      await pg.fill('#cfi', '   '); T('输入条：只有空白 → 发送禁用', (await C()).dis);
+      await pg.fill('#cfi', 'abc'); T('输入条：有字 → 可发，离上限远不显示字数', !(await C()).dis && !(await C()).cnt, await C());
+      await pg.press('#cfi', 'Enter'); T('输入条：回车发送（去掉首尾空白）', JSON.stringify((await C()).sent) === '["abc"]', await C());
+      const cdp = await ctx.newCDPSession(pg); await pg.fill('#cfi', 'x'); await pg.press('#cfi', 'End');
+      await cdp.send('Input.imeSetComposition', { text: 'ni', selectionStart: 2, selectionEnd: 2 }); await cdp.send('Input.insertText', { text: '你' }); await pg.keyboard.press('Enter'); await pg.settle(200);
+      T('输入条：确认拼音紧跟的回车（Safari 顺序）不发、字还在', (await C()).sent.length === 1 && (await pg.inputValue('#cfi')) === 'x你', [await C(), await pg.inputValue('#cfi')]);
+      await pg.waitForTimeout(450);
+      await pg.evaluate(() => { __B = true }); await pg.press('#cfi', 'Enter');
+      T('输入条：发送中 → 回车不发，按钮禁用并 aria-busy', (await C()).sent.length === 1 && (await C()).dis && (await C()).busy === 'true', await C());
+      await pg.evaluate(() => { __B = false; window.__F = () => { __B = true; return new Promise((_, no) => setTimeout(() => { __B = false; no(new Error('net')) }, 100)) } }); await pg.fill('#cfi', '发不出去'); await pg.press('#cfi', 'Enter');
+      T('输入条：发送中（调用方 busy）按钮马上禁用', (await C()).dis && (await C()).busy === 'true', await C()); await pg.settle(400);
+      T('输入条：发送失败（Promise 拒绝）后按钮恢复可点', (await C()).sent.length === 2 && !(await C()).dis && !(await C()).busy, await C());
+      await pg.evaluate(() => { window.__F = null });
+      await pg.fill('#cfi', '一二三四五六七八九'); T('输入条：剩余 ≤ 上限 20%（至少 5）才显示「还能输入 N 字」', (await C()).cnt === '还能输入 1 字' && !(await C()).dis, await C());
+      await pg.fill('#cfi', '一二三四五六七八九十十一'); await pg.press('#cfi', 'Enter');
+      T('输入条：超长 → 「超出 N 字」标红、禁用、不截断、回车不发', (await C()).cnt === '超出 2 字' && (await C()).over && (await C()).dis && (await C()).sent.length === 2 && nbqLenOf(await pg.inputValue('#cfi')) === 12, await C());
+      await pg.fill('#cfi', '😀😀😀😀😀😀😀😀😀😀'); T('输入条：表情按 1 个算（10 个刚好到上限，可发）', (await C()).cnt === '还能输入 0 字' && !(await C()).dis, await C());
+      await pg.click('#cf button'); T('输入条：点发送按钮也走同一个发送', (await C()).sent.at(-1) === '😀😀😀😀😀😀😀😀😀😀', await C());
+      await pg.fill('#cfa', '第一行'); await pg.press('#cfa', 'Enter'); await pg.settle(100);
+      T('输入条：多行框回车换行、不发', !(await pg.evaluate(() => __S.some(x => /^多行/.test(x)))) && /第一行\n/.test(await pg.inputValue('#cfa')));
+      await pg.click('#cft button'); T('输入条：多行框点按钮发送', await pg.evaluate(() => __S.at(-1) === '多行:第一行'));
+    }
     T(`${tag}：没有页面报错`, !errs.length, errs);
     await ctx.close();
   }

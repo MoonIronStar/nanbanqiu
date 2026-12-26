@@ -1,7 +1,7 @@
 /* ===== 弹层与确认（ADR 0037 决定 1、2；方案 docs/design/前端统一模块_方案与复盘.md §三 M1 M2）=====
  * 共用代码打开弹层只走这里，不再自己写 typeof openSheet 分支（tests/unit/ui_kit_guard 守着，旧写法只许减）。
- *   nbqLayer.open(html,{cls,tall,top,size,pad,back})：手机端（有 openSheet）→ 底部弹层；网页端（有 openModal）→ 居中弹窗，默认包 .m-b、尺寸 sm。
- *     cls  = 给内容包一层这个 class；tall / top = 手机端高弹层 / 贴顶短弹层；size = 网页端 sm / md；pad:false = 网页端不包 .m-b
+ *   nbqLayer.open(html,{cls,tall,top,size,pad,back})：手机端（有 openSheet）→ 底部弹层；网页端（有 openModal）→ 居中弹窗，默认包一层 m-b 外框、尺寸 sm。
+ *     cls  = 给内容包一层这个 class；tall / top = 手机端高弹层 / 贴顶短弹层；size = 网页端 sm / md；pad:false = 网页端不包 m-b 外框
  *     back = 用户关闭（遮罩、Esc、下拉、×）时代替默认关闭调用的函数（写进 UI.sheetBack / UI.modalBack，函数自己负责关）
  *   nbqLayer.close()：和点遮罩一样（有 back 先走 back）；dismiss()：清掉 back 再关（收尾用）；shell() / root() / isOpen()
  *   nbqConfirm({title,body,ok,cancel,danger,cls}) → Promise<boolean>：只结算一次。操作按钮 = true；取消、遮罩、Esc、下拉、被别的弹层顶掉 = false。

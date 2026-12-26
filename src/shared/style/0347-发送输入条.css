@@ -1,0 +1,4 @@
+/* 发送输入条（0159 nbqComposer，ADR 0037）：快到上限才出的剩余字数，浮在输入条右上角，不占输入条的宽度；超出标红。 */
+[data-nbqc]{position:relative}
+.nbq-cnt{position:absolute;right:4px;bottom:100%;margin-bottom:4px;font-size:12px;line-height:1.4;color:var(--mut);pointer-events:none;white-space:nowrap}
+.nbq-cnt.over{color:var(--red);font-weight:600}
