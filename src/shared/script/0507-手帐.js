@@ -190,7 +190,7 @@ async function szAsSave(){const v=SZ.av;if(!v)return;if(!GR_SK.some(k=>v[k])){to
   szHide();szPaint()}
 
 /* ---- 写一条 / 记录详情（同一张表）：PWA 底部弹层，网页弹窗 ---- */
-const szShow=h=>{h=`<div class="sz-sh">${h}</div>`;if(typeof openSheet==='function')openSheet(h,true);else openModal(`<div class="m-b">${h}</div>`,'md')};
+const szShow=h=>{h=`<div class="sz-sh" data-kb-scroller>${h}</div>`;if(typeof openSheet==='function')openSheet(h,true);else openModal(`<div class="m-b">${h}</div>`,'md')};
 const szHide=()=>typeof openSheet==='function'?closeSheet():closeModal();
 const szIn=(id,lab,v,o,u)=>`<label class="sz-f"><span>${lab}</span><input id="${id}" value="${esc(v==null?'':v)}" ${o}>${u?`<em>${u}</em>`:''}</label>`;
 const szChips=(g,opts,cur)=>`<div class="sz-f"><span>形式</span><div class="sz-ch" data-zg="${g}">${Object.entries(opts).map(([k,n])=>`<button type="button" data-zc="${k}" class="${cur===k?'on':''}">${n}</button>`).join('')}</div></div>`;
@@ -294,13 +294,5 @@ if(typeof document!=='undefined'){
     if(d.zf){const i=document.getElementById('szOpp');if(!i)return;const w=szNames(i.value);if(!w.includes(d.zf))w.push(d.zf);i.value=szNamesIn(w)}});
   document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('.sz-sh'))szKeepDraft();const rv=e.target.matches&&e.target.matches('.sz-rvt')&&szRvNote();if(rv)szNbOf('rv:'+rv.id).t=e.target.value;
     if(e.target.id==='szScore'){const r=document.getElementById('szRes');if(r)r.textContent=szRes(e.target.value)}})}
-/* #1223：键盘开着时把正在填的框露出来。只在手帐弹层里：聚焦时盯着弹层的高度（键盘弹出 / 换高都会改它）和笔记区的高度（回车成条、输入框长高只改它），变一次挪一次弹层自己的滚动，不滚页面。
-   用 ResizeObserver，不另读可视视口（视口只归 0285）。笔记框尽量连下面的标签一起露出，放不下就只保输入框。 */
-if(typeof document!=='undefined'&&typeof ResizeObserver!=='undefined'){
-  let ro=null;const stop=()=>{if(ro)ro.disconnect();ro=null};
-  const show=el=>{const sh=el.closest('.sheet');if(!sh||document.activeElement!==el||!el.closest('.device.kb'))return;
-    const v=sh.getBoundingClientRect(),h=v.height-16,nb=el.closest('.sz-nb'),a=el.getBoundingClientRect();let top=a.top,bot=a.bottom;
-    if(nb){const b=nb.querySelector('.sz-nbt').getBoundingClientRect().bottom;if(b-top<=h)bot=b}
-    if(top<v.top+8)sh.scrollTop+=top-v.top-8;else if(bot>v.bottom-8)sh.scrollTop+=Math.min(bot-v.bottom+8,top-v.top-8)};
-  document.addEventListener('focusin',e=>{const el=e.target;stop();if(!el.matches||!el.matches('.sz-sh input,.sz-sh textarea'))return;ro=new ResizeObserver(()=>show(el));ro.observe(el.closest('.sheet')||el);const nb=el.closest('.sz-nb');if(nb)ro.observe(nb)});
-  document.addEventListener('focusout',stop)}
+/* #1223：键盘开着时把正在填的框露出来（笔记框尽量连下面的标签一起露）。实现在公共层 0157 NbqKb.reveal（台账 R005），这里只登记规则。 */
+if(typeof NbqKb!=='undefined')NbqKb.reveal({match:'.sz-sh input,.sz-sh textarea',group:'.sz-nb',tail:'.sz-nbt'});
