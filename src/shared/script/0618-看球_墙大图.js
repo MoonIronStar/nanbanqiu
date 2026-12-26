@@ -14,7 +14,10 @@ function aowRoute(){const at=aowRouteOf(),page=document.getElementById('aoPage')
   if(at.id&&!AOW.posts.some(p=>p.id===at.id)){aowShut();return}
   if(!o){o=document.createElement('div');o.id='aowOv';o.className='aow-ov';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','照片');o.tabIndex=-1;page.parentNode.appendChild(o)}
   aowShow();aowAuto();o.focus({preventScroll:true})}
-function aowShow(){const o=document.getElementById('aowOv'),p=aowCur();if(!o||!p){aowShut();return}
+/* 大屏在公开场合播：审核中（打码）的照片跳过，哪怕是自己的（方案 §10）；全是审核中就关掉 */
+function aowPick(){const p=aowCur();if(!p||AOV2.mode!=='screen'||!aowUrl(p).held)return p;const n=AOW.posts.length,i=AOW.posts.indexOf(p);
+  for(let k=1;k<n;k++){const q=AOW.posts[(i+k)%n];if(!aowUrl(q).held)return q}return null}
+function aowShow(){const o=document.getElementById('aowOv'),p=aowPick();if(!o||!p){aowShut();return}
   AOV2.id=p.id;AOV2.i=AOW.posts.indexOf(p);const u=aowUrl(p,true),auto=AOV2.mode!=='one',big=AOV2.mode==='screen',now=Date.now(),move=auto&&!aowStill()&&!AOV2.paused;
   const where=[{stand:'看台',grounds:'园区',tv:'电视前',other:'别处'}[p.spot],p.onsite?'在现场':p.taken_early?'早些时候拍的':''].filter(Boolean);
   o.dataset.mode=AOV2.mode;
