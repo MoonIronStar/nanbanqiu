@@ -110,6 +110,7 @@ const NR = [{ id: '7', kind: 'request', game_id: 'g1', actor_id: 'u2', read_at: 
   { id: '4', kind: 'badge', game_id: null, actor_id: null, read_at: null, created_at: '2026-10-28T01:00:00Z' },
   { id: '3', kind: 'recap', game_id: 'g1', actor_id: null, read_at: null, created_at: '2026-10-27T01:00:00Z' },
   { id: '2', kind: 'full', game_id: 'gX', actor_id: 'u2', read_at: null, created_at: '2026-10-26T01:00:00Z' }];
+T('通知：爽约申诉结果不要求球局已读入（#195）', X.nbqNtfList([{ id: 90, kind: 'noshow_result', game_id: 'gx', created_at: '2027-01-01T00:00:00Z' }], 'me', new Set()).length === 1);
 let nl = X.nbqNtfList(NR, 'me', new Set(['g1']));
 T('通知：只留有球局文案的种类，邀约 / 徽章 / 赛后（第 6 轮）和球局不在内存里的先不显示', nl.map(n => n.id).join() === '7,6', nl);
 T('通知：字段对上前台（from = 触发的人，at 毫秒，read 看 read_at，id 是数字）', nl[0].from === 'u2' && nl[0].user_id === 'me' && nl[0].at === Date.parse('2026-10-30T01:00:00Z') && nl[0].read === false && nl[1].read === true && typeof nl[0].id === 'number', nl);

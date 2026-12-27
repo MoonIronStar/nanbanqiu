@@ -23,6 +23,12 @@ function anBoot(){if(AN.ready)return;AN.ready=true;const now=Date.now(),last=+an
     try{const u=new URL(location.href);u.searchParams.delete('n');u.searchParams.delete('k');history.replaceState(null,'',u.pathname+u.search+u.hash)}catch(e){}
     if(typeof ME!=='undefined'&&ME){const n=NOTIFS.find(x=>String(x.id)===String(nid)&&x.user_id===ME.id);if(n){AN.ctx='notif';typeof nbqPushOwn==='function'?nbqPushOwn(()=>nrOpen(n,'cold')):nrOpen(n)}}}}
 const anNid=x=>x==null?null:/^\d+$/.test(String(x))?+x:String(x);
+// 耗时（#1630 第 1 项）：从点下去到画面出来，只记毫秒。kind = tab 切页签 / chat 点开会话 / push_warm 页面开着时点消息推送 / push_cold 点推送冷启动（t0=0：从开始打开页面算）
+let PERF=null;
+function perfStart(kind,to,t0){PERF={kind,to,t0:t0==null?performance.now():t0}}
+function perfDone(to,obj){const p=PERF;if(!p||(p.to!==to&&p.to!==obj))return;PERF=null;
+  requestAnimationFrame(()=>setTimeout(()=>{const ms=Math.round(performance.now()-p.t0);   // 等这一帧画完
+    if(document.visibilityState==='visible'&&ms<60000)track('perf_timing',{kind:p.kind,ms,...(p.kind==='tab'?{tab:p.to}:{})})},0))}
 setTimeout(anBoot,0);
 if(AN_BUILD==='pwa')addEventListener('hashchange',()=>anRoute());
 
@@ -51,6 +57,10 @@ wrap('selectGame',o=>function(id,scroll){const was=UI.sel;const r=o.apply(this,a
 wrap('togglePop',o=>function(){const r=o.apply(this,arguments);const p=document.getElementById('pop');if(p&&p.classList.contains('show'))anOverlay('notif');else anSync();return r});
 ['closeSheet','closeModal'].forEach(n=>wrap(n,o=>function(){const back=typeof UI!=='undefined'&&(UI.sheetBack||UI.modalBack);AN.back=!!back;try{return o.apply(this,arguments)}finally{AN.back=false;later(anSync)}}));
 addEventListener('click',()=>later(anSync));
+
+/* ---------- 耗时：点开会话 → 会话可见（按会话对象认：本地临时会话建好后 id 会换） ---------- */
+wrap('openThread',o=>function(tid){const t=THREADS.find(x=>x.id===tid);if(t)perfStart('chat',t);return o.apply(this,arguments)});
+wrap('cxDraw',o=>function(tid){const r=o.apply(this,arguments);perfDone(tid,THREADS.find(x=>x.id===tid));return r});
 
 /* ---------- 登录 ---------- */
 function trig(next,why){if(AN.trig)return AN.trig;const el=Date.now()-(AN.clickT||0)<5000?AN.clickEl:null,d=el&&el.closest&&(el.closest('[data-a],[data-iv]')||{}).dataset||{};

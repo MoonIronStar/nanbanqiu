@@ -37,8 +37,8 @@ async function swSends(n) {
     const open = async (url, S = {}) => {
       S.hold = S.hold || {}; S.api = [];
       const ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } }), pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-      await ctx.addInitScript(() => { localStorage.setItem('nbq_ff_ao', '0'); localStorage.setItem('nbq_ff_intro', '1') });   // 引导条显式开：澳网期间默认关（到 2027-02-01），测试不随日期变
-       await ctx.addInitScript(() => localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_at: 4e9, uid: 'sb-1', phone: '61412345678' })));
+      await ctx.addInitScript(() => { localStorage.setItem('nbq_ff_ao', '0'); localStorage.setItem('nbq_ff_intro', '1'); window.AN_LOG = [] });   // 引导条显式开：澳网期间默认关（到 2027-02-01），测试不随日期变
+      await ctx.addInitScript(() => localStorage.setItem('nbq_sb', JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_at: 4e9, uid: 'sb-1', phone: '61412345678' })));
       await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()), p = u.pathname; if (!p.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
         const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) }); S.api.push(p);
         if (S.hold[p]) await S.hold[p];
@@ -63,7 +63,9 @@ async function swSends(n) {
       const chip = () => pg.evaluate(() => { const c = document.getElementById('lateChip'); return c ? c.innerText.replace(/\s+/g, ' ') : '' });
       const asked = async p => until(async () => S.api.includes(p));
       const swMsg = async n => pg.evaluate(d => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: d })), await swSends(n));
-      return { pg, ctx, errs, S, until, at, goTab, chip, asked, swMsg };
+      const perf = () => pg.evaluate(() => AN_LOG.filter(e => e.ev === 'perf_timing').map(e => e.props));
+      const timed = async kind => until(async () => (await perf()).some(p => p.kind === kind && Number.isInteger(p.ms) && p.ms >= 0));
+      return { pg, ctx, errs, S, until, at, goTab, chip, asked, swMsg, perf, timed };
     };
     const idle = () => new Promise(r => setTimeout(r, 1500));
     const hold = (S, p) => { const g = gate(); S.hold = { ...S.hold, [p]: g.p }; return () => { delete S.hold[p]; g.open() } };
@@ -142,6 +144,7 @@ async function swSends(n) {
       const s = await open(url, {});
       T(tag(name + '：照旧打开，不出入口'), await s.until(async () => opened(await s.at())) && !(await s.chip()), { at: await s.at(), chip: await s.chip() });
       if (/\?t=/.test(url)) T(tag(name + '：标已读一次'), await s.until(async () => reads(s) === 1), s.S.api);
+      if (/\?t=/.test(url)) T(tag(name + '：记冷启动耗时（#1630）'), await s.timed('push_cold'), await s.perf());
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
     // ④：点推送时本来开着弹层：照旧关掉并打开
     for (const [name, msg, opened] of [...(W ? [] : [['④ 开着弹层收到通知消息', N_OK, onNtf]]), ['④ 开着弹层收到聊天消息', N_CHAT, a => a.chat]]) {
@@ -149,11 +152,13 @@ async function swSends(n) {
       await s.goTab('mine'); await s.pg.evaluate(() => { const h = '<div id="oldLayer">旧弹层</div>'; typeof openSheet === 'function' ? openSheet(h) : openModal(h) }); await s.pg.settle(300);
       await s.swMsg(msg);
       if (msg.kind === 'chat') T(tag(name + '：标已读一次'), await s.until(async () => reads(s) === 1), s.S.api);
+      if (msg.kind === 'chat') T(tag(name + '：记热打开耗时（#1630）'), await s.timed('push_warm'), await s.perf());
       T(tag(name + '：关掉旧弹层并打开，不出入口'), await s.until(async () => opened(await s.at())) && !(await s.chip()) && await s.pg.evaluate(() => !document.querySelector('#sbg.show #oldLayer')), { at: await s.at(), chip: await s.chip() });
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
     // ⑩：正开着这个会话、输入框里打了一半，又点同一会话的推送：不收弹层、草稿还在（#1067 第 1 项）
     { const s = await open('', {}); T(tag('⑩ 前置：登录和会话读入'), await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1))); await idle();
       await s.pg.evaluate(t => openThread(t), T1); const shown = await s.until(async () => (await s.at()).chat && reads(s) === 1); T(tag('⑩ 前置：会话已打开'), shown, await s.at());
+      T(tag('⑩ 点开会话记耗时（#1630）'), await s.timed('chat'), await s.perf());
       await s.pg.fill('#cxIn', '写到一半的草稿'); s.S.api.length = 0; await s.swMsg(N_CHAT); T(tag('⑩ 开着同一会话点推送：标已读'), await s.until(async () => reads(s) === 1), s.S.api); await idle();
       const st = await s.pg.evaluate(() => ({ v: (document.querySelector('#cxIn') || {}).value, on: cxOn(UI.__t || CXCUR) }));
       T(tag('⑩ 开着同一会话点推送：草稿还在、会话没被收掉'), st.v === '写到一半的草稿' && st.on, st);
@@ -183,6 +188,11 @@ async function swSends(n) {
       if (move) { T(tag(name + '：停在原处，给入口'), a.tab === (move === 'disc' ? 'disc' : 'mine') && await s.pg.evaluate(() => !UI.detail && !UI.sel) && /新通知/.test(await s.chip()), { at: a, chip: await s.chip() }) }
       else T(tag(name + '：进通知页，不出入口'), (kind === 'request' || onNtf(a)) && !(await s.chip()), { at: a, chip: await s.chip(), detail: await s.pg.evaluate(() => UI.detail) });
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
+    // ⑫：点页签记耗时（#1630 第 1 项），只带毫秒和页签名；点当前页签不记
+    { const s = await open('', {}); if (!(await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1)))) throw new Error(tag('⑫：等登录和会话读入超时（R003）')); await idle(); await s.pg.evaluate(() => sbaDropLayers());
+      await s.goTab('mine'); T(tag('⑫ 切页签记耗时'), await s.timed('tab'), await s.perf());
+      await s.goTab('mine'); await s.pg.settle(300); const L = await s.perf();
+      T(tag('⑫ 再点当前页签不记；属性只有 kind / ms / tab'), L.length === 1 && Object.keys(L[0]).sort().join() === 'kind,ms,tab' && L[0].tab === 'mine', L); await s.ctx.close() }
     // ⑤：普通启动（有未读通知）：不切到通知页
     { const s = await open('', {}); await s.asked('/api/notifications'); if (!(await s.until(async () => await s.pg.evaluate(() => NOTIFS.length === 1)))) throw new Error('等通知读入超时（R003）'); await idle();
       const a = await s.at(); T(tag('⑤ 普通启动有未读通知：停在首页'), a.tab === 'disc' && !a.chat && !(await s.chip()), a); await s.ctx.close() }

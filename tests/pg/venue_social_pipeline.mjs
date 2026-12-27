@@ -14,6 +14,8 @@ try {
   for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270191_venue_social_gaps.sql')); T(`补漏迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
   for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270192_venue_social_stop.sql')); T(`开关迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
   for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270193_venue_social_channels.sql')); T(`通道迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
+  for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270194_venue_social_club.sql')); T(`资料迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
+  for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270195_venue_social_info_due.sql')); T(`核对日迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = (s, p) => pool.query(s, p), one = async (s, p) => (await q(s, p)).rows[0];
   const as = (role, uid, adm) => async (sql, params) => { const cl = await pool.connect();
@@ -130,6 +132,41 @@ try {
   await q(`delete from venue_sources where venue_id = $1 and url like 'https://alpha-club%'`, [V1]);
   const em = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270193_venue_social_channels.sql'));
   T('迁移补登记现有球场的官网', !em.length && (await srcs(V1)).some(x => x.url === 'https://alpha-club.example.org' && x.kind === 'club_site'), em.slice(0, 3));
+  loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270194_venue_social_club.sql'));   // 重跑旧迁移会把新版函数盖回去，装回来
+  // ---- 俱乐部资料检查 ----
+  await q(`delete from venue_suggestions where origin='machine'`);
+  const CS = (await one(`select id from venue_sources where venue_id=$1 and url='https://alpha-club.example.org'`, [V1])).id;
+  const club = async (x, id = CS) => svc(`select svc_social_club_report($1::jsonb)`, [JSON.stringify({ id, ...x })]);
+  await q(`update venues set contact_phone = '(03) 9000 0000', contact_email = null where id=$1`, [V1]);
+  const INFO = { email: 'secretary@alpha.example.org', social: 'https://www.facebook.com/alphanew', phone: '03 9000 0001', run: 'r1' };
+  r = await club(INFO); const cp = await pend();
+  T('和库里不一样的邮箱 / 社交 / 座机各提一条，带原值和运行号', r.ok && r.r.proposed === 3 && cp.length === 3 && cp.every(x => x.evidence.run === 'r1' && x.evidence.url === 'https://alpha-club.example.org')
+    && cp.some(x => x.changes.contact_phone?.old === '(03) 9000 0000'), { r, cp });
+  T('同样的值不再提', (await club(INFO)).r.proposed === 0);
+  T('个人邮箱、手机号不入库', (await club({ email: 'john.smith@gmail.com', phone: '0412 345 678' })).r.proposed === 0);
+  T('同一座机换个写法不算变化', (await club({ phone: '+61 3 9000 0000' })).r.proposed === 0);
+  T('不是俱乐部官网的来源不认', (await club({ email: 'info@x.example.org' }, SID === CS ? CS : (await one(`select id from venue_sources where url='https://facebook.com/alphaclub'`)).id)).r.proposed === 0);
+  await q(`insert into app_switches(key, is_on) values ('off_social_club', true)`);
+  T('开关 off_social_club：不提', (await club({ email: 'info@x.example.org' })).r.proposed === 0);
+  await q(`delete from app_switches where key='off_social_club'`);
+  await q(`delete from venue_suggestions where origin='machine'`);
+  await q(`update venues set contact_phone = null, website_url = null, social_url = null where id=$1`, [V1]);
+  await q(`delete from venue_sources where venue_id=$1 and url in ('https://alpha-club.example.org', 'https://facebook.com/alphaclub')`, [V1]);
+
+  // ---- 资料核对日 ----
+  await q(`update venues set website_url = 'https://alpha-club.example.org', contact_email = 'info@alpha.example.org' where id=$1`, [V1]);
+  const due = async () => (await vw(`select admin_social_info_due()`)).r.items.find(x => x.venue_id === V1)?.fields.map(f => f.grp) || [];
+  T('没经人手的值（导入 / 脚本）：该复核', (await due()).join() === 'email,website', await due());
+  T('点「核对过」就不列了；只读管理员不能点', (await op(`select admin_social_info_check($1, 'email')`, [V1])).ok && (await due()).join() === 'website' && !(await vwA(`select admin_social_info_check($1, 'website')`, [V1])).ok);
+  await q(`update venue_info_checks set checked_at = mel_today() - 181`);
+  T('超过 180 天又进清单', (await due()).join() === 'email,website');
+  T('没有值的字段不能记', err(await op(`select admin_social_info_check($1, 'phone')`, [V1]), 'invalid'));
+  r = await as('nbq_admin', null, OP)(`select admin_social_venue_set($1, '{"contact_phone":"(03) 9111 2222"}'::jsonb)`, [V1]);
+  T('后台直接改字段 = 记今天核对', r.ok && !(await due()).includes('phone') && !!(await one(`select 1 x from venue_info_checks where grp='phone' and checked_at = mel_today()`)), r);
+  await q(`update venues set website_url = null, contact_email = null, contact_phone = null where id=$1`, [V1]);
+  await q(`delete from venue_sources where venue_id=$1 and url = 'https://alpha-club.example.org'`, [V1]);
+  await q(`delete from venue_suggestions where venue_id=$1`, [V1]);
+
   // ---- 座机补全 ----
   r = await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'], phone: '0412 345 678' });
   T('手机号一律不要', r.ok && (await pend()).length === 0, await pend());
@@ -204,6 +241,25 @@ try {
   await q(`alter table venue_session_times disable trigger venue_session_times_gate`);   // 指标是兜底：模拟闸门之前留下的坏数据
   await q(`delete from venue_session_times`);
   T('指标：上线却没有时间规则的算数据问题', (await svc(`select svc_social_health()`)).r.problems.active_without_times === 1);
+
+  // ---- 市政 / 政府网页不当俱乐部官网 ----
+  const V3 = await mkVenue('Council TC'), GOV = 'https://www.stonnington.vic.gov.au/tennis', NSW = 'https://ryde.nsw.gov.au/courts';
+  await q(`update venues set website_url = $2, social_url = $3 where id = $1`, [V3, GOV, NSW]);
+  await imp(V3, { sessions: [{ title: 'Social', kind: 'social', access: 'drop_in', visitors: 'yes', source_url: GOV, times: ALL }] });
+  await q(`delete from venue_sources where venue_id = $1 and id not in (select source_id from venue_sessions where source_id is not null)`, [V3]);
+  await q(`select social_register_sources($1)`, [V3]);
+  const kinds = async () => (await q(`select url, kind from venue_sources where venue_id = $1 order by url`, [V3])).rows;
+  let k = await kinds();
+  T('登记来源：市政网页记成 council', k.length === 2 && k.every(x => x.kind === 'council'), k);
+  await q(`update venue_sources set kind = 'club_site' where venue_id = $1`, [V3]);   // 模拟 20270193 已经记错的行
+  const bad = (await one(`select id from venue_sources where venue_id = $1 and url = $2`, [V3, GOV])).id;
+  const clubRep = () => svc(`select svc_social_club_report($1::jsonb)`, [JSON.stringify({ id: bad, email: 'info@stonnington.vic.gov.au', social: 'https://www.facebook.com/citycouncil', phone: '03 8290 1333' })]);
+  r = await clubRep();
+  T('即使记成 club_site，市政页也不提联系方式', r.ok && r.r.proposed === 0, r);
+  for (const k2 of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270194_venue_social_club.sql')); T(`有数据时资料迁移第 ${k2} 次跑无错误`, !e.length, e.slice(0, 3)) }
+  k = await kinds();
+  T('迁移不改已有行，记错的标签下联系方式照样不提', k.some(x => x.kind === 'club_site') && (await clubRep()).r.proposed === 0, k);
+  T('俱乐部自己的来源不受影响', (await one(`select kind from venue_sources where url = $1`, [URL1])).kind === 'club_site');
 
   // ---- 权限 ----
   const priv = async (role, fn) => (await one(`select has_function_privilege($1, $2, 'execute') b`, [role, fn])).b;

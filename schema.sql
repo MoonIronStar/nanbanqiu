@@ -713,6 +713,7 @@ insert into event_definitions (event,category,description,props,source,status,re
  ('session_start','访问','新会话开始（身份恢复之后再发）','entry(share/external/direct/push), ref, landing(路径+hash), utm_source, utm_medium, utm_campaign, s, f, source(manifest ?source=), standalone, lang, vw','client','active',null),
  ('page_view','访问','切换页面（含首屏、分享落地页）','screen, entry','client','active',null),
  ('page_time','访问','离开页面时停留时长','screen, ms','client','active',null),
+ ('perf_timing','访问','页面切换 / 打开会话用了多久（只记毫秒）','kind(tab/chat/push_warm/push_cold), ms, tab','client','active',null),
  ('app_hide','访问','页面转到后台','','client','active',null),
  ('app_show','访问','页面回到前台','','client','active',null),
  ('pwa_install_prompt','安装','浏览器给出安装提示','','client','active',null),
@@ -895,7 +896,7 @@ on conflict (event) do update set status='deprecated', replaced_by=excluded.repl
 -- 其余不在 spec 里的旧名：标记废弃（新库里不会有这些行；老库迁移时生效）
 update event_definitions set status='deprecated'
  where status='active' and event <> all (array[
-   'session_start', 'page_view', 'page_time', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back', 'a2hs_suppressed', 'a2hs_ask', 'prompt_shown', 'prompt_suppressed', 'ao_open', 'ao_view', 'ao_follow', 'ao_attend', 'ao_vote', 'ao_post_submit', 'ao_group', 'ao_chat_send', 'ao_reply_submit', 'ao_invite', 'ao_wall_ball',
+   'session_start', 'page_view', 'page_time', 'perf_timing', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back', 'a2hs_suppressed', 'a2hs_ask', 'prompt_shown', 'prompt_suppressed', 'ao_open', 'ao_view', 'ao_follow', 'ao_attend', 'ao_vote', 'ao_post_submit', 'ao_group', 'ao_chat_send', 'ao_reply_submit', 'ao_invite', 'ao_wall_ball',
    'analytics_off', 'analytics_on', 'login_open', 'login_send_code', 'login_resend', 'login_verify', 'login_abandon', 'login_lost', 'login_success', 'signup_complete', 'logout', 'account_blocked', 'account_delete', 'account_restore', 'filter_open',
    'filter_reset', 'filter_utr_band', 'filter_type', 'filter_tag', 'filter_radius', 'day_select', 'view_mode', 'loc_suburb_pick', 'location_allow',
    'map_day', 'map_cluster_open', 'social_list', 'social_open', 'social_act', 'social_feedback', 'map_open', 'map_pin_open', 'map_place_start', 'map_place_submit', 'map_feel_submit', 'map_share', 'game_select', 'game_view', 'women_lock_view', 'game_create_start', 'game_create_submit', 'game_edit',
@@ -12478,6 +12479,7 @@ end $$;
 insert into schema_migrations(version) values ('20270106_map_import') on conflict do nothing;
 insert into schema_migrations(version) values ('20270107_courts_osm_20261221') on conflict do nothing;   -- 免费公共网球场第一批导入（数据迁移，正文见 server/migrations/20270107_courts_osm_20261221.sql）
 insert into schema_migrations(version) values ('20270108_map_events') on conflict do nothing;
+insert into schema_migrations(version) values ('20270108_perf_timing_event') on conflict do nothing;
 insert into schema_migrations(version) values ('20270108_export_msg_visible') on conflict do nothing;
 insert into schema_migrations(version) values ('20270109_courts_council_20261221') on conflict do nothing;   -- 免费公共网球场：撤回只靠 OSM 的那批、改导入区政府确认的 16 处（数据迁移，正文见 server/migrations/20270109_courts_council_20261221.sql）
 insert into schema_migrations(version) values ('20270110_courts_carlson_dup') on conflict do nothing;   -- 公共球场：导入的 Carlson 和球友提交的重复，导入那个标为已合并（数据迁移，正文见 server/migrations/20270110_courts_carlson_dup.sql）
@@ -16256,3 +16258,172 @@ select v.id, u.url, case when u.url ~* '^https?://([^/?#]*\.)?facebook\.com' the
 on conflict (venue_id, url) where url is not null do nothing;
 
 insert into schema_migrations(version) values ('20270193_venue_social_channels') on conflict do nothing;
+
+-- ============ 俱乐部资料检查（迁移 20270194_venue_social_club，内容与迁移文件一致） ============
+-- 20270194 俱乐部资料检查（方案 §12.5 第 6 项）。可重复运行；不改表、不改已有数据：只加函数。
+--   抓俱乐部自己的网页时，座机 / 公共邮箱 / 社交链接和库里不一样就提一条建议进后台队列，审核通过才写（可撤回）。
+--   只认 club_site 来源（汇总站、总会页不算）；手机号和个人邮箱不入库；同一个新值提过就不再提。
+--   单独开关 off_social_club（打开 = 只停资料建议，场次照查）。回退：打开开关即可，函数留着无害。
+-- 市政 / 政府网页（*.gov.au）不是俱乐部官网：来源记 council，页面上的联系方式一概不提。
+create or replace function social_url_gov(p text) returns boolean language sql immutable set search_path = public as $$
+  select coalesce(p ~* '^https?://([^/?#]*\.)?gov\.au\.?(:[0-9]+)?([/?#]|$)', false) $$;
+
+-- 覆盖 20270193 的登记函数（只多一条 council）
+create or replace function social_register_sources(p_venue uuid) returns void language sql security definer set search_path = public as $$
+  insert into venue_sources(venue_id, url, kind)
+  select v.id, u.url, case when social_url_gov(u.url) then 'council'
+                           when u.url ~* '^https?://([^/?#]*\.)?facebook\.com' then 'facebook'
+                           when u.url ~* '^https?://([^/?#]*\.)?instagram\.com' then 'instagram'
+                           when u.url ~* '^https?://([^/?#]*\.)?clubspark\.' then 'clubspark' else 'club_site' end
+    from venues v cross join lateral (values (v.website_url), (v.social_url)) u(url)
+   where v.id = p_venue and u.url is not null and char_length(u.url) <= 500 and social_url_official(u.url)
+     and exists (select 1 from venue_sessions s where s.venue_id = v.id and s.status <> 'ended')
+  on conflict (venue_id, url) where url is not null do nothing $$;
+-- 20270193 补登记时记成 club_site 的市政网页不在这里批量改标签：改写已有行要先整库备份，正式库容量放不下。
+--   不影响结果：下面的 svc_social_club_report 和 watch.mjs 都按网址拦市政页。
+
+create or replace function svc_social_club_report(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare x venue_sources; v venues; n int := 0; f record; run text := p->>'run';
+begin
+  if jsonb_typeof(p) is distinct from 'object' or coalesce(p->>'id', '') !~ '^[0-9a-f-]{36}$' then perform nbq_err('invalid', 'id'); end if;
+  if run is not null and run !~ '^[0-9A-Za-z:._-]{1,40}$' then perform nbq_err('invalid', 'run'); end if;
+  select * into x from venue_sources where id = (p->>'id')::uuid;
+  if not found then perform nbq_err('not_found'); end if;
+  if x.kind <> 'club_site' or not social_url_official(x.url) or social_url_gov(x.url) or exists (select 1 from app_switches where key = 'off_social_club' and is_on) then
+    return jsonb_build_object('proposed', 0); end if;
+  select * into v from venues where id = x.venue_id;
+  for f in select k.field, k.cur, k.val, k.label from (values
+      ('contact_email', v.contact_email, lower(btrim(p->>'email')), '页面上的公共邮箱和库里不一样'),
+      ('social_url', v.social_url, btrim(p->>'social'), '页面上的社交链接和库里不一样'),
+      ('contact_phone', v.contact_phone, btrim(p->>'phone'), '页面上的座机和库里不一样')) k(field, cur, val, label)
+    where coalesce(k.val, '') <> '' and char_length(k.val) <= 300
+      and case k.field
+        when 'contact_email' then k.val ~ '^[a-z0-9._+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$' and split_part(k.val, '@', 1) ~ '^((info|admin|secretary|contact|hello|enquiries|enquiry|memberships?|president|treasurer|bookings?|office|club|coaching|tennis|committee)|[a-z0-9]*(tc|tennisclub))$'
+             and lower(coalesce(k.cur, '')) <> k.val
+        when 'social_url' then k.val ~ '^https://www\.(facebook|instagram)\.com/[^ <>]+$'
+             and regexp_replace(lower(coalesce(k.cur, '')), '^https?://(www\.|m\.)?|/+$', '', 'g') <> regexp_replace(lower(k.val), '^https?://(www\.|m\.)?|/+$', '', 'g')
+        -- 座机：库里空着的那种由 svc_social_watch_report 提，这里只管「变了」
+        else k.cur is not null and k.val ~ '^\+?[0-9 ()-]{6,20}$' and regexp_replace(k.val, '[^0-9+]', '', 'g') ~ '^((\+?61|0)[2378][0-9]{8}|1[38]00[0-9]{6})$'
+             and regexp_replace(regexp_replace(k.cur, '[^0-9]', '', 'g'), '^61', '0') <> regexp_replace(regexp_replace(k.val, '[^0-9]', '', 'g'), '^61', '0') end
+  loop
+    continue when exists (select 1 from venue_suggestions g where g.venue_id = v.id and lower(g.changes->f.field->>'new') = lower(f.val));
+    insert into venue_suggestions(venue_id, user_id, payload, origin, target, target_id, op, changes, evidence)
+    values (v.id, null, jsonb_build_object('v', 2), 'machine', 'venue', v.id, 'update',
+            jsonb_build_object(f.field, jsonb_build_object('old', f.cur, 'new', f.val)),
+            jsonb_strip_nulls(jsonb_build_object('kind', x.kind, 'url', x.url, 'note', f.label, 'run', run)));
+    n := n + 1;
+  end loop;
+  return jsonb_build_object('proposed', n);
+end $$;
+revoke execute on function svc_social_club_report(jsonb) from public, anon, authenticated, nbq_viewer, nbq_user, nbq_admin;
+grant execute on function svc_social_club_report(jsonb) to nbq_service, nbq_collector;
+revoke execute on function social_url_gov(text) from public, anon, authenticated, nbq_viewer, nbq_user, nbq_admin;
+grant execute on function social_url_gov(text) to nbq_service;
+
+insert into schema_migrations(version) values ('20270194_venue_social_club') on conflict do nothing;
+
+-- ============ 俱乐部资料核对日（迁移 20270195_venue_social_info_due，内容与迁移文件一致） ============
+-- 20270195 俱乐部资料核对日与到期复核（方案 §12.5 第 7 项）。可重复运行；加一张表、一个触发器、两个函数。
+--   字段组 website / phone / email / social：各记核对日和来源网址；没核对过或超过 180 天 = 该复核（只算有未结束活动的球场）。
+--   记核对日只发生在人手上：后台改了这几个字段（通过建议 / 直接改），或点「核对过」。导入和抓取不算。
+--   回退：drop trigger social_info_checked on venues；表和函数留着无害。
+create table if not exists venue_info_checks (
+  venue_id   uuid not null references venues(id) on delete cascade,
+  grp        text not null check (grp in ('website', 'phone', 'email', 'social')),
+  checked_at date not null,
+  source_url text,
+  primary key (venue_id, grp)
+);
+alter table venue_info_checks enable row level security;
+drop policy if exists svc_all on venue_info_checks;
+create policy svc_all on venue_info_checks to nbq_service using (true) with check (true);
+revoke all on venue_info_checks from public, anon, authenticated, nbq_viewer, nbq_user, nbq_admin;
+grant all on venue_info_checks to nbq_service;
+
+create or replace function social_info_value(v venues, p_grp text) returns text language sql immutable set search_path = public as $$
+  select case p_grp when 'website' then v.website_url when 'phone' then v.contact_phone when 'email' then v.contact_email when 'social' then v.social_url end $$;
+
+create or replace function social_info_checked_trg() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if nbq_admin_id() is null then return null; end if;
+  insert into venue_info_checks(venue_id, grp, checked_at, source_url)
+  select new.id, g, mel_today(), new.website_url from unnest(array['website', 'phone', 'email', 'social']) g
+   where social_info_value(new, g) is distinct from social_info_value(old, g)
+  on conflict (venue_id, grp) do update set checked_at = excluded.checked_at, source_url = excluded.source_url;
+  return null;
+end $$;
+drop trigger if exists social_info_checked on venues;
+create trigger social_info_checked after update of website_url, contact_phone, contact_email, social_url on venues for each row execute function social_info_checked_trg();
+
+create or replace function admin_social_info_due() returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if nbq_admin_id() is null then perform nbq_err('admin_session_expired'); end if;
+  return (with due as (
+    select v.id, v.name, g.grp, social_info_value(v, g.grp) as value, c.checked_at
+      from venues v cross join unnest(array['website', 'phone', 'email', 'social']) g(grp)
+      left join venue_info_checks c on c.venue_id = v.id and c.grp = g.grp
+     where social_info_value(v, g.grp) is not null and (c.checked_at is null or c.checked_at < mel_today() - 180)
+       and exists (select 1 from venue_sessions s where s.venue_id = v.id and s.status <> 'ended')),
+  z as (select id, name, jsonb_agg(jsonb_build_object('grp', grp, 'value', value, 'checked_at', checked_at) order by grp) as fields,
+               min(coalesce(checked_at, date '2000-01-01')) as oldest from due group by id, name)
+    select jsonb_build_object('total', (select count(*) from z),
+      'items', coalesce((select jsonb_agg(jsonb_build_object('venue_id', id, 'name', name, 'fields', fields) order by oldest, name)
+                           from (select * from z order by oldest, name limit 10) t), '[]'::jsonb)));
+end $$;
+
+create or replace function admin_social_info_check(p_venue uuid, p_grp text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare v venues;
+begin
+  perform nbq_admin_act('venue.review', p_venue::text, null, jsonb_build_object('action', 'social_info_check', 'grp', p_grp));
+  select * into v from venues where id = p_venue;
+  if not found then perform nbq_err('not_found', 'venue'); end if;
+  if social_info_value(v, p_grp) is null then perform nbq_err('invalid', 'grp'); end if;
+  insert into venue_info_checks(venue_id, grp, checked_at, source_url) values (p_venue, p_grp, mel_today(), v.website_url)
+  on conflict (venue_id, grp) do update set checked_at = excluded.checked_at, source_url = excluded.source_url;
+  return jsonb_build_object('venue_id', p_venue, 'grp', p_grp);
+end $$;
+
+revoke execute on function social_info_value(venues, text), social_info_checked_trg(), admin_social_info_due(), admin_social_info_check(uuid, text) from public, anon, authenticated, nbq_viewer, nbq_user, nbq_admin;
+grant execute on function admin_social_info_due() to nbq_admin, nbq_viewer;
+grant execute on function admin_social_info_check(uuid, text) to nbq_admin;
+
+insert into schema_migrations(version) values ('20270195_venue_social_info_due') on conflict do nothing;
+
+-- ============ 越权请求进审计（迁移 20270119_admin_denied，内容与迁移文件一致） ============
+-- 越权请求进审计（#45，迁移 20270119_admin_denied）：admin_forbidden 时事务会回滚，记在原事务里会丢，
+--   所以接口层在回滚之后另开一个事务调 admin_denied_note。同一管理员同一路由同一权限 1 分钟内只记一条（审计只追加、删不掉，挡刷屏）。
+--   纯新增、可重复运行；不改表、不改数据。
+
+create or replace function admin_denied_note(p_admin uuid, p_perm text, p_route text, p_ip inet default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare d jsonb := jsonb_build_object('perm', left(coalesce(p_perm, ''), 60), 'route', left(coalesce(p_route, ''), 60));
+begin
+  if not exists (select 1 from admin_users where id = p_admin) then return; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_admin::text || d::text, 0));   -- 查重和插入之间不让并发请求插队
+  if exists (select 1 from admin_audit_log where admin_id = p_admin and action = 'denied' and detail = d and at > now() - interval '1 minute') then return; end if;
+  insert into admin_audit_log(admin_id, action, detail, ip) values (p_admin, 'denied', d, p_ip);
+end $$;
+
+revoke execute on function admin_denied_note(uuid, text, text, inet) from public, anon, authenticated, nbq_user, nbq_service, nbq_admin, nbq_viewer;
+grant execute on function admin_denied_note(uuid, text, text, inet) to nbq_admin_api;
+
+insert into schema_migrations(version) values ('20270119_admin_denied') on conflict do nothing;
+
+-- ============ 爽约申诉结果通知本人（迁移 20270121_noshow_result，内容与迁移文件一致） ============
+-- 爽约申诉结果通知本人（#195，迁移 20270121_noshow_result）：通知类型加 noshow_result，admin_noshow_appeal 处理成功后发一条。
+--   纯新增类型 + 替换一个函数，不改表、不改数据，可重复运行。
+alter type notif_kind add value if not exists 'noshow_result';
+
+create or replace function admin_noshow_appeal(p_game uuid, p_user uuid, p_status text, p_note text default null) returns void language plpgsql security definer set search_path = public as $$
+declare adm uuid;
+begin
+  if p_status not in ('upheld','rejected') then perform nbq_err('invalid', 'status'); end if;
+  if not exists (select 1 from noshow_appeals where game_id = p_game and user_id = p_user) then perform nbq_err('not_found'); end if;
+  adm := nbq_admin_act('report.handle', 'noshow:' || p_game || ':' || p_user, p_note, jsonb_build_object('status', p_status));
+  update noshow_appeals set status = p_status, decided_by = adm, decided_at = now(), admin_note = nullif(btrim(coalesce(p_note, '')), '')
+   where game_id = p_game and user_id = p_user and status = 'pending';
+  if not found then perform nbq_err('state_changed'); end if;
+  perform nbq_notify(p_user, 'noshow_result', p_game, null);   -- 结果通知本人（#195）
+end $$;
+
+insert into schema_migrations(version) values ('20270121_noshow_result') on conflict do nothing;
