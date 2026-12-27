@@ -1,4 +1,4 @@
-// Club Social 每日检查（metrics.yml social-check）：上线数据的不变量 + 抓取心跳。独立于抓取作业：抓取没跑或空跑也能发现。
+// Club Social 每日检查（metrics.yml social-check）：上线数据的不变量 + 抓取心跳 + 去后一问「没开」自动暂停（20270185，开关默认关）。独立于抓取作业：抓取没跑或空跑也能发现。
 //   上线后探测（20270186）：设了 NBQ_SOCIAL_PROBE_BASE 就用公开接口读今天的场次，和库里该有的数对照；库里该有、接口却读不到 → 有问题。
 //   环境变量：NBQ_DB_URL · NBQ_SOCIAL_REPORT · NBQ_SOCIAL_PROBE_BASE（如 https://nanbanqiu.app）。退出码：0 正常（含库里还没有迁移 20270172）· 1 有问题或出错
 import fs from 'node:fs';
@@ -16,6 +16,7 @@ export function probe(p) {
 }
 export function judge(x) {
   const bad = Object.entries(x.problems || {}).map(([k, nos]) => `${NAMES[k] || k}：编号 ${nos.slice(0, 20).join('、')}${nos.length > 20 ? ` 等 ${nos.length} 场` : ''}`);
+  if (x.autopaused?.length) bad.push(`两位球友都说「没开」，已自动暂停（去后台核对后改回上线）：编号 ${x.autopaused.join('、')}`);
   if (x.watch_age_days == null || x.watch_age_days > MAX_AGE_DAYS) bad.push(`来源抓取已经 ${x.watch_age_days ?? '很多'} 天没有成功跑过（应每周一次）`);
   const pr = probe(x.probe);
   if (pr?.bad) bad.push(pr.line);
@@ -29,6 +30,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     await db.connect();
     try {
       if ((await db.query("select to_regprocedure('svc_social_invariants()') is null as x")).rows[0].x) out(0, '这个库还没执行迁移 20270172，跳过');
+      // 先自动暂停再查不变量：暂停的场次不再算「上线」。库里还没有迁移 20270185 就跳过这一步
+      const ap = (await db.query("select to_regprocedure('svc_social_autopause(timestamptz)') is not null as x")).rows[0].x ? (await db.query('select svc_social_autopause() as r')).rows[0].r : null;
       const base = (process.env.NBQ_SOCIAL_PROBE_BASE || '').replace(/\/$/, '');
       let pb = null;
       if (base && (await db.query("select to_regprocedure('svc_social_today(text)') is not null as x")).rows[0].x) {
@@ -39,7 +42,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
           pb = { want: t.n, status: r.status, code: b.error, got: Array.isArray(b.items) ? b.items.length : 0 };
         } catch (e) { pb = { want: t.n, err: e.name === 'TimeoutError' ? '超时' : e.message } }
       }
-      const j = judge({ ...(await db.query('select svc_social_invariants() as r')).rows[0].r, probe: pb });
+      const j = judge({ ...(await db.query('select svc_social_invariants() as r')).rows[0].r, probe: pb, autopaused: ap?.paused || [] });
       await db.end();
       out(j.bad.length ? 1 : 0, j.text);
     } finally { await db.end().catch(() => {}) }
