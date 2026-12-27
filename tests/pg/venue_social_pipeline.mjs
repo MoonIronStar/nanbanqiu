@@ -15,6 +15,7 @@ try {
   for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270192_venue_social_stop.sql')); T(`开关迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
   for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270193_venue_social_channels.sql')); T(`通道迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
   for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270194_venue_social_club.sql')); T(`资料迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
+  for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270195_venue_social_info_due.sql')); T(`核对日迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = (s, p) => pool.query(s, p), one = async (s, p) => (await q(s, p)).rows[0];
   const as = (role, uid, adm) => async (sql, params) => { const cl = await pool.connect();
@@ -146,6 +147,20 @@ try {
   await q(`delete from venue_suggestions where origin='machine'`);
   await q(`update venues set contact_phone = null, website_url = null, social_url = null where id=$1`, [V1]);
   await q(`delete from venue_sources where venue_id=$1 and url in ('https://alpha-club.example.org', 'https://facebook.com/alphaclub')`, [V1]);
+
+  // ---- 资料核对日 ----
+  await q(`update venues set website_url = 'https://alpha-club.example.org', contact_email = 'info@alpha.example.org' where id=$1`, [V1]);
+  const due = async () => (await vw(`select admin_social_info_due()`)).r.items.find(x => x.venue_id === V1)?.fields.map(f => f.grp) || [];
+  T('没经人手的值（导入 / 脚本）：该复核', (await due()).join() === 'email,website', await due());
+  T('点「核对过」就不列了；只读管理员不能点', (await op(`select admin_social_info_check($1, 'email')`, [V1])).ok && (await due()).join() === 'website' && !(await vwA(`select admin_social_info_check($1, 'website')`, [V1])).ok);
+  await q(`update venue_info_checks set checked_at = mel_today() - 181`);
+  T('超过 180 天又进清单', (await due()).join() === 'email,website');
+  T('没有值的字段不能记', err(await op(`select admin_social_info_check($1, 'phone')`, [V1]), 'invalid'));
+  r = await as('nbq_admin', null, OP)(`select admin_social_venue_set($1, '{"contact_phone":"(03) 9111 2222"}'::jsonb)`, [V1]);
+  T('后台直接改字段 = 记今天核对', r.ok && !(await due()).includes('phone') && !!(await one(`select 1 x from venue_info_checks where grp='phone' and checked_at = mel_today()`)), r);
+  await q(`update venues set website_url = null, contact_email = null, contact_phone = null where id=$1`, [V1]);
+  await q(`delete from venue_sources where venue_id=$1 and url = 'https://alpha-club.example.org'`, [V1]);
+  await q(`delete from venue_suggestions where venue_id=$1`, [V1]);
 
   // ---- 座机补全 ----
   r = await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'], phone: '0412 345 678' });
