@@ -63,7 +63,7 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
     await pg.evaluate(() => openAuth(null)); await pg.settle(500);
     const g = await pg.evaluate(() => ({ txt: document.querySelector('#sheet').innerText, any: !!document.querySelector('[data-a="authAnyway"]'), tr: window.__tr.filter(x => x === 'a2hs_open').length, hg: window.__hg, net: !!NBQ_NET, env: ENV }));
     if (flag) {
-      T(`⑤ ${L}：登录前拦截换成新引导第一屏（放到桌面 + 球友回复，马上知道），不再是「先添加到主屏幕，再登录」`, g.net && g.env === 'safari' && /球友回复，马上知道/.test(g.txt) && /放到桌面/.test(g.txt) && !/先添加到主屏幕，再登录/.test(g.txt) && !/不共用登录/.test(g.txt), g);
+      T(`⑤ ${L}：登录前拦截换成新引导第一屏（放到桌面 + 球友回复，马上知道），不再是「先添加到主屏幕，再登录」`, g.net && g.env === 'safari' && /球友回复，马上知道/.test(g.txt) && /放到桌面/.test(g.txt) && !/先添加到主屏幕，再登录/.test(g.txt) && !/请从桌面图标打开后登录/.test(g.txt), g);
       T(`⑤ ${L}：第一屏只有底部一个「先在浏览器里登录」文字链（11-27 起；没有「先在浏览器里用」「以后再说」「桌面上已经有了」），hoGuide 和 a2hs_open 各一次`, g.any && /先在浏览器里登录/.test(g.txt) && !/先在浏览器里用|以后再说|桌面上已经有了/.test(g.txt) && g.tr === 1 && g.hg === 1, g);
       // 下滑 / 点遮罩 = 「先在浏览器里用」：记一次「以后再说」、记本次不再拦，并且直接接着进登录（用户本来就是要登录）
       const d0 = await pg.evaluate(() => { const f = (() => { try { return JSON.parse(localStorage.getItem('nbq_a2hs_v2') || '{}') } catch (_) { return {} } })(); return { n: f.dismiss_count || 0, back: typeof UI.sheetBack === 'function' } });
@@ -73,7 +73,7 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
       await pg.evaluate(() => { closeSheet(); openAuth(null) }); await pg.settle(400);
       T(`⑤ ${L}：同一次打开里再点登录，不再出引导`, await pg.evaluate(() => !document.querySelector('.a2d')));
     } else {
-      T(`⑤ ${L}：登录前拦截仍是旧弹层`, /先添加到主屏幕，再登录/.test(g.txt) && /不共用登录/.test(g.txt) && !/比下载 App 更简单/.test(g.txt), g.txt);
+      T(`⑤ ${L}：登录前拦截仍是旧弹层`, /先添加到主屏幕，再登录/.test(g.txt) && /请从桌面图标打开后登录/.test(g.txt) && !/比下载 App 更简单/.test(g.txt), g.txt);
     }
     T(`⑤ ${L}：真实模式无脚本错误`, errs.length === 0, errs); await ctx.close();
   }

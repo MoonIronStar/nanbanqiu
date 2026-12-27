@@ -116,3 +116,11 @@ for i in 1 2 3; do
   echo "ℹ️ 改状态没成功，重试 $i/2"; sleep "${NBQ_RETRY_SLEEP:-5}"
 done
 echo "✅ PR #$PR → $ACT"
+# #1912 第 2 项：合并机器人只看带「自动合并」标签的 PR。只在状态真的变了时贴 / 摘——手动摘掉 = 暂缓，重跑 ready 不会贴回
+L=自动合并; LU="repos/$R/issues/$PR/labels"
+if [ "$ACT" = ready ]; then
+  if gh api -X POST "$LU" -f "labels[]=$L" >/dev/null 2>&1; then echo "🏷️ 已贴「${L}」标签（要暂缓合并就摘掉）"
+  else echo "⚠️ 「${L}」标签没贴上（合并机器人看不到这个 PR）：到 PR 网页上手动贴"; fi
+elif ! err=$(gh api -X DELETE "$LU/%E8%87%AA%E5%8A%A8%E5%90%88%E5%B9%B6" 2>&1) && ! printf '%s' "$err" | grep -q 'HTTP 404'; then
+  echo "⚠️ 「${L}」标签没摘掉（草稿期间机器人不会合）：到 PR 网页上手动摘"
+fi

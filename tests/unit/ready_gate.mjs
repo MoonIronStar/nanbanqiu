@@ -22,13 +22,14 @@ case "$*" in
   *"/local-tests.yml/runs"*) echo "lookup $*" >> "$LOG"; if [ -n "$RUNS_FOR" ]; then case "$*" in *"@$RUNS_FOR\\""*) ;; *) exit 0;; esac; fi; printf '%b' "$RUNS";;
   *"/files"*) [ "$FILES" = fail ] && exit 1; printf '%s\\n' $FILES;;
   *"/comments"*) echo "comment $*" >> "$LOG";;
+  *"/labels"*) echo "label $*" >> "$LOG"; [ -z "$LABEL_ERR" ] || { echo "$LABEL_ERR" >&2; exit 1; };;
   *"/ccr/"*) [ -z "$FLAKY" ] || exit 1; echo ready >> "$LOG";;
   "pr ready"*) echo try >> "$LOG"; [ "$(grep -c '^try$' "$LOG")" -gt "$FLAKY" ] || kill -ABRT $$; echo ready >> "$LOG";;
   *"/git/ref/"*|*"/compare/"*) echo 0;;
-  *) printf 'feat\\ttrue\\topen\\tfalse\\t%s\\n' "$SHA";;
+  *) printf 'feat\\t%s\\topen\\tfalse\\t%s\\n' "\${DRAFT:-true}" "$SHA";;
 esac
 `, { mode: 0o755 });
-  const ready = (extra = {}) => { fs.writeFileSync(log, ''); const r = spawnSync('bash', ['tools/pr_state.sh', '9', 'ready'], { cwd: wt, encoding: 'utf8', env: { ...env, PATH: bin + path.delimiter + env.PATH, NBQ_REPO: 'o/r', LOG: log, SHA: sha, FILES: 'src/a.js', NBQ_UNTESTED: '', NBQ_PR_OVERRIDE: '', LC_ALL: 'en_US.UTF-8', ...extra } }); return { st: r.status, out: r.stdout + r.stderr, log: fs.readFileSync(log, 'utf8') } };
+  const ready = (extra = {}, act = 'ready') => { fs.writeFileSync(log, ''); const r = spawnSync('bash', ['tools/pr_state.sh', '9', act], { cwd: wt, encoding: 'utf8', env: { ...env, PATH: bin + path.delimiter + env.PATH, NBQ_REPO: 'o/r', LOG: log, SHA: sha, FILES: 'src/a.js', NBQ_UNTESTED: '', NBQ_PR_OVERRIDE: '', LC_ALL: 'en_US.UTF-8', ...extra } }); return { st: r.status, out: r.stdout + r.stderr, log: fs.readFileSync(log, 'utf8') } };
   const blocked = r => r.st !== 0 && /nbq:block:ready_untested/.test(r.out) && !/ready/.test(r.log);
   const passed = r => r.st === 0 && /^ready$/m.test(r.log);
   let r = ready(); T('改了代码、没有戳：拦下，给出要跑的命令和跳过办法', blocked(r) && /run_all\.mjs --changed=origin\/main/.test(r.out) && /NBQ_UNTESTED/.test(r.out), r);
@@ -55,6 +56,15 @@ esac
   fs.rmSync(path.join(wt, 'dirty'));
   T('worktree 里能盖戳', writeStamp(wt) === true && fs.existsSync(stamp));
   r = ready(); T('有当前提交的戳：放行', passed(r) && !/comment/.test(r.log), r);
+  // #1912 第 2 项：转 Ready 贴「自动合并」、转草稿摘掉（合并机器人只看带标签的 PR）；手动摘掉 = 暂缓
+  const added = r => /^label api -X POST repos\/o\/r\/issues\/9\/labels -f labels\[\]=自动合并$/m.test(r.log), removed = r => /^label api -X DELETE repos\/o\/r\/issues\/9\/labels\/%E8%87%AA%E5%8A%A8%E5%90%88%E5%B9%B6$/m.test(r.log);
+  r = ready(); T('转 Ready 成功：贴「自动合并」标签', passed(r) && added(r), r);
+  r = ready({ DRAFT: 'false' }); T('已经是 Ready：不重贴（手动摘掉的暂缓不被覆盖）', r.st === 0 && !/label/.test(r.log), r);
+  r = ready({ DRAFT: 'false' }, 'draft'); T('转草稿：摘掉标签', r.st === 0 && removed(r) && !added(r), r);
+  r = ready({ DRAFT: 'false', LABEL_ERR: 'gh: Label does not exist (HTTP 404)' }, 'draft'); T('转草稿、本来没有标签（404）：不报警', r.st === 0 && !/标签/.test(r.out), r);
+  r = ready({ DRAFT: 'false', LABEL_ERR: 'gh: HTTP 403' }, 'draft'); T('摘标签失败：状态照改，明说没摘掉', r.st === 0 && /没摘掉/.test(r.out), r);
+  r = ready({ LABEL_ERR: 'gh: HTTP 403' }); T('贴标签失败：状态照改，明说没贴上', passed(r) && /没贴上/.test(r.out), r);
+  r = ready({ FLAKY: '9', NBQ_RETRY_SLEEP: '0' }); T('改状态失败：不贴标签', r.st !== 0 && !/label/.test(r.log), r);
   // 12-25：gh pr ready 偶发 Abort trap: 6，整个落地中止 → 有界重试
   const tries = r => (r.log.match(/^try$/mg) || []).length;
   r = ready({ FLAKY: '1', NBQ_RETRY_SLEEP: '0' }); T('改状态崩一次 → 重试后放行', passed(r) && tries(r) === 2, r);

@@ -65,6 +65,20 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await pg.evaluate(() => closeSheet()); await pg.waitForTimeout(400); await pg.evaluate(() => document.querySelector('[data-a="szNew"]').click()); await pg.waitForTimeout(400);
     const v = await pg.evaluate(() => (document.querySelector('.sz-sh .sz-ci') || {}).value);
     T('弹层：只在书写页写的字，关掉再开还在', v === '只写了笔记', v); await pg.evaluate(() => closeSheet()) }
+  // —— 连记时刚记的那条要看得见（12-27：回车记下后列表停在最早一条，像没记上）
+  { const q = await open(true); const k = async h => { await q.evaluate(h => { window.__kbh = h; visualViewport.dispatchEvent(new Event('resize')) }, h); await q.waitForTimeout(250) };
+    const last = () => q.evaluate(() => { const l = document.querySelector('.sz-wp .sz-nls'), e = l.lastElementChild, a = l.getBoundingClientRect(), c = e.getBoundingClientRect(); return { text: e.innerText, ok: c.top >= a.top - 1 && c.bottom <= a.bottom + 1, hi: e.classList.contains('new'), rows: [...l.children].filter(x => { const r = x.getBoundingClientRect(); return r.top >= a.top - 1 && r.bottom <= a.bottom + 1 }).length } });
+    await q.click('.sz-cd .sz-ci'); await k(346);
+    for (let i = 1; i <= 5; i++) { await q.keyboard.type('回车记' + i); await q.keyboard.press('Enter'); await q.waitForTimeout(80) }
+    let r = await last(); T('回车记下：最新一条看得见、有高亮、能同时看到两条', r.ok && r.hi && r.rows >= 2 && /回车记5/.test(r.text), r);
+    await q.keyboard.type('点下一条'); await q.click('.sz-wp [data-zw=next]'); await q.waitForTimeout(80); r = await last(); T('下一条：最新一条看得见', r.ok && /点下一条/.test(r.text), r);
+    await k(0); r = await last(); T('键盘收起：最新一条看得见', r.ok, r);
+    await k(346); r = await last(); T('键盘再弹出：列表跟到最新', r.ok, r);
+    await q.click('.sz-wp [data-zw=back]'); await k(0); await q.click('.sz-cd .sz-ci'); await k(346); r = await last(); T('带着旧条目再进书写页：停在最新', r.ok, r);
+    await q.evaluate(() => { const l = document.querySelector('.sz-wp .sz-nls'); l.scrollTop = 0 }); await q.click('.sz-wp .sz-nl:first-child .sz-nli'); await q.waitForTimeout(150);
+    T('点选最早一条改分项：列表不跳回底部', await q.evaluate(() => document.querySelector('.sz-wp .sz-nls').scrollTop < 5));
+    T('长句换行不横向撑出', await q.evaluate(() => { const l = document.querySelector('.sz-wp .sz-nls'); return l.scrollWidth <= l.clientWidth + 1 }));
+    T('连记页面没有报错', !q.errs.length, q.errs) }
   T('页面没有报错', !pg.errs.length && !off.errs.length, [pg.errs, off.errs]);
   console.log(`growth_write: ${pass} 通过, ${fail} 失败`); await b.close(); process.exit(fail ? 1 : 0);
 })();

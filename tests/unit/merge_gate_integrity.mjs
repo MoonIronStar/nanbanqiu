@@ -55,6 +55,9 @@ git('reset', '-q', '--hard', 'origin/main'); r = go(); T('和 main 一致 → �
   r = go({ FAKE_CF_PR: 'in_progress  ' + ago(240), FAKE_CF_MAIN: ok }); T('部署卡在 in_progress 4 小时 → ✅ 卡住不拦，说明原因', /✅ Cloudflare Pages：检查卡在进行中 \d+ 分钟/.test(r.stdout) && !/❌ Cloudflare/.test(r.stdout), r.stdout);
   r = go({ FAKE_CF_PR: 'completed failure ' + ago(240), FAKE_CF_MAIN: ok }); T('早就红了的部署不因「时间久」放行 → ❌', /❌ Cloudflare Pages：completed failure/.test(r.stdout), r.stdout);
   r = go({ FAKE_CF_PR: ok + ' ' + ago(3), FAKE_CF_MAIN: 'completed failure ' + ago(3), FAKE_TITLE: 'feat: x' }); T('带开始时间的 main 红 → 仍停线', /❌ 停线/.test(r.stdout), r.stdout); }
+// 12-27（#1912）：真合并时头提交须等于之前 --check 过的那个
+{ r = go({ NBQ_EXPECT_SHA: '1111111111111111111111111111111111111111' }); T('NBQ_EXPECT_SHA 和 PR 头不一致 → 不合并', r.status === 1 && /❌ PR 头提交变了/.test(r.stdout), r.stdout);
+  r = go({ NBQ_EXPECT_SHA: '0000000000000000000000000000000000000000' }); T('NBQ_EXPECT_SHA 一致 → 照常往下核对', !/PR 头提交变了/.test(r.stdout) && /PR #9 打开着/.test(r.stdout), r.stdout); }
 // 级别判定脚本崩了 / 没输出 / 输出别的（#1283②）：一律不放行
 for (const [name, body] of [['崩了', 'process.exit(1)'], ['没输出', ''], ['输出别的', "console.log('unknown')"]]) {
   fs.writeFileSync(path.join(repo, 'tools/decision_card.mjs'), body + '\n'); git('commit', '-qam', 'dc'); git('push', '-qf', 'origin', 'main'); git('fetch', '-q', 'origin');
