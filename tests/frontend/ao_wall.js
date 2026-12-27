@@ -86,6 +86,21 @@ const json = (b, status) => ({ status: status || 200, contentType: 'application/
     T(f + ' 直接打开大图链接（预览地址 ?aowall=1）', !!(await p.$('#aowOv')), p.url());
     await p.context().close();
 
+    // 大屏在公开场合播：审核中（打码）的照片跳过，哪怕是自己的；全是审核中就不开
+    { const held = post(1, { mine: true, photos: [{ t: 'https://img.test/1', url: 'https://img.test/1', w: 800, h: 1000, state: 'blurred' }] });
+      p = await open([held, post(2), post(3)]);
+      const shown = () => p.$eval('#aowOv .aow-stage img', e => e.getAttribute('src')).catch(() => null), seen = [];
+      await p.evaluate(() => aowOpen('#/ao/screen')); await p.settle(500); seen.push(await shown());
+      for (let k = 0; k < 3; k++) { await p.evaluate(() => aowStep(1)); await p.settle(150); seen.push(await shown()) }
+      T(f + ' 大屏：轮播跳过审核中的照片', seen.every(x => x && x !== 'https://img.test/1'), seen);
+      await p.context().close();
+      p = await open([held]);
+      await p.evaluate(() => aowOpen('#/ao/screen')); await p.settle(500);
+      T(f + ' 大屏：全是审核中的照片就不开', !(await p.$('#aowOv')), p.url());
+      await p.evaluate(() => aowOpen('#/ao/play')); await p.settle(500);
+      T(f + ' 手机放映（只自己看）：自己审核中的照片照常显示', !!(await p.$('#aowOv')));
+      await p.context().close(); }
+
     p = await open([], 0, { status: 403 });
     T(f + ' 服务端关着：说明白、赛程照常', /暂时关闭/.test(await p.innerText('#aoWall')));
     await p.context().close();
