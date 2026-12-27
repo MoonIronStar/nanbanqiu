@@ -131,6 +131,7 @@ try {
   await q(`delete from venue_sources where venue_id = $1 and url like 'https://alpha-club%'`, [V1]);
   const em = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270193_venue_social_channels.sql'));
   T('迁移补登记现有球场的官网', !em.length && (await srcs(V1)).some(x => x.url === 'https://alpha-club.example.org' && x.kind === 'club_site'), em.slice(0, 3));
+  loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270194_venue_social_club.sql'));   // 重跑旧迁移会把新版函数盖回去，装回来
   // ---- 俱乐部资料检查 ----
   await q(`delete from venue_suggestions where origin='machine'`);
   const CS = (await one(`select id from venue_sources where venue_id=$1 and url='https://alpha-club.example.org'`, [V1])).id;
