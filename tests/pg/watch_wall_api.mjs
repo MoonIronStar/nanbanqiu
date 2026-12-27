@@ -38,7 +38,7 @@ try {
     T('全链路：别人看到 → 举报后立刻从墙上撤下 → 后台放行后回来', before && rp.s < 300 && gone && back, [before, rp.s, gone, back]);
     T('全链路：后台放行过的照片，再有人举报不再自动打码（第二个人举报转为整条隐藏，后台可恢复）', !(await list(null)).posts.some(x => x.id === p3) && (await admin.query(`select status from sb_posts where id=$1`, [p3])).rows[0].status === 'hidden' && (await admin.query(`select review from sb_photos where post_id=$1`, [p3])).rows[0].review === 'ok'); }
   // 压测替身（方案 §7「head 500 并发，库约每 10 秒查一次」）：同一实例 500 个同时请求只查一次库、结果一致
-  { const db0 = deps.db; let n = 0; deps.headTtlMs = 10000; deps.switchesTtlMs = 60000; await call('GET', '/api/watch/wall/head', null);   // 开关读数也按线上一样缓存（不然 500 个请求各开一条连接查开关）
+  { const db0 = deps.db; let n = 0; delete deps.headTtlMs; deps.switchesTtlMs = 60000; await call('GET', '/api/watch/wall/head', null);   // head 用线上默认缓存（不写死秒数，默认值被改小这条会红）；开关读数也按线上一样缓存（不然 500 个请求各开一条连接查开关）
     deps.db = { ...db0, asUser: (uid, fn) => db0.asUser(uid, q => fn(async (...a) => { if (/watch_wall_gate/.test(String(a[0]))) n++; return q(...a) })) };   // 换一个库对象 = 实例内缓存从空开始
     const rs = await Promise.all(Array.from({ length: 500 }, () => call('GET', '/api/watch/wall/head', null)));
     const again = await call('GET', '/api/watch/wall/head', null);
