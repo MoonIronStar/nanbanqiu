@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // PR 描述核对：入口清单必填、真机两项合并时必须已勾
 import fs from 'fs'; import { checkBody, addedLines, fsScenarios, assertDelta, assertNote } from '../../tools/pr_body_check.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x ? ' ' + JSON.stringify(x) : '')) };
@@ -74,6 +75,7 @@ T('不传 md = 不查', !checkBody(SM, ['docs/x.md'], { created: NEW24 }).some(x
 T('addedLines 只取新增行、去掉 +++ 头', JSON.stringify(addedLines('--- a\n+++ b\n@@\n-旧\n+新\n 上下文')) === '["新"]');
 const GZ = ['src/shared/style/0370-手帐.css'], IMG = '![原型](a.png) ![正式](b.png)';
 T('改手帐样式、没写已对照 → 不过', checkBody(TBL + RISK, GZ).some(x => /已对照/.test(x)));
+T('提示写明基准 = 改动前的正式页', checkBody(TBL + RISK, GZ).some(x => /基准 = 改动前的正式页/.test(x)));
 T('已对照但没 diff 结果 → 不过', checkBody('已对照 ' + IMG + TBL + RISK, GZ).some(x => /proto diff/.test(x)));
 T('已对照但图不足 2 张 → 不过', checkBody('已对照 proto diff 0 处不同 ![a](a.png)' + TBL + RISK, GZ).some(x => /截图/.test(x)));
 T('已对照 + diff + 2 图 → 过', !checkBody('已对照 proto diff 0 处不同 ' + IMG + TBL + RISK, GZ).some(x => /已对照|截图|proto diff/.test(x)));
@@ -114,6 +116,13 @@ T('普通前台改动（不碰输入 / 弹层）→ 不要求', !noDev(TBL + RIS
 T('模板占位「1. （…）」没填 → 不算', noDev(TBL + RISK + '## 真机清单\n- [ ] 1. （预览站点哪几下、期望看到什么）\n', KB));
 T('inputs.json 改了也算', noDev(TBL + RISK, ['tests/spec/inputs.json']));
 T('只改文档 → 不要求', !noDev('x', ['docs/a.md', '.claude/skills/x/SKILL.md']));
+// 12-26（#1912 第 1 项）：开关默认关 → 合并不等真机；开关不是默认关 / 没点名 → 照旧
+const LATER = '真机清单：免（开关默认关，开正式开关前看）NBQ_X_ON\n', OFF = { flags: { NBQ_X_ON: false } };
+const lb = (body, o = OFF) => checkBody(body, KB, { ...D15, merge: true, ...o });
+T('开关默认关：没勾的真机项、缺「真机怎么测」都不拦合并', !lb(TBL + RISK + DEV + LATER).some(x => /真机/.test(x)), lb(TBL + RISK + DEV + LATER));
+T('点名的开关是开的 / 读不到开关表 → 拦', [{ flags: { NBQ_X_ON: true } }, {}].every(o => lb(TBL + RISK + DEV + LATER, o).some(x => /开关默认关/.test(x)) && lb(TBL + RISK + DEV + LATER, o).some(x => /没勾/.test(x))));
+T('正文里引用这句话 / 模板原文不算豁免', !lb(TBL + RISK + DEV_OK + '写法：「' + LATER.trim() + '」\n').some(x => /开关默认关/.test(x)) && noDev(TBL + RISK + readFileSync(new URL('../../.github/pull_request_template.md', import.meta.url), 'utf8').split('## 合并前')[0].split('- [ ] 1. （')[1], KB));
+T('同一行没点名开关 → 拦（别处提到不算）', lb(TBL + RISK + '真机清单：免（开关默认关，开正式开关前看）\nNBQ_X_ON\n').some(x => /开关默认关/.test(x)));
 // 12-21（R029）：真机清单点名的 ?xxx= 开关，tests/ 里必须有同名用例
 import { needsPersist } from '../../tools/pr_body_check.mjs';
 import { deviceFlags } from '../../tools/pr_body_check.mjs';

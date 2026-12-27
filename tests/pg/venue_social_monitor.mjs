@@ -22,6 +22,7 @@ try {
   const bad = async p => { try { await q(`select svc_collector_run($1::jsonb)`, [p]); return false } catch { return true } };
   T('记账参数不对报错', await bad('{"collector":"X!","status":"ok"}') && await bad('{"collector":"a","status":"done"}') && await bad('{"collector":"a","status":"ok","counts":[1]}'));
   const V = (await one(`insert into venues(name, short_name, suburb, location, geo_source) values ('Mon TC', 'Mon', 'Perth', st_setsrid(st_makepoint(115.8, -31.9), 4326)::geography, 'admin') returning id`)).id;
+  await q(`alter table venue_sessions disable trigger venue_sessions_gate`);   // 数据不变量是兜底：这里模拟库里发布闸门（20270174）之前留下的坏数据
   const mk = async title => (await one(`insert into venue_sessions(venue_id, title, kind, access, visitors, status, verified_at) values ($1, $2, 'social', 'drop_in', 'yes', 'active', mel_today() - 200) returning id, no::int as no`, [V, title]));
   const a = await mk('Friday Social'), b = await mk('Friday Hit');
   for (const s of [a, b]) await q(`insert into venue_session_times(session_id, repeat, dow, start_time) values ($1, 'weekly', '{5}', '19:00')`, [s.id]);

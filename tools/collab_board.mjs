@@ -5,7 +5,7 @@
 // 做三件事：① 给 PR 打标签（球在作者 / 球在所有者 / 球在复核 / 等CI / 可合并）；② 球换手时在 PR 上评论一次（按 球+原因+提交号 去重；每周最多一次「久没动」提醒）；
 //   ③ 更新置顶 Issue「协作看板」的正文（内容没变不写）；红线集合变了就在看板里 @所有者 一次。
 // 安全：只读 PR 元数据，不执行 PR 里的任何代码（工作流只用默认分支的版本）；评论正文只做正则匹配，不进 shell；机器人的评论不算「独立复核」（pr_merge.sh 认的字符串在提醒里写成占位符）。
-import { collect } from './review_state.mjs';
+import { collect, trusted } from './review_state.mjs';
 import { REPO } from './lib/repo.mjs';
 import { execFile, execFileSync } from 'node:child_process'; import crypto from 'node:crypto'; import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
 import { levelOf, redLines, coOwns } from './decision_card.mjs'; import { carries } from './review_carry.mjs';
@@ -37,7 +37,7 @@ export const stuckText = p => `<!-- ${stuckKey(p)} -->\n@${p.author} 这个提�
 // carry(旧提交) → 真/假：旧提交的「通过」能否沿用到当前提交（只多合并了 main，判据 = tools/review_carry.mjs，和 pr_merge.sh 同一份）。
 //   11-12：以前看板不认沿用，pr_merge 放行的 PR 看板仍喊「需要独立复核」（#197）
 export function reviewState(comments, sha, carry = () => false) {
-  const { pass, fix } = collect(comments.filter(c => !c.bot).map(c => c.body)), cur = sha.slice(0, 7);   // 解析统一在 tools/review_state.mjs（#201）
+  const { pass, fix } = collect(comments.filter(c => !c.bot && !c.outsider).map(c => c.body)), cur = sha.slice(0, 7);   // 解析统一在 tools/review_state.mjs（#201）
   if (pass.includes(cur)) return 'pass';
   if (fix.includes(cur)) return 'fix';
   if (pass.some(o => carry(o))) return 'pass';
@@ -76,6 +76,8 @@ export function classify(p, now = Date.now()) {
   const bad = Object.keys(NAME).filter(k => p.ci[k] === 'failure');
   if (bad.length) return R('author', `CI 红（${bad.map(k => NAME[k]).join('、')}）`, '看注解修；偶发失败先只重跑失败项一次');
   if (Object.keys(NAME).some(k => p.ci[k] === 'stuck')) return R('author', `CI 卡在排队超过 ${STUCK_MIN} 分钟（多半是 GitHub 平台故障）`, stuckNext);
+  // 12-25（复盘 12-24 §11.7，提速）：要独立复核的 PR，CI 还在跑时就把球给复核——复核和 CI 同时进行，不再等 CI 绿了才喊（#1885 因此多等一轮）
+  if (Object.keys(NAME).some(k => p.ci[k] === 'pending') && p.level === 'review' && !['pass', 'fix'].includes(p.review)) return R('review', p.review === 'rereview' ? '改动后需要重新复核（CI 在跑，复核可以同时做）' : '需要独立复核（CI 在跑，复核可以同时做）', '现在就另开一个没看过过程的会话只读复核，不用等 CI；在 PR 留言复核结论（通过就写「独立复核：通过 <提交号前7位>」）');
   if (Object.keys(NAME).some(k => p.ci[k] === 'pending')) return R('ci', 'CI 在跑', '等待，无需操作');
   if ([p.ci.tests, p.ci.fast].filter(v => v === 'none').length === 1) return R('author', 'CI 没有对这个提交跑完（转 Ready 没触发 / 被取消）', '转回草稿再转 Ready，或推一个小提交');
   if (p.level === 'review' && p.review !== 'pass') {
@@ -215,7 +217,7 @@ export async function gather(R, now = Date.now()) {
   });
   return reads.map(({ x, cmp, runs, commits, mergeable, ...r }) => {
     const files = cmp.files, st = w => runState(runs, w, now);
-    const comments = r.comments.map(c => ({ body: c.body || '', bot: c.user?.type === 'Bot', at: c.created_at }));
+    const comments = r.comments.map(c => ({ body: c.body || '', bot: c.user?.type === 'Bot', outsider: !trusted(c), at: c.created_at }));
     const syncs = syncsOf(commits.map(c => ({ parents: c.parents, message: c.commit.message })));
     const lv = levelOf(files, CO), isCo = coList.includes(x.user.login);
     const p = { number: x.number, title: x.title, branch: x.head.ref, author: x.user.login, draft: x.draft, sha: x.head.sha, mergeable, behind: cmp.behind, syncs, files, coOwner: isCo && lv.level === 'owner' && coOwns(lv.owner, CO, x.user.login), updated: x.updated_at, created: x.created_at, ahead: cmp.ahead, level: lv.level, ci: { tests: st('tests'), fast: st('tests-fast') }, labels: x.labels.map(l => l.name), deps: depsOf(x.body), comments };

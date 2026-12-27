@@ -14,9 +14,9 @@ const GR={EARLY:8*60,NIGHT:19*60,PR:.25,PN:10,NS_WIN:48*36e5};
 const grMin=d=>{const w=cwOf(d);return w.getHours()*60+w.getMinutes()};
 var NS={},NS_APPEAL={},NS_TOLD=new Set(),LVREC={},RC_IMP=new Set(),RC_NSASK=null;
 const nsKey=(g,t)=>g+'|'+t;
-function nsConfirmed(gid,t){const k=nsKey(gid,t),r=NS[k];if(!r||!r.size||NS_APPEAL[k])return false;const g=GAMES.find(x=>x.id===gid);if(!g)return false;
+function nsConfirmed(gid,t){const k=nsKey(gid,t),r=NS[k],a=NS_APPEAL[k];if(!r||!r.size||(a&&a.status!=='rejected'))return false;const g=GAMES.find(x=>x.id===gid);if(!g)return false;
   if(r.has(g.host_id)&&t!==g.host_id)return true;if(r.size>=2)return true;
-  return PARTS.filter(p=>p.game_id===gid&&p.status==='approved'&&p.user_id!==t).length<=1}
+  return g.capacity===2}   // 两人局 = 球局名额为 2（和 v_confirmed_noshow 一致），不按实到人数
 function grPlayed(uid,now=Date.now()){return GAMES.filter(g=>{if(g.status==='cancelled'||rcEnd(g)>now)return false;
   const ap=PARTS.filter(p=>p.game_id===g.id&&p.status==='approved');if(!ap.some(p=>p.user_id===uid))return false;
   if(ap.length+(g.filled||0)<2)return false;return !nsConfirmed(g.id,uid)})}
@@ -77,7 +77,7 @@ const _grJH=journeyHTML;journeyHTML=function(u,s){let h=_grJH(u,s);if(!(ME&&u.id
   const nx=JOURNEY[s.lv+1];const list=`<div class="lvc-req"><small>升到「${nx.n}」</small>${s.req.map(r=>`<span class="${r.ok?'ok':''}"><i></i>${r.t}</span>`).join('')}</div>`;
   return h.replace('<div class="lvc-next">',list+'<div class="lvc-next">')};
 lvInfoHTML=function(){const s=ME?stats(ME.id):null;
-  return `<div class="lvinfo"><div class="lvi-h">球友等级</div><p class="lvi-p">看的不是球技，而是<b>你是不是让人愿意再约的球友</b>。</p>
+  return `<div class="lvinfo"><div class="lvi-h">球友等级</div><p class="lvi-p">等级依据守约和球友评价，与球技无关。</p>
     <div class="lvi-list">${JOURNEY.map((j,i)=>`<div class="lvi-row${s&&s.lv===i?' on':''}"><span class="lvi-e">${j.e}</span><div><b>Lv${i+1} ${j.n}${s&&s.lv===i?'<em>当前</em>':''}</b><p>${j.d}</p>${LV_REQ[i]?`<small>${LV_REQ[i]}</small>`:''}</div></div>`).join('')}</div>
     <div class="lvi-sec"><b>好评</b><p>打完球，同场球友点赞或留下印象，算一次好评。同一人同一场只算一次。</p></div>
     <div class="lvi-sec"><b>爽约</b><p>默认你都到了。球友反馈没来才记一次，可申诉。近 90 天爽约 2 次以上，等级会回落。</p></div></div>`};

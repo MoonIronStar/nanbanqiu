@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 键盘弹出时，每个弹层里的每个输入框都必须「看得见、点得到」（11-05 约 TA 表单连着出了三次这类问题）。
 // 主体是下面 R004 生成用例：按 tests/spec/inputs.json 每条登记的 open 打开，{未滚动, 滚到底, 框贴底} × {560, 699, 844} 下点框、弹键盘，
 //   断言框完整在弹层与可视区内、最上层是它、输入后仍看得见，并核对键盘类别属实；前面几段是球拍弹层、同屏重画保草稿、聊天弹层的专项。
@@ -62,7 +63,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       // 同一个框在别的入口也出现（id 是模板，如 ${a}Q = ivQ / ngQ）：登记 opens:[{名, open, sel, pick, picked, picks}]，每个入口各测一遍
       // 点选不从主入口继承（选择器按入口不同，如 data-iv / data-ng）：入口里没写就不测它的点选（台账 R022）
       return [c, ...(Array.isArray(v.opens) ? v.opens : []).map(o => ({ ...c, k: `${k}「${o.名 || '?'}」`, js: o.open, sel: o.sel || c.sel, pick: o.pick, picked: o.picked, picks: o.picks }))] });
-  const CAT_BASELINE = ['szPts', 'data-zci', '${id}'];   // #1320：A 登记不在 .sheet.top 的 8 条改 D，otp / ph 改 A，已删；剩手帐三条保留 B，弹层 / 书写页加 data-kb-scroller 改手帐文件要「已对照」，拆到后续 PR
+  const CAT_BASELINE = [];   // #1320：已清零（手帐三条靠弹层 / 书写页的 data-kb-scroller 归 B）
   // 可见性存量缺陷（只许减）：键在这里 = 已知看不见，另有 Issue；这几条失败只记数、不算红，一条都不再失败了就要从这里删
   const VIS_BASELINE = [];   // #1319（发起球局「添加新球场」${a}AN / AS / AU / Q）已修：0180 聚焦期间盯弹层高度露出，从基线删掉
   const c4 = await b.newContext({ viewport: { width: 390, height: 699 }, hasTouch: true, isMobile: true });
@@ -73,7 +74,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   await p4.goto('https://nanbanqiu.test/'); await p4.waitForTimeout(700);
   const kbd = h => p4.evaluate(h => { window.__kbh = h; visualViewport.dispatchEvent(new Event('resize')) }, h);   // 0 = 键盘收起
   const open = (c, i, from) => p4.evaluate(async ([js, sel, i, from]) => {
-    try { document.activeElement.blur() } catch (_) { } try { closeSheet() } catch (_) { } try { NbqFlow.close(true) } catch (_) { } try { szWrClose() } catch (_) { } document.querySelector('#aoPage[data-test]')?.remove(); try { if (SZ.open) { SZ.open = false; go('disc') } } catch (_) { } setWho('jason', true); await new Promise(r => setTimeout(r, 150));
+    try { document.activeElement.blur() } catch (_) { } try { closeSheet() } catch (_) { } try { NbqFlow.close(true) } catch (_) { } try { szWrClose() } catch (_) { } document.querySelector('#aoPage[data-test]')?.remove(); document.querySelector('#snPage[data-test]')?.remove(); try { if (SZ.open) { SZ.open = false; go('disc') } } catch (_) { } setWho('jason', true); await new Promise(r => setTimeout(r, 150));
     try { await (0, eval)('(async()=>{' + js + '\n})()') } catch (e) { return { err: String(e) } } await new Promise(r => setTimeout(r, 450));
     const L = [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length && !/^(hidden|checkbox|radio|range|file)$/.test(e.type) && !e.readOnly), el = L[i]; if (!el) return { n: L.length, sheet: (document.querySelector("#sheet") || {}).className, h: ((document.querySelector("#sheet h3,#sheet b") || {}).textContent || "").slice(0, 20), all: document.querySelectorAll(sel).length, kb: document.querySelector(".device").className, hid: !!document.querySelector(sel).closest(".kbhide") };
     let sc = el.parentElement; while (sc && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement; sc = sc || document.scrollingElement;
@@ -124,7 +125,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       await kbd(vis); await p4.waitForTimeout(280);
       // E 类（页内输入，app 不接管露出）：键盘弹出后 iOS 自己把页面滚到框露出，这里照做一次；之后测 app 管得着的：没被浮层 / 底栏盖住、焦点没丢、输入两行仍看得见
       if (c.cat === 'E') { await p4.evaluate(sel => { const a = document.activeElement; if (a && a.matches(sel)) a.scrollIntoView({ block: 'nearest' }) }, c.sel); await p4.waitForTimeout(80) }
-      const r = await seen(c.sel, vis); await p4.evaluate(() => document.execCommand('insertText', false, '第一行\n第二行')); await p4.waitForTimeout(150); const r2 = await seen(c.sel, vis);
+      let r = await seen(c.sel, vis); for (let w = 0; w < 20 && !r.ok; w++) { await p4.waitForTimeout(100); r = await seen(c.sel, vis) }   // #1676：CI 上 280ms 时 .kb 偶尔还没挂上；最多再等 2s，真看不见照样红
+      await p4.evaluate(() => document.execCommand('insertText', false, '第一行\n第二行')); await p4.waitForTimeout(150); const r2 = await seen(c.sel, vis);
       gen++; tested++; const vok = r.ok && r2.ok; if (!vok) visBad++;
       if (!VIS_BASELINE.includes(c.k)) T(`登记 ${c.k}#${i} ${full}→${vis} 从${from}：键盘弹出后看得见、输入两行后仍看得见`, vok, [r, r2]);
       if (from === '框贴底' && r.ok) {   // R019 ③：接着同一次聚焦，像点键盘上的 ✓：失焦 → 键盘收起

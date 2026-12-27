@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 保存图片 imgSave（两端共用）：能系统分享就分享（iOS 存相册）；不能 / 被拒就弹大图长按保存；用户取消不弹；不再用 <a download> 跳走页面。
 //   文案：小红书复制内容不带球局链接；普通分享文案仍带链接
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');

@@ -51,6 +51,12 @@ const num = n => R.aoCards(doc({ cards: going }), mel('2027-01-05T09:00'), { ses
 T('人数大字：不到 3 人或读不到不显示数字', num(7) === '7' && num(2) === '' && num(undefined) === '' && big('2027-01-05T09:00', going).text === '');
 const many = [card('old', { to: '2027-01-02T00:00' }), ...[1, 2, 3, 4, 5, 6, 7].map(i => card('m' + i, { order: i + 1 }))];
 T('大卡最多 6 张，过期的不占名额', ids(many, '2027-01-05T09:00') === 'm1,m2,m3,m4,m5,m6', ids(many, '2027-01-05T09:00'));
+{ const multi = [card('j', { eyebrow: '01-23', to: '2027-02-01T00:00', big: { kind: 'text', value: '01-23' }, buttons: [{ label: '看这天', to: { kind: 'day', value: '2027-01-23' } }] })];
+  const at = t => R.aoCards(doc({ cards: multi }), mel(t))[0];
+  const a = at('2027-01-23T09:00'), b = at('2027-01-25T09:00');
+  T('多日活动：开始当天照旧', a.big.text === '01-23' && a.eyebrow === '01-23' && a.buttons[0].to.value === '2027-01-23', a);
+  T('多日活动进行中：「看这天」指今天、大字「进行中」、眉题写起始日', b.big.text === '进行中' && b.eyebrow === '01-23 起' && b.buttons[0].to.value === '2027-01-25', b);
+  T('改写不动原配置', multi[0].buttons[0].to.value === '2027-01-23' && multi[0].eyebrow === '01-23'); }
 T('没有可显示的卡 → 正赛倒计时；开打后没有', ids([], '2027-01-14T09:00') === 'sys-countdown' && ids([], '2027-01-17T00:00') === '');
 
 { const E = t => R.aoEntryInfo(Date.parse(mel(t)));   // 入口：开赛前倒数、明天、进行中、落幕（按墨尔本日期，与设备时区无关）
