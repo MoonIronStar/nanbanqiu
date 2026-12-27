@@ -94,6 +94,7 @@ const slow = net_({ 'https://a.example.org/robots.txt': () => { throw new DOMExc
 T('robots 超时 = 不抓页面', (await createFetcher({ fetchImpl: slow, resolve: pub })('https://a.example.org/s')).status === 'error' && !slow.seen.includes('https://a.example.org/s'), slow.seen);
 // 用环境级 Secret 的作业必须声明环境，读不到连接串要失败
 const jobs = yml.split(/\n(?=  [\w-]+:\n)/).filter(j => j.includes('secrets.NBQ_DB_URL_STAGING'));
+T('来源检查每天跑（周日和其余六天两条 cron 都触发它），别的作业不被新 cron 带起', yml.includes("cron: '23 21 * * 1-6'") && job.includes("schedule == '23 21 * * 1-6'") && yml.includes("schedule != '23 21 * * 1-6'"));
 T('用测试库连接串的作业都声明 environment: staging，缺连接串就失败', jobs.length === 3 && jobs.every(j => /\n    environment: staging/.test(j) && /::error::读不到 NBQ_DB_URL_STAGING[^\n]*exit 1/.test(j)), jobs.map(j => j.split(':')[0]));
 
 // 熔断与每日检查
@@ -104,6 +105,12 @@ db = fakeDb(many(2)); o = await run(db, { page: async () => ({ status: 'ok', htm
 T('两成以内照常入队', o.tripped === 0 && db.sent.every(x => x.hash) && !broken(o), o);
 db = fakeDb(many(3)); o = await run(db, { page: async () => ({ status: 'ok', html: HTML }), wait: async () => {}, accept: true });
 T('人工放行：同一批照常入队', o.tripped === 0 && db.sent.every(x => x.hash), o);
+db = fakeDb(many(0).map(s => ({ ...s, had: true }))); o = await run(db, { page: async () => ({ status: 'ok', html: '<p>nothing here</p>' }), wait: async () => {} });
+T('事实整批消失也算变了：熔断，不带 facts 上报（库里不算消失）', o.tripped === 10 && db.sent.every(x => !('facts' in x)), o);
+db = fakeDb(due.map(s => ({ ...s, retry: true }))); o = await run(db, { page: async () => ({ status: 'error' }), wait: async () => {} });
+const { beat: hb } = await mod('watch.mjs');
+T('失败重试不算过半出错和心跳', o.retry.n === 2 && o.retry.bad === 2 && !broken(o) && hb(o) === 'ok', o);
+T('首次失败照常算', broken({ due: 3, ok: 0, error: 0, gone: 0, blocked: 2, retry: { n: 1, ok: 0, bad: 0, blocked: 0 } }));
 const { beat } = await mod('watch.mjs');
 T('一个都没读到不算心跳；没有到期的算正常', beat({ due: 3, ok: 0, error: 3, gone: 0, blocked: 0 }) === 'failed' && beat({ due: 0, ok: 0, error: 0, gone: 0, blocked: 0 }) === 'ok' && beat({ due: 2, ok: 0, excluded: 2, error: 0, gone: 0, blocked: 0 }) === 'ok');
 const { judge, probe } = await mod('check.mjs');
