@@ -155,6 +155,15 @@ try {
     { name: '球场活动：后台改过再通过后费用更新', act: async (pg, x) => { const id = (await admin.query(`select id from venue_suggestions where user_id = $1 and status = 'pending'`, [x.H])).rows[0]?.id;
         const r = await x.aCall('POST', '/admin/api/social/review', { id, action: 'apply', changes: { fee_visitor: 12 }, verified: true }, await x.adminLogin()); T('后台改后通过', r.s === 200, r.j) },
       check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social/' + no); return !!(r.ok && +r.data.session?.fee_visitor === 12) }, x.SN) },
+    // 金标准最后一步（ClubSocial_数据与运营方案 §9d）：去后一问两位球友都说「没开」→ 每日检查自动暂停 → 列表不再出（迁移 20270185，开关默认不生效，这里打开）
+    //   一条经页面真实的 track → /api/events 写进 events（带登录身份），另一位直接写库
+    { name: '球场活动：两位球友都说没开后自动暂停', act: async (pg, x) => {
+        await admin.query(`update app_switches set is_on = false where key = 'off_social_autopause'`); await admin.query(`update users set created_at = now() - interval '3 days' where id = any($1)`, [[x.H, x.P]]);
+        await admin.query(`insert into events(occurred_at, user_id, anon_id, session_id, build, event, props) values (now(), $1, 'e2eP', 'e2eP', 'pwa', 'social_feedback', jsonb_build_object('no', $2::int, 'ans', 'closed'))`, [x.P, x.SN]);
+        await pg.evaluate(no => { track('social_feedback', { no, ans: 'closed' }); anFlush() }, x.SN);
+        T('页面的回答经 /api/events 入库、带登录身份', await until(async () => (await admin.query(`select 1 from events e join venue_sessions s on s.no = $2 where e.event = 'social_feedback' and e.user_id = $1 and e.occurred_at > s.updated_at`, [x.H, x.SN])).rows.length > 0));
+        const r = (await admin.query(`select svc_social_autopause() as r`)).rows[0].r; T('每日检查自动暂停了这一场', (r.paused || []).includes(x.SN), r) },
+      check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social', { days: 7, all: 1 }); return !!(r.ok && Array.isArray(r.data.items) && !r.data.items.some(i => i.no === no)) }, x.SN) },
     // 屏蔽放最后：屏蔽后和对方的球局、赛后都不再可见
     { name: '屏蔽一位球友', act: (pg, x) => pg.evaluate(p => nbqBlock(p, true), x.P), check: (pg, x) => pg.evaluate(p => !!ME.blocked && ME.blocked.has(p), x.P) },
     // 自检：只改内存的动作，刷新后必须「丢」——证明这套检查真能发现「没写服务器」
