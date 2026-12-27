@@ -47,6 +47,7 @@ export const RULES = [
   // 数据库
   [/^schema\.sql$/, ['schema/', 'pg/', 'frontend/e2e_fullstack']],
   [/^server\/api\//, ['pg/api', 'frontend/e2e_fullstack']],
+  [/^server\/api\/handler\.mjs$|^schema\.sql$|^tests\/lib\/xss_fields\.js$/, ['pg/xss_fields', 'frontend/xss']],   // #52：接口字段 ↔ 投毒清单
   [/^schema\.sql$|^server\/migrations\/\d+_growth\w*\.sql$|^tests\/e2e\/growth\.mjs$/, ['frontend/e2e_growth', 'pg/growth']],   // #1287：手帐库函数的端到端
   // 服务端
   [/^server\/seed\/|^tools\/venues_seed\.mjs$|^src\/shared\/script\/0080-数据\.js$/, ['pg/venues_seed', 'pg/venue_aliases']],
