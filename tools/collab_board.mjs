@@ -172,7 +172,7 @@ export function mainNotices(prs, commits) {
 //   从 PR 描述「依赖 PR：…」那一行取 #号；依赖的 PR 已合并 → 在这个 PR 上 @ 作者一次（按依赖号去重），写明三步。草稿 / Ready 都发，所有者自己的 PR 和机器人不发。
 export const depsOf = body => { const m = /依赖 PR[：:][ \t]*([^\n]*)/.exec(body || ''); return m ? [...new Set([...m[1].matchAll(/#(\d+)/g)].map(x => +x[1]))] : [] };
 export const depKey = dep => `nbq-dep:${dep}`;
-export const depText = (p, dep) => `<!-- ${depKey(dep)} -->\n@${p.author} #${dep} 已合并，这个 PR 依赖它，可以往下走了：\n1. \`bash tools/sync_main.sh\` 把 main 合进来（GitHub 若已把基改成 main 就不用再改基）；\n2. 看 PR 的 Files changed：只该剩你自己的改动，不该再出现 #${dep} 的文件，再本地测；\n3. 测过后 \`bash tools/pr_state.sh ${p.number} ready\` 转 Ready（你的非草稿在制品 ≤ ${WIP_LIMIT}）。\n\n> 自动消息（协作看板，依赖链）。每个依赖只提醒一次，不用回复。`;
+export const depText = (p, dep) => `<!-- ${depKey(dep)} -->\n@${p.author} #${dep} 已合并，这个 PR 依赖它，可以往下走了：\n1. \`bash tools/sync_main.sh --always\` 把 main 合进来（GitHub 若已把基改成 main 就不用再改基）；\n2. 看 PR 的 Files changed：只该剩你自己的改动，不该再出现 #${dep} 的文件，再本地测；\n3. 测过后 \`bash tools/pr_state.sh ${p.number} ready\` 转 Ready（你的非草稿在制品 ≤ ${WIP_LIMIT}）。\n\n> 自动消息（协作看板，依赖链）。每个依赖只提醒一次，不用回复。`;
 export function depNotices(prs, merged) {
   const out = [];
   for (const p of prs) {

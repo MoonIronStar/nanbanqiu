@@ -16,6 +16,7 @@ const at = (k, h, m = 0) => { const d = new Date(BASE); d.setHours(0, 0, 0, 0); 
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     const W = f.includes('Web'), ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_avail', '0'); localStorage.setItem('nbq_ff_pn_bar', '0') } catch (_) { } });   // 本文件验原有流程；「留个时间」和底部提示条另有 avail.js / pn_bar.js（两者 12-27 起默认开）
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
     const tag = s => `${f} ${s}`;
     const inv = (id, from, to, k, h, extra = {}) => ({ id, from_user: from, to_user: to, starts_at: at(k, h), ends_at: at(k, h + 1, 30), venue_id: V1, venue_name: null, game_type: 'singles', note: '', status: 'pending', counter_starts_at: null, counter_ends_at: null, counter_venue_id: null, counter_venue_name: null, countered_at: null, game_id: null, created_at: new Date(BASE - 36e5).toISOString(), expires_at: new Date(BASE + 47 * 36e5).toISOString(), responded_at: null, decline_reason: null, decline_note: null, ...extra });
