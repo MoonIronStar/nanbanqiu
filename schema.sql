@@ -14926,6 +14926,22 @@ create or replace function social_health_data() returns jsonb language sql stabl
 
 insert into schema_migrations(version) values ('20270181_venue_social_metrics') on conflict do nothing;
 
+-- ================= 俱乐部活动：今天该列几场（迁移 20270186_venue_social_today）=================
+-- 20270186 俱乐部活动：库里算「今天该列几场」，给每日检查对照公开接口（ClubSocial_数据与运营方案 §9d「上线后探测」）
+-- 口径和 api_social_list 的默认一样：上线、球场在用、120 天内核对过、外人能去（yes / trial）、今天有场次。
+-- 可重复运行；纯新增一个只读函数，不改数据。回退：drop function svc_social_today(text);
+create or replace function svc_social_today(p_city text default 'melb') returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('date', city_today(p_city), 'n', (select count(*)::int
+      from venue_sessions s join venues v on v.id = s.venue_id
+      cross join lateral venue_session_slots(s.id, city_today(p_city), city_today(p_city)) x
+     where s.status = 'active' and v.status = 'active' and coalesce(v.city, 'melb') = p_city
+       and s.verified_at >= mel_today() - 120 and s.visitors in ('yes', 'trial'))) $$;
+revoke execute on function svc_social_today(text) from public, anon, authenticated, nbq_viewer, nbq_user, nbq_admin;
+grant execute on function svc_social_today(text) to nbq_service, nbq_collector;
+
+insert into schema_migrations(version) values ('20270186_venue_social_today') on conflict do nothing;
+
 -- ================= 俱乐部活动：连续两条「没开」自动暂停（迁移 20270185_venue_social_autopause）=================
 -- 20270185 俱乐部活动：去后一问连续两条「没开」→ 自动暂停待核（ClubSocial_数据与运营方案 §9「唯一建议的自动下架动作，只减不增」）
 -- 规则：上线中的活动，自上次被人改过（核对 / 编辑 / 改状态都会更新 updated_at）以来、21 天内，登录满 24 小时的球友在「和写的一样吗」里的回答，
