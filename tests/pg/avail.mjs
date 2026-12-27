@@ -54,6 +54,7 @@ try {
   // —— 登录、格式、时段 ——
   let r = await call('GET', '/api/avail?city=melb', null); T('没登录读不到', r.s === 401, r);
   r = await call('PUT', '/api/avail', null, { city: 'melb', slots: [] }); T('没登录不能存', r.s === 401, r);
+  r = await call('PUT', '/api/avail', 'bad.token.x', { city: 'melb', slots: [] }); T('令牌坏了不能存', r.s === 401, r);
   r = await set('A', [S(d1, 7)]); T('段写错 → invalid', r.s === 422 && r.j.error === 'invalid', r);
   r = await set('A', 'x'); T('slots 不是数组 → invalid', r.j.error === 'invalid', r);
   r = await set('A', Array.from({ length: 36 }, () => S(d1, 1))); T('超过 35 个 → invalid', r.j.error === 'invalid', r);
@@ -137,6 +138,9 @@ try {
   T('说「算了」的人不出现这条', !(await state('B')).gone);
   T('30 天内同一对不再配（别的时段也不配）', !(await state('B')).intro && (await q('select count(*)::int n from avail_intros'))[0].n === 1);
   r = await answer('A', i.id, 'yes'); T('结束的引荐再点 → gone', r.j.gone === true, r);
+  // 上一条同时被「7 天 1 次」挡住；把建立时间挪到 8 天前，单独验「点过算了 30 天内不配」
+  await q(`update avail_intros set created_at = now() - interval '8 days'`); await set('A', [S(d2, 2), S(d3, 2)]);
+  T('过了 7 天、不到 30 天：点过「算了」仍不配', (await q('select count(*)::int n from avail_intros'))[0].n === 1);
   await wipe(); await set('A', [S(d2, 2)]); await set('B', [S(d2, 2)]); i = (await state('A')).intro; await answer('A', i.id, 'yes');
   r = await answer('A', i.id, 'withdraw'); T('撤回', r.s === 200 && !(await state('A')).intro && !(await state('B')).intro, r);
   await wipe(); await set('A', [S(d2, 2)]); await set('B', [S(d2, 2)]); await set('A', []);
