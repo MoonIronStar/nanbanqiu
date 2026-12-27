@@ -17,6 +17,7 @@ function szQuick(){const q=szQk(),V=szUsual(),chip=(a,k,txt,on,x)=>`<button type
     <button type="button" class="btn btn-p sz-qs" data-a="szQkSave"${szQkDate()?'':' disabled'}>记下</button><button type="button" class="sz-cl sz-qm" data-a="szQkMore">写详细一点</button></section>`}
 // 第一笔手记：只列真有数据的行
 function szFirstNote(){const t=szToday(),R=[],V=szUsual(),k=ME&&ME.rackets&&ME.rackets[0],g=szMyGames().filter(x=>!x.ended&&!x.cancelled).sort((a,b)=>a.start-b.start)[0];
+  if(ME&&ME.joined_at){const j=ME.joined_at;R.push(['加入南伴球',`${cwOf(j).getFullYear()} 年 ${cwOf(j).getMonth()+1} 月 ${cwOf(j).getDate()} 日`])}
   if(V.length)R.push(['常去',V.join('、')]);
   if(k)R.push(['球拍',k.series+(k.nickname?`「${k.nickname}」`:'')]);
   if(g)R.push([(a=>a<=2?szDw(g.on,t):a<7?grWd(g.on):grMd(g.on))(-grDaysAgo(g.on,t))+' '+hm(g.start),[g.place,g.who.length?'和 '+g.who.join('、'):''].filter(Boolean).join(' · '),'打完接着写']);
