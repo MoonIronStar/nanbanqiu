@@ -13,6 +13,7 @@ try {
   for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270181_venue_social_metrics.sql')); T(`指标迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
   for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270191_venue_social_gaps.sql')); T(`补漏迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
   for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270192_venue_social_stop.sql')); T(`开关迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
+  for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270193_venue_social_channels.sql')); T(`通道迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = (s, p) => pool.query(s, p), one = async (s, p) => (await q(s, p)).rows[0];
   const as = (role, uid, adm) => async (sql, params) => { const cl = await pool.connect();
@@ -110,6 +111,25 @@ try {
   await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'] });
   await q(`delete from venue_suggestions where origin='machine'`);
 
+  // ---- 来源登记与保鲜通道 ----
+  const srcs = async v => (await q(`select url, kind from venue_sources where venue_id=$1 and url is not null order by url`, [v])).rows;
+  const n0 = (await srcs(V1)).length;
+  await q(`update venues set website_url = 'https://alpha-club.example.org', social_url = 'https://facebook.com/alphaclub' where id = $1`, [V1]);
+  let s1 = await srcs(V1);
+  T('改官网 / social 页：自动登记来源', s1.length === n0 + 2 && s1.find(x => x.url === 'https://alpha-club.example.org').kind === 'club_site' && s1.find(x => x.url === 'https://facebook.com/alphaclub').kind === 'facebook', s1);
+  await q(`update venues set website_url = 'https://melbourneplaygrounds.com.au/x' where id = $1`, [V1]);
+  await q(`update venues set website_url = 'https://alpha-club.example.org' where id = $1`, [V1]);
+  T('汇总站不收、同一网址不重复', (await srcs(V1)).length === n0 + 2);
+  await q(`delete from venue_sessions where venue_id = $1`, [V2]);
+  await q(`update venues set website_url = 'https://nosession.example.org' where id = $1`, [V2]);
+  T('没有活动的球场不登记', !(await srcs(V2)).some(x => x.url === 'https://nosession.example.org'));
+  r = await vw(`select admin_social_channels()`);
+  T('上线场次按通道计数，没通道 = 0', r.ok && r.r.auto + r.r.club + r.r.manual === +(await one(`select count(*)::int n from venue_sessions where status='active'`)).n && r.r.none === 0, r);
+  T('前台角色看不了', !(await anon(`select admin_social_channels()`)).ok);
+  // 迁移里的补登记（触发器没经过的存量球场）
+  await q(`delete from venue_sources where venue_id = $1 and url like 'https://alpha-club%'`, [V1]);
+  const em = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270193_venue_social_channels.sql'));
+  T('迁移补登记现有球场的官网', !em.length && (await srcs(V1)).some(x => x.url === 'https://alpha-club.example.org' && x.kind === 'club_site'), em.slice(0, 3));
   // ---- 座机补全 ----
   r = await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'], phone: '0412 345 678' });
   T('手机号一律不要', r.ok && (await pend()).length === 0, await pend());
