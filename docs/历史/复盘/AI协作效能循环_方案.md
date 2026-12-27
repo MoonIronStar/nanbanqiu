@@ -26,7 +26,7 @@
 | 6 报告与进化 | §7、§9 | 周报、台账、改本方案 | 10% |
 
 ## 3. 采数（便宜的在前）
-1. **会话清单**：`list_sessions`（`mine: true`，`limit: 100`，翻页到早于 7 天）。只用标题、状态、`post_turn_summary`、父子关系、时间。每页 100 条很占上下文，翻到够 7 天或两页为止，没读到的写进缺口。另看 `list_triggers`（`enabled: true`）：提示词里有所有者原话，也暴露调度重叠。
+1. **会话清单**：`list_sessions`（`mine: true`，`limit: 100`，翻页到早于 7 天）。只用标题、状态、`post_turn_summary`、父子关系、时间。每页 100 条很占上下文，翻到够 7 天或两页为止，没读到的写进缺口。另调 `list_triggers`（`limit: 100`，翻完页）后跑 `node tools/lib/trigger_audit.mjs`（直接读对话记录里的原始结果），输出贴进周报；判据见 `定时任务_方案.md`。提示词里有所有者原话，也暴露调度重叠。
 2. **深读抽样 ≤ 12 个会话**：失败、长时间卡在等人、接力链最长、同题重复的优先。`list_events` 带 `kinds: ["user","result"]`、`limit` 从小开始；查失败原因用 `kinds: ["assistant"]`、`limit` ≤ 6；带 `user` 会连工具结果一起返回，不用。
 3. **仓库事实**：`git log --since`、`gh api` 的 PR / 评论 / Actions 运行（只取需要的字段，用 `--jq`）。
 4. **现有账本**：`docs/历史/复盘/台账.md`、`逃逸缺陷.md`、Issue #349 的 `NBQ-LEDGER` 行、规则体检和 Actions 分钟任务的结论、`docs/owner_todos/`。
