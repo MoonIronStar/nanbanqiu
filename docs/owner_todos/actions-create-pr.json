@@ -1,0 +1,1 @@
+{"id":"actions-create-pr","title":"GitHub → 组织 MoonIronStar 和仓库 Settings → Actions → General → Workflow permissions：勾「Allow GitHub Actions to create and approve pull requests」（#1912 第 7 项；AI 在云会话里读不到这项设置，没核实现状）。不勾也不影响主流程：合后冒烟仍红时回退分支照样推上去，Issue 里给手动开 PR 的链接。回退：取消勾选","blocks":"合后冒烟仍红时自动开草稿回退 PR（没勾就要手动点链接开）"}
