@@ -98,13 +98,12 @@ try {
   a = await state('A'); T('成局后给两个近的球场', a.intro.game_id === gid && a.intro.courts.join() === 'Near Courts,Next Courts', a.intro);
   T('后答的那次通知发起人约好了', (await kinds('A')).includes('avail_game') && !(await kinds('B')).includes('avail_game'));
   T('群聊建好了', (await q(`select count(*)::int n from threads where game_id=$1`, [gid]))[0].n === 1);
-  // —— 场地占位说明：没改场地就留着；改了场地自动清掉；迁移可重复执行、顺手处理已改过的局 ——
+  // —— 场地占位说明：没改场地就留着；改了场地自动清掉；迁移可重复执行 ——
   const note = async () => (await q('select note from games where id=$1', [gid]))[0].note;
   await q(`update games set duration_min=90 where id=$1`, [gid]); T('改别的不清占位说明', await note() === '场地两人商量着定');
   await q(`update games set venue_id=(select id from venues where id <> $2 and status='active' limit 1) where id=$1`, [gid, V1]); T('改了球场：占位说明清掉', await note() === null, await note());
-  await q(`update games set note='场地两人商量着定' where id=$1`, [gid]);
-  await q(`insert into game_changes(game_id, changed_by, fields, is_major) values ($1,$2,'{"venue_id":["a","b"]}',true)`, [gid, who.A]);
-  await admin.query(fs.readFileSync(path.join(DIR, 'server/migrations/20270207_avail_venue_tbd.sql'), 'utf8')); T('迁移处理已改过场地的旧局', await note() === null, await note());
+  let ran = true; try { await admin.query(fs.readFileSync(path.join(DIR, 'server/migrations/20270207_avail_venue_tbd.sql'), 'utf8')) } catch (e) { ran = e.message }
+  T('场地占位说明的迁移可重复执行', ran === true, ran);
   await q('delete from game_changes'); await q(`update games set venue_id=$2, duration_min=60 where id=$1`, [gid, V1]);
   await q(`update game_participants set status='left', left_at=now() where game_id=$1 and user_id=$2`, [gid, who.B]);
   T('退出后首页卡片消失', !(await state('B')).intro);

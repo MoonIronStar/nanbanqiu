@@ -15788,7 +15788,7 @@ grant execute on function job_nightly(timestamptz), nbq_avail_purge(timestamptz)
 
 insert into schema_migrations(version) values ('20270206_avail_hardening') on conflict do nothing;
 
--- 「留个时间」（Issue #1676）第 7 步：改了球场就清掉「场地两人商量着定」这句占位说明。只加函数和触发器、顺手处理已有数据；可重复执行。
+-- 「留个时间」（Issue #1676）第 7 步：改了球场就清掉「场地两人商量着定」这句占位说明。只加函数和触发器，不改已有数据（上线前没有这类球局）；可重复执行。
 --   前台靠这句话把场名显示成「场地待定」（建局时填的是两人中点附近的场，不代表订到了）。
 --   撤销：drop trigger trg_avail_venue_set on games; drop function nbq_avail_venue_set();
 
@@ -15801,16 +15801,13 @@ end $$;
 drop trigger if exists trg_avail_venue_set on games;
 create trigger trg_avail_venue_set before update of venue_id on games for each row execute function nbq_avail_venue_set();
 
--- 已经改过球场、说明还停在占位话上的局
-update games g set note = null
- where g.note = '场地两人商量着定'
-   and exists (select 1 from game_changes c where c.game_id = g.id and c.fields ? 'venue_id');
-
 insert into schema_migrations(version) values ('20270207_avail_venue_tbd') on conflict do nothing;
 
 -- 「留个时间」（Issue #1676）第 8 步：保存事件带上来源（只问一天那种弹层要看保存比例和人均时段数）。只改字典里一行说明，可重复执行。
 --   回滚：重跑 20270204_avail_events。
-update event_definitions set props = 'n, matched(0/1), from' where event = 'avail_save';
+insert into event_definitions(event, category, description, props, source, status, replaced_by) values
+ ('avail_save','留个时间','保存时间（n = 0 表示全部清掉）','n, matched(0/1), from','client','active',null)
+on conflict (event) do update set status='active', description=excluded.description, props=excluded.props;
 
 insert into schema_migrations(version) values ('20270208_avail_save_from') on conflict do nothing;
 -- 「留个时间」（Issue #1676）复核修订：只换两个函数，不改表、不改数据，可重复执行。
