@@ -1,6 +1,7 @@
 // nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // #1223 第 3–4 步：整屏书写页（开关 NBQ_GRWRITE_ON）。三个入口（弹层 / 顶部卡 / 赛后第二步）、键盘开着时全看得见、下一条、草稿不丢、开关关着照旧。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const { latestShown } = require('./helpers/geom');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 300) : '')) };
 (async () => {
@@ -67,7 +68,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     T('弹层：只在书写页写的字，关掉再开还在', v === '只写了笔记', v); await pg.evaluate(() => closeSheet()) }
   // —— 连记时刚记的那条要看得见（12-27：回车记下后列表停在最早一条，像没记上）
   { const q = await open(true); const k = async h => { await q.evaluate(h => { window.__kbh = h; visualViewport.dispatchEvent(new Event('resize')) }, h); await q.waitForTimeout(250) };
-    const last = () => q.evaluate(() => { const l = document.querySelector('.sz-wp .sz-nls'), e = l.lastElementChild, a = l.getBoundingClientRect(), c = e.getBoundingClientRect(); return { text: e.innerText, ok: c.top >= a.top - 1 && c.bottom <= a.bottom + 1, hi: e.classList.contains('new'), rows: [...l.children].filter(x => { const r = x.getBoundingClientRect(); return r.top >= a.top - 1 && r.bottom <= a.bottom + 1 }).length } });
+    const last = async () => { const r = await q.evaluate(latestShown, '.sz-wp .sz-nls'); return { ...r, hi: /\bnew\b/.test(r.cls) } };
     await q.click('.sz-cd .sz-ci'); await k(346);
     for (let i = 1; i <= 5; i++) { await q.keyboard.type('回车记' + i); await q.keyboard.press('Enter'); await q.waitForTimeout(80) }
     let r = await last(); T('回车记下：最新一条看得见、有高亮、能同时看到两条', r.ok && r.hi && r.rows >= 2 && /回车记5/.test(r.text), r);

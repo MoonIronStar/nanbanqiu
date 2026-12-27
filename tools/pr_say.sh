@@ -9,7 +9,9 @@ N="${1:?用法：bash tools/pr_say.sh <号> <标签> <提交号7位|-> \"<正文
 case "$TAG" in 独立复核*) ;; *) NEW=$(printf '%s' "$BODY" | perl -Mutf8 -CSDA -pe 's/独立复核(?=：通过 *[0-9a-f]{7,40})/复核结论/g; s/独立复核(?=（[0-9a-f]{7,40}[^）]*）[:：])/复核结论/g'); if [ "$NEW" != "$BODY" ]; then BODY="$NEW"; echo "⚠️ [nbq:warn:pr_say_review] 正文里的「独立复核：通过 / 独立复核（提交号）：…」已自动改写成「复核结论…」再发送（否则会被看板当成真复核）。要发正式复核结论：标签写成「独立复核：通过」（会生成首行【独立复核：通过 提交号】，口径见 tools/review_state.mjs）" >&2; fi;; esac
 case "$TAG" in 交接*) printf '%s' "$BODY" | grep -q "预览" || echo "ℹ️ 交接留言建议贴「node tools/preview_url.mjs --contents」的输出（预览含 / 不含哪些未合并分支，#454）" >&2;; esac
 H=$(printf '%s' "$BODY" | sha1sum | cut -c1-6); KEY="nbq-say:$TAG:$SHA:$H"
-if gh api --paginate "repos/$R/issues/$N/comments?per_page=100" --jq '.[].body' | grep -qF "<!-- $KEY -->"; then echo "已经说过（${KEY}），不重复发"; exit 0; fi
+. "$(dirname "$0")/lib/gh_read.sh"
+SAID=$(gh api --paginate "repos/$R/issues/$N/comments?per_page=100" --jq '.[].body') || { gh_stop; echo "读不到 #$N 的评论，没发"; exit 1; }   # 查不了重就不发
+if printf '%s\n' "$SAID" | grep -F "<!-- $KEY -->" >/dev/null; then echo "已经说过（${KEY}），不重复发"; exit 0; fi
 # 12-14（#1398 ⑤）：发出前补证据——#编号后补标题和状态、提到上线 / 部署就附发布标记（tools/lib/say_evidence.mjs）。去重哈希用补之前的正文；补失败就原样发
 # 12-26：同一步再做两件——问所有者就自动查待办附一行、正文里的地址逐个核对（对不上分支 / 404 → 退出 3 不发，确认没错用 NBQ_URL_OK=1）
 NB=$(printf '%s' "$BODY" | node "$(dirname "$0")/lib/say_evidence.mjs" --strict) && rc=0 || rc=$?
