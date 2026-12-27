@@ -11,7 +11,8 @@ const heads = [...full.matchAll(/^-- =+ .*?迁移 (\d{8}_[a-z0-9_]+).*$/gm)].sli
 T('找得到可切的段头', heads.length === 4, heads.map(h => h[1]));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sdpg_')); fs.mkdirSync(path.join(tmp, 'schema.d'));
 fs.writeFileSync(path.join(tmp, 'schema.sql'), full.slice(0, heads[0].index));
-heads.forEach((h, i) => fs.writeFileSync(path.join(tmp, 'schema.d', h[1] + '.sql'), full.slice(h.index, heads[i + 1]?.index)));
+// 文件名前加序号：段在 schema.sql 里的先后不一定是迁移号的先后，影子比对要按原文顺序拼回去
+heads.forEach((h, i) => fs.writeFileSync(path.join(tmp, 'schema.d', `${i}_${h[1]}.sql`), full.slice(h.index, heads[i + 1]?.index)));
 T('切开再拼回来逐字相同', readSchema(tmp) === full);
 
 const c = startCluster();
