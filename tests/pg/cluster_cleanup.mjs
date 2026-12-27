@@ -52,10 +52,13 @@ try {
   live.p.kill('SIGKILL'); await live.done; await until(() => !fs.existsSync(a.dir));
 
   // 主人是僵尸（父进程不回收，如云端沙箱的 PID 1）：也算没了。sh 换成 sleep 后没人 wait 它的子进程
-  const holder = spawn('sh', ['-c', 'sleep 0 & echo $!; exec sleep 30']);
+  // 子进程必须在 exec 之后才退出（之前退出会被 sh 收掉，造不出僵尸）：等父进程名变成 sleep 再杀
+  const holder = spawn('sh', ['-c', 'sleep 30 & echo $!; exec sleep 30']);
   const z = await new Promise(r => holder.stdout.once('data', d => r(Number(d))));
-  const stat = () => spawnSync('ps', ['-o', 'stat=', '-p', String(z)], { encoding: 'utf8' }).stdout.trim();
-  ok(await until(() => stat().startsWith('Z')), '造出僵尸进程');
+  const col = (pid, c) => spawnSync('ps', ['-o', c + '=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim();
+  await until(() => col(holder.pid, 'comm').endsWith('sleep'));
+  process.kill(z, 'SIGKILL');
+  ok(await until(() => col(z, 'stat').startsWith('Z')), '造出僵尸进程');
   const zdir = path.join(base, 'nbq-pg-zombie'); fs.mkdirSync(zdir);
   fs.writeFileSync(path.join(zdir, 'owner.json'), JSON.stringify({ pid: z }));
   reapOrphans(pgBin(), base);
