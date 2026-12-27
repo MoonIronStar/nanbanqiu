@@ -190,8 +190,8 @@ async function szAsSave(){const v=SZ.av;if(!v)return;if(!GR_SK.some(k=>v[k])){to
   szHide();szPaint()}
 
 /* ---- 写一条 / 记录详情（同一张表）：PWA 底部弹层，网页弹窗 ---- */
-const szShow=h=>nbqLayer.open(`<div class="sz-sh" data-kb-scroller>${h}</div>`,{tall:true,size:'md'});   // 两端弹层走 0158（ADR 0037）：手机端高弹层，网页端 md
-const szHide=()=>nbqLayer.close();
+const szShow=h=>{h=`<div class="sz-sh" data-kb-scroller>${h}</div>`;if(typeof openSheet==='function')openSheet(h,true);else openModal(`<div class="m-b">${h}</div>`,'md')};
+const szHide=()=>typeof openSheet==='function'?closeSheet():closeModal();
 const szIn=(id,lab,v,o,u)=>`<label class="sz-f"><span>${lab}</span><input id="${id}" value="${esc(v==null?'':v)}" ${o}>${u?`<em>${u}</em>`:''}</label>`;
 const szChips=(g,opts,cur)=>`<div class="sz-f"><span>形式</span><div class="sz-ch" data-zg="${g}">${Object.entries(opts).map(([k,n])=>`<button type="button" data-zc="${k}" class="${cur===k?'on':''}">${n}</button>`).join('')}</div></div>`;
 // 名字分隔（12-10 所有者定）：用「/」。空格是名字的一部分；全角／、顿号（中文键盘按 / 常出它）、逗号也认
