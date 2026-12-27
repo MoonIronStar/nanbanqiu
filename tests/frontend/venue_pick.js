@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 通用选球场（#335 B1）：附近 + 距离（真实定位）、搜索空态、无定位权限、刷新后还在。
 // 入口：发布球局（ng）、约 TA（iv）共用 vpList/vpAct；Home Club 列表是 11-03 定的「按字母、不显示距离」，不在此列（见 loc_persist）。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');

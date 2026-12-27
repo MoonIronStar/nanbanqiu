@@ -1,17 +1,18 @@
 // 「留个时间」前台（Issue #1676，NBQ_AVAIL_ON）：两端各走一遍。接口用假的（AV.net 换掉），只验页面行为；
 //   撮合和权限在 tests/pg/avail，展示时机的规则在 tests/unit/avail_rules。查不到：真机触摸手感、iOS 键盘、真推送。
 const { chromium } = require('playwright');
+const { openSeeded } = require('../lib/real_seeded.js');
 let pass = 0, fail = 0;
 const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 
 async function open(web, flag) {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: web ? { width: 1440, height: 900 } : { width: 390, height: 844 }, hasTouch: !web, isMobile: !web });
-  await ctx.addInitScript(f => { localStorage.setItem('nbq_ff_avail', f) }, flag ? '1' : '0');
+  await ctx.addInitScript(f => { localStorage.setItem('nbq_ff_avail', f); localStorage.setItem('nbq_ff_a2hs_policy', '0') /* 放到桌面的频率规则另有测试；这里的 UA 是电脑，开着会一律判成桌面 */ }, flag ? '1' : '0');
   const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-  await pg.goto('file:///mnt/user-data/outputs/' + (web ? '南伴球_Web.html' : '南伴球_PWA.html')); await pg.settle(800);
-  await pg.evaluate(() => { typeof closeSheet === 'function' && closeSheet(); setWho('jason', true); typeof closeSheet === 'function' && closeSheet() });
-  await pg.settle(400);
+  await openSeeded(pg, web);
+  // 球局聊天：演示会话在真实模式下是「本地临时会话」，点开要先在服务器建好
+  await pg.route('https://nanbanqiu.app/api/threads**', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r.request().method() === 'POST' ? { id: 'srv-th' } : { threads: [], messages: [] }) }));
   return { b, pg, errs };
 }
 // 页面里装假接口：FAKE.state 就是 GET /api/avail 的返回；FAKE.log 记下写请求
@@ -39,7 +40,8 @@ async function run(web) {
   await b.close();
 
   ({ b, pg, errs } = await open(web, true));
-  t('开着但没有接口：不出现', !(await pg.$('.av-card')));
+  await pg.evaluate(async () => { avReset(); await avLoad(true); render() }); await pg.settle(400);   // 假网络没有 /api/avail（404）
+  t('开着但接口读不到：不出现', !(await pg.$('.av-card')));
   await pg.evaluate(fake);
   const load = async () => { await pg.evaluate(async () => { await avLoad(true); render() }); await pg.settle(400) };
   const click = async sel => { await pg.evaluate(s => document.querySelector(s).click(), sel); await pg.settle(500) };

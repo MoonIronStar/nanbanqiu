@@ -82,6 +82,11 @@ export function wakeBlock(tool, ctx) {
   const k = NOSUB(); if (!k || !WAKE.test(String(tool)) || ctx < k * 1000) return null;
   return `上下文已约 ${Math.round(ctx / 1000)}K：大会话里订阅 PR / 设唤醒，每次事件都要整段重读。等 CI 用 \`bash tools/ci_wait.sh <PR号>\`（在 shell 里等，不占回合）；等复核的 PR 推完就结束本轮，复核后开小会话合并。（NBQ_NOSUB_K=0 可关）`;
 }
+// ①b2 硬线以上的会话里跑落地：等待结束时整段重读，之后每次补救都一样贵 → 提示交给小会话（只提示，--dry 不管）
+export function landNote(cmd, ctx) {
+  const k = HARD(); if (!k || ctx < k * 1000 || !/(^|[;&|\n]\s*)(\w+=\S*\s+)*bash\s+tools\/land_pr\.sh\s+\d+(?![^\n;&|]*--(dry|check))/.test(String(cmd || ''))) return null;
+  return `上下文已约 ${Math.round(ctx / 1000)}K（硬线 ${k}K）：别在这个会话里等落地。推完交给小会话（brief：PR 号 + bash tools/land_pr.sh <号>；接手用 pr_state.sh <号> take "原因"），本会话结束本轮。`;
+}
 // ①c 整读大文件（进度记录.md 等）→ 先 grep 定位，再 offset / limit 读几十行
 export function bigReadBlock(tool, inp, size) {
   if (tool !== 'Read' || !inp) return null;
@@ -99,6 +104,7 @@ export function preDecision(input) {
   if (tool === 'Bash') {
     const r = pollingBlock(inp.command); if (r) return deny('poll', r); const root = process.env.CLAUDE_PROJECT_DIR || process.cwd(), h = noHelpBlock(inp.command, root) || prBodyBlock(inp.command, root); if (h) return deny('poll', h);
     const q = prBodyBlock(inp.command, root, null, { loose: true }); if (q) return hint('prgap', q + '（影子：这次只提示不拦）');   // 12-09 #1103 4e 三处漏口
+    const n = landNote(inp.command, input.transcript_path ? ctxNowOf(input.transcript_path) : 0); if (n && !once(input, 'land')) return hint('landctx', n);
     const g = ghDirectNote(inp.command); if (!g || once(input, 'gh-' + g.k)) return null;   // 影子：只提示不拦（additionalContext），同会话同种一次
     return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `[nbq:ghdirect] ${g.r}（只提示；NBQ_GHDIRECT=0 可关）` } };
   }

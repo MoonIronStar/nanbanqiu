@@ -46,5 +46,15 @@ try {
   r = await h({ game: await code(G2), no: B.no, status: 'upheld' }, as.viewer); T('只读处理 → 403', r.s === 403, r);
   for (const b of [{ game: 'AP001', no: '1', status: 'upheld' }, { game: 'AP001', no: A.no, status: 'pending' }, { game: '', no: A.no, status: 'upheld' }, { game: 'AP001', no: A.no, status: 'upheld', note: 'x'.repeat(201) }])
     { r = await h(b); T('参数不合法 → 422 ' + JSON.stringify(b).slice(0, 60), r.s === 422, r) }
+  // 打完之后 P1-5 / 场景 8（迁移 20270137）：补充说明要存下来给运营看；两人局双方互相标了没来要提示
+  const G5 = (await one(`insert into games(share_code,host_id,venue_id,starts_at,duration_min,game_type,capacity,utr_min,utr_max,status,visibility) values ('AP005',$1,$2,now()-interval '2 days',90,'singles',2,3,6,'open','public') returning id`, [H.id, V])).id;
+  for (const u of [H, B]) await q(`insert into game_participants(game_id,user_id,role,status,decided_at) values ($1,$2,$3,'approved',now()-interval '3 days') on conflict do nothing`, [G5, u.id, u === H ? 'host' : 'player']);
+  await q(`insert into noshow_reports(game_id,target_id,reporter_id) values ($1,$2,$3),($1,$3,$2)`, [G5, B.id, H.id]);
+  await q(`with s as materialized (select set_config('nbq.uid',$1,true) x) select api_noshow_appeal($2::uuid,'other','  路上出了车祸  ') from s`, [B.id, G5]);
+  r = await call('GET', '/admin/api/appeals', { cookie: as.operator });
+  const mine = r.j.appeals.find(x => x.share_code === 'AP005');
+  T('申诉的补充说明存下来、后台看得到（去掉首尾空格）', mine && mine.note === '路上出了车祸', mine);
+  T('两人局互标：列表标出来', mine && mine.mutual === true, mine);
+  T('双打里的反馈不算互标', (await call('GET', '/admin/api/appeals?view=done', { cookie: as.operator })).j.appeals.every(x => x.mutual === false));
   await K.done();
 } catch (e) { await K.done(e) }

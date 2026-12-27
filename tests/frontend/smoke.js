@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 冒烟：两端加载 + 逐个点演示按钮（每个之间重新加载），统计 pageerror 和非字典事件
 // E2：点完不再固定等，pg.settle(原来的毫秒) = 页面安静了就继续、最多等原来那么久（tests/lib/preload.js 第 7 条）
 const {chromium}=require('playwright');const fs=require('fs');
