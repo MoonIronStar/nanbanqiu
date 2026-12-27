@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 站内举报（第二批第 2 轮）：两端的入口、原因、提交记录、事件、重复举报、「其他」必须写说明、未登录、私信 / 球局聊天、暂停中仍可举报。
 const { chromium } = require('playwright');
 let pass = 0, fail = 0;

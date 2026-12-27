@@ -195,7 +195,7 @@ const DB=(()=>{const t0=performance.now();
         const o2=others.find(x=>x!==rep);if(o2!=null&&R()<.25&&at+36e5<nowT)noshow.push({game_id:gm.id,target_id:a,reporter_id:o2,created_at:at+36e5})}}})}
   // 爽约确认：发起人反馈，或两人局里另一位反馈，或 ≥2 人反馈（v_confirmed_noshow）；被确认的人约 22% 申诉，约 45% 成立
   const nsKey={};noshow.forEach(n=>{const k=n.game_id+'|'+n.target_id;(nsKey[k]=nsKey[k]||[]).push(n)});
-  const nsList=Object.values(nsKey).map(rs=>{const g=games[rs[0].game_id],n=(byGame.get(g.id)||[]).filter(p=>p.status==='approved').length,byHost=rs.some(r=>r.reporter_id===g.host_id),pair=n===2;
+  const nsList=Object.values(nsKey).map(rs=>{const g=games[rs[0].game_id],byHost=rs.some(r=>r.reporter_id===g.host_id),pair=g.capacity===2;
     const conf=byHost||pair||rs.length>=2,o={game_id:g.id,target_id:rs[0].target_id,reps:rs.length,byHost,pair,confirmed:conf,at:rs[0].created_at,rule:byHost?'host':pair?'pair':rs.length>=2?'2+':'single'};
     if(conf&&R()<.22){const at=o.at+R()*24*36e5;if(at<nowT)appeals.push({game_id:g.id,user_id:o.target_id,created_at:at,status:nowT-at<2*DAY&&R()<.5?'pending':R()<.45?'upheld':'rejected'})}return o});
   // 球员卡上设的多遇到 / 少遇到（不在赛后卡片里）
