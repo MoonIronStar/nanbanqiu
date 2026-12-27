@@ -356,6 +356,8 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       const saveBtn = () => pg.evaluate(() => { const b = document.querySelector('[data-a="szQkSave"]'); return b ? b.disabled : null });
       await load(); const a = await st();
       T(tag('起步页：问候下一句「从第一笔手记开始。」，没有年份 / 月份图 / 大数字 / 收起 / 页签 / 悬浮写一条'), a.hi === '从第一笔手记开始。' && a.quick && !a.yr && !a.dots && !a.big && !a.cvt && !a.tabs && !a.fab && !/还没有记录|都能记下/.test(a.text), a);
+      const jd = await pg.evaluate(t => { const d = cwOf(Date.parse(t)); return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日` }, S.me.created_at);
+      T(tag('起步页：第一笔手记有「加入南伴球」和加入日期（按城市时区）'), a.first.replace(/\s+/g, ' ').includes('加入南伴球 ' + jd), [a.first, jd]);
       T(tag('起步页：第一笔手记列出常去球场；有自评卡'), /常去\s*Test Tennis Club/.test(a.first) && !/球拍/.test(a.first) && a.self, a);
       T(tag('快速记录：日期不预选，「记下」点不了'), (await saveBtn()) === true && await pg.evaluate(() => !document.querySelector('[data-card="quick"] .on')));
       const chips = await pg.evaluate(() => [...document.querySelectorAll('[data-a="szQkDay"]')].map(b => ({ t: b.textContent, d: b.dataset.d, h: b.getBoundingClientRect().height })));
