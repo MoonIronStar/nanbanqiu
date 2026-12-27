@@ -7,5 +7,5 @@ rules:
       - collab-board.yml
       # proposals 有意用 issue_comment：只读 Issue 文字，只在默认分支版本上跑、只检出 tools/proposal_tick.mjs 一个文件，不执行 Issue 里的任何内容（见该文件头注释）。
       - proposals.yml
-      # pr-checklist 的 required 作业有意用 pull_request_target / issue_comment / workflow_run：只检出 main 全量历史跑判定脚本，PR 内容只当数据读（见该文件头注释）。
+      # pr-checklist 的 required 作业有意用 issue_comment / workflow_run：只检出 main 全量历史跑判定脚本，PR 内容只当数据读（见该文件头注释）。
       - pr-checklist.yml
