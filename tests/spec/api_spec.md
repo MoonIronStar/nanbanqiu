@@ -135,9 +135,9 @@
 | pact_required | 428 | 弹出球友约定 | 数据库 |
 | forbidden | 403 | 没有权限做这件事 | 数据库行级权限 |
 | not_found | 404 | 这场球局已不存在 / 内容不存在 | 后端 |
-| state_changed | 409 | 状态刚刚变了，已为你刷新 | 数据库（影响 0 行） |
+| state_changed | 409 | 状态已更新 | 数据库（影响 0 行） |
 | bad_transition | 409 | 同上 | 数据库 gp_guard / invites_guard |
-| busy_retry | 503 | 网络有点忙，请再试一次 | 后端 |
+| busy_retry | 503 | 网络繁忙，请稍后重试 | 后端 |
 | invalid | 422 | 按字段提示（例：结束时间要晚于开始时间 · 选一个场地吧） | 后端 + 数据库约束 |
 | game_full | 409 | 刚刚满员了，看看附近其他球局 | 数据库 gp_guard |
 | limit | 409 | 已经到上限了，删掉一些再写 | 数据库（#992 手帐：每人 5000 条记录、每条想改进 20 条体会） |
@@ -157,16 +157,16 @@
 | invite_closed | 403 | TA 暂时不接受邀约 | 数据库 |
 | invite_played_only | 403 | TA 只接受一起打过球的球友邀约 | 数据库 |
 | buddy_self | 422 | 这是你自己的码 | 数据库（#110） |
-| buddy_limit | 429 | 暂时无法发送，过段时间再试吧（30 天内被同一人忽略 2 次，或 24 小时内已发 10 个；同一个码，不泄露被忽略过） | 数据库（#110） |
+| buddy_limit | 429 | 暂时无法发送，请稍后再试（30 天内被同一人忽略 2 次，或 24 小时内已发 10 个；同一个码，不泄露被忽略过） | 数据库（#110） |
 | buddy_request_ended | 409 | 这条申请已经处理过或失效了 | 数据库（#110） |
-| card_lookup_limit | 429 | 查得太频繁了，过一会儿再试 | 数据库 rate_rules card_no（#110） |
+| card_lookup_limit | 429 | 操作太频繁，请稍后再试 | 数据库 rate_rules card_no（#110） |
 | invite_daily_limit | 429 | 今天已经发出 3 个邀约了，明天再约吧 | 数据库 |
 | invite_new_limit | 429 | 今天已经约了 2 位新球友，明天再约吧 | 数据库 |
-| invite_declined_twice | 403 | 对方最近不太方便，过段时间再约吧 | 数据库 |
-| invite_pending | 409 | 已经约过 TA 了，等 TA 回复吧 | 数据库（invites_open_pair） |
+| invite_declined_twice | 403 | 对方暂不接受邀约 | 数据库 |
+| invite_pending | 409 | 已发出邀约，等待对方回复 | 数据库（invites_open_pair） |
 | invite_ended | 409 | 邀约已结束 | 数据库 |
 | counter_once | 409 | 只能换一次时间 | 数据库 invites_guard |
-| counter_same | 422 | 时间和地点都没变，直接接受就好 | 数据库 |
+| counter_same | 422 | 时间和地点未变，请直接接受 | 数据库 |
 | invite_game_fixed | 409 | 邀约已成局 | 数据库 invites_guard |
 | time_past | 422 | 这个时间已经过了 | 数据库 |
 | time_out_of_range | 422 | 只能约接下来 7 天、6:00–21:30 | 数据库 |
@@ -182,9 +182,9 @@
 | gender_m2f_used | 409 | 已经改过一次，不能再改为女生 | 数据库 users_gender_guard |
 | restore_expired | 410 | 这个账号已注销超过 30 天，可以用手机号重新注册 | 后端 |
 | rate_limited | 429 | 操作太频繁，请稍后再试 | 数据库 nbq_rate（验证码同一 IP） |
-| game_daily_limit | 429 | 今天已经发了 5 个球局，明天再发吧 | 数据库 nbq_rate |
-| game_open_limit | 409 | 进行中的球局已有 5 个，打完再发新的吧 | 数据库 |
-| apply_hourly_limit | 429 | 申请有点频繁，过一会儿再试吧 | 数据库 nbq_rate |
+| game_daily_limit | 429 | 今日发布球局已达 5 个上限 | 数据库 nbq_rate |
+| game_open_limit | 409 | 进行中的球局已达 5 个上限 | 数据库 |
+| apply_hourly_limit | 429 | 操作太频繁，请稍后再试 | 数据库 nbq_rate |
 | watch_off | 403 | 看球页暂时关闭了 | 数据库 watch_gate（开关 off_ao；发帖回复另认 off_ao_social） |
 | watch_bad_key | 422 | 这个球员、场次或投票找不到，刷新看看 | 数据库（不在最新已发布配置里；detail = player / session / poll） |
 | watch_session_past | 422 | 这一场已经结束了 | 数据库 watch_session_over |
@@ -192,52 +192,52 @@
 | watch_follow_limit | 429 | 操作太频繁，稍后再试 | 数据库 nbq_rate |
 | watch_vote_limit | 429 | 操作太频繁，稍后再试 | 数据库 nbq_rate |
 | watch_ticket_trade | 422 | 票请走官方转售渠道，这里不能转票、出票、加价收票 | 数据库 api_watch_post（词拦截） |
-| watch_post_limit | 429 | 发得有点快，过一会儿再试吧 | 数据库 nbq_rate |
-| watch_meet_limit | 429 | 今天发起得有点多，明天再来吧 | 数据库 nbq_rate |
+| watch_post_limit | 429 | 操作太频繁，请稍后再试 | 数据库 nbq_rate |
+| watch_meet_limit | 429 | 今日发起次数已达上限 | 数据库 nbq_rate |
 | watch_meet_full | 409 | 这个约看已经满员了 | 数据库 api_watch_join |
 | watch_meet_closed | 409 | 这个约看已经取消或结束了 | 数据库 api_watch_join |
 | watch_cannot_join | 403 | 你现在不能加入这个约看 | 数据库 api_watch_join / leave / remove |
-| watch_join_limit | 429 | 今天加入得有点多，明天再来吧 | 数据库 nbq_rate |
+| watch_join_limit | 429 | 今日加入次数已达上限 | 数据库 nbq_rate |
 | map_off | 403 | 地图暂时关闭了 | 数据库 map_gate（off_map / off_map_write；ADR 0033） |
 | map_new_account | 403 | 新注册的账号要过一天才能标新地点 | 数据库 api_map_submit |
 | map_out_of_city | 422 | 这个位置不在城市服务范围内 | 数据库 api_map_submit |
 | map_closed | 409 | 这张地图暂时不收新地点和感受 | 数据库 api_map_submit / api_map_feel（图层停收） |
 | map_feel_once | 409 | 你 30 天内已经写过这里的感受了 | 数据库 api_map_feel |
 | avail_off | 403 | 这个功能暂时关闭了 | 数据库 api_avail_set / api_avail_answer（开关 off_avail；#1676） |
-| map_place_limit | 429 | 今天已经标了 10 个，明天再来吧 | 数据库 nbq_rate（每天 10 个，墨尔本自然日 0 点清零） |
-| map_feel_limit | 429 | 今天已经写了 10 条，明天再来吧 | 数据库 nbq_rate（每天 10 条，墨尔本自然日 0 点清零） |
-| apply_daily_limit | 429 | 今天已经申请了 15 次，明天再来吧 | 数据库 nbq_rate |
-| apply_same_limit | 429 | 这局今天已经申请过 3 次了 | 数据库 nbq_rate |
-| message_too_fast | 429 | 发得有点快，稍等一下再发 | 数据库 nbq_rate |
-| dm_new_limit | 429 | 新账号每天最多和 3 位新球友开始聊天，明天再试 | 数据库 nbq_rate |
-| report_daily_limit | 429 | 今天的举报次数已达上限，明天再试 | 数据库 nbq_rate |
+| map_place_limit | 429 | 今日标记已达 10 个上限 | 数据库 nbq_rate（每天 10 个，墨尔本自然日 0 点清零） |
+| map_feel_limit | 429 | 今日评价已达 10 条上限 | 数据库 nbq_rate（每天 10 条，墨尔本自然日 0 点清零） |
+| apply_daily_limit | 429 | 今日申请已达 15 次上限 | 数据库 nbq_rate |
+| apply_same_limit | 429 | 今日该球局申请已达 3 次上限 | 数据库 nbq_rate |
+| message_too_fast | 429 | 操作太频繁，请稍后再试 | 数据库 nbq_rate |
+| dm_new_limit | 429 | 新账号今日新聊天对象已达 3 位上限 | 数据库 nbq_rate |
+| report_daily_limit | 429 | 今日举报次数已达上限 | 数据库 nbq_rate |
 | nickname_limit | 429 | 30 天内只能改 2 次昵称 | 数据库 nbq_rate |
 | otp_too_fast | 429 | 验证码已发送，60 秒后可以重新获取 | 数据库 auth_otp_send |
-| otp_daily_limit | 429 | 今天获取验证码的次数已用完，明天再试 | 数据库 auth_otp_send |
+| otp_daily_limit | 429 | 今日验证码次数已达上限 | 数据库 auth_otp_send |
 | otp_locked | 429 | 验证码错误次数太多，请 30 分钟后再试 | 数据库 auth_otp_verify |
 | nickname_not_allowed | 422 | 昵称里不能有链接、联系方式或「官方」「客服」等字样 | 数据库 nbq_nickname_problem |
 | adult_required | 422 | 请先确认你已满 18 岁 | 数据库 api_consent_accept |
 | city_closed | 409 | 这个城市还没开放 | 数据库 nbq_check_slot / 常用城市 |
-| topic_too_generic | 422 | 这个词有点宽，换个具体点的说法吧 | 数据库 sb_topic_resolve（sb_generic_words）（场边 §14，F1b 并入） |
+| topic_too_generic | 422 | 话题过于宽泛，请写得更具体 | 数据库 sb_topic_resolve（sb_generic_words）（场边 §14，F1b 并入） |
 | topic_name_not_allowed | 422 | 话题名里不能有链接、联系方式或「官方」等字样 | 数据库 nbq_nickname_problem（场边 §14，F1b 并入） |
 | topic_ended | 409 | 这个话题已经结束了 | 数据库 api_sb_post（场边 §14，F1b 并入） |
 | sb_post_hourly_limit | 429 | 发得有点多，过一会儿再发吧 | 数据库 nbq_rate（场边 §14，F1b 并入） |
-| sb_post_daily_limit | 429 | 今天已经发了 20 条，明天再来吧 | 数据库 nbq_rate（场边 §14，F1b 并入） |
+| sb_post_daily_limit | 429 | 今日发帖已达 20 条上限 | 数据库 nbq_rate（场边 §14，F1b 并入） |
 | client_outdated | 426 | 有新版本 · 点一下刷新 | 后端（环境变量 NBQ_MIN_BUILD 设了且请求头 X-NBQ-Build 低于它 / 没带；默认不启用，ADR 0013）；前台同时显示顶部新版本提示 |
 | register_paused | 403 | 暂时不接受新用户注册，请稍后再来 | 后端（运行时开关 register_paused 开，新号码注册；#49） |
 | maintenance | 503 | 系统维护中，请过几分钟再试 | 后端（运行时开关 maintenance 开，除开关读取与后台外的接口；带 Retry-After；#49） |
-| sb_topic_daily_limit | 429 | 今天已经发起了 3 个话题，明天再来吧 | 数据库 nbq_rate（场边 §14，F1b 并入） |
+| sb_topic_daily_limit | 429 | 今日发起话题已达 3 个上限 | 数据库 nbq_rate（场边 §14，F1b 并入） |
 | replies_closed | 409 | 作者关闭了回复 | 数据库 api_sb_reply（场边 §14，F1b 并入） |
 | photo_too_big | 413 | 这张照片太大了，换一张小一点的 | 后端 PUT /api/sideline/photos/:name（文件字节 / 像素 / 边长超限；场边 §14.16，#393 P1） |
 | photo_bad_format | 422 | 这张图片格式不支持，请换一张 JPG 照片 | 后端 PUT /api/sideline/photos/:name（不是干净的 JPEG：魔数 / 结尾 / 拼接；§14.16） |
 | photo_exif | 422 | 这张照片带着位置信息，请重新选择 | 后端 PUT /api/sideline/photos/:name（含 EXIF·XMP·IPTC；客户端重绘本应已去掉，这是二道防线；§14.16） |
 | photo_conflict | 409 | 这张照片已经传过了，请重新选择 | 后端 PUT /api/sideline/photos/:name（同键已有不同内容，不覆盖；§14.16） |
-| photo_hourly_limit | 429 | 照片传得有点多，过一会儿再传吧 | 数据库 nbq_rate（规则 sb_photo_hour，经 api_sb_photo_gate；§14.16） |
-| photo_daily_limit | 429 | 今天传的照片够多了，明天再来吧 | 数据库 nbq_rate（规则 sb_photo_day；§14.16） |
-| photos_paused | 503 | 照片上传暂时关闭，先发文字吧 | 后端（运行时开关 photos_paused 开；已发的图照常显示；§14.16） |
+| photo_hourly_limit | 429 | 上传过于频繁 | 数据库 nbq_rate（规则 sb_photo_hour，经 api_sb_photo_gate；§14.16） |
+| photo_daily_limit | 429 | 今日照片上传已达上限 | 数据库 nbq_rate（规则 sb_photo_day；§14.16） |
+| photos_paused | 503 | 照片上传暂时关闭 | 后端（运行时开关 photos_paused 开；已发的图照常显示；§14.16） |
 | photos_unavailable | 503 | 照片服务暂时不可用，请稍后再试 | 后端（没有配置对象存储绑定 PHOTOS；§14.16） |
-| photo_forbidden | 403 | 这张图的地址失效了，刷新一下就好 | 后端 GET /api/sideline/photo/:uid/:name（签名不对 / 过期时间离谱；§14.17，#393 P2；图片地址一般不弹提示，重读列表换新地址）|
-| photo_expired | 410 | 这张图的地址过期了，刷新一下就好 | 后端 GET /api/sideline/photo/:uid/:name（地址过期超过 60 秒时钟偏差；§14.17）|
+| photo_forbidden | 403 | 图片链接已失效，请刷新 | 后端 GET /api/sideline/photo/:uid/:name（签名不对 / 过期时间离谱；§14.17，#393 P2；图片地址一般不弹提示，重读列表换新地址）|
+| photo_expired | 410 | 图片链接已失效，请刷新 | 后端 GET /api/sideline/photo/:uid/:name（地址过期超过 60 秒时钟偏差；§14.17）|
 
 ---
 
@@ -617,7 +617,7 @@
 - **已实现的写法（11-12 起）**：对象 id 放在 JSON 里，不放路径（路由表是「方法 路径」精确匹配）；球友一律用会员编号 `no`，不暴露内部 id。下面是最初的规划写法，实现以 `server/admin/api.mjs` 的 ROUTES 为准。
 - 已实现 · 球友（#27 第 4 步）：GET /users/detail?no= · POST /users/status `{no,status,reason_code,reason,days?}` · POST /users/reset `{no,what,reason}` · POST /users/gender `{no,action,reason}` · POST /users/phone `{no,reason}`（编号→id 在后台角色的行级安全下查：限城市的管理员查不到别的城市 → 404）
 - 已实现 · 风险（#27 第 4 步）：GET /risk?view=open|watching|done · POST /risk/handle `{id,status,note?,watch_days?}` · GET /rules · POST /rules/set `{kind: risk|rate, rule, patch, reason}`（rate 的时间窗用秒 win_s）
-- 已实现 · 场边举报（#27 第 4 步）：GET /sideline/reports（按内容合并）· POST /sideline/hide `{kind: post|reply, id, hide, reason}`（隐藏时同事务把该内容的未处理举报标成已处理）· POST /sideline/dismiss `{kind,id}`；GET /reports 不再含场边举报。限城市：库函数按举报人城市判断举报、按发布城市判断内容，跨城时整笔 403 回滚
+- 已实现 · 场边举报（#27 第 4 步）：GET /sideline/reports（按内容合并）· POST /sideline/hide `{kind: post|reply, id, hide, reason}`（隐藏时同事务把该内容的未处理举报标成已处理）· POST /sideline/dismiss `{kind,id}`；GET /reports 不再含场边举报。限城市：场边内容和它的举报都按发布所在城市判断（#195，迁移 20270120）
 - 已实现 · 后台看球帖管理（一月看球 #1006 #22）：GET /admin/api/watch/posts?status=all|visible|hidden&session=&cursor=（report.handle；只列 scene 非空且未删除的帖子，每页 30，`next` 为下一页游标；限城市）。隐藏 / 恢复复用 POST /sideline/hide；GET /sideline/reports 每行多返 `scene`（看球帖 'ao27'、场边为 null），用于「看球」标
 - 已实现 · 管理员（#27 第 4 步）：GET /admins（owner）· POST /admins/update `{id, role?, disable?, reason}` · POST /admins/cities `{id, cities|null, reason}` · GET /audit?action=&before=（owner、运营；action 不带点 = 按类别）。新增管理员仍用 tools/admin_create.mjs（需迁移 20261114_admin_step4 补列读权限）
 - 已实现 · 城市（#27 第 4 步）：GET /cities（page.view）· POST /cities/status · POST /cities/set `{city, patch:{community_url|hashtag|center_label}, reason}`（city.manage）· POST /cities/waitlist（→ emails）· POST /cities/waitlist/done（city.waitlist）
@@ -652,7 +652,7 @@
 ### 10.5 城市（schema ㉔，地区扩展 R4）
 - **按城市授权**：`admin_users.cities`（空 = 全部城市；超级管理员一律全部）。会话 `admin_session_check` 返回 `cities`，后台页面据此默认筛选。
   - 读：球友、球局、球场三张表只显示负责的城市；统计函数（经过 `stat_cities`）只算负责的城市，给了不负责的城市返回空。其余明细表和汇总视图不按城市隔离。
-  - 写：处理类操作按对象的城市检查（球友 = 常用城市、举报 = 举报人、消息 = 发送人、球场、风险提醒 = 那位球友、城市本身），不负责 → 403 `admin_forbidden` detail=city；导出、改规则、管理管理员只有「全部城市」的人能做。
+  - 写：处理类操作按对象的城市检查（球友 = 常用城市、举报 = 举报人（场边内容的举报 = 内容发布城市）、消息 = 发送人、球场、风险提醒 = 那位球友、城市本身），不负责 → 403 `admin_forbidden` detail=city；导出、改规则、管理管理员只有「全部城市」的人能做。
 - GET /admin/api/cities → `admin_city_overview()`：每个城市的状态、试运行 / 正式开放时间、区、球场、球友、近 30 天球局、开放时通知我（登记 / 待通知）、检查清单。
 - **检查清单** `city_checklist(city)`：区 ≥ 20（试运行前）· 球场 ≥ 10（试运行前）· 时区 / 中心 / 网址 / 默认位置 / 话题（筹备前）· 当地社群链接（正式前）· 试运行满 14 天（正式前）。
 - POST /admin/api/cities/:city/status `{status, reason}` → `admin_city_status`（`city.manage`，超级管理员，要理由）：off → prep → beta → on，往前要过对应的检查项（否则 409 `admin_city_not_ready`，detail = 没过的项，逗号分隔），往回不检查；进入试运行记 beta_at，第一次正式开放记 launched_at。
@@ -772,12 +772,12 @@
 
 | 错误码 | HTTP | 给用户看的话 | 谁判断 |
 |---|---|---|---|
-| topic_too_generic | 422 | 这个词有点宽，换个具体点的说法吧 | 数据库 sb_topic_resolve（sb_generic_words） |
+| topic_too_generic | 422 | 话题过于宽泛，请写得更具体 | 数据库 sb_topic_resolve（sb_generic_words） |
 | topic_name_not_allowed | 422 | 话题名里不能有链接、联系方式或「官方」等字样 | 数据库 nbq_nickname_problem |
 | topic_ended | 409 | 这个话题已经结束了 | 数据库 api_sb_post |
 | sb_post_hourly_limit | 429 | 发得有点多，过一会儿再发吧 | 数据库 nbq_rate |
-| sb_post_daily_limit | 429 | 今天已经发了 20 条，明天再来吧 | 数据库 nbq_rate |
-| sb_topic_daily_limit | 429 | 今天已经发起了 3 个话题，明天再来吧 | 数据库 nbq_rate |
+| sb_post_daily_limit | 429 | 今日发帖已达 20 条上限 | 数据库 nbq_rate |
+| sb_topic_daily_limit | 429 | 今日发起话题已达 3 个上限 | 数据库 nbq_rate |
 | replies_closed | 409 | 作者关闭了回复 | 数据库 api_sb_reply |
 
 ### 14.10 被拒的操作记风险信号（S2c，沿用 §0.5）
@@ -936,7 +936,7 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - 只读（409 `chat_closed`）：约看取消、帖子删除 / 隐藏、场次结束 48 小时后。`off_ao` / `off_ao_meet`：发 403 `watch_off`，读为空。
 - 取消、删帖、隐藏时组里自动发「这个约看取消了」；退组 / 被移出的人不再收到推送。
 
-## 留个时间（#1676，ADR 0037，`pg/avail`）
+## 留个时间（#1676，ADR 0039，`pg/avail`）
 时段 `part`：0 清早 6–9 · 1 上午 9–12 · 2 下午 12–17 · 3 傍晚 17–19 · 4 晚上 19–22（球局城市当地时间）。返回里**永远没有**别人的时间表、经纬度、回答。
 - `GET /api/avail?city=`（登录）· `api_avail_state` → `{off, slots[{day,part}], last[{day,part}], intro|null, gone|null}`。`intro` = `{id, day, part, starts_at, game_id, mine:'yes'|null, area, courts[], other{球员卡字段}}`；`gone` = 我答过「想打」、48 小时内没约上的那条（不说原因）。`off_avail` 开着 → `off:true`、其余为空。
 - `POST /api/avail/peers {city, lat?, lng?}`（登录）· `api_avail_peers` → `{peers:[{day,part}]}`：水平、距离过关的人也想打的时段；不给人数和是谁。位置不落库，查询时粗到一位小数（约 10 公里）；每小时 240 次（429 `rate_limited`）。

@@ -73,7 +73,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     await toProfile(); S.regs.length = 0; S.registered = false; S.failNext = 'invalid';
     await submit('Newbie', 'z', null);
     const e1 = { err: await pg.evaluate(() => (document.getElementById('npErr') || {}).textContent || ''), btn: await pg.evaluate(() => { const x = document.querySelector('[data-a="npDone"]'); return x ? !x.disabled : null }) };
-    T(tag('服务端 422 invalid → 提示不是笼统的「出了点问题」'), e1.err !== '' && !e1.err.includes('出了点问题'), e1);
+    T(tag('服务端 422 invalid → 提示不是笼统的「操作失败」'), e1.err !== '' && !e1.err.includes('操作失败'), e1);
     T(tag('服务端 422 失败后 → 按钮恢复可点'), e1.btn === true, e1);
     T(tag('全程没有页面报错'), errs.length === 0, errs);
     await ctx.close();

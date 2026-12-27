@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 弹层进出动画跟随「减少动态效果」（#829 第 4 项）：开 → 淡入、不位移；关 → 不挡点击；没开 → 仍是底部滑入。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
