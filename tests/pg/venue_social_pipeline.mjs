@@ -14,6 +14,7 @@ try {
   for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270191_venue_social_gaps.sql')); T(`补漏迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
   for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270192_venue_social_stop.sql')); T(`开关迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
   for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270193_venue_social_channels.sql')); T(`通道迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
+  for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270194_venue_social_club.sql')); T(`资料迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = (s, p) => pool.query(s, p), one = async (s, p) => (await q(s, p)).rows[0];
   const as = (role, uid, adm) => async (sql, params) => { const cl = await pool.connect();
@@ -126,6 +127,26 @@ try {
   r = await vw(`select admin_social_channels()`);
   T('上线场次按通道计数，没通道 = 0', r.ok && r.r.auto + r.r.club + r.r.manual === +(await one(`select count(*)::int n from venue_sessions where status='active'`)).n && r.r.none === 0, r);
   T('前台角色看不了', !(await anon(`select admin_social_channels()`)).ok);
+  // ---- 俱乐部资料检查 ----
+  await q(`delete from venue_suggestions where origin='machine'`);
+  const CS = (await one(`select id from venue_sources where venue_id=$1 and url='https://alpha-club.example.org'`, [V1])).id;
+  const club = async (x, id = CS) => svc(`select svc_social_club_report($1::jsonb)`, [JSON.stringify({ id, ...x })]);
+  await q(`update venues set contact_phone = '(03) 9000 0000', contact_email = null where id=$1`, [V1]);
+  const INFO = { email: 'secretary@alpha.example.org', social: 'https://www.facebook.com/alphanew', phone: '03 9000 0001', run: 'r1' };
+  r = await club(INFO); const cp = await pend();
+  T('和库里不一样的邮箱 / 社交 / 座机各提一条，带原值和运行号', r.ok && r.r.proposed === 3 && cp.length === 3 && cp.every(x => x.evidence.run === 'r1' && x.evidence.url === 'https://alpha-club.example.org')
+    && cp.some(x => x.changes.contact_phone?.old === '(03) 9000 0000'), { r, cp });
+  T('同样的值不再提', (await club(INFO)).r.proposed === 0);
+  T('个人邮箱、手机号不入库', (await club({ email: 'john.smith@gmail.com', phone: '0412 345 678' })).r.proposed === 0);
+  T('同一座机换个写法不算变化', (await club({ phone: '+61 3 9000 0000' })).r.proposed === 0);
+  T('不是俱乐部官网的来源不认', (await club({ email: 'info@x.example.org' }, SID === CS ? CS : (await one(`select id from venue_sources where url='https://facebook.com/alphaclub'`)).id)).r.proposed === 0);
+  await q(`insert into app_switches(key, is_on) values ('off_social_club', true)`);
+  T('开关 off_social_club：不提', (await club({ email: 'info@x.example.org' })).r.proposed === 0);
+  await q(`delete from app_switches where key='off_social_club'`);
+  await q(`delete from venue_suggestions where origin='machine'`);
+  await q(`update venues set contact_phone = null, website_url = null, social_url = null where id=$1`, [V1]);
+  await q(`delete from venue_sources where venue_id=$1 and url in ('https://alpha-club.example.org', 'https://facebook.com/alphaclub')`, [V1]);
+
   // ---- 座机补全 ----
   r = await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'], phone: '0412 345 678' });
   T('手机号一律不要', r.ok && (await pend()).length === 0, await pend());
