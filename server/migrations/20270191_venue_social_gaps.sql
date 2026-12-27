@@ -1,6 +1,6 @@
 -- 20270191 俱乐部活动抓取补漏（方案 §12.5 第 3 项）：连续 3 次失败含 error 进队列；原有事实消失进队列；提醒带新旧事实；
 --   排期带 had（原来有没有事实）和 retry（失败重试，脚本不把它算进心跳和过半告警）。可重复运行；只替换三个函数，不改表。
---   回退：换回 20270151_venue_social_pipeline 里的定义。
+--   回退：只单独执行 20270151 里这三个函数的定义（别重跑整个文件，会把后来收窄过的 social_watchable 放宽回去）。
 create or replace function svc_social_watch_due(p_limit int default 200) returns jsonb language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'url', z.url, 'kind', z.kind, 'venue', z.name, 'hash', z.content_hash, 'had', z.facts <> '[]'::jsonb, 'retry', z.fail_count > 0) order by z.next_fetch_at nulls first, z.id), '[]'::jsonb)
     from (select x.id, x.url, x.kind, x.content_hash, x.facts, x.fail_count, x.next_fetch_at, v.name from venue_sources x join venues v on v.id = x.venue_id

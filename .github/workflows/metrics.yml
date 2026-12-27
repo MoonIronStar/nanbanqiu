@@ -267,8 +267,8 @@ jobs:
         run: |
           w=$(TZ=Australia/Melbourne date +%G-W%V)
           if [ "$BAD" = true ]; then t="Club Social 来源检查出错 $w"; elif [ "$ALERT" = 1 ]; then t="Club Social 需要复核 $w"; else exit 0; fi
-          n=$(gh api -X GET search/issues -f q="repo:$GITHUB_REPOSITORY is:issue is:open in:title \"$t\"" --jq .total_count)
-          [ "$n" = 0 ] || { echo "本周已开过"; [ "$BAD" != true ]; exit; }
+          n=$(gh api -X GET search/issues -f q="repo:$GITHUB_REPOSITORY is:issue in:title \"$t\"" --jq .total_count)
+          [ "$n" = 0 ] || { echo "本周已开过（关掉的也算，不重开）"; [ "$BAD" != true ]; exit; }
           body="$(for f in stg prod; do if [ -f "$RUNNER_TEMP/$f.md" ]; then printf '### %s\n%s\n' "$f" "$(cat "$RUNNER_TEMP/$f.md")"; fi; done)"$'\n\n运行：'"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"$'\n\n处理办法见 docs/design/ClubSocial_数据流水线.md「运维手册」。@SMG562'
           gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" -f 'labels[]=owner-attention' >/dev/null || gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" >/dev/null
           [ "$BAD" != true ]
