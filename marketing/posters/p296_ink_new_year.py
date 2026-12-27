@@ -1,160 +1,325 @@
-import re
+import base64, io, math, random, re
 from pathlib import Path
-import math
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
 from lib import *
 
-META = dict(id=296, slug='ink-new-year', title='新年新气象', lines=['新年新气象', '第一场，球场见。'],
+META = dict(id=296, slug='ink-new-year', title='新年新气象', lines=['新年新气象', '二〇二七，球场见。'],
             style=['水墨', '节令'], tone='浅色', demo=False,
-            concept='水墨里的墨尔本清晨：一条路通向天际线，两边是一片片球场和大树，升起的红日是一颗网球；两个背拍的小人正走在路上。',
+            concept='水墨里的墨尔本清晨：雾中楼宇、一弯雅拉河、桥上电车、河上划艇，近处一棵老树，河岸球场两个小人正对拉。',
             use='元旦 / 新年祝福，朋友圈与小红书')
 
-INK, PAPER = '#232a33', '#f1eee8'
-HZ, F, CAM = 575, 900, 14
+# 书法标题字形轮廓：Ma Shan Zheng（SIL OFL），只嵌用到的字
+GLYPHS = {"新": "M218 241Q218 251 230 241Q232 237 236 234Q243 224 242.5 185.0Q242 146 245 129Q247 118 246.0 112.0Q245 106 238 95Q228 79 213 75Q204 72 199.5 73.5Q195 75 186 84Q168 101 167 148Q167 160 181.5 188.0Q196 216 209 228Q218 237 218 241ZM272 603Q274 606 286.0 605.5Q298 605 307 603Q314 600 328 590Q337 583 339.0 577.5Q341 572 341 553Q341 527 332.5 519.0Q324 511 312 516Q303 519 292.0 532.5Q281 546 280 552Q280 558 275 565Q271 570 269.5 585.0Q268 600 272 603ZM723 762Q733 775 735.5 775.0Q738 775 752.0 766.0Q766 757 780 749Q804 739 796 709Q794 701 789.5 695.5Q785 690 771 683L700 646L625 604Q597 589 577 576Q519 534 523 550Q525 555 521 555Q512 555 519 566Q520 568 523 571Q530 578 548.5 590.5Q567 603 576.0 611.5Q585 620 612.0 643.5Q639 667 656 685Q714 747 723 762ZM312 811Q312 820 317.5 821.5Q323 823 343 818Q360 814 369.0 807.5Q378 801 399 780Q422 758 424 743L427 727L446 729Q464 731 482 735Q494 736 499.0 734.0Q504 732 513 724Q542 700 529 682Q524 673 514.5 673.0Q505 673 505.0 669.5Q505 666 508 666Q512 666 520.0 651.0Q528 636 528 628Q528 615 514.5 595.5Q501 576 465 538Q440 514 449 513Q451 513 454 514Q464 516 520.0 520.0Q576 524 579.5 526.0Q583 528 583 544Q583 553 584.5 556.5Q586 560 592 560Q602 560 611.5 550.5Q621 541 626 526L634 492Q638 478 644.5 475.5Q651 473 667 478Q683 483 696.0 486.5Q709 490 711.5 496.0Q714 502 717.5 510.5Q721 519 718.5 523.5Q716 528 721.5 528.0Q727 528 734 536Q738 544 741.5 543.0Q745 542 768 530Q777 525 788 514Q795 508 800.0 507.0Q805 506 819 508Q838 512 858.5 510.5Q879 509 884 509Q895 508 904.5 488.5Q914 469 910 456Q907 448 895.5 435.0Q884 422 881 422Q878 422 859.5 430.5Q841 439 820 436Q804 432 800.0 429.5Q796 427 794 418Q791 404 789.0 311.5Q787 219 785 200Q780 157 778 70Q777 28 772.5 19.0Q768 10 768 -1Q768 -13 748 -59Q725 -112 723 -112Q721 -112 715 -114Q713 -116 712 -110Q708 -94 709 148Q711 413 707.5 416.5Q704 420 681.5 412.0Q659 404 650 396Q638 386 633 318Q631 295 622.5 262.0Q614 229 608 216Q597 195 564.5 154.0Q532 113 501 81Q479 59 447.0 39.5Q415 20 408 25Q404 30 411 34Q420 42 448.5 81.5Q477 121 477 127Q477 130 483 136Q490 141 488.5 146.0Q487 151 478 151Q468 151 456 165L431 194L419 208L418 192Q417 126 408 88Q397 33 387 33Q383 33 382.5 26.0Q382 19 369.0 1.5Q356 -16 350 -17Q344 -19 338.0 -4.5Q332 10 316.0 24.0Q300 38 300.0 43.0Q300 48 294.5 53.0Q289 58 290 77L291 96L311 104Q332 110 333 112Q338 118 343.5 185.0Q349 252 348 297Q348 301 345.0 301.5Q342 302 331 299Q314 295 306.5 289.5Q299 284 292.0 284.0Q285 284 274.0 274.0Q263 264 252 266Q230 269 215 283Q211 287 213 288Q218 290 217 298Q217 301 222.0 306.0Q227 311 242 318Q261 328 299.0 341.5Q337 355 346 355Q351 355 351.5 370.0Q352 385 358 408Q365 440 360.5 443.5Q356 447 327 434Q300 422 288.5 422.0Q277 422 261.0 414.5Q245 407 228 404Q203 400 176 372Q165 359 148.0 359.0Q131 359 123.5 368.5Q116 378 102.0 386.5Q88 395 88.0 406.5Q88 418 93.0 418.0Q98 418 104 423Q116 434 191 454Q317 485 336 494Q352 500 384.0 533.0Q416 566 425 586Q436 608 446.5 627.0Q457 646 459.5 660.5Q462 675 466.0 679.5Q470 684 464 687Q457 689 401.5 682.5Q346 676 337.0 672.5Q328 669 319.5 669.0Q311 669 305 664Q298 658 279.5 652.0Q261 646 256 648Q249 651 249 665Q249 675 252.0 679.0Q255 683 268 688Q287 695 315 705Q332 710 337.5 713.5Q343 717 341 720Q338 726 332.5 743.5Q327 761 319.5 780.5Q312 800 312 811ZM543 459Q470 466 413 457Q387 452 387 447Q387 445 395 443Q415 437 414 396Q413 375 415.5 372.5Q418 370 432 374Q450 381 474.5 381.5Q499 382 507 375Q520 368 525.0 356.0Q530 344 527 335Q521 316 488 321L459 326Q448 329 433 322Q422 318 420.0 314.5Q418 311 418 299Q418 282 416 268Q414 259 414.5 258.0Q415 257 421.0 262.0Q427 267 430.5 267.0Q434 267 447 261Q462 253 475 253Q488 253 500.0 249.0Q512 245 512 240Q512 235 520 219L527 204L537 224Q546 243 555 298Q574 419 570 429Q568 436 565 446Q564 454 560.5 456.0Q557 458 543 459Z", "年": "M553 744Q562 744 567.0 749.0Q572 754 596.5 753.5Q621 753 645 747Q679 740 685.5 717.5Q692 695 665 682Q655 676 638 682Q622 684 594.0 684.0Q566 684 538.5 680.5Q511 677 511 673Q511 671 528 659Q545 647 555.5 626.0Q566 605 566 584Q566 561 569.5 557.0Q573 553 590 549Q639 536 647.5 531.0Q656 526 656 507Q656 488 647.0 481.5Q638 475 610 475Q579 474 575 472Q567 466 565 385L564 361H590Q794 367 802 371Q812 376 827.0 377.0Q842 378 849 373Q859 368 878 360Q897 354 910.5 344.5Q924 335 924.0 328.0Q924 321 918.0 309.0Q912 297 906 293Q901 288 874.5 289.5Q848 291 842.5 296.5Q837 302 766.0 304.5Q695 307 659 304Q615 300 590 299L564 298L562 212Q560 125 557.0 120.5Q554 116 552.0 57.0Q550 -2 544.5 -22.5Q539 -43 539.0 -55.5Q539 -68 533.0 -72.5Q527 -77 527.0 -82.0Q527 -87 515 -101L504 -114L494 -105Q483 -93 479.5 -49.5Q476 -6 476 157L477 289L450 287Q400 282 323 268Q281 261 260.0 258.0Q239 255 218.5 246.0Q198 237 191.5 237.0Q185 237 165 224Q148 211 138.5 211.5Q129 212 115 225Q103 236 95 240Q79 245 76.0 256.5Q73 268 87 276Q119 290 142 294Q160 297 183.0 304.5Q206 312 245.5 318.0Q285 324 294 328L303 331L301 446Q299 561 303 566Q316 581 349 559Q363 549 365.5 544.5Q368 540 369 523Q370 500 373.5 500.0Q377 500 404.5 509.5Q432 519 454.5 524.0Q477 529 478.0 533.0Q479 537 483.5 592.0Q488 647 493.0 653.0Q498 659 501 667Q503 672 498 672Q494 671 457 662Q436 658 430.0 658.0Q424 658 412 666Q403 670 395.5 677.0Q388 684 385.0 690.0Q382 696 385 697Q400 707 467.5 725.5Q535 744 553 744ZM381 476Q380 485 374 488Q371 489 370.0 455.5Q369 422 371.0 386.5Q373 351 377 347Q382 342 427.0 346.5Q472 351 475.5 353.0Q479 355 479 406V457H469Q458 457 446.5 449.0Q435 441 426 441Q417 441 399.5 455.0Q382 469 381 476ZM328 807Q329 812 332.5 817.5Q336 823 354 821Q369 820 379.0 812.5Q389 805 402 784L414 768L405 752Q397 734 384 718L335 654Q299 606 295.0 606.0Q291 606 278 594Q271 585 248.5 570.0Q226 555 223 555Q221 555 202 543Q166 517 150 520Q147 522 147 524Q147 528 178 563Q202 587 228.0 619.5Q254 652 258 661Q270 687 297 730Q314 756 319.5 769.0Q325 782 328 807Z", "气": "M476 432Q530 439 532.0 441.5Q534 444 542.0 441.5Q550 439 559.5 439.0Q569 439 577 421L585 403L576 372Q568 341 564 329Q558 308 561.0 248.0Q564 188 573 170Q576 163 576 156Q576 151 592.5 127.0Q609 103 620 92Q630 82 650.0 72.0Q670 62 681 55Q693 46 716.5 40.0Q740 34 752 38Q785 43 807 68Q816 78 822.5 94.5Q829 111 845 166Q855 198 861 172Q865 155 865 124Q865 94 866.5 85.0Q868 76 874 69Q897 41 902 10Q904 -2 898.5 -14.5Q893 -27 893 -34Q893 -49 875.5 -69.5Q858 -90 836 -100Q822 -107 812.0 -108.5Q802 -110 777 -110Q738 -110 714 -101Q687 -91 653.5 -72.5Q620 -54 606 -42Q590 -28 580 -23Q564 -12 543 24Q517 68 498 115L487 146Q481 157 479 215Q475 299 494 365Q498 380 493 383Q488 388 465.5 385.5Q443 383 424 377Q404 371 380 367Q355 363 315.0 345.5Q275 328 260 315Q252 309 239 301L212 284Q198 275 185 276Q172 278 168.5 282.0Q165 286 163 301Q160 317 170 327Q178 335 231.5 363.0Q285 391 291 391Q295 391 315 399Q344 412 476 432ZM430 585Q447 588 461.0 594.5Q475 601 494.5 600.5Q514 600 520 593Q528 585 531 562Q532 546 531.0 542.0Q530 538 522 531Q511 522 498 525Q488 527 460.5 521.5Q433 516 418 510Q373 488 358.0 484.5Q343 481 329 490Q317 497 315 511Q312 529 314.0 534.5Q316 540 328 548Q341 557 376.5 570.0Q412 583 430 585ZM508 756Q522 761 526 755Q529 751 539 751Q550 751 561.5 744.0Q573 737 575 729Q577 719 575 697Q574 677 563.5 671.0Q553 665 516 664Q488 663 477.0 661.0Q466 659 447 649Q418 635 411 635Q396 635 375 654Q364 665 363.5 682.0Q363 699 374 705Q388 714 417.5 724.5Q447 735 465 738Q490 743 496.5 748.5Q503 754 508 756ZM302 816Q313 823 343 803Q366 788 371.5 778.0Q377 768 372 755Q367 741 352.0 724.0Q337 707 312 670Q289 639 261.0 609.0Q233 579 214 565Q193 550 136 494Q112 471 104.5 471.0Q97 471 97.0 472.5Q97 474 135.5 526.5Q174 579 193 608L232 668Q252 700 252.0 701.5Q252 703 263.5 722.0Q275 741 282 766Q296 812 302 816Z", "象": "M387 821Q402 826 424 808Q437 796 440.5 796.0Q444 796 444 789Q444 781 454.0 780.5Q464 780 476 786Q490 794 502.0 792.0Q514 790 534 776Q590 741 584 725Q581 717 582 713Q585 705 566.5 694.0Q548 683 528 679Q513 677 502.5 667.5Q492 658 462.5 642.0Q433 626 433 624Q440 623 485.5 623.5Q531 624 585.0 625.5Q639 627 640 629Q644 630 657.5 632.5Q671 635 699.0 621.0Q727 607 734 607Q743 607 752.0 595.0Q761 583 761 572Q761 558 757.0 555.5Q753 553 753.0 547.0Q753 541 740.0 525.5Q727 510 724 510Q719 510 719.0 503.0Q719 496 715 493Q710 491 703.0 474.5Q696 458 696 450Q696 443 684.0 431.5Q672 420 672.0 415.0Q672 410 668.5 410.0Q665 410 658.5 398.5Q652 387 644.5 387.0Q637 387 637.0 379.5Q637 372 631.5 372.0Q626 372 626.0 355.0Q626 338 614.0 326.5Q602 315 592.0 313.0Q582 311 567.0 299.5Q552 288 531.0 275.0Q510 262 510 260Q510 255 547.5 226.5Q585 198 620 176Q648 158 695.5 137.5Q743 117 757 117Q764 117 768.5 111.5Q773 106 788 102Q806 96 836.0 81.0Q866 66 867 60Q870 55 863.0 47.0Q856 39 850 41Q844 43 809.5 29.0Q775 15 769 10Q754 -7 725.5 -4.5Q697 -2 663 18Q636 36 631 36Q626 36 606.0 52.0Q586 68 578 77Q568 90 546.0 107.5Q524 125 504.0 147.0Q484 169 479.5 165.5Q475 162 477.0 120.5Q479 79 475 55L468 12Q464 -3 453.0 -33.0Q442 -63 436 -73Q429 -83 406.0 -99.0Q383 -115 375.0 -115.0Q367 -115 362.5 -106.5Q358 -98 355.5 -95.5Q353 -93 345 -81Q339 -72 322.5 -62.5Q306 -53 298 -53Q294 -53 294.0 -49.5Q294 -46 276.0 -37.5Q258 -29 248.5 -11.5Q239 6 243.5 8.5Q248 11 247 15Q245 25 250 24Q253 23 262 17Q278 5 289.0 1.5Q300 -2 321 -2Q348 -2 364.5 9.0Q381 20 397 51Q404 67 410.5 94.0Q417 121 417.5 138.5Q418 156 412 159Q404 159 357 116Q343 101 296 70L240 32Q178 -11 178 5Q178 8 198 26Q225 53 265.5 97.0Q306 141 316 155Q329 173 333 177Q366 206 373 222Q374 224 372 224Q372 224 370 223Q331 200 273 154Q239 126 200.0 99.5Q161 73 151 72Q138 71 135.0 69.0Q132 67 132 71Q132 75 154.5 97.5Q177 120 206 140Q238 164 261 189L316 246Q362 293 366 279Q368 275 373.0 275.0Q378 275 384.0 263.0Q390 251 388 246Q386 241 392.5 241.0Q399 241 397 251Q393 263 382.0 275.0Q371 287 359.0 292.5Q347 298 341.5 296.5Q336 295 321 280Q311 270 290.5 257.0Q270 244 262 235Q238 213 190 181Q157 160 155 170Q155 182 227 252Q313 335 339 376Q349 391 356 400Q363 405 363.0 406.5Q363 408 358 409Q351 411 325 392L297 374L283 381L267 386V369Q267 356 265.5 354.0Q264 352 256 354Q247 356 239.0 362.5Q231 369 231 374Q231 378 227.0 380.5Q223 383 217.5 399.0Q212 415 207.0 428.5Q202 442 202.0 447.0Q202 452 188 488Q176 516 176.5 528.5Q177 541 191 544Q200 546 205 551Q213 561 335 600Q357 607 368 622Q387 649 417 680Q432 695 446.0 716.5Q460 738 459 743Q458 753 447.0 756.0Q436 759 429.0 752.5Q422 746 417.0 746.0Q412 746 393 726Q336 668 312 658Q300 652 286.5 641.5Q273 631 269.5 631.0Q266 631 245.5 617.0Q225 603 223 603Q216 603 241 636Q244 639 246 641Q260 659 296.5 697.0Q333 735 333.0 738.5Q333 742 343.5 758.5Q354 775 358 789Q366 812 387 821ZM612 577Q600 580 530.0 581.5Q460 583 459 581Q458 579 458.5 553.0Q459 527 460 516Q460 512 469 511Q533 508 533 489Q533 484 538.5 482.0Q544 480 544 463Q544 452 542.0 448.5Q540 445 530 440Q514 432 488 432Q452 434 409 422Q399 419 397.5 417.0Q396 415 400 410Q406 404 406.0 400.5Q406 397 411.0 391.0Q416 385 418.5 373.0Q421 361 411.5 352.5Q402 344 399 344Q388 344 398 338Q402 335 409 333Q419 330 436.0 317.0Q453 304 453 299Q453 283 481 309Q507 331 518 353Q532 379 536.0 385.5Q540 392 546 396Q556 403 565 400Q573 399 574.0 401.5Q575 404 575 424Q574 450 583.5 470.0Q593 490 597.5 494.5Q602 499 602.0 506.0Q602 513 608.0 518.0Q614 523 614.0 532.5Q614 542 620 553Q626 565 624.0 569.5Q622 574 612 577ZM365 552Q367 564 361 564Q353 564 305 547Q270 534 247.5 520.5Q225 507 225 497Q225 488 240 455Q244 448 244.0 445.0Q244 442 247 431Q250 424 251.5 423.5Q253 423 260 429Q267 436 296.5 450.0Q326 464 343 470L357 475L359 508Q363 540 365 552Z"}
+
+S = 2                                   # 2 倍绘制
+CW, CH = W * S, H * S
+PAPER = (242, 238, 229)
+INK, BLUE, WARM = (28, 33, 40), (72, 90, 108), (128, 108, 88)
+rng = np.random.default_rng(296)
 
 
-def pt(x, y, z):
-    """世界坐标（米：横向 x、高度 y、纵深 z）→ 画面。"""
-    return 540 + F * x / z, HZ + F * (CAM - y) / z
+def noise(cell, oct=4):
+    """分形值噪声，-1..1。"""
+    out, amp, tot = np.zeros((CH, CW), np.float32), 1.0, 0.0
+    for _ in range(oct):
+        c = max(1, int(cell))
+        a = rng.random((CH // c + 3, CW // c + 3)).astype(np.float32)
+        im = Image.fromarray(a, 'F').resize(((CW // c + 3) * c, (CH // c + 3) * c), Image.BICUBIC)
+        out += amp * (np.asarray(im)[:CH, :CW] - .5) * 2
+        tot += amp
+        amp *= .55
+        cell /= 2.2
+    return out / tot
 
 
-def seg(a, b, w, col, op=1, extra=''):
-    return (f'<line x1="{a[0]:.1f}" y1="{a[1]:.1f}" x2="{b[0]:.1f}" y2="{b[1]:.1f}" stroke="{col}" '
-            f'stroke-width="{w:.1f}" opacity="{op:.2f}" stroke-linecap="round" {extra}/>')
+class Painter:
+    def __init__(self):
+        self.img = np.ones((CH, CW, 3), np.float32) * np.array(PAPER, np.float32)
+        self.nx, self.ny = noise(90), noise(90)
+        self.fx, self.fy = noise(14, 3), noise(14, 3)
+        self.cloud, self.grain = noise(220), noise(5, 2)
+        self.yy, self.xx = np.mgrid[0:CH, 0:CW].astype(np.float32)
+
+    def lay(self, mask, col, a):
+        """正片叠底上墨。mask 0..1。"""
+        m = np.clip(mask * a, 0, 1)[..., None]
+        self.img = self.img * (1 - m) + self.img * (np.array(col, np.float32) / 255) * m
+
+    def wash(self, pts, col, a, rough=26, fine=4, blur=2.0, edge=.5, mott=.45, top=None, bot=None):
+        """一遍淡墨：毛边 + 水渍积边 + 浓淡不匀。top/bot=(y0,y1) 在两高度间渐隐。"""
+        m = Image.new('L', (CW, CH), 0)
+        ImageDraw.Draw(m).polygon([(x * S, y * S) for x, y in pts], fill=255)
+        a_ = np.asarray(m)
+        ix = np.clip(self.xx + (self.nx * rough + self.fx * fine) * S, 0, CW - 1).astype(np.int32)
+        iy = np.clip(self.yy + (self.ny * rough + self.fy * fine) * S, 0, CH - 1).astype(np.int32)
+        d = Image.fromarray(a_[iy, ix])
+        v = np.asarray(d.filter(ImageFilter.GaussianBlur(blur * S)), np.float32) / 255
+        wide = np.asarray(d.filter(ImageFilter.GaussianBlur((blur + 5) * S)), np.float32) / 255
+        v = v + edge * np.clip(v - wide, 0, 1) * 1.6
+        v *= 1 + mott * self.cloud + .16 * self.grain
+        if top:
+            v *= np.clip((self.yy / S - top[0]) / (top[1] - top[0]), 0, 1)
+        if bot:
+            v *= np.clip((bot[1] - self.yy / S) / (bot[1] - bot[0]), 0, 1)
+        self.lay(np.clip(v, 0, 1), col, a)
+
+    def strokes(self, fn, col, a, blur=.5, dry=0.0):
+        """fn(draw, S) 在蒙版上画线；dry>0 时按纸纹抠出飞白。"""
+        m = Image.new('L', (CW, CH), 0)
+        fn(ImageDraw.Draw(m), S)
+        v = np.asarray(m.filter(ImageFilter.GaussianBlur(blur * S)), np.float32) / 255
+        v *= 1 + .2 * self.grain
+        if dry:
+            v *= np.clip(1 - dry * np.clip(self.grain * 2.4 + .3, 0, 1), 0, 1)
+        self.lay(np.clip(v, 0, 1), col, a)
 
 
-def poly(pts, fill, op=1, extra=''):
-    return f'<path d="M{" L".join(f"{x:.1f},{y:.1f}" for x, y in pts)}Z" fill="{fill}" opacity="{op:.2f}" {extra}/>'
+def bez(p0, p1, p2, p3, n=60):
+    return [tuple((1 - t) ** 3 * p0[i] + 3 * (1 - t) ** 2 * t * p1[i] + 3 * (1 - t) * t * t * p2[i] + t ** 3 * p3[i] for i in (0, 1))
+            for t in (k / n for k in range(n + 1))]
 
 
-def wash(cx, cy, rx, ry, op, col=INK, f='wash'):
-    return f'<ellipse cx="{cx:.0f}" cy="{cy:.0f}" rx="{rx:.0f}" ry="{ry:.0f}" fill="{col}" opacity="{op:.2f}" filter="url(#{f})"/>'
+def brush(d, pts, w0, w1, hairs=None):
+    """毛笔一笔：一束笔毛，各自略偏、偶尔断开。"""
+    hairs = hairs or max(3, int(w0 * 1.3))
+    for _ in range(hairs):
+        off, ph = random.uniform(-.5, .5), random.uniform(0, 6)
+        tone = random.randint(150, 255)
+        line = []
+        for i, (x, y) in enumerate(pts):
+            t = i / (len(pts) - 1)
+            a, b = pts[max(0, i - 1)], pts[min(len(pts) - 1, i + 1)]
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            L = math.hypot(dx, dy) or 1
+            w = w0 + (w1 - w0) * t
+            o = off * w + math.sin(t * 9 + ph) * .5
+            line.append(((x - dy / L * o) * S, (y + dx / L * o) * S))
+        cut = len(line) if random.random() > .3 else random.randint(len(line) // 2, len(line))
+        d.line(line[:cut], fill=tone, width=max(1, int((w0 + w1) / 2 / hairs * 2.6 * S)), joint='curve')
 
 
-def tree(x, y, r, op):
-    """墨色大树：几团晕染叠出树冠，近处浓。(x,y) 树根。"""
-    s = seg((x, y), (x + r * .05, y - r * 1.1), max(1, r * .1), INK, op * .8, 'filter="url(#edge)"')
-    for _ in range(7):
-        s += wash(x + random.uniform(-.7, .7) * r, y - r * 1.3 + random.uniform(-.55, .45) * r,
-                  r * random.uniform(.38, .7), r * random.uniform(.32, .55), op * random.uniform(.3, .55))
-    for _ in range(110):                       # 点叶
-        ang, d = random.uniform(0, 6.283), random.random() ** .5
-        lx, ly = x + math.cos(ang) * d * r * 1.05, y - r * 1.3 + math.sin(ang) * d * r * .75
-        s += (f'<ellipse cx="{lx:.1f}" cy="{ly:.1f}" rx="{r * random.uniform(.05, .11):.1f}" ry="{r * random.uniform(.025, .05):.1f}" '
-              f'transform="rotate({random.uniform(-40, 40):.0f} {lx:.1f} {ly:.1f})" fill="{INK}" opacity="{op * random.uniform(.35, .75):.2f}"/>')
-    for dx in (-.45, .4):
-        s += seg((x + r * .03, y - r * .6), (x + dx * r, y - r * 1.25), max(.6, r * .045), INK, op * .7, 'filter="url(#edge)"')
-    return s
+def blob(cx, cy, rx, ry, n=18, j=.35):
+    return [(cx + math.cos(i / n * 6.283) * rx * random.uniform(1 - j, 1 + j),
+             cy + math.sin(i / n * 6.283) * ry * random.uniform(1 - j, 1 + j)) for i in range(n)]
 
 
-def court(cx, z0, detail):
-    """一片场：中心横向 cx 米、近底线 z0 米。"""
-    g = lambda x, z: pt(cx + x, 0, z)
-    n, far = z0, z0 + 23.8
-    mid = (n + far) / 2
-    near = min(1, max(.15, 34 / mid))
-    s = poly([g(-7, n - 2.5), g(7, n - 2.5), g(7, far + 2.5), g(-7, far + 2.5)], '#56646d', .10 + .24 * near, 'filter="url(#edge)"')
-    s += poly([g(-5.5, n), g(5.5, n), g(5.5, far), g(-5.5, far)], '#3f5058', .08 + .22 * near, 'filter="url(#edge)"')
-    lines = [(x, n, x, far) for x in (-5.5, -4.1, 4.1, 5.5)] + [(-5.5, n, 5.5, n), (-5.5, far, 5.5, far),
-             (-4.1, mid - 6.4, 4.1, mid - 6.4), (-4.1, mid + 6.4, 4.1, mid + 6.4), (0, mid - 6.4, 0, mid + 6.4)]
-    for x1, z1, x2, z2 in lines:
-        s += seg(g(x1, z1), g(x2, z2), max(.7, 80 / mid), '#fbfaf6', .5 + .45 * near, 'filter="url(#fine)"')
-    a, b = pt(cx - 6.2, 1.1, mid), pt(cx + 6.2, 1.1, mid)
-    s += poly([a, b, g(6.2, mid), g(-6.2, mid)], 'url(#mesh)', .3 + .5 * near)
-    s += seg(a, b, max(1, 90 / mid), '#fbfaf6') + seg(a, b, max(.5, 30 / mid), INK, .6)
-    if detail:
-        for side, col in ((-1, '#37505c'), (1, '#b9503a')):
-            x, z = cx + random.uniform(-3, 3), mid + side * random.uniform(7, 10)
-            s += person(x, z, col, -side)
-    return s
+def ridge(x0, x1, base, h, step=46):
+    pts, x = [(x0, base)], x0
+    while x < x1:
+        pts.append((x, base - h * (.35 + .65 * abs(math.sin(x * .006 + 1.3))) * random.uniform(.75, 1)))
+        x += step * random.uniform(.6, 1.3)
+    return pts + [(x1, base - h * .3), (x1, base + 60), (x0, base + 60)]
 
 
-def world():
-    s = ''
-    for z0 in (150, 115, 84, 55, 27):          # 由远到近：左右各两列球场，场间种树
-        for k in (1, 0):
-            for side in (-1, 1):
-                s += court(side * (11 + k * 17), z0, k == 0 and z0 < 90)
-        for i in range(22):
-            side = random.choice((-1, 1))
-            x, z = side * random.choice((19.5, 36.5, 40, 45)) + random.uniform(-2, 2), z0 + random.uniform(-4, 25)
-            px, py = pt(x, 0, z)
-            if -60 < px < W + 60:
-                s += tree(px, py, F * 2.4 / z, min(.9, 30 / z + .12))
-    z = 18
-    while z < 260:                             # 中间的路
-        s += seg(pt(-1.9, 0, z), pt(1.9, 0, z), max(.8, 55 / z), '#77746f', max(.08, .34 - z / 700), 'filter="url(#edge)"')
-        z *= 1.06
-    for x in (-2.7, 2.7):
-        s += seg(pt(x, 0, 18), pt(x, 0, 300), 2, '#6b6e72', .22, 'filter="url(#edge)"')
-    return s
+def leaves(p, cx, cy, rx, ry, n, col, a, size=9):
+    """一簇垂叶（桉树）：细长叶片向下披。"""
+    def f(d, S):
+        for _ in range(n):
+            r, t = random.random() ** .6, random.uniform(0, 6.283)
+            x, y = cx + math.cos(t) * r * rx, cy + math.sin(t) * r * ry
+            L, ang = size * random.uniform(.7, 1.7), math.pi / 2 + random.uniform(-.75, .75)
+            ex, ey = math.cos(ang) * L, math.sin(ang) * L
+            px, py = -ey * .17, ex * .17
+            d.polygon([(v * S) for q in ((x, y), (x + ex * .5 + px, y + ey * .5 + py), (x + ex, y + ey),
+                                         (x + ex * .5 - px, y + ey * .5 - py)) for v in q], fill=random.randint(120, 255))
+    p.strokes(f, col, a, blur=.6)
 
 
-def skyline(base):
-    """远处的墨尔本：高楼、艺术中心尖塔、弗林德斯街站穹顶。"""
-    s = '<g fill="url(#mt)" opacity=".5" filter="url(#edge)">'
-    for x, w, h in ((150, 26, 46), (182, 20, 78), (208, 34, 58), (252, 18, 100), (276, 30, 68), (318, 24, 44),
-                    (728, 30, 52), (766, 16, 118), (790, 34, 74), (832, 22, 92), (862, 40, 50)):
-        s += f'<rect x="{x}" y="{base - h}" width="{w}" height="{h + 8}"/>'
-    s += f'<path d="M352,{base}L372,{base - 40}L379,{base - 124}L386,{base - 40}L406,{base}Z"/>'
-    s += f'<path d="M660,{base}v-34h10q22,-40 44,0h10v34Z"/><rect x="690" y="{base - 72}" width="4" height="20"/>'
-    return s + '</g>'
+def paint():
+    random.seed(296)
+    p = Painter()
+    # 天光：红日周围一点暖气
+    p.wash(blob(712, 430, 330, 190, 30, .2), (240, 180, 130), .30, rough=60, blur=60, edge=0)
+    # 远山两层
+    p.wash(ridge(-40, 1120, 650, 105, 70), BLUE, .17, rough=34, blur=3, bot=(560, 660))
+    p.wash(ridge(-40, 1120, 678, 62, 44), BLUE, .24, rough=24, blur=2, bot=(622, 690))
+    # 城市：雾中楼宇，两遍浓淡，下半化进雾里
+    for x, w, h, a in ((228, 30, 70, .2), (262, 22, 126, .3), (290, 40, 92, .22), (338, 24, 168, .34), (368, 34, 104, .24),
+                       (408, 20, 136, .28), (434, 46, 78, .2), (516, 26, 60, .18), (548, 18, 104, .26), (572, 34, 66, .18),
+                       (150, 34, 48, .16), (188, 26, 62, .16), (622, 24, 44, .14)):
+        base = 690
+        top = random.choice(([(0, 0), (.6, -5), (1, 3)], [(0, 6), (.5, -12), (1, 6)], [(0, -6), (1, 8)], [(0, 0), (.35, 0), (.35, -14), (.7, -14), (.7, 0), (1, 0)]))
+        p.wash([(x + w * u, base - h + v) for u, v in top] + [(x + w, base), (x, base)], (48, 62, 80), a * 1.35,
+               rough=4, fine=2, blur=.9, edge=.7, mott=.55, bot=(base - h * .42, base + 4))
+    p.strokes(lambda d, S: (brush(d, [(478, 680), (484, 590), (487, 505)], 10, .9), brush(d, [(462, 682), (481, 610)], 3, 1),
+                            brush(d, [(504, 682), (487, 610)], 3, 1)), INK, .56, blur=.5)      # 艺术中心尖塔
+    p.wash([(88, 682), (88, 650), (100, 640), (112, 628), (124, 640), (136, 650), (176, 654), (176, 682)], INK, .34, rough=3, fine=2, blur=.8, bot=(652, 694))
+    # 雾：用纸色盖一层
+    for cx, cy, rx, ry in ((300, 694, 330, 20), (760, 672, 300, 24), (90, 704, 200, 20)):
+        m = Image.new('L', (CW, CH), 0)
+        ImageDraw.Draw(m).ellipse([(cx - rx) * S, (cy - ry) * S, (cx + rx) * S, (cy + ry) * S], fill=255)
+        k = np.asarray(m.filter(ImageFilter.GaussianBlur(14 * S)), np.float32)[..., None] / 255 * .9
+        p.img = p.img * (1 - k) + np.array(PAPER, np.float32) * k
+    # 雅拉河两岸（河是留白）
+    left = bez((-40, 725), (260, 722), (520, 765), (430, 850)) + bez((430, 850), (340, 930), (80, 960), (-40, 1080))
+    p.wash(left, BLUE, .19, rough=20, blur=2.4, edge=.8, bot=(830, 1100))
+    right = bez((1120, 712), (800, 712), (560, 730), (590, 800)) + bez((590, 800), (640, 890), (520, 1000), (385, 1180)) + [(1120, 1180)]
+    p.wash(right, (96, 104, 98), .15, rough=18, blur=2.2, edge=.9, bot=(950, 1190))
+    # 两岸树带：一棵棵小树（细干 + 横点叶团），有疏密浓淡
+    def grove(x, y, h, a):
+        p.strokes(lambda d, S: brush(d, [(x, y + 2), (x + random.uniform(-2, 2), y - h * .75)], max(1.2, h * .07), .6), INK, a, blur=.4)
+        p.wash(blob(x, y - h * .7, h * .34, h * .28), BLUE, a * .3, rough=7, fine=4, blur=2.5, edge=.3)
 
+        def dots(d, S):
+            for _ in range(int(h * 2.6)):
+                t, r = random.uniform(0, 6.283), random.random() ** .6
+                dx, dy = x + math.cos(t) * r * h * .38, y - h * .7 + math.sin(t) * r * h * .34
+                rx, ry = random.uniform(1.4, 3.6), random.uniform(.8, 1.8)
+                d.ellipse([(dx - rx) * S, (dy - ry) * S, (dx + rx) * S, (dy + ry) * S], fill=random.randint(110, 255))
+        p.strokes(dots, INK, a, blur=.45)
+    for x0, x1, y, h, a in ((150, 300, 730, 30, .36), (330, 420, 738, 20, .26), (668, 790, 728, 34, .42), (868, 1100, 722, 46, .56),
+                            (790, 870, 735, 24, .28), (1000, 1100, 860, 72, .68), (-10, 90, 792, 40, .34)):
+        x = x0
+        while x < x1:
+            hh = h * random.uniform(.6, 1.25)
+            grove(x, y + random.uniform(-6, 6), hh, a * random.uniform(.6, 1.15))
+            x += hh * random.uniform(.38, .95)
+    grove(1052, 1012, 104, .8)
+    grove(1006, 946, 64, .55)
+    grove(636, 928, 40, .42)
+    # 桥与电车
+    def bridge(d, S):
+        brush(d, [(x, 766 - 9 * math.sin((x - 300) / 400 * math.pi)) for x in range(318, 664, 8)], 6, 5)
+        brush(d, [(x, 754 - 9 * math.sin((x - 300) / 400 * math.pi)) for x in range(322, 660, 8)], 1.6, 1.4)
+        for i in range(5):
+            x = 350 + i * 62
+            brush(d, bez((x, 786), (x + 4, 756), (x + 52, 756), (x + 58, 786), 24), 3.2, 3)
+            brush(d, [(x, 764), (x + 1, 792)], 5, 6)
+    p.strokes(bridge, INK, .66, blur=.45, dry=.25)
+    y = 741
+    p.wash([(520, y - 14), (584, y - 14), (586, y + 5), (518, y + 5)], (58, 92, 74), .9, rough=1, fine=1, blur=.4, edge=.4)
+    p.strokes(lambda d, S: [d.rectangle([(526 + i * 9) * S, (y - 10) * S, (531 + i * 9) * S, (y - 3) * S], fill=255) for i in range(6)], (245, 238, 222) if False else INK, .5, blur=.2)
+    p.wash([(522, y - 19), (582, y - 19), (586, y - 14), (518, y - 14)], (224, 208, 170), .7, rough=.6, fine=.6, blur=.3, edge=.2, mott=.1)
+    p.strokes(lambda d, S: brush(d, [(552, y - 19), (562, y - 32)], 1.4, 1), INK, .7)
+    # 水纹
+    def water(d, S):
+        for x, yy, L in ((150, 842, 90), (232, 858, 50), (350, 818, 66), (100, 900, 60), (300, 905, 110), (210, 985, 130),
+                         (120, 1040, 70), (380, 965, 40), (180, 1105, 90), (90, 1150, 46)):
+            brush(d, bez((x, yy), (x + L * .3, yy - 2.5), (x + L * .7, yy + 2), (x + L, yy - 1), 30), 2.4, .5)
+    p.strokes(water, BLUE, .4, blur=.5, dry=.4)
+    # 桥影
+    for i in range(5):
+        p.wash(blob(381 + i * 62, 806, 24, 5), BLUE, .16, rough=5, blur=3, edge=0)
+    # 划艇：雅拉河上的晨练
+    bx, by = 252, 940
+    p.strokes(lambda d, S: (brush(d, bez((bx - 62, by - 4), (bx - 24, by + 8), (bx + 28, by + 8), (bx + 70, by - 6)), 7, 3),
+                            brush(d, [(bx, by), (bx - 3, by - 17)], 8, 5), d.ellipse([(bx - 9) * S, (by - 31) * S, (bx + 1) * S, (by - 21) * S], fill=255),
+                            brush(d, [(bx - 2, by - 12), (bx + 30, by + 14)], 1.6, 1.4), brush(d, [(bx - 2, by - 12), (bx - 32, by - 22)], 1.4, 1.2)), INK, .82, blur=.35)
+    p.strokes(lambda d, S: [brush(d, [(bx - 34 + k * 9, by + 16 + k * 7), (bx + 30 - k * 8, by + 16 + k * 7)], 2, .5) for k in range(3)], BLUE, .3, blur=1)
+    # 河岸球场：一小块淡赭，白线留白
+    A, B, C_, D = (672, 938), (900, 930), (1010, 1070), (660, 1086)
 
-def person(x, z, coat, flip=1):
-    """背着球拍往场里走的小人（背影）。"""
-    fx, fy = pt(x, 0, z)
-    k = F / z / 36 * 1.2
-    return f'''<ellipse cx="{fx:.0f}" cy="{fy + 2:.0f}" rx="{24 * k:.0f}" ry="{5 * k:.0f}" fill="{INK}" opacity=".22" filter="url(#soft)"/>
-<g transform="translate({fx:.1f} {fy:.1f}) scale({k * flip:.3f} {k:.3f})" filter="url(#fine)">
- <path d="M-5,-30L-9,0M5,-30L8,-3" stroke="{INK}" stroke-width="6" stroke-linecap="round"/>
- <path d="M-13,-28Q-15,-60 0,-62Q15,-60 13,-28Z" fill="{coat}"/>
- <circle cy="-71" r="9.5" fill="{INK}"/>
- <g transform="translate(5 -42) rotate(32)"><ellipse cy="-24" rx="11" ry="15" fill="{PAPER}" fill-opacity=".55" stroke="{INK}" stroke-width="3.2"/>
-  <path d="M-6,-24h12M0,-36v24" stroke="{INK}" stroke-width=".9"/><path d="M0,-9V16" stroke="{INK}" stroke-width="5" stroke-linecap="round"/></g>
-</g>'''
+    def q(u, v):
+        top = (A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u)
+        bot = (D[0] + (C_[0] - D[0]) * u, D[1] + (C_[1] - D[1]) * u)
+        k = v * (.62 + .38 * v)
+        return (top[0] + (bot[0] - top[0]) * k, top[1] + (bot[1] - top[1]) * k)
+    p.wash([q(-.1, -.12), q(1.1, -.12), q(1.08, 1.12), q(-.08, 1.12)], (168, 108, 72), .34, rough=22, blur=5, edge=1.1, mott=.6)
+    lines = [((0, 0), (1, 0)), ((0, 1), (1, 1)), ((0, 0), (0, 1)), ((1, 0), (1, 1)), ((.125, 0), (.125, 1)), ((.875, 0), (.875, 1)),
+             ((.125, .23), (.875, .23)), ((.125, .77), (.875, .77)), ((.5, .23), (.5, .77))]
+    m = Image.new('L', (CW, CH), 0)
+    for a_, b_ in lines:
+        ImageDraw.Draw(m).line([tuple(v * S for v in q(*a_)), tuple(v * S for v in q(*b_))], fill=255, width=int(2.3 * S))
+    k = np.asarray(m.filter(ImageFilter.GaussianBlur(.5 * S)), np.float32)[..., None] / 255 * .92
+    k *= np.clip(1 + p.grain[..., None] * .5, 0, 1)
+    p.img = p.img * (1 - k) + np.array((250, 247, 240), np.float32) * k
+    n0, n1 = q(-.04, .5), q(1.04, .5)
 
+    def net(d, S):
+        brush(d, [(n0[0], n0[1] - 15), ((n0[0] + n1[0]) / 2, n0[1] - 14), (n1[0], n1[1] - 15)], 2, 2)
+        for x_, y_ in (n0, n1):
+            brush(d, [(x_, y_ - 19), (x_, y_ + 2)], 3, 3)
+        for i in range(1, 44):
+            t = i / 44
+            x_, y_ = n0[0] + (n1[0] - n0[0]) * t, n0[1] + (n1[1] - n0[1]) * t
+            d.line([x_ * S, (y_ - 13) * S, x_ * S, (y_ - 1) * S], fill=90, width=1)
+    p.strokes(net, INK, .75, blur=.3)
 
-def mountains(base, amp, op, seed):
-    random.seed(seed)
-    pts = [(-40, base)]
-    x = -40
-    while x < W + 40:
-        d = abs(x - 540) / 540
-        pts.append((x, base - amp * (.15 + d) * random.uniform(.35, 1)))
-        x += random.uniform(45, 90)
-    pts += [(W + 40, base - amp * .6), (W + 40, base + 40), (-40, base + 40)]
-    return poly(pts, f'url(#mt)', op, 'filter="url(#wash)"')
+    def player(x, y, s, face, col):
+        def body(d, S):
+            P = lambda dx, dy: ((x + dx * s * face), (y + dy * s))
+            brush(d, [P(-2, -20), P(-10, -9), P(-13, 0)], 5 * s, 3 * s)
+            brush(d, [P(0, -20), P(8, -11), P(7, 0)], 5 * s, 3 * s)
+            d.ellipse([v * S for v in (x - 5 * s + 4 * s * face, y - 51 * s, x + 5 * s + 4 * s * face, y - 41 * s)], fill=255)
+            brush(d, [P(3, -38), P(-10, -31), P(-16, -40)], 3.4 * s, 2 * s)
+            brush(d, [P(4, -37), P(16, -31), P(25, -36)], 3.4 * s, 2 * s)
+            r0, r1 = P(31, -42), P(41, -54)
+            d.ellipse([(min(r0[0], r1[0]) - 1) * S, r1[1] * S, (max(r0[0], r1[0]) + 1) * S, r0[1] * S], outline=255, width=int(2 * s * S))
+            brush(d, [P(25, -36), P(32, -43)], 2.2 * s, 2 * s)
+        p.strokes(body, INK, .92, blur=.3)
+        p.wash([(x + dx * s * face, y + dy * s) for dx, dy in ((-7, -19), (-2, -40), (8, -40), (9, -19))], col, .95, rough=1.5, fine=1, blur=.4, edge=.3, mott=.2)
+    player(726, 970, .95, 1, (70, 110, 120))
+    player(918, 1062, 1.2, -1, (192, 74, 48))
+    for x_, y_ in ((720, 1000), (920, 1066)):
+        p.wash(blob(x_, y_ if x_ > 800 else 972, 22, 4), INK, .2, rough=2, blur=2, edge=0)
+    # 岸边芦苇：三五丛，疏密有别
+    def reeds(d, S):
+        for cx, cy, n, h in ((604, 902, 12, 30), (562, 968, 8, 24), (492, 1092, 22, 52), (452, 1134, 14, 40), (420, 1170, 9, 30), (1040, 1112, 16, 44)):
+            for _ in range(n):
+                x, y = cx + random.uniform(-18, 18), cy + random.uniform(-4, 5)
+                lean, hh = random.uniform(-.55, .75), h * random.uniform(.5, 1.15)
+                brush(d, bez((x, y), (x + lean * hh * .15, y - hh * .55), (x + lean * hh * .5, y - hh * .9), (x + lean * hh, y - hh * .82), 18), 2.6, .3, 3)
+    p.strokes(reeds, INK, .66, blur=.35)
+    # 近景老桉树（左）：浓墨立住画面
+    random.seed(8)
+    trunk = bez((40, 1218), (104, 1060), (14, 890), (92, 700))
+    limbs = [(trunk, 52, 24), (bez((88, 712), (116, 640), (112, 596), (168, 540)), 17, 5),
+             (bez((88, 712), (58, 640), (64, 560), (22, 486)), 15, 4), (bez((66, 850), (130, 800), (190, 815), (268, 762)), 14, 3),
+             (bez((168, 540), (210, 505), (232, 512), (282, 500)), 5, 1.5), (bez((112, 610), (104, 540), (130, 500), (124, 452)), 7, 2),
+             (bez((268, 762), (296, 748), (300, 760), (326, 772)), 3, 1)]
+    for pts, w0, w1 in limbs:
+        side = [[], []]
+        for i, (x, y) in enumerate(pts):
+            u, v = pts[max(0, i - 1)], pts[min(len(pts) - 1, i + 1)]
+            dx, dy = v[0] - u[0], v[1] - u[1]
+            L = math.hypot(dx, dy) or 1
+            w = (w0 + (w1 - w0) * i / (len(pts) - 1)) / 2 * random.uniform(.88, 1.1)
+            side[0].append((x - dy / L * w, y + dx / L * w))
+            side[1].append((x + dy / L * w, y - dx / L * w))
+        p.wash(side[0] + side[1][::-1], INK, .74, rough=2.5, fine=2.5, blur=.6, edge=.9, mott=.5)
+    p.strokes(lambda d, S: [brush(d, [(x - w0 * .2, y) for x, y in pts], w0 * .34, w1 * .3) for pts, w0, w1 in limbs], INK, .72, blur=.6, dry=.75)
+    p.strokes(lambda d, S: [brush(d, bez((x, y), (x + 6, y - 22), (x - 4, y - 36), (x + 3, y - 58), 20), 4, 1) for x, y in ((40, 1150), (62, 1040), (50, 955), (58, 860), (74, 780))], INK, .8, dry=.5)
+    for cx, cy, rx, ry, n, a in ((48, 452, 108, 62, 380, .46), (158, 436, 92, 50, 300, .32), (196, 534, 94, 46, 380, .86),
+                                 (306, 496, 62, 34, 170, .5), (20, 566, 88, 66, 360, .9), (116, 506, 66, 40, 180, .58),
+                                 (284, 772, 70, 36, 220, .8), (346, 782, 36, 24, 70, .4), (196, 578, 50, 28, 90, .62)):
+        p.wash(blob(cx, cy, rx * .82, ry * .72), INK, a * .28, rough=24, blur=8, edge=.3)
+        leaves(p, cx, cy, rx, ry, n, INK, a, 15)
+        leaves(p, cx - rx * .15, cy - ry * .1, rx * .5, ry * .5, n // 4, INK, min(1, a + .15), 13)
+    p.wash(blob(1040, 1150, 210, 34), INK, .2, rough=24, blur=6, edge=.6)
+    p.wash(blob(10, 1220, 170, 46), INK, .55, rough=22, blur=3, edge=.8)
+    p.wash(blob(120, 1214, 120, 24), INK, .28, rough=18, blur=4)
+    # 红日：软边、略带纸纹
+    random.seed(5)
+    p.wash(blob(716, 392, 50, 50, 60, .0), (206, 70, 40), .9, rough=.6, fine=1.8, blur=1.2, edge=.25, mott=.22)
+    # 归鸟
+    def birds(d, S):
+        for x, y, k in ((548, 372, 1), (590, 345, .72), (515, 341, .55), (618, 382, .45)):
+            brush(d, bez((x - 17 * k, y - 3 * k), (x - 9 * k, y - 11 * k), (x - 3 * k, y - 4 * k), (x, y + 2 * k), 20), .8, 3.2 * k)
+            brush(d, bez((x, y + 2 * k), (x + 3 * k, y - 6 * k), (x + 10 * k, y - 12 * k), (x + 19 * k, y - 8 * k), 20), 3.2 * k, .6)
+    p.strokes(birds, INK, .72, blur=.35)
+    # 半空里的一颗球（全画唯一的亮黄绿）
+    m = Image.new('L', (CW, CH), 0)
+    ImageDraw.Draw(m).ellipse([(826 - 7) * S, (966 - 7) * S, (826 + 7) * S, (966 + 7) * S], fill=255)
+    k = np.asarray(m.filter(ImageFilter.GaussianBlur(.5 * S)), np.float32)[..., None] / 255
+    p.img = p.img * (1 - k) + np.array((182, 214, 40), np.float32) * k
+    # 宣纸纹理
+    p.img += (noise(3, 2) * 5 + noise(160, 3) * 3.5)[..., None]
+    return Image.fromarray(np.clip(p.img, 0, 255).astype(np.uint8))
 
 
 def svg():
-    defs = f'''<defs>
-<filter id="wash" x="-60%" y="-60%" width="220%" height="220%"><feTurbulence type="fractalNoise" baseFrequency=".028" numOctaves="4" seed="7"/><feDisplacementMap in="SourceGraphic" scale="46" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="2.4"/></filter>
-<filter id="edge" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="6" xChannelSelector="R" yChannelSelector="G"/></filter>
-<filter id="fine"><feTurbulence type="fractalNoise" baseFrequency=".12" numOctaves="2" seed="9"/><feDisplacementMap in="SourceGraphic" scale="2.2"/></filter>
-<filter id="soft" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="3"/></filter>
-<radialGradient id="dawn"><stop offset="0" stop-color="#f6c48f" stop-opacity=".75"/><stop offset=".45" stop-color="#f7d9b4" stop-opacity=".4"/><stop offset="1" stop-color="#f7e4c9" stop-opacity="0"/></radialGradient>
-<radialGradient id="sun" cx=".42" cy=".4"><stop offset="0" stop-color="#e2744f"/><stop offset="1" stop-color="#c4452f"/></radialGradient>
-<linearGradient id="mt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d6a78"/><stop offset="1" stop-color="#8d98a3" stop-opacity="0"/></linearGradient>
-<pattern id="mesh" width="7" height="6" patternUnits="userSpaceOnUse"><path d="M0,0H7M0,0V6" stroke="{INK}" stroke-width="1" fill="none"/></pattern>
-</defs>'''
-    s = f'{defs}<rect width="{W}" height="{H}" fill="{PAPER}"/>'
-    s += '<ellipse cx="540" cy="470" rx="520" ry="270" fill="url(#dawn)"/>'
-    s += '<circle cx="540" cy="452" r="58" fill="url(#sun)" filter="url(#fine)"/>'
-    # 红日是一颗球
-    s += '<path d="M505,406C548,428 548,476 505,498M575,406C532,428 532,476 575,498" fill="none" stroke="#f6e9da" stroke-width="4.5" stroke-linecap="round" opacity=".85" filter="url(#fine)"/>'
-    s += mountains(590, 105, .34, 21) + skyline(592)
-    random.seed(296)
-    s += wash(540, 624, 660, 22, .92, PAPER) + world()
-    for x, y, rx, ry, op in ((110, 650, 250, 24, .75), (960, 668, 260, 22, .75), (40, 1225, 220, 90, .9), (1040, 1225, 220, 90, .9), (540, 1280, 660, 90, 1)):
-        s += wash(x, y, rx, ry, op, PAPER)
-    s += tree(36, 1150, 112, .9) + tree(1052, 1105, 100, .85)
-    s += person(-.9, 23.4, '#37505c') + person(1.0, 24.2, '#b9503a', -1)
-    for x, y, k in ((760, 420, 1), (800, 396, .7), (726, 392, .55)):
-        s += f'<path d="M{x - 16 * k},{y - 4 * k}Q{x - 6 * k},{y - 9 * k} {x},{y}Q{x + 6 * k},{y - 9 * k} {x + 16 * k},{y - 6 * k}" fill="none" stroke="{INK}" stroke-width="{2.6 * k:.1f}" stroke-linecap="round" opacity=".7"/>'
-    s += (f'<g text-anchor="middle" fill="#1d242d" font-family="{SERIF}">'
-          f'<text x="540" y="212" font-weight="700" font-size="112" letter-spacing="18" dx="9">新年新气象</text>'
-          f'<text x="540" y="286" font-weight="500" font-size="34" letter-spacing="10" fill="#4a5058" dx="5">二〇二七 · 第一场，球场见</text></g>')
+    buf = io.BytesIO()
+    paint().save(buf, 'JPEG', quality=90)
+    s = f'<image width="{W}" height="{H}" href="data:image/jpeg;base64,{base64.b64encode(buf.getvalue()).decode()}"/>'
+    # 竖排书法题字（右上）
+    for i, ch in enumerate('新年新气象'):
+        s += f'<path transform="translate({884} {190 + i * 104}) scale(.104 -.104)" fill="#1b2027" d="{GLYPHS[ch]}"/>'
+    s += f'<g font-family="{SERIF}" font-size="25" fill="#454c55" text-anchor="middle">'
+    for i, ch in enumerate('二〇二七球场见'):
+        s += f'<text x="850" y="{196 + i * 36 + (22 if i > 3 else 0)}">{ch}</text>'
+    s += '</g><rect x="835" y="468" width="30" height="30" rx="3" fill="#b8432c"/><circle cx="846" cy="479" r="6.5" fill="#f2eee5"/><circle cx="855" cy="488" r="4" fill="#f2eee5"/>'
     logo = (Path(__file__).parents[1] / 'logos' / '03_点式签名-居中.svg').read_text(encoding='utf-8')
     logo = logo.replace('#FFFFFF', '#0B3B2A').replace('#C6EA3D', '#0B3B2A')
-    s += re.sub('<svg ', '<svg x="458" y="1206" width="164" height="70" ', logo, count=1)
-    return page(s + grain(.14))
+    s += re.sub('<svg ', '<svg x="463" y="1232" width="154" height="66" ', logo, count=1)
+    return page(s)
