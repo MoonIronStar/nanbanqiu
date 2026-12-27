@@ -38,10 +38,14 @@ const T={1:['哪天有空，<br>点一下就好','时间仅自己可见'],2:['�
  7:['先把周六<br>圈起来','时间仅自己可见'],
  8:['时间对上了，<br>场边见','新功能「留个时间」'],
  9:['各自点有空的时间，<br>对上了就配给你','不用发消息问“哪天行”'],
- 10:['三步，<br>约上一场球','时间仅自己可见']}[n];
-document.body.className=[3,6,8].includes(n)?'g':'';
+ 10:['三步，<br>约上一场球','时间仅自己可见'],
+ 11:['你留的时间，<br>有人对上会提醒你','打开提醒，不用一直盯着看'],
+ 12:['以前问一圈，<br>现在点几下','留个时间，对上了再回复'],
+ 13:['那个时间有球局？<br>直接告诉你','有空位、水平合适的公开球局'],
+ 14:['留完时间，<br>进度看首页','从匹配中，到约好']}[n];
+document.body.className=[3,6,8,11].includes(n)?'g':'';
 document.getElementById('t').innerHTML=T[0]+(n===4?'':'<span class="b"></span>');document.getElementById('sub').textContent=T[1];
-const dark=[3,6].includes(n);document.querySelector('.arc').setAttribute('fill',dark?'#F5F2EA':'#0E5139');
+const dark=[3,6,11].includes(n);document.querySelector('.arc').setAttribute('fill',dark?'#F5F2EA':'#0E5139');
 document.querySelectorAll('.ink').forEach(e=>e.setAttribute('fill',dark?'#0E5139':'#fff'));
 const d=document.querySelector('.dot');d.setAttribute('stroke',dark?'#F5F2EA':'#0E5139');d.setAttribute('stroke-width','2.5');
 // 实屏：只露弹层那一段（上移 pt），首页背景里的球场名不进画面
@@ -119,5 +123,30 @@ if(n===10){const num=(y,i,s)=>`<circle cx="180" cy="${y}" r="30" fill="#166B4C"/
  +`<circle cx="800" cy="892" r="42" fill="#166B4C"/>${txt(800,906,'你',36,'#fff')}<circle cx="876" cy="892" r="42" fill="#E8843A" stroke="#fff" stroke-width="6"/>${txt(876,906,'TA',32,'#fff')}`
  +card(110,994,860,230)+num(1054,3,'两个人都点「约这场」')+box(160,1112,370,80,40,'#166B4C')+txt(345,1164,'你：约这场',30,'#fff')+box(550,1112,370,80,40,'#166B4C')+txt(735,1164,'TA：约这场',30,'#fff')
  +ball(880,1054,36);art(h)}
+
+const chk=(x,y,c,on)=>box(x,y,c,c,c*.24,on?'#166B4C':'#EEF1EC')+(on?tick(x+c/2,y+c/2,c*.18,'#fff'):'');
+const btn=(x,y,w,h,s,fill='#166B4C',c='#fff')=>box(x,y,w,h,h/2,fill)+txt(x+w/2,y+h/2+11,s,31,c,'font-weight="700"');
+const down=(y)=>`<path d="M540 ${y}v54m-22 -22l22 22 22 -22" fill="none" stroke="#B5D333" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`;
+// 11 锁屏上弹出的提醒
+if(n===11){let h=txt(540,600,'9:41',130,'#F6F2E6','opacity=".9"')+txt(540,658,'1月11日 星期一',30,'#F6F2E6','opacity=".6"');
+ h+=card(110,720,860,190)+box(150,768,94,94,24,'#0E5139')+ball(197,815,30)+L(272,795,'南伴球',26,'#7C877F')+L(272,842,'匹配到一位球友 · 周六上午',38,G,'font-weight="700"')+L(272,886,'阿明这个时间有空',30,'#5D6B62');
+ h+=txt(540,985,'来自你点过的这一格',28,'#F6F2E6','opacity=".7"')
+ +'清早 上午 下午 傍晚 晚上'.split(' ').map((w,i)=>{const x=190+i*144;return box(x,1030,124,124,28,i===1?'#D5F045':'#F6F2E6',i===1?'':'fill-opacity=".1"')+txt(x+62,1104,w,30,i===1?G:'#F6F2E6',i===1?'font-weight="700"':'opacity=".55"')}).join('')
+ +txt(396,1202,'周六',28,'#D5F045');art(h)}
+// 12 左边问一圈，右边点几下
+if(n===12){const head=(x,s,c)=>txt(x,545,s,34,c,'font-weight="700"');
+ const b=(y,s,me)=>{const w=s.length*30+66,x=me?500-w:120;return box(x,y,w,74,37,me?'#C9CFC8':'#fff')+txt(x+w/2,y+48,s,28,'#5D6B62')};
+ let h=head(310,'问一圈','#7C877F')+head(770,'留个时间',G)+['周六打吗？','看情况','那周日？','周日加班','下周呢？','到时再说','……'].map((s,i)=>b(580+i*90,s,i%2===0)).join('')
+ +card(560,580,420,614);const c=104;
+ ['上午','下午','晚上'].forEach((w,r)=>{h+=txt(618,724+r*128,w,26,'#7C877F');['五','六','日'].forEach((d,i)=>{const x=650+i*(c+2);if(!r)h+=txt(x+c/2-6,636,'周'+d,26,'#7C877F');h+=chk(x,664+r*128,c-12,(r===0&&i===1)||(r===1&&i===2)||(r===2&&i===0))})});
+ h+=btn(600,1074,340,82,'保存 · 3 个时间');art(h)}
+// 13 点的那一格里正好有局
+if(n===13){const c=92,x0=190;let h=card(110,480,860,220)+L(160,546,'你点了：周六上午',34,G,'font-weight="700"')+[0,1,2,3,4,5,6].map(i=>chk(x0-30+i*112,574,c,i===5)).join('')+down(722)
+ +card(110,800,860,430)+L(170,880,'周六上午有可加入的球局',40,G,'font-weight="700"')+box(170,914,740,150,28,'#F1F4EF')+L(210,1008,'10:00',52,G,'font-weight="700"')+L(380,980,'单打 · UTR 3–4',32,G,'font-weight="700"')+L(380,1026,'公开球局',28,'#5D6B62')+L(800,1002,'缺 1',34,'#166B4C','font-weight="700"')+btn(170,1100,740,88,'查看球局');art(h)}
+// 14 首页卡片的三个状态
+if(n===14){const st=(y,t,s,right,hl)=>card(110,y,860,180)+(hl?box(110,y,860,180,36,'none','stroke="#B5D333" stroke-width="8"'):'')+L(170,y+80,t,40,G,'font-weight="700"')+L(170,y+132,s,30,'#5D6B62')+right;
+ let h=st(490,'匹配中','周六上午 · 周日下午',[0,1,2].map(i=>`<circle cx="${830+i*36}" cy="580" r="11" fill="#166B4C" opacity="${.3+i*.3}"/>`).join(''))+down(690)
+ +st(766,'匹配到一位球友 · 周六上午','单打 · UTR 3.5',btn(790,815,140,80,'查看'))+down(966)
+ +st(1042,'已约好','周六上午 · 单打 · 场地待定',ball(880,1132,48),true);art(h)}
 </script>
 </body></html>
