@@ -111,12 +111,25 @@
    "f": "v9-1.webp",
    "title": "NY-v9-1 · 山城一体（直路向前）",
    "lines": "新年新气象 · 二〇二七 · 球场见",
-   "status": "主推",
+   "status": "上一版",
    "concept": "（状态：主推）楼从山里长出、球场坐在山坳；待所有者定稿",
    "use": "小红书推广稿；查编号 python3 marketing/promo.py NY-v9-1",
    "demo": true,
    "size": "1080:1350",
-   "note": "楼从山里长出、球场坐在山坳；待所有者定稿",
+   "note": "所有者：不是元素上的过渡，要靠设计与创意让城市自然成为水墨山水",
+   "source": "marketing/posters/p296_ink_new_year.py"
+  },
+  {
+   "code": "NY-v10-1",
+   "f": "v10-1.webp",
+   "title": "NY-v10-1 · 楼为峰、路为溪、球场为亭",
+   "lines": "新年新气象 · 二〇二七 球场见",
+   "status": "主推",
+   "concept": "（状态：主推）立意版：城市按山水画法重构，全画只用墨色加红日与衣色；待所有者定稿",
+   "use": "小红书推广稿；查编号 python3 marketing/promo.py NY-v10-1",
+   "demo": true,
+   "size": "1080:1350",
+   "note": "立意版：城市按山水画法重构，全画只用墨色加红日与衣色；待所有者定稿",
    "source": "marketing/posters/p296_ink_new_year.py"
   }
  ]
