@@ -1,4 +1,4 @@
-// Club Social 每日检查（metrics.yml social-check）：上线数据的不变量 + 抓取心跳。独立于抓取作业：抓取没跑或空跑也能发现。
+// Club Social 每日检查（metrics.yml social-check）：上线数据的不变量 + 抓取心跳 + 去后一问「没开」自动暂停（20270185，开关默认关）。独立于抓取作业：抓取没跑或空跑也能发现。
 //   环境变量：NBQ_DB_URL · NBQ_SOCIAL_REPORT。退出码：0 正常（含库里还没有迁移 20270172）· 1 有问题或出错
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +7,7 @@ export const MAX_AGE_DAYS = 8;   // 每周跑一次，留一天余量
 export const NAMES = { no_source: '上线但没有来源', no_start: '上线但没写几点开始', stale: '上线但超过 120 天没核对', outside_city: '上线但坐标不在墨尔本范围', duplicate: '同一球场同一时段同一人群有两场（多半重复录入）' };
 export function judge(x) {
   const bad = Object.entries(x.problems || {}).map(([k, nos]) => `${NAMES[k] || k}：编号 ${nos.slice(0, 20).join('、')}${nos.length > 20 ? ` 等 ${nos.length} 场` : ''}`);
+  if (x.autopaused?.length) bad.push(`两位球友都说「没开」，已自动暂停（去后台核对后改回上线）：编号 ${x.autopaused.join('、')}`);
   if (x.watch_age_days == null || x.watch_age_days > MAX_AGE_DAYS) bad.push(`来源抓取已经 ${x.watch_age_days ?? '很多'} 天没有成功跑过（应每周一次）`);
   return { bad, text: [`## Club Social 每日检查`, `- 上线 ${x.live} 场`, ...(bad.length ? bad.map(b => `- ❌ ${b}`) : ['- 正常'])].join('\n') };
 }
@@ -18,7 +19,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     await db.connect();
     try {
       if ((await db.query("select to_regprocedure('svc_social_invariants()') is null as x")).rows[0].x) out(0, '这个库还没执行迁移 20270172，跳过');
-      const j = judge((await db.query('select svc_social_invariants() as r')).rows[0].r);
+      // 先自动暂停再查不变量：暂停的场次不再算「上线」。库里还没有迁移 20270185 就跳过这一步
+      const ap = (await db.query("select to_regprocedure('svc_social_autopause(timestamptz)') is not null as x")).rows[0].x ? (await db.query('select svc_social_autopause() as r')).rows[0].r : null;
+      const j = judge({ ...(await db.query('select svc_social_invariants() as r')).rows[0].r, autopaused: ap?.paused || [] });
       await db.end();
       out(j.bad.length ? 1 : 0, j.text);
     } finally { await db.end().catch(() => {}) }

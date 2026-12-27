@@ -109,5 +109,6 @@ T('一个都没读到不算心跳；没有到期的算正常', beat({ due: 3, ok
 const { judge } = await mod('check.mjs');
 T('每日检查：正常 / 有问题 / 心跳超期 / 从没跑过', !judge({ live: 1, problems: {}, watch_age_days: 8 }).bad.length && judge({ live: 1, problems: { no_start: [3] }, watch_age_days: 0 }).bad[0].includes('编号 3')
   && judge({ live: 0, problems: {}, watch_age_days: 9 }).bad.length === 1 && judge({ live: 0, problems: {}, watch_age_days: null }).bad.length === 1);
+T('每日检查：自动暂停了的场次要人去看（20270185）', (j => j.bad.length === 1 && j.bad[0].includes('编号 7、9') && j.text.includes('没开'))(judge({ live: 1, problems: {}, watch_age_days: 0, autopaused: [7, 9] })) && !judge({ live: 1, problems: {}, watch_age_days: 0, autopaused: [] }).bad.length);
 
 console.log(`social_watch: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
