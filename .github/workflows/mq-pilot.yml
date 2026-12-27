@@ -77,8 +77,10 @@ jobs:
         run: node mq-pilot/gate.mjs
   # ADR 0038 §2「谁能入队」试验：只限 base=mq-pilot、分支名 mq-pilot-* 的同仓 PR；看 GITHUB_TOKEN 能否入队。
   enqueue:
+    needs: [ci-ok, nbq-gate]   # 打标签本身会重跑检查：等这一轮的两个必过项出结果再入队
     if: >-
-      github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == '入队'
+      always() && needs.ci-ok.result == 'success' && needs.nbq-gate.result == 'success'
+      && github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == '入队'
       && github.event.pull_request.base.ref == 'mq-pilot' && startsWith(github.head_ref, 'mq-pilot-')
       && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
@@ -91,4 +93,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ID: ${{ github.event.pull_request.node_id }}
         run: |
+          set -o pipefail
           gh api graphql -f id="$ID" -f query='mutation($id:ID!){enqueuePullRequest(input:{pullRequestId:$id}){mergeQueueEntry{position state}}}' 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
