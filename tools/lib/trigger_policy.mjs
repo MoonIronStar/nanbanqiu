@@ -5,7 +5,7 @@ const S = v => (typeof v === 'string' ? v : '');
 const WRITE = /合并|推送|推 ?main|删除|清理分支|发布|部署|开 ?PR|改文件|迁移|归档|force ?push|\bmerge\b|\bpush\b|\bdelete\b|\bdeploy\b|land_pr|pr_merge|update_trigger/gi;
 export function writeVerbs(prompt) {
   const out = new Set();
-  for (const c of S(prompt).split(/[。；;\n，,！!？?（）()]/)) for (const m of c.matchAll(WRITE)) if (!/不|别|禁|勿|\bnot?\b|\bnever\b|don't/i.test(c.slice(0, m.index))) out.add(m[0].toLowerCase());
+  for (const c of S(prompt).split(/[。；;\n，,！!？?（）()]/)) for (const m of c.matchAll(WRITE)) if (!/只提案|只登记/.test(c) && !/不|别|禁|勿|\bnot?\b|\bnever\b|don't/i.test(c.slice(0, m.index))) out.add(m[0].toLowerCase());
   return [...out];
 }
 export const needsRepo = p => /nanbanqiu|仓库|\bPR\b|\bIssue\b/i.test(S(p)) && !/add_repo|git clone|\bclone\b|source_url/i.test(S(p));
