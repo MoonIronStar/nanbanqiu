@@ -72,7 +72,7 @@ jobs:
           git config user.email shadow@invalid && git config user.name shadow
           echo '| PR | 提交 | merge-gate | pr_merge --check | 一致 | 不过的项 |' >> "$GITHUB_STEP_SUMMARY"
           echo '|---|---|---|---|---|---|' >> "$GITHUB_STEP_SUMMARY"
-          for n in $(gh api 'repos/${{ github.repository }}/pulls?state=open&per_page=30' --jq '.[]|select(.draft==false)|.number'); do
+          for n in $(gh api --paginate 'repos/${{ github.repository }}/pulls?state=open&per_page=100' --jq '.[]|select(.draft==false)|.number'); do
             out=$(node tools/merge_gate.mjs "$n" --shadow 2>&1 | tail -1) || true
             # shellcheck disable=SC2016  # node -e 里的 ${} 是 JS 模板，不是 shell 变量
             if echo "$out" | node -e 'const j=JSON.parse(require("fs").readFileSync(0,"utf8"));const m=b=>b?"✅":"❌";console.log(`| #${j.pr} | ${j.sha} | ${m(j.gate)} | ${m(j.pr_merge)} | ${j.agree?"是":"**否**"} | ${(j.gateFails||[]).join(",")} |`);if(!j.agree)console.log(`::warning::merge-gate 与 pr_merge.sh 结论不一致：#${j.pr} ${JSON.stringify(j)}`)' >> "$GITHUB_STEP_SUMMARY" 2>/tmp/err; then :; else echo "| #$n | — | 读不到 | — | — | ${out:0:80} |" >> "$GITHUB_STEP_SUMMARY"; fi
@@ -118,7 +118,7 @@ jobs:
           say() {   # say <类别> <正文>：同一提交同一类只回一次；真发出去才 said=1
             said=
             local mark="<!-- nbq-automerge-$1:${sha:0:7} -->"
-            gh api "repos/$REPO/issues/$n/comments?per_page=100" --jq '.[].body' | grep -qF "$mark" && return 0
+            gh api --paginate "repos/$REPO/issues/$n/comments?per_page=100" --jq '.[].body' | grep -F "$mark" >/dev/null && return 0
             gh api "repos/$REPO/issues/$n/comments" -f body="$mark
           合并机器人$([ -n "$live" ] || echo '（演练）')：$2" >/dev/null && { said=1; echo "#$n ${sha:0:7} 已回帖（$1）"; }
           }
@@ -134,7 +134,7 @@ jobs:
           for n in $list; do
             read -r sha author hrepo <<<"$(gh api "repos/$REPO/pulls/$n" --jq '[.head.sha, .user.login, (.head.repo.full_name // "-")]|join(" ")')"
             [ -n "$sha" ] || continue
-            if ! out=$(bash tools/pr_merge.sh "$n" --check 2>&1); then
+            if ! out=$(NBQ_EXPECT_SHA="$sha" bash tools/pr_merge.sh "$n" --check 2>&1); then
               echo "#$n ${sha:0:7} 还不能合：$(echo "$out" | grep -m3 '❌' | tr '\n' ' ')"
               # 只同步「别的都过了、只差落后 main」的同仓库分支：别的项没过时同步只会白跑 CI
               [ "$(echo "$out" | grep -c '^❌')" = 1 ] && echo "$out" | grep -q '^❌ 不能快进' && [ "$hrepo" = "$REPO" ] || continue
@@ -153,7 +153,7 @@ jobs:
             fi
             if [ -n "$live" ]; then
               GH_TOKEN="$MERGE_TOKEN" gh auth setup-git   # 能快进时 pr_merge.sh 直接 git push main，检出没留凭据
-              rc=0; out=$(GH_TOKEN="$MERGE_TOKEN" bash tools/pr_merge.sh "$n" 2>&1) || rc=$?
+              rc=0; out=$(NBQ_EXPECT_SHA="$sha" GH_TOKEN="$MERGE_TOKEN" bash tools/pr_merge.sh "$n" 2>&1) || rc=$?
               echo "$out" | tail -5
               if [ "$rc" != 0 ]; then
                 why=$({ echo "$out" | grep -E '❌|失败' || echo "$out" | tail -1; } | head -3 | tr '\n' ' ')
