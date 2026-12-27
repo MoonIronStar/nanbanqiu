@@ -30,3 +30,4 @@ function aoTrackWrite(m,path,b,r){try{if(!r||r.code==='offline'||(r.code==='logi
   if(w){const p=w[3](b,w[1].exec(path));p.ok=!!r.ok;if(!p.ok)p.reason=aoRsn(r);aoTr(w[2],p)}}catch(_){}}
 {const _a=aoApi;aoApi=async function(m,path,b){const r=await _a.apply(this,arguments);aoTrackWrite(m,path,b,r);return r}}
 {const _i=aoInvite;aoInvite=function(k){aoTr('ao_invite',{session:String(k||'').slice(0,40)});return _i.apply(this,arguments)}}
+{const _m=aoMeetInvite;aoMeetInvite=function(id,k){aoTr('ao_invite',{session:String(k||'').slice(0,40)});return _m.apply(this,arguments)}}   // 约看的邀朋友也记成 ao_invite（session = 约看的场次），不加新事件
