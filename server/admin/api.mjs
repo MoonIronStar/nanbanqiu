@@ -183,7 +183,7 @@ export async function authed(req, d, route, fn, body) {
         if (!p || !p.roles.includes(a.role)) throw Object.assign(new Error('admin_forbidden'), { code: 'admin_forbidden' });
       }
       return fn(db, a, body);
-    }, { ip: ipOf(req) });
+    }, { ip: ipOf(req), route: route.name, perm: route.perm || null });
     return send(200, out);
   } catch (e) { return fail(e, route.name) }
 }
@@ -505,7 +505,11 @@ export const ROUTES = {
     return authed(req, d, route, async db => (await db.query('select admin_social_session_set($1::bigint, $2, $3::jsonb, $4) as r', [b.no, b.rev, JSON.stringify(b.changes), b.verified === true])).rows[0].r, b);
   } },
   'GET /admin/api/social/health': { name: 'social_health', perm: 'venue.review', run: (req, d, b, route) =>
-    authed(req, d, route, async db => (await db.query("select admin_social_health() || jsonb_build_object('channels', admin_social_channels()) as r")).rows[0].r) },
+    authed(req, d, route, async db => (await db.query("select admin_social_health() || jsonb_build_object('channels', admin_social_channels(), 'info_due', admin_social_info_due()) as r")).rows[0].r) },
+  'POST /admin/api/social/info_check': { name: 'social_info_check', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    if (!UUID.test(b.venue_id || '') || !['website', 'phone', 'email', 'social'].includes(b.grp)) return fail(bad(), 'social_info_check');
+    return authed(req, d, route, async db => (await db.query('select admin_social_info_check($1::uuid, $2) as r', [b.venue_id, b.grp])).rows[0].r, b);
+  } },
   // 审核时看图：只给挂在地图点上的感受、没被拿掉的图，缩略档
   'GET /admin/api/map/photo': { name: 'map_photo', perm: 'map.review', run: async (req, d, b, route) => {
     const sp = new URL(req.url).searchParams, post = sp.get('post') || '', idx = /^[0-2]$/.test(sp.get('idx') || '') ? +sp.get('idx') : -1;
@@ -547,7 +551,7 @@ export const ROUTES = {
     return authed(req, d, route, async db => {
       const rows = (await db.query(`select l.id::text as id, l.at, l.action, l.target, l.detail, a.name as admin_name, a.role as admin_role
           from admin_audit_log l left join admin_users a on a.id = l.admin_id
-         where ($1 = '' or l.id < $1::bigint) and ($2 = '' or l.action = $2) and ($3 = '' or l.action like $3 || '%')
+         where ($1 = '' or l.id < $1::bigint) and ($2 = '' or l.action = $2) and ($3 = '' or l.action like $3 || '%' or l.action || '.' = $3)
          order by l.id desc limit 101`, [before, exact ? act : '', exact || !act ? '' : act.replace(/\.$/, '').replace(/_/g, '\\_') + '.'])).rows;
       return { rows: rows.slice(0, 100), more: rows.length > 100 };
     });

@@ -1,9 +1,11 @@
 /* ===== 现场墙：发照片（ADR 0035）=====
  * 复用场边照片管线（0068：去 EXIF、三档尺寸、上传队列）。系统拍照或相册 ≤3 张 → 一句话（可空 ≤60）+ 在哪看（可不选）→ 发布。
- * 「在现场」要用户自己点定位确认；坐标只发给服务器算一次，不存。发不出去：图和字都留着。关掉弹层 = 放弃这次（不承诺后台补发）。 */
+ * 「在现场」要用户自己点定位确认；坐标只发给服务器算一次，不存。发不出去：图和字都留着。
+ * 草稿（方案 §10 手机专有）：误触背景关掉弹层，字、在哪看和已传好的图留在本页内存里，再点相机接着写；点「取消」、发出去、换账号才清。
+ *   没传完的图关掉就放弃（不承诺后台补发）；不写本机存储，杀掉页面就没了。 */
 /* 看球帖详情的标题和照片（0612 调用；放在现场墙这份，算现场墙的体积预算）：墙帖可以没有字 */
 const aoPostHead=p=>(p.body?`<h2 class="ao-title">${esc(p.body)}</h2>`:'')+((p.photos||[]).length?`<div class="aow-ph">${p.photos.map(f=>`<img src="${esc(f.url||f.t||f.b||'')}" alt="${esc(p.body||'照片')}" loading="lazy">`).join('')}</div>`:'');
-let AOWF=null;
+let AOWF=null,AOW_DRAFT=null;
 const AOW_SPOTS=[['stand','看台'],['grounds','园区'],['tv','电视前'],['other','别处']];
 const aowReady=f=>f.items.length>0&&f.items.every(u=>u.st==='ok')&&!f.sending;
 function aowFormHTML(){const f=AOWF,busy=f.items.some(u=>u.st==='proc'||u.st==='up'),bad=f.items.filter(u=>u.st==='fail').length;
@@ -21,9 +23,14 @@ function aowFormDraw(){const f=AOWF,box=document.querySelector('.aow-form');if(!
   if(document.activeElement&&document.activeElement.id==='aowText'){const t=document.createElement('template');t.innerHTML=aowFormHTML();const n=t.content.firstElementChild;
     for(const sel of ['.aow-picks','.ao-pub']){const a=box.querySelector(sel),b=n.querySelector(sel);if(a&&b)a.replaceWith(b)}return}
   const t=document.createElement('template');t.innerHTML=aowFormHTML();box.replaceWith(t.content.firstElementChild)}
-function aowFormClose(){if(AOWF){AOWF.items.forEach(u=>{u.url&&URL.revokeObjectURL(u.url);u.name&&AOWF.q&&AOWF.q.cancel(u.name)});AOWF=null}aoSheetClose()}
+function aowFormClose(drop){const f=AOWF;AOWF=null;if(AOW_DRAFT&&(drop||AOW_DRAFT.uid!==aoUid()))aowDraftDrop();
+  if(f){const ok=drop||f.sending?[]:f.items.filter(u=>u.st==='ok');f.items.forEach(u=>{if(ok.includes(u))return;u.url&&URL.revokeObjectURL(u.url);u.name&&f.q&&f.q.cancel(u.name)});
+    if(!drop&&!f.sending&&(f.text.trim()||ok.length))AOW_DRAFT={uid:aoUid(),text:f.text,spot:f.spot,items:ok,n:f.n}}
+  aoSheetClose()}
+function aowDraftDrop(){if(AOW_DRAFT)AOW_DRAFT.items.forEach(u=>u.url&&URL.revokeObjectURL(u.url));AOW_DRAFT=null}
 function aowCompose(ask){if(!aoUid()){openAuth(()=>{},'登录后可以发照片');return}
-  AOWF={items:[],text:'',spot:'',lat:null,lng:null,loc:'',sending:false,err:'',ask:ask||'',n:0,q:null};aoSheet(aowFormHTML(),aowFormClose)}
+  const d=AOW_DRAFT&&AOW_DRAFT.uid===aoUid()?AOW_DRAFT:null;if(!d)aowDraftDrop();AOW_DRAFT=null;
+  AOWF={items:d?d.items:[],text:d?d.text:'',spot:d?d.spot:'',lat:null,lng:null,loc:'',sending:false,err:'',ask:ask||'',n:d?d.n:0,q:null};aoSheet(aowFormHTML(),()=>aowFormClose())}
 const aowQueue=f=>f.q||(f.q=SB.phKit.queue({put:SB.phKit.put(NBQ_NET),on:it=>{const u=f.items.find(x=>x.name===it.name);if(!u||AOWF!==f)return;u.st=it.st==='wait'?'up':it.st;if(it.st==='fail')f.err=it.code==='photos_paused'?'照片功能暂时关闭了':'';aowFormDraw()}}));
 async function aowAdd(files){const f=AOWF;if(!f||!NBQ_NET){toast('现在发不了照片',{kind:'err'});return}
   const k=SB.phKit.pick(files,f.items.length);if(k.skip)toast('最多三张');
@@ -42,11 +49,11 @@ async function aowPublish(){const f=AOWF;if(!f||!aowReady(f))return;const uid=ao
   const r=await aoApi('POST','/api/watch/posts',b,NBQ_IDEM.key('ao-wall',b));NBQ_IDEM.done('ao-wall',r);
   if(AOWF!==f)return;f.sending=false;
   if(!r.ok){f.err=r.code==='login_required'?'登录已失效，请重新登录':r.status?apiErrText(r.code):'没发出去，图和字都还在。连上网后点「重试」';aowFormDraw();return}
-  aowFormClose();toast(r.data&&r.data.held?'发出去了，审核通过后大家能看到':'上墙了');AOW.filter='';AOW.v=null;await aowLoad();
+  aowFormClose(true);toast(r.data&&r.data.held?'发出去了，审核通过后大家能看到':'上墙了');AOW.filter='';AOW.v=null;await aowLoad();
   const p=document.getElementById('aoPage'),h=document.querySelector('#aoWall .aow-hero');if(p)p.scrollTo({top:0});
   if(h&&!(r.data&&r.data.held)){const x=h.getBoundingClientRect();aowDrop(x.right-44,x.top+40)}}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.aow-form [data-aof]');if(!b||!AOWF||b.disabled||b.dataset.aof==='file')return;const k=b.dataset.aof;
-  if(k==='x')aowFormClose();else if(k==='pub')aowPublish();else if(k==='loc')aowLocate();else if(k==='spot'){AOWF.spot=AOWF.spot===b.dataset.k?'':b.dataset.k;aowFormDraw()}
+  if(k==='x')aowFormClose(true);else if(k==='pub')aowPublish();else if(k==='loc')aowLocate();else if(k==='spot'){AOWF.spot=AOWF.spot===b.dataset.k?'':b.dataset.k;aowFormDraw()}
   else if(k==='retry'){AOWF.err='';AOWF.items.filter(u=>u.st==='fail').forEach(u=>{u.st='up';AOWF.q.retry(u.name)});aowFormDraw()}
   else if(k==='rm'){const i=AOWF.items.findIndex(u=>u.id===b.dataset.id);if(i<0)return;const[u]=AOWF.items.splice(i,1);u.url&&URL.revokeObjectURL(u.url);u.name&&AOWF.q&&AOWF.q.cancel(u.name);aowFormDraw()}});
 document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.aof==='file'){const fs=[...t.files];t.value='';aowAdd(fs)}});

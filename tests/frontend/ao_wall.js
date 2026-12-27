@@ -98,6 +98,15 @@ const json = (b, status) => ({ status: status || 200, contentType: 'application/
     T(f + ' 发布带墙标记和图键，不带坐标', sent && sent.wall === true && sent.photos[0].key === 'sb/u1/n1.jpg' && !('lat' in sent), sent);
     T(f + ' 发不出去：字和图都留着', (await p.inputValue('#aowText')) === '排队中' && !!(await p.$('.aow-picks img')) && /重试/.test(await p.innerText('.aow-form')));
     if (SHOT) await p.screenshot({ path: `${SHOT}/${f}-pub.png` });
+    await p.evaluate(() => aowFormClose()); await p.settle(300);   // 误触背景关掉（UI.sheetBack 走的就是这条）
+    await p.click('#aoWall [data-ao="aowcam"]:visible'); await p.settle(300);
+    T(f + ' 草稿：误关后再点相机，字、图都还在', (await p.inputValue('#aowText')) === '排队中' && (await p.$$('.aow-picks img')).length === 1);
+    await p.click('.aow-form [data-aof="x"]'); await p.settle(200);
+    await p.click('#aoWall [data-ao="aowcam"]:visible'); await p.settle(300);
+    T(f + ' 草稿：点「取消」就清掉', (await p.inputValue('#aowText')) === '' && !(await p.$('.aow-picks img')));
+    await p.evaluate(() => { AOWF.text = '换账号前'; aowFormClose(); ME = { id: 'u2' } }); await p.settle(200);
+    await p.click('#aoWall [data-ao="aowcam"]:visible'); await p.settle(300);
+    T(f + ' 草稿：换了账号不带出上一个人的草稿', (await p.inputValue('#aowText')) === '');
     await p.click('.aow-form [data-aof="x"]'); await p.settle(200);
     await p.route('**/api/watch/posts/' + p.list[0].id, r => r.fulfill(json({ post: { ...p.list[0], replies_open: true }, replies: [], profiles: PROFILES })));
     await p.evaluate(id => { location.hash = '#/ao/t/' + id }, p.list[0].id); await p.settle(600);

@@ -58,5 +58,11 @@ try {
   fail = true; await new Promise(x => setTimeout(x, 30)); r = await cget('', 20); fail = false;
   T('库出错：503，不把错误缓存下来', r.s === 503 && (await cget('', 20)).j.version === v0 + 1, r);
   T('关掉缓存（ttl 0）：每次查库、不带 public', await (async () => { const h = hits; const x = await cget('', 0); await cget('', 0); return hits === h + 2 && !/public/.test(x.cc) })());
+  const dflt = async (qs = '') => { const r = await handleApi(new Request('https://x.test/api/watch/content' + qs), { db: ddb }); await r.json(); return r.headers.get('cache-control') };
+  let dh = 0; const ddb = { asUser: (u, fn) => { dh++; return db.asUser(u, fn) } };
+  T('默认缓存 15 秒（生产没传 ttl 时缓存是开着的）', /public, max-age=15\b/.test(await dflt()) && (await dflt(), dh === 1), dh);
+  for (let i = 1; i < 16; i++) await dflt('?v=' + i);
+  await dflt(); T('缓存最多 16 个键：满 16 个时第一个还在', dh === 16, dh);
+  await dflt('?v=999'); await dflt(); T('第 17 个键进来清空整表：第一个要重查', dh === 18, dh);
   await K.done();
 } catch (e) { await K.done(e) }
