@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 埋点 v2 补充验证：其余打开类 / 设置类事件，两端各走一遍；顺便列出 ui_action 和 page_view 的样子
 const {chromium}=require('playwright');const fs=require('fs');
 const SPEC=new Set(fs.readFileSync(require('path').join(__dirname,'..','spec','events_spec.md'),'utf8').split('\n').map(l=>(l.match(/^\| ([a-z0-9_]+) \|/)||[])[1]).filter(Boolean));

@@ -130,6 +130,8 @@ try {
   r = await vw(`select admin_social_health()`);
   T('指标：场数、新鲜度、过期未核、待审最老天数、来源失败、缺电话、数据问题', r.ok && r.r.sessions.active === 1 && r.r.fresh.aging === 1 && r.r.overdue === 1 && r.r.pending === 1 && r.r.pending_oldest_days >= 8
     && r.r.sources.watched >= 1 && r.r.sources.failing === 0 && r.r.venues_without_phone === 1 && r.r.problems.active_without_times === 0, r);
+  T('库里闸门（20270174）不许把上线活动的时间删光', await q(`delete from venue_session_times`).then(() => false, e => e.message === 'invalid'));
+  await q(`alter table venue_session_times disable trigger venue_session_times_gate`);   // 指标是兜底：模拟闸门之前留下的坏数据
   await q(`delete from venue_session_times`);
   T('指标：上线却没有时间规则的算数据问题', (await svc(`select svc_social_health()`)).r.problems.active_without_times === 1);
 

@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 推送引导（11-04）：①引导只在「等对方回复」之后出现（发邀约 / 发球局），手机端才有；②状态 ask/denied/need_install/wechat/on；
 //   ③被系统拒绝后不再弹窗、给设置指引；④已授权但服务器没有这台设备 → 启动静默补订阅（只一次，读失败不动）；⑤iPhone Safari 登录前先建议添加到主屏幕（可跳过、同次打开不再问）
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');

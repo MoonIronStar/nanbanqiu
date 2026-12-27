@@ -75,6 +75,7 @@ T('_routes.json：/、/materials、/api/*、/g/*、/p/* 经过函数；没有 /*
 // 地图（ADR 0033）：/melbourne/walls 回应用壳 + 地图自己的卡片，上线前不收录；/w/编号 走函数（下面目录检查覆盖）
 { const a = await siteRoute(req('https://www.nanbanqiu.app/melbourne/walls')), b = await siteRoute(req('https://www.nanbanqiu.app/melbourne/walls/')), h = a && await a.text();
   T('/melbourne/walls（带不带斜杠）：200、应用壳、地图卡片标题、noindex', a && b && a.status === 200 && b.status === 200 && /网球墙地图/.test(h) && /data-ho/.test(h) && a.headers.get('x-robots-tag') === 'noindex, nofollow', a && a.status);
+  T('/a/*（一起看澳网分享链接）经过函数', inc.includes('/a/*'));
   T('/melbourne/walls 和 /w/* 经过函数', ['/melbourne/walls', '/melbourne/walls/', '/w/*'].every(x => inc.includes(x)));
   T('/sydney/walls 还没有：不归这里管', (await siteRoute(req('https://www.nanbanqiu.app/sydney/walls'))) === null)
   const c = await siteRoute(req('https://www.nanbanqiu.app/melbourne/courts/')), ch = c && await c.text();   // 第二层公共球场

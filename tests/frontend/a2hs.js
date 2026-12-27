@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 添加到主屏幕引导（手机端）：按浏览器给对的步骤；没有「演示：已添加…」按钮；iOS 其他浏览器 / App 内置浏览器先让换 Safari；安卓有安装事件时一键。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
