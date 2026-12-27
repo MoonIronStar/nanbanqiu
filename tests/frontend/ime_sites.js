@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 各搜索框接上输入法统一层（0156）后的「接线」契约（ADR 0023，PR-2）：球场（ivQ / ngQ）、俱乐部 clQ、区域（ngAU / ivAU）、位置选择 sbQ。
 // 真输入法（CDP Input.imeSetComposition + insertText）：拼音没确认 → 不搜；确认后搜一次且是汉字；平时逐字照搜（同步，与旧写法一致）；
 // 程序清空输入框后再粘贴同样的词 → 仍然会搜（这几处用 dedupe:false，不被「值没变」吞掉）。

@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 定位只问一次（11-03）：选过位置存本机，下次启动（含 iPhone 桌面 App）不再弹「允许使用位置」、不自动调定位；
 // Club 列表按拼音字母排序、不按距离。起因：每次从桌面打开都要求允许定位。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
