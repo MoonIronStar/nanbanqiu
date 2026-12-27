@@ -29,8 +29,12 @@ try {
   await admin.query(`insert into users(auth_id, phone_e164, nickname, utr, pact_accepted_at, created_at) values ($1,'+61400000001','老号',5, now(), now() - interval '3 days'), ($2,'+61400000002','新号',5, now(), now())`, [AO, AN]);
   const tO = await token(AO), tN = await token(AN);
   const V = (await admin.query(`insert into venues(name, short_name, suburb, location, status, city) values ('Social Test TC','Social TC','Glen Iris', st_setsrid(st_makepoint(145.05, -37.86), 4326)::geography, 'active', 'melb') returning id`)).rows[0].id;
-  const mkS = async (title, status) => { const r = (await admin.query(`insert into venue_sessions(venue_id, title, kind, access, visitors, status, verified_at) values ($1, $2, 'social', 'drop_in', 'yes', $3, case when $3 = 'draft' then null else current_date end) returning id, no`, [V, title, status])).rows[0];
-    await admin.query(`insert into venue_session_times(session_id, repeat, dow, start_time, end_time) values ($1, 'weekly', '{1,2,3,4,5,6,7}', '19:00', '21:00')`, [r.id]); return { id: r.id, no: +r.no } };
+  const src = (await admin.query(`insert into venue_sources(venue_id, kind) values ($1, 'phone') returning id`, [V])).rows[0].id;
+  // 先建草稿、挂来源和时间，再上线（库里的发布闸门 20270174 不许直接插一条没来源的「上线」）
+  const mkS = async (title, status) => { const r = (await admin.query(`insert into venue_sessions(venue_id, title, kind, access, visitors, source_id) values ($1, $2, 'social', 'drop_in', 'yes', $3) returning id, no`, [V, title, src])).rows[0];
+    await admin.query(`insert into venue_session_times(session_id, repeat, dow, start_time, end_time) values ($1, 'weekly', '{1,2,3,4,5,6,7}', '19:00', '21:00')`, [r.id]);
+    if (status === 'active') await admin.query(`update venue_sessions set status = 'active', verified_at = current_date where id = $1`, [r.id]);
+    return { id: r.id, no: +r.no } };
   const ON = await mkS('Every Night Social', 'active'), DR = await mkS('Draft Social', 'draft');
 
   // ---- 读：没登录也能看 ----

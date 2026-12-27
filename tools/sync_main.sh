@@ -47,5 +47,10 @@ git merge -q --no-edit -m "合并 origin/main，为快进合并做准备" origin
   else
     echo "❌ [nbq:block:sync_main] 合并冲突：$(echo "$U" | tr '\n' ' ')"; git merge --abort; echo "已 --abort，分支没变。"; exit 3
   fi; }
+# 12-25（#1695 并 main）：run_all.mjs 是 merge=union，两边各改 import 时 git 报「能干净合并」，却留下 main 已删的导入（warnIfBusy）→ 推上去 CI 才红。推之前先加载一次（--list 只列不跑，约 0.1 秒），加载不了就撤回合并
+if [ -f tests/run_all.mjs ] && git -c core.quotepath=off diff --name-only ORIG_HEAD HEAD 2>/dev/null | grep -qE '^tests/(run_all\.mjs|lib/)'; then
+  e=$(node tests/run_all.mjs --list 2>&1 >/dev/null) || { echo "❌ [nbq:block:sync_main] 合并后 tests/run_all.mjs 加载不了（多半是 union 合并留下了过期的 import）："; printf '%s\n' "$e" | grep -m3 -E 'Error|does not provide' | sed 's/^/    /'
+    git reset -q --keep ORIG_HEAD && echo "已撤回合并，分支没变；手工 git merge origin/main 后修好 import 再提交推送。"; exit 3; }
+fi
 node tests/lib/stamp.mjs restamp-merge 2>/dev/null || true   # 12-18（#1572 D）：文件不重叠、预演干净 → 沿用本机测试戳
 git push -q origin "HEAD:refs/heads/$RB" && echo "→ 已合并并推送 ${RB}。下一步：bash tools/ci_wait.sh"

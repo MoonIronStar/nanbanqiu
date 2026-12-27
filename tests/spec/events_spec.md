@@ -32,6 +32,17 @@
 | avail_nudge | 留个时间 | C | 首页提示条：出现 / 点开 / 关掉 | act(shown/tap/dismiss) |
 | avail_intro | 留个时间 | C | 打开引荐弹层 | |
 | avail_answer | 留个时间 | C | 回答引荐 | a(yes/no/withdraw), made(0/1) |
+| ao_open | 看球 | C | 打开「一起看澳网」页（从没显示变成显示） | via(link/entry/notif/other) |
+| ao_view | 看球 | C | 看球页里换到一个位置（首页 / 全部场次 / 场次页 / 球员页 / 帖子页 / 现场墙、墙上大图、放映、大屏） | page(home/schedule/session/player/post/wall/wall_photo/wall_play/wall_screen), key(场次键或球员键；只有 session、player 带) |
+| ao_follow | 看球 | C | 关注 / 取消关注球员的结果 | player, on, ok, reason(失败时的错误码) |
+| ao_attend | 看球 | C | 「我要去」某一场 / 取消的结果 | session, on, ok, reason(失败时的错误码) |
+| ao_vote | 看球 | C | 投票的结果（只记投了哪个议题，不记选了哪项） | poll, ok, reason(失败时的错误码) |
+| ao_post_submit | 看球 | C | 发帖的结果（不记内容） | kind(meet/chat/wall), where(session/player/none), ok, reason(失败时的错误码) |
+| ao_group | 看球 | C | 搭子组操作的结果（加入 / 退出 / 取消 / 移出） | act(join/leave/cancel/kick/other), ok, reason(失败时的错误码) |
+| ao_chat_send | 看球 | C | 组聊天发消息的结果（不记内容） | ok, reason(失败时的错误码) |
+| ao_reply_submit | 看球 | C | 给帖子写回复的结果（不记内容） | ok, reason(失败时的错误码) |
+| ao_invite | 看球 | C | 点「邀朋友」复制场次链接 | session |
+| ao_wall_ball | 看球 | C | 现场墙给照片送一颗网球 / 收回的结果（不记是谁的照片） | on, ok, reason(失败时的错误码) |
 | analytics_off | 隐私 | C | 关闭使用数据（发完这一条后停止） | — |
 | analytics_on | 隐私 | C | 重新打开使用数据 | — |
 | login_open | 登录 | C | 打开登录（含被动触发） | trigger(apply/create/invite/chat/manual/sideline/...), gate(skip) |
@@ -64,6 +75,10 @@
 | map_place_submit | 地图 | C | 提交标点的结果（不记位置和名字） | layer, ok, reason(失败时的服务器错误码), photo(成功时有没有图) |
 | map_feel_submit | 地图 | C | 给一个点写感受的结果（不记内容） | layer, ok, reason(失败时的服务器错误码), photo(成功时有没有图) |
 | map_share | 地图 | C | 分享地图或一个点 | layer, kind(place/layer) |
+| social_list | 发现 | C | 看到发现页的俱乐部场次（每次打开页面每个日期一次） | off, n |
+| social_open | 发现 | C | 打开俱乐部场次详情 | no, via(app/link) |
+| social_act | 发现 | C | 在详情里点了下一步（打电话 / 报名 / 官网 / 分享 / 纠错） | no, act(call/join/site/link/share/fix) |
+| social_feedback | 发现 | C | 去过之后回答「和写的一样吗」 | no, ans(same/time/price/closed/nogo) |
 | game_select | 球局 | C | 列表里选中（未进详情，PWA 预览） | game_id |
 | game_view | 球局 | C | 打开球局详情（每次打开只记一次） | game_id, venue_id, type, utr, via(list/map/chat/notif/card/mine/detail/link/share_link) |
 | women_lock_view | 球局 | C | 看到女生局锁定页 | game_id, logged_in |
