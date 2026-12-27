@@ -141,6 +141,16 @@ for (const [name, sql] of [['列清单', 'create table t2(id, nick) as with d as
   ['unlogged', 'create unlogged table t5 (id) as with d as (delete from users returning id) select id from d;']]) {
   const issues = irreversibleIssues(sql), p = batchPlan([sql], issues);
   T(`建表接删数据（${name}）→ 整库备份`, p.all === true, JSON.stringify(p)) }
+{ // 12-24：参数全字面量的 map_import 导入不触发整库备份（二期 5 处改免费卡在整库备份 196MB）；重定义 map_import、或混了别的调用仍照旧
+  const imp = `select map_import('court', 'osm', 'council 2026-12-24 fee', '[{"refs":["osm:way/1"],"name":"J.K Grant Reserve","why":["https://x.vic.gov.au/Things-to-do"],"tier":"A","attrs":{"fee":"free"}}]'::jsonb);\ninsert into schema_migrations(version) values ('20270162_x') on conflict do nothing;`;
+  const p1 = batchPlan([imp], irreversibleIssues(imp));
+  T('字面量 map_import 导入：不备份（不记 calls、不点表）', !p1.all && !p1.tables.length && !(p1.calls || []).includes('map_import'), JSON.stringify(p1));
+  const redef = 'create or replace function map_import(a text, b text, c text, d jsonb) returns jsonb language sql security definer set search_path = public as $$ select 1 $$;\nrevoke all on function map_import(text, text, text, jsonb) from public;\n' + imp;
+  T('本批重定义 map_import → 照旧要备份（整库或库端核对）', (p => p.all || (p.calls || []).includes('map_import'))(batchPlan([redef], irreversibleIssues(redef))));
+  const mixed = `select map_import('court', 'osm', 'x', '[]'::jsonb), wipe();`;
+  T('map_import 和别的函数写在一句 → 照旧要备份（整库或库端核对）', (p => p.all || (p.calls || []).includes('map_import'))(batchPlan([mixed], irreversibleIssues(mixed))));
+  const dyn = `select map_import('court', 'osm', 'x', (select jsonb_agg(x) from t)::jsonb);`;
+  T('参数不是字面量的 map_import → 照旧要备份（整库或库端核对）', (p => p.all || (p.calls || []).includes('map_import'))(batchPlan([dyn], irreversibleIssues(dyn)))) }
 T('带列清单的建表里调函数也记进 calls', (batchPlan(['create table t(a) as select wipe()'], []).calls || []).includes('wipe'));
 T('生成列不算建表接查询', irreversibleIssues('create table g (a int, b int generated always as (a * 2) stored, c text default cast(1 as text));').length === 0);
 manual('inherits', `create table if not exists t (x int) inherits (users);`);

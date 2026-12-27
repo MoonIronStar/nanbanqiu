@@ -224,9 +224,13 @@ const CTAS = /^create\b[^(]*\btable\b(?:[^(]*\bas\b|[\s\S]*\bas[\s(]+(?:with|sel
 const NEW_EFFECT = /\bon\s+(delete|update)\s+(cascade|set)\b|\bcreate\s+(or\s+replace\s+)?(constraint\s+)?trigger\b/;
 export function batchPlan(sqls, issues) {
   const code = sqls.map(q => lex(q, { strings: true }).toLowerCase()), tops = sqls.map(q => lex(q, { strings: true, bodies: true }).toLowerCase());
-  const calls = new Set();
+  const calls = new Set(), importChanged = sqls.some(redefinesImport);
   tops.forEach((top, k) => { let off = 0; for (const raw of top.split(';')) { const at = off; off += raw.length + 1;
     const head = raw.trim().replace(/\s+/g, ' '); if (!DATA_STMT.test(head) && !CTAS.test(head)) continue;
+    // 12-24（所有者选 1）：参数全字面量的 map_import 一句，和 irreversibleIssues 同一个例外（只新增 / 更新没人审过的待审核点、不删数据、有 map_import_undo），
+    //   不记进 calls。记了库端判成「调了改数据的函数」→ 整库备份（12-23 那次 205MB，正式库 + 备份超 450MB 就停，二期 5 处改免费卡在这）。
+    //   只备份球场表做不到：map_places 上有 attrs 校验触发器，备份规则见到触发器一律整库。本批重定义 map_import 就不认这个例外。
+    if (!importChanged && IMPORT_CALL.test(head)) continue;
     for (const m of code[k].slice(at, at + raw.length).matchAll(/\b([a-z_][a-z0-9_]*)\s*\(/g)) calls.add(m[1]) } });
   let plan = issues.length ? backupPlan(issues) : { all: false, tables: [] };
   const made = new Set(sqls.flatMap(definedFunctions));

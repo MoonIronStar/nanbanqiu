@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 一月看球关注 + 日历橙点（#1006 §9 #14）：关注 / 取消 / 撤销、橙点实心空心、刷新后还在、没登录先登录、失败回滚且有提示、切账号不串。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -39,6 +40,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await p.evaluate(() => { ME = { id: 'u1' } });
     await p.click(SH + ' .ao-follow'); await p.settle(300);
     T(f + ' 登录后关注：按钮变「已关注」', (await btn(p)) === '已关注郑钦文true', await btn(p));
+    T(f + ' 关注提示不分性别（不写「他 / 她」）', /有比赛的日子会标橙点/.test(await p.innerText('#toast')) && !/[他她]/.test(await p.innerText('#toast')), await p.innerText('#toast'));
     T(f + ' 确定出场的那天是实心橙点', (await dot(p, '2027-01-18')) === 'ao-dot sure', await dot(p, '2027-01-18'));
     T(f + ' 没关注的球员那天没有点', (await dot(p, '2027-01-19')) === null);
     await shut(p); await p.click('#aoDay [data-d="2027-01-18"]'); await p.settle(200);

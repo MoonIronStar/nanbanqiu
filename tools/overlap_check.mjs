@@ -18,7 +18,11 @@ export const pairwise = prFiles => { const ks = Object.keys(prFiles), out = [];
   return out };
 export const touches = (files, targets) => files.filter(f => targets.some(t => f === t || (t.endsWith('/') && f.startsWith(t))));
 // 关键词（≥ 2 个字符，任一命中即算；不分大小写）→ 标题 / 分支名里命中的条目。items: [{ tag, text }]
-export const dupHits = (kws, items) => { const ks = kws.map(k => k.toLowerCase()).filter(k => k.length >= (/^[\x00-\x7f]+$/.test(k) ? 4 : 2)); return ks.length ? items.filter(i => ks.some(k => i.text.toLowerCase().includes(k))) : [] };
+// 12-24（复盘 L7，R039）：分支名前缀这类人人都有的词不算关键词（claude/xxx 会命中几十个开着的 PR，把真重复淹掉）
+export const DUP_STOP = new Set(['claude', 'feat', 'docs', 'chore', 'test', 'tests', 'main', 'retro', 'draft', 'feature', 'polish']);
+export const dupHits = (kws, items) => { const ks = kws.map(k => k.toLowerCase()).filter(k => !DUP_STOP.has(k) && k.length >= (/^[\x00-\x7f]+$/.test(k) ? 4 : 2)); return ks.length ? items.filter(i => ks.some(k => i.text.toLowerCase().includes(k))) : [] };
+// 草稿等了多久写进标签：等人超过一天的草稿看起来像没人管，别人就会重做（#1591 等真机 3 天后被 #1641 重做）
+export const dupTag = (p, now = Date.now()) => { const d = Math.floor((now - Date.parse(p.updated_at || p.created_at)) / 864e5); return `开着 #${p.number}${p.draft ? `[草稿${d >= 1 ? `·${d} 天没动，可能在等人，先在 PR 问一句再开工` : ''}]` : ''}` };
 const sh = (...a) => execFileSync(a[0], a.slice(1), { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] });
 const gh = (...a) => JSON.parse(sh('gh', 'api', ...a));
 const hot = (days, min) => hotFiles(sh('git', '-c', 'core.quotepath=false', 'log', `--since=${days}.days`, '--name-only', '--pretty=format:', 'origin/main'), min);
@@ -28,7 +32,7 @@ function main() {
   const A = process.argv.slice(2), R = REPO;
   if (A[0] === '--hot') { const d = +A[1] || 14, m = +A[2] || 15, h = hot(d, m); console.log(`热点文件（近 ${d} 天提交 ≥ ${m} 次）：`); h.forEach(([f, n]) => console.log(`  ${String(n).padStart(3)}  ${f}`)); if (!h.length) console.log('  无'); return }
   if (A[0] === '--dup') { const kws = A.slice(1).flatMap(k => k.split(/[-_/\s]+/)).filter(Boolean); if (!kws.length) { console.log('用法：--dup 关键词…'); return }
-    const items = []; try { for (const p of gh('--paginate', `repos/${R}/pulls?state=open&per_page=100`)) items.push({ tag: `开着 #${p.number}${p.draft ? '[草稿]' : ''}`, text: `${p.title} ${p.head.ref}` });
+    const items = []; try { for (const p of gh('--paginate', `repos/${R}/pulls?state=open&per_page=100`)) items.push({ tag: dupTag(p), text: `${p.title} ${p.head.ref}` });
       for (const p of gh(`repos/${R}/pulls?state=closed&sort=updated&direction=desc&per_page=50`)) if (p.merged_at && Date.now() - Date.parse(p.merged_at) < 14 * 864e5) items.push({ tag: `已合并 #${p.number}`, text: `${p.title} ${p.head.ref}` }) } catch { console.log('（gh 读不到 PR，只查 main 提交）') }
     try { for (const l of sh('git', 'log', '--since=30.days', '--format=%h %s', 'origin/main').split('\n').filter(Boolean)) items.push({ tag: `main ${l.slice(0, 7)}`, text: l.slice(8) }) } catch { }
     const hits = dupHits(kws, items).slice(0, 12); if (!hits.length) console.log(`✅ 没查到和「${kws.join(' ')}」相关的开着 / 近期已合并的工作`); else { console.log(`⚠️ 动手前先看这些——可能已经有人做了 / 在做（别只信台账；确认不重复再开工）：`); hits.forEach(h => console.log(`  ${h.tag}：${h.text.slice(0, 90)}`)) } return }

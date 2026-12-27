@@ -1,6 +1,6 @@
 // 我的网球手帐（#992 P1b-2，ADR 0025 D2 / D7 / D9）：真实模式（nanbanqiu.app + 假 Supabase + 有状态的假 /api/growth），两端点真实按钮走入口清单：
 //   入口（PWA「我的」一行 / Web 顶栏「手帐」）· 写一条（打球：书写区回车成条、组字中回车不成条、类别沿用、自动标分项；教练课：要点一行一条）
-//   · 记录详情改笔记（带 id 按 id 合并）· 删除（要再点一次）—— 每次断言请求内容、页面（DOM）和「清空内存 → 重读 → 还在」；
+//   · 记录详情改笔记（带 id 按 id 合并）· 删除（要再次点击确认）—— 每次断言请求内容、页面（DOM）和「清空内存 → 重读 → 还在」；
 //   · 成长页签（P1c）：蛛网图 + 自评（POST /api/growth/assess）、六项笔记、单项页筛选与体会、「写一条笔记」预选该项；
 //   · 足迹（P1d）：球友时间线、球场条形、一些日子、年度回顾（全屏一屏一帧）；
 //   · 回访卡（P1c）：21–120 天的想改进轮着问（最多 3 条），记下 = POST /api/growth/insight（带 Idempotency-Key），跳过 / 下次再说 = POST /api/growth/ask-later；
@@ -21,7 +21,7 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
     await pg.addInitScript(v => { try { localStorage.setItem('nbq_ff_growth', v); localStorage.setItem('nbq_ff_grwrite', '0') } catch (_) { } }, on ? '1' : '0');
-    let seq = 100; const S = { me: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date().toISOString(), gender: null, club_ids: [], pact_accepted_at: new Date().toISOString() },
+    let seq = 100; const S = { me: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: '2026-03-01T15:00:00.000Z', gender: null, club_ids: [], pact_accepted_at: new Date().toISOString() },
       logs: null, opened: true, opens: 0, imp: [], games: [], parts: [], skips: [], skipPosts: [], assess: [], assessPosts: [], today: null, ins: [], later: [], log: [], posts: [], dels: [], gets: 0, getFail: false, postFail: null, closed: {}, recaps: [] };
     await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
       const m = r.request().method(), p = u.pathname, pd = r.request().postData(), body = pd ? JSON.parse(pd) : null; const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
@@ -78,7 +78,7 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       const n0 = await pg.evaluate(() => Date.now()), g0 = { id: id(905), share_code: 'G5', starts_at: new Date(n0 - 3 * 36e5).toISOString(), duration_min: 90, venue_id: VENUES[0].id, game_type: 'doubles', capacity: 4, host_id: ME, status: 'open', utr_min: 4, utr_max: 5 };
       S.games = [g0]; S.parts = [{ game_id: g0.id, user_id: ME, role: 'host', status: 'approved' }, { game_id: g0.id, user_id: KEN, role: 'player', status: 'approved' }]; await pg.evaluate(() => nbqRefresh()); await pg.waitForTimeout(300);
       const r0 = await row(g0.id); await done(g0.id);
-      T(tag('D10 开关关：详情行与「好了」照旧（关卡、无第二步），行变「你的赛后记录」'), /^第 \d+ 场打完啦 顺手记一下 · 只有你知道$/.test(r0) && (await layer()) === '' && !(await pg.evaluate(() => !!document.querySelector('.rc2'))) && (await row(g0.id)) === '你的赛后记录 已保存 · 7 天内可以修改', [r0, await layer(), await row(g0.id)]);
+      T(tag('D10 开关关：详情行与「好了」照旧（关卡、无第二步），行变「你的赛后记录」'), /^第 \d+ 场打完啦 顺手记一下 · 打完 7 天内可填$/.test(r0) && (await layer()) === '' && !(await pg.evaluate(() => !!document.querySelector('.rc2'))) && (await row(g0.id)) === '你的赛后记录 已保存 · 7 天内可以修改', [r0, await layer(), await row(g0.id)]);
       T(tag('不读 /api/growth'), S.gets === 0, S.log);
       T(tag('没有入口'), await pg.evaluate(W => W ? !document.querySelector('#tabs [data-tab="growth"]') : (go('me'), !document.querySelector('[data-a="szGo"]')), W));
       T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close(); continue }
@@ -190,9 +190,9 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     await setIn('szCoach', 'Tim'); await setIn('szFee', '90'); await pg.evaluate(() => { document.getElementById('szPts').value = '拍面要稳\n\n先转肩' }); await tap('[data-a="szSave"]'); await until(() => S.posts.length === 4, 20);
     const p3 = S.posts[3];
     T(tag('教练课 POST：coach / lesson_kind / fee，要点两条小领悟，没有比分对手'), p3.kind === 'lesson' && p3.coach === 'Tim' && p3.lesson_kind === 'private' && p3.fee === 90 && !('fmt' in p3) && p3.opponents.length === 0 && JSON.stringify(p3.notes) === JSON.stringify([{ kind: 'idea', skill: null, body: '拍面要稳' }, { kind: 'idea', skill: null, body: '先转肩' }]), p3);
-    // —— 删除：要再点一次
+    // —— 删除：要再次点击确认
     await until(() => pg.evaluate(() => !document.querySelector('.sz-sh')), 20); await tap(`.sz-ent[data-id="${id(1)}"]`); await pg.waitForTimeout(250); await tap('[data-a="szDel"]');
-    T(tag('删除先变确认，不发请求'), S.dels.length === 0 && await pg.evaluate(() => /再点一次/.test(document.querySelector('.sz-del').textContent)));
+    T(tag('删除先变确认，不发请求'), S.dels.length === 0 && await pg.evaluate(() => /再次点击确认/.test(document.querySelector('.sz-del').textContent)));
     await tap('.sz-del'); await until(() => S.dels.length === 1, 20); await until(() => pg.evaluate(() => !document.querySelector('.sz-sh')), 20);
     T(tag('DELETE /api/growth/:id → 重读后没了'), S.dels[0] === id(1) && !(await reread()).includes('Royal Park'), await ents());
     // —— 复核 b：教练课删掉中间一行要点，留下的按正文认回原 id（不按行号错位）
@@ -356,6 +356,11 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       const saveBtn = () => pg.evaluate(() => { const b = document.querySelector('[data-a="szQkSave"]'); return b ? b.disabled : null });
       await load(); const a = await st();
       T(tag('起步页：问候下一句「从第一笔手记开始。」，没有年份 / 月份图 / 大数字 / 收起 / 页签 / 悬浮写一条'), a.hi === '从第一笔手记开始。' && a.quick && !a.yr && !a.dots && !a.big && !a.cvt && !a.tabs && !a.fab && !/还没有记录|都能记下/.test(a.text), a);
+      T(tag('起步页：第一笔手记有「加入南伴球」和加入日期（按城市时区：UTC 3 月 1 日 15:00 = 墨尔本 3 月 2 日）'), a.first.replace(/\s+/g, ' ').includes('加入南伴球 2026 年 3 月 2 日'), a.first);
+      // 页面时区固定墨尔本，和城市同一个，分不出用的是哪个：临时把城市换成檀香山（那边还是 3 月 1 日）
+      const tz = await pg.evaluate(() => { const t = CITY.tz; CITY.tz = 'Pacific/Honolulu'; return t }); await load();
+      T(tag('起步页：加入日期跟城市时区走，不跟手机时区'), (await st()).first.replace(/\s+/g, ' ').includes('加入南伴球 2026 年 3 月 1 日'), (await st()).first);
+      await pg.evaluate(t => { CITY.tz = t }, tz); await load();
       T(tag('起步页：第一笔手记列出常去球场；有自评卡'), /常去\s*Test Tennis Club/.test(a.first) && !/球拍/.test(a.first) && a.self, a);
       T(tag('快速记录：日期不预选，「记下」点不了'), (await saveBtn()) === true && await pg.evaluate(() => !document.querySelector('[data-card="quick"] .on')));
       const chips = await pg.evaluate(() => [...document.querySelectorAll('[data-a="szQkDay"]')].map(b => ({ t: b.textContent, d: b.dataset.d, h: b.getBoundingClientRect().height })));

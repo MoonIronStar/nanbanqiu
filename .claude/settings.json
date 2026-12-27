@@ -34,6 +34,7 @@
       "Bash(bash tools/ci_wait.sh:*)",
       "Bash(bash tools/gate.sh:*)",
       "Bash(bash tools/sync_main.sh:*)",
+      "Bash(bash tools/land_pr.sh:*)",
       "Bash(node tests/run_all.mjs:*)"
     ],
     "deny": [
