@@ -478,8 +478,8 @@ export const ROUTES = {
     return authed(req, d, route, async db => (await db.query('select admin_social_sessions($1, $2) as r', [status, +lim])).rows[0].r);
   } },
   'POST /admin/api/social/verify': { name: 'social_verify', perm: 'venue.review', body: true, run: (req, d, b, route) => {
-    if (!Number.isInteger(b.no) || b.no < 1 || !['draft', 'active', 'paused', 'seasonal_off', 'ended'].includes(b.status) || (b.next != null && !/^\d{4}-\d{2}-\d{2}$/.test(b.next))) return fail(bad(), 'social_verify');
-    return authed(req, d, route, async db => (await db.query('select admin_social_verify($1::bigint, $2, $3::date) as r', [b.no, b.status, b.next ?? null])).rows[0].r, b);
+    if (!Number.isInteger(b.no) || b.no < 1 || !['draft', 'active', 'paused', 'seasonal_off', 'ended'].includes(b.status) || (b.next != null && !/^\d{4}-\d{2}-\d{2}$/.test(b.next)) || (b.rev != null && !baseOk(b.rev))) return fail(bad(), 'social_verify');
+    return authed(req, d, route, async db => (await db.query('select admin_social_verify($1::bigint, $2, $3::date, $4::int, $5) as r', [b.no, b.status, b.next ?? null, b.rev ?? null, b.force === true])).rows[0].r, b);
   } },
   'POST /admin/api/social/source': { name: 'social_source', perm: 'venue.review', body: true, run: (req, d, b, route) => {
     if (!Number.isInteger(b.no) || b.no < 1 || typeof b.kind !== 'string' || (b.url != null && typeof b.url !== 'string')) return fail(bad(), 'social_source');
@@ -494,6 +494,10 @@ export const ROUTES = {
   'POST /admin/api/social/venue': { name: 'social_venue_set', perm: 'venue.review', body: true, run: (req, d, b, route) => {
     if (!UUID.test(b.venue_id || '') || !b.changes || typeof b.changes !== 'object' || Array.isArray(b.changes)) return fail(bad(), 'social_venue_set');
     return authed(req, d, route, async db => (await db.query('select admin_social_venue_set($1::uuid, $2::jsonb) as r', [b.venue_id, JSON.stringify(b.changes)])).rows[0].r, b);
+  } },
+  'POST /admin/api/social/session': { name: 'social_session_set', perm: 'venue.review', body: true, run: (req, d, b, route) => {   // 直接改场次（草稿 / 上线），20270190
+    if (!Number.isInteger(b.no) || b.no < 1 || !Number.isInteger(b.rev) || b.rev < 1 || !b.changes || typeof b.changes !== 'object' || Array.isArray(b.changes)) return fail(bad(), 'social_session_set');
+    return authed(req, d, route, async db => (await db.query('select admin_social_session_set($1::bigint, $2, $3::jsonb, $4) as r', [b.no, b.rev, JSON.stringify(b.changes), b.verified === true])).rows[0].r, b);
   } },
   'GET /admin/api/social/health': { name: 'social_health', perm: 'venue.review', run: (req, d, b, route) =>
     authed(req, d, route, async db => (await db.query('select admin_social_health() as r')).rows[0].r) },
