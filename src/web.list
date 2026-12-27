@@ -84,6 +84,7 @@ shared/style/0382-看球_墙.css
 shared/style/0383-看球_票根.css
 web/style/0381-看球_外壳.css
 shared/style/0390-地图.css
+shared/style/0398-留个时间.css
 web/style/0391-地图_外壳.css
 shared/style/0392-社交夜.css
 web/style/0393-社交夜_外壳.css
@@ -227,6 +228,10 @@ web/script/0602-看球_外壳.js
 shared/script/0620-地图_页面.js
 shared/script/0621-地图_标点.js
 shared/script/0629-地图_埋点.js
+shared/script/0623-留个时间_规则.js
+shared/script/0624-留个时间_数据.js
+shared/script/0625-留个时间_页面.js
+shared/script/0626-留个时间_接线.js
 shared/script/0646-打完编排.js
 web/script/0622-地图_外壳.js
 shared/script/0630-社交夜_规则.js
