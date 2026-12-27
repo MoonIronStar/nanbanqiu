@@ -1,5 +1,7 @@
 # Club Social Night · 前台方案（ADR 0034 S3）
 
+> 俱乐部模块的入口文档：`俱乐部模块_总方案.md`（全貌、决定汇总、全部分文档索引）。
+
 2026-12-22 定（Liu「继续推进」= 方案 D1–D6 按推荐）。原型：claude.ai 画布「Club Social Night · 原型 v4」。数据层见 `docs/design/球场social数据方案.md`。
 
 ## 1. 做什么

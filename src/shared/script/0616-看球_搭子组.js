@@ -5,6 +5,8 @@ const AO_HELLO=['大家好，第一次现场看','我会准时到','我晚一点
 const AO_SAFE='<p class="ao-safe">约在人多的入口碰头，不要私下转账买票</p>';
 const AO_J={post:null,hello:'',busy:false,fresh:null,mine:[]};
 const aoInGroup=p=>!!(p.meet&&(p.meet.joined||p.mine));
+/* 还能加人时顶栏放「邀朋友」（E5） */
+const aoMeetInvBtn=p=>{const m=p&&p.meet;return m&&!m.cancelled&&!m.closed&&!(p.session_key&&aoPast(p.session_key))&&aoLeft(m)!==0?`<button class="ao-inv" data-ao="minvite" data-id="${esc(p.id)}" data-s="${esc(p.session_key||'')}">邀朋友</button>`:''};
 const aoWhen=p=>(p.session_key?+aoSessionParts(p.session_key).day.slice(8)+' 日 ':'')+p.meet.at;
 /* 详情底部：还没进组的人 */
 function aoJoinDock(p){const m=p.meet,why=m.cancelled?'已取消':m.closed||p.session_key&&aoPast(p.session_key)?'已结束':m.removed?'不能加入':aoLeft(m)===0?'人齐了':'';
@@ -28,7 +30,7 @@ function aoJoinDo(){const p=AO_J.post;if(!p)return;const t=AO_J.hello.trim();
 /* 组页上半（聊天区见 0617） */
 function aoBuddyPage(p){const m=p.meet,left=aoLeft(m),n=+m.members||0,fresh=AO_J.fresh&&AO_J.fresh.id===p.id&&AO_J.fresh.n;
   const head=m.cancelled?'这个约看取消了':fresh?`欢迎加入，你是第 ${fresh} 位`:left===0?'人齐了':p.mine&&n===1?'已发起，等人加入':n+' 个人一起看';
-  return aoBar('搭子组',p.session_key?aoSesShort(p.session_key):'','<button class="ao-inv ao-ghi" data-ao="ginfo">详情</button>')+AO_SAFE
+  return aoBar('搭子组',p.session_key?aoSesShort(p.session_key):'',aoMeetInvBtn(p)+'<button class="ao-inv ao-ghi" data-ao="ginfo">详情</button>')+AO_SAFE
     +`<section class="ao-crewbox"><div class="ao-crew">${(m.people||[]).map(x=>{const u=aoUserOf(AOF.profiles,x.id);return `<span>${av(u)}<small>${x.id===aoUid()?'我':esc(u.name)}</small></span>`}).join('')}${!m.cancelled&&left?'<span class="vac"><i></i><small>空位</small></span>'.repeat(Math.min(left,3)):''}</div><b>${head}</b><span>${esc(p.body)}</span></section>
   <div class="ao-plan"><b>${esc(aoWhen(p))}</b><span>${esc(m.place)}</span></div>${aoPlayRow()}${typeof aoChatHTML==='function'?aoChatHTML(p):''}`}
 function aoInfoHTML(p,sure){const m=p.meet;
