@@ -14,9 +14,9 @@
 | 环节 | 做法 | 在哪 |
 |---|---|---|
 | 来源登记 | `venue_sources`（导入时已登记网址） | 库 |
-| 定期抓取 | 每周一次，只抓「有未结束活动的球场」的官网 / 市政府页（Tennis Australia 平台 tennis.com.au、clubspark 不抓）；robots.txt 超时或 5xx 不抓；缺连接串算失败；被拒或过半没读到开 Issue。遵守 robots.txt、同一主机间隔 3 秒、单页 ≤ 1.5 MB、不跟到内网地址 | `metrics.yml` 的 `social-watch` 作业 → `server/social/` |
+| 定期抓取 | 每天跑一次、只抓到期的（读到的约每周一次，失败的次日重试；重试不计入心跳和过半告警），只抓「有未结束活动的球场」的官网 / 市政府页（Tennis Australia 平台 tennis.com.au、clubspark 不抓）；robots.txt 超时或 5xx 不抓；缺连接串算失败；被拒或过半没读到开 Issue。遵守 robots.txt、同一主机间隔 3 秒、单页 ≤ 1.5 MB、不跟到内网地址 | `metrics.yml` 的 `social-watch` 作业 → `server/social/` |
 | 解析 | 只抽事实：带星期 / 时间 / 价格 / 取消字样的行；不存网页正文 | `server/social/extract.mjs` |
-| 变化检测 | 对「事实清单」做指纹（整页指纹会被广告、日期、页脚天天改动，噪声太大）；第一次只记基线 | `svc_social_watch_report` |
+| 变化检测 | 对「事实清单」做指纹（整页指纹会被广告、日期、页脚天天改动，噪声太大）；第一次只记基线。原来读得出、现在读不到也进队列；连续 3 次失败（含超时 / 5xx）进队列 | `svc_social_watch_report` |
 | 有变化 | 进审核队列（机器 · 页面有变化，附读到的几行事实），该球场活动的下次核对日提到今天 | 同上 |
 | 打不开 | 连续 3 次 gone / blocked 提醒一次 | 同上 |
 | 电话补全 | 页面上的**座机 / 1300 号**，球场没电话时提一条修改，审核通过才写；手机号一律丢弃 | 同上 |
