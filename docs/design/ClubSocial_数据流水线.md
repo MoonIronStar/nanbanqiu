@@ -42,6 +42,8 @@
 |---|---|
 | 手动跑一次抓取 | Actions → metrics → Run workflow → watch 选 `social-dry`（只看不写）或 `social-write`。只能从 main 跑 |
 | 正式库开启抓取 | 仓库变量 `NBQ_SOCIAL_WATCH_PROD=1`（另需已有的 `NBQ_SOCIAL_DB_URL_PROD`）。没设 = 只跑测试库 |
+| 整个停抓 / 恢复 | 后台开关页「Club Social 停抓取」（`off_social_watch`，按库分开拨；迁移 20270192）。打开期间作业照跑、只报「没抓」 |
+| 某一次抓取结果明显是错的 | 待审核页任一条该批提醒点「整批驳回」：撤掉这次运行的全部待审提醒。来源指纹和提早的复核日不回退；已通过的座机单条「撤回」 |
 | 某来源不想再抓 | `update venue_sources set next_fetch_at='9999-01-01' where id=…` |
 | 一批通过错了 | 待审核页「已通过」里撤回；活动上线错了用「改回草稿」 |
 | 整个功能出事 | 后台开关 `off_social`（读写都停） |
