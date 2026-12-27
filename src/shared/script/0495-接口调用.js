@@ -232,8 +232,10 @@ function nbqApply(r){if(!r||!r.ok||!r.registered)return false;
 
 // 我的举报（11-05）：处理中的举报以服务器为准（刷新 / 换设备后还认得出「已举报」）；读不到（null）时保持原样，不清空
 function nbqApplyReports(list,me){
+  // 刚在本机提交成功的（15 秒内）先留着：比它早发出的读取结果里没有它，会把「已举报」抹掉（e2e 偶发红）
+  const mine=REPORTS.filter(r=>r.reporter_id===me&&r.id.slice(0,3)!=='srv'&&Date.now()-r.created_at<15000&&!list.some(x=>x.target_type===r.target_type&&x.target_id===r.target_id));
   REPORTS=REPORTS.filter(r=>r.reporter_id!==me);
-  list.forEach(x=>{REPORTS.push({id:'srv'+x.target_type+x.target_id,reporter_id:me,target_type:x.target_type,target_id:x.target_id,reason:x.reason,note:null,via:null,ctx:null,source:'in_app',status:'open',created_at:nbqMs(x.created_at)||Date.now()})})}
+  list.forEach(x=>{REPORTS.push({id:'srv'+x.target_type+x.target_id,reporter_id:me,target_type:x.target_type,target_id:x.target_id,reason:x.reason,note:null,via:null,ctx:null,source:'in_app',status:'open',created_at:nbqMs(x.created_at)||Date.now()})});REPORTS.push(...mine)}
 // 向服务器重读「我的举报」（真实模式）；读到返回 true，读不到返回 false 且不动本机记录
 async function nbqReportsPull(){if(!NBQ_NET||!ME)return false;const r=await NBQ_NET.get('/api/reports/mine');
   if(!ME||!r.ok||!Array.isArray(r.data.reports))return false;nbqApplyReports(r.data.reports,ME.id);return true}
