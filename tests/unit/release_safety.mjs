@@ -151,7 +151,8 @@ for (const k of alertKeys) T(`⑤ 手册里的报警键 ${k} 在服务端 / 库�
   T('⑥ 发布标记：同提交已有标记就跳过（ls-remote）', /ls-remote --tags origin/.test(st) && /deploy-\*-\$short/.test(st));
   T('⑥ 发布标记名 deploy-<UTC日期>-<7位提交号>', /tag="deploy-\$\(date -u \+%Y%m%d\)-\$short"/.test(st) && /short=\$\{GITHUB_SHA::7\}/.test(st));
   T('⑥ 标记是最后一步（冒烟失败时不会走到）', !/\n      - name:/.test(st.slice(st.indexOf('\n', 0) + 1)));
-  T('⑥ 全局权限仍是只读，只有 smoke job 给 contents: write', /^permissions:\n  contents: read/m.test(y) && (y.match(/contents: write/g) || []).length === 1); }
+  const sm = y.slice(y.indexOf('\n  smoke:'), y.indexOf('\n  backup:')), rv = y.slice(y.indexOf('\n  revert-draft:'), y.indexOf('\n  stale-alert:'));
+  T('⑥ 全局权限仍是只读，只有 smoke（打标记）和 revert-draft（推回退分支，#1912 第 7 项）给 contents: write', /^permissions:\n  contents: read/m.test(y) && (y.match(/contents: write/g) || []).length === 2 && /contents: write/.test(sm) && /contents: write/.test(rv)); }
 
 // ⑦ 线上没更新就报警（#1398 ③）：push 冒烟红且线上 ≠ 本次提交 → 固定标题 Issue 留言 @ 所有者；连续两次同一线上版本 = 事故
 { const y = rd('.github/workflows/smoke.yml'), j = y.slice(y.indexOf('\n  stale-alert:'));
