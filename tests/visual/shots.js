@@ -102,6 +102,7 @@ fs.mkdirSync(BASE, { recursive: true });
       d.items.push({ ...it, no: 21, date: '2026-11-03' }, { ...it, no: 22, fresh: 'aging', verified_at: '2026-07-20' }, { ...it, no: 23 }); return d } });
     const detail = async (no, after) => { await pg.evaluate(n => snOpen(n), no); await pg.settle(600); if (after) { await pg.evaluate(after); await pg.settle(300) } };
     await pg.click('#tabbar [data-tab="disc"]'); await pg.settle(600);
+    await pg.click('.csn-more'); await pg.settle(300);   // 这天有球友局时默认只留标题：展开看全部
     await pg.evaluate(() => { const h = document.querySelector('.csn-hd'); h && h.scrollIntoView({ block: 'start' }) }); await pg.settle(300);
     await check('pwa_社交_发现', pg);
     await detail(1); await check('pwa_社交_详情', pg);
