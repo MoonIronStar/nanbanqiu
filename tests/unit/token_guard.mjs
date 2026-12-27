@@ -103,6 +103,7 @@ T('postLedger：NBQ_LEDGER=0 / 会话太短 / gh 失败 → 静默不写', (() =
 T('唤醒类只拦第一次（用户明确要就放行）；create_trigger（每次开新会话的）不拦', (() => { const w = { hook_event_name: 'PreToolUse', tool_name: 'mcp__github__subscribe_pr_activity', tool_input: {}, transcript_path: tc, session_id: 'wk3' }; const a = run(JSON.stringify(w)).stdout, b = run(JSON.stringify(w)).stdout, c = run(JSON.stringify({ ...w, tool_name: 'mcp__claude-code-remote__create_trigger', tool_input: { create_new_session_on_fire: true }, session_id: 'wk4' })).stdout; return /"deny"/.test(a) && !b && !c })());
 // 防漂移：护栏已接线、经验文档点名了它（改了一边忘另一边会红）
 const st = JSON.parse(fs.readFileSync(path.join(DIR, '.claude/settings.json'), 'utf8')), sk = ['SKILL.md', '省token.md'].map(n => fs.readFileSync(path.join(DIR, '.claude/skills/collaborator-pitfalls', n), 'utf8')).join('\n');   // E1a：§十 搬到了 省token.md
+T('settings.json 的 PreToolUse 匹配得到 create_trigger（不接上，定时任务护栏等于没装）', st.hooks.PreToolUse.some(h => new RegExp(h.matcher).test('mcp__claude-code-remote__create_trigger')));
 T('settings.json 的 PreToolUse 还接了 Read / 订阅 / 唤醒类工具',/subscribe_pr_activity/.test(JSON.stringify(st.hooks.PreToolUse)) && /Read/.test(JSON.stringify(st.hooks.PreToolUse)));
 T('settings.json 接了 PreToolUse（手写轮询拦截）和 Stop', !!(st.hooks.PreToolUse && JSON.stringify(st.hooks.PreToolUse).includes('role_guard.mjs')) && JSON.stringify(st.hooks.Stop).includes('role_guard.mjs'));
 T('技能 §十 点名 token_report.mjs 与 NBQ_CTX_K', /token_report\.mjs/.test(sk) && /NBQ_CTX_K|150K/.test(sk));
