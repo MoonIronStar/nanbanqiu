@@ -46,7 +46,7 @@ const subHL=(n,q)=>{q=q.trim();const i=q?n.toLowerCase().indexOf(q.toLowerCase()
 const SB_AZ2=()=>[...new Set(SUBURBS.map(s=>s.name[0].toUpperCase()))].sort();
 function subDD(root){const inp=$('#fSub',root),dd=$('#fSubDD',root);if(!inp||!dd)return;const q=inp.value===LOC.label?'':inp.value;let h='';SUBX.items=[];
   const row=s=>{SUBX.items.push(s);return `<button class="sbx-o${SUBX.items.length-1===SUBX.i?' on':''}" data-subpick="${esc(s.name)}"><span>${sbHL(s.name,q)}</span><em>${s.pc}</em></button>`};
-  if(q.trim()){const m=sbSearch(q,8);h=m.length?m.map(row).join(''):`<div class="sbx-no">没有找到「${esc(q.trim())}」，试试邮编</div>`}
+  if(q.trim()){const m=sbSearch(q,8);h=m.length?m.map(row).join(''):`<div class="sbx-no">未找到「${esc(q.trim())}」，可输入邮编搜索</div>`}
   else if(SBS.letter){const list=SUBURBS.filter(s=>s.name[0].toUpperCase()===SBS.letter);h=`<button class="sbx-back" data-sbl="">‹ ${SBS.letter}<span>${list.length} 个区</span></button>`+list.map(row).join('')}
   else{const RL=sbRecentList(),rec=RL.map(n=>SUBURBS.find(s=>s.name===n)).filter(Boolean),hot=sbHot(5+RL.length).map(x=>x.s).filter(s=>!RL.includes(s.name)).slice(0,5);
     if(rec.length)h+=`<div class="sbx-h">最近</div>`+rec.map(row).join('');

@@ -30,7 +30,7 @@ async function aoPut(kind,k,on){const[ls,fld]=AO_PUT[kind];if(!aoUid()){openAuth
   if(!r.ok){AOM[ls]=AOM[ls].filter(x=>x!==k);if(was)AOM[ls].push(k);aoMarks();toast(r.code==='watch_session_past'?'这一场已经过去了':r.code==='login_required'?'登录已失效，请重新登录':'没成功，请再试一次',{kind:'err'});return false}
   return true}
 const aoName=k=>{const p=AO.doc&&aoPlayer(AO.doc,k);return p?p.name:''};
-function aoAfterPut(kind,k,on){if(kind==='follow'){if(on)toast('已关注 '+aoName(k)+'，他出场的日子会标橙点');else aoUndo('已取消关注 '+aoName(k),'follow',k)}
+function aoAfterPut(kind,k,on){if(kind==='follow'){if(on)toast('已关注 '+aoName(k)+'，有比赛的日子会标橙点');else aoUndo('已取消关注 '+aoName(k),'follow',k)}
   else if(on)toast('已加入，可以看看还有谁去');else aoUndo('已取消「我要去」','attend',k)}
 const aoFollow=async(k,on,quiet)=>{const r=await aoPut('follow',k,on);if(r&&!quiet)aoAfterPut('follow',k,on)};
 const aoAttend=async(k,on,quiet)=>{const r=await aoPut('attend',k,on);if(r&&!quiet)aoAfterPut('attend',k,on)};
