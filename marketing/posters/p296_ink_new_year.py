@@ -1,7 +1,5 @@
 import base64, io, math, random, re
 from pathlib import Path
-import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
 from lib import *
 
 META = dict(id=296, slug='ink-new-year', title='新年新气象', lines=['新年新气象', '二〇二七，球场见。'],
@@ -16,7 +14,15 @@ S = 2                                   # 2 倍绘制
 CW, CH = W * S, H * S
 PAPER = (242, 238, 229)
 INK, BLUE, WARM = (28, 33, 40), (72, 90, 108), (128, 108, 88)
-rng = np.random.default_rng(296)
+np = Image = ImageDraw = ImageFilter = rng = None
+
+
+def _deps():
+    """出图时才加载 numpy / Pillow：build.py 列清单会导入全部海报，缺库不能拖垮别人。"""
+    global np, Image, ImageDraw, ImageFilter, rng
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter
+    rng = np.random.default_rng(296)
 
 
 def noise(cell, oct=4):
@@ -309,6 +315,7 @@ def paint():
 
 
 def svg():
+    _deps()
     buf = io.BytesIO()
     paint().save(buf, 'JPEG', quality=90)
     s = f'<image width="{W}" height="{H}" href="data:image/jpeg;base64,{base64.b64encode(buf.getvalue()).decode()}"/>'
