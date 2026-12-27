@@ -237,6 +237,25 @@ try {
   await q(`delete from venue_session_times`);
   T('指标：上线却没有时间规则的算数据问题', (await svc(`select svc_social_health()`)).r.problems.active_without_times === 1);
 
+  // ---- 市政 / 政府网页不当俱乐部官网 ----
+  const V3 = await mkVenue('Council TC'), GOV = 'https://www.stonnington.vic.gov.au/tennis', NSW = 'https://ryde.nsw.gov.au/courts';
+  await q(`update venues set website_url = $2, social_url = $3 where id = $1`, [V3, GOV, NSW]);
+  await imp(V3, { sessions: [{ title: 'Social', kind: 'social', access: 'drop_in', visitors: 'yes', source_url: GOV, times: ALL }] });
+  await q(`delete from venue_sources where venue_id = $1 and id not in (select source_id from venue_sessions where source_id is not null)`, [V3]);
+  await q(`select social_register_sources($1)`, [V3]);
+  const kinds = async () => (await q(`select url, kind from venue_sources where venue_id = $1 order by url`, [V3])).rows;
+  let k = await kinds();
+  T('登记来源：市政网页记成 council', k.length === 2 && k.every(x => x.kind === 'council'), k);
+  await q(`update venue_sources set kind = 'club_site' where venue_id = $1`, [V3]);   // 模拟 20270193 已经记错的行
+  const bad = (await one(`select id from venue_sources where venue_id = $1 and url = $2`, [V3, GOV])).id;
+  const clubRep = () => svc(`select svc_social_club_report($1::jsonb)`, [JSON.stringify({ id: bad, email: 'info@stonnington.vic.gov.au', social: 'https://www.facebook.com/citycouncil', phone: '03 8290 1333' })]);
+  r = await clubRep();
+  T('即使记成 club_site，市政页也不提联系方式', r.ok && r.r.proposed === 0, r);
+  for (const k2 of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270194_venue_social_club.sql')); T(`有数据时资料迁移第 ${k2} 次跑无错误`, !e.length, e.slice(0, 3)) }
+  k = await kinds();
+  T('迁移把记错的市政来源改回 council', k.length === 2 && k.every(x => x.kind === 'council'), k);
+  T('俱乐部自己的来源不受影响', (await one(`select kind from venue_sources where url = $1`, [URL1])).kind === 'club_site');
+
   // ---- 权限 ----
   const priv = async (role, fn) => (await one(`select has_function_privilege($1, $2, 'execute') b`, [role, fn])).b;
   for (const fn of ['svc_social_watch_due(integer)', 'svc_social_watch_report(jsonb)', 'svc_social_health()'])

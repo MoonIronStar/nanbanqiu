@@ -14927,6 +14927,38 @@ create or replace function social_health_data() returns jsonb language sql stabl
 
 insert into schema_migrations(version) values ('20270181_venue_social_metrics') on conflict do nothing;
 
+-- ============ 俱乐部活动核对版本保护（迁移 20270182_social_verify_rev，内容与迁移文件一致） ============
+-- 俱乐部活动核对加版本号保护（#1621 第 2 条，迁移 20270182_social_verify_rev）：admin_social_verify 加 p_rev / p_force，照 admin_social_review 的做法。
+--   原编号 20270124 排在 20270171_venue_social_gate 之前、补跑会把发布闸门盖掉，所以改到新编号，五参版本带上 20270171 的发布闸门和到期日错开。
+--   新的五参版本都不带默认值，和旧三参不会撞（不歧义）；旧三参先留着给没更新的部署，下一版再删。纯新增，可重复运行。
+--   回退：前端退回上一版仍调三参；五参留着无害。
+create or replace function admin_social_verify(p_no bigint, p_status text, p_next date, p_rev int, p_force boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare s venue_sessions; adm uuid; today date := mel_today(); nrev int;
+begin
+  if p_status not in ('draft', 'active', 'paused', 'seasonal_off', 'ended') then perform nbq_err('invalid', 'status'); end if;
+  if p_next is not null and (p_next <= today or p_next > today + 366) then perform nbq_err('invalid', 'next'); end if;
+  select * into s from venue_sessions where no = p_no for update;
+  if not found then perform nbq_err('not_found'); end if;
+  -- 页面看到的版本和库里不一样 = 别人刚改过（#1621）。版本号传 null = 不查
+  if p_rev is not null and s.rev <> p_rev and not coalesce(p_force, false) then perform nbq_err('venue_stale', s.rev::text); end if;
+  adm := nbq_admin_act('venue.review', s.venue_id::text, null, jsonb_build_object('action', 'social_verify', 'session', p_no, 'status', p_status));
+  if p_status = 'active' and (s.access = 'unknown' or not exists (select 1 from venue_session_times t where t.session_id = s.id)) then perform nbq_err('invalid', 'access'); end if;
+  -- 发布闸门（20270171）：要有能回头查的来源（俱乐部 / 市政自己的网页，或电话 / 邮件 / 实地），时间规则里要写几点开始
+  if p_status = 'active' and not social_source_ok(s.source_id) then perform nbq_err('invalid', 'source'); end if;
+  if p_status = 'active' and not exists (select 1 from venue_session_times t where t.session_id = s.id and t.start_time is not null) then perform nbq_err('invalid', 'start'); end if;
+  update venue_sessions set status = p_status, verified_at = case when p_status = 'ended' then verified_at else today end,
+      next_check_at = case when p_status = 'ended' then null else coalesce(p_next, today + 75 + (s.no % 31)::int) end, rev = rev + 1, updated_at = now()
+   where id = s.id returning rev into nrev;
+  perform venue_social_sync(s.venue_id);
+  return jsonb_build_object('no', p_no, 'status', p_status, 'rev', nrev);
+end $$;
+
+revoke execute on function admin_social_verify(bigint, text, date, int, boolean) from public, anon, authenticated, nbq_user, nbq_service, nbq_viewer;
+grant execute on function admin_social_verify(bigint, text, date, int, boolean) to nbq_admin;
+
+insert into schema_migrations(version) values ('20270182_social_verify_rev') on conflict do nothing;
+
 -- ================= 俱乐部活动：今天该列几场（迁移 20270186_venue_social_today）=================
 -- 20270186 俱乐部活动：库里算「今天该列几场」，给每日检查对照公开接口（ClubSocial_数据与运营方案 §9d「上线后探测」）
 -- 口径和 api_social_list 的默认一样：上线、球场在用、120 天内核对过、外人能去（yes / trial）、今天有场次。
@@ -16218,10 +16250,27 @@ select social_register_sources(v.id) from venues v where exists (select 1 from v
 insert into schema_migrations(version) values ('20270193_venue_social_channels') on conflict do nothing;
 
 -- ============ 俱乐部资料检查（迁移 20270194_venue_social_club，内容与迁移文件一致） ============
--- 20270194 俱乐部资料检查（方案 §12.5 第 6 项）。可重复运行；只加一个函数。
+-- 20270194 俱乐部资料检查（方案 §12.5 第 6 项）。可重复运行；不改表：加函数，并把记错的市政来源改回 council。
 --   抓俱乐部自己的网页时，座机 / 公共邮箱 / 社交链接和库里不一样就提一条建议进后台队列，审核通过才写（可撤回）。
 --   只认 club_site 来源（汇总站、总会页不算）；手机号和个人邮箱不入库；同一个新值提过就不再提。
 --   单独开关 off_social_club（打开 = 只停资料建议，场次照查）。回退：打开开关即可，函数留着无害。
+-- 市政 / 政府网页（*.gov.au）不是俱乐部官网：来源记 council，页面上的联系方式一概不提。
+create or replace function social_url_gov(p text) returns boolean language sql immutable set search_path = public as $$
+  select coalesce(p ~* '^https?://([^/?#]*\.)?gov\.au\.?(:[0-9]+)?([/?#]|$)', false) $$;
+
+-- 覆盖 20270193 的登记函数（只多一条 council），并改正它补登记时记成 club_site 的市政网页
+create or replace function social_register_sources(p_venue uuid) returns void language sql security definer set search_path = public as $$
+  insert into venue_sources(venue_id, url, kind)
+  select v.id, u.url, case when social_url_gov(u.url) then 'council'
+                           when u.url ~* '^https?://([^/?#]*\.)?facebook\.com' then 'facebook'
+                           when u.url ~* '^https?://([^/?#]*\.)?instagram\.com' then 'instagram'
+                           when u.url ~* '^https?://([^/?#]*\.)?clubspark\.' then 'clubspark' else 'club_site' end
+    from venues v cross join lateral (values (v.website_url), (v.social_url)) u(url)
+   where v.id = p_venue and u.url is not null and char_length(u.url) <= 500 and social_url_official(u.url)
+     and exists (select 1 from venue_sessions s where s.venue_id = v.id and s.status <> 'ended')
+  on conflict (venue_id, url) where url is not null do nothing $$;
+update venue_sources set kind = 'council' where kind = 'club_site' and social_url_gov(url);
+
 create or replace function svc_social_club_report(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
 declare x venue_sources; v venues; n int := 0; f record; run text := p->>'run';
 begin
@@ -16229,7 +16278,7 @@ begin
   if run is not null and run !~ '^[0-9A-Za-z:._-]{1,40}$' then perform nbq_err('invalid', 'run'); end if;
   select * into x from venue_sources where id = (p->>'id')::uuid;
   if not found then perform nbq_err('not_found'); end if;
-  if x.kind <> 'club_site' or not social_url_official(x.url) or exists (select 1 from app_switches where key = 'off_social_club' and is_on) then
+  if x.kind <> 'club_site' or not social_url_official(x.url) or social_url_gov(x.url) or exists (select 1 from app_switches where key = 'off_social_club' and is_on) then
     return jsonb_build_object('proposed', 0); end if;
   select * into v from venues where id = x.venue_id;
   for f in select k.field, k.cur, k.val, k.label from (values
@@ -16257,6 +16306,8 @@ begin
 end $$;
 revoke execute on function svc_social_club_report(jsonb) from public, anon, authenticated, nbq_viewer, nbq_user, nbq_admin;
 grant execute on function svc_social_club_report(jsonb) to nbq_service, nbq_collector;
+revoke execute on function social_url_gov(text) from public, anon, authenticated, nbq_viewer, nbq_user, nbq_admin;
+grant execute on function social_url_gov(text) to nbq_service;
 
 insert into schema_migrations(version) values ('20270194_venue_social_club') on conflict do nothing;
 
