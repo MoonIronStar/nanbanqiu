@@ -16,6 +16,8 @@ T('自己处理 --help 的脚本 / 没传 --help / 文件不存在 → 放行', 
 process.env.CLAUDE_PROJECT_DIR = DIR;
 T('preDecision：Bash 里无 --help 脚本传 --help → deny 并带 [nbq:poll] 标签（沿用 poll 计数，不改台账行格式）', JSON.stringify(G.preDecision({ tool_name: 'Bash', tool_input: { command: 'node tools/lib/actions_usage.mjs --help' } }) || {}).includes('[nbq:poll]'));
 T('非 Bash 工具不管；Bash 命中给 deny', G.preDecision({ tool_name: 'Read', tool_input: {} }) === null && G.preDecision({ tool_name: 'Bash', tool_input: { command: 'gh pr view 1' } }).hookSpecificOutput.permissionDecision === 'deny');
+// 12-25：硬线以上的会话里跑落地 → 提示交给小会话
+T('≥160K 跑 land_pr 提示；小会话 / --dry / 只是提到 → 不提示', !!G.landNote('NBQ_LOCAL_VIA_CI=1 bash tools/land_pr.sh 12 > log', 170000) && !G.landNote('bash tools/land_pr.sh 12', 90000) && !G.landNote('bash tools/land_pr.sh 12 --dry', 170000) && !G.landNote('grep -n x tools/land_pr.sh', 170000));
 // 同一文件反复改
 const ev = (f, n) => Array.from({ length: n }, () => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Edit', input: { file_path: f } }] } })).join('\n');
 const jl = ev('/x/a.css', 4) + '\n' + ev('/x/b.js', 2) + '\nnot json "tool_use"\n';

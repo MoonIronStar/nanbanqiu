@@ -20,15 +20,19 @@ if [ "$STACK" = 1 ]; then
   pp=$(for pg in 1 2 3 4 5; do gh api "repos/$R/pulls?state=open&per_page=100&page=$pg" 2>/dev/null || printf '[]'; echo; done)
   chain=$(printf '%s' "$pp" | node tools/lib/wip_stale.mjs --chain "$N" 2>/dev/null); [ -n "$chain" ] || chain="$N"
   echo "🚆 合并列车：$(printf '#%s ' $chain)（从底层往上）"
-  for n in $chain; do if gh api "repos/$R/pulls/$n/files?per_page=100" --jq '.[].filename' 2>/dev/null | grep -qE '^(schema\.sql|server/migrations/)'; then
-    echo "❌ #$n 改了库结构 / 迁移：列车不开，含迁移的 PR 单独 bash tools/land_pr.sh $n"; exit 1; fi; done
+  # 12-25（§11.7 子任务建议）：原来链上任一层改迁移就整条不开——两条长链（13、12 层）都有迁移层，列车一层也合不了。
+  #   改成走到第一个改库结构 / 迁移的层前停下：下面的照常合；迁移层单独 land_pr（自动走测试库 → 正式库 → db-parity，一次只走一个），合了再从它上一层接着 --stack
+  keep="" mig=""; for n in $chain; do if gh api "repos/$R/pulls/$n/files?per_page=100" --jq '.[].filename' 2>/dev/null | grep -qE '^(schema\.sql|server/migrations/)'; then mig="$n"; break; fi; keep="$keep $n"; done
+  keep="${keep# }"; after=""; [ -z "$mig" ] || after=$(printf '%s\n' $chain | awk -v m="$mig" 'f{print; exit} $0==m{f=1}')
+  if [ -n "$mig" ] && [ -z "$keep" ]; then echo "❌ 底层 #${mig} 改了库结构 / 迁移：先单独 bash tools/land_pr.sh ${mig}${after:+，合了再 bash tools/land_pr.sh $after --stack}"; exit 1; fi
+  if [ -n "$mig" ]; then echo "ℹ️ #${mig} 改了库结构 / 迁移：列车只合它下面的 $(printf '#%s ' $keep)；之后单独 bash tools/land_pr.sh ${mig}${after:+，再 bash tools/land_pr.sh $after --stack}"; chain="$keep"; fi
   if [ "$DRY" = 1 ]; then bash tools/land_pr.sh "${chain%% *}" --dry; exit $?; fi
   for n in $chain; do
     b=$(gh api "repos/$R/pulls/$n" --jq .base.ref 2>/dev/null || echo "")
     if [ -n "$b" ] && [ "$b" != main ] && [ "$n" != "${chain%% *}" ]; then gh api -X PATCH "repos/$R/pulls/$n" -f base=main >/dev/null && echo "▶ #$n 的基改成 main（原来是 ${b}）"; fi
     bash tools/land_pr.sh "$n" || { echo "❌ 列车停在 #${n}：上面的 PR 没动；修好后 bash tools/land_pr.sh $n --stack 接着走"; exit 1; }
   done
-  echo "✅ 列车全部合并：$(printf '#%s ' $chain)"; exit 0
+  echo "✅ 列车合并：$(printf '#%s ' $chain)${mig:+；下一步单独 bash tools/land_pr.sh $mig}"; exit 0
 fi
 # 整个脚本包进函数：中途 checkout 到别的分支会换掉本文件，bash 是边读边执行的，不包起来会读到新文件的内容
 cloud() {   # 12-12：本机起不了浏览器（云会话）→ 在 GitHub 上代跑同一条命令（.github/workflows/local-tests.yml），绿了 pr_state 认
@@ -60,7 +64,7 @@ review_early() {   # 12-25（复盘 12-24 §11.7，提速）：要独立复核�
   files=$(gh api "repos/$R/pulls/$N/files" --paginate --jq '.[].filename' 2>/dev/null) || return 0
   lv=$(printf '%s\n' "$files" | node tools/decision_card.mjs --level 2>/dev/null) || return 0
   [ "$lv" = review ] || return 0
-  pass=$(gh api "repos/$R/issues/$N/comments" --paginate --jq '[.[]|select(.user.type!="Bot")|.body]' 2>/dev/null | node tools/review_state.mjs pass 2>/dev/null || true)
+  pass=$(gh api "repos/$R/issues/$N/comments" --paginate --jq '[.[]|{body, user: {login: .user.login, type: .user.type}, author_association}]' 2>/dev/null | node tools/review_state.mjs pass 2>/dev/null || true)
   printf '%s\n' "$pass" | grep -qx "${SHA:0:7}" && return 0
   echo "⚠️ 这个 PR 要独立复核（改了公共层 / 接口 / 迁移 / 测试入口）：现在就派复核会话，和测试同时跑，别等测试绿了再派"
   bash tools/pr_say.sh "$N" 请复核 "${SHA:0:7}" "这个 PR 要独立复核，测试已经开始跑。请现在就另开一个没看过过程的会话只读复核，不用等测试；通过就在 PR 留言，第一行写「独立复核：通过 <提交号前 7 位>」。" >/dev/null 2>&1 || true
@@ -133,6 +137,8 @@ read -r ST MG DR REF SHA < <(gh api "repos/$R/pulls/$N" --jq '[.state,(.merged|t
 [ "$MG" = true ] && { echo "✅ #$N 已合并，无事可做"; exit 0; }
 [ "$ST" = open ] || { echo "❌ #$N 已关闭，没合并"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "❌ 工作区有没提交的改动，先处理"; exit 1; }
+# 12-25：最便宜的检查放最前——缺 @ / 风险类别 / 真机清单这类，原来要等补测或整轮 CI 之后才报
+[ "$DRY" = 1 ] || [ -n "${NBQ_PR_OVERRIDE:-}" ] || [ ! -f tools/pr_body_check.mjs ] || node tools/pr_body_check.mjs "$N" || { echo "❌ PR 描述没过核对（见上），先改描述再跑；模板 .github/pull_request_template.md"; exit 1; }
 START=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD); SYNCED=""   # 原来就是游离 HEAD 的，记提交号
 back() {
   git checkout -q "$START" 2>/dev/null || return 0
@@ -147,6 +153,12 @@ sync_pr() {   # 在 PR 提交上合最新 main 并推回 PR 分支，然后回�
   SHA=$(git rev-parse HEAD); [ "$START" != "$REF" ] || SYNCED="$SHA"
   sleep 4; at origin/main   # 等 GitHub 更新 PR 的头提交
 }
+presync() {   # 12-27（#1813）：反正要补测，落后 main 就先合再测——旧分支撞上 main 已修的红，整轮白跑。已有测试戳的不走这里
+  [ "$START" = "$REF" ] && [ "$(git rev-parse HEAD)" = "$SHA" ] || return 0
+  git fetch -q origin main || return 0
+  git merge-base --is-ancestor origin/main "$SHA" && return 0
+  echo "▶ 要补测且落后 main：先合最新 main 再测"; sync_pr; back
+}
 if [ "$DRY" = 1 ]; then   # 只检查：全程只读（fetch + 在最新 main 上跑 pr_merge --check），不转 Ready、不推、不合并
   echo "🔎 --dry：只检查，不会合并 #$N"
   git fetch -q origin main; at origin/main
@@ -159,7 +171,7 @@ review_early   # 12-25：要独立复核就开头说、留一句，复核和测�
 if [ "$DR" = true ]; then
   bash tools/pr_state.sh "$N" ready; rc=$?
   # 12-06：只缺「相关测试全绿」戳（退出 5）→ 在这里补跑一次再重试；判戳口径只在 pr_state，不另抄。绝不设 NBQ_UNTESTED
-  if [ "$rc" = 5 ]; then supplement; bash tools/pr_state.sh "$N" ready; rc=$?; fi
+  if [ "$rc" = 5 ]; then presync; supplement; bash tools/pr_state.sh "$N" ready; rc=$?; fi
   [ "$rc" = 0 ] || { echo "❌ 转 Ready 没过（见上），修好再跑"; exit 1; }
 fi
 NON=$(gh api "repos/$R/pulls/$N/files" --paginate --jq '.[].filename' | grep -v '\.md$' || true)

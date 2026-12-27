@@ -90,9 +90,9 @@ async function run(b,plat){const W=plat==='Web',ctx=await ctxFor(b,plat),pg=awai
   T(plat+' others card: no snapshot',!('theme' in R[plat].card_from_request.core[0].props));
   await close();await wait(300);
   await S('decline_open',[['host_decline_open',{game_id:'g8',target_uid:'grace'}]],()=>click(`${W?'#colR':'#dBody'} [data-sx="softNo"][data-u="grace"]`),{only:true});
-  await S('decline_card',[['host_decide',{game_id:'g8',target_uid:'grace',ok:false,reason:'level',has_note:true,viewed_card:true}]],async()=>{await pg.fill('#snNote','下次一起');await click('[data-sx="softNoGo"][data-v="level"]')},{only:true});
+  await S('decline_card',[['host_decide',{game_id:'g8',target_uid:'grace',ok:false,reason:'level',has_note:true,viewed_card:true}]],async()=>{await click('[data-sx="softNoPick"][data-v="level"]');await pg.fill('#snNote','下次一起');await click('[data-sx="softNoGo"]')},{only:true});
   await js(()=>{PARTS.push({game_id:'g8',user_id:'david',role:'player',status:'pending',message:'',created_at:Date.now()-5*6e4});render();if(typeof renderDetail==='function'&&UI.detail)renderDetail()});await wait(200);
-  await S('decline_nocard',[['host_decline_open',{}],['host_decide',{game_id:'g8',target_uid:'david',ok:false,reason:'pass',has_note:false,viewed_card:false}]],async()=>{await click(`${W?'#colR':'#dBody'} [data-sx="softNo"][data-u="david"]`);await click('[data-sx="softNoGo"][data-v="pass"]')},{only:true});
+  await S('decline_nocard',[['host_decline_open',{}],['host_decide',{game_id:'g8',target_uid:'david',ok:false,reason:'pass',has_note:false,viewed_card:false}]],async()=>{await click(`${W?'#colR':'#dBody'} [data-sx="softNo"][data-u="david"]`);await click('[data-sx="softNoPick"][data-v="pass"]');await click('[data-sx="softNoGo"]')},{only:true});
   await S('cancel',[['game_cancel_open',{game_id:'g8'}],['game_cancel',{game_id:'g8',approved_n:2,pending_n:0,minutes_to_start:x=>x>0}]],async()=>{await click(`${W?'#colR':'#dAct'} [data-a="cancelGame"]`);await click('[data-a="doCancelGame"]')},{only:true});
   T(plat+' cancelled_at',await js(()=>!!GAMES.find(g=>g.id==='g8').cancelled_at));
   // ===== 6 发起 · 修改 =====

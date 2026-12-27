@@ -63,7 +63,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       // 同一个框在别的入口也出现（id 是模板，如 ${a}Q = ivQ / ngQ）：登记 opens:[{名, open, sel, pick, picked, picks}]，每个入口各测一遍
       // 点选不从主入口继承（选择器按入口不同，如 data-iv / data-ng）：入口里没写就不测它的点选（台账 R022）
       return [c, ...(Array.isArray(v.opens) ? v.opens : []).map(o => ({ ...c, k: `${k}「${o.名 || '?'}」`, js: o.open, sel: o.sel || c.sel, pick: o.pick, picked: o.picked, picks: o.picks }))] });
-  const CAT_BASELINE = ['szPts', 'data-zci', '${id}'];   // #1320：A 登记不在 .sheet.top 的 8 条改 D，otp / ph 改 A，已删；剩手帐三条保留 B，弹层 / 书写页加 data-kb-scroller 改手帐文件要「已对照」，拆到后续 PR
+  const CAT_BASELINE = [];   // #1320：已清零（手帐三条靠弹层 / 书写页的 data-kb-scroller 归 B）
   // 可见性存量缺陷（只许减）：键在这里 = 已知看不见，另有 Issue；这几条失败只记数、不算红，一条都不再失败了就要从这里删
   const VIS_BASELINE = [];   // #1319（发起球局「添加新球场」${a}AN / AS / AU / Q）已修：0180 聚焦期间盯弹层高度露出，从基线删掉
   const c4 = await b.newContext({ viewport: { width: 390, height: 699 }, hasTouch: true, isMobile: true });
@@ -74,7 +74,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   await p4.goto('https://nanbanqiu.test/'); await p4.waitForTimeout(700);
   const kbd = h => p4.evaluate(h => { window.__kbh = h; visualViewport.dispatchEvent(new Event('resize')) }, h);   // 0 = 键盘收起
   const open = (c, i, from) => p4.evaluate(async ([js, sel, i, from]) => {
-    try { document.activeElement.blur() } catch (_) { } try { closeSheet() } catch (_) { } try { NbqFlow.close(true) } catch (_) { } try { szWrClose() } catch (_) { } document.querySelector('#aoPage[data-test]')?.remove(); try { if (SZ.open) { SZ.open = false; go('disc') } } catch (_) { } setWho('jason', true); await new Promise(r => setTimeout(r, 150));
+    try { document.activeElement.blur() } catch (_) { } try { closeSheet() } catch (_) { } try { NbqFlow.close(true) } catch (_) { } try { szWrClose() } catch (_) { } document.querySelector('#aoPage[data-test]')?.remove(); document.querySelector('#snPage[data-test]')?.remove(); try { if (SZ.open) { SZ.open = false; go('disc') } } catch (_) { } setWho('jason', true); await new Promise(r => setTimeout(r, 150));
     try { await (0, eval)('(async()=>{' + js + '\n})()') } catch (e) { return { err: String(e) } } await new Promise(r => setTimeout(r, 450));
     const L = [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length && !/^(hidden|checkbox|radio|range|file)$/.test(e.type) && !e.readOnly), el = L[i]; if (!el) return { n: L.length, sheet: (document.querySelector("#sheet") || {}).className, h: ((document.querySelector("#sheet h3,#sheet b") || {}).textContent || "").slice(0, 20), all: document.querySelectorAll(sel).length, kb: document.querySelector(".device").className, hid: !!document.querySelector(sel).closest(".kbhide") };
     let sc = el.parentElement; while (sc && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement; sc = sc || document.scrollingElement;

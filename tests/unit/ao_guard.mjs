@@ -6,17 +6,17 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : (fail++, console
 const SD = path.join(ROOT, 'src/shared/script'), CSS = path.join(ROOT, 'src/shared/style/0380-看球.css');
 const js = fs.readdirSync(SD).filter(f => /^06\d\d-看球_.*\.js$/.test(f)).sort();
 const read = f => fs.readFileSync(f, 'utf8');
-const BUDGET = 113 * 1024;   // 2026-12-17 所有者会话拍板 90 → 110（对原型 v36 补齐高项）；12-18 入口改版（倒计时 + 阶段文案）110 → 113
+const BUDGET = 115 * 1024;   // 2026-12-17 所有者会话拍板 90 → 110（对原型 v36 补齐高项）；12-18 入口改版（倒计时 + 阶段文案）110 → 113；12-27 分享链接 /a/ + 约看邀朋友（澳网梳理 E5，main 上只剩 6 字节）113 → 115，已在 #1006 说明
 
-// ① 体积：看球脚本 + 样式（源码字节）≤ 113KB
+// ① 体积：看球脚本 + 样式（源码字节）≤ 115KB
 const WALL = /看球_墙/, WCSS = path.join(ROOT, 'src/shared/style/0382-看球_墙.css');   // 现场墙（ADR 0035）单独记一笔预算（12-22，说明见 #1006）
 const size = l => l.reduce((n, f) => n + Buffer.byteLength(read(f)), 0);
-const EV = /看球_埋点/;   // 埋点（#1646）不画界面，单独记一笔 ≤ 4KB（12-24），免得和界面抢 113KB
+const EV = /看球_埋点/;   // 埋点（#1646）不画界面，单独记一笔 ≤ 4KB（12-24），免得和界面抢 115KB
 const total = size([...js.filter(f => !WALL.test(f) && !EV.test(f)).map(f => path.join(SD, f)), CSS]);
 const wall = size([...js.filter(f => WALL.test(f)).map(f => path.join(SD, f)), WCSS]), ev = size(js.filter(f => EV.test(f)).map(f => path.join(SD, f)));
 T('体积：现场墙脚本 + 样式 ≤ 40KB（现 ' + (wall / 1024).toFixed(1) + 'KB）', wall <= 40 * 1024, wall);
 T('体积：看球埋点脚本 ≤ 4KB（现 ' + (ev / 1024).toFixed(1) + 'KB）', ev > 0 && ev <= 4 * 1024, ev);
-T('体积：看球脚本 + 样式 ≤ 113KB（现 ' + (total / 1024).toFixed(1) + 'KB）', total <= BUDGET, total);
+T('体积：看球脚本 + 样式 ≤ 115KB（现 ' + (total / 1024).toFixed(1) + 'KB）', total <= BUDGET, total);
 T('体积：脚本文件找得到（防正则失效）', js.length >= 7, js);
 
 // ② CSS：每个选择器都以 .ao- / #ao 开头（@media 里面的也查）

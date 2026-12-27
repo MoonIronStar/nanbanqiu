@@ -84,6 +84,7 @@ r = cli('--x', ''); T('CLI 未知参数 → 退出码 2', r.status === 2, r);
   T('列车：从中间层起只往上', JSON.stringify(stackChain(prs, 3)) === '[3,4]', stackChain(prs, 3));
   T('列车：分叉（两个上层）停在分叉那层', JSON.stringify(stackChain([...prs, g(5, 'e', 'b')], 1)) === '[1,2]');
   T('列车：找不到底层 → 空', stackChain(prs, 77).length === 0);
+  T('列车：分页重叠（同一个 PR 出现两次）不算分叉', JSON.stringify(stackChain([...prs, ...prs], 1)) === '[1,2,3,4]');
   T('列车：成环不死循环', stackChain([g(1, 'p', 'q'), g(2, 'q', 'p')], 1).length === 2);
   const c = spawnSync(process.execPath, [LIB, '--chain', '1'], { input: JSON.stringify(prs.slice(0, 2)) + '\n' + JSON.stringify(prs.slice(2)), encoding: 'utf8' });
   T('CLI --chain：多页输入（每页一行），输出空格分隔', c.status === 0 && c.stdout.trim() === '1 2 3 4', c);

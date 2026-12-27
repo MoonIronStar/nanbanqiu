@@ -1,0 +1,1 @@
+{"id":"report-city-migration","title":"正式库执行 20270120_report_content_city.sql（场边举报按内容所在城市判断权限；只替换一个函数、可重复运行；合并后 staging-migrate / production-migrate 按现行流程执行；没执行前行为和现在一样）","blocks":"#195 跨城场边举报能由内容所在城市的运营处理","verify":{"kind":"migration","file":"20270120_report_content_city.sql"}}

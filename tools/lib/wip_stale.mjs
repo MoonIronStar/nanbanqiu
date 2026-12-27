@@ -34,8 +34,8 @@ export function stackDepths(prs) {
 }
 // 合并列车（land_pr.sh --stack，复盘 §11 T6）：从底层 PR 起，顺着「别的 PR 的基 = 这个 PR 的分支」往上找；某层有两个以上上层（分叉）就停在那层
 export function stackChain(prs, bottom) {
-  const byNum = new Map((prs || []).map(p => [p.number, p])), out = []; let cur = byNum.get(+bottom); const seen = new Set();
-  while (cur && !seen.has(cur.number)) { seen.add(cur.number); out.push(cur.number); const up = (prs || []).filter(p => p.base?.ref === cur.head?.ref); if (up.length !== 1) break; cur = up[0] }
+  const byNum = new Map((prs || []).map(p => [p.number, p])), all = [...byNum.values()], out = []; let cur = byNum.get(+bottom); const seen = new Set();   // 按号去重：分页重叠时同一个 PR 出现两次不算分叉
+  while (cur && !seen.has(cur.number)) { seen.add(cur.number); out.push(cur.number); const up = all.filter(p => p.base?.ref === cur.head?.ref); if (up.length !== 1) break; cur = up[0] }
   return out;
 }
 export function wipGate(prs, me, { max = WIP_MAX, stack = STACK_MAX } = {}) {
