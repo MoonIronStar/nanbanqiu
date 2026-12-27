@@ -27,4 +27,18 @@ T('早拍：超过 3 小时；读不到不算', R.aoShotEarly(1, 4 * 36e5) && !R
 const exif = Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE1, 0, 27]), Buffer.from('Exif\0\0' + '2027:01:18 14:05:06')]);
 process.env.TZ = 'Australia/Melbourne';
 T('拍摄时间', load().aoExifTime(exif) === at('2027-01-18T14:05:06') && load().aoExifTime(Buffer.from('nope nope nope nope nope')) === 0);
+// 天色三档的正文对比度 ≥ 4.5（方案 §10 验收）：日 / 黄昏沿用全站 --ink / --ink2 / --mut，只换底色；夜场整套换。--dim 只有 3.3，墙上不许用来写字。
+{
+  const css = fs.readFileSync(path.join(DIR, 'src/shared/style/0382-看球_墙.css'), 'utf8'), base = fs.readFileSync(path.join(DIR, 'src/pwa/style/0010-开头.css'), 'utf8');
+  const vars = t => Object.fromEntries([...t.matchAll(/--([a-z0-9]+):\s*(#[0-9a-fA-F]{3,6})\b/g)].map(m => [m[1], m[2]]));
+  const hex = h => h.length === 4 ? '#' + [...h.slice(1)].map(c => c + c).join('') : h;
+  const lum = h => { const c = [1, 3, 5].map(i => parseInt(hex(h).slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2] };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05) };
+  const root = vars((/:root\s*\{[^}]*\}/.exec(base) || [''])[0]), sky = k => ({ ...root, ...vars((new RegExp('\\.ao-page\\[data-sky=' + k + '\\]\\{[^}]*\\}').exec(css) || [''])[0]) });
+  const low = [];
+  for (const k of ['day', 'dusk', 'night']) { const v = sky(k); for (const t of ['ink', 'ink2', 'mut']) for (const bg of ['bg', 'card']) if (v[t] && v[bg] && (k === 'night' || bg === 'bg')) { const r = ratio(v[t], v[bg]); if (!(r >= 4.5)) low.push([k, t, bg, +r.toFixed(2)]) } }
+  T('天色三档：正文（ink / ink2 / mut）对底色 ≥ 4.5', low.length === 0 && Object.keys(sky('night')).includes('card'), low);
+  T('天色：读到了三档的底色（防正则失效）', ['day', 'dusk', 'night'].every(k => /^#/.test(sky(k).bg || '')) && sky('night').ink !== root.ink);
+  T('现场墙样式不用 --dim 写字（日间对比只有 3.3）', !/var\(--dim\)/.test(css));
+}
 console.log(`ao_wall: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
