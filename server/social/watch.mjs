@@ -8,6 +8,7 @@ import { facts, factsHash, landline, contacts } from './extract.mjs';
 import { createFetcher } from './fetch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const govHost = h => /(^|\.)gov\.au\.?(:\d+)?$/i.test(h)
 // 心跳：坏了，或试过的一个都没读到 = 这次不算成功
 // 失败重试的来源不算（每天重试同一个坏网址，不该天天报「这次没跑成」）
 const fresh = out => { const r = out.retry || { n: 0, ok: 0, bad: 0, blocked: 0 }; return { n: out.due - (out.excluded || 0) - r.n, ok: out.ok - r.ok, bad: out.error + out.gone + (out.blocked || 0) - r.bad, blocked: (out.blocked || 0) - r.blocked } };
@@ -28,10 +29,11 @@ export async function run(db, { page = createFetcher(), dry = false, accept = fa
     if (r.status === 'excluded') continue;   // 禁止抓的站：不请求、不上报
     if (s.retry) { out.retry.n++; out.retry[r.status === 'ok' ? 'ok' : 'bad']++; if (r.status === 'blocked') out.retry.blocked++ }
     if (r.status === 'ok') {
-      const f = facts(r.html), ph = landline(r.html);
+      // 市政 / 政府网页上的电话、邮箱是市政的，不是俱乐部的：只看活动事实
+      const gov = s.kind === 'council' || govHost(host), f = facts(r.html), ph = gov ? null : landline(r.html);
       if (!f.length) out.empty++;
       Object.assign(rep, { facts: f }, f.length ? { hash: factsHash(f) } : {}, ph ? { phone: ph } : {});
-      if (club && s.kind === 'club_site') { const c = contacts(r.html); if (c.email || c.social || ph) info.set(s.id, { id: s.id, ...c, ...(ph ? { phone: ph } : {}), ...(runId ? { run: runId } : {}) }) }
+      if (club && !gov && s.kind === 'club_site') { const c = contacts(r.html); if (c.email || c.social || ph) info.set(s.id, { id: s.id, ...c, ...(ph ? { phone: ph } : {}), ...(runId ? { run: runId } : {}) }) }
     } else out.failed.push(`${s.venue}（${r.status}）`);
     reps.push({ s, rep });
   }

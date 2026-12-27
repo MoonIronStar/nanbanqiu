@@ -128,4 +128,14 @@ T('上线后探测：库里该有、接口读不到才报（20270186）', judge(
   && !judge({ ...ok0, probe: { want: 0, status: 500 } }).bad.length && !judge({ ...ok0, probe: { want: 3, status: 403, code: 'social_off' } }).bad.length
   && judge({ ...ok0, probe: { want: 2, status: 200, got: 2 } }).text.includes('公开接口今天 2 场') && probe(null) === null && !judge(ok0).text.includes('公开接口'));
 
+// 市政 / 政府网页不是俱乐部官网：座机（两条通道）、邮箱、社交链接都不交
+const GOVPAGE = '<p>Social tennis Monday 7pm</p><p>Call (03) 9518 3555</p><a href="mailto:info@monash.vic.gov.au">mail</a> <a href="https://facebook.com/citycouncil">fb</a>';
+const govRun = async (url, kind) => { const sent = []; await run({ query: async (sql, p) => { if (sql.includes('watch_due')) return { rows: [{ r: [{ id: 'g', url, kind, venue: 'G', hash: null }] }] }; sent.push({ sql, ...JSON.parse(p[0]) }); return { rows: [{ r: { changed: false, proposed: 0 } }] } } }, { page: async () => ({ status: 'ok', html: GOVPAGE }), wait: async () => {}, club: true }); return sent };
+for (const [url, kind] of [['https://www.stonnington.vic.gov.au/x', 'council'], ['https://monash.vic.gov.au/x', 'club_site'], ['https://WWW.Ryde.NSW.gov.au./x', 'other'], ['https://council.example.org/x', 'council']]) {
+  const g = await govRun(url, kind);
+  T(`市政页不提俱乐部联系方式：${kind} ${url}`, g.length === 1 && g[0].facts.length > 0 && !('phone' in g[0]) && !g.some(x => x.sql.includes('club_report')), g);
+}
+const own = await govRun('https://notgov.au.example.org/x', 'club_site');
+T('俱乐部自己的页面照常提', own.length === 2 && own[0].phone === '(03) 9518 3555' && own[1].sql.includes('club_report'), own);
+
 console.log(`social_watch: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
