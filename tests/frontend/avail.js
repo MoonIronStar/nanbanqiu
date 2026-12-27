@@ -142,6 +142,13 @@ async function run(web) {
   t('刷新数据后：引荐弹层还有头像', !!(await pg.$('.av-sheet .av-who > :first-child:not(div)')) && await pg.evaluate(() => U('av-stranger')?.name === '阿明'));
   t('刷新数据后：通知文字还有名字', await pg.evaluate(() => { avClose(); delete USERS['av-stranger']; return /阿明这个时间有空/.test(ntfText({ kind: 'avail_intro', from: 'av-stranger' }).join(' ')) }));
 
+  // —— 对方能写的文字只当文字显示（tests/lib/xss_fields.js 里 GET /api/avail 的覆盖在这里） ——
+  await reset();
+  await pg.evaluate(i => { const bad = '<img src=x onerror="window.__xss=1">'; FAKE.state.intro = { ...i, mine: null, area: bad, courts: [bad], other: { id: 'av-evil', nickname: bad, utr: 5.5 } }; FAKE.state.slots = [{ day: i.day, part: i.part }] }, intro); await load();
+  await click('[data-av="intro"]'); await pg.settle(300);
+  t('对方昵称 / 区名里的标签原样显示、不执行', /<img src=x/.test(await txt('.av-sheet') || '') && !(await pg.$('.av-sheet img[src="x"],.av-host img[src="x"]')) && !(await pg.evaluate(() => window.__xss)), await txt('.av-sheet'));
+  await pg.evaluate(() => { avClose(); delete USERS['av-evil'] });
+
   // —— 没约上不另说 / 临近 / 没碰上 / 事后 ——
   await reset(); await pg.evaluate(() => { FAKE.state.gone = { id: 'g9' }; FAKE.state.slots = [{ day: avDay(3), part: 1 }] }); await load();
   t('没约上：只回到匹配中，不出卡不出层', /匹配中/.test(await txt('.av-status') || '') && !/没约上/.test(await txt('.av-host') || ''), await txt('.av-host'));
