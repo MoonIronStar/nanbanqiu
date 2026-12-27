@@ -40,7 +40,7 @@ async function scrBulk(){const xs=(SCR.items||[]).filter(x=>x.origin==='import'&
   SCR.bulk=true;render();let ok=0;for(const x of xs)if(await scrReview(x,'apply',null,true))ok++;SCR.bulk=false;
   admToast(`导入的 ${xs.length} 条通过了 ${ok} 条`+(ok<xs.length?'，没通过的还在列表里':''));await scrLoad()}
 async function scrRejectRun(run){if(!confirm(`驳回抓取批次 ${run} 的全部待审提醒（不只这一页）？只在这一批明显抓错时用。`))return;
-  const r=await admApi('POST','/social/reject-run',{run});if(r.status===401)return toLogin('登录已过期，请重新登录');
+  const r=await admApi('POST','/social/reject_run',{run});if(r.status===401)return toLogin('登录已过期，请重新登录');
   admToast(r.ok?`这一批驳回了 ${+r.body.rejected} 条`:realErr(r));await scrLoad()}
 // ---- 改一改再通过：当前值预填上建议值；只交和当前不一样的字段 ----
 const SCR_EDIT=['fee_member','fee_visitor','access','visitors','fee_note','trial_note','how_to_join','join_url'];

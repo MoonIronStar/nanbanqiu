@@ -472,7 +472,7 @@ export const ROUTES = {
     return authed(req, d, route, async db => (await db.query('select admin_social_review($1::uuid, $2, $3::jsonb) as r', [b.id, b.action, JSON.stringify(x)])).rows[0].r, b);
   } },
   // 一次抓取提的提醒整批驳回（那次解析坏了 / 网站改版时用），运行号在 evidence.run
-  'POST /admin/api/social/reject-run': { name: 'social_reject_run', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+  'POST /admin/api/social/reject_run': { name: 'social_reject_run', perm: 'venue.review', body: true, run: (req, d, b, route) => {
     if (typeof b.run !== 'string' || !/^[0-9A-Za-z:._-]{1,40}$/.test(b.run)) return fail(bad(), 'social_reject_run');
     return authed(req, d, route, async db => (await db.query('select admin_social_reject_run($1) as r', [b.run])).rows[0].r, b);
   } },
