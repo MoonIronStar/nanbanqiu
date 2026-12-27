@@ -32,7 +32,7 @@ async function svrLoad(){if(SVR.loading)return;SVR.loading=true;const st=SVR.st,
   const h=await admApi('GET','/social/health');if(h.ok&&h.body&&h.body.sessions){SVR.health=h.body;if(RL.me&&S.page==='review')render()}}
 function svrHealth(){const h=SVR.health;if(!h)return '';const p=h.problems||{},bad=(p.active_without_times||0)+(p.active_on_closed_venue||0);
   const f=h.fixes,pct=(a,b)=>b?Math.round(a*100/b)+'%':'—';
-  return `<p class="cap">上线 ${+h.sessions.active} 场（${h.verified_45d==null?'':`45 天内核对过 ${pct(+h.verified_45d,+h.sessions.active)}；`}新鲜 ${+h.fresh.fresh}、偏旧 ${+h.fresh.aging}、过期不列 ${+h.fresh.stale}） · 14 天内要复核 ${+h.due} · 过期超两周 ${+h.overdue} · 待审 ${+h.pending} 条（最久 ${+h.pending_oldest_days} 天） · 抓取来源 ${+h.sources.watched} 个、连续打不开 ${+h.sources.failing} · 缺电话 ${+h.venues_without_phone} 家${f?` · 近 90 天球友更正 ${+f.total} 条（通过 ${+f.applied}、驳回 ${+f.rejected}，通过率 ${pct(+f.applied,+f.applied+ +f.rejected)}${f.median_hours==null?'':`，处理中位 ${+f.median_hours} 小时`}）`:''}${bad?` · <b style="color:var(--warn)">数据问题 ${bad}</b>`:''}</p>`}
+  return `<p class="cap">上线 ${+h.sessions.active} 场（${h.verified_45d==null?'':`45 天内核对过 ${pct(+h.verified_45d,+h.sessions.active)}；`}新鲜 ${+h.fresh.fresh}、偏旧 ${+h.fresh.aging}、过期不列 ${+h.fresh.stale}） · 14 天内要复核 ${+h.due} · 过期超两周 ${+h.overdue} · 待审 ${+h.pending} 条（最久 ${+h.pending_oldest_days} 天） · 抓取来源 ${+h.sources.watched} 个、连续打不开 ${+h.sources.failing} · 缺电话 ${+h.venues_without_phone} 家${h.channels?` · 保鲜通道：自动盯 ${+h.channels.auto}、俱乐部确认 ${+h.channels.club}、定期人工 ${+h.channels.manual}${+h.channels.none?`、<b style="color:var(--warn)">没通道 ${+h.channels.none}（#${h.channels.none_nos.map(Number).join(' #')}）</b>`:''}`:''}${f?` · 近 90 天球友更正 ${+f.total} 条（通过 ${+f.applied}、驳回 ${+f.rejected}，通过率 ${pct(+f.applied,+f.applied+ +f.rejected)}${f.median_hours==null?'':`，处理中位 ${+f.median_hours} 小时`}）`:''}${bad?` · <b style="color:var(--warn)">数据问题 ${bad}</b>`:''}</p>`}
 // 停一次 / 改时间：先问日期，再问几点（留空 = 停这一次；写「撤」= 撤掉这天的例外）
 async function svrDate(x){const d=prompt('哪一天？（如 2027-01-13）');if(!d)return;const t=prompt('这天改成几点开始？（如 18:00）\n留空 = 这天停办；填「撤」= 撤掉这天的改动');if(t===null)return;
   const v=t.trim(),r=await admApi('POST','/social/date',Object.assign({no:+x.no,date:d.trim(),change:v==='撤'?'remove':v?'moved':'cancel'},v&&v!=='撤'?{start:v}:{}));
@@ -50,8 +50,10 @@ async function svrSource(x){const v=prompt('来源网址（俱乐部或市政自
   const t=v.trim(),k={'电话':'phone','邮件':'email','实地':'visit'}[t];
   const r=await admApi('POST','/social/source',k?{no:+x.no,kind:k}:{no:+x.no,kind:svrKind(t),url:t});
   if(r.status===401)return toLogin('登录已过期，请重新登录');admToast(r.ok?'来源记下了':r.error==='invalid'?'要俱乐部自己的网址（第三方网站、总会首页不算）':realErr(r));await svrLoad()}
-async function svrVerify(x,status){if(SVR.busy.has(x.no))return;SVR.busy.add(x.no);render();
-  const r=await admApi('POST','/social/verify',{no:+x.no,status});SVR.busy.delete(x.no);if(r.status===401)return toLogin('登录已过期，请重新登录');
+async function svrVerify(x,status,force){if(SVR.busy.has(x.no))return;SVR.busy.add(x.no);render();
+  const r=await admApi('POST','/social/verify',{no:+x.no,status,rev:x.rev,force:!!force});SVR.busy.delete(x.no);if(r.status===401)return toLogin('登录已过期，请重新登录');
+  // 别人刚改过这场（#1621）：问一次再带 force；不改就重读给他看最新的
+  if(r.status===409&&r.error==='venue_stale'){if(confirm('这场活动刚被别人改过。仍然按你的操作改吗？'))return svrVerify(x,status,true);SVR.items=null;render();return svrLoad()}
   admToast(r.ok?SVR_DONE[status]:r.error==='invalid'?'上线前要知道怎么参加、有写了开始时间的规则、有俱乐部自己的来源':realErr(r));await svrLoad()}
 function svrRow(x,can){const b=SVR.busy.has(x.no)?' disabled':'',a=`data-no="${+x.no}"${b}${can?'':' disabled title="需要'+esc(admNeed('venue.review'))+'"'}`;
   const live=x.access!=='unknown'&&(x.times||[]).length>0,src=x.source&&x.source.url;

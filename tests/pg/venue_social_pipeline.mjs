@@ -11,6 +11,9 @@ try {
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
   for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270151_venue_social_pipeline.sql')); T(`迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
   for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270181_venue_social_metrics.sql')); T(`指标迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
+  for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270191_venue_social_gaps.sql')); T(`补漏迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
+  for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270192_venue_social_stop.sql')); T(`开关迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
+  for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270193_venue_social_channels.sql')); T(`通道迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = (s, p) => pool.query(s, p), one = async (s, p) => (await q(s, p)).rows[0];
   const as = (role, uid, adm) => async (sql, params) => { const cl = await pool.connect();
@@ -59,8 +62,18 @@ try {
   T('又变了：还是一条，内容换新的', p.length === 1 && p[0].evidence.note.includes('Friday'), p);
   r = await op(`select admin_social_review($1, 'apply')`, [p[0].id]);
   T('后台「看过了」能关掉这条', r.ok && (await pend()).length === 0, r);
-  r = await rep({ status: 'ok', hash: H('d'), facts: [] });
-  T('页面读不出事实：不当成变化（可能只是改版），指纹不覆盖', r.ok && !r.r.changed && (await one(`select content_hash from venue_sources where id=$1`, [SID])).content_hash === H('c'), r);
+  r = await rep({ status: 'ok' });
+  T('没带 facts（熔断时脚本删掉）：不算消失', r.ok && !r.r.changed && (await pend()).length === 0 && (await one(`select facts from venue_sources where id=$1`, [SID])).facts.length === 1, r);
+  await q(`update venue_sessions set next_check_at = mel_today() + 80`);
+  r = await rep({ status: 'ok', facts: [] }); p = await pend();
+  T('原有事实消失：进队列、带新旧事实、复核日提到今天', r.ok && r.r.changed && p.length === 1 && /读不到了/.test(p[0].evidence.note) && p[0].evidence.old[0].includes('Friday') && p[0].evidence.new.length === 0
+    && (await one(`select next_check_at = mel_today() x from venue_sessions`)).x, p);
+  T('指纹保留', (await one(`select content_hash from venue_sources where id=$1`, [SID])).content_hash === H('c'));
+  await op(`select admin_social_review($1, 'apply')`, [p[0].id]);
+  r = await rep({ status: 'ok', facts: [] });
+  T('处理过后还是读不到：不重复提醒', r.ok && !r.r.changed && (await pend()).length === 0, r);
+  r = await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'] });
+  T('原文回来、指纹一样：不算变化', r.ok && !r.r.changed && (await pend()).length === 0, r);
 
   // ---- 打不开 ----
   await rep({ status: 'gone' }); await rep({ status: 'gone' });
@@ -70,7 +83,53 @@ try {
   await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'] });
   T('又打开了：失败计数清零', +(await one(`select fail_count from venue_sources where id=$1`, [SID])).fail_count === 0);
   await q(`delete from venue_suggestions where origin='machine'`);
+  await rep({ status: 'error' });
+  await q(`update venue_sources set next_fetch_at = null`);
+  r = await svc(`select svc_social_watch_due(10)`);
+  T('排期带 retry（失败过）和 had（记着事实）', r.ok && r.r[0].retry === true && r.r[0].had === true, r);
+  await rep({ status: 'error' }); await rep({ status: 'error' }); p = await pend();
+  T('连续 3 次超时 / 5xx 也进队列', p.length === 1 && /出错/.test(p[0].evidence.note), p);
+  await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'] });
+  await q(`delete from venue_suggestions where origin='machine'`);
 
+  // ---- 停抓开关、按运行整批驳回 ----
+  await q(`update venue_sources set next_fetch_at = null`);
+  await q(`insert into app_switches(key, is_on) values ('off_social_watch', true)`);
+  r = await svc(`select svc_social_watch_due(10)`);
+  T('开关 off_social_watch 打开：排期为空', r.ok && r.r.length === 0 && (await svc(`select svc_social_watch_off()`)).r === true, r);
+  await q(`delete from app_switches where key = 'off_social_watch'`);
+  T('关掉：照常排', (await svc(`select svc_social_watch_due(10)`)).r.length === 1);
+  const repRun = async (run, x) => svc(`select svc_social_watch_report_run($1::jsonb)`, [JSON.stringify({ id: SID, run, ...x })]);
+  await q(`insert into venue_suggestions(venue_id, payload, origin, target, target_id, op, changes, evidence) values ($1, '{"v":2}', 'machine', 'venue', $1, 'flag', '{}', '{"url":"https://other.example.org"}')`, [V1]);
+  r = await repRun('2027-01-03T21:23:00Z', { status: 'ok', hash: H('e'), facts: ['Monday 6pm social'] }); p = await pend();
+  T('带运行号上报：只给这次的提醒记号，旧的待审不动', r.ok && r.r.changed && p.length === 2 && p.filter(x => x.evidence.run === '2027-01-03T21:23:00Z').length === 1, { r, p });
+  T('运行号不合法 → invalid', err(await repRun('a b', { status: 'ok' }), 'invalid'));
+  T('只读管理员不能整批驳回', !(await vw(`select admin_social_reject_run('2027-01-03T21:23:00Z')`)).ok && !(await vwA(`select admin_social_reject_run('2027-01-03T21:23:00Z')`)).ok);
+  r = await op(`select admin_social_reject_run('2027-01-03T21:23:00Z')`); p = await pend();
+  T('整批驳回：只驳这一批', r.ok && r.r.rejected === 1 && p.length === 1 && !p[0].evidence.run, { r, p });
+  await q(`delete from venue_suggestions where origin='machine'`);
+  await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'] });
+  await q(`delete from venue_suggestions where origin='machine'`);
+
+  // ---- 来源登记与保鲜通道 ----
+  const srcs = async v => (await q(`select url, kind from venue_sources where venue_id=$1 and url is not null order by url`, [v])).rows;
+  const n0 = (await srcs(V1)).length;
+  await q(`update venues set website_url = 'https://alpha-club.example.org', social_url = 'https://facebook.com/alphaclub' where id = $1`, [V1]);
+  let s1 = await srcs(V1);
+  T('改官网 / social 页：自动登记来源', s1.length === n0 + 2 && s1.find(x => x.url === 'https://alpha-club.example.org').kind === 'club_site' && s1.find(x => x.url === 'https://facebook.com/alphaclub').kind === 'facebook', s1);
+  await q(`update venues set website_url = 'https://melbourneplaygrounds.com.au/x' where id = $1`, [V1]);
+  await q(`update venues set website_url = 'https://alpha-club.example.org' where id = $1`, [V1]);
+  T('汇总站不收、同一网址不重复', (await srcs(V1)).length === n0 + 2);
+  await q(`delete from venue_sessions where venue_id = $1`, [V2]);
+  await q(`update venues set website_url = 'https://nosession.example.org' where id = $1`, [V2]);
+  T('没有活动的球场不登记', !(await srcs(V2)).some(x => x.url === 'https://nosession.example.org'));
+  r = await vw(`select admin_social_channels()`);
+  T('上线场次按通道计数，没通道 = 0', r.ok && r.r.auto + r.r.club + r.r.manual === +(await one(`select count(*)::int n from venue_sessions where status='active'`)).n && r.r.none === 0, r);
+  T('前台角色看不了', !(await anon(`select admin_social_channels()`)).ok);
+  // 迁移里的补登记（触发器没经过的存量球场）
+  await q(`delete from venue_sources where venue_id = $1 and url like 'https://alpha-club%'`, [V1]);
+  const em = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270193_venue_social_channels.sql'));
+  T('迁移补登记现有球场的官网', !em.length && (await srcs(V1)).some(x => x.url === 'https://alpha-club.example.org' && x.kind === 'club_site'), em.slice(0, 3));
   // ---- 座机补全 ----
   r = await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'], phone: '0412 345 678' });
   T('手机号一律不要', r.ok && (await pend()).length === 0, await pend());
