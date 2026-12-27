@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // NbqFlow 登录整页流程（#689 第 1 个 PR，开关 NBQ_FLOW_LOGIN_ON）：步骤切换 / 返回 / 防重复 / 错误清空 / 键盘高度下输入框仍在可视区；关开关 = 旧弹层。
 // iOS 真键盘本地复现不了：这里只做「模拟键盘高度（缩小视口）」的量化断言，真机项由所有者 ?dbg 数值确认。
 const { chromium } = require('playwright'); const { pinOldProfile } = require('../lib/np_profile.js');   // 本文件测登录整页；登录完成后进的是旧资料弹层（新资料整页的衔接见 np_profile_v3）

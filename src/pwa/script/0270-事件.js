@@ -99,7 +99,7 @@ DEV.addEventListener('click',e=>{
     case'a2hsFlip':a2hsFlip();break;
     case'a2hsLink':copy(location.href.split('#')[0],'链接已复制，到 Safari 粘贴打开');break;
     case'logout':sbaLogout();ME=null;toast('已退出登录');render();break;
-    case'create':closeDetail();openCreate();break;
+    case'create':closeDetail();openCreate(a.dataset.ngday);break;
   }
 });
 function copy(t,m){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(m),()=>toast(m))}

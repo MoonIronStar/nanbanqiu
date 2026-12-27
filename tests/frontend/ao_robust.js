@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 一月看球健壮性（#1006 §9 #6 补项 ①②④）：未登录直开 #/ao 能看｜看球出任何错都不挡首页｜上海 / 洛杉矶手机时区各测一次（日期、夜场、倒计时都按墨尔本）｜旧格式缓存当没有。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');

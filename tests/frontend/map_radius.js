@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // #705 ②（逃逸缺陷 11-24）：筛选距离变了，地图视野要跟着变到刚好装下筛选半径（原来写死 12 级）。
 // 提供本站 /vendor/ 里真的 Leaflet（别的测试都拦掉了它，所以视野断言一直没覆盖到）。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');

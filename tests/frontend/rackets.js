@@ -202,7 +202,7 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
     const keep = await tiles(); S.getFail = true; await pg.evaluate(() => nbqRefresh()); await pg.settle(300);
     T(tag('重读失败：保留原来的'), await tiles() === keep, await tiles());
     const n3 = putN(); await pg.evaluate(async () => { ME.rackets = undefined; await nbqRefresh() }); await pg.settle(300);
-    T(tag('从没读到：显示「断线了」，没有球拍行'), await pg.evaluate(() => !document.querySelector('.rk .rk-row') && /断线了/.test(document.querySelector('.rk-off').textContent)));
+    T(tag('从没读到：显示「加载失败」，没有球拍行'), await pg.evaluate(() => !document.querySelector('.rk .rk-row') && /球拍加载失败/.test(document.querySelector('.rk-off').textContent)));
     await pg.evaluate(() => rkAct({ dataset: { a: 'rkSlot', i: '0' } })); await pg.settle(200);
     T(tag('从没读到：点不开、不发写请求'), putN() === n3 && !(await sheetOpen()));
     S.getFail = false; await pg.evaluate(() => nbqRefresh()); await pg.settle(300);

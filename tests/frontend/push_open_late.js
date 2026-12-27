@@ -125,7 +125,7 @@ async function swSends(n) {
     // ⑭ 点聊天推送、本地没有这个会话、读会话列表失败：要给一句话，不能没反应（#1067）
     { const name = '⑭ 读会话失败要有提示', S = {}, s = await open('', S); if (!await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1))) throw new Error(tag(name) + '：没等到登录和会话读入'); await idle();
       await s.pg.evaluate(() => THREADS.splice(0)); S.threadsFail = true; await s.swMsg(N_CHAT);
-      T(tag(name), await s.until(async () => /没读出来/.test(await s.pg.evaluate(() => document.body.innerText))), await s.pg.evaluate(() => document.body.innerText.slice(-200)));
+      T(tag(name), await s.until(async () => /消息加载失败/.test(await s.pg.evaluate(() => document.body.innerText))), await s.pg.evaluate(() => document.body.innerText.slice(-200)));
       T(tag(name + '：页面没报错'), !s.errs.length, s.errs); await s.ctx.close(); }
     // ⑬ 先画后取（#1630 第 2 项）：已有的会话不等消息就打开，读回来才标已读；本地没有的，列表和消息一起读
     { const name = '⑬ 先画后取', s = await open('', {}); if (!await s.until(async () => await s.pg.evaluate(() => !!ME && THREADS.length === 1))) throw new Error(tag(name) + '：没等到登录和会话读入'); await idle();
@@ -171,15 +171,16 @@ async function swSends(n) {
         T(tag(name + '：旧弹层全部收起，看得到目标'), left.sort().join() === want.sort().join() && (chat ? a.chat : onNtf(a)), { left, at: a }) }
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
     // ⑦：本机快照里已有这条通知时冷启动：anBoot 先按快照打开它的去处，那是本流程自己开的（独立复核发现）
-    for (const kind of ['approved', 'request']) for (const move of [false, true]) {
-      if (!move && W) continue; if (move && kind === 'approved') continue;   // 同步打开的去处一启动就开了，来不及换页
-      const name = `⑦ 快照冷启动 ${kind}` + (move ? ' 读数据途中换页' : ' 没操作'), S = { kind }, s = await open('', S);
+    for (const kind of ['approved', 'request']) for (const move of [false, true, 'disc']) {
+      if (!move && W) continue; if (move && kind === 'approved') continue; if (move === 'disc' && W) continue;   // 同步打开的去处一启动就开了，来不及换页
+      const name = `⑦ 快照冷启动 ${kind}` + (move ? (move === 'disc' ? ' 读数据途中去别页再回首页' : ' 读数据途中换页') : ' 没操作'), S = { kind }, s = await open('', S);
       const snap = () => s.pg.evaluate(() => /"id":9\b/.test(localStorage.getItem('nbq_snap') || ''));
       T(tag(name + '：前置，快照里有这条通知'), await s.until(snap), await s.pg.evaluate(() => (localStorage.getItem('nbq_snap') || '').slice(0, 300)));
       const release = hold(S, '/api/games/mine'); S.api.length = 0; await s.pg.goto('https://nanbanqiu.app/?n=9&k=' + kind); await s.pg.settle(600);
       if (move) { await s.goTab('mine'); await s.pg.settle(200) }
+      if (move === 'disc') { await s.pg.evaluate(() => sbaDropLayers()); await s.pg.settle(300); await s.goTab('disc'); await s.pg.settle(200) }
       release(); await s.asked('/api/notifications'); await idle(); await idle(); const a = await s.at();
-      if (move) { T(tag(name + '：停在「我的」，给入口'), a.tab === 'mine' && await s.pg.evaluate(() => !UI.detail && !UI.sel) && /新通知/.test(await s.chip()), { at: a, chip: await s.chip() }) }
+      if (move) { T(tag(name + '：停在原处，给入口'), a.tab === (move === 'disc' ? 'disc' : 'mine') && await s.pg.evaluate(() => !UI.detail && !UI.sel) && /新通知/.test(await s.chip()), { at: a, chip: await s.chip() }) }
       else T(tag(name + '：进通知页，不出入口'), (kind === 'request' || onNtf(a)) && !(await s.chip()), { at: a, chip: await s.chip(), detail: await s.pg.evaluate(() => UI.detail) });
       T(tag(name + '：没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
     // ⑤：普通启动（有未读通知）：不切到通知页
