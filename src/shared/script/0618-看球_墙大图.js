@@ -14,7 +14,10 @@ function aowRoute(){const at=aowRouteOf(),page=document.getElementById('aoPage')
   if(at.id&&!AOW.posts.some(p=>p.id===at.id)){aowShut();return}
   if(!o){o=document.createElement('div');o.id='aowOv';o.className='aow-ov';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','照片');o.tabIndex=-1;page.parentNode.appendChild(o)}
   aowShow();aowAuto();o.focus({preventScroll:true})}
-function aowShow(){const o=document.getElementById('aowOv'),p=aowCur();if(!o||!p){aowShut();return}
+/* 大屏在公开场合播：审核中（打码）的照片跳过，哪怕是自己的（方案 §10）；全是审核中就关掉 */
+function aowPick(d=1){const p=aowCur();if(!p||AOV2.mode!=='screen'||!aowUrl(p).held)return p;const n=AOW.posts.length,i=AOW.posts.indexOf(p);
+  for(let k=1;k<n;k++){const q=AOW.posts[(i+d*k+n)%n];if(!aowUrl(q).held)return q}return null}
+function aowShow(d){const o=document.getElementById('aowOv'),p=aowPick(d);if(!o||!p){aowShut();return}
   AOV2.id=p.id;AOV2.i=AOW.posts.indexOf(p);const u=aowUrl(p,true),auto=AOV2.mode!=='one',big=AOV2.mode==='screen',now=Date.now(),move=auto&&!aowStill()&&!AOV2.paused;
   const where=[{stand:'看台',grounds:'园区',tv:'电视前',other:'别处'}[p.spot],p.onsite?'在现场':p.taken_early?'早些时候拍的':''].filter(Boolean);
   o.dataset.mode=AOV2.mode;
@@ -25,7 +28,7 @@ function aowShow(){const o=document.getElementById('aowOv'),p=aowCur();if(!o||!p
       ${big||u.held?'':`<div class="aow-act"><button data-aow="ball" class="${p.my_ball?'on':''}" aria-pressed="${!!p.my_ball}"><i class="aow-b" aria-hidden="true"></i> ${+p.balls||'送个球'}</button>${auto?`<button data-aow="pause">${AOV2.paused?'继续':'暂停'}</button>`:`<button data-aow="reply">回复${+p.replies?' '+ +p.replies:''}</button>${p.onsite?'<button class="go" data-aow="yue">我也想去 · 约一起看</button>':''}`}</div>`}</div>`}
 /* 放映定时：暂停、减少动态、只看一张时都不自动翻 */
 function aowAuto(){clearInterval(AOV2.timer);if(AOV2.mode==='one'||aowStill())return;AOV2.timer=setInterval(()=>{if(!AOV2.paused&&!document.hidden&&AOW.posts.length>1)aowStep(1)},5000)}
-function aowStep(d){const n=AOW.posts.length;if(!n)return;AOV2.i=(AOV2.i+d+n)%n;AOV2.id=AOW.posts[AOV2.i].id;aowShow();if(AOV2.mode==='one'){try{history.replaceState(null,'','#/ao/i/'+AOV2.id)}catch(_){}}}
+function aowStep(d){const n=AOW.posts.length;if(!n)return;AOV2.i=(AOV2.i+d+n)%n;AOV2.id=AOW.posts[AOV2.i].id;aowShow(d);if(AOV2.mode==='one'){try{history.replaceState(null,'','#/ao/i/'+AOV2.id)}catch(_){}}}
 /* 轮询后：正在看的那张没了（删 / 举报下墙）→ 换下一张；新照片在放映时直接接上 */
 function aowGone(){if(!AOV2.mode)return;if(AOV2.mode!=='one'&&AOW.pend.length){AOW.posts.unshift(...AOW.pend);AOW.pend=[];AOV2.i=AOW.posts.findIndex(p=>p.id===AOV2.id)}
   if(!AOW.posts.length){aowShut();return}if(!AOW.posts.some(p=>p.id===AOV2.id)){AOV2.i=Math.min(Math.max(AOV2.i,0),AOW.posts.length-1);AOV2.id=AOW.posts[AOV2.i].id;aowShow()}}
