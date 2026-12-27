@@ -77,7 +77,7 @@ const _grJH=journeyHTML;journeyHTML=function(u,s){let h=_grJH(u,s);if(!(ME&&u.id
   const nx=JOURNEY[s.lv+1];const list=`<div class="lvc-req"><small>升到「${nx.n}」</small>${s.req.map(r=>`<span class="${r.ok?'ok':''}"><i></i>${r.t}</span>`).join('')}</div>`;
   return h.replace('<div class="lvc-next">',list+'<div class="lvc-next">')};
 lvInfoHTML=function(){const s=ME?stats(ME.id):null;
-  return `<div class="lvinfo"><div class="lvi-h">球友等级</div><p class="lvi-p">看的不是球技，而是<b>你是不是让人愿意再约的球友</b>。</p>
+  return `<div class="lvinfo"><div class="lvi-h">球友等级</div><p class="lvi-p">等级依据守约和球友评价，与球技无关。</p>
     <div class="lvi-list">${JOURNEY.map((j,i)=>`<div class="lvi-row${s&&s.lv===i?' on':''}"><span class="lvi-e">${j.e}</span><div><b>Lv${i+1} ${j.n}${s&&s.lv===i?'<em>当前</em>':''}</b><p>${j.d}</p>${LV_REQ[i]?`<small>${LV_REQ[i]}</small>`:''}</div></div>`).join('')}</div>
     <div class="lvi-sec"><b>好评</b><p>打完球，同场球友点赞或留下印象，算一次好评。同一人同一场只算一次。</p></div>
     <div class="lvi-sec"><b>爽约</b><p>默认你都到了。球友反馈没来才记一次，可申诉。近 90 天爽约 2 次以上，等级会回落。</p></div></div>`};

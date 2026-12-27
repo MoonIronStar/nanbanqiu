@@ -1,0 +1,41 @@
+// 「留个时间」的规则（Issue #1676）：提示条出不出现、事后卡片问不问、记忆怎么变、现成局优先。源码在空沙盒里载入（全是纯函数）
+import fs from 'fs'; import path from 'path'; import vm from 'vm';
+const DIR=process.argv.slice(2).find(a=>!a.startsWith('--'))||process.cwd();
+const ctx=vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(DIR,'src/shared/script/0623-留个时间_规则.js'),'utf8')+';globalThis.X={nbqAvailNudge,nbqAvailAfter,nbqAvailNudgeNext,NBQ_AVAIL_MEM,nbqAvailFit,nbqAvailKey,nbqAvailPartOf,nbqAvailOpenAt,NBQ_AVAIL_PARTS}',ctx);
+const {nbqAvailNudge:D,nbqAvailAfter:A,nbqAvailNudgeNext:N,NBQ_AVAIL_MEM:M,nbqAvailFit:FIT,nbqAvailKey:KEY,nbqAvailPartOf:PART,nbqAvailOpenAt:OPEN,NBQ_AVAIL_PARTS:PARTS}=ctx.X;
+let pass=0,fail=0;const T=(n,a,b)=>{const ok=a===b;ok?pass++:fail++;if(!ok)console.log('FAIL',n,a,'≠',b)};
+const base={on:true,deep:false,ready:true,storage:true,marked:false,hasGame:false,opened:false,otherPrompt:false,today:100,mem:M,dayHasGames:true,seenDays:3,listDone:false};
+const c=o=>D({...base,...o});
+T('基线出现',c({}),'show');
+for(const [o,r] of [[{on:false},'off'],[{deep:true},'deep'],[{ready:false},'unknown'],[{storage:false},'no_storage'],[{marked:true},'marked'],[{hasGame:true},'has_game'],[{opened:true},'opened'],[{otherPrompt:true},'other_prompt'],[{dayHasGames:false},'empty_day'],[{seenDays:2},'not_enough']])T(r,c(o),r);
+T('看完列表即可',c({seenDays:1,listDone:true}),'show');
+T('缺任何输入都不出现',D({mem:M}),'off');
+let m=N(M,'shown',100);T('同一天不再出',c({mem:m}),'today');T('时钟倒拨不重复出',c({mem:m,today:99}),'today');T('第二天可出',c({mem:m,today:101}),'show');
+m=N(N(N(M,'shown',1),'shown',2),'shown',3);T('连续 3 次不理：静默 30 天',c({mem:m,today:32}),'quiet');T('30 天后恢复',c({mem:m,today:33}),'show');
+m=N(N(N(M,'shown',1),'shown',2),'tap',2);T('点过就清零',m.ignored,0);
+let d=N(M,'dismiss',100);T('关 1 次：第 6 天静默',c({mem:d,today:106}),'quiet');T('关 1 次：第 7 天恢复',c({mem:d,today:107}),'show');
+d=N(d,'dismiss',107);T('关 2 次：30 天',d.quietUntil,137);d=N(d,'dismiss',137);T('关 3 次：不再出',c({mem:d,today:5000}),'quiet');
+T('不改原对象',M.dismissed+M.ignored,0);
+T('有人想打且当天没可加入的局：不用等翻 3 天',c({seenDays:1,peer:true,joinable:false}),'show_peer');
+T('当天有可加入的局：先让人看局',c({seenDays:1,peer:true,joinable:true}),'not_enough');
+T('关过就连有人想打也不出',c({mem:N(M,'dismiss',100),peer:true,joinable:false}),'quiet');
+T('点开过球局不出',c({opened:true,peer:true,joinable:false}),'opened');
+const ev={on:true,ready:true,ev:'cancelled',slotPassed:false,marked:false,hasGame:false,otherPrompt:false,today:100,quietUntil:0};
+const a=o=>A({...ev,...o});
+T('局取消后问',a({}),'show');T('缺输入不问',A({}),'off');
+for(const [o,r] of [[{ready:false},'unknown'],[{slotPassed:true},'too_late'],[{slotPassed:undefined},'too_late'],[{marked:true},'marked'],[{hasGame:true},'has_game'],[{otherPrompt:true},'other_prompt'],[{quietUntil:101},'quiet']])T('事后：'+r,a(o),r);
+T('爽约的不问下周',a({ev:'played',attended:false}),'not_attended');T('打完且到场才问',a({ev:'played',attended:true}),'show');
+// 时段
+T('钟点落段',[5,6,8,9,11,12,16,17,18,19,21,22].map(PART).join(),[null,0,0,1,1,2,2,3,3,4,4,null].join());
+T('离结束 1 小时内不能选',OPEN(36e5,0),false);T('还有 1 小时以上能选',OPEN(36e5+1,0),true);
+T('时段表和库一致',PARTS.map(p=>p[2]).join(),'06:00,09:00,14:00,17:30,19:30');
+// 现成局优先
+const now=0,H=36e5,me={ntrp:4,gender:'m'};
+const G=o=>({id:'g',visibility:'public',status:'open',isHost:false,mine:null,spots:1,start:new Date(48*H),ntrp_min:3,ntrp_max:5,tags:[],...o});
+const day=()=>'d',hour=()=>14,keys=new Set([KEY('d',2)]),fit=(o,m=me,k=keys)=>FIT([G(o)],k,m,now,day,hour)?.id||null;
+T('现成局：合适的给出来',fit({}),'g');
+for(const [n,o] of [['私人局',{visibility:'private'}],['满了',{spots:0}],['已取消',{status:'cancelled'}],['我发起的',{isHost:true}],['我已在里面',{mine:'approved'}],['马上开打',{start:new Date(H/2)}],['水平不合',{ntrp_min:5,ntrp_max:6}],['女生局',{tags:['women']}]])T('现成局不给：'+n,fit(o),null);
+T('时间没选到不给',fit({},me,new Set([KEY('d',1)])),null);T('没登录不给',fit({},null),null);
+T('取最早的一局',FIT([G({id:'late',start:new Date(50*H)}),G({id:'soon'})],keys,me,now,day,hour).id,'soon');
+console.log(`avail_rules: ${pass} passed, ${fail} failed`);process.exit(fail?1:0);

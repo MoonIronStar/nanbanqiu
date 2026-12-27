@@ -63,7 +63,7 @@ try {
     sessions: [{ title: 'E2E Social', kind: 'social', access: 'drop_in', visitors: 'yes', fee_visitor: 10, source_url: 'https://e2e.example.org/social', times: [{ repeat: 'weekly', dow: [3], start: '19:00', end: '21:00' }] }] })]);
   const SN = +(await admin.query(`select no from venue_sessions where title = 'E2E Social'`)).rows[0].no;
   const adminLogin = async () => { aClock += 30e3; const lg = await aCall('POST', '/admin/api/login', { email: 'ops@e2e.test', password: APW, code: AU.totp(ASEC, aClock) }); return 'nbq_admin=' + ((lg.ck || '').match(/nbq_admin=([^;]+)/) || [])[1] };
-  const socialReset = async () => { await admin.query(`delete from venue_suggestions`); await admin.query(`update venue_sessions set status = 'draft', fee_visitor = 10, verified_at = null where no = $1`, [SN]);
+  const socialReset = async () => { await admin.query(`delete from venue_suggestions`); await admin.query(`update venue_sessions set status = 'draft', fee_visitor = 10, fee_note = null, verified_at = null where no = $1`, [SN]);
     const r = await aCall('POST', '/admin/api/social/verify', { no: SN, status: 'active' }, await adminLogin()); T('后台把活动上线', r.s === 200, r.j) };
   const ctx0 = { H, P, V, V2, G, GF, SN, adminHandleReport, adminLogin, aCall };
   // ---- 一起看澳网（C1，#216）：一份已发布的看球内容（场次在 2099 年 = 永远没过去）；约看由第三个人 Quinn 走真实接口发起（每个页面文件重发一次）----
@@ -134,6 +134,46 @@ try {
     { name: '给球友发邀约', act: (pg, x) => pg.evaluate(([p, v]) => nbqInviteSend({ to: p, o: 5, t: '09:00', e: '10:30', venue_id: v, game_type: 'singles', note: 'e2e 邀约' }, ''), [x.P, x.V]), check: (pg, x) => pg.evaluate(p => INVITES.some(i => i.to === p && i.note === 'e2e 邀约'), x.P) },
     // 现场墙（ADR 0035）：前台界面还没接，直接走页面里的接口层发一张，再用同一接口层读回（换设备 = 全新登录读回）
     { name: '现场墙发一张照片', act: (pg, x) => pg.evaluate(u => NBQ_NET.call('POST', '/api/watch/posts', { body: { wall: true, text: 'e2e 墙帖', photos: [{ key: `sb/${u}/wallphoto0.jpg`, w: 900, h: 1200 }] } }), x.H), check: async (pg, x) => { const id = (await admin.query(`select id from sb_posts where user_id = $1 and body = 'e2e 墙帖'`, [x.H])).rows[0]?.id; return !!id && pg.evaluate(async i => { const r = await NBQ_NET.get('/api/watch/posts/' + i); return !!(r.ok && r.data.post && r.data.post.mine && (r.data.post.photos || []).length === 1) }, id) } },
+    // 留个时间（#1676）：走页面自己的入口——打开选时间弹层 → 点格子 → 保存。选后天：墨尔本 21:00 以后当天没有可选时段
+    { name: '留个时间：保存时段', act: async (pg, x) => {
+        await pg.evaluate(() => avPick('status')); await pg.waitForSelector('.av-sheet [data-av="save"]', { state: 'attached', timeout: 15000 });
+        x.av = await pg.evaluate(() => [0, 2].map(p => nbqAvailKey(avDay(2), p)));
+        await pg.evaluate(keys => { keys.forEach(k => document.querySelector(`.av-sheet .av-cell[data-k="${k}"]`).click()); document.querySelector('.av-sheet [data-av="save"]').click() }, x.av) },
+      check: (pg, x) => pg.evaluate(keys => !!keys && keys.every(k => AV.sel.has(k)), x.av || null) },
+    // 留个时间双人撮合：两个浏览器、两个账号各走自己的页面——我留时间 → 对方留同一个时间（配上）→ 对方在首页卡片点「想打」→ 我也点「想打」→ 建出私人单打局
+    // 选第 6 天：第 3 天上午会被「退出已通过的球局」插的局（现在 +3 天、对方发起）占住，墨尔本 9–12 点跑必红
+    { name: '留个时间：双人撮合约成一局', undone: true, act: async (pg, x) => {
+        const save = async q => { await q.evaluate(() => avPick('status')); await q.waitForSelector('.av-sheet [data-av="save"]', { state: 'attached', timeout: 15000 })
+          await q.evaluate(k => { const c = document.querySelector(`.av-sheet .av-cell[data-k="${k}"]`); if (!c.classList.contains('on')) c.click(); document.querySelector('.av-sheet [data-av="save"]').click() }, await q.evaluate(() => nbqAvailKey(avDay(6), 1)))
+          await q.waitForFunction(() => !AV.saving && AV.sel.has(nbqAvailKey(avDay(6), 1)), null, { timeout: 15000 }) }
+        // 首页会随读入重画：找到按钮和点它放在同一次页面执行里
+        const tap = (q, sel) => q.waitForFunction(s => { const b = document.querySelector(s); if (b) b.click(); return !!b }, sel, { timeout: 15000 })
+        const yes = async q => { await q.evaluate(() => { avClose(); return avLoad(true) }); await tap(q, '.av-host [data-av="intro"]'); await tap(q, '.av-sheet [data-av="yes"]') }
+        await admin.query(`update users set invite_from = 'all' where id = $1`, [x.H])   // 前面的场景把我改成「只限打过球的」并确认对方没来：按规则不该配上，这里改回默认
+        await save(pg)
+        const p = await x.partner(); try {
+          await save(p.pg); await yes(p.pg)
+          await p.pg.waitForFunction(() => AV.st && AV.st.intro && AV.st.intro.mine === 'yes', null, { timeout: 15000 })
+          T('只有对方点了「想打」时还没有局，也看不出对方的回答', await pg.evaluate(async () => { avClose(); await avLoad(true); const i = AV.st.intro; return !!i && !i.game_id && !i.mine }))
+          await yes(pg)
+          T('对方刷新后也看到约好的这一局', await until(() => p.pg.evaluate(async () => { await avLoad(true); return !!(AV.st.intro && AV.st.intro.game_id) })))
+          T('对方页面无脚本错误', !p.perr.length, p.perr) } finally { await p.close(); await admin.query(`update users set invite_from = 'played' where id = $1`, [x.H]) } },
+      check: (pg, x) => pg.evaluate(async () => { await avLoad(true); const i = AV.st && AV.st.intro; return !!(i && i.game_id) }) },
+    // 接上一条：发起人（先点想打的对方）订到原场 → 参加的人看到真实场名 → 参加的人退出 → 发起人首页不再写「碰上了」
+    { name: '留个时间：定场地后一人退出', act: async (pg, x) => {
+        x.avGame = await pg.evaluate(async () => { await nbqRefresh(); await avLoad(true); return AV.st.intro.game_id })
+        const tbd = q => q.evaluate(g => V(GAMES.find(x => x.id === g)).v.tbd === true, x.avGame)
+        T('定场地前两边都是「场地待定」', await tbd(pg))
+        const p = await x.partner(); try {
+          await p.pg.evaluate(async g => { await avLoad(true); avOpenGame(g) }, x.avGame)
+          await p.pg.waitForFunction(() => { const b = document.querySelector('[data-av="booked"]'); if (b) b.click(); return !!b }, null, { timeout: 15000 })
+          T('发起人点「订的就是」后库里不再是占位说明', await until(async () => (await admin.query('select note from games where id = $1', [x.avGame])).rows[0].note === null))
+          await pg.evaluate(() => nbqRefresh()); T('参加的人刷新后看到真实场名', !(await tbd(pg)))
+          await pg.evaluate(g => nbqLeave(g), x.avGame)
+          T('对方退出后发起人首页不再写「碰上了」', await until(() => p.pg.evaluate(async () => { await nbqRefresh(); await avLoad(true); return !AV.st.intro })))
+          T('发起人页面无脚本错误', !p.perr.length, p.perr) } finally { await p.close() } },
+      check: async (pg, x) => !!x.avGame && (await admin.query('select status from game_participants where game_id = $1 and user_id = $2', [x.avGame, x.H])).rows[0]?.status !== 'approved'
+        && pg.evaluate(async g => { await avLoad(true); const y = GAMES.find(z => z.id === g); return !(AV.st.intro && AV.st.intro.game_id === g) && (!y || y.note !== GAME_TBD) }, x.avGame) },
     // 一起看澳网（C1）：都点看球页里的真按钮 / 输入框；读回用页面自己的读法（aoMine / aoRead / aoApi），换设备那一遍是全新登录读回
     { name: '看球 · 关注球员', act: async pg => { await aoHash(pg, '#/ao/c/zqw'); await aoTap(pg, '#aoView .ao-follow[data-k="zqw"]', 'PUT', /\/api\/watch\/follow$/) }, check: pg => pg.evaluate(async () => { await aoMine(); return AOM.follows.includes('zqw') }) },
     { name: '看球 · 我要去这场', act: async pg => { await aoHash(pg, '#/ao/s/' + AOS1); await aoTap(pg, '#aoView [data-ao="attend"]', 'PUT', /\/api\/watch\/attend$/) }, check: pg => pg.evaluate(async k => { await aoMine(); return AOM.attend.includes(k) }, AOS1) },
@@ -160,6 +200,18 @@ try {
         await admin.query(`insert into game_participants(game_id, user_id, role, status) values ($1,$2,'host','approved'), ($1,$3,'player','approved') on conflict (game_id, user_id) do update set status = 'approved'`, [id, x.P, x.H]); x.OG = id;
         await pg.reload(); await until(() => pg.evaluate(g => GAMES.some(z => z.id === g), id), 160); await pg.evaluate(g => coSave(g, 'me'), id) },
       check: (pg, x) => pg.evaluate(([g, me]) => !!g && coOf(g, me) === 'me', [x.OG || null, x.H]) },
+    { name: '球场活动：后台直接改费用说明', act: async (pg, x) => { const rev = (await admin.query(`select rev from venue_sessions where no = $1`, [x.SN])).rows[0].rev;
+        const r = await x.aCall('POST', '/admin/api/social/session', { no: x.SN, rev, changes: { fee_note: 'e2e 含球和灯' } }, await x.adminLogin()); T('后台直接改场次成功', r.s === 200, r.j) },
+      check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social/' + no); return !!(r.ok && r.data.session?.fee_note === 'e2e 含球和灯') }, x.SN) },
+    // 金标准最后一步（ClubSocial_数据与运营方案 §9d）：去后一问两位球友都说「没开」→ 每日检查自动暂停 → 列表不再出（迁移 20270185，开关默认不生效，这里打开）
+    //   一条经页面真实的 track → /api/events 写进 events（带登录身份），另一位直接写库
+    { name: '球场活动：两位球友都说没开后自动暂停', act: async (pg, x) => {
+        await admin.query(`update app_switches set is_on = false where key = 'off_social_autopause'`); await admin.query(`update users set created_at = now() - interval '3 days' where id = any($1)`, [[x.H, x.P]]);
+        await admin.query(`insert into events(occurred_at, user_id, anon_id, session_id, build, event, props) values (now(), $1, 'e2eP', 'e2eP', 'pwa', 'social_feedback', jsonb_build_object('no', $2::int, 'ans', 'closed'))`, [x.P, x.SN]);
+        await pg.evaluate(no => { track('social_feedback', { no, ans: 'closed' }); anFlush() }, x.SN);
+        T('页面的回答经 /api/events 入库、带登录身份', await until(async () => (await admin.query(`select 1 from events e join venue_sessions s on s.no = $2 where e.event = 'social_feedback' and e.user_id = $1 and e.occurred_at > s.updated_at`, [x.H, x.SN])).rows.length > 0));
+        const r = (await admin.query(`select svc_social_autopause() as r`)).rows[0].r; T('每日检查自动暂停了这一场', (r.paused || []).includes(x.SN), r) },
+      check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social', { days: 7, all: 1 }); return !!(r.ok && Array.isArray(r.data.items) && !r.data.items.some(i => i.no === no)) }, x.SN) },
     // 屏蔽放最后：屏蔽后和对方的球局、赛后都不再可见
     { name: '屏蔽一位球友', act: (pg, x) => pg.evaluate(p => nbqBlock(p, true), x.P), check: (pg, x) => pg.evaluate(p => !!ME.blocked && ME.blocked.has(p), x.P) },
     // 自检：只改内存的动作，刷新后必须「丢」——证明这套检查真能发现「没写服务器」
@@ -167,18 +219,19 @@ try {
     { name: '（自检）只改内存的动作', lost: true, act: pg => pg.evaluate(() => { window.__e2eMem = 1; localStorage.removeItem('e2e_mem') }), check: pg => pg.evaluate(() => window.__e2eMem === 1) },
   ];
 
-  if (N1) for (let i = SCENARIOS.length - 1; i >= 0; i--) if (/^(我的球拍|时刻卡|赛后「我没去」)/.test(SCENARIOS[i].name)) SCENARIOS.splice(i, 1);   // N-1 模式：旧版可能没有这个功能，不算不兼容
+  if (N1) for (let i = SCENARIOS.length - 1; i >= 0; i--) if (/^(我的球拍|时刻卡|赛后「我没去」|留个时间)/.test(SCENARIOS[i].name)) SCENARIOS.splice(i, 1);   // N-1 模式：旧版可能没有这个功能，不算不兼容
   const exe = [process.env.NBQ_CHROMIUM, '/opt/pw-browsers/chromium'].find(x => x && fs.existsSync(x));   // 本机有固定路径就用，CI 里用 playwright 自带的
   br = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     await admin.query('delete from blocks'); await admin.query('delete from user_clubs'); for (const t of ['impressions', 'noshow_reports', 'game_feel', 'player_prefs', 'player_pref_mutes', 'user_badges', 'reports']) await admin.query(`delete from ${t}`); await admin.query('delete from game_participants where user_id = $1 and game_id = $2', [H, G]);   // 两个文件各自从干净状态开始
     await admin.query('delete from user_rackets'); await admin.query('delete from invites'); await admin.query('delete from games where id <> all($1)', [[G, GF]]); await admin.query(`update users set gender = null, invite_from = 'all', wechat_id = null, email = null where id = $1`, [H]); await admin.query(`delete from events where event like 'racket_%'`);
-    await admin.query(`delete from sb_posts where scene = 'ao27'`); await admin.query(`update app_switches set is_on = false where key = 'off_ao_wall'`); await admin.query('delete from rate_hits'); await socialReset();
+    await admin.query(`delete from sb_posts where scene = 'ao27'`); await admin.query(`update app_switches set is_on = false where key = 'off_ao_wall'`); await admin.query('delete from rate_hits'); await socialReset(); await admin.query('delete from avail_intros'); await admin.query('delete from avail_slots'); delete ctx0.av; delete ctx0.avGame;
     await admin.query('delete from watch_follow'); await admin.query('delete from watch_attend'); ctx0.MP = await aoMeetByQ();   // 看球：从没关注 / 没要去开始，Quinn 新发一个约看
     const W = f.includes('Web'), ctx = await br.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
-    const open = async ctx => {
+    const open = async (ctx, who = { sub: AH, e164: '61412345678', local: '0412 345 678' }) => {
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_avail', '1') } catch (_) { } });   // 「留个时间」的本机开关：页面脚本加载前就要在
     const pg = await ctx.newPage(), perr = []; pg.on('pageerror', e => perr.push(e.message));
-    const AT = await token(AH);
+    const AT = await token(who.sub);
     await pg.route('https://nanbanqiu.app/**', async r => { const rq = r.request(), u = new URL(rq.url());
       if (u.pathname.startsWith('/vendor/')) return r.abort();   // 本站托管的库（L5）：等同离线，和原来拦 cdnjs 一样
       if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(FRONT, f)) });
@@ -187,7 +240,7 @@ try {
       if (process.env.E2E_DEBUG && rq.method() !== 'GET') console.log('API', rq.method(), u.pathname, pd || '', '→', res.status, body.toString().slice(0, 120));
       r.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body }) });
     await pg.route(SB + '/**', r => { const v = r.request().url().includes('/verify');
-      r.fulfill({ status: v ? 200 : 204, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: v ? JSON.stringify({ access_token: AT, refresh_token: 'RT', expires_in: 3000, user: { id: AH, phone: '61412345678' } }) : '' }) });
+      r.fulfill({ status: v ? 200 : 204, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: v ? JSON.stringify({ access_token: AT, refresh_token: 'RT', expires_in: 3000, user: { id: who.sub, phone: who.e164 } }) : '' }) });
     await pg.route(url => !/^https:\/\/(nanbanqiu\.app|xosrdkrkfxkdrwldfhac\.supabase\.co)\//.test(url.toString()), r => r.abort());
     const dbg = () => pg.evaluate(() => ({ me: !!ME, stale: typeof NBQ_STALE !== 'undefined' && NBQ_STALE, games: GAMES.length, toast: (document.querySelector('#toast') || {}).textContent, url: location.href,
       reports: typeof REPORTS !== 'undefined' && REPORTS.map(r => `${r.id} ${r.target_type} ${r.status}`), sheet: !!document.querySelector('[data-rp]') }));   // #1676：举报场景偶发红，失败时留下本机举报记录和面板在不在
@@ -197,13 +250,14 @@ try {
     await pg.goto('https://nanbanqiu.app/'); await pg.waitForFunction(() => typeof openAuth === 'function' && typeof nbqApply === 'function', null, { timeout: 30000 });
     let otpOk = false;
     for (let i = 0; i < 10 && !otpOk; i++) {
-      try { await pg.evaluate(() => { openAuth(null) }); await pg.fill('#ph', '0412 345 678', { timeout: 3000 }); await pg.click('[data-a="sendCode"]', { timeout: 3000 }); await pg.waitForFunction(() => { const o = document.getElementById('otp'); return !!o && typeof o.oninput === 'function' }, null, { timeout: 5000 }); await pg.fill('#otp', '123456', { timeout: 3000 }); otpOk = true } catch (_) { await sleep(300) }
+      try { await pg.evaluate(() => { openAuth(null) }); await pg.fill('#ph', who.local, { timeout: 3000 }); await pg.click('[data-a="sendCode"]', { timeout: 3000 }); await pg.waitForFunction(() => { const o = document.getElementById('otp'); return !!o && typeof o.oninput === 'function' }, null, { timeout: 5000 }); await pg.fill('#otp', '123456', { timeout: 3000 }); otpOk = true } catch (_) { await sleep(300) }
     }
     T(`${f} 验证码已填入`, otpOk);
     T(`${f} 登录（真实接口读入）`, await until(loggedIn, 160), await pg.evaluate(() => !!ME));   // 40 秒（原 10 秒：CI 里这个文件整体要 48 秒，负载下读入会超过 10 秒）
     return { pg, perr, dbg, loggedIn };
     };
     const { pg, perr, dbg, loggedIn } = await open(ctx);
+    ctx0.partner = async () => { const c2 = await br.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } }); return { ...(await open(c2, { sub: AP, e164: '61400000002', local: '0400 000 002' })), close: () => c2.close() } };
     for (const s of SCENARIOS) {
       if (s.pre) await s.pre();   // 手机端那一遍写过的行还在库里，网页端开做前清掉
       T(`${f} ${s.name}：做之前不成立`, !(await s.check(pg, ctx0)));

@@ -1,0 +1,1 @@
+{"id":"gate-runs-paging-merge","title":"决定合并 #2007（gate.sh 按工作流查运行，修「提交上运行过百条就假红没有运行记录」）。AI 执行 land_pr 2007 被自动模式权限检查拦下（改合并闸门），没有换办法合。对话里点名回「合并 PR 2007」或自己点合并","blocks":"上线闸门偶发假红","verify":{"kind":"pr_merged","pr":2007}}
