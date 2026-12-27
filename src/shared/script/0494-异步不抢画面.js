@@ -9,9 +9,10 @@ const lateAuthUp=()=>!!document.querySelector('#nbqflow')||(!!document.querySele
 function lateAway(own){const web=AN_BUILD!=='pwa',layers=lateAuthUp()?[]:[...document.querySelectorAll('#sbg.show,#mbg.show,#pop.show')].map(e=>e.id);
   return[UI.tab!=='disc'&&UI.tab,UI.detail,web&&UI.sel,web&&UI.selVenue,web&&UI.landing,...layers].filter(v=>v&&!(own&&own(v)))}
 const LATE=new Set();
-function lateReset(w){w.moved=false;w.base=lateAway(w.own)}   // 以现在停的地方为准（本来就开着的不算）
+function lateReset(w){w.moved=false;w.tab=UI.tab;w.base=lateAway(w.own)}   // 以现在停的地方为准（本来就开着的不算）
 function lateWatch(o){const w=Object.assign({},o);lateReset(w);LATE.add(w);return w}
-function lateMoved(w){if(lateAway(w.own).some(v=>!w.base.includes(v)))w.moved=true;return!!w.moved}   // 出现过起点没有的画面就一直算（换走又换回来也算）；只关掉东西不算
+// 页签和起点不一样也算（含切回首页，lateAway 看不出这一种，#1147；调用处不用自己再比页签）
+function lateMoved(w){if((UI.tab!==w.tab&&!(w.own&&w.own(UI.tab)))||lateAway(w.own).some(v=>!w.base.includes(v)))w.moved=true;return!!w.moved}   // 出现过起点没有的画面就一直算（换走又换回来也算）；只关掉东西不算
 const lateBusy=w=>lateMoved(w)||(!ME&&lateAuthUp());   // 弹之前问；没登录的人正开着登录面板，也别盖
 // 每次点击前后各看一次
 document.addEventListener('click',()=>LATE.forEach(w=>{const was=w.showing&&w.showing();setTimeout(()=>{if(was&&!w.showing())w.closed=true;lateMoved(w)},0)}),true);
