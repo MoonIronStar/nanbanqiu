@@ -35,7 +35,9 @@ try {
   T('申诉成立 → 200；这次爽约不再计入', r.s === 200 && !(await counted(G1, A.id)), r);
   T('记了处理人、时间、备注', !!(await one(`select 1 from noshow_appeals a join admin_users d on d.id=a.decided_by where a.game_id=$1 and a.user_id=$2 and a.status='upheld' and a.decided_at is not null and a.admin_note='聊天记录显示到了' and d.email='ops@x.com'`, [G1, A.id])));
   T('留痕：report.handle noshow:…', !!(await one(`select 1 from admin_audit_log where action='report.handle' and target=$1 and detail->>'status'='upheld'`, ['noshow:' + G1 + ':' + A.id])));
+  T('结果通知本人一条（#195），带球局', (await q(`select 1 from notifications where user_id=$1 and kind='noshow_result' and game_id=$2`, [A.id, G1])).rowCount === 1);
   r = await h({ game: await code(G1), no: A.no, status: 'rejected' }); T('重复处理 → 409', r.s === 409 && r.j.error === 'state_changed', r);
+  T('重复处理没有再发通知', (await q(`select 1 from notifications where user_id=$1 and kind='noshow_result'`, [A.id])).rowCount === 1);
   r = await h({ game: await code(G2), no: B.no, status: 'rejected' }); T('申诉不成立 → 200；重新计入', r.s === 200 && await counted(G2, B.id), r);
   r = await call('GET', '/admin/api/appeals?view=done', { cookie: as.operator });
   T('最近处理：2 条，带处理人名字', r.j.appeals.length === 2 && r.j.appeals.every(x => x.decided_by_name === 'ops'), r.j);

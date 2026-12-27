@@ -4,6 +4,7 @@
   else if(k==='badge')bdgShow(n.user_id,n.badge);
   else if(k==='levelup'){if(LVREC[n.user_id])lvShow(n.user_id)}
   else if(k==='noshow')nsAppeal(n.game_id);
+  else if(k==='noshow_result')nsResult(n.game_id);
   else if(k==='soon')soonOpen(n.game_id);
   else if(['rejected','expired','full'].includes(k))nrToDay(n.game_id);
   else if(k==='request_group'){nrToGame(n.game_id,null);setTimeout(()=>{const h=document.querySelector('#dBody .rq-h,#colR .rq-h');h&&h.scrollIntoView({behavior:'smooth',block:'start'})},420)}
