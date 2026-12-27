@@ -14,7 +14,7 @@ T('标题里没有 PR 号 → 只说落后个数，不编号', (s => /落后 mai
 T('超过 8 个 PR → 截断并加「等」', (s => /等（修/.test(s) && !/#9\b/.test(s))(behindLine(9, Array.from({ length: 9 }, (_, i) => `x (#${i + 1})`))));
 T('Ready 等待中落后：说「不要同步」，不给修法命令当默认动作', (s => /不要为追 main 去同步/.test(s) && /作废/.test(s) && !/⚠️/.test(s))(behindLine(3, ['a (#1)'], true)));
 T('Ready 但没落后：照旧说已含最新', /已含最新 main/.test(behindLine(0, [], true)));
-T('草稿落后：照旧给修法', /（修：bash tools\/sync_main\.sh）/.test(behindLine(3, ['a (#1)'], false)));
+T('草稿落后：照旧给修法', /（修：bash tools\/sync_main\.sh --always）/.test(behindLine(3, ['a (#1)'], false)));
 // #1362：手拼 file:// 在中文 / 空格路径下永远不相等，脚本静默退出 0
 { const d = fs.mkdtempSync(path.join(os.tmpdir(), '南伴球 copy '));
   try { fs.copyFileSync(path.join(ROOT, 'tools/lib/behind_main.mjs'), path.join(d, 'behind_main.mjs'));

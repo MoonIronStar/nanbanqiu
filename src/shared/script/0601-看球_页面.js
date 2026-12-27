@@ -10,9 +10,13 @@ function aoSync(){const p=document.getElementById('aoPage');if(!p)return;const w
   const b=document.querySelector('[data-ao="open"]');if(b)b.classList.toggle('on',!p.hidden)}
 function aoDrop(){try{history.replaceState(null,'',location.pathname+location.search+'#/')}catch(_){}aoSync()}
 function aoLeave(){if(typeof aoSub==='function'&&aoSub())return;if(AO_PUSHED)history.back();else aoDrop()}
+/* 分享链接 /a/<码>（E5，码同 server/og/card.mjs aoKeyOf）→ # 地址 */
+const aoCode=k=>String(k).replace(/[-:]/g,'');
+function aoFromPath(){try{const c=((location.pathname||'').match(/^\/a\/(\w+)\/?$/)||[])[1]||'',s=/^(\d{4})(\d\d)(\d\d)([dn])$/.exec(c),t=/^([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})$/.exec(c);
+  if(s||t)history.replaceState(null,'','/'+CITIES[0].slug+'/'+location.search+'#/ao/'+(s?'s/'+s[1]+'-'+s[2]+'-'+s[3]+':'+s[4]:'t/'+t.slice(1).join('-')))}catch(_){}}
 /* 外壳调用：host 挂载点、icon 返回图标、addEntry 放入口。出错不能挡首页。 */
 function aoStart(host,icon,addEntry){if(!NBQ_AO_ON)return;
-  try{const p=document.createElement('div');p.id='aoPage';p.className='ao-page';p.hidden=true;p.innerHTML=aoPageHTML(icon);host.appendChild(p);addEntry();
+  try{aoFromPath();const p=document.createElement('div');p.id='aoPage';p.className='ao-page';p.hidden=true;p.innerHTML=aoPageHTML(icon);host.appendChild(p);addEntry();
     document.addEventListener('click',e=>{const b=e.target.closest('[data-ao]');if(!b)return;
       if(b.dataset.ao==='open'&&!aoAt()){location.hash='#/ao';AO_PUSHED=true;aoSync()}else if(b.dataset.ao==='back')aoLeave();else if(typeof aoClick==='function')aoClick(e)});
     addEventListener('hashchange',aoSync);aoSync()}catch(e){console.error(e)}}

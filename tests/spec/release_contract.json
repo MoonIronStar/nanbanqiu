@@ -23,16 +23,20 @@
   "NBQ_GROWTH_ON": true,
   "NBQ_GRWRITE_ON": true,
   "NBQ_ME2_ON": true,
+  "NBQ_AVAIL_ON": true,
+  "NBQ_PN_BAR_ON": true,
   "NBQ_AO_ON": true,
   "NBQ_MAP_ON": true,
   "NBQ_SOCIAL_ON": false,
   "NBQ_LOGINSAFE_ON": true,
   "NBQ_KBARIA_ON": true,
   "NBQ_AOROW_ON": true, "NBQ_AODATE_ON": true,
-    "NBQ_AO_WALL_ON": false
+    "NBQ_AO_WALL_ON": false,
+    "NBQ_AO_TICKET_ON": false
  },
  "flag_meta": {
     "NBQ_AO_WALL_ON": {"owner": "SMG562", "review_by": "2027-02-15", "remove_when": "澳网结束后决定现场墙去留：保留就改默认开并删开关和关闭分支（含 nbq_ff_ao_wall、后台 off_ao_wall），不保留就整块删掉"},
+    "NBQ_AO_TICKET_ON": {"owner": "SMG562", "review_by": "2027-02-15", "remove_when": "澳网收官（2 月）看过票根页：保留就改默认开并删开关（含 nbq_ff_ao_ticket、?aoticket=1），不保留就删 0619 / 0383 两个文件"},
    "NBQ_AOROW_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_aorow、后台清单）（Issue #1676）" },
    "NBQ_AODATE_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "正式站开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_aodate、后台清单）（Issue #1676）" },
   "NBQ_PROMPT_COORD_ON": { "owner": "MDD1102", "review_by": "2027-02-15", "remove_when": "T6（#1430）各片接完、真机核对通过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_prompt_coord、后台清单）" },
@@ -68,6 +72,8 @@
   "NBQ_PRIVWX_ON": { "owner": "SMG562", "review_by": "2026-12-31", "remove_when": "所有者拍板：上线（改默认开，转上一条）或砍掉功能连同开关" },
   "NBQ_GROWTH_ON": { "owner": "SMG562", "review_by": "2027-01-31", "remove_when": "12-11 已开；正式站开满 4 周 → 删开关" },
   "NBQ_GRWRITE_ON": { "owner": "SMG562", "review_by": "2027-01-31", "remove_when": "12-11 已默认开；正式站开满 4 周 → 删开关和卡片内直接写的旧路径" },
+  "NBQ_PN_BAR_ON": { "owner": "MDD1102", "review_by": "2027-01-31", "remove_when": "#1676 引导解耦：正式站打开满 4 周 → 删开关和浮层里的旧引导卡分支" },
+  "NBQ_AVAIL_ON": { "owner": "MDD1102", "review_by": "2027-01-31", "remove_when": "#1676 留个时间：上线（改默认开）满 4 周 → 删开关；决定不上 → 连功能一起删" },
   "NBQ_ME2_ON": { "owner": "SMG562", "review_by": "2027-01-31", "remove_when": "ADR 0027 P4 清理时：「我的」页重排在正式站开满 4 周 → 删开关和旧布局（含 nbq_ff_me2、后台清单）" },
   "NBQ_MAP_ON": { "owner": "SMG562", "review_by": "2027-02-28", "remove_when": "网球墙地图（ADR 0033）真机通过、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_map、后台清单；服务器 off_map 远程熄灭保留）" },
   "NBQ_SOCIAL_ON": { "owner": "MDD1102", "review_by": "2027-02-28", "remove_when": "Club Social Night（ADR 0034 S3）Liu 真机通过、至少 30 场核对上线、正式站改默认开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_social、后台清单；服务器 off_social 远程熄灭保留）" },
@@ -83,7 +89,11 @@
  ],
  "server_switches": [
   "off_ao_social",
-  "off_ao_meet"
+  "off_ao_meet",
+  "off_social_write",
+  "off_social_watch",
+  "off_social_club",
+  "off_social_autopause"
  ],
  "process_switches": [
   "off_release_hold"
@@ -94,8 +104,12 @@
   "nbq_snap"
  ],
  "storage_known": [
-  "nbq_ff_aorow",
-  "nbq_ff_aodate",
+    "nbq_ff_aorow",
+    "nbq_ff_aodate",
+    "nbq_avail",
+    "nbq_ff_avail",
+    "nbq_pnbar",
+    "nbq_ff_pn_bar",
   "nbq_kbmode",
   "nbq_kbmode_at",
   "nbq_a2hs_first",
@@ -136,7 +150,7 @@
   "nbq_ff_growth",
   "nbq_ff_grwrite",
   "nbq_ff_me2",
-  "nbq_ff_ao", "nbq_ff_ao_wall",
+  "nbq_ff_ao", "nbq_ff_ao_wall", "nbq_ff_ao_ticket",
   "nbq_ao_doc",
   "nbq_ao_fake",
   "nbq_me2_nr_x",
@@ -163,6 +177,7 @@
   "DELETE /api/sideline/posts/:id",
   "DELETE /api/sideline/posts/:id/ball",
   "DELETE /api/sideline/replies/:id",
+  "GET /api/avail",
   "GET /api/blocks",
   "GET /api/buddies",
   "GET /api/game",
@@ -205,6 +220,8 @@
   "PATCH /api/games/:id/me",
   "PATCH /api/me",
   "PATCH /api/sideline/posts/:id",
+  "POST /api/avail/intros/:id",
+  "POST /api/avail/peers",
   "POST /api/blocks",
   "POST /api/buddies/requests",
   "POST /api/buddies/requests/:id/accept",
@@ -261,6 +278,8 @@
   "POST /api/threads",
   "POST /api/threads/:id/messages",
   "POST /api/threads/:id/read",
+  "PUT /api/avail",
+  "PUT /api/avail/notify",
   "PUT /api/games/:id/recap",
   "PUT /api/me/clubs",
   "PUT /api/me/rackets",
