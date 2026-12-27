@@ -23,7 +23,7 @@ try {
 
   // 抓取作业用正式库那个最小权限角色
   const cl = await K.su.connect(); await cl.query('set role nbq_collector'); col = cl;
-  const watch = async () => { await q(`update venue_sources set next_fetch_at = null`); return run(cl, { page: get, wait: async () => {} }) };
+  const watch = async () => { await q(`update venue_sources set next_fetch_at = null`); return run(cl, { page: get, wait: async () => {}, runId: 'e2e-run' }) };
   const queue = async () => (await call('GET', '/admin/api/social/queue', { cookie: as.operator })).j.items;
   await q(`create role nbq_api login in role nbq_user, nbq_service`).catch(() => {});
   const cfg = K.su.options, connect = async () => { const c = new pg.Client({ host: cfg.host, port: cfg.port, user: 'nbq_api', database: 'nbq' }); await c.connect(); return c };
@@ -56,9 +56,11 @@ try {
   out = await watch();
   T('处理过的同一版页面不再进队列', !out.changed.length && !(await queue()).length, out);
 
-  down = true; for (let i = 0; i < 3; i++) out = await watch();
+  down = true; out = await watch();
+  T('第一次打不开：这次运行记失败', beat(out) === 'failed', out);
+  for (let i = 0; i < 2; i++) out = await watch();
   items = await queue();
-  T('页面打不开 3 次：进队列，心跳记失败', items.some(x => x.op === 'flag' && /打不开/.test(x.evidence.note)) && beat(out) === 'failed', { out, items });
+  T('连续 3 次打不开进队列；之后的重试不再让运行算失败', items.some(x => x.op === 'flag' && /打不开/.test(x.evidence.note)) && beat(out) === 'ok', { out, items });
 } catch (e) { await K.done(e) }
 col?.release();
 await K.done();

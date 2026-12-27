@@ -84,5 +84,37 @@ try {
   T('球场编号不对 → 422', (await call('POST', SP, { body: { venue_id: 'x', changes: {} }, cookie: as.operator })).s === 422);
   T('该复核了 → 200', (r = await call('GET', SS + '?status=due', { cookie: as.operator })).s === 200 && Array.isArray(r.j.items), r);
   T('质量指标 → 200', (r = await call('GET', SH, { cookie: as.operator })).s === 200 && r.j.sessions && typeof r.j.pending === 'number', r);
+  // ---- 直接改场次（#1988 §12.5 第 1 项）：草稿和上线都能改，走同一审核记录、能撤回 ----
+  const SE = '/admin/api/social/session';
+  await K.guards('POST', SE, { no: D.no, rev: 1, changes: { fee_visitor: 9 } });
+  const cur = async no => one(`select id, rev, status, fee_visitor::float fee, access, verified_at from venue_sessions where no = $1`, [no]);
+  let c0 = await cur(D.no);
+  const edit = (changes, extra) => call('POST', SE, { body: { no: D.no, rev: c0.rev, changes, ...extra }, cookie: as.operator });
+  T('只读管理员不能改 → 403', (await call('POST', SE, { body: { no: D.no, rev: c0.rev, changes: { fee_visitor: 9 } }, cookie: as.viewer })).s === 403);
+  T('参数不对 → 422', (await edit([])).s === 422 && (await edit({})).s === 422 && (await call('POST', SE, { body: { no: D.no, changes: { fee_visitor: 9 } }, cookie: as.operator })).s === 422);
+  T('不许改的字段 → 422', (await edit({ status: 'active' })).s === 422 && (await edit({ source_id: null })).s === 422 && (await edit({ verified_at: today })).s === 422);
+  T('值不对（超范围、词表外、时间规则）→ 422', (await edit({ fee_visitor: 9999 })).s === 422 && (await edit({ kind: 'party' })).s === 422 && (await edit({ times: [] })).s === 422);
+  T('没有任何变化 → 422', (await edit({ title: 'Friday Night Social' })).s === 422);
+  r = await edit({ fee_visitor: 9, access: 'booking', times: [{ repeat: 'weekly', dow: [5], start: '19:30', end: '21:30' }] });
+  let c1 = await cur(D.no);
+  T('改费用、参加方式、时间 → 200 且生效', r.s === 200 && r.j.status === 'applied' && c1.fee === 9 && c1.access === 'booking' && c1.rev === c0.rev + 1
+    && (await one(`select to_char(start_time, 'HH24:MI') t from venue_session_times where session_id = $1`, [c1.id])).t === '19:30', r);
+  const g = await one(`select * from venue_suggestions where id = $1`, [r.j.id]);
+  T('记成一条后台来源的修改：原值、新值、版本号、谁审的', g.origin === 'admin' && g.target === 'session' && g.target_id === c1.id && g.status === 'applied' && g.changes.fee_visitor.new === 9 && g.changes.access.old === 'drop_in' && g.base_rev === c0.rev && !!g.reviewed_by, g);
+  T('没勾「已核对」：核对日不动', String(c1.verified_at) === String(c0.verified_at), c1);
+  T('带旧版本号 → 409 venue_stale', (r = await edit({ fee_visitor: 11 })).s === 409 && r.j.error === 'venue_stale', r);
+  r = await call('POST', R, { body: { id: g.id, action: 'revert' }, cookie: as.operator });
+  T('能撤回：费用、参加方式、时间都回原样', r.s === 200 && (c1 = await cur(D.no)).access === 'drop_in' && c1.fee === c0.fee
+    && (await one(`select to_char(start_time, 'HH24:MI') t from venue_session_times where session_id = $1`, [c1.id])).t === '19:00', r);
+  c0 = await cur(D.no);
+  await q(`update venue_sessions set verified_at = mel_today() - 100 where id = $1`, [c0.id]);
+  r = await edit({ fee_note: '含球' }, { verified: true });
+  T('勾了「已核对」：核对日记今天', r.s === 200 && (await one(`select verified_at = mel_today() x from venue_sessions where id = $1`, [c0.id])).x, r);
+  c0 = await cur(D.no);
+  await call('POST', SV, { body: { no: D.no, status: 'active' }, cookie: as.operator }); c0 = await cur(D.no);
+  T('上线场次改成缺开始时间 → 发布闸门拦住 422', (r = await edit({ times: [{ repeat: 'weekly', dow: [5] }] })).s === 422 && (await cur(D.no)).rev === c0.rev, r);
+  T('拦下来的不留半条记录', +(await one(`select count(*)::int n from venue_suggestions where origin = 'admin' and target = 'session' and status = 'pending'`)).n === 0);
+  T('结束了的场次不能改 → 404', (await call('POST', SE, { body: { no: U.no, rev: (await cur(U.no)).rev, changes: { fee_note: 'x' } }, cookie: as.operator })).s === 404);
+  T('编号不存在 → 404', (await call('POST', SE, { body: { no: 999999, rev: 1, changes: { fee_note: 'x' } }, cookie: as.operator })).s === 404);
 } catch (e) { await K.done(e) }
 await K.done();
