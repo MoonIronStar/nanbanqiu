@@ -94,7 +94,7 @@
         ]
       },
       {
-        "matcher": "Read|.*subscribe_pr_activity.*|.*send_later.*|ScheduleWakeup|CronCreate",
+        "matcher": "Read|.*subscribe_pr_activity.*|.*send_later.*|ScheduleWakeup|CronCreate|.*create_trigger.*",
         "hooks": [
           {
             "type": "command",
