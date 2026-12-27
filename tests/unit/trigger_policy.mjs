@@ -40,6 +40,6 @@ T('护栏自身出错：放行且用户看得见', !out(boom).permissionDecision
 process.env.NBQ_GUARD_DIR = path.join(tmp, 'no', 'such'); T('标记目录不可写：放行', pre(a) === null && G.preDecision({ tool_name: 'mcp__claude-code-remote__send_later', tool_input: {}, transcript_path: big, session_id: 'w' }) === null); process.env.NBQ_GUARD_DIR = tmp;
 
 // 写动作识别（盘点与提示共用）
-T('否定句不算写', ['只读，不改代码、不开 PR。', '不合并、不推任何分支。', '不做：删除、force push、对外发布', 'never merge or push'].every(s => !P.writeVerbs(s).length), ['只读，不改代码、不开 PR。', '不合并、不推任何分支。', '不做：删除、force push、对外发布', 'never merge or push'].map(P.writeVerbs));
+T('否定句不算写', ['只读，不改代码、不开 PR。', '不合并、不推任何分支。', '不做：删除、force push、对外发布', 'never merge or push', '部署、对外发布、删除只提案或登记 owner_todos'].every(s => !P.writeVerbs(s).length), ['只读，不改代码、不开 PR。', '不合并、不推任何分支。', '不做：删除、force push、对外发布', 'never merge or push'].map(P.writeVerbs));
 T('肯定句算写', ['合并走 land_pr.sh', '不停下来问，直接合并到 main', '清理旧分支并删除', '跑完 update_trigger 停掉自己'].every(s => P.writeVerbs(s).length), ['合并走 land_pr.sh', '不停下来问，直接合并到 main', '清理旧分支并删除', '跑完 update_trigger 停掉自己'].map(P.writeVerbs));
 console.log(`trigger_policy: ${ok} passed, ${bad} failed`); process.exit(bad ? 1 : 0);
