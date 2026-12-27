@@ -10,11 +10,11 @@ const ROUTE = await import(pathToFileURL(path.join(DIR, 'server/routes.mjs')));
 const sql = rd('schema.sql'), spec = rd('tests/spec/api_spec.md');
 
 // ---- 路由表 ----
-const R = Object.entries(API.ROUTES), PUBLIC = ['health', 'login', 'logout'];
+const R = Object.entries(API.ROUTES), PUBLIC = ['health', 'login', 'login_passkey', 'logout'];
 const permsSql = sql.split('insert into admin_perms(').slice(1).flatMap(b => [...b.slice(0, b.indexOf('on conflict (action) do update')).matchAll(/\('([a-z_.]+)',/g)].map(m => m[1]));
 T(`路由表有 ${R.length} 条，键是「方法 /admin/api/…」`, R.length >= 4 && R.every(([k]) => /^(GET|POST) \/admin\/api\/[a-z_/]+$/.test(k)), R.map(r => r[0]));
 T('路由名字不重复', new Set(R.map(([, v]) => v.name)).size === R.length);
-T('公开路由只有 health / login / logout，其余都必须声明权限', R.every(([, v]) => v.public ? PUBLIC.includes(v.name) : !!v.perm), R.filter(([, v]) => v.public ? !PUBLIC.includes(v.name) : !v.perm).map(r => r[0]));
+T('公开路由只有 health / login（含通行密钥第一步）/ logout，其余都必须声明权限', R.every(([, v]) => v.public ? PUBLIC.includes(v.name) : !!v.perm), R.filter(([, v]) => v.public ? !PUBLIC.includes(v.name) : !v.perm).map(r => r[0]));
 T(`每条路由声明的权限都在数据库 admin_perms 里（共 ${permsSql.length} 条）`, R.every(([, v]) => !v.perm || permsSql.includes(v.perm)), R.filter(([, v]) => v.perm && !permsSql.includes(v.perm)).map(r => [r[0], r[1].perm]));
 T('只有 health 可以不带自定义头（其余一律防跨站）', R.every(([, v]) => !v.noCsrf || v.name === 'health'));
 T('写入类（POST）路由都声明了 body（走 JSON 解析和大小限制）', R.every(([k, v]) => !k.startsWith('POST ') || v.body === true));
@@ -58,7 +58,7 @@ T('迁移记录里登记了 20261105_admin_api', /insert into schema_migrations\
 // crypto：11-05 探针在分支预览实测 scryptSync 可用；pg：前台 /api 早已在用。新增模块先在分支预览验证，再加进这张表
 const OK_MODS = new Set(['crypto', 'node:crypto', 'pg']);
 const mods = f => [...rd(f).matchAll(/(?:^|\n)\s*import\s[^'"]*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g)].map(m => m[1] || m[2]).filter(x => !x.startsWith('.'));
-const bad = ['server/admin/api.mjs', 'server/admin/auth.mjs', 'server/admin/connect.mjs', 'functions/admin/api/[[path]].js'].flatMap(f => mods(f).filter(m => !OK_MODS.has(m)).map(m => f + ' → ' + m));
+const bad = ['server/admin/api.mjs', 'server/admin/auth.mjs', 'server/admin/passkey.mjs', 'server/admin/connect.mjs', 'functions/admin/api/[[path]].js'].flatMap(f => mods(f).filter(m => !OK_MODS.has(m)).map(m => f + ' → ' + m));
 T('后台接口只 import 验证过的模块（crypto、pg 和本仓库文件）', !bad.length, bad);
 
 // ---- 响应不泄露 ----

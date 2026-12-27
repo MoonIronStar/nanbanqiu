@@ -1,0 +1,1 @@
+{"id":"admin-passkeys-migration","title":"正式库执行 20270122_admin_passkeys.sql（后台通行密钥；纯新增两张表和函数、可重复运行；含权限授予，若 staging/production-migrate 因此拦下需所有者当场批）","blocks":"#46 后台用 Touch ID 登录","verify":{"kind":"migration","file":"20270122_admin_passkeys.sql"}}
