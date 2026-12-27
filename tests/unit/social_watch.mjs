@@ -106,8 +106,14 @@ db = fakeDb(many(3)); o = await run(db, { page: async () => ({ status: 'ok', htm
 T('人工放行：同一批照常入队', o.tripped === 0 && db.sent.every(x => x.hash), o);
 const { beat } = await mod('watch.mjs');
 T('一个都没读到不算心跳；没有到期的算正常', beat({ due: 3, ok: 0, error: 3, gone: 0, blocked: 0 }) === 'failed' && beat({ due: 0, ok: 0, error: 0, gone: 0, blocked: 0 }) === 'ok' && beat({ due: 2, ok: 0, excluded: 2, error: 0, gone: 0, blocked: 0 }) === 'ok');
-const { judge } = await mod('check.mjs');
+const { judge, probe } = await mod('check.mjs');
 T('每日检查：正常 / 有问题 / 心跳超期 / 从没跑过', !judge({ live: 1, problems: {}, watch_age_days: 8 }).bad.length && judge({ live: 1, problems: { no_start: [3] }, watch_age_days: 0 }).bad[0].includes('编号 3')
   && judge({ live: 0, problems: {}, watch_age_days: 9 }).bad.length === 1 && judge({ live: 0, problems: {}, watch_age_days: null }).bad.length === 1);
+const ok0 = { live: 2, problems: {}, watch_age_days: 0 };
+T('上线后探测：库里该有、接口读不到才报（20270186）', judge({ ...ok0, probe: { want: 2, status: 200, got: 0 } }).bad.length === 1
+  && judge({ ...ok0, probe: { want: 2, err: '超时' } }).bad[0].includes('超时') && judge({ ...ok0, probe: { want: 2, status: 502 } }).bad.length === 1
+  && !judge({ ...ok0, probe: { want: 2, status: 200, got: 1 } }).bad.length && !judge({ ...ok0, probe: { want: 0, status: 200, got: 0 } }).bad.length
+  && !judge({ ...ok0, probe: { want: 0, status: 500 } }).bad.length && !judge({ ...ok0, probe: { want: 3, status: 403, code: 'social_off' } }).bad.length
+  && judge({ ...ok0, probe: { want: 2, status: 200, got: 2 } }).text.includes('公开接口今天 2 场') && probe(null) === null && !judge(ok0).text.includes('公开接口'));
 
 console.log(`social_watch: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
