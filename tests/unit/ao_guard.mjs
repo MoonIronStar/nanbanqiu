@@ -11,8 +11,11 @@ const BUDGET = 119 * 1024;   // 2026-12-17 所有者会话拍板 90 → 110（�
 // ① 体积：看球脚本 + 样式（源码字节）≤ 119KB
 const WALL = /看球_墙/, WCSS = path.join(ROOT, 'src/shared/style/0382-看球_墙.css');   // 现场墙（ADR 0035）单独记一笔预算（12-22，说明见 #1006）
 const size = l => l.reduce((n, f) => n + Buffer.byteLength(read(f)), 0);
+const TK = /看球_票根/, TCSS = path.join(ROOT, 'src/shared/style/0383-看球_票根.css');   // 我的票根（澳网梳理 E6，开关默认关）单独记一笔 ≤ 6KB（12-27），不和界面抢 115KB
 const EV = /看球_埋点/;   // 埋点（#1646）不画界面，单独记一笔 ≤ 4KB（12-24），免得和界面抢 115KB
-const total = size([...js.filter(f => !WALL.test(f) && !EV.test(f)).map(f => path.join(SD, f)), CSS]);
+const total = size([...js.filter(f => !WALL.test(f) && !EV.test(f) && !TK.test(f)).map(f => path.join(SD, f)), CSS]);
+const tk = size([...js.filter(f => TK.test(f)).map(f => path.join(SD, f)), TCSS]);
+T('体积：我的票根脚本 + 样式 ≤ 6KB（现 ' + (tk / 1024).toFixed(1) + 'KB）', tk > 0 && tk <= 6 * 1024, tk);
 const wall = size([...js.filter(f => WALL.test(f)).map(f => path.join(SD, f)), WCSS]), ev = size(js.filter(f => EV.test(f)).map(f => path.join(SD, f)));
 T('体积：现场墙脚本 + 样式 ≤ 40KB（现 ' + (wall / 1024).toFixed(1) + 'KB）', wall <= 40 * 1024, wall);
 T('体积：看球埋点脚本 ≤ 4KB（现 ' + (ev / 1024).toFixed(1) + 'KB）', ev > 0 && ev <= 4 * 1024, ev);
@@ -26,6 +29,8 @@ for (const m of css.matchAll(/([^{}@;]+)\{/g)) { const sel = m[1].trim(); if (!s
   for (const one of sel.split(',')) { const s = one.trim(); if (s && !/^(\.ao-|#ao)/.test(s)) bad.push(s) } }
 for (const m of strip(read(WCSS)).replace(/@media[^{]*\{/g, '').matchAll(/([^{}@;]+)\{/g)) { const sel = m[1].trim(); if (!sel || /^\d+%$|^(from|to)$/.test(sel)) continue;
   for (const one of sel.split(/,(?![^()]*\))/)) { const s = one.trim(); if (s && !/^(\.ao|#ao|keyframes aow)/.test(s)) bad.push(s) } }
+for (const m of strip(read(TCSS)).replace(/@media[^{]*\{/g, '').matchAll(/([^{}@;]+)\{/g)) { const sel = m[1].trim(); if (!sel) continue;
+  for (const one of sel.split(',')) { const s = one.trim(); if (s && !/^(\.ao-|#ao)/.test(s)) bad.push(s) } }
 T('CSS：选择器全部以 .ao- / .aow / #ao 开头（裸标签会污染全站）', bad.length === 0, bad);
 T('CSS：不往 :root 加变量', !/:root/.test(css));
 // 自测：规则能抓到坏选择器
