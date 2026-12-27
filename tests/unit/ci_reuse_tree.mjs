@@ -30,5 +30,9 @@ T('tests-fast 不走 PR 头提交这条', sq('tests-fast', '1') === 'hit=0');
 T('非 main 分支不走这条', sq('tests', '1', 'refs/heads/staging-env') === 'hit=0');
 // gate.sh：运行成功但没开分片时不能默认当通过
 { const gate = fs.readFileSync(path.join(ROOT, 'tools/gate.sh'), 'utf8'); T('gate.sh：tests 没开分片要经 ci_reuse 核对到绿色运行，否则 ❌', /! shards_ran "\$ID"/.test(gate) && /ci_reuse\.sh" tests/.test(gate) && /查不到可复用的绿色运行/.test(gate)); }
+// ADR 0038 阶段 2 预备：队列里的运行也算数（队列 squash 合入后 main 的提交号就是队列测过的那个），两套测试都挂 merge_group
+{ const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8'), ev = rd('tools/ci_reuse.sh').match(/EV='[^']*'/g) || [];
+  T('ci_reuse 两种口径都认 merge_group', ev.length === 2 && ev.every(x => x.includes('"merge_group"')), ev);
+  T('tests / tests-fast 都监听 merge_group', ['tests', 'tests-fast'].every(w => /^  merge_group:/m.test(rd(`.github/workflows/${w}.yml`)))); }
 fs.rmSync(d, { recursive: true, force: true });
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

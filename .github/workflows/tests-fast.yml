@@ -50,6 +50,7 @@ on:
       - '.gitattributes'        # 合并规则（生成文件 / 拼接清单；tests/unit/merge_rules 测它）
       - 'vendor/**'             # 11-11：第三方库本站托管（leaflet / qrcodejs / html2canvas），页面直接加载
       - '!marketing/icons/**'   # 11-04：小毛图标（svg + 出图脚本）没有任何测试或站点引用，只跑 icons-lint.yml；放在最后，否定规则只作用于它前面的规则
+  merge_group:              # ADR 0038 阶段 2 预备：main 开队列前这个事件不会发生
   workflow_dispatch:
 
 permissions:

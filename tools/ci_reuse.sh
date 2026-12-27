@@ -8,7 +8,8 @@
 set -u
 W="$1"; SHA="${2:-$GITHUB_SHA}"; OUT="${GITHUB_OUTPUT:-/dev/stdout}"
 # NBQ_PR_GREEN=1（gate.sh 核对「跳过」时用）：不认 push 运行——它自己可能就是跳过的，不能拿跳过证明跳过
-EV='"pull_request","push","workflow_dispatch"'; [ "${NBQ_PR_GREEN:-}" = 1 ] && EV='"pull_request","workflow_dispatch"'
+# merge_group（ADR 0038 阶段 2）：队列 squash 合入后 main 的提交号就是队列里测过的那个 → 同样按提交号复用
+EV='"pull_request","push","workflow_dispatch","merge_group"'; [ "${NBQ_PR_GREEN:-}" = 1 ] && EV='"pull_request","workflow_dispatch","merge_group"'
 find_id() { gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$1&per_page=100" --jq "[.workflow_runs[]
   | select(.path==\".github/workflows/$W.yml\" and .status==\"completed\" and .conclusion==\"success\" and (.id|tostring)!=\"$GITHUB_RUN_ID\"
            and (.event as \$e | [$EV] | index(\$e))
