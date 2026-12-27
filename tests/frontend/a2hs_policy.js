@@ -1,4 +1,5 @@
 // nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
+// 本文件测业务浮层里的引导卡（NBQ_PN_BAR_ON 关、即后台 off_pn_bar 打开时的样子）；默认开的底部条在 pn_bar.js
 // 添加到桌面治理 PR-3（#307，开关 NBQ_A2HS_POLICY_ON）：入口统一走 nbqA2hsDecide（规则本身在 tests/unit/a2hs_decide.mjs）。
 //   为什么：各入口各自判断，才会重复提醒、发版后又出来、清了 Safari 缓存就忘了。
 //   查什么：① 开关关：行为和原来一样，不写 nbq_a2hs_v2  ② 开关开：小卡片出现记一次 shown，重画不重复记；同一页面会话里别的入口被预算挡掉
@@ -12,7 +13,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const mk = async (flag, build, ls, url) => {   // 构建号由部署时写进页面（<meta name="nbq-build">），这里手工写一个；ls = 额外本机键（N2 开关等），url = 打开的地址
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });   // 演示数据只在非 iPhone UA 下加载（和 a2hs_entries 一样）
-    await ctx.addInitScript(([f, ls]) => { window.AN_LOG = []; try { localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_a2hs_policy', f ? '1' : '0'); for (const k in ls) localStorage.setItem(k, ls[k]) } catch (_) { } }, [flag, ls || {}]);
+    await ctx.addInitScript(([f, ls]) => { window.AN_LOG = []; try { localStorage.setItem('nbq_ff_pn_bar', '0'); localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_a2hs_policy', f ? '1' : '0'); for (const k in ls) localStorage.setItem(k, ls[k]) } catch (_) { } }, [flag, ls || {}]);
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html'), 'utf8').replace('</head>', `<meta name="nbq-build" content="${build || 'b1'}"></head>`) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());

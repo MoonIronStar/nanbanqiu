@@ -1,4 +1,5 @@
 // 11-14 真机反馈的四件事（手机端）：
+// 本文件测业务浮层里的引导卡（NBQ_PN_BAR_ON 关、即后台 off_pn_bar 打开时的样子）；默认开的底部条在 pn_bar.js
 //   ① 放到主屏幕的 App 从后台回来，球局列表要自己更新（以前只有「有新通知」才重读，别人新发的球局看不到）
 //   ② 分享落地页要能回首页：左上角标志可点、下面有「看看更多球局」按钮（以前只有一行小字）
 //   ③ 「添加到主屏幕」不反复提醒：看过步骤后 7 天内顺带的小卡片不再出现；点过「我已添加」后这个浏览器里都不再提醒（iPhone 的 Safari 不知道桌面已有图标，只能记用户说的）
@@ -12,7 +13,7 @@ const game = (n, now) => ({ id: `cccccccc-cccc-4ccc-8ccc-00000000000${n}`, share
   note: '', status: 'open', tags: [], visibility: 'public', filled: 0, join_mode: 'approve', city: 'melb', approved_count: 1, pending_count: 0, spots_left: 3 });
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
-  const _nc = b.newContext.bind(b); b.newContext = async o => { const c = await _nc(o); await c.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '0'); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }); return c };   // 本文件测的是旧引导（开关关）：2026-11-27 起正式站默认开，要显式写 0
+  const _nc = b.newContext.bind(b); b.newContext = async o => { const c = await _nc(o); await c.addInitScript(() => { try { localStorage.setItem('nbq_ff_pn_bar', '0'); localStorage.setItem('nbq_ff_a2hs2', '0'); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }); return c };   // 本文件测的是旧引导（开关关）：2026-11-27 起正式站默认开，要显式写 0
   const html = r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, F)) });
   // ---- ①② 真实模式、未登录 ----
   { const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }), pg = await ctx.newPage(), errs = [], S = { n: 1, hits: 0 }; pg.on('pageerror', e => errs.push(e.message));

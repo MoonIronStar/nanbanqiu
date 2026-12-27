@@ -1,4 +1,5 @@
 // nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
+// 本文件测业务浮层里的引导卡（NBQ_PN_BAR_ON 关、即后台 off_pn_bar 打开时的样子）；默认开的底部条在 pn_bar.js
 // 添加到桌面引导 v2 第 2 个 PR：所有相关入口的说法统一（开关 NBQ_A2HS2_ON）。
 //   为什么：用户在不同地方看到「放到主屏幕」「添加到主屏幕」「像 App 一样收提醒」三种叫法，会以为是不同的东西；
 //           登录前的拦截弹层是技术语言（「浏览器和桌面图标不共用登录」）；微信遮罩还写着「在桌面图标里登录一次」，和登录交接对不上；
@@ -19,7 +20,7 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
   for (const flag of [true, false]) {
     const L = flag ? '开关开' : '开关关';
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });   // 演示数据只在非 iPhone UA 下加载（和 push_onboarding 一样）；这里只看各入口的文案，不看 UA
-    await ctx.addInitScript(v => { try { localStorage.setItem('nbq_ff_a2hs2', v); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }, flag ? '1' : '0');   // 2026-11-27 起正式站默认开：「开关关」要显式写 0
+    await ctx.addInitScript(v => { try { localStorage.setItem('nbq_ff_pn_bar', '0'); localStorage.setItem('nbq_ff_a2hs2', v); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }, flag ? '1' : '0');   // 2026-11-27 起正式站默认开：「开关关」要显式写 0
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
@@ -51,7 +52,7 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
   for (const flag of [true, false]) {
     const L = flag ? '开关开' : '开关关';
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: IOS, hasTouch: true, isMobile: true });
-    await ctx.addInitScript(v => { try { localStorage.setItem('nbq_ff_a2hs2', v); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }, flag ? '1' : '0');   // 2026-11-27 起正式站默认开：「开关关」要显式写 0
+    await ctx.addInitScript(v => { try { localStorage.setItem('nbq_ff_pn_bar', '0'); localStorage.setItem('nbq_ff_a2hs2', v); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }, flag ? '1' : '0');   // 2026-11-27 起正式站默认开：「开关关」要显式写 0
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.app/**', r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) });
       if (u.pathname === '/api/me') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ registered: false }) });
@@ -81,7 +82,7 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
   // ---------- 登录前拦截：每换一屏都要重新挂「划掉 = 以后再说」（openSheet 每次清掉 sheetBack；11-27 复核补）----------
   {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: IOS, hasTouch: true, isMobile: true });
-    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_pn_bar', '0'); localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.app/**', r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) });
       if (u.pathname === '/api/me') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ registered: false }) });
@@ -112,7 +113,7 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
   // ---------- 登录前拦截：登录整页（nbq_ff_flow=1）开在 #sheet 上面：点「先在浏览器里登录」后下面的引导弹层必须收起，登录整页关掉后不能再露出来（11-27 真机）----------
   {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: IOS, hasTouch: true, isMobile: true });
-    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_flow', '1'); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_pn_bar', '0'); localStorage.setItem('nbq_ff_a2hs2', '1'); localStorage.setItem('nbq_ff_flow', '1'); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.app/**', r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) });
       if (u.pathname === '/api/me') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ registered: false }) });
