@@ -14896,3 +14896,48 @@ end $$;
 insert into schema_migrations(version) values ('20270120_report_content_city') on conflict do nothing;
 
 insert into schema_migrations(version) values ('20270180_ao_wall_events') on conflict do nothing;
+
+-- Club Social 指标补两项（迁移 20270181_venue_social_metrics，方案 docs/design/ClubSocial_体验与数据质量优化方案.md §5.7 / §6）。
+-- 可重复运行；只替换一个函数，只加返回字段：verified_45d = 上线里 45 天内核对过的场数；fixes = 最近 90 天球友提交的更正（总数、通过、驳回、处理时长中位数小时）。
+-- 回退：换回 20270151_venue_social_pipeline 里的定义。
+create or replace function social_health_data() returns jsonb language sql stable security definer set search_path = public as $$
+  with s as (select * from venue_sessions), live as (select * from s where status in ('active', 'paused', 'seasonal_off')),
+       g as (select * from venue_suggestions where status = 'pending' and payload->>'v' = '2'),
+       src as (select x.* from venue_sources x where social_watchable(x)),
+       u as (select * from venue_suggestions where origin = 'user' and payload->>'v' = '2' and created_at > now() - interval '90 days')
+  select jsonb_build_object(
+    'sessions', (select jsonb_object_agg(k, (select count(*) from s where status = k)) from unnest(array['draft', 'active', 'paused', 'seasonal_off', 'ended']) k),
+    'fresh', (select jsonb_object_agg(k, (select count(*) from s where status = 'active' and social_fresh(verified_at) = k)) from unnest(array['fresh', 'aging', 'stale']) k),
+    'verified_45d', (select count(*) from s where status = 'active' and verified_at >= mel_today() - 45),
+    'fixes', jsonb_build_object('total', (select count(*) from u), 'applied', (select count(*) from u where status = 'applied'),
+      'rejected', (select count(*) from u where status = 'rejected'),
+      'median_hours', (select round((percentile_cont(0.5) within group (order by extract(epoch from reviewed_at - created_at) / 3600))::numeric, 1) from u where status in ('applied', 'rejected', 'duplicate') and reviewed_at is not null)),
+    'due', (select count(*) from live where next_check_at <= mel_today() + 14),
+    'overdue', (select count(*) from live where next_check_at < mel_today() - 14),
+    'pending', (select count(*) from g),
+    'pending_oldest_days', coalesce((select floor(extract(epoch from now() - min(created_at)) / 86400)::int from g), 0),
+    'sources', jsonb_build_object('watched', (select count(*) from src), 'failing', (select count(*) from src where fail_count >= 3),
+      'no_facts', (select count(*) from src where fetch_status = 'ok' and facts = '[]'::jsonb),
+      'last_seen', (select max(last_seen_at) from src)),
+    'venues_without_phone', (select count(*) from venues v where v.contact_phone is null and exists (select 1 from s where s.venue_id = v.id and s.status = 'active')),
+    'problems', jsonb_build_object(
+      'active_without_times', (select count(*) from s where status = 'active' and not exists (select 1 from venue_session_times t where t.session_id = s.id)),
+      'active_on_closed_venue', (select count(*) from s join venues v on v.id = s.venue_id where s.status = 'active' and v.status <> 'active'))) $$;
+
+insert into schema_migrations(version) values ('20270181_venue_social_metrics') on conflict do nothing;
+
+-- ================= 俱乐部活动：今天该列几场（迁移 20270186_venue_social_today）=================
+-- 20270186 俱乐部活动：库里算「今天该列几场」，给每日检查对照公开接口（ClubSocial_数据与运营方案 §9d「上线后探测」）
+-- 口径和 api_social_list 的默认一样：上线、球场在用、120 天内核对过、外人能去（yes / trial）、今天有场次。
+-- 可重复运行；纯新增一个只读函数，不改数据。回退：drop function svc_social_today(text);
+create or replace function svc_social_today(p_city text default 'melb') returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('date', city_today(p_city), 'n', (select count(*)::int
+      from venue_sessions s join venues v on v.id = s.venue_id
+      cross join lateral venue_session_slots(s.id, city_today(p_city), city_today(p_city)) x
+     where s.status = 'active' and v.status = 'active' and coalesce(v.city, 'melb') = p_city
+       and s.verified_at >= mel_today() - 120 and s.visitors in ('yes', 'trial'))) $$;
+revoke execute on function svc_social_today(text) from public, anon, authenticated, nbq_viewer, nbq_user, nbq_admin;
+grant execute on function svc_social_today(text) to nbq_service, nbq_collector;
+
+insert into schema_migrations(version) values ('20270186_venue_social_today') on conflict do nothing;
