@@ -500,6 +500,10 @@ export const ROUTES = {
     if (!UUID.test(b.venue_id || '') || !b.changes || typeof b.changes !== 'object' || Array.isArray(b.changes)) return fail(bad(), 'social_venue_set');
     return authed(req, d, route, async db => (await db.query('select admin_social_venue_set($1::uuid, $2::jsonb) as r', [b.venue_id, JSON.stringify(b.changes)])).rows[0].r, b);
   } },
+  'POST /admin/api/social/session': { name: 'social_session_set', perm: 'venue.review', body: true, run: (req, d, b, route) => {   // 直接改场次（草稿 / 上线），20270190
+    if (!Number.isInteger(b.no) || b.no < 1 || !Number.isInteger(b.rev) || b.rev < 1 || !b.changes || typeof b.changes !== 'object' || Array.isArray(b.changes)) return fail(bad(), 'social_session_set');
+    return authed(req, d, route, async db => (await db.query('select admin_social_session_set($1::bigint, $2, $3::jsonb, $4) as r', [b.no, b.rev, JSON.stringify(b.changes), b.verified === true])).rows[0].r, b);
+  } },
   'GET /admin/api/social/health': { name: 'social_health', perm: 'venue.review', run: (req, d, b, route) =>
     authed(req, d, route, async db => (await db.query("select admin_social_health() || jsonb_build_object('channels', admin_social_channels(), 'info_due', admin_social_info_due()) as r")).rows[0].r) },
   'POST /admin/api/social/info_check': { name: 'social_info_check', perm: 'venue.review', body: true, run: (req, d, b, route) => {
