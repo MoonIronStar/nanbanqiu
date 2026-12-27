@@ -1,4 +1,4 @@
--- 20270194 俱乐部资料检查（方案 §12.5 第 6 项）。可重复运行；不改表：加函数，并把记错的市政来源改回 council。
+-- 20270194 俱乐部资料检查（方案 §12.5 第 6 项）。可重复运行；不改表、不改已有数据：只加函数。
 --   抓俱乐部自己的网页时，座机 / 公共邮箱 / 社交链接和库里不一样就提一条建议进后台队列，审核通过才写（可撤回）。
 --   只认 club_site 来源（汇总站、总会页不算）；手机号和个人邮箱不入库；同一个新值提过就不再提。
 --   单独开关 off_social_club（打开 = 只停资料建议，场次照查）。回退：打开开关即可，函数留着无害。
@@ -6,7 +6,7 @@
 create or replace function social_url_gov(p text) returns boolean language sql immutable set search_path = public as $$
   select coalesce(p ~* '^https?://([^/?#]*\.)?gov\.au\.?(:[0-9]+)?([/?#]|$)', false) $$;
 
--- 覆盖 20270193 的登记函数（只多一条 council），并改正它补登记时记成 club_site 的市政网页
+-- 覆盖 20270193 的登记函数（只多一条 council）
 create or replace function social_register_sources(p_venue uuid) returns void language sql security definer set search_path = public as $$
   insert into venue_sources(venue_id, url, kind)
   select v.id, u.url, case when social_url_gov(u.url) then 'council'
@@ -17,8 +17,8 @@ create or replace function social_register_sources(p_venue uuid) returns void la
    where v.id = p_venue and u.url is not null and char_length(u.url) <= 500 and social_url_official(u.url)
      and exists (select 1 from venue_sessions s where s.venue_id = v.id and s.status <> 'ended')
   on conflict (venue_id, url) where url is not null do nothing $$;
--- 条件和 social_url_gov 相同，直接写出来：调本批新建的函数会让执行前备份变成整库
-update venue_sources set kind = 'council' where kind = 'club_site' and url ~* '^https?://([^/?#]*\.)?gov\.au\.?(:[0-9]+)?([/?#]|$)';
+-- 20270193 补登记时记成 club_site 的市政网页不在这里批量改标签：改写已有行要先整库备份，正式库容量放不下。
+--   不影响结果：下面的 svc_social_club_report 和 watch.mjs 都按网址拦市政页。
 
 create or replace function svc_social_club_report(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
 declare x venue_sources; v venues; n int := 0; f record; run text := p->>'run';

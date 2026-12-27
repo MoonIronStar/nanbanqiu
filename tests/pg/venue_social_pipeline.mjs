@@ -243,7 +243,7 @@ try {
   T('即使记成 club_site，市政页也不提联系方式', r.ok && r.r.proposed === 0, r);
   for (const k2 of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270194_venue_social_club.sql')); T(`有数据时资料迁移第 ${k2} 次跑无错误`, !e.length, e.slice(0, 3)) }
   k = await kinds();
-  T('迁移把记错的市政来源改回 council', k.length === 2 && k.every(x => x.kind === 'council'), k);
+  T('迁移不改已有行，记错的标签下联系方式照样不提', k.some(x => x.kind === 'club_site') && (await clubRep()).r.proposed === 0, k);
   T('俱乐部自己的来源不受影响', (await one(`select kind from venue_sources where url = $1`, [URL1])).kind === 'club_site');
 
   // ---- 权限 ----
