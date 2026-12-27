@@ -6,6 +6,7 @@
 //   尽量两边各抽一半（所有者的 PR 由协作者侧回看，协作者的由所有者侧回看）；某一边不够就用另一边补。
 // 回看什么：改动是否真的无需复核（分级对不对）、有没有漏测、描述和实际是否一致；发现问题记 逃逸缺陷.md，同类第二次升级成自动检查。
 import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import { trusted } from './review_state.mjs';
 import { REPO } from './lib/repo.mjs';
 export const OWNER = 'SMG562';
 export const isoWeek = t => { const d = new Date(Date.UTC(...(x => [x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate()])(new Date(t)))), n = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - n); const y = d.getUTCFullYear(); return `${y}-W${String(Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7)).padStart(2, '0')}` };
@@ -21,7 +22,7 @@ async function gh(url, token) { const r = await fetch('https://api.github.com/' 
 async function fetchPulls(repo, token, days, now) {
   const since = now - days * 864e5, out = [];
   for (let p = 1; p <= 5; p++) { const j = await gh(`repos/${repo}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=${p}`, token); for (const x of j) if (x.merged_at && Date.parse(x.merged_at) >= since) out.push({ number: x.number, title: x.title, user: x.user?.login, merged_at: x.merged_at }); if (j.length < 100 || Date.parse(j.at(-1).updated_at) < since) break }
-  for (const x of out) { const cs = await gh(`repos/${repo}/issues/${x.number}/comments?per_page=100`, token); x.reviewed = cs.some(c => c.user?.type !== 'Bot' && /^\s*(<!--[\s\S]*?-->\s*)*独立复核/.test(c.body || '')) }
+  for (const x of out) { const cs = await gh(`repos/${repo}/issues/${x.number}/comments?per_page=100`, token); x.reviewed = cs.some(c => trusted(c) && /^\s*(<!--[\s\S]*?-->\s*)*独立复核/.test(c.body || '')) }
   return out;
 }
 if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url))) {
