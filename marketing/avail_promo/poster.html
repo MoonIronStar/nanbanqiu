@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1440px;overflow:hidden}
+body{position:relative;font-family:"PingFang SC","Noto Sans CJK SC",sans-serif;-webkit-font-smoothing:antialiased;color:#0E3B2B;
+ background:radial-gradient(70% 46% at 50% 30%,#FDFCF8 0,#F5F2EA 62%,#ECE8DD 100%)}
+body.g{color:#F6F2E6;background:radial-gradient(80% 55% at 50% 40%,#1A7052 0,#0F5139 62%,#0B4330 100%)}
+.new{position:absolute;left:50%;top:92px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;height:50px;padding:0 28px 0 22px;border-radius:25px;box-shadow:inset 0 0 0 1.5px rgba(14,59,43,.24);font-size:23px;letter-spacing:6px;white-space:nowrap}
+.g .new{box-shadow:inset 0 0 0 1.5px rgba(246,242,230,.34)}
+.new i{width:12px;height:12px;border-radius:50%;background:#CDEB45}.new em{width:1px;height:15px;background:currentColor;opacity:.3}
+h1{position:absolute;left:0;right:0;top:188px;text-align:center;font-family:"Songti SC","Noto Serif CJK SC",serif;font-weight:700;font-size:70px;line-height:1.42;letter-spacing:5px}
+.b{display:inline-block;width:.25em;height:.25em;margin-left:.04em;border-radius:50%;background:radial-gradient(circle at 34% 30%,#F3FB9F 0,#DDF35A 40%,#B5D333 100%)}
+.sub{position:absolute;left:0;right:0;top:406px;text-align:center;font-size:26px;letter-spacing:4px;opacity:.62}
+.phone{position:absolute;left:190px;top:486px;width:700px;height:1100px;border-radius:92px;padding:14px;background:#0E1110;box-shadow:0 0 0 2.5px #B9BDB7,0 0 0 4px #7E847F,0 60px 100px -46px rgba(14,59,43,.55)}
+.scr{position:relative;border-radius:78px;overflow:hidden;height:100%;background:#fff}
+.scr img{display:block;width:100%}
+.ft{position:absolute;left:0;bottom:0;width:1080px;height:200px}
+.art{position:absolute;left:0;top:0}
+</style></head><body>
+<div class="new"><i></i>新功能<em></em>留个时间</div>
+<h1 id="t"></h1><div class="sub" id="sub"></div>
+<div id="stage"></div>
+<svg class="ft" viewBox="0 0 1080 200">
+ <path class="arc" d="M0 78 Q540 4 1080 78 L1080 200 L0 200 Z"/>
+ <g transform="translate(540 120)">
+  <g transform="translate(0 -36)"><circle cx="-14" cy="-4" r="11" fill="#C6EA3D"/><circle cx="6" cy="8" r="7" fill="#C6EA3D" class="dot"/></g>
+  <text class="ink" y="24" text-anchor="middle" font-weight="700" font-size="36" letter-spacing="14">南伴球</text>
+  <text class="ink" y="52" text-anchor="middle" opacity=".55" font-size="15" letter-spacing="5">WWW.NANBANQIU.APP</text>
+ </g>
+</svg>
+<script>
+const n=+(new URLSearchParams(location.search).get('p')||1),stage=document.getElementById('stage');
+const T={1:['哪天有空，<br>点一下就好','时间仅自己可见'],2:['时间对上了，<br>就约一场','两个人都说打，才算约好'],
+ 3:['一周三十五格，<br>有一格刚好对上','留下有空的时间，有合适的球友会提醒你'],4:['「周末打吗？」<br>不用挨个问了','留个时间，对上了再告诉你']}[n];
+document.body.className=n===3?'g':'';
+document.getElementById('t').innerHTML=T[0]+(n===4?'':'<span class="b"></span>');document.getElementById('sub').textContent=T[1];
+const dark=n===3;document.querySelector('.arc').setAttribute('fill',dark?'#F5F2EA':'#0E5139');
+document.querySelectorAll('.ink').forEach(e=>e.setAttribute('fill',dark?'#0E5139':'#fff'));
+const d=document.querySelector('.dot');d.setAttribute('stroke',dark?'#F5F2EA':'#0E5139');d.setAttribute('stroke-width','2.5');
+// 实屏：只露弹层那一段（上移 pt），首页背景里的球场名不进画面
+if(n<3){const[src,off]={1:['screens/1_pick.png',316],2:['screens/2_intro.png',396]}[n];
+ stage.innerHTML=`<div class="phone"><div class="scr"><div style="margin-top:34px;overflow:hidden"><img src="${src}" style="margin-top:-${off*672/390}px"></div></div></div>`}
+const ball=(x,y,r)=>`<defs><radialGradient id="bg" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#F6FCA8"/><stop offset=".55" stop-color="#D5F045"/><stop offset="1" stop-color="#A9C92A"/></radialGradient><clipPath id="bc"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath></defs>
+ <circle cx="${x}" cy="${y}" r="${r}" fill="url(#bg)"/><g clip-path="url(#bc)" fill="none" stroke="#fff" stroke-width="${r*.1}" stroke-linecap="round"><path d="M${x-r*1.05} ${y-r*.55} C ${x-r*.1} ${y-r*.45},${x-r*.1} ${y+r*.45},${x-r*1.05} ${y+r*.55}"/><path d="M${x+r*1.05} ${y-r*.55} C ${x+r*.1} ${y-r*.45},${x+r*.1} ${y+r*.45},${x+r*1.05} ${y+r*.55}"/></g>`;
+const txt=(x,y,s,size,fill,extra='')=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" fill="${fill}" ${extra}>${s}</text>`;
+if(n===3){const x0=220,y0=580,c=92,g=12;let h='';
+ '一二三四五六日'.split('').forEach((w,i)=>h+=txt(x0+i*(c+g)+c/2,y0-26,w,26,'#F6F2E6','opacity=".6"'));
+ ['清早','上午','下午','傍晚','晚上'].forEach((w,r)=>h+=txt(160,y0+r*(c+g)+c/2+9,w,26,'#F6F2E6','opacity=".6"'));
+ const mine=['1-3','1-4','3-4','5-2','6-1'];
+ for(let i=0;i<7;i++)for(let r=0;r<5;r++){const k=i+'-'+r,x=x0+i*(c+g),y=y0+r*(c+g);
+  if(k==='5-1')continue;h+=`<rect x="${x}" y="${y}" width="${c}" height="${c}" rx="22" fill="#F6F2E6" fill-opacity="${mine.includes(k)?.42:.09}"/>`}
+ h+=ball(x0+5*(c+g)+c/2,y0+(c+g)+c/2,58);
+ stage.innerHTML=`<svg class="art" width="1080" height="1440" viewBox="0 0 1080 1440">${h}</svg>`}
+if(n===4){const bubble=(x,y,w,s,me)=>`<rect x="${x}" y="${y}" width="${w}" height="96" rx="48" fill="${me?'#166B4C':'#FFFFFF'}"/>${txt(x+w/2,y+60,s,34,me?'#fff':'#0E3B2B')}`;
+ let h=`<g opacity=".5">${bubble(580,510,330,'周六打吗？',1)}${bubble(170,632,250,'看情况',0)}${bubble(620,754,290,'那周日呢？',1)}${bubble(170,876,170,'……',0)}</g>`;
+ h+=`<g filter="drop-shadow(0 30px 40px rgba(14,59,43,.16))"><rect x="170" y="1012" width="740" height="200" rx="44" fill="#fff"/></g>`;
+ h+=`<text x="232" y="1096" font-size="40" font-weight="700" fill="#0E3B2B">周六上午 · 单打</text><text x="232" y="1158" font-size="30" fill="#0E3B2B" opacity=".55">匹配到一位球友</text>`+ball(824,1112,54);
+ stage.innerHTML=`<svg class="art" width="1080" height="1440" viewBox="0 0 1080 1440">${h}</svg>`}
+</script>
+</body></html>
