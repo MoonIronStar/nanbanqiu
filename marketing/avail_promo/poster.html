@@ -32,10 +32,14 @@ h1{position:absolute;left:0;right:0;top:188px;text-align:center;font-family:"Son
 <script>
 const n=+(new URLSearchParams(location.search).get('p')||1),stage=document.getElementById('stage');
 const T={1:['哪天有空，<br>点一下就好','时间仅自己可见'],2:['时间对上了，<br>就约一场','两个人都说打，才算约好'],
- 3:['一周三十五格，<br>有一格刚好对上','留下有空的时间，有合适的球友会提醒你'],4:['「周末打吗？」<br>不用挨个问了','留个时间，对上了再告诉你']}[n];
-document.body.className=n===3?'g':'';
+ 3:['一周三十五格，<br>有一格刚好对上','留下有空的时间，有合适的球友会提醒你'],4:['「周末打吗？」<br>不用挨个问了','留个时间，对上了再告诉你'],
+ 5:['你周六有空？<br>巧了，TA 也是','时间对上，两个人都说打，就约好了'],
+ 6:['这周的球，<br>落在哪一天','点几下有空的时间，有合适的球友提醒你'],
+ 7:['先把周六<br>圈起来','时间仅自己可见'],
+ 8:['时间对上了，<br>场边见','新功能「留个时间」']}[n];
+document.body.className=[3,6,8].includes(n)?'g':'';
 document.getElementById('t').innerHTML=T[0]+(n===4?'':'<span class="b"></span>');document.getElementById('sub').textContent=T[1];
-const dark=n===3;document.querySelector('.arc').setAttribute('fill',dark?'#F5F2EA':'#0E5139');
+const dark=[3,6].includes(n);document.querySelector('.arc').setAttribute('fill',dark?'#F5F2EA':'#0E5139');
 document.querySelectorAll('.ink').forEach(e=>e.setAttribute('fill',dark?'#0E5139':'#fff'));
 const d=document.querySelector('.dot');d.setAttribute('stroke',dark?'#F5F2EA':'#0E5139');d.setAttribute('stroke-width','2.5');
 // 实屏：只露弹层那一段（上移 pt），首页背景里的球场名不进画面
@@ -57,5 +61,39 @@ if(n===4){const bubble=(x,y,w,s,me)=>`<rect x="${x}" y="${y}" width="${w}" heigh
  h+=`<g filter="drop-shadow(0 30px 40px rgba(14,59,43,.16))"><rect x="170" y="1012" width="740" height="200" rx="44" fill="#fff"/></g>`;
  h+=`<text x="232" y="1096" font-size="40" font-weight="700" fill="#0E3B2B">周六上午 · 单打</text><text x="232" y="1158" font-size="30" fill="#0E3B2B" opacity=".55">匹配到一位球友</text>`+ball(824,1112,54);
  stage.innerHTML=`<svg class="art" width="1080" height="1440" viewBox="0 0 1080 1440">${h}</svg>`}
+
+const art=h=>stage.innerHTML=`<svg class="art" width="1080" height="1440" viewBox="0 0 1080 1440">${h}</svg>`;
+const C='#F6F2E6',G='#0E3B2B';
+// 5 俯视半场对半场：两块亮起的发球区隔网相对，球正过网
+if(n===5){let h=`<rect x="150" y="480" width="780" height="760" rx="36" fill="#166B4C"/>
+ <rect x="230" y="530" width="620" height="660" fill="#1F7F5B"/>
+ <rect x="315" y="690" width="225" height="170" fill="${C}" fill-opacity=".2"/><rect x="540" y="860" width="225" height="170" fill="${C}" fill-opacity=".2"/>
+ <g stroke="${C}" stroke-width="6" fill="none"><rect x="230" y="530" width="620" height="660"/><path d="M315 530V1190M765 530V1190M315 690H765M315 1030H765M540 690V1030M540 530v22M540 1190v-22"/></g>
+ <path d="M190 860H890" stroke="${G}" stroke-width="16"/><path d="M190 853H890" stroke="#fff" stroke-width="6"/>
+ <path d="M424 778 Q640 700 656 944" fill="none" stroke="#D5F045" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 24"/>
+ ${txt(427,765,'你',52,C,'font-weight="700"')}${txt(652,1000,'TA',48,C,'font-weight="700"')}`;
+ art(h+ball(590,790,44))}
+// 6 球一路弹过七天，停在周六
+if(n===6){const base=1090,xs=[130,267,403,540,677,813,950];let h=`<path d="M80 ${base+44}H1000" stroke="${C}" stroke-width="6" stroke-linecap="round"/>`;
+ '一二三四五六日'.split('').forEach((w,i)=>h+=txt(xs[i],base+108,'周'+w,30,C,`opacity="${i===5?1:.45}"${i===5?' font-weight="700"':''}`));
+ const hs=[520,400,300,215,145];let d=`M${xs[0]} ${base}`;for(let i=0;i<5;i++)d+=` Q${(xs[i]+xs[i+1])/2} ${base-hs[i]*1.6} ${xs[i+1]} ${base}`;
+ h+=`<path d="${d}" fill="none" stroke="#D5F045" stroke-opacity=".75" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 26"/>`;
+ for(let i=0;i<5;i++)h+=`<ellipse cx="${xs[i]}" cy="${base+38}" rx="${16+i*3}" ry="5" fill="${C}" opacity="${.12+i*.06}"/>`;
+ h+=`<ellipse cx="${xs[5]}" cy="${base+42}" rx="70" ry="10" fill="#062B1E" opacity=".45"/>`;art(h+ball(xs[5],base-18,58))}
+// 7 一页台历，周六被球印圈住
+if(n===7){let h=`<g filter="drop-shadow(0 34px 44px rgba(14,59,43,.18))"><rect x="150" y="510" width="780" height="710" rx="40" fill="#fff"/></g>
+ <path d="M150 640V550a40 40 0 0 1 40-40H890a40 40 0 0 1 40 40V640Z" fill="#0E5139"/>${txt(540,596,'2027 · 1月',40,C,'letter-spacing="6"')}`;
+ [300,780].forEach(x=>h+=`<rect x="${x-9}" y="478" width="18" height="70" rx="9" fill="#B9BDB7"/>`);
+ const xs=i=>224+i*105.3;'一二三四五六日'.split('').forEach((w,i)=>h+=txt(xs(i),712,w,26,G,'opacity=".45"'));
+ for(let d=1;d<=31;d++){const k=d+3,i=k%7,r=Math.floor(k/7),x=xs(i),y=800+r*92;h+=txt(x,y,d,36,G,d===16?'font-weight="700"':'opacity=".72"')}
+ const x=xs(5),y=800+2*92-13;h+=`<path d="M${x+18} ${y-44}C${x-30} ${y-60} ${x-62} ${y-18} ${x-50} ${y+18}C${x-36} ${y+58} ${x+34} ${y+56} ${x+52} ${y+16}C${x+66} ${y-18} ${x+40} ${y-48} ${x-6} ${y-50}" fill="none" stroke="#B5D333" stroke-width="9" stroke-linecap="round"/>`;
+ art(h+ball(x+52,y-42,22))}
+// 8 场边长凳上两颗球挨着放，一左一右各留一瓶水
+if(n===8){let h=`<circle cx="540" cy="760" r="270" fill="${C}" fill-opacity=".07"/><rect x="0" y="1120" width="1080" height="320" fill="#C8693F"/><path d="M0 1186H1080" stroke="${C}" stroke-width="10"/>
+ <ellipse cx="540" cy="1122" rx="410" ry="16" fill="#5A2410" opacity=".35"/>
+ <g fill="#0A3527"><rect x="232" y="985" width="22" height="135" rx="8"/><rect x="826" y="985" width="22" height="135" rx="8"/></g>
+ <rect x="160" y="950" width="760" height="46" rx="14" fill="#E9D7AE"/><rect x="160" y="980" width="760" height="16" rx="8" fill="#CBB27F"/>`;
+ [[232,'#9FD0E8'],[804,'#F2B8A0']].forEach(([x,c])=>h+=`<rect x="${x}" y="832" width="46" height="118" rx="16" fill="${c}"/><rect x="${x+11}" y="810" width="24" height="26" rx="6" fill="${C}"/>`);
+ art(h+ball(475,886,64)+ball(605,886,64).replace(/id="bg"|id="bc"/g,m=>m.slice(0,-1)+'2"').replace(/#bg\)|#bc\)/g,m=>m.slice(0,-1)+'2)'))}
 </script>
 </body></html>
