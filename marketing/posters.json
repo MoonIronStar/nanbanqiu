@@ -4790,5 +4790,77 @@
   "concept": "详情页实屏：能去，要先订位",
   "use": "Club Social 正式站开启后发（小红书竖图）",
   "size": "3:4"
+ },
+ {
+  "id": 292,
+  "slug": "social-lights",
+  "title": "今晚哪几片场还亮着",
+  "lines": [
+   "今晚，哪几片场还亮着？"
+  ],
+  "style": [
+   "Club Social",
+   "俯瞰夜色",
+   "暖灯"
+  ],
+  "tone": "深色",
+  "demo": false,
+  "concept": "俯瞰一片街区的蓝紫夜色，只有开 Social 的几片场亮着暖灯、有人在打",
+  "use": "Club Social 正式站开启后发",
+  "size": "3:4"
+ },
+ {
+  "id": 293,
+  "slug": "social-bottles",
+  "title": "先认水壶，再认人",
+  "lines": [
+   "先认水壶，再认人。"
+  ],
+  "style": [
+   "Club Social",
+   "静物",
+   "长椅"
+  ],
+  "tone": "浅色",
+  "demo": false,
+  "concept": "球场长椅上一排各不相同的水壶、毛巾和一筒球：一场 Social 来了哪些人",
+  "use": "Club Social 正式站开启后发",
+  "size": "3:4"
+ },
+ {
+  "id": 294,
+  "slug": "social-gate",
+  "title": "门里正好缺一个",
+  "lines": [
+   "门里，正好缺一个。"
+  ],
+  "style": [
+   "Club Social",
+   "树篱门",
+   "暖光"
+  ],
+  "tone": "亮色",
+  "demo": false,
+  "concept": "树篱里的白色拱门半开着，门里是被夕阳照亮的球场和三个人",
+  "use": "Club Social 正式站开启后发",
+  "size": "3:4"
+ },
+ {
+  "id": 295,
+  "slug": "social-week",
+  "title": "周二没空，还有周五",
+  "lines": [
+   "周二没空？还有周五。"
+  ],
+  "style": [
+   "Club Social",
+   "一周七片场",
+   "几何"
+  ],
+  "tone": "浅色",
+  "demo": false,
+  "concept": "一周七天是七片颜色不同的球场，周五那片有球在飞",
+  "use": "Club Social 正式站开启后发",
+  "size": "3:4"
  }
 ]
