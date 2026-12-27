@@ -26,6 +26,12 @@ export const autoNames = b => ((/^[ \t>*-]*持久化自动覆盖\s*[:：][ \t]*(
 // 12-15（省额度：键盘 / 弹层 / 表单改动等到全绿才看真机，多次整轮返工）：改了输入框、键盘、弹层、表单相关文件的 PR，开草稿就要有「真机清单」一节
 //   （≥1 条 `- [ ]` 编号项：在预览站点哪几下、看什么），合并时（--merge）全部已勾；确实不用真机写「真机清单：免（理由）」。
 //   判定：路径命中 UI_PATH，或 src/ 的新增行（src = { 文件: 新增行 }，CLI 从 patch 取）命中 UI_ADD。只管 12-15 起开的 PR
+// 12-26（#1912 第 1 项，所有者同意）：开关默认关的改动合并不等真机，开正式开关前集中看一次。
+//   写法「真机清单：免（开关默认关，开正式开关前看）NBQ_XXX_ON」：同一行点名的开关在 PR 头的 release_contract.json 里得是 false，否则照旧要真机
+const FLAG_DEFER = /^[ \t>*-]*真机清单\s*[:：]\s*免[（(]开关默认关[^）)\n]*[）)][^\n]*/m;   // 只认行首，正文里引用这句话不算
+// 12-27：新开关登记在 release_contract.d/ 小文件里，只读主文件会当成「没登记」；同一开关两处不一致按开着算
+export const mergeFlags = tables => tables.reduce((m, t) => { for (const [k, v] of Object.entries(t?.flags || {})) m[k] = k in m ? m[k] || v : v; return m }, {});
+export const flagDeferred = (b, flags) => ((FLAG_DEFER.exec(b || '') || [''])[0].match(/NBQ_[A-Z0-9_]+_ON/g) || []).some(f => flags?.[f] === false);
 export const UI_PATH = /^(src\/.*(视口|键盘|输入|弹层|Sheet|overlays|NbqFlow|表单|搜索|书写)|tests\/spec\/(inputs|kb_modes)\.json$)/;
 export const UI_ADD = /<(input|textarea|select)\b|contenteditable|NbqKb|NbqFlow|visualViewport|kbhide|\.sheet\b/;
 export const uiFiles = (files = [], src = {}) => [...new Set([...files.filter(f => UI_PATH.test(f)),
@@ -43,6 +49,9 @@ export const deviceFlags = b => { const parts = [devSec(b), ...[...String(b || '
 export const LOGIN_PATH = /^(sw\.js$|docs\/应急\/sw|functions\/|worker\/|server\/site_route|server\/admin\/auth|server\/api\/[^/]*(auth|login|session|handoff|handler|jwt)|src\/[^/]+\/page\/[^/]*开头|server\/migrations\/[^/]*(auth|login|session)|src\/[^/]+\/script\/[^/]*(登录|账号|会话|启动|-API\.|接口调用))/i;
 export const LOGIN_ADD = /refresh_?token|access_?token|serviceWorker|nbq\w*(session|token|auth)|nbq_sb|\bsba[A-Z]\w*\(|localStorage\.clear|whoIs|makeSession|makeVerifier/i;
 export const needsPersist = (b, files = [], src = {}, srcDel = {}) => !/入口清单\s*[:：]\s*无[（(][^）)]{4,}[）)]/.test(b) || files.some(f => LOGIN_PATH.test(f) || (/^src\//.test(f) && [...(src?.[f] || []), ...(srcDel?.[f] || [])].some(l => LOGIN_ADD.test(l))));
+// 12-25（#510 第 4 项）：改了库结构的 PR 要写一行「旧前端兼容：…」——迁移先跑、前端后发，中间老页面还在用新库。模板占位不算。
+export const DB_PATH = /^(schema\.sql$|server\/migrations\/)/;
+export const oldFrontOk = b => { const v = (/^[ \t>*-]*旧前端兼容\s*[:：][ \t]*(.*)$/m.exec(b || '') || [])[1]?.trim() || ''; return v.length >= 6 && !/^[（(]改了库/.test(v); };
 // 测试类改动的断言数（#1334）：只提示、不拦。按 diff 的增删行数断言调用（T( / ok( / check( / expect( / assert），换写法而数量不减的不点名。
 export const ASSERT_RE = /(?<![\w.])(?:T|ok|check|expect|assert(?:\.\w+)?)\(|^\s*assert\s/g;
 const nAssert = lines => lines.reduce((a, l) => a + (/^\s*(\/\/|#|--)/.test(l) ? 0 : (l.match(ASSERT_RE) || []).length), 0);
@@ -52,7 +61,7 @@ export function assertDelta(fl) {
 }
 export const assertNote = d => !d.touched ? '' : d.net >= 0 ? `ℹ️ 测试断言数未减（改到 ${d.touched} 个测试文件，净 +${d.net}）`
   : `⚠️ 测试断言数减少 ${-d.net}，需要复核说明原因：${d.less.map(x => `${x.f}（+${x.add} −${x.del}）`).join('、')}`;
-export function checkBody(body, files, { merge = false, created = '', md = null, src = null, srcDel = null, flagTest = null, scenarios = null } = {}) {
+export function checkBody(body, files, { merge = false, created = '', md = null, src = null, srcDel = null, flagTest = null, scenarios = null, flags = null } = {}) {
   const b = body || '', bad = [], code = (files || []).some(f => CODE.test(f)), front = (files || []).some(f => /^src\//.test(f));
   if (code) {
     const sec = /入口清单[^\n]*\n([\s\S]*?)(?=\n#{1,3} |\n## |$)/.exec(b), txt = sec ? sec[1] : '';
@@ -74,7 +83,7 @@ export function checkBody(body, files, { merge = false, created = '', md = null,
     const miss = need.filter(f => !synced.includes(f));
     if (miss.length) bad.push(`「你来做」用到本 PR 才有的文件，没写「已同步到电脑」：${miss.join('、')}（先 bash tools/sync_files.sh --branch=<分支> ${miss.join(' ')}，写到电脑并 sync_verify.sh --branch 回读核对）`) }
   // 11-20（#465 D）：前台 + 较大风险 → 要写「真机怎么测：点哪几下、期望看到什么」（≥ 8 个字）；只管 11-22 起开的 PR，在途的不卡
-  if (front && ticked(b, '较大风险') && Date.parse(created) >= Date.parse('2026-11-22T00:00:00Z') && !/真机怎么测\s*[:：]\s*\S[^\n]{7,}/.test(b)) bad.push('缺「真机怎么测：点哪几下、期望看到什么」一行（较大风险的前台改动，所有者按它在预览站测，不用猜）');
+  if (!flagDeferred(b, flags) && front && ticked(b, '较大风险') && Date.parse(created) >= Date.parse('2026-11-22T00:00:00Z') && !/真机怎么测\s*[:：]\s*\S[^\n]{7,}/.test(b)) bad.push('缺「真机怎么测：点哪几下、期望看到什么」一行（较大风险的前台改动，所有者按它在预览站测，不用猜）');
   // 11-24（ADR 0019）：待所有者事项只登记在 docs/owner_todos.json；描述里写「待 @SMG562 / 待所有者」这类文字清单会过期（11-24 被纠正 3 次）→ 换成 owner-todo: <id>。只管 11-24 起开的 PR，在途的不卡
   if (Date.parse(created) >= Date.parse('2026-11-24T00:00:00Z') && /待\s*@?SMG562|待所有者(?![：:]\s*无)|需要所有者(做|操作|手动)/.test(b) && !/owner-todo\s*[:：]\s*[a-z][\w-]+/.test(b)) bad.push('描述里有「待所有者」文字清单：改登记到 docs/owner_todos.json（id + 一行标题 + 核对方式），描述只写 owner-todo: <id>（所有者做完 AI 记回执，状态机器核对，见 ADR 0019）');
   if (md && Date.parse(created) >= Date.parse('2026-11-24T00:00:00Z')) { const hit = mdOwnerList(md);
@@ -93,32 +102,39 @@ export function checkBody(body, files, { merge = false, created = '', md = null,
   // 12-15（#1359 第 3 条、§13 T3a）：改了通知 / 放到桌面 / 首页引导条入口文件的 PR，描述要有「环境矩阵：」一行（真机清单.md §5d 四种环境各一句），
   //   模板里的占位说明不算；确实不改显示（纯重构）写「环境矩阵：无（理由）」。只管 12-16 起开的 PR，在途的不卡
   if ((files || []).some(f => NOTIF_ENTRY.test(f)) && Date.parse(created) >= Date.parse('2026-12-16T00:00:00Z') && !envMatrixOk(b)) bad.push('改了通知 / 放到桌面 / 引导条入口：描述要写「环境矩阵：」一行——Safari 标签 · iOS 26 书签图标 · 桌面 App · 微信 各一句结果（怎么认环境见 真机清单.md §5d）；确实不改显示写「环境矩阵：无（理由）」');
+  // 只管 12-26 起开的 PR，在途的不卡
+  if ((files || []).some(f => DB_PATH.test(f)) && Date.parse(created) >= Date.parse('2026-12-26T00:00:00Z') && !oldFrontOk(b)) bad.push('改了库结构 / 迁移：描述要写一行「旧前端兼容：…」——迁移跑完、新前端还没发布时，老页面读写会不会出错（如「只加列且有默认值，老页面不读不写」）；不兼容就写清怎么分两次发');
   // 11-26（#799 复盘）：只改素材 / 文档（marketing/、docs/、.md、图片）的 PR 没有可勾的运行风险，不要求勾风险类别；代码 / 工具 / 工作流 / 库照旧
   const assetOnly = (files || []).length > 0 && (files || []).every(f => /^(marketing\/|docs\/|\.claude\/skills\/)|\.(md|svg|webp|png|jpe?g)$/.test(f));
   if (!assetOnly && !ticked(b, '(较大风险|小修小补)')) bad.push('风险类别没勾（较大风险 / 小修小补）');
   // 12-11（#1251 删掉模板「合并前」段，到合并当口才拦下）：两行在开 PR / 转 Ready 时就要在（不要求已勾）；勾没勾仍只在合并时查
   const names = autoNames(b), unknown = scenarios ? names.filter(n => !scenarios.includes(n)) : names, auto = names.length > 0 && !unknown.length;
   if (names.length && unknown.length) bad.push(`「持久化自动覆盖」里的场景在 tests/e2e/fullstack.mjs 找不到：${unknown.join('、')}（名字要一字不差；没覆盖到就先在那里加场景）`);
-  const persist = !auto && ticked(b, '较大风险') && needsPersist(b, files || [], src, srcDel);
+  const later = flagDeferred(b, flags);
+  if (FLAG_DEFER.test(b) && !later) bad.push('「免（开关默认关…）」要在同一行点名开关，且它在 tests/spec/release_contract.json 的 flags 里是 false（默认关）；没有开关的登录 / 推送 / 启动 / Service Worker / 键盘改动照旧先真机');
+  const persist = !later && !auto && ticked(b, '较大风险') && needsPersist(b, files || [], src, srcDel);
   if (persist && !(has(b, '刷新后还在') && has(b, '换设备'))) bad.push('较大风险的 PR 描述里缺真机项两行，照抄补上（现在可以不勾，合并前再勾）：`- [ ] 真机：刷新后还在`、`- [ ] 真机：换设备 / 换浏览器登录同一账号还在`（自动测试覆盖了就改写一行「持久化自动覆盖：场景名」，不用真机）');
   if (flagTest && Date.parse(created) >= Date.parse('2026-12-21T00:00:00Z')) { const miss = deviceFlags(b).filter(f => !flagTest(f)); if (miss.length) bad.push(`真机清单里点名了预览开关 ${miss.map(f => '?' + f + '=').join('、')}，但 tests/ 里没有同名开关的用例：先补测试证明开关在预览上真的生效，再请人用手机看（R029）；不是开关就别写成 ?xx= 的样子`) }
   const ui = Date.parse(created) >= Date.parse('2026-12-15T00:00:00Z') ? uiFiles(files, src) : [];
   if (ui.length && !/真机清单\s*[:：]\s*免[（(][^）)]{4,}[）)]/.test(b)) {
     const items = devSec(b).split('\n').filter(l => /^\s*- \[[ xX]\]\s*\S/.test(l) && !/\]\s*(\d+\.\s*)?[（(]/.test(l));   // 模板占位「1. （…）」不算
     if (!items.length) bad.push(`改了输入框 / 键盘 / 弹层 / 表单（${ui.slice(0, 3).join('、')}${ui.length > 3 ? ' 等' : ''}）：描述要有「## 真机清单」一节，至少一条 \`- [ ] 1. 预览站点哪几下、期望看到什么\`，开草稿就请人用手机看，不等全绿；确实不用真机写「真机清单：免（理由）」`);
-    else if (merge && items.some(l => /- \[ \]/.test(l))) bad.push('「真机清单」还有没勾的项：拿手机看过的人回话后由 PR 主人勾（不替人勾）；暂时没人能看就登记 docs/owner_todos/<id>.json（预览地址 + 编号步骤）并结束本轮；确实不用看才改成「免（理由）」');
+    else if (merge && !later && items.some(l => /- \[ \]/.test(l))) bad.push('「真机清单」还有没勾的项：拿手机看过的人回话后由 PR 主人勾（不替人勾）；暂时没人能看就登记 docs/owner_todos/<id>.json（预览地址 + 编号步骤）并结束本轮；确实不用看才改成「免（理由）」');
   }
   if (merge) {
     if (persist && has(b, '刷新后还在') && !ticked(b, '刷新后还在')) bad.push('真机项「刷新后还在」没勾');
     if (persist && has(b, '换设备') && !ticked(b, '换设备')) bad.push('真机项「换设备 / 换浏览器登录同一账号还在」没勾');
-    if (front && has(b, '前台改动：真机') && !ticked(b, '前台改动：真机')) bad.push('「前台改动：真机在预览站看过画面」没勾');
+    if (!later && front && has(b, '前台改动：真机') && !ticked(b, '前台改动：真机')) bad.push('「前台改动：真机在预览站看过画面」没勾');
   }
   return bad;
 }
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const n = process.argv[2], merge = process.argv.includes('--merge'), R = REPO;
   if (!n) { console.error('用法：node tools/pr_body_check.mjs <PR号> [--merge]'); process.exit(2) }
-  const gh = a => JSON.parse(execFileSync('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 1 << 26 }));
+  // 读接口失败（404 除外）≠ 描述没过：退出码 3 = 环境问题，结果未知
+  const gh = a => { try { return JSON.parse(execFileSync('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] })) } catch (e) {
+    const why = String(e.stderr || e.message).split('\n')[0].slice(0, 120); if (/HTTP 404/.test(why)) throw e;
+    console.log(`⚠️ 环境问题（限流 / 网络），结果未知：读接口失败（${why}）。没判红，过一会重跑。`); process.exit(3) } };
   const pr = gh([`repos/${R}/pulls/${n}`]), fl = gh(['--paginate', `repos/${R}/pulls/${n}/files?per_page=100`]), files = fl.map(f => f.filename);
   const md = Object.fromEntries(fl.filter(f => /\.md$/.test(f.filename) && f.patch).map(f => [f.filename, addedLines(f.patch)]));   // 没有 patch（过大 / 二进制）的跳过
   const src = Object.fromEntries(fl.filter(f => /^src\//.test(f.filename) && f.patch).map(f => [f.filename, addedLines(f.patch)]));
@@ -126,7 +142,13 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
   const addedTests = fl.filter(f => /^tests\//.test(f.filename) && f.patch).flatMap(f => addedLines(f.patch)).join('\n');
   const flagTest = f => addedTests.includes(f) || spawnSync('git', ['grep', '-q', '-F', f, 'origin/main', '--', 'tests'], { stdio: 'ignore' }).status === 0;
   const scenarios = autoNames(pr.body).length ? fsScenarios(Buffer.from(gh([`repos/${R}/contents/tests/e2e/fullstack.mjs?ref=${pr.head.sha}`]).content, 'base64').toString('utf8')) : null;   // 读 PR 头上的版本（工作流只稀疏检出 tools/）
-  const bad = checkBody(pr.body, files, { merge, created: pr.created_at, md, src, srcDel, flagTest, scenarios });
+  const readJson = f => JSON.parse(Buffer.from(gh([`repos/${R}/contents/${f}?ref=${pr.head.sha}`]).content, 'base64').toString('utf8'));
+  let flags = null;
+  if (FLAG_DEFER.test(pr.body || '')) {
+    let small = []; try { small = gh([`repos/${R}/contents/tests/spec/release_contract.d?ref=${pr.head.sha}`]).filter(f => f.name.endsWith('.json')) } catch { /* 404 = 没有这个目录 */ }
+    flags = mergeFlags([readJson('tests/spec/release_contract.json'), ...small.map(f => readJson(f.path))]);
+  }
+  const bad = checkBody(pr.body, files, { merge, created: pr.created_at, md, src, srcDel, flagTest, scenarios, flags });
   const note = assertNote(assertDelta(fl)); if (note) console.log(note);
   bad.forEach(x => console.log('❌ ' + x)); if (!bad.length) console.log('✅ PR 描述核对通过' + (merge ? '（含真机项）' : ''));
   process.exit(bad.length ? 1 : 0);

@@ -143,6 +143,7 @@ const STATS = {
   xhs_funnel: { sql: 'select * from xhs_funnel($1, $2)', args: R2 },   // 小红书扫码 → 注册 / 申请 / 成局（ADR 0018 §4）
   prompt_opens: { sql: 'select * from prompt_opens($1, $2)', args: R2 },   // 提示看板（T8 #1432）：一次打开出了几个提示
   prompt_by_id: { sql: 'select * from prompt_by_id($1, $2)', args: R2 },   // 每个提示出现 / 被挡次数和原因
+  avail_stats: { sql: 'select * from avail_stats($1, $2)', args: R2 },   // 「留个时间」的几个数（#1676）：只有次数和比例
   badge_rarity: { sql: 'select * from v_badge_rarity', args: () => [], max: 100 },
   level_stuck: { sql: 'select * from v_level_stuck', args: () => [], max: 100 },
   invite_outcomes: { sql: `select status, count(*)::bigint as n, count(*) filter (where played_before)::bigint as played_before, round(avg(reply_minutes)::numeric, 1) as reply_minutes from v_invite_outcomes where created_at >= $1 and created_at < $2 group by 1 order by 2 desc`, args: R2 },
@@ -470,6 +471,11 @@ export const ROUTES = {
     if (b.changes !== undefined) { if (!b.changes || typeof b.changes !== 'object' || Array.isArray(b.changes)) return fail(bad(), 'social_review'); x.changes = b.changes }
     return authed(req, d, route, async db => (await db.query('select admin_social_review($1::uuid, $2, $3::jsonb) as r', [b.id, b.action, JSON.stringify(x)])).rows[0].r, b);
   } },
+  // 一次抓取提的提醒整批驳回（那次解析坏了 / 网站改版时用），运行号在 evidence.run
+  'POST /admin/api/social/reject_run': { name: 'social_reject_run', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    if (typeof b.run !== 'string' || !/^[0-9A-Za-z:._-]{1,40}$/.test(b.run)) return fail(bad(), 'social_reject_run');
+    return authed(req, d, route, async db => (await db.query('select admin_social_reject_run($1) as r', [b.run])).rows[0].r, b);
+  } },
   // 活动按状态列（草稿待核对）、核对一场活动（上线 / 暂停 / 季节停 / 结束）：上线要知道怎么参加、有时间规则（库里查），下次核对默认 90 天后
   'GET /admin/api/social/sessions': { name: 'social_sessions', perm: 'venue.review', run: (req, d, b, route) => {
     const sp = new URL(req.url).searchParams, status = sp.get('status') || 'draft', lim = sp.get('limit') || '50';
@@ -477,8 +483,8 @@ export const ROUTES = {
     return authed(req, d, route, async db => (await db.query('select admin_social_sessions($1, $2) as r', [status, +lim])).rows[0].r);
   } },
   'POST /admin/api/social/verify': { name: 'social_verify', perm: 'venue.review', body: true, run: (req, d, b, route) => {
-    if (!Number.isInteger(b.no) || b.no < 1 || !['draft', 'active', 'paused', 'seasonal_off', 'ended'].includes(b.status) || (b.next != null && !/^\d{4}-\d{2}-\d{2}$/.test(b.next))) return fail(bad(), 'social_verify');
-    return authed(req, d, route, async db => (await db.query('select admin_social_verify($1::bigint, $2, $3::date) as r', [b.no, b.status, b.next ?? null])).rows[0].r, b);
+    if (!Number.isInteger(b.no) || b.no < 1 || !['draft', 'active', 'paused', 'seasonal_off', 'ended'].includes(b.status) || (b.next != null && !/^\d{4}-\d{2}-\d{2}$/.test(b.next)) || (b.rev != null && !baseOk(b.rev))) return fail(bad(), 'social_verify');
+    return authed(req, d, route, async db => (await db.query('select admin_social_verify($1::bigint, $2, $3::date, $4::int, $5) as r', [b.no, b.status, b.next ?? null, b.rev ?? null, b.force === true])).rows[0].r, b);
   } },
   'POST /admin/api/social/source': { name: 'social_source', perm: 'venue.review', body: true, run: (req, d, b, route) => {
     if (!Number.isInteger(b.no) || b.no < 1 || typeof b.kind !== 'string' || (b.url != null && typeof b.url !== 'string')) return fail(bad(), 'social_source');
@@ -494,8 +500,16 @@ export const ROUTES = {
     if (!UUID.test(b.venue_id || '') || !b.changes || typeof b.changes !== 'object' || Array.isArray(b.changes)) return fail(bad(), 'social_venue_set');
     return authed(req, d, route, async db => (await db.query('select admin_social_venue_set($1::uuid, $2::jsonb) as r', [b.venue_id, JSON.stringify(b.changes)])).rows[0].r, b);
   } },
+  'POST /admin/api/social/session': { name: 'social_session_set', perm: 'venue.review', body: true, run: (req, d, b, route) => {   // 直接改场次（草稿 / 上线），20270190
+    if (!Number.isInteger(b.no) || b.no < 1 || !Number.isInteger(b.rev) || b.rev < 1 || !b.changes || typeof b.changes !== 'object' || Array.isArray(b.changes)) return fail(bad(), 'social_session_set');
+    return authed(req, d, route, async db => (await db.query('select admin_social_session_set($1::bigint, $2, $3::jsonb, $4) as r', [b.no, b.rev, JSON.stringify(b.changes), b.verified === true])).rows[0].r, b);
+  } },
   'GET /admin/api/social/health': { name: 'social_health', perm: 'venue.review', run: (req, d, b, route) =>
-    authed(req, d, route, async db => (await db.query('select admin_social_health() as r')).rows[0].r) },
+    authed(req, d, route, async db => (await db.query("select admin_social_health() || jsonb_build_object('channels', admin_social_channels(), 'info_due', admin_social_info_due()) as r")).rows[0].r) },
+  'POST /admin/api/social/info_check': { name: 'social_info_check', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    if (!UUID.test(b.venue_id || '') || !['website', 'phone', 'email', 'social'].includes(b.grp)) return fail(bad(), 'social_info_check');
+    return authed(req, d, route, async db => (await db.query('select admin_social_info_check($1::uuid, $2) as r', [b.venue_id, b.grp])).rows[0].r, b);
+  } },
   // 审核时看图：只给挂在地图点上的感受、没被拿掉的图，缩略档
   'GET /admin/api/map/photo': { name: 'map_photo', perm: 'map.review', run: async (req, d, b, route) => {
     const sp = new URL(req.url).searchParams, post = sp.get('post') || '', idx = /^[0-2]$/.test(sp.get('idx') || '') ? +sp.get('idx') : -1;

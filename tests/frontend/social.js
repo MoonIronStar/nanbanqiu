@@ -1,6 +1,6 @@
 // Club Social Night（ADR 0034 S3，0630 规则 / 0631 页面 / 0632 外壳 / 场边 0069）：真实模式（nanbanqiu.app）+ 假接口，手机和电脑各走一遍。
 // 要证明的事（12-23 第二次改版：俱乐部场次和球友局同一个列表、同一张地图）：① 开关关 = 发现页和地图和没这功能时一字不差，没有详情页、不发请求；
-// ② 当天列表按时间混排，只给会员 / 没写时间 / 太旧 / 超出距离的不列，俱乐部单独一个框（默认露 2 场，其余「另外 N 家」）；③ 详情：返回、电脑 Esc / 遮罩都关，#/social 落到发现页；
+// ② 当天列表按时间混排，只给会员 / 没写时间 / 太旧 / 超出距离的不列，俱乐部单独一个框（默认露 2 场，其余「另外 N 场」）；③ 详情：返回、电脑 Esc / 遮罩都关，#/social 落到发现页；
 // ④ 地图同一天两类（图钉形状不同、叠住缩点、手机卡片横滑）；⑤ 熄灭 / 失败 / 定位带 lat lng km；⑥ 预览站 ?snnow= ?sndemo=，正式站不认；⑦ 没有脚本错误。
 const { chromium } = require('playwright'); const M = require('../lib/side_net_mock.js'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -22,6 +22,7 @@ const H = 3600e3;
   // at = 把页面时钟拨到当天几点（相对测试时钟 15:10）；host = 换域名（预览站）
   const open = async ({ web = false, flag = '1', at = '18:00', url = '/#/', host = 'nanbanqiu.app', api = {}, loc = null, items = ITEMS } = {}) => {
     const ctx = await b.newContext(web ? { viewport: { width: 1440, height: 900 } } : { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await ctx.addInitScript(() => localStorage.setItem('nbq_ff_avail', '0'));   // 假账号没有登录凭证，「留个时间」的读取会把它登出；空日卡片另有 avail.js
     if (flag !== null) await ctx.addInitScript(v => localStorage.setItem('nbq_ff_social', v), flag);
     if (loc) await ctx.addInitScript(l => localStorage.setItem('nbq_loc', JSON.stringify({ city: 'melbourne', ...l, t: Date.now(), acc: 30 })), loc);
     const [h, m] = at.split(':').map(Number), off = (h * 60 + m - (15 * 60 + 10)) * 6e4;
@@ -94,18 +95,18 @@ const H = 3600e3;
     T(F + ' 请求：取今天起 7 天、全部门槛；没定位不带坐标', S.log.some(x => x.p === '/api/social' && x.q.days === '7' && x.q.all === '1' && !('lat' in x.q)), S.log);
     const more1 = async () => (await more(pg, web)).split(' | ')[0];
     const all = () => clubRows(pg), ex = () => E(pg, v => [...document.querySelectorAll(v + ' [data-csn-fold]')].map(b => b.getAttribute('aria-expanded'))[0], view(web));
-    T(F + ' 当天有球友局：Club Social 默认只留标题和「展开」，一场不露', (await all()).length === 0 && (await rows(pg, web)).length === 2 && /Club Social7 家/.test(await head(pg, web)) && (await more1()) === '展开' && (await ex()) === 'false', [await head(pg, web), await more(pg, web), await all()]);
+    T(F + ' 当天有球友局：Club Social 默认只留标题和「展开」，一场不露', (await all()).length === 0 && (await rows(pg, web)).length === 2 && /Club Social7 场/.test(await head(pg, web)) && (await more1()) === '展开' && (await ex()) === 'false', [await head(pg, web), await more(pg, web), await all()]);
     await unfold(pg, web);
     T(F + ' 展开后全露，按钮变「收起」', (await all()).length === 7 && (await more1()) === '收起' && (await ex()) === 'true', await more(pg, web));
     await pg.click(view(web) + ' [data-csn-fold][aria-expanded="true"] >> nth=0'); await pg.settle(300);
-    T(F + ' 点「收起」：一场都不露，标题还在', (await all()).length === 0 && /Club Social7 家/.test(await head(pg, web)) && (await more1()) === '展开', [await head(pg, web), await all()]);
+    T(F + ' 点「收起」：一场都不露，标题还在', (await all()).length === 0 && /Club Social7 场/.test(await head(pg, web)) && (await more1()) === '展开', [await head(pg, web), await all()]);
     await E(pg, () => snRedraw()); await pg.settle(300);
     T(F + ' 重画以后还是收起的', (await all()).length === 0);
     await unfold(pg, web);
     let ev = await rows(pg, web);
     const clubsOnly = ev.filter(r => !/Courts/.test(r));
     T(F + ' 俱乐部单独一个框，里面没有球友局，时段卡里没有俱乐部', await E(pg, v => { const x = document.querySelector(v + ' .csn-box'); return !!x && x.querySelectorAll('.ag-cell').length ? x.querySelectorAll('.ag-cell.today .row-csn').length === 7 && !x.querySelector(':not(.row-csn):is(.gr, .gc)') : x.querySelectorAll('.row-csn').length === 7 && !x.querySelector(':not(.row-csn):is(.gr, .gc)') && document.querySelectorAll(v + ' .row-csn').length === x.querySelectorAll('.row-csn').length }, view(web)));
-    T(F + ' 点开：球友局在前，俱乐部 7 家跟在后面、按时间排', /Courts/.test(ev[0]) && /Courts/.test(ev[1]) && clubsOnly.length === 7 && JSON.stringify(clubsOnly.map(r => r.slice(0, 5))) === JSON.stringify(clubsOnly.map(r => r.slice(0, 5)).sort()), ev);
+    T(F + ' 点开：球友局在前，俱乐部 7 场跟在后面、按时间排', /Courts/.test(ev[0]) && /Courts/.test(ev[1]) && clubsOnly.length === 7 && JSON.stringify(clubsOnly.map(r => r.slice(0, 5))) === JSON.stringify(clubsOnly.map(r => r.slice(0, 5)).sort()), ev);
     T(F + ' 只给会员的、没写时间的、太旧的不列', !(await all()).some(r => /Albert|No Time|Old Data/.test(r)), await all());
     T(F + ' 俱乐部行：有费用，不写缺几人；费用没写 =「费用待定」', (await all()).every(r => /\$\d+|费用待定|免费/.test(r) && !/缺\d|收藏/.test(r)), await all());
     const c6 = await all();
@@ -131,10 +132,10 @@ const H = 3600e3;
     ({ pg, ctx } = await open({ web, items: WEEK }));
     await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('[data-csn-fold]'));
     await E(pg, () => { F.types.add('singles'); render() }); await pg.settle(300);
-    T(F + ' 开着球局筛选：照样露 2 家并写「不受筛选影响」', (await clubRows(pg)).length === 2 && /7 家 · 不受筛选影响/.test(await head(pg, web)), await head(pg, web));
+    T(F + ' 开着球局筛选：照样露 2 场并写「不受筛选影响」', (await clubRows(pg)).length === 2 && /7 场 · 不受筛选影响/.test(await head(pg, web)), await head(pg, web));
     await E(pg, () => { F.types.clear() }); await disc(pg, { games: false });
-    T(F + ' 当天没有球友局：默认露 2 家（时间最早的）+「另外 5 家」', (await clubRows(pg)).length === 2 && /另外 5 家/.test(await more(pg, web)), await more(pg, web));
-    T(F + ' 没有球友局：也是露 2 家', (await clubRows(pg)).length === 2 && !/这几天还没有球局|这天还没有球局/.test(await txt(pg, view(web))), await txt(pg, view(web)));
+    T(F + ' 当天没有球友局：默认露 2 场（时间最早的）+「另外 5 场」', (await clubRows(pg)).length === 2 && /另外 5 场/.test(await more(pg, web)), await more(pg, web));
+    T(F + ' 没有球友局：也是露 2 场', (await clubRows(pg)).length === 2 && !/这几天还没有球局|这天还没有球局/.test(await txt(pg, view(web))), await txt(pg, view(web)));
     if (!web) {
       T('PWA 写一句「这天还没有球友局 · 发起一局」', /这天还没有球友局发起一局/.test(await txt(pg, '#calView .csn-nogame')), await txt(pg, '#calView'));
       T('PWA 日期条：只有俱乐部的日子是浅点，什么都没有的日子不画点', await E(pg, () => { const q = n => document.querySelector('#week .wd[data-day="' + n + '"] i span'); return q(0).className === 'c' && q(3).className === 'c' && +getComputedStyle(q(0)).opacity < 1 && q(5).className === 'e' && getComputedStyle(q(5)).visibility === 'hidden' }));
@@ -205,7 +206,11 @@ const H = 3600e3;
     await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('[data-csn-fold]'));
     const lab = await E(pg, () => { const c = snClock(), x = d => snText({ x: { ...snItems()[0], date: d, change: null }, c, dist: 1 }).sub, off = d => Math.round((Date.parse(d) - Date.parse(c.today)) / 864e5),
       head = d => snGroupHTML(off(d), [{ x: { ...snItems()[0], date: d }, c, dist: 1 }], () => '').replace(/<[^>]+>/g, ''); return [x('2026-12-25'), x('2026-12-30'), head('2026-12-30'), head('2027-01-28'), head('2026-12-25')] });
-    T(F + ' 列表：公共假期当天每行标「公共假期」；学校假期在标题下说一条，不逐行', /公共假期/.test(lab[0]) && !/假期/.test(lab[1]) && /学校假期到 1 月 27 日/.test(lab[2]) && !/假期/.test(lab[3]) && !/学校假期/.test(lab[4]), lab); await ctx.close();
+    T(F + ' 列表：公共假期当天每行标「公共假期」；学校假期在标题下说一条，不逐行', /公共假期/.test(lab[0]) && !/假期/.test(lab[1]) && /学校假期到 1 月 27 日/.test(lab[2]) && !/假期/.test(lab[3]) && /学校假期到 1 月 27 日/.test(lab[4]), lab);
+    // 所有者 12-27：标题数场次不数俱乐部（同一家两场 = 2 场），按钮同一口径
+    const same = await E(pg, () => { const c = snClock(), v = snItems()[0].venue, rows = n => Array.from({ length: n }, (_, i) => ({ x: { ...snItems()[0], no: 90 + i, date: '2026-12-28', venue: v }, c, dist: 1 })),
+      t = n => snGroupHTML(Math.round((Date.parse('2026-12-28') - Date.parse(c.today)) / 864e5), rows(n), () => '').replace(/<[^>]+>/g, ' '); return [t(2), t(4)] });
+    T(F + ' 同一家两场写「2 场」，四场收两场写「另外 2 场」，公共假期那天也有学校假期提示', /2 场/.test(same[0]) && !/家/.test(same[0]) && /4 场/.test(same[1]) && /另外 2 场/.test(same[1]) && /学校假期到 1 月 27 日/.test(same[0]), same); await ctx.close();
     // ③″ 纠错表单（方案 §5.2–5.4）
     ({ pg, ctx, S } = await open({ web, url: '/#/social/1' }));
     await wait(pg, () => !!document.querySelector('#snDet [data-csn="wrong"]'));
@@ -227,8 +232,12 @@ const H = 3600e3;
       const g = await E(pg, () => ({ err: document.querySelector('#snForm .csn-ferr').textContent, v: document.getElementById('csn_fee_visitor').value, n: window.__posts.length, k: window.__posts[0] && window.__posts[0].idem }));
       posts.push(g.k); T(F + ' ' + name + '：写明原因、内容保留、连点只发一条', re.test(g.err) && g.v === '12' && g.n === 1, g);
     }
+    await E(pg, () => { window.__trk = []; window.__snTrk0 = track; track = (ev, p) => window.__trk.push([ev, p]) });
+    await E(pg, () => { window.__r = { ok: false, code: 'venue_suggest_limit', status: 429 } }); await send(); await pg.settle(500);
     await E(pg, () => { window.__r = { ok: true, data: {} }; window.__posts = [] }); await send(); await pg.settle(500);
     const sent = await E(pg, () => window.__posts);
+    const trk = await E(pg, () => window.__trk.filter(t => t[0] === 'social_act').map(t => t[1])); await E(pg, () => { track = window.__snTrk0 });
+    T(F + ' 埋点：提交失败带原因码、成功记一次（提交漏斗）', trk.some(t => t.act === 'send_fail' && t.code === 'venue_suggest_limit' && t.no === 1) && trk.filter(t => t.act === 'sent').length === 1, trk);
     T(F + ' 提交成功：一条请求、改费用是 update、带幂等键；感谢页', sent.length === 1 && sent[0].p === '/api/venues/suggest' && sent[0].b.op === 'update' && sent[0].b.changes.fee_visitor === 12 && sent[0].b.session_no === 1 && !!sent[0].idem && /收到了，谢谢你/.test(await txt(pg, '#snForm')), sent);
     const noOk = await E(pg, () => !document.querySelector('#snForm .csn-empty button'));
     await pg.click('#snForm [data-fixa="back"]'); await pg.settle(500);
@@ -326,7 +335,7 @@ const H = 3600e3;
   let { pg, ctx } = await open({ host: 'snight.nanbanqiu-preview.pages.dev', url: '/?snnow=19:45#/', flag: null }); await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('[data-csn-fold]'));
   T('预览站：开关默认开，?snnow=19:45 → 已开始', await E(pg, () => NBQ_ENV === 'staging' && NBQ_SOCIAL_ON) && (await clubs(pg)).some(c => c.includes('已开始')), await clubs(pg)); await ctx.close();
   ({ pg, ctx } = await open({ host: 'snight.nanbanqiu-preview.pages.dev', url: '/?sndemo=1#/', flag: null, api: { off: true } })); await disc(pg, { radius: 20, games: false }); await wait(pg, () => !!document.querySelector('[data-csn-fold]'));
-  T('预览站 ?sndemo=1：用演示数据（默认 20 km 里也有），不发 social 请求', /演示数据/.test(await txt(pg, '#calView')) && /Club Social\d 家/.test(await txt(pg, '#calView')), await txt(pg, '#calView')); 
+  T('预览站 ?sndemo=1：用演示数据（默认 20 km 里也有），不发 social 请求', /演示数据/.test(await txt(pg, '#calView')) && /Club Social\d 场/.test(await txt(pg, '#calView')), await txt(pg, '#calView')); 
   await E(pg, () => snOpen(1)); await wait(pg, () => !!document.querySelector('#snDet .csn-club'));
   const demo = await txt(pg, '#snDet'), link = await E(pg, () => [...document.querySelectorAll('#snDet a')].map(a => a.href).join(' '));
   T('演示数据的详情页写明是虚构的：不配真实俱乐部名、官网、登记方式', /演示数据/.test(demo) && /Demo /.test(demo) && !/Mentone Tennis|会所|排双打/.test(demo) && !/tennis\.com\.au|俱乐部官网/.test(link + demo), [demo, link]); await ctx.close();
