@@ -45,3 +45,20 @@ export function landline(html) {
   for (const l of textLines(html)) for (const m of l.replace(/\bfax\b[\s:.]*\(?\+?[\d() -]{6,}/gi, ' ').matchAll(LAND)) all.set(m[0].replace(/\D/g, '').replace(/^61/, '0'), m[0].trim());
   return all.size === 1 ? [...all.values()][0] : null;
 }
+
+// 俱乐部公共邮箱和社交链接（方案 §12.5 第 6 项）。邮箱只认职务地址或俱乐部名缩写（个人邮箱不收），各类只有恰好一个才认
+export const CLUB_MAILBOX = /^((info|admin|secretary|contact|hello|enquiries|enquiry|memberships?|president|treasurer|bookings?|office|club|coaching|tennis|committee)|[a-z0-9]*(tc|tennisclub))$/;
+const only = m => m.size === 1 ? [...m.values()][0] : null;
+export function contacts(html) {
+  const body = decode(String(html).replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1\s*>/gi, ' '));
+  const mail = new Map(), fb = new Map(), ig = new Map();
+  for (const m of body.match(EMAIL) || []) if (CLUB_MAILBOX.test(m.split('@')[0].toLowerCase())) mail.set(m.toLowerCase(), m.toLowerCase());
+  for (const [, u] of body.matchAll(/href\s*=\s*["'](https?:\/\/(?:www\.|m\.)?(?:facebook|instagram)\.com\/[^"'\s<>]+)/gi)) {
+    let x; try { x = new URL(u) } catch { continue }
+    const path = x.pathname.replace(/\/+$/, ''), id = x.pathname === '/profile.php' ? x.searchParams.get('id') : null;
+    if (!path || /^\/(sharer|share|plugins|dialog|tr|p|reel|events|hashtag|login|policy|policies)(\.php)?(\/|$)/i.test(path) || (path === '/profile.php' && !id)) continue;
+    const site = x.hostname.endsWith('facebook.com') ? 'facebook' : 'instagram';
+    (site === 'facebook' ? fb : ig).set((path + (id || '')).toLowerCase(), `https://www.${site}.com${path}${id ? '?id=' + encodeURIComponent(id) : ''}`);
+  }
+  return { email: only(mail), social: only(fb) ?? (fb.size ? null : only(ig)) };
+}
