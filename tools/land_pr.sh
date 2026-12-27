@@ -64,7 +64,7 @@ review_early() {   # 12-25（复盘 12-24 §11.7，提速）：要独立复核�
   files=$(gh api "repos/$R/pulls/$N/files" --paginate --jq '.[].filename' 2>/dev/null) || return 0
   lv=$(printf '%s\n' "$files" | node tools/decision_card.mjs --level 2>/dev/null) || return 0
   [ "$lv" = review ] || return 0
-  pass=$(gh api "repos/$R/issues/$N/comments" --paginate --jq '[.[]|select(.user.type!="Bot")|.body]' 2>/dev/null | node tools/review_state.mjs pass 2>/dev/null || true)
+  pass=$(gh api "repos/$R/issues/$N/comments" --paginate --jq '[.[]|{body, user: {login: .user.login, type: .user.type}, author_association}]' 2>/dev/null | node tools/review_state.mjs pass 2>/dev/null || true)
   printf '%s\n' "$pass" | grep -qx "${SHA:0:7}" && return 0
   echo "⚠️ 这个 PR 要独立复核（改了公共层 / 接口 / 迁移 / 测试入口）：现在就派复核会话，和测试同时跑，别等测试绿了再派"
   bash tools/pr_say.sh "$N" 请复核 "${SHA:0:7}" "这个 PR 要独立复核，测试已经开始跑。请现在就另开一个没看过过程的会话只读复核，不用等测试；通过就在 PR 留言，第一行写「独立复核：通过 <提交号前 7 位>」。" >/dev/null 2>&1 || true
