@@ -5,7 +5,7 @@ import { startCluster, loadSchema } from './cluster.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
-const MIGS = ['20261229_venue_social', '20261230_venue_suggestions_v2', '20261231_venue_social_api', '20270141_venue_social_brief_court', '20270171_venue_social_gate', '20270174_venue_social_gate_db', '20270180_social_verify_rev'];
+const MIGS = ['20261229_venue_social', '20261230_venue_suggestions_v2', '20261231_venue_social_api', '20270141_venue_social_brief_court', '20270171_venue_social_gate', '20270174_venue_social_gate_db', '20270182_social_verify_rev'];
 const c = startCluster(); let pool;
 try {
   c.createdb('nbq');

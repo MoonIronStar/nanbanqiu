@@ -1,4 +1,4 @@
--- 俱乐部活动核对加版本号保护（#1621 第 2 条，迁移 20270180_social_verify_rev）：admin_social_verify 加 p_rev / p_force，照 admin_social_review 的做法。
+-- 俱乐部活动核对加版本号保护（#1621 第 2 条，迁移 20270182_social_verify_rev）：admin_social_verify 加 p_rev / p_force，照 admin_social_review 的做法。
 --   原编号 20270124 排在 20270171_venue_social_gate 之前、补跑会把发布闸门盖掉，所以改到新编号，五参版本带上 20270171 的发布闸门和到期日错开。
 --   新的五参版本都不带默认值，和旧三参不会撞（不歧义）；旧三参先留着给没更新的部署，下一版再删。纯新增，可重复运行。
 --   回退：前端退回上一版仍调三参；五参留着无害。
@@ -27,4 +27,4 @@ end $$;
 revoke execute on function admin_social_verify(bigint, text, date, int, boolean) from public, anon, authenticated, nbq_user, nbq_service, nbq_viewer;
 grant execute on function admin_social_verify(bigint, text, date, int, boolean) to nbq_admin;
 
-insert into schema_migrations(version) values ('20270180_social_verify_rev') on conflict do nothing;
+insert into schema_migrations(version) values ('20270182_social_verify_rev') on conflict do nothing;
