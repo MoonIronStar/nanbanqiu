@@ -3,7 +3,7 @@
  *   新增管理员不在网页做：本机运行 tools/admin_create.mjs（密码由本人输入、不经过网络）。所有改动必须填理由，提交后重读。
  * ===================================================================== */
 const RA={d:null,err:null,loading:false,busy:false,edit:null,log:null,lerr:null,lmore:false,lloading:false,act:''};
-const RA_CAT=[['','全部'],['login','登录'],['user','球友'],['phone','手机号'],['report','举报'],['message','消息'],['venue','球场'],['risk','风险'],['rules','规则'],['admin','管理员'],['city','城市'],['data','导出'],['sideline','场边配置']];
+const RA_CAT=[['','全部'],['login','登录'],['user','球友'],['phone','手机号'],['report','举报'],['message','消息'],['venue','球场'],['risk','风险'],['rules','规则'],['admin','管理员'],['city','城市'],['data','导出'],['sideline','场边配置'],['denied','越权']];
 async function raLoad(){if(RA.loading)return;RA.loading=true;const r=await admApi('GET','/admins');RA.loading=false;
   if(r.status===401)return toLogin('登录已过期，请重新登录');
   if(r.ok&&r.body&&Array.isArray(r.body.admins)){RA.d=r.body;RA.err=null}else RA.err=realErr(r);if(RL.me&&S.page==='admin')render()}
@@ -16,9 +16,9 @@ async function raPost(path,body,ok){if(RA.busy)return;RA.busy=true;render();cons
   if(r.status===401)return toLogin('登录已过期，请重新登录');
   if(!r.ok){admToast(r.error==='admin_last_owner'?'至少要保留一位超级管理员，也不能停用自己':r.error==='invalid'?'超级管理员不能限城市；城市必须是已有的':realErr(r));return render()}
   admToast(ok);RA.edit=null;RA.d=null;RA.log=null;raLoad();raLog(false)}
-const raAct=a=>{const p=ADMIN_PERMS.find(x=>x[0]===a);return p?p[1]:({login:'登录',logout:'退出','sideline.config':'场边配置'})[a]||a};
+const raAct=a=>{const p=ADMIN_PERMS.find(x=>x[0]===a);return p?p[1]:({login:'登录',logout:'退出','sideline.config':'场边配置',denied:'越权被拒'})[a]||a};
 function raDetail(x){const d=x.detail||{},bits=[];
-  for(const [k,l] of [['to','改为'],['status','状态'],['action','操作'],['what','重置'],['role','角色'],['days','天数'],['dataset','数据集']])if(d[k]!=null&&d[k]!=='')bits.push(l+' '+(k==='to'||k==='status'?(UST[d[k]]?UST[d[k]][0]:RK_ST[d[k]]||d[k]):k==='role'?(ROLE_NAME[d[k]]||d[k]):d[k]));
+  for(const [k,l] of [['to','改为'],['status','状态'],['action','操作'],['what','重置'],['role','角色'],['days','天数'],['dataset','数据集'],['perm','缺权限'],['route','接口']])if(d[k]!=null&&d[k]!=='')bits.push(l+' '+(k==='to'||k==='status'?(UST[d[k]]?UST[d[k]][0]:RK_ST[d[k]]||d[k]):k==='role'?(ROLE_NAME[d[k]]||d[k]):d[k]));
   if(d.disable!=null)bits.push(d.disable?'停用':'恢复');if(d.hide!=null)bits.push(d.hide?'隐藏':'恢复显示');if(d.cities!==undefined)bits.push('城市 '+(d.cities?d.cities.map(realCity).join('、'):'全部'));
   if(d.reason)bits.push('理由：'+d.reason);return bits.join(' · ')}
 function raLogCard(){if(!realCan('audit.view'))return '';if(!RA.log&&!RA.lerr&&!RA.lloading)raLog(false);
