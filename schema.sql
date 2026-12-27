@@ -726,7 +726,7 @@ insert into event_definitions (event,category,description,props,source,status,re
  ('prompt_shown','提示','已接协调器的提示弹出（提示协调器开着时；每次弹出一条）','id(acct_block/geo_auto/push_auto/a2hs_gate/intro_bar/notif_card/push_nudge/a2hs_applied/a2hs_wxbar), level(0-3), open','client','active',null),
  ('prompt_suppressed','提示','已接协调器的提示被挡下（提示协调器开着时；同一次页面载入同一提示只记一次，取第一个原因）','id(同上), reason(held/busy/sys_budget/ctx_budget/outranked/bad), open','client','active',null),
  ('ao_open','看球','打开「一起看澳网」页（从没显示变成显示）','via(link/entry/notif/other)','client','active',null),
- ('ao_view','看球','看球页里换到一个位置（首页 / 全部场次 / 场次页 / 球员页 / 帖子页）','page(home/schedule/session/player/post), key(场次键或球员键；只有 session、player 带)','client','active',null),
+ ('ao_view','看球','看球页里换到一个位置（首页 / 全部场次 / 场次页 / 球员页 / 帖子页 / 现场墙、墙上大图、放映、大屏）','page(home/schedule/session/player/post/wall/wall_photo/wall_play/wall_screen), key(场次键或球员键；只有 session、player 带)','client','active',null),
  ('ao_follow','看球','关注 / 取消关注球员的结果','player, on, ok, reason(失败时的错误码)','client','active',null),
  ('ao_attend','看球','「我要去」某一场 / 取消的结果','session, on, ok, reason(失败时的错误码)','client','active',null),
  ('ao_vote','看球','投票的结果（只记投了哪个议题，不记选了哪项）','poll, ok, reason(失败时的错误码)','client','active',null),
@@ -735,6 +735,7 @@ insert into event_definitions (event,category,description,props,source,status,re
  ('ao_chat_send','看球','组聊天发消息的结果（不记内容）','ok, reason(失败时的错误码)','client','active',null),
  ('ao_reply_submit','看球','给帖子写回复的结果（不记内容）','ok, reason(失败时的错误码)','client','active',null),
  ('ao_invite','看球','点「邀朋友」复制场次链接','session','client','active',null),
+ ('ao_wall_ball','看球','现场墙给照片送一颗网球 / 收回的结果（不记是谁的照片）','on, ok, reason(失败时的错误码)','client','active',null),
  ('analytics_off','隐私','关闭使用数据（发完这一条后停止）','','client','active',null),
  ('analytics_on','隐私','重新打开使用数据','','client','active',null),
  ('login_open','登录','打开登录（含被动触发）','trigger(apply/create/invite/chat/manual/sideline/...), gate(skip)','client','active',null),
@@ -894,7 +895,7 @@ on conflict (event) do update set status='deprecated', replaced_by=excluded.repl
 -- 其余不在 spec 里的旧名：标记废弃（新库里不会有这些行；老库迁移时生效）
 update event_definitions set status='deprecated'
  where status='active' and event <> all (array[
-   'session_start', 'page_view', 'page_time', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back', 'a2hs_suppressed', 'a2hs_ask', 'prompt_shown', 'prompt_suppressed', 'ao_open', 'ao_view', 'ao_follow', 'ao_attend', 'ao_vote', 'ao_post_submit', 'ao_group', 'ao_chat_send', 'ao_reply_submit', 'ao_invite',
+   'session_start', 'page_view', 'page_time', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back', 'a2hs_suppressed', 'a2hs_ask', 'prompt_shown', 'prompt_suppressed', 'ao_open', 'ao_view', 'ao_follow', 'ao_attend', 'ao_vote', 'ao_post_submit', 'ao_group', 'ao_chat_send', 'ao_reply_submit', 'ao_invite', 'ao_wall_ball',
    'analytics_off', 'analytics_on', 'login_open', 'login_send_code', 'login_resend', 'login_verify', 'login_abandon', 'login_lost', 'login_success', 'signup_complete', 'logout', 'account_blocked', 'account_delete', 'account_restore', 'filter_open',
    'filter_reset', 'filter_utr_band', 'filter_type', 'filter_tag', 'filter_radius', 'day_select', 'view_mode', 'loc_suburb_pick', 'location_allow',
    'map_day', 'map_cluster_open', 'social_list', 'social_open', 'social_act', 'social_feedback', 'map_open', 'map_pin_open', 'map_place_start', 'map_place_submit', 'map_feel_submit', 'map_share', 'game_select', 'game_view', 'women_lock_view', 'game_create_start', 'game_create_submit', 'game_edit',
@@ -14893,3 +14894,34 @@ begin
 end $$;
 
 insert into schema_migrations(version) values ('20270120_report_content_city') on conflict do nothing;
+
+insert into schema_migrations(version) values ('20270180_ao_wall_events') on conflict do nothing;
+
+-- Club Social 指标补两项（迁移 20270181_venue_social_metrics，方案 docs/design/ClubSocial_体验与数据质量优化方案.md §5.7 / §6）。
+-- 可重复运行；只替换一个函数，只加返回字段：verified_45d = 上线里 45 天内核对过的场数；fixes = 最近 90 天球友提交的更正（总数、通过、驳回、处理时长中位数小时）。
+-- 回退：换回 20270151_venue_social_pipeline 里的定义。
+create or replace function social_health_data() returns jsonb language sql stable security definer set search_path = public as $$
+  with s as (select * from venue_sessions), live as (select * from s where status in ('active', 'paused', 'seasonal_off')),
+       g as (select * from venue_suggestions where status = 'pending' and payload->>'v' = '2'),
+       src as (select x.* from venue_sources x where social_watchable(x)),
+       u as (select * from venue_suggestions where origin = 'user' and payload->>'v' = '2' and created_at > now() - interval '90 days')
+  select jsonb_build_object(
+    'sessions', (select jsonb_object_agg(k, (select count(*) from s where status = k)) from unnest(array['draft', 'active', 'paused', 'seasonal_off', 'ended']) k),
+    'fresh', (select jsonb_object_agg(k, (select count(*) from s where status = 'active' and social_fresh(verified_at) = k)) from unnest(array['fresh', 'aging', 'stale']) k),
+    'verified_45d', (select count(*) from s where status = 'active' and verified_at >= mel_today() - 45),
+    'fixes', jsonb_build_object('total', (select count(*) from u), 'applied', (select count(*) from u where status = 'applied'),
+      'rejected', (select count(*) from u where status = 'rejected'),
+      'median_hours', (select round((percentile_cont(0.5) within group (order by extract(epoch from reviewed_at - created_at) / 3600))::numeric, 1) from u where status in ('applied', 'rejected', 'duplicate') and reviewed_at is not null)),
+    'due', (select count(*) from live where next_check_at <= mel_today() + 14),
+    'overdue', (select count(*) from live where next_check_at < mel_today() - 14),
+    'pending', (select count(*) from g),
+    'pending_oldest_days', coalesce((select floor(extract(epoch from now() - min(created_at)) / 86400)::int from g), 0),
+    'sources', jsonb_build_object('watched', (select count(*) from src), 'failing', (select count(*) from src where fail_count >= 3),
+      'no_facts', (select count(*) from src where fetch_status = 'ok' and facts = '[]'::jsonb),
+      'last_seen', (select max(last_seen_at) from src)),
+    'venues_without_phone', (select count(*) from venues v where v.contact_phone is null and exists (select 1 from s where s.venue_id = v.id and s.status = 'active')),
+    'problems', jsonb_build_object(
+      'active_without_times', (select count(*) from s where status = 'active' and not exists (select 1 from venue_session_times t where t.session_id = s.id)),
+      'active_on_closed_venue', (select count(*) from s join venues v on v.id = s.venue_id where s.status = 'active' and v.status <> 'active'))) $$;
+
+insert into schema_migrations(version) values ('20270181_venue_social_metrics') on conflict do nothing;

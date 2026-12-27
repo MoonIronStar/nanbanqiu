@@ -34,4 +34,16 @@ r = say('接手 PR', '正常说明，没有复核句式');
 T('pr_say：正常正文不拦（走到 gh）', r.status !== 3 && /GH_CALLED/.test(r.stdout), r);
 r = say('说明', '独立复核（abcdef1 见上）已沿用；另（说明）：无');
 T('pr_say：括号被隔开的正常句子不误拦（旧守卫的 .* 会跨括号匹配）', r.status !== 3 && /GH_CALLED/.test(r.stdout), r);
+// 12-27（#1912）：仓库公开，外部账号也能留言——只认协作身份（OWNER / MEMBER / COLLABORATOR，或所有者 / 共同所有者账号）的复核结论
+const who = (assoc, login = 'stranger', type = 'User') => ({ body: '独立复核：通过 abcdef1', user: { login, type }, author_association: assoc });
+const cli = cs => spawnSync(process.execPath, [path.join(ROOT, 'tools/review_state.mjs'), 'pass'], { input: JSON.stringify(cs), encoding: 'utf8' }).stdout.trim();
+for (const a of ['NONE', 'CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR', 'FIRST_TIMER', undefined]) T(`外部账号（${a}）留的「通过」不认`, cli([who(a)]) === '', cli([who(a)]));
+for (const a of ['OWNER', 'MEMBER', 'COLLABORATOR']) T(`${a} 的「通过」认`, cli([who(a)]) === 'abcdef1');
+T('机器人身份即使是 MEMBER 也不认', cli([who('MEMBER', 'x[bot]', 'Bot')]) === '');
+T('所有者 / 共同所有者账号：组织成员身份不公开时接口给 CONTRIBUTOR，仍认', cli([who('CONTRIBUTOR', 'SMG562')]) === 'abcdef1' && cli([who('CONTRIBUTOR', 'MDD1102')]) === 'abcdef1');
+T('只给正文（没有身份）的旧输入不认（失败即关闭）', cli(['独立复核：通过 abcdef1']) === '');
+T('看板 reviewState：outsider 的留言不算', reviewState([{ body: '独立复核：通过 abcdef1', outsider: true }], SHA) === 'none');
+T('看板取评论时按身份标 outsider', /outsider: !trusted\(c\)/.test(rd('tools/collab_board.mjs')));
+for (const f of ['tools/pr_merge.sh', 'tools/land_pr.sh', 'tools/merge_gate.mjs']) T(`${f}：取评论带上身份字段交给 review_state`, /\{body, user: \{login: \.user\.login, type: \.user\.type\}, author_association\}/.test(rd(f)) && !/select\(\.user\.type!="Bot"\)\|\.body/.test(rd(f)));
+T('spot_check 判「已复核」也按身份', /trusted\(c\)/.test(rd('tools/spot_check.mjs')));
 console.log(`review_state: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

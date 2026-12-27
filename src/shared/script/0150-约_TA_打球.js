@@ -19,8 +19,8 @@ function canInvite(to){if(!ME)return'请先登录';const u=U(to);if(!u||to===ME.
   if(lim==='none')return'TA 暂时不接受邀约';if(lim==='played'&&!pt)return'TA 只接受一起打过球的球友邀约';
   if(!pt){const nNew=new Set(INVITES.filter(i=>i.from===ME.id&&Date.now()-i.at<864e5&&!playedTogether(ME.id,i.to)).map(i=>i.to)).size;if(nNew>=2)return'今天已经约了 2 位新球友，明天再约吧'}
   const today=new Set(INVITES.filter(i=>i.from===ME.id&&Date.now()-i.at<864e5).map(i=>i.id)).size;if(today>=3)return'今天已经发出 3 个邀约了，明天再约吧';
-  const dec=INVITES.filter(i=>i.from===ME.id&&i.to===to&&i.status==='declined'&&Date.now()-i.at<30*864e5).length;if(dec>=2)return'对方最近不太方便，过段时间再约吧';
-  if(INVITES.some(i=>i.from===ME.id&&i.to===to&&['pending','counter'].includes(i.status)&&!invExpired(i)))return'已经约过 TA 了，等 TA 回复吧';return null}
+  const dec=INVITES.filter(i=>i.from===ME.id&&i.to===to&&i.status==='declined'&&Date.now()-i.at<30*864e5).length;if(dec>=2)return'对方暂不接受邀约';
+  if(INVITES.some(i=>i.from===ME.id&&i.to===to&&['pending','counter'].includes(i.status)&&!invExpired(i)))return'已发出邀约，等待对方回复';return null}
 
 /* ---------- 时间 / 地点 文案 ---------- */
 const dayTxt=o=>{const d=cwOf(dayAt(o));return `${o===0?'今天':o===1?'明天':WD[d.getDay()]} ${d.getMonth()+1}/${d.getDate()}`};
@@ -86,7 +86,7 @@ function _drawInviteForm(){const f=IVF,u=U(f.to),counter=f.kind==='counter',mine
   const P=PERIODS[f.per],slots=[];for(let m=P[1];m<=P[2];m+=30)slots.push(fromMin(m));
   const tag=v=>counter&&v===f.orig?'原地点':VEN[v]&&VEN[v].custom?'自己填写':VEN[v]?surfTxt(VEN[v]):'';
   INV_OPEN(`<div class="iv${f.compact?' compact':''}">
-    <div class="iv-h"><span class="iv-av">${av(u)}</span><div><b>${counter?'换个时间给 '+esc(u.name):'约 '+esc(cardName(u))+' 打球'}</b><small>${counter?'只能改一次，TA 确认后生成球局':'TA 接受后，就是你们俩的私人球局'}</small></div></div>
+    <div class="iv-h"><span class="iv-av">${av(u)}</span><div><b>${counter?'换个时间给 '+esc(u.name):'约 '+esc(cardName(u))+' 打球'}</b><small>${counter?'只能改一次，TA 确认后生成球局':'对方接受后生成私人球局'}</small></div></div>
     <div class="kbhide">
     ${f.stranger&&!counter?(()=>{const s=stats(f.to);return `<div class="iv-trust"><span>赴约率 <b>${s.played?Math.round(s.att*100)+'%':'—'}</b></span><span>好评 <b>${s.kudos}</b></span><span>打过 <b>${s.played}</b> 场</span></div>`})():''}
     ${f.hint&&!counter?`<div class="iv-hint2">${esc(f.hint)}</div>`:''}
@@ -177,7 +177,7 @@ function invAct(act,el){const i=IVP&&invOf(IVP.id);
     case'accept':if(NBQ_NET)nbqInviteAccept(i);else finishAccept(i);break;
     case'counter':IVF={kind:'counter',to:i.from,o:i.o,t:i.t,e:i.e,dur:toMin(i.e)-toMin(i.t),per:Math.max(0,perOf(i.t)),venue_id:i.venue_id,orig:i.venue_id,search:false,q:'',game_type:i.game_type,note:''};drawInviteForm();break;
     case'back':IVF=null;drawInvite();break;
-    case'sendCounter':keepForm();if(!formOK())return;{const f=IVF;if(f.o===i.o&&f.t===i.t&&f.e===i.e&&f.venue_id===i.venue_id){toast('时间和地点都没变，直接接受就好');return}
+    case'sendCounter':keepForm();if(!formOK())return;{const f=IVF;if(f.o===i.o&&f.t===i.t&&f.e===i.e&&f.venue_id===i.venue_id){toast('时间和地点未变，请直接接受');return}
       if(NBQ_NET){nbqInviteCounter(i,f);return}
       i.counter={o:f.o,t:f.t,e:f.e,venue_id:f.venue_id};i.status='counter';i.countered=true;i.at=Date.now();IVF=null;notifyInv(i.from,'invite_counter',i,i.to);INV_CLOSE();toast('已发回给对方确认');INV_RENDER()}break;
     case'decline':drawInvNo(i);break;
