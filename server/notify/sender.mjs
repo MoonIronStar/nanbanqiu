@@ -4,7 +4,7 @@
 //   推送服务和邮件服务从外面传进来（adapters.mjs 是真实的 Web Push / Resend；测试用假的）：
 //     push.send({endpoint, p256dh, auth, platform}, payload) → {status}（201 成功；404 / 410 订阅失效；其他 = 失败）
 //     mail.send({to, subject, text, unsubscribe}) → {id}；onEmailEvent() 处理退信 / 投诉回调
-import { RETRY_WINDOW_MS, PROACTIVE, RETRY_GAP_MS, transientStatus, priority, quietUntil, staleReason, pickChannels, emailPlan, pushText, emailSubject, EMAIL_RANK, EMAIL_MERGE_MS, EMAIL_DAILY_CAP, MERGE_REQ_MS, localDay, MAP_KINDS } from './rules.mjs';
+import { RETRY_WINDOW_MS, PROACTIVE, RETRY_GAP_MS, transientStatus, priority, quietUntil, staleReason, pickChannels, emailPlan, pushText, emailSubject, EMAIL_RANK, EMAIL_MERGE_MS, EMAIL_DAILY_CAP, MERGE_REQ_MS, localDay, MAP_KINDS, availWhen } from './rules.mjs';
 import { CANONICAL_ORIGIN } from '../site_route.mjs';
 
 const ts = t => new Date(t).toISOString();
@@ -30,7 +30,7 @@ async function loadCtx(db, n) {
     ctx.blocked = (await db.query(`select is_blocked($1,$2) b`, [n.user_id, n.actor_id])).rows[0].b;
   }
   if (n.game_id) {
-    ctx.game = (await db.query(`select g.id, g.status::text, g.starts_at, g.capacity, g.filled, v.short_name venue, ct.tz,
+    ctx.game = (await db.query(`select g.id, g.status::text, g.starts_at, g.capacity, g.filled, case when g.note = '场地两人商量着定' then '场地待定' else v.short_name end venue, ct.tz,
         (select count(*)::int from game_participants p where p.game_id=g.id and p.status='approved') ap from games g left join venues v on v.id=g.venue_id left join cities ct on ct.key=g.city where g.id=$1`, [n.game_id])).rows[0];
     if (ctx.game) {
       ctx.spotsLeft = ctx.game.capacity - ctx.game.ap - ctx.game.filled;
@@ -42,6 +42,8 @@ async function loadCtx(db, n) {
   // 看球约看组（#25）：收件人（聊天）/ 加入的人（watch_join）已退组、被移出就不推。只在这两种情况查看球表
   if (ctx.chat?.kind === 'watch') ctx.chat.left = !(await db.query(`select 1 from watch_post w join watch_member m on m.post_id=w.post_id where w.thread_id=$1 and m.user_id=$2 and m.left_at is null`, [n.thread_id, n.user_id])).rows.length;
   if (n.kind === 'watch_join') ctx.joinerLeft = !(await db.query(`select 1 from watch_member where post_id=$1 and user_id=$2 and left_at is null`, [n.sb_post_id, n.actor_id])).rows.length;
+  if (n.kind === 'avail_intro' || n.kind === 'avail_hit') { const a = (await db.query(`select nbq_avail_notif($1, $2) as r`, [n.user_id, n.actor_id])).rows[0].r;   // 留个时间（#1676）：引荐还在不在、是哪个时间
+    ctx.avail = { muted: !!a.muted, stale: a.stale, utr: a.utr ?? null, when: a.day ? availWhen(a.day, a.part) : null } }
   if (n.kind === 'watch_player') ctx.wp = (await db.query(`select watch_player_notif($1) r`, [n.id])).rows[0]?.r || null;   // 看球（E4）：推送前再查哪几位还算数
   if (n.invite_id) ctx.invite = (await db.query(`select status::text, expires_at from invites where id=$1`, [n.invite_id])).rows[0];
   if (n.sb_post_id && !MAP_KINDS.has(n.kind)) ctx.sb = (await db.query(`select p.body post_body, p.photo_count photos, r.body reply_body, sb_notif_stale($1) stale
@@ -178,7 +180,7 @@ export async function flushEmail(pool, { mail, now = Date.now(), baseUrl = CANON
       if ((await db.query(`select 1 from notification_deliveries where notification_id = any($1) and channel in ('push_mobile','in_app') limit 1`, [m.notification_ids])).rows.length) { await skip('pushed'); continue }
       const open = ns.filter(n => !n.read_at); if (!open.length) { await skip('seen'); continue }
       // 过时：申请 / 结果类的球局已开打；球局已取消（取消通知本身除外）；申请已被处理
-      const g = m.game_id && (await db.query(`select g.status::text, g.starts_at, (select short_name from venues where id=g.venue_id) venue, ct.tz from games g left join cities ct on ct.key=g.city where g.id=$1`, [m.game_id])).rows[0];
+      const g = m.game_id && (await db.query(`select g.status::text, g.starts_at, case when g.note='场地两人商量着定' then '场地待定' else (select short_name from venues where id=g.venue_id) end venue, ct.tz from games g left join cities ct on ct.key=g.city where g.id=$1`, [m.game_id])).rows[0];
       if (g && m.kind !== 'change' && +new Date(g.starts_at) <= now) { await skip('stale'); continue }
       if (g && g.status === 'cancelled' && !ns.some(n => n.kind === 'game_cancelled')) { await skip('stale'); continue }
       let live = open;
