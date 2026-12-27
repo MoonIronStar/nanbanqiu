@@ -4,7 +4,7 @@ from lib import *
 
 META = dict(id=296, slug='ink-new-year', title='新年新气象', lines=['新年新气象', '二〇二七，球场见。'],
             style=['水墨', '节令'], tone='浅色', demo=False,
-            concept='山水立意的新年清晨：大山云雾间红日升起，一条大道蜿蜒通向城市；路旁山间平台上两个人正在打球。',
+            concept='把墨尔本画成山水：楼群起伏成峰、云雾穿行、红日升起，大道蜿蜒入城；路旁平台上两个人正在打球。',
             use='元旦 / 新年祝福，朋友圈与小红书')
 
 # 书法标题字形轮廓：Ma Shan Zheng（SIL OFL），只嵌用到的字
@@ -204,7 +204,7 @@ def person(p, x, y, H_, shirt, pose):
     lift = .06 if serve else 0
     Q = lambda dx, dy: P(dx, dy + lift)
     p.wash(blob(x, y + 2, H_ * .2, H_ * .028, 24, .05), INK, .28, rough=1, fine=1, blur=2.5, edge=0)
-    skin, dark = (196, 150, 118), INK
+    skin, dark = (234, 194, 158), INK
     if serve:
         legs = [(Q(-.045, .46), Q(-.085, .24), Q(-.07, .015)), (Q(.045, .46), Q(.095, .27), Q(.155, .09))]
         arms = [(Q(-.1, .74), Q(-.17, .87), Q(-.19, 1.02)), (Q(.105, .745), Q(.21, .81), Q(.19, .95))]
@@ -212,18 +212,22 @@ def person(p, x, y, H_, shirt, pose):
         legs = [(P(-.05, .45), P(-.13, .25), P(-.17, .015)), (P(.05, .45), P(.13, .25), P(.17, .015))]
         arms = [(P(-.11, .72), P(-.16, .58), P(-.04, .54)), (P(.11, .72), P(.17, .57), P(.07, .53))]
     for hip, knee, foot in legs:
-        solid(p, [limb(hip, knee, H_ * .088, H_ * .058), limb(knee, foot, H_ * .058, H_ * .034)], dark, .9, ovals=[(*knee, H_ * .029, H_ * .029)])
+        leg = [limb(hip, knee, H_ * .082, H_ * .055), limb(knee, foot, H_ * .055, H_ * .033)]
+        cover(p, lambda d, S: [d.polygon([(u * S, v * S) for u, v in q], fill=255) for q in leg], skin, 1, .3)
+        lines(p, [([hip, knee, foot], .8, .8)], (150, 104, 76), .35)
         solid(p, [], dark, .95, ovals=[(foot[0] + H_ * .008, foot[1], H_ * .04, H_ * .022)])
         cover(p, lambda d, S: d.line([((foot[0] - H_ * .026) * S, (foot[1] + H_ * .012) * S), ((foot[0] + H_ * .042) * S, (foot[1] + H_ * .012) * S)], fill=255, width=int(H_ * .012 * S)), (248, 246, 238))
     for sh, el, ha in arms:
-        solid(p, [limb(sh, el, H_ * .056, H_ * .04), limb(el, ha, H_ * .04, H_ * .026)], (120, 84, 66), .92, ovals=[(*el, H_ * .02, H_ * .02), (*ha, H_ * .022, H_ * .022)])
+        arm = [limb(sh, el, H_ * .052, H_ * .038), limb(el, ha, H_ * .038, H_ * .026)]
+        cover(p, lambda d, S: [d.polygon([(u * S, v * S) for u, v in q], fill=255) for q in arm] + [d.ellipse([(ha[0] - H_ * .022) * S, (ha[1] - H_ * .022) * S, (ha[0] + H_ * .022) * S, (ha[1] + H_ * .022) * S], fill=255)], skin, 1, .3)
+        lines(p, [([sh, el, ha], .7, .7)], (150, 104, 76), .35)
     torso = [Q(-.125, .765), Q(-.06, .8), Q(.06, .8), Q(.13, .765), Q(.105, .68), Q(.078, .52), Q(-.078, .52), Q(-.1, .68)]
     shorts = [Q(-.08, .53), Q(.08, .53), Q(.105, .39), Q(.015, .39), Q(0, .45), Q(-.015, .39), Q(-.105, .39)]
     for poly_, col in ((shorts, (52, 60, 72)), (torso, shirt)):
         cover(p, lambda d, S: d.polygon([(u * S, v * S) for u, v in poly_], fill=255), col, 1, .35)
         p.wash(poly_, INK, .16, rough=1.2, fine=1, blur=.6, edge=1.2, mott=.8)
         lines(p, [(poly_ + [poly_[0]], 1.5, 1.5)], INK, .6)
-    solid(p, [limb(Q(0, .79), Q(0, .845), H_ * .045, H_ * .04)], (120, 84, 66), .92)
+    cover(p, lambda d, S: d.polygon([(u * S, v * S) for u, v in limb(Q(0, .79), Q(0, .855), H_ * .045, H_ * .04)], fill=255), skin, 1, .3)
     head = Q(0, .895)
     solid(p, [], dark, .95, ovals=[(*head, H_ * .062, H_ * .068)])
     cover(p, lambda d, S: d.line([((head[0] - H_ * .058) * S, (head[1] - H_ * .018) * S), ((head[0] + H_ * .058) * S, (head[1] - H_ * .018) * S)], fill=255, width=int(H_ * .018 * S)), (248, 246, 238))
@@ -236,55 +240,69 @@ def person(p, x, y, H_, shirt, pose):
         racket(p, P(.045, .53), -152, H_ * .4)
 
 
-def ridge_line(x0, x1, peaks, seed, rough=1.0):
-    """山脊线：若干主峰（x, y, 半宽）取最高者，再叠几层起伏。返回每个画布像素列的 y（2 倍坐标）。"""
-    r = np.random.default_rng(seed)
-    xs = np.arange(CW) / S
-    y = np.full(CW, 2000.0)
-    for px, py, hw in peaks:
-        t = np.abs(xs - px) / hw
-        y = np.minimum(y, py + (t ** 1.15) * 230)
-    for cell, amp in ((90, 17), (34, 8), (11, 3.4), (4, 1.3)):
-        k = r.random(int(W / cell) + 3) * 2 - 1
-        y = y + np.interp(xs, np.arange(len(k)) * cell, k) * amp * rough
-    y[(xs < x0) | (xs > x1)] = 2000
-    return y * S
+def tower(p, x, w, top, base, col, a, roof=0, win=True):
+    """一座楼当一座峰来画：顶上墨浓、脚下化进云里；不透明，前后不叠影。"""
+    R = {0: [(0, 0), (1, 0)], 1: [(0, 18), (1, -8)], 2: [(0, 16), (.28, 16), (.28, 0), (.72, 0), (.72, 16), (1, 16)],
+         3: [(0, 14), (.5, -20), (1, 14)], 4: [(0, -6), (1, 14)]}[roof]
+    pts = [(x + w * u, top + v) for u, v in R] + [(x + w, base), (x, base)]
+    m = Image.new('L', (CW, CH), 0)
+    ImageDraw.Draw(m).polygon([(u * S, v * S) for u, v in pts], fill=255)
+    box = p.box(m, 6)
+    x0, y0, x1, y1 = box
+    k = (slice(y0, y1), slice(x0, x1))
+    a_ = np.asarray(m)
+    ix = np.clip(p.xx[k] + p.fx[k] * 2.2 * S, 0, CW - 1).astype(np.int32)
+    iy = np.clip(p.yy[k] + p.fy[k] * 2.2 * S, 0, CH - 1).astype(np.int32)
+    v = np.asarray(Image.fromarray(a_[iy, ix]).filter(ImageFilter.GaussianBlur(.7 * S)), np.float32) / 255
+    depth = np.clip((p.yy[k] / S - top) / (base - top), 0, 1)
+    ink = np.clip(a * (1.12 - depth * .72) * (1 + .55 * p.cloud[k] + .22 * p.grain[k]), 0, 1)[..., None]
+    paint_ = np.array(PAPER, np.float32) * (1 - ink) + np.array(col, np.float32) * ink
+    cov = (v * np.clip((1 - depth) * 2.6, 0, 1))[..., None]
+    p.img[k] = p.img[k] * (1 - cov) + paint_ * cov
+    # 侧锋提一笔轮廓，顶上点苔般的窗
+    lines(p, [([(x + 1, top + R[0][1]), (x + 1.5, top + (base - top) * .62)], 2.6, .4)], INK, a * .8, dry=.55)
+    lines(p, [([(u, v_) for u, v_ in pts[:len(R)]], 2, 1.4)], INK, a * .7, dry=.3)
+    if win:
+        def dots(d, S_):
+            for cx in np.arange(x + 7, x + w - 5, 8.5):
+                for cy in np.arange(top + 24, top + (base - top) * random.uniform(.25, .6), 11):
+                    if random.random() > .34:
+                        d.line([cx * S_, cy * S_, (cx + 3.6) * S_, cy * S_], fill=random.randint(120, 255), width=int(2.2 * S_))
+        p.strokes(dots, INK, a * .5, blur=.4)
+    if roof == 3:
+        lines(p, [([(x + w / 2, top - 20), (x + w / 2, top - 58)], 1.8, .5)], INK, a)
 
 
-def mountain(p, ry, col, a, depth, foot, texture=.0, seed=1):
-    """一层山：脊上浓、向下化进云里；texture>0 加顺坡皴笔。"""
-    yy = p.yy
-    d = (yy - ry[None, :] - p.fy * 5 * S) / S
-    body = np.clip(d / 2.2, 0, 1) * np.exp(-np.clip(d, 0, None) / depth)
-    rim = np.exp(-np.clip(d, 0, None) / 9) * .42 * np.clip(d / 1.5, 0, 1)
-    v = (body * .88 + rim) * (1 + .55 * p.cloud + .2 * p.grain) * np.clip((foot - yy / S) / 90, 0, 1)
-    p.lay(np.clip(v, 0, 1), col, a, (0, 0, CW, CH))
-    if texture:
-        random.seed(seed)
+def spire(p, x, base, h, a):
+    lines(p, [(bez((x - h * .14, base), (x - h * .03, base - h * .3), (x - h * .008, base - h * .55), (x, base - h), 40), 6, .8),
+              (bez((x + h * .14, base), (x + h * .03, base - h * .3), (x + h * .008, base - h * .55), (x, base - h), 40), 6, .8),
+              ([(x - h * .066, base - h * .2), (x + h * .066, base - h * .2)], 2.2, 2.2), ([(x - h * .03, base - h * .4), (x + h * .03, base - h * .4)], 1.8, 1.8)], INK, a)
 
-        def cun(dr, S_):
-            for _ in range(420):
-                x = random.uniform(0, W - 1)
-                y0 = ry[int(x * S)] / S + random.random() ** 1.7 * depth * 1.1
-                if y0 > foot - 50:
-                    continue
-                slope = max(-2.2, min(2.2, (ry[min(CW - 1, int((x + 14) * S))] - ry[max(0, int((x - 14) * S))]) / (28 * S)))
-                L = random.uniform(9, 30)
-                brush(dr, bez((x, y0), (x + L * .2, y0 + L * slope * .25), (x + L * .45, y0 + L * slope * .5 + 6), (x + L * .55, y0 + L * slope * .6 + 14), 12),
-                      random.uniform(2, 5), .4)
-        p.strokes(cun, col, texture, blur=.8, dry=.55)
 
-        def moss(dr, S_):
-            for _ in range(46):
-                x = random.uniform(4, W - 5)
-                y0 = ry[int(x * S)] / S + random.uniform(-1, 9)
-                if y0 > foot - 90:
-                    continue
-                for _ in range(random.randint(3, 11)):
-                    cx, cy = x + random.gauss(0, 9), y0 + random.gauss(0, 4)
-                    rx = random.uniform(1.4, 3.6)
-                    dr.ellipse([(cx - rx) * S, (cy - rx * .6) * S, (cx + rx) * S, (cy + rx * .6) * S], fill=random.randint(120, 255))
-        p.strokes(moss, INK, min(.85, texture * 1.5), blur=.5)
+def grove(p, x0, x1, y, r, a):
+    """脚下的树丛：浓淡点叶，像山脚的苔点。"""
+    x = x0
+    while x < x1:
+        rr = r * random.uniform(.55, 1.3)
+        yy_ = y + random.uniform(-7, 9)
+        p.wash(blob(x, yy_, rr, rr * .72), random.choice((MOSS, JADE, (48, 66, 62))), a * random.uniform(.6, 1.2), rough=7, fine=5, blur=1.4, edge=1.0, mott=.8)
+        x += rr * random.uniform(.9, 1.7)
+
+
+def station(p, cx, base, k):
+    """弗林德斯街车站：雾里露出的穹顶与钟。"""
+    Q = lambda dx, dy: (cx + dx * k, base - dy * k)
+    body = [Q(-58, 62), Q(58, 62), Q(58, 0), Q(-58, 0)]
+    cover(p, lambda d, S_: d.polygon([(u * S_, v * S_) for u, v in body], fill=255), (222, 200, 168), .96, .8)
+    p.wash(body, (170, 116, 70), .42, rough=2, fine=1.5, blur=.8, edge=1.0, mott=.6)
+    dome = bez(Q(-34, 62), Q(-36, 120), Q(36, 120), Q(34, 62), 30)
+    cover(p, lambda d, S_: d.polygon([(u * S_, v * S_) for u, v in dome], fill=255), (130, 164, 150), 1, .6)
+    p.wash(dome, (44, 90, 88), .5, rough=1.5, fine=1, blur=.6, edge=.9)
+    lines(p, [(dome, 2.4, 2.4), ([Q(-62, 62), Q(62, 62)], 3.6, 3), ([Q(0, 104), Q(0, 132)], 2.6, .6), ([Q(-58, 62), Q(-58, 4)], 2.4, .8), ([Q(58, 62), Q(58, 4)], 2.4, .8),
+              (bez(Q(-22, 2), Q(-22, 52), Q(22, 52), Q(22, 2), 24), 2.6, 2.6)], INK, .75)
+    c = Q(0, 50)
+    cover(p, lambda d, S_: d.ellipse([(c[0] - 9) * S_, (c[1] - 9) * S_, (c[0] + 9) * S_, (c[1] + 9) * S_], fill=255))
+    lines(p, [(blob(c[0], c[1], 9, 9, 28, 0) + [(c[0] + 9, c[1])], 1.6, 1.6), ([c, (c[0], c[1] - 6)], 1.4, .8), ([c, (c[0] + 5, c[1] + 1)], 1.4, 1)], INK, .9)
 
 
 def veil(p, cx, cy, rx, ry, a=.9, blur=20):
@@ -355,16 +373,6 @@ def road(p):
             p.wash(blob(x, yy_ - h * .76, h * .3, h * .32), random.choice((MOSS, JADE, (132, 166, 72))), .62, rough=h * .07, fine=3, blur=1.2, edge=1.0, mott=.8)
 
 
-def city(p):
-    """云里的墨尔本：几座高楼与尖塔，只露上半身。"""
-    for x, w, top in ((428, 20, 668), (454, 30, 636), (492, 18, 684), (604, 24, 652), (634, 16, 610), (656, 34, 674)):
-        p.wash([(x, top + 6), (x + w, top - 4), (x + w, 748), (x, 748)], (60, 84, 110), .42, rough=1.6, fine=1, blur=.7, edge=.7, mott=.4, bot=(top + 30, 748))
-    ax, base = 562, 744
-    lines(p, [(bez((ax - 16, base), (ax - 3, base - 40), (ax - 1, base - 80), (ax, base - 146), 30), 3.4, .6),
-              (bez((ax + 16, base), (ax + 3, base - 40), (ax + 1, base - 80), (ax, base - 146), 30), 3.4, .6),
-              ([(ax - 8, base - 30), (ax + 8, base - 30)], 1.4, 1.4)], INK, .55)
-
-
 def terrace(p):
     """路左侧的山间平台与球场：和大道隔着树与坡，各走各的。"""
     far_l, far_r, near_r, near_l = (150, 956), (386, 952), (470, 1136), (52, 1148)
@@ -420,9 +428,8 @@ def terrace(p):
     px, py = q(.3, .98)
     person(p, px, py, 108, (204, 72, 44), 'serve')
     bx, by = px - 108 * .175, py - 108 * 1.34
-    ball_ = blob(bx, by, 7.5, 7.5, 30, .02)
+    ball_ = blob(bx, by, 3.6, 3.6, 24, .02)
     cover(p, lambda d, S_: d.polygon([(u * S_, v * S_) for u, v in ball_], fill=255), (196, 222, 40), 1, .4)
-    cover(p, lambda d, S_: d.line([(u * S_, v * S_) for u, v in bez((bx - 5, by - 4), (bx + 1, by - 2), (bx + 1, by + 3), (bx - 3, by + 5), 12)], fill=255, width=int(1.2 * S_)), (250, 248, 232), .95, .2)
 
 
 MOSS, JADE = (86, 128, 92), (58, 130, 122)
@@ -435,27 +442,42 @@ def paint():
     p.wash(blob(452, 520, 470, 300, 36, .12), (250, 188, 100), .34, rough=60, blur=70, edge=0, mott=.3)
     p.wash(blob(540, 60, 780, 190, 30, .2), (96, 156, 184), .07, rough=70, blur=55, edge=0)
     p.wash(blob(452, 438, 66, 66, 72, 0), (212, 64, 34), .93, rough=.5, fine=1.6, blur=1.0, edge=.3, mott=.2)
-    # 远峰：淡青，中间让出红日
-    mountain(p, ridge_line(-10, 1090, ((40, 500, 170), (250, 566, 190), (640, 540, 200), (880, 668, 170), (1060, 700, 150)), 3, .6), (96, 122, 140), .42, 92, 700)
-    # 主峰：左侧巍然高起
-    mountain(p, ridge_line(-10, 640, ((96, 392, 205), (238, 508, 150), (-20, 468, 120)), 11), (36, 54, 66), .9, 118, 772, .5, 5)
-    mountain(p, ridge_line(640, 1090, ((990, 680, 190), (790, 650, 130), (1100, 696, 130)), 23), (44, 66, 76), .78, 90, 790, .4, 9)
+    random.seed(61)
+    # 远山一层：淡青楼影连绵，中间让出红日
+    for x, w, top, roof in ((-12, 40, 600, 0), (30, 30, 556, 2), (206, 34, 560, 0), (244, 26, 604, 4), (274, 40, 632, 0), (318, 30, 668, 1),
+                            (352, 44, 640, 0), (520, 30, 646, 2), (556, 42, 598, 0), (690, 30, 560, 1), (724, 44, 622, 0), (772, 32, 586, 3),
+                            (808, 40, 668, 0), (852, 36, 700, 4), (892, 50, 676, 0), (1040, 46, 690, 1)):
+        tower(p, x, w, top, 800, (96, 122, 142), .46, roof, win=False)
+    veil(p, 540, 760, 640, 34, .8, 22)
+    # 主峰：左侧楼群层层拔起（后淡前浓）
+    for x, w, top, roof, col, a in ((24, 62, 470, 2, (58, 82, 100), .66), (150, 54, 508, 4, (58, 82, 100), .66), (86, 68, 372, 3, (34, 52, 66), .92),
+                                    (-16, 58, 548, 1, (40, 66, 74), .84), (168, 62, 590, 0, (38, 58, 70), .86), (60, 46, 602, 0, (30, 46, 56), .9),
+                                    (232, 44, 672, 4, (50, 74, 84), .7)):
+        tower(p, x, w, top, 880, col, a, roof)
+    # 次峰：右侧，让在题字下面
+    for x, w, top, roof, col, a in ((796, 46, 706, 2, (58, 84, 96), .62), (962, 58, 718, 3, (38, 58, 70), .86), (920, 48, 738, 1, (44, 68, 80), .8),
+                                    (1024, 62, 724, 0, (34, 52, 64), .88), (856, 54, 770, 4, (36, 60, 66), .84)):
+        tower(p, x, w, top, 930, col, a, roof)
+    spire(p, 640, 768, 250, .66)
     # 云带：虚实相生
-    veil(p, 250, 688, 380, 36, .96, 24)
-    veil(p, 880, 716, 320, 30, .92, 22)
-    veil(p, 540, 748, 250, 20, .7, 14)
-    city(p)
-    veil(p, 548, 752, 190, 15, .92, 10)
-    # 近坡：青绿晕染，向上的新意
-    mountain(p, ridge_line(-10, 500, ((60, 772, 250), (300, 852, 160)), 31, .8), (46, 104, 90), .5, 70, 930, .25, 13)
-    mountain(p, ridge_line(630, 1090, ((1000, 812, 250), (800, 892, 170)), 37, .8), (62, 112, 92), .42, 82, 1110, .22, 19)
-    veil(p, 250, 915, 300, 24, .9, 16)
+    veil(p, 150, 838, 330, 34, .96, 20)
+    veil(p, 930, 872, 300, 30, .95, 20)
+    veil(p, 520, 770, 300, 22, .85, 14)
+    station(p, 352, 830, .95)
+    veil(p, 352, 842, 130, 13, .9, 8)
+    random.seed(71)
+    grove(p, -10, 290, 866, 22, .55)
+    grove(p, 420, 500, 802, 11, .34)
+    grove(p, 830, 1100, 912, 24, .58)
+    veil(p, 250, 915, 300, 22, .85, 16)
+    grove(p, 850, 1100, 1096, 30, .42)
+    veil(p, 990, 1136, 190, 24, .9, 14)
     road(p)
     terrace(p)
     random.seed(12)
-    pine(p, 30, 1012, 190, .5)
+    pine(p, 30, 1028, 150, .5)
     pine(p, 532, 1196, 96, -.35, .8)
-    pine(p, 1052, 1132, 150, -.6, .85)
+    pine(p, 1056, 1150, 130, -.6, .85)
     # 群鸟：朝着日出向上
     random.seed(21)
     for x, y, k in ((548, 414, 1.15), (598, 376, .9), (648, 392, .7), (650, 332, .72), (706, 306, .52), (746, 268, .4)):

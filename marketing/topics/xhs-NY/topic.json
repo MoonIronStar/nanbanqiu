@@ -72,12 +72,25 @@
    "f": "v6-1.webp",
    "title": "NY-v6-1 · 云山大道（山水立意）",
    "lines": "新年新气象 · 二〇二七 球场见",
-   "status": "主推",
+   "status": "上一版",
    "concept": "（状态：主推）大框架山水、球场在路旁平台；待所有者定稿",
    "use": "小红书推广稿；查编号 python3 marketing/promo.py NY-v6-1",
    "demo": true,
    "size": "1080:1350",
-   "note": "大框架山水、球场在路旁平台；待所有者定稿",
+   "note": "所有者：不是突出山水，而是城市像山水；小球比例要得当，人物不要深肤色",
+   "source": "marketing/posters/p296_ink_new_year.py"
+  },
+  {
+   "code": "NY-v7-1",
+   "f": "v7-1.webp",
+   "title": "NY-v7-1 · 楼如峰峦（城市当山水画）",
+   "lines": "新年新气象 · 二〇二七 球场见",
+   "status": "主推",
+   "concept": "（状态：主推）城市像山水、球场在路旁平台；待所有者定稿",
+   "use": "小红书推广稿；查编号 python3 marketing/promo.py NY-v7-1",
+   "demo": true,
+   "size": "1080:1350",
+   "note": "城市像山水、球场在路旁平台；待所有者定稿",
    "source": "marketing/posters/p296_ink_new_year.py"
   }
  ]
