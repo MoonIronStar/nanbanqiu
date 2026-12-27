@@ -81,7 +81,7 @@ const mpCard=p=>{const L=mpL(),f=L.brief?mpFacts(p,L.brief):null;return `<button
   <span class="mp-cl">${p.status==='pending'?'待审核':p.last?'「'+esc(p.last.body)+'」':'还没有人写感受'}</span>${!f&&+p.feels&&p.last?`<small class="mp-cn">${+p.feels} 条感受 · ${mpAgo(p.last.at)}</small>`:''}</span></button>`};
 function mpListHTML(){const L=mpL();
   if(MP.state==='loading')return '<div class="mp-skel" aria-busy="true"><i></i><i></i></div>';
-  if(MP.state==='off')return '<div class="mp-empty"><b>地图暂时关闭了</b><span>过一会儿再来看看</span></div>';
+  if(MP.state==='off')return '<div class="mp-empty"><b>地图暂时关闭了</b><span>请稍后再试</span></div>';
   if(MP.state==='fail')return `<div class="mp-empty"><b>${typeof navigator!=='undefined'&&navigator.onLine===false?'没有网络':'地图没加载出来'}</b><button class="mp-btn" data-mp="reload">重试</button></div>`;
   let ps=(MP.data.places||[]);if(MP.me)ps=ps.slice().sort((a,b)=>mpKm(a)-mpKm(b));
   return (MP.stale?'<p class="mp-stale">没连上网络，显示的是上次的内容</p>':'')+(ps.length?`<div class="mp-lh"><b>${MP.me?'离你最近':ps.length+' 处'+esc(L.noun)}</b><button class="mp-add" data-mp="add">＋ 标一个</button></div><div class="mp-car" id="mpCar">${ps.map(mpCard).join('')}</div>`
