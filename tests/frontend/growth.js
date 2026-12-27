@@ -1,6 +1,6 @@
 // 我的网球手帐（#992 P1b-2，ADR 0025 D2 / D7 / D9）：真实模式（nanbanqiu.app + 假 Supabase + 有状态的假 /api/growth），两端点真实按钮走入口清单：
 //   入口（PWA「我的」一行 / Web 顶栏「手帐」）· 写一条（打球：书写区回车成条、组字中回车不成条、类别沿用、自动标分项；教练课：要点一行一条）
-//   · 记录详情改笔记（带 id 按 id 合并）· 删除（要再点一次）—— 每次断言请求内容、页面（DOM）和「清空内存 → 重读 → 还在」；
+//   · 记录详情改笔记（带 id 按 id 合并）· 删除（要再次点击确认）—— 每次断言请求内容、页面（DOM）和「清空内存 → 重读 → 还在」；
 //   · 成长页签（P1c）：蛛网图 + 自评（POST /api/growth/assess）、六项笔记、单项页筛选与体会、「写一条笔记」预选该项；
 //   · 足迹（P1d）：球友时间线、球场条形、一些日子、年度回顾（全屏一屏一帧）；
 //   · 回访卡（P1c）：21–120 天的想改进轮着问（最多 3 条），记下 = POST /api/growth/insight（带 Idempotency-Key），跳过 / 下次再说 = POST /api/growth/ask-later；
@@ -190,9 +190,9 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     await setIn('szCoach', 'Tim'); await setIn('szFee', '90'); await pg.evaluate(() => { document.getElementById('szPts').value = '拍面要稳\n\n先转肩' }); await tap('[data-a="szSave"]'); await until(() => S.posts.length === 4, 20);
     const p3 = S.posts[3];
     T(tag('教练课 POST：coach / lesson_kind / fee，要点两条小领悟，没有比分对手'), p3.kind === 'lesson' && p3.coach === 'Tim' && p3.lesson_kind === 'private' && p3.fee === 90 && !('fmt' in p3) && p3.opponents.length === 0 && JSON.stringify(p3.notes) === JSON.stringify([{ kind: 'idea', skill: null, body: '拍面要稳' }, { kind: 'idea', skill: null, body: '先转肩' }]), p3);
-    // —— 删除：要再点一次
+    // —— 删除：要再次点击确认
     await until(() => pg.evaluate(() => !document.querySelector('.sz-sh')), 20); await tap(`.sz-ent[data-id="${id(1)}"]`); await pg.waitForTimeout(250); await tap('[data-a="szDel"]');
-    T(tag('删除先变确认，不发请求'), S.dels.length === 0 && await pg.evaluate(() => /再点一次/.test(document.querySelector('.sz-del').textContent)));
+    T(tag('删除先变确认，不发请求'), S.dels.length === 0 && await pg.evaluate(() => /再次点击确认/.test(document.querySelector('.sz-del').textContent)));
     await tap('.sz-del'); await until(() => S.dels.length === 1, 20); await until(() => pg.evaluate(() => !document.querySelector('.sz-sh')), 20);
     T(tag('DELETE /api/growth/:id → 重读后没了'), S.dels[0] === id(1) && !(await reread()).includes('Royal Park'), await ents());
     // —— 复核 b：教练课删掉中间一行要点，留下的按正文认回原 id（不按行号错位）
@@ -356,6 +356,8 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       const saveBtn = () => pg.evaluate(() => { const b = document.querySelector('[data-a="szQkSave"]'); return b ? b.disabled : null });
       await load(); const a = await st();
       T(tag('起步页：问候下一句「从第一笔手记开始。」，没有年份 / 月份图 / 大数字 / 收起 / 页签 / 悬浮写一条'), a.hi === '从第一笔手记开始。' && a.quick && !a.yr && !a.dots && !a.big && !a.cvt && !a.tabs && !a.fab && !/还没有记录|都能记下/.test(a.text), a);
+      const jd = await pg.evaluate(t => { const d = cwOf(Date.parse(t)); return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日` }, S.me.created_at);
+      T(tag('起步页：第一笔手记有「加入南伴球」和加入日期（按城市时区）'), a.first.replace(/\s+/g, ' ').includes('加入南伴球 ' + jd), [a.first, jd]);
       T(tag('起步页：第一笔手记列出常去球场；有自评卡'), /常去\s*Test Tennis Club/.test(a.first) && !/球拍/.test(a.first) && a.self, a);
       T(tag('快速记录：日期不预选，「记下」点不了'), (await saveBtn()) === true && await pg.evaluate(() => !document.querySelector('[data-card="quick"] .on')));
       const chips = await pg.evaluate(() => [...document.querySelectorAll('[data-a="szQkDay"]')].map(b => ({ t: b.textContent, d: b.dataset.d, h: b.getBoundingClientRect().height })));

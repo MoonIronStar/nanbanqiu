@@ -65,6 +65,7 @@ function nbqColor(k){if(typeof k==='string'&&/^#[0-9a-f]{3,8}$/i.test(k))return 
 function nbqFromUser(u){if(!u)return null;
   return{id:u.id,no:u.member_no,name:u.nickname,last:u.last_initial||'',ntrp:u.utr,utr_estimated:!!u.utr_estimated,
     avatar_kind:nbqEnum('avatar_kind',u.avatar_kind||'letter',['letter','animal'],'letter'),animal:u.avatar_animal||'tiger',color:nbqColor(u.avatar_color),card_theme:u.card_theme==null?u.card_theme:nbqEnum('card_theme',u.card_theme,['court','hard','clay','grass','night'],'court'),seal_roll:u.seal_roll,wechat:u.wechat_id||undefined,invite_from:u.invite_from||undefined,email:u.mail_set?NBQ_EMAIL_SET:null,emPrefs:u.mail_prefs||undefined,
+    joined_at:u.created_at?nbqMs(u.created_at):null,
     played:u.played,hosted:u.hosted,kudos:u.kudos,level:u.level,gone:!!u.gone,installed:u.installed===true,a2hs:u.a2hs&&typeof u.a2hs==='object'?u.a2hs:null,gender:u.gender==null?null:nbqEnum('gender',u.gender,['f','m'],null),pact_at:u.pact_accepted_at?nbqMs(u.pact_accepted_at):null,home_club_ids:Array.isArray(u.club_ids)?u.club_ids:(u.card_venue_id?[u.card_venue_id]:[]),
     rackets:Array.isArray(u.rackets)&&typeof nbqFromRackets==='function'?nbqFromRackets(u.rackets):undefined,   // 球友卡片带的球拍（#60 PR-C）；/api/me 没有这个字段 = undefined
     blocked:new Set(),base:{}}}
@@ -155,10 +156,10 @@ function nbqFromNotif(r,me,prof){const n={id:Number(r.id),user_id:me,kind:r.kind
   return NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?Object.assign(n,nbqFromSbNotif(r,prof)):n}   // watch_join = 看球约看有人加入（0617）
 // 过滤 + 转换（球局不在内存里的先不显示：文案要用球局的时间地点）。返回新到的在前，与前台 unshift 的顺序一致
 // 邀约类通知要带 invite_id，且邀约已读入内存（invIds）；不传 invIds 就不显示邀约类
-const nbqNtfOk=(r,gameIds,invIds)=>r.kind==='map_ok'||r.kind==='map_no'?!!(typeof NBQ_MAP_ON!=='undefined'&&NBQ_MAP_ON&&r.map_no):NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?!!r.sb_post_id:NBQ_BUDDY_KINDS.has(r.kind)?!!(typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON&&r.actor_id):NBQ_INV_KINDS.has(r.kind)?!!(r.invite_id&&invIds&&invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&gameIds.has(r.game_id));
+const nbqNtfOk=(r,gameIds,invIds)=>/^avail_/.test(r.kind||'')?!!(typeof NBQ_AVAIL_ON!=='undefined'&&NBQ_AVAIL_ON&&(r.kind==='avail_intro'?r.actor_id:r.game_id&&gameIds.has(r.game_id))):r.kind==='map_ok'||r.kind==='map_no'?!!(typeof NBQ_MAP_ON!=='undefined'&&NBQ_MAP_ON&&r.map_no):NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?!!r.sb_post_id:NBQ_BUDDY_KINDS.has(r.kind)?!!(typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON&&r.actor_id):NBQ_INV_KINDS.has(r.kind)?!!(r.invite_id&&invIds&&invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&gameIds.has(r.game_id));
 function nbqNtfList(rows,me,gameIds,invIds,prof){return(rows||[]).filter(r=>nbqNtfOk(r,gameIds,invIds)).map(r=>nbqFromNotif(r,me,prof))}
 // 需要先补读球局的通知（球局不在内存里）
-const nbqNtfNeedGames=(rows,gameIds,invIds)=>(rows||[]).some(r=>NBQ_INV_KINDS.has(r.kind)?!!(invIds&&r.invite_id&&!invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&!gameIds.has(r.game_id)));
+const nbqNtfNeedGames=(rows,gameIds,invIds)=>(rows||[]).some(r=>/^avail_(hit|game)$/.test(r.kind||'')?!!(r.game_id&&!gameIds.has(r.game_id)):NBQ_INV_KINDS.has(r.kind)?!!(invIds&&r.invite_id&&!invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&!gameIds.has(r.game_id)));
 // 还没告诉服务器的已读（本地点开 / 全部已读后 read=true，synced 还不是 true）
 const nbqUnsyncedReads=list=>(list||[]).filter(n=>n.srv&&n.read&&!n.synced).map(n=>n.id);
 // 推送公钥 base64url → Uint8Array（pushManager.subscribe 要这种形式）
@@ -205,7 +206,7 @@ function nbqUpdShow(){if(NBQ_UPD.shown||typeof document==='undefined'||!document
 function nbqMaintShow(){if(typeof document==='undefined'||!document.body||document.getElementById('nbqMaint'))return;
   const d=document.createElement('div');d.id='nbqMaint';d.setAttribute('role','alert');
   d.style.cssText='position:fixed;inset:0;z-index:2147483002;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#F7F5EF;color:#1F2937;font:16px/24px system-ui,sans-serif';
-  d.innerHTML='<div style="font-size:44px">🎾</div><div style="font-weight:700;font-size:18px">系统维护中</div><div style="color:#6B7280">小毛在给球场补网，过几分钟再来看看</div><button type="button" style="border:0;border-radius:999px;padding:10px 24px;font:600 15px system-ui,sans-serif;color:#fff;background:#176B4D">重试</button>';
+  d.innerHTML='<div style="font-size:44px">🎾</div><div style="font-weight:700;font-size:18px">系统维护中</div><div style="color:#6B7280">系统维护中，请稍后再试</div><button type="button" style="border:0;border-radius:999px;padding:10px 24px;font:600 15px system-ui,sans-serif;color:#fff;background:#176B4D">重试</button>';
   d.querySelector('button').addEventListener('click',()=>location.reload());
   document.body.appendChild(d)}
 async function nbqUpdCheck(force){if(!NBQ_BUILD||NBQ_UPD.shown)return;const now=Date.now();if(!force&&now-NBQ_UPD.at<NBQ_UPD.gap)return;NBQ_UPD.at=now;
@@ -322,7 +323,7 @@ async function nbqLinkOpen(){if(!NBQ_NET||NBQ_LINK.done||typeof location==='unde
   const open=()=>{const x=GAMES.find(x=>x.share_code===code);if(!x){toast('这场球局已结束或不公开');return}if(AN_BUILD==='pwa')openDetail(x.id,true);else{UI.landing=code;render()}};
   if(w.showing()){if(AN_BUILD!=='pwa')render();return}
   if(w.closed)return;
-  if(lateBusy(w))lateChip('链接里的球局在这儿',()=>{sbaDropLayers();open()});else open()}   // 点入口时开着的弹层 / 弹窗先全收掉，球局不能画在底下
+  if(lateBusy(w))lateChip('链接中的球局',()=>{sbaDropLayers();open()});else open()}   // 点入口时开着的弹层 / 弹窗先全收掉，球局不能画在底下
 // 登录后进入：{st:'ok'} 已有资料并读入 · {st:'new'} 新号码还没资料 · {st:'error',code} · {st:'gone'} 读取途中退出了（什么都不做）
 async function nbqEnter(){const ep=NBQ_EPOCH,r=await nbqLoadAll(NBQ_NET);
   if(ep!==NBQ_EPOCH)return{st:'gone'};   // 读取途中退出 / 换了人：不再套用（#202）
@@ -532,7 +533,7 @@ async function nbqSendMsg(t,text,typed){const k='msg'+t.id;if(NBQ_BUSY.has(k))re
     if(!ME)return;if(!r.ok){if(r.code!=='login_required')toast(apiErrText(r.code));return}   // 没发出去：输入框里的字留着
     MSGS.push({tid:t.id,from:ME.id,text,at:Date.now(),id:r.data.id});
     if(cxOn(t.id)){cxDraw(t.id);if(typed)cxClear(t.id,text)}else cxSync();   // 发送途中换了会话 / 关了聊天：不切回去（#1021）
-    track('chat_send',{type:t.type,quick:QUICK.includes(text)})}
+    track('chat_send',{type:t.type,quick:cxQuickList(t).includes(text)})}
   finally{NBQ_BUSY.delete(k)}}
 // 开着会话时读新消息；有新的就原地刷新（cxDraw 不动输入框）。返回时已换会话 / 关了聊天：只更新列表，不标已读（#1021）
 async function nbqChatLive(){if(!NBQ_NET||!ME||!CXCUR||document.visibilityState!=='visible')return;const t=THREADS.find(x=>x.id===CXCUR);if(!t||t.tmp||!cxOn(t.id))return;
@@ -623,7 +624,7 @@ let NBQ_PUSH_W=null;
 const nbqPushLate=chat=>lateWatch({own:v=>!chat&&v==='notif'});   // 通知类推送的目标就是通知页，自己走过去不算离开
 function nbqPushWatch(){if((NBQ_PUSH_N||NBQ_PUSH_T)&&!NBQ_PUSH_W)NBQ_PUSH_W=nbqPushLate(NBQ_PUSH_T)}   // 启动时就开始盯（nbqBoot）
 // 带 ?n= 冷启动、本机快照里有这条时，anBoot（shared 0400）先打开它的去处：本流程自己开的，不算用户换页；要先重读的（申请）期间换过页就给入口
-function nbqPushOwn(open){const w=NBQ_PUSH_W;if(!ME)return;if(w&&lateBusy(w)){lateChip('新通知在这儿',()=>{sbaDropLayers();open()});return}open();if(w)lateReset(w)}
+function nbqPushOwn(open){const w=NBQ_PUSH_W;if(!ME)return;if(w&&lateBusy(w)){lateChip('新通知',()=>{sbaDropLayers();open()});return}open();if(w)lateReset(w)}
 const nbqPushShut=()=>{try{closeSheet&&closeSheet()}catch(e){}try{UI.detail&&closeDetail&&closeDetail()}catch(e){}};
 // 打开推送指向的会话：先读会话列表（会话可能是刚建的）和消息，找不到就算了；w 不传 = 从现在算起
 async function nbqOpenThreadFromPush(tid,w){if(!NBQ_NET||!ME||!tid)return false;if(!w)perfStart('push_warm',tid);w=w||nbqPushLate(true);const tab=UI.tab;
@@ -631,8 +632,8 @@ async function nbqOpenThreadFromPush(tid,w){if(!NBQ_NET||!ME||!tid)return false;
   if(t&&!lateBusy(w)&&UI.tab===tab){if(!cxOn(tid))nbqPushShut();await nbqDrawThenLoad(t);return true}
   if(t)await nbqLoadMsgs(t);else await Promise.all([nbqPullThreads(),nbqLoadMsgs({id:tid})]);   // 会话号已知：列表和消息一起读
   t=THREADS.find(t=>t.id===tid);if(!ME)return false;
-  if(!t){toast('这条消息没读出来，到「消息」里看看');return false}   // 会话读不到（网络 / 接口失败）：点了推送不能毫无反应（#1067）
-  if(lateBusy(w)||UI.tab!==tab)lateChip('新消息在这儿',()=>{sbaDropLayers();openThread(tid)});   // 页签单独比（lateBusy 不把回首页算离开）；点入口：弹层 / 弹窗 / 详情全收掉
+  if(!t){toast('消息加载失败，请在「消息」中查看');return false}   // 会话读不到（网络 / 接口失败）：点了推送不能毫无反应（#1067）
+  if(lateBusy(w)||UI.tab!==tab)lateChip('新消息',()=>{sbaDropLayers();openThread(tid)});   // 页签单独比（lateBusy 不把回首页算离开）；点入口：弹层 / 弹窗 / 详情全收掉
   else{if(!cxOn(tid))nbqPushShut();NBQ_NET.post('/api/threads/'+tid+'/read');cxDraw(tid)}   // 正开着这个会话就别收弹层：打到一半的草稿会没（#1067）
   return true}
 let NBQ_PUSH_T_DONE=false;
@@ -640,7 +641,7 @@ function nbqOpenFromPush(force,w){if(!ME||(!force&&(NBQ_PUSH_DONE||!NBQ_PUSH_N))
   if(!force)w=NBQ_PUSH_W;
   if(NBQ_PUSH_T&&!NBQ_PUSH_T_DONE){NBQ_PUSH_T_DONE=true;NBQ_PUSH_DONE=true;perfStart('push_cold',NBQ_PUSH_T,0);nbqOpenThreadFromPush(NBQ_PUSH_T,w||nbqPushLate(true));return}   // 新消息的推送：去会话，不去通知页
   NBQ_PUSH_DONE=true;
-  if(typeof go==='function'&&typeof UI!=='undefined'&&typeof NR_PLAT!=='undefined'&&NR_PLAT==='mobile'){const open=()=>{nbqPushShut();UI.msgTab='ntf';go('notif')};if(w&&(lateBusy(w)||(w.tab&&UI.tab!==w.tab&&UI.tab!=='notif')))lateChip('新通知在这儿',()=>{sbaDropLayers();open()});else open()}}
+  if(typeof go==='function'&&typeof UI!=='undefined'&&typeof NR_PLAT!=='undefined'&&NR_PLAT==='mobile'){const open=()=>{nbqPushShut();UI.msgTab='ntf';go('notif')};if(w&&(lateBusy(w)||(w.tab&&UI.tab!==w.tab&&UI.tab!=='notif')))lateChip('新通知',()=>{sbaDropLayers();open()});else open()}}
 // 页面已经开着时点推送：Service Worker 不再让页面整个重新加载（会闪过入口页、发现页），而是发一条消息过来，这里读新通知再切到通知页
 //   w.tab：lateBusy 不把回首页算离开，页签单独比；冷启动那条不记（anBoot 会自己切页）
-if(NBQ_NET&&'serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(!e.data||e.data.type!=='nbq_open_notif')return;if(e.data.kind==='chat'&&e.data.thread_id){nbqOpenThreadFromPush(e.data.thread_id);return}const w=nbqPushLate();w.tab=UI.tab;nbqPullNotifs().then(()=>nbqOpenFromPush(true,w))});
+if(NBQ_NET&&'serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(!e.data||e.data.type!=='nbq_open_notif')return;if(e.data.kind==='chat'&&e.data.thread_id){nbqOpenThreadFromPush(e.data.thread_id);return}const w=nbqPushLate();w.tab=UI.tab;nbqPullNotifs().then(()=>nbqOpenFromPush(true,w,e.data.notif_id))});

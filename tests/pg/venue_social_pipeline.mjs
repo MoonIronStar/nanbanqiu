@@ -10,6 +10,8 @@ try {
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
   for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270151_venue_social_pipeline.sql')); T(`迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
+  for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270181_venue_social_metrics.sql')); T(`指标迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
+  for (const k of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270191_venue_social_gaps.sql')); T(`补漏迁移第 ${k} 次跑无错误`, !e.length, e.slice(0, 3)) }
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = (s, p) => pool.query(s, p), one = async (s, p) => (await q(s, p)).rows[0];
   const as = (role, uid, adm) => async (sql, params) => { const cl = await pool.connect();
@@ -58,8 +60,18 @@ try {
   T('又变了：还是一条，内容换新的', p.length === 1 && p[0].evidence.note.includes('Friday'), p);
   r = await op(`select admin_social_review($1, 'apply')`, [p[0].id]);
   T('后台「看过了」能关掉这条', r.ok && (await pend()).length === 0, r);
-  r = await rep({ status: 'ok', hash: H('d'), facts: [] });
-  T('页面读不出事实：不当成变化（可能只是改版），指纹不覆盖', r.ok && !r.r.changed && (await one(`select content_hash from venue_sources where id=$1`, [SID])).content_hash === H('c'), r);
+  r = await rep({ status: 'ok' });
+  T('没带 facts（熔断时脚本删掉）：不算消失', r.ok && !r.r.changed && (await pend()).length === 0 && (await one(`select facts from venue_sources where id=$1`, [SID])).facts.length === 1, r);
+  await q(`update venue_sessions set next_check_at = mel_today() + 80`);
+  r = await rep({ status: 'ok', facts: [] }); p = await pend();
+  T('原有事实消失：进队列、带新旧事实、复核日提到今天', r.ok && r.r.changed && p.length === 1 && /读不到了/.test(p[0].evidence.note) && p[0].evidence.old[0].includes('Friday') && p[0].evidence.new.length === 0
+    && (await one(`select next_check_at = mel_today() x from venue_sessions`)).x, p);
+  T('指纹保留', (await one(`select content_hash from venue_sources where id=$1`, [SID])).content_hash === H('c'));
+  await op(`select admin_social_review($1, 'apply')`, [p[0].id]);
+  r = await rep({ status: 'ok', facts: [] });
+  T('处理过后还是读不到：不重复提醒', r.ok && !r.r.changed && (await pend()).length === 0, r);
+  r = await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'] });
+  T('原文回来、指纹一样：不算变化', r.ok && !r.r.changed && (await pend()).length === 0, r);
 
   // ---- 打不开 ----
   await rep({ status: 'gone' }); await rep({ status: 'gone' });
@@ -68,6 +80,14 @@ try {
   T('连续 3 次打不开：提醒一次（第 4 次不重复）', p.length === 1 && p[0].op === 'flag' && /打不开/.test(p[0].evidence.note), p);
   await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'] });
   T('又打开了：失败计数清零', +(await one(`select fail_count from venue_sources where id=$1`, [SID])).fail_count === 0);
+  await q(`delete from venue_suggestions where origin='machine'`);
+  await rep({ status: 'error' });
+  await q(`update venue_sources set next_fetch_at = null`);
+  r = await svc(`select svc_social_watch_due(10)`);
+  T('排期带 retry（失败过）和 had（记着事实）', r.ok && r.r[0].retry === true && r.r[0].had === true, r);
+  await rep({ status: 'error' }); await rep({ status: 'error' }); p = await pend();
+  T('连续 3 次超时 / 5xx 也进队列', p.length === 1 && /出错/.test(p[0].evidence.note), p);
+  await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'] });
   await q(`delete from venue_suggestions where origin='machine'`);
 
   // ---- 座机补全 ----
@@ -130,6 +150,16 @@ try {
   r = await vw(`select admin_social_health()`);
   T('指标：场数、新鲜度、过期未核、待审最老天数、来源失败、缺电话、数据问题', r.ok && r.r.sessions.active === 1 && r.r.fresh.aging === 1 && r.r.overdue === 1 && r.r.pending === 1 && r.r.pending_oldest_days >= 8
     && r.r.sources.watched >= 1 && r.r.sources.failing === 0 && r.r.venues_without_phone === 1 && r.r.problems.active_without_times === 0, r);
+  T('指标：45 天外核对的不算进 verified_45d；还没有球友更正时都是 0', r.r.verified_45d === 0 && r.r.fixes.total === 0 && r.r.fixes.median_hours === null, r);
+  const U = (await one(`insert into users(phone_e164, nickname, utr, gender, pact_accepted_at, home_city) values ('+61420000999', 'fixer', 5, 'm', now(), 'melb') returning id`)).id;
+  await q(`insert into venue_suggestions(venue_id, user_id, payload, origin, op, status, created_at, reviewed_at) values
+    ($1, $2, '{"v":2}', 'user', 'flag', 'applied', now() - interval '6 hours', now() - interval '2 hours'), ($1, $2, '{"v":2}', 'user', 'flag', 'rejected', now() - interval '3 hours', now() - interval '1 hour'),
+    ($1, $2, '{"v":2}', 'user', 'flag', 'applied', now() - interval '100 days', now() - interval '99 days')`, [V1, U]);
+  await q(`update venue_sessions set verified_at = mel_today() - 45 where status = 'active'`);
+  const m = (await vw(`select admin_social_health()`)).r;
+  T('指标：球友更正只算 90 天内的（通过、驳回、处理中位小时）；正好 45 天的算核对过', m.fixes.total === 2 && m.fixes.applied === 1 && m.fixes.rejected === 1 && +m.fixes.median_hours === 3 && m.verified_45d === 1, m);
+  await q(`delete from venue_suggestions where origin = 'user'`);
+  await q(`update venue_sessions set verified_at = mel_today() - 70`);
   T('库里闸门（20270174）不许把上线活动的时间删光', await q(`delete from venue_session_times`).then(() => false, e => e.message === 'invalid'));
   await q(`alter table venue_session_times disable trigger venue_session_times_gate`);   // 指标是兜底：模拟闸门之前留下的坏数据
   await q(`delete from venue_session_times`);
