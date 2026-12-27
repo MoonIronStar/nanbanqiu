@@ -48,6 +48,8 @@ try {
   await q(`insert into watch_content(event_id, version, doc, note) values ('ao27', 1, $1, 't') on conflict do nothing`, [{ event: { id: 'ao27' }, players: [], sessions: [{ key: '2099-01-17:n' }] }]);
   await q(`insert into watch_post(post_id, event_id, session_key, meet_at, meet_place) values ($1,'ao27','2099-01-17:n','17:30','Garden Square')`, [WP]);
   await q(`insert into watch_member(post_id, user_id, is_host) values ($1,$2,true),($1,$3,false)`, [WP, uid.A, uid.P]);
+  // A 和 P 之间一条「有人那个时间也能打」的引荐（库函数只认当事人回答）
+  const AI = (await q(`insert into avail_intros(city, day, part, starts_at, user_a, user_b, venue_id) values ('melb', mel_today() + 6, 2, $1, $2, $3, $4) returning id`, [await at(6), uid.A, uid.P, V]))[0].id;
   const NT = (await q(`select id from notifications where user_id = $1 order by id`, [uid.A])).map(r => Number(r.id));
   T('A 有未读通知可供攻击', NT.length > 0);
 
@@ -94,6 +96,7 @@ try {
     ['POST /api/watch/posts/:id/remove', `/api/watch/posts/${WP}/remove`, { user: uid.P }],
     ['POST /api/watch/posts/:id/cancel', `/api/watch/posts/${WP}/cancel`, {}],
     ['POST /api/watch/posts/:id/leave', `/api/watch/posts/${WP}/leave`, {}, 'noop'],
+    ['POST /api/avail/intros/:id', `/api/avail/intros/${AI}`, { answer: 'yes' }],
     ['PUT /api/sideline/photos/:uid/:name', `/api/sideline/photos/${uid.A}/abcdefgh12345678-f`, {}],
   ];
   for (const [route, p, body, mode = 'deny'] of ATTACKS) {
@@ -111,7 +114,8 @@ try {
     'POST /api/client-errors', 'POST /api/city-waitlist', 'POST /api/me/pact', 'POST /api/games', 'POST /api/invites', 'POST /api/threads', 'POST /api/reports', 'POST /api/blocks', 'POST /api/buddies/requests',
     'POST /api/me/push-diag', 'POST /api/events', 'PATCH /api/me', 'POST /api/me/badges', 'POST /api/me/a2hs', 'POST /api/me/badges/seen', 'PUT /api/me/rackets', 'POST /api/growth/open', 'POST /api/growth/assess',
     'POST /api/growth/skip', 'PUT /api/me/utr', 'PUT /api/me/clubs', 'PUT /api/me/suburb', 'POST /api/sideline/posts', 'POST /api/sideline/views', 'PUT /api/watch/follow', 'PUT /api/watch/attend', 'PUT /api/watch/vote',
-    'POST /api/watch/posts', 'PUT /api/sideline/photos/:name', 'DELETE /api/me', 'POST /api/me/restore', 'POST /api/push/subscriptions', 'POST /api/me/register', 'POST /api/venues/suggest'];
+    'POST /api/watch/posts', 'PUT /api/sideline/photos/:name', 'DELETE /api/me', 'POST /api/me/restore', 'POST /api/push/subscriptions', 'POST /api/me/register', 'POST /api/venues/suggest',
+    'PUT /api/avail', 'PUT /api/avail/notify', 'POST /api/avail/peers'];
   // 别人公开内容上的互动（加入、申请、送球、回复、分享……）：本来就允许任何人做，规则由各自的测试守
   const OPEN = ['POST /api/games/:id/requests', 'POST /api/games/:id/join', 'PUT /api/players/:id/pref', 'POST /api/sideline/posts/:id/replies', 'PUT /api/sideline/posts/:id/ball', 'DELETE /api/sideline/posts/:id/ball',
     'POST /api/sideline/posts/:id/hide', 'POST /api/sideline/posts/:id/share', 'POST /api/watch/posts/:id/join', 'POST /api/map/:layer', 'POST /api/map/:layer/nearby', 'POST /api/map/place/:no/feel'];
