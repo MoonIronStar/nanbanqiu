@@ -1,7 +1,7 @@
 // 南伴球 · 通知发送的运行入口（5g-3 第 4 步）。Cloudflare 定时 Worker（worker/notify.mjs）每分钟调用一次；本地 / 测试也能直接调。
 //   一次调用 = 几轮 dispatch（每轮隔 15 秒，推送最多晚 15 秒）+ 一次 flushEmail。以 nbq_api 连库，sender 里 set local role nbq_service。
 //   没配的渠道直接跳过：没有数据库连接 → 全跳；没有 VAPID → 不推送；没有 RESEND_KEY → 不发邮件（通知留在队列里，配好后自动补发）。
-//   环境变量 / 密钥：DB_URL（或 HYPERDRIVE）· VAPID_PUBLIC · VAPID_PRIVATE · VAPID_SUBJECT · RESEND_KEY · MAIL_FROM · BASE_URL · DIGEST_ENABLED（=1 才跑每日海报）· DIGEST_CITIES
+//   环境变量 / 密钥：DB_URL（或 HYPERDRIVE）· VAPID_PUBLIC · VAPID_PRIVATE · VAPID_SUBJECT · RESEND_KEY · MAIL_FROM · BASE_URL · DIGEST_ENABLED（=1 才跑每日海报）· DIGEST_CITIES · NBQ_PUSH_DAILY_CAP（主动类推送每人每天上限，不配 = 不限）
 import { connectFromEnv } from '../api/connect.mjs';
 import { dispatch, flushEmail } from './sender.mjs';
 import { webPush } from './webpush.mjs';
@@ -23,7 +23,7 @@ export async function runNotify(env, { connect = connectFromEnv(env), fetch: f =
   if (!push && !mail) return { ...out, skipped_all: 'push_and_mail_not_configured' };
   if (push) for (let i = 0; i < passes; i++) {
     if (i) await sleep(gapMs);
-    try { const s = await dispatch(pool, { push, now: now(), version: env.NBQ_VERSION }); out.passes++; for (const k of ['delivered', 'deferred', 'stale', 'merged', 'emailQueued', 'errors', 'retried']) out[k] += s[k] || 0 }
+    try { const s = await dispatch(pool, { push, now: now(), version: env.NBQ_VERSION, proactiveCap: Number(env.NBQ_PUSH_DAILY_CAP) || 0 }); out.passes++; for (const k of ['delivered', 'deferred', 'stale', 'merged', 'emailQueued', 'errors', 'retried']) out[k] += s[k] || 0 }
     catch (e) { log.error?.('dispatch_error', errWhy(e)); break }          // 下一分钟再来；细节不外露
   }
   if (mail) try { const s = await flushEmail(pool, { mail, now: now(), baseUrl: env.BASE_URL || CANONICAL_ORIGIN }); for (const k of ['sent', 'skipped', 'failed']) out[k] += s[k] || 0 }

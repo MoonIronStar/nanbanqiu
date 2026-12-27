@@ -1,4 +1,4 @@
-// 第五批 5a-2：滥用识别（schema ⑮）。19 条风险规则逐条用真实表的数据触发、差一点不触发；风险分 / 提醒的重算、处理后不重复打扰、
+// 第五批 5a-2：滥用识别（schema ⑮）。每条风险规则逐条用真实表的数据触发、差一点不触发；风险分 / 提醒的重算、处理后不重复打扰、
 // 观察期满回到待处理；新信号的记录（留联系方式、撤回、被拒操作）；昵称规则（数据库与前台 NICK_BAD 同一套）；后台规则表与数据库一致；权限与清理。
 import { createRequire } from 'module'; import path from 'path'; import fs from 'fs'; import vm from 'vm'; import { fileURLToPath } from 'url';
 import { startCluster, loadSchema } from './cluster.mjs';
@@ -36,11 +36,11 @@ try {
 
   // ---------- 规则表：后台与数据库逐条相同 ----------
   const rules = (await q(`select code,name,weight,threshold::float t,window_days from risk_rules where enabled order by code`)).rows;
-  T('启用的规则 19 条', rules.length === 19, rules.map(r => r.code));
+  T('启用的规则不为空（条数和内容由下一条逐项比，加规则不用改本测试）', rules.length > 0, rules.map(r => r.code));
   T('后台 RISK_RULES 与数据库逐条相同（代码、名称、权重、阈值、时间窗）', Array.isArray(ADMIN_RULES) && JSON.stringify(ADMIN_RULES.map(r => [r[0], r[1], r[2], r[3], r[4]]).sort()) === JSON.stringify(rules.map(r => [r.code, r.name, r.weight, r.t, r.window_days]).sort()),
     { 后台: ADMIN_RULES?.map(r => r.join('|')), 数据库: rules.map(r => [r.code, r.name, r.weight, r.t, r.window_days].join('|')) });
 
-  // ---------- 19 条规则逐条：够阈值触发，差一点不触发 ----------
+  // ---------- 每条规则逐条：够阈值触发，差一点不触发 ----------
   const H = await user();
   // 确认爽约 2 次
   const ns = await user(), ns1 = await user();

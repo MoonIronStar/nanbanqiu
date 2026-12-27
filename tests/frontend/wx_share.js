@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 微信分享：① 前台卡片文案 = 服务端卡片文案（所有演示球局逐个核对，两端）② 手机端「发到微信群」走系统分享（只带标题 + 链接，对方收到的是卡片）
 //   ③ 预览图 = 真实卡片 ④ 微信内置浏览器给提示、没有系统分享才复制文案、用户取消不复制
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
@@ -56,7 +57,7 @@ const FAKE = '2026-10-14T13:10:00+11:00';
     T(`${name}：${wantBar ? '演示里的模拟微信顶栏照常显示' : '没有第二层 ✕ / ··· 顶栏，也没给它留位置'}`, wantBar ? (x.env === 'wechat' && x.bar !== 'none' && x.wx === '44px') : (x.env === 'wechat' && x.bar === 'none' && x.wx === '0px'), x);
     if (!wantBar) { T('微信手机：顶部提示条仍在，引导去 Safari', x.tip, x);
       const tx = await pg.evaluate(() => ({ tip: document.querySelector('.wxtip').textContent }));
-      T('提示条文案：用 Safari 打开 / 不再弹提示', /Safari/.test(tx.tip) && /不再弹提示/.test(tx.tip), tx) }
+      T('提示条文案：用 Safari 打开 / 可接收通知', /Safari/.test(tx.tip) && /可接收通知/.test(tx.tip), tx) }
     await ctx.close();
   }
   // 分享页载入应用后，标题 / og 不能被应用改回通用的（会执行脚本的抓取方先看到球局标题、随后被覆盖）

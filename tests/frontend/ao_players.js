@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 一月看球球员圆圈 + 弹层（#1006 §9 #7）：圆圈画法、弹层内容（出场日、已公布比赛、改时间）、地址 #/ao/p/<键> 与返回键、
 // 自己关弹层不多留一层历史、直接打开链接、大卡「球员」按钮、转义与颜色只认 #hex、窄屏一行。接口用 page.route 喂。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
