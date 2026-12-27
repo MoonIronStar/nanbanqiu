@@ -1,7 +1,7 @@
 /* ===== 「留个时间」的状态与读写（NBQ_AVAIL_ON，Issue #1676；界面在 0625，规则在 0623）=====
  * 只走 /api/avail*（库函数见迁移 20270202_avail）。没有接口（演示页 / 本地文件）= 整个功能不出现，不造假数据。
- * 正式站默认关、测试环境开；本机 nbq_ff_avail=1|0 强制；后台 off_avail 远程熄灭（库里同时停撮合和推送）。 */
-const NBQ_AVAIL_ON=nbqFF('NBQ_AVAIL_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_avail');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'})());
+ * 默认开（12-27 共同所有者决定，#1676）；本机 nbq_ff_avail=1|0 强制；后台 off_avail 远程熄灭（库里同时停撮合和推送）。 */
+const NBQ_AVAIL_ON=nbqFF('NBQ_AVAIL_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_avail');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
 const AV={net:typeof NBQ_NET!=='undefined'?NBQ_NET:null,key:'',at:0,st:null,peers:new Set(),sel:new Set(),draft:new Set(),sheet:null,seq:0,hl:new Set(),saving:false,fail:false,
   nudgeDay:null,from:'',quickDay:undefined,seen:new Set(),opened:false,asked:false,moment:null,found:null,takeFrom:''};
 const avOn=()=>NBQ_AVAIL_ON&&!!AV.net;

@@ -42,8 +42,8 @@ function pnNudge(why){
   const oldIos=st==='need_install'&&pnV2()&&!iosPushOk();if(oldIos)t[0]='所有球局，一眼看到';
   const sub=st==='need_install'?a2n('放到主屏幕后，才能像 App 一样收提醒',oldIos?'放到桌面，附近的球局一眼看到':'放到桌面，球友回复马上知道'):st==='denied'?'':st==='wechat'?'微信里收不到提醒，换到浏览器':'';
   return{st,t:t[0],sub:why==='avail'?PN_AVAIL_SUB[st]:sub,b}}
-// 开关 NBQ_PN_BAR_ON：申请 / 邀约 / 分享这些业务浮层里不放引导按钮，只留一个记号；浮层关掉时出底部条。测试环境开、正式站默认关；本机 nbq_ff_pn_bar=1 / 0
-const NBQ_PN_BAR_ON=nbqFF('NBQ_PN_BAR_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_pn_bar');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'})());
+// 开关 NBQ_PN_BAR_ON：申请 / 邀约 / 分享这些业务浮层里不放引导按钮，只留一个记号；浮层关掉时出底部条。默认开（12-27，#1676）；后台 off_pn_bar 远程熄灭；本机 nbq_ff_pn_bar=1 / 0
+const NBQ_PN_BAR_ON=nbqFF('NBQ_PN_BAR_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_pn_bar');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
 const pnLaterHTML=why=>`<span data-pnlater="${why}" hidden></span>`;
 if(NBQ_PN_BAR_ON){const _o=window.closeSheet;if(typeof _o==='function')window.closeSheet=function(){const m=document.querySelector('#sheet [data-pnlater]'),open=m&&document.getElementById('sheet').classList.contains('show'),r=_o.apply(this,arguments);if(open)pnBar(m.dataset.pnlater);return r}}
 function pushNudgeHTML(why){if(NBQ_PN_BAR_ON)return pnLaterHTML(why);const n=pnNudge(why);if(!n)return'';const{t,sub,b}=n;
