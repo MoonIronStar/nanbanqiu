@@ -235,13 +235,15 @@ T('depsOf：「依赖 PR：无」/ 没写 / 空 → 没有依赖；多个去重'
   W('gh', `case "$*" in
   *update-branch*) echo "SYNC $GH_TOKEN $*" >>log; [ -z "$FAIL" ] || { echo "HTTP 422: merge conflict"; exit 1; } ;;
   *comments*-f*) printf 'SAY %s\\n' "$*" >>log ;;
+  *comments*--paginate*|*--paginate*comments*) printf '%s\\n%s\\n' "$OLD" "$LATER" ;;
   *comments*) printf '%s\\n' "$OLD" ;;
   *"/issues -f "*) [ -z "$LISTFAIL" ] || exit 1; a="$*"; p=\${a##*-f page=}; p=\${p%% *}; echo "LIST $p $*" >>log
     case $p in 1) printf '%b\\n' "\${PAGE1-2\\n1\\n2}" ;; 2) printf '%b\\n' "\${PAGE2-0}" ;; *) echo 0 ;; esac ;;
   *pulls/*) echo "aaaaaaa1111 dev \${HREPO:-o/r}" ;;
 esac`);
   W('git', 'case "$1" in merge-tree) exit ${CONFLICT:-0};; esac');
-  W('tools/pr_merge.sh', `if [ "$2" = --check ]; then echo "CHECK $GH_TOKEN $1" >>log; [ -z "$OUT" ] || { printf '%b\\n' "$OUT"; exit 1; }; exit 0; fi
+  W('tools/pr_merge.sh', `echo "EXPECT $NBQ_EXPECT_SHA" >>log
+if [ "$2" = --check ]; then echo "CHECK $GH_TOKEN $1" >>log; [ -z "$OUT" ] || { printf '%b\\n' "$OUT"; exit 1; }; exit 0; fi
 echo "MERGE $GH_TOKEN $1" >>log; [ -z "$MERGEFAIL" ] || { echo "❌ 推送失败（不会强推）。"; exit 7; }`);
   let last;
   const go = (env = {}) => { fs.rmSync(path.join(dir, 'log'), { force: true });
@@ -264,10 +266,13 @@ echo "MERGE $GH_TOKEN $1" >>log; [ -z "$MERGEFAIL" ] || { echo "❌ 推送失败
   l = go({ LISTFAIL: '1' }); T('扫描：列表读不到 → ::error:: 且作业红', last.status === 1 && /::error::/.test(last.stdout) && !/^CHECK/m.test(l), last.stdout);
   // 真合并
   l = go({ OUT: '' }); T('合并：--check 用内置令牌，真合并用人的令牌', /^CHECK builtin 1$/m.test(l) && /^MERGE pat 1$/m.test(l) && !/^CHECK pat/m.test(l), l);
+  l = go({ OUT: '' }); T('合并：--check 和真合并都带 NBQ_EXPECT_SHA=核对时的头', n(l, /^EXPECT aaaaaaa1111$/gm) === 4 && n(l, /^EXPECT/gm) === 4, l);
+  l = go({ CONFLICT: '1', LATER: '<!-- nbq-automerge-conflict:aaaaaaa -->' }); T('回帖去重：标记在 100 条以后（翻页才读到）也不重复', !/^SAY/m.test(l), l);
   l = go({ OUT: '', MERGEFAIL: '1' }); T('合并：失败 → ::warning:: + 回帖 @ 作者带退出码和失败行', /::warning::/.test(last.stdout) && n(l, /nbq-automerge-mergefail[\s\S]*?@dev .*退出 7.*推送失败/g) === 2, l);
   const q = job.match(/--jq '(\(length\|tostring\)[^']*)'/);
   T('扫描：jq 首行是本页条数，只留非草稿 PR 号', !!q && execFileSync('jq', ['-r', q[1]], { input: JSON.stringify([{ number: 1, pull_request: {}, draft: false }, { number: 2, pull_request: {}, draft: true }, { number: 3 }]), encoding: 'utf8' }) === '3\n1\n');
-  fs.rmSync(dir, { recursive: true, force: true }); }
+  fs.rmSync(dir, { recursive: true, force: true });
+  T('影子运行：开着的 PR 列表翻页读全，不是只读前 30 个', /gh api --paginate '[^']*\/pulls\?state=open&per_page=100'/.test(wf)); }
 // 12-25（§11.7）：要复核的 PR，CI 在跑时球就给复核（和 CI 同时做）；不要复核的照旧「CI 在跑」；复核已过 / 要改的照旧
 { const pend = { tests: 'pending', fast: 'ok' };
   T('12-25 要复核 + CI 在跑 → 球在复核，写明可以同时做', (c => c.ball === 'review' && /CI 在跑，复核可以同时做/.test(c.reason))(classify(base({ level: 'review', ci: pend }), NOW)));

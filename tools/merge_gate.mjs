@@ -87,7 +87,7 @@ export function gather(N, { ci: inCi = false } = {}) {
   const coPathOk = level === 'owner' && sh('node', ['tools/decision_card.mjs', '--co-ok', me], files.join('\n')).status === 0;
   let reviewPass = [], carryWhy = null;
   if (level === 'review') {
-    const bodies = gh('--paginate', `repos/${R}/issues/${N}/comments`, '--jq', '[.[]|select(.user.type!="Bot")|.body]');
+    const bodies = gh('--paginate', `repos/${R}/issues/${N}/comments`, '--jq', '[.[]|{body, user: {login: .user.login, type: .user.type}, author_association}]');
     reviewPass = sh('node', ['tools/review_state.mjs', 'pass'], bodies).stdout.split('\n').filter(Boolean);
     for (const o of reviewPass) { const c = sh('node', ['tools/review_carry.mjs', o, sha, 'origin/main']); if (c.status === 0) { carryWhy = c.stdout.trim(); break } }
   }
