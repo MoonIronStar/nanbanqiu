@@ -93,6 +93,10 @@ const json = (b, status) => ({ status: status || 200, contentType: 'application/
       await p.evaluate(() => aowOpen('#/ao/screen')); await p.settle(500); seen.push(await shown());
       for (let k = 0; k < 3; k++) { await p.evaluate(() => aowStep(1)); await p.settle(150); seen.push(await shown()) }
       T(f + ' 大屏：轮播跳过审核中的照片', seen.every(x => x && x !== 'https://img.test/1'), seen);
+      await p.evaluate(() => aowOpen('#/ao/screen')); await p.settle(300);
+      const from = await shown(); await p.keyboard.press('ArrowLeft'); await p.settle(150);
+      const back1 = await shown(); await p.keyboard.press('ArrowLeft'); await p.settle(150);
+      T(f + ' 大屏：往回翻越过审核中的照片，不弹回原地', back1 !== from && back1 !== 'https://img.test/1' && await shown() === from, [from, back1, await shown()]);
       await p.context().close();
       p = await open([held]);
       await p.evaluate(() => aowOpen('#/ao/screen')); await p.settle(500);
