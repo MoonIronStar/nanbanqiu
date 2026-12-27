@@ -272,7 +272,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" -f 'labels[]=owner-attention' >/dev/null || gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" >/dev/null
           [ "$BAD" != true ]
 
-  # Club Social 每日检查（server/social/check.mjs）：数据不变量 + 抓取心跳，和抓取作业分开；正式库同样要设了 NBQ_SOCIAL_WATCH_PROD=1 才查
+  # Club Social 每日检查（server/social/check.mjs）：数据不变量 + 抓取心跳 + 公开接口探测（库里今天该有、接口读不到就报），和抓取作业分开；正式库同样要设了 NBQ_SOCIAL_WATCH_PROD=1 才查
   social-check:
     if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 13 * * *') || (github.event_name == 'workflow_dispatch' && inputs.watch == 'social-check')) }}
     concurrency: { group: social-check, cancel-in-progress: false }
@@ -287,7 +287,7 @@ jobs:
       - name: 测试库
         id: stg
         continue-on-error: true
-        env: { NBQ_DB_URL: '${{ secrets.NBQ_DB_URL_STAGING }}', NBQ_SOCIAL_REPORT: '${{ runner.temp }}/stg.md' }
+        env: { NBQ_DB_URL: '${{ secrets.NBQ_DB_URL_STAGING }}', NBQ_SOCIAL_REPORT: '${{ runner.temp }}/stg.md', NBQ_SOCIAL_PROBE_BASE: 'https://staging.nanbanqiu-preview.pages.dev' }
         run: |
           [ -n "$NBQ_DB_URL" ] || { echo "::error::读不到 NBQ_DB_URL_STAGING（staging 环境）"; exit 1; }
           rc=0; node server/social/check.mjs || rc=$?; cat "$NBQ_SOCIAL_REPORT" >> "$GITHUB_STEP_SUMMARY"; exit $rc
@@ -295,7 +295,7 @@ jobs:
         id: prod
         if: vars.NBQ_SOCIAL_WATCH_PROD == '1'
         continue-on-error: true
-        env: { NBQ_DB_URL: '${{ secrets.NBQ_SOCIAL_DB_URL_PROD }}', NBQ_SOCIAL_REPORT: '${{ runner.temp }}/prod.md' }
+        env: { NBQ_DB_URL: '${{ secrets.NBQ_SOCIAL_DB_URL_PROD }}', NBQ_SOCIAL_REPORT: '${{ runner.temp }}/prod.md', NBQ_SOCIAL_PROBE_BASE: 'https://nanbanqiu.app' }
         run: |
           [ -n "$NBQ_DB_URL" ] || { echo "::error::设了 NBQ_SOCIAL_WATCH_PROD 但没有 NBQ_SOCIAL_DB_URL_PROD"; exit 1; }
           rc=0; node server/social/check.mjs || rc=$?; cat "$NBQ_SOCIAL_REPORT" >> "$GITHUB_STEP_SUMMARY"; exit $rc
