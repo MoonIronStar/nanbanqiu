@@ -163,6 +163,12 @@ T('闸门 / 合并 / 复用都不把「重拍截图基准」的运行当成测�
   T('collab-board.yml：workflow_run 只认 tests（另加只给 feed 用的 deploy-notify、staging-migrate），看板作业只在 tests 完成时跑', /workflow_run:\s*\n\s*workflows: \[tests, deploy-notify, staging-migrate\]\s/.test(cb) && !/workflows: \[[^\]]*tests-fast/.test(cb) && /  board:[\s\S]*?if: \(github\.event_name != 'workflow_run' \|\| github\.event\.workflow_run\.name == 'tests'\)/.test(cb));
   T('collab-board.yml：不用 pull_request_target（公开仓库默认拦），合并靠 push main 触发', !/^  pull_request_target:/m.test(cb) && /^  push:\n    branches: \[main\]/m.test(cb)); }
 
+// 12-27（同类第二次：#522 collab-board、#1957 pr-checklist）：公开仓库默认拦 pull_request_target，配了也只会 startup_failure
+{ const bad = fs.readdirSync(WF).filter(f => /\.ya?ml$/.test(f) && /^  pull_request_target:/m.test(fs.readFileSync(path.join(WF, f), 'utf8')));
+  T('任何工作流都不用 pull_request_target', bad.length === 0, bad);
+  const pc = fs.readFileSync(path.join(WF, 'pr-checklist.yml'), 'utf8');
+  T('pr-checklist：required 作业在本仓库 PR 的 pull_request 事件上跑；check 作业仍只在转 Ready 时跑', /github\.event_name == 'pull_request' && github\.event\.pull_request\.base\.ref == 'main' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository/.test(pc) && /  check:\n    if: github\.event_name == 'pull_request' && github\.event\.action == 'ready_for_review'/.test(pc) && /types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft, edited\]/.test(pc)); }
+
 // 11-29：gate.sh 认不出提交号（合并后还没 git fetch）时三项全「不适用」、退出 0 = 假绿；合并提交的 diff-tree 默认没有输出，同样被当成「没改东西」。真跑一遍脚本（临时仓库 + 查不到任何运行记录的假 gh）
 { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-gate-')), repo = path.join(d, 'r'), bin = path.join(d, 'bin'); fs.mkdirSync(repo); fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
