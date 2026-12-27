@@ -25,6 +25,7 @@
  * 报告：tests/reports/<时间>/summary.md、results.json、logs/<测试>.log
  * ===================================================================== */
 import { spawn, execSync, execFileSync } from 'child_process';
+import { readSchema } from './lib/schema.mjs';
 import { cleanGitEnv } from './lib/git_env.mjs';
 import fs from 'fs';
 import path from 'path';
@@ -372,7 +373,8 @@ function run(t) {
       const sd = path.join(CACHE, 'schema');
       for (const f of ['run.mjs', 'preamble.sql']) fs.copyFileSync(path.join(HERE, 'schema', f), path.join(sd, f));
       const stm = path.join(wd, 'stmts.json');
-      try { execSync(`python3 "${path.join(HERE, 'schema', 'split.py')}" "${path.join(DIR, 'schema.sql')}" "${stm}"`, { stdio: 'pipe' }) }
+      const full = path.join(wd, 'schema_full.sql'); fs.writeFileSync(full, readSchema(DIR));   // schema.sql + schema.d/（tests/lib/schema.mjs）
+      try { execSync(`python3 "${path.join(HERE, 'schema', 'split.py')}" "${full}" "${stm}"`, { stdio: 'pipe' }) }
       catch (e) { return res({ code: 1, out: 'pglast 解析 schema.sql 失败：\n' + (e.stderr || e.stdout || e), ms: 0 }) }
       cmd = ['node', path.join(sd, 'run.mjs'), stm, path.join(HERE, 'schema', 'tests.sql'), SPEC];
     }
