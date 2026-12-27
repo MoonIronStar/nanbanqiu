@@ -1,5 +1,5 @@
 {
  "id": "aftergame-gamify-walkthrough",
- "title": "一次合并版真机走查（打完球之后 + 游戏化；预览 https://claude-int-v3-1224.nanbanqiu-preview.pages.dev ，连测试库）：①走查单 https://claude.ai/artifact/CRsuV9sRpZB4JJN6wzkKer ，并在 #1772 #1778 #1765 #1767 #1712 上勾真机项，加看 #1784 #1785 #1792 ②批 D 五条见 PR #1822 的待放行清单 ③游戏化：iPhone Safari 和装到桌面、一台中端安卓、微信内置浏览器看时刻卡流畅、点击让路、分享图能存。结果发回对话",
+ "title": "一次合并版真机走查（打完球之后 + 游戏化；预览 https://claude-int-v4-1225.nanbanqiu-preview.pages.dev ，连测试库）：①走查单 https://claude.ai/artifact/CRsuV9sRpZB4JJN6wzkKer ，并在 #1772 #1778 #1765 #1767 #1712 上勾真机项，加看 #1784 #1785 #1792 ②批 D 五条见 PR #1822 的待放行清单 ③游戏化：iPhone Safari 和装到桌面、一台中端安卓、微信内置浏览器看时刻卡流畅、点击让路、分享图能存。结果发回对话",
  "blocks": "合并带真机项的 PR、打开正式站开关"
 }

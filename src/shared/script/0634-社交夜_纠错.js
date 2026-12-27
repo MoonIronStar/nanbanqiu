@@ -49,6 +49,7 @@ async function snFixSend(){if(!snFixCan())return;const body=snFixBody(SNF.f,SNF.
   SNF.busy=true;SNF.err='';snFixDraw();const key='venue_suggest',end=typeof nbqPend!=='undefined'?nbqPend.begin(key,{done:null,now:true}):null;let r;
   try{const k=NBQ_IDEM.key(key,body);r=await NBQ_NET.post('/api/venues/suggest',body,{idem:k});NBQ_IDEM.done(key,r)}catch(e){console.error(e);r={ok:false,code:'network'}}
   SNF.busy=false;if(end)end(!!(r&&r.ok));
+  if(!r||r.code!=='login_required')snTrk('social_act',r&&r.ok?{no:SNF.no,act:'sent'}:{no:SNF.no,act:'send_fail',code:String(r&&(r.detail||r.code)||'network')});   // 提交漏斗（方案 §5.7）：打开 = act fix
   if(r&&r.ok)SNF.done=true;
   else if(r&&r.code==='not_found'){SNF.leaving=true;toast('这场活动已经下架了');history.back();snLoadOne(SNF.no);return}
   else if(r&&r.code!=='login_required')SNF.err=SN_ERR[r.detail]||SN_ERR[r.code]||(r.status>0&&r.status<500?apiErrText(r.code):SN_ERR.network);

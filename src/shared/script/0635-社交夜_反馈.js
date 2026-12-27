@@ -1,6 +1,6 @@
 /* ===== Club Social 埋点 + 「和写的一样吗」（ClubSocial_数据与运营方案 §9a、§9b）=====
  * 事件（字典「社交」类）：social_list 看到俱乐部那一块（每次打开页面每个日期一次）· social_open 打开详情 ·
- *   social_act 点了下一步（打电话 / 报名 / 官网 / 分享 / 纠错）· social_feedback 去过之后回答一下。「使用数据」关掉时 track 自己不发。
+ *   social_act 点了下一步（打电话 / 报名 / 官网 / 分享 / 纠错；更正提交结果 sent / send_fail+code）· social_feedback 去过之后回答一下。「使用数据」关掉时 track 自己不发。
  * 反馈：点过打电话 / 报名 / 官网的记在本机（只记编号、日期、俱乐部名），那场过了之后下次打开问一次，一键；不对的接着打开纠错表单（进审核队列）。开关关 = 一个都不接。 */
 const SN_ASK_KEY='nbq_sn_ask',SN_ASK_DAYS=14;
 const snTrk=(ev,p)=>{try{track(ev,p)}catch(_){}};

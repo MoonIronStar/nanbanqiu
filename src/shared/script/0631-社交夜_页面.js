@@ -73,8 +73,8 @@ function snOn(off){if(!NBQ_SOCIAL_ON)return[];if(!SN.busy&&snStale())setTimeout(
 // 当天的 Club Social。默认：这天没有球友局才露两场，有球友局只留标题；「收起」= 一场都不露；手动展开 / 收起按天记
 function snGroupHTML(off,list,draw){const p=snPickRows(list),key=snDateAt(snClock(),off),set=SN.fold.get(key);
   const busy=api.list().some(c=>dOff(c.start)===off&&!c.past),shown=set===true?p.rows:set===false||busy?[]:p.peek,all=shown.length===p.rows.length;
-  const hd=shown.length?snHoliday(key):null,label=all?'收起':shown.length?(p.hidden?'另外 '+p.hidden+' 家':'另外 '+(p.rows.length-shown.length)+' 场'):'展开';
-  return `<div class="csn-hd"><b>Club Social</b><span>${p.clubs} 家${snFiltered()?' · 不受筛选影响':''}</span></div>${hd&&hd.school?`<p class="csn-holline">${SN_HOLIC}<span>学校假期到 ${snMD(hd.school)}，场次可能有变</span></p>`:''}${shown.map(draw).join('')}<button class="morebtn csn-more" data-csn-fold="${key}" aria-expanded="${all}">${label}<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>`}
+  const hd=shown.length?snHoliday(key):null,label=all?'收起':shown.length?'另外 '+(p.rows.length-shown.length)+' 场':'展开';
+  return `<div class="csn-hd"><b>Club Social</b><span>${p.rows.length} 场${snFiltered()?' · 不受筛选影响':''}</span></div>${hd&&hd.school?`<p class="csn-holline">${SN_HOLIC}<span>学校假期到 ${snMD(hd.school)}，场次可能有变</span></p>`:''}${shown.map(draw).join('')}<button class="morebtn csn-more" data-csn-fold="${key}" aria-expanded="${all}">${label}<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>`}
 // 一行 / 一张卡上的字：俱乐部名、第二行（快开始 · 距离 · 例外标签）、费用
 function snText(o){const{x,c}=o,v=x.venue||{},now=x.date===c.today?snTag(x,c.now):'';
   return{name:snName(v),now,fee:snGroup(x)!=='go'&&x.fee_visitor==null?'':snFee(x),

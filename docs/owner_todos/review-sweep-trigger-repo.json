@@ -1,0 +1,1 @@
+{"id":"review-sweep-trigger-repo","title":"claude.ai/code 的定时任务「南伴球复核巡检（所有者侧）」（trig_015FRVWpdaZAufhcDv2SXYku）：编辑里把仓库 MoonIronStar/nanbanqiu 加进任务的仓库来源（任务已启用，不要重建）。12-27 首次运行因读 GitHub API 返回 403 一个 PR 都没复核，任务列表仍显示成功。加完手动运行一次，看它能读到待复核队列","blocks":"所有者侧每日自动 AI 复核一直空跑","who":"owner"}
