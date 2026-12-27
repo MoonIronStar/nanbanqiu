@@ -11,7 +11,9 @@ case "$TAG" in 交接*) printf '%s' "$BODY" | grep -q "预览" || echo "ℹ️ �
 H=$(printf '%s' "$BODY" | sha1sum | cut -c1-6); KEY="nbq-say:$TAG:$SHA:$H"
 if gh api --paginate "repos/$R/issues/$N/comments?per_page=100" --jq '.[].body' | grep -qF "<!-- $KEY -->"; then echo "已经说过（${KEY}），不重复发"; exit 0; fi
 # 12-14（#1398 ⑤）：发出前补证据——#编号后补标题和状态、提到上线 / 部署就附发布标记（tools/lib/say_evidence.mjs）。去重哈希用补之前的正文；补失败就原样发
-BODY=$(printf '%s' "$BODY" | node "$(dirname "$0")/lib/say_evidence.mjs" 2>/dev/null) || true; [ -n "$BODY" ] || BODY="$4"
+# 12-26：同一步再做两件——问所有者就自动查待办附一行、正文里的地址逐个核对（对不上分支 / 404 → 退出 3 不发，确认没错用 NBQ_URL_OK=1）
+NB=$(printf '%s' "$BODY" | node "$(dirname "$0")/lib/say_evidence.mjs" --strict) && rc=0 || rc=$?
+[ "$rc" != 3 ] || exit 3; [ "$rc" != 0 ] || [ -z "$NB" ] || BODY="$NB"
 HEAD1="【$TAG$([ "$SHA" = - ] || echo " $SHA")】"
 gh api -X POST "repos/$R/issues/$N/comments" -f body="<!-- $KEY -->
 $HEAD1 $BODY" --jq .html_url

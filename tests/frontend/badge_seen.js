@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 徽章「庆祝过」刷新后不再重复弹（真实模式记在本机；11-04 你发现：点了收下 / 分享，刷新后「首场」又出现）
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
