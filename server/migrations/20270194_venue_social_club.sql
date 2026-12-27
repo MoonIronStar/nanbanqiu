@@ -17,7 +17,8 @@ create or replace function social_register_sources(p_venue uuid) returns void la
    where v.id = p_venue and u.url is not null and char_length(u.url) <= 500 and social_url_official(u.url)
      and exists (select 1 from venue_sessions s where s.venue_id = v.id and s.status <> 'ended')
   on conflict (venue_id, url) where url is not null do nothing $$;
-update venue_sources set kind = 'council' where kind = 'club_site' and social_url_gov(url);
+-- 条件和 social_url_gov 相同，直接写出来：调本批新建的函数会让执行前备份变成整库
+update venue_sources set kind = 'council' where kind = 'club_site' and url ~* '^https?://([^/?#]*\.)?gov\.au\.?(:[0-9]+)?([/?#]|$)';
 
 create or replace function svc_social_club_report(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
 declare x venue_sources; v venues; n int := 0; f record; run text := p->>'run';

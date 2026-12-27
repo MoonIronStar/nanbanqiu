@@ -147,6 +147,10 @@ try {
   await q(`update venues set contact_phone = null, website_url = null, social_url = null where id=$1`, [V1]);
   await q(`delete from venue_sources where venue_id=$1 and url in ('https://alpha-club.example.org', 'https://facebook.com/alphaclub')`, [V1]);
 
+  // 迁移里的补登记（触发器没经过的存量球场）
+  await q(`delete from venue_sources where venue_id = $1 and url like 'https://alpha-club%'`, [V1]);
+  const em = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270193_venue_social_channels.sql'));
+  T('迁移补登记现有球场的官网', !em.length && (await srcs(V1)).some(x => x.url === 'https://alpha-club.example.org' && x.kind === 'club_site'), em.slice(0, 3));
   // ---- 座机补全 ----
   r = await rep({ status: 'ok', hash: H('c'), facts: ['Friday 7pm social'], phone: '0412 345 678' });
   T('手机号一律不要', r.ok && (await pend()).length === 0, await pend());
