@@ -329,7 +329,12 @@ async function run(web) {
   const place = await pg.evaluate(() => { const e = document.querySelector(avWebShell() ? '#colR .pass-place' : '#dBody .pass-place'); return e && { t: e.textContent, href: e.getAttribute('href') } });
   t('详情：场地待定、没有地图链接', !!place && /场地待定.*还没订场/.test(place.t) && !place.href, place);
   t('详情：发起人有「订的就是 …」', /订的就是 /.test(await txt('.av-booked') || ''), await txt('.av-booked'));
+  const edits = [];   // 改球局走服务器：记下发了什么；写完的重读在这里当作「服务器已改好」
+  await pg.route('https://nanbanqiu.app/api/games/*', r => { edits.push([r.request().method(), r.request().url().split('/').pop(), r.request().postDataJSON()]); return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }) });
+  await pg.evaluate(g => { nbqRefresh = async () => { GAMES.find(x => x.id === g).note = ''; return true } }, hid);
   await click('.av-booked [data-av="booked"]'); await pg.settle(600);
+  t('确认场地：发给服务器的是清掉占位说明', JSON.stringify(edits) === JSON.stringify([['PATCH', hid, { note: '' }]]), edits);
+  await pg.evaluate(() => { nbqRefresh = async () => false });
   t('确认后场名回来', await pg.evaluate(g => { const c = V(GAMES.find(x => x.id === g)); return !c.v.tbd && c.v.short !== '场地待定' }, hid));
   t('确认后按钮消失', !(await pg.$('.av-booked')));
   await pg.evaluate(() => { TBDG.host_id = H0; typeof closeDetail === 'function' && UI.detail && closeDetail() }); await pg.settle(300);
