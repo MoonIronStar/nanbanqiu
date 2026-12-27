@@ -91,6 +91,7 @@ export function landNote(cmd, ctx) {
 export function bigReadBlock(tool, inp, size) {
   if (tool !== 'Read' || !inp) return null;
   // 11-22：读一张 600KB 的图 = 以后每一轮都重带它（每日球局海报会话读了几十张）→ 大图拦下，读预览图 / 拼图
+  if (/-看\.jpe?g$/i.test(inp.file_path || '') && size > BIGIMG()) return `${path.basename(inp.file_path)} 有 ${Math.round(size / 1024)}KB：已经是预览图但仍超限。再缩一档再读：python3 -c "from PIL import Image;i=Image.open('原图');i.thumbnail((400,540));i.convert('RGB').save('/tmp/小看.jpg',quality=70)"。`;
   if (/\.(png|jpe?g|gif|webp)$/i.test(inp.file_path || '')) return size > BIGIMG() ? `${path.basename(inp.file_path)} 有 ${Math.round(size / 1024)}KB：别读原图。看效果读同目录的「-看.jpg」预览（540 宽）或拼图；没有就先缩：python3 -c "from PIL import Image;i=Image.open('原图');i.thumbnail((540,720));i.save('/tmp/看.jpg',quality=80)"。真要看细节用 PIL 裁一小块再读。` : null;
   if (inp.limit || inp.offset || /\.pdf$/i.test(inp.file_path || '') || !(size > BIGREAD())) return null;
   return `${path.basename(inp.file_path)} 有 ${Math.round(size / 1024)}KB：别整读。先 grep 定位，再用 offset / limit 读相关几十行。`;
@@ -203,4 +204,4 @@ export function postLedger(input, { dir = os.tmpdir(), run = spawnSync, now = Da
   return null;
 }
 // 开会话时自动注入的常驻规矩（不放 CLAUDE.md，不占规则预算；每个会话、每个人拉到仓库就得到同一份；协作者 #346）
-export const START_NOTE = '省 token 常驻规矩：①授权前置——被点名的任务按交接一路做到合并，只在红线 / 单向门才停，不以「要我开始吗/是否继续」收尾；②等复核或等 CI 的 PR：推完就结束本轮，不订阅、不设兜底唤醒；③一件事一个会话，合并或交接后换新会话；④查状态只用 pr_state.sh / ci_wait.sh / pr_merge.sh --check。';
+export const START_NOTE = '省 token 常驻规矩：①授权前置——被点名的任务按交接一路做到合并，只在红线 / 单向门才停，不以「要我开始吗/是否继续」收尾；②等复核或等 CI 的 PR：推完就结束本轮，不订阅、不设兜底唤醒；③一件事一个会话，合并或交接后换新会话；④查状态只用 pr_state.sh / ci_wait.sh / pr_merge.sh --check；列 PR / Issue 用 gh api REST，别写 gh pr|issue view|list，也别手写 sleep 轮询（会被拦，白费一轮）。';
