@@ -130,7 +130,9 @@ const inputKit = pg => {
       const old = await pg.evaluate(g => { const x = GAMES.find(y => y.id === g), v = x.venue_id; VEN.moved = { ...VEN[v], id: 'moved', short: 'Moved Courts', name: 'Moved Courts' }; x.venue_id = 'moved'; return v }, G1);
       await pg.evaluate(() => nbqChatLive()); await until(() => hd().then(t => /Moved Courts/.test(t)));
       T(tag('开着球局聊天、没有新消息：换了场地，标题行跟着换'), /Moved Courts/.test(await hd()), await hd());
-      await pg.evaluate(([g, v]) => { GAMES.find(y => y.id === g).venue_id = v; delete VEN.moved }, [G1, old]) }
+      await pg.evaluate(([g, v]) => { GAMES.find(y => y.id === g).venue_id = v; delete VEN.moved }, [G1, old])
+      const err = await pg.evaluate(async g => { const i = GAMES.findIndex(y => y.id === g), [x] = GAMES.splice(i, 1); try { await nbqChatLive(); return '' } catch (e) { return String(e) } finally { GAMES.splice(i, 0, x) } }, G1);
+      T(tag('开着球局聊天、球局已不在本机列表：轮询不报错'), err === '', err) }
     // #1021：等网络时换了会话 / 关了聊天，晚到的返回只更新数据和列表，不切画面、不动输入框、不标已读
     { const th = () => pg.evaluate(() => { const e = document.querySelector('#mbg.show .cx-th') || (document.querySelector('#sbg.show') && document.querySelector('#sheet .cx-th')); return e ? e.dataset.t : null });
       const open = async t => { await pg.evaluate(t => openThread(t), t); await until(() => th().then(x => x === t)); await pg.settle(500) };

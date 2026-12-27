@@ -541,7 +541,7 @@ async function nbqSendMsg(t,text,typed){const k='msg'+t.id;if(NBQ_BUSY.has(k))re
 // 开着会话时读新消息；有新的就原地刷新（cxDraw 不动输入框）。返回时已换会话 / 关了聊天：只更新列表，不标已读（#1021）
 async function nbqChatLive(){if(!NBQ_NET||!ME||!CXCUR||document.visibilityState!=='visible')return;const t=THREADS.find(x=>x.id===CXCUR);if(!t||t.tmp||!cxOn(t.id))return;
   if(!await nbqLoadMsgs(t)){   // 没有新消息：标题行可能过期（对方定了场地 / 改了时间，数据已刷新但开着的聊天没重画）
-    const b=ME&&cxOn(t.id)&&document.querySelector(`.cx-th[data-t="${t.id}"] .cx-hd b`);if(b&&b.textContent!==cxTitle(t))cxPatch(t);return}
+    const b=ME&&cxOn(t.id)&&(t.type==='dm'||GAMES.some(g=>g.id===t.game_id))&&document.querySelector(`.cx-th[data-t="${t.id}"] .cx-hd b`);if(b&&b.textContent!==cxTitle(t))cxPatch(t);return}
   if(!ME)return;if(!cxOn(t.id)){cxSync();return}
   NBQ_NET.post('/api/threads/'+t.id+'/read');cxDraw(t.id)}
 
