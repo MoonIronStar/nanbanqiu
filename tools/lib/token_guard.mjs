@@ -30,7 +30,7 @@ export function pollingBlock(cmd) {
   if (/\b(while|until)\b[\s\S]*\b(sleep|gh|curl)\b[\s\S]*\bdone\b/.test(cmd) || /\bsleep\s+\d+[\s\S]*\bgh\s+(api|run)\b/.test(cmd) || /\bgh\s+(api|run)\b[\s\S]*\bsleep\s+\d+/.test(cmd)) return '别手写轮询循环：等 CI 用 `bash tools/ci_wait.sh [提交号|PR号]`；有 PR 订阅就推完结束本轮，事件会唤醒你。';
   return null;
 }
-// ①f gh 直调有现成脚本的高频项 → 只提示不拦（12-09，#1103 第 2 项；本机 7 天 Bash 7024 次里一段命令以 gh 开头的 1821 次，读 PR 详情 312 次、其中不带 --jq 整份 JSON 110 次，读 CI 运行约 170 次）
+// ①f gh 直调有现成脚本的高频项 → 拦一次（12-09 影子提示，#1103 第 2 项实测没降，12-27 升级；本机 7 天 Bash 7024 次里一段命令以 gh 开头的 1821 次，读 PR 详情 312 次、其中不带 --jq 整份 JSON 110 次，读 CI 运行约 170 次）
 //   写操作（-X / -f / -F / --input）、取 PR 文件列表 / 评论 / 正文、看失败日志（--log）放行；同一会话同一种只提示一次（见 preDecision）
 export function ghDirectNote(cmd) {
   if (typeof cmd !== 'string' || process.env.NBQ_GHDIRECT === '0') return null;
@@ -105,8 +105,8 @@ export function preDecision(input) {
     const r = pollingBlock(inp.command); if (r) return deny('poll', r); const root = process.env.CLAUDE_PROJECT_DIR || process.cwd(), h = noHelpBlock(inp.command, root) || prBodyBlock(inp.command, root); if (h) return deny('poll', h);
     const q = prBodyBlock(inp.command, root, null, { loose: true }); if (q) return hint('prgap', q + '（影子：这次只提示不拦）');   // 12-09 #1103 4e 三处漏口
     const n = landNote(inp.command, input.transcript_path ? ctxNowOf(input.transcript_path) : 0); if (n && !once(input, 'land')) return hint('landctx', n);
-    const g = ghDirectNote(inp.command); if (!g || once(input, 'gh-' + g.k)) return null;   // 影子：只提示不拦（additionalContext），同会话同种一次
-    return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `[nbq:ghdirect] ${g.r}（只提示；NBQ_GHDIRECT=0 可关）` } };
+    const g = ghDirectNote(inp.command); if (!g || once(input, 'gh-' + g.k)) return null;   // 12-27 影子没降 → 升级成拦（#1103 4b）：同会话同种只拦第一次，确实要原始数据就再调一次，不会死锁
+    return deny('ghdirect', g.r + '（只拦这一次：确实要原始数据，再跑一次即放行；NBQ_GHDIRECT=0 可关）');
   }
   if (tool === 'Read') { let size = 0; try { size = fs.statSync(inp.file_path).size } catch { } const r = bigReadBlock(tool, inp, size); return r ? deny('bigread', r) : null }
   if (WAKE.test(String(tool))) {   // 只拦第一次（协作者 #346 的设计：用户明确要就再调一次放行，不会死锁）；命中数进台账，由周体检判这样够不够
@@ -152,7 +152,7 @@ export const LEDGER_ISSUE = 349, HIT_KINDS = ['long', 'edits', 'poll', 'wake', '
 // 11-29（#879）改口径：以前全文匹配标签，读源码 / 文档、记录里的副本也计数（虚高，此日之前的 hits= / blocks= 不可比）。现在只认三处：
 //   钩子拒绝 = is_error 的工具结果以拒绝信息开头；Stop 提醒 = isMeta 的「Stop hook …」消息里「· [nbq:种类]」行；
 //   脚本闸门 = Bash 输出里以脚本实际打印格式出现的行（新增闸门照这个格式写，单测按脚本里的闸门名核对）
-const DENIED = /^(?:PreToolUse:\S+ hook (?:blocking )?error[^\n]*?)?\[nbq:(poll|wake|bigread)\]/, STOPPED = /^· \[nbq:(long|edits|ask)\]/gm;
+const DENIED = /^(?:PreToolUse:\S+ hook (?:blocking )?error[^\n]*?)?\[nbq:(poll|wake|bigread|ghdirect)\]/, STOPPED = /^· \[nbq:(long|edits|ask)\]/gm;
 const PRINTED = [/^\s*(?:推送被拦下|提交被拦下|提醒|❌ |⚠️ )\[nbq:(?:block|warn):([\w-]+)\]/, /^\s*(?:如果这个 PR 就是你这个会话开的|→ 有没满足的项，没有合并|doc_budget: \d+ 份文档).*\[nbq:block:([\w-]+)\]\s*$/];
 const textOf = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => typeof x === 'string' ? x : x?.text || '').join('\n') : '';
 export function gateHitsOf(jsonl) {
