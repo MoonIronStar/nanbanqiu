@@ -4,7 +4,7 @@ from lib import *
 
 META = dict(id=296, slug='ink-new-year', title='新年新气象', lines=['新年新气象', '二〇二七，球场见。'],
             style=['水墨', '节令'], tone='浅色', demo=False,
-            concept='水墨里的墨尔本新年清晨：长街通向朝阳，两旁是洋楼、电车和新绿的梧桐，热气球与群鸟向上；街心球场上有人跃起发球。',
+            concept='山水立意的新年清晨：大山云雾间红日升起，一条大道蜿蜒通向城市；路旁山间平台上两个人正在打球。',
             use='元旦 / 新年祝福，朋友圈与小红书')
 
 # 书法标题字形轮廓：Ma Shan Zheng（SIL OFL），只嵌用到的字
@@ -134,37 +134,6 @@ def blob(cx, cy, rx, ry, n=18, j=.35):
              cy + math.sin(i / n * 6.283) * ry * random.uniform(1 - j, 1 + j)) for i in range(n)]
 
 
-def ridge(x0, x1, base, h, step=46):
-    pts, x = [(x0, base)], x0
-    while x < x1:
-        pts.append((x, base - h * (.35 + .65 * abs(math.sin(x * .006 + 1.3))) * random.uniform(.75, 1)))
-        x += step * random.uniform(.6, 1.3)
-    return pts + [(x1, base - h * .3), (x1, base + 60), (x0, base + 60)]
-
-
-def leaves(p, cx, cy, rx, ry, n, col, a, size=9):
-    """一簇垂叶（桉树）：细长叶片向下披。"""
-    def f(d, S):
-        for _ in range(n):
-            r, t = random.random() ** .6, random.uniform(0, 6.283)
-            x, y = cx + math.cos(t) * r * rx, cy + math.sin(t) * r * ry
-            L, ang = size * random.uniform(.7, 1.7), math.pi / 2 + random.uniform(-.75, .75)
-            ex, ey = math.cos(ang) * L, math.sin(ang) * L
-            px, py = -ey * .17, ex * .17
-            d.polygon([(v * S) for q in ((x, y), (x + ex * .5 + px, y + ey * .5 + py), (x + ex, y + ey),
-                                         (x + ex * .5 - px, y + ey * .5 - py)) for v in q], fill=random.randint(120, 255))
-    p.strokes(f, col, a, blur=.6)
-
-
-HZ, F, CAM = 650, 1200, 7.0
-MOSS, JADE, OCHRE, BRICK = (86, 128, 92), (58, 130, 122), (176, 128, 74), (170, 92, 70)
-
-
-def pt(x, y, z):
-    """世界坐标（米：横向、高度、纵深）→ 画面。"""
-    return 540 + F * x / z, HZ + F * (CAM - y) / z
-
-
 def lines(p, segs, col, a, blur=.35, dry=0.0):
     """segs: [(点列, 起笔宽, 收笔宽)]"""
     p.strokes(lambda d, S: [brush(d, pts, w0, w1) for pts, w0, w1 in segs], col, a, blur=blur, dry=dry)
@@ -189,188 +158,6 @@ def cover(p, fn, col=PAPER, a=1.0, blur=.5):
     reg = p.img[box[1]:box[3], box[0]:box[2]]
     reg *= 1 - k
     reg += np.array(col, np.float32) * k
-
-
-def mist(p, cx, cy, rx, ry, a=.9, blur=16):
-    cover(p, lambda d, S: d.ellipse([(cx - rx) * S, (cy - ry) * S, (cx + rx) * S, (cy + ry) * S], fill=255), PAPER, a, blur)
-
-
-def skyline(p):
-    """远处的墨尔本：中间敞开迎日，两侧高楼渐起，脚下化进晨雾。"""
-    for x, w, h, a, kind in ((-10, 62, 150, .24, 0), (60, 40, 236, .3, 1), (108, 56, 122, .2, 0), (172, 34, 196, .26, 2), (214, 50, 96, .18, 0),
-                             (276, 30, 138, .2, 1), (318, 44, 74, .15, 0), (372, 24, 98, .14, 2), (684, 28, 104, .14, 0), (724, 36, 168, .22, 2),
-                             (772, 48, 92, .18, 0), (832, 30, 262, .32, 3), (874, 52, 148, .22, 1), (938, 36, 212, .28, 0), (986, 60, 118, .2, 2), (1052, 44, 180, .26, 1)):
-        b = HZ + 8
-        top = ([(0, 0), (1, 0)], [(0, 12), (.62, -8), (1, 4)], [(0, 0), (.3, 0), (.3, -18), (.72, -18), (.72, 0), (1, 0)], [(0, 14), (1, -14)])[kind]
-        p.wash([(x + w * u, b - h + v) for u, v in top] + [(x + w, b), (x, b)], (62, 86, 112), a * 1.2, rough=2.5, fine=1.5, blur=.8, edge=.8, mott=.5, bot=(b - h * .5, b + 4))
-        lines(p, [([(x + w * k, b - h + 20), (x + w * k, b - h * .3)], 1.2, .3) for k in (.3, .62)], BLUE, a * .7, blur=.5)
-    # 艺术中心尖塔
-    lines(p, [(bez((236, 652), (262, 590), (266, 520), (268, 408)), 7, .8), (bez((300, 652), (274, 590), (270, 520), (268, 408)), 7, .8),
-              ([(252, 610), (284, 610)], 2, 2), ([(258, 566), (278, 566)], 1.6, 1.6), ([(268, 420), (268, 392)], 1.2, .4)], INK, .5)
-    mist(p, 250, 664, 330, 20)
-    mist(p, 860, 664, 300, 20)
-
-
-def quad(x, z0, z1, y0, y1):
-    """沿街立面上的四边形（x 固定，纵深 z0..z1，高 y0..y1）。"""
-    return [pt(x, y0, z0), pt(x, y0, z1), pt(x, y1, z1), pt(x, y1, z0)]
-
-
-def terraces(p, side):
-    """街两旁的维多利亚洋楼：女儿墙、拱窗、铁花门廊、斜篷。"""
-    x = side * 15.0
-    z = 200.0
-    tints = (OCHRE, BRICK, BLUE, (150, 140, 120), JADE)
-    i = random.randint(0, 4)
-    while z > 25:
-        z0 = max(22, z - random.uniform(7, 10))
-        h = random.uniform(7.5, 11.5)
-        near = min(1, 34 / z0)
-        cover(p, lambda d, S: d.polygon([(u * S, v * S) for u, v in quad(x, z0, z - .25, 0, h)], fill=255), PAPER, 1, .6)
-        p.wash(quad(x, z0, z - .25, 0, h), tints[i % 5], .1 + .16 * near, rough=3, fine=2, blur=1, edge=1.0, mott=.6)
-        i += 1
-        outline = []
-        w = max(.7, 70 / z0)
-        for y, k in ((h, 1.0), (h - .7, .6), (4.2, .5), (0, .7)):
-            outline.append(([pt(x, y, z0), pt(x, y, z - .25)], w * k * 1.6, w * k))
-        outline += [([pt(x, 0, z0), pt(x, h + .3, z0)], w * 1.3, w), ([pt(x, 0, z - .25), pt(x, h, z - .25)], w, w * .8)]
-        lines(p, outline, INK, .25 + .55 * near)
-        # 女儿墙上的小山墙
-        mz = (z0 + z) / 2
-        crest = [pt(x, h, mz + 1.6), pt(x, h + .45, mz + .9), pt(x, h + 1.0, mz), pt(x, h + .45, mz - .9), pt(x, h, mz - 1.6)]
-        p.wash(crest, tints[i % 5], .3 + .3 * near, rough=1, fine=1, blur=.5, edge=.8)
-        lines(p, [(crest, w, w)], INK, .25 + .5 * near)
-        # 二楼拱窗
-        n = 3
-        for k in range(n):
-            a = z0 + (z - z0) * (k + .26) / n
-            b = z0 + (z - z0) * (k + .72) / n
-            q = [pt(x, 5.0, a), pt(x, 5.0, b)] + bez(pt(x, h - 2.1, b), pt(x, h - 1.0, b), pt(x, h - 1.0, a), pt(x, h - 2.1, a), 14)
-            p.wash(q, BLUE, .34 + .3 * near, rough=1, fine=.8, blur=.5, edge=.6, mott=.4)
-        # 门廊：斜篷与细柱、铁花
-        sx = side * 13.1
-        p.wash([pt(x, 4.3, z0), pt(x, 4.3, z - .25), pt(sx, 3.3, z - .25), pt(sx, 3.3, z0)], (JADE, BRICK, INK)[i % 3], .3 + .3 * near, rough=1.5, fine=1, blur=.6, edge=.8)
-        lines(p, [([pt(sx, 0, z0 + .2), pt(sx, 3.3, z0 + .2)], w, w), ([pt(sx, 0, mz), pt(sx, 3.3, mz)], w, w), ([pt(sx, 3.3, z0), pt(sx, 3.3, z - .25)], w, w)], INK, .25 + .5 * near)
-        for k in range(1, 12):
-            zz = z0 + (z - z0) * k / 12
-            lines(p, [(bez(pt(sx, 3.3, zz + .35), pt(sx, 2.7, zz + .2), pt(sx, 2.7, zz - .2), pt(sx, 3.3, zz - .35), 10), w * .6, w * .6)], INK, .15 + .3 * near)
-        z = z0
-
-
-def flinders(p, cx=146, base=836, k=1.62):
-    """弗林德斯街车站：铜绿穹顶、大拱门、圆钟、赭黄墙，一眼认出是墨尔本。"""
-    Q = lambda dx, dy: (cx + dx * k, base - dy * k)
-    cover(p, lambda d, S: d.polygon([(u * S, v * S) for u, v in (Q(-64, 106), Q(68, 106), Q(68, 0), Q(-64, 0))], fill=255), PAPER, 1, .8)
-    p.wash([Q(-62, 104), Q(66, 104), Q(66, 0), Q(-62, 0)], OCHRE, .66, rough=2, fine=1.5, blur=.7, edge=1.0, mott=.5)
-    for dy in (104, 84):
-        p.wash([Q(-66, dy + 4), Q(70, dy + 4), Q(70, dy - 3), Q(-66, dy - 3)], BRICK, .6, rough=1, fine=1, blur=.4)
-    dome = bez(Q(-42, 108), Q(-44, 176), Q(44, 176), Q(42, 108), 30)
-    p.wash(dome, JADE, .75, rough=1.5, fine=1, blur=.6, edge=.9)
-    lines(p, [(dome, 3, 3), ([Q(-66, 108), Q(70, 108)], 4.6, 4), ([Q(0, 158), Q(0, 192)], 4, .8),
-              (bez(Q(-18, 108), Q(-22, 150), Q(-6, 156), Q(0, 158), 16), 1.8, 1.2), (bez(Q(18, 108), Q(22, 150), Q(6, 156), Q(0, 158), 16), 1.8, 1.2),
-              ([Q(-62, 104), Q(-62, 0)], 3.4, 2), ([Q(66, 104), Q(66, 0)], 3.4, 2), ([Q(-66, 0), Q(70, 0)], 3, 3)], INK, .8)
-    arch = [Q(-30, 0)] + bez(Q(-30, 40), Q(-30, 92), Q(30, 92), Q(30, 40), 24) + [Q(30, 0)]
-    p.wash(arch, INK, .34, rough=1, fine=.8, blur=.5, edge=.8)
-    lines(p, [(arch, 3.6, 3.6)] + [([Q(0, 40), Q(math.cos(a) * 29, 40 + math.sin(a) * 36)], 1.2, 1) for a in (.45, 1.05, 1.57, 2.09, 2.69)], INK, .7)
-    c = Q(0, 90)
-    cover(p, lambda d, S: d.ellipse([(c[0] - 14) * S, (c[1] - 14) * S, (c[0] + 14) * S, (c[1] + 14) * S], fill=255))
-    lines(p, [(blob(c[0], c[1], 14, 14, 32, 0) + [(c[0] + 14, c[1])], 2.2, 2.2), ([c, (c[0], c[1] - 10)], 2, 1), ([c, (c[0] + 7, c[1] + 2)], 2, 1.4)], INK, .9)
-    for dx in (-52, -41, 41, 52):
-        p.wash([Q(dx - 4, 8), Q(dx - 4, 56), Q(dx, 63), Q(dx + 4, 56), Q(dx + 4, 8)], INK, .5, rough=.6, fine=.6, blur=.4)
-
-
-def tree(p, x, z):
-    """街边梧桐：浓淡两层新绿，枝条向上舒展。"""
-    bx, by = pt(x, 0, z)
-    h = F * 8.8 / z
-    near = min(1, 34 / z)
-    top = by - h
-    trunk = bez((bx, by), (bx - h * .02, by - h * .25), (bx + h * .03, by - h * .4), (bx, by - h * .55), 24)
-    lines(p, [(trunk, max(1.2, h * .034), max(.8, h * .018))] + [(bez((bx, by - h * f), (bx + h * dx * .3, by - h * (f + .08)), (bx + h * dx * .7, by - h * (f + .14)), (bx + h * dx, by - h * (f + .26)), 16),
-              max(1, h * .016), .5) for f, dx in ((.34, -.2), (.42, .2), (.5, -.12), (.54, .08))], INK, .35 + .5 * near)
-    for dx, dy, r, col, a in ((-.14, .76, .18, (112, 160, 76), .42), (.14, .74, .17, JADE, .3), (0, .9, .2, (138, 178, 70), .46), (-.04, .68, .14, (176, 188, 60), .42)):
-        p.wash(blob(bx + h * dx, by - h * dy, h * r, h * r * .78), col, a * (.55 + .45 * near), rough=12, fine=7, blur=1.6, edge=.7, mott=.7)
-
-    def dabs(d, S):
-        for _ in range(int(40 + h * .7)):
-            t, r = random.uniform(0, 6.283), random.random() ** .55
-            lx, ly = bx + math.cos(t) * r * h * .3, by - h * .77 + math.sin(t) * r * h * .24
-            rx = h * random.uniform(.009, .021)
-            d.ellipse([(lx - rx) * S, (ly - rx * .55) * S, (lx + rx) * S, (ly + rx * .55) * S], fill=random.randint(100, 235))
-    p.strokes(dabs, (52, 100, 56), .24 + .4 * near, blur=.4)
-
-
-def tram(p, x, z):
-    """墨尔本绿色有轨电车（迎面）。"""
-    w, h = 2.7, 3.4
-    q = lambda dx, y: pt(x + dx, y, z)
-    body = [q(-w / 2, .35), q(w / 2, .35), q(w / 2, h - .45), q(w / 2 - .35, h), q(-w / 2 + .35, h), q(-w / 2, h - .45)]
-    cover(p, lambda d, S: d.polygon([(u * S, v * S) for u, v in body], fill=255))
-    p.wash(body, (44, 100, 74), .9, rough=.8, fine=.8, blur=.4, edge=.5, mott=.2)
-    cover(p, lambda d, S: d.polygon([(u * S, v * S) for u, v in (q(-w / 2 + .15, 1.75), q(w / 2 - .15, 1.75), q(w / 2 - .25, 2.85), q(-w / 2 + .25, 2.85))], fill=255), (232, 226, 205))
-    u = F / z
-    lines(p, [([q(0, 1.75), q(0, 2.85)], u * .08, u * .08), ([q(-w / 2, 1.2), q(w / 2, 1.2)], u * .07, u * .07),
-              ([q(0, h), q(.7, h + 1.0)], u * .05, u * .04), ([q(-.4, h + 1.0), q(1.6, h + 1.0)], u * .03, u * .03)], INK, .75)
-    solid(p, [], INK, .85, ovals=[(*q(dx, .75), u * .11, u * .11) for dx in (-.85, .85)])
-
-
-def balloon(p, x, y, r, col):
-    """墨尔本清晨的热气球：往上走。"""
-    env = bez((x - r * .24, y + r * 1.05), (x - r * 1.5, y - r * .2), (x - r, y - r * 1.25), (x, y - r * 1.25), 24) + \
-        bez((x, y - r * 1.25), (x + r, y - r * 1.25), (x + r * 1.5, y - r * .2), (x + r * .24, y + r * 1.05), 24)
-    cover(p, lambda d, S: d.polygon([(u * S, v * S) for u, v in env], fill=255), (244, 236, 222))
-    p.wash(env, col, .72, rough=2, fine=1.5, blur=.7, edge=1.0, mott=.7)
-    lines(p, [(bez((x, y - r * 1.25), (x + k * r * 1.1, y - r * .9), (x + k * r * .9, y + r * .2), (x + k * r * .12, y + r * 1.05), 20), 1.2, .8) for k in (-.62, 0, .62)], INK, .3)
-    lines(p, [([(x - r * .2, y + r * 1.05), (x - r * .12, y + r * 1.5)], .9, .9), ([(x + r * .2, y + r * 1.05), (x + r * .12, y + r * 1.5)], .9, .9)], INK, .6)
-    solid(p, [[(x - r * .17, y + r * 1.48), (x + r * .17, y + r * 1.48), (x + r * .13, y + r * 1.72), (x - r * .13, y + r * 1.72)]], INK, .75)
-
-
-def court(p):
-    n, far = 15.7, 15.7 + 23.77
-    mid = (n + far) / 2
-    g = lambda x, z: pt(x, 0, z)
-    surf = [g(-7.3, 14.2), g(7.3, 14.2), g(7.3, far + 3), g(-7.3, far + 3)]
-    cover(p, lambda d, S: d.polygon([(u * S, v * S) for u, v in surf], fill=255), PAPER, .9, 3)
-    p.wash(surf, JADE, .2, rough=9, fine=4, blur=3, edge=.9, mott=.6)
-    p.wash([g(-5.49, n), g(5.49, n), g(5.49, far), g(-5.49, far)], (44, 112, 122), .42, rough=3, fine=2, blur=1, edge=.8, mott=.4)
-
-    def paint_lines(d, S):
-        def band(x0, z0, x1, z1, w=.075):
-            if x0 == x1:
-                q = [g(x0 - w / 2, z0), g(x0 + w / 2, z0), g(x1 + w / 2, z1), g(x1 - w / 2, z1)]
-            else:
-                q = [g(x0, z0 - w), g(x1, z0 - w), g(x1, z0 + w), g(x0, z0 + w)]
-            d.polygon([(u * S, v * S) for u, v in q], fill=255)
-        for x in (-5.45, -4.115, 4.115, 5.45):
-            band(x, n, x, far)
-        band(-5.49, n, 5.49, n, .1), band(-5.49, far, 5.49, far)
-        for z in (mid - 6.4, mid + 6.4):
-            band(-4.115, z, 4.115, z)
-        band(0, mid - 6.4, 0, mid + 6.4)
-        band(0, n, 0, n + .4), band(0, far - .4, 0, far)
-    cover(p, paint_lines, (250, 248, 240), .97, .35)
-    # 球网：网柱在双打线外 0.914 米，两端 1.07、中间 0.914，白网带与中心带
-    top = [pt(-6.4 + 12.8 * i / 64, .914 + .156 * ((i - 32) / 32) ** 2, mid) for i in range(65)]
-    foot = [pt(-6.4 + 12.8 * i / 64, .05, mid) for i in range(65)]
-
-    def mesh(d, S):
-        for i in range(0, 65):
-            for k in (0, .5):
-                if i + k <= 64:
-                    x = -6.4 + 12.8 * (i + k) / 64
-                    h = .914 + .156 * (x / 6.4) ** 2
-                    d.line([tuple(v * S for v in pt(x, .05, mid)), tuple(v * S for v in pt(x, h, mid))], fill=150, width=2)
-        for j in range(1, 8):
-            d.line([(u * S, (b[1] + (v - b[1]) * j / 8) * S) for (u, v), b in zip(top, foot)], fill=150, width=2)
-    p.wash(top + foot[::-1], INK, .1, rough=0, fine=0, blur=.3, edge=0, mott=0)
-    p.strokes(mesh, INK, .72, blur=.2)
-    cover(p, lambda d, S: d.line([(u * S, v * S) for u, v in top], fill=255, width=int(5 * S), joint='curve'), (250, 248, 240), 1, .25)
-    cx = pt(0, 0, mid)
-    cover(p, lambda d, S: d.line([(cx[0] * S, pt(0, .914, mid)[1] * S), (cx[0] * S, cx[1] * S)], fill=255, width=int(4 * S)), (250, 248, 240), 1, .25)
-    p.strokes(lambda d, S: d.line([(u * S, (v + 2.8) * S) for u, v in top], fill=255, width=int(1.4 * S)), INK, .65, blur=.2)
-    for x in (-6.4, 6.4):
-        u = F / mid
-        solid(p, [[pt(x - .06, 0, mid), pt(x + .06, 0, mid), pt(x + .06, 1.13, mid), pt(x - .06, 1.13, mid)]], INK, .95, ovals=[(*pt(x, 1.13, mid), u * .08, u * .05)])
 
 
 def limb(a, b, wa, wb):
@@ -449,73 +236,232 @@ def person(p, x, y, H_, shirt, pose):
         racket(p, P(.045, .53), -152, H_ * .4)
 
 
+def ridge_line(x0, x1, peaks, seed, rough=1.0):
+    """山脊线：若干主峰（x, y, 半宽）取最高者，再叠几层起伏。返回每个画布像素列的 y（2 倍坐标）。"""
+    r = np.random.default_rng(seed)
+    xs = np.arange(CW) / S
+    y = np.full(CW, 2000.0)
+    for px, py, hw in peaks:
+        t = np.abs(xs - px) / hw
+        y = np.minimum(y, py + (t ** 1.15) * 230)
+    for cell, amp in ((90, 17), (34, 8), (11, 3.4), (4, 1.3)):
+        k = r.random(int(W / cell) + 3) * 2 - 1
+        y = y + np.interp(xs, np.arange(len(k)) * cell, k) * amp * rough
+    y[(xs < x0) | (xs > x1)] = 2000
+    return y * S
+
+
+def mountain(p, ry, col, a, depth, foot, texture=.0, seed=1):
+    """一层山：脊上浓、向下化进云里；texture>0 加顺坡皴笔。"""
+    yy = p.yy
+    d = (yy - ry[None, :] - p.fy * 5 * S) / S
+    body = np.clip(d / 2.2, 0, 1) * np.exp(-np.clip(d, 0, None) / depth)
+    rim = np.exp(-np.clip(d, 0, None) / 9) * .42 * np.clip(d / 1.5, 0, 1)
+    v = (body * .88 + rim) * (1 + .55 * p.cloud + .2 * p.grain) * np.clip((foot - yy / S) / 90, 0, 1)
+    p.lay(np.clip(v, 0, 1), col, a, (0, 0, CW, CH))
+    if texture:
+        random.seed(seed)
+
+        def cun(dr, S_):
+            for _ in range(420):
+                x = random.uniform(0, W - 1)
+                y0 = ry[int(x * S)] / S + random.random() ** 1.7 * depth * 1.1
+                if y0 > foot - 50:
+                    continue
+                slope = max(-2.2, min(2.2, (ry[min(CW - 1, int((x + 14) * S))] - ry[max(0, int((x - 14) * S))]) / (28 * S)))
+                L = random.uniform(9, 30)
+                brush(dr, bez((x, y0), (x + L * .2, y0 + L * slope * .25), (x + L * .45, y0 + L * slope * .5 + 6), (x + L * .55, y0 + L * slope * .6 + 14), 12),
+                      random.uniform(2, 5), .4)
+        p.strokes(cun, col, texture, blur=.8, dry=.55)
+
+        def moss(dr, S_):
+            for _ in range(46):
+                x = random.uniform(4, W - 5)
+                y0 = ry[int(x * S)] / S + random.uniform(-1, 9)
+                if y0 > foot - 90:
+                    continue
+                for _ in range(random.randint(3, 11)):
+                    cx, cy = x + random.gauss(0, 9), y0 + random.gauss(0, 4)
+                    rx = random.uniform(1.4, 3.6)
+                    dr.ellipse([(cx - rx) * S, (cy - rx * .6) * S, (cx + rx) * S, (cy + rx * .6) * S], fill=random.randint(120, 255))
+        p.strokes(moss, INK, min(.85, texture * 1.5), blur=.5)
+
+
+def veil(p, cx, cy, rx, ry, a=.9, blur=20):
+    cover(p, lambda d, S_: d.ellipse([(cx - rx) * S_, (cy - ry) * S_, (cx + rx) * S_, (cy + ry) * S_], fill=255), PAPER, a, blur)
+
+
+def pine(p, x, y, h, lean=0.0, a=.9):
+    """松：斜干、层层平展的针叶。"""
+    trunk = bez((x, y), (x + lean * h * .1, y - h * .35), (x + lean * h * .5, y - h * .55), (x + lean * h * .55, y - h), 30)
+    lines(p, [(trunk, h * .07, h * .012)], INK, a, dry=.35)
+    for i, (f, w) in enumerate(((.5, .44), (.66, .36), (.8, .3), (.93, .2), (1.02, .11))):
+        tx, ty = trunk[min(30, int(f * 30))]
+        side = -1 if i % 2 else 1
+        cx, cy = tx + side * h * w * .35, ty - h * .01
+        lines(p, [(bez((tx, ty + h * .04), (tx + side * h * w * .2, ty), (cx, cy), (cx + side * h * w * .35, cy + h * .015), 14), h * .016, h * .004)], INK, a)
+
+        def needles(d, S_):
+            for _ in range(int(h * w * 2.4)):
+                nx = cx + random.uniform(-1, 1) * h * w * .75
+                ny = cy + random.gauss(0, h * .016) - (1 - ((nx - cx) / (h * w * .75)) ** 2) * h * .03
+                ang = random.uniform(-2.7, -.45)
+                L = h * random.uniform(.03, .065)
+                d.line([nx * S, ny * S, (nx + math.cos(ang) * L) * S, (ny + math.sin(ang) * L) * S], fill=random.randint(120, 255), width=2)
+        p.wash(blob(cx, cy - h * .02, h * w * .7, h * .045), BLUE, .3 * a, rough=7, fine=4, blur=2.5, edge=.3)
+        p.strokes(needles, (30, 48, 44), a, blur=.3)
+
+
+# 大道中线：从画面右下蜿蜒进云里
+ROAD = bez((905, 1300), (925, 1080), (560, 1040), (640, 930), 70) + bez((640, 930), (706, 846), (640, 792), (556, 748), 50)[1:]
+
+
+def road_at(y):
+    """(中线 x, 半宽)。越远越窄。"""
+    pts = sorted(ROAD, key=lambda q: q[1])
+    x = float(np.interp(y, [q[1] for q in pts], [q[0] for q in pts]))
+    return x, 4 + 150 * max(0, (y - 748) / 552) ** 1.45
+
+
+def road(p):
+    ys = [q[1] for q in ROAD]
+    left = [(road_at(y)[0] - road_at(y)[1], y) for y in ys]
+    right = [(road_at(y)[0] + road_at(y)[1], y) for y in ys]
+    poly_ = left + right[::-1]
+    cover(p, lambda d, S_: d.polygon([(x * S_, y * S_) for x, y in poly_], fill=255), (246, 240, 226), .96, 1.6)
+    p.wash(poly_, (206, 156, 96), .16, rough=3, fine=2, blur=2, edge=1.4, mott=.6)
+    for side in (left, right):
+        lines(p, [(side[:45], 3.6, 1.8), (side[44:90], 1.8, .9), (side[89:], .9, .3)], INK, .52, dry=.4)
+    # 电车双轨：贴着路中线，一路到远处
+    for k in (-.2, .1):
+        rail = [(road_at(y)[0] + road_at(y)[1] * k, y) for y in ys]
+        lines(p, [(rail[:60], 1.5, 1), (rail[59:], 1, .3)], INK, .32)
+    # 电车：在轨道上，朝城里开
+    y = 868
+    cx, hw = road_at(y)
+    cx -= hw * .05
+    w, h = hw * .5, hw * .62
+    body = [(cx - w / 2, y), (cx + w / 2, y), (cx + w / 2, y - h * .82), (cx + w * .34, y - h), (cx - w * .34, y - h), (cx - w / 2, y - h * .82)]
+    cover(p, lambda d, S_: d.polygon([(u * S_, v * S_) for u, v in body], fill=255), (52, 108, 82), 1, .5)
+    cover(p, lambda d, S_: d.rectangle([(cx - w * .36) * S_, (y - h * .74) * S_, (cx + w * .36) * S_, (y - h * .42) * S_], fill=255), (236, 228, 206), 1, .3)
+    lines(p, [([(cx, y - h * .74), (cx, y - h * .42)], 1.4, 1.4), (body + [body[0]], 1.3, 1.3), ([(cx, y - h), (cx + w * .2, y - h * 1.32)], 1, .8)], INK, .7)
+    # 行道树：沿两侧由近及远
+    random.seed(41)
+    for yy_ in (1010, 934, 884, 846, 816, 794, 776):
+        cx, hw = road_at(yy_)
+        for side in (-1, 1):
+            x, h = cx + side * (hw + 8 + hw * .12), 10 + hw * .9
+            lines(p, [([(x, yy_), (x + random.uniform(-2, 2), yy_ - h * .7)], max(1, h * .06), .6)], INK, .7)
+            p.wash(blob(x, yy_ - h * .76, h * .3, h * .32), random.choice((MOSS, JADE, (132, 166, 72))), .62, rough=h * .07, fine=3, blur=1.2, edge=1.0, mott=.8)
+
+
+def city(p):
+    """云里的墨尔本：几座高楼与尖塔，只露上半身。"""
+    for x, w, top in ((428, 20, 668), (454, 30, 636), (492, 18, 684), (604, 24, 652), (634, 16, 610), (656, 34, 674)):
+        p.wash([(x, top + 6), (x + w, top - 4), (x + w, 748), (x, 748)], (60, 84, 110), .42, rough=1.6, fine=1, blur=.7, edge=.7, mott=.4, bot=(top + 30, 748))
+    ax, base = 562, 744
+    lines(p, [(bez((ax - 16, base), (ax - 3, base - 40), (ax - 1, base - 80), (ax, base - 146), 30), 3.4, .6),
+              (bez((ax + 16, base), (ax + 3, base - 40), (ax + 1, base - 80), (ax, base - 146), 30), 3.4, .6),
+              ([(ax - 8, base - 30), (ax + 8, base - 30)], 1.4, 1.4)], INK, .55)
+
+
+def terrace(p):
+    """路左侧的山间平台与球场：和大道隔着树与坡，各走各的。"""
+    far_l, far_r, near_r, near_l = (150, 956), (386, 952), (470, 1136), (52, 1148)
+    # 平台与石坎
+    top = [(-40, 938), (150, 916), (420, 926), (508, 1000), (530, 1150), (440, 1180), (200, 1186), (-40, 1180)]
+    cover(p, lambda d, S_: d.polygon([(x * S_, y * S_) for x, y in top], fill=255), (240, 236, 224), .97, 5)
+    p.wash(top, MOSS, .17, rough=14, fine=6, blur=3, edge=1.1, mott=.7)
+    face = [(-40, 1180), (200, 1186), (440, 1180), (530, 1150), (548, 1188), (470, 1232), (330, 1246), (120, 1226), (-40, 1250)]
+    p.wash(face, INK, .5, rough=12, fine=7, blur=1.6, edge=1.2, mott=.8, bot=(1180, 1262))
+    random.seed(17)
+    lines(p, [([(x, y), (x + random.uniform(-9, 9), y + random.uniform(14, 40))], random.uniform(3, 7), .6)
+              for x, y in ((random.uniform(0, 530), random.uniform(1184, 1204)) for _ in range(46))], INK, .5, dry=.6)
+    # 透视：单位球场 (u 横, v 纵，0=远底线) → 画面
+    src, dst = ((0, 0), (1, 0), (1, 1), (0, 1)), (far_l, far_r, near_r, near_l)
+    A, b = [], []
+    for (u, v), (x, y) in zip(src, dst):
+        A += [[u, v, 1, 0, 0, 0, -u * x, -v * x], [0, 0, 0, u, v, 1, -u * y, -v * y]]
+        b += [x, y]
+    h = np.append(np.linalg.solve(np.array(A, float), np.array(b, float)), 1).reshape(3, 3)
+
+    def q(u, v):
+        r = h @ (u, v, 1)
+        return (float(r[0] / r[2]), float(r[1] / r[2]))
+    p.wash([q(-.1, -.09), q(1.1, -.09), q(1.1, 1.08), q(-.1, 1.08)], (176, 108, 70), .4, rough=3, fine=2, blur=1, edge=1.0, mott=.5)
+    p.wash([q(0, 0), q(1, 0), q(1, 1), q(0, 1)], (44, 112, 122), .5, rough=1.2, fine=1, blur=.6, edge=.6, mott=.35)
+    L, Wd = 23.77, 10.97
+    in_, sv = 1.372 / Wd, 6.4 / L
+    segs = [((0, 0), (1, 0)), ((0, 1), (1, 1)), ((0, 0), (0, 1)), ((1, 0), (1, 1)), ((in_, 0), (in_, 1)), ((1 - in_, 0), (1 - in_, 1)),
+            ((in_, .5 - sv), (1 - in_, .5 - sv)), ((in_, .5 + sv), (1 - in_, .5 + sv)), ((.5, .5 - sv), (.5, .5 + sv))]
+    cover(p, lambda d, S_: [d.line([tuple(c * S_ for c in q(*a)), tuple(c * S_ for c in q(*e))], fill=255, width=int(2.6 * S_)) for a, e in segs], (250, 248, 240), .97, .3)
+
+    def net():
+        a, e = q(-.914 / Wd, .5), q(1 + .914 / Wd, .5)
+        m = (e[0] - a[0]) / (Wd + 1.83)                       # 每米多少像素
+        n = 70
+        foot = [(a[0] + (e[0] - a[0]) * i / n, a[1] + (e[1] - a[1]) * i / n) for i in range(n + 1)]
+        topl = [(x, y - m * (.914 + .156 * ((i - n / 2) / (n / 2)) ** 2)) for i, (x, y) in enumerate(foot)]
+        p.wash(topl + foot[::-1], INK, .12, rough=0, fine=0, blur=.3, edge=0, mott=0)
+
+        def mesh(d, S_):
+            for (x0, y0), (x1, y1) in zip(topl, foot):
+                d.line([x0 * S_, y0 * S_, x1 * S_, y1 * S_], fill=140, width=2)
+            for j in range(1, 6):
+                d.line([(x0 * S_, (y1 + (y0 - y1) * j / 6) * S_) for (x0, y0), (x1, y1) in zip(topl, foot)], fill=140, width=2)
+        p.strokes(mesh, INK, .7, blur=.2)
+        cover(p, lambda d, S_: d.line([(x * S_, y * S_) for x, y in topl], fill=255, width=int(4 * S_), joint='curve'), (250, 248, 240), 1, .25)
+        cover(p, lambda d, S_: d.line([(topl[n // 2][0] * S_, topl[n // 2][1] * S_), (foot[n // 2][0] * S_, foot[n // 2][1] * S_)], fill=255, width=int(3 * S_)), (250, 248, 240), 1, .2)
+        for i in (0, n):
+            x, y = foot[i]
+            solid(p, [limb((x, y), (x, y - m * 1.14), 4, 3.6)], INK, .95)
+    person(p, *q(.66, .06), 58, (226, 186, 72), 'ready')
+    net()
+    px, py = q(.3, .98)
+    person(p, px, py, 108, (204, 72, 44), 'serve')
+    bx, by = px - 108 * .175, py - 108 * 1.34
+    ball_ = blob(bx, by, 7.5, 7.5, 30, .02)
+    cover(p, lambda d, S_: d.polygon([(u * S_, v * S_) for u, v in ball_], fill=255), (196, 222, 40), 1, .4)
+    cover(p, lambda d, S_: d.line([(u * S_, v * S_) for u, v in bez((bx - 5, by - 4), (bx + 1, by - 2), (bx + 1, by + 3), (bx - 3, by + 5), 12)], fill=255, width=int(1.2 * S_)), (250, 248, 232), .95, .2)
+
+
+MOSS, JADE = (86, 128, 92), (58, 130, 122)
+
+
 def paint():
     random.seed(296)
     p = Painter()
-    # 晨光：一大片暖金从地平线铺开
-    p.wash(blob(540, 610, 520, 300, 36, .12), (250, 190, 96), .34, rough=60, blur=70, edge=0, mott=.3)
-    p.wash(blob(540, 560, 250, 170, 30, .1), (246, 160, 80), .26, rough=30, blur=40, edge=0, mott=.2)
-    for y, a in ((380, .07), (30, .06)):
-        p.wash(blob(540, y - 120, 760, 190, 30, .2), (96, 160, 184), a, rough=70, blur=50, edge=0)
-    # 朝阳
-    p.wash(blob(540, 532, 68, 68, 72, 0), (214, 66, 34), .92, rough=.5, fine=1.6, blur=1.0, edge=.3, mott=.22)
-    p.wash(ridge(-40, 1120, 660, 66, 56), JADE, .2, rough=22, blur=2.5, bot=(604, 678))
-    skyline(p)
-    # 长街：宽阔敞亮，直通朝阳
-    road = [pt(-13, 0, 400), pt(13, 0, 400), pt(13, 0, 13), pt(-13, 0, 13)]
-    p.wash(road, (120, 110, 96), .13, rough=8, fine=3, blur=3, edge=.3, mott=.6)
-    lines(p, [([pt(x, 0, 320), pt(x, 0, 41)], .4, 3) for x in (-9.2, -2.6, -1.2, 1.2, 2.6, 9.2)], INK, .3, dry=.35)
-    for side in (-1, 1):
-        random.seed(31 + side)
-        terraces(p, side)
-    flinders(p)
-    random.seed(77)
-    for z in (190, 120, 82, 55, 34):
-        mist(p, 540, HZ + F * CAM / z - 40, 24, 10, .5, 10)
-        for side in (-1, 1):
-            x = side * random.uniform(9.6, 10.6)
-            if not (side < 0 and z < 45):        # 车站前留空
-                tree(p, x, z)
-    tram(p, -3.6, 62)
-    mist(p, 540, 678, 200, 14, .85, 12)
-    court(p)
+    # 晨光
+    p.wash(blob(452, 520, 470, 300, 36, .12), (250, 188, 100), .34, rough=60, blur=70, edge=0, mott=.3)
+    p.wash(blob(540, 60, 780, 190, 30, .2), (96, 156, 184), .07, rough=70, blur=55, edge=0)
+    p.wash(blob(452, 438, 66, 66, 72, 0), (212, 64, 34), .93, rough=.5, fine=1.6, blur=1.0, edge=.3, mott=.2)
+    # 远峰：淡青，中间让出红日
+    mountain(p, ridge_line(-10, 1090, ((40, 500, 170), (250, 566, 190), (640, 540, 200), (880, 668, 170), (1060, 700, 150)), 3, .6), (96, 122, 140), .42, 92, 700)
+    # 主峰：左侧巍然高起
+    mountain(p, ridge_line(-10, 640, ((96, 392, 205), (238, 508, 150), (-20, 468, 120)), 11), (36, 54, 66), .9, 118, 772, .5, 5)
+    mountain(p, ridge_line(640, 1090, ((990, 680, 190), (790, 650, 130), (1100, 696, 130)), 23), (44, 66, 76), .78, 90, 790, .4, 9)
+    # 云带：虚实相生
+    veil(p, 250, 688, 380, 36, .96, 24)
+    veil(p, 880, 716, 320, 30, .92, 22)
+    veil(p, 540, 748, 250, 20, .7, 14)
+    city(p)
+    veil(p, 548, 752, 190, 15, .92, 10)
+    # 近坡：青绿晕染，向上的新意
+    mountain(p, ridge_line(-10, 500, ((60, 772, 250), (300, 852, 160)), 31, .8), (46, 104, 90), .5, 70, 930, .25, 13)
+    mountain(p, ridge_line(630, 1090, ((1000, 812, 250), (800, 892, 170)), 37, .8), (62, 112, 92), .42, 82, 1110, .22, 19)
+    veil(p, 250, 915, 300, 24, .9, 16)
+    road(p)
+    terrace(p)
     random.seed(12)
-    person(p, *pt(2.7, 0, 34.5), F * 1.78 / 34.5, (226, 190, 80), 'ready')
-    person(p, *pt(-2.0, 0, 17.6), 182, (206, 74, 46), 'serve')
-    # 抛起的球：平涂一点黄绿加一笔球缝，和笔墨同一套语言
-    hx, hy = pt(-2.0, 0, 17.6)
-    h = 182
-    bx, by = hx - h * .175, hy - h * 1.33
-    ball_ = blob(bx, by, 11.5, 11.5, 30, .02)
-    cover(p, lambda d, S: d.polygon([(u * S, v * S) for u, v in ball_], fill=255), (200, 226, 44), 1, .4)
-    p.wash(ball_, MOSS, .18, rough=.3, fine=.6, blur=.6, edge=1.2, mott=.2)
-    cover(p, lambda d, S: d.line([(u * S, v * S) for u, v in bez((bx - 7, by - 6), (bx + 2, by - 3), (bx + 2, by + 4), (bx - 5, by + 8), 16)], fill=255, width=int(1.6 * S)), (250, 248, 232), .95, .3)
-    # 气球与群鸟：都往上
-    balloon(p, 208, 402, 30, (208, 80, 48))
-    balloon(p, 900, 372, 22, (52, 128, 126))
-    balloon(p, 836, 448, 13, (214, 150, 52))
+    pine(p, 30, 1012, 190, .5)
+    pine(p, 532, 1196, 96, -.35, .8)
+    pine(p, 1052, 1132, 150, -.6, .85)
+    # 群鸟：朝着日出向上
     random.seed(21)
-    for x, y, k in ((628, 500, 1.15), (668, 470, .95), (712, 478, .7), (700, 436, .8), (746, 420, .6), (778, 440, .45), (760, 390, .5), (804, 372, .38), (654, 436, .5)):
-        lines(p, [(bez((x - 17 * k, y - 1 * k), (x - 10 * k, y - 12 * k), (x - 3 * k, y - 5 * k), (x, y + 2 * k), 20), .7, 3.4 * k),
-                  (bez((x, y + 2 * k), (x + 2 * k, y - 8 * k), (x + 9 * k, y - 16 * k), (x + 18 * k, y - 14 * k), 20), 3.4 * k, .5)], INK, .78)
-    # 前景两角新枝：框住画面，向上生长
-    random.seed(9)
-    for sx, sign in ((-20, 1), (1100, -1)):
-        stems = [bez((sx, 1130), (sx + sign * 30, 1040), (sx + sign * 40, 990), (sx + sign * 100, 930)),
-                 bez((sx + sign * 30, 1045), (sx + sign * 80, 1030), (sx + sign * 100, 1050), (sx + sign * 140, 1020)),
-                 bez((sx + sign * 36, 1005), (sx + sign * 30, 950), (sx + sign * 52, 920), (sx + sign * 48, 866))]
-        lines(p, [(s_, 8, 1) for s_ in stems], INK, .82, dry=.3)
-        for s_ in stems:
-            for i in range(10, 61, 5):
-                x, y = s_[i]
-                for k in (-1, 1):
-                    ang = -1.57 + sign * .5 + k * random.uniform(.5, 1.1)
-                    L = random.uniform(20, 36)
-                    ex, ey = x + math.cos(ang) * L, y + math.sin(ang) * L
-                    px, py = -(ey - y) * .2, (ex - x) * .2
-                    p.wash([(x, y), ((x + ex) / 2 + px, (y + ey) / 2 + py), (ex, ey), ((x + ex) / 2 - px, (y + ey) / 2 - py)],
-                           random.choice((MOSS, JADE, (130, 160, 60), (48, 74, 56))), random.uniform(.6, .9), rough=1.2, fine=1, blur=.4, edge=.6, mott=.4)
-    mist(p, 540, 1290, 640, 74, .96, 20)
+    for x, y, k in ((548, 414, 1.15), (598, 376, .9), (648, 392, .7), (650, 332, .72), (706, 306, .52), (746, 268, .4)):
+        lines(p, [(bez((x - 18 * k, y - 1 * k), (x - 10 * k, y - 12 * k), (x - 3 * k, y - 5 * k), (x, y + 2 * k), 20), .7, 3.4 * k),
+                  (bez((x, y + 2 * k), (x + 2 * k, y - 8 * k), (x + 9 * k, y - 16 * k), (x + 19 * k, y - 14 * k), 20), 3.4 * k, .5)], INK, .8)
+    veil(p, 540, 1308, 620, 62, .97, 20)
     p.img += (noise(3, 2) * 4.5 + noise(160, 3) * 3)[..., None]
     return Image.fromarray(np.clip(p.img, 0, 255).astype(np.uint8))
 
@@ -525,12 +471,14 @@ def svg():
     buf = io.BytesIO()
     paint().save(buf, 'JPEG', quality=91)
     s = f'<image width="{W}" height="{H}" href="data:image/jpeg;base64,{base64.b64encode(buf.getvalue()).decode()}"/>'
-    # 书法横题
+    # 右上竖题
     for i, ch in enumerate('新年新气象'):
-        s += f'<path transform="translate({130 + i * 166} 210) scale(.156 -.156)" fill="#171d25" d="{GLYPHS[ch]}"/>'
-    s += f'<text x="546" y="286" text-anchor="middle" font-family="{SERIF}" font-weight="500" font-size="32" letter-spacing="11" fill="#414a54">二〇二七 · 第一场，球场见</text>'
-    s += '<rect x="964" y="178" width="34" height="34" rx="3" fill="#bd4128"/><circle cx="976" cy="190" r="7.5" fill="#f4efe4"/><circle cx="987" cy="201" r="4.6" fill="#f4efe4"/>'
+        s += f'<path transform="translate(884 {190 + i * 112}) scale(.116 -.116)" fill="#171d25" d="{GLYPHS[ch]}"/>'
+    s += f'<g font-family="{SERIF}" font-size="26" font-weight="500" fill="#3f4852" text-anchor="middle">'
+    for i, ch in enumerate('二〇二七球场见'):
+        s += f'<text x="846" y="{204 + i * 37 + (20 if i > 3 else 0)}">{ch}</text>'
+    s += '</g><rect x="831" y="480" width="30" height="30" rx="3" fill="#bd4128"/><circle cx="842" cy="491" r="6.5" fill="#f4efe4"/><circle cx="851" cy="500" r="4" fill="#f4efe4"/>'
     logo = (Path(__file__).parents[1] / 'logos' / '03_点式签名-居中.svg').read_text(encoding='utf-8')
     logo = logo.replace('#FFFFFF', '#0B3B2A').replace('#C6EA3D', '#0B3B2A')
-    s += re.sub('<svg ', '<svg x="463" y="1244" width="154" height="66" ', logo, count=1)
+    s += re.sub('<svg ', '<svg x="466" y="1262" width="148" height="63" ', logo, count=1)
     return page(s)
