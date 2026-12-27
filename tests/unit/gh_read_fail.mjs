@@ -39,10 +39,15 @@ try {
   const unknown = r => r.st === 7 && /环境问题（限流 \/ 网络），结果未知/.test(r.out);
 
   let r = sh(['tools/pr_merge.sh', '9', '--check']); T('基线：接口正常 → 全部满足', r.st === 0 && /全部满足/.test(r.out), r);
-  for (const [name, re] of [['tests 运行记录', 'actions/runs'], ['部署检查', 'check-runs'], ['当前账号', 'api user'], ['PR 本身', 'pulls/9 ']]) {
+  for (const [name, re] of [['tests 运行记录', 'actions/runs'], ['部署检查', 'check-runs'], ['PR 本身', 'pulls/9 ']]) {
     r = sh(['tools/pr_merge.sh', '9', '--check'], { FAIL: re });
     T(`pr_merge --check：读${name} 403 → 结果未知，不判红、不打出报错 JSON`, unknown(r) && !/^❌/m.test(r.out) && !/"message"|：\{/.test(r.out), r);
   }
+  // 12-27：合并机器人用内置令牌核对，读不到账号（GET /user 403）。非红线用不着账号，不能因此停；红线要判归属，读不到仍是「未知」
+  r = sh(['tools/pr_merge.sh', '9', '--check'], { FAIL: 'api user' }); T('pr_merge --check 非红线：读不到账号不影响（合并机器人的情形）', r.st === 0 && /全部满足/.test(r.out), r);
+  put('tools/decision_card.mjs', "console.log('owner')\n"); git('add', '-A'); git('commit', '-qm', 'owner'); git('push', '-q', 'origin', 'main');
+  r = sh(['tools/pr_merge.sh', '9', '--check'], { FAIL: 'api user' }); T('pr_merge --check 红线：读不到账号 → 结果未知', unknown(r), r);
+  git('reset', '-q', '--hard', 'HEAD~1'); git('push', '-qf', 'origin', 'main');
   r = sh(['tools/land_pr.sh', '9'], { FAIL: 'actions/runs' }); T('land_pr：读接口 403 → 停下，一条评论都不发', unknown(r) && r.log === '' && !/交接/.test(r.out), r);
   r = sh(['tools/land_pr.sh', '9', '--dry'], { FAIL: 'actions/runs' }); T('land_pr --dry：403 → 不能说「检查全绿」', unknown(r) && !/检查全绿/.test(r.out), r);
   r = sh(['tools/land_pr.sh', '9'], { FAIL: 'pulls/9/files' }); T('land_pr：读 PR 文件 403 → 停下不合并', unknown(r) && r.log === '', r);

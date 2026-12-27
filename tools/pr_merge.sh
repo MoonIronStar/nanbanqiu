@@ -106,9 +106,12 @@ if [ -n "$(git diff --name-only origin/main "$SHA" -- schema.sql server/migratio
 else yes "没改数据库结构，不需要 db-parity"; fi
 PB=$(node tools/pr_body_check.mjs "$N" --merge 2>&1); PRC=$?; [ "$PRC" != 3 ] || { echo "$PB"; exit 7; }
 [ "$PRC" = 0 ] && yes "PR 描述：入口清单 + 真机两项核对通过" || { no "PR 描述核对没过："; echo "$PB" | sed 's/^/    /'; }
-ME=$(gh api user --jq .login 2>/dev/null || echo "")
+# 12-27：账号只在用得着时读。合并机器人用内置令牌核对，GET /user 恒 403，无条件读 = 每个 PR 都被 gh_stop 判「环境问题」、永远合不了
+whoami_gh() { gh api user --jq .login 2>/dev/null || echo ""; }
+ME=""
 case "$(echo "$CHG" | node tools/decision_card.mjs --level 2>/dev/null)" in
-  owner) if [ "$ME" = SMG562 ]; then yes "改了红线文件：所有者本人合并"
+  owner) ME=$(whoami_gh)
+    if [ "$ME" = SMG562 ]; then yes "改了红线文件：所有者本人合并"
     elif git show origin/main:.github/CO_OWNERS 2>/dev/null | grep -v '^#' | grep -qxF "$ME"; then   # 名单只认 main 上的版本
       if BAD=$(echo "$CHG" | node tools/decision_card.mjs --co-ok "$ME"); then yes "改了红线文件：共同所有者 $ME 合并（这些路径的 CODEOWNERS 行都写了他）"
       else no "改了红线文件：${BAD:-读不到 CODEOWNERS} 的 CODEOWNERS 行没写 ${ME}，要所有者（SMG562）合，在 PR 上说明后等点头"; fi
@@ -136,6 +139,7 @@ gh_stop
 [ "$CHECK" = "--check" ] && { echo "→ 全部满足（--check 只核对，没有推）。"; exit 0; }
 # 11-05：pre-push 闸门要本地「相关测试全绿」戳；经 PR 合并的提交已在 GitHub 对同一提交号跑过 tests-fast + tests 且 completed success（上面 ③ 已核对，走到这里即满足），
 # 不再本地重跑——把运行号写进 NBQ_UNTESTED，推送时打印，事后可追溯。没有 PR 的直接推 main 仍要本地戳。
+[ -n "$ME" ] || ME=$(whoami_gh)
 if [ "$ME" != SMG562 ] || [ "$RELAXED" = 1 ]; then
   gh api -X PUT "repos/$R/pulls/$N/merge" -f merge_method=squash -f sha="$SHA" --jq '"→ 已合并（压缩合并）：main = "+.sha[0:7]' || { echo "合并失败（可能被分支规则拦：把原因贴在 PR 上）。"; exit 1; }
   drop_branch; exit 0
